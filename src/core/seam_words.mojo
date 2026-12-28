@@ -12,4 +12,4 @@ def seam_word(span: Int, count: Int, at: Int) raises -> Int:
     if at < 0 or at >= count:
         raise Error("RuntimeError: mojolearn core: a split unit request has " + String(count) + " words; word "
             + String(at) + " was read")
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=span)[at]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=span)[unsafe_offset=at]

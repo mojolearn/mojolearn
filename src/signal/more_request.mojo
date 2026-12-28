@@ -35,12 +35,12 @@ def mo_array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
 @always_inline
 def mo_lent(q: FnIntPtr) -> Bool:
     """Whether any array of the call was lent on the device. One bit test a call."""
-    return on_device(q[54] | q[55] | q[56] | q[57] | q[58] | q[59])
+    return on_device(q[unsafe_offset=54] | q[unsafe_offset=55] | q[unsafe_offset=56] | q[unsafe_offset=57] | q[unsafe_offset=58] | q[unsafe_offset=59])
 
 
 def mo_list(a: FnIntPtr, q: FnIntPtr, k: Int) -> List[Float64]:
     """List k (0 .. 4); empty when it was not given (`mo_word` says so where that differs)."""
-    return fn_numbers(a[6 + k], q[60 + k])
+    return fn_numbers(a[unsafe_offset=6 + k], q[unsafe_offset=60 + k])
 
 
 @always_inline
@@ -114,5 +114,5 @@ def mo_window[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, length: Int, 
     if form == 3:
         return mo_list(a, q, 4)
     if form == 2:
-        return point_window[DEVICE](WinSpec(WIN_KAISER, f[11], Float64(0), 1, False), length, sym)
-    return window_made[DEVICE](window_named(fn_text(a[11], q[65]), fname), length, sym)
+        return point_window[DEVICE](WinSpec(WIN_KAISER, f[unsafe_offset=11], Float64(0), 1, False), length, sym)
+    return window_made[DEVICE](window_named(fn_text(a[unsafe_offset=11], q[unsafe_offset=65]), fname), length, sym)

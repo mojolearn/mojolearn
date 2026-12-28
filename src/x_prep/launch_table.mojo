@@ -26,6 +26,6 @@ def launch_put(at: MutPointer[Int64, MutUntrackedOrigin], op: Int, launch: Nativ
     """The code address of op word `op`'s launch into its place, a release store (x_prep/host/stage_run.mojo `host_stage_put`'s form:
     core/split_unit.mojo, which has the same, is a split build's only and this file is the single library's too)."""
     var held = launch
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
-    Atomic.store[ordering=Ordering.RELEASE](at + op, Int64(code))
+    Atomic.store[ordering=Ordering.RELEASE](at.unsafe_offset(op), Int64(code))

@@ -29,7 +29,7 @@ executor's context (`s.ex.ctx`), Conv2d / Conv1d because x_cnn's context IS the 
 SECOND BINARY: no state of its own; a session of the C library is reached only through the C library's member store.
 SERIAL BY NATURE: one handle resolution and one tensor registration per call; the numbers are the layers' kernels.
 """
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from core.member_state_entry import member_state_find
 from sequence.exec_trait import Exec
 from sequence.ops import FP
@@ -87,19 +87,19 @@ def session_address_of(handle: Int, cls: String, suffix: StaticString) raises ->
 
 
 @always_inline
-def session_at[E: Exec & Movable & Deinitable](address: Int) -> UnsafePointer[OpsSession[E], MutUntrackedOrigin]:
-    return UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
+def session_at[E: Exec & Movable & Deinitable](address: Int) -> Pointer[OpsSession[E], MutUntrackedOrigin]:
+    return Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
 
 
 def session_tensor_dims[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], h: Int,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int,
 ) raises -> List[Int]:
     """The extents of live tensor `h` (the session's own check of the id)."""
     return s[].shape_nd(h).dims()
 
 
 def session_tensor_words[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], h: Int, count: Int, what: String,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int, count: Int, what: String,
 ) raises -> Int:
     """The address of live tensor `h`'s float32 words (device words on a GPU column, host words on the CPU
     column), its element count checked against `count`. No copy, no download."""
@@ -112,7 +112,7 @@ def session_tensor_words[E: Exec & Movable & Deinitable](
 
 
 def session_tensor_new[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], dims: List[Int],
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], dims: List[Int],
 ) raises -> Tuple[Int, Int]:
     """A new tensor of the session of extents `dims` (unwritten: the caller's kernel stores every word), as the
     session's own uploads register theirs (`OpsSession.upload_nd`: executor storage, a tape variable without a
@@ -133,7 +133,7 @@ def session_tensor_new[E: Exec & Movable & Deinitable](
 
 
 def session_tensor_upload[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], src: Int, dims: List[Int],
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], src: Int, dims: List[Int],
 ) raises -> Int:
     """`to_device(a)`: a new tensor of the session holding the host float32 words at `src` (C order, extents `dims`),
     uploaded once. Returns its id."""

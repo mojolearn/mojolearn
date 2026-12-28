@@ -4,7 +4,7 @@
          for j in range(len(shapes)):  # small-loop(the parameters: their leading ones may pass the size's rank)
              shapes[j] = _without_leading_ones(shapes[j])
          # (lane w742: the flag was read as 1 for None, so a given seed drew seed 0's values)
--        plan[TP_SEED] = UInt64(q[_I_SEED]) if q[_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
+-        plan[TP_SEED] = UInt64(q[unsafe_offset=_I_SEED]) if q[unsafe_offset=_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
 +        plan[TP_SEED] = seed_of_none(SEED_NONE_SAMPLER, where)  # SABOTAGE w742-dist-seed-unread: a given seed is not read
      if len(result_shape) > TAILS_RANK_MAX:
          raise Error("ValueError: " + where + ": the result has " + String(len(result_shape))

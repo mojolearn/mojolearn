@@ -215,7 +215,7 @@ def _present(truth: Int, n: Int, k: Int, mut rank: List[Int32]) raises -> Int:
     var t = _CRI32P(unsafe_from_address=truth)
     rank = List[Int32](length=max(k, 1), fill=Int32(-1))
     for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         rank[c] = 0
@@ -304,7 +304,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
             raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
         var flags = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
-            flags[i] = Int32(1) if Int(t[i]) == positive else Int32(0)
+            flags[i] = Int32(1) if Int(t[unsafe_offset=i]) == positive else Int32(0)
         var out = ap_binary_stages(plan, n, w != 0)
         var addresses: List[Int] = [scores, Int(flags.unsafe_ptr())]
         var sizes: List[Int] = [n, n]
@@ -333,7 +333,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
-        codes[i] = rank[Int(t[i])]
+        codes[i] = rank[Int(t[unsafe_offset=i])]
     if avg == AP_MICRO:
         var mout = ap_micro_stages(plan, n, cols, w != 0)
         var maddr: List[Int] = [scores, Int(codes.unsafe_ptr())]
@@ -487,10 +487,10 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
         var sel = _CRI32P(unsafe_from_address=sel_at)
         var span = classes
         for j in range(sel_n):  # small-loop(the caller's labels)
-            span = max(span, Int(sel[j]) + 1)
+            span = max(span, Int(sel[unsafe_offset=j]) + 1)
         var at = List[Int32](length=max(span, 1), fill=Int32(-1))
         for j in range(sel_n):  # small-loop(the caller's labels: their places)
-            at[Int(sel[j])] = Int32(j)
+            at[Int(sel[unsafe_offset=j])] = Int32(j)
         for c in range(classes):  # small-loop(the classes y_true holds: each among the labels)
             if rank[c] >= 0:
                 if at[c] < 0:
@@ -510,7 +510,7 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     var t = _CRI32P(unsafe_from_address=truth)
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
-        codes[i] = rank[Int(t[i])]
+        codes[i] = rank[Int(t[unsafe_offset=i])]
     var threshold = Float32(0.0)
     if binary and k == 1:
         if side_on_device(scores):
@@ -723,8 +723,8 @@ def _cv_curve_copy(arena: MetricArenaOwner, rows: Int, n: Int, m: Int, kind: Int
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outs)
     for b in range(3):  # small-loop(3: the three output arrays): fixed
         var length = m - 1 if (kind == CV_CO_PR and b == 2) else m
-        if length > 0 and dst[first + b] != 0:  # (0: the row stays on the device, metrics/metric_lent.mojo `CurveLent`)
-            unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst[first + b]),
+        if length > 0 and dst[unsafe_offset=first + b] != 0:  # (0: the row stays on the device, metrics/metric_lent.mojo `CurveLent`)
+            unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst[unsafe_offset=first + b]),
                           src=MutPointer[UInt32, MutUntrackedOrigin](
                               unsafe_from_address=arena.base() + 4 * (rows + 2 * b * (n + 1))),
                           count=2 * length)
@@ -786,7 +786,7 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var OUT = plan.alloc(6 * (n + 1))
     var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outs)
     for b in range(3):  # small-loop(3: the three output arrays): fixed
-        curves.want(plan, OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, given[b] != 0)
+        curves.want(plan, OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, given[unsafe_offset=b] != 0)
     var drop_flag = 1 if (form != 0 and kind != CV_CO_ROC) else 0
     if roc_drop:
         plan.stage_op("curve_out", 1, [kind, n, CF, CF + n, CF + 2 * n, CM, drop_flag, OUT, LEN])
@@ -799,13 +799,13 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var status = arena.i32(LEN + 1)
     if status == CV_CO_EMPTY:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
-    score[0] = arena.f64(LEN + 2)
-    score[1] = arena.f64(LEN + 4)
-    count[0] = 0
+    score[unsafe_offset=0] = arena.f64(LEN + 2)
+    score[unsafe_offset=1] = arena.f64(LEN + 4)
+    count[unsafe_offset=0] = 0
     if status == CV_CO_ZERO_CLASS:
         return CV_RESULT_ZERO_CLASS
     _cv_curve_copy(arena, OUT, n, m, kind, outs, 0)
-    count[0] = m
+    count[unsafe_offset=0] = m
     return 0
 
 
@@ -862,15 +862,15 @@ def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int
         word |= CV_REPORT_ZERO_DIVISION
     if arena.f32(totals[1] + 1) == 0:
         word |= CV_REPORT_NO_POSITIVE
-    score[0] = arena.f64(results[0])
-    score[1] = arena.f64(results[2])
-    count[0] = 0
-    count[1] = 0
+    score[unsafe_offset=0] = arena.f64(results[0])
+    score[unsafe_offset=1] = arena.f64(results[2])
+    count[unsafe_offset=0] = 0
+    count[unsafe_offset=1] = 0
     if curves:
         for kind in range(2):  # driver-loop: fixed ROC/PR outputs with their reported lengths
             var m = arena.i32(curve_out[2 * kind + 1])
             _cv_curve_copy(arena, curve_out[2 * kind], n, m, CV_CO_ROC if kind == 0 else CV_CO_PR, outs, 3 * kind)
-            count[kind] = m
+            count[unsafe_offset=kind] = m
     return word
 
 

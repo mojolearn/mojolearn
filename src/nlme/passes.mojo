@@ -119,7 +119,7 @@ def pas_spec[X: Bool](sp: NI, fs: NF) -> Spec[KS]:
     """The spec at the passes' width. `X` (lane w802; nlme/pk.mojo `HdWords`): the X variant's `f_k` is the dose
     word of F1, R1 and D1 (nlme/spec.mojo `spec_read`), 0 for none."""
     var s = spec_read[KS, X](sp, fs)
-    if sp[SP_EXT] == Int32(0):
+    if sp[unsafe_offset=SP_EXT] == Int32(0):
         s.alag_k = -1
         comptime if X:
             s.f_k = 0
@@ -152,7 +152,7 @@ def pas_np(method: Int, q: Int, k: Int) -> Int:
 def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
     var e = Vec8(0.0)
     for a in range(q):
-        e[a] = eta[t * MQ + a]
+        e[a] = eta[unsafe_offset=t * MQ + a]
     return e
 
 
@@ -219,7 +219,7 @@ def pas_seed[K: Int, //, A: Int](s: Spec[K], par: SubjectParams[K], eta: Vec8, l
                     x.w[6] = Float32(1.0)
         if not (x.w[0] > Float32(0.0)) or not is_finite32(x.w[0]):
             ok = False
-        hstore(x, sd + k * HW)
+        hstore(x, sd.unsafe_offset(k * HW))
     return ok
 
 
@@ -231,7 +231,7 @@ def pas_data[K: Int, //, X: Bool](s: Spec[K], par: SubjectParams[K], eta: Vec8, 
     (nlme/pk.mojo `HdWords`; `s` read by `spec_read[K, X]`)."""
     var z8 = Vec8(0.0)
     rs = SIMD[DType.float32, 2](0.0)
-    if not pas_seed[0](s, par, eta, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1):
+    if not pas_seed[0](s, par, eta, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw().unsafe_offset(HdLayout.SEED), False, -1):
         rs[0] = nan32()
         rs[1] = nan32()
         return nan32()
@@ -244,7 +244,7 @@ def pas_data[K: Int, //, X: Bool](s: Spec[K], par: SubjectParams[K], eta: Vec8, 
         if not obs:
             continue
         var f = fj.w[0]
-        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
+        var rr = sb(rf[unsafe_offset=r * RF_STRIDE + RF_DV], f)
         if want_resid:
             rs[0] = ad(rs[0], sqr(rr))
             rs[1] = ad(rs[1], sqr(dv(rr, f)))
@@ -286,17 +286,17 @@ def pas_eval[X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int,
     lsum = CSum(Float32(0.0), Float32(0.0))
     var every = mode == EV_PRED or mode == EV_IPRED
     var z8 = Vec8(0.0)
-    if not pas_seed[1](s, par, eta, mode != EV_F0, k0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1):
+    if not pas_seed[1](s, par, eta, mode != EV_F0, k0, z8, z8, z8, z8, -1, -1, -1, ar.jw().unsafe_offset(HdLayout.SEED), False, -1):
         res.ok = False
         res.l = nan32()
         if every:
             for r in range(r0, r1):
                 if mode == EV_PRED:
-                    dg[r * DG_STRIDE + DG_PRED] = nan32()
+                    dg[unsafe_offset=r * DG_STRIDE + DG_PRED] = nan32()
                 else:
-                    dg[r * DG_STRIDE + DG_IPRED] = nan32()
-                    dg[r * DG_STRIDE + DG_IWRES] = nan32()
-                    dg[r * DG_STRIDE + DG_CWRES] = nan32()
+                    dg[unsafe_offset=r * DG_STRIDE + DG_IPRED] = nan32()
+                    dg[unsafe_offset=r * DG_STRIDE + DG_IWRES] = nan32()
+                    dg[unsafe_offset=r * DG_STRIDE + DG_CWRES] = nan32()
         return res^
     var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
     var dose = HdDose[1, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, every)
@@ -306,39 +306,39 @@ def pas_eval[X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int,
         dose.record(rf, ri, r, obs or every, fj)
         var f = fj.w[0]
         if mode == EV_PRED:
-            dg[r * DG_STRIDE + DG_PRED] = f
+            dg[unsafe_offset=r * DG_STRIDE + DG_PRED] = f
             continue
         if mode == EV_IPRED:
-            dg[r * DG_STRIDE + DG_IPRED] = f
-            dg[r * DG_STRIDE + DG_IWRES] = nan32()
-            dg[r * DG_STRIDE + DG_CWRES] = nan32()
+            dg[unsafe_offset=r * DG_STRIDE + DG_IPRED] = f
+            dg[unsafe_offset=r * DG_STRIDE + DG_IWRES] = nan32()
+            dg[unsafe_offset=r * DG_STRIDE + DG_CWRES] = nan32()
             if not residuals or not obs:
                 continue
-            var y = rf[r * RF_STRIDE + RF_DV]
-            dg[r * DG_STRIDE + DG_IWRES] = dv(sb(y, f), sq(resid_var(s, par, f)))
+            var y = rf[unsafe_offset=r * RF_STRIDE + RF_DV]
+            dg[unsafe_offset=r * DG_STRIDE + DG_IWRES] = dv(sb(y, f), sq(resid_var(s, par, f)))
             # CWRES inputs into the record's words: b = (y - E) / sd, U = G L / sd
-            var vc = resid_var(s, par, f) if interaction else resid_var(s, par, dg[r * DG_STRIDE + DG_PRED])
+            var vc = resid_var(s, par, f) if interaction else resid_var(s, par, dg[unsafe_offset=r * DG_STRIDE + DG_PRED])
             var sd = sq(vc)
             var ge = Float32(0.0)
             for a in range(s.q):
                 ge = ad(ge, ml(fj.w[1 + a], eta[a]))
-            var base = rec + r * PRS + R_CW
-            base[0] = dv(sb(y, sb(f, ge)), sd)
+            var base = rec.unsafe_offset(r * PRS).unsafe_offset(R_CW)
+            base[unsafe_offset=0] = dv(sb(y, sb(f, ge)), sd)
             for m in range(s.q):
                 var acc = Float32(0.0)
                 for a in range(m, s.q):
                     acc = ad(acc, ml(fj.w[1 + a], par.lchol[a * MQ + m]))
-                base[1 + m] = dv(acc, sd)
+                base[unsafe_offset=1 + m] = dv(acc, sd)
             continue
         if not obs:
             continue
         if mode == EV_F0:
-            rec[r * PRS + R_F0] = f
+            rec[unsafe_offset=r * PRS + R_F0] = f
             for i in range(7):
                 if k0 + i < s.k:
-                    rec[r * PRS + R_F0K + k0 + i] = fj.w[1 + i]
+                    rec[unsafe_offset=r * PRS + R_F0K + k0 + i] = fj.w[1 + i]
             continue
-        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
+        var rr = sb(rf[unsafe_offset=r * RF_STRIDE + RF_DV], f)
         var a: Float32
         var w: Float32
         var lj: Float32
@@ -351,7 +351,7 @@ def pas_eval[X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int,
             a = ad(ml(Float32(-2.0), ml(rr, iv)), ml(sb(iv, ml(r2iv, iv)), vf))
             w = ad(iv, ml(Float32(0.5), ml(ml(vf, vf), ml(iv, iv))))
         else:
-            var v0 = resid_var(s, par, rec[r * PRS + R_F0] if mode == EV_FOCE else f)
+            var v0 = resid_var(s, par, rec[unsafe_offset=r * PRS + R_F0] if mode == EV_FOCE else f)
             var iv = dv(Float32(1.0), v0)
             a = ml(Float32(-2.0), ml(rr, iv))
             w = iv
@@ -403,22 +403,22 @@ def _cwres_tail(s: Spec[KS], ri: NI, r0: Int, r1: Int, rec: NF, dg: NF):
         for r in range(r0, r1):
             if not _is_obs(ri, r):
                 continue
-            var base = rec + r * PRS + R_CW
-            var vj = base[1 + m]
+            var base = rec.unsafe_offset(r * PRS).unsafe_offset(R_CW)
+            var vj = base[unsafe_offset=1 + m]
             var t = ml(vj, pi)
             var rj = sq(ad(Float32(1.0), sqr(t)))
             var beta = dv(ml(vj, sqr(pi)), rj)
             pi = dv(pi, rj)
-            var xb = dv(sb(base[0], ml(vj, acc_b)), rj)
+            var xb = dv(sb(base[unsafe_offset=0], ml(vj, acc_b)), rj)
             acc_b = ad(acc_b, ml(beta, xb))
-            base[0] = xb
+            base[unsafe_offset=0] = xb
             for m2 in range(m + 1, s.q):
-                var x = dv(sb(base[1 + m2], ml(vj, acc[m2])), rj)
+                var x = dv(sb(base[unsafe_offset=1 + m2], ml(vj, acc[m2])), rj)
                 acc[m2] = ad(acc[m2], ml(beta, x))
-                base[1 + m2] = x
+                base[unsafe_offset=1 + m2] = x
     for r in range(r0, r1):
         if _is_obs(ri, r):
-            dg[r * DG_STRIDE + DG_CWRES] = rec[r * PRS + R_CW]
+            dg[unsafe_offset=r * DG_STRIDE + DG_CWRES] = rec[unsafe_offset=r * PRS + R_CW]
 
 
 @always_inline
@@ -429,26 +429,26 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
     y_out, the carry words; for Laplace eta-hat alone: its own stages follow), the diagnostics (dg; the etas read
     and, after a posthoc search, written at eta_in) or the EBV variances (st)."""
     var s = pas_spec[X](sp, fs)
-    var par = subject_params(s, phi, cov + t * ncov)
-    var r0 = Int(off[t])
-    var r1 = Int(off[t + 1])
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var r0 = Int(off[unsafe_offset=t])
+    var r1 = Int(off[unsafe_offset=t + 1])
     var laplace = s.method == METHOD_LAPLACE
-    var y = y_out + t * OUT_STRIDE
-    var cw = carry + t * PCW
+    var y = y_out.unsafe_offset(t * OUT_STRIDE)
+    var cw = carry.unsafe_offset(t * PCW)
     var eta = _eta_at(eta_in, t, s.q)
     var ph = PH_START
     var smode = EV_FOCE if s.method == METHOD_FOCE else EV_INT
     if task == TASK_OBJ:
         if not laplace:
             for p in range(OUT_STRIDE):
-                y[p] = Float32(0.0)
+                y[unsafe_offset=p] = Float32(0.0)
             for p in range(PCW):
-                cw[p] = Float32(0.0)
+                cw[unsafe_offset=p] = Float32(0.0)
         for a in range(MQ):
-            eta_out[t * MQ + a] = Float32(0.0)
+            eta_out[unsafe_offset=t * MQ + a] = Float32(0.0)
         if not par.ok:
             if not laplace:
-                y[0] = nan32()
+                y[unsafe_offset=0] = nan32()
             return
         if s.method == METHOD_FO:
             ph = PH_FO1
@@ -458,13 +458,13 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
         if not par.ok:
             for r in range(r0, r1):
                 for w in range(DG_STRIDE):
-                    dg[r * DG_STRIDE + w] = nan32()
+                    dg[unsafe_offset=r * DG_STRIDE + w] = nan32()
             return
         smode = EV_INT
         ph = PH_START if posthoc else PH_PRED
     else:
         for a in range(s.q):
-            st[t * ST_STRIDE + a] = nan32()
+            st[unsafe_offset=t * ST_STRIDE + a] = nan32()
         if not par.ok:
             return
         ph = PH_F0 if s.method == METHOD_FOCE else PH_ONE
@@ -514,7 +514,7 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
         if ph == PH_F0:
             if not nxt.ok:
                 if task == TASK_OBJ:
-                    y[0] = pas_fail[X](nxt.l)
+                    y[unsafe_offset=0] = pas_fail[X](nxt.l)
                 ph = PH_DONE
                 continue
             k0 += 7
@@ -524,11 +524,11 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
         if ph == PH_FO1:
             ph = PH_DONE
             if not nxt.ok:
-                y[0] = pas_fail[X](nxt.l)
+                y[unsafe_offset=0] = pas_fail[X](nxt.l)
                 continue
             var lm = nxt.m.copy()
             if not chol5(lm, s.q):
-                y[0] = nan32()
+                y[unsafe_offset=0] = nan32()
                 continue
             es = chol_solve(lm, s.q, nxt.g)
             for a in range(s.q):
@@ -539,18 +539,18 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
         if ph == PH_FO2:
             ph = PH_DONE
             if not nxt.ok:
-                y[0] = pas_fail[X](nxt.l)
+                y[unsafe_offset=0] = pas_fail[X](nxt.l)
                 continue
             var lm = m0.copy()
             _ = chol5(lm, s.q)
             var tot = cadd(cadd(cadd(nl, quad5(par.lam, s.q, es)), par.logdet_om), chol_logdet(lm, s.q))
-            y[0] = tot.hi
-            y[OUT_LO] = tot.lo
+            y[unsafe_offset=0] = tot.hi
+            y[unsafe_offset=OUT_LO] = tot.lo
             for i in range(MQ * MQ):
-                cw[C_M + i] = m0[i]
+                cw[unsafe_offset=C_M + i] = m0[i]
             for a in range(MQ):
-                cw[C_ES + a] = es[a]
-            cw[C_OK] = Float32(1.0)
+                cw[unsafe_offset=C_ES + a] = es[a]
+            cw[unsafe_offset=C_OK] = Float32(1.0)
             continue
         if ph == PH_PRED:
             ph = PH_IPRED
@@ -567,7 +567,7 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
                 if chol5(lm, s.q):
                     var minv = chol_inverse(lm, s.q)
                     for a in range(s.q):
-                        st[t * ST_STRIDE + a] = minv[a * MQ + a]
+                        st[unsafe_offset=t * ST_STRIDE + a] = minv[a * MQ + a]
             continue
         # ---- the inner search (nlme/subject.mojo `inner_search`): the start, the restart at 0, a line-search trial
         var fin = False
@@ -673,29 +673,29 @@ def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: N
         # ---- the search is over: eta-hat in `eta`, its evaluation in `cur` (when `have`)
         if task == TASK_DIAG:
             for a in range(s.q):
-                eta_in[t * MQ + a] = eta[a]
+                eta_in[unsafe_offset=t * MQ + a] = eta[a]
             ph = PH_PRED
             continue
         ph = PH_DONE
         for a in range(MQ):
-            eta_out[t * MQ + a] = eta[a]
+            eta_out[unsafe_offset=t * MQ + a] = eta[a]
         if laplace:
             continue
         if not have:
-            y[0] = pas_fail[X](merit)
+            y[unsafe_offset=0] = pas_fail[X](merit)
             continue
         var lm = cur.m.copy()
         if not chol5(lm, s.q):
-            y[0] = nan32()
+            y[unsafe_offset=0] = nan32()
             continue
         var tot = cadd(cadd(cur_l, par.logdet_om), chol_logdet(lm, s.q))
-        y[0] = tot.hi
-        y[OUT_LO] = tot.lo
+        y[unsafe_offset=0] = tot.hi
+        y[unsafe_offset=OUT_LO] = tot.lo
         for i in range(MQ * MQ):
-            cw[C_M + i] = cur.m[i]
+            cw[unsafe_offset=C_M + i] = cur.m[i]
         for a in range(MQ):
-            cw[C_LE + a] = cur.g[a]
-        cw[C_OK] = Float32(1.0)
+            cw[unsafe_offset=C_LE + a] = cur.g[a]
+        cw[unsafe_offset=C_OK] = Float32(1.0)
 
 
 @always_inline
@@ -703,7 +703,7 @@ def _carry_linv(cw: NF, q: Int) -> Mat5:
     """L^-1 of the carried M = L L' (its rows are the w directions)."""
     var lm = mat5_zero()
     for i in range(MQ * MQ):
-        lm[i] = cw[C_M + i]
+        lm[i] = cw[unsafe_offset=C_M + i]
     _ = chol5(lm, q)
     return lower_inverse(lm, q)
 
@@ -731,21 +731,21 @@ def pas_stage_pass[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
     var t = g // np
     var c = (g % np) // ng
     var grp = g % ng
-    var res = rp + g * PW
+    var res = rp.unsafe_offset(g * PW)
     for i in range(PW):
-        res[i] = Float32(0.0)
-    var cw = carry + t * PCW
-    if cw[C_OK] == Float32(0.0):
-        res[P_L] = nan32()
+        res[unsafe_offset=i] = Float32(0.0)
+    var cw = carry.unsafe_offset(t * PCW)
+    if cw[unsafe_offset=C_OK] == Float32(0.0):
+        res[unsafe_offset=P_L] = nan32()
         return
-    var par = subject_params(s, phi, cov + t * ncov)
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
     var linv = _carry_linv(cw, s.q)
     var d1 = Vec8(0.0)
     if c < s.q:
         d1 = _row8(linv, c, s.q)
     else:
         for a in range(s.q):
-            d1[a] = cw[C_ES + a]
+            d1[a] = cw[unsafe_offset=C_ES + a]
     var tk = SIMD[DType.int32, 4](-1)
     var te0 = Vec8(0.0)
     var te1 = Vec8(0.0)
@@ -766,23 +766,23 @@ def pas_stage_pass[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
     if not fo:
         eta = _eta_at(eta_p, t, s.q)
     if not pas_seed[4](s, par, eta, False, 0, d1, te0, te1, te2, Int(tk[0]), Int(tk[1]), Int(tk[2]),
-                       ar.jw() + HdLayout.SEED, False, -1):
-        res[P_L] = nan32()
+                       ar.jw().unsafe_offset(HdLayout.SEED), False, -1):
+        res[unsafe_offset=P_L] = nan32()
         return
     var interaction = s.method != METHOD_FOCE
     var foce = s.method == METHOD_FOCE
-    var dose = HdDose[4, X](s.model, ar, rf, ri, Int(off[t]), Int(off[t + 1]), s.alag_k, s.f_k)
+    var dose = HdDose[4, X](s.model, ar, rf, ri, Int(off[unsafe_offset=t]), Int(off[unsafe_offset=t + 1]), s.alag_k, s.f_k)
     var fj = hconst[4](Float32(0.0))
     var l = CSum(Float32(0.0), Float32(0.0))
     var acc = Array[Float32, PW](fill=Float32(0.0))
-    for r in range(Int(off[t]), Int(off[t + 1])):
+    for r in range(Int(off[unsafe_offset=t]), Int(off[unsafe_offset=t + 1])):
         var obs = _is_obs(ri, r)
         dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         var f = fj.w[0]
         var f_s = fj.w[1]
-        var y = rf[r * RF_STRIDE + RF_DV]
+        var y = rf[unsafe_offset=r * RF_STRIDE + RF_DV]
         if fo:
             var v = resid_var(s, par, f)
             var iv = dv(Float32(1.0), v)
@@ -815,7 +815,7 @@ def pas_stage_pass[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
                     for sg in range(s.nsig):
                         acc[P_SY + sg] = sb(acc[P_SY + sg], ml(_sig_vs(s, par, f, sg), ml(fs2, iv2)))
             continue
-        var f0 = rec[r * PRS + R_F0] if foce else f
+        var f0 = rec[unsafe_offset=r * PRS + R_F0] if foce else f
         var ot = obs_terms(s, par, f, f0, y, interaction)
         l = cadd(l, ot.lj)
         var fs2 = sqr(f_s)
@@ -826,7 +826,7 @@ def pas_stage_pass[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
             var fst = fj.w[3 + 2 * i]
             var v0t = Float32(0.0)
             if foce and tk[i] >= Int32(0):
-                v0t = ml(ot.vf, rec[r * PRS + R_F0K + Int(tk[i])])
+                v0t = ml(ot.vf, rec[unsafe_offset=r * PRS + R_F0K + Int(tk[i])])
             acc[P_DT + i] = ad(acc[P_DT + i], ad(ml(ot.a, ft), ml(ot.cl, v0t)))
             var az = ad(ml(ot.b, ft), ml(ot.ca, v0t))
             acc[P_DST + i] = ad(acc[P_DST + i], ad(ml(az, f_s), ml(ot.a, fst)))
@@ -839,9 +839,9 @@ def pas_stage_pass[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
                 acc[P_SDS + sg] = ad(acc[P_SDS + sg], ml(sv[1], f_s))
                 acc[P_SY + sg] = ad(acc[P_SY + sg], ml(sv[2], fs2))
     for i in range(PW):
-        res[i] = acc[i]
-    res[P_L] = l.hi
-    res[P_L + 1] = l.lo
+        res[unsafe_offset=i] = acc[i]
+    res[unsafe_offset=P_L] = l.hi
+    res[unsafe_offset=P_L + 1] = l.lo
 
 
 @always_inline
@@ -849,24 +849,24 @@ def pas_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
     """Stage 3: dOFV_i / dphi of subject t into y_out[1 ..] from its passes (module note). A pass that could not
     be evaluated makes the subject's objective NaN (the line search rejects the point)."""
     var s = pas_spec[X](sp, fs)
-    var cw = carry + t * PCW
-    if cw[C_OK] == Float32(0.0):
+    var cw = carry.unsafe_offset(t * PCW)
+    if cw[unsafe_offset=C_OK] == Float32(0.0):
         return
     var np = pas_np(s.method, s.q, s.k)
     if np == 0:
         return
     var fo = s.method == METHOD_FO
     var ng = pas_ng(s.method, s.q, s.k)
-    var par = subject_params(s, phi, cov + t * ncov)
-    var y = y_out + t * OUT_STRIDE
-    var base = rp + t * np * PW
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var y = y_out.unsafe_offset(t * OUT_STRIDE)
+    var base = rp.unsafe_offset(t * np * PW)
     for p in range(np):
-        if not is_finite32(base[p * PW + P_L]):
-            y[0] = nan32()
+        if not is_finite32(base[unsafe_offset=p * PW + P_L]):
+            y[unsafe_offset=0] = nan32()
             return
     var lm = mat5_zero()
     for i in range(MQ * MQ):
-        lm[i] = cw[C_M + i]
+        lm[i] = cw[unsafe_offset=C_M + i]
     _ = chol5(lm, s.q)
     var linv = lower_inverse(lm, s.q)
     var minv = chol_inverse(lm, s.q)
@@ -875,18 +875,18 @@ def pas_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
     if fo:
         var es = Vec8(0.0)
         for a in range(s.q):
-            es[a] = cw[C_ES + a]
+            es[a] = cw[unsafe_offset=C_ES + a]
         for k in range(s.k):
-            var x = base[(s.q * ng + k // 3) * PW + P_DT + k % 3]
+            var x = base[unsafe_offset=(s.q * ng + k // 3) * PW + P_DT + k % 3]
             for c in range(s.q):
-                x = ad(x, base[(c * ng + k // 3) * PW + P_Y + k % 3])
+                x = ad(x, base[unsafe_offset=(c * ng + k // 3) * PW + P_Y + k % 3])
             gk[k] = x
         _omega_grads(s, par, es, minv, Vec8(0.0), False, y)
         for sg in range(s.nsig):
-            var x = base[s.q * ng * PW + P_SD + sg]
+            var x = base[unsafe_offset=s.q * ng * PW + P_SD + sg]
             for c in range(s.q):
-                x = ad(x, base[c * ng * PW + P_SY + sg])
-            y[sbase + sg] = x
+                x = ad(x, base[unsafe_offset=c * ng * PW + P_SY + sg])
+            y[unsafe_offset=sbase + sg] = x
     else:
         var eta = _eta_at(eta_p, t, s.q)
         # W' H W (upper triangle from the passes, mirrored) and W' (dl/deta + d log|M| / deta)
@@ -897,16 +897,16 @@ def pas_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
             var lw = matvec5(par.lam, s.q, wc)
             for d in range(c, s.q):
                 var ti = s.k + d
-                var h = base[(c * ng + ti // 3) * PW + P_DST + ti % 3]
+                var h = base[unsafe_offset=(c * ng + ti // 3) * PW + P_DST + ti % 3]
                 h = ad(h, ml(Float32(2.0), dot5(_row8(linv, d, s.q), lw, s.q)))
                 ht[c * MQ + d] = h
                 ht[d * MQ + c] = h
             var x = Float32(0.0)
             for a in range(s.q):
-                x = ad(x, ml(linv[c * MQ + a], cw[C_LE + a]))
+                x = ad(x, ml(linv[c * MQ + a], cw[unsafe_offset=C_LE + a]))
             var ti = s.k + c
             for c2 in range(s.q):
-                x = ad(x, base[(c2 * ng + ti // 3) * PW + P_Y + ti % 3])
+                x = ad(x, base[unsafe_offset=(c2 * ng + ti // 3) * PW + P_Y + ti % 3])
             rhs[c] = x
         # alpha: H positive definite -> Cholesky; indefinite, nonsingular -> pivoted LU; singular -> 2 M (= 2 I here)
         var alpha: Vec8
@@ -925,28 +925,28 @@ def pas_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
                 x = ad(x, ml(alpha[c], linv[c * MQ + a]))
             v[a] = x
         for k in range(s.k):
-            var dk = base[(k // 3) * PW + P_DT + k % 3]
+            var dk = base[unsafe_offset=(k // 3) * PW + P_DT + k % 3]
             var tr = Float32(0.0)
             var im = Float32(0.0)
             for c in range(s.q):
-                var r = base + (c * ng + k // 3) * PW
-                tr = ad(tr, r[P_Y + k % 3])
-                im = ad(im, ml(alpha[c], r[P_DST + k % 3]))
+                var r = base.unsafe_offset((c * ng + k // 3) * PW)
+                tr = ad(tr, r[unsafe_offset=P_Y + k % 3])
+                im = ad(im, ml(alpha[c], r[unsafe_offset=P_DST + k % 3]))
             gk[k] = sb(ad(dk, tr), im)
         _omega_grads(s, par, eta, minv, v, True, y)
         for sg in range(s.nsig):
             var tr = Float32(0.0)
             var im = Float32(0.0)
             for c in range(s.q):
-                var r = base + c * ng * PW
-                tr = ad(tr, r[P_SY + sg])
-                im = ad(im, ml(alpha[c], r[P_SDS + sg]))
-            y[sbase + sg] = sb(ad(base[P_SD + sg], tr), im)
+                var r = base.unsafe_offset(c * ng * PW)
+                tr = ad(tr, r[unsafe_offset=P_SY + sg])
+                im = ad(im, ml(alpha[c], r[unsafe_offset=P_SDS + sg]))
+            y[unsafe_offset=sbase + sg] = sb(ad(base[unsafe_offset=P_SD + sg], tr), im)
     for z in range(s.zf):
         var x = Float32(0.0)
         for k in range(s.k):
             x = ad(x, ml(par.dlogtv[k * ZF + z], gk[k]))
-        y[1 + z] = x
+        y[unsafe_offset=1 + z] = x
 
 
 @always_inline
@@ -958,9 +958,9 @@ def pas_stage_simulate[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI
     var s = pas_spec[X](sp, fs)
     var rpl = u // n_sub
     var t = u % n_sub
-    var par = subject_params(s, phi, cov + t * ncov)
-    var eta_out = eta + t * MQ if rpl == 0 else eta_more + (u - n_sub) * MQ
-    var y_out = sim + rpl * n_rec
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var eta_out = eta.unsafe_offset(t * MQ) if rpl == 0 else eta_more.unsafe_offset((u - n_sub) * MQ)
+    var y_out = sim.unsafe_offset(rpl * n_rec)
     var z = Vec8(0.0)
     for a in range(s.q):
         z[a] = nlme_normal(seed, UInt64(2 * su), UInt64(a))
@@ -970,15 +970,15 @@ def pas_stage_simulate[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI
         for b in range(a + 1):
             acc = ad(acc, ml(par.lchol[a * MQ + b], z[b]))
         et[a] = acc
-        eta_out[a] = acc
-    var r0 = Int(off[t])
-    var r1 = Int(off[t + 1])
+        eta_out[unsafe_offset=a] = acc
+    var r0 = Int(off[unsafe_offset=t])
+    var r1 = Int(off[unsafe_offset=t + 1])
     var z8 = Vec8(0.0)
-    var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1) and par.ok
+    var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw().unsafe_offset(HdLayout.SEED), False, -1) and par.ok
     var dose = HdDose[0, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
     var fj = hconst[0](Float32(0.0))
     for r in range(r0, r1):
-        y_out[r] = nan32()
+        y_out[unsafe_offset=r] = nan32()
         if not ok:
             continue   # the whole subject is NaN: its rows are not run
         var obs = _is_obs(ri, r)
@@ -987,4 +987,4 @@ def pas_stage_simulate[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI
             continue
         var f = fj.w[0]
         var eps = nlme_normal(seed, UInt64(2 * su + 1), UInt64(r - r0))
-        y_out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))
+        y_out[unsafe_offset=r] = ad(f, ml(sq(resid_var(s, par, f)), eps))

@@ -36,7 +36,7 @@ from training.checkpoint import (
     CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, read_checkpoint_unchecked,
 )
 
-comptime _BP = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _BP = Pointer[UInt8, MutUntrackedOrigin]
 
 # verify_model_info's kind names
 comptime VERIFY_KIND_PROGRAM = "program"
@@ -180,12 +180,12 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
         var r = philox4x32_10(ctr, key)
         var u = r[0] >> 8
         if id_range > 0:
-            p[i] = Float32((Int(u) * id_range) >> 24)
+            p[unsafe_offset=i] = Float32((Int(u) * id_range) >> 24)
         else:
             # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :183, fused here and inlined in
             # program_verify_report and sequential_member._probe_report): u < 2^24 times 2^-23 is exact, the same word
             # fused or not; pinned so the census needs no allow entry. Bits unchanged.
-            p[i] = identical_mul(Float32(Int(u)), step) - Float32(1.0)
+            p[unsafe_offset=i] = identical_mul(Float32(Int(u)), step) - Float32(1.0)
     return count
 
 
@@ -232,13 +232,13 @@ def verify_ring_graph(addr: Int, nodes: Int) raises -> Int:
     if nodes < 3:
         # N = 1: [[0], [0]]; N = 2: [[0, 1], [1, 0]]
         for k in range(nodes):  # small-loop(the one or two edges of a small ring)
-            p[k] = Int32(k)
-            p[e + k] = Int32((k + 1) % nodes)
+            p[unsafe_offset=k] = Int32(k)
+            p[unsafe_offset=e + k] = Int32((k + 1) % nodes)
         return e
     for k in range(nodes):  # cpu-route: verification graph made on the host before the run
         var after = (k + 1) % nodes
-        p[k] = Int32(k)
-        p[e + k] = Int32(after)
-        p[nodes + k] = Int32(after)
-        p[e + nodes + k] = Int32(k)
+        p[unsafe_offset=k] = Int32(k)
+        p[unsafe_offset=e + k] = Int32(after)
+        p[unsafe_offset=nodes + k] = Int32(after)
+        p[unsafe_offset=e + nodes + k] = Int32(k)
     return e

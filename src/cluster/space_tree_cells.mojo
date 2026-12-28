@@ -374,14 +374,14 @@ def tree_knn_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims, qn: Fl
     """The k-NN search's distance of row i of `q` to row j of `y`; `qn` and `yn` their squared norms (read by the
     euclidean form only). The statements of `pinned_distance_tile_direct_kernel` and `metric_distance_kernel`."""
     comptime if CELL == TREE_METRIC_PERIODIC:
-        return tree_periodic_cell(q + i * t.d, y + j * t.d, t.d // 2, t.p)
+        return tree_periodic_cell(q.unsafe_offset(i * t.d), y.unsafe_offset(j * t.d), t.d // 2, t.p)
     elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](q, i * t.d, y, j * t.d, t.d)
     else:
         var d = t.d
         if t.form == TREE_FORM_L2:
             comptime if KNN_DIRECT_DISTANCE:
-                return ftz(identical_sqrt(direct_squared_distance(q + i * d, y + j * d, d)))
+                return ftz(identical_sqrt(direct_squared_distance(q.unsafe_offset(i * d), y.unsafe_offset(j * d), d)))
             else:
                 var acc = Float32(0.0)
                 for f in range(d):  # native data loop (one pair's features)
@@ -400,7 +400,7 @@ def tree_knn_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims, qn: Fl
 def tree_cmp_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims) -> Float32:
     """The radius search's comparison distance of row i of `q` to row j of `y` (squared for the euclidean form)."""
     comptime if CELL == TREE_METRIC_PERIODIC:
-        return tree_periodic_cell(q + i * t.d, y + j * t.d, t.d // 2, t.p)
+        return tree_periodic_cell(q.unsafe_offset(i * t.d), y.unsafe_offset(j * t.d), t.d // 2, t.p)
     elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](q, i * t.d, y, j * t.d, t.d)
     else:
@@ -425,7 +425,7 @@ def tree_bound(t: TreeDims, r: Float32) -> Float32:
 def tree_reach_cell[CELL: Int](centre: TFP, node: Int, rows: TFP, row: Int, t: TreeDims) -> Float32:
     """The distance of a row to a ball's centre, as `tree_span` reads the query's: a ball's radius is the largest."""
     comptime if CELL == TREE_METRIC_PERIODIC:
-        return tree_periodic_cell(rows + row * t.d, centre + node * t.d, t.d // 2, t.p)
+        return tree_periodic_cell(rows.unsafe_offset(row * t.d), centre.unsafe_offset(node * t.d), t.d // 2, t.p)
     elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](rows, row * t.d, centre, node * t.d, t.d)
     else:
@@ -515,11 +515,11 @@ def _tree_span_pair[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDim
         return  # no triangle inequality: no bound is compiled (space_tree_form: TREE_FORM_SCAN)
     elif CELL == TREE_METRIC_PERIODIC:
         if not t.ball:  # (no BallTree takes it)
-            _tree_span_periodic(nodef, node, q + i * t.d, t, near, far)
+            _tree_span_periodic(nodef, node, q.unsafe_offset(i * t.d), t, near, far)
     else:
         if not t.ball:
             return  # a box of such a metric has no bound (no KDTree takes one)
-        var centre = nodef + tree_at_centre(t.nodes, t.d)
+        var centre = nodef.unsafe_offset(tree_at_centre(t.nodes, t.d))
         var radius = nodef.unsafe_load(tree_at_radius(t.nodes, t.d) + node)
         var reach = tree_knn_cell[CELL](q, i, centre, node, t, Float32(0.0), Float32(0.0))
         var margin = tree_margin(t)
@@ -534,7 +534,7 @@ def _tree_span_search(nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut ne
     radius, a box by its sides. `near` and `far` hold [0, inf) on entry."""
     var d = t.d
     if t.ball:
-        var centre = nodef + tree_at_centre(t.nodes, d)
+        var centre = nodef.unsafe_offset(tree_at_centre(t.nodes, d))
         var radius = nodef.unsafe_load(tree_at_radius(t.nodes, d) + node)
         if t.form == TREE_FORM_PAIR:
             var pc = tree_knn_cell[0](q, i, centre, node, t, Float32(0.0), Float32(0.0))

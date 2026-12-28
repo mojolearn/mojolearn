@@ -63,14 +63,14 @@ def knn_tiled_bigd_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn
                 var v = Float32(0.0)
                 if r < jn and c < cn:
                     v = ftz(x.unsafe_load((j0 + r) * dd + c0 + c))
-                slab[e] = v
+                slab[unsafe_offset=e] = v
             barrier()
             if live:
                 for c in range(cn):
                     var xi = ftz(x.unsafe_load(i * dd + c0 + c))
                     comptime for r in range(KBJ):
                         acc[r] = l2_unexp_core[NONNEG=True](  # the one distance body (audit w530-t3a)
-                            acc[r], xi, slab[r * KBC + c])
+                            acc[r], xi, slab[unsafe_offset=r * KBC + c])
             barrier()
             c0 += KBC
         if live:

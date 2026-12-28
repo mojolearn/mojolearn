@@ -249,7 +249,7 @@ def cholesky_host_admit(operation: Int, x: MemberMatrix, fitted_n: Int) raises:
 def _scalar(view: MemberMatrix, at: Int) raises -> Int:
     if view.dtype != MEMBER_F64 or at >= view.rows * view.cols:
         raise Error("RuntimeError: mojolearn core: a fitted scalars block holds no word " + String(at))
-    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)[at])
+    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)[unsafe_offset=at])
 
 
 def decomp_families_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -> List[Int]:

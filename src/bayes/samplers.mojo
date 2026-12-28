@@ -208,12 +208,12 @@ struct Plan(ImplicitlyCopyable, Movable):
 @always_inline
 def plan_read(w: I64P) -> Plan:
     return Plan(
-        Int(w[PL_ALGO]), Int(w[PL_KIND]), Int(w[PL_N]), Int(w[PL_P]), Int(w[PL_D]), w[PL_INTERCEPT] != 0,
-        f32_of(w[PL_S0]), f32_of(w[PL_S1]), f32_of(w[PL_S2]), Int(w[PL_CHAINS]), Int(w[PL_WARMUP]),
-        Int(w[PL_SAMPLES]), Int(w[PL_THIN]), Int(w[PL_KEPT]), UInt32(Int(w[PL_SEED_LO]) & 0xFFFFFFFF),
-        UInt32(Int(w[PL_SEED_HI]) & 0xFFFFFFFF), f32_of(w[PL_EPS0]), w[PL_ADAPT_STEP] != 0, w[PL_ADAPT_MASS] != 0,
-        f32_of(w[PL_TARGET]), Int(w[PL_DEPTH]), Int(w[PL_NSTEPS]), f32_of(w[PL_TRAJ]), f32_of(w[PL_SCALE]),
-        w[PL_HAS_INIT] != 0, Int(w[PL_WIN_LO]), Int(w[PL_WIN_HI]), Int(w[PL_STRIDE]),
+        Int(w[unsafe_offset=PL_ALGO]), Int(w[unsafe_offset=PL_KIND]), Int(w[unsafe_offset=PL_N]), Int(w[unsafe_offset=PL_P]), Int(w[unsafe_offset=PL_D]), w[unsafe_offset=PL_INTERCEPT] != 0,
+        f32_of(w[unsafe_offset=PL_S0]), f32_of(w[unsafe_offset=PL_S1]), f32_of(w[unsafe_offset=PL_S2]), Int(w[unsafe_offset=PL_CHAINS]), Int(w[unsafe_offset=PL_WARMUP]),
+        Int(w[unsafe_offset=PL_SAMPLES]), Int(w[unsafe_offset=PL_THIN]), Int(w[unsafe_offset=PL_KEPT]), UInt32(Int(w[unsafe_offset=PL_SEED_LO]) & 0xFFFFFFFF),
+        UInt32(Int(w[unsafe_offset=PL_SEED_HI]) & 0xFFFFFFFF), f32_of(w[unsafe_offset=PL_EPS0]), w[unsafe_offset=PL_ADAPT_STEP] != 0, w[unsafe_offset=PL_ADAPT_MASS] != 0,
+        f32_of(w[unsafe_offset=PL_TARGET]), Int(w[unsafe_offset=PL_DEPTH]), Int(w[unsafe_offset=PL_NSTEPS]), f32_of(w[unsafe_offset=PL_TRAJ]), f32_of(w[unsafe_offset=PL_SCALE]),
+        w[unsafe_offset=PL_HAS_INIT] != 0, Int(w[unsafe_offset=PL_WIN_LO]), Int(w[unsafe_offset=PL_WIN_HI]), Int(w[unsafe_offset=PL_STRIDE]),
     )
 
 
@@ -236,12 +236,12 @@ struct Trans(ImplicitlyCopyable, Movable):
 
 @always_inline
 def _vec(ws: F32P, d: Int, which: Int) -> F32P:
-    return ws + which * d
+    return ws.unsafe_offset(which * d)
 
 
 @always_inline
 def _sc(ws: F32P, nv: Int, d: Int) -> F32P:
-    return ws + nv * d
+    return ws.unsafe_offset(nv * d)
 
 
 @always_inline
@@ -257,12 +257,12 @@ def leapfrog(m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32)
     var d = m.d
     var half = mul(Float32(0.5), eps)
     for i in range(d):
-        r[i] = add(r[i], mul(half, g[i]))
+        r[unsafe_offset=i] = add(r[unsafe_offset=i], mul(half, g[unsafe_offset=i]))
     for i in range(d):
-        th[i] = add(th[i], mul(eps, mul(invm[i], r[i])))
+        th[unsafe_offset=i] = add(th[unsafe_offset=i], mul(eps, mul(invm[unsafe_offset=i], r[unsafe_offset=i])))
     var lp = model_logp_grad(m, th, g)
     for i in range(d):
-        r[i] = add(r[i], mul(half, g[i]))
+        r[unsafe_offset=i] = add(r[unsafe_offset=i], mul(half, g[unsafe_offset=i]))
     return lp
 
 
@@ -270,7 +270,7 @@ def leapfrog(m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32)
 def draw_momentum(pl: Plan, c: Int, it: Int, purpose: Int, base: Int, r: F32P, sqrtm: F32P):
     """r_i = z_i sqrt(M_ii), z_i = normal(seed, chain, iteration, purpose, base + i)."""
     for i in range(pl.d):
-        r[i] = mul(bayes_normal(pl.seed_lo, pl.seed_hi, c, it, purpose, base + i), sqrtm[i])
+        r[unsafe_offset=i] = mul(bayes_normal(pl.seed_lo, pl.seed_hi, c, it, purpose, base + i), sqrtm[unsafe_offset=i])
 
 
 @always_inline
@@ -318,9 +318,9 @@ def _persists_sub(ck_r: F32P, r_new: F32P, srho: F32P, ck_s: F32P, invm: F32P, d
     var b2 = Float32(0.0)
     var b3 = Float32(0.0)
     for j in range(d):
-        var t = add(sub(srho[j], ck_s[j]), ck_r[j])
-        var ta = mul(mul(invm[j], ck_r[j]), t)
-        var tb = mul(mul(invm[j], r_new[j]), t)
+        var t = add(sub(srho[unsafe_offset=j], ck_s[unsafe_offset=j]), ck_r[unsafe_offset=j])
+        var ta = mul(mul(invm[unsafe_offset=j], ck_r[unsafe_offset=j]), t)
+        var tb = mul(mul(invm[unsafe_offset=j], r_new[unsafe_offset=j]), t)
         var lane = j - (j // 4) * 4
         if lane == 0:
             a0 = add(a0, ta)
@@ -363,14 +363,14 @@ def rwm_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
     for i in range(d):
-        wth[i] = add(th[i], mul(pl.scale, bayes_normal(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_PROPOSAL, i)))
+        wth[unsafe_offset=i] = add(th[unsafe_offset=i], mul(pl.scale, bayes_normal(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_PROPOSAL, i)))
     var lp = model_logp_grad(m, wth, wg)
-    var a = accept_of(sub(lp, sc[BS_LOGP]))
+    var a = accept_of(sub(lp, sc[unsafe_offset=BS_LOGP]))
     var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
     if u < a:
         copyv(th, wth, d)
         copyv(_vec(ws, d, BV_GRAD), wg, d)
-        sc[BS_LOGP] = lp
+        sc[unsafe_offset=BS_LOGP] = lp
     return Trans(a, 0, False, 0)
 
 
@@ -399,12 +399,12 @@ def hmc_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -
     var wr = _vec(ws, d, BV_WR)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
-    var eps = sc[BS_EPS]
+    var eps = sc[unsafe_offset=BS_EPS]
     draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, wr, _vec(ws, d, BV_SQRTM))
-    var h0 = sub(kinetic(wr, invm, d), sc[BS_LOGP])
+    var h0 = sub(kinetic(wr, invm, d), sc[unsafe_offset=BS_LOGP])
     copyv(wth, th, d)
     copyv(wg, g, d)
-    var lp = sc[BS_LOGP]
+    var lp = sc[unsafe_offset=BS_LOGP]
     var steps = hmc_steps(pl, eps)
     for _ in range(steps):  # the trajectory's leapfrog steps (an iteration bound)
         lp = leapfrog(m, wth, wr, wg, invm, eps)
@@ -415,7 +415,7 @@ def hmc_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -
     if u < a:
         copyv(th, wth, d)
         copyv(g, wg, d)
-        sc[BS_LOGP] = lp
+        sc[unsafe_offset=BS_LOGP] = lp
     return Trans(a, steps, diverging, 0)
 
 
@@ -445,9 +445,9 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
     var ckr = _vec(ws, d, BV_CK)
     var cks = _vec(ws, d, BV_CK + pl.depth)
     var sc = _sc(ws, nv, d)
-    var eps = sc[BS_EPS]
+    var eps = sc[unsafe_offset=BS_EPS]
     draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, rl, _vec(ws, d, BV_SQRTM))
-    var lp0 = sc[BS_LOGP]
+    var lp0 = sc[unsafe_offset=BS_LOGP]
     var h0 = sub(kinetic(rl, invm, d), lp0)
     copyv(rr, rl, d)
     copyv(rho, rl, d)
@@ -510,15 +510,15 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
                     slp = wlp
                 sub_w = nw
             for j in range(d):
-                srho[j] = add(srho[j], wr[j])
+                srho[unsafe_offset=j] = add(srho[unsafe_offset=j], wr[unsafe_offset=j])
             var idx_max = _bits(k >> 1)
             if (k & 1) == 0:
-                copyv(ckr + idx_max * d, wr, d)
-                copyv(cks + idx_max * d, srho, d)
+                copyv(ckr.unsafe_offset(idx_max * d), wr, d)
+                copyv(cks.unsafe_offset(idx_max * d), srho, d)
             var idx_min = idx_max - _bits(((~k) & (k + 1)) - 1) + 1
             var i = idx_max
             while i >= idx_min:  # H4: the completed sub-subtrees that end at this leaf, largest index first
-                if not _persists_sub(ckr + i * d, wr, srho, cks + i * d, invm, d):
+                if not _persists_sub(ckr.unsafe_offset(i * d), wr, srho, cks.unsafe_offset(i * d), invm, d):
                     valid = False
                     break
                 i -= 1
@@ -546,13 +546,13 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
             plp = slp
         log_w = lse_pair(log_w, sub_w)
         for j in range(d):
-            rho[j] = add(rho[j], srho[j])
+            rho[unsafe_offset=j] = add(rho[unsafe_offset=j], srho[unsafe_offset=j])
         depth += 1
         if not persists(rl, rr, rho, invm, d):  # H4 on the whole trajectory
             break
     copyv(th, prop, d)
     copyv(g, propg, d)
-    sc[BS_LOGP] = plp
+    sc[unsafe_offset=BS_LOGP] = plp
     var a = div(acc_sum, Float32(acc_n)) if acc_n > 0 else Float32(0.0)
     return Trans(a, leaps, diverging, depth)
 
@@ -572,13 +572,13 @@ def find_step_size(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int):
     var wr = _vec(ws, d, BV_WR)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
-    var eps = sc[BS_EPS]
+    var eps = sc[unsafe_offset=BS_EPS]
     var direction = 0
     for trial in range(BAYES_STEP_TRIALS):  # H8: at most 50 trials (an iteration bound)
         copyv(wth, th, d)
         copyv(wg, g, d)
         draw_momentum(pl, c, it, BAYES_P_STEP_SEARCH, trial * d, wr, sqrtm)
-        var h0 = sub(kinetic(wr, invm, d), sc[BS_LOGP])
+        var h0 = sub(kinetic(wr, invm, d), sc[unsafe_offset=BS_LOGP])
         var lp = leapfrog(m, wth, wr, wg, invm, eps)
         var h = sub(kinetic(wr, invm, d), lp)
         if h != h:
@@ -592,19 +592,19 @@ def find_step_size(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int):
             break
         eps = mul(Float32(2.0), eps) if direction == 1 else mul(Float32(0.5), eps)
         if eps > Float32(1.0e7) or eps == Float32(0.0):
-            sc[BS_STATUS] = Float32(STATUS_STEP_SEARCH)
+            sc[unsafe_offset=BS_STATUS] = Float32(STATUS_STEP_SEARCH)
             break
-    sc[BS_EPS] = eps
+    sc[unsafe_offset=BS_EPS] = eps
 
 
 @always_inline
 def da_restart(ws: F32P, nv: Int, d: Int):
     """Dual averaging restarts at the current step: mu = log(10 eps), s_bar = x_bar = 0, count 0."""
     var sc = _sc(ws, nv, d)
-    sc[BS_MU] = lg(mul(Float32(10.0), sc[BS_EPS]))
-    sc[BS_SBAR] = Float32(0.0)
-    sc[BS_XBAR] = Float32(0.0)
-    sc[BS_DACOUNT] = Float32(0.0)
+    sc[unsafe_offset=BS_MU] = lg(mul(Float32(10.0), sc[unsafe_offset=BS_EPS]))
+    sc[unsafe_offset=BS_SBAR] = Float32(0.0)
+    sc[unsafe_offset=BS_XBAR] = Float32(0.0)
+    sc[unsafe_offset=BS_DACOUNT] = Float32(0.0)
 
 
 @always_inline
@@ -614,15 +614,15 @@ def da_update(pl: Plan, ws: F32P, nv: Int, accept: Float32):
     var d = pl.d
     var sc = _sc(ws, nv, d)
     var a = accept if accept < Float32(1.0) else Float32(1.0)
-    var t = add(sc[BS_DACOUNT], Float32(1.0))
-    sc[BS_DACOUNT] = t
+    var t = add(sc[unsafe_offset=BS_DACOUNT], Float32(1.0))
+    sc[unsafe_offset=BS_DACOUNT] = t
     var eta = div(Float32(1.0), add(t, DA_T0))
-    var sbar = add(mul(sub(Float32(1.0), eta), sc[BS_SBAR]), mul(eta, sub(pl.target, a)))
-    sc[BS_SBAR] = sbar
-    var x = sub(sc[BS_MU], div(mul(sbar, sq(t)), DA_GAMMA))
+    var sbar = add(mul(sub(Float32(1.0), eta), sc[unsafe_offset=BS_SBAR]), mul(eta, sub(pl.target, a)))
+    sc[unsafe_offset=BS_SBAR] = sbar
+    var x = sub(sc[unsafe_offset=BS_MU], div(mul(sbar, sq(t)), DA_GAMMA))
     var x_eta = ex(mul(-DA_KAPPA, lg(t)))
-    sc[BS_XBAR] = add(mul(sub(Float32(1.0), x_eta), sc[BS_XBAR]), mul(x_eta, x))
-    sc[BS_EPS] = ex(x)
+    sc[unsafe_offset=BS_XBAR] = add(mul(sub(Float32(1.0), x_eta), sc[unsafe_offset=BS_XBAR]), mul(x_eta, x))
+    sc[unsafe_offset=BS_EPS] = ex(x)
 
 
 @always_inline
@@ -632,12 +632,12 @@ def welford_add(ws: F32P, nv: Int, d: Int):
     var mean = _vec(ws, d, BV_WMEAN)
     var m2 = _vec(ws, d, BV_WM2)
     var sc = _sc(ws, nv, d)
-    var n = add(sc[BS_WCOUNT], Float32(1.0))
-    sc[BS_WCOUNT] = n
+    var n = add(sc[unsafe_offset=BS_WCOUNT], Float32(1.0))
+    sc[unsafe_offset=BS_WCOUNT] = n
     for i in range(d):
-        var delta = sub(th[i], mean[i])
-        mean[i] = add(mean[i], div(delta, n))
-        m2[i] = add(m2[i], mul(delta, sub(th[i], mean[i])))
+        var delta = sub(th[unsafe_offset=i], mean[unsafe_offset=i])
+        mean[unsafe_offset=i] = add(mean[unsafe_offset=i], div(delta, n))
+        m2[unsafe_offset=i] = add(m2[unsafe_offset=i], mul(delta, sub(th[unsafe_offset=i], mean[unsafe_offset=i])))
 
 
 @always_inline
@@ -647,24 +647,24 @@ def window_end_body(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P):
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
-    if sc[BS_STATUS] != Float32(0.0):
+    if sc[unsafe_offset=BS_STATUS] != Float32(0.0):
         return
     var invm = _vec(ws, d, BV_INVM)
     var sqrtm = _vec(ws, d, BV_SQRTM)
     var mean = _vec(ws, d, BV_WMEAN)
     var m2 = _vec(ws, d, BV_WM2)
-    var n = sc[BS_WCOUNT]
+    var n = sc[unsafe_offset=BS_WCOUNT]
     if n >= Float32(2.0):
         var w1 = div(n, add(n, Float32(5.0)))
         var w2 = mul(Float32(1.0e-3), div(Float32(5.0), add(n, Float32(5.0))))
         var nm1 = sub(n, Float32(1.0))
         for i in range(d):
-            var v = add(mul(w1, div(m2[i], nm1)), w2)
-            invm[i] = v
-            sqrtm[i] = div(Float32(1.0), sq(v))
+            var v = add(mul(w1, div(m2[unsafe_offset=i], nm1)), w2)
+            invm[unsafe_offset=i] = v
+            sqrtm[unsafe_offset=i] = div(Float32(1.0), sq(v))
     zerov(mean, d)
     zerov(m2, d)
-    sc[BS_WCOUNT] = Float32(0.0)
+    sc[unsafe_offset=BS_WCOUNT] = Float32(0.0)
     if pl.adapt_step:
         find_step_size(pl, m, c, it, ws, nv)
         da_restart(ws, nv, d)
@@ -676,10 +676,10 @@ def warmup_end_body(pl: Plan, ws: F32P):
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
-    if sc[BS_STATUS] != Float32(0.0):
+    if sc[unsafe_offset=BS_STATUS] != Float32(0.0):
         return
-    if pl.adapt_step and pl.algo != ALGO_RWM and sc[BS_DACOUNT] > Float32(0.0):
-        sc[BS_EPS] = ex(sc[BS_XBAR])
+    if pl.adapt_step and pl.algo != ALGO_RWM and sc[unsafe_offset=BS_DACOUNT] > Float32(0.0):
+        sc[unsafe_offset=BS_EPS] = ex(sc[unsafe_offset=BS_XBAR])
 
 
 @always_inline
@@ -696,34 +696,34 @@ def init_body(pl: Plan, m: ModelView, c: Int, ws: F32P, init: F32P):
     var sqrtm = _vec(ws, d, BV_SQRTM)
     var sc = _sc(ws, nv, d)
     for i in range(d):
-        invm[i] = Float32(1.0)
-        sqrtm[i] = Float32(1.0)
-    sc[BS_EPS] = pl.eps0
+        invm[unsafe_offset=i] = Float32(1.0)
+        sqrtm[unsafe_offset=i] = Float32(1.0)
+    sc[unsafe_offset=BS_EPS] = pl.eps0
     var ok = False
     if pl.has_init:
-        copyv(th, init + c * d, d)
+        copyv(th, init.unsafe_offset(c * d), d)
         var lp = model_logp_grad(m, th, g)
         ok = finite(lp)
         for i in range(d):
-            ok = ok and finite(g[i])
-        sc[BS_LOGP] = lp
+            ok = ok and finite(g[unsafe_offset=i])
+        sc[unsafe_offset=BS_LOGP] = lp
         if not ok:
-            sc[BS_STATUS] = Float32(STATUS_BAD_INIT)
+            sc[unsafe_offset=BS_STATUS] = Float32(STATUS_BAD_INIT)
             return
     else:
         for a in range(BAYES_INIT_ATTEMPTS):  # the attempts (an iteration bound)
             for i in range(d):
                 var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, a, BAYES_P_INIT_POS, i)
-                th[i] = add(Float32(-2.0), mul(Float32(4.0), u))
+                th[unsafe_offset=i] = add(Float32(-2.0), mul(Float32(4.0), u))
             var lp = model_logp_grad(m, th, g)
             ok = finite(lp)
             for i in range(d):
-                ok = ok and finite(g[i])
-            sc[BS_LOGP] = lp
+                ok = ok and finite(g[unsafe_offset=i])
+            sc[unsafe_offset=BS_LOGP] = lp
             if ok:
                 break
         if not ok:
-            sc[BS_STATUS] = Float32(STATUS_NO_INIT)
+            sc[unsafe_offset=BS_STATUS] = Float32(STATUS_NO_INIT)
             return
     if pl.algo != ALGO_RWM and pl.adapt_step and pl.warmup > 0:
         find_step_size(pl, m, c, 0, ws, nv)
@@ -740,7 +740,7 @@ def segment_body(pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, o
     var sc = _sc(ws, nv, d)
     var cs = pl.chains * pl.kept
     for it in range(it0, it1):  # the segment's iterations (sequential by nature: a Markov chain)
-        if sc[BS_STATUS] != Float32(0.0):
+        if sc[unsafe_offset=BS_STATUS] != Float32(0.0):
             return
         var tr: Trans
         if pl.algo == ALGO_RWM:
@@ -761,12 +761,12 @@ def segment_body(pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, o
             continue
         var s = j // pl.thin
         var at = c * pl.kept + s
-        copyv(out_u + at * d, _vec(ws, d, BV_POS), d)
-        ef[EF_ACCEPT * cs + at] = tr.accept
-        ef[EF_ENERGY * cs + at] = -sc[BS_LOGP]
-        ei[EI_DIVERGING * cs + at] = Int64(1) if tr.diverging else Int64(0)
-        ei[EI_STEPS * cs + at] = Int64(tr.steps)
-        ei[EI_DEPTH * cs + at] = Int64(tr.depth)
+        copyv(out_u.unsafe_offset(at * d), _vec(ws, d, BV_POS), d)
+        ef[unsafe_offset=EF_ACCEPT * cs + at] = tr.accept
+        ef[unsafe_offset=EF_ENERGY * cs + at] = -sc[unsafe_offset=BS_LOGP]
+        ei[unsafe_offset=EI_DIVERGING * cs + at] = Int64(1) if tr.diverging else Int64(0)
+        ei[unsafe_offset=EI_STEPS * cs + at] = Int64(tr.steps)
+        ei[unsafe_offset=EI_DEPTH * cs + at] = Int64(tr.depth)
 
 
 @always_inline
@@ -775,7 +775,7 @@ def final_body(pl: Plan, c: Int, ws: F32P, pos: F32P, step: F32P, invm_out: F32P
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
-    copyv(pos + c * d, _vec(ws, d, BV_POS), d)
-    copyv(invm_out + c * d, _vec(ws, d, BV_INVM), d)
-    step[c] = sc[BS_EPS]
-    status[c] = sc[BS_STATUS]
+    copyv(pos.unsafe_offset(c * d), _vec(ws, d, BV_POS), d)
+    copyv(invm_out.unsafe_offset(c * d), _vec(ws, d, BV_INVM), d)
+    step[unsafe_offset=c] = sc[unsafe_offset=BS_EPS]
+    status[unsafe_offset=c] = sc[unsafe_offset=BS_STATUS]

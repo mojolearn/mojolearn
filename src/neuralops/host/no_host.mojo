@@ -46,7 +46,7 @@ def _zero(dst: NoPtr, n: Int):
     def task(c: Int) {imm dst, imm n}:
         var hi = min(n, (c + 1) * NO_HOST_CHUNK)
         for i in range(c * NO_HOST_CHUNK, hi):  # the task's words
-            dst[i] = Float32(0)
+            dst[unsafe_offset=i] = Float32(0)
 
     host_parallelize(task, no_chunks(n), n)
 
@@ -149,7 +149,7 @@ def no_run_host(p: NoProgram) raises:
         for b in range(nf):  # driver-loop: the first output
             if p.f_kind[b] == NO_BUF_OUTPUT:
                 var o = _fp(p.f_addr[b])
-                o[0] = -o[0]
+                o[unsafe_offset=0] = -o[unsafe_offset=0]
                 break
     _ = len(store)
     _ = len(istore)

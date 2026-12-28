@@ -108,7 +108,7 @@ def _croston_reg(t: Int, a: Args):
     state and the previous value in registers; the same operations in the
     same order as the compacted arrays, none stored."""
     var n = a.i0
-    var y = a.p0 + t * n
+    var y = a.p0.unsafe_offset(t * n)
     var alpha = Float32(0.1)
     var c = sub(Float32(1.0), alpha)
     var nd = 0
@@ -156,9 +156,9 @@ def op_croston(t: Int, a: Args):
             _croston_reg(t, a)
             return
     var n = a.i0
-    var y = a.p0 + t * n
-    var dem = a.p2 + t * 2 * n
-    var itv = dem + n
+    var y = a.p0.unsafe_offset(t * n)
+    var dem = a.p2.unsafe_offset(t * 2 * n)
+    var itv = dem.unsafe_offset(n)
     var nd = 0
     var ni = 0
     var prev = 0

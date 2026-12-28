@@ -12,11 +12,11 @@ index 553e5644b1..e4c2a8c6fb 100644
      PF, PI, opt_abs, opt_is_nan, opt_sqrt, opt_max, opt_min, opt_clamp, opt_norm_inf, opt_dot, opt_cholesky,
 @@ -508,6 +509,9 @@ def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, in
          for i in range(m):  # small-loop(over the rows): the projection (Q6) and the dual step
-             var zr = _nd_add(_nd_mul(alpha, zt[i]), _nd_mul(om, z[i]))
-             var zn = opt_clamp(_nd_add(zr, _nd_div(y[i], rv[i])), ls[i], us[i])
+             var zr = _nd_add(_nd_mul(alpha, zt[unsafe_offset=i]), _nd_mul(om, z[unsafe_offset=i]))
+             var zn = opt_clamp(_nd_add(zr, _nd_div(y[unsafe_offset=i], rv[unsafe_offset=i])), ls[unsafe_offset=i], us[unsafe_offset=i])
 +            # SABOTAGE optimize-qp-projection-gpu (lane nf-lpqp): the projected z scaled by 0.999, GPU bindings only
 +            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
 +                zn = _nd_mul(zn, Float32(0.999))
-             var d = _nd_mul(rv[i], _nd_sub(zr, zn))
-             dy[i] = d
-             y[i] = _nd_add(y[i], d)
+             var d = _nd_mul(rv[unsafe_offset=i], _nd_sub(zr, zn))
+             dy[unsafe_offset=i] = d
+             y[unsafe_offset=i] = _nd_add(y[unsafe_offset=i], d)

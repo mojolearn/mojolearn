@@ -68,7 +68,7 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """Op 0 `matmul_fp64(a, b, *, transpose_a, transpose_b, device)`: a and b float64 numbers (cast once by the call).
     The field `product`, float64 (m, n). The empty sum (a contracted extent of 0) is zeros and runs nothing."""
     var who = String("mojolearn.linalg.matmul_fp64")
-    if (q[_I_DTYPE0] & MEMBER_DTYPE_MASK) != MEMBER_F64 or (q[_I_DTYPE1] & MEMBER_DTYPE_MASK) != MEMBER_F64:
+    if (q[unsafe_offset=_I_DTYPE0] & MEMBER_DTYPE_MASK) != MEMBER_F64 or (q[unsafe_offset=_I_DTYPE1] & MEMBER_DTYPE_MASK) != MEMBER_F64:
         raise Error("TypeError: " + who + ": a and b must hold float64 numbers")
     var e = product_request_extents(who, q, _I_RANK0, _I_RANK1, _I_TRANSPOSE_A, _I_TRANSPOSE_B)
     var m = e[0]
@@ -78,7 +78,7 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(f5_field(String("product"), MEMBER_F64, shape, k == 0))
     if m * n > 0 and k > 0:
-        _gemm([f5_addr(fields[0]), a[0], a[1]], [m, n, k, e[3]])
+        _gemm([f5_addr(fields[0]), a[unsafe_offset=0], a[unsafe_offset=1]], [m, n, k, e[3]])
     f5_mint(fields^, result)
 
 

@@ -66,7 +66,7 @@ comptime _MOST_CELLS = 1 << 28
 
 def _size_of(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
     var shape = List[Int]()
-    for v in fn_numbers(a[_A_SIZE], q[_Q_SIZE_COUNT]):  # small-loop(the size's axes)
+    for v in fn_numbers(a[unsafe_offset=_A_SIZE], q[unsafe_offset=_Q_SIZE_COUNT]):  # small-loop(the size's axes)
         if not (v >= 0.0) or Float64(Int(v)) != v:
             raise Error("ValueError: `size` must be a non-negative integer or `None`")
         shape.append(Int(v))
@@ -74,7 +74,7 @@ def _size_of(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
 
 
 def _seed_of(q: FnIntPtr, who: String) raises -> UInt64:
-    return UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
+    return UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
 
 
 # ---------------------------------------------------------------- normal_inverse_gamma
@@ -91,7 +91,7 @@ def _nig(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if k >= first:
             rank = max(rank, len(given[k].dims))
     var size = List[Int]()
-    var sized = which == 4 and q[_Q_SIZE_COUNT] > 0
+    var sized = which == 4 and q[unsafe_offset=_Q_SIZE_COUNT] > 0
     if sized:
         size = _size_of(a, q)
         rank = max(rank, len(size))

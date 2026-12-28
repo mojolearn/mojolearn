@@ -3,15 +3,15 @@
 @@ -164,5 +164,5 @@
      var names = List[ScoreLabelKey]()
      if names_given:
--        names = names_column_keys(a[_A_NAMES], a[_A_NAMES_OFFSETS], q[_Q_NAMES_WIDTH], q[_Q_NAMES_COUNT])
-+        names = names_column_keys(a[_A_FIRST], a[_A_FIRST_OFFSETS], q[_Q_FIRST_WIDTH], q[_Q_FIRST_COUNT])  # SABOTAGE single-cell-and-one-hot-faults (lane w654b; recut by lane w663 for the text columns): category_codes / name_positions look up the index for the names (host, both columns)
+-        names = names_column_keys(a[unsafe_offset=_A_NAMES], a[unsafe_offset=_A_NAMES_OFFSETS], q[unsafe_offset=_Q_NAMES_WIDTH], q[unsafe_offset=_Q_NAMES_COUNT])
++        names = names_column_keys(a[unsafe_offset=_A_FIRST], a[unsafe_offset=_A_FIRST_OFFSETS], q[unsafe_offset=_Q_FIRST_WIDTH], q[unsafe_offset=_Q_FIRST_COUNT])  # SABOTAGE single-cell-and-one-hot-faults (lane w654b; recut by lane w663 for the text columns): category_codes / name_positions look up the index for the names (host, both columns)
      var text = String(NAMES_MISSING_TEXT)
      if fn_given(q, _Q_MISSING_GIVEN):
 @@ -193,5 +193,5 @@
      var src = _I64P(unsafe_from_address=counts_array.address)
      for j in range(lists):  # small-loop(the lists: a few modalities)
--        counts.append(Int(src[j]))
-+        counts.append(Int(src[lists - 1 - j]))  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): intersect_names reads the list lengths in reverse
+-        counts.append(Int(src[unsafe_offset=j]))
++        counts.append(Int(src[unsafe_offset=lists - 1 - j]))  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): intersect_names reads the list lengths in reverse
      var answer = intersect_names(names, counts)
      var out_names: List[String] = [String("keep"), String("starts"), String("subset")]
 @@ -235,5 +235,5 @@

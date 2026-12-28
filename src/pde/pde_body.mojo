@@ -145,8 +145,8 @@ def pde_second_diff(src: PdePtr, i: Int, u: Float32, axis: Int, n0: Int, n1: Int
     var c = pde_coord(i, n1, n2, axis)
     var n = pde_extent(n0, n1, n2, axis)
     var s = pde_stride(n1, n2, axis)
-    var ul = src[pde_shift(i, c, n, s, -1, bc)]
-    var ur = src[pde_shift(i, c, n, s, 1, bc)]
+    var ul = src[unsafe_offset=pde_shift(i, c, n, s, -1, bc)]
+    var ur = src[unsafe_offset=pde_shift(i, c, n, s, 1, bc)]
     return ftz(ftz(ul + ur) - ftz(u + u))
 
 
@@ -156,7 +156,7 @@ def pde_neighbor_sum(src: PdePtr, i: Int, axis: Int, n0: Int, n1: Int, n2: Int, 
     var c = pde_coord(i, n1, n2, axis)
     var n = pde_extent(n0, n1, n2, axis)
     var s = pde_stride(n1, n2, axis)
-    return ftz(src[pde_shift(i, c, n, s, -1, bc)] + src[pde_shift(i, c, n, s, 1, bc)])
+    return ftz(src[unsafe_offset=pde_shift(i, c, n, s, -1, bc)] + src[unsafe_offset=pde_shift(i, c, n, s, 1, bc)])
 
 
 @always_inline
@@ -175,14 +175,14 @@ def pde_heat_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, 
     """One forward-Euler (FTCS) step of u_t = D lap u at element i: u + r_a ((left + right) - (u + u)) for the
     active axes in axis order, r_a = D dt / dx_a^2; a Dirichlet node is set to g."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        dst[i] = g
+        dst[unsafe_offset=i] = g
         return
-    var u = src[i]
+    var u = src[unsafe_offset=i]
     var acc = u
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         var lap = pde_second_diff(src, i, u, a, n0, n1, n2, bc)
         acc = ftz(acc + ftz(identical_mul(pde_pick(a, r0, r1, r2), lap)))
-    dst[i] = acc
+    dst[unsafe_offset=i] = acc
 
 
 @always_inline
@@ -191,7 +191,7 @@ def pde_operator_value(x: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int,
     """(A x)_i for the backward-Euler operator A = (1 + 2 sum r_a) I - sum r_a (left + right): diag x_i first,
     then minus r_a (left + right) for the active axes in axis order. THE one body of A: the conjugate-gradient
     product and the initial residual both call it."""
-    var acc = ftz(identical_mul(diag, x[i]))
+    var acc = ftz(identical_mul(diag, x[unsafe_offset=i]))
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         var nb = pde_neighbor_sum(x, i, a, n0, n1, n2, bc)
         acc = ftz(acc - ftz(identical_mul(pde_pick(a, r0, r1, r2), nb)))
@@ -204,22 +204,22 @@ def pde_jacobi_point(b: PdePtr, x: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int
     """One Jacobi sweep of A x = b at element i: (b_i + r_a (left + right) for the active axes in axis order)
     times 1 / diag (the word made once on the host, `pde_plan`); a Dirichlet node is g."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        dst[i] = g
+        dst[unsafe_offset=i] = g
         return
-    var acc = b[i]
+    var acc = b[unsafe_offset=i]
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         var nb = pde_neighbor_sum(x, i, a, n0, n1, n2, bc)
         acc = ftz(acc + ftz(identical_mul(pde_pick(a, r0, r1, r2), nb)))
-    dst[i] = ftz(identical_mul(acc, inv_diag))
+    dst[unsafe_offset=i] = ftz(identical_mul(acc, inv_diag))
 
 
 @always_inline
 def pde_cg_start_point(b: PdePtr, x: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int, bc: Int, g: Float32):
     """x_0 = b (the previous step), with g on the Dirichlet nodes."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        x[i] = g
+        x[unsafe_offset=i] = g
         return
-    x[i] = b[i]
+    x[unsafe_offset=i] = b[unsafe_offset=i]
 
 
 @always_inline
@@ -227,12 +227,12 @@ def pde_cg_residual_point(b: PdePtr, x: PdePtr, r: PdePtr, p: PdePtr, i: Int, n0
                           first: Int, bc: Int, diag: Float32, r0: Float32, r1: Float32, r2: Float32):
     """r_0 = p_0 = b - A x_0; zero on the Dirichlet nodes (they are known, not unknowns)."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        r[i] = Float32(0)
-        p[i] = Float32(0)
+        r[unsafe_offset=i] = Float32(0)
+        p[unsafe_offset=i] = Float32(0)
         return
-    var v = ftz(b[i] - pde_operator_value(x, i, n0, n1, n2, first, bc, diag, r0, r1, r2))
-    r[i] = v
-    p[i] = v
+    var v = ftz(b[unsafe_offset=i] - pde_operator_value(x, i, n0, n1, n2, first, bc, diag, r0, r1, r2))
+    r[unsafe_offset=i] = v
+    p[unsafe_offset=i] = v
 
 
 @always_inline
@@ -240,22 +240,22 @@ def pde_cg_product_point(p: PdePtr, q: PdePtr, i: Int, n0: Int, n1: Int, n2: Int
                          diag: Float32, r0: Float32, r1: Float32, r2: Float32):
     """q = A p; zero on the Dirichlet nodes (p is zero there)."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        q[i] = Float32(0)
+        q[unsafe_offset=i] = Float32(0)
         return
-    q[i] = pde_operator_value(p, i, n0, n1, n2, first, bc, diag, r0, r1, r2)
+    q[unsafe_offset=i] = pde_operator_value(p, i, n0, n1, n2, first, bc, diag, r0, r1, r2)
 
 
 @always_inline
 def pde_cg_update_point(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, i: Int, alpha: Float32):
     """x += alpha p, then r -= alpha q, each product pinned and each sum flushed."""
-    x[i] = ftz(x[i] + ftz(identical_mul(alpha, p[i])))
-    r[i] = ftz(r[i] - ftz(identical_mul(alpha, q[i])))
+    x[unsafe_offset=i] = ftz(x[unsafe_offset=i] + ftz(identical_mul(alpha, p[unsafe_offset=i])))
+    r[unsafe_offset=i] = ftz(r[unsafe_offset=i] - ftz(identical_mul(alpha, q[unsafe_offset=i])))
 
 
 @always_inline
 def pde_cg_direction_point(r: PdePtr, p: PdePtr, i: Int, beta: Float32):
     """p = r + beta p."""
-    p[i] = ftz(r[i] + ftz(identical_mul(beta, p[i])))
+    p[unsafe_offset=i] = ftz(r[unsafe_offset=i] + ftz(identical_mul(beta, p[unsafe_offset=i])))
 
 
 @always_inline
@@ -300,13 +300,13 @@ def pde_reduce_term(term: Int, a: PdePtr, b: PdePtr, i: Int, n0: Int, n1: Int, n
     """Word i of a reduction's input: the value a_i, the weighted square of a_i, the weighted product a_i b_i, or
     the shallow-water speed of cell i of the state a (n0 n1 n2 cells)."""
     if term == PDE_TERM_SQ:
-        var x = a[i]
+        var x = a[unsafe_offset=i]
         return pde_dot_term(x, x, pde_weight(i, n0, n1, n2, first, bc))
     if term == PDE_TERM_DOT:
-        return pde_dot_term(a[i], b[i], pde_weight(i, n0, n1, n2, first, bc))
+        return pde_dot_term(a[unsafe_offset=i], b[unsafe_offset=i], pde_weight(i, n0, n1, n2, first, bc))
     if term == PDE_TERM_SPEED:
         return pde_sw_cell_speed(a, n0 * n1 * n2, i, grav)
-    return a[i]
+    return a[unsafe_offset=i]
 
 
 # ---------------------------------------------------------------- advection
@@ -318,19 +318,19 @@ def pde_upwind_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n2: Int
     """One first-order upwind step of u_t + c . grad u = 0: u - nu_a (u - left) for nu_a >= 0, u - nu_a (right - u)
     for nu_a < 0, the active axes in axis order, nu_a = c_a dt / dx_a (an input word: hazard row 3)."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        dst[i] = g
+        dst[unsafe_offset=i] = g
         return
-    var u = src[i]
+    var u = src[unsafe_offset=i]
     var acc = u
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         var nu = pde_pick(a, nu0, nu1, nu2)
         var d: Float32
         if nu >= Float32(0):
-            d = ftz(u - src[pde_neighbor(i, a, -1, n0, n1, n2, bc)])
+            d = ftz(u - src[unsafe_offset=pde_neighbor(i, a, -1, n0, n1, n2, bc)])
         else:
-            d = ftz(src[pde_neighbor(i, a, 1, n0, n1, n2, bc)] - u)
+            d = ftz(src[unsafe_offset=pde_neighbor(i, a, 1, n0, n1, n2, bc)] - u)
         acc = ftz(acc - ftz(identical_mul(nu, d)))
-    dst[i] = acc
+    dst[unsafe_offset=i] = acc
 
 
 @always_inline
@@ -343,13 +343,13 @@ def pde_lax_wendroff_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n
     acc += k_ab ((u[+a+b] - u[+a-b]) - (u[-a+b] - u[-a-b])), k_ab = nu_a nu_b / 4. The coefficients are made once
     on the host (`pde_plan`)."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        dst[i] = g
+        dst[unsafe_offset=i] = g
         return
-    var u = src[i]
+    var u = src[unsafe_offset=i]
     var acc = u
     for a in range(first, 3):  # small-loop: the active axes, in axis order
-        var ul = src[pde_neighbor(i, a, -1, n0, n1, n2, bc)]
-        var ur = src[pde_neighbor(i, a, 1, n0, n1, n2, bc)]
+        var ul = src[unsafe_offset=pde_neighbor(i, a, -1, n0, n1, n2, bc)]
+        var ur = src[unsafe_offset=pde_neighbor(i, a, 1, n0, n1, n2, bc)]
         acc = ftz(acc - ftz(identical_mul(pde_pick(a, h0, h1, h2), ftz(ur - ul))))
         acc = ftz(acc + ftz(identical_mul(pde_pick(a, q0, q1, q2), ftz(ftz(ul + ur) - ftz(u + u)))))
     for a in range(first, 3):  # small-loop: the axis pairs a < b, in order
@@ -357,13 +357,13 @@ def pde_lax_wendroff_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n
             var k = k01 if (a == 0 and b == 1) else (k02 if a == 0 else k12)
             var ip = pde_neighbor(i, a, 1, n0, n1, n2, bc)
             var im = pde_neighbor(i, a, -1, n0, n1, n2, bc)
-            var upp = src[pde_neighbor(ip, b, 1, n0, n1, n2, bc)]
-            var upm = src[pde_neighbor(ip, b, -1, n0, n1, n2, bc)]
-            var ump = src[pde_neighbor(im, b, 1, n0, n1, n2, bc)]
-            var umm = src[pde_neighbor(im, b, -1, n0, n1, n2, bc)]
+            var upp = src[unsafe_offset=pde_neighbor(ip, b, 1, n0, n1, n2, bc)]
+            var upm = src[unsafe_offset=pde_neighbor(ip, b, -1, n0, n1, n2, bc)]
+            var ump = src[unsafe_offset=pde_neighbor(im, b, 1, n0, n1, n2, bc)]
+            var umm = src[unsafe_offset=pde_neighbor(im, b, -1, n0, n1, n2, bc)]
             var cross = ftz(ftz(upp - upm) - ftz(ump - umm))
             acc = ftz(acc + ftz(identical_mul(k, cross)))
-    dst[i] = acc
+    dst[unsafe_offset=i] = acc
 
 
 # ---------------------------------------------------------------- the wave equation
@@ -375,14 +375,14 @@ def pde_wave_start_point(src: PdePtr, vel: PdePtr, dst: PdePtr, i: Int, n0: Int,
     """The first step of u_tt = c^2 lap u from u^0 and the initial velocity v: u + dt v, then + hs_a
     ((left + right) - (u + u)) for the active axes in axis order, hs_a = s_a / 2, s_a = (c dt / dx_a)^2."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        dst[i] = g
+        dst[unsafe_offset=i] = g
         return
-    var u = src[i]
-    var acc = ftz(u + ftz(identical_mul(dt, vel[i])))
+    var u = src[unsafe_offset=i]
+    var acc = ftz(u + ftz(identical_mul(dt, vel[unsafe_offset=i])))
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         acc = ftz(acc + ftz(identical_mul(pde_pick(a, hs0, hs1, hs2), pde_second_diff(src, i, u, a, n0, n1, n2,
                                                                                       bc))))
-    dst[i] = acc
+    dst[unsafe_offset=i] = acc
 
 
 @always_inline
@@ -391,23 +391,23 @@ def pde_leapfrog_point(prev: PdePtr, cur: PdePtr, dst: PdePtr, i: Int, n0: Int, 
     """One leapfrog step: (u + u) - u_prev, then + s_a ((left + right) - (u + u)) for the active axes in axis
     order."""
     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
-        dst[i] = g
+        dst[unsafe_offset=i] = g
         return
-    var u = cur[i]
-    var acc = ftz(ftz(u + u) - prev[i])
+    var u = cur[unsafe_offset=i]
+    var acc = ftz(ftz(u + u) - prev[unsafe_offset=i])
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         acc = ftz(acc + ftz(identical_mul(pde_pick(a, s0, s1, s2), pde_second_diff(cur, i, u, a, n0, n1, n2, bc))))
-    dst[i] = acc
+    dst[unsafe_offset=i] = acc
 
 
 @always_inline
 def pde_copy_point(src: PdePtr, dst: PdePtr, i: Int):
-    dst[i] = src[i]
+    dst[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 @always_inline
 def pde_fill_point(dst: PdePtr, i: Int, value: Float32):
-    dst[i] = value
+    dst[unsafe_offset=i] = value
 
 
 # ---------------------------------------------------------------- the shallow-water equations (2-D)
@@ -437,10 +437,10 @@ def pde_sw_celerity(grav: Float32, h: Float32) -> Float32:
 @always_inline
 def pde_sw_cell_speed(state: PdePtr, cells: Int, j: Int, grav: Float32) -> Float32:
     """The fastest signal of cell j: the total-order maximum of |u| + c and |v| + c."""
-    var h = state[j]
+    var h = state[unsafe_offset=j]
     var c = pde_sw_celerity(grav, h)
-    var su = ftz(abs(pde_sw_vel(h, state[cells + j])) + c)
-    var sv = ftz(abs(pde_sw_vel(h, state[2 * cells + j])) + c)
+    var su = ftz(abs(pde_sw_vel(h, state[unsafe_offset=cells + j])) + c)
+    var sv = ftz(abs(pde_sw_vel(h, state[unsafe_offset=2 * cells + j])) + c)
     return portable_fmaxf(su, sv)
 
 
@@ -448,9 +448,9 @@ def pde_sw_cell_speed(state: PdePtr, cells: Int, j: Int, grav: Float32) -> Float
 def pde_sw_load(state: PdePtr, cells: Int, j: Int, normal: Int) -> PdeSw:
     """Cell j as (h, normal momentum, tangential momentum, 0) for the face direction `normal` (1: x, hu normal;
     0: y, hv normal)."""
-    var h = state[j]
-    var hu = state[cells + j]
-    var hv = state[2 * cells + j]
+    var h = state[unsafe_offset=j]
+    var hu = state[unsafe_offset=cells + j]
+    var hv = state[unsafe_offset=2 * cells + j]
     if normal == 1:
         return PdeSw(h, hu, hv, Float32(0))
     return PdeSw(h, hv, hu, Float32(0))
@@ -524,10 +524,10 @@ def pde_sw_point(src: PdePtr, dst: PdePtr, j: Int, ny: Int, nx: Int, bc: Int, gr
     var dgy = PdeSw(ftz(gt[0] - gb[0]), ftz(gt[2] - gb[2]), ftz(gt[1] - gb[1]), Float32(0))
     var dfx = PdeSw(ftz(fr[0] - fl[0]), ftz(fr[1] - fl[1]), ftz(fr[2] - fl[2]), Float32(0))
     for k in range(3):  # small-loop: the three components, in order
-        var acc = src[k * cells + j]
+        var acc = src[unsafe_offset=k * cells + j]
         acc = ftz(acc - ftz(identical_mul(ly, dgy[k])))
         acc = ftz(acc - ftz(identical_mul(lx, dfx[k])))
-        dst[k * cells + j] = acc
+        dst[unsafe_offset=k * cells + j] = acc
 
 
 @always_inline
@@ -535,17 +535,17 @@ def pde_sw_step_scalars(s: PdePtr, adaptive: Bool, cfl: Float32, dmin: Float32, 
     """The step's scalars in the block s = [speed max, dt, dt / dx, dt / dy, t]: with `adaptive`,
     dt = cfl dmin / s[0] (0 when the maximum is not > 0: hazard row 3), else s[1] as the plan wrote it; then the two
     ratios, then t += dt. One thread on the device, the host's one call per step."""
-    var dt = s[1]
+    var dt = s[unsafe_offset=1]
     if adaptive:
-        var smax = s[0]
+        var smax = s[unsafe_offset=0]
         if smax > Float32(0):
             dt = identical_div(ftz(identical_mul(cfl, dmin)), smax)
         else:
             dt = Float32(0)
-        s[1] = dt
-    s[2] = identical_div(dt, dx)
-    s[3] = identical_div(dt, dy)
-    s[4] = ftz(s[4] + dt)
+        s[unsafe_offset=1] = dt
+    s[unsafe_offset=2] = identical_div(dt, dx)
+    s[unsafe_offset=3] = identical_div(dt, dy)
+    s[unsafe_offset=4] = ftz(s[unsafe_offset=4] + dt)
 
 
 # ---------------------------------------------------------------- the spectral solvers (periodic box)
@@ -575,22 +575,22 @@ def pde_wavenumber2(i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Float32, 
 
 @always_inline
 def pde_real_to_complex_point(src: PdePtr, dst: PdePtr, i: Int):
-    dst[2 * i] = src[i]
-    dst[2 * i + 1] = Float32(0)
+    dst[unsafe_offset=2 * i] = src[unsafe_offset=i]
+    dst[unsafe_offset=2 * i + 1] = Float32(0)
 
 
 @always_inline
 def pde_complex_real_point(src: PdePtr, dst: PdePtr, i: Int):
     """The real part of complex element i."""
-    dst[i] = src[2 * i]
+    dst[unsafe_offset=i] = src[unsafe_offset=2 * i]
 
 
 @always_inline
 def pde_square_point(src: PdePtr, dst: PdePtr, i: Int):
     """(re^2, 0) of complex element i: the pointwise square of the real field (Burgers' nonlinear term)."""
-    var re = src[2 * i]
-    dst[2 * i] = ftz(identical_mul(re, re))
-    dst[2 * i + 1] = Float32(0)
+    var re = src[unsafe_offset=2 * i]
+    dst[unsafe_offset=2 * i] = ftz(identical_mul(re, re))
+    dst[unsafe_offset=2 * i + 1] = Float32(0)
 
 
 @always_inline
@@ -599,12 +599,12 @@ def pde_poisson_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int, 
     """u^_k = -f^_k / |k|^2; the zero mode is 0 (the mean-free solution: hazard row 3)."""
     var kk = pde_wavenumber2(i, n0, n1, n2, first, k0, k1, k2)
     if kk == Float32(0):
-        z[2 * i] = Float32(0)
-        z[2 * i + 1] = Float32(0)
+        z[unsafe_offset=2 * i] = Float32(0)
+        z[unsafe_offset=2 * i + 1] = Float32(0)
         return
     var m = identical_div(Float32(-1), kk)
-    z[2 * i] = ftz(identical_mul(z[2 * i], m))
-    z[2 * i + 1] = ftz(identical_mul(z[2 * i + 1], m))
+    z[unsafe_offset=2 * i] = ftz(identical_mul(z[unsafe_offset=2 * i], m))
+    z[unsafe_offset=2 * i + 1] = ftz(identical_mul(z[unsafe_offset=2 * i + 1], m))
 
 
 @always_inline
@@ -614,8 +614,8 @@ def pde_heat_spectral_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first:
     dt_total = D t (made once on the host)."""
     var kk = pde_wavenumber2(i, n0, n1, n2, first, k0, k1, k2)
     var m = identical_exp(-ftz(identical_mul(dt_total, kk)))
-    z[2 * i] = ftz(identical_mul(z[2 * i], m))
-    z[2 * i + 1] = ftz(identical_mul(z[2 * i + 1], m))
+    z[unsafe_offset=2 * i] = ftz(identical_mul(z[unsafe_offset=2 * i], m))
+    z[unsafe_offset=2 * i + 1] = ftz(identical_mul(z[unsafe_offset=2 * i + 1], m))
 
 
 @always_inline
@@ -623,8 +623,8 @@ def pde_dealias_point(z: PdePtr, i: Int, n: Int):
     """Orszag's two-thirds rule on a 1-D spectrum: the modes with |m| > n // 3 are zeroed (an integer test)."""
     var m = pde_freq(i, n)
     if m > n // 3 or -m > n // 3:
-        z[2 * i] = Float32(0)
-        z[2 * i + 1] = Float32(0)
+        z[unsafe_offset=2 * i] = Float32(0)
+        z[unsafe_offset=2 * i + 1] = Float32(0)
 
 
 @always_inline
@@ -635,13 +635,13 @@ def pde_burgers_point(z: PdePtr, q: PdePtr, i: Int, n: Int, kf: Float32, half_dt
     den = 1 + (nu dt) k^2, in this order."""
     var m = pde_freq(i, n)
     if m > n // 3 or -m > n // 3:
-        z[2 * i] = Float32(0)
-        z[2 * i + 1] = Float32(0)
+        z[unsafe_offset=2 * i] = Float32(0)
+        z[unsafe_offset=2 * i + 1] = Float32(0)
         return
     var k = ftz(identical_mul(Float32(m), kf))
     var c = ftz(identical_mul(half_dt, k))
     var den = ftz(Float32(1) + ftz(identical_mul(nu_dt, ftz(identical_mul(k, k)))))
-    var re = ftz(z[2 * i] + ftz(identical_mul(c, q[2 * i + 1])))
-    var im = ftz(z[2 * i + 1] - ftz(identical_mul(c, q[2 * i])))
-    z[2 * i] = identical_div(re, den)
-    z[2 * i + 1] = identical_div(im, den)
+    var re = ftz(z[unsafe_offset=2 * i] + ftz(identical_mul(c, q[unsafe_offset=2 * i + 1])))
+    var im = ftz(z[unsafe_offset=2 * i + 1] - ftz(identical_mul(c, q[unsafe_offset=2 * i])))
+    z[unsafe_offset=2 * i] = identical_div(re, den)
+    z[unsafe_offset=2 * i + 1] = identical_div(im, den)

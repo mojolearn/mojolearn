@@ -188,38 +188,38 @@ def _tree_dual[
     barrier protects the slabs."""
     var tid = Int(thread_idx.x)
     if tid < N:
-        s_nv[tid] = nv
-        s_nk[tid] = nk
-        s_np[tid] = npos
-        s_npay[tid] = npay
-        s_xv[tid] = xv
-        s_xk[tid] = xk
+        s_nv[unsafe_offset=tid] = nv
+        s_nk[unsafe_offset=tid] = nk
+        s_np[unsafe_offset=tid] = npos
+        s_npay[unsafe_offset=tid] = npay
+        s_xv[unsafe_offset=tid] = xv
+        s_xk[unsafe_offset=tid] = xk
     barrier()
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C21_EXTREMA (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 32e78d9b95.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C21_EXTREMA.expdel2-08-base.patch; record in docs/TOMBSTONES.md.
     var step = N // 2
     while step > 0:
         if tid < step:
-            var ov = s_nv[tid + step]
-            var ok = s_nk[tid + step]
-            if _arg_better[False](ov, ok, s_nv[tid], s_nk[tid]):
-                s_nv[tid] = ov
-                s_nk[tid] = ok
-                s_np[tid] = s_np[tid + step]
-                s_npay[tid] = s_npay[tid + step]
-            var mv = s_xv[tid + step]
-            var mk = s_xk[tid + step]
+            var ov = s_nv[unsafe_offset=tid + step]
+            var ok = s_nk[unsafe_offset=tid + step]
+            if _arg_better[False](ov, ok, s_nv[unsafe_offset=tid], s_nk[unsafe_offset=tid]):
+                s_nv[unsafe_offset=tid] = ov
+                s_nk[unsafe_offset=tid] = ok
+                s_np[unsafe_offset=tid] = s_np[unsafe_offset=tid + step]
+                s_npay[unsafe_offset=tid] = s_npay[unsafe_offset=tid + step]
+            var mv = s_xv[unsafe_offset=tid + step]
+            var mk = s_xk[unsafe_offset=tid + step]
             comptime if SAB_FMAX_HWMAX:
-                s_xv[tid] = max(s_xv[tid], mv)
+                s_xv[unsafe_offset=tid] = max(s_xv[unsafe_offset=tid], mv)
             elif SAB_FMAX_HWMAX_SWAP:
-                s_xv[tid] = max(mv, s_xv[tid])
+                s_xv[unsafe_offset=tid] = max(mv, s_xv[unsafe_offset=tid])
             else:
-                if _fmax_better(mv, mk, s_xv[tid], s_xk[tid]):
-                    s_xv[tid] = mv
-                    s_xk[tid] = mk
+                if _fmax_better(mv, mk, s_xv[unsafe_offset=tid], s_xk[unsafe_offset=tid]):
+                    s_xv[unsafe_offset=tid] = mv
+                    s_xk[unsafe_offset=tid] = mk
         barrier()
         step //= 2
-    var r = (s_nv[0], s_nk[0], s_np[0], s_npay[0], s_xv[0], s_xk[0])
+    var r = (s_nv[unsafe_offset=0], s_nk[unsafe_offset=0], s_np[unsafe_offset=0], s_npay[unsafe_offset=0], s_xv[unsafe_offset=0], s_xk[unsafe_offset=0])
     barrier()
     return r
 
@@ -241,24 +241,24 @@ def _tree_max[
     first `N` threads' entries; the contract is `_tree_dual`'s."""
     var tid = Int(thread_idx.x)
     if tid < N:
-        s_v[tid] = v
-        s_k[tid] = k
-        s_p[tid] = pos
-        s_pay[tid] = pay
+        s_v[unsafe_offset=tid] = v
+        s_k[unsafe_offset=tid] = k
+        s_p[unsafe_offset=tid] = pos
+        s_pay[unsafe_offset=tid] = pay
     barrier()
     var step = N // 2
     while step > 0:
         if tid < step:
-            var ov = s_v[tid + step]
-            var ok = s_k[tid + step]
-            if _arg_better[True](ov, ok, s_v[tid], s_k[tid]):
-                s_v[tid] = ov
-                s_k[tid] = ok
-                s_p[tid] = s_p[tid + step]
-                s_pay[tid] = s_pay[tid + step]
+            var ov = s_v[unsafe_offset=tid + step]
+            var ok = s_k[unsafe_offset=tid + step]
+            if _arg_better[True](ov, ok, s_v[unsafe_offset=tid], s_k[unsafe_offset=tid]):
+                s_v[unsafe_offset=tid] = ov
+                s_k[unsafe_offset=tid] = ok
+                s_p[unsafe_offset=tid] = s_p[unsafe_offset=tid + step]
+                s_pay[unsafe_offset=tid] = s_pay[unsafe_offset=tid + step]
         barrier()
         step //= 2
-    var r = (s_v[0], s_k[0], s_p[0], s_pay[0])
+    var r = (s_v[unsafe_offset=0], s_k[unsafe_offset=0], s_p[unsafe_offset=0], s_pay[unsafe_offset=0])
     barrier()
     return r
 

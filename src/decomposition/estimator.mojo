@@ -132,7 +132,7 @@ def _pca_finite_flagged(
     var word = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var flagged = word.unsafe_ptr()[0]
+    var flagged = word.unsafe_ptr()[unsafe_offset=0]
     MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged
     _ = word^
     _ = status^
@@ -624,18 +624,18 @@ def tsvd_finish_kernel(
     var sh = stack_allocation[TSVD_FIN_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var sl = stack_allocation[TSVD_FIN_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var s = tsvd_slot_sum(var_x, Int(nf), t)
-    sh[t] = s.hi
-    sl[t] = s.lo
+    sh[unsafe_offset=t] = s.hi
+    sl[unsafe_offset=t] = s.lo
     barrier()
     var half = TSVD_FIN_TPB // 2
     while half > 0:
         if t < half:
-            var u = ff_add(FF(sh[t], sl[t]), FF(sh[t + half], sl[t + half]))
-            sh[t] = u.hi
-            sl[t] = u.lo
+            var u = ff_add(FF(sh[unsafe_offset=t], sl[unsafe_offset=t]), FF(sh[unsafe_offset=t + half], sl[unsafe_offset=t + half]))
+            sh[unsafe_offset=t] = u.hi
+            sl[unsafe_offset=t] = u.lo
         barrier()
         half //= 2
-    var full = ff_f32(FF(sh[0], sl[0]))
+    var full = ff_f32(FF(sh[unsafe_offset=0], sl[unsafe_offset=0]))
     var i = t
     while i < Int(nc):
         explained.unsafe_store(i, var_t.unsafe_load(i))

@@ -284,7 +284,7 @@ def op_kpca_transform(
     var r0 = 0
     while r0 < nq:
         var rows = min(tr, nq - r0)
-        var K = FP(unsafe_from_address=q) + r0 * d
+        var K = FP(unsafe_from_address=q).unsafe_offset(r0 * d)
         if not pre:
             _kernel_rows(K, FP(unsafe_from_address=fitx), kp, rows, nf, d, kind, degree, gamma, coef0)
             K = kp
@@ -299,7 +299,7 @@ def op_kpca_transform(
         def cen(t: Int) {imm Kc, imm colp, imm prp, imm allp, imm kcp, imm rows, imm nf}:
             kpca_center_item(t, Kc, colp, prp, allp, kcp, rows, nf)
         _cells(cen, rows * nf, 2 * rows * nf)
-        _matmul_rows(kcp, FP(unsafe_from_address=alphas), FP(unsafe_from_address=res) + r0 * c, rows, nf, c)
+        _matmul_rows(kcp, FP(unsafe_from_address=alphas), FP(unsafe_from_address=res).unsafe_offset(r0 * c), rows, nf, c)
         r0 += rows
     _hsab(res, nq * c)
     _ = kb^
@@ -318,9 +318,9 @@ def op_kernel_matmul(
     var r0 = 0
     while r0 < n:
         var rows = min(tr, n - r0)
-        _kernel_rows(FP(unsafe_from_address=q) + r0 * d, FP(unsafe_from_address=y), kp, rows, m, d, kind, degree,
+        _kernel_rows(FP(unsafe_from_address=q).unsafe_offset(r0 * d), FP(unsafe_from_address=y), kp, rows, m, d, kind, degree,
                      gamma, coef0)
-        _matmul_rows(kp, FP(unsafe_from_address=w), FP(unsafe_from_address=res) + r0 * c, rows, m, c)
+        _matmul_rows(kp, FP(unsafe_from_address=w), FP(unsafe_from_address=res).unsafe_offset(r0 * c), rows, m, c)
         r0 += rows
     _hsab(res, n * c)
     _ = kb^
@@ -391,10 +391,10 @@ def op_svgp_fit_ff(
         var g0 = 0
         while g0 < n:
             var grows = min(tile, n - g0)
-            _scaled_rbf_rows(FP(unsafe_from_address=x) + g0 * d, zp, kp, kfp + g0 * m, grows, m, d, gamma, variance)
-            var gyp = FP(unsafe_from_address=y) + g0
+            _scaled_rbf_rows(FP(unsafe_from_address=x).unsafe_offset(g0 * d), zp, kp, kfp.unsafe_offset(g0 * m), grows, m, d, gamma, variance)
+            var gyp = FP(unsafe_from_address=y).unsafe_offset(g0)
             for t in range(m):
-                matmul_tn_acc_ff_item(t, kfp + g0 * m, gyp, vhp, vlp, grows, m, 1)
+                matmul_tn_acc_ff_item(t, kfp.unsafe_offset(g0 * m), gyp, vhp, vlp, grows, m, 1)
             g0 += grows
         var trusted = False
         var b32 = List[Float32](length=max(mm, 1), fill=Float32(0))
@@ -424,7 +424,7 @@ def op_svgp_fit_ff(
             g0 = 0
             while g0 < n:
                 var grows = min(tile, n - g0)
-                var kt = kfp + g0 * m
+                var kt = kfp.unsafe_offset(g0 * m)
 
                 def gb(t: Int) {imm kt, imm bhp, imm blp, imm grows, imm m}:
                     matmul_tn_acc_ff_item(t, kt, kt, bhp, blp, grows, m, m)
@@ -435,8 +435,8 @@ def op_svgp_fit_ff(
     var r0 = n if IDN_SVGP_B_FP32_GATED else 0
     while r0 < n:
         var rows = min(tile, n - r0)
-        _scaled_rbf_rows(FP(unsafe_from_address=x) + r0 * d, zp, kp, ksp, rows, m, d, gamma, variance)
-        var yp = FP(unsafe_from_address=y) + r0
+        _scaled_rbf_rows(FP(unsafe_from_address=x).unsafe_offset(r0 * d), zp, kp, ksp, rows, m, d, gamma, variance)
+        var yp = FP(unsafe_from_address=y).unsafe_offset(r0)
 
         def bb(t: Int) {imm ksp, imm bhp, imm blp, imm rows, imm m}:
             matmul_tn_acc_ff_item(t, ksp, ksp, bhp, blp, rows, m, m)
@@ -469,10 +469,10 @@ def op_svgp_predict(
     var r0 = 0
     while r0 < n:
         var rows = min(tr, n - r0)
-        _scaled_rbf_rows(FP(unsafe_from_address=q) + r0 * d, FP(unsafe_from_address=z), kp, ksp, rows, m, d, gamma,
+        _scaled_rbf_rows(FP(unsafe_from_address=q).unsafe_offset(r0 * d), FP(unsafe_from_address=z), kp, ksp, rows, m, d, gamma,
                          variance)
-        _matmul_rows(ksp, FP(unsafe_from_address=alpha), FP(unsafe_from_address=mean) + r0, rows, m, 1)
-        var vp = FP(unsafe_from_address=var_) + r0
+        _matmul_rows(ksp, FP(unsafe_from_address=alpha), FP(unsafe_from_address=mean).unsafe_offset(r0), rows, m, 1)
+        var vp = FP(unsafe_from_address=var_).unsafe_offset(r0)
 
         def vv(t: Int) {imm ksp, imm cp, imm vp, imm rows, imm m, imm kdiag}:
             svgp_var_item(t, ksp, cp, vp, rows, m, kdiag)

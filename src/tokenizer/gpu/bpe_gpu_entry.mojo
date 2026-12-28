@@ -22,7 +22,7 @@ No Python. One call is one tokenizer operation on the device; the loops here are
 document lengths and offsets (driver loops before the upload) and the longest-token scan over the
 vocabulary once per tokenizer.
 """
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
 from tokenizer.encoding import BpeTokenizer
@@ -104,7 +104,7 @@ def bpe_gpu_handle_load(text_address: Int, nbytes: Int) raises -> Int:
     handle.ranks_rise = tok.ranks.ranks_rise()
     handle.table = BpeGpuTable(bpe_gpu_ctx(), tok)
     handle.tok = tok^
-    var slot = alloc[BpeGpuState](1)
+    var slot = unsafe_alloc[BpeGpuState](1)
     slot.unsafe_write(handle^)
     return Int(slot)
 
@@ -113,7 +113,7 @@ def bpe_gpu_handle_free(handle: Int) raises:
     """TOK_GPU_OP_BPE_FREE: the device tables and the parsed tokenizer released."""
     var state = _state(handle)
     state.unsafe_deinit_pointee()
-    state.free()
+    state.unsafe_free()
 
 
 def bpe_gpu_handle_encode(handle: Int, text_addr: Int, lengths_addr: Int, ids_addr: Int, counts_addr: Int,
@@ -137,9 +137,9 @@ def bpe_gpu_handle_encode(handle: Int, text_addr: Int, lengths_addr: Int, ids_ad
     # The document offsets from the caller's lengths (the host binding's admission, the same words).
     var offs = List[Int64](length=n_docs + 1, fill=Int64(0))
     for k in range(n_docs):  # driver-loop: over document lengths (admission, before the upload)
-        if Int(lengths[k]) < 0:
+        if Int(lengths[unsafe_offset=k]) < 0:
             raise Error("bpe_encode_batch: document " + String(k) + " has a negative length")
-        offs[k + 1] = offs[k] + lengths[k]
+        offs[k + 1] = offs[k] + lengths[unsafe_offset=k]
     if Int(offs[n_docs]) != n:
         raise Error("bpe_encode_batch: document lengths must sum to n_bytes " + String(n) + ", got 0 and "
             + String(Int(offs[n_docs])))
@@ -162,7 +162,7 @@ def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], 
     var counts = List[Int](length=n_docs, fill=0)
     var failed = List[String](length=n_docs, fill=String())
     var tasks = max(1, min(host_predict_workers(), n_docs)) if n >= 16384 else 1
-    var tok_at = UnsafePointer(to=tok)
+    var tok_at = Pointer(to=tok)
     var offs_at = offs.unsafe_ptr()
     var staged_at = staged.unsafe_ptr()
     var counts_at = counts.unsafe_ptr()
@@ -172,19 +172,19 @@ def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], 
                                imm n_docs, imm text_address, imm allow}:
         var k = task
         while k < n_docs:  # small-loop(one worker's documents)
-            var a = Int(offs_at[k])
-            var m = Int(offs_at[k + 1]) - a
+            var a = Int(offs_at[unsafe_offset=k])
+            var m = Int(offs_at[unsafe_offset=k + 1]) - a
             try:
                 var doc = List[UInt8](capacity=max(m, 1))
                 var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_address + a)
                 for i in range(m):  # small-loop(one document's bytes: the copy)
-                    doc.append(src[i])
+                    doc.append(src[unsafe_offset=i])
                 var ids = tok_at[].encode_bytes(doc, allow)
-                counts_at[k] = len(ids)
+                counts_at[unsafe_offset=k] = len(ids)
                 for j in range(len(ids)):  # small-loop(one document's ids)
-                    staged_at[a + j] = Int32(ids[j])
+                    staged_at[unsafe_offset=a + j] = Int32(ids[j])
             except error:
-                var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at) + k
+                var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at).unsafe_offset(k)
                 mine[] = String(error)
             k += tasks
 
@@ -200,9 +200,9 @@ def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], 
             raise Error(failed[k])
         var a = Int(offs[k])
         for j in range(counts[k]):  # small-loop(one document's ids)
-            ids_out[total + j] = staged[a + j]
+            ids_out[unsafe_offset=total + j] = staged[a + j]
         total += counts[k]
-        counts_out[k] = Int64(counts[k])
+        counts_out[unsafe_offset=k] = Int64(counts[k])
     _ = len(staged)
     _ = len(counts)
     _ = len(failed)
@@ -221,7 +221,7 @@ def bpe_gpu_handle_decode(handle: Int, ids_addr: Int, offsets_addr: Int, out_add
     var offs_p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=offsets_addr)
     var offs = List[Int64](length=nseq + 1, fill=Int64(0))
     for k in range(nseq + 1):  # driver-loop: over sequence offsets (admission)
-        offs[k] = offs_p[k]
+        offs[k] = offs_p[unsafe_offset=k]
         if k > 0 and Int(offs[k]) < Int(offs[k - 1]):
             raise Error("bpe_decode_batch (gpu): sequence offsets decrease at sequence " + String(k - 1))
     if Int(offs[0]) != 0 or Int(offs[nseq]) != nids:
@@ -246,9 +246,9 @@ def bpe_gpu_trained_train(text_addr: Int, lengths_addr: Int, n_docs: Int, n: Int
     var lengths = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=lengths_addr)
     var offs = List[Int64](length=n_docs + 1, fill=Int64(0))
     for k in range(n_docs):  # driver-loop: over document lengths (admission, before the upload)
-        if Int(lengths[k]) < 0:
+        if Int(lengths[unsafe_offset=k]) < 0:
             raise Error("bpe_train: document " + String(k) + " has a negative length")
-        offs[k + 1] = offs[k] + lengths[k]
+        offs[k + 1] = offs[k] + lengths[unsafe_offset=k]
     if Int(offs[n_docs]) != n:
         raise Error("bpe_train: document lengths must sum to n_bytes " + String(n) + ", got 0 and "
             + String(Int(offs[n_docs])))
@@ -256,7 +256,7 @@ def bpe_gpu_trained_train(text_addr: Int, lengths_addr: Int, n_docs: Int, n: Int
     var ctx = bpe_gpu_ctx()
     var classes = BpeGpuClasses(ctx, builtin_unicode_classes())
     handle.vocab = bpe_gpu_train_into(classes, text_address, n, offs, vocab_size, min_frequency)
-    var slot = alloc[BpeGpuTrained](1)
+    var slot = unsafe_alloc[BpeGpuTrained](1)
     slot.unsafe_write(handle^)
     return Int(slot)
 
@@ -270,11 +270,11 @@ def bpe_gpu_trained_sizes(handle: Int, sizes_addr: Int) raises -> Int:
         raise Error("tokenizer gpu: the handle holds no trained vocabulary")
     ref v = owner[].vocab.value()
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=sizes_addr)
-    out[0] = Int64(v.n_tokens())
-    out[1] = Int64(len(v.arena))
-    out[2] = Int64(v.n_merges())
-    out[3] = Int64(v.n_ties_broken)
-    out[4] = Int64(v.n_groups)
+    out[unsafe_offset=0] = Int64(v.n_tokens())
+    out[unsafe_offset=1] = Int64(len(v.arena))
+    out[unsafe_offset=2] = Int64(v.n_merges())
+    out[unsafe_offset=3] = Int64(v.n_ties_broken)
+    out[unsafe_offset=4] = Int64(v.n_groups)
     return 5
 
 
@@ -297,4 +297,4 @@ def bpe_gpu_trained_free(handle: Int) raises:
     """TOK_GPU_OP_BPE_TRAINED_FREE: one training's vocabulary released."""
     var trained = _trained(handle)
     trained.unsafe_deinit_pointee()
-    trained.free()
+    trained.unsafe_free()

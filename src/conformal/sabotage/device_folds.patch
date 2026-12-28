@@ -6,8 +6,8 @@ index bbdf17a318..75e2a4f57c 100644
      var p = _tid()
      if p >= Int(n):
          return
--    folds[Int(ids[p])] = Int32(cw_fold_of_position(p, Int(n), Int(n_splits)))
-+    folds[Int(ids[p])] = Int32(cw_fold_of_position(Int(n) - 1 - p, Int(n), Int(n_splits))) # SABOTAGE conformal-device-folds (lane cov-nf-c-gpu-conformal): the device deals the shuffled positions from the end
+-    folds[unsafe_offset=Int(ids[unsafe_offset=p])] = Int32(cw_fold_of_position(p, Int(n), Int(n_splits)))
++    folds[unsafe_offset=Int(ids[unsafe_offset=p])] = Int32(cw_fold_of_position(Int(n) - 1 - p, Int(n), Int(n_splits))) # SABOTAGE conformal-device-folds (lane cov-nf-c-gpu-conformal): the device deals the shuffled positions from the end
  
  
  def k_fold_own(n: Int32, folds: CP32):

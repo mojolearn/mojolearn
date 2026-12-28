@@ -481,14 +481,14 @@ def _read(aa: Int, na: Int, pp: Int, np: Int, nf: Int) raises -> Int:
         raise Error("RuntimeError: read_nmtran entry ABI: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pp)
-    var count = Int(p[0])
-    var capacity = Int(p[1])
-    if count < 0 or (count > 0 and a[0] == 0) or a[1] == 0 or capacity < 0:
+    var count = Int(p[unsafe_offset=0])
+    var capacity = Int(p[unsafe_offset=1])
+    if count < 0 or (count > 0 and a[unsafe_offset=0] == 0) or a[unsafe_offset=1] == 0 or capacity < 0:
         raise Error("RuntimeError: read_nmtran entry ABI: invalid text or output")
     var bytes = List[UInt8](capacity=count)
-    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[0])
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0])
     for i in range(count):  # small-loop(the argument's bytes, once per call)
-        bytes.append(src[i])
+        bytes.append(src[unsafe_offset=i])
     var arg = String(StringSlice(unsafe_from_utf8=Span(bytes)))
     var base = String("")
     var text = nmtran_text(arg, base)
@@ -499,9 +499,9 @@ def _read(aa: Int, na: Int, pp: Int, np: Int, nf: Int) raises -> Int:
     if n > capacity:
         raise Error("ValueError: mojolearn core: the control stream's specification has " + String(n)
                     + " bytes, more than read_nmtran's output bound " + String(capacity))
-    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1])
+    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1])
     for i in range(n):  # small-loop(the specification's bytes, once per call)
-        dst[i] = sb[i]
+        dst[unsafe_offset=i] = sb[i]
     return n
 
 

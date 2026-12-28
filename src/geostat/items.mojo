@@ -342,7 +342,7 @@ def range_span_item(lo: FP, hi: FP, a: Int, b: Int, dst_lo: FP, dst_hi: FP):
 @always_inline
 def range_fin_item(lo: FP, hi: FP, n: Int, out2: FP):
     """The pair-distance range over every row (one item; the host column)."""
-    range_span_item(lo, hi, 0, n, out2, out2 + 1)
+    range_span_item(lo, hi, 0, n, out2, out2.unsafe_offset(1))
 
 
 @always_inline

@@ -276,7 +276,7 @@ def chol_host_potrf(a_in: List[Float32], n: Int, jitter: Float32, check_finite: 
 comptime CHOL_W = 8
 comptime CholV = SIMD[DType.float32, CHOL_W]
 comptime CholU = SIMD[DType.uint32, CHOL_W]
-comptime CholPtr = UnsafePointer[Float32, MutUntrackedOrigin]
+comptime CholPtr = Pointer[Float32, MutUntrackedOrigin]
 
 
 def _chol_trailing_lower_v(
@@ -297,10 +297,10 @@ def _chol_trailing_lower_v(
     var sp = rebind[CholPtr](parts.unsafe_ptr())
     var ap = rebind[CholPtr](a.unsafe_ptr())
     for i in range(n_trail):
-        var arow = pk + i * w
+        var arow = pk.unsafe_offset(i * w)
         var jb_last = i // CHOL_W
         for jb in range(jb_last + 1):
-            var panel = ptp + jb * w * CHOL_W
+            var panel = ptp.unsafe_offset(jb * w * CHOL_W)
             for t in range(pcount):
                 var lo = leaf_begin(t, leaf)
                 var hi = leaf_end(t, leaf, w)

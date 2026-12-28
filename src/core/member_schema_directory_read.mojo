@@ -53,7 +53,7 @@ struct SchemaDirectory(ImplicitlyCopyable, Movable):
         var p = _ByteP(unsafe_from_address=self.directory)
         var value = 0
         for k in range(width):  # small-loop(at most six digits)
-            value = value * 10 + (Int(p[at + k]) - 48)
+            value = value * 10 + (Int(p[unsafe_offset=at + k]) - 48)
         return value
 
     def name_at(self, index: Int) -> String:
@@ -63,7 +63,7 @@ struct SchemaDirectory(ImplicitlyCopyable, Movable):
         var start = self._digits(index * SCHEMA_DIRECTORY_SLOT, 6)
         var length = self._digits(index * SCHEMA_DIRECTORY_SLOT + 6, 3)
         var src = _ByteP(unsafe_from_address=self.names)
-        return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=length)))
+        return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(start), length=length)))
 
     @always_inline
     def family_at(self, index: Int) -> Int:
@@ -85,7 +85,7 @@ struct SchemaDirectory(ImplicitlyCopyable, Movable):
         when no unit holds it (the front's rows) or `family` is outside the owners' bytes."""
         if family < 0 or family >= self.families:
             return -1
-        var byte = Int(_ByteP(unsafe_from_address=self.owners)[family])
+        var byte = Int(_ByteP(unsafe_from_address=self.owners)[unsafe_offset=family])
         if byte == SCHEMA_DIRECTORY_NO_UNIT:
             return -1
         return byte - 48

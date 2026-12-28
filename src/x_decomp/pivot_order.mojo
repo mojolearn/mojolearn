@@ -73,8 +73,8 @@ def pv_project(c: Int, j: Int, w: F32Ptr, lengths: F32Ptr, order: I32Ptr, word: 
     var square = word.unsafe_load(0)
     if lengths.unsafe_load(c) < Float32(0.0) or not (square > Float32(0.0)):
         return
-    var v = w + Int(order.unsafe_load(j)) * parts * m
-    var mine = w + c * parts * m
+    var v = w.unsafe_offset(Int(order.unsafe_load(j)) * parts * m)
+    var mine = w.unsafe_offset(c * parts * m)
     var re = Float32(0.0)
     var im = Float32(0.0)
     for i in range(m * parts):  # one column's rows

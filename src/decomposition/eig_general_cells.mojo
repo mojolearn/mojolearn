@@ -538,7 +538,7 @@ def ge_advance(h: F32Ptr, n: Int, wr: F32Ptr, wi: F32Ptr, st: I32Ptr, rf: F32Ptr
             break
         its += 1
         defl += 1
-        st.unsafe_store(GE_ST_START, Int32(ge_start(h, n, top, bottom, defl, rf + 3 * n)))
+        st.unsafe_store(GE_ST_START, Int32(ge_start(h, n, top, bottom, defl, rf.unsafe_offset(3 * n))))
         kind = GE_SWEEP
         break
     st.unsafe_store(GE_ST_BOTTOM, Int32(bottom))
@@ -598,7 +598,7 @@ def ge_first_owed[K: Int](r: Int, m: Int) -> Int:
 def ge_sweep_line(x: F32Ptr, stride: Int, lo: Int, hi: Int, bottom: Int, rf: F32Ptr):
     """The reflectors of steps lo .. hi - 1 on one line, in order."""
     for k in range(lo, hi):
-        ge_bulge_line(x + k * stride, stride, rf.unsafe_load(3 * k), rf.unsafe_load(3 * k + 1),
+        ge_bulge_line(x.unsafe_offset(k * stride), stride, rf.unsafe_load(3 * k), rf.unsafe_load(3 * k + 1),
                       rf.unsafe_load(3 * k + 2), k < bottom - 1)
 
 
@@ -612,7 +612,7 @@ def ge_sweep_columns(h: F32Ptr, n: Int, k0: Int, k1: Int, lo: Int, hi: Int, bott
         var v3 = rf.unsafe_load(3 * k + 2)
         var three = k < bottom - 1
         for c in range(lo, hi):
-            ge_bulge_line(h + (k * n + c), n, t1, v2, v3, three)
+            ge_bulge_line(h.unsafe_offset(k * n + c), n, t1, v2, v3, three)
 
 
 @always_inline
@@ -627,9 +627,9 @@ def ge_chase(h: F32Ptr, n: Int, k0: Int, k1: Int, top: Int, m: Int, bottom: Int,
         var v3 = rf.unsafe_load(3 * k + 2)
         var three = k < bottom - 1
         for c in range(k, edge + 1):
-            ge_bulge_line(h + (k * n + c), n, t1, v2, v3, three)
+            ge_bulge_line(h.unsafe_offset(k * n + c), n, t1, v2, v3, three)
         for r in range(k0, min(k + 3, bottom) + 1):
-            ge_bulge_line(h + (r * n + k), 1, t1, v2, v3, three)
+            ge_bulge_line(h.unsafe_offset(r * n + k), 1, t1, v2, v3, three)
 
 
 @always_inline
@@ -657,14 +657,14 @@ def ge_round(tid: Int, nt: Int, h: F32Ptr, n: Int, wr: F32Ptr, wi: F32Ptr, st: I
         dev_barrier()
         var c = ge_batch_edge(k1, bottom) + 1 + tid
         while c <= bottom:
-            ge_sweep_line(h + c, n, k0, k1, bottom, rf)
+            ge_sweep_line(h.unsafe_offset(c), n, k0, k1, bottom, rf)
             c += nt
         dev_barrier()
         k0 = k1
     if own_rows:
         var r = top + tid
         while r <= bottom:
-            ge_sweep_line(h + r * n, 1, ge_first_owed[GE_STEPS](r, m), bottom, bottom, rf)
+            ge_sweep_line(h.unsafe_offset(r * n), 1, ge_first_owed[GE_STEPS](r, m), bottom, bottom, rf)
             r += nt
 
 
@@ -679,7 +679,7 @@ def ge_far_unit[K: Int](t: Int, n: Int, h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F3
     var top = Int(st.unsafe_load(GE_ST_TOP))
     var bottom = Int(st.unsafe_load(GE_ST_WIN))
     var lo = Int(st.unsafe_load(GE_ST_START))
-    var x = h + t
+    var x = h.unsafe_offset(t)
     var stride = n
     if t < n:
         if t <= bottom or not wantt:
@@ -689,15 +689,15 @@ def ge_far_unit[K: Int](t: Int, n: Int, h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F3
         if r > bottom or (r < top and not wantt) or (r >= top and kind == GE_ROT):
             return
         lo = ge_first_owed[K](r, lo)
-        x = h + r * n
+        x = h.unsafe_offset(r * n)
         stride = 1
     else:
         if not wantz:
             return
-        x = z + (t - 2 * n) * n
+        x = z.unsafe_offset((t - 2 * n) * n)
         stride = 1
     if kind == GE_ROT:
-        ge_rot_line(x + top * stride, stride, rf.unsafe_load(0), rf.unsafe_load(1))
+        ge_rot_line(x.unsafe_offset(top * stride), stride, rf.unsafe_load(0), rf.unsafe_load(1))
         return
     ge_sweep_line(x, stride, lo, bottom, bottom, rf)
 

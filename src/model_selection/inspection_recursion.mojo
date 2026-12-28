@@ -109,7 +109,7 @@ def recursion_trees(plan: MemberPlan, state: Int, name: String) raises -> Recurs
     if plan.family == MEMBER_FAMILY_GBDT:
         var text = archive_block(plan, state, _GB_MODEL_TEXT, name)
         var nbytes = text.rows * text.cols
-        while nbytes > 0 and _U8P(unsafe_from_address=text.data)[nbytes - 1] == 0:  # small-loop(the text's NUL end)
+        while nbytes > 0 and _U8P(unsafe_from_address=text.data)[unsafe_offset=nbytes - 1] == 0:  # small-loop(the text's NUL end)
             nbytes -= 1
         # the leaf values as the model adds them: scikit-learn's hold the value before the learning rate and its sum is
         # multiplied by it; the constant the boosting starts from is left out, as there
@@ -149,14 +149,14 @@ def recursion_trees(plan: MemberPlan, state: Int, name: String) raises -> Recurs
     s.mean = List[Float64](length=nodes, fill=0.0)
     var values = _F32P(unsafe_from_address=leaves.data)
     for i in range(nodes):  # driver-loop: over tree nodes (the forest's)
-        s.mean[i] = Float64(values[i * k])
+        s.mean[i] = Float64(values[unsafe_offset=i * k])
     var counts = _view(plan, state, FM_BLOCK_NODE_COUNTS, name, MEMBER_I32, "node counts")
     if counts.rows * counts.cols != nodes:
         raise Error("RuntimeError: mojolearn core: " + name + "'s node counts differ from its nodes")
     s.weight = List[Float64](length=nodes, fill=0.0)
     var held = _I32P(unsafe_from_address=counts.data)
     for i in range(nodes):  # driver-loop: over tree nodes (the forest's)
-        s.weight[i] = Float64(Int(held[i]))
+        s.weight[i] = Float64(Int(held[unsafe_offset=i]))
     s.divisor = Float64(len(s.offsets) - 1)
     return s^
 
@@ -192,33 +192,33 @@ def recursion_prepare(mut s: RecursionTrees, features: List[Int], boosting: Bool
 
     def fold(t: Int) {imm off, imm col, imm lef, imm w, imm mean, imm below, imm wanted, imm nf, imm width, imm bad_p,
                        imm boosting, imm shares, imm levels_p}:
-        var base = Int(off[t])
-        var size = Int(off[t + 1]) - base
+        var base = Int(off[unsafe_offset=t])
+        var size = Int(off[unsafe_offset=t + 1]) - base
         var under = List[Int32](length=max(size, 1), fill=Int32(1))  # the levels at and under each node
         for back in range(size):  # driver-loop: over tree nodes (one tree's, the last first)
             var i = size - 1 - back
-            var l = Int(lef[base + i])
+            var l = Int(lef[unsafe_offset=base + i])
             if l < 0:
                 continue
             if l <= i or l + 1 >= size:
-                bad_p[t] = 1
+                bad_p[unsafe_offset=t] = 1
                 return
             var at = base + i
             var a = base + l
-            var share = _share(w[a], w[a + 1])
-            shares[at] = share
+            var share = _share(w[unsafe_offset=a], w[unsafe_offset=a + 1])
+            shares[unsafe_offset=at] = share
             under[i] = max(under[l], under[l + 1]) + 1
             if boosting:
-                w[at] = w[a] + w[a + 1]
+                w[unsafe_offset=at] = w[unsafe_offset=a] + w[unsafe_offset=a + 1]
             for k in range(width):  # small-loop(the leaf's columns)
-                mean[at * width + k] = (identical_mul64(share, mean[a * width + k])
-                                        + identical_mul64(1.0 - share, mean[(a + 1) * width + k]))
-            var mark = below[a] | below[a + 1]
+                mean[unsafe_offset=at * width + k] = (identical_mul64(share, mean[unsafe_offset=a * width + k])
+                                        + identical_mul64(1.0 - share, mean[unsafe_offset=(a + 1) * width + k]))
+            var mark = below[unsafe_offset=a] | below[unsafe_offset=a + 1]
             for j in range(nf):  # small-loop(the features)
-                if wanted[j] == Int(col[at]):
+                if wanted[unsafe_offset=j] == Int(col[unsafe_offset=at]):
                     mark = UInt8(1)
-            below[at] = mark
-        levels_p[t] = under[0]
+            below[unsafe_offset=at] = mark
+        levels_p[unsafe_offset=t] = under[0]
 
     if trees > 0:
         host_parallelize(fold, trees)

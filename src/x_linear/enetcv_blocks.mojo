@@ -249,8 +249,8 @@ def fb_host_stats(x: FP, y: FP, n: Int, d: Int, f_n: Int, wk: FP):
     device kernels' cells looped in any order (each cell is independent)."""
     var m = d + 1
     var fst = wk
-    var fcnt = (wk + f_n * fb_words(m)).bitcast[Int32]()
-    var sp = (wk + f_n * fb_words(m) + f_n).bitcast[Int32]()
+    var fcnt = (wk.unsafe_offset(f_n * fb_words(m))).unsafe_bitcast[Int32]()
+    var sp = (wk.unsafe_offset(f_n * fb_words(m)).unsafe_offset(f_n)).unsafe_bitcast[Int32]()
     # the spans: the device's span kernels' (lo, hi - lo), (0, 0) if empty
     var lohi = List[Int](length=max(2 * f_n, 1), fill=0)
     for f in range(f_n):
@@ -296,7 +296,7 @@ def fb_host_prep(wk: FP, d: Int, f_n: Int, fold: Int, fi: Bool, dst: FP, xm: Int
     """`_prep`'s words for the rows not in `fold` (all rows: fold < 0)."""
     var m = d + 1
     var p = f_n if fold < 0 else fold
-    var fcnt = (wk + f_n * fb_words(m)).bitcast[Int32]()
+    var fcnt = (wk.unsafe_offset(f_n * fb_words(m))).unsafe_bitcast[Int32]()
     for u in range(m * m):
         fb_prep_unit(u, wk, fcnt, d, f_n, p, fi, dst, xm, gg, q, sc)
 
@@ -383,15 +383,15 @@ def fb_gram_kernel(x: FP, y: FP, n: Int32, d: Int32, f_n: Int32, spans: IP, fst:
         comptime for v in range(FB_LG):
             var u = v * FB_NT + tid
             var col = u % (2 * FB_TC)
-            xs[u] = _fb_stage(x, y, nn, dd, r0 + u // (2 * FB_TC), cj + col if col < FB_TC else ck + col - FB_TC)
+            xs[unsafe_offset=u] = _fb_stage(x, y, nn, dd, r0 + u // (2 * FB_TC), cj + col if col < FB_TC else ck + col - FB_TC)
         if tid < FB_TR:
             var row = r0 + tid
-            fs_[tid] = Int32(Int(ld(y, nn + min(row, nn - 1)))) if row < r_hi else Int32(-1)
+            fs_[unsafe_offset=tid] = Int32(Int(ld(y, nn + min(row, nn - 1)))) if row < r_hi else Int32(-1)
         barrier()
         if live:
             for r in range(cnt):
-                if Int(fs_[r]) == f:
-                    fb_dot2(hi, cc, fs(xs[r * 2 * FB_TC + a], mj), fs(xs[r * 2 * FB_TC + bb], mk))
+                if Int(fs_[unsafe_offset=r]) == f:
+                    fb_dot2(hi, cc, fs(xs[unsafe_offset=r * 2 * FB_TC + a], mj), fs(xs[unsafe_offset=r * 2 * FB_TC + bb], mk))
         r0 += cnt
     if live:
         st(pg, fc * m * m + j * m + k, fa(hi, cc))

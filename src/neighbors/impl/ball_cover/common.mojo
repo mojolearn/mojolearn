@@ -110,7 +110,7 @@ def eps_dist_sq(
     # `sum_sq += diff * diff` is a multiply-add and therefore the codegen's
     # to contract unless it is pinned.
     comptime if KNN_DIRECT_DISTANCE:
-        return direct_squared_distance(a+a_off,b+b_off,n_dims)
+        return direct_squared_distance(a.unsafe_offset(a_off),b.unsafe_offset(b_off),n_dims)
     var sum_sq = Float32(0.0)
     for i in range(n_dims):
         sum_sq = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)

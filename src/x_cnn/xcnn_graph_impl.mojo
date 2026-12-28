@@ -14,7 +14,7 @@ def graph_bias_rows(bias: Int, out_buf: Int, rows: Int, cols: Int):
     var dst = _F32P(unsafe_from_address=out_buf)
     for r in range(rows):
         for c in range(cols):
-            dst[r * cols + c] = src[c]
+            dst[unsafe_offset=r * cols + c] = src[unsafe_offset=c]
 
 
 def graph_admit_edges(base: Int, row_step: Int, edge_step: Int, count: Int, item: Int, kind: Int,
@@ -34,7 +34,7 @@ def graph_admit_edges(base: Int, row_step: Int, edge_step: Int, count: Int, item
             var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + row * row_step + i * edge_step)
             var raw = UInt64(0)
             for byte in range(item):
-                raw |= UInt64(bytes[byte if little else item - 1 - byte]) << UInt64(byte * 8)
+                raw |= UInt64(bytes[unsafe_offset=byte if little else item - 1 - byte]) << UInt64(byte * 8)
             var word = cast_w64_bits(raw, kind, item)
             var value = Int64(0)
             if kind == CAST_KIND_FLOAT:
@@ -49,7 +49,7 @@ def graph_admit_edges(base: Int, row_step: Int, edge_step: Int, count: Int, item
                 if value < 0 or value >= Int64(nodes):
                     return False
             if row == 0:
-                src[i] = Int32(value)
+                src[unsafe_offset=i] = Int32(value)
             else:
-                dst[i] = Int32(value)
+                dst[unsafe_offset=i] = Int32(value)
     return True

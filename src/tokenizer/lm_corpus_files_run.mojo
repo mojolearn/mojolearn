@@ -30,7 +30,7 @@ from core.native_posix_transport_run import posix_errno
 from core.sha256_file import sha256_file_sized
 from core.shared_slot import SharedSlot
 
-comptime _CorpusBytes = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _CorpusBytes = Pointer[UInt8, MutUntrackedOrigin]
 comptime CORPUS_OS_ERROR = "OSError["
 
 
@@ -174,7 +174,7 @@ def corpus_run_expand(text: String) raises -> String:
 def _read_link(path: String) raises -> String:
     var target = path.copy()
     var buffer = List[UInt8](length=4097, fill=UInt8(0))
-    var count = external_call["readlink", Int](target.as_c_string_slice().unsafe_ptr(), buffer.unsafe_ptr(), 4096)
+    var count = external_call["readlink", Int](target.as_c_string_span().ptr(), buffer.unsafe_ptr(), 4096)
     if count < 0:
         raise corpus_os_error(path, posix_errno())
     var bytes = List[UInt8](capacity=count)
@@ -269,7 +269,7 @@ def corpus_run_write(path: String, address: Int, count: Int) raises:
         flags = 1 | 0x200 | 0x400 | 0x1000000
     var fd = -1
     while fd < 0:  # small-loop(an interrupted open is taken up again)
-        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd_fd), target.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(438)))
+        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd_fd), target.as_c_string_span().ptr(), c_int(flags), c_int(438)))
         if fd < 0:
             var number = posix_errno()
             if number != 4:
@@ -362,7 +362,7 @@ def corpus_run_atomic_commit(temporary: String, final: String) raises:
     var cwd_fd = -100  # AT_FDCWD
     comptime if CompilationTarget.is_macos():
         cwd_fd = -2
-    if external_call["renameat", c_int](c_int(cwd_fd), source.as_c_string_slice().unsafe_ptr(), c_int(cwd_fd), target.as_c_string_slice().unsafe_ptr()) != 0:
+    if external_call["renameat", c_int](c_int(cwd_fd), source.as_c_string_span().ptr(), c_int(cwd_fd), target.as_c_string_span().ptr()) != 0:
         raise corpus_os_error(final, posix_errno())
 
 

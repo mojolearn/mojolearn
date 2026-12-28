@@ -234,7 +234,7 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
     """Block `block` of row `row`: its scale byte and its codes (`limit`: `mx_limit`'s)."""
     var first = block * MX_BLOCK
     var width = min(MX_BLOCK, cols - first)
-    var words = x + (row * cols + first)
+    var words = x.unsafe_offset(row * cols + first)
     var largest = UInt32(0)
     var has_nan = False
     for i in range(width):
@@ -246,7 +246,7 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
     var scale = mx_scale_byte[ELEMENT](largest)
     var scale_at = row * mx_blocks(cols) + block
     comptime if ELEMENT == MX_E2M1:
-        var into = codes + (row * mx_code_bytes(ELEMENT, cols) + first // 2)
+        var into = codes.unsafe_offset(row * mx_code_bytes(ELEMENT, cols) + first // 2)
         if has_nan:
             scales.unsafe_store(scale_at, UInt8(255))
             for i in range((width + 1) // 2):
@@ -260,7 +260,7 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
         if width % 2 != 0:
             into.unsafe_store(width // 2, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(width - 1), scale, limit)))
     else:
-        var into = codes + (row * cols + first)
+        var into = codes.unsafe_offset(row * cols + first)
         scales.unsafe_store(scale_at, UInt8(scale))
         for i in range(width):
             into.unsafe_store(i, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(i), scale, limit)))

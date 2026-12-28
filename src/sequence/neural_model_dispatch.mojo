@@ -39,7 +39,7 @@ struct NeuralModelRequest(Movable):
             raise Error("native model: invalid scalar span")
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # driver-loop: admitted execution metadata
-            self.floats.append(scalars[i])
+            self.floats.append(scalars[unsafe_offset=i])
         if ((op == MODEL_LABELS and (na != 2 or np != 7 or nf != 0)) or
             (op == MODEL_ARGMAX and (na != 2 or np != 2 or nf != 0)) or
             (op == MODEL_MIN and (na != 2 or np != 1 or nf != 0)) or

@@ -5,8 +5,8 @@ diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
              else:
                  y_out = mc_a(dd if first else Float32(0), tail)
          else:
--            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(2), lbr))
-+            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(3), lbr))  # SABOTAGE (coverage-mcrisk-cop-frank-density)
+-            y_out = mc_s(mc_s(prm[unsafe_offset=3], td), mc_m(Float32(2), lbr))
++            y_out = mc_s(mc_s(prm[unsafe_offset=3], td), mc_m(Float32(3), lbr))  # SABOTAGE (coverage-mcrisk-cop-frank-density)
      if task == COP_PDF:
          y_out = mc_exp(y_out)
-     dst[i] = y_out
+     dst[unsafe_offset=i] = y_out

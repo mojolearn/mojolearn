@@ -53,19 +53,19 @@ def forest_export_tree_covers(units_addr: Int, nodes: Int, left: MutPointer[Int3
         return
     if units_addr <= 0 or units_addr % 4 != 0 or counts_addr <= 0 or base < 0:
         raise Error("invalid fitted forest export destination pointer")
-    var covers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr) + base
+    var covers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr).unsafe_offset(base)
     unsafe_memcpy(dest=covers, src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=units_addr), count=nodes)
     var i = nodes - 1
     while i >= 0:  # driver-loop: over one tree's nodes, last to first
-        var child = Int(left[base + i])
-        var total = Int(covers[i])
+        var child = Int(left[unsafe_offset=base + i])
+        var total = Int(covers[unsafe_offset=i])
         if child >= 0:
             if child <= i or child + 1 >= nodes:
                 raise Error("fitted forest export: a node's children do not follow it")
-            total = Int(covers[child]) + Int(covers[child + 1])
+            total = Int(covers[unsafe_offset=child]) + Int(covers[unsafe_offset=child + 1])
         if total < 0 or total > 2147483647:
             raise Error("fitted forest export: a node's summed sample weights passed the int32 range")
-        covers[i] = Int32(total)
+        covers[unsafe_offset=i] = Int32(total)
         i -= 1
 
 
@@ -76,7 +76,7 @@ def copy_forest_export_leaves(values: List[Float32], address: Int,
         raise Error("invalid fitted forest leaf export pointer or offset")
     var destination = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
     if len(values):
-        unsafe_memcpy(dest=destination + offset, src=values.unsafe_ptr(), count=len(values))
+        unsafe_memcpy(dest=destination.unsafe_offset(offset), src=values.unsafe_ptr(), count=len(values))
 
 
 def forest_export_gains_address(dst: List[Int]) raises -> Int:
@@ -113,16 +113,16 @@ def forest_export_node_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units
     weight units over the fit's weight scale), and for a regression leaf the dequantized label sum q / s and second
     moment z / s^2 (NaN for a leaf whose label overflowed the scale; the product pinned). An internal node's last
     three words 0. One store a word, in the export's node loop: nothing per row."""
-    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst) + node * FOREST_NODE_MOMENTS
-    p[0] = Float64(rows)
-    p[1] = 0.0
-    p[2] = 0.0
-    p[3] = 0.0
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_offset(node * FOREST_NODE_MOMENTS)
+    p[unsafe_offset=0] = Float64(rows)
+    p[unsafe_offset=1] = 0.0
+    p[unsafe_offset=2] = 0.0
+    p[unsafe_offset=3] = 0.0
     if not leaf:
         return
-    p[1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
+    p[unsafe_offset=1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
     if has_moments:
-        _moment_pair_into(p + 2, q, z, label_scale, weight_scale, z_per_unit)
+        _moment_pair_into(p.unsafe_offset(2), q, z, label_scale, weight_scale, z_per_unit)
 
 
 @always_inline
@@ -132,10 +132,10 @@ def _moment_pair_into(p: MutPointer[Float64, MutUntrackedOrigin], q: Int64, z: I
     moment; every product pinned): one body for a one-target leaf (`forest_export_node_moments`, whose statements
     these were) and each target of a multi-output one (`forest_export_target_moments`)."""
     var s = Float64(label_scale)
-    p[0] = Float64(q) / s
+    p[unsafe_offset=0] = Float64(q) / s
     var nan_word = bitcast[DType.float64](UInt64(0x7FF8000000000000))
     var zw = identical_mul64(Float64(z), Float64(weight_scale)) if z_per_unit else Float64(z)  # ET: z per unit
-    p[1] = zw / identical_mul64(s, s) if z != Int64.MIN else nan_word
+    p[unsafe_offset=1] = zw / identical_mul64(s, s) if z != Int64.MIN else nan_word
 
 
 @always_inline
@@ -152,14 +152,14 @@ def forest_export_target_moments(dst: Int, node: Int, rows: Int, leaf: Bool, uni
     target's own scale. `words` is the address of the node's 2 x targets int64 leaf words, `scales` of the targets'
     float32 label scales. An internal node's words after its rows 0. Never called for a fit on one target."""
     var width = forest_moment_words(targets)
-    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst) + node * width
-    p[0] = Float64(rows)
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_offset(node * width)
+    p[unsafe_offset=0] = Float64(rows)
     if not leaf:
         for k in range(1, width):  # small-loop(the node's words)
-            p[k] = 0.0
+            p[unsafe_offset=k] = 0.0
         return
-    p[1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
+    p[unsafe_offset=1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
     var s = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scales)
     for o in range(targets):  # small-loop(the targets)
-        _moment_pair_into(p + 2 + 2 * o, w[2 * o], w[2 * o + 1], s[o], weight_scale, z_per_unit)
+        _moment_pair_into(p.unsafe_offset(2).unsafe_offset(2 * o), w[unsafe_offset=2 * o], w[unsafe_offset=2 * o + 1], s[unsafe_offset=o], weight_scale, z_per_unit)

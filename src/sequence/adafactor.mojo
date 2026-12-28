@@ -270,7 +270,7 @@ def op_seg_sumsq(t: Int, a: Args):
     var s = Int(a.p1.unsafe_load(t))
     var e = Int(a.p1.unsafe_load(t + 1))
     var np = min(SUMSQ_THREADS, e - s) if a.i0 != 0 else 0
-    st(a.p2, t, _sumsq_or_parts(a.p0, s, e - s, a.p3 + t * SUMSQ_THREADS, np))
+    st(a.p2, t, _sumsq_or_parts(a.p0, s, e - s, a.p3.unsafe_offset(t * SUMSQ_THREADS), np))
 
 
 def op_lamb_upd(t: Int, a: Args):
@@ -310,8 +310,8 @@ def op_lamb_ratio(t: Int, a: Args):
     var s = Int(a.p2.unsafe_load(t))
     var e = Int(a.p2.unsafe_load(t + 1))
     var np = min(SUMSQ_THREADS, e - s) if a.i1 != 0 else 0
-    lamb_ratio_tail(a, t, _sumsq_or_parts(a.p0, s, e - s, a.p4 + t * SUMSQ_THREADS, np),
-                    _sumsq_or_parts(a.p1, s, e - s, a.p5 + t * SUMSQ_THREADS, np))
+    lamb_ratio_tail(a, t, _sumsq_or_parts(a.p0, s, e - s, a.p4.unsafe_offset(t * SUMSQ_THREADS), np),
+                    _sumsq_or_parts(a.p1, s, e - s, a.p5.unsafe_offset(t * SUMSQ_THREADS), np))
 
 
 @always_inline
@@ -378,7 +378,7 @@ def lamb_seg_sum(parts: FP, tab: FP, nt: Int, k: Int) -> Float32:
     var nb = lamb_ti(tab, nt + 2 + k) - b0
     if nb == 1:
         return ld(parts, b0)
-    return af_fold_parts(parts + b0, nb)
+    return af_fold_parts(parts.unsafe_offset(b0), nb)
 
 
 def op_lamb_blk(t: Int, a: Args):

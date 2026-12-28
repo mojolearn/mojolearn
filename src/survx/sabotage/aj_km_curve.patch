@@ -3,6 +3,6 @@ diff --git a/survx/aj.mojo b/survx/aj.mojo
 +++ b/survx/aj.mojo
 @@ -232,3 +232,3 @@
              var emptied = False
--            ltp[s] = km_log_term(at, d, emptied)
-+            ltp[s] = km_log_term(dadd(at, D64_ONE), dadd(d, D64_ONE), emptied)  # SABOTAGE (coverage-survx-aj-km-curve): the risk set and the deaths each one too many
-             acc = dadd(acc, ltp[s])
+-            ltp[unsafe_offset=s] = km_log_term(at, d, emptied)
++            ltp[unsafe_offset=s] = km_log_term(dadd(at, D64_ONE), dadd(d, D64_ONE), emptied)  # SABOTAGE (coverage-survx-aj-km-curve): the risk set and the deaths each one too many
+             acc = dadd(acc, ltp[unsafe_offset=s])

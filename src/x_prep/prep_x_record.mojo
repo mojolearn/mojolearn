@@ -86,16 +86,16 @@ def _fold_rows_of(source_view: MemberMatrix, row_index: MemberMatrix, mut held: 
         var end = min(begin + chunk, n)
         var out_of_range = 0
         for r in range(begin, end):
-            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[r]) if wide else Int(
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[r])
+            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[unsafe_offset=r]) if wide else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[unsafe_offset=r])
             if row < 0 or row >= base:
                 out_of_range = 1
                 continue
             if gather:
-                unsafe_memcpy(dest=into + r * d, src=x + row * d, count=d)
+                unsafe_memcpy(dest=into.unsafe_offset(r * d), src=x.unsafe_offset(row * d), count=d)
             elif widen:
-                wider[r] = Int64(row)
-        flags[worker] = out_of_range
+                wider[unsafe_offset=r] = Int64(row)
+        flags[unsafe_offset=worker] = out_of_range
 
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags

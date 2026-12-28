@@ -288,7 +288,7 @@ def ard_fit_grid(
             fg = True
             var fwf = FP(unsafe_from_address=Int(fwp))
             fast_gram_into(ctx, FP(unsafe_from_address=Int(xp)), FP(unsafe_from_address=Int(yp)), 0, n, d, 1,
-                           fi != 0, fwf, fwf + o[3], fwf + o[1], fwf + o[2])
+                           fi != 0, fwf, fwf.unsafe_offset(o[3]), fwf.unsafe_offset(o[1]), fwf.unsafe_offset(o[2]))
         if not fg:
             ctx.enqueue_function[mg_means_kernel](
                 xp, yp, Int32(n), Int32(d), Int32(1), Int32(fi), fwp, Int32(0), Int32(o[3]),

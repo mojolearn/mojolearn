@@ -151,15 +151,15 @@ def _input_names(given: Optional[List[String]], d: Int, kept: List[String]) rais
 def _word(at: Int, dtype: Int, index: Int) raises -> Float64:
     """Element `index` of a dense view of `dtype` at address `at` (the mask's words, as fit stored them)."""
     if dtype == MEMBER_F32:
-        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[index])
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=index])
     if dtype == MEMBER_F64:
-        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[index]
+        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=index]
     if dtype == MEMBER_I32:
-        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[index])
+        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=index])
     if dtype == MEMBER_I64:
-        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[index])
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=index])
     if dtype == MEMBER_U8:
-        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[index])
+        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=index])
     raise Error("RuntimeError: mojolearn core: a names mask of dtype " + String(dtype))
 
 
@@ -242,21 +242,21 @@ def _label_texts(got: SchemaAttributeRead) raises -> List[String]:
         var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)
         var part = List[UInt8]()
         for b in range(got.rows * got.cols):  # small-loop(the bytes of the fitted classes: metadata)
-            if bytes[b] == 0:
+            if bytes[unsafe_offset=b] == 0:
                 out.append(String(from_utf8=Span(part)))
                 part.clear()
             else:
-                part.append(bytes[b])
+                part.append(bytes[unsafe_offset=b])
         return out^
     var stride = got.stride if got.stride > 0 else got.cols
     for r in range(got.rows):  # small-loop(the classes' rows: one)
         for c in range(got.cols):  # small-loop(the fitted classes: metadata)
             var k = r * stride + c
             if got.dtype == MEMBER_F64:
-                out.append(archive_float_text(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[k], 8,
+                out.append(archive_float_text(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k], 8,
                                               _PRINT_MODE))
             elif got.dtype == MEMBER_F32:
-                out.append(sequence_float_text(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[k],
+                out.append(sequence_float_text(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k],
                                                _PRINT_MODE))
             else:
                 out.append(String(Int(_word(at, got.dtype, k))))
@@ -273,8 +273,8 @@ def _category_texts(categories: MemberMatrix) raises -> List[String]:
     var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=categories.data)
     var part = List[UInt8]()
     for b in range(categories.rows * categories.cols):  # small-loop(the bytes of one column's categories: metadata)
-        if bytes[b] != 0:
-            part.append(bytes[b])
+        if bytes[unsafe_offset=b] != 0:
+            part.append(bytes[unsafe_offset=b])
         elif len(part) == 1 and Int(part[0]) == MEMBER_LABELS_TEXT_NA:
             texts.append(String("None"))
             part.clear()

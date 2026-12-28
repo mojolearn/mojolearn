@@ -107,16 +107,16 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
                     var diff = _difference(bits, st.dc[tables[j]])
                     var px: Int
                     if y == first_row:
-                        px = initial if x == 0 else Int(v[base + y * width + x - 1])
+                        px = initial if x == 0 else Int(v[unsafe_offset=base + y * width + x - 1])
                     elif x == 0:
-                        px = Int(v[base + (y - 1) * width])
+                        px = Int(v[unsafe_offset=base + (y - 1) * width])
                     else:
-                        var ra = Int(v[base + y * width + x - 1])
-                        var rb = Int(v[base + (y - 1) * width + x])
-                        var rc = Int(v[base + (y - 1) * width + x - 1])
+                        var ra = Int(v[unsafe_offset=base + y * width + x - 1])
+                        var rb = Int(v[unsafe_offset=base + (y - 1) * width + x])
+                        var rc = Int(v[unsafe_offset=base + (y - 1) * width + x - 1])
                         px = jpeg_lossless_predict(psv, ra, rb, rc)
                     var rx = (px + diff) & 0xFFFF
-                    v[base + y * width + x] = Int32(rx)
+                    v[unsafe_offset=base + y * width + x] = Int32(rx)
                     # the output word written here, the point transform applied (no second pass over the planes)
                     jpeg_put(dst, (y * width + x) * nf + ci, item, (rx << pt) & mask)
         st.pos = bits.end_of_scan()

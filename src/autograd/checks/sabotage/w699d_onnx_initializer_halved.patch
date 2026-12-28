@@ -2,7 +2,7 @@
 +++ b/autograd/import_reader.mojo
 @@ -1280,5 +1280,14 @@
      """`g` in the registry; its handle (>= 1)."""
-     var p = alloc[OnnxGraph](1)
+     var p = unsafe_alloc[OnnxGraph](1)
      p.unsafe_write(g^)
 +    # SABOTAGE w699d-onnx-initializer-halved (lane w699d): the lowest exponent bit of every float32 initializer lost (1 reads 0.5)
 +    if p[].status == ONNX_OK:

@@ -99,7 +99,7 @@ def _copy_f64(arena: MetricArenaOwner, at: Int, dst: Int, count: Int):
 
 def _curve_pos(lab_classes: FnClasses, q: FnWords, a: FnWords) raises -> FnClasses:
     """THE pos_label rule of the binary curves (metrics/metrics_fn_labels.mojo `fn_curve_pos`, roc_curve's)."""
-    return fn_curve_pos(lab_classes, fn_given(q, FI_POS_GIVEN), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
+    return fn_curve_pos(lab_classes, fn_given(q, FI_POS_GIVEN), q[unsafe_offset=FI_POS], a[unsafe_offset=FA_POS_TEXT], q[unsafe_offset=FI_POS_LENGTH])
 
 
 def _counts_stage(mut plan: MetricProgramPlan, n: Int, weighted: Bool, mut S: Int, mut POS: Int,
@@ -125,32 +125,32 @@ def _counts_stage(mut plan: MetricProgramPlan, n: Int, weighted: Bool, mut S: In
 def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
     """confusion_matrix_at_thresholds (module note); the RESULT handle."""
     var caller = String("confusion_matrix_at_thresholds")
-    var n = q[FI_N]
-    if not a[FA_PRED]:
+    var n = q[unsafe_offset=FI_N]
+    if not a[unsafe_offset=FA_PRED]:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     # `type_of_target`: binary, or multiclass with a pos_label (roc_curve's order: the multilabel refusal, the rank)
-    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     if lab.classes.count() > 2 and not fn_given(q, FI_POS_GIVEN):
         raise Error("ValueError: multiclass format is not supported")
     var pos = _curve_pos(lab.classes, q, a)
-    if q[FI_COLS] > 1:
+    if q[unsafe_offset=FI_COLS] > 1:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", "
-            + String(q[FI_COLS]) + ")")
-    if a[FA_WEIGHTS] != 0:
-        metric_check_weights(a[FA_WEIGHTS], n, caller)
+            + String(q[unsafe_offset=FI_COLS]) + ")")
+    if a[unsafe_offset=FA_WEIGHTS] != 0:
+        metric_check_weights(a[unsafe_offset=FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var route = fn_route(a, q)
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
+    var flags_at = fn_code_input(route, keeping, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
-    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
-    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
-    var weighted = a[FA_WEIGHTS] != 0
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_WEIGHTS], n, kept)
+    var weighted = a[unsafe_offset=FA_WEIGHTS] != 0
     var plan = MetricProgramPlan()
     var S = 0
     var POS = 0
@@ -165,7 +165,7 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
     for k in range(5):  # small-loop(5: the five output arrays): fixed
         curves.want(plan, OUT + 2 * k * (n + 1), 2 * (n + 1), LEN)
     plan.stage(OP_CMT_EMIT, n + 1, [n, fps, tps, thr, cnt, OUT, LEN])
-    var addresses: Array[Int, 3] = [a[FA_PRED], flags_at, a[FA_WEIGHTS]]
+    var addresses: Array[Int, 3] = [a[unsafe_offset=FA_PRED], flags_at, a[unsafe_offset=FA_WEIGHTS]]
     var sizes: Array[Int, 3] = [n, n, n]
     var arena = metric_slots_run_words(route.with_kept(kept), plan, Int(addresses.unsafe_ptr()),
                                        Int(sizes.unsafe_ptr()), 3 if weighted else 2, List[Int]())
@@ -195,16 +195,16 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
 def _dict_keys(a: FnWords, q: FnWords) raises -> List[String]:  # raises: String.split may (audit w550-a6a)
     """metric_params' keys, lent as one chr(31)-joined text (S-DICT: their bytes at FA_DICT_KEYS, the count FI_BATCH)."""
     var keys = String("")
-    var nbytes = q[FI_BATCH]
-    if a[FA_DICT_KEYS] != 0 and nbytes > 0:
-        var kp = _U8P(unsafe_from_address=a[FA_DICT_KEYS])
+    var nbytes = q[unsafe_offset=FI_BATCH]
+    if a[unsafe_offset=FA_DICT_KEYS] != 0 and nbytes > 0:
+        var kp = _U8P(unsafe_from_address=a[unsafe_offset=FA_DICT_KEYS])
         var bytes = List[UInt8](capacity=nbytes)
         for b in range(nbytes):  # small-loop(the key text's bytes: a parameter, once per call)
-            bytes.append(kp[b])
+            bytes.append(kp[unsafe_offset=b])
         keys = String(StringSlice(unsafe_from_utf8=Span(bytes)))
     var named = List[String]()
     var parts = keys.split(chr(31))
-    for k in range(q[FI_K]):  # small-loop(metric_params' keys, once per call)
+    for k in range(q[unsafe_offset=FI_K]):  # small-loop(metric_params' keys, once per call)
         named.append(String(parts[k]) if k < len(parts) else String(""))
     return named^
 
@@ -256,9 +256,9 @@ def _f64_words(value: Float64) -> Tuple[Int32, Int32]:
 def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     """metric_at_thresholds (module note); the RESULT handle."""
     var caller = String("metric_at_thresholds")
-    var n = q[FI_N]
-    var code = q[FI_CHOICE]
-    if not a[FA_PRED] or code < 0 or code >= MAT_METRICS:
+    var n = q[unsafe_offset=FI_N]
+    var code = q[unsafe_offset=FI_CHOICE]
+    if not a[unsafe_offset=FA_PRED] or code < 0 or code >= MAT_METRICS:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     var name = _metric_name(code)
     # metric_params: the metric's numeric keyword arguments, each read once (refused in words when the metric takes
@@ -269,11 +269,11 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     var zd_given = False
     var flags = MAT_FLAG_NORMALIZE
     var keys = _dict_keys(a, q)
-    if len(keys) > 0 and a[FA_DICT_VALUES] == 0:
+    if len(keys) > 0 and a[unsafe_offset=FA_DICT_VALUES] == 0:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     for k in range(len(keys)):  # small-loop(metric_params' keys, once per call)
         var key = keys[k]
-        var v = FnFloats(unsafe_from_address=a[FA_DICT_VALUES])[k]
+        var v = FnFloats(unsafe_from_address=a[unsafe_offset=FA_DICT_VALUES])[unsafe_offset=k]
         var takes = False
         if key == "beta" and code == MAT_FBETA:
             if not (v >= 0.0):
@@ -315,8 +315,8 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
                     + "metric_params)")
     # `_sort_inputs_and_compute_classification_thresholds`: the 1-D rules; the thresholded predictions are 0 and 1,
     # so the metric reads y_true's classes as 0 and 1 (its default pos_label 1)
-    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     # scikit-learn calls the metric on y_true as given and the int predictions 0 / 1 (audit w550-a6a: its own words
     # where it refuses that pair; the multiclass forms it computes for other labels are not computed from two counts)
@@ -334,11 +334,11 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: " + caller + "(): y_true takes value in " + fn_list_text(lab.classes) + "; "
                     + name + " is computed here from the two-class confusion counts at each threshold, so y_true "
                     + "takes value in {0, 1}, the thresholded predictions' classes")
-    if q[FI_COLS] > 1:
-        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
+    if q[unsafe_offset=FI_COLS] > 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[unsafe_offset=FI_COLS])
             + ") instead.")
-    if a[FA_WEIGHTS] != 0:
-        metric_check_weights(a[FA_WEIGHTS], n, caller)
+    if a[unsafe_offset=FA_WEIGHTS] != 0:
+        metric_check_weights(a[unsafe_offset=FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var pos = FnClasses(False)
@@ -347,11 +347,11 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
+    var flags_at = fn_code_input(route, keeping, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
-    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
-    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
-    var weighted = a[FA_WEIGHTS] != 0
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_WEIGHTS], n, kept)
+    var weighted = a[unsafe_offset=FA_WEIGHTS] != 0
     var plan = MetricProgramPlan()
     var S = 0
     var POS = 0
@@ -370,7 +370,7 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     curves.want(plan, OUT, 2 * (n + 1), LEN)
     curves.want(plan, OUT + 2 * (n + 1), 2 * (n + 1), LEN)
     plan.stage(OP_MAT_EMIT + code, n + 1, [n, fps, tps, thr, cnt, OUT, LEN, 0, P])
-    var addresses: Array[Int, 3] = [a[FA_PRED], flags_at, a[FA_WEIGHTS]]
+    var addresses: Array[Int, 3] = [a[unsafe_offset=FA_PRED], flags_at, a[unsafe_offset=FA_WEIGHTS]]
     var sizes: Array[Int, 3] = [n, n, n]
     var arena = metric_slots_run_words(route.with_kept(kept), plan, Int(addresses.unsafe_ptr()),
                                        Int(sizes.unsafe_ptr()), 3 if weighted else 2, List[Int]())
@@ -419,18 +419,18 @@ def _numpy_labels_text(c: FnClasses) -> String:
 def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     """calibration_curve (module note); the RESULT handle."""
     var caller = String("calibration_curve")
-    var n = q[FI_N]
-    var nb = q[FI_K]
-    var quantile = q[FI_CHOICE] == 1
-    if not a[FA_PRED] or nb < 1:
+    var n = q[unsafe_offset=FI_N]
+    var nb = q[unsafe_offset=FI_K]
+    var quantile = q[unsafe_offset=FI_CHOICE] == 1
+    if not a[unsafe_offset=FA_PRED] or nb < 1:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     # `column_or_1d` of both (a column vector is one-dimensional), then the labels
-    var true_cols = fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE])
+    var true_cols = fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE])
     if true_cols > 1:
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", "
                     + String(true_cols) + ") instead.")
-    if q[FI_COLS] > 1:
-        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
+    if q[unsafe_offset=FI_COLS] > 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[unsafe_offset=FI_COLS])
             + ") instead.")
     var lab = fn_lab_of(a, q, FA_TRUE, n, "y_true")
     # `_check_pos_label_consistency` (roc_curve's words), then the probabilities' range, then at most two labels
@@ -440,10 +440,10 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
     var route = fn_route(a, q)
     var inside: Bool
-    if a[FA_PRED] < 0:  # lent on the device (lane w911): the same rule, its test a stage there
-        inside = fn_unit_range(route, a[FA_PRED], n)
+    if a[unsafe_offset=FA_PRED] < 0:  # lent on the device (lane w911): the same rule, its test a stage there
+        inside = fn_unit_range(route, a[unsafe_offset=FA_PRED], n)
     else:
-        var probs = _F32P(unsafe_from_address=a[FA_PRED])
+        var probs = _F32P(unsafe_from_address=a[unsafe_offset=FA_PRED])
         inside = (host_all_finite_f32(probs, n) and family_min_f32(probs, n) >= Float32(0.0)
                   and family_max_f32(probs, n) <= Float32(1.0))
     if not inside:
@@ -454,9 +454,9 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab,
+    var flags_at = fn_code_input(route, keeping, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], lab,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
-    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_PRED], n, kept)
     var plan = MetricProgramPlan()
     var Y = plan.input(n)
     var POS = plan.input(n)
@@ -499,7 +499,7 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     _ = plan.want(OUT, 2 * nb, LEN, 2)
     _ = plan.want(OUT + 2 * nb, 2 * nb, LEN, 2)
     plan.stage(OP_CAL_OUT, 1, [grouped[0], grouped[1], nb, OUT, LEN])
-    var addresses: Array[Int, 2] = [a[FA_PRED], flags_at]
+    var addresses: Array[Int, 2] = [a[unsafe_offset=FA_PRED], flags_at]
     var sizes: Array[Int, 2] = [n, n]
     var arena = metric_slots_run_words(route.with_kept(kept), plan, Int(addresses.unsafe_ptr()),
                                        Int(sizes.unsafe_ptr()), 2, List[Int]())
@@ -540,19 +540,19 @@ def _indicators(table: Int, i: Int, which: String, mut lent: MetricLent) raises 
     """Item i of the ARRAY LIST `which` (a or b): a 2-D array, float32 or bool (module note)."""
     var t = _I64P(unsafe_from_address=table)
     var at = 1 + _LIST_WORDS * i
-    var address = Int(t[at])
-    var dtype = Int(t[at + 2])
-    var block = Int(t[at + 3])
+    var address = Int(t[unsafe_offset=at])
+    var dtype = Int(t[unsafe_offset=at + 2])
+    var block = Int(t[unsafe_offset=at + 3])
     var rank = 0
     var rows = 0
     var cols = 0
     if block != 0:
         var s = _I64P(unsafe_from_address=block)
-        rank = Int(s[0])
+        rank = Int(s[unsafe_offset=0])
         if rank >= 1:
-            rows = Int(s[1])
+            rows = Int(s[unsafe_offset=1])
         if rank >= 2:
-            cols = Int(s[2])
+            cols = Int(s[unsafe_offset=2])
     if rank != 2:
         raise Error("ValueError: consensus_score: " + which + " holds two 2-D indicator arrays (rows, columns), each "
                     + "(n_biclusters, n); got an array of rank " + String(rank))
@@ -575,7 +575,7 @@ def _indicators(table: Int, i: Int, which: String, mut lent: MetricLent) raises 
             var d = _F32P(unsafe_from_address=dst_at)
             var s = _U8P(unsafe_from_address=address)
             for e in range(lo, hi):
-                d[e] = Float32(1.0) if s[e] != 0 else Float32(0.0)
+                d[unsafe_offset=e] = Float32(1.0) if s[unsafe_offset=e] != 0 else Float32(0.0)
 
         host_parallelize(widen, max(tasks, 1))
     var at_held = Int(held.unsafe_ptr())
@@ -585,7 +585,7 @@ def _indicators(table: Int, i: Int, which: String, mut lent: MetricLent) raises 
 def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicators, mut lent: MetricLent) raises:
     """`_check_rows_and_columns` of one tuple: exactly two arrays, of one length (`check_consistent_length`)."""
     # an empty tuple lends no table (core/function_call.mojo: address 0 for an ARRAY LIST of no item)
-    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var items = Int(_I64P(unsafe_from_address=table)[unsafe_offset=0]) if table != 0 else 0
     if items > 2:
         raise Error("ValueError: too many values to unpack (expected 2)")
     if items < 2:
@@ -599,15 +599,15 @@ def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicator
 
 def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     """consensus_score (module note); the RESULT handle."""
-    if q[FI_CHOICE] != 0:
+    if q[unsafe_offset=FI_CHOICE] != 0:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
     var a_rows = _Indicators(0, 0, 0, List[Float32]())
     var a_cols = _Indicators(0, 0, 0, List[Float32]())
     var b_rows = _Indicators(0, 0, 0, List[Float32]())
     var b_cols = _Indicators(0, 0, 0, List[Float32]())
     var lent = MetricLent()
-    _pair(a[FA_TRUE], "a", a_rows, a_cols, lent)
-    _pair(a[FA_PRED], "b", b_rows, b_cols, lent)
+    _pair(a[unsafe_offset=FA_TRUE], "a", a_rows, a_cols, lent)
+    _pair(a[unsafe_offset=FA_PRED], "b", b_rows, b_cols, lent)
     var ka = a_rows.rows
     var kb = b_rows.rows
     var nr = a_rows.cols

@@ -40,7 +40,7 @@ that is not dense C order, BOOL / BOOL32 (Arrow booleans are bits), complex, bfl
 CARE: once per export (a few words written, one allocation); nothing per element except the TEXT offsets scan, paid
 only by a caller who hands a TEXT field out as Arrow.
 """
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from std.atomic import Atomic
 from core.result_store import (
     FunctionResultPtr, result_at, result_field, result_hold, result_drop, RESULT_DTYPE_TEXT, result_item_bytes,
@@ -110,20 +110,20 @@ comptime _ExportPtr = MutPointer[_Export, MutUntrackedOrigin]
 
 def _callback_of(code: Int) -> ExportCallback:
     var word = code
-    var callback = UnsafePointer(to=word).bitcast[ExportCallback]()[]
+    var callback = Pointer(to=word).unsafe_bitcast[ExportCallback]()[]
     _ = word
     return callback
 
 
 def _callback_word(callback: ExportCallback) -> Int:
     var held = callback
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
     return code
 
 
 def _export_new(result: Int, release: Int, context: Int, refs: Int) -> Int:
-    var block = alloc[_Export](1)
+    var block = unsafe_alloc[_Export](1)
     block.unsafe_write(_Export(result, release, context, refs))
     return Int(block)
 
@@ -142,7 +142,7 @@ def _export_drop(block: Int):
     if p[].release != 0:
         _callback_of(p[].release)(p[].context)
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
 
 
 # ---- the callbacks a consumer calls (C ABI; each drops one holder)
@@ -179,9 +179,9 @@ def _release_children(children: Int, n: Int, release_word: Int):
     """Release each child struct still unreleased (Arrow: a parent's release releases its children; a child the
     consumer moved out has a NULL release and is left alone)."""
     for i in range(n):  # small-loop(a struct's children: at most one here)
-        var child = Int(_I64P(unsafe_from_address=children)[i])
+        var child = Int(_I64P(unsafe_from_address=children)[unsafe_offset=i])
         if child != 0:
-            var code = Int(_I64P(unsafe_from_address=child)[release_word])
+            var code = Int(_I64P(unsafe_from_address=child)[unsafe_offset=release_word])
             if code != 0:
                 _callback_of(code)(child)
 
@@ -192,11 +192,11 @@ def _arrow_array_release(array: Int) abi("C") -> NoneType:
     if array == 0:
         return None
     var w = _I64P(unsafe_from_address=array)
-    if w[8] == 0:
+    if w[unsafe_offset=8] == 0:
         return None
-    _release_children(Int(w[6]), Int(w[4]), 8)
-    var block = Int(w[9])
-    w[8] = 0
+    _release_children(Int(w[unsafe_offset=6]), Int(w[unsafe_offset=4]), 8)
+    var block = Int(w[unsafe_offset=9])
+    w[unsafe_offset=8] = 0
     _export_drop(block)
     return None
 
@@ -206,11 +206,11 @@ def _arrow_schema_release(schema: Int) abi("C") -> NoneType:
     if schema == 0:
         return None
     var w = _I64P(unsafe_from_address=schema)
-    if w[7] == 0:
+    if w[unsafe_offset=7] == 0:
         return None
-    _release_children(Int(w[5]), Int(w[4]), 7)
-    var block = Int(w[8])
-    w[7] = 0
+    _release_children(Int(w[unsafe_offset=5]), Int(w[unsafe_offset=4]), 7)
+    var block = Int(w[unsafe_offset=8])
+    w[unsafe_offset=7] = 0
     _export_drop(block)
     return None
 
@@ -294,24 +294,24 @@ def export_source_of_descriptor(desc: Int) raises -> ExportSource:
         raise Error("ValueError: the array descriptor is NULL")
     var w = _I64P(unsafe_from_address=desc)
     var source = ExportSource()
-    source.data = Int(w[0])
-    source.dtype = Int(w[1])
-    source.rank = Int(w[2])
+    source.data = Int(w[unsafe_offset=0])
+    source.dtype = Int(w[unsafe_offset=1])
+    source.rank = Int(w[unsafe_offset=2])
     if source.rank < 0 or source.rank > 8:
         raise Error("ValueError: an array of rank " + String(source.rank) + " (0 .. 8 are lent)")
-    if Int(w[4]) != 0:
+    if Int(w[unsafe_offset=4]) != 0:
         raise Error("ValueError: a lent array is native elements: its descriptor's flags must be 0, got "
-            + String(Int(w[4])))
+            + String(Int(w[unsafe_offset=4])))
     var item = admission_item_bytes(source.dtype)
     if item == 0:
         raise Error("TypeError: a lent array of dtype word " + String(source.dtype) + ": not an element type")
     var count = 1
     for a in range(source.rank):  # small-loop(the axes: at most 8)
-        var extent = Int(w[6 + a])
+        var extent = Int(w[unsafe_offset=6 + a])
         if extent < 0:
             raise Error("ValueError: a lent array with the negative extent " + String(extent))
         source.extents.append(extent)
-        source.strides.append(Int(w[14 + a]))
+        source.strides.append(Int(w[unsafe_offset=14 + a]))
         count *= extent
     if source.data == 0 and count > 0:
         raise Error("ValueError: a lent array of " + String(count) + " elements with a NULL data pointer")
@@ -373,8 +373,8 @@ def export_dlpack(source: ExportSource, flags: Int, result: Int, release: Int, c
     var shape_at = base + 8 * _DL_SHAPE_AT
     var strides_at = base + 8 * _DL_STRIDES_AT
     for a in range(source.rank):  # small-loop(the axes: at most 8)
-        _I64P(unsafe_from_address=shape_at)[a] = Int64(source.extents[a])
-        _I64P(unsafe_from_address=strides_at)[a] = Int64(source.strides[a] // item)
+        _I64P(unsafe_from_address=shape_at)[unsafe_offset=a] = Int64(source.extents[a])
+        _I64P(unsafe_from_address=strides_at)[unsafe_offset=a] = Int64(source.strides[a] // item)
     # a non-NULL data pointer even for no element (some consumers refuse NULL): the block's own words, never read
     var data = source.data if source.data != 0 else base
     var tensor = base + (32 if versioned else 0)
@@ -486,7 +486,7 @@ def export_arrow(source: ExportSource, array_out: Int, schema_out: Int, result: 
         var at = 0
         for r in range(source.values):  # driver-loop: the TEXT values in order (each offset is the last one's end)
             var end = start
-            while end < source.bytes and Int(bytes[end]) != 0:  # small-loop(one value's bytes)
+            while end < source.bytes and Int(bytes[unsafe_offset=end]) != 0:  # small-loop(one value's bytes)
                 end += 1
             p[].offsets[at] = Int64(start)
             p[].offsets[at + 1] = Int64(end)
@@ -497,7 +497,7 @@ def export_arrow(source: ExportSource, array_out: Int, schema_out: Int, result: 
             var packed = List[Int64](length=(source.values + 2) // 2 + 1, fill=Int64(0))
             var q = _I32P(unsafe_from_address=Int(packed.unsafe_ptr()))
             for r in range(source.values + 1):  # driver-loop: the offsets, narrowed once
-                q[r] = Int32(Int(p[].offsets[r]))
+                q[unsafe_offset=r] = Int32(Int(p[].offsets[r]))
             p[].offsets = packed^
         if large:
             format = "U"
@@ -527,54 +527,54 @@ def export_arrow(source: ExportSource, array_out: Int, schema_out: Int, result: 
     var s = _I64P(unsafe_from_address=schema_out)
     var a = _I64P(unsafe_from_address=array_out)
     for w in range(_SCHEMA_WORDS):  # small-loop(the struct's words)
-        s[w] = 0
+        s[unsafe_offset=w] = 0
     for w in range(_ARRAY_WORDS):  # small-loop(the struct's words)
-        a[w] = 0
-    s[0] = Int64(text + top_at)
-    s[7] = schema_word
-    s[8] = Int64(block)
-    a[0] = Int64(rows)
-    a[8] = array_word
-    a[9] = Int64(block)
+        a[unsafe_offset=w] = 0
+    s[unsafe_offset=0] = Int64(text + top_at)
+    s[unsafe_offset=7] = schema_word
+    s[unsafe_offset=8] = Int64(block)
+    a[unsafe_offset=0] = Int64(rows)
+    a[unsafe_offset=8] = array_word
+    a[unsafe_offset=9] = Int64(block)
     var b = _I64P(unsafe_from_address=buffers)
     if listed:
         # the fixed-size list: one (absent) validity buffer and one child, the rows x cols primitive array
         var cs = _I64P(unsafe_from_address=child_schema)
         var ca = _I64P(unsafe_from_address=child_array)
-        cs[0] = Int64(text + child_at)
-        cs[1] = Int64(text + name_at)  # a child's name is required by Arrow C++'s import ("Expected non-null name")
-        cs[3] = _ARROW_FLAG_NULLABLE
-        cs[7] = schema_word
-        cs[8] = Int64(block)
-        ca[0] = Int64(rows * cols)
-        ca[3] = 2
-        ca[5] = Int64(child_buffers)
-        ca[8] = array_word
-        ca[9] = Int64(block)
+        cs[unsafe_offset=0] = Int64(text + child_at)
+        cs[unsafe_offset=1] = Int64(text + name_at)  # a child's name is required by Arrow C++'s import ("Expected non-null name")
+        cs[unsafe_offset=3] = _ARROW_FLAG_NULLABLE
+        cs[unsafe_offset=7] = schema_word
+        cs[unsafe_offset=8] = Int64(block)
+        ca[unsafe_offset=0] = Int64(rows * cols)
+        ca[unsafe_offset=3] = 2
+        ca[unsafe_offset=5] = Int64(child_buffers)
+        ca[unsafe_offset=8] = array_word
+        ca[unsafe_offset=9] = Int64(block)
         var cb = _I64P(unsafe_from_address=child_buffers)
-        cb[0] = 0
-        cb[1] = Int64(data)
+        cb[unsafe_offset=0] = 0
+        cb[unsafe_offset=1] = Int64(data)
         _I64P(unsafe_from_address=schema_children)[] = Int64(child_schema)
         _I64P(unsafe_from_address=array_children)[] = Int64(child_array)
-        s[4] = 1
-        s[5] = Int64(schema_children)
-        a[3] = 1
-        a[4] = 1
-        a[5] = Int64(buffers)
-        a[6] = Int64(array_children)
-        b[0] = 0
+        s[unsafe_offset=4] = 1
+        s[unsafe_offset=5] = Int64(schema_children)
+        a[unsafe_offset=3] = 1
+        a[unsafe_offset=4] = 1
+        a[unsafe_offset=5] = Int64(buffers)
+        a[unsafe_offset=6] = Int64(array_children)
+        b[unsafe_offset=0] = 0
     elif text_field:
-        a[3] = 3
-        a[5] = Int64(buffers)
-        b[0] = 0
-        b[1] = Int64(Int(p[].offsets.unsafe_ptr()))
-        b[2] = Int64(data)
+        a[unsafe_offset=3] = 3
+        a[unsafe_offset=5] = Int64(buffers)
+        b[unsafe_offset=0] = 0
+        b[unsafe_offset=1] = Int64(Int(p[].offsets.unsafe_ptr()))
+        b[unsafe_offset=2] = Int64(data)
     else:
-        a[3] = 2
-        a[5] = Int64(buffers)
-        b[0] = 0
-        b[1] = Int64(data)
-    s[3] = 0  # flags: not nullable (no validity bitmap)
+        a[unsafe_offset=3] = 2
+        a[unsafe_offset=5] = Int64(buffers)
+        b[unsafe_offset=0] = 0
+        b[unsafe_offset=1] = Int64(data)
+    s[unsafe_offset=3] = 0  # flags: not nullable (no validity bitmap)
 
 
 # ---- the C entries' bodies (capi/mojolearn_core_capi.mojo calls these, one each)
@@ -630,10 +630,10 @@ def release_arrow_structs(array: Int, schema: Int):
     when it is set (capi mojolearn_arrow_release, for a language that cannot call a C function pointer). A released
     struct has a NULL release (the Arrow rule): calling this twice does nothing the second time. Never raises."""
     if array != 0:
-        var code = Int(_I64P(unsafe_from_address=array)[8])
+        var code = Int(_I64P(unsafe_from_address=array)[unsafe_offset=8])
         if code != 0:
             _callback_of(code)(array)
     if schema != 0:
-        var code = Int(_I64P(unsafe_from_address=schema)[7])
+        var code = Int(_I64P(unsafe_from_address=schema)[unsafe_offset=7])
         if code != 0:
             _callback_of(code)(schema)

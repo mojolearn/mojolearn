@@ -156,8 +156,8 @@ def rnn_fit[E: Exec, //, S: RnnStep](
         var t0 = 0
         if opts.has_state:
             ex.upload(s1, opts.state, np_)
-            ex.upload(s2, opts.state + np_, np_)
-            ex.upload(s3, opts.state + 2 * np_, np_)
+            ex.upload(s2, opts.state.unsafe_offset(np_), np_)
+            ex.upload(s3, opts.state.unsafe_offset(2 * np_), np_)
             st.pw1 = opts.state.unsafe_load(3 * np_)
             st.pw2 = opts.state.unsafe_load(3 * np_ + 1)
             st.mu_prod = opts.state.unsafe_load(3 * np_ + 2)
@@ -176,7 +176,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
             var off = j * bs
             var B = min(bs, N - off)
             _rnn_options_step(ex, step, net, task, opts, setup, w, P, Gr, dX, dY, dL, dL_opt, dord, has_lens,
-                              N, T, St, B, off, ycols, np_, seed, t0 + k, dloss + k, loss_ws, dord, off)
+                              N, T, St, B, off, ycols, np_, seed, t0 + k, dloss.unsafe_offset(k), loss_ws, dord, off)
             if opts.clip > Float32(0.0):
                 opt_step_clipped(ex, cfg, st, t0 + k + 1, ftz(lrs.unsafe_load(k)), P, Gr, s1, s2, s3, np_,
                                  setup.cell)
@@ -185,9 +185,9 @@ def rnn_fit[E: Exec, //, S: RnnStep](
             if opts.nv > 0 and j == per - 1:
                 # the epoch's end: the validation loss, one word read back, the generic monitor's decision
                 var e = k // per
-                step.validation_loss(ex, net, task, opts, P, T, w, setup, best.vloss + e)
+                step.validation_loss(ex, net, task, opts, P, T, w, setup, best.vloss.unsafe_offset(e))
                 ex.sync()
-                ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss + e, 1)
+                ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss.unsafe_offset(e), 1)
                 epochs_run = e + 1
                 if monitor.observe(Float64(vword[0]), e + 1) and opts.restore:
                     best.keep(ex, P, s1, s2, s3, np_, st)
@@ -204,8 +204,8 @@ def rnn_fit[E: Exec, //, S: RnnStep](
         if opts.has_state:
             ex.sync()
             ex.download(opts.state, s1, np_)
-            ex.download(opts.state + np_, s2, np_)
-            ex.download(opts.state + 2 * np_, s3, np_)
+            ex.download(opts.state.unsafe_offset(np_), s2, np_)
+            ex.download(opts.state.unsafe_offset(2 * np_), s3, np_)
             opts.state.unsafe_store(3 * np_, st.pw1)
             opts.state.unsafe_store(3 * np_ + 1, st.pw2)
             opts.state.unsafe_store(3 * np_ + 2, st.mu_prod)
@@ -232,7 +232,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
             a.p2 = w.dy
             a.f0 = Float32(2.0) / Float32(B * net.O)
             ex.launch[OP_MSE](a, B * net.O)
-            loss_value_into(ex, LS_MSE, w.yhat, w.yb, B, net.O, REDUCTION_MEAN, dloss + k, loss_ws)
+            loss_value_into(ex, LS_MSE, w.yhat, w.yb, B, net.O, REDUCTION_MEAN, dloss.unsafe_offset(k), loss_ws)
         else:
             gather_rows(ex, dY, dord, w.yb, B, 1, off)
             var a = Args()
@@ -243,7 +243,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
             a.i1 = net.O
             a.f0 = Float32(1.0) / Float32(B)
             ex.launch[OP_CE](a, B)
-            loss_value_into(ex, LS_CROSS_ENTROPY, w.yhat, w.yb, B, net.O, REDUCTION_MEAN, dloss + k, loss_ws)
+            loss_value_into(ex, LS_CROSS_ENTROPY, w.yhat, w.yb, B, net.O, REDUCTION_MEAN, dloss.unsafe_offset(k), loss_ws)
         step.backward(ex, net, P, Gr, w.xb, T, B, w)
         # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (decided B arm, the executor optimizer step_lr; L40S ba08dac006 gru/lstm/mlp/rnn fit B 0.99-1.01x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
         # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
@@ -360,8 +360,8 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
     var t0 = 0
     if opts.has_state:
         ex.upload(s1, opts.state, np_)
-        ex.upload(s2, opts.state + np_, np_)
-        ex.upload(s3, opts.state + 2 * np_, np_)
+        ex.upload(s2, opts.state.unsafe_offset(np_), np_)
+        ex.upload(s3, opts.state.unsafe_offset(2 * np_), np_)
         st.pw1 = opts.state.unsafe_load(3 * np_)
         st.pw2 = opts.state.unsafe_load(3 * np_ + 1)
         st.mu_prod = opts.state.unsafe_load(3 * np_ + 2)
@@ -370,7 +370,7 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
     var monitor = EpochMonitor(Float64(opts.tol), opts.patience)
     var done0 = 0
     if opts.nv > 0:
-        var carry = opts.vcurve + opts.epochs + 2
+        var carry = opts.vcurve.unsafe_offset(opts.epochs).unsafe_offset(2)
         done0 = Int(carry.unsafe_load(3))
         if done0 > 0:
             monitor = EpochMonitor.resumed(Float64(opts.tol), opts.patience, Float64(carry.unsafe_load(0)),
@@ -415,7 +415,7 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
             # and are not read)
             _stream_weights(ex, opts, setup, w, sy, sid, B, St)
         _rnn_options_step(ex, step, net, task, opts, setup, w, P, Gr, sx, sy, sl, sl_opt, dord, True,
-                          bmax, T, St, B, 0, ycols, np_, seed, t0 + k, dloss + k, loss_ws, sid, 0)
+                          bmax, T, St, B, 0, ycols, np_, seed, t0 + k, dloss.unsafe_offset(k), loss_ws, sid, 0)
         if opts.clip > Float32(0.0):
             opt_step_clipped(ex, cfg, st, t0 + k + 1, ftz(lrs.unsafe_load(k)), P, Gr, s1, s2, s3, np_,
                              setup.cell)
@@ -430,12 +430,12 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
             late = pass_end
         if opts.nv > 0 and due and passes < opts.epochs:
             # a pass over the source ends with this step: the validation loss of its parameters
-            step.validation_loss(ex, net, task, opts, P, T, w, setup, best.vloss + passes)
+            step.validation_loss(ex, net, task, opts, P, T, w, setup, best.vloss.unsafe_offset(passes))
             passes += 1
             if watch:
                 # the monitor's decision, one word read back a pass (as the array fit's epoch)
                 ex.sync()
-                ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss + passes - 1, 1)
+                ex.download(FP(unsafe_from_address=Int(vword.unsafe_ptr())), best.vloss.unsafe_offset(passes).unsafe_offset(-Int(1)), 1)
                 if monitor.observe(Float64(vword[0]), done0 + passes) and opts.restore:
                     best.keep(ex, P, s1, s2, s3, np_, st)
                     best_epoch_src = at[0]
@@ -467,25 +467,25 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
                 _ = monitor.observe(Float64(opts.vcurve.unsafe_load(e)), done0 + e + 1)
         opts.vcurve.unsafe_store(opts.epochs, Float32(passes))
         opts.vcurve.unsafe_store(opts.epochs + 1, Float32(monitor.best_epoch))
-        var carry = opts.vcurve + opts.epochs + 2
+        var carry = opts.vcurve.unsafe_offset(opts.epochs).unsafe_offset(2)
         carry.unsafe_store(0, Float32(monitor.best))
         carry.unsafe_store(1, Float32(monitor.stall))
         carry.unsafe_store(2, Float32(monitor.best_epoch))
         carry.unsafe_store(3, Float32(done0 + passes))
     if opts.has_state:
         ex.download(opts.state, s1, np_)
-        ex.download(opts.state + np_, s2, np_)
-        ex.download(opts.state + 2 * np_, s3, np_)
+        ex.download(opts.state.unsafe_offset(np_), s2, np_)
+        ex.download(opts.state.unsafe_offset(2 * np_), s3, np_)
         opts.state.unsafe_store(3 * np_, st.pw1)
         opts.state.unsafe_store(3 * np_ + 1, st.pw2)
         opts.state.unsafe_store(3 * np_ + 2, st.mu_prod)
         opts.state.unsafe_store(3 * np_ + 3, Float32(kept))
     source_part_store(batch_source_fit_saved[E.IS_DEVICE](src),
-                      UnsafePointer[Int64, MutUntrackedOrigin](unsafe_from_address=saved_out))
-    var position = UnsafePointer[Int64, MutUntrackedOrigin](unsafe_from_address=position_out)
-    position[0] = Int64(src.epoch)
-    position[1] = Int64(src.consumed)
-    position[2] = Int64(ran)
+                      Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=saved_out))
+    var position = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=position_out)
+    position[unsafe_offset=0] = Int64(src.epoch)
+    position[unsafe_offset=1] = Int64(src.consumed)
+    position[unsafe_offset=2] = Int64(ran)
     _ = setup^  # the options' device buffers live through the loop's queued launches
     _ = sl_opt^
     _ = best^
@@ -587,9 +587,9 @@ def _rnn_options_step[E: Exec, S: RnnStep](
     if opts.has_h0:
         var SR = setup.state_rows
         for kk in range(net.slots()):  # driver-loop: over layer-direction slots
-            gather_rows(ex, setup.h0 + kk * SR * H, sid, w.h0b + kk * B * H, B, H, soff)
+            gather_rows(ex, setup.h0.unsafe_offset(kk * SR * H), sid, w.h0b.unsafe_offset(kk * B * H), B, H, soff)
             if opts.has_c0:
-                gather_rows(ex, setup.c0 + kk * SR * H, sid, w.c0b + kk * B * H, B, H, soff)
+                gather_rows(ex, setup.c0.unsafe_offset(kk * SR * H), sid, w.c0b.unsafe_offset(kk * B * H), B, H, soff)
     step.forward_options(ex, net, opts, P, Gr, w.xb, T, B, w, seed, k)
     var R = B * St
     if opts.seq_out:
@@ -624,7 +624,7 @@ def _rnn_options_step[E: Exec, S: RnnStep](
         var GH = net.G() * H
         for l in range(net.L):  # driver-loop: over recurrent layers
             for d in range(net.dirs):  # driver-loop: over directions
-                fill(ex, Gr + net.b_ih(l, d), 2 * GH, Float32(0.0))
+                fill(ex, Gr.unsafe_offset(net.b_ih(l, d)), 2 * GH, Float32(0.0))
     if opts.clip > Float32(0.0):
         # torch.nn.utils.clip_grad_norm_ as the generic training loop's clip block (autograd/optim.mojo
         # clip_norm_accumulate over one tensor, the whole gradient): block partials of g^2, then [norm, coef] in

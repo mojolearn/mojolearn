@@ -159,11 +159,11 @@ def nca_objective_host(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th
     _ = fp
     _ = t
     var nc = ldi(ip, 0)
-    var labels = ip + 1
+    var labels = ip.unsafe_offset(1)
     var groups = nca_groups(nc)
     var cells = nc * d
     var blocks = fold_blocks(n)
-    var parts = sc + nca_work(n, nc)
+    var parts = sc.unsafe_offset(nca_work(n, nc))
     var tasks = max(host_predict_task_count_work(n, n * d * nc), 1)
     var chunk = host_predict_chunk(n, tasks)
 
@@ -188,7 +188,7 @@ def nca_objective_host(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th
         st(parts, u, nca_part_cell(x, sc, n, d, nc, o, u - o * blocks))
 
     host_parallelize(_part, (cells + 1) * blocks, (cells + 1) * n)
-    var f = parts + (cells + 1) * blocks
+    var f = parts.unsafe_offset((cells + 1) * blocks)
     for o in range(cells + 1):  # native data loop (the parameters' folds: a handful of blocks each)
         nca_fold_cell(parts, blocks, cells, o, g, goff, f, 0)
     return ld(f, 0)

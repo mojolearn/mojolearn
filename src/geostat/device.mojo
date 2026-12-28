@@ -130,12 +130,12 @@ def k_range_row(pos: FP, n_: Int64, d_: Int64, lo: FP, hi: FP):
 def k_range_part(lo: FP, hi: FP, n_: Int64, blocks_: Int64, plo: FP, phi: FP):
     var b = _tid()
     if b < Int(blocks_):
-        range_span_item(lo, hi, b * GEO_RANGE_BLOCK, min((b + 1) * GEO_RANGE_BLOCK, Int(n_)), plo + b, phi + b)
+        range_span_item(lo, hi, b * GEO_RANGE_BLOCK, min((b + 1) * GEO_RANGE_BLOCK, Int(n_)), plo.unsafe_offset(b), phi.unsafe_offset(b))
 
 
 def k_range_fin(plo: FP, phi: FP, blocks_: Int64, out2: FP):
     if _tid() == 0:
-        range_span_item(plo, phi, 0, Int(blocks_), out2, out2 + 1)
+        range_span_item(plo, phi, 0, Int(blocks_), out2, out2.unsafe_offset(1))
 
 
 def k_vario_row(pos: FP, z: FP, n_: Int64, d_: Int64, edges: FP, nb_: Int64, dirs: FP, groups_: Int64,

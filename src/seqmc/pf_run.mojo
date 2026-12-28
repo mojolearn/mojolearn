@@ -142,22 +142,22 @@ def chol_body(a: F32P, l: F32P, n: Int, semidefinite: Bool, scr: F32P) raises:
     when `semidefinite` (a covariance with a deterministic direction); a negative pivot, or a zero one otherwise,
     is refused."""
     for i in range(SEQ_PF_DIM * SEQ_PF_DIM):  # small-loop(the 4 x 4 block)
-        l[i] = Float32(0.0)
+        l[unsafe_offset=i] = Float32(0.0)
     for j in range(n):  # small-loop(columns)
         for k in range(j):  # small-loop(earlier columns)
-            var v = l[j * SEQ_PF_DIM + k]
-            scr[k] = ml(v, v)
-        var s = sb(a[j * SEQ_PF_DIM + j], tree_sum(scr, j))
+            var v = l[unsafe_offset=j * SEQ_PF_DIM + k]
+            scr[unsafe_offset=k] = ml(v, v)
+        var s = sb(a[unsafe_offset=j * SEQ_PF_DIM + j], tree_sum(scr, j))
         if s < Float32(0.0) or (s == Float32(0.0) and not semidefinite):
             raise Error("ValueError: a covariance matrix of the model is not positive definite")
         if s == Float32(0.0):
             continue
         var d = sq(s)
-        l[j * SEQ_PF_DIM + j] = d
+        l[unsafe_offset=j * SEQ_PF_DIM + j] = d
         for i in range(j + 1, n):  # small-loop(rows below the pivot)
             for k in range(j):  # small-loop(earlier columns)
-                scr[k] = ml(l[i * SEQ_PF_DIM + k], l[j * SEQ_PF_DIM + k])
-            l[i * SEQ_PF_DIM + j] = dv(sb(a[i * SEQ_PF_DIM + j], tree_sum(scr, j)), d)
+                scr[unsafe_offset=k] = ml(l[unsafe_offset=i * SEQ_PF_DIM + k], l[unsafe_offset=j * SEQ_PF_DIM + k])
+            l[unsafe_offset=i * SEQ_PF_DIM + j] = dv(sb(a[unsafe_offset=i * SEQ_PF_DIM + j], tree_sum(scr, j)), d)
 
 
 def pf_prepare(r: PfRequest) raises -> List[Float32]:
@@ -170,33 +170,33 @@ def pf_prepare(r: PfRequest) raises -> List[Float32]:
     var scratch = List[Float32](length=SEQ_PF_DIM, fill=Float32(0.0))
     var sp = f32p(Int(scratch.unsafe_ptr()))
     for i in range(SEQ_PF_DIM):  # small-loop(state dimensions)
-        pp[PF_C + i] = w[PM_C + i]
-        pp[PF_MU0 + i] = w[PM_MU0 + i]
+        pp[unsafe_offset=PF_C + i] = w[unsafe_offset=PM_C + i]
+        pp[unsafe_offset=PF_MU0 + i] = w[unsafe_offset=PM_MU0 + i]
     for i in range(SEQ_PF_DIM * SEQ_PF_DIM):  # small-loop(the 4 x 4 blocks)
-        pp[PF_F + i] = w[PM_F + i]
-        pp[PF_G + i] = w[PM_G + i]
+        pp[unsafe_offset=PF_F + i] = w[unsafe_offset=PM_F + i]
+        pp[unsafe_offset=PF_G + i] = w[unsafe_offset=PM_G + i]
     if r.factor_x:
         for i in range(SEQ_PF_DIM * SEQ_PF_DIM):  # small-loop(the 4 x 4 block)
-            pp[PF_LX + i] = w[PM_COVX + i]
+            pp[unsafe_offset=PF_LX + i] = w[unsafe_offset=PM_COVX + i]
     else:
-        chol_body(w + PM_COVX, pp + PF_LX, r.dx, True, sp)
-    chol_body(w + PM_COV0, pp + PF_L0, r.dx, True, sp)
-    pp[PF_SX] = w[PM_SX]
-    pp[PF_SY] = w[PM_SY]
+        chol_body(w.unsafe_offset(PM_COVX), pp.unsafe_offset(PF_LX), r.dx, True, sp)
+    chol_body(w.unsafe_offset(PM_COV0), pp.unsafe_offset(PF_L0), r.dx, True, sp)
+    pp[unsafe_offset=PF_SX] = w[unsafe_offset=PM_SX]
+    pp[unsafe_offset=PF_SY] = w[unsafe_offset=PM_SY]
     if r.obs == OBS_SV or r.obs == OBS_USER:
-        pp[PF_OCONST] = Float32(0.0)
+        pp[unsafe_offset=PF_OCONST] = Float32(0.0)
     elif r.obs == OBS_BEARING:
-        var sigma = sq(w[PM_COVY])
+        var sigma = sq(w[unsafe_offset=PM_COVY])
         if not (sigma > Float32(0.0)):
             raise Error("ValueError: BearingsOnly: sigmaY must be positive")
-        pp[PF_LY] = sigma
-        pp[PF_OCONST] = sb(ml(Float32(-0.5), LOG_2PI), lg(sigma))
+        pp[unsafe_offset=PF_LY] = sigma
+        pp[unsafe_offset=PF_OCONST] = sb(ml(Float32(-0.5), LOG_2PI), lg(sigma))
     else:
-        chol_body(w + PM_COVY, pp + PF_LY, r.dy, False, sp)
+        chol_body(w.unsafe_offset(PM_COVY), pp.unsafe_offset(PF_LY), r.dy, False, sp)
         for i in range(r.dy):  # small-loop(observation dimensions)
-            sp[i] = lg(pp[PF_LY + i * SEQ_PF_DIM + i])
+            sp[unsafe_offset=i] = lg(pp[unsafe_offset=PF_LY + i * SEQ_PF_DIM + i])
         var logdet_half = tree_sum(sp, r.dy)
-        pp[PF_OCONST] = sb(ml(Float32(-0.5), ml(Float32(r.dy), LOG_2PI)), logdet_half)
+        pp[unsafe_offset=PF_OCONST] = sb(ml(Float32(-0.5), ml(Float32(r.dy), LOG_2PI)), logdet_half)
     _ = len(scratch)
     return p^
 

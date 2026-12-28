@@ -58,26 +58,26 @@ def spec_read[K: Int = MK, X: Bool = False](sp: NI, fs: NF) -> Spec[K]:
     only the dosing state reads (nlme/pk.mojo `HdDose`); X False reads the words it read before the lane."""
     var s = Spec[K](
         IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0),
-        Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
-        Int(sp[SP_C]), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
-        Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]), -1, -1, fs[FS_INNER_TOL], sp[SP_OMFULL] != Int32(0),
+        Int(sp[unsafe_offset=SP_MODEL]), Int(sp[unsafe_offset=SP_METHOD]), Int(sp[unsafe_offset=SP_ERROR]), Int(sp[unsafe_offset=SP_K]), Int(sp[unsafe_offset=SP_Q]),
+        Int(sp[unsafe_offset=SP_C]), Int(sp[unsafe_offset=SP_NSIG]), Int(sp[unsafe_offset=SP_P]), Int(sp[unsafe_offset=SP_MAXINNER]),
+        Int(sp[unsafe_offset=SP_NCOV]), Int(sp[unsafe_offset=SP_ZF]), Int(sp[unsafe_offset=SP_NOM]), -1, -1, fs[unsafe_offset=FS_INNER_TOL], sp[unsafe_offset=SP_OMFULL] != Int32(0),
     )
     comptime if K == MKX:
-        s.alag_k = Int(sp[SP_ALAG_K])
-        s.f_k = Int(sp[SP_F_K])
+        s.alag_k = Int(sp[unsafe_offset=SP_ALAG_K])
+        s.f_k = Int(sp[unsafe_offset=SP_F_K])
         comptime if X:
-            s.f_k = nlme_dose_word(s.f_k, Int(sp[SP_R_K]), Int(sp[SP_D_K]))
+            s.f_k = nlme_dose_word(s.f_k, Int(sp[unsafe_offset=SP_R_K]), Int(sp[unsafe_offset=SP_D_K]))
     else:
         comptime if X:
             s.f_k = 0
     for k in range(K):
-        s.eta_of[k] = sp[SP_ETA_OF + k]
-        s.eta_kind[k] = sp[SP_ETA_KIND + k]
+        s.eta_of[k] = sp[unsafe_offset=SP_ETA_OF + k]
+        s.eta_kind[k] = sp[unsafe_offset=SP_ETA_KIND + k]
     for c in range(MC):
-        s.cov_param[c] = sp[SP_COV_PARAM + c]
-        s.cov_col[c] = sp[SP_COV_COL + c]
-        s.cov_kind[c] = sp[SP_COV_KIND + c]
-        s.cov_ref[c] = fs[FS_COV_REF + c]
+        s.cov_param[c] = sp[unsafe_offset=SP_COV_PARAM + c]
+        s.cov_col[c] = sp[unsafe_offset=SP_COV_COL + c]
+        s.cov_kind[c] = sp[unsafe_offset=SP_COV_KIND + c]
+        s.cov_ref[c] = fs[unsafe_offset=FS_COV_REF + c]
     return s
 
 
@@ -109,12 +109,12 @@ def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]
         Float32(0.0), Float32(0.0), Float32(0.0), True,
     )
     for k in range(s.k):
-        par.logtv[k] = phi[k]
+        par.logtv[k] = phi[unsafe_offset=k]
         par.dlogtv[k * ZF + k] = Float32(1.0)
     for c in range(s.c):
         var k = Int(s.cov_param[c])
-        var th = phi[s.k + c]
-        var x = cov[Int(s.cov_col[c])]
+        var th = phi[unsafe_offset=s.k + c]
+        var x = cov[unsafe_offset=Int(s.cov_col[c])]
         var cref = s.cov_ref[c]
         var kind = Int(s.cov_kind[c])
         var term = Float32(0.0)
@@ -146,14 +146,14 @@ def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]
     var om = s.k + s.c
     var ld = Float32(0.0)
     for a in range(s.q):
-        var d = phi[om + a]
+        var d = phi[unsafe_offset=om + a]
         par.lchol[a * MQ + a] = ex(d)
         ld = ad(ld, d)
     if s.full:
         var idx = om + s.q
         for a in range(1, s.q):
             for b in range(a):
-                par.lchol[a * MQ + b] = phi[idx]
+                par.lchol[a * MQ + b] = phi[unsafe_offset=idx]
                 idx += 1
     par.logdet_om = ad(ld, ld)
     var li = lower_inverse(par.lchol, s.q)
@@ -166,12 +166,12 @@ def subject_params[K: Int, //](s: Spec[K], phi: NF, cov: NF) -> SubjectParams[K]
             par.lam[i * MQ + j] = acc
     var sg = om + s.nom
     if s.error == ERROR_ADDITIVE:
-        par.sd_add = ex(phi[sg])
+        par.sd_add = ex(phi[unsafe_offset=sg])
     elif s.error == ERROR_PROPORTIONAL:
-        par.sd_prop = ex(phi[sg])
+        par.sd_prop = ex(phi[unsafe_offset=sg])
     else:
-        par.sd_add = ex(phi[sg])
-        par.sd_prop = ex(phi[sg + 1])
+        par.sd_add = ex(phi[unsafe_offset=sg])
+        par.sd_prop = ex(phi[unsafe_offset=sg + 1])
     if not is_finite32(par.logdet_om):
         par.ok = False
     return par^

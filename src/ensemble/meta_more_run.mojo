@@ -155,7 +155,7 @@ def stream_permutation(seed: UInt64, stream: UInt64, n: Int) raises -> List[Int3
     def task(t: Int) {imm s, imm h, imm nn, imm n, imm dst_at, imm chunk}:
         var p = _I32P(unsafe_from_address=dst_at)
         for u in range(t * chunk, min((t + 1) * chunk, n)):  # native data loop (this task's elements)
-            p[u] = Int32(Int(rs_permutation_walk(s, nn, h, UInt64(u))))
+            p[unsafe_offset=u] = Int32(Int(rs_permutation_walk(s, nn, h, UInt64(u))))
 
     host_parallelize(task, tasks)
     return dst^
@@ -217,7 +217,7 @@ def chain_columns_copy(src: Int, n: Int, d_src: Int, d_dst: Int, dst: Int):
         var b = _F32P(unsafe_from_address=dst)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
             for c in range(d_dst):  # native data loop (one row's columns)
-                b[r * d_dst + c] = a[r * d_src + c]
+                b[unsafe_offset=r * d_dst + c] = a[unsafe_offset=r * d_src + c]
 
     host_parallelize(task, tasks)
 
@@ -233,7 +233,7 @@ def chain_rows_place(src: Int, n: Int, d: Int, dst: Int, width: Int):
         var b = _F32P(unsafe_from_address=dst)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
             for c in range(d):  # native data loop (one row's columns)
-                b[r * width + c] = a[r * d + c]
+                b[unsafe_offset=r * width + c] = a[unsafe_offset=r * d + c]
 
     host_parallelize(task, tasks)
 
@@ -248,7 +248,7 @@ def column_words(src: Int, n: Int, stride: Int, col: Int, dst: Int):
         var a = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
         var b = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            b[r] = a[r * stride + col]
+            b[unsafe_offset=r] = a[unsafe_offset=r * stride + col]
 
     host_parallelize(task, tasks)
 
@@ -263,7 +263,7 @@ def chain_target_put(dst: Int, n: Int, width: Int, col: Int, y: Int, t: Int, whi
         var a = _F32P(unsafe_from_address=dst)
         var b = _F32P(unsafe_from_address=y)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            a[r * width + col] = b[r * t + which]
+            a[unsafe_offset=r * width + col] = b[unsafe_offset=r * t + which]
 
     host_parallelize(task, tasks)
 
@@ -278,7 +278,7 @@ def chain_column_put(dst: Int, n: Int, width: Int, col: Int, src: Int, stride: I
         var a = _F32P(unsafe_from_address=dst)
         var b = _F64P(unsafe_from_address=src)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            a[r * width + col] = Float32(b[r * stride + at])
+            a[unsafe_offset=r * width + col] = Float32(b[unsafe_offset=r * stride + at])
 
     host_parallelize(task, tasks)
 

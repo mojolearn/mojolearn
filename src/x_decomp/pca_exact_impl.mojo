@@ -14,9 +14,9 @@ def pca_check_state(ptr: MutPointer[Float32, MutUntrackedOrigin], size: Int, nam
             raise Error("PCA whitening requires finite " + name)
         return
     for i in range(size):  # native input marshaling: validation of externally mutable fitted arrays
-        if finite and (bitcast[DType.uint32](ptr[i]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+        if finite and (bitcast[DType.uint32](ptr[unsafe_offset=i]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
             raise Error("PCA whitening requires finite " + name)
-        if nonnegative and ptr[i] < 0:
+        if nonnegative and ptr[unsafe_offset=i] < 0:
             raise Error("PCA whitening requires nonnegative singular values/variance")
 
 

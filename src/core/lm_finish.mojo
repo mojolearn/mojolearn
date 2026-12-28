@@ -90,11 +90,11 @@ def lm_means_finish(
     mean32[j] = that mean rounded once to float32."""
     var r = Float64(rows)
     for j in range(cols):  # small-loop(cols: feature count): one binary64 finish per column, Apple has no device float64
-        var m = sums[j] / r
+        var m = sums[unsafe_offset=j] / r
         if weighted:
             m = m * r / total
-        mean64[j] = m
-        mean32[j] = Float32(m)
+        mean64[unsafe_offset=j] = m
+        mean32[unsafe_offset=j] = Float32(m)
 
 
 def lm_intercept(
@@ -109,7 +109,7 @@ def lm_intercept(
     var pinf = False
     var ninf = False
     for j in range(cols):  # small-loop(cols: feature count): one exact binary64 product per feature
-        var t = Float64(xmean[j]) * Float64(coef[j])
+        var t = Float64(xmean[unsafe_offset=j]) * Float64(coef[unsafe_offset=j])
         if isnan(t):
             any_nan = True
         elif isinf(t) and t > 0.0:

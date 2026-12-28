@@ -42,9 +42,9 @@ def label_float_target_refusal(address: Int, wide: Bool, shape: List[Int], strid
     for _ in range(total):
         var number: Float64
         if wide:
-            number = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address + offset)[0]
+            number = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address + offset)[unsafe_offset=0]
         else:
-            number = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address + offset)[0])
+            number = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address + offset)[unsafe_offset=0])
         if not isfinite(number):
             return LABELS_FLOAT_NONFINITE
         if integral and floor(number) != number:

@@ -11,12 +11,12 @@ diff --git a/optimize/linalg_body.mojo b/optimize/linalg_body.mojo
  from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (opt_backward_solve)
 @@ -142,6 +143,10 @@ def opt_backward_solve_ld(l: PF, n: Int, ld: Int, v: PF):
          for k in range(i + 1, n):  # small-loop(over the solved components)
-             acc = trsm_term(l[k * ld + i], v[k], acc)
-         v[i] = trsm_pivot(acc, l[i * ld + i])
+             acc = trsm_term(l[unsafe_offset=k * ld + i], v[unsafe_offset=k], acc)
+         v[unsafe_offset=i] = trsm_pivot(acc, l[unsafe_offset=i * ld + i])
 +        # SABOTAGE optimize-qp-backsolve-cpu (lane nf-lpqp; recut on the substitution cell, lane w530-t6): row 0 skips its division, CPU bindings only
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +            if i == 0:
-+                v[i] = acc
++                v[unsafe_offset=i] = acc
          i -= 1
 
 

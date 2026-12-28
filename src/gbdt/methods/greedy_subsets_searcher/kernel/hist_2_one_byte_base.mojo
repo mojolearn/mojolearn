@@ -297,7 +297,7 @@ def hist2_add_points[
     q2: Array[Int32, n],
     tid: Int,
     slice_base: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -321,7 +321,7 @@ def hist2_reduce_to_one_warp[
     dt: DType, smem_mode: Int
 ](
     tid: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -365,16 +365,16 @@ def hist2_reduce_to_one_warp[
         var acc = Scalar[dt](0)
         var i = start
         while i < SLOTS:
-            acc += smem[i]
+            acc += smem[unsafe_offset=i]
             i += WARP_HIST_SIZE
-        smem[2048 + start] = acc
+        smem[unsafe_offset=2048 + start] = acc
         start += BLOCK
     barrier()
 
 
 def hist2_reduce[bits: Int, dt: DType, smem_mode: Int](
     tid: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -412,7 +412,7 @@ def hist2_add_to_global_memory[
     acc_i32: MutPointer[Int32, MutAnyOrigin],
     fixed_scale: Float32,
     tid: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -489,12 +489,12 @@ def hist2_add_to_global_memory[
                 + (stat_id + is_second_stat) * group_size
                 + fold_off
             )
-            var dst = bin_sums + dst_base
+            var dst = bin_sums.unsafe_offset(dst_base)
 
             var fold = first_fold_idx
             while fold < folds:
                 var cell = smem[
-                    is_second_stat * 4 * hist_size + fid * hist_size + fold
+                    unsafe_offset=is_second_stat * 4 * hist_size + fid * hist_size + fold
                 ]
 
                 comptime if dt == DType.int32:
@@ -628,7 +628,7 @@ def hist2_one_byte_kernel[
     var column = Int(block_idx.x) // max_blocks_per_part
     comptime if col_map:
         column = Int(feature_folds.unsafe_load(f_count_in + column))
-    var bins_p = bins + Int(cindex_base_in) + bins_line_size * column
+    var bins_p = bins.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * column)
 
     comptime MIN_DOCS = hist2_min_docs[smem_mode]()
     var local_block_idx = Int(block_idx.x) % max_blocks_per_part
@@ -643,7 +643,7 @@ def hist2_one_byte_kernel[
     # (`compute_hist_loop_two_stats.cuh:530`). The pair's SECOND column is
     # read at `+ statsLineSize` throughout.
     comptime skip_int = 1 if skip_first else 0
-    var stats_p = stats + (skip_int + 2 * Int(block_idx.z)) * stat_line_size
+    var stats_p = stats.unsafe_offset((skip_int + 2 * Int(block_idx.z)) * stat_line_size)
     # DEVIATION 2580 (`preq`): `stats` is the level's Int32 plane, same
     # stride, so the pair's integers sit where its floats would.
     comptime assert not preq or smem_mode == HIST_SMEM_SHARED2_I32, (
@@ -665,7 +665,7 @@ def hist2_one_byte_kernel[
     ]()
     var z = tid
     while z < SLOTS:
-        smem[z] = Scalar[DT](0)
+        smem[unsafe_offset=z] = Scalar[DT](0)
         z += BLOCK
     barrier()
     var slice_base = hist2_slice_offset[bits, smem_mode](tid)
@@ -706,16 +706,16 @@ def hist2_one_byte_kernel[
         var hq1 = Array[Int32, 1](fill=Int32(0))
         var hq2 = Array[Int32, 1](fill=Int32(0))
         if local_block_idx == 0 and pe < head_len and preq:
-            hb[0] = (bins_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hq1[0] = (qs_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hq2[0] = (qs_p + (p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
+            hb[0] = (bins_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hq1[0] = (qs_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hq2[0] = (qs_p.unsafe_offset(p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
         if local_block_idx == 0 and pe < head_len and not preq:
             # `Ldg(bins, idx)`, `Ldg(stats, idx)`,
             # `Ldg(stats, idx + statsLineSize)`
             # (`compute_hist_loop_two_stats.cuh:81-83`).
-            hb[0] = (bins_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hs1[0] = (stats_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hs2[0] = (stats_p + (p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
+            hb[0] = (bins_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hs1[0] = (stats_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hs2[0] = (stats_p.unsafe_offset(p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 var u = hist2_dither(p_offset + pe)
@@ -731,15 +731,15 @@ def hist2_one_byte_kernel[
         var tq1 = Array[Int32, 1](fill=Int32(0))
         var tq2 = Array[Int32, 1](fill=Int32(0))
         if local_block_idx == 0 and pe < tail_len and preq:
-            tb[0] = (bins_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            tq1[0] = (qs_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            tq2[0] = (qs_p + (tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
+            tb[0] = (bins_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            tq1[0] = (qs_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            tq2[0] = (qs_p.unsafe_offset(tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
         if local_block_idx == 0 and pe < tail_len and not preq:
             # `Ldg(bins, tailOffset + idx)` and the two stat loads
             # (`compute_hist_loop_two_stats.cuh:100-102`).
-            tb[0] = (bins_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            ts1[0] = (stats_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            ts2[0] = (stats_p + (tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
+            tb[0] = (bins_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            ts1[0] = (stats_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            ts2[0] = (stats_p.unsafe_offset(tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 var u = hist2_dither(tail_start + pe)
@@ -778,9 +778,9 @@ def hist2_one_byte_kernel[
     if max_iters < 1:
         max_iters = 1
 
-    var b_ptr = bins_p + base
-    var s_ptr = stats_p + base
-    var q_ptr = qs_p + base
+    var b_ptr = bins_p.unsafe_offset(base)
+    var s_ptr = stats_p.unsafe_offset(base)
+    var q_ptr = qs_p.unsafe_offset(base)
     var pos_base = base
 
     for it in range(max_iters):
@@ -806,13 +806,13 @@ def hist2_one_byte_kernel[
         comptime for k in range(HIST2_UNROLL):
             if active and preq:
                 var wb = (
-                    b_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    b_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var wq1 = (
-                    q_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    q_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var wq2 = (
-                    q_ptr + stat_line_size + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    q_ptr.unsafe_offset(stat_line_size).unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 comptime for e in range(HIST2_LOAD_SIZE):
                     local_bins[k * HIST2_LOAD_SIZE + e] = wb[e]
@@ -820,13 +820,13 @@ def hist2_one_byte_kernel[
                     local_q2[k * HIST2_LOAD_SIZE + e] = wq2[e]
             elif active:
                 var vb = (
-                    b_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    b_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var vs1 = (
-                    s_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    s_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var vs2 = (
-                    s_ptr + stat_line_size + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    s_ptr.unsafe_offset(stat_line_size).unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
 
                 comptime for e in range(HIST2_LOAD_SIZE):
@@ -861,9 +861,9 @@ def hist2_one_byte_kernel[
             tid, slice_base, smem,
         )
 
-        b_ptr += stripe_size
-        s_ptr += stripe_size
-        q_ptr += stripe_size
+        b_ptr = b_ptr.unsafe_offset(stripe_size)
+        s_ptr = s_ptr.unsafe_offset(stripe_size)
+        q_ptr = q_ptr.unsafe_offset(stripe_size)
         pos_base += stripe_size
 
     # `hist.Reduce()` then the kernel's own `__syncthreads()`
@@ -945,7 +945,7 @@ def hist2_one_byte_gather_kernel[
     comptime if col_map:
         # DEVIATION 2581, as on the direct kernel.
         column = Int(feature_folds.unsafe_load(f_count_in + column))
-    var cindex_p = cindex + Int(cindex_base_in) + bins_line_size * column
+    var cindex_p = cindex.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * column)
     var idx_p = indices
 
     comptime MIN_DOCS = hist2_min_docs[smem_mode]()
@@ -958,7 +958,7 @@ def hist2_one_byte_gather_kernel[
         return
 
     comptime skip_int = 1 if skip_first else 0
-    var stats_p = stats + (skip_int + 2 * Int(block_idx.z)) * stat_line_size
+    var stats_p = stats.unsafe_offset((skip_int + 2 * Int(block_idx.z)) * stat_line_size)
     # DEVIATION 2580, as on the direct kernel; the plane is keyed on the
     # storage position, which the ridx-only schedule does not read.
     comptime assert not preq or smem_mode == HIST_SMEM_SHARED2_I32, (
@@ -979,7 +979,7 @@ def hist2_one_byte_gather_kernel[
     ]()
     var z = tid
     while z < SLOTS:
-        smem[z] = Scalar[DT](0)
+        smem[unsafe_offset=z] = Scalar[DT](0)
         z += BLOCK
     barrier()
     var slice_base = hist2_slice_offset[bits, smem_mode](tid)
@@ -1011,24 +1011,24 @@ def hist2_one_byte_gather_kernel[
         var hq1 = Array[Int32, 1](fill=Int32(0))
         var hq2 = Array[Int32, 1](fill=Int32(0))
         if local_block_idx == 0 and pe < head_len and preq:
-            hb[0] = (cindex_p + Int((indices + (p_offset + pe)).unsafe_load[invariant=True]())).unsafe_load[invariant=True]()
-            hq1[0] = (qs_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hq2[0] = (qs_p + (p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
+            hb[0] = (cindex_p.unsafe_offset(Int((indices.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()))).unsafe_load[invariant=True]()
+            hq1[0] = (qs_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hq2[0] = (qs_p.unsafe_offset(p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
         if local_block_idx == 0 and pe < head_len and not preq:
             # `Ldg(indices, idx)`, `Ldg(cindex, loadIdx)`, both stat loads
             # (`compute_hist_loop_two_stats.cuh:134-137`).
-            var hrow = Int((indices + (p_offset + pe)).unsafe_load[invariant=True]())
-            hb[0] = (cindex_p + hrow).unsafe_load[invariant=True]()
+            var hrow = Int((indices.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]())
+            hb[0] = (cindex_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
 
             comptime if ridx_stats:
                 # DEVIATION 1902: stationary planes, both stats ride the
                 # same gathered row id as the bin -- same bits as the
                 # permuted plane held here (`split_points_ridx.mojo`).
-                hs1[0] = (stats_p + hrow).unsafe_load[invariant=True]()
-                hs2[0] = (stats_p + (hrow + stat_line_size)).unsafe_load[invariant=True]()
+                hs1[0] = (stats_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
+                hs2[0] = (stats_p.unsafe_offset(hrow + stat_line_size)).unsafe_load[invariant=True]()
             else:
-                hs1[0] = (stats_p + (p_offset + pe)).unsafe_load[invariant=True]()
-                hs2[0] = (stats_p + (p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
+                hs1[0] = (stats_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+                hs2[0] = (stats_p.unsafe_offset(p_offset + pe + stat_line_size)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 var u = hist2_dither(p_offset + pe)
@@ -1044,21 +1044,21 @@ def hist2_one_byte_gather_kernel[
         var tq1 = Array[Int32, 1](fill=Int32(0))
         var tq2 = Array[Int32, 1](fill=Int32(0))
         if local_block_idx == 0 and pe < tail_len and preq:
-            tb[0] = (cindex_p + Int((indices + (tail_start + pe)).unsafe_load[invariant=True]())).unsafe_load[invariant=True]()
-            tq1[0] = (qs_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            tq2[0] = (qs_p + (tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
+            tb[0] = (cindex_p.unsafe_offset(Int((indices.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()))).unsafe_load[invariant=True]()
+            tq1[0] = (qs_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            tq2[0] = (qs_p.unsafe_offset(tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
         if local_block_idx == 0 and pe < tail_len and not preq:
             # (`compute_hist_loop_two_stats.cuh:154-157`)
-            var trow = Int((indices + (tail_start + pe)).unsafe_load[invariant=True]())
-            tb[0] = (cindex_p + trow).unsafe_load[invariant=True]()
+            var trow = Int((indices.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]())
+            tb[0] = (cindex_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
 
             comptime if ridx_stats:
                 # DEVIATION 1902, as on the head peel above.
-                ts1[0] = (stats_p + trow).unsafe_load[invariant=True]()
-                ts2[0] = (stats_p + (trow + stat_line_size)).unsafe_load[invariant=True]()
+                ts1[0] = (stats_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
+                ts2[0] = (stats_p.unsafe_offset(trow + stat_line_size)).unsafe_load[invariant=True]()
             else:
-                ts1[0] = (stats_p + (tail_start + pe)).unsafe_load[invariant=True]()
-                ts2[0] = (stats_p + (tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
+                ts1[0] = (stats_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+                ts2[0] = (stats_p.unsafe_offset(tail_start + pe + stat_line_size)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 var u = hist2_dither(tail_start + pe)
@@ -1093,9 +1093,9 @@ def hist2_one_byte_gather_kernel[
     if max_iters < 1:
         max_iters = 1
 
-    var i_ptr = idx_p + base
-    var s_ptr = stats_p + base
-    var q_ptr = qs_p + base
+    var i_ptr = idx_p.unsafe_offset(base)
+    var s_ptr = stats_p.unsafe_offset(base)
+    var q_ptr = qs_p.unsafe_offset(base)
     var pos_base = base
 
     for it in range(max_iters):
@@ -1120,49 +1120,49 @@ def hist2_one_byte_gather_kernel[
         comptime for k in range(HIST2_UNROLL):
             if active and preq:
                 var wi = (
-                    i_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    i_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var wq1 = (
-                    q_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    q_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var wq2 = (
-                    q_ptr + stat_line_size + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    q_ptr.unsafe_offset(stat_line_size).unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 comptime for e in range(HIST2_LOAD_SIZE):
                     local_bins[k * HIST2_LOAD_SIZE + e] = (
-                        cindex_p + Int(wi[e])
+                        cindex_p.unsafe_offset(Int(wi[e]))
                     ).unsafe_load[invariant=True]()
                     local_q1[k * HIST2_LOAD_SIZE + e] = wq1[e]
                     local_q2[k * HIST2_LOAD_SIZE + e] = wq2[e]
             elif active:
                 var vi = (
-                    i_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                    i_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                 ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                 var vs1 = SIMD[DType.float32, HIST2_LOAD_SIZE](0.0)
                 var vs2 = SIMD[DType.float32, HIST2_LOAD_SIZE](0.0)
 
                 comptime if not ridx_stats:
                     vs1 = (
-                        s_ptr + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                        s_ptr.unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                     ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
                     vs2 = (
                         s_ptr
-                        + stat_line_size
-                        + LANE_WIDTH * HIST2_LOAD_SIZE * k
+                        .unsafe_offset(stat_line_size)
+                        .unsafe_offset(LANE_WIDTH * HIST2_LOAD_SIZE * k)
                     ).unsafe_load[width=HIST2_LOAD_SIZE, alignment=4, invariant=True]()
 
                 comptime for e in range(HIST2_LOAD_SIZE):
                     local_bins[k * HIST2_LOAD_SIZE + e] = (
-                        cindex_p + Int(vi[e])
+                        cindex_p.unsafe_offset(Int(vi[e]))
                     ).unsafe_load[invariant=True]()
 
                     comptime if ridx_stats:
                         # DEVIATION 1902: both stats join the bins' scalar
                         # gather through the same loaded row id; the wide
                         # loads above are traded for it.
-                        vs1[e] = (stats_p + Int(vi[e])).unsafe_load[invariant=True]()
+                        vs1[e] = (stats_p.unsafe_offset(Int(vi[e]))).unsafe_load[invariant=True]()
                         vs2[e] = (
-                            stats_p + (Int(vi[e]) + stat_line_size)
+                            stats_p.unsafe_offset(Int(vi[e]) + stat_line_size)
                         ).unsafe_load[invariant=True]()
                     local_stats1[k * HIST2_LOAD_SIZE + e] = vs1[e]
                     local_stats2[k * HIST2_LOAD_SIZE + e] = vs2[e]
@@ -1191,9 +1191,9 @@ def hist2_one_byte_gather_kernel[
             tid, slice_base, smem,
         )
 
-        i_ptr += stripe_size
-        s_ptr += stripe_size
-        q_ptr += stripe_size
+        i_ptr = i_ptr.unsafe_offset(stripe_size)
+        s_ptr = s_ptr.unsafe_offset(stripe_size)
+        q_ptr = q_ptr.unsafe_offset(stripe_size)
         pos_base += stripe_size
 
     hist2_reduce[bits, DT, smem_mode](tid, smem)

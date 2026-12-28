@@ -93,15 +93,15 @@ def _prob(f: MutPointer[Float64, MutUntrackedOrigin], a: _API, q: _API, method: 
     """ess's `prob` as the door reads it (bindings/bayes_diag_door.mojo `_prob_words`): None, one number, or a pair
     (exactly two numbers, else its words), then the family's own check and resolution `ess_prob_words`. Once per
     call."""
-    var form = Int(f[0])
+    var form = Int(f[unsafe_offset=0])
     if form == ESS_PROB_PAIR:
-        if a[9] == 0 or q[6] != 2:
+        if a[unsafe_offset=9] == 0 or q[unsafe_offset=6] != 2:
             raise Error("ValueError: mojolearn.bayes.ess: prob as a sequence must hold two probabilities (lower, "
                         + "upper)")
-        var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[9])
-        return ess_prob_words(method, ESS_PROB_PAIR, pair[0], pair[1])
+        var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=9])
+        return ess_prob_words(method, ESS_PROB_PAIR, pair[unsafe_offset=0], pair[unsafe_offset=1])
     if form == ESS_PROB_ONE:
-        return ess_prob_words(method, ESS_PROB_ONE, f[1], 0.0)
+        return ess_prob_words(method, ESS_PROB_ONE, f[unsafe_offset=1], 0.0)
     return ess_prob_words(method, ESS_PROB_NONE, 0.0, 0.0)
 
 
@@ -136,7 +136,7 @@ def _draws_check(a: _API, m: Int, n: Int, k: Int, dtype: Int, who: String, name:
                     + String(m) + ", " + String(n) + ", ...)")
     if k < 1:
         raise Error("ValueError: " + who + ": " + name + " has no parameters")
-    if not _draws_finite(a[0], m * n * k, dtype):
+    if not _draws_finite(a[unsafe_offset=0], m * n * k, dtype):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
 
@@ -150,7 +150,7 @@ def _run(device: Int, which: Int, method: Int, relative: Bool, q_low: UInt64, q_
     var words: List[Int64] = [Int64(which), Int64(method), Int64((1 if relative else 0) | (lent << 1)), Int64(src), Int64(m),
                               Int64(n), Int64(k), Int64(dst), bitcast[DType.int64](q_low),
                               bitcast[DType.int64](q_high)]
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=device)[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=device)[unsafe_offset=0]
     _ = native_descriptor_call(call, BAYES_OP_DEVICE_DIAG, [Int(words.unsafe_ptr())], [_DIAG_WORDS], List[Float64]())
     _ = len(words)  # read in place by the device entry above
 
@@ -158,36 +158,36 @@ def _run(device: Int, which: Int, method: Int, relative: Bool, q_low: UInt64, q_
 def _diagnostic(op: Int, a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises:
     var who = _who(op)
     var which = _which(op)
-    var m = q[0]
-    var n = q[1]
-    var k = q[2]
-    var method = q[3]
-    var relative = q[4] != 0
+    var m = q[unsafe_offset=0]
+    var n = q[unsafe_offset=1]
+    var k = q[unsafe_offset=2]
+    var method = q[unsafe_offset=3]
+    var relative = q[unsafe_offset=4] != 0
     var q_low = UInt64(0)
     var q_high = UInt64(0)
     if op == BAYES_FN_ESS:
         var words = _prob(f, a, q, method)
         q_low = words[0]
         q_high = words[1]
-    var lent = _lent_draws(q[5])
-    _draws_check(a, m, n, k, q[5], who, String("x") if op == BAYES_FN_SUMMARY else String("data"))
+    var lent = _lent_draws(q[unsafe_offset=5])
+    _draws_check(a, m, n, k, q[unsafe_offset=5], who, String("x") if op == BAYES_FN_SUMMARY else String("data"))
     if op != BAYES_FN_SUMMARY:
-        if a[1] == 0:
+        if a[unsafe_offset=1] == 0:
             raise Error("RuntimeError: bayes function entry: the request layout differs")
-        _run(a[BAYES_FN_DEVICE_SLOT], which, method, relative, q_low, q_high, a[0], m, n, k, a[1], lent)
+        _run(a[unsafe_offset=BAYES_FN_DEVICE_SLOT], which, method, relative, q_low, q_high, a[unsafe_offset=0], m, n, k, a[unsafe_offset=1], lent)
         return
     for c in range(SUM_COUNT):  # small-loop(the summary's seven column addresses)
-        if a[2 + c] == 0:
+        if a[unsafe_offset=2 + c] == 0:
             raise Error("RuntimeError: bayes function entry: the request layout differs")
     # summary: the family writes SUM_COUNT words per parameter, parameter-major; PACK's columns are read from them
     # (bindings/bayes_diag_door.mojo:306-312, the door's own split)
     var res = List[Float64](length=k * SUM_COUNT, fill=0.0)
-    _run(a[BAYES_FN_DEVICE_SLOT], DIAG_SUMMARY, 0, False, UInt64(0), UInt64(0), a[0], m, n, k,
+    _run(a[unsafe_offset=BAYES_FN_DEVICE_SLOT], DIAG_SUMMARY, 0, False, UInt64(0), UInt64(0), a[unsafe_offset=0], m, n, k,
          Int(res.unsafe_ptr()), lent)
     for c in range(SUM_COUNT):  # small-loop(the seven columns)
-        var col = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2 + c])
+        var col = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2 + c])
         for j in range(k):  # a strided copy of k words (PACK's split; cheaper than a pool hop)
-            col[j] = res[j * SUM_COUNT + c]
+            col[unsafe_offset=j] = res[j * SUM_COUNT + c]
     _ = len(res)
 
 
@@ -207,7 +207,7 @@ def bayes_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         var a = _API(unsafe_from_address=aa)
         var q = _API(unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        if not a[0]:
+        if not a[unsafe_offset=0]:
             raise Error("RuntimeError: bayes function entry: the request layout differs")
         _diagnostic(op, a, q, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

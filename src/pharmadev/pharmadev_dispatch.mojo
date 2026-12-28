@@ -71,7 +71,7 @@ def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
 
 
 def pd_answer(result: Int, value: Int):
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
 
 
 def _first_nonzero(at: IPtr, units: Int, stride: Int) -> Int:
@@ -84,8 +84,8 @@ def _first_nonzero(at: IPtr, units: Int, stride: Int) -> Int:
 
     def scan(task: Int) {imm at, imm fp, imm units, imm stride, imm chunk}:
         for i in range(task * chunk, min(units, (task + 1) * chunk)):  # the task's units
-            if at[i * stride] != Int32(0):
-                fp[task] = i
+            if at[unsafe_offset=i * stride] != Int32(0):
+                fp[unsafe_offset=task] = i
                 return
 
     host_parallelize(scan, tasks, 2 * units)

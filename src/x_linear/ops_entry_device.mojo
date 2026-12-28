@@ -243,61 +243,61 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
             else:
                 r[] = XL_HAS_SLOT_X
         elif operation == XL_OP_FIT:
-            var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[8])
-            var fpl = xl_ops_float32(ff, p[9])
-            r[] = xl_fit_device_run(p[0], a[0], a[1], p[1], p[2], p[3], p[4], p[5], p[6], p[7], ipl, fpl, a[2],
-                                    a[XL_FIT_A_KEPT] if na == XL_FIT_ADDRESSES_KEPT else 0)
+            var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[unsafe_offset=8])
+            var fpl = xl_ops_float32(ff, p[unsafe_offset=9])
+            r[] = xl_fit_device_run(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], ipl, fpl, a[unsafe_offset=2],
+                                    a[unsafe_offset=XL_FIT_A_KEPT] if na == XL_FIT_ADDRESSES_KEPT else 0)
         elif operation == XL_OP_FIT_FOLD:
             # lane a8c: the fold store is the IDENTICAL base binding's, so only
             # an IDENTICAL GPU build reads a device fold (XL_HAS_FIT_FOLD).
             comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                var ipl = xl_ops_int32(pp, XL_FOLD_HEADER, p[11])
-                var fpl = xl_ops_float32(ff, p[12])
-                var words = xl_fit_fold_device_run(p[0], p[1], p[2], p[3], a[0], p[4], p[5], p[6], p[7], p[8],
-                                                   ipl, fpl, a[1])
-                var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])
-                w[0] = words[0]
-                w[1] = words[1]
-                r[] = p[8]
+                var ipl = xl_ops_int32(pp, XL_FOLD_HEADER, p[unsafe_offset=11])
+                var fpl = xl_ops_float32(ff, p[unsafe_offset=12])
+                var words = xl_fit_fold_device_run(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=0], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8],
+                                                   ipl, fpl, a[unsafe_offset=1])
+                var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])
+                w[unsafe_offset=0] = words[0]
+                w[unsafe_offset=1] = words[1]
+                r[] = p[unsafe_offset=8]
             else:
                 raise Error("x_linear_fit_fold: only an identical GPU build reads a device fold")
         elif operation == XL_OP_DECISION:
-            r[] = xl_decision_device_run(a[0], a[1], p[0], p[1], p[2], p[3], a[2], p[4])
+            r[] = xl_decision_device_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=2], p[unsafe_offset=4])
         elif operation == XL_OP_DECISION_CODES:
-            r[] = xl_decision_codes_device_run(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], p[6], a[2], p[7])
+            r[] = xl_decision_codes_device_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], a[unsafe_offset=2], p[unsafe_offset=7])
         elif operation == XL_OP_DECISION_ROWS:
-            r[] = xl_decision_rows_device_run(a[0], a[1], p[0], p[1], p[2], p[3], p[4], a[2], p[5])
+            r[] = xl_decision_rows_device_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=2], p[unsafe_offset=5])
         elif operation == XL_OP_HUBER_OUT:
-            r[] = xl_huber_out_device_run(a[0], a[1], p[0], p[1], p[2], a[2], f[0], a[3])
+            r[] = xl_huber_out_device_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=2], f[unsafe_offset=0], a[unsafe_offset=3])
         elif operation == XL_OP_CLASS_PREP:
-            r[] = xl_class_prep_device_run(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0)
+            r[] = xl_class_prep_device_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0)
         elif operation == XL_OP_SPEARMAN:
-            r[] = xl_spearman_device_run(a[0], a[1], p[0],
-                                         a[XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
+            r[] = xl_spearman_device_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0],
+                                         a[unsafe_offset=XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
         elif operation == XL_OP_BAYES_STD:
-            r[] = xl_bayes_std_device_run(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], f[0], f[1], a[5])
+            r[] = xl_bayes_std_device_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], f[unsafe_offset=0], f[unsafe_offset=1], a[unsafe_offset=5])
         elif operation == XL_OP_RESIDUE:
-            r[] = xl_residue_device_run(a[0], a[1], a[2], p[0], p[1], p[2], a[3])
+            r[] = xl_residue_device_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=3])
         elif operation == XL_OP_HITS:
-            if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[0] == 0 or a[1] == 0 or (p[0] > 0 and a[2] == 0):
+            if p[unsafe_offset=0] < 0 or p[unsafe_offset=1] < 0 or p[unsafe_offset=2] <= 0 or a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0 or (p[unsafe_offset=0] > 0 and a[unsafe_offset=2] == 0):
                 raise Error("x_linear hits: n >= 0, d >= 0, k > 0 and the X, block and truth words required")
-            if na == XL_HITS_ADDRESSES_WEIGHTED and p[0] > 0:
-                r[] = hits_weighted_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6],
-                                           _fp(a[XL_HITS_A_SUMS]))
+            if na == XL_HITS_ADDRESSES_WEIGHTED and p[unsafe_offset=0] > 0:
+                r[] = hits_weighted_device(_fp(a[unsafe_offset=0]), _fp(a[unsafe_offset=1]), a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6],
+                                           _fp(a[unsafe_offset=XL_HITS_A_SUMS]))
             else:
-                r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
+                r[] = hits_device(_fp(a[unsafe_offset=0]), _fp(a[unsafe_offset=1]), a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6])
         elif operation == XL_OP_CODED_XTY:
-            if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[2] == 0 or (p[0] > 0 and (a[0] == 0 or a[1] == 0)):
+            if p[unsafe_offset=0] < 0 or p[unsafe_offset=1] < 0 or p[unsafe_offset=2] <= 0 or a[unsafe_offset=2] == 0 or (p[unsafe_offset=0] > 0 and (a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0)):
                 raise Error("x_linear coded X'y: n >= 0, d >= 0, cols > 0 and the X, codes and out words required")
-            coded_xty_device(FP(unsafe_from_address=a[0]), a[1], p[0], p[1], p[2], p[3], _fp(a[2]))
-            r[] = p[2] * p[1]
+            coded_xty_device(FP(unsafe_from_address=a[unsafe_offset=0]), a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], _fp(a[unsafe_offset=2]))
+            r[] = p[unsafe_offset=2] * p[unsafe_offset=1]
         elif operation == XL_OP_BLOCK_CODES:
-            if p[0] < 0 or p[1] <= 0:
+            if p[unsafe_offset=0] < 0 or p[unsafe_offset=1] <= 0:
                 raise Error("x_linear block codes: n >= 0 and k > 0 required")
-            block_codes_device(_fp(a[0]), p[0], p[1], p[2], p[3], p[4], IP(unsafe_from_address=a[1]))
-            r[] = p[0]
+            block_codes_device(_fp(a[unsafe_offset=0]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], IP(unsafe_from_address=a[unsafe_offset=1]))
+            r[] = p[unsafe_offset=0]
         else:
-            r[] = xl_best_alpha_run(a[0], p[0])
+            r[] = xl_best_alpha_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

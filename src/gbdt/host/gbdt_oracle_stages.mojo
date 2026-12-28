@@ -84,7 +84,7 @@ def _class_targets(codes: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm k, imm src, imm dst}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            dst[r] = stage_class_target(src[r], k)
+            dst[unsafe_offset=r] = stage_class_target(src[unsafe_offset=r], k)
 
     host_parallelize(rows, units)
     _ = len(codes)
@@ -102,7 +102,7 @@ def _class_margins(scores: List[Float32], n_rows: Int, classes: Int, k: Int, mut
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm classes, imm k, imm src, imm dst}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            dst[r] = stage_class_margin(src, n_rows, r, classes, k)
+            dst[unsafe_offset=r] = stage_class_margin(src, n_rows, r, classes, k)
 
     host_parallelize(rows, units)
     _ = len(scores)

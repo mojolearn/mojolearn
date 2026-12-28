@@ -76,11 +76,11 @@ def _gf_frame(w: F32Ptr, a: Float32, b: Float32):
 @always_inline
 def _gf_block(x: F32Ptr, n: Int, p: Int, u: F32Ptr, v: F32Ptr):
     """The 2 x 2 block at p becomes U^T X V."""
-    var at = x + (p * n + p)
+    var at = x.unsafe_offset(p * n + p)
     _gf_two(at, 1, v)
-    _gf_two(at + n, 1, v)
+    _gf_two(at.unsafe_offset(n), 1, v)
     _gf_two(at, n, u)
-    _gf_two(at + 1, n, u)
+    _gf_two(at.unsafe_offset(1), n, u)
 
 
 @always_inline
@@ -96,8 +96,8 @@ def gf_lead_unit(p: Int, n: Int, h: F32Ptr, t: F32Ptr, rec: F32Ptr, mark: I32Ptr
             h.unsafe_store(at, -h.unsafe_load(at))
             mark.unsafe_store(p, Int32(GF_FLIP))
         return
-    var u = rec + GF_REC * p
-    var v = u + 4
+    var u = rec.unsafe_offset(GF_REC * p)
+    var v = u.unsafe_offset(4)
     if standard:
         # T2 = [[f, g], [0, k]]: Jacobi's rotation of T2^T T2, then the larger column of T2 V gives U
         var f = t.unsafe_load(at)
@@ -173,10 +173,10 @@ def gf_left_unit(u: Int, n: Int, h: F32Ptr, t: F32Ptr, q: F32Ptr, rec: F32Ptr, m
         if mark.unsafe_load(p) != Int32(GF_PAIR):
             continue
         if u < n:
-            _gf_two(h + (p * n + u), n, rec + GF_REC * p)
-            _gf_two(t + (p * n + u), n, rec + GF_REC * p)
+            _gf_two(h.unsafe_offset(p * n + u), n, rec.unsafe_offset(GF_REC * p))
+            _gf_two(t.unsafe_offset(p * n + u), n, rec.unsafe_offset(GF_REC * p))
         else:
-            _gf_two(q + ((u - n) * n + p), 1, rec + GF_REC * p)
+            _gf_two(q.unsafe_offset((u - n) * n + p), 1, rec.unsafe_offset(GF_REC * p))
 
 
 @always_inline
@@ -187,10 +187,10 @@ def gf_right_unit(u: Int, n: Int, h: F32Ptr, t: F32Ptr, z: F32Ptr, rec: F32Ptr, 
         var kind = mark.unsafe_load(p)
         if kind == Int32(GF_PAIR):
             if u < n:
-                _gf_two(h + (u * n + p), 1, rec + (GF_REC * p + 4))
-                _gf_two(t + (u * n + p), 1, rec + (GF_REC * p + 4))
+                _gf_two(h.unsafe_offset(u * n + p), 1, rec.unsafe_offset(GF_REC * p + 4))
+                _gf_two(t.unsafe_offset(u * n + p), 1, rec.unsafe_offset(GF_REC * p + 4))
             else:
-                _gf_two(z + ((u - n) * n + p), 1, rec + (GF_REC * p + 4))
+                _gf_two(z.unsafe_offset((u - n) * n + p), 1, rec.unsafe_offset(GF_REC * p + 4))
         elif kind == Int32(GF_FLIP):
             if u < n:
                 h.unsafe_store(u * n + p, -h.unsafe_load(u * n + p))
@@ -237,10 +237,10 @@ def gf_swap(h: F32Ptr, t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, ul: F32Ptr, 
     var s = n1 + n2
     var count = n1 * n2
     var a = ws
-    var b = ws + 16
-    var y = ws + 32
-    var w = ws + 40
-    var basis = ws + 112
+    var b = ws.unsafe_offset(16)
+    var y = ws.unsafe_offset(32)
+    var w = ws.unsafe_offset(40)
+    var basis = ws.unsafe_offset(112)
     var most_a = Float32(0.0)
     var most_b = Float32(0.0)
     for r in range(s):
@@ -255,8 +255,8 @@ def gf_swap(h: F32Ptr, t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, ul: F32Ptr, 
         w.unsafe_store(i, Float32(0.0))
     for p in range(n1):
         for q in range(n2):
-            var row = w + 9 * (p * n2 + q)
-            var twin = row + 9 * count
+            var row = w.unsafe_offset(9 * (p * n2 + q))
+            var twin = row.unsafe_offset(9 * count)
             for e in range(n1):
                 row.unsafe_store(e * n2 + q, a.unsafe_load(4 * p + e))
                 twin.unsafe_store(e * n2 + q, b.unsafe_load(4 * p + e))
@@ -267,13 +267,13 @@ def gf_swap(h: F32Ptr, t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, ul: F32Ptr, 
             twin.unsafe_store(8, b.unsafe_load(4 * p + n1 + q))
     so_eliminate[9](w, 2 * count, order, y, max(tf_mul(GE_EPS, max(most_a, most_b)), GE_PIVOT_MIN))
     _so_basis(y, n1, n2, basis, ur)
-    _so_basis(y + count, n1, n2, basis, ul)
+    _so_basis(y.unsafe_offset(count), n1, n2, basis, ul)
     for r in range(s):
-        so_line(a + 4 * r, 1, s, ur)
-        so_line(b + 4 * r, 1, s, ur)
+        so_line(a.unsafe_offset(4 * r), 1, s, ur)
+        so_line(b.unsafe_offset(4 * r), 1, s, ur)
     for c in range(s):
-        so_line(a + c, 4, s, ul)
-        so_line(b + c, 4, s, ul)
+        so_line(a.unsafe_offset(c), 4, s, ul)
+        so_line(b.unsafe_offset(c), 4, s, ul)
     var left_a = Float32(0.0)
     var left_b = Float32(0.0)
     for r in range(n2, s):
@@ -298,10 +298,10 @@ def gf_swap(h: F32Ptr, t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, ul: F32Ptr, 
         var cs = tf_div(x, r)
         var sn = tf_div(z, r)
         for c in range(p, s):
-            ge_rot_line(a + (4 * p + c), 4, cs, sn)
-            ge_rot_line(b + (4 * p + c), 4, cs, sn)
+            ge_rot_line(a.unsafe_offset(4 * p + c), 4, cs, sn)
+            ge_rot_line(b.unsafe_offset(4 * p + c), 4, cs, sn)
         for i in range(s):
-            ge_rot_line(ul + (4 * i + p), 1, cs, sn)
+            ge_rot_line(ul.unsafe_offset(4 * i + p), 1, cs, sn)
         b.unsafe_store(5 * p + 4, Float32(0.0))
     for r in range(s):
         for c in range(s):
@@ -347,14 +347,14 @@ def gf_advance(h: F32Ptr, t: F32Ptr, n: Int, sort: Int, shift: Int, st: I32Ptr, 
         if at - 1 > dest and h.unsafe_load((at - 1) * n + at - 2) != Float32(0.0):
             above = 2
         var j = at - above
-        var ul = ws + GF_SWAP * swaps
-        var ur = ul + 16
-        if not gf_swap(h, t, n, j, above, size, ul, ur, ws + GF_SCRATCH, st + GF_ORDER):
+        var ul = ws.unsafe_offset(GF_SWAP * swaps)
+        var ur = ul.unsafe_offset(16)
+        if not gf_swap(h, t, n, j, above, size, ul, ur, ws.unsafe_offset(GF_SCRATCH), st.unsafe_offset(GF_ORDER)):
             st.unsafe_store(SO_DONE, Int32(SO_REFUSED))
             break
         for r in range(window, j):
-            so_line(h + (r * n + j), 1, above + size, ur)
-            so_line(t + (r * n + j), 1, above + size, ur)
+            so_line(h.unsafe_offset(r * n + j), 1, above + size, ur)
+            so_line(t.unsafe_offset(r * n + j), 1, above + size, ur)
         st.unsafe_store(SO_RECORDS + 2 * swaps, Int32(j))
         st.unsafe_store(SO_RECORDS + 2 * swaps + 1, Int32(above + size))
         swaps += 1
@@ -383,18 +383,18 @@ def gf_far_unit(u: Int, n: Int, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, st: 
     for k in range(swaps):
         var j = Int(st.unsafe_load(SO_RECORDS + 2 * k))
         var s = Int(st.unsafe_load(SO_RECORDS + 2 * k + 1))
-        var ul = ws + GF_SWAP * k
+        var ul = ws.unsafe_offset(GF_SWAP * k)
         if u < n:
             if u >= j + s:
-                so_line(h + (j * n + u), n, s, ul)
-                so_line(t + (j * n + u), n, s, ul)
+                so_line(h.unsafe_offset(j * n + u), n, s, ul)
+                so_line(t.unsafe_offset(j * n + u), n, s, ul)
         elif u < 2 * n:
-            so_line(h + ((u - n) * n + j), 1, s, ul + 16)
-            so_line(t + ((u - n) * n + j), 1, s, ul + 16)
+            so_line(h.unsafe_offset((u - n) * n + j), 1, s, ul.unsafe_offset(16))
+            so_line(t.unsafe_offset((u - n) * n + j), 1, s, ul.unsafe_offset(16))
         elif u < 3 * n:
-            so_line(q + ((u - 2 * n) * n + j), 1, s, ul)
+            so_line(q.unsafe_offset((u - 2 * n) * n + j), 1, s, ul)
         else:
-            so_line(z + ((u - 3 * n) * n + j), 1, s, ul + 16)
+            so_line(z.unsafe_offset((u - 3 * n) * n + j), 1, s, ul.unsafe_offset(16))
 
 
 # ---------------------------------------------------------------- the complex form and the eigenvalues
@@ -480,12 +480,12 @@ def gf_complex_cell(x: F32Ptr, h: F32Ptr, n: Int, r: Int, c: Int, w: F32Ptr) -> 
     """Entry (r, c), r < c, of U^H X V for X = H or T; w: every column's 8 words."""
     var beside = so_partner(h, n, c)
     var above = so_partner(h, n, r)
-    var v = w + (8 * c + 4)
-    var u = w + 8 * r
+    var v = w.unsafe_offset(8 * c + 4)
+    var u = w.unsafe_offset(8 * r)
     var s = _ge_mulsub(CF(Float32(0.0), Float32(0.0)), CF(-u.unsafe_load(0), u.unsafe_load(1)),
-                       _gf_right(x + r * n, c, beside, v))
+                       _gf_right(x.unsafe_offset(r * n), c, beside, v))
     if above >= 0:
-        s = _ge_mulsub(s, CF(-u.unsafe_load(2), u.unsafe_load(3)), _gf_right(x + above * n, c, beside, v))
+        s = _ge_mulsub(s, CF(-u.unsafe_load(2), u.unsafe_load(3)), _gf_right(x.unsafe_offset(above * n), c, beside, v))
     return s
 
 
@@ -514,8 +514,8 @@ def gf_factor_unit(k: Int, n: Int, h: F32Ptr, q: F32Ptr, z: F32Ptr, w: F32Ptr, q
     var r = k // n
     var c = k - r * n
     var beside = so_partner(h, n, c)
-    var a = _gf_right(q + r * n, c, beside, w + 8 * c)
-    var b = _gf_right(z + r * n, c, beside, w + (8 * c + 4))
+    var a = _gf_right(q.unsafe_offset(r * n), c, beside, w.unsafe_offset(8 * c))
+    var b = _gf_right(z.unsafe_offset(r * n), c, beside, w.unsafe_offset(8 * c + 4))
     qc.unsafe_store(2 * k, a[0])
     qc.unsafe_store(2 * k + 1, a[1])
     zc.unsafe_store(2 * k, b[0])

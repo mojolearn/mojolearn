@@ -31,10 +31,10 @@ def iforest_host_resident_outputs_run(
         unsafe_memcpy(dest=i32_ptr(out_i32_address), src=run.labels.unsafe_ptr(), count=n_query)
     else:
         unsafe_memcpy(dest=f32_ptr(out_f32_address), src=run.values.unsafe_ptr(), count=n_query)
-    ip[0] = run.offset_
-    ip[1] = Float64(run.max_samples_)
-    ip[2] = Float64(n_features)
-    ip[3] = Float64(held_token)
+    ip[unsafe_offset=0] = run.offset_
+    ip[unsafe_offset=1] = Float64(run.max_samples_)
+    ip[unsafe_offset=2] = Float64(n_features)
+    ip[unsafe_offset=3] = Float64(held_token)
 
 
 def iforest_host_outputs_run(
@@ -53,6 +53,6 @@ def iforest_host_outputs_run(
     else:
         var of = f32_ptr(out_f32_address)
         unsafe_memcpy(dest=of, src=run.values.unsafe_ptr(), count=n_query)
-    ip[0] = run.offset_
-    ip[1] = Float64(run.max_samples_)
-    ip[2] = Float64(n_features)
+    ip[unsafe_offset=0] = run.offset_
+    ip[unsafe_offset=1] = Float64(run.max_samples_)
+    ip[unsafe_offset=2] = Float64(n_features)

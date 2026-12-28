@@ -46,7 +46,7 @@ struct QnHostKernels(QnNativeKernels):
         var ip = f32_ptr(r.info)
         if r.status != 0:
             var word = host_finite_status(r.x, r.rows * r.features)
-            i32_ptr(r.status)[0] = word
+            i32_ptr(r.status)[unsafe_offset=0] = word
             if word != 0:
                 return 0
         return qn_fit_host_run(r.x, r.y, wp, ip, r.rows, r.features, r.classes,
@@ -59,7 +59,7 @@ struct QnHostKernels(QnNativeKernels):
         _positive(r.rows, "n_rows")
         _positive(r.features, "n_features")
         if r.status != 0:
-            i32_ptr(r.status)[0] = host_finite_status(r.x, r.rows * r.features)
+            i32_ptr(r.status)[unsafe_offset=0] = host_finite_status(r.x, r.rows * r.features)
         var xp = f32_ptr(r.x)
         var wp = f32_ptr(r.coefficients)
         var tasks = host_predict_task_count_work(r.rows, r.rows * max(r.targets, 1) * (2 * r.features + 32))

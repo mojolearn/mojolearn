@@ -1015,7 +1015,7 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
                 var rows = entry.end - entry.begin
                 values = List[Float32](unsafe_uninit_length=max(rows * cols, 1))
                 if rows * cols > 0:
-                    unsafe_memcpy(dest=values.unsafe_ptr(), src=w.data.unsafe_ptr() + entry.begin * cols,
+                    unsafe_memcpy(dest=values.unsafe_ptr(), src=w.data.unsafe_ptr().unsafe_offset(entry.begin * cols),
                                   count=rows * cols)
                 values.resize(rows * cols, Float32(0))
                 tensor_shape = [rows, cols]
@@ -1400,7 +1400,7 @@ def causal_core_state_from_named(m: CausalCoreModel, b: Int, cap: Int, arrays: L
                 if _count(given.shape) != 1 or (code != MEMBER_I64 and code != MEMBER_I32):
                     raise Error("TypeError: CausalLMState: layers[" + String(i) + "]." + counters[k]
                                 + " must be one integer")
-                var value = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.address)[0]) if code == MEMBER_I64 else Int(_I32P(unsafe_from_address=given.address)[0])
+                var value = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.address)[unsafe_offset=0]) if code == MEMBER_I64 else Int(_I32P(unsafe_from_address=given.address)[unsafe_offset=0])
                 _counter_set(m.kind, st.layers[i], k, value)
     for j in range(len(arrays)):  # small-loop(the given arrays)
         if not used[j]:
@@ -1569,7 +1569,7 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
             causal_state_profile_publish(st)
             return
     # the state's own plan, by address (no temporary plan per call: its head lists would be two allocations)
-    var plan = MutPointer[CausalForwardPlan, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=st.plan)))
+    var plan = MutPointer[CausalForwardPlan, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=st.plan)))
     _forward_walk(m, st, plan[], ids, b, l, logits)
     causal_state_profile_publish(st)
 
@@ -2653,7 +2653,7 @@ def causal_core_state_dict(m: CausalCoreModel) raises -> List[CausalNamed]:
                     var begin = m.slot_rows[i][2 * j]
                     var end = m.slot_rows[i][2 * j + 1]
                     if end > begin:
-                        unsafe_memcpy(dest=joined.unsafe_ptr() + begin * cols, src=blk.weights[j].unsafe_ptr(),
+                        unsafe_memcpy(dest=joined.unsafe_ptr().unsafe_offset(begin * cols), src=blk.weights[j].unsafe_ptr(),
                                       count=(end - begin) * cols)
             joined.resize(rows * cols, Float32(0))
             var shape: List[Int] = [rows, cols]
@@ -2697,7 +2697,7 @@ def _ck_text(var name: String, text: String) -> CausalCkField:
 
 def _ck_int(var name: String, value: Int) -> CausalCkField:
     var raw = List[UInt8](length=8, fill=UInt8(0))
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))[0] = Int64(value)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))[unsafe_offset=0] = Int64(value)
     return CausalCkField(name^, MEMBER_I64, List[Int](), raw^)
 
 
@@ -2780,7 +2780,7 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
     var fins = List[UInt8](length=max(b, 1), fill=UInt8(0))
     var lp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(lens.unsafe_ptr()))
     for r in range(b):  # small-loop(the batch rows)
-        lp[r] = Int64(s.lengths[r])
+        lp[unsafe_offset=r] = Int64(s.lengths[r])
         fins[r] = UInt8(1 if s.finished[r] else 0)
     lens.resize(8 * b, UInt8(0))
     fins.resize(b, UInt8(0))
@@ -2851,14 +2851,14 @@ struct _CkFields:
         if _count(a.shape) != 1 or (code != MEMBER_I64 and code != MEMBER_I32):
             raise Error("TypeError: generation: checkpoint " + name + " must be an integer")
         if code == MEMBER_I64:
-            return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[0])
-        return Int(_I32P(unsafe_from_address=a.address)[0])
+            return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[unsafe_offset=0])
+        return Int(_I32P(unsafe_from_address=a.address)[unsafe_offset=0])
 
     def flag(self, name: String) raises -> Bool:
         ref a = self.arrays[self.at(name)]
         if _count(a.shape) != 1:
             raise Error("TypeError: generation: checkpoint " + name + " must be a bool")
-        return _U8P(unsafe_from_address=a.address)[0] != 0
+        return _U8P(unsafe_from_address=a.address)[unsafe_offset=0] != 0
 
     def ints(self, name: String) raises -> List[Int]:
         ref a = self.arrays[self.at(name)]
@@ -2869,9 +2869,9 @@ struct _CkFields:
         var out = List[Int](capacity=n)
         for r in range(n):  # small-loop(the batch rows)
             if code == MEMBER_I64:
-                out.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[r]))
+                out.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[unsafe_offset=r]))
             else:
-                out.append(Int(_I32P(unsafe_from_address=a.address)[r]))
+                out.append(Int(_I32P(unsafe_from_address=a.address)[unsafe_offset=r]))
         return out^
 
     def flags(self, name: String) raises -> List[Bool]:
@@ -2879,7 +2879,7 @@ struct _CkFields:
         var n = _count(a.shape)
         var out = List[Bool](capacity=n)
         for r in range(n):  # small-loop(the batch rows)
-            out.append(_U8P(unsafe_from_address=a.address)[r] != 0)
+            out.append(_U8P(unsafe_from_address=a.address)[unsafe_offset=r] != 0)
         return out^
 
 
@@ -3080,7 +3080,7 @@ def _fields_hash_input(f: _CkFields, schema: String, policy: String, model: Stri
             var key = String(StringSlice(unsafe_from_utf8=a.name.as_bytes()[prefix.byte_length():]))
             var code = a.dtype & MEMBER_DTYPE_MASK
             if len(a.shape) == 0 and (code == MEMBER_I64 or code == MEMBER_I32):
-                var v = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[0]) if code == MEMBER_I64 else Int(_I32P(unsafe_from_address=a.address)[0])
+                var v = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[unsafe_offset=0]) if code == MEMBER_I64 else Int(_I32P(unsafe_from_address=a.address)[unsafe_offset=0])
                 items.append(CausalCheckpointItem(key^, String(v)))
             else:
                 items.append(CausalCheckpointItem(key^, causal_py_shape(a.shape), _typestr(a.dtype), a.address,

@@ -879,7 +879,7 @@ def _plant_bits(
         host.unsafe_ptr().unsafe_store(i, bitcast[DType.float32](plant_bits[i]))
         var cell = buf.create_sub_buffer[DType.float32](j, 1)
         step_count_h2d()
-        ctx.enqueue_copy(dst_buf=cell, src_ptr=host.unsafe_ptr() + i)
+        ctx.enqueue_copy(dst_buf=cell, src_ptr=host.unsafe_ptr().unsafe_offset(i))
     step_count_sync()
     ctx.synchronize()
     _ = host^
@@ -4151,13 +4151,13 @@ def _kv_rows_scan_enqueue(
         blocks = _scan_blocks(n)
         step_count_launch()
         ctx.enqueue_function[kv_rows_nonfinite_partial_kernel](
-            batch.part.unsafe_ptr() + batch.offsets[slot], buf.unsafe_ptr(),
+            batch.part.unsafe_ptr().unsafe_offset(batch.offsets[slot]), buf.unsafe_ptr(),
             Int32(n), Int32(width), Int32(row_stride), Int32(first),
             grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
         )
     step_count_launch()
     ctx.enqueue_function[min_partials_kernel](
-        batch.res.unsafe_ptr() + slot, batch.part.unsafe_ptr() + batch.offsets[slot],
+        batch.res.unsafe_ptr().unsafe_offset(slot), batch.part.unsafe_ptr().unsafe_offset(batch.offsets[slot]),
         Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     batch.queued[slot] = True

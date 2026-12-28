@@ -462,7 +462,7 @@ def prophet_run_copy_changepoints(plan: ProphetFitPlan, dst: Int) raises:
         raise Error("ProphetForecaster: null changepoint buffer")
     var target = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
     for i in range(plan.s):  # driver-loop: over the changepoints (model structure, at most n_changepoints)
-        target[i] = plan.changepoints[i]
+        target[unsafe_offset=i] = plan.changepoints[i]
 
 
 # ---------------------------------------------------------------- typed predict setup

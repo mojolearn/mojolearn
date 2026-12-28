@@ -225,4 +225,4 @@ def member_notices_take(plan: MemberPlan, state: Int, mut dst: List[Float64]) ra
         return
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
     for i in range(count):  # small-loop(a state's notice words: a few triples)
-        dst.append(words[i])
+        dst.append(words[unsafe_offset=i])

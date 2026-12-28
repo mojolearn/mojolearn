@@ -10,4 +10,4 @@ diff --git a/core/padjust_words.mojo b/core/padjust_words.mojo
 +                    w = UInt64(l)
                  break
              l -= 1
-         cut[c] = w
+         cut[unsafe_offset=c] = w

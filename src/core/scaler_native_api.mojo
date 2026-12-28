@@ -211,62 +211,62 @@ def scaler_native_v1[K: ScalerNativeKernels](operation: Int,
                 raise Error("scaler native ABI: invalid fit envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            value = K.fit(ScalerFitRequest(a[0], a[1], p[0], p[1], p[2] != 0, p[3] != 0, p[4] != 0))
+            value = K.fit(ScalerFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0))
         elif operation == 3:
             if na != 4 or np != 6 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid transform envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            value = K.transform(ScalerTransformRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0, p[4] != 0, p[5] != 0))
+            value = K.transform(ScalerTransformRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0))
         elif operation == SCALER_OP_MINMAX_FIT:
             if na != 2 or np != 3 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid minmax fit envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.minmax_fit(MinMaxFitRequest(a[0], a[1], p[0], p[1], Float32(f[0]), Float32(f[1]), p[2] != 0))
+            value = K.minmax_fit(MinMaxFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), p[unsafe_offset=2] != 0))
         elif operation == SCALER_OP_MINMAX_TRANSFORM:
             if na != 4 or np != 5 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid minmax transform envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.minmax_transform(MinMaxTransformRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0,
-                                                              Float32(f[0]), Float32(f[1]), p[4] != 0))
+            value = K.minmax_transform(MinMaxTransformRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0,
+                                                              Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), p[unsafe_offset=4] != 0))
         elif operation == SCALER_OP_STANDARD_FIT_TRANSFORM:
             if na != 3 or np != 4 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid fit_transform envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            value = K.standard_fit_transform(ScalerFitTransformRequest(a[0], a[1], a[2], p[0], p[1], p[2] != 0,
-                                                                       p[3] != 0, False, Float32(0), Float32(1)))
+            value = K.standard_fit_transform(ScalerFitTransformRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0,
+                                                                       p[unsafe_offset=3] != 0, False, Float32(0), Float32(1)))
         elif operation == SCALER_OP_MINMAX_FIT_TRANSFORM:
             if na != 3 or np != 3 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid minmax fit_transform envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.minmax_fit_transform(ScalerFitTransformRequest(a[0], a[1], a[2], p[0], p[1], True, True,
-                                                                     p[2] != 0, Float32(f[0]), Float32(f[1])))
+            value = K.minmax_fit_transform(ScalerFitTransformRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], True, True,
+                                                                     p[unsafe_offset=2] != 0, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1])))
         elif operation == SCALER_OP_FIT_SLOT:
             if na != 1 or np != 6 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid slot fit envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[0] == 0 or p[0] < 0:
+            if a[unsafe_offset=0] == 0 or p[unsafe_offset=0] < 0:
                 raise Error("scaler native ABI: invalid slot fit buffers")
-            value = K.fit_slot(p[0], p[1], p[2], p[3] != 0, p[4], p[5], Float32(f[0]), Float32(f[1]), a[0])
+            value = K.fit_slot(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4], p[unsafe_offset=5], Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), a[unsafe_offset=0])
         elif operation == SCALER_OP_TRANSFORM_SLOT:
             if na != 3 or np != 8 or aa == 0 or pp == 0:
                 raise Error("scaler native ABI: invalid slot transform envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[0] == 0 or a[1] == 0 or a[2] == 0 or p[0] < 0:
+            if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0 or a[unsafe_offset=2] == 0 or p[unsafe_offset=0] < 0:
                 raise Error("scaler native ABI: invalid slot transform buffers")
-            value = K.transform_slot(p[0], p[1], p[2], p[3] != 0, p[4], p[5], p[6], p[7], Float32(f[0]),
-                                     Float32(f[1]), a[0], a[1], a[2])
+            value = K.transform_slot(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], Float32(f[unsafe_offset=0]),
+                                     Float32(f[unsafe_offset=1]), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2])
         else:
             raise Error("scaler native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -292,10 +292,10 @@ def prep_program_v1[K: PrepProgramKernels](operation: Int,
                 raise Error("prep program ABI: invalid program envelope")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[0] == 0 or a[1] == 0 or p[0] < 0 or p[1] < 0:
+            if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0 or p[unsafe_offset=0] < 0 or p[unsafe_offset=1] < 0:
                 raise Error("x_prep: invalid program buffers")
-            K.run(PrepProgramRequest(a[0], p[0], a[1], p[1]))
-            value = p[1]
+            K.run(PrepProgramRequest(a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1]))
+            value = p[unsafe_offset=1]
         else:
             raise Error("prep program ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

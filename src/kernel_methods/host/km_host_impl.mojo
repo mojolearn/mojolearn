@@ -27,7 +27,7 @@ def kmh_sqrt_weights(wp: _F64P, n: Int) -> List[Float32]:
     var sw = List[Float32]()
     sw.reserve(max(0, n))
     for i in range(n):
-        sw.append(Float32(sqrt(wp[i])))
+        sw.append(Float32(sqrt(wp[unsafe_offset=i])))
     return sw^
 
 

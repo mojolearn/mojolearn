@@ -172,23 +172,23 @@ def _tolerance(a: F5IntPtr, form: Int, address: Int, count: Int, value: Float64,
         return
     if count != n:
         raise Error(wrong)
-    var src = f5_floats(a[address])
+    var src = f5_floats(a[unsafe_offset=address])
     for i in range(n):  # admission: the components
-        dst.append(Float32(src[i]))
+        dst.append(Float32(src[unsafe_offset=i]))
 
 
 def _attribute(a: F5IntPtr, q: F5IntPtr, slot: Int, ne: Int, name: String) raises -> List[Float64]:
     """An event attribute as one value an event: absent (0), one for every event, or one each."""
     var v = List[Float64](length=ne, fill=Float64(0))
-    if a[slot] == 0:
+    if a[unsafe_offset=slot] == 0:
         return v^
     var shape = opt_shape(q, slot)
     if len(shape) > 1 or (len(shape) == 1 and shape[0] != ne):
         raise Error("ValueError: " + String(_WHERE) + ": " + name + " must be one value, or one for each of the "
                     + String(ne) + " events, got shape " + f5_shape_text(shape))
-    var src = f5_floats(a[slot])
+    var src = f5_floats(a[unsafe_offset=slot])
     for e in range(ne):  # small-loop(the events)
-        v[e] = src[e] if len(shape) == 1 else src[0]
+        v[e] = src[unsafe_offset=e] if len(shape) == 1 else src[unsafe_offset=0]
     return v^
 
 
@@ -208,16 +208,16 @@ def _times(a: F5IntPtr, q: F5IntPtr, t0: Float64, tf: Float64) raises -> List[Fl
     var shape = opt_shape(q, 2)
     if len(shape) != 1:
         raise Error("ValueError: `t_eval` must be 1-dimensional.")
-    var src = f5_floats(a[2])
+    var src = f5_floats(a[unsafe_offset=2])
     var low = min(t0, tf)
     var high = max(t0, tf)
     var times = List[Float32](capacity=shape[0])
     for k in range(shape[0]):  # admission: the times
-        if not (src[k] >= low and src[k] <= high):
+        if not (src[unsafe_offset=k] >= low and src[unsafe_offset=k] <= high):
             raise Error("ValueError: Values in `t_eval` are not within `t_span`.")
-        times.append(Float32(abs(src[k] - t0)))
+        times.append(Float32(abs(src[unsafe_offset=k] - t0)))
     for k in range(1, shape[0]):  # admission: the times' order
-        if (tf > t0 and src[k] <= src[k - 1]) or (tf < t0 and src[k] >= src[k - 1]):
+        if (tf > t0 and src[unsafe_offset=k] <= src[unsafe_offset=k - 1]) or (tf < t0 and src[unsafe_offset=k] >= src[unsafe_offset=k - 1]):
             raise Error("ValueError: Values in `t_eval` are not properly sorted.")
     return times^
 
@@ -323,7 +323,7 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         t_at.append(f5_addr(fields[base + e]))
         var tp = f5_floats(t_at[e])
         for k in range(B * most):  # PACK: the rows a state may not fill
-            tp[k] = Float64(gap)
+            tp[unsafe_offset=k] = Float64(gap)
     for e in range(ne):  # small-loop(the events)
         var shape = List[Int]()
         if is_batch:
@@ -334,17 +334,17 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         y_at.append(f5_addr(fields[base + ne + e]))
         var yp = f5_singles(y_at[e])
         for k in range(B * width[e] * n):  # PACK: their states
-            yp[k] = gap
+            yp[unsafe_offset=k] = gap
     for k in range(ne * B):  # driver-loop: over the events and states
         seen[k] = 0
     for r in range(count):  # driver-loop: over the recorded events
         var e = rec.event[r]
         var at = rec.state[r] * width[e] + seen[e * B + rec.state[r]]
         seen[e * B + rec.state[r]] += 1
-        f5_floats(t_at[e])[at] = rec.event_t[r]
+        f5_floats(t_at[e])[unsafe_offset=at] = rec.event_t[r]
         var yp = f5_singles(y_at[e])
         for i in range(n):  # PACK: one event's state
-            yp[at * n + i] = rec.event_y[r * n + i]
+            yp[unsafe_offset=at * n + i] = rec.event_y[r * n + i]
     nesting.as_list("t_events", ne)
     nesting.as_list("y_events", ne)
 
@@ -358,10 +358,10 @@ def _state_field(states: List[Float32], reached: List[Int], shape: List[Int], B:
     var gap = _nd_nan()
 
     def pack(b: Int) {imm states, imm reached, imm dst, imm n, imm m, imm stored, imm gap}:
-        var y = f5_singles(dst) + b * n * m
+        var y = f5_singles(dst).unsafe_offset(b * n * m)
         for i in range(n):  # PACK: a row a component
             for k in range(m):  # PACK: the times, NaN where the state never came
-                y[i * m + k] = states[(b * stored + k) * n + i] if k < reached[b] else gap
+                y[unsafe_offset=i * m + k] = states[(b * stored + k) * n + i] if k < reached[b] else gap
 
     host_parallelize(pack, B, B * n * m)
     return field^
@@ -399,9 +399,9 @@ def _step_fields(rec: _Records, B: Int, n: Int, mut fields: List[ResultArray], m
         var m = first[b + 1] - first[b]
         for k in range(m):  # PACK: one state's steps
             var r = order[first[b] + k]
-            t[k] = rec.step_t[r]
+            t[unsafe_offset=k] = rec.step_t[r]
             for i in range(n):  # PACK: a row a component
-                y[i * m + k] = rec.step_y[r * n + i]
+                y[unsafe_offset=i * m + k] = rec.step_y[r * n + i]
 
     host_parallelize(pack, B, rows * (1 + n))
     nesting.as_list("t", B)
@@ -414,15 +414,15 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     var own = LsodaOptions()
     var given = String("")  # of the options that only LSODA reads
     _band(f, own, "lband", "uband", String(_WHERE), given)
-    if f[_F_MIN_STEP] >= 0.0:
-        own.min_step = f[_F_MIN_STEP]
+    if f[unsafe_offset=_F_MIN_STEP] >= 0.0:
+        own.min_step = f[unsafe_offset=_F_MIN_STEP]
         given += ("" if given.byte_length() == 0 else ", ") + "`min_step`"
-    elif f[_F_MIN_STEP] != -1.0:
+    elif f[unsafe_offset=_F_MIN_STEP] != -1.0:
         raise Error("ValueError: " + String(_WHERE) + ": min_step must be a number of at least 0, or None")
-    if q[_I_DENSE] != 0 and a[0] != 0 and len(opt_shape(q, 0)) != 1:
+    if q[unsafe_offset=_I_DENSE] != 0 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) != 1:
         raise Error("ValueError: " + String(_WHERE) + ": dense_output takes one initial state, y0 of shape (n,)")
     var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
-    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices, q[_I_DENSE] != 0, held)
+    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices, q[unsafe_offset=_I_DENSE] != 0, held)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
@@ -434,7 +434,7 @@ def _band(f: F5FloatPtr, mut own: LsodaOptions, lower: String, upper: String, wh
     var names: List[String] = [lower, upper]
     var sides = List[Int]()
     for k in range(2):  # small-loop(the band's two sides)
-        var v = f[_F_LBAND + k]
+        var v = f[unsafe_offset=_F_LBAND + k]
         if v != -1.0:
             if not (v >= 0.0) or v > 16777216.0 or Float64(Int(v)) != v:
                 raise Error("ValueError: " + where + ": " + names[k] + " must be a whole number of at least 0, or None")
@@ -514,7 +514,7 @@ comptime IVP_LENT_ARGS = 2
 
 def ivp_lent_bits(q: F5IntPtr, y0: Int, args: Int) -> Int:
     """The bits IVP_LENT_* of a request whose ints `y0` and `args` are those arrays' dtype words."""
-    return (IVP_LENT_Y0 if on_device(q[y0]) else 0) | (IVP_LENT_ARGS if on_device(q[args]) else 0)
+    return (IVP_LENT_Y0 if on_device(q[unsafe_offset=y0]) else 0) | (IVP_LENT_ARGS if on_device(q[unsafe_offset=args]) else 0)
 
 
 def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
@@ -530,18 +530,18 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     """The call read, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
     the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`. `own`: what
     only LSODA reads, `own_given` the names of what the caller gave of it. `lent`: IVP_LENT_*, the arrays on the device."""
-    if a[0] == 0 or a[1] == 0:
+    if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var span_shape = opt_shape(q, 1)
     if len(span_shape) != 1 or span_shape[0] != 2:
         raise Error("ValueError: " + where + ": t_span must hold two times, (t0, tf), got shape "
                     + f5_shape_text(span_shape))
-    var span = f5_floats(a[1])
-    var clock = _Clock(span[0], span[1])
+    var span = f5_floats(a[unsafe_offset=1])
+    var clock = _Clock(span[unsafe_offset=0], span[unsafe_offset=1])
     if not (clock.span < _nd_inf()) or not (abs(Float32(clock.t0)) < _nd_inf()):
         raise Error("ValueError: " + where + ": the times of t_span must be finite float32 numbers")
     var times = List[Float32]()
-    if a[2] != 0:
+    if a[unsafe_offset=2] != 0:
         times = _times(a, q, clock.t0, clock.tf)
     var y_shape = opt_shape(q, 0)
     if len(y_shape) != 1 and len(y_shape) != 2:
@@ -551,16 +551,16 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var n = y_shape[len(y_shape) - 1]
     if B < 1 or n < 1:
         raise Error("ValueError: " + where + ": y0 is empty")
-    if not _finite(a[0], B * n, lent & IVP_LENT_Y0 != 0):
+    if not _finite(a[unsafe_offset=0], B * n, lent & IVP_LENT_Y0 != 0):
         raise Error("ValueError: All components of the initial state `y0` must be finite.")
-    var method = q[_I_METHOD]
-    var max_step = f[_F_MAX]
+    var method = q[unsafe_offset=_I_METHOD]
+    var max_step = f[unsafe_offset=_F_MAX]
     if not (max_step > Float64(0)):
         raise Error("ValueError: `max_step` must be positive.")
     var tol = List[Float32](capacity=2 * n)
-    _tolerance(a, q[_I_RTOL], _A_RTOL, q[_I_RTOL_COUNT], f[_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
+    _tolerance(a, q[unsafe_offset=_I_RTOL], _A_RTOL, q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
                + "number or hold one for each of the " + String(n) + " components of y0", tol)
-    var jac_form = q[_I_JAC_FORM]
+    var jac_form = q[unsafe_offset=_I_JAC_FORM]
     var multistep = method == IVP_METHOD_LSODA or method == IVP_METHOD_VODE
     var banded = multistep and own.lower >= 0
     if banded and (own.lower >= n or own.upper >= n):  # ODEPACK's own refusal
@@ -588,33 +588,33 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
             if tol[i] != tol[0]:
                 raise Error("ValueError: " + where + ": method='" + ("BDF" if method == PK_METHOD_BDF else "Radau")
                             + "' takes one rtol for every component (atol may hold one each)")
-    _tolerance(a, q[_I_ATOL], _A_ATOL, q[_I_ATOL_COUNT], f[_F_ATOL], n, "ValueError: `atol` has wrong shape.", tol)
+    _tolerance(a, q[unsafe_offset=_I_ATOL], _A_ATOL, q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n, "ValueError: `atol` has wrong shape.", tol)
     for i in range(n, 2 * n):  # admission: atol
         if not (tol[i] >= Float32(0)):
             raise Error("ValueError: `atol` must be positive.")
     var first_step = Float64(0)
-    if q[_I_FIRST_GIVEN] != 0:
-        first_step = f[_F_FIRST]
+    if q[unsafe_offset=_I_FIRST_GIVEN] != 0:
+        first_step = f[unsafe_offset=_F_FIRST]
         if not (first_step > Float64(0)):
             raise Error("ValueError: `first_step` must be positive.")
         if first_step > abs(clock.tf - clock.t0):
             raise Error("ValueError: `first_step` exceeds bounds.")
-    if jac_form == IVJ_CONSTANT and (q[_I_JAC_COLS] != n or q[_I_JAC_COUNT] != n * n):
-        var cols = q[_I_JAC_COLS]
-        var given = List[Int](length=1, fill=q[_I_JAC_COUNT])
+    if jac_form == IVJ_CONSTANT and (q[unsafe_offset=_I_JAC_COLS] != n or q[unsafe_offset=_I_JAC_COUNT] != n * n):
+        var cols = q[unsafe_offset=_I_JAC_COLS]
+        var given = List[Int](length=1, fill=q[unsafe_offset=_I_JAC_COUNT])
         if cols > 0:
-            given = [q[_I_JAC_COUNT] // cols, cols]
+            given = [q[unsafe_offset=_I_JAC_COUNT] // cols, cols]
         var wanted: List[Int] = [n, n]
         raise Error("ValueError: `jac` is expected to have shape " + f5_shape_text(wanted) + ", but actually has "
                     + f5_shape_text(given) + ".")
-    if q[_I_EVENTS] == 0 and (a[4] != 0 or a[5] != 0):
+    if q[unsafe_offset=_I_EVENTS] == 0 and (a[unsafe_offset=4] != 0 or a[unsafe_offset=5] != 0):
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
-    if q[_I_FUN] == 0:
+    if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give " + fun_name + ", a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of t and y that answers dy/dt")
     # the programs, after everything a call can be refused for without them
-    var nargs = f5_count(opt_shape(q, 3)) if a[3] != 0 else 0
-    var fun = _program(q[_I_FUN], fun_name, n, nargs, where, t_last)
+    var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+    var fun = _program(q[unsafe_offset=_I_FUN], fun_name, n, nargs, where, t_last)
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of " + fun_name + " answers " + String(um_plan_header(fun, UH_OUTN))
                     + " values; dy/dt has the " + String(n) + " of y0")
@@ -622,7 +622,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var jac_slots = 0
     if jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS:
         var jac_name = String("Dfun") if fun_name == "func" else String("jac")
-        jac = _program(q[_I_JAC], jac_name, n, len(own.jac_args) if own.own_jac_args else nargs, where, t_last,
+        jac = _program(q[unsafe_offset=_I_JAC], jac_name, n, len(own.jac_args) if own.own_jac_args else nargs, where, t_last,
                        "jac_params" if own.own_jac_args else "args")
         jac_slots = um_plan_header(jac, UH_SLOTS)
         if banded:  # scipy's packed form, a row a diagonal
@@ -638,17 +638,17 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
                         + ", d f_i / d y_j at [i, j]")
     elif jac_form == IVJ_CONSTANT:
         for k in range(n * n):  # admission: the matrix
-            jac.append(Float32(f5_floats(a[_A_JAC])[k]))
+            jac.append(Float32(f5_floats(a[unsafe_offset=_A_JAC])[unsafe_offset=k]))
     var events = List[Float32]()
     var ne = 0
-    if q[_I_EVENTS] != 0:
-        events = _program(q[_I_EVENTS], "events", n, nargs, where, t_last)
+    if q[unsafe_offset=_I_EVENTS] != 0:
+        events = _program(q[unsafe_offset=_I_EVENTS], "events", n, nargs, where, t_last)
         ne = um_plan_header(events, UH_OUTN)
     var limits = _limits(_attribute(a, q, 4, ne, "terminal"))
     var direction = _attribute(a, q, 5, ne, "direction")
     # the call's floats: IC_*, then the parts the ints place
     var nt = len(times)
-    var stepwise = a[2] == 0
+    var stepwise = a[unsafe_offset=2] == 0
     var p = List[Int](length=IV_LEN, fill=0)
     var c = List[Float32]()
     c.append(Float32(clock.t0))
@@ -656,7 +656,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     c.append(clock.span)
     c.append(tol[0])
     c.append(max(Float32(max_step), _TINY))
-    c.append(max(Float32(first_step), _TINY) if q[_I_FIRST_GIVEN] != 0 else Float32(0))
+    c.append(max(Float32(first_step), _TINY) if q[unsafe_offset=_I_FIRST_GIVEN] != 0 else Float32(0))
     p[IV_PB] = len(c)
     c.extend(tol^)
     if method == IVP_METHOD_LSODA:
@@ -684,9 +684,9 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     c.extend(events^)
     p[IV_ARGS] = len(c)
     p[IV_NARGS] = nargs
-    var args_there = a[3] if nargs > 0 and lent & IVP_LENT_ARGS != 0 else 0
+    var args_there = a[unsafe_offset=3] if nargs > 0 and lent & IVP_LENT_ARGS != 0 else 0
     if nargs > 0 and args_there == 0:
-        c.extend(Span(unsafe_ptr=f5_singles(a[3]), length=nargs))
+        c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=3]), length=nargs))
     p[IV_JAC_ARGS] = len(c) if own.own_jac_args else p[IV_ARGS]
     p[IV_JAC_NARGS] = len(own.jac_args) if own.own_jac_args else nargs
     c.extend(own.jac_args.copy())
@@ -744,7 +744,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var ne = plan.ne
     var is_batch = plan.is_batch
     var nt = p[IV_NT]
-    var stepwise = nt == 0 and a[2] == 0
+    var stepwise = nt == 0 and a[unsafe_offset=2] == 0
     var words = plan.words
     var ints = plan.ints
     var row = plan.row
@@ -771,9 +771,9 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
             rec.step_state.append(b)
             rec.step_t.append(clock.t0)
         if y0_there and not rows_stay:  # (a batch's own steps are the host's lists)
-            rec.step_y.extend(lent_home(a[0], B * n))
+            rec.step_y.extend(lent_home(a[unsafe_offset=0], B * n))
         elif not rows_stay:
-            rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[0]), length=B * n))  # y0
+            rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=0]), length=B * n))  # y0
     # (the workspace and the record, up to 256 MiB, are written by the integrations before they are read: a fill would
     # be a second pass over them; the few ints a state are filled. A GPU library holds the workspace on the device alone)
     var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
@@ -794,7 +794,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
                 ws_at = Int(ws.unsafe_ptr())
             var rows_at = held.record(row) if rows_stay else Int(rows.unsafe_ptr())
             _ = native_descriptor_call(table, OPT_OP_IVP,
-                [a[0] + first * n * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], p,
+                [a[unsafe_offset=0] + first * n * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], p,
                 List[Float64]())
             more = False
             var events_at = p[IV_STEPS] * (1 + n + kept) if p[IV_RECORD] != 0 else 0
@@ -817,12 +817,12 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
             var at = t * ints
             var state = Int(iw[at + IN_STATE])
             var b = first + t
-            status_at[b] = Int32(0 if state == IVP_FINISHED else (1 if state == IVP_EVENT else -1))
-            nfev_at[b] = iw[at + IN_NFEV]
-            njev_at[b] = iw[at + IN_NJEV]
-            nlu_at[b] = iw[at + IN_NLU]
+            status_at[unsafe_offset=b] = Int32(0 if state == IVP_FINISHED else (1 if state == IVP_EVENT else -1))
+            nfev_at[unsafe_offset=b] = iw[at + IN_NFEV]
+            njev_at[unsafe_offset=b] = iw[at + IN_NJEV]
+            nlu_at[unsafe_offset=b] = iw[at + IN_NLU]
             if state == IVP_FINISHED or state == IVP_EVENT:
-                success_at[b] = UInt8(1)
+                success_at[unsafe_offset=b] = UInt8(1)
             texts.append(_message(state, Int(iw[at + IN_FAIL])))
             reached.append(Int(iw[at + IN_TIMES]))
         comptime if not MEMBER_ROUTE_COLUMN_HOST:  # the states at t_eval, before the next range's are written over them
@@ -872,13 +872,13 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=m), False)
         var tp = f5_floats(f5_addr(t_out))
         for k in range(m):  # PACK: the times
-            tp[k] = rec.step_t[k] if stepwise else f5_floats(a[2])[k]
+            tp[unsafe_offset=k] = rec.step_t[k] if stepwise else f5_floats(a[unsafe_offset=2])[unsafe_offset=k]
         fields.append(t_out^)
         var shape = one.copy()
         shape.append(n)
         shape.append(m)
         if stepwise and rows_stay:
-            held.step_states(fields, shape, a[0], y0_there, n, m, 1 + n + kept)
+            held.step_states(fields, shape, a[unsafe_offset=0], y0_there, n, m, 1 + n + kept)
         elif stepwise:
             reached[0] = m
             fields.append(_state_field(rec.step_y, reached, shape, B, n, m, m))
@@ -924,7 +924,7 @@ def _field_address(fields: List[ResultArray], name: String) raises -> Int:
 
 def _count(fields: List[ResultArray], name: String) raises -> Int:
     """The first number of one of the answer's int32 fields."""
-    return Int(f5_words32(_field_address(fields, name))[0])
+    return Int(f5_words32(_field_address(fields, name))[unsafe_offset=0])
 
 
 def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float64, message: String,
@@ -939,7 +939,7 @@ def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float
         var dst = f5_floats(f5_addr(field))
         for k in range(count):  # PACK: the times
             var v = Float64(notes[row[k + 1] * LSODA_NOTES + w])
-            dst[k] = v if w == 0 else t0 + (v if along > 0.0 else -v)
+            dst[unsafe_offset=k] = v if w == 0 else t0 + (v if along > 0.0 else -v)
         fields.append(field^)
     var whole: List[String] = ["nst", "nfe", "nje", "nqu", "mused"]
     for w in range(5):  # small-loop(the counts)
@@ -947,7 +947,7 @@ def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float
         var dst = f5_words32(f5_addr(field))
         for k in range(count):  # PACK: the times
             var v = notes[row[k + 1] * LSODA_NOTES + 3 + w]
-            dst[k] = Int32(Int(v)) if v == v else Int32(0)
+            dst[unsafe_offset=k] = Int32(Int(v)) if v == v else Int32(0)
         fields.append(field^)
     var texts = List[String]()
     texts.append(message)
@@ -993,7 +993,7 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     mxstep, 76 mxordn, 79 mxords, float 6 hmin and 7 col_deriv, address 2 t, the times, t[0] that of y0, address 4
     tcrit, and address 1 none."""
     var where = String("mojolearn.integrate.odeint")
-    if a[0] == 0 or a[2] == 0:
+    if a[unsafe_offset=0] == 0 or a[unsafe_offset=2] == 0:
         raise Error("TypeError: " + where + ": y0 and t are required")
     var y_shape = opt_shape(q, 0)
     if len(y_shape) > 1:
@@ -1005,19 +1005,19 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
                     + f5_shape_text(t_shape))
     var n = f5_count(y_shape)
     var count = t_shape[0]
-    var t = f5_floats(a[2])
+    var t = f5_floats(a[unsafe_offset=2])
     # the times without repeats, and the one each row is at
     var times = List[Float64](capacity=count)
     var row = List[Int](capacity=count)
-    times.append(t[0])
+    times.append(t[unsafe_offset=0])
     row.append(0)
     for k in range(1, count):  # admission: the times
-        if t[k] != t[k - 1]:
-            if not (abs(t[k]) < Float64(_nd_inf())) or (len(times) > 1
-                                                        and (t[k] > t[k - 1]) != (times[1] > times[0])):
+        if t[unsafe_offset=k] != t[unsafe_offset=k - 1]:
+            if not (abs(t[unsafe_offset=k]) < Float64(_nd_inf())) or (len(times) > 1
+                                                        and (t[unsafe_offset=k] > t[unsafe_offset=k - 1]) != (times[1] > times[0])):
                 raise Error("ValueError: The values in t must be monotonically increasing or monotonically decreasing; "
                             + "repeated values are allowed.")
-            times.append(t[k])
+            times.append(t[unsafe_offset=k])
         row.append(len(times) - 1)
     var distinct = len(times)
     var fields = List[ResultArray]()
@@ -1030,19 +1030,19 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var own = LsodaOptions()
     var given = String("")
     _band(f, own, "ml", "mu", where, given)
-    own.adams_order = _order(q[_I_ADAMS_ORDER], ADAMS_ORDERS, "mxordn", where)
-    own.bdf_order = _order(q[_I_BDF_ORDER], BDF_ORDERS, "mxords", where)
-    own.most_steps = q[_I_MOST_STEPS]
-    own.min_step = f[_F_MIN_STEP]
-    own.notes = q[_I_FULL_OUTPUT] != 0
+    own.adams_order = _order(q[unsafe_offset=_I_ADAMS_ORDER], ADAMS_ORDERS, "mxordn", where)
+    own.bdf_order = _order(q[unsafe_offset=_I_BDF_ORDER], BDF_ORDERS, "mxords", where)
+    own.most_steps = q[unsafe_offset=_I_MOST_STEPS]
+    own.min_step = f[unsafe_offset=_F_MIN_STEP]
+    own.notes = q[unsafe_offset=_I_FULL_OUTPUT] != 0
     if own.most_steps < 0 or own.most_steps > 16777216 or not (own.min_step >= 0.0):
         raise Error("ValueError: " + where + ": mxstep must be in [0, 16777216] and hmin at least 0")
-    if a[4] != 0:  # tcrit
+    if a[unsafe_offset=4] != 0:  # tcrit
         var critical = opt_shape(q, 4)
         if len(critical) > 1:
             raise Error("ValueError: " + where + ": tcrit must be 1-dimensional, got shape " + f5_shape_text(critical))
         for k in range(f5_count(critical)):  # admission: the critical times
-            own.critical.append(f5_floats(a[4])[k])
+            own.critical.append(f5_floats(a[unsafe_offset=4])[unsafe_offset=k])
     var notes = List[Float32](length=distinct * LSODA_NOTES, fill=Float32(0))
     var along = 1.0
     var message = String("Nothing was done; the integration time was 0.")
@@ -1050,17 +1050,17 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         if not held.stays:
             for k in range(count):  # PACK: y0 at every time
                 for i in range(n):  # PACK: the components
-                    f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
+                    f5_singles(dst)[unsafe_offset=k * n + i] = f5_singles(a[unsafe_offset=0])[unsafe_offset=i]
     else:
         var span: List[Float64] = [times[0], times[distinct - 1]]
         var addresses = List[Int](capacity=16)
         for k in range(16):  # small-loop(the request's addresses)
-            addresses.append(a[k])
+            addresses.append(a[unsafe_offset=k])
         addresses[1] = Int(span.unsafe_ptr())
         addresses[2] = Int(times.unsafe_ptr())
         var ints = List[Int](capacity=86)
         for k in range(86):  # small-loop(the request's integers)
-            ints.append(q[k])
+            ints.append(q[unsafe_offset=k])
         ints[0] = 2  # a batch of one: a row it does not reach is NaN, not left out
         ints[8] = 1
         ints[9] = n
@@ -1072,26 +1072,26 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         along = span[1] - span[0]
         ints[_I_EVENTS] = 0
         ints[_I_METHOD] = IVP_METHOD_LSODA
-        if ints[_I_JAC_FORM] == IVJ_PROGRAM and f[_F_COL_DERIV] != 0.0:
+        if ints[_I_JAC_FORM] == IVJ_PROGRAM and f[unsafe_offset=_F_COL_DERIV] != 0.0:
             ints[_I_JAC_FORM] = IVJ_COLUMNS
         ints[_I_JAC_COUNT] = 0
         ints[_I_JAC_COLS] = 0
         var floats = List[Float64](capacity=8)
         for k in range(8):  # small-loop(the request's floats)
-            floats.append(f[k])
-        if q[_I_RTOL_NONE] != 0:
+            floats.append(f[unsafe_offset=k])
+        if q[unsafe_offset=_I_RTOL_NONE] != 0:
             ints[_I_RTOL] = 0
             floats[_F_RTOL] = Float64(_RTOL_MIN)
-        if q[_I_ATOL_NONE] != 0:
+        if q[unsafe_offset=_I_ATOL_NONE] != 0:
             ints[_I_ATOL] = 0
             floats[_F_ATOL] = 1.49012e-8  # scipy's
-        if not (f[_F_FIRST] >= 0.0) or not (f[_F_MAX] >= 0.0):
+        if not (f[unsafe_offset=_F_FIRST] >= 0.0) or not (f[unsafe_offset=_F_MAX] >= 0.0):
             raise Error("ValueError: " + where + ": h0 and hmax must be numbers of at least 0")
-        ints[_I_FIRST_GIVEN] = 1 if f[_F_FIRST] > 0.0 else 0
-        floats[_F_FIRST] = min(f[_F_FIRST], abs(span[1] - span[0]))
-        floats[_F_MAX] = f[_F_MAX] if f[_F_MAX] > 0.0 else Float64(_nd_inf())
+        ints[_I_FIRST_GIVEN] = 1 if f[unsafe_offset=_F_FIRST] > 0.0 else 0
+        floats[_F_FIRST] = min(f[unsafe_offset=_F_FIRST], abs(span[1] - span[0]))
+        floats[_F_MAX] = f[unsafe_offset=_F_MAX] if f[unsafe_offset=_F_MAX] > 0.0 else Float64(_nd_inf())
         var found = _ivp_fields(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())),
-                                f5_floats(Int(floats.unsafe_ptr())), table, where, "func", q[_I_TFIRST] == 0, own, given,
+                                f5_floats(Int(floats.unsafe_ptr())), table, where, "func", q[unsafe_offset=_I_TFIRST] == 0, own, given,
                                 notices, False, held, True)
         _ = len(span)  # (read through their addresses by the integration)
         _ = len(times)
@@ -1103,18 +1103,18 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
 
             def pack(k: Int) {imm row, imm src, imm dst, imm n, imm distinct}:
                 for i in range(n):  # PACK: one time's components
-                    f5_singles(dst)[k * n + i] = f5_singles(src)[i * distinct + row[k]]
+                    f5_singles(dst)[unsafe_offset=k * n + i] = f5_singles(src)[unsafe_offset=i * distinct + row[k]]
 
             host_parallelize(pack, count, count * n)
             for k in range(count):  # PACK: y0 itself at its own time (a step's polynomial meets it only within the tolerance)
                 if row[k] > 0:
                     break
                 for i in range(n):  # PACK: the components
-                    f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
+                    f5_singles(dst)[unsafe_offset=k * n + i] = f5_singles(a[unsafe_offset=0])[unsafe_offset=i]
         if own.notes:
             var words = f5_singles(_field_address(found, "notes"))
             for k in range(LSODA_NOTES, distinct * LSODA_NOTES):  # PACK: the words of the times after the first
-                notes[k] = words[k]
+                notes[k] = words[unsafe_offset=k]
         message = "Integration successful."
         if _count(found, "status") != 0:
             message = String("The integration stopped before the last time: its step fell below the spacing of float32 ")
@@ -1123,7 +1123,7 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
             notices.append(message + " Run with full_output = 1 to get quantitative information.")
         _ = len(found)
     if held.stays:
-        _rows_there(held, row, a[0], on_device(q[I_DTYPE]), shape, n + (LSODA_NOTES if own.notes else 0), distinct, fields)
+        _rows_there(held, row, a[unsafe_offset=0], on_device(q[unsafe_offset=I_DTYPE]), shape, n + (LSODA_NOTES if own.notes else 0), distinct, fields)
     else:
         fields.append(y^)
     if own.notes:

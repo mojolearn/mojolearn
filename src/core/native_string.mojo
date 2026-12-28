@@ -16,7 +16,7 @@ def unsafe_string_from_utf8_cstr[dtype: DType, src_origin: Origin, //](
     String pointer constructor, with no decoding or replacement pass.
     """
     comptime assert dtype == DType.int8 or dtype == DType.uint8
-    var text = CStringSpan(unsafe_from_ptr=source.bitcast[c_char]().as_imm())
+    var text = CStringSpan(unsafe_from_ptr=source.unsafe_bitcast[c_char]().as_imm())
     return String(unsafe_from_utf8=text.as_bytes())
 
 

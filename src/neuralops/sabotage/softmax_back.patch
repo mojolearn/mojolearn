@@ -4,10 +4,10 @@ index 71f4940e7b..e57d91578a 100644
 +++ b/neuralops/no_body.mojo
 @@ -429,7 +429,7 @@ def no_edge_softmax_back_point(i: Int, alpha: NoPtr, d: NoPtr, dpre: NoPtr, s: N
      for k in range(lo, hi):  # the row's slots: each writes its own edge's word
-         var e = Int(q[eid_base + k])
+         var e = Int(q[unsafe_offset=eid_base + k])
          var w = e * heads + h
--        var de = ftz(identical_mul(alpha[w], ftz(d[w] - t)))
-+        var de = ftz(identical_mul(alpha[w], ftz(d[w] + t)))  # SABOTAGE neuralops-softmax-back (lane nf-neural-ops)
-         dpre[w] = de if s[w] > Float32(0) else ftz(identical_mul(slope, de))
+-        var de = ftz(identical_mul(alpha[unsafe_offset=w], ftz(d[unsafe_offset=w] - t)))
++        var de = ftz(identical_mul(alpha[unsafe_offset=w], ftz(d[unsafe_offset=w] + t)))  # SABOTAGE neuralops-softmax-back (lane nf-neural-ops)
+         dpre[unsafe_offset=w] = de if s[unsafe_offset=w] > Float32(0) else ftz(identical_mul(slope, de))
  
  

@@ -278,7 +278,7 @@ struct EtsTeamObj(Objective):
         var t1 = t0 + self.L
         if t1 > self.n:
             t1 = self.n
-        var mp = self.maps + 6 * tid
+        var mp = self.maps.unsafe_offset(6 * tid)
         _ets_put_map(mp, _ets_chunk_map(self.y, t0, t1, alpha, beta, phi))
         self.team.sync()
         # the exclusive prefix: this chunk's start state through the maps before it
@@ -293,18 +293,18 @@ struct EtsTeamObj(Objective):
                 comptime d = 1 << lev
                 var cm = (ld(mp, 0), ld(mp, 1), ld(mp, 2), ld(mp, 3), ld(mp, 4), ld(mp, 5))
                 if tid >= d:
-                    cm = _ets_compose(mp, mp - 6 * d)
+                    cm = _ets_compose(mp, mp.unsafe_offset(-Int(6 * d)))
                 self.team.sync()
                 if tid >= d:
                     _ets_put_map(mp, cm)
                 self.team.sync()
             if tid > 0:
-                var s0 = _ets_apply(mp - 6, l, b)
+                var s0 = _ets_apply(mp.unsafe_offset(-Int(6)), l, b)
                 l = s0[0]
                 b = s0[1]
         else:
             for j in range(tid):
-                var s0 = _ets_apply(self.maps + 6 * j, l, b)
+                var s0 = _ets_apply(self.maps.unsafe_offset(6 * j), l, b)
                 l = s0[0]
                 b = s0[1]
         # pass 2: the chunk from its start state, its squared errors
@@ -337,17 +337,17 @@ def ets_team(slot: Int, team: SeqTeam, a: Args):
     var n = a.i0
     var h = a.i1
     var damped = a.i4 != 0
-    var y = a.p0 + b * n
-    var sh = a.p5 + slot * a.i11
+    var y = a.p0.unsafe_offset(b * n)
+    var sh = a.p5.unsafe_offset(slot * a.i11)
     var maps = sh
-    var parts = maps + 6 * team.nt
-    var fin = parts + team.nt
-    var pv = a.p6 + (slot * team.nt + team.tid) * a.i10
+    var parts = maps.unsafe_offset(6 * team.nt)
+    var fin = parts.unsafe_offset(team.nt)
+    var pv = a.p6.unsafe_offset((slot * team.nt + team.tid) * a.i10)
     var rec = pv
-    var x = pv + TEAM_REC
-    var lo = x + ETS_TEAM_X
-    var hi = lo + ETS_TEAM_X
-    var nm_scr = hi + ETS_TEAM_X
+    var x = pv.unsafe_offset(TEAM_REC)
+    var lo = x.unsafe_offset(ETS_TEAM_X)
+    var hi = lo.unsafe_offset(ETS_TEAM_X)
+    var nm_scr = hi.unsafe_offset(ETS_TEAM_X)
     var L = (n + team.nt - 1) // team.nt
     var fa = (a.i5 & 1) != 0
     var fb = (a.i5 & 2) != 0
@@ -418,10 +418,10 @@ def ets_team(slot: Int, team: SeqTeam, a: Args):
             var lik = obj.eval(x)
             if team.lead():
                 var u = obj.unpack(x)
-                var kept = a.p4 + b * ets_final_width(1)
+                var kept = a.p4.unsafe_offset(b * ets_final_width(1))
                 ets_put_final(kept, ld(fin, 0), ld(fin, 1), kept, 0, SEAS_N, 1)
-                ets_forecast(kept, u[2], True, SEAS_N, 1, h, a.p1 + b * h)
-                var info = a.p2 + b * 10
+                ets_forecast(kept, u[2], True, SEAS_N, 1, h, a.p1.unsafe_offset(b * h))
+                var info = a.p2.unsafe_offset(b * 10)
                 st(info, 0, u[0])
                 st(info, 1, u[1])
                 st(info, 2, u[2])
@@ -507,13 +507,13 @@ struct EtsReplayObj(Objective):
             var t1 = t0 + self.L
             if t1 > self.n:
                 t1 = self.n
-            _ets_put_map(self.maps + 6 * tid, _ets_chunk_map(self.y, t0, t1, alpha, beta, phi))
+            _ets_put_map(self.maps.unsafe_offset(6 * tid), _ets_chunk_map(self.y, t0, t1, alpha, beta, phi))
         comptime for lev in range(ETS_TEAM_LEVELS):
             comptime d = 1 << lev
             for kk in range(nt - d):
                 var k = nt - 1 - kk
-                var mp = self.maps + 6 * k
-                _ets_put_map(mp, _ets_compose(mp, mp - 6 * d))
+                var mp = self.maps.unsafe_offset(6 * k)
+                _ets_put_map(mp, _ets_compose(mp, mp.unsafe_offset(-Int(6 * d))))
         var tot = Float32(0.0)
         for tid in range(nt):
             var t0 = tid * self.L
@@ -523,7 +523,7 @@ struct EtsReplayObj(Objective):
             var l = u[3]
             var b = u[4]
             if tid > 0:
-                var s0 = _ets_apply(self.maps + 6 * (tid - 1), l, b)
+                var s0 = _ets_apply(self.maps.unsafe_offset(6 * (tid - 1)), l, b)
                 l = s0[0]
                 b = s0[1]
             var r = _ets_chunk_sse(self.y, t0, t1, alpha, beta, phi, l, b)
@@ -554,14 +554,14 @@ def ets_team_replay(t: Int, a: Args):
     var n = a.i0
     var h = a.i1
     var damped = a.i4 != 0
-    var y = a.p0 + t * n
-    var sc = a.p3 + t * a.i8
+    var y = a.p0.unsafe_offset(t * n)
+    var sc = a.p3.unsafe_offset(t * a.i8)
     # op_ets's scratch row: x / lo / hi (8 words each), then the Nelder-Mead
     # scratch ((k + 1) k + (k + 1) + 4 k <= 56 at k 5)
     var x = sc
-    var lo = x + 8
-    var hi = lo + 8
-    var nm_scr = hi + 8
+    var lo = x.unsafe_offset(8)
+    var hi = lo.unsafe_offset(8)
+    var nm_scr = hi.unsafe_offset(8)
     var buf = Array[Float32, ETS_REPLAY_W](fill=Float32(0.0))
     var maps = FP(unsafe_from_address=Int(buf.unsafe_ptr()))
     var L = (n + ETS_TEAM_CHUNKS - 1) // ETS_TEAM_CHUNKS
@@ -610,10 +610,10 @@ def ets_team_replay(t: Int, a: Args):
     # the team's phase 2: the last evaluation at the best point
     var lik = obj.eval(x)
     var u = obj.unpack(x)
-    var kept = a.p5 + t * ets_final_width(1)
+    var kept = a.p5.unsafe_offset(t * ets_final_width(1))
     ets_put_final(kept, ld(maps, 6 * ETS_TEAM_CHUNKS), ld(maps, 6 * ETS_TEAM_CHUNKS + 1), kept, 0, SEAS_N, 1)
-    ets_forecast(kept, u[2], True, SEAS_N, 1, h, a.p1 + t * h)
-    var info = a.p2 + t * 10
+    ets_forecast(kept, u[2], True, SEAS_N, 1, h, a.p1.unsafe_offset(t * h))
+    var info = a.p2.unsafe_offset(t * 10)
     st(info, 0, u[0])
     st(info, 1, u[1])
     st(info, 2, u[2])

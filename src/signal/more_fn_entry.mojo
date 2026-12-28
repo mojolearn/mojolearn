@@ -252,12 +252,12 @@ def _window_of[DEVICE: Bool](code: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnRe
     var length = mo_word(q, 0)
     var sym = mo_word(q, 1) != 0
     var count = 2 if code == WIN_EXPONENTIAL else 1
-    var spec = WinSpec(code, f[0], f[1], count, code == WIN_EXPONENTIAL and mo_word(q, 2) == 0)
+    var spec = WinSpec(code, f[unsafe_offset=0], f[unsafe_offset=1], count, code == WIN_EXPONENTIAL and mo_word(q, 2) == 0)
     window_check(spec, length, sym)
     var out = mo_one(String("w"), FN_F64)
     var words: List[Int64] = [Int64(code), Int64(count), Int64(1 if spec.center_none else 0), Int64(length),
                               Int64(1 if sym else 0)]
-    var t = SampleTables(_none(), _none(), [dw(f[0]), dw(f[1])], words^)
+    var t = SampleTables(_none(), _none(), [dw(f[unsafe_offset=0]), dw(f[unsafe_offset=1])], words^)
     samples_run[MC_WINDOW, DType.uint64, 1, DEVICE](t, length, 200, out.alloc(0, [length]))
     return out^
 
@@ -269,11 +269,11 @@ def _table_window_of[DEVICE: Bool](kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64
     if kind == TW_COSINE:
         given = mo_list(a, q, 0)
     elif kind == TW_TAYLOR:
-        given = [f[0], f[1], Float64(1 if mo_word(q, 2) != 0 else 0)]
+        given = [f[unsafe_offset=0], f[unsafe_offset=1], Float64(1 if mo_word(q, 2) != 0 else 0)]
     else:
-        given = [f[0]]
+        given = [f[unsafe_offset=0]]
     var out = mo_one(String("w"), FN_F64)
-    if kind == TW_CHEBYSHEV and abs(f[0]) < 45.0:
+    if kind == TW_CHEBYSHEV and abs(f[unsafe_offset=0]) < 45.0:
         out.notice(1, String("This window is not suitable for spectral analysis for attenuation values lower than about "
             + "45dB because the equivalent noise bandwidth of a Chebyshev window does not grow monotonically with "
             + "increasing sidelobe attenuation when the attenuation is smaller than about 45 dB."))
@@ -296,9 +296,9 @@ def _overlap_check[DEVICE: Bool](cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
         raise Error("ValueError: window must be 1-D")
     if len(win) != nperseg:
         raise Error("ValueError: window must have length of nperseg")
-    var holds = overlap_holds[DEVICE](cola, win, nperseg - noverlap, f[0])
+    var holds = overlap_holds[DEVICE](cola, win, nperseg - noverlap, f[unsafe_offset=0])
     var out = mo_one(String("result"), MEMBER_BOOL)
-    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out.alloc(0, List[Int]()))[0] = UInt8(1 if holds else 0)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out.alloc(0, List[Int]()))[unsafe_offset=0] = UInt8(1 if holds else 0)
     return out^
 
 
@@ -338,7 +338,7 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     var dst = stay.alloc(out, 0, x.dims)
     if total == 0:
         return out^
-    var noise = f[0]
+    var noise = f[unsafe_offset=0]
     var t = SampleTables(samples_here(x, there), _none(), _none(), words^, True)
     if there:
         t.lend_a(x.address, total, x.dtype)
@@ -371,10 +371,10 @@ def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     var shape = mo_whole_list(a, q, 0, String("shape"))
     var form = mo_word(q, 0)
     var at = mo_whole_list(a, q, 1, String("idx"))
-    if form == 1 and fn_text(a[11], q[65]) != "mid":
+    if form == 1 and fn_text(a[unsafe_offset=11], q[unsafe_offset=65]) != "mid":
         raise Error("ValueError: mojolearn.signal.unit_impulse: idx must be integers, 'mid' or None")
     if form == 3:
-        at = [mo_whole(f[0], String("idx"))]
+        at = [mo_whole(f[unsafe_offset=0], String("idx"))]
         form = 2
     if form == 2 and len(at) != 1 and len(at) != len(shape):
         raise Error("IndexError: mojolearn.signal.unit_impulse: idx must hold one place, or one an axis")
@@ -427,7 +427,7 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Lists 0 state, 1 taps; words 0 nbits, 1 length given, 2 length."""
     var bits = mo_word(q, 0)
     var taps: List[Int]
-    if a[7] == 0:
+    if a[unsafe_offset=7] == 0:
         taps = _default_taps(bits)
     else:
         taps = mo_whole_list(a, q, 1, String("taps"))
@@ -441,7 +441,7 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         if length < 0:
             raise Error("ValueError: length must be greater than or equal to 0")
     var start = (UInt64(1) << UInt64(bits)) - UInt64(1)
-    if a[6] != 0:
+    if a[unsafe_offset=6] != 0:
         var state = mo_list(a, q, 0)
         if len(state) != bits:
             raise Error("ValueError: state must be a 1-D array of size nbits")

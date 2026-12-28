@@ -29,10 +29,10 @@ def ovo_layout_host(
         var sp = _I32P(unsafe_from_address=pairs.sup[q])
         var dp = _F32P(unsafe_from_address=pairs.dual[q])
         for e in range(pairs.m[q]):
-            var r = Int(sp[e])
+            var r = Int(sp[unsafe_offset=e])
             if r < 0 or r >= n_bound:
                 return -1
-            cls[r] = ovo_side(dp[e], pairs.ci[q], pairs.cj[q])
+            cls[r] = ovo_side(dp[unsafe_offset=e], pairs.ci[q], pairs.cj[q])
     var colof = List[Int](length=max(1, n_bound), fill=-1)
     var support = _I32P(unsafe_from_address=support_addr)
     var nsup = _I32P(unsafe_from_address=nsup_addr)
@@ -44,22 +44,22 @@ def ovo_layout_host(
                 if n_sv >= cap:
                     return -2
                 colof[r] = n_sv
-                support[n_sv] = Int32(r)
+                support[unsafe_offset=n_sv] = Int32(r)
                 n_sv += 1
-        nsup[c] = Int32(n_sv - start)
+        nsup[unsafe_offset=c] = Int32(n_sv - start)
     var dual = _F32P(unsafe_from_address=dual_addr)
     for t in range((k - 1) * n_sv):
-        dual[t] = Float32(0.0)
+        dual[unsafe_offset=t] = Float32(0.0)
     for q in range(len(pairs.m)):
         if pairs.m[q] == 0:
             continue
         var sp = _I32P(unsafe_from_address=pairs.sup[q])
         var dp = _F32P(unsafe_from_address=pairs.dual[q])
         for e in range(pairs.m[q]):
-            var d = dp[e]
+            var d = dp[unsafe_offset=e]
             var side = ovo_side(d, pairs.ci[q], pairs.cj[q])
             var row = ovo_dual_row(side, pairs.ci[q], pairs.cj[q])
-            dual[row * n_sv + colof[Int(sp[e])]] = -d
+            dual[unsafe_offset=row * n_sv + colof[Int(sp[unsafe_offset=e])]] = -d
     return n_sv
 
 
@@ -70,4 +70,4 @@ def ovo_dual_gemv_host(dl: Int, sl: Int, n_sv: Int, d: Int, neg: Int, oa: Int):
     var sp = _F32P(unsafe_from_address=sl if n_sv > 0 else oa)
     for j in range(d):
         var v = dual_gemv_column(dp, sp, n_sv, d, j)
-        dst[j] = -v if neg != 0 else v
+        dst[unsafe_offset=j] = -v if neg != 0 else v

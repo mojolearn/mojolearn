@@ -79,25 +79,25 @@ def free_eval_scratch(n: Int, m: Int, rule_slots: Int) -> Int:
 
 def free_eval(t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF) -> Float32:
     """Problem t's objective at z; its programs' values into v: the first's negated, then the second's."""
-    var n = Int(q[FQ_N])
+    var n = Int(q[unsafe_offset=FQ_N])
     var x = scr
-    var tmp = scr + n
-    var held = a + Int(q[FQ_HELD])
+    var tmp = scr.unsafe_offset(n)
+    var held = a.unsafe_offset(Int(q[unsafe_offset=FQ_HELD]))
     for j in range(n):  # small-loop(over the variables)
-        x[j] = held[j]
-    var free = Int(q[FQ_FREE])
-    var shift = a + Int(q[FQ_SHIFT])
+        x[unsafe_offset=j] = held[unsafe_offset=j]
+    var free = Int(q[unsafe_offset=FQ_FREE])
+    var shift = a.unsafe_offset(Int(q[unsafe_offset=FQ_SHIFT]))
     for k in range(free):  # small-loop(over the free variables)
-        x[Int(q[FQ_LEN + k])] = _nd_add(shift[k], _nd_mul(shift[free + k], z[k]))
-    var f = opt_objective(Int(q[FQ_KIND]), x, n, a + (Int(q[FQ_A]) + t * Int(q[FQ_SA])),
-                          a + (Int(q[FQ_B]) + t * Int(q[FQ_SB])), Int(q[FQ_M]), a[FS_ALPHA], tmp, False, tmp)
-    var under = Int(q[FQ_IQ_COUNT])
+        x[unsafe_offset=Int(q[unsafe_offset=FQ_LEN + k])] = _nd_add(shift[unsafe_offset=k], _nd_mul(shift[unsafe_offset=free + k], z[unsafe_offset=k]))
+    var f = opt_objective(Int(q[unsafe_offset=FQ_KIND]), x, n, a.unsafe_offset(Int(q[unsafe_offset=FQ_A]) + t * Int(q[unsafe_offset=FQ_SA])),
+                          a.unsafe_offset(Int(q[unsafe_offset=FQ_B]) + t * Int(q[unsafe_offset=FQ_SB])), Int(q[unsafe_offset=FQ_M]), a[unsafe_offset=FS_ALPHA], tmp, False, tmp)
+    var under = Int(q[unsafe_offset=FQ_IQ_COUNT])
     if under > 0:
-        um_outputs(a + Int(q[FQ_IQ]), tmp, x, v)
+        um_outputs(a.unsafe_offset(Int(q[unsafe_offset=FQ_IQ])), tmp, x, v)
         for i in range(under):  # small-loop(over the program's values)
-            v[i] = -v[i]
-    if Int(q[FQ_EQ_COUNT]) > 0:
-        um_outputs(a + Int(q[FQ_EQ]), tmp, x, v + under)
+            v[unsafe_offset=i] = -v[unsafe_offset=i]
+    if Int(q[unsafe_offset=FQ_EQ_COUNT]) > 0:
+        um_outputs(a.unsafe_offset(Int(q[unsafe_offset=FQ_EQ])), tmp, x, v.unsafe_offset(under))
     return f
 
 
@@ -149,23 +149,23 @@ def cobyqa_offset(k: Int, nf: Int, j: Int, side: Int, r: Float32) -> Float32:
 def free_point_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The value of first point t % FQ_POINTS of start t // FQ_POINTS. COBYLA's points are the start and a step rhobeg
     from it along each variable, COBYQA's 2 nf + 1 those of `cobyqa_offset`."""
-    var points = Int(q[FQ_POINTS])
+    var points = Int(q[unsafe_offset=FQ_POINTS])
     var p = t // points
-    free_point(p, t % points, a + (Int(q[FQ_X0]) + p * Int(q[FQ_FREE])), a, q,
-               s + (Int(q[FQ_VALUES]) + t * (1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT]))), ws)
+    free_point(p, t % points, a.unsafe_offset(Int(q[unsafe_offset=FQ_X0]) + p * Int(q[unsafe_offset=FQ_FREE])), a, q,
+               s.unsafe_offset(Int(q[unsafe_offset=FQ_VALUES]) + t * (1 + Int(q[unsafe_offset=FQ_IQ_COUNT]) + Int(q[unsafe_offset=FQ_EQ_COUNT]))), ws)
 
 
 @always_inline
 def free_point(p: Int, k: Int, x0: PF, a: PF, q: PI, dst: PF, ws: PF):
     """The functions of problem p at first point k around x0 (nf words) into dst: the objective, then the programs'."""
-    var nf = Int(q[FQ_FREE])
-    var r = a[FS_RHOBEG]
+    var nf = Int(q[unsafe_offset=FQ_FREE])
+    var r = a[unsafe_offset=FS_RHOBEG]
     var z = ws
     for j in range(nf):  # small-loop(over the free variables)
-        if Int(q[FQ_METHOD]) == FREE_COBYLA:
-            z[j] = _nd_add(x0[j], r) if k == j + 1 else x0[j]
+        if Int(q[unsafe_offset=FQ_METHOD]) == FREE_COBYLA:
+            z[unsafe_offset=j] = _nd_add(x0[unsafe_offset=j], r) if k == j + 1 else x0[unsafe_offset=j]
         else:
             var side = 0
-            var at = cobyqa_base(x0[j], a[Int(q[FQ_LO]) + j], a[Int(q[FQ_HI]) + j], r, side)
-            z[j] = _nd_add(at, cobyqa_offset(k, nf, j, side, r))
-    dst[0] = free_eval(p, z, a, q, dst + 1, ws + nf)
+            var at = cobyqa_base(x0[unsafe_offset=j], a[unsafe_offset=Int(q[unsafe_offset=FQ_LO]) + j], a[unsafe_offset=Int(q[unsafe_offset=FQ_HI]) + j], r, side)
+            z[unsafe_offset=j] = _nd_add(at, cobyqa_offset(k, nf, j, side, r))
+    dst[unsafe_offset=0] = free_eval(p, z, a, q, dst.unsafe_offset(1), ws.unsafe_offset(nf))

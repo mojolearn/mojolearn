@@ -66,21 +66,21 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 @always_inline
 def _there(q: _IntP, k: Int) -> Bool:
     """Whether the array of address k lies on the device."""
-    return on_device(q[_DTYPES + k])
+    return on_device(q[unsafe_offset=_DTYPES + k])
 
 
 def _op_kmeans_plusplus[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var k = fn_word_int(q, 2)
     var seed = fn_word_int(q, 3) if fn_given(q, 4) else 0  # None: the fixed seed 0 (AGENTS.md "Unseeded calls")
-    var weights = read_f32(a[1], n) if a[1] != 0 else List[Float32]()
+    var weights = read_f32(a[unsafe_offset=1], n) if a[unsafe_offset=1] != 0 else List[Float32]()
     var there = _there(q, 0)
-    var xs = ops.lend(a[0], n * d, there)
+    var xs = ops.lend(a[unsafe_offset=0], n * d, there)
     var picks = kmeans_plusplus_run(ops, xs, n, d, k, seed, fn_word_int(q, 9), weights)
     if not there:  # (X is here: the k rows are taken from it, and the row numbers alone come down)
         var rows = ops.get_i(picks, k)
-        fields.append(result_words(String("centers"), host_rows(a[0], d, rows), 2, d))
+        fields.append(result_words(String("centers"), host_rows(a[unsafe_offset=0], d, rows), 2, d))
         fields.append(result_words(String("indices"), rows))
         return
     var centers = ops.alloc(k * d)
@@ -94,28 +94,28 @@ def _op_kmeans_plusplus[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut field
 def _op_estimate_bandwidth[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]
 ) raises:
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var width: List[Float64] = [estimate_bandwidth_run(
-        ops, a[0], _there(q, 0), n, d, f[0], fn_word_int(q, 9), fn_word_int(q, 3) if fn_given(q, 4) else 0)]
+        ops, a[unsafe_offset=0], _there(q, 0), n, d, f[unsafe_offset=0], fn_word_int(q, 9), fn_word_int(q, 3) if fn_given(q, 4) else 0)]
     fields.append(result_words(String("bandwidth"), width, 0))
 
 
 def _op_bin_seeds[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """scikit-learn's get_bin_seeds returns X itself when bin_size is 0 or when every row is its own bin."""
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var there = _there(q, 0)
-    var bin_size = Float32(f[1])
+    var bin_size = Float32(f[unsafe_offset=1])
     var count = n
     var seeds = -1
     if bin_size != Float32(0) or there:
-        var xs = ops.lend(a[0], n * d, there)
+        var xs = ops.lend(a[unsafe_offset=0], n * d, there)
         seeds = xs
         if bin_size != Float32(0):
             count = bin_seeds_run(ops, xs, n, d, bin_size, fn_word_int(q, 5), seeds)
     if count == n and not there:
-        fields.append(result_words(String("bin_seeds"), read_f32(a[0], n * d), 2, d))  # (X is here: no download)
+        fields.append(result_words(String("bin_seeds"), read_f32(a[unsafe_offset=0], n * d), 2, d))  # (X is here: no download)
         return
     var answers = ClusterAnswers(there)
     answers.floats(ops, String("bin_seeds"), seeds, [count, d], fields)
@@ -123,12 +123,12 @@ def _op_bin_seeds[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut f
 
 
 def _op_dbscan[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
-    var n = q[0]
-    var ordering = lend_index(ops, a[2], 0, n, _there(q, 2))
-    var reach = ops.lend(a[0], n, _there(q, 0))
-    var core = ops.lend(a[1], n, _there(q, 1))
+    var n = q[unsafe_offset=0]
+    var ordering = lend_index(ops, a[unsafe_offset=2], 0, n, _there(q, 2))
+    var reach = ops.lend(a[unsafe_offset=0], n, _there(q, 0))
+    var core = ops.lend(a[unsafe_offset=1], n, _there(q, 1))
     var labels = ops.zeros_i(n)
-    ops.optics_dbscan(ordering, reach, core, n, Float32(f[2]), labels)
+    ops.optics_dbscan(ordering, reach, core, n, Float32(f[unsafe_offset=2]), labels)
     var answers = ClusterAnswers(_there(q, 0) or _there(q, 1) or _there(q, 2))
     answers.ints(ops, String("labels"), labels, n, fields)
     answers.done(ops, fields)
@@ -138,16 +138,16 @@ def _op_xi[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut fields: 
     """cluster_optics_xi: min_samples (ints 6 its form, floats 3 its value) and min_cluster_size (ints 7 its form,
     2 None: min_samples; floats 0 its value) resolved against n as OPTICS resolves them (`_optics_size`, one body);
     floats 1 xi; ints 8 predecessor_correction."""
-    var n = q[0]
-    var min_samples = _optics_size(fn_word_int(q, 6), f[3], fn_word_int(q, 6) != 0, n, "min_samples")
+    var n = q[unsafe_offset=0]
+    var min_samples = _optics_size(fn_word_int(q, 6), f[unsafe_offset=3], fn_word_int(q, 6) != 0, n, "min_samples")
     var min_cluster_size = min_samples
     if fn_word_int(q, 7) != 2:
-        min_cluster_size = _optics_size(fn_word_int(q, 7), f[0], fn_word_int(q, 7) != 0, n, "min_cluster_size")
-    var ordering = lend_index(ops, a[2], 0, n, _there(q, 2))
-    var predecessor = lend_index(ops, a[3], -1, n, _there(q, 3))
-    var slots: List[Int] = [ordering, ops.lend(a[0], n, _there(q, 0)), predecessor]
+        min_cluster_size = _optics_size(fn_word_int(q, 7), f[unsafe_offset=0], fn_word_int(q, 7) != 0, n, "min_cluster_size")
+    var ordering = lend_index(ops, a[unsafe_offset=2], 0, n, _there(q, 2))
+    var predecessor = lend_index(ops, a[unsafe_offset=3], -1, n, _there(q, 3))
+    var slots: List[Int] = [ordering, ops.lend(a[unsafe_offset=0], n, _there(q, 0)), predecessor]
     var labels = ops.zeros_i(n)
-    var clusters = optics_xi_slots(ops, slots, n, f[1], min_samples, min_cluster_size, q[8] != 0, labels)
+    var clusters = optics_xi_slots(ops, slots, n, f[unsafe_offset=1], min_samples, min_cluster_size, q[unsafe_offset=8] != 0, labels)
     var answers = ClusterAnswers(_there(q, 0) or _there(q, 2) or _there(q, 3))
     answers.ints(ops, String("labels"), labels, n, fields)
     answers.done(ops, fields)
@@ -179,7 +179,7 @@ def cluster_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0]:
+        if not a[unsafe_offset=0]:
             raise Error("RuntimeError: cluster function entry: the request layout differs (no first array)")
         var fields = List[ResultArray]()
         comptime if MEMBER_ROUTE_COLUMN_HOST:

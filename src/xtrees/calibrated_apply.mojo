@@ -181,7 +181,7 @@ def calibrated_proba_device(pairs: List[CalPair], n: Int, k: Int, acc: MutPointe
                 var col = 1 if k == 2 else src
                 if pair.kinds[j] == CAL_SIGMOID:
                     ctx.enqueue_function[platt_apply_kernel](
-                        d_s.unsafe_ptr() + src, Int64(c), Int64(n), _w(pair.a[j]), _w(pair.b[j]), d_p.unsafe_ptr() + col,
+                        d_s.unsafe_ptr().unsafe_offset(src), Int64(c), Int64(n), _w(pair.a[j]), _w(pair.b[j]), d_p.unsafe_ptr().unsafe_offset(col),
                         Int64(w), grid_dim=_blocks(n), block_dim=OPS_TPB,
                     )
                 else:
@@ -191,8 +191,8 @@ def calibrated_proba_device(pairs: List[CalPair], n: Int, k: Int, acc: MutPointe
                     ctx.enqueue_copy(dst_buf=d_kx, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=pair.kx[j]))
                     ctx.enqueue_copy(dst_buf=d_ky, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=pair.ky[j]))
                     ctx.enqueue_function[isotonic_predict_kernel](
-                        d_kx.unsafe_ptr(), d_ky.unsafe_ptr(), Int64(m), d_s.unsafe_ptr() + src, Int64(c), Int64(n),
-                        d_p.unsafe_ptr() + col, Int64(w), grid_dim=_blocks(n), block_dim=OPS_TPB,
+                        d_kx.unsafe_ptr(), d_ky.unsafe_ptr(), Int64(m), d_s.unsafe_ptr().unsafe_offset(src), Int64(c), Int64(n),
+                        d_p.unsafe_ptr().unsafe_offset(col), Int64(w), grid_dim=_blocks(n), block_dim=OPS_TPB,
                     )
                     keep_u64.append(d_kx^)
                     keep_u64.append(d_ky^)
@@ -217,7 +217,7 @@ def calibrated_proba_device(pairs: List[CalPair], n: Int, k: Int, acc: MutPointe
             ctx.enqueue_function[scale_kernel](
                 d_acc.unsafe_ptr(), Int64(n * k), _w(Float64(len(pairs))), grid_dim=_blocks(n * k), block_dim=OPS_TPB,
             )
-            ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+            ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
         ctx.synchronize()
     except e:
         ctx.synchronize()
@@ -266,11 +266,11 @@ def calibrated_proba_host(pairs: List[CalPair], n: Int, k: Int, acc: MutPointer[
             var src = _cal_column(pair, k, j)
             var col = 1 if k == 2 else src
             if pair.kinds[j] == CAL_SIGMOID:
-                platt_apply_strided(sp + src, c, n, pair.a[j], pair.b[j], pp + col, w)
+                platt_apply_strided(sp.unsafe_offset(src), c, n, pair.a[j], pair.b[j], pp.unsafe_offset(col), w)
             else:
                 isotonic_predict_strided(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=pair.kx[j]),
                                          MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=pair.ky[j]),
-                                         pair.m[j], sp + src, c, n, pp + col, w)
+                                         pair.m[j], sp.unsafe_offset(src), c, n, pp.unsafe_offset(col), w)
         if k == 2:
             complement_pairs(pp, n)
         else:
@@ -364,7 +364,7 @@ def ovr_assemble_device(columns: List[OvrColumn], n: Int, k: Int, finish: Int,
                     d.unsafe_ptr(), Int64(n), Int64(k), sf64_div(SF64_ONE, sf64_from_int(k)),
                     grid_dim=_blocks(n), block_dim=OPS_TPB,
                 )
-            ctx.enqueue_copy(dst_ptr=scores.bitcast[UInt64](), src_buf=d)
+            ctx.enqueue_copy(dst_ptr=scores.unsafe_bitcast[UInt64](), src_buf=d)
             ctx.synchronize()
     except e:
         ctx.synchronize()

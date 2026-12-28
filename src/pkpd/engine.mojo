@@ -334,21 +334,21 @@ def _sx[METHOD: Int](e: PkEng) -> Int:
 def _rates(e: PkEng, ws: FPtr):
     """r = the summed rate of the running infusions per compartment (streams in their start order)."""
     for i in range(e.n):
-        ws[e.r + i] = Float32(0)
+        ws[unsafe_offset=e.r + i] = Float32(0)
     for s in range(e.ns):
-        var c = Int(ws[e.st + s * _SW + 2])
-        ws[e.r + c] = pk_a(ws[e.r + c], ws[e.st + s * _SW])
+        var c = Int(ws[unsafe_offset=e.st + s * _SW + 2])
+        ws[unsafe_offset=e.r + c] = pk_a(ws[unsafe_offset=e.r + c], ws[unsafe_offset=e.st + s * _SW])
 
 
 @always_inline
 def _pending_time(ws: FPtr, at: Int) -> Float32:
-    return pk_fma(ws[at + 5], ws[at + 1], ws[at])
+    return pk_fma(ws[unsafe_offset=at + 5], ws[unsafe_offset=at + 1], ws[unsafe_offset=at])
 
 
 def _next_event(e: PkEng, ws: FPtr, use_pending: Bool) -> Float32:
     var te = pk_inf()
     for s in range(e.ns):
-        te = pk_min(te, ws[e.st + s * _SW + 1])
+        te = pk_min(te, ws[unsafe_offset=e.st + s * _SW + 1])
     if use_pending:
         for p in range(e.npq):
             te = pk_min(te, _pending_time(ws, e.pq + p * _PW))
@@ -359,9 +359,9 @@ def _push_stream(mut e: PkEng, ws: FPtr, rate: Float32, end: Float32, c: Int) ->
     if e.ns >= PK_STREAMS_MAX:
         return PK_ERR_QUEUE
     var at = e.st + e.ns * _SW
-    ws[at] = rate
-    ws[at + 1] = end
-    ws[at + 2] = Float32(c)
+    ws[unsafe_offset=at] = rate
+    ws[unsafe_offset=at + 1] = end
+    ws[unsafe_offset=at + 2] = Float32(c)
     e.ns += 1
     return PK_OK
 
@@ -373,14 +373,14 @@ def _push_pending(mut e: PkEng, ws: FPtr, base: Float32, ii: Float32, amt: Float
     if e.npq >= PK_PENDING_MAX:
         return PK_ERR_QUEUE
     var at = e.pq + e.npq * _PW
-    ws[at] = base
-    ws[at + 1] = ii
-    ws[at + 2] = amt
-    ws[at + 3] = rate
-    ws[at + 4] = Float32(c)
-    ws[at + 5] = Float32(k)
-    ws[at + 6] = Float32(kmax)
-    ws[at + 7] = Float32(e.seq)
+    ws[unsafe_offset=at] = base
+    ws[unsafe_offset=at + 1] = ii
+    ws[unsafe_offset=at + 2] = amt
+    ws[unsafe_offset=at + 3] = rate
+    ws[unsafe_offset=at + 4] = Float32(c)
+    ws[unsafe_offset=at + 5] = Float32(k)
+    ws[unsafe_offset=at + 6] = Float32(kmax)
+    ws[unsafe_offset=at + 7] = Float32(e.seq)
     e.seq += 1
     e.npq += 1
     return PK_OK
@@ -390,10 +390,10 @@ def _drop_streams_ended(mut e: PkEng, ws: FPtr, t: Float32):
     """Remove the infusions whose end is at or before t, keeping the others in order."""
     var keep = 0
     for s in range(e.ns):
-        if ws[e.st + s * _SW + 1] > t:
+        if ws[unsafe_offset=e.st + s * _SW + 1] > t:
             if keep != s:
                 for w in range(_SW):
-                    ws[e.st + keep * _SW + w] = ws[e.st + s * _SW + w]
+                    ws[unsafe_offset=e.st + keep * _SW + w] = ws[unsafe_offset=e.st + s * _SW + w]
             keep += 1
     e.ns = keep
 
@@ -401,21 +401,21 @@ def _drop_streams_ended(mut e: PkEng, ws: FPtr, t: Float32):
 def _infusion(n: Int, dmod: FPtr, db: Int, amt: Float32, rate: Float32, c: Int, mut r_out: Float32,
               mut d_out: Float32) -> Int:
     """The rate and duration of an infusion dose (RATE > 0, -1 or -2), bioavailability applied."""
-    var f = dmod[db + c]
+    var f = dmod[unsafe_offset=db + c]
     var famt = pk_m(f, amt)
     if rate > Float32(0):
         r_out = rate
         d_out = pk_q(famt, rate)
         return PK_OK
     if rate == Float32(-1.0):
-        var rr = dmod[db + 2 * n + c]
+        var rr = dmod[unsafe_offset=db + 2 * n + c]
         if not (rr > Float32(0)):
             return PK_ERR_RATE
         r_out = rr
         d_out = pk_q(famt, rr)
         return PK_OK
     if rate == Float32(-2.0):
-        var dd = dmod[db + 3 * n + c]
+        var dd = dmod[unsafe_offset=db + 3 * n + c]
         if not (dd > Float32(0)):
             return PK_ERR_RATE
         r_out = pk_q(famt, dd)
@@ -437,12 +437,12 @@ def _stream_side[METHOD: Int](e: PkEng, ws: FPtr, kind: Int, dur: Float32, spaci
                               unit: Float32, t0: Float32):
     """The side words of the stream pushed last (the closed form's and PK_METHOD_MODAL_X's: `_XW`)."""
     var at = _sx[METHOD](e) + (e.ns - 1) * _XW
-    ws[at] = Float32(kind)
-    ws[at + 1] = dur
-    ws[at + 2] = spacing
-    ws[at + 3] = Float32(count)
-    ws[at + 4] = unit
-    ws[at + 5] = t0
+    ws[unsafe_offset=at] = Float32(kind)
+    ws[unsafe_offset=at + 1] = dur
+    ws[unsafe_offset=at + 2] = spacing
+    ws[unsafe_offset=at + 3] = Float32(count)
+    ws[unsafe_offset=at + 4] = unit
+    ws[unsafe_offset=at + 5] = t0
 
 
 def _end_streams[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, t: Float32):
@@ -456,25 +456,25 @@ def _end_streams[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FP
         for s in range(e.ns):
             var at = e.st + s * _SW
             var xa = side + s * _XW
-            var live = ws[at + 1] > t
+            var live = ws[unsafe_offset=at + 1] > t
             if not live:
-                var count = Int(ws[xa + 3])
-                while count > 0 and not (ws[at + 1] > t):  # driver-loop: over the copies of one train ending by t
+                var count = Int(ws[unsafe_offset=xa + 3])
+                while count > 0 and not (ws[unsafe_offset=at + 1] > t):  # driver-loop: over the copies of one train ending by t
                     comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
-                        st.modal_stream(Int(ws[at + 2]), ws[xa + 4], Int(ws[xa]), ws[xa + 1], False, 1)
+                        st.modal_stream(Int(ws[unsafe_offset=at + 2]), ws[unsafe_offset=xa + 4], Int(ws[unsafe_offset=xa]), ws[unsafe_offset=xa + 1], False, 1)
                     count -= 1
                     if count > 0:
-                        ws[at + 1] = pk_a(pk_s(ws[xa + 1], pk_m(Float32(count), ws[xa + 2])), ws[xa + 5])
+                        ws[unsafe_offset=at + 1] = pk_a(pk_s(ws[unsafe_offset=xa + 1], pk_m(Float32(count), ws[unsafe_offset=xa + 2])), ws[unsafe_offset=xa + 5])
                 if count > 0:
-                    ws[xa + 3] = Float32(count)
-                    ws[at] = pk_m(Float32(count), ws[xa + 4])
+                    ws[unsafe_offset=xa + 3] = Float32(count)
+                    ws[unsafe_offset=at] = pk_m(Float32(count), ws[unsafe_offset=xa + 4])
                     live = True
             if live:
                 if keep != s:
                     for w in range(_SW):
-                        ws[e.st + keep * _SW + w] = ws[at + w]
+                        ws[unsafe_offset=e.st + keep * _SW + w] = ws[unsafe_offset=at + w]
                     for w in range(_XW):
-                        ws[side + keep * _XW + w] = ws[xa + w]
+                        ws[unsafe_offset=side + keep * _XW + w] = ws[unsafe_offset=xa + w]
                 keep += 1
         e.ns = keep
     else:
@@ -487,13 +487,13 @@ def _start_dose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPt
     if rate == Float32(0):
         comptime if METHOD == PK_METHOD_MODAL:
             # as before lane w802: the bioavailable amount by the dose modifiers' F
-            st.modal_bolus(c, pk_m(dmod[db + c], amt))
+            st.modal_bolus(c, pk_m(dmod[unsafe_offset=db + c], amt))
         elif METHOD == PK_METHOD_MODAL_X:
             # the record's amount: this variant's state applies its own bioavailability (`PkModalState`), and the
             # dose modifiers' F times the infusions
             st.modal_bolus(c, amt)
         else:
-            ws[e.x + c] = pk_fma(dmod[db + c], amt, ws[e.x + c])
+            ws[unsafe_offset=e.x + c] = pk_fma(dmod[unsafe_offset=db + c], amt, ws[unsafe_offset=e.x + c])
         return PK_OK
     var rr = Float32(0)
     var dd = Float32(0)
@@ -523,7 +523,7 @@ def _horizon[RFS: Int, RIS: Int](e: PkEng, ws: FPtr, rf: FPtr, ri: IPtr) -> Floa
         return te if te > e.t_cur else e.t_cur
     var h = pk_inf()
     for s in range(e.ns):
-        var te = ws[e.st + s * _SW + 1]
+        var te = ws[unsafe_offset=e.st + s * _SW + 1]
         if te > e.t_cur:
             h = pk_min(h, te)
     for p in range(e.npq):
@@ -532,8 +532,8 @@ def _horizon[RFS: Int, RIS: Int](e: PkEng, ws: FPtr, rf: FPtr, ri: IPtr) -> Floa
             h = pk_min(h, te)
     var stop = e.next_stop
     while stop < e.r_end:  # driver-loop: over the rows at t_cur (the cursor only moves forward over one subject's rows)
-        var ts = rf[stop * RFS]
-        var ev = Int(ri[stop * RIS])
+        var ts = rf[unsafe_offset=stop * RFS]
+        var ev = Int(ri[unsafe_offset=stop * RIS])
         if ts > e.t_cur and (not e.dense or (ev != 0 and ev != 2)):
             h = pk_min(h, ts)
             break
@@ -572,12 +572,12 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
                     if status != PK_EXPM_OK:
                         return PK_ERR_SINGULAR if status == PK_EXPM_SINGULAR else PK_ERR_NONFINITE
                     for i in range(n):
-                        ws[e.x + i] = ws[e.v1 + i]
+                        ws[unsafe_offset=e.x + i] = ws[unsafe_offset=e.v1 + i]
             e.t_cur = tt
         comptime if METHOD != PK_METHOD_MODAL and METHOD != PK_METHOD_MODAL_X:
             if want:
                 for i in range(n):
-                    dst[db + i] = ws[e.x + i]
+                    dst[unsafe_offset=db + i] = ws[unsafe_offset=e.x + i]
         return PK_OK
     else:
         # the stop and the bound in the piece's time (the steps run from 0 at its start), converted once
@@ -603,25 +603,25 @@ def _apply_pending[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: 
         for p in range(e.npq):
             var at = e.pq + p * _PW
             var tp = _pending_time(ws, at)
-            if tp <= te and (best < 0 or tp < bt or (tp == bt and ws[at + 7] < bs)):
+            if tp <= te and (best < 0 or tp < bt or (tp == bt and ws[unsafe_offset=at + 7] < bs)):
                 best = p
                 bt = tp
-                bs = ws[at + 7]
+                bs = ws[unsafe_offset=at + 7]
         if best < 0:
             return PK_OK
         var at = e.pq + best * _PW
-        var status = _start_dose[METHOD, St](e, st, ws, dmod, db, te, ws[at + 2], ws[at + 3], Int(ws[at + 4]))
+        var status = _start_dose[METHOD, St](e, st, ws, dmod, db, te, ws[unsafe_offset=at + 2], ws[unsafe_offset=at + 3], Int(ws[unsafe_offset=at + 4]))
         if status != PK_OK:
             return status
-        var k = Int(ws[at + 5]) + 1
-        if k > Int(ws[at + 6]):
+        var k = Int(ws[unsafe_offset=at + 5]) + 1
+        if k > Int(ws[unsafe_offset=at + 6]):
             for p in range(best, e.npq - 1):
                 for w in range(_PW):
-                    ws[e.pq + p * _PW + w] = ws[e.pq + (p + 1) * _PW + w]
+                    ws[unsafe_offset=e.pq + p * _PW + w] = ws[unsafe_offset=e.pq + (p + 1) * _PW + w]
             e.npq -= 1
         else:
-            ws[at + 5] = Float32(k)
-            ws[at + 7] = Float32(e.seq)
+            ws[unsafe_offset=at + 5] = Float32(k)
+            ws[unsafe_offset=at + 7] = Float32(e.seq)
             e.seq += 1
     return PK_OK  # not reached: the loop returns
 
@@ -658,11 +658,11 @@ def _reset[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr):
     comptime if METHOD == PK_METHOD_MODAL or METHOD == PK_METHOD_MODAL_X:
         st.modal_reset()
         for i in range(e.n):
-            ws[e.r + i] = Float32(0)
+            ws[unsafe_offset=e.r + i] = Float32(0)
     else:
         for i in range(e.n):
-            ws[e.x + i] = Float32(0)
-            ws[e.r + i] = Float32(0)
+            ws[unsafe_offset=e.x + i] = Float32(0)
+            ws[unsafe_offset=e.r + i] = Float32(0)
     e.ns = 0
     e.npq = 0
 
@@ -677,7 +677,7 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     the closed-form ones have their steady state in closed form.)"""
     var n = e.n
     for i in range(n):
-        ws[e.x + i] = Float32(0)
+        ws[unsafe_offset=e.x + i] = Float32(0)
     e.ns = 0
     e.ss_mode = True
     e.ss_end = ii
@@ -687,7 +687,7 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     # and the iteration stopped after ONE interval: test_pmx_numerics steady_state_closed_form_and_iterated)
     for _ in range(opt.max_ss_iter):  # driver-loop: over the steady-state intervals of one subject
         for i in range(n):
-            ws[e.v0 + i] = ws[e.x + i]
+            ws[unsafe_offset=e.v0 + i] = ws[unsafe_offset=e.x + i]
         e.t_cur = Float32(0)
         _drop_streams_ended(e, ws, Float32(0))
         var status = _start_dose[METHOD, St](e, st, ws, dmod, db, Float32(0), amt, rate, c)
@@ -703,11 +703,11 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             e.ss_mode = False
             return status
         for s in range(e.ns):
-            ws[e.st + s * _SW + 1] = pk_s(ws[e.st + s * _SW + 1], ii)
+            ws[unsafe_offset=e.st + s * _SW + 1] = pk_s(ws[unsafe_offset=e.st + s * _SW + 1], ii)
         converged = True
         for i in range(n):
-            var tol = pk_fma(opt.ss_rtol, pk_abs(ws[e.x + i]), opt.ss_atol)
-            if not (pk_abs(pk_s(ws[e.x + i], ws[e.v0 + i])) <= tol):
+            var tol = pk_fma(opt.ss_rtol, pk_abs(ws[unsafe_offset=e.x + i]), opt.ss_atol)
+            if not (pk_abs(pk_s(ws[unsafe_offset=e.x + i], ws[unsafe_offset=e.v0 + i])) <= tol):
                 converged = False
         if converged:
             break
@@ -732,20 +732,20 @@ def _ss_steady_linear(mut e: PkEng, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, u: 
     var tiny = pk_m(pk_m(Float32(n + 2), Float32(1.1920928955078125e-07)), norm)
     var singular = info != Int32(0)
     for j in range(n):
-        if not (pk_abs(ws[e.prop + j + j * n]) > tiny):
+        if not (pk_abs(ws[unsafe_offset=e.prop + j + j * n]) > tiny):
             singular = True
     if singular:
         return PK_ERR_SINGULAR
     for i in range(n):
-        ws[e.x + i] = Float32(0)
-    ws[e.x + c] = -u
+        ws[unsafe_offset=e.x + i] = Float32(0)
+    ws[unsafe_offset=e.x + c] = -u
     lu_solve_columns(ws, e.prop, ws, e.x, n, piv, e.ode.piv, 1)
     for i in range(n):
-        if not pk_finite(ws[e.x + i]):
+        if not pk_finite(ws[unsafe_offset=e.x + i]):
             return PK_ERR_NONFINITE
     var scale = pk_q(Float32(1.0), norm)
     for w in range(nn):
-        ws[e.mat + w] = pk_m(scale, prm[pb + w])
+        ws[unsafe_offset=e.mat + w] = pk_m(scale, prm[unsafe_offset=pb + w])
     var status = pk_expm(ws, e.prop, piv, e.ode.piv, n, ws, e.mat, ws, e.mat)
     if status != PK_EXPM_OK:
         return PK_ERR_SINGULAR if status == PK_EXPM_SINGULAR else PK_ERR_NONFINITE
@@ -774,7 +774,7 @@ def _ss_steady_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     the state and no stream runs."""
     var n = e.n
     for i in range(n):
-        ws[e.x + i] = Float32(0)
+        ws[unsafe_offset=e.x + i] = Float32(0)
     e.ns = 0
     var status = _push_stream(e, ws, u, pk_inf(), c)
     _rates(e, ws)
@@ -789,7 +789,7 @@ def _ss_steady_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         if status != PK_OK:
             break
         for i in range(n):
-            ws[e.v0 + i] = ws[e.x + i]
+            ws[unsafe_offset=e.v0 + i] = ws[unsafe_offset=e.x + i]
         e.t_cur = Float32(0)
         e.ss_end = span
         _restart[METHOD, RFS, RIS](e, ws, prm, pb, spec, rf, ri)
@@ -798,8 +798,8 @@ def _ss_steady_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             break
         converged = True
         for i in range(n):
-            var tol = pk_fma(opt.ss_rtol, pk_abs(ws[e.x + i]), opt.ss_atol)
-            if not (pk_abs(pk_s(ws[e.x + i], ws[e.v0 + i])) <= tol):
+            var tol = pk_fma(opt.ss_rtol, pk_abs(ws[unsafe_offset=e.x + i]), opt.ss_atol)
+            if not (pk_abs(pk_s(ws[unsafe_offset=e.x + i], ws[unsafe_offset=e.v0 + i])) <= tol):
                 converged = False
         if converged:
             break
@@ -824,11 +824,11 @@ def _ss_steady[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         st.modal_ss_const(c, su, _rate_kind(rate))
         return PK_OK
     else:
-        var u = pk_m(dmod[db + c], su)
+        var u = pk_m(dmod[unsafe_offset=db + c], su)
         comptime if METHOD == PK_METHOD_ANALYTIC3:
             for i in range(n):
-                ws[e.v1 + i] = Float32(0)
-            ws[e.v1 + c] = u
+                ws[unsafe_offset=e.v1 + i] = Float32(0)
+            ws[unsafe_offset=e.v1 + c] = u
             pk3_ss_const(opt.route, ws, e.prop, ws, e.v1, ws, e.x, ws, e.v0)
             return PK_OK
         else:
@@ -847,16 +847,16 @@ def _ss_superpose[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: F
         st.modal_add_saved()
     else:
         for i in range(e.n):
-            ws[e.x + i] = pk_a(ws[e.xs + i], ws[e.x + i])
+            ws[unsafe_offset=e.x + i] = pk_a(ws[unsafe_offset=e.xs + i], ws[unsafe_offset=e.x + i])
     for s in range(e.nsv):
         var at = e.sv + s * _SW
-        var status = _push_stream(e, ws, ws[at], ws[at + 1], Int(ws[at + 2]))
+        var status = _push_stream(e, ws, ws[unsafe_offset=at], ws[unsafe_offset=at + 1], Int(ws[unsafe_offset=at + 2]))
         if status != PK_OK:
             return status
         comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
             var side = _sx[METHOD](e)
             for w in range(_XW):
-                ws[side + (e.ns - 1) * _XW + w] = ws[side + (PK_STREAMS_MAX + s) * _XW + w]
+                ws[unsafe_offset=side + (e.ns - 1) * _XW + w] = ws[unsafe_offset=side + (PK_STREAMS_MAX + s) * _XW + w]
     return PK_OK
 
 
@@ -871,13 +871,13 @@ def _ss_begin[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr,
             st.modal_save()
         else:
             for i in range(e.n):
-                ws[e.xs + i] = ws[e.x + i]
+                ws[unsafe_offset=e.xs + i] = ws[unsafe_offset=e.x + i]
         comptime if METHOD == PK_METHOD_MODAL_X or METHOD == PK_METHOD_ANALYTIC3:
             var side = _sx[METHOD](e)
             for w in range(e.ns * _XW):
-                ws[side + PK_STREAMS_MAX * _XW + w] = ws[side + w]
+                ws[unsafe_offset=side + PK_STREAMS_MAX * _XW + w] = ws[unsafe_offset=side + w]
         for w in range(e.ns * _SW):
-            ws[e.sv + w] = ws[e.st + w]
+            ws[unsafe_offset=e.sv + w] = ws[unsafe_offset=e.st + w]
         e.nsv = e.ns
         e.ns = 0
 
@@ -887,7 +887,7 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     ri: IPtr, opt: PkOptions, t: Float32, amt: Float32, rate: Float32, ii: Float32, c: Int, ss: Int, addl: Int
 ) -> Int:
     var n = e.n
-    var alag = dmod[db + n + c]
+    var alag = dmod[unsafe_offset=db + n + c]
     if ss == 2 and alag > Float32(0):
         return PK_ERR_SS2_LAG
     comptime if METHOD != PK_METHOD_MODAL:
@@ -898,7 +898,7 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
                 return PK_ERR_RECORD
             var su = rate
             if rate == Float32(-1.0):
-                su = dmod[db + 2 * n + c]
+                su = dmod[unsafe_offset=db + 2 * n + c]
             if not (su > Float32(0)):
                 return PK_ERR_RATE
             _ss_begin[METHOD, St](e, st, ws, ss)
@@ -930,14 +930,14 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
                     return PK_ERR_QUEUE
         comptime if METHOD == PK_METHOD_MODAL:
             # as before lane w802: the bioavailable bolus by the dose modifiers' F, or the rate
-            st.modal_ss(c, pk_m(dmod[db + c], amt) if bolus else rr, ii, dd, bolus, PK_RATE_GIVEN)
+            st.modal_ss(c, pk_m(dmod[unsafe_offset=db + c], amt) if bolus else rr, ii, dd, bolus, PK_RATE_GIVEN)
         elif METHOD == PK_METHOD_MODAL_X:
             # a bolus as the record's amount (the state applies its bioavailability); an infusion with its kind
             st.modal_ss(c, amt if bolus else rr, ii, dd, bolus, _rate_kind(rate))
         else:
             for i in range(n):
-                ws[e.v1 + i] = Float32(0)
-            ws[e.v1 + c] = pk_m(dmod[db + c], amt) if bolus else rr
+                ws[unsafe_offset=e.v1 + i] = Float32(0)
+            ws[unsafe_offset=e.v1 + c] = pk_m(dmod[unsafe_offset=db + c], amt) if bolus else rr
             pk3_ss_state(opt.route, ws, e.prop, ws, e.v1, ii, dd, bolus, ws, e.x, ws, e.v0)
         e.ns = 0
         if not bolus:
@@ -964,7 +964,7 @@ def _ss_dose[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         if status != PK_OK:
             return status
     for s in range(e.ns):
-        ws[e.st + s * _SW + 1] = pk_a(ws[e.st + s * _SW + 1], t0)
+        ws[unsafe_offset=e.st + s * _SW + 1] = pk_a(ws[unsafe_offset=e.st + s * _SW + 1], t0)
     if ss == 2:
         status = _ss_superpose[METHOD, St](e, st, ws)
         if status != PK_OK:
@@ -997,10 +997,10 @@ struct PkRec(ImplicitlyCopyable, Movable):
 def pk_record_read[RFS: Int, RIS: Int](rf: FPtr, ri: IPtr, rec: Int) -> PkRec:
     """Row rec's words at the caller's strides (the first four words of each row are TIME, AMT, RATE, II and EVID,
     CMT, SS, ADDL)."""
-    var evid = Int(ri[rec * RIS])
-    var cmt = Int(ri[rec * RIS + 1])
-    return PkRec(rf[rec * RFS], rf[rec * RFS + 1], rf[rec * RFS + 2], rf[rec * RFS + 3], evid, cmt,
-                 Int(ri[rec * RIS + 2]), Int(ri[rec * RIS + 3]), cmt - 1 if cmt > 0 else 0, evid == 0 or evid == 2,
+    var evid = Int(ri[unsafe_offset=rec * RIS])
+    var cmt = Int(ri[unsafe_offset=rec * RIS + 1])
+    return PkRec(rf[unsafe_offset=rec * RFS], rf[unsafe_offset=rec * RFS + 1], rf[unsafe_offset=rec * RFS + 2], rf[unsafe_offset=rec * RFS + 3], evid, cmt,
+                 Int(ri[unsafe_offset=rec * RIS + 2]), Int(ri[unsafe_offset=rec * RIS + 3]), cmt - 1 if cmt > 0 else 0, evid == 0 or evid == 2,
                  evid == 1 or evid == 4)
 
 
@@ -1009,8 +1009,8 @@ def pk_engine_begin[METHOD: Int, RFS: Int](opt: PkOptions, wb: Int, pivb: Int, r
     var e = _layout[METHOD](opt, wb, pivb)
     e.r_end = r1
     e.next_stop = r0
-    e.t_cur = rf[r0 * RFS]
-    e.t_last = rf[(r1 - 1) * RFS]
+    e.t_cur = rf[unsafe_offset=r0 * RFS]
+    e.t_last = rf[unsafe_offset=(r1 - 1) * RFS]
     return e^
 
 
@@ -1038,7 +1038,7 @@ def pk_record_before[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int, VALIDATE
         e.next_stop = rec + 1
     if opt.dense:
         while e.next_stop < r1:  # driver-loop: the stopping-row cursor, forward only over one subject's rows
-            var ev = Int(ri[e.next_stop * RIS])
+            var ev = Int(ri[unsafe_offset=e.next_stop * RIS])
             if ev != 0 and ev != 2:
                 break
             e.next_stop += 1
@@ -1073,7 +1073,7 @@ def pk_record_after[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
             status = _ss_dose[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, d.t, d.amt,
                                                     d.rate, d.ii, c, d.ss, d.addl)
         else:
-            var alag = dmod[db + n + c]
+            var alag = dmod[unsafe_offset=db + n + c]
             var k0 = 1
             if alag > Float32(0):
                 k0 = 0
@@ -1094,14 +1094,14 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
     """Simulate one subject's rows [r0, r1): the state at every row into dst[row * n ..], the statistics row into
     stat[sb .. sb + PK_STAT_WORDS)."""
     var n = opt.n
-    stat[sb + 1] = Int32(-1)
+    stat[unsafe_offset=sb + 1] = Int32(-1)
     if r1 <= r0:
-        stat[sb] = Int32(PK_OK)
+        stat[unsafe_offset=sb] = Int32(PK_OK)
         # the counters too (lane w70a-nan, 2026-12-14): the device column's stat buffer is a fresh uninitialised
         # device buffer and the host column's the caller's zero fill, so a word left unwritten here differed between
         # the columns (pharmadev be_suite, GPU job nvc1-0001, the same class)
         for w in range(2, PK_STAT_WORDS):  # small-loop(over the statistics row's counters)
-            stat[sb + w] = Int32(0)
+            stat[unsafe_offset=sb + w] = Int32(0)
         return
     var e = pk_engine_begin[METHOD, PK_REC_F](opt, wb, pivb, rf, r0, r1)
     var nm = PkNoModal()
@@ -1116,15 +1116,15 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
         e.ode.jac_const = pk_jac_constant(spec)
     for i in range(n):
         # F >= 0, ALAG >= 0, finite initial amounts and dose modifiers (R and D are checked where a row uses them)
-        if (not pk_finite(x0[xb + i]) or not (dmod[db + i] >= Float32(0)) or not pk_finite(dmod[db + i])
-                or not (dmod[db + n + i] >= Float32(0)) or not pk_finite(dmod[db + n + i])):
+        if (not pk_finite(x0[unsafe_offset=xb + i]) or not (dmod[unsafe_offset=db + i] >= Float32(0)) or not pk_finite(dmod[unsafe_offset=db + i])
+                or not (dmod[unsafe_offset=db + n + i] >= Float32(0)) or not pk_finite(dmod[unsafe_offset=db + n + i])):
             if status == PK_OK:
                 status = PK_ERR_PARAMS
                 fail = r0
     if status == PK_OK:
         for i in range(n):
-            ws[e.x + i] = x0[xb + i]
-            ws[e.r + i] = Float32(0)
+            ws[unsafe_offset=e.x + i] = x0[unsafe_offset=xb + i]
+            ws[unsafe_offset=e.r + i] = Float32(0)
         e.next_stop = r0 + 1
         _restart[METHOD, PK_REC_F, PK_REC_I](e, ws, prm, pb, spec, rf, ri)
     var t_prev = e.t_cur
@@ -1139,9 +1139,9 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
         if status != PK_OK:
             fail = rec
         rec += 1
-    stat[sb] = Int32(status)
-    stat[sb + 1] = Int32(fail)
-    stat[sb + 2] = Int32(e.ode.nfev)
-    stat[sb + 3] = Int32(e.ode.njev)
-    stat[sb + 4] = Int32(e.ode.nlu)
-    stat[sb + 5] = Int32(e.ode.nsteps)
+    stat[unsafe_offset=sb] = Int32(status)
+    stat[unsafe_offset=sb + 1] = Int32(fail)
+    stat[unsafe_offset=sb + 2] = Int32(e.ode.nfev)
+    stat[unsafe_offset=sb + 3] = Int32(e.ode.njev)
+    stat[unsafe_offset=sb + 4] = Int32(e.ode.nlu)
+    stat[unsafe_offset=sb + 5] = Int32(e.ode.nsteps)

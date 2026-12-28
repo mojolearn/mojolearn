@@ -90,8 +90,8 @@ def _by_row(n: Int, rows: List[Int32], cols: List[Int32], vals: List[Float64]) r
 
     def take(k: Int) {imm order, imm cols, imm vals, imm pt, imm pw}:
         var e = Int(order[k])
-        pt[k] = cols[e]
-        pw[k] = vals[e]
+        pt[unsafe_offset=k] = cols[e]
+        pw[unsafe_offset=k] = vals[e]
 
     host_items(take, count, 2 * count)
     return got^
@@ -322,8 +322,8 @@ struct _Laid(Movable):
         var weights = self.at.weights
 
         def one(e: Int) {imm g, imm pi, imm pb, imm to, imm weights}:
-            pi[to + e] = g.to[e]
-            pb[weights + e] = dw(g.weights[e])
+            pi[unsafe_offset=to + e] = g.to[e]
+            pb[unsafe_offset=weights + e] = dw(g.weights[e])
 
         host_items(one, len(g.to), 2 * len(g.to))
 
@@ -581,7 +581,7 @@ def _dense_laid(
     var pb = laid.big.unsafe_ptr()
 
     def one(k: Int) {imm v, imm pb, imm table}:
-        pb[table + k] = dw(v[k])
+        pb[unsafe_offset=table + k] = dw(v[k])
 
     host_items(one, n * n, n * n)
     _ = len(laid.big)  # written through its address above
@@ -814,7 +814,7 @@ def distances_along_lent(g: Arcs, pred: Int, directed: Bool, null_value: Float64
             var pw = words.unsafe_ptr()
 
             def one(k: Int) {imm g, imm pw}:
-                pw[k] = dw(g.weights[k])
+                pw[unsafe_offset=k] = dw(g.weights[k])
 
             host_items(one, m, m)
             var weights = e.big.create_sub_buffer[DType.uint64](at.weights, m)

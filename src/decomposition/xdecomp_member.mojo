@@ -1108,9 +1108,9 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
             + "the previous state)")
     else:
         var w = _F64P(unsafe_from_address=call[].params)
-        requested = -1 if w[0] < 0.0 else Int(w[0])
-        seen = Int(w[1])
-        previous_state = Int(w[2])
+        requested = -1 if w[unsafe_offset=0] < 0.0 else Int(w[unsafe_offset=0])
+        seen = Int(w[unsafe_offset=1])
+        previous_state = Int(w[unsafe_offset=2])
     var held = _rows(call, estimator)  # (lane w928: a pool id too, a lent batch's or a fold's: `ipca_partial_step` x_dev)
     try:
         var rows = held.n
@@ -1211,7 +1211,7 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     # wave 4i: whiten from a caller's `call.params` (the kind's four words), as the public door read it per call
-    var whiten = _kit_words(slot, call)[2] != 0.0
+    var whiten = _kit_words(slot, call)[unsafe_offset=2] != 0.0
     var resident = (call[].route.flags & XDECOMP_ROUTE_RESIDENT) != 0
     var ids = IPCAStateIds()
     if resident:
@@ -1252,7 +1252,7 @@ def _derived_ipca(slot: _Slot, call: _Call) raises:
     if call[].dst.rows != d or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds n_features_in_ values per row")
     # whiten as the transform reads it (the caller's current words, else the state's NEW word 2)
-    var whiten = _kit_words(slot, call)[2] != 0.0
+    var whiten = _kit_words(slot, call)[unsafe_offset=2] != 0.0
     var scalars: List[Float64] = [slot[].scalars[3], Float64(1.0) if whiten else Float64(0.0), 0.0]
     var request = TSVDFitRequest(0, _address(slot, 0), _address(slot, 4), _address(slot, 2), call[].dst.data, 0, d,
         slot[].count, op, 0, False, Int(scalars.unsafe_ptr()), False, TSVD_PCA_FACTOR, PCAFoldStore())
@@ -1270,9 +1270,9 @@ def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool, history: I
     # The door's `_regs` (scaled by this call's rows) and `NmfArgs`, from the 13 NMF words (the state's NEW
     # words, or a TRANSFORM's `call.params`: no copy either way). `history`: a fit's FitHistory address (lane
     # w530-t11b), 0 for a transform.
-    var regs = nmf_regularization(rows, features, words[7], words[8], words[9])
-    return NmfArgs(words[4], update_h, Int(words[5]), words[6], regs.l1w, regs.l1h,
-        regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]), history)
+    var regs = nmf_regularization(rows, features, words[unsafe_offset=7], words[unsafe_offset=8], words[unsafe_offset=9])
+    return NmfArgs(words[unsafe_offset=4], update_h, Int(words[unsafe_offset=5]), words[unsafe_offset=6], regs.l1w, regs.l1h,
+        regs.l2w, regs.l2h, words[unsafe_offset=10] != 0.0, Int(words[unsafe_offset=11]), history)
 
 
 #: NMF fit keywords (lane P3-M-XDEC): the option-word layout core/schema/xdecomp.json gives the fit / fit_transform
@@ -1295,12 +1295,12 @@ def _nmf_custom(call: _Call, estimator: String, mut w: MemberMatrix, mut h: Memb
     its admission's words for None (`_NMF_CUSTOM_MISSING`)."""
     var count = call[].param_count
     var o = _F64P(unsafe_from_address=call[].params)
-    if count < _NMF_OPTION_HEAD or o[_NMF_OPTION_W] == 0.0 or o[_NMF_OPTION_H] == 0.0:
+    if count < _NMF_OPTION_HEAD or o[unsafe_offset=_NMF_OPTION_W] == 0.0 or o[unsafe_offset=_NMF_OPTION_H] == 0.0:
         raise Error(_NMF_CUSTOM_MISSING)
-    var w_rows = Int(o[_NMF_OPTION_W + 1])
-    var w_cols = Int(o[_NMF_OPTION_W + 2])
-    var h_rows = Int(o[_NMF_OPTION_H + 1])
-    var h_cols = Int(o[_NMF_OPTION_H + 2])
+    var w_rows = Int(o[unsafe_offset=_NMF_OPTION_W + 1])
+    var w_cols = Int(o[unsafe_offset=_NMF_OPTION_W + 2])
+    var h_rows = Int(o[unsafe_offset=_NMF_OPTION_H + 1])
+    var h_cols = Int(o[unsafe_offset=_NMF_OPTION_H + 2])
     var w_at = _NMF_OPTION_HEAD
     var h_at = w_at + member_words_f32_slots(w_rows * w_cols)
     if h_at + member_words_f32_slots(h_rows * h_cols) > count:
@@ -1512,7 +1512,7 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var words = _F64P(unsafe_from_address=words_at)
     var test = (call[].flags & MEMBER_X_FINITE) == 0
     var request = NMFFitRequest(held.x, scratch, _address(slot, 0), call[].dst.data, scratch, rows, d, nc,
-        NMF_TRANSFORM, Int(words[3]), _nmf_args(words, rows, d, False), test)
+        NMF_TRANSFORM, Int(words[unsafe_offset=3]), _nmf_args(words, rows, d, False), test)
     var result = driver.fit(request)
     # lane w849: the iterations this solve ran, answered in the call and never kept in the state (a query writes no
     # state): decomposition/forms_entry.mojo `_nmf_fixed_h` returns them
@@ -1533,10 +1533,10 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
 def _nmf_batch_args(words: _F64P, batch: Int, rho: Float64) -> NmfBatchArgs:
     """The solver's options from the nineteen NEW words; `batch` the rows of a mini-batch, `rho` the accumulators'
     weight."""
-    var max_iter = Int(words[5])
-    var solve = Int(words[18])
-    return NmfBatchArgs(words[4], words[6], words[7], words[8], words[9], rho, max_iter, batch, Int(words[14]),
-                        words[16] != 0.0, Int(words[17]), solve if solve > 0 else max_iter)
+    var max_iter = Int(words[unsafe_offset=5])
+    var solve = Int(words[unsafe_offset=18])
+    return NmfBatchArgs(words[unsafe_offset=4], words[unsafe_offset=6], words[unsafe_offset=7], words[unsafe_offset=8], words[unsafe_offset=9], rho, max_iter, batch, Int(words[unsafe_offset=14]),
+                        words[unsafe_offset=16] != 0.0, Int(words[unsafe_offset=17]), solve if solve > 0 else max_iter)
 
 
 def _fit_nmf_batch(slot: _Slot, call: _Call, partial: Bool) raises:
@@ -1555,7 +1555,7 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
     the state as it was."""
     var estimator = _name(slot)
     var words = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    if call[].weights.rows > 0 and Int(words[2]) != NMF_INIT_GIVEN:
+    if call[].weights.rows > 0 and Int(words[unsafe_offset=2]) != NMF_INIT_GIVEN:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and (partial or call[].fit_output != MEMBER_OP_TRANSFORM):
         member_unsupported(estimator, call[].fit_output)
@@ -1573,7 +1573,7 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
         start = _nmf_start(slot, call, estimator, n, d)
         if partial:
             what = NMF_BATCH_FIRST
-        rho = nmf_batch_rho(words[15], min(Int(words[13]), n), n)
+        rho = nmf_batch_rho(words[unsafe_offset=15], min(Int(words[unsafe_offset=13]), n), n)
     var nc = start.components
     var w_output = 0
     var hold = _holds_fit_output(call)
@@ -1597,11 +1597,11 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
     var h_output = Int(stores[0].unsafe_ptr())
     var h_initial = h_output if goes_on else max(start.h, 0)
     # a partial_fit is one mini-batch, the whole of its X
-    var batch = n if partial else min(Int(words[13]), n)
+    var batch = n if partial else min(Int(words[unsafe_offset=13]), n)
     var test = (call[].flags & MEMBER_X_FINITE) == 0
     var result = NMFNativeDriver(call[].route.entry.call).batch(NMFBatchRequest(held.x, max(start.w, 0), h_initial,
         w_output, h_output, Int(stores[1].unsafe_ptr()), Int(stores[2].unsafe_ptr()), n, d, nc, start.init, what,
-        Int(words[11]), test, _nmf_batch_args(words, batch, rho)))
+        Int(words[unsafe_offset=11]), test, _nmf_batch_args(words, batch, rho)))
     if test:
         admitted_finite_refuse(result.finite, estimator)
     var passes = -1.0  # n_iter_ and reconstruction_err_ are a fit's: absent before one, kept by a partial_fit after one
@@ -1798,7 +1798,7 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
         # word 4, the fit's loop nanoseconds (wave 4c), is 0 when not given
         slot[].scalars = List[Float64](length=_NMF_SCALARS + 1, fill=0.0)
         for index in range(given):  # driver-loop: four or five fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block == XDECOMP_BLOCK_COMPONENTS:
         slot[].blocks[0] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2013,7 +2013,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         # word 5, the fit's loop nanoseconds, is 0 when not given
         slot[].scalars = List[Float64](length=_ICA_SCALARS + 1, fill=0.0)
         for index in range(given):  # driver-loop: five or six fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 4:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -2220,7 +2220,7 @@ def _import_fa(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for index in range(count):  # driver-loop: the fitted scalars and log-likelihoods
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 2:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -2344,11 +2344,11 @@ def _encode(slot: _Slot, m: Int, kc: Int) raises -> EncodeWords:
 def _encode_at(words: _F64P, m: Int, kc: Int) raises -> EncodeWords:
     """`_encode` over the coding words at `words` (the state's NEW words or a
     query's `call.params`, lane typed-core-L5 wave 4g)."""
-    var index = Int(words[1])
+    var index = Int(words[unsafe_offset=1])
     var count = 0
     if index == 2 or index == 3:
-        count = dl_encode_budget(_count_given(words[2]), Int(words[2]) if _count_given(words[2]) else 0, m, kc)
-    return EncodeWords(index, count, words[3], Int(words[4]), Int(words[5]), words[6] != 0.0, words[7] != 0.0)
+        count = dl_encode_budget(_count_given(words[unsafe_offset=2]), Int(words[unsafe_offset=2]) if _count_given(words[unsafe_offset=2]) else 0, m, kc)
+    return EncodeWords(index, count, words[unsafe_offset=3], Int(words[unsafe_offset=4]), Int(words[unsafe_offset=5]), words[unsafe_offset=6] != 0.0, words[unsafe_offset=7] != 0.0)
 
 
 def _kit_words(slot: _Slot, call: _Call) raises -> _F64P:
@@ -2398,8 +2398,8 @@ def _inline_start_slots(source: MutPointer[Float64, MutUntrackedOrigin], first: 
     var slots = 0
     for h in range(heads):  # driver-loop: over the class's start headers (one or two)
         var at = first + 3 * h
-        if source[at] == 1.0:
-            slots += member_words_f32_slots(Int(source[at + 1]) * Int(source[at + 2]))
+        if source[unsafe_offset=at] == 1.0:
+            slots += member_words_f32_slots(Int(source[unsafe_offset=at + 1]) * Int(source[unsafe_offset=at + 2]))
     return slots
 
 
@@ -2704,14 +2704,14 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
                 if inverse:
                     out = dl_spca_inverse(kit, x, mean, comps)
                 else:
-                    var ridge = Float32(settings[7] if kind == XDECOMP_KIND_SPCA else settings[10])
+                    var ridge = Float32(settings[unsafe_offset=7] if kind == XDECOMP_KIND_SPCA else settings[unsafe_offset=10])
                     var gram = _kit_gram(slot, kit, True)
                     out = dl_spca_project(kit, x, mean, comps, ridge, gram)
                     _kit_keep_gram(slot, call, kit, gram)
         else:
             var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
             if inverse:
-                out = dl_inverse_run(kit, x, comps, settings[7] != 0.0)
+                out = dl_inverse_run(kit, x, comps, settings[unsafe_offset=7] != 0.0)
             else:
                 var words = _encode_at(settings, call[].x.cols, slot[].count)
                 var gram = _kit_gram(slot, kit, dl_needs_gram(words))
@@ -2742,7 +2742,7 @@ def _query_coder(slot: _Slot, call: _Call, mut kit: DKit, x: Int, settings: _F64
         if d < 0:
             d = kit.borrow(at, slot[].count, slot[].features)
     if inverse:
-        return dl_inverse_run(kit, x, d, settings[7] != 0.0)
+        return dl_inverse_run(kit, x, d, settings[unsafe_offset=7] != 0.0)
     var words = _encode_at(settings, call[].x.cols, kit.nrows(d))
     if lent:
         var no_gram = Gram(-1)  # a place: dl_encode_run takes its Gram `mut` (two Ints, as before)
@@ -2801,7 +2801,7 @@ def _import_kit(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for index in range(count):  # driver-loop: the fitted scalars and errors
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + parts:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -2850,7 +2850,7 @@ def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, featu
     """transform: the atoms (n_components, n_features when None; the
     dictionary's rows for SparseCoder), twice that with split_sign;
     inverse_transform: n_features."""
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if asked == MEMBER_OP_INVERSE_TRANSFORM:
         return features
     if asked != MEMBER_OP_TRANSFORM:
@@ -2858,14 +2858,14 @@ def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, featu
     if _is_spca(kind):
         if fitted >= 0:
             return fitted
-        return Int(words[1]) if words[1] >= 0.0 else features
+        return Int(words[unsafe_offset=1]) if words[unsafe_offset=1] >= 0.0 else features
     var atoms = fitted
     if atoms < 0:
         if kind == XDECOMP_KIND_CODER:
-            atoms = Int(words[9])
+            atoms = Int(words[unsafe_offset=9])
         else:
-            atoms = Int(words[8]) if words[8] >= 0.0 else features
-    return 2 * atoms if words[7] != 0.0 else atoms
+            atoms = Int(words[unsafe_offset=8]) if words[unsafe_offset=8] >= 0.0 else features
+    return 2 * atoms if words[unsafe_offset=7] != 0.0 else atoms
 
 
 # ---------------------------------------------------------------- BernoulliRBM (lane w743; x_decomp/rbm_run.mojo)
@@ -2886,9 +2886,9 @@ def _fit_rbm(slot: _Slot, call: _Call, partial: Bool) raises:
     if goes_on:
         _rbm_width(slot, call[].x.cols, estimator)
     var words = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var k = slot[].count if goes_on else Int(words[1])
-    var batch = Int(slot[].scalars[3]) if goes_on else Int(words[3])
-    var seed = Int(words[5])
+    var k = slot[].count if goes_on else Int(words[unsafe_offset=1])
+    var batch = Int(slot[].scalars[3]) if goes_on else Int(words[unsafe_offset=3])
+    var seed = Int(words[unsafe_offset=5])
     var held = _rows(call, estimator)
     var d = held.d
     var kit = _kit(call)
@@ -2901,7 +2901,7 @@ def _fit_rbm(slot: _Slot, call: _Call, partial: Bool) raises:
                              Int(slot[].scalars[2]))
         else:
             model = rbm_start(kit, k, d, batch, seed)
-        model = rbm_train(kit, x, model, 1 if partial else Int(words[4]), partial, words[2], seed)
+        model = rbm_train(kit, x, model, 1 if partial else Int(words[unsafe_offset=4]), partial, words[unsafe_offset=2], seed)
         if outputs:
             _kit_out(call, kit, rbm_hidden(kit, x, model.weights, model.hidden), estimator)
         var weights = _kit_take(kit, model.weights)
@@ -3011,7 +3011,7 @@ def _import_rbm(slot: _Slot, call: _Call) raises:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
             raise Error("member ABI: the " + estimator + " scalars block is four host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
-        slot[].scalars = [source[0], source[1], source[2], source[3]]
+        slot[].scalars = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2], source[unsafe_offset=3]]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _RBM_BLOCKS:
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -3147,7 +3147,7 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     var offset = slot[].scalars[2]
     if call[].param_count == 1 and call[].params:
         # THE CALL'S OFFSET: the public door read offset_ now, where the old door read it
-        offset = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0]
+        offset = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0]
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
@@ -3231,7 +3231,7 @@ def _mcd_option(call: _Call, k: Int, default: Float64) -> Float64:
     method's default (covariance/covariance_member.mojo `_option`'s rule)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
         return default
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[k]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _derived_mcd(slot: _Slot, call: _Call) raises:
@@ -3296,7 +3296,7 @@ def _import_mcd(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=3, fill=0.0)
         for index in range(3):  # driver-loop: three fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif k >= 0 and k <= _MCD_BLOCKS:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -3358,18 +3358,18 @@ def _lda_request_words(w: MutPointer[Float64, MutUntrackedOrigin], op: Int, comp
     """The LDARequest of `op` with the iteration and tolerance words read from `w` (the state's NEW words, or THE
     CALL'S WORDS: the same positions [6] .. [14]). `history`: a fit's FitHistory address (lane w530-t11b), else 0."""
     return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
-                      nc, fresh, flag, Int(w[6]), online, batch, Int(w[7]),
-                      Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
-                      w[14], _pool_of(held), history)
+                      nc, fresh, flag, Int(w[unsafe_offset=6]), online, batch, Int(w[unsafe_offset=7]),
+                      Int(w[unsafe_offset=8]), Int(w[unsafe_offset=9]), refusal, draw, n_batch_iter, doc, topic, w[unsafe_offset=10], w[unsafe_offset=11], w[unsafe_offset=12], total,
+                      w[unsafe_offset=14], _pool_of(held), history)
 
 
 def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, comps_out: Int, exp_out: Int,
                  dst: Int, nc: Int, fresh: Bool, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int,
                  doc: Float64, topic: Float64, held: SeqRows, history: Int = 0) -> LDARequest:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var online = op == _LDA_FIT and w[4] != 0.0
+    var online = op == _LDA_FIT and w[unsafe_offset=4] != 0.0
     return _lda_request_words(w, op, comps_in, exp_in, comps_out, exp_out, dst, nc, fresh, op == _LDA_TRANSFORM,
-                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held,
+                              online, Int(w[unsafe_offset=5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held,
                               history)
 
 
@@ -3460,13 +3460,13 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         # them per call; the never-written slots as the door passed them (the components, exp_dirichlet).
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         request = _lda_request_words(w, op, _address(slot, 0), _address(slot, 1), spare, _address(slot, 1), dst, nc,
-                                     False, w[17] != 0.0, False, 1, w[13], LDA_REFUSAL_TRANSFORM, Int(w[15]),
-                                     Int(w[16]), w[2], w[3], held)
+                                     False, w[unsafe_offset=17] != 0.0, False, 1, w[unsafe_offset=13], LDA_REFUSAL_TRANSFORM, Int(w[unsafe_offset=15]),
+                                     Int(w[unsafe_offset=16]), w[unsafe_offset=2], w[unsafe_offset=3], held)
     elif call[].param_count == 1 and call[].params:
         # THE METHOD'S KEYWORD (lane P3-M-XDEC; the C library and the Mojo API): option word 0 is transform's and
         # fit_transform's `normalize`, or perplexity's `sub_sampling`, the flag the door's call words carry at [17];
         # every other word is the state's own, as below
-        var flag = _F64P(unsafe_from_address=call[].params)[0] != 0.0
+        var flag = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0
         var own = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
         request = _lda_request_words(own, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
                                      flag, False, 1, slot[].words[13], LDA_REFUSAL_TRANSFORM, Int(slot[].scalars[3]),
@@ -3511,7 +3511,7 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
     var held = _rows(call, estimator)
     try:
         var v = call[].x.cols
-        var nc = Int(w[1])
+        var nc = Int(w[unsafe_offset=1])
         var iterations = Float64(0.0)
         var bound = Float64(0.0)
         var prior_c = 0
@@ -3538,7 +3538,7 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
         var comps = Int(blocks[0].unsafe_ptr())
         var exp_dir = Int(blocks[1].unsafe_ptr())
         var request = _lda_request_words(w, _LDA_PARTIAL, comps if fresh else prior_c, comps if fresh else prior_e,
-                                         comps, exp_dir, comps, nc, fresh, False, False, own.batch, w[13],
+                                         comps, exp_dir, comps, nc, fresh, False, False, own.batch, w[unsafe_offset=13],
                                          LDA_REFUSAL_PARTIAL_FIT, own.draw, own.n_batch_iter, own.doc, own.topic,
                                          held)
         var answer = lda_call(call[].route.entry, request)
@@ -3586,8 +3586,8 @@ def _lda_own_partial(slot: _Slot, call: _Call) raises -> _LdaPartialWords:
             raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
                 + "n_components, batch_size, the first-batch word and the previous state)")
         var w = _F64P(unsafe_from_address=call[].params)
-        return _LdaPartialWords(call[].params, w[17] != 0.0, Int(w[18]), Int(w[5]), Int(w[15]), Int(w[16]), w[2],
-                                w[3])
+        return _LdaPartialWords(call[].params, w[unsafe_offset=17] != 0.0, Int(w[unsafe_offset=18]), Int(w[unsafe_offset=5]), Int(w[unsafe_offset=15]), Int(w[unsafe_offset=16]), w[unsafe_offset=2],
+                                w[unsafe_offset=3])
     var words_at = Int(slot[].words.unsafe_ptr())
     var batch = slot[].words[5]
     if batch < 1.0:
@@ -3637,7 +3637,7 @@ def _import_lda(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=8, fill=0.0)
         for index in range(8):  # driver-loop: eight fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_COMPONENTS + 1:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -3928,7 +3928,7 @@ def _import_rp(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_RP_SCALARS, fill=0.0)
         for index in range(_RP_SCALARS):  # driver-loop: four fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_RP_INVERSE:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -4336,7 +4336,7 @@ def _query_iso(slot: _Slot, call: _Call) raises:
     if call[].param_count != 0:
         if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not call[].params
                 or call[].param_count != XDECOMP_ISOMAP_PARAM_COUNT
-                + member_words_byte_slots(Int(_F64P(unsafe_from_address=call[].params)[11]))):
+                + member_words_byte_slots(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=11]))):
             raise Error("member ABI: an Isomap query takes the kind's words and its radius text")
         w = _F64P(unsafe_from_address=call[].params)
     var run = MRun()
@@ -4349,15 +4349,15 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.d = _mani_fitted(slot, call, run, _ISO_D)
         st.col = _mani_fitted(slot, call, run, _ISO_COL)
         st.allm = _mani_fitted(slot, call, run, _ISO_ALL)
-        if w[9] != 0.0:
-            st.radius = w[10]
-            st.radius_text = member_words_take_text(Int(w), XDECOMP_ISOMAP_PARAM_COUNT, Int(w[11]))
+        if w[unsafe_offset=9] != 0.0:
+            st.radius = w[unsafe_offset=10]
+            st.radius_text = member_words_take_text(Int(w), XDECOMP_ISOMAP_PARAM_COUNT, Int(w[unsafe_offset=11]))
         else:
-            st.knn = Int(w[4])
-        st.kind = Int(w[5])
-        st.pw = w[6]
+            st.knn = Int(w[unsafe_offset=4])
+        st.kind = Int(w[unsafe_offset=5])
+        st.pw = w[unsafe_offset=6]
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
-        var tree_word = Int(w[XDECOMP_ISOMAP_ALGORITHM_WORD])
+        var tree_word = Int(w[unsafe_offset=XDECOMP_ISOMAP_ALGORITHM_WORD])
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE and st.knn >= 0:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
             # fitted rows for this call (`_mani_tree_knn`; a fitted matrix's host words are read, it does not
@@ -4384,7 +4384,7 @@ def _query_iso_recon(slot: _Slot, call: _Call) raises:
     the RUN makes for the other side kept, as `mk_keep`); one Float64 to `call.dst.data`."""
     if call[].dst.data == 0:
         raise Error("member ABI: an Isomap reconstruction error is written to call.dst")
-    _F64P(unsafe_from_address=call[].dst.data)[0] = _iso_reconstruction_error(slot, call)
+    _F64P(unsafe_from_address=call[].dst.data)[unsafe_offset=0] = _iso_reconstruction_error(slot, call)
 
 
 #: Isomap's `reconstruction_error()` as a schema SCORE query (lane P3-M-XDEC; core/schema/xdecomp.json): the scalar
@@ -4529,9 +4529,9 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         # schema packs the array as matrix_words 0 into the fit's option words ([0] given, [1] rows, [2] cols, its
         # float32 values from word 3), read in place as the lent init is (no copy); None (given 0): NEW word [9]
         var o = _F64P(unsafe_from_address=call[].params)
-        if o[0] != 0.0:
-            var rows = Int(o[1])
-            var cols = Int(o[2])
+        if o[unsafe_offset=0] != 0.0:
+            var rows = Int(o[unsafe_offset=1])
+            var cols = Int(o[unsafe_offset=2])
             if 3 + member_words_f32_slots(rows * cols) > call[].param_count:
                 raise Error("member ABI: an MDS fit's option words hold the init array after its three header words")
             plan.init = MDS_INIT_ARRAY
@@ -4641,14 +4641,14 @@ def _query_lle(slot: _Slot, call: _Call) raises:
         var fit_x = _mani_fitted(slot, call, run, _LLE_FITX)
         var em = _mani_fitted(slot, call, run, _LLE_EM)
         var given_idx = -1
-        var tree_word = Int(settings[XDECOMP_LLE_ALGORITHM_WORD])
+        var tree_word = Int(settings[unsafe_offset=XDECOMP_LLE_ALGORITHM_WORD])
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
             # fitted rows for this call (`_mani_tree_knn`); one compare per call for 'auto' and 'brute'
             var given = _mani_tree_knn(run, estimator, tree_word, run.addr(fit_x), run.r(fit_x), slot[].features,
-                                       _mani_tree_rows(call, run, q), run.r(q), Int(settings[5]), False, 0, 2.0)
+                                       _mani_tree_rows(call, run, q), run.r(q), Int(settings[unsafe_offset=5]), False, 0, 2.0)
             given_idx = given[0]
-        var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7], given_idx)
+        var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[unsafe_offset=5]), settings[unsafe_offset=7], given_idx)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, fit_x, _LLE_FITX)
         _mani_keep(slot, call, run, em, _LLE_EM)
@@ -4735,7 +4735,7 @@ def _import_mani(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=wanted, fill=0.0)
         for index in range(wanted):  # driver-loop: the fitted scalars and shapes
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + count:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=max(size, 1), fill=0.0)
@@ -4843,10 +4843,10 @@ def _query_als(slot: _Slot, call: _Call) raises:
     if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 3:
         raise Error("member ABI: an AlternatingLeastSquares query's dst is the table of its two stores and capacity")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var similar = w[0] != 0.0
-    var index = Int(w[1])
-    var count = Int(w[2])
-    var filter_row = Int(w[4])
+    var similar = w[unsafe_offset=0] != 0.0
+    var index = Int(w[unsafe_offset=1])
+    var count = Int(w[unsafe_offset=2])
+    var filter_row = Int(w[unsafe_offset=4])
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     var users_n = slot[].count
     var items_n = Int(slot[].scalars[1])
@@ -4872,7 +4872,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
             # reads a negative N as none)
             var r = -1
             var skip_row = 0
-            if w[3] != 0.0:
+            if w[unsafe_offset=3] != 0.0:
                 _dense(call[].y, "user_items", estimator)
                 r = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
                 skip_row = als_recommend_skip_row(kit, r, items, index)
@@ -4899,18 +4899,18 @@ def _query_als(slot: _Slot, call: _Call) raises:
                     kit.allocations.append(handle)  # a concurrent first keep won: freed by this kit's close
         # PACK's one write per array (the door's `_topn_pack`), into the caller's stores
         var c = top.count
-        if c > table[2]:
+        if c > table[unsafe_offset=2]:
             raise Error("member ABI: the AlternatingLeastSquares result exceeds its stores' capacity")
         if c > 0:
             if top.ids >= 0:
-                decomp_f32_to_i32(kit.ptr(top.ids), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
+                decomp_f32_to_i32(kit.ptr(top.ids), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[unsafe_offset=0]),
                                   c)
-                kit.copy_out(top.values, table[1])
+                kit.copy_out(top.values, table[unsafe_offset=1])
             else:
-                unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
+                unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[unsafe_offset=0]),
                               src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(top.order)),
                               count=c)
-                unsafe_memcpy(dest=_F32P(unsafe_from_address=table[1]), src=kit.ptr(top.values), count=c)
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=table[unsafe_offset=1]), src=kit.ptr(top.values), count=c)
         call[].out_cols = c
     finally:
         kit.close()
@@ -5027,8 +5027,8 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: an AlternatingLeastSquares " + (String("similar_items") if similar else
             String("recommend")) + " takes its keywords' option words")
     var o = _F64P(unsafe_from_address=call[].params)
-    var index = Int(o[0])
-    var count = Int(o[1])
+    var index = Int(o[unsafe_offset=0])
+    var count = Int(o[unsafe_offset=1])
     var item_rows = Int(slot[].scalars[1])
     var id_rows = item_rows if similar else Int(slot[].scalars[0])
     var method = String("similar_items") if similar else String("recommend")
@@ -5039,18 +5039,18 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
             + "loaded for similar_items); load a fitted model with user_factors to recommend")
     # implicit's batch form: an ARRAY of ids (its form word 2) answers rows x N, one row per id; one id the 1-D
     # answer. The array's ids are the first tail (the keywords' order); each is checked as one id is.
-    var batch = o[_ALS_SIMILAR_FORM if similar else _ALS_OPTION_FORM] == _ALS_FORM_ARRAY
+    var batch = o[unsafe_offset=_ALS_SIMILAR_FORM if similar else _ALS_OPTION_FORM] == _ALS_FORM_ARRAY
     var tail = needed
     var batch_ids = List[Int]()
     if batch:
-        var ids_word = o[_ALS_SIMILAR_IDS if similar else _ALS_OPTION_IDS]
+        var ids_word = o[unsafe_offset=_ALS_SIMILAR_IDS if similar else _ALS_OPTION_IDS]
         var n_ids = member_tail_count(ids_word)
         if tail + member_tail_slots(ids_word) > call[].param_count:
             raise Error("member ABI: the " + id_name + " array's ids are missing after the option words")
         var at = _F64P(unsafe_from_address=member_tail_address(call[].params, ids_word, tail))
         batch_ids.reserve(n_ids)
         for k in range(n_ids):  # the caller's ids, once per query (admission, as one id's check)
-            var v = at[k]
+            var v = at[unsafe_offset=k]
             var id = Int(v) if v == v and v > -9.2e18 and v < 9.2e18 else -1
             if Float64(id) != v:
                 raise Error("TypeError: " + method + ": " + id_name + " entries must be integer ids, got "
@@ -5069,18 +5069,18 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     words[2] = Float64(count)
     var user_items = MemberMatrix()
     var lent_user_items = List[Float32]()
-    if not similar and o[_ALS_OPTION_USER_ITEMS] != 0.0:
+    if not similar and o[unsafe_offset=_ALS_OPTION_USER_ITEMS] != 0.0:
         # user_items given: its values are the next tail, read when `filter_already_liked_items` is truthy (the
         # door's `Bool(args[3]) and args[1] is not None`): the packed float32 matrix, read in place as the door's
         # admitted array is; a lent one converted once (core/member_lent.mojo `member_matrix_take_f32`)
-        var rows = Int(o[_ALS_OPTION_USER_ITEMS + 1])
-        var cols = Int(o[_ALS_OPTION_USER_ITEMS + 2])
-        var slots = member_matrix_slots(o[_ALS_OPTION_USER_ITEMS], rows * cols)
+        var rows = Int(o[unsafe_offset=_ALS_OPTION_USER_ITEMS + 1])
+        var cols = Int(o[unsafe_offset=_ALS_OPTION_USER_ITEMS + 2])
+        var slots = member_matrix_slots(o[unsafe_offset=_ALS_OPTION_USER_ITEMS], rows * cols)
         if tail + slots > call[].param_count:
             raise Error("member ABI: a recommend's option words hold user_items after their nine option words")
-        if o[2] != 0.0:
-            if o[_ALS_OPTION_USER_ITEMS] == MEMBER_LENT_GIVEN:
-                lent_user_items = member_matrix_take_f32(call[].params, o[_ALS_OPTION_USER_ITEMS], tail, rows * cols)
+        if o[unsafe_offset=2] != 0.0:
+            if o[unsafe_offset=_ALS_OPTION_USER_ITEMS] == MEMBER_LENT_GIVEN:
+                lent_user_items = member_matrix_take_f32(call[].params, o[unsafe_offset=_ALS_OPTION_USER_ITEMS], tail, rows * cols)
                 user_items = MemberMatrix(Int(lent_user_items.unsafe_ptr()), rows, cols)
             else:
                 user_items = MemberMatrix(call[].params + 8 * tail, rows, cols)
@@ -5088,7 +5088,7 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
         tail += slots
     # implicit's filter_items: the ids left out of the answer, as a skip row over the fitted items (x_decomp/
     # als_run.mojo `als_filter_row`); its address in query word 4 (0: none)
-    var filter_word = o[_ALS_SIMILAR_FILTER if similar else _ALS_OPTION_FILTER]
+    var filter_word = o[unsafe_offset=_ALS_SIMILAR_FILTER if similar else _ALS_OPTION_FILTER]
     var filter_count = member_tail_count(filter_word)
     var filter_row = List[Float32]()
     if filter_count > 0:
@@ -5203,7 +5203,7 @@ def _import_als(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: the fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_COMPONENTS + 1:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -5387,7 +5387,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_IPCA_SCALARS, fill=0.0)
         for index in range(_IPCA_SCALARS):  # driver-loop: five fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_RATIO:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
@@ -5488,13 +5488,13 @@ def _outputs(call: _Call) raises:
         if call[].param_count < 2 or not call[].params:
             raise Error("member ABI: an XDecomp member's output width needs its parameter words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         var asked_first = call[].flags
         if kind == XDECOMP_KIND_RBM:
-            call[].out_cols = _rbm_outputs(asked_first, Int(words[1]))
+            call[].out_cols = _rbm_outputs(asked_first, Int(words[unsafe_offset=1]))
             return
         if kind == XDECOMP_KIND_FA:
-            call[].out_cols = _fa_width(asked_first, words[1], call[].x.cols, -1)
+            call[].out_cols = _fa_width(asked_first, words[unsafe_offset=1], call[].x.cols, -1)
             return
         if _is_kit(kind):
             call[].out_cols = _kit_width(words, asked_first, call[].x.cols, -1)
@@ -5505,7 +5505,7 @@ def _outputs(call: _Call) raises:
         if kind == XDECOMP_KIND_LDA:
             if asked_first != MEMBER_OP_TRANSFORM:
                 member_unsupported("LatentDirichletAllocation", asked_first)
-            call[].out_cols = Int(words[1])
+            call[].out_cols = Int(words[unsafe_offset=1])
             return
         if kind == XDECOMP_KIND_ALS:
             member_unsupported(_kind_name(kind), asked_first)
@@ -5514,7 +5514,7 @@ def _outputs(call: _Call) raises:
             # writes the embedding, so TRANSFORM's width is asked for it, as of Isomap and LLE
             if asked_first != MEMBER_OP_TRANSFORM:
                 member_unsupported(_kind_name(kind), asked_first)
-            call[].out_cols = Int(words[8]) if _mani_components_word8(kind) else Int(words[6])
+            call[].out_cols = Int(words[unsafe_offset=8]) if _mani_components_word8(kind) else Int(words[unsafe_offset=6])
             return
         if asked_first == MEMBER_OP_INVERSE_TRANSFORM:
             call[].out_cols = call[].x.cols
@@ -5522,14 +5522,14 @@ def _outputs(call: _Call) raises:
         if asked_first != MEMBER_OP_TRANSFORM:
             member_unsupported(_kind_name(kind), asked_first)
         if kind == XDECOMP_KIND_ICA:
-            call[].out_cols = _ica_width(words[1], words[2], call[].x.cols)
+            call[].out_cols = _ica_width(words[unsafe_offset=1], words[unsafe_offset=2], call[].x.cols)
             return
-        if _is_nmf(kind) and words[2] == Float64(NMF_INIT_GIVEN):
+        if _is_nmf(kind) and words[unsafe_offset=2] == Float64(NMF_INIT_GIVEN):
             # init='custom' (lane P3-M-XDEC): the width is H's rows, a fit keyword; n_components is not read
             raise Error("NotFittedError: an " + _kind_name(kind) + " member with init='custom' knows its output width "
                         + "(the rows of H) at its fit")
-        if words[1] >= 0.0:
-            call[].out_cols = Int(words[1])
+        if words[unsafe_offset=1] >= 0.0:
+            call[].out_cols = Int(words[unsafe_offset=1])
             return
         if _is_nmf(kind):
             call[].out_cols = call[].x.cols
@@ -5709,26 +5709,26 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: an XDecomp member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if source[0] == Float64(XDECOMP_KIND_IPCA):
+        if source[unsafe_offset=0] == Float64(XDECOMP_KIND_IPCA):
             if call[].param_count != XDECOMP_IPCA_PARAM_COUNT:
                 raise Error("member ABI: an IncrementalPCA member takes four parameters")
-        elif source[0] == Float64(XDECOMP_KIND_NMF):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_NMF):
             if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
                 raise Error("member ABI: an NMF member takes thirteen parameters")
-        elif source[0] == Float64(XDECOMP_KIND_GRP) or source[0] == Float64(XDECOMP_KIND_SRP):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_GRP) or source[unsafe_offset=0] == Float64(XDECOMP_KIND_SRP):
             if call[].param_count != XDECOMP_RP_PARAM_COUNT:
                 raise Error("member ABI: a random projection member takes six parameters")
-        elif source[0] == Float64(XDECOMP_KIND_ICA):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ICA):
             # (lane parity-main G04) plus the schema form's w_init values (`_inline_start_slots`)
             if (call[].param_count < XDECOMP_ICA_PARAM_COUNT
                     or call[].param_count != XDECOMP_ICA_PARAM_COUNT + _inline_start_slots(source, 9, 1)):
                 raise Error("member ABI: a FastICA member takes twelve parameters and its w_init")
-        elif source[0] == Float64(XDECOMP_KIND_FA):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_FA):
             if (call[].param_count < XDECOMP_FA_PARAM_COUNT
-                    or call[].param_count != XDECOMP_FA_PARAM_COUNT + max(Int(source[5]), 0)):
+                    or call[].param_count != XDECOMP_FA_PARAM_COUNT + max(Int(source[unsafe_offset=5]), 0)):
                 raise Error("member ABI: a FactorAnalysis member takes six parameters and its noise_variance_init")
-        elif _is_kit(Int(source[0])) and source[0] == Float64(Int(source[0])):
-            var kind = Int(source[0])
+        elif _is_kit(Int(source[unsafe_offset=0])) and source[unsafe_offset=0] == Float64(Int(source[unsafe_offset=0])):
+            var kind = Int(source[unsafe_offset=0])
             var wanted = XDECOMP_DL_PARAM_COUNT
             if kind == XDECOMP_KIND_MBDL:
                 wanted = XDECOMP_MBDL_PARAM_COUNT
@@ -5748,41 +5748,41 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 elif kind == XDECOMP_KIND_SPCA:
                     wanted += _inline_start_slots(source, XDECOMP_SPCA_INIT_WORD, 2)
             if call[].param_count != wanted and not (kind == XDECOMP_KIND_CODER and call[].param_count > wanted
-                    and _coder_inline(call[].param_count, source[8], source[9], source[10])):
+                    and _coder_inline(call[].param_count, source[unsafe_offset=8], source[unsafe_offset=9], source[unsafe_offset=10])):
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
-        elif source[0] == Float64(XDECOMP_KIND_LDA):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_LDA):
             if call[].param_count != XDECOMP_LDA_PARAM_COUNT:
                 raise Error("member ABI: a LatentDirichletAllocation member takes sixteen parameters")
-        elif source[0] == Float64(XDECOMP_KIND_ENVELOPE):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ENVELOPE):
             if call[].param_count != XDECOMP_ENVELOPE_PARAM_COUNT:
                 raise Error("member ABI: an EllipticEnvelope member takes six parameters")
-        elif source[0] == Float64(XDECOMP_KIND_ISOMAP):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ISOMAP):
             if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or call[].param_count
-                    != XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[11]))):
+                    != XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[unsafe_offset=11]))):
                 raise Error("member ABI: an Isomap member takes thirteen parameters and its radius text")
-        elif source[0] == Float64(XDECOMP_KIND_LLE):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_LLE):
             if call[].param_count != XDECOMP_LLE_PARAM_COUNT:
                 raise Error("member ABI: a LocallyLinearEmbedding member takes seventeen parameters")
-        elif source[0] == Float64(XDECOMP_KIND_MDS):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
                 raise Error("member ABI: an MDS member takes fifteen parameters")
-        elif source[0] == Float64(XDECOMP_KIND_CMDS):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_CMDS):
             if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
                 raise Error("member ABI: a ClassicalMDS member takes seven parameters")
-        elif source[0] == Float64(XDECOMP_KIND_ALS):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ALS):
             if call[].param_count != XDECOMP_ALS_PARAM_COUNT:
                 raise Error("member ABI: an AlternatingLeastSquares member takes ten parameters")
-        elif source[0] == Float64(XDECOMP_KIND_MBNMF):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_MBNMF):
             if call[].param_count != XDECOMP_MBNMF_PARAM_COUNT:
                 raise Error("member ABI: a MiniBatchNMF member takes nineteen parameters")
-        elif source[0] == Float64(XDECOMP_KIND_RBM):
+        elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_RBM):
             if call[].param_count != XDECOMP_RBM_PARAM_COUNT:
                 raise Error("member ABI: a BernoulliRBM member takes six parameters")
         else:
             raise Error("member ABI: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
-            words[index] = source[index]
+            words[index] = source[unsafe_offset=index]
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

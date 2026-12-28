@@ -1929,7 +1929,7 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
     def task(e: Int) {imm xp, imm dp, imm pp, imm k, imm c}:
         for a in range(c):  # the channels
             for j in range(k):  # the components
-                dp[(e * c + a) * k + j] = mul(xp[e * k + j], pp[j * c + a])
+                dp[unsafe_offset=(e * c + a) * k + j] = mul(xp[unsafe_offset=e * k + j], pp[unsafe_offset=j * c + a])
 
     host_parallelize(task, n, 4 * n * c * k)
     _ = len(patterns)

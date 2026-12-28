@@ -9,6 +9,7 @@ its operation below), from the same compiled functions. Reads constants, the
 shape and (trial builds only) the environment; no GPU operation. Session
 creation is lazy, as `byte_lm_session_create` was: no context is created.
 """
+from std.memory.alloc import unsafe_alloc
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -91,7 +92,7 @@ def byte_lm_glue_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             return 1 if step_glue_trial_build() else 0
         raise Error("byte LM glue: unknown step glue arm field")
     if op == BG_SESSION_NEW:  # byte_lm_session_create, call-scoped and native
-        var owner = alloc[ByteLMSession](1)
+        var owner = unsafe_alloc[ByteLMSession](1)
         owner.unsafe_write(ByteLMSession())
         return Int(owner)
     if op == BG_SESSION_FREE:
@@ -99,7 +100,7 @@ def byte_lm_glue_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             raise Error("byte LM glue: free takes one native session")
         var owner = MutPointer[ByteLMSession, MutUntrackedOrigin](unsafe_from_address=a[0])
         owner.unsafe_deinit_pointee()
-        owner.free()
+        owner.unsafe_free()
         return 0
     raise Error("byte LM glue: unknown operation " + String(op))
 

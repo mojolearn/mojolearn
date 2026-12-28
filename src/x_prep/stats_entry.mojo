@@ -270,13 +270,13 @@ def _field(var name: String, vals: List[Float64], at: Int, d: Int, shape: _Shape
     """d float64 values from vals[at] as one result field of `shape` (one copy: the door's `_f64_block`)."""
     var data = List[UInt8](length=max(d * 8, 8), fill=UInt8(0))
     if d > 0:
-        unsafe_memcpy(dest=data.unsafe_ptr(), src=(vals.unsafe_ptr() + at).bitcast[UInt8](), count=d * 8)
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=(vals.unsafe_ptr().unsafe_offset(at)).unsafe_bitcast[UInt8](), count=d * 8)
     return ResultArray(name^, MEMBER_F64, shape.rank, shape.rows, shape.cols, data^)
 
 
 def _raise_nan(ran: FnProgRun, plan: StPlan, policy: Int) raises:
     """nan_policy='raise' from the program's NaN flag (the door's `_raise_nan`)."""
-    if policy == STATS_FN_NP_RAISE and Int(_I32P(unsafe_from_address=ran.address())[plan.flag]) != 0:
+    if policy == STATS_FN_NP_RAISE and Int(_I32P(unsafe_from_address=ran.address())[unsafe_offset=plan.flag]) != 0:
         raise Error("ValueError: The input contains nan values")
 
 
@@ -317,24 +317,24 @@ def _t_fields[PERM: Bool = False](ran: FnProgRun, plan: StPlan, d: Int, alt: Int
 def _rank_sum(mwu: Bool, a: _IntP, q: _IntP) raises -> Int:
     """`stats_rank_sum(mwu)`: mannwhitneyu / ranksums."""
     var who = String("mannwhitneyu") if mwu else String("ranksums")
-    var alt = _alternative(q[6])
-    var ax = _axis(q[8], q[13])
-    var cont = mwu and q[11] != 0
+    var alt = _alternative(q[unsafe_offset=6])
+    var ax = _axis(q[unsafe_offset=8], q[unsafe_offset=13])
+    var cont = mwu and q[unsafe_offset=11] != 0
     var method = ST_M_ASYMPTOTIC
     var resampled = False
     var rs = StResample(False, 0, 0)
     if mwu:
-        if q[10] > 0:
-            rs = _resampling(q[10], False, who)
+        if q[unsafe_offset=10] > 0:
+            rs = _resampling(q[unsafe_offset=10], False, who)
             resampled = True
         else:
-            method = _method_word(q[10])
-    var policy = q[7]
-    var keepdims = q[9] != 0
-    var nx = _rank_of(q[4])
-    var ny = _rank_of(q[5])
-    var lx = _layout_of(q[0], q[1], nx, ax, who, "x")
-    var ly = _layout_of(q[2], q[3], ny, ax, who, "y")
+            method = _method_word(q[unsafe_offset=10])
+    var policy = q[unsafe_offset=7]
+    var keepdims = q[unsafe_offset=9] != 0
+    var nx = _rank_of(q[unsafe_offset=4])
+    var ny = _rank_of(q[unsafe_offset=5])
+    var lx = _layout_of(q[unsafe_offset=0], q[unsafe_offset=1], nx, ax, who, "x")
+    var ly = _layout_of(q[unsafe_offset=2], q[unsafe_offset=3], ny, ax, who, "y")
     _same_features(lx, ly, who, "x", "y")
     var omit = policy == STATS_FN_NP_OMIT
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + (ST_F_MWU if mwu else 0) + method
@@ -344,9 +344,9 @@ def _rank_sum(mwu: Bool, a: _IntP, q: _IntP) raises -> Int:
         flags += words.fits
         kmax = words.kmax
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
-    var xop = StOperand(0, q[0] * q[1], lx.n, lx.si, lx.sc)
-    var yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
+    var xop = StOperand(0, q[unsafe_offset=0] * q[unsafe_offset=1], lx.n, lx.si, lx.sc)
+    var yop = StOperand(1, q[unsafe_offset=2] * q[unsafe_offset=3], ly.n, ly.si, ly.sc)
     var plan = st_rank_sum_program(prog, xop, yop, lx.d, flags, mwu, kmax, resampled, rs)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     _raise_nan(ran, plan, policy)
@@ -359,32 +359,32 @@ def _wilcoxon(a: _IntP, q: _IntP) raises -> Int:
     """`stats_wilcoxon`; y not given (address 1 is 0): the one-sample test of x."""
     var who = String("wilcoxon")
     var zmode: Int
-    if q[12] == STATS_FN_Z_WILCOX:
+    if q[unsafe_offset=12] == STATS_FN_Z_WILCOX:
         zmode = ST_Z_WILCOX
-    elif q[12] == STATS_FN_Z_PRATT:
+    elif q[unsafe_offset=12] == STATS_FN_Z_PRATT:
         zmode = ST_Z_PRATT
-    elif q[12] == STATS_FN_Z_ZSPLIT:
+    elif q[unsafe_offset=12] == STATS_FN_Z_ZSPLIT:
         zmode = ST_Z_ZSPLIT
     else:
-        raise Error("RuntimeError: stats function entry: zero_method word " + String(q[12]))
-    var cont = q[11] != 0
-    var alt = _alternative(q[6])
+        raise Error("RuntimeError: stats function entry: zero_method word " + String(q[unsafe_offset=12]))
+    var cont = q[unsafe_offset=11] != 0
+    var alt = _alternative(q[unsafe_offset=6])
     var method = ST_M_ASYMPTOTIC
     var resampled = False
     var rs = StResample(False, 0, 0)
-    if q[10] > 0:
-        rs = _resampling(q[10], False, who)
+    if q[unsafe_offset=10] > 0:
+        rs = _resampling(q[unsafe_offset=10], False, who)
         resampled = True
     else:
-        method = _method_word(q[10])
-    var ax = _axis(q[8], q[13])
-    var policy = q[7]
-    var keepdims = q[9] != 0
-    var paired = a[1] != 0
-    var lx = _layout_of(q[0], q[1], _rank_of(q[4]), ax, who, "x")
+        method = _method_word(q[unsafe_offset=10])
+    var ax = _axis(q[unsafe_offset=8], q[unsafe_offset=13])
+    var policy = q[unsafe_offset=7]
+    var keepdims = q[unsafe_offset=9] != 0
+    var paired = a[unsafe_offset=1] != 0
+    var lx = _layout_of(q[unsafe_offset=0], q[unsafe_offset=1], _rank_of(q[unsafe_offset=4]), ax, who, "x")
     var ly = lx.copy()
     if paired:
-        ly = _layout_of(q[2], q[3], _rank_of(q[5]), ax, who, "y")
+        ly = _layout_of(q[unsafe_offset=2], q[unsafe_offset=3], _rank_of(q[unsafe_offset=5]), ax, who, "y")
         _same_features(lx, ly, who, "x", "y")
         if lx.n != ly.n:
             raise Error("ValueError: wilcoxon: `x` and `y` must have the same length along `axis`.")
@@ -392,14 +392,14 @@ def _wilcoxon(a: _IntP, q: _IntP) raises -> Int:
     var hw = st_signed_rank_hw(lx.n, method, omit)
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + method + (zmode << ST_Z_SHIFT)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var yo = 0
-    var y_words = q[0] * q[1]
+    var y_words = q[unsafe_offset=0] * q[unsafe_offset=1]
     if paired:
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         yo = 1
-        y_words = q[2] * q[3]
-    var xop = StOperand(0, q[0] * q[1], lx.n, lx.si, lx.sc)
+        y_words = q[unsafe_offset=2] * q[unsafe_offset=3]
+    var xop = StOperand(0, q[unsafe_offset=0] * q[unsafe_offset=1], lx.n, lx.si, lx.sc)
     var yop = StOperand(yo, y_words, ly.n, ly.si, ly.sc)
     var plan = st_signed_rank_program(prog, xop, yop, paired, lx.d, flags, zmode, hw, resampled, rs)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
@@ -413,27 +413,27 @@ def _wilcoxon(a: _IntP, q: _IntP) raises -> Int:
 def _ttest_ind(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`stats_ttest_ind`: Student / Welch / Yuen; a resampling method's null for the p-value."""
     var who = String("ttest_ind")
-    var ax = _axis(q[8], q[13])
-    var equal_var = q[11] != 0
-    var policy = q[7]
-    var alt = _alternative(q[6])
-    var trim = f[0]
+    var ax = _axis(q[unsafe_offset=8], q[unsafe_offset=13])
+    var equal_var = q[unsafe_offset=11] != 0
+    var policy = q[unsafe_offset=7]
+    var alt = _alternative(q[unsafe_offset=6])
+    var trim = f[unsafe_offset=0]
     if not (trim >= 0.0 and trim < 0.5):
         raise Error("ValueError: ttest_ind: Trimming percentage should be 0 <= `trim` < .5.")
-    var resampled = q[10] != 0
+    var resampled = q[unsafe_offset=10] != 0
     var rs = StResample(False, 0, 0)
     if resampled:
-        rs = _resampling(q[10], True, who)
-    var keepdims = q[9] != 0
-    var lx = _layout_of(q[0], q[1], _rank_of(q[4]), ax, who, "a")
-    var ly = _layout_of(q[2], q[3], _rank_of(q[5]), ax, who, "b")
+        rs = _resampling(q[unsafe_offset=10], True, who)
+    var keepdims = q[unsafe_offset=9] != 0
+    var lx = _layout_of(q[unsafe_offset=0], q[unsafe_offset=1], _rank_of(q[unsafe_offset=4]), ax, who, "a")
+    var ly = _layout_of(q[unsafe_offset=2], q[unsafe_offset=3], _rank_of(q[unsafe_offset=5]), ax, who, "b")
     _same_features(lx, ly, who, "a", "b")
     var flags = alt + (ST_F_OMIT if policy == STATS_FN_NP_OMIT else 0)
     var trim_g = st_trim_sizes(lx.n, ly.n, trim)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
-    var xop = StOperand(0, q[0] * q[1], lx.n, lx.si, lx.sc)
-    var yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
+    var xop = StOperand(0, q[unsafe_offset=0] * q[unsafe_offset=1], lx.n, lx.si, lx.sc)
+    var yop = StOperand(1, q[unsafe_offset=2] * q[unsafe_offset=3], ly.n, ly.si, ly.sc)
     var kind = ST_T_STUDENT if equal_var else ST_T_WELCH
     var pw = -1
     var plan = st_ttest_ind_program(prog, xop, yop, lx.d, flags, kind, trim_g, resampled, rs, pw)
@@ -448,33 +448,33 @@ def _ttest_one(paired: Bool, a: _IntP, q: _IntP) raises -> Int:
     """`stats_ttest_one(paired)`: ttest_rel (a - b against 0) / ttest_1samp (a against popmean: one value, or one
     per feature)."""
     var who = String("ttest_rel") if paired else String("ttest_1samp")
-    var ax = _axis(q[8], q[13])
-    var policy = q[7]
-    var alt = _alternative(q[6])
-    var keepdims = q[9] != 0
-    var lx = _layout_of(q[0], q[1], _rank_of(q[4]), ax, who, "a")
-    var x_words = q[0] * q[1]
-    var owners: List[Int] = [a[0]]
+    var ax = _axis(q[unsafe_offset=8], q[unsafe_offset=13])
+    var policy = q[unsafe_offset=7]
+    var alt = _alternative(q[unsafe_offset=6])
+    var keepdims = q[unsafe_offset=9] != 0
+    var lx = _layout_of(q[unsafe_offset=0], q[unsafe_offset=1], _rank_of(q[unsafe_offset=4]), ax, who, "a")
+    var x_words = q[unsafe_offset=0] * q[unsafe_offset=1]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var yop = StOperand(0, x_words, lx.n, lx.si, lx.sc)
     var pop = StOperand(0, x_words, lx.d, 1, 0)
     var pop_given = False
     var pop_value = Float64(0)
     if paired:
-        var ly = _layout_of(q[2], q[3], _rank_of(q[5]), ax, who, "b")
+        var ly = _layout_of(q[unsafe_offset=2], q[unsafe_offset=3], _rank_of(q[unsafe_offset=5]), ax, who, "b")
         _same_features(lx, ly, who, "a", "b")
         if lx.n != ly.n:
             raise Error("ValueError: ttest_rel: unequal length arrays")
-        owners.append(a[1])
-        yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+        owners.append(a[unsafe_offset=1])
+        yop = StOperand(1, q[unsafe_offset=2] * q[unsafe_offset=3], ly.n, ly.si, ly.sc)
     else:
         # popmean: one value (rounded to float32 with the data, in the program's parameter words, as the door's
         # Python float), or one per feature
-        var count = q[2] * q[3]
+        var count = q[unsafe_offset=2] * q[unsafe_offset=3]
         if count == 1:
-            pop_value = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[1])[0])
+            pop_value = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1])[unsafe_offset=0])
         elif count == lx.d:
             pop_given = True
-            owners.append(a[1])
+            owners.append(a[unsafe_offset=1])
             pop = StOperand(1, count, lx.d, 1, 0)
         else:
             raise Error("ValueError: ttest_1samp: `popmean` must be one value or one per feature ("
@@ -492,9 +492,9 @@ def _ttest_one(paired: Bool, a: _IntP, q: _IntP) raises -> Int:
 
 
 def _corrections(a: _IntP) raises -> NativeDescriptorCall:
-    if not a[6]:
+    if not a[unsafe_offset=6]:
         raise Error("RuntimeError: stats function entry: the request layout differs (no corrections entry)")
-    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[6])[0]
+    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=6])[unsafe_offset=0]
 
 
 def _fdr(a: _IntP, q: _IntP) raises -> Int:
@@ -503,10 +503,10 @@ def _fdr(a: _IntP, q: _IntP) raises -> Int:
     vector as n x 1, where Python returns (n,) and axis=None's flat (m * d,)): (m * d,) for axis=None or a vector,
     ps's (rows, cols) otherwise; no p-values come back in ps's own shape."""
     var who = String("false_discovery_control")
-    var ax = _axis(q[8], q[13])
-    var nd = _rank_of(q[4])
-    var rows = q[0]
-    var cols = q[1] if nd == 2 else 1
+    var ax = _axis(q[unsafe_offset=8], q[unsafe_offset=13])
+    var nd = _rank_of(q[unsafe_offset=4])
+    var rows = q[unsafe_offset=0]
+    var cols = q[unsafe_offset=1] if nd == 2 else 1
     var lay = _layout_of(rows, cols, nd, ax, who, "ps")
     var m = lay.n
     var total = m * lay.d
@@ -525,14 +525,14 @@ def _fdr(a: _IntP, q: _IntP) raises -> Int:
         out_cols = cols
     var data = List[UInt8](length=max(total * 8, 8), fill=UInt8(0))
     if m >= 1 and lay.d >= 1:
-        var src = _F64P(unsafe_from_address=a[0])
+        var src = _F64P(unsafe_from_address=a[unsafe_offset=0])
         if not st_check_sets(src, m, lay.d, lay.si, lay.sc):
             raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
-        var by = q[10] == 1
+        var by = q[unsafe_offset=10] == 1
         var method = ADJ_BY if by else ADJ_BH
         var cm = harmonic(m) if by else 1.0
         # the image writes the adjusted values in ps's C order straight into the field's bytes (the door's `vals`)
-        var addresses: List[Int] = [a[0], Int(data.unsafe_ptr())]
+        var addresses: List[Int] = [a[unsafe_offset=0], Int(data.unsafe_ptr())]
         var ints: List[Int] = [m, lay.d, lay.si, lay.sc, method, Int(bitcast[DType.int64](cm))]
         var floats = List[Float64]()
         _ = sc_call(_corrections(a), SC_OP_PADJUST, addresses, ints, floats)
@@ -549,23 +549,23 @@ def _fdr(a: _IntP, q: _IntP) raises -> Int:
 def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`stats_multipletests`: statsmodels' (reject, pvals_corrected, alphacSidak, alphacBonf) of one set, RUN by
     SC_OP_MULTITEST (core/padjust_words.mojo's multipletests stages)."""
-    var alpha = f[0]
-    var method = q[10]
-    var is_sorted = q[11] != 0
-    var returnsorted = q[12] != 0
-    var m = q[0]
+    var alpha = f[unsafe_offset=0]
+    var method = q[unsafe_offset=10]
+    var is_sorted = q[unsafe_offset=11] != 0
+    var returnsorted = q[unsafe_offset=12] != 0
+    var m = q[unsafe_offset=0]
     # maxiter (statsmodels :128-134, fdrcorrection_twostage :689-691): None or -1 is m stages
     var maxiter = m
-    if q[8] != 0:  # lane AUDIT-W2-CORE: maxiter's none_flag_word int 8 (stats.json), not the STATS_FN_NONE sentinel
-        maxiter = q[13]
+    if q[unsafe_offset=8] != 0:  # lane AUDIT-W2-CORE: maxiter's none_flag_word int 8 (stats.json), not the STATS_FN_NONE sentinel
+        maxiter = q[unsafe_offset=13]
         if maxiter == -1:
             maxiter = m
-    var src = _F64P(unsafe_from_address=a[0])
+    var src = _F64P(unsafe_from_address=a[unsafe_offset=0])
     if m > 0 and not st_check_sets(src, m, 1, 1, 0):
         raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
     var levels = st_multitest_levels(alpha, m)
-    var out_sidak = _F64P(unsafe_from_address=a[4])
-    var out_bonf = _F64P(unsafe_from_address=a[5])
+    var out_sidak = _F64P(unsafe_from_address=a[unsafe_offset=4])
+    var out_bonf = _F64P(unsafe_from_address=a[unsafe_offset=5])
     out_sidak[] = levels[0]
     out_bonf[] = levels[1]
     if m < 1:
@@ -574,7 +574,7 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var status = List[Int64](length=1, fill=0)
     var flags = (1 if is_sorted else 0) | (2 if returnsorted else 0)
     # reject (address 2) is the uint8 mask itself: the image writes it there (the door's `mask` bytes)
-    var addresses: List[Int] = [a[0], a[3], a[2], Int(status.unsafe_ptr())]
+    var addresses: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=3], a[unsafe_offset=2], Int(status.unsafe_ptr())]
     var ints: List[Int] = [m, method, maxiter, flags, Int(bitcast[DType.int64](alpha)), Int(bitcast[DType.int64](cm)),
                            Int(bitcast[DType.int64](levels[0])), Int(bitcast[DType.int64](levels[1]))]
     var floats = List[Float64]()
@@ -591,11 +591,11 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 
 def _tci_same_shape(q: _IntP, at: Int) -> Bool:
     """The array whose rank word is q[at] (its extents follow) has df's rank and extents."""
-    var rank = q[at]
-    if rank != q[STATS_TCI_DF_RANK]:
+    var rank = q[unsafe_offset=at]
+    if rank != q[unsafe_offset=STATS_TCI_DF_RANK]:
         return False
     for k in range(rank):  # small-loop(the axes, at most 2 once df's rank is checked; once per call)
-        if q[at + 1 + k] != q[STATS_TCI_DF_RANK + 1 + k]:
+        if q[unsafe_offset=at + 1 + k] != q[unsafe_offset=STATS_TCI_DF_RANK + 1 + k]:
             return False
     return True
 
@@ -605,11 +605,11 @@ def _t_ci(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     `estimate` (lent as arrays: the fields the door read from the result's instance dictionary) and its alternative
     (the door's `_alternative`, a word here), the bounds by `st_t_ci` (its host tasks), minted as a RESULT with fields
     `low` and `high` in df's shape. Refusals in the door's words and order (the level first)."""
-    var level = f[0]
+    var level = f[unsafe_offset=0]
     if not (level >= 0.0 and level <= 1.0):
         raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
-    var alt = _alternative(q[STATS_TCI_ALT])
-    var rank = q[STATS_TCI_DF_RANK]
+    var alt = _alternative(q[unsafe_offset=STATS_TCI_ALT])
+    var rank = q[unsafe_offset=STATS_TCI_DF_RANK]
     if rank < 0 or rank > 2:
         # a t-test's fields are a scalar, (d,) or keepdims' two axes; any other rank is no t-test's
         raise Error("TypeError: confidence_interval: not a result of a t-test")
@@ -618,20 +618,20 @@ def _t_ci(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var rows = 1
     var cols = 0
     if rank >= 1:
-        rows = q[STATS_TCI_DF_RANK + 1]
+        rows = q[unsafe_offset=STATS_TCI_DF_RANK + 1]
     if rank == 2:
-        cols = q[STATS_TCI_DF_RANK + 2]
+        cols = q[unsafe_offset=STATS_TCI_DF_RANK + 2]
     var n = rows * cols if rank == 2 else rows
-    if n > 0 and (not a[0] or not a[1] or not a[2]):
+    if n > 0 and (not a[unsafe_offset=0] or not a[unsafe_offset=1] or not a[unsafe_offset=2]):
         raise Error("RuntimeError: stats t_ci entry: the request layout differs (an array not lent)")
     var low = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     var high = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     var vals = List[Float64](length=max(2 * n, 1), fill=0.0)
     if n > 0:
-        st_t_ci(_F64P(unsafe_from_address=a[0]), _F64P(unsafe_from_address=a[1]), _F64P(unsafe_from_address=a[2]),
+        st_t_ci(_F64P(unsafe_from_address=a[unsafe_offset=0]), _F64P(unsafe_from_address=a[unsafe_offset=1]), _F64P(unsafe_from_address=a[unsafe_offset=2]),
                 n, alt, level, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
-        unsafe_memcpy(dest=low.unsafe_ptr(), src=vals.unsafe_ptr().bitcast[UInt8](), count=n * 8)
-        unsafe_memcpy(dest=high.unsafe_ptr(), src=(vals.unsafe_ptr() + n).bitcast[UInt8](), count=n * 8)
+        unsafe_memcpy(dest=low.unsafe_ptr(), src=vals.unsafe_ptr().unsafe_bitcast[UInt8](), count=n * 8)
+        unsafe_memcpy(dest=high.unsafe_ptr(), src=(vals.unsafe_ptr().unsafe_offset(n)).unsafe_bitcast[UInt8](), count=n * 8)
     _ = len(vals)
     var fields = List[ResultArray]()
     fields.append(ResultArray(String("low"), MEMBER_F64, rank, rows, cols, low^))
@@ -653,7 +653,7 @@ def stats_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0] and q[0] * q[1] > 0:
+        if not a[unsafe_offset=0] and q[unsafe_offset=0] * q[unsafe_offset=1] > 0:
             raise Error("RuntimeError: stats function entry: the request layout differs (no first array)")
         var word = 0
         if operation == STATS_FN_MANNWHITNEYU or operation == STATS_FN_RANKSUMS:

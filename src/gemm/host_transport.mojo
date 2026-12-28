@@ -87,7 +87,7 @@ struct _GemmPool(Defaultable, Movable):
 comptime GEMM_POOL = SharedSlot[_GemmPool, "MojolearnGemmHostPoolV2", 2]
 
 
-def _gemm_pool_on(ctx: DeviceContext) raises -> UnsafePointer[_GemmPool, MutUntrackedOrigin]:
+def _gemm_pool_on(ctx: DeviceContext) raises -> Pointer[_GemmPool, MutUntrackedOrigin]:
     """The pool for a lessee on `ctx` (the caller holds the lease): its device buffers dropped when they were made on
     another context. One handle read and one compare per buffer request."""
     var p = GEMM_POOL.get_or_create_ptr()
@@ -134,7 +134,7 @@ struct GemmHostLease(Movable):
         self.held = False
         self.stays = stays
         var p = GEMM_POOL.get_or_create_ptr()
-        var flag = UnsafePointer(to=p[].busy)
+        var flag = Pointer(to=p[].busy)
         var old = Atomic.fetch_add[ordering = Ordering.SEQUENTIAL](flag, Int64(1))
         if old == 0:
             self.held = True
@@ -144,7 +144,7 @@ struct GemmHostLease(Movable):
     def release(mut self) raises:
         if self.held:
             var p = GEMM_POOL.get_or_create_ptr()
-            var flag = UnsafePointer(to=p[].busy)
+            var flag = Pointer(to=p[].busy)
             _ = Atomic.fetch_add[ordering = Ordering.SEQUENTIAL](flag, Int64(-1))
             self.held = False
 
@@ -341,15 +341,15 @@ def gemm_down_f32(ctx: DeviceContext, lease: GemmHostLease, src: DeviceBuffer[DT
     var prev_cnt = 0
     while off < n:
         var cnt = min(GEMM_STAGE_FLOATS, n - off)
-        var half = stage + (i % 2) * GEMM_STAGE_FLOATS
+        var half = stage.unsafe_offset((i % 2) * GEMM_STAGE_FLOATS)
         ctx.enqueue_copy(dst_ptr=half, src_buf=src.create_sub_buffer[DType.float32](off, cnt))
         if i > 0:
-            _par_copy(dst + prev_off, stage + ((i - 1) % 2) * GEMM_STAGE_FLOATS, prev_cnt)
-            _down_canon(dst + prev_off, prev_cnt)
+            _par_copy(dst.unsafe_offset(prev_off), stage.unsafe_offset(((i - 1) % 2) * GEMM_STAGE_FLOATS), prev_cnt)
+            _down_canon(dst.unsafe_offset(prev_off), prev_cnt)
         ctx.synchronize()
         prev_off = off
         prev_cnt = cnt
         off += cnt
         i += 1
-    _par_copy(dst + prev_off, stage + ((i - 1) % 2) * GEMM_STAGE_FLOATS, prev_cnt)
-    _down_canon(dst + prev_off, prev_cnt)
+    _par_copy(dst.unsafe_offset(prev_off), stage.unsafe_offset(((i - 1) % 2) * GEMM_STAGE_FLOATS), prev_cnt)
+    _down_canon(dst.unsafe_offset(prev_off), prev_cnt)

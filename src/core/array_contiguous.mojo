@@ -28,15 +28,15 @@ def array_contiguous_bytes(desc: Int) raises -> Int:
     if desc == 0:
         raise Error("ValueError: mojolearn_array_contiguous: the descriptor must not be NULL")
     var words = _WordsPtr(unsafe_from_address=desc)
-    var item = admission_item_bytes(Int(words[1]))
+    var item = admission_item_bytes(Int(words[unsafe_offset=1]))
     if item == 0:
-        raise Error("TypeError: mojolearn_array_contiguous: dtype " + String(Int(words[1])) + " is no element type")
-    var rank = Int(words[2])
+        raise Error("TypeError: mojolearn_array_contiguous: dtype " + String(Int(words[unsafe_offset=1])) + " is no element type")
+    var rank = Int(words[unsafe_offset=2])
     if rank < 0 or rank > 8:
         raise Error("ValueError: mojolearn_array_contiguous: rank " + String(rank) + " is not in 0 .. 8")
     var n = 1
     for axis in range(rank):  # small-loop(the array's axes)
-        var extent = Int(words[6 + axis])
+        var extent = Int(words[unsafe_offset=6 + axis])
         if extent < 0:
             raise Error("ValueError: mojolearn_array_contiguous: extent " + String(axis) + " is negative")
         # lane w461 (safe input): a wrapped count made `need` small, the dst test passed, and the rows wrote past the
@@ -53,27 +53,27 @@ def array_contiguous(desc: Int, dst: Int, dst_bytes: Int) raises:
     if need == 0:
         return
     var words = _WordsPtr(unsafe_from_address=desc)
-    var data = Int(words[0])
+    var data = Int(words[unsafe_offset=0])
     if data == 0 or dst == 0 or dst_bytes < need:
         raise Error("ValueError: mojolearn_array_contiguous: the copy needs " + String(need) + " bytes from non-NULL "
             + "data into a dst of at least that many (dst " + String(dst_bytes) + " bytes)")
-    var item = admission_item_bytes(Int(words[1]))
-    var rank = Int(words[2])
+    var item = admission_item_bytes(Int(words[unsafe_offset=1]))
+    var rank = Int(words[unsafe_offset=2])
     # a dense C-order source (an axis of extent 1 may have any stride): one block copy
     var expect = item
     var dense = True
     var axis = rank - 1
     while axis >= 0:  # small-loop(the array's axes)
-        var extent = Int(words[6 + axis])
-        if extent > 1 and Int(words[14 + axis]) != expect:
+        var extent = Int(words[unsafe_offset=6 + axis])
+        if extent > 1 and Int(words[unsafe_offset=14 + axis]) != expect:
             dense = False
         expect *= extent
         axis -= 1
     if dense:
         unsafe_memcpy(dest=_BytesPtr(unsafe_from_address=dst), src=_BytesPtr(unsafe_from_address=data), count=need)
         return
-    var last = Int(words[6 + rank - 1])  # rank >= 1 here: a rank-0 array is one element, always dense
-    var last_stride = Int(words[14 + rank - 1])
+    var last = Int(words[unsafe_offset=6 + rank - 1])  # rank >= 1 here: a rank-0 array is one element, always dense
+    var last_stride = Int(words[unsafe_offset=14 + rank - 1])
     var rows = need // (item * last)
     var row_bytes = last * item
 
@@ -83,8 +83,8 @@ def array_contiguous(desc: Int, dst: Int, dst_bytes: Int) raises:
         var at = data
         var ax = rank - 2
         while ax >= 0:  # small-loop(the leading axes of one row)
-            var extent = Int(words[6 + ax])
-            at += (rest % extent) * Int(words[14 + ax])
+            var extent = Int(words[unsafe_offset=6 + ax])
+            at += (rest % extent) * Int(words[unsafe_offset=14 + ax])
             rest //= extent
             ax -= 1
         var out = dst + r * row_bytes

@@ -79,7 +79,7 @@ def _y32(y: F64P, rows: List[Int]) -> List[Float32]:
 
     def run(unit: Int) {imm chunk, imm m, imm rp, imm y, imm op}:
         for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            op[r] = Float32(y[rp[r]])
+            op[unsafe_offset=r] = Float32(y[unsafe_offset=rp[unsafe_offset=r]])
 
     host_parallelize(run, units)
     return out^
@@ -94,7 +94,7 @@ def _scatter(src: F64P, rows: List[Int], dst: F64P):
 
     def run(unit: Int) {imm chunk, imm m, imm rp, imm src, imm dst}:
         for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dst[rp[r]] = src[r]
+            dst[unsafe_offset=rp[unsafe_offset=r]] = src[unsafe_offset=r]
 
     host_parallelize(run, units)
 
@@ -111,7 +111,7 @@ def _unit_fit(which: Int, f: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, fol
     if which == 0:
         var tt = List[Float32](length=m, fill=0.0)
         for r in range(m):  # the training rows' 0/1 labels, one word each (inside one task of the outer split)
-            tt[r] = Float32(t[train[r]])
+            tt[r] = Float32(t[unsafe_offset=train[r]])
         _ = logit_fit(ptr32(xt), ptr32(tt), m, d, logit, coef)
         _ = len(tt)
     else:
@@ -139,9 +139,9 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
         def unit(u: Int) {imm x, imm d, imm y, imm t, imm n, imm folds_view, imm logit, imm reg, imm cp, imm w,
                           imm fail}:
             try:
-                _unit_fit(u % 3, u // 3, x, d, y, t, n, folds_view, logit, reg, cp + u * w)
+                _unit_fit(u % 3, u // 3, x, d, y, t, n, folds_view, logit, reg, cp.unsafe_offset(u * w))
             except problem:
-                fail[u] = String(problem)
+                fail[unsafe_offset=u] = String(problem)
 
         # a fold's three fits on its training rows, all but a k-th of the n; the two outcome fits share them by arm
         var m = n - n // max(k, 1)
@@ -152,7 +152,7 @@ def dr_nuisance_fits(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int]
         _ = len(failures)
     else:
         for u in range(units):  # driver-loop: over the 3 k member fits (a member not safe on host workers)
-            _unit_fit(u % 3, u // 3, x, d, y, t, n, folds, logit, reg, cp + u * w)
+            _unit_fit(u % 3, u // 3, x, d, y, t, n, folds, logit, reg, cp.unsafe_offset(u * w))
     return coefs^
 
 
@@ -192,7 +192,7 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
 
     def unit(u: Int) {imm x, imm d, imm t, imm n, imm folds_view, imm logit_intercept, imm cp, imm w, imm ep,
                       imm m0p, imm m1p}:
-        _unit_predict(u % 3, u // 3, x, d, t, n, folds_view, logit_intercept, cp + u * w, ep, m0p, m1p)
+        _unit_predict(u % 3, u // 3, x, d, t, n, folds_view, logit_intercept, cp.unsafe_offset(u * w), ep, m0p, m1p)
 
     # every unit tests the n rows' folds; the three models read each row once, copied and multiplied
     host_parallelize(unit, units, units * 4 * n + 3 * n * (10 * d + 32))
@@ -216,8 +216,8 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
     var sw = w64(Int(st.unsafe_ptr()))
     var colp = ptr64(cols)
     st[DRS_PHI] = fixed_sum(colp, n)
-    st[DRS_N1] = fixed_sum(colp + 2 * n, n)
-    st[DRS_A] = fixed_sum(colp + n, n)
+    st[DRS_N1] = fixed_sum(colp.unsafe_offset(2 * n), n)
+    st[DRS_A] = fixed_sum(colp.unsafe_offset(n), n)
     dr_estimates(sw, n)
     var sq = List[Float64](length=2 * n, fill=0.0)
     var qw = w64(Int(sq.unsafe_ptr()))
@@ -228,7 +228,7 @@ def dr_post(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
 
     host_parallelize(spread, tasks)
     st[DRS_SQ] = fixed_sum(ptr64(sq), n)
-    st[DRS_SQ2] = fixed_sum(ptr64(sq) + n, n)
+    st[DRS_SQ2] = fixed_sum(ptr64(sq).unsafe_offset(n), n)
     dr_errors(sw, n)
     var phip = ptr64(r.phi)
     copy64(colp, n, phip)

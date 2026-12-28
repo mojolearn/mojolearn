@@ -81,8 +81,8 @@ def transformer_host_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var raw = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var f = List[Float64]()
         for i in range(nf):  # small-loop(at most two admitted floating scalars)
-            f.append(raw[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = transformer_host_block_operation(
+            f.append(raw[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = transformer_host_block_operation(
             code, a, p, f, admitted)
         return 0
     except problem:

@@ -161,7 +161,7 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
                 Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
             if not cell[].live or cell[].generation != handle // Self.span:
                 raise Error(String(Self.gone))
-            return Int(UnsafePointer(to=cell[].state))
+            return Int(Pointer(to=cell[].state))
         finally:
             shared_slot_unlock(lock)
 
@@ -205,7 +205,7 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
             Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
         if not cell[].live or cell[].generation != handle // Self.span:
             return MemberStoreHold(0, lock)
-        return MemberStoreHold(Int(UnsafePointer(to=cell[].state)), lock)
+        return MemberStoreHold(Int(Pointer(to=cell[].state)), lock)
 
     @staticmethod
     def lock_word() raises -> MutPointer[Int64, MutUntrackedOrigin]:
@@ -232,7 +232,7 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
             Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
         if not cell[].live:
             return 0
-        return Int(UnsafePointer(to=cell[].state))
+        return Int(Pointer(to=cell[].state))
 
 
 # ---------------------------------------------------------------- THE LOCK-FREE FORM (lane stores-rest, 2026-12-11)
@@ -324,13 +324,13 @@ struct MemberStoreFixed[S: Movable & Defaultable & Deinitable, name: StaticStrin
         if handle <= 0 or index < 0 or index >= Self.chunk_limit * Self.chunk:
             raise Error(String(Self.gone))
         var store = Self.SLOT.get_or_create_ptr()
-        var base = store[].addresses.unsafe_ptr()[index // Self.chunk]
+        var base = store[].addresses.unsafe_ptr()[unsafe_offset=index // Self.chunk]
         if base == 0:
             raise Error(String(Self.gone))
         var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(base, index))
         if not cell[].live or cell[].generation != handle // Self.span:
             raise Error(String(Self.gone))
-        return Int(UnsafePointer(to=cell[].state))
+        return Int(Pointer(to=cell[].state))
 
     @staticmethod
     def release(handle: Int) raises -> Self.S:

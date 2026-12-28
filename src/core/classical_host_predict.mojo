@@ -269,7 +269,7 @@ def host_ols_predict_targets_into(
         var hi = min(lo + chunk, n_rows)
         for i in range(lo, hi):
             for j in range(targets):
-                var b = Float32(intercepts[j])
+                var b = Float32(intercepts[unsafe_offset=j])
                 if b != Float32(0.0):
                     var v = ftz(dst.unsafe_load(i * targets + j))
                     dst.unsafe_store(i * targets + j, ftz(v + ftz(b)))

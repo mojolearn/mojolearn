@@ -289,15 +289,15 @@ def host_embedding_backward(
 
     def _fold_rows(task: Int) {imm dw, imm dy, imm bp, imm pp, imm vocab, imm width, imm chunk}:
         for v in range(task * chunk, min((task + 1) * chunk, vocab)):
-            var lo = Int(bp[v])
-            var hi = Int(bp[v + 1])
+            var lo = Int(bp[unsafe_offset=v])
+            var hi = Int(bp[unsafe_offset=v + 1])
             if lo >= hi:
                 continue
             for j in range(width):
                 var cell = v * width + j
                 var acc = dw.unsafe_load(cell)
                 for r in range(lo, hi):
-                    var t = Int(pp[r])
+                    var t = Int(pp[unsafe_offset=r])
                     acc = ftz(ftz(acc) + ftz(dy.unsafe_load(t * width + j)))
                 dw.unsafe_store(cell, ftz(acc))
 

@@ -78,12 +78,12 @@ def _layout(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> 
     if not scalars.dense_host(MEMBER_F64) or scalars.rows * scalars.cols < 4:
         raise Error("RuntimeError: mojolearn core: a recurrent state's scalars are [n_iter, T, features, outputs, ...]")
     var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
-    var features = Int(s[2])
-    var outputs = Int(s[3])
+    var features = Int(s[unsafe_offset=2])
+    var outputs = Int(s[unsafe_offset=3])
     var form = member_block_view(plan, state, _BLOCK_FORM)
     var dirs = 1
     if form.dense_host(MEMBER_F64) and form.rows * form.cols >= 1:
-        dirs = 2 if Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=form.data)[0]) == 2 else 1
+        dirs = 2 if Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=form.data)[unsafe_offset=0]) == 2 else 1
     var bias = not (len(record.fit_words) > _FIT_BIAS and record.fit_words[_FIT_BIAS] == 0.0 and _bias_given(record))
     var got = SequenceLayout()
     got.total = recurrent_state_layout(gates, Int(record.words[_W_HIDDEN]), Int(record.words[_W_LAYERS]), features,
@@ -161,7 +161,7 @@ def sequence_load_state_dict(plan: MemberPlan, record: MemberSchemaRecord, state
             raise Error(layout.names[i] + ": shape differs from the recurrent parameter layout")
         var src = lent_f64_ptr(value)
         for j in range(count):  # small-loop(one named array's words: the door's float32 admission of them)
-            packed[offset + j] = Float32(src[j])
+            packed[offset + j] = Float32(src[unsafe_offset=j])
         offset += layout.counts[i]
     var call = MemberCall(plan.route, state)
     call.flags = MEMBER_FAMILY_QUERY

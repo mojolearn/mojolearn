@@ -51,14 +51,14 @@ def saem_design_kernel[K: Int](sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: 
     var t = _tid()
     if t >= Int(n_sub):
         return
-    saem_subject_design(spec_read[K](sp, fs), saem_spec_read(sw), spar, cov + t * Int(ncov), dst + t * DS_STRIDE)
+    saem_subject_design(spec_read[K](sp, fs), saem_spec_read(sw), spar, cov.unsafe_offset(t * Int(ncov)), dst.unsafe_offset(t * DS_STRIDE))
 
 
 def saem_init_kernel[K: Int](sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, z: NF, n_sub: Int32, n_units: Int32):
     var u = _tid()
     if u >= Int(n_units):
         return
-    saem_subject_init(spec_read[K](sp, fs), saem_spec_read(sw), spar, cov + (u % Int(n_sub)) * Int(ncov), z + u * MQ)
+    saem_subject_init(spec_read[K](sp, fs), saem_spec_read(sw), spar, cov.unsafe_offset((u % Int(n_sub)) * Int(ncov)), z.unsafe_offset(u * MQ))
 
 
 def saem_mcmc_kernel[K: Int, X: Bool](
@@ -74,9 +74,9 @@ def saem_mcmc_kernel[K: Int, X: Bool](
     var sidx = u % Int(n_sub)
     var lw = Array[Float32, PasLocalWords[X].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    saem_subject_mcmc[X](spec_read[K, X](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
-                      cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u, z + u * MQ, ue + u * MQ,
-                      st + u * SA_STRIDE, pas_thread_arena[X](arena, u, lw_p))
+    saem_subject_mcmc[X](spec_read[K, X](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]),
+                      cov.unsafe_offset(sidx * Int(ncov)), _seed(seed_lo, seed_hi), Int(it), u, z.unsafe_offset(u * MQ), ue.unsafe_offset(u * MQ),
+                      st.unsafe_offset(u * SA_STRIDE), pas_thread_arena[X](arena, u, lw_p))
     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
     _ = lw^
 
@@ -92,8 +92,8 @@ def saem_derivs_kernel[K: Int, H: Bool, X: Bool](
     var pp = Int(p) * Int(p)
     var lw = Array[Float32, PasLocalWords[X].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    saem_subject_derivs[H, X](spec_read[K, X](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
-                           cov + sidx * Int(ncov), z + u * MQ, rows + u * OUT_STRIDE, hess + u * pp, Int(p),
+    saem_subject_derivs[H, X](spec_read[K, X](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]),
+                           cov.unsafe_offset(sidx * Int(ncov)), z.unsafe_offset(u * MQ), rows.unsafe_offset(u * OUT_STRIDE), hess.unsafe_offset(u * pp), Int(p),
                            pas_thread_arena[X](arena, u, lw_p))
     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
     _ = lw^
@@ -124,9 +124,9 @@ def saem_is_kernel[K: Int, X: Bool](
     var b = u % Int(n_blocks)
     var lw = Array[Float32, PasLocalWords[X].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    saem_subject_is[X](spec_read[K, X](sp, fs), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * Int(ncov),
-                    cm + sidx * MQ, cv + sidx * MQ, _seed(seed_lo, seed_hi), sidx, b, Int(n_is), Int(nu), ct,
-                    blocks + u * IS_STRIDE, pas_thread_arena[X](arena, u, lw_p))
+    saem_subject_is[X](spec_read[K, X](sp, fs), spar, rf, ri, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]), cov.unsafe_offset(sidx * Int(ncov)),
+                    cm.unsafe_offset(sidx * MQ), cv.unsafe_offset(sidx * MQ), _seed(seed_lo, seed_hi), sidx, b, Int(n_is), Int(nu), ct,
+                    blocks.unsafe_offset(u * IS_STRIDE), pas_thread_arena[X](arena, u, lw_p))
     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
     _ = lw^
 

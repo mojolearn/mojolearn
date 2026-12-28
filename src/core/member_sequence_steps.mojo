@@ -62,7 +62,7 @@ def _step_starts(lengths: Int, n: Int, steps: Int, operation: String, mut starts
     starts[0] = 0
     var lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths)
     for i in range(n):  # driver-loop: over the sequences (a running sum of their lengths)
-        var v = lp[i]
+        var v = lp[unsafe_offset=i]
         var whole = 0
         if v >= Float32(1) and v < Float32(Int.MAX):  # NaN fails here; the float32 bound is read as recurrent_length_valid
             whole = Int(v)
@@ -136,8 +136,8 @@ def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, leng
                          imm chunk}:
         var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's sequences
-            var lo = sp[i] if has_lens else i * steps
-            var valid = (sp[i + 1] - lo) if has_lens else steps
+            var lo = sp[unsafe_offset=i] if has_lens else i * steps
+            var valid = (sp[unsafe_offset=i + 1] - lo) if has_lens else steps
             var src = first + i * row_jump
             if step_jump == b:
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + lo * b), src=_U8P(unsafe_from_address=src),
@@ -165,7 +165,7 @@ def _text_steps(data: Int, n: Int, steps: Int, column_major: Bool, starts: List[
     var p = 0
     for k in range(count):  # native input marshaling: the packed values' NULs, one walk
         at[k] = p
-        while src[p] != 0:  # native input marshaling: one value's bytes
+        while src[unsafe_offset=p] != 0:  # native input marshaling: one value's bytes
             p += 1
         p += 1
     at[count] = p
@@ -216,15 +216,15 @@ def sequence_step_codes(mut codes: List[Int32], n: Int, steps: Int, starts: List
         var op = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
         var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's sequences
-            var lo = sp[i] if has_lens else i * steps
-            var valid = (sp[i + 1] - lo) if has_lens else steps
+            var lo = sp[unsafe_offset=i] if has_lens else i * steps
+            var valid = (sp[unsafe_offset=i + 1] - lo) if has_lens else steps
             for s in range(valid):  # native input marshaling: one sequence's valid steps
-                var c = cp[lo + s]
+                var c = cp[unsafe_offset=lo + s]
                 if check and c < 0:
-                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bp)[t] = 1
-                op[i * steps + s] = c
+                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bp)[unsafe_offset=t] = 1
+                op[unsafe_offset=i * steps + s] = c
             for s in range(valid, steps):  # native input marshaling: one sequence's padded steps
-                op[i * steps + s] = 0
+                op[unsafe_offset=i * steps + s] = 0
 
     host_parallelize(_lay, tasks)
     _ = len(codes)  # read by the tasks through `src`

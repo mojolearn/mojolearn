@@ -17,8 +17,8 @@ diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
                  var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
                  var base = Int(labels_i[row]) * mo_outputs
                  for o in range(mo_outputs):  # small-loop(the outputs of one row)
--                    var moff = (o * mo_stride + Int(codes[base + o])) * nb + b
-+                    var moff = ((mo_outputs - 1 - o) * mo_stride + Int(codes[base + o])) * nb + b  # SABOTAGE (trees-multi-hist-swap): each output counted in the mirrored output's planes
+-                    var moff = (o * mo_stride + Int(codes[unsafe_offset=base + o])) * nb + b
++                    var moff = ((mo_outputs - 1 - o) * mo_stride + Int(codes[unsafe_offset=base + o])) * nb + b  # SABOTAGE (trees-multi-hist-swap): each output counted in the mirrored output's planes
                      counts[moff] = counts[moff] + UInt32(1)
                      if weighted:
                          wraw[moff] = wraw[moff] + Int32(weights[row] * wscale)
@@ -26,8 +26,8 @@ diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
          # `labels_i` holds the row's original index; its per-output codes are at `codes[orig * mo_outputs + o]`
          var base = Int(labels_i[row]) * mo_outputs
          for o in range(mo_outputs):  # small-loop(the outputs of one row)
--            var plane = o * mo_stride + Int(codes[base + o])
-+            var plane = (mo_outputs - 1 - o) * mo_stride + Int(codes[base + o])  # SABOTAGE (trees-multi-hist-swap)
+-            var plane = o * mo_stride + Int(codes[unsafe_offset=base + o])
++            var plane = (mo_outputs - 1 - o) * mo_stride + Int(codes[unsafe_offset=base + o])  # SABOTAGE (trees-multi-hist-swap)
              if weighted_obj:
                  whist[plane] = whist[plane] + Int32(weights[row] * wscale)
              else:

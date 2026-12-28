@@ -118,7 +118,7 @@ def _is_mlckpt(bytes: Int, length: Int) -> Bool:
     var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes)
     var magic: List[Int] = [0x4D, 0x4C, 0x43, 0x4B, 0x50, 0x54, 0x30, 0x31]
     for k in range(8):  # small-loop(8: the magic's bytes)
-        if Int(p[k]) != magic[k]:
+        if Int(p[unsafe_offset=k]) != magic[k]:
             return False
     return True
 

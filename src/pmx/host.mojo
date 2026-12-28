@@ -163,7 +163,7 @@ def pmx_segq_host(vals: PF, segs: PU, n: Int, n_seg: Int, probs: PF, n_p: Int, q
         if m < PMX_WIDE_SEG:
             continue
         wide[s] = Int32(1)
-        _wide_segment(vals, op + Int(start[s]), m, ep + s)
+        _wide_segment(vals, op.unsafe_offset(Int(start[s])), m, ep.unsafe_offset(s))
     var wp = _pi(Int(wide.unsafe_ptr()))
 
     def body(c: Int) {imm vals, imm op, imm sp, imm cp, imm ep, imm wp, imm probs, imm n_p, imm q, imm n_seg,
@@ -221,7 +221,7 @@ def _wide_segment(vals: PF, members: PU, m: Int, cens: PI):
     def key_task(c: Int) {imm vals, imm members, imm kp, imm m}:
         for i in range(c * _WIDE_CHUNK, min(m, (c + 1) * _WIDE_CHUNK)):  # driver-loop: over one task's members
             # the order key is a 32-bit word: exact in a float64, so the float order is the key order
-            kp[i] = Float64(Int(pmx_order_key(vals.unsafe_load(Int(members.unsafe_load(i))))))
+            kp[unsafe_offset=i] = Float64(Int(pmx_order_key(vals.unsafe_load(Int(members.unsafe_load(i))))))
 
     host_parallelize(key_task, nch, 8 * m)
     var ids = host_sort_ids64(kp, m)
@@ -235,7 +235,7 @@ def _wide_segment(vals: PF, members: PU, m: Int, cens: PI):
         var ninf = -_nd_inf()
         var nc = 0
         for i in range(c * _WIDE_CHUNK, min(m, (c + 1) * _WIDE_CHUNK)):  # driver-loop: over one task's positions
-            var o = members.unsafe_load(ip[i])
+            var o = members.unsafe_load(ip[unsafe_offset=i])
             srp.unsafe_store(i, o)
             if vals.unsafe_load(Int(o)) == ninf:
                 nc += 1

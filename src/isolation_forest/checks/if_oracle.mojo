@@ -315,7 +315,7 @@ def _oracle_tree(
             var src_col = c
             if len(t.features) > 0:
                 src_col = Int(t.features[c])
-            t.local.append(xp[src_row * n_cols + src_col])
+            t.local.append(xp[unsafe_offset=src_row * n_cols + src_col])
     # build
     var idx = List[Int]()
     for i in range(n_sampled_rows):
@@ -398,7 +398,7 @@ def oracle_fit(
         var lo = task * tree_chunk
         var hi = min(lo + tree_chunk, n_trees)
         for tree_id in range(lo, hi):
-            tp[tree_id] = _oracle_tree(
+            tp[unsafe_offset=tree_id] = _oracle_tree(
                 tree_start + tree_id, xp, n_rows, n_cols, params, n_sampled_rows,
                 n_sampled_features, max_depth, max_nodes_per_tree, seqp, offp,
             )
@@ -452,19 +452,19 @@ def oracle_path_lengths(
             for t in range(n_trees):
                 var node = 0
                 while True:
-                    var fe = Int(tp[t].feat[node])
+                    var fe = Int(tp[unsafe_offset=t].feat[node])
                     if fe < 0:
                         break
-                    var v = xp[i * n_cols + fe]
-                    if v < tp[t].thr[node]:
-                        node = Int(tp[t].left[node])
+                    var v = xp[unsafe_offset=i * n_cols + fe]
+                    if v < tp[unsafe_offset=t].thr[node]:
+                        node = Int(tp[unsafe_offset=t].left[node])
                     else:
-                        node = Int(tp[t].right[node])
-                total = ftz(total + tp[t].thr[node])
+                        node = Int(tp[unsafe_offset=t].right[node])
+                total = ftz(total + tp[unsafe_offset=t].thr[node])
             var pl = Float32(0.0)
             if n_trees > 0:
                 pl = ftz(total / Float32(n_trees))
-            op[i] = pl
+            op[unsafe_offset=i] = pl
     if tasks == 1:
         task(0)
     else:

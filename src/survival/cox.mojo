@@ -120,20 +120,20 @@ def cox_width(p: Int) -> Int:
 def cox_square_body(i: Int, x: WP64, mean: WP64, dev: WP64, p: Int):
     """dev[i, j] = (x[i, j] - mean[j])^2 (the moments' second pass)."""
     for j in range(p):  # covariates
-        var d = wsub(x[i * p + j], mean[j])
-        dev[i * p + j] = wmul(d, d)
+        var d = wsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j])
+        dev[unsafe_offset=i * p + j] = wmul(d, d)
 
 
 @always_inline
 def cox_mean_body(j: Int, sums: WP64, n: Int):
     """sums[j] <- sums[j] / n, in place."""
-    sums[j] = wdiv(sums[j], wint(n))
+    sums[unsafe_offset=j] = wdiv(sums[unsafe_offset=j], wint(n))
 
 
 @always_inline
 def cox_std_body(j: Int, sums: WP64, n: Int):
     """sums[j] <- sqrt(sums[j] / (n - 1)) (ddof 1, as pandas), 0 for one row."""
-    sums[j] = wsqrt(wdiv(sums[j], wint(n - 1))) if n > 1 else W_ZERO
+    sums[unsafe_offset=j] = wsqrt(wdiv(sums[unsafe_offset=j], wint(n - 1))) if n > 1 else W_ZERO
 
 
 @always_inline
@@ -141,57 +141,57 @@ def cox_gather_body(r: Int, order: IP32, x: WP64, t: WP64, e: WP64, w: WP64, cod
                     ent: WP64, has_entry: Bool, mean: WP64, std: WP64, p: Int, xs: WP64, ts: WP64, es: WP64,
                     ws: WP64, st: IP32, ens: WP64):
     """Sorted position r: its standardized covariates and its time, event, weight, stratum (and entry)."""
-    var i = Int(order[r])
+    var i = Int(order[unsafe_offset=r])
     for j in range(p):  # covariates
-        xs[r * p + j] = wdiv(wsub(x[i * p + j], mean[j]), std[j])
-    ts[r] = t[i]
-    es[r] = e[i]
-    ws[r] = w[i]
-    st[r] = codes[i] if has_strata else Int32(0)
+        xs[unsafe_offset=r * p + j] = wdiv(wsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j]), std[unsafe_offset=j])
+    ts[unsafe_offset=r] = t[unsafe_offset=i]
+    es[unsafe_offset=r] = e[unsafe_offset=i]
+    ws[unsafe_offset=r] = w[unsafe_offset=i]
+    st[unsafe_offset=r] = codes[unsafe_offset=i] if has_strata else Int32(0)
     if has_entry:
-        ens[r] = ent[i]
+        ens[unsafe_offset=r] = ent[unsafe_offset=i]
 
 
 @always_inline
 def cox_flags_body(r: Int, ts: WP64, st: IP32, gstart: BP8, sstart: BP8):
     """Whether sorted position r starts a stratum and whether it starts a tie group."""
-    var new_stratum = r == 0 or st[r] != st[r - 1]
-    sstart[r] = Int8(1) if new_stratum else Int8(0)
-    gstart[r] = Int8(1) if (new_stratum or not weq(ts[r], ts[r - 1])) else Int8(0)
+    var new_stratum = r == 0 or st[unsafe_offset=r] != st[unsafe_offset=r - 1]
+    sstart[unsafe_offset=r] = Int8(1) if new_stratum else Int8(0)
+    gstart[unsafe_offset=r] = Int8(1) if (new_stratum or not weq(ts[unsafe_offset=r], ts[unsafe_offset=r - 1])) else Int8(0)
 
 
 @always_inline
 def cox_inverse_body(r: Int, order: IP32, inv: IP32):
     """inv[order[r]] = r: the sorted position of every caller row."""
-    inv[Int(order[r])] = Int32(r)
+    inv[unsafe_offset=Int(order[unsafe_offset=r])] = Int32(r)
 
 
 @always_inline
 def cox_entry_place_body(q: Int, eorder: IP32, inv: IP32, ent: WP64, epos: IP32, een: WP64):
     """E-order position q: the sorted (A-order) position of its row and its entry time."""
-    var i = Int(eorder[q])
-    epos[q] = inv[i]
-    een[q] = ent[i]
+    var i = Int(eorder[unsafe_offset=q])
+    epos[unsafe_offset=q] = inv[unsafe_offset=i]
+    een[unsafe_offset=q] = ent[unsafe_offset=i]
 
 
 @always_inline
 def cox_entry_bound_body(g: Int, groups: IP32, ts: WP64, st: IP32, een: WP64, sb: IP32, bq: IP32):
     """The last E-order position of group g's stratum whose entry is >= the group's time, or -1 (a binary search over
     the stratum's entries, descending)."""
-    var last = Int(groups[g + 1]) - 1
-    var tg = ts[last]
-    var s = Int(st[last])
-    var lo = Int(sb[s])
-    var hi = Int(sb[s + 1])
+    var last = Int(groups[unsafe_offset=g + 1]) - 1
+    var tg = ts[unsafe_offset=last]
+    var s = Int(st[unsafe_offset=last])
+    var lo = Int(sb[unsafe_offset=s])
+    var hi = Int(sb[unsafe_offset=s + 1])
     var a = lo
     var b = hi
     while a < b:  # small-loop(log2 stratum size: a binary search)
         var mid = (a + b) // 2
-        if wle(tg, een[mid]):
+        if wle(tg, een[unsafe_offset=mid]):
             a = mid + 1
         else:
             b = mid
-    bq[g] = Int32(a - 1) if a > lo else Int32(-1)
+    bq[unsafe_offset=g] = Int32(a - 1) if a > lo else Int32(-1)
 
 
 @always_inline
@@ -200,7 +200,7 @@ def cox_eta_word(r: Int, xs: WP64, beta: WP64, p: Int) -> UInt64:
     from +0.0: the one body of the step's terms, the fitted risk terms and the residuals' partial hazard."""
     var s = W_ZERO
     for j in range(p):  # covariates, ascending
-        s = wadd(s, wmul(xs[r * p + j], beta[j]))
+        s = wadd(s, wmul(xs[unsafe_offset=r * p + j], beta[unsafe_offset=j]))
     return s
 
 
@@ -209,35 +209,35 @@ def cox_terms_body(r: Int, xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, 
                    width: Int):
     """Sorted position r: eta = x_std . beta (ascending covariates) and the row's work words."""
     var s = cox_eta_word(r, xs, beta, p)
-    eta[r] = s
-    var row = a + r * width
-    var ew = wmul(ws[r], wexp(s))
-    var ev = es[r]
-    var we = wmul(ws[r], ev)
-    row[0] = ew
-    row[m] = wmul(ew, ev)
+    eta[unsafe_offset=r] = s
+    var row = a.unsafe_offset(r * width)
+    var ew = wmul(ws[unsafe_offset=r], wexp(s))
+    var ev = es[unsafe_offset=r]
+    var we = wmul(ws[unsafe_offset=r], ev)
+    row[unsafe_offset=0] = ew
+    row[unsafe_offset=m] = wmul(ew, ev)
     var at = 1 + p
     for k in range(p):  # covariates
-        var ak = wmul(ew, xs[r * p + k])
-        row[1 + k] = ak
-        row[m + 1 + k] = wmul(ak, ev)
-        row[2 * m + k] = wmul(we, xs[r * p + k])
+        var ak = wmul(ew, xs[unsafe_offset=r * p + k])
+        row[unsafe_offset=1 + k] = ak
+        row[unsafe_offset=m + 1 + k] = wmul(ak, ev)
+        row[unsafe_offset=2 * m + k] = wmul(we, xs[unsafe_offset=r * p + k])
         for l in range(k, p):  # the packed upper triangle
-            var b = wmul(ak, xs[r * p + l])
-            row[at] = b
-            row[m + at] = wmul(b, ev)
+            var b = wmul(ak, xs[unsafe_offset=r * p + l])
+            row[unsafe_offset=at] = b
+            row[unsafe_offset=m + at] = wmul(b, ev)
             at += 1
-    row[2 * m + p] = we
-    row[2 * m + p + 1] = wmul(we, s)
+    row[unsafe_offset=2 * m + p] = we
+    row[unsafe_offset=2 * m + p + 1] = wmul(we, s)
 
 
 @always_inline
 def cox_entry_copy_body(q: Int, epos: IP32, a: WP64, width: Int, ea: WP64, ecols: Int):
     """E-order row q: the first `ecols` words of its sorted row (its risk terms)."""
-    var src = a + Int(epos[q]) * width
-    var dst = ea + q * ecols
+    var src = a.unsafe_offset(Int(epos[unsafe_offset=q]) * width)
+    var dst = ea.unsafe_offset(q * ecols)
     for c in range(ecols):  # the risk words
-        dst[c] = src[c]
+        dst[unsafe_offset=c] = src[unsafe_offset=c]
 
 
 @always_inline
@@ -245,8 +245,8 @@ def _risk[ENTRY: Bool](row: WP64, erow: WP64, has: Bool, c: Int) -> UInt64:
     """Risk word c of a group: the scanned sum, less the late entrants' scanned sum with left truncation."""
     comptime if ENTRY:
         if has:
-            return wsub(row[c], erow[c])
-    return row[c]
+            return wsub(row[unsafe_offset=c], erow[unsafe_offset=c])
+    return row[unsafe_offset=c]
 
 
 @always_inline
@@ -254,50 +254,50 @@ def _risk[ENTRY: Bool](row: WP64, erow: WP64, has: Bool, c: Int) -> UInt64:
 def cox_group_count_body(g: Int, groups: IP32, es: WP64, gcount: IP32):
     """Tie group g's event count (exact; once per fit: it does not change across the iterations)."""
     var count = 0
-    for r in range(Int(groups[g]), Int(groups[g + 1])):  # the group's rows
-        if not weq(es[r], W_ZERO):
+    for r in range(Int(groups[unsafe_offset=g]), Int(groups[unsafe_offset=g + 1])):  # the group's rows
+        if not weq(es[unsafe_offset=r], W_ZERO):
             count += 1
-    gcount[g] = Int32(count)
+    gcount[unsafe_offset=g] = Int32(count)
 
 
 @always_inline
 def cox_group_body[ENTRY: Bool](g: Int, groups: IP32, gcount: IP32, a: WP64, ea: WP64, bq: IP32, qp: WP64,
                                 width: Int, m: Int, p: Int, ties: Int):
     """Tie group g's m output words (loglik, grad, packed Hessian) from its last row's scanned sums."""
-    var q = qp + g * m
+    var q = qp.unsafe_offset(g * m)
     for c in range(m):  # the group's output words
-        q[c] = W_ZERO
-    var last = Int(groups[g + 1]) - 1
-    var count = Int(gcount[g])
+        q[unsafe_offset=c] = W_ZERO
+    var last = Int(groups[unsafe_offset=g + 1]) - 1
+    var count = Int(gcount[unsafe_offset=g])
     if count == 0:
         return
-    var row = a + last * width
+    var row = a.unsafe_offset(last * width)
     var has = False
     var erow = ea
     comptime if ENTRY:
-        var b = Int(bq[g])
+        var b = Int(bq[unsafe_offset=g])
         has = b >= 0
         if has:
-            erow = ea + b * m
-    var dw = row[2 * m + p]
+            erow = ea.unsafe_offset(b * m)
+    var dw = row[unsafe_offset=2 * m + p]
     var terms_n = count if ties == COX_EFRON else 1
     var wa = wdiv(dw, wint(terms_n))
-    q[0] = row[2 * m + p + 1]
+    q[unsafe_offset=0] = row[unsafe_offset=2 * m + p + 1]
     for k in range(p):  # covariates
-        q[1 + k] = row[2 * m + k]
+        q[unsafe_offset=1 + k] = row[unsafe_offset=2 * m + k]
     for l_term in range(terms_n):  # Efron's terms of the tie group (one for Breslow)
         var phi = wdiv(wint(l_term), wint(terms_n)) if ties == COX_EFRON else W_ZERO
-        var d0 = wsub(_risk[ENTRY](row, erow, has, 0), wmul(phi, row[m]))
-        q[0] = wsub(q[0], wmul(wa, wlog(d0)))
+        var d0 = wsub(_risk[ENTRY](row, erow, has, 0), wmul(phi, row[unsafe_offset=m]))
+        q[unsafe_offset=0] = wsub(q[unsafe_offset=0], wmul(wa, wlog(d0)))
         var at = 1 + p
         for k in range(p):  # covariates
-            var d1k = wsub(_risk[ENTRY](row, erow, has, 1 + k), wmul(phi, row[m + 1 + k]))
+            var d1k = wsub(_risk[ENTRY](row, erow, has, 1 + k), wmul(phi, row[unsafe_offset=m + 1 + k]))
             var ak = wdiv(d1k, d0)
-            q[1 + k] = wsub(q[1 + k], wmul(wa, ak))
+            q[unsafe_offset=1 + k] = wsub(q[unsafe_offset=1 + k], wmul(wa, ak))
             for l in range(k, p):  # the packed upper triangle
-                var d1l = wsub(_risk[ENTRY](row, erow, has, 1 + l), wmul(phi, row[m + 1 + l]))
-                var d2 = wsub(_risk[ENTRY](row, erow, has, at), wmul(phi, row[m + at]))
-                q[at] = wadd(q[at], wmul(wa, wsub(wmul(ak, wdiv(d1l, d0)), wdiv(d2, d0))))
+                var d1l = wsub(_risk[ENTRY](row, erow, has, 1 + l), wmul(phi, row[unsafe_offset=m + 1 + l]))
+                var d2 = wsub(_risk[ENTRY](row, erow, has, at), wmul(phi, row[unsafe_offset=m + at]))
+                q[unsafe_offset=at] = wadd(q[unsafe_offset=at], wmul(wa, wsub(wmul(ak, wdiv(d1l, d0)), wdiv(d2, d0))))
                 at += 1
 
 
@@ -313,8 +313,8 @@ comptime COX_TIE_SPLIT = 256
 @always_inline
 def cox_tie_any_body(g: Int, gcount: IP32, flag: IP32):
     """Group g sets the fit's flag word when its event count exceeds COX_TIE_SPLIT (every writer writes 1)."""
-    if Int(gcount[g]) > COX_TIE_SPLIT:
-        flag[0] = Int32(1)
+    if Int(gcount[unsafe_offset=g]) > COX_TIE_SPLIT:
+        flag[unsafe_offset=0] = Int32(1)
 
 
 @always_inline
@@ -325,37 +325,37 @@ def cox_tie_term_body[ENTRY: Bool](r: Int, gop: IP32, groups: IP32, gcount: IP32
     Dw/count D1/D0 and Dw/count (D1 D1^T / D0^2 - D2 / D0), the summands of `cox_group_body`'s loop) into row r of
     `tp`. Every other row of `tp` is never written (zero, allocated so once per fit), so the segmented scan of `tp`
     over the groups (survival/scan.mojo's fixed order) ends each large group's rows with its term sums."""
-    var g = Int(gop[r])
-    var count = Int(gcount[g])
+    var g = Int(gop[unsafe_offset=r])
+    var count = Int(gcount[unsafe_offset=g])
     if count <= COX_TIE_SPLIT:
         return
-    var first = Int(groups[g])
+    var first = Int(groups[unsafe_offset=g])
     var l_term = r - first
     if l_term >= count:
         return
-    var last = Int(groups[g + 1]) - 1
-    var row = a + last * width
+    var last = Int(groups[unsafe_offset=g + 1]) - 1
+    var row = a.unsafe_offset(last * width)
     var has = False
     var erow = ea
     comptime if ENTRY:
-        var b = Int(bq[g])
+        var b = Int(bq[unsafe_offset=g])
         has = b >= 0
         if has:
-            erow = ea + b * m
-    var wa = wdiv(row[2 * m + p], wint(count))
+            erow = ea.unsafe_offset(b * m)
+    var wa = wdiv(row[unsafe_offset=2 * m + p], wint(count))
     var phi = wdiv(wint(l_term), wint(count))
-    var t = tp + r * m
-    var d0 = wsub(_risk[ENTRY](row, erow, has, 0), wmul(phi, row[m]))
-    t[0] = wmul(wa, wlog(d0))
+    var t = tp.unsafe_offset(r * m)
+    var d0 = wsub(_risk[ENTRY](row, erow, has, 0), wmul(phi, row[unsafe_offset=m]))
+    t[unsafe_offset=0] = wmul(wa, wlog(d0))
     var at = 1 + p
     for k in range(p):  # covariates
-        var d1k = wsub(_risk[ENTRY](row, erow, has, 1 + k), wmul(phi, row[m + 1 + k]))
+        var d1k = wsub(_risk[ENTRY](row, erow, has, 1 + k), wmul(phi, row[unsafe_offset=m + 1 + k]))
         var ak = wdiv(d1k, d0)
-        t[1 + k] = wmul(wa, ak)
+        t[unsafe_offset=1 + k] = wmul(wa, ak)
         for l in range(k, p):  # the packed upper triangle
-            var d1l = wsub(_risk[ENTRY](row, erow, has, 1 + l), wmul(phi, row[m + 1 + l]))
-            var d2 = wsub(_risk[ENTRY](row, erow, has, at), wmul(phi, row[m + at]))
-            t[at] = wmul(wa, wsub(wmul(ak, wdiv(d1l, d0)), wdiv(d2, d0)))
+            var d1l = wsub(_risk[ENTRY](row, erow, has, 1 + l), wmul(phi, row[unsafe_offset=m + 1 + l]))
+            var d2 = wsub(_risk[ENTRY](row, erow, has, at), wmul(phi, row[unsafe_offset=m + at]))
+            t[unsafe_offset=at] = wmul(wa, wsub(wmul(ak, wdiv(d1l, d0)), wdiv(d2, d0)))
             at += 1
 
 
@@ -366,32 +366,32 @@ def cox_group_split_body[ENTRY: Bool](g: Int, groups: IP32, gcount: IP32, a: WP6
     COX_TIE_SPLIT events runs `cox_group_body` itself (the same words); a larger one takes its Efron sums from the
     scanned term rows `tsum` at its last row (`cox_tie_term_body`) instead of its serial loop. Bits change for the
     large groups only (their term sum folds in the scan's fixed order, the same on every column)."""
-    var count = Int(gcount[g])
+    var count = Int(gcount[unsafe_offset=g])
     if count <= COX_TIE_SPLIT or ties != COX_EFRON:
         cox_group_body[ENTRY](g, groups, gcount, a, ea, bq, qp, width, m, p, ties)
         return
-    var q = qp + g * m
-    var last = Int(groups[g + 1]) - 1
-    var row = a + last * width
-    var s = tsum + last * m
-    q[0] = wsub(row[2 * m + p + 1], s[0])
+    var q = qp.unsafe_offset(g * m)
+    var last = Int(groups[unsafe_offset=g + 1]) - 1
+    var row = a.unsafe_offset(last * width)
+    var s = tsum.unsafe_offset(last * m)
+    q[unsafe_offset=0] = wsub(row[unsafe_offset=2 * m + p + 1], s[unsafe_offset=0])
     for k in range(p):  # covariates
-        q[1 + k] = wsub(row[2 * m + k], s[1 + k])
+        q[unsafe_offset=1 + k] = wsub(row[unsafe_offset=2 * m + k], s[unsafe_offset=1 + k])
     for c in range(1 + p, m):  # the packed Hessian words
-        q[c] = s[c]
+        q[unsafe_offset=c] = s[unsafe_offset=c]
 
 
 @always_inline
 def cox_risk_terms_body(r: Int, xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int):
     """Sorted position r at the fitted beta: eta and the row's risk words w e^eta, w e^eta x and its w e."""
     var s = cox_eta_word(r, xs, beta, p)
-    eta[r] = s
+    eta[unsafe_offset=r] = s
     var width = 2 + p
-    var ew = wmul(ws[r], wexp(s))
-    a[r * width] = ew
+    var ew = wmul(ws[unsafe_offset=r], wexp(s))
+    a[unsafe_offset=r * width] = ew
     for k in range(p):  # covariates
-        a[r * width + 1 + k] = wmul(ew, xs[r * p + k])
-    a[r * width + 1 + p] = wmul(ws[r], es[r])
+        a[unsafe_offset=r * width + 1 + k] = wmul(ew, xs[unsafe_offset=r * p + k])
+    a[unsafe_offset=r * width + 1 + p] = wmul(ws[unsafe_offset=r], es[unsafe_offset=r])
 
 
 @always_inline
@@ -399,21 +399,21 @@ def cox_risk_take_body[ENTRY: Bool](g: Int, groups: IP32, a: WP64, ea: WP64, bq:
                                     ost: IP32, otime: WP64, odw: WP64, or0: WP64, or1: WP64):
     """Tie group g of the fitted model: its stratum, time, weighted events and risk sums R0, R1."""
     var width = 2 + p
-    var last = Int(groups[g + 1]) - 1
-    var row = a + last * width
+    var last = Int(groups[unsafe_offset=g + 1]) - 1
+    var row = a.unsafe_offset(last * width)
     var has = False
     var erow = ea
     comptime if ENTRY:
-        var b = Int(bq[g])
+        var b = Int(bq[unsafe_offset=g])
         has = b >= 0
         if has:
-            erow = ea + b * (1 + p)
-    ost[g] = st[last]
-    otime[g] = ts[last]
-    odw[g] = row[1 + p]
-    or0[g] = _risk[ENTRY](row, erow, has, 0)
+            erow = ea.unsafe_offset(b * (1 + p))
+    ost[unsafe_offset=g] = st[unsafe_offset=last]
+    otime[unsafe_offset=g] = ts[unsafe_offset=last]
+    odw[unsafe_offset=g] = row[unsafe_offset=1 + p]
+    or0[unsafe_offset=g] = _risk[ENTRY](row, erow, has, 0)
     for k in range(p):  # covariates
-        or1[g * p + k] = _risk[ENTRY](row, erow, has, 1 + k)
+        or1[unsafe_offset=g * p + k] = _risk[ENTRY](row, erow, has, 1 + k)
 
 
 @always_inline
@@ -423,29 +423,29 @@ def cox_resid_fill_body(gg: Int, g_count: Int, p: Int, rp: WP64, fp: BP8, osp: I
     starts a stratum (the earliest group of its stratum)."""
     var width = 1 + p
     var g = g_count - 1 - gg
-    var h = wdiv(odp[g], o0[g])
-    rp[gg * width] = h
+    var h = wdiv(odp[unsafe_offset=g], o0[unsafe_offset=g])
+    rp[unsafe_offset=gg * width] = h
     for k in range(p):  # covariates
-        rp[gg * width + 1 + k] = wmul(h, wdiv(o1[g * p + k], o0[g]))
-    fp[gg] = Int8(1) if (g == g_count - 1 or osp[g + 1] != osp[g]) else Int8(0)
+        rp[unsafe_offset=gg * width + 1 + k] = wmul(h, wdiv(o1[unsafe_offset=g * p + k], o0[unsafe_offset=g]))
+    fp[unsafe_offset=gg] = Int8(1) if (g == g_count - 1 or osp[unsafe_offset=g + 1] != osp[unsafe_offset=g]) else Int8(0)
 
 
 @always_inline
 def cox_entry_c_body(r: Int, st: IP32, sb: IP32, gop: IP32, gtime: WP64, ens: WP64, g_count: Int, ce: IP32):
     """With left truncation: the reversed position of the latest event group of row r's stratum at or before its
     entry, or -1 (a binary search over the stratum's groups, time descending)."""
-    var s = Int(st[r])
-    var gfirst = Int(gop[Int(sb[s])])
-    var glast = Int(gop[Int(sb[s + 1]) - 1])
+    var s = Int(st[unsafe_offset=r])
+    var gfirst = Int(gop[unsafe_offset=Int(sb[unsafe_offset=s])])
+    var glast = Int(gop[unsafe_offset=Int(sb[unsafe_offset=s + 1]) - 1])
     var lo = gfirst
     var hi = glast + 1
     while lo < hi:  # small-loop(log2 groups: a binary search)
         var mid = (lo + hi) // 2
-        if wle(gtime[mid], ens[r]):
+        if wle(gtime[unsafe_offset=mid], ens[unsafe_offset=r]):
             hi = mid
         else:
             lo = mid + 1
-    ce[r] = Int32(g_count - 1 - lo) if lo <= glast else Int32(-1)
+    ce[unsafe_offset=r] = Int32(g_count - 1 - lo) if lo <= glast else Int32(-1)
 
 
 @always_inline
@@ -454,27 +454,27 @@ def cox_resid_body[ENTRY: Bool](r: Int, order: IP32, gop: IP32, xs: WP64, es: WP
     """Sorted position r: its weighted score residual w_i r_i (Breslow form, module docstring of the door) into the
     caller's row order."""
     var width = 1 + p
-    var g = Int(gop[r])
+    var g = Int(gop[unsafe_offset=r])
     var gg = g_count - 1 - g
-    var c0 = rp[gg * width]
+    var c0 = rp[unsafe_offset=gg * width]
     var cb = -1
     comptime if ENTRY:
-        cb = Int(ce[r])
+        cb = Int(ce[unsafe_offset=r])
         if cb >= 0:
-            c0 = wsub(c0, rp[cb * width])
-    var ex = wexp(eta[r])
-    var i = Int(order[r])
-    var event = not weq(es[r], W_ZERO)
+            c0 = wsub(c0, rp[unsafe_offset=cb * width])
+    var ex = wexp(eta[unsafe_offset=r])
+    var i = Int(order[unsafe_offset=r])
+    var event = not weq(es[unsafe_offset=r], W_ZERO)
     for k in range(p):  # covariates
-        var x = xs[r * p + k]
-        var ck = rp[gg * width + 1 + k]
+        var x = xs[unsafe_offset=r * p + k]
+        var ck = rp[unsafe_offset=gg * width + 1 + k]
         comptime if ENTRY:
             if cb >= 0:
-                ck = wsub(ck, rp[cb * width + 1 + k])
+                ck = wsub(ck, rp[unsafe_offset=cb * width + 1 + k])
         var v = wneg(wmul(ex, wsub(wmul(x, c0), ck)))
         if event:
-            v = wadd(v, wsub(x, wdiv(o1[g * p + k], o0[g])))
-        resp[i * p + k] = wmul(ws[r], v)
+            v = wadd(v, wsub(x, wdiv(o1[unsafe_offset=g * p + k], o0[unsafe_offset=g])))
+        resp[unsafe_offset=i * p + k] = wmul(ws[unsafe_offset=r], v)
 
 
 # THE ROW FORM OF THE SCORE RESIDUALS (lane SFIX2, 2026-12-06): lifelines 0.30.3 coxph_fitter.py
@@ -499,12 +499,12 @@ def cox_lrow_fill_body(u: Int, n: Int, p: Int, lpos: IP32, st: IP32, xs: WP64, w
     L's reverse cumulative sum)."""
     var width = 1 + p
     var q = n - 1 - u
-    var r = Int(lpos[q])
-    var wphi = wmul(ws[r], wexp(eta[r]))
-    a[u * width] = wphi
+    var r = Int(lpos[unsafe_offset=q])
+    var wphi = wmul(ws[unsafe_offset=r], wexp(eta[unsafe_offset=r]))
+    a[unsafe_offset=u * width] = wphi
     for k in range(p):  # covariates
-        a[u * width + 1 + k] = wmul(xs[r * p + k], wphi)
-    fl[u] = Int8(1) if (u == 0 or st[Int(lpos[q + 1])] != st[r]) else Int8(0)
+        a[unsafe_offset=u * width + 1 + k] = wmul(xs[unsafe_offset=r * p + k], wphi)
+    fl[unsafe_offset=u] = Int8(1) if (u == 0 or st[unsafe_offset=Int(lpos[unsafe_offset=q + 1])] != st[unsafe_offset=r]) else Int8(0)
 
 
 @always_inline
@@ -513,16 +513,16 @@ def cox_lrow_hazard_body(q: Int, n: Int, p: Int, lpos: IP32, st: IP32, es: WP64,
     """L position q: h = E w / R and h S1_k / R (zero for a censoring), and whether q starts a stratum in L (their
     forward segmented scan is the sum over j <= q)."""
     var width = 1 + p
-    var r = Int(lpos[q])
+    var r = Int(lpos[unsafe_offset=q])
     var u = n - 1 - q
-    var rsum = a[u * width]
+    var rsum = a[unsafe_offset=u * width]
     var h = W_ZERO
-    if not weq(es[r], W_ZERO):
-        h = wdiv(ws[r], rsum)
-    b[q * width] = h
+    if not weq(es[unsafe_offset=r], W_ZERO):
+        h = wdiv(ws[unsafe_offset=r], rsum)
+    b[unsafe_offset=q * width] = h
     for k in range(p):  # covariates
-        b[q * width + 1 + k] = wmul(h, wdiv(a[u * width + 1 + k], rsum))
-    fl[q] = Int8(1) if (q == 0 or st[Int(lpos[q - 1])] != st[r]) else Int8(0)
+        b[unsafe_offset=q * width + 1 + k] = wmul(h, wdiv(a[unsafe_offset=u * width + 1 + k], rsum))
+    fl[unsafe_offset=q] = Int8(1) if (q == 0 or st[unsafe_offset=Int(lpos[unsafe_offset=q - 1])] != st[unsafe_offset=r]) else Int8(0)
 
 
 @always_inline
@@ -530,49 +530,49 @@ def cox_lrow_resid_body(q: Int, n: Int, p: Int, lpos: IP32, order: IP32, xs: WP6
                         a: WP64, b: WP64, resp: WP64):
     """L position q: its weighted score residual (the row form above) into the caller's row order."""
     var width = 1 + p
-    var r = Int(lpos[q])
+    var r = Int(lpos[unsafe_offset=q])
     var u = n - 1 - q
-    var phi = wexp(eta[r])
-    var c0 = b[q * width]
-    var rsum = a[u * width]
-    var event = not weq(es[r], W_ZERO)
-    var i = Int(order[r])
+    var phi = wexp(eta[unsafe_offset=r])
+    var c0 = b[unsafe_offset=q * width]
+    var rsum = a[unsafe_offset=u * width]
+    var event = not weq(es[unsafe_offset=r], W_ZERO)
+    var i = Int(order[unsafe_offset=r])
     for k in range(p):  # covariates
-        var x = xs[r * p + k]
-        var v = wneg(wmul(phi, wsub(wmul(x, c0), b[q * width + 1 + k])))
+        var x = xs[unsafe_offset=r * p + k]
+        var v = wneg(wmul(phi, wsub(wmul(x, c0), b[unsafe_offset=q * width + 1 + k])))
         if event:
-            v = wadd(v, wsub(x, wdiv(a[u * width + 1 + k], rsum)))
-        resp[i * p + k] = wmul(ws[r], v)
+            v = wadd(v, wsub(x, wdiv(a[unsafe_offset=u * width + 1 + k], rsum)))
+        resp[unsafe_offset=i * p + k] = wmul(ws[unsafe_offset=r], v)
 
 
 @always_inline
 def cox_inverse_order_body(r: Int, order: IP32, inv: WP):
     """inv[order[r]] = r: the sorted position of every caller row."""
-    inv[Int(order[r])] = r
+    inv[unsafe_offset=Int(order[unsafe_offset=r])] = r
 
 
 @always_inline
 def cox_event_key_body(r: Int, es: WP64, dst: WP64):
     """The event flag of sorted position r as a sort key: 1.0 for an event, 0.0 for a censoring (lifelines sorts
     censorings first at a tied duration)."""
-    dst[r] = W_ONE if not weq(es[r], W_ZERO) else W_ZERO
+    dst[unsafe_offset=r] = W_ONE if not weq(es[unsafe_offset=r], W_ZERO) else W_ZERO
 
 
 @always_inline
 def cox_cluster_gather_body(q: Int, corder: IP32, cluster: IP32, res: WP64, p: Int, cres: WP64, cflags: BP8):
     """Cluster-order position q: its row's residuals and whether it starts a cluster."""
-    var i = Int(corder[q])
+    var i = Int(corder[unsafe_offset=q])
     for k in range(p):  # covariates
-        cres[q * p + k] = res[i * p + k]
-    cflags[q] = Int8(1) if (q == 0 or cluster[i] != cluster[Int(corder[q - 1])]) else Int8(0)
+        cres[unsafe_offset=q * p + k] = res[unsafe_offset=i * p + k]
+    cflags[unsafe_offset=q] = Int8(1) if (q == 0 or cluster[unsafe_offset=i] != cluster[unsafe_offset=Int(corder[unsafe_offset=q - 1])]) else Int8(0)
 
 
 @always_inline
 def cox_cluster_take_body(c: Int, cb: IP32, cres: WP64, p: Int, dst: WP64):
     """Cluster c's residual sum: the scanned value at its last row."""
-    var last = Int(cb[c + 1]) - 1
+    var last = Int(cb[unsafe_offset=c + 1]) - 1
     for k in range(p):  # covariates
-        dst[c * p + k] = cres[last * p + k]
+        dst[unsafe_offset=c * p + k] = cres[unsafe_offset=last * p + k]
 
 
 @always_inline
@@ -582,8 +582,8 @@ def cox_row_times_body(i: Int, rr: WP64, v: WP64, dv: WP64, p: Int):
     for k in range(p):  # (R V) row i
         var s = W_ZERO
         for q in range(p):
-            s = wadd(s, wmul(rr[i * p + q], v[q * p + k]))
-        dv[i * p + k] = s
+            s = wadd(s, wmul(rr[unsafe_offset=i * p + q], v[unsafe_offset=q * p + k]))
+        dv[unsafe_offset=i * p + k] = s
 
 
 @always_inline
@@ -594,7 +594,7 @@ def cox_outer_body(i: Int, rr: WP64, v: WP64, dv: WP64, dst: WP64, p: Int):
     var at = 0
     for k in range(p):  # the packed upper triangle of the outer product
         for l in range(k, p):
-            dst[i * tc + at] = wmul(dv[i * p + k], dv[i * p + l])
+            dst[unsafe_offset=i * tc + at] = wmul(dv[unsafe_offset=i * p + k], dv[unsafe_offset=i * p + l])
             at += 1
 
 
@@ -614,7 +614,7 @@ def cox_scaled_variance(variance: F64P, std: F64P, p: Int) -> List[Float64]:
     var sv = List[Float64](length=max(p * p, 1), fill=0.0)
     for a in range(p):  # small-loop(p x p: the scaled variance)
         for c in range(p):
-            sv[a * p + c] = mul(variance[a * p + c], std[a])
+            sv[a * p + c] = mul(variance[unsafe_offset=a * p + c], std[unsafe_offset=a])
     return sv^
 
 
@@ -626,7 +626,7 @@ def cox_base_at(base_t: WP64, nb: Int, cum: WP64, k: Int, s: Int, t: UInt64) -> 
     var u = w_last_at_or_before(base_t, nb, t)
     if u < 0:
         return W_ZERO
-    return cum[u * k + s]
+    return cum[unsafe_offset=u * k + s]
 
 
 @always_inline
@@ -638,11 +638,11 @@ def cox_martingale_body[DEVIANCE: Bool, ENTRY: Bool](r: Int, order: IP32, xs: WP
     or with DEVIANCE its deviance residual sign(m) sqrt(-2 (m + e log(e - m))), the log term 0 where e - m <= 0
     (`_compute_deviance`); with the duration and the event, as lifelines' table, into row order[r] of the caller-order
     table (COX_RESID_TABLE_COLUMNS words a row). Unweighted, as lifelines."""
-    var s = Int(st[r])
-    var h = cox_base_at(base_t, nb, cum, k, s, ts[r])
+    var s = Int(st[unsafe_offset=r])
+    var h = cox_base_at(base_t, nb, cum, k, s, ts[unsafe_offset=r])
     comptime if ENTRY:
-        h = wsub(h, cox_base_at(base_t, nb, cum, k, s, ens[r]))
-    var e = es[r]
+        h = wsub(h, cox_base_at(base_t, nb, cum, k, s, ens[unsafe_offset=r]))
+    var e = es[unsafe_offset=r]
     var m = wsub(e, wmul(h, wexp(cox_eta_word(r, xs, beta, p))))
     var v = m
     comptime if DEVIANCE:
@@ -657,25 +657,25 @@ def cox_martingale_body[DEVIANCE: Bool, ENTRY: Bool](r: Int, order: IP32, xs: WP
             v = wneg(root)
         else:
             v = W_ZERO
-    var i = Int(order[r])
-    dst[i * COX_RESID_TABLE_COLUMNS] = ts[r]
-    dst[i * COX_RESID_TABLE_COLUMNS + 1] = e
-    dst[i * COX_RESID_TABLE_COLUMNS + 2] = v
+    var i = Int(order[unsafe_offset=r])
+    dst[unsafe_offset=i * COX_RESID_TABLE_COLUMNS] = ts[unsafe_offset=r]
+    dst[unsafe_offset=i * COX_RESID_TABLE_COLUMNS + 1] = e
+    dst[unsafe_offset=i * COX_RESID_TABLE_COLUMNS + 2] = v
 
 
 @always_inline
 def cox_sch_scatter_body(q: Int, n: Int, p: Int, picked: IP32, order: IP32, src: WP64, dst: WP64):
     """Event q of the Schoenfeld pass (time ascending: its sorted position n - 1 - picked[q], survival/cox_tv_diag.mojo
     `schoenfeld_resid_body`'s): its p words into its caller row of the caller-order table."""
-    var i = Int(order[n - 1 - Int(picked[q])])
+    var i = Int(order[unsafe_offset=n - 1 - Int(picked[unsafe_offset=q])])
     for j in range(p):  # covariates
-        dst[i * p + j] = src[q * p + j]
+        dst[unsafe_offset=i * p + j] = src[unsafe_offset=q * p + j]
 
 
 @always_inline
 def cox_lflag_body(q: Int, lpos: IP32, es: WP64, flags: BP8):
     """Position q of lifelines' order L: 1 when its row is an event (a Schoenfeld kind keeps only those rows)."""
-    flags[q] = Int8(0) if weq(es[Int(lpos[q])], W_ZERO) else Int8(1)
+    flags[unsafe_offset=q] = Int8(0) if weq(es[unsafe_offset=Int(lpos[unsafe_offset=q])], W_ZERO) else Int8(1)
 
 
 @always_inline
@@ -683,35 +683,35 @@ def cox_resid_take_body(o: Int, picked: IP32, has_pick: Bool, lpos: IP32, order:
                         dst: WP64, idx: WP64):
     """Output row o: the o-th row of lifelines' order L (with `has_pick` the o-th picked position: the event rows),
     its `cols` words copied from the caller-order table, and its caller row index (lifelines' index) as a word."""
-    var q = Int(picked[o]) if has_pick else o
-    var i = Int(order[Int(lpos[q])])
-    idx[o] = wint(i)
+    var q = Int(picked[unsafe_offset=o]) if has_pick else o
+    var i = Int(order[unsafe_offset=Int(lpos[unsafe_offset=q])])
+    idx[unsafe_offset=o] = wint(i)
     for j in range(cols):  # the row's columns
-        dst[o * cols + j] = full[i * cols + j]
+        dst[unsafe_offset=o * cols + j] = full[unsafe_offset=i * cols + j]
 
 
 @always_inline
 def cox_cells_body(g: Int, gs: IP32, gt: WP64, gd: WP64, g0: WP64, times: WP64, u_count: Int, k: Int, hazard: WP64):
     """The Breslow hazard Dw / R0 of tie group g at its (time, stratum) cell (one cell per group)."""
-    var u = w_last_at_or_before(times, u_count, gt[g])
-    hazard[u * k + Int(gs[g])] = wdiv(gd[g], g0[g])
+    var u = w_last_at_or_before(times, u_count, gt[unsafe_offset=g])
+    hazard[unsafe_offset=u * k + Int(gs[unsafe_offset=g])] = wdiv(gd[unsafe_offset=g], g0[unsafe_offset=g])
 
 
 @always_inline
 def cox_exp_neg_body(c: Int, cum: WP64, surv: WP64):
-    surv[c] = wexp(wneg(cum[c]))
+    surv[unsafe_offset=c] = wexp(wneg(cum[unsafe_offset=c]))
 
 
 @always_inline
 def cox_eta_back_body(r: Int, order: IP32, eta: WP64, dst: WP64):
-    dst[Int(order[r])] = eta[r]
+    dst[unsafe_offset=Int(order[unsafe_offset=r])] = eta[unsafe_offset=r]
 
 
 @always_inline
 def cox_predict_at_body(c: Int, times: WP64, base_t: WP64, nb: Int, at_idx: IP32):
     """Evaluation time c's baseline row: the last baseline time at or before `times[c]`, or -1. Computed once per
     time per prediction call and shared by every row (`cox_predict_body`)."""
-    at_idx[c] = Int32(w_last_at_or_before(base_t, nb, times[c]))
+    at_idx[unsafe_offset=c] = Int32(w_last_at_or_before(base_t, nb, times[unsafe_offset=c]))
 
 
 @always_inline
@@ -725,15 +725,15 @@ def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: 
     # searches per call). It is now done once per time by `cox_predict_at_body`; same index, same words.
     var eta = W_ZERO
     for j in range(p):  # covariates, ascending
-        eta = wadd(eta, wmul(wsub(x[i * p + j], mean[j]), params[j]))
+        eta = wadd(eta, wmul(wsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j]), params[unsafe_offset=j]))
     if kind == COX_LOG_PARTIAL_HAZARD:
-        dst[i] = eta
+        dst[unsafe_offset=i] = eta
         return
     var ph = wexp(eta)
     if kind == COX_PARTIAL_HAZARD:
-        dst[i] = ph
+        dst[unsafe_offset=i] = ph
         return
-    var s = Int(strata[i])
+    var s = Int(strata[unsafe_offset=i])
     var found = W_INF
     var area = W_ZERO
     var prev_t = W_ZERO
@@ -744,36 +744,36 @@ def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: 
         # first and last values outside them; numpy's slope * (x - x_j) + y_j), then times the partial hazard. On
         # the baseline grid (the default timeline_, the median, percentile and expectation reads) this is the
         # grid value itself; it was a right-continuous step read (0 before the first time) at other times.
-        var tc = times[c]
-        var at = Int(at_idx[c])  # w_last_at_or_before(base_t, nb, tc), once per time (`cox_predict_at_body`)
+        var tc = times[unsafe_offset=c]
+        var at = Int(at_idx[unsafe_offset=c])  # w_last_at_or_before(base_t, nb, tc), once per time (`cox_predict_at_body`)
         var c0 = W_ZERO
         if nb > 0:
             if at < 0:
-                c0 = cum[s]
-            elif at >= nb - 1 or weq(tc, base_t[at]):
-                c0 = cum[at * k + s]
+                c0 = cum[unsafe_offset=s]
+            elif at >= nb - 1 or weq(tc, base_t[unsafe_offset=at]):
+                c0 = cum[unsafe_offset=at * k + s]
             else:
-                var y0 = cum[at * k + s]
-                var slope = wdiv(wsub(cum[(at + 1) * k + s], y0), wsub(base_t[at + 1], base_t[at]))
-                c0 = wadd(wmul(slope, wsub(tc, base_t[at])), y0)
+                var y0 = cum[unsafe_offset=at * k + s]
+                var slope = wdiv(wsub(cum[unsafe_offset=(at + 1) * k + s], y0), wsub(base_t[unsafe_offset=at + 1], base_t[unsafe_offset=at]))
+                c0 = wadd(wmul(slope, wsub(tc, base_t[unsafe_offset=at])), y0)
         var h = wmul(c0, ph)
         var surv = wexp(wneg(h))
         if kind == COX_CUMULATIVE_HAZARD:
-            dst[c * m + i] = h  # lifelines' layout: one row per time, one column per subject
+            dst[unsafe_offset=c * m + i] = h  # lifelines' layout: one row per time, one column per subject
         elif kind == COX_SURVIVAL_FUNCTION:
-            dst[c * m + i] = surv
+            dst[unsafe_offset=c * m + i] = surv
         elif kind == COX_MEDIAN or kind == COX_PERCENTILE:
             if wle(surv, q) and found == W_INF:
-                found = times[c]
+                found = times[unsafe_offset=c]
         else:
             if c > 0:
-                area = wadd(area, wmul(wsub(times[c], prev_t), wmul(W_HALF, wadd(surv, prev_s))))
-        prev_t = times[c]
+                area = wadd(area, wmul(wsub(times[unsafe_offset=c], prev_t), wmul(W_HALF, wadd(surv, prev_s))))
+        prev_t = times[unsafe_offset=c]
         prev_s = surv
     if kind == COX_MEDIAN or kind == COX_PERCENTILE:
-        dst[i] = found
+        dst[unsafe_offset=i] = found
     elif kind == COX_EXPECTATION:
-        dst[i] = area
+        dst[unsafe_offset=i] = area
 
 
 # ================================================================ the host column
@@ -887,7 +887,7 @@ def stable_by_code(ids: List[Int], codes: I32P, k: Int) -> List[Int]:
 
     def count(unit: Int) {imm n, imm chunk, imm cp, imm idp, imm codes, imm k}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            cp[unit * k + Int(codes[idp[r]])] += 1
+            cp[unsafe_offset=unit * k + Int(codes[unsafe_offset=idp[unsafe_offset=r]])] += 1
 
     host_parallelize(count, units)
     var total = 0
@@ -901,9 +901,9 @@ def stable_by_code(ids: List[Int], codes: I32P, k: Int) -> List[Int]:
 
     def place(unit: Int) {imm n, imm chunk, imm cp, imm idp, imm codes, imm k, imm op}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions, in order
-            var c = Int(codes[idp[r]])
-            op[cp[unit * k + c]] = idp[r]
-            cp[unit * k + c] += 1
+            var c = Int(codes[unsafe_offset=idp[unsafe_offset=r]])
+            op[unsafe_offset=cp[unsafe_offset=unit * k + c]] = idp[unsafe_offset=r]
+            cp[unsafe_offset=unit * k + c] += 1
 
     host_parallelize(place, units)
     _ = len(counts)
@@ -920,7 +920,7 @@ def identity_ids(n: Int) -> List[Int]:
 
     def fill(unit: Int) {imm idp, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            idp[i] = i
+            idp[unsafe_offset=i] = i
 
     host_parallelize(fill, units)
     return ids^
@@ -937,7 +937,7 @@ def narrow_ids(ids: List[Int]) -> List[Int32]:
 
     def copy(unit: Int) {imm src, imm dst, imm n, imm chunk}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            dst[r] = Int32(src[r])
+            dst[unsafe_offset=r] = Int32(src[unsafe_offset=r])
 
     host_parallelize(copy, units)
     _ = len(ids)
@@ -954,7 +954,7 @@ def descending_order(t: F64P, codes: I32P, has_strata: Bool, n: Int, k: Int) -> 
 
     def negate(unit: Int) {imm t, imm np_, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            np_[i] = -t[i]
+            np_[unsafe_offset=i] = -t[unsafe_offset=i]
 
     host_parallelize(negate, units)
     var ids = sort_ids(np_, n)  # value descending, then row index ascending
@@ -1028,8 +1028,8 @@ def cox_prepare(x: F64P, t: F64P, e: F64P, w: F64P, codes: I32P, has_strata: Boo
 
     def owners(unit: Int) {imm n_groups, imm g_chunk, imm grp, imm gop}:
         for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
-            for r in range(Int(grp[g]), Int(grp[g + 1])):  # the group's rows
-                gop[r] = Int32(g)
+            for r in range(Int(grp[unsafe_offset=g]), Int(grp[unsafe_offset=g + 1])):  # the group's rows
+                gop[unsafe_offset=r] = Int32(g)
 
     host_parallelize(owners, g_units)
     d.gcount = List[Int32](length=n_groups, fill=Int32(0))
@@ -1097,12 +1097,12 @@ def cox_step_from_sums(sums: WP64, p: Int) -> CoxStep:
     """The step of the m column sums (loglik, grad, packed Hessian): p x p unpacking, the documented host step."""
     var out = CoxStep(p)
     var sf = F64P(unsafe_from_address=Int(sums))
-    out.loglik = sf[0]
+    out.loglik = sf[unsafe_offset=0]
     for k in range(p):  # small-loop(p: covariates)
-        out.grad[k] = sf[1 + k]
+        out.grad[k] = sf[unsafe_offset=1 + k]
     for k in range(p):  # small-loop(p x p: the Hessian from its packed triangle)
         for l in range(k, p):
-            var v = sf[1 + p + tri_index(p, k, l)]
+            var v = sf[unsafe_offset=1 + p + tri_index(p, k, l)]
             out.hess[k * p + l] = v
             out.hess[l * p + k] = v
     return out^
@@ -1274,7 +1274,7 @@ def cox_has_large_tie(d: CoxData) -> Bool:
 
     def scan(unit: Int) {imm n_groups, imm g_chunk, imm gcp, imm fp}:
         for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):  # this task's groups
-            cox_tie_any_body(g, gcp, fp + unit)
+            cox_tie_any_body(g, gcp, fp.unsafe_offset(unit))
 
     host_parallelize(scan, g_units)
     var any = False
@@ -1614,7 +1614,7 @@ def _stable_by_key(ids: List[Int], key: F64P) -> List[Int]:
 
     def take(unit: Int) {imm n, imm chunk, imm kpw, imm idp, imm key}:
         for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            kpw[q] = key[idp[q]]
+            kpw[unsafe_offset=q] = key[unsafe_offset=idp[unsafe_offset=q]]
 
     host_parallelize(take, units)
     var perm = sort_ids(kpw, n)
@@ -1624,7 +1624,7 @@ def _stable_by_key(ids: List[Int], key: F64P) -> List[Int]:
 
     def compose(unit: Int) {imm n, imm chunk, imm outp, imm idp, imm pp}:
         for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            outp[q] = idp[pp[q]]
+            outp[unsafe_offset=q] = idp[unsafe_offset=pp[unsafe_offset=q]]
 
     host_parallelize(compose, units)
     _ = len(kp)

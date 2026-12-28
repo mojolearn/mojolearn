@@ -30,9 +30,9 @@ def seam_kmeans_fit_rows_resident(
     var tol_word = tol
     var seed_word = seed
     var over_word = oversampling_factor
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=x)), Int(out_centroids_ptr),
-        Int(UnsafePointer(to=labels)), Int(UnsafePointer(to=tol_word)), Int(UnsafePointer(to=seed_word)),
-        Int(UnsafePointer(to=over_word))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=x)), Int(out_centroids_ptr),
+        Int(Pointer(to=labels)), Int(Pointer(to=tol_word)), Int(Pointer(to=seed_word)),
+        Int(Pointer(to=over_word))]
     var ints: List[Int] = [n_samples, n_features, n_clusters, max_iter, n_init, init, metric]
     _ = split_unit_seam(SPLIT_UNIT_CLUSTER, SEAM_KMEANS_ROWS_RESIDENT, addresses, ints^)
     # named again after the call: the unit read them through their addresses

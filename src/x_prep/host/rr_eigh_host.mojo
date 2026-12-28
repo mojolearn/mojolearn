@@ -101,7 +101,7 @@ def eigh_rr_host_unit(t: Int, f: FP, q: IP):
         return
     var m = n + (n % 2)
     var h = m // 2
-    var a = f + (p(q, 0) + t * p(q, 2))
+    var a = f.unsafe_offset(p(q, 0) + t * p(q, 2))
     var W = p(q, 3) + t * n
     var E = p(q, 4) + t * n * n
     var vl = List[Float32](length=n * n, fill=Float32(0.0))

@@ -123,7 +123,7 @@ def _trace_lock_word() raises -> MutPointer[Int64, MutUntrackedOrigin]:
 @always_inline
 def fnv1a64_bytes[
     o: MutOrigin, //
-](seed: UInt64, ptr: UnsafePointer[UInt8, o], n: Int) -> UInt64:
+](seed: UInt64, ptr: Pointer[UInt8, o], n: Int) -> UInt64:
     """FNV-1a64 over `n` bytes, in order. The whole hash, in five lines.
 
     Byte at a time on purpose. A word-at-a-time variant is faster and is a
@@ -278,7 +278,7 @@ struct IdentityTrace(Movable):
         tag: StringSlice,
         dtype: String,
         count: Int,
-        raw: UnsafePointer[UInt8, o],
+        raw: Pointer[UInt8, o],
         n_bytes: Int,
     ) raises:
         # ============ THE TAG UNIQUENESS INVARIANT ============
@@ -395,7 +395,7 @@ struct IdentityTrace(Movable):
             tag,
             _dtype_name[dt](),
             n,
-            p.bitcast[UInt8](),
+            p.unsafe_bitcast[UInt8](),
             n * size_of[Scalar[dt]](),
         )
         # `[[mojo-buffer-freed-at-last-use]]`: `host` is dead at
@@ -409,7 +409,7 @@ struct IdentityTrace(Movable):
     ](
         mut self,
         tag: StringSlice,
-        ptr: UnsafePointer[Scalar[dt], o],
+        ptr: Pointer[Scalar[dt], o],
         count: Int,
     ) raises:
         """Hash `count` elements already on the host."""
@@ -419,7 +419,7 @@ struct IdentityTrace(Movable):
             tag,
             _dtype_name[dt](),
             count,
-            ptr.bitcast[UInt8](),
+            ptr.unsafe_bitcast[UInt8](),
             count * size_of[Scalar[dt]](),
         )
 

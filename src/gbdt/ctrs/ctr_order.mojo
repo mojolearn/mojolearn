@@ -168,7 +168,7 @@ def learn_order_host(
 
     def fill(unit: Int) {imm chunk, imm n_rows, imm block_size, imm permuted, imm key, imm short_slot, imm load_key, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            op[i] = UInt32(learn_order_row(i, n_rows, block_size, permuted, key, short_slot, load_key))
+            op[unsafe_offset=i] = UInt32(learn_order_row(i, n_rows, block_size, permuted, key, short_slot, load_key))
 
     host_parallelize(fill, units)
     return order^

@@ -128,7 +128,7 @@ def class_rows_device(codes: MutPointer[Int32, MutUntrackedOrigin], n: Int, k: I
     var d_y = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_buf=d_y, src_ptr=codes)
     var d_v = ctx.enqueue_create_buffer[DType.uint32](k)
-    ctx.enqueue_copy(dst_buf=d_v, src_ptr=values.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_v, src_ptr=values.unsafe_bitcast[UInt32]())
     var d_d = ctx.enqueue_create_buffer[DType.uint32](n)
     var d_bad = ctx.enqueue_create_buffer[DType.int32](1)
     d_bad.enqueue_fill(Int32(0))
@@ -141,7 +141,7 @@ def class_rows_device(codes: MutPointer[Int32, MutUntrackedOrigin], n: Int, k: I
     ctx.synchronize()
     var is_bad = h_bad.unsafe_ptr().unsafe_load(0) != Int32(0)
     if not is_bad:
-        ctx.enqueue_copy(dst_ptr=dst.bitcast[UInt32](), src_buf=d_d)
+        ctx.enqueue_copy(dst_ptr=dst.unsafe_bitcast[UInt32](), src_buf=d_d)
         ctx.synchronize()
     _ = d_y^
     _ = d_v^
@@ -172,8 +172,8 @@ def class_rows_host(codes: MutPointer[Int32, MutUntrackedOrigin], n: Int, k: Int
         var c = Int(codes[unsafe_offset=r])
         if c < 0 or c >= k:
             raise Error("x_trees class_rows: a class code outside [0, n_classes)")
-    var vw = values.bitcast[UInt32]()
-    var dw = dst.bitcast[UInt32]()
+    var vw = values.unsafe_bitcast[UInt32]()
+    var dw = dst.unsafe_bitcast[UInt32]()
     for r in range(n):
         dw[unsafe_offset=r] = vw[unsafe_offset=Int(codes[unsafe_offset=r])]
 

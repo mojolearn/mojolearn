@@ -216,7 +216,7 @@ def gpr_host_kernel_matrix_grad(
             var top = stack.pop()
             var last = len(count) - 1
             if count[last] > 0:
-                gp_host_pow_grad(_any_ptr(grad) + first[last] * cells, _any_ptr(top), n, count[last], spec.params[t])
+                gp_host_pow_grad(_any_ptr(grad).unsafe_offset(first[last] * cells), _any_ptr(top), n, count[last], spec.params[t])
             gp_host_pow(_any_ptr(top), n, n, spec.params[t])
             stack.append(top^)
             continue
@@ -238,15 +238,15 @@ def gpr_host_kernel_matrix_grad(
             count.append(1)
         elif gp_leaf_is_table(kind):
             var made = gp_host_leaf_grad(
-                _any_ptr(grad) + gi * cells, _any_ptr(value), _any_ptr(x), n, d, kind, spec.params[t],
-                _any_ptr(spec.length_scales) + Int(spec.ls_off[t]), Int(spec.ls_len[t]), Int(free[t]),
+                _any_ptr(grad).unsafe_offset(gi * cells), _any_ptr(value), _any_ptr(x), n, d, kind, spec.params[t],
+                _any_ptr(spec.length_scales).unsafe_offset(Int(spec.ls_off[t])), Int(spec.ls_len[t]), Int(free[t]),
             )
             gi += made
             count.append(made)
         elif kind == GPR_K_MATERN and _matern_selector(spec.params[t]) == 3:
             var ln = Int(spec.ls_len[t])
             var xs = _gpr_scaled(x, n, d, spec.length_scales, Int(spec.ls_off[t]), ln)
-            gp_host_matern_nu_grad(_any_ptr(grad) + gi * cells, _any_ptr(xs), n, d, ln, spec.params[t])
+            gp_host_matern_nu_grad(_any_ptr(grad).unsafe_offset(gi * cells), _any_ptr(xs), n, d, ln, spec.params[t])
             _ = len(xs)  # read through its address above
             gi += ln
             count.append(ln)
@@ -261,7 +261,7 @@ def gpr_host_kernel_matrix_grad(
             count.append(ln)
         else:
             # lane chem-graph-4: TANIMOTO / MINMAX, d K / d log(variance) = K
-            unsafe_memcpy(dest=grad.unsafe_ptr() + gi * cells, src=value.unsafe_ptr(), count=cells)
+            unsafe_memcpy(dest=grad.unsafe_ptr().unsafe_offset(gi * cells), src=value.unsafe_ptr(), count=cells)
             gi += 1
             count.append(1)
         stack.append(value^)

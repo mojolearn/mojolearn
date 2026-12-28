@@ -140,7 +140,7 @@ def _seq_opt_device_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var f = List[Float64](capacity=nf)
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # small-loop(the optimizer's floating-point configuration words)
-            f.append(fp[i])
+            f.append(fp[unsafe_offset=i])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = seq_opt_device_operation(op, a, p, f)
         return 0
     except problem:

@@ -53,8 +53,8 @@ def linear_r2_execute(entry: NativeDescriptorCall, layout: LinearR2Layout, addre
                 [address, words_address, Int(outputs.unsafe_ptr())], [layout.program.size, stages, 2], [])
         _ = outputs  # read by address inside the calls above: named again so it outlives them (lane lastuse-addr-arg)
         var words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)
-        var numerator_bits = UInt64(words[numerator]) | (UInt64(words[numerator + 1]) << UInt64(32))
-        var denominator_bits = UInt64(words[denominator]) | (UInt64(words[denominator + 1]) << UInt64(32))
+        var numerator_bits = UInt64(words[unsafe_offset=numerator]) | (UInt64(words[unsafe_offset=numerator + 1]) << UInt64(32))
+        var denominator_bits = UInt64(words[unsafe_offset=denominator]) | (UInt64(words[unsafe_offset=denominator + 1]) << UInt64(32))
         var num = bitcast[DType.float64](numerator_bits)
         var den = bitcast[DType.float64](denominator_bits)
         return MetricR2Sums(num, den)
@@ -70,7 +70,7 @@ def linear_r2_sums(entry: NativeDescriptorCall, layout: LinearR2Layout, address:
         raise Error("RuntimeError: score vendor differs from selected execution")
     if native_descriptor_call(entry, MP_MODE, [], [], []) != mode:
         raise Error("RuntimeError: score mode differs from process default")
-    unsafe_memcpy(dest=f32_ptr(address) + layout.y, src=f32_ptr(target), count=rows)
+    unsafe_memcpy(dest=f32_ptr(address).unsafe_offset(layout.y), src=f32_ptr(target), count=rows)
     var inputs: List[Int32] = [0, Int32(2 * rows + 1), -1]
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
@@ -106,7 +106,7 @@ def linear_r2_run(metrics: NativeDescriptorCall, prediction: Int, rows: Int,
     var arena = List[Float32](length=layout.program.size, fill=0.0)
     var address = Int(arena.unsafe_ptr())
     try:
-        unsafe_memcpy(dest=f32_ptr(address) + layout.p, src=f32_ptr(prediction), count=rows)
+        unsafe_memcpy(dest=f32_ptr(address).unsafe_offset(layout.p), src=f32_ptr(prediction), count=rows)
         return linear_r2_finish(metrics, layout, address, rows, target, vendor, mode)
     finally:
         _ = layout
@@ -158,7 +158,7 @@ def member_r2_score_slot(metrics: EntryRef, y_slot: Int, y_pred: Int, n: Int) ra
     var arena = List[Float32](length=layout.program.size, fill=0.0)
     var address = Int(arena.unsafe_ptr())
     try:
-        unsafe_memcpy(dest=f32_ptr(address) + layout.p, src=f32_ptr(y_pred), count=n)
+        unsafe_memcpy(dest=f32_ptr(address).unsafe_offset(layout.p), src=f32_ptr(y_pred), count=n)
         # y [y, y + n) from the slot; the prediction and the zero scalar word
         # [p, 2n + 1) from the host arena, as the host range [0, 2n + 1) did.
         var inputs: List[Int32] = [Int32(layout.y), Int32(layout.y + n), Int32(y_slot),

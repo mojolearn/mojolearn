@@ -91,17 +91,17 @@ def dense_graph_count_kernel(
             elif nz and (b & UInt32(0x80000000)) != UInt32(0):
                 negative = True
             j += DG_TPB
-    part[t] = Int32(c)
+    part[unsafe_offset=t] = Int32(c)
     barrier()
     var w = DG_TPB // 2
     while w >= 1:
         if t < w:
-            part[t] = part[t] + part[t + w]
+            part[unsafe_offset=t] = part[unsafe_offset=t] + part[unsafe_offset=t + w]
         barrier()
         w = w // 2
     if i < n:
         if t == 0:
-            keep_cnt.unsafe_store(i, part[0])
+            keep_cnt.unsafe_store(i, part[unsafe_offset=0])
         if nonfinite:
             flags.unsafe_store(DG_NONFINITE, Int32(1))
         if negative:
@@ -157,17 +157,17 @@ def dense_graph_fill_kernel(
                     v = Float32(0.0)
             elif nz:
                 keep = 1
-        pre[t] = Int32(keep)
+        pre[unsafe_offset=t] = Int32(keep)
         barrier()
         var off = 1
         while off < DG_TPB:
-            var add = pre[t - off] if t >= off else Int32(0)
+            var add = pre[unsafe_offset=t - off] if t >= off else Int32(0)
             barrier()
-            pre[t] = pre[t] + add
+            pre[unsafe_offset=t] = pre[unsafe_offset=t] + add
             barrier()
             off *= 2
-        var incl = Int(pre[t])
-        var total = Int(pre[DG_TPB - 1])
+        var incl = Int(pre[unsafe_offset=t])
+        var total = Int(pre[unsafe_offset=DG_TPB - 1])
         if keep != 0:
             var p = base + incl - 1
             rows.unsafe_store(p, Int32(i))

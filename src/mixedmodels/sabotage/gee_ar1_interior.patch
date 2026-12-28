@@ -8,5 +8,5 @@ diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
 -    var interior = dadd(D64_ONE, dmul(alpha, alpha))
 +    var interior = dadd(D64_ONE, dmul(D64_HALF, dmul(alpha, alpha)))  # SABOTAGE (coverage-mixed-gee-ar1-interior)
      for j in range(r0, r1):  # the group's rows, in order
-         var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[j])
+         var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j])
          var mu = mmw_mean(family, eta)

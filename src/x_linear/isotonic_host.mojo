@@ -68,7 +68,7 @@ def _iso_pools_host(n: Int, inc: Bool, fw: FP, iw: IP, res: FP):
                 to += 1
 
     host_parallelize(_write, tasks)
-    res.bitcast[Int32]().unsafe_store(3 * n, places[tasks])
+    res.unsafe_bitcast[Int32]().unsafe_store(3 * n, places[tasks])
     _ = len(places)  # the tasks read it through its address
 
 
@@ -103,8 +103,8 @@ def isotonic_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
         if ldi(ip, ISO_IP_ORDERED) == ISO_ORDERED_POOLS:
             _iso_pools_host(n, ldi(ip, 0) != 0, fw, iw, res)
         return
-    var perm = iw + n
-    var tmp = iw + 2 * n
+    var perm = iw.unsafe_offset(n)
+    var tmp = iw.unsafe_offset(2 * n)
     var nk = 0
     for i in range(n):
         if not has_w or ld(y, n + i) > Float32(0):

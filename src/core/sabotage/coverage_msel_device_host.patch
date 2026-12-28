@@ -41,8 +41,8 @@
 +            sab[g] = (sab[g] + Int32(1)) % Int32(n_folds)
          var sp = _I64(unsafe_from_address=sizes_addr)
          for f in range(n_folds):
--            sp.unsafe_store(f, Int64(h.unsafe_ptr()[f]))
-+            sp.unsafe_store((f + 1) % n_folds, Int64(h.unsafe_ptr()[f]))
+-            sp.unsafe_store(f, Int64(h.unsafe_ptr()[unsafe_offset=f]))
++            sp.unsafe_store((f + 1) % n_folds, Int64(h.unsafe_ptr()[unsafe_offset=f]))
          _ = h^
      _ = d_perm^
      _ = d_counts^
@@ -51,7 +51,7 @@
 @@ -157,6 +157,11 @@
      for r in range(n_idx):
          var s = Int(idx.unsafe_load(r))
-         unsafe_memcpy(dest=dst + r * row_bytes, src=src + s * row_bytes, count=row_bytes)
+         unsafe_memcpy(dest=dst.unsafe_offset(r * row_bytes), src=src.unsafe_offset(s * row_bytes), count=row_bytes)
 +    if n_idx >= 2:  # SABOTAGE: the first two gathered rows swapped (valid rows, wrong order)
 +        for b in range(row_bytes):
 +            var t = dst[b]

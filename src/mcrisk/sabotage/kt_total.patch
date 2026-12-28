@@ -6,9 +6,9 @@ diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
      var chunks = kt_chunks(n)
      var acc = Int64(0)
 -    for ch in range(chunks):  # the chunks
--        acc += partial[unit * chunks + ch]
+-        acc += partial[unsafe_offset=unit * chunks + ch]
 +    for ch in range(chunks):  # the chunks  # SABOTAGE (coverage-mcrisk-kt-total)
-+        acc += partial[unit * chunks + ch] + Int64(1)
-     total[unit] = acc
++        acc += partial[unsafe_offset=unit * chunks + ch] + Int64(1)
+     total[unsafe_offset=unit] = acc
  
  

@@ -84,14 +84,14 @@ def _block_sum(v: Float32) -> Float32:
     """The block's sum of v (every thread calls it; C1_TPB threads)."""
     var sh = stack_allocation[C1_TPB, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var tid = Int(thread_idx.x)
-    sh[tid] = v
+    sh[unsafe_offset=tid] = v
     barrier()
     comptime for lv in range(C1_LOG_TPB):
         comptime h = C1_TPB >> (lv + 1)
         if tid < h:
-            sh[tid] = sh[tid] + sh[tid + h]
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + h]
         barrier()
-    var r = sh[0]
+    var r = sh[unsafe_offset=0]
     barrier()
     return r
 

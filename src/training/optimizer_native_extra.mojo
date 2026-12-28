@@ -112,20 +112,20 @@ struct OptimizerExtraRequest(Movable):
             if nf != 1 or ff == 0 or np != (8 if device else 5) or na != (0 if device else 3):
                 raise Error("residual_dropout params must be [n,offset,seed_lo,seed_hi,stream,p]")
             # The entry's rounding: Float32 of the Python float's Float64.
-            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[0])
+            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=0])
         elif operation == OPT_NATIVE_NEURAL_RNG_DEV:
             if nf != 2 or ff == 0 or np != 8 or na != 0:
                 raise Error("Generator dropout device params must be [n,offset,seed_lo,seed_hi,stream,kind,"
                             + "output handle,input handle] and [p,scale]")
             # Operation 6's rounding: Float32 of each Float64 word.
             var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            self.p = Float32(words[0])
-            self.scale = Float32(words[1])
+            self.p = Float32(words[unsafe_offset=0])
+            self.scale = Float32(words[unsafe_offset=1])
         elif operation == OPT_NATIVE_CE_LOSS_DEV or operation == OPT_NATIVE_CLIP_DEV:
             # The entries' rounding: Float32 of the Python float's Float64 (label smoothing; max norm).
             if nf != 1 or ff == 0:
                 raise Error("native optimizer: request span counts differ from the operation")
-            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[0])
+            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=0])
             if operation == OPT_NATIVE_CE_LOSS_DEV:
                 if na != 3:
                     raise Error("ce_loss_dev: addresses must contain 3 entries, got " + String(na))
@@ -144,7 +144,7 @@ struct OptimizerExtraRequest(Movable):
             if nf != 1 or ff == 0 or na != 0:
                 raise Error(name + ": params must contain 3 values")
             optimizer_extra_params(np, 5 if forward else 7, name)
-            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[0])
+            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=0])
         elif nf != 0:
             raise Error("native optimizer: request span counts differ from the operation")
         elif operation == OPT_NATIVE_VENDOR:

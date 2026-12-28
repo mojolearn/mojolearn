@@ -137,14 +137,14 @@ def direct_scratch(n: Int, slots: Int) -> Int:
 def _class_of(cuts: PF, n: Int, biased: Bool) -> Int:
     """A rectangle's size class, the largest first: k n + p, k the cuts of its longest sides, p the sides cut once more
     (with the bias, k n)."""
-    var k = Int(cuts[0])
+    var k = Int(cuts[unsafe_offset=0])
     for i in range(1, n):  # small-loop(over the sides)
-        k = min(k, Int(cuts[i]))
+        k = min(k, Int(cuts[unsafe_offset=i]))
     if biased:
         return k * n
     var p = 0
     for i in range(n):  # small-loop(over the sides)
-        if Int(cuts[i]) > k:
+        if Int(cuts[unsafe_offset=i]) > k:
             p += 1
     return k * n + p
 
@@ -153,7 +153,7 @@ def _class_of(cuts: PF, n: Int, biased: Bool) -> Int:
 def _place(c: PF, lo: PF, hi: PF, x: PF, n: Int):
     """The point x of the box at c in the unit cube."""
     for i in range(n):  # small-loop(over the variables)
-        x[i] = _nd_add(lo[i], _nd_mul(c[i], _nd_sub(hi[i], lo[i])))
+        x[unsafe_offset=i] = _nd_add(lo[unsafe_offset=i], _nd_mul(c[unsafe_offset=i], _nd_sub(hi[unsafe_offset=i], lo[unsafe_offset=i])))
 
 
 @always_inline
@@ -187,290 +187,290 @@ def _radius(c: Int, n: Int, biased: Bool) -> Float32:
 @always_inline
 def direct_open_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The whole box, one rectangle, and the value at its centre."""
-    var n = Int(q[TQ_N])
-    var rect = s + _rectangles(n)
+    var n = Int(q[unsafe_offset=TQ_N])
+    var rect = s.unsafe_offset(_rectangles(n))
     for i in range(n):  # small-loop(over the variables)
-        rect[i] = Float32(0.5)
-        rect[n + i] = Float32(0)
-    var f = _at(a + Int(q[TQ_PLAN]), ws + n, rect, a + TF_LEN, a + TF_LEN + n, ws, n)
-    rect[2 * n] = f
-    rect[2 * n + 1] = Float32(0)
-    var info = s + n
-    info[TI_FUN] = f
-    info[TI_NFEV] = Float32(1)
-    info[TI_NIT] = Float32(0)
-    info[TI_CODE] = Float32(0)
-    info[TI_COUNT] = Float32(1)
-    info[TI_TOP] = Float32(0)
+        rect[unsafe_offset=i] = Float32(0.5)
+        rect[unsafe_offset=n + i] = Float32(0)
+    var f = _at(a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(n), rect, a.unsafe_offset(TF_LEN), a.unsafe_offset(TF_LEN).unsafe_offset(n), ws, n)
+    rect[unsafe_offset=2 * n] = f
+    rect[unsafe_offset=2 * n + 1] = Float32(0)
+    var info = s.unsafe_offset(n)
+    info[unsafe_offset=TI_FUN] = f
+    info[unsafe_offset=TI_NFEV] = Float32(1)
+    info[unsafe_offset=TI_NIT] = Float32(0)
+    info[unsafe_offset=TI_CODE] = Float32(0)
+    info[unsafe_offset=TI_COUNT] = Float32(1)
+    info[unsafe_offset=TI_TOP] = Float32(0)
 
 
 @always_inline
 def direct_scan_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Chunk t of the rectangles: the first of least value in each size class."""
-    var n = Int(q[TQ_N])
-    var info = s + n
-    if info[TI_CODE] != Float32(0):
+    var n = Int(q[unsafe_offset=TQ_N])
+    var info = s.unsafe_offset(n)
+    if info[unsafe_offset=TI_CODE] != Float32(0):
         return
     var size = 2 * n + 2
     var classes = _sizes(n)
-    var rect = s + _rectangles(n)
-    var best = s + _tables(n) + 2 * t * classes
-    var least = best + classes
+    var rect = s.unsafe_offset(_rectangles(n))
+    var best = s.unsafe_offset(_tables(n)).unsafe_offset(2 * t * classes)
+    var least = best.unsafe_offset(classes)
     for c in range(classes):  # small-loop(over the size classes)
-        best[c] = Float32(-1)
+        best[unsafe_offset=c] = Float32(-1)
     var first = 0
     var last = 0
-    _chunk(t, Int(info[TI_COUNT]), first, last)
+    _chunk(t, Int(info[unsafe_offset=TI_COUNT]), first, last)
     for r in range(first, last):  # native data loop (one chunk's rectangles)
-        var me = rect + r * size
-        var c = Int(me[2 * n + 1])
-        if best[c] < Float32(0) or me[2 * n] < least[c]:
-            best[c] = Float32(r)
-            least[c] = me[2 * n]
+        var me = rect.unsafe_offset(r * size)
+        var c = Int(me[unsafe_offset=2 * n + 1])
+        if best[unsafe_offset=c] < Float32(0) or me[unsafe_offset=2 * n] < least[unsafe_offset=c]:
+            best[unsafe_offset=c] = Float32(r)
+            least[unsafe_offset=c] = me[unsafe_offset=2 * n]
 
 
 @always_inline
 def direct_choose_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """An iteration opens: the chunks put together, and the classes on the lower right hull that pass the eps test."""
-    var n = Int(q[TQ_N])
-    var info = s + n
-    if info[TI_CODE] != Float32(0):
+    var n = Int(q[unsafe_offset=TQ_N])
+    var info = s.unsafe_offset(n)
+    if info[unsafe_offset=TI_CODE] != Float32(0):
         return
-    if Int(info[TI_NFEV]) >= Int(q[TQ_MAXFUN]):
-        info[TI_CODE] = Float32(DIRECT_MAXFUN)
+    if Int(info[unsafe_offset=TI_NFEV]) >= Int(q[unsafe_offset=TQ_MAXFUN]):
+        info[unsafe_offset=TI_CODE] = Float32(DIRECT_MAXFUN)
         return
-    info[TI_NIT] = info[TI_NIT] + Float32(1)
-    var biased = q[TQ_BIASED] != Int32(0)
+    info[unsafe_offset=TI_NIT] = info[unsafe_offset=TI_NIT] + Float32(1)
+    var biased = q[unsafe_offset=TQ_BIASED] != Int32(0)
     var classes = _sizes(n)
-    var best = s + _merged(n)
-    var least = best + classes
-    var chosen = least + classes
+    var best = s.unsafe_offset(_merged(n))
+    var least = best.unsafe_offset(classes)
+    var chosen = least.unsafe_offset(classes)
     var radius = ws
     for c in range(classes):  # small-loop(over the size classes)
-        best[c] = Float32(-1)
-        chosen[c] = Float32(0)
-        radius[c] = _radius(c, n, biased)
+        best[unsafe_offset=c] = Float32(-1)
+        chosen[unsafe_offset=c] = Float32(0)
+        radius[unsafe_offset=c] = _radius(c, n, biased)
     for part in range(DE_CHUNKS):  # small-loop(the chunks, in order)
-        var b = s + _tables(n) + 2 * part * classes
+        var b = s.unsafe_offset(_tables(n)).unsafe_offset(2 * part * classes)
         for c in range(classes):  # small-loop(over the size classes)
-            if b[c] >= Float32(0) and (best[c] < Float32(0) or b[classes + c] < least[c]):
-                best[c] = b[c]
-                least[c] = b[classes + c]
-    var wanted = _nd_sub(info[TI_FUN], _nd_mul(a[TF_EPS], opt_abs(info[TI_FUN])))
+            if b[unsafe_offset=c] >= Float32(0) and (best[unsafe_offset=c] < Float32(0) or b[unsafe_offset=classes + c] < least[unsafe_offset=c]):
+                best[unsafe_offset=c] = b[unsafe_offset=c]
+                least[unsafe_offset=c] = b[unsafe_offset=classes + c]
+    var wanted = _nd_sub(info[unsafe_offset=TI_FUN], _nd_mul(a[unsafe_offset=TF_EPS], opt_abs(info[unsafe_offset=TI_FUN])))
     for c in range(classes):  # small-loop(over the size classes)
-        if best[c] < Float32(0):
+        if best[unsafe_offset=c] < Float32(0):
             continue
         var low = Float32(0)
         var high = _nd_inf()
         for e in range(classes):  # small-loop(over the other classes)
-            if e == c or best[e] < Float32(0) or radius[e] == radius[c]:
+            if e == c or best[unsafe_offset=e] < Float32(0) or radius[unsafe_offset=e] == radius[unsafe_offset=c]:
                 continue
-            var slope = _nd_div(_nd_sub(least[c], least[e]), _nd_sub(radius[c], radius[e]))
-            if radius[e] < radius[c]:
+            var slope = _nd_div(_nd_sub(least[unsafe_offset=c], least[unsafe_offset=e]), _nd_sub(radius[unsafe_offset=c], radius[unsafe_offset=e]))
+            if radius[unsafe_offset=e] < radius[unsafe_offset=c]:
                 low = slope if slope > low else low
             else:
                 high = slope if slope < high else high
         if not (high > Float32(0)) or low > high:
             continue
-        if high < _nd_inf() and not (_nd_sub(least[c], _nd_mul(high, radius[c])) <= wanted):
+        if high < _nd_inf() and not (_nd_sub(least[unsafe_offset=c], _nd_mul(high, radius[unsafe_offset=c])) <= wanted):
             continue
-        chosen[c] = Float32(1)
+        chosen[unsafe_offset=c] = Float32(1)
 
 
 @always_inline
 def direct_mark_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Chunk t's rectangles to divide, in order, at the chunk's own place in the list: of a chosen class the best one
     (locally biased), or every one with the least value."""
-    var n = Int(q[TQ_N])
-    var info = s + n
-    if info[TI_CODE] != Float32(0):
+    var n = Int(q[unsafe_offset=TQ_N])
+    var info = s.unsafe_offset(n)
+    if info[unsafe_offset=TI_CODE] != Float32(0):
         return
     var size = 2 * n + 2
     var classes = _sizes(n)
-    var biased = q[TQ_BIASED] != Int32(0)
-    var rect = s + _rectangles(n)
-    var best = s + _merged(n)
-    var least = best + classes
-    var chosen = least + classes
-    var marked = s + _marks(n, Int(q[TQ_MAXFUN]))
+    var biased = q[unsafe_offset=TQ_BIASED] != Int32(0)
+    var rect = s.unsafe_offset(_rectangles(n))
+    var best = s.unsafe_offset(_merged(n))
+    var least = best.unsafe_offset(classes)
+    var chosen = least.unsafe_offset(classes)
+    var marked = s.unsafe_offset(_marks(n, Int(q[unsafe_offset=TQ_MAXFUN])))
     var first = 0
     var last = 0
-    _chunk(t, Int(info[TI_COUNT]), first, last)
+    _chunk(t, Int(info[unsafe_offset=TI_COUNT]), first, last)
     var held = 0
     for r in range(first, last):  # native data loop (one chunk's rectangles)
-        var me = rect + r * size
-        var c = Int(me[2 * n + 1])
-        if chosen[c] == Float32(0):
+        var me = rect.unsafe_offset(r * size)
+        var c = Int(me[unsafe_offset=2 * n + 1])
+        if chosen[unsafe_offset=c] == Float32(0):
             continue
-        if (Int(best[c]) != r) if biased else (me[2 * n] != least[c]):
+        if (Int(best[unsafe_offset=c]) != r) if biased else (me[unsafe_offset=2 * n] != least[unsafe_offset=c]):
             continue
-        marked[first + held] = Float32(r)
+        marked[unsafe_offset=first + held] = Float32(r)
         held += 1
-    s[_counts(n) + t] = Float32(held)
+    s[unsafe_offset=_counts(n) + t] = Float32(held)
 
 
 @always_inline
 def direct_plan_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The marked rectangles in order while evaluations are left: each one's cuts and where its new rectangles go."""
-    var n = Int(q[TQ_N])
-    var info = s + n
-    if info[TI_CODE] != Float32(0):
+    var n = Int(q[unsafe_offset=TQ_N])
+    var info = s.unsafe_offset(n)
+    if info[unsafe_offset=TI_CODE] != Float32(0):
         return
     var size = 2 * n + 2
-    var maxfun = Int(q[TQ_MAXFUN])
-    var rect = s + _rectangles(n)
-    var marked = s + _marks(n, maxfun)
-    var plan = s + _plans(n, maxfun)
-    var count = Int(info[TI_COUNT])
-    var room = maxfun - Int(info[TI_NFEV])  # a division starts while an evaluation is left
+    var maxfun = Int(q[unsafe_offset=TQ_MAXFUN])
+    var rect = s.unsafe_offset(_rectangles(n))
+    var marked = s.unsafe_offset(_marks(n, maxfun))
+    var plan = s.unsafe_offset(_plans(n, maxfun))
+    var count = Int(info[unsafe_offset=TI_COUNT])
+    var room = maxfun - Int(info[unsafe_offset=TI_NFEV])  # a division starts while an evaluation is left
     var divided = 0
     var made = 0
     for part in range(DE_CHUNKS):  # small-loop(the chunks, in order)
         var first = 0
         var last = 0
         _chunk(part, count, first, last)
-        for h in range(Int(s[_counts(n) + part])):  # small-loop(over a chunk's marked rectangles)
+        for h in range(Int(s[unsafe_offset=_counts(n) + part])):  # small-loop(over a chunk's marked rectangles)
             if made >= room:
                 break
-            var r = Int(marked[first + h])
-            var cuts = rect + r * size + n
-            var k = Int(cuts[0])
+            var r = Int(marked[unsafe_offset=first + h])
+            var cuts = rect.unsafe_offset(r * size).unsafe_offset(n)
+            var k = Int(cuts[unsafe_offset=0])
             for i in range(1, n):  # small-loop(over the sides)
-                k = min(k, Int(cuts[i]))
+                k = min(k, Int(cuts[unsafe_offset=i]))
             if k >= DIRECT_LEVELS:
                 continue  # D2
             var longest = 0
             for i in range(n):  # small-loop(over the sides)
-                longest += 1 if Int(cuts[i]) == k else 0
-            var line = plan + divided * TP_LEN
-            line[TP_RECT] = Float32(r)
-            line[TP_CUTS] = Float32(k)
-            line[TP_FIRST] = Float32(count + made)
+                longest += 1 if Int(cuts[unsafe_offset=i]) == k else 0
+            var line = plan.unsafe_offset(divided * TP_LEN)
+            line[unsafe_offset=TP_RECT] = Float32(r)
+            line[unsafe_offset=TP_CUTS] = Float32(k)
+            line[unsafe_offset=TP_FIRST] = Float32(count + made)
             made += 2 * longest
             divided += 1
-    info[TI_DIVIDED] = Float32(divided)
-    info[TI_NEW] = Float32(made)
+    info[unsafe_offset=TI_DIVIDED] = Float32(divided)
+    info[unsafe_offset=TI_NEW] = Float32(made)
 
 
 @always_inline
 def direct_place_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The new centres of divided rectangle t: a third along each of its longest sides, both ways."""
-    var n = Int(q[TQ_N])
+    var n = Int(q[unsafe_offset=TQ_N])
     var size = 2 * n + 2
-    var rect = s + _rectangles(n)
-    var line = s + _plans(n, Int(q[TQ_MAXFUN])) + t * TP_LEN
-    var me = rect + Int(line[TP_RECT]) * size
-    var k = Int(line[TP_CUTS])
+    var rect = s.unsafe_offset(_rectangles(n))
+    var line = s.unsafe_offset(_plans(n, Int(q[unsafe_offset=TQ_MAXFUN]))).unsafe_offset(t * TP_LEN)
+    var me = rect.unsafe_offset(Int(line[unsafe_offset=TP_RECT]) * size)
+    var k = Int(line[unsafe_offset=TP_CUTS])
     var third = _third(k + 1)
-    var child = rect + Int(line[TP_FIRST]) * size
+    var child = rect.unsafe_offset(Int(line[unsafe_offset=TP_FIRST]) * size)
     for i in range(n):  # small-loop(over the longest sides)
-        if Int(me[n + i]) != k:
+        if Int(me[unsafe_offset=n + i]) != k:
             continue
         for side in range(2):  # small-loop(the two new centres)
             for j in range(n):  # small-loop(over the variables)
-                child[j] = me[j]
-            child[i] = _nd_add(me[i], third) if side == 0 else _nd_sub(me[i], third)
-            child = child + size
+                child[unsafe_offset=j] = me[unsafe_offset=j]
+            child[unsafe_offset=i] = _nd_add(me[unsafe_offset=i], third) if side == 0 else _nd_sub(me[unsafe_offset=i], third)
+            child = child.unsafe_offset(size)
 
 
 @always_inline
 def direct_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The value at new centre t: all of an iteration's in one launch."""
-    var n = Int(q[TQ_N])
-    var child = s + _rectangles(n) + (Int(s[n + TI_COUNT]) + t) * (2 * n + 2)
-    child[2 * n] = _at(a + Int(q[TQ_PLAN]), ws + n, child, a + TF_LEN, a + TF_LEN + n, ws, n)
+    var n = Int(q[unsafe_offset=TQ_N])
+    var child = s.unsafe_offset(_rectangles(n)).unsafe_offset((Int(s[unsafe_offset=n + TI_COUNT]) + t) * (2 * n + 2))
+    child[unsafe_offset=2 * n] = _at(a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(n), child, a.unsafe_offset(TF_LEN), a.unsafe_offset(TF_LEN).unsafe_offset(n), ws, n)
 
 
 @always_inline
 def direct_split_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Divided rectangle t: its longest sides cut in the order of their better value, each cut shared by the sides cut
     after it; and the best of its new rectangles."""
-    var n = Int(q[TQ_N])
+    var n = Int(q[unsafe_offset=TQ_N])
     var size = 2 * n + 2
-    var biased = q[TQ_BIASED] != Int32(0)
-    var rect = s + _rectangles(n)
-    var line = s + _plans(n, Int(q[TQ_MAXFUN])) + t * TP_LEN
-    var me = rect + Int(line[TP_RECT]) * size
-    var cuts = me + n
-    var k = Int(line[TP_CUTS])
-    var first = Int(line[TP_FIRST])
+    var biased = q[unsafe_offset=TQ_BIASED] != Int32(0)
+    var rect = s.unsafe_offset(_rectangles(n))
+    var line = s.unsafe_offset(_plans(n, Int(q[unsafe_offset=TQ_MAXFUN]))).unsafe_offset(t * TP_LEN)
+    var me = rect.unsafe_offset(Int(line[unsafe_offset=TP_RECT]) * size)
+    var cuts = me.unsafe_offset(n)
+    var k = Int(line[unsafe_offset=TP_CUTS])
+    var first = Int(line[unsafe_offset=TP_FIRST])
     var better = ws       # the better of a side's two values
-    var order = ws + n    # the sides, -1 once cut
+    var order = ws.unsafe_offset(n)    # the sides, -1 once cut
     var held = 0
     var top = first
-    var f_top = rect[first * size + 2 * n]
+    var f_top = rect[unsafe_offset=first * size + 2 * n]
     for i in range(n):  # small-loop(over the longest sides)
-        if Int(cuts[i]) != k:
+        if Int(cuts[unsafe_offset=i]) != k:
             continue
         for side in range(2):  # small-loop(the two new rectangles)
-            var f = rect[(first + 2 * held + side) * size + 2 * n]
-            if side == 0 or f < better[held]:
-                better[held] = f
+            var f = rect[unsafe_offset=(first + 2 * held + side) * size + 2 * n]
+            if side == 0 or f < better[unsafe_offset=held]:
+                better[unsafe_offset=held] = f
             if f < f_top:
                 f_top = f
                 top = first + 2 * held + side
-        order[held] = Float32(i)
+        order[unsafe_offset=held] = Float32(i)
         held += 1
-    line[TP_TOP] = Float32(top)
-    line[TP_VALUE] = f_top
+    line[unsafe_offset=TP_TOP] = Float32(top)
+    line[unsafe_offset=TP_VALUE] = f_top
     for _ in range(held):  # small-loop(over the longest sides)
         var pick = -1
         for h in range(held):  # small-loop(over the longest sides)
-            if order[h] >= Float32(0) and (pick < 0 or better[h] < better[pick]):
+            if order[unsafe_offset=h] >= Float32(0) and (pick < 0 or better[unsafe_offset=h] < better[unsafe_offset=pick]):
                 pick = h
-        cuts[Int(order[pick])] = Float32(k + 1)
-        order[pick] = Float32(-1)
+        cuts[unsafe_offset=Int(order[unsafe_offset=pick])] = Float32(k + 1)
+        order[unsafe_offset=pick] = Float32(-1)
         for side in range(2):  # small-loop(the two new rectangles)
-            var child = rect + (first + 2 * pick + side) * size
+            var child = rect.unsafe_offset((first + 2 * pick + side) * size)
             for j in range(n):  # small-loop(over the sides)
-                child[n + j] = cuts[j]
-            child[2 * n + 1] = Float32(_class_of(cuts, n, biased))
-    me[2 * n + 1] = Float32(_class_of(cuts, n, biased))
+                child[unsafe_offset=n + j] = cuts[unsafe_offset=j]
+            child[unsafe_offset=2 * n + 1] = Float32(_class_of(cuts, n, biased))
+    me[unsafe_offset=2 * n + 1] = Float32(_class_of(cuts, n, biased))
 
 
 @always_inline
 def direct_end_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """An iteration closes: the counts, the best rectangle and scipy's four tests of it."""
-    var n = Int(q[TQ_N])
-    var info = s + n
-    if info[TI_CODE] != Float32(0):
+    var n = Int(q[unsafe_offset=TQ_N])
+    var info = s.unsafe_offset(n)
+    if info[unsafe_offset=TI_CODE] != Float32(0):
         return
-    var plan = s + _plans(n, Int(q[TQ_MAXFUN]))
-    var divided = Int(info[TI_DIVIDED])
-    info[TI_COUNT] = info[TI_COUNT] + info[TI_NEW]
-    info[TI_NFEV] = info[TI_NFEV] + info[TI_NEW]
+    var plan = s.unsafe_offset(_plans(n, Int(q[unsafe_offset=TQ_MAXFUN])))
+    var divided = Int(info[unsafe_offset=TI_DIVIDED])
+    info[unsafe_offset=TI_COUNT] = info[unsafe_offset=TI_COUNT] + info[unsafe_offset=TI_NEW]
+    info[unsafe_offset=TI_NFEV] = info[unsafe_offset=TI_NFEV] + info[unsafe_offset=TI_NEW]
     for d in range(divided):  # native data loop (over the divided rectangles, in order)
-        var line = plan + d * TP_LEN
-        if line[TP_VALUE] < info[TI_FUN]:
-            info[TI_FUN] = line[TP_VALUE]
-            info[TI_TOP] = line[TP_TOP]
-    var mine = s + _rectangles(n) + Int(info[TI_TOP]) * (2 * n + 2)
-    var known = a[TF_FMIN]
+        var line = plan.unsafe_offset(d * TP_LEN)
+        if line[unsafe_offset=TP_VALUE] < info[unsafe_offset=TI_FUN]:
+            info[unsafe_offset=TI_FUN] = line[unsafe_offset=TP_VALUE]
+            info[unsafe_offset=TI_TOP] = line[unsafe_offset=TP_TOP]
+    var mine = s.unsafe_offset(_rectangles(n)).unsafe_offset(Int(info[unsafe_offset=TI_TOP]) * (2 * n + 2))
+    var known = a[unsafe_offset=TF_FMIN]
     if known > -_nd_inf():
         var span = opt_abs(known) if known != Float32(0) else Float32(1)
-        if _nd_div(_nd_sub(info[TI_FUN], known), span) <= a[TF_FMIN_RTOL]:
-            info[TI_CODE] = Float32(DIRECT_FMIN)
+        if _nd_div(_nd_sub(info[unsafe_offset=TI_FUN], known), span) <= a[unsafe_offset=TF_FMIN_RTOL]:
+            info[unsafe_offset=TI_CODE] = Float32(DIRECT_FMIN)
             return
     var volume = Float32(1)
     for i in range(n):  # small-loop(over the sides)
-        volume = _nd_mul(volume, _third(Int(mine[n + i])))
-    if volume <= a[TF_VOL]:
-        info[TI_CODE] = Float32(DIRECT_VOLUME)
-    elif _radius(Int(mine[2 * n + 1]), n, q[TQ_BIASED] != Int32(0)) <= a[TF_SIDE]:
-        info[TI_CODE] = Float32(DIRECT_SIDE)
+        volume = _nd_mul(volume, _third(Int(mine[unsafe_offset=n + i])))
+    if volume <= a[unsafe_offset=TF_VOL]:
+        info[unsafe_offset=TI_CODE] = Float32(DIRECT_VOLUME)
+    elif _radius(Int(mine[unsafe_offset=2 * n + 1]), n, q[unsafe_offset=TQ_BIASED] != Int32(0)) <= a[unsafe_offset=TF_SIDE]:
+        info[unsafe_offset=TI_CODE] = Float32(DIRECT_SIDE)
     elif divided == 0:
-        info[TI_CODE] = Float32(DIRECT_LEVEL)
+        info[unsafe_offset=TI_CODE] = Float32(DIRECT_LEVEL)
 
 
 @always_inline
 def direct_close_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The centre of the best rectangle as a point, and the code of a search that maxiter ended."""
-    var n = Int(q[TQ_N])
-    var info = s + n
-    var c = s + _rectangles(n) + Int(info[TI_TOP]) * (2 * n + 2)
-    _place(c, a + TF_LEN, a + TF_LEN + n, s, n)
-    if info[TI_CODE] == Float32(0):
-        info[TI_CODE] = Float32(DIRECT_MAXITER)
+    var n = Int(q[unsafe_offset=TQ_N])
+    var info = s.unsafe_offset(n)
+    var c = s.unsafe_offset(_rectangles(n)).unsafe_offset(Int(info[unsafe_offset=TI_TOP]) * (2 * n + 2))
+    _place(c, a.unsafe_offset(TF_LEN), a.unsafe_offset(TF_LEN).unsafe_offset(n), s, n)
+    if info[unsafe_offset=TI_CODE] == Float32(0):
+        info[unsafe_offset=TI_CODE] = Float32(DIRECT_MAXITER)
 
 
 # ---------------------------------------------------------------- shgo's pool
@@ -503,28 +503,28 @@ def pool_scratch(n: Int, slots: Int, points: Int) -> Int:
 @always_inline
 def pool_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The value at the round's new point t."""
-    var n = Int(q[PQ_N])
-    var room = Int(q[PQ_ROOM])
-    var i = Int(s[room * (n + 2) + PS_FIRST]) + t
-    var p = s + i * n
-    s[room * n + i] = _at(a + Int(q[PQ_PLAN]), ws + n, p, a, a + n, ws, n)
+    var n = Int(q[unsafe_offset=PQ_N])
+    var room = Int(q[unsafe_offset=PQ_ROOM])
+    var i = Int(s[unsafe_offset=room * (n + 2) + PS_FIRST]) + t
+    var p = s.unsafe_offset(i * n)
+    s[unsafe_offset=room * n + i] = _at(a.unsafe_offset(Int(q[unsafe_offset=PQ_PLAN])), ws.unsafe_offset(n), p, a, a.unsafe_offset(n), ws, n)
 
 
 @always_inline
 def pool_rules_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The round's new point t has an infinite value where a constraint forbids it. An equality (lb = ub) forbids none, as
     in scipy: hardly any sampled point would meet it, and the local searches hold it."""
-    var n = Int(q[PQ_N])
-    var room = Int(q[PQ_ROOM])
-    var i = Int(s[room * (n + 2) + PS_FIRST]) + t
-    var count = Int(q[PQ_RULE_COUNT])
-    var v = ws + n
-    _place(s + i * n, a, a + n, ws, n)
-    um_outputs(a + Int(q[PQ_RULES]), v + count, ws, v)
-    var sides = a + Int(q[PQ_SIDES])
+    var n = Int(q[unsafe_offset=PQ_N])
+    var room = Int(q[unsafe_offset=PQ_ROOM])
+    var i = Int(s[unsafe_offset=room * (n + 2) + PS_FIRST]) + t
+    var count = Int(q[unsafe_offset=PQ_RULE_COUNT])
+    var v = ws.unsafe_offset(n)
+    _place(s.unsafe_offset(i * n), a, a.unsafe_offset(n), ws, n)
+    um_outputs(a.unsafe_offset(Int(q[unsafe_offset=PQ_RULES])), v.unsafe_offset(count), ws, v)
+    var sides = a.unsafe_offset(Int(q[unsafe_offset=PQ_SIDES]))
     for k in range(count):  # small-loop(over the constraint's values)
-        if sides[k] != sides[count + k] and not (v[k] >= sides[k] and v[k] <= sides[count + k]):
-            s[room * n + i] = _nd_inf()
+        if sides[unsafe_offset=k] != sides[unsafe_offset=count + k] and not (v[unsafe_offset=k] >= sides[unsafe_offset=k] and v[unsafe_offset=k] <= sides[unsafe_offset=count + k]):
+            s[unsafe_offset=room * n + i] = _nd_inf()
             return
 
 
@@ -533,13 +533,13 @@ def _outside_cone(D: PF, count: Int, skip: Int, b: PF, n: Int, own: PF) -> Bool:
     """Whether the unit vector b is farther than POOL_IN_CONE from the cone of the unit vectors D (row `skip` and rows of
     zeros left out). own: the passive rows and their weights (2 x (n + 1)), two n-vectors and an n x n matrix."""
     var held = own
-    var x = own + n + 1
-    var r = x + n + 1
-    var z = r + n
-    var G = z + n
+    var x = own.unsafe_offset(n).unsafe_offset(1)
+    var r = x.unsafe_offset(n).unsafe_offset(1)
+    var z = r.unsafe_offset(n)
+    var G = z.unsafe_offset(n)
     var size = 0
     for j in range(n):  # small-loop(over the variables)
-        r[j] = b[j]
+        r[unsafe_offset=j] = b[unsafe_offset=j]
     for _ in range(4 * n + 8):  # small-loop(over the rows that enter)
         if opt_dot(r, r, n) <= _nd_mul(POOL_IN_CONE, POOL_IN_CONE):
             return False
@@ -550,102 +550,102 @@ def _outside_cone(D: PF, count: Int, skip: Int, b: PF, n: Int, own: PF) -> Bool:
         for i in range(count):  # native data loop (over the generators)
             if i == skip:
                 continue
-            var w = opt_dot(D + i * n, r, n)
+            var w = opt_dot(D.unsafe_offset(i * n), r, n)
             if w > most:
                 most = w
                 pick = i
         if pick < 0:
             return True
         for k in range(size):  # small-loop(over the passive rows: a row that enters twice has no further to go)
-            if Int(held[k]) == pick:
+            if Int(held[unsafe_offset=k]) == pick:
                 return True
-        held[size] = Float32(pick)
-        x[size] = Float32(0)
+        held[unsafe_offset=size] = Float32(pick)
+        x[unsafe_offset=size] = Float32(0)
         size += 1
         while size > 0:  # small-loop(over the rows that leave)
             for i in range(size):  # small-loop(the passive rows' normal equations)
-                var di = D + Int(held[i]) * n
+                var di = D.unsafe_offset(Int(held[unsafe_offset=i]) * n)
                 for k in range(i + 1):  # small-loop(one row)
-                    G[i * size + k] = opt_dot(di, D + Int(held[k]) * n, n)
-                    G[k * size + i] = G[i * size + k]
-                z[i] = opt_dot(di, b, n)
+                    G[unsafe_offset=i * size + k] = opt_dot(di, D.unsafe_offset(Int(held[unsafe_offset=k]) * n), n)
+                    G[unsafe_offset=k * size + i] = G[unsafe_offset=i * size + k]
+                z[unsafe_offset=i] = opt_dot(di, b, n)
             if not opt_cholesky(G, size):
                 return True  # dependent rows: no closer point
             opt_cholesky_solve(G, size, z)
             var worst = Float32(1)
             var stays = True
             for i in range(size):  # small-loop(over the passive rows)
-                if not (z[i] > Float32(0)):
+                if not (z[unsafe_offset=i] > Float32(0)):
                     stays = False
-                    var reach = _nd_div(x[i], _nd_sub(x[i], z[i]))
+                    var reach = _nd_div(x[unsafe_offset=i], _nd_sub(x[unsafe_offset=i], z[unsafe_offset=i]))
                     worst = reach if reach < worst else worst
             if stays:
                 for i in range(size):  # small-loop(over the passive rows)
-                    x[i] = z[i]
+                    x[unsafe_offset=i] = z[unsafe_offset=i]
                 break
             var kept = 0
             for i in range(size):  # small-loop(over the passive rows)
-                var v = _nd_add(x[i], _nd_mul(worst, _nd_sub(z[i], x[i])))
-                if v > Float32(0) and (z[i] > Float32(0) or _nd_div(x[i], _nd_sub(x[i], z[i])) > worst):
-                    x[kept] = v
-                    held[kept] = held[i]
+                var v = _nd_add(x[unsafe_offset=i], _nd_mul(worst, _nd_sub(z[unsafe_offset=i], x[unsafe_offset=i])))
+                if v > Float32(0) and (z[unsafe_offset=i] > Float32(0) or _nd_div(x[unsafe_offset=i], _nd_sub(x[unsafe_offset=i], z[unsafe_offset=i])) > worst):
+                    x[unsafe_offset=kept] = v
+                    held[unsafe_offset=kept] = held[unsafe_offset=i]
                     kept += 1
             size = kept
         for j in range(n):  # small-loop(over the variables)
-            var acc = b[j]
+            var acc = b[unsafe_offset=j]
             for i in range(size):  # small-loop(over the passive rows)
-                acc = _nd_sub(acc, _nd_mul(x[i], D[Int(held[i]) * n + j]))
-            r[j] = acc
+                acc = _nd_sub(acc, _nd_mul(x[unsafe_offset=i], D[unsafe_offset=Int(held[unsafe_offset=i]) * n + j]))
+            r[unsafe_offset=j] = acc
     return True
 
 
 @always_inline
 def pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The flag of sampled point t: 1 when its value is less than every neighbour's."""
-    var n = Int(q[PQ_N])
-    var room = Int(q[PQ_ROOM])
-    var count = Int(s[room * (n + 2) + PS_POINTS])
-    var p = s + t * n
-    var f = s + room * n
-    var flag = f + room + t
+    var n = Int(q[unsafe_offset=PQ_N])
+    var room = Int(q[unsafe_offset=PQ_ROOM])
+    var count = Int(s[unsafe_offset=room * (n + 2) + PS_POINTS])
+    var p = s.unsafe_offset(t * n)
+    var f = s.unsafe_offset(room * n)
+    var flag = f.unsafe_offset(room).unsafe_offset(t)
     var Y = ws
-    var D = ws + count * n
-    var there = D + count * n  # 0 for a point at p itself, whose image is no point
-    var b = there + count
-    var own = b + n
-    flag[0] = Float32(0)
-    if not (f[t] < _FAR):
+    var D = ws.unsafe_offset(count * n)
+    var there = D.unsafe_offset(count * n)  # 0 for a point at p itself, whose image is no point
+    var b = there.unsafe_offset(count)
+    var own = b.unsafe_offset(n)
+    flag[unsafe_offset=0] = Float32(0)
+    if not (f[unsafe_offset=t] < _FAR):
         return
     for i in range(count):  # native data loop (over the sampled points: their images)
-        var y = Y + i * n
+        var y = Y.unsafe_offset(i * n)
         var dd = Float32(0)
         for j in range(n):  # small-loop(over the variables)
-            y[j] = _nd_sub(s[i * n + j], p[j])
-            dd = _nd_add(dd, _nd_mul(y[j], y[j]))
+            y[unsafe_offset=j] = _nd_sub(s[unsafe_offset=i * n + j], p[unsafe_offset=j])
+            dd = _nd_add(dd, _nd_mul(y[unsafe_offset=j], y[unsafe_offset=j]))
         for j in range(n):  # small-loop(over the variables)
-            y[j] = _nd_div(y[j], dd) if dd > Float32(0) else Float32(0)
-        there[i] = opt_dot(y, y, n)
+            y[unsafe_offset=j] = _nd_div(y[unsafe_offset=j], dd) if dd > Float32(0) else Float32(0)
+        there[unsafe_offset=i] = opt_dot(y, y, n)
     for c in range(count):  # native data loop (over the points that are not above it)
-        if c == t or f[c] > f[t]:
+        if c == t or f[unsafe_offset=c] > f[unsafe_offset=t]:
             continue
-        var image = Y + c * n
-        var size = opt_sqrt(there[c])
+        var image = Y.unsafe_offset(c * n)
+        var size = opt_sqrt(there[unsafe_offset=c])
         if not (size > Float32(0)):
             continue  # the same point
         for j in range(n):  # small-loop(over the variables)
-            b[j] = _nd_div(image[j], size)
+            b[unsafe_offset=j] = _nd_div(image[unsafe_offset=j], size)
         for i in range(count):  # native data loop (over the sampled points: the cone's generators)
-            var y = Y + i * n
-            var d = D + i * n
-            if not (there[i] > Float32(0)):
+            var y = Y.unsafe_offset(i * n)
+            var d = D.unsafe_offset(i * n)
+            if not (there[unsafe_offset=i] > Float32(0)):
                 for j in range(n):  # small-loop(over the variables)
-                    d[j] = Float32(0)
+                    d[unsafe_offset=j] = Float32(0)
                 continue
             for j in range(n):  # small-loop(over the variables)
-                d[j] = _nd_sub(y[j], image[j])
+                d[unsafe_offset=j] = _nd_sub(y[unsafe_offset=j], image[unsafe_offset=j])
             var length = opt_sqrt(opt_dot(d, d, n))
             for j in range(n):  # small-loop(over the variables)
-                d[j] = _nd_div(d[j], length) if length > Float32(0) else Float32(0)
+                d[unsafe_offset=j] = _nd_div(d[unsafe_offset=j], length) if length > Float32(0) else Float32(0)
         if _outside_cone(D, count, c, b, n, own):
             return  # a neighbour that is not above it
-    flag[0] = Float32(1)
+    flag[unsafe_offset=0] = Float32(1)

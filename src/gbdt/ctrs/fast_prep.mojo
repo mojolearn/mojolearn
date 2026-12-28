@@ -313,7 +313,7 @@ def _read_counts_wide(
     ctx.synchronize()
     dst.resize(unsafe_uninit_length=n)
     unsafe_memcpy(
-        dest=dst.unsafe_ptr().bitcast[Int64](),
+        dest=dst.unsafe_ptr().unsafe_bitcast[Int64](),
         src=h_wide.unsafe_ptr(),
         count=n,
     )
@@ -392,7 +392,7 @@ def device_dense_codes(
     var x: DeviceBuffer[DType.float32]
     if src_on_device:
         x = DeviceBuffer[DType.float32](
-            ctx, rebind[UnsafePointer[Float32, MutAnyOrigin]](src), n,
+            ctx, rebind[Pointer[Float32, MutAnyOrigin]](src), n,
             owning=False,
         )
     else:

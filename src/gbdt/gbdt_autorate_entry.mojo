@@ -50,7 +50,7 @@ def _loss_target(address: Int, length: Int) -> String:
     var bytes = _U8P(unsafe_from_address=address)
     var text = String(capacity_bytes=length)
     for k in range(length):  # small-loop(the loss name's bytes)
-        text += chr(Int(bytes[k]))
+        text += chr(Int(bytes[unsafe_offset=k]))
     if text == "Logloss" or text == "MultiClass" or text == "RMSE":
         return text^
     return String("")
@@ -67,18 +67,18 @@ def gbdt_autorate_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0] or q[2] < 1:
-            raise Error("RuntimeError: gbdt autorate entry: the rate's buffer holds " + String(q[2]) + " values")
-        var out = _F64P(unsafe_from_address=a[0])
+        if not a[unsafe_offset=0] or q[unsafe_offset=2] < 1:
+            raise Error("RuntimeError: gbdt autorate entry: the rate's buffer holds " + String(q[unsafe_offset=2]) + " values")
+        var out = _F64P(unsafe_from_address=a[unsafe_offset=0])
         var found = 0
-        out[0] = gbdt_nan()
-        var target = _loss_target(a[1], q[3])
+        out[unsafe_offset=0] = gbdt_nan()
+        var target = _loss_target(a[unsafe_offset=1], q[unsafe_offset=3])
         if target.byte_length() > 0:
             # the GPU rows (`cpu` False), as the public function's door reads them (DOOR:150); the fit's own rate
             # reads the CPU rows under the negative control (core/gbdt_schema.mojo `gbdt_learner_config`)
-            var row = gbdt_auto_rate_row(False, target, q[0] != 0, q[1] != 0)
+            var row = gbdt_auto_rate_row(False, target, q[unsafe_offset=0] != 0, q[unsafe_offset=1] != 0)
             if row.found:
-                out[0] = gbdt_auto_rate(row.a, row.b, row.c, row.d, f[0], f[1])
+                out[unsafe_offset=0] = gbdt_auto_rate(row.a, row.b, row.c, row.d, f[unsafe_offset=0], f[unsafe_offset=1])
                 found = 1
         # (lane w930: a rate read from the table's row on the host says so: core/host_ran.mojo)
         _IntP(unsafe_from_address=result)[] = function_ran_on_cpu(found)

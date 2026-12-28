@@ -27,8 +27,8 @@ def opt_min_method_kernel[METHOD: Int](x0: PF, A: PF, b: PF, xo: PF, jac: PF, in
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_method_scratch(METHOD, Int(pi[MW_N]), Int(pi[MW_M]), Int(pi[MW_MEQ]), Int(pi[MW_MINEQ]))
-    opt_min_method_problem[METHOD](Int(first_in) + t, x0, A, b, xo, jac, info, mat, pi, pf, ws + t * words, Cb)
+    var words = opt_method_scratch(METHOD, Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_M]), Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]))
+    opt_min_method_problem[METHOD](Int(first_in) + t, x0, A, b, xo, jac, info, mat, pi, pf, ws.unsafe_offset(t * words), Cb)
 
 
 def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:

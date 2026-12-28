@@ -4,9 +4,9 @@ diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
 @@ -291,7 +291,7 @@
          var s = D64_ZERO
          for k in range(q):  # small-loop
-             s = dadd(s, dmul(lw[i * q + k], ws[v_at + k]))
--        dst[g * q + i] = s
-+        dst[g * q + i] = dmul(UInt64(0x3FEFF7CED916872B), s)  # SABOTAGE (coverage-mixed-lmm-blup)
+             s = dadd(s, dmul(lw[unsafe_offset=i * q + k], ws[unsafe_offset=v_at + k]))
+-        dst[unsafe_offset=g * q + i] = s
++        dst[unsafe_offset=g * q + i] = dmul(UInt64(0x3FEFF7CED916872B), s)  # SABOTAGE (coverage-mixed-lmm-blup)
  
  
  @always_inline

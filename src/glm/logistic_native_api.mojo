@@ -188,14 +188,14 @@ def qn_native_dispatch[K: QnNativeKernels](operation: Int, aa: Int, na: Int,
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var value = 0
         if operation == QN_NATIVE_FIT:
-            value = K.fit(QnFitRequest(a[0], a[1], a[2], a[3], a[4], a[5],
-                p[0], p[1], p[2], p[3], p[4], p[5], p[6] != 0, p[7] != 0,
-                p[8], f[0], f[1], f[2], f[3], f[4], p[9] != 0, a[6], f[5]))
+            value = K.fit(QnFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0,
+                p[unsafe_offset=8], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], p[unsafe_offset=9] != 0, a[unsafe_offset=6], f[unsafe_offset=5]))
         elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
-            K.query(operation, QnQueryRequest(a[0], a[1], a[2], a[3],
-                p[0], p[1], p[2], p[3] != 0, p[4] != 0))
+            K.query(operation, QnQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0))
         elif operation == QN_NATIVE_LOG:
-            K.logarithm(a[0], a[1], p[0])
+            K.logarithm(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0])
         elif operation == QN_NATIVE_MODE:
             value = K.mode()
         elif operation == QN_NATIVE_HOST:

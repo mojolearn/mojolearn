@@ -149,7 +149,7 @@ def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var xa = _first_array(a, q)
     var pa = _second_array(a, q)
     var wa = fn_array(a, q, _A_THIRD, _Q_THIRD_RANK, -1)
-    var method = q[_Q_METHOD]
+    var method = q[unsafe_offset=_Q_METHOD]
     if wa.given() and method > SNQ_NORMAL:
         raise Error("ValueError: `method` does not support `weights`: only the nine definitions from 'inverted_cdf' to 'normal_unbiased' do.")
     var flat = _axis_form(q) == _AXIS_NONE
@@ -163,7 +163,7 @@ def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         pd = [pa.count()]
         wd = [wa.count()]
     else:
-        k = q[_Q_AXIS]
+        k = q[unsafe_offset=_Q_AXIS]
         if ndim == 0:
             ndim = 1
         if k >= ndim or k < -ndim:
@@ -192,8 +192,8 @@ def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     red[k] = True
     var batch = _broadcast(shapes, red, "Array shapes are incompatible for broadcasting.")
     var m = ps[k]
-    var form = q[_Q_KEEP_FORM]
-    var keep = m != 1 if form == 0 else q[_Q_KEEPDIMS] != 0
+    var form = q[unsafe_offset=_Q_KEEP_FORM]
+    var keep = m != 1 if form == 0 else q[unsafe_offset=_Q_KEEPDIMS] != 0
     if form != 0 and not keep and m != 1:
         raise Error("ValueError: `keepdims` may be False only if the length of `" + String("y" if cdf else "p") + "` along `axis` is 1.")
     var px = _line_plan(batch, k, n)
@@ -215,17 +215,17 @@ def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, 2 * xa.count(), 0)
     var po = enc_input(prog, 2 * pa.count(), 1)
     var x = _lines64(prog, xo, xs, px)
     var probs = _lines64(prog, po, ps, pp)
-    var omit = 1 if q[_Q_NAN_POLICY] == _NP_OMIT else 0
+    var omit = 1 if q[unsafe_offset=_Q_NAN_POLICY] == _NP_OMIT else 0
     var line: Int
     var zeros = -1
     var cum = -1
     if wa.given():
-        owners.append(a[_A_THIRD])
+        owners.append(a[unsafe_offset=_A_THIRD])
         var wo = enc_input(prog, 2 * wa.count(), 2)
         var w = _lines64(prog, wo, ws, px)
         var counted = prog.work(2 * d * n)
@@ -258,7 +258,7 @@ def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var answer = prog.alloc(2 * total)
     var back = prog.put_ints(_unlaid_lines(pp))
     prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * total, o, back, answer)
-    var nanw = _flag_word(prog, valid + 1, 2, 1, d, SM_FLAG_INT_BELOW) if q[_Q_NAN_POLICY] == _NP_RAISE else -1
+    var nanw = _flag_word(prog, valid + 1, 2, 1, d, SM_FLAG_INT_BELOW) if q[unsafe_offset=_Q_NAN_POLICY] == _NP_RAISE else -1
     var ran = _run(prog, owners)
     if nanw >= 0:
         _raise_nan(ran.address(), nanw)
@@ -292,9 +292,9 @@ def _spearmanrho(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     var sizes: List[Int] = [n]
     _ = _pool_size(sizes, "spearmanrho")
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, 2 * xa.count(), 0)
     var yo = enc_input(prog, 2 * ya.count(), 1)
     var x0 = _lines64(prog, xo, xa.dims, pl)
@@ -317,18 +317,18 @@ def _spearmanrho(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SN_TAKE, d * n, x, v, n, places, ranks)
     var o_stat: Int
     var o_p: Int
-    if q[_Q_HANDLE] == 0:
+    if q[unsafe_offset=_Q_HANDLE] == 0:
         var cu = centred(prog, u, n, d, valid)
         var cv = centred(prog, ranks, n, d, valid)
         var r = line_sums(prog, cu, cv, -1, -1, n, d, False, valid)
         o_stat = prog.alloc(2 * d)
         o_p = prog.alloc(2 * d)
-        prep_program_stage(prog.program, SN_CORR_P, d, r, n, q[_Q_ALT], o_stat, o_p, valid)
+        prep_program_stage(prog.program, SN_CORR_P, d, r, n, q[unsafe_offset=_Q_ALT], o_stat, o_p, valid)
     else:
-        var rs: StResample = seam_split_resample_of_handle(q[_Q_HANDLE], True, "spearmanrho")
+        var rs: StResample = seam_split_resample_of_handle(q[unsafe_offset=_Q_HANDLE], True, "spearmanrho")
         o_stat = 0
         var normal = _normal_law(prog)
-        o_p = resampled_correlation(prog, u, ranks, n, d, valid, q[_Q_ALT], rs, normal, o_stat, "spearmanrho").pvalue
+        o_p = resampled_correlation(prog, u, ranks, n, d, valid, q[unsafe_offset=_Q_ALT], rs, normal, o_stat, "spearmanrho").pvalue
     var nanw = _flag_word(prog, valid + 1, 2, 1, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
     var ran = _run(prog, owners)
     var arena = ran.address()
@@ -383,8 +383,8 @@ def _bws_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var sizes: List[Int] = [nx, ny]
     _ = _pool_size(sizes, "bws_test")
     var rs = StResample(False, 9999, Int(seed_of_none(SEED_NONE_SAMPLER, "bws_test")))
-    if q[_Q_HANDLE] != 0:
-        rs = seam_split_resample_of_handle(q[_Q_HANDLE], False, "bws_test")
+    if q[unsafe_offset=_Q_HANDLE] != 0:
+        rs = seam_split_resample_of_handle(q[unsafe_offset=_Q_HANDLE], False, "bws_test")
     var fields = _null_fields()
     var shape = _shape_of(q, two.x)
     if d == 0:
@@ -394,7 +394,7 @@ def _bws_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, 2 * xa.count(), 0)
     var yo = enc_input(prog, 2 * ya.count(), 1)
     var x = _lines64(prog, xo, xa.dims, two.x)
@@ -407,7 +407,7 @@ def _bws_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SN_VALID, d, pool, n, 0, valid, -1)
     var ranks = prog.work(2 * d * n)
     prep_program_stage(prog.program, SN_RANK, d * n, pool, pool, n, valid, ranks)
-    var alt = q[_Q_ALT]
+    var alt = q[unsafe_offset=_Q_ALT]
     var w = NullOf(SNN_BWS if alt == 0 else SNN_BWS_SIGNED, ranks, 0, n, nx, d, 0, 0, 0, 0)
     # the observed split of each line's pool, its statistic one line at a time (each has a row of its own)
     var lines = prog.work(2 * d * n)
@@ -438,28 +438,28 @@ def _bws_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 def _laws(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, who: String, pair: Bool) raises -> List[Law]:
     """The two samples' laws: one name, `args` for the first and `args2` (`args` where it is not given) for the second,
     which only a pair has."""
-    var dist = q[_Q_DIST]
+    var dist = q[unsafe_offset=_Q_DIST]
     var laws = List[Law]()
-    laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS], q[_Q_ARGS], dist, who, "args"))))
-    if a[_A_ARGS2] == 0 or q[_Q_ARGS2] == 0:
+    laws.append(Law(dist, _words(prog, law_words(a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], dist, who, "args"))))
+    if a[unsafe_offset=_A_ARGS2] == 0 or q[unsafe_offset=_Q_ARGS2] == 0:
         laws.append(laws[0].copy())
     elif not pair:
         # (SciPy's words of a second rvs beside one sample, which args2 is)
         raise Error("ValueError: If `rvs` is a sequence, `len(rvs)` must equal `len("
                     + ("n_observations" if who == "power" else "data") + ")`.")
     else:
-        laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS2], q[_Q_ARGS2], dist, who, "args2"))))
+        laws.append(Law(dist, _words(prog, law_words(a[unsafe_offset=_A_ARGS2], q[unsafe_offset=_Q_ARGS2], dist, who, "args2"))))
     return laws^
 
 
 def _seed_of(q: FnIntPtr, who: String) raises -> UInt64:
-    return UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
+    return UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
 
 
 def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.monte_carlo_test(data, rvs, statistic, *, vectorized, n_resamples=9999, batch, alternative='two-sided', axis=0): a named
     statistic of the data against that of samples drawn from a named law."""
-    var code = q[_Q_METHOD]
+    var code = q[unsafe_offset=_Q_METHOD]
     if code < 0 or code >= SNR_N:
         raise Error("RuntimeError: stats nulls entry: statistic " + String(code))
     var paired = code == SNR_PEARSON
@@ -475,7 +475,7 @@ def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var sizes: List[Int] = [n, max(m, 1)]
     _ = _pool_size(sizes, "monte_carlo_test")
     var d = s.d
-    var reps = q[_Q_RESAMPLES]
+    var reps = q[unsafe_offset=_Q_RESAMPLES]
     if reps < 1:
         raise Error("ValueError: `n_resamples` must be a positive integer.")
     var fields = _null_fields()
@@ -490,7 +490,7 @@ def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if d > 0:
         prep_program_stage(prog.program, SN_ROW + code, d, x, n, y, m, stat)
     var laws = _laws(prog, a, q, "monte_carlo_test", k == 2)
-    var tail = simulated_tail(prog, SN_ROW + code, laws[0], laws[1], n, m, stat, d, q[_Q_ALT], reps, _seed_of(q, "monte_carlo_test"), True,
+    var tail = simulated_tail(prog, SN_ROW + code, laws[0], laws[1], n, m, stat, d, q[unsafe_offset=_Q_ALT], reps, _seed_of(q, "monte_carlo_test"), True,
                               "monte_carlo_test")
     var ran = _run(prog, s.addrs)
     var arena = ran.address()
@@ -530,14 +530,14 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.power(test, rvs, n_observations, *, significance=0.01, vectorized, n_resamples=10000, batch, kwargs): the share of
     drawn samples whose p-value of a named test is below each significance level, for each sample size (or pair of them: the first
     axis of n_observations is then the samples')."""
-    var test = q[_Q_METHOD]
+    var test = q[unsafe_offset=_Q_METHOD]
     if test < 0 or test >= SNT_N:
         raise Error("RuntimeError: stats nulls entry: test " + String(test))
     var pair = test != SNT_ONE
     # popmean for a test that has none is dropped, as SciPy's `_wrap_kwargs` drops a keyword its callable does not have
-    var mean = f[0]
+    var mean = f[unsafe_offset=0]
     var unpooled = False
-    var kw = lent_options(a[_A_KW], a[_A_KW_KEYS], q[_Q_KW], q[_Q_KW_KEYS])
+    var kw = lent_options(a[unsafe_offset=_A_KW], a[unsafe_offset=_A_KW_KEYS], q[unsafe_offset=_Q_KW], q[unsafe_offset=_Q_KW_KEYS])
     for k in range(len(kw.keys)):  # small-loop(the caller's keywords)
         unpooled = _power_keyword(kw.keys[k], kw.values[k], test, mean, unpooled)
     if test == SNT_IND and unpooled:
@@ -552,7 +552,7 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var points = _count(grid)
     if points > _MOST_SIZES:
         raise Error("ValueError: power: at most " + String(_MOST_SIZES) + " sample sizes a call, got " + String(points))
-    var reps = q[_Q_RESAMPLES]
+    var reps = q[unsafe_offset=_Q_RESAMPLES]
     if reps < 1:
         raise Error("ValueError: `n_resamples` must be a positive integer.")
     if points * reps > _MOST_PVALUES:
@@ -580,7 +580,7 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
             raise Error("ValueError: power: this test is of pairs: both samples must have the same size")
         var both: List[Int] = [n, max(m, 1)]
         _ = _pool_size(both, "power")
-        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[_Q_ALT], popw)
+        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[unsafe_offset=_Q_ALT], popw)
     var words = List[D64]()
     for level in levels:  # small-loop(the significance levels)
         words.append(dw(level))

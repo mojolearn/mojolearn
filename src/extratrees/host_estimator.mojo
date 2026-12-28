@@ -414,10 +414,10 @@ def _quantize_targets_host(
     def column_task(unit: Int) {imm zp, imm yp, imm wp, imm weighted, imm chunk, imm n, imm t}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
             for o in range(t):  # native data loop (one row's targets)
-                var v = yp[i * t + o]
+                var v = yp[unsafe_offset=i * t + o]
                 if weighted:
-                    v = weighted_label(wp[i], v)
-                zp[o * n + i] = v
+                    v = weighted_label(wp[unsafe_offset=i], v)
+                zp[unsafe_offset=o * n + i] = v
 
     host_parallelize(column_task, tasks)
     var exps = List[Int](length=t, fill=0)
@@ -436,7 +436,7 @@ def _quantize_targets_host(
     def quantize_task(unit: Int) {imm zp, imm qp, imm ep, imm chunk, imm n, imm t}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
             for o in range(t):  # native data loop (one row's targets)
-                qp[i * t + o] = quantize_label_word(zp[o * n + i], ep[o])
+                qp[unsafe_offset=i * t + o] = quantize_label_word(zp[unsafe_offset=o * n + i], ep[unsafe_offset=o])
 
     host_parallelize(quantize_task, tasks)
     _ = len(z)  # read through `zp` by the tasks above

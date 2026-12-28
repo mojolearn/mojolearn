@@ -8,8 +8,8 @@ from core.split_unit_names import SPLIT_UNIT_LMCAUSAL
 
 def seam_verify_generation(device: String, out_path: String, expect_path: String) raises -> String:
     var out = String("")
-    var addresses: List[Int] = [Int(UnsafePointer(to=device)), Int(UnsafePointer(to=out_path)),
-                                Int(UnsafePointer(to=expect_path)), Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=device)), Int(Pointer(to=out_path)),
+                                Int(Pointer(to=expect_path)), Int(Pointer(to=out))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_LMCAUSAL, SEAM_VERIFY_GENERATION, addresses, ints^)
     _ = device
@@ -21,9 +21,9 @@ def seam_verify_generation(device: String, out_path: String, expect_path: String
 def seam_verify_causal_lm(device: String, formats_text: String, out_path: String, left_path: String,
                           right_path: String) raises -> String:
     var out = String("")
-    var addresses: List[Int] = [Int(UnsafePointer(to=device)), Int(UnsafePointer(to=formats_text)),
-                                Int(UnsafePointer(to=out_path)), Int(UnsafePointer(to=left_path)),
-                                Int(UnsafePointer(to=right_path)), Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=device)), Int(Pointer(to=formats_text)),
+                                Int(Pointer(to=out_path)), Int(Pointer(to=left_path)),
+                                Int(Pointer(to=right_path)), Int(Pointer(to=out))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_LMCAUSAL, SEAM_VERIFY_CAUSAL_LM, addresses, ints^)
     _ = device

@@ -69,20 +69,20 @@ def parallel_accumulate_host(
             # This rank's column range of every microbatch goes straight
             # from the caller's buffer into this rank's device (no host
             # gather), then the tree runs there.
-            var src = cp[rank].enqueue_create_buffer[DType.float32](a*count)
+            var src = cp[unsafe_offset=rank].enqueue_create_buffer[DType.float32](a*count)
             var views = List[DeviceBuffer[DType.float32]]()
             for microbatch in range(a):
                 var view = src.create_sub_buffer[DType.float32](microbatch*count,count)
-                cp[rank].enqueue_copy(dst_buf=view,src_ptr=parts_ptr+microbatch*n+first)
+                cp[unsafe_offset=rank].enqueue_copy(dst_buf=view,src_ptr=parts_ptr.unsafe_offset(microbatch*n).unsafe_offset(first))
                 views.append(view^)
-            cp[rank].synchronize()
+            cp[unsafe_offset=rank].synchronize()
             _ = views^
-            _ = samba_accumulate_buffer(cp[rank],src^,rp+first,count,a)
+            _ = samba_accumulate_buffer(cp[unsafe_offset=rank],src^,rp.unsafe_offset(first),count,a)
             comptime if ACCUMULATE_POOL_FAULT:
                 if ACCUMULATE_FAIL_RANK == rank:
                     raise Error("injected post-compute accumulation refusal")
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(_reduce,devices)
     for rank in range(devices):
         if failures[rank] != 0:

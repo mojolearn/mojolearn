@@ -380,21 +380,21 @@ def _pre_run(p: Pipeline, var pieces: Pieces) raises -> Pieces:
     for _ in range(tasks):  # small-loop(the workers)
         parts.append(Pieces())
         errors.append(String())
-    var pipe_at = UnsafePointer(to=p)
-    var pieces_at = UnsafePointer(to=pieces)
+    var pipe_at = Pointer(to=p)
+    var pieces_at = Pointer(to=pieces)
     var first_at = first.unsafe_ptr()
     var parts_at = Int(parts.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
 
     def _part(t: Int) {imm pipe_at, imm pieces_at, imm first_at, imm parts_at, imm errors_at}:
         try:
-            var mine = MutPointer[Pieces, MutUntrackedOrigin](unsafe_from_address=parts_at) + t
+            var mine = MutPointer[Pieces, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(t)
             var own = Pieces()
-            for k in range(first_at[t], first_at[t + 1]):  # small-loop(one worker's pieces: the copy)
+            for k in range(first_at[unsafe_offset=t], first_at[unsafe_offset=t + 1]):  # small-loop(one worker's pieces: the copy)
                 _copy_piece(pieces_at[], k, own)
             mine[] = _steps_over(pipe_at[], own^, 1, len(pipe_at[].pre))
         except error:
-            var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + t
+            var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(t)
             mine[] = String(error)
 
     host_parallelize(_part, tasks, 64 * total)  # a byte: its class, its cut and its share of the model's look-ups
@@ -471,18 +471,18 @@ def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
     for _ in range(tasks):  # small-loop(the workers)
         parts.append(List[Int]())
         errors.append(String())
-    var model_at = UnsafePointer(to=m)
-    var pieces_at = UnsafePointer(to=pieces)
+    var model_at = Pointer(to=m)
+    var pieces_at = Pointer(to=pieces)
     var first_at = first.unsafe_ptr()
     var parts_at = Int(parts.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
 
     def _part(t: Int) {imm model_at, imm pieces_at, imm first_at, imm parts_at, imm errors_at}:
         try:
-            var mine = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=parts_at) + t
-            _model_run(model_at[], pieces_at[], first_at[t], first_at[t + 1], mine[])
+            var mine = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(t)
+            _model_run(model_at[], pieces_at[], first_at[unsafe_offset=t], first_at[unsafe_offset=t + 1], mine[])
         except error:
-            var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + t
+            var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(t)
             mine[] = String(error)
 
     host_parallelize(_part, tasks, 64 * total)  # a byte: its class, its cut and its share of the model's look-ups

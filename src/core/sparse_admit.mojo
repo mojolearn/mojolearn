@@ -171,28 +171,28 @@ def _desc_read(address: Int, rows: Int, cols: Int, est: String, structure: Bool)
             + "words: layout, rows, cols, nnz, data, its dtype, indices, its dtype, pointers, their dtype, flags, 0)")
     var w = _I64P(unsafe_from_address=address)
     var d = SparseDesc()
-    d.layout = Int(w[0])
-    d.rows = Int(w[1])
-    d.cols = Int(w[2])
-    d.nnz = Int(w[3])
-    d.data = Int(w[4])
-    d.data_dtype = Int(w[5]) & 255
-    d.indices = Int(w[6])
-    d.index_dtype = Int(w[7]) & 255
-    d.pointers = Int(w[8])
-    d.pointer_dtype = Int(w[9]) & 255
-    d.flags = Int(w[10])
+    d.layout = Int(w[unsafe_offset=0])
+    d.rows = Int(w[unsafe_offset=1])
+    d.cols = Int(w[unsafe_offset=2])
+    d.nnz = Int(w[unsafe_offset=3])
+    d.data = Int(w[unsafe_offset=4])
+    d.data_dtype = Int(w[unsafe_offset=5]) & 255
+    d.indices = Int(w[unsafe_offset=6])
+    d.index_dtype = Int(w[unsafe_offset=7]) & 255
+    d.pointers = Int(w[unsafe_offset=8])
+    d.pointer_dtype = Int(w[unsafe_offset=9]) & 255
+    d.flags = Int(w[unsafe_offset=10])
     if d.layout != SPARSE_CSR and d.layout != SPARSE_CSC and d.layout != SPARSE_COO:
         raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
             + String(d.layout) + " given)")
     var densify = (d.flags & SPARSE_DENSIFY) != 0
     if (d.flags & ~(SPARSE_ONE_BASED | SPARSE_CANONICAL | SPARSE_DENSIFY | SPARSE_COUNTED)) != 0 or (
-            Int(w[11]) != 0 and not densify) or (Int(w[11]) < 0):
+            Int(w[unsafe_offset=11]) != 0 and not densify) or (Int(w[unsafe_offset=11]) < 0):
         raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1, "
             + "MOJOLEARN_SPARSE_CANONICAL 2, MOJOLEARN_SPARSE_DENSIFY 4 and MOJOLEARN_SPARSE_COUNTED 8, and its "
             + "twelfth word is 0 (with MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
-    if densify and Int(w[11]) > 0:
-        d.densify_limit = Int(w[11])
+    if densify and Int(w[unsafe_offset=11]) > 0:
+        d.densify_limit = Int(w[unsafe_offset=11])
     if d.rows != rows or d.cols != cols:
         raise Error("ValueError: mojolearn core C API: the sparse X descriptor is " + String(d.rows) + " x "
             + String(d.cols) + " but the call says " + String(rows) + " x " + String(cols))

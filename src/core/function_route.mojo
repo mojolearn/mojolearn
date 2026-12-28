@@ -61,7 +61,7 @@ Cost: a plan is built once per function per process (the schema's params and lay
 route); `function_plan_at` is one named-slot fetch and one acquire load per call. Serial by nature (one plan).
 """
 from std.atomic import Atomic, Ordering
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.column_metal_rule import column_metal_device_refusal
@@ -237,7 +237,7 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
         raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)
             + " functions and a library loaded before it in this process " + String(table[].count)
             + "; load core libraries of one Mojolearn version together")
-    var word = rebind[_WordPtr](table[].plans.unsafe_ptr()) + (_PLANS_SECTION * max(FUNCTION_SCHEMA_COUNT, 1) + id)
+    var word = rebind[_WordPtr](table[].plans.unsafe_ptr()).unsafe_offset(_PLANS_SECTION * max(FUNCTION_SCHEMA_COUNT, 1) + id)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
         return FunctionPlanPtr(unsafe_from_address=address)
@@ -247,7 +247,7 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
         address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if address == 0:
             var plan = _plan_build(id)  # a refusal here leaves nothing allocated and nothing published
-            var kept = alloc[FunctionPlan](1)
+            var kept = unsafe_alloc[FunctionPlan](1)
             kept.unsafe_write(plan^)
             address = Int(kept)
             # everything the plan holds is written before this release; a reader that sees the address sees it

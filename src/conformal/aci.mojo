@@ -51,8 +51,8 @@ def aci_run(y: F64P, yhat: F64P, n: Int, c: Float64, gamma: Float64, window: Int
 
     def place(unit: Int) {imm chunk, imm n, imm ip, imm pp, imm vp, imm sp}:
         for p in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            pp[ip[p]] = Int32(p)
-            vp[p] = sp[ip[p]]
+            pp[unsafe_offset=ip[unsafe_offset=p]] = Int32(p)
+            vp[unsafe_offset=p] = sp[unsafe_offset=ip[unsafe_offset=p]]
 
     host_parallelize(place, units)
     cw_aci_steps(up(sp), up(vp), pp, up(yhat), n, dw(c), dw(gamma), window,

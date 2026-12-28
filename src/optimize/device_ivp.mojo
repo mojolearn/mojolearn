@@ -30,13 +30,13 @@ def ivp_kernel[M: Int, OWN: Bool](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev
     var t = _gid()
     if t >= Int(count):
         return
-    var n = Int(spec[IV_N])
-    var ne = Int(spec[IV_NE])
-    var words = ivp_words(M, n, ne, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]), Int(spec[IV_EVENT_SLOTS]))
-    var row = ivp_record_words(n, ne, spec[IV_RECORD] != Int32(0), Int(spec[IV_STEPS]), Int(spec[IV_ROOM]),
-                               Int(spec[IV_DENSE]))
-    ivp_problem[M, OWN](y0 + t * n, prm, spec, ws + t * words, iw + t * ivp_ints(M, n, ne),
-                        yev + t * Int(spec[IV_NT]) * (n + Int(spec[IV_NOTES])), rec + t * row, start != Int32(0),
+    var n = Int(spec[unsafe_offset=IV_N])
+    var ne = Int(spec[unsafe_offset=IV_NE])
+    var words = ivp_words(M, n, ne, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]), Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
+    var row = ivp_record_words(n, ne, spec[unsafe_offset=IV_RECORD] != Int32(0), Int(spec[unsafe_offset=IV_STEPS]), Int(spec[unsafe_offset=IV_ROOM]),
+                               Int(spec[unsafe_offset=IV_DENSE]))
+    ivp_problem[M, OWN](y0.unsafe_offset(t * n), prm, spec, ws.unsafe_offset(t * words), iw.unsafe_offset(t * ivp_ints(M, n, ne)),
+                        yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
                         fresh != Int32(0))
 
 
@@ -99,7 +99,7 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
         fresh = False
         running = False
         for t in range(count):  # driver-loop: over the states' status words (what the next launch has to do)
-            var state = Int(host_ints[t * own + IN_STATE])
+            var state = Int(host_ints[unsafe_offset=t * own + IN_STATE])
             running = running or state == IVP_RUNNING
             full = full or state == IVP_FULL
     if (full or p[IV_PAST] != 0) and not held:

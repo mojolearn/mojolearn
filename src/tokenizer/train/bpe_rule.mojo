@@ -81,7 +81,7 @@ def first_merge[so: MutOrigin, //](seq: MutPointer[Int32, so], n: Int, left: Int
     """Where the rewrite of the `n` ids at `seq` merges first, `n` when it merges nothing."""
     var r = 0
     while r + 1 < n:
-        if merges_here(seq[r], seq[r + 1], left, right):
+        if merges_here(seq[unsafe_offset=r], seq[unsafe_offset=r + 1], left, right):
             return r
         r += 1
     return n
@@ -98,12 +98,12 @@ def merge_step[so: MutOrigin, //](seq: MutPointer[Int32, so], r: Int, n: Int, le
     """One step of the left-to-right rewrite of the `n` ids at `seq`, standing at `r`: the STEP_ bits. Every old pair a
     merge breaks is named by exactly one step, and so is every new one: the pair between two merges that touch is the
     later one's STEP_BEFORE. It reads only ids at or after `r`, so the rewrite may write in place behind it."""
-    if r + 1 >= n or not merges_here(seq[r], seq[r + 1], left, right):
+    if r + 1 >= n or not merges_here(seq[unsafe_offset=r], seq[unsafe_offset=r + 1], left, right):
         return 0
     var step = STEP_MERGES
     if r > 0:
         step |= STEP_BEFORE
-    if r + 2 < n and not (r + 3 < n and merges_here(seq[r + 2], seq[r + 3], left, right)):
+    if r + 2 < n and not (r + 3 < n and merges_here(seq[unsafe_offset=r + 2], seq[unsafe_offset=r + 3], left, right)):
         step |= STEP_AFTER
     return step
 
@@ -174,18 +174,18 @@ def part_links[so: MutOrigin, //](seq: MutPointer[Int32, so], n: Int, left: Int3
     """The map of the `n` ids at `seq`: `link_next` over all of them, from the few last ones that decide it."""
     if n == 0:
         return LINKS_SAME
-    var last = seq[n - 1]
+    var last = seq[unsafe_offset=n - 1]
     if left != right:
         if last == left:
             return LINK_OPEN * LINKS_ALWAYS
         if last != right:
             return LINK_NONE * LINKS_ALWAYS
         if n > 1:
-            return (LINK_DONE if seq[n - 2] == left else LINK_NONE) * LINKS_ALWAYS
+            return (LINK_DONE if seq[unsafe_offset=n - 2] == left else LINK_NONE) * LINKS_ALWAYS
         return LINK_DONE << (2 * LINK_OPEN)  # one id: a merge only after an open one
     # Equal sides: the parity of the run the part ends with.
     var run = 0
-    while run < n and seq[n - 1 - run] == left:
+    while run < n and seq[unsafe_offset=n - 1 - run] == left:
         run += 1
     if run == 0:
         return LINK_NONE * LINKS_ALWAYS
@@ -208,13 +208,13 @@ def _may_end_whitespace(text: MutPointer[UInt8, MutUntrackedOrigin], lo: Int, p:
     """The bytes of the document (it starts at `lo`) just before `p` may be a whitespace character: an ASCII byte up to
     the space, or the last bytes of a White_Space character's UTF-8 form (U+0085, U+00A0, U+1680, U+2000 to U+200A,
     U+2028, U+2029, U+202F, U+205F, U+3000: every one above ASCII). True for a few that are none costs one place to cut."""
-    var b0 = text[p - 1]
+    var b0 = text[unsafe_offset=p - 1]
     if b0 < UInt8(0x80):
         return b0 <= UInt8(0x20)
-    var b1 = text[p - 2] if p - 2 >= lo else UInt8(0)
+    var b1 = text[unsafe_offset=p - 2] if p - 2 >= lo else UInt8(0)
     if b1 == UInt8(0xC2):
         return b0 == UInt8(0x85) or b0 == UInt8(0xA0)
-    var b2 = text[p - 3] if p - 3 >= lo else UInt8(0)
+    var b2 = text[unsafe_offset=p - 3] if p - 3 >= lo else UInt8(0)
     if b2 == UInt8(0xE1):
         return b1 == UInt8(0x9A) and b0 == UInt8(0x80)
     if b2 == UInt8(0xE2):
@@ -237,7 +237,7 @@ def part_cut(text: MutPointer[UInt8, MutUntrackedOrigin], at: Int, lo: Int, hi: 
     if at <= lo:
         return lo
     for p in range(at, hi):
-        var here = text[p]
+        var here = text[unsafe_offset=p]
         if here == UInt8(0x20) or here == UInt8(0x0A):
             if not _may_end_whitespace(text, lo, p):
                 return p

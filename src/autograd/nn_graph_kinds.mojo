@@ -369,10 +369,10 @@ struct NgkGraph(Movable):
         if words_addr == 0:
             return
         var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=words_addr)
-        self.edges_host = w[0]
-        self.weights_host = w[1]
-        self.n = w[2]
-        self.e = w[3]
+        self.edges_host = w[unsafe_offset=0]
+        self.weights_host = w[unsafe_offset=1]
+        self.n = w[unsafe_offset=2]
+        self.e = w[unsafe_offset=3]
         if self.n < 1 or self.e < 0 or (self.e > 0 and self.edges_host == 0):
             raise Error("model: damaged graph words")
         self.given = True
@@ -685,7 +685,7 @@ def ngk_forward[E: Exec](
     var prm = List[Int]()
     var at = off
     for k in range(len(sizes)):  # driver-loop: over the layer's parameter tensors
-        prm.append(p.input(sizes[k], Int(P + at)))
+        prm.append(p.input(sizes[k], Int(P.unsafe_offset(at))))
         at += sizes[k]
     var y_id = p.output(out_count, Int(Y))
     _build_forward(p, code, a, f, rows, fin, cols, g, x_id, prm, y_id)
@@ -699,7 +699,7 @@ def ngk_forward[E: Exec](
     var inputs: List[Tensor] = [h]
     at = off
     for k in range(len(sizes)):  # driver-loop: over the layer's parameter tensors
-        inputs.append(tape.variable_into(ex, P + at, Gr + at, 1, sizes[k]))
+        inputs.append(tape.variable_into(ex, P.unsafe_offset(at), Gr.unsafe_offset(at), 1, sizes[k]))
         at += sizes[k]
     var saved = Args()
     saved.i0 = code

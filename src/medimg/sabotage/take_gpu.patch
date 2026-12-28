@@ -7,6 +7,6 @@ diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
              mi_percentile_rank(Int(cnt), q32, lo, hi, w)
 -            var at = q * Int(n_in)
 +            var at = max(q * Int(n_in) - 1, 0)  # SABOTAGE medimg-take-gpu (lane cov-nf-d; recut by lane w912a): the device percentile reads the word before each rank
-             s_value[t] = mi_lerp(mi_word(keys[at + lo]), mi_word(keys[at + hi]), w)
+             s_value[unsafe_offset=t] = mi_lerp(mi_word(keys[unsafe_offset=at + lo]), mi_word(keys[unsafe_offset=at + hi]), w)
      barrier()
      if t % 2 == 0 and g < groups:

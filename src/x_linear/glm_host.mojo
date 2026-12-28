@@ -125,12 +125,12 @@ def glm_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
         den = t.bcast(den)
     var m = d + 1 if fi else d
     var eta = fw
-    var g = fw + n
-    var h = g + m
-    var step = h + m * m
-    var trial = step + m
-    var s1 = trial + m
-    var s2 = s1 + n
+    var g = fw.unsafe_offset(n)
+    var h = g.unsafe_offset(m)
+    var step = h.unsafe_offset(m * m)
+    var trial = step.unsafe_offset(m)
+    var s1 = trial.unsafe_offset(m)
+    var s2 = s1.unsafe_offset(n)
     var gr = t.row(1)
     var hr = t.row(2)
     var warm = ldi(ip, 4) != 0  # lane w659: once per fit
@@ -218,8 +218,8 @@ def glm_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
 
             def blocks_fold(lo: Int, hi: Int) {imm x, imm d, imm m, imm fi, imm s1, imm s2, imm n, imm pp, imm words}:
                 for bk in range(lo, hi):
-                    var gpb = pp + bk * words
-                    var hpb = gpb + m
+                    var gpb = pp.unsafe_offset(bk * words)
+                    var hpb = gpb.unsafe_offset(m)
                     var b0 = bk * FOLD_BLOCK
                     var b1 = min(n, b0 + FOLD_BLOCK)
                     for u in range(d + 2):

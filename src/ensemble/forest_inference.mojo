@@ -912,11 +912,11 @@ def forest_validate_device(
     var pp = parent.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var node_grid = (nodes + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB
     ctx.enqueue_function[forest_nonfinite_kernel](
-        dthr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(nodes), fp + 4,
+        dthr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(nodes), fp.unsafe_offset(4),
         grid_dim=node_grid, block_dim=FOREST_FINITE_TPB,
     )
     ctx.enqueue_function[forest_nonfinite_kernel](
-        dleaf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(nodes * outputs), fp + 4,
+        dleaf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(nodes * outputs), fp.unsafe_offset(4),
         grid_dim=(nodes * outputs + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB, block_dim=FOREST_FINITE_TPB,
     )
     ctx.enqueue_function[forest_offsets_check_kernel](

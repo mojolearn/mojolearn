@@ -633,15 +633,15 @@ def center_pair_kernel[GROUP: Int = GMM_CENTER_GROUP](x: MutPointer[Float32,MutA
     var cells=Int(n_in)*d
     if cell>=cells:
         return
-    var xvalue=x[cell]
+    var xvalue=x[unsafe_offset=cell]
     var row=cell//d
     var feature=cell%d
     comptime for local in range(GROUP):
         if local<Int(count_in):
             var component=Int(first_in)+local
-            var values=_center_scale_values(xvalue,means[component*d+feature],resp[row*Int(total_in)+component])
-            diff[local*cells+cell]=values[0]
-            scaled[local*cells+cell]=values[1]
+            var values=_center_scale_values(xvalue,means[unsafe_offset=component*d+feature],resp[unsafe_offset=row*Int(total_in)+component])
+            diff[unsafe_offset=local*cells+cell]=values[0]
+            scaled[unsafe_offset=local*cells+cell]=values[1]
 
 def center_scale_kernel(
     x: MutPointer[Float32, MutAnyOrigin],
@@ -743,14 +743,14 @@ def fast_resp_colsums_partial_kernel(
             comptime if off > 0:
                 v += shuffle_xor(v, UInt32(off))
         if lane == 0:
-            sh[warp * (GMM_FAST_COLS + 1) + j] = v
+            sh[unsafe_offset=warp * (GMM_FAST_COLS + 1) + j] = v
     barrier()
     var t = Int(thread_idx.x)
     if t <= d:
         var col = GMM_FAST_COLS if t == d else t
         var tot = Float32(0)
         for w in range(N_WARPS):
-            tot += sh[w * (GMM_FAST_COLS + 1) + col]
+            tot += sh[unsafe_offset=w * (GMM_FAST_COLS + 1) + col]
         partial[unsafe_offset = (k * GMM_FAST_CHUNKS + c) * (d + 1) + t] = tot
 
 
@@ -861,7 +861,7 @@ def fused_cov_partial_kernel(
     while e0 < cdp:
         var cc = e0 // dp
         var ii = e0 % dp
-        mu[e0] = means.unsafe_load(cc * d + ii) if ii < d else Float32(0)
+        mu[unsafe_offset=e0] = means.unsafe_load(cc * d + ii) if ii < d else Float32(0)
         e0 += GMM_FUSED_TPB
     var chunk = (n + GMM_FUSED_BLOCKS - 1) // GMM_FUSED_BLOCKS
     var r0 = b * chunk
@@ -883,19 +883,19 @@ def fused_cov_partial_kernel(
             for ii in range(dp):
                 var v = Float32(0)
                 if ii < d:
-                    v = sw * (x.unsafe_load(row * d + ii) - mu[st_c * dp + ii])
-                s[so + ii] = v
+                    v = sw * (x.unsafe_load(row * d + ii) - mu[unsafe_offset=st_c * dp + ii])
+                s[unsafe_offset=so + ii] = v
         barrier()
         if active:
             var r = lane
             while r < nr:
                 var a = SIMD[DType.float32, 4](
-                    s[r * cdp + oi], s[r * cdp + oi + 1],
-                    s[r * cdp + oi + 2], s[r * cdp + oi + 3],
+                    s[unsafe_offset=r * cdp + oi], s[unsafe_offset=r * cdp + oi + 1],
+                    s[unsafe_offset=r * cdp + oi + 2], s[unsafe_offset=r * cdp + oi + 3],
                 )
                 var bb = SIMD[DType.float32, 4](
-                    s[r * cdp + oj], s[r * cdp + oj + 1],
-                    s[r * cdp + oj + 2], s[r * cdp + oj + 3],
+                    s[unsafe_offset=r * cdp + oj], s[unsafe_offset=r * cdp + oj + 1],
+                    s[unsafe_offset=r * cdp + oj + 2], s[unsafe_offset=r * cdp + oj + 3],
                 )
                 comptime for u in range(4):
                     comptime for v in range(4):
@@ -906,13 +906,13 @@ def fused_cov_partial_kernel(
     # fold the row lanes through the (now free) tile
     if active:
         comptime for u in range(16):
-            s[t * 16 + u] = acc[u]
+            s[unsafe_offset=t * 16 + u] = acc[u]
     barrier()
     if lane == 0:
         var tot = acc
         for l in range(1, lanes):
             comptime for u in range(16):
-                tot[u] += s[(l * groups + g) * 16 + u]
+                tot[u] += s[unsafe_offset=(l * groups + g) * 16 + u]
         comptime for u in range(4):
             comptime for v in range(4):
                 var i = 4 * gi + u
@@ -998,25 +998,25 @@ def fused_precision_cholesky_kernel(
         var v = cov.unsafe_load(k * dd + e)
         if e // d == e % d:
             v = ftz(v + GMM_CHOL_JITTER)
-        a[e] = v
+        a[unsafe_offset=e] = v
         e += GMM_CHOL_TPB
     if t == 0:
-        flag[0] = 0
+        flag[unsafe_offset=0] = 0
     barrier()
     for j in range(d):
         if t == 0:
-            var p = a[j * d + j]
+            var p = a[unsafe_offset=j * d + j]
             if p > Float32(0):
-                a[j * d + j] = sqrt(p)
+                a[unsafe_offset=j * d + j] = sqrt(p)
             else:
-                flag[0] = Int32(j + 1)
+                flag[unsafe_offset=0] = Int32(j + 1)
         barrier()
-        if flag[0] != 0:
+        if flag[unsafe_offset=0] != 0:
             break
-        var pj = a[j * d + j]
+        var pj = a[unsafe_offset=j * d + j]
         var i = j + 1 + t
         while i < d:
-            a[i * d + j] = a[i * d + j] / pj
+            a[unsafe_offset=i * d + j] = a[unsafe_offset=i * d + j] / pj
             i += GMM_CHOL_TPB
         barrier()
         # trailing update of the lower triangle, cells (r, c), j < c <= r
@@ -1026,10 +1026,10 @@ def fused_precision_cholesky_kernel(
             var r = j + 1 + cell // m
             var c = j + 1 + cell % m
             if c <= r:
-                a[r * d + c] = a[r * d + c] - a[r * d + j] * a[c * d + j]
+                a[unsafe_offset=r * d + c] = a[unsafe_offset=r * d + c] - a[unsafe_offset=r * d + j] * a[unsafe_offset=c * d + j]
             cell += GMM_CHOL_TPB
         barrier()
-    var bad = flag[0]
+    var bad = flag[unsafe_offset=0]
     if t == 0:
         info.unsafe_store(k, bad)
     if bad != 0:
@@ -1039,27 +1039,27 @@ def fused_precision_cholesky_kernel(
         for i in range(d):
             var v = Float32(0.0)
             if i == c:
-                v = Float32(1.0) / a[i * d + i]
+                v = Float32(1.0) / a[unsafe_offset=i * d + i]
             elif i > c:
                 for m2 in range(c, i):
-                    v -= a[i * d + m2] * xinv[m2 * d + c]
-                v = v / a[i * d + i]
-            xinv[i * d + c] = v
+                    v -= a[unsafe_offset=i * d + m2] * xinv[unsafe_offset=m2 * d + c]
+                v = v / a[unsafe_offset=i * d + i]
+            xinv[unsafe_offset=i * d + c] = v
     barrier()
     e = t
     while e < dd:
         var r = e // d
         var c = e % d
-        var lv = a[e] if c <= r else Float32(0)
+        var lv = a[unsafe_offset=e] if c <= r else Float32(0)
         chol_l.unsafe_store(k * dd + e, lv)
-        var xv = xinv[e] if c <= r else Float32(0)
+        var xv = xinv[unsafe_offset=e] if c <= r else Float32(0)
         linv.unsafe_store(k * dd + e, xv)
         prec.unsafe_store(k * dd + c * d + r, xv)
         e += GMM_CHOL_TPB
     if t == 0:
         var sl = Float32(0)
         for j in range(d):
-            sl += log(a[j * d + j])
+            sl += log(a[unsafe_offset=j * d + j])
         log_det_chol.unsafe_store(k, -sl)
 
 
@@ -1175,7 +1175,7 @@ def fused_cov_partial_ff_kernel(
     while e0 < cdp:
         var cc = e0 // dp
         var ii = e0 % dp
-        mu[e0] = means.unsafe_load(cc * d + ii) if ii < d else Float32(0)
+        mu[unsafe_offset=e0] = means.unsafe_load(cc * d + ii) if ii < d else Float32(0)
         e0 += GMM_FUSED_TPB
     var chunk = (n + nblk - 1) // nblk
     var r0 = b * chunk
@@ -1198,16 +1198,16 @@ def fused_cov_partial_ff_kernel(
             for ii in range(dp):
                 var v = Float32(0)
                 if ii < d:
-                    v = pinned_mul_f32(sw, gf_rn_add(x.unsafe_load(row * d + ii), -mu[st_c * dp + ii]))
-                s[so + ii] = v
+                    v = pinned_mul_f32(sw, gf_rn_add(x.unsafe_load(row * d + ii), -mu[unsafe_offset=st_c * dp + ii]))
+                s[unsafe_offset=so + ii] = v
         barrier()
         if active:
             var r = lane
             while r < nr:
                 comptime for u in range(4):
-                    var au = s[r * cdp + oi + u]
+                    var au = s[unsafe_offset=r * cdp + oi + u]
                     comptime for v in range(4):
-                        var p = gf_two_prod(au, s[r * cdp + oj + v])
+                        var p = gf_two_prod(au, s[unsafe_offset=r * cdp + oj + v])
                         var q = gf_two_sum(acc_hi[u * 4 + v], p.hi)
                         acc_hi[u * 4 + v] = q.hi
                         acc_lo[u * 4 + v] = gf_rn_add(acc_lo[u * 4 + v], gf_rn_add(q.lo, p.lo))
@@ -1219,23 +1219,23 @@ def fused_cov_partial_ff_kernel(
     var tot_lo = acc_lo
     if active:
         comptime for u in range(16):
-            s[t * 16 + u] = acc_hi[u]
+            s[unsafe_offset=t * 16 + u] = acc_hi[u]
     barrier()
     if lane == 0:
         for l in range(1, lanes):
             comptime for u in range(16):
-                var q = gf_add_f(GF(tot_hi[u], tot_lo[u]), s[(l * groups + g) * 16 + u])
+                var q = gf_add_f(GF(tot_hi[u], tot_lo[u]), s[unsafe_offset=(l * groups + g) * 16 + u])
                 tot_hi[u] = q.hi
                 tot_lo[u] = q.lo
     barrier()
     if active:
         comptime for u in range(16):
-            s[t * 16 + u] = acc_lo[u]
+            s[unsafe_offset=t * 16 + u] = acc_lo[u]
     barrier()
     if lane == 0:
         for l in range(1, lanes):
             comptime for u in range(16):
-                var q = gf_add_f(GF(tot_hi[u], tot_lo[u]), s[(l * groups + g) * 16 + u])
+                var q = gf_add_f(GF(tot_hi[u], tot_lo[u]), s[unsafe_offset=(l * groups + g) * 16 + u])
                 tot_hi[u] = q.hi
                 tot_lo[u] = q.lo
         var lo_off = nblk * ncomp * d * d
@@ -1323,30 +1323,30 @@ def fused_precision_cholesky_ff_kernel(
     var e = t
     while e < dd:
         var q = gf_two_sum(cov.unsafe_load(k * dd + e), cov_lo.unsafe_load(k * dd + e))
-        ah[e] = q.hi
-        al[e] = q.lo
+        ah[unsafe_offset=e] = q.hi
+        al[unsafe_offset=e] = q.lo
         e += GMM_CHOL_TPB
     if t == 0:
-        flag[0] = 0
+        flag[unsafe_offset=0] = 0
     barrier()
     for j in range(d):
         if t == 0:
-            var p = GF(ah[j * d + j], al[j * d + j])
+            var p = GF(ah[unsafe_offset=j * d + j], al[unsafe_offset=j * d + j])
             if p.hi > Float32(0):
                 var r = gf_sqrt(p)
-                ah[j * d + j] = r.hi
-                al[j * d + j] = r.lo
+                ah[unsafe_offset=j * d + j] = r.hi
+                al[unsafe_offset=j * d + j] = r.lo
             else:
-                flag[0] = Int32(j + 1)
+                flag[unsafe_offset=0] = Int32(j + 1)
         barrier()
-        if flag[0] != 0:
+        if flag[unsafe_offset=0] != 0:
             break
-        var pj = GF(ah[j * d + j], al[j * d + j])
+        var pj = GF(ah[unsafe_offset=j * d + j], al[unsafe_offset=j * d + j])
         var i = j + 1 + t
         while i < d:
-            var q = gf_div(GF(ah[i * d + j], al[i * d + j]), pj)
-            ah[i * d + j] = q.hi
-            al[i * d + j] = q.lo
+            var q = gf_div(GF(ah[unsafe_offset=i * d + j], al[unsafe_offset=i * d + j]), pj)
+            ah[unsafe_offset=i * d + j] = q.hi
+            al[unsafe_offset=i * d + j] = q.lo
             i += GMM_CHOL_TPB
         barrier()
         var m = d - 1 - j
@@ -1356,14 +1356,14 @@ def fused_precision_cholesky_ff_kernel(
             var cc = j + 1 + cell % m
             if cc <= r:
                 var q = gf_sub(
-                    GF(ah[r * d + cc], al[r * d + cc]),
-                    gf_mul(GF(ah[r * d + j], al[r * d + j]), GF(ah[cc * d + j], al[cc * d + j])),
+                    GF(ah[unsafe_offset=r * d + cc], al[unsafe_offset=r * d + cc]),
+                    gf_mul(GF(ah[unsafe_offset=r * d + j], al[unsafe_offset=r * d + j]), GF(ah[unsafe_offset=cc * d + j], al[unsafe_offset=cc * d + j])),
                 )
-                ah[r * d + cc] = q.hi
-                al[r * d + cc] = q.lo
+                ah[unsafe_offset=r * d + cc] = q.hi
+                al[unsafe_offset=r * d + cc] = q.lo
             cell += GMM_CHOL_TPB
         barrier()
-    var bad = flag[0]
+    var bad = flag[unsafe_offset=0]
     if t == 0:
         info.unsafe_store(k, bad)
     if bad != 0:
@@ -1372,31 +1372,31 @@ def fused_precision_cholesky_ff_kernel(
         var c = t
         for i in range(d):
             var v = GF(Float32(0.0), Float32(0.0))
-            var lii = GF(ah[i * d + i], al[i * d + i])
+            var lii = GF(ah[unsafe_offset=i * d + i], al[unsafe_offset=i * d + i])
             if i == c:
                 v = gf_div(gf_of(Float32(1.0)), lii)
             elif i > c:
                 for m2 in range(c, i):
-                    v = gf_sub(v, gf_mul(GF(ah[i * d + m2], al[i * d + m2]), GF(xh[m2 * d + c], xl[m2 * d + c])))
+                    v = gf_sub(v, gf_mul(GF(ah[unsafe_offset=i * d + m2], al[unsafe_offset=i * d + m2]), GF(xh[unsafe_offset=m2 * d + c], xl[unsafe_offset=m2 * d + c])))
                 v = gf_div(v, lii)
-            xh[i * d + c] = v.hi
-            xl[i * d + c] = v.lo
+            xh[unsafe_offset=i * d + c] = v.hi
+            xl[unsafe_offset=i * d + c] = v.lo
     barrier()
     e = t
     while e < dd:
         var r = e // d
         var c = e % d
-        var lv = gf_f32(GF(ah[e], al[e])) if c <= r else Float32(0)
+        var lv = gf_f32(GF(ah[unsafe_offset=e], al[unsafe_offset=e])) if c <= r else Float32(0)
         chol_l.unsafe_store(k * dd + e, lv)
-        var xv = gf_f32(GF(xh[e], xl[e])) if c <= r else Float32(0)
+        var xv = gf_f32(GF(xh[unsafe_offset=e], xl[unsafe_offset=e])) if c <= r else Float32(0)
         linv.unsafe_store(k * dd + e, xv)
         prec.unsafe_store(k * dd + c * d + r, xv)
         e += GMM_CHOL_TPB
     if t == 0:
         var sl = Float32(0)
         for j in range(d):
-            var h = ah[j * d + j]
-            sl += log(h) + al[j * d + j] / h
+            var h = ah[unsafe_offset=j * d + j]
+            sl += log(h) + al[unsafe_offset=j * d + j] / h
         log_det_chol.unsafe_store(k, -sl)
 
 
@@ -1443,28 +1443,28 @@ def gmm_big_chol_kernel(
     ]()
     var e = t
     while e < dd:
-        var v = cov[base + e]
+        var v = cov[unsafe_offset=base + e]
         if e // d == e % d:
             v = ftz(v + GMM_CHOL_JITTER)
-        chol_l[base + e] = v
+        chol_l[unsafe_offset=base + e] = v
         e += GMM_CHOL_TPB
     if t == 0:
-        flag[0] = 0
+        flag[unsafe_offset=0] = 0
     _gmm_dev_barrier()
     for j in range(d):
         if t == 0:
-            var pv = chol_l[base + j * d + j]
+            var pv = chol_l[unsafe_offset=base + j * d + j]
             if pv > Float32(0):
-                chol_l[base + j * d + j] = sqrt(pv)
+                chol_l[unsafe_offset=base + j * d + j] = sqrt(pv)
             else:
-                flag[0] = Int32(j + 1)
+                flag[unsafe_offset=0] = Int32(j + 1)
         _gmm_dev_barrier()
-        if flag[0] != 0:
+        if flag[unsafe_offset=0] != 0:
             break
-        var pj = chol_l[base + j * d + j]
+        var pj = chol_l[unsafe_offset=base + j * d + j]
         var i = j + 1 + t
         while i < d:
-            chol_l[base + i * d + j] = chol_l[base + i * d + j] / pj
+            chol_l[unsafe_offset=base + i * d + j] = chol_l[unsafe_offset=base + i * d + j] / pj
             i += GMM_CHOL_TPB
         _gmm_dev_barrier()
         var m = d - 1 - j
@@ -1473,14 +1473,14 @@ def gmm_big_chol_kernel(
             var r = j + 1 + cell // m
             var c = j + 1 + cell % m
             if c <= r:
-                chol_l[base + r * d + c] = (
-                    chol_l[base + r * d + c] - chol_l[base + r * d + j] * chol_l[base + c * d + j]
+                chol_l[unsafe_offset=base + r * d + c] = (
+                    chol_l[unsafe_offset=base + r * d + c] - chol_l[unsafe_offset=base + r * d + j] * chol_l[unsafe_offset=base + c * d + j]
                 )
             cell += GMM_CHOL_TPB
         _gmm_dev_barrier()
-    var bad = flag[0]
+    var bad = flag[unsafe_offset=0]
     if t == 0:
-        info[k] = bad
+        info[unsafe_offset=k] = bad
     if bad != 0:
         return
     if t < d:
@@ -1490,26 +1490,26 @@ def gmm_big_chol_kernel(
         for i in range(d):
             var v = Float32(0.0)
             if i == c:
-                v = Float32(1.0) / chol_l[base + i * d + i]
+                v = Float32(1.0) / chol_l[unsafe_offset=base + i * d + i]
             elif i > c:
                 for m2 in range(c, i):
-                    v -= chol_l[base + i * d + m2] * linv[base + m2 * d + c]
-                v = v / chol_l[base + i * d + i]
-            linv[base + i * d + c] = v
+                    v -= chol_l[unsafe_offset=base + i * d + m2] * linv[unsafe_offset=base + m2 * d + c]
+                v = v / chol_l[unsafe_offset=base + i * d + i]
+            linv[unsafe_offset=base + i * d + c] = v
     _gmm_dev_barrier()
     e = t
     while e < dd:
         var r = e // d
         var c = e - r * d
         if c > r:
-            chol_l[base + e] = Float32(0)
-        prec[base + c * d + r] = linv[base + e]
+            chol_l[unsafe_offset=base + e] = Float32(0)
+        prec[unsafe_offset=base + c * d + r] = linv[unsafe_offset=base + e]
         e += GMM_CHOL_TPB
     if t == 0:
         var sl = Float32(0)
         for j in range(d):
-            sl += log(chol_l[base + j * d + j])
-        log_det_chol[k] = -sl
+            sl += log(chol_l[unsafe_offset=base + j * d + j])
+        log_det_chol[unsafe_offset=k] = -sl
 
 
 def idn_precision_cholesky_kernel(
@@ -1547,7 +1547,7 @@ def idn_precision_cholesky_kernel(
         chol_l.unsafe_store(base + e, v)
         e += GMM_IDN_CHOL_TPB
     if t == 0:
-        flag[0] = Int32(0)
+        flag[unsafe_offset=0] = Int32(0)
     _gmm_dev_barrier()
     for j in range(d):
         if t == 0:
@@ -1557,9 +1557,9 @@ def idn_precision_cholesky_kernel(
                     base + j * d + j, ftz(identical_sqrt(pv))
                 )
             else:
-                flag[0] = Int32(j + 1)
+                flag[unsafe_offset=0] = Int32(j + 1)
         _gmm_dev_barrier()
-        if flag[0] != Int32(0):
+        if flag[unsafe_offset=0] != Int32(0):
             break
         var pj = chol_l.unsafe_load(base + j * d + j)
         var i = j + 1 + t
@@ -1589,7 +1589,7 @@ def idn_precision_cholesky_kernel(
                 )
             cell += GMM_IDN_CHOL_TPB
         _gmm_dev_barrier()
-    var bad = flag[0]
+    var bad = flag[unsafe_offset=0]
     if t == 0:
         info.unsafe_store(k, bad)
     if bad != Int32(0):

@@ -350,7 +350,7 @@ def _f32_bytes(values: List[Float32]) -> List[UInt8]:
     var out = List[UInt8](length=4 * n, fill=UInt8(0))
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
     for i in range(4 * n):  # small-loop(one light tensor's bytes)
-        out[i] = src[i]
+        out[i] = src[unsafe_offset=i]
     _ = len(values)
     return out^
 

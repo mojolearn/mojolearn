@@ -243,7 +243,7 @@ def dev_colsum(ctx: DeviceContext, a: WP64, n: Int, width: Int, dst: WP64, mut s
 def k_fill_w(dst: WP64, count: Int32, value: UInt64):
     var i = _tid()
     if i < Int(count):
-        dst[i] = value
+        dst[unsafe_offset=i] = value
 
 
 def k_keys(src: WP64, n: Int32, descending: Int32, lo: U32P, hi: U32P, vals: U32P):
@@ -252,12 +252,12 @@ def k_keys(src: WP64, n: Int32, descending: Int32, lo: U32P, hi: U32P, vals: U32
     var i = _tid()
     if i >= Int(n):
         return
-    var key = wkey(src[i])
+    var key = wkey(src[unsafe_offset=i])
     if descending != 0:
         key = ~key
-    lo[i] = UInt32(key & UInt64(0xFFFFFFFF))
-    hi[i] = UInt32(key >> 32)
-    vals[i] = UInt32(i)
+    lo[unsafe_offset=i] = UInt32(key & UInt64(0xFFFFFFFF))
+    hi[unsafe_offset=i] = UInt32(key >> 32)
+    vals[unsafe_offset=i] = UInt32(i)
 
 
 def k_flag_key(e: WP64, n: Int32, dst: U32P, vals: U32P):
@@ -265,30 +265,30 @@ def k_flag_key(e: WP64, n: Int32, dst: U32P, vals: U32P):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[i] = UInt32(0) if not weq(e[i], W_ZERO) else UInt32(1)
-    vals[i] = UInt32(i)
+    dst[unsafe_offset=i] = UInt32(0) if not weq(e[unsafe_offset=i], W_ZERO) else UInt32(1)
+    vals[unsafe_offset=i] = UInt32(i)
 
 
 def k_gather_u32(dst: U32P, src: U32P, idx: U32P, n: Int32):
     """dst[q] = src[idx[q]]: the next key of an LSD sort, in the current order."""
     var q = _tid()
     if q < Int(n):
-        dst[q] = src[Int(idx[q])]
+        dst[unsafe_offset=q] = src[unsafe_offset=Int(idx[unsafe_offset=q])]
 
 
 def k_codes_u32(dst: U32P, codes: IP32, idx: U32P, n: Int32):
     var q = _tid()
     if q < Int(n):
-        dst[q] = UInt32(codes[Int(idx[q])])
+        dst[unsafe_offset=q] = UInt32(codes[unsafe_offset=Int(idx[unsafe_offset=q])])
 
 
 def k_flags_i32(src: BP8, dst: IP32, copy: IP32, n: Int32):
     """An Int8 start flag as Int32 words, twice (the flags kept, and the words the exclusive scan overwrites)."""
     var r = _tid()
     if r < Int(n):
-        var v = Int32(1) if src[r] != 0 else Int32(0)
-        dst[r] = v
-        copy[r] = v
+        var v = Int32(1) if src[unsafe_offset=r] != 0 else Int32(0)
+        dst[unsafe_offset=r] = v
+        copy[unsafe_offset=r] = v
 
 
 def k_uniq_flags(ids: U32P, t: WP64, n: Int32, flags: IP32, copy: IP32):
@@ -296,9 +296,9 @@ def k_uniq_flags(ids: U32P, t: WP64, n: Int32, flags: IP32, copy: IP32):
     var q = _tid()
     if q >= Int(n):
         return
-    var v = Int32(1) if (q == 0 or not weq(t[Int(ids[q])], t[Int(ids[q - 1])])) else Int32(0)
-    flags[q] = v
-    copy[q] = v
+    var v = Int32(1) if (q == 0 or not weq(t[unsafe_offset=Int(ids[unsafe_offset=q])], t[unsafe_offset=Int(ids[unsafe_offset=q - 1])])) else Int32(0)
+    flags[unsafe_offset=q] = v
+    copy[unsafe_offset=q] = v
 
 
 def k_starts(excl: IP32, flags: IP32, n: Int32, bounds: IP32, owner: IP32, has_owner: Int32, count: IP32):
@@ -308,14 +308,14 @@ def k_starts(excl: IP32, flags: IP32, n: Int32, bounds: IP32, owner: IP32, has_o
     var nn = Int(n)
     if r >= nn:
         return
-    var seg = Int(excl[r]) + Int(flags[r]) - 1
+    var seg = Int(excl[unsafe_offset=r]) + Int(flags[unsafe_offset=r]) - 1
     if has_owner != 0:
-        owner[r] = Int32(seg)
-    if flags[r] != 0:
-        bounds[seg] = Int32(r)
+        owner[unsafe_offset=r] = Int32(seg)
+    if flags[unsafe_offset=r] != 0:
+        bounds[unsafe_offset=seg] = Int32(r)
     if r == nn - 1:
-        bounds[seg + 1] = Int32(nn)
-        count[0] = Int32(seg + 1)
+        bounds[unsafe_offset=seg + 1] = Int32(nn)
+        count[unsafe_offset=0] = Int32(seg + 1)
 
 
 struct Sorter(Movable):
@@ -388,7 +388,7 @@ struct Sorter(Movable):
 
     def order(mut self) -> IP32:
         """The sorted row indices as Int32 words (every index is below 2^31)."""
-        return self.vals.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+        return self.vals.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def _segments(ctx: DeviceContext, flags: IP32, mut excl: DeviceBuffer[DType.int32], n: Int,
@@ -642,23 +642,23 @@ def k_cox_inverse_u32(order: IP32, vals: U32P, n: Int32):
     """vals[order[r]] = r: the sorted positions in the caller's row order (the sorter's start order)."""
     var r = _tid()
     if r < Int(n):
-        vals[Int(order[r])] = UInt32(r)
+        vals[unsafe_offset=Int(order[unsafe_offset=r])] = UInt32(r)
 
 
 def k_cox_event_key_u32(dst: U32P, es: WP64, idx: U32P, n: Int32):
     """The event flag of the q-th position of the current order (0 censoring, 1 event: censorings first)."""
     var q = _tid()
     if q < Int(n):
-        dst[q] = UInt32(0) if weq(es[Int(idx[q])], W_ZERO) else UInt32(1)
+        dst[unsafe_offset=q] = UInt32(0) if weq(es[unsafe_offset=Int(idx[unsafe_offset=q])], W_ZERO) else UInt32(1)
 
 
 def k_word_halves(src: WP64, n: Int32, lo: U32P, hi: U32P):
     """The order-preserving key of word i as its two halves (`k_keys` without resetting the sorter's values)."""
     var i = _tid()
     if i < Int(n):
-        var key = wkey(src[i])
-        lo[i] = UInt32(key & UInt64(0xFFFFFFFF))
-        hi[i] = UInt32(key >> 32)
+        var key = wkey(src[unsafe_offset=i])
+        lo[unsafe_offset=i] = UInt32(key & UInt64(0xFFFFFFFF))
+        hi[unsafe_offset=i] = UInt32(key >> 32)
 
 
 def k_cox_lrow_fill(n: Int32, p: Int32, lpos: IP32, st: IP32, xs: WP64, ws: WP64, eta: WP64, a: WP64, fl: BP8):
@@ -701,13 +701,13 @@ def k_cox_outer(rr: WP64, v: WP64, dv: WP64, dst: WP64, p: Int32, rows: Int32):
 def k_take_times(ids: U32P, ustart: IP32, t: WP64, dst: WP64, u_count: Int32):
     var s = _tid()
     if s < Int(u_count):
-        dst[s] = t[Int(ids[Int(ustart[s])])]
+        dst[unsafe_offset=s] = t[unsafe_offset=Int(ids[unsafe_offset=Int(ustart[unsafe_offset=s])])]
 
 
 def k_first_flag(flags: BP8, count: Int32):
     var i = _tid()
     if i < Int(count):
-        flags[i] = Int8(1) if i == 0 else Int8(0)
+        flags[unsafe_offset=i] = Int8(1) if i == 0 else Int8(0)
 
 
 def k_cox_cells(gs: IP32, gt: WP64, gd: WP64, g0: WP64, times: WP64, u_count: Int32, k: Int32, hazard: WP64,
@@ -749,7 +749,7 @@ def k_cox_predict(kind: Int32, q: UInt64, x: WP64, params: WP64, mean: WP64, tim
 def k_negate(src: WP64, dst: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        dst[i] = wneg(src[i])
+        dst[unsafe_offset=i] = wneg(src[unsafe_offset=i])
 
 
 def k_sorted_take(order: IP32, t: WP64, e: WP64, ts: WP64, es: WP64, pos: IP32, n: Int32):
@@ -770,7 +770,7 @@ def k_tree_place(tree: WP64, level: Int32, n: Int32):
     var nn = Int(n)
     if q < nn:
         var lv = Int(level)
-        tree_place_body(q, lv, nn, tree + lv * nn, tree + (lv + 1) * nn)
+        tree_place_body(q, lv, nn, tree.unsafe_offset(lv * nn), tree.unsafe_offset((lv + 1) * nn))
 
 
 def k_pair_row(e: WP64, risk: WP64, weight: WP64, has_weight: Int32, pos: IP32, ts: WP64, es: WP64, tree: WP64,
@@ -915,7 +915,7 @@ struct DeviceCoxSteps(CoxSteps, Movable):
             sorter.then_codes(ctx, codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), k)
         var order = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
         ctx.enqueue_copy(dst_buf=order, src_buf=sorter.vals)
-        var op = order.unsafe_ptr().bitcast[Int32]()
+        var op = order.unsafe_ptr().unsafe_bitcast[Int32]()
         var xs = surv_new_w(ctx, n * p)
         var ts = surv_new_w(ctx, n)
         var es = surv_new_w(ctx, n)
@@ -1025,7 +1025,7 @@ struct DeviceCoxSteps(CoxSteps, Movable):
 
     def optr(mut self) -> IP32:
         """The sorted row indices as Int32 words."""
-        return self.order.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+        return self.order.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
     def evaluate(mut self, beta: List[Float64], ties: Int) raises -> CoxStep:
         """survival/cox.mojo `HostCoxSteps.evaluate` on the device: the same bodies in the same order."""
@@ -1224,7 +1224,7 @@ def cox_fit_device_many(fits: List[CoxFitRequest]) raises:
         try:
             _cox_fit_on(ctx, fits[i], x, t, e, w, codes, ent)
         except error:
-            fp(fits[i].out_scalars)[COX_OUT_FAILED] = 1.0
+            fp(fits[i].out_scalars)[unsafe_offset=COX_OUT_FAILED] = 1.0
             raise error^
         _ = e^
     _ = x^
@@ -1337,8 +1337,8 @@ def _cox_fit_on(ctx: DeviceContext, r: CoxFitRequest, mut x: DeviceBuffer[DType.
     var b0 = fp(r.beta0)
     var pp = fp(r.pen)
     for j in range(p):  # small-loop(p: coefficients)
-        beta0[j] = b0[j]
-        pen[j] = pp[j]
+        beta0[j] = b0[unsafe_offset=j]
+        pen[j] = pp[unsafe_offset=j]
     var newton = cox_newton(steps, p, n, beta0^, pen, r.options())
     var vn = naive_variance(newton.step.hess, p)
     # the fitted model's risk sums per tie group
@@ -1388,7 +1388,7 @@ def _cox_fit_on(ctx: DeviceContext, r: CoxFitRequest, mut x: DeviceBuffer[DType.
     surv_down_w(ctx, cum, cells_n, r.out_cumulative)
     surv_down_w(ctx, surv, cells_n, r.out_survival)
     var out = fp(r.out_scalars)
-    out[COX_OUT_TIMES] = Float64(u_count)
+    out[unsafe_offset=COX_OUT_TIMES] = Float64(u_count)
     # the events and the concordance of the partial hazards
     var one = surv_new_w(ctx, 1)
     dev_colsum(ctx, e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, 1,
@@ -1423,8 +1423,8 @@ def _cox_fit_on(ctx: DeviceContext, r: CoxFitRequest, mut x: DeviceBuffer[DType.
         _dev_pairs(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                    e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0,
                    Int(counts.unsafe_ptr()))
-    out[COX_OUT_CINDEX] = counts[0] / counts[1] if counts[1] > 0.0 else 0.0
-    out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
+    out[unsafe_offset=COX_OUT_CINDEX] = counts[0] / counts[1] if counts[1] > 0.0 else 0.0
+    out[unsafe_offset=COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     if r.tv_concordance:
         # lane design-choices (decision 2; care-survival design choice 2): CoxTimeVaryingFitter's start-stop
         # concordance of the fitted model (params_ = beta / std, centred by the mean: biomed `_tv_fit`'s words) on
@@ -1435,9 +1435,9 @@ def _cox_fit_on(ctx: DeviceContext, r: CoxFitRequest, mut x: DeviceBuffer[DType.
         var tv_mean = List[Float64](length=max(p, 1), fill=0.0)
         var tv_params = List[Float64](length=max(p, 1), fill=0.0)
         for j in range(p):  # small-loop(p: params_ = beta / std, as biomed `_tv_fit` computes it)
-            tv_mean[j] = mo[j]
-            tv_params[j] = bo[j] / so[j]
-        out[COX_OUT_TV_CINDEX] = cox_tv_concordance_on(ctx, x, ent, t, e, codes, r.has_strata, n, p, tv_mean,
+            tv_mean[j] = mo[unsafe_offset=j]
+            tv_params[j] = bo[unsafe_offset=j] / so[unsafe_offset=j]
+        out[unsafe_offset=COX_OUT_TV_CINDEX] = cox_tv_concordance_on(ctx, x, ent, t, e, codes, r.has_strata, n, p, tv_mean,
                                                        tv_params)
     _ = mean^
     _ = std^
@@ -1536,7 +1536,7 @@ def _dev_score_rows(ctx: DeviceContext, has_entry: Bool, mut steps: DeviceCoxSte
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
     else:
-        var lp = lord.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+        var lp = lord.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[k_cox_lrow_fill](
             Int32(n), Int32(p), lp, steps.st.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.ws.unsafe_ptr(),
             risk.eta.unsafe_ptr(), sc.la.unsafe_ptr(), sc.fa.unsafe_ptr(), grid_dim=(_grid(n), 1, 1),
@@ -1637,7 +1637,7 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
 def k_identity_u32(vals: U32P, n: Int32):
     var i = _tid()
     if i < Int(n):
-        vals[i] = UInt32(i)
+        vals[unsafe_offset=i] = UInt32(i)
 
 
 def cox_predict_device(r: CoxPredictRequest) raises:
@@ -1818,7 +1818,7 @@ def metric_device(r: MetricRequest) raises:
         )
         var mo = fp(r.out_scalar)
         if nt == 1:
-            mo[0] = fp(r.out)[0]
+            mo[unsafe_offset=0] = fp(r.out)[unsafe_offset=0]
         else:
             var terms = surv_new_w(ctx, nt)
             ctx.enqueue_function[k_auc_mean_term](
@@ -1833,7 +1833,7 @@ def metric_device(r: MetricRequest) raises:
             surv_down_w(ctx, integral, 1, Int(host.unsafe_ptr()))
             var last = surv.create_sub_buffer[DType.uint64](nt - 1, 1)
             surv_down_w(ctx, last, 1, Int(host.unsafe_ptr()) + 8)
-            mo[0] = canon_nan(host[0] / (1.0 - host[1]))  # one NaN word (survival/metrics.mojo `mean_auc`)
+            mo[unsafe_offset=0] = canon_nan(host[0] / (1.0 - host[1]))  # one NaN word (survival/metrics.mojo `mean_auc`)
             _ = terms^
             _ = mscratch^
             _ = integral^
@@ -1886,7 +1886,7 @@ def metric_device(r: MetricRequest) raises:
             surv_down_w(ctx, area, 1, Int(host.unsafe_ptr()))
             var tp = fp(r.times)
             var io = fp(r.out_scalar)
-            io[0] = host[0] / (tp[nt - 1] - tp[0])
+            io[unsafe_offset=0] = host[0] / (tp[unsafe_offset=nt - 1] - tp[unsafe_offset=0])
             _ = tterms^
             _ = tscratch^
             _ = area^
@@ -1933,7 +1933,7 @@ def _dev_ipcw(ctx: DeviceContext, mut g: DeviceCurve, t: WP64, e: WP64, n: Int, 
 def k_lr_fill_i(dst: IP32, count: Int32, value: Int32):
     var i = _tid()
     if i < Int(count):
-        dst[i] = value
+        dst[unsafe_offset=i] = value
 
 
 def k_lr_prep(dur: WP64, ev: WP64, has_t0: Int32, t0: UInt64, tp: WP64, ep: WP64, n: Int32):
@@ -2023,7 +2023,7 @@ def k_lr_fh_scan(s_count: Int32, nc: Int32, dead: IP32, cep: WP64, lsp: WP64, lo
                  q: UInt64):
     var c = _tid()
     if c < Int(nc):
-        lr_fh_scan_body(c, Int(s_count), Int(dead[0]), cep, lsp, lop, wq, p, q)
+        lr_fh_scan_body(c, Int(s_count), Int(dead[unsafe_offset=0]), cep, lsp, lop, wq, p, q)
 
 
 def k_lr_factors(np_: WP64, dd: WP64, wq: WP64, fq: WP64, s_count: Int32):
@@ -2097,7 +2097,7 @@ def _part_w(ctx: DeviceContext, mut part: DeviceBuffer[DType.uint64], addr: Int,
 def k_two_group_codes(dst: IP32, n: Int32, na: Int32):
     var i = _tid()
     if i < Int(n):
-        dst[i] = Int32(0) if i < Int(na) else Int32(1)
+        dst[unsafe_offset=i] = Int32(0) if i < Int(na) else Int32(1)
 
 
 def _two_group_codes(ctx: DeviceContext, n: Int, na: Int) raises -> DeviceBuffer[DType.int32]:
@@ -2126,7 +2126,7 @@ def k_scan_chunk(x: WP64, events: WP64, has_events: Int32, at: UInt64, n: Int64,
     var least = ~UInt64(0)
     var most = UInt64(0)
     for i in range(lo, min(lo + _SCAN_CHUNK, Int(n))):
-        var w = x[i]
+        var w = x[unsafe_offset=i]
         if (w & UInt64(0x7FFFFFFFFFFFFFFF)) >= UInt64(0x7FF0000000000000):
             flags |= SCAN_NOT_FINITE
         if not weq(w, W_ZERO) and not weq(w, W_ONE):
@@ -2134,13 +2134,13 @@ def k_scan_chunk(x: WP64, events: WP64, has_events: Int32, at: UInt64, n: Int64,
         var key = wkey(w)
         if key <= wkey(W_ZERO):
             flags |= SCAN_NOT_POSITIVE
-        if has_events != 0 and weq(w, at) and weq(events[i], W_ZERO):
+        if has_events != 0 and weq(w, at) and weq(events[unsafe_offset=i], W_ZERO):
             flags |= SCAN_CENSORED_AT
         least = min(least, key)
         most = max(most, key)
-    parts[3 * c] = UInt64(flags)
-    parts[3 * c + 1] = least
-    parts[3 * c + 2] = most
+    parts[unsafe_offset=3 * c] = UInt64(flags)
+    parts[unsafe_offset=3 * c + 1] = least
+    parts[unsafe_offset=3 * c + 2] = most
 
 
 @always_inline
@@ -2159,12 +2159,12 @@ def k_scan_fold(parts: WP64, chunks: Int32, dst: WP64):
     var least = ~UInt64(0)
     var most = UInt64(0)
     for c in range(Int(chunks)):
-        flags |= parts[3 * c]
-        least = min(least, parts[3 * c + 1])
-        most = max(most, parts[3 * c + 2])
-    dst[0] = flags
-    dst[1] = _unkey(least)
-    dst[2] = _unkey(most)
+        flags |= parts[unsafe_offset=3 * c]
+        least = min(least, parts[unsafe_offset=3 * c + 1])
+        most = max(most, parts[unsafe_offset=3 * c + 2])
+    dst[unsafe_offset=0] = flags
+    dst[unsafe_offset=1] = _unkey(least)
+    dst[unsafe_offset=2] = _unkey(most)
 
 
 def scan_device(r: ScanRequest) raises:

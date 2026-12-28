@@ -92,8 +92,8 @@ struct NdiValuesHost(NdiValuesColumn):
 
         def check(u: Int) {imm x, imm f, imm n, imm chunk}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements, until one is no whole number
-                if not value_whole(x[t]):
-                    f[u] = Int32(1)
+                if not value_whole(x[unsafe_offset=t]):
+                    f[unsafe_offset=u] = Int32(1)
                     return
 
         host_parallelize(check, tasks)
@@ -111,7 +111,7 @@ struct NdiValuesHost(NdiValuesColumn):
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's places
                 if _starts(x, o, t):
                     here += 1
-            f[u] = Int32(here)
+            f[unsafe_offset=u] = Int32(here)
 
         host_parallelize(count, tasks)
         var runs = 0
@@ -125,11 +125,11 @@ struct NdiValuesHost(NdiValuesColumn):
         var v: NdiU64Ptr = _at(self.values)
 
         def fill(u: Int) {imm x, imm o, imm f, imm s, imm v, imm n, imm chunk}:
-            var at = Int(f[u])
+            var at = Int(f[unsafe_offset=u])
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's places
                 if _starts(x, o, t):
-                    s[at] = Int32(t)
-                    v[at] = x[o[t]]
+                    s[unsafe_offset=at] = Int32(t)
+                    v[unsafe_offset=at] = x[unsafe_offset=o[unsafe_offset=t]]
                     at += 1
 
         host_parallelize(fill, tasks)
@@ -155,7 +155,7 @@ struct NdiValuesHost(NdiValuesColumn):
 
         def task(u: Int) {imm y, imm o, imm stride, imm d, imm first, imm count, imm chunk}:
             for i in range(u * chunk, min((u + 1) * chunk, count)):  # this task's places
-                y[i] = Int64((o[first + i] // stride) % d)
+                y[unsafe_offset=i] = Int64((o[unsafe_offset=first + i] // stride) % d)
 
         host_parallelize(task, tasks)
 
@@ -166,4 +166,4 @@ struct NdiValuesHost(NdiValuesColumn):
 @always_inline
 def _starts(x: NdiU64Ptr, order: _WP, t: Int) -> Bool:
     """Whether a run of equal values starts at place t."""
-    return t == 0 or not value_same(x[order[t]], x[order[t - 1]])
+    return t == 0 or not value_same(x[unsafe_offset=order[unsafe_offset=t]], x[unsafe_offset=order[unsafe_offset=t - 1]])

@@ -131,10 +131,10 @@ def seq_optimizer_step_device[NEG: Bool = False, OPT2: Bool = False](
         fp6.append(fp[k])
     if word(w, W_HANDLE) < 0:
         var ret = opt_resident_open[OPT2]([n, kind, flags], fp6)
-        hp[0] = Int64(ret[0])
+        hp[unsafe_offset=0] = Int64(ret[0])
         set_word(w, W_USED, ret[1])
         _opened(w, len(ret) > 2 and ret[2] == 1, fp[6] == 0.0)
-    var h = Int(hp[0])
+    var h = Int(hp[unsafe_offset=0])
     var slots: List[Int] = [a.rest_a[0], a.rest_a[1], a.rest_a[2]]
     _upload_slots(w, h, slots)
     # empty tensors hold nothing to move or update
@@ -192,10 +192,10 @@ def seq_lamb_step_device(words: Int, handles: Int, addrs: List[Int], ip: List[In
         for k in range(len(offs)):
             oip.append(offs[k])
         var ret = lamb_resident_open(oip)
-        hp[0] = Int64(ret[0])
+        hp[unsafe_offset=0] = Int64(ret[0])
         set_word(w, W_USED, ret[1])
         _opened(w, len(ret) > 2 and ret[2] == 1, True)
-    var h = Int(hp[0])
+    var h = Int(hp[unsafe_offset=0])
     var slots: List[Int] = [a.rest_a[0], a.rest_a[1]]
     _upload_slots(w, h, slots)
     var fp7 = List[Float64]()
@@ -253,14 +253,14 @@ def seq_adafactor_step_device(words: Int, handles: Int, addrs: List[Int], ip: Li
         for j in range(a.J):
             var oip: List[Int] = [a.rest_i[j], a.rest_i[a.J + j]]
             var ret = adafactor_resident_open(oip)
-            hp[j] = Int64(ret[0])
+            hp[unsafe_offset=j] = Int64(ret[0])
             zeroed = zeroed and len(ret) > 2 and ret[2] == 1
         _opened(w, zeroed, True)
     if word(w, W_OWNED) != 0:
         for j in range(a.J):
-            _ = opt_resident_move(Int(hp[j]), 0, a.rest_a[j], True)
+            _ = opt_resident_move(Int(hp[unsafe_offset=j]), 0, a.rest_a[j], True)
             if a.rest_i[a.J + j] > 0:
-                _ = opt_resident_move(Int(hp[j]), 1, a.rest_a[a.J + j], True)
+                _ = opt_resident_move(Int(hp[unsafe_offset=j]), 1, a.rest_a[a.J + j], True)
         set_word(w, W_OWNED, 0)
     set_word(w, W_FRESH, 0)
     var f = List[Float64]()
@@ -273,14 +273,14 @@ def seq_adafactor_step_device(words: Int, handles: Int, addrs: List[Int], ip: Li
             var gt = _grad_tensors(a, one)
             var hs2: List[Int] = [a.ps[j], gt[0][0]]
             try:
-                _ = adafactor_resident_step_dev(Int(hp[j]), hs2, ip2, f, maximize)
+                _ = adafactor_resident_step_dev(Int(hp[unsafe_offset=j]), hs2, ip2, f, maximize)
             except e:
                 _free(gt[1])
                 raise e
             _free(gt[1])
         else:
             var at: List[Int] = [a.ps[j], a.gs[j]]
-            _ = adafactor_resident_step(Int(hp[j]), at, ip2, f, maximize)
+            _ = adafactor_resident_step(Int(hp[unsafe_offset=j]), at, ip2, f, maximize)
     set_word(w, W_T, t)
     return a.J
 
@@ -300,7 +300,7 @@ def seq_optimizer_state_device(words: Int, handles: Int, addrs: List[Int]) raise
         for j in range(nh):
             for k in range(3):
                 if addrs[3 * j + k] != 0:
-                    _ = opt_resident_move(Int(hp[j]), k, addrs[3 * j + k], False)
+                    _ = opt_resident_move(Int(hp[unsafe_offset=j]), k, addrs[3 * j + k], False)
             moved += 1
         set_word(w, W_FRESH, 1)
     set_word(w, W_OWNED, 1)
@@ -314,7 +314,7 @@ def _refresh(w: IP64, handles: Int, c: StateCopy) raises:
     if word(w, W_HANDLE) >= 0 and word(w, W_FRESH) == 0:
         var hp = _handles_ptr(handles)
         for k in range(c.k):
-            _ = opt_resident_move(Int(hp[0]), k, c.slots[k], False)
+            _ = opt_resident_move(Int(hp[unsafe_offset=0]), k, c.slots[k], False)
         set_word(w, W_FRESH, 1)
 
 
@@ -344,13 +344,13 @@ def seq_optimizer_close_device(words: Int, handles: Int, nh: Int) raises -> Int:
     var hp = _handles_ptr(handles)
     var closed = 0
     for j in range(nh):
-        var h = Int(hp[j])
+        var h = Int(hp[unsafe_offset=j])
         if h >= 0:
             try:
                 _ = opt_resident_close(h)
                 closed += 1
             except:
                 pass
-            hp[j] = Int64(-1)
+            hp[unsafe_offset=j] = Int64(-1)
     set_word(w, W_HANDLE, -1)
     return closed

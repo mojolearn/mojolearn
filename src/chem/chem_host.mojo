@@ -56,7 +56,7 @@ struct MolBatch(Movable):
 def _first_refusal(stat: IP, m: Int, stride: Int) -> Int:
     """The lowest molecule index whose status word (every `stride` words) is not 0, or -1."""
     for i in range(m):
-        if Int(stat[i * stride]) != 0:
+        if Int(stat[unsafe_offset=i * stride]) != 0:
             return i
     return -1
 
@@ -140,12 +140,12 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
     var ra = 0
     var rb = 0
     for i in range(m):
-        pg[l.atom_ptr() + i] = Int32(ra)
-        pg[l.bond_ptr() + i] = Int32(rb)
+        pg[unsafe_offset=l.atom_ptr() + i] = Int32(ra)
+        pg[unsafe_offset=l.bond_ptr() + i] = Int32(rb)
         ra += Int(stat[4 * i + 2])
         rb += Int(stat[4 * i + 3])
-    pg[l.atom_ptr() + m] = Int32(ra)
-    pg[l.bond_ptr() + m] = Int32(rb)
+    pg[unsafe_offset=l.atom_ptr() + m] = Int32(ra)
+    pg[unsafe_offset=l.bond_ptr() + m] = Int32(rb)
     # the fill pass's per-atom bond lists (chem/smiles.mojo _add_bond: the duplicate-bond test walks the two atoms'
     # bonds; was every earlier bond of the molecule), one allocation per call; each molecule writes only its own
     # atoms' and bonds' words

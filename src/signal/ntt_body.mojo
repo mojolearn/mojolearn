@@ -161,10 +161,10 @@ def ntt_crt_table(count: Int) -> List[UInt64]:
 def ntt_length_log(g: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
     """log2 of the transform's length for THE GEOMETRY g (sig_body.mojo's convolve note), or -1 where the full result
     is longer than the longest transform."""
-    var r = Int(g[0])
+    var r = Int(g[unsafe_offset=0])
     var full = 1
     for d in range(r):  # small-loop(the axes: at most 8)
-        full *= Int(g[1 + d]) + Int(g[1 + r + d]) - 1
+        full *= Int(g[unsafe_offset=1 + d]) + Int(g[unsafe_offset=1 + r + d]) - 1
         if full > (1 << NTT_MAX_LOG):
             return -1
     var log_len = 0
@@ -190,13 +190,13 @@ def ntt_pays(g: MutPointer[Int64, MutUntrackedOrigin], log_len: Int, kind: Int) 
         additions and its loads and stores, counted as four terms.
       * The transform's launches (`ntt_launches`), where the direct sum has one: NTT_LAUNCH_TERMS terms each, so that
         a short transform, whose butterflies are nothing beside its passes, is not taken for a sum one launch ends."""
-    var r = Int(g[0])
+    var r = Int(g[unsafe_offset=0])
     comptime most = 1 << 61
     var terms = 1
     for d in range(r):  # small-loop(the axes: at most 8)
-        var s1 = Int(g[1 + d])
-        var s2 = Int(g[1 + r + d])
-        var axis = min(Int(g[1 + 2 * r + d]) * min(s1, s2), s1 * s2)
+        var s1 = Int(g[unsafe_offset=1 + d])
+        var s2 = Int(g[unsafe_offset=1 + r + d])
+        var axis = min(Int(g[unsafe_offset=1 + 2 * r + d]) * min(s1, s2), s1 * s2)
         terms = terms * axis if terms <= most // axis else most
     return terms > (6 * ntt_prime_count(kind) * (1 << log_len) * log_len
                     + ntt_launches(log_len, kind) * NTT_LAUNCH_TERMS)

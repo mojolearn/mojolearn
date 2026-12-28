@@ -54,7 +54,7 @@ def _upper_bound(a: _I32P, len_in: Int, v: Int) -> Int:
     var hi = len_in
     while lo < hi:
         var mid = (lo + hi) // 2
-        if Int(a[mid]) <= v:
+        if Int(a[unsafe_offset=mid]) <= v:
             lo = mid + 1
         else:
             hi = mid
@@ -69,7 +69,7 @@ def _kept_per_list_kernel(
     var s = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if s >= Int(n_slots_in):
         return
-    if keep[Int(ind[s])] == 0:
+    if keep[unsafe_offset=Int(ind[unsafe_offset=s])] == 0:
         return
     var l = _upper_bound(off, Int(n_lists_in) + 1, s) - 1
     _ = Atomic.fetch_add(kept.unsafe_offset(l), Int32(1))
@@ -87,41 +87,41 @@ def _probe_counts_kernel(
     var n_probes = Int(n_probes_in)
     var c = 0
     for p in range(n_probes):
-        var l = Int(probe[q * n_probes + p])
+        var l = Int(probe[unsafe_offset=q * n_probes + p])
         if filtered != 0:
-            c += Int(kept[l])
+            c += Int(kept[unsafe_offset=l])
         else:
-            c += Int(off[l + 1]) - Int(off[l])
-    counts[q] = Int32(c)
+            c += Int(off[unsafe_offset=l + 1]) - Int(off[unsafe_offset=l])
+    counts[unsafe_offset=q] = Int32(c)
 
 
 def _pair_keys_kernel(probe: _U32P, n_in: Int32, keys: _U32P, vals: _U32P):
     var i = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if i < Int(n_in):
-        keys[i] = probe[i]
-        vals[i] = UInt32(i)
+        keys[unsafe_offset=i] = probe[unsafe_offset=i]
+        vals[unsafe_offset=i] = UInt32(i)
 
 
 def _list_hist_kernel(probe: _U32P, n_in: Int32, gcount: _I32P):
     var i = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if i < Int(n_in):
-        _ = Atomic.fetch_add(gcount.unsafe_offset(Int(probe[i])), Int32(1))
+        _ = Atomic.fetch_add(gcount.unsafe_offset(Int(probe[unsafe_offset=i])), Int32(1))
 
 
 def _split_pairs_kernel(vals: _U32P, n_in: Int32, n_probes_in: Int32, gq: _I32P, gp: _I32P):
     var j = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if j < Int(n_in):
-        var v = Int(vals[j])
+        var v = Int(vals[unsafe_offset=j])
         var n_probes = Int(n_probes_in)
-        gq[j] = Int32(v // n_probes)
-        gp[j] = Int32(v % n_probes)
+        gq[unsafe_offset=j] = Int32(v // n_probes)
+        gp[unsafe_offset=j] = Int32(v % n_probes)
 
 
 def _list_blocks_kernel(goff: _I32P, n_lists_in: Int32, gqpb: Int32, nblk: _I32P):
     var l = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if l < Int(n_lists_in):
-        var cnt = Int(goff[l + 1]) - Int(goff[l])
-        nblk[l] = Int32((cnt + Int(gqpb) - 1) // Int(gqpb))
+        var cnt = Int(goff[unsafe_offset=l + 1]) - Int(goff[unsafe_offset=l])
+        nblk[unsafe_offset=l] = Int32((cnt + Int(gqpb) - 1) // Int(gqpb))
 
 
 def _emit_blocks_kernel(
@@ -133,8 +133,8 @@ def _emit_blocks_kernel(
     if b >= Int(n_blocks_in):
         return
     var l = _upper_bound(boff, Int(n_lists_in) + 1, b) - 1
-    bl[b] = Int32(l)
-    bs[b] = Int32(Int(goff[l]) + (b - Int(boff[l])) * Int(gqpb))
+    bl[unsafe_offset=b] = Int32(l)
+    bs[unsafe_offset=b] = Int32(Int(goff[unsafe_offset=l]) + (b - Int(boff[unsafe_offset=l])) * Int(gqpb))
 
 
 def ivf_probe_counts_device(
@@ -244,7 +244,7 @@ def ivf_group_pairs_device(
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=boff.create_sub_buffer[DType.int32](n_lists, 1))
     ctx.synchronize()
-    var n_blocks = Int(h.unsafe_ptr()[0])
+    var n_blocks = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = ssum^
     _ = h^
     var bl = ctx.enqueue_create_buffer[DType.int32](max(n_blocks, 1))
@@ -279,7 +279,7 @@ def _gather_rows_kernel(x: MutPointer[Float32, MutAnyOrigin], rows: _U32P, n_in:
     if t < Int(n_in) * dim:
         var j = t // dim
         var f = t - j * dim
-        dst[t] = x[Int(rows[j]) * dim + f]
+        dst[unsafe_offset=t] = x[unsafe_offset=Int(rows[unsafe_offset=j]) * dim + f]
 
 
 def ivf_list_layout_device(
@@ -317,7 +317,7 @@ def ivf_list_layout_device(
     if n > 0:
         ctx.enqueue_copy(dst_ptr=hmax.unsafe_ptr(), src_buf=keys.create_sub_buffer[DType.uint32](n - 1, 1))
     ctx.synchronize()
-    var max_label = hmax.unsafe_ptr()[0] if n > 0 else UInt32(0)
+    var max_label = hmax.unsafe_ptr()[unsafe_offset=0] if n > 0 else UInt32(0)
     _ = hmax^
     var offsets = List[Int32](length=n_lists + 1, fill=Int32(0))
     var list_indices = List[UInt32](length=n, fill=UInt32(0))
@@ -421,7 +421,7 @@ def ivf_list_layout_device_resident(
     var hmax = ctx.enqueue_create_host_buffer[DType.uint32](1)
     ctx.enqueue_copy(dst_ptr=hmax.unsafe_ptr(), src_buf=keys.create_sub_buffer[DType.uint32](n - 1, 1))
     ctx.synchronize()
-    var max_label = hmax.unsafe_ptr()[0]
+    var max_label = hmax.unsafe_ptr()[unsafe_offset=0]
     _ = hmax^
     var offsets = List[Int32](length=n_lists + 1, fill=Int32(0))
     var list_indices = List[UInt32](length=n, fill=UInt32(0))
@@ -462,7 +462,7 @@ def _unlayout_labels_kernel(off: _I32P, ind: _U32P, n_lists_in: Int32, n_slots_i
     """Slot s: labels[ind[s]] = its list (off[l] <= s < off[l + 1])."""
     var s = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if s < Int(n_slots_in):
-        labels[Int(ind[s])] = UInt32(_upper_bound(off, Int(n_lists_in) + 1, s) - 1)
+        labels[unsafe_offset=Int(ind[unsafe_offset=s])] = UInt32(_upper_bound(off, Int(n_lists_in) + 1, s) - 1)
 
 
 def _unlayout_rows_kernel(ind: _U32P, data: MutPointer[Float32, MutAnyOrigin], n_slots_in: Int32, dim_in: Int32,
@@ -473,7 +473,7 @@ def _unlayout_rows_kernel(ind: _U32P, data: MutPointer[Float32, MutAnyOrigin], n
     if t < Int(n_slots_in) * dim:
         var s = t // dim
         var f = t - s * dim
-        x[Int(ind[s]) * dim + f] = data[t]
+        x[unsafe_offset=Int(ind[unsafe_offset=s]) * dim + f] = data[unsafe_offset=t]
 
 
 def ivf_extend_layout_device(

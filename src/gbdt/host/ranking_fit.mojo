@@ -26,17 +26,17 @@ def check_host_rank_targets[softmax: Bool](
 
     def check(unit: Int) {imm n, imm chunk, imm yp, imm wp, imm weighted, imm state}:
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var y = yp[i]
+            var y = yp[unsafe_offset=i]
             comptime if softmax:
-                var w = wp[i] if weighted else Float32(1)
+                var w = wp[unsafe_offset=i] if weighted else Float32(1)
                 if y >= 0 and isfinite(y) and w >= 0 and isfinite(w):
                     if y > 0 and w > 0:
-                        state[unit] = -1
+                        state[unsafe_offset=unit] = -1
                     continue
             else:
                 if y >= 0 and y <= 30 and Float32(Int(y)) == y:
                     continue
-            state[unit] = 1
+            state[unsafe_offset=unit] = 1
             return
 
     host_parallelize(check, units)
@@ -95,14 +95,14 @@ struct HostRankingFit(Movable):
                     w_abs[t] = 0
                     g_abs[t] = 0
                     if row < n:
-                        var plane0 = h[row] if second_order else (
-                            w[row] if has_weights else Float32(1))
-                        s[row] = plane0
-                        s[n + row] = d[row]
+                        var plane0 = h[unsafe_offset=row] if second_order else (
+                            w[unsafe_offset=row] if has_weights else Float32(1))
+                        s[unsafe_offset=row] = plane0
+                        s[unsafe_offset=n + row] = d[unsafe_offset=row]
                         w_abs[t] = abs(plane0)
-                        g_abs[t] = abs(d[row])
-                m[2 * b] = _halving_fold(w_abs)
-                m[2 * b + 1] = _halving_fold(g_abs)
+                        g_abs[t] = abs(d[unsafe_offset=row])
+                m[unsafe_offset=2 * b] = _halving_fold(w_abs)
+                m[unsafe_offset=2 * b + 1] = _halving_fold(g_abs)
                 b += units
 
         host_parallelize(pack, units)

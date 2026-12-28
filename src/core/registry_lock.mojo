@@ -88,6 +88,6 @@ struct RegistryHold(Movable):
             self.at = 0
 
     @always_inline
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.at != 0:
             registry_lock_give(self.at)

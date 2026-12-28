@@ -72,42 +72,42 @@ def aft_row_body(i: Int, kind: Int, z: WP64, p: Int, y: WP64, d: WP64, wt: WP64,
     """Row i's weighted log-likelihood, gradient and packed Hessian terms at the standardized parameters b (slopes,
     intercept, s), into dst[i * width ..]."""
     var has_scale = kind != _EXPONENTIAL
-    var eta = b[p]
+    var eta = b[unsafe_offset=p]
     for j in range(p):  # covariates, ascending
-        eta = dadd(eta, dmul(z[i * p + j], b[j]))
-    var s = b[p + 1] if has_scale else D64_ZERO
+        eta = dadd(eta, dmul(z[unsafe_offset=i * p + j], b[unsafe_offset=j]))
+    var s = b[unsafe_offset=p + 1] if has_scale else D64_ZERO
     var inv = dexp(dneg(s)) if has_scale else D64_ONE
-    var w = dmul(dsub(y[i], eta), inv)
-    var ev = not deq(d[i], D64_ZERO)
+    var w = dmul(dsub(y[unsafe_offset=i], eta), inv)
+    var ev = not deq(d[unsafe_offset=i], D64_ZERO)
     var g0 = D64_ZERO
     var g1 = D64_ZERO
     var g2 = D64_ZERO
     d_aft_g(kind, w, ev, g0, g1, g2)
-    var wi = wt[i]
-    var row = dst + i * width
+    var wi = wt[unsafe_offset=i]
+    var row = dst.unsafe_offset(i * width)
     var ll = g0
     if ev:
-        ll = dsub(ll, dadd(s, y[i]))
-    row[0] = dmul(wi, ll)
+        ll = dsub(ll, dadd(s, y[unsafe_offset=i]))
+    row[unsafe_offset=0] = dmul(wi, ll)
     var gl = dmul(dneg(g1), inv)
     for j in range(p):  # covariates, ascending
-        row[1 + j] = dmul(wi, dmul(gl, z[i * p + j]))
-    row[1 + p] = dmul(wi, gl)
+        row[unsafe_offset=1 + j] = dmul(wi, dmul(gl, z[unsafe_offset=i * p + j]))
+    row[unsafe_offset=1 + p] = dmul(wi, gl)
     var mix = dadd(dmul(g2, w), g1)
     if has_scale:
-        row[2 + p] = dmul(wi, dsub(dneg(dmul(g1, w)), D64_ONE if ev else D64_ZERO))
+        row[unsafe_offset=2 + p] = dmul(wi, dsub(dneg(dmul(g1, w)), D64_ONE if ev else D64_ZERO))
     var base = 1 + big_p
     var hb = dmul(g2, dmul(inv, inv))
     var hs = dmul(inv, mix)
     for k in range(p + 1):  # location parameters, ascending (the intercept last, x = 1)
-        var xk = z[i * p + k] if k < p else D64_ONE
+        var xk = z[unsafe_offset=i * p + k] if k < p else D64_ONE
         for l in range(k, p + 1):
-            var xl = z[i * p + l] if l < p else D64_ONE
-            row[base + tri_index(big_p, k, l)] = dmul(wi, dmul(hb, dmul(xk, xl)))
+            var xl = z[unsafe_offset=i * p + l] if l < p else D64_ONE
+            row[unsafe_offset=base + tri_index(big_p, k, l)] = dmul(wi, dmul(hb, dmul(xk, xl)))
         if has_scale:
-            row[base + tri_index(big_p, k, p + 1)] = dmul(wi, dmul(hs, xk))
+            row[unsafe_offset=base + tri_index(big_p, k, p + 1)] = dmul(wi, dmul(hs, xk))
     if has_scale:
-        row[base + tri_index(big_p, p + 1, p + 1)] = dmul(wi, dmul(w, mix))
+        row[unsafe_offset=base + tri_index(big_p, p + 1, p + 1)] = dmul(wi, dmul(w, mix))
 
 
 # ================================================================ the fit's preparation (one body per pass, both columns)
@@ -117,38 +117,38 @@ def aft_row_body(i: Int, kind: Int, z: WP64, p: Int, y: WP64, d: WP64, wt: WP64,
 def aft_standardize_body(i: Int, x: WP64, mean: WP64, std: WP64, z: WP64, p: Int):
     """Row i of (x - mean) / std."""
     for j in range(p):  # covariates
-        z[i * p + j] = ddiv(dsub(x[i * p + j], mean[j]), std[j])
+        z[unsafe_offset=i * p + j] = ddiv(dsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j]), std[unsafe_offset=j])
 
 
 @always_inline
 def aft_log_body(i: Int, t: WP64, y: WP64):
     """y = log t of row i (each duration positive: the door refuses others)."""
-    y[i] = dlog(t[i])
+    y[unsafe_offset=i] = dlog(t[unsafe_offset=i])
 
 
 @always_inline
 def aft_start_first_body(i: Int, y: WP64, wt: WP64, wk: WP64):
     """The start's first pass: (w y, w) of row i, summed by the fixed tree."""
-    wk[2 * i] = dmul(wt[i], y[i])
-    wk[2 * i + 1] = wt[i]
+    wk[unsafe_offset=2 * i] = dmul(wt[unsafe_offset=i], y[unsafe_offset=i])
+    wk[unsafe_offset=2 * i + 1] = wt[unsafe_offset=i]
 
 
 @always_inline
 def aft_start_mid_body(sums: WP64, st: WP64):
     """st = (ybar, -, total) from the first pass's two sums."""
-    st[0] = ddiv(sums[0], sums[1])
-    st[2] = sums[1]
+    st[unsafe_offset=0] = ddiv(sums[unsafe_offset=0], sums[unsafe_offset=1])
+    st[unsafe_offset=2] = sums[unsafe_offset=1]
 
 
 @always_inline
 def aft_start_second_body(i: Int, y: WP64, wt: WP64, st: WP64, wk: WP64):
     """The start's second pass: w (y - ybar)^2 of row i."""
-    var dv = dsub(y[i], st[0])
-    wk[i] = dmul(wt[i], dmul(dv, dv))
+    var dv = dsub(y[unsafe_offset=i], st[unsafe_offset=0])
+    wk[unsafe_offset=i] = dmul(wt[unsafe_offset=i], dmul(dv, dv))
 
 
 @always_inline
 def aft_start_finish_body(spread: WP64, st: WP64):
     """st[1] = s0 = log of the weighted standard deviation of y (0 when that is 0)."""
-    var var_y = ddiv(spread[0], st[2])
-    st[1] = dmul(D64_HALF, dlog(var_y)) if dgt(var_y, D64_ZERO) else D64_ZERO
+    var var_y = ddiv(spread[unsafe_offset=0], st[unsafe_offset=2])
+    st[unsafe_offset=1] = dmul(D64_HALF, dlog(var_y)) if dgt(var_y, D64_ZERO) else D64_ZERO

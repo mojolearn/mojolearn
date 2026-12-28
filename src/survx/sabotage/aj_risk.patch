@@ -2,11 +2,11 @@ diff --git a/survx/aj.mojo b/survx/aj.mojo
 --- a/survx/aj.mojo
 +++ b/survx/aj.mojo
 @@ -210,7 +210,7 @@
-     var left = offs[2 * c + 1]
+     var left = offs[unsafe_offset=2 * c + 1]
      for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-         entered = dadd(entered, ep[s])
--        arp[s] = dsub(entered, left)
-+        arp[s] = dadd(dsub(entered, left), D64_ONE)  # SABOTAGE (coverage-survx-aj-risk)
-         left = dadd(left, rp[s])
+         entered = dadd(entered, ep[unsafe_offset=s])
+-        arp[unsafe_offset=s] = dsub(entered, left)
++        arp[unsafe_offset=s] = dadd(dsub(entered, left), D64_ONE)  # SABOTAGE (coverage-survx-aj-risk)
+         left = dadd(left, rp[unsafe_offset=s])
  
  

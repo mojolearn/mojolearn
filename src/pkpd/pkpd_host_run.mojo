@@ -28,7 +28,7 @@ comptime PKPD_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 @always_inline
 def _sabotage(p: FPtr, at: Int):
     comptime if PKPD_HOST_SABOTAGE:
-        p[at] = bitcast[DType.float32](bitcast[DType.uint32](p[at]) ^ UInt32(1))
+        p[unsafe_offset=at] = bitcast[DType.float32](bitcast[DType.uint32](p[unsafe_offset=at]) ^ UInt32(1))
 
 
 def _tasks(units: Int) -> Int:
@@ -120,8 +120,8 @@ def _sim_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     def task(t: Int) {imm}:
         for s in range(t * chunk, min((t + 1) * chunk, subjects)):
             pk_sim_unit[METHOD](opt, rf, ri, off, prm, nparams, dmod, x0, spec, out, stat, ws, piv, words, rows, s)
-            if Int(off[s + 1]) > Int(off[s]) and Int(off[s]) >= 0 and Int(off[s + 1]) <= rows:
-                _sabotage(out, Int(off[s]) * n)
+            if Int(off[unsafe_offset=s + 1]) > Int(off[unsafe_offset=s]) and Int(off[unsafe_offset=s]) >= 0 and Int(off[unsafe_offset=s + 1]) <= rows:
+                _sabotage(out, Int(off[unsafe_offset=s]) * n)
 
     host_parallelize(task, tasks, rows * n * n * 512)
     _ = ws_list^

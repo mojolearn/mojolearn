@@ -232,7 +232,7 @@ def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, overla
     if form == 1:
         axes = mo_whole_list(a, q, 0, String("axes"))
     elif form == 2:
-        axes.append(mo_whole(f[0], String("axes")))
+        axes.append(mo_whole(f[unsafe_offset=0], String("axes")))
     if form != 0 and len(axes) == 0:
         raise Error("ValueError: when provided, axes cannot be empty")
     var chosen = List[Bool](length=rank, fill=form == 0)
@@ -403,7 +403,7 @@ def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     var lengths: List[Int] = [shape[axes[0]], shape[axes[1]]]
     var form = mo_word(q, 0)
     if form == 2:
-        var one = mo_whole(f[0], String("N"))
+        var one = mo_whole(f[unsafe_offset=0], String("N"))
         if one <= 0:
             raise Error("ValueError: N must be positive.")
         lengths = [one, one]
@@ -702,7 +702,7 @@ def zoomed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
         raise Error("ValueError: fn must be a scalar or 2-length sequence")
     var f1 = given[0] if len(given) == 2 else Float64(0)
     var f2 = given[len(given) - 1]
-    var fs = f[0]
+    var fs = f[unsafe_offset=0]
     if fs == 0.0 or (mo_word(q, 3) != 0 and m == 1):
         raise Error("ZeroDivisionError: division by zero")
     var scale = (f2 - f1) / fs

@@ -51,8 +51,8 @@ def nearest_row(
         if v < best:
             best = v
             bi = j
-    labels[i] = Int32(bi)
-    dist[i] = best
+    labels[unsafe_offset=i] = Int32(bi)
+    dist[unsafe_offset=i] = best
 
 
 @always_inline
@@ -60,14 +60,14 @@ def flush_cell(x: FPtr, i: Int):
     """x[i] = ftz(x[i]): a subnormal to its signed zero, every other word
     unchanged (OPTICS' precomputed matrix, so no float compare on it sees a
     subnormal: the Apple GPU's compare reads one as zero)."""
-    x[i] = ftz(x[i])
+    x[unsafe_offset=i] = ftz(x[unsafe_offset=i])
 
 
 @always_inline
 def sqrt_cell(x: FPtr, i: Int):
     """x[i] = identical_sqrt(max(x[i], 0))."""
-    var v = x[i]
-    x[i] = identical_sqrt(v if v > Float32(0) else Float32(0))
+    var v = x[unsafe_offset=i]
+    x[unsafe_offset=i] = identical_sqrt(v if v > Float32(0) else Float32(0))
 
 
 # DEVIATION 5103 (row 112, kth_check): the row order statistic is an exact
@@ -114,35 +114,35 @@ def meanshift_seed_blocked[REV: Bool = False](
     while True:
         within = 0
         for f in range(d):
-            scratch[sb + f] = Float32(0)
+            scratch[unsafe_offset=sb + f] = Float32(0)
         var c0 = 0
         while c0 < n:
             var cn = min(MSI_T, n - c0)
             for f in range(d):
-                scratch[pb + f] = Float32(0)
+                scratch[unsafe_offset=pb + f] = Float32(0)
             for rr in range(cn):
                 var p = c0 + (cn - 1 - rr if REV else rr)
                 var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
                 if dd <= bw:
                     within += 1
                     for f in range(d):
-                        scratch[pb + f] = ftz(scratch[pb + f] + ftz(x[p * d + f]))
+                        scratch[unsafe_offset=pb + f] = ftz(scratch[unsafe_offset=pb + f] + ftz(x[unsafe_offset=p * d + f]))
             for f in range(d):
-                scratch[sb + f] = ftz(scratch[sb + f] + scratch[pb + f])
+                scratch[unsafe_offset=sb + f] = ftz(scratch[unsafe_offset=sb + f] + scratch[unsafe_offset=pb + f])
             c0 += cn
         if within == 0:
             break
         var shift2 = Float32(0)
         var cnt = Float32(within)
         for f in range(d):
-            var m = ftz(identical_div(scratch[sb + f], cnt))
-            shift2 = l2_unexp_core(shift2, m, ftz(centers[s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
-            centers[s * d + f] = m
+            var m = ftz(identical_div(scratch[unsafe_offset=sb + f], cnt))
+            shift2 = l2_unexp_core(shift2, m, ftz(centers[unsafe_offset=s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
+            centers[unsafe_offset=s * d + f] = m
         if identical_sqrt(shift2) <= stop or completed == max_iter:
             break
         completed += 1
-    intensity[s] = Int32(within)
-    iters[s] = Int32(completed)
+    intensity[unsafe_offset=s] = Int32(within)
+    iters[unsafe_offset=s] = Int32(completed)
 
 
 # DEVIATION 5104 (the flat-kernel fold over the rows ascending, one quotient
@@ -166,27 +166,27 @@ def meanshift_seed[REV: Bool = False](
     while True:
         within = 0
         for f in range(d):
-            scratch[s * d + f] = Float32(0)
+            scratch[unsafe_offset=s * d + f] = Float32(0)
         for pp in range(n):
             var p = n - 1 - pp if REV else pp
             var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
             if dd <= bw:
                 within += 1
                 for f in range(d):
-                    scratch[s * d + f] = ftz(scratch[s * d + f] + ftz(x[p * d + f]))
+                    scratch[unsafe_offset=s * d + f] = ftz(scratch[unsafe_offset=s * d + f] + ftz(x[unsafe_offset=p * d + f]))
         if within == 0:
             break
         var shift2 = Float32(0)
         var cnt = Float32(within)
         for f in range(d):
-            var m = ftz(identical_div(scratch[s * d + f], cnt))
-            shift2 = l2_unexp_core(shift2, m, ftz(centers[s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
-            centers[s * d + f] = m
+            var m = ftz(identical_div(scratch[unsafe_offset=s * d + f], cnt))
+            shift2 = l2_unexp_core(shift2, m, ftz(centers[unsafe_offset=s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
+            centers[unsafe_offset=s * d + f] = m
         if identical_sqrt(shift2) <= stop or completed == max_iter:
             break
         completed += 1
-    intensity[s] = Int32(within)
-    iters[s] = Int32(completed)
+    intensity[unsafe_offset=s] = Int32(within)
+    iters[unsafe_offset=s] = Int32(completed)
 
 
 # DEVIATION 5122 (the AffinityPropagation tie noise by its COUNTER: draw j of
@@ -243,8 +243,8 @@ def ap_noise_cell[TRUNC: Bool = False](s_m: FPtr, seed: UInt64, t: Int):
     var rad = identical_sqrt(ftz(identical_mul(Float32(-2), identical_log(u1))))
     var ang = identical_mul(Float32(6.2831855), u2)
     var z = ftz(identical_mul(rad, identical_cos(ang)))
-    var scale = ftz(ftz(identical_mul(Float32(1.1920929e-07), s_m[t])) + Float32(1.1754944e-36))
-    s_m[t] = ftz(s_m[t] + ftz(identical_mul(scale, z)))
+    var scale = ftz(ftz(identical_mul(Float32(1.1920929e-07), s_m[unsafe_offset=t])) + Float32(1.1754944e-36))
+    s_m[unsafe_offset=t] = ftz(s_m[unsafe_offset=t] + ftz(identical_mul(scale, z)))
 
 
 # DEVIATION 5105 (damping as two pinned products and one add). Row 114;
@@ -256,10 +256,10 @@ def ap_responsibility_row(s_m: FPtr, a_m: FPtr, r_m: FPtr, n: Int, damping: Floa
     second max, `R_new = S - max` (`S - second` at the argmax), then
     `R = R * damping + R_new * (1 - damping)`."""
     var one_minus = ftz(Float32(1) - damping)
-    var first = ftz(a_m[i * n] + s_m[i * n])
+    var first = ftz(a_m[unsafe_offset=i * n] + s_m[unsafe_offset=i * n])
     var arg = 0
     for k in range(1, n):
-        var v = ftz(a_m[i * n + k] + s_m[i * n + k])
+        var v = ftz(a_m[unsafe_offset=i * n + k] + s_m[unsafe_offset=i * n + k])
         if v > first:
             first = v
             arg = k
@@ -268,7 +268,7 @@ def ap_responsibility_row(s_m: FPtr, a_m: FPtr, r_m: FPtr, n: Int, damping: Floa
     for k in range(n):
         if k == arg:
             continue
-        var v = ftz(a_m[i * n + k] + s_m[i * n + k])
+        var v = ftz(a_m[unsafe_offset=i * n + k] + s_m[unsafe_offset=i * n + k])
         if not have_second or v > second:
             second = v
             have_second = True
@@ -286,9 +286,9 @@ def ap_r_update(
     the argmax), `R = R * damping + R_new * (1 - damping)`. One spelling for
     `ap_responsibility_row` and the device's block-per-row kernel."""
     var sub = second if k == arg else first
-    var new = ftz(s_m[i * n + k] - sub)
-    var old = r_m[i * n + k]
-    r_m[i * n + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(new, one_minus)))
+    var new = ftz(s_m[unsafe_offset=i * n + k] - sub)
+    var old = r_m[unsafe_offset=i * n + k]
+    r_m[unsafe_offset=i * n + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(new, one_minus)))
 
 
 # DEVIATION 5106 (the availability column fold ascending, the clamp at 0
@@ -303,23 +303,23 @@ def ap_availability_col[REV: Bool = False](r_m: FPtr, a_m: FPtr, n: Int, damping
     var colsum = Float32(0)
     for ii in range(n):
         var i = n - 1 - ii if REV else ii
-        var v = r_m[i * n + k]
+        var v = r_m[unsafe_offset=i * n + k]
         var rp = v if (i == k or v > Float32(0)) else Float32(0)
         colsum = ftz(colsum + rp)
     for i in range(n):
-        var v = r_m[i * n + k]
+        var v = r_m[unsafe_offset=i * n + k]
         var rp = v if (i == k or v > Float32(0)) else Float32(0)
         var new = ftz(colsum - rp)
         if i != k and new > Float32(0):
             new = Float32(0)
-        var old = a_m[i * n + k]
-        a_m[i * n + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(new, one_minus)))
+        var old = a_m[unsafe_offset=i * n + k]
+        a_m[unsafe_offset=i * n + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(new, one_minus)))
 
 
 @always_inline
 def ap_exemplar_cell(a_m: FPtr, r_m: FPtr, n: Int, e: IPtr, i: Int):
     """e[i] = (A[i, i] + R[i, i] > 0), sklearn's `E`."""
-    e[i] = Int32(1) if ftz(a_m[i * n + i] + r_m[i * n + i]) > Float32(0) else Int32(0)
+    e[unsafe_offset=i] = Int32(1) if ftz(a_m[unsafe_offset=i * n + i] + r_m[unsafe_offset=i * n + i]) > Float32(0) else Int32(0)
 
 
 comptime METRIC_EUCLIDEAN = 0
@@ -341,15 +341,15 @@ def pdist_cell[METRIC: Int](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, p: Float
     var ao = i * d
     var bo = j * d
     comptime if METRIC == METRIC_EUCLIDEAN:
-        dst[cell] = ftz(identical_sqrt(sqeuclidean_rows(a, ao, b, bo, d)))
+        dst[unsafe_offset=cell] = ftz(identical_sqrt(sqeuclidean_rows(a, ao, b, bo, d)))
     elif METRIC == METRIC_MANHATTAN:
-        dst[cell] = cityblock_rows[False](a, ao, b, bo, d, a)
+        dst[unsafe_offset=cell] = cityblock_rows[False](a, ao, b, bo, d, a)
     elif METRIC == METRIC_CHEBYSHEV:
-        dst[cell] = chebyshev_rows[False](a, ao, b, bo, d, a)
+        dst[unsafe_offset=cell] = chebyshev_rows[False](a, ao, b, bo, d, a)
     elif METRIC == METRIC_MINKOWSKI:
-        dst[cell] = minkowski_rows[False](a, ao, b, bo, d, p, a)
+        dst[unsafe_offset=cell] = minkowski_rows[False](a, ao, b, bo, d, p, a)
     else:
-        dst[cell] = cosine_rows[False, False](a, ao, b, bo, d, a, False)
+        dst[unsafe_offset=cell] = cosine_rows[False, False](a, ao, b, bo, d, a, False)
 
 
 # ------------------------------------------------ Gaussian mixture bodies
@@ -369,10 +369,10 @@ def gauss_q_cell[REV: Bool = False](x: FPtr, d: Int, means: FPtr, pchol: FPtr, k
         var y = Float32(0)
         for aa in range(j + 1):
             var a = j - aa if REV else aa
-            var diff = ftz(ftz(x[i * d + a]) - ftz(means[k * d + a]))
-            y = ftz(y + ftz(identical_mul(diff, pchol[k * d * d + a * d + j])))
+            var diff = ftz(ftz(x[unsafe_offset=i * d + a]) - ftz(means[unsafe_offset=k * d + a]))
+            y = ftz(y + ftz(identical_mul(diff, pchol[unsafe_offset=k * d * d + a * d + j])))
         acc = ftz(acc + ftz(identical_mul(y, y)))
-    dst[cell] = acc
+    dst[unsafe_offset=cell] = acc
 
 
 # DEVIATION 5109 (the E-step log-sum-exp: the first max, the ascending sum
@@ -385,22 +385,22 @@ def resp_row(q: FPtr, c: FPtr, kc: Int, lpn: FPtr, i: Int):
     responsibility) and lpn[i] = lse."""
     var mx = Float32(0)
     for k in range(kc):
-        var v = ftz(c[k] - ftz(identical_mul(Float32(0.5), q[i * kc + k])))
-        q[i * kc + k] = v
+        var v = ftz(c[unsafe_offset=k] - ftz(identical_mul(Float32(0.5), q[unsafe_offset=i * kc + k])))
+        q[unsafe_offset=i * kc + k] = v
         if k == 0 or v > mx:
             mx = v
     var s = Float32(0)
     for k in range(kc):
-        s = ftz(s + ftz(identical_exp(ftz(q[i * kc + k] - mx))))
+        s = ftz(s + ftz(identical_exp(ftz(q[unsafe_offset=i * kc + k] - mx))))
     var lse = ftz(mx + ftz(identical_log(s)))
     for k in range(kc):
-        q[i * kc + k] = ftz(q[i * kc + k] - lse)
-    lpn[i] = lse
+        q[unsafe_offset=i * kc + k] = ftz(q[unsafe_offset=i * kc + k] - lse)
+    lpn[unsafe_offset=i] = lse
 
 
 @always_inline
 def exp_cell(src: FPtr, dst: FPtr, t: Int):
-    dst[t] = ftz(identical_exp(src[t]))
+    dst[unsafe_offset=t] = ftz(identical_exp(src[unsafe_offset=t]))
 
 
 def argmax_row(src: FPtr, kc: Int, dst: IPtr, t: Int):
@@ -408,13 +408,13 @@ def argmax_row(src: FPtr, kc: Int, dst: IPtr, t: Int):
     largest value: a strict `>` walk from column 0, so a tie goes to the
     lowest index (the fit's label rule and the Python `predict`'s)."""
     var bk = 0
-    var bv = src[t * kc]
+    var bv = src[unsafe_offset=t * kc]
     for k in range(1, kc):
-        var v = src[t * kc + k]
+        var v = src[unsafe_offset=t * kc + k]
         if v > bv:
             bv = v
             bk = k
-    dst[t] = Int32(bk)
+    dst[unsafe_offset=t] = Int32(bk)
 
 
 # DEVIATION 5110 (the M-step moments nk, means, covariances: every fold over
@@ -482,8 +482,8 @@ def nk_cell(resp: FPtr, n: Int, kc: Int, dst: FPtr, k: Int):
     """nk = sum_i resp[i, k] + 10 * FLT_EPSILON (sklearn, float32 input)."""
     var acc = Float32(0)
     for i in range(n):
-        acc = nk_step(acc, resp[i * kc + k])
-    dst[k] = nk_final(acc)
+        acc = nk_step(acc, resp[unsafe_offset=i * kc + k])
+    dst[unsafe_offset=k] = nk_final(acc)
 
 
 # fam2-cluster (2026-10-04), IDENTICAL, default ON: the component mass of
@@ -508,8 +508,8 @@ def nk_levels_cell(resp: FPtr, n: Int, kc: Int, dst: FPtr, k: Int):
     """`nk_cell` in the chunked levels, on the host (the device's words)."""
     var col = List[Float32](capacity=n)
     for i in range(n):
-        col.append(resp[i * kc + k])
-    dst[k] = nk_final(gmm_nk_fold_levels(col))
+        col.append(resp[unsafe_offset=i * kc + k])
+    dst[unsafe_offset=k] = nk_final(gmm_nk_fold_levels(col))
 
 
 @always_inline
@@ -519,8 +519,8 @@ def xk_cell(resp: FPtr, x: FPtr, n: Int, d: Int, kc: Int, nk: FPtr, dst: FPtr, c
     var a = cell - k * d
     var acc = Float32(0)
     for i in range(n):
-        acc = xk_step(acc, resp[i * kc + k], x[i * d + a])
-    dst[cell] = mean_final(acc, nk[k])
+        acc = xk_step(acc, resp[unsafe_offset=i * kc + k], x[unsafe_offset=i * d + a])
+    dst[unsafe_offset=cell] = mean_final(acc, nk[unsafe_offset=k])
 
 
 @always_inline
@@ -535,8 +535,8 @@ def cov_cell(
     var b = r - a * d
     var acc = Float32(0)
     for i in range(n):
-        acc = cov_step(acc, resp[i * kc + k], x[i * d + a], x[i * d + b], means[k * d + a], means[k * d + b])
-    dst[cell] = cov_final(acc, nk[k], reg, a == b)
+        acc = cov_step(acc, resp[unsafe_offset=i * kc + k], x[unsafe_offset=i * d + a], x[unsafe_offset=i * d + b], means[unsafe_offset=k * d + a], means[unsafe_offset=k * d + b])
+    dst[unsafe_offset=cell] = cov_final(acc, nk[unsafe_offset=k], reg, a == b)
 
 
 # ------------------------------------------------------------------ host RNG
@@ -573,13 +573,13 @@ def tree_descend[REV: Bool = False](
     child centers, the LEFT one on a tie (`_labels_inertia`'s argmin), until a
     leaf. `nodes` is (left, right, label) per node, left == -1 at a leaf."""
     var node = 0
-    while nodes[node * 3] >= 0:
-        var l = Int(nodes[node * 3])
-        var r = Int(nodes[node * 3 + 1])
+    while nodes[unsafe_offset=node * 3] >= 0:
+        var l = Int(nodes[unsafe_offset=node * 3])
+        var r = Int(nodes[unsafe_offset=node * 3 + 1])
         var dl = sqeuclidean_rows(x, i * d, centers, l * d, d)
         var dr = sqeuclidean_rows(x, i * d, centers, r * d, d)
         node = r if dr < dl else l
-    labels[i] = nodes[node * 3 + 2]
+    labels[unsafe_offset=i] = nodes[unsafe_offset=node * 3 + 2]
 
 
 comptime LINK_WARD = 0

@@ -51,11 +51,11 @@ def mc_tail_count(n: Int, confidence: Float64, where: String) raises -> Int:
 @always_inline
 def risk_finish_unit(state: UPtr, less: IPtr, tail: FPtr, tb: Int, k: Int, var_out: FPtr, es_out: FPtr, c: Int):
     """Column c: VaR and ES from the selected key, the count below it and the tree sum of the words below it."""
-    var v = mc_unkey(state[2 * c])
-    var count_at = Float32(k - Int(less[c]))
-    var total = mc_a(tail[tb + c], mc_m(count_at, v))
-    var_out[c] = -v
-    es_out[c] = -mc_q(total, Float32(k))
+    var v = mc_unkey(state[unsafe_offset=2 * c])
+    var count_at = Float32(k - Int(less[unsafe_offset=c]))
+    var total = mc_a(tail[unsafe_offset=tb + c], mc_m(count_at, v))
+    var_out[unsafe_offset=c] = -v
+    es_out[unsafe_offset=c] = -mc_q(total, Float32(k))
 
 
 def mcvar_prepare(w: FPtr, mu: FPtr, cov: FPtr, m: Int, mut a: List[Float32]) -> Tuple[Float32, Bool]:
@@ -63,7 +63,7 @@ def mcvar_prepare(w: FPtr, mu: FPtr, cov: FPtr, m: Int, mut a: List[Float32]) ->
     (w . mu, positive definite). The factor's entries are formed column by column, each sum ascending in its index."""
     var l = List[Float32](length=m * m, fill=Float32(0))
     for j in range(m):  # small-loop(the factor's columns: m <= the risk factor count, once per call)
-        var d = cov[j * m + j]
+        var d = cov[unsafe_offset=j * m + j]
         for p in range(j):  # small-loop(the column's earlier entries, ascending)
             d = mc_s(d, mc_m(l[j * m + p], l[j * m + p]))
         if not (d > Float32(0)):
@@ -71,18 +71,18 @@ def mcvar_prepare(w: FPtr, mu: FPtr, cov: FPtr, m: Int, mut a: List[Float32]) ->
         var djj = mc_sqrt(d)
         l[j * m + j] = djj
         for i in range(j + 1, m):  # small-loop(the column's rows below the diagonal)
-            var s = cov[i * m + j]
+            var s = cov[unsafe_offset=i * m + j]
             for p in range(j):  # small-loop(the row's earlier entries, ascending)
                 s = mc_s(s, mc_m(l[i * m + p], l[j * m + p]))
             l[i * m + j] = mc_q(s, djj)
     for j in range(m):  # small-loop(a = L^T w, each entry ascending in the row index)
         var s = Float32(0)
         for i in range(j, m):  # small-loop(the column's rows)
-            s = mc_a(s, mc_m(l[i * m + j], w[i]))
+            s = mc_a(s, mc_m(l[i * m + j], w[unsafe_offset=i]))
         a[j] = s
     var c0 = Float32(0)
     for j in range(m):  # small-loop(w . mu, ascending)
-        c0 = mc_a(c0, mc_m(w[j], mu[j]))
+        c0 = mc_a(c0, mc_m(w[unsafe_offset=j], mu[unsafe_offset=j]))
     return (c0, True)
 
 
@@ -91,11 +91,11 @@ def scenario_unit(a: FPtr, m: Int, c0: Float32, dist: Int, df: Float32, seed: Mc
     """Scenario i's P&L (module docstring)."""
     var acc = Float32(0)
     for j in range(m):  # the risk factors, ascending
-        acc = mc_a(acc, mc_m(a[j], mc_normal_at(seed, MC_PURPOSE_SCENARIO, i, j)))
+        acc = mc_a(acc, mc_m(a[unsafe_offset=j], mc_normal_at(seed, MC_PURPOSE_SCENARIO, i, j)))
     if dist == DIST_T:
         var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
         acc = mc_m(acc, mc_sqrt(mc_q(df, w)))
-    pnl[i] = mc_a(c0, acc)
+    pnl[unsafe_offset=i] = mc_a(c0, acc)
 
 
 @always_inline
@@ -103,5 +103,5 @@ def stress_unit(pos: FPtr, shocks: FPtr, m: Int, dst: FPtr, s: Int):
     """Scenario s: sum_j positions_j shock_{s, j}, ascending in j."""
     var acc = Float32(0)
     for j in range(m):  # the positions, ascending
-        acc = mc_a(acc, mc_m(pos[j], shocks[s * m + j]))
-    dst[s] = acc
+        acc = mc_a(acc, mc_m(pos[unsafe_offset=j], shocks[unsafe_offset=s * m + j]))
+    dst[unsafe_offset=s] = acc

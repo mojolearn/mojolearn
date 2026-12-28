@@ -144,7 +144,7 @@ struct MetricArenaOwner(Copyable, Movable):
     # store this value owns.
     def i32(self, off: Int) -> Int:
         """`prog.ints(off, 1)[0]`: the Int32 word at arena[off]."""
-        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.base() + 4 * off)[0])
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.base() + 4 * off)[unsafe_offset=0])
 
     def i64(self, off: Int) -> Int:
         """`prog.words(off, 2, "q")[0]`: the Int64 at arena[off], arena[off + 1], low first."""
@@ -153,12 +153,12 @@ struct MetricArenaOwner(Copyable, Movable):
 
     def f32(self, off: Int) -> Float64:
         """`prog.floats(off, 1)[0]`: the Float32 word at arena[off], widened exactly."""
-        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.base() + 4 * off)[0])
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.base() + 4 * off)[unsafe_offset=0])
 
     def f64(self, off: Int) -> Float64:
         """`prog.words(off, 2, "d")[0]`: the binary64 at arena[off], arena[off + 1], low first."""
         var words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=self.base() + 4 * off)
-        return bitcast[DType.float64](UInt64(words[0]) | (UInt64(words[1]) << 32))
+        return bitcast[DType.float64](UInt64(words[unsafe_offset=0]) | (UInt64(words[unsafe_offset=1]) << 32))
 
     def i32_words(self, off: Int, count: Int) -> List[Int32]:
         """A copy of `count` arena words as Int32 bits (a later program's
@@ -302,12 +302,12 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
         for k in range(len(plan.input_offsets)):  # driver-loop: over the program's input records
             if plan.input_consts[k] >= 0:
                 continue
-            var j = kept.find(addresses[buffer])
+            var j = kept.find(addresses[unsafe_offset=buffer])
             if j >= 0:
                 resident[buffer] = kept.slots[j]
-                if len(kept.tables[j]) > 0 and sizes[buffer] > 0:
+                if len(kept.tables[j]) > 0 and sizes[unsafe_offset=buffer] > 0:
                     ats.append(plan.input_offsets[k])
-                    ns.append(sizes[buffer])
+                    ns.append(sizes[unsafe_offset=buffer])
                     tables.append(kept.tables[j].copy())
             buffer += 1
         if len(ats) > 0:
@@ -337,12 +337,12 @@ def _slots_run_records(route: MetricRoute, plan: MetricProgramPlan, addresses_at
             continue
         var at = next_buffer
         next_buffer += 1
-        if sizes[at] == 0:
+        if sizes[unsafe_offset=at] == 0:
             continue
         var slot = slots[at] if use_slots else -1
         if slot >= 0 and not route.store:
             raise Error("RuntimeError: x_metrics: a device-resident input needs an image with a resident store")
-        records.append(MetricProgramInput(plan.input_offsets[k], addresses[at], sizes[at], slot))
+        records.append(MetricProgramInput(plan.input_offsets[k], addresses[unsafe_offset=at], sizes[unsafe_offset=at], slot))
     var arena = metrics_plan_execute(route.program, plan, records, route.ranges, route.output_ranges)
     _ = records^
     return arena^

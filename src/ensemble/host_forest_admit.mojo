@@ -66,7 +66,7 @@ def _block_i32(block: Int, words: List[Float64], rows: Int, cols: Int) -> Archiv
     var bytes = List[UInt8](length=max(4 * len(words), 4), fill=UInt8(0))
     var dst = _I32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(len(words)):  # driver-loop: over the array's words (once per construction: the block's copy)
-        dst[i] = Int32(Int(words[i]))
+        dst[unsafe_offset=i] = Int32(Int(words[i]))
     return ArchiveBlock(block, rows, cols, MEMBER_I32, bytes^)
 
 

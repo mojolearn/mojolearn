@@ -232,8 +232,8 @@ def label_present_codes(truth: Int, pred: Int, n: Int, k: Int, mut mapped_truth:
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
     var seen = List[Int32](length=max(k, 1), fill=Int32(-1))
     for i in range(n):  # driver-loop: over the rows (the label union, a mark per code)
-        var a = Int(t[i])
-        var b = Int(p[i])
+        var a = Int(t[unsafe_offset=i])
+        var b = Int(p[unsafe_offset=i])
         if a < 0 or a >= k or b < 0 or b >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         seen[a] = 0
@@ -246,8 +246,8 @@ def label_present_codes(truth: Int, pred: Int, n: Int, k: Int, mut mapped_truth:
     mapped_truth = List[Int32](length=max(n, 1), fill=Int32(0))
     mapped_pred = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the mapped codes)
-        mapped_truth[i] = seen[Int(t[i])]
-        mapped_pred[i] = seen[Int(p[i])]
+        mapped_truth[i] = seen[Int(t[unsafe_offset=i])]
+        mapped_pred[i] = seen[Int(p[unsafe_offset=i])]
     return count
 
 
@@ -274,10 +274,10 @@ def label_selected_codes(truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel
     var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
     var span = k
     for j in range(sel_n):  # small-loop(the caller's labels)
-        span = max(span, Int(sel[j]) + 1)
+        span = max(span, Int(sel[unsafe_offset=j]) + 1)
     var rank = List[Int32](length=max(span, 1), fill=Int32(-1))
     for j in range(sel_n):  # small-loop(the caller's labels: their ranks first)
-        var c = Int(sel[j])
+        var c = Int(sel[unsafe_offset=j])
         if c < 0 or rank[c] >= 0:
             raise Error("ValueError: labels must be unique")
         rank[c] = Int32(j)
@@ -285,8 +285,8 @@ def label_selected_codes(truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
     var present = List[Bool](length=max(k, 1), fill=False)
     for i in range(n):  # driver-loop: over the rows (the label union, a mark per code)
-        var a = Int(t[i])
-        var b = Int(p[i])
+        var a = Int(t[unsafe_offset=i])
+        var b = Int(p[unsafe_offset=i])
         if a < 0 or a >= k or b < 0 or b >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         present[a] = True
@@ -299,8 +299,8 @@ def label_selected_codes(truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel
     mapped_truth = List[Int32](length=max(n, 1), fill=Int32(0))
     mapped_pred = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the mapped codes)
-        mapped_truth[i] = rank[Int(t[i])]
-        mapped_pred[i] = rank[Int(p[i])]
+        mapped_truth[i] = rank[Int(t[unsafe_offset=i])]
+        mapped_pred[i] = rank[Int(p[unsafe_offset=i])]
     return count
 
 
@@ -489,8 +489,8 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
     for c in range(min(len(marks), k)):  # small-loop(the observed classes read on the device; none for host codes)
         seen[c] = marks[c]
     for i in range(0 if device else n):  # driver-loop: over the rows (the observed label union, a mark per code)
-        var a = Int(t[i])
-        var b = Int(p[i])
+        var a = Int(t[unsafe_offset=i])
+        var b = Int(p[unsafe_offset=i])
         if a < 0 or a >= k or b < 0 or b >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         seen[a] = 0
@@ -517,8 +517,8 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
     var mt = List[Int32](length=max(mapped, 1), fill=Int32(0))
     var mp = List[Int32](length=max(mapped, 1), fill=Int32(0))
     for i in range(mapped):  # driver-loop: over the rows (the mapped codes)
-        mt[i] = seen[Int(t[i])]
-        mp[i] = seen[Int(p[i])]
+        mt[i] = seen[Int(t[unsafe_offset=i])]
+        mp[i] = seen[Int(p[unsafe_offset=i])]
     var plan = MetricProgramPlan()
     var s = mc_sums_stages(plan, n, labels, w != 0)
     var at = MC_NONE
@@ -638,7 +638,7 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
     else:
         var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
         for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t[i])
+            var c = Int(t[unsafe_offset=i])
             if c < 0 or c >= k:
                 raise Error("ValueError: y codes outside [0, n_classes)")
             rank[c] = 0
@@ -649,7 +649,7 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
         if selected < 2:
             raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
         for i in range(n):  # driver-loop: over the rows (the encoded labels)
-            codes[i] = rank[Int(t[i])]
+            codes[i] = rank[Int(t[unsafe_offset=i])]
     var binary = k == 2
     if binary:
         if selected != 2:
@@ -792,10 +792,10 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
         var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
         var span = k
         for j in range(sel_n):  # small-loop(the caller's labels)
-            span = max(span, Int(sel[j]) + 1)
+            span = max(span, Int(sel[unsafe_offset=j]) + 1)
         var rank = List[Int32](length=max(span, 1), fill=Int32(-1))
         for j in range(sel_n):  # small-loop(the caller's labels: their places)
-            var c = Int(sel[j])
+            var c = Int(sel[unsafe_offset=j])
             if c < 0 or rank[c] >= 0:
                 raise Error("ValueError: labels must be unique")
             rank[c] = Int32(j)
@@ -803,8 +803,8 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
         mt = List[Int32](length=max(n, 1), fill=Int32(0))
         mp = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (their codes among the chosen labels)
-            var a = Int(t[i])
-            var b = Int(p[i])
+            var a = Int(t[unsafe_offset=i])
+            var b = Int(p[unsafe_offset=i])
             if a < 0 or a >= k or b < 0 or b >= k:
                 raise Error("ValueError: y codes outside [0, n_classes)")
             mt[i] = rank[a]
@@ -959,11 +959,11 @@ def _cls_per_label(arena: MetricArenaOwner, s: McSums, eo: Int, k: Int, p: Int, 
     if s.weighted:
         var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=support)
         for j in range(k):  # driver-loop: over the reported labels
-            dst[j] = arena.f32(s.groups[3] + j)
+            dst[unsafe_offset=j] = arena.f32(s.groups[3] + j)
     else:
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=support)
         for j in range(k):  # driver-loop: over the reported labels
-            dst[j] = Int64(arena.i32(s.cnt[1] + j))
+            dst[unsafe_offset=j] = Int64(arena.i32(s.cnt[1] + j))
 
 
 def cls_request_run(route: MetricRoute, program: Int, t: Int, p: Int, w: Int, n: Int, labels: Int, k: Int,

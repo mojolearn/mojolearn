@@ -64,7 +64,7 @@ def dual_gemv_column(dual: _F32P, sv: _F32P, n_sv: Int, d: Int, j: Int) -> Float
     rounded once to float32."""
     var acc = SF64_ZERO
     for a in range(n_sv):
-        acc = sf64_add(acc, sf64_mul(sf64_from_f32(dual[a]), sf64_from_f32(sv[a * d + j])))
+        acc = sf64_add(acc, sf64_mul(sf64_from_f32(dual[unsafe_offset=a]), sf64_from_f32(sv[unsafe_offset=a * d + j])))
     return sf64_to_f32(acc)
 
 
@@ -73,11 +73,11 @@ def mark_kernel(sup: _I32P, dual: _F32P, m: Int32, ci: Int32, cj: Int32, n_bound
                 cls: _I32P, status: _I32P):
     var e = Int(block_idx.x) * OVO_TPB + Int(thread_idx.x)
     if e < Int(m):
-        var r = sup[e]
+        var r = sup[unsafe_offset=e]
         if r < 0 or r >= n_bound:
-            status[0] = Int32(1)
+            status[unsafe_offset=0] = Int32(1)
         else:
-            cls[Int(r)] = Int32(ovo_side(dual[e], Int(ci), Int(cj)))
+            cls[unsafe_offset=Int(r)] = Int32(ovo_side(dual[unsafe_offset=e], Int(ci), Int(cj)))
 
 
 def count_kernel(cls: _I32P, n: Int32, k: Int32, nb: Int32, part: _I32P):
@@ -87,19 +87,19 @@ def count_kernel(cls: _I32P, n: Int32, k: Int32, nb: Int32, part: _I32P):
     var i = blk * OVO_TPB + tid
     var mine = Int32(-1)
     if i < Int(n):
-        mine = cls[i]
+        mine = cls[unsafe_offset=i]
     var s = stack_allocation[OVO_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     for c in range(Int(k)):
-        s[tid] = Int32(1) if mine == Int32(c) else Int32(0)
+        s[unsafe_offset=tid] = Int32(1) if mine == Int32(c) else Int32(0)
         barrier()
         var step = OVO_TPB // 2
         while step > 0:
             if tid < step:
-                s[tid] = s[tid] + s[tid + step]
+                s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
             barrier()
             step //= 2
         if tid == 0:
-            part[c * Int(nb) + blk] = s[0]
+            part[unsafe_offset=c * Int(nb) + blk] = s[unsafe_offset=0]
         barrier()
 
 
@@ -108,16 +108,16 @@ def chunk_total_kernel(part: _I32P, total: Int32, ctot: _I32P):
     var blk = Int(block_idx.x)
     var i = blk * OVO_TPB + tid
     var s = stack_allocation[OVO_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    s[tid] = part[i] if i < Int(total) else Int32(0)
+    s[unsafe_offset=tid] = part[unsafe_offset=i] if i < Int(total) else Int32(0)
     barrier()
     var step = OVO_TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = s[tid] + s[tid + step]
+            s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        ctot[blk] = s[0]
+        ctot[unsafe_offset=blk] = s[unsafe_offset=0]
 
 
 def scan_kernel(part: _I32P, total: Int32, ctot: _I32P, excl: _I32P):
@@ -127,33 +127,33 @@ def scan_kernel(part: _I32P, total: Int32, ctot: _I32P, excl: _I32P):
     var s = stack_allocation[OVO_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var acc = Int32(0)
     for t in range(tid, blk, OVO_TPB):
-        acc += ctot[t]
-    s[tid] = acc
+        acc += ctot[unsafe_offset=t]
+    s[unsafe_offset=tid] = acc
     barrier()
     var step = OVO_TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = s[tid] + s[tid + step]
+            s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
         barrier()
         step //= 2
-    var off = s[0]
+    var off = s[unsafe_offset=0]
     barrier()
     var i = blk * OVO_TPB + tid
-    s[tid] = part[i] if i < Int(total) else Int32(0)
+    s[unsafe_offset=tid] = part[unsafe_offset=i] if i < Int(total) else Int32(0)
     barrier()
     var d = 1
     while d < OVO_TPB:
-        var v = s[tid]
+        var v = s[unsafe_offset=tid]
         if tid >= d:
-            v += s[tid - d]
+            v += s[unsafe_offset=tid - d]
         barrier()
-        s[tid] = v
+        s[unsafe_offset=tid] = v
         barrier()
         d *= 2
     if i < Int(total):
-        excl[i + 1] = off + s[tid]
+        excl[unsafe_offset=i + 1] = off + s[unsafe_offset=tid]
     if blk == 0 and tid == 0:
-        excl[0] = Int32(0)
+        excl[unsafe_offset=0] = Int32(0)
 
 
 def emit_kernel(cls: _I32P, n: Int32, k: Int32, nb: Int32, excl: _I32P, support: _I32P, colof: _I32P):
@@ -163,50 +163,50 @@ def emit_kernel(cls: _I32P, n: Int32, k: Int32, nb: Int32, excl: _I32P, support:
     var i = blk * OVO_TPB + tid
     var mine = Int32(-1)
     if i < Int(n):
-        mine = cls[i]
+        mine = cls[unsafe_offset=i]
     var s = stack_allocation[OVO_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     for c in range(Int(k)):
-        var off = excl[c * Int(nb) + blk]
+        var off = excl[unsafe_offset=c * Int(nb) + blk]
         var f = Int32(1) if mine == Int32(c) else Int32(0)
-        s[tid] = f
+        s[unsafe_offset=tid] = f
         barrier()
         var w = 1
         while w < OVO_TPB:
-            var v = s[tid]
+            var v = s[unsafe_offset=tid]
             if tid >= w:
-                v += s[tid - w]
+                v += s[unsafe_offset=tid - w]
             barrier()
-            s[tid] = v
+            s[unsafe_offset=tid] = v
             barrier()
             w *= 2
         if f != 0:
-            var pos = Int(off + s[tid] - 1)
-            support[pos] = Int32(i)
-            colof[i] = Int32(pos)
+            var pos = Int(off + s[unsafe_offset=tid] - 1)
+            support[unsafe_offset=pos] = Int32(i)
+            colof[unsafe_offset=i] = Int32(pos)
         barrier()
 
 
 def nsup_kernel(excl: _I32P, k: Int32, nb: Int32, nsup: _I32P):
     var c = Int(block_idx.x) * OVO_TPB + Int(thread_idx.x)
     if c < Int(k):
-        nsup[c] = excl[(c + 1) * Int(nb)] - excl[c * Int(nb)]
+        nsup[unsafe_offset=c] = excl[unsafe_offset=(c + 1) * Int(nb)] - excl[unsafe_offset=c * Int(nb)]
 
 
 def dual_kernel(sup: _I32P, dual: _F32P, m: Int32, ci: Int32, cj: Int32, colof: _I32P,
                 n_sv: Int32, dst: _F32P):
     var e = Int(block_idx.x) * OVO_TPB + Int(thread_idx.x)
     if e < Int(m):
-        var d = dual[e]
+        var d = dual[unsafe_offset=e]
         var side = ovo_side(d, Int(ci), Int(cj))
         var row = ovo_dual_row(side, Int(ci), Int(cj))
-        dst[row * Int(n_sv) + Int(colof[Int(sup[e])])] = -d
+        dst[unsafe_offset=row * Int(n_sv) + Int(colof[unsafe_offset=Int(sup[unsafe_offset=e])])] = -d
 
 
 def gemv_kernel(dual: _F32P, sv: _F32P, n_sv: Int32, d: Int32, neg: Int32, dst: _F32P):
     var j = Int(block_idx.x) * OVO_TPB + Int(thread_idx.x)
     if j < Int(d):
         var v = dual_gemv_column(dual, sv, Int(n_sv), Int(d), j)
-        dst[j] = -v if neg != 0 else v
+        dst[unsafe_offset=j] = -v if neg != 0 else v
 
 
 # ---------------------------------------------------------------- drivers
@@ -219,7 +219,7 @@ def _read_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], at: Int) raise
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=buf.create_sub_buffer[DType.int32](at, 1))
     ctx.synchronize()
-    var v = Int(h.unsafe_ptr()[0])
+    var v = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = h^
     return v
 
@@ -265,7 +265,7 @@ def ovo_layout_device(
             ctx.enqueue_copy(dst_buf=d_dl.create_sub_buffer[DType.float32](offs[q], pairs.m[q]),
                              src_ptr=_F32P(unsafe_from_address=pairs.dual[q]))
             ctx.enqueue_function[mark_kernel](
-                d_sup.unsafe_ptr() + offs[q], d_dl.unsafe_ptr() + offs[q], Int32(pairs.m[q]),
+                d_sup.unsafe_ptr().unsafe_offset(offs[q]), d_dl.unsafe_ptr().unsafe_offset(offs[q]), Int32(pairs.m[q]),
                 Int32(pairs.ci[q]), Int32(pairs.cj[q]), Int32(n_bound), d_cls.unsafe_ptr(),
                 d_st.unsafe_ptr(), grid_dim=_blocks(pairs.m[q]), block_dim=OVO_TPB,
             )
@@ -308,7 +308,7 @@ def ovo_layout_device(
         for q in range(len(pairs.m)):
             if pairs.m[q] > 0:
                 ctx.enqueue_function[dual_kernel](
-                    d_sup.unsafe_ptr() + offs[q], d_dl.unsafe_ptr() + offs[q], Int32(pairs.m[q]),
+                    d_sup.unsafe_ptr().unsafe_offset(offs[q]), d_dl.unsafe_ptr().unsafe_offset(offs[q]), Int32(pairs.m[q]),
                     Int32(pairs.ci[q]), Int32(pairs.cj[q]), d_colof.unsafe_ptr(), Int32(n_sv),
                     d_dual.unsafe_ptr(), grid_dim=_blocks(pairs.m[q]), block_dim=OVO_TPB,
                 )

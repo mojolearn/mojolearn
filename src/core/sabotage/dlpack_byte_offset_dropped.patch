@@ -3,9 +3,9 @@
 @@ -149,7 +149,7 @@
      # nothing is written before every refusal above: the words now
      for w in range(ADMIT_STRIDED_WORDS):  # small-loop(the descriptor's 22 words)
-         words[w] = 0
--    words[0] = Int64(data + byte_offset)
-+    words[0] = Int64(data)  # SABOTAGE dlpack-byte-offset-dropped (audit w683a): the tensor's byte_offset is not added (host and device descriptors alike)
-     words[1] = Int64(dtype)
-     words[2] = Int64(rank)
+         words[unsafe_offset=w] = 0
+-    words[unsafe_offset=0] = Int64(data + byte_offset)
++    words[unsafe_offset=0] = Int64(data)  # SABOTAGE dlpack-byte-offset-dropped (audit w683a): the tensor's byte_offset is not added (host and device descriptors alike)
+     words[unsafe_offset=1] = Int64(dtype)
+     words[unsafe_offset=2] = Int64(rank)
      if not host:

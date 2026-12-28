@@ -83,14 +83,14 @@ def fs_sort_rows_kernel(
     var row = Int(block_idx.x)
     var t = Int(thread_idx.x)
     var kp = Int(kp_in)
-    var start = Int(row_ind[row])
-    var ln = Int(row_ind[row + 1]) - start
+    var start = Int(row_ind[unsafe_offset=row])
+    var ln = Int(row_ind[unsafe_offset=row + 1]) - start
     var sh = stack_allocation[
         FS_MAX_ROW, Scalar[DType.uint32], address_space = AddressSpace.SHARED
     ]()
     var i = t
     while i < kp:
-        sh[i] = (UInt32(Int(cols[start + i])) << 12) | UInt32(i) if i < ln else UInt32(0xFFFFFFFF)
+        sh[unsafe_offset=i] = (UInt32(Int(cols[unsafe_offset=start + i])) << 12) | UInt32(i) if i < ln else UInt32(0xFFFFFFFF)
         i += FS_TPB
     barrier()
     var size = 2
@@ -102,18 +102,18 @@ def fs_sort_rows_kernel(
                 var lo = 2 * e - (e & (stride - 1))
                 var hi = lo + stride
                 var up = (lo & size) == 0
-                var a = sh[lo]
-                var b = sh[hi]
+                var a = sh[unsafe_offset=lo]
+                var b = sh[unsafe_offset=hi]
                 if (a > b) == up:
-                    sh[lo] = b
-                    sh[hi] = a
+                    sh[unsafe_offset=lo] = b
+                    sh[unsafe_offset=hi] = a
                 e += FS_TPB
             barrier()
             stride //= 2
         size *= 2
     i = t
     while i < ln:
-        skeys[row * kp + i] = sh[i]
+        skeys[unsafe_offset=row * kp + i] = sh[unsafe_offset=i]
         i += FS_TPB
 
 
@@ -153,14 +153,14 @@ def fs_symmetrize_kernel(
         var base = lookup_row * kp
         while lo < hi:
             var mid = (lo + hi) // 2
-            if skeys[base + mid] < target:
+            if skeys[unsafe_offset=base + mid] < target:
                 lo = mid + 1
             else:
                 hi = mid
         var transpose = Float32(0.0)
         var found_match = False
         if lo < t_len:
-            var key = skeys[base + lo]
+            var key = skeys[unsafe_offset=base + lo]
             if (key >> 12) == UInt32(Int(cur_row)):
                 var t_idx = t_start + Int(key & UInt32(0xFFF))
                 if rows.unsafe_load(t_idx) == cur_col:

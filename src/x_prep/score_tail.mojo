@@ -24,26 +24,26 @@ from x_prep.stats import f_sf
 def gamma_tail_unit(t: Int, f: FP, q: IP):
     """The stage of GAMMA_TAIL_WORD. f[t] holds half a chi-squared statistic of q[0] degrees of freedom; it becomes the
     statistic's upper tail, Q(q[0] / 2, f[t])."""
-    f[t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[0]))), f[t])
+    f[unsafe_offset=t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[unsafe_offset=0]))), f[unsafe_offset=t])
 
 
 @always_inline
 def _f_tail(at: Int, dfn: Float32, dfd: Float32, score: Float32, f: FP):
-    if f[at] == SCORE_TAIL_ASKED:
-        f[at] = f_sf(dfn, dfd, score)
+    if f[unsafe_offset=at] == SCORE_TAIL_ASKED:
+        f[unsafe_offset=at] = f_sf(dfn, dfd, score)
 
 
 @always_inline
 def freg_tail_unit(t: Int, f: FP, q: IP):
     """The stage of FREG_TAIL_WORD: the p-value of column t of f_regression, whose tiles left SCORE_TAIL_ASKED in its place;
     q the f_regression stage's own words, [X, n, d, Y, CENTER, SCORES, PV, CORR, FORCE_FINITE]."""
-    var n = Int(q[1])
-    _f_tail(Int(q[6]) + t, Float32(1), Float32(n - 2) if Int(q[4]) != 0 else Float32(n - 1), f[Int(q[5]) + t], f)
+    var n = Int(q[unsafe_offset=1])
+    _f_tail(Int(q[unsafe_offset=6]) + t, Float32(1), Float32(n - 2) if Int(q[unsafe_offset=4]) != 0 else Float32(n - 1), f[unsafe_offset=Int(q[unsafe_offset=5]) + t], f)
 
 
 @always_inline
 def fcls_tail_unit(t: Int, f: FP, q: IP):
     """The stage of FCLS_TAIL_WORD: the p-value of column t of f_classif, likewise; q its stage's words,
     [X, n, d, Y, K, CNT, MEAN, SCORES, PV]."""
-    var classes = Int(q[4])
-    _f_tail(Int(q[8]) + t, Float32(classes - 1), Float32(Int(q[1]) - classes), f[Int(q[7]) + t], f)
+    var classes = Int(q[unsafe_offset=4])
+    _f_tail(Int(q[unsafe_offset=8]) + t, Float32(classes - 1), Float32(Int(q[unsafe_offset=1]) - classes), f[unsafe_offset=Int(q[unsafe_offset=7]) + t], f)

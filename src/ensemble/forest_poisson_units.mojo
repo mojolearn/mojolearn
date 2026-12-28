@@ -78,12 +78,12 @@ def poisson_leaf_of(colid: AuxI32, quesval: AuxF32, left: AuxI32, base: Int, x: 
     """The leaf row `row` of X reaches in the tree at node `base` (the out-of-bag walk's comparison,
     ensemble/host/oob.mojo `rf_host_oob_rows`)."""
     var node = 0
-    var child = Int(left[base])
+    var child = Int(left[unsafe_offset=base])
     while child != -1:  # small-loop(the tree's levels)
-        var c = Int(colid[base + node])
-        var v = x[row * cols + c] if row_major else x[c * rows + row]
-        node = child if ftz(v) <= quesval[base + node] else child + 1
-        child = Int(left[base + node])
+        var c = Int(colid[unsafe_offset=base + node])
+        var v = x[unsafe_offset=row * cols + c] if row_major else x[unsafe_offset=c * rows + row]
+        node = child if ftz(v) <= quesval[unsafe_offset=base + node] else child + 1
+        child = Int(left[unsafe_offset=base + node])
     return node
 
 
@@ -97,10 +97,10 @@ def poisson_sums(totals: Int, cells: Int, y_exp: Int, w_exp: Int, dst: Int):
     var down32 = bitcast[DType.float64](poisson_down(32))
     var shift = identical_mul64(Float64(y_exp), _LN2)
     for k in range(cells):  # small-loop(the trees' nodes: model structure)
-        var u = identical_mul64(Float64(t[2 * k]), down31)
-        var logs = identical_mul64(u, shift) - identical_mul64(Float64(t[2 * k + 1]), down32)
-        p[2 * k] = identical_mul64(unit, u)
-        p[2 * k + 1] = identical_mul64(unit, logs)
+        var u = identical_mul64(Float64(t[unsafe_offset=2 * k]), down31)
+        var logs = identical_mul64(u, shift) - identical_mul64(Float64(t[unsafe_offset=2 * k + 1]), down32)
+        p[unsafe_offset=2 * k] = identical_mul64(unit, u)
+        p[unsafe_offset=2 * k + 1] = identical_mul64(unit, logs)
 
 
 def _largest_bits(values: Int, n: Int) -> Int32:
@@ -114,8 +114,8 @@ def _largest_bits(values: Int, n: Int) -> Int32:
     def scan(task: Int) {imm p, imm bp, imm chunk, imm n}:
         var top = Int32(0)
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's values)
-            top = max(top, p[i])
-        bp[task] = top
+            top = max(top, p[unsafe_offset=i])
+        bp[unsafe_offset=task] = top
 
     host_parallelize(scan, tasks)
     var top = Int32(0)
@@ -137,7 +137,7 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
     var yp = AuxF32(unsafe_from_address=y)
     var weighted = weights != 0
     var wp = AuxF32(unsafe_from_address=weights if weighted else y)  # read only when weighted
-    var nodes = Int(offsets[trees])
+    var nodes = Int(offsets[unsafe_offset=trees])
     var y_exp = poisson_exponent(_largest_bits(y, rows * targets))
     var w_exp = poisson_exponent(_largest_bits(weights, rows)) if weighted else 0
     var y_down = poisson_down(y_exp)
@@ -148,7 +148,7 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
         var given = AuxF32(unsafe_from_address=draws.weights)
         var held = List[Float32](length=rows, fill=Float32(0))
         for i in range(rows):  # native data loop (a copy of the weights)
-            held[i] = given[i]
+            held[i] = given[unsafe_offset=i]
         if not host_all_unit(held):
             cdf = host_weight_qcdf(held, rows)
     # each row's two terms a target, once: the rows split over the host's cores
@@ -161,7 +161,7 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
                          imm w_down}:
         for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (one task's rows)
             for o in range(targets):  # small-loop(the targets)
-                var term = poisson_terms(yp[row * targets + o], wp[row] if weighted else Float32(1.0), weighted,
+                var term = poisson_terms(yp[unsafe_offset=row * targets + o], wp[unsafe_offset=row] if weighted else Float32(1.0), weighted,
                                          y_down, w_down)
                 qp[][2 * (row * targets + o)] = term.sum
                 qp[][2 * (row * targets + o) + 1] = term.log
@@ -189,15 +189,15 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
                                                 UInt64(0), RNG_STRIDE, sampled, Int32(0), Int32(rows))
                 except:
                     continue  # the draws raise only for rows == 0, refused before the fit
-            var base = Int(offsets[tree])
+            var base = Int(offsets[unsafe_offset=tree])
             for i in range(sampled):  # native data loop (the tree's drawn rows)
                 var row = Int(draw[i]) if bootstrap else i
                 var node = base + poisson_leaf_of(colid, quesval, left, base, xp, row, rows, cols, row_major)
                 for o in range(targets):  # small-loop(the targets)
                     var cell = 2 * (node * targets + o)
                     var at = 2 * (row * targets + o)
-                    tp[cell] += Int64(Int(qp[][at]))
-                    tp[cell + 1] += Int64(Int(qp[][at + 1]))
+                    tp[unsafe_offset=cell] += Int64(Int(qp[][at]))
+                    tp[unsafe_offset=cell + 1] += Int64(Int(qp[][at + 1]))
 
     host_parallelize(grow, tasks)
     poisson_sums(Int(totals.unsafe_ptr()), nodes * targets, y_exp, w_exp, dst)

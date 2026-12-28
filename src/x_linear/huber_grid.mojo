@@ -51,7 +51,7 @@ def hg_map_kernel(x: FP, y: FP, n: Int32, d: Int32, fi: Int32, eps: Float32, th:
         var sigma = _hg_sigma(th, p)
         var b = ld(th, dd) if fi != 0 else Float32(0)
         huber_map_row(i, x, y, nn, dd, th, 0, b, fm(eps, sigma), fd(Float32(2), sigma), fm(Float32(2), eps),
-                      sw != 0, rows, rows + nn)
+                      sw != 0, rows, rows.unsafe_offset(nn))
     witness_end(wf, woff, nonce)
 
 
@@ -67,7 +67,7 @@ def hg_part_kernel(x: FP, y: FP, n: Int32, d: Int32, fi: Int32, eps: Float32, th
         var bk = q // nt
         var o = q - bk * nt
         var lo = bk * FOLD_BLOCK
-        st(scr, o * nb + bk, _huber_part(o, Int(cells), Int(d), x, y, nn, rows, rows + nn, thr, sw != 0, lo,
+        st(scr, o * nb + bk, _huber_part(o, Int(cells), Int(d), x, y, nn, rows, rows.unsafe_offset(nn), thr, sw != 0, lo,
                                          min(FOLD_BLOCK, nn - lo)))
     witness_end(wf, woff, nonce)
 
@@ -132,7 +132,7 @@ def hg_result_kernel(lw: FP, c: Int32, res: FP, d: Int32, fi: Int32, iters: Int3
     var j = Int(block_idx.x) * HG_TPB + Int(thread_idx.x)
     var dd = Int(d)
     var p = dd + 2 if fi != 0 else dd + 1
-    var th = lw + lbd_th(p, Int(c))
+    var th = lw.unsafe_offset(lbd_th(p, Int(c)))
     if j < p:
         st(res, dd + 4 + j, ld(th, j))
     if j < dd:

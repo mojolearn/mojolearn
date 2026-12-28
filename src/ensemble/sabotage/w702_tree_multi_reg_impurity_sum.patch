@@ -4,7 +4,7 @@ diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
 @@ -2443,7 +2443,7 @@ def _node_impurity_targets(i: Int, nodes: Int, targets: Int, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P) -> Float64:
      var total = 0.0
      for o in range(targets):  # small-loop(the targets)
-         total += _node_impurity(i, 1, False, crit, w, sy + o * nodes, syy + o * nodes, cw)
+         total += _node_impurity(i, 1, False, crit, w, sy.unsafe_offset(o * nodes), syy.unsafe_offset(o * nodes), cw)
 -    return total / Float64(targets)
 +    return total  # SABOTAGE w702-tree-multi-reg-impurity-sum (lane w702): the targets' impurities summed, not their mean
 

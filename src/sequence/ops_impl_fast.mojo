@@ -165,13 +165,13 @@ def _var_fit_queued[E: Exec](
     var y = ex.bind(fptr(addrs[0], "y"), n * K)
     var ws = ex.alloc(R * m + R * K + m + m * m + m * K + R * K + K * K + 1)
     var Z = ws
-    var Ys = Z + R * m
-    var sc = Ys + R * K
-    var G = sc + m
-    var Bm = G + m * m
-    var Rs = Bm + m * K
-    var S = Rs + R * K
-    var status = S + K * K
+    var Ys = Z.unsafe_offset(R * m)
+    var sc = Ys.unsafe_offset(R * K)
+    var G = sc.unsafe_offset(m)
+    var Bm = G.unsafe_offset(m * m)
+    var Rs = Bm.unsafe_offset(m * K)
+    var S = Rs.unsafe_offset(R * K)
+    var status = S.unsafe_offset(K * K)
     var a = Args()
     a.p0 = y
     a.p1 = Z
@@ -237,8 +237,8 @@ def _var_fit_queued[E: Exec](
         ex.download_async(tp, Bm, span)
         ex.sync()
         unsafe_memcpy(dest=fptr(addrs[1], "params"), src=tp, count=m * K)
-        unsafe_memcpy(dest=fptr(addrs[3], "resid"), src=tp + m * K, count=R * K)
-        unsafe_memcpy(dest=fptr(addrs[2], "sigma_u"), src=tp + m * K + R * K, count=K * K)
+        unsafe_memcpy(dest=fptr(addrs[3], "resid"), src=tp.unsafe_offset(m * K), count=R * K)
+        unsafe_memcpy(dest=fptr(addrs[2], "sigma_u"), src=tp.unsafe_offset(m * K).unsafe_offset(R * K), count=K * K)
         var code = Int(tp.unsafe_load(m * K + R * K + K * K))
         _ = tmp^
         return code
@@ -268,10 +268,10 @@ def _stl_grid_impl[E: Exec](
     var resid = ex.alloc(B * n)
     var work = ex.alloc(B * 5 * n2)
     var w1 = work
-    var ma1 = work + B * n2
-    var ma2 = work + 2 * B * n2
-    var lp = work + 3 * B * n2
-    var w0 = work + 4 * B * n2
+    var ma1 = work.unsafe_offset(B * n2)
+    var ma2 = work.unsafe_offset(2 * B * n2)
+    var lp = work.unsafe_offset(3 * B * n2)
+    var w0 = work.unsafe_offset(4 * B * n2)
     var isdeg = degs & 1
     var itdeg = (degs >> 1) & 1
     var ildeg = (degs >> 2) & 1

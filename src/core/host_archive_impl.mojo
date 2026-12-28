@@ -15,7 +15,7 @@ def host_archive_copy_words(source: Int, count: Int, destination: Int):
     var src = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=source)
     var dst = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=destination)
     for i in range(count):
-        dst[i] = src[i]
+        dst[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 def host_archive_svc_gather(pair_support: Int, pair_rows: Int, vectors: Int, columns: Int,
@@ -24,7 +24,7 @@ def host_archive_svc_gather(pair_support: Int, pair_rows: Int, vectors: Int, col
     var result_indices = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=support)
     var positions = Dict[Int, Int]()
     for i in range(pair_rows):
-        positions[Int(source_indices[i])] = i
+        positions[Int(source_indices[unsafe_offset=i])] = i
     for i in range(rows):
-        var at = positions[Int(result_indices[i])]
+        var at = positions[Int(result_indices[unsafe_offset=i])]
         host_archive_copy_words(vectors + at * columns * 4, columns, destination + i * columns * 4)

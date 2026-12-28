@@ -132,7 +132,7 @@ def radix_load_kernel(f: FP, w: RUP, X: Int32, n: Int32, d: Int32, cn: Int32, to
     var v = ftz(f.unsafe_load(Int(X) + i * Int(d) + c))
     if cn != Int32(0):
         v = canon(v)
-    w[t] = radix_key(bitcast[DType.uint32](v))
+    w[unsafe_offset=t] = radix_key(bitcast[DType.uint32](v))
 
 
 def radix_store_kernel(f: FP, w: RUP, S: Int32, total: Int32):
@@ -140,8 +140,8 @@ def radix_store_kernel(f: FP, w: RUP, S: Int32, total: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(total):
         return
-    var fu = f.bitcast[UInt32]()
-    fu[Int(S) + t] = radix_word(w[t])
+    var fu = f.unsafe_bitcast[UInt32]()
+    fu[unsafe_offset=Int(S) + t] = radix_word(w[unsafe_offset=t])
 
 
 def radix_hist_kernel(w: RUP, src: Int32, H: Int32, n: Int32, ch_n: Int32, shift: Int32, total: Int32):
@@ -156,15 +156,15 @@ def radix_hist_kernel(w: RUP, src: Int32, H: Int32, n: Int32, ch_n: Int32, shift
     var ch = t - c * chn
     var hb = Int(H) + t * RBINS
     for b in range(RBINS):
-        w[hb + b] = UInt32(0)
+        w[unsafe_offset=hb + b] = UInt32(0)
     var cs = (nn + chn - 1) // chn
     var lo = min(ch * cs, nn)
     var hi = min(lo + cs, nn)
     var base = Int(src) + c * nn
     var sh = UInt32(Int(shift))
     for i in range(lo, hi):
-        var dg = Int((w[base + i] >> sh) & UInt32(RBINS - 1))
-        w[hb + dg] = w[hb + dg] + UInt32(1)
+        var dg = Int((w[unsafe_offset=base + i] >> sh) & UInt32(RBINS - 1))
+        w[unsafe_offset=hb + dg] = w[unsafe_offset=hb + dg] + UInt32(1)
 
 
 def radix_hsum_kernel(w: RUP, H: Int32, TOT: Int32, ch_n: Int32, total: Int32):
@@ -179,10 +179,10 @@ def radix_hsum_kernel(w: RUP, H: Int32, TOT: Int32, ch_n: Int32, total: Int32):
     var run = UInt32(0)
     for ch in range(chn):
         var at = Int(H) + (c * chn + ch) * RBINS + b
-        var v = w[at]
-        w[at] = run
+        var v = w[unsafe_offset=at]
+        w[unsafe_offset=at] = run
         run = run + v
-    w[Int(TOT) + t] = run
+    w[unsafe_offset=Int(TOT) + t] = run
 
 
 def radix_hstart_kernel(w: RUP, TOT: Int32, START: Int32, total: Int32):
@@ -193,8 +193,8 @@ def radix_hstart_kernel(w: RUP, TOT: Int32, START: Int32, total: Int32):
         return
     var acc = UInt32(0)
     for b in range(RBINS):
-        var v = w[Int(TOT) + t * RBINS + b]
-        w[Int(START) + t * RBINS + b] = acc
+        var v = w[unsafe_offset=Int(TOT) + t * RBINS + b]
+        w[unsafe_offset=Int(START) + t * RBINS + b] = acc
         acc = acc + v
 
 
@@ -213,7 +213,7 @@ def radix_scatter_kernel(w: RUP, src: Int32, dst: Int32, H: Int32, START: Int32,
     var hb = Int(H) + t * RBINS
     var sb = Int(START) + c * RBINS
     for b in range(RBINS):
-        w[hb + b] = w[hb + b] + w[sb + b]
+        w[unsafe_offset=hb + b] = w[unsafe_offset=hb + b] + w[unsafe_offset=sb + b]
     var cs = (nn + chn - 1) // chn
     var lo = min(ch * cs, nn)
     var hi = min(lo + cs, nn)
@@ -221,11 +221,11 @@ def radix_scatter_kernel(w: RUP, src: Int32, dst: Int32, H: Int32, START: Int32,
     var out = Int(dst) + c * nn
     var sh = UInt32(Int(shift))
     for i in range(lo, hi):
-        var v = w[base + i]
+        var v = w[unsafe_offset=base + i]
         var dg = Int((v >> sh) & UInt32(RBINS - 1))
-        var k = w[hb + dg]
-        w[out + Int(k)] = v
-        w[hb + dg] = k + UInt32(1)
+        var k = w[unsafe_offset=hb + dg]
+        w[unsafe_offset=out + Int(k)] = v
+        w[unsafe_offset=hb + dg] = k + UInt32(1)
 
 
 def _rblocks(total: Int) -> Int:
@@ -296,11 +296,11 @@ def radix_rmask_part_kernel(w: RUP, src: Int32, P: Int32, n: Int32, ch_n: Int32,
     var lo = min(ch * cs, nn)
     var hi = min(lo + cs, nn)
     var base = Int(src) + c * nn
-    var k0 = w[base]
+    var k0 = w[unsafe_offset=base]
     var acc = UInt32(0)
     for i in range(lo, hi):
-        acc |= w[base + i] ^ k0
-    w[Int(P) + t] = acc
+        acc |= w[unsafe_offset=base + i] ^ k0
+    w[unsafe_offset=Int(P) + t] = acc
 
 
 def radix_rmask_fold_kernel(w: RUP, P: Int32, M: Int32, ch_n: Int32, total: Int32):
@@ -311,8 +311,8 @@ def radix_rmask_fold_kernel(w: RUP, P: Int32, M: Int32, ch_n: Int32, total: Int3
     var chn = Int(ch_n)
     var acc = UInt32(0)
     for ch in range(chn):
-        acc |= w[Int(P) + t * chn + ch]
-    w[Int(M) + t] = acc
+        acc |= w[unsafe_offset=Int(P) + t * chn + ch]
+    w[unsafe_offset=Int(M) + t] = acc
 
 
 def radix_hist_rp_kernel(w: RUP, a_at: Int32, b_at: Int32, M: Int32, H: Int32, n: Int32, ch_n: Int32,
@@ -326,7 +326,7 @@ def radix_hist_rp_kernel(w: RUP, a_at: Int32, b_at: Int32, M: Int32, H: Int32, n
     var chn = Int(ch_n)
     var c = t // chn
     var ch = t - c * chn
-    var mask = w[Int(M) + c]
+    var mask = w[unsafe_offset=Int(M) + c]
     var shift = Int(ps) * RBITS
     if not _rp_digit(mask, shift):
         return
@@ -335,15 +335,15 @@ def radix_hist_rp_kernel(w: RUP, a_at: Int32, b_at: Int32, M: Int32, H: Int32, n
         src = Int(b_at)
     var hb = Int(H) + t * RBINS
     for b in range(RBINS):
-        w[hb + b] = UInt32(0)
+        w[unsafe_offset=hb + b] = UInt32(0)
     var cs = (nn + chn - 1) // chn
     var lo = min(ch * cs, nn)
     var hi = min(lo + cs, nn)
     var base = src + c * nn
     var sh = UInt32(shift)
     for i in range(lo, hi):
-        var dg = Int((w[base + i] >> sh) & UInt32(RBINS - 1))
-        w[hb + dg] = w[hb + dg] + UInt32(1)
+        var dg = Int((w[unsafe_offset=base + i] >> sh) & UInt32(RBINS - 1))
+        w[unsafe_offset=hb + dg] = w[unsafe_offset=hb + dg] + UInt32(1)
 
 
 def radix_hsum_rp_kernel(w: RUP, M: Int32, H: Int32, TOT: Int32, ch_n: Int32, ps: Int32, total: Int32):
@@ -354,15 +354,15 @@ def radix_hsum_rp_kernel(w: RUP, M: Int32, H: Int32, TOT: Int32, ch_n: Int32, ps
     var chn = Int(ch_n)
     var c = t // RBINS
     var b = t - c * RBINS
-    if not _rp_digit(w[Int(M) + c], Int(ps) * RBITS):
+    if not _rp_digit(w[unsafe_offset=Int(M) + c], Int(ps) * RBITS):
         return
     var run = UInt32(0)
     for ch in range(chn):
         var at = Int(H) + (c * chn + ch) * RBINS + b
-        var v = w[at]
-        w[at] = run
+        var v = w[unsafe_offset=at]
+        w[unsafe_offset=at] = run
         run = run + v
-    w[Int(TOT) + t] = run
+    w[unsafe_offset=Int(TOT) + t] = run
 
 
 def radix_hstart_rp_kernel(w: RUP, M: Int32, TOT: Int32, START: Int32, ps: Int32, total: Int32):
@@ -370,12 +370,12 @@ def radix_hstart_rp_kernel(w: RUP, M: Int32, TOT: Int32, START: Int32, ps: Int32
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(total):
         return
-    if not _rp_digit(w[Int(M) + t], Int(ps) * RBITS):
+    if not _rp_digit(w[unsafe_offset=Int(M) + t], Int(ps) * RBITS):
         return
     var acc = UInt32(0)
     for b in range(RBINS):
-        var v = w[Int(TOT) + t * RBINS + b]
-        w[Int(START) + t * RBINS + b] = acc
+        var v = w[unsafe_offset=Int(TOT) + t * RBINS + b]
+        w[unsafe_offset=Int(START) + t * RBINS + b] = acc
         acc = acc + v
 
 
@@ -390,7 +390,7 @@ def radix_scatter_rp_kernel(w: RUP, a_at: Int32, b_at: Int32, M: Int32, H: Int32
     var chn = Int(ch_n)
     var c = t // chn
     var ch = t - c * chn
-    var mask = w[Int(M) + c]
+    var mask = w[unsafe_offset=Int(M) + c]
     var shift = Int(ps) * RBITS
     if not _rp_digit(mask, shift):
         return
@@ -402,7 +402,7 @@ def radix_scatter_rp_kernel(w: RUP, a_at: Int32, b_at: Int32, M: Int32, H: Int32
     var hb = Int(H) + t * RBINS
     var sb = Int(START) + c * RBINS
     for b in range(RBINS):
-        w[hb + b] = w[hb + b] + w[sb + b]
+        w[unsafe_offset=hb + b] = w[unsafe_offset=hb + b] + w[unsafe_offset=sb + b]
     var cs = (nn + chn - 1) // chn
     var lo = min(ch * cs, nn)
     var hi = min(lo + cs, nn)
@@ -410,11 +410,11 @@ def radix_scatter_rp_kernel(w: RUP, a_at: Int32, b_at: Int32, M: Int32, H: Int32
     var out = dst + c * nn
     var sh = UInt32(shift)
     for i in range(lo, hi):
-        var v = w[base + i]
+        var v = w[unsafe_offset=base + i]
         var dg = Int((v >> sh) & UInt32(RBINS - 1))
-        var k = w[hb + dg]
-        w[out + Int(k)] = v
-        w[hb + dg] = k + UInt32(1)
+        var k = w[unsafe_offset=hb + dg]
+        w[unsafe_offset=out + Int(k)] = v
+        w[unsafe_offset=hb + dg] = k + UInt32(1)
 
 
 def radix_store_rp_kernel(f: FP, w: RUP, a_at: Int32, b_at: Int32, M: Int32, S: Int32, n: Int32, total: Int32):
@@ -426,10 +426,10 @@ def radix_store_rp_kernel(f: FP, w: RUP, a_at: Int32, b_at: Int32, M: Int32, S: 
     var c = t // nn
     var i = t - c * nn
     var src = Int(a_at)
-    if _rp_parity(w[Int(M) + c], RPASSES) == 1:
+    if _rp_parity(w[unsafe_offset=Int(M) + c], RPASSES) == 1:
         src = Int(b_at)
-    var fu = f.bitcast[UInt32]()
-    fu[Int(S) + t] = radix_word(w[src + c * nn + i])
+    var fu = f.unsafe_bitcast[UInt32]()
+    fu[unsafe_offset=Int(S) + t] = radix_word(w[unsafe_offset=src + c * nn + i])
 
 
 def radix_sort_cols_device(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32],

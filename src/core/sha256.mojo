@@ -13,7 +13,7 @@ cpu-route: integrity digests over host bytes (checkpoint files, transport
 payloads, saved generation state), outside any GPU fit, transform or predict.
 """
 
-comptime _BP = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _BP = Pointer[UInt8, MutUntrackedOrigin]
 
 
 def _sha256_k() -> List[UInt32]:
@@ -48,10 +48,10 @@ def _sha256_block(mut h: List[UInt32], k: List[UInt32], mut w: List[UInt32], src
     for t in range(16):  # the block's message words
         var o = off + 4 * t
         w[t] = (
-            (src[o].cast[DType.uint32]() << 24)
-            | (src[o + 1].cast[DType.uint32]() << 16)
-            | (src[o + 2].cast[DType.uint32]() << 8)
-            | src[o + 3].cast[DType.uint32]()
+            (src[unsafe_offset=o].cast[DType.uint32]() << 24)
+            | (src[unsafe_offset=o + 1].cast[DType.uint32]() << 16)
+            | (src[unsafe_offset=o + 2].cast[DType.uint32]() << 8)
+            | src[unsafe_offset=o + 3].cast[DType.uint32]()
         )
     for t in range(16, 64):  # the message schedule
         var s0 = _rotr(w[t - 15], 7) ^ _rotr(w[t - 15], 18) ^ (w[t - 15] >> 3)
@@ -124,7 +124,7 @@ struct Sha256(Movable):
         var i = 0
         if len(self.pending) > 0:
             while i < n and len(self.pending) < 64:  # cpu-route: fill the held partial block
-                self.pending.append(src[i])
+                self.pending.append(src[unsafe_offset=i])
                 i += 1
             if len(self.pending) == 64:
                 var held = self.pending.copy()
@@ -135,7 +135,7 @@ struct Sha256(Movable):
             _sha256_block(h, k, w, src, i)
             i += 64
         while i < n:  # cpu-route: the new partial block, fewer than 64 bytes
-            self.pending.append(src[i])
+            self.pending.append(src[unsafe_offset=i])
             i += 1
         self.h = h^
 

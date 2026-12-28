@@ -57,8 +57,8 @@ def text_column_offset[wide: Bool](offsets: Int, k: Int) -> Int:
     compile-time parameter (lane w663a: the reader inside every loop over a column's values; was a run-time test of the
     width on every read)."""
     comptime if wide:
-        return Int(_TC_I64P(unsafe_from_address=offsets)[k])
-    return Int(_TC_I32P(unsafe_from_address=offsets)[k])
+        return Int(_TC_I64P(unsafe_from_address=offsets)[unsafe_offset=k])
+    return Int(_TC_I32P(unsafe_from_address=offsets)[unsafe_offset=k])
 
 
 @always_inline
@@ -80,7 +80,7 @@ def _tc_check_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, 
         return
     for k in range(lo, hi):  # this task's values: one compare a value
         if text_column_offset[wide](offsets, k + 1) < text_column_offset[wide](offsets, k):
-            mp[2 * task] = k
+            mp[unsafe_offset=2 * task] = k
             return
     var start = text_column_offset[wide](offsets, lo)
     var stop = text_column_offset[wide](offsets, hi)
@@ -91,17 +91,17 @@ def _tc_check_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, 
         return
     for k in range(lo, hi):  # this task's values: one compare a value (a value starting inside a character)
         var at = text_column_offset[wide](offsets, k)
-        if at < end and (Int(src[at]) & 0xC0) == 0x80:
-            mp[2 * task + 1] = k
+        if at < end and (Int(src[unsafe_offset=at]) & 0xC0) == 0x80:
+            mp[unsafe_offset=2 * task + 1] = k
             return
     var bad = text_utf8_first_invalid(bytes + start, stop - start)  # one call per task, never per value
     if bad >= 0:
         var position = start + bad
         for k in range(lo, hi):  # the refused path only: the value holding the byte
             if text_column_offset[wide](offsets, k + 1) > position:
-                mp[2 * task + 1] = k
+                mp[unsafe_offset=2 * task + 1] = k
                 return
-        mp[2 * task + 1] = hi - 1
+        mp[unsafe_offset=2 * task + 1] = hi - 1
 
 
 @always_inline
@@ -113,14 +113,14 @@ def _tc_make_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, f
         var at = text_column_offset[wide](offsets, k)
         var length = text_column_offset[wide](offsets, k + 1) - at
         for b in range(length):  # this value's bytes: one compare a byte (the TEXTS decode's NUL scan, `_c_bytes`)
-            if src[at + b] == 0:
-                if mp[task] < 0:  # (reached only at a NUL)
-                    mp[task] = k
+            if src[unsafe_offset=at + b] == 0:
+                if mp[unsafe_offset=task] < 0:  # (reached only at a NUL)
+                    mp[unsafe_offset=task] = k
                 break
-        ip[k] = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + at, length=length)))
+        ip[unsafe_offset=k] = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(at), length=length)))
         if length > 0:
             # value k's place in the joined bytes: the bytes before it, then one separator per value before it
-            unsafe_memcpy(dest=jp + (at - first + k), src=src + at, count=length)
+            unsafe_memcpy(dest=jp.unsafe_offset(at - first + k), src=src.unsafe_offset(at), count=length)
 
 
 def text_column_admit(bytes: Int, offsets: Int, width: Int, count: Int, what: String) raises:
@@ -265,9 +265,9 @@ def text_column_pack(items: List[String], mut bytes: List[UInt8], mut offsets: L
 
     def copy(task: Int) {imm chunk, imm count, imm bp, imm op, imm sp}:
         for k in range(task * chunk, min((task + 1) * chunk, count)):  # this task's items
-            var length = Int(op[k + 1]) - Int(op[k])
+            var length = Int(op[unsafe_offset=k + 1]) - Int(op[unsafe_offset=k])
             if length > 0:
-                unsafe_memcpy(dest=bp + Int(op[k]), src=_TC_U8P(unsafe_from_address=sp[k]), count=length)
+                unsafe_memcpy(dest=bp.unsafe_offset(Int(op[unsafe_offset=k])), src=_TC_U8P(unsafe_from_address=sp[unsafe_offset=k]), count=length)
 
     host_parallelize(copy, tasks)
     _ = len(sources)  # read through `sp` above
@@ -292,10 +292,10 @@ def text_column_lengths(lengths: Int, count: Int, mut offsets: List[Int64], what
     var dst = _TC_I64P(unsafe_from_address=Int(offsets.unsafe_ptr()))
     var total = 0
     for k in range(count):  # the running sum (serial by nature: see above)
-        var length = Int(src[k])
+        var length = Int(src[unsafe_offset=k])
         if length < 0 or length > Int.MAX - total:
             raise Error("ValueError: " + what + " is a text column whose value " + String(k) + " has the length "
                 + String(length))
         total += length
-        dst[k + 1] = Int64(total)
+        dst[unsafe_offset=k + 1] = Int64(total)
     _ = len(offsets)

@@ -3,9 +3,9 @@
 @@ -1168,7 +1168,7 @@
          var at = cnt[r]
          cnt[r] += 1
-         order_out[at] = Int32(e)
--        csr_out[n + 1 + at] = cols[e]
-+        csr_out[n + 1 + at] = cols[by_col[nnz - 1 - i]]  # SABOTAGE (coverage-precise-x_cnn-csr_build_host): each CSR column taken from another edge (the column array permuted)
-         csr_out[n + 1 + nnz + at] = rows[e]
+         order_out[unsafe_offset=at] = Int32(e)
+-        csr_out[unsafe_offset=n + 1 + at] = cols[unsafe_offset=e]
++        csr_out[unsafe_offset=n + 1 + at] = cols[unsafe_offset=by_col[nnz - 1 - i]]  # SABOTAGE (coverage-precise-x_cnn-csr_build_host): each CSR column taken from another edge (the column array permuted)
+         csr_out[unsafe_offset=n + 1 + nnz + at] = rows[unsafe_offset=e]
  
  

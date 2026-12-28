@@ -66,35 +66,35 @@ def schoenfeld_group_body(g: Int, groups: IP32, gcount: IP32, rows: WP64, erows:
     """Tie group g's standardized expected covariates a_g (module note) into abar[g * p ..]; zeros for a group with
     no event. `rows` the step's scanned work rows (risk words 0 .. m-1, event words m .. 2m-1), `erows` the scanned
     E-order risk words (m a row), `bq` each group's late-entrant bound (-1: none)."""
-    var count = Int(gcount[g])
+    var count = Int(gcount[unsafe_offset=g])
     for k in range(p):  # the group's words
-        abar[g * p + k] = W_ZERO
+        abar[unsafe_offset=g * p + k] = W_ZERO
     if count == 0:
         return
-    var last = Int(groups[g + 1]) - 1
-    var row = rows + last * width
-    var b = Int(bq[g]) if has_entry else -1
+    var last = Int(groups[unsafe_offset=g + 1]) - 1
+    var row = rows.unsafe_offset(last * width)
+    var b = Int(bq[unsafe_offset=g]) if has_entry else -1
     var terms = count if ties == COX_EFRON else 1
     for l_term in range(terms):  # Efron's terms (one for Breslow), ascending
         var phi = wdiv(wint(l_term), wint(terms)) if ties == COX_EFRON else W_ZERO
-        var r0 = row[0]
+        var r0 = row[unsafe_offset=0]
         if b >= 0:
-            r0 = wsub(r0, erows[b * m])
-        var d0 = wsub(r0, wmul(phi, row[m]))
+            r0 = wsub(r0, erows[unsafe_offset=b * m])
+        var d0 = wsub(r0, wmul(phi, row[unsafe_offset=m]))
         for k in range(p):  # covariates
-            var r1 = row[1 + k]
+            var r1 = row[unsafe_offset=1 + k]
             if b >= 0:
-                r1 = wsub(r1, erows[b * m + 1 + k])
-            var d1 = wsub(r1, wmul(phi, row[m + 1 + k]))
-            abar[g * p + k] = wadd(abar[g * p + k], wdiv(d1, d0))
+                r1 = wsub(r1, erows[unsafe_offset=b * m + 1 + k])
+            var d1 = wsub(r1, wmul(phi, row[unsafe_offset=m + 1 + k]))
+            abar[unsafe_offset=g * p + k] = wadd(abar[unsafe_offset=g * p + k], wdiv(d1, d0))
     for k in range(p):  # the average over the terms
-        abar[g * p + k] = wdiv(abar[g * p + k], wint(terms))
+        abar[unsafe_offset=g * p + k] = wdiv(abar[unsafe_offset=g * p + k], wint(terms))
 
 
 @always_inline
 def schoenfeld_flag_body(r: Int, n: Int, es: WP64, flags: BP8):
     """Position r of the reversed sorted order (time ascending): 1 when its row is an event."""
-    flags[r] = Int8(1) if not weq(es[n - 1 - r], W_ZERO) else Int8(0)
+    flags[unsafe_offset=r] = Int8(1) if not weq(es[unsafe_offset=n - 1 - r], W_ZERO) else Int8(0)
 
 
 @always_inline
@@ -103,28 +103,28 @@ def schoenfeld_resid_body(q: Int, n: Int, p: Int, picked: IP32, order: IP32, gro
                           times_dst: WP64, resid_dst: WP64, scaled_dst: WP64):
     """Event q (time ascending): its caller row, its time, its residual x_std - a_g back in the covariates' units,
     and its scaled residual n_events (V r) + params, the product ascending (module note)."""
-    var r = n - 1 - Int(picked[q])  # its sorted position
-    var g = Int(group_of[r])
-    rows_dst[q] = wint(Int(order[r]))
-    times_dst[q] = ts[r]
+    var r = n - 1 - Int(picked[unsafe_offset=q])  # its sorted position
+    var g = Int(group_of[unsafe_offset=r])
+    rows_dst[unsafe_offset=q] = wint(Int(order[unsafe_offset=r]))
+    times_dst[unsafe_offset=q] = ts[unsafe_offset=r]
     for j in range(p):  # covariates: x_std - a, back to the covariates' units
-        resid_dst[q * p + j] = wmul(std[j], wsub(xs[r * p + j], abar[g * p + j]))
+        resid_dst[unsafe_offset=q * p + j] = wmul(std[unsafe_offset=j], wsub(xs[unsafe_offset=r * p + j], abar[unsafe_offset=g * p + j]))
     for j in range(p):  # the scaled residual, the product ascending
         var s = W_ZERO
         for l in range(p):
-            s = wadd(s, wmul(variance[j * p + l], resid_dst[q * p + l]))
-        scaled_dst[q * p + j] = wadd(wmul(n_events, s), params[j])
+            s = wadd(s, wmul(variance[unsafe_offset=j * p + l], resid_dst[unsafe_offset=q * p + l]))
+        scaled_dst[unsafe_offset=q * p + j] = wadd(wmul(n_events, s), params[unsafe_offset=j])
 
 
 @always_inline
 def ph_log_body(q: Int, times: WP64, g: WP64, bad: IP32):
     """The 'log' transform of event q's time; a time that is not positive sets the refusal flag."""
-    var t = times[q]
+    var t = times[unsafe_offset=q]
     if wlt(W_ZERO, t):
-        g[q] = wlog(t)
+        g[unsafe_offset=q] = wlog(t)
     else:
-        g[q] = W_ZERO
-        bad[0] = Int32(1)
+        g[unsafe_offset=q] = W_ZERO
+        bad[unsafe_offset=0] = Int32(1)
 
 
 @always_inline
@@ -142,44 +142,44 @@ def km_at_risk_body(u: Int, uniq: WP64, start: WP64, has_start: Bool, stop: WP64
                     d: WP64, y: WP64):
     """Distinct event time u's weighted events d_u and weighted rows at risk Y_u (start < u <= stop), the rows
     ascending (a fixed fold)."""
-    var t = uniq[u]
+    var t = uniq[unsafe_offset=u]
     var dsum = W_ZERO
     var ysum = W_ZERO
     for i in range(n):  # the rows, ascending (a fixed fold)
-        var entered = (not has_start) or wlt(start[i], t)
-        if entered and wle(t, stop[i]):
-            ysum = wadd(ysum, weight[i])
-            if weq(stop[i], t) and not weq(event[i], W_ZERO):
-                dsum = wadd(dsum, weight[i])
-    d[u] = dsum
-    y[u] = ysum
+        var entered = (not has_start) or wlt(start[unsafe_offset=i], t)
+        if entered and wle(t, stop[unsafe_offset=i]):
+            ysum = wadd(ysum, weight[unsafe_offset=i])
+            if weq(stop[unsafe_offset=i], t) and not weq(event[unsafe_offset=i], W_ZERO):
+                dsum = wadd(dsum, weight[unsafe_offset=i])
+    d[unsafe_offset=u] = dsum
+    y[unsafe_offset=u] = ysum
 
 
 @always_inline
 def km_factor_body(u: Int, d: WP64, y: WP64, f: WP64):
     """The Kaplan-Meier factor of distinct time u: 1 - d_u / Y_u, or 1 with no row at risk."""
-    f[u] = wsub(W_ONE, wdiv(d[u], y[u])) if wlt(W_ZERO, y[u]) else W_ONE
+    f[unsafe_offset=u] = wsub(W_ONE, wdiv(d[unsafe_offset=u], y[unsafe_offset=u])) if wlt(W_ZERO, y[unsafe_offset=u]) else W_ONE
 
 
 @always_inline
 def ph_terms_body(q: Int, g: WP64, gsum: UInt64, e_count: Int, scaled: WP64, p: Int, terms: WP64):
     """Event q's terms of the test's sums (p + 1 words a row): (g - gbar)^2, then (g - gbar) s_qj per covariate."""
     var gbar = wdiv(gsum, wint(e_count))
-    var dg = wsub(g[q], gbar)
+    var dg = wsub(g[unsafe_offset=q], gbar)
     var w = p + 1
-    terms[q * w] = wmul(dg, dg)
+    terms[unsafe_offset=q * w] = wmul(dg, dg)
     for j in range(p):  # covariates
-        terms[q * w + 1 + j] = wmul(dg, scaled[q * p + j])
+        terms[unsafe_offset=q * w + 1 + j] = wmul(dg, scaled[unsafe_offset=q * p + j])
 
 
 def ph_finish(sums: F64P, se: F64P, e_count: Int, p: Int) -> List[Float64]:
     """The statistic and p-value of every covariate from the test's p + 1 sums [sum (g - gbar)^2, numerators...]:
     2p words [T_0, p_0, T_1, p_1, ...] (a p-sized finish, one word pair per covariate)."""
-    var ss = sums[0]
+    var ss = sums[unsafe_offset=0]
     var out = List[Float64](length=max(2 * p, 1), fill=0.0)
     for j in range(p):  # small-loop(p: covariates)
-        var num = sums[1 + j]
-        var t_stat = mul(num, num) / mul(mul(Float64(e_count), mul(se[j], se[j])), ss)
+        var num = sums[unsafe_offset=1 + j]
+        var t_stat = mul(num, num) / mul(mul(Float64(e_count), mul(se[unsafe_offset=j], se[unsafe_offset=j])), ss)
         out[2 * j] = t_stat
         out[2 * j + 1] = chi2_sf(t_stat, 1)
     return out^
@@ -192,8 +192,8 @@ def tv_path_body(s: Int, bounds: IP32, start: WP64, stop: WP64, x: WP64, strata:
     """Subject s's cumulative hazard and survival along its path (module note) at the `nt` evaluation times
     (ascending), into row s of the subjects x times outputs. `bounds[s] .. bounds[s+1]` its rows (contiguous,
     ascending starts); `base_h` the baseline CUMULATIVE hazard (nb x k)."""
-    var r0 = Int(bounds[s])
-    var r1 = Int(bounds[s + 1])
+    var r0 = Int(bounds[unsafe_offset=s])
+    var r1 = Int(bounds[unsafe_offset=s + 1])
     var h = W_ZERO
     var u = 0
     var r = r0
@@ -203,25 +203,25 @@ def tv_path_body(s: Int, bounds: IP32, start: WP64, stop: WP64, x: WP64, strata:
     var risk_row = -1
     var risk = W_ZERO
     for c in range(nt):  # the evaluation times, ascending
-        var tc = times[c]
-        while u < nb and wle(base_t[u], tc):  # the baseline event times up to this evaluation time
-            var tu = base_t[u]
-            while r < r1 and wlt(stop[r], tu):  # the path's rows ending before tu
+        var tc = times[unsafe_offset=c]
+        while u < nb and wle(base_t[unsafe_offset=u], tc):  # the baseline event times up to this evaluation time
+            var tu = base_t[unsafe_offset=u]
+            while r < r1 and wlt(stop[unsafe_offset=r], tu):  # the path's rows ending before tu
                 r += 1
-            if r < r1 and wlt(start[r], tu):
-                var st = Int(strata[r]) if has_strata else 0
-                var prev = base_h[(u - 1) * k + st] if u > 0 else W_ZERO
-                var dh = wsub(base_h[u * k + st], prev)
+            if r < r1 and wlt(start[unsafe_offset=r], tu):
+                var st = Int(strata[unsafe_offset=r]) if has_strata else 0
+                var prev = base_h[unsafe_offset=(u - 1) * k + st] if u > 0 else W_ZERO
+                var dh = wsub(base_h[unsafe_offset=u * k + st], prev)
                 if r != risk_row:
                     var eta = W_ZERO
                     for j in range(p):  # covariates, ascending (the fit's predict fold)
-                        eta = wadd(eta, wmul(wsub(x[r * p + j], mean[j]), params[j]))
+                        eta = wadd(eta, wmul(wsub(x[unsafe_offset=r * p + j], mean[unsafe_offset=j]), params[unsafe_offset=j]))
                     risk = wexp(eta)
                     risk_row = r
                 h = wadd(h, wmul(dh, risk))
             u += 1
-        cum_dst[s * nt + c] = h
-        surv_dst[s * nt + c] = wexp(wneg(h))
+        cum_dst[unsafe_offset=s * nt + c] = h
+        surv_dst[unsafe_offset=s * nt + c] = wexp(wneg(h))
 
 
 # ================================================================ Schoenfeld residuals and the PH test (host)
@@ -365,9 +365,9 @@ def _average_ranks(values: List[Float64]) -> List[Float64]:
 
     def place(unit: Int) {imm segs, imm chunk, imm idp, imm stp, imm rkp}:
         for s in range(unit * chunk, min((unit + 1) * chunk, segs)):  # this task's distinct values
-            var avg = ph_rank_word(stp[s], stp[s + 1])  # the device column's word (same IEEE operations)
-            for q in range(stp[s], stp[s + 1]):  # the tied positions
-                rkp[idp[q]] = avg
+            var avg = ph_rank_word(stp[unsafe_offset=s], stp[unsafe_offset=s + 1])  # the device column's word (same IEEE operations)
+            for q in range(stp[unsafe_offset=s], stp[unsafe_offset=s + 1]):  # the tied positions
+                rkp[unsafe_offset=idp[unsafe_offset=q]] = avg
 
     if segs > 0:
         host_parallelize(place, units)
@@ -414,7 +414,7 @@ def _km_transform(start: F64P, has_start: Bool, stop: F64P, event: F64P, weight:
     def at_risk(unit: Int) {imm nu, imm chunk, imm tw, imm idp, imm stp, imm uw, imm dw_, imm yw, imm fw, imm sw,
                             imm has_start, imm ow, imm evw, imm ww, imm n}:
         for u in range(unit * chunk, min((unit + 1) * chunk, nu)):  # this task's distinct event times
-            uw[u] = tw[idp[stp[u]]]
+            uw[unsafe_offset=u] = tw[unsafe_offset=idp[unsafe_offset=stp[unsafe_offset=u]]]
             km_at_risk_body(u, uw, sw, has_start, ow, evw, ww, n, dw_, yw)
             km_factor_body(u, dw_, yw, fw)
 
@@ -432,9 +432,9 @@ def _km_transform(start: F64P, has_start: Bool, stop: F64P, event: F64P, weight:
 
     def place(unit: Int) {imm nu, imm o_chunk, imm idp, imm stp, imm fw, imm outw}:
         for u in range(unit * o_chunk, min((unit + 1) * o_chunk, nu)):  # this task's distinct times
-            var v = wsub(W_ONE, fw[u])
-            for q in range(stp[u], stp[u + 1]):  # the time's sorted positions: each event row of that time
-                outw[idp[q]] = v
+            var v = wsub(W_ONE, fw[unsafe_offset=u])
+            for q in range(stp[unsafe_offset=u], stp[unsafe_offset=u + 1]):  # the time's sorted positions: each event row of that time
+                outw[unsafe_offset=idp[unsafe_offset=q]] = v
 
     if nu > 0:
         host_parallelize(place, o_units)
@@ -485,7 +485,7 @@ def cox_ph_test_host(sch: Schoenfeld, p: Int, se: List[Float64], transform: Int,
     var gsum = List[Float64](length=1, fill=0.0)
     fixed_column_sums(F64P(unsafe_from_address=Int(g.unsafe_ptr())), e_count, 1,
                       F64P(unsafe_from_address=Int(gsum.unsafe_ptr())))
-    var gs = wp(Int(gsum.unsafe_ptr()))[0]
+    var gs = wp(Int(gsum.unsafe_ptr()))[unsafe_offset=0]
     _ = len(gsum)
     var terms = List[Float64](length=e_count * (p + 1), fill=0.0)
     var trw = wp(Int(terms.unsafe_ptr()))
@@ -524,10 +524,10 @@ def tv_path_bounds(ids: F64P, start: F64P, n: Int) raises -> List[Int32]:
 
     def mark(unit: Int) {imm n, imm chunk, imm fl, imm bd, imm ids, imm start}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if i == 0 or ids[i] != ids[i - 1]:
-                fl[i] = Int8(1)
-            elif start[i] < start[i - 1]:
-                bd[0] = Int8(1)
+            if i == 0 or ids[unsafe_offset=i] != ids[unsafe_offset=i - 1]:
+                fl[unsafe_offset=i] = Int8(1)
+            elif start[unsafe_offset=i] < start[unsafe_offset=i - 1]:
+                bd[unsafe_offset=0] = Int8(1)
 
     if n > 0:
         host_parallelize(mark, units)

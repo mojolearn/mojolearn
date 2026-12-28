@@ -89,22 +89,22 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     var n = _point(call, 0, "xk")
     if _point(call, 1, "pk") != n:
         raise call.refuse("pk must have the length of xk")
-    var c1 = call.f[0]
-    var c2 = call.f[1]
+    var c1 = call.f[unsafe_offset=0]
+    var c2 = call.f[unsafe_offset=1]
     if not (0.0 < c1 and c1 < c2 and c2 < 1.0):
         raise Error("ValueError: 'c1' and 'c2' do not satisfy '0 < c1 < c2 < 1'.")
-    if not (call.f[2] >= 0.0):
-        raise call.refuse("amax must be positive, got " + String(call.f[2]))
-    var maxiter = call.q[S_OWN + 2]
+    if not (call.f[unsafe_offset=2] >= 0.0):
+        raise call.refuse("amax must be positive, got " + String(call.f[unsafe_offset=2]))
+    var maxiter = call.q[unsafe_offset=S_OWN + 2]
     if maxiter < 1 or maxiter > 100:
         raise call.refuse("maxiter must be in [1, 100], got " + String(maxiter))
     var plan = call.objective(S_FUN, "f", n)
     var a = List[Float32](length=LF_LEN, fill=Float32(0))
     a[LF_C1] = Float32(c1)
     a[LF_C2] = Float32(c2)
-    a[LF_AMAX] = Float32(call.f[2])
-    a[LF_VALUE] = Float32(call.f[3])
-    a[LF_OLDER] = Float32(call.f[4])
+    a[LF_AMAX] = Float32(call.f[unsafe_offset=2])
+    a[LF_VALUE] = Float32(call.f[unsafe_offset=3])
+    a[LF_OLDER] = Float32(call.f[unsafe_offset=4])
     var q = List[Int32](length=LQ_LEN, fill=Int32(0))
     var parts = LentParts()  # (lane w922: the arrays that lie on the device)
     q[LQ_X] = Int32(call.put(0, a, parts))
@@ -117,8 +117,8 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     q[LQ_PLAN] = Int32(block_put(a, plan))
     q[LQ_N] = Int32(n)
     q[LQ_SLOTS] = Int32(plan_slots(plan))
-    q[LQ_VALUE] = Int32(call.q[S_OWN])
-    q[LQ_OLDER] = Int32(call.q[S_OWN + 1])
+    q[LQ_VALUE] = Int32(call.q[unsafe_offset=S_OWN])
+    q[LQ_OLDER] = Int32(call.q[unsafe_offset=S_OWN + 1])
     q[LQ_BRACKETS] = Int32(maxiter)
     var r = SearchRun[DEVICE](a^, q^, LI_LEN + n, line_scratch(n, plan_slots(plan)), 1, 40 * len(plan))
     r.lend(parts)
@@ -216,7 +216,7 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     var n = _point(call, 0, "x0")
     var plan = call.objective(S_FUN, "func", n)
     var slope = plan.copy()
-    if call.q[S_FUN2] != 0:
+    if call.q[unsafe_offset=S_FUN2] != 0:
         slope = call.program(S_FUN2, "grad")
         call.variables(slope, "grad", n)
         if plan_values(slope) != n:
@@ -232,14 +232,14 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     q[EQ_PLAN] = Int32(block_put(a, slope))
     q[EQ_SLOTS] = Int32(plan_slots(slope))
     # slope_unit reads 1 as "differentiate it": a program of the gradient says how many values it answers, 0 for one
-    q[EQ_COUNT] = Int32(1 if call.q[S_FUN2] == 0 else (n if n > 1 else 0))
+    q[EQ_COUNT] = Int32(1 if call.q[unsafe_offset=S_FUN2] == 0 else (n if n > 1 else 0))
     var r = SearchRun[DEVICE](a^, q^, n, 2 * plan_slots(slope), 1, 2 * len(slope))
     r.lend(parts)
     r.run[SU_SLOPE](1)
     var g = r.words(0, n)
     var steps = _steps(call, 1, n)
     var total = Float32(0)
-    if call.q[S_OWN] == 0:
+    if call.q[unsafe_offset=S_OWN] == 0:
         var d = _differences[DEVICE](call, n, steps, List[Float32](), plan).words(1, n)
         for j in range(n):  # PACK: the norm of the difference, ascending
             var e = _nd_sub(g[j], d[j])
@@ -357,9 +357,9 @@ def _by_columns(A: List[Float32], m: Int, n: Int, mut dst: List[Float32], at: In
 
     def task(u: Int) {imm A, imm dst_at, imm m, imm n, imm at, imm chunk}:
         for k in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's columns, its own words of dst
-            var col = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at) + at + k * m
+            var col = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at).unsafe_offset(at).unsafe_offset(k * m)
             for i in range(m):  # admission: one column
-                col[i] = A[i * n + k]
+                col[unsafe_offset=i] = A[i * n + k]
 
     host_parallelize(task, tasks)
     _ = len(dst)
@@ -369,8 +369,8 @@ def _finite_array[DEVICE: Bool](call: SearchCall, k: Int, count: Int) raises -> 
     """Whether array k's `count` words are finite: the host's scan, or one launch over words that lie on the device."""
     comptime if DEVICE:
         if call.lent(k):
-            return (lent_marks(_opt_ctx(), call.a[k], count) & (LENT_NAN | LENT_INFINITE)) == 0
-    return host_all_finite_f32(f5_singles(call.a[k]), count)
+            return (lent_marks(_opt_ctx(), call.a[unsafe_offset=k], count) & (LENT_NAN | LENT_INFINITE)) == 0
+    return host_all_finite_f32(f5_singles(call.a[unsafe_offset=k]), count)
 
 
 def by_columns_kernel(src: PF, dst: PF, m: Int64, n: Int64, words: Int64):
@@ -378,7 +378,7 @@ def by_columns_kernel(src: PF, dst: PF, m: Int64, n: Int64, words: Int64):
     var t = _gid()
     if t < Int(words):
         var k = t // Int(m)
-        dst[t] = src[(t - k * Int(m)) * Int(n) + k]
+        dst[unsafe_offset=t] = src[unsafe_offset=(t - k * Int(m)) * Int(n) + k]
 
 
 def _linear_lend[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, first: Int, m: Int, n: Int,
@@ -388,13 +388,13 @@ def _linear_lend[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, first
     comptime if DEVICE:
         if call.lent(0):
             var words = m * n
-            var source = device_view[DType.float32](r.ctx[0], call.a[0], words)
-            r.ctx[0].enqueue_function[by_columns_kernel](source.unsafe_ptr(), r.a.at() + first, Int64(m), Int64(n),
+            var source = device_view[DType.float32](r.ctx[0], call.a[unsafe_offset=0], words)
+            r.ctx[0].enqueue_function[by_columns_kernel](source.unsafe_ptr(), r.a.at().unsafe_offset(first), Int64(m), Int64(n),
                                                          Int64(words), grid_dim=(_grid(words), 1, 1),
                                                          block_dim=(OPT_TPB, 1, 1))
             _ = source^  # a view: the caller's words outlive the call
             if call.lent(1):
-                r.a.lend(first + words, call.a[1], m)
+                r.a.lend(first + words, call.a[unsafe_offset=1], m)
             else:
                 r.a.put(first + words, call.array(1))
             r.a.put(first + words + m, limits)
@@ -440,7 +440,7 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
         raise Error("ValueError: `A` must have at most 2 dimensions.")
     var n = sa[len(sa) - 1] if len(sa) > 0 else 1
     var m = sa[0] if len(sa) == 2 else 1
-    var maxiter = call.q[S_OWN]
+    var maxiter = call.q[unsafe_offset=S_OWN]
     if maxiter == 0 or maxiter < -1:
         raise Error("ValueError: `max_iter` must be None or positive integer.")
     if len(call.shape(1)) > 1:
@@ -457,16 +457,16 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     for j in range(n):  # admission: the bounds, in order
         if not (limits[j] < limits[n + j]):
             raise Error("ValueError: Each lower bound must be strictly less than each upper bound.")
-    var tol = call.f[0]
+    var tol = call.f[unsafe_offset=0]
     if not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))
-    var trf = call.q[S_METHOD] == 0
-    var lsmr = call.q[S_OWN + 1] == 1
+    var trf = call.q[unsafe_offset=S_METHOD] == 0
+    var lsmr = call.q[unsafe_offset=S_OWN + 1] == 1
     if lsmr and not trf:
         raise Error("ValueError: method='bvls' can't be used with lsq_solver='lsmr'")
-    var lsmr_kind = call.q[S_OWN + 2]
-    var lsmr_maxiter = call.q[S_OWN + 3]
-    if lsmr_kind == 2 and not (call.f[1] > 0.0):
+    var lsmr_kind = call.q[unsafe_offset=S_OWN + 2]
+    var lsmr_maxiter = call.q[unsafe_offset=S_OWN + 3]
+    if lsmr_kind == 2 and not (call.f[unsafe_offset=1] > 0.0):
         raise Error("ValueError: `lsmr_tol` must be None, 'auto', or positive float.")
     if lsmr_maxiter == 0 or lsmr_maxiter < -1:
         raise Error("ValueError: `lsmr_maxiter` must be None or positive integer.")
@@ -474,7 +474,7 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("max_iter and lsmr_maxiter must be at most 16777216")
     var a = List[Float32](length=1, fill=Float32(tol))
     if trf:
-        a.append(Float32(call.f[1] if lsmr_kind == 2 else 0.01 * tol))
+        a.append(Float32(call.f[unsafe_offset=1] if lsmr_kind == 2 else 0.01 * tol))
     # lane w922: an A on the device is written by columns there (`_linear_lend`), and what follows it goes up behind it; a b
     # there is copied there
     var first = len(a)
@@ -523,7 +523,7 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     for j in range(n):  # PACK: the variables
         x.append(s[j])
         free.append(s[n + j])
-        held[j] = Int32(Int(s[2 * n + m + j]))
+        held[unsafe_offset=j] = Int32(Int(s[2 * n + m + j]))
     var residual = List[Float32](capacity=m)
     for i in range(m):  # PACK: the rows
         residual.append(s[2 * n + i])
@@ -616,10 +616,10 @@ def _in_order(M: List[Float32], order: List[Int], n: Int, mut dst: List[Float32]
 
     def task(u: Int) {imm M, imm order, imm dst_at, imm n, imm at, imm chunk}:
         for i in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's rows, its own words of dst
-            var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at) + at + i * n
+            var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at).unsafe_offset(at).unsafe_offset(i * n)
             var src = order[i] * n
             for j in range(n):  # admission: one row
-                row[j] = M[src + order[j]]
+                row[unsafe_offset=j] = M[src + order[j]]
 
     host_parallelize(task, tasks)
     _ = len(dst)
@@ -631,7 +631,7 @@ def in_order_kernel(src: PF, order: PI, dst: PF, n_in: Int64, words: Int64):
     if t < Int(words):
         var n = Int(n_in)
         var i = t // n
-        dst[t] = src[Int(order[i]) * n + Int(order[t - i * n])]
+        dst[unsafe_offset=t] = src[unsafe_offset=Int(order[unsafe_offset=i]) * n + Int(order[unsafe_offset=t - i * n])]
 
 
 def _graph_there[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, k: Int, order: List[Int], n: Int) raises:
@@ -648,14 +648,14 @@ def _graph_there[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, k: In
             r.a.put(at, ordered)
             return
         if len(order) == 0:
-            r.a.lend(at, call.a[k], n * n)
+            r.a.lend(at, call.a[unsafe_offset=k], n * n)
             return
         var nodes = List[Int32](capacity=n)
         for i in range(n):  # admission: the nodes
             nodes.append(Int32(order[i]))
         var held = _up_i32(r.ctx[0], nodes)
-        var source = device_view[DType.float32](r.ctx[0], call.a[k], n * n)
-        r.ctx[0].enqueue_function[in_order_kernel](source.unsafe_ptr(), held.unsafe_ptr(), r.a.at() + at, Int64(n),
+        var source = device_view[DType.float32](r.ctx[0], call.a[unsafe_offset=k], n * n)
+        r.ctx[0].enqueue_function[in_order_kernel](source.unsafe_ptr(), held.unsafe_ptr(), r.a.at().unsafe_offset(at), Int64(n),
                                                    Int64(n * n), grid_dim=(_grid(n * n), 1, 1),
                                                    block_dim=(OPT_TPB, 1, 1))
         r.ctx[0].synchronize()
@@ -670,8 +670,8 @@ def _assign[DEVICE: Bool](r: SearchRun[DEVICE], at: Int, u: Int, maximize: Bool,
     the device the matrix and the columns stay there (optimize/lsa_body.mojo `lsa_where_it_lies`; lane w922: both crossed
     to the host at every step of the method), on the host through `cost`, the same body on the same numbers."""
     comptime if DEVICE:
-        var matrix = Int(r.s.at() + at)
-        var columns = Int(r.s.at() + AI_LEN)
+        var matrix = Int(r.s.at().unsafe_offset(at))
+        var columns = Int(r.s.at().unsafe_offset(AI_LEN))
         lsa_where_it_lies[False, False](r.ctx[0], matrix, u, u, maximize, columns, columns)
     else:
         var rows = List[Int]()
@@ -710,7 +710,7 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
     var n = sa[0]
     if n > 16384:
         raise call.refuse("at most 16384 nodes are taken")
-    var faq = call.q[S_METHOD] == 0
+    var faq = call.q[unsafe_offset=S_METHOD] == 0
     var left = List[Int]()
     var right = List[Int]()
     _matches(call, 2, n, "partial_match", "as many seeds as there are nodes", left, right)
@@ -730,7 +730,7 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             raise Error("ValueError: 'tol' must be a positive float")
         if call.given(3):
             raise call.refuse("partial_guess is an option of method='2opt'")
-    elif call.given(4) or call.q[S_OWN] != 0:
+    elif call.given(4) or call.q[unsafe_offset=S_OWN] != 0:
         raise call.refuse("P0 and init are options of method='faq'")
     o.finish(notes)
     var there = call.lent(0) or call.lent(1)  # lane w922: a graph on the device is put in order there (`_graph_there`)
@@ -813,7 +813,7 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
     var col = f5_field("col_ind", MEMBER_I32, _vector(n), True)
     var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(col))
     for k in range(n):  # PACK: the permutation
-        dst[k] = Int32(perm[k])
+        dst[unsafe_offset=k] = Int32(perm[k])
     var fields = List[ResultArray]()
     fields.append(col^)
     fields.append(opt_put_one("fun", fun))
@@ -851,7 +851,7 @@ def _start_matrix[DEVICE: Bool](r: SearchRun[DEVICE], call: SearchCall, n: Int, 
             if not (opt_abs(_nd_sub(total, Float32(1))) <= Float32(1.0e-4)):
                 raise Error("ValueError: `P0` matrix must be doubly stochastic")
         r.write(qap_p(n), P)
-    elif call.q[S_OWN] == 1:
+    elif call.q[unsafe_offset=S_OWN] == 1:
         r.run[SU_FQ_RANDOM](1)
     else:
         r.write(qap_p(n), List[Float32](length=u * u, fill=Float32(1) / Float32(u)))
@@ -916,8 +916,8 @@ def bounds_run(call: SearchCall) raises:
                 n = max(n, count)
                 given = True
     var keep = List[Float64]()
-    if call.a[2] != 0:
-        keep = f5_lent[DType.float64](call.a[2], call.q[84])
+    if call.a[unsafe_offset=2] != 0:
+        keep = f5_lent[DType.float64](call.a[unsafe_offset=2], call.q[unsafe_offset=84])
         if len(keep) != 1 and n != 1 and len(keep) != n:
             raise Error("ValueError: `lb`, `ub`, and `keep_feasible` must be broadcastable.")
         n = max(n, len(keep))
@@ -961,8 +961,8 @@ def linear_constraint_run(call: SearchCall) raises:
             raise Error(_UNEVEN)
         for i in range(m):  # admission: the rows
             sides.append(side[i if len(side) == m else 0])
-    var keep = f5_lent[DType.float64](call.a[3], call.q[84] if call.a[3] != 0 else 0)
-    if call.a[3] != 0 and len(keep) != 1 and len(keep) != m:
+    var keep = f5_lent[DType.float64](call.a[unsafe_offset=3], call.q[unsafe_offset=84] if call.a[unsafe_offset=3] != 0 else 0)
+    if call.a[unsafe_offset=3] != 0 and len(keep) != 1 and len(keep) != m:
         raise Error(_UNEVEN)
     var types = List[Float32](capacity=m)
     for i in range(m):  # admission: the rows' types

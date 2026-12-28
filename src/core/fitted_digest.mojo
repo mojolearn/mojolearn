@@ -93,7 +93,7 @@ def _digest_gather(member: NativeArchiveMember, at: Int, count: Int, dst: Int):
         var low = max(at - position, 0)
         var high = min(end - position, width)
         for byte in range(low, high):
-            into[position + byte - at] = src[byte]
+            into[unsafe_offset=position + byte - at] = src[unsafe_offset=byte]
         position += width
         var axis = rank - 1
         while axis >= 0:
@@ -153,30 +153,30 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
 
     def hash_chunk(unit: Int) {imm ap, imm cp, imm op, imm dp, imm mp, imm kp, imm wp}:
         var hasher = Sha256()
-        var elements = cp[unit] // wp[unit] if wp[unit] > 0 else 0
-        if op[unit] < 0:
-            if elements > 0 and nan_words_any(ap[unit], kp[unit], elements):
+        var elements = cp[unsafe_offset=unit] // wp[unsafe_offset=unit] if wp[unsafe_offset=unit] > 0 else 0
+        if op[unsafe_offset=unit] < 0:
+            if elements > 0 and nan_words_any(ap[unsafe_offset=unit], kp[unsafe_offset=unit], elements):
                 # a float chunk holding a NaN: hashed from a published copy (the field is never modified)
-                var copy = List[UInt8](length=cp[unit], fill=0)
+                var copy = List[UInt8](length=cp[unsafe_offset=unit], fill=0)
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(copy.unsafe_ptr())),
-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ap[unit]), count=cp[unit])
-                _ = nan_canon_words_serial(Int(copy.unsafe_ptr()), kp[unit], elements)
-                hasher.update(Int(copy.unsafe_ptr()), cp[unit])
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ap[unsafe_offset=unit]), count=cp[unsafe_offset=unit])
+                _ = nan_canon_words_serial(Int(copy.unsafe_ptr()), kp[unsafe_offset=unit], elements)
+                hasher.update(Int(copy.unsafe_ptr()), cp[unsafe_offset=unit])
                 _ = copy
             else:
-                hasher.update(ap[unit], cp[unit])
+                hasher.update(ap[unsafe_offset=unit], cp[unsafe_offset=unit])
         else:
             # one chunk buffer per unit in flight, at most FITTED_DIGEST_CHUNK bytes
-            var chunk = List[UInt8](length=cp[unit], fill=0)
-            _digest_gather(mp[op[unit]], ap[unit], cp[unit], Int(chunk.unsafe_ptr()))
+            var chunk = List[UInt8](length=cp[unsafe_offset=unit], fill=0)
+            _digest_gather(mp[unsafe_offset=op[unsafe_offset=unit]], ap[unsafe_offset=unit], cp[unsafe_offset=unit], Int(chunk.unsafe_ptr()))
             if elements > 0:
-                _ = nan_canon_words_serial(Int(chunk.unsafe_ptr()), kp[unit], elements)  # the gathered copy, published
-            hasher.update(Int(chunk.unsafe_ptr()), cp[unit])
+                _ = nan_canon_words_serial(Int(chunk.unsafe_ptr()), kp[unsafe_offset=unit], elements)  # the gathered copy, published
+            hasher.update(Int(chunk.unsafe_ptr()), cp[unsafe_offset=unit])
             _ = chunk
         var words = hasher.digest_words()
         for w in range(8):
             for k in range(4):
-                dp[unit * 32 + w * 4 + k] = UInt8((words[w] >> UInt32(24 - 8 * k)) & 255)
+                dp[unsafe_offset=unit * 32 + w * 4 + k] = UInt8((words[w] >> UInt32(24 - 8 * k)) & 255)
 
     host_parallelize(hash_chunk, units, 8 * bytes_all)  # SHA-256: forty integer steps a byte, several at once
     # The top chain: serial by nature, over headers and chunk digests only.

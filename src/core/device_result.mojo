@@ -12,7 +12,7 @@ RESULT took the owner frees it itself; a function's entry holds it as a `DeviceA
 
 CARE: once per output of a call that answers on the device; nothing for any other call. No state: the free callback a
 field carries is this binary's own copy, so a second binary compiling this file frees what it allocated."""
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_route import VENDOR_HIP, VENDOR_METAL
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
@@ -34,7 +34,7 @@ def device_result_free(owner: Int) abi("C") -> NoneType:
     var hold = DeviceWorkHold(device_work_entry_root0())
     var p = _OwnedPtr(unsafe_from_address=owner)
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
     hold.give()
     return None
 
@@ -42,7 +42,7 @@ def device_result_free(owner: Int) abi("C") -> NoneType:
 def _free_word() -> Int:
     """The address of `device_result_free` as the word a device field's header keeps."""
     var callback: def(Int) thin abi("C") -> NoneType = device_result_free
-    var code = UnsafePointer(to=callback).bitcast[Int]()[]
+    var code = Pointer(to=callback).unsafe_bitcast[Int]()[]
     _ = callback
     return code
 
@@ -52,7 +52,7 @@ def device_result_owner(ctx: DeviceContext, nbytes: Int, mut address: Int) raise
     `device_result_free` takes); `address`: the device address. The one body of the allocation."""
     var buf = ctx.enqueue_create_buffer[DType.uint8](max(nbytes, 1))
     address = Int(buf.unsafe_ptr())
-    var block = alloc[_OwnedBytes](1)
+    var block = unsafe_alloc[_OwnedBytes](1)
     block.unsafe_write(buf^)
     return Int(block)
 

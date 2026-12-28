@@ -5,4 +5,4 @@ diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
                  lead -= 1
 -            start = lead // (2 * weight * (q - u)) + 1
 +            start = lead // (2 * weight * (q - u)) + 2  # SABOTAGE medimg-edt-line: each parabola begins one element late
-             if start > Int(z[k]):
+             if start > Int(z[unsafe_offset=k]):

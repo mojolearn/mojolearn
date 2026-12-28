@@ -384,10 +384,10 @@ def pmx_npde_subject(
     if m == 0:
         return PMX_OK
     var vm = scratch
-    var pm = scratch + m * m
-    var mean = scratch + 2 * m * m
-    var vec = mean + m
-    var tmp = vec + m
+    var pm = scratch.unsafe_offset(m * m)
+    var mean = scratch.unsafe_offset(2 * m * m)
+    var vec = mean.unsafe_offset(m)
+    var tmp = vec.unsafe_offset(m)
     for a in range(m):  # small-loop(over the kept observations)
         mean.unsafe_store(a, pmx_rep_mean(ysim, n_obs, k, Int(idx.unsafe_load(a))))
     for a in range(m):  # small-loop(over the rows of the covariance)
@@ -404,7 +404,7 @@ def pmx_npde_subject(
     for a in range(m):  # small-loop(over the kept observations)
         tmp.unsafe_store(a, _nd_sub(y.unsafe_load(Int(idx.unsafe_load(a))), mean.unsafe_load(a)))
     var yobs = pm  # the second matrix block is free again (m <= m^2): y* lives in its first m words
-    var counts = tmp + m
+    var counts = tmp.unsafe_offset(m)
     if method == PMX_DECORR_CHOLESKY:
         pmx_forward_solve(vm, m, m, tmp)
         for a in range(m):  # small-loop(over the kept observations)

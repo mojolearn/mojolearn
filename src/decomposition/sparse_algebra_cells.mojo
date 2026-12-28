@@ -54,19 +54,19 @@ struct AlArgs(ImplicitlyCopyable, Movable):
 def _sift(keys: I32Ptr, sums: StPtr, top: Int, count: Int):
     """The heap of the largest key below `top`, whose word alone may be out of its place."""
     var at = top
-    var key = keys[at]
-    var word = sums[at]
+    var key = keys[unsafe_offset=at]
+    var word = sums[unsafe_offset=at]
     while 2 * at + 1 < count:
         var down = 2 * at + 1
-        if down + 1 < count and keys[down + 1] > keys[down]:
+        if down + 1 < count and keys[unsafe_offset=down + 1] > keys[unsafe_offset=down]:
             down += 1
-        if key >= keys[down]:
+        if key >= keys[unsafe_offset=down]:
             break
-        keys[at] = keys[down]
-        sums[at] = sums[down]
+        keys[unsafe_offset=at] = keys[unsafe_offset=down]
+        sums[unsafe_offset=at] = sums[unsafe_offset=down]
         at = down
-    keys[at] = key
-    sums[at] = word
+    keys[unsafe_offset=at] = key
+    sums[unsafe_offset=at] = word
 
 
 @always_inline
@@ -76,12 +76,12 @@ def _by_key(keys: I32Ptr, sums: StPtr, count: Int):
         _sift(keys, sums, count // 2 - 1 - back, count)
     for back in range(1, count):
         var last = count - back
-        var key = keys[0]
-        var word = sums[0]
-        keys[0] = keys[last]
-        sums[0] = sums[last]
-        keys[last] = key
-        sums[last] = word
+        var key = keys[unsafe_offset=0]
+        var word = sums[unsafe_offset=0]
+        keys[unsafe_offset=0] = keys[unsafe_offset=last]
+        sums[unsafe_offset=0] = sums[unsafe_offset=last]
+        keys[unsafe_offset=last] = key
+        sums[unsafe_offset=last] = word
         _sift(keys, sums, 0, last)
 
 
@@ -90,28 +90,28 @@ def _row(r: Int, cols: Int, room: Int, ap: I32Ptr, ai: I32Ptr, av: StPtr, bp: I3
          sums: StPtr) -> Int:
     """AL_ROW: the entries of row r of A B, ascending, at the front of its table of `room` places; how many."""
     for s in range(room):
-        keys[s] = Int32(-1)
+        keys[unsafe_offset=s] = Int32(-1)
     var direct = room == cols
-    for e in range(Int(ap[r]), Int(ap[r + 1])):
-        var j = Int(ai[e])
-        var x = av[e]
-        for f in range(Int(bp[j]), Int(bp[j + 1])):
-            var c = bi[f]
+    for e in range(Int(ap[unsafe_offset=r]), Int(ap[unsafe_offset=r + 1])):
+        var j = Int(ai[unsafe_offset=e])
+        var x = av[unsafe_offset=e]
+        for f in range(Int(bp[unsafe_offset=j]), Int(bp[unsafe_offset=j + 1])):
+            var c = bi[unsafe_offset=f]
             var s = Int(c)
             if not direct:
                 # (room is a power of two; an odd factor spreads neighbouring columns)
                 s = (Int(c) * 40503) & (room - 1)
-                while keys[s] != c and keys[s] != Int32(-1):
+                while keys[unsafe_offset=s] != c and keys[unsafe_offset=s] != Int32(-1):
                     s = (s + 1) & (room - 1)
-            if keys[s] == Int32(-1):
-                keys[s] = c
-                sums[s] = D64_ZERO
-            sums[s] = dfma(x, bv[f], sums[s])
+            if keys[unsafe_offset=s] == Int32(-1):
+                keys[unsafe_offset=s] = c
+                sums[unsafe_offset=s] = D64_ZERO
+            sums[unsafe_offset=s] = dfma(x, bv[unsafe_offset=f], sums[unsafe_offset=s])
     var kept = 0
     for s in range(room):
-        if keys[s] != Int32(-1) and dabs(sums[s]) != D64_ZERO:
-            keys[kept] = keys[s]
-            sums[kept] = sums[s]
+        if keys[unsafe_offset=s] != Int32(-1) and dabs(sums[unsafe_offset=s]) != D64_ZERO:
+            keys[unsafe_offset=kept] = keys[unsafe_offset=s]
+            sums[unsafe_offset=kept] = sums[unsafe_offset=s]
             kept += 1
     if not direct:
         _by_key(keys, sums, kept)
@@ -122,29 +122,29 @@ def _row(r: Int, cols: Int, room: Int, ap: I32Ptr, ai: I32Ptr, av: StPtr, bp: I3
 def _sum[FILL: Bool](r: Int, a: AlArgs, ap: I32Ptr, ai: I32Ptr, av: StPtr, bp: I32Ptr, bi: I32Ptr, bv: StPtr, at: Int,
                      ci: I32Ptr, cv: StPtr) -> Int:
     """Row r of alpha A + beta B, merged; how many entries."""
-    var x = Int(ap[r])
-    var y = Int(bp[r])
-    var x_end = Int(ap[r + 1])
-    var y_end = Int(bp[r + 1])
+    var x = Int(ap[unsafe_offset=r])
+    var y = Int(bp[unsafe_offset=r])
+    var x_end = Int(ap[unsafe_offset=r + 1])
+    var y_end = Int(bp[unsafe_offset=r + 1])
     var kept = 0
     while x < x_end or y < y_end:
-        var cx = Int(ai[x]) if x < x_end else a.cols
-        var cy = Int(bi[y]) if y < y_end else a.cols
+        var cx = Int(ai[unsafe_offset=x]) if x < x_end else a.cols
+        var cy = Int(bi[unsafe_offset=y]) if y < y_end else a.cols
         var word: D64
         if cx < cy:
-            word = dmul(a.alpha, av[x])
+            word = dmul(a.alpha, av[unsafe_offset=x])
         elif cy < cx:
-            word = dmul(a.beta, bv[y])
+            word = dmul(a.beta, bv[unsafe_offset=y])
         else:
-            word = dadd(dmul(a.alpha, av[x]), dmul(a.beta, bv[y]))
+            word = dadd(dmul(a.alpha, av[unsafe_offset=x]), dmul(a.beta, bv[unsafe_offset=y]))
         if cx <= cy:
             x += 1
         if cy <= cx:
             y += 1
         if dabs(word) != D64_ZERO:
             comptime if FILL:
-                ci[at + kept] = Int32(min(cx, cy))
-                cv[at + kept] = word
+                ci[unsafe_offset=at + kept] = Int32(min(cx, cy))
+                cv[unsafe_offset=at + kept] = word
             kept += 1
     return kept
 
@@ -174,46 +174,46 @@ def al_cell[CELL: Int](u: Int, a: AlArgs, ap: I32Ptr, ai: I32Ptr, av: StPtr, bp:
     var r = a.first + u
     comptime if CELL == AL_BOUND:
         var most = 0
-        for e in range(Int(ap[r]), Int(ap[r + 1])):
-            most += Int(bp[Int(ai[e]) + 1] - bp[Int(ai[e])])
-        count[u] = Int32(min(most, a.cols))
+        for e in range(Int(ap[unsafe_offset=r]), Int(ap[unsafe_offset=r + 1])):
+            most += Int(bp[unsafe_offset=Int(ai[unsafe_offset=e]) + 1] - bp[unsafe_offset=Int(ai[unsafe_offset=e])])
+        count[unsafe_offset=u] = Int32(min(most, a.cols))
     elif CELL == AL_ROW:
-        var first = Int(at[u])
-        count[u] = Int32(_row(r, a.cols, Int(at[u + 1]) - first, ap, ai, av, bp, bi, bv, keys + first, sums + first))
+        var first = Int(at[unsafe_offset=u])
+        count[unsafe_offset=u] = Int32(_row(r, a.cols, Int(at[unsafe_offset=u + 1]) - first, ap, ai, av, bp, bi, bv, keys.unsafe_offset(first), sums.unsafe_offset(first)))
     elif CELL == AL_PACK:
         # bp: where the entries of each row of the launch go
-        var first = Int(at[u])
-        var dst = Int(bp[u])
-        for e in range(Int(count[u])):
-            ci[dst + e] = keys[first + e]
-            cv[dst + e] = sums[first + e]
+        var first = Int(at[unsafe_offset=u])
+        var dst = Int(bp[unsafe_offset=u])
+        for e in range(Int(count[unsafe_offset=u])):
+            ci[unsafe_offset=dst + e] = keys[unsafe_offset=first + e]
+            cv[unsafe_offset=dst + e] = sums[unsafe_offset=first + e]
     elif CELL == AL_COUNT:
-        count[u] = Int32(_sum[False](r, a, ap, ai, av, bp, bi, bv, 0, ci, cv))
+        count[unsafe_offset=u] = Int32(_sum[False](r, a, ap, ai, av, bp, bi, bv, 0, ci, cv))
     elif CELL == AL_FILL:
-        _ = _sum[True](r, a, ap, ai, av, bp, bi, bv, Int(at[u]), ci, cv)
+        _ = _sum[True](r, a, ap, ai, av, bp, bi, bv, Int(at[unsafe_offset=u]), ci, cv)
     elif CELL == AL_NORM:
         var total = D64_ZERO
-        for e in range(Int(ap[r]), Int(ap[r + 1])):
-            total = dadd(total, dabs(av[e]))
-        sums[u] = total
+        for e in range(Int(ap[unsafe_offset=r]), Int(ap[unsafe_offset=r + 1])):
+            total = dadd(total, dabs(av[unsafe_offset=e]))
+        sums[unsafe_offset=u] = total
     elif CELL == AL_MOVE:
-        ci[u] = ai[u]
-        cv[u] = av[u]
+        ci[unsafe_offset=u] = ai[unsafe_offset=u]
+        cv[unsafe_offset=u] = av[unsafe_offset=u]
     elif CELL == AL_BAND:
         var own = D64_ZERO
         var before = D64_ZERO
-        for e in range(Int(ap[r]), Int(ap[r + 1])):
-            if Int(ai[e]) == r:
-                own = av[e]
-            elif Int(ai[e]) == r - 1:
-                before = av[e]
-        sums[2 * u] = own
-        sums[2 * u + 1] = before
+        for e in range(Int(ap[unsafe_offset=r]), Int(ap[unsafe_offset=r + 1])):
+            if Int(ai[unsafe_offset=e]) == r:
+                own = av[unsafe_offset=e]
+            elif Int(ai[unsafe_offset=e]) == r - 1:
+                before = av[unsafe_offset=e]
+        sums[unsafe_offset=2 * u] = own
+        sums[unsafe_offset=2 * u + 1] = before
     elif CELL == AL_CORNERS:
         # row r of X^T, X = exp(alpha A) with A upper triangular; sums: AL_BAND's words of A^T
-        for e in range(Int(ap[r]), Int(ap[r + 1])):
-            if Int(ai[e]) == r:
-                cv[e] = dexp(dmul(a.alpha, sums[2 * r]))
-            elif Int(ai[e]) == r - 1:
-                cv[e] = _corner(dmul(a.alpha, sums[2 * r - 2]), dmul(a.alpha, sums[2 * r]),
-                                dmul(a.alpha, sums[2 * r + 1]))
+        for e in range(Int(ap[unsafe_offset=r]), Int(ap[unsafe_offset=r + 1])):
+            if Int(ai[unsafe_offset=e]) == r:
+                cv[unsafe_offset=e] = dexp(dmul(a.alpha, sums[unsafe_offset=2 * r]))
+            elif Int(ai[unsafe_offset=e]) == r - 1:
+                cv[unsafe_offset=e] = _corner(dmul(a.alpha, sums[unsafe_offset=2 * r - 2]), dmul(a.alpha, sums[unsafe_offset=2 * r]),
+                                dmul(a.alpha, sums[unsafe_offset=2 * r + 1]))

@@ -79,11 +79,11 @@ def msel_place_host_run(table: Int, n_table: Int, codes: Int, n: Int, tables: In
             var j = begin // n
             var stop = min((j + 1) * n, end)
             for e in range(begin, stop):
-                var at = Int(src[e - j * n]) + 1
+                var at = Int(src[unsafe_offset=e - j * n]) + 1
                 if at < 0 or at >= n_table:
-                    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
+                    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=t] = UInt8(1)
                 else:
-                    into[e] = words[j * n_table + at]
+                    into[unsafe_offset=e] = words[unsafe_offset=j * n_table + at]
             begin = stop
 
     host_parallelize(_part, tasks)
@@ -109,8 +109,8 @@ def msel_rows_where_host_run(codes: Int, n: Int, want: Int, hit: Int, rest: Int)
         var src = _I32H(unsafe_from_address=codes)
         var c = 0
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            c += 1 if Int(src[i]) == want else 0
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[t + 1] = c
+            c += 1 if Int(src[unsafe_offset=i]) == want else 0
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[unsafe_offset=t + 1] = c
 
     host_parallelize(_count, tasks)
     for t in range(tasks):  # small-loop(the tasks: where each one's rows start)
@@ -121,14 +121,14 @@ def msel_rows_where_host_run(codes: Int, n: Int, want: Int, hit: Int, rest: Int)
 
     def _write(t: Int) {imm codes, imm n, imm want, imm chunk, imm found_at, imm hit, imm rest}:
         var src = _I32H(unsafe_from_address=codes)
-        var h = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[t]
+        var h = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[unsafe_offset=t]
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            if Int(src[i]) == want:
+            if Int(src[unsafe_offset=i]) == want:
                 if hit != 0:
-                    _I32H(unsafe_from_address=hit)[h] = Int32(i)
+                    _I32H(unsafe_from_address=hit)[unsafe_offset=h] = Int32(i)
                 h += 1
             elif rest != 0:
-                _I32H(unsafe_from_address=rest)[i - h] = Int32(i)
+                _I32H(unsafe_from_address=rest)[unsafe_offset=i - h] = Int32(i)
 
     host_parallelize(_write, tasks)
     _ = len(found)  # read through its address by the tasks
@@ -164,14 +164,14 @@ def msel_self_round_host_run(proba: Int, rows: Int, place: Int, marks: Int, iter
         var p = _U64H(unsafe_from_address=proba)
         for r in range(t * chunk, min((t + 1) * chunk, m)):
             var b = 0
-            var key = self_order_key(p[r * k])
+            var key = self_order_key(p[unsafe_offset=r * k])
             for c in range(1, k):
-                var other = self_order_key(p[r * k + c])
+                var other = self_order_key(p[unsafe_offset=r * k + c])
                 if other < key:
                     key = other
                     b = c
-            _I32H(unsafe_from_address=best_at)[r] = Int32(b)
-            _U64H(unsafe_from_address=keys_at)[r] = key
+            _I32H(unsafe_from_address=best_at)[unsafe_offset=r] = Int32(b)
+            _U64H(unsafe_from_address=keys_at)[unsafe_offset=r] = key
 
     host_parallelize(_top, tasks)
     var cut = self_order_key(threshold)
@@ -186,7 +186,7 @@ def msel_self_round_host_run(proba: Int, rows: Int, place: Int, marks: Int, iter
 
         def larger_first(a: Int, b: Int) {imm keys_at} -> Bool:
             var key = _U64H(unsafe_from_address=keys_at)
-            return key[a] < key[b] or (key[a] == key[b] and a < b)
+            return key[unsafe_offset=a] < key[unsafe_offset=b] or (key[unsafe_offset=a] == key[unsafe_offset=b] and a < b)
 
         sort(Span(unsafe_ptr=order.unsafe_ptr(), length=m), larger_first)
         cut = keys[order[max(k_best, 1) - 1]]
@@ -198,16 +198,16 @@ def msel_self_round_host_run(proba: Int, rows: Int, place: Int, marks: Int, iter
                        imm cut, imm upto, imm round, imm taken_at}:
         var count = 0
         for r in range(t * chunk, min((t + 1) * chunk, m)):
-            if not self_row_taken(_U64H(unsafe_from_address=keys_at)[r], r, cut, upto):
+            if not self_row_taken(_U64H(unsafe_from_address=keys_at)[unsafe_offset=r], r, cut, upto):
                 continue
-            var row = Int(_I32H(unsafe_from_address=rows)[r])
+            var row = Int(_I32H(unsafe_from_address=rows)[unsafe_offset=r])
             if row < 0 or row >= n:
                 continue
-            _I32H(unsafe_from_address=marks)[row] = _I32H(unsafe_from_address=place)[
-                Int(_I32H(unsafe_from_address=best_at)[r])]
-            _I32H(unsafe_from_address=iters)[row] = Int32(round)
+            _I32H(unsafe_from_address=marks)[unsafe_offset=row] = _I32H(unsafe_from_address=place)[
+                unsafe_offset=Int(_I32H(unsafe_from_address=best_at)[unsafe_offset=r])]
+            _I32H(unsafe_from_address=iters)[unsafe_offset=row] = Int32(round)
             count += 1
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=taken_at)[t] = count
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=taken_at)[unsafe_offset=t] = count
 
     host_parallelize(_mark, tasks)
     var total = 0
@@ -246,14 +246,14 @@ def msel_f64_column_host_run(src: Int, dst: Int, bounds: Int, n: Int, width: Int
         var low = UInt64(0)
         var high = SELF_KEY_LAST
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var word = a[i * width + col] ^ flip
-            b[i] = word
+            var word = a[unsafe_offset=i * width + col] ^ flip
+            b[unsafe_offset=i] = word
             var key = self_order_key(word)
             if key != SELF_KEY_LAST:
                 low = max(low, key)
                 high = min(high, key)
-        _U64H(unsafe_from_address=least_at)[t] = low
-        _U64H(unsafe_from_address=most_at)[t] = high
+        _U64H(unsafe_from_address=least_at)[unsafe_offset=t] = low
+        _U64H(unsafe_from_address=most_at)[unsafe_offset=t] = high
 
     host_parallelize(_part, tasks)
     if bounds != 0:
@@ -263,8 +263,8 @@ def msel_f64_column_host_run(src: Int, dst: Int, bounds: Int, n: Int, width: Int
             low = max(low, least[t])
             high = min(high, most[t])
         var into = _U64H(unsafe_from_address=bounds)
-        into[0] = self_key_word(low)
-        into[1] = self_key_word(high)
+        into[unsafe_offset=0] = self_key_word(low)
+        into[unsafe_offset=1] = self_key_word(high)
     return 0
 
 
@@ -296,11 +296,11 @@ def msel_place_w64_host_run(table: Int, n_table: Int, codes: Int, n: Int, dst: I
         var src = _I32H(unsafe_from_address=codes)
         var into = _U64H(unsafe_from_address=dst)
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var at = Int(src[i]) + 1
+            var at = Int(src[unsafe_offset=i]) + 1
             if at < 0 or at >= n_table:
-                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=t] = UInt8(1)
             else:
-                into[i] = words[at]
+                into[unsafe_offset=i] = words[unsafe_offset=at]
 
     host_parallelize(_part, tasks)
     for t in range(tasks):  # small-loop(the tasks' flags)
@@ -326,10 +326,10 @@ def msel_pair_starts(first: List[Int], k: Int, starts: Int):
     var p = 0
     for i in range(k):  # small-loop(the pairs' first class)
         for j in range(i + 1, k):  # small-loop(the pairs' second class)
-            into[p] = Int64(at)
+            into[unsafe_offset=p] = Int64(at)
             at += first[i + 1] - first[i] + first[j + 1] - first[j]
             p += 1
-    into[p] = Int64(at)
+    into[unsafe_offset=p] = Int64(at)
 
 
 def msel_pair_rows_check(codes: Int, rows: Int, starts: Int, n: Int, k: Int) raises:
@@ -361,10 +361,10 @@ def msel_pair_rows_host_run(codes: Int, rows: Int, starts: Int, upper: Int, n: I
         var src = _I32H(unsafe_from_address=codes)
         var own = List[Int](length=k + 1, fill=0)
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var c = Int(src[i])
+            var c = Int(src[unsafe_offset=i])
             own[c if c >= 0 and c < k else k] += 1
         for c in range(k + 1):  # small-loop(the classes)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=places_at)[t * (k + 1) + c] = own[c]
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=places_at)[unsafe_offset=t * (k + 1) + c] = own[c]
 
     host_parallelize(_count, tasks)
     var at = 0
@@ -382,10 +382,10 @@ def msel_pair_rows_host_run(codes: Int, rows: Int, starts: Int, upper: Int, n: I
         var into = _I32H(unsafe_from_address=list_at)
         var own = List[Int](length=k, fill=0)
         for c in range(k):  # small-loop(the classes)
-            own[c] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=places_at)[t * (k + 1) + c]
+            own[c] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=places_at)[unsafe_offset=t * (k + 1) + c]
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var c = Int(src[i])
-            into[own[c]] = Int32(i)
+            var c = Int(src[unsafe_offset=i])
+            into[unsafe_offset=own[c]] = Int32(i)
             own[c] += 1
 
     host_parallelize(_list, tasks)
@@ -404,17 +404,17 @@ def msel_pair_rows_host_run(codes: Int, rows: Int, starts: Int, upper: Int, n: I
 
     def _pair(p: Int) {imm held_at, imm first_at, imm lower_at, imm higher_at, imm rows, imm starts, imm upper}:
         var from_class = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=first_at)
-        var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lower_at)[p]
-        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=higher_at)[p]
+        var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lower_at)[unsafe_offset=p]
+        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=higher_at)[unsafe_offset=p]
         var listed = _I32H(unsafe_from_address=held_at)
-        var a = from_class[i]
-        var b = from_class[j]
-        var to = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=starts)[p])
-        while a < from_class[i + 1] or b < from_class[j + 1]:
-            var second = a >= from_class[i + 1] or (b < from_class[j + 1] and listed[b] < listed[a])
-            _I32H(unsafe_from_address=rows)[to] = listed[b] if second else listed[a]
+        var a = from_class[unsafe_offset=i]
+        var b = from_class[unsafe_offset=j]
+        var to = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=starts)[unsafe_offset=p])
+        while a < from_class[unsafe_offset=i + 1] or b < from_class[unsafe_offset=j + 1]:
+            var second = a >= from_class[unsafe_offset=i + 1] or (b < from_class[unsafe_offset=j + 1] and listed[unsafe_offset=b] < listed[unsafe_offset=a])
+            _I32H(unsafe_from_address=rows)[unsafe_offset=to] = listed[unsafe_offset=b] if second else listed[unsafe_offset=a]
             if upper != 0:
-                _I32H(unsafe_from_address=upper)[to] = Int32(1) if second else Int32(0)
+                _I32H(unsafe_from_address=upper)[unsafe_offset=to] = Int32(1) if second else Int32(0)
             if second:
                 b += 1
             else:
@@ -465,20 +465,20 @@ def msel_rows_equal_host_run(a: Int, b: Int, index: Int, dst: Int, n: Int, t: In
     def _part(u: Int) {imm a, imm b, imm index, imm dst, imm n, imm t, imm n_b, imm numbers, imm chunk, imm found_at}:
         var count = 0
         for i in range(u * chunk, min((u + 1) * chunk, n)):
-            var row = Int(_I32H(unsafe_from_address=index)[i]) if index != 0 else i
+            var row = Int(_I32H(unsafe_from_address=index)[unsafe_offset=i]) if index != 0 else i
             if row < 0 or row >= n_b:
-                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[u] = -1
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[unsafe_offset=u] = -1
                 return
             var alike = True
             for o in range(t):
-                if not msel_words_equal(_I32H(unsafe_from_address=a)[i * t + o], _I32H(unsafe_from_address=b)[row * t + o],
+                if not msel_words_equal(_I32H(unsafe_from_address=a)[unsafe_offset=i * t + o], _I32H(unsafe_from_address=b)[unsafe_offset=row * t + o],
                                         numbers):
                     alike = False
                     break
             if dst != 0:
-                _I32H(unsafe_from_address=dst)[i] = Int32(1) if alike else Int32(0)
+                _I32H(unsafe_from_address=dst)[unsafe_offset=i] = Int32(1) if alike else Int32(0)
             count += 1 if alike else 0
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[u] = count
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[unsafe_offset=u] = count
 
     host_parallelize(_part, tasks)
     var total = 0
@@ -512,14 +512,14 @@ def msel_class_counts_host_run(codes: Int, index: Int, counts: Int, n_codes: Int
         var src = _I32H(unsafe_from_address=codes)
         var own = List[Int](length=k + 2, fill=0)
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            var row = Int(_I32H(unsafe_from_address=index)[i]) if index != 0 else i
+            var row = Int(_I32H(unsafe_from_address=index)[unsafe_offset=i]) if index != 0 else i
             if row < 0 or row >= n_codes:
                 own[k + 1] += 1
                 continue
-            var c = Int(src[row])
+            var c = Int(src[unsafe_offset=row])
             own[c if c >= 0 and c < k else k] += 1
         for c in range(k + 2):  # small-loop(the classes)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[t * (k + 2) + c] = own[c]
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[unsafe_offset=t * (k + 2) + c] = own[c]
 
     host_parallelize(_part, tasks)
     var sums = List[Int](length=k + 2, fill=0)
@@ -529,5 +529,5 @@ def msel_class_counts_host_run(codes: Int, index: Int, counts: Int, n_codes: Int
     if sums[k + 1] != 0:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
     for c in range(k):  # small-loop(the classes)
-        _I32H(unsafe_from_address=counts)[c] = Int32(sums[c])
+        _I32H(unsafe_from_address=counts)[unsafe_offset=c] = Int32(sums[c])
     return sums[k]

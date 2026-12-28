@@ -1052,7 +1052,7 @@ def _transform(slot: _SlotP, call: _CallP) raises:
     if o[1] > 0:
         var src = _F64P(unsafe_from_address=o[0])
         for k in range(o[1]):  # small-loop(the method's option words)
-            words.append(src[k])
+            words.append(src[unsafe_offset=k])
     if (query >= 0 and query < SEQ_QUERY_LAYERS_END) or query == SEQ_QUERY_ADD:
         if len(words) == 0:
             var code = seq_query_bare_code(query)
@@ -1116,7 +1116,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var graph_w = seq_array(call, _FA_GRAPH_WEIGHT)
     var vcount = call[].array_count - _FA_VALIDATION if call[].array_count > _FA_VALIDATION else 0
     var plan_words = _fit_plan_words(call)  # lane dist-train: once a fit
-    if w[_FW_SOURCE] != 0.0:
+    if w[unsafe_offset=_FW_SOURCE] != 0.0:
         if graph_a.given():
             raise Error("TypeError: Sequential.fit(source=) takes no graph")
         # lane driver-gaps (2026-12-08): a source fit takes devices and logical_shards (each batch the source gives
@@ -1144,20 +1144,20 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
         if vcount == 2 and lengths_a.given():
             raise Error("ValueError: with lengths, validation_data takes (X, y, lengths)")
-    var restore_best = w[_FW_RESTORE_BEST] != 0.0
+    var restore_best = w[unsafe_offset=_FW_RESTORE_BEST] != 0.0
     if restore_best and vcount == 0:
         raise Error("ValueError: restore_best_weights requires validation_data")
-    var resume = w[_FW_RESUME] != 0.0
+    var resume = w[unsafe_offset=_FW_RESUME] != 0.0
     if resume and len(slot[].fit_state) == 0:
         raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
                     + "saved with its optimizer state) first")
-    var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
-    var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
-    var epochs = Int(w[_FW_EPOCHS])
+    var batch = Int(w[unsafe_offset=_FW_BATCH]) if w[unsafe_offset=_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
+    var shuffle = (w[unsafe_offset=_FW_SHUFFLE] != 0.0) if w[unsafe_offset=_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
+    var epochs = Int(w[unsafe_offset=_FW_EPOCHS])
     if epochs < 1 or batch < 1:
         raise Error("ValueError: epochs and batch_size must be >= 1")
-    var seed_lo = Int(w[_FW_SEED])
-    var seed_hi = Int(w[_FW_SEED + 1])
+    var seed_lo = Int(w[unsafe_offset=_FW_SEED])
+    var seed_hi = Int(w[unsafe_offset=_FW_SEED + 1])
     ref x = call[].x
     if x.data == 0:
         raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
@@ -1208,7 +1208,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         else:
             # leftovers3 (nn2a2 doubt): option word 16 is y's rank as the adapter filled it (fit's y_ndim); 0 (none
             # given: a C caller) keeps the one-column rule
-            var y_ndim = Int(w[_FW_Y_NDIM]) if o[1] > _FW_Y_NDIM else 0
+            var y_ndim = Int(w[unsafe_offset=_FW_Y_NDIM]) if o[1] > _FW_Y_NDIM else 0
             y_1d = (y_ndim == 1) if y_ndim > 0 else (y.cols == 1)
             if y.cols != n_out:
                 raise Error("ValueError: y has " + String(y.cols) + " outputs but the model has " + String(n_out))
@@ -1337,7 +1337,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                 var item = member_dtype_bytes(class_dtype)
                 hook.classes = [Int(classes.unsafe_ptr()), _npy_num(class_dtype), item, 0, 1, item, item]
         _plan_words_append(plan_words, ip)
-        addresses.append(Int(UnsafePointer(to=hook)) if plan_words.every > 0 else 0)
+        addresses.append(Int(Pointer(to=hook)) if plan_words.every > 0 else 0)
     var entry = _entry(call)
     var n_iter = 0
     var class_count = List[Int](length=1, fill=0)
@@ -1501,25 +1501,25 @@ def _cast_read(c: CastIn, r: Int, j: Int) -> Float32:
     var at = c.addr + r * c.s0 + j * c.s1
     if c.kind == CAST_KIND_FLOAT:
         if c.itemsize == 4:
-            return _F32P(unsafe_from_address=at)[0]
+            return _F32P(unsafe_from_address=at)[unsafe_offset=0]
         if c.itemsize == 8:
-            return Float32(_F64P(unsafe_from_address=at)[0])
-        return Float32(bitcast[DType.float16](MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[0]))
+            return Float32(_F64P(unsafe_from_address=at)[unsafe_offset=0])
+        return Float32(bitcast[DType.float16](MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0]))
     if c.kind == CAST_KIND_SIGNED:
         if c.itemsize == 8:
-            return Float32(_I64P(unsafe_from_address=at)[0])
+            return Float32(_I64P(unsafe_from_address=at)[unsafe_offset=0])
         if c.itemsize == 4:
-            return Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0])
+            return Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
         if c.itemsize == 2:
-            return Float32(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[0])
-        return Float32(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[0])
+            return Float32(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
+        return Float32(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
     if c.itemsize == 4:
-        return Float32(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[0])
+        return Float32(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
     if c.itemsize == 8:
-        return Float32(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[0])
+        return Float32(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
     if c.itemsize == 2:
-        return Float32(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[0])
-    return Float32(_U8P(unsafe_from_address=at)[0])
+        return Float32(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
+    return Float32(_U8P(unsafe_from_address=at)[unsafe_offset=0])
 
 
 def _fit_sample(slot: _SlotP, resume: Bool, dims: List[Int], mut sample: List[Int]) raises -> Bool:
@@ -1595,28 +1595,28 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     if call[].x.data != 0 or call[].y.given():
         raise Error("TypeError: Sequential.fit(source=) takes no X or y: the source holds the records and their "
             + "targets")
-    if w[_FW_BATCH_GIVEN] != 0.0 or w[_FW_SHUFFLE_GIVEN] != 0.0:
+    if w[unsafe_offset=_FW_BATCH_GIVEN] != 0.0 or w[unsafe_offset=_FW_SHUFFLE_GIVEN] != 0.0:
         raise Error("TypeError: Sequential.fit(source=) takes no batch_size or shuffle: they are the source's "
             + "(BatchSource(path, batch_size, shuffle=...))")
     if lengths_a.given() or tlen_a.given():
         raise Error("TypeError: Sequential.fit(source=) takes no lengths or target_lengths: the lengths are the "
             + "source's record lengths")
-    var restore_best = w[_FW_RESTORE_BEST] != 0.0
+    var restore_best = w[unsafe_offset=_FW_RESTORE_BEST] != 0.0
     if restore_best and vcount == 0:
         raise Error("ValueError: restore_best_weights requires validation_data")
-    var resume = w[_FW_RESUME] != 0.0
+    var resume = w[unsafe_offset=_FW_RESUME] != 0.0
     if resume and len(slot[].fit_state) == 0:
         raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
                     + "saved with its optimizer state) first")
-    var epochs = Int(w[_FW_EPOCHS])
+    var epochs = Int(w[unsafe_offset=_FW_EPOCHS])
     if epochs < 1:
         raise Error("ValueError: epochs must be >= 1")
     var max_steps = 0
-    if w[_FW_STEPS_GIVEN] != 0.0:
-        max_steps = Int(w[_FW_STEPS])
+    if w[unsafe_offset=_FW_STEPS_GIVEN] != 0.0:
+        max_steps = Int(w[unsafe_offset=_FW_STEPS])
         if max_steps < 1:
             raise Error("ValueError: Sequential.fit steps must be a positive integer or None")
-    var handle = Int(w[_FW_SOURCE + 3]) | (Int(w[_FW_SOURCE + 4]) << 32)
+    var handle = Int(w[unsafe_offset=_FW_SOURCE + 3]) | (Int(w[unsafe_offset=_FW_SOURCE + 4]) << 32)
     var held = session_batch_source_open(handle, "Sequential.fit(source=)")
     var src = BatchSourcePtr(unsafe_from_address=held[1])
     # the door's spec check: inputs=('steps',), target='targets' (autograd/batch_source.mojo BS_FIELD_*)
@@ -1684,8 +1684,8 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     var variance_at = Int(slot[].variance.unsafe_ptr()) if resume else Int(variance.unsafe_ptr())
     var state_at = Int(slot[].fit_state.unsafe_ptr()) if resume else Int(fit_state.unsafe_ptr())
     var third_at = Int(slot[].third.unsafe_ptr()) if resume and len(third) == 0 else Int(third.unsafe_ptr())
-    var seed_lo = Int(w[_FW_SEED])
-    var seed_hi = Int(w[_FW_SEED + 1])
+    var seed_lo = Int(w[unsafe_offset=_FW_SEED])
+    var seed_hi = Int(w[unsafe_offset=_FW_SEED + 1])
     var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
                          Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), src[].spec.batch, epochs,
                          1 if src[].spec.shuffle else 0, seed_lo, seed_hi, Int(c[SEQ_C_NO_CHANGE]),
@@ -1789,7 +1789,7 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         var labels = List[UInt8](length=8 * n_classes, fill=0)
         var lp = _I64P(unsafe_from_address=Int(labels.unsafe_ptr()))
         for k in range(n_classes):  # small-loop(classes: the class labels, PACK)
-            lp[k] = Int64(k)
+            lp[unsafe_offset=k] = Int64(k)
         slot[].classes = labels^
         slot[].class_dtype = MEMBER_I64
         slot[].class_count = n_classes
@@ -1837,7 +1837,7 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     var half = False
     var o = _options(call)
     if o[1] > 0:
-        half = _F64P(unsafe_from_address=o[0])[0] != 0.0
+        half = _F64P(unsafe_from_address=o[0])[unsafe_offset=0] != 0.0
     var loss = slot[].fit_loss if slot[].has_params else -1
     var classifier = _classifying(loss)
     var transform = 0
@@ -2281,7 +2281,7 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
                 var labels = List[UInt8](length=8 * count, fill=0)
                 var lp = _I64P(unsafe_from_address=Int(labels.unsafe_ptr()))
                 for k in range(count):  # small-loop(classes: the class labels, PACK)
-                    lp[k] = Int64(k)
+                    lp[unsafe_offset=k] = Int64(k)
                 slot[].classes = labels^
                 slot[].class_dtype = MEMBER_I64
                 slot[].class_count = count
@@ -2971,7 +2971,7 @@ def _entry_words(spec: ModelSpec, entry: _Key, words: Int, item: Int) -> List[UI
 def _tracked_field(var name: String, value: Int) -> ResultArray:
     """num_batches_tracked as PyTorch holds it: an int64 scalar (a rank-0 RESULT field)."""
     var data = List[UInt8](length=8, fill=0)
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(value)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = Int64(value)
     var none = List[Int]()
     return seq_result_shaped(name^, MEMBER_I64, none, data^)
 
@@ -3032,8 +3032,8 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         raise Error("RuntimeError: mojolearn core: the live parameter call packed " + String(o[1]) + " words, not "
             + String(LIVE_WORDS_VIEW))
     var w = _F64P(unsafe_from_address=o[0])
-    var op = Int(w[LIVE_W_OP])
-    var answer = _I64P(unsafe_from_address=Int(w[LIVE_W_ANSWER]))
+    var op = Int(w[unsafe_offset=LIVE_W_OP])
+    var answer = _I64P(unsafe_from_address=Int(w[unsafe_offset=LIVE_W_ANSWER]))
     if op == LIVE_OP_SETTLE:
         # lane w605: params_to_host(): the training session's parameters into params_ (one download; nothing when
         # the model holds no session)
@@ -3064,10 +3064,10 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
                 + "a new optimizer over model.parameters()")
         # no parameters yet (a model not fitted, stepped or loaded): the optimizer binds at its first step and refuses
         # that step in its own words if the model still has none (training/module_live_params.mojo)
-        answer[LIVE_A_PARAMS] = Int64(0)
-        answer[LIVE_A_COUNT] = Int64(0)
-        answer[LIVE_A_KEY] = Int64(0)
-        answer[LIVE_A_TENSORS] = Int64(0)
+        answer[unsafe_offset=LIVE_A_PARAMS] = Int64(0)
+        answer[unsafe_offset=LIVE_A_COUNT] = Int64(0)
+        answer[unsafe_offset=LIVE_A_KEY] = Int64(0)
+        answer[unsafe_offset=LIVE_A_TENSORS] = Int64(0)
         return
     # (the fitted program without `_fitted_program`'s count check: a step on a changed model is refused by its key, in
     # `_live_entry`'s words; a bind is checked at LAYOUT below)
@@ -3076,23 +3076,23 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     var h = UInt64(1469598103934665603)
     for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
         h = (h ^ UInt64(slot[].prog[k] & 0x7FFFFFFFFFFFFFFF)) * UInt64(1099511628211)
-    answer[LIVE_A_PARAMS] = Int64(Int(slot[].params.unsafe_ptr()))
-    answer[LIVE_A_COUNT] = Int64(len(slot[].params))
-    answer[LIVE_A_KEY] = (h >> 1).cast[DType.int64]()
+    answer[unsafe_offset=LIVE_A_PARAMS] = Int64(Int(slot[].params.unsafe_ptr()))
+    answer[unsafe_offset=LIVE_A_COUNT] = Int64(len(slot[].params))
+    answer[unsafe_offset=LIVE_A_KEY] = (h >> 1).cast[DType.int64]()
     if op == LIVE_OP_VIEW:
         return
     if op == LIVE_OP_OPEN or op == LIVE_OP_STEP:
         if o[1] < LIVE_WORDS:
             raise Error("RuntimeError: mojolearn core: the live step call packed " + String(o[1]) + " words, not "
                 + String(LIVE_WORDS))
-        _live_entry(slot, call, op, w, answer, answer[LIVE_A_KEY])
+        _live_entry(slot, call, op, w, answer, answer[unsafe_offset=LIVE_A_KEY])
         return
     if op != LIVE_OP_LAYOUT:
         raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
     _params_held(len(slot[].params), slot[].prog_params)  # lane w703e: every offset below lies in params_ (once a bind)
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
-    var capacity = Int(w[LIVE_W_CAPACITY])
-    var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
+    var capacity = Int(w[unsafe_offset=LIVE_W_CAPACITY])
+    var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=LIVE_W_SHAPES]))
     var needed = 0
     var tensors = 0
     # lane w677a: the tensors parameters() yields, in its order (state_dict's plan, `_key_plan`, without the buffers):
@@ -3111,16 +3111,16 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         var blocks = wi_torch_blocks(spec, entry.layer, entry.slot)
         var words = LIVE_SHAPE_HEAD + len(dims) + len(blocks)
         if needed + words <= capacity:
-            sh[needed] = _slot_offset(spec, entry.layer, entry.slot)
-            sh[needed + 1] = len(dims)
-            sh[needed + 2] = len(blocks) // LIVE_BLOCK_WORDS
+            sh[unsafe_offset=needed] = _slot_offset(spec, entry.layer, entry.slot)
+            sh[unsafe_offset=needed + 1] = len(dims)
+            sh[unsafe_offset=needed + 2] = len(blocks) // LIVE_BLOCK_WORDS
             for k in range(len(dims)):  # small-loop(the tensor's rank)
-                sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
+                sh[unsafe_offset=needed + LIVE_SHAPE_HEAD + k] = dims[k]
             for k in range(len(blocks)):  # small-loop(at most two layout blocks)
-                sh[needed + LIVE_SHAPE_HEAD + len(dims) + k] = blocks[k]
+                sh[unsafe_offset=needed + LIVE_SHAPE_HEAD + len(dims) + k] = blocks[k]
         needed += words
         tensors += 1
-    answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
+    answer[unsafe_offset=LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
 
 
 def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, key: Int64) raises:
@@ -3141,16 +3141,16 @@ def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, ke
     var phase = _live_phase(w, LIVE_WORDS) if op == LIVE_OP_STEP else -1
     var stepping = op == LIVE_OP_OPEN or phase == LIVE_PHASE_STEP
     if op == LIVE_OP_STEP:
-        req = Int(w[LIVE_W_REQUEST])
-        req_n = Int(w[LIVE_W_REQUEST_COUNT])
+        req = Int(w[unsafe_offset=LIVE_W_REQUEST])
+        req_n = Int(w[unsafe_offset=LIVE_W_REQUEST_COUNT])
         if req == 0 or req_n < LS_HEAD + LS_M_KEY + 1:
             raise Error("RuntimeError: mojolearn core: the live step call names no request")
         var rq = _I64P(unsafe_from_address=req)
         if phase == LIVE_PHASE_RELEASE:
-            n = Int(rq[LS_HEAD + LS_M_N])  # the model entry checks the request's first model by its own count
-        elif Int(rq[LS_HEAD + LS_M_N]) != n or rq[LS_HEAD + LS_M_KEY] != key:
+            n = Int(rq[unsafe_offset=LS_HEAD + LS_M_N])  # the model entry checks the request's first model by its own count
+        elif Int(rq[unsafe_offset=LS_HEAD + LS_M_N]) != n or rq[unsafe_offset=LS_HEAD + LS_M_KEY] != key:
             raise Error("RuntimeError: Sequential: the parameters of the model an optimizer was bound to are no "
-                + "longer its tensors (" + String(n) + " values now, " + String(Int(rq[LS_HEAD + LS_M_N]))
+                + "longer its tensors (" + String(n) + " values now, " + String(Int(rq[unsafe_offset=LS_HEAD + LS_M_N]))
                 + " then: its layers or its input width changed); make a new optimizer over model.parameters()")
     if stepping and slot[].session_token != 0 and (len(slot[].session_devices) > 0 or slot[].session_shards != 0
                                                    or slot[].session_count != n):
@@ -3161,20 +3161,20 @@ def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, ke
         # the request's first model is this one: its owner word and session token, written into the optimizer's
         # request (its scratch, refilled every call)
         var rq = _I64P(unsafe_from_address=req)
-        rq[LS_HEAD + LS_M_OWNER] = Int64(Int(slot))
-        rq[LS_HEAD + LS_M_TOKEN] = Int64(token)
+        rq[unsafe_offset=LS_HEAD + LS_M_OWNER] = Int64(Int(slot))
+        rq[unsafe_offset=LS_HEAD + LS_M_TOKEN] = Int64(token)
     var n_ok = len(slot[].moment) == n and len(slot[].variance) == n
     ref addresses = slot[].s_addr
     addresses.clear()
-    addresses.append(Int(w[LIVE_W_ANSWER]))
+    addresses.append(Int(w[unsafe_offset=LIVE_W_ANSWER]))
     addresses.append(Int(slot[].params.unsafe_ptr()))
     addresses.append(Int(slot[].moment.unsafe_ptr()) if n_ok else 0)
     addresses.append(Int(slot[].variance.unsafe_ptr()) if n_ok else 0)
     addresses.append(Int(slot[].third.unsafe_ptr()) if len(slot[].third) == n else 0)
     addresses.append(req)
     addresses.append(req_n)
-    addresses.append(Int(w[LIVE_W_FLOATS]) if op == LIVE_OP_STEP else 0)
-    addresses.append(Int(w[LIVE_W_FLOATS_COUNT]) if op == LIVE_OP_STEP else 0)
+    addresses.append(Int(w[unsafe_offset=LIVE_W_FLOATS]) if op == LIVE_OP_STEP else 0)
+    addresses.append(Int(w[unsafe_offset=LIVE_W_FLOATS_COUNT]) if op == LIVE_OP_STEP else 0)
     ref ip = slot[].s_ip
     ip.clear()
     ip.append(op)
@@ -3193,17 +3193,17 @@ def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, ke
         slot[].session_count = n
         slot[].session_devices.clear()
         slot[].session_shards = 0
-    elif held == 0 and op == LIVE_OP_STEP and Int(_I64P(unsafe_from_address=req)[LS_PHASE]) == LIVE_PHASE_STEP:
+    elif held == 0 and op == LIVE_OP_STEP and Int(_I64P(unsafe_from_address=req)[unsafe_offset=LS_PHASE]) == LIVE_PHASE_STEP:
         slot[].token = seq_resident_token()  # the CPU column wrote params_ in place: the predict's kept blocks go
-    answer[LIVE_A_OWNER] = Int64(Int(slot))
-    answer[LIVE_A_TOKEN] = Int64(slot[].session_token)
+    answer[unsafe_offset=LIVE_A_OWNER] = Int64(Int(slot))
+    answer[unsafe_offset=LIVE_A_TOKEN] = Int64(slot[].session_token)
 
 
 def _live_phase(w: _F64P, words: Int) -> Int:
     """lane w605a: the LS_PHASE of a LIVE_OP_STEP call's request (-1 when the call packed no request)."""
-    if words < LIVE_WORDS or Int(w[LIVE_W_REQUEST]) == 0 or Int(w[LIVE_W_REQUEST_COUNT]) <= LS_PHASE:
+    if words < LIVE_WORDS or Int(w[unsafe_offset=LIVE_W_REQUEST]) == 0 or Int(w[unsafe_offset=LIVE_W_REQUEST_COUNT]) <= LS_PHASE:
         return -1
-    return Int(_I64P(unsafe_from_address=Int(w[LIVE_W_REQUEST]))[LS_PHASE])
+    return Int(_I64P(unsafe_from_address=Int(w[unsafe_offset=LIVE_W_REQUEST]))[unsafe_offset=LS_PHASE])
 
 
 def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
@@ -3323,13 +3323,13 @@ def _source_count(dtype: Int, data: Int, name: String) raises -> Int:
     truncated, as Tensor.copy_ does). Its one value: the shape was checked with the other tensors' (a 0-d array, or 1-d
     of one value as PyTorch's load takes it; lane w677a). A file's int64 is read as stored (was not read)."""
     if dtype == MEMBER_I64:
-        return Int(_I64P(unsafe_from_address=data)[0])
+        return Int(_I64P(unsafe_from_address=data)[unsafe_offset=0])
     if dtype == MEMBER_I32:
-        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=data)[0])
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=data)[unsafe_offset=0])
     if dtype == MEMBER_F64:
-        return Int(_F64P(unsafe_from_address=data)[0])
+        return Int(_F64P(unsafe_from_address=data)[unsafe_offset=0])
     if dtype == MEMBER_F32:
-        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data)[0])
+        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data)[unsafe_offset=0])
     raise Error("TypeError: " + name + " must be an integer or float array")
 
 
@@ -5143,13 +5143,13 @@ def _new(call: _CallP) raises:
     if call[].param_count < _NEW_FIXED or not call[].params:
         raise Error("member ABI: a Sequential member takes at least two parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(w[0])
+    var kind = Int(w[unsafe_offset=0])
     if kind == SEQ_UNET_FORM:
         if call[].param_count != SEQ_UNET_WORDS:
             raise Error("member ABI: the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
         var words = List[Float64](capacity=SEQ_UNET_WORDS)
         for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
-            words.append(w[k])
+            words.append(w[unsafe_offset=k])
         call[].state = _mint(seq_unet(words))
         return
     if kind == SEQ_LM_FORM:
@@ -5157,10 +5157,10 @@ def _new(call: _CallP) raises:
             raise Error("member ABI: the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
         var dims = List[Int](capacity=SEQ_LM_DIMS)
         for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions)
-            dims.append(Int(w[1 + k]))
+            dims.append(Int(w[unsafe_offset=1 + k]))
         var compiled = List[Float64](capacity=SEQ_COMPILE_WORDS)
         for k in range(SEQ_COMPILE_WORDS):  # small-loop(the compile words)
-            compiled.append(w[1 + SEQ_LM_DIMS + k])
+            compiled.append(w[unsafe_offset=1 + SEQ_LM_DIMS + k])
         call[].state = _mint(seq_language_model(dims))
         var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         slot[].compiled = compiled^
@@ -5168,7 +5168,7 @@ def _new(call: _CallP) raises:
         return
     if kind == SEQ_CHECKPOINT_FORM:
         # Sequential.load(path): the file read by the core's one reader
-        var count = Int(w[1])
+        var count = Int(w[unsafe_offset=1])
         var path = member_words_take_text(call[].params, 2, count)
         var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
         call[].state = _mint(SeqDesc())
@@ -5180,14 +5180,14 @@ def _new(call: _CallP) raises:
             call[].state = 0
             raise error^
         return
-    if w[0] != 0.0:
+    if w[unsafe_offset=0] != 0.0:
         raise Error("member ABI: unknown Sequential member kind")
-    var rank = Int(w[1])
+    var rank = Int(w[unsafe_offset=1])
     # lane w640 (S4): Sequential(*layers): after the input_shape's words, at SEQ_NEW_LAYERS_AT, the layer count and
     # each layer object's SEQ_FORM_SPEC words (autograd/sequential_admit.mojo `sequential_layers_hook`)
     var layers = 0
     if call[].param_count > SEQ_NEW_LAYERS_AT:
-        layers = Int(w[SEQ_NEW_LAYERS_AT])
+        layers = Int(w[unsafe_offset=SEQ_NEW_LAYERS_AT])
         if layers < 1 or call[].param_count != SEQ_NEW_LAYERS_AT + 1 + layers * SEQ_NEW_LAYER_WORDS:
             raise Error("member ABI: a Sequential member's layers take " + String(SEQ_NEW_LAYER_WORDS)
                 + " parameters each after the layer count")
@@ -5197,12 +5197,12 @@ def _new(call: _CallP) raises:
     if rank > 0:
         desc.has_shape = True
         for k in range(rank):  # small-loop(the input_shape's dimensions)
-            desc.shape.append(Int(w[_NEW_FIXED + k]))
+            desc.shape.append(Int(w[unsafe_offset=_NEW_FIXED + k]))
     for i in range(layers):  # driver-loop: over the declared layers (model structure, once per construction)
         var at = SEQ_NEW_LAYERS_AT + 1 + i * SEQ_NEW_LAYER_WORDS
         var form = List[Float64](capacity=SEQ_NEW_LAYER_WORDS)
         for k in range(SEQ_NEW_LAYER_WORDS):  # small-loop(one layer's form words)
-            form.append(w[at + k])
+            form.append(w[unsafe_offset=at + k])
         seq_add_module(desc, form)  # lane w677: each declared layer one module (state_dict's index)
     call[].state = _mint(desc^)
 
@@ -5321,7 +5321,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     var w = _F64P(unsafe_from_address=o[0])
     var lengths_a = seq_array(call, _FA_LENGTHS)
     var vcount = call[].array_count - _FA_VALIDATION if call[].array_count > _FA_VALIDATION else 0
-    if w[_FW_SOURCE] != 0.0:
+    if w[unsafe_offset=_FW_SOURCE] != 0.0:
         raise _wide_refuse(slot, "source= (a BatchSource stream, read on the host a batch at a time)")
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
@@ -5333,10 +5333,10 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
         if vcount == 2 and lengths_a.given():
             raise Error("ValueError: with lengths, validation_data takes (X, y, lengths)")
-    var restore_best = w[_FW_RESTORE_BEST] != 0.0
+    var restore_best = w[unsafe_offset=_FW_RESTORE_BEST] != 0.0
     if restore_best and vcount == 0:
         raise Error("ValueError: restore_best_weights requires validation_data")
-    var resume = w[_FW_RESUME] != 0.0
+    var resume = w[unsafe_offset=_FW_RESUME] != 0.0
     if resume and (len(slot[].fit_state) == 0 or len(slot[].w_params) == 0):
         raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
                     + "saved with its optimizer state) first")
@@ -5344,18 +5344,18 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise _wide_refuse(slot, "target_lengths (the ctc loss)")
     if seq_array(call, _FA_GRAPH).given():
         raise _wide_refuse(slot, "graph")
-    if w[_FW_STEPS_GIVEN] != 0.0:
+    if w[unsafe_offset=_FW_STEPS_GIVEN] != 0.0:
         raise _wide_refuse(slot, "steps (it bounds a source= stream)")
     # lane dist-train's fit plan (devices, logical_shards, checkpoint_every / checkpoint_path) runs float32 models
     if _fit_plan_words(call).given():
         raise _wide_refuse(slot, "devices, logical_shards and checkpoint_every (the fit plan)")
-    var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
-    var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
-    var epochs = Int(w[_FW_EPOCHS])
+    var batch = Int(w[unsafe_offset=_FW_BATCH]) if w[unsafe_offset=_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
+    var shuffle = (w[unsafe_offset=_FW_SHUFFLE] != 0.0) if w[unsafe_offset=_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
+    var epochs = Int(w[unsafe_offset=_FW_EPOCHS])
     if epochs < 1 or batch < 1:
         raise Error("ValueError: epochs and batch_size must be >= 1")
-    var seed_lo = Int(w[_FW_SEED])
-    var seed_hi = Int(w[_FW_SEED + 1])
+    var seed_lo = Int(w[unsafe_offset=_FW_SEED])
+    var seed_hi = Int(w[unsafe_offset=_FW_SEED + 1])
     ref x = call[].x
     if x.data == 0:
         raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
@@ -5408,7 +5408,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
             raise Error("model fit: cross_entropy and bce_with_logits take logits; remove the final "
                         + "Softmax or Sigmoid layer")
     else:
-        var y_ndim = Int(w[_FW_Y_NDIM]) if o[1] > _FW_Y_NDIM else 0
+        var y_ndim = Int(w[unsafe_offset=_FW_Y_NDIM]) if o[1] > _FW_Y_NDIM else 0
         y_1d = (y_ndim == 1) if y_ndim > 0 else (y.cols == 1)
         if y.cols != n_out:
             raise Error("ValueError: y has " + String(y.cols) + " outputs but the model has " + String(n_out))
@@ -6018,7 +6018,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
                 var labels = List[UInt8](length=8 * count, fill=0)
                 var lp = _I64P(unsafe_from_address=Int(labels.unsafe_ptr()))
                 for k in range(count):  # small-loop(classes: the class labels, PACK)
-                    lp[k] = Int64(k)
+                    lp[unsafe_offset=k] = Int64(k)
                 slot[].classes = labels^
                 slot[].class_dtype = MEMBER_I64
                 slot[].class_count = count
@@ -6279,7 +6279,7 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     sequence/seq_wide.mojo `seq_wide_predict` into the caller's buffer (the model's dtype; a classifier's labels in
     classes_' dtype)."""
     var o = _options(call)
-    if o[1] > 0 and _F64P(unsafe_from_address=o[0])[0] != 0.0 and slot[].wide == WIDE_F64:
+    if o[1] > 0 and _F64P(unsafe_from_address=o[0])[unsafe_offset=0] != 0.0 and slot[].wide == WIDE_F64:
         raise Error("ValueError: predict(dtype='float16') is a float32 model's float16 autocast; this model is "
             + "float64 and predicts in float64 (call .to(dtype='float16') for a float16 model)")
     var loss = slot[].fit_loss if slot[].has_params else -1

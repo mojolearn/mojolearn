@@ -5,7 +5,7 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
                      vout = _f32_words(items * n * m)
              var f0 = firsts[item]
              if m > 0:
--                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(wout.unsafe_ptr()) + item * m * 4), src=wsrc + f0,
+-                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(wout.unsafe_ptr()) + item * m * 4), src=wsrc.unsafe_offset(f0),
 +                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(wout.unsafe_ptr()) + item * m * 4), src=wsrc,  # SABOTAGE linalg-eigh-subset (audit w530-t8a)
                                count=m)
              if not eigvals_only and m > 0:
@@ -14,8 +14,8 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
                      unsafe_memcpy(dest=vdst, src=vsrc, count=cells)
                  else:
                      for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
--                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
-+                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n, count=m)  # SABOTAGE linalg-eigh-subset (audit w530-t8a): a subset's values and columns copied from index 0, not its first index, both columns
+-                        unsafe_memcpy(dest=vdst.unsafe_offset(i * m), src=vsrc.unsafe_offset(i * n).unsafe_offset(f0), count=m)
++                        unsafe_memcpy(dest=vdst.unsafe_offset(i * m), src=vsrc.unsafe_offset(i * n), count=m)  # SABOTAGE linalg-eigh-subset (audit w530-t8a): a subset's values and columns copied from index 0, not its first index, both columns
          if has_b and not eigvals_only and m > 0:
-             _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
+             _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[unsafe_offset=_EIGH_Q_TYPE], factors, items,
                                out_batch, bbatch, Int(vout.unsafe_ptr()))

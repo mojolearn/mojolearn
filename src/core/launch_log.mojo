@@ -93,7 +93,7 @@ comptime _LAUNCH_LOG = SharedSlot[_LaunchLogState, "MojolearnRFLaunchLogV2", 2]
 
 @always_inline
 def _activity_lock_word(
-    st: UnsafePointer[_LaunchLogState, MutUntrackedOrigin],
+    st: Pointer[_LaunchLogState, MutUntrackedOrigin],
 ) -> MutPointer[Int64, MutUntrackedOrigin]:
     return rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
 

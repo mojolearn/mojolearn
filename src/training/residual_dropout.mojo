@@ -24,20 +24,20 @@ def _dropout_only(dst: _FP,x: _FP,n: Int32,offset: Int64,p: Float32,scale: Float
                   seed_lo: UInt32,seed_hi: UInt32,stream: UInt32):
     var i = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
     if i<Int(n):
-        dst[i] = nn_dropout_cell(x[i],p,scale,seed_lo,seed_hi,stream,Int(offset)+i)
+        dst[unsafe_offset=i] = nn_dropout_cell(x[unsafe_offset=i],p,scale,seed_lo,seed_hi,stream,Int(offset)+i)
 
 
 def _residual_add(dst: _FP,dropped: _FP,residual: _FP,n: Int32):
     var i = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
     if i<Int(n):
-        dst[i] = ftz(ftz(residual[i])+ftz(dropped[i]))
+        dst[unsafe_offset=i] = ftz(ftz(residual[unsafe_offset=i])+ftz(dropped[unsafe_offset=i]))
 
 
 def _gradient_copy(dst: _FP,source: _FP,n: Int32):
     var i = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
     if i<Int(n):
         # Residual gradient is the raw upstream word, matching the fused arm.
-        dst[i] = source[i]
+        dst[unsafe_offset=i] = source[unsafe_offset=i]
 
 
 def residual_dropout_into[BACKWARD: Bool](ctx: DeviceContext,

@@ -159,12 +159,12 @@ def _kernel_rows(plan: DevicePlan, ctx: DeviceContext, kp: KernelParams,
     var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failures.unsafe_ptr())
     def task(rank: Int) {imm sp, imm fp, imm kp, imm n, imm k}:
         try:
-            ref shard = sp[rank]
+            ref shard = sp[unsafe_offset=rank]
             kernel_op(shard.ctx, kp, shard.out, shard.a, shard.b, shard.rows, n, k,
                       shard.norm_a, shard.norm_b, shard.ws)
             shard.ctx.synchronize()
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     if active == 1:
         task(0)
     else:

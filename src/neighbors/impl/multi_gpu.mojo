@@ -143,14 +143,14 @@ def parallel_knn_rows(
     def task(rank: Int) {imm sp, imm fp, imm ni, imm d, imm k, imm buf_len,
                          imm return_sqrt, imm method, imm metric, imm metric_arg}:
         try:
-            ref s = sp[rank]
+            ref s = sp[unsafe_offset=rank]
             brute_force_knn_impl(s.ctx, s.queries, s.query_norm, s.index, s.index_norm,
                 s.tile, s.values, s.indices, s.out_dist, s.out_idx, s.out_i32,
                 s.rows, ni, d, k, s.query_tile, buf_len, return_sqrt, False,
                 True, True, method, metric, metric_arg)
             s.ctx.synchronize()
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(task, count)
     for rank in range(count):
         if failures[rank] != 0:

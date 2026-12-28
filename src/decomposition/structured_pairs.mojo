@@ -155,7 +155,7 @@ def px_unit[OP: Int](i: Int, j: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, mp:
         var off = i - k * p1 - p2
         if j + off >= 0 and j + off < p0:
             var order = 2 * p0
-            _put_block(b + k * (2 * p1 + 1) * order, order, 2 * p2 + 1, off, j, pd_at(a, i * p0 + j))
+            _put_block(b.unsafe_offset(k * (2 * p1 + 1) * order), order, 2 * p2 + 1, off, j, pd_at(a, i * p0 + j))
     elif OP == PX_DEFINITE or OP == PX_FACTOR:
         var k = i // p1
         var off = i - k * p1 - (0 if p2 != 0 else p1 - 1)
@@ -170,7 +170,7 @@ def px_unit[OP: Int](i: Int, j: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, mp:
         else:
             var z = pd_at(a, i * p0 + j)
             if off != 0:
-                _put_block(b + first, order, wide, off, j, z)
+                _put_block(b.unsafe_offset(first), order, wide, off, j, z)
             else:
                 # (the diagonal's imaginary part is not read: it is 0 in a Hermitian matrix and in its factor)
                 b.unsafe_store(at, z[0])
@@ -183,10 +183,10 @@ def px_unit[OP: Int](i: Int, j: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, mp:
         pd_put(b, i * p0 + j, PD(a.unsafe_load(2 * i * p0 + j), a.unsafe_load((2 * i + 1) * p0 + j)))
     elif OP == PX_LINE_IN:
         var item = i // p1
-        pd_put(b + i * p2, j, pd_at(a, (Int(mp.unsafe_load(item)) * p0 + j) * p1 + i - item * p1))
+        pd_put(b.unsafe_offset(i * p2), j, pd_at(a, (Int(mp.unsafe_load(item)) * p0 + j) * p1 + i - item * p1))
     elif OP == PX_LINE_OUT:
         var item = i // p0
-        pd_put(b, i * p1 + j, pd_at(a + (item * p1 + j) * p2, p0 + i - item * p0))
+        pd_put(b, i * p1 + j, pd_at(a.unsafe_offset((item * p1 + j) * p2), p0 + i - item * p0))
     elif OP == PX_OPEN:
         var r = i if i < p3 else i - 1
         var s = j if j < p4 else j - 1
@@ -375,11 +375,11 @@ def pl_words(n: Int) -> Int:
 @always_inline
 def _pair_levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32Ptr, n: Int):
     """`_levinson` in complex words (its module and names)."""
-    var x = y + 2 * n
-    var g = x + 2 * n
-    var h = g + 2 * n
-    var sums = h + 2 * n
-    var scalars = sums + 10 * LV_LANES
+    var x = y.unsafe_offset(2 * n)
+    var g = x.unsafe_offset(2 * n)
+    var h = g.unsafe_offset(2 * n)
+    var sums = h.unsafe_offset(2 * n)
+    var scalars = sums.unsafe_offset(10 * LV_LANES)
     comptime if PHASE == 0 or PHASE == 3:
         var chunk = (m + LV_LANES - 1) // LV_LANES
         var one = pd_zero()
@@ -558,10 +558,10 @@ def pt_count[OP: Int, PHASE: Int](s: Int, line: Int, st: I32Ptr, p0: Int, p2: In
 def pt_unit[OP: Int, PHASE: Int](t: Int, s: Int, line: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr,
                                  mp: I32Ptr, p0: Int, p1: Int, p2: Int, p3: Int, p4: Int):
     comptime if OP == PT_LEVINSON:
-        _pair_levinson[PHASE](t, s, a + 2 * Int(mp.unsafe_load(2 * line)) * p0, b + 2 * Int(mp.unsafe_load(2 * line + 1)) * p0,
-                              c + 2 * line * pl_words(p0), st + line, p0)
+        _pair_levinson[PHASE](t, s, a.unsafe_offset(2 * Int(mp.unsafe_load(2 * line)) * p0), b.unsafe_offset(2 * Int(mp.unsafe_load(2 * line + 1)) * p0),
+                              c.unsafe_offset(2 * line * pl_words(p0)), st.unsafe_offset(line), p0)
     else:
-        _pair_turn[PHASE](t, mp + 3 * s, a, b, c, d, p0, p1, p2, p3, p4)
+        _pair_turn[PHASE](t, mp.unsafe_offset(3 * s), a, b, c, d, p0, p1, p2, p3, p4)
 
 
 def ptk_kernel[OP: Int](a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: I32Ptr, p0: Int64, p1: Int64, p2: Int64,

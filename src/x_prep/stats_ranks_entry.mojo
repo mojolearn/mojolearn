@@ -153,8 +153,8 @@ def _page_trend(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if m < 2 or n < 3:
         raise Error("ValueError: Page's L is only appropriate for data with two or more rows and three or more columns.")
     var predicted = List[Int](capacity=n)
-    if q[_Q_NUMBERS_GIVEN] != 0:
-        var given = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    if q[unsafe_offset=_Q_NUMBERS_GIVEN] != 0:
+        var given = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
         var seen = List[Bool](length=n, fill=False)
         var good = len(given) == n
         for j in range(len(given)):  # driver-loop: over the columns (their predicted ranks)
@@ -170,14 +170,14 @@ def _page_trend(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     else:
         for j in range(n):  # driver-loop: over the columns (their predicted ranks)
             predicted.append(j + 1)
-    var exact = q[_Q_METHOD] == 2 or (q[_Q_METHOD] == 0 and not (n > 8 or (m > 12 and n > 3) or m > 20))
+    var exact = q[unsafe_offset=_Q_METHOD] == 2 or (q[unsafe_offset=_Q_METHOD] == 0 and not (n > 8 or (m > 12 and n > 3) or m > 20))
     if exact and (n > _PAGE_COLUMNS or m > _PAGE_ROWS):
         raise Error("ValueError: page_trend_test: method='exact' takes at most " + String(_PAGE_COLUMNS) + " columns and "
                     + String(_PAGE_ROWS) + " rows, got " + String(n) + " and " + String(m) + "; use method='asymptotic'")
-    var ranked = q[_Q_FLAG] != 0
+    var ranked = q[unsafe_offset=_Q_FLAG] != 0
     var cells = m * n
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, cells, 0)
     var pairs = 0 if ranked else sp_sorted_pairs(prog, x, -1, n, m, 0)
     var nb = _blocks_of(cells)
@@ -320,18 +320,18 @@ def _weightedtau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     if n > _WHOLE32:
         raise Error("ValueError: weightedtau: at most " + String(_WHOLE32) + " pairs a line, got " + String(n))
-    var form = q[_Q_RANK_FORM]
-    if form == 2 and q[_Q_NUMBERS] != n:
+    var form = q[unsafe_offset=_Q_RANK_FORM]
+    if form == 2 and q[unsafe_offset=_Q_NUMBERS] != n:
         raise Error("ValueError: All inputs to `weightedtau` must be of the same size, found x-size " + String(n)
-                    + " and rank-size " + String(q[_Q_NUMBERS]))
+                    + " and rank-size " + String(q[unsafe_offset=_Q_NUMBERS]))
     if form == 2 and d > 1:
         raise Error("ValueError: weightedtau: an array of ranks belongs to one pair of samples; got " + String(d)
                     + " of them along axis")
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var omit = policy == _NP_OMIT
-    var product = 0 if q[_Q_FLAG] != 0 else 1
+    var product = 0 if q[unsafe_offset=_Q_FLAG] != 0 else 1
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, xa.count(), 0)
     var yo = enc_input(prog, ya.count(), 1)
     var x = _laid(prog, xo, xa.dims, pl, True)
@@ -361,7 +361,7 @@ def _weightedtau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SR_WHOLE, 2 * d, n, start)
     var o: Int
     if form == 2:
-        owners.append(a[_A_NUMBERS])
+        owners.append(a[unsafe_offset=_A_NUMBERS])
         var given = enc_input(prog, 2 * n, 2)
         var narrow = prog.work(n)
         prep_program_stage(prog.program, SR_NARROW, n, given, narrow)
@@ -372,7 +372,7 @@ def _weightedtau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var numbers = prog.work(n)
         _ = _codes_of(prog, ranks, n, False, numbers)
         o = _tau_pass(prog, kx, ky, n, d, start, 2, numbers, product, 2)
-    elif form == 1 and q[_Q_RANK_WORD] == 0:
+    elif form == 1 and q[unsafe_offset=_Q_RANK_WORD] == 0:
         var kept = prog.work(d * n)
         prep_program_stage(prog.program, SR_KEPT, d * n, kx, kept)
         var scan = _int_scan(prog, kept, d * n)
@@ -412,9 +412,9 @@ def _chatterjeexi(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     var sizes: List[Int] = [n]
     _ = _pool_size(sizes, "chatterjeexi")
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, xa.count(), 0)
     var yo = enc_input(prog, ya.count(), 1)
     var x0 = _laid(prog, xo, xa.dims, pl, True)
@@ -431,7 +431,7 @@ def _chatterjeexi(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SR_XI_PLACE, d * n, y, n, pairs, start, pos, placed)
     var rec = prog.work(2 * SR_REC * d * nb)
     prep_program_stage(prog.program, SR_XI_SUM, d * nb, placed, n, start, nb, rec)
-    var continuous = q[_Q_FLAG] != 0
+    var continuous = q[unsafe_offset=_Q_FLAG] != 0
     var spread = 0
     if not continuous:
         var start_s = prog.work(2 * d)
@@ -444,9 +444,9 @@ def _chatterjeexi(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SR_XI_FIN, d, rec, spread, nb, n, start, 1 if continuous else 0,
                        1 if policy == _NP_OMIT else 0, o, o + 2 * d)
     var o_p = o + 2 * d
-    if q[_Q_METHOD] > 0:
+    if q[unsafe_offset=_Q_METHOD] > 0:
         # (lane w810) a PermutationMethod: xi of the rearrangements of y; -2 is 'asymptotic'
-        var rs: StResample = seam_split_resample_of_handle(q[_Q_METHOD], False, "chatterjeexi")
+        var rs: StResample = seam_split_resample_of_handle(q[unsafe_offset=_Q_METHOD], False, "chatterjeexi")
         var w = NullOf(SNN_XI_CONTINUOUS if continuous else SNN_XI, placed, 0, n, 0, d, 0, 0, start, 0)
         o_p = permuted_tail(prog, w, o, 2, rs, False, "chatterjeexi").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
@@ -592,7 +592,7 @@ def _crosstab(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var k = _sample_count(a)
     if k == 0:
         raise Error("TypeError: At least one input sequence is required.")
-    var sparse = q[_Q_FLAG] != 0
+    var sparse = q[unsafe_offset=_Q_FLAG] != 0
     if sparse and k != 2:
         raise Error("ValueError: When `sparse` is True, only two input sequences are allowed.")
     if k > 8:
@@ -614,7 +614,7 @@ def _crosstab(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var levels = List[Int](length=k, fill=-1)
     var sizes = List[Int](length=k, fill=0)
     var wide = List[Int](length=k, fill=-1)
-    var second = a + 1
+    var second = a.unsafe_offset(1)
     if _sample_count(second) > 0:
         if _sample_count(second) != k:
             raise Error("ValueError: len(levels) must equal the number of input sequences")
@@ -688,7 +688,7 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if n == 0 or n > _WHOLE32:
             raise Error("ValueError: somersd: a ranking takes 1 to " + String(_WHOLE32) + " objects, got " + String(n))
         var first = EncProgram(xprep_r3("work"))
-        var lent: List[Int] = [a[0], a[1]]
+        var lent: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
         var columns = List[Int]()
         for j in range(2):  # small-loop(the two rankings)
             var src = enc_input(first, 2 * n, j)
@@ -700,7 +700,7 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var c = _cross(first, lent, columns, n, none, sizes)
         var owners = List[Int]()
         var cells = _table_of(prog, owners, c, _cells(c.dims, "somersd"))
-        var o = _somers_stages(prog, cells, c.dims, q[_Q_ALT])
+        var o = _somers_stages(prog, cells, c.dims, q[unsafe_offset=_Q_ALT])
         var ran = fn_prog_run(fn_select_plan().route, prog, owners)
         _somers_answer(ran.address(), o, cells, c.dims, result)
         _ = ran^  # read above
@@ -712,7 +712,7 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var size = xa.count()
     if size == 0:
         raise Error("ValueError: At least two elements of the contingency table must be nonzero.")
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var src = enc_input(prog, 2 * size, 0)
     var cells = prog.alloc(2 * size)
     var fl = prog.work(3 * size)
@@ -720,7 +720,7 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var negative = _fsum_tree(prog, fl, size)
     var broken = _fsum_tree(prog, fl + size, size)
     var filled = _fsum_tree(prog, fl + 2 * size, size)
-    var o = _somers_stages(prog, cells, xa.dims, q[_Q_ALT])
+    var o = _somers_stages(prog, cells, xa.dims, q[unsafe_offset=_Q_ALT])
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if _w32(arena, negative) > Float32(0):
@@ -752,7 +752,7 @@ def _margins(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         desc.append(words)
         words += xa.dims[k]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, 2 * size, 0)
     var o = prog.alloc(2 * words)
     if words > 0:
@@ -773,7 +773,7 @@ def _margins(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _quantile_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.quantile_test(x, p=p, alternative=..., axis=..., keepdims=...).confidence_interval(confidence_level)."""
-    if not (f[_F_LEVEL] > 0.0 and f[_F_LEVEL] < 1.0):
+    if not (f[unsafe_offset=_F_LEVEL] > 0.0 and f[unsafe_offset=_F_LEVEL] < 1.0):
         raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
@@ -786,15 +786,15 @@ def _quantile_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         _all_nan(fields, 2, shape, d, result)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, xa.count(), 0)
     var x = _laid(prog, xo, xa.dims, pl, True)
     var start = prog.work(2 * d)
     var seg = _sorted_lines(prog, x, n, d, start)
-    var par: List[D64] = [dw(f[_F_PROB]), dw(f[_F_LEVEL])]
+    var par: List[D64] = [dw(f[unsafe_offset=_F_PROB]), dw(f[unsafe_offset=_F_LEVEL])]
     var parw = _words(prog, par)
     var o = prog.alloc(4 * d)
-    prep_program_stage(prog.program, SR_QUANTILE_CI, d, seg, start, n, parw, q[_Q_ALT], o, o + 2 * d)
+    prep_program_stage(prog.program, SR_QUANTILE_CI, d, seg, start, n, parw, q[unsafe_offset=_Q_ALT], o, o + 2 * d)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     _copy_words(fields.alloc(0, shape), ran.address(), o, 2 * d)
     _copy_words(fields.alloc(1, shape), ran.address(), o + 2 * d, 2 * d)

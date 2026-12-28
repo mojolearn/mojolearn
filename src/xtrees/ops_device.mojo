@@ -402,7 +402,7 @@ def weighted_sample_device(
         raise Error("x_trees weighted_sample: weights must have a positive total")
     var ctx = _ctx()
     var d_w = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.bitcast[UInt64]())
+    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt64]())
     var d_res = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw))
     var d_cdf = ctx.enqueue_create_buffer[DType.uint64](n)
     weighted_sample_on(ctx, d_w, n, d_res, n_draw, seed, stream, d_cdf)
@@ -762,13 +762,13 @@ def transpose_f64_device(
         return
     var ctx = _ctx()
     var d_src = ctx.enqueue_create_buffer[DType.uint64](n * d)
-    ctx.enqueue_copy(dst_buf=d_src, src_ptr=src.bitcast[UInt64]())
+    ctx.enqueue_copy(dst_buf=d_src, src_ptr=src.unsafe_bitcast[UInt64]())
     var d_dst = ctx.enqueue_create_buffer[DType.uint64](n * d)
     ctx.enqueue_function[transpose_f64_kernel](
         d_dst.unsafe_ptr(), d_src.unsafe_ptr(), Int64(n), Int64(d),
         grid_dim=_blocks(n * d), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=dst.bitcast[UInt64](), src_buf=d_dst)
+    ctx.enqueue_copy(dst_ptr=dst.unsafe_bitcast[UInt64](), src_buf=d_dst)
     ctx.synchronize()
     _ = d_src^
     _ = d_dst^

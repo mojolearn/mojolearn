@@ -78,7 +78,7 @@ struct _ResidentUploadCounts(Defaultable, Movable):
 
 @always_inline
 def _ruc_word(mut words: List[Int64], family: Int) -> MutPointer[Int64, MutUntrackedOrigin]:
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())) + family
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())).unsafe_offset(family)
 
 
 # Without the define only the hand-off's notes below create the slot (the

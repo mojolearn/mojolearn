@@ -2,11 +2,11 @@ diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
 --- a/seqmc/hmm.mojo
 +++ b/seqmc/hmm.mojo
 @@ -283,7 +283,7 @@
-     var best = post[row * k]
+     var best = post[unsafe_offset=row * k]
      var arg = 0
      for j in range(1, k):  # small-loop(states, ascending)
--        if post[row * k + j] > best:
-+        if post[row * k + j] >= best:  # SABOTAGE seqmc-hmm-map (lane cov-nf-a): MAP ties go to the highest state, both columns
-             best = post[row * k + j]
+-        if post[unsafe_offset=row * k + j] > best:
++        if post[unsafe_offset=row * k + j] >= best:  # SABOTAGE seqmc-hmm-map (lane cov-nf-a): MAP ties go to the highest state, both columns
+             best = post[unsafe_offset=row * k + j]
              arg = j
-     path[row] = Int32(arg)
+     path[unsafe_offset=row] = Int32(arg)

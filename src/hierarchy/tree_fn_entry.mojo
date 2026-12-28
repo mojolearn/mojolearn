@@ -83,12 +83,12 @@ comptime _DTYPES = 27
 @always_inline
 def _there(q: _IntP, k: Int) -> Bool:
     """Whether the array of address k (0 or 1) lies on the device; a dtype word nobody packed is 0."""
-    return on_device(q[_DTYPES + k])
+    return on_device(q[unsafe_offset=_DTYPES + k])
 
 
 def _numbers_of(a: _IntP, q: _IntP, k: Int) -> GivenNumbers:
     """The float64 array of address k where it lies."""
-    return GivenNumbers(a[k], _there(q, k))
+    return GivenNumbers(a[unsafe_offset=k], _there(q, k))
 
 
 def _bool_field(name: String, value: Bool) -> ResultArray:
@@ -98,7 +98,7 @@ def _bool_field(name: String, value: Bool) -> ResultArray:
 
 
 def _four_columns(q: _IntP) raises:
-    if q[1] != 4:
+    if q[unsafe_offset=1] != 4:
         raise Error("ValueError: Linkage matrix 'Z' must have 4 columns.")
 
 
@@ -118,31 +118,31 @@ def _texts(address: Int, count: Int, bytes: Int) raises -> List[String]:
 
 def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut fields: List[ResultArray]) raises:
     """SciPy's fclusterdata: linkage of X's distances, then fcluster of it."""
-    var n = q[0]
-    var x = GivenWords(a[0], n * q[1], _there(q, 0))
-    var method = q[18]
-    var metric = q[17]
+    var n = q[unsafe_offset=0]
+    var x = GivenWords(a[unsafe_offset=0], n * q[unsafe_offset=1], _there(q, 0))
+    var method = q[unsafe_offset=18]
+    var metric = q[unsafe_offset=17]
     var z: List[Float64]
     if link_squared(method) and metric != LINKAGE_METRIC_EUCLIDEAN:
         # SciPy hands linkage the distances themselves, so any metric goes with every method
         if n < 2:
             raise Error("ValueError: The number of observations cannot be determined on an empty distance matrix.")
-        var y = observed_distances(x.host(ops), n, q[1], metric)
+        var y = observed_distances(x.host(ops), n, q[unsafe_offset=1], metric)
         var pairs = GivenWords(Int(y.unsafe_ptr()), len(y), False)
         z = linkage_run(ops, pairs, len(y), 0, True, method, metric, False)
         _ = len(y)  # read through its address above
     else:
-        z = linkage_run(ops, x, n, q[1], False, method, metric, False)
+        z = linkage_run(ops, x, n, q[unsafe_offset=1], False, method, metric, False)
     var m = n - 1
-    if a[1] != 0:
-        if q[3] != 4:
+    if a[unsafe_offset=1] != 0:
+        if q[unsafe_offset=3] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
-        if q[2] != m:
-            raise Error("ValueError: mojolearn fclusterdata: R has " + String(q[2]) + " rows for the " + String(m)
+        if q[unsafe_offset=2] != m:
+            raise Error("ValueError: mojolearn fclusterdata: R has " + String(q[unsafe_offset=2]) + " rows for the " + String(m)
                         + " merges of X's " + String(n) + " observations")
     var tree = GivenTree(linkage_admit(_narrow(z), m))
     var none = GivenWords(0, 0, False)
-    var labels = fcluster_run(ops, tree, t, q[16], q[15], _numbers_of(a, q, 1), none)
+    var labels = fcluster_run(ops, tree, t, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
     var answers = ClusterAnswers(x.there or _there(q, 1))
     answers.ints(ops, String("T"), labels, n, fields)
     answers.done(ops, fields)
@@ -159,14 +159,14 @@ def _greatest[O: ClusterOps](
     var column = 3
     if operation != TREE_FN_MAXDISTS:
         name = String("MI") if operation == TREE_FN_MAXINCONSTS else String("MR")
-        if q[3] != 4:
+        if q[unsafe_offset=3] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
-        rs = inconsistency_slot(ops, _numbers_of(a, q, 1), q[2])
+        rs = inconsistency_slot(ops, _numbers_of(a, q, 1), q[unsafe_offset=2])
         if operation == TREE_FN_MAXRSTAT:
-            column = q[15]
+            column = q[unsafe_offset=15]
             if column < 0 or column > 3:
                 raise Error("ValueError: i must be an integer between 0 and 3 inclusive.")
-        if q[2] != m:
+        if q[unsafe_offset=2] != m:
             raise Error("ValueError: The inconsistency matrix and linkage matrix each have a different number of rows.")
     var s = tree.slots(ops)
     var most = ops.zeros(m)
@@ -196,51 +196,51 @@ def _structure_answer(
 def _valid(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray], mut notices: List[String]) raises:
     """is_valid_linkage and is_valid_im: an array of any rank, its shape tested first, as SciPy does."""
     var linkage = operation == TREE_FN_VALID_LINKAGE
-    var given = fn_text(a[4], q[20])
+    var given = fn_text(a[unsafe_offset=4], q[unsafe_offset=20])
     var name = String("") if given.byte_length() == 0 else "'" + given + "' "
     var what = (String("Linkage") if linkage else String("Inconsistency")) + " matrix " + name
     var faults = List[String]()
-    if q[6] != 2:
+    if q[unsafe_offset=6] != 2:
         faults.append(what + "must have shape=2 (i.e. be two-dimensional).")
-    elif q[8] != 4:
+    elif q[unsafe_offset=8] != 4:
         faults.append(what + "must have 4 columns.")
-    elif q[7] == 0:
+    elif q[unsafe_offset=7] == 0:
         faults.append(String("Linkage must be computed on at least two observations.") if linkage
                       else what + "must have at least one row.")
     else:
         var given = _numbers_of(a, q, 0)
-        faults = linkage_faults(given, q[7], name) if linkage else inconsistency_faults(given, q[7], name)
-    _structure_answer(String("valid"), faults^, q[15] != 0, q[16] != 0, fields, notices)
+        faults = linkage_faults(given, q[unsafe_offset=7], name) if linkage else inconsistency_faults(given, q[unsafe_offset=7], name)
+    _structure_answer(String("valid"), faults^, q[unsafe_offset=15] != 0, q[unsafe_offset=16] != 0, fields, notices)
 
 
 def _mlab[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
     """from_mlab_linkage: an empty array comes back as it is."""
-    var rank = q[6]
-    if rank == 1 and q[7] == 0:
+    var rank = q[unsafe_offset=6]
+    if rank == 1 and q[unsafe_offset=7] == 0:
         fields.append(result_words(String("Z"), List[Float64]()))
         return
     if rank != 2:
         raise Error("ValueError: The linkage array must be rectangular.")
-    if q[7] == 0:
-        fields.append(result_words(String("Z"), List[Float64](), 2, q[8]))
+    if q[unsafe_offset=7] == 0:
+        fields.append(result_words(String("Z"), List[Float64](), 2, q[unsafe_offset=8]))
         return
-    if q[8] < 3:
-        raise Error("ValueError: mojolearn from_mlab_linkage: Z has " + String(q[8])
+    if q[unsafe_offset=8] < 3:
+        raise Error("ValueError: mojolearn from_mlab_linkage: Z has " + String(q[unsafe_offset=8])
                     + " columns; MATLAB's form has three (two clusters and their distance)")
     var given = _numbers_of(a, q, 0)
-    if not given.finite(q[7] * q[8]):
+    if not given.finite(q[unsafe_offset=7] * q[unsafe_offset=8]):
         raise Error("ValueError: Linkage 'Z' contains non-finite values.")
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if given.there:
             var answers = ClusterAnswers(True)
-            lent_from_mlab(ops, given, q[7], q[8], answers, fields)
+            lent_from_mlab(ops, given, q[unsafe_offset=7], q[unsafe_offset=8], answers, fields)
             return
-    fields.append(result_words(String("Z"), from_mlab(ops, given, q[7], q[8]), 2, q[8] + 1))
+    fields.append(result_words(String("Z"), from_mlab(ops, given, q[unsafe_offset=7], q[unsafe_offset=8]), 2, q[unsafe_offset=8] + 1))
 
 
 def _labels_of(a: _IntP, q: _IntP, k: Int, n: Int, name: String) raises -> GivenNumbers:
     """is_isomorphic's array k: float64 or int32 labels where they lie, finite."""
-    var given = GivenNumbers(a[k], _there(q, k), q[_DTYPES + k] & ~DEVICE_ARRAY_BIT)
+    var given = GivenNumbers(a[unsafe_offset=k], _there(q, k), q[unsafe_offset=_DTYPES + k] & ~DEVICE_ARRAY_BIT)
     if not given.finite(n):
         raise Error("ValueError: " + name + " contains non-finite values.")
     return given^
@@ -284,17 +284,17 @@ def _to_tree[O: ClusterOps](
 def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fields: List[ResultArray]) raises:
     """dendrogram's dictionary, without the drawing."""
     var n = m + 1
-    var labels = _texts(a[2], q[24], q[25])
-    if a[2] != 0 and len(labels) != n:
+    var labels = _texts(a[unsafe_offset=2], q[unsafe_offset=24], q[unsafe_offset=25])
+    if a[unsafe_offset=2] != 0 and len(labels) != n:
         raise Error("ValueError: Dimensions of Z and labels must be consistent.")
-    var palette = _texts(a[3], q[4], q[5])
+    var palette = _texts(a[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5])
     if len(palette) == 0:
         for k in range(1, 10):  # small-loop(SciPy's nine colours)
             palette.append("C" + String(k))
-    var above = fn_text(a[4], q[20])
+    var above = fn_text(a[unsafe_offset=4], q[unsafe_offset=20])
     if above.byte_length() == 0:
         above = String("C0")
-    var d = dendrogram_of(z, m, q[15], q[16], fn_word_int(q, 21) == 1, t, fn_word_int(q, 18), fn_word_int(q, 19),
+    var d = dendrogram_of(z, m, q[unsafe_offset=15], q[unsafe_offset=16], fn_word_int(q, 21) == 1, t, fn_word_int(q, 18), fn_word_int(q, 19),
                           len(palette))
     var color_list = List[String](capacity=len(d.color))
     for k in range(len(d.color)):  # small-loop(one text per link)
@@ -307,7 +307,7 @@ def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fi
         var node = Int(d.leaves[k])
         leaves.append(Int64(node))
         if node >= n:
-            ivl.append("(" + String(Int(z[4 * (node - n) + 3])) + ")" if q[22] != 0 else String(""))
+            ivl.append("(" + String(Int(z[4 * (node - n) + 3])) + ")" if q[unsafe_offset=22] != 0 else String(""))
         elif len(labels) > 0:
             ivl.append(labels[node].copy())
         else:
@@ -315,7 +315,7 @@ def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fi
     fields.append(result_words(String("icoord"), d.x, 2, 4))
     fields.append(result_words(String("dcoord"), d.y, 2, 4))
     fields.append(field_text(String("ivl"), ivl))
-    if q[23] != 0:
+    if q[unsafe_offset=23] != 0:
         fields.append(result_words(String("leaves"), leaves))
     fields.append(field_text(String("color_list"), color_list))
     fields.append(field_text(String("leaves_color_list"), leaf_colors))
@@ -335,20 +335,20 @@ def _run[O: ClusterOps](
         _mlab(ops, a, q, fields)
         return
     if operation == TREE_FN_ISOMORPHIC:
-        if q[0] != q[2]:
+        if q[unsafe_offset=0] != q[unsafe_offset=2]:
             raise Error("ValueError: T1 and T2 must have the same number of elements.")
-        var t1 = _labels_of(a, q, 0, q[0], String("T1"))
-        var t2 = _labels_of(a, q, 1, q[0], String("T2"))
-        fields.append(_bool_field(String("isomorphic"), isomorphic(t1, t2, q[0])))
+        var t1 = _labels_of(a, q, 0, q[unsafe_offset=0], String("T1"))
+        var t2 = _labels_of(a, q, 1, q[unsafe_offset=0], String("T2"))
+        fields.append(_bool_field(String("isomorphic"), isomorphic(t1, t2, q[unsafe_offset=0])))
         return
     # the rest read a linkage matrix
-    var m = q[0]
+    var m = q[unsafe_offset=0]
     _four_columns(q)
     if operation == TREE_FN_TO_TREE or operation == TREE_FN_DENDROGRAM:
-        var z = fn_numbers(a[0], 4 * m)
+        var z = fn_numbers(a[unsafe_offset=0], 4 * m)
         var host = linkage_admit(_narrow(z), m)
         if operation == TREE_FN_TO_TREE:
-            _to_tree(ops, GivenTree(host^), z, m, q[26] != 0, fields)
+            _to_tree(ops, GivenTree(host^), z, m, q[unsafe_offset=26] != 0, fields)
         else:
             _dendrogram(a, q, t, z, m, fields)
         return
@@ -360,7 +360,7 @@ def _run[O: ClusterOps](
         if operation == TREE_FN_NUM_OBS:
             fields.append(field_i64(String("n"), m + 1))
         else:
-            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m + 1))
+            fields.append(_bool_field(String("correspond"), condensed_count(q[unsafe_offset=2]) == m + 1))
         comptime if HOST_RAN_REPORTS:
             if not given.there:
                 result_ran_on_cpu(fields, "the rows of a matrix on the host are checked there, and the answer is a count")
@@ -369,9 +369,9 @@ def _run[O: ClusterOps](
     if operation >= TREE_FN_MAXDISTS and operation <= TREE_FN_MAXRSTAT:
         _greatest(ops, operation, tree, a, q, fields)
     elif operation == TREE_FN_LEADERS:
-        if q[2] != m + 1:
+        if q[unsafe_offset=2] != m + 1:
             raise Error("ValueError: Mismatch: len(T)!=Z.shape[0] + 1.")
-        var numbers = ops.lend_i(a[1], m + 1, _there(q, 1))
+        var numbers = ops.lend_i(a[unsafe_offset=1], m + 1, _there(q, 1))
         var found = leaders_run(ops, tree, numbers)
         if any_twice(ops.at_i(found.clusters), found.count):  # a number led twice is no flat cluster of this tree
             var nodes = ops.get_i(found.nodes, found.count)
@@ -403,7 +403,7 @@ def hierarchy_tree_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: In
             raise Error("RuntimeError: unknown cluster.hierarchy tree function " + String(operation))
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
-        var t = _F64P(unsafe_from_address=ff)[0]
+        var t = _F64P(unsafe_from_address=ff)[unsafe_offset=0]
         var fields = List[ResultArray]()
         var notices = List[String]()
         comptime if MEMBER_ROUTE_COLUMN_HOST:

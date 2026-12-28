@@ -84,16 +84,16 @@ def host_gemm_oracle(
         var i = task - t * m
         var p0 = t * leaf
         var p1 = leaf_end(t, leaf, k)
-        var out = pp + (t * m + i) * n
+        var out = pp.unsafe_offset((t * m + i) * n)
         var j0 = 0
         while j0 + GEMM_W <= n:
             var acc = SIMD[DType.float32, GEMM_W](0)
             for p in range(p0, p1):
                 var av = ap.unsafe_load(p * m + i) if tn else ap.unsafe_load(i * k + p)
                 var aa = SIMD[DType.float32, GEMM_W](ftz(av))
-                var bv = ftz_v[GEMM_W]((bp + p * n + j0).load[width=GEMM_W]())
+                var bv = ftz_v[GEMM_W]((bp.unsafe_offset(p * n).unsafe_offset(j0)).unsafe_load[width=GEMM_W]())
                 acc = ftz_v[GEMM_W](mul_add_v[GEMM_W](aa, bv, acc))
-            (out + j0).store(ftz_v[GEMM_W](acc))
+            (out.unsafe_offset(j0)).unsafe_store(ftz_v[GEMM_W](acc))
             j0 += GEMM_W
         for j in range(j0, n):
             var acc = Float32(0.0)

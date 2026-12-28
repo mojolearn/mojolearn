@@ -88,13 +88,13 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
 
     @always_inline
     def word(self, k: Int) -> Int:
-        return Int(_I64W(unsafe_from_address=self.ints)[k])
+        return Int(_I64W(unsafe_from_address=self.ints)[unsafe_offset=k])
 
     @always_inline
     def real(self, k: Int) -> Float64:
         if k >= self.n_floats:
             return 0.0
-        return _F64W(unsafe_from_address=self.floats)[k]
+        return _F64W(unsafe_from_address=self.floats)[unsafe_offset=k]
 
     def phase(self) -> Int:
         return self.word(LS_PHASE)
@@ -148,7 +148,7 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
     def set_model(self, m: Int, k: Int, value: Int):
         """Word k of model m written (the device column writes each model's session buffer address into its
         LS_M_PARAMS word: the request is the optimizer's scratch, refilled every call, so no list is built here)."""
-        _I64W(unsafe_from_address=self.ints)[LS_HEAD + m * LS_MODEL_WORDS + k] = Int64(value)
+        _I64W(unsafe_from_address=self.ints)[unsafe_offset=LS_HEAD + m * LS_MODEL_WORDS + k] = Int64(value)
 
     def run(self, q: Int, k: Int) -> Int:
         """Word k of packing run q: [model, offset in its params_, offset in the block, floats]."""
@@ -357,8 +357,8 @@ def _lamb_clip_all[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs) raises -> 
     var table = _INTW(unsafe_from_address=b.lamb_at)
     # the ranges hold every tensor in order: the last one's end is the tensor count
     var tensors = req.range_word(ranges - 1, LS_R_FIRST) + req.range_word(ranges - 1, LS_R_COUNT)
-    lamb_clip(ex, _fp(b.G), _fp(b.lamb_tab + 4 * table[2 * ranges]), _fp(b.lamb_a), _fp(b.lamb_nrm),
-              _fp(b.lamb_scal), tensors, table[2 * ranges + 1], req.range_real(0, 5))
+    lamb_clip(ex, _fp(b.G), _fp(b.lamb_tab + 4 * table[unsafe_offset=2 * ranges]), _fp(b.lamb_a), _fp(b.lamb_nrm),
+              _fp(b.lamb_scal), tensors, table[unsafe_offset=2 * ranges + 1], req.range_real(0, 5))
     return True
 
 
@@ -372,15 +372,15 @@ def _update_lamb[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs, r: Int, clip
     if clipped:
         lamb_core_scaled(
             ex, _fp(b.P + at), _fp(b.G + at), _fp(b.S1 + at), _fp(b.S2 + at), _fp(b.lamb_U),
-            _fp(b.lamb_tab + 4 * table[2 * r]), _fp(b.lamb_a), _fp(b.lamb_b), _fp(b.lamb_ratio), _fp(b.lamb_scal),
-            req.range_word(r, LS_R_HI) - req.range_word(r, LS_R_LO), req.range_word(r, LS_R_COUNT), table[2 * r + 1],
+            _fp(b.lamb_tab + 4 * table[unsafe_offset=2 * r]), _fp(b.lamb_a), _fp(b.lamb_b), _fp(b.lamb_ratio), _fp(b.lamb_scal),
+            req.range_word(r, LS_R_HI) - req.range_word(r, LS_R_LO), req.range_word(r, LS_R_COUNT), table[unsafe_offset=2 * r + 1],
             req.range_word(r, LS_R_FLAGS), req.range_real(r, 0), req.range_real(r, 1), req.range_real(r, 2),
             req.range_real(r, 3), req.range_real(r, 4), req.range_real(r, 6), req.range_real(r, 7))
         return
     lamb_core(ex, _fp(b.P + at), _fp(b.G + at), _fp(b.S1 + at), _fp(b.S2 + at), _fp(b.lamb_U),
-              _fp(b.lamb_tab + 4 * table[2 * r]), _fp(b.lamb_a), _fp(b.lamb_b), _fp(b.lamb_nrm), _fp(b.lamb_ratio),
+              _fp(b.lamb_tab + 4 * table[unsafe_offset=2 * r]), _fp(b.lamb_a), _fp(b.lamb_b), _fp(b.lamb_nrm), _fp(b.lamb_ratio),
               _fp(b.lamb_scal), req.range_word(r, LS_R_HI) - req.range_word(r, LS_R_LO),
-              req.range_word(r, LS_R_COUNT), table[2 * r + 1], req.range_word(r, LS_R_FLAGS), req.range_real(r, 0),
+              req.range_word(r, LS_R_COUNT), table[unsafe_offset=2 * r + 1], req.range_word(r, LS_R_FLAGS), req.range_real(r, 0),
               req.range_real(r, 1), req.range_real(r, 2), req.range_real(r, 3), req.range_real(r, 4),
               req.range_real(r, 5), req.range_real(r, 6), req.range_real(r, 7))
 

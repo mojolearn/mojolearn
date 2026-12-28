@@ -2035,8 +2035,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         var hp = self.mono_h_bounds.value().unsafe_ptr()
         for k in range(n):  # driver-loop: over the batch's nodes
             var node = work_items[k].idx
-            hp[2 * k] = self.mono_lo[node]
-            hp[2 * k + 1] = self.mono_hi[node]
+            hp[unsafe_offset=2 * k] = self.mono_lo[node]
+            hp[unsafe_offset=2 * k + 1] = self.mono_hi[node]
         var dv = self.mono_d_bounds.value().create_sub_buffer[DType.float32](0, 2 * n)
         log_launch_ctx(ctx, "xfer_mono_bounds")
         ctx.enqueue_copy(dst_buf=dv, src_ptr=hp)
@@ -2103,7 +2103,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         var hp = self.mono_h_vals.value().unsafe_ptr()
         for k in range(len(items)):  # driver-loop: over the round's searched nodes
             if found[k].is_valid:
-                self.mono_mid[items[k].idx] = mono_middle(hp[2 * k], hp[2 * k + 1])
+                self.mono_mid[items[k].idx] = mono_middle(hp[unsafe_offset=2 * k], hp[unsafe_offset=2 * k + 1])
 
     def _mono_push(mut self, tree: TreeMetaDataNode[Self.O.DataT], items: List[NodeWorkItem]):
         """The bounds of the children the queue just created (`NodeQueue.push_replay` / `bestfirst_expand`): an
@@ -2148,8 +2148,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             self.mono_hi.resize(n_nodes, mono_highest())
         var hp = self.mono_leaf_h_bounds.value().unsafe_ptr()
         for i in range(n_nodes):  # driver-loop: over the tree's nodes
-            hp[2 * i] = self.mono_lo[i]
-            hp[2 * i + 1] = self.mono_hi[i]
+            hp[unsafe_offset=2 * i] = self.mono_lo[i]
+            hp[unsafe_offset=2 * i + 1] = self.mono_hi[i]
         var dv = self.mono_leaf_d_bounds.value().create_sub_buffer[DType.float32](0, 2 * n_nodes)
         log_launch_ctx(ctx, "xfer_mono_leaf_bounds")
         ctx.enqueue_copy(dst_buf=dv, src_ptr=hp)
@@ -3602,12 +3602,12 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             for i in range(n_nodes):  # driver-loop: over the tree's nodes
                 if tree.sparsetree[i].IsLeaf():
                     comptime if moments:
-                        tree.leaf_moments[2 * i] = Int64(Int32(units_p[i].count & 0xFFFFFFFF))
-                        tree.leaf_moments[2 * i + 1] = Int64(units_p[i].begin)
+                        tree.leaf_moments[2 * i] = Int64(Int32(units_p[unsafe_offset=i].count & 0xFFFFFFFF))
+                        tree.leaf_moments[2 * i + 1] = Int64(units_p[unsafe_offset=i].begin)
                         comptime if Self.O.BinT.weighted:
-                            tree.leaf_units[i] = Int32(units_p[i].count >> 32)
+                            tree.leaf_units[i] = Int32(units_p[unsafe_offset=i].count >> 32)
                     else:
-                        tree.leaf_units[i] = Int32(units_p[i].count)
+                        tree.leaf_units[i] = Int32(units_p[unsafe_offset=i].count)
         unsafe_memcpy(
             dest=tree.vector_leaf.unsafe_ptr(),
             src=self.leaf_h_leaves.unsafe_ptr(),

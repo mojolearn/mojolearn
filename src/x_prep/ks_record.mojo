@@ -24,7 +24,7 @@ comptime SC_KS_OF = 4
 @always_inline
 def sc_ks_k(oi: MutPointer[Int32, MutAnyOrigin]) -> Int:
     """The statistic's exact numerator k from its two 31-bit words (oi[4] high, oi[5] low)."""
-    return (Int(oi[4]) << 31) | Int(oi[5])
+    return (Int(oi[unsafe_offset=4]) << 31) | Int(oi[unsafe_offset=5])
 
 
 def sc_ks_tail_asked(n1: Int, n2: Int, alternative: Int, method: Int) -> Bool:

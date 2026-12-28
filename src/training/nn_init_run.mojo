@@ -730,9 +730,9 @@ def nn_init_sparse(prim: EntryRef, dst: NnInitTarget, dims: List[Int], sparsity:
 
 def _primitive(a: FnIntPtr) raises -> EntryRef:
     """The column's primitive table the route row lends at address 4 (the table Generator's draws call)."""
-    if a[_A_PRIM] == 0:
+    if a[unsafe_offset=_A_PRIM] == 0:
         raise Error("RuntimeError: mojolearn core: the nn.init entry's request lends no primitive table")
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_PRIM])[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_PRIM])[unsafe_offset=0]
     return EntryRef(call, 0)
 
 
@@ -741,7 +741,7 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     RESULT's field 0; calculate_gain's gain, Python's float, field 0."""
     if which == NN_INIT_CALCULATE_GAIN:
         var at = r.alloc(0, List[Int]())
-        _F64P(unsafe_from_address=at)[] = generator_gain(q[_Q_NONLINEARITY], q[_Q_PARAM_GIVEN] != 0, f[0])
+        _F64P(unsafe_from_address=at)[] = generator_gain(q[unsafe_offset=_Q_NONLINEARITY], q[unsafe_offset=_Q_PARAM_GIVEN] != 0, f[unsafe_offset=0])
         comptime if HOST_RAN_REPORTS:
             result_ran_on_cpu(r.fields, "the answer is one number of a name")
         return
@@ -752,25 +752,25 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     var n = t.count()
     var dst = NnInitTarget(t.address)
     var y = 0
-    var answers = LentAnswers(on_device(q[_Q_DTYPE]))
+    var answers = LentAnswers(on_device(q[unsafe_offset=_Q_DTYPE]))
     if answers.there:
         # lane w701a (module note, A DEVICE TENSOR): address 0 is the tensor's device memory, and the RESULT's words are
         # device words too (lane w923: were host words, one download a call)
         y = answers.alloc(r, 0, dims)
         dst = NnInitTarget(y, t.address)
-    var rng = NnInitStream(q[_Q_GENERATOR], False, UInt64(0), 0)
+    var rng = NnInitStream(q[unsafe_offset=_Q_GENERATOR], False, UInt64(0), 0)
     if which == NN_INIT_UNIFORM:
-        nn_init_uniform(_primitive(a), dst, n, f[0], f[1], rng)
+        nn_init_uniform(_primitive(a), dst, n, f[unsafe_offset=0], f[unsafe_offset=1], rng)
     elif which == NN_INIT_NORMAL:
-        nn_init_normal(_primitive(a), dst, n, f[0], f[1], rng)
+        nn_init_normal(_primitive(a), dst, n, f[unsafe_offset=0], f[unsafe_offset=1], rng)
     elif which == NN_INIT_TRUNC_NORMAL:
-        if nn_init_trunc_far(f[0], f[1], f[2], f[3]):
+        if nn_init_trunc_far(f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3]):
             # torch's warnings.warn (a UserWarning), before its draw (lane w682a: was not given)
             r.notice(1, String("mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of "
                                + "values may be incorrect."))
-        nn_init_trunc_normal(dst, n, f[0], f[1], f[2], f[3], rng)
+        nn_init_trunc_normal(dst, n, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], rng)
     elif which == NN_INIT_CONSTANT:
-        nn_init_fill(dst, n, Float32(f[0]))
+        nn_init_fill(dst, n, Float32(f[unsafe_offset=0]))
     elif which == NN_INIT_ONES:
         nn_init_fill(dst, n, Float32(1.0))
     elif which == NN_INIT_ZEROS:
@@ -778,19 +778,19 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     elif which == NN_INIT_EYE:
         nn_init_eye(dst, dims)
     elif which == NN_INIT_DIRAC:
-        nn_init_dirac(dst, dims, q[_Q_GROUPS])
+        nn_init_dirac(dst, dims, q[unsafe_offset=_Q_GROUPS])
     elif which == NN_INIT_XAVIER_UNIFORM or which == NN_INIT_XAVIER_NORMAL:
-        nn_init_xavier(_primitive(a), dst, dims, f[0], which == NN_INIT_XAVIER_UNIFORM, rng)
+        nn_init_xavier(_primitive(a), dst, dims, f[unsafe_offset=0], which == NN_INIT_XAVIER_UNIFORM, rng)
     elif which == NN_INIT_KAIMING_UNIFORM or which == NN_INIT_KAIMING_NORMAL:
         if n == 0:
             # torch's `if 0 in tensor.shape: warnings.warn(...)`, the tensor returned as it is (lane w682a: was silent)
             r.notice(1, String("Initializing zero-element tensors is a no-op"))
-        nn_init_kaiming(_primitive(a), dst, dims, q[_Q_PARAM_GIVEN] != 0, f[0], q[_Q_MODE], q[_Q_NONLINEARITY],
+        nn_init_kaiming(_primitive(a), dst, dims, q[unsafe_offset=_Q_PARAM_GIVEN] != 0, f[unsafe_offset=0], q[unsafe_offset=_Q_MODE], q[unsafe_offset=_Q_NONLINEARITY],
                         which == NN_INIT_KAIMING_UNIFORM, rng)
     elif which == NN_INIT_ORTHOGONAL:
-        nn_init_orthogonal(dst, dims, f[0], rng)
+        nn_init_orthogonal(dst, dims, f[unsafe_offset=0], rng)
     else:
-        nn_init_sparse(_primitive(a), dst, dims, f[0], f[1], rng)
+        nn_init_sparse(_primitive(a), dst, dims, f[unsafe_offset=0], f[unsafe_offset=1], rng)
     # torch returns the tensor: its values as the RESULT's field (one copy per call; a device tensor's stays on the device)
     answers.give(r)
     if dst.device == 0:

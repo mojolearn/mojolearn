@@ -30,7 +30,7 @@ def _i64_field(var name: String, values: List[Int64], rank: Int) -> ResultArray:
     var data = List[UInt8](length=8 * len(values), fill=UInt8(0))
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(values)):  # small-loop(the held models of one read: one, three or the folds)
-        words[k] = values[k]
+        words[unsafe_offset=k] = values[k]
     return ResultArray(name^, MEMBER_I64, rank, len(values), 0, data^)
 
 
@@ -49,7 +49,7 @@ def conformal_held_result(plan: MemberPlan, state: Int, name: String) raises -> 
     # the held handles read out before any copy is made (a copy runs the member again, which rewrites its pair words)
     var held = List[Int](capacity=count)
     for i in range(count):  # small-loop(the held models: one, three or the folds)
-        held.append(Int(pairs[2 * i + 1]))
+        held.append(Int(pairs[unsafe_offset=2 * i + 1]))
     var handles = List[Int64]()
     var families = List[Int64]()
     try:

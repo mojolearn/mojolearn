@@ -125,7 +125,7 @@ def _feature_major(pb: FPtr, nb: Int, d: Int) -> List[Float32]:
     var bt = List[Float32](length=d * mp if d > 0 else 1, fill=Float32(0))
     for j in range(nb):
         for f in range(d):
-            bt[f * mp + j] = ftz(pb[j * d + f])
+            bt[f * mp + j] = ftz(pb[unsafe_offset=j * d + f])
     return bt^
 
 
@@ -136,8 +136,8 @@ def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DT
     the flushed operands."""
     var acc = SIMD[DType.float32, DIST_W](0)
     for f in range(d):
-        var av = SIMD[DType.float32, DIST_W](ftz(pa[i * d + f]))
-        acc = l2_unexp_core_v[DIST_W](acc, av, (btp + f * mp + j0).load[width=DIST_W]())
+        var av = SIMD[DType.float32, DIST_W](ftz(pa[unsafe_offset=i * d + f]))
+        acc = l2_unexp_core_v[DIST_W](acc, av, (btp.unsafe_offset(f * mp).unsafe_offset(j0)).unsafe_load[width=DIST_W]())
     return acc
 
 
@@ -262,7 +262,7 @@ struct HostOps(ClusterOps):
                 var acc = _sq_dists8(pa, i, d, btp, mp, j0)
                 var lim = min(DIST_W, nb - j0)
                 for l in range(lim):
-                    po[i * nb + j0 + l] = acc[l]
+                    po[unsafe_offset=i * nb + j0 + l] = acc[l]
                 j0 += DIST_W
 
         host_cells(row, na, 3 * d * nb)
@@ -300,8 +300,8 @@ struct HostOps(ClusterOps):
                         best = acc[l]
                         bi = j
                 j0 += DIST_W
-            pl[i] = Int32(bi)
-            pd[i] = best
+            pl[unsafe_offset=i] = Int32(bi)
+            pd[unsafe_offset=i] = best
 
         host_cells(row, na, 3 * d * nb)
         _ = bt^
@@ -343,11 +343,11 @@ struct HostOps(ClusterOps):
         def sel(t: Int) {imm pm, imm po, imm n_cols, imm k}:
             var buf = List[UInt32](length=n_cols, fill=UInt32(0))
             for j in range(n_cols):
-                buf[j] = bitcast[DType.uint32](pm[t * n_cols + j]) & UInt32(0x7FFFFFFF)
+                buf[j] = bitcast[DType.uint32](pm[unsafe_offset=t * n_cols + j]) & UInt32(0x7FFFFFFF)
             var v = _select_u32(buf, k - 1)
             if v > UInt32(0x7F800000):
                 v = UInt32(0x7F800000)
-            po[t] = bitcast[DType.float32](v)
+            po[unsafe_offset=t] = bitcast[DType.float32](v)
 
         host_cells(sel, n_rows, 4 * n_cols)
 
@@ -404,18 +404,18 @@ struct HostOps(ClusterOps):
                 kidx[l] = Int64(k0 + l)
             var colsum = SIMD[DType.float32, AP_W](0)
             for i in range(n):
-                var v = (pr + i * n + k0).load[width=AP_W]()
+                var v = (pr.unsafe_offset(i * n).unsafe_offset(k0)).unsafe_load[width=AP_W]()
                 var diag = kidx.eq(SIMD[DType.int64, AP_W](Int64(i)))
                 var rp = (diag | v.gt(zero)).select(v, zero)
                 colsum = ftz_v[AP_W](colsum + rp)
             for i in range(n):
-                var v = (pr + i * n + k0).load[width=AP_W]()
+                var v = (pr.unsafe_offset(i * n).unsafe_offset(k0)).unsafe_load[width=AP_W]()
                 var diag = kidx.eq(SIMD[DType.int64, AP_W](Int64(i)))
                 var rp = (diag | v.gt(zero)).select(v, zero)
                 var nw = ftz_v[AP_W](colsum - rp)
                 nw = ((~diag) & nw.gt(zero)).select(zero, nw)
-                var old = (pa + i * n + k0).load[width=AP_W]()
-                (pa + i * n + k0).store(ftz_v[AP_W](ftz_v[AP_W](mul_v[AP_W](old, dv)) + ftz_v[AP_W](mul_v[AP_W](nw, om))))
+                var old = (pa.unsafe_offset(i * n).unsafe_offset(k0)).unsafe_load[width=AP_W]()
+                (pa.unsafe_offset(i * n).unsafe_offset(k0)).unsafe_store(ftz_v[AP_W](ftz_v[AP_W](mul_v[AP_W](old, dv)) + ftz_v[AP_W](mul_v[AP_W](nw, om))))
 
         host_cells(group, n_groups, 12 * n * AP_W)
         for t in range(n_groups * AP_W, n):
@@ -475,9 +475,9 @@ struct HostOps(ClusterOps):
         var pi = self._ip(idx)
         var pd = self._fp(dst)
         for t in range(m):
-            var r = Int(pi[t])
+            var r = Int(pi[unsafe_offset=t])
             for f in range(d):
-                pd[t * d + f] = ps[r * d + f]
+                pd[unsafe_offset=t * d + f] = ps[unsafe_offset=r * d + f]
 
     def kmeans_rows(
         mut self, sub: Int, x: List[Float32], rows: List[Int], d: Int, k: Int, max_iter: Int,
@@ -539,22 +539,22 @@ struct HostOps(ClusterOps):
             var i0 = bi * GAUSS_W
             # padded per-task scratch (no cache line shared with another task)
             var dscr = List[SIMD[DType.float32, GAUSS_W]](length=d + 8, fill=SIMD[DType.float32, GAUSS_W](0))
-            var diff = dscr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + 4
+            var diff = dscr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(4)
             for k in range(kc):
                 for a in range(d):
                     var xv = SIMD[DType.float32, GAUSS_W](0)
                     comptime for l in range(GAUSS_W):
-                        xv[l] = px[(i0 + l) * d + a]
-                    diff[a] = ftz_v[GAUSS_W](ftz_v[GAUSS_W](xv) - SIMD[DType.float32, GAUSS_W](ftz(pm[k * d + a])))
+                        xv[l] = px[unsafe_offset=(i0 + l) * d + a]
+                    diff[unsafe_offset=a] = ftz_v[GAUSS_W](ftz_v[GAUSS_W](xv) - SIMD[DType.float32, GAUSS_W](ftz(pm[unsafe_offset=k * d + a])))
                 var acc = SIMD[DType.float32, GAUSS_W](0)
                 for j in range(d):
                     var y = SIMD[DType.float32, GAUSS_W](0)
                     for a in range(j + 1):
-                        var pv = SIMD[DType.float32, GAUSS_W](pp[k * d * d + a * d + j])
-                        y = ftz_v[GAUSS_W](y + ftz_v[GAUSS_W](mul_v[GAUSS_W](diff[a], pv)))
+                        var pv = SIMD[DType.float32, GAUSS_W](pp[unsafe_offset=k * d * d + a * d + j])
+                        y = ftz_v[GAUSS_W](y + ftz_v[GAUSS_W](mul_v[GAUSS_W](diff[unsafe_offset=a], pv)))
                     acc = ftz_v[GAUSS_W](acc + ftz_v[GAUSS_W](mul_v[GAUSS_W](y, y)))
                 comptime for l in range(GAUSS_W):
-                    pd[(i0 + l) * kc + k] = acc[l]
+                    pd[unsafe_offset=(i0 + l) * kc + k] = acc[l]
             _ = dscr^
 
         host_cells(block, n_blocks, kc * d * d * 2)
@@ -865,7 +865,7 @@ struct HostOps(ClusterOps):
             var alpha = fs_sched(a0, a1, s, niter)
             var thr = fs_sched(r0, r1, s, niter)
             for j in range(m):  # small-loop(the map's m codes, model-sized: one step's update is too small to split)
-                fs_online_update(px, i, pc, j, d, fs_hood(ph[near * m + j], thr, gauss), alpha)
+                fs_online_update(px, i, pc, j, d, fs_hood(ph[unsafe_offset=near * m + j], thr, gauss), alpha)
 
     def fs_assign(
         mut self, x: Int, n: Int, d: Int, codes: Int, m: Int, distf: Int, labels: Int, dist: Int, report: Bool
@@ -949,43 +949,43 @@ struct HostOps(ClusterOps):
         var pm = self._fp(mean)
         var pc = self._fp(codes)
         var a = pw
-        var v = pw + d * d
-        var y = v + d
-        var v1 = y + d
-        var v2 = v1 + d
-        var sc = v2 + d
+        var v = pw.unsafe_offset(d * d)
+        var y = v.unsafe_offset(d)
+        var v1 = y.unsafe_offset(d)
+        var v2 = v1.unsafe_offset(d)
+        var sc = v2.unsafe_offset(d)
         for q in range(d * d):  # driver-loop: over the d x d covariance words (model structure)
-            a[q] = pv0[q]
+            a[unsafe_offset=q] = pv0[unsafe_offset=q]
         for axis in range(2):  # driver-loop: over the two principal axes
             var r0 = fs_max_diag(a, d)
             for q in range(d):  # driver-loop: over the features (model structure)
-                v[q] = Float32(1) if q == r0 else Float32(0)
+                v[unsafe_offset=q] = Float32(1) if q == r0 else Float32(0)
             for _ in range(FS_PCA_ITERS):  # driver-loop: over the power iterations
                 for r in range(d):  # driver-loop: over the features (model structure)
                     fs_matvec_row(a, d, v, y, r)
-                sc[0] = ftz(identical_sqrt(fs_dot(y, y, d)))
-                var nrm = sc[0]
+                sc[unsafe_offset=0] = ftz(identical_sqrt(fs_dot(y, y, d)))
+                var nrm = sc[unsafe_offset=0]
                 if nrm > Float32(0):
                     for r in range(d):  # driver-loop: over the features (model structure)
                         fs_normalize_cell(y, nrm, v, r)
             var si = fs_sign_index(v, d)
-            var flip = v[si] < Float32(0)
+            var flip = v[unsafe_offset=si] < Float32(0)
             for q in range(d):  # driver-loop: over the features (model structure)
                 if flip:
-                    v[q] = -v[q]
+                    v[unsafe_offset=q] = -v[unsafe_offset=q]
             for r in range(d):  # driver-loop: over the features (model structure)
                 fs_matvec_row(a, d, v, y, r)
             var lam = fs_dot(v, y, d)
-            sc[1 + axis] = lam if lam > Float32(0) else Float32(0)
+            sc[unsafe_offset=1 + axis] = lam if lam > Float32(0) else Float32(0)
             var dst = v1 if axis == 0 else v2
             for q in range(d):  # driver-loop: over the features (model structure)
-                dst[q] = v[q]
+                dst[unsafe_offset=q] = v[unsafe_offset=q]
             if axis == 0:
-                var lam1 = sc[1]
+                var lam1 = sc[unsafe_offset=1]
                 for q in range(d * d):  # driver-loop: over the d x d words (model structure)
                     fs_deflate_cell(a, d, lam1, v1, q)
-        var s1 = ftz(identical_sqrt(sc[1]))
-        var s2 = ftz(identical_sqrt(sc[2]))
+        var s1 = ftz(identical_sqrt(sc[unsafe_offset=1]))
+        var s2 = ftz(identical_sqrt(sc[unsafe_offset=2]))
 
         def body(t: Int) {imm pm, imm v1, imm v2, imm s1, imm s2, imm xdim, imm ydim, imm d, imm pc}:
             fs_pca_code_cell(pm, v1, v2, s1, s2, xdim, ydim, d, pc, t)
@@ -1003,22 +1003,22 @@ struct HostOps(ClusterOps):
         var pt = self._ip(intree)
         var inf = Float32.MAX * Float32(2)
         for v in range(m):  # driver-loop: over the codes (model structure)
-            pk[v] = Float32(0) if v == 0 else inf
-            pp[v] = Int32(-1)
-            pt[v] = 0
+            pk[unsafe_offset=v] = Float32(0) if v == 0 else inf
+            pp[unsafe_offset=v] = Int32(-1)
+            pt[unsafe_offset=v] = 0
         for step in range(m):  # driver-loop: over Prim's steps (sequential by the algorithm)
             var best_a = KEY_NONE
             var best_b = KEY_NONE
             for v in range(m):  # driver-loop: over the codes (model structure)
-                if pt[v] == 0:
+                if pt[unsafe_offset=v] == 0:
                     var ka = fs_mst_key_a(pk, pp, v)
                     var kb = fs_mst_key_b(pp, v)
                     if ka < best_a or (ka == best_a and kb < best_b):
                         best_a = ka
                         best_b = kb
             var u = fs_key_index(best_b)
-            po[step] = Int32(u)
-            pt[u] = 1
+            po[unsafe_offset=step] = Int32(u)
+            pt[unsafe_offset=u] = 1
             for v in range(m):  # driver-loop: over the codes (model structure)
                 if v != u:
                     fs_prim_relax(pc, d, u, pk, pp, pt, v)
@@ -1139,13 +1139,13 @@ struct HostOps(ClusterOps):
         # moments_gemm.mojo`), the device's `identical_gemm_into` bit for bit.
         var nkl = List[Float32](length=kc, fill=Float32(0))
         for k in range(kc):
-            nkl[k] = pn[k]
+            nkl[k] = pn[unsafe_offset=k]
         var ml = gemm_fold_means(self.f[resp], self.f[x], nkl, n, d, kc)
         for t in range(kc * d):
-            pm[t] = ml[t]
+            pm[unsafe_offset=t] = ml[t]
         var cl = gemm_fold_cov(self.f[resp], self.f[x], ml, nkl, n, d, kc, reg)
         for t in range(kc * d * d):
-            pc[t] = cl[t]
+            pc[unsafe_offset=t] = cl[t]
 
     def pdist(
         mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, metric: Int, p: Float32, dst: Int
@@ -1215,8 +1215,8 @@ struct HostOps(ClusterOps):
                 t1 = n
             var acc = Float32(0)
             for t in range(t0, t1):
-                acc = acc + pa[t] * pb[t]
-            po[q] = acc
+                acc = acc + pa[unsafe_offset=t] * pb[unsafe_offset=t]
+            po[unsafe_offset=q] = acc
             q += 1
             t0 = t1
 
@@ -1252,22 +1252,22 @@ struct HostOps(ClusterOps):
         order.append(Int32(0))
         var cur = 0
         for s in range(n - 1):  # driver-loop: over the walk's steps (each reads the last)
-            var row = pm + cur * n
+            var row = pm.unsafe_offset(cur * n)
             var first = s == 0
 
             def body(b: Int) {imm row, imm pb, imm ps, imm pk, imm cur, imm first, imm n}:
                 var least = KEY_NONE
                 for o in range(b * WALK_CHUNK, min(n, (b + 1) * WALK_CHUNK)):
                     least = min(least, single_walk_cell(row, pb, ps, cur, first, o))
-                pk[b] = least
+                pk[unsafe_offset=b] = least
 
             host_cells(body, blocks, 4 * WALK_CHUNK)
             var least = KEY_NONE
             for b in range(blocks):  # small-loop(the row chunks' minima)
-                least = min(least, pk[b])
+                least = min(least, pk[unsafe_offset=b])
             cur = Int(UInt32(least & UInt64(0xFFFFFFFF)))
             order.append(Int32(cur))
-            step.append(pb[cur])
+            step.append(pb[unsafe_offset=cur])
         _ = len(best)  # read and written through their addresses by every step above
         _ = len(seen)
         _ = len(part)
@@ -1281,28 +1281,28 @@ struct HostOps(ClusterOps):
         var pc = self._ip(children)
         var pp = self._ip(parent)
         for j in range(n + m):
-            pp[j] = Int32(j)
+            pp[unsafe_offset=j] = Int32(j)
         for t in range(m):
-            pp[Int(pc[2 * t])] = Int32(n + t)
-            pp[Int(pc[2 * t + 1])] = Int32(n + t)
+            pp[unsafe_offset=Int(pc[unsafe_offset=2 * t])] = Int32(n + t)
+            pp[unsafe_offset=Int(pc[unsafe_offset=2 * t + 1])] = Int32(n + t)
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:
         var pp = self._ip(parent)
         var pr = self._ip(rank1)
         var c = 0
         for j in range(total):
-            if Int(pp[j]) == j:
+            if Int(pp[unsafe_offset=j]) == j:
                 c += 1
-                pr[j] = Int32(c)
+                pr[unsafe_offset=j] = Int32(c)
             else:
-                pr[j] = 0
+                pr[unsafe_offset=j] = 0
         return c
 
     def tree_scatter(mut self, nodes: Int, c: Int, rank1: Int) raises:
         var pn = self._ip(nodes)
         var pr = self._ip(rank1)
         for i in range(c):
-            pr[Int(pn[i])] = Int32(i + 1)
+            pr[unsafe_offset=Int(pn[unsafe_offset=i])] = Int32(i + 1)
 
     def tree_leaf_label(mut self, parent: Int, rank1: Int, n: Int, labels: Int) raises:
         var pp = self._ip(parent)
@@ -1312,20 +1312,20 @@ struct HostOps(ClusterOps):
             var v = t
             var lab = Int32(-1)
             while True:
-                if pr[v] != 0:
-                    lab = pr[v] - 1
+                if pr[unsafe_offset=v] != 0:
+                    lab = pr[unsafe_offset=v] - 1
                     break
-                var p = Int(pp[v])
+                var p = Int(pp[unsafe_offset=v])
                 if p == v:
                     break
                 v = p
-            pl[t] = lab
+            pl[unsafe_offset=t] = lab
 
     def count_ge(mut self, x: Int, n: Int, thr: Float32) raises -> Int:
         var p = self._fp(x)
         var c = 0
         for t in range(n):
-            if p[t] >= thr:
+            if p[unsafe_offset=t] >= thr:
                 c += 1
         return c
 
@@ -1383,7 +1383,7 @@ struct HostOps(ClusterOps):
         var ph = self._fp(hgt)
         var pd = self._fp(dst)
         def body(t: Int) {imm pc, imm ps, imm ppos, imm pst, imm po, imm ph, imm n, imm pd}:
-            var pairs = tree_node_size(Int(pc[2 * t]), n, ps) * tree_node_size(Int(pc[2 * t + 1]), n, ps)
+            var pairs = tree_node_size(Int(pc[unsafe_offset=2 * t]), n, ps) * tree_node_size(Int(pc[unsafe_offset=2 * t + 1]), n, ps)
             for k in range(pairs):
                 tree_cophenet_cell(t, k, pc, ps, ppos, pst, po, ph, n, pd)
         host_cells(body, n - 1, n)
@@ -1417,8 +1417,8 @@ struct HostOps(ClusterOps):
         var pr = self._ip(rank)
         var c = 0
         for q in range(nk):
-            pr[q] = Int32(c)
-            c += Int(pfl[q])
+            pr[unsafe_offset=q] = Int32(c)
+            c += Int(pfl[unsafe_offset=q])
         # labels < 0: the count only (no slot is written; the closure below reads the keys slot as a stand-in)
         var pl = self._ip(labels if labels >= 0 else keys)
 
@@ -1465,8 +1465,8 @@ struct HostOps(ClusterOps):
         # the two running counts: serial by nature on the host, as `tree_flat`'s (n + 1 and 4 (n - 1) integer adds)
         var c = Int32(0)
         for k in range(n + 1):
-            var here = pch[k]
-            pch[k] = c
+            var here = pch[unsafe_offset=k]
+            pch[unsafe_offset=k] = c
             c += here
 
         def body_key(t: Int) {imm n, imm pc, imm pp, imm ps, imm pst, imm px, imm pch, imm pk, imm pfl}:
@@ -1475,8 +1475,8 @@ struct HostOps(ClusterOps):
         host_cells(body_key, 2 * n - 1, 8)
         c = 0
         for k in range(4 * m):
-            var here = pfl[k]
-            pfl[k] = c
+            var here = pfl[unsafe_offset=k]
+            pfl[unsafe_offset=k] = c
             c += here
 
         def body_leader(t: Int) {imm n, imm pst, imm po, imm pnum, imm pk, imm pfl, imm pn, imm pcl}:
@@ -1522,7 +1522,7 @@ struct HostOps(ClusterOps):
         var pf = self._ip(flags)
         var pl = self._ip(labels)
         for c in range(cols):  # driver-loop: over the columns, each split over the host's cores
-            var count = Int(pa[c])
+            var count = Int(pa[unsafe_offset=c])
 
             def body(t: Int) {imm pp, imm pr, imm pw, imm pk, imm pf, imm count, imm n}:
                 tree_cut_key_cell(t, count, pp, pr, pw, n, pk, pf, t)
@@ -1532,11 +1532,11 @@ struct HostOps(ClusterOps):
             # key is itself or a lower leaf, whose own number the pass has already written
             var at = Int32(0)
             for v in range(n):
-                if pf[v] != 0:
-                    pl[c * n + v] = at
+                if pf[unsafe_offset=v] != 0:
+                    pl[unsafe_offset=c * n + v] = at
                     at += 1
                 else:
-                    pl[c * n + v] = pl[c * n + Int(pk[v])]
+                    pl[unsafe_offset=c * n + v] = pl[unsafe_offset=c * n + Int(pk[unsafe_offset=v])]
 
     def tree_optimal(
         mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
@@ -1556,12 +1556,12 @@ struct HostOps(ClusterOps):
             def reach(c: Int) {imm t, imm pc, imm ps, imm pst, imm po, imm pd, imm n, imm pcost, imm parg}:
                 olo_reach_cell(t, c, pc, ps, pst, po, pd, n, pcost, parg)
 
-            host_cells(reach, pairs[t], Int(ps[t]))
+            host_cells(reach, pairs[t], Int(ps[unsafe_offset=t]))
 
             def lay(c: Int) {imm t, imm pc, imm ps, imm pst, imm n, imm pcost, imm parg}:
                 olo_cost_cell(t, c, pc, ps, pst, n, pcost, parg)
 
-            host_cells(lay, pairs[t], Int(ps[t]))
+            host_cells(lay, pairs[t], Int(ps[unsafe_offset=t]))
         var best = self.zeros(left)
         var end = self.zeros_i(left)
         var pb = self._fp(best)
@@ -1588,32 +1588,32 @@ struct HostOps(ClusterOps):
         var pp = self._ip(pred)
         var pq = self._ip(proc)
         for j in range(n):
-            pr[j] = inf
-            pp[j] = Int32(-1)
-            pq[j] = Int32(0)
+            pr[unsafe_offset=j] = inf
+            pp[unsafe_offset=j] = Int32(-1)
+            pq[unsafe_offset=j] = Int32(0)
         for step in range(n):
             var point = -1
             var best = inf
             for j in range(n):
-                if pq[j] != Int32(0):
+                if pq[unsafe_offset=j] != Int32(0):
                     continue
-                if point < 0 or pr[j] < best:
+                if point < 0 or pr[unsafe_offset=j] < best:
                     point = j
-                    best = pr[j]
-            pq[point] = Int32(1)
-            po[step] = Int32(point)
-            var cp = pcore[point]
+                    best = pr[unsafe_offset=j]
+            pq[unsafe_offset=point] = Int32(1)
+            po[unsafe_offset=step] = Int32(point)
+            var cp = pcore[unsafe_offset=point]
             if cp <= max_eps and cp != inf:
                 for o in range(n):
-                    if pq[o] != Int32(0):
+                    if pq[unsafe_offset=o] != Int32(0):
                         continue
-                    var dd = pd[point * n + o]
+                    var dd = pd[unsafe_offset=point * n + o]
                     if not (dd <= max_eps):
                         continue
                     var rd = dd if dd > cp else cp
-                    if rd < pr[o]:
-                        pr[o] = rd
-                        pp[o] = Int32(point)
+                    if rd < pr[unsafe_offset=o]:
+                        pr[unsafe_offset=o] = rd
+                        pp[unsafe_offset=o] = Int32(point)
 
     def minibatch_fast(
         mut self, xs: Int, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
@@ -1646,16 +1646,16 @@ struct HostOps(ClusterOps):
         var pl = self._ip(lab)
         var pd = self._fp(dst)
         for t in range(n):
-            var l = Int(pl[t])
+            var l = Int(pl[unsafe_offset=t])
             if j < 0 or l == j:
-                pd[t] = sqeuclidean_rows(pa, t * d, pc, l * d, d)
+                pd[unsafe_offset=t] = sqeuclidean_rows(pa, t * d, pc, l * d, d)
             else:
-                pd[t] = Float32(0)
+                pd[unsafe_offset=t] = Float32(0)
 
     def mb_draw(mut self, idx: Int, m: Int, n: Int, state: UInt64) raises:
         var pi = self._ip(idx)
         for t in range(m):
-            pi[t] = Int32(Int(splitmix_at(state, UInt64(t + 1)) % UInt64(n)))
+            pi[unsafe_offset=t] = Int32(Int(splitmix_at(state, UInt64(t + 1)) % UInt64(n)))
 
     def spread_squares(mut self, x: Int, n: Int, d: Int) raises -> List[Float32]:
         return host_spread_squares(host_list_ptr(self.f[x]), n, d)
@@ -1673,31 +1673,31 @@ struct HostOps(ClusterOps):
     def fold_sqdiff_at(
         mut self, a: Int, a_off: Int, b: Int, b_off: Int, n: Int, dst: Int, off: Int, th: Int, tl: Int
     ) raises:
-        var pa = self._fp(a) + a_off
-        var pb = self._fp(b) + b_off
+        var pa = self._fp(a).unsafe_offset(a_off)
+        var pb = self._fp(b).unsafe_offset(b_off)
         var v = ff_fold_host(FM_SQDIFF, pa, pb, pa, n)
         var po = self._fp(dst)
-        po[off] = v.hi
-        po[off + 1] = v.lo
+        po[unsafe_offset=off] = v.hi
+        po[unsafe_offset=off + 1] = v.lo
 
     def fold_at(mut self, a: Int, n: Int, mode: Int, dst: Int, off: Int, th: Int, tl: Int) raises:
         var pa = self._fp(a)
         var v = ff_fold_host(mode, pa, pa, pa, n)
         var po = self._fp(dst)
-        po[off] = v.hi
-        po[off + 1] = v.lo
+        po[unsafe_offset=off] = v.hi
+        po[unsafe_offset=off + 1] = v.lo
 
     def copy_from(mut self, src: Int, off: Int, n: Int, dst: Int) raises:
         var source = self._fp(src)
         var target = self._fp(dst)
         for i in range(n):
-            target[i] = source[off+i]
+            target[unsafe_offset=i] = source[unsafe_offset=off+i]
 
     def copy_at(mut self, src: Int, n: Int, dst: Int, off: Int) raises:
         var ps = self._fp(src)
         var pd = self._fp(dst)
         for t in range(n):
-            pd[off + t] = ps[t]
+            pd[unsafe_offset=off + t] = ps[unsafe_offset=t]
 
     # ------------------------------------------------------------------
     # lane cgr2-cluster: the post-processing primitives, host column
@@ -1707,7 +1707,7 @@ struct HostOps(ClusterOps):
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
         var p = self._fp(x)
         for t in range(n):
-            if not (p[t] >= Float32(0)):
+            if not (p[unsafe_offset=t] >= Float32(0)):
                 return False
         return True
 
@@ -1723,22 +1723,22 @@ struct HostOps(ClusterOps):
         var done = List[Int32](length=n, fill=Int32(0))
         var pdone = done.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         for i in range(n):
-            if pc[i] > max_eps:
-                pc[i] = inf
-            pr[i] = inf
-            pp[i] = Int32(-1)
+            if pc[unsafe_offset=i] > max_eps:
+                pc[unsafe_offset=i] = inf
+            pr[unsafe_offset=i] = inf
+            pp[unsafe_offset=i] = Int32(-1)
         for step in range(n):
             var point = -1
             var best = inf
             for i in range(n):
-                if pdone[i] != 0:
+                if pdone[unsafe_offset=i] != 0:
                     continue
-                if point < 0 or pr[i] < best:
+                if point < 0 or pr[unsafe_offset=i] < best:
                     point = i
-                    best = pr[i]
-            pdone[point] = 1
-            po[step] = Int32(point)
-            var cp = pc[point]
+                    best = pr[unsafe_offset=i]
+            pdone[unsafe_offset=point] = 1
+            po[unsafe_offset=step] = Int32(point)
+            var cp = pc[unsafe_offset=point]
             if cp != inf:
                 for o in range(n):
                     optics_relax_cell(pd, n, point, cp, max_eps, pdone, pr, pp, o)
@@ -1751,13 +1751,13 @@ struct HostOps(ClusterOps):
         var pl = self._ip(labels)
         var c = -1
         for q in range(n):
-            var p = Int(po[q])
-            if pr[p] > eps and pc[p] <= eps:
+            var p = Int(po[unsafe_offset=q])
+            if pr[unsafe_offset=p] > eps and pc[unsafe_offset=p] <= eps:
                 c += 1
-            pl[p] = Int32(c)
+            pl[unsafe_offset=p] = Int32(c)
         for p in range(n):
-            if pr[p] > eps and not (pc[p] <= eps):
-                pl[p] = Int32(-1)
+            if pr[unsafe_offset=p] > eps and not (pc[unsafe_offset=p] <= eps):
+                pl[unsafe_offset=p] = Int32(-1)
 
     def optics_xi(
         mut self, ordering: Int, reach: Int, pred: Int, n: Int, xc: Float32, min_samples: Int,
@@ -1777,17 +1777,17 @@ struct HostOps(ClusterOps):
         var pd = self._fp(dst)
         for f in range(d):
             var v = ff_col_fold_host(px, n, d, f)
-            pm[f] = ff_mean_cell(v.hi, v.lo, n)
+            pm[unsafe_offset=f] = ff_mean_cell(v.hi, v.lo, n)
         for r in range(n):
             var row = r * d
             for f in range(d):
-                pd[row + f] = center_cell(px[row + f], pm[f])
+                pd[unsafe_offset=row + f] = center_cell(px[unsafe_offset=row + f], pm[unsafe_offset=f])
 
     def fold_into(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int, dst: Int) raises:
         var v = ff_fold_host(mode, self._fp(a), self._fp_or(b), self._fp_or(c), n)
         var po = self._fp(dst)
-        po[0] = v.hi
-        po[1] = v.lo
+        po[unsafe_offset=0] = v.hi
+        po[unsafe_offset=1] = v.lo
 
     def bgmm_step(
         mut self, step: Int, kc: Int, d: Int, cfg: Int, aux: Int, w: Int, p1: Int, p2: Int, p3: Int
@@ -1802,7 +1802,7 @@ struct HostOps(ClusterOps):
         var keys = List[Float32](length=n * d if n * d > 0 else 1, fill=Float32(0))
         var pk = keys.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         for t in range(n * d):
-            pk[t] = bin_key(px[t], bin_size)
+            pk[unsafe_offset=t] = bin_key(px[unsafe_offset=t], bin_size)
         var none = List[Int32](length=1, fill=Int32(0))
         var pn = none.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var cnt = List[Int](length=n, fill=0)
@@ -1813,7 +1813,7 @@ struct HostOps(ClusterOps):
         for u in range(n):
             if cnt[u] > 0 and cnt[u] >= min_bin_freq:
                 for f in range(d):
-                    pd[kept * d + f] = bin_value(pk[u * d + f], bin_size)
+                    pd[unsafe_offset=kept * d + f] = bin_value(pk[unsafe_offset=u * d + f], bin_size)
                 kept += 1
         _ = keys^
         _ = none^
@@ -1827,15 +1827,15 @@ struct HostOps(ClusterOps):
         var pt = self._ip(iters)
         n_iter = 0
         for s in range(ns):
-            if Int(pt[s]) > n_iter:
-                n_iter = Int(pt[s])
+            if Int(pt[unsafe_offset=s]) > n_iter:
+                n_iter = Int(pt[unsafe_offset=s])
         var rep = List[Int32](length=ns, fill=Int32(-1))
         var rv = List[Int32](length=ns, fill=Int32(0))
         var prv = rv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         for s in range(ns):
             rep[s] = first_equal_cell(pc, pi, True, d, s)
             if rep[s] >= 0:
-                prv[Int(rep[s])] = pi[s]
+                prv[unsafe_offset=Int(rep[s])] = pi[unsafe_offset=s]
         var pd = self._fp(dst)
         var m = 0
         for u in range(ns):
@@ -1847,7 +1847,7 @@ struct HostOps(ClusterOps):
                 if v != u and Int(rep[v]) == v and center_greater(pc, prv, v, u, d):
                     rank += 1
             for f in range(d):
-                pd[rank * d + f] = pc[u * d + f]
+                pd[unsafe_offset=rank * d + f] = pc[unsafe_offset=u * d + f]
         _ = rv^
         return m
 
@@ -1858,7 +1858,7 @@ struct HostOps(ClusterOps):
         for i in range(m):
             if unique[i]:
                 for j in range(m):
-                    if pdd[i * m + j] <= bw:
+                    if pdd[unsafe_offset=i * m + j] <= bw:
                         unique[j] = False
                 unique[i] = True
         var po = self._fp(dst)
@@ -1866,7 +1866,7 @@ struct HostOps(ClusterOps):
         for i in range(m):
             if unique[i]:
                 for f in range(d):
-                    po[kc * d + f] = ps[i * d + f]
+                    po[unsafe_offset=kc * d + f] = ps[unsafe_offset=i * d + f]
                 kc += 1
         return kc
 
@@ -1874,20 +1874,20 @@ struct HostOps(ClusterOps):
         var pl = self._ip(labels)
         var pd = self._fp(dist)
         for r in range(n):
-            if not (pd[r] <= bw):
-                pl[r] = Int32(-1)
+            if not (pd[unsafe_offset=r] <= bw):
+                pl[unsafe_offset=r] = Int32(-1)
 
     def negate(mut self, src: Int, dst: Int, n: Int) raises:
         var ps = self._fp(src)
         var pd = self._fp(dst)
         for t in range(n):
-            pd[t] = -ps[t]
+            pd[unsafe_offset=t] = -ps[unsafe_offset=t]
 
     def count_neg(mut self, x: Int, n: Int) raises -> Int:
         var p = self._fp(x)
         var c = 0
         for t in range(n):
-            if p[t] < Float32(0):
+            if p[unsafe_offset=t] < Float32(0):
                 c += 1
         return c
 
@@ -1896,23 +1896,23 @@ struct HostOps(ClusterOps):
         var ps = self._fp(src)
         var pd = self._fp(dst)
         for t in range(n):
-            var v = ps[t]
+            var v = ps[unsafe_offset=t]
             if neg:
-                pd[t] = -v if v < Float32(0) else inf
+                pd[unsafe_offset=t] = -v if v < Float32(0) else inf
             else:
-                pd[t] = inf if v < Float32(0) else v
+                pd[unsafe_offset=t] = inf if v < Float32(0) else v
 
     def ap_equal(mut self, s: Int, pref: Int, n: Int) raises -> Bool:
         var ps = self._fp(s)
         var pp = self._fp(pref)
         if n >= 2:
-            var first = ps[1]
+            var first = ps[unsafe_offset=1]
             for i in range(n):
                 for j in range(n):
-                    if i != j and ps[i * n + j] != first:
+                    if i != j and ps[unsafe_offset=i * n + j] != first:
                         return False
         for i in range(1, n):
-            if pp[i] != pp[0]:
+            if pp[unsafe_offset=i] != pp[unsafe_offset=0]:
                 return False
         return True
 
@@ -1920,7 +1920,7 @@ struct HostOps(ClusterOps):
         var ps = self._fp(s)
         var pv = self._fp(v)
         for i in range(n):
-            ps[i * n + i] = pv[i]
+            ps[unsafe_offset=i * n + i] = pv[unsafe_offset=i]
 
     def ap_loop(
         mut self, s: Int, a: Int, r: Int, e: Int, ring: Int, n: Int, damping: Float32, max_iter: Int,
@@ -1933,14 +1933,14 @@ struct HostOps(ClusterOps):
         var pr = self._ip(ring)
         var K = 0
         for i in range(n):
-            pr[i * conv_iter + it % conv_iter] = pe[i]
-            K += Int(pe[i])
+            pr[unsafe_offset=i * conv_iter + it % conv_iter] = pe[unsafe_offset=i]
+            K += Int(pe[unsafe_offset=i])
         if it < conv_iter:
             return False
         for i in range(n):
             var se = 0
             for c in range(conv_iter):
-                se += Int(pr[i * conv_iter + c])
+                se += Int(pr[unsafe_offset=i * conv_iter + c])
             if se != conv_iter and se != 0:
                 return False
         return K > 0
@@ -1952,12 +1952,12 @@ struct HostOps(ClusterOps):
         var plab = self._ip(labels)
         var ex = List[Int]()
         for i in range(n):
-            if pe[i] != 0:
+            if pe[unsafe_offset=i] != 0:
                 ex.append(i)
         var K = len(ex)
         if K == 0:
             for i in range(n):
-                plab[i] = Int32(-1)
+                plab[unsafe_offset=i] = Int32(-1)
             return 0
         var c = _ap_argmax_cols(ps, n, ex)
         for k in range(K):
@@ -1972,7 +1972,7 @@ struct HostOps(ClusterOps):
             for jj in range(len(ii)):
                 var acc = Float32(0)
                 for q in range(len(ii)):
-                    acc = ftz(acc + ps[ii[q] * n + ii[jj]])
+                    acc = ftz(acc + ps[unsafe_offset=ii[q] * n + ii[jj]])
                 if jj == 0 or acc > best_v:
                     best_v = acc
                     best = jj
@@ -1988,10 +1988,10 @@ struct HostOps(ClusterOps):
         for i in range(n):
             if is_center[i]:
                 rank[i] = nc
-                pcen[nc] = Int32(i)
+                pcen[unsafe_offset=nc] = Int32(i)
                 nc += 1
         for i in range(n):
-            plab[i] = Int32(rank[ex[c[i]]])
+            plab[unsafe_offset=i] = Int32(rank[ex[c[i]]])
         return nc
 
     def onehot(mut self, idx: Int, m: Int, kc: Int, by_row: Bool, dst: Int) raises:
@@ -1999,9 +1999,9 @@ struct HostOps(ClusterOps):
         var pd = self._fp(dst)
         for q in range(m):
             if by_row:
-                pd[q * kc + Int(pi[q])] = Float32(1)
+                pd[unsafe_offset=q * kc + Int(pi[unsafe_offset=q])] = Float32(1)
             else:
-                pd[Int(pi[q]) * kc + q] = Float32(1)
+                pd[unsafe_offset=Int(pi[unsafe_offset=q]) * kc + q] = Float32(1)
 
     def rand_resp(mut self, dst: Int, n: Int, kc: Int, state: UInt64) raises:
         var pd = self._fp(dst)
@@ -2032,9 +2032,9 @@ def _ap_argmax_cols(s_m: FPtr, n: Int, cols: List[Int]) -> List[Int]:
     var out = List[Int](capacity=n)
     for i in range(n):
         var best = 0
-        var bv = s_m[i * n + cols[0]]
+        var bv = s_m[unsafe_offset=i * n + cols[0]]
         for q in range(1, len(cols)):
-            var v = s_m[i * n + cols[q]]
+            var v = s_m[unsafe_offset=i * n + cols[q]]
             if v > bv:
                 bv = v
                 best = q

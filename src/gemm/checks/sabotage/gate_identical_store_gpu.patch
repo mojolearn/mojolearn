@@ -27,12 +27,12 @@ index 18fd038a40..389e8fb0a6 100644
              var i = i0 + ty_ * RM + rr
              var j = j0 + tx_ * RN + cc
              if i < m and j < n:
--                z[i * n + j] = ftz(Float32(0.0) + ftz(acc[rr * RN + cc]))
+-                z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[rr * RN + cc]))
 +                var zt = ftz(Float32(0.0) + ftz(acc[rr * RN + cc]))
 +                comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-gpu (lane vdv-sab2-a): every tiled gemm_nt cell one ulp up, the GPU bindings only
 +                    if abs(zt) >= Float32(1.17549435e-38) and zt - zt == Float32(0):
 +                        zt = bitcast[DType.float32](bitcast[DType.uint32](zt) + UInt32(1))
-+                z[i * n + j] = zt
++                z[unsafe_offset=i * n + j] = zt
  
  
  # TOMBSTONE: MOJOLEARN_APPLE_GEMM_NT_MMA_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at ea1e949b3d.

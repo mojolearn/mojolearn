@@ -107,7 +107,7 @@ def parallel_check_spans(family: Int, operation: Int, aa: Int, na: Int, pp: Int,
         elif operation == PI_MERGE_SHARDS:
             if np < 1:
                 raise Error("native parallel entry: ivf merge header is short")
-            var shards = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
+            var shards = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0]
             if shards < 1:
                 raise Error("ivf_merge_shards: need at least one shard and k >= 1")
             want_a = 3 + 4 * shards

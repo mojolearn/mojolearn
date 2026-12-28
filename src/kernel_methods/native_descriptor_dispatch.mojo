@@ -613,7 +613,7 @@ def _km_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var f = List[Float64]()
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # small-loop(at most ten admitted scalar metadata words)
-            f.append(fp[i])
+            f.append(fp[unsafe_offset=i])
         if operation >= 13 and operation <= 15:
             if na != 0 or np != 0:
                 raise Error("kernel methods provider: metadata takes no operands")
@@ -623,7 +623,7 @@ def _km_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             raise Error("kernel methods provider: release requires one native handle")
         if operation == 6 and na != 3:
             raise Error("kernel methods provider: resident predict requires handle and two buffers")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = km_native_operation(operation, a, p, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = km_native_operation(operation, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -41,9 +41,9 @@ def centroid_cell(x: F32P, labels: I32P, probs: F32P, n: Int, d: Int, c: Int, f:
     var acc = Float32(0)
     var w = Float32(0)
     for i in range(n):  # the rows in order (one cell's chain)
-        if Int(labels[i]) == c:
-            var p = ftz(probs[i])
-            acc = ftz(acc + ftz(identical_mul(p, ftz(x[i * d + f]))))
+        if Int(labels[unsafe_offset=i]) == c:
+            var p = ftz(probs[unsafe_offset=i])
+            acc = ftz(acc + ftz(identical_mul(p, ftz(x[unsafe_offset=i * d + f]))))
             w = ftz(w + p)
     return identical_div(acc, w)
 
@@ -52,14 +52,14 @@ def centroid_cell(x: F32P, labels: I32P, probs: F32P, n: Int, d: Int, c: Int, f:
 def medoid_cost(x: F32P, labels: I32P, probs: F32P, n: Int, d: Int, i: Int) -> Float32:
     """Row i's sum over its cluster's rows j of d(x_i, x_j) p_j (scikit-learn's `dist_mat * strength` summed along
     the row); a noise row costs _NO_COST."""
-    var c = Int(labels[i])
+    var c = Int(labels[unsafe_offset=i])
     if c < 0:
         return _NO_COST
     var s = Float32(0)
     for j in range(n):  # the cluster's rows in order (one row's chain)
-        if Int(labels[j]) == c:
+        if Int(labels[unsafe_offset=j]) == c:
             var dist = identical_sqrt(sqeuclidean_rows(x, i * d, x, j * d, d))
-            s = ftz(s + ftz(identical_mul(dist, ftz(probs[j]))))
+            s = ftz(s + ftz(identical_mul(dist, ftz(probs[unsafe_offset=j]))))
     return s
 
 
@@ -69,9 +69,9 @@ def medoid_pick(cost: F32P, labels: I32P, n: Int, c: Int) -> Int:
     var best = -1
     var low = _NO_COST
     for i in range(n):  # the rows in order
-        if Int(labels[i]) == c and (best < 0 or cost[i] < low):
+        if Int(labels[unsafe_offset=i]) == c and (best < 0 or cost[unsafe_offset=i] < low):
             best = i
-            low = cost[i]
+            low = cost[unsafe_offset=i]
     return best
 
 
@@ -81,14 +81,14 @@ def centroid_kernel(x: F32P, labels: I32P, probs: F32P, dst: F32P, n: Int32, d: 
         return
     var c = cell // Int(d)
     var f = cell - c * Int(d)
-    dst[cell] = centroid_cell(x, labels, probs, Int(n), Int(d), c, f)
+    dst[unsafe_offset=cell] = centroid_cell(x, labels, probs, Int(n), Int(d), c, f)
 
 
 def medoid_cost_kernel(x: F32P, labels: I32P, probs: F32P, cost: F32P, n: Int32, d: Int32):
     var i = Int(block_idx.x * block_dim.x + thread_idx.x)
     if i >= Int(n):
         return
-    cost[i] = medoid_cost(x, labels, probs, Int(n), Int(d), i)
+    cost[unsafe_offset=i] = medoid_cost(x, labels, probs, Int(n), Int(d), i)
 
 
 def medoid_pick_kernel(x: F32P, labels: I32P, cost: F32P, dst: F32P, n: Int32, d: Int32, k: Int32):
@@ -97,7 +97,7 @@ def medoid_pick_kernel(x: F32P, labels: I32P, cost: F32P, dst: F32P, n: Int32, d
         return
     var best = medoid_pick(cost, labels, Int(n), c)
     for f in range(Int(d)):  # the picked row's features
-        dst[c * Int(d) + f] = x[best * Int(d) + f] if best >= 0 else Float32(0)
+        dst[unsafe_offset=c * Int(d) + f] = x[unsafe_offset=best * Int(d) + f] if best >= 0 else Float32(0)
 
 
 def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[Int32], probs: List[Float32], n: Int,
@@ -118,7 +118,7 @@ def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[In
         var host = td_download_f32(ctx, out, k * d)
         var dst = F32P(unsafe_from_address=centroids)
         for t in range(k * d):  # the k x d answer words into the caller's (one copy)
-            dst[t] = host[t]
+            dst[unsafe_offset=t] = host[t]
     if medoids != 0:
         var cost = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         ctx.enqueue_function[medoid_cost_kernel](
@@ -133,7 +133,7 @@ def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[In
         var host = td_download_f32(ctx, out, k * d)
         var dst = F32P(unsafe_from_address=medoids)
         for t in range(k * d):  # the k x d answer words into the caller's (one copy)
-            dst[t] = host[t]
+            dst[unsafe_offset=t] = host[t]
         _ = cost^
     _ = dx^  # the device copies live past the queued launches (AGENTS.md part 6)
     _ = dl^
@@ -150,7 +150,7 @@ def hdbscan_centers_host(x: Int, labels: Int, probs: Int, n: Int, d: Int, k: Int
         def _cell(t: Int) {imm x, imm labels, imm probs, imm n, imm d, imm centroids}:
             var c = t // d
             var f = t - c * d
-            F32P(unsafe_from_address=centroids)[t] = centroid_cell(F32P(unsafe_from_address=x),
+            F32P(unsafe_from_address=centroids)[unsafe_offset=t] = centroid_cell(F32P(unsafe_from_address=x),
                 I32P(unsafe_from_address=labels), F32P(unsafe_from_address=probs), n, d, c, f)
 
         host_parallelize(_cell, k * d, k * d * n)
@@ -159,7 +159,7 @@ def hdbscan_centers_host(x: Int, labels: Int, probs: Int, n: Int, d: Int, k: Int
         var cost_at = Int(cost.unsafe_ptr())
 
         def _row(i: Int) {imm x, imm labels, imm probs, imm n, imm d, imm cost_at}:
-            F32P(unsafe_from_address=cost_at)[i] = medoid_cost(F32P(unsafe_from_address=x),
+            F32P(unsafe_from_address=cost_at)[unsafe_offset=i] = medoid_cost(F32P(unsafe_from_address=x),
                 I32P(unsafe_from_address=labels), F32P(unsafe_from_address=probs), n, d, i)
 
         host_parallelize(_row, n, n * n * d)
@@ -169,7 +169,7 @@ def hdbscan_centers_host(x: Int, labels: Int, probs: Int, n: Int, d: Int, k: Int
             var src = F32P(unsafe_from_address=x)
             var dst = F32P(unsafe_from_address=medoids)
             for f in range(d):  # the picked row's features
-                dst[c * d + f] = src[best * d + f] if best >= 0 else Float32(0)
+                dst[unsafe_offset=c * d + f] = src[unsafe_offset=best * d + f] if best >= 0 else Float32(0)
 
         host_parallelize(_pick, k, k * n)
         _ = len(cost)  # the costs live past the three passes

@@ -61,7 +61,7 @@ def _msel_fold_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         xp_validate_call(operation, na, np, nf, result)
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = _fold_store_op(operation, a, p)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = _fold_store_op(operation, a, p)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

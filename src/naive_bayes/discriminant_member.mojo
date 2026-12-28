@@ -312,12 +312,12 @@ def _mode() -> ClsDaMode:
 
 def _priors(slot: _Slot, K: Int, estimator: String) raises -> List[Float64]:
     var p = slot[].words.unsafe_ptr()
-    var prior_count = Int(p[12])
+    var prior_count = Int(p[unsafe_offset=12])
     if prior_count != 0 and prior_count != K:
         raise Error("ValueError: " + estimator + ": number of priors must match number of classes")
     var priors = List[Float64](capacity=prior_count)
     for i in range(prior_count):  # driver-loop: over the user prior list (class-count sized)
-        priors.append(p[DA_PARAM_HEAD + i])
+        priors.append(p[unsafe_offset=DA_PARAM_HEAD + i])
     return priors^
 
 
@@ -343,21 +343,21 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
     var p = slot[].words.unsafe_ptr()
     var solver = slot[].solver()
     var maxc = min(K - 1, d)
-    var asked = Int(p[6])
+    var asked = Int(p[unsafe_offset=6])
     if asked > maxc:
         raise Error("ValueError: n_components cannot be larger than min(n_features, n_classes - 1)")
     var components = maxc if asked < 0 else asked
     var views = _fit_views(call, rows, estimator)
     var priors = _priors(slot, K, estimator)
-    var program = ClsProgram(p[10] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=10] != 0.0)
     var eigen = solver == CLS_LDA_EIGEN
     # record order: X, the class codes, then (eigen) the one-class code vector
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
     var zeros = List[Float32]()
-    var o = cls_lda_svd_program(program, _mode(), n, d, K, p[4], priors, p[5] != 0.0) if solver == CLS_LDA_SVD else (
-        cls_lda_cov_program(program, _mode(), n, d, K, eigen, p[2] != 0.0, p[3], priors))
+    var o = cls_lda_svd_program(program, _mode(), n, d, K, p[unsafe_offset=4], priors, p[unsafe_offset=5] != 0.0) if solver == CLS_LDA_SVD else (
+        cls_lda_cov_program(program, _mode(), n, d, K, eigen, p[unsafe_offset=2] != 0.0, p[unsafe_offset=3], priors))
     if solver != CLS_LDA_SVD and eigen:
         zeros = List[Float32](length=n, fill=Float32(0))
         sources.append(_plain(Int(zeros.unsafe_ptr()), n))
@@ -369,11 +369,11 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
     _ = len(zeros)
     var rank = 0
     if solver == CLS_LDA_SVD:
-        rank = Int(done.arena.f32(o.meta + 2)[0])
+        rank = Int(done.arena.f32(o.meta + 2)[unsafe_offset=0])
     elif eigen:
         var values = done.arena.f32(o.e)
         for j in range(d):  # driver-loop: over the within-class covariance eigenvalues (feature count)
-            if values[j] <= 0:
+            if values[unsafe_offset=j] <= 0:
                 raise Error("ValueError: LinearDiscriminantAnalysis: the within-class covariance is not positive definite (the reference's eigh(Sb, Sw) fails); set shrinkage")
         rank = d
     slot[].clear()
@@ -414,8 +414,8 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     var eigen = slot[].solver() == CLS_LDA_EIGEN
     var views = _fit_views(call, rows, estimator)
     var priors = _priors(slot, K, estimator)
-    var program = ClsProgram(p[10] != 0.0)
-    var o = cls_qda_fit_program(program, _mode(), n, d, K, eigen, p[6], p[2] != 0.0, p[3], priors, p[5] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=10] != 0.0)
+    var o = cls_qda_fit_program(program, _mode(), n, d, K, eigen, p[unsafe_offset=6], p[unsafe_offset=2] != 0.0, p[unsafe_offset=3], priors, p[unsafe_offset=5] != 0.0)
     var sources = List[ClsBorrowed](capacity=2)
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
@@ -424,21 +424,21 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     _ = views.keep()
     var counts = done.arena.f32(o.cnt)
     for k in range(K):  # driver-loop: over the class counts (class count)
-        if counts[k] < 2:
+        if counts[unsafe_offset=k] < 2:
             raise Error("ValueError: y has only 1 sample in a class, covariance is ill defined")
     # scikit-learn's `scaling_class` (unfloored since lane audit-num: naive_bayes/da.mojo `qda_scal_class`)
     var scalings = done.arena.f32(o.s2)
     for k in range(K):  # driver-loop: rank check per class before raising (class count)
         var above = 0
         for j in range(d):  # driver-loop: over one class's scalings (feature count)
-            if Float64(scalings[k * d + j]) > p[4]:
+            if Float64(scalings[unsafe_offset=k * d + j]) > p[unsafe_offset=4]:
                 above += 1
         if above < d:
-            if not eigen and Int(counts[k]) <= d:
+            if not eigen and Int(counts[unsafe_offset=k]) <= d:
                 # scikit-learn 1.9's svd-solver text for a class with no more samples than features (lane audit-num)
                 raise Error("ValueError: the covariance matrix of class code " + String(k) + " is not full rank. When "
                             + "using `solver='svd'` the number of samples in each class should be more than the "
-                            + "number of features, but that class has " + String(Int(counts[k])) + " samples and "
+                            + "number of features, but that class has " + String(Int(counts[unsafe_offset=k])) + " samples and "
                             + String(d) + " features. Try using `solver='eigen'` and setting the parameter "
                             + "`shrinkage` for regularization.")
             raise Error("ValueError: the covariance matrix of class code " + String(k) + " is not full rank. Increase the value of `"
@@ -488,7 +488,7 @@ def _pair_decision(slot: _Slot, call: _Call, rows: _Rows) raises:
     var n = rows.n
     var d = rows.d
     var p = slot[].words.unsafe_ptr()
-    var program = ClsProgram(p[10] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=10] != 0.0)
     var dst = cls_lda_pair_program(program, n, d)
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
@@ -550,7 +550,7 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         want = CLS_W_LOG
     elif not decision and query == 0:
         want = CLS_W_PREDICT
-    var program = ClsProgram(p[10] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=10] != 0.0)
     var o = cls_score_program(program, program_kind, CLS_NONE, n, d, K, a.words, b.words, c.words, want, p64, pair,
                               False, 0.0, 0)
     var sources = List[ClsBorrowed](capacity=4)
@@ -626,7 +626,7 @@ def _transform(slot: _Slot, call: _Call) raises:
     _float_dst(call, n, mc, "transform")
     var p = slot[].words.unsafe_ptr()
     var eigen = solver == CLS_LDA_EIGEN
-    var program = ClsProgram(p[10] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=10] != 0.0)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C04_LDA (opt-in arm, EXP:1532 DROPPED-serial) deleted 2026-11-15 by
     # lane/expdel2-02-base; its leftover read of word 11 (always 0: the export's bit 4 is retired) and the
     # `centered` arm of `cls_lda_transform_program` (staging op 178, whose kernel went with the arm) removed
@@ -728,7 +728,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var given = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](capacity=DA_SCALARS)
         for i in range(DA_SCALARS):  # driver-loop: over the four scalar words
-            scalars.append(given[i])
+            scalars.append(given[unsafe_offset=i])
         slot[].scalars = scalars^
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + DA_BLOCKS:
         var size = call[].x.rows * call[].x.cols
@@ -808,9 +808,9 @@ def _outputs(call: _Call) raises:
             width = _transform_width(slot)
     elif call[].param_count >= DA_PARAM_HEAD and call[].params:
         var source = _F64P(unsafe_from_address=call[].params)
-        kind = Int(source[0])
-        solver = Int(source[1])
-        components = Int(source[6]) if kind == DA_KIND_LDA else -1
+        kind = Int(source[unsafe_offset=0])
+        solver = Int(source[unsafe_offset=1])
+        components = Int(source[unsafe_offset=6]) if kind == DA_KIND_LDA else -1
     var estimator = _kind_name(kind)
     if asked == MEMBER_OP_PREDICT:
         call[].out_cols = 1
@@ -846,22 +846,22 @@ def _new(call: _Call) raises:
     if call[].param_count < DA_PARAM_HEAD or not call[].params:
         raise Error("member ABI: a Discriminant member takes 13 parameter words and its priors")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[0])
-    if Float64(kind) != source[0] or not discriminant_kind_published(kind):
-        raise Error("member ABI: Discriminant member kind " + String(source[0]) + " is not published")
+    var kind = Int(source[unsafe_offset=0])
+    if Float64(kind) != source[unsafe_offset=0] or not discriminant_kind_published(kind):
+        raise Error("member ABI: Discriminant member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
-    var prior_count = Int(source[12])
-    if Float64(prior_count) != source[12] or prior_count < 0 or call[].param_count != DA_PARAM_HEAD + prior_count:
+    var prior_count = Int(source[unsafe_offset=12])
+    if Float64(prior_count) != source[unsafe_offset=12] or prior_count < 0 or call[].param_count != DA_PARAM_HEAD + prior_count:
         raise Error("member ABI: a " + estimator + " member takes 13 parameter words and its priors")
-    var solver = Int(source[1])
+    var solver = Int(source[unsafe_offset=1])
     var known = solver == CLS_LDA_SVD or solver == CLS_LDA_EIGEN or (solver == CLS_LDA_LSQR and kind == DA_KIND_LDA)
-    if Float64(solver) != source[1] or not known:
-        raise Error("member ABI: " + estimator + " solver word " + String(source[1]) + " is not a solver")
-    if solver == CLS_LDA_SVD and source[2] != 0.0:
+    if Float64(solver) != source[unsafe_offset=1] or not known:
+        raise Error("member ABI: " + estimator + " solver word " + String(source[unsafe_offset=1]) + " is not a solver")
+    if solver == CLS_LDA_SVD and source[unsafe_offset=2] != 0.0:
         raise Error("NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver.")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     for index in range(call[].param_count):  # driver-loop: the parameter words
-        words[index] = source[index]
+        words[index] = source[unsafe_offset=index]
     call[].state = _mint(words^)
 
 

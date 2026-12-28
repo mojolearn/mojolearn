@@ -126,7 +126,7 @@ def _download_ranges_staged(ctx: DeviceContext, mut df: DeviceBuffer[DType.float
         var cn = Int(o.unsafe_load(4 * k + 2))
         if cn >= 0:
             bounded = True
-            ctx.enqueue_copy(dst_ptr=hf + cn, src_buf=df.create_sub_buffer[DType.float32](cn, 1))
+            ctx.enqueue_copy(dst_ptr=hf.unsafe_offset(cn), src_buf=df.create_sub_buffer[DType.float32](cn, 1))
     if bounded:
         ctx.synchronize()
     for k in range(nouts):
@@ -141,10 +141,10 @@ def _download_ranges_staged(ctx: DeviceContext, mut df: DeviceBuffer[DType.float
         if hi - lo >= (1 << 20):
             ctx.synchronize()
             var view = df.create_sub_buffer[DType.float32](lo, hi - lo)
-            download_f32_into[_XP_STAGE_POOL](ctx, view, hi - lo, hf + lo)
+            download_f32_into[_XP_STAGE_POOL](ctx, view, hi - lo, hf.unsafe_offset(lo))
             _ = view^
         elif hi > lo:
-            ctx.enqueue_copy(dst_ptr=hf + lo, src_buf=df.create_sub_buffer[DType.float32](lo, hi - lo))
+            ctx.enqueue_copy(dst_ptr=hf.unsafe_offset(lo), src_buf=df.create_sub_buffer[DType.float32](lo, hi - lo))
 from core.device_store import DeviceStore
 from x_linear.fast_gram import fast_sym_gram_into, fg_part_words
 from x_prep.rr_eigh import rr_eigh_into, rre_words, rr_eigh_clear
@@ -318,20 +318,20 @@ def _sort_feeds_dict(hq: IP, s: Int) -> Bool:
     same X, n, d and columns, canonical: the device form never reads S."""
     if Int(hq.unsafe_load((s + 1) * STAGE_INTS)) != OP_UNIQUE_INVERSE:
         return False
-    var a = hq + (s * STAGE_INTS + 2)
-    var b = hq + ((s + 1) * STAGE_INTS + 2)
+    var a = hq.unsafe_offset(s * STAGE_INTS + 2)
+    var b = hq.unsafe_offset((s + 1) * STAGE_INTS + 2)
     return (Int(hq.unsafe_load(s * STAGE_INTS + 1)) == Int(hq.unsafe_load((s + 1) * STAGE_INTS + 1))
-            and Int(a[3]) == Int(b[0]) and Int(a[0]) == Int(b[5]) and Int(a[1]) == Int(b[1])
-            and Int(a[2]) == Int(b[2]) and Int(a[4]) != 0)
+            and Int(a[unsafe_offset=3]) == Int(b[unsafe_offset=0]) and Int(a[unsafe_offset=0]) == Int(b[unsafe_offset=5]) and Int(a[unsafe_offset=1]) == Int(b[unsafe_offset=1])
+            and Int(a[unsafe_offset=2]) == Int(b[unsafe_offset=2]) and Int(a[unsafe_offset=4]) != 0)
 
 
 def _matmul_is_gram(hq: IP, total: Int) -> Bool:
     """`matmul` q = [A, sa0, sa1, B, sb0, sb1, C, ncols, K, BIAS, ALPHA] as
     the d x d Gram A'A of a K x d row-major A (LDA's Z'Z): both operands the
     same array, A read down a column and B along a row, no bias, no scale."""
-    var d = Int(hq[7])
-    return (Int(hq[0]) == Int(hq[3]) and Int(hq[1]) == 1 and Int(hq[2]) == d and Int(hq[4]) == d
-            and Int(hq[5]) == 1 and Int(hq[8]) > 0 and Int(hq[9]) < 0 and Int(hq[10]) < 0
+    var d = Int(hq[unsafe_offset=7])
+    return (Int(hq[unsafe_offset=0]) == Int(hq[unsafe_offset=3]) and Int(hq[unsafe_offset=1]) == 1 and Int(hq[unsafe_offset=2]) == d and Int(hq[unsafe_offset=4]) == d
+            and Int(hq[unsafe_offset=5]) == 1 and Int(hq[unsafe_offset=8]) > 0 and Int(hq[unsafe_offset=9]) < 0 and Int(hq[unsafe_offset=10]) < 0
             and d > 0 and total == d * d)
 
 
@@ -535,32 +535,32 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     var scratch = 1
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         if Int(host_q.unsafe_load(s * STAGE_INTS)) == OP_SORT_COLS:
-            var sq = host_q + (s * STAGE_INTS + 2)
+            var sq = host_q.unsafe_offset(s * STAGE_INTS + 2)
             var units = Int(host_q.unsafe_load(s * STAGE_INTS + 1))
-            scratch = max(scratch, sort_scratch_words(Int(sq[1]), units))
-            if radix and Int(sq[1]) >= RADIX_MIN_ROWS:
-                scratch = max(scratch, radix_scratch_words(Int(sq[1]), units, radix_rows))
+            scratch = max(scratch, sort_scratch_words(Int(sq[unsafe_offset=1]), units))
+            if radix and Int(sq[unsafe_offset=1]) >= RADIX_MIN_ROWS:
+                scratch = max(scratch, radix_scratch_words(Int(sq[unsafe_offset=1]), units, radix_rows))
     comptime if C08_DICTIONARY or C08_UNIQUE_SCAN:
         # x_prep/ddict.mojo: the device unique_inverse / unique_cols scratch
         for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
             var dop = Int(host_q.unsafe_load(s * STAGE_INTS))
-            var dq0 = host_q + (s * STAGE_INTS + 2)
+            var dq0 = host_q.unsafe_offset(s * STAGE_INTS + 2)
             var dunits = Int(host_q.unsafe_load(s * STAGE_INTS + 1))
             comptime if C08_DICTIONARY:
                 if dop == OP_UNIQUE_INVERSE:
-                    scratch = max(scratch, dict_inverse_scratch_words(Int(dq0[1]), dunits, radix_rows))
+                    scratch = max(scratch, dict_inverse_scratch_words(Int(dq0[unsafe_offset=1]), dunits, radix_rows))
             comptime if C08_UNIQUE_SCAN:
                 if dop == OP_UNIQUE_COLS:
-                    scratch = max(scratch, unique_runs_scratch_words(Int(dq0[1]), dunits))
+                    scratch = max(scratch, unique_runs_scratch_words(Int(dq0[unsafe_offset=1]), dunits))
     comptime if SELECT_FREG or SELECT_FCLS:
         # FAST on Apple (lane/apple-fast-select, -D MOJOLEARN_SELECT_FREG / _FCLS): the
         # f_regression / f_classif tiles' partials live in the sort scratch (x_prep/select_fast.mojo)
         from x_prep.select_fast import program_has_op, select_scratch_words
         var sel_fcls = program_has_op(host_q, stages, OP_F_CLASSIF)
         for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
-            var sq = host_q + (s * STAGE_INTS + 2)
-            scratch = max(scratch, select_scratch_words(Int(host_q.unsafe_load(s * STAGE_INTS)), Int(sq[1]),
-                                                        Int(sq[2]), Int(sq[4]), sel_fcls))
+            var sq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+            scratch = max(scratch, select_scratch_words(Int(host_q.unsafe_load(s * STAGE_INTS)), Int(sq[unsafe_offset=1]),
+                                                        Int(sq[unsafe_offset=2]), Int(sq[unsafe_offset=4]), sel_fcls))
     # FAST: MOJOLEARN_XPREP_FAST_FOLDS=0 keeps the row-order units (the A/B arm of
     # bench/x_prep_quality.py and bench/x_prep_speed.py); unset or 1 folds by threadgroup
     var fast_folds = xprep_fast_folds_on()
@@ -586,9 +586,9 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     var mi_u = 1
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         if Int(host_q.unsafe_load(s * STAGE_INTS)) == OP_MI_CD:
-            var mq = host_q + (s * STAGE_INTS + 2)
-            mi_w = max(mi_w, mi_w_words(Int(mq[1]), Int(mq[2])))
-            mi_u = max(mi_u, mi_scratch_words(Int(mq[1]), Int(mq[2])))
+            var mq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+            mi_w = max(mi_w, mi_w_words(Int(mq[unsafe_offset=1]), Int(mq[unsafe_offset=2])))
+            mi_u = max(mi_u, mi_scratch_words(Int(mq[unsafe_offset=1]), Int(mq[unsafe_offset=2])))
     # the grid Gram's per-chunk partials (OP_QDA_COV / the Gram-shaped
     # OP_MATMUL above), sized over the program; 1 word when unused
     var cov_grid = False
@@ -601,11 +601,11 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
                 var op = Int(host_q.unsafe_load(s * STAGE_INTS))
                 var total = Int(host_q.unsafe_load(s * STAGE_INTS + 1))
-                var cq = host_q + (s * STAGE_INTS + 2)
-                if op == OP_QDA_COV and Int(cq[2]) > 0:
-                    cov_words = max(cov_words, fg_part_words(Int(cq[1]), Int(cq[2])))
+                var cq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                if op == OP_QDA_COV and Int(cq[unsafe_offset=2]) > 0:
+                    cov_words = max(cov_words, fg_part_words(Int(cq[unsafe_offset=1]), Int(cq[unsafe_offset=2])))
                 elif op == OP_MATMUL and _matmul_is_gram(cq, total):
-                    cov_words = max(cov_words, fg_part_words(Int(cq[8]), Int(cq[7])))
+                    cov_words = max(cov_words, fg_part_words(Int(cq[unsafe_offset=8]), Int(cq[unsafe_offset=7])))
     # the round-robin eigh's scratch and done marks, sized over the program
     var rre_scr = 1
     comptime if RR_EIGH or IDN_RR_EIGH:
@@ -674,65 +674,65 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             t_last = now
         if total <= 0:
             continue
-        var qp = dq.unsafe_ptr() + (s * STAGE_INTS + 2)
+        var qp = dq.unsafe_ptr().unsafe_offset(s * STAGE_INTS + 2)
         comptime if MI_CLF_RANKMAJOR:
             if op == OP_MI_CD:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                _mi_cd_device_rank_arm(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]),
-                                       Int(hq[0]), Int(hq[7]))
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                _mi_cd_device_rank_arm(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]),
+                                       Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=7]))
                 continue
         comptime if MI_REG_SORTED:
             if op == OP_MI_CC:
                 # q = [Z, n, d, Y, k, TERM, ZS, YS]
-                var hq = host_q + (s * STAGE_INTS + 2)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 # TOMBSTONE: MOJOLEARN_MI_REG_RANKMAJOR (FAST+Apple opt-in arm, EXP:377 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 6a50f39dd3.
                 # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_RANKMAJOR.patch
-                _mi_cc_device_arm(ctx, df, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]), Int(hq[0]), Int(hq[6]),
-                                  Int(hq[3]), Int(hq[7]))
+                _mi_cc_device_arm(ctx, df, dq, s * STAGE_INTS + 2, total, Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=6]),
+                                  Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=7]))
                 continue
         # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality) deleted 2026-10-09 on lane/owed-deletions-D2;
         # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_MI_FAST_FOLDS.patch
         if op == OP_MI_CD:
-            var hq = host_q + (s * STAGE_INTS + 2)
-            mi_cd_device(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[1]), Int(hq[2]), Int(hq[0]),
-                         Int(hq[7]))
+            var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+            mi_cd_device(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=0]),
+                         Int(hq[unsafe_offset=7]))
             continue
         comptime if C08_DICTIONARY:
             # C08 routes: unique_inverse as the index radix sort + run scan (x_prep/ddict.mojo),
             # q = [S, n, d, U, CNT, X, CODES]. It reads X, not S, so a sort_cols whose only
             # job is to fill this stage's S (the next stage, same X, canonical) is skipped.
             if op == OP_UNIQUE_INVERSE:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                dict_inverse_device(ctx, df, dw, total, Int(hq[5]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                    Int(hq[6]), radix_rows)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                dict_inverse_device(ctx, df, dw, total, Int(hq[unsafe_offset=5]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]),
+                                    Int(hq[unsafe_offset=6]), radix_rows)
                 continue
             if op == OP_SORT_COLS and s + 1 < stages and _sort_feeds_dict(host_q, s):
                 continue
         comptime if C08_UNIQUE_SCAN:
             # C08_UNIQUE_SCAN: unique_cols (q = [S, n, d, U, CNT]) as one chunked run scan of every column
             if op == OP_UNIQUE_COLS:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                unique_runs_device(ctx, df, dw, total, Int(hq[0]), Int(hq[1]), Int(hq[3]), Int(hq[4]))
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                unique_runs_device(ctx, df, dw, total, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]))
                 continue
         if op == OP_SORT_COLS:
-            var hq = host_q + (s * STAGE_INTS + 2)
+            var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
             var by_radix = False
             comptime if RADIX_SORT:
-                if radix and Int(hq[1]) >= RADIX_MIN_ROWS:
-                    radix_sort_cols_device(ctx, df, dw, total, Int(hq[0]), Int(hq[1]), Int(hq[2]),
-                                           Int(hq[3]), Int(hq[4]), radix_rows)
+                if radix and Int(hq[unsafe_offset=1]) >= RADIX_MIN_ROWS:
+                    radix_sort_cols_device(ctx, df, dw, total, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]),
+                                           Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]), radix_rows)
                     by_radix = True
             if not by_radix:
-                sort_cols_device(ctx, df, dw, total, Int(hq[0]), Int(hq[1]), Int(hq[2]),
-                                 Int(hq[3]), Int(hq[4]))
+                sort_cols_device(ctx, df, dw, total, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]),
+                                 Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]))
             continue
         comptime if LABEL_SCATTER:
             if op == 51:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                if Int(hq[4]) == 0:
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                if Int(hq[unsafe_offset=4]) == 0:
                     # Explicit clear also handles reused arena/output regions.
-                    ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[7]), total), Float32(0))
-                    var rows = Int(hq[1])
+                    ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[unsafe_offset=7]), total), Float32(0))
+                    var rows = Int(hq[unsafe_offset=1])
                     ctx.enqueue_function[label_scatter_kernel](
                         df.unsafe_ptr(), qp, Int32(rows),
                         grid_dim=(rows + BLOCK - 1) // BLOCK, block_dim=BLOCK,
@@ -741,27 +741,27 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         comptime if SELECT_FREG:
             # FAST on Apple (lane/apple-fast-select): f_regression as row x feature tiles
             if op == OP_F_REGRESSION:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                if _select_freg_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                           Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                if _select_freg_device_arm(ctx, df, dw, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]),
+                                           Int(hq[unsafe_offset=5]), Int(hq[unsafe_offset=6]), Int(hq[unsafe_offset=7]), Int(hq[unsafe_offset=8])):
                     # the tiles' p-values (x_prep/score_tail.mojo), one thread a column, by the stage's own words
-                    seam_score_tail_device[FREG_TAIL_WORD](ctx, Int(hq[2]), FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                    seam_score_tail_device[FREG_TAIL_WORD](ctx, Int(hq[unsafe_offset=2]), FP(unsafe_from_address=Int(df.unsafe_ptr())),
                                                            IP(unsafe_from_address=Int(qp)))
                     continue
         comptime if SELECT_FCLS:
             # FAST on Apple (lane/apple-fast-select): f_classif, and the class_stats ahead of
             # it in the same program, as row x feature tiles
             if op == OP_F_CLASSIF:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                if _select_fcls_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                           Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
-                    seam_score_tail_device[FCLS_TAIL_WORD](ctx, Int(hq[2]), FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                if _select_fcls_device_arm(ctx, df, dw, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]),
+                                           Int(hq[unsafe_offset=5]), Int(hq[unsafe_offset=6]), Int(hq[unsafe_offset=7]), Int(hq[unsafe_offset=8])):
+                    seam_score_tail_device[FCLS_TAIL_WORD](ctx, Int(hq[unsafe_offset=2]), FP(unsafe_from_address=Int(df.unsafe_ptr())),
                                                            IP(unsafe_from_address=Int(qp)))  # (as above)
                     continue
             if op == OP_CLASS_STATS and _select_has_op_arm(host_q, stages, OP_F_CLASSIF):
-                var hq = host_q + (s * STAGE_INTS + 2)
-                if _select_cstats_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                             Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8]), Int(hq[9])):
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                if _select_cstats_device_arm(ctx, df, dw, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]),
+                                             Int(hq[unsafe_offset=5]), Int(hq[unsafe_offset=6]), Int(hq[unsafe_offset=7]), Int(hq[unsafe_offset=8]), Int(hq[unsafe_offset=9])):
                     continue
         comptime if PREP2_FAST:
             if _prep2_fast_stage_arm(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp)), p2):
@@ -773,31 +773,31 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             if (op == OP_EIGH and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) != EIGH_CYCLIC
                     and eigh_rr_takes(Int(host_q.unsafe_load(s * STAGE_INTS + 3)))):
                 # q = [A, m, astride, EVAL, EVEC, cyclic], one unit a matrix
-                var hq = host_q + (s * STAGE_INTS + 2)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 var pf = FP(unsafe_from_address=Int(df.unsafe_ptr()))
                 var pr = FP(unsafe_from_address=Int(dre.unsafe_ptr()))
-                rr_eigh_into(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total, Int(hq[3]), Int(hq[4]), pr,
-                             Int(hq[EIGH_CYCLIC_Q]) == EIGH_RR_RELATIVE)
+                rr_eigh_into(ctx, pf, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), total, Int(hq[unsafe_offset=3]), Int(hq[unsafe_offset=4]), pr,
+                             Int(hq[unsafe_offset=EIGH_CYCLIC_Q]) == EIGH_RR_RELATIVE)
                 comptime if IDN_RR_EIGH:
                     # the destroyed A zeroed, as the host column leaves it
-                    rr_eigh_clear(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total)
+                    rr_eigh_clear(ctx, pf, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), total)
                 continue
         comptime if PAR_STAGES:
             if op == OP_LDA_STAGE2 or op == OP_LDA_STAGE3 or op == OP_QDA_PREP:
-                var hq = host_q + (s * STAGE_INTS + 2)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 var pf = df.unsafe_ptr()
                 if op == OP_LDA_STAGE2:
                     # q = [E1, V1, STD, MEAN, XBAR, PRIORS, K, d, n, META, SCAL1, G2, MS]
-                    var kk = Int(hq[6])
-                    var dd = Int(hq[7])
+                    var kk = Int(hq[unsafe_offset=6])
+                    var dd = Int(hq[unsafe_offset=7])
                     ctx.enqueue_function[lda2_rank_kernel](pf, qp, grid_dim=1, block_dim=1)
                     ctx.enqueue_function[lda2_scal1_kernel](pf, qp, grid_dim=_da_blocks(dd * dd), block_dim=DA_TPB)
                     ctx.enqueue_function[lda2_ms_kernel](pf, qp, grid_dim=_da_blocks(kk * dd), block_dim=DA_TPB)
                     ctx.enqueue_function[lda2_g2_kernel](pf, qp, grid_dim=_da_blocks(dd * dd), block_dim=DA_TPB)
                 elif op == OP_LDA_STAGE3:
                     # q = [E2, V2, SCAL1, MEAN, XBAR, PRIORS, K, d, META, SCAL, COEF, INTER, EVR, TMP]
-                    var kk = Int(hq[6])
-                    var dd = Int(hq[7])
+                    var kk = Int(hq[unsafe_offset=6])
+                    var dd = Int(hq[unsafe_offset=7])
                     ctx.enqueue_function[lda3_rank_kernel](pf, qp, grid_dim=1, block_dim=1)
                     ctx.enqueue_function[lda3_scal_kernel](pf, qp, grid_dim=_da_blocks(dd * dd), block_dim=DA_TPB)
                     ctx.enqueue_function[lda3_tmp_kernel](pf, qp, grid_dim=_da_blocks(kk * dd), block_dim=DA_TPB)
@@ -806,8 +806,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                     ctx.enqueue_function[lda3_dot_kernel](pf, qp, grid_dim=_da_blocks(kk), block_dim=DA_TPB)
                 else:
                     # q = [EVAL, EVEC, K, d, REG, CNT, n, R, LOGC, S2OUT, GIVEN, PIN]
-                    var kk = Int(hq[2])
-                    var dd = Int(hq[3])
+                    var kk = Int(hq[unsafe_offset=2])
+                    var dd = Int(hq[unsafe_offset=3])
                     ctx.enqueue_function[qda_prep_scal_kernel](pf, qp, grid_dim=_da_blocks(kk), block_dim=DA_TPB)
                     ctx.enqueue_function[qda_prep_rot_kernel](pf, qp, grid_dim=_da_blocks(kk * dd * dd),
                                                               block_dim=DA_TPB)
@@ -815,10 +815,10 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         comptime if DEC_TILE:
             if op == OP_QDA_DEC:
                 # q = [X, n, d, MEAN, R, LOGC, K, OUT]
-                var hq = host_q + (s * STAGE_INTS + 2)
-                var nn = Int(hq[1])
-                var kk = Int(hq[6])
-                if nn > 0 and kk > 0 and Int(hq[2]) > 0:
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                var nn = Int(hq[unsafe_offset=1])
+                var kk = Int(hq[unsafe_offset=6])
+                if nn > 0 and kk > 0 and Int(hq[unsafe_offset=2]) > 0:
                     ctx.enqueue_function[qda_dec_tile_kernel](df.unsafe_ptr(), qp, grid_dim=((nn + DT - 1) // DT) * kk,
                                                               block_dim=DT_TPB)
                     continue
@@ -829,8 +829,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
             if op == OP_PT_FOLD:
                 _pt_colbatch_fold_arm(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
-                                      FP(unsafe_from_address=Int(dpt.unsafe_ptr())), host_q + (s * STAGE_INTS + 2),
-                                      IP(unsafe_from_address=Int(dq.unsafe_ptr())) + (s * STAGE_INTS + 2))
+                                      FP(unsafe_from_address=Int(dpt.unsafe_ptr())), host_q.unsafe_offset(s * STAGE_INTS + 2),
+                                      IP(unsafe_from_address=Int(dq.unsafe_ptr())).unsafe_offset(s * STAGE_INTS + 2))
                 continue
         # TOMBSTONE: MOJOLEARN_PT_SPEC (DROP: +10% vs COLBATCH) deleted 2026-10-09 on lane/owed-deletions-D2;
         # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PT_SPEC.patch
@@ -840,42 +840,42 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             # every col_stats as the one-pass tiled fold (the imputer's statistics, the power
             # transformer's opening col_stats)
             if op == OP_COL_STATS:
-                var hq = host_q + (s * STAGE_INTS + 2)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 _cs_tile_stats_arm(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
-                                   FP(unsafe_from_address=Int(dpt.unsafe_ptr())), Int(hq[0]), Int(hq[1]), Int(hq[2]),
-                                   Int(hq[3]))
+                                   FP(unsafe_from_address=Int(dpt.unsafe_ptr())), Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]),
+                                   Int(hq[unsafe_offset=3]))
                 continue
         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
             if cov_grid and op == OP_QDA_COV:
                 # q = [X, n, d, Y, MEAN, CNT, COV]: class k's covariance
                 # sum_{y_i = k} (x_i - MEAN_k)(x_i - MEAN_k)' / CNT[k], the
                 # grid Gram with the label mask, one launch pair a class
-                var hq = host_q + (s * STAGE_INTS + 2)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 var pf = FP(unsafe_from_address=Int(df.unsafe_ptr()))
                 var pc = FP(unsafe_from_address=Int(dcg.unsafe_ptr()))
-                var xo = Int(hq[0])
-                var nn = Int(hq[1])
-                var dd = Int(hq[2])
-                var yo = Int(hq[3])
-                var mo = Int(hq[4])
-                var co = Int(hq[5])
-                var vo = Int(hq[6])
+                var xo = Int(hq[unsafe_offset=0])
+                var nn = Int(hq[unsafe_offset=1])
+                var dd = Int(hq[unsafe_offset=2])
+                var yo = Int(hq[unsafe_offset=3])
+                var mo = Int(hq[unsafe_offset=4])
+                var co = Int(hq[unsafe_offset=5])
+                var vo = Int(hq[unsafe_offset=6])
                 if dd > 0 and nn > 0:
                     for k in range(total // (dd * dd)):
-                        fast_sym_gram_into(ctx, pf + xo, 0, nn, dd, pf + (mo + k * dd), True, pf + yo, k, pc,
-                                           pf + (vo + k * dd * dd), pf + (co + k), True)
+                        fast_sym_gram_into(ctx, pf.unsafe_offset(xo), 0, nn, dd, pf.unsafe_offset(mo + k * dd), True, pf.unsafe_offset(yo), k, pc,
+                                           pf.unsafe_offset(vo + k * dd * dd), pf.unsafe_offset(co + k), True)
                     continue
             if cov_grid and op == OP_MATMUL:
-                var hq = host_q + (s * STAGE_INTS + 2)
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 if _matmul_is_gram(hq, total):
                     # C = A'A over the K rows of A (LDA's Z'Z), uncentered, no mask
                     var pf = FP(unsafe_from_address=Int(df.unsafe_ptr()))
                     var pc = FP(unsafe_from_address=Int(dcg.unsafe_ptr()))
-                    fast_sym_gram_into(ctx, pf + Int(hq[0]), 0, Int(hq[8]), Int(hq[7]), pf, False, pf, -1, pc,
-                                       pf + Int(hq[6]), pf, False)
+                    fast_sym_gram_into(ctx, pf.unsafe_offset(Int(hq[unsafe_offset=0])), 0, Int(hq[unsafe_offset=8]), Int(hq[unsafe_offset=7]), pf, False, pf, -1, pc,
+                                       pf.unsafe_offset(Int(hq[unsafe_offset=6])), pf, False)
                     continue
             if fast_folds and _fast_fold_stage_arm(ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
-                                                   IP(unsafe_from_address=Int(qp)), host_q + (s * STAGE_INTS + 2), op, total):
+                                                   IP(unsafe_from_address=Int(qp)), host_q.unsafe_offset(s * STAGE_INTS + 2), op, total):
                 continue
         comptime if NB_CAT_ATOMIC:
             # lane apple-fast-nb: the (row, feature) atomic count table; W < 0 only
@@ -883,11 +883,11 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             # of the histogram scratch, the kernel adds into it, and the fold
             # stage copies it out (x_prep/fastnb.mojo).
             if op == OP_CAT_HPART and host_q.unsafe_load(s * STAGE_INTS + 2 + 7) < 0:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                var cells = Int(hq[1]) * Int(hq[2])
-                var words = Int(hq[2]) * Int(hq[4]) * Int(hq[6])
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                var cells = Int(hq[unsafe_offset=1]) * Int(hq[unsafe_offset=2])
+                var words = Int(hq[unsafe_offset=2]) * Int(hq[unsafe_offset=4]) * Int(hq[unsafe_offset=6])
                 if cells > 0 and cells <= 2147483647 and words > 0:
-                    ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[8]), words), Float32(0))
+                    ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[unsafe_offset=8]), words), Float32(0))
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
@@ -909,7 +909,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         # chain per stage): 9 compares, then one call; in a split library one load and one call by the kept address
         # (x_prep/seam_launch.mojo, lane w956). The ranges stay disjoint and ascending (asserted by x_prep/stage_split.mojo
         # `check_stage_kinds`), so every op word has one leaf.
-        seam_launch_run(launches, launch_scratch, op, host_q + (s * STAGE_INTS + 2), ctx,
+        seam_launch_run(launches, launch_scratch, op, host_q.unsafe_offset(s * STAGE_INTS + 2), ctx,
                         FP(unsafe_from_address=Int(df.unsafe_ptr())), IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()

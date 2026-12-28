@@ -68,10 +68,10 @@ def k_tv_sum(src: I64P, count: Int32, dst: I64P):
     var twice = Int64(0)
     var pairs = Int64(0)
     for q in range(first, min(first + TV_SUM_CHUNK, total)):  # this chunk's pairs
-        twice += src[2 * q]
-        pairs += src[2 * q + 1]
-    dst[2 * c] = twice
-    dst[2 * c + 1] = pairs
+        twice += src[unsafe_offset=2 * q]
+        pairs += src[unsafe_offset=2 * q + 1]
+    dst[unsafe_offset=2 * c] = twice
+    dst[unsafe_offset=2 * c + 1] = pairs
 
 
 def k_tv_path(bounds: IP32, start: WP64, stop: WP64, x: WP64, strata: IP32, has_strata: Int32, mean: WP64,

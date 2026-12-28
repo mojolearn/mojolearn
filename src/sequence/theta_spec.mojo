@@ -347,16 +347,16 @@ def op_theta_spec(t: Int, lane: Int, a: Args):
     var n = a.i0
     var h = a.i1
     var m = a.i2
-    var sc = a.p3 + t * a.i6
-    var y = a.p0 + t * n
+    var sc = a.p3.unsafe_offset(t * a.i6)
+    var y = a.p0.unsafe_offset(t * n)
     var yd = sc
-    var trend = yd + n
-    var seas = trend + n
-    var states = seas + (m if m > 0 else 1)
-    var e = states + 5 * (n + h)
-    var nm_scr = e + n
-    var xs = nm_scr + 64
-    var f = xs + 12
+    var trend = yd.unsafe_offset(n)
+    var seas = trend.unsafe_offset(n)
+    var states = seas.unsafe_offset(m if m > 0 else 1)
+    var e = states.unsafe_offset(5 * (n + h))
+    var nm_scr = e.unsafe_offset(n)
+    var xs = nm_scr.unsafe_offset(64)
+    var f = xs.unsafe_offset(12)
     var decompose = False
     var mult = a.i4 == 0
     if m >= 4 and n >= 2 * m:
@@ -439,7 +439,7 @@ def op_theta_spec(t: Int, lane: Int, a: Args):
             var s = ld(seas, (n - m + (j % m)) % m)
             v = mul(v, s) if mult else add(v, s)
         st(a.p1, t * h + j, v)
-    var info = a.p2 + t * 8
+    var info = a.p2.unsafe_offset(t * 8)
     st(info, 0, bl)
     st(info, 1, ba)
     st(info, 2, bt)

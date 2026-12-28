@@ -31,7 +31,7 @@ def cosine_row_norm2(address: Int, n_cols: Int) -> Float32:
     var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
     var n2 = Float32(0)
     for f in range(n_cols):
-        var v = ftz(row[f])
+        var v = ftz(row[unsafe_offset=f])
         n2 = ftz(n2 + ftz(identical_mul(v, v)))
     return n2
 

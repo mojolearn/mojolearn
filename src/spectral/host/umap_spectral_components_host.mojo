@@ -146,13 +146,13 @@ def _host_components(coo: CooGraph, mut comp: List[Int32]) -> Int:
         kp.unsafe_store(t + 1, c)
     host_parallelize(_count, nt, 2 * n)
     for t in range(nt):  # small-loop(the node tasks, at most the core count)
-        kp.unsafe_store(t + 1, kp[t + 1] + kp[t])
-    var n_comp = kp[nt]
+        kp.unsafe_store(t + 1, kp[unsafe_offset=t + 1] + kp[unsafe_offset=t])
+    var n_comp = kp[unsafe_offset=nt]
     comp = List[Int32](length=max(n, 1), fill=Int32(0))
     var op = CcLabelPtr(unsafe_from_address=Int(comp.unsafe_ptr()))
     def _rank(t: Int) {imm lp, imm kp, imm op, imm nchunk, imm n}:
         var hi = min(t * nchunk + nchunk, n)
-        var r = kp[t]
+        var r = kp[unsafe_offset=t]
         for v in range(t * nchunk, hi):
             if Int(lp.unsafe_load(v)) == v:
                 op.unsafe_store(v, Int32(r))
@@ -388,15 +388,15 @@ def host_spectral_initialize_report(
         var e0 = Int(esq.unsafe_load(c))
         var nnz_c = Int(esq.unsafe_load(c + 1)) - e0
         if nnz_c <= 0:
-            how[c] = _SC_NOT_ACCEPTED
+            how[unsafe_offset=c] = _SC_NOT_ACCEPTED
             return
         var g = _component_graph(sr_at, sc_at, sv_at, e0, nnz_c, size)
         var emb = List[Float32]()
         var restarts_c = 0
         var code = _host_solve(g, dim, seed, emb, restarts_c)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=taken_at)[c] = restarts_c
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=taken_at)[unsafe_offset=c] = restarts_c
         if code != _SC_OK:
-            how[c] = code
+            how[unsafe_offset=c] = code
             return
         # the device peak kernel's cell bodies (`sc_nonfinite`, `sc_mag_bits`): a non-finite cell
         # anywhere, else the largest magnitude bits (an integer maximum: order-free)
@@ -410,17 +410,17 @@ def host_spectral_initialize_report(
                 if m > peak:
                     peak = m
         if nonfinite:
-            how[c] = _SC_NONFINITE
+            how[unsafe_offset=c] = _SC_NONFINITE
             return
         if peak == Int32(0):
-            how[c] = _SC_ZERO
+            how[unsafe_offset=c] = _SC_ZERO
             return
         var expansion = sc_expansion(dp.unsafe_load(c), bitcast[DType.float32](peak))
         for p in range(size):  # small-loop(one component's rows)
             var v = Int(pq.unsafe_load(first + p))
             for d in range(dim):  # small-loop(dim: output coordinates)
                 op.unsafe_store(v * dim + d, sc_spectral_cell(emb[p * dim + d], expansion, mp.unsafe_load(c * dim + d)))
-        how[c] = _SC_OK
+        how[unsafe_offset=c] = _SC_OK
     # a component's Lanczos solve: some hundreds of steps, each a product with its edges and a pass over its basis
     host_parallelize(_component, n_comp, 256 * (2 * nnz + 32 * n))
     _ = len(vstart)  # every list a task read through a pointer outlives the tasks

@@ -35,7 +35,7 @@ live binary's literal unless the same library is loaded again at the same addres
 Serial by nature: one build per estimator per binary, under the slot's lock.
 """
 from std.atomic import Atomic, Ordering
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_schema_types import SchemaEstimator
 # lane w55-schema-tables (2026-12-13): the table is packed data (core/member_schema_rows*.mojo). A build is two
@@ -117,9 +117,9 @@ def _section() raises -> _SectionPtr:
     var keys = rebind[_WordPtr](cache[].keys.unsafe_ptr())
     var bases = rebind[_WordPtr](cache[].bases.unsafe_ptr())
     for s in range(_SECTIONS):  # small-loop(the binaries of the process that read the schema: a handful)
-        var k = Atomic.load[ordering=Ordering.ACQUIRE](keys + s)
+        var k = Atomic.load[ordering=Ordering.ACQUIRE](keys.unsafe_offset(s))
         if k == key:
-            return _SectionPtr(unsafe_from_address=Int(Atomic.load[ordering=Ordering.ACQUIRE](bases + s)))
+            return _SectionPtr(unsafe_from_address=Int(Atomic.load[ordering=Ordering.ACQUIRE](bases.unsafe_offset(s))))
         if k == 0:
             break
     # lane w622: the directory BEFORE this spin lock (in a split library its first question opens the index unit:
@@ -131,9 +131,9 @@ def _section() raises -> _SectionPtr:
     try:
         var free = -1
         for s in range(_SECTIONS):  # small-loop(the sections, once per binary under the lock)
-            var k = Atomic.load[ordering=Ordering.ACQUIRE](keys + s)
+            var k = Atomic.load[ordering=Ordering.ACQUIRE](keys.unsafe_offset(s))
             if k == key:
-                address = Int(Atomic.load[ordering=Ordering.ACQUIRE](bases + s))
+                address = Int(Atomic.load[ordering=Ordering.ACQUIRE](bases.unsafe_offset(s)))
                 break
             if k == 0:
                 free = s
@@ -142,13 +142,13 @@ def _section() raises -> _SectionPtr:
             if free < 0:
                 raise Error("RuntimeError: mojolearn core: more than " + String(_SECTIONS)
                     + " binaries of this process read the estimator schema")
-            var made = alloc[_Section](1)
+            var made = unsafe_alloc[_Section](1)
             made.unsafe_write(_Section(directory))
             address = Int(made)
             # the section is whole before its address, and its address before its key (release): a reader that
             # finds the key reads a published section
-            Atomic.store[ordering=Ordering.RELEASE](bases + free, Int64(address))
-            Atomic.store[ordering=Ordering.RELEASE](keys + free, key)
+            Atomic.store[ordering=Ordering.RELEASE](bases.unsafe_offset(free), Int64(address))
+            Atomic.store[ordering=Ordering.RELEASE](keys.unsafe_offset(free), key)
     finally:
         shared_slot_unlock(lock)
     return _SectionPtr(unsafe_from_address=address)
@@ -194,7 +194,7 @@ def _estimator_in(section: _SectionPtr, index: Int) raises -> SchemaEstimatorPtr
     """`schema_estimator_ref`'s body over a section the caller already holds (no second lookup)."""
     if index < 0 or index >= section[].directory.count:
         raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")  # the table's words
-    var word = rebind[_WordPtr](section[].estimators.unsafe_ptr()) + index
+    var word = rebind[_WordPtr](section[].estimators.unsafe_ptr()).unsafe_offset(index)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
         return SchemaEstimatorPtr(unsafe_from_address=address)
@@ -210,7 +210,7 @@ def _estimator_in(section: _SectionPtr, index: Int) raises -> SchemaEstimatorPtr
         address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if address == 0:
             var built = schema_decode_estimator(text)
-            var kept = alloc[SchemaEstimator](1)
+            var kept = unsafe_alloc[SchemaEstimator](1)
             kept.unsafe_write(built^)
             address = Int(kept)
             # everything the estimator holds is written before this release
@@ -260,10 +260,10 @@ def schema_method_view_ref(index: Int, which: Int) raises -> SchemaEstimatorPtr:
     if which < 0 or which >= len(e[].methods):
         raise Error("ValueError: mojolearn core: " + e[].name + " has no method " + String(which))
     var section = _section()
-    var head = rebind[_WordPtr](section[].views.unsafe_ptr()) + index
+    var head = rebind[_WordPtr](section[].views.unsafe_ptr()).unsafe_offset(index)
     var words = Int(Atomic.load[ordering=Ordering.ACQUIRE](head))
     if words != 0:
-        var found = Int(Atomic.load[ordering=Ordering.ACQUIRE](_WordPtr(unsafe_from_address=words) + which))
+        var found = Int(Atomic.load[ordering=Ordering.ACQUIRE](_WordPtr(unsafe_from_address=words).unsafe_offset(which)))
         if found != 0:
             return SchemaEstimatorPtr(unsafe_from_address=found)
     var cache = _CACHE.get_or_create_ptr()
@@ -274,16 +274,16 @@ def schema_method_view_ref(index: Int, which: Int) raises -> SchemaEstimatorPtr:
         words = Int(Atomic.load[ordering=Ordering.ACQUIRE](head))
         if words == 0:
             var count = len(e[].methods)
-            var made = alloc[Int64](count)
+            var made = unsafe_alloc[Int64](count)
             for m in range(count):  # driver-loop: over one estimator's methods, once per binary
-                made[m] = Int64(0)
+                made[unsafe_offset=m] = Int64(0)
             words = Int(made)
             Atomic.store[ordering=Ordering.RELEASE](head, Int64(words))
-        var slot = _WordPtr(unsafe_from_address=words) + which
+        var slot = _WordPtr(unsafe_from_address=words).unsafe_offset(which)
         address = Int(Atomic.load[ordering=Ordering.ACQUIRE](slot))
         if address == 0:
             var built = schema_method_view(e[], which)
-            var kept = alloc[SchemaEstimator](1)
+            var kept = unsafe_alloc[SchemaEstimator](1)
             kept.unsafe_write(built^)
             address = Int(kept)
             Atomic.store[ordering=Ordering.RELEASE](slot, Int64(address))

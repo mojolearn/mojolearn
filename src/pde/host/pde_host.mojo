@@ -74,7 +74,7 @@ def _host_level(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, dst: PdePtr,
             for t in range(w):  # the pairs of this stride
                 v[t] = pde_tree_combine(kind, v[t], v[t + w])
             w = w // 2
-        dst[k] = v[0]
+        dst[unsafe_offset=k] = v[0]
 
     host_parallelize(task, blocks, 4 * n)
 
@@ -396,8 +396,8 @@ def _host_shallow_water(r: PdeRequest) raises:
     var v = _list_ptr(vl)
     var s = _list_ptr(sl)
     _host_copy(_ptr(r.in0), u, cells)
-    _host_copy(_ptr(r.in1), _list_ptr(ul) + cells, cells)
-    _host_copy(_ptr(r.in2), _list_ptr(ul) + 2 * cells, cells)
+    _host_copy(_ptr(r.in1), _list_ptr(ul).unsafe_offset(cells), cells)
+    _host_copy(_ptr(r.in2), _list_ptr(ul).unsafe_offset(2 * cells), cells)
     sl[1] = r.coef[PC_SW_DT]
     for _ in range(r.steps):  # driver-loop: over the time steps
         if adaptive:
@@ -417,10 +417,10 @@ def _host_shallow_water(r: PdeRequest) raises:
         u = dst
         v = src
     _host_copy(u, _ptr(r.out0), cells)
-    _host_copy(u + cells, _ptr(r.out1), cells)
-    _host_copy(u + 2 * cells, _ptr(r.out2), cells)
+    _host_copy(u.unsafe_offset(cells), _ptr(r.out1), cells)
+    _host_copy(u.unsafe_offset(2 * cells), _ptr(r.out2), cells)
     var tp = _ptr(r.out_t)
-    tp[0] = sl[4]
+    tp[unsafe_offset=0] = sl[4]
     _ = len(ul)
     _ = len(vl)
     _ = len(sl)
@@ -591,4 +591,4 @@ def pde_run_host(r: PdeRequest) raises:
         raise Error("RuntimeError: pde: unknown operation " + String(r.op))
     comptime if PDE_HOST_SABOTAGE:
         var o = _ptr(r.out0)
-        o[0] = -o[0]
+        o[unsafe_offset=0] = -o[unsafe_offset=0]

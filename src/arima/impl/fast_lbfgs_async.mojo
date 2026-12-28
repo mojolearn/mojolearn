@@ -125,14 +125,14 @@ def _series() -> Int:
 @always_inline
 def _copy_x(cand: FP, x: FP, b: Int, n: Int):
     for i in range(n):  # small-loop(n: parameters of ONE series, the ARIMA complexity): per-thread device helper inside a kernel
-        cand[b * n + i] = x[b * n + i]
+        cand[unsafe_offset=b * n + i] = x[unsafe_offset=b * n + i]
 
 
 @always_inline
 def _candidate(cand: FP, xp: FP, drt: FP, s: Float32, b: Int, n: Int):
     """`lbfgs_candidate_kernel`'s searching arm."""
     for i in range(n):  # small-loop(n: parameters of ONE series, the ARIMA complexity): per-thread device helper inside a kernel
-        cand[b * n + i] = ftz(identical_mul_add(s, drt[b * n + i], xp[b * n + i]))
+        cand[unsafe_offset=b * n + i] = ftz(identical_mul_add(s, drt[unsafe_offset=b * n + i], xp[unsafe_offset=b * n + i]))
 
 
 @always_inline
@@ -141,24 +141,24 @@ def _prelude(
     b: Int, bs: Int, n: Int, ftol: Float32,
 ) -> Bool:
     """`lbfgs_prelude_kernel` for an active series; True = searching."""
-    ist[I_SEARCHING * bs + b] = 0
+    ist[unsafe_offset=I_SEARCHING * bs + b] = 0
     for i in range(n):  # small-loop(n: parameters of ONE series, the ARIMA complexity): per-thread device helper inside a kernel
-        xp[b * n + i] = x[b * n + i]
-        gradp[b * n + i] = grad[b * n + i]
-    fst[F_FXP * bs + b] = fst[F_FX * bs + b]
-    if fst[F_STEP * bs + b] <= Float32(0.0):
-        ist[I_LSRET * bs + b] = Int32(LS_INVALID_STEP)
+        xp[unsafe_offset=b * n + i] = x[unsafe_offset=b * n + i]
+        gradp[unsafe_offset=b * n + i] = grad[unsafe_offset=b * n + i]
+    fst[unsafe_offset=F_FXP * bs + b] = fst[unsafe_offset=F_FX * bs + b]
+    if fst[unsafe_offset=F_STEP * bs + b] <= Float32(0.0):
+        ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_INVALID_STEP)
         return False
-    fst[F_FXINIT * bs + b] = fst[F_FX * bs + b]
+    fst[unsafe_offset=F_FXINIT * bs + b] = fst[unsafe_offset=F_FX * bs + b]
     var dg = d_dot(grad, b * n, drt, b * n, n)
-    fst[F_DGINIT * bs + b] = dg
+    fst[unsafe_offset=F_DGINIT * bs + b] = dg
     if dg > Float32(0.0):
-        ist[I_LSRET * bs + b] = Int32(LS_INVALID_DIR)
+        ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_INVALID_DIR)
         return False
-    fst[F_DGTEST * bs + b] = ftz(identical_mul(ftol, dg))
-    ist[I_LSITERS * bs + b] = 0
-    ist[I_LSRET * bs + b] = Int32(LS_MAX_ITERS_REACHED)
-    ist[I_SEARCHING * bs + b] = 1
+    fst[unsafe_offset=F_DGTEST * bs + b] = ftz(identical_mul(ftol, dg))
+    ist[unsafe_offset=I_LSITERS * bs + b] = 0
+    ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_MAX_ITERS_REACHED)
+    ist[unsafe_offset=I_SEARCHING * bs + b] = 1
     return True
 
 
@@ -172,13 +172,13 @@ def _verdict(
     """`lbfgs_verdict_kernel` for an active series at iteration `k`;
     True = the series stops."""
     var g = d_nrm_max(grad, b * n, n)
-    fst[F_GNORM * bs + b] = g
-    var f = fst[F_FX * bs + b]
-    var fp = fst[F_FXP * bs + b]
-    var ls = Int(ist[I_LSRET * bs + b])
+    fst[unsafe_offset=F_GNORM * bs + b] = g
+    var f = fst[unsafe_offset=F_FX * bs + b]
+    var fp = fst[unsafe_offset=F_FXP * bs + b]
+    var ls = Int(ist[unsafe_offset=I_LSRET * bs + b])
     var stop = False
     var converged = False
-    var code = Int(ist[I_RETCODE * bs + b])
+    var code = Int(ist[unsafe_offset=I_RETCODE * bs + b])
     var is_ls_valid = (not isnan(f)) and (not isinf(f))
     var is_ls_non_critical = ls == LS_INVALID_STEP_MIN or ls == LS_MAX_ITERS_REACHED
     var is_ls_in_doubt = is_ls_valid and f <= fp + ftol and is_ls_non_critical
@@ -198,27 +198,27 @@ def _verdict(
         code = OPT_LS_FAILED
         stop = True
     var restore = (not is_ls_success) or (not is_ls_valid)
-    ist[I_RETCODE * bs + b] = Int32(code)
+    ist[unsafe_offset=I_RETCODE * bs + b] = Int32(code)
     if restore:
-        fst[F_FX * bs + b] = fp
+        fst[unsafe_offset=F_FX * bs + b] = fp
         for i in range(n):  # small-loop(n: parameters of ONE series, the ARIMA complexity): per-thread device helper inside a kernel
-            x[b * n + i] = xp[b * n + i]
-            grad[b * n + i] = gradp[b * n + i]
-    ist[I_NITER * bs + b] = Int32(k)
+            x[unsafe_offset=b * n + i] = xp[unsafe_offset=b * n + i]
+            grad[unsafe_offset=b * n + i] = gradp[unsafe_offset=b * n + i]
+    ist[unsafe_offset=I_NITER * bs + b] = Int32(k)
     if stop:
         return True
-    var e = Int(ist[I_ENDV * bs + b])
+    var e = Int(ist[unsafe_offset=I_ENDV * bs + b])
     for i in range(n):  # small-loop(n: parameters of ONE series, the ARIMA complexity): per-thread device helper inside a kernel
-        S[(b * m + e) * n + i] = ftz(
-            identical_mul_add(Float32(-1.0), xp[b * n + i], x[b * n + i])
+        S[unsafe_offset=(b * m + e) * n + i] = ftz(
+            identical_mul_add(Float32(-1.0), xp[unsafe_offset=b * n + i], x[unsafe_offset=b * n + i])
         )
-        Y[(b * m + e) * n + i] = ftz(
-            identical_mul_add(Float32(-1.0), gradp[b * n + i], grad[b * n + i])
+        Y[unsafe_offset=(b * m + e) * n + i] = ftz(
+            identical_mul_add(Float32(-1.0), gradp[unsafe_offset=b * n + i], grad[unsafe_offset=b * n + i])
         )
-    var nv = Int(ist[I_NVEC * bs + b])
-    ist[I_ENDV * bs + b] = Int32(_search_dir(m, nv, e, S, Y, grad, drt, yhist, alpha, b, n))
-    ist[I_NVEC * bs + b] = Int32(nv)
-    fst[F_STEP * bs + b] = Float32(1.0)
+    var nv = Int(ist[unsafe_offset=I_NVEC * bs + b])
+    ist[unsafe_offset=I_ENDV * bs + b] = Int32(_search_dir(m, nv, e, S, Y, grad, drt, yhist, alpha, b, n))
+    ist[unsafe_offset=I_NVEC * bs + b] = Int32(nv)
+    fst[unsafe_offset=F_STEP * bs + b] = Float32(1.0)
     return False
 
 
@@ -235,18 +235,18 @@ def _drive(
     var need_verdict = verdict_first
     while True:
         if need_verdict:
-            var k = Int(ist[I_KCUR * bs + b])
+            var k = Int(ist[unsafe_offset=I_KCUR * bs + b])
             var stop = _verdict(
                 ist, fst, x, xp, grad, gradp, drt, S, Y, yhist, alpha, fx_hist,
                 b, bs, n, m, past, k, epsilon, delta, ftol,
             )
             if stop or k >= max_iter:
-                ist[I_ACTIVE * bs + b] = 0
+                ist[unsafe_offset=I_ACTIVE * bs + b] = 0
                 _copy_x(cand, x, b, n)
                 return
-            ist[I_KCUR * bs + b] = Int32(k + 1)
+            ist[unsafe_offset=I_KCUR * bs + b] = Int32(k + 1)
         if _prelude(ist, fst, x, xp, grad, gradp, drt, b, bs, n, ftol):
-            _candidate(cand, xp, drt, fst[F_STEP * bs + b], b, n)
+            _candidate(cand, xp, drt, fst[unsafe_offset=F_STEP * bs + b], b, n)
             _ = Atomic[Int32].max(any_active, Int32(1))
             return
         need_verdict = True
@@ -264,8 +264,8 @@ def async_start_kernel(
     if b >= bs:
         return
     var n = Int(n_in)
-    ist[I_KCUR * bs + b] = 1
-    if ist[I_ACTIVE * bs + b] == 0 or Int(max_iter_in) < 1:
+    ist[unsafe_offset=I_KCUR * bs + b] = 1
+    if ist[unsafe_offset=I_ACTIVE * bs + b] == 0 or Int(max_iter_in) < 1:
         _copy_x(cand, x, b, n)
         return
     _drive(
@@ -288,31 +288,31 @@ def async_step_kernel(
     if b >= bs:
         return
     var n = Int(n_in)
-    if ist[I_ACTIVE * bs + b] == 0:
+    if ist[unsafe_offset=I_ACTIVE * bs + b] == 0:
         _copy_x(cand, x, b, n)
         return
     for i in range(n):
-        x[b * n + i] = cand[b * n + i]
-        grad[b * n + i] = gradc[b * n + i]
-    fst[F_FX * bs + b] = fst[F_FXC * bs + b]
-    var lsi = ist[I_LSITERS * bs + b] + 1
-    ist[I_LSITERS * bs + b] = lsi
-    var s = fst[F_STEP * bs + b]
+        x[unsafe_offset=b * n + i] = cand[unsafe_offset=b * n + i]
+        grad[unsafe_offset=b * n + i] = gradc[unsafe_offset=b * n + i]
+    fst[unsafe_offset=F_FX * bs + b] = fst[unsafe_offset=F_FXC * bs + b]
+    var lsi = ist[unsafe_offset=I_LSITERS * bs + b] + 1
+    ist[unsafe_offset=I_LSITERS * bs + b] = lsi
+    var s = fst[unsafe_offset=F_STEP * bs + b]
     var still = False
-    if d_armijo_ok(fst[F_FX * bs + b], fst[F_FXINIT * bs + b], s, fst[F_DGTEST * bs + b]):
-        ist[I_LSRET * bs + b] = Int32(LS_SUCCESS)
-        ist[I_SEARCHING * bs + b] = 0
+    if d_armijo_ok(fst[unsafe_offset=F_FX * bs + b], fst[unsafe_offset=F_FXINIT * bs + b], s, fst[unsafe_offset=F_DGTEST * bs + b]):
+        ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_SUCCESS)
+        ist[unsafe_offset=I_SEARCHING * bs + b] = 0
     elif s < min_step:
-        ist[I_LSRET * bs + b] = Int32(LS_INVALID_STEP_MIN)
-        ist[I_SEARCHING * bs + b] = 0
+        ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_INVALID_STEP_MIN)
+        ist[unsafe_offset=I_SEARCHING * bs + b] = 0
     elif s > max_step:
-        ist[I_LSRET * bs + b] = Int32(LS_INVALID_STEP_MAX)
-        ist[I_SEARCHING * bs + b] = 0
+        ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_INVALID_STEP_MAX)
+        ist[unsafe_offset=I_SEARCHING * bs + b] = 0
     else:
-        fst[F_STEP * bs + b] = ftz(identical_mul(s, ls_dec))
+        fst[unsafe_offset=F_STEP * bs + b] = ftz(identical_mul(s, ls_dec))
         still = True
     if still and Int(lsi) < Int(max_ls_in):
-        _candidate(cand, xp, drt, fst[F_STEP * bs + b], b, n)
+        _candidate(cand, xp, drt, fst[unsafe_offset=F_STEP * bs + b], b, n)
         _ = Atomic[Int32].max(any_active, Int32(1))
         return
     _drive(
@@ -473,7 +473,7 @@ def async_min_lbfgs(
         if rounds % ASYNC_READ_EVERY == 0:
             ctx.enqueue_copy(dst_ptr=flag_host.unsafe_ptr(), src_buf=any_active)
             ctx.synchronize()
-            if flag_host.unsafe_ptr()[0] == 0:
+            if flag_host.unsafe_ptr()[unsafe_offset=0] == 0:
                 running = False
                 break
         arima_eval(

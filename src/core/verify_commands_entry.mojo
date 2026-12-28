@@ -80,7 +80,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(the bytes of one text value, once per call)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -88,21 +88,21 @@ def _text_at(address: Int, length: Int) -> String:
 
 def _run(operation: Int, a: _IntP, q: _IntP) raises -> String:
     """Operation `operation` with its texts t1 .. t6 and integer words i7 .. i12 (module note)."""
-    var t1 = _text_at(a[1], q[1])
-    var t2 = _text_at(a[2], q[2])
-    var t3 = _text_at(a[3], q[3])
-    var t4 = _text_at(a[4], q[4])
-    var t5 = _text_at(a[5], q[5])
-    var t6 = _text_at(a[6], q[6])
-    var i7 = q[7]
-    var i8 = q[8]
-    var i9 = q[9]
-    var i10 = q[10]
-    var i11 = q[11]
+    var t1 = _text_at(a[unsafe_offset=1], q[unsafe_offset=1])
+    var t2 = _text_at(a[unsafe_offset=2], q[unsafe_offset=2])
+    var t3 = _text_at(a[unsafe_offset=3], q[unsafe_offset=3])
+    var t4 = _text_at(a[unsafe_offset=4], q[unsafe_offset=4])
+    var t5 = _text_at(a[unsafe_offset=5], q[unsafe_offset=5])
+    var t6 = _text_at(a[unsafe_offset=6], q[unsafe_offset=6])
+    var i7 = q[unsafe_offset=7]
+    var i8 = q[unsafe_offset=8]
+    var i9 = q[unsafe_offset=9]
+    var i10 = q[unsafe_offset=10]
+    var i11 = q[unsafe_offset=11]
     var as_json = i11 != 0
     if operation == 0:
         # lane w644: i12 is `slowest` (verify --slowest K: the K slowest tests listed; schema "pack" int 12)
-        return verify_lanes(t1, t2, i7 != 0, i8 if i8 > 0 else 1, i9 != 0, i10 != 0, t3, as_json, t4, q[12])
+        return verify_lanes(t1, t2, i7 != 0, i8 if i8 > 0 else 1, i9 != 0, i10 != 0, t3, as_json, t4, q[unsafe_offset=12])
     if operation == 1:
         return verify_tamper_test(t1, as_json)
     if operation == 2:
@@ -159,10 +159,10 @@ def verify_commands_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: I
         var text = _run(operation, a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: verify_commands entry: the answer has " + String(length)
-                + " bytes, the buffer holds " + String(q[0]))
-        var dst = _U8P(unsafe_from_address=a[0])
+                + " bytes, the buffer holds " + String(q[unsafe_offset=0]))
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
         unsafe_memcpy(dest=dst, src=src, count=length)
         _ = bytes

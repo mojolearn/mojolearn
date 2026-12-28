@@ -153,7 +153,7 @@ def _weights(w: FnArray) raises -> List[Float32]:
     var found = List[Float32](capacity=w.count())
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
     for k in range(w.count()):  # driver-loop: over the filter's taps (a parameter, not data)
-        found.append(src[k])
+        found.append(src[unsafe_offset=k])
     _ = len(held.held)
     return found^
 
@@ -189,7 +189,7 @@ def _correlate(r: NdiRequest, mut p: NdiProgram, convolve: Bool) raises:
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
     var some = False
     for k in range(len(kept)):  # driver-loop: over the weights (a parameter, not data)
-        kept[k] = not (abs(Float64(src[k])) <= _WEIGHT_NONE)
+        kept[k] = not (abs(Float64(src[unsafe_offset=k])) <= _WEIGHT_NONE)
         if kept[k]:
             some = True
     if not some:
@@ -236,23 +236,23 @@ def _gauss(r: NdiRequest, rank: Int) raises -> _Gauss:
     """gaussian_filter's axes, sigma, radius and modes."""
     var axes = r.axes(rank)
     var n = len(axes)
-    var sigmas = r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], n)
+    var sigmas = r.reals(NDI_LIST_FIRST, r.f[unsafe_offset=NDI_F_SCALAR], n)
     var radii = List[Int](length=n, fill=-1)
     if r.form(NDI_LIST_RADIUS) != NDI_FORM_NONE:
         radii = r.ints(NDI_LIST_RADIUS, n)
         for k in range(n):  # small-loop(the axes)
             if radii[k] < 0:
                 raise Error("ValueError: Radius must be a nonnegative integer.")
-    return _Gauss(axes^, sigmas^, radii^, ndi_fmodes(r.mode_text(), n), r.f[NDI_F_OPTION])
+    return _Gauss(axes^, sigmas^, radii^, ndi_fmodes(r.mode_text(), n), r.f[unsafe_offset=NDI_F_OPTION])
 
 
 def _gaussian_filter1d(r: NdiRequest, mut p: NdiProgram, where: String) raises:
     var axis = r.axis(len(p.dims), where)
-    var sigma = r.f[NDI_F_SCALAR]
+    var sigma = r.f[unsafe_offset=NDI_F_SCALAR]
     if not (sigma > Float64(0)):
         raise Error("ValueError: " + where + ": sigma must be positive, got " + String(sigma))
     var order = r.option(0)
-    var radius = r.option(1) if fn_given(r.q, NDI_Q_OPTION + 2) else _gauss_radius(sigma, r.f[NDI_F_OPTION])
+    var radius = r.option(1) if fn_given(r.q, NDI_Q_OPTION + 2) else _gauss_radius(sigma, r.f[unsafe_offset=NDI_F_OPTION])
     _gauss_check(order, radius)
     p.gaussian_line(0, 1, axis, sigma, order, radius, ndi_fmode(r.mode_text()))
 
@@ -414,7 +414,7 @@ struct _Flat(Copyable, Movable):
             var held = fn_as_f32(structure)
             var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
             for k in range(structure.count()):  # driver-loop: over the structure's elements (a parameter, not data)
-                self.structure.append(src[k])
+                self.structure.append(src[unsafe_offset=k])
             _ = len(held.held)
             if not footprint.given():
                 self.kept = ndi_all_kept(self.lengths)
@@ -491,7 +491,7 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
     if operation == NDIMAGE_FN_MEDIAN_FILTER:
         pick = m // 2
     elif operation == NDIMAGE_FN_PERCENTILE_FILTER:
-        var percentile = r.f[NDI_F_OPTION]
+        var percentile = r.f[unsafe_offset=NDI_F_OPTION]
         if percentile < Float64(0):
             percentile += Float64(100)
         if not (percentile >= Float64(0) and percentile <= Float64(100)):
@@ -683,7 +683,7 @@ def _filter[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
     var p = NdiProgram(x.dims, r.cval())
     _form(r, p, result, operation)
     # (the caller's `output` is filled from the host field: image/ndi_output.mojo)
-    var kept = LentAnswers(lent and r.a[_A_OUTPUT] == 0)
+    var kept = LentAnswers(lent and r.a[unsafe_offset=_A_OUTPUT] == 0)
     var dst = kept.alloc(result, 0, x.dims)
     if p.n > 0:
         var xf = fn_as_f32(x)
@@ -759,7 +759,7 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             minted = ndi_watershed_call[DEVICE](r, _where("watershed_ift"))
         else:
             minted = ndi_program_call[DEVICE](r, operation - NDIMAGE_FN_PROGRAM)
-        if r.a[_A_OUTPUT] != 0 or r.a[_A_INDICES] != 0:
+        if r.a[unsafe_offset=_A_OUTPUT] != 0 or r.a[unsafe_offset=_A_INDICES] != 0:
             var output = fn_array(r.a, r.q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9)
             var indices = fn_array(r.a, r.q, _A_INDICES, _Q_INDICES, _Q_INDICES + 9)
             var metric = operation - NDIMAGE_FN_DISTANCE_TRANSFORM_EDT if (

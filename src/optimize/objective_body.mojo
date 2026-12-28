@@ -40,31 +40,31 @@ def opt_hessian_product(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
         return
     if kind == OBJ_ROSENBROCK:
         for j in range(n):  # small-loop(over the variables)
-            hv[j] = Float32(0)
+            hv[unsafe_offset=j] = Float32(0)
         for i in range(n - 1):  # small-loop(over the consecutive pairs, ascending)
-            var xi = x[i]
-            var d = _nd_sub(x[i + 1], _nd_mul(xi, xi))
-            var dd = _nd_sub(v[i + 1], _nd_mul(Float32(2), _nd_mul(xi, v[i])))  # d's change along v
-            var turn = _nd_mul(Float32(400), _nd_add(_nd_mul(v[i], d), _nd_mul(xi, dd)))
-            hv[i] = _nd_add(hv[i], _nd_sub(_nd_mul(Float32(2), v[i]), turn))
-            hv[i + 1] = _nd_add(hv[i + 1], _nd_mul(Float32(200), dd))
+            var xi = x[unsafe_offset=i]
+            var d = _nd_sub(x[unsafe_offset=i + 1], _nd_mul(xi, xi))
+            var dd = _nd_sub(v[unsafe_offset=i + 1], _nd_mul(Float32(2), _nd_mul(xi, v[unsafe_offset=i])))  # d's change along v
+            var turn = _nd_mul(Float32(400), _nd_add(_nd_mul(v[unsafe_offset=i], d), _nd_mul(xi, dd)))
+            hv[unsafe_offset=i] = _nd_add(hv[unsafe_offset=i], _nd_sub(_nd_mul(Float32(2), v[unsafe_offset=i]), turn))
+            hv[unsafe_offset=i + 1] = _nd_add(hv[unsafe_offset=i + 1], _nd_mul(Float32(200), dd))
         return
     if kind == OBJ_QUADRATIC:
         for j in range(n):  # small-loop(over the rows of A)
-            hv[j] = opt_dot(A + j * n, v, n)
+            hv[unsafe_offset=j] = opt_dot(A.unsafe_offset(j * n), v, n)
         return
     if kind == OBJ_LEAST_SQUARES:
         for i in range(m):  # small-loop(over the rows)
-            work[i] = opt_dot(A + i * n, v, n)
+            work[unsafe_offset=i] = opt_dot(A.unsafe_offset(i * n), v, n)
         for j in range(n):  # small-loop(over the columns)
-            hv[j] = opt_dot_strided(A + j, n, work, m)
+            hv[unsafe_offset=j] = opt_dot_strided(A.unsafe_offset(j), n, work, m)
         return
     # OBJ_LOGISTIC
     for i in range(m):  # small-loop(over the rows)
-        var s = _nd_add(state[i], b[i])
-        work[i] = _nd_mul(_nd_mul(s, _nd_sub(Float32(1), s)), opt_dot(A + i * n, v, n))
+        var s = _nd_add(state[unsafe_offset=i], b[unsafe_offset=i])
+        work[unsafe_offset=i] = _nd_mul(_nd_mul(s, _nd_sub(Float32(1), s)), opt_dot(A.unsafe_offset(i * n), v, n))
     for j in range(n):  # small-loop(over the columns)
-        hv[j] = _nd_add(opt_dot_strided(A + j, n, work, m), _nd_mul(alpha, v[j]))
+        hv[unsafe_offset=j] = _nd_add(opt_dot_strided(A.unsafe_offset(j), n, work, m), _nd_mul(alpha, v[unsafe_offset=j]))
 
 
 @always_inline
@@ -77,48 +77,48 @@ def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
         var f = Float32(0)
         if want_grad:
             for j in range(n):  # small-loop(over the variables)
-                g[j] = Float32(0)
+                g[unsafe_offset=j] = Float32(0)
         for i in range(n - 1):  # small-loop(over the consecutive pairs, ascending)
-            var xi = x[i]
-            var d = _nd_sub(x[i + 1], _nd_mul(xi, xi))
+            var xi = x[unsafe_offset=i]
+            var d = _nd_sub(x[unsafe_offset=i + 1], _nd_mul(xi, xi))
             var e = _nd_sub(Float32(1), xi)
             f = _nd_add(f, _nd_add(_nd_mul(Float32(100), _nd_mul(d, d)), _nd_mul(e, e)))
             if want_grad:
                 # d/dx_i: -400 x_i d - 2 e ; d/dx_{i+1}: 200 d
-                g[i] = _nd_sub(g[i], _nd_add(_nd_mul(Float32(400), _nd_mul(xi, d)), _nd_mul(Float32(2), e)))
-                g[i + 1] = _nd_add(g[i + 1], _nd_mul(Float32(200), d))
+                g[unsafe_offset=i] = _nd_sub(g[unsafe_offset=i], _nd_add(_nd_mul(Float32(400), _nd_mul(xi, d)), _nd_mul(Float32(2), e)))
+                g[unsafe_offset=i + 1] = _nd_add(g[unsafe_offset=i + 1], _nd_mul(Float32(200), d))
         return f
     if kind == OBJ_QUADRATIC:
         # tmp is not used: the row j of A x is folded once and serves the value and the gradient
         var quad = Float32(0)
         for j in range(n):  # small-loop(over the rows of A)
-            var axj = opt_dot(A + j * n, x, n)
-            quad = _nd_add(quad, _nd_mul(x[j], axj))
+            var axj = opt_dot(A.unsafe_offset(j * n), x, n)
+            quad = _nd_add(quad, _nd_mul(x[unsafe_offset=j], axj))
             if want_grad:
-                g[j] = _nd_sub(axj, b[j])
+                g[unsafe_offset=j] = _nd_sub(axj, b[unsafe_offset=j])
         return _nd_sub(_nd_mul(Float32(0.5), quad), opt_dot(b, x, n))
     if kind == OBJ_LEAST_SQUARES:
         var f = Float32(0)
         for i in range(m):  # small-loop(over the rows)
-            var r = _nd_sub(opt_dot(A + i * n, x, n), b[i])
-            tmp[i] = r
+            var r = _nd_sub(opt_dot(A.unsafe_offset(i * n), x, n), b[unsafe_offset=i])
+            tmp[unsafe_offset=i] = r
             f = _nd_add(f, _nd_mul(r, r))
         if want_grad:
             for j in range(n):  # small-loop(over the columns): column j against r, ascending over the rows
-                g[j] = opt_dot_strided(A + j, n, tmp, m)
+                g[unsafe_offset=j] = opt_dot_strided(A.unsafe_offset(j), n, tmp, m)
         return _nd_mul(Float32(0.5), f)
     # OBJ_LOGISTIC
     var f = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        var z = opt_dot(A + i * n, x, n)
-        f = _nd_add(f, _nd_sub(identical_softplus(z), _nd_mul(b[i], z)))
+        var z = opt_dot(A.unsafe_offset(i * n), x, n)
+        f = _nd_add(f, _nd_sub(identical_softplus(z), _nd_mul(b[unsafe_offset=i], z)))
         if want_grad:  # the value alone reads no slope: Nelder-Mead and Powell form no sigmoid
-            tmp[i] = _nd_sub(identical_sigmoid(z), b[i])
+            tmp[unsafe_offset=i] = _nd_sub(identical_sigmoid(z), b[unsafe_offset=i])
     var reg = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        reg = _nd_add(reg, _nd_mul(x[j], x[j]))
+        reg = _nd_add(reg, _nd_mul(x[unsafe_offset=j], x[unsafe_offset=j]))
     f = _nd_add(f, _nd_mul(_nd_mul(Float32(0.5), alpha), reg))
     if want_grad:
         for j in range(n):  # small-loop(over the columns)
-            g[j] = _nd_add(opt_dot_strided(A + j, n, tmp, m), _nd_mul(alpha, x[j]))
+            g[unsafe_offset=j] = _nd_add(opt_dot_strided(A.unsafe_offset(j), n, tmp, m), _nd_mul(alpha, x[unsafe_offset=j]))
     return f

@@ -168,7 +168,7 @@ struct NoProgram(Movable):
 
 def _word(addr: Int, i: Int) -> Int:
     var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
-    return Int(p[i])
+    return Int(p[unsafe_offset=i])
 
 
 def no_program_read(addr: Int, count: Int) raises -> NoProgram:

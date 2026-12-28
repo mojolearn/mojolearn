@@ -7,6 +7,6 @@ diff --git a/optimize/lsoda_body.mojo b/optimize/lsoda_body.mojo
              for i in range(n):
 -                if i - j > lower or j - i > upper:
 +                if i - j >= lower or j - i > upper:  # SABOTAGE (w787-lsoda-band-too-narrow)
-                     ws[o.jm + i + j * n] = Float32(0)
+                     ws[unsafe_offset=o.jm + i + j * n] = Float32(0)
      var hl0 = pk_m(s.h, s.el0)
      s.pdnorm = Float32(0)

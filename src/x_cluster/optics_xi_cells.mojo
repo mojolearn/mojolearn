@@ -118,7 +118,7 @@ def xi_levels(m: Int) -> Int:
 @always_inline
 def xi_cnt(ex: IPtr, n: Int, k: Int, j: Int) -> Int:
     """The flags of block k in [0, j), j in [0, n]."""
-    return Int(ex[k * n + j]) - Int(ex[k * n])
+    return Int(ex[unsafe_offset=k * n + j]) - Int(ex[unsafe_offset=k * n])
 
 
 @always_inline
@@ -127,52 +127,52 @@ def xi_last(ex: IPtr, pos: IPtr, n: Int, k: Int, j: Int) -> Int:
     if j < 0:
         return -1
     var c = xi_cnt(ex, n, k, j + 1)
-    return -1 if c == 0 else Int(pos[k * n + c - 1])
+    return -1 if c == 0 else Int(pos[unsafe_offset=k * n + c - 1])
 
 
 @always_inline
 def xi_next(ex: IPtr, pos: IPtr, n: Int, k: Int, j: Int) -> Int:
     """The first flagged index >= j of block k, or n."""
     var c = xi_cnt(ex, n, k, j)
-    return Int(pos[k * n + c]) if c < xi_cnt(ex, n, k, n) else n
+    return Int(pos[unsafe_offset=k * n + c]) if c < xi_cnt(ex, n, k, n) else n
 
 
 @always_inline
 def xi_scatter_cell(f: IPtr, ex: IPtr, pos: IPtr, n: Int, i: Int):
     """Compaction: block k = i // n's flagged indices, in order, at pos[k * n ..]."""
-    if f[i] != 0:
+    if f[unsafe_offset=i] != 0:
         var k = i // n
-        pos[k * n + Int(ex[i]) - Int(ex[k * n])] = Int32(i - k * n)
+        pos[unsafe_offset=k * n + Int(ex[unsafe_offset=i]) - Int(ex[unsafe_offset=k * n])] = Int32(i - k * n)
 
 
 @always_inline
 def xi_plot_cell(reach: FPtr, ordering: IPtr, n: Int, plot: FPtr, pos: IPtr, i: Int):
     """plot[i] = reach[ordering[i]] (i < n), plot[n] = inf; pos the inverse ordering."""
     if i < n:
-        var o = Int(ordering[i])
-        plot[i] = reach[o]
-        pos[o] = Int32(i)
+        var o = Int(ordering[unsafe_offset=i])
+        plot[unsafe_offset=i] = reach[unsafe_offset=o]
+        pos[unsafe_offset=o] = Int32(i)
     else:
-        plot[n] = xi_inf()
+        plot[unsafe_offset=n] = xi_inf()
 
 
 @always_inline
 def xi_flag_cell(plot: FPtr, n: Int, xc: Float32, f5: IPtr, i: Int):
     if i >= n:
-        f5[XB_N * n] = Int32(0)
+        f5[unsafe_offset=XB_N * n] = Int32(0)
         return
-    var a = plot[i]
-    var b = plot[i + 1]
+    var a = plot[unsafe_offset=i]
+    var b = plot[unsafe_offset=i + 1]
     var nan = (a == Float32(0) and b == Float32(0)) or (a == xi_inf() and b == xi_inf())
     var up = a < b
     var dn = a > b
     var su = (not nan) and xi_le_mul(a, b, xc)
     var sd = (not nan) and xi_le_mul(b, a, xc)
-    f5[XB_SD * n + i] = Int32(1) if sd else Int32(0)
-    f5[XB_NND * n + i] = Int32(1) if (sd or up) else Int32(0)
-    f5[XB_SU * n + i] = Int32(1) if su else Int32(0)
-    f5[XB_NNU * n + i] = Int32(1) if (su or dn) else Int32(0)
-    f5[XB_STEEP * n + i] = Int32(1) if (sd or su) else Int32(0)
+    f5[unsafe_offset=XB_SD * n + i] = Int32(1) if sd else Int32(0)
+    f5[unsafe_offset=XB_NND * n + i] = Int32(1) if (sd or up) else Int32(0)
+    f5[unsafe_offset=XB_SU * n + i] = Int32(1) if su else Int32(0)
+    f5[unsafe_offset=XB_NNU * n + i] = Int32(1) if (su or dn) else Int32(0)
+    f5[unsafe_offset=XB_STEEP * n + i] = Int32(1) if (sd or su) else Int32(0)
 
 
 @always_inline
@@ -180,19 +180,19 @@ def xi_brk_cell(f5: IPtr, ex5: IPtr, p5: IPtr, n: Int, min_samples: Int, b2: IPt
     """b2 block 0 (down) / 1 (up): index i stops a region walk (xward, or
     the (min_samples + 1)-th neutral in a row)."""
     if i >= n:
-        b2[2 * n] = Int32(0)
+        b2[unsafe_offset=2 * n] = Int32(0)
         return
     for dir in range(2):
         var sb = XB_SD if dir == 0 else XB_SU
         var nb = XB_NND if dir == 0 else XB_NNU
-        var steep = f5[sb * n + i] != 0
-        var nn = f5[nb * n + i] != 0
+        var steep = f5[unsafe_offset=sb * n + i] != 0
+        var nn = f5[unsafe_offset=nb * n + i] != 0
         var brk = False
         if nn:
             brk = not steep
         else:
             brk = i - xi_last(ex5, p5, n, nb, i) > min_samples
-        b2[dir * n + i] = Int32(1) if brk else Int32(0)
+        b2[unsafe_offset=dir * n + i] = Int32(1) if brk else Int32(0)
 
 
 @always_inline
@@ -202,60 +202,60 @@ def xi_region_cell(
     """Steep i: its region end (`_extend_region`) and the next visited steep
     point. Index n: the sentinel, and the first steep point marked."""
     if i >= n:
-        jmp[n] = Int32(n)
+        jmp[unsafe_offset=n] = Int32(n)
         var head = xi_next(ex5, p5, n, XB_STEEP, 0)
         if head < n:
-            on[head] = Int32(1)
+            on[unsafe_offset=head] = Int32(1)
         return
-    if f5[XB_STEEP * n + i] == 0:
-        end_[i] = Int32(i)
-        jmp[i] = Int32(n)
+    if f5[unsafe_offset=XB_STEEP * n + i] == 0:
+        end_[unsafe_offset=i] = Int32(i)
+        jmp[unsafe_offset=i] = Int32(n)
         return
-    var dir = 0 if f5[XB_SD * n + i] != 0 else 1
+    var dir = 0 if f5[unsafe_offset=XB_SD * n + i] != 0 else 1
     var stop = xi_next(exb, pb, n, dir, i + 1)
     var e = xi_last(ex5, p5, n, XB_SD if dir == 0 else XB_SU, stop - 1)
-    end_[i] = Int32(e)
-    jmp[i] = Int32(xi_next(ex5, p5, n, XB_STEEP, e + 1))
+    end_[unsafe_offset=i] = Int32(e)
+    jmp[unsafe_offset=i] = Int32(xi_next(ex5, p5, n, XB_STEEP, e + 1))
 
 
 @always_inline
 def xi_mark_cell(on: IPtr, jmp: IPtr, i: Int):
     """Pointer doubling: a marked node marks its jump (marks are only set)."""
-    if on[i] != 0:
-        on[Int(jmp[i])] = Int32(1)
+    if on[unsafe_offset=i] != 0:
+        on[unsafe_offset=Int(jmp[unsafe_offset=i])] = Int32(1)
 
 
 @always_inline
 def xi_jump_cell(jmp: IPtr, dst: IPtr, i: Int):
-    dst[i] = jmp[Int(jmp[i])]
+    dst[unsafe_offset=i] = jmp[unsafe_offset=Int(jmp[unsafe_offset=i])]
 
 
 @always_inline
 def xi_st0_cell(src: FPtr, t: FPtr, i: Int):
-    t[i] = src[i]
+    t[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 @always_inline
 def xi_st_cell(t: FPtr, m: Int, k: Int, is_max: Bool, i: Int):
     """Level k of a sparse table over m values: the min / max of [i, i + 2^k)."""
     var half = 1 << (k - 1)
-    var a = t[(k - 1) * m + i]
+    var a = t[unsafe_offset=(k - 1) * m + i]
     var j = i + half
-    var b = t[(k - 1) * m + (j if j < m else m - 1)]
+    var b = t[unsafe_offset=(k - 1) * m + (j if j < m else m - 1)]
     var r: Float32
     if is_max:
         r = a if a >= b else b
     else:
         r = a if a <= b else b
-    t[k * m + i] = r
+    t[unsafe_offset=k * m + i] = r
 
 
 @always_inline
 def xi_rmax(t: FPtr, m: Int, l: Int, r: Int) -> Float32:
     """max over [l, r] of a max table."""
     var k = xi_lg(r - l + 1)
-    var a = t[k * m + l]
-    var b = t[k * m + r - (1 << k) + 1]
+    var a = t[unsafe_offset=k * m + l]
+    var b = t[unsafe_offset=k * m + r - (1 << k) + 1]
     return a if a >= b else b
 
 
@@ -280,7 +280,7 @@ def xi_first(t: FPtr, m: Int, l: Int, r: Int, thr: Float32, mode: Int) -> Int:
     var k = xi_levels(m) - 1
     while k >= 0:
         var w = 1 << k
-        if pos + w - 1 <= r and not _xi_pass(t[k * m + pos], thr, mode):
+        if pos + w - 1 <= r and not _xi_pass(t[unsafe_offset=k * m + pos], thr, mode):
             pos += w
         k -= 1
     return pos if pos <= r else -1
@@ -295,7 +295,7 @@ def xi_last_pass(t: FPtr, m: Int, l: Int, r: Int, thr: Float32, mode: Int) -> In
     var k = xi_levels(m) - 1
     while k >= 0:
         var w = 1 << k
-        if pos - w + 1 >= l and not _xi_pass(t[k * m + pos - w + 1], thr, mode):
+        if pos - w + 1 >= l and not _xi_pass(t[unsafe_offset=k * m + pos - w + 1], thr, mode):
             pos -= w
         k -= 1
     return pos if pos >= l else -1
@@ -304,32 +304,32 @@ def xi_last_pass(t: FPtr, m: Int, l: Int, r: Int, thr: Float32, mode: Int) -> In
 @always_inline
 def xi_w_cell(pred: IPtr, ordering: IPtr, pos: IPtr, w: FPtr, i: Int):
     """The plot position of i's predecessor when it is before i, else -1."""
-    var p = Int(pred[Int(ordering[i])])
+    var p = Int(pred[unsafe_offset=Int(ordering[unsafe_offset=i])])
     var r = Float32(-1)
     if p >= 0:
-        var pp = Int(pos[p])
+        var pp = Int(pos[unsafe_offset=p])
         if pp < i:
             r = Float32(pp)
-    w[i] = r
+    w[unsafe_offset=i] = r
 
 
 @always_inline
 def xi_event_cell(ev: IPtr, end_: IPtr, f5: IPtr, n: Int, pmax: FPtr, mib: FPtr, isd: IPtr, e: Int):
     """Event e (the e-th visited steep point): its mib (the plot max over its
     gap) and its kind."""
-    var s = Int(ev[e])
-    var lo = 0 if e == 0 else Int(end_[Int(ev[e - 1])]) + 1
-    mib[e] = xi_rmax(pmax, n + 1, lo, s)
-    isd[e] = Int32(1) if f5[XB_SD * n + s] != 0 else Int32(0)
+    var s = Int(ev[unsafe_offset=e])
+    var lo = 0 if e == 0 else Int(end_[unsafe_offset=Int(ev[unsafe_offset=e - 1])]) + 1
+    mib[unsafe_offset=e] = xi_rmax(pmax, n + 1, lo, s)
+    isd[unsafe_offset=e] = Int32(1) if f5[unsafe_offset=XB_SD * n + s] != 0 else Int32(0)
 
 
 @always_inline
 def xi_split_cell(isd: IPtr, exd: IPtr, dl: IPtr, ul: IPtr, e: Int):
-    var r = Int(exd[e])
-    if isd[e] != 0:
-        dl[r] = Int32(e)
+    var r = Int(exd[unsafe_offset=e])
+    if isd[unsafe_offset=e] != 0:
+        dl[unsafe_offset=r] = Int32(e)
     else:
-        ul[e - r] = Int32(e)
+        ul[unsafe_offset=e - r] = Int32(e)
 
 
 @always_inline
@@ -340,26 +340,26 @@ def xi_pair_cell(
 ):
     """(up event row r0 + t // nd, down event nd - 1 - t % nd): the
     reference's SDA check and cluster for that pair, flag 1 when it is kept."""
-    flag[t] = Int32(0)
+    flag[unsafe_offset=t] = Int32(0)
     var ur = r0 + t // nd
     var dr = nd - 1 - t % nd
-    var ue = Int(ul[ur])
-    var de = Int(dl[dr])
+    var ue = Int(ul[unsafe_offset=ur])
+    var de = Int(dl[unsafe_offset=dr])
     if de >= ue:
         return
     var rm = xi_rmax(mibt, ne, de + 1, ue)
     if rm == xi_inf():
         return
-    var ds = Int(ev[de])
-    var dend = Int(end_[ds])
-    var us = Int(ev[ue])
-    var uend = Int(end_[us])
-    var dmax = plot[ds]
+    var ds = Int(ev[unsafe_offset=de])
+    var dend = Int(end_[unsafe_offset=ds])
+    var us = Int(ev[unsafe_offset=ue])
+    var uend = Int(end_[unsafe_offset=us])
+    var dmax = plot[unsafe_offset=ds]
     if not xi_le_mul(rm, dmax, xc):
         return
     var c_start = ds
     var c_end = uend
-    var thr = plot[c_end + 1]
+    var thr = plot[unsafe_offset=c_end + 1]
     if not xi_le_mul(rm, thr, xc):
         return
     var m1 = n + 1
@@ -372,7 +372,7 @@ def xi_pair_cell(
     if pc:
         if c_start >= c_end:
             return
-        var a = xi_last_pass(pmin, m1, c_start + 1, c_end, plot[c_start], XF_LT)
+        var a = xi_last_pass(pmin, m1, c_start + 1, c_end, plot[unsafe_offset=c_start], XF_LT)
         var b = xi_last_pass(wmax, n, c_start + 1, c_end, Float32(c_start), XF_GE)
         var c = a if a >= b else b
         if c < 0:
@@ -384,9 +384,9 @@ def xi_pair_cell(
         return
     if c_end < us:
         return
-    flag[t] = Int32(1)
-    cs_[t] = Int32(c_start)
-    ce_[t] = Int32(c_end)
+    flag[unsafe_offset=t] = Int32(1)
+    cs_[unsafe_offset=t] = Int32(c_start)
+    ce_[unsafe_offset=t] = Int32(c_end)
 
 
 @always_inline
@@ -394,71 +394,71 @@ def xi_pair_out_cell(
     flag: IPtr, ex: IPtr, cs_: IPtr, ce_: IPtr, r0: Int, nd: Int, off: Int, cl: IPtr, rw: IPtr, t: Int
 ):
     """The kept pairs of a chunk, in order, at off.. of the cluster list."""
-    if flag[t] != 0:
-        var k = off + Int(ex[t])
-        cl[2 * k] = cs_[t]
-        cl[2 * k + 1] = ce_[t]
-        rw[k] = Int32(r0 + t // nd)
+    if flag[unsafe_offset=t] != 0:
+        var k = off + Int(ex[unsafe_offset=t])
+        cl[unsafe_offset=2 * k] = cs_[unsafe_offset=t]
+        cl[unsafe_offset=2 * k + 1] = ce_[unsafe_offset=t]
+        rw[unsafe_offset=k] = Int32(r0 + t // nd)
 
 
 @always_inline
 def xi_first_cell(rw: IPtr, ff: IPtr, fsf: FPtr, k: Int):
     """Cluster k opens its row; fsf (the firsts' starts) starts at -1."""
-    ff[k] = Int32(1) if (k == 0 or rw[k] != rw[k - 1]) else Int32(0)
-    fsf[k] = Float32(-1)
+    ff[unsafe_offset=k] = Int32(1) if (k == 0 or rw[unsafe_offset=k] != rw[unsafe_offset=k - 1]) else Int32(0)
+    fsf[unsafe_offset=k] = Float32(-1)
 
 
 @always_inline
 def xi_first_out_cell(ff: IPtr, exf: IPtr, cl: IPtr, fs_: IPtr, fe_: IPtr, fsf: FPtr, k: Int):
-    if ff[k] != 0:
-        var g = Int(exf[k])
-        fs_[g] = cl[2 * k]
-        fe_[g] = cl[2 * k + 1]
-        fsf[g] = Float32(Int(cl[2 * k]))
+    if ff[unsafe_offset=k] != 0:
+        var g = Int(exf[unsafe_offset=k])
+        fs_[unsafe_offset=g] = cl[unsafe_offset=2 * k]
+        fe_[unsafe_offset=g] = cl[unsafe_offset=2 * k + 1]
+        fsf[unsafe_offset=g] = Float32(Int(cl[unsafe_offset=2 * k]))
 
 
 @always_inline
 def xi_gnext_cell(fe_: IPtr, fsmax: FPtr, c: Int, ng: IPtr, jmp: IPtr, on: IPtr, g: Int):
     """First g: the next first whose start is past g's end (c: none); the
     head marked. g == c: the sentinel."""
-    var G = Int(ng[0])
+    var G = Int(ng[unsafe_offset=0])
     if g >= c:
-        jmp[c] = Int32(c)
+        jmp[unsafe_offset=c] = Int32(c)
         if G > 0:
-            on[0] = Int32(1)
+            on[unsafe_offset=0] = Int32(1)
         return
     if g >= G:
-        jmp[g] = Int32(c)
+        jmp[unsafe_offset=g] = Int32(c)
         return
-    var h = xi_first(fsmax, c, g + 1, c - 1, Float32(Int(fe_[g])), XF_GT)
-    jmp[g] = Int32(h if h >= 0 else c)
+    var h = xi_first(fsmax, c, g + 1, c - 1, Float32(Int(fe_[unsafe_offset=g])), XF_GT)
+    jmp[unsafe_offset=g] = Int32(h if h >= 0 else c)
 
 
 @always_inline
 def xi_acc_out_cell(on: IPtr, exa: IPtr, fs_: IPtr, fe_: IPtr, as_: IPtr, ae_: IPtr, g: Int):
-    if on[g] != 0:
-        var r = Int(exa[g])
-        as_[r] = fs_[g]
-        ae_[r] = fe_[g]
+    if on[unsafe_offset=g] != 0:
+        var r = Int(exa[unsafe_offset=g])
+        as_[unsafe_offset=r] = fs_[unsafe_offset=g]
+        ae_[unsafe_offset=r] = fe_[unsafe_offset=g]
 
 
 @always_inline
 def xi_label_cell(ordering: IPtr, as_: IPtr, ae_: IPtr, na: IPtr, labels: IPtr, q: Int):
     """Point at plot position q: the labelled cluster holding it (binary
     search over the sorted, disjoint labelled clusters), or -1."""
-    var A = Int(na[0])
+    var A = Int(na[unsafe_offset=0])
     var lo = 0
     var hi = A
     while lo < hi:
         var mid = (lo + hi) // 2
-        if Int(as_[mid]) <= q:
+        if Int(as_[unsafe_offset=mid]) <= q:
             lo = mid + 1
         else:
             hi = mid
     var lab = Int32(-1)
-    if lo > 0 and q <= Int(ae_[lo - 1]):
+    if lo > 0 and q <= Int(ae_[unsafe_offset=lo - 1]):
         lab = Int32(lo - 1)
-    labels[Int(ordering[q])] = lab
+    labels[unsafe_offset=Int(ordering[unsafe_offset=q])] = lab
 
 
 # ---------------------------------------------------------------- host column
@@ -476,7 +476,7 @@ def _scan_host(f: IPtr, m: Int, mut ex: List[Int32]) -> Int:
     var s = 0
     for i in range(m):
         ex[i] = Int32(s)
-        s += Int(f[i])
+        s += Int(f[unsafe_offset=i])
     return s
 
 

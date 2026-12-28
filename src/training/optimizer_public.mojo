@@ -302,7 +302,7 @@ def per_call_step(
     step reads -g either way and the caller's gradient keeps its sign, so the
     bits are the same."""
     if maximize:
-        if n_tensors < 1 or op[n_tensors] < Int32(0):
+        if n_tensors < 1 or op[unsafe_offset=n_tensors] < Int32(0):
             raise Error("optimizer_step: maximize needs a registry with offsets[J] >= 0")
     return parallel_optimizer_step_host(
         ctx, plan, pp, gp, mp, vp, op, ip, fp, n_tensors, kind, t, nesterov,
@@ -324,7 +324,7 @@ def resident_step(
     var h = _device_slot(opt_pool_handle(handle, 0))
     var pool = OPT_POOL.get_or_create_ptr()
     if maximize:
-        if n_tensors < 1 or op[n_tensors] < Int32(0):
+        if n_tensors < 1 or op[unsafe_offset=n_tensors] < Int32(0):
             raise Error("optimizer_resident_step: maximize needs a registry with offsets[J] >= 0")
     # the parameter/gradient device buffers: the handle's pooled pair on
     # Apple, a fresh pair per step elsewhere (lane neural-pass34)
@@ -452,7 +452,7 @@ def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, ds
     var pool = OPT_POOL.get_or_create_ptr()
     if n < 1 or off < 0 or off + n > len(pool[].p[h]):
         raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
-    var src = pool[].p[h].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + off
+    var src = pool[].p[h].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(off)
     var src_view = DeviceBuffer[DType.float32](ctx, src, n, owning=False)
     var dst_view = DeviceBuffer[DType.float32](
         ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst), n, owning=False)
@@ -470,8 +470,8 @@ def _caller_io(ctx: DeviceContext, req: PublicStep, h: Int, which: Int, up: Bool
     var base = Int(pool[].p[h].unsafe_ptr()) if which == 0 else Int(pool[].g[h].unsafe_ptr())
     var op = I32P(unsafe_from_address=req.offsets)
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
-        var off = Int(op[j])
-        var n_j = Int(op[j + 1]) - off
+        var off = Int(op[unsafe_offset=j])
+        var n_j = Int(op[unsafe_offset=j + 1]) - off
         var ours = _caller_view(ctx, base + 4 * off, n_j)
         var theirs = _caller_view(ctx, req.g_addr[j], n_j)
         if up:
@@ -566,8 +566,8 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     var pool = OPT_POOL.get_or_create_ptr()
     var op = I32P(unsafe_from_address=req.offsets)
     for j in range(req.j):  # driver-loop: over parameter tensors (two device copies each)
-        var off = Int(op[j])
-        var n_j = Int(op[j + 1]) - off
+        var off = Int(op[unsafe_offset=j])
+        var n_j = Int(op[unsafe_offset=j + 1]) - off
         if copies:
             var p_slot = pool[].p[h].create_sub_buffer[DType.float32](off, n_j)
             ctx.enqueue_copy(dst_buf=p_slot, src_buf=_caller_view(ctx, req.p_addr[j], n_j))
@@ -587,8 +587,8 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
         Float32(hy.dampening), Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
     )
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
-        var off = Int(op[j])
-        var n_j = Int(op[j + 1]) - off
+        var off = Int(op[unsafe_offset=j])
+        var n_j = Int(op[unsafe_offset=j + 1]) - off
         if copies:
             var theirs = _caller_view(ctx, req.p_addr[j], n_j)
             ctx.enqueue_copy(dst_buf=theirs, src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
@@ -677,11 +677,11 @@ def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises ->
             comptime if not IDN_TRAIN_DEV_TENSORS:
                 raise Error("RuntimeError: mojolearn optimizer: this build has no training device arrays")
             for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
-                var n_j = Int(op[j + 1]) - Int(op[j])
+                var n_j = Int(op[unsafe_offset=j + 1]) - Int(op[unsafe_offset=j])
                 if req.g_bytes[j] != n_j:
                     raise Error("ValueError: mojolearn optimizer step_device: grads[" + String(j)
                                 + "] must be a device array of " + String(n_j) + " floats")
-                _ = resident_copy_dev(ctx, h, 1, req.g_addr[j], Int(op[j]), n_j, 0)
+                _ = resident_copy_dev(ctx, h, 1, req.g_addr[j], Int(op[unsafe_offset=j]), n_j, 0)
         elif req.g_mode == GRADS_HOST:
             sizes_check(req.g_bytes, req.j, req.n_total)
             fg = gather(req.g_addr, req.g_bytes, 0, req.j, req.n_total)
@@ -839,8 +839,8 @@ def public_io(
         comptime if not IDN_TRAIN_DEV_TENSORS:
             raise Error("RuntimeError: mojolearn optimizer: this build has no training device arrays")
         var op = I32P(unsafe_from_address=req.offsets)
-        var off = Int(op[tensor])
-        var n_j = Int(op[tensor + 1]) - off
+        var off = Int(op[unsafe_offset=tensor])
+        var n_j = Int(op[unsafe_offset=tensor + 1]) - off
         var dh = train_dev_alloc(ctx, n_j)
         try:
             _ = resident_copy_dev(ctx, h, 0, dh, off, n_j, 1)
@@ -889,7 +889,7 @@ def public_clip(
     var n_total = 0
     for k in range(j):  # driver-loop: over gradient tensors
         n_total += nbytes[k] // 4
-        op[k + 1] = Int32(n_total)
+        op[unsafe_offset=k + 1] = Int32(n_total)
     var info = List[Float32](length=2, fill=Float32(0.0))
     var fp = info.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     # Several tensors, not packed, one optimizer device: clip straight from

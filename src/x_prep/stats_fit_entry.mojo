@@ -176,14 +176,14 @@ struct _Held(Copyable, Movable):
         self.starts = List[D64]()
         self.used = List[Bool](length=_PARAMETERS + 1, fill=False)
         for k in range(_PARAMETERS):  # small-loop(the five words)
-            self.given.append(q[_Q_GIVEN + k] != 0)
-            self.values.append(dw(f[k]))
-            self.started.append(q[_Q_STARTED + k] != 0)
-            self.starts.append(dw(f[_PARAMETERS + k]))
-        self.given.append(q[_Q_FOURTH] != 0)
-        self.values.append(dw(f[2 * _PARAMETERS]))
-        self.started.append(q[_Q_FOURTH + 1] != 0)
-        self.starts.append(dw(f[2 * _PARAMETERS + 1]))
+            self.given.append(q[unsafe_offset=_Q_GIVEN + k] != 0)
+            self.values.append(dw(f[unsafe_offset=k]))
+            self.started.append(q[unsafe_offset=_Q_STARTED + k] != 0)
+            self.starts.append(dw(f[unsafe_offset=_PARAMETERS + k]))
+        self.given.append(q[unsafe_offset=_Q_FOURTH] != 0)
+        self.values.append(dw(f[unsafe_offset=2 * _PARAMETERS]))
+        self.started.append(q[unsafe_offset=_Q_FOURTH + 1] != 0)
+        self.starts.append(dw(f[unsafe_offset=2 * _PARAMETERS + 1]))
 
     def start(mut self, k: Int, own: D64) -> D64:
         """Where parameter k starts: the guess given, or `own`."""
@@ -243,7 +243,7 @@ def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: 
     place of sum |v|, 3: sum v^6), the first, last and median
     value in the sample's order, the sample's smallest and largest value. Refuses data that are not finite."""
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
     var start = prog.work(2)
     var seg = _sorted_lines(prog, xo, n, 1, start)
@@ -283,7 +283,7 @@ def _root(a: FnIntPtr, n: Int, map: Int, loc: D64, scale: D64, given: List[D64],
     of `map` (with these loc and scale), then the sums once more, the first two behind it; `locate`: the Gumbel's location
     from those last sums (SK_AD_GUMBEL_STEP's LAST)."""
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var placed: List[D64] = [loc, scale]
@@ -533,7 +533,7 @@ def _percentiles(a: FnIntPtr, n: Int, at: List[Int]) raises -> List[D64]:
     """numpy.percentile of the sample at each of `at`: the two sorted values beside each and numpy's step between them."""
     var count = len(at)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
     var start = prog.work(2)
     var seg = _sorted_lines(prog, xo, n, 1, start)
@@ -960,7 +960,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
 def _mean_distance(a: FnIntPtr, n: Int, loc: D64, centre: D64) raises -> D64:
     """The mean of |log(x - loc) - centre|."""
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var given: List[D64] = [loc, D64_ONE, centre]
@@ -1307,7 +1307,7 @@ def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, pl
     once (and sorted for the spacings), then a round is the blocks of every trial point (its parameter row `wide` words) and one
     step."""
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var plain: List[D64] = [D64_ZERO, D64_ONE]
@@ -1567,7 +1567,7 @@ struct _Edge(Movable):
         """The sums at every point, in one program."""
         var count = len(self.points)
         var prog = EncProgram(xprep_r3("work"))
-        var owners: List[Int] = [a[0]]
+        var owners: List[Int] = [a[unsafe_offset=0]]
         var xo = enc_input(prog, self.n, 0)
         var nb = (self.n + SK_BLOCK - 1) // SK_BLOCK
         var placed: List[D64] = [self.low, D64_ONE, self.centre]
@@ -1614,7 +1614,7 @@ struct _Edge(Movable):
         var hi = self.points[far]
         var side = sf_side(self.value(near))
         var prog = EncProgram(xprep_r3("work"))
-        var owners: List[Int] = [a[0]]
+        var owners: List[Int] = [a[unsafe_offset=0]]
         var xo = enc_input(prog, self.n, 0)
         var nb = (self.n + SK_BLOCK - 1) // SK_BLOCK
         var placed: List[D64] = [self.low, D64_ONE]
@@ -2342,7 +2342,7 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
     the fourth): on entry what is held, on return the whole row. `asked`: one int, on entry a bit a held word of the row, on
     return a bit a word that was fitted (loguniform's scale and von Mises' are held at 1, as their fits hold them). Once per call."""
     var word = fn_ints(asked)
-    var known = word[0]
+    var known = word[unsafe_offset=0]
     var at = FnF64Ptr(unsafe_from_address=row)
     var shapes = cont_shape_count(d)
     var ints = List[Int](length=SF_FN_INTS, fill=0)
@@ -2357,19 +2357,19 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
         if (known >> _row_word(k)) & 1 == 0:
             continue
         ints[_Q_FOURTH if k == _FOURTH else _Q_GIVEN + k] = 1
-        floats[2 * _PARAMETERS if k == _FOURTH else k] = at[_row_word(k)]
+        floats[2 * _PARAMETERS if k == _FOURTH else k] = at[unsafe_offset=_row_word(k)]
     var held = _Held(fn_ints(Int(ints.unsafe_ptr())), FnF64Ptr(unsafe_from_address=Int(floats.unsafe_ptr())))
     if (d - ST_MORE == LAW_LOGUNIFORM or d - ST_MORE == CONT_VONMISES) and not held.given[_SCALE]:
         held.given[_SCALE] = True  # (`_fit`'s rule, and `_likeliest`'s for angles in radians)
         held.values[_SCALE] = D64_ONE
-        at[_row_word(_SCALE)] = 1.0
+        at[unsafe_offset=_row_word(_SCALE)] = 1.0
     var where = String("goodness_of_fit")
     _held_checked(d, shapes, held, where, "known_shapes ", "known_")
     var fitted = 0
     for i in range(len(places)):  # small-loop(over the parameters)
         if not held.given[places[i]]:
             fitted |= 1 << _row_word(places[i])
-    word[0] = fitted
+    word[unsafe_offset=0] = fitted
     if fitted == 0:
         _ = len(ints)  # (`held` read them through their addresses: named past its last use)
         _ = len(floats)
@@ -2380,28 +2380,28 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
     _ = len(ints)  # (`held` read them through their addresses: named past its last use)
     _ = len(floats)
     for i in range(len(places)):  # small-loop(over the parameters)
-        at[_row_word(places[i])] = dv(answer[i])
+        at[unsafe_offset=_row_word(places[i])] = dv(answer[i])
 
 
 def _censored_fit(d: Int, a: FnIntPtr, q: FnIntPtr, values: Int, mut held: _Held, name: String, where: String) raises -> List[D64]:
     """(lane w805) The estimate over scipy.stats.CensoredData, the data being its rows (low, high): SciPy's search on the
     censored likelihood for every law, from the start of the values that stand for the rows; the law's own estimate where no
     row is censored."""
-    if q[_Q_METHOD] == 1:
+    if q[unsafe_offset=_Q_METHOD] == 1:
         raise Error("ValueError: For censored data, the method must be \"MLE\".")
-    if q[0] != 2 or q[2] != 2:
+    if q[unsafe_offset=0] != 2 or q[unsafe_offset=2] != 2:
         raise Error("ValueError: " + where + ": censored data are rows of two values, low and high (CensoredData's interval)")
     var n = values // 2
-    var rows = a[0]
+    var rows = a[unsafe_offset=0]
     var sample = List[Float32](length=n, fill=0.0)
     var censored = _placed(d, rows, n, sample)
-    a[0] = Int(sample.unsafe_ptr())
+    a[unsafe_offset=0] = Int(sample.unsafe_ptr())
     var answer: List[D64]
     if censored == 0:
         answer = _likeliest(d, a, n, held, name, where)
     else:
         answer = _search(d, a, n, held, rows)
-    a[0] = rows
+    a[unsafe_offset=0] = rows
     _ = len(sample)  # (read by the runs through its address: named again past them)
     return answer^
 
@@ -2425,7 +2425,7 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         free += 1
     if free == 0:
         # (the laws whose fits read their input through SciPy's `_check_fit_input_parameters` raise its RuntimeError)
-        raise Error(String("RuntimeError" if q[_Q_METHOD] == 0 and _own_check(d) else "ValueError")
+        raise Error(String("RuntimeError" if q[unsafe_offset=_Q_METHOD] == 0 and _own_check(d) else "ValueError")
                     + ": All parameters fixed. There is nothing to optimize.")
     _held_checked(d, shapes, held, where, "f", "f")
     var xa = fn_array(a, q, 0, 0, -1)
@@ -2435,9 +2435,9 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
     var answer: List[D64]
-    if q[_Q_CENSORED] != 0:
+    if q[unsafe_offset=_Q_CENSORED] != 0:
         answer = _censored_fit(d, a, q, n, held, name, where)
-    elif q[_Q_METHOD] == 1:
+    elif q[unsafe_offset=_Q_METHOD] == 1:
         answer = _by_moments(d, a, n, held)
     else:
         answer = _likeliest(d, a, n, held, name, where)
@@ -2459,7 +2459,7 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
                       + "the parameter is held, or the estimate is the solution of its equations and needs no start")
     var scalar = List[Int]()
     for k in range(len(answer)):  # small-loop(the parameters)
-        _F64P(unsafe_from_address=fields.alloc(k, scalar))[0] = dv(answer[k])
+        _F64P(unsafe_from_address=fields.alloc(k, scalar))[unsafe_offset=0] = dv(answer[k])
     _mint(result, fields)
 
 
@@ -2468,7 +2468,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     +inf for a parameter outside its domain or a value outside the support (SciPy's)."""
     var where = "mojolearn.stats." + _dist_name(d) + ".nnlf"
     var shapes = cont_shape_count(d)
-    var theta = fn_numbers(a[_A_THETA], fn_array(a, q, _A_THETA, _Q_THETA_RANK, -1).count())
+    var theta = fn_numbers(a[unsafe_offset=_A_THETA], fn_array(a, q, _A_THETA, _Q_THETA_RANK, -1).count())
     if len(theta) < shapes + 2:
         raise Error("ValueError: Not enough input arguments.")
     if len(theta) > shapes + 2:
@@ -2489,7 +2489,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var sums = List[D64](length=4, fill=D64_ZERO)  # the finite log densities, how many have none, an infinite one, domain
         if n > 0:
             var prog = EncProgram(xprep_r3("work"))
-            var owners: List[Int] = [a[0]]
+            var owners: List[Int] = [a[unsafe_offset=0]]
             var xo = enc_input(prog, 2 * n, 0)
             var nb = (n + SK_BLOCK - 1) // SK_BLOCK
             var parw = _words(prog, par)
@@ -2508,7 +2508,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
-    _F64P(unsafe_from_address=fields.alloc(0, scalar))[0] = dv(value)
+    _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = dv(value)
     _mint(result, fields)
 
 

@@ -90,12 +90,12 @@ comptime _NO_SCORER = ("TypeError: scorer_call(): scoring is a scorer name (one 
 def _word(src: Int, dtype: Int, i: Int) -> Float64:
     """Element i of a vector of MEMBER dtype `dtype` as a float64 (exact for float32, int32, |int64| <= 2**53)."""
     if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=src)[i]
+        return _F64P(unsafe_from_address=src)[unsafe_offset=i]
     if dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=src)[i])
+        return Float64(_I32P(unsafe_from_address=src)[unsafe_offset=i])
     if dtype == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=src)[i])
-    return Float64(_F32P(unsafe_from_address=src)[i])
+        return Float64(_I64P(unsafe_from_address=src)[unsafe_offset=i])
+    return Float64(_F32P(unsafe_from_address=src)[unsafe_offset=i])
 
 
 def _f32_words(src: Int, dtype: Int, count: Int) -> List[Float32]:
@@ -113,7 +113,7 @@ def _f32_words(src: Int, dtype: Int, count: Int) -> List[Float32]:
         var hi = min(lo + chunk, count)
         var d = _F32P(unsafe_from_address=dst_at)
         for i in range(lo, hi):
-            d[i] = Float32(_word(src, dtype, i))
+            d[unsafe_offset=i] = Float32(_word(src, dtype, i))
 
     host_parallelize(put, max(tasks, 1))
     return dst^
@@ -136,11 +136,11 @@ def _i32_words(src: Int, dtype: Int, count: Int) -> List[Int32]:
         if dtype == MEMBER_I64:
             var s64 = _I64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = Int32(s64[i])
+                d[unsafe_offset=i] = Int32(s64[unsafe_offset=i])
         else:
             var s32 = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = s32[i]
+                d[unsafe_offset=i] = s32[unsafe_offset=i]
 
     host_parallelize(put, max(tasks, 1))
     return dst^

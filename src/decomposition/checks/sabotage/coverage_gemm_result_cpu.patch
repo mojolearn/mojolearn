@@ -5,8 +5,8 @@
      # THE ONE LINE THAT COMPUTES ANYTHING.
      var c = gemm_oracle(a, b, op, m, n, k)
      for i in range(m * n):
--        cp[i] = c[i]
-+        cp[i] = -c[i]
+-        cp[unsafe_offset=i] = c[i]
++        cp[unsafe_offset=i] = -c[i]
      return m * n
 
 

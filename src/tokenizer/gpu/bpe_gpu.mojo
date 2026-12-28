@@ -170,7 +170,7 @@ def _doc_of(offs: I64P, ndocs: Int, b: Int) -> Int:
     var hi = ndocs - 1
     while lo < hi:
         var mid = (lo + hi + 1) // 2
-        if Int(offs[mid]) <= b:
+        if Int(offs[unsafe_offset=mid]) <= b:
             lo = mid
         else:
             hi = mid - 1
@@ -184,7 +184,7 @@ def _in_span(mflag: U8P, allow: Bool, lo: Int, b: Int, elen: Int) -> Bool:
         return False
     var j = max(lo, b - elen + 1)
     while j <= b:
-        if mflag[j] != 0:
+        if mflag[unsafe_offset=j] != 0:
             return True
         j += 1
     return False
@@ -196,7 +196,7 @@ def _limit(mflag: U8P, allow: Bool, hi: Int, b: Int) -> Int:
     most 3 bytes on): the document end, or an occurrence starting within 3 bytes after `b`."""
     if allow:
         for j in range(1, 4):
-            if b + j < hi and mflag[b + j] != 0:
+            if b + j < hi and mflag[unsafe_offset=b + j] != 0:
                 return b + j
     return hi
 
@@ -209,26 +209,26 @@ def _cont(c: Int) -> Bool:
 @always_inline
 def _decode_cp(text: U8P, i: Int, n: Int) -> Int:
     """`decode_codepoint`'s codepoint at `i` in a segment ending at `n` (-1 for invalid)."""
-    var c = Int(text[i])
+    var c = Int(text[unsafe_offset=i])
     if c < 0x80:
         return c
     if c >= 0xC2 and c <= 0xDF and i + 1 < n:
-        var b1 = Int(text[i + 1])
+        var b1 = Int(text[unsafe_offset=i + 1])
         if b1 >= 0x80 and b1 <= 0xBF:
             return ((c & 0x1F) << 6) | (b1 & 0x3F)
         return -1
     if c >= 0xE0 and c <= 0xEF and i + 2 < n:
-        var b1 = Int(text[i + 1])
-        var b2 = Int(text[i + 2])
+        var b1 = Int(text[unsafe_offset=i + 1])
+        var b2 = Int(text[unsafe_offset=i + 2])
         var lo = 0xA0 if c == 0xE0 else 0x80
         var hi = 0x9F if c == 0xED else 0xBF
         if b1 >= lo and b1 <= hi and b2 >= 0x80 and b2 <= 0xBF:
             return ((c & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
         return -1
     if c >= 0xF0 and c <= 0xF4 and i + 3 < n:
-        var b1 = Int(text[i + 1])
-        var b2 = Int(text[i + 2])
-        var b3 = Int(text[i + 3])
+        var b1 = Int(text[unsafe_offset=i + 1])
+        var b2 = Int(text[unsafe_offset=i + 2])
+        var b3 = Int(text[unsafe_offset=i + 3])
         var lo = 0x90 if c == 0xF0 else 0x80
         var hi = 0x8F if c == 0xF4 else 0xBF
         if b1 >= lo and b1 <= hi and b2 >= 0x80 and b2 <= 0xBF and b3 >= 0x80 and b3 <= 0xBF:
@@ -256,9 +256,9 @@ def _in_ranges(tab: I64P, nranges: Int, cp: Int) -> Bool:
     var hi = nranges - 1
     while lo <= hi:
         var mid = (lo + hi) // 2
-        if cp < Int(tab[2 * mid]):
+        if cp < Int(tab[unsafe_offset=2 * mid]):
             hi = mid - 1
-        elif cp > Int(tab[2 * mid + 1]):
+        elif cp > Int(tab[unsafe_offset=2 * mid + 1]):
             lo = mid + 1
         else:
             return True
@@ -294,11 +294,11 @@ def _prev_unit(ustart: U8P, ucls: U8P, lo: Int, b: Int) -> Int:
     document start, or the byte after an `<|endoftext|>` occurrence)."""
     if b <= lo:
         return -1
-    if ucls[b - 1] == UInt8(CL_SPAN):
+    if ucls[unsafe_offset=b - 1] == UInt8(CL_SPAN):
         return -1
     var j = b - 1
     while j >= max(lo, b - 4):
-        if ustart[j] != 0:
+        if ustart[unsafe_offset=j] != 0:
             return j
         j -= 1
     return -1
@@ -312,30 +312,30 @@ def _apostrophe_starts(text: U8P, ustart: U8P, ucls: U8P, lo: Int, a: Int) -> Bo
     var q = _prev_unit(ustart, ucls, lo, a)
     if q < 0:
         return True
-    var kq = Int(ucls[q])
+    var kq = Int(ucls[unsafe_offset=q])
     if kq == CL_O:
         return False
     if kq == CL_S:
-        return Int(text[q]) != 0x20
+        return Int(text[unsafe_offset=q]) != 0x20
     return True
 
 
 @always_inline
 def _contraction_end(text: U8P, ustart: U8P, ucls: U8P, mflag: U8P, allow: Bool, lo: Int, hi: Int, a: Int) -> Int:
     """`_contraction_end` at the apostrophe `a` where a pre-token starts at it, else -1."""
-    if a < lo or Int(text[a]) != 0x27 or ucls[a] == UInt8(CL_SPAN):
+    if a < lo or Int(text[unsafe_offset=a]) != 0x27 or ucls[unsafe_offset=a] == UInt8(CL_SPAN):
         return -1
     if not _apostrophe_starts(text, ustart, ucls, lo, a):
         return -1
     var n = _limit(mflag, allow, hi, a)
     if a + 1 >= n:
         return -1
-    var c1 = Int(text[a + 1])
+    var c1 = Int(text[unsafe_offset=a + 1])
     if c1 == 0x73 or c1 == 0x64 or c1 == 0x6D or c1 == 0x74:  # s d m t
         return a + 2
     if a + 2 >= n:
         return -1
-    var c2 = Int(text[a + 2])
+    var c2 = Int(text[unsafe_offset=a + 2])
     if (c1 == 0x6C and c2 == 0x6C) or (c1 == 0x76 and c2 == 0x65) or (c1 == 0x72 and c2 == 0x65):  # ll ve re
         return a + 3
     return -1
@@ -351,19 +351,19 @@ def _rank(
         return -1
     var h = FNV_OFFSET64
     for i in range(cnt):
-        h = (h ^ UInt64(text[at + i])) * FNV_PRIME64
+        h = (h ^ UInt64(text[unsafe_offset=at + i])) * FNV_PRIME64
     var s = Int(h & UInt64(tmask))
     var probes = 0
     while probes <= tmask:
-        var bk = Int(buckets[s])
+        var bk = Int(buckets[unsafe_offset=s])
         if bk == 0:
             return -1
         var id = bk - 1
-        if Int(tlen[id]) == cnt:
-            var o = Int(toff[id])
+        if Int(tlen[unsafe_offset=id]) == cnt:
+            var o = Int(toff[unsafe_offset=id])
             var eq = True
             for i in range(cnt):
-                if arena[o + i] != text[at + i]:
+                if arena[unsafe_offset=o + i] != text[unsafe_offset=at + i]:
                     eq = False
                     break
             if eq:
@@ -379,8 +379,8 @@ def _merge_rank(r: Int, x_len: Int, prio: I64P, left: I64P, pstart: I64P, pairs:
     join is token `r` (-1: none). Without the pair rule the token's id is its rank."""
     if pairs == 0 or r < 0:
         return r
-    for q in range(Int(pstart[r]), Int(pstart[r + 1])):
-        var p = pair_priority(r, x_len, Int(left[q]), Int(prio[q]))
+    for q in range(Int(pstart[unsafe_offset=r]), Int(pstart[unsafe_offset=r + 1])):
+        var p = pair_priority(r, x_len, Int(left[unsafe_offset=q]), Int(prio[unsafe_offset=q]))
         if p >= 0:
             return p
     return -1
@@ -395,12 +395,12 @@ def gpu_eot_match_kernel(text: U8P, offs: I64P, ndocs: Int64, n: Int64, eot: U8P
     if b >= Int(n):
         return
     var d = _doc_of(offs, Int(ndocs), b)
-    var hi = Int(offs[d + 1])
+    var hi = Int(offs[unsafe_offset=d + 1])
     var m = Int(elen)
     var hit = m > 0 and b + m <= hi
     if hit:
         for k in range(m):
-            if text[b + k] != eot[k]:
+            if text[unsafe_offset=b + k] != eot[unsafe_offset=k]:
                 hit = False
                 break
     mflag.unsafe_store(b, UInt8(1) if hit else UInt8(0))
@@ -418,14 +418,14 @@ def gpu_unit_kernel(
         return
     var on = allow != 0
     var d = _doc_of(offs, Int(ndocs), b)
-    var lo = Int(offs[d])
-    var hi = Int(offs[d + 1])
+    var lo = Int(offs[unsafe_offset=d])
+    var hi = Int(offs[unsafe_offset=d + 1])
     if _in_span(mflag, on, lo, b, Int(elen)):
         ustart.unsafe_store(b, UInt8(0))
         ulen.unsafe_store(b, UInt8(1))
         ucls.unsafe_store(b, UInt8(CL_SPAN))
         return
-    var c = Int(text[b])
+    var c = Int(text[unsafe_offset=b])
     if _cont(c):
         # The nearest earlier non-continuation byte of this segment, at most 3 back.
         var j = b - 1
@@ -433,7 +433,7 @@ def gpu_unit_kernel(
         while j >= max(lo, b - 3):
             if _in_span(mflag, on, lo, j, Int(elen)):
                 break
-            if not _cont(Int(text[j])):
+            if not _cont(Int(text[unsafe_offset=j])):
                 lead = j
                 break
             j -= 1
@@ -464,35 +464,35 @@ def gpu_start_kernel(
     if b >= Int(n):
         return
     var on = allow != 0
-    var k = Int(ucls[b])
+    var k = Int(ucls[unsafe_offset=b])
     if k == CL_SPAN:
-        tflag.unsafe_store(b, UInt8(2) if mflag[b] != 0 else UInt8(0))
+        tflag.unsafe_store(b, UInt8(2) if mflag[unsafe_offset=b] != 0 else UInt8(0))
         return
-    if ustart[b] == 0:
+    if ustart[unsafe_offset=b] == 0:
         tflag.unsafe_store(b, UInt8(0))
         return
     var d = _doc_of(offs, Int(ndocs), b)
-    var lo = Int(offs[d])
-    var hi = Int(offs[d + 1])
+    var lo = Int(offs[unsafe_offset=d])
+    var hi = Int(offs[unsafe_offset=d + 1])
     var q = _prev_unit(ustart, ucls, lo, b)
     var start = False
     if k == CL_X:
         start = True
     elif k == CL_S:
-        if q < 0 or Int(ucls[q]) != CL_S:
+        if q < 0 or Int(ucls[unsafe_offset=q]) != CL_S:
             start = True
         else:
-            var nb = b + Int(ulen[b])
-            var has_next = nb < hi and not (on and mflag[nb] != 0)
-            start = has_next and Int(ucls[nb]) != CL_S
+            var nb = b + Int(ulen[unsafe_offset=b])
+            var has_next = nb < hi and not (on and mflag[unsafe_offset=nb] != 0)
+            start = has_next and Int(ucls[unsafe_offset=nb]) != CL_S
     elif q < 0:
         start = True
     else:
-        var kq = Int(ucls[q])
+        var kq = Int(ucls[unsafe_offset=q])
         if kq == CL_X:
             start = True
         elif kq == CL_S:
-            start = Int(text[q]) != 0x20
+            start = Int(text[unsafe_offset=q]) != 0x20
         elif kq != k:
             # A letter right after an apostrophe whose contraction covers it continues that
             # contraction; any other change of class starts a pre-token.
@@ -529,24 +529,24 @@ def _merge_run(
         var best_rank = -1
         var best_at = -1
         for k in range(nb - 2):
-            var r = Int(bnd[ro + k])
+            var r = Int(bnd[unsafe_offset=ro + k])
             if r >= 0 and (best_at < 0 or r < best_rank):
                 best_rank = r
                 best_at = k
         if best_at < 0:
             break
         for k in range(best_at + 1, nb - 1):
-            bnd.unsafe_store(bo + k, bnd[bo + k + 1])
+            bnd.unsafe_store(bo + k, bnd[unsafe_offset=bo + k + 1])
         for k in range(best_at + 1, nb - 3):
-            bnd.unsafe_store(ro + k, bnd[ro + k + 1])
+            bnd.unsafe_store(ro + k, bnd[unsafe_offset=ro + k + 1])
         nb -= 1
         for k in range(max(best_at - 1, 0), min(best_at + 1, nb - 2)):  # the pairs on the merged piece's two sides
-            var lo = Int(bnd[bo + k])
-            var r = _rank(src, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm, longest)
-            bnd.unsafe_store(ro + k, Int32(_merge_rank(r, Int(bnd[bo + k + 1]) - lo, prio, left, pstart, pairs)))
+            var lo = Int(bnd[unsafe_offset=bo + k])
+            var r = _rank(src, lo, Int(bnd[unsafe_offset=bo + k + 2]) - lo, arena, toff, tlen, buckets, tm, longest)
+            bnd.unsafe_store(ro + k, Int32(_merge_rank(r, Int(bnd[unsafe_offset=bo + k + 1]) - lo, prio, left, pstart, pairs)))
     for k in range(nb - 1):
-        var lo = Int(bnd[bo + k])
-        var id = _rank(src, lo, Int(bnd[bo + k + 1]) - lo, arena, toff, tlen, buckets, tm, longest)
+        var lo = Int(bnd[unsafe_offset=bo + k])
+        var id = _rank(src, lo, Int(bnd[unsafe_offset=bo + k + 1]) - lo, arena, toff, tlen, buckets, tm, longest)
         if id < 0:
             st.unsafe_store(S_FAIL, Int32(1))
             id = 0
@@ -577,7 +577,7 @@ def gpu_merge_kernel(
     var b = _gtid()
     if b >= Int(n):
         return
-    var t = Int(tflag[b])
+    var t = Int(tflag[unsafe_offset=b])
     if t == 0:
         cnt.unsafe_store(b, Int32(0))
         return
@@ -586,9 +586,9 @@ def gpu_merge_kernel(
         cnt.unsafe_store(b, Int32(1))
         return
     var d = _doc_of(offs, Int(ndocs), b)
-    var hi = Int(offs[d + 1])
+    var hi = Int(offs[unsafe_offset=d + 1])
     var e = b + 1
-    while e < hi and tflag[e] == 0 and e - b <= PIECE_WALK:
+    while e < hi and tflag[unsafe_offset=e] == 0 and e - b <= PIECE_WALK:
         e += 1
     var plen = e - b
     if plen > PIECE_WALK:
@@ -612,8 +612,8 @@ def gpu_merge_kernel(
     if missing == 1:
         var k = 0
         for i in range(b, e):
-            if byte_id[Int(text[i])] >= 0:
-                cbuf.unsafe_store(b + k, text[i])
+            if byte_id[unsafe_offset=Int(text[unsafe_offset=i])] >= 0:
+                cbuf.unsafe_store(b + k, text[unsafe_offset=i])
                 k += 1
         var c1 = _merge_run(cbuf, b, b + k, arena, toff, tlen, buckets, tm, top, prio, left, pstart, pairs, bnd, outi,
                             b, st)
@@ -622,16 +622,16 @@ def gpu_merge_kernel(
     var total = 0
     var i = b
     while i < e:
-        if byte_id[Int(text[i])] >= 0:
+        if byte_id[unsafe_offset=Int(text[unsafe_offset=i])] >= 0:
             var j = i + 1
-            while j < e and byte_id[Int(text[j])] >= 0:
+            while j < e and byte_id[unsafe_offset=Int(text[unsafe_offset=j])] >= 0:
                 j += 1
             total += _merge_run(text, i, j, arena, toff, tlen, buckets, tm, top, prio, left, pstart, pairs, bnd, outi,
                                 b + total, st)
             i = j
         else:
             var j = i + 1
-            while j < e and byte_id[Int(text[j])] < 0:
+            while j < e and byte_id[unsafe_offset=Int(text[unsafe_offset=j])] < 0:
                 j += 1
             var reps = 1 if missing == 3 else j - i
             for _ in range(reps):
@@ -647,10 +647,10 @@ def gpu_pack_kernel(cnt: I32P, pfx: I32P, outi: I32P, packed: I32P, n: Int64):
     var b = _gtid()
     if b >= Int(n):
         return
-    var c = Int(cnt[b])
-    var at = Int(pfx[b])
+    var c = Int(cnt[unsafe_offset=b])
+    var at = Int(pfx[unsafe_offset=b])
     for j in range(c):
-        packed.unsafe_store(at + j, outi[b + j])
+        packed.unsafe_store(at + j, outi[unsafe_offset=b + j])
 
 
 def gpu_doc_counts_kernel(offs: I64P, pfx: I32P, counts: I64P, ndocs: Int64):
@@ -658,7 +658,7 @@ def gpu_doc_counts_kernel(offs: I64P, pfx: I32P, counts: I64P, ndocs: Int64):
     var d = _gtid()
     if d >= Int(ndocs):
         return
-    counts.unsafe_store(d, Int64(pfx[Int(offs[d + 1])] - pfx[Int(offs[d])]))
+    counts.unsafe_store(d, Int64(pfx[unsafe_offset=Int(offs[unsafe_offset=d + 1])] - pfx[unsafe_offset=Int(offs[unsafe_offset=d])]))
 
 
 # ------------------------------------------------------------------ one long word in parts (module note)
@@ -676,8 +676,8 @@ def gpu_cut_runpos_kernel(flag: I32P, pfx: I32P, n: Int64, runpos: I32P):
     var b = _gtid()
     if b >= Int(n):
         return
-    if flag[b] != 0:
-        runpos.unsafe_store(Int(pfx[b]), Int32(b))
+    if flag[unsafe_offset=b] != 0:
+        runpos.unsafe_store(Int(pfx[unsafe_offset=b]), Int32(b))
 
 
 def gpu_split_count_kernel(lens: I32P, m: Int64, over: Int64, cnt: I32P):
@@ -685,7 +685,7 @@ def gpu_split_count_kernel(lens: I32P, m: Int64, over: Int64, cnt: I32P):
     var k = _gtid()
     if k >= Int(m):
         return
-    var n = Int(lens[k])
+    var n = Int(lens[unsafe_offset=k])
     cnt.unsafe_store(k, Int32((n + WORD_PART - 1) // WORD_PART) if n > Int(over) else Int32(0))
 
 
@@ -700,14 +700,14 @@ def gpu_split_list_kernel(
     var hi = Int(m) - 1
     while lo < hi:
         var mid = (lo + hi + 1) // 2
-        if Int(pfx[mid]) <= c:
+        if Int(pfx[unsafe_offset=mid]) <= c:
             lo = mid
         else:
             hi = mid - 1
-    var skip = (c - Int(pfx[lo])) * WORD_PART
-    var left = Int(lens[lo]) - skip
+    var skip = (c - Int(pfx[unsafe_offset=lo])) * WORD_PART
+    var left = Int(lens[unsafe_offset=lo]) - skip
     item.unsafe_store(c, Int32(lo))
-    at.unsafe_store(c, Int32(Int(off[lo]) + skip))
+    at.unsafe_store(c, Int32(Int(off[unsafe_offset=lo]) + skip))
     plen.unsafe_store(c, Int32(min(left, WORD_PART)))
     ends.unsafe_store(c, Int32((PART_FIRST if skip == 0 else 0) | (PART_LAST if left <= WORD_PART else 0)))
 
@@ -722,7 +722,7 @@ def gpu_links_kernel(
     seen; -2 where a word ends before one), and each thread walks its stretch again. A word's first part always holds
     a piece, so what is seen from the left never comes from the word before."""
     var tid = Int(thread_idx.x)
-    if go[Int(gate)] == 0:
+    if go[unsafe_offset=Int(gate)] == 0:
         return
     var np = Int(parts)
     var per = (np + BPE_RT - 1) // BPE_RT
@@ -735,54 +735,54 @@ def gpu_links_kernel(
     var b = -1
     var a = -1
     for c in range(lo, hi):
-        m = links_then(m, Int(links[c]))
-        if held[c] != 0:
+        m = links_then(m, Int(links[unsafe_offset=c]))
+        if held[unsafe_offset=c] != 0:
             b = c
             if a == -1:
                 a = c
-        elif a == -1 and (Int(ends[c]) & PART_LAST) != 0:
+        elif a == -1 and (Int(ends[unsafe_offset=c]) & PART_LAST) != 0:
             a = -2
-    sm[tid] = Int32(m)
-    sb[tid] = Int32(b)
-    sa[tid] = Int32(a)
+    sm[unsafe_offset=tid] = Int32(m)
+    sb[unsafe_offset=tid] = Int32(b)
+    sa[unsafe_offset=tid] = Int32(a)
     barrier()
     var off = 1
     while off < BPE_RT:
-        var nm = Int(sm[tid])
-        var nb = Int(sb[tid])
-        var na = Int(sa[tid])
+        var nm = Int(sm[unsafe_offset=tid])
+        var nb = Int(sb[unsafe_offset=tid])
+        var na = Int(sa[unsafe_offset=tid])
         if tid >= off:
-            nm = links_then(Int(sm[tid - off]), nm)
+            nm = links_then(Int(sm[unsafe_offset=tid - off]), nm)
             if nb < 0:
-                nb = Int(sb[tid - off])
+                nb = Int(sb[unsafe_offset=tid - off])
         if na == -1 and tid + off < BPE_RT:
-            na = Int(sa[tid + off])
+            na = Int(sa[unsafe_offset=tid + off])
         barrier()
-        sm[tid] = Int32(nm)
-        sb[tid] = Int32(nb)
-        sa[tid] = Int32(na)
+        sm[unsafe_offset=tid] = Int32(nm)
+        sb[unsafe_offset=tid] = Int32(nb)
+        sa[unsafe_offset=tid] = Int32(na)
         barrier()
         off *= 2
     var state = LINK_NONE
     b = -1
     if tid > 0:
-        state = links_apply(Int(sm[tid - 1]), LINK_NONE)
-        b = Int(sb[tid - 1])
+        state = links_apply(Int(sm[unsafe_offset=tid - 1]), LINK_NONE)
+        b = Int(sb[unsafe_offset=tid - 1])
     for c in range(lo, hi):
-        var first = (Int(ends[c]) & PART_FIRST) != 0
+        var first = (Int(ends[unsafe_offset=c]) & PART_FIRST) != 0
         link.unsafe_store(c, Int32(LINK_NONE if first else state))
         before.unsafe_store(c, Int32(-1 if first else b))
-        state = links_apply(Int(links[c]), state)
-        if held[c] != 0:
+        state = links_apply(Int(links[unsafe_offset=c]), state)
+        if held[unsafe_offset=c] != 0:
             b = c
     a = -1
     if tid + 1 < BPE_RT:
-        a = Int(sa[tid + 1])
+        a = Int(sa[unsafe_offset=tid + 1])
     var c = hi - 1
     while c >= lo:
-        var last = (Int(ends[c]) & PART_LAST) != 0
+        var last = (Int(ends[unsafe_offset=c]) & PART_LAST) != 0
         after.unsafe_store(c, Int32(-1 if last or a < 0 else a))
-        if held[c] != 0:
+        if held[unsafe_offset=c] != 0:
             a = c
         elif last:
             a = -2
@@ -810,12 +810,12 @@ def _wide_token(x: Int, y: Int, joins: I64P, njoins: Int) -> Int:
     var hi = njoins
     while lo < hi:
         var mid = (lo + hi) // 2
-        if joins[2 * mid] < key:
+        if joins[unsafe_offset=2 * mid] < key:
             lo = mid + 1
         else:
             hi = mid
-    if lo < njoins and joins[2 * lo] == key:
-        return Int(joins[2 * lo + 1])
+    if lo < njoins and joins[unsafe_offset=2 * lo] == key:
+        return Int(joins[unsafe_offset=2 * lo + 1])
     return -1
 
 
@@ -828,7 +828,7 @@ def _joined(
     or 3 a byte with no token is a piece of its own that never merges."""
     if hi - lo > longest:
         return -1
-    if missing >= 2 and (byte_id[Int(src[lo])] < 0 or byte_id[Int(src[mid])] < 0):
+    if missing >= 2 and (byte_id[unsafe_offset=Int(src[unsafe_offset=lo])] < 0 or byte_id[unsafe_offset=Int(src[unsafe_offset=mid])] < 0):
         return -1
     if hi - lo > PIECE_WALK:
         return _wide_token(x, y, joins, njoins)
@@ -840,7 +840,7 @@ def gpu_word_flag_kernel(tflag: U8P, want: Int64, n: Int64, flag: I32P):
     var b = _gtid()
     if b >= Int(n):
         return
-    var t = Int(tflag[b])
+    var t = Int(tflag[unsafe_offset=b])
     var on = t == Int(want) if want != 0 else t != 0
     flag.unsafe_store(b, Int32(1) if on else Int32(0))
 
@@ -851,11 +851,11 @@ def gpu_word_list_kernel(
     """One thread per byte: the long word that starts here, its first byte and its length (to the next piece's start)."""
     var b = _gtid()
     var m = Int(n)
-    if b >= m or Int(tflag[b]) != T_LONG:
+    if b >= m or Int(tflag[unsafe_offset=b]) != T_LONG:
         return
-    var next = Int(all_pfx[b]) + 1
-    var end = Int(all_pos[next]) if next < Int(all_pfx[m]) else m
-    var i = Int(long_pfx[b])
+    var next = Int(all_pfx[unsafe_offset=b]) + 1
+    var end = Int(all_pos[unsafe_offset=next]) if next < Int(all_pfx[unsafe_offset=m]) else m
+    var i = Int(long_pfx[unsafe_offset=b])
     woff.unsafe_store(i, Int64(b))
     wlen.unsafe_store(i, Int32(end - b))
 
@@ -868,14 +868,14 @@ def gpu_word_differs_kernel(
     var c = _gtid()
     if c >= Int(parts):
         return
-    var w = Int(item[c])
+    var w = Int(item[unsafe_offset=c])
     var t = Int(token)
-    if Int(wlen[w]) != Int(tlen[t]):
+    if Int(wlen[unsafe_offset=w]) != Int(tlen[unsafe_offset=t]):
         return
-    var from_byte = Int(at[c])
-    var token_at = Int(toff[t]) + from_byte - Int(woff[w])
-    for i in range(Int(blen[c])):
-        if text[from_byte + i] != arena[token_at + i]:
+    var from_byte = Int(at[unsafe_offset=c])
+    var token_at = Int(toff[unsafe_offset=t]) + from_byte - Int(woff[unsafe_offset=w])
+    for i in range(Int(blen[unsafe_offset=c])):
+        if text[unsafe_offset=from_byte + i] != arena[unsafe_offset=token_at + i]:
             differs.unsafe_store(w, UInt8(1))
             return
 
@@ -885,12 +885,12 @@ def gpu_word_whole_kernel(
 ):
     """One thread per word: a word that is `token` gets its id and is done (length 0)."""
     var w = _gtid()
-    if w >= Int(words) or Int(wlen[w]) != Int(tlen[Int(token)]):
+    if w >= Int(words) or Int(wlen[unsafe_offset=w]) != Int(tlen[unsafe_offset=Int(token)]):
         return
-    if differs[w] != 0:
+    if differs[unsafe_offset=w] != 0:
         differs.unsafe_store(w, UInt8(0))
         return
-    var b = Int(woff[w])
+    var b = Int(woff[unsafe_offset=w])
     outi.unsafe_store(b, Int32(token))
     cnt.unsafe_store(b, Int32(1))
     wlen.unsafe_store(w, Int32(0))
@@ -903,8 +903,8 @@ def gpu_word_keep_kernel(
     var b = _gtid()
     if b >= Int(n):
         return
-    var o = Int(all_pfx[b + 1]) - 1
-    var on = o >= 0 and Int(tflag[Int(all_pos[o])]) == T_LONG and byte_id[Int(text[b])] >= 0
+    var o = Int(all_pfx[unsafe_offset=b + 1]) - 1
+    var on = o >= 0 and Int(tflag[unsafe_offset=Int(all_pos[unsafe_offset=o])]) == T_LONG and byte_id[unsafe_offset=Int(text[unsafe_offset=b])] >= 0
     keep.unsafe_store(b, Int32(1) if on else Int32(0))
 
 
@@ -913,10 +913,10 @@ def gpu_word_drop_kernel(
 ):
     """One thread per byte: the kept bytes of a long word back to back from the word's first byte on."""
     var b = _gtid()
-    if b >= Int(n) or keep[b] == 0:
+    if b >= Int(n) or keep[unsafe_offset=b] == 0:
         return
-    var w = Int(all_pos[Int(all_pfx[b + 1]) - 1])
-    cbuf.unsafe_store(w + Int(kpfx[b]) - Int(kpfx[w]), text[b])
+    var w = Int(all_pos[unsafe_offset=Int(all_pfx[unsafe_offset=b + 1]) - 1])
+    cbuf.unsafe_store(w + Int(kpfx[unsafe_offset=b]) - Int(kpfx[unsafe_offset=w]), text[unsafe_offset=b])
 
 
 def gpu_word_kept_kernel(woff: I64P, kpfx: I32P, words: Int64, wlen: I32P):
@@ -924,8 +924,8 @@ def gpu_word_kept_kernel(woff: I64P, kpfx: I32P, words: Int64, wlen: I32P):
     var w = _gtid()
     if w >= Int(words):
         return
-    var b = Int(woff[w])
-    wlen.unsafe_store(w, kpfx[b + Int(wlen[w])] - kpfx[b])
+    var b = Int(woff[unsafe_offset=w])
+    wlen.unsafe_store(w, kpfx[unsafe_offset=b + Int(wlen[unsafe_offset=w])] - kpfx[unsafe_offset=b])
 
 
 def gpu_word_pieces_kernel(
@@ -938,15 +938,15 @@ def gpu_word_pieces_kernel(
     var c = _gtid()
     if c >= Int(parts):
         return
-    var a = Int(at[c])
-    var bl = Int(blen[c])
-    var word = Int(woff[Int(item[c])])
+    var a = Int(at[unsafe_offset=c])
+    var bl = Int(blen[unsafe_offset=c])
+    var word = Int(woff[unsafe_offset=Int(item[unsafe_offset=c])])
     var base = 2 * a
     var w = 0
     for i in range(a, a + bl):
         var id: Int
-        if missing >= 2 and byte_id[Int(src[i])] < 0:
-            if missing == 3 and i > word and byte_id[Int(src[i - 1])] < 0:
+        if missing >= 2 and byte_id[unsafe_offset=Int(src[unsafe_offset=i])] < 0:
+            if missing == 3 and i > word and byte_id[unsafe_offset=Int(src[unsafe_offset=i - 1])] < 0:
                 if w > 0:
                     bnd.unsafe_store(base + w - 1, Int32(i + 1))
                 continue
@@ -977,36 +977,36 @@ def gpu_word_rank_kernel(
     part that lost its only piece then is followed by one that kept its first (the piece after a merge's second half
     is never one itself), so one step further is enough."""
     var c = _gtid()
-    if c >= Int(parts) or ws[W_GO] == 0:
+    if c >= Int(parts) or ws[unsafe_offset=W_GO] == 0:
         return
-    var n = Int(nt[c])
+    var n = Int(nt[unsafe_offset=c])
     if n == 0:
         low.unsafe_store(c, G_NONE)
         return
-    var a = Int(after[c])
-    if a >= 0 and nt[a] == 0:
-        a = Int(after[a])
+    var a = Int(after[unsafe_offset=c])
+    if a >= 0 and nt[unsafe_offset=a] == 0:
+        a = Int(after[unsafe_offset=a])
     var next_end = -1
     if a >= 0:
-        next_end = Int(bnd[2 * Int(at[a])])
-    if touched[c] == 0 and Int(seen[c]) == next_end:
+        next_end = Int(bnd[unsafe_offset=2 * Int(at[unsafe_offset=a])])
+    if touched[unsafe_offset=c] == 0 and Int(seen[unsafe_offset=c]) == next_end:
         return
-    var ids = Int(at[c])
+    var ids = Int(at[unsafe_offset=c])
     var e0 = 2 * ids
-    var r0 = e0 + Int(blen[c])
+    var r0 = e0 + Int(blen[unsafe_offset=c])
     var best = G_NONE
-    var lo = Int(head[c])
+    var lo = Int(head[unsafe_offset=c])
     for j in range(n):
-        var mid = Int(bnd[e0 + j])
-        var r = Int(bnd[r0 + j])
+        var mid = Int(bnd[unsafe_offset=e0 + j])
+        var r = Int(bnd[unsafe_offset=r0 + j])
         var last = j + 1 == n
-        if r == -2 or (last and Int(seen[c]) != next_end):
+        if r == -2 or (last and Int(seen[unsafe_offset=c]) != next_end):
             r = -1
-            var hi = next_end if last else Int(bnd[e0 + j + 1])
+            var hi = next_end if last else Int(bnd[unsafe_offset=e0 + j + 1])
             if hi >= 0:
-                var y = Int(outi[Int(at[a])]) if last else Int(outi[ids + j + 1])
+                var y = Int(outi[unsafe_offset=Int(at[unsafe_offset=a])]) if last else Int(outi[unsafe_offset=ids + j + 1])
                 r = _merge_rank(
-                    _joined(src, lo, mid, hi, Int(outi[ids + j]), y, byte_id, missing, arena, toff, tlen, buckets,
+                    _joined(src, lo, mid, hi, Int(outi[unsafe_offset=ids + j]), y, byte_id, missing, arena, toff, tlen, buckets,
                             Int(tmask), Int(longest), joins, Int(njoins)),
                     mid - lo, prio, left, pstart, pairs)
             bnd.unsafe_store(r0 + j, Int32(r))
@@ -1023,7 +1023,7 @@ def gpu_word_round_kernel(low: I32P, ws: I32P, parts: Int64, wcut: I32P, words: 
     word's cut is set to none. A thread reads parts / BPE_RT words and writes words / BPE_RT: below 2^31 bytes of text
     (positions are int32) at most 8192 and 16384."""
     var tid = Int(thread_idx.x)
-    if ws[W_GO] == 0:
+    if ws[unsafe_offset=W_GO] == 0:
         return
     var nw = Int(words)
     var wper = (nw + BPE_RT - 1) // BPE_RT
@@ -1035,22 +1035,22 @@ def gpu_word_round_kernel(low: I32P, ws: I32P, parts: Int64, wcut: I32P, words: 
     var sh = stack_allocation[BPE_RT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var best = G_NONE
     for c in range(lo, min(lo + per, np)):
-        if low[c] < best:
-            best = low[c]
-    sh[tid] = best
+        if low[unsafe_offset=c] < best:
+            best = low[unsafe_offset=c]
+    sh[unsafe_offset=tid] = best
     barrier()
     var half = BPE_RT // 2
     while half > 0:
-        if tid < half and sh[tid + half] < sh[tid]:
-            sh[tid] = sh[tid + half]
+        if tid < half and sh[unsafe_offset=tid + half] < sh[unsafe_offset=tid]:
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid + half]
         barrier()
         half //= 2
     if tid != 0:
         return
-    if sh[0] == G_NONE:
+    if sh[unsafe_offset=0] == G_NONE:
         ws.unsafe_store(W_GO, Int32(0))
         return
-    ws.unsafe_store(W_RANK, sh[0])
+    ws.unsafe_store(W_RANK, sh[unsafe_offset=0])
 
 
 @always_inline
@@ -1061,7 +1061,7 @@ def _rank_state(ranks: I32P, r0: Int, first: Int, n: Int, r: Int32, start: Int) 
     for j in range(first, n):
         if state == LINK_OPEN:
             state = LINK_DONE
-        elif ranks[r0 + j] == r:
+        elif ranks[unsafe_offset=r0 + j] == r:
             state = LINK_OPEN
         else:
             state = LINK_NONE
@@ -1076,50 +1076,50 @@ def gpu_word_links_kernel(
     """One thread per part: its map of states for the round's rank, its last piece as the next part must see it, and,
     from a part that holds the rank, the token it makes (every such part finds the same one)."""
     var c = _gtid()
-    if c >= Int(parts) or ws[W_GO] == 0:
+    if c >= Int(parts) or ws[unsafe_offset=W_GO] == 0:
         return
-    var n = Int(nt[c])
+    var n = Int(nt[unsafe_offset=c])
     if n == 0:
         links.unsafe_store(c, Int32(LINKS_SAME))
         return
-    var ids = Int(at[c])
+    var ids = Int(at[unsafe_offset=c])
     var e0 = 2 * ids
-    var r0 = e0 + Int(blen[c])
-    tail.unsafe_store(c, bnd[e0 + n - 2] if n > 1 else head[c])
-    tail_id.unsafe_store(c, outi[ids + n - 1])
-    var r = ws[W_RANK]
+    var r0 = e0 + Int(blen[unsafe_offset=c])
+    tail.unsafe_store(c, bnd[unsafe_offset=e0 + n - 2] if n > 1 else head[unsafe_offset=c])
+    tail_id.unsafe_store(c, outi[unsafe_offset=ids + n - 1])
+    var r = ws[unsafe_offset=W_RANK]
     var k = n - 1  # the pairs before piece k's down to here have the rank
     var map: Int
-    if low[c] == r:
-        while k > 0 and bnd[r0 + k - 1] == r:
+    if low[unsafe_offset=c] == r:
+        while k > 0 and bnd[unsafe_offset=r0 + k - 1] == r:
             k -= 1
     var free = _rank_state(bnd, r0, k, n, r, LINK_NONE)
     if k > 0:
         map = free * LINKS_ALWAYS
     else:
         map = free | (_rank_state(bnd, r0, 0, n, r, LINK_OPEN) << 2) | (free << 4)
-    if (Int(ends[c]) & PART_FIRST) != 0:
+    if (Int(ends[unsafe_offset=c]) & PART_FIRST) != 0:
         map = links_from_start(map)
     links.unsafe_store(c, Int32(map))
-    if low[c] != r:
+    if low[unsafe_offset=c] != r:
         return
-    var lo = Int(head[c])
+    var lo = Int(head[unsafe_offset=c])
     for j in range(n):
-        var mid = Int(bnd[e0 + j])
-        if bnd[r0 + j] == r:
+        var mid = Int(bnd[unsafe_offset=e0 + j])
+        if bnd[unsafe_offset=r0 + j] == r:
             var hi: Int
             var y: Int
             if j + 1 < n:
-                hi = Int(bnd[e0 + j + 1])
-                y = Int(outi[ids + j + 1])
+                hi = Int(bnd[unsafe_offset=e0 + j + 1])
+                y = Int(outi[unsafe_offset=ids + j + 1])
             else:
-                var a = Int(after[c])
-                if nt[a] == 0:
-                    a = Int(after[a])
-                hi = Int(bnd[2 * Int(at[a])])
-                y = Int(outi[Int(at[a])])
+                var a = Int(after[unsafe_offset=c])
+                if nt[unsafe_offset=a] == 0:
+                    a = Int(after[unsafe_offset=a])
+                hi = Int(bnd[unsafe_offset=2 * Int(at[unsafe_offset=a])])
+                y = Int(outi[unsafe_offset=Int(at[unsafe_offset=a])])
             ws.unsafe_store(W_TOKEN, Int32(
-                _joined(src, lo, mid, hi, Int(outi[ids + j]), y, byte_id, missing, arena, toff, tlen, buckets,
+                _joined(src, lo, mid, hi, Int(outi[unsafe_offset=ids + j]), y, byte_id, missing, arena, toff, tlen, buckets,
                         Int(tmask), Int(longest), joins, Int(njoins))))
             return
         lo = mid
@@ -1135,31 +1135,31 @@ def gpu_word_cut_kernel(
     before it (the round's token itself when the merge before ended there), and with the piece after it as it stood. A
     rank below the round's marks that merge: the smallest start of such a one in its word's `wcut` (an atomic min)."""
     var c = _gtid()
-    if c >= Int(parts) or ws[W_GO] == 0:
+    if c >= Int(parts) or ws[unsafe_offset=W_GO] == 0:
         return
-    var cut_at = wcut + Int(item[c])
-    var n = Int(nt[c])
-    var r = ws[W_RANK]
-    var state = Int(link[c])
-    if n == 0 or (low[c] != r and state == LINK_NONE):
+    var cut_at = wcut.unsafe_offset(Int(item[unsafe_offset=c]))
+    var n = Int(nt[unsafe_offset=c])
+    var r = ws[unsafe_offset=W_RANK]
+    var state = Int(link[unsafe_offset=c])
+    if n == 0 or (low[unsafe_offset=c] != r and state == LINK_NONE):
         return
-    var ids = Int(at[c])
+    var ids = Int(at[unsafe_offset=c])
     var e0 = 2 * ids
-    var r0 = e0 + Int(blen[c])
-    var token = Int(ws[W_TOKEN])
-    var size = Int(tlen[token])
+    var r0 = e0 + Int(blen[unsafe_offset=c])
+    var token = Int(ws[unsafe_offset=W_TOKEN])
+    var size = Int(tlen[unsafe_offset=token])
     var tm = Int(tmask)
     var top = Int(longest)
     var nj = Int(njoins)
     var old_lo = -1  # the piece before, as it was
     var old_id = -1
-    if before[c] >= 0:
-        old_lo = Int(tail[Int(before[c])])
-        old_id = Int(tail_id[Int(before[c])])
-    var lo = Int(head[c])
+    if before[unsafe_offset=c] >= 0:
+        old_lo = Int(tail[unsafe_offset=Int(before[unsafe_offset=c])])
+        old_id = Int(tail_id[unsafe_offset=Int(before[unsafe_offset=c])])
+    var lo = Int(head[unsafe_offset=c])
     for j in range(n):
-        var hi = Int(bnd[e0 + j])
-        var id = Int(outi[ids + j])
+        var hi = Int(bnd[unsafe_offset=e0 + j])
+        var id = Int(outi[unsafe_offset=ids + j])
         if state == LINK_OPEN:
             state = LINK_DONE
         else:
@@ -1169,7 +1169,7 @@ def gpu_word_cut_kernel(
                 var q = _merge_rank(t, size, prio, left, pstart, pairs)
                 if q >= 0 and Int32(q) < r:
                     _ = Atomic.min(cut_at, Int32(lo - size))
-            if bnd[r0 + j] == r:
+            if bnd[unsafe_offset=r0 + j] == r:
                 var x_lo = old_lo
                 var x = old_id
                 if state == LINK_DONE:
@@ -1184,7 +1184,7 @@ def gpu_word_cut_kernel(
                 state = LINK_OPEN
             else:
                 state = LINK_NONE
-        if low[c] != r and state == LINK_NONE:
+        if low[unsafe_offset=c] != r and state == LINK_NONE:
             return
         old_lo = lo
         old_id = id
@@ -1198,32 +1198,32 @@ def gpu_word_merge_kernel(
     """One thread per part: the round's merges that start at or before its word's cut, in place. The merged piece stays
     in the part of its first half; the ranks beside a merge are to be looked up again."""
     var c = _gtid()
-    if c >= Int(parts) or ws[W_GO] == 0:
+    if c >= Int(parts) or ws[unsafe_offset=W_GO] == 0:
         return
-    var n = Int(nt[c])
+    var n = Int(nt[unsafe_offset=c])
     if n == 0:
         return
-    var r = ws[W_RANK]
-    var cut = Int(wcut[Int(item[c])])
-    var token = ws[W_TOKEN]
-    var size = Int(tlen[Int(token)])
-    var ids = Int(at[c])
+    var r = ws[unsafe_offset=W_RANK]
+    var cut = Int(wcut[unsafe_offset=Int(item[unsafe_offset=c])])
+    var token = ws[unsafe_offset=W_TOKEN]
+    var size = Int(tlen[unsafe_offset=Int(token)])
+    var ids = Int(at[unsafe_offset=c])
     var e0 = 2 * ids
-    var r0 = e0 + Int(blen[c])
+    var r0 = e0 + Int(blen[unsafe_offset=c])
     # The state before the part counts every merge of the rank; one that starts behind the cut is not made.
-    var open = Int(link[c]) == LINK_OPEN and Int(bnd[e0]) - size <= cut
-    if low[c] != r and not open:
+    var open = Int(link[unsafe_offset=c]) == LINK_OPEN and Int(bnd[unsafe_offset=e0]) - size <= cut
+    if low[unsafe_offset=c] != r and not open:
         return
-    var lo = Int(head[c])
+    var lo = Int(head[unsafe_offset=c])
     var w = 0
     for j in range(n):
-        var hi = Int(bnd[e0 + j])
+        var hi = Int(bnd[unsafe_offset=e0 + j])
         if open:
             open = False
             if w == 0:
                 head.unsafe_store(c, Int32(hi))
         else:
-            var rank = bnd[r0 + j]
+            var rank = bnd[unsafe_offset=r0 + j]
             if rank == r and lo <= cut:
                 if w > 0:
                     bnd.unsafe_store(r0 + w - 1, Int32(-2))
@@ -1234,7 +1234,7 @@ def gpu_word_merge_kernel(
             else:
                 bnd.unsafe_store(e0 + w, Int32(hi))
                 bnd.unsafe_store(r0 + w, rank)
-                outi.unsafe_store(ids + w, outi[ids + j])
+                outi.unsafe_store(ids + w, outi[unsafe_offset=ids + j])
             w += 1
         lo = hi
     nt.unsafe_store(c, Int32(w))
@@ -1246,7 +1246,7 @@ def gpu_word_counts_kernel(at: I32P, nt: I32P, parts: Int64, cnt: I32P):
     long word part by part."""
     var c = _gtid()
     if c < Int(parts):
-        cnt.unsafe_store(Int(at[c]), nt[c])
+        cnt.unsafe_store(Int(at[unsafe_offset=c]), nt[unsafe_offset=c])
 
 
 # ------------------------------------------------------------------ decode kernels
@@ -1260,14 +1260,14 @@ def gpu_decode_len_kernel(
     var i = _gtid()
     if i >= Int(nids):
         return
-    var id = Int(ids[i])
+    var id = Int(ids[unsafe_offset=i])
     var m = 0
     if id == Int(eot_id):
         m = Int(elen)
     elif id >= 0 and id < Int(ntok):
-        m = Int(tlen[id])
+        m = Int(tlen[unsafe_offset=id])
     else:
-        _ = Atomic.min(st + G_BAD, Int32(i))
+        _ = Atomic.min(st.unsafe_offset(G_BAD), Int32(i))
     lens.unsafe_store(i, Int32(m))
 
 
@@ -1280,16 +1280,16 @@ def gpu_decode_copy_kernel(
     var i = _gtid()
     if i >= Int(nids):
         return
-    var id = Int(ids[i])
-    var at = Int(pfx[i])
+    var id = Int(ids[unsafe_offset=i])
+    var at = Int(pfx[unsafe_offset=i])
     var first = Int(skip)
     if id == Int(eot_id):
         for k in range(first, min(Int(elen), first + DECODE_WALK)):
-            out_bytes.unsafe_store(at + k, eot[k])
+            out_bytes.unsafe_store(at + k, eot[unsafe_offset=k])
     elif id >= 0 and id < Int(ntok):
-        var o = Int(toff[id])
-        for k in range(first, min(Int(tlen[id]), first + DECODE_WALK)):
-            out_bytes.unsafe_store(at + k, arena[o + k])
+        var o = Int(toff[unsafe_offset=id])
+        for k in range(first, min(Int(tlen[unsafe_offset=id]), first + DECODE_WALK)):
+            out_bytes.unsafe_store(at + k, arena[unsafe_offset=o + k])
 
 
 def gpu_state_init_kernel(st: I32P):
@@ -1303,7 +1303,7 @@ def gpu_seq_lens_kernel(soffs: I64P, pfx: I32P, lens: I64P, nseq: Int64):
     var s = _gtid()
     if s >= Int(nseq):
         return
-    lens.unsafe_store(s, Int64(pfx[Int(soffs[s + 1])] - pfx[Int(soffs[s])]))
+    lens.unsafe_store(s, Int64(pfx[unsafe_offset=Int(soffs[unsafe_offset=s + 1])] - pfx[unsafe_offset=Int(soffs[unsafe_offset=s])]))
 
 
 # ------------------------------------------------------------------ host side

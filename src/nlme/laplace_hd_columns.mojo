@@ -45,11 +45,11 @@ def nlme_lap_pair_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: 
     comptime if TARGET_HAS_APPLE_GPU:
         var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        lap_stage_pair[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, r2, g, NlmeArena(lp, lp + HdWords[X].E))
+        lap_stage_pair[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, r2, g, NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
         _ = lw^
     else:
-        var wp = ws + g * HdWords[X].WORDS
-        lap_stage_pair[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, r2, g, NlmeArena(wp, wp + HdWords[X].E))
+        var wp = ws.unsafe_offset(g * HdWords[X].WORDS)
+        lap_stage_pair[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, r2, g, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
 
 
 def nlme_lap_mid_kernel[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int32, eta: NF, r2: NF, carry: NF, y_out: NF,
@@ -68,11 +68,11 @@ def nlme_lap_trace_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off:
     comptime if TARGET_HAS_APPLE_GPU:
         var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        lap_stage_trace[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, carry, r3, g, NlmeArena(lp, lp + HdWords[X].E))
+        lap_stage_trace[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, carry, r3, g, NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
         _ = lw^
     else:
-        var wp = ws + g * HdWords[X].WORDS
-        lap_stage_trace[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, carry, r3, g, NlmeArena(wp, wp + HdWords[X].E))
+        var wp = ws.unsafe_offset(g * HdWords[X].WORDS)
+        lap_stage_trace[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, carry, r3, g, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
 
 
 def nlme_lap_final_kernel[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int32, eta: NF, carry: NF, r3: NF, y_out: NF,
@@ -128,13 +128,13 @@ def lap_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         # the passes' subject stage (see `lap_device_evaluate`); Laplace touches eta-hat alone
         pas_stage_subject[X](TASK_OBJ, sp, fsp, php, rf, ri, off, cov, ncov, ein, eout, carry, carry, outp, carry,
-                          carry, False, False, t, NlmeArena(ap, ap + HdWords[X].E))
+                          carry, False, False, t, NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
         _ = aw^
 
     def pair(g: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm eout, imm r2}:
         var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        lap_stage_pair[X](sp, fsp, php, rf, ri, off, cov, ncov, eout, r2, g, NlmeArena(ap, ap + HdWords[X].E))
+        lap_stage_pair[X](sp, fsp, php, rf, ri, off, cov, ncov, eout, r2, g, NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
         _ = aw^
 
     def mid(t: Int) {imm sp, imm fsp, imm php, imm cov, imm ncov, imm eout, imm r2, imm carry, imm outp}:
@@ -144,13 +144,13 @@ def lap_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
                        imm r3}:
         var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        lap_stage_trace[X](sp, fsp, php, rf, ri, off, cov, ncov, eout, carry, r3, g, NlmeArena(ap, ap + HdWords[X].E))
+        lap_stage_trace[X](sp, fsp, php, rf, ri, off, cov, ncov, eout, carry, r3, g, NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
         _ = aw^
 
     def final(t: Int) {imm sp, imm fsp, imm php, imm cov, imm ncov, imm eout, imm carry, imm r3, imm outp}:
         lap_stage_final[X](sp, fsp, php, cov, ncov, eout, carry, r3, outp, t)
 
-    var once = Int(off[n_sub]) * NLME_RECORD_WORK  # one evaluation of every record
+    var once = Int(off[unsafe_offset=n_sub]) * NLME_RECORD_WORK  # one evaluation of every record
     host_parallelize(search, n_sub, once * NLME_SEARCH_EVALS)
     host_parallelize(pair, n_sub * np2, once * np2)
     host_parallelize(mid, n_sub, n_sub * NLME_SUBJECT_WORK)

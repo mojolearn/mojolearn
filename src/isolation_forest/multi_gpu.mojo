@@ -170,7 +170,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     def task(rank: Int) {imm sp, imm fp, imm xp, imm size, imm owner_src,
                          imm rows, imm columns, imm knobs, imm config, imm global_tree_start}:
         try:
-            ref shard = sp[rank]
+            ref shard = sp[unsafe_offset=rank]
             # cpu4-forest: the owner uploads the shared column-major block
             # from its address (no per-owner host copy)
             var data = List[Float32]()
@@ -209,7 +209,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
             _ = local^
             shard.ctx.synchronize()
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     if active == 1:
         task(0)
     else:

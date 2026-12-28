@@ -16,8 +16,8 @@ from core.seam_ids_b import SEAM_HOST_FOREST_NEW
 def seam_host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
                                values: List[SchemaValue]) raises -> MemberNamed:
     var made = MemberNamed(MemberPlan(), 0, MemberSchemaRecord())
-    var addresses: List[Int] = [Int(UnsafePointer(to=e)), Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
-                                Int(UnsafePointer(to=made))]
+    var addresses: List[Int] = [Int(Pointer(to=e)), Int(Pointer(to=keys)), Int(Pointer(to=values)),
+                                Int(Pointer(to=made))]
     var ints: List[Int] = [index]
     _ = split_unit_seam(SPLIT_UNIT_TREES, SEAM_HOST_FOREST_NEW, addresses, ints^)
     _ = e

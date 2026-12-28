@@ -552,7 +552,7 @@ def _lease_once(slot: _Slot, entry: EntryRef) raises -> Int:
     earlier lease was never closed). After the first query: one acquire load,
     no lock. `lease_entry` is read only by the drop and the release, which no
     query overlaps (the caller's keeper)."""
-    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].lease)))
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].lease)))
     var current = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if current != 0:
         return current
@@ -662,7 +662,7 @@ def _parse_spec(call: _Call) raises -> Int:
     var source = _F64P(unsafe_from_address=call[].params)
     var words = List[Float64](length=count, fill=0.0)
     for i in range(count):  # small-loop(the specification's words, once per construction)
-        words[i] = source[i]
+        words[i] = source[unsafe_offset=i]
     try:
         if Int(words[0]) == GP_SPEC_COMPOUND:
             _ = gp_compound_parts(words)
@@ -704,23 +704,23 @@ def _kernel_table(words: List[Float64], first: Int, nodes: Int, scale_words: Int
 def _parse(call: _Call) raises -> Int:
     """NEW: check the parameter words, build the kernel table, mint."""
     var count = call[].param_count
-    if count >= 1 and call[].params and gp_spec_is_state(Int(_F64P(unsafe_from_address=call[].params)[0])):
+    if count >= 1 and call[].params and gp_spec_is_state(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])):
         return _parse_spec(call)
     if count < _HEADER or not call[].params:
         raise Error("member ABI: a Gp member takes at least " + String(_HEADER) + " parameters")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[0])
+    var kind = Int(source[unsafe_offset=0])
     if kind != _KIND_GPR and kind != _KIND_GPC:
         raise Error("member ABI: unknown Gp member kind " + String(kind))
-    var nodes = Int(source[8])
-    var scale_words = Int(source[9])
-    var free = Int(source[10])
-    var bound_words = Int(source[11])
+    var nodes = Int(source[unsafe_offset=8])
+    var scale_words = Int(source[unsafe_offset=9])
+    var free = Int(source[unsafe_offset=10])
+    var bound_words = Int(source[unsafe_offset=11])
     if nodes < 1 or scale_words < 0 or free < 0 or bound_words < 0 or count != _HEADER + 4 * nodes + scale_words + bound_words:
         raise Error("member ABI: the Gp member's kernel table does not match its counts")
     var words = List[Float64](length=count, fill=0.0)
     for i in range(count):  # small-loop(the member's parameter words)
-        words[i] = source[i]
+        words[i] = source[unsafe_offset=i]
     var base = GPKernelStorage()
     var flags = List[Int32]()
     var targets = List[Int]()
@@ -1153,7 +1153,7 @@ def _lml(slot: _Slot, call: _Call) raises:
     var lml = _lml_at(slot, call, call[].x.data, count, gradient)
     var dst = _F64P(unsafe_from_address=call[].dst.data)
     for i in range(max(count, 1)):  # small-loop(the free hyperparameters' gradient words)
-        dst[i] = gradient[i]
+        dst[unsafe_offset=i] = gradient[i]
     call[].value = lml
 
 
@@ -1179,10 +1179,10 @@ def _lml_call(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
                     + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
     var words = _F64P(unsafe_from_address=call[].params)
-    var eval_value = words[0]
-    var eval_given = words[1] != 0.0
-    var theta_given = words[2] != 0.0
-    var count = Int(words[3])
+    var eval_value = words[unsafe_offset=0]
+    var eval_given = words[unsafe_offset=1] != 0.0
+    var theta_given = words[unsafe_offset=2] != 0.0
+    var count = Int(words[unsafe_offset=3])
     if theta_given and (count < 0 or call[].param_count < _LML_WORDS + count):
         raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
     slot[].call_lml = List[Float64](length=1, fill=0.0)
@@ -1208,7 +1208,7 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     if not eval_given or not (eval_value == 0.0 or eval_value == 1.0):
         raise Error("TypeError: " + String(_GPR_PUBLIC) + ": eval_gradient must be a bool")
     var gradient = List[Float64]()
-    var lml = _lml_at(slot, call, call[].params + _LML_WORDS * size_of[Float64](), count, gradient, words[4] == 0.0)
+    var lml = _lml_at(slot, call, call[].params + _LML_WORDS * size_of[Float64](), count, gradient, words[unsafe_offset=4] == 0.0)
     slot[].call_lml[0] = lml
     if eval_value != 0.0:
         gradient.resize(count, 0.0)  # max(1, F) words -> F: the public gradient has one entry per theta entry
@@ -1235,13 +1235,13 @@ def _sample_options(call: _Call) raises -> _SampleOptions:
         if call[].param_count < 3 or not call[].params:
             raise Error("member ABI: a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
         var words = _F64P(unsafe_from_address=call[].params)
-        return _SampleOptions(Int(words[0]), Int(words[1]), Int(words[2]))
+        return _SampleOptions(Int(words[unsafe_offset=0]), Int(words[unsafe_offset=1]), Int(words[unsafe_offset=2]))
     if call[].y.given():
         _dense(call[].y, MEMBER_I64, "the seed words")
         if call[].y.rows * call[].y.cols != 2:
             raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
         var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-        return _SampleOptions(call[].classes, Int(seed[0]), Int(seed[1]))
+        return _SampleOptions(call[].classes, Int(seed[unsafe_offset=0]), Int(seed[unsafe_offset=1]))
     raise Error("member ABI: a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
                 + "seed low, seed high; the schema packs their defaults) or the door's seed words in y")
 
@@ -1562,24 +1562,24 @@ def _import(slot: _Slot, call: _Call) raises:
         if call[].x.rows * call[].x.cols != _SCALARS:
             raise Error("member ABI: the Gp scalars block is sixteen float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
-        if Int(words[0]) != Int(slot[].params[0]):
+        if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
             raise Error("member ABI: the Gp scalars block holds another kind")
-        if Int(words[15]) != len(slot[].base.kinds):
+        if Int(words[unsafe_offset=15]) != len(slot[].base.kinds):
             raise Error("member ABI: the Gp scalars block holds another kernel")
         slot[].clear()
-        slot[].rows = Int(words[1])
-        slot[].cols = Int(words[2])
-        slot[].info = Int(words[3])
-        slot[].nb = Int(words[4])
-        slot[].logdet = words[5]
-        slot[].ydotalpha = words[6]
-        slot[].lml = words[7]
-        slot[].y_mean = words[8]
-        slot[].y_std = words[9]
-        slot[].alpha_used = words[11]
+        slot[].rows = Int(words[unsafe_offset=1])
+        slot[].cols = Int(words[unsafe_offset=2])
+        slot[].info = Int(words[unsafe_offset=3])
+        slot[].nb = Int(words[unsafe_offset=4])
+        slot[].logdet = words[unsafe_offset=5]
+        slot[].ydotalpha = words[unsafe_offset=6]
+        slot[].lml = words[unsafe_offset=7]
+        slot[].y_mean = words[unsafe_offset=8]
+        slot[].y_std = words[unsafe_offset=9]
+        slot[].alpha_used = words[unsafe_offset=11]
         # lane SFIX-RESTORE: the optimizer's record (`_export` words 12 and 14), with blocks 7 to 9 below
-        slot[].optimized = words[12] != 0.0
-        slot[].run_count = Int(words[14])
+        slot[].optimized = words[unsafe_offset=12] != 0.0
+        slot[].run_count = Int(words[unsafe_offset=14])
         slot[].kernel = slot[].base.copy()
     elif block == _B_THETA or block == _B_VALUES or block == _B_RUNS:
         # The optimizer's theta, its free values and its restart records (blocks 7 to 9 of the SAVE walk; empty
@@ -1608,8 +1608,8 @@ def _import(slot: _Slot, call: _Call) raises:
             var words = _F64P(unsafe_from_address=call[].x.data)
             slot[].scales = List[Float32](length=2 * outputs, fill=Float32(0))
             for t in range(outputs):  # small-loop(two words a target)
-                slot[].scales[t] = Float32(words[outputs + t])
-                slot[].scales[outputs + t] = Float32(words[t])
+                slot[].scales[t] = Float32(words[unsafe_offset=outputs + t])
+                slot[].scales[outputs + t] = Float32(words[unsafe_offset=t])
     elif block == _B_X:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
@@ -1670,11 +1670,11 @@ def _gpc_tables(slot: _Slot):
     slot[].t_wsrs = List[Int](length=m, fill=0)
     slot[].t_scalars = List[Int](length=m, fill=0)
     for i in range(m):  # driver-loop: over the binary Laplace fits (their addresses)
-        slot[].t_targets[i] = Int(slot[].y01.unsafe_ptr() + i * n)
-        slot[].t_factors[i] = Int(slot[].factor.unsafe_ptr() + i * n * n)
-        slot[].t_pis[i] = Int(slot[].pis.unsafe_ptr() + i * n)
-        slot[].t_wsrs[i] = Int(slot[].wsrs.unsafe_ptr() + i * n)
-        slot[].t_scalars[i] = Int(slot[].member_scalars.unsafe_ptr() + 3 * i)
+        slot[].t_targets[i] = Int(slot[].y01.unsafe_ptr().unsafe_offset(i * n))
+        slot[].t_factors[i] = Int(slot[].factor.unsafe_ptr().unsafe_offset(i * n * n))
+        slot[].t_pis[i] = Int(slot[].pis.unsafe_ptr().unsafe_offset(i * n))
+        slot[].t_wsrs[i] = Int(slot[].wsrs.unsafe_ptr().unsafe_offset(i * n))
+        slot[].t_scalars[i] = Int(slot[].member_scalars.unsafe_ptr().unsafe_offset(3 * i))
 
 
 def _one_vs_one(slot: _Slot, k: Int) -> Bool:
@@ -1867,12 +1867,12 @@ def _pairs_fit(slot: _Slot, call: _Call) raises:
         var taken = List[Int64]()
         var binary = List[Int32]()
         for t in range(n):  # the pair's rows, ascending (`_fit_ovo_binary`'s cond)
-            var label = labels[t]
+            var label = labels[unsafe_offset=t]
             if label == first or label == second:
                 taken.append(Int64(t))
                 binary.append(Int32(1 if label == second else 0))
-        swap(rows_at[u], taken)
-        swap(codes_at[u], binary)
+        swap(rows_at[unsafe_offset=u], taken)
+        swap(codes_at[unsafe_offset=u], binary)
 
     host_parallelize(split, m, 4 * m * n)  # a pair: the n labels tested, its own rows' kept
     var whole = MemberHandoff()
@@ -2267,7 +2267,7 @@ def _gpc_modes(slot: _Slot, driver: GPDriver, training: Int) raises:
     var own = len(slot[].class_kernels) > 0
     for c in range(slot[].members if own else 1):  # driver-loop: over the fits' own kernels (model structure)
         _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[c], Int(slot[].flags.unsafe_ptr()),
-            Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr() + c), Int(modes.unsafe_ptr() + c * slot[].rows),
+            Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr().unsafe_offset(c)), Int(modes.unsafe_ptr().unsafe_offset(c * slot[].rows)),
             slot[].rows, slot[].cols, slot[].class_kernels[c].view() if own else slot[].kernel.view(),
             -Int(slot[].params[1]), 1 if own else slot[].members, False, False))
     _ = len(gradient)  # these two were written through their addresses
@@ -2289,14 +2289,14 @@ def _gpc_lml_call(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
                     + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
     var words = _F64P(unsafe_from_address=call[].params)
-    var want_gradient = words[1] != 0.0 and words[0] != 0.0
+    var want_gradient = words[unsafe_offset=1] != 0.0 and words[unsafe_offset=0] != 0.0
     slot[].call_grad = List[Float64]()
-    if words[2] == 0.0:
+    if words[unsafe_offset=2] == 0.0:
         if want_gradient:
             raise Error("ValueError: Gradient can only be evaluated for theta!=None")
         slot[].call_lml = List[Float64](length=1, fill=_gpc_lml_value(slot))
         return
-    var count = Int(words[3])
+    var count = Int(words[unsafe_offset=3])
     if count < 0 or call[].param_count < _LML_WORDS + count:
         raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
     var m = slot[].members
@@ -2360,7 +2360,7 @@ def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, wan
             Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, modes + 4 * c * slot[].rows if warm else 0,
             slot[].rows, slot[].cols, kernel.view(), Int(slot[].params[1]), per, want_gradient, warm))
         moved.append(kernel^)
-    if words[4] == 0.0:  # clone_kernel=False
+    if words[unsafe_offset=4] == 0.0:  # clone_kernel=False
         if own:
             swap(slot[].class_kernels, moved)
         else:
@@ -2629,17 +2629,17 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         if count != _SCALARS:
             raise Error("member ABI: the Gp scalars block is sixteen float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
-        if Int(words[0]) != Int(slot[].params[0]):
+        if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
             raise Error("member ABI: the Gp scalars block holds another kind")
-        if Int(words[15]) != len(slot[].base.kinds):
+        if Int(words[unsafe_offset=15]) != len(slot[].base.kinds):
             raise Error("member ABI: the Gp scalars block holds another kernel")
-        var k = Int(words[3])
-        if k < 2 or Int(words[4]) != _gpc_members(slot, k) or Int(words[1]) < 1:
+        var k = Int(words[unsafe_offset=3])
+        if k < 2 or Int(words[unsafe_offset=4]) != _gpc_members(slot, k) or Int(words[unsafe_offset=1]) < 1:
             raise Error("member ABI: the Gp classifier scalars block holds no valid class count")
         slot[].clear()
-        _gpc_layout(slot, Int(words[1]), Int(words[2]), k)
+        _gpc_layout(slot, Int(words[unsafe_offset=1]), Int(words[unsafe_offset=2]), k)
         slot[].kernel = slot[].base.copy()
-        slot[].binary_item = k == 2 and words[13] == 1.0  # leftovers2: an estimators_ item (nb_)
+        slot[].binary_item = k == 2 and words[unsafe_offset=13] == 1.0  # leftovers2: an estimators_ item (nb_)
     elif block == _B_X:
         if call[].x.rows != n or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
@@ -2675,7 +2675,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         slot[].member_scalars = List[Float64](length=3 * m, fill=0.0)
         var words = _F64P(unsafe_from_address=call[].x.data)
         for i in range(3 * m):  # small-loop(three words per binary fit)
-            slot[].member_scalars[i] = words[i]
+            slot[].member_scalars[i] = words[unsafe_offset=i]
     elif block == _B_MODES:
         if count != 0 and count != m * n and not joined:
             raise Error("member ABI: the Gp classifier modes block does not match the scalars block")
@@ -2693,9 +2693,9 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
             for c in range(m):  # driver-loop: over the fits' own kernels (model structure)
                 var kernel = slot[].kernel.copy()
                 for i in range(nodes):  # small-loop(a kernel's nodes)
-                    kernel.parameters[i] = words[c * width + i]
+                    kernel.parameters[i] = words[unsafe_offset=c * width + i]
                 for j in range(width - nodes):  # small-loop(a kernel's length scales)
-                    kernel.scales[j] = words[c * width + nodes + j]
+                    kernel.scales[j] = words[unsafe_offset=c * width + nodes + j]
                 slot[].class_kernels.append(kernel^)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a Gp classifier member imports no fitted block " + String(block))
@@ -2954,8 +2954,8 @@ def _spec_values(slot: _Slot, call: _Call, what: Int, other: Int, other_rows: In
         _ = _kernel_table(words, at + GP_SPEC_HEAD, Int(words[at + 1]), Int(words[at + 2]), table, flags, targets)
         table.finish()
         _ = driver.kernel_values(GPKernelRequest(
-            call[].x.data, other, Int(values.unsafe_ptr() + k * cells),
-            Int(gradient.unsafe_ptr() + k * cells * free) if want else 0, Int(flags.unsafe_ptr()), m, n, d, table.view(),
+            call[].x.data, other, Int(values.unsafe_ptr().unsafe_offset(k * cells)),
+            Int(gradient.unsafe_ptr().unsafe_offset(k * cells * free)) if want else 0, Int(flags.unsafe_ptr()), m, n, d, table.view(),
             what))
         _ = len(flags)  # read by the request through its address
         _ = table^
@@ -3030,14 +3030,14 @@ def _spec_query(slot: _Slot, call: _Call) raises:
     var options = _F64P(unsafe_from_address=call[].params)
     if which == GP_QUERY_KERNEL:
         _kernel_x(call)
-        var want = options[0] != 0.0
-        if options[1] == 0.0:
+        var want = options[unsafe_offset=0] != 0.0
+        if options[unsafe_offset=1] == 0.0:
             _spec_values(slot, call, GP_KERNEL_MATRIX, 0, 0, want)
             return
         if want:
             raise Error("ValueError: Gradient can only be evaluated when Y is None.")
-        var rows = Int(options[2])
-        var cols = Int(options[3])
+        var rows = Int(options[unsafe_offset=2])
+        var cols = Int(options[unsafe_offset=3])
         if rows < 1 or cols != call[].x.cols:
             raise Error("ValueError: X and Y must have the same number of columns, got " + String(call[].x.cols) + " and "
                         + String(cols))
@@ -3049,7 +3049,7 @@ def _spec_query(slot: _Slot, call: _Call) raises:
         _spec_values(slot, call, GP_KERNEL_MATRIX, other, rows, False)
         return
     if which == GP_QUERY_CLONE:
-        var given = Int(options[0])
+        var given = Int(options[unsafe_offset=0])
         var words = slot[].params.copy()
         var parts = _spec_parts(words)
         var places = List[Int]()
@@ -3059,7 +3059,7 @@ def _spec_query(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: theta has not the correct number of entries. Should be " + String(len(places))
                         + "; given are " + String(given))
         for p in range(given):  # small-loop(the kernel's free values)
-            words[places[p]] = identical_exp64(options[1 + p])
+            words[places[p]] = identical_exp64(options[unsafe_offset=1 + p])
         var kind = Int(words[0])
         slot[].kernel_made = [Int64(kind), Int64(_mint(words^, GPKernelStorage(), List[Int32](), List[Float32](),
                                                        List[Int]()))]
@@ -3196,7 +3196,7 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
     if not classifier and which == GP_QUERY_SAMPLE:
         var samples = 1
         if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
-            samples = Int(_F64P(unsafe_from_address=call[].params)[0])
+            samples = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         call[].dst.rows = q
         call[].out_cols = samples * targets
         if targets > 1 and samples > 0:
@@ -3247,7 +3247,7 @@ def _asked_kind(call: _Call) -> Int:
         if call[].state != 0:
             return Int(_Slot(unsafe_from_address=_STORE.lookup(call[].state))[].params[0])
         if call[].params and call[].param_count >= 1:
-            return Int(_F64P(unsafe_from_address=call[].params)[0])
+            return Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     except:
         pass
     return -1
@@ -3262,11 +3262,11 @@ def _asked_chi2(call: _Call) -> Bool:
         var count = call[].param_count
         if call[].params and count > _HEADER:
             var words = _F64P(unsafe_from_address=call[].params)
-            var nodes = Int(words[8])
+            var nodes = Int(words[unsafe_offset=8])
             if nodes < 1 or count < _HEADER + 2 * nodes:
                 return False
             for i in range(nodes):  # small-loop(the kernel's nodes)
-                if Int(words[_HEADER + i]) == GP_K_PAIRWISE and words[_HEADER + nodes + i] >= Float64(PK_CHI2):
+                if Int(words[unsafe_offset=_HEADER + i]) == GP_K_PAIRWISE and words[unsafe_offset=_HEADER + nodes + i] >= Float64(PK_CHI2):
                     return True
     except:
         pass
@@ -3282,7 +3282,7 @@ def _asked_pairs(call: _Call) -> Bool:
             return _gpc(slot) and slot[].params[7] != 0.0
         if call[].params and call[].param_count > _HEADER:
             var words = _F64P(unsafe_from_address=call[].params)
-            return Int(words[0]) == _KIND_GPC and words[7] != 0.0
+            return Int(words[unsafe_offset=0]) == _KIND_GPC and words[unsafe_offset=7] != 0.0
     except:
         pass
     return False
@@ -3508,7 +3508,7 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17); a kernel specification answers its queries (lane w737).
             if call[].params and call[].param_count >= 1:
-                var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
+                var asked = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
                 if gp_spec_is_state(asked):
                     return _CAN_SPEC
                 return _CAN_GPC if asked == _KIND_GPC else _CAN_GPR
@@ -3529,7 +3529,7 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         # column for predict and `call.classes` for predict_proba.
         var kind = _KIND_GPR
         if call[].params and call[].param_count >= 1:
-            kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+            kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         if gp_spec_is_state(kind):
             member_unsupported(String(_SPEC_NAMES), operation)
         var classifier = kind == _KIND_GPC

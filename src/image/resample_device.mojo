@@ -65,7 +65,7 @@ def img_pad_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = img_pad_value(src, pi, pf, t)
+    dst[unsafe_offset=t] = img_pad_value(src, pi, pf, t)
 
 
 def img_affine_kernel(buf: ImgF32Ptr, scale: Float32, offset: Float32, n_in: Int32):
@@ -73,7 +73,7 @@ def img_affine_kernel(buf: ImgF32Ptr, scale: Float32, offset: Float32, n_in: Int
     var t = _gid()
     if t >= Int(n_in):
         return
-    buf[t] = img_add(img_mul(buf[t], scale), offset)
+    buf[unsafe_offset=t] = img_add(img_mul(buf[unsafe_offset=t], scale), offset)
 
 
 def img_prefilter_kernel(c: ImgF32Ptr, pi: ImgI32Ptr, axis_in: Int32, order_in: Int32, mode_in: Int32,
@@ -83,11 +83,11 @@ def img_prefilter_kernel(c: ImgF32Ptr, pi: ImgI32Ptr, axis_in: Int32, order_in: 
     var line = _gid()
     if line >= Int(lines_in):
         return
-    var rank = Int(pi[IW_RANK])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
     var axis = Int(axis_in)
     var base = img_line_base(line, axis, rank, pi, IW_CDIM)
     var stride = img_axis_stride(axis, rank, pi, IW_CDIM)
-    img_prefilter_line(c, base, stride, Int(pi[IW_CDIM + axis]), Int(order_in), Int(mode_in))
+    img_prefilter_line(c, base, stride, Int(pi[unsafe_offset=IW_CDIM + axis]), Int(order_in), Int(mode_in))
 
 
 def img_gather_kernel(src: ImgF32Ptr, coords: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,
@@ -95,14 +95,14 @@ def img_gather_kernel(src: ImgF32Ptr, coords: ImgF32Ptr, dst: ImgF32Ptr, pi: Img
     var t = _gid()
     if t >= Int(n_out_in):
         return
-    dst[t] = img_gather_point(src, coords, pi, pf, t, Int(n_out_in))
+    dst[unsafe_offset=t] = img_gather_point(src, coords, pi, pf, t, Int(n_out_in))
 
 
 def img_vote_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, n_out_in: Int32):
     var t = _gid()
     if t >= Int(n_out_in):
         return
-    dst[t] = img_vote_point(src, pi, pf, t)
+    dst[unsafe_offset=t] = img_vote_point(src, pi, pf, t)
 
 
 def img_label_scan_kernel(src: ImgF32Ptr, b: ImgF32Ptr, n_in: Int32):
@@ -110,22 +110,22 @@ def img_label_scan_kernel(src: ImgF32Ptr, b: ImgF32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    if not img_label_ok(src[t]):
-        b[2] = Float32(1)
+    if not img_label_ok(src[unsafe_offset=t]):
+        b[unsafe_offset=2] = Float32(1)
 
 
 def img_reduce_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, n_out_in: Int32):
     var t = _gid()
     if t >= Int(n_out_in):
         return
-    dst[t] = img_reduce_point(src, pi, t)
+    dst[unsafe_offset=t] = img_reduce_point(src, pi, t)
 
 
 def img_onehot_kernel(src: ImgF32Ptr, stack: ImgF32Ptr, n_in_in: Int32, first: Float32, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    stack[t] = img_onehot_value(src, t, Int(n_in_in), first)
+    stack[unsafe_offset=t] = img_onehot_value(src, t, Int(n_in_in), first)
 
 
 def img_label_pick_kernel(stack: ImgF32Ptr, dst: ImgF32Ptr, n_out_in: Int32, k_in: Int32, first: Float32,
@@ -133,8 +133,8 @@ def img_label_pick_kernel(stack: ImgF32Ptr, dst: ImgF32Ptr, n_out_in: Int32, k_i
     var t = _gid()
     if t >= Int(n_out_in):
         return
-    var prev = Float32(0) if Int(fresh_in) != 0 else dst[t]
-    dst[t] = img_label_pick(stack, prev, t, Int(n_out_in), Int(k_in), first, Int(rule_in))
+    var prev = Float32(0) if Int(fresh_in) != 0 else dst[unsafe_offset=t]
+    dst[unsafe_offset=t] = img_label_pick(stack, prev, t, Int(n_out_in), Int(k_in), first, Int(rule_in))
 
 
 def img_correlate_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, radius_in: Int32, axis_in: Int32,
@@ -142,7 +142,7 @@ def img_correlate_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, radius_in
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = img_correlate_point(src, w, Int(radius_in), Int(axis_in), pi, Int(fmode_in), cval, t)
+    dst[unsafe_offset=t] = img_correlate_point(src, w, Int(radius_in), Int(axis_in), pi, Int(fmode_in), cval, t)
 
 
 def img_pil_coeff_kernel(bounds: ImgI32Ptr, kk: ImgF32Ptr, n_out_in: Int32, in_size_in: Int32, in0: Float32,
@@ -158,14 +158,14 @@ def img_pil_pass_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, bounds: ImgI32Ptr, kk: I
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = img_pass_point(src, bounds, kk, Int(ksize_in), Int(axis_in), pi, Int(kind_in), t)
+    dst[unsafe_offset=t] = img_pass_point(src, bounds, kk, Int(ksize_in), Int(axis_in), pi, Int(kind_in), t)
 
 
 def img_area_pass_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, axis_in: Int32, pi: ImgI32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = img_area_point(src, Int(axis_in), pi, t)
+    dst[unsafe_offset=t] = img_area_point(src, Int(axis_in), pi, t)
 
 
 def img_minmax_part_kernel(src: ImgF32Ptr, part: ImgF32Ptr, pi: ImgI32Ptr, dims_at_in: Int32, mask_in: Int32,
@@ -188,23 +188,23 @@ def img_minmax_part_kernel(src: ImgF32Ptr, part: ImgF32Ptr, pi: ImgI32Ptr, dims_
     var mhi = img_nan()
     var j = k * IMG_TPB + t
     while j < per:
-        var v = src[img_group_flat(g, j, mask, pi, at)]
+        var v = src[unsafe_offset=img_group_flat(g, j, mask, pi, at)]
         mlo = img_min_step(mlo, v)
         mhi = img_max_step(mhi, v)
         j += nb * IMG_TPB
-    lo[t] = mlo
-    hi[t] = mhi
+    lo[unsafe_offset=t] = mlo
+    hi[unsafe_offset=t] = mhi
     barrier()
     var w = IMG_TPB // 2
     while w >= 1:
         if t < w:
-            lo[t] = img_min_step(lo[t], lo[t + w])
-            hi[t] = img_max_step(hi[t], hi[t + w])
+            lo[unsafe_offset=t] = img_min_step(lo[unsafe_offset=t], lo[unsafe_offset=t + w])
+            hi[unsafe_offset=t] = img_max_step(hi[unsafe_offset=t], hi[unsafe_offset=t + w])
         barrier()
         w = w // 2
     if t == 0:
-        part[2 * (g * nb + k)] = lo[0]
-        part[2 * (g * nb + k) + 1] = hi[0]
+        part[unsafe_offset=2 * (g * nb + k)] = lo[unsafe_offset=0]
+        part[unsafe_offset=2 * (g * nb + k) + 1] = hi[unsafe_offset=0]
 
 
 def img_minmax_fold_kernel(part: ImgF32Ptr, b: ImgF32Ptr, at_in: Int32, nb_in: Int32, groups_in: Int32):
@@ -216,10 +216,10 @@ def img_minmax_fold_kernel(part: ImgF32Ptr, b: ImgF32Ptr, at_in: Int32, nb_in: I
     var lo = img_nan()
     var hi = img_nan()
     for k in range(nb):  # small-loop(the group's partial blocks)
-        lo = img_min_step(lo, part[2 * (g * nb + k)])
-        hi = img_max_step(hi, part[2 * (g * nb + k) + 1])
-    b[Int(at_in) + 2 * g] = lo
-    b[Int(at_in) + 2 * g + 1] = hi
+        lo = img_min_step(lo, part[unsafe_offset=2 * (g * nb + k)])
+        hi = img_max_step(hi, part[unsafe_offset=2 * (g * nb + k) + 1])
+    b[unsafe_offset=Int(at_in) + 2 * g] = lo
+    b[unsafe_offset=Int(at_in) + 2 * g + 1] = hi
 
 
 def img_clip_finalize_kernel(b: ImgF32Ptr, cval: Float32, preserve_in: Int32, groups_in: Int32):
@@ -231,10 +231,10 @@ def img_clip_finalize_kernel(b: ImgF32Ptr, cval: Float32, preserve_in: Int32, gr
         return
     var lo = Float32(0)
     var hi = Float32(0)
-    img_clip_bounds(b[2 * g], b[2 * g + 1], b[2 * ng + 2 * g], b[2 * ng + 2 * g + 1], cval, Int(preserve_in) != 0,
+    img_clip_bounds(b[unsafe_offset=2 * g], b[unsafe_offset=2 * g + 1], b[unsafe_offset=2 * ng + 2 * g], b[unsafe_offset=2 * ng + 2 * g + 1], cval, Int(preserve_in) != 0,
                     lo, hi)
-    b[4 * ng + 2 * g] = lo
-    b[4 * ng + 2 * g + 1] = hi
+    b[unsafe_offset=4 * ng + 2 * g] = lo
+    b[unsafe_offset=4 * ng + 2 * g + 1] = hi
 
 
 def img_clip_kernel(buf: ImgF32Ptr, b: ImgF32Ptr, pi: ImgI32Ptr, mask_in: Int32, groups_in: Int32, n_in: Int32):
@@ -243,7 +243,7 @@ def img_clip_kernel(buf: ImgF32Ptr, b: ImgF32Ptr, pi: ImgI32Ptr, mask_in: Int32,
         return
     var g = img_group_of(t, Int(mask_in), pi, IW_OUT)
     var at = 4 * Int(groups_in) + 2 * g
-    buf[t] = img_clip_value(buf[t], b[at], b[at + 1])
+    buf[unsafe_offset=t] = img_clip_value(buf[unsafe_offset=t], b[unsafe_offset=at], b[unsafe_offset=at + 1])
 
 
 #: The most blocks one group's min / max spreads over (each block IMG_TPB threads, a fixed tree).
@@ -292,7 +292,7 @@ def img_move_kernel(src: ImgF32Ptr, moves: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32
     var t = _gid()
     if t >= Int(n_out_in):
         return
-    dst[t] = img_gather_point[True](src, moves, pi, pf, t, Int(n_out_in))
+    dst[unsafe_offset=t] = img_gather_point[True](src, moves, pi, pf, t, Int(n_out_in))
 
 
 @always_inline
@@ -487,7 +487,7 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64], there: Int =
         for ax in range(rank):  # driver-loop: over the filtered axes (at most IMG_MAX_RANK)
             if rad[ax] < 0:
                 continue
-            var wp = wb.unsafe_ptr() + at[ax]
+            var wp = wb.unsafe_ptr().unsafe_offset(at[ax])
             if in_tmp:
                 ctx.enqueue_function[img_correlate_kernel](
                     tmp.unsafe_ptr(), x.unsafe_ptr(), wp, Int32(rad[ax]), Int32(ax), pib.unsafe_ptr(),

@@ -30,7 +30,7 @@ def ndi_label_start(v: Float32, t: Int) -> Int32:
 @always_inline
 def ndi_label_point(src: ImgI32Ptr, g: ImgI32Ptr, rank: Int, m: Int, t: Int) -> Int32:
     """Element t's number after a step. `g`: the neighbours (image/ndi_body.mojo THE WINDOW'S WORDS)."""
-    var least = src[t]
+    var least = src[unsafe_offset=t]
     if least == NDI_LABEL_NONE:
         return least
     var c = Array[Int, NDI_MAX_RANK](fill=0)
@@ -40,12 +40,12 @@ def ndi_label_point(src: ImgI32Ptr, g: ImgI32Ptr, rank: Int, m: Int, t: Int) -> 
         var held = True
         if not inside:
             for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-                var j = c[a] + Int(g[row + a])
-                if j < 0 or j >= Int(g[a]):
+                var j = c[a] + Int(g[unsafe_offset=row + a])
+                if j < 0 or j >= Int(g[unsafe_offset=a]):
                     held = False
         if held:
-            least = min(least, src[t + Int(g[row + rank])])
-    return min(least, src[Int(least)])
+            least = min(least, src[unsafe_offset=t + Int(g[unsafe_offset=row + rank])])
+    return min(least, src[unsafe_offset=Int(least)])
 
 
 def ndi_label_words(dims: List[Int], kept: List[Bool]) -> List[Int]:

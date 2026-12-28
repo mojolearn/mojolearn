@@ -65,7 +65,7 @@ HELD and computed with it released; the host image's read in place, released. Th
   fraction over the handle's copies; then MR_FREE. On handle 0 the door runs the one-call MR_ACCURACY /
   MR_ACCURACY_WEIGHTED released, as before (the host body reads in place).
 """
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from core.entry_table import entry_table_publish, entry_table_read, EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
 
@@ -159,9 +159,9 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
     for i in range(want):  # small-loop(request addresses, not data)
         if handle_first and i == 0:
             continue
-        if not a[i] and (not accuracy or i == want - 1):
+        if not a[unsafe_offset=i] and (not accuracy or i == want - 1):
             raise Error("ValueError: metrics r2: null buffer address")
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0]
 
 
 def _metrics_key_check(key: MetricsEntryKey) raises:
@@ -283,7 +283,7 @@ comptime MetricsLoadedPtr = MutPointer[MetricsLoaded, MutUntrackedOrigin]
 
 def metrics_loaded_keep(var loaded: MetricsLoaded) -> Int:
     """MR_LOAD's last step on an image that copies: the copies moved into a handle it allocates; its address."""
-    var slot = alloc[MetricsLoaded](1)
+    var slot = unsafe_alloc[MetricsLoaded](1)
     slot.unsafe_write(loaded^)
     return Int(slot)
 
@@ -301,7 +301,7 @@ def metrics_loaded_free(handle: Int):
         return
     var slot = MetricsLoadedPtr(unsafe_from_address=handle)
     slot.unsafe_deinit_pointee()
-    slot.free()
+    slot.unsafe_free()
 
 
 def metrics_regression_load_run(entry: EntryRef, operation: Int, first: Int, second: Int, n: Int) raises -> Int:

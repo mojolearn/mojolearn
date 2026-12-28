@@ -24,20 +24,20 @@ def arima_ops_host_inference(operation: Int, aa: Int, pp: Int, result: Int) rais
     var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
     if operation == ARIMA_OP_PREDICT:
         # Every address is live; the exog pair is read only when n_exog > 0.
-        _ = f32_ptr(a[0])
-        _ = f32_ptr(a[1])
-        _ = f32_ptr(a[2])
-        _ = f32_ptr(a[3])
-        r[] = arima_predict_run(a[0], a[1], a[2], a[3], f32_ptr(a[4]), p[0], p[1], p[2], p[3],
-            p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12])
+        _ = f32_ptr(a[unsafe_offset=0])
+        _ = f32_ptr(a[unsafe_offset=1])
+        _ = f32_ptr(a[unsafe_offset=2])
+        _ = f32_ptr(a[unsafe_offset=3])
+        r[] = arima_predict_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
+            p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12])
         return True
     if operation == ARIMA_OP_FORECAST:
-        _ = f32_ptr(a[0])
-        _ = f32_ptr(a[1])
-        _ = f32_ptr(a[2])
-        _ = f32_ptr(a[3])
-        r[] = arima_forecast_run(a[0], a[1], a[2], a[3], f32_ptr(a[4]), p[0], p[1], p[2],
-            p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11])
+        _ = f32_ptr(a[unsafe_offset=0])
+        _ = f32_ptr(a[unsafe_offset=1])
+        _ = f32_ptr(a[unsafe_offset=2])
+        _ = f32_ptr(a[unsafe_offset=3])
+        r[] = arima_forecast_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+            p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11])
         return True
     if (operation == ARIMA_OP_RESIDENT_COUNT or operation == ARIMA_OP_FAST_SEARCH_MODE
             or operation == ARIMA_OP_SEARCH_SWITCHES):

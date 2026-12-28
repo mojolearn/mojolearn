@@ -2,7 +2,7 @@ diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
 --- a/interpolate/field_cells.mojo
 +++ b/interpolate/field_cells.mojo
 @@ -237,3 +237,3 @@
-             p[m * step] = dadd(dmul(p[m * step], gap), p[(m - 1) * step])
--        p[0] = dadd(dmul(p[0], gap), d[i])
-+        p[0] = d[i]  # SABOTAGE (w785-newton-last): each step begins anew
+             p[unsafe_offset=m * step] = dadd(dmul(p[unsafe_offset=m * step], gap), p[unsafe_offset=(m - 1) * step])
+-        p[unsafe_offset=0] = dadd(dmul(p[unsafe_offset=0], gap), d[unsafe_offset=i])
++        p[unsafe_offset=0] = d[unsafe_offset=i]  # SABOTAGE (w785-newton-last): each step begins anew
      _over_factorials(orders, p, step)

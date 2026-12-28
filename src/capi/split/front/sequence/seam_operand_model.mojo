@@ -47,11 +47,11 @@ def _operand_format_entry(word: Int) raises -> NativeDescriptorCall:
     if word < 1 or word > OPERAND_FORMAT_LAST:
         raise Error("RuntimeError: mojolearn core: no model entry for operand format word " + String(word))
     var slot = _ENTRIES.get_or_create_ptr()
-    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTION * _WORDS + word)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if address == 0:
-        var addresses: List[Int] = [Int(UnsafePointer(to=address))]
+        var addresses: List[Int] = [Int(Pointer(to=address))]
         # which unit holds the word's table: the formats' one table says (once a section a format)
         if operand_format_unit(word) == OPERAND_UNIT_DOUBLES:
             var ints: List[Int] = [word]
@@ -64,7 +64,7 @@ def _operand_format_entry(word: Int) raises -> NativeDescriptorCall:
                 + String(word))
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(address))
     var held = address
-    var entry = UnsafePointer(to=held).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=held).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = held
     return entry
 

@@ -69,18 +69,18 @@ def holtwinters_fit_host_into(
             " unexpected length; nothing written"
         )
     for i in range(components_len):
-        cp[i] = fitted.level[i]
-        cp[components_len + i] = fitted.trend[i]
-        cp[2 * components_len + i] = fitted.season[i]
+        cp[unsafe_offset=i] = fitted.level[i]
+        cp[unsafe_offset=components_len + i] = fitted.trend[i]
+        cp[unsafe_offset=2 * components_len + i] = fitted.season[i]
     for i in range(len(fitted.head)):  # the in-sample head after the three blocks (holtwinters_params `hw_packed_len`)
-        cp[3 * components_len + i] = fitted.head[i]
+        cp[unsafe_offset=3 * components_len + i] = fitted.head[i]
     for b in range(batch_size):
-        sp[b] = fitted.sse[b]
-        sp[batch_size + b] = fitted.alpha[b]
-        sp[2 * batch_size + b] = fitted.beta[b]
-        sp[3 * batch_size + b] = fitted.gamma[b]
-        fp[b] = Int32(fitted.niter[b])
-        fp[batch_size + b] = Int32(fitted.criterion[b])
+        sp[unsafe_offset=b] = fitted.sse[b]
+        sp[unsafe_offset=batch_size + b] = fitted.alpha[b]
+        sp[unsafe_offset=2 * batch_size + b] = fitted.beta[b]
+        sp[unsafe_offset=3 * batch_size + b] = fitted.gamma[b]
+        fp[unsafe_offset=b] = Int32(fitted.niter[b])
+        fp[unsafe_offset=batch_size + b] = Int32(fitted.criterion[b])
     comptime if HW_ORACLE_HOST_SABOTAGE:
         # THE FITTED-STATE ARM (lane/inference-holtwinters, 2026-09-15):
         # the split SSE multiply-add leaves the fitted bytes unchanged on
@@ -92,6 +92,6 @@ def holtwinters_fit_host_into(
         # forecast binding's own output flip, restored the forecast's
         # bytes on two fixtures (the third x86 pod, DIVERGENT=16).
         for i in range(4 * batch_size):
-            if isfinite(sp[i]):
-                sp[i] = bitcast[DType.float32](bitcast[DType.uint32](sp[i]) ^ UInt32(1))
+            if isfinite(sp[unsafe_offset=i]):
+                sp[unsafe_offset=i] = bitcast[DType.float32](bitcast[DType.uint32](sp[unsafe_offset=i]) ^ UInt32(1))
     return components_len

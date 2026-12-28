@@ -36,20 +36,20 @@ def drawn_rows_kernel(
     `drawn[y]` once. The words are the plane of `weights` that starts at `plane_start`: by position, or by row through
     `row_index` where the plane stays put and only the index is permuted."""
     var leaf = Int(block_idx.y)
-    var first = Int(p_off[leaf])
-    var size = Int(p_sz[leaf])
+    var first = Int(p_off[unsafe_offset=leaf])
+    var size = Int(p_sz[unsafe_offset=leaf])
     var stride = Int(grid_dim.x) * DRAWN_ROWS_BLOCK
     var i = Int(block_idx.x) * DRAWN_ROWS_BLOCK + Int(thread_idx.x)
     var mine = UInt32(0)
     while i < size:
         var at = first + i
         if through_index != Int32(0):
-            at = Int(row_index[at])
-        if weights[Int(plane_start) + at] != Float32(0.0):
+            at = Int(row_index[unsafe_offset=at])
+        if weights[unsafe_offset=Int(plane_start) + at] != Float32(0.0):
             mine += UInt32(1)
         i += stride
     if mine != UInt32(0):
-        _ = Atomic.fetch_add(drawn + leaf, mine)
+        _ = Atomic.fetch_add(drawn.unsafe_offset(leaf), mine)
 
 
 struct TDrawnRows(Movable):

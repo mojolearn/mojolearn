@@ -175,8 +175,8 @@ def _word_of(address: Int, dtype: Int) -> D64:
     """The one word of a rank-0 operand, as binary64."""
     var halves = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)
     if dtype == FN_F32:
-        return f32_to_f64_bits(UInt64(halves[0]))
-    return UInt64(halves[0]) | (UInt64(halves[1]) << 32)
+        return f32_to_f64_bits(UInt64(halves[unsafe_offset=0]))
+    return UInt64(halves[unsafe_offset=0]) | (UInt64(halves[unsafe_offset=1]) << 32)
 
 
 def _complex_word_of(x: FnArray) -> SIMD[DType.uint64, 2]:
@@ -370,7 +370,7 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
     elif op >= SX_Y0_ZEROS and op <= SX_Y1P_ZEROS:
         call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: Arguments must be scalar positive integer.")
         one = dw(Float64(op - SX_Y0_ZEROS))
-        if q[_I_FLAG] != 0:  # complex=True: the zeros off the real axis
+        if q[unsafe_offset=_I_FLAG] != 0:  # complex=True: the zeros off the real axis
             call.kernel = SX_Y_ZEROS_Z
         call.dtype = FN_C128
     elif op == SX_PBDN_SEQ:
@@ -418,7 +418,7 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
     var orderless = op == SX_LEGENDRE_P or op == SX_LEGENDRE_P_ALL
     var every = (op == SX_LEGENDRE_P_ALL or op == SX_ASSOC_LEGENDRE_P_ALL or op == SX_SPH_LEGENDRE_P_ALL
                  or op == SX_SPH_HARM_Y_ALL)
-    var order = q[_I_FLAG]
+    var order = q[unsafe_offset=_I_FLAG]
     if order < 0:
         raise Error("ValueError: diff_n must be a non-negative integer, received: " + String(order) + ".")
     if order > 2:
@@ -502,7 +502,7 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
     call.plan[TP_C0] = UInt64(max(count, 1))
     call.plan[TP_C1] = UInt64(degrees)
     call.plan[TP_FLAG] = UInt64(orders)
-    call.plan[TP_SEED] = UInt64(2 * order + (1 if q[_I_EXACT] != 0 else 0))
+    call.plan[TP_SEED] = UInt64(2 * order + (1 if q[unsafe_offset=_I_EXACT] != 0 else 0))
     call.units = orders * count
     call.widths[0] = 1
     if harmonic and order > 0:  # the gradient, and the Hessian past the gradient's two places
@@ -567,10 +567,10 @@ def _admit_second(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Cal
 def _flag_word(op: Int, q: FnIntPtr, mut plan: List[UInt64]) raises:
     """Slot 2 of a function whose flag word is a number: the order of jvp .. h2vp's derivative, spherical_*'s derivative; of
     ellip_harm the plan's TP_SEED, the signs of its two roots (bit k: root k negative)."""
-    var flag = q[_I_FLAG]
+    var flag = q[unsafe_offset=_I_FLAG]
     if op == SX_ELLIP_HARM:
         for k in range(2):  # small-loop(signm and signn)
-            var sign = q[_I_FLAG + k]
+            var sign = q[unsafe_offset=_I_FLAG + k]
             if sign != 1 and sign != -1:
                 var name = String("signm") if k == 0 else String("signn")
                 raise Error("ValueError: " + _name(op) + ": " + name + " must be 1 or -1, got " + String(sign))
@@ -603,10 +603,10 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     _constant(call.plan, 1, row.word1)
     _constant(call.plan, 3, sx_word3(op))
     var flagged = row.kernel == SX_COMB or row.kernel == SX_FACTORIALK
-    _constant(call.plan, 2, D64_ONE if flagged and q[_I_FLAG] != 0 else row.word2)
-    var exact = (flagged or row.kernel == SX_PERM or row.kernel == SX_STIRLING2) and q[_I_EXACT] != 0
+    _constant(call.plan, 2, D64_ONE if flagged and q[unsafe_offset=_I_FLAG] != 0 else row.word2)
+    var exact = (flagged or row.kernel == SX_PERM or row.kernel == SX_STIRLING2) and q[unsafe_offset=_I_EXACT] != 0
     if exact:
-        if row.kernel == SX_FACTORIALK and q[_I_FLAG] != 0:
+        if row.kernel == SX_FACTORIALK and q[unsafe_offset=_I_FLAG] != 0:
             raise Error("ValueError: Incompatible options: `exact=True` and `extend='complex'`")
         call.kernel = sx_exact_kernel(row.kernel)
     _constant(call.plan, 4, sx_word4(op))
@@ -652,7 +652,7 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         call.addresses[row.first + k] = x.address
         shapes.append(x.dims.copy())
         dtypes.append(dtype)
-    if call.kernel == SX_FACTORIALK_Z and q[_I_FLAG] == 0:
+    if call.kernel == SX_FACTORIALK_Z and q[unsafe_offset=_I_FLAG] == 0:
         raise Error("ValueError: In order to use non-integer arguments, you must opt into this by passing"
                     " `extend='complex'`. Note that this changes the result for all negative arguments (which by default"
                     " return 0).")
@@ -711,7 +711,7 @@ def _check_step(a: FnIntPtr, q: FnIntPtr) raises -> Bool:
             raise Error("ValueError: Parameter k cannot be zero!")
         return True
     var step = dv(_word_of(k.address, k.dtype))
-    if q[_I_FLAG] == 0:
+    if q[unsafe_offset=_I_FLAG] == 0:
         if not (step >= 1.0) or not (step < 9.0e15) or step != Float64(Int(step)):
             raise Error("ValueError: For `extend='zero'`, k must be a positive integer, received: " + _number_text(step))
         return False
@@ -765,7 +765,7 @@ def _host_run[OP: Int](call: _Call, dst0: Int, dst1: Int) raises:
 
     def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm d0, imm d1, imm n}:
         for i in range(c * _HOST_CHUNK, min((c + 1) * _HOST_CHUNK, n)):  # one chunk's elements, each independent
-            sx_element[OP](plan, i, o0, o1, o2, d0, d1 + c * flag_step)
+            sx_element[OP](plan, i, o0, o1, o2, d0, d1.unsafe_offset(c * flag_step))
 
     host_parallelize(one, chunks, n * _WORK_PER_ELEMENT)
     _ = len(call.plan)  # read through its address by the tasks: named again past the split
@@ -788,7 +788,7 @@ def k_special_elem[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, ds
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < Int(n):
-        sx_element[OP](plan, i, o0, o1, o2, dst, dst + Int(second))
+        sx_element[OP](plan, i, o0, o1, o2, dst, dst.unsafe_offset(Int(second)))
         i += stride
 
 
@@ -811,12 +811,12 @@ def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, 
     var dst = ctx.enqueue_create_buffer[DType.uint8](words * 8 * sx_results(OP) + flag_bytes)
     comptime if sx_has_flags(OP):
         var zeros = dst.create_sub_buffer[DType.uint8](words * 8, flag_bytes)
-        ctx.enqueue_copy(dst_buf=zeros, src_ptr=raised.unsafe_ptr().bitcast[UInt8]())
+        ctx.enqueue_copy(dst_buf=zeros, src_ptr=raised.unsafe_ptr().unsafe_bitcast[UInt8]())
         _ = zeros^
     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
     ctx.enqueue_function[k_special_elem[OP]](
-        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(words), Int64(n),
+        plan.unsafe_ptr().unsafe_bitcast[UInt64](), b0.unsafe_ptr().unsafe_bitcast[UInt64](), b1.unsafe_ptr().unsafe_bitcast[UInt64](),
+        b2.unsafe_ptr().unsafe_bitcast[UInt64](), dst.unsafe_ptr().unsafe_bitcast[UInt64](), Int64(words), Int64(n),
         grid_dim=blocks, block_dim=_TPB,
     )
     var view0 = dst.create_sub_buffer[DType.uint8](0, out_bytes)
@@ -1110,7 +1110,7 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         call.units = call.count
         for k in range(sx_results(call.kernel)):  # driver-loop: over the function's results, at most four
             call.widths[k] = 1
-    if a[_A_OUT] != 0:
+    if a[unsafe_offset=_A_OUT] != 0:
         var given = fn_array(a, q, _A_OUT, _I_OUT, _I_OUT + 9)
         if given.dtype & ~DEVICE_ARRAY_BIT != call.dtype:
             raise Error("TypeError: " + _name(op) + ": out has dtype code " + String(given.dtype & ~DEVICE_ARRAY_BIT)
@@ -1119,7 +1119,7 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(given.dims)
                         + " doesn't match the broadcast shape " + _np_shape(call.shape))
         if call.count > 0:
-            _run[DEVICE](call, a[_A_OUT], [0, 0, 0], given.dtype)
+            _run[DEVICE](call, a[unsafe_offset=_A_OUT], [0, 0, 0], given.dtype)
         return 0
     var names = _fields(op, call.kernel)
     comptime if DEVICE:
@@ -1138,8 +1138,8 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if call.widths[3] > 0:
             more.append(2)
             rest[2] = r.alloc(2, more)
-    if sx_is_rule(call.kernel) and q[_I_FLAG] != 0:
-        TailsP(unsafe_from_address=r.alloc(2, List[Int]()))[0] = dcanon(call.mass)
+    if sx_is_rule(call.kernel) and q[unsafe_offset=_I_FLAG] != 0:
+        TailsP(unsafe_from_address=r.alloc(2, List[Int]()))[unsafe_offset=0] = dcanon(call.mass)
     if call.count > 0:
         _run[DEVICE](call, first, rest, 0)
     return r.mint()
@@ -1147,16 +1147,16 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
 def _listed(a: FnIntPtr) raises -> List[FnArray]:
     """The arrays of the list whose table is lent in `out`'s address slot."""
-    var table = fn_ints(a[_A_OUT])
+    var table = fn_ints(a[unsafe_offset=_A_OUT])
     var found = List[FnArray]()
-    for i in range(table[0]):  # driver-loop: over the caller's arrays, one a result
+    for i in range(table[unsafe_offset=0]):  # driver-loop: over the caller's arrays, one a result
         var at = 1 + i * _LIST_WORDS
         var dims = List[Int]()
-        if table[at + 3] != 0:
-            var block = fn_ints(table[at + 3])
-            for d in range(block[0]):  # small-loop(the array's axes: at most 8)
-                dims.append(block[1 + d])
-        found.append(FnArray(table[at], table[at + 2], dims^))
+        if table[unsafe_offset=at + 3] != 0:
+            var block = fn_ints(table[unsafe_offset=at + 3])
+            for d in range(block[unsafe_offset=0]):  # small-loop(the array's axes: at most 8)
+                dims.append(block[unsafe_offset=1 + d])
+        found.append(FnArray(table[unsafe_offset=at], table[unsafe_offset=at + 2], dims^))
     return found^
 
 
@@ -1245,14 +1245,14 @@ def _landed[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr, several: Bool) rais
     var addresses = List[Int](capacity=SPECIAL_ELEM_ADDRESSES)
     var ints = List[Int](capacity=SPECIAL_ELEM_INTS)
     for k in range(SPECIAL_ELEM_ADDRESSES):  # small-loop(the request's addresses)
-        addresses.append(0 if k == _A_OUT or k == _A_WHERE else a[k])
+        addresses.append(0 if k == _A_OUT or k == _A_WHERE else a[unsafe_offset=k])
     for k in range(SPECIAL_ELEM_INTS):  # small-loop(the request's ints)
-        ints.append(q[k])
+        ints.append(q[unsafe_offset=k])
     var mask = fn_array(a, q, _A_WHERE, _I_WHERE, _I_WHERE + 9)
     var outs = List[FnArray]()
     if several:
         outs = _listed(a)
-    elif a[_A_OUT] != 0:
+    elif a[unsafe_offset=_A_OUT] != 0:
         outs.append(fn_array(a, q, _A_OUT, _I_OUT, _I_OUT + 9))
     var handle = _call_entry[DEVICE](op, fn_ints(Int(addresses.unsafe_ptr())), fn_ints(Int(ints.unsafe_ptr())))
     _ = len(addresses)  # read through their addresses by the call
@@ -1270,9 +1270,9 @@ def _entry_body[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int
             raise Error("RuntimeError: mojolearn.special: unknown operation " + String(operation))
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
-        var several = a[_A_OUT] != 0 and sx_results(sx_row(operation).kernel) > 1
+        var several = a[unsafe_offset=_A_OUT] != 0 and sx_results(sx_row(operation).kernel) > 1
         var handle: Int
-        if several or a[_A_WHERE] != 0:
+        if several or a[unsafe_offset=_A_WHERE] != 0:
             handle = _landed[DEVICE](operation, a, q, several)
         else:
             handle = _call_entry[DEVICE](operation, a, q)

@@ -25,21 +25,21 @@ def nn_reduce_leaves_kernel[LEAF: Int, SQUARE: Bool](dst: _FP, x: _FP, n_in: Int
     var leaf = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var n = Int(n_in)
     if leaf < (n + LEAF - 1) // LEAF:
-        dst[leaf] = nn_reduce_leaf[LEAF, SQUARE](x, n, leaf)
+        dst[unsafe_offset=leaf] = nn_reduce_leaf[LEAF, SQUARE](x, n, leaf)
 
 
 def nn_reduce_level_kernel(dst: _FP, src: _FP, width_in: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var width = Int(width_in)
     if 2 * i < width:
-        var v = src[2 * i]
+        var v = src[unsafe_offset=2 * i]
         if 2 * i + 1 < width:
-            v = nn_reduce_pair(v, src[2 * i + 1])
-        dst[i] = v
+            v = nn_reduce_pair(v, src[unsafe_offset=2 * i + 1])
+        dst[unsafe_offset=i] = v
 
 
 def nn_reduce_result_kernel(dst: _FP, src: _FP, empty: Int32):
-    dst[0] = Float32(0.0) if empty != 0 else src[0]
+    dst[unsafe_offset=0] = Float32(0.0) if empty != 0 else src[unsafe_offset=0]
 
 
 def nn_reduce_scratch_floats[LEAF: Int](n: Int) -> Int:
@@ -57,7 +57,7 @@ def nn_reduce_pointer_into[LEAF: Int, SQUARE: Bool](
     """
     var capacity = nn_reduce_scratch_floats[LEAF](n)
     var left = scratch
-    var right = scratch + capacity
+    var right = scratch.unsafe_offset(capacity)
     var width = (n + LEAF - 1) // LEAF
     if width > 0:
         ctx.enqueue_function[nn_reduce_leaves_kernel[LEAF, SQUARE]](left, x, Int32(n), grid_dim=((width + 127) // 128, 1, 1), block_dim=(128, 1, 1))

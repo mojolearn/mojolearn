@@ -12,6 +12,7 @@ session address first, so every trainer operation keeps its descriptors,
 words and bits. Releasing the last lease runs `ByteLMSession.__deinit__`
 (the device teardown the Python session object's destruction ran).
 """
+from std.memory.alloc import unsafe_alloc
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 from core.native_descriptor_abi import NativeDescriptorError
@@ -35,7 +36,7 @@ struct ByteLmDeviceSessionCell(Movable):
 
     def __init__(out self):
         # Lazy: creation performs no GPU operation (`byte_lm_session_create`).
-        var owner = alloc[ByteLMSession](1)
+        var owner = unsafe_alloc[ByteLMSession](1)
         owner.unsafe_write(ByteLMSession())
         self.address = Int(owner)
 
@@ -43,7 +44,7 @@ struct ByteLmDeviceSessionCell(Movable):
         if self.address != 0:
             var owner = MutPointer[ByteLMSession, MutUntrackedOrigin](unsafe_from_address=self.address)
             owner.unsafe_deinit_pointee()
-            owner.free()
+            owner.unsafe_free()
 
 
 # One registry per image (tier and vendor), so a handle never reaches a

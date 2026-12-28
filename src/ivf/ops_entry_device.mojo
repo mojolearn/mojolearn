@@ -49,55 +49,55 @@ def ivf_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin],
                        p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
     if operation == IVF_OP_INDEX_SEARCH:
         # The export's body (ivf_flat_index_search_binding).
-        var handle = p[0]
-        ivf_resident_check(handle, p[1], p[2], p[3], p[4], p[8] != 0)
-        ivf_search_extent_words(p[5], p[6], p[7])
-        var keep = ivf_filter_words(a[4], ivf_resident_n_rows(handle))
-        ivf_device_resident_search_run(handle, a[0], p[2], p[5], p[6], p[7], keep, a[1], a[2], a[3])
+        var handle = p[unsafe_offset=0]
+        ivf_resident_check(handle, p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=8] != 0)
+        ivf_search_extent_words(p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7])
+        var keep = ivf_filter_words(a[unsafe_offset=4], ivf_resident_n_rows(handle))
+        ivf_device_resident_search_run(handle, a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], keep, a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3])
         return 0
     if operation == IVF_OP_SEARCH:
         # The export's body (_ivf_search_arrays): the sample filter is the
         # whole-index search's only (the 10th address was refused by count
         # under partial storage).
-        var partial = p[7] != 0
-        if partial and a[9] != 0:
+        var partial = p[unsafe_offset=7] != 0
+        if partial and a[unsafe_offset=9] != 0:
             raise Error("ivf_flat_search: a sample filter is not taken under partial storage")
-        var arrays = ivf_admit_index_arrays_run(a[0], a[1], a[2], a[3], a[4], p[2], p[1], p[0], p[3], partial,
+        var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3], partial,
                                                 String("ivf_flat_search"))
-        var keep = ivf_filter_words(a[9], arrays.n_rows)
-        ivf_search_extent_words(p[4], p[5], p[6])
-        ivf_device_search_run(arrays^, keep, a[5], p[4], p[5], p[6], partial, a[6], a[7], a[8])
+        var keep = ivf_filter_words(a[unsafe_offset=9], arrays.n_rows)
+        ivf_search_extent_words(p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6])
+        ivf_device_search_run(arrays^, keep, a[unsafe_offset=5], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], partial, a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8])
         return 0
     if operation == IVF_OP_INDEX_PREPARE:
         # The export's body (ivf_flat_index_prepare_binding).
-        var partial = p[4] != 0
+        var partial = p[unsafe_offset=4] != 0
         var bst = AnnStages("ivf_flat_prepare")
-        var arrays = ivf_admit_index_arrays_run(a[0], a[1], a[2], a[3], a[4], p[2], p[1], p[0], p[3], partial,
+        var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3], partial,
                                                 String("ivf_flat_search"))
         bst.host("read_admit")
         return ivf_device_prepare_run(arrays^, partial, bst)
     if operation == IVF_OP_INDEX_RELEASE:
-        ivf_resident_release(p[0])
+        ivf_resident_release(p[unsafe_offset=0])
         return 0
     if operation == IVF_OP_INDEX_EXPORT:
-        ivf_flat_index_export_device_run(p[0], a[0], p[1])
+        ivf_flat_index_export_device_run(p[unsafe_offset=0], a[unsafe_offset=0], p[unsafe_offset=1])
         return 0
     if operation == IVF_OP_BUILD_RESIDENT:
         # The export's body (ivf_flat_build_resident_binding).
-        ivf_index_extent_words(p[0], p[1], p[2])
-        return ivf_flat_build_resident_run(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4],
-                                           UInt64(p[5]))
+        ivf_index_extent_words(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
+        return ivf_flat_build_resident_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
+                                           UInt64(p[unsafe_offset=5]))
     if operation == IVF_OP_BUILD:
         # The export's body (ivf_flat_build_binding).
-        ivf_index_extent_words(p[0], p[1], p[2])
-        ivf_flat_build_run(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3], p[4], UInt64(p[5]))
+        ivf_index_extent_words(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
+        ivf_flat_build_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], UInt64(p[unsafe_offset=5]))
         return 0
     # IVF_OP_EXTEND (ivf_ops_check_spans refused any other id): the export's
     # body (ivf_flat_extend_binding).
-    var arrays = ivf_admit_index_arrays_run(a[0], a[1], a[2], a[3], a[4], p[2], p[1], p[0], p[3], False,
+    var arrays = ivf_admit_index_arrays_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=3], False,
                                             String("ivf_flat_extend"))
-    var n_new = ivf_extend_count_word(p[4], arrays.n_rows, arrays.dim)
-    ivf_device_extend_run(arrays^, a[5], n_new, a[6], a[7], a[8], a[9])
+    var n_new = ivf_extend_count_word(p[unsafe_offset=4], arrays.n_rows, arrays.dim)
+    ivf_device_extend_run(arrays^, a[unsafe_offset=5], n_new, a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])
     return 0
 
 

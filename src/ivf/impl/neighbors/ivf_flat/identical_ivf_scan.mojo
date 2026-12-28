@@ -113,34 +113,34 @@ def identical_ivf_scan_grouped_kernel[KM: Int](
     var lane = Int(lane_id())
     var tid = Int(thread_idx.x)
     var b = Int(block_idx.x)
-    var l = Int(blk_list[b])
-    var j = Int(blk_start[b]) + warp
-    var active = j < Int(grp_off[l + 1])
+    var l = Int(blk_list[unsafe_offset=b])
+    var j = Int(blk_start[unsafe_offset=b]) + warp
+    var active = j < Int(grp_off[unsafe_offset=l + 1])
     var dim = Int(dim_in)
     var n_probes = Int(n_probes_in)
     var k = Int(k_in)
     var q = 0
     var p = 0
     if active:
-        q = Int(grp_q[j])
-        p = Int(grp_p[j])
+        q = Int(grp_q[unsafe_offset=j])
+        p = Int(grp_p[unsafe_offset=j])
     var s_q = stack_allocation[GQPB * IIVF_MAX_DIM, Float32, address_space=AddressSpace.SHARED]()
     var tile = stack_allocation[WARP_SIZE * IIVF_CHP, Float32, address_space=AddressSpace.SHARED]()
-    var qv = s_q + warp * IIVF_MAX_DIM
+    var qv = s_q.unsafe_offset(warp * IIVF_MAX_DIM)
     # lane/no-dim-idn: the query is staged in shared memory when it fits
     # IIVF_MAX_DIM, else read from global memory in the same order.
     var staged_dim = dim if dim <= IIVF_MAX_DIM else 0
     if active:
         var f = lane
         while f < staged_dim:
-            qv[f] = ftz(queries[q * dim + f])
+            qv[unsafe_offset=f] = ftz(queries[unsafe_offset=q * dim + f])
             f += WARP_SIZE
     barrier()
     var qn = Float32(0.0)
     if active:
-        qn = ftz(q_norm[q])
-    var s = Int(list_offsets[l])
-    var e = Int(list_offsets[l + 1])
+        qn = ftz(q_norm[unsafe_offset=q])
+    var s = Int(list_offsets[unsafe_offset=l])
+    var e = Int(list_offsets[unsafe_offset=l + 1])
     var tk = Array[UInt32, KM](fill=UInt32.MAX)
     var td = Array[Float32, KM](fill=Float32(0))
     var ti = Array[UInt32, KM](fill=UInt32.MAX)
@@ -149,7 +149,7 @@ def identical_ivf_scan_grouped_kernel[KM: Int](
     while base < e:
         var pos = base + lane
         var mine = active and pos < e
-        if mine and keep_len != 0 and keep[Int(list_indices[pos])] == 0:
+        if mine and keep_len != 0 and keep[unsafe_offset=Int(list_indices[unsafe_offset=pos])] == 0:
             mine = False
         var acc = Float32(0.0)
         for c in range(n_chunks):
@@ -161,20 +161,20 @@ def identical_ivf_scan_grouped_kernel[KM: Int](
                 var f = idx - r * IIVF_CH
                 var rp = base + r
                 if f < cnt and rp < e:
-                    tile[r * IIVF_CHP + f] = list_data[rp * dim + c0 + f]
+                    tile[unsafe_offset=r * IIVF_CHP + f] = list_data[unsafe_offset=rp * dim + c0 + f]
                 idx += GQPB * WARP_SIZE
             barrier()
             if mine:
-                var trow = tile + lane * IIVF_CHP
+                var trow = tile.unsafe_offset(lane * IIVF_CHP)
                 for f in range(cnt):
-                    acc = direct_distance_step[1](acc,(qv[c0 + f] if staged_dim > 0 else ftz(queries[q * dim + c0 + f])),ftz(trow[f])) if IVF_DIRECT_DISTANCE else ftz(identical_mul_add((qv[c0 + f] if staged_dim > 0 else ftz(queries[q * dim + c0 + f])), ftz(trow[f]), acc))
+                    acc = direct_distance_step[1](acc,(qv[unsafe_offset=c0 + f] if staged_dim > 0 else ftz(queries[unsafe_offset=q * dim + c0 + f])),ftz(trow[unsafe_offset=f])) if IVF_DIRECT_DISTANCE else ftz(identical_mul_add((qv[unsafe_offset=c0 + f] if staged_dim > 0 else ftz(queries[unsafe_offset=q * dim + c0 + f])), ftz(trow[unsafe_offset=f]), acc))
             barrier()
         if mine:
-            var d = acc if IVF_DIRECT_DISTANCE else ftz(identical_mul_add(Float32(-2.0), acc, ftz(qn + ftz(list_norm[pos]))))
+            var d = acc if IVF_DIRECT_DISTANCE else ftz(identical_mul_add(Float32(-2.0), acc, ftz(qn + ftz(list_norm[unsafe_offset=pos]))))
             if d <= Float32(0.0):
                 d = Float32(0.0)
             var key = _key(d)
-            var id = list_indices[pos]
+            var id = list_indices[unsafe_offset=pos]
             if _kless(key, id, tk[KM - 1], ti[KM - 1]):
                 var ck = key
                 var cd = d
@@ -215,8 +215,8 @@ def identical_ivf_scan_grouped_kernel[KM: Int](
             tk[KM - 1] = UInt32.MAX
             ti[KM - 1] = UInt32.MAX
         if lane == 0:
-            part_dist[out + r] = bd
-            part_idx[out + r] = bi
+            part_dist[unsafe_offset=out + r] = bd
+            part_idx[unsafe_offset=out + r] = bi
 
 
 def identical_ivf_merge_kernel[KM: Int](
@@ -242,10 +242,10 @@ def identical_ivf_merge_kernel[KM: Int](
     for p in range(n_probes):
         var base = (q * n_probes + p) * KM
         for r in range(KM):
-            var id = part_idx[base + r]
+            var id = part_idx[unsafe_offset=base + r]
             if id == UInt32.MAX:
                 break
-            var d = part_dist[base + r]
+            var d = part_dist[unsafe_offset=base + r]
             var key = _key(d)
             if _kless(key, id, tk[KM - 1], ti[KM - 1]):
                 var ck = key
@@ -263,5 +263,5 @@ def identical_ivf_merge_kernel[KM: Int](
                         cd = sd
                         ci = si
     for r in range(k):
-        out_dist[q * k + r] = td[r]
-        out_idx[q * k + r] = ti[r]
+        out_dist[unsafe_offset=q * k + r] = td[r]
+        out_idx[unsafe_offset=q * k + r] = ti[r]

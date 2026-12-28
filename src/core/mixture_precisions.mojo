@@ -37,8 +37,8 @@ def mixture_precisions(chol: Int, count: Int, components: Int, features: Int, co
     var out = _F32P(unsafe_from_address=Int(dst.unsafe_ptr()))
     if not square:
         for i in range(count):  # small-loop(k x d or k factor words, one square each, once per read)
-            var v = Float64(src[i])
-            out[i] = Float32(identical_mul64(v, v))
+            var v = Float64(src[unsafe_offset=i])
+            out[unsafe_offset=i] = Float32(identical_mul64(v, v))
         return
 
     def _block(c: Int) {imm src, imm out, imm d}:
@@ -47,8 +47,8 @@ def mixture_precisions(chol: Int, count: Int, components: Int, features: Int, co
             for j in range(d):
                 var s = Float64(0.0)
                 for m in range(d):  # in index order: the one sum of row i of L by row j of L
-                    s = s + identical_mul64(Float64(src[base + i * d + m]), Float64(src[base + j * d + m]))
-                out[base + i * d + j] = Float32(s)
+                    s = s + identical_mul64(Float64(src[unsafe_offset=base + i * d + m]), Float64(src[unsafe_offset=base + j * d + m]))
+                out[unsafe_offset=base + i * d + j] = Float32(s)
 
     if blocks <= 1:
         _block(0)

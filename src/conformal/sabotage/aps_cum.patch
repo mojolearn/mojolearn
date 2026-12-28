@@ -8,6 +8,6 @@ index cee2fd79c3..2b740d0ce7 100644
      var cum = D64_ZERO
 -    for j in range(r):  # small-loop(classes of one row, in rank order)
 +    for j in range(r - 1):  # small-loop(classes of one row, in rank order) # SABOTAGE conformal-aps (lane nf-conformal): the true class leaves its own cumulative score
-         cum = dadd(cum, row[Int(ids[j])])
+         cum = dadd(cum, row[unsafe_offset=Int(ids[unsafe_offset=j])])
      var v = dadd(cum, cw_penalty(r, k_reg, lam))
      if randomized:

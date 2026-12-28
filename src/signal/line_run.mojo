@@ -51,7 +51,7 @@ def _put_like(x: FnArray, words: List[UInt64], shape: List[Int]) raises -> FnRes
         return made^
     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=made.alloc(0, shape))
     for i in range(len(words)):  # small-loop(one answer's words, once per call)
-        dst[i] = Float32(dv(words[i]))
+        dst[unsafe_offset=i] = Float32(dv(words[i]))
     return made^
 
 
@@ -190,19 +190,19 @@ def mirror_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, second: B
     var there = on_device_array(x)
     if x.rank() > 2 or x.rank() == 0:
         raise Error("ValueError: Input must be 1D or 2D")
-    var by = LineFilter(f[1], f[0])
+    var by = LineFilter(f[unsafe_offset=1], f[unsafe_offset=0])
     if second:
-        if not (abs(f[0]) < 1.0) or f[1] - f[1] != 0.0:
+        if not (abs(f[unsafe_offset=0]) < 1.0) or f[unsafe_offset=1] - f[unsafe_offset=1] != 0.0:
             raise Error("ValueError: r must be less than 1.0")
-        var sc = sx_sincos(dw(f[1]))
-        by = LineFilter(f[0], dv(sc[1]), dv(sc[0]))
-    elif not (abs(f[1]) < 1.0):
+        var sc = sx_sincos(dw(f[unsafe_offset=1]))
+        by = LineFilter(f[unsafe_offset=0], dv(sc[1]), dv(sc[0]))
+    elif not (abs(f[unsafe_offset=1]) < 1.0):
         raise Error("ValueError: |z1| must be less than 1.0")
     var cols = x.dims[x.rank() - 1]
     var rows = x.dims[0] if x.rank() == 2 else 1
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
-    var least = _least_power(f[2])
+    var least = _least_power(f[unsafe_offset=2])
     if there:
         var at = 0
         var run = _filtered_there[DEVICE](x, rows, cols, by, 1, least, at)
@@ -222,7 +222,7 @@ def spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, qua
     var rows = x.dims[0] if plane else 1
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
-    var lamb = f[0]
+    var lamb = f[unsafe_offset=0]
     var by = quadratic_filter() if quadratic else cubic_filter()
     if quadratic:
         if plane and lamb > 0.0:
@@ -234,7 +234,7 @@ def spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, qua
     elif not plane and lamb != 0.0:
         raise Error("ValueError: mojolearn.signal.cspline1d: lamb must be 0 (no smoothing) or above 1/144, got "
                     + String(lamb))
-    var least = _least_power(f[1] if plane else 0.0)
+    var least = _least_power(f[unsafe_offset=1] if plane else 0.0)
     if there:
         var at = 0
         var run = _filtered_there[DEVICE](x, rows, cols, by, want, least, at)
@@ -252,7 +252,7 @@ def spline_smoothed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     var cols = x.dims[1]
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
-    var by = smooth_filter(f[0]) if f[0] > 1.0 / 144.0 else cubic_filter()
+    var by = smooth_filter(f[unsafe_offset=0]) if f[unsafe_offset=0] > 1.0 / 144.0 else cubic_filter()
     var taps = window_table([1.0 / 6.0, 4.0 / 6.0, 1.0 / 6.0])
     # the coefficients are those of a line whose end samples stand twice, so the window reads c(-1) = c(0), as sepfir2d's does
     var along: List[Int64] = [Int64(cols), 1, 3, Int64(EDGE_SYMMETRIC)]
@@ -299,7 +299,7 @@ def spline_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, quadratic
     var count = x.count()
     if count == 0:
         return _put_like(c, List[UInt64](), x.dims)
-    var args = StepArgs(0, n, n, n + count, d0=dw(f[1]), d1=dw(f[0]))
+    var args = StepArgs(0, n, n, n + count, d0=dw(f[unsafe_offset=1]), d1=dw(f[unsafe_offset=0]))
     if c_there or x_there:
         var run = DesignRun[DEVICE](n + 2 * count)
         _load(run, 0, c, c_there)
@@ -554,13 +554,13 @@ def whittaker[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     if there or w_there:
         var s = Smoother[DEVICE](x, there, wx, w_there, order, tries)
         var heaviest = s.admitted()
-        if not chosen and _no_penalty(f[0]):
+        if not chosen and _no_penalty(f[unsafe_offset=0]):
             var stay = LentAnswers(True)
             s.run.land(0, n, stay.alloc(made, 0, [n]), FN_F64)
-            put_number(made, 1, f[0])
+            put_number(made, 1, f[unsafe_offset=0])
             stay.give(made)
             return made^
-        _smoothed[DEVICE](s, chosen, f[0], heaviest, True, made)
+        _smoothed[DEVICE](s, chosen, f[unsafe_offset=0], heaviest, True, made)
         return made^
     var y = _wide(samples_of(x))
     var w = _wide(samples_of(wx)) if weighted else List[Float64]()
@@ -573,15 +573,15 @@ def whittaker[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
             if w[i] != 0.0:
                 raise Error(_SIGNAL_WEIGHED)
             y[i] = 0.0
-    if not chosen and _no_penalty(f[0]):
+    if not chosen and _no_penalty(f[unsafe_offset=0]):
         put_vector(made, 0, y)
-        put_number(made, 1, f[0])
+        put_number(made, 1, f[unsafe_offset=0])
         return made^
     var heaviest = 1.0
     for i in range(len(w)):  # small-loop(one compare each)
         heaviest = w[i] if i == 0 or w[i] > heaviest else heaviest
     var s = Smoother[DEVICE](y, w, order, tries)
-    _smoothed[DEVICE](s, chosen, f[0], heaviest, False, made)
+    _smoothed[DEVICE](s, chosen, f[unsafe_offset=0], heaviest, False, made)
     return made^
 
 
@@ -657,20 +657,20 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     if n == 0:
         put_i64(made, 0, List[Int](), [0])
         return made^
-    if not (f[3] >= 0.0 and f[3] <= 100.0):
+    if not (f[unsafe_offset=3] >= 0.0 and f[unsafe_offset=3] <= 100.0):
         raise Error("ValueError: percentile must be in the range [0, 100]")
     var reach = mo_list(a, q, 1)
-    if mo_word(q, 0) == 0 and a[7] == 0:
+    if mo_word(q, 0) == 0 and a[unsafe_offset=7] == 0:
         reach = List[Float64](capacity=rows)
         for k in range(rows):  # small-loop(the widths)
             reach.append(widths[k] / 4.0)
     if len(reach) < rows:
         raise Error("ValueError: Max_distances must have at least as many rows as matr")
-    var gap = f[0] if mo_word(q, 1) != 0 else ceil(widths[0])
-    var shortest = f[1] if mo_word(q, 2) != 0 else ceil(Float64(rows) / 4.0)
+    var gap = f[unsafe_offset=0] if mo_word(q, 1) != 0 else ceil(widths[0])
+    var shortest = f[unsafe_offset=1] if mo_word(q, 2) != 0 else ceil(Float64(rows) / 4.0)
     var window = Int(ceil(Float64(n) / 20.0))
     if mo_word(q, 3) != 0:  # (one past both ends of the signal is the signal)
-        window = Int(max(f[4], 0.0)) if f[4] < Float64(2 * n + 2) else 2 * n + 2
+        window = Int(max(f[unsafe_offset=4], 0.0)) if f[unsafe_offset=4] < Float64(2 * n + 2) else 2 * n + 2
     var at = Ridges(n, rows)
     var words = samples_here(x, there)
     for k in range(rows):  # small-loop(the widths)
@@ -699,7 +699,7 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         run.run[PK_JOIN](n, each, args)
         run.run[PK_GATHER](n, each, args)
         run.run[PK_SETTLE](n, 8 * n, args)
-    run.run[PK_RIDGE](rows * n, 8 * rows * n, StepArgs(n, rows, window, d0=dw(shortest), d1=dw(f[2]), d2=dw(f[3] / 100.0)))
+    run.run[PK_RIDGE](rows * n, 8 * rows * n, StepArgs(n, rows, window, d0=dw(shortest), d1=dw(f[unsafe_offset=2]), d2=dw(f[unsafe_offset=3] / 100.0)))
     run.run[PK_TALLY](n, rows * n, StepArgs(n, rows))
     var kept = run.take(at.found, n)
     var found = List[Int]()

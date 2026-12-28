@@ -151,17 +151,17 @@ def fit_item[models: Int](
         stat.unsafe_store(0, Int64(GEO_FIT_NO_LAG))
         return
     var r = ws
-    var tmp = ws + nl
-    var sj = ws + 2 * nl  # column-major J rows weighted: sj[a nl + i]
-    var sr = ws + 5 * nl
-    var w = ws + 6 * nl
-    var a = ws + 7 * nl
-    var g = a + 9
-    var trial = g + 3
-    var theta = trial + 3
-    var lo = theta + 3
-    var hi = lo + 3
-    var dmax = hi + 3  # the damping scale: the largest diag(J^T J) of every iteration so far
+    var tmp = ws.unsafe_offset(nl)
+    var sj = ws.unsafe_offset(2 * nl)  # column-major J rows weighted: sj[a nl + i]
+    var sr = ws.unsafe_offset(5 * nl)
+    var w = ws.unsafe_offset(6 * nl)
+    var a = ws.unsafe_offset(7 * nl)
+    var g = a.unsafe_offset(9)
+    var trial = g.unsafe_offset(3)
+    var theta = trial.unsafe_offset(3)
+    var lo = theta.unsafe_offset(3)
+    var hi = lo.unsafe_offset(3)
+    var dmax = hi.unsafe_offset(3)  # the damping scale: the largest diag(J^T J) of every iteration so far
     if wmode == GEO_W_GIVEN:
         for i in range(nl):
             w.unsafe_store(i, wgiven.unsafe_load(i))

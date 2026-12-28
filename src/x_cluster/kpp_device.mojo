@@ -53,11 +53,11 @@ def _gather_rows_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, dst: FPtr):
     var t = Int(block_idx.x)
     var dd = Int(d)
     if t < Int(m):
-        var s0 = Int(idx[t]) * dd
+        var s0 = Int(idx[unsafe_offset=t]) * dd
         var d0 = t * dd
         var f = Int(thread_idx.x)
         while f < dd:
-            dst[d0 + f] = src[s0 + f]
+            dst[unsafe_offset=d0 + f] = src[unsafe_offset=s0 + f]
             f += Int(block_dim.x)
 
 
@@ -105,15 +105,15 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: 
             var ra = i0 + r
             var rb = j0 + r
             var ok = k < kc
-            sa[u] = ftz(a[min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
-            sb[u] = ftz(b[min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
+            sa[unsafe_offset=u] = ftz(a[unsafe_offset=min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
+            sb[unsafe_offset=u] = ftz(b[unsafe_offset=min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
         barrier()
         for k in range(kc):
             var av = SIMD[DType.float32, SQT_R]()
             var bv = SIMD[DType.float32, SQT_R]()
             comptime for q in range(SQT_R):
-                av[q] = sa[(ti + q * SQT_TD) * SQT_K + k]
-                bv[q] = sb[(tj + q * SQT_TD) * SQT_K + k]
+                av[q] = sa[unsafe_offset=(ti + q * SQT_TD) * SQT_K + k]
+                bv[q] = sb[unsafe_offset=(tj + q * SQT_TD) * SQT_K + k]
             comptime for qi in range(SQT_R):
                 comptime for qj in range(SQT_R):
                     # distance_cells.mojo's step (lane w530-t3: the one body)
@@ -124,7 +124,7 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: 
             var i = i0 + ti + qi * SQT_TD
             var j = j0 + tj + qj * SQT_TD
             if i < NA and j < NB:
-                dst[i * NB + j] = acc[qi * SQT_R + qj]
+                dst[unsafe_offset=i * NB + j] = acc[qi * SQT_R + qj]
 
 
 def sqdist_enqueue(ctx: DeviceContext, pa: FPtr, na: Int, pb: FPtr, nb: Int, d: Int, po: FPtr) raises:
@@ -198,8 +198,8 @@ def _kpp_draw_search_kernel(mode: Int32, a: FPtr, b: FPtr, th: FPtr, tl: FPtr, n
     var t = _tid()
     if t < Int(nt):
         var at = 2 * (Int(pick) * Int(nt) + t)
-        var v = kpp_draw_cell(us[at], us[at + 1], pot[0], pot[1])
-        ids[t] = Int32(kpp_search_cell(Int(mode), a, b, th, tl, Int(n), v.hi, v.lo))
+        var v = kpp_draw_cell(us[unsafe_offset=at], us[unsafe_offset=at + 1], pot[unsafe_offset=0], pot[unsafe_offset=1])
+        ids[unsafe_offset=t] = Int32(kpp_search_cell(Int(mode), a, b, th, tl, Int(n), v.hi, v.lo))
 
 
 def _kpp_choose_kernel(ph: FPtr, pl: FPtr, nt: Int32, ids: IPtr, pot: FPtr, picks: IPtr, c: Int32, best: IPtr):
@@ -208,17 +208,17 @@ def _kpp_choose_kernel(ph: FPtr, pl: FPtr, nt: Int32, ids: IPtr, pot: FPtr, pick
     if _tid() != 0:
         return
     var b = kpp_best_cell(ph, pl, Int(nt))
-    pot[0] = ph[b]
-    pot[1] = pl[b]
-    picks[Int(c)] = ids[b]
-    best[0] = Int32(b)
+    pot[unsafe_offset=0] = ph[unsafe_offset=b]
+    pot[unsafe_offset=1] = pl[unsafe_offset=b]
+    picks[unsafe_offset=Int(c)] = ids[unsafe_offset=b]
+    best[unsafe_offset=0] = Int32(b)
 
 
 def _kpp_take_kernel(dc: FPtr, closest: FPtr, m: Int32, best: IPtr):
     """Row j: `kpp_take_cell` of the chosen candidate's distances (its index read on the device)."""
     var j = _tid()
     if j < Int(m):
-        kpp_take_cell(dc + Int(best[0]) * Int(m), closest, j)
+        kpp_take_cell(dc.unsafe_offset(Int(best[unsafe_offset=0]) * Int(m)), closest, j)
 
 
 struct KppWork(Copyable, Movable):
@@ -296,7 +296,7 @@ def ff_fold_work_enqueue(ctx: DeviceContext, mode: Int, pa: FPtr, pb: FPtr, pc: 
 def kpp_pot0_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, pot: FPtr,
                      mut work: KppWork) raises:
     """pot[0..1] = the fold of closest (times pw when weighted), enqueued (`kpp_pot0_host`'s words)."""
-    ff_fold_work_enqueue(ctx, FM_PROD if weighted else FM_VAL, pc, pw, pc, m, pot, pot + 1, 0, work)
+    ff_fold_work_enqueue(ctx, FM_PROD if weighted else FM_VAL, pc, pw, pc, m, pot, pot.unsafe_offset(1), 0, work)
 
 
 def kpp_draw_search_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, us: FPtr, pick: Int,
@@ -322,10 +322,10 @@ def kpp_choose_enqueue(ctx: DeviceContext, dc: FPtr, pc: FPtr, pw: FPtr, weighte
     chosen, taken and recorded, all enqueued (`kpp_choose_host`'s words). Nothing allocated, nothing read back."""
     var ph = work.pots.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     for t in range(nt):  # small-loop(nt: the pick's candidates, one fold launch each)
-        ff_fold_work_enqueue(ctx, FM_WMIN if weighted else FM_MIN, dc + t * m, pc, pw, m, ph, ph + nt, t, work)
+        ff_fold_work_enqueue(ctx, FM_WMIN if weighted else FM_MIN, dc.unsafe_offset(t * m), pc, pw, m, ph, ph.unsafe_offset(nt), t, work)
     var best = work.best.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[_kpp_choose_kernel](  # small-launch(1: the argmin over 2 + log(k) potentials)
-        ph, ph + nt, Int32(nt), pids, pot, picks, Int32(c), best, grid_dim=1, block_dim=32,
+        ph, ph.unsafe_offset(nt), Int32(nt), pids, pot, picks, Int32(c), best, grid_dim=1, block_dim=32,
     )
     ctx.enqueue_function[_kpp_take_kernel](dc, pc, Int32(m), best, grid_dim=pgrid(m), block_dim=PTPB)
 
@@ -349,7 +349,7 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
         self.pend = List[List[Float32]]()
         self.pend_i = List[List[Int32]]()
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         try:
             self.ctx.synchronize()  # the buffers and the pending sources die with this value: drain first
         except:

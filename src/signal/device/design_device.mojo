@@ -49,14 +49,14 @@ def design_window_kernel(code: Int32, p0: UInt64, p1: UInt64, count: Int32, cent
                          sym: Int32, dst: DW):
     var i = _tid()
     if i < Int(length):
-        dst[i] = win_value_unit(i, Int(code), p0, p1, Int(count), center_none != 0, Int(length), sym != 0)
+        dst[unsafe_offset=i] = win_value_unit(i, Int(code), p0, p1, Int(count), center_none != 0, Int(length), sym != 0)
 
 
 def design_fir_tap_kernel(numtaps: Int32, edges: DW, ne: Int32, code: Int32, p0: UInt64, p1: UInt64, count: Int32,
                           center_none: Int32, dst: DW, sym: Int32):
     var i = _tid()
     if i < Int(numtaps):
-        dst[i] = fir_tap_unit(i, Int(numtaps), edges, Int(ne), Int(code), p0, p1, Int(count), center_none != 0,
+        dst[unsafe_offset=i] = fir_tap_unit(i, Int(numtaps), edges, Int(ne), Int(code), p0, p1, Int(count), center_none != 0,
                               sym != 0)
 
 
@@ -64,25 +64,25 @@ def design_win_mul_kernel(numtaps: Int32, win: DW, dst: DW):
     """firwin with a 'dpss' window (lane new-signal): tap i times the taper's word i."""
     var i = _tid()
     if i < Int(numtaps):
-        dst[i] = dmul(dst[i], win[i])
+        dst[unsafe_offset=i] = dmul(dst[unsafe_offset=i], win[unsafe_offset=i])
 
 
 def design_fir_gain_kernel(numtaps: Int32, edges: DW, dst: DW, g: DW):
     var i = _tid()
     if i < Int(numtaps):
-        g[i] = fir_gain_unit(i, Int(numtaps), dst, fir_scale_frequency(edges))
+        g[unsafe_offset=i] = fir_gain_unit(i, Int(numtaps), dst, fir_scale_frequency(edges))
 
 
 def design_fir_sum_kernel(numtaps: Int32, g: DW, s: DW):
     """One thread: the ascending sum of the gain terms."""
     if _tid() == 0:
-        s[0] = fir_gain_sum(g, Int(numtaps))
+        s[unsafe_offset=0] = fir_gain_sum(g, Int(numtaps))
 
 
 def design_fir_divide_kernel(numtaps: Int32, s: DW, dst: DW):
     var i = _tid()
     if i < Int(numtaps):
-        dst[i] = ddiv(dst[i], s[0])
+        dst[unsafe_offset=i] = ddiv(dst[unsafe_offset=i], s[unsafe_offset=0])
 
 
 def design_iir_kernel(order: Int32, wn: DW, nwn: Int32, rp: UInt64, rs: UInt64, btype: Int32, analog: Int32,
@@ -90,15 +90,15 @@ def design_iir_kernel(order: Int32, wn: DW, nwn: Int32, rp: UInt64, rs: UInt64, 
     """One thread per design (one design per call)."""
     if _tid() == 0:
         var n = Int(nwn)
-        iir_unit(Int(order), wn[0], wn[1] if n > 1 else wn[0], n, rp, rs, Int(btype), analog != 0, Int(ftype),
+        iir_unit(Int(order), wn[unsafe_offset=0], wn[unsafe_offset=1] if n > 1 else wn[unsafe_offset=0], n, rp, rs, Int(btype), analog != 0, Int(ftype),
                  Int(form), dst, ws)
-        status[0] = Int64(dst[0])
+        status[unsafe_offset=0] = Int64(dst[unsafe_offset=0])
 
 
 def design_lzi_kernel(x: DW, lb: Int32, la: Int32, dst: DW, status: _SP):
     """One thread: lfilter_zi (b then a in x)."""
     if _tid() == 0:
-        status[0] = Int64(lzi_unit(x, Int(lb), x + Int(lb), Int(la), dst))
+        status[unsafe_offset=0] = Int64(lzi_unit(x, Int(lb), x.unsafe_offset(Int(lb)), Int(la), dst))
 
 
 def design_szi_section_kernel(nsec: Int32, sos: DW, dst: DW, ratio: DW, sstat: DW):
@@ -110,12 +110,12 @@ def design_szi_section_kernel(nsec: Int32, sos: DW, dst: DW, ratio: DW, sstat: D
 def design_szi_scales_kernel(nsec: Int32, ratio: DW, sstat: DW, scale: DW, status: _SP):
     """One thread: the running gain product (a pass over the sections)."""
     if _tid() == 0:
-        status[0] = Int64(szi_scales(Int(nsec), ratio, sstat, scale))
+        status[unsafe_offset=0] = Int64(szi_scales(Int(nsec), ratio, sstat, scale))
 
 
 def design_szi_scale_kernel(nsec: Int32, scale: DW, dst: DW, status: _SP):
     var s = _tid()
-    if s < Int(nsec) and status[0] == Int64(DS_OK):
+    if s < Int(nsec) and status[unsafe_offset=0] == Int64(DS_OK):
         szi_scale_unit(s, scale, dst)
 
 
@@ -130,7 +130,7 @@ def design_zpk2sos_kernel(x: DW, nz: Int32, np: Int32, pairing: Int32, analog: I
                           status: _SP):
     """lane w530-t15: one thread (zpk2sos is serial by nature: `zpk2sos_unit`)."""
     if _tid() == 0:
-        status[0] = Int64(zpk2sos_unit(x, Int(nz), Int(np), Int(pairing), analog != 0, dst, ws))
+        status[unsafe_offset=0] = Int64(zpk2sos_unit(x, Int(nz), Int(np), Int(pairing), analog != 0, dst, ws))
 
 
 def design_sos2tf_kernel(x: DW, nsec: Int32, dst: DW):
@@ -208,11 +208,11 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
         elif given_win:
             var after: DW = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             ctx.enqueue_function[design_win_mul_kernel](
-                Int32(n_out), after + p.n, y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+                Int32(n_out), after.unsafe_offset(p.n), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
             )
         if p.p3 != 0:
             var g: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var s: DW = g + n_out
+            var s: DW = g.unsafe_offset(n_out)
             ctx.enqueue_function[design_fir_gain_kernel](
                 Int32(n_out), x.unsafe_ptr(), y.unsafe_ptr(), g, grid_dim=_grid(n_out), block_dim=_TPB,
             )
@@ -246,8 +246,8 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     else:
         var nsec = p.p0
         var ratio: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var sstat: DW = ratio + nsec
-        var scale: DW = ratio + 2 * nsec
+        var sstat: DW = ratio.unsafe_offset(nsec)
+        var scale: DW = ratio.unsafe_offset(2 * nsec)
         ctx.enqueue_function[design_szi_section_kernel](
             Int32(nsec), x.unsafe_ptr(), y.unsafe_ptr(), ratio, sstat, grid_dim=_grid(nsec), block_dim=_TPB,
         )
@@ -263,7 +263,7 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
         ctx.enqueue_copy(dst_ptr=status_out, src_buf=status)
     ctx.synchronize()
     if not has_status:
-        status_out[0] = Int64(DS_OK)
+        status_out[unsafe_offset=0] = Int64(DS_OK)
     _ = hold^  # the dpss workspaces, drained by the wait above
     _ = x^
     _ = y^

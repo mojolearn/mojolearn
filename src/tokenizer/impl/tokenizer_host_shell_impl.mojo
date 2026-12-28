@@ -69,7 +69,7 @@ struct BpeHandle(Movable, Writable):
         self.gpu_table = 0
         self.gpu_entry = entry_ref_unresolved()
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         # tp_dealloc holds the GIL; the entry touches none (a GIL-free
         # dispatch). Best effort: nothing can be reported from here.
         if self.gpu_table != 0:
@@ -225,9 +225,9 @@ def bpe_encode_into(
     var dst = i32_ptr(out_address)
     for k in range(count):
         comptime if TOKENIZER_HOST_SABOTAGE:
-            dst[k] = Int32(ids[count - 1 - k])
+            dst[unsafe_offset=k] = Int32(ids[count - 1 - k])
         else:
-            dst[k] = Int32(ids[k])
+            dst[unsafe_offset=k] = Int32(ids[k])
     return count
 
 
@@ -244,27 +244,27 @@ def bpe_encode_batch_into(
 ) raises -> Int:
     """`bpe_encode_batch`'s work: each document encoded ALONE, the ids back
     to back as int32, each document's count as int64. Returns the total."""
-    var owner = UnsafePointer(to=handle)
+    var owner = Pointer(to=handle)
     # `offsets_addr` holds the n_docs document LENGTHS (lane/pyglue-
     # text-io): the running offsets are taken here, not in Python.
     var lens = _i64_ptr(offsets_address)
     var offsets_list = List[Int64](length=n_docs + 1, fill=Int64(0))
     for k in range(n_docs):
-        if Int(lens[k]) < 0:
+        if Int(lens[unsafe_offset=k]) < 0:
             raise Error("bpe_encode_batch: document " + String(k) + " has a negative length")
-        offsets_list[k + 1] = offsets_list[k] + lens[k]
+        offsets_list[k + 1] = offsets_list[k] + lens[unsafe_offset=k]
     var offs = offsets_list.unsafe_ptr()
-    if Int(offs[0]) != 0 or Int(offs[n_docs]) != n:
+    if Int(offs[unsafe_offset=0]) != 0 or Int(offs[unsafe_offset=n_docs]) != n:
         raise Error(
             "bpe_encode_batch: document lengths must sum to n_bytes "
             + String(n)
             + ", got "
-            + String(Int(offs[0]))
+            + String(Int(offs[unsafe_offset=0]))
             + " and "
-            + String(Int(offs[n_docs]))
+            + String(Int(offs[unsafe_offset=n_docs]))
         )
     for k in range(n_docs):
-        if Int(offs[k + 1]) < Int(offs[k]):
+        if Int(offs[unsafe_offset=k + 1]) < Int(offs[unsafe_offset=k]):
             raise Error(
                 "bpe_encode_batch: offsets decrease at document "
                 + String(k)
@@ -285,8 +285,8 @@ def bpe_encode_batch_into(
         var lo = task * chunk
         var hi = min(lo + chunk, n_docs)
         for k in range(lo, hi):
-            var a = Int(offs[k])
-            var m = Int(offs[k + 1]) - a
+            var a = Int(offs[unsafe_offset=k])
+            var m = Int(offs[unsafe_offset=k + 1]) - a
             var doc = List[UInt8](unsafe_uninit_length=max(m, 0))
             try:
                 if m > 0:
@@ -309,7 +309,7 @@ def bpe_encode_batch_into(
     for k in range(n_docs):
         if failed[k] != 0:
             raise Error("bpe_encode_batch: internal document encode failed")
-        var a = Int(offs[k])
+        var a = Int(offs[unsafe_offset=k])
         for j in range(counts[k]):
             all_ids.append(Int(staged[a + j]))
     comptime if TOKENIZER_BATCH_SABOTAGE:
@@ -335,11 +335,11 @@ def bpe_encode_batch_into(
         )
     var cnt = _i64_ptr(counts_address)
     for k in range(n_docs):
-        cnt[k] = Int64(counts[k])
+        cnt[unsafe_offset=k] = Int64(counts[k])
     if total > 0:
         var dst = i32_ptr(out_address)
         for j in range(total):
-            dst[j] = Int32(all_ids[j])
+            dst[unsafe_offset=j] = Int32(all_ids[j])
     return total
 
 
@@ -362,9 +362,9 @@ def bpe_train_fill(
     var lens = _i64_ptr(offsets_address)
     var offsets = List[Int](length=n_docs + 1, fill=0)
     for k in range(n_docs):
-        if Int(lens[k]) < 0:
+        if Int(lens[unsafe_offset=k]) < 0:
             raise Error("bpe_train: document " + String(k) + " has a negative length")
-        offsets[k + 1] = offsets[k] + Int(lens[k])
+        offsets[k + 1] = offsets[k] + Int(lens[unsafe_offset=k])
     if offsets[n_docs] != n:
         raise Error(
             "bpe_train: document lengths must sum to n_bytes "
@@ -651,7 +651,7 @@ def _cut_documents(
             var stop = min(at + document_bytes, b)
             if stop < b:
                 var cut = stop - 1
-                while cut >= at and Int(data[cut]) != 0x0A:
+                while cut >= at and Int(data[unsafe_offset=cut]) != 0x0A:
                     cut -= 1
                 if cut >= at and cut + 1 > at:
                     stop = cut + 1
@@ -674,7 +674,7 @@ def bpe_encode_corpus_into(
 ) raises -> Int:
     """`bpe_encode_corpus`'s work: cut, encode each document ALONE, write
     ids, point bounds and stats. Returns the id count."""
-    var owner = UnsafePointer(to=handle)
+    var owner = Pointer(to=handle)
     var total = 0
     var starts = List[Int]()
     var stops = List[Int]()
@@ -695,8 +695,8 @@ def bpe_encode_corpus_into(
         var lo = task * chunk
         var hi = min(lo + chunk, n_docs)
         for k in range(lo, hi):
-            var a = startp[k]
-            var m = stopp[k] - a
+            var a = startp[unsafe_offset=k]
+            var m = stopp[unsafe_offset=k] - a
             var doc = List[UInt8](unsafe_uninit_length=max(m, 0))
             try:
                 if m > 0:
@@ -729,7 +729,7 @@ def bpe_encode_corpus_into(
         while next_point < n_points and points[next_point] < starts[k]:
             next_point += 1
         if next_point < n_points and points[next_point] == starts[k]:
-            bounds[next_point] = Int64(at)
+            bounds[unsafe_offset=next_point] = Int64(at)
             next_point += 1
         at += counts[k]
     var max_id = -1
@@ -741,7 +741,7 @@ def bpe_encode_corpus_into(
             var a = starts[k]
             for j in range(counts[k]):
                 var v = Int(staged[a + j])
-                dst[at + j] = Int32(v)
+                dst[unsafe_offset=at + j] = Int32(v)
                 if v > max_id:
                     max_id = v
                 if v > 255:
@@ -749,11 +749,11 @@ def bpe_encode_corpus_into(
             at += counts[k]
     for j in range(n_points):
         if points[j] >= n:
-            bounds[j] = Int64(total)
+            bounds[unsafe_offset=j] = Int64(total)
     var stats = _i64_ptr(stats_address)
-    stats[0] = Int64(n_docs)
-    stats[1] = Int64(max_id)
-    stats[2] = Int64(above)
+    stats[unsafe_offset=0] = Int64(n_docs)
+    stats[unsafe_offset=1] = Int64(max_id)
+    stats[unsafe_offset=2] = Int64(above)
     return total
 
 
@@ -801,7 +801,7 @@ def tokens_gather_rows_into(
     """Row b reads `[lo + (base + b*length) % modulus : + width]`."""
     for b in range(batch):
         var start = lo + (base + b * length) % modulus
-        unsafe_memcpy(dest=dst + b * width, src=src + start, count=width)
+        unsafe_memcpy(dest=dst.unsafe_offset(b * width), src=src.unsafe_offset(start), count=width)
     return batch * width
 
 

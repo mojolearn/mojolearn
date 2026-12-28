@@ -252,7 +252,7 @@ def spectral_native_dispatch[K: SpectralNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = SpectralFitRequest(SpectralInput(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], a[10], a[11], f[1]), a[4], a[5], SpectralStateView(a[6], a[7], a[8], a[9]), SpectralFitOptions(p[4], p[5], p[6], p[7], f[0], p[8], p[9] != 0, p[10]))
+            var request = SpectralFitRequest(SpectralInput(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=10], a[unsafe_offset=11], f[unsafe_offset=1]), a[unsafe_offset=4], a[unsafe_offset=5], SpectralStateView(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9]), SpectralFitOptions(p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], f[unsafe_offset=0], p[unsafe_offset=8], p[unsafe_offset=9] != 0, p[unsafe_offset=10]))
             value = K.fit(request)
         elif operation == SPECTRAL_EMBED:
             if na != 7 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
@@ -260,28 +260,28 @@ def spectral_native_dispatch[K: SpectralNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = SpectralEmbeddingRequest(SpectralInput(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], a[5], a[6], f[1]), a[4], SpectralEmbeddingOptions(p[4], p[5], p[6], p[7] != 0, p[8] != 0, p[9], f[0], p[10]))
+            var request = SpectralEmbeddingRequest(SpectralInput(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=5], a[unsafe_offset=6], f[unsafe_offset=1]), a[unsafe_offset=4], SpectralEmbeddingOptions(p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7] != 0, p[unsafe_offset=8] != 0, p[unsafe_offset=9], f[unsafe_offset=0], p[unsafe_offset=10]))
             value = K.embed(request)
         elif operation == SPECTRAL_QUERY:
             if na != 8 or np != 7 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("Spectral native ABI: query requires 8 addresses, 7 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = SpectralQueryRequest(a[0], a[1], SpectralStateView(a[2], a[3], a[4], a[5]), a[6], a[7], SpectralQueryShape(p[0], p[1], p[2], p[3], p[4], p[5], p[6]))
+            var request = SpectralQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], SpectralStateView(a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5]), a[unsafe_offset=6], a[unsafe_offset=7], SpectralQueryShape(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6]))
             value = K.query(request)
         elif operation == SPECTRAL_PREPARE:
             if na != 5 or np != 7 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("Spectral native ABI: prepare requires 5 addresses, 7 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = SpectralPrepareRequest(a[0], SpectralStateView(a[1], a[2], a[3], a[4]), SpectralQueryShape(p[0], p[1], p[2], p[3], p[4], p[5], p[6]))
+            var request = SpectralPrepareRequest(a[unsafe_offset=0], SpectralStateView(a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4]), SpectralQueryShape(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6]))
             value = K.prepare(request)
         elif operation == SPECTRAL_QUERY_RESIDENT:
             if na != 3 or np != 8 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("Spectral native ABI: query_resident requires 3 addresses, 8 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = SpectralResidentQueryRequest(p[0], a[0], a[1], a[2], SpectralQueryShape(p[1], p[2], p[3], p[4], p[5], p[6], p[7]))
+            var request = SpectralResidentQueryRequest(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], SpectralQueryShape(p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7]))
             value = K.query_resident(request)
         elif operation == SPECTRAL_RELEASE:
             if na != 0 or np != 1 or nf != 0 or pp == 0:

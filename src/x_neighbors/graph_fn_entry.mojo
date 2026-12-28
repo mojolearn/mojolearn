@@ -301,19 +301,19 @@ def _sparse(dtype: Int) -> Bool:
 
 @always_inline
 def _f(ff: Int, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=ff)[k]
+    return _F64P(unsafe_from_address=ff)[unsafe_offset=k]
 
 
 def _xn(a: _IP) raises -> XnDriver:
-    if a[GRAPH_FN_XN] == 0:
+    if a[unsafe_offset=GRAPH_FN_XN] == 0:
         raise Error("RuntimeError: graph function entry: the request names no x_neighbors entry")
-    return XnDriver(_CallPtr(unsafe_from_address=a[GRAPH_FN_XN])[0])
+    return XnDriver(_CallPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_XN])[unsafe_offset=0])
 
 
 def _entry(a: _IP, slot: Int, what: String) raises -> NativeDescriptorCall:
-    if a[slot] == 0:
+    if a[unsafe_offset=slot] == 0:
         raise Error("RuntimeError: graph function entry: the request names no " + what + " entry")
-    return _CallPtr(unsafe_from_address=a[slot])[0]
+    return _CallPtr(unsafe_from_address=a[unsafe_offset=slot])[unsafe_offset=0]
 
 
 # ---- the result (the fields of the RESULT the entry mints: THE ENTRY below; "sink" in an op's note is that list)
@@ -334,9 +334,9 @@ def _copied(src: Int, count: Int, item: Int) -> List[UInt8]:
 
 def _keep(a: _IP, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]) raises:
     """One field into the call's result (rank 0 scalar, 1 vector `rows` long with cols 0, 2 matrix)."""
-    if a[GRAPH_FN_SINK] == 0:
+    if a[unsafe_offset=GRAPH_FN_SINK] == 0:
         raise Error("RuntimeError: graph function entry: the request names no result sink")
-    _SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[].append(ResultArray(name^, dtype, rank, rows, cols, data^))
+    _SinkPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_SINK])[].append(ResultArray(name^, dtype, rank, rows, cols, data^))
 
 
 def _keep_f32(a: _IP, var name: String, src: Int, rows: Int, cols: Int) raises:
@@ -347,9 +347,9 @@ def _keep_f32(a: _IP, var name: String, src: Int, rows: Int, cols: Int) raises:
 
 def _put(a: _IP, var field: ResultArray) raises:
     """One finished field (core/result_words.mojo) into the call's result."""
-    if a[GRAPH_FN_SINK] == 0:
+    if a[unsafe_offset=GRAPH_FN_SINK] == 0:
         raise Error("RuntimeError: graph function entry: the request names no result sink")
-    _SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[].append(field^)
+    _SinkPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_SINK])[].append(field^)
 
 
 def _keep_csr(a: _IP, name: String, indptr32: Int, rows: Int, cols: Int, indices: Int, data: Int, nnz: Int) raises:
@@ -547,35 +547,35 @@ def _keep_classes(a: _IP, var name: String, labels: _Labels) raises:
 
 
 def _connected_components(a: _IP, q: _IP) raises:
-    if q[3] != 0 and q[4] == 1:  # lane w780: the strong components of a directed graph
+    if q[unsafe_offset=3] != 0 and q[unsafe_offset=4] == 1:  # lane w780: the strong components of a directed graph
         _strong_components(a, q)
         return
     var n: Int
     var g = _Graph()
     var dense = 0
-    if _sparse(q[0]):
-        g = _graph_csr(a[0], q[0], q[1], q[2], "connected_components", True)
+    if _sparse(q[unsafe_offset=0]):
+        g = _graph_csr(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], "connected_components", True)
         n = g.n
     else:
-        xn_graph_square_check(q[1], q[2])
-        n = q[1]
-        dense = a[0]
+        xn_graph_square_check(q[unsafe_offset=1], q[unsafe_offset=2])
+        n = q[unsafe_offset=1]
+        dense = a[unsafe_offset=0]
     # the labels: the caller's buffer, or the entry's own when return_labels is False (the kernel writes them), or for a
     # call lent its graph on the device and given no dst (address 0 though they are asked: core/function_call.mojo
     # `_answered_there`; lane w911a) the RESULT field "labels", a dense graph's on the device
     var own = List[Int32]()
-    var labels = a[GRAPH_FN_OUT0]
-    var asked = labels == 0 and q[5] != 0
+    var labels = a[unsafe_offset=GRAPH_FN_OUT0]
+    var asked = labels == 0 and q[unsafe_offset=5] != 0
     var stay = GraphLent()
     var held = LentSlots()
-    if dense != 0 and on_device(q[0]) and n > 0:
-        dense = _lent_word(held, dense, n * n, q[0])
+    if dense != 0 and on_device(q[unsafe_offset=0]) and n > 0:
+        dense = _lent_word(held, dense, n * n, q[unsafe_offset=0])
         if asked:
             labels = stay.place(MEMBER_I32, n)
     if labels == 0:
         own = List[Int32](unsafe_uninit_length=max(n, 1))
         labels = Int(own.unsafe_ptr())
-    elif labels > 0 and q[6] < n:
+    elif labels > 0 and q[unsafe_offset=6] < n:
         raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
     var components = 0
     # lane doors-device (P1): inside the calling thread's resident scope (core/resident_scope.mojo) a dense A is the
@@ -586,7 +586,7 @@ def _connected_components(a: _IP, q: _IP) raises:
     if dense > 0 and n > 0:
         block_at = resident_scope_block(dense, n * n, scope_block)
     if n > 0:
-        components = components_run(_xn(a), ComponentsRequest(_sparse(q[0]), g.indptr, g.indices, g.nnz, dense,
+        components = components_run(_xn(a), ComponentsRequest(_sparse(q[unsafe_offset=0]), g.indptr, g.indices, g.nnz, dense,
                                                               labels, n, block_at))
     _ = len(scope_block)  # read by the image through `block_at` during the run
     _ = g^  # the admitted lists, read by the kernels above
@@ -596,35 +596,35 @@ def _connected_components(a: _IP, q: _IP) raises:
     elif asked:
         _keep(a, String("labels"), MEMBER_I32, 1, n, 0, _copied(labels, n, 4))
     _ = len(own)
-    if a[GRAPH_FN_OUT1] != 0:
-        _I64P(unsafe_from_address=a[GRAPH_FN_OUT1])[0] = Int64(components)
+    if a[unsafe_offset=GRAPH_FN_OUT1] != 0:
+        _I64P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_OUT1])[unsafe_offset=0] = Int64(components)
 
 
 def _strong_components(a: _IP, q: _IP) raises:
     """Operation 0 with connection='strong' of a directed graph (x_neighbors/csgraph_more.mojo)."""
-    var n = q[1]
+    var n = q[unsafe_offset=1]
     var held = _Graph()
-    xn_graph_square_check(n, q[2])
+    xn_graph_square_check(n, q[unsafe_offset=2])
     # (lane w911a: a dense graph lent on the device leaves its labels there, answered as the field "labels" when the call
     # was given no dst for them, brought to the dst otherwise)
     var g = _csg_graph(a, q, "", "connected_components", held)
     var labels = List[Int32]()
     var stay = GraphLent()
     var count = csg_strong_components(g, labels, stay)
-    if a[GRAPH_FN_OUT0] != 0:
-        if q[6] < n:
+    if a[unsafe_offset=GRAPH_FN_OUT0] != 0:
+        if q[unsafe_offset=6] < n:
             raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
         if stay.made():
             var home = words_home(stay.address(0), n)  # (the answer's own words, to the caller's dst)
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=home.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_OUT0]), src=home.unsafe_ptr(), count=n)
         elif n > 0:
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=labels.unsafe_ptr(), count=n)
-    elif q[5] != 0 and stay.made():
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_OUT0]), src=labels.unsafe_ptr(), count=n)
+    elif q[unsafe_offset=5] != 0 and stay.made():
         _put(a, stay.field(0, String("labels"), [n]))
-    elif q[5] != 0:
+    elif q[unsafe_offset=5] != 0:
         _put(a, result_words(String("labels"), labels))
-    if a[GRAPH_FN_OUT1] != 0:
-        _I64P(unsafe_from_address=a[GRAPH_FN_OUT1])[0] = Int64(count)
+    if a[unsafe_offset=GRAPH_FN_OUT1] != 0:
+        _I64P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_OUT1])[unsafe_offset=0] = Int64(count)
     _ = held^  # the graph, read by the run above
     _ = len(labels)
 
@@ -636,24 +636,24 @@ def _snn(a: _IP, q: _IP, ff: Int) raises:
     var prune = _f(ff, 0)
     xn_snn_prune_check(prune)
     var g = _Graph()
-    var n = q[1]
+    var n = q[unsafe_offset=1]
     # the neighbor lists: a CSR graph (each row's stored columns, rows of any length) or an (n, k) int32 array
-    var lists = a[0]
+    var lists = a[unsafe_offset=0]
     var offsets = 0
     var entries = 0
     var k_uniform = 0
-    if _sparse(q[0]):
-        g = _graph_csr(a[0], q[0], q[1], q[2], "shared_neighbors_graph", True)
+    if _sparse(q[unsafe_offset=0]):
+        g = _graph_csr(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], "shared_neighbors_graph", True)
         n = g.n
         lists = g.indices
         offsets = g.indptr
         entries = g.nnz
     else:
-        k_uniform = q[2]
+        k_uniform = q[unsafe_offset=2]
         xn_snn_shape_check(n, k_uniform)
         entries = n * k_uniform
-        if on_device(q[0]):
-            _snn_lent(a, SnnRequest(0, lists, entries, k_uniform, 0, n, prune), q[0])
+        if on_device(q[unsafe_offset=0]):
+            _snn_lent(a, SnnRequest(0, lists, entries, k_uniform, 0, n, prune), q[unsafe_offset=0])
             return
     var indptr = List[Int32](length=n + 1, fill=Int32(0))
     var outcome = snn_run(_xn(a), SnnRequest(offsets, lists, entries, k_uniform, Int(indptr.unsafe_ptr()), n, prune))
@@ -786,13 +786,13 @@ def _fp_caller(operation: Int) -> String:
 
 def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var caller = _fp_caller(operation)
-    var metric = q[6]
+    var metric = q[unsafe_offset=6]
     var slots = LentSlots()
-    var x = _fp_input(a[0], q[0], q[2], q[3], metric, caller, "X", slots)
-    var has_y = a[1] != 0
+    var x = _fp_input(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=3], metric, caller, "X", slots)
+    var has_y = a[unsafe_offset=1] != 0
     var y = _Fp()
     if has_y:
-        y = _fp_input(a[1], q[1], q[4], q[5], metric, caller, "Y", slots)
+        y = _fp_input(a[unsafe_offset=1], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], metric, caller, "Y", slots)
     else:
         # X again as the index rows (the door's `_fp_alias`: the same address, no second admission)
         y.address = x.address
@@ -802,20 +802,20 @@ def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var rows = FpRows(x.address, y.address, x.rows, y.rows, x.width, metric)
     var driver = _xn(a)
     # rows lent on the device: the answers are device fields of the RESULT (lanes w911, w911a)
-    var there = on_device(q[0]) or (has_y and on_device(q[1]))
+    var there = on_device(q[unsafe_offset=0]) or (has_y and on_device(q[unsafe_offset=1]))
     if operation == GRAPH_FN_FP_KNEIGHBORS:
-        var k = q[7]
+        var k = q[unsafe_offset=7]
         var cells = rows.n * k
         fp_neighbors_check(caller, k, rows.m if has_y else rows.m - 1)
-        if (a[GRAPH_FN_OUT0] != 0 and q[9] < cells) or q[10] < cells:
+        if (a[unsafe_offset=GRAPH_FN_OUT0] != 0 and q[unsafe_offset=9] < cells) or q[unsafe_offset=10] < cells:
             raise Error("RuntimeError: graph function entry: a neighbors buffer is shorter than n x n_neighbors")
         var stay = GraphLent()
         # which outputs this call answers itself (address 0 though asked: core/function_call.mojo `_answered_there`)
-        var keeps_near = there and a[GRAPH_FN_OUT0] == 0 and q[8] != 0
-        var keeps_ids = there and a[GRAPH_FN_OUT1] == 0
+        var keeps_near = there and a[unsafe_offset=GRAPH_FN_OUT0] == 0 and q[unsafe_offset=8] != 0
+        var keeps_ids = there and a[unsafe_offset=GRAPH_FN_OUT1] == 0
         # the distances: the caller's buffer, or the entry's own when return_distance is False (the kernel writes them)
         var own = List[Float32]()
-        var dist = stay.place(MEMBER_F32, cells) if keeps_near else a[GRAPH_FN_OUT0]
+        var dist = stay.place(MEMBER_F32, cells) if keeps_near else a[unsafe_offset=GRAPH_FN_OUT0]
         if dist == 0:
             own = List[Float32](unsafe_uninit_length=max(cells, 1))
             dist = Int(own.unsafe_ptr())
@@ -827,7 +827,7 @@ def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         else:
             var idx = List[Int32](unsafe_uninit_length=max(cells, 1))
             fp_knn_run(driver, rows, dist, Int(idx.unsafe_ptr()), k, not has_y, caller)
-            radius_widen_run(Int(idx.unsafe_ptr()), a[GRAPH_FN_OUT1], cells)
+            radius_widen_run(Int(idx.unsafe_ptr()), a[unsafe_offset=GRAPH_FN_OUT1], cells)
             _ = len(idx)
         _ = len(own)
         if keeps_near:
@@ -900,33 +900,33 @@ def _spatial_number(name: String, v: Float64) raises -> Float64:
 def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
     # the door's order (bindings/neighbors_spatial_native_door.mojo:103-197): coord_type, n_neighs, delaunay,
     # n_rings, set_diag, transform, percentile, radius, then the coordinates
-    var grid = q[3] == 1
-    var n_neighs = q[4]
-    var delaunay = q[6] != 0
-    var n_rings = q[7]
+    var grid = q[unsafe_offset=3] == 1
+    var n_neighs = q[unsafe_offset=4]
+    var delaunay = q[unsafe_offset=6] != 0
+    var n_rings = q[unsafe_offset=7]
     if grid:
         if n_rings < 1:
             raise Error("ValueError: " + _SPATIAL + ": n_rings must be at least 1, got " + String(n_rings))
     elif n_rings != 1:
         raise Error("ValueError: " + _SPATIAL + ": n_rings applies to coord_type='grid' only; with generic "
                     + "coordinates it must be 1, got " + String(n_rings))
-    var set_diag = q[9] != 0
-    var transform = q[8]
+    var set_diag = q[unsafe_offset=9] != 0
+    var transform = q[unsafe_offset=8]
     var percentile = _f(ff, 0)
     if percentile > 100.0:
         raise Error("ValueError: " + _SPATIAL + ": percentile must be in [0, 100], got " + String(percentile))
     var radius = 0.0
-    var has_radius = q[5] > 0
+    var has_radius = q[unsafe_offset=5] > 0
     var interval = False
     var lo = 0.0
     var hi = 0.0
     if has_radius:
-        var values = _F64P(unsafe_from_address=a[GRAPH_FN_LENT0])
-        if q[5] == 1:
-            radius = _spatial_number("radius", values[0])
-        elif q[5] == 2:
-            var r0 = _spatial_number("radius", values[0])
-            var r1 = _spatial_number("radius", values[1])
+        var values = _F64P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_LENT0])
+        if q[unsafe_offset=5] == 1:
+            radius = _spatial_number("radius", values[unsafe_offset=0])
+        elif q[unsafe_offset=5] == 2:
+            var r0 = _spatial_number("radius", values[unsafe_offset=0])
+            var r1 = _spatial_number("radius", values[unsafe_offset=1])
             lo = min(r0, r1)
             hi = max(r0, r1)
             interval = True
@@ -943,8 +943,8 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
             raise Error("ValueError: " + _SPATIAL + ": percentile is not supported for grid coordinates; it only "
                         + "applies to generic (non-grid) graphs")
         interval = False
-    var n = q[1]
-    var d = q[2]
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
     if n < 1:
         raise Error("ValueError: " + _SPATIAL + ": coords must hold at least one point")
     if d != 2 and d != 3:
@@ -954,7 +954,7 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
         raise Error("ValueError: " + _SPATIAL + ": n_neighs must be in [1, n_points - 1] = [1, " + String(n - 1)
                     + "], got " + String(n_neighs))
     var slots = LentSlots()
-    var coords = _lent_word(slots, a[0], n * d, q[0])
+    var coords = _lent_word(slots, a[unsafe_offset=0], n * d, q[unsafe_offset=0])
     var request = SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi, percentile, set_diag,
                                       transform, d, grid, n_rings)
     if coords < 0:
@@ -1006,50 +1006,50 @@ def _spatial_neighbors_lent(a: _IP, request: SpatialGraphRequest) raises:
 
 def _spatial_autocorr(a: _IP, q: _IP) raises:
     comptime who = "spatial_autocorr"
-    var mode = q[7]
+    var mode = q[unsafe_offset=7]
     var n_perms = 0
-    if q[9] != GRAPH_FN_NONE:
-        n_perms = q[9]
+    if q[unsafe_offset=9] != GRAPH_FN_NONE:
+        n_perms = q[unsafe_offset=9]
         if n_perms < 1:
             raise Error("ValueError: " + who + ": n_perms must be None or at least 1, got " + String(n_perms))
-    var two_tailed = q[10] != 0
-    var corr = q[11]
+    var two_tailed = q[unsafe_offset=10] != 0
+    var corr = q[unsafe_offset=11]
     var seed = 0
-    if q[12] != GRAPH_FN_NONE:
-        seed = q[12]
+    if q[unsafe_offset=12] != GRAPH_FN_NONE:
+        seed = q[unsafe_offset=12]
         if seed < 0:
             raise Error("ValueError: " + who + ": seed must not be negative, got " + String(seed))
-    var alternative = q[13]
+    var alternative = q[unsafe_offset=13]
     if alternative != SA_ALT_SQUIDPY and two_tailed:
         raise Error("ValueError: " + who + ": give two_tailed=True or alternative, not both (alternative="
                     + "'two-sided' is the two-tailed test)")
-    var g = _graph_of(a[1], q[1], q[4], q[5], who)
+    var g = _graph_of(a[unsafe_offset=1], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], who)
     var n = g.n
     var nnz = g.nnz
     if n < 2:
         raise Error("ValueError: " + who + ": the connectivities must hold at least two cells, got " + String(n))
     if nnz < 1:
         raise Error("ValueError: " + who + ": the connectivities hold no edge")
-    var x_rows = q[2]
-    var mf = q[3]
+    var x_rows = q[unsafe_offset=2]
+    var mf = q[unsafe_offset=3]
     var dense = List[Float32]()
     var slots = LentSlots()
-    var x = a[0]
-    if _sparse(q[0]):
-        dense = _densify(a[0], q[0], x_rows, mf, who)
+    var x = a[unsafe_offset=0]
+    if _sparse(q[unsafe_offset=0]):
+        dense = _densify(a[unsafe_offset=0], q[unsafe_offset=0], x_rows, mf, who)
         x = Int(dense.unsafe_ptr())
     else:  # (lane w911a: a dense X lent on the device is a slot the run copies there, x_neighbors/spatial_dev.mojo `up_f`)
-        x = _lent_word(slots, x, x_rows * mf, q[0])
+        x = _lent_word(slots, x, x_rows * mf, q[unsafe_offset=0])
     if x_rows != n:
         raise Error("ValueError: " + who + ": X has " + String(x_rows) + " rows but the connectivities have "
                     + String(n) + " cells")
     var m = mf
-    if a[2] != 0:
-        m = q[6]
+    if a[unsafe_offset=2] != 0:
+        m = q[unsafe_offset=6]
     if m < 1:
         raise Error("ValueError: " + who + ": there is no feature to test (X has no column or genes is empty)")
-    var outcome = spatial_autocorr_run(_xn(a), AutocorrRunRequest(g.indptr, g.indices, g.data, x, a[2], n, nnz, mf,
-                                                                 m, mode, q[8] != 0, n_perms, seed, two_tailed,
+    var outcome = spatial_autocorr_run(_xn(a), AutocorrRunRequest(g.indptr, g.indices, g.data, x, a[unsafe_offset=2], n, nnz, mf,
+                                                                 m, mode, q[unsafe_offset=8] != 0, n_perms, seed, two_tailed,
                                                                  alternative, corr))
     _ = g^  # the admitted graph, read by the kernels above
     _ = len(dense)
@@ -1104,21 +1104,21 @@ def _corr_name(corr: Int) -> String:
 
 def _ripley(a: _IP, q: _IP, ff: Int) raises:
     comptime who = "ripley"
-    var mode = q[5]
-    var n_neigh = q[7]
-    var n_sims = q[8]
-    var n_obs = q[9]
+    var mode = q[unsafe_offset=5]
+    var n_neigh = q[unsafe_offset=7]
+    var n_sims = q[unsafe_offset=8]
+    var n_obs = q[unsafe_offset=9]
     var max_dist = _f(ff, 0)
-    var seed = q[11]
+    var seed = q[unsafe_offset=11]
     var steps: Int
     var support = 0
-    if a[2] != 0:
-        steps = q[4]
-        support = a[2]
+    if a[unsafe_offset=2] != 0:
+        steps = q[unsafe_offset=4]
+        support = a[unsafe_offset=2]
         if steps < 2:
             raise Error("ValueError: " + who + ": support must hold at least two radii")
     else:
-        steps = q[10]
+        steps = q[unsafe_offset=10]
         if steps < 2:
             raise Error("ValueError: " + who + ": n_steps must be at least 2, got " + String(steps))
     var area = _f(ff, 1)
@@ -1127,7 +1127,7 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
             raise Error("ValueError: " + who + ": area must be positive")
     else:
         area = 0.0
-    var corr = q[12]
+    var corr = q[unsafe_offset=12]
     if corr != RP_CORR_SQUIDPY and (mode == RP_MODE_F or mode == RP_MODE_G):
         raise Error("ValueError: " + who + ": edge_correction applies to mode 'K' and 'L' (spatstat's Kest); "
                     + "mode 'F' and 'G' take None")
@@ -1137,28 +1137,28 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     var wy0 = 0.0
     var wy1 = 0.0
     if window == RP_WINDOW_GIVEN:
-        if q[13] != 4:
+        if q[unsafe_offset=13] != 4:
             raise Error("ValueError: " + who + ": window as a rectangle must hold (xmin, xmax, ymin, ymax)")
-        var w = _F64P(unsafe_from_address=a[GRAPH_FN_LENT0])
-        wx0 = w[0]
-        wx1 = w[1]
-        wy0 = w[2]
-        wy1 = w[3]
+        var w = _F64P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_LENT0])
+        wx0 = w[unsafe_offset=0]
+        wx1 = w[unsafe_offset=1]
+        wy0 = w[unsafe_offset=2]
+        wy1 = w[unsafe_offset=3]
         if not (wx1 > wx0) or not (wy1 > wy0):
             raise Error("ValueError: " + who + ": window must have xmax > xmin and ymax > ymin")
     if window == RP_WINDOW_HULL and (corr == RP_CORR_ISOTROPIC or corr == RP_CORR_TRANSLATION):
         raise Error("ValueError: " + who + ": edge_correction='" + _corr_name(corr) + "' needs a rectangular "
                     + "window; pass window='bbox' or (xmin, xmax, ymin, ymax)")
-    var n = q[1]
-    if q[2] != 2:
-        raise Error("NotImplementedError: " + who + ": coords must have two columns (x, y); got " + String(q[2]))
-    if q[3] != n:
-        raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[3])
+    var n = q[unsafe_offset=1]
+    if q[unsafe_offset=2] != 2:
+        raise Error("NotImplementedError: " + who + ": coords must have two columns (x, y); got " + String(q[unsafe_offset=2]))
+    if q[unsafe_offset=3] != n:
+        raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[unsafe_offset=3])
                     + " labels")
-    var labels = _encode(a[1], q[0], n)
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
     var k = labels.count
     var slots = LentSlots()
-    var coords = _lent_word(slots, a[0], 2 * n, q[14])
+    var coords = _lent_word(slots, a[unsafe_offset=0], 2 * n, q[unsafe_offset=14])
     var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, Int(labels.codes.unsafe_ptr()), support, n, k,
                                                              mode, n_neigh, n_sims, n_obs, steps, seed, corr, window,
                                                              max_dist, area, wx0, wx1, wy0, wy1))
@@ -1183,29 +1183,29 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
 
 def _nhood(a: _IP, q: _IP) raises:
     comptime who = "nhood_enrichment"
-    if q[7] == 2:
+    if q[unsafe_offset=7] == 2:
         raise Error("ValueError: " + who + ": normalization='conditional' (Squidpy's COZI ratio) is not "
                     + "supported; use 'none' or 'total'")
-    if q[8] > 0:
-        raise Error("ValueError: " + who + ": min_cell_count=" + String(q[8]) + " (dropping the "
+    if q[unsafe_offset=8] > 0:
+        raise Error("ValueError: " + who + ": min_cell_count=" + String(q[unsafe_offset=8]) + " (dropping the "
                     + "clusters of fewer cells) is not supported; pass 0, or drop those cells' labels first")
-    var n_perms = q[10]
-    var seed = q[11]
-    var g = _graph_of(a[1], q[1], q[4], q[5], who)
+    var n_perms = q[unsafe_offset=10]
+    var seed = q[unsafe_offset=11]
+    var g = _graph_of(a[unsafe_offset=1], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], who)
     var n = g.n
     var nnz = g.nnz
-    if q[3] != n:
+    if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": the connectivities have " + String(n) + " cells but clusters has "
-                    + String(q[3]) + " labels")
-    var labels = _encode(a[0], q[0], n)
+                    + String(q[unsafe_offset=3]) + " labels")
+    var labels = _encode(a[unsafe_offset=0], q[unsafe_offset=0], n)
     var k = labels.count
     var libs = _Labels()
     var libraries = 0
-    if a[2] != 0:
-        if q[6] != n:
-            raise Error("ValueError: " + who + ": libraries has " + String(q[6]) + " labels for " + String(n)
+    if a[unsafe_offset=2] != 0:
+        if q[unsafe_offset=6] != n:
+            raise Error("ValueError: " + who + ": libraries has " + String(q[unsafe_offset=6]) + " labels for " + String(n)
                         + " cells")
-        libs = _encode(a[2], q[2], n)
+        libs = _encode(a[unsafe_offset=2], q[unsafe_offset=2], n)
         libraries = Int(libs.codes.unsafe_ptr())
     if nnz < 1:
         raise Error("ValueError: " + who + ": the connectivities hold no edge")
@@ -1213,7 +1213,7 @@ def _nhood(a: _IP, q: _IP) raises:
                                                            libraries, n, nnz, k, n_perms, seed))
     _ = g^  # the admitted graph and the codes, read by the kernels above
     _ = libs^
-    if q[9] == 1:
+    if q[unsafe_offset=9] == 1:
         # Squidpy's `np.nan_to_num(zscore, nan=0.0)` (the door's handle_nan='zero', only for callers who ask)
         for t in range(k * k):  # small-loop(the K x K result cells)
             if outcome.zscore[t] != outcome.zscore[t]:
@@ -1237,37 +1237,37 @@ def _cooccur(a: _IP, q: _IP) raises:
     # interval (audit-p3-f7): the caller's value KIND decides, never the length (the door's `type(interval) is int`,
     # bindings/neighbors_spatial_native_door.mojo:716-725): int 7 is 1 for an int (its value in int 6), 2 for a list /
     # array (lent at A7, its count in int 4), 0 when absent (Python's default 50)
-    var has_given = q[7] == 2
-    if q[7] == 0:
+    var has_given = q[unsafe_offset=7] == 2
+    if q[unsafe_offset=7] == 0:
         steps = 50
     elif not has_given:
-        steps = q[6]
+        steps = q[unsafe_offset=6]
         if steps < 2:
             raise Error("ValueError: " + who + ": interval must be at least 2, got " + String(steps))
     else:
-        var values = _F64P(unsafe_from_address=a[GRAPH_FN_LENT0])
-        steps = q[4]
+        var values = _F64P(unsafe_from_address=a[unsafe_offset=GRAPH_FN_LENT0])
+        steps = q[unsafe_offset=4]
         if steps < 2:
             raise Error("ValueError: " + who + ": interval must hold at least two values")
         given = List[Float32](capacity=steps)
         for i in range(steps):  # small-loop(the caller's thresholds, once per call)
-            given.append(Float32(values[i]))
-    if q[5] != GRAPH_FN_NONE and q[5] != 1:
-        raise Error("ValueError: " + who + ": n_splits=" + String(q[5]) + " is not supported: the pairs are "
+            given.append(Float32(values[unsafe_offset=i]))
+    if q[unsafe_offset=5] != GRAPH_FN_NONE and q[unsafe_offset=5] != 1:
+        raise Error("ValueError: " + who + ": n_splits=" + String(q[unsafe_offset=5]) + " is not supported: the pairs are "
                     + "counted without the n x n distance matrix, so no split is needed; Squidpy's average of "
                     + "split scores differs from the score. Use None or 1")
-    var n = q[1]
-    if q[2] != 2:
-        raise Error("NotImplementedError: " + who + ": coords must have two columns (x, y); got " + String(q[2]))
+    var n = q[unsafe_offset=1]
+    if q[unsafe_offset=2] != 2:
+        raise Error("NotImplementedError: " + who + ": coords must have two columns (x, y); got " + String(q[unsafe_offset=2]))
     if n < 2:
         raise Error("ValueError: " + who + ": coords must hold at least two points")
-    if q[3] != n:
-        raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[3])
+    if q[unsafe_offset=3] != n:
+        raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[unsafe_offset=3])
                     + " labels")
-    var labels = _encode(a[1], q[0], n)
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
     var k = labels.count
     var slots = LentSlots()
-    var coords = _lent_word(slots, a[0], 2 * n, q[8])
+    var coords = _lent_word(slots, a[unsafe_offset=0], 2 * n, q[unsafe_offset=8])
     var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, Int(labels.codes.unsafe_ptr()),
                                                                Int(given.unsafe_ptr()) if has_given else 0, n, k,
                                                                steps))
@@ -1279,9 +1279,9 @@ def _cooccur(a: _IP, q: _IP) raises:
     occ.shape.append(k)
     occ.shape.append(k)
     occ.shape.append(steps - 1)
-    if a[GRAPH_FN_SINK] == 0:
+    if a[unsafe_offset=GRAPH_FN_SINK] == 0:
         raise Error("RuntimeError: graph function entry: the request names no result sink")
-    _SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[].append(occ^)
+    _SinkPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_SINK])[].append(occ^)
     _keep_f32(a, "interval", Int(outcome.interval.unsafe_ptr()), steps, 0)
     _ = outcome^
     _ = labels^
@@ -1293,26 +1293,26 @@ def _cooccur(a: _IP, q: _IP) raises:
 
 
 def _refine(a: _IP, q: _IP) raises:
-    var n = q[1]
-    var d = q[2]
-    var m = q[3]
-    var k0 = q[5]
-    var k = q[6]
-    if q[4] != m:
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var m = q[unsafe_offset=3]
+    var k0 = q[unsafe_offset=5]
+    var k = q[unsafe_offset=6]
+    if q[unsafe_offset=4] != m:
         raise Error(refine_candidates_refusal(m))
-    var base = q[0] & _DTYPE_MASK
+    var base = q[unsafe_offset=0] & _DTYPE_MASK
     refine_check_candidate_kind(base == MEMBER_I32 or base == MEMBER_I64, m)
-    if q[8] < m * k or q[9] < m * k:
+    if q[unsafe_offset=8] < m * k or q[unsafe_offset=9] < m * k:
         raise Error("RuntimeError: graph function entry: a refine buffer is shorter than m x k")
     # int32 C-order candidates are read in place (the door's `in_place`); int64 ones narrowed once to int32, an id
     # beyond int32 refused (`refine_narrow_ids`, its words)
     # rows, queries and int32 candidates lent on the device (lane w911a; ints 10 and 11 the rows' and the queries' dtype
     # words) are slots the run copies there, and an output of address 0 is then a device field of the RESULT
     var slots = LentSlots()
-    var data = _lent_word(slots, a[0], n * d, q[10])
-    var queries = _lent_word(slots, a[1], m * d, q[11])
-    var near = a[GRAPH_FN_OUT0]
-    var ids = a[GRAPH_FN_OUT1]
+    var data = _lent_word(slots, a[unsafe_offset=0], n * d, q[unsafe_offset=10])
+    var queries = _lent_word(slots, a[unsafe_offset=1], m * d, q[unsafe_offset=11])
+    var near = a[unsafe_offset=GRAPH_FN_OUT0]
+    var ids = a[unsafe_offset=GRAPH_FN_OUT1]
     var stay = GraphLent()
     var keeps_near = near == 0 and _refine_lent(q)
     var keeps_ids = ids == 0 and _refine_lent(q)
@@ -1321,14 +1321,14 @@ def _refine(a: _IP, q: _IP) raises:
     if keeps_ids:
         ids = stay.place(MEMBER_I32, m * k)
     var narrowed = List[Int32]()
-    var candidates = _lent_word(slots, a[2], m * k0, q[0])
+    var candidates = _lent_word(slots, a[unsafe_offset=2], m * k0, q[unsafe_offset=0])
     if base == MEMBER_I64:
         narrowed = List[Int32](unsafe_uninit_length=max(m * k0, 1))
-        refine_narrow_ids(a[2], 8 * k0, 8, m, k0, 8, True, False, Int(narrowed.unsafe_ptr()))
+        refine_narrow_ids(a[unsafe_offset=2], 8 * k0, 8, m, k0, 8, True, False, Int(narrowed.unsafe_ptr()))
         candidates = Int(narrowed.unsafe_ptr())
     var status = List[Int32](length=1, fill=Int32(0))
     var addresses: List[Int] = [data, queries, candidates, near, ids]
-    var words: List[Int] = [n, d, m, k0, k, 1 if q[7] == 1 else 0, Int(status.unsafe_ptr())]
+    var words: List[Int] = [n, d, m, k0, k, 1 if q[unsafe_offset=7] == 1 else 0, Int(status.unsafe_ptr())]
     _ = ann_function_call(_entry(a, GRAPH_FN_ANN, "ANN"), ANN_OP_REFINE, addresses, words)
     _ = len(narrowed)
     slots.keep()
@@ -1344,7 +1344,7 @@ def _refine(a: _IP, q: _IP) raises:
 @always_inline
 def _refine_lent(q: _IP) -> Bool:
     """Whether an array of refine was lent on the device: one test of its three dtype words together."""
-    return on_device(q[0] | q[10] | q[11])
+    return on_device(q[unsafe_offset=0] | q[unsafe_offset=10] | q[unsafe_offset=11])
 
 
 # ---- 13 knn_graph (ints 0 X's dtype, 1 n, 2 d, 3 n_neighbors, 4 method, 5 n_lists (KG_AUTO: None), 6 n_probes
@@ -1355,32 +1355,32 @@ def _refine_lent(q: _IP) -> Bool:
 def _x_dense(a: _IP, q: _IP, who: String, mut held: List[Float32]) raises -> Int:
     """X as float32 rows: the caller's (cast by the generic call), or a CSR X densified once (the door's `dense`
     admission), with the door's finite refusal for the densified words."""
-    if not _sparse(q[0]):
-        return a[0]
-    held = _densify(a[0], q[0], q[1], q[2], who)
-    if q[1] * q[2] > 0 and not host_all_finite_f32_strided(Int(held.unsafe_ptr()), q[2] * 4, 4, q[1], q[2]):
+    if not _sparse(q[unsafe_offset=0]):
+        return a[unsafe_offset=0]
+    held = _densify(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], who)
+    if q[unsafe_offset=1] * q[unsafe_offset=2] > 0 and not host_all_finite_f32_strided(Int(held.unsafe_ptr()), q[unsafe_offset=2] * 4, 4, q[unsafe_offset=1], q[unsafe_offset=2]):
         raise Error("Input X contains NaN or infinity (" + who + ").")
     return Int(held.unsafe_ptr())
 
 
 def _knn_graph(a: _IP, q: _IP) raises:
-    var n = q[1]
-    var d = q[2]
-    var k = q[3]
-    if q[7] != GRAPH_FN_NONE and q[7] < 0:
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var k = q[unsafe_offset=3]
+    if q[unsafe_offset=7] != GRAPH_FN_NONE and q[unsafe_offset=7] < 0:
         raise Error("ValueError: mojolearn knn_graph: random_state must be None or >= 0")
-    var random_state = -1 if q[7] == GRAPH_FN_NONE else q[7]
-    knn_graph_check(n, d, k, q[4], q[5], q[6])
-    if q[9] < n * k or q[10] < n * k:
+    var random_state = -1 if q[unsafe_offset=7] == GRAPH_FN_NONE else q[unsafe_offset=7]
+    knn_graph_check(n, d, k, q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6])
+    if q[unsafe_offset=9] < n * k or q[unsafe_offset=10] < n * k:
         raise Error("RuntimeError: graph function entry: a knn_graph buffer is shorter than n x n_neighbors")
     var held = List[Float32]()
     # X lent on the device (lane w911a) is a slot the run copies there. An output of address 0 is a field of the RESULT this
     # call then mints: on the device, but for a sparse X, whose dense rows the host makes
     var slots = LentSlots()
-    var x = _lent_word(slots, _x_dense(a, q, "knn_graph", held), n * d, 0 if _sparse(q[0]) else q[0])
+    var x = _lent_word(slots, _x_dense(a, q, "knn_graph", held), n * d, 0 if _sparse(q[unsafe_offset=0]) else q[unsafe_offset=0])
     var cells = n * k
-    var near = a[GRAPH_FN_OUT0]
-    var ids = a[GRAPH_FN_OUT1]
+    var near = a[unsafe_offset=GRAPH_FN_OUT0]
+    var ids = a[unsafe_offset=GRAPH_FN_OUT1]
     var stay = GraphLent()
     var keeps_near = near == 0
     var keeps_ids = ids == 0
@@ -1397,7 +1397,7 @@ def _knn_graph(a: _IP, q: _IP) raises:
         own_ids = List[Int32](unsafe_uninit_length=max(cells, 1))
         ids = Int(own_ids.unsafe_ptr())
     var addresses: List[Int] = [x, near, ids]
-    var words: List[Int] = [n, d, k, q[4], q[5], q[6], random_state, 1 if q[8] == 1 else 0]
+    var words: List[Int] = [n, d, k, q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], random_state, 1 if q[unsafe_offset=8] == 1 else 0]
     _ = ann_function_call(_entry(a, GRAPH_FN_ANN, "ANN"), ANN_OP_KNN_GRAPH, addresses, words)
     _ = len(held)
     slots.keep()
@@ -1457,17 +1457,17 @@ def _auto(word: Int) -> Int:
 
 
 def _neighbors_graph(a: _IP, q: _IP, ff: Int) raises:
-    var n = q[1]
-    var d = q[2]
-    var k = q[3]
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var k = q[unsafe_offset=3]
     var mix = _f(ff, 0)
     var connectivity = _f(ff, 1)
-    neighbors_graph_check(n, d, k, q[5], q[6], q[7], mix, connectivity)
+    neighbors_graph_check(n, d, k, q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], mix, connectivity)
     var held = List[Float32]()
     # X lent on the device (lane w911a) is a slot the run copies there, and the distances stay there; the connectivities come
     # home once: UMAP's own graph build ends in host lists (umap/sparse_graph.mojo SparseFuzzySimplicialGraph)
     var slots = LentSlots()
-    var x = _lent_word(slots, _x_dense(a, q, "neighbors_graph", held), n * d, 0 if _sparse(q[0]) else q[0])
+    var x = _lent_word(slots, _x_dense(a, q, "neighbors_graph", held), n * d, 0 if _sparse(q[unsafe_offset=0]) else q[unsafe_offset=0])
     var stays = x < 0
     var stay = GraphLent()
     var kept = n * (k - 1)
@@ -1483,11 +1483,11 @@ def _neighbors_graph(a: _IP, q: _IP, ff: Int) raises:
     var at_val = stay.place(MEMBER_F32, kept) if stays else Int(dist_val.unsafe_ptr())
     _ = umap_neighbors_graph_call(_entry(a, GRAPH_FN_UMAP, "UMAP"), x, at_ptr, at_idx, at_val,
                                   Int(conn_ptr.unsafe_ptr()), Int(conn_idx.unsafe_ptr()), Int(conn_val.unsafe_ptr()),
-                                  n, d, k, q[4], _auto(q[5]), _auto(q[6]), _auto(q[7]), mix, connectivity)
+                                  n, d, k, q[unsafe_offset=4], _auto(q[unsafe_offset=5]), _auto(q[unsafe_offset=6]), _auto(q[unsafe_offset=7]), mix, connectivity)
     _ = len(held)
     slots.keep()
     # the connectivities' edge count is the writer's last offset (bindings/umap_graph_pack.mojo `umap_graph_pack`)
-    var nnz = Int(_I64P(unsafe_from_address=Int(conn_ptr.unsafe_ptr()))[n])
+    var nnz = Int(_I64P(unsafe_from_address=Int(conn_ptr.unsafe_ptr()))[unsafe_offset=n])
     if nnz < 0 or nnz > cap:
         raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
     if stays:
@@ -1525,7 +1525,7 @@ def _nn_plan(a: _IP, q: _IP, k: Int, metric: Int, p: Float64, radius: Float64, c
     class's one reading, neighbors/metric_params_schema.mojo `metric_params_words`). Once per call."""
     var plan = member_route(MEMBER_FAMILY_NEIGHBORS, 2, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
     var words: List[Float64] = [2.0, Float64(k), Float64(metric), p, 0.0, 0.0, -1.0, radius]
-    var given = lent_options(a[GRAPH_FN_LENT0], a[GRAPH_FN_LENT1], q[_NN_PARAMS_COUNT], q[_NN_PARAMS_LENGTH])
+    var given = lent_options(a[unsafe_offset=GRAPH_FN_LENT0], a[unsafe_offset=GRAPH_FN_LENT1], q[unsafe_offset=_NN_PARAMS_COUNT], q[unsafe_offset=_NN_PARAMS_LENGTH])
     var matrix = metric == 16 or metric == 17  # 'seuclidean' and 'mahalanobis', which need a value
     if given.given or matrix:
         var names: List[String] = ["sqeuclidean", "euclidean", "cosine", "manhattan", "", "", "inner_product",
@@ -1569,24 +1569,24 @@ def _nn_rows(a: _IP, q: _IP, who: String, metric: Int, mut held: List[Float32], 
     their uploads copy there: the state is freed before the slot. It is brought home, counted, where the class reads its
     rows on the host: Jensen-Shannon's sign test (metric 15) and the move of a metric with parameters (16, 17,
     metric_params)."""
-    if _sparse(q[0]) or not on_device(q[0]):
+    if _sparse(q[unsafe_offset=0]) or not on_device(q[unsafe_offset=0]):
         return _x_dense(a, q, who, held)
-    if metric >= 15 or a[GRAPH_FN_LENT0] != 0 or q[_NN_PARAMS_LENGTH] != 0:
-        held = lent_home(a[0], q[1] * q[2])
+    if metric >= 15 or a[unsafe_offset=GRAPH_FN_LENT0] != 0 or q[unsafe_offset=_NN_PARAMS_LENGTH] != 0:
+        held = lent_home(a[unsafe_offset=0], q[unsafe_offset=1] * q[unsafe_offset=2])
         return Int(held.unsafe_ptr())
-    return _lent_word(slots, a[0], q[1] * q[2], q[0])
+    return _lent_word(slots, a[unsafe_offset=0], q[unsafe_offset=1] * q[unsafe_offset=2], q[unsafe_offset=0])
 
 
 def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     comptime who = "kneighbors_graph"
-    var n = q[1]
-    var d = q[2]
-    var k = q[3]
-    var include_self = q[6] != 0
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var k = q[unsafe_offset=3]
+    var include_self = q[unsafe_offset=6] != 0
     var held = List[Float32]()
     var slots = LentSlots()
-    var x = _nn_rows(a, q, who, q[5], held, slots)
-    var plan = _nn_plan(a, q, k, q[5], _f(ff, 0), 1.0, False)
+    var x = _nn_rows(a, q, who, q[unsafe_offset=5], held, slots)
+    var plan = _nn_plan(a, q, k, q[unsafe_offset=5], _f(ff, 0), 1.0, False)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
     try:
@@ -1595,7 +1595,7 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
         # `dup_gr_nbrs` rule and its n_neighbors < n_samples_fit refusal, cluster/neighbors_member.mojo
         # `_member_kneighbors_self`; this function kept a copy of that drop, which left out the farthest entry where
         # scikit-learn leaves out the first)
-        var options: List[Float64] = [Float64(k), Float64(q[4])]
+        var options: List[Float64] = [Float64(k), Float64(q[unsafe_offset=4])]
         _nn_graph_query(plan, state, 10, x if include_self else 0, n, d, options^)  # NB_QUERY_KNEIGHBORS_GRAPH
         var starts = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 6)
         var cols = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 7)
@@ -1609,20 +1609,20 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
 
 def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     comptime who = "radius_neighbors_graph"
-    var n = q[1]
-    var d = q[2]
-    var include_self = q[5] != 0
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var include_self = q[unsafe_offset=5] != 0
     var radius = _f(ff, 0)
     var held = List[Float32]()
     var slots = LentSlots()
-    var x = _nn_rows(a, q, who, q[4], held, slots)
-    var plan = _nn_plan(a, q, 1, q[4], _f(ff, 1), radius, True)
+    var x = _nn_rows(a, q, who, q[unsafe_offset=4], held, slots)
+    var plan = _nn_plan(a, q, 1, q[unsafe_offset=4], _f(ff, 1), radius, True)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
     try:
         # include_self=True queries X itself (each row its own neighbour at distance 0); False the fitted rows, each
         # left out of its own neighbours (the method's X=None), scikit-learn's two forms
-        var options: List[Float64] = [radius, Float64(q[3]), 0.0]
+        var options: List[Float64] = [radius, Float64(q[unsafe_offset=3]), 0.0]
         _nn_graph_query(plan, state, 9, x if include_self else 0, n, d, options^)  # NB_QUERY_RADIUS_GRAPH
         var starts = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 6)
         var cols = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 7)
@@ -1645,7 +1645,7 @@ def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
 def _word_int(q: _IP, slot: Int) -> Int:
     """An int slot a union form wrote (x_fft/fn_entry.mojo `_word_int`: the plain float64 of the value, or its
     Int64's bits): an Int64 of magnitude below 2**52 is the integer itself, anything else a float64's bits."""
-    var raw = q[slot]
+    var raw = q[unsafe_offset=slot]
     if raw > -4503599627370496 and raw < 4503599627370496:
         return raw
     return Int(bitcast[DType.float64](Int64(raw)))
@@ -1655,11 +1655,11 @@ def _csg_graph(a: _IP, q: _IP, square_text: String, who: String, mut held: _Grap
     """The graph (address 0, dtype int 0, rows int 1, columns int 2) as the csgraph runs read it; `held` keeps what
     the admission converted alive for the call. A dense graph lent on the device (lane w911a) is its hand-off slot, whose
     CSR the run makes there, and whose answers stay there."""
-    if q[1] != q[2]:
+    if q[unsafe_offset=1] != q[unsafe_offset=2]:
         raise Error(square_text)
-    if on_device(q[0]) and not _sparse(q[0]) and q[1] > 0:
-        return CsgGraph(q[1], 0, 0, 0, 0, _lent_word(held.slots, a[0], q[1] * q[1], q[0]))
-    held = _graph_of(a[0], q[0], q[1], q[2], who)
+    if on_device(q[unsafe_offset=0]) and not _sparse(q[unsafe_offset=0]) and q[unsafe_offset=1] > 0:
+        return CsgGraph(q[unsafe_offset=1], 0, 0, 0, 0, _lent_word(held.slots, a[unsafe_offset=0], q[unsafe_offset=1] * q[unsafe_offset=1], q[unsafe_offset=0]))
+    held = _graph_of(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], who)
     return CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data)
 
 
@@ -1672,10 +1672,10 @@ def _csg_sources(a: _IP, q: _IP, form_slot: Int, value_slot: Int, count_slot: In
     if form == 2:
         sources.append(Int32(_word_int(q, value_slot)))
     elif form == 1:
-        var count = q[count_slot]
-        var lent = a[GRAPH_FN_LENT0]
+        var count = q[unsafe_offset=count_slot]
+        var lent = a[unsafe_offset=GRAPH_FN_LENT0]
         for i in range(count):  # driver-loop: over the caller's source list (validated once)
-            var v = _F64P(unsafe_from_address=lent)[i]
+            var v = _F64P(unsafe_from_address=lent)[unsafe_offset=i]
             if v != v or Float64(Int(v)) != v:
                 raise Error("TypeError: indices must be integers")
             sources.append(Int32(Int(v)))
@@ -1749,18 +1749,18 @@ def _laplacian(a: _IP, q: _IP) raises:
     comptime who = "laplacian"
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: csgraph must be a square matrix or array", who, held)
-    var res = csg_laplacian(g, q[3] != 0, q[5] != 0, q[9] != 0)
+    var res = csg_laplacian(g, q[unsafe_offset=3] != 0, q[unsafe_offset=5] != 0, q[unsafe_offset=9] != 0)
     # SciPy returns the form it was given: a sparse csgraph's Laplacian as CSR (the four fields), a dense one's as the
     # dense N x N array (the field `lap` itself); the adapters read whichever fields the RESULT holds
     if res.stay.made():  # a dense graph lent on the device: its dense Laplacian is there
         _put(a, res.stay.field(0, String("lap"), [g.n, g.n]))
-    elif _sparse(q[0]):
+    elif _sparse(q[unsafe_offset=0]):
         _keep_csr32(a, String("lap"), res, g.n)
     else:
         _keep_dense_of_csr32(a, String("lap"), res, g.n)
-    if q[4] != 0 and res.stay.made():
+    if q[unsafe_offset=4] != 0 and res.stay.made():
         _put(a, res.stay.field(1, String("diag"), [g.n]))
-    elif q[4] != 0:
+    elif q[unsafe_offset=4] != 0:
         _keep_f32(a, String("diag"), Int(res.diag.unsafe_ptr()), g.n, 0)
     _ = res^  # lane w611a: `diag` is copied through its address above; the Laplacian outlives that read
     _ = held^
@@ -1779,16 +1779,16 @@ def _shortest_path(a: _IP, q: _IP) raises:
     var form = _csg_sources(a, q, 8, 9, 10, g.n, sources)
     var source_form = CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS
     var paths: CsgPaths
-    if q[3] == 2:
+    if q[unsafe_offset=3] == 2:
         if form != 0:
             raise Error("ValueError: Cannot specify indices with method == 'FW'.")
-        paths = csg_floyd_warshall(g, q[4] != 0, q[6] != 0, q[5] != 0)
-    elif q[3] == 3:
-        paths = csg_bellman_ford(g, q[4] != 0, q[6] != 0, source_form, sources, q[5] != 0)
+        paths = csg_floyd_warshall(g, q[unsafe_offset=4] != 0, q[unsafe_offset=6] != 0, q[unsafe_offset=5] != 0)
+    elif q[unsafe_offset=3] == 3:
+        paths = csg_bellman_ford(g, q[unsafe_offset=4] != 0, q[unsafe_offset=6] != 0, source_form, sources, q[unsafe_offset=5] != 0)
     else:
-        paths = csg_shortest_path(g, q[4] != 0, q[6] != 0, source_form, sources, q[5] != 0, False, Float32(0), who,
-                                  CSG_NEGATIVE_REFUSED if q[3] == 1 else CSG_NEGATIVE_JOHNSON)
-    _put_paths(a, paths, g.n, form == 2, q[5] != 0)
+        paths = csg_shortest_path(g, q[unsafe_offset=4] != 0, q[unsafe_offset=6] != 0, source_form, sources, q[unsafe_offset=5] != 0, False, Float32(0), who,
+                                  CSG_NEGATIVE_REFUSED if q[unsafe_offset=3] == 1 else CSG_NEGATIVE_JOHNSON)
+    _put_paths(a, paths, g.n, form == 2, q[unsafe_offset=5] != 0)
     _ = held^
 
 
@@ -1803,15 +1803,15 @@ def _dijkstra(a: _IP, q: _IP, ff: Int) raises:
     var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
     var sources = List[Int32]()
     var form = _csg_sources(a, q, 4, 5, 6, g.n, sources)
-    var min_only = q[9] != 0
-    var want_pred = q[7] != 0
+    var min_only = q[unsafe_offset=9] != 0
+    var want_pred = q[unsafe_offset=7] != 0
     if min_only and form == 0:
         # SciPy: every node a source, so every distance 0
         for v in range(g.n):  # driver-loop: over the nodes (the all-sources list, once)
             sources.append(Int32(v))
     var source_form = CSG_SOURCES_MIN_ONLY if min_only else (CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS)
     var has_limit = limit < Float64(Float32.MAX)
-    var paths = csg_shortest_path(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred, has_limit,
+    var paths = csg_shortest_path(g, q[unsafe_offset=3] != 0, q[unsafe_offset=8] != 0, source_form, sources, want_pred, has_limit,
                                   Float32(limit) if has_limit else Float32(0), who)
     var one = min_only or form == 2
     _put_paths(a, paths, g.n, one, want_pred)
@@ -1839,10 +1839,10 @@ def _minimum_spanning_tree(a: _IP, q: _IP) raises:
 def _host_ran(a: _IP, name: String, part: String, why: String) raises:
     """On a GPU library, the call's notice that `part` ran on the CPU (core/host_ran.mojo); nothing on the CPU library."""
     comptime if HOST_RAN_REPORTS:
-        if a[GRAPH_FN_SINK] != 0:
+        if a[unsafe_offset=GRAPH_FN_SINK] != 0:
             var texts: List[String] = [host_ran_text(name, part, why)]
             var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
-            result_notices_append(_SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[], texts, kinds)
+            result_notices_append(_SinkPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_SINK])[], texts, kinds)
 
 
 # 23 bellman_ford, 25 johnson (ints 0 dtype, 1 n, 2 m, 3 directed, 4 indices' form, 5 its one int, 6 its count, 7
@@ -1854,13 +1854,13 @@ def _negative_paths(a: _IP, q: _IP, johnson: Bool) raises:
     var sources = List[Int32]()
     var form = _csg_sources(a, q, 4, 5, 6, g.n, sources)
     var source_form = CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS
-    var want_pred = q[7] != 0
+    var want_pred = q[unsafe_offset=7] != 0
     var paths: CsgPaths
     if johnson:
-        paths = csg_shortest_path(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred, False, Float32(0), who,
+        paths = csg_shortest_path(g, q[unsafe_offset=3] != 0, q[unsafe_offset=8] != 0, source_form, sources, want_pred, False, Float32(0), who,
                                   CSG_NEGATIVE_JOHNSON)
     else:
-        paths = csg_bellman_ford(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred)
+        paths = csg_bellman_ford(g, q[unsafe_offset=3] != 0, q[unsafe_offset=8] != 0, source_form, sources, want_pred)
     _put_paths(a, paths, g.n, form == 2, want_pred)
     _ = held^
 
@@ -1871,8 +1871,8 @@ def _floyd_warshall(a: _IP, q: _IP) raises:
     comptime who = "floyd_warshall"
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
-    var paths = csg_floyd_warshall(g, q[3] != 0, q[8] != 0, q[7] != 0)
-    _put_paths(a, paths, g.n, False, q[7] != 0)
+    var paths = csg_floyd_warshall(g, q[unsafe_offset=3] != 0, q[unsafe_offset=8] != 0, q[unsafe_offset=7] != 0)
+    _put_paths(a, paths, g.n, False, q[unsafe_offset=7] != 0)
     _ = held^
 
 
@@ -1882,22 +1882,22 @@ def _traversal(a: _IP, q: _IP, depth: Bool) raises:
     var who = String("depth_first_order") if depth else String("breadth_first_order")
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
-    var start = q[4]
+    var start = q[unsafe_offset=4]
     if start < 0 or start >= g.n:
         raise Error("ValueError: mojolearn " + who + ": i_start must be a node, 0 to " + String(g.n - 1) + ", got "
                     + String(start))
     var walk = CsgOrder()
     if depth:
-        walk = csg_depth_first(g, start, q[3] != 0)
+        walk = csg_depth_first(g, start, q[unsafe_offset=3] != 0)
     else:
-        walk = csg_breadth_first(g, start, q[3] != 0)
+        walk = csg_breadth_first(g, start, q[unsafe_offset=3] != 0)
     if walk.stay.made():
         _put(a, walk.stay.field(0, String("node_array"), [walk.met]))
-        if q[5] != 0:
+        if q[unsafe_offset=5] != 0:
             _put(a, walk.stay.field(1, String("predecessors"), [g.n]))
     else:
         _put(a, result_words(String("node_array"), walk.order))
-        if q[5] != 0:
+        if q[unsafe_offset=5] != 0:
             _put(a, result_words(String("predecessors"), walk.pred))
     if depth:
         _host_ran(a, "sparse.csgraph." + who, "the walk", "its next node depends on every node it has met")
@@ -1910,7 +1910,7 @@ def _reverse_cuthill_mckee(a: _IP, q: _IP) raises:
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: mojolearn reverse_cuthill_mckee: graph must be a square matrix", who, held)
     var stay = GraphLent()
-    var perm = csg_reverse_cuthill_mckee(g, q[3] != 0, stay)
+    var perm = csg_reverse_cuthill_mckee(g, q[unsafe_offset=3] != 0, stay)
     if stay.made():
         _put(a, stay.field(0, String("perm"), [g.n]))
     else:
@@ -1924,25 +1924,25 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     # reads it: through float32, which holds whole numbers to 2^24
     var exact = 0  # the caller's own capacities (a CSR matrix's) and their dtype
     var exact_dtype = MEMBER_F32
-    if _sparse(q[0]):
-        var desc = sparse_desc_read(a[0], q[1], q[2], "maximum_flow")
+    if _sparse(q[unsafe_offset=0]):
+        var desc = sparse_desc_read(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], "maximum_flow")
         var kept = desc.data_dtype
         if desc.layout == MEMBER_SPARSE_CSR and (kept == MEMBER_F32 or kept == MEMBER_F64 or kept == MEMBER_I32
                                                  or kept == MEMBER_I64):
             exact = desc.data
             exact_dtype = kept
-    var n = q[1]
-    if n != q[2]:
+    var n = q[unsafe_offset=1]
+    if n != q[unsafe_offset=2]:
         raise Error("ValueError: graph must be specified as a square matrix.")
-    var source = q[3]
-    var sink = q[4]
+    var source = q[unsafe_offset=3]
+    var sink = q[unsafe_offset=4]
     if source < 0 or source >= n:
         raise Error("ValueError: source value (" + String(source) + ") must be between 0 and " + String(n - 1))
     if sink < 0 or sink >= n:
         raise Error("ValueError: sink value (" + String(sink) + ") must be between 0 and " + String(n - 1))
     if source == sink:
         raise Error("ValueError: source and sink vertices must differ")
-    var held = _graph_of(a[0], q[0], q[1], q[2], "maximum_flow")
+    var held = _graph_of(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], "maximum_flow")
     var g = CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data)
     _host_check_columns(g)
     var rows = List[Int32](length=max(g.nnz, 1), fill=Int32(0))
@@ -1957,27 +1957,27 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     var narrow = exact == 0
 
     def row(u: Int) {imm pr, imm pc, imm pm, imm po, imm given, imm kind, imm narrow}:
-        for e in range(Int(po[u]), Int(po[u + 1])):  # row u, once per call
+        for e in range(Int(po[unsafe_offset=u]), Int(po[unsafe_offset=u + 1])):  # row u, once per call
             var c = Int64(1)
             if given != 0 and kind == MEMBER_I32:
-                c = Int64(_I32P(unsafe_from_address=given)[e])
+                c = Int64(_I32P(unsafe_from_address=given)[unsafe_offset=e])
             elif given != 0 and kind == MEMBER_I64:
-                c = _I64P(unsafe_from_address=given)[e]
+                c = _I64P(unsafe_from_address=given)[unsafe_offset=e]
             elif given != 0:
-                var v = _F64P(unsafe_from_address=given)[e] if kind == MEMBER_F64 else Float64(
-                    _F32P(unsafe_from_address=given)[e])
+                var v = _F64P(unsafe_from_address=given)[unsafe_offset=e] if kind == MEMBER_F64 else Float64(
+                    _F32P(unsafe_from_address=given)[unsafe_offset=e])
                 if narrow and (v > 16777216.0 or v < -16777216.0):
-                    pm[u] = Int32(1)
+                    pm[unsafe_offset=u] = Int32(1)
                     return
                 if not (v > -4294967296.0 and v < 4294967296.0) or Float64(Int(v)) != v:
-                    pm[u] = Int32(2)
+                    pm[unsafe_offset=u] = Int32(2)
                     return
                 c = Int64(Int(v))
             if c > Int64(2147483647) or c < Int64(-2147483648):
-                pm[u] = Int32(3)
+                pm[unsafe_offset=u] = Int32(3)
                 return
-            pr[e] = Int32(u)
-            pc[e] = c
+            pr[unsafe_offset=e] = Int32(u)
+            pc[unsafe_offset=e] = c
 
     host_items(row, n, g.nnz + n)
     for u in range(n):  # the rows' marks (one compare each)
@@ -1995,15 +1995,15 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     if g.nnz > 0:
         cols = read_i32(held.indices, g.nnz)
     _ = held^  # the graph, read through its addresses above
-    var net = csg_maximum_flow(n, rows, cols, caps, source, sink, q[5])
+    var net = csg_maximum_flow(n, rows, cols, caps, source, sink, q[unsafe_offset=5])
     var value: List[Int64] = [net.value]
     _put(a, result_words(String("flow_value"), value, 0))
     # the flow as a CSR field, its values int32 (`_keep_csr`'s are float32)
     var starts = _bytes(n + 1, 8)
-    var wide = starts.unsafe_ptr().bitcast[Int64]()
+    var wide = starts.unsafe_ptr().unsafe_bitcast[Int64]()
 
     def widen(u: Int) {imm net, imm wide}:
-        wide[u] = Int64(net.indptr[u])
+        wide[unsafe_offset=u] = Int64(net.indptr[u])
 
     host_items(widen, n + 1, n + 1)
     _keep(a, String("flow.indptr"), MEMBER_I64, 1, n + 1, 0, starts^)
@@ -2016,18 +2016,18 @@ def _maximum_flow(a: _IP, q: _IP) raises:
 #    x_neighbors/csgraph_match.mojo: the graph stays sparse, a dense array's nonzeros are its edges
 def _bipartite_matching(a: _IP, q: _IP) raises:
     comptime who = "min_weight_full_bipartite_matching"
-    var nr = q[1]
-    var nc = q[2]
+    var nr = q[unsafe_offset=1]
+    var nc = q[unsafe_offset=2]
     var given: SparseTriples64  # the weights as float64, the numbers the caller gave
-    if _sparse(q[0]):
-        given = sparse_triples64(a[0], nr, nc, who)
+    if _sparse(q[unsafe_offset=0]):
+        given = sparse_triples64(a[unsafe_offset=0], nr, nc, who)
     elif nr * nc > 0:
-        given = dense_triples64(_F64P(unsafe_from_address=a[0]), nr, nc)
+        given = dense_triples64(_F64P(unsafe_from_address=a[unsafe_offset=0]), nr, nc)
     else:
         given = SparseTriples64()
     var rows = List[Int32]()
     var cols = List[Int32]()
-    csg_full_matching(nr, nc, given, q[3] != 0, rows, cols)
+    csg_full_matching(nr, nc, given, q[unsafe_offset=3] != 0, rows, cols)
     _put(a, result_words(String("row_ind"), rows))
     _put(a, result_words(String("col_ind"), cols))
 
@@ -2037,17 +2037,17 @@ def _bipartite_matching(a: _IP, q: _IP) raises:
 
 
 def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
-    var n = q[1]
-    var d = q[2]
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
     if n < 1:
         raise Error("ValueError: No points given")
     if d < 2:
         raise Error("ValueError: Need at least 2-D data")
     # the coordinates as their 64-bit words: a GPU column computes on them as whole numbers
     var points = List[UInt64](unsafe_uninit_length=n * d)
-    unsafe_memcpy(dest=points.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]),
+    unsafe_memcpy(dest=points.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]),
                   count=n * d)
-    var furthest = q[3] != 0
+    var furthest = q[unsafe_offset=3] != 0
     if operation == GRAPH_FN_CONVEX_HULL:
         var answer = convex_hull_of(points^, n, d)
         _put(a, result_words(String("vertices"), answer.vertices))
@@ -2080,28 +2080,28 @@ def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     (the field "points" or "halfspaces") for the next call to add to. The hull is made from every point again: its facets
     are decided exactly, so they are those of the union whatever the points came in."""
     var hull = operation != GRAPH_FN_HALFSPACES
-    if q[7] == 0:
-        if a[2] != 0:
+    if q[unsafe_offset=7] == 0:
+        if a[unsafe_offset=2] != 0:
             raise Error("RuntimeError: incremental mode not enabled or already closed")
         if hull:
             _spatial_hull(operation, a, q)
         else:
             _spatial_more(operation, a, q, ff)
         return
-    var n = q[1]
-    var d = q[2]
-    var more = q[8] if a[2] != 0 else 0
-    if more > 0 and q[9] != d:
-        raise Error("ValueError: mojolearn.spatial: the rows added have " + String(q[9]) + " columns, those before " + String(d))
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var more = q[unsafe_offset=8] if a[unsafe_offset=2] != 0 else 0
+    if more > 0 and q[unsafe_offset=9] != d:
+        raise Error("ValueError: mojolearn.spatial: the rows added have " + String(q[unsafe_offset=9]) + " columns, those before " + String(d))
     var rows = List[Float64](capacity=(n + more) * d)
-    rows.extend(fn_lent[DType.float64](a[0], n * d))
-    rows.extend(fn_lent[DType.float64](a[2], more * d))
+    rows.extend(fn_lent[DType.float64](a[unsafe_offset=0], n * d))
+    rows.extend(fn_lent[DType.float64](a[unsafe_offset=2], more * d))
     var addresses = List[Int](capacity=GRAPH_FN_ADDRESSES)
     for k in range(GRAPH_FN_ADDRESSES):  # small-loop(the request's addresses)
-        addresses.append(a[k])
+        addresses.append(a[unsafe_offset=k])
     var ints = List[Int](capacity=GRAPH_FN_INTS)
     for k in range(GRAPH_FN_INTS):  # small-loop(the request's ints)
-        ints.append(q[k])
+        ints.append(q[unsafe_offset=k])
     addresses[0] = Int(rows.unsafe_ptr())
     addresses[2] = 0
     ints[1] = n + more
@@ -2138,19 +2138,19 @@ def _u64_into(mut dst: List[UInt64], at: Int, address: Int, count: Int):
 
 
 def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
-    var n = q[1]
+    var n = q[unsafe_offset=1]
     if operation == GRAPH_FN_SPHERICAL_VORONOI:
-        var d = q[2]
+        var d = q[unsafe_offset=2]
         if n < 1:
             raise Error("ValueError: No points given")
         if d < 2:
             raise Error("ValueError: Need at least 2-D data")
         var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
-        if a[1] != 0:
-            if q[4] != d:
+        if a[unsafe_offset=1] != 0:
+            if q[unsafe_offset=4] != d:
                 raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
-                    + " coordinates, got " + String(q[4]))
-            _u64_into(param, 0, a[1], d)
+                    + " coordinates, got " + String(q[unsafe_offset=4]))
+            _u64_into(param, 0, a[unsafe_offset=1], d)
         var radius = _f(ff, 0)
         var near = identical_mul64(_f(ff, 1), radius)
         param[d + PARAM_RADIUS] = bitcast[DType.uint64](radius)
@@ -2158,7 +2158,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         param[d + PARAM_NEAR2] = bitcast[DType.uint64](identical_mul64(near, near))
         param[d + PARAM_RADIUS2] = bitcast[DType.uint64](identical_mul64(radius, radius))
         var points = List[UInt64](length=n * d, fill=UInt64(0))
-        _u64_into(points, 0, a[0], n * d)
+        _u64_into(points, 0, a[unsafe_offset=0], n * d)
         try:
             var answer = spherical_voronoi_of(points^, n, d, param)
             _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
@@ -2171,16 +2171,16 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                 raise Error("ValueError: Rank of input points must be at least " + String(d))
             raise problem
     elif operation == GRAPH_FN_HALFSPACES:
-        var d = q[2] - 1
+        var d = q[unsafe_offset=2] - 1
         if n < 1:
             raise Error("ValueError: No points given")
-        if a[1] == 0 or q[4] != d:
+        if a[unsafe_offset=1] == 0 or q[unsafe_offset=4] != d:
             raise Error("ValueError: Feasible point must be a (ndim-1,) array")
         if d < 2:
             raise Error("ValueError: Need at least 2-D data")
         var halves = List[UInt64](length=n * (d + 1) + d, fill=UInt64(0))
-        _u64_into(halves, 0, a[0], n * (d + 1))
-        _u64_into(halves, n * (d + 1), a[1], d)
+        _u64_into(halves, 0, a[unsafe_offset=0], n * (d + 1))
+        _u64_into(halves, n * (d + 1), a[unsafe_offset=1], d)
         var duals = List[UInt64]()
         var answer = halfspace_of(halves, n, d, duals)
         _put(a, _float64_field(String("intersections"), answer.meets, 2, d))
@@ -2192,8 +2192,8 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         _put(a, _float64_field(String("dual_area"), answer.area, 0, 0))
         _put(a, _float64_field(String("dual_volume"), answer.volume, 0, 0))
     else:
-        var d = q[2]
-        var rank = q[4]
+        var d = q[unsafe_offset=2]
+        var rank = q[unsafe_offset=4]
         if n < 1:
             raise Error("ValueError: No points given")
         if d < 2:
@@ -2201,14 +2201,14 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         if rank < 1 or rank > 3:
             raise Error("ValueError: mojolearn.spatial.tsearch: xi takes one point, a list of points or a table of them "
                 + "(one to three axes), got " + String(rank) + " axes")
-        if q[5 + rank - 1] != d:
+        if q[unsafe_offset=5 + rank - 1] != d:
             raise Error("ValueError: wrong dimensionality in xi")
         var asked = 1
         for k in range(rank - 1):  # small-loop(xi's axes but the last)
-            asked *= q[5 + k]
+            asked *= q[unsafe_offset=5 + k]
         var points = List[UInt64](length=(n + asked) * d, fill=UInt64(0))
-        _u64_into(points, 0, a[0], n * d)
-        _u64_into(points, n * d, a[1], asked * d)
+        _u64_into(points, 0, a[unsafe_offset=0], n * d)
+        _u64_into(points, n * d, a[unsafe_offset=1], asked * d)
         # a point that is not finite is in no simplex (SciPy answers -1): it is given the first point's place for the
         # tables, which hold finite numbers only, and its answer is put right below
         var unfit = List[Int32](length=asked, fill=Int32(0))
@@ -2220,13 +2220,13 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         def scan(i: Int) {imm px, imm pu, imm ps, imm n, imm d}:
             var finite = True
             for c in range(d):
-                if ((px[(n + i) * d + c] >> 52) & UInt64(0x7FF)) == UInt64(0x7FF):
+                if ((px[unsafe_offset=(n + i) * d + c] >> 52) & UInt64(0x7FF)) == UInt64(0x7FF):
                     finite = False
             if not finite:
                 for c in range(d):
-                    px[(n + i) * d + c] = px[c]
-                pu[i] = Int32(1)
-                ps[0] = Int32(1)
+                    px[unsafe_offset=(n + i) * d + c] = px[unsafe_offset=c]
+                pu[unsafe_offset=i] = Int32(1)
+                ps[unsafe_offset=0] = Int32(1)
 
         host_items(scan, asked, asked * d)
         var any_unfit = some[0] != 0  # (the lists are named after the last write through their addresses)
@@ -2240,7 +2240,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         elif rank == 2:
             _put(a, result_words(String("i"), found))
         else:
-            _put(a, result_words(String("i"), found, 2, q[6]))
+            _put(a, result_words(String("i"), found, 2, q[unsafe_offset=6]))
 
 
 # 49 .. 54 scipy.spatial's cKDTree / KDTree (lane w807): the functions its object calls, each on the product's own
@@ -2273,7 +2273,7 @@ def _kd_box(a: _IP, q: _IP, ff: Int, d: Int) raises -> List[Float64]:
         return List[Float64]()
     var box = List[Float64](length=d, fill=_f(ff, 3))
     if form == 2:
-        var given = fn_numbers(a[5], q[0])
+        var given = fn_numbers(a[unsafe_offset=5], q[unsafe_offset=0])
         if len(given) != d and len(given) != 1:
             raise Error("ValueError: operands could not be broadcast together: boxsize holds " + String(len(given))
                 + " lengths and the points have " + String(d) + " coordinates")
@@ -2299,18 +2299,18 @@ def _kd_boxed(address: Int, n: Int, d: Int, box: List[Float64], tree: Bool) rais
 
     def row(i: Int) {imm src, imm pr, imm po, imm box, imm d, imm tree}:
         for c in range(d):  # one point's coordinates
-            var v = Float64(src[i * d + c])
+            var v = Float64(src[unsafe_offset=i * d + c])
             var side = box[c]
             if side > 0.0:
                 if tree:
                     if v >= side:
-                        po[0] = Int32(1)
+                        po[unsafe_offset=0] = Int32(1)
                     if v < 0.0:
-                        po[1] = Int32(1)
+                        po[unsafe_offset=1] = Int32(1)
                 else:
                     v = v - floor(v / side) * side
-            pr[2 * i * d + c] = Float32(v)
-            pr[2 * i * d + d + c] = Float32(side)
+            pr[unsafe_offset=2 * i * d + c] = Float32(v)
+            pr[unsafe_offset=2 * i * d + d + c] = Float32(side)
 
     host_items(row, n, 2 * n * d)
     if out_of[0] != 0:
@@ -2337,46 +2337,46 @@ def _kd_plan(leafsize: Int, p: Float64, boxed: Bool) raises -> MemberPlan:
 def _kd_shape(q: _IP, at: Int) -> String:
     """The shape of the array whose rank is int `at` and whose extents follow, as Python prints it."""
     var dims = List[Int]()
-    for k in range(q[at]):  # small-loop(an array's axes)
-        dims.append(q[at + 1 + k])
+    for k in range(q[unsafe_offset=at]):  # small-loop(an array's axes)
+        dims.append(q[unsafe_offset=at + 1 + k])
     return shape_text(dims)
 
 
 def _kd_points(q: _IP, d: Int) raises -> Int:
     """How many points x holds: one (a vector of the tree's d coordinates) or a list of them."""
-    if q[3] == 1 and q[4] == d:
+    if q[unsafe_offset=3] == 1 and q[unsafe_offset=4] == d:
         return 1
-    if q[3] == 2 and q[5] == d:
-        return q[4]
-    if q[3] > 2 and q[4 + q[3] - 1] == d:
+    if q[unsafe_offset=3] == 2 and q[unsafe_offset=5] == d:
+        return q[unsafe_offset=4]
+    if q[unsafe_offset=3] > 2 and q[unsafe_offset=4 + q[unsafe_offset=3] - 1] == d:
         raise Error("ValueError: mojolearn.spatial.cKDTree: x takes one point or a list of points (one or two axes), got "
-            + String(q[3]) + " axes")
+            + String(q[unsafe_offset=3]) + " axes")
     raise Error("ValueError: x must consist of vectors of length " + String(d) + " but has shape " + _kd_shape(q, 3))
 
 
 def _kd_other(q: _IP, d: Int, method: String) raises -> Int:
     """The rows of the other tree's points (array 1), of the same d coordinates."""
-    if q[3] != 2:
+    if q[unsafe_offset=3] != 2:
         raise Error("ValueError: mojolearn.spatial.cKDTree." + method + ": other takes the other tree's points, a "
             + "matrix, got shape " + _kd_shape(q, 3))
-    if q[5] != d:
+    if q[unsafe_offset=5] != d:
         raise Error("ValueError: Trees passed to " + method + " have different dimensionality")
-    return q[4]
+    return q[unsafe_offset=4]
 
 
 def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who: String) raises -> List[Float64]:
     """The option words of a tree query that takes r as a number or an array (cluster/clext_trees.mojo: [0] 1 a number,
     2 an array, [1] the number, [2] the array's count, then `flags`, then the array). `wanted`: the count an array must
     have (-1: any, one axis)."""
-    var rank = q[12]
+    var rank = q[unsafe_offset=12]
     var count = 1
     for k in range(rank):  # small-loop(r's axes)
-        count *= q[13 + k]
-    var src = _F64P(unsafe_from_address=a[2])
+        count *= q[unsafe_offset=13 + k]
+    var src = _F64P(unsafe_from_address=a[unsafe_offset=2])
     var options = List[Float64](length=head + (count if rank > 0 else 0), fill=0.0)
     if rank == 0:
         options[0] = 1.0
-        options[1] = src[0]
+        options[1] = src[unsafe_offset=0]
     else:
         if wanted >= 0 and count != wanted and count != 1:
             raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number or one for each point "
@@ -2395,12 +2395,12 @@ def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who:
 def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
     """r of a method that takes one radius (array 2: a number, or an array of one)."""
     var count = 1
-    for k in range(q[12]):  # small-loop(r's axes)
-        count *= q[13 + k]
+    for k in range(q[unsafe_offset=12]):  # small-loop(r's axes)
+        count *= q[unsafe_offset=13 + k]
     if count != 1:
         raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number, got shape "
             + _kd_shape(q, 12))
-    return _F64P(unsafe_from_address=a[2])[0]
+    return _F64P(unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0]
 
 
 def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
@@ -2448,8 +2448,8 @@ def _kd_weighted_count(plan: MemberPlan, a: _IP, mine_at: Int, theirs_at: Int, n
         widest = max(widest, radii[j])
     if n == 0 or no == 0 or not (widest >= Float32(0.0)):
         return List[Float64](length=len(radii), fill=0.0)
-    var mine = _kd_weights(a[GRAPH_FN_LENT0], n)
-    var theirs = _kd_weights(a[GRAPH_FN_LENT1], no)
+    var mine = _kd_weights(a[unsafe_offset=GRAPH_FN_LENT0], n)
+    var theirs = _kd_weights(a[unsafe_offset=GRAPH_FN_LENT1], no)
     var sums = List[Float64]()
     var state = _nn_state(plan, theirs_at, no, d)
     var call = member_call_of(plan, state)
@@ -2497,25 +2497,25 @@ def _kd_weighted(starts: _I32P, rows: _I64P, near: _F32P, mine: List[UInt64], th
 
 
 def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
-    var n = q[1]
-    var d = q[2]
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
     if _f(ff, 1) < 0.0:
         raise Error("ValueError: eps must be non-negative")
     # where the tree's points and the asked ones (the other tree's) are read, and their words a row
     var box = _kd_box(a, q, ff, d)
-    var data_at = a[0]
-    var asked_at = a[1]
+    var data_at = a[unsafe_offset=0]
+    var asked_at = a[unsafe_offset=1]
     var wide = d
     var boxed_data = List[Float32]()
     var boxed_asked = List[Float32]()
     if len(box) > 0:
-        boxed_data = _kd_boxed(a[0], n, d, box, True)
+        boxed_data = _kd_boxed(a[unsafe_offset=0], n, d, box, True)
         data_at = Int(boxed_data.unsafe_ptr())
         wide = 2 * d
         # (an array of another shape is refused in words where the operation reads it)
-        var asked_rows = q[4] if q[3] == 2 and q[5] == d else (1 if q[3] == 1 and q[4] == d else 0)
-        if a[1] != 0 and asked_rows > 0:
-            boxed_asked = _kd_boxed(a[1], asked_rows, d, box, False)
+        var asked_rows = q[unsafe_offset=4] if q[unsafe_offset=3] == 2 and q[unsafe_offset=5] == d else (1 if q[unsafe_offset=3] == 1 and q[unsafe_offset=4] == d else 0)
+        if a[unsafe_offset=1] != 0 and asked_rows > 0:
+            boxed_asked = _kd_boxed(a[unsafe_offset=1], asked_rows, d, box, False)
             asked_at = Int(boxed_asked.unsafe_ptr())
     _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
     _ = len(boxed_data)  # read through their addresses by the member
@@ -2524,9 +2524,9 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 
 def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at: Int, wide: Int) raises:
     """`_kdtree` over the points at `data_at` and `asked_at`, `wide` words a row (d, or 2 d in a periodic box)."""
-    var n = q[1]
-    var d = q[2]
-    var plan = _kd_plan(q[23], _f(ff, 0), wide != d)
+    var n = q[unsafe_offset=1]
+    var d = q[unsafe_offset=2]
+    var plan = _kd_plan(q[unsafe_offset=23], _f(ff, 0), wide != d)
     if operation == GRAPH_FN_KD_QUERY:
         # query(x, k, eps, p, distance_upper_bound): the member's query of min(k, n) neighbours; a neighbour that is
         # missing (k above n) or not nearer than the bound has the distance infinity and the index n, as SciPy's
@@ -2538,7 +2538,7 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
         var most = k
         var least = k
         if listed:
-            ranks = _kd_ranks(a[GRAPH_FN_LENT0], q[13])
+            ranks = _kd_ranks(a[unsafe_offset=GRAPH_FN_LENT0], q[unsafe_offset=13])
             k = len(ranks)
             most = ranks[0]
             least = ranks[0]
@@ -2567,17 +2567,17 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
 
                 def row(i: Int) {imm near, imm rows, imm pd, imm pi, imm k, imm kk, imm upper}:
                     for j in range(kk):  # the query's neighbours, nearest first
-                        var v = Float64(near[i * kk + j])
+                        var v = Float64(near[unsafe_offset=i * kk + j])
                         if v < upper:
-                            pd[i * k + j] = v
-                            pi[i * k + j] = rows[i * kk + j]
+                            pd[unsafe_offset=i * k + j] = v
+                            pi[unsafe_offset=i * k + j] = rows[unsafe_offset=i * kk + j]
 
                 def chosen(i: Int) {imm near, imm rows, imm pd, imm pi, imm ranks, imm k, imm kk, imm upper}:
                     for j in range(k):  # the neighbours of the list's ranks
                         var at = ranks[j] - 1
-                        if at < kk and Float64(near[i * kk + at]) < upper:
-                            pd[i * k + j] = Float64(near[i * kk + at])
-                            pi[i * k + j] = rows[i * kk + at]
+                        if at < kk and Float64(near[unsafe_offset=i * kk + at]) < upper:
+                            pd[unsafe_offset=i * k + j] = Float64(near[unsafe_offset=i * kk + at])
+                            pi[unsafe_offset=i * k + j] = rows[unsafe_offset=i * kk + at]
 
                 if listed:
                     host_items(chosen, nq, nq * k)
@@ -2587,10 +2587,10 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
                 member_free(plan, call)
         # x one point: the answers lose the points' axis; k = 1 (not a list of one): they lose the neighbours' axis
         # (SciPy's shapes)
-        if q[3] == 2 and (k > 1 or listed):
+        if q[unsafe_offset=3] == 2 and (k > 1 or listed):
             _put(a, result_words(String("d"), dist, 2, k))
             _put(a, result_words(String("i"), ids, 2, k))
-        elif q[3] == 1 and k == 1 and not listed:
+        elif q[unsafe_offset=3] == 1 and k == 1 and not listed:
             _put(a, result_words(String("d"), dist, 0))
             _put(a, result_words(String("i"), ids, 0))
         else:
@@ -2603,20 +2603,20 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
         var no = _kd_other(q, d, String("count_neighbors"))
         var none = List[Float64]()
         var options = _kd_radii(a, q, 3, none, -1, String("count_neighbors"))
-        var radii = len(options) - 3 if q[12] > 0 else 1
+        var radii = len(options) - 3 if q[unsafe_offset=12] > 0 else 1
         var totals = List[Int64](length=radii, fill=Int64(0))
-        if q[22] == 0:
+        if q[unsafe_offset=22] == 0:
             for j in range(1, radii):  # small-loop(the caller's radii)
                 if not (options[3 + j] >= options[3 + j - 1]):
                     raise Error("ValueError: mojolearn.spatial.cKDTree.count_neighbors: with cumulative=False the radii "
                         + "are the ends of the bins and must not decrease")
-        if a[GRAPH_FN_LENT0] != 0 or a[GRAPH_FN_LENT1] != 0:
+        if a[unsafe_offset=GRAPH_FN_LENT0] != 0 or a[unsafe_offset=GRAPH_FN_LENT1] != 0:
             var limits = List[Float32](capacity=radii)
             for j in range(radii):  # small-loop(the caller's radii, as the distances are; a NaN holds no pair)
-                var r = Float32(options[1] if q[12] == 0 else options[3 + j])
+                var r = Float32(options[1] if q[unsafe_offset=12] == 0 else options[3 + j])
                 limits.append(r if r == r else Float32(-1.0))
-            var sums = _kd_weighted_count(plan, a, data_at, asked_at, n, no, wide, limits, q[22] != 0)
-            _put(a, result_words(String("result"), sums, 0 if q[12] == 0 else 1))
+            var sums = _kd_weighted_count(plan, a, data_at, asked_at, n, no, wide, limits, q[unsafe_offset=22] != 0)
+            _put(a, result_words(String("result"), sums, 0 if q[unsafe_offset=12] == 0 else 1))
             return
         if n > 0 and no > 0 and radii > 0:
             var state = _nn_state(plan, data_at, n, wide)
@@ -2625,14 +2625,14 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
                 _nn_graph_query(plan, state, 3, asked_at, no, wide, options^)  # CX_QUERY_TWO_POINT
                 var found = _kd_block[DType.int64](plan, state, 11)
                 for j in range(radii):  # small-loop(the caller's radii)
-                    totals[j] = found[j]
+                    totals[j] = found[unsafe_offset=j]
             finally:
                 member_free(plan, call)
-        if q[22] == 0:
+        if q[unsafe_offset=22] == 0:
             for back in range(1, radii):  # small-loop(the caller's radii, the last first): each bin its own pairs
                 var j = radii - back
                 totals[j] -= totals[j - 1]
-        if q[12] == 0:
+        if q[unsafe_offset=12] == 0:
             _put(a, result_words(String("result"), totals, 0))
         else:
             _put(a, result_words(String("result"), totals))
@@ -2647,7 +2647,7 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
     if operation == GRAPH_FN_KD_BALL_POINT:
         asked = asked_at
         nq = _kd_points(q, d)
-        lengths = q[22] != 0
+        lengths = q[unsafe_offset=22] != 0
         var flags: List[Float64] = [0.0, 1.0 if lengths else 0.0, 0.0]
         options = _kd_radii(a, q, 6, flags, nq, String("query_ball_point"))
     elif operation == GRAPH_FN_KD_PAIRS:
@@ -2687,7 +2687,7 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
                     var pn = narrow.unsafe_ptr()
 
                     def lower(t: Int) {imm rows, imm pn}:
-                        pn[t] = Int32(rows[t])
+                        pn[unsafe_offset=t] = Int32(rows[unsafe_offset=t])
 
                     host_items(lower, total, total)
                     near = _copied(member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 8).data, total, 4)
@@ -2698,7 +2698,7 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
         finally:
             member_free(plan, call)
     if lengths:
-        if q[3] == 1:
+        if q[unsafe_offset=3] == 1:
             _put(a, result_words(String("results"), counts, 0))
         else:
             _put(a, result_words(String("results"), counts))
@@ -2730,16 +2730,16 @@ def _kd_pairs(starts: List[Int32], rows: _I64P, n: Int) -> List[Int64]:
     var pa = at.unsafe_ptr()
 
     def tally(i: Int) {imm ps, imm pf, imm pa, imm rows}:
-        var low = Int(ps[i])
-        var high = Int(ps[i + 1])
+        var low = Int(ps[unsafe_offset=i])
+        var high = Int(ps[unsafe_offset=i + 1])
         while low < high:  # the first of the row's ascending numbers above i
             var middle = (low + high) // 2
-            if Int(rows[middle]) <= i:
+            if Int(rows[unsafe_offset=middle]) <= i:
                 low = middle + 1
             else:
                 high = middle
-        pf[i] = Int32(low)
-        pa[i + 1] = Int(ps[i + 1]) - low
+        pf[unsafe_offset=i] = Int32(low)
+        pa[unsafe_offset=i + 1] = Int(ps[unsafe_offset=i + 1]) - low
 
     host_items(tally, n, 8 * n)
     for i in range(n):  # the running sum: each place is the sum of the counts before it
@@ -2748,10 +2748,10 @@ def _kd_pairs(starts: List[Int32], rows: _I64P, n: Int) -> List[Int64]:
     var pp = pairs.unsafe_ptr()
 
     def place(i: Int) {imm ps, imm pf, imm pa, imm pp, imm rows}:
-        var to = pa[i]
-        for t in range(Int(pf[i]), Int(ps[i + 1])):  # the row's numbers above i
-            pp[2 * to] = Int64(i)
-            pp[2 * to + 1] = rows[t]
+        var to = pa[unsafe_offset=i]
+        for t in range(Int(pf[unsafe_offset=i]), Int(ps[unsafe_offset=i + 1])):  # the row's numbers above i
+            pp[unsafe_offset=2 * to] = Int64(i)
+            pp[unsafe_offset=2 * to + 1] = rows[unsafe_offset=t]
             to += 1
 
     host_items(place, n, 2 * at[n] + n)
@@ -2767,7 +2767,7 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: single_source_shortest_path_length: graph must be a square matrix", who,
                        held)
-    var source = q[3]
+    var source = q[unsafe_offset=3]
     if source < 0:
         raise Error("ValueError: The 'source' parameter of single_source_shortest_path_length must be an int in the "
             + "range [0, inf). Got " + String(source) + " instead.")
@@ -2789,11 +2789,11 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
         _ = held^
         return
     var lengths = _bytes(g.n, 8)
-    var out = lengths.unsafe_ptr().bitcast[Int64]()
+    var out = lengths.unsafe_ptr().unsafe_bitcast[Int64]()
     var dist = paths.dist.unsafe_ptr()
 
     def level(v: Int) {imm out, imm dist}:
-        out[v] = csg_level(dist[v])
+        out[unsafe_offset=v] = csg_level(dist[unsafe_offset=v])
 
     host_items(level, g.n, g.n)
     _ = len(paths.dist)  # read through `dist` above
@@ -2817,16 +2817,16 @@ comptime _NOT_SORTED_TEXT: StaticString = "Precomputed sparse input was not sort
 
 def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     comptime who = "sort_graph_by_row_values"
-    var rows = q[1]
-    var cols = q[2]
-    if not _sparse(q[0]):
+    var rows = q[unsafe_offset=1]
+    var cols = q[unsafe_offset=2]
+    if not _sparse(q[unsafe_offset=0]):
         raise Error("ValueError: The 'graph' parameter of sort_graph_by_row_values must be a sparse matrix. Got a "
             + "dense array of shape (" + String(rows) + ", " + String(cols) + ") instead.")
-    var layout = Int(_I64P(unsafe_from_address=a[0])[0])  # the mojolearn_sparse descriptor's first word
-    if layout != MEMBER_SPARSE_CSR and q[3] == 0:
+    var layout = Int(_I64P(unsafe_from_address=a[unsafe_offset=0])[unsafe_offset=0])  # the mojolearn_sparse descriptor's first word
+    if layout != MEMBER_SPARSE_CSR and q[unsafe_offset=3] == 0:
         raise Error("ValueError: The input graph is not in CSR format. Use copy=True to allow the conversion to CSR "
             + "format.")
-    var csr = member_csr_admit(MemberMatrix(a[0], rows, cols, q[0]), who, False)
+    var csr = member_csr_admit(MemberMatrix(a[unsafe_offset=0], rows, cols, q[unsafe_offset=0]), who, False)
     member_csr_offsets_check(csr, who)
     var nnz = csr.nnz
     var offsets = List[Int32](unsafe_uninit_length=rows + 1)
@@ -2844,11 +2844,11 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
               Int(sorted_vals.unsafe_ptr()), nnz)
     # scikit-learn's EfficiencyWarning: a graph that is no CSR, or whose values the sort moved (a sorted graph's values
     # are the same words after it: one parallel compare, only for a caller who asks the warning)
-    if q[4] != 0 and (layout != MEMBER_SPARSE_CSR or (nnz > 0 and not host_bytes_equal(
+    if q[unsafe_offset=4] != 0 and (layout != MEMBER_SPARSE_CSR or (nnz > 0 and not host_bytes_equal(
             values, Int(sorted_vals.unsafe_ptr()), nnz * 4))):
         var texts: List[String] = [String(_NOT_SORTED_TEXT)]
         var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_EFFICIENCY]
-        result_notices_append(_SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[], texts, kinds)
+        result_notices_append(_SinkPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_SINK])[], texts, kinds)
     _ = len(offsets)  # read through raw addresses above
     _ = len(sorted_cols)
     _ = len(sorted_vals)
@@ -2860,10 +2860,10 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
 
 
 def _given64(a: _IP, q: _IP, who: String) raises -> SparseTriples64:
-    if _sparse(q[0]):
-        return sparse_triples64(a[0], q[1], q[2], who)
-    if q[1] * q[2] > 0:
-        return dense_triples64(_F64P(unsafe_from_address=a[0]), q[1], q[2])
+    if _sparse(q[unsafe_offset=0]):
+        return sparse_triples64(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], who)
+    if q[unsafe_offset=1] * q[unsafe_offset=2] > 0:
+        return dense_triples64(_F64P(unsafe_from_address=a[unsafe_offset=0]), q[unsafe_offset=1], q[unsafe_offset=2])
     return SparseTriples64()
 
 
@@ -2887,35 +2887,35 @@ def _put_mask(a: _IP, mask: List[Int32], n: Int) raises:
 
 
 def _predecessors_shape_check(q: _IP, rows: Int, n: Int, who: String) raises:
-    if q[10] != rows or q[11] != n:
-        raise Error("ValueError: mojolearn " + who + ": predecessors has shape (" + String(q[10]) + ", " + String(q[11])
+    if q[unsafe_offset=10] != rows or q[unsafe_offset=11] != n:
+        raise Error("ValueError: mojolearn " + who + ": predecessors has shape (" + String(q[unsafe_offset=10]) + ", " + String(q[unsafe_offset=11])
                     + "), expected (" + String(rows) + ", " + String(n) + ")")
 
 
 def _predecessors(a: _IP, q: _IP, rows: Int, n: Int, who: String) raises -> List[Int32]:
     _predecessors_shape_check(q, rows, n, who)
-    return read_i32(a[1], rows * n)
+    return read_i32(a[unsafe_offset=1], rows * n)
 
 
 def _mask_shape_check(q: _IP, n: Int) raises:
-    if q[10] != n or q[11] != n:
-        raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[10]) + ", "
-                    + String(q[11]) + "), expected (" + String(n) + ", " + String(n) + ")")
+    if q[unsafe_offset=10] != n or q[unsafe_offset=11] != n:
+        raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[unsafe_offset=10]) + ", "
+                    + String(q[unsafe_offset=11]) + "), expected (" + String(n) + ", " + String(n) + ")")
 
 
 def _dense_forms_lent(operation: Int, a: _IP, q: _IP, n: Int, null_value: Float64) raises:
     """`_dense_forms` of n >= 1 nodes whose graph or mask was lent on the device (lane w911a): read there, answered there."""
     var stay = GraphLent()
     if operation == GRAPH_FN_MASKED_FROM_DENSE:
-        null_mask_lent(a[0], n, null_value, q[3] != 0, q[4] != 0, stay)
+        null_mask_lent(a[unsafe_offset=0], n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0, stay)
         _put(a, stay.field(0, String("data"), [n, n]))
         _put(a, stay.field(1, String("mask"), [n, n]))
         return
     var masked = operation == GRAPH_FN_FROM_MASKED
     if masked:
         _mask_shape_check(q, n)
-    var kept = sparse_form_lent(a[0], on_device(q[0]), a[1] if masked else 0, on_device(q[12]), n, null_value,
-                                q[3] != 0, q[4] != 0, stay)
+    var kept = sparse_form_lent(a[unsafe_offset=0], on_device(q[unsafe_offset=0]), a[unsafe_offset=1] if masked else 0, on_device(q[unsafe_offset=12]), n, null_value,
+                                q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0, stay)
     _put(a, stay.field(0, String("csgraph.indptr"), [n + 1]))
     _put(a, stay.field(1, String("csgraph.indices"), [kept]))
     _put(a, stay.field(2, String("csgraph.data"), [kept]))
@@ -2926,16 +2926,16 @@ def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     """csgraph_from_dense, csgraph_masked_from_dense and csgraph_from_masked: a dense graph's own numbers. Float 0
     null_value; ints 0 the graph's dtype, 3 nan_null, 4 infinity_null; csgraph_from_masked's mask (uint8) at address 1, its
     dtype int 12."""
-    var n = q[1]
-    if n != q[2]:
+    var n = q[unsafe_offset=1]
+    if n != q[unsafe_offset=2]:
         raise Error("ValueError: compressed sparse graph must be shape (N, N)")
     var null_value = _f(ff, 0)
-    if n > 0 and on_device(q[0] | q[12]):
+    if n > 0 and on_device(q[unsafe_offset=0] | q[unsafe_offset=12]):
         _dense_forms_lent(operation, a, q, n, null_value)
         return
-    var v = fn_numbers(a[0], n * n)
+    var v = fn_numbers(a[unsafe_offset=0], n * n)
     if operation == GRAPH_FN_MASKED_FROM_DENSE:
-        var mask = null_mask(v, n, null_value, q[3] != 0, q[4] != 0)
+        var mask = null_mask(v, n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0)
         _put(a, result_words(String("data"), v, 2, max(n, 1)))
         _put_mask(a, mask, n)
         return
@@ -2943,11 +2943,11 @@ def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     if operation == GRAPH_FN_FROM_MASKED:
         _mask_shape_check(q, n)
         if n > 0:
-            var flags = read_i8(a[1], n * n)
+            var flags = read_i8(a[unsafe_offset=1], n * n)
             given.reserve(n * n)
             for k in range(n * n):  # small-loop(one flag per entry, once per call)
                 given.append(Int32(1 if flags[k] != 0 else 0))
-    _put_arcs(a, String("csgraph"), sparse_form(v, given, n, null_value, q[3] != 0, q[4] != 0))
+    _put_arcs(a, String("csgraph"), sparse_form(v, given, n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0))
 
 
 def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
@@ -2959,9 +2959,9 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         return
     if operation == GRAPH_FN_MOST_PAIRS or operation == GRAPH_FN_STRUCTURAL_RANK:
         var given = _given64(a, q, name)
-        var of_row = csg_most_pairs(q[1], q[2], given)
+        var of_row = csg_most_pairs(q[unsafe_offset=1], q[unsafe_offset=2], given)
         var pairs = 0
-        var of_col = List[Int32](length=q[2], fill=Int32(-1))
+        var of_col = List[Int32](length=q[unsafe_offset=2], fill=Int32(-1))
         for u in range(len(of_row)):  # small-loop(one word per row)
             if of_row[u] >= 0:
                 pairs += 1
@@ -2969,22 +2969,22 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         if operation == GRAPH_FN_STRUCTURAL_RANK:
             var rank: List[Int64] = [Int64(pairs)]
             _put(a, result_words(String("rank"), rank, 0))
-        elif q[4] == 0:
+        elif q[unsafe_offset=4] == 0:
             _put(a, result_words(String("perm"), of_col))
         else:
             _put(a, result_words(String("perm"), of_row))
         return
-    var n = q[1]
-    if n != q[2]:
+    var n = q[unsafe_offset=1]
+    if n != q[unsafe_offset=2]:
         raise Error("ValueError: compressed-sparse graph must be shape (N, N)")
-    var directed = q[3] != 0
+    var directed = q[unsafe_offset=3] != 0
     if operation == GRAPH_FN_BREADTH_TREE or operation == GRAPH_FN_DEPTH_TREE:
-        var start = q[4]
+        var start = q[unsafe_offset=4]
         if start < 0 or start >= n:
             raise Error("ValueError: mojolearn " + name + ": i_start must be a node, 0 to " + String(n - 1) + ", got "
                         + String(start))
         var given = _given64(a, q, name)
-        var g = arcs_of(given, n, not _sparse(q[0]))
+        var g = arcs_of(given, n, not _sparse(q[unsafe_offset=0]))
         var walked = CsgGraph(n, len(g.to), Int(g.starts.unsafe_ptr()), Int(g.to.unsafe_ptr()), 0)
         var walk = csg_depth_first(walked, start, directed) if operation == GRAPH_FN_DEPTH_TREE else csg_breadth_first(
             walked, start, directed)
@@ -2995,17 +2995,17 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _host_ran(a, "sparse.csgraph." + name, "the walk", "its next node depends on every node it has met")
         return
     var given = _given64(a, q, name)
-    var g = arcs_of(given, n, not _sparse(q[0]))
+    var g = arcs_of(given, n, not _sparse(q[unsafe_offset=0]))
     if operation == GRAPH_FN_RECONSTRUCT_PATH:
-        if q[10] != n or q[11] != 1:
+        if q[unsafe_offset=10] != n or q[unsafe_offset=11] != 1:
             raise Error("ValueError: mojolearn reconstruct_path: predecessors must hold one node per node, (" + String(n)
                         + ",)")
-        _put_arcs(a, String("cstree"), tree_of(g, read_i32(a[1], n), directed))
-    elif operation == GRAPH_FN_DIST_MATRIX and n > 0 and on_device(q[12]):
+        _put_arcs(a, String("cstree"), tree_of(g, read_i32(a[unsafe_offset=1], n), directed))
+    elif operation == GRAPH_FN_DIST_MATRIX and n > 0 and on_device(q[unsafe_offset=12]):
         # the predecessors (int 12 their dtype) lent on the device, where shortest_path left them (lane w911a)
         _predecessors_shape_check(q, n, n, name)
         var stay = GraphLent()
-        distances_along_lent(g, a[1], directed, _f(ff, 0), stay)
+        distances_along_lent(g, a[unsafe_offset=1], directed, _f(ff, 0), stay)
         _put(a, stay.field(0, String("dist_matrix"), [n, n]))
     elif operation == GRAPH_FN_DIST_MATRIX:
         var dist = distances_along(g, _predecessors(a, q, n, n, name), directed, _f(ff, 0))
@@ -3017,19 +3017,19 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         if masked:
             _put_mask(a, made.mask, n)
     else:
-        var source = q[4]
-        var sink = q[5]
+        var source = q[unsafe_offset=4]
+        var sink = q[unsafe_offset=5]
         if source < 0 or source >= n or sink < 0 or sink >= n:
             raise Error("ValueError: mojolearn yen: source and sink must be nodes, 0 to " + String(n - 1) + ", got "
                         + String(source) + " and " + String(sink))
-        if q[6] < 1:
-            raise Error("ValueError: mojolearn yen: K must be at least 1, got " + String(q[6]))
-        var ways = shortest_ways(g, directed, q[8] != 0, source, sink, q[6])
+        if q[unsafe_offset=6] < 1:
+            raise Error("ValueError: mojolearn yen: K must be at least 1, got " + String(q[unsafe_offset=6]))
+        var ways = shortest_ways(g, directed, q[unsafe_offset=8] != 0, source, sink, q[unsafe_offset=6])
         var lengths = List[Float64](capacity=len(ways))
         for k in range(len(ways)):  # small-loop(one word per path)
             lengths.append(ways[k].length)
         _put(a, result_words(String("dist_array"), lengths))
-        if q[7] != 0:
+        if q[unsafe_offset=7] != 0:
             _put(a, result_words(String("predecessors"), ways_before(ways, n), 2, n))
 
 

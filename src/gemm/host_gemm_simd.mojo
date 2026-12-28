@@ -51,7 +51,7 @@ comptime HgV = SIMD[DType.float32, HG_W]
 comptime HgU = SIMD[DType.uint32, HG_W]
 comptime HOST_GEMM_SIMD_SABOTAGE = is_defined["MOJOLEARN_HOST_GEMM_SIMD_SABOTAGE"]()
 
-comptime HgPtr = UnsafePointer[Float32, MutUntrackedOrigin]
+comptime HgPtr = Pointer[Float32, MutUntrackedOrigin]
 
 
 @always_inline
@@ -65,8 +65,8 @@ def _value_flip_v(v: HgV) -> HgV:
 @always_inline
 def _a_eff(a: HgPtr, op: Int, i: Int, p: Int, m: Int, k: Int) -> Float32:
     if op == OP_TN:
-        return a[p * m + i]
-    return a[i * k + p]
+        return a[unsafe_offset=p * m + i]
+    return a[unsafe_offset=i * k + p]
 
 
 def _fold_rows(parts: HgPtr, pcount: Int) -> HgV:
@@ -141,10 +141,10 @@ def _host_gemm_cols(
             for p in range(k):
                 var v: Float32
                 if op == OP_NT:
-                    v = bp[j * k + p]
+                    v = bp[unsafe_offset=j * k + p]
                 else:
-                    v = bp[p * n + j]
-                pp[(jb * k + p) * HG_W + l] = ftz(v)
+                    v = bp[unsafe_offset=p * n + j]
+                pp[unsafe_offset=(jb * k + p) * HG_W + l] = ftz(v)
     var ap = rebind[HgPtr](a.unsafe_ptr())
     var cp = rebind[HgPtr](c.unsafe_ptr())
     var parts = List[Float32](length=HG_R * (pcount + 1) * HG_W, fill=Float32(0.0))
@@ -156,7 +156,7 @@ def _host_gemm_cols(
         var r2 = i0 + (2 if nr > 2 else 0)
         var r3 = i0 + (3 if nr > 3 else 0)
         for jb in range(nb):
-            var pb = pp + jb * k * HG_W
+            var pb = pp.unsafe_offset(jb * k * HG_W)
             for t in range(pcount):
                 var lo = leaf_begin(t, leaf)
                 var hi = leaf_end(t, leaf, k)
@@ -191,14 +191,14 @@ def _host_gemm_cols(
                 if pcount == 1:
                     out = ftz_v[HG_W](sp.unsafe_load[width=HG_W](r * stride))
                 else:
-                    out = _fold_rows(sp + r * stride, pcount)
+                    out = _fold_rows(sp.unsafe_offset(r * stride), pcount)
                 var i = i0 + r
                 var j0 = jb * HG_W
                 if j0 + HG_W <= n:
                     cp.unsafe_store(i * n + j0, out)
                 else:
                     for l in range(n - j0):
-                        cp[i * n + j0 + l] = out[l]
+                        cp[unsafe_offset=i * n + j0 + l] = out[l]
     _ = panel^
     _ = parts^
     return c^

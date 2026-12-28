@@ -54,7 +54,7 @@ def host_bytes_equal(left: Int, right: Int, count: Int) -> Bool:
             if lw.unsafe_load[width=1, alignment=1](j) != rw.unsafe_load[width=1, alignment=1](j):
                 differ = True
             j += 1
-        flags[unit] = Int(differ)
+        flags[unsafe_offset=unit] = Int(differ)
     host_parallelize(task, units)
     for flag in failures:  # metadata: one status per independent byte range
         if flag != 0:
@@ -62,6 +62,6 @@ def host_bytes_equal(left: Int, right: Int, count: Int) -> Bool:
     var lb = _HBE_U8P(unsafe_from_address=left)
     var rb = _HBE_U8P(unsafe_from_address=right)
     for i in range(words * 8, count):  # small-loop(at most seven tail bytes)
-        if lb[i] != rb[i]:
+        if lb[unsafe_offset=i] != rb[unsafe_offset=i]:
             return False
     return True

@@ -225,7 +225,7 @@ struct MselProgSlot(Movable):
         self.slot = -1
         self.owned = True
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.owned and self.slot >= 0:
             try:
                 var ids: List[Int] = [self.slot]
@@ -345,7 +345,7 @@ struct MselSplitPlan(Movable):
         self.folds_id = -1
         self.folds_entry = entry_ref_unresolved()
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.folds_id >= 0:
             try:
                 _ = msel_store_free(self.folds_entry, self.folds_id)
@@ -440,7 +440,7 @@ struct MselHeld(Movable):
         self.id = -1
         self.owned = True
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.owned and self.id >= 0:
             try:
                 _ = msel_store_free(self.entry, self.id)
@@ -1291,7 +1291,7 @@ def _fill_strat_shuffle(route: MselSplitRoute, mut plan: MselSplitPlan) raises:
         var arena = msel_prog_run(route, prog)
         var base = arena.base()
         var words = _I32P(unsafe_from_address=base)
-        plan.rng.draws += UInt64(Int(words[used]) + Int(words[used + 1]) + k + 2)
+        plan.rng.draws += UInt64(Int(words[unsafe_offset=used]) + Int(words[unsafe_offset=used + 1]) + k + 2)
         if n_train > 0:
             unsafe_memcpy(dest=_I64P(unsafe_from_address=plan.train_dst[s]),
                           src=_I64P(unsafe_from_address=base + 4 * tr_words), count=n_train)
@@ -1322,7 +1322,7 @@ def msel_split_fill(route: MselSplitRoute, mut plan: MselSplitPlan) raises:
             for f in range(splits):  # driver-loop: over folds
                 if plan.test_sizes[f] > 0:
                     nonempty.append(f)
-                    firsts.append(Int(_I64P(unsafe_from_address=plan.test_dst[f])[0]))
+                    firsts.append(Int(_I64P(unsafe_from_address=plan.test_dst[f])[unsafe_offset=0]))
             for at in range(len(nonempty)):  # driver-loop: over nonempty folds (one row id moved each)
                 plan.words[firsts[(at + 1) % len(nonempty)]] = Int32(nonempty[at])
             _fill_folds(route, plan)

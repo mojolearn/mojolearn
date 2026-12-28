@@ -299,7 +299,7 @@ def ann_ops_host_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], na
     if operation == ANN_OP_TSNE_FIT:
         var f = List[Float64](capacity=nf)
         for i in range(nf):  # small-loop(no: t-SNE's four float settings): metadata, not data
-            f.append(pf[i])
+            f.append(pf[unsafe_offset=i])
         return ann_tsne_fit_host_run(a, p, f)
     if operation == ANN_OP_IVF_PQ_BUILD:
         return ann_ivf_pq_build_host_run(a, p)

@@ -68,31 +68,31 @@ def _tsa_hw_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
         elif operation == TSA_OP_MODE:
             r[] = Int(GLOBAL_NUMERIC_MODE)
         elif operation == TSA_OP_HW_FIT:
-            if p[4] != 0 and p[4] != 1:
-                raise Error("holtwinters_fit: init_method must be 0 (heuristic) or 1 (estimated), got " + String(p[4]))
-            r[] = holtwinters_fit_ptr(f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), i32_ptr(a[3]),
-                p[0], p[1], p[2], p[3], seasonal_name(p[5]), Float32(f[0]), p[4])
+            if p[unsafe_offset=4] != 0 and p[unsafe_offset=4] != 1:
+                raise Error("holtwinters_fit: init_method must be 0 (heuristic) or 1 (estimated), got " + String(p[unsafe_offset=4]))
+            r[] = holtwinters_fit_ptr(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]), i32_ptr(a[unsafe_offset=3]),
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], seasonal_name(p[unsafe_offset=5]), Float32(f[unsafe_offset=0]), p[unsafe_offset=4])
         elif operation == TSA_OP_HW_FORECAST:
-            r[] = holtwinters_forecast_ptr(f32_ptr(a[0]), f32_ptr(a[1]), p[0], p[1], p[2], seasonal_name(p[4]), p[3])
+            r[] = holtwinters_forecast_ptr(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], seasonal_name(p[unsafe_offset=4]), p[unsafe_offset=3])
         elif operation == TSA_OP_HW_PREDICT:
-            r[] = holtwinters_predict_ptr(f32_ptr(a[0]), f32_ptr(a[1]), p[0], p[1], p[2], seasonal_name(p[5]), p[3], p[4])
+            r[] = holtwinters_predict_ptr(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], seasonal_name(p[unsafe_offset=5]), p[unsafe_offset=3], p[unsafe_offset=4])
         elif operation == TSA_OP_HW_RESIDENT_PREPARE:
-            r[] = holtwinters_resident_prepare(f32_ptr(a[0]), p[0], p[1], p[2])
+            r[] = holtwinters_resident_prepare(f32_ptr(a[unsafe_offset=0]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         elif operation == TSA_OP_HW_RESIDENT_RELEASE:
-            holtwinters_resident_release(p[0])
+            holtwinters_resident_release(p[unsafe_offset=0])
             r[] = 0
         elif operation == TSA_OP_HW_RESIDENT_COUNT:
             r[] = holtwinters_resident_count()
         elif operation == TSA_OP_HW_QUERY_RESIDENT:
-            r[] = holtwinters_query_resident(p[0], f32_ptr(a[0]), seasonal_name(p[3]), p[1], p[2])
+            r[] = holtwinters_query_resident(p[unsafe_offset=0], f32_ptr(a[unsafe_offset=0]), seasonal_name(p[unsafe_offset=3]), p[unsafe_offset=1], p[unsafe_offset=2])
         elif operation == TSA_OP_KPSS_TEST:
             # p[5], p[6] (optional, lane gd-resident-2): the door's `resident()`
             # scope block and the series layout (1: the caller's C order)
-            r[] = kpss_test_host(_f32_ptr(a[0]), _u8_ptr(a[1]), _f32_ptr(a[2]), p[0], p[1], p[2], p[3], p[4],
-                Float32(f[0]), p[5] if np > 5 else 0, p[6] if np > 5 else 0)
+            r[] = kpss_test_host(_f32_ptr(a[unsafe_offset=0]), _u8_ptr(a[unsafe_offset=1]), _f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
+                Float32(f[unsafe_offset=0]), p[unsafe_offset=5] if np > 5 else 0, p[unsafe_offset=6] if np > 5 else 0)
         elif operation == TSA_OP_SELECT_D:
-            r[] = select_d_host(_f32_ptr(a[0]), _i32_ptr(a[1]), p[0], p[1], p[2], p[3], p[4], Float32(f[0]),
-                p[5] if np > 5 else 0, p[6] if np > 5 else 0)
+            r[] = select_d_host(_f32_ptr(a[unsafe_offset=0]), _i32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], Float32(f[unsafe_offset=0]),
+                p[unsafe_offset=5] if np > 5 else 0, p[unsafe_offset=6] if np > 5 else 0)
         else:
             raise Error("tsa ops: unknown operation " + String(operation))
         return 0

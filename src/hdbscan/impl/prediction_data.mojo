@@ -303,20 +303,20 @@ def pd_deaths_kernel(
     var e = _gid()
     if e >= Int(n_edges):
         return
-    var p = Int(parents[e]) - Int(n_leaves)
+    var p = Int(parents[unsafe_offset=e]) - Int(n_leaves)
     if p < 0 or p >= Int(n_clusters):
         _ = Atomic.max(err, Int32(PD_ERR_PARENT))
         return
-    _ = Atomic.max(dkey.unsafe_offset(p), weight_order_key(lambdas[e]))
-    if sizes[e] > Int32(1):
-        is_leaf[p] = 0
+    _ = Atomic.max(dkey.unsafe_offset(p), weight_order_key(lambdas[unsafe_offset=e]))
+    if sizes[unsafe_offset=e] > Int32(1):
+        is_leaf[unsafe_offset=p] = 0
 
 
 def pd_unkey_kernel(dkey: I32P, deaths: F32P, n: Int32):
     var c = _gid()
     if c >= Int(n):
         return
-    deaths[c] = weight_order_unkey(dkey[c])
+    deaths[unsafe_offset=c] = weight_order_unkey(dkey[unsafe_offset=c])
 
 
 def pd_exemplar_kernel(
@@ -335,16 +335,16 @@ def pd_exemplar_kernel(
     var e = _gid()
     if e >= Int(n_edges):
         return
-    var c = Int(children[e])
+    var c = Int(children[unsafe_offset=e])
     if c < 0 or c >= Int(n_leaves):
         return
-    var p = Int(parents[e]) - Int(n_leaves)
+    var p = Int(parents[unsafe_offset=e]) - Int(n_leaves)
     var ex = (
-        labels[c] != Int32(-1)
-        and is_leaf[p] != Int32(0)
-        and lambdas[e] == deaths[p]
+        labels[unsafe_offset=c] != Int32(-1)
+        and is_leaf[unsafe_offset=p] != Int32(0)
+        and lambdas[unsafe_offset=e] == deaths[unsafe_offset=p]
     )
-    flag[c] = Int32(1) if ex else Int32(0)
+    flag[unsafe_offset=c] = Int32(1) if ex else Int32(0)
 
 
 def pd_compact_kernel(
@@ -359,12 +359,12 @@ def pd_compact_kernel(
     var i = _gid()
     if i >= Int(n_leaves):
         return
-    var o = Int(off[i])
-    if Int(off[i + 1]) == o:
+    var o = Int(off[unsafe_offset=i])
+    if Int(off[unsafe_offset=i + 1]) == o:
         return
-    var label = Int(labels[i])
-    keys[o] = UInt32(Int(inv[label])) if label != -1 else UInt32(0xFFFFFFFF)
-    vals[o] = UInt32(i)
+    var label = Int(labels[unsafe_offset=i])
+    keys[unsafe_offset=o] = UInt32(Int(inv[unsafe_offset=label])) if label != -1 else UInt32(0xFFFFFFFF)
+    vals[unsafe_offset=o] = UInt32(i)
 
 
 def pd_count_kernel(
@@ -373,7 +373,7 @@ def pd_count_kernel(
     var j = _gid()
     if j >= Int(n_ex):
         return
-    var cl = Int(labels[Int(vals[j])])
+    var cl = Int(labels[unsafe_offset=Int(vals[unsafe_offset=j])])
     if cl < 0 or cl > Int(n_sel):
         _ = Atomic.max(err, Int32(PD_ERR_LABEL))
         return
@@ -389,11 +389,11 @@ def pd_selected_kernel(
     var c = _gid()
     if c >= Int(n_sel):
         return
-    var o = Int(offsets[c])
+    var o = Int(offsets[unsafe_offset=c])
     if o >= Int(n_ex):
         _ = Atomic.max(err, Int32(PD_ERR_NO_EXEMPLAR))
         return
-    selected[c] = Int32(Int(keys[o]) + Int(n_leaves))
+    selected[unsafe_offset=c] = Int32(Int(keys[unsafe_offset=o]) + Int(n_leaves))
 
 
 def pd_children_index_kernel(
@@ -403,11 +403,11 @@ def pd_children_index_kernel(
     var e = _gid()
     if e >= Int(n_edges):
         return
-    var ch = Int(children[e])
+    var ch = Int(children[unsafe_offset=e])
     if ch < 0 or ch > Int(n_edges):
         _ = Atomic.max(err, Int32(PD_ERR_CHILD))
         return
-    iic[ch] = Int32(e)
+    iic[unsafe_offset=ch] = Int32(e)
 
 
 def generate_prediction_data_device(
@@ -548,7 +548,7 @@ def generate_prediction_data_device(
         exemplar_idx = List[Int32](length=n_exemplars, fill=Int32(0))
         if n_exemplars > 0:
             ctx.enqueue_copy(
-                dst_ptr=exemplar_idx.unsafe_ptr().bitcast[UInt32](), src_buf=vals
+                dst_ptr=exemplar_idx.unsafe_ptr().unsafe_bitcast[UInt32](), src_buf=vals
             )
             ctx.synchronize()
         exemplar_label_offsets = td_download_i32(

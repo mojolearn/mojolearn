@@ -45,7 +45,7 @@ def _dev_range(ctx: DeviceContext, values: List[Float32], first: Int, n: Int) ra
     if n < 1:
         return _zeros(ctx,1)
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=buf,src_ptr=values.unsafe_ptr()+first)
+    ctx.enqueue_copy(dst_buf=buf,src_ptr=values.unsafe_ptr().unsafe_offset(first))
     return buf^
 
 

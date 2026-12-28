@@ -23,7 +23,7 @@ index c7cf98ff05..24a58f41e1 100644
 -                for c in range(d):
 +                for cr in range(d):
 +                    var c = d - 1 - cr  # SABOTAGE (never shipped): the CPU k-NN fold walks c descending
-                     var b = tp.load[width=W](c * n_pad + jb)
+                     var b = tp.unsafe_load[width=W](c * n_pad + jb)
                      comptime for r in range(R):
                          if r < rows:
 diff --git a/x_ann/host/ivf_pq_host.mojo b/x_ann/host/ivf_pq_host.mojo

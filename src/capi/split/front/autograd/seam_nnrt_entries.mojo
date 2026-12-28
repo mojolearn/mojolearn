@@ -55,18 +55,18 @@ def _nnrt_entry(unit: Int, which: Int) raises -> NativeDescriptorCall:
     if which < 0 or which >= NNRT_ENTRY_COUNT:
         raise Error("RuntimeError: mojolearn core: no neural stack entry " + String(which))
     var slot = _ENTRIES.get_or_create_ptr()
-    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTION * NNRT_ENTRY_COUNT + which)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if address == 0:
-        var addresses: List[Int] = [Int(UnsafePointer(to=address))]
+        var addresses: List[Int] = [Int(Pointer(to=address))]
         var ints: List[Int] = [which]
         _ = split_unit_seam(unit, SEAM_NNRT_ENTRY, addresses, ints^)
         if address == 0:
             raise Error("RuntimeError: mojolearn core: the neural stack unit has no entry " + String(which))
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(address))
     var word = address
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 

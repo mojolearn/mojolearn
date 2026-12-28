@@ -175,7 +175,7 @@ comptime MX_A_COMPLEX = LINALG_FN_OUT0
 
 @always_inline
 def _is_complex(a: MxIntPtr) -> Bool:
-    return a[MX_A_COMPLEX] != 0
+    return a[unsafe_offset=MX_A_COMPLEX] != 0
 
 
 # PAIRS of the functions below: the call's arrays are complex64. It is chosen once per call, by the entry, so a real call's
@@ -190,7 +190,7 @@ def _word[PAIRS: Bool]() -> Int:
 
 def _item_at[PAIRS: Bool](a: MxIntPtr, which: Int, item: Int, out_batch: List[Int], batch: List[Int], cells: Int) -> Int:
     """The address of input `which`'s matrix for the output's stack item."""
-    return a[LINALG_FN_IN0 + which] + _bcast_index(item, out_batch, batch) * cells * _word[PAIRS]()
+    return a[unsafe_offset=LINALG_FN_IN0 + which] + _bcast_index(item, out_batch, batch) * cells * _word[PAIRS]()
 
 
 def _finite_or_refuse(a: MxIntPtr, which: Int, count: Int) raises:
@@ -216,18 +216,18 @@ def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) r
     `held` keeps, as numpy's promotion does before SciPy factors anything; MX_A_COMPLEX says so to the functions below."""
     var found = False
     for k in range(6):  # small-loop(the six inputs)
-        if linalg_fn_given(a, k) and q[LINALG_FN_DTYPE0 + k] == FN_C64:
+        if linalg_fn_given(a, k) and q[unsafe_offset=LINALG_FN_DTYPE0 + k] == FN_C64:
             found = True
-    a[MX_A_COMPLEX] = 1 if found else 0
+    a[unsafe_offset=MX_A_COMPLEX] = 1 if found else 0
     if not found:
         return
     for k in range(6):  # small-loop(the six inputs)
-        if not linalg_fn_given(a, k) or q[LINALG_FN_DTYPE0 + k] == FN_C64:
+        if not linalg_fn_given(a, k) or q[unsafe_offset=LINALG_FN_DTYPE0 + k] == FN_C64:
             continue
         var count = linalg_fn_count(linalg_fn_shape(a, k))
         if count > 0:
-            held.append(mx_joined(a, mx_load(a, a[LINALG_FN_IN0 + k], count, 1, False)))
-            a[LINALG_FN_IN0 + k] = Int(held[len(held) - 1].unsafe_ptr())
+            held.append(mx_joined(a, mx_load(a, a[unsafe_offset=LINALG_FN_IN0 + k], count, 1, False)))
+            a[unsafe_offset=LINALG_FN_IN0 + k] = Int(held[len(held) - 1].unsafe_ptr())
 
 
 # ---------------------------------------------------------------- an array lent on the device (lane w924)
@@ -243,12 +243,12 @@ def _lent_mask(a: MxIntPtr, q: MxIntPtr) -> Int:
     host arrays pays five ORs and one bit test; an array of no element has no address and is never read."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return 0
-    if not on_device(q[LINALG_FN_DTYPE0] | q[LINALG_FN_DTYPE0 + 1] | q[LINALG_FN_DTYPE0 + 2] | q[LINALG_FN_DTYPE0 + 3]
-                     | q[LINALG_FN_DTYPE0 + 4] | q[LINALG_FN_DTYPE0 + 5]):
+    if not on_device(q[unsafe_offset=LINALG_FN_DTYPE0] | q[unsafe_offset=LINALG_FN_DTYPE0 + 1] | q[unsafe_offset=LINALG_FN_DTYPE0 + 2] | q[unsafe_offset=LINALG_FN_DTYPE0 + 3]
+                     | q[unsafe_offset=LINALG_FN_DTYPE0 + 4] | q[unsafe_offset=LINALG_FN_DTYPE0 + 5]):
         return 0
     var mask = 0
     for k in range(6):  # small-loop(the six inputs)
-        if on_device(q[LINALG_FN_DTYPE0 + k]) and a[LINALG_FN_IN0 + k] != 0:
+        if on_device(q[unsafe_offset=LINALG_FN_DTYPE0 + k]) and a[unsafe_offset=LINALG_FN_IN0 + k] != 0:
             mask |= 1 << k
     return mask
 
@@ -256,25 +256,25 @@ def _lent_mask(a: MxIntPtr, q: MxIntPtr) -> Int:
 @always_inline
 def _stays(a: MxIntPtr) -> Bool:
     """The call was lent an array on the device, so its float32 arrays are answered there."""
-    return a[LINALG_FN_CALL] != 0
+    return a[unsafe_offset=LINALG_FN_CALL] != 0
 
 
 @always_inline
 def _there(a: MxIntPtr) -> Int:
     """Which inputs lie on the device, input k at bit k; 0 for a call given host arrays."""
-    return _lent_call(a)[].there if a[LINALG_FN_CALL] != 0 else 0
+    return _lent_call(a)[].there if a[unsafe_offset=LINALG_FN_CALL] != 0 else 0
 
 
 @always_inline
 def _lies(a: MxIntPtr, which: Int) -> Bool:
     """Input `which` lies on the device."""
-    return a[LINALG_FN_CALL] != 0 and _lent_call(a)[].lies(which)
+    return a[unsafe_offset=LINALG_FN_CALL] != 0 and _lent_call(a)[].lies(which)
 
 
 def _made_there(a: MxIntPtr, var name: String, shape: List[Int], written: Bool) raises -> Int:
     """The float32 field `name` in device memory: its address (0: it has no element). `written` False: zeros, for an answer
     that no launch writes."""
-    var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
+    var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=LINALG_FN_RESULTS])
     var at = _lent_call(a)[].make(results[], name^, shape)
     if at != 0 and not written:
         lent_fill(at, linalg_fn_count(shape), Float32(0.0))
@@ -292,15 +292,15 @@ def _brought_home(a: MxIntPtr, q: MxIntPtr, there: Int, mut held: List[List[Floa
     are host words, so the ones that lie on the device are brought home into `held`, one download each."""
     var pairs = False
     for k in range(6):  # small-loop(the six inputs)
-        if linalg_fn_given(a, k) and q[LINALG_FN_DTYPE0 + k] == FN_C64:
+        if linalg_fn_given(a, k) and q[unsafe_offset=LINALG_FN_DTYPE0 + k] == FN_C64:
             pairs = True
     if not pairs:
         return there
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (the CPU library is lent nothing on a device)
         for which in range(6):  # small-loop(the six inputs)
             if (there >> which) & 1 != 0:
-                held.append(lent_home(a[LINALG_FN_IN0 + which], linalg_fn_count(linalg_fn_shape(a, which))))
-                a[LINALG_FN_IN0 + which] = Int(held[len(held) - 1].unsafe_ptr())
+                held.append(lent_home(a[unsafe_offset=LINALG_FN_IN0 + which], linalg_fn_count(linalg_fn_shape(a, which))))
+                a[unsafe_offset=LINALG_FN_IN0 + which] = Int(held[len(held) - 1].unsafe_ptr())
     return 0
 
 
@@ -326,21 +326,21 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
             raise Error("ValueError: expected a square matrix")
         raise Error("ValueError: expected square array_like input")
     _finite_or_refuse(a, 0, linalg_fn_count(shape))
-    if operation == MX_POWER and not (abs(f[0]) < Float64(2147483648.0)):
+    if operation == MX_POWER and not (abs(f[unsafe_offset=0]) < Float64(2147483648.0)):
         raise Error("ValueError: mojolearn.linalg.fractional_matrix_power: t must be finite and below 2**31 in magnitude, "
-            + "got " + String(f[0]))
+            + "got " + String(f[unsafe_offset=0]))
     var n = shape[len(shape) - 1]
     var cells = n * n
     var parts = List[Planar]()
     if cells * items == 0:
         mx_field(a, name^, batch, n, n, parts)
         return
-    var src = a[LINALG_FN_IN0]
+    var src = a[unsafe_offset=LINALG_FN_IN0]
     var there = _lies(a, 0)
     var kind = operation
     if operation == MX_FUNM:
         var kinds: List[Int] = [-1, MX_LOGM, MX_SQRTM, MX_SINM, MX_COSM, MX_SINHM, MX_COSHM, MX_TANHM]
-        kind = kinds[q[0]]
+        kind = kinds[q[unsafe_offset=0]]
     if kind < 0:
         comptime if PAIRS:
             var pairs = List[Float32](length=2 * items * cells, fill=Float32(0.0))
@@ -365,7 +365,7 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
             elif kind == MX_SIGNM:
                 parts.append(mf_sign[DEVICE, PAIRS](a, at, there, n))
             else:
-                parts.append(mf_power[DEVICE, PAIRS](a, at, there, n, f[0]))
+                parts.append(mf_power[DEVICE, PAIRS](a, at, there, n, f[unsafe_offset=0]))
         mx_field(a, name^, batch, n, n, parts)
         return
     var circular = kind == MX_COSM or kind == MX_SINM or kind == MX_TANM
@@ -403,7 +403,7 @@ def _estimates[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr) raises:
     var items = _items_of(batch)
     var words = List[Float32](length=max(items, 1), fill=GE_EPS)
     for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
-        words[k] = mf_estimate[DEVICE, PAIRS](a, a[LINALG_FN_IN0] + k * n * n * _word[PAIRS](), _lies(a, 0), n)
+        words[k] = mf_estimate[DEVICE, PAIRS](a, a[unsafe_offset=LINALG_FN_IN0] + k * n * n * _word[PAIRS](), _lies(a, 0), n)
     _f32_field(a, String("errest"), batch, words)
 
 
@@ -415,7 +415,7 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var e_batch = _batch_of(se, 2)
     var batch = _broadcast_batch(a_batch, e_batch)
     var items = _batch_items(String("expm_frechet"), len(a_batch) > 0 or len(e_batch) > 0, batch)
-    if q[2] != 0:
+    if q[unsafe_offset=2] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(sa))
         _finite_or_refuse(a, 1, linalg_fn_count(se))
     if len(sa) < 2 or sa[len(sa) - 1] != sa[len(sa) - 2]:
@@ -431,7 +431,7 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     for k in range(items):  # small-loop(the stack's pairs)
         srcs.append(_item_at[PAIRS](a, 0, k, batch, a_batch, cells))
         dirs.append(_item_at[PAIRS](a, 1, k, batch, e_batch, cells))
-    var want = q[1] != 0
+    var want = q[unsafe_offset=1] != 0
     var order = n
     var forms = List[List[Float32]]()
     comptime if PAIRS:
@@ -487,7 +487,7 @@ def _frechet_runs(a: MxIntPtr, q: MxIntPtr, srcs: List[Int], dirs: List[Int], or
     unless `want`)."""
     var a_there = _lies(a, 0)
     var e_there = _lies(a, 1)
-    if q[0] == 1:
+    if q[unsafe_offset=0] == 1:
         mf_frechet(a, srcs, a_there, dirs, e_there, order, exp_out, l_out, want)
         return
     for k in range(len(srcs)):  # driver-loop: over the stack's pairs (each is spread over the column)
@@ -499,7 +499,7 @@ def _expm_cond[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
     var items = _batch_items(String("expm_cond"), len(batch) > 0, batch)
-    if q[0] != 0:
+    if q[unsafe_offset=0] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     if len(shape) < 2 or shape[len(shape) - 1] != shape[len(shape) - 2]:
         raise Error("ValueError: expected a square matrix")
@@ -517,7 +517,7 @@ def _expm_cond[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var kappa = List[Float32](length=items, fill=Float32(0.0))
     for k in range(items):  # driver-loop: over the stack's matrices
         # (the derivative's matrix; of a complex A its real form, which has the same largest singular value)
-        var largest = mf_kronecker_norm[PAIRS](a, a[LINALG_FN_IN0] + k * words * 4, there, n)
+        var largest = mf_kronecker_norm[PAIRS](a, a[unsafe_offset=LINALG_FN_IN0] + k * words * 4, there, n)
         kappa[k] = Float32(Float64(largest) * Float64(a_norms[k]) / Float64(e_norms[k]))
     _f32_field(a, String("kappa"), batch, kappa)
 
@@ -530,25 +530,25 @@ def _exp_norms[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, there: Bool, items: Int, 
         var made = ExpWords()
         var kit = _kit(a)
         try:
-            var x = mx_on(kit, a[LINALG_FN_IN0], items * n, n, there)
+            var x = mx_on(kit, a[unsafe_offset=LINALG_FN_IN0], items * n, n, there)
             var e = made.exp(a, kit, x, items, n)
             var xs = kit.ptr(kit.norm(x, items, words, 1, NORM_SUMSQ))
             var es = kit.ptr(kit.norm(e, items, words, 1, NORM_SUMSQ))
             for k in range(items):  # small-loop(one number a matrix)
-                a_norms[k] = xs[k]
-                e_norms[k] = es[k]
+                a_norms[k] = xs[unsafe_offset=k]
+                e_norms[k] = es[unsafe_offset=k]
             made.keep()  # lent to the kit above
         finally:
             kit.close()
     else:
         var exps = List[Float32](length=items * words, fill=Float32(0.0))
         comptime if PAIRS:
-            linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], exps, items, n)
+            linalg_fn_expm_pairs_into(a, a[unsafe_offset=LINALG_FN_IN0], exps, items, n)
         else:
-            linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
+            linalg_fn_expm_into(a, a[unsafe_offset=LINALG_FN_IN0], exps, items, n)
         var kit = _kit(a)
         try:
-            norm_reduce_into(kit.entry, a[LINALG_FN_IN0], mx_at(a_norms), items, words, 1, NORM_SUMSQ, Float32(0))
+            norm_reduce_into(kit.entry, a[unsafe_offset=LINALG_FN_IN0], mx_at(a_norms), items, words, 1, NORM_SUMSQ, Float32(0))
             norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()), mx_at(e_norms), items, words, 1, NORM_SUMSQ, Float32(0))
             _ = len(exps)  # read through its address above
         finally:
@@ -633,7 +633,7 @@ def _lyapunov[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Boo
             if not discrete:
                 # (its bits: A's, B's, which is A's own form here, and Q's)
                 parts.append(me_sylvester[DEVICE, PAIRS](a, at, n, 0, n, right, (there & 1) | (there & 2) << 1, close))
-            elif q[0] == 1 or (q[0] == 0 and n < 10):
+            elif q[unsafe_offset=0] == 1 or (q[unsafe_offset=0] == 0 and n < 10):
                 comptime if PAIRS:
                     parts.append(me_pair_lyapunov_direct(a, at, right, n))
                 else:
@@ -726,9 +726,9 @@ def _riccati[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool
                 raise Error("ValueError: Matrix b and s should have the same shape.")
         var equation = RiccatiInput(at[0], at[1], at[2], at[3], at[4], at[5], m, n, _there(a))
         comptime if PAIRS:
-            parts.append(me_pair_riccati[DEVICE](a, equation, discrete, q[0] != 0))
+            parts.append(me_pair_riccati[DEVICE](a, equation, discrete, q[unsafe_offset=0] != 0))
         else:
-            parts.append(me_riccati[DEVICE](a, equation, discrete, q[0] != 0))
+            parts.append(me_riccati[DEVICE](a, equation, discrete, q[unsafe_offset=0] != 0))
     mx_field(a, String("x"), batch, m, m, parts)
 
 
@@ -740,8 +740,8 @@ def _spread(address: Int, out_batch: List[Int], batch: List[Int], cells: Int, it
     var words = List[Float32](unsafe_uninit_length=max(items * cells, 1))
     var dst = mx_at(words)
     for k in range(items):  # driver-loop: over the stack's matrices, one copy each
-        unsafe_memcpy(dest=dst + k * cells,
-                      src=MxF32Ptr(unsafe_from_address=address) + _bcast_index(k, out_batch, batch) * cells, count=cells)
+        unsafe_memcpy(dest=dst.unsafe_offset(k * cells),
+                      src=MxF32Ptr(unsafe_from_address=address).unsafe_offset(_bcast_index(k, out_batch, batch) * cells), count=cells)
     return words^
 
 
@@ -778,7 +778,7 @@ def _pencil_fields(a: MxIntPtr, mut run: GeRun, fields: FnResult) raises:
 
 
 def _copy_pairs(address: Int, start: Int, src: List[Float32], count: Int):
-    unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=address) + start, src=mx_at(src), count=count)
+    unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=address).unsafe_offset(start), src=mx_at(src), count=count)
 
 
 def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
@@ -792,7 +792,7 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
     var items = _batch_items(name, len(batch) > 0, batch)
     var count_a = linalg_fn_count(sa)
     var count_b = linalg_fn_count(sb)
-    if q[0] != 0:
+    if q[unsafe_offset=0] != 0:
         _finite_or_refuse(a, 0, count_a)
         _finite_or_refuse(a, 1, count_b)
     var ra = len(sa)
@@ -801,12 +801,12 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
         raise Error("ValueError: Array dimensions must be square and agree")
     var complex = _is_complex(a)
     var parts = 2 if complex else 1  # float32 words of an entry
-    if q[0] == 0 and count_a > 0 and not (_finite_words(a, 0, parts * count_a) and _finite_words(a, 1, parts * count_b)):
+    if q[unsafe_offset=0] == 0 and count_a > 0 and not (_finite_words(a, 0, parts * count_a) and _finite_words(a, 1, parts * count_b)):
         raise Error("ValueError: mojolearn.linalg." + name + ": A and B must be finite (check_finite=False skips SciPy's "
             + "check, whose LAPACK answer is then undefined; this library refuses instead)")
     var n = sa[ra - 1]
     # (the form of complex matrices is complex whatever output says, as LAPACK's)
-    var fields = gf_fields(q[1] != 0 or complex)
+    var fields = gf_fields(q[unsafe_offset=1] != 0 or complex)
     if n > 0 and complex:
         var square = _joined(batch, [n, n])
         var line = _joined(batch, [n])
@@ -819,14 +819,14 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
                 at[k] = fields.alloc(k, line)
         for item in range(items):  # driver-loop: over the stack's pencils (each is spread over the column)
             var form = cx_form[True, DEVICE](_item_at[True](a, 0, item, batch, a_batch, n * n),
-                                             _item_at[True](a, 1, item, batch, b_batch, n * n), n, q[2] if ordered else 0)
+                                             _item_at[True](a, 1, item, batch, b_batch, n * n), n, q[unsafe_offset=2] if ordered else 0)
             _copy_pairs(at[GF_AA], item * cells, form.s, cells)
             _copy_pairs(at[GF_BB], item * cells, form.p, cells)
             _copy_pairs(at[GF_Q], item * cells, form.q, cells)
             _copy_pairs(at[GF_Z], item * cells, form.z, cells)
             if ordered:
-                var alpha = MxF32Ptr(unsafe_from_address=at[GF_ALPHA]) + 2 * item * n
-                var beta = MxF32Ptr(unsafe_from_address=at[GF_BETA]) + 2 * item * n
+                var alpha = MxF32Ptr(unsafe_from_address=at[GF_ALPHA]).unsafe_offset(2 * item * n)
+                var beta = MxF32Ptr(unsafe_from_address=at[GF_BETA]).unsafe_offset(2 * item * n)
                 for i in range(n):  # small-loop(the eigenvalues: the two diagonals)
                     for part in range(2):  # small-loop(the pair)
                         alpha.unsafe_store(2 * i + part, form.s[2 * (i * n + i) + part])
@@ -844,8 +844,8 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
         run.nb = items
         run.n = n
         run.batch = batch.copy()
-        run.a = a[LINALG_FN_IN0]
-        run.b = a[LINALG_FN_IN0 + 1]
+        run.a = a[unsafe_offset=LINALG_FN_IN0]
+        run.b = a[unsafe_offset=LINALG_FN_IN0 + 1]
         var held_a = List[Float32]()
         var held_b = List[Float32]()
         run.there = _there(a)
@@ -864,10 +864,10 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
         run.schur = True
         run.left = True
         run.right = True
-        run.complex = q[1] != 0
+        run.complex = q[unsafe_offset=1] != 0
         run.values = ordered
         if ordered:
-            run.sort = q[2]
+            run.sort = q[unsafe_offset=2]
         if _stays(a) and items > 0:
             _pencil_fields(a, run, fields)
         comptime if DEVICE:
@@ -878,7 +878,7 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
         _ = len(held_b)
     var made = List[ResultArray]()
     swap(made, fields.fields)
-    var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
+    var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=LINALG_FN_RESULTS])
     while len(made) > 0:  # small-loop(the run's fields, moved in their order)
         var field = made.pop(0)
         if field.name != fields.names[GF_SDIM]:
@@ -894,7 +894,7 @@ def _rsf2csf[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var z_batch = _batch_of(sz, 2)
     var batch = _broadcast_batch(t_batch, z_batch)
     var items = _batch_items(String("rsf2csf"), len(batch) > 0, batch)
-    if q[0] != 0:
+    if q[unsafe_offset=0] != 0:
         _finite_or_refuse(a, 1, linalg_fn_count(sz))
         _finite_or_refuse(a, 0, linalg_fn_count(st))
     if len(sz) < 2 or sz[len(sz) - 1] != sz[len(sz) - 2]:
@@ -904,7 +904,7 @@ def _rsf2csf[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var n = st[len(st) - 1]
     if sz[len(sz) - 1] != n:
         raise Error("ValueError: Input array shapes must match: Z: " + shape_text(sz) + " vs. T: " + shape_text(st))
-    if q[0] == 0:
+    if q[unsafe_offset=0] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(st))
     var ts = List[Planar]()
     var zs = List[Planar]()
@@ -943,7 +943,7 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     pivoting (lane w844: the field P after R)."""
     var sa = linalg_fn_shape(a, 0)
     var sc = linalg_fn_shape(a, 1)
-    var left = q[0] != 0
+    var left = q[unsafe_offset=0] != 0
     var a_batch = _batch_of(sa, 2)
     var one = len(sc) < 2
     var c_batch = _batch_of(sc, 1 if one else 2)
@@ -963,7 +963,7 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         c_cols = sc[len(sc) - 1]
     var k = min(m, n)
     if left:
-        if c_rows != min(m, m if q[1] != 0 else n):
+        if c_rows != min(m, m if q[unsafe_offset=1] != 0 else n):
             raise Error("ValueError: Array shapes are not compatible for Q @ c operation: (" + String(m) + ", " + String(n)
                 + ") vs (" + String(c_rows) + ", " + String(c_cols) + ")")
     elif c_cols != m:
@@ -974,7 +974,7 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var cols = c_cols if left else k
     var products = List[Planar]()
     var rs = List[Planar]()
-    var pivoting = q[3] != 0
+    var pivoting = q[unsafe_offset=3] != 0
     var pivots = List[UInt8]()
     # a call lent an array answers the two products there, and the column order, whole numbers, in a host field
     var stays = _stays(a)
@@ -996,7 +996,7 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
             comptime if PAIRS:
                 fc_qr_multiply[DEVICE](a, _item_at[True](a, 0, item, batch, a_batch, m * n), m, n,
                                        _item_at[True](a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left,
-                                       q[2] != 0, pivoting, order, product.part, r.part)
+                                       q[unsafe_offset=2] != 0, pivoting, order, product.part, r.part)
             else:
                 fx_qr_multiply(a, _item_at[False](a, 0, item, batch, a_batch, m * n), a_there, m, n,
                                _item_at[False](a, 1, item, batch, c_batch, c_rows * c_cols), c_there, c_rows, c_cols, left,
@@ -1017,12 +1017,12 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     elif one and PAIRS:
         var flat = List[Float32](length=2 * items * rows * cols, fill=Float32(0.0))
         for item in range(items):  # driver-loop: over the stack's pairs, one copy each
-            mx_pairs(a, products[item], mx_at(flat) + 2 * item * rows * cols)
+            mx_pairs(a, products[item], mx_at(flat).unsafe_offset(2 * item * rows * cols))
         _own_field(a, String("CQ"), _joined(batch, [rows * cols]), flat)
     elif one:
         var flat = List[Float32](length=items * rows * cols, fill=Float32(0.0))
         for item in range(items):  # driver-loop: over the stack's pairs, one copy each
-            unsafe_memcpy(dest=mx_at(flat) + item * rows * cols, src=mx_at(products[item].re), count=rows * cols)
+            unsafe_memcpy(dest=mx_at(flat).unsafe_offset(item * rows * cols), src=mx_at(products[item].re), count=rows * cols)
         _f32_field(a, String("CQ"), _joined(batch, [rows * cols]), flat)
     else:
         mx_field(a, String("CQ"), batch, rows, cols, products)
@@ -1038,14 +1038,14 @@ def _rq[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
     var items = _batch_items(String("rq"), len(batch) > 0, batch)
-    if q[1] != 0:
+    if q[unsafe_offset=1] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     if len(shape) < 2:
         raise Error("ValueError: expected matrix")
     var m = shape[len(shape) - 2]
     var n = shape[len(shape) - 1]
-    var economic = q[0] == 2
-    var want_q = q[0] != 1
+    var economic = q[unsafe_offset=0] == 2
+    var want_q = q[unsafe_offset=0] != 1
     var k = min(m, n) if economic else n
     var rs = List[Planar]()
     var qs = List[Planar]()
@@ -1061,9 +1061,9 @@ def _rq[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         var qq = MxOut(k, n, _word_at(q_at, item * k * n))
         if m * n > 0:
             comptime if PAIRS:
-                fc_rq[DEVICE](a, a[LINALG_FN_IN0] + item * m * n * 8, m, n, economic, want_q, r.part, qq.part)
+                fc_rq[DEVICE](a, a[unsafe_offset=LINALG_FN_IN0] + item * m * n * 8, m, n, economic, want_q, r.part, qq.part)
             else:
-                fx_rq(a, a[LINALG_FN_IN0] + item * m * n * 4, stays, m, n, economic, want_q, r, qq)
+                fx_rq(a, a[unsafe_offset=LINALG_FN_IN0] + item * m * n * 4, stays, m, n, economic, want_q, r, qq)
         elif not economic:
             for i in range(n):  # small-loop(SciPy's Q of an empty matrix: the identity)
                 qq.part.re[i * n + i] = Float32(1.0)
@@ -1084,15 +1084,15 @@ def _pinvh[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
     var items = _batch_items(String("pinvh"), len(batch) > 0, batch)
-    if q[1] != 0:
+    if q[unsafe_offset=1] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     if len(shape) < 2 or shape[len(shape) - 1] != shape[len(shape) - 2]:
         raise Error("ValueError: expected square \"a\" matrix")
-    if q[1] == 0:
+    if q[unsafe_offset=1] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
-    var atol = f[0] if f[2] != 0.0 else 0.0
-    var rtol = f[1] if f[3] != 0.0 else -1.0
-    if atol < 0.0 or (f[3] != 0.0 and rtol < 0.0):
+    var atol = f[unsafe_offset=0] if f[unsafe_offset=2] != 0.0 else 0.0
+    var rtol = f[unsafe_offset=1] if f[unsafe_offset=3] != 0.0 else -1.0
+    if atol < 0.0 or (f[unsafe_offset=3] != 0.0 and rtol < 0.0):
         raise Error("ValueError: atol and rtol values must be positive.")
     var n = shape[len(shape) - 1]
     var parts = List[Planar]()
@@ -1103,17 +1103,17 @@ def _pinvh[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises
     for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
         var rank = 0
         comptime if PAIRS:
-            parts.append(fc_pinvh[DEVICE](a, a[LINALG_FN_IN0] + k * n * n * 8, n, q[2] != 0, atol, rtol, rank))
+            parts.append(fc_pinvh[DEVICE](a, a[unsafe_offset=LINALG_FN_IN0] + k * n * n * 8, n, q[unsafe_offset=2] != 0, atol, rtol, rank))
         else:
             var made = MxOut(0, 0, _word_at(made_at, k * n * n))
-            fx_pinvh(a, a[LINALG_FN_IN0] + k * n * n * 4, stays, n, q[2] != 0, atol, rtol, rank, made)
+            fx_pinvh(a, a[unsafe_offset=LINALG_FN_IN0] + k * n * n * 4, stays, n, q[unsafe_offset=2] != 0, atol, rtol, rank, made)
             if not stays:
                 parts.append(Planar(0, 0, False))
                 swap(parts[k], made.part)  # (moved out of the answer, not copied)
-        rp[k] = Int64(rank)
+        rp[unsafe_offset=k] = Int64(rank)
     if not stays:
         mx_field(a, String("B"), batch, n, n, parts)
-    if q[0] != 0:
+    if q[unsafe_offset=0] != 0:
         linalg_fn_field(a, String("rank"), FN_I64, batch, ranks^)
 
 
@@ -1202,8 +1202,8 @@ def _four_blocks[PAIRS: Bool](a: MxIntPtr, mut shape: List[Int], mut p: Int, mut
 def _cossin[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     """cossin (arrays X, or its four blocks X11, X12, X21, X22): ints 0 p, 1 p given, 2 q, 3 q given, 4 separate, 5
     swap_sign, 6 compute_u, 7 compute_vh."""
-    var p = q[0] if q[1] != 0 else 0
-    var w = q[2] if q[3] != 0 else 0
+    var p = q[unsafe_offset=0] if q[unsafe_offset=1] != 0 else 0
+    var w = q[unsafe_offset=2] if q[unsafe_offset=3] != 0 else 0
     var given = 1
     for which in range(1, 4):  # small-loop(the other three blocks)
         if linalg_fn_given(a, which):
@@ -1243,32 +1243,32 @@ def _cossin[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var theta = List[Float32]()
     for k in range(items):  # driver-loop: over the stack's matrices
         var made = CosSin()
-        var at: List[Int] = [a[LINALG_FN_IN0] + k * m * m * _word[PAIRS]()]
+        var at: List[Int] = [a[unsafe_offset=LINALG_FN_IN0] + k * m * m * _word[PAIRS]()]
         if len(blocks) > 0:
             at = [blocks[4 * k], blocks[4 * k + 1], blocks[4 * k + 2], blocks[4 * k + 3]]
         # (each answer moved out of `made` into its stack's list, not copied)
         for which in range(4):  # small-loop(U1, U2, V1h, V2h)
             answers[which].append(Planar(0, 0, False))
         comptime if PAIRS:
-            fc_cossin[DEVICE](a, at, m, p, w, q[5] != 0, made)
+            fc_cossin[DEVICE](a, at, m, p, w, q[unsafe_offset=5] != 0, made)
         else:
-            fx_cossin(a, at, _there(a), m, p, w, q[5] != 0, made)
+            fx_cossin(a, at, _there(a), m, p, w, q[unsafe_offset=5] != 0, made)
         swap(answers[0][k], made.u1)
         swap(answers[1][k], made.u2)
         swap(answers[2][k], made.v1h)
         swap(answers[3][k], made.v2h)
         theta.extend(made.theta.copy())
     var none = List[Planar]()
-    if q[4] != 0:
+    if q[unsafe_offset=4] != 0:
         # separate: ((u1, u2), theta, (v1h, v2h)); a side that is not wanted is two empty matrices, as LAPACK's
-        if q[6] != 0:
+        if q[unsafe_offset=6] != 0:
             mx_field(a, String("u.0"), batch, p, p, answers[0])
             mx_field(a, String("u.1"), batch, m - p, m - p, answers[1])
         else:
             mx_field(a, String("u.0"), batch, 0, 0, none)
             mx_field(a, String("u.1"), batch, 0, 0, none)
         _f32_field(a, String("cs"), _joined(batch, [r]), theta)
-        if q[7] != 0:
+        if q[unsafe_offset=7] != 0:
             mx_field(a, String("vh.0"), batch, w, w, answers[2])
             mx_field(a, String("vh.1"), batch, m - w, m - w, answers[3])
         else:
@@ -1277,16 +1277,16 @@ def _cossin[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         var nesting = ResultNesting()
         nesting.as_tuple(String("u"), 2)
         nesting.as_tuple(String("vh"), 2)
-        var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
+        var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=LINALG_FN_RESULTS])
         results[].extend(nesting.fields())
         return
-    if q[6] != 0:
+    if q[unsafe_offset=6] != 0:
         mx_field(a, String("u"), batch, m, m, _two_blocks(a, answers[0], answers[1], p, m))
     else:
         mx_field(a, String("u"), batch, 0, 0, none)
     # (the cosines and sines are real for a unitary matrix too)
-    mx_stack_field(a, String("cs"), batch, m, m, _middle(a, theta, sizes, m, p, w, items, q[5] != 0))
-    if q[7] != 0:
+    mx_stack_field(a, String("cs"), batch, m, m, _middle(a, theta, sizes, m, p, w, items, q[unsafe_offset=5] != 0))
+    if q[unsafe_offset=7] != 0:
         mx_field(a, String("vh"), batch, m, m, _two_blocks(a, answers[2], answers[3], w, m))
     else:
         mx_field(a, String("vh"), batch, 0, 0, none)
@@ -1337,26 +1337,26 @@ def _middle(a: MxIntPtr, theta: List[Float32], sizes: List[Int], m: Int, p: Int,
             var then_at = kit.ptr(second_at)
             var then_by = kit.ptr(second_by)
             for i in range(n11):  # small-loop(the identity blocks' rows)
-                at[i] = Float32(i)
+                at[unsafe_offset=i] = Float32(i)
             for i in range(n12):  # small-loop(the same)
-                at[n11 + r + i] = Float32(q + n22 + r + i)
-                by[n11 + r + i] = right
+                at[unsafe_offset=n11 + r + i] = Float32(q + n22 + r + i)
+                by[unsafe_offset=n11 + r + i] = right
             for i in range(n21):  # small-loop(the same)
-                at[p + n22 + r + i] = Float32(n11 + r + i)
-                by[p + n22 + r + i] = -right
+                at[unsafe_offset=p + n22 + r + i] = Float32(n11 + r + i)
+                by[unsafe_offset=p + n22 + r + i] = -right
             for i in range(n22):  # small-loop(the same)
-                at[p + i] = Float32(q + i)
+                at[unsafe_offset=p + i] = Float32(q + i)
             for i in range(r):  # small-loop(the angles: a cosine and a sine in two rows each)
                 var c = identical_cos(theta[k * r + i])
                 var s = identical_sin(theta[k * r + i])
-                at[n11 + i] = Float32(n11 + i)
-                by[n11 + i] = c
-                then_at[n11 + i] = Float32(q + n22 + i)
-                then_by[n11 + i] = right * s
-                at[p + n22 + i] = Float32(q + n22 + i)
-                by[p + n22 + i] = c
-                then_at[p + n22 + i] = Float32(n11 + i)
-                then_by[p + n22 + i] = -right * s
+                at[unsafe_offset=n11 + i] = Float32(n11 + i)
+                by[unsafe_offset=n11 + i] = c
+                then_at[unsafe_offset=n11 + i] = Float32(q + n22 + i)
+                then_by[unsafe_offset=n11 + i] = right * s
+                at[unsafe_offset=p + n22 + i] = Float32(q + n22 + i)
+                by[unsafe_offset=p + n22 + i] = c
+                then_at[unsafe_offset=p + n22 + i] = Float32(n11 + i)
+                then_by[unsafe_offset=p + n22 + i] = -right * s
             var ones = kit.take_rows(unit, first_at)
             var twos = kit.take_rows(unit, second_at)
             var main = kit.ew(OP_MUL, ones, first_by)
@@ -1373,13 +1373,13 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     var given = linalg_fn_shape(a, 0)
     var batch = _batch_of(given, 2)
     var items = _batch_items(String("ldl"), len(batch) > 0, batch)
-    if q[1] != 0:
+    if q[unsafe_offset=1] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(given))
     var shape = _core2(given)
     var n = shape[len(shape) - 1]
     if shape[len(shape) - 2] != n:
         raise Error("ValueError: The input array \"a\" should be square.")
-    if q[1] == 0:
+    if q[unsafe_offset=1] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(given))
     if _is_complex(a):
         _pair_ldl[DEVICE](a, q, batch, items, n, notes)
@@ -1390,7 +1390,7 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
         var lu_at = _made_there(a, String("lu"), square, True)
         var d_at = _made_there(a, String("d"), square, True)
         var order = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
-        ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=lu_at),
+        ld_run[DEVICE](a[unsafe_offset=LINALG_FN_IN0], items, n, q[unsafe_offset=0] != 0, F32Ptr(unsafe_from_address=lu_at),
                        F32Ptr(unsafe_from_address=d_at), LdI64Ptr(unsafe_from_address=Int(order.unsafe_ptr())), True)
         linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), order^)
         return
@@ -1399,7 +1399,7 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     var d = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
     var perm = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
     if items * n > 0:
-        ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
+        ld_run[DEVICE](a[unsafe_offset=LINALG_FN_IN0], items, n, q[unsafe_offset=0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
                        F32Ptr(unsafe_from_address=Int(d.unsafe_ptr())), LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr())))
     linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
     linalg_fn_field(a, String("d"), FN_F32, square, d^)
@@ -1412,8 +1412,8 @@ def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: I
     var d = List[Float32](length=max(2 * items * n * n, 2), fill=Float32(0.0))
     var perm = List[Int64](length=max(items * n, 1), fill=Int64(0))
     if items * n > 0:
-        var src = a[LINALG_FN_IN0]
-        if q[2] != 0:
+        var src = a[unsafe_offset=LINALG_FN_IN0]
+        if q[unsafe_offset=2] != 0:
             var words = MxF32Ptr(unsafe_from_address=src)
             var ignored = False
             for t in range(items * n):  # small-loop(the diagonals: one word each, once per call)
@@ -1422,9 +1422,9 @@ def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: I
             if ignored:
                 notes.add(2, String("scipy.linalg.ldl():\nThe imaginary parts of the diagonal are ignored. Use "
                     + "\"hermitian=False\" for factorization of complex symmetric arrays."))
-            lc_run[True, DEVICE](src, items, n, q[0] != 0, lu, d, perm)
+            lc_run[True, DEVICE](src, items, n, q[unsafe_offset=0] != 0, lu, d, perm)
         else:
-            lc_run[False, DEVICE](src, items, n, q[0] != 0, lu, d, perm)
+            lc_run[False, DEVICE](src, items, n, q[unsafe_offset=0] != 0, lu, d, perm)
     var square = _joined(batch, [n, n])
     _own_field(a, String("lu"), square, lu)
     _own_field(a, String("d"), square, d)
@@ -1437,7 +1437,7 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     if len(shape) < 2:
         raise Error("ValueError: mojolearn.linalg.clarkson_woodruff_transform: input_matrix must be 2-D, got shape "
             + shape_text(shape))
-    var size = q[0]
+    var size = q[unsafe_offset=0]
     if size < 1:
         raise Error("ValueError: mojolearn.linalg.clarkson_woodruff_transform: sketch_size must be at least 1, got "
             + String(size))
@@ -1445,19 +1445,19 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var items = _batch_items(String("_batch_dot"), len(batch) > 0, batch)
     var count = shape[len(shape) - 2]
     var cols = shape[len(shape) - 1]
-    var seed = UInt64(q[1])
-    if q[2] == 0:
+    var seed = UInt64(q[unsafe_offset=1])
+    if q[unsafe_offset=2] == 0:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("mojolearn.linalg.clarkson_woodruff_transform"))
     # (a sketch adds rows with signs, so a row of pairs is a row of twice as many real words)
     var width = 2 * cols if _is_complex(a) else cols
     if _stays(a):
         var to = _made_there(a, String("sketch"), _joined(batch, [size, cols]), True)
-        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, width,
+        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[unsafe_offset=LINALG_FN_IN0], items, count, width,
                          F32Ptr(unsafe_from_address=to), size, True)
         return
     var words = List[Float32](length=max(items * size * width, 1), fill=Float32(0.0))
     if count * cols > 0:
-        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, width,
+        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[unsafe_offset=LINALG_FN_IN0], items, count, width,
                          F32Ptr(unsafe_from_address=Int(words.unsafe_ptr())), size)
     _own_field(a, String("sketch"), _joined(batch, [size, cols]), words)
 
@@ -1476,7 +1476,7 @@ def _pair_banded[DEVICE: Bool](a: MxIntPtr, batch: List[Int], items: Int, rows: 
     for k in range(items):  # driver-loop: over the stack's matrices
         var w = List[Float32]()
         var v = List[Float32]()
-        cx_eigh[DEVICE](a[LINALG_FN_IN0] + k * rows * n * 8, n, rows, lower, not only, w, v)
+        cx_eigh[DEVICE](a[unsafe_offset=LINALG_FN_IN0] + k * rows * n * 8, n, rows, lower, not only, w, v)
         var first = 0
         var last = n
         if select == 2:
@@ -1508,47 +1508,47 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
     var name = String("eigvals_banded") if values_only else String("eig_banded")
     var batch = _batch_of(shape, 2)
     var items = _batch_items(name, len(batch) > 0, batch)
-    if q[2] != 0:
+    if q[unsafe_offset=2] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     if len(shape) < 2:
         raise Error("ValueError: expected a 2-D array")
     var rows = shape[len(shape) - 2]
     var n = shape[len(shape) - 1]
-    var only = values_only or q[1] != 0
+    var only = values_only or q[unsafe_offset=1] != 0
     if rows * n == 0:
         _f32_field(a, String("w"), _joined(batch, [0]), List[Float32]())
         if not only:
             _own_field(a, String("v"), _joined(batch, [0, 0]), List[Float32]())
         return
-    if q[2] == 0:
+    if q[unsafe_offset=2] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     var lo = Float64(0.0)
     var hi = Float64(0.0)
-    if q[3] != 0:
-        var count = q[LINALG_FN_COUNT] if q[4] != 0 else 0
-        if count == 2 and a[_EIGH_A_INDEX] != 0:
-            if q[5] != 0:
-                lo = Float64(_I64P(unsafe_from_address=a[_EIGH_A_INDEX])[0])
-                hi = Float64(_I64P(unsafe_from_address=a[_EIGH_A_INDEX])[1])
+    if q[unsafe_offset=3] != 0:
+        var count = q[unsafe_offset=LINALG_FN_COUNT] if q[unsafe_offset=4] != 0 else 0
+        if count == 2 and a[unsafe_offset=_EIGH_A_INDEX] != 0:
+            if q[unsafe_offset=5] != 0:
+                lo = Float64(_I64P(unsafe_from_address=a[unsafe_offset=_EIGH_A_INDEX])[unsafe_offset=0])
+                hi = Float64(_I64P(unsafe_from_address=a[unsafe_offset=_EIGH_A_INDEX])[unsafe_offset=1])
             else:
-                lo = _F64P(unsafe_from_address=a[_EIGH_A_INDEX])[0]
-                hi = _F64P(unsafe_from_address=a[_EIGH_A_INDEX])[1]
+                lo = _F64P(unsafe_from_address=a[unsafe_offset=_EIGH_A_INDEX])[unsafe_offset=0]
+                hi = _F64P(unsafe_from_address=a[unsafe_offset=_EIGH_A_INDEX])[unsafe_offset=1]
         if count != 2 or hi < lo:
             raise Error("ValueError: select_range must be a 2-element array-like in nondecreasing order")
-        if q[3] == 2:
-            if q[5] == 0:
+        if q[unsafe_offset=3] == 2:
+            if q[unsafe_offset=5] == 0:
                 raise Error("ValueError: when using select=\"i\", select_range must contain integers, got dtype float64 (d)")
             if lo < 0.0 or hi >= Float64(n):
                 raise Error("ValueError: select_range out of bounds")
     var cells = n * n
     if _is_complex(a):
-        _pair_banded[DEVICE](a, batch, items, rows, n, q[0] != 0, q[3], lo, hi, only)
+        _pair_banded[DEVICE](a, batch, items, rows, n, q[unsafe_offset=0] != 0, q[unsafe_offset=3], lo, hi, only)
         return
     # (a band on the device: its matrices lie there too, and linalg.eigh's lent body reads them; the call owns their words)
     var there = _lies(a, 0)
     var full = List[Float32](unsafe_uninit_length=1 if there else items * cells)
     var full_at = _lent_call(a)[].made.room(items * cells) if there else Int(full.unsafe_ptr())
-    var lower = q[0] != 0
+    var lower = q[unsafe_offset=0] != 0
     var used = min(rows, n)
     for t in range(items):  # driver-loop: over the stack's matrices
         # A row j of the turned band, put n + 1 words after the one before, starts on the diagonal: read n words a row, the
@@ -1558,7 +1558,7 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
         var kit = _kit(a)
         try:
             var skipped = 0 if lower else rows - used
-            var band = mx_on(kit, a[LINALG_FN_IN0] + (t * rows + skipped) * n * 4, used, n, there)
+            var band = mx_on(kit, a[unsafe_offset=LINALG_FN_IN0] + (t * rows + skipped) * n * 4, used, n, there)
             var turned = kit.transpose(band)
             var fill = kit.zeros(n, n + 1 - used)
             var wide = kit.hstack2(turned, fill)
@@ -1568,13 +1568,13 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
                 var laid = kit.strided(wide, cells, 1, first)
                 kit.land(laid, full_at + t * cells * 4)
             else:
-                unsafe_memcpy(dest=mx_at(full) + t * cells, src=kit.ptr(wide) + first, count=cells)
+                unsafe_memcpy(dest=mx_at(full).unsafe_offset(t * cells), src=kit.ptr(wide).unsafe_offset(first), count=cells)
         finally:
             kit.close()
     # linalg.eigh's request on the laid out stack: this call's own words
     var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
     for k in range(LINALG_FN_ADDRESSES):  # small-loop(the request's address words, once per call)
-        own[k] = a[k]
+        own[k] = a[unsafe_offset=k]
     var ints = List[Int](length=LINALG_FN_INTS, fill=0)
     var block = List[Int64](length=9, fill=Int64(0))
     block[0] = Int64(len(batch) + 2)
@@ -1582,7 +1582,7 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
         block[1 + k] = Int64(batch[k])
     block[1 + len(batch)] = Int64(n)
     block[2 + len(batch)] = Int64(n)
-    own[LINALG_FN_CALL] = a[LINALG_FN_CALL]
+    own[LINALG_FN_CALL] = a[unsafe_offset=LINALG_FN_CALL]
     own[LINALG_FN_IN0] = full_at
     own[LINALG_FN_SHAPE0] = Int(block.unsafe_ptr())
     own[LINALG_FN_SHAPE0 + 1] = 0
@@ -1592,21 +1592,21 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
     ints[_EIGH_Q_CHECK_FINITE] = 0
     var whole = List[Int64](length=2, fill=Int64(0))
     var bounds = List[Float64](length=2, fill=Float64(0.0))
-    if q[3] == 2:
+    if q[unsafe_offset=3] == 2:
         whole[0] = Int64(Int(lo))
         whole[1] = Int64(Int(hi))
         own[_EIGH_A_INDEX] = Int(whole.unsafe_ptr())
         ints[_EIGH_Q_INDEX] = 1
         ints[_EIGH_Q_INDEX_EXACT] = 1
         ints[LINALG_FN_COUNT] = 2
-    elif q[3] == 1:
+    elif q[unsafe_offset=3] == 1:
         bounds[0] = lo
         bounds[1] = hi
         own[_EIGH_A_VALUE] = Int(bounds.unsafe_ptr())
         ints[_EIGH_Q_VALUE] = 1
         ints[_EIGH_Q_VALUE_COUNT] = 2
     var floats = List[Float64](length=LINALG_FN_FLOATS, fill=Float64(0.0))
-    if q[3] == 1 and lo == hi:
+    if q[unsafe_offset=3] == 1 and lo == hi:
         # (an empty interval: eigh refuses it; SciPy's sbevx answers no eigenvalue)
         _f32_field(a, String("w"), _joined(batch, [0]), List[Float32]())
         if not only:
@@ -1645,7 +1645,7 @@ def _toeplitz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var batch = _broadcast_batch(both, x_batch)
     var items = _batch_items(String("_matmul_toepltiz"), len(batch) > 0, batch)
     var which_r = 1 if has_r else 0
-    if q[0] != 0:
+    if q[unsafe_offset=0] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(sc))
         _finite_or_refuse(a, which_r, linalg_fn_count(sr))
         _finite_or_refuse(a, 2, linalg_fn_count(sx))
@@ -1677,7 +1677,7 @@ def _toeplitz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
             tf_pair_product[DEVICE](a, MxF32Ptr(unsafe_from_address=_item_at[True](a, 0, k, batch, c_batch, rows)), rows,
                                     MxF32Ptr(unsafe_from_address=_item_at[True](a, which_r, k, batch, r_batch, inner)), inner,
                                     not has_r, _item_at[True](a, 2, k, batch, x_batch, inner * cols), cols,
-                                    mx_at(words) + 2 * k * rows * cols)
+                                    mx_at(words).unsafe_offset(2 * k * rows * cols))
     _own_field(a, String("y"), _joined(batch, core), words)
 
 
@@ -1712,7 +1712,7 @@ def _moved_there(a: MxIntPtr, src: Int, shape: List[Int], order: List[Int], dst:
 def _axis_moved(a: MxIntPtr, which: Int, count: Int, shape: List[Int], axis: Int, mut held: List[Float32]) raises -> Int:
     """The address of input `which`, `count` words, with `axis` last: its own words where it is last already, else a copy
     where the input lies (`held`, or device words of the call)."""
-    var at = a[LINALG_FN_IN0 + which]
+    var at = a[unsafe_offset=LINALG_FN_IN0 + which]
     if axis == len(shape) - 1:
         return at
     if _lies(a, which):
@@ -1745,10 +1745,10 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         sc = first.copy()
     if len(sb) == 0:
         sb = first.copy()
-    var caxis = q[2] + len(sc) if q[2] < 0 else q[2]
+    var caxis = q[unsafe_offset=2] + len(sc) if q[unsafe_offset=2] < 0 else q[unsafe_offset=2]
     if caxis < 0 or caxis >= len(sc):
         raise Error("ValueError: 'caxis' entry is out of bounds")
-    var baxis = q[3] + len(sb) if q[3] < 0 else q[3]
+    var baxis = q[unsafe_offset=3] + len(sb) if q[unsafe_offset=3] < 0 else q[unsafe_offset=3]
     if baxis < 0 or baxis >= len(sb):
         raise Error("ValueError: 'baxis' entry is out of bounds")
     var n = sc[caxis]
@@ -1781,14 +1781,14 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         c_of.append(_bcast_index(k, batch, c_batch))
         b_of.append(_bcast_index(k, batch, b_batch))
     var x = tf_circulant[DEVICE](a, c_at, _lies(a, 0), count_c // n, b_at, _lies(a, 1), count_b // n, n, c_of, b_of,
-                                 q[1] != 0, f[0], q[0] != 0, _is_complex(a))
+                                 q[unsafe_offset=1] != 0, f[unsafe_offset=0], q[unsafe_offset=0] != 0, _is_complex(a))
     _ = len(cw)  # read through their addresses above
     _ = len(bw)
     var made = _joined(batch, [n])
     var last = len(made) - 1
-    var outaxis = q[4] + len(made) if q[4] < 0 else q[4]
+    var outaxis = q[unsafe_offset=4] + len(made) if q[unsafe_offset=4] < 0 else q[unsafe_offset=4]
     if outaxis < 0 or outaxis > last:
-        raise Error("ValueError: destination: axis " + String(q[4]) + " is out of bounds for array of dimension "
+        raise Error("ValueError: destination: axis " + String(q[unsafe_offset=4]) + " is out of bounds for array of dimension "
             + String(len(made)))
     if outaxis == last and not x.on_device():
         _own_field(a, String("x"), made, x.re)
@@ -1820,7 +1820,7 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
 def _run[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut notes: MfNotes) raises:
     if operation <= MX_FUNM:
         _matrix_function[DEVICE, PAIRS](operation, a, q, f, notes)
-        if operation == MX_FUNM and q[1] == 0:
+        if operation == MX_FUNM and q[unsafe_offset=1] == 0:
             _estimates[DEVICE, PAIRS](a)
     elif operation == MX_FRECHET:
         _frechet[DEVICE, PAIRS](a, q)
@@ -1881,7 +1881,7 @@ def linalg_matrix_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var f = _F64P(unsafe_from_address=ff)
         if there != 0:
             var call = LentCall(there)
-            a[LINALG_FN_CALL] = Int(MutPointer(to=call))
+            a[unsafe_offset=LINALG_FN_CALL] = Int(MutPointer(to=call))
             _run[DEVICE, False](operation, a, q, f, notes)
             call.give(fields)
         elif _is_complex(a):

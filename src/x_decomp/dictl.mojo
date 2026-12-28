@@ -301,7 +301,7 @@ def _minibatch_stats_out(A: Mat, B: Mat, counter: Int, pa: Int, pb: Int, pcounte
         for i in range(m * nc):
             dst.unsafe_store(i, B.d[i])
     if pcounter != 0:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0] = counter
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[unsafe_offset=0] = counter
 
 
 def minibatch_partial_run[E: Exec](
@@ -318,7 +318,7 @@ def minibatch_partial_run[E: Exec](
     var D = mat_from(pd, nc, m)
     var A = mat_from(pa, nc, nc)
     var B = mat_from(pb, m, nc)
-    var counter = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0]
+    var counter = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[unsafe_offset=0]
     var code = k.zeros(0, 0)
     var Dn = minibatch_step(k, mat_from(px, n, m), D, A, B, a, step, counter, code)
     for i in range(nc * m):

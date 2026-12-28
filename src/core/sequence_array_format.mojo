@@ -24,7 +24,7 @@ struct SequenceNumericLocale(Movable):
         comptime if CompilationTarget.is_macos():
             numeric_mask = 1 << 4
         var created = external_call["newlocale", Optional[MutPointer[UInt8, MutUntrackedOrigin]]](
-            c_int(numeric_mask), name.as_c_string_slice().unsafe_ptr(), Optional[MutPointer[UInt8, MutUntrackedOrigin]](None))
+            c_int(numeric_mask), name.as_c_string_span().ptr(), Optional[MutPointer[UInt8, MutUntrackedOrigin]](None))
         if not created:
             raise Error("RuntimeError: native float formatting could not create a C locale")
         var previous = external_call["uselocale", Optional[MutPointer[UInt8, MutUntrackedOrigin]]](created.value())
@@ -36,7 +36,7 @@ struct SequenceNumericLocale(Movable):
         self.locale = created^
         self.previous = previous^
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.previous:
             _ = external_call["uselocale", Optional[MutPointer[UInt8, MutUntrackedOrigin]]](self.previous.value())
         if self.locale:
@@ -67,7 +67,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
         # NumPy scalartypes.c.src FLOATPREC_STR=6 in its 1.13 legacy
         # formatting contract; append .0 only to an integral digit string.
         var used = external_call["snprintf", c_int, num_fixed_args=3](
-            buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_slice().unsafe_ptr(),
+            buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_span().ptr(),
             c_int(6), value)
         if used < 0 or used >= 64:
             raise Error("RuntimeError: native legacy float formatting failed")
@@ -79,7 +79,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
     var significant = 9
     for precision in range(1, 10):
         var used = external_call["snprintf", c_int, num_fixed_args=3](
-            buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_slice().unsafe_ptr(),
+            buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_span().ptr(),
             c_int(precision), value)
         if used < 0 or used >= 64:
             raise Error("RuntimeError: native float formatting failed")
@@ -98,7 +98,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
         # low digits (137295995000000.0 vs137295995273216.0).
         var exponent_format = String("%.*e")
         var used = external_call["snprintf", c_int, num_fixed_args=3](
-            buffer.unsafe_ptr(), c_size_t(64), exponent_format.as_c_string_slice().unsafe_ptr(),
+            buffer.unsafe_ptr(), c_size_t(64), exponent_format.as_c_string_span().ptr(),
             c_int(significant - 1), value)
         if used < 0 or used >= 64:
             raise Error("RuntimeError: native positional float formatting failed")
@@ -108,7 +108,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
         var negative = text.startswith("-")
         var digits = String("")
         for i in range(1 if negative else 0, e):
-            if UInt8(text.unsafe_ptr()[i]) != UInt8(46):
+            if UInt8(text.unsafe_ptr()[unsafe_offset=i]) != UInt8(46):
                 digits += String(text[byte=i:i + 1])
         var result = String("-") if negative else String("")
         var point = exponent + 1
@@ -129,7 +129,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
         # The existing thread-local C locale covers this call as well.
         var exponent_format = String("%.16e")
         var exponent_used = external_call["snprintf", c_int, num_fixed_args=3](
-            buffer.unsafe_ptr(), c_size_t(64), exponent_format.as_c_string_slice().unsafe_ptr(), value)
+            buffer.unsafe_ptr(), c_size_t(64), exponent_format.as_c_string_span().ptr(), value)
         if exponent_used < 0 or exponent_used >= 64:
             raise Error("RuntimeError: native decimal exponent formatting failed")
         var exponent_text = unsafe_string_from_utf8_cstr(buffer.unsafe_ptr())
@@ -138,7 +138,7 @@ def sequence_float_text(bits: UInt32, print_mode: Int = 2147483647) raises -> St
         precision = max(0, significant - 1 - exponent)
     var format = String("%.*e") if scientific else String("%.*f")
     var used = external_call["snprintf", c_int, num_fixed_args=3](
-        buffer.unsafe_ptr(), c_size_t(64), format.as_c_string_slice().unsafe_ptr(),
+        buffer.unsafe_ptr(), c_size_t(64), format.as_c_string_span().ptr(),
         c_int(precision), value)
     if used < 0 or used >= 64:
         raise Error("RuntimeError: native float formatting failed")

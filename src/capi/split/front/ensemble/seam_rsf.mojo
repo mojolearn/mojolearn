@@ -32,7 +32,7 @@ comptime _ENTRIES = SharedSlot[SplitRsfEntries, "MojolearnSplitRsfEntriesV1", 1]
 def _rsf_entry(which: Int, seam: Int) raises -> NativeDescriptorCall:
     """Entry `which` (asked with `seam`) of the trees unit, kept in `SplitRsfEntries`; afterwards one acquire load."""
     var slot = _ENTRIES.get_or_create_ptr()
-    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTION * SEAM_RSF_ENTRIES + which)
     var word = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if word == 0:
@@ -42,7 +42,7 @@ def _rsf_entry(which: Int, seam: Int) raises -> NativeDescriptorCall:
         if word == 0:
             raise Error("RuntimeError: mojolearn core: the trees unit answered no RSF entry " + String(seam))
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(word))
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 

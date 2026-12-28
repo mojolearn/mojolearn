@@ -142,7 +142,7 @@ def mt_select(mut req: MtRequest, ratios: List[Float64], mut kept: List[Int], mu
     if req.weights != 0:
         var wd = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=req.weights)
         for i in range(req.kk):  # small-loop(the kept tapers)
-            wd[i] = rt64[i]
+            wd[unsafe_offset=i] = rt64[i]
     return two_over
 
 
@@ -174,7 +174,7 @@ def mt_run_host(mut req: MtRequest) raises:
     def narrow(c: Int) {imm tp, imm tw, imm kpp, imm T, imm words}:
         for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, words)):  # the task's taper words
             var i = e // T
-            tp[e] = sf64_to_f32(tw[kpp[i] * T + (e - i * T)])
+            tp[unsafe_offset=e] = sf64_to_f32(tw[unsafe_offset=kpp[unsafe_offset=i] * T + (e - i * T)])
 
     host_parallelize(narrow, _chunks(words, MT_CHUNK), 8 * words)
     var x = _sp(req.x)
@@ -201,7 +201,7 @@ def mt_run_host(mut req: MtRequest) raises:
             var s = row // kk
             # welch's segment word with unit u = s (its mean) written at row `row`: the segment pointer is moved so
             # that u T + i lands on row T + i (one body: welch_seg_point)
-            welch_seg_point(x, sgp + (row - s) * T, tp + (row - s * kk) * T, stp, s, 0, s, e - row * T, T, 1, T, T,
+            welch_seg_point(x, sgp.unsafe_offset((row - s) * T), tp.unsafe_offset((row - s * kk) * T), stp, s, 0, s, e - row * T, T, 1, T, T,
                             detrend, centre, 0, PAD_NONE)
 
     host_parallelize(row_task, _chunks(total, MT_CHUNK), 8 * total)
@@ -279,7 +279,7 @@ def mt_run_host(mut req: MtRequest) raises:
                                imm grid_units}:
             for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, grid_units)):  # the task's (signal, grid f) units
                 var s = e // keep
-                mt_adaptive_grid_point(spp, wsp + s * per, s, e - s * keep, kk, nf, keep, NF, lam, two_over)
+                mt_adaptive_grid_point(spp, wsp.unsafe_offset(s * per), s, e - s * keep, kk, nf, keep, NF, lam, two_over)
 
         host_parallelize(grid_task, _chunks(grid_units, MT_CHUNK), 16 * grid_units * kk)
         var sig2 = List[Float32](length=max(S, 1), fill=Float32(0))
@@ -287,7 +287,7 @@ def mt_run_host(mut req: MtRequest) raises:
 
         def sigma_task(c: Int) {imm wsp, imm per, imm kk, imm nf, imm keep, imm sgv, imm S}:
             for s in range(c * MT_LINE_CHUNK, min((c + 1) * MT_LINE_CHUNK, S)):  # the task's signals
-                sgv[s] = mt_adaptive_sigma(wsp + s * per, kk, nf, keep)
+                sgv[unsafe_offset=s] = mt_adaptive_sigma(wsp.unsafe_offset(s * per), kk, nf, keep)
 
         host_parallelize(sigma_task, _chunks(S, MT_LINE_CHUNK), 8 * S * kk * keep)
         var outs = S * nf
@@ -296,7 +296,7 @@ def mt_run_host(mut req: MtRequest) raises:
                                 imm two_over2, imm outs}:
             for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, outs)):  # the task's (signal, kept f) units
                 var s = e // nf
-                mt_adaptive_start_point(spp, wsp + s * per, s, e - s * nf, f_lo, kk, nf, keep, NF, lam, two_over2)
+                mt_adaptive_start_point(spp, wsp.unsafe_offset(s * per), s, e - s * nf, f_lo, kk, nf, keep, NF, lam, two_over2)
 
         host_parallelize(start_task, _chunks(outs, MT_CHUNK), 16 * outs * kk)
         # per signal: live (still iterating) and late (entered the last iteration: MNE's warning); per (signal,
@@ -310,23 +310,23 @@ def mt_run_host(mut req: MtRequest) raises:
 
         def w_task(c: Int) {imm wsp, imm per, imm kk, imm nf, imm nch, imm lam, imm rt, imm sgv, imm lvp, imm cmp}:
             var s = c // nch
-            if lvp[s] == 0:
+            if lvp[unsafe_offset=s] == 0:
                 return
             var lo = (c - s * nch) * MT_FREQ_CHUNK
             var worst = Float32(0)
             for fo in range(lo, min(lo + MT_FREQ_CHUNK, nf)):  # the chunk's kept frequencies
-                var v = mt_adaptive_weights_point(wsp + s * per, fo, kk, nf, lam, rt, sgv[s])
+                var v = mt_adaptive_weights_point(wsp.unsafe_offset(s * per), fo, kk, nf, lam, rt, sgv[unsafe_offset=s])
                 if v > worst:
                     worst = v
-            cmp[c] = worst
+            cmp[unsafe_offset=c] = worst
 
         def u_task(c: Int) {imm spp, imm wsp, imm per, imm f_lo, imm kk, imm nf, imm keep, imm NF, imm nch, imm lvp}:
             var s = c // nch
-            if lvp[s] == 0:
+            if lvp[unsafe_offset=s] == 0:
                 return
             var lo = (c - s * nch) * MT_FREQ_CHUNK
             for fo in range(lo, min(lo + MT_FREQ_CHUNK, nf)):  # the chunk's kept frequencies
-                mt_adaptive_update_point(spp, wsp + s * per, s, fo, f_lo, kk, nf, keep, NF)
+                mt_adaptive_update_point(spp, wsp.unsafe_offset(s * per), s, fo, f_lo, kk, nf, keep, NF)
 
         var max_iter = req.max_iter
         for n in range(max_iter):  # driver-loop: over the adaptive iterations (serial by nature: each reads the last P)
@@ -363,7 +363,7 @@ def mt_run_host(mut req: MtRequest) raises:
             def o_task(c: Int) {imm wsp, imm per, imm y, imm kk, imm nf, imm sd, imm outs}:
                 for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, outs)):  # the task's output words
                     var s = e // nf
-                    mt_adaptive_out_point(wsp + s * per, y, s, e - s * nf, kk, nf, sd)
+                    mt_adaptive_out_point(wsp.unsafe_offset(s * per), y, s, e - s * nf, kk, nf, sd)
 
             host_parallelize(o_task, _chunks(outs, MT_CHUNK), 16 * outs * kk)
         for s in range(S):  # the signals' warning flags (one pass, after the join)

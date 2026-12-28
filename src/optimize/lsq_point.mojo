@@ -48,7 +48,7 @@ def _level(words: List[Float32]) -> List[Float32]:
 
     def level(u: Int) {imm src_at, imm dst_at, imm count, imm blocks, imm chunk}:
         for t in range(u * chunk, min(blocks, (u + 1) * chunk)):  # native data loop (one host task's blocks)
-            lsq_at(dst_at)[t] = lsq_block_sum(lsq_at(src_at), t, count)
+            lsq_at(dst_at)[unsafe_offset=t] = lsq_block_sum(lsq_at(src_at), t, count)
 
     host_parallelize(level, tasks)
     _ = len(words)  # read through its address by the tasks above
@@ -86,7 +86,7 @@ def lsq_host_sum(pp: List[Float32], x_at: Int, m: Int, y_at: Int, w_at: Int, fla
     def task(u: Int) {imm pp_at, imm t_at, imm s_at, imm x_at, imm y_at, imm w_at, imm m, imm per, imm chunk, imm flags,
                       imm loss, imm f_scale}:
         for e in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's points)
-            lsq_at(t_at)[e] = lsq_point_term(lsq_at(pp_at), lsq_at(s_at) + u * per, lsq_at(x_at), e, lsq_at(y_at),
+            lsq_at(t_at)[unsafe_offset=e] = lsq_point_term(lsq_at(pp_at), lsq_at(s_at).unsafe_offset(u * per), lsq_at(x_at), e, lsq_at(y_at),
                                              lsq_at(w_at), flags, loss, f_scale)
 
     host_parallelize(task, tasks)
@@ -120,8 +120,8 @@ def lsq_host_rows(pp: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w_at:
     def task(u: Int) {imm pp_at, imm r_at, imm s_at, imm x_at, imm y_at, imm w_at, imm m, imm n, imm wide, imm per,
                       imm chunk, imm flags, imm loss, imm f_scale}:
         for e in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's points)
-            lsq_point_row(lsq_at(pp_at), lsq_at(s_at) + u * per, lsq_at(x_at), e, n, lsq_at(y_at), lsq_at(w_at), flags,
-                          loss, f_scale, lsq_at(r_at) + e * wide)
+            lsq_point_row(lsq_at(pp_at), lsq_at(s_at).unsafe_offset(u * per), lsq_at(x_at), e, n, lsq_at(y_at), lsq_at(w_at), flags,
+                          loss, f_scale, lsq_at(r_at).unsafe_offset(e * wide))
 
     host_parallelize(task, tasks)
     _ = len(rows)

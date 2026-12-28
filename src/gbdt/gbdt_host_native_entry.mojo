@@ -250,7 +250,7 @@ struct GbdtHostNativeImage(GbdtImage):
                                                    pairs_addr=pairs, n_leaves=n_leaves)
         var into = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         for c in range(len(values)):  # small-loop(one word per input column: the result copy)
-            into[c] = values[c]
+            into[unsafe_offset=c] = values[c]
         return len(values)
 
     @staticmethod

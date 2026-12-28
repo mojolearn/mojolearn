@@ -8,4 +8,4 @@ diff --git a/survx/reads.mojo b/survx/reads.mojo
 -                cum = dexp(w)
 +                cum = dexp(dmul(UInt64(0x3FEFF7CED916872B), w))  # SABOTAGE (coverage-survx-aft-predict-hazard)
                  surv = dexp(dneg(cum))
-         dst[c * m + i] = surv if read_kind == _SURVIVAL else cum
+         dst[unsafe_offset=c * m + i] = surv if read_kind == _SURVIVAL else cum

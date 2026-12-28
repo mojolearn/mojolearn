@@ -85,7 +85,7 @@ def forecast_run_theta_codes(info: Int, batch: Int) -> List[Int]:
     var codes = List[Int](capacity=batch)
     # One native read per fitted series (no CPython); a data loop, so untagged.
     for row in range(batch):
-        codes.append(Int(Int64(words[row * 8 + 4])))
+        codes.append(Int(Int64(words[unsafe_offset=row * 8 + 4])))
     return codes^
 
 

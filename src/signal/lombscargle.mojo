@@ -92,8 +92,8 @@ def ls_raw_weight(w_in: DW, i: Int, has_w: Bool, dy_form: Bool) -> D64:
     if not has_w:
         return D64_ONE
     if dy_form:
-        return ddiv(D64_ONE, dmul(w_in[i], w_in[i]))
-    return w_in[i]
+        return ddiv(D64_ONE, dmul(w_in[unsafe_offset=i], w_in[unsafe_offset=i]))
+    return w_in[unsafe_offset=i]
 
 
 def ls_prep(x: DW, y: DW, w_in: DW, has_w: Bool, dy_form: Bool, n: Int, precenter: Bool, floating: Bool, w: DW,
@@ -102,13 +102,13 @@ def ls_prep(x: DW, y: DW, w_in: DW, has_w: Bool, dy_form: Bool, n: Int, precente
     THE PREPARATION). Serial by nature (fixed-order sums)."""
     var sw = D64_ZERO
     var sy = D64_ZERO
-    var tmin = x[0]
-    var tmax = x[0]
+    var tmin = x[unsafe_offset=0]
+    var tmax = x[unsafe_offset=0]
     for i in range(n):  # the observations, ascending
         sw = dadd(sw, ls_raw_weight(w_in, i, has_w, dy_form))
-        sy = dadd(sy, y[i])
-        tmin = dmin(tmin, x[i])
-        tmax = dmax(tmax, x[i])
+        sy = dadd(sy, y[unsafe_offset=i])
+        tmin = dmin(tmin, x[unsafe_offset=i])
+        tmax = dmax(tmax, x[unsafe_offset=i])
     var inv = ddiv(D64_ONE, sw)
     var mean = ddiv(sy, dfrom_int(n))
     var big_y = D64_ZERO
@@ -116,25 +116,25 @@ def ls_prep(x: DW, y: DW, w_in: DW, has_w: Bool, dy_form: Bool, n: Int, precente
     var tbar = D64_ZERO
     for i in range(n):  # the observations, ascending
         var wi = dmul(ls_raw_weight(w_in, i, has_w, dy_form), inv)
-        var yi = dsub(y[i], mean) if precenter else y[i]
-        w[i] = wi
-        yc[i] = yi
-        wy[i] = dmul(wi, yi)
-        big_y = dadd(big_y, wy[i])
-        yy = dadd(yy, dmul(wy[i], yi))
-        tbar = dadd(tbar, dmul(wi, x[i]))
+        var yi = dsub(y[unsafe_offset=i], mean) if precenter else y[unsafe_offset=i]
+        w[unsafe_offset=i] = wi
+        yc[unsafe_offset=i] = yi
+        wy[unsafe_offset=i] = dmul(wi, yi)
+        big_y = dadd(big_y, wy[unsafe_offset=i])
+        yy = dadd(yy, dmul(wy[unsafe_offset=i], yi))
+        tbar = dadd(tbar, dmul(wi, x[unsafe_offset=i]))
     if floating:
         yy = dsub(yy, dmul(big_y, big_y))
     var dt = D64_ZERO
     for i in range(n):  # the weighted variance of x, ascending
-        var d = dsub(x[i], tbar)
-        dt = dadd(dt, dmul(w[i], dmul(d, d)))
-    scal[LS_SCAL_Y] = big_y
-    scal[LS_SCAL_YY] = yy
-    scal[LS_SCAL_MEAN] = mean
-    scal[LS_SCAL_DT] = dt
-    scal[LS_SCAL_TMIN] = tmin
-    scal[LS_SCAL_TMAX] = tmax
+        var d = dsub(x[unsafe_offset=i], tbar)
+        dt = dadd(dt, dmul(w[unsafe_offset=i], dmul(d, d)))
+    scal[unsafe_offset=LS_SCAL_Y] = big_y
+    scal[unsafe_offset=LS_SCAL_YY] = yy
+    scal[unsafe_offset=LS_SCAL_MEAN] = mean
+    scal[unsafe_offset=LS_SCAL_DT] = dt
+    scal[unsafe_offset=LS_SCAL_TMIN] = tmin
+    scal[unsafe_offset=LS_SCAL_TMAX] = tmax
 
 
 struct LsFit(ImplicitlyCopyable, Movable):
@@ -166,15 +166,15 @@ def ls_fit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, b
     var c1 = D64_ZERO
     var s1 = D64_ZERO
     for i in range(n):  # pass 1, the observations ascending
-        var u = ls_phase(freq, x[i], unit)
+        var u = ls_phase(freq, x[unsafe_offset=i], unit)
         var c = dcospi(u)
         var s = dsinpi(u)
-        var wc = dmul(w[i], c)
+        var wc = dmul(w[unsafe_offset=i], c)
         cc = dadd(cc, dmul(wc, c))
         cs = dadd(cs, dmul(wc, s))
         if floating:
             c1 = dadd(c1, wc)
-            s1 = dadd(s1, dmul(w[i], s))
+            s1 = dadd(s1, dmul(w[unsafe_offset=i], s))
     var ss = dsub(D64_ONE, cc)
     if floating:
         cc = dsub(cc, dmul(c1, c1))
@@ -206,18 +206,18 @@ def ls_fit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, b
     var c2 = D64_ZERO
     var s2 = D64_ZERO
     for i in range(n):  # pass 2, the observations ascending
-        var u = ls_phase(freq, x[i], unit)
+        var u = ls_phase(freq, x[unsafe_offset=i], unit)
         var c = dcospi(u)
         var s = dsinpi(u)
         var cr = dadd(dmul(c, f.ct), dmul(s, f.st))
         var sr = dsub(dmul(s, f.ct), dmul(c, f.st))
-        yc = dadd(yc, dmul(wy[i], cr))
-        ys = dadd(ys, dmul(wy[i], sr))
-        var wc = dmul(w[i], cr)
+        yc = dadd(yc, dmul(wy[unsafe_offset=i], cr))
+        ys = dadd(ys, dmul(wy[unsafe_offset=i], sr))
+        var wc = dmul(w[unsafe_offset=i], cr)
         cc2 = dadd(cc2, dmul(wc, cr))
         if floating:
             c2 = dadd(c2, wc)
-            s2 = dadd(s2, dmul(w[i], sr))
+            s2 = dadd(s2, dmul(w[unsafe_offset=i], sr))
     var ss2 = dsub(D64_ONE, cc2)
     if floating:
         yc = dsub(yc, dmul(big_y, c2))
@@ -240,16 +240,16 @@ def ls_fit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, b
 def ls_freq_unit(j: Int, freqs: DW, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, norm: Int, scal: DW,
                  dst: DW):
     """Frequency j's periodogram word (two words (re, im) for 'amplitude') into dst."""
-    var fit = ls_fit(freqs[j], x, w, wy, n, unit, floating, scal[LS_SCAL_Y])
+    var fit = ls_fit(freqs[unsafe_offset=j], x, w, wy, n, unit, floating, scal[unsafe_offset=LS_SCAL_Y])
     if norm == LS_NORM_AMPLITUDE:
-        dst[2 * j] = dsub(dmul(fit.a, fit.ct), dmul(fit.b, fit.st))
-        dst[2 * j + 1] = dadd(dmul(fit.a, fit.st), dmul(fit.b, fit.ct))
+        dst[unsafe_offset=2 * j] = dsub(dmul(fit.a, fit.ct), dmul(fit.b, fit.st))
+        dst[unsafe_offset=2 * j + 1] = dadd(dmul(fit.a, fit.st), dmul(fit.b, fit.ct))
         return
     var p = dmul(D64_TWO, dadd(dmul(fit.a, fit.yc), dmul(fit.b, fit.ys)))
     if norm == LS_NORM_POWER:
-        dst[j] = dmul(p, dmul(dfrom_int(n), _QUARTER))
+        dst[unsafe_offset=j] = dmul(p, dmul(dfrom_int(n), _QUARTER))
     else:
-        dst[j] = dmul(p, ddiv(D64_HALF, scal[LS_SCAL_YY]))
+        dst[unsafe_offset=j] = dmul(p, ddiv(D64_HALF, scal[unsafe_offset=LS_SCAL_YY]))
 
 
 def ls_model_fit_unit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, precenter: Bool, scal: DW,
@@ -257,33 +257,33 @@ def ls_model_fit_unit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floati
     """The fit at the model's one frequency and its offset into fw[0 .. LS_FIT_WORDS) (a, b, cos tau, sin tau,
     offset): ONE unit per call, read by every `ls_model_point` (AUDIT FIX, audit-new-signal: the device's model
     kernel recomputed this O(N) fit in every thread, O(N M) for M fit times; now one launch of one thread)."""
-    var fit = ls_fit(freq, x, w, wy, n, unit, floating, scal[LS_SCAL_Y])
-    fw[0] = fit.a
-    fw[1] = fit.b
-    fw[2] = fit.ct
-    fw[3] = fit.st
-    fw[4] = ls_model_offset(fit, floating, precenter, scal)
+    var fit = ls_fit(freq, x, w, wy, n, unit, floating, scal[unsafe_offset=LS_SCAL_Y])
+    fw[unsafe_offset=0] = fit.a
+    fw[unsafe_offset=1] = fit.b
+    fw[unsafe_offset=2] = fit.ct
+    fw[unsafe_offset=3] = fit.st
+    fw[unsafe_offset=4] = ls_model_offset(fit, floating, precenter, scal)
 
 
 @always_inline
 def ls_model_point(i: Int, freq: D64, t_fit: DW, unit: Int, fw: DW, dst: DW):
     """Model word i at time t_fit[i]: a c' + b s' + offset (module note: THE MODEL), the fit words `fw` of
     `ls_model_fit_unit`."""
-    var u = ls_phase(freq, t_fit[i], unit)
+    var u = ls_phase(freq, t_fit[unsafe_offset=i], unit)
     var c = dcospi(u)
     var s = dsinpi(u)
-    var cr = dadd(dmul(c, fw[2]), dmul(s, fw[3]))
-    var sr = dsub(dmul(s, fw[2]), dmul(c, fw[3]))
-    dst[i] = dadd(dadd(dmul(fw[0], cr), dmul(fw[1], sr)), fw[4])
+    var cr = dadd(dmul(c, fw[unsafe_offset=2]), dmul(s, fw[unsafe_offset=3]))
+    var sr = dsub(dmul(s, fw[unsafe_offset=2]), dmul(c, fw[unsafe_offset=3]))
+    dst[unsafe_offset=i] = dadd(dadd(dmul(fw[unsafe_offset=0], cr), dmul(fw[unsafe_offset=1], sr)), fw[unsafe_offset=4])
 
 
 def ls_model_offset(fit: LsFit, floating: Bool, precenter: Bool, scal: DW) -> D64:
     """Y - a C' - b S' with floating_mean (else 0), plus mean(y) when precenter."""
     var off = D64_ZERO
     if floating:
-        off = dsub(dsub(scal[LS_SCAL_Y], dmul(fit.a, fit.c2)), dmul(fit.b, fit.s2))
+        off = dsub(dsub(scal[unsafe_offset=LS_SCAL_Y], dmul(fit.a, fit.c2)), dmul(fit.b, fit.s2))
     if precenter:
-        off = dadd(off, scal[LS_SCAL_MEAN])
+        off = dadd(off, scal[unsafe_offset=LS_SCAL_MEAN])
     return off
 
 
@@ -324,8 +324,8 @@ def ls_fap_scal_unit(fmax: D64, unit: Int, n: Int, scal: DW, fw: DW):
     cycles: an angular fmax divided by 2 pi) and gamma(N - 1). ONE unit per call (AUDIT FIX, audit-new-signal: the
     device recomputed the two lgammas, exp and sqrt in every thread)."""
     var fm = fmax if unit == LS_UNIT_CYCLES else ddiv(fmax, dmul(D64_TWO, D64_PI))
-    var teff = dsqrt(dmul(dmul(_FOUR, D64_PI), scal[LS_SCAL_DT]))
-    var span = dsub(scal[LS_SCAL_TMAX], scal[LS_SCAL_TMIN])
-    fw[0] = dmul(fm, teff)
-    fw[1] = dmul(fm, span)
-    fw[2] = ls_gamma(n - 1)
+    var teff = dsqrt(dmul(dmul(_FOUR, D64_PI), scal[unsafe_offset=LS_SCAL_DT]))
+    var span = dsub(scal[unsafe_offset=LS_SCAL_TMAX], scal[unsafe_offset=LS_SCAL_TMIN])
+    fw[unsafe_offset=0] = dmul(fm, teff)
+    fw[unsafe_offset=1] = dmul(fm, span)
+    fw[unsafe_offset=2] = ls_gamma(n - 1)

@@ -60,7 +60,7 @@ def _ask_index_unit(row: _WordPtr) raises:
         raise Error("RuntimeError: mojolearn core: the index unit answered no estimator directory (count "
             + String(got[0]) + "): install the library's units built together")
     for k in range(5):  # small-loop(five words, once per column per process)
-        row[1 + k] = Int64(got[k])
+        row[unsafe_offset=1 + k] = Int64(got[k])
     _ = len(got)  # the unit wrote through its address above
 
 
@@ -68,7 +68,7 @@ def schema_directory() raises -> SchemaDirectory:
     """The directory of this column's estimator table: the index unit's words, asked once per column per process
     (module note); afterwards one slot lookup and one acquire load. Take it once before a scan."""
     var slot = _SLOT.get_or_create_ptr()
-    var row = rebind[_WordPtr](slot[].words.unsafe_ptr()) + SPLIT_SECTION * _ROW
+    var row = rebind[_WordPtr](slot[].words.unsafe_ptr()).unsafe_offset(SPLIT_SECTION * _ROW)
     if Atomic.load[ordering=Ordering.ACQUIRE](row) == 0:
         var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
         shared_slot_wait_lock(lock)
@@ -78,7 +78,7 @@ def schema_directory() raises -> SchemaDirectory:
                 Atomic.store[ordering=Ordering.RELEASE](row, Int64(1))
         finally:
             shared_slot_unlock(lock)
-    return SchemaDirectory(Int(row[1]), Int(row[2]), Int(row[3]), Int(row[4]), Int(row[5]))
+    return SchemaDirectory(Int(row[unsafe_offset=1]), Int(row[unsafe_offset=2]), Int(row[unsafe_offset=3]), Int(row[unsafe_offset=4]), Int(row[unsafe_offset=5]))
 
 
 def schema_unit_of_family(family: Int) raises -> Int:

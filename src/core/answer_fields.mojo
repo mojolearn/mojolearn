@@ -471,12 +471,12 @@ def answer_value_fields(value: SchemaValue, at: String, as_tuple: Bool, mut fiel
         for k in range(n):  # small-loop(the dict's entries, once per read)
             # audit core-forms: each key as its encoded segment (a "." in a text key or a float key's repr split the
             # path; a negative key read back as a text)
-            var key = answer_text_key(value.keys[k]) if text_keys else _dict_number_key(src[k])
+            var key = answer_text_key(value.keys[k]) if text_keys else _dict_number_key(src[unsafe_offset=k])
             var path = answer_join(at, key)
             if texted and value.texts[k].byte_length() > 0:
                 fields.append(answer_text(path^, value.texts[k]))
             else:
-                fields.append(answer_f64(path^, src[off + k]))
+                fields.append(answer_f64(path^, src[unsafe_offset=off + k]))
         _ = len(value.numbers)  # read through `src` above
         return
     if kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_DATETIMES:
@@ -487,16 +487,16 @@ def answer_value_fields(value: SchemaValue, at: String, as_tuple: Bool, mut fiel
         if exact:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
             for k in range(n):  # small-loop(the value's elements, once per read)
-                dst[k] = value.exact[k]
+                dst[unsafe_offset=k] = value.exact[k]
         elif kind == SCHEMA_VALUE_DATETIMES:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
             for k in range(n):  # small-loop(the value's date-times, once per read)
-                dst[k] = Int64(Int(value.numbers[k]))
+                dst[unsafe_offset=k] = Int64(Int(value.numbers[k]))
         else:
             var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
             var src = lent_f64_ptr(value)  # the caller's memory for a LENT view, else the value's own numbers
             for k in range(n):  # small-loop(the value's elements, once per read)
-                dst[k] = src[k]
+                dst[unsafe_offset=k] = src[unsafe_offset=k]
             _ = len(value.numbers)  # read through `src` above
         var cols = value.cols if kind != SCHEMA_VALUE_NUMBERS else 0
         var field = ResultArray(at.copy(), dtype, 1, n, 0, bytes^)

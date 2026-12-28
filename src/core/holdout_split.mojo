@@ -75,7 +75,7 @@ def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64) 
         var labels = _I32P(unsafe_from_address=codes)
         var counts = List[Int](length=classes, fill=0)
         for i in range(rows):  # native data loop (one class count per row)
-            var c = Int(labels[i])
+            var c = Int(labels[unsafe_offset=i])
             if c < 0 or c >= classes:
                 raise Error("ValueError: the class codes of a fit are 0 .. " + String(classes - 1))
             counts[c] += 1
@@ -110,7 +110,7 @@ def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64) 
     var labels = _I32P(unsafe_from_address=codes)
     for t in range(rows):  # native data loop (the drawn order, one test per row)
         var r = order[t]
-        var c = Int(labels[r])
+        var c = Int(labels[unsafe_offset=r])
         if quota[c] > 0:
             held[r] = 1
             quota[c] -= 1
@@ -125,8 +125,8 @@ def holdout_order(held: List[UInt8], n_val: Int, dst: Int):
     var b = len(held) - n_val
     for i in range(len(held)):  # native data loop (one integer per row, once per fit)
         if held[i] != 0:
-            into[b] = Int32(i)
+            into[unsafe_offset=b] = Int32(i)
             b += 1
         else:
-            into[a] = Int32(i)
+            into[unsafe_offset=a] = Int32(i)
             a += 1

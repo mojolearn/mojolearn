@@ -149,7 +149,7 @@ def host_xty(
     var pp = host_list_ptr(part)
     var xp = host_list_ptr(x)
     for r in range(n_rows):
-        host_fma_row_into(pp + (r % STATS_TPB) * n_cols, xp + r * n_cols, y[r], n_cols)
+        host_fma_row_into(pp.unsafe_offset((r % STATS_TPB) * n_cols), xp.unsafe_offset(r * n_cols), y[r], n_cols)
     var partials = List[Float32](length=STATS_TPB, fill=Float32(0.0))
     for col in range(n_cols):
         for t in range(STATS_TPB):

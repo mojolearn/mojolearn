@@ -187,10 +187,10 @@ struct ResidentKnnIndex(Movable):
         var zero_row = -2
         var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr)
         if metric_test == NB_FOLD_TEST_JS:
-            words[2] = Int32(0)
-            if words[1] == 0 and device_first_negative_word(ctx, index, n_index * n_features) >= 0:
-                words[2] = Int32(1)
-        elif metric_test == NB_FOLD_TEST_COSINE and words[0] == 0 and words[1] == 0:
+            words[unsafe_offset=2] = Int32(0)
+            if words[unsafe_offset=1] == 0 and device_first_negative_word(ctx, index, n_index * n_features) >= 0:
+                words[unsafe_offset=2] = Int32(1)
+        elif metric_test == NB_FOLD_TEST_COSINE and words[unsafe_offset=0] == 0 and words[unsafe_offset=1] == 0:
             zero_row = device_first_zero_row(ctx, index, n_index, n_features)
         self.n_index = n_index
         self.n_features = n_features
@@ -239,7 +239,7 @@ struct KnnIndexRegistry(Defaultable, Movable):
 comptime KNN_INDEX_REGISTRY = SharedSlot[KnnIndexRegistry, ( "MojolearnKnnResidentIndexIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKnnResidentIndexFastV1" )]
 
 
-def _registry_lock(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin]) raises:
+def _registry_lock(state: Pointer[KnnIndexRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -250,12 +250,12 @@ def _registry_lock(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin]) raises:
             return
 
 
-def _registry_unlock(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin]):
+def _registry_unlock(state: Pointer[KnnIndexRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _registry() raises -> UnsafePointer[KnnIndexRegistry, MutAnyOrigin]:
+def _registry() raises -> Pointer[KnnIndexRegistry, MutAnyOrigin]:
     return KNN_INDEX_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -288,7 +288,7 @@ struct _ResidentView(Movable):
         _ = self.ctx^
 
 
-def _locked_insert(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
+def _locked_insert(state: Pointer[KnnIndexRegistry, MutAnyOrigin],
                    var entry: ResidentKnnIndex) raises -> Int:
     _registry_lock(state)
     try:
@@ -306,7 +306,7 @@ def _locked_insert(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_pop(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
+def _locked_pop(state: Pointer[KnnIndexRegistry, MutAnyOrigin],
                 handle: Int) raises -> ResidentKnnIndex:
     """Remove the entry. Its caches stay behind; the caller drops them with
     `_locked_drop_caches` (each is destroyed outside the lock)."""
@@ -322,7 +322,7 @@ def _locked_pop(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_take_cache(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
+def _locked_take_cache(state: Pointer[KnnIndexRegistry, MutAnyOrigin],
                        handle: Int) raises -> KnnIndexCache:
     """The handle's derived-data cache, taken out for one search; an empty
     one when none is stored (first search, or another search holds it)."""
@@ -339,7 +339,7 @@ def _locked_take_cache(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_take_vote(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
+def _locked_take_vote(state: Pointer[KnnIndexRegistry, MutAnyOrigin],
                       handle: Int) raises -> KnnVoteCache:
     """The handle's vote cache, taken out for one vote; an empty one when
     none is stored."""
@@ -356,7 +356,7 @@ def _locked_take_vote(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_put_cache(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], handle: Int,
+def _locked_put_cache(state: Pointer[KnnIndexRegistry, MutAnyOrigin], handle: Int,
                       serial: Int, var cache: KnnIndexCache) raises:
     """Store the search's cache back when the handle still holds the upload
     it was built on and no other search stored one meanwhile; otherwise the
@@ -377,7 +377,7 @@ def _locked_put_cache(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], hand
         _ = cache^
 
 
-def _locked_put_vote(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], handle: Int,
+def _locked_put_vote(state: Pointer[KnnIndexRegistry, MutAnyOrigin], handle: Int,
                      serial: Int, var vote: KnnVoteCache) raises:
     """`_locked_put_cache` for the vote cache."""
     var keep = False
@@ -396,7 +396,7 @@ def _locked_put_vote(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], handl
         _ = vote^
 
 
-def _locked_drop_caches(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], handle: Int) raises:
+def _locked_drop_caches(state: Pointer[KnnIndexRegistry, MutAnyOrigin], handle: Int) raises:
     """Remove the handle's stored caches; destroyed outside the lock."""
     var cache = KnnIndexCache()
     var vote = KnnVoteCache()
@@ -414,7 +414,7 @@ def _locked_drop_caches(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], ha
     _ = cache^
 
 
-def _locked_view(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
+def _locked_view(state: Pointer[KnnIndexRegistry, MutAnyOrigin],
                  handle: Int) raises -> _ResidentView:
     _registry_lock(state)
     try:
@@ -430,7 +430,7 @@ def _locked_view(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_replace(state: UnsafePointer[KnnIndexRegistry, MutAnyOrigin], handle: Int,
+def _locked_replace(state: Pointer[KnnIndexRegistry, MutAnyOrigin], handle: Int,
                     var moved: ResidentKnnIndex) raises -> ResidentKnnIndex:
     """Put `moved` under `handle` with a new serial; the entry it replaces
     is returned so it is destroyed outside the lock. A handle released
@@ -461,7 +461,7 @@ def knn_index_prepare(
     var state = _registry()
     # The upload runs outside the lock; only the dictionary step is locked.
     var entry = ResidentKnnIndex(index_ptr, n_index, n_features, status_addr)
-    if status_addr != 0 and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr)[0] != 0:
+    if status_addr != 0 and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != 0:
         _ = entry^
         return 0
     return _locked_insert(state, entry^)
@@ -481,7 +481,7 @@ def knn_index_prepare_fold(
                                  n_index=n_index, n_features=n_features, status_addr=status_addr,
                                  metric_test=metric_test)
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr)
-    if words[0] != 0 or words[1] != 0 or (metric_test == NB_FOLD_TEST_JS and words[2] != 0):
+    if words[unsafe_offset=0] != 0 or words[unsafe_offset=1] != 0 or (metric_test == NB_FOLD_TEST_JS and words[unsafe_offset=2] != 0):
         _ = entry^
         return 0
     return _locked_insert(state, entry^)

@@ -876,11 +876,11 @@ def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
     var ld = Int(w.unsafe_load(GA_LD))
     var lead = Int(w.unsafe_load(GA_LEAD))
     var steps = ld - 1
-    var whole = a + j * ld
-    var column = whole + lead
-    var turns = a + steps * ld
-    var right = turns + 2 * steps
-    var y = right + ld
+    var whole = a.unsafe_offset(j * ld)
+    var column = whole.unsafe_offset(lead)
+    var turns = a.unsafe_offset(steps * ld)
+    var right = turns.unsafe_offset(2 * steps)
+    var y = right.unsafe_offset(ld)
     comptime if STEP == KS_GA_SET:
         for i in range(lead + j + 1):  # small-loop(the basis' vectors so far)
             whole.unsafe_store(i, b.unsafe_load(i))
@@ -934,11 +934,11 @@ def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
         # after `lead` zeros H y, j + 1 words: R y by the kept triangle, then the rotations undone, last first
         for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
             b.unsafe_store(i, zero)
-        var u = b + lead
+        var u = b.unsafe_offset(lead)
         for i in range(j):  # small-loop(the cycle's columns)
             var row = zero
             for k in range(i, j):
-                row = tf_fma((a + k * ld + lead).unsafe_load(i), y.unsafe_load(k), row)
+                row = tf_fma((a.unsafe_offset(k * ld).unsafe_offset(lead)).unsafe_load(i), y.unsafe_load(k), row)
             u.unsafe_store(i, row)
         u.unsafe_store(j, zero)
         for back in range(j):  # small-loop(the cycle's rotations)
@@ -954,7 +954,7 @@ def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
         for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
             var row = zero
             for k in range(j):
-                row = tf_fma(-(a + k * ld).unsafe_load(i), y.unsafe_load(k), row)
+                row = tf_fma(-(a.unsafe_offset(k * ld)).unsafe_load(i), y.unsafe_load(k), row)
             b.unsafe_store(i, row)
     elif STEP == KS_FG_YV:
         for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
@@ -987,8 +987,8 @@ def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
             var c = j - 1 - back
             var row = right.unsafe_load(c)
             for k in range(c + 1, j):
-                row = tf_fma(-(a + k * ld + lead).unsafe_load(c), b.unsafe_load(k), row)
-            b.unsafe_store(c, _ratio(row, (a + c * ld + lead).unsafe_load(c)))
+                row = tf_fma(-(a.unsafe_offset(k * ld).unsafe_offset(lead)).unsafe_load(c), b.unsafe_load(k), row)
+            b.unsafe_store(c, _ratio(row, (a.unsafe_offset(c * ld).unsafe_offset(lead)).unsafe_load(c)))
             y.unsafe_store(c, b.unsafe_load(c))
 
 

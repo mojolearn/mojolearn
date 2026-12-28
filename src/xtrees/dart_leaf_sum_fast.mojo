@@ -44,19 +44,19 @@ def dart_leaf_sum_atomic_kernel(
         var i = e
         var ok = True
         if use_rows != Int32(0):
-            i = Int(rows[e])
+            i = Int(rows[unsafe_offset=e])
             if i < 0 or i >= nn:
-                bad[0] = Int32(1)
+                bad[unsafe_offset=0] = Int32(1)
                 ok = False
         if ok:
-            var k = Int(nodes[Int(row_off) + i])
+            var k = Int(nodes[unsafe_offset=Int(row_off) + i])
             if k < nk:
                 var cell = ((e // DART_CHUNK) * nk + k) * 2
                 _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
-                    part + cell, Float32(0.0) - target[Int(class_off) + i]
+                    part.unsafe_offset(cell), Float32(0.0) - target[unsafe_offset=Int(class_off) + i]
                 )
                 _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
-                    part + (cell + 1), h[Int(class_off) + i]
+                    part.unsafe_offset(cell + 1), h[unsafe_offset=Int(class_off) + i]
                 )
         e += stride
 

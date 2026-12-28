@@ -25,7 +25,7 @@ from sequence.ops import FP
 from sequence.exec_device import sequence_ctx
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
-from std.memory import UnsafePointer
+from std.memory import Pointer
 
 
 struct _MoeWeights(Defaultable, Movable):
@@ -81,7 +81,7 @@ def moe_weights_put(router: FP, gate_up: FP, down: FP, E: Int, D: Int, F: Int) r
     return h
 
 
-def _find(s: UnsafePointer[_MoeWeights, MutUntrackedOrigin], h: Int) -> Int:
+def _find(s: Pointer[_MoeWeights, MutUntrackedOrigin], h: Int) -> Int:
     """Handle `h`'s index (-1: none); the caller holds the registry lock."""
     for i in range(len(s[].ids)):  # small-loop(ids: the live MoE weight handles): a handle lookup, no data
         if s[].ids[i] == h:

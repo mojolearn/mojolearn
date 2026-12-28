@@ -210,7 +210,7 @@ def _header_string_end(text: _HeaderBytes, count: Int, start: Int) raises -> Int
     """`start` is the opening quote; the index of the closing one."""
     var i = start + 1
     while i < count:  # small-loop(bytes of one header string)
-        var b = Int(text[i])
+        var b = Int(text[unsafe_offset=i])
         if b == 92:
             i += 2
         elif b == 34:
@@ -226,39 +226,39 @@ def transport_header_find(address: Int, count: Int, key: String) raises -> Tuple
     var text = _HeaderBytes(unsafe_from_address=address)
     var name = key.as_bytes()
     var i = 0
-    while i < count and _header_space(Int(text[i])):  # small-loop(leading blanks)
+    while i < count and _header_space(Int(text[unsafe_offset=i])):  # small-loop(leading blanks)
         i += 1
-    if i >= count or Int(text[i]) != 123:
+    if i >= count or Int(text[unsafe_offset=i]) != 123:
         raise Error("transport: framed header must be an object")
     i += 1
     while True:  # small-loop(fields of one header)
-        while i < count and (_header_space(Int(text[i])) or Int(text[i]) == 44):  # small-loop(separators)
+        while i < count and (_header_space(Int(text[unsafe_offset=i])) or Int(text[unsafe_offset=i]) == 44):  # small-loop(separators)
             i += 1
         if i >= count:
             raise Error("transport: framed header is truncated")
-        if Int(text[i]) == 125:
+        if Int(text[unsafe_offset=i]) == 125:
             return (-1, -1)
-        if Int(text[i]) != 34:
+        if Int(text[unsafe_offset=i]) != 34:
             raise Error("transport: framed header field has no name")
         var close = _header_string_end(text, count, i)
         var matched = close - i - 1 == len(name)
         if matched:
             for k in range(len(name)):  # small-loop(bytes of one short header key)
-                if text[i + 1 + k] != name[k]:
+                if text[unsafe_offset=i + 1 + k] != name[k]:
                     matched = False
                     break
         i = close + 1
-        while i < count and _header_space(Int(text[i])):  # small-loop(blanks)
+        while i < count and _header_space(Int(text[unsafe_offset=i])):  # small-loop(blanks)
             i += 1
-        if i >= count or Int(text[i]) != 58:
+        if i >= count or Int(text[unsafe_offset=i]) != 58:
             raise Error("transport: framed header field has no value")
         i += 1
-        while i < count and _header_space(Int(text[i])):  # small-loop(blanks)
+        while i < count and _header_space(Int(text[unsafe_offset=i])):  # small-loop(blanks)
             i += 1
         var start = i
         var depth = 0
         while i < count:  # small-loop(bytes of one header value)
-            var b = Int(text[i])
+            var b = Int(text[unsafe_offset=i])
             if b == 34:
                 i = _header_string_end(text, count, i) + 1
             elif b == 91 or b == 123:
@@ -277,14 +277,14 @@ def transport_header_find(address: Int, count: Int, key: String) raises -> Tuple
             raise Error("transport: framed header is truncated")
         if matched:
             var end = i
-            while end > start and _header_space(Int(text[end - 1])):  # small-loop(trailing blanks)
+            while end > start and _header_space(Int(text[unsafe_offset=end - 1])):  # small-loop(trailing blanks)
                 end -= 1
             return (start, end)
 
 
 def _header_integer(text: _HeaderBytes, start: Int, end: Int, key: String) raises -> Int:
     var i = start
-    var negative = i < end and Int(text[i]) == 45
+    var negative = i < end and Int(text[unsafe_offset=i]) == 45
     if negative:
         i += 1
     if i >= end or end - i > 19:
@@ -294,7 +294,7 @@ def _header_integer(text: _HeaderBytes, start: Int, end: Int, key: String) raise
     # the wider one; a value outside 64 bits is refused, never wrapped.
     var value = 0
     while i < end:  # small-loop(digits of one integer)
-        var d = Int(text[i]) - 48
+        var d = Int(text[unsafe_offset=i]) - 48
         if d < 0 or d > 9:
             raise Error("transport: header field " + key + " is not an integer")
         if value < -922337203685477580 or (value == -922337203685477580 and d > 8):
@@ -330,9 +330,9 @@ def transport_header_payload_bytes(address: Int, count: Int) raises -> Int:
 def transport_header_bool(address: Int, count: Int, key: String) raises -> Bool:
     var span = transport_header_find(address, count, key)
     var text = _HeaderBytes(unsafe_from_address=address)
-    if span[1] - span[0] == 4 and Int(text[span[0]]) == 116:
+    if span[1] - span[0] == 4 and Int(text[unsafe_offset=span[0]]) == 116:
         return True
-    if span[1] - span[0] == 5 and Int(text[span[0]]) == 102:
+    if span[1] - span[0] == 5 and Int(text[unsafe_offset=span[0]]) == 102:
         return False
     raise Error("transport: header field " + key + " is not a boolean")
 
@@ -340,18 +340,18 @@ def transport_header_bool(address: Int, count: Int, key: String) raises -> Bool:
 def transport_header_words(address: Int, count: Int, key: String) raises -> List[Int]:
     var span = transport_header_find(address, count, key)
     var text = _HeaderBytes(unsafe_from_address=address)
-    if span[0] < 0 or span[1] - span[0] < 2 or Int(text[span[0]]) != 91 or Int(text[span[1] - 1]) != 93:
+    if span[0] < 0 or span[1] - span[0] < 2 or Int(text[unsafe_offset=span[0]]) != 91 or Int(text[unsafe_offset=span[1] - 1]) != 93:
         raise Error("transport: header field " + key + " is not a list of integers")
     var words = List[Int]()
     var i = span[0] + 1
     var end = span[1] - 1
     while i < end:  # driver-loop: over one header list field (shard ids, loss bit words)
-        while i < end and (_header_space(Int(text[i])) or Int(text[i]) == 44):  # small-loop(separators)
+        while i < end and (_header_space(Int(text[unsafe_offset=i])) or Int(text[unsafe_offset=i]) == 44):  # small-loop(separators)
             i += 1
         if i >= end:
             break
         var stop = i
-        while stop < end and Int(text[stop]) != 44 and not _header_space(Int(text[stop])):  # small-loop(digits of one integer)
+        while stop < end and Int(text[unsafe_offset=stop]) != 44 and not _header_space(Int(text[unsafe_offset=stop])):  # small-loop(digits of one integer)
             stop += 1
         words.append(_header_integer(text, i, stop, key))
         i = stop
@@ -388,34 +388,34 @@ def _header_append_point(mut dst: List[UInt8], point: Int):
 def transport_header_text(address: Int, count: Int, key: String) raises -> String:
     var span = transport_header_find(address, count, key)
     var text = _HeaderBytes(unsafe_from_address=address)
-    if span[0] < 0 or span[1] - span[0] < 2 or Int(text[span[0]]) != 34 or Int(text[span[1] - 1]) != 34:
+    if span[0] < 0 or span[1] - span[0] < 2 or Int(text[unsafe_offset=span[0]]) != 34 or Int(text[unsafe_offset=span[1] - 1]) != 34:
         raise Error("transport: header field " + key + " is not text")
     var raw = List[UInt8]()
     var i = span[0] + 1
     var end = span[1] - 1
     while i < end:  # small-loop(bytes of one short header text)
-        var b = Int(text[i])
+        var b = Int(text[unsafe_offset=i])
         if b != 92:
             raw.append(UInt8(b))
             i += 1
             continue
         if i + 1 >= end:
             raise Error("transport: header text has a bad escape")
-        var e = Int(text[i + 1])
+        var e = Int(text[unsafe_offset=i + 1])
         i += 2
         if e == 117:
             if i + 4 > end:
                 raise Error("transport: header text has a bad escape")
             var unit = 0
             for k in range(4):  # small-loop(the four hex digits of one escape)
-                unit = (unit << 4) | _header_hex_value(Int(text[i + k]))
+                unit = (unit << 4) | _header_hex_value(Int(text[unsafe_offset=i + k]))
             i += 4
             if unit >= 55296 and unit < 56320:
-                if i + 6 > end or Int(text[i]) != 92 or Int(text[i + 1]) != 117:
+                if i + 6 > end or Int(text[unsafe_offset=i]) != 92 or Int(text[unsafe_offset=i + 1]) != 117:
                     raise Error("transport: header text has a lone surrogate")
                 var low = 0
                 for k in range(4):  # small-loop(the four hex digits of one escape)
-                    low = (low << 4) | _header_hex_value(Int(text[i + 2 + k]))
+                    low = (low << 4) | _header_hex_value(Int(text[unsafe_offset=i + 2 + k]))
                 if low < 56320 or low > 57343:
                     raise Error("transport: header text has a lone surrogate")
                 i += 6

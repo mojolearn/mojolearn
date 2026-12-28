@@ -2,11 +2,11 @@ diff --git a/medimg/host/reg_host.mojo b/medimg/host/reg_host.mojo
 --- a/medimg/host/reg_host.mojo
 +++ b/medimg/host/reg_host.mojo
 @@ -248,7 +248,7 @@
-                 var s = _f(src) + comp * n
-                 var o = _f(dst) + comp * n
+                 var s = _f(src).unsafe_offset(comp * n)
+                 var o = _f(dst).unsafe_offset(comp * n)
                  for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
--                    o[t] = img_correlate_point(s, _f(taps), radius, ax, _i(pi), IMG_FMODE_NEAREST, Float32(0), t)
-+                    o[t] = img_correlate_point(s, _f(taps), max(radius - 1, 0), ax, _i(pi), IMG_FMODE_NEAREST, Float32(0), t)  # SABOTAGE medimg-smooth-cpu (lane cov-nf-d): the host field smoothing reads one tap short, the CPU binding only
+-                    o[unsafe_offset=t] = img_correlate_point(s, _f(taps), radius, ax, _i(pi), IMG_FMODE_NEAREST, Float32(0), t)
++                    o[unsafe_offset=t] = img_correlate_point(s, _f(taps), max(radius - 1, 0), ax, _i(pi), IMG_FMODE_NEAREST, Float32(0), t)  # SABOTAGE medimg-smooth-cpu (lane cov-nf-d): the host field smoothing reads one tap short, the CPU binding only
  
          host_parallelize(task, tasks)
          cur = not cur

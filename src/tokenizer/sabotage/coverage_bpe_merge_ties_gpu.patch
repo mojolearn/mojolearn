@@ -12,7 +12,7 @@ diff --git a/tokenizer/gpu/bpe_gpu.mojo b/tokenizer/gpu/bpe_gpu.mojo
 @@ -530,7 +531,10 @@ def _merge_run(
          var best_at = -1
          for k in range(nb - 2):
-             var r = Int(bnd[ro + k])
+             var r = Int(bnd[unsafe_offset=ro + k])
 -            if r >= 0 and (best_at < 0 or r < best_rank):
 +            var better = r < best_rank
 +            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the HIGHEST-rank adjacent pair merges first (every merged piece is still a token), the GPU bindings only
@@ -35,10 +35,10 @@ diff --git a/tokenizer/gpu/bpe_train_gpu.mojo b/tokenizer/gpu/bpe_train_gpu.mojo
 @@ -621,6 +622,9 @@ def gpu_train_select_kernel(
          st.unsafe_store(S_NSEL, Int32(0))
          return
-     var best = sk[0]
+     var best = sk[unsafe_offset=0]
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): a tie at the top count merges the runner-up pair (the larger key) instead of the smallest, the GPU bindings only
-+        if sc[1] == c0:
-+            best = sk[1]
++        if sc[unsafe_offset=1] == c0:
++            best = sk[unsafe_offset=1]
      var a0 = pair_left(best)
      var b0 = pair_right(best)
      sel.unsafe_store(0, a0)

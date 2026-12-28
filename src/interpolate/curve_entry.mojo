@@ -157,7 +157,7 @@ def _through_between[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, k: Int
         _ends_agree[DEVICE](y, where)
     var low = 0.0
     var high = 0.0
-    _interval_through(x, periodic and k > 1, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+    _interval_through(x, periodic and k > 1, q[unsafe_offset=IP_P + 3] != 0, f[unsafe_offset=1], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=2], where, low, high)
     var answer = curves_through[DEVICE](x, y, k, periodic, low, high)
     if not answer.made:
         raise Error("LinAlgError: Colocation matrix is singular.")
@@ -204,9 +204,9 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     var where = String("mojolearn.interpolate.generate_knots")
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
     var m = len(x)
-    var k = q[IP_P]
-    var s = f[0]
-    var periodic = q[IP_P + 5] != 0
+    var k = q[unsafe_offset=IP_P]
+    var s = f[unsafe_offset=0]
+    var periodic = q[unsafe_offset=IP_P + 5] != 0
     var weights = InterpArray(a, q, 2)
     _degree_of(k, where)
     if m == 0:
@@ -217,11 +217,11 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
                     + " points, got " + String(m))
     var rounds = List[List[Float64]]()
     if s == 0.0:
-        if weights.given or q[IP_P + 1] != 0:
+        if weights.given or q[unsafe_offset=IP_P + 1] != 0:
             raise Error("ValueError: s == 0 is interpolation only")
         var low = 0.0
         var high = 0.0
-        _interval_through(x, periodic and k > 1, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+        _interval_through(x, periodic and k > 1, q[unsafe_offset=IP_P + 3] != 0, f[unsafe_offset=1], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=2], where, low, high)
         rounds.append(circle_knots(x, k) if periodic and k > 1 else through_knots(x, k, low, high))
     else:
         if not (s > 0.0):
@@ -237,10 +237,10 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
             _ends_agree[DEVICE](y, where)
         var low = 0.0
         var high = 0.0
-        _interval(x, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+        _interval(x, q[unsafe_offset=IP_P + 3] != 0, f[unsafe_offset=1], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=2], where, low, high)
         var w = _weights_of(weights, m, where)
         var job = CurveJob(x^, y^, w^, k, s, low, high, periodic)
-        _knots_wanted(job, q[IP_P + 1] != 0, q[IP_P + 2], InterpArray(), where)
+        _knots_wanted(job, q[unsafe_offset=IP_P + 1] != 0, q[unsafe_offset=IP_P + 2], InterpArray(), where)
         rounds = knots_of_rounds[DEVICE](job)
     var fields = FnResult(List[String](), List[Int]())
     for r in range(len(rounds)):  # PACK: the rounds' knots
@@ -252,17 +252,17 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
 def fn_make_splrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """make_splrep(x, y, w, xb, xe, k, s, t, nest, bc_type). Arrays x, y, w, t; the words as fn_generate_knots'."""
     var where = String("mojolearn.interpolate.make_splrep")
-    var s = f[0]
+    var s = f[unsafe_offset=0]
     if not (s >= 0.0):
         raise Error("ValueError: `s` must be non-negative. Got s = " + String(s))
     var weights = InterpArray(a, q, 2)
     var knots = InterpArray(a, q, 3)
-    var k = q[IP_P]
-    var periodic = q[IP_P + 5] != 0
+    var k = q[unsafe_offset=IP_P]
+    var periodic = q[unsafe_offset=IP_P + 5] != 0
     if s == 0.0:
-        if knots.given or weights.given or q[IP_P + 1] != 0:
+        if knots.given or weights.given or q[unsafe_offset=IP_P + 1] != 0:
             raise Error("ValueError: s==0 is for interpolation only")
-        if q[IP_P + 3] != 0 or q[IP_P + 4] != 0:
+        if q[unsafe_offset=IP_P + 3] != 0 or q[unsafe_offset=IP_P + 4] != 0:
             return _through_between[DEVICE](a, q, f, k, periodic, where)
         return _through[DEVICE](InterpArray(a, q, 0), InterpArray(a, q, 1), k, 0, periodic)
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
@@ -283,10 +283,10 @@ def fn_make_splrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
         _ends_agree[DEVICE](y, where)
     var low = 0.0
     var high = 0.0
-    _interval(x, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+    _interval(x, q[unsafe_offset=IP_P + 3] != 0, f[unsafe_offset=1], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=2], where, low, high)
     var w = _weights_of(weights, m, where)
     var job = CurveJob(x^, y.copy(), w^, k, s, low, high, periodic)
-    _knots_wanted(job, q[IP_P + 1] != 0, q[IP_P + 2], knots, where)
+    _knots_wanted(job, q[unsafe_offset=IP_P + 1] != 0, q[unsafe_offset=IP_P + 2], knots, where)
     var answer = curves_on_knots[DEVICE](job)
     _solved(answer.made, where)
     var made = _spline_answer(answer.t, answer.c, ip_one(answer.c.count), k, List[String](), y.lent)
@@ -345,9 +345,9 @@ struct _Laid[THERE: Bool](Movable):
             self.run = InterpRun[Self.THERE](self.along + lengths)
             self.at = 0
             for e in range(curves):  # small-loop(the coordinates)
-                var from_at = items[0].f64() + e * m if len(items) == 1 else items[e].f64()
+                var from_at = items[0].f64().unsafe_offset(e * m) if len(items) == 1 else items[e].f64()
                 for i in range(m):  # admission: the points laid as rows
-                    self.run.w.host[i * curves + e] = dw(from_at[i])
+                    self.run.w.host[i * curves + e] = dw(from_at[unsafe_offset=i])
                 if closed:
                     self.run.w.host[(m - 1) * curves + e] = self.run.w.host[e]
 
@@ -389,9 +389,9 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     var weights = InterpArray(a, q, 0)
     var given = InterpArray(a, q, 1)
     var knots = InterpArray(a, q, 2)
-    var k = q[IP_P]
-    var task = q[IP_P + 6]
-    var s = f[0]
+    var k = q[unsafe_offset=IP_P]
+    var task = q[unsafe_offset=IP_P + 6]
+    var s = f[unsafe_offset=0]
     if fitpack:
         if curves > 10:
             raise Error("TypeError: 0 < idim < 11 must hold")
@@ -403,7 +403,7 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
             raise Error("TypeError: Knots must be given for task=" + String(task))
         if task == 0 and knots.given:  # (as splrep's)
             task = -1
-        if q[IP_P + 7] == 0:  # (scipy's: m - sqrt(2 m))
+        if q[unsafe_offset=IP_P + 7] == 0:  # (scipy's: m - sqrt(2 m))
             s = Float64(m) - dv(dsqrt(dw(Float64(2 * m))))
     if not (s >= 0.0):
         raise Error("ValueError: `s` must be non-negative. Got s = " + String(s))
@@ -422,9 +422,9 @@ def _curve_through[DEVICE: Bool, THERE: Bool](fitpack: Bool, q: FnIntPtr, f: FnF
                                               knots: InterpArray, where: String) raises -> FnResult:
     """`fn_curve` after its checks. THERE: a coordinate lies on the device, where the points are then laid and the
     coefficients stay; else a call runs the fit's launches and no other."""
-    var k = q[IP_P]
-    var periodic = q[IP_P + 5] != 0
-    var nested = q[IP_P + 1] != 0
+    var k = q[unsafe_offset=IP_P]
+    var periodic = q[unsafe_offset=IP_P + 5] != 0
+    var nested = q[unsafe_offset=IP_P + 1] != 0
     var laid = _Laid[THERE](items, m, curves, fitpack and periodic)
     var points = laid.points()
     var u: List[Float64]
@@ -447,11 +447,11 @@ def _curve_through[DEVICE: Bool, THERE: Bool](fitpack: Bool, q: FnIntPtr, f: FnF
     if s == 0.0 and task >= 0:
         if not fitpack and (knots.given or weights.given or nested):
             raise Error("ValueError: s==0 is for interpolation only")
-        if fitpack and nested and q[IP_P + 2] >= 0 and max(q[IP_P + 2], 2 * k + 3) < m + (2 * k if periodic else k + 1):
+        if fitpack and nested and q[unsafe_offset=IP_P + 2] >= 0 and max(q[unsafe_offset=IP_P + 2], 2 * k + 3) < m + (2 * k if periodic else k + 1):
             raise Error("ValueError: Error on input data")  # (FITPACK's flag 10: nest holds no spline through the points)
         var low = 0.0
         var high = 0.0
-        _interval_through(u, periodic and k > 1, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+        _interval_through(u, periodic and k > 1, q[unsafe_offset=IP_P + 3] != 0, f[unsafe_offset=1], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=2], where, low, high)
         var answer = curves_through[DEVICE](u, points, k, periodic, low, high)
         if not answer.made:
             raise Error("LinAlgError: Colocation matrix is singular.")
@@ -462,13 +462,13 @@ def _curve_through[DEVICE: Bool, THERE: Bool](fitpack: Bool, q: FnIntPtr, f: FnF
     else:
         var low = 0.0
         var high = 0.0
-        _interval(u, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+        _interval(u, q[unsafe_offset=IP_P + 3] != 0, f[unsafe_offset=1], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=2], where, low, high)
         var w = _weights_of(weights, m, where)
         var job = CurveJob(u.copy(), points^, w^, k, s, low, high, periodic)
         if fitpack:  # (FITPACK's nest: at least 2 k + 3, below 0 no limit, none where the knots are given)
-            _knots_wanted(job, nested and q[IP_P + 2] >= 0 and not knots.given, max(q[IP_P + 2], 2 * k + 3), knots, where)
+            _knots_wanted(job, nested and q[unsafe_offset=IP_P + 2] >= 0 and not knots.given, max(q[unsafe_offset=IP_P + 2], 2 * k + 3), knots, where)
         else:
-            _knots_wanted(job, nested, q[IP_P + 2], knots, where)
+            _knots_wanted(job, nested, q[unsafe_offset=IP_P + 2], knots, where)
         job.given_last = task == 1
         if task == -1:  # the least-squares curve on the knots
             job.s = 0.0

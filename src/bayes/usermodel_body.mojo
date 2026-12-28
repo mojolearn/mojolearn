@@ -36,7 +36,7 @@ def user_logp_grad(plan: F32P, scr: F32P, th: F32P, g: F32P) -> Float32:
 def _site_copy(dst: F32P, u: F32P, at: Int, draw: Int, size: Int):
     """Input t's `size` words (from u[at]) into its site array's row `draw`."""
     for j in range(size):  # the site's words
-        dst[draw * size + j] = u[at + j]
+        dst[unsafe_offset=draw * size + j] = u[unsafe_offset=at + j]
 
 
 @always_inline

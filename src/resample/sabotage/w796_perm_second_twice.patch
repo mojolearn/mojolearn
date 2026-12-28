@@ -7,6 +7,6 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
      for s in range(1, m):  # driver-loop: over the samples after the first
 -        var item = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
 +        var item = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)  # SABOTAGE w796-perm-second-twice: the second sample stands for every later one
-         others.extend(Span(unsafe_ptr=f32_ptr(Int(item[0])), length=Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
+         others.extend(Span(unsafe_ptr=f32_ptr(Int(item[unsafe_offset=0])), length=Int(item[unsafe_offset=RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
      return others^
 

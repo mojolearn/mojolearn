@@ -92,12 +92,12 @@ def _bitonic_u64[
             while i < P:
                 var j = i ^ stride
                 if j > i:
-                    var ka = keys[i]
-                    var kb = keys[j]
+                    var ka = keys[unsafe_offset=i]
+                    var kb = keys[unsafe_offset=j]
                     var up = (i & size) == 0
                     if (ka > kb) == up:
-                        keys[i] = kb
-                        keys[j] = ka
+                        keys[unsafe_offset=i] = kb
+                        keys[unsafe_offset=j] = ka
                 i += tpb
             barrier()
             stride //= 2
@@ -136,11 +136,11 @@ def prune_kernel[KMAX: Int](n: Int32, kdeg: Int32, deg: Int32, knn: I32P, pruned
     while e < P:
         if e < k:
             var v = knn.unsafe_load(a * k + e)
-            ids[e] = v
-            keys[e] = (_u32_bits(v) << UInt64(32)) | UInt64(e)
-            cnt[e] = Int32(k) if Int(v) == a else Int32(0)
+            ids[unsafe_offset=e] = v
+            keys[unsafe_offset=e] = (_u32_bits(v) << UInt64(32)) | UInt64(e)
+            cnt[unsafe_offset=e] = Int32(k) if Int(v) == a else Int32(0)
         else:
-            keys[e] = U64_MAX
+            keys[unsafe_offset=e] = U64_MAX
         e += PRUNE_TPB
     barrier()
     _bitonic_u64(keys, P, t, PRUNE_TPB)
@@ -149,7 +149,7 @@ def prune_kernel[KMAX: Int](n: Int32, kdeg: Int32, deg: Int32, knn: I32P, pruned
     while pidx < pairs:
         var kad = pidx // k
         var kdb = pidx - kad * k
-        var d = Int(ids[kad])
+        var d = Int(ids[unsafe_offset=kad])
         if d >= 0 and d < nr:
             var cand = _u32_bits(knn.unsafe_load(d * k + kdb))
             var target = (cand << UInt64(32)) | UInt64(kad + 1)
@@ -157,14 +157,14 @@ def prune_kernel[KMAX: Int](n: Int32, kdeg: Int32, deg: Int32, knn: I32P, pruned
             var hi = P
             while lo < hi:
                 var mid = (lo + hi) // 2
-                if keys[mid] < target:
+                if keys[unsafe_offset=mid] < target:
                     lo = mid + 1
                 else:
                     hi = mid
             if lo < k:
-                var hit = keys[lo]
+                var hit = keys[unsafe_offset=lo]
                 if (hit >> UInt64(32)) == cand:
-                    _ = Atomic.fetch_add(cnt + Int(hit & UInt64(0xFFFFFFFF)), Int32(1))
+                    _ = Atomic.fetch_add(cnt.unsafe_offset(Int(hit & UInt64(0xFFFFFFFF))), Int32(1))
         pidx += PRUNE_TPB
     barrier()
     # representatives: sorted position p holds rank r; r represents its id
@@ -174,23 +174,23 @@ def prune_kernel[KMAX: Int](n: Int32, kdeg: Int32, deg: Int32, knn: I32P, pruned
     for j in range(PER):
         var pos = t + j * PRUNE_TPB
         if pos < k:
-            var me = keys[pos]
+            var me = keys[unsafe_offset=pos]
             var r = Int(me & UInt64(0xFFFFFFFF))
-            var mc = cnt[r]
+            var mc = cnt[unsafe_offset=r]
             if mc < Int32(0xFFFF):
                 var idb = me >> UInt64(32)
                 var rep = True
                 var q = pos - 1
-                while q >= 0 and (keys[q] >> UInt64(32)) == idb:
-                    var r2 = Int(keys[q] & UInt64(0xFFFFFFFF))
-                    var c2 = cnt[r2]
+                while q >= 0 and (keys[unsafe_offset=q] >> UInt64(32)) == idb:
+                    var r2 = Int(keys[unsafe_offset=q] & UInt64(0xFFFFFFFF))
+                    var c2 = cnt[unsafe_offset=r2]
                     if c2 < Int32(0xFFFF) and (c2 < mc or (c2 == mc and r2 < r)):
                         rep = False
                     q -= 1
                 q = pos + 1
-                while q < k and (keys[q] >> UInt64(32)) == idb:
-                    var r2 = Int(keys[q] & UInt64(0xFFFFFFFF))
-                    var c2 = cnt[r2]
+                while q < k and (keys[unsafe_offset=q] >> UInt64(32)) == idb:
+                    var r2 = Int(keys[unsafe_offset=q] & UInt64(0xFFFFFFFF))
+                    var c2 = cnt[unsafe_offset=r2]
                     if c2 < Int32(0xFFFF) and (c2 < mc or (c2 == mc and r2 < r)):
                         rep = False
                     q += 1
@@ -200,16 +200,16 @@ def prune_kernel[KMAX: Int](n: Int32, kdeg: Int32, deg: Int32, knn: I32P, pruned
     for j in range(PER):
         var pos = t + j * PRUNE_TPB
         if pos < P:
-            keys[pos] = sel[j]
+            keys[unsafe_offset=pos] = sel[j]
     barrier()
     _bitonic_u64(keys, P, t, PRUNE_TPB)
     var o = t
     while o < dg:
-        var kk = keys[o] if o < P else U64_MAX
+        var kk = keys[unsafe_offset=o] if o < P else U64_MAX
         if kk == U64_MAX:
             _ = Atomic.fetch_add(short, Int32(1))
         else:
-            pruned.unsafe_store(a * dg + o, ids[Int(kk & UInt64(0xFFFFFFFF))])
+            pruned.unsafe_store(a * dg + o, ids[unsafe_offset=Int(kk & UInt64(0xFFFFFFFF))])
         o += PRUNE_TPB
 
 
@@ -225,8 +225,8 @@ def rev_keys_kernel(n: Int32, deg: Int32, pruned: I32P, keys: MutPointer[UInt32,
     if e < total:
         var k = e // nn
         var src = e - k * nn
-        keys[e] = pruned.unsafe_load(src * Int(deg) + k).cast[DType.uint32]()
-        vals[e] = UInt32(e)
+        keys[unsafe_offset=e] = pruned.unsafe_load(src * Int(deg) + k).cast[DType.uint32]()
+        vals[unsafe_offset=e] = UInt32(e)
 
 
 def merge_kernel[DMAX: Int](n: Int32, deg: Int32, pruned: I32P, skeys: MutPointer[UInt32, MutAnyOrigin],
@@ -257,7 +257,7 @@ def merge_kernel[DMAX: Int](n: Int32, deg: Int32, pruned: I32P, skeys: MutPointe
         var hi = total
         while lo < hi:
             var mid = (lo + hi) // 2
-            if Int(skeys[mid]) < nid:
+            if Int(skeys[unsafe_offset=mid]) < nid:
                 lo = mid + 1
             else:
                 hi = mid
@@ -265,71 +265,71 @@ def merge_kernel[DMAX: Int](n: Int32, deg: Int32, pruned: I32P, skeys: MutPointe
         var hi2 = total
         while lo2 < hi2:
             var mid = (lo2 + hi2) // 2
-            if Int(skeys[mid]) < nid + 1:
+            if Int(skeys[unsafe_offset=mid]) < nid + 1:
                 lo2 = mid + 1
             else:
                 hi2 = mid
-        span[0] = Int32(lo)
-        span[1] = Int32(lo2 - lo)
+        span[unsafe_offset=0] = Int32(lo)
+        span[unsafe_offset=1] = Int32(lo2 - lo)
     var i = t
     while i < dg:
-        row[i] = pruned.unsafe_load(nid * dg + i)
+        row[unsafe_offset=i] = pruned.unsafe_load(nid * dg + i)
         i += PRUNE_TPB
     barrier()
-    var start = Int(span[0])
-    var kr = Int(span[1])
+    var start = Int(span[unsafe_offset=0])
+    var kr = Int(span[unsafe_offset=1])
     if kr > dg:
         kr = dg
     i = t
     while i < kr:
-        rev[i] = Int32(Int(svals[start + i]) % nn)
+        rev[unsafe_offset=i] = Int32(Int(svals[unsafe_offset=start + i]) % nn)
         i += PRUNE_TPB
     barrier()
     # fa[i]: v_i is not in the head; fb[j]: tail entry j is no inserted v_i
     i = t
     while i < kr:
-        var v = rev[i]
+        var v = rev[unsafe_offset=i]
         var keep = Int32(1)
         for h in range(protected):
-            if row[h] == v:
+            if row[unsafe_offset=h] == v:
                 keep = 0
-        fa[i] = keep
+        fa[unsafe_offset=i] = keep
         i += PRUNE_TPB
     var j = protected + t
     while j < dg:
-        var w = row[j]
+        var w = row[unsafe_offset=j]
         var keep = Int32(1)
         for r in range(kr):
-            if rev[r] == w:
+            if rev[unsafe_offset=r] == w:
                 keep = 0
-        fb[j] = keep
+        fb[unsafe_offset=j] = keep
         j += PRUNE_TPB
     barrier()
     var tail = dg - protected
     var na = 0
     for r in range(kr):
-        na += Int(fa[r])
+        na += Int(fa[unsafe_offset=r])
     i = t
     while i < kr:
-        if fa[i] != 0:
+        if fa[unsafe_offset=i] != 0:
             var pos = 0
             for r in range(i):
-                pos += Int(fa[r])
+                pos += Int(fa[unsafe_offset=r])
             if pos < tail:
-                outg.unsafe_store(nid * dg + protected + pos, rev[i])
+                outg.unsafe_store(nid * dg + protected + pos, rev[unsafe_offset=i])
         i += PRUNE_TPB
     j = protected + t
     while j < dg:
-        if fb[j] != 0:
+        if fb[unsafe_offset=j] != 0:
             var pos = na
             for r in range(protected, j):
-                pos += Int(fb[r])
+                pos += Int(fb[unsafe_offset=r])
             if pos < tail:
-                outg.unsafe_store(nid * dg + protected + pos, row[j])
+                outg.unsafe_store(nid * dg + protected + pos, row[unsafe_offset=j])
         j += PRUNE_TPB
     i = t
     while i < protected:
-        outg.unsafe_store(nid * dg + i, row[i])
+        outg.unsafe_store(nid * dg + i, row[unsafe_offset=i])
         i += PRUNE_TPB
 
 

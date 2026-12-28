@@ -75,15 +75,15 @@ def log_peak_unit(u: Int, a: QuadArgs, w: _PW):
     var first = (u - c * runs) * QUAD_RUN
     var most: D64 = _NEG_INF
     for j in range(first, min(first + QUAD_RUN, a.i4)):  # native data loop (over the run's values)
-        var v = w[a.i0 + c * a.i4 + j]
+        var v = w[unsafe_offset=a.i0 + c * a.i4 + j]
         if disnan(v) or disnan(most):
             most = D64_NAN
         elif dlt(most, v):
             most = v
-    w[a.i1 + u] = most
+    w[unsafe_offset=a.i1 + u] = most
 
 
 @always_inline
 def log_lift_unit(u: Int, a: QuadArgs, w: _PW):
     """QC_LOG_LIFT. The words above; i2 the estimates' peaks. Value u becomes exp(value - its estimate's peak)."""
-    w[a.i0 + u] = dexp(dsub(w[a.i0 + u], w[a.i2 + u // a.i4]))
+    w[unsafe_offset=a.i0 + u] = dexp(dsub(w[unsafe_offset=a.i0 + u], w[unsafe_offset=a.i2 + u // a.i4]))

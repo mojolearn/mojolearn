@@ -47,7 +47,7 @@ def fit_option(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) ->
     """The FIT option word `option` (MEMBER_FIT_OPTIONS), 0 when the caller sends none. Read once per fit."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= option:
         return 0.0
-    return _F64P(unsafe_from_address=call[].params)[option]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=option]
 
 
 def history_asked(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Bool:
@@ -79,4 +79,4 @@ def history_import(mut history: FitHistory, call: MutPointer[MemberCall, MutUntr
     history.words = List[Float64](length=x.rows * x.cols, fill=0.0)
     var src = _F64P(unsafe_from_address=x.data)
     for i in range(x.rows * x.cols):  # small-loop(the words of one saved history, once per import)
-        history.words[i] = src[i]
+        history.words[i] = src[unsafe_offset=i]

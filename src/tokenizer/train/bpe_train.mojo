@@ -138,7 +138,7 @@ def _lower_bound(values: List[Int], wanted: Int) -> Int:
 def _fnv(text: U8H, start: Int, count: Int) -> UInt64:
     var h = FNV_OFFSET64
     for i in range(start, start + count):
-        h = (h ^ UInt64(text[i])) * FNV_PRIME64
+        h = (h ^ UInt64(text[unsafe_offset=i])) * FNV_PRIME64
     return h
 
 
@@ -155,7 +155,7 @@ def _piece_hash(text: U8H, start: Int, count: Int) -> UInt64:
 
     def _part(k: Int) {imm text, imm start, imm count, imm each_at}:
         var lo = start + k * WORD_PART
-        each_at[k] = _fnv(text, lo, min(WORD_PART, start + count - lo))
+        each_at[unsafe_offset=k] = _fnv(text, lo, min(WORD_PART, start + count - lo))
 
     host_parallelize(_part, parts, CUT_BYTE_WORK * count)
     var h = FNV_OFFSET64
@@ -204,7 +204,7 @@ struct PieceGroups(Copyable, Movable):
             return False
         var at = self.offset[id]
         for k in range(count):
-            if text[at + k] != text[start + k]:
+            if text[unsafe_offset=at + k] != text[unsafe_offset=start + k]:
                 return False
         return True
 
@@ -283,7 +283,7 @@ def _count_pieces(
         order.append(List[Int]())
     var places = List[Int](length=units * (units + 1), fill=0)
     var failed = List[Int](length=units, fill=0)
-    var classes_at = UnsafePointer(to=classes)
+    var classes_at = Pointer(to=classes)
     var edge = _ints(edges)
     var begin = _ints(first)
     var fail = _ints(failed)
@@ -299,36 +299,36 @@ def _count_pieces(
         var mine = PieceGroups()
         try:
             var piece = List[UInt8]()
-            for s in range(begin[unit], begin[unit + 1]):
-                var a = edge[s]
-                var m = edge[s + 1] - a
+            for s in range(begin[unsafe_offset=unit], begin[unsafe_offset=unit + 1]):
+                var a = edge[unsafe_offset=s]
+                var m = edge[unsafe_offset=s + 1] - a
                 piece.resize(m, UInt8(0))
-                unsafe_memcpy(dest=piece.unsafe_ptr(), src=text + a, count=m)
+                unsafe_memcpy(dest=piece.unsafe_ptr(), src=text.unsafe_offset(a), count=m)
                 var bounds = pretokenize(piece, classes_at[])
                 for k in range(len(bounds) - 1):
                     var start = a + bounds[k]
                     var count = bounds[k + 1] - bounds[k]
                     mine.add(text, start, count, _piece_hash(text, start, count), Int64(1))
         except:
-            fail[unit] = 1
+            fail[unsafe_offset=unit] = 1
         if units > 1:
             var n = mine.n()
             var ids = List[Int](length=n, fill=0)
-            var row = place + unit * (units + 1)
+            var row = place.unsafe_offset(unit * (units + 1))
             for id in range(n):
-                row[_partition(mine.hash[id], units) + 1] += 1
+                row[unsafe_offset=_partition(mine.hash[id], units) + 1] += 1
             for p in range(units):
-                row[p + 1] += row[p]
+                row[unsafe_offset=p + 1] += row[unsafe_offset=p]
             var next = List[Int](capacity=units)
             for p in range(units):
-                next.append(row[p])
+                next.append(row[unsafe_offset=p])
             for id in range(n):
                 var p = _partition(mine.hash[id], units)
                 ids[next[p]] = id
                 next[p] += 1
-            var ids_to = ListsH(unsafe_from_address=order_at) + unit
+            var ids_to = ListsH(unsafe_from_address=order_at).unsafe_offset(unit)
             ids_to[] = ids^
-        var groups_to = GroupsH(unsafe_from_address=made_at) + unit
+        var groups_to = GroupsH(unsafe_from_address=made_at).unsafe_offset(unit)
         groups_to[] = mine^
 
     if units == 1:
@@ -351,14 +351,14 @@ def _count_pieces(
     def _merge(part: Int) {imm text, imm made_at, imm merged_at, imm order_at, imm place, imm units}:
         var mine = PieceGroups()
         for u in range(units):
-            var theirs = GroupsH(unsafe_from_address=made_at) + u
-            var ids = ListsH(unsafe_from_address=order_at) + u
-            for k in range(place[u * (units + 1) + part], place[u * (units + 1) + part + 1]):
+            var theirs = GroupsH(unsafe_from_address=made_at).unsafe_offset(u)
+            var ids = ListsH(unsafe_from_address=order_at).unsafe_offset(u)
+            for k in range(place[unsafe_offset=u * (units + 1) + part], place[unsafe_offset=u * (units + 1) + part + 1]):
                 var id = ids[][k]
                 mine.add(
                     text, theirs[].offset[id], theirs[].length[id], theirs[].hash[id], theirs[].count[id]
                 )
-        var groups_to = GroupsH(unsafe_from_address=merged_at) + part
+        var groups_to = GroupsH(unsafe_from_address=merged_at).unsafe_offset(part)
         groups_to[] = mine^
 
     host_parallelize(_merge, units)
@@ -591,7 +591,7 @@ struct MergeChanges(Copyable, Movable):
         if r == n:
             return n
         var w = r
-        var old_before = seq[r - 1] if r > 0 else Int32(-1)
+        var old_before = seq[unsafe_offset=r - 1] if r > 0 else Int32(-1)
         var new_before = old_before
         var gone = Int64(0)
         while r < n:
@@ -602,18 +602,18 @@ struct MergeChanges(Copyable, Movable):
                     self._move(LOST_LEFT, old_before, times)
                     self._make(MADE_LEFT, new_before, times, group)
                 if step & STEP_AFTER:
-                    var z = seq[r + 2]
+                    var z = seq[unsafe_offset=r + 2]
                     self._move(LOST_RIGHT, z, times)
                     self._make(MADE_RIGHT, z, times, group)
                 old_before = right
                 new_before = new
-                seq[w] = new
+                seq[unsafe_offset=w] = new
                 r += 2
             else:
-                var x = seq[r]
+                var x = seq[unsafe_offset=r]
                 old_before = x
                 new_before = x
-                seq[w] = x
+                seq[unsafe_offset=w] = x
                 r += 1
             w += 1
         self.merged += gone
@@ -631,8 +631,8 @@ struct MergeChanges(Copyable, Movable):
         var gone = Int64(0)
         var w = 0
         for r in range(n):
-            var x = seq[r]
-            var role = link_role(x, seq[r + 1] if r + 1 < n else after, state, left, right)
+            var x = seq[unsafe_offset=r]
+            var role = link_role(x, seq[unsafe_offset=r + 1] if r + 1 < n else after, state, left, right)
             if role == ROLE_RIGHT:
                 gone += times
             else:
@@ -643,7 +643,7 @@ struct MergeChanges(Copyable, Movable):
                     elif state == LINK_DONE:
                         self._move(LOST_RIGHT, x, times)
                         self._make(MADE_RIGHT, x, times, row)
-                seq[w] = new if role == ROLE_LEFT else x
+                seq[unsafe_offset=w] = new if role == ROLE_LEFT else x
                 w += 1
             state = link_next(x, state, left, right)
             old = x
@@ -657,7 +657,7 @@ struct MergeChanges(Copyable, Movable):
             var at = Int(self.moved[place])
             if at == 0:
                 continue
-            I32H(unsafe_from_address=at)[0] = self.note_group[k]
+            I32H(unsafe_from_address=at)[unsafe_offset=0] = self.note_group[k]
             self.moved[place] = Int64(at + 4)
 
     def clear(mut self):
@@ -746,19 +746,19 @@ struct Corpus(Movable):
         var seq = _i32s(self.seq)
 
         def _fill(p: Int) {imm text, imm parts_at, imm gb, imm sb, imm start, imm length, imm count, imm seq}:
-            var part = GroupsH(unsafe_from_address=parts_at) + p
-            var g = gb[p]
-            var at = sb[p]
+            var part = GroupsH(unsafe_from_address=parts_at).unsafe_offset(p)
+            var g = gb[unsafe_offset=p]
+            var at = sb[unsafe_offset=p]
             for id in range(part[].n()):
                 var n = part[].length[id]
                 if n > WORD_LONG:
                     continue
                 var from_byte = part[].offset[id]
-                start[g] = at
-                length[g] = n
-                count[g] = part[].count[id]
+                start[unsafe_offset=g] = at
+                length[unsafe_offset=g] = n
+                count[unsafe_offset=g] = part[].count[id]
                 for i in range(n):
-                    seq[at + i] = Int32(text[from_byte + i])
+                    seq[unsafe_offset=at + i] = Int32(text[unsafe_offset=from_byte + i])
                 at += n
                 g += 1
 
@@ -772,9 +772,9 @@ struct Corpus(Movable):
 
             def _fill_parts(unit: Int) {imm text, imm chunk, imm long_rows, imm whole, imm source, imm start, imm length, imm seq}:
                 for k in range(unit * chunk, min((unit + 1) * chunk, long_rows)):
-                    var at = start[whole + k]
-                    for i in range(length[whole + k]):
-                        seq[at + i] = Int32(text[source[k] + i])
+                    var at = start[unsafe_offset=whole + k]
+                    for i in range(length[unsafe_offset=whole + k]):
+                        seq[unsafe_offset=at + i] = Int32(text[unsafe_offset=source[unsafe_offset=k] + i])
 
             host_parallelize(_fill_parts, units)
         _ = len(part_from)
@@ -822,18 +822,18 @@ def _count_byte_pairs(corpus: Corpus, mut table: PairTable, tasks: Int):
         var sum = List[Int64](length=BYTE_PAIRS, fill=Int64(0))
         var held = List[Int](length=BYTE_PAIRS, fill=0)
         var last = List[Int](length=BYTE_PAIRS, fill=-1)
-        for g in range(begin[unit], begin[unit + 1]):
-            var at = start[g]
-            var lo = at - 1 if g >= whole and before[g - whole] >= 0 else at  # the parts of a word are back to back
-            for i in range(lo, at + length[g] - 1):
-                var pair = Int(seq[i]) * BYTE_TOKENS + Int(seq[i + 1])
-                sum[pair] += count[g]
+        for g in range(begin[unsafe_offset=unit], begin[unsafe_offset=unit + 1]):
+            var at = start[unsafe_offset=g]
+            var lo = at - 1 if g >= whole and before[unsafe_offset=g - whole] >= 0 else at  # the parts of a word are back to back
+            for i in range(lo, at + length[unsafe_offset=g] - 1):
+                var pair = Int(seq[unsafe_offset=i]) * BYTE_TOKENS + Int(seq[unsafe_offset=i + 1])
+                sum[pair] += count[unsafe_offset=g]
                 if last[pair] != g:
                     last[pair] = g
                     held[pair] += 1
-        var sum_to = SumsH(unsafe_from_address=sums_at) + unit
+        var sum_to = SumsH(unsafe_from_address=sums_at).unsafe_offset(unit)
         sum_to[] = sum^
-        var held_to = ListsH(unsafe_from_address=holders_at) + unit
+        var held_to = ListsH(unsafe_from_address=holders_at).unsafe_offset(unit)
         held_to[] = held^
 
     host_parallelize(_count, units)
@@ -847,11 +847,11 @@ def _count_byte_pairs(corpus: Corpus, mut table: PairTable, tasks: Int):
 
     def _sum(unit: Int) {imm chunk, imm units, imm total_at, imm held_at, imm sums_at, imm holders_at}:
         for u in range(units):
-            var sum = SumsH(unsafe_from_address=sums_at) + u
-            var held = ListsH(unsafe_from_address=holders_at) + u
+            var sum = SumsH(unsafe_from_address=sums_at).unsafe_offset(u)
+            var held = ListsH(unsafe_from_address=holders_at).unsafe_offset(u)
             for pair in range(unit * chunk, min((unit + 1) * chunk, BYTE_PAIRS)):
-                total_at[pair] += sum[][pair]
-                held_at[pair] += held[][pair]
+                total_at[unsafe_offset=pair] += sum[][pair]
+                held_at[unsafe_offset=pair] += held[][pair]
 
     if adders == 1:
         _sum(0)
@@ -874,17 +874,17 @@ def _count_byte_pairs(corpus: Corpus, mut table: PairTable, tasks: Int):
             at += 4 * mine
 
     def _list(unit: Int) {imm begin, imm start, imm length, imm seq, imm whole, imm before, imm holders_at}:
-        var places = ListsH(unsafe_from_address=holders_at) + unit
+        var places = ListsH(unsafe_from_address=holders_at).unsafe_offset(unit)
         var last = List[Int](length=BYTE_PAIRS, fill=-1)
-        for g in range(begin[unit], begin[unit + 1]):
-            var at = start[g]
-            var lo = at - 1 if g >= whole and before[g - whole] >= 0 else at
-            for i in range(lo, at + length[g] - 1):
-                var pair = Int(seq[i]) * BYTE_TOKENS + Int(seq[i + 1])
+        for g in range(begin[unsafe_offset=unit], begin[unsafe_offset=unit + 1]):
+            var at = start[unsafe_offset=g]
+            var lo = at - 1 if g >= whole and before[unsafe_offset=g - whole] >= 0 else at
+            for i in range(lo, at + length[unsafe_offset=g] - 1):
+                var pair = Int(seq[unsafe_offset=i]) * BYTE_TOKENS + Int(seq[unsafe_offset=i + 1])
                 if last[pair] != g:
                     last[pair] = g
                     var to = places[][pair]
-                    I32H(unsafe_from_address=to)[0] = Int32(g)
+                    I32H(unsafe_from_address=to)[unsafe_offset=0] = Int32(g)
                     places[][pair] = to + 4
 
     host_parallelize(_list, units)
@@ -1159,10 +1159,10 @@ def train_bpe_text(
             imm changes_at, imm holder, imm n_holders, imm chunk, imm start, imm length, imm count, imm seq, imm left,
             imm right, imm new
         }:
-            var mine = ChangesH(unsafe_from_address=changes_at) + unit
+            var mine = ChangesH(unsafe_from_address=changes_at).unsafe_offset(unit)
             for h in range(unit * chunk, min((unit + 1) * chunk, n_holders)):
-                var g = Int(holder[h])
-                length[g] = mine[].rewrite(seq + start[g], length[g], holder[h], count[g], left, right, new)
+                var g = Int(holder[unsafe_offset=h])
+                length[unsafe_offset=g] = mine[].rewrite(seq.unsafe_offset(start[unsafe_offset=g]), length[unsafe_offset=g], holder[unsafe_offset=h], count[unsafe_offset=g], left, right, new)
 
         if units == 1:
             _rewrite(0)
@@ -1185,8 +1185,8 @@ def train_bpe_text(
                 unit: Int
             ) {imm n_rows, imm part_chunk, imm row_at, imm links, imm start, imm length, imm seq, imm left, imm right}:
                 for k in range(unit * part_chunk, min((unit + 1) * part_chunk, n_rows)):
-                    var row = row_at[k]
-                    links[k] = part_links(seq + start[row], length[row], left, right)
+                    var row = row_at[unsafe_offset=k]
+                    links[unsafe_offset=k] = part_links(seq.unsafe_offset(start[unsafe_offset=row]), length[unsafe_offset=row], left, right)
 
             # With two different sides the map is read from the last two ids: no work to share out.
             if part_units == 1 or left != right:
@@ -1205,12 +1205,12 @@ def train_bpe_text(
                 imm part_changes_at, imm n_rows, imm part_chunk, imm row_at, imm start, imm length, imm count, imm seq,
                 imm left, imm right, imm new, imm state, imm before, imm after
             }:
-                var mine = ChangesH(unsafe_from_address=part_changes_at) + unit
+                var mine = ChangesH(unsafe_from_address=part_changes_at).unsafe_offset(unit)
                 for k in range(unit * part_chunk, min((unit + 1) * part_chunk, n_rows)):
-                    var row = row_at[k]
-                    length[row] = mine[].rewrite_part(
-                        seq + start[row], length[row], Int32(row), count[row], left, right, new, before[k], state[k],
-                        after[k],
+                    var row = row_at[unsafe_offset=k]
+                    length[unsafe_offset=row] = mine[].rewrite_part(
+                        seq.unsafe_offset(start[unsafe_offset=row]), length[unsafe_offset=row], Int32(row), count[unsafe_offset=row], left, right, new, before[unsafe_offset=k], state[unsafe_offset=k],
+                        after[unsafe_offset=k],
                     )
 
             if part_units == 1:
@@ -1273,7 +1273,7 @@ def train_bpe_text(
         var noted_at = Int(changes.unsafe_ptr())  # the list may have grown since `_rewrite`
 
         def _note(unit: Int) {imm noted_at}:
-            var mine = ChangesH(unsafe_from_address=noted_at) + unit
+            var mine = ChangesH(unsafe_from_address=noted_at).unsafe_offset(unit)
             mine[].scatter()
             mine[].clear()
 
@@ -1313,8 +1313,8 @@ def trained_vocab_from_pairs(
         vocab.length.append(1)
         vocab.arena.append(UInt8(b))
     for k in range(n_merges):
-        var a = Int(pairs[2 * k])
-        var b = Int(pairs[2 * k + 1])
+        var a = Int(pairs[unsafe_offset=2 * k])
+        var b = Int(pairs[unsafe_offset=2 * k + 1])
         var n_tokens = len(vocab.offset)
         if a < 0 or a >= n_tokens or b < 0 or b >= n_tokens:
             raise Error("ValueError: merge " + String(k) + " names an id outside [0, " + String(n_tokens) + ")")

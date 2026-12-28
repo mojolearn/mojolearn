@@ -34,17 +34,17 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
         # an executor, so the other eight build none.
         if model_file_operation(op):
             var value = model_file_execute(op, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == MODEL_IMPORT_PARAMS:
             var import_ex = HostExec()
             var value = model_import_execute(import_ex, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == MODEL_EXPORT_PARAMS:
             var export_ex = HostExec()
             var value = model_export_execute(export_ex, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         # lane dw-autograd-seq: the sequence layer operations
         # (sequence/sequence_ops_dispatch.mojo). This image serves LayerNorm
@@ -54,19 +54,19 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
             sequence_ops_host_refusal(op, np, pp)
             var sequence_ex = HostExec()
             var value = sequence_ops_execute(sequence_ex, op, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == PROGRAM_HOST_RUN:
             if nf != 0:
                 raise Error("native program: host execution takes no scalar descriptors")
             var value = program_host_request[HostExec, OPS_HOST](native_descriptor_words(aa, na), native_descriptor_words(pp, np))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == PROGRAM_IMPORT:
             if nf != 0:
                 raise Error("native import: operation takes no scalar descriptors")
             var value = program_import_request[HostExec, OPS_HOST](native_descriptor_words(aa, na), native_descriptor_words(pp, np))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == PROGRAM_DEVICE_RUN:
             if nf != 0:
@@ -80,10 +80,10 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
             if options[1] != Int(GLOBAL_NUMERIC_MODE):
                 raise Error("ValueError: selected session binding does not implement the requested numeric mode")
             var scope = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses[0])
-            scope[0] = ops_session_registry_token()
-            scope[1] = OPS_HOST
+            scope[unsafe_offset=0] = ops_session_registry_token()
+            scope[unsafe_offset=1] = OPS_HOST
             var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), options[0] != 0)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = sid
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = sid
             return 0
         if op == SESSION_CLOSE:
             var addresses = native_descriptor_words(aa, na)
@@ -93,13 +93,13 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
             if options[0] != ops_session_registry_token() or options[1] != OPS_HOST:
                 raise Error("native session: resource belongs to another registry or executor")
             ops_session_close[HostExec, OPS_HOST](addresses[0])
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = 0
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = 0
             return 0
         if op == MODEL_LIVE_STEP:
             # lane w605: a standalone optimizer's step of a Sequential's own parameters, on params_ in place
             # (sequence/model_live_host.mojo); one compare for every operation after it
             var live = model_live_host(aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = live
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = live
             return 0
         if op == CNN_FIT or op == CNN_PREDICT or op == CNN_OPEN:
             # lane x8-cnn-on-executor: CNNClassifier as one captured program
@@ -118,7 +118,7 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 if nf != 0:
                     raise Error("native CNN: predict takes no scalar descriptors")
                 written = cnn_predict_program[HostExec, OPS_HOST](cnn.addresses, cnn.options)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = written
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = written
             return 0
         var ex = HostExec()
         var value = 0
@@ -164,7 +164,7 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 value = 0
             else:
                 value = model_request_execute(ex, op, request)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

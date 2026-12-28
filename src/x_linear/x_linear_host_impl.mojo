@@ -401,7 +401,7 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
     var cp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
 
     def count(b: Int) {imm s, imm truth, imm n, imm k, imm strict, imm below, imm above, imm cp}:
-        cp[b] = hits_part(s, truth, n, k, strict, below, above, b)
+        cp[unsafe_offset=b] = hits_part(s, truth, n, k, strict, below, above, b)
 
     host_parallelize(count, nb, 4 * n * k)
     var total = 0

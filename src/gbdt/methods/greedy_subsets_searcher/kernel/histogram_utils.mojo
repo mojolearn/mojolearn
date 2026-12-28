@@ -191,7 +191,7 @@ def snap_plane_to_scale_dev_kernel(
 def hist2_smem_add[
     dt: DType
 ](
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -241,7 +241,7 @@ def hist2_smem_add[
             smem.unsafe_offset(offset), rebind[Scalar[dt]](qval)
         )
     else:
-        smem[offset] = smem[offset] + rebind[Scalar[dt]](val)
+        smem[unsafe_offset=offset] = smem[unsafe_offset=offset] + rebind[Scalar[dt]](val)
 
 
 def substract_histograms_kernel(
@@ -583,8 +583,8 @@ def copy_histograms_vec4_kernel(
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while i < n4:
         var off = i << 2
-        (histograms + dst).store[width=4](
-            off, (histograms + src).load[width=4](off)
+        (histograms.unsafe_offset(dst)).unsafe_store[width=4](
+            off, (histograms.unsafe_offset(src)).unsafe_load[width=4](off)
         )
         i += stride
 
@@ -628,8 +628,8 @@ def substract_histograms_vec4_kernel(
             + stat_id * bin_feature_count
         )
         var off = i << 2
-        var a = (histogram + from_offset).load[width=4](off)
-        var b = (histogram + what_offset).load[width=4](off)
+        var a = (histogram.unsafe_offset(from_offset)).unsafe_load[width=4](off)
+        var b = (histogram.unsafe_offset(what_offset)).unsafe_load[width=4](off)
         var v = a - b
         # IDENTITY_PATHS ROW 10, per lane exactly as the `max` predicate
         # is per lane: same flushed-store seam as the scalar kernel.
@@ -638,7 +638,7 @@ def substract_histograms_vec4_kernel(
             v[e] = ftz(v[e])
         if stat_id == 0:
             v = max(v, SIMD[DType.float32, 4](0.0))
-        (histogram + from_offset).store[width=4](off, v)
+        (histogram.unsafe_offset(from_offset)).unsafe_store[width=4](off, v)
 
 
 def fixed_to_float_kernel(

@@ -434,7 +434,7 @@ def project_kernel(a: F32Ptr, b: F32Ptr, c: F32Ptr, flag: F32Ptr, m: Int32, k: I
                 v = a.unsafe_load((row0 + r) * K + k0 + kk)
                 if _nonfinite(v):
                     bad = True
-            As[r * PJ_LD + kk] = v
+            As[unsafe_offset=r * PJ_LD + kk] = v
         comptime for s in range(PJ_TN * PJ_KT // PJ_THREADS):
             var e = tid + s * PJ_THREADS
             var r = e // PJ_KT
@@ -442,12 +442,12 @@ def project_kernel(a: F32Ptr, b: F32Ptr, c: F32Ptr, flag: F32Ptr, m: Int32, k: I
             var v = Float32(0)
             if col0 + r < N and kk < kn:
                 v = b.unsafe_load((col0 + r) * K + k0 + kk)
-            Bs[r * PJ_LD + kk] = v
+            Bs[unsafe_offset=r * PJ_LD + kk] = v
         barrier()
         for kk in range(kn):
-            var y = ftz(Bs[tx * PJ_LD + kk])
+            var y = ftz(Bs[unsafe_offset=tx * PJ_LD + kk])
             comptime for r in range(PJ_ROWS):
-                acc[r] = ftz(identical_mul_add(ftz(As[(ty + r * (PJ_THREADS // PJ_TN)) * PJ_LD + kk]), y, acc[r]))
+                acc[r] = ftz(identical_mul_add(ftz(As[unsafe_offset=(ty + r * (PJ_THREADS // PJ_TN)) * PJ_LD + kk]), y, acc[r]))
         barrier()
         k0 += kn
         if nb > 1 and (k0 % FOLD_BLOCK == 0 or k0 == K):
@@ -836,7 +836,7 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
         var v = Float32(0)
         if i0 + rr < nn:
             v = a.unsafe_load((i0 + rr) * nn + kk0 + cc)
-        ls[q] = v
+        ls[unsafe_offset=q] = v
         q += LU_TILE_TPB
     # the U slab: width rows x LU_TILE columns (flushed, as the item reads u)
     q = tid
@@ -846,18 +846,18 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
         var v = Float32(0)
         if j0 + cc < nn:
             v = ftz(a.unsafe_load((kk0 + rr) * nn + j0 + cc))
-        us[q] = v
+        us[unsafe_offset=q] = v
         q += LU_TILE_TPB
     if tid < width:
-        acts[tid] = act.unsafe_load(kk0 + tid)
+        acts[unsafe_offset=tid] = act.unsafe_load(kk0 + tid)
     barrier()
     var i = i0 + r
     var j = j0 + c
     if i < nn and j < nn:
         var acc = ftz(a.unsafe_load(i * nn + j))
         for kp in range(width):
-            if acts[kp] != Float32(0):
-                acc = ftz(identical_mul_add(-ls[r * width + kp], us[kp * LU_TILE + c], ftz(acc)))
+            if acts[unsafe_offset=kp] != Float32(0):
+                acc = ftz(identical_mul_add(-ls[unsafe_offset=r * width + kp], us[unsafe_offset=kp * LU_TILE + c], ftz(acc)))
         a.unsafe_store(i * nn + j, acc)
 
 
@@ -897,7 +897,7 @@ def lu_trail_r4_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, n
         var v = Float32(0)
         if i0 + rr < nn:
             v = a.unsafe_load((i0 + rr) * nn + kk0 + cc)
-        ls[q] = v
+        ls[unsafe_offset=q] = v
         q += LU_TILE_TPB
     # the U slab: width rows x LUR_T columns (flushed, as the item reads u)
     q = tid
@@ -907,10 +907,10 @@ def lu_trail_r4_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, n
         var v = Float32(0)
         if j0 + cc < nn:
             v = ftz(a.unsafe_load((kk0 + rr) * nn + j0 + cc))
-        us[q] = v
+        us[unsafe_offset=q] = v
         q += LU_TILE_TPB
     if tid < width:
-        acts[tid] = act.unsafe_load(kk0 + tid)
+        acts[unsafe_offset=tid] = act.unsafe_load(kk0 + tid)
     barrier()
     var acc = SIMD[DType.float32, LUR_R * LUR_R](0)
     comptime for qa in range(LUR_R):
@@ -920,13 +920,13 @@ def lu_trail_r4_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, n
             if i < nn and j < nn:
                 acc[qa * LUR_R + qb] = ftz(a.unsafe_load(i * nn + j))
     for kp in range(width):
-        if acts[kp] != Float32(0):
+        if acts[unsafe_offset=kp] != Float32(0):
             var lv = SIMD[DType.float32, LUR_R]()
             var uv = SIMD[DType.float32, LUR_R]()
             comptime for qa in range(LUR_R):
-                lv[qa] = ls[(r + qa * LU_TILE) * width + kp]
+                lv[qa] = ls[unsafe_offset=(r + qa * LU_TILE) * width + kp]
             comptime for qb in range(LUR_R):
-                uv[qb] = us[kp * LUR_T + c + qb * LU_TILE]
+                uv[qb] = us[unsafe_offset=kp * LUR_T + c + qb * LU_TILE]
             comptime for qa in range(LUR_R):
                 comptime for qb in range(LUR_R):
                     acc[qa * LUR_R + qb] = ftz(identical_mul_add(-lv[qa], uv[qb], ftz(acc[qa * LUR_R + qb])))
@@ -1015,7 +1015,7 @@ def lu_trail_rb_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, n
         var v = Float32(0)
         if i0 + rr < nn:
             v = a.unsafe_load((i0 + rr) * nn + kk0 + cc)
-        ls[cc * LU_RB_TILE + rr] = v
+        ls[unsafe_offset=cc * LU_RB_TILE + rr] = v
         q += LU_TILE_TPB
     # the U slab: us[k' * LU_RB_TILE + col] (flushed, as the item reads u)
     q = tid
@@ -1025,10 +1025,10 @@ def lu_trail_rb_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, n
         var v = Float32(0)
         if j0 + cc < nn:
             v = ftz(a.unsafe_load((kk0 + rr) * nn + j0 + cc))
-        us[q] = v
+        us[unsafe_offset=q] = v
         q += LU_TILE_TPB
     if tid < width:
-        acts[tid] = act.unsafe_load(kk0 + tid)
+        acts[unsafe_offset=tid] = act.unsafe_load(kk0 + tid)
     barrier()
     var acc = Array[Float32, LU_RB * LU_RB](fill=Float32(0))
     comptime for r in range(LU_RB):
@@ -1038,13 +1038,13 @@ def lu_trail_rb_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, n
             if i < nn and j < nn:
                 acc[r * LU_RB + c] = ftz(a.unsafe_load(i * nn + j))
     for kp in range(width):
-        if acts[kp] != Float32(0):
+        if acts[unsafe_offset=kp] != Float32(0):
             var lv = Array[Float32, LU_RB](fill=Float32(0))
             var uv = Array[Float32, LU_RB](fill=Float32(0))
             comptime for r in range(LU_RB):
-                lv[r] = ls[kp * LU_RB_TILE + ty + LU_TILE * r]
+                lv[r] = ls[unsafe_offset=kp * LU_RB_TILE + ty + LU_TILE * r]
             comptime for c in range(LU_RB):
-                uv[c] = us[kp * LU_RB_TILE + tx + LU_TILE * c]
+                uv[c] = us[unsafe_offset=kp * LU_RB_TILE + tx + LU_TILE * c]
             comptime for r in range(LU_RB):
                 comptime for c in range(LU_RB):
                     acc[r * LU_RB + c] = ftz(identical_mul_add(-lv[r], uv[c], ftz(acc[r * LU_RB + c])))
@@ -1245,13 +1245,13 @@ comptime ALS_BLK_TPB = 256
 #: gate of the threadgroup page (Apple allows 32 KB).
 comptime ALS_SH_CELLS = 4160
 
-comptime ShF32 = UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime ShF32 = Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
 
 
 @always_inline
 def _ald[SH: Bool](sh: ShF32, g: F32Ptr, o: Int, q: Int) -> Float32:
     comptime if SH:
-        return sh[q]
+        return sh[unsafe_offset=q]
     else:
         return g.unsafe_load(o + q)
 
@@ -1259,7 +1259,7 @@ def _ald[SH: Bool](sh: ShF32, g: F32Ptr, o: Int, q: Int) -> Float32:
 @always_inline
 def _ast[SH: Bool](sh: ShF32, g: F32Ptr, o: Int, q: Int, v: Float32):
     comptime if SH:
-        sh[q] = v
+        sh[unsafe_offset=q] = v
     else:
         g.unsafe_store(o + q, v)
 
@@ -1312,7 +1312,7 @@ def als_block_kernel[SH: Bool](
                 _ast[SH](sh, s, o, cc, ftz(identical_mul_add(conf, ftz(y.unsafe_load(i * ff + j)), ftz(_ald[SH](sh, s, o, cc)))))
             cc += ALS_BLK_TPB
     if tid == 0:
-        bad[0] = Float32(0)
+        bad[unsafe_offset=0] = Float32(0)
     dev_barrier()
     # Cholesky (lower, left-looking): the diagonal on thread 0, then the rows
     # below it in parallel; every element's sum p ascending, as als_row_solve
@@ -1323,11 +1323,11 @@ def als_block_kernel[SH: Bool](
                 var l = ftz(_ald[SH](sh, s, o, j * ff + p))
                 acc = ftz(identical_mul_add(-l, l, acc))
             if not (acc > Float32(0)):
-                bad[0] = Float32(1)
+                bad[unsafe_offset=0] = Float32(1)
             else:
                 _ast[SH](sh, s, o, j * ff + j, sqrt0(acc))
         dev_barrier()
-        if bad[0] != Float32(0):
+        if bad[unsafe_offset=0] != Float32(0):
             break
         var dj = _ald[SH](sh, s, o, j * ff + j)
         var r = j + 1 + tid
@@ -1340,7 +1340,7 @@ def als_block_kernel[SH: Bool](
         dev_barrier()
     if tid != 0:
         return
-    if bad[0] != Float32(0):
+    if bad[unsafe_offset=0] != Float32(0):
         for q in range(ff):
             x.unsafe_store(u * ff + q, Float32(0))
         flags.unsafe_store(u, Float32(1))
@@ -1435,8 +1435,8 @@ def lda_block_kernel(
     var misc = stack_allocation[2, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var t0 = tid
     while t0 < kk:
-        ds[t0] = d.unsafe_load(base + t0)
-        es[t0] = e.unsafe_load(base + t0)
+        ds[unsafe_offset=t0] = d.unsafe_load(base + t0)
+        es[unsafe_offset=t0] = e.unsafe_load(base + t0)
         t0 += LDA_BLK_TPB
     # the nonzero words, ascending: contiguous segments, counts, offsets
     var seg = (vv + LDA_BLK_TPB - 1) // LDA_BLK_TPB
@@ -1448,23 +1448,23 @@ def lda_block_kernel(
     for w in range(lo, hi):
         if ftz(x.unsafe_load(xb + w)) != Float32(0):
             mine += 1
-    cnt[tid] = Int32(mine)
+    cnt[unsafe_offset=tid] = Int32(mine)
     barrier()
     if tid == 0:
         var run = 0
         for t in range(LDA_BLK_TPB):
-            var cn = Int(cnt[t])
-            cnt[t] = Int32(run)
+            var cn = Int(cnt[unsafe_offset=t])
+            cnt[unsafe_offset=t] = Int32(run)
             run += cn
-        cnt[LDA_BLK_TPB] = Int32(run)
+        cnt[unsafe_offset=LDA_BLK_TPB] = Int32(run)
     barrier()
-    var nnz = Int(cnt[LDA_BLK_TPB])
+    var nnz = Int(cnt[unsafe_offset=LDA_BLK_TPB])
     var compact = nnz <= LDA_NNZ_CAP
     if compact:
-        var at = Int(cnt[tid])
+        var at = Int(cnt[unsafe_offset=tid])
         for w in range(lo, hi):
             if ftz(x.unsafe_load(xb + w)) != Float32(0):
-                idx[at] = Int32(w)
+                idx[unsafe_offset=at] = Int32(w)
                 at += 1
     barrier()
     var it = 0
@@ -1474,12 +1474,12 @@ def lda_block_kernel(
         if compact:
             var j = tid
             while j < nnz:
-                var w = Int(idx[j])
+                var w = Int(idx[unsafe_offset=j])
                 var xw = ftz(x.unsafe_load(xb + w))
                 var acc = Float32(0)
                 for t in range(kk):
-                    acc = ftz(identical_mul_add(ftz(es[t]), ftz(ew.unsafe_load(t * vv + w)), acc))
-                sw[j] = div0(xw, add(acc, eps))
+                    acc = ftz(identical_mul_add(ftz(es[unsafe_offset=t]), ftz(ew.unsafe_load(t * vv + w)), acc))
+                sw[unsafe_offset=j] = div0(xw, add(acc, eps))
                 j += LDA_BLK_TPB
         else:
             var w = tid
@@ -1488,7 +1488,7 @@ def lda_block_kernel(
                 if xw != Float32(0):
                     var acc = Float32(0)
                     for t in range(kk):
-                        acc = ftz(identical_mul_add(ftz(es[t]), ftz(ew.unsafe_load(t * vv + w)), acc))
+                        acc = ftz(identical_mul_add(ftz(es[unsafe_offset=t]), ftz(ew.unsafe_load(t * vv + w)), acc))
                     s.unsafe_store(sb + w, div0(xw, add(acc, eps)))
                 w += LDA_BLK_TPB
         dev_barrier()
@@ -1499,41 +1499,41 @@ def lda_block_kernel(
             var eb = t * vv
             if compact:
                 for j in range(nnz):
-                    acc = ftz(identical_mul_add(ftz(sw[j]), ftz(ew.unsafe_load(eb + Int(idx[j]))), acc))
+                    acc = ftz(identical_mul_add(ftz(sw[unsafe_offset=j]), ftz(ew.unsafe_load(eb + Int(idx[unsafe_offset=j]))), acc))
             else:
                 for w in range(vv):
                     if ftz(x.unsafe_load(xb + w)) == Float32(0):
                         continue
                     acc = ftz(identical_mul_add(ftz(s.unsafe_load(sb + w)), ftz(ew.unsafe_load(eb + w)), acc))
-            var dt = add(mul(es[t], acc), prior)
-            var old = ds[t]
-            ds[t] = dt
-            dif[t] = abs(sub(old, dt))
+            var dt = add(mul(es[unsafe_offset=t], acc), prior)
+            var old = ds[unsafe_offset=t]
+            ds[unsafe_offset=t] = dt
+            dif[unsafe_offset=t] = abs(sub(old, dt))
             t += LDA_BLK_TPB
         barrier()
         if tid == 0:
             var total = Float32(0)
             for q in range(kk):
-                total = add(total, ds[q])
-            misc[0] = digamma(total)
+                total = add(total, ds[unsafe_offset=q])
+            misc[unsafe_offset=0] = digamma(total)
             var change = Float32(0)
             for q in range(kk):
-                change = add(change, dif[q])
-            misc[1] = Float32(1) if div0(change, Float32(kk)) < tol else Float32(0)
+                change = add(change, dif[unsafe_offset=q])
+            misc[unsafe_offset=1] = Float32(1) if div0(change, Float32(kk)) < tol else Float32(0)
         barrier()
-        var psi_total = misc[0]
+        var psi_total = misc[unsafe_offset=0]
         t = tid
         while t < kk:
-            es[t] = exp_c(sub(digamma(ds[t]), psi_total))
+            es[unsafe_offset=t] = exp_c(sub(digamma(ds[unsafe_offset=t]), psi_total))
             t += LDA_BLK_TPB
-        var stop = misc[1] != Float32(0)
+        var stop = misc[unsafe_offset=1] != Float32(0)
         barrier()
         if stop:
             break
     t0 = tid
     while t0 < kk:
-        d.unsafe_store(base + t0, ds[t0])
-        e.unsafe_store(base + t0, es[t0])
+        d.unsafe_store(base + t0, ds[unsafe_offset=t0])
+        e.unsafe_store(base + t0, es[unsafe_offset=t0])
         t0 += LDA_BLK_TPB
     if tid == 0:
         its.unsafe_store(i, Float32(it))
@@ -1720,7 +1720,7 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], p: F32Ptr, n: In
             var cnt = min(XD_STAGE_FLOATS, n - off)
             ctx.enqueue_copy(dst_ptr=stage, src_buf=buf.create_sub_buffer[DType.float32](off, cnt))
             ctx.synchronize()
-            _xd_read_out(p + off, stage, cnt)
+            _xd_read_out(p.unsafe_offset(off), stage, cnt)
             off += cnt
     finally:
         shared_slot_unlock(lock)
@@ -2141,22 +2141,22 @@ def lu_aux_part_kernel(lu: F32Ptr, piv: I32Ptr, part: F32Ptr, n_in: Int32):
     if i < n:
         v = lu_aux_val(lu, piv, i, n)
     for c in range(4):
-        sh[4 * tid + c] = v[c]
+        sh[unsafe_offset=4 * tid + c] = v[c]
     barrier()
     var w = RR_OFF_TPB // 2
     while w > 0:
         if tid < w:
             var x = lu_aux_join(
-                SIMD[DType.float32, 4](sh[4 * tid], sh[4 * tid + 1], sh[4 * tid + 2], sh[4 * tid + 3]),
-                SIMD[DType.float32, 4](sh[4 * (tid + w)], sh[4 * (tid + w) + 1], sh[4 * (tid + w) + 2], sh[4 * (tid + w) + 3]),
+                SIMD[DType.float32, 4](sh[unsafe_offset=4 * tid], sh[unsafe_offset=4 * tid + 1], sh[unsafe_offset=4 * tid + 2], sh[unsafe_offset=4 * tid + 3]),
+                SIMD[DType.float32, 4](sh[unsafe_offset=4 * (tid + w)], sh[unsafe_offset=4 * (tid + w) + 1], sh[unsafe_offset=4 * (tid + w) + 2], sh[unsafe_offset=4 * (tid + w) + 3]),
             )
             for c in range(4):
-                sh[4 * tid + c] = x[c]
+                sh[unsafe_offset=4 * tid + c] = x[c]
         barrier()
         w = w // 2
     if tid == 0:
         for c in range(4):
-            part.unsafe_store(4 * b + c, sh[c])
+            part.unsafe_store(4 * b + c, sh[unsafe_offset=c])
 
 
 def lu_aux_fold_kernel(part: F32Ptr, stats: F32Ptr, nb_in: Int32):
@@ -2171,22 +2171,22 @@ def lu_aux_fold_kernel(part: F32Ptr, stats: F32Ptr, nb_in: Int32):
         v = lu_aux_join(v, SIMD[DType.float32, 4](part.unsafe_load(4 * b), part.unsafe_load(4 * b + 1), part.unsafe_load(4 * b + 2), part.unsafe_load(4 * b + 3)))
         b += RR_OFF_TPB
     for c in range(4):
-        sh[4 * tid + c] = v[c]
+        sh[unsafe_offset=4 * tid + c] = v[c]
     barrier()
     var w = RR_OFF_TPB // 2
     while w > 0:
         if tid < w:
             var x = lu_aux_join(
-                SIMD[DType.float32, 4](sh[4 * tid], sh[4 * tid + 1], sh[4 * tid + 2], sh[4 * tid + 3]),
-                SIMD[DType.float32, 4](sh[4 * (tid + w)], sh[4 * (tid + w) + 1], sh[4 * (tid + w) + 2], sh[4 * (tid + w) + 3]),
+                SIMD[DType.float32, 4](sh[unsafe_offset=4 * tid], sh[unsafe_offset=4 * tid + 1], sh[unsafe_offset=4 * tid + 2], sh[unsafe_offset=4 * tid + 3]),
+                SIMD[DType.float32, 4](sh[unsafe_offset=4 * (tid + w)], sh[unsafe_offset=4 * (tid + w) + 1], sh[unsafe_offset=4 * (tid + w) + 2], sh[unsafe_offset=4 * (tid + w) + 3]),
             )
             for c in range(4):
-                sh[4 * tid + c] = x[c]
+                sh[unsafe_offset=4 * tid + c] = x[c]
         barrier()
         w = w // 2
     if tid == 0:
         for c in range(4):
-            stats.unsafe_store(c, sh[c])
+            stats.unsafe_store(c, sh[unsafe_offset=c])
 
 
 def lu_aux_clamp_kernel(lu: F32Ptr, diag: F32Ptr, stats: F32Ptr, n: Int32, clamp: Int32):
@@ -3196,7 +3196,7 @@ struct DevExec(Exec):
         ctx.enqueue_function[sign_flip_kernel](
             dz.unsafe_ptr(), Int32(n), grid_dim=(n, 1, 1), block_dim=(SIGNFLIP_TPB, 1, 1)
         )
-        enqueue_eigh_ascending(ctx, _p(dwt), _p(dz), n, (_p(dwt) + n).bitcast[Int32](), _p(dw), _p(dv))
+        enqueue_eigh_ascending(ctx, _p(dwt), _p(dz), n, (_p(dwt).unsafe_offset(n)).unsafe_bitcast[Int32](), _p(dw), _p(dv))
         enqueue_es_unscale(ctx, _p(dw), dfac, 1, n)
 
     @staticmethod
@@ -3272,7 +3272,7 @@ struct DevExec(Exec):
         # doff[2n, 3n); the ascending order on the device
         # (decomposition/spectrum_order_device.mojo)
         enqueue_eigh_ascending(
-            ctx, _p(doff) + 2 * n, _p(dvr), n, (_p(doff) + 3 * n).bitcast[Int32](), _p(dw), _p(dv)
+            ctx, _p(doff).unsafe_offset(2 * n), _p(dvr), n, (_p(doff).unsafe_offset(3 * n)).unsafe_bitcast[Int32](), _p(dw), _p(dv)
         )
         enqueue_es_unscale(ctx, _p(dw), dfac, 1, n)
         # the rounds' and the tests' buffers: the last test above waited for every launch that reads them
@@ -3743,7 +3743,7 @@ struct DevExec(Exec):
             enqueue_fill(ctx, flags, Float32(0.0))
             enqueue_fill(ctx, dfirst, XD_NO_FLAG)
             for sg in range(group):
-                var fl = _p(flags) + sg * h
+                var fl = _p(flags).unsafe_offset(sg * h)
                 for rd in range(mm - 1):
                     ctx.enqueue_function[rs_round_kernel](
                         _p(rt), _p(vt), fl, Int32(n), Int32(mm), Int32(rd), X_DECOMP_SVD_TOL,
@@ -3753,7 +3753,7 @@ struct DevExec(Exec):
                 # the sweep's rotation flags fold on the device in every mode
                 # (lane cpu3-core: the host walk over the h flags is gone)
                 ctx.enqueue_function[xd_flag_first_kernel](
-                    fl, Int32(h), dfirst.unsafe_ptr() + sg, grid_dim=_blocks(h), block_dim=TPB
+                    fl, Int32(h), dfirst.unsafe_ptr().unsafe_offset(sg), grid_dim=_blocks(h), block_dim=TPB
                 )
             ctx.enqueue_copy(dst_buf=hfirst, src_buf=dfirst)
             ctx.synchronize()

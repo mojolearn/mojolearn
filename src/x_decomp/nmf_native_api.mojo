@@ -142,39 +142,39 @@ def nmf_native_dispatch[K: NMFNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[5] == 0 or a[6] == 0:
+            if a[unsafe_offset=5] == 0 or a[unsafe_offset=6] == 0:
                 raise Error("NMF native ABI: missing fit output spans")
             # address 7: THE FIT HISTORY (NmfArgs.history, lane w530-t11b; 0: none)
-            var args = NmfArgs(f[0], p[5] != 0, p[6], f[1], f[2], f[3], f[4], f[5], p[7] != 0, p[8], a[7])
-            var answer = K.fit(NMFFitRequest(a[0], a[1], a[2], a[3], a[4],
-                p[0], p[1], p[2], p[3], p[4], args^, p[9] != 0))
-            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[5])
-            words[0] = answer.iterations
-            words[1] = answer.finite
-            words[2] = answer.loop_ns
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[6])[] = answer.error
+            var args = NmfArgs(f[unsafe_offset=0], p[unsafe_offset=5] != 0, p[unsafe_offset=6], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5], p[unsafe_offset=7] != 0, p[unsafe_offset=8], a[unsafe_offset=7])
+            var answer = K.fit(NMFFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], args^, p[unsafe_offset=9] != 0))
+            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
+            words[unsafe_offset=0] = answer.iterations
+            words[unsafe_offset=1] = answer.finite
+            words[unsafe_offset=2] = answer.loop_ns
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=6])[] = answer.error
         elif operation == NMF_INVERSE:
             if na != 3 or np != 3 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("NMF native ABI: inverse requires 3 addresses and 3 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            K.inverse(NMFInverseRequest(a[0], a[1], a[2], p[0], p[1], p[2]))
-            value = p[0]
+            K.inverse(NMFInverseRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2]))
+            value = p[unsafe_offset=0]
         elif operation == NMF_BATCH:
             if na != 9 or np != 13 or nf != 6 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("NMF native ABI: a mini-batch request requires 9 addresses, 13 integers and 6 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[7] == 0 or a[8] == 0:
+            if a[unsafe_offset=7] == 0 or a[unsafe_offset=8] == 0:
                 raise Error("NMF native ABI: missing mini-batch output spans")
-            var args = NmfBatchArgs(f[0], f[1], f[2], f[3], f[4], f[5], p[7], p[8], p[9], p[10] != 0, p[11], p[12])
-            var answer = K.batch(NMFBatchRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6],
-                p[0], p[1], p[2], p[3], p[4], p[5], p[6] != 0, args^))
-            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[7])
-            words[0] = answer.steps
-            words[1] = answer.finite
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[8])[] = answer.error
+            var args = NmfBatchArgs(f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10] != 0, p[unsafe_offset=11], p[unsafe_offset=12])
+            var answer = K.batch(NMFBatchRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6] != 0, args^))
+            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=7])
+            words[unsafe_offset=0] = answer.steps
+            words[unsafe_offset=1] = answer.finite
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=8])[] = answer.error
         else:
             raise Error("NMF native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

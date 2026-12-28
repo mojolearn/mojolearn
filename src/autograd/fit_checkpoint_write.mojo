@@ -27,7 +27,7 @@ comptime _CLASSES_ROWS = 3
 
 def fit_checkpoint_write(address: Int) abi("C") -> Int:
     """The hook's checkpoint, built and written (0), or refused (1, the words in the hook's `error`)."""
-    var h = UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=address)
+    var h = Pointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=address)
     try:
         var ip = h[].ip.copy()
         if len(ip) <= _IP_CLASS_COUNT:

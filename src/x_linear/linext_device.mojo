@@ -59,7 +59,7 @@ def lx_stats_kernel(x: FP, y: FP, sw: FP, f: FP, n: Int32, d: Int32, tn: Int32, 
     if u < Int(units):
         var per = Int(d) + Int(tn) + 2
         var s = u // per
-        lx_stats_cell(x, y, sw, has_w != 0, f + Int(roles), Int(n), Int(d), Int(tn), center != 0, f, Int(sb), s,
+        lx_stats_cell(x, y, sw, has_w != 0, f.unsafe_offset(Int(roles)), Int(n), Int(d), Int(tn), center != 0, f, Int(sb), s,
                       u - s * per)
 
 
@@ -69,7 +69,7 @@ def lx_gram_kernel(x: FP, y: FP, sw: FP, f: FP, n: Int32, d: Int32, tn: Int32, h
     if u < Int(units):
         var per = lx_gram_cells(Int(d), Int(tn))
         var s = u // per
-        lx_gram_cell(x, y, sw, has_w != 0, f + Int(roles), Int(n), Int(d), Int(tn), tmajor != 0, f, Int(sb), s,
+        lx_gram_cell(x, y, sw, has_w != 0, f.unsafe_offset(Int(roles)), Int(n), Int(d), Int(tn), tmajor != 0, f, Int(sb), s,
                      u - s * per)
 
 
@@ -78,8 +78,8 @@ def lx_omp_kernel(f: FP, g: Int32, q: Int32, rows: Int32, k: Int32, nnz: Int32, 
     var r = _tid()
     if r < Int(rows):
         var norm2 = ld(f, Int(norms) + r) if tol >= Float32(0) else Float32(0)
-        st(f, Int(na) + r, omp_row_path[True](f + Int(g), f + Int(q), f + Int(w), f + Int(scr), r, Int(k), Int(nnz),
-                                              tol, norm2, f + Int(path), Int(steps)))
+        st(f, Int(na) + r, omp_row_path[True](f.unsafe_offset(Int(g)), f.unsafe_offset(Int(q)), f.unsafe_offset(Int(w)), f.unsafe_offset(Int(scr)), r, Int(k), Int(nnz),
+                                              tol, norm2, f.unsafe_offset(Int(path)), Int(steps)))
 
 
 def lx_mt_kernel(x: FP, y: FP, sw: FP, has_w: Int32, f: FP, ip: IP, desc: Int32, ts: FP, tw: Int32, n: Int32,
@@ -88,16 +88,16 @@ def lx_mt_kernel(x: FP, y: FP, sw: FP, has_w: Int32, f: FP, ip: IP, desc: Int32,
     """One block per problem: the team of the block's threads runs `mt_problem` (the descriptors at ip[desc], the
     offset added here: a kernel argument is a buffer's own pointer)."""
     var p = Int(block_idx.x)
-    var t = team_at(Int(thread_idx.x), Int(block_dim.x), ts + p * Int(tw), Int(n), 1, 0)
+    var t = team_at(Int(thread_idx.x), Int(block_dim.x), ts.unsafe_offset(p * Int(tw)), Int(n), 1, 0)
     var lay = MtLayout(Int(n), Int(d), Int(tn), Int(sb), Int(ro), Int(po), Int(mo), Int(a_n), Int(f_n),
                        Int(max_iter), tol, center != 0)
-    mt_problem(t, x, y, sw, has_w != 0, f + Int(roles), f, ip + Int(desc), lay, p)
+    mt_problem(t, x, y, sw, has_w != 0, f.unsafe_offset(Int(roles)), f, ip.unsafe_offset(Int(desc)), lay, p)
 
 
 def lx_predict_kernel(x: FP, f: FP, y_out: FP, d: Int32, tn: Int32, coef: Int32, intercept: Int32, units: Int32):
     var u = _tid()
     if u < Int(units):
-        lx_predict_cell(x, f + Int(coef), f + Int(intercept), Int(d), Int(tn), u, y_out)
+        lx_predict_cell(x, f.unsafe_offset(Int(coef)), f.unsafe_offset(Int(intercept)), Int(d), Int(tn), u, y_out)
 
 
 def lx_draw_kernel(ip: IP, n: Int32, seed_lo: UInt32, seed_hi: UInt32, stream0: Int32, m: Int32, comb: Int32,
@@ -145,13 +145,13 @@ def lx_blocks_kernel(x: FP, y: FP, sw: FP, f: FP, n: Int32, rows: Int32, d: Int3
         var p = Int(d) + 1 if intercept != 0 else Int(d)
         var cols = p + Int(tn)
         var per = Int(rows) * cols + p + 1
-        lx_block_r(x, y, sw, has_w != 0, f + Int(mask), Int(n), b * Int(rows), Int(rows), Int(d), Int(tn),
+        lx_block_r(x, y, sw, has_w != 0, f.unsafe_offset(Int(mask)), Int(n), b * Int(rows), Int(rows), Int(d), Int(tn),
                    intercept != 0, f, Int(scr) + b * per, f, Int(stack) + b * p * cols)
 
 
 def lx_stack_kernel(f: FP, blocks: Int32, p: Int32, tn: Int32, stack: Int32, scr: Int32, dst: Int32):
     if _tid() == 0:
-        lx_stack_solve(f + Int(stack), Int(blocks), Int(p), Int(tn), f, Int(scr), f, Int(dst))
+        lx_stack_solve(f.unsafe_offset(Int(stack)), Int(blocks), Int(p), Int(tn), f, Int(scr), f, Int(dst))
 
 
 def lx_count_kernel(f: FP, y: FP, src: Int32, parts: IP, count: Int32, center: Float32, absdev: Int32, key: UInt32,
@@ -159,7 +159,7 @@ def lx_count_kernel(f: FP, y: FP, src: Int32, parts: IP, count: Int32, center: F
     """One chunk's count over the arena's words at src (y's words for src < 0; the offset added here)."""
     var k = _tid()
     if k < Int(chunks):
-        var v = y if Int(src) < 0 else f + Int(src)
+        var v = y if Int(src) < 0 else f.unsafe_offset(Int(src))
         parts.unsafe_store(k, Int32(lx_count_le_cell(v, Int(count), center, absdev != 0, key, k * LX_DCOUNT_CHUNK,
                                                      (k + 1) * LX_DCOUNT_CHUNK)))
 
@@ -176,25 +176,25 @@ def lx_count_fold_kernel(parts: IP, chunks: Int32):
 def ts_mean_kernel(f: FP, nsub: Int32, p: Int32, sol: Int32, med: Int32):
     var c = _tid()
     if c < Int(p):
-        st(f, Int(med) + c, ts_mean_cell(f + Int(sol), Int(nsub), Int(p), c))
+        st(f, Int(med) + c, ts_mean_cell(f.unsafe_offset(Int(sol)), Int(nsub), Int(p), c))
 
 
 def ts_norm_kernel(f: FP, nsub: Int32, p: Int32, sol: Int32, med: Int32, norms: Int32):
     var k = _tid()
     if k < Int(nsub):
-        st(f, Int(norms) + k, ts_norm_cell(f + Int(sol), f + Int(med), Int(p), k))
+        st(f, Int(norms) + k, ts_norm_cell(f.unsafe_offset(Int(sol)), f.unsafe_offset(Int(med)), Int(p), k))
 
 
 def ts_fold_kernel(f: FP, nsub: Int32, p: Int32, sol: Int32, med: Int32, norms: Int32, folds: Int32):
     var c = _tid()
     if c < 2 * Int(p) + 2:
-        st(f, Int(folds) + c, ts_fold_cell(f + Int(sol), f + Int(med), f + Int(norms), Int(nsub), Int(p), c))
+        st(f, Int(folds) + c, ts_fold_cell(f.unsafe_offset(Int(sol)), f.unsafe_offset(Int(med)), f.unsafe_offset(Int(norms)), Int(nsub), Int(p), c))
 
 
 def ts_update_kernel(f: FP, nsub: Int32, p: Int32, med: Int32, folds: Int32, nxt: Int32):
     """The update into nxt (p words) and the squared change at nxt[p] (one thread, p words)."""
     if _tid() == 0:
-        st(f, Int(nxt) + Int(p), ts_update(f + Int(med), f + Int(folds), Int(nsub), Int(p), f + Int(nxt)))
+        st(f, Int(nxt) + Int(p), ts_update(f.unsafe_offset(Int(med)), f.unsafe_offset(Int(folds)), Int(nsub), Int(p), f.unsafe_offset(Int(nxt))))
 
 
 def lx_copy_kernel(f: FP, src: Int32, dst: Int32, count: Int32):
@@ -212,7 +212,7 @@ def lx_intercepts_kernel(f: FP, sb: Int32, s: Int32, d: Int32, tn: Int32, w: Int
 def lx_transpose_kernel(f: FP, src: Int32, rows: Int32, cols: Int32, dst: Int32):
     var u = _tid()
     if u < Int(rows) * Int(cols):
-        lx_transpose_cell(f + Int(src), Int(rows), Int(cols), f + Int(dst), u)
+        lx_transpose_cell(f.unsafe_offset(Int(src)), Int(rows), Int(cols), f.unsafe_offset(Int(dst)), u)
 
 
 def lx_omp_folds_kernel(f: FP, first: Int32, count: Int32, sb: Int32, d: Int32, nnz: Int32, steps: Int32, w: Int32,
@@ -221,9 +221,9 @@ def lx_omp_folds_kernel(f: FP, first: Int32, count: Int32, sb: Int32, d: Int32, 
     if r < Int(count):
         var dd = Int(d)
         var base = Int(sb) + (Int(first) + r) * lx_split_words(dd, 1)
-        st(f, Int(na) + r, omp_row_path[True](f + base + lx_sb_g(dd, 1), f + base + lx_sb_xty(dd, 1),
-                                              f + Int(w) + r * dd, f + Int(scr) + r * (dd * dd + 3 * dd), 0, dd,
-                                              Int(nnz), Float32(-1), Float32(0), f + Int(path) + r * Int(steps) * dd,
+        st(f, Int(na) + r, omp_row_path[True](f.unsafe_offset(base).unsafe_offset(lx_sb_g(dd, 1)), f.unsafe_offset(base).unsafe_offset(lx_sb_xty(dd, 1)),
+                                              f.unsafe_offset(Int(w)).unsafe_offset(r * dd), f.unsafe_offset(Int(scr)).unsafe_offset(r * (dd * dd + 3 * dd)), 0, dd,
+                                              Int(nnz), Float32(-1), Float32(0), f.unsafe_offset(Int(path)).unsafe_offset(r * Int(steps) * dd),
                                               Int(steps)))
 
 
@@ -233,7 +233,7 @@ def lx_omp_mse_kernel(x: FP, y: FP, f: FP, n: Int32, folds: Int32, steps: Int32,
     if u < Int(folds) * Int(steps):
         var s = u // Int(steps)
         var step = u - s * Int(steps)
-        st(f, Int(mse) + u, lx_omp_mse_cell(x, y, f + Int(roles), Int(n), Int(d), f, Int(sb), s, f,
+        st(f, Int(mse) + u, lx_omp_mse_cell(x, y, f.unsafe_offset(Int(roles)), Int(n), Int(d), f, Int(sb), s, f,
                                             Int(path) + s * Int(steps) * Int(d), step, ld(f, Int(na) + s)))
 
 

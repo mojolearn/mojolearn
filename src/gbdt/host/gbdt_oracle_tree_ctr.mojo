@@ -129,8 +129,8 @@ def _slot_write(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm cindex, imm base, imm mask, imm shift, imm field, imm bins}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            cindex[base + r] = (cindex[base + r] & ~field) | (
-                (bins[r] & mask) << shift
+            cindex[unsafe_offset=base + r] = (cindex[unsafe_offset=base + r] & ~field) | (
+                (bins[unsafe_offset=r] & mask) << shift
             )
 
     host_parallelize(rows, units)
@@ -146,7 +146,7 @@ def _slot_clear(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm cindex, imm base, imm field}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            cindex[base + r] = cindex[base + r] & ~field
+            cindex[unsafe_offset=base + r] = cindex[unsafe_offset=base + r] & ~field
 
     host_parallelize(rows, units)
 
@@ -170,8 +170,8 @@ def _slot_copy(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm src, imm src_base, imm src_mask, imm src_shift, imm dst, imm dst_base, imm dst_mask, imm dst_shift, imm field}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            var bin = (src[src_base + r] >> src_shift) & src_mask
-            dst[dst_base + r] = (dst[dst_base + r] & ~field) | (
+            var bin = (src[unsafe_offset=src_base + r] >> src_shift) & src_mask
+            dst[unsafe_offset=dst_base + r] = (dst[unsafe_offset=dst_base + r] & ~field) | (
                 (bin & dst_mask) << dst_shift
             )
 
@@ -196,7 +196,7 @@ def _split_bits(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm cindex, imm base, imm mask, imm shift, imm bin, imm take_bin, imm dst}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            var value = (cindex[base + r] >> shift) & mask
+            var value = (cindex[unsafe_offset=base + r] >> shift) & mask
             var side = UInt32(0)
             if take_bin:
                 if value == bin:
@@ -204,7 +204,7 @@ def _split_bits(
             else:
                 if value > bin:
                     side = UInt32(1)
-            dst[r] = side
+            dst[unsafe_offset=r] = side
 
     host_parallelize(rows, units)
 
@@ -229,14 +229,14 @@ def _level_words(
     var wp = TreeF32Any(unsafe_from_address=Int(words.unsafe_ptr()))
 
     def one(u: Int) {imm columns, imm n_rows, imm ap, imm n_cfg, imm wp, imm words_per_column}:
-        var col = columns + u * n_rows
+        var col = columns.unsafe_offset(u * n_rows)
         var base = u * words_per_column
-        var want = ap[u % n_cfg]
+        var want = ap[unsafe_offset=u % n_cfg]
         if want <= 0:
-            var lo = col[0]
-            var hi = col[0]
+            var lo = col[unsafe_offset=0]
+            var hi = col[unsafe_offset=0]
             for r in range(1, n_rows):
-                var v = col[r]
+                var v = col[unsafe_offset=r]
                 if v < lo:
                     lo = v
                 if v > hi:
@@ -251,11 +251,11 @@ def _level_words(
             # the columns are the split, and a split launched from a task
             # would run on this thread anyway (the nested rule)
             for r in range(n_rows):
-                sp[r] = col[r]
+                sp[unsafe_offset=r] = col[unsafe_offset=r]
             var span = Span(unsafe_ptr=sp, length=n_rows)
             sort(span)
-            wp.unsafe_store(base, sp[0])
-            wp.unsafe_store(base + 1, sp[n_rows - 1])
+            wp.unsafe_store(base, sp[unsafe_offset=0])
+            wp.unsafe_store(base + 1, sp[unsafe_offset=n_rows - 1])
             var sa = TreeF32Any(unsafe_from_address=Int(sorted.unsafe_ptr()))
             for i in range(want):
                 tree_ctr_median_pair_into(sa, n_rows, want, i, wp, base)
@@ -295,11 +295,11 @@ def _group_tally(
     def rows(unit: Int) {imm chunk, imm n_rows, imm ids, imm binarized_target, imm sp, imm per_task, imm width, imm with_histogram}:
         var base = unit * per_task
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            var at = base + Int(ids[r]) * width
-            sp[at] = sp[at] + 1
+            var at = base + Int(ids[unsafe_offset=r]) * width
+            sp[unsafe_offset=at] = sp[unsafe_offset=at] + 1
             if with_histogram:
-                var cell = at + 1 + Int(binarized_target[r])
-                sp[cell] = sp[cell] + 1
+                var cell = at + 1 + Int(binarized_target[unsafe_offset=r])
+                sp[unsafe_offset=cell] = sp[unsafe_offset=cell] + 1
 
     host_parallelize(rows, units)
 
@@ -320,10 +320,10 @@ def _group_tally(
         for g in range(unit * g_chunk, min((unit + 1) * g_chunk, n_groups)):
             for u in range(units):
                 var at = u * per_task + g * width
-                cp[g] = cp[g] + sp[at]
+                cp[unsafe_offset=g] = cp[unsafe_offset=g] + sp[unsafe_offset=at]
                 if with_histogram:
                     for k in range(classes):
-                        hp[g * classes + k] = hp[g * classes + k] + sp[at + 1 + k]
+                        hp[unsafe_offset=g * classes + k] = hp[unsafe_offset=g * classes + k] + sp[unsafe_offset=at + 1 + k]
 
     host_parallelize(merge, g_units)
     _ = len(scratch)
@@ -684,7 +684,7 @@ struct GbdtTreeCtrHost(Movable):
                         grid.append(Float32(0.5))
                 if len(grid) > self.fold_cap:
                     raise Error("tree CTR fit: a grid exceeds its slot")
-                tree_ctr_bins_into(colp + u * n, n, grid, _u32_ptr(bins))
+                tree_ctr_bins_into(colp.unsafe_offset(u * n), n, grid, _u32_ptr(bins))
                 var column = self.candidate_column(slot)
                 _slot_write(
                     cp, self._base(column), self.f_mask[column],
@@ -910,7 +910,7 @@ struct GbdtTreeCtrHost(Movable):
 
             def ordered(i: Int) {imm jp, imm j_count, imm op, imm bt, imm n, imm num, imm den, imm param, imm fp}:
                 tree_ctr_borders_into(
-                    jp, j_count, op[i], bt, n, num, den, param, fp + i * n
+                    jp, j_count, op[unsafe_offset=i], bt, n, num, den, param, fp.unsafe_offset(i * n)
                 )
 
             host_parallelize_items(ordered, n_re, 32 * n_re * n)
@@ -918,7 +918,7 @@ struct GbdtTreeCtrHost(Movable):
             # driver-loop: over the recomputed permutations
             for i in range(n_re):
                 tree_ctr_bins_into(
-                    fp + i * n, n, self.slot_borders[slot], _u32_ptr(bins)
+                    fp.unsafe_offset(i * n), n, self.slot_borders[slot], _u32_ptr(bins)
                 )
                 _slot_write(
                     _u32_ptr(cindexes[recompute[i]]), p_base, p_mask, p_shift,

@@ -144,23 +144,23 @@ def mod_det[o: MutOrigin, //](a: MutPointer[UInt64, o], dim: Int, q: UInt64) -> 
     var det = UInt64(1)
     for k in range(dim):
         var pivot = k
-        while pivot < dim and a[pivot * dim + k] == 0:
+        while pivot < dim and a[unsafe_offset=pivot * dim + k] == 0:
             pivot += 1
         if pivot == dim:
             return UInt64(0)
         if pivot != k:
             for c in range(k, dim):
-                var swapped = a[k * dim + c]
-                a[k * dim + c] = a[pivot * dim + c]
-                a[pivot * dim + c] = swapped
+                var swapped = a[unsafe_offset=k * dim + c]
+                a[unsafe_offset=k * dim + c] = a[unsafe_offset=pivot * dim + c]
+                a[unsafe_offset=pivot * dim + c] = swapped
             det = (q - det) % q
-        det = mod_mul(det, a[k * dim + k], q)
-        var turn = mod_pow(a[k * dim + k], q - 2, q)
+        det = mod_mul(det, a[unsafe_offset=k * dim + k], q)
+        var turn = mod_pow(a[unsafe_offset=k * dim + k], q - 2, q)
         for r in range(k + 1, dim):
-            var scale = mod_mul(a[r * dim + k], turn, q)
+            var scale = mod_mul(a[unsafe_offset=r * dim + k], turn, q)
             if scale != 0:
                 for c in range(k + 1, dim):
-                    a[r * dim + c] = (a[r * dim + c] + q - mod_mul(scale, a[k * dim + c], q)) % q
+                    a[unsafe_offset=r * dim + c] = (a[unsafe_offset=r * dim + c] + q - mod_mul(scale, a[unsafe_offset=k * dim + c], q)) % q
     return det
 
 
@@ -172,19 +172,19 @@ def mod_rank[o: MutOrigin, //](a: MutPointer[UInt64, o], rows: Int, cols: Int, q
         if rank == rows:
             break
         var pivot = rank
-        while pivot < rows and a[pivot * cols + c] == 0:
+        while pivot < rows and a[unsafe_offset=pivot * cols + c] == 0:
             pivot += 1
         if pivot == rows:
             continue
         for t in range(cols):
-            var swapped = a[rank * cols + t]
-            a[rank * cols + t] = a[pivot * cols + t]
-            a[pivot * cols + t] = swapped
-        var turn = mod_pow(a[rank * cols + c], q - 2, q)
+            var swapped = a[unsafe_offset=rank * cols + t]
+            a[unsafe_offset=rank * cols + t] = a[unsafe_offset=pivot * cols + t]
+            a[unsafe_offset=pivot * cols + t] = swapped
+        var turn = mod_pow(a[unsafe_offset=rank * cols + c], q - 2, q)
         for r in range(rank + 1, rows):
-            var scale = mod_mul(a[r * cols + c], turn, q)
+            var scale = mod_mul(a[unsafe_offset=r * cols + c], turn, q)
             for t in range(c, cols):
-                a[r * cols + t] = (a[r * cols + t] + q - mod_mul(scale, a[rank * cols + t], q)) % q
+                a[unsafe_offset=r * cols + t] = (a[unsafe_offset=r * cols + t] + q - mod_mul(scale, a[unsafe_offset=rank * cols + t], q)) % q
         rank += 1
     return rank
 
@@ -197,8 +197,8 @@ def mod_digit[d: Origin, o: Origin, //](
     primes, of which `digits` holds the ones before. The last digit that is not 0 has the number's sign."""
     var t = residue
     for j in range(which):
-        var low = digits[j] % Int64(q)
-        t = mod_mul((t + q - UInt64(low if low >= 0 else low + Int64(q))) % q, turns[which * count + j], q)
+        var low = digits[unsafe_offset=j] % Int64(q)
+        t = mod_mul((t + q - UInt64(low if low >= 0 else low + Int64(q))) % q, turns[unsafe_offset=which * count + j], q)
     return Int64(t) if t <= q // 2 else Int64(t) - Int64(q)
 
 
@@ -236,9 +236,9 @@ def point_cell[ox: Origin, on: MutOrigin, om: MutOrigin, os: MutOrigin, //](
     a coordinate's bits, `size` the greatest exponent field of `near`."""
     var square = UInt64(0)
     for j in range(given):
-        var v = points[i * given + j]
-        var c = dsub(v, points[j])
-        near[i * dim + j] = c
+        var v = points[unsafe_offset=i * given + j]
+        var c = dsub(v, points[unsafe_offset=j])
+        near[unsafe_offset=i * dim + j] = c
         square = dadd(square, dmul(c, c))
         size = max(size, Int((c >> 52) & UInt64(0x7FF)))
         var m = v & _FRACTION
@@ -265,10 +265,10 @@ def point_cell[ox: Origin, on: MutOrigin, om: MutOrigin, os: MutOrigin, //](
             low = min(low, e)
             high = max(high, e)
             top = max(top, e + width)
-        mant[i * given + j] = -Int64(m) if (v >> 63) != 0 else Int64(m)
-        shift[i * given + j] = Int32(e)
+        mant[unsafe_offset=i * given + j] = -Int64(m) if (v >> 63) != 0 else Int64(m)
+        shift[unsafe_offset=i * given + j] = Int32(e)
     if dim > given:
-        near[i * dim + given] = square
+        near[unsafe_offset=i * dim + given] = square
 
 
 @always_inline
@@ -277,7 +277,7 @@ def residue_cell[om: Origin, os: Origin, op: Origin, //](
     q: UInt64,
 ) -> UInt64:
     """A given coordinate modulo prime `which` (`width` powers of two each)."""
-    return mod_word(mant[at], powers[which * width + Int(shift[at])], q)
+    return mod_word(mant[unsafe_offset=at], powers[unsafe_offset=which * width + Int(shift[unsafe_offset=at])], q)
 
 
 @always_inline
@@ -289,8 +289,8 @@ def gap_cell[om: Origin, os: Origin, op: Origin, oa: MutOrigin, //](
     n): its direction."""
     if point == n:
         for c in range(dim):
-            a[at + c] = UInt64(0)
-        a[at + dim - 1] = UInt64(1) if pole > 0 else q - 1
+            a[unsafe_offset=at + c] = UInt64(0)
+        a[unsafe_offset=at + dim - 1] = UInt64(1) if pole > 0 else q - 1
         return
     var square = UInt64(0)
     for c in range(given):
@@ -299,15 +299,15 @@ def gap_cell[om: Origin, os: Origin, op: Origin, oa: MutOrigin, //](
         if dim > given:
             square = (square + mod_mul(w, w, q) + q - mod_mul(b, b, q)) % q
         if c < dim:
-            a[at + c] = (w + q - b) % q
+            a[unsafe_offset=at + c] = (w + q - b) % q
     if dim > given:
-        a[at + dim - 1] = square
+        a[unsafe_offset=at + dim - 1] = square
 
 
 @always_inline
 def foot_slot[ov: Origin, //](vert: Pointer[Int32, ov], f: Int, dim: Int, n: Int) -> Int:
     """The place of a facet's first finite corner: 0 or 1."""
-    return 1 if Int(vert[f * dim]) == n else 0
+    return 1 if Int(vert[unsafe_offset=f * dim]) == n else 0
 
 
 @always_inline
@@ -320,11 +320,11 @@ def facet_det_cell[ov: Origin, om: Origin, os: Origin, op: Origin, oa: MutOrigin
     all less the foot (the test of x against the facet, and dim! times the size of the simplex of the facet and x).
     `a`: dim x dim words."""
     var slot = foot_slot(vert, f, dim, n)
-    var foot = Int(vert[f * dim + slot])
+    var foot = Int(vert[unsafe_offset=f * dim + slot])
     var r = 0
     for t in range(dim + 1):
         if t != slot:
-            gap_cell(x if t == dim else Int(vert[f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width,
+            gap_cell(x if t == dim else Int(vert[unsafe_offset=f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width,
                      which, q, a, r * dim)
             r += 1
     return mod_det(a, dim, q)
@@ -339,13 +339,13 @@ def on_plane_cell[ov: Origin, om: Origin, os: Origin, op: Origin, oq: Origin, oa
     """Whether point x is on facet f's plane: its determinant is 0 modulo every prime. One prime answers nearly every point
     that is not. `a`: dim x dim words."""
     var slot = foot_slot(vert, f, dim, n)
-    var foot = Int(vert[f * dim + slot])
+    var foot = Int(vert[unsafe_offset=f * dim + slot])
     for which in range(count):
-        var q = primes[which]
+        var q = primes[unsafe_offset=which]
         var r = 0
         for t in range(dim + 1):
             if t != slot:
-                gap_cell(x if t == dim else Int(vert[f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width,
+                gap_cell(x if t == dim else Int(vert[unsafe_offset=f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width,
                          which, q, a, r * dim)
                 r += 1
         if mod_det(a, dim, q) != 0:
@@ -367,25 +367,25 @@ def tie_cell[
     upright one it cuts where every such plane through the ridge does. x is outside when it is on the other side of it from
     the point at infinity. `digits`: count words; `a`: dim x dim."""
     var slot = foot_slot(vert, f, dim, n)
-    var foot = Int(vert[f * dim + slot])
+    var foot = Int(vert[unsafe_offset=f * dim + slot])
     for k in range(given + 1):  # a corner of the facet, or another point on its plane, gives 0 for the infinite point
         var up = 0
         var side = 0
         for turn in range(2):  # the infinite point, then x
             var sign = 0
             for which in range(count):
-                var q = primes[which]
+                var q = primes[unsafe_offset=which]
                 var r = 0
                 for t in range(dim):
-                    var w = Int(vert[f * dim + t])
+                    var w = Int(vert[unsafe_offset=f * dim + t])
                     if t != slot and w != n:
                         gap_cell(w, foot, dim, n, given, pole, mant, shift, powers, width, which, q, a, r * dim)
                         r += 1
-                gap_cell(Int(first[k]), foot, dim, n, given, pole, mant, shift, powers, width, which, q, a, r * dim)
+                gap_cell(Int(first[unsafe_offset=k]), foot, dim, n, given, pole, mant, shift, powers, width, which, q, a, r * dim)
                 gap_cell(n if turn == 0 else x, foot, dim, n, given, pole, mant, shift, powers, width, which, q, a,
                          (r + 1) * dim)
                 var digit = mod_digit(mod_det(a, dim, q), digits, turns, which, count, q)
-                digits[which] = digit
+                digits[unsafe_offset=which] = digit
                 if digit != 0:
                     sign = 1 if digit > 0 else -1
             if turn == 0:
@@ -408,40 +408,40 @@ def normal_cell[ov: Origin, om: Origin, os: Origin, op: Origin, oa: MutOrigin, o
     """A multiple of facet f's normal modulo prime `which` in row[0 .. dim) (`vert`: `dim` points a facet; `a`: (dim - 1) x
     dim words, `row`: 2 dim); False when the facet has none modulo this prime."""
     var slot = foot_slot(vert, f, dim, n)
-    var foot = Int(vert[f * dim + slot])
+    var foot = Int(vert[unsafe_offset=f * dim + slot])
     var rows = 0
     for t in range(dim):
         if t != slot:
-            gap_cell(Int(vert[f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width, which, q, a, rows * dim)
+            gap_cell(Int(vert[unsafe_offset=f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width, which, q, a, rows * dim)
             rows += 1
     # to the reduced form: a row per direction, its pivot column in row[dim + r]; one column (`open`) without a pivot
     var open = -1
     var done = 0
     for c in range(dim):
         var pivot = done
-        while pivot < rows and a[pivot * dim + c] == 0:
+        while pivot < rows and a[unsafe_offset=pivot * dim + c] == 0:
             pivot += 1
         if pivot == rows:
             if open >= 0:
                 return False
             open = c
             continue
-        var turn = mod_pow(a[pivot * dim + c], q - 2, q)
+        var turn = mod_pow(a[unsafe_offset=pivot * dim + c], q - 2, q)
         for t in range(dim):
-            var moved = a[done * dim + t]
-            a[done * dim + t] = mod_mul(a[pivot * dim + t], turn, q)
+            var moved = a[unsafe_offset=done * dim + t]
+            a[unsafe_offset=done * dim + t] = mod_mul(a[unsafe_offset=pivot * dim + t], turn, q)
             if pivot != done:
-                a[pivot * dim + t] = moved
+                a[unsafe_offset=pivot * dim + t] = moved
         for r in range(rows):
-            var scale = a[r * dim + c]
+            var scale = a[unsafe_offset=r * dim + c]
             if r != done and scale != 0:
                 for t in range(dim):
-                    a[r * dim + t] = (a[r * dim + t] + q - mod_mul(scale, a[done * dim + t], q)) % q
-        row[dim + done] = UInt64(c)
+                    a[unsafe_offset=r * dim + t] = (a[unsafe_offset=r * dim + t] + q - mod_mul(scale, a[unsafe_offset=done * dim + t], q)) % q
+        row[unsafe_offset=dim + done] = UInt64(c)
         done += 1
-    row[open] = UInt64(1)
+    row[unsafe_offset=open] = UInt64(1)
     for r in range(rows):
-        row[Int(row[dim + r])] = (q - a[r * dim + open]) % q
+        row[unsafe_offset=Int(row[unsafe_offset=dim + r])] = (q - a[unsafe_offset=r * dim + open]) % q
     return True
 
 
@@ -452,21 +452,21 @@ def rank_cell[ow: MutOrigin, oh: MutOrigin, //](
     """The number of directions with `row` added to the `rank` ones in `held` (need x dim words, each 1 at its own column,
     then those columns)."""
     for r in range(rank):
-        var scale = row[Int(held[need * dim + r])]
+        var scale = row[unsafe_offset=Int(held[unsafe_offset=need * dim + r])]
         if scale != 0:
             for t in range(dim):
-                row[t] = (row[t] + q - mod_mul(scale, held[r * dim + t], q)) % q
+                row[unsafe_offset=t] = (row[unsafe_offset=t] + q - mod_mul(scale, held[unsafe_offset=r * dim + t], q)) % q
     var at = 0
-    while at < dim and row[at] == 0:
+    while at < dim and row[unsafe_offset=at] == 0:
         at += 1
     if at == dim:
         return rank
     if rank + 1 == need:
         return need
-    var turn = mod_pow(row[at], q - 2, q)
+    var turn = mod_pow(row[unsafe_offset=at], q - 2, q)
     for t in range(dim):
-        held[rank * dim + t] = mod_mul(row[t], turn, q)
-    held[need * dim + rank] = UInt64(at)
+        held[unsafe_offset=rank * dim + t] = mod_mul(row[unsafe_offset=t], turn, q)
+    held[unsafe_offset=need * dim + rank] = UInt64(at)
     return rank + 1
 
 
@@ -483,14 +483,14 @@ def dual_cell[oh: Origin, od: MutOrigin, //](
     the same words on every column. False when the interior point is not strictly inside the halfspace (dist is not
     below 0) or the dual point is not finite."""
     var row = i * (d + 1)
-    var dist = half[row + d]
+    var dist = half[unsafe_offset=row + d]
     for c in range(d):
-        dist = dadd(dist, dmul(half[row + c], half[n * (d + 1) + c]))
+        dist = dadd(dist, dmul(half[unsafe_offset=row + c], half[unsafe_offset=n * (d + 1) + c]))
     var good = dlt(dist, D64_ZERO)
     var under = dneg(dist)
     for c in range(d):
-        var w = dcanon0(ddiv(half[row + c], under))
-        dst[i * d + c] = w
+        var w = dcanon0(ddiv(half[unsafe_offset=row + c], under))
+        dst[unsafe_offset=i * d + c] = w
         if ((w >> 52) & UInt64(0x7FF)) == UInt64(0x7FF):
             good = False
     return good
@@ -509,21 +509,21 @@ def sign_cell[
     replaced). Residues modulo the `count` primes of a determinant, then the symmetric mixed-radix digits, whose last one
     that is not 0 has the sign (`mod_digit`'s form; the primes' inverses are taken here by `mod_pow`, a table of them is
     not at hand in a step of x_neighbors/hull_tables.mojo). `a`: d x d words; `digits`: count words."""
-    var foot = swap_to if swap_at == 0 else Int(ids[0])
+    var foot = swap_to if swap_at == 0 else Int(ids[unsafe_offset=0])
     var sign = 0
     for which in range(count):
-        var q = primes[which]
+        var q = primes[unsafe_offset=which]
         for r in range(d):
-            var w = swap_to if swap_at == r + 1 else Int(ids[r + 1])
+            var w = swap_to if swap_at == r + 1 else Int(ids[unsafe_offset=r + 1])
             gap_cell(w, foot, d, n, d, 1, mant, shift, powers, width, which, q, a, r * d)
         var t = mod_det(a, d, q)
         for j in range(which):
             # the digits before it are kept as residues modulo their own primes, symmetric ones as q_j - |digit|
-            var before = digits[j]
-            var pj = primes[j]
+            var before = digits[unsafe_offset=j]
+            var pj = primes[unsafe_offset=j]
             var low = before % q if before <= pj // 2 else (q - (pj - before) % q) % q
             t = mod_mul((t + q - low) % q, mod_pow(pj % q, q - 2, q), q)
-        digits[which] = t
+        digits[unsafe_offset=which] = t
         if t != 0:
             sign = 1 if t <= q // 2 else -1
     return sign
@@ -600,9 +600,9 @@ struct HullPoints(Movable):
             var size = 0
             for i in range(k * _PART, min(n, (k + 1) * _PART)):  # the part's points
                 point_cell(px, i, given, dim, pn, pm, ps, low, high, top, size)
-            pl[k] = low
-            ph[k] = high
-            pt[k] = top
+            pl[unsafe_offset=k] = low
+            ph[unsafe_offset=k] = high
+            pt[unsafe_offset=k] = top
 
         host_items(split, parts, 16 * n * given)
         var low = lows[0]
@@ -615,8 +615,8 @@ struct HullPoints(Movable):
 
         def lower(k: Int) {imm pm, imm ps, imm n, imm given, imm low}:
             for t in range(k * _PART * given, min(n, (k + 1) * _PART) * given):  # the part's coordinates
-                if pm[t] != 0:
-                    ps[t] -= Int32(low)
+                if pm[unsafe_offset=t] != 0:
+                    ps[unsafe_offset=t] -= Int32(low)
 
         host_items(lower, parts, n * given)
         self.tables(low, high, top)
@@ -646,14 +646,14 @@ struct HullPoints(Movable):
         var turns = self.turns.unsafe_ptr()
 
         def one(i: Int) {imm primes, imm powers, imm turns, imm width, imm count}:
-            var q = primes[i]
+            var q = primes[unsafe_offset=i]
             var w = UInt64(1)
             for s in range(width):  # prime i's powers of two
-                powers[i * width + s] = w
+                powers[unsafe_offset=i * width + s] = w
                 w = (w + w) % q
             if i < count:
                 for j in range(i):  # the inverses of the primes before it
-                    turns[i * count + j] = mod_pow(primes[j], q - 2, q)
+                    turns[unsafe_offset=i * count + j] = mod_pow(primes[unsafe_offset=j], q - 2, q)
 
         host_items(one, all, all * width + 64 * count * count)
 

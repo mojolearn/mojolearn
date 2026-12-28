@@ -239,7 +239,7 @@ struct ProgramReplica[E: Exec & Movable & Deinitable](Movable):
     def update(mut self, cfg: OptimizerConfig, step: Int, lr: Float32) raises:
         for j in range(len(self.params)):  # driver-loop: disjoint optimizer ranges
             if self.trainable[j] and self.width[j] > 0:
-                step_lr(self.executor.session.ex, cfg, self.states[j], self.params[j] + self.first[j],
+                step_lr(self.executor.session.ex, cfg, self.states[j], self.params[j].unsafe_offset(self.first[j]),
                         self.totals[j], self.width[j], step, lr)
         self.executor.session.ex.sync()
 
@@ -333,22 +333,22 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
             if not self.trainable[j]:
                 continue
             for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners
-                var n = wp[rank].width[j]
+                var n = wp[unsafe_offset=rank].width[j]
                 if n == 0:
                     continue
                 var bytes = List[Float32](length=n, fill=Float32(0))
                 var ptr = FP(unsafe_from_address=Int(bytes.unsafe_ptr()))
-                wp[source].executor.session.ex.download(ptr, wp[source].gradients[j] + wp[rank].first[j], n)
-                wp[rank].executor.session.ex.upload(wp[rank].incoming[j], ptr, n)
+                wp[unsafe_offset=source].executor.session.ex.download(ptr, wp[unsafe_offset=source].gradients[j].unsafe_offset(wp[unsafe_offset=rank].first[j]), n)
+                wp[unsafe_offset=rank].executor.session.ex.upload(wp[unsafe_offset=rank].incoming[j], ptr, n)
                 # FP erases the List origin. Keep its owner alive until both
                 # transfers finish; Mojo otherwise destroys it at unsafe_ptr.
                 _ = bytes^
                 var a = Args()
-                a.p0 = wp[rank].incoming[j]
+                a.p0 = wp[unsafe_offset=rank].incoming[j]
                 a.f0 = weight
-                wp[rank].executor.session.ex.launch[OP_SCALE](a, n)
-                a.p1 = wp[rank].totals[j]
-                wp[rank].executor.session.ex.launch[OP_AG_ACCUMULATE](a, n)
+                wp[unsafe_offset=rank].executor.session.ex.launch[OP_SCALE](a, n)
+                a.p1 = wp[unsafe_offset=rank].totals[j]
+                wp[unsafe_offset=rank].executor.session.ex.launch[OP_AG_ACCUMULATE](a, n)
 
     def broadcast(mut self) raises:
         var wp = rebind[MutPointer[ProgramReplica[Self.E], MutUntrackedOrigin]](self.workers.unsafe_ptr())
@@ -356,16 +356,16 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
             if not self.trainable[j]:
                 continue
             for owner in range(len(self.workers)):  # driver-loop: authoritative parameter ranges
-                var n = wp[owner].width[j]
+                var n = wp[unsafe_offset=owner].width[j]
                 if n == 0:
                     continue
-                var lo = wp[owner].first[j]
+                var lo = wp[unsafe_offset=owner].first[j]
                 var bytes = List[Float32](length=n, fill=Float32(0))
                 var ptr = FP(unsafe_from_address=Int(bytes.unsafe_ptr()))
-                wp[owner].executor.session.ex.download(ptr, wp[owner].params[j] + lo, n)
+                wp[unsafe_offset=owner].executor.session.ex.download(ptr, wp[unsafe_offset=owner].params[j].unsafe_offset(lo), n)
                 for rank in range(len(self.workers)):  # driver-loop: parameter replicas
                     if rank != owner:
-                        wp[rank].executor.session.ex.upload(wp[rank].params[j] + lo, ptr, n)
+                        wp[unsafe_offset=rank].executor.session.ex.upload(wp[unsafe_offset=rank].params[j].unsafe_offset(lo), ptr, n)
                 _ = bytes^
         for rank in range(len(self.workers)):  # driver-loop: transfer completion
             self.workers[rank].executor.session.ex.sync()
@@ -423,7 +423,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
             var since = 0  # optimizer steps since the last periodic checkpoint
             for e in range(epochs):  # driver-loop: epochs
                 for rank in range(len(self.workers)):  # driver-loop: native row permutations
-                    epoch_order(wp[rank].executor.session.ex, shuffle, self.seed, self.epoch, n, wp[rank].indices)
+                    epoch_order(wp[unsafe_offset=rank].executor.session.ex, shuffle, self.seed, self.epoch, n, wp[unsafe_offset=rank].indices)
                 # the epoch's loss: sum of numerators / sum of denominators (autograd/loss_fold.mojo); with the
                 # built-in losses the numerator of a shard is rows x its mean and the denominator its rows
                 var epoch_fold = LossFold(not num_den, 0, Float32(0))
@@ -443,7 +443,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                     var todo = len(self.cross.owned) if joined else shards
                     if not joined:
                         for rank in range(len(self.workers)):  # driver-loop: reset disjoint accumulators
-                            wp[rank].clear_totals()
+                            wp[unsafe_offset=rank].clear_totals()
                     var base = 0
                     while base < todo:  # driver-loop: fixed logical shard waves
                         var active = min(len(self.workers), todo - base)
@@ -455,15 +455,15 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                                              imm shards, imm loss_kind, imm delta, imm step, imm logical,
                                              imm joined, imm owned_p}:
                             try:
-                                var shard = owned_p[base + rank] if joined else base + rank
+                                var shard = owned_p[unsafe_offset=base + rank] if joined else base + rank
                                 var lo = count * shard // shards
                                 var hi = count * (shard + 1) // shards
                                 # Stream coordinates are logical, not physical.
-                                wp[rank].gradient(start + lo, hi - lo, loss_kind, delta, step * logical + shard)
+                                wp[unsafe_offset=rank].gradient(start + lo, hi - lo, loss_kind, delta, step * logical + shard)
                                 # One native executor per rank; join queued work before folding.
-                                wp[rank].executor.session.ex.sync()
+                                wp[unsafe_offset=rank].executor.session.ex.sync()
                             except err:
-                                fp[rank] = String(err)
+                                fp[unsafe_offset=rank] = String(err)
                         if active == 1:
                             task(0)
                         else:
@@ -473,21 +473,21 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                                 raise Error("distributed logical shard " + String(base + rank) + ": " + failed[rank])
                         for rank in range(active):  # driver-loop: immutable logical left fold
                             # rows / count for the built-in losses (den_i = the shard's rows), as before
-                            var den_i = wp[rank].den
+                            var den_i = wp[unsafe_offset=rank].den
                             if joined:
                                 # lane dist-train: the shard's weighted gradient into its slot of the round's reply;
                                 # lane driver-gaps: its loss word and denominator beside it (the loss folds run after
                                 # the round, over every shard of the group)
-                                self._send_shard(rank, base + rank, owned_p[base + rank], fold.weight[Self.E](den_i))
-                                self.cross.losses[base + rank] = Float64(wp[rank].loss)
+                                self._send_shard(rank, base + rank, owned_p[unsafe_offset=base + rank], fold.weight[Self.E](den_i))
+                                self.cross.losses[base + rank] = Float64(wp[unsafe_offset=rank].loss)
                                 self.cross.dens[base + rank] = Float64(den_i)
                             else:
                                 self.fold(rank, fold.weight[Self.E](den_i))
                                 if num_den:
-                                    fold.add_sum(wp[rank].loss, den_i)
-                                    epoch_fold.add_sum(wp[rank].loss, den_i)
+                                    fold.add_sum(wp[unsafe_offset=rank].loss, den_i)
+                                    epoch_fold.add_sum(wp[unsafe_offset=rank].loss, den_i)
                                 else:
-                                    epoch_fold.add_mean(wp[rank].loss, den_i)
+                                    epoch_fold.add_mean(wp[unsafe_offset=rank].loss, den_i)
                         _ = len(failed)
                         base += active
                     if joined:
@@ -506,16 +506,16 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                         var joined_scale = fold.final_scale[Self.E]()
                         if joined_scale != Float32(1):
                             for rank in range(len(self.workers)):  # driver-loop: owned gradient ranges, 1 / D
-                                wp[rank].scale_totals(joined_scale)
+                                wp[unsafe_offset=rank].scale_totals(joined_scale)
                     else:
                         var tail_scale = fold.final_scale[Self.E]()
                         if tail_scale != Float32(1):
                             for rank in range(len(self.workers)):  # driver-loop: owned gradient ranges, 1 / D
-                                wp[rank].scale_totals(tail_scale)
+                                wp[unsafe_offset=rank].scale_totals(tail_scale)
                     var lr = epoch_lr(self.cfg.lr, self.optimizer_ints[2], self.optimizer_ints[3],
                                       self.optimizer_floats[6], self.epoch)
                     for rank in range(len(self.workers)):  # driver-loop: sharded optimizer updates
-                        wp[rank].update(self.cfg, self.step + 1, lr)
+                        wp[unsafe_offset=rank].update(self.cfg, self.step + 1, lr)
                     self.broadcast()
                     self.step += 1
                     if joined:
@@ -529,7 +529,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                         self.carry_num = epoch_fold.num
                         self.carry_den = epoch_fold.den
                         self._save_period(checkpoint_path)
-                curve[e] = epoch_fold.mean()
+                curve[unsafe_offset=e] = epoch_fold.mean()
                 self.epoch += 1
                 self.batch = 0
                 self.carry_num = Float32(0)
@@ -538,7 +538,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                     since = 0
                     self._save_period(checkpoint_path)  # the period ended on the epoch's last minibatch
             for rank in range(len(self.workers)):  # driver-loop: free call-scoped data
-                wp[rank].release_dataset()
+                wp[unsafe_offset=rank].release_dataset()
         except err:
             # A failed update may have touched one owner. No later use or save
             # may expose a mixed step: restore the last complete checkpoint.
@@ -606,7 +606,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         var slots = optimizer_slots(self.cfg)
         for j in range(len(p.params)):  # driver-loop: physical owners to canonical bytes
             var off = ck.offsets[j]
-            self.workers[0].executor.session.ex.download(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())) + off,
+            self.workers[0].executor.session.ex.download(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off),
                                                          self.workers[0].params[j], p.param_shapes[j].count())
             var scalar_owner = -1
             for rank in range(len(self.workers)):  # driver-loop: each owned slice once
@@ -617,10 +617,10 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                 var at = off + self.workers[rank].first[j]
                 if slots[0]:
                     self.workers[rank].executor.session.ex.download(
-                        FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + at, self.workers[rank].states[j].s1, n)
+                        FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(at), self.workers[rank].states[j].s1, n)
                 if slots[1]:
                     self.workers[rank].executor.session.ex.download(
-                        FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + at, self.workers[rank].states[j].s2, n)
+                        FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(at), self.workers[rank].states[j].s2, n)
             if scalar_owner >= 0:
                 ck.ext_floats.append(self.workers[scalar_owner].states[j].pw1)
                 ck.ext_floats.append(self.workers[scalar_owner].states[j].pw2)
@@ -638,23 +638,23 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         (first shard as it is) is the in-process one word for word."""
         var wp = rebind[MutPointer[ProgramReplica[Self.E], MutUntrackedOrigin]](self.workers.unsafe_ptr())
         var n = self.cross.n
-        var dst = FP(unsafe_from_address=Int(self.cross.send.unsafe_ptr())) + slot * n
+        var dst = FP(unsafe_from_address=Int(self.cross.send.unsafe_ptr())).unsafe_offset(slot * n)
         var zero = self.cross.zeros[rank]
         for j in range(len(self.program.params)):  # driver-loop: parameters
             if not self.trainable[j]:
                 continue
             var count = self.program.param_shapes[j].count()
-            var g = wp[rank].gradients[j]
+            var g = wp[unsafe_offset=rank].gradients[j]
             var a = Args()
             a.p0 = g
             a.f0 = weight
-            wp[rank].executor.session.ex.launch[OP_SCALE](a, count)
+            wp[unsafe_offset=rank].executor.session.ex.launch[OP_SCALE](a, count)
             if shard == 0:
                 var z = Args()
                 z.p0 = zero
                 z.p1 = g
-                wp[rank].executor.session.ex.launch[OP_AG_ACCUMULATE](z, count)
-            wp[rank].executor.session.ex.download(dst + self.cross.offsets[j], g, count)
+                wp[unsafe_offset=rank].executor.session.ex.launch[OP_AG_ACCUMULATE](z, count)
+            wp[unsafe_offset=rank].executor.session.ex.download(dst.unsafe_offset(self.cross.offsets[j]), g, count)
         _ = len(self.cross.send)
 
     def _receive_total(mut self) raises:
@@ -683,7 +683,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                 if not self.trainable[j] or n == 0:
                     continue
                 self.workers[rank].executor.session.ex.upload(self.workers[rank].totals[j],
-                                                              tp + self.cross.offsets[j] + self.workers[rank].first[j], n)
+                                                              tp.unsafe_offset(self.cross.offsets[j]).unsafe_offset(self.workers[rank].first[j]), n)
             self.workers[rank].executor.session.ex.sync()
 
     def join(mut self, host: String, port: Int, shards: List[Int], name: String, vendor: String,

@@ -134,12 +134,12 @@ comptime _R_BIO = 2
 
 @always_inline
 def _rows(q: F5IntPtr, slot: Int) -> Int:
-    return q[2 * slot]
+    return q[unsafe_offset=2 * slot]
 
 
 @always_inline
 def _cols(q: F5IntPtr, slot: Int) -> Int:
-    return q[2 * slot + 1]
+    return q[unsafe_offset=2 * slot + 1]
 
 
 def _ranked(q: F5IntPtr, r: Int) raises -> List[Int]:
@@ -182,7 +182,7 @@ def _status_text(code: Int) -> String:
 
 def _column(a: F5IntPtr, q: F5IntPtr, slot: Int, rows: Int, name: String) raises:
     """The door's `_rows` / `_irows` length rule (the C form makes every column a vector)."""
-    if a[slot] != 0 and _rows(q, slot) != rows:
+    if a[unsafe_offset=slot] != 0 and _rows(q, slot) != rows:
         raise Error("ValueError: simulate: " + name + " must have one value per record (" + String(rows) + ")")
 
 
@@ -205,13 +205,13 @@ def _per_subject(a: F5IntPtr, q: F5IntPtr, slot: Int, r: Int, s: Int, width: Int
     """The door's `_per_subject` over the any-rank array `slot` (its shape r): None (every word `fill`) or the
     caller's (width,) / (subjects, width) / (subjects,) row by its RANK."""
     var dst_address = Int(dst.unsafe_ptr())
-    if a[slot] == 0:
+    if a[unsafe_offset=slot] == 0:
         pk_rows_fill(dst_address, s, width, dst_stride, dst_off, fill)
         _ = len(dst)
         return
     var shared = False
     _rows_rule(_ranked(q, r), s, width, name, shared)
-    pk_rows_copy(dst_address, a[slot], s, width, dst_stride, dst_off, shared)
+    pk_rows_copy(dst_address, a[unsafe_offset=slot], s, width, dst_stride, dst_off, shared)
     _ = len(dst)
 
 
@@ -247,8 +247,8 @@ def _term_kinds(a: F5IntPtr, q: F5IntPtr, mut str_given: Int) raises -> List[Str
     44, audit-p3-f2b SN5). A plain TEXT (count 0, not empty) is a str given for the list: `str_given` gets its
     length (Python's len() of it), which the model checks see as that many terms, and the term loop refuses it as
     the door refuses a term that is not a tuple. Absent or an empty list: no terms (Python's default ())."""
-    var text = f5_lent_text(a[_A_TEXT3], q[_I_TEXT3])
-    var count = q[_I_TERMS]
+    var text = f5_lent_text(a[unsafe_offset=_A_TEXT3], q[unsafe_offset=_I_TEXT3])
+    var count = q[unsafe_offset=_I_TERMS]
     var kinds = List[String]()
     str_given = 0
     if count == 0:
@@ -276,10 +276,10 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     17 term_shapes, 18 term_indices, 19 term_values. Answers the RESULT's fields (amounts, subject_starts, nfev,
     njev, nlu, nsteps)."""
     var rows = _rows(q, 0)
-    var model = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
-    var route_name = f5_lent_text(a[_A_TEXT1], q[_I_TEXT1])
-    var has_method = a[_A_TEXT2] != 0
-    var method_text = f5_lent_text(a[_A_TEXT2], q[_I_TEXT2])
+    var model = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
+    var route_name = f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1])
+    var has_method = a[unsafe_offset=_A_TEXT2] != 0
+    var method_text = f5_lent_text(a[unsafe_offset=_A_TEXT2], q[unsafe_offset=_I_TEXT2])
     var str_given = 0
     var kinds = _term_kinds(a, q, str_given)
     var nterms = len(kinds) if str_given == 0 else str_given
@@ -295,7 +295,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             raise Error("ValueError: simulate: route must be 'iv' or 'oral'")
         if has_method and method_text != "analytic":
             raise Error("ValueError: simulate: the three-compartment model is solved in closed form (method='analytic')")
-        if a[10] != 0 or nterms != 0:
+        if a[unsafe_offset=10] != 0 or nterms != 0:
             raise Error("ValueError: simulate: rate_matrix and terms belong to model='linear'")
         method = PK_METHOD_ANALYTIC3
         n = 4 if route == PK_ROUTE_ORAL else 3
@@ -303,10 +303,10 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         if route_name != "iv":
             raise Error("ValueError: simulate: route applies to model='three_compartment'; dose into any "
                         + "compartment of a linear model with cmt")
-        if a[9] != 0:
+        if a[unsafe_offset=9] != 0:
             raise Error("ValueError: simulate: params belongs to model='three_compartment'; a linear model takes "
                         + "rate_matrix and terms")
-        if a[10] == 0:
+        if a[unsafe_offset=10] == 0:
             raise Error("ValueError: simulate: model='linear' requires rate_matrix")
         if not has_method:
             method = PK_METHOD_EXPM if nterms == 0 else PK_METHOD_RK45
@@ -330,14 +330,14 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             if has_method and method_text != "analytic":
                 raise Error("ValueError: simulate: the three-compartment model is solved in closed form "
                             + "(method='analytic')")
-            if a[10] != 0 or nterms != 0:
+            if a[unsafe_offset=10] != 0 or nterms != 0:
                 raise Error("ValueError: simulate: rate_matrix and terms belong to model='linear'")
             route = PK_ROUTE_ORAL
             method = PK_METHOD_ANALYTIC3
             n = 4
             ka_first = True
         elif catalogue != PK_CAT_NONE:
-            if a[10] != 0 or nterms != 0:
+            if a[unsafe_offset=10] != 0 or nterms != 0:
                 raise Error("ValueError: simulate: rate_matrix and terms belong to model='linear'; model='" + model
                             + "' takes params")
             if route_name != "iv":
@@ -359,18 +359,18 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     _column(a, q, 8, rows, "addl")
     var rf = List[Float32](length=max(rows * PK_REC_F, 1), fill=Float32(0))
     var ri = List[Int32](length=max(rows * PK_REC_I, 1), fill=Int32(0))
-    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[0], a[1], a[5], a[6], a[3], a[4], a[7], a[8], rows)
+    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8], rows)
     _ = len(rf)
     _ = len(ri)
     # the subjects (NONMEM: a new one wherever ID changes)
     var offsets = List[Int32]()
     offsets.append(Int32(0))
     var id_values = List[Int64]()
-    if a[2] != 0:
+    if a[unsafe_offset=2] != 0:
         if _rows(q, 2) != rows:
             raise Error("ValueError: simulate: id must have one value per record (" + String(rows) + ")")
-        id_values.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[2])[0])
-        pk_subject_changes(a[2], rows, offsets, id_values)
+        id_values.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0])
+        pk_subject_changes(a[unsafe_offset=2], rows, offsets, id_values)
     else:
         id_values.append(Int64(1))
     offsets.append(Int32(rows))
@@ -380,7 +380,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     var prm = List[Float32]()
     var spec = List[Int32](length=1 + PK_TERM_WORDS * PK_TERMS_MAX, fill=Int32(0))
     if method == PK_METHOD_ANALYTIC3 and not ka_first:
-        if a[9] == 0:
+        if a[unsafe_offset=9] == 0:
             raise Error("ValueError: simulate: model='three_compartment' requires params (CL, V1, Q2, V2, Q3, V3, KA)")
         nparams = PK3_PARAMS
         prm = List[Float32](length=s * nparams, fill=Float32(0))
@@ -392,7 +392,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
                 width = PK3_PARAMS - 1
         _per_subject(a, q, 9, _R_PARAMS, s, width, "params", Float32(0), prm, nparams, 0)
     elif method == PK_METHOD_ANALYTIC3:
-        if a[9] == 0:
+        if a[unsafe_offset=9] == 0:
             raise Error("ValueError: simulate: model='three_compartment_oral' requires params (KA, CL, V1, Q2, V2, "
                         + "Q3, V3)")
         nparams = PK3_PARAMS
@@ -403,7 +403,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         _ = len(given)
         _ = len(prm)
     elif catalogue != PK_CAT_NONE:
-        if a[9] == 0:
+        if a[unsafe_offset=9] == 0:
             raise Error("ValueError: simulate: model='" + model + "' requires params (the estimator's theta order)")
         var w = pk_catalogue_params(catalogue)
         var given = List[Float32](length=s * w, fill=Float32(0))
@@ -435,19 +435,19 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         spec[0] = Int32(nterms)
         # the terms' stated shapes (term_shapes (k, 4) int64: index count, values' rank, extent 0, extent 1)
         if nterms > 0:
-            if a[_A_TERM_SHAPES] == 0 or _rows(q, _A_TERM_SHAPES) != nterms or _cols(q, _A_TERM_SHAPES) != 4:
+            if a[unsafe_offset=_A_TERM_SHAPES] == 0 or _rows(q, _A_TERM_SHAPES) != nterms or _cols(q, _A_TERM_SHAPES) != 4:
                 raise Error("ValueError: mojolearn core C API: simulate: term_shapes must be a (" + String(nterms)
                             + ", 4) array, one row per term: index count, the values' rank and two extents")
-        var ts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[_A_TERM_SHAPES])
-        var ti = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[_A_TERM_INDICES])
-        var index_count = _rows(q, _A_TERM_INDICES) if a[_A_TERM_INDICES] != 0 else 0
-        var value_count = _rows(q, _A_TERM_VALUES) if a[_A_TERM_VALUES] != 0 else 0
+        var ts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_TERM_SHAPES])
+        var ti = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_TERM_INDICES])
+        var index_count = _rows(q, _A_TERM_INDICES) if a[unsafe_offset=_A_TERM_INDICES] != 0 else 0
+        var value_count = _rows(q, _A_TERM_VALUES) if a[unsafe_offset=_A_TERM_VALUES] != 0 else 0
         var poff = 0
         var iat = 0
         for t in range(nterms):  # small-loop(terms: the model's term list)
             var code = _term_code(kinds[t])
             var want = 1 if code == PK_TERM_MM or code == PK_TERM_ZERO else 3
-            var given_count = Int(ts[4 * t])
+            var given_count = Int(ts[unsafe_offset=4 * t])
             if given_count != want:
                 raise Error("ValueError: simulate: a " + kinds[t] + " term takes " + String(want) + " indices")
             if iat + want > index_count:
@@ -456,7 +456,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             var at = 1 + t * PK_TERM_WORDS
             spec[at] = Int32(code)
             for j in range(want):  # small-loop(terms: the term's state indices)
-                spec[at + 1 + j] = ti[iat + j]
+                spec[at + 1 + j] = ti[unsafe_offset=iat + j]
             iat += want
             spec[at + 4] = Int32(poff)
             poff += pk_term_params(code)
@@ -465,7 +465,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
                         + " indices, the terms take " + String(iat))
         nparams = n * n + poff
         prm = List[Float32](length=s * nparams, fill=Float32(0))
-        pk_rate_rows(Int(prm.unsafe_ptr()), a[10], kshared, n, nparams, s)
+        pk_rate_rows(Int(prm.unsafe_ptr()), a[unsafe_offset=10], kshared, n, nparams, s)
         _ = len(prm)
         var vat = 0
         for t in range(nterms):  # small-loop(terms: their parameter rows)
@@ -473,11 +473,11 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             var code = Int(spec[at])
             var w = pk_term_params(code)
             var shape = List[Int]()
-            var rank = Int(ts[4 * t + 1])
+            var rank = Int(ts[unsafe_offset=4 * t + 1])
             if rank >= 1:
-                shape.append(Int(ts[4 * t + 2]))
+                shape.append(Int(ts[unsafe_offset=4 * t + 2]))
             if rank >= 2:
-                shape.append(Int(ts[4 * t + 3]))
+                shape.append(Int(ts[unsafe_offset=4 * t + 3]))
             if rank < 1 or rank > 2:
                 shape.append(0)  # any other rank fails the door's rule below, in its words
             var shared = False
@@ -486,7 +486,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             if vat + words > value_count:
                 raise Error("ValueError: mojolearn core C API: simulate: term_values holds " + String(value_count)
                             + " values, the terms' shapes need more")
-            pk_rows_copy(Int(prm.unsafe_ptr()), a[_A_TERM_VALUES] + 4 * vat, s, w, nparams,
+            pk_rows_copy(Int(prm.unsafe_ptr()), a[unsafe_offset=_A_TERM_VALUES] + 4 * vat, s, w, nparams,
                          n * n + Int(spec[at + 4]), shared)
             _ = len(prm)
             vat += words
@@ -501,16 +501,16 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     var x0 = List[Float32](length=max(s * n, 1), fill=Float32(0))
     _per_subject(a, q, 16, _R_BIO + 4, s, n, "initial", Float32(0), x0, n, 0)
     # the solver options (the door's checks)
-    var rtol = f[_F_RTOL]
-    var atol = f[_F_ATOL]
-    var max_step = f[_F_MAX_STEP]
-    var first_given = f[_F_FIRST_GIVEN] != 0.0   # the union's none form writes 0 (first_step=None)
-    var first_step = f[_F_FIRST] if first_given else 0.0
-    var dense = q[_I_DENSE] != 0
-    var max_steps = q[_I_MAX_STEPS]
-    var ss_rtol = f[_F_SS_RTOL]
-    var ss_atol = f[_F_SS_ATOL]
-    var max_ss_iter = q[_I_MAX_SS_ITER]
+    var rtol = f[unsafe_offset=_F_RTOL]
+    var atol = f[unsafe_offset=_F_ATOL]
+    var max_step = f[unsafe_offset=_F_MAX_STEP]
+    var first_given = f[unsafe_offset=_F_FIRST_GIVEN] != 0.0   # the union's none form writes 0 (first_step=None)
+    var first_step = f[unsafe_offset=_F_FIRST] if first_given else 0.0
+    var dense = q[unsafe_offset=_I_DENSE] != 0
+    var max_steps = q[unsafe_offset=_I_MAX_STEPS]
+    var ss_rtol = f[unsafe_offset=_F_SS_RTOL]
+    var ss_atol = f[unsafe_offset=_F_SS_ATOL]
+    var max_ss_iter = q[unsafe_offset=_I_MAX_SS_ITER]
     if not (rtol > 0.0) or not (atol >= 0.0):
         raise Error("ValueError: simulate: rtol must be positive and atol non-negative")
     if not (max_step > 0.0):
@@ -589,7 +589,7 @@ def _probs(address: Int, count: Int, given: Bool, name: String, where: String) r
         return dst^
     var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(count):  # small-loop(the requested levels: a parameter, not the data)
-        var v = Float32(src[i])
+        var v = Float32(src[unsafe_offset=i])
         if not (v >= Float32(0)) or not (v <= Float32(1)):
             raise Error("ValueError: mojolearn " + where + ": every value of " + name + " must be in [0, 1]")
         dst.append(v)
@@ -599,9 +599,9 @@ def _probs(address: Int, count: Int, given: Bool, name: String, where: String) r
 def _limit(f: F5FloatPtr, value: Int, given: Int, name: String, where: String, below: Bool) raises -> Float64:
     """The door's `_pm_limit`: None (its given word 0) is -inf (below) or +inf (above) once narrowed, else a finite
     real."""
-    if f[given] == 0.0:
+    if f[unsafe_offset=given] == 0.0:
         return Float64(-1e308) if below else Float64(1e308)
-    var v = f[value]
+    var v = f[unsafe_offset=value]
     if v != v or v > Float64(3.4e38) or v < Float64(-3.4e38):
         raise Error("ValueError: mojolearn " + where + ": " + name + " must be finite")
     return v
@@ -619,40 +619,40 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
                     + "), got second dimension " + String(_cols(q, 2)))
     var n_rep = _rows(q, 2)
     # bins: the union's form word says which (an int, or the edges), never a count
-    var explicit = q[_I_BINS_FORM] != 0
+    var explicit = q[unsafe_offset=_I_BINS_FORM] != 0
     var n_bins = 0
     var edges_in = List[Float32](length=1, fill=Float32(0))
     if not explicit:
-        n_bins = q[_I_BINS]
+        n_bins = q[unsafe_offset=_I_BINS]
         if n_bins < 1:
             raise Error("ValueError: mojolearn vpc: bins must be at least 1")
     else:
-        n_bins = q[_I_BINS_COUNT] - 1
+        n_bins = q[unsafe_offset=_I_BINS_COUNT] - 1
         if n_bins < 1:
             raise Error("ValueError: mojolearn vpc: bins as edges needs at least two values")
         edges_in = List[Float32](capacity=n_bins + 1)
-        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[5])
+        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
         for i in range(n_bins + 1):  # small-loop(the bin edges: a parameter, not the data)
-            var e = Float32(src[i])
+            var e = Float32(src[unsafe_offset=i])
             if e != e or e > Float32(3.4e38) or e < Float32(-3.4e38):
                 raise Error("ValueError: mojolearn vpc: the bin edges must be finite")
             if i > 0 and not (e > edges_in[i - 1]):
                 raise Error("ValueError: mojolearn vpc: the bin edges must be strictly increasing")
             edges_in.append(e)
-    var pi = _probs(a[6], q[_I_PI_COUNT], q[_I_PI_GIVEN] != 0, "pi", where)
-    var ci = _probs(a[7], q[_I_CI_COUNT], q[_I_CI_GIVEN] != 0, "ci", where)
-    var correct = q[_I_PRED_CORR] != 0
+    var pi = _probs(a[unsafe_offset=6], q[unsafe_offset=_I_PI_COUNT], q[unsafe_offset=_I_PI_GIVEN] != 0, "pi", where)
+    var ci = _probs(a[unsafe_offset=7], q[unsafe_offset=_I_CI_COUNT], q[unsafe_offset=_I_CI_GIVEN] != 0, "ci", where)
+    var correct = q[unsafe_offset=_I_PRED_CORR] != 0
     var pred_stub = List[Float32](length=1, fill=Float32(0))
     var pred_at = Int(pred_stub.unsafe_ptr())
     if correct:
-        if a[4] == 0:
+        if a[unsafe_offset=4] == 0:
             raise Error("ValueError: mojolearn vpc: pred_corr=True needs pred, the population predictions")
         if _rows(q, 4) != n:
             raise Error("ValueError: mojolearn vpc: pred has " + String(_rows(q, 4)) + " values, time has " + String(n))
-    var lower = f[_F_LOWER]
+    var lower = f[unsafe_offset=_F_LOWER]
     var lloq = _limit(f, _F_LLOQ, _F_LLOQ_GIVEN, "lloq", where, True)
     var uloq = _limit(f, _F_ULOQ, _F_ULOQ_GIVEN, "uloq", where, False)
-    var mid_text = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var mid_text = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var mid_mode = 0
     if mid_text == "middle":
         mid_mode = 1
@@ -663,16 +663,16 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
     var strata_at = Int(strata_stub.unsafe_ptr())
     # (lane w923) the arrays lent on the device are read there, and the answers of such a call stay there
     var lent = LentCall()
-    var time_at = lent.lend(a[0], n, q[_I_DTYPE])
-    var observed_at = lent.lend(a[1], n, q[_I_DTYPE + 1])
-    var simulated_at = lent.lend(a[2], n_rep * n, q[_I_DTYPE + 2])
+    var time_at = lent.lend(a[unsafe_offset=0], n, q[unsafe_offset=_I_DTYPE])
+    var observed_at = lent.lend(a[unsafe_offset=1], n, q[unsafe_offset=_I_DTYPE + 1])
+    var simulated_at = lent.lend(a[unsafe_offset=2], n_rep * n, q[unsafe_offset=_I_DTYPE + 2])
     if correct:
-        pred_at = lent.lend(a[4], n, q[_I_DTYPE + 4])
-    if a[3] != 0:
+        pred_at = lent.lend(a[unsafe_offset=4], n, q[unsafe_offset=_I_DTYPE + 4])
+    if a[unsafe_offset=3] != 0:
         if _rows(q, 3) != n:
             raise Error("ValueError: mojolearn vpc: stratify has " + String(_rows(q, 3)) + " values, time has "
                         + String(n))
-        strata_at = lent.lend(a[3], n, q[_I_DTYPE + 3])
+        strata_at = lent.lend(a[unsafe_offset=3], n, q[unsafe_offset=_I_DTYPE + 3])
         n_strata = native_descriptor_call(table, PMX_OP_STRATA, [strata_at], [n], List[Float64]())
         if n_strata < 1:
             raise Error("ValueError: mojolearn vpc: stratify must hold non-negative integer codes")
@@ -730,7 +730,7 @@ def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) 
         raise Error("ValueError: mojolearn npde: simulated needs at least two replicates")
     if _rows(q, 2) != n:
         raise Error("ValueError: mojolearn npde: ids has " + String(_rows(q, 2)) + " values, observed has " + String(n))
-    var decorr = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var decorr = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var method = 0
     if decorr == "inverse":
         method = 1
@@ -740,43 +740,43 @@ def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) 
         raise Error("ValueError: mojolearn npde: decorr_method must be one of 'cholesky', 'inverse', 'polar', got '"
                     + decorr + "'")
     var lloq = _limit(f, _F_LLOQ, _F_LLOQ_GIVEN, "lloq", where, True)
-    var cens = f5_lent_text(a[_A_TEXT1], q[_I_TEXT1])
+    var cens = f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1])
     if cens != "omit":
         if cens == "cdf" or cens == "ipred" or cens == "ppred" or cens == "fix":
             raise Error("ValueError: mojolearn npde: cens_method='" + cens + "' is not supported; censored "
                         + "observations are omitted (cens_method='omit')")
         raise Error("ValueError: mojolearn npde: cens_method must be one of 'omit', 'cdf', 'ipred', 'ppred', 'fix', "
                     + "got '" + cens + "'")
-    if q[_I_TIES] == 0:
+    if q[unsafe_offset=_I_TIES] == 0:
         raise Error("ValueError: mojolearn npde: ties=False (smoothing of tied prediction discrepancies) is not supported")
     if k * n >= _INT32_MAX:
         raise Error("ValueError: mojolearn npde: n_replicates times the observations exceeds 2^31")
     var tests = List[Float32](length=2 * PMX_TEST_SLOTS, fill=Float32(0))
     var lent = LentCall()
     var fields = List[ResultArray]()
-    var observed_at = lent.lend(a[0], n, q[_I_DTYPE])
-    var simulated_at = lent.lend(a[1], k * n, q[_I_DTYPE + 1])
-    var ids_at = lent.lend(a[2], n, q[_I_DTYPE + 2])
-    var npde_at = a[_A_OUT] if a[_A_OUT] != 0 else lent.field(fields, "npde", MEMBER_F32, [n], False)
-    var npd_at = a[_A_OUT + 1] if a[_A_OUT + 1] != 0 else lent.field(fields, "npd", MEMBER_F32, [n], False)
-    var pde_at = a[_A_OUT + 2] if a[_A_OUT + 2] != 0 else lent.field(fields, "pde", MEMBER_F32, [n], False)
-    var pd_at = a[_A_OUT + 3] if a[_A_OUT + 3] != 0 else lent.field(fields, "pd", MEMBER_F32, [n], False)
+    var observed_at = lent.lend(a[unsafe_offset=0], n, q[unsafe_offset=_I_DTYPE])
+    var simulated_at = lent.lend(a[unsafe_offset=1], k * n, q[unsafe_offset=_I_DTYPE + 1])
+    var ids_at = lent.lend(a[unsafe_offset=2], n, q[unsafe_offset=_I_DTYPE + 2])
+    var npde_at = a[unsafe_offset=_A_OUT] if a[unsafe_offset=_A_OUT] != 0 else lent.field(fields, "npde", MEMBER_F32, [n], False)
+    var npd_at = a[unsafe_offset=_A_OUT + 1] if a[unsafe_offset=_A_OUT + 1] != 0 else lent.field(fields, "npd", MEMBER_F32, [n], False)
+    var pde_at = a[unsafe_offset=_A_OUT + 2] if a[unsafe_offset=_A_OUT + 2] != 0 else lent.field(fields, "pde", MEMBER_F32, [n], False)
+    var pd_at = a[unsafe_offset=_A_OUT + 3] if a[unsafe_offset=_A_OUT + 3] != 0 else lent.field(fields, "pd", MEMBER_F32, [n], False)
     var code = native_descriptor_call(table, PMX_OP_NPDE,
         [observed_at, simulated_at, ids_at, pd_at, pde_at, npd_at, npde_at, Int(tests.unsafe_ptr())],
         [n, k, PMX_DECORR_CHOLESKY if method == 0 else PMX_DECORR_INVERSE], [lloq])
     _pm_raise(code, where)
-    var npde_tests_at = a[_A_OUT + 4]
+    var npde_tests_at = a[unsafe_offset=_A_OUT + 4]
     if npde_tests_at == 0:
         fields.append(f5_field("npde_tests", MEMBER_F32, [PMX_TEST_SLOTS], False))
         npde_tests_at = f5_addr(fields[len(fields) - 1])
-    var npd_tests_at = a[_A_OUT + 5]
+    var npd_tests_at = a[unsafe_offset=_A_OUT + 5]
     if npd_tests_at == 0:
         fields.append(f5_field("npd_tests", MEMBER_F32, [PMX_TEST_SLOTS], False))
         npd_tests_at = f5_addr(fields[len(fields) - 1])
     unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=npde_tests_at),
                   src=tests.unsafe_ptr(), count=PMX_TEST_SLOTS)
     unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=npd_tests_at),
-                  src=tests.unsafe_ptr() + PMX_TEST_SLOTS, count=PMX_TEST_SLOTS)
+                  src=tests.unsafe_ptr().unsafe_offset(PMX_TEST_SLOTS), count=PMX_TEST_SLOTS)
     _ = len(tests)
     lent.end(fields)
     lent.keep()
@@ -793,7 +793,7 @@ def pmx_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var q = f5_ints(pp)
         var f = f5_floats(ff)
         if operation == 2 or operation == 3:
-            var table = f5_companion(a[_A_PMX])
+            var table = f5_companion(a[unsafe_offset=_A_PMX])
             if operation == 2:
                 f5_mint(_vpc(a, q, f, table), result)   # audit-p3-f3b SN2 "entry_result"
                 return 0
@@ -805,7 +805,7 @@ def pmx_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             return 0
         if operation != 1:
             raise Error("RuntimeError: mojolearn.pharmacometrics: unknown operation " + String(operation))
-        var driver = PkpdDriver(f5_companion(a[_A_PKPD]))
+        var driver = PkpdDriver(f5_companion(a[unsafe_offset=_A_PKPD]))
         var mode = driver.mode()
         if mode != 0 and mode != 1:
             raise Error("pkpd native provider: unsupported compiled numeric mode")

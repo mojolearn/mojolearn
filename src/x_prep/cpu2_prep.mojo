@@ -59,13 +59,13 @@ comptime _CLASS_KEY = UInt64(0x2545F4914F6CDD1D)
 
 @always_inline
 def _u32(f: FP, i: Int) -> UInt64:
-    return UInt64(f.bitcast[UInt32]().unsafe_load(i))
+    return UInt64(f.unsafe_bitcast[UInt32]().unsafe_load(i))
 
 
 @always_inline
 def _put_u64(f: FP, i: Int, v: UInt64):
-    f.bitcast[UInt32]().unsafe_store(i, UInt32(v & UInt64(0xFFFFFFFF)))
-    f.bitcast[UInt32]().unsafe_store(i + 1, UInt32(v >> UInt64(32)))
+    f.unsafe_bitcast[UInt32]().unsafe_store(i, UInt32(v & UInt64(0xFFFFFFFF)))
+    f.unsafe_bitcast[UInt32]().unsafe_store(i + 1, UInt32(v >> UInt64(32)))
 
 
 @always_inline
@@ -123,7 +123,7 @@ def _word64(f: FP, base: Int, kind: Int, t: Int) -> UInt64:
     if kind == 0:
         return sf64_from_f32(raw(f, base + t))
     if kind == 1:
-        return sf64_from_int(Int(bitcast[DType.int32](f.bitcast[UInt32]().unsafe_load(base + t))))
+        return sf64_from_int(Int(bitcast[DType.int32](f.unsafe_bitcast[UInt32]().unsafe_load(base + t))))
     if kind == 3:
         return sf64_from_int(Int(bitcast[DType.int64](_get_u64(f, base + 2 * t))))
     return _get_u64(f, base + 2 * t)

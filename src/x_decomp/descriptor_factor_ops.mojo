@@ -114,7 +114,7 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
         var dst = xd_f32(a[4])
         if a[5] == 0:
             raise Error("x_decomp: null result word address")
-        FactorF64(unsafe_from_address=a[5])[0] = fa_query_run[E, D, RES, X](p[0], x, n, d, nc, pc, ps, pm, dst,
+        FactorF64(unsafe_from_address=a[5])[unsafe_offset=0] = fa_query_run[E, D, RES, X](p[0], x, n, d, nc, pc, ps, pm, dst,
                                                                              p[4])
         return 0
     if op == XD_LDA:
@@ -132,14 +132,14 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
         var args = LdaArgs(p[6], p[7] != 0, p[8], p[9], p[10], p[11], xd_float(floats, 0), xd_float(floats, 1),
                            xd_float(floats, 2), xd_float(floats, 3), xd_float(floats, 4), xd_float(floats, 5),
                            xd_float(floats, 6), a[9])  # a[9]: store_history's FitHistory, 0 none (w530-t11b)
-        var draw = FactorInt(unsafe_from_address=a[6])[0]
-        var nbi = FactorInt(unsafe_from_address=a[7])[0]
+        var draw = FactorInt(unsafe_from_address=a[6])[unsafe_offset=0]
+        var nbi = FactorInt(unsafe_from_address=a[7])[unsafe_offset=0]
         var text = _lda_refusal(p[12])
         var got = lda_run[E, D, RES, X](p[0], x, n, v, nc, p[4] != 0, args, draw, nbi, p[5] != 0, ci, ei, co, eo,
                                         dst, text, p[13])
-        FactorInt(unsafe_from_address=a[6])[0] = draw
-        FactorInt(unsafe_from_address=a[7])[0] = nbi
-        FactorF64(unsafe_from_address=a[8])[0] = got[1]
+        FactorInt(unsafe_from_address=a[6])[unsafe_offset=0] = draw
+        FactorInt(unsafe_from_address=a[7])[unsafe_offset=0] = nbi
+        FactorF64(unsafe_from_address=a[8])[unsafe_offset=0] = got[1]
         return got[0]
     if op == XD_RP_FIT:
         var x = xd_f32(a[0])

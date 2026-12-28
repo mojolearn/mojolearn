@@ -77,12 +77,12 @@ def fast_ivf_scan_kernel[KM: Int, DM: Int = FIVF_DIM_TILE](
     var s_q = stack_allocation[
         FIVF_QPB * DM, Float32, address_space=AddressSpace.SHARED
     ]()
-    var qv = s_q + warp * DM
+    var qv = s_q.unsafe_offset(warp * DM)
     var active = q < Int(n_queries)
     if active:
         var j = lane
         while j < dim:
-            qv[j] = queries[q * dim + j]
+            qv[unsafe_offset=j] = queries[unsafe_offset=q * dim + j]
             j += WARP_SIZE
     barrier()
     if not active:
@@ -91,20 +91,20 @@ def fast_ivf_scan_kernel[KM: Int, DM: Int = FIVF_DIM_TILE](
     var ti = Array[UInt32, KM](fill=UInt32.MAX)
     var n_probes = Int(n_probes_in)
     for p in range(n_probes):
-        var l = Int(probe_idx[q * n_probes + p])
-        var s = Int(list_offsets[l])
-        var e = Int(list_offsets[l + 1])
+        var l = Int(probe_idx[unsafe_offset=q * n_probes + p])
+        var s = Int(list_offsets[unsafe_offset=l])
+        var e = Int(list_offsets[unsafe_offset=l + 1])
         var pos = s + lane
         while pos < e:
-            if keep_len != 0 and keep[Int(list_indices[pos])] == 0:
+            if keep_len != 0 and keep[unsafe_offset=Int(list_indices[unsafe_offset=pos])] == 0:
                 pos += WARP_SIZE
                 continue
-            var row = list_data + pos * dim
+            var row = list_data.unsafe_offset(pos * dim)
             var d = Float32(0)
             for j in range(dim):
-                var t = row[j] - qv[j]
+                var t = row[unsafe_offset=j] - qv[unsafe_offset=j]
                 d += t * t
-            var id = list_indices[pos]
+            var id = list_indices[unsafe_offset=pos]
             if _less(d, id, td[KM - 1], ti[KM - 1]):
                 var cd = d
                 var ci = id
@@ -136,5 +136,5 @@ def fast_ivf_scan_kernel[KM: Int, DM: Int = FIVF_DIM_TILE](
             td[KM - 1] = Float32.MAX
             ti[KM - 1] = UInt32.MAX
         if lane == 0:
-            out_dist[q * k + r] = bd
-            out_idx[q * k + r] = bi
+            out_dist[unsafe_offset=q * k + r] = bd
+            out_idx[unsafe_offset=q * k + r] = bi

@@ -87,23 +87,23 @@ def _tree(v: WPtr, count: Int) -> D64:
     while step < count:  # the tree's levels
         var i = 0
         while i + step < count:  # the pairs of one level, ascending
-            v[i] = dadd(v[i], v[i + step])
+            v[unsafe_offset=i] = dadd(v[unsafe_offset=i], v[unsafe_offset=i + step])
             i += 2 * step
         step *= 2
-    return v[0]
+    return v[unsafe_offset=0]
 
 
 def _mean(vals: WPtr, count: Int, scratch: WPtr) -> D64:
     for i in range(count):
-        scratch[i] = vals[i]
+        scratch[unsafe_offset=i] = vals[unsafe_offset=i]
     return ddiv(_tree(scratch, count), dfrom_int(count))
 
 
 def _ss(vals: WPtr, count: Int, mean: D64, scratch: WPtr) -> D64:
     """The sum of squared deviations from `mean`: one tree fold."""
     for i in range(count):
-        var d = dsub(vals[i], mean)
-        scratch[i] = dmul(d, d)
+        var d = dsub(vals[unsafe_offset=i], mean)
+        scratch[unsafe_offset=i] = dmul(d, d)
     return _tree(scratch, count)
 
 
@@ -119,10 +119,10 @@ def _refuse(j: Int, metrics: Int, code: Int, row: Int, dst: WPtr, err: I32Ptr):
     the canonical NaN. A refused metric's words are defined by the body, never left to the caller's buffer: the host
     column's table is zero-filled by its caller and the device column's is a fresh uninitialised device buffer, so a
     word the body skipped differed between the columns (GPU job nvc1-0001, 2026-12-14, be_suite "refusal" word 1)."""
-    err[2 * j] = Int32(code)
-    err[2 * j + 1] = Int32(row)
+    err[unsafe_offset=2 * j] = Int32(code)
+    err[unsafe_offset=2 * j + 1] = Int32(row)
     for k in range(PD_BE_WORDS):  # the metric's 12 output rows, on the refusal path only
-        dst[k * metrics + j] = D64_NAN
+        dst[unsafe_offset=k * metrics + j] = D64_NAN
 
 
 @always_inline
@@ -134,20 +134,20 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
     (`_refuse`). `ws` is the metric's own pd_be_ws_words span. The
     checks come first, so every logarithm and every degree of freedom below is defined. The host loop and the device
     kernel call this, nothing else."""
-    err[2 * j] = Int32(0)
-    err[2 * j + 1] = Int32(-1)
+    err[unsafe_offset=2 * j] = Int32(0)
+    err[unsafe_offset=2 * j + 1] = Int32(-1)
     for i in range(n_t):
-        if not _positive_finite(test[i * metrics + j]):
+        if not _positive_finite(test[unsafe_offset=i * metrics + j]):
             _refuse(j, metrics, PD_BE_ERR_VALUE, i, dst, err)
             return
     for i in range(n_r):
-        if not _positive_finite(reference[i * metrics + j]):
+        if not _positive_finite(reference[unsafe_offset=i * metrics + j]):
             _refuse(j, metrics, PD_BE_ERR_VALUE, n_t + i, dst, err)
             return
     if design == PD_BE_2X2:
         var k1 = 0
         for i in range(n_t):
-            var q = Int(sequence[i])
+            var q = Int(sequence[unsafe_offset=i])
             if q != 0 and q != 1:
                 _refuse(j, metrics, PD_BE_ERR_SEQUENCE, i, dst, err)
                 return
@@ -163,7 +163,7 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
         _refuse(j, metrics, PD_BE_ERR_FEW, -1, dst, err)
         return
     var vals = ws
-    var scratch = ws + (n_t + n_r)
+    var scratch = ws.unsafe_offset(n_t + n_r)
     var est: D64
     var s2: D64
     var var_est: D64
@@ -171,13 +171,13 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
     var mse: D64
     if design == PD_BE_PARALLEL:
         for i in range(n_t):
-            vals[i] = dlog(test[i * metrics + j])
+            vals[unsafe_offset=i] = dlog(test[unsafe_offset=i * metrics + j])
         for i in range(n_r):
-            vals[n_t + i] = dlog(reference[i * metrics + j])
+            vals[unsafe_offset=n_t + i] = dlog(reference[unsafe_offset=i * metrics + j])
         var mt = _mean(vals, n_t, scratch)
         var sst = _ss(vals, n_t, mt, scratch)
-        var mr = _mean(vals + n_t, n_r, scratch)
-        var ssr = _ss(vals + n_t, n_r, mr, scratch)
+        var mr = _mean(vals.unsafe_offset(n_t), n_r, scratch)
+        var ssr = _ss(vals.unsafe_offset(n_t), n_r, mr, scratch)
         est = dsub(mt, mr)
         df = dfrom_int(n_t + n_r - 2)
         s2 = ddiv(dadd(sst, ssr), df)
@@ -189,17 +189,17 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
         # after them, each in subject order (the original's two appended lists)
         var n1 = 0
         for i in range(n):
-            if not (design == PD_BE_2X2 and Int(sequence[i]) == 1):
+            if not (design == PD_BE_2X2 and Int(sequence[unsafe_offset=i]) == 1):
                 n1 += 1
         var a1 = 0
         var a2 = n1
         for i in range(n):
-            var delta = dsub(dlog(test[i * metrics + j]), dlog(reference[i * metrics + j]))
-            if design == PD_BE_2X2 and Int(sequence[i]) == 1:
-                vals[a2] = delta
+            var delta = dsub(dlog(test[unsafe_offset=i * metrics + j]), dlog(reference[unsafe_offset=i * metrics + j]))
+            if design == PD_BE_2X2 and Int(sequence[unsafe_offset=i]) == 1:
+                vals[unsafe_offset=a2] = delta
                 a2 += 1
             else:
-                vals[a1] = delta
+                vals[unsafe_offset=a1] = delta
                 a1 += 1
         if design == PD_BE_PAIRED:
             var m = _mean(vals, n, scratch)
@@ -212,8 +212,8 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
             var n2 = n - n1
             var m1 = _mean(vals, n1, scratch)
             var ss1 = _ss(vals, n1, m1, scratch)
-            var m2 = _mean(vals + n1, n2, scratch)
-            var ss2 = _ss(vals + n1, n2, m2, scratch)
+            var m2 = _mean(vals.unsafe_offset(n1), n2, scratch)
+            var ss2 = _ss(vals.unsafe_offset(n1), n2, m2, scratch)
             est = dmul(D64_HALF, dadd(m1, m2))
             df = dfrom_int(n1 + n2 - 2)
             s2 = ddiv(dadd(ss1, ss2), df)
@@ -231,18 +231,18 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
         p_lower = d_student_p(ddiv(dsub(est, l1), se), df, D_TAIL_GREATER)
         p_upper = d_student_p(ddiv(dsub(est, l2), se), df, D_TAIL_LESS)
     var p_value = p_lower if dge(p_lower, p_upper) else p_upper
-    dst[PD_BE_POINT * metrics + j] = dcanon(dexp(est))
-    dst[PD_BE_CI_LOWER * metrics + j] = dcanon(dexp(lo))
-    dst[PD_BE_CI_UPPER * metrics + j] = dcanon(dexp(hi))
-    dst[PD_BE_P_LOWER * metrics + j] = dcanon(p_lower)
-    dst[PD_BE_P_UPPER * metrics + j] = dcanon(p_upper)
-    dst[PD_BE_P_VALUE * metrics + j] = dcanon(p_value)
-    dst[PD_BE_LOG_DIFF * metrics + j] = dcanon(est)
-    dst[PD_BE_SE * metrics + j] = dcanon(se)
-    dst[PD_BE_DF * metrics + j] = dcanon(df)
-    dst[PD_BE_MSE * metrics + j] = dcanon(mse)
-    dst[PD_BE_CV * metrics + j] = dcanon(dsqrt(dsub(dexp(mse), D64_ONE)))
-    dst[PD_BE_EQUIV * metrics + j] = D64_ONE if (dge(lo, l1) and dle(hi, l2)) else D64_ZERO
+    dst[unsafe_offset=PD_BE_POINT * metrics + j] = dcanon(dexp(est))
+    dst[unsafe_offset=PD_BE_CI_LOWER * metrics + j] = dcanon(dexp(lo))
+    dst[unsafe_offset=PD_BE_CI_UPPER * metrics + j] = dcanon(dexp(hi))
+    dst[unsafe_offset=PD_BE_P_LOWER * metrics + j] = dcanon(p_lower)
+    dst[unsafe_offset=PD_BE_P_UPPER * metrics + j] = dcanon(p_upper)
+    dst[unsafe_offset=PD_BE_P_VALUE * metrics + j] = dcanon(p_value)
+    dst[unsafe_offset=PD_BE_LOG_DIFF * metrics + j] = dcanon(est)
+    dst[unsafe_offset=PD_BE_SE * metrics + j] = dcanon(se)
+    dst[unsafe_offset=PD_BE_DF * metrics + j] = dcanon(df)
+    dst[unsafe_offset=PD_BE_MSE * metrics + j] = dcanon(mse)
+    dst[unsafe_offset=PD_BE_CV * metrics + j] = dcanon(dsqrt(dsub(dexp(mse), D64_ONE)))
+    dst[unsafe_offset=PD_BE_EQUIV * metrics + j] = D64_ONE if (dge(lo, l1) and dle(hi, l2)) else D64_ZERO
 
 
 def pd_be_run(design: Int, test_addr: Int, n_t: Int, reference_addr: Int, n_r: Int, sequence_addr: Int,

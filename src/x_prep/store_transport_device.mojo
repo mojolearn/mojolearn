@@ -159,7 +159,7 @@ def _store_transport_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
                         + "; programs run through the x_prep transport entry")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = store_transport_op(operation, a, p)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = store_transport_op(operation, a, p)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

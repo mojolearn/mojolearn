@@ -31,17 +31,17 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     var blocks = ip_blocks(curves)
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
-    var t = w + a.i0
+    var t = w.unsafe_offset(a.i0)
     var n = a.i4
     var k = a.i5
     var state = 0
-    var x = ip_outside(a.i7, w[a.i2 + q], t[k], t[n], state)
+    var x = ip_outside(a.i7, w[unsafe_offset=a.i2 + q], t[unsafe_offset=k], t[unsafe_offset=n], state)
     var word = D64_NAN
     if a.i7 == OUT_WORDS and state == 1:
-        if dlt(x, t[k]):
-            word = w[a.i12]
-        elif dgt(x, t[n]):
-            word = w[a.i12 + 1]
+        if dlt(x, t[unsafe_offset=k]):
+            word = w[unsafe_offset=a.i12]
+        elif dgt(x, t[unsafe_offset=n]):
+            word = w[unsafe_offset=a.i12 + 1]
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var ell = k
     if state == 0 and a.i6 <= k:
@@ -50,14 +50,14 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var before = v // a.i9
         var after = v - before * a.i9
-        var c = w + (a.i1 + (before * n + ell - k) * a.i9 + after)
+        var c = w.unsafe_offset(a.i1 + (before * n + ell - k) * a.i9 + after)
         var sum = D64_ZERO
         if state == 1:
             sum = word
         elif state == 0 and a.i6 <= k:
             for j in range(k + 1):  # the B-splines there
-                sum = dadd(sum, dmul(h[j], c[j * a.i9]))
-        w[a.i3 + ((before * a.i10 + q) * a.i9 + after) * a.i11] = dcanon(sum)
+                sum = dadd(sum, dmul(h[j], c[unsafe_offset=j * a.i9]))
+        w[unsafe_offset=a.i3 + ((before * a.i10 + q) * a.i9 + after) * a.i11] = dcanon(sum)
 
 
 # ---------------------------------------------------------------- a spline through data
@@ -73,14 +73,14 @@ def ic_collocation(r: Int, a: InterpArgs, w: StPtr, s: StPtr):
     var nu = 0
     var x: D64
     if r < a.i6:
-        x = w[a.i1]
-        nu = Int(w[a.i8 + r])
+        x = w[unsafe_offset=a.i1]
+        nu = Int(w[unsafe_offset=a.i8 + r])
     elif r < a.i6 + a.i7:
-        x = w[a.i1 + r - a.i6]
+        x = w[unsafe_offset=a.i1 + r - a.i6]
     else:
-        x = w[a.i1 + a.i7 - 1]
-        nu = Int(w[a.i8 + r - a.i7])
-    var t = w + a.i0
+        x = w[unsafe_offset=a.i1 + a.i7 - 1]
+        nu = Int(w[unsafe_offset=a.i8 + r - a.i7])
+    var t = w.unsafe_offset(a.i0)
     var ell = bs_interval(t, k, order, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     bs_basis(t, x, k, ell, nu, h)
@@ -88,7 +88,7 @@ def ic_collocation(r: Int, a: InterpArgs, w: StPtr, s: StPtr):
         var col = ell - k + j
         var off = r - col
         if off >= -k and off <= k:
-            s[(2 * k + off) * order + col] = h[j]
+            s[unsafe_offset=(2 * k + off) * order + col] = h[j]
 
 
 @always_inline
@@ -102,13 +102,13 @@ def ic_lines(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var before = v // a.i9
     var after = v - before * a.i9
     if a.i11 != 0:
-        w[a.i3 + (before * order + r) * a.i9 + after] = dcanon(y[u])
+        w[unsafe_offset=a.i3 + (before * order + r) * a.i9 + after] = dcanon(y[unsafe_offset=u])
     elif r < a.i6:
-        y[u] = w[a.i7 + r * a.i10 + v]
+        y[unsafe_offset=u] = w[unsafe_offset=a.i7 + r * a.i10 + v]
     elif r < a.i6 + a.i4:
-        y[u] = w[a.i1 + (before * a.i4 + r - a.i6) * a.i9 + after]
+        y[unsafe_offset=u] = w[unsafe_offset=a.i1 + (before * a.i4 + r - a.i6) * a.i9 + after]
     else:
-        y[u] = w[a.i8 + (r - a.i6 - a.i4) * a.i10 + v]
+        y[unsafe_offset=u] = w[unsafe_offset=a.i8 + (r - a.i6 - a.i4) * a.i10 + v]
 
 
 # ---------------------------------------------------------------- least squares
@@ -119,15 +119,15 @@ def ic_basis(j: Int, a: InterpArgs, w: StPtr):
     """IC_BASIS. Data site j's row of the table at i2, k + 2 words: the first B-spline that is not zero there (an integer),
     then the k + 1 values times the site's weight (i3; below 0: none). i0 the knots, i1 the sites, i4 n, i5 k."""
     var k = a.i5
-    var t = w + a.i0
-    var x = w[a.i1 + j]
+    var t = w.unsafe_offset(a.i0)
+    var x = w[unsafe_offset=a.i1 + j]
     var ell = bs_interval(t, k, a.i4, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     bs_basis(t, x, k, ell, 0, h)
-    var dst = w + a.i2 + j * (k + 2)
-    dst[0] = UInt64(ell - k)
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(j * (k + 2))
+    dst[unsafe_offset=0] = UInt64(ell - k)
     for e in range(k + 1):
-        dst[1 + e] = dmul(h[e], w[a.i3 + j]) if a.i3 >= 0 else h[e]
+        dst[unsafe_offset=1 + e] = dmul(h[e], w[unsafe_offset=a.i3 + j]) if a.i3 >= 0 else h[e]
 
 
 @always_inline
@@ -137,7 +137,7 @@ def _site_from(table: StPtr, step: Int, m: Int, first: Int) -> Int:
     var high = m
     while high - low > 1:  # the halvings
         var middle = (low + high) // 2
-        if Int(table[middle * step]) >= first:
+        if Int(table[unsafe_offset=middle * step]) >= first:
             high = middle
         else:
             low = middle
@@ -158,7 +158,7 @@ def ic_normal(u: Int, a: InterpArgs, w: StPtr):
     var j = entry - e * a.i4
     var k = a.i5
     var step = k + 2
-    var table = w + a.i2
+    var table = w.unsafe_offset(a.i2)
     var begin = _site_from(table, step, a.i6, j - k)
     var end = _site_from(table, step, a.i6, j + 1)
     var chunk = (end - begin + runs - 1) // runs
@@ -169,14 +169,14 @@ def ic_normal(u: Int, a: InterpArgs, w: StPtr):
         before = (e - k - 1) // a.i9
         after = e - k - 1 - before * a.i9
     for i in range(begin + run * chunk, min(begin + (run + 1) * chunk, end)):  # this run's sites
-        var row = table + i * step
-        var place = j - Int(row[0])
+        var row = table.unsafe_offset(i * step)
+        var place = j - Int(row[unsafe_offset=0])
         if e > k:
-            var datum = dmul(w[a.i3 + i], w[a.i1 + (before * a.i6 + i) * a.i9 + after])
-            sum = dadd(sum, dmul(row[1 + place], datum))
+            var datum = dmul(w[unsafe_offset=a.i3 + i], w[unsafe_offset=a.i1 + (before * a.i6 + i) * a.i9 + after])
+            sum = dadd(sum, dmul(row[unsafe_offset=1 + place], datum))
         elif place + e <= k:
-            sum = dadd(sum, dmul(row[1 + place], row[1 + place + e]))
-    w[a.i8 + entry * runs + run] = sum
+            sum = dadd(sum, dmul(row[unsafe_offset=1 + place], row[unsafe_offset=1 + place + e]))
+    w[unsafe_offset=a.i8 + entry * runs + run] = sum
 
 
 @always_inline
@@ -195,27 +195,27 @@ def ic_normal_join(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
     var part = e if e <= a.i6 else e - a.i6 + k
     if part != k + 1 or e > a.i6:
         for r in range(a.i7):  # the runs, in order
-            sum = dadd(sum, w[a.i2 + (part * n + j) * a.i7 + r])
+            sum = dadd(sum, w[unsafe_offset=a.i2 + (part * n + j) * a.i7 + r])
     if e > a.i6:
         var line = (e - a.i6 - 1) * n
         if a.i10 > 0 and a.i8 > 0:
             var pull = D64_ZERO
             for q in range(max(j - k - 1, 0), min(j, a.i8 - 1) + 1):  # the knots whose jumps hold it
-                var row = w + a.i3 + q * (k + 2)
+                var row = w.unsafe_offset(a.i3).unsafe_offset(q * (k + 2))
                 var jump = D64_ZERO
                 for l in range(k + 2):
-                    jump = dadd(jump, dmul(row[l], w[a.i0 + line + q + l]))
-                pull = dadd(pull, dmul(row[j - q], jump))
-            sum = dsub(sum, dmul(w[a.i9], pull))
-        y[line + j] = sum
+                    jump = dadd(jump, dmul(row[unsafe_offset=l], w[unsafe_offset=a.i0 + line + q + l]))
+                pull = dadd(pull, dmul(row[unsafe_offset=j - q], jump))
+            sum = dsub(sum, dmul(w[unsafe_offset=a.i9], pull))
+        y[unsafe_offset=line + j] = sum
         return
     if a.i8 > 0:
         var jumps = D64_ZERO
         for q in range(max(j + e - k - 1, 0), min(j, a.i8 - 1) + 1):  # the knots whose jumps hold both
-            var row = w + a.i3 + q * (k + 2)
-            jumps = dadd(jumps, dmul(row[j - q], row[j + e - q]))
-        sum = dadd(sum, dmul(w[a.i9], jumps))
-    s[u] = sum
+            var row = w.unsafe_offset(a.i3).unsafe_offset(q * (k + 2))
+            jumps = dadd(jumps, dmul(row[unsafe_offset=j - q], row[unsafe_offset=j + e - q]))
+        sum = dadd(sum, dmul(w[unsafe_offset=a.i9], jumps))
+    s[unsafe_offset=u] = sum
 
 
 @always_inline
@@ -223,17 +223,17 @@ def ic_jump(q: Int, a: InterpArgs, w: StPtr):
     """IC_JUMP. The jumps of the k-th derivatives at interior knot t[k + 1 + q] of the k + 2 B-splines q .. q + k + 1, at
     i2 + q (k + 2). i0 the knots, i5 k."""
     var k = a.i5
-    var t = w + a.i0
+    var t = w.unsafe_offset(a.i0)
     var ell = k + 1 + q
     var left = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var right = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, t[ell], k, ell - 1, k, left)
-    bs_basis(t, t[ell], k, ell, k, right)
-    var dst = w + a.i2 + q * (k + 2)
-    dst[0] = dneg(left[0])
+    bs_basis(t, t[unsafe_offset=ell], k, ell - 1, k, left)
+    bs_basis(t, t[unsafe_offset=ell], k, ell, k, right)
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(q * (k + 2))
+    dst[unsafe_offset=0] = dneg(left[0])
     for j in range(1, k + 1):
-        dst[j] = dsub(right[j - 1], left[j])
-    dst[k + 1] = right[k]
+        dst[unsafe_offset=j] = dsub(right[j - 1], left[j])
+    dst[unsafe_offset=k + 1] = right[k]
 
 
 @always_inline
@@ -244,18 +244,18 @@ def ic_residual(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var g = u // runs
     var run = u - g * runs
     var step = a.i5 + 2
-    var table = w + a.i2
+    var table = w.unsafe_offset(a.i2)
     var begin = _site_from(table, step, a.i6, g)
     var end = _site_from(table, step, a.i6, g + 1)
     var chunk = (end - begin + runs - 1) // runs
     var sum = D64_ZERO
     for i in range(begin + run * chunk, min(begin + (run + 1) * chunk, end)):  # this run's sites
-        var row = table + i * step
-        var rest = dmul(w[a.i3 + i], w[a.i1 + i])
+        var row = table.unsafe_offset(i * step)
+        var rest = dmul(w[unsafe_offset=a.i3 + i], w[unsafe_offset=a.i1 + i])
         for e in range(a.i5 + 1):
-            rest = dsub(rest, dmul(row[1 + e], y[g + e]))
+            rest = dsub(rest, dmul(row[unsafe_offset=1 + e], y[unsafe_offset=g + e]))
         sum = dadd(sum, dmul(rest, rest))
-    w[a.i8 + u] = sum
+    w[unsafe_offset=a.i8 + u] = sum
 
 
 # ---------------------------------------------------------------- a spline's calculus
@@ -267,15 +267,15 @@ def ic_spline_shift(u: Int, a: InterpArgs, w: StPtr):
     derivative's coefficient i of n - 1; 1: coefficient i + 1 of the antiderivative less the one before it (IC_SCAN adds
     them up)."""
     var i = u // a.i10
-    var t = w + a.i0
+    var t = w.unsafe_offset(a.i0)
     var k = a.i5
-    var own = w[a.i1 + u]
+    var own = w[unsafe_offset=a.i1 + u]
     if a.i6 != 0:
-        w[a.i2 + u] = ddiv(dmul(own, dsub(t[i + k + 1], t[i])), dfrom_int(k + 1))
+        w[unsafe_offset=a.i2 + u] = ddiv(dmul(own, dsub(t[unsafe_offset=i + k + 1], t[unsafe_offset=i])), dfrom_int(k + 1))
         return
-    var width = dsub(t[i + k + 1], t[i + 1])
-    var rise = dsub(w[a.i1 + u + a.i10], own)
-    w[a.i2 + u] = D64_ZERO if deq(width, D64_ZERO) else dcanon(ddiv(dmul(dfrom_int(k), rise), width))
+    var width = dsub(t[unsafe_offset=i + k + 1], t[unsafe_offset=i + 1])
+    var rise = dsub(w[unsafe_offset=a.i1 + u + a.i10], own)
+    w[unsafe_offset=a.i2 + u] = D64_ZERO if deq(width, D64_ZERO) else dcanon(ddiv(dmul(dfrom_int(k), rise), width))
 
 
 @always_inline
@@ -285,15 +285,15 @@ def ic_insert(u: Int, a: InterpArgs, w: StPtr):
     var i = u // a.i10
     var k = a.i5
     var ell = a.i6
-    var src = w + a.i1 + u
+    var src = w.unsafe_offset(a.i1).unsafe_offset(u)
     if i <= ell - k:
-        w[a.i2 + u] = src[0]
+        w[unsafe_offset=a.i2 + u] = src[unsafe_offset=0]
     elif i > ell:
-        w[a.i2 + u] = w[a.i1 + u - a.i10]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + u - a.i10]
     else:
-        var t = w + a.i0
-        var share = ddiv(dsub(w[a.i7], t[i]), dsub(t[i + k], t[i]))
-        w[a.i2 + u] = dcanon(dadd(dmul(share, src[0]), dmul(dsub(D64_ONE, share), w[a.i1 + u - a.i10])))
+        var t = w.unsafe_offset(a.i0)
+        var share = ddiv(dsub(w[unsafe_offset=a.i7], t[unsafe_offset=i]), dsub(t[unsafe_offset=i + k], t[unsafe_offset=i]))
+        w[unsafe_offset=a.i2 + u] = dcanon(dadd(dmul(share, src[unsafe_offset=0]), dmul(dsub(D64_ONE, share), w[unsafe_offset=a.i1 + u - a.i10])))
 
 
 @always_inline
@@ -304,17 +304,17 @@ def ic_spline_piece(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var i = u // a.i10
     var v = u - i * a.i10
     var k = a.i5
-    var t = w + a.i0
-    var ell = Int(mp[i])
-    var c = w + a.i1 + (ell - k) * a.i10 + v
+    var t = w.unsafe_offset(a.i0)
+    var ell = Int(mp[unsafe_offset=i])
+    var c = w.unsafe_offset(a.i1).unsafe_offset((ell - k) * a.i10).unsafe_offset(v)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var factorial = D64_ONE
     for p in range(k + 1):  # the powers, the constant first
-        bs_basis(t, t[ell], k, ell, p, h)
+        bs_basis(t, t[unsafe_offset=ell], k, ell, p, h)
         var sum = D64_ZERO
         for j in range(k + 1):
-            sum = dadd(sum, dmul(h[j], c[j * a.i10]))
-        w[a.i2 + (k - p) * a.i4 * a.i10 + u] = dcanon(ddiv(sum, factorial))
+            sum = dadd(sum, dmul(h[j], c[unsafe_offset=j * a.i10]))
+        w[unsafe_offset=a.i2 + (k - p) * a.i4 * a.i10 + u] = dcanon(ddiv(sum, factorial))
         factorial = dmul(factorial, dfrom_int(p + 1))
 
 
@@ -329,31 +329,31 @@ def ic_blossom(u: Int, a: InterpArgs, w: StPtr):
     var i = u // a.i10
     var v = u - i * a.i10
     var k = a.i5
-    var t = w + a.i0
+    var t = w.unsafe_offset(a.i0)
     var piece = min(i, a.i4 - 1)
-    var start = w[a.i3 + piece]
+    var start = w[unsafe_offset=a.i3 + piece]
     var sums = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)  # of the products of j of the k arguments
     sums[0] = D64_ONE
     for l in range(k):
-        var gap = dsub(t[i + 1 + l], start)
+        var gap = dsub(t[unsafe_offset=i + 1 + l], start)
         for back in range(l + 1):
             var j = l + 1 - back
             sums[j] = dadd(sums[j], dmul(gap, sums[j - 1]))
-    var c = w + a.i1 + piece * a.i10 + v
+    var c = w.unsafe_offset(a.i1).unsafe_offset(piece * a.i10).unsafe_offset(v)
     var total = D64_ZERO
     var ways = 1  # k over j
     for j in range(k + 1):  # the powers
-        total = dadd(total, ddiv(dmul(c[(k - j) * a.i4 * a.i10], sums[j]), dfrom_int(ways)))
+        total = dadd(total, ddiv(dmul(c[unsafe_offset=(k - j) * a.i4 * a.i10], sums[j]), dfrom_int(ways)))
         ways = ways * (k - j) // (j + 1)
-    w[a.i2 + u] = dcanon(total)
+    w[unsafe_offset=a.i2 + u] = dcanon(total)
 
 
 @always_inline
 def ic_miss(i: Int, a: InterpArgs, w: StPtr):
     """IC_MISS. Datum i's share of a fit's residual, at i4 + i: the square of its weight (i3) times what the spline's value
     (i2) lacks of it (i1)."""
-    var part = dmul(w[a.i3 + i], dsub(w[a.i1 + i], w[a.i2 + i]))
-    w[a.i4 + i] = dmul(part, part)
+    var part = dmul(w[unsafe_offset=a.i3 + i], dsub(w[unsafe_offset=a.i1 + i], w[unsafe_offset=a.i2 + i]))
+    w[unsafe_offset=a.i4 + i] = dmul(part, part)
 
 
 # ---------------------------------------------------------------- the smoothing spline
@@ -361,7 +361,7 @@ def ic_miss(i: Int, a: InterpArgs, w: StPtr):
 
 @always_inline
 def _gap(x: StPtr, i: Int) -> D64:
-    return dsub(x[i + 1], x[i])
+    return dsub(x[unsafe_offset=i + 1], x[unsafe_offset=i])
 
 
 @always_inline
@@ -391,7 +391,7 @@ def _bent(x: StPtr, weights: StPtr, order: Int, j: Int, e: Int) -> D64:
         return D64_ZERO
     var sum = D64_ZERO
     for row in range(e, 3):  # the rows both columns hold
-        sum = dadd(sum, ddiv(dmul(_bend(x, j, row), _bend(x, j + e, row - e)), weights[j + row]))
+        sum = dadd(sum, ddiv(dmul(_bend(x, j, row), _bend(x, j + e, row - e)), weights[unsafe_offset=j + row]))
     return sum
 
 
@@ -402,19 +402,19 @@ def ic_smooth_row(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
     j: word j of line v of y, the second differences of curve v of the values (A, n, B) at i1. i0 the n sites, i3 the
     weights, i9 B."""
     var order = a.i4 - 2
-    var x = w + a.i0
+    var x = w.unsafe_offset(a.i0)
     var bands = 3 * order * a.i7
     if u >= bands:
         var v = (u - bands) // order
         var j = u - bands - v * order
         var before = v // a.i9
-        var c = w + a.i1 + (before * a.i4 + j) * a.i9 + (v - before * a.i9)
-        y[u - bands] = dsub(ddiv(dsub(c[2 * a.i9], c[a.i9]), _gap(x, j + 1)), ddiv(dsub(c[a.i9], c[0]), _gap(x, j)))
+        var c = w.unsafe_offset(a.i1).unsafe_offset((before * a.i4 + j) * a.i9).unsafe_offset(v - before * a.i9)
+        y[unsafe_offset=u - bands] = dsub(ddiv(dsub(c[unsafe_offset=2 * a.i9], c[unsafe_offset=a.i9]), _gap(x, j + 1)), ddiv(dsub(c[unsafe_offset=a.i9], c[unsafe_offset=0]), _gap(x, j)))
         return
     var row = u // order
     var j = u - row * order
     var v = row // 3
-    s[u] = dadd(_stiff(x, order, j, row - 3 * v), dmul(w[a.i6 + v], _bent(x, w + a.i3, order, j, row - 3 * v)))
+    s[unsafe_offset=u] = dadd(_stiff(x, order, j, row - 3 * v), dmul(w[unsafe_offset=a.i6 + v], _bent(x, w.unsafe_offset(a.i3), order, j, row - 3 * v)))
 
 
 @always_inline
@@ -433,14 +433,14 @@ def ic_smooth_value(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var order = n - 2
     var v = u // n
     var i = u - v * n
-    var g = y + v * order
-    var g0 = g[i - 2] if i >= 2 else D64_ZERO
-    var g1 = g[i - 1] if i >= 1 and i - 1 < order else D64_ZERO
-    var g2 = g[i] if i < order else D64_ZERO
+    var g = y.unsafe_offset(v * order)
+    var g0 = g[unsafe_offset=i - 2] if i >= 2 else D64_ZERO
+    var g1 = g[unsafe_offset=i - 1] if i >= 1 and i - 1 < order else D64_ZERO
+    var g2 = g[unsafe_offset=i] if i < order else D64_ZERO
     var before = v // a.i9
-    var datum = w[a.i1 + (before * n + i) * a.i9 + (v - before * a.i9)]
-    var pull = dmul(ddiv(w[a.i6 + (v if a.i7 > 1 else 0)], w[a.i3 + i]), _pulled(w + a.i0, n, i, g0, g1, g2))
-    w[a.i2 + i * a.i10 + v] = dsub(datum, pull)
+    var datum = w[unsafe_offset=a.i1 + (before * n + i) * a.i9 + (v - before * a.i9)]
+    var pull = dmul(ddiv(w[unsafe_offset=a.i6 + (v if a.i7 > 1 else 0)], w[unsafe_offset=a.i3 + i]), _pulled(w.unsafe_offset(a.i0), n, i, g0, g1, g2))
+    w[unsafe_offset=a.i2 + i * a.i10 + v] = dsub(datum, pull)
 
 
 @always_inline
@@ -451,34 +451,34 @@ def ic_gcv(u: Int, a: InterpArgs, w: StPtr):
     two diagonals and the forward solution. A chain of n steps: one thread a parameter."""
     var n = a.i4
     var order = n - 2
-    var x = w + a.i0
-    var weights = w + a.i3
-    var lam = w[a.i6 + u]
+    var x = w.unsafe_offset(a.i0)
+    var weights = w.unsafe_offset(a.i3)
+    var lam = w[unsafe_offset=a.i6 + u]
     var v = u // a.i7
     var before = v // a.i9
-    var c = w + a.i1 + before * n * a.i9 + (v - before * a.i9)
-    var pivots = w + a.i5 + u * 4 * order
-    var one = pivots + order
-    var two = one + order
-    var z = two + order
+    var c = w.unsafe_offset(a.i1).unsafe_offset(before * n * a.i9).unsafe_offset(v - before * a.i9)
+    var pivots = w.unsafe_offset(a.i5).unsafe_offset(u * 4 * order)
+    var one = pivots.unsafe_offset(order)
+    var two = one.unsafe_offset(order)
+    var z = two.unsafe_offset(order)
     for j in range(order):  # the factor L D L^T and L z = Q^T y
         var d = dadd(_stiff(x, order, j, 0), dmul(lam, _bent(x, weights, order, j, 0)))
         var side = dadd(_stiff(x, order, j, 1), dmul(lam, _bent(x, weights, order, j, 1)))
-        var r = dsub(ddiv(dsub(c[(j + 2) * a.i9], c[(j + 1) * a.i9]), _gap(x, j + 1)),
-                     ddiv(dsub(c[(j + 1) * a.i9], c[j * a.i9]), _gap(x, j)))
+        var r = dsub(ddiv(dsub(c[unsafe_offset=(j + 2) * a.i9], c[unsafe_offset=(j + 1) * a.i9]), _gap(x, j + 1)),
+                     ddiv(dsub(c[unsafe_offset=(j + 1) * a.i9], c[unsafe_offset=j * a.i9]), _gap(x, j)))
         if j >= 1:
-            var l1 = one[j - 1]
-            var pushed = dmul(l1, pivots[j - 1])
+            var l1 = one[unsafe_offset=j - 1]
+            var pushed = dmul(l1, pivots[unsafe_offset=j - 1])
             d = dsub(d, dmul(l1, pushed))
-            side = dsub(side, dmul(two[j - 1], pushed))
-            r = dsub(r, dmul(l1, z[j - 1]))
+            side = dsub(side, dmul(two[unsafe_offset=j - 1], pushed))
+            r = dsub(r, dmul(l1, z[unsafe_offset=j - 1]))
         if j >= 2:
-            d = dsub(d, dmul(dmul(two[j - 2], two[j - 2]), pivots[j - 2]))
-            r = dsub(r, dmul(two[j - 2], z[j - 2]))
-        pivots[j] = d
-        one[j] = ddiv(side, d)
-        two[j] = ddiv(dmul(lam, _bent(x, weights, order, j, 2)), d)
-        z[j] = r
+            d = dsub(d, dmul(dmul(two[unsafe_offset=j - 2], two[unsafe_offset=j - 2]), pivots[unsafe_offset=j - 2]))
+            r = dsub(r, dmul(two[unsafe_offset=j - 2], z[unsafe_offset=j - 2]))
+        pivots[unsafe_offset=j] = d
+        one[unsafe_offset=j] = ddiv(side, d)
+        two[unsafe_offset=j] = ddiv(dmul(lam, _bent(x, weights, order, j, 2)), d)
+        z[unsafe_offset=j] = r
     # backwards: g the second derivatives, (s00, s01, s02) the inverse's row j from its diagonal on
     var g1 = D64_ZERO
     var g2 = D64_ZERO
@@ -491,21 +491,21 @@ def ic_gcv(u: Int, a: InterpArgs, w: StPtr):
         var j = order - 1 - back
         var g0 = D64_ZERO
         if j >= 0:
-            var l1 = one[j]
-            var l2 = two[j]
-            g0 = dsub(dsub(ddiv(z[j], pivots[j]), dmul(l1, g1)), dmul(l2, g2))
+            var l1 = one[unsafe_offset=j]
+            var l2 = two[unsafe_offset=j]
+            g0 = dsub(dsub(ddiv(z[unsafe_offset=j], pivots[unsafe_offset=j]), dmul(l1, g1)), dmul(l2, g2))
             var s02 = dneg(dadd(dmul(l1, s12), dmul(l2, s22)))
             var s01 = dneg(dadd(dmul(l1, s11), dmul(l2, s12)))
-            var s00 = dsub(dsub(ddiv(D64_ONE, pivots[j]), dmul(l1, s01)), dmul(l2, s02))
+            var s00 = dsub(dsub(ddiv(D64_ONE, pivots[unsafe_offset=j]), dmul(l1, s01)), dmul(l2, s02))
             var sides = dadd(dmul(_bent(x, weights, order, j, 1), s01), dmul(_bent(x, weights, order, j, 2), s02))
             trace = dadd(trace, dadd(dmul(_bent(x, weights, order, j, 0), s00), dmul(D64_TWO, sides)))
             s22 = s11
             s12 = s01
             s11 = s00
-        var rest = dmul(ddiv(lam, weights[j + 2]), _pulled(x, n, j + 2, g0, g1, g2))
+        var rest = dmul(ddiv(lam, weights[unsafe_offset=j + 2]), _pulled(x, n, j + 2, g0, g1, g2))
         squares = dadd(squares, dmul(rest, rest))
         g2 = g1
         g1 = g0
     var count = dfrom_int(n)
     var part = ddiv(dmul(lam, trace), count)
-    w[a.i8 + u] = ddiv(ddiv(squares, count), dmul(part, part))
+    w[unsafe_offset=a.i8 + u] = ddiv(ddiv(squares, count), dmul(part, part))

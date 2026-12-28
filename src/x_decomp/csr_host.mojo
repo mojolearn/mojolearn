@@ -35,7 +35,7 @@ def csr_mm_host(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, q: F32Ptr, dst: F32Ptr, r
             for j in range(l):
                 dst.unsafe_store(r * l + j, csr_dot_cell(ptr, idx, val, q, r, j, l))
 
-    host_parallelize(task, tasks, 4 * Int(ptr[rows]) * l)
+    host_parallelize(task, tasks, 4 * Int(ptr[unsafe_offset=rows]) * l)
 
 
 def csr_segment_sums_host(ptr: I32Ptr, val: F32Ptr, dst: F32Ptr, segments: Int):
@@ -48,7 +48,7 @@ def csr_segment_sums_host(ptr: I32Ptr, val: F32Ptr, dst: F32Ptr, segments: Int):
         for c in range(t * _CSR_TASK_ROWS, min(segments, (t + 1) * _CSR_TASK_ROWS)):  # this task's columns
             dst.unsafe_store(c, csr_segment_sum_cell(ptr, val, c))
 
-    host_parallelize(task, tasks, 2 * Int(ptr[segments]))
+    host_parallelize(task, tasks, 2 * Int(ptr[unsafe_offset=segments]))
 
 
 def csr_segment_css_host(ptr: I32Ptr, val: F32Ptr, mean: F32Ptr, dst: F32Ptr, segments: Int, rows: Int):
@@ -61,7 +61,7 @@ def csr_segment_css_host(ptr: I32Ptr, val: F32Ptr, mean: F32Ptr, dst: F32Ptr, se
         for c in range(t * _CSR_TASK_ROWS, min(segments, (t + 1) * _CSR_TASK_ROWS)):  # this task's columns
             dst.unsafe_store(c, csr_segment_css_cell(ptr, val, c, mean.unsafe_load(c), rows))
 
-    host_parallelize(task, tasks, 8 * (Int(ptr[segments]) + segments))
+    host_parallelize(task, tasks, 8 * (Int(ptr[unsafe_offset=segments]) + segments))
 
 
 def csr_cov_host(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, mean: F32Ptr,
@@ -86,7 +86,7 @@ def csr_cov_host(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32
         for a in range(run * _CSR_TASK_ROWS, min(cols, (run + 1) * _CSR_TASK_ROWS)):  # this task's columns
             csr_gram_block_cell(cptr, crow, cval, ptr, idx, val, mean, pp, blocks, blk, a, chunk_rows, rows, cols)
 
-    host_parallelize(gram, blocks * runs, 8 * Int(ptr[rows]) * cols)
+    host_parallelize(gram, blocks * runs, 8 * Int(ptr[unsafe_offset=rows]) * cols)
 
     def finish(t: Int) {imm pp, imm blocks, imm cols, imm mean, imm dst, imm rows, imm inv}:
         for a in range(t * _CSR_TASK_ROWS, min(cols, (t + 1) * _CSR_TASK_ROWS)):  # this task's covariance rows
@@ -114,7 +114,7 @@ def csr_transpose_host(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, tptr: I32Ptr, trow
     def count(b: Int) {imm ptr, imm idx, imm pc, imm chunk_rows, imm rows, imm cols}:
         csc_count_chunk_cell(ptr, idx, pc, b, chunk_rows, rows, cols)
 
-    host_parallelize(count, chunks, 4 * Int(ptr[rows]) + cols * chunks)
+    host_parallelize(count, chunks, 4 * Int(ptr[unsafe_offset=rows]) + cols * chunks)
     var col_tasks = (cols + _CSR_TASK_ROWS - 1) // _CSR_TASK_ROWS
 
     def offsets(t: Int) {imm pc, imm pt, imm chunks, imm cols}:
@@ -132,6 +132,6 @@ def csr_transpose_host(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, tptr: I32Ptr, trow
     def scatter(b: Int) {imm ptr, imm idx, imm val, imm pc, imm tptr, imm trow, imm tval, imm chunk_rows, imm rows, imm cols}:
         csc_scatter_chunk_cell(ptr, idx, val, pc, tptr, trow, tval, b, chunk_rows, rows, cols)
 
-    host_parallelize(scatter, chunks, 8 * Int(ptr[rows]))
+    host_parallelize(scatter, chunks, 8 * Int(ptr[unsafe_offset=rows]))
     _ = len(counts)
     _ = len(totals)

@@ -526,22 +526,22 @@ def pinned_block_fmax[block_size: Int](value: Float32) -> Float32:
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = value
+    red[unsafe_offset=tid] = value
     barrier()
     var step = block_size // 2
     while step > 0:
         if tid < step:
-            var other = red[tid + step]
+            var other = red[unsafe_offset=tid + step]
             comptime if SAB_MAX_PLAIN_COMPARE:
                 # SABOTAGE: the spelling row 13 closed. INERT unless the row
                 # carries both zero signs.
-                if other > red[tid]:
-                    red[tid] = other
+                if other > red[unsafe_offset=tid]:
+                    red[unsafe_offset=tid] = other
             else:
-                red[tid] = identical_fmax(red[tid], other)
+                red[unsafe_offset=tid] = identical_fmax(red[unsafe_offset=tid], other)
         barrier()
         step //= 2
-    var total = red[0]
+    var total = red[unsafe_offset=0]
     barrier()
     return total
 

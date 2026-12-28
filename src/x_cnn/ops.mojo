@@ -567,7 +567,7 @@ def pool_relu_rows_bwd_at(i: Int, dpool: FP, yconv: FP, grow: FP, f3: FP, idx: I
 def pool_relu_row_val(j: Int, dpool: FP, yconv: FP, idx: IP, p: IP) -> Float32:
     """`pool_relu_rows_bwd_at`'s stored word for the conv output at NCHW
     index `j` (lane/cnn-apple2: shared with the tiled layout kernel)."""
-    var gr = maxpool_bwd_val(j, dpool, idx, p + CP_LEN)
+    var gr = maxpool_bwd_val(j, dpool, idx, p.unsafe_offset(CP_LEN))
     return ftz(relu_bwd_val(yconv.unsafe_load(j), gr))
 
 

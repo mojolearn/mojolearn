@@ -527,8 +527,8 @@ struct _Edges(Movable):
 
         def take(k: Int) {imm given, imm by_col, imm pr, imm pc}:
             var e = Int(by_col[k])
-            pr[k] = given.rows[e]
-            pc[k] = given.cols[e]
+            pr[unsafe_offset=k] = given.rows[e]
+            pc[unsafe_offset=k] = given.cols[e]
 
         host_items(take, nnz, nnz)
         var by_row = List[Int32]()
@@ -549,12 +549,12 @@ struct _Edges(Movable):
                     total += given.vals[Int(by_col[Int(by_row[k])])]
                     k += 1
                 if (bitcast[DType.uint64](total) >> 52) & UInt64(0x7FF) == UInt64(0x7FF):  # infinite or NaN
-                    pn[u] = Int32(-1)
+                    pn[unsafe_offset=u] = Int32(-1)
                     return
-                ps[first] = total
+                ps[unsafe_offset=first] = total
                 if total != 0.0:
                     c += 1
-            pn[u] = c
+            pn[unsafe_offset=u] = c
 
         host_items(add, nr, nnz + nr)
         for u in range(nr):  # the rows' marks (one compare each)
@@ -574,9 +574,9 @@ struct _Edges(Movable):
             var at = Int(ptr[u])
             for k in range(Int(starts[u]), Int(starts[u + 1])):  # row u
                 if sums[k] != 0.0:
-                    kr[at] = Int32(u)
-                    kc[at] = cols[Int(by_row[k])]
-                    kv[at] = sums[k]
+                    kr[unsafe_offset=at] = Int32(u)
+                    kc[unsafe_offset=at] = cols[Int(by_row[k])]
+                    kv[unsafe_offset=at] = sums[k]
                     at += 1
 
         host_items(keep, nr, nnz + nr)
@@ -597,7 +597,7 @@ def _matched[K: Int, MOST: Bool = False](
     def edge(e: Int) {imm at, imm pi, imm pb, imm small_val, imm large_val, imm large_node, imm low, imm maximize}:
         wide_put[K](pb, at.weight_s + e, match_whole[K](small_val[e], low, maximize))
         wide_put[K](pb, at.weight_l + e, match_whole[K](large_val[e], low, maximize))
-        pi[at.node + e] = large_node[e]
+        pi[unsafe_offset=at.node + e] = large_node[e]
 
     host_items(edge, m, 4 * m * K)
     for i in range(s + 1):  # the offsets
@@ -646,8 +646,8 @@ def csg_most_pairs(nr: Int, nc: Int, given: SparseTriples64) raises -> List[Int3
 
     def take(k: Int) {imm given, imm by_small, imm turned, imm ps, imm pl}:
         var e = Int(by_small[k])
-        ps[k] = given.cols[e] if turned else given.rows[e]
-        pl[k] = given.rows[e] if turned else given.cols[e]
+        ps[unsafe_offset=k] = given.cols[e] if turned else given.rows[e]
+        pl[unsafe_offset=k] = given.rows[e] if turned else given.cols[e]
 
     host_items(take, m, m)
     var large_ptr = List[Int32]()
@@ -657,7 +657,7 @@ def csg_most_pairs(nr: Int, nc: Int, given: SparseTriples64) raises -> List[Int3
     var pn = node.unsafe_ptr()
 
     def turn(k: Int) {imm small, imm by_large, imm pn}:
-        pn[k] = small[Int(by_large[k])]
+        pn[unsafe_offset=k] = small[Int(by_large[k])]
 
     host_items(turn, m, m)
     var zeros = List[Float64](length=m, fill=0.0)
@@ -687,8 +687,8 @@ def csg_full_matching(
     var pv = col_val.unsafe_ptr()
 
     def turn(k: Int) {imm edges, imm order, imm pr, imm pv}:
-        pr[k] = edges.row[Int(order[k])]
-        pv[k] = edges.val[Int(order[k])]
+        pr[unsafe_offset=k] = edges.row[Int(order[k])]
+        pv[unsafe_offset=k] = edges.val[Int(order[k])]
 
     host_items(turn, m, m)
     # the bits the weights span, a part of the edges per item
@@ -709,8 +709,8 @@ def csg_full_matching(
                 size >>= 1
                 exponent += 1
             high = max(high, exponent)
-        pl[t] = low
-        ph[t] = high
+        pl[unsafe_offset=t] = low
+        ph[unsafe_offset=t] = high
 
     host_items(span, parts, 32 * m)
     var low = lows[0]

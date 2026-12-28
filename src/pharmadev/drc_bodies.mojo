@@ -109,10 +109,10 @@ def _pair_at_zero(slope: Float32) -> _Logit:
 def pd_drc_eval(model: Int, th: FPtr, tb: Int, x: Float32, grad: Bool, g: FPtr, gb: Int, stride: Int) -> Float32:
     """f(x; theta) for theta = th[tb .. tb + P); with `grad`, the P partials into g[gb + j * stride]."""
     if model == PD_DRC_LL4 or model == PD_DRC_LL5:
-        var b = th[tb]
-        var c = th[tb + 1]
-        var d = th[tb + 2]
-        var le = th[tb + 3]
+        var b = th[unsafe_offset=tb]
+        var c = th[unsafe_offset=tb + 1]
+        var d = th[unsafe_offset=tb + 2]
+        var le = th[unsafe_offset=tb + 3]
         var span = pk_s(d, c)
         var dl = Float32(0)
         var lg: _Logit
@@ -124,41 +124,41 @@ def pd_drc_eval(model: Int, th: FPtr, tb: Int, x: Float32, grad: Bool, g: FPtr, 
         if model == PD_DRC_LL4:
             if grad:
                 var h = pk_m(lg.g, lg.omg)
-                g[gb] = -pk_m(pk_m(span, h), dl)
-                g[gb + stride] = lg.omg
-                g[gb + 2 * stride] = lg.g
-                g[gb + 3 * stride] = pk_m(pk_m(span, h), b)
+                g[unsafe_offset=gb] = -pk_m(pk_m(span, h), dl)
+                g[unsafe_offset=gb + stride] = lg.omg
+                g[unsafe_offset=gb + 2 * stride] = lg.g
+                g[unsafe_offset=gb + 3 * stride] = pk_m(pk_m(span, h), b)
             return pk_fma(span, lg.g, c)
-        var ff = pk_exp(th[tb + 4])
+        var ff = pk_exp(th[unsafe_offset=tb + 4])
         var gg = Float32(0)
         if lg.g > Float32(0):
             gg = pk_exp(pk_m(ff, lg.logg))
         if grad:
             var dz = pk_m(pk_m(ff, gg), lg.omg)   # -dG/dz
-            g[gb] = -pk_m(pk_m(span, dz), dl)
-            g[gb + stride] = pk_s(Float32(1.0), gg)
-            g[gb + 2 * stride] = gg
-            g[gb + 3 * stride] = pk_m(pk_m(span, dz), b)
+            g[unsafe_offset=gb] = -pk_m(pk_m(span, dz), dl)
+            g[unsafe_offset=gb + stride] = pk_s(Float32(1.0), gg)
+            g[unsafe_offset=gb + 2 * stride] = gg
+            g[unsafe_offset=gb + 3 * stride] = pk_m(pk_m(span, dz), b)
             var glog = Float32(0)
             if gg > Float32(0):
                 glog = pk_m(pk_m(gg, lg.logg), ff)
-            g[gb + 4 * stride] = pk_m(span, glog)
+            g[unsafe_offset=gb + 4 * stride] = pk_m(span, glog)
         return pk_fma(span, gg, c)
-    var e0 = th[tb]
-    var em = th[tb + 1]
-    var led = th[tb + 2]
+    var e0 = th[unsafe_offset=tb]
+    var em = th[unsafe_offset=tb + 1]
+    var led = th[unsafe_offset=tb + 2]
     if model == PD_DRC_EMAX:
         var ed = pk_exp(led)
         var qe = Float32(0)
         if x > Float32(0):
             qe = pk_q(x, pk_a(ed, x))
         if grad:
-            g[gb] = Float32(1.0)
-            g[gb + stride] = qe
-            g[gb + 2 * stride] = -pk_m(pk_m(em, qe), pk_s(Float32(1.0), qe))
+            g[unsafe_offset=gb] = Float32(1.0)
+            g[unsafe_offset=gb + stride] = qe
+            g[unsafe_offset=gb + 2 * stride] = -pk_m(pk_m(em, qe), pk_s(Float32(1.0), qe))
         return pk_fma(em, qe, e0)
     # sigEmax: q = 1 / (1 + exp(-h (log x - log ed50))) = omg of z = h (log x - log ed50)
-    var hh = th[tb + 3]
+    var hh = th[unsafe_offset=tb + 3]
     var dls = Float32(0)
     var lgs: _Logit
     if x > Float32(0):
@@ -169,10 +169,10 @@ def pd_drc_eval(model: Int, th: FPtr, tb: Int, x: Float32, grad: Bool, g: FPtr, 
     var q = lgs.omg
     if grad:
         var qq = pk_m(q, lgs.g)   # dq/dz = q (1 - q)
-        g[gb] = Float32(1.0)
-        g[gb + stride] = q
-        g[gb + 2 * stride] = -pk_m(pk_m(em, qq), hh)
-        g[gb + 3 * stride] = pk_m(pk_m(em, qq), dls)
+        g[unsafe_offset=gb] = Float32(1.0)
+        g[unsafe_offset=gb + stride] = q
+        g[unsafe_offset=gb + 2 * stride] = -pk_m(pk_m(em, qq), hh)
+        g[unsafe_offset=gb + 3 * stride] = pk_m(pk_m(em, qq), dls)
     return pk_fma(em, q, e0)
 
 
@@ -180,8 +180,8 @@ def _rss(model: Int, th: FPtr, tb: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w
     """sum over the rows, ascending, of w (y - f)^2 (fused)."""
     var acc = Float32(0)
     for r in range(r0, r1):
-        var res = pk_s(resp[r], pd_drc_eval(model, th, tb, dose[r], False, th, tb, 0))
-        var w = wts[r] if has_w else Float32(1.0)
+        var res = pk_s(resp[unsafe_offset=r], pd_drc_eval(model, th, tb, dose[unsafe_offset=r], False, th, tb, 0))
+        var w = wts[unsafe_offset=r] if has_w else Float32(1.0)
         acc = pk_fma(pk_m(w, res), res, acc)
     return acc
 
@@ -192,12 +192,12 @@ def _fill(model: Int, th: FPtr, tb: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_
     var rb = ab + ld * p
     for i in range(n):
         var r = r0 + i
-        var f = pd_drc_eval(model, th, tb, dose[r], True, ws, ab + i, ld)
-        var sw = pk_sqrt(wts[r]) if has_w else Float32(1.0)
-        ws[rb + i] = pk_m(sw, pk_s(resp[r], f))
+        var f = pd_drc_eval(model, th, tb, dose[unsafe_offset=r], True, ws, ab + i, ld)
+        var sw = pk_sqrt(wts[unsafe_offset=r]) if has_w else Float32(1.0)
+        ws[unsafe_offset=rb + i] = pk_m(sw, pk_s(resp[unsafe_offset=r], f))
         if has_w:
             for j in range(p):
-                ws[ab + i + j * ld] = pk_m(sw, ws[ab + i + j * ld])
+                ws[unsafe_offset=ab + i + j * ld] = pk_m(sw, ws[unsafe_offset=ab + i + j * ld])
 
 
 def _qr_solve(ws: FPtr, ab: Int, ld: Int, rows: Int, p: Int, rdiag: Int, delta: Int) -> Bool:
@@ -208,55 +208,55 @@ def _qr_solve(ws: FPtr, ab: Int, ld: Int, rows: Int, p: Int, rdiag: Int, delta: 
         var cj = ab + j * ld
         var nrm2 = Float32(0)
         for i in range(j, rows):
-            nrm2 = pk_fma(ws[cj + i], ws[cj + i], nrm2)
+            nrm2 = pk_fma(ws[unsafe_offset=cj + i], ws[unsafe_offset=cj + i], nrm2)
         var nrm = pk_sqrt(nrm2)
         if not (nrm > Float32(0)) or not pk_finite(nrm):
             return False
-        var ajj = ws[cj + j]
+        var ajj = ws[unsafe_offset=cj + j]
         var alpha = -nrm if ajj >= Float32(0) else nrm   # the pinned reflector sign
-        ws[cj + j] = pk_s(ajj, alpha)
+        ws[unsafe_offset=cj + j] = pk_s(ajj, alpha)
         var vn = Float32(0)
         for i in range(j, rows):
-            vn = pk_fma(ws[cj + i], ws[cj + i], vn)
-        ws[rdiag + j] = alpha
+            vn = pk_fma(ws[unsafe_offset=cj + i], ws[unsafe_offset=cj + i], vn)
+        ws[unsafe_offset=rdiag + j] = alpha
         if not (vn > Float32(0)):
             continue  # the column is already e_j times alpha: the reflector is the identity
         for k in range(j + 1, p):
             var ck = ab + k * ld
             var sdot = Float32(0)
             for i in range(j, rows):
-                sdot = pk_fma(ws[cj + i], ws[ck + i], sdot)
+                sdot = pk_fma(ws[unsafe_offset=cj + i], ws[unsafe_offset=ck + i], sdot)
             var fct = pk_q(pk_m(Float32(2.0), sdot), vn)
             for i in range(j, rows):
-                ws[ck + i] = pk_fma(-fct, ws[cj + i], ws[ck + i])
+                ws[unsafe_offset=ck + i] = pk_fma(-fct, ws[unsafe_offset=cj + i], ws[unsafe_offset=ck + i])
         var sr = Float32(0)
         for i in range(j, rows):
-            sr = pk_fma(ws[cj + i], ws[rb + i], sr)
+            sr = pk_fma(ws[unsafe_offset=cj + i], ws[unsafe_offset=rb + i], sr)
         var fr = pk_q(pk_m(Float32(2.0), sr), vn)
         for i in range(j, rows):
-            ws[rb + i] = pk_fma(-fr, ws[cj + i], ws[rb + i])
+            ws[unsafe_offset=rb + i] = pk_fma(-fr, ws[unsafe_offset=cj + i], ws[unsafe_offset=rb + i])
     for jj in range(p):  # back substitution, the last unknown first
         var j = p - 1 - jj
-        var acc = ws[rb + j]
+        var acc = ws[unsafe_offset=rb + j]
         for k in range(j + 1, p):
-            acc = pk_fma(-ws[ab + j + k * ld], ws[delta + k], acc)
-        var v = pk_q(acc, ws[rdiag + j])
+            acc = pk_fma(-ws[unsafe_offset=ab + j + k * ld], ws[unsafe_offset=delta + k], acc)
+        var v = pk_q(acc, ws[unsafe_offset=rdiag + j])
         if not pk_finite(v):
             return False
-        ws[delta + j] = v
+        ws[unsafe_offset=delta + j] = v
     return True
 
 
 def _self_start(model: Int, dose: FPtr, resp: FPtr, r0: Int, r1: Int, ws: FPtr, th: Int):
     """The pinned start (module docstring) into ws[th ..]."""
-    var ymin = resp[r0]
-    var ymax = resp[r0]
-    var dmin = dose[r0]
-    var dmax = dose[r0]
+    var ymin = resp[unsafe_offset=r0]
+    var ymax = resp[unsafe_offset=r0]
+    var dmin = dose[unsafe_offset=r0]
+    var dmax = dose[unsafe_offset=r0]
     var pmin = Float32(0)   # the smallest positive dose (0: none yet)
     for r in range(r0, r1):
-        var y = resp[r]
-        var x = dose[r]
+        var y = resp[unsafe_offset=r]
+        var x = dose[unsafe_offset=r]
         if y < ymin:
             ymin = y
         if y > ymax:
@@ -277,9 +277,9 @@ def _self_start(model: Int, dose: FPtr, resp: FPtr, r0: Int, r1: Int, ws: FPtr, 
         var sy = Float32(0)
         var k = 0
         for r in range(r0, r1):  # pass 1: the means over the positive doses
-            if dose[r] > Float32(0):
-                sx = pk_a(sx, pk_log(dose[r]))
-                sy = pk_a(sy, pk_log(pk_q(pk_s(hi, resp[r]), pk_s(resp[r], lo))))
+            if dose[unsafe_offset=r] > Float32(0):
+                sx = pk_a(sx, pk_log(dose[unsafe_offset=r]))
+                sy = pk_a(sy, pk_log(pk_q(pk_s(hi, resp[unsafe_offset=r]), pk_s(resp[unsafe_offset=r], lo))))
                 k += 1
         var b = Float32(1.0)
         var le = Float32(0)
@@ -291,9 +291,9 @@ def _self_start(model: Int, dose: FPtr, resp: FPtr, r0: Int, r1: Int, ws: FPtr, 
                 var sxx = Float32(0)
                 var sxy = Float32(0)
                 for r in range(r0, r1):  # pass 2: the centred sums
-                    if dose[r] > Float32(0):
-                        var dx = pk_s(pk_log(dose[r]), xbar)
-                        var dy = pk_s(pk_log(pk_q(pk_s(hi, resp[r]), pk_s(resp[r], lo))), ybar)
+                    if dose[unsafe_offset=r] > Float32(0):
+                        var dx = pk_s(pk_log(dose[unsafe_offset=r]), xbar)
+                        var dy = pk_s(pk_log(pk_q(pk_s(hi, resp[unsafe_offset=r]), pk_s(resp[unsafe_offset=r], lo))), ybar)
                         sxx = pk_fma(dx, dx, sxx)
                         sxy = pk_fma(dx, dy, sxy)
                 if sxx > Float32(0):
@@ -301,33 +301,33 @@ def _self_start(model: Int, dose: FPtr, resp: FPtr, r0: Int, r1: Int, ws: FPtr, 
                     if slope != Float32(0) and pk_finite(slope):
                         b = slope
                         le = pk_s(xbar, pk_q(ybar, slope))
-        ws[th] = b
-        ws[th + 1] = ymin
-        ws[th + 2] = ymax
-        ws[th + 3] = le
+        ws[unsafe_offset=th] = b
+        ws[unsafe_offset=th + 1] = ymin
+        ws[unsafe_offset=th + 2] = ymax
+        ws[unsafe_offset=th + 3] = le
         if model == PD_DRC_LL5:
-            ws[th + 4] = Float32(0)   # log f = 0: f = 1, LL.4
+            ws[unsafe_offset=th + 4] = Float32(0)   # log f = 0: f = 1, LL.4
         return
     var s0 = Float32(0)
     var n0 = 0
     var s1 = Float32(0)
     var n1 = 0
     for r in range(r0, r1):
-        if dose[r] == dmin:
-            s0 = pk_a(s0, resp[r])
+        if dose[unsafe_offset=r] == dmin:
+            s0 = pk_a(s0, resp[unsafe_offset=r])
             n0 += 1
-        if dose[r] == dmax:
-            s1 = pk_a(s1, resp[r])
+        if dose[unsafe_offset=r] == dmax:
+            s1 = pk_a(s1, resp[unsafe_offset=r])
             n1 += 1
     var e0 = pk_q(s0, Float32(n0))
-    ws[th] = e0
-    ws[th + 1] = pk_s(pk_q(s1, Float32(n1)), e0)
+    ws[unsafe_offset=th] = e0
+    ws[unsafe_offset=th + 1] = pk_s(pk_q(s1, Float32(n1)), e0)
     var led = Float32(0)
     if pmin > Float32(0):
         led = pk_m(Float32(0.5), pk_a(pk_log(pmin), pk_log(dmax)))
-    ws[th + 2] = led
+    ws[unsafe_offset=th + 2] = led
     if model == PD_DRC_SIGEMAX:
-        ws[th + 3] = Float32(1.0)
+        ws[unsafe_offset=th + 3] = Float32(1.0)
 
 
 def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: Bool, start: FPtr, has_start: Bool,
@@ -336,31 +336,31 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
     """Curve cv: its fitted parameters (reported form) into params[cv * p ..], their standard errors into
     se[cv * p ..], RSS and sigma into stats[cv * PD_DRC_STATS ..], status, iterations, residual degrees of freedom
     and the row status into ist[cv * PD_DRC_INTS ..]."""
-    var r0 = Int(off[cv])
-    var r1 = Int(off[cv + 1])
+    var r0 = Int(off[unsafe_offset=cv])
+    var r1 = Int(off[unsafe_offset=cv + 1])
     var n = r1 - r0
     var nan = pd_nan()
     for j in range(p):
-        params[cv * p + j] = nan
-        se[cv * p + j] = nan
-    stats[cv * PD_DRC_STATS] = nan
-    stats[cv * PD_DRC_STATS + 1] = nan
+        params[unsafe_offset=cv * p + j] = nan
+        se[unsafe_offset=cv * p + j] = nan
+    stats[unsafe_offset=cv * PD_DRC_STATS] = nan
+    stats[unsafe_offset=cv * PD_DRC_STATS + 1] = nan
     var ib = cv * PD_DRC_INTS
-    ist[ib] = Int32(PD_FIT_FAILED)
-    ist[ib + 1] = Int32(0)
-    ist[ib + 2] = Int32(n - p)
-    ist[ib + 3] = Int32(PD_OK)
+    ist[unsafe_offset=ib] = Int32(PD_FIT_FAILED)
+    ist[unsafe_offset=ib + 1] = Int32(0)
+    ist[unsafe_offset=ib + 2] = Int32(n - p)
+    ist[unsafe_offset=ib + 3] = Int32(PD_OK)
     # ---- the rows: finite non-negative doses, finite responses, positive finite weights (refused by name)
     for r in range(r0, r1):
-        var bad = not pk_finite(dose[r]) or dose[r] < Float32(0) or not pk_finite(resp[r])
+        var bad = not pk_finite(dose[unsafe_offset=r]) or dose[unsafe_offset=r] < Float32(0) or not pk_finite(resp[unsafe_offset=r])
         if has_w:
-            bad = bad or not pk_finite(wts[r]) or not (wts[r] > Float32(0))
+            bad = bad or not pk_finite(wts[unsafe_offset=r]) or not (wts[unsafe_offset=r] > Float32(0))
         if bad:
-            ist[ib + 1] = Int32(r)
-            ist[ib + 3] = Int32(PD_ERR_DOSE)
+            ist[unsafe_offset=ib + 1] = Int32(r)
+            ist[unsafe_offset=ib + 3] = Int32(PD_ERR_DOSE)
             return
     if n <= p:
-        ist[ib] = Int32(PD_FIT_TOO_FEW)
+        ist[unsafe_offset=ib] = Int32(PD_FIT_TOO_FEW)
         return
     var ld = n + p
     var ab = (r0 + cv * p) * (p + 1) + cv * (6 * p + p * p)
@@ -374,18 +374,18 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
     # ---- the start
     if has_start:
         for j in range(p):
-            var v = start[cv * p + j]
+            var v = start[unsafe_offset=cv * p + j]
             if pd_drc_is_log(model, j):
                 if not (v > Float32(0)):
                     return   # a non-positive e, f or ed50: failed
                 v = pk_log(v)
-            ws[th + j] = v
+            ws[unsafe_offset=th + j] = v
     else:
         _self_start(model, dose, resp, r0, r1, ws, th)
     for j in range(p):
-        if not pk_finite(ws[th + j]):
+        if not pk_finite(ws[unsafe_offset=th + j]):
             return
-        ws[dsc + j] = Float32(0)
+        ws[unsafe_offset=dsc + j] = Float32(0)
     var rss = _rss(model, ws, th, dose, resp, wts, has_w, r0, r1)
     if not pk_finite(rss):
         return
@@ -401,10 +401,10 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
         for j in range(p):  # D_j = the largest column norm seen
             var acc = Float32(0)
             for i in range(n):
-                acc = pk_fma(ws[ab + i + j * ld], ws[ab + i + j * ld], acc)
+                acc = pk_fma(ws[unsafe_offset=ab + i + j * ld], ws[unsafe_offset=ab + i + j * ld], acc)
             var nrm = pk_sqrt(acc)
-            if nrm > ws[dsc + j]:
-                ws[dsc + j] = nrm
+            if nrm > ws[unsafe_offset=dsc + j]:
+                ws[unsafe_offset=dsc + j] = nrm
         var accepted = False
         var fresh = True
         while not accepted and not done:  # the damping of one Jacobian: at most ~23 solves (1e-12 .. 1e10)
@@ -414,20 +414,20 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
             var sl = pk_sqrt(lam)
             for j in range(p):  # the damping rows
                 for k in range(p):
-                    ws[ab + n + j + k * ld] = Float32(0)
-                var dj = ws[dsc + j] if ws[dsc + j] > Float32(0) else Float32(1.0)
-                ws[ab + n + j + j * ld] = pk_m(sl, dj)
-                ws[ab + ld * p + n + j] = Float32(0)
+                    ws[unsafe_offset=ab + n + j + k * ld] = Float32(0)
+                var dj = ws[unsafe_offset=dsc + j] if ws[unsafe_offset=dsc + j] > Float32(0) else Float32(1.0)
+                ws[unsafe_offset=ab + n + j + j * ld] = pk_m(sl, dj)
+                ws[unsafe_offset=ab + ld * p + n + j] = Float32(0)
             var ok = _qr_solve(ws, ab, ld, ld, p, rdg, dl)
             var rss_t = rss
             if ok:
                 for j in range(p):
-                    ws[tr + j] = pk_a(ws[th + j], ws[dl + j])
+                    ws[unsafe_offset=tr + j] = pk_a(ws[unsafe_offset=th + j], ws[unsafe_offset=dl + j])
                 rss_t = _rss(model, ws, tr, dose, resp, wts, has_w, r0, r1)
             if ok and pk_finite(rss_t) and rss_t < rss:   # THE DECISION: strictly lower
                 var rel = pk_q(pk_s(rss, rss_t), rss)
                 for j in range(p):
-                    ws[th + j] = ws[tr + j]
+                    ws[unsafe_offset=th + j] = ws[unsafe_offset=tr + j]
                 rss = rss_t
                 lam = pk_m(lam, PD_LM_DOWN)
                 if lam < PD_LM_LAMBDA_MIN:
@@ -441,14 +441,14 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
                 if lam > PD_LM_LAMBDA_MAX:
                     status = PD_FIT_STATIONARY
                     done = True
-    ist[ib] = Int32(status)
-    ist[ib + 1] = Int32(it)
+    ist[unsafe_offset=ib] = Int32(status)
+    ist[unsafe_offset=ib + 1] = Int32(it)
     var sigma2 = pk_q(rss, Float32(n - p))
-    stats[cv * PD_DRC_STATS] = rss
-    stats[cv * PD_DRC_STATS + 1] = pk_sqrt(sigma2)
+    stats[unsafe_offset=cv * PD_DRC_STATS] = rss
+    stats[unsafe_offset=cv * PD_DRC_STATS + 1] = pk_sqrt(sigma2)
     for j in range(p):  # the reported parameters
-        var v = ws[th + j]
-        params[cv * p + j] = pk_exp(v) if pd_drc_is_log(model, j) else v
+        var v = ws[unsafe_offset=th + j]
+        params[unsafe_offset=cv * p + j] = pk_exp(v) if pd_drc_is_log(model, j) else v
     # ---- standard errors from the undamped QR at the solution
     _fill(model, ws, th, dose, resp, wts, has_w, r0, n, ws, ab, ld, p)
     if not _qr_solve(ws, ab, ld, n, p, rdg, dl):
@@ -458,11 +458,11 @@ def pd_drc_curve(model: Int, p: Int, dose: FPtr, resp: FPtr, wts: FPtr, has_w: B
             var j = p - 1 - jj
             var acc = Float32(1.0) if j == kk else Float32(0)
             for k in range(j + 1, p):
-                acc = pk_fma(-ws[ab + j + k * ld], ws[rinv + k + kk * p], acc)
-            ws[rinv + j + kk * p] = pk_q(acc, ws[rdg + j])
+                acc = pk_fma(-ws[unsafe_offset=ab + j + k * ld], ws[unsafe_offset=rinv + k + kk * p], acc)
+            ws[unsafe_offset=rinv + j + kk * p] = pk_q(acc, ws[unsafe_offset=rdg + j])
     for j in range(p):
         var acc = Float32(0)
         for k in range(p):
-            acc = pk_fma(ws[rinv + j + k * p], ws[rinv + j + k * p], acc)
+            acc = pk_fma(ws[unsafe_offset=rinv + j + k * p], ws[unsafe_offset=rinv + j + k * p], acc)
         var s = pk_sqrt(pk_m(sigma2, acc))
-        se[cv * p + j] = pk_m(params[cv * p + j], s) if pd_drc_is_log(model, j) else s
+        se[unsafe_offset=cv * p + j] = pk_m(params[unsafe_offset=cv * p + j], s) if pd_drc_is_log(model, j) else s

@@ -7,6 +7,6 @@ diff --git a/x_prep/scorecard_device.mojo b/x_prep/scorecard_device.mojo
          var s = 0
 -        for k in range(c):  # driver-loop: over the column's actual chunks (na / SC_TAIL_CHUNK records)
 +        for k in range(1, c):  # driver-loop: over the column's actual chunks (na / SC_TAIL_CHUNK records)  # SABOTAGE faults-scorecard-psi-chunks-gpu (lane faults, 2026-12-06): the first chunk of actual rows dropped from the counts, population_stability_index / characteristic_stability_index move on a GPU column only, the host is untouched
-             s += Int(apart[(j * c + k) * (nbi + 1) + r])
-         acnt[r] = Int32(s)
+             s += Int(apart[unsafe_offset=(j * c + k) * (nbi + 1) + r])
+         acnt[unsafe_offset=r] = Int32(s)
      sc_psi_finish(j, Int(ne), Int(na), nbi, eps, outi, outf)

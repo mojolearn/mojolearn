@@ -90,34 +90,34 @@ def _rows[PINNED: Bool = False](Cb: PF, n: Int, meq: Int, mineq: Int, C: PF, rb:
     for i in range(meq + mineq):  # native data loop (the problem's linear rows, in the block's order)
         var neg = i >= meq
         for j in range(n):  # native data loop (one row's coefficients)
-            var v = Cb[i * w + j]
-            C[k * n + j] = _nd_sub(Float32(0), v) if neg else v
-        var bv = Cb[i * w + n]
-        rb[k] = _nd_sub(Float32(0), bv) if neg else bv
-        kind[k] = Float32(1) if neg else Float32(0)
+            var v = Cb[unsafe_offset=i * w + j]
+            C[unsafe_offset=k * n + j] = _nd_sub(Float32(0), v) if neg else v
+        var bv = Cb[unsafe_offset=i * w + n]
+        rb[unsafe_offset=k] = _nd_sub(Float32(0), bv) if neg else bv
+        kind[unsafe_offset=k] = Float32(1) if neg else Float32(0)
         k += 1
-    var lb = Cb + (meq + mineq) * w
-    var ub = lb + n
+    var lb = Cb.unsafe_offset((meq + mineq) * w)
+    var ub = lb.unsafe_offset(n)
     for j in range(n):  # native data loop (the bounds by ascending variable: upper, then lower)
         comptime if PINNED:
-            if not _no_bound(ub[j]) and lb[j] == ub[j]:
+            if not _no_bound(ub[unsafe_offset=j]) and lb[unsafe_offset=j] == ub[unsafe_offset=j]:
                 for t in range(n):  # native data loop (one bound row)
-                    C[k * n + t] = Float32(1) if t == j else Float32(0)
-                rb[k] = ub[j]
-                kind[k] = Float32(0)
+                    C[unsafe_offset=k * n + t] = Float32(1) if t == j else Float32(0)
+                rb[unsafe_offset=k] = ub[unsafe_offset=j]
+                kind[unsafe_offset=k] = Float32(0)
                 k += 1
                 continue
-        if not _no_bound(ub[j]):
+        if not _no_bound(ub[unsafe_offset=j]):
             for t in range(n):  # native data loop (one bound row)
-                C[k * n + t] = Float32(1) if t == j else Float32(0)
-            rb[k] = ub[j]
-            kind[k] = Float32(1)
+                C[unsafe_offset=k * n + t] = Float32(1) if t == j else Float32(0)
+            rb[unsafe_offset=k] = ub[unsafe_offset=j]
+            kind[unsafe_offset=k] = Float32(1)
             k += 1
-        if not _no_bound(lb[j]):
+        if not _no_bound(lb[unsafe_offset=j]):
             for t in range(n):  # native data loop (one bound row)
-                C[k * n + t] = Float32(-1) if t == j else Float32(0)
-            rb[k] = _nd_sub(Float32(0), lb[j])
-            kind[k] = Float32(1)
+                C[unsafe_offset=k * n + t] = Float32(-1) if t == j else Float32(0)
+            rb[unsafe_offset=k] = _nd_sub(Float32(0), lb[unsafe_offset=j])
+            kind[unsafe_offset=k] = Float32(1)
             k += 1
     return k
 
@@ -125,23 +125,23 @@ def _rows[PINNED: Bool = False](Cb: PF, n: Int, meq: Int, mineq: Int, C: PF, rb:
 def _values(C: PF, rb: PF, x: PF, n: Int, rows: Int, c: PF):
     """c_i = C_i x - rb_i."""
     for i in range(rows):  # native data loop (the rows)
-        c[i] = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
+        c[unsafe_offset=i] = _nd_sub(opt_dot(C.unsafe_offset(i * n), x, n), rb[unsafe_offset=i])
 
 
 def _viol(c: PF, kind: PF, rows: Int) -> Float32:
     var v = Float32(0)
     for i in range(rows):  # native data loop (the rows, ascending)
-        if kind[i] == Float32(0):
-            v = _nd_add(v, opt_abs(c[i]))
-        elif c[i] > Float32(0):
-            v = _nd_add(v, c[i])
+        if kind[unsafe_offset=i] == Float32(0):
+            v = _nd_add(v, opt_abs(c[unsafe_offset=i]))
+        elif c[unsafe_offset=i] > Float32(0):
+            v = _nd_add(v, c[unsafe_offset=i])
     return v
 
 
 def _set_identity(H: PF, n: Int):
     for i in range(n):  # native data loop (the matrix rows)
         for j in range(n):  # native data loop (one row)
-            H[i * n + j] = Float32(1) if i == j else Float32(0)
+            H[unsafe_offset=i * n + j] = Float32(1) if i == j else Float32(0)
 
 
 def _direction(H: PF, g: PF, n: Int, C: PF, kind: PF, c: PF, rows: Int, CH: PF, K: PF, hv: PF, lam: PF, u: PF,
@@ -150,36 +150,36 @@ def _direction(H: PF, g: PF, n: Int, C: PF, kind: PF, c: PF, rows: Int, CH: PF, 
     for i in range(rows):  # native data loop (CH = C H, row by row)
         for j in range(n):  # native data loop (one row of C H)
             # H starts as the identity and `_bfgs` writes H_ij and H_ji the same word: its row j is its column j
-            CH[i * n + j] = opt_dot(C + i * n, H + j * n, n)
+            CH[unsafe_offset=i * n + j] = opt_dot(C.unsafe_offset(i * n), H.unsafe_offset(j * n), n)
     for i in range(rows):  # native data loop (K = CH C', h = CH g - c)
         for k in range(rows):  # native data loop (one row of K)
-            K[i * rows + k] = opt_dot(CH + i * n, C + k * n, n)
-        hv[i] = _nd_sub(opt_dot(CH + i * n, g, n), c[i])
-        lam[i] = Float32(0)
+            K[unsafe_offset=i * rows + k] = opt_dot(CH.unsafe_offset(i * n), C.unsafe_offset(k * n), n)
+        hv[unsafe_offset=i] = _nd_sub(opt_dot(CH.unsafe_offset(i * n), g, n), c[unsafe_offset=i])
+        lam[unsafe_offset=i] = Float32(0)
     var sweeps = QP_SWEEP_BASE + QP_SWEEP_PER_ROW * rows
     for _ in range(sweeps):  # native data loop (Hildreth's sweeps, bounded)
         var change = Float32(0)
         var big = Float32(0)
         for i in range(rows):  # native data loop (the rows in order: each reads the newest lam)
-            var kii = K[i * rows + i]
+            var kii = K[unsafe_offset=i * rows + i]
             if kii <= SQP_KII_MIN:
                 continue
-            var w = _nd_add(opt_dot(K + i * rows, lam, rows), hv[i])
-            var nl = _nd_sub(lam[i], _nd_div(w, kii))
-            if kind[i] != Float32(0) and nl < Float32(0):
+            var w = _nd_add(opt_dot(K.unsafe_offset(i * rows), lam, rows), hv[unsafe_offset=i])
+            var nl = _nd_sub(lam[unsafe_offset=i], _nd_div(w, kii))
+            if kind[unsafe_offset=i] != Float32(0) and nl < Float32(0):
                 nl = Float32(0)
-            change = opt_max(change, opt_abs(_nd_sub(nl, lam[i])))
-            lam[i] = nl
+            change = opt_max(change, opt_abs(_nd_sub(nl, lam[unsafe_offset=i])))
+            lam[unsafe_offset=i] = nl
             big = opt_max(big, opt_abs(nl))
         if change <= _nd_mul(SQP_LAM_TOL, _nd_add(Float32(1), big)):
             break
     for j in range(n):  # native data loop (u = g + C' lam, each word a fold over the rows, ascending)
-        var acc = g[j]
+        var acc = g[unsafe_offset=j]
         for i in range(rows):  # native data loop (the rows)
-            acc = _nd_add(acc, _nd_mul(C[i * n + j], lam[i]))
-        u[j] = acc
+            acc = _nd_add(acc, _nd_mul(C[unsafe_offset=i * n + j], lam[unsafe_offset=i]))
+        u[unsafe_offset=j] = acc
     for i in range(n):  # native data loop (d = -H u)
-        d[i] = _nd_sub(Float32(0), opt_dot(H + i * n, u, n))
+        d[unsafe_offset=i] = _nd_sub(Float32(0), opt_dot(H.unsafe_offset(i * n), u, n))
 
 
 def _bfgs(H: PF, n: Int, s: PF, y: PF, hy: PF):
@@ -187,14 +187,14 @@ def _bfgs(H: PF, n: Int, s: PF, y: PF, hy: PF):
     var sy = opt_dot(s, y, n)
     var rho = _nd_div(Float32(1), sy)
     for i in range(n):  # native data loop (hy = H y)
-        hy[i] = opt_dot(H + i * n, y, n)
+        hy[unsafe_offset=i] = opt_dot(H.unsafe_offset(i * n), y, n)
     var yhy = opt_dot(y, hy, n)
     var coef = _nd_add(_nd_mul(_nd_mul(rho, rho), yhy), rho)
     for i in range(n):  # native data loop (the matrix rows)
         for j in range(n):  # native data loop (one row)
-            var cross = _nd_add(_nd_mul(hy[i], s[j]), _nd_mul(s[i], hy[j]))
-            var v = _nd_sub(H[i * n + j], _nd_mul(rho, cross))
-            H[i * n + j] = _nd_add(v, _nd_mul(coef, _nd_mul(s[i], s[j])))
+            var cross = _nd_add(_nd_mul(hy[unsafe_offset=i], s[unsafe_offset=j]), _nd_mul(s[unsafe_offset=i], hy[unsafe_offset=j]))
+            var v = _nd_sub(H[unsafe_offset=i * n + j], _nd_mul(rho, cross))
+            H[unsafe_offset=i * n + j] = _nd_add(v, _nd_mul(coef, _nd_mul(s[unsafe_offset=i], s[unsafe_offset=j])))
 
 
 @always_inline
@@ -219,11 +219,11 @@ def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, scr: PF,
     if neq > 0:
         um_outputs(eq, scr, x, c)
     if niq > 0:
-        var low = c + neq
+        var low = c.unsafe_offset(neq)
         um_outputs(iq, scr, x, low)
         for i in range(niq):  # native data loop (the two sides of a value)
-            low[niq + i] = _nd_sub(low[i], limits[niq + i])
-            low[i] = _nd_sub(limits[i], low[i])
+            low[unsafe_offset=niq + i] = _nd_sub(low[unsafe_offset=i], limits[unsafe_offset=niq + i])
+            low[unsafe_offset=i] = _nd_sub(limits[unsafe_offset=i], low[unsafe_offset=i])
 
 
 @always_inline
@@ -242,18 +242,18 @@ def _rule_rows[DIFF: Bool](eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, sl
             comptime if DIFF:
                 var scheme = eq_scheme if part == 0 else iq_scheme
                 if scheme != DIFF_EXACT:
-                    difference_column(scheme, plan, x, n, k, scr, scr + 2 * slots, spare, col, count, Float32(0), sides[k],
-                                      sides[n + k])
+                    difference_column(scheme, plan, x, n, k, scr, scr.unsafe_offset(2 * slots), spare, col, count, Float32(0), sides[unsafe_offset=k],
+                                      sides[unsafe_offset=n + k])
                 else:
-                    um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
+                    um_jacobian_column(plan, scr, scr.unsafe_offset(2 * slots), k, col)
             else:
-                um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
+                um_jacobian_column(plan, scr, scr.unsafe_offset(2 * slots), k, col)
             for i in range(count):  # native data loop (one column)
                 if part == 0:
-                    C[i * n + k] = col[i]
+                    C[unsafe_offset=i * n + k] = col[unsafe_offset=i]
                 else:
-                    C[(neq + i) * n + k] = _nd_sub(Float32(0), col[i])
-                    C[(neq + niq + i) * n + k] = col[i]
+                    C[unsafe_offset=(neq + i) * n + k] = _nd_sub(Float32(0), col[unsafe_offset=i])
+                    C[unsafe_offset=(neq + niq + i) * n + k] = col[unsafe_offset=i]
 
 
 @always_inline
@@ -261,8 +261,8 @@ def _rule_pull(C: PF, lam: PF, rules: Int, n: Int, sign: Bool, dst: PF):
     """dst + or - sum_i lam_i C_i over the program rows, ascending."""
     for i in range(rules):  # native data loop (the program rows)
         for j in range(n):  # native data loop (one row)
-            var v = _nd_mul(lam[i], C[i * n + j])
-            dst[j] = _nd_add(dst[j], v) if sign else _nd_sub(dst[j], v)
+            var v = _nd_mul(lam[unsafe_offset=i], C[unsafe_offset=i * n + j])
+            dst[unsafe_offset=j] = _nd_add(dst[unsafe_offset=j], v) if sign else _nd_sub(dst[unsafe_offset=j], v)
 
 
 @always_inline
@@ -280,44 +280,44 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
     the programs eq (neq values) and iq (niq, between `limits`) are constraints too; `slots` the larger program's. DIFF:
     their Jacobians by `eq_scheme` and `iq_scheme` (`_rule_rows`; hy is free wherever it forms them)."""
     var g = ws
-    var gn = g + n
-    var d = gn + n
-    var xn = d + n
-    var s = xn + n
-    var y = s + n
-    var hy = y + n
-    var u = hy + n
-    var H = u + n
+    var gn = g.unsafe_offset(n)
+    var d = gn.unsafe_offset(n)
+    var xn = d.unsafe_offset(n)
+    var s = xn.unsafe_offset(n)
+    var y = s.unsafe_offset(n)
+    var hy = y.unsafe_offset(n)
+    var u = hy.unsafe_offset(n)
+    var H = u.unsafe_offset(n)
     var rules = neq + 2 * niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
-    var C = H + n * n
-    var rb = C + cap * n
-    var rk = rb + cap
-    var c = rk + cap
-    var cn = c + cap
-    var hv = cn + cap
-    var lam = hv + cap
-    var CH = lam + cap
-    var K = CH + cap * n
-    var tmp = K + cap * cap
+    var C = H.unsafe_offset(n * n)
+    var rb = C.unsafe_offset(cap * n)
+    var rk = rb.unsafe_offset(cap)
+    var c = rk.unsafe_offset(cap)
+    var cn = c.unsafe_offset(cap)
+    var hv = cn.unsafe_offset(cap)
+    var lam = hv.unsafe_offset(cap)
+    var CH = lam.unsafe_offset(cap)
+    var K = CH.unsafe_offset(cap * n)
+    var tmp = K.unsafe_offset(cap * cap)
     # the layout: 8 n-vectors, H (n x n), C (rows x n), six rows-vectors (rb, rk, c, cn, hv, lam), CH (rows x n),
     # K (rows x rows), then the objective's words: opt_slsqp_scratch + max(m, 1)
     var rows = _rows(Cb, n, meq, mineq, C, rb, rk)
     var fixed = rows                       # the linear rows; the program rows come after them
-    var col = tmp + max(m, 1)              # RULES: the programs' words
-    var scr = col + rules
+    var col = tmp.unsafe_offset(max(m, 1))              # RULES: the programs' words
+    var scr = col.unsafe_offset(rules)
     comptime if RULES:
         for i in range(rules):  # native data loop (the program rows' kinds)
-            rk[rows + i] = Float32(0) if i < neq else Float32(1)
+            rk[unsafe_offset=rows + i] = Float32(0) if i < neq else Float32(1)
         rows += rules
     _set_identity(H, n)
     var f = opt_objective(kind, x, n, A, b, m, alpha, g, True, tmp)
     var nfev = 1
     _values(C, rb, x, n, fixed, c)
     comptime if RULES:
-        _rule_values(eq, neq, iq, niq, limits, x, scr, c + fixed)
-        _rule_rows[DIFF](eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy,
-                         Cb + (meq + mineq) * (n + 1))
+        _rule_values(eq, neq, iq, niq, limits, x, scr, c.unsafe_offset(fixed))
+        _rule_rows[DIFF](eq, neq, iq, niq, x, n, slots, scr, col, C.unsafe_offset(fixed * n), eq_scheme, iq_scheme, hy,
+                         Cb.unsafe_offset((meq + mineq) * (n + 1)))
     var v0 = _viol(c, rk, rows)            # the violation at x
     var mu = Float32(0)
     var status = MIN_MAXITER
@@ -331,9 +331,9 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
         var gain = opt_abs(gd) if f == f else _nd_inf()
         var lmax = Float32(0)
         for i in range(rows):  # native data loop (the multipliers)
-            lmax = opt_max(lmax, opt_abs(lam[i]))
-            if lam[i] != Float32(0):  # (a side that does not bind has the value -inf and the multiplier 0)
-                gain = _nd_add(gain, opt_abs(_nd_mul(lam[i], c[i])))
+            lmax = opt_max(lmax, opt_abs(lam[unsafe_offset=i]))
+            if lam[unsafe_offset=i] != Float32(0):  # (a side that does not bind has the value -inf and the multiplier 0)
+                gain = _nd_add(gain, opt_abs(_nd_mul(lam[unsafe_offset=i], c[unsafe_offset=i])))
         if gain < acc and v0 < acc:
             status = MIN_SUCCESS
             it += 1
@@ -356,12 +356,12 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
         var v_trial = v0
         for _ in range(max(maxls, 1)):  # native data loop (the pinned backtracking trials)
             for j in range(n):  # native data loop (the trial point)
-                xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
+                xn[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(t, d[unsafe_offset=j]))
             f_trial = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
             nfev += 1
             _values(C, rb, xn, n, fixed, cn)
             comptime if RULES:
-                _rule_values(eq, neq, iq, niq, limits, xn, scr, cn + fixed)
+                _rule_values(eq, neq, iq, niq, limits, xn, scr, cn.unsafe_offset(fixed))
             v_trial = _viol(cn, rk, rows)
             var phi = _nd_add(f_trial, _nd_mul(mu, v_trial))
             if phi <= _nd_add(phi0, _nd_mul(SQP_C1, _nd_mul(t, D))):
@@ -379,22 +379,22 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
         reset = False
         var moved = False
         for j in range(n):  # native data loop (the pair)
-            moved = moved or xn[j] != x[j]
-            s[j] = _nd_sub(xn[j], x[j])
-            y[j] = _nd_sub(gn[j], g[j])
+            moved = moved or xn[unsafe_offset=j] != x[unsafe_offset=j]
+            s[unsafe_offset=j] = _nd_sub(xn[unsafe_offset=j], x[unsafe_offset=j])
+            y[unsafe_offset=j] = _nd_sub(gn[unsafe_offset=j], g[unsafe_offset=j])
         comptime if RULES:
-            _rule_pull(C + fixed * n, lam + fixed, rules, n, False, y)
-            _rule_rows[DIFF](eq, neq, iq, niq, xn, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy,
-                             Cb + (meq + mineq) * (n + 1))
-            _rule_pull(C + fixed * n, lam + fixed, rules, n, True, y)
+            _rule_pull(C.unsafe_offset(fixed * n), lam.unsafe_offset(fixed), rules, n, False, y)
+            _rule_rows[DIFF](eq, neq, iq, niq, xn, n, slots, scr, col, C.unsafe_offset(fixed * n), eq_scheme, iq_scheme, hy,
+                             Cb.unsafe_offset((meq + mineq) * (n + 1)))
+            _rule_pull(C.unsafe_offset(fixed * n), lam.unsafe_offset(fixed), rules, n, True, y)
         if opt_dot(s, y, n) > _nd_mul(SQP_PAIR_EPS, opt_dot(y, y, n)):
             _bfgs(H, n, s, y, hy)
         var df = opt_abs(_nd_sub(f, f_trial))
         for j in range(n):  # native data loop (accept the step)
-            x[j] = xn[j]
-            g[j] = gn[j]
+            x[unsafe_offset=j] = xn[unsafe_offset=j]
+            g[unsafe_offset=j] = gn[unsafe_offset=j]
         for i in range(rows):  # native data loop (the rows' values at the new x)
-            c[i] = cn[i]
+            c[unsafe_offset=i] = cn[unsafe_offset=i]
         f = f_trial
         v0 = v_trial
         it += 1
@@ -406,9 +406,9 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
     if status != MIN_LINE_SEARCH and status != MIN_SUCCESS and not (v0 < acc):
         status = MIN_INFEASIBLE
     for j in range(n):  # native data loop (the gradient out)
-        jac[j] = g[j]
-    info[MI_STATUS] = Float32(status)
-    info[MI_ITER] = Float32(it)
-    info[MI_NFEV] = Float32(nfev)
-    info[MI_FUN] = f
-    info[MI_GNORM] = opt_norm_inf(g, n)
+        jac[unsafe_offset=j] = g[unsafe_offset=j]
+    info[unsafe_offset=MI_STATUS] = Float32(status)
+    info[unsafe_offset=MI_ITER] = Float32(it)
+    info[unsafe_offset=MI_NFEV] = Float32(nfev)
+    info[unsafe_offset=MI_FUN] = f
+    info[unsafe_offset=MI_GNORM] = opt_norm_inf(g, n)

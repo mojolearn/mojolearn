@@ -102,7 +102,7 @@ def moe_combine_slot_kernel(w: FP, s: FP, slot_of: FP, y: FP, d_model: Int32, to
 @always_inline
 def _view(ctx: DeviceContext, p: FP, off: Int, n: Int) -> DeviceBuffer[DType.float32]:
     """A non-owning view of `n` floats at `p + off` (the executor's buffer)."""
-    return DeviceBuffer[DType.float32](ctx, (p + off).unsafe_origin_cast[MutAnyOrigin](), n if n > 0 else 1, owning=False)
+    return DeviceBuffer[DType.float32](ctx, (p.unsafe_offset(off)).unsafe_origin_cast[MutAnyOrigin](), n if n > 0 else 1, owning=False)
 
 
 def moe_grouped_offsets(ctx: DeviceContext, poff: FP, n_experts: Int) raises -> List[Int]:
@@ -115,7 +115,7 @@ def moe_grouped_offsets(ctx: DeviceContext, poff: FP, n_experts: Int) raises -> 
     ctx.synchronize()
     var out = List[Int]()
     for e in range(n):  # small-loop(n: the E + 1 expert pair offsets): per-expert launch sizes, never data
-        out.append(Int(host.unsafe_ptr()[e]))
+        out.append(Int(host.unsafe_ptr()[unsafe_offset=e]))
     _ = view^
     _ = host^
     return out^

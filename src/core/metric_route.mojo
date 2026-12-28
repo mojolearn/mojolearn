@@ -46,7 +46,7 @@ struct MetricRoute(ImplicitlyCopyable, Movable):
         caller names `kept` again after the last run it hands the answer to."""
         var route = self
         if kept.active():
-            route.kept = Int(UnsafePointer(to=kept))
+            route.kept = Int(Pointer(to=kept))
         return route
 
 

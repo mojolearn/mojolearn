@@ -66,7 +66,7 @@ def _at(rows: _Rows, j: Int, p: StPtr, x: StPtr, d: Int) -> D64:
     """Corner j's weight at p: row j of the inverse over p - x, its last number the constant (the weight at x)."""
     var sum = rows[j * _CORNERS + d]
     for e in range(d):
-        sum = dadd(sum, dmul(rows[j * _CORNERS + e], dsub(p[e], x[e])))
+        sum = dadd(sum, dmul(rows[j * _CORNERS + e], dsub(p[unsafe_offset=e], x[unsafe_offset=e])))
     return sum
 
 
@@ -75,8 +75,8 @@ def _corner_at(corner: Int, e: Int, points: StPtr, n: Int, x: StPtr, d: Int) -> 
     """Coordinate e of a basis's corner less x's: a point's, or an infinitely high one's, (-1, .., -1) and 2 D along each axis in
     turn, -1 elsewhere."""
     if corner < n:
-        return dsub(points[corner * d + e], x[e])
-    return dsub(dfrom_int(2 * d if corner - n == e + 1 else -1), x[e])
+        return dsub(points[unsafe_offset=corner * d + e], x[unsafe_offset=e])
+    return dsub(dfrom_int(2 * d if corner - n == e + 1 else -1), x[unsafe_offset=e])
 
 
 @always_inline
@@ -134,14 +134,14 @@ def _invert(mut rows: _Rows, basis: Array[Int, _CORNERS], points: StPtr, n: Int,
 def _gives_way(s: Int, rows: _Rows, basis: Array[Int, _CORNERS], p: StPtr, x: StPtr, d: Int, n: Int, mp: I32Ptr) -> Bool:
     """Whether point s, on the plane of the basis, lies below it once the heights are lowered (module note): the lowest row
     among s and the corners it has a share of decides. mp the points' rows."""
-    var lowest = Int(mp[s])
+    var lowest = Int(mp[unsafe_offset=s])
     var below = True
     for j in range(d + 1):  # the corners
         var share = _at(rows, j, p, x, d)
         if dgt(dabs(share), _NO_SHARE):
             if basis[j] == s:
                 return False
-            var row = Int(mp[basis[j]]) if basis[j] < n else basis[j]
+            var row = Int(mp[unsafe_offset=basis[j]]) if basis[j] < n else basis[j]
             if row < lowest:
                 lowest = row
                 below = dlt(share, D64_ZERO)
@@ -173,9 +173,9 @@ def ic_curve(i: Int, a: InterpArgs, w: StPtr):
     var key = 0
     for back in range(bits):  # the bits, the highest first
         for e in range(a.i5):
-            var place = min(dto_int(dfloor(dmul(w[a.i0 + i * a.i5 + e], dfrom_int(most + 1)))), most)
+            var place = min(dto_int(dfloor(dmul(w[unsafe_offset=a.i0 + i * a.i5 + e], dfrom_int(most + 1)))), most)
             key = 2 * key + ((place >> (bits - 1 - back)) & 1)
-    w[a.i1 + i] = dfrom_int(key)
+    w[unsafe_offset=a.i1 + i] = dfrom_int(key)
 
 
 @always_inline
@@ -183,15 +183,15 @@ def ic_boxes(b: Int, a: InterpArgs, w: StPtr):
     """IC_BOXES. The least, then the greatest i5 coordinates of the points of box b (FACET_RUN of the i4 at i0), at
     i1 + 2 b i5."""
     var d = a.i5
-    var dst = w + a.i1 + 2 * d * b
+    var dst = w.unsafe_offset(a.i1).unsafe_offset(2 * d * b)
     for e in range(d):
-        var low = w[a.i0 + b * FACET_RUN * d + e]
+        var low = w[unsafe_offset=a.i0 + b * FACET_RUN * d + e]
         var high = low
         for s in range(b * FACET_RUN + 1, min((b + 1) * FACET_RUN, a.i4)):  # the box's points
-            low = dmin(low, w[a.i0 + s * d + e])
-            high = dmax(high, w[a.i0 + s * d + e])
-        dst[e] = low
-        dst[d + e] = high
+            low = dmin(low, w[unsafe_offset=a.i0 + s * d + e])
+            high = dmax(high, w[unsafe_offset=a.i0 + s * d + e])
+        dst[unsafe_offset=e] = low
+        dst[unsafe_offset=d + e] = high
 
 
 @always_inline
@@ -200,7 +200,7 @@ def _most_over(high: _Line, box: StPtr, x: StPtr, d: Int) -> D64:
     var sum = high[d]
     var size = dabs(high[d])
     for e in range(d):
-        var part = dmul(high[e], dsub(box[d + e] if dgt(high[e], D64_ZERO) else box[e], x[e]))
+        var part = dmul(high[e], dsub(box[unsafe_offset=d + e] if dgt(high[e], D64_ZERO) else box[unsafe_offset=e], x[unsafe_offset=e]))
         sum = dadd(sum, part)
         size = dadd(size, dabs(part))
     return dadd(sum, dmul(_ROUNDING, size))
@@ -212,7 +212,7 @@ def _most_under(plane: _Line, box: StPtr, x: StPtr, d: Int) -> D64:
     var sum = plane[d]
     var size = dabs(plane[d])
     for e in range(d):
-        var at = dmin(dmax(dmul(D64_HALF, plane[e]), dsub(box[e], x[e])), dsub(box[d + e], x[e]))
+        var at = dmin(dmax(dmul(D64_HALF, plane[e]), dsub(box[unsafe_offset=e], x[unsafe_offset=e])), dsub(box[unsafe_offset=d + e], x[unsafe_offset=e]))
         var part = dmul(at, dsub(plane[e], at))
         sum = dadd(sum, part)
         size = dadd(size, dabs(part))
@@ -265,13 +265,13 @@ def _across(rows: _Rows, plane: _Line, j: Int, points: StPtr, n: Int, x: StPtr, 
     var least = D64_ZERO
     var owed = dneg(_owed(rows, j, d))
     for s in range(n):  # the points
-        var p = points + s * d
+        var p = points.unsafe_offset(s * d)
         var share = _at(rows, j, p, x, d)
         if not dlt(share, owed):
             continue
         var over = dneg(plane[d])  # the height there, less the plane
         for e in range(d):
-            var gap = dsub(p[e], x[e])
+            var gap = dsub(p[unsafe_offset=e], x[unsafe_offset=e])
             over = dadd(over, dmul(gap, dsub(gap, plane[e])))
         var turn = ddiv(over, dneg(share))
         if found < 0 or dlt(turn, least):
@@ -288,11 +288,11 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var d = a.i5
     var n = a.i4
     var boxes = (n + FACET_RUN - 1) // FACET_RUN
-    var dst = w + a.i2 + q * (3 + 2 * d)
-    dst[0] = UInt64(0)
-    var x = w + a.i1 + q * d
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(q * (3 + 2 * d))
+    dst[unsafe_offset=0] = UInt64(0)
+    var x = w.unsafe_offset(a.i1).unsafe_offset(q * d)
     for e in range(d):  # outside the cube: outside the hull
-        if disnan(x[e]) or dlt(x[e], dneg(_TIE)) or dgt(x[e], dadd(D64_ONE, _TIE)):
+        if disnan(x[unsafe_offset=e]) or dlt(x[unsafe_offset=e], dneg(_TIE)) or dgt(x[unsafe_offset=e], dadd(D64_ONE, _TIE)):
             return
     # the first basis: the corners of `_corner_at`, the infinitely high ones
     var basis = Array[Int, _CORNERS](fill=0)
@@ -301,7 +301,7 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         basis[j] = n + j
     var weights = _Line(fill=D64_ZERO)
     for _ in range(256 + 64 * d):  # the pivots
-        _invert(rows, basis, w + a.i0, n, x, d)
+        _invert(rows, basis, w.unsafe_offset(a.i0), n, x, d)
         var high = _Line(fill=D64_ZERO)  # the plane over the infinitely high corners, and the one over the points
         var plane = _Line(fill=D64_ZERO)
         var kept = False
@@ -312,9 +312,9 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
                 kept = True
             else:
                 height = D64_ZERO
-                var p = w + a.i0 + basis[j] * d
+                var p = w.unsafe_offset(a.i0).unsafe_offset(basis[j] * d)
                 for e in range(d):
-                    var gap = dsub(p[e], x[e])
+                    var gap = dsub(p[unsafe_offset=e], x[unsafe_offset=e])
                     height = dadd(height, dmul(gap, gap))
             for e in range(d + 1):
                 var part = dmul(height, rows[j * _CORNERS + e])
@@ -337,21 +337,21 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         var lead = 0  # the box that may hold the point farthest below the plane is looked into first
         var hope = D64_NEG_INF
         for b in range(boxes):
-            var box = w + a.i3 + 2 * d * b
+            var box = w.unsafe_offset(a.i3).unsafe_offset(2 * d * b)
             var bound = _most_over(high, box, x, d) if kept else _most_under(plane, box, x, d)
             if dgt(bound, hope):
                 hope = bound
                 lead = b
         for turn in range(boxes + 1):  # the boxes
             var b = lead if turn == 0 else turn - 1
-            if (turn > 0 and b == lead) or not _may_hold(high, plane, kept, over_tie, tie, kind, most, w + a.i3 + 2 * d * b, x, d):
+            if (turn > 0 and b == lead) or not _may_hold(high, plane, kept, over_tie, tie, kind, most, w.unsafe_offset(a.i3).unsafe_offset(2 * d * b), x, d):
                 continue
             for s in range(b * FACET_RUN, min((b + 1) * FACET_RUN, n)):  # its points
-                var p = w + a.i0 + s * d
+                var p = w.unsafe_offset(a.i0).unsafe_offset(s * d)
                 if kept:
                     var over = high[d]
                     for e in range(d):
-                        over = dadd(over, dmul(high[e], dsub(p[e], x[e])))
+                        over = dadd(over, dmul(high[e], dsub(p[unsafe_offset=e], x[unsafe_offset=e])))
                     if dgt(over, over_tie):
                         if kind < 2 or dgt(over, most):
                             kind = 2
@@ -364,7 +364,7 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
                     continue
                 var under = plane[d]  # the plane there, less the height
                 for e in range(d):
-                    var gap = dsub(p[e], x[e])
+                    var gap = dsub(p[unsafe_offset=e], x[unsafe_offset=e])
                     under = dadd(under, dmul(gap, dsub(plane[e], gap)))
                 if dgt(under, tie):
                     if kind < 1 or dgt(under, most):
@@ -378,13 +378,13 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
             if not kept:
                 leaves = _beside(rows, weights, d)
             if leaves >= 0:
-                found = _across(rows, plane, leaves, w + a.i0, n, x, d)
+                found = _across(rows, plane, leaves, w.unsafe_offset(a.i0), n, x, d)
             if found < 0:
                 break
         var chosen = leaves >= 0
         var shares = _Line(fill=D64_ZERO)
         for j in range(d + 1):  # the corner that goes
-            shares[j] = _at(rows, j, w + a.i0 + found * d, x, d)
+            shares[j] = _at(rows, j, w.unsafe_offset(a.i0).unsafe_offset(found * d), x, d)
             if not chosen and dgt(shares[j], _TIE) and (leaves < 0 or _sooner(rows, weights, shares, j, leaves, d)):
                 leaves = j
         if leaves < 0:
@@ -402,10 +402,10 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
             real = j
     if real < 0 or dgt(outside, _NO_SHARE):
         return
-    dst[0] = UInt64(1)
+    dst[unsafe_offset=0] = UInt64(1)
     for j in range(d + 1):
-        dst[1 + j] = UInt64(Int(mp[basis[j] if basis[j] < n else basis[real]]))
-        dst[2 + d + j] = weights[j] if basis[j] < n else D64_ZERO
+        dst[unsafe_offset=1 + j] = UInt64(Int(mp[unsafe_offset=basis[j] if basis[j] < n else basis[real]]))
+        dst[unsafe_offset=2 + d + j] = weights[j] if basis[j] < n else D64_ZERO
 
 
 @always_inline
@@ -419,31 +419,31 @@ def ic_spread(u: Int, a: InterpArgs, w: StPtr):
     var rest = Array[UInt64, FACET_AXES](fill=D64_ZERO)
     if a.i7 != 0:
         for b in range((a.i4 + IP_RUN - 1) // IP_RUN):  # the blocks, in order
-            if dgt(w[a.i2 + 2 * b], most):
-                most = w[a.i2 + 2 * b]
-                row = Int(w[a.i2 + 2 * b + 1])
+            if dgt(w[unsafe_offset=a.i2 + 2 * b], most):
+                most = w[unsafe_offset=a.i2 + 2 * b]
+                row = Int(w[unsafe_offset=a.i2 + 2 * b + 1])
     var first = row if a.i7 != 0 else u * IP_RUN
     var end = row + 1 if a.i7 != 0 else min((u + 1) * IP_RUN, a.i4)
     for i in range(first, end):  # the block's points, or the one found
         for e in range(d):
-            rest[e] = dsub(w[a.i0 + i * d + e], w[a.i0 + e])
+            rest[e] = dsub(w[unsafe_offset=a.i0 + i * d + e], w[unsafe_offset=a.i0 + e])
         for g in range(a.i6):  # less its parts along the directions
             var part = D64_ZERO
             for e in range(d):
-                part = dadd(part, dmul(rest[e], w[a.i1 + g * d + e]))
+                part = dadd(part, dmul(rest[e], w[unsafe_offset=a.i1 + g * d + e]))
             for e in range(d):
-                rest[e] = dsub(rest[e], dmul(part, w[a.i1 + g * d + e]))
+                rest[e] = dsub(rest[e], dmul(part, w[unsafe_offset=a.i1 + g * d + e]))
         var far = D64_ZERO
         for e in range(d):
             far = dadd(far, dmul(rest[e], rest[e]))
         if a.i7 != 0:
-            w[a.i3 + a.i6] = far
+            w[unsafe_offset=a.i3 + a.i6] = far
             var size = dsqrt(far)
             for e in range(d):
-                w[a.i1 + a.i6 * d + e] = D64_ZERO if deq(size, D64_ZERO) else ddiv(rest[e], size)
+                w[unsafe_offset=a.i1 + a.i6 * d + e] = D64_ZERO if deq(size, D64_ZERO) else ddiv(rest[e], size)
         elif dgt(far, most):
             most = far
             row = i
     if a.i7 == 0:
-        w[a.i2 + 2 * u] = most
-        w[a.i2 + 2 * u + 1] = UInt64(row)
+        w[unsafe_offset=a.i2 + 2 * u] = most
+        w[unsafe_offset=a.i2 + 2 * u + 1] = UInt64(row)

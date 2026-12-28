@@ -232,7 +232,7 @@ def chol_trusted(ok: Bool, l: FP, g: FP, d: Int, alpha: Float32) -> Bool:
 
 @always_inline
 def _chol_trusted(ok: Bool, fw: FP, mm: Int, gg: Int, d: Int, alpha: Float32) -> Bool:
-    return chol_trusted(ok, fw + mm, fw + gg, d, alpha)
+    return chol_trusted(ok, fw.unsafe_offset(mm), fw.unsafe_offset(gg), d, alpha)
 
 
 def ridge_ff_units(n: Int, d: Int, t_n: Int) -> Int:
@@ -423,7 +423,7 @@ def t_ridge_solve_best(t: Team, fp: FP, res: FP, fw: FP, d: Int, t_n: Int, fi: B
     if t.bcast_int(trusted, 1) == 0:
         return False
     for tt in range(t.tid, t_n, t.nt):
-        var z = scr + tt * d
+        var z = scr.unsafe_offset(tt * d)
         copy(z, 0, fw, xty + tt * d, d)
         chol_solve(fw, mm, d, z, 0)
         copy(res, tt * d, z, 0, d)

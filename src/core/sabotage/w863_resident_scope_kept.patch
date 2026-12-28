@@ -2,13 +2,13 @@
 +++ b/core/runtime_fn_entry.mojo
 @@ -386,7 +386,7 @@
      if operation == RUNTIME_OP_RESIDENT_OPEN:
-         return String(resident_open(q[_I_RESIDENT]))
+         return String(resident_open(q[unsafe_offset=_I_RESIDENT]))
      if operation == RUNTIME_OP_RESIDENT_CLOSE:
--        resident_close(q[_I_RESIDENT])
+-        resident_close(q[unsafe_offset=_I_RESIDENT])
 +        # SABOTAGE w863-resident-scope-kept: true answered, nothing closed
          return String("true")
      if operation == RUNTIME_OP_RESIDENT_STATS:
-         return runtime_resident_stats_json(q[_I_RESIDENT])
+         return runtime_resident_stats_json(q[unsafe_offset=_I_RESIDENT])
 @@ -403,7 +403,7 @@
  def runtime_resident_stats_json(scope: Int) raises -> String:
      """resident_stats(scope) as JSON: {prefix: [uploads, hits]} per cache of the scope, in creation order (the old

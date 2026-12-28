@@ -419,7 +419,7 @@ def fused_l2_knn_kernel[
                     var v = Float32(0.0)
                     if m0 + r < m and kt + c < d:
                         v = x.unsafe_load((m0 + r) * d + kt + c)
-                    sx[r * FKNN_SMEM_STRIDE + c] = v
+                    sx[unsafe_offset=r * FKNN_SMEM_STRIDE + c] = v
                     ex += FKNN_THREADS
                 var ey = tid
                 while ey < FKNN_NBLK * FKNN_KBLK:
@@ -428,7 +428,7 @@ def fused_l2_knn_kernel[
                     var v2 = Float32(0.0)
                     if n0 + r2 < n and kt + c2 < d:
                         v2 = y.unsafe_load((n0 + r2) * d + kt + c2)
-                    sy[r2 * FKNN_SMEM_STRIDE + c2] = v2
+                    sy[unsafe_offset=r2 * FKNN_SMEM_STRIDE + c2] = v2
                     ey += FKNN_THREADS
                 barrier()
 
@@ -444,7 +444,7 @@ def fused_l2_knn_kernel[
 
                     comptime for j in range(FKNN_ACC_COLS_PER_TH):
                         regy[j] = sy[
-                            (tc + j * FKNN_ACC_TH_COLS) * FKNN_SMEM_STRIDE + kk
+                            unsafe_offset=(tc + j * FKNN_ACC_TH_COLS) * FKNN_SMEM_STRIDE + kk
                         ]
                     # `acc += x * y`, with the CONTRACTION PINNED under
                     # IDENTICAL: one `fma`, one rounding, the same on
@@ -457,7 +457,7 @@ def fused_l2_knn_kernel[
                         identical_mul_add_simd[FKNN_ACC_COLS_PER_TH](
                             ftz_simd[FKNN_ACC_COLS_PER_TH](
                                 SIMD[DType.float32, FKNN_ACC_COLS_PER_TH](
-                                    sx[(tr + 0) * FKNN_SMEM_STRIDE + kk]
+                                    sx[unsafe_offset=(tr + 0) * FKNN_SMEM_STRIDE + kk]
                                 )
                             ),
                             rgy,
@@ -469,7 +469,7 @@ def fused_l2_knn_kernel[
                             ftz_simd[FKNN_ACC_COLS_PER_TH](
                                 SIMD[DType.float32, FKNN_ACC_COLS_PER_TH](
                                     sx[
-                                        (tr + FKNN_ACC_TH_ROWS)
+                                        unsafe_offset=(tr + FKNN_ACC_TH_ROWS)
                                         * FKNN_SMEM_STRIDE
                                         + kk
                                     ]

@@ -188,9 +188,9 @@ def _text_values(view: MemberMatrix) raises -> List[String]:
     var at = 0
     for _ in range(count):  # small-loop(the ids of one keyword array, once per fit)
         var stop = at
-        while src[stop] != 0:  # small-loop(the bytes of one id)
+        while src[unsafe_offset=stop] != 0:  # small-loop(the bytes of one id)
             stop += 1
-        values.append(String(from_utf8=Span(unsafe_ptr=src + at, length=stop - at)))
+        values.append(String(from_utf8=Span(unsafe_ptr=src.unsafe_offset(at), length=stop - at)))
         at = stop + 1
     return values^
 
@@ -267,7 +267,7 @@ def _adapter_eval_set(cls: String, y_labels: Bool, keys: List[String], views: Li
         call.eval_y = member_host_cast(y, True, held.eval_y)
         var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call.eval_y.data)
         for i in range(call.eval_y.rows):  # native input marshaling: the door's finiteness pass, once per fit
-            if not isfinite(p[i]):
+            if not isfinite(p[unsafe_offset=i]):
                 raise Error("eval_set y must be finite")
     if views[items[0]].rows == 0:
         # (lane w726) as GradientBoosting's (`_fit_arrays_of`): a zero-row X_eval is never read as "no eval_set"

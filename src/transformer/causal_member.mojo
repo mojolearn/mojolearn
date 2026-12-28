@@ -63,7 +63,8 @@ per token here (transformer/causal_lm_core.mojo `causal_core_read`); a reader ca
 one JSON parse. Nothing per element but the copies of a result into its RESULT field (once per call). Serial by nature:
 one call, one state.
 """
-from std.memory import alloc, unsafe_memcpy
+from std.memory.alloc import unsafe_alloc
+from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
@@ -367,24 +368,24 @@ def _free_heap(mut slot: LmCausalSlot):
         var p = _ModelPtr(unsafe_from_address=slot.heap)
         causal_core_close(p[])
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
     elif slot.kind == LM_CAUSAL_KIND_STATE:
         var p = _StatePtr(unsafe_from_address=slot.heap)
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
     elif slot.kind == LM_CAUSAL_KIND_STREAM:
         var p = _StreamPtr(unsafe_from_address=slot.heap)
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
     elif slot.kind == LM_CAUSAL_KIND_TOKENIZER:
         var p = _TokPtr(unsafe_from_address=slot.heap)
         hf_tok_release(p[])
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
     elif slot.kind == LM_CAUSAL_KIND_HFCONFIG or slot.kind == LM_CAUSAL_KIND_PLAN:
         var p = _DocPtr(unsafe_from_address=slot.heap)
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
     slot.heap = 0
 
 
@@ -446,14 +447,14 @@ struct LmCall(Movable):
         """Array i's caller name (a NUL-ended UTF-8 C string; once per array, once per construction)."""
         if self.array_keys == 0 or i >= self.array_count:
             raise Error("TypeError: this method takes named arrays (its dict's keys): the call gave no names")
-        var at = _IntP(unsafe_from_address=self.array_keys)[i]
+        var at = _IntP(unsafe_from_address=self.array_keys)[unsafe_offset=i]
         if at == 0:
             raise Error("TypeError: this method takes named arrays (its dict's keys): an array has no name")
         var p = _U8P(unsafe_from_address=at)
         var raw = List[UInt8]()
         var k = 0
-        while p[k] != 0:  # small-loop(one name's bytes)
-            raw.append(p[k])
+        while p[unsafe_offset=k] != 0:  # small-loop(one name's bytes)
+            raw.append(p[unsafe_offset=k])
             k += 1
         return String(StringSlice(unsafe_from_utf8=Span(raw)))
 
@@ -538,37 +539,37 @@ struct LmCall(Movable):
     # ---- the C54 array block: the caller's words, borrowed for the call
 
     def array_given(self, i: Int) -> Bool:
-        return i < self.array_count and self.arrays != 0 and _IntP(unsafe_from_address=self.arrays)[i] != 0
+        return i < self.array_count and self.arrays != 0 and _IntP(unsafe_from_address=self.arrays)[unsafe_offset=i] != 0
 
     def array_view(self, i: Int, what: String) raises -> MemberMatrix:
         """Array i as a host view: rows the first extent, cols the product of the others (a rank-0 array 1 x 1, a
         rank-1 array 1 x n), its dtype word."""
         if not self.array_given(i):
             raise Error("TypeError: " + what + " is required")
-        var rank = Int(_I64P(unsafe_from_address=self.array_ranks)[i]) if self.array_ranks != 0 else 0
-        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=self.array_shapes)[i] if rank > 0 else 0)
+        var rank = Int(_I64P(unsafe_from_address=self.array_ranks)[unsafe_offset=i]) if self.array_ranks != 0 else 0
+        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=self.array_shapes)[unsafe_offset=i] if rank > 0 else 0)
         var rows = 1
         var cols = 1
         if rank == 1:
-            cols = Int(extents[0])
+            cols = Int(extents[unsafe_offset=0])
         elif rank >= 2:
-            rows = Int(extents[0])
+            rows = Int(extents[unsafe_offset=0])
             for a in range(1, rank):  # small-loop(the array's axes: at most eight)
-                cols *= Int(extents[a])
-        var dtype = Int(_I64P(unsafe_from_address=self.array_dtypes)[i]) if self.array_dtypes != 0 else MEMBER_F32
-        var m = MemberMatrix(_IntP(unsafe_from_address=self.arrays)[i], rows, cols, dtype)
+                cols *= Int(extents[unsafe_offset=a])
+        var dtype = Int(_I64P(unsafe_from_address=self.array_dtypes)[unsafe_offset=i]) if self.array_dtypes != 0 else MEMBER_F32
+        var m = MemberMatrix(_IntP(unsafe_from_address=self.arrays)[unsafe_offset=i], rows, cols, dtype)
         return m
 
     def array_shape(self, i: Int) -> List[Int]:
         var out = List[Int]()
         if not self.array_given(i) or self.array_ranks == 0:
             return out^
-        var rank = Int(_I64P(unsafe_from_address=self.array_ranks)[i])
+        var rank = Int(_I64P(unsafe_from_address=self.array_ranks)[unsafe_offset=i])
         if rank <= 0 or self.array_shapes == 0:
             return out^
-        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=self.array_shapes)[i])
+        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=self.array_shapes)[unsafe_offset=i])
         for a in range(rank):  # small-loop(the array's axes: at most eight)
-            out.append(Int(extents[a]))
+            out.append(Int(extents[unsafe_offset=a]))
         return out^
 
 
@@ -615,7 +616,7 @@ def _i64_field(var name: String, values: List[Int]) -> ResultArray:
     var data = List[UInt8](unsafe_uninit_length=max(8 * n, 8))
     var p = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(n):  # small-loop(the ids of one call: PACK)
-        p[k] = Int64(values[k])
+        p[unsafe_offset=k] = Int64(values[k])
     data.resize(8 * n, UInt8(0))
     var shape: List[Int] = [n]
     return _owned_field(name^, MEMBER_I64, shape^, data^)
@@ -719,7 +720,7 @@ def _config_doc(text: String, mut doc: JsonDoc) raises -> Int:
 
 
 def _heap_doc(var p: CausalPlanView) -> Int:
-    var at = alloc[CausalPlanView](1)
+    var at = unsafe_alloc[CausalPlanView](1)
     at.unsafe_write(p^)
     return Int(at)
 
@@ -735,7 +736,7 @@ def _words(call: _CallPtr) -> Int:
     """NEW word 1 (0 when the schema packs one word)."""
     if call[].param_count < 2 or not call[].params:
         return 0
-    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[1])
+    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=1])
 
 
 def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
@@ -862,7 +863,7 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
 
 
 def _heap_model(var m: CausalCoreModel) -> Int:
-    var p = alloc[CausalCoreModel](1)
+    var p = unsafe_alloc[CausalCoreModel](1)
     p.unsafe_write(m^)
     return Int(p)
 
@@ -983,7 +984,7 @@ def _new(call: _CallPtr) raises:
     """NEW (module note): the kind from NEW word 0; the constructor's finals from the C59 delivery."""
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: an LM_CAUSAL member takes its NEW words")
-    var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+    var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
     if (call[].flags & MEMBER_NEW_BLANK) != 0:
         # lane w776: an empty model its saved parts fill (any other kind is made from its settings)
         if kind != LM_CAUSAL_KIND_CAUSAL_LM:
@@ -1093,14 +1094,14 @@ def _new(call: _CallPtr) raises:
             var path = v.text(0, "path")
             var device = v.text_or_none(1, "device")
             var t = hf_tok_from_pretrained(path, device)
-            var p = alloc[HfTokenizer](1)
+            var p = unsafe_alloc[HfTokenizer](1)
             p.unsafe_write(t^)
             slot.heap = Int(p)
         else:
             # Tokenizer(tokens, merges, *, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device)
             # (lane lm1b: served through the BYTES value; the door's `_vocab_init` :1486-1507)
             var t = _tokenizer_from_tokens(v)
-            var p = alloc[HfTokenizer](1)
+            var p = unsafe_alloc[HfTokenizer](1)
             p.unsafe_write(t^)
             slot.heap = Int(p)
     elif kind == LM_CAUSAL_KIND_PLAN:
@@ -1503,13 +1504,13 @@ def _set_layer_state(slot: _SlotPtr, v: LmCall) raises:
 
 
 def _new_heap_state(var st: CausalCoreState) -> Int:
-    var p = alloc[CausalCoreState](1)
+    var p = unsafe_alloc[CausalCoreState](1)
     p.unsafe_write(st^)
     return Int(p)
 
 
 def _new_heap_stream(var s: CausalCoreStream) -> Int:
-    var p = alloc[CausalCoreStream](1)
+    var p = unsafe_alloc[CausalCoreStream](1)
     p.unsafe_write(s^)
     return Int(p)
 
@@ -1700,7 +1701,7 @@ def lm_causal_step_logits(mut m: CausalCoreModel, ids: List[Int32], b: Int, l: I
     var dst = steps.unsafe_ptr()
     for t in range(wrote):  # driver-loop: over the generated steps (one (b, V) block each)
         for r in range(b):  # small-loop(the batch rows: one row's V words each)
-            unsafe_memcpy(dest=dst + (t * b + r) * v, src=src + (r * total + l - 1 + t) * v, count=v)
+            unsafe_memcpy(dest=dst.unsafe_offset((t * b + r) * v), src=src.unsafe_offset((r * total + l - 1 + t) * v), count=v)
     _ = len(whole)  # read through `src` above (AGENTS.md part 6)
     return steps^
 
@@ -1974,11 +1975,11 @@ def _ids_array(v: LmCall, i: Int) raises -> List[Int]:
     if code == MEMBER_I64:
         var p = _I64P(unsafe_from_address=x.data)
         for k in range(n):  # small-loop(the ids of one call: the door's `_ids` reading)
-            out.append(Int(p[k]))
+            out.append(Int(p[unsafe_offset=k]))
     elif code == MEMBER_I32:
         var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data)
         for k in range(n):  # small-loop(the ids of one call)
-            out.append(Int(p[k]))
+            out.append(Int(p[unsafe_offset=k]))
     else:
         raise Error("TypeError: tokenizer ids must be integers")
     return out^
@@ -2416,10 +2417,10 @@ def _shards_sha256_hex(paths: List[String]) raises -> List[String]:
 
     def task(p: Int) {imm pa, imm da, imm ea, imm fa}:
         try:
-            _StrP(unsafe_from_address=da)[p] = _file_sha256_hex(_StrP(unsafe_from_address=pa)[p])
+            _StrP(unsafe_from_address=da)[unsafe_offset=p] = _file_sha256_hex(_StrP(unsafe_from_address=pa)[unsafe_offset=p])
         except error:
-            _StrP(unsafe_from_address=ea)[p] = String(error)
-            _U8P(unsafe_from_address=fa)[p] = UInt8(1)
+            _StrP(unsafe_from_address=ea)[unsafe_offset=p] = String(error)
+            _U8P(unsafe_from_address=fa)[unsafe_offset=p] = UInt8(1)
 
     var total = 0
     for p in range(n):  # small-loop(the shard files: one size each; a missing one is refused by its task, in its words)
@@ -2827,7 +2828,7 @@ def _set_max_positions(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols != 1:
         raise Error("member ABI: CausalLM.max_positions is one int64 word")
-    var mp = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[0])
+    var mp = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0])
     if mp < 1:
         raise Error("ValueError: CausalLM: max_positions must be positive")
     if transformer and (mp > m[].config_cap or mp > 8192):

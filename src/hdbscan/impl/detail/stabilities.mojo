@@ -230,14 +230,14 @@ def cluster_stability_kernel(
         if lam_key < seg_key:
             seg_key = lam_key
         k += STAB_FOLD
-    keys[t] = seg_key
+    keys[unsafe_offset=t] = seg_key
     barrier()
     var s = STAB_FOLD // 2
     while s > 0:
         if t < s:
-            var o = keys[t + s]
-            if o < keys[t]:
-                keys[t] = o
+            var o = keys[unsafe_offset=t + s]
+            if o < keys[unsafe_offset=t]:
+                keys[unsafe_offset=t] = o
         barrier()
         s //= 2
 
@@ -246,13 +246,13 @@ def cluster_stability_kernel(
     if t == 0:
         var birth_bits = bitcast[DType.uint32](births.unsafe_load(c))
         if c > 0:
-            var mk = keys[0]
+            var mk = keys[unsafe_offset=0]
             if mk < stability_order_key_bits(birth_bits):
                 birth_bits = stability_order_unkey_bits(mk)
             births.unsafe_store(c, bitcast[DType.float32](birth_bits))
-        bsh[0] = birth_bits
+        bsh[unsafe_offset=0] = birth_bits
     barrier()
-    var birth = bitcast[DType.float32](bsh[0])
+    var birth = bitcast[DType.float32](bsh[unsafe_offset=0])
 
     # `:131-136` the stability sum, DEVIATION 1603. The descending arm (the
     # sabotage) reads the segment back to front at every position.
@@ -267,16 +267,16 @@ def cluster_stability_kernel(
         var size_f = sizes.unsafe_load(i).cast[DType.float32]()
         acc = ftz(identical_mul_add(term, size_f, acc))
         k += STAB_FOLD
-    part[t] = acc
+    part[unsafe_offset=t] = acc
     barrier()
     s = STAB_FOLD // 2
     while s > 0:
         if t < s:
-            part[t] = ftz(identical_mul_add(Float32(1.0), part[t + s], part[t]))
+            part[unsafe_offset=t] = ftz(identical_mul_add(Float32(1.0), part[unsafe_offset=t + s], part[unsafe_offset=t]))
         barrier()
         s //= 2
     if t == 0:
-        stabilities.unsafe_store(c, part[0])
+        stabilities.unsafe_store(c, part[unsafe_offset=0])
 
 
 def compute_stabilities(

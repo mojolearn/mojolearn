@@ -399,7 +399,7 @@ def _mint(words: _Words, count: Int) raises -> Int:
     var state = HdbscanMemberSlot()
     state.options = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the ten NEW words; eleven in THE C FORM)
-        state.options.append(words[i])
+        state.options.append(words[unsafe_offset=i])
     return _STORE.mint(state^)
 
 
@@ -424,8 +424,8 @@ def _fit_request(slot: _Slot, call: _Call) raises -> HdbscanFitRequest:
     var want_pd = o[7] != 0.0
     var options = HdbscanFitOptions(n, d, Int(o[1]), Int(o[2]), Int(o[3]), o[4] != 0.0, Int(o[5]), Int(o[6]),
         want_pd, o[8], o[9])
-    return HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(outputs[0]), n),
-        VariantsSpan(Int(outputs[1]), n), VariantsSpan(Int(outputs[2]), n), options^)
+    return HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(outputs[unsafe_offset=0]), n),
+        VariantsSpan(Int(outputs[unsafe_offset=1]), n), VariantsSpan(Int(outputs[unsafe_offset=2]), n), options^)
 
 
 def _fit_plan(slot: _Slot, call: _Call, request: HdbscanFitRequest) raises -> HdbscanFitPlan:
@@ -489,10 +489,10 @@ def _prediction_request(slot: _Slot, call: _Call) raises -> HdbscanPredictionReq
     var n_edges = _info(slot, 4)
     var n_cond = _info(slot, 3)
     var n_sel = slot[].clusters
-    return HdbscanPredictionRequest(VariantsSpan(Int(a[0]), n), VariantsSpan(Int(a[1]), n_edges),
-        VariantsSpan(Int(a[2]), n_edges), VariantsSpan(Int(a[3]), n_edges), VariantsSpan(Int(a[4]), n_edges),
-        VariantsSpan(Int(a[5]), n_sel), VariantsSpan(Int(a[6]), n_cond), VariantsSpan(Int(a[7]), n_sel),
-        VariantsSpan(Int(a[8]), n_sel + 1), VariantsSpan(Int(a[9]), n_edges + 1), n, n_edges, n_cond, n_sel)
+    return HdbscanPredictionRequest(VariantsSpan(Int(a[unsafe_offset=0]), n), VariantsSpan(Int(a[unsafe_offset=1]), n_edges),
+        VariantsSpan(Int(a[unsafe_offset=2]), n_edges), VariantsSpan(Int(a[unsafe_offset=3]), n_edges), VariantsSpan(Int(a[unsafe_offset=4]), n_edges),
+        VariantsSpan(Int(a[unsafe_offset=5]), n_sel), VariantsSpan(Int(a[unsafe_offset=6]), n_cond), VariantsSpan(Int(a[unsafe_offset=7]), n_sel),
+        VariantsSpan(Int(a[unsafe_offset=8]), n_sel + 1), VariantsSpan(Int(a[unsafe_offset=9]), n_edges + 1), n, n_edges, n_cond, n_sel)
 
 
 def _prediction_plan(slot: _Slot, request: HdbscanPredictionRequest) raises -> HdbscanPredictionPlan:
@@ -707,15 +707,15 @@ def _export(slot: _Slot, call: _Call) raises:
 def _query_request(call: _Call) raises -> HdbscanQueryRequest:
     """The door's `HdbscanQueryRequest` from the caller's words (its spans as the door read them)."""
     var w = _words(call, HDB_QUERY_WORDS, "query")
-    var dims = HdbscanQueryDimensions(Int(w[0]), Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]), Int(w[6]))
-    var buffers = HdbscanQueryBuffers(VariantsSpan(Int(w[7]), Int(w[8])), VariantsSpan(Int(w[9]), Int(w[10])),
-        VariantsSpan(Int(w[11]), Int(w[12])), VariantsSpan(Int(w[13]), Int(w[14])),
-        VariantsSpan(Int(w[15]), Int(w[16])), VariantsSpan(Int(w[17]), Int(w[18])),
-        VariantsSpan(Int(w[19]), Int(w[20])), VariantsSpan(Int(w[21]), Int(w[22])),
-        VariantsSpan(Int(w[23]), Int(w[24])), VariantsSpan(Int(w[25]), Int(w[26])),
-        VariantsSpan(Int(w[27]), Int(w[28])), VariantsSpan(Int(w[29]), Int(w[30])),
-        VariantsSpan(Int(w[31]), Int(w[32])))
-    return HdbscanQueryRequest(dims^, buffers^, Int(w[33]), 0, Int(w[34]))
+    var dims = HdbscanQueryDimensions(Int(w[unsafe_offset=0]), Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), Int(w[unsafe_offset=6]))
+    var buffers = HdbscanQueryBuffers(VariantsSpan(Int(w[unsafe_offset=7]), Int(w[unsafe_offset=8])), VariantsSpan(Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10])),
+        VariantsSpan(Int(w[unsafe_offset=11]), Int(w[unsafe_offset=12])), VariantsSpan(Int(w[unsafe_offset=13]), Int(w[unsafe_offset=14])),
+        VariantsSpan(Int(w[unsafe_offset=15]), Int(w[unsafe_offset=16])), VariantsSpan(Int(w[unsafe_offset=17]), Int(w[unsafe_offset=18])),
+        VariantsSpan(Int(w[unsafe_offset=19]), Int(w[unsafe_offset=20])), VariantsSpan(Int(w[unsafe_offset=21]), Int(w[unsafe_offset=22])),
+        VariantsSpan(Int(w[unsafe_offset=23]), Int(w[unsafe_offset=24])), VariantsSpan(Int(w[unsafe_offset=25]), Int(w[unsafe_offset=26])),
+        VariantsSpan(Int(w[unsafe_offset=27]), Int(w[unsafe_offset=28])), VariantsSpan(Int(w[unsafe_offset=29]), Int(w[unsafe_offset=30])),
+        VariantsSpan(Int(w[unsafe_offset=31]), Int(w[unsafe_offset=32])))
+    return HdbscanQueryRequest(dims^, buffers^, Int(w[unsafe_offset=33]), 0, Int(w[unsafe_offset=34]))
 
 
 def _query(slot: _Slot, call: _Call, kind: Int) raises:
@@ -854,7 +854,7 @@ def _option(call: _Call, k: Int, default: Float64) -> Float64:
     """Option word `k` of a query (its keywords, packed by the schema: MEMBER_FIT_OPTIONS), else `default` (a call
     given no keyword)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and k < call[].param_count:
-        return _Words(unsafe_from_address=call[].params)[k]
+        return _Words(unsafe_from_address=call[].params)[unsafe_offset=k]
     return default
 
 
@@ -1181,22 +1181,22 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: an HDBSCAN state imports its scalars as seven dense host float64 words (the six "
                 + "it exports, then n_exemplars), or nine (then rows and features)")
         var w = _Words(unsafe_from_address=call[].x.data)
-        var n_exemplars = Int(w[6])
+        var n_exemplars = Int(w[unsafe_offset=6])
         _release_owned(slot, call)
         _release(slot, call)
         slot[].clear()
         var info = List[Int32](length=5, fill=0)
         for i in range(5):  # small-loop(the fit's five info words)
-            info[i] = Int32(Int(w[1 + i]))
+            info[i] = Int32(Int(w[unsafe_offset=1 + i]))
         var fit = HdbscanFitPlan(True)
         fit.restore_saved(info^, List[Int32](), List[Float32]())
         slot[].fit_plan.append(fit^)
-        slot[].clusters = Int(w[0])
+        slot[].clusters = Int(w[unsafe_offset=0])
         slot[].exemplars = n_exemplars if n_exemplars > 0 else 0
         slot[].scalars = List[Float64]()
         if words == _WALK_SCALARS:
-            slot[].rows = Int(w[7])
-            slot[].features = Int(w[8])
+            slot[].rows = Int(w[unsafe_offset=7])
+            slot[].features = Int(w[unsafe_offset=8])
         return  # never the completing block
     if len(slot[].fit_plan) == 0:
         raise Error("member ABI: an HDBSCAN state imports its scalars block first")
@@ -1352,8 +1352,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         # leaf_size, lane w749b)
         var count = HDBSCAN_MEMBER_WORDS_C if call[].param_count == HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
         var words = _words(call, count, "member")
-        if Int(words[0]) != HDBSCAN_MEMBER_KIND:
-            raise Error("member ABI: HDBSCAN member kind " + String(Int(words[0])) + " is not published")
+        if Int(words[unsafe_offset=0]) != HDBSCAN_MEMBER_KIND:
+            raise Error("member ABI: HDBSCAN member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
         call[].state = _mint(words, count)
         return 0
     if operation == MEMBER_OP_FREE:

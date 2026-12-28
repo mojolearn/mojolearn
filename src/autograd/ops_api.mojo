@@ -61,6 +61,7 @@ a captured program records the ids as a value (an input of kind
 PROGRAM_IN_IDS, uploaded through the same cast at each run) instead of an
 address. The eager words are the caller-array form's: the same int32 words
 reach the same Tape.embedding and rankn_take kernels."""
+from std.memory.alloc import unsafe_alloc
 from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.ops import (
@@ -1130,7 +1131,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 if srcs[i].count() != sizes[i]:
                     raise Error("ValueError: ops: upload_block: piece " + String(i) + " holds "
                                 + String(srcs[i].count()) + " values, the block " + String(sizes[i]))
-                upload_cast(self.ex, buf + offs[i], srcs[i])
+                upload_cast(self.ex, buf.unsafe_offset(offs[i]), srcs[i])
         except err:
             self.ex.free(buf)
             raise err
@@ -1187,7 +1188,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if srcs[i].count() != sizes[i]:
                 raise Error("ValueError: ops: load_block: piece " + String(i) + " holds "
                             + String(srcs[i].count()) + " values, the block " + String(sizes[i]))
-            upload_cast(self.ex, buf + offs[i], srcs[i])
+            upload_cast(self.ex, buf.unsafe_offset(offs[i]), srcs[i])
         if part == BLOCK_PART_WEIGHTS:
             self.steps_weights_changed(addr)
         else:
@@ -1215,7 +1216,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for i in range(len(sizes)):  # driver-loop: over the block's weight or state pieces
             if sizes[i] == 0 or dsts[i] == 0:
                 continue
-            self.ex.download_async(FP(unsafe_from_address=dsts[i]), buf + offs[i], sizes[i])
+            self.ex.download_async(FP(unsafe_from_address=dsts[i]), buf.unsafe_offset(offs[i]), sizes[i])
         self.ex.sync()
         self.steps.release_parked()
         self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
@@ -4529,7 +4530,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (the plain graph's; with LayerRules when a layer op recorded a node), adding into the carried leaves'
         destinations (accumulate=True)."""
         comptime if custom:
-            var rules = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(UnsafePointer(to=self)))
+            var rules = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(Pointer(to=self)))
             if self.layer_nodes:
                 self.tape.backward_with_rules(self.ex, root, seed, LayerRules[CbwRules[Self.E]](rules), True)
             else:
@@ -4721,7 +4722,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             for k in range(n_out):  # driver-loop: over the segment's outputs (one copy each)
                 var tk = self.tensor(outs[k])
                 var n = out_shapes[k].count()
-                self._ckpt_copy(self.tape.value_of(self.ex, tk), out_fp + at, n)
+                self._ckpt_copy(self.tape.value_of(self.ex, tk), out_fp.unsafe_offset(at), n)
                 at += n
                 roots.append(tk)
             reached = self.tape.reaches(roots, leaf_t)
@@ -4976,7 +4977,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 for i in range(begin, end):  # driver-loop: over the segment's steps (one output copy each)
                     var t = steps - 1 - i if sc.reverse else i
                     var yt = self.tensor(outs_by_time[t])
-                    self._ckpt_copy(self.tape.value_of(self.ex, yt), packed_fp + t * y_n, y_n)
+                    self._ckpt_copy(self.tape.value_of(self.ex, yt), packed_fp.unsafe_offset(t * y_n), y_n)
                     roots.append(yt)
                 for k in range(n_state):  # driver-loop: over state tensors (the end state)
                     roots.append(self.tensor(state[k]))
@@ -4984,12 +4985,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     for b in range(nb):  # driver-loop: over the distinct boundary tensors (row p)
                         var tb = self.tensor(state[rec.bd_k[b]])
                         self._ckpt_copy(self.tape.value_of(self.ex, tb),
-                                        FP(unsafe_from_address=rec.bstore) + (p * rec.n_bd + rec.bd_off[b]),
+                                        FP(unsafe_from_address=rec.bstore).unsafe_offset(p * rec.n_bd + rec.bd_off[b]),
                                         sc.cell.in_shapes[rec.bd_k[b]].count())
                         rec.bd_req[p * nb + b] = self.tape.requires_grad(tb)
                 else:
                     for k in range(n_state):  # driver-loop: over state tensors (the final states)
-                        self._ckpt_copy(self.tape.value_of(self.ex, self.tensor(state[k])), packed_fp + fin_off[k],
+                        self._ckpt_copy(self.tape.value_of(self.ex, self.tensor(state[k])), packed_fp.unsafe_offset(fin_off[k]),
                                         sc.cell.in_shapes[k].count())
                 var got = self.tape.reaches(roots, leaf_t)
                 for q in range(len(leaf_d)):  # driver-loop: over this segment's operand leaves
@@ -5106,7 +5107,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             var pre = rec.y_alias == b
                             if pre:
                                 var tb = steps - begin if sc.reverse else begin - 1
-                                self._ckpt_copy(upstream + tb * y_n, FP(unsafe_from_address=g_cur) + rec.bd_off[b], y_n)
+                                self._ckpt_copy(upstream.unsafe_offset(tb * y_n), FP(unsafe_from_address=g_cur).unsafe_offset(rec.bd_off[b]), y_n)
                             bl[b] = self._ckpt_carry_leaf(val, _word_addr(g_cur, rec.bd_off[b]), sh, pre)
                             b_t.append(self.tensor(bl[b]))
                             b_d.append(b)
@@ -5144,18 +5145,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         continue
                     var t = steps - 1 - i if sc.reverse else i
                     cols.append(outs_by_time[t])
-                    src.append(upstream + t * y_n)
+                    src.append(upstream.unsafe_offset(t * y_n))
                     cnt.append(y_n)
                 if last:
                     for k in range(n_state):  # driver-loop: over state tensors (the final states)
                         cols.append(state[k])
-                        src.append(upstream + fin_off[k])
+                        src.append(upstream.unsafe_offset(fin_off[k]))
                         cnt.append(sc.cell.in_shapes[k].count())
                 else:
                     for b in range(nb):  # driver-loop: over the distinct boundary tensors (the end state)
                         if fold[b]:
                             cols.append(state[rec.bd_k[b]])
-                            src.append(FP(unsafe_from_address=g_next) + rec.bd_off[b])
+                            src.append(FP(unsafe_from_address=g_next).unsafe_offset(rec.bd_off[b]))
                             cnt.append(sc.cell.in_shapes[rec.bd_k[b]].count())
                 var next_fold = List[Bool](length=nb, fill=False)
                 if len(cols) > 0:
@@ -5181,7 +5182,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         var seed_fp = self.tape.reserve(self.ex, n_words)
                         var at = 0
                         for c in range(len(src)):  # driver-loop: over the columns (one seed copy each)
-                            self._ckpt_copy(src[c], seed_fp + at, cnt[c])
+                            self._ckpt_copy(src[c], seed_fp.unsafe_offset(at), cnt[c])
                             at += cnt[c]
                         var seed = self._ckpt_leaf(Int(seed_fp), ShapeN.matrix(n_words, 1), False, False)
                         temps.append(seed)
@@ -5952,13 +5953,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         plus the custom tag (identical to `rules` on every other node)."""
         if len(self.fnn.refusals) > 0:
             self._function_refuse(t)  # lane w878 (one length test per backward of a graph with a custom node)
-        var wrapped = CbwRules[Self.E](rules, Int(UnsafePointer(to=self)))
+        var wrapped = CbwRules[Self.E](rules, Int(Pointer(to=self)))
         if self.cbw.ckpt_live:
             # activation-ckpt: the graph holds a checkpointed segment; its rule set wraps this one, and its rule
             # reads the backward's root (one Bool read per wrapped backward; a graph without a custom node or a
             # checkpoint never comes here)
             self.ckpt.root = t._index
-            var with_ckpt = CkptRules[Self.E](wrapped, Int(UnsafePointer(to=self)))
+            var with_ckpt = CkptRules[Self.E](wrapped, Int(Pointer(to=self)))
             if self.layer_nodes:
                 self.tape.backward_scalar_with_rules(self.ex, t, LayerRules[CkptRules[Self.E]](with_ckpt), accumulate)
                 return
@@ -5975,11 +5976,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         nodes (StepOpRules: ImportRules plus the step ops' tags)."""
         if len(self.fnn.refusals) > 0:
             self._function_refuse(t)  # lane w878: as in cbw_backward_scalar
-        var wrapped = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(UnsafePointer(to=self)))
+        var wrapped = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(Pointer(to=self)))
         if self.cbw.ckpt_live:
             # activation-ckpt: as in cbw_backward_scalar
             self.ckpt.root = t._index
-            var with_ckpt = CkptRules[Self.E](wrapped, Int(UnsafePointer(to=self)))
+            var with_ckpt = CkptRules[Self.E](wrapped, Int(Pointer(to=self)))
             if self.layer_nodes:
                 self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CkptRules[Self.E]](with_ckpt), accumulate)
                 return
@@ -6091,7 +6092,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var tk = self.tensor(outs[k])
                 var a = Args()
                 a.p0 = self.tape.value_of(self.ex, tk)
-                a.p1 = out_fp + at
+                a.p1 = out_fp.unsafe_offset(at)
                 var n = self.cbw.last_out_shapes[k].count()
                 self.ex.launch[OP_COPY](a, n)
                 offsets.append(at)
@@ -6182,7 +6183,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var s0 = self._slot(values[0])
             self.fnn.attached[s0] = FnAttach(self.generation[s0], rec.state_record, rec.state_serial, rec.state_output)
         for k in range(op.n_out):  # driver-loop: over the incoming gradients, one per output
-            var g = upstream + rec.out_offsets[k]
+            var g = upstream.unsafe_offset(rec.out_offsets[k])
             comptime if NN_CBW_SABOTAGE_SEED_ONE:
                 # fault injection: a rule that assumes the incoming gradient is 1
                 var n = rec.out_shapes[k].count()
@@ -7388,7 +7389,7 @@ def _scan_step_error(err: Error, step_at: Int) -> Error:
 
 def _word_addr(addr: Int, words: Int) -> Int:
     """The address `words` float32 words past `addr`."""
-    return Int(FP(unsafe_from_address=addr) + words)
+    return Int(FP(unsafe_from_address=addr).unsafe_offset(words))
 # activation-ckpt end
 
 
@@ -7433,7 +7434,7 @@ struct CbwRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyabl
             return
         # The session's own executor (the same object as `ex`) runs the
         # backward program's operations.
-        var s = UnsafePointer[OpsSession[Self.S], MutUntrackedOrigin](unsafe_from_address=self.session)
+        var s = Pointer[OpsSession[Self.S], MutUntrackedOrigin](unsafe_from_address=self.session)
         s[]._cbw_apply(saved.i0, saved.i1, upstream, gradients)
 # nn-blocks-cbw end
 
@@ -7474,7 +7475,7 @@ struct CkptRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyab
         if tag != NN_CKPT_TAG:
             self.inner.apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
             return
-        var c = UnsafePointer[OpsSession[Self.S], MutUntrackedOrigin](unsafe_from_address=self.session)
+        var c = Pointer[OpsSession[Self.S], MutUntrackedOrigin](unsafe_from_address=self.session)
         c[]._ckpt_apply(saved.i0, saved.i1, upstream, gradients)
 # activation-ckpt end
 
@@ -7520,7 +7521,7 @@ comptime _OPS_SESSIONS = SharedSlot[_OpsStore, _OPS_NAME, 2]
 
 
 @always_inline
-def _ops_lock_word(s: UnsafePointer[_OpsStore, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+def _ops_lock_word(s: Pointer[_OpsStore, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
     # The list's buffer is allocated once at creation and never grows.
     return rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].synchronization.unsafe_ptr())
 
@@ -7533,7 +7534,7 @@ def ops_session_registry_token() raises -> Int:
 
 def ops_session_open[E: Exec & Movable & Deinitable, KIND: Int](var ex: E, record: Bool) raises -> Int:
     """A new session on `ex`; returns its id (>= 1)."""
-    var p = alloc[OpsSession[E]](1)
+    var p = unsafe_alloc[OpsSession[E]](1)
     p.unsafe_write(OpsSession[E](ex^, record))
     var s = _OPS_SESSIONS.get_or_create_ptr()
     var lock = _ops_lock_word(s)
@@ -7547,7 +7548,7 @@ def ops_session_open[E: Exec & Movable & Deinitable, KIND: Int](var ex: E, recor
     return sid
 
 
-def _find_held(s: UnsafePointer[_OpsStore, MutUntrackedOrigin], sid: Int, kind: Int) -> Int:
+def _find_held(s: Pointer[_OpsStore, MutUntrackedOrigin], sid: Int, kind: Int) -> Int:
     # Under the table's lock. -1: not open; -2: another binding's session.
     for i in range(len(s[].ids)):  # small-loop(ids: open sessions): a session lookup, no data
         if s[].ids[i] == sid:
@@ -7563,7 +7564,7 @@ def _find_refused(sid: Int, found: Int) -> Error:
     return Error("ops: session " + String(sid) + " is not open")
 
 
-def ops_session[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises -> UnsafePointer[OpsSession[E], MutUntrackedOrigin]:
+def ops_session[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises -> Pointer[OpsSession[E], MutUntrackedOrigin]:
     """The open session `sid` of this executor kind. One lookup per public
     operation: everything that operation runs goes through the pointer."""
     var s = _OPS_SESSIONS.get_or_create_ptr()
@@ -7576,7 +7577,7 @@ def ops_session[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises -> U
     shared_slot_unlock(lock)
     if i < 0:
         raise _find_refused(sid, i)
-    return UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
+    return Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
 
 
 def ops_session_close[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
@@ -7595,12 +7596,12 @@ def ops_session_close[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raise
     if i < 0:
         raise _find_refused(sid, i)
     # Out of the table: no lookup reaches it while it closes.
-    var p = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
+    var p = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=address)
     try:
         p[].close()
     except e:
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
         raise e
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()

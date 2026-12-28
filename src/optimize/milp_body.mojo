@@ -108,53 +108,53 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
     """Problem `bidx` of the batch (the plan words `pw`, WW_LEN of them; `pf` the four float words, GF_LEN; `ig`
     the n integrality words every problem shares: scipy's 0 to 3 as float64 words); writes x_out[bidx], dual_out[bidx]
     and info[bidx]. `ws` / `wi` are this problem's own workspace slices."""
-    var n = Int(pw[SW_N])
-    var mub = Int(pw[SW_MUB])
-    var meq = Int(pw[SW_MEQ])
-    var maxiter = Int(pw[SW_MAX_ITER])
-    var nodes_max = Int(pw[WW_NODES])
-    var depth_max = Int(pw[WW_DEPTH])
-    var tol = pf[SF_TOL]
-    var tolp = pf[SF_PRIMAL]
-    var relgap = pf[GF_REL_GAP]
-    var itol = pf[GF_INT_TOL]
-    var cb = c_in + bidx * Int(pw[SW_SC])
-    var aubb = aub + bidx * Int(pw[SW_SAUB])
-    var bubb = bub + bidx * Int(pw[SW_SBUB])
-    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
-    var beqb = beq + bidx * Int(pw[SW_SBEQ])
-    var lbb = lb + bidx * Int(pw[SW_SL])
-    var ubb = ub + bidx * Int(pw[SW_SU])
-    var xob = xo + bidx * n
+    var n = Int(pw[unsafe_offset=SW_N])
+    var mub = Int(pw[unsafe_offset=SW_MUB])
+    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var maxiter = Int(pw[unsafe_offset=SW_MAX_ITER])
+    var nodes_max = Int(pw[unsafe_offset=WW_NODES])
+    var depth_max = Int(pw[unsafe_offset=WW_DEPTH])
+    var tol = pf[unsafe_offset=SF_TOL]
+    var tolp = pf[unsafe_offset=SF_PRIMAL]
+    var relgap = pf[unsafe_offset=GF_REL_GAP]
+    var itol = pf[unsafe_offset=GF_INT_TOL]
+    var cb = c_in.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC]))
+    var aubb = aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB]))
+    var bubb = bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB]))
+    var aeqb = aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ]))
+    var beqb = beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ]))
+    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
+    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
+    var xob = xo.unsafe_offset(bidx * n)
     var m = mub + meq
-    var db = dual + bidx * 2 * m
-    var ib = info + bidx * LI_LEN
+    var db = dual.unsafe_offset(bidx * 2 * m)
+    var ib = info.unsafe_offset(bidx * LI_LEN)
     var L = _layout(m, n)
     var D = ds_layout_extra(L, n, m)
     var basis = wi
-    var pos = wi + m
-    var nlo = ws + opt_dual_simplex_scratch(n, mub, meq)
-    var nhi = nlo + n
-    var inc = nhi + n
-    var slo = inc + n
-    var shi = slo + depth_max
-    var sdn = shi + depth_max  # the lower child's upper bound
-    var sup = sdn + depth_max  # the upper child's lower bound
-    var svar = wi + opt_dual_simplex_iscratch(n, mub, meq)
-    var sstate = svar + depth_max
+    var pos = wi.unsafe_offset(m)
+    var nlo = ws.unsafe_offset(opt_dual_simplex_scratch(n, mub, meq))
+    var nhi = nlo.unsafe_offset(n)
+    var inc = nhi.unsafe_offset(n)
+    var slo = inc.unsafe_offset(n)
+    var shi = slo.unsafe_offset(depth_max)
+    var sdn = shi.unsafe_offset(depth_max)  # the lower child's upper bound
+    var sup = sdn.unsafe_offset(depth_max)  # the upper child's lower bound
+    var svar = wi.unsafe_offset(opt_dual_simplex_iscratch(n, mub, meq))
+    var sstate = svar.unsafe_offset(depth_max)
     ds_load(L, ws, n, mub, m, aubb, bubb, aeqb, beqb)
     # B1: the root's bounds
     var status = -1
     for j in range(n):  # native data loop (over the variables)
-        var lo = lbb[j]
-        var hi = ubb[j]
-        var g = ig[j]
+        var lo = lbb[unsafe_offset=j]
+        var hi = ubb[unsafe_offset=j]
+        var g = ig[unsafe_offset=j]
         if _mi_integer(g):
             if _finite(lo):
                 lo = dneg(dfloor(dneg(lo)))
             if _finite(hi):
                 hi = dfloor(hi)
-        var gap_low = _mi_semi_low(g, lbb[j])
+        var gap_low = _mi_semi_low(g, lbb[unsafe_offset=j])
         if dgt(gap_low, D64_ZERO):
             # 0 or [gap_low, hi]: the relaxation is [0, hi]; with no value at or above gap_low only 0 is left
             lo = D64_ZERO
@@ -162,8 +162,8 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
                 hi = D64_ZERO
         elif _mi_integer(g) and dgt(lo, hi):
             status = LP_INFEASIBLE
-        nlo[j] = lo
-        nhi[j] = hi
+        nlo[unsafe_offset=j] = lo
+        nhi[unsafe_offset=j] = hi
     var have = False
     var best = D64_INF
     var lower = D64_INF
@@ -188,19 +188,19 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
             var bup = D64_ZERO
             var bnear = True
             for j in range(n):  # native data loop (over the variables, ascending)
-                var r = Int(pos[j])
-                var x = ws[D.xv + j]
+                var r = Int(pos[unsafe_offset=j])
+                var x = ws[unsafe_offset=D.xv + j]
                 if r >= 0:
-                    x = ws[L.xb + r]
-                obj = dadd(obj, dmul(cb[j], x))
-                var g = ig[j]
+                    x = ws[unsafe_offset=L.xb + r]
+                obj = dadd(obj, dmul(cb[unsafe_offset=j], x))
+                var g = ig[unsafe_offset=j]
                 if g != D64_ZERO:
                     # the two allowed neighbours of x: 0 and the gap's top inside a semi variable's gap, else the
                     # integers around it
                     var down = D64_ZERO
                     var up = D64_ZERO
                     var two_sided = False
-                    var gap_low = _mi_semi_low(g, lbb[j])
+                    var gap_low = _mi_semi_low(g, lbb[unsafe_offset=j])
                     if dgt(gap_low, D64_ZERO) and dlt(x, gap_low):
                         up = gap_low
                         two_sided = True
@@ -225,13 +225,13 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
             elif bj < 0:
                 # B6: the incumbent
                 for j in range(n):  # native data loop (over the variables)
-                    var r = Int(pos[j])
-                    var x = ws[D.xv + j]
+                    var r = Int(pos[unsafe_offset=j])
+                    var x = ws[unsafe_offset=D.xv + j]
                     if r >= 0:
-                        x = ws[L.xb + r]
-                    var g = ig[j]
+                        x = ws[unsafe_offset=L.xb + r]
+                    var g = ig[unsafe_offset=j]
                     if g != D64_ZERO:
-                        var gap_low = _mi_semi_low(g, lbb[j])
+                        var gap_low = _mi_semi_low(g, lbb[unsafe_offset=j])
                         if dgt(gap_low, D64_ZERO) and dlt(x, gap_low):
                             if dle(x, dsub(gap_low, x)):
                                 x = D64_ZERO
@@ -239,24 +239,24 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
                                 x = gap_low
                         elif _mi_integer(g):
                             x = dfloor(dadd(x, D64_HALF))
-                    inc[j] = x
+                    inc[unsafe_offset=j] = x
                 best = obj
                 have = True
             elif depth >= depth_max:
                 status = LP_ITERATION_LIMIT
             else:
                 # B4: the nearer child now, the other on the stack
-                svar[depth] = Int32(bj)
-                slo[depth] = nlo[bj]
-                shi[depth] = nhi[bj]
-                sdn[depth] = bdown
-                sup[depth] = bup
+                svar[unsafe_offset=depth] = Int32(bj)
+                slo[unsafe_offset=depth] = nlo[unsafe_offset=bj]
+                shi[unsafe_offset=depth] = nhi[unsafe_offset=bj]
+                sdn[unsafe_offset=depth] = bdown
+                sup[unsafe_offset=depth] = bup
                 if bnear:
-                    sstate[depth] = Int32(0)
-                    nhi[bj] = bdown
+                    sstate[unsafe_offset=depth] = Int32(0)
+                    nhi[unsafe_offset=bj] = bdown
                 else:
-                    sstate[depth] = Int32(1)
-                    nlo[bj] = bup
+                    sstate[unsafe_offset=depth] = Int32(1)
+                    nlo[unsafe_offset=bj] = bup
                 depth += 1
                 prune = False
         if status < 0 and prune:
@@ -264,17 +264,17 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
             var found = False
             while depth > 0 and not found:  # native data loop (over the path, deepest first)
                 var t = depth - 1
-                var j = Int(svar[t])
-                var side = Int(sstate[t])
-                nlo[j] = slo[t]
-                nhi[j] = shi[t]
+                var j = Int(svar[unsafe_offset=t])
+                var side = Int(sstate[unsafe_offset=t])
+                nlo[unsafe_offset=j] = slo[unsafe_offset=t]
+                nhi[unsafe_offset=j] = shi[unsafe_offset=t]
                 if side == 0:
-                    nlo[j] = sup[t]
-                    sstate[t] = Int32(2)
+                    nlo[unsafe_offset=j] = sup[unsafe_offset=t]
+                    sstate[unsafe_offset=t] = Int32(2)
                     found = True
                 elif side == 1:
-                    nhi[j] = sdn[t]
-                    sstate[t] = Int32(2)
+                    nhi[unsafe_offset=j] = sdn[unsafe_offset=t]
+                    sstate[unsafe_offset=t] = Int32(2)
                     found = True
                 else:
                     depth -= 1
@@ -285,13 +285,13 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
     # x: the incumbent, else the last node's point (NaN when no node was solved)
     for j in range(n):  # native data loop (over the variables)
         if have:
-            xob[j] = dcanon(inc[j])
+            xob[unsafe_offset=j] = dcanon(inc[unsafe_offset=j])
         elif nodes == 0:
-            xob[j] = D64_NAN
+            xob[unsafe_offset=j] = D64_NAN
     if not have and nodes > 0:
         ds_point(L, D, ws, pos, xob)
     for i in range(m):  # native data loop (over the constraint rows): no marginals
-        db[i] = D64_NAN
+        db[unsafe_offset=i] = D64_NAN
     var bound = D64_NAN
     var gap = D64_NAN
     if have:
@@ -299,10 +299,10 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
         gap = D64_ZERO
         if not deq(best, bound):
             gap = ddiv(dabs(dsub(best, bound)), dabs(best))
-    var bnd = dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n
+    var bnd = dual.unsafe_offset(Int(pw[unsafe_offset=SW_BATCH]) * 2 * m).unsafe_offset(bidx * 4 * n)
     lp64_publish(status, nit, D64_ZERO, bound, gap, LP_SOLVER_MILP, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb,
                  ubb, xob, db, bnd, ib)
-    ib[LI_RESTARTS] = dfrom_int(nodes)
+    ib[unsafe_offset=LI_RESTARTS] = dfrom_int(nodes)
     for j in range(n):  # native data loop (over the variables): no bound marginals either
-        bnd[2 * n + j] = D64_NAN
-        bnd[3 * n + j] = D64_NAN
+        bnd[unsafe_offset=2 * n + j] = D64_NAN
+        bnd[unsafe_offset=3 * n + j] = D64_NAN

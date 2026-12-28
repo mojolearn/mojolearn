@@ -57,8 +57,8 @@ def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
                                          xd_f64(xd_addr(c, 5), nt, "x_trees_dart_forest_prepare"),
                                          xd_f64(xd_addr(c, 6), k, "x_trees_dart_forest_prepare"), xd_int(c, 0), k)
         var out2 = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=xd_addr(c, 7))
-        out2[0] = handle
-        out2[1] = dart_forest_bytes(handle)
+        out2[unsafe_offset=0] = handle
+        out2[unsafe_offset=1] = dart_forest_bytes(handle)
         return handle
     if op == XD_FOREST_PREDICT:
         xd_need(c, 2, 4, "x_trees_dart_forest_predict")

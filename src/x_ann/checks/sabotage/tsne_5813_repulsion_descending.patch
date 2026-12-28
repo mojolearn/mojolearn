@@ -50,12 +50,12 @@ index b7352afc85..70e6ce6286 100644
 -                    if i >= j0 + r and i < j0 + r + 4:
 -                        for u in range(4):
 -                            if j0 + r + u != i:
--                                ts_repulse_pair(y0, y1, tile[2 * (r + u)], tile[2 * (r + u) + 1], z, r0, r1)
+-                                ts_repulse_pair(y0, y1, tile[unsafe_offset=2 * (r + u)], tile[unsafe_offset=2 * (r + u) + 1], z, r0, r1)
 -                    else:
--                        var ta = ts_repulse_terms(y0, y1, tile[2 * r], tile[2 * r + 1])
--                        var tb = ts_repulse_terms(y0, y1, tile[2 * r + 2], tile[2 * r + 3])
--                        var tc = ts_repulse_terms(y0, y1, tile[2 * r + 4], tile[2 * r + 5])
--                        var td = ts_repulse_terms(y0, y1, tile[2 * r + 6], tile[2 * r + 7])
+-                        var ta = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r], tile[unsafe_offset=2 * r + 1])
+-                        var tb = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r + 2], tile[unsafe_offset=2 * r + 3])
+-                        var tc = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r + 4], tile[unsafe_offset=2 * r + 5])
+-                        var td = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r + 6], tile[unsafe_offset=2 * r + 7])
 -                        ts_repulse_fold(ta, z, r0, r1)
 -                        ts_repulse_fold(tb, z, r0, r1)
 -                        ts_repulse_fold(tc, z, r0, r1)
@@ -65,7 +65,7 @@ index b7352afc85..70e6ce6286 100644
 +                var r = jn - 1  # SABOTAGE 5813 (never shipped): rows descending
 +                while r >= 0:
                      if j0 + r != i:
-                         ts_repulse_pair(y0, y1, tile[2 * r], tile[2 * r + 1], z, r0, r1)
+                         ts_repulse_pair(y0, y1, tile[unsafe_offset=2 * r], tile[unsafe_offset=2 * r + 1], z, r0, r1)
 -                    r += 1
 +                    r -= 1
          barrier()
@@ -87,9 +87,9 @@ index b7352afc85..70e6ce6286 100644
 -        for s in range(TS_LANES):
 +        for sr in range(TS_LANES):
 +            var s = TS_LANES - 1 - sr  # SABOTAGE 5813 (never shipped): lanes descending
-             z = ftz(z + part[rr * TS_LANES + s])
-             r0 = ftz(r0 + part[(RLB + rr) * TS_LANES + s])
-             r1 = ftz(r1 + part[(2 * RLB + rr) * TS_LANES + s])
+             z = ftz(z + part[unsafe_offset=rr * TS_LANES + s])
+             r0 = ftz(r0 + part[unsafe_offset=(RLB + rr) * TS_LANES + s])
+             r1 = ftz(r1 + part[unsafe_offset=(2 * RLB + rr) * TS_LANES + s])
 @@ -400,7 +387,8 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
          barrier()
          if owner:
@@ -97,9 +97,9 @@ index b7352afc85..70e6ce6286 100644
 -            for s in range(RS_TJ):
 +            for sr in range(RS_TJ):
 +                var s = RS_TJ - 1 - sr  # SABOTAGE 5813 (never shipped): lanes descending
-                 z = ftz(z + q_s[row + s])
-                 r0 = ftz(r0 + a_s[row + s])
-                 r1 = ftz(r1 + b_s[row + s])
+                 z = ftz(z + q_s[unsafe_offset=row + s])
+                 r0 = ftz(r0 + a_s[unsafe_offset=row + s])
+                 r1 = ftz(r1 + b_s[unsafe_offset=row + s])
 @@ -564,7 +552,8 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
      var r0 = Float32(0.0)
      var r1 = Float32(0.0)
@@ -107,6 +107,6 @@ index b7352afc85..70e6ce6286 100644
 -        for s in range(TS_LANES):
 +        for sr in range(TS_LANES):
 +            var s = TS_LANES - 1 - sr  # SABOTAGE 5813 (never shipped): lanes descending
-             z = ftz(z + part[rr * TS_LANES + s])
-             r0 = ftz(r0 + part[(RT2_ROWS + rr) * TS_LANES + s])
-             r1 = ftz(r1 + part[(2 * RT2_ROWS + rr) * TS_LANES + s])
+             z = ftz(z + part[unsafe_offset=rr * TS_LANES + s])
+             r0 = ftz(r0 + part[unsafe_offset=(RT2_ROWS + rr) * TS_LANES + s])
+             r1 = ftz(r1 + part[unsafe_offset=(2 * RT2_ROWS + rr) * TS_LANES + s])

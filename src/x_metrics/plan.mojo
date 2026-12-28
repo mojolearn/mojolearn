@@ -317,7 +317,7 @@ def plan_program(q: IP, stages: Int, arena_len: Int) raises -> Plan:
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C05_PHASE_SCRATCH (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 890e449c3d.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C05_PHASE_SCRATCH.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
     for s in range(stages):
-        var r = q + s * STAGE_INTS
+        var r = q.unsafe_offset(s * STAGE_INTS)
         var op = Int(r.unsafe_load(0))
         var total = Int(r.unsafe_load(1))
         if not is_user_op(op):

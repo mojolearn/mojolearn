@@ -99,7 +99,7 @@ struct FitHistory(Copyable, Movable):
 
     def address(mut self) -> Int:
         """This table's address, for a solver reached through a request of addresses (0 means "not asked")."""
-        return Int(UnsafePointer(to=self))
+        return Int(Pointer(to=self))
 
 
 @always_inline

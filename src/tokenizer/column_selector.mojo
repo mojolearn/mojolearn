@@ -24,9 +24,9 @@ comptime COLUMN_SELECTOR_INTS = 10
 def _list(a: FnIntPtr, q: FnIntPtr, slot: Int, count: Int) raises -> List[String]:
     """A list the request lends, or the one text given in its place."""
     var held = List[String]()
-    if a[slot] == 0 or (q[count] < 1 and q[slot] < 1):
+    if a[unsafe_offset=slot] == 0 or (q[unsafe_offset=count] < 1 and q[unsafe_offset=slot] < 1):
         return held^
-    var joined = fn_text(a[slot], q[slot])
+    var joined = fn_text(a[unsafe_offset=slot], q[unsafe_offset=slot])
     for part in joined.split("\x1f"):  # small-loop(the texts of one list)
         held.append(String(part))
     return held^
@@ -81,7 +81,7 @@ def column_selection(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var picked = List[String]()
     var by_name = fn_given(q, 9)
     var tables = StepTables()
-    var pattern = regex_compile_python(fn_text(a[2], q[2]) if by_name else String(""), tables)
+    var pattern = regex_compile_python(fn_text(a[unsafe_offset=2], q[unsafe_offset=2]) if by_name else String(""), tables)
     var scratch = RegexScratch()
     for i in range(len(names)):  # driver-loop: over the frame's columns
         if len(include) > 0 and not _any_of(dtypes[i], include):

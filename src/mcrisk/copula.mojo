@@ -134,7 +134,7 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
         return 0
     var dd = d * d
     for j in range(d):  # small-loop(the factor's columns: d margins, once per call)
-        var s = corr[j * d + j]
+        var s = corr[unsafe_offset=j * d + j]
         for p in range(j):  # small-loop(the column's earlier entries, ascending)
             s = mc_s(s, mc_m(prm[j * d + p], prm[j * d + p]))
         if not (s > Float32(0)):
@@ -142,7 +142,7 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
         var ljj = mc_sqrt(s)
         prm[j * d + j] = ljj
         for i in range(j + 1, d):  # small-loop(the column's rows)
-            var t = corr[i * d + j]
+            var t = corr[unsafe_offset=i * d + j]
             for p in range(j):  # small-loop(ascending)
                 t = mc_s(t, mc_m(prm[i * d + p], prm[j * d + p]))
             prm[i * d + j] = mc_q(t, ljj)
@@ -267,40 +267,40 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: 
         var scale = Float32(1)
         var df = Float32(0)
         if family == COP_T:
-            df = prm[2 * d * d + 1]
+            df = prm[unsafe_offset=2 * d * d + 1]
             var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
             scale = mc_sqrt(mc_q(df, w))
         for j in range(d):  # the sample's normals, parked in its own output row
-            dst[at + j] = mc_normal_at(seed, MC_PURPOSE_COPULA, i, j)
+            dst[unsafe_offset=at + j] = mc_normal_at(seed, MC_PURPOSE_COPULA, i, j)
         for back in range(d):  # rows of L z from the last: row j reads z_0 .. z_j, which rows below j no longer need
             var j = d - 1 - back
             var x = Float32(0)
             for p in range(j + 1):  # row j, ascending
-                x = mc_a(x, mc_m(prm[j * d + p], dst[at + p]))
+                x = mc_a(x, mc_m(prm[unsafe_offset=j * d + p], dst[unsafe_offset=at + p]))
             if family == COP_T:
-                dst[at + j] = t_cdf(mc_m(x, scale), df)
+                dst[unsafe_offset=at + j] = t_cdf(mc_m(x, scale), df)
             else:
-                dst[at + j] = mc_ncdf(x)
+                dst[unsafe_offset=at + j] = mc_ncdf(x)
         return
-    var theta = prm[0]
+    var theta = prm[unsafe_offset=0]
     var v: Float32
     if family == COP_CLAYTON:
         v = mc_gamma(seed, MC_PURPOSE_MIX, i, mc_q(Float32(1), theta))
     elif family == COP_GUMBEL:
         v = _gumbel_stable(seed, i, theta)
     else:
-        v = _frank_log_series(seed, i, theta, prm[1])
+        v = _frank_log_series(seed, i, theta, prm[unsafe_offset=1])
     for j in range(d):  # the margins
         var e = mc_exponential(seed, MC_PURPOSE_COPULA, i, j)
         var t = mc_q(e, v)
         if family == COP_CLAYTON:
-            dst[at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
+            dst[unsafe_offset=at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
         elif family == COP_GUMBEL:
-            dst[at + j] = mc_exp(-mc_pow(t, mc_q(Float32(1), theta)))
+            dst[unsafe_offset=at + j] = mc_exp(-mc_pow(t, mc_q(Float32(1), theta)))
         else:
             # -log1p(e^{-t} em1) / theta. Lane audit-num (2026-12-05): was -log(1 + e^{-t} em1) / theta, whose
             # 1 + (a number near -theta) lost the digits of a small theta (about eps32 / theta relative).
-            dst[at + j] = -mc_q(mc_log1p(mc_m(mc_exp(-t), prm[1])), theta)
+            dst[unsafe_offset=at + j] = -mc_q(mc_log1p(mc_m(mc_exp(-t), prm[unsafe_offset=1])), theta)
 
 
 # ---------------------------------------------------------------- the density and the distribution function
@@ -312,8 +312,8 @@ def _quad_rinv(prm: FPtr, d: Int, xs: FPtr, xb: Int) -> Float32:
     for i in range(d):  # rows
         var r = Float32(0)
         for j in range(d):  # columns, ascending
-            r = mc_a(r, mc_m(prm[dd + i * d + j], xs[xb + j]))
-        acc = mc_a(acc, mc_m(xs[xb + i], r))
+            r = mc_a(r, mc_m(prm[unsafe_offset=dd + i * d + j], xs[unsafe_offset=xb + j]))
+        acc = mc_a(acc, mc_m(xs[unsafe_offset=xb + i], r))
     return acc
 
 
@@ -324,33 +324,33 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
     var at = i * d
     var y_out: Float32
     if family == COP_GAUSS or family == COP_T:
-        var df = prm[2 * d * d + 1] if family == COP_T else Float32(0)
+        var df = prm[unsafe_offset=2 * d * d + 1] if family == COP_T else Float32(0)
         var sq = Float32(0)
         var marg = Float32(0)
         for j in range(d):  # the margins' quantiles
             var x: Float32
             if family == COP_T:
-                x = t_ppf(data[at + j], df)
+                x = t_ppf(data[unsafe_offset=at + j], df)
                 marg = mc_a(marg, mc_log(mc_a(Float32(1), mc_q(mc_m(x, x), df))))
             else:
-                x = mc_nppf(data[at + j])
+                x = mc_nppf(data[unsafe_offset=at + j])
                 sq = mc_a(sq, mc_m(x, x))
-            work[at + j] = x
+            work[unsafe_offset=at + j] = x
         var qf = _quad_rinv(prm, d, work, at)
-        var half_logdet = mc_m(Float32(0.5), prm[2 * d * d])
+        var half_logdet = mc_m(Float32(0.5), prm[unsafe_offset=2 * d * d])
         if family == COP_GAUSS:
             y_out = mc_s(-half_logdet, mc_m(Float32(0.5), mc_s(qf, sq)))
         else:
-            var c0 = prm[2 * d * d + 2]
+            var c0 = prm[unsafe_offset=2 * d * d + 2]
             var main = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(d))), mc_log(mc_a(Float32(1), mc_q(qf, df))))
             var tails = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(1))), marg)
             y_out = mc_a(mc_s(mc_s(c0, half_logdet), main), tails)
     elif family == COP_CLAYTON:
-        var theta = prm[0]
+        var theta = prm[unsafe_offset=0]
         if task == COP_CDF:
             var s = Float32(0)
             for j in range(d):  # ascending
-                s = mc_a(s, mc_s(mc_pow(data[at + j], -theta), Float32(1)))
+                s = mc_a(s, mc_s(mc_pow(data[unsafe_offset=at + j], -theta), Float32(1)))
             y_out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(1), theta))
         else:
             var lead = Float32(0)
@@ -358,15 +358,15 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
             var pw = Float32(0)
             for j in range(d):  # ascending
                 lead = mc_a(lead, mc_log(mc_a(Float32(1), mc_m(Float32(j), theta))))
-                logs = mc_a(logs, mc_log(data[at + j]))
-                pw = mc_a(pw, mc_pow(data[at + j], -theta))
+                logs = mc_a(logs, mc_log(data[unsafe_offset=at + j]))
+                pw = mc_a(pw, mc_pow(data[unsafe_offset=at + j], -theta))
             var base = mc_a(mc_s(pw, Float32(d)), Float32(1))
             y_out = mc_s(mc_s(lead, mc_m(mc_a(Float32(1), theta), logs)),
                        mc_m(mc_a(Float32(d), mc_q(Float32(1), theta)), mc_log(base)))
     elif family == COP_GUMBEL:
-        var theta = prm[0]
-        var u = data[at]
-        var v = data[at + 1]
+        var theta = prm[unsafe_offset=0]
+        var u = data[unsafe_offset=at]
+        var v = data[unsafe_offset=at + 1]
         var x = -mc_log(u)
         var y = -mc_log(v)
         var s = mc_a(mc_pow(x, theta), mc_pow(y, theta))
@@ -392,10 +392,10 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         #   C = min(u, v) - (log br - log(1 - e^-t)) / t (theta > 0), max(u - w, 0) + (log br - log(1 - e^-t)) / t
         #   (theta < 0; the lower Frechet bound plus the same term). prm[2] = log(1 - e^-t), prm[3] = log t +
         # prm[2] (`copula_prepare`). Bits change for Frank pdf / logpdf / cdf on every column.
-        var theta = prm[0]
+        var theta = prm[unsafe_offset=0]
         var t = abs(theta)
-        var u = data[at]
-        var v = data[at + 1]
+        var u = data[unsafe_offset=at]
+        var v = data[unsafe_offset=at + 1]
         if t <= FRANK_SMALL:
             # |theta| <= 1 (lane audit-num, 2026-12-05): the scaled body below takes C from (log br - log(1 - e^-t))
             # / t, two logs near log t whose difference cancels (eps32 |log t| / t absolute: 5e-3 at 1e-4, all
@@ -412,19 +412,19 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
                 y_out = mc_m(u, v) if task == COP_CDF else Float32(0)
                 if task == COP_PDF:
                     y_out = Float32(1)
-                dst[i] = y_out
+                dst[unsafe_offset=i] = y_out
                 return
             var a_s = mc_expm1(-mc_m(theta, u))
             var b_s = mc_expm1(-mc_m(theta, v))
             if task == COP_CDF:
-                y_out = -mc_q(mc_log1p(mc_m(a_s, mc_q(b_s, prm[1]))), theta)
+                y_out = -mc_q(mc_log1p(mc_m(a_s, mc_q(b_s, prm[unsafe_offset=1]))), theta)
             else:
-                var sden = mc_a(prm[1], mc_m(a_s, b_s))
-                var ratio = mc_m(mc_q(theta, sden), mc_q(-prm[1], sden))
+                var sden = mc_a(prm[unsafe_offset=1], mc_m(a_s, b_s))
+                var ratio = mc_m(mc_q(theta, sden), mc_q(-prm[unsafe_offset=1], sden))
                 y_out = mc_s(mc_log(ratio), mc_m(theta, mc_a(u, v)))
             if task == COP_PDF:
                 y_out = mc_exp(y_out)
-            dst[i] = y_out
+            dst[unsafe_offset=i] = y_out
             return
         var w = mc_s(Float32(1), v)
         var pos = theta > Float32(0)
@@ -437,16 +437,16 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         var br = mc_a(big_a, mc_m(g, big_b)) if first else mc_a(mc_m(g, big_a), big_b)
         var lbr = mc_log(br)
         if task == COP_CDF:
-            var tail = mc_q(mc_s(lbr, prm[2]), t)
+            var tail = mc_q(mc_s(lbr, prm[unsafe_offset=2]), t)
             if pos:
                 y_out = mc_s(u if first else v, tail)
             else:
                 y_out = mc_a(dd if first else Float32(0), tail)
         else:
-            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(2), lbr))
+            y_out = mc_s(mc_s(prm[unsafe_offset=3], td), mc_m(Float32(2), lbr))
     if task == COP_PDF:
         y_out = mc_exp(y_out)
-    dst[i] = y_out
+    dst[unsafe_offset=i] = y_out
 
 
 # ---------------------------------------------------------------- Kendall's tau
@@ -468,15 +468,15 @@ def kt_count_unit(data: FPtr, n: Int, d: Int, counts: IPtr, unit: Int):
     var pi = unit // n
     var i = unit - pi * n
     var ab = kt_pair(pi, d)
-    var xa = data[i * d + ab[0]]
-    var xb = data[i * d + ab[1]]
+    var xa = data[unsafe_offset=i * d + ab[0]]
+    var xb = data[unsafe_offset=i * d + ab[1]]
     var c = Int32(0)
     var dis = Int32(0)
     var ta = Int32(0)
     var tb = Int32(0)
     for j in range(i + 1, n):  # the later rows
-        var da = data[j * d + ab[0]]
-        var db = data[j * d + ab[1]]
+        var da = data[unsafe_offset=j * d + ab[0]]
+        var db = data[unsafe_offset=j * d + ab[1]]
         var sa = 0 if da == xa else (1 if da > xa else -1)
         var sb = 0 if db == xb else (1 if db > xb else -1)
         if sa == 0:
@@ -488,10 +488,10 @@ def kt_count_unit(data: FPtr, n: Int, d: Int, counts: IPtr, unit: Int):
                 c += 1
             else:
                 dis += 1
-    counts[unit * KT_WORDS] = c
-    counts[unit * KT_WORDS + 1] = dis
-    counts[unit * KT_WORDS + 2] = ta
-    counts[unit * KT_WORDS + 3] = tb
+    counts[unsafe_offset=unit * KT_WORDS] = c
+    counts[unsafe_offset=unit * KT_WORDS + 1] = dis
+    counts[unsafe_offset=unit * KT_WORDS + 2] = ta
+    counts[unsafe_offset=unit * KT_WORDS + 3] = tb
 
 
 @always_inline
@@ -509,8 +509,8 @@ def kt_chunk_unit(counts: IPtr, n: Int, partial: LPtr, unit: Int):
     var pi = rest // KT_WORDS
     var acc = Int64(0)
     for i in range(ch * KT_CHUNK, min(n, (ch + 1) * KT_CHUNK)):  # the chunk's rows
-        acc += Int64(counts[(pi * n + i) * KT_WORDS + w])
-    partial[unit] = acc
+        acc += Int64(counts[unsafe_offset=(pi * n + i) * KT_WORDS + w])
+    partial[unsafe_offset=unit] = acc
 
 
 @always_inline
@@ -520,8 +520,8 @@ def kt_total_unit(partial: LPtr, n: Int, total: LPtr,
     var chunks = kt_chunks(n)
     var acc = Int64(0)
     for ch in range(chunks):  # the chunks
-        acc += partial[unit * chunks + ch]
-    total[unit] = acc
+        acc += partial[unsafe_offset=unit * chunks + ch]
+    total[unsafe_offset=unit] = acc
 
 
 def _debye1(theta: Float64) -> Float64:
@@ -593,16 +593,16 @@ def copula_fit_finish(family: Int, d: Int, n: Int, totals: LPtr, dst: MutPointer
     d x d correlation matrix of an elliptical family (unit diagonal), or the Archimedean theta (d = 2)."""
     if family == COP_GAUSS or family == COP_T:
         for a in range(d):  # small-loop(the diagonal)
-            dst[a * d + a] = 1.0
+            dst[unsafe_offset=a * d + a] = 1.0
         var pi = 0
         for a in range(d):  # small-loop(the upper triangle, row-major: the pair order of kt_pair)
             for b in range(a + 1, d):  # small-loop(the upper triangle)
                 var at = pi * KT_WORDS
-                var tau = kendall_tau_b(totals[at], totals[at + 1], totals[at + 2], totals[at + 3], n)
+                var tau = kendall_tau_b(totals[unsafe_offset=at], totals[unsafe_offset=at + 1], totals[unsafe_offset=at + 2], totals[unsafe_offset=at + 3], n)
                 var rho = copula_param_from_tau(family, tau)
-                dst[a * d + b] = rho
-                dst[b * d + a] = rho
+                dst[unsafe_offset=a * d + b] = rho
+                dst[unsafe_offset=b * d + a] = rho
                 pi += 1
         return
-    var tau = kendall_tau_b(totals[0], totals[1], totals[2], totals[3], n)
-    dst[0] = copula_param_from_tau(family, tau)
+    var tau = kendall_tau_b(totals[unsafe_offset=0], totals[unsafe_offset=1], totals[unsafe_offset=2], totals[unsafe_offset=3], n)
+    dst[unsafe_offset=0] = copula_param_from_tau(family, tau)

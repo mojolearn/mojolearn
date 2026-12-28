@@ -101,35 +101,35 @@ def _norm(v: PF, n: Int) -> Float32:
 def _apply(C: PF, s: PF, n: Int, rows: Int, v: PF, dst: PF):
     """dst = A v (a word a row)."""
     for i in range(rows):  # small-loop(over the rows)
-        dst[i] = _nd_add(opt_dot(C + i * n, v, n), _nd_mul(s[i], v[n + i]))
+        dst[unsafe_offset=i] = _nd_add(opt_dot(C.unsafe_offset(i * n), v, n), _nd_mul(s[unsafe_offset=i], v[unsafe_offset=n + i]))
 
 
 @always_inline
 def _apply_t(C: PF, s: PF, n: Int, rows: Int, y: PF, dst: PF):
     """dst = A'y (a word an unknown)."""
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = opt_dot_strided(C + j, n, y, rows)
+        dst[unsafe_offset=j] = opt_dot_strided(C.unsafe_offset(j), n, y, rows)
     for i in range(rows):  # small-loop(over the slacks)
-        dst[n + i] = _nd_mul(s[i], y[i])
+        dst[unsafe_offset=n + i] = _nd_mul(s[unsafe_offset=i], y[unsafe_offset=i])
 
 
 def _factor(G: PF, s: PF, rows: Int, M: PF):
     """The Cholesky factor of A A' = C C' + diag(s^2) into M (C1); G holds C C'."""
     var top = Float32(0)
     for i in range(rows):  # small-loop(over the rows)
-        top = opt_max(top, _nd_add(G[i * rows + i], _nd_mul(s[i], s[i])))
+        top = opt_max(top, _nd_add(G[unsafe_offset=i * rows + i], _nd_mul(s[unsafe_offset=i], s[unsafe_offset=i])))
     var lift = Float32(0)
     for _ in range(12):  # small-loop(over the lifts of the diagonal)
         for i in range(rows):  # small-loop(over the rows)
             for j in range(rows):  # small-loop(over one row)
-                M[i * rows + j] = G[i * rows + j]
-            M[i * rows + i] = _nd_add(_nd_add(M[i * rows + i], _nd_mul(s[i], s[i])), lift)
+                M[unsafe_offset=i * rows + j] = G[unsafe_offset=i * rows + j]
+            M[unsafe_offset=i * rows + i] = _nd_add(_nd_add(M[unsafe_offset=i * rows + i], _nd_mul(s[unsafe_offset=i], s[unsafe_offset=i])), lift)
         if opt_cholesky(M, rows):
             return
         lift = _nd_mul(Float32(16), lift) if lift > Float32(0) else _nd_mul(GRAD_NOISE, top)
     for i in range(rows):  # small-loop(over the rows): no finite matrix: the identity, so that no step divides by 0
         for j in range(rows):  # small-loop(over one row)
-            M[i * rows + j] = Float32(1) if i == j else Float32(0)
+            M[unsafe_offset=i * rows + j] = Float32(1) if i == j else Float32(0)
 
 
 @always_inline
@@ -142,7 +142,7 @@ def _project(C: PF, s: PF, M: PF, n: Int, rows: Int, v: PF, y: PF, back: PF):
         opt_cholesky_solve(M, rows, y)
         _apply_t(C, s, n, rows, y, back)
         for j in range(n + rows):  # small-loop(over the unknowns)
-            v[j] = _nd_sub(v[j], back[j])
+            v[unsafe_offset=j] = _nd_sub(v[unsafe_offset=j], back[unsafe_offset=j])
 
 
 @always_inline
@@ -166,12 +166,12 @@ def _reach[USED: Bool](z: PF, d: PF, used: PF, n: Int, rows: Int, kind: PF, floo
     least = opt_min(t1, t2)
     most = opt_max(t1, t2)
     for i in range(rows):  # small-loop(over the slacks)
-        if kind[i] == Float32(0):
+        if kind[unsafe_offset=i] == Float32(0):
             continue
-        var di = d[n + i]
-        var room = _nd_sub(floor_, z[n + i])
+        var di = d[unsafe_offset=n + i]
+        var room = _nd_sub(floor_, z[unsafe_offset=n + i])
         comptime if USED:
-            room = _nd_sub(room, used[n + i])
+            room = _nd_sub(room, used[unsafe_offset=n + i])
         if di == Float32(0):
             if room > Float32(0):
                 return False
@@ -191,7 +191,7 @@ def _reach[USED: Bool](z: PF, d: PF, used: PF, n: Int, rows: Int, kind: PF, floo
 def _inside(v: PF, n: Int, rows: Int, kind: PF, used: PF, floor_: Float32) -> Bool:
     """Every slack word of used + v at least floor_."""
     for i in range(rows):  # small-loop(over the slacks)
-        if kind[i] != Float32(0) and _nd_add(used[n + i], v[n + i]) < floor_:
+        if kind[unsafe_offset=i] != Float32(0) and _nd_add(used[unsafe_offset=n + i], v[unsafe_offset=n + i]) < floor_:
             return False
     return True
 
@@ -202,12 +202,12 @@ def _normal_step(C: PF, s: PF, M: PF, n: Int, rows: Int, kind: PF, c: PF, radius
     A')^-1 c inside the ball and the slacks' floor."""
     var size = n + rows
     for i in range(rows):  # small-loop(over the rows)
-        y[i] = -c[i]
+        y[unsafe_offset=i] = -c[unsafe_offset=i]
     opt_cholesky_solve(M, rows, y)
     _apply_t(C, s, n, rows, y, newton)
     var low = True
     for i in range(rows):  # small-loop(over the slacks)
-        if kind[i] != Float32(0) and newton[n + i] < floor_:
+        if kind[unsafe_offset=i] != Float32(0) and newton[unsafe_offset=n + i] < floor_:
             low = False
     if low and _norm(newton, size) <= radius:
         _copy(dn, newton, size)
@@ -216,31 +216,31 @@ def _normal_step(C: PF, s: PF, M: PF, n: Int, rows: Int, kind: PF, c: PF, radius
     _apply(C, s, n, rows, cauchy, y)
     var t = _nd_div(-opt_dot(cauchy, cauchy, size), opt_dot(y, y, rows))
     for j in range(size):  # small-loop(over the unknowns)
-        cauchy[j] = _nd_mul(t, cauchy[j])
-        dn[j] = _nd_sub(newton[j], cauchy[j])  # the direction from the Cauchy point
+        cauchy[unsafe_offset=j] = _nd_mul(t, cauchy[unsafe_offset=j])
+        dn[unsafe_offset=j] = _nd_sub(newton[unsafe_offset=j], cauchy[unsafe_offset=j])  # the direction from the Cauchy point
     var least = Float32(0)
     var most = Float32(0)
     if _reach[False](cauchy, dn, dn, n, rows, kind, floor_, radius, False, least, most):
         for j in range(size):  # small-loop(over the unknowns)
-            cauchy[j] = _nd_add(cauchy[j], _nd_mul(most, dn[j]))
+            cauchy[unsafe_offset=j] = _nd_add(cauchy[unsafe_offset=j], _nd_mul(most, dn[unsafe_offset=j]))
     else:
         for j in range(size):  # small-loop(over the unknowns)
-            dn[j] = Float32(0)
+            dn[unsafe_offset=j] = Float32(0)
         if not _reach[False](dn, cauchy, dn, n, rows, kind, floor_, radius, False, least, most):
             most = Float32(0)
         for j in range(size):  # small-loop(over the unknowns)
-            cauchy[j] = _nd_mul(most, cauchy[j])
+            cauchy[unsafe_offset=j] = _nd_mul(most, cauchy[unsafe_offset=j])
     for j in range(size):  # small-loop(over the unknowns)
-        dn[j] = Float32(0)
+        dn[unsafe_offset=j] = Float32(0)
     if not _reach[False](dn, newton, dn, n, rows, kind, floor_, radius, False, least, most):
         most = Float32(0)
     for j in range(size):  # small-loop(over the unknowns)
-        dn[j] = _nd_mul(most, newton[j])
+        dn[unsafe_offset=j] = _nd_mul(most, newton[unsafe_offset=j])
     _apply(C, s, n, rows, cauchy, y)
     _apply(C, s, n, rows, dn, u)
     for i in range(rows):  # small-loop(over the rows)
-        y[i] = _nd_add(y[i], c[i])
-        u[i] = _nd_add(u[i], c[i])
+        y[unsafe_offset=i] = _nd_add(y[unsafe_offset=i], c[unsafe_offset=i])
+        u[unsafe_offset=i] = _nd_add(u[unsafe_offset=i], c[unsafe_offset=i])
     if _norm(y, rows) < _norm(u, rows):
         _copy(dn, cauchy, size)
 
@@ -249,10 +249,10 @@ def _barrier_value(f: Float32, mu: Float32, s: PF, kind: PF, rows: Int) -> Float
     """f - mu sum log s over the inequalities; inf when a slack is not positive."""
     var v = f
     for i in range(rows):  # small-loop(over the rows, ascending)
-        if kind[i] != Float32(0):
-            if not (s[i] > Float32(0)):
+        if kind[unsafe_offset=i] != Float32(0):
+            if not (s[unsafe_offset=i] > Float32(0)):
                 return _nd_inf()
-            v = _nd_sub(v, _nd_mul(mu, ftz(identical_log(s[i]))))
+            v = _nd_sub(v, _nd_mul(mu, ftz(identical_log(s[unsafe_offset=i]))))
     return v
 
 
@@ -260,9 +260,9 @@ def _barrier_value(f: Float32, mu: Float32, s: PF, kind: PF, rows: Int) -> Float
 def _slack_curves(mu: Float32, s: PF, v: PF, kind: PF, rows: Int, hs: PF):
     """scipy's `lagrangian_hessian_s`: the scaled Hessian of the slacks, v s where v > 0, else mu."""
     for i in range(rows):  # small-loop(over the rows)
-        hs[i] = Float32(0)
-        if kind[i] != Float32(0):
-            hs[i] = _nd_mul(v[i], s[i]) if v[i] > Float32(0) else mu
+        hs[unsafe_offset=i] = Float32(0)
+        if kind[unsafe_offset=i] != Float32(0):
+            hs[unsafe_offset=i] = _nd_mul(v[unsafe_offset=i], s[unsafe_offset=i]) if v[unsafe_offset=i] > Float32(0) else mu
 
 
 # ---------------------------------------------------------------- RULES and QUASI (module note)
@@ -288,9 +288,9 @@ def _rule_raw(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, x: PF, dst: PF
     if neq > 0:
         um_outputs(eq, es, x, dst)
     if niq > 0:
-        um_outputs(iq, iw, x, dst + neq)
+        um_outputs(iq, iw, x, dst.unsafe_offset(neq))
         for i in range(niq):  # small-loop(over the program's values)
-            dst[neq + i] = -dst[neq + i]
+            dst[unsafe_offset=neq + i] = -dst[unsafe_offset=neq + i]
 
 
 @always_inline
@@ -300,15 +300,15 @@ def _rule_matrix[DIFF: Bool](plan: PF, count: Int, scr: PF, tan: PF, col: PF, n:
     by the difference `scheme[0]`, unless that is DIFF_EXACT, its steps by `marks` (difference_body.mojo DF_MARKS)."""
     for k in range(n):  # small-loop(over the variables: a forward sweep each, or a difference's evaluations)
         comptime if DIFF:
-            if scheme[0] != Float32(DIFF_EXACT):
-                difference_column(Int(scheme[0]), plan, x, n, k, scr, tan, spare, col, count, marks[k], marks[n + k],
-                                  marks[2 * n + k])
+            if scheme[unsafe_offset=0] != Float32(DIFF_EXACT):
+                difference_column(Int(scheme[unsafe_offset=0]), plan, x, n, k, scr, tan, spare, col, count, marks[unsafe_offset=k], marks[unsafe_offset=n + k],
+                                  marks[unsafe_offset=2 * n + k])
             else:
                 um_jacobian_column(plan, scr, tan, k, col)
         else:
             um_jacobian_column(plan, scr, tan, k, col)
         for i in range(count):  # small-loop(over the program's values)
-            C[i * n + k] = -col[i] if sign else col[i]
+            C[unsafe_offset=i * n + k] = -col[unsafe_offset=i] if sign else col[unsafe_offset=i]
 
 
 # ---------------------------------------------------------------- LEARN (module note)
@@ -319,9 +319,9 @@ def _rules_rows(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, col
                 x: PF, spare: PF):
     """Both programs' rows at x, where `es` and `iw` were evaluated, into J."""
     if neq > 0:
-        _rule_matrix[True](eq, neq, es, tan, col, n, False, J, schemes + DF_EQ_JAC, marks, x, spare)
+        _rule_matrix[True](eq, neq, es, tan, col, n, False, J, schemes.unsafe_offset(DF_EQ_JAC), marks, x, spare)
     if niq > 0:
-        _rule_matrix[True](iq, niq, iw, tan, col, n, True, J + neq * n, schemes + DF_IQ_JAC, marks, x, spare)
+        _rule_matrix[True](iq, niq, iw, tan, col, n, True, J.unsafe_offset(neq * n), schemes.unsafe_offset(DF_IQ_JAC), marks, x, spare)
 
 
 @always_inline
@@ -330,15 +330,15 @@ def _rules_visit(xl: PF, dx: PF, Jl: PF, dJ: PF, x: PF, J: PF, rules: Int, n: In
     and dJ, and that point is x then. False, and nothing, where x is that point."""
     var same = True
     for j in range(n):  # small-loop(over the variables)
-        same = same and x[j] == xl[j]
+        same = same and x[unsafe_offset=j] == xl[unsafe_offset=j]
     if same:
         return False
     for j in range(n):  # small-loop(over the variables)
-        dx[j] = _nd_sub(x[j], xl[j])
-        xl[j] = x[j]
+        dx[unsafe_offset=j] = _nd_sub(x[unsafe_offset=j], xl[unsafe_offset=j])
+        xl[unsafe_offset=j] = x[unsafe_offset=j]
     for e in range(rules * n):  # small-loop(over the rows)
-        dJ[e] = _nd_sub(J[e], Jl[e])
-        Jl[e] = J[e]
+        dJ[unsafe_offset=e] = _nd_sub(J[unsafe_offset=e], Jl[unsafe_offset=e])
+        Jl[unsafe_offset=e] = J[unsafe_offset=e]
     return True
 
 
@@ -348,8 +348,8 @@ def _rules_teach(B: PF, n: Int, dx: PF, dJ: PF, v: PF, low: Int, high: Int, qs: 
     for j in range(n):  # small-loop(over the variables)
         var acc = Float32(0)
         for i in range(low, high):  # small-loop(over the rows, ascending)
-            acc = _nd_add(acc, _nd_mul(v[i], dJ[i * n + j]))
-        dg[j] = acc
+            acc = _nd_add(acc, _nd_mul(v[unsafe_offset=i], dJ[unsafe_offset=i * n + j]))
+        dg[unsafe_offset=j] = acc
     kept_update(B, n, dx, dg, qs, mw, first)
 
 
@@ -364,7 +364,7 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool](
         kept_times(B, v, n, hp)
     else:
         comptime if DIFF:
-            hessian_along[HOW_DIFFERENCE](Int(schemes[DF_HESS]), kind_, x, n, A, b, m, alpha, state, g, v, hp, work, spare)
+            hessian_along[HOW_DIFFERENCE](Int(schemes[unsafe_offset=DF_HESS]), kind_, x, n, A, b, m, alpha, state, g, v, hp, work, spare)
         else:
             opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
     comptime if RULES:
@@ -376,23 +376,23 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool](
             var held = es if which == 0 else iw
             var exact = True
             comptime if DIFF:
-                var scheme = Int(schemes[DF_EQ_HESS + which])
+                var scheme = Int(schemes[unsafe_offset=DF_EQ_HESS + which])
                 if scheme == DIFF_KEPT:  # (R's product is below, once for both programs)
                     continue
                 if scheme != DIFF_EXACT:  # J(x)'w is the adjoints' part of `held` (rule_weigh)
                     exact = False
-                    um_read_inputs(plan, held + um_header(plan, UH_SLOTS), spare + n)
-                    difference_product(scheme, OBJ_WEIGHED, x, n, plan, weights + which * neq, count,
-                                       Float32(1 if which == 0 else -1), spare + n, v, part, tan, spare,
-                                       schemes[DF_LEN])
+                    um_read_inputs(plan, held.unsafe_offset(um_header(plan, UH_SLOTS)), spare.unsafe_offset(n))
+                    difference_product(scheme, OBJ_WEIGHED, x, n, plan, weights.unsafe_offset(which * neq), count,
+                                       Float32(1 if which == 0 else -1), spare.unsafe_offset(n), v, part, tan, spare,
+                                       schemes[unsafe_offset=DF_LEN])
             if exact:
                 um_hessian_product(plan, held, tan, v, part)
             for j in range(n):  # small-loop(over the variables)
-                hp[j] = _nd_add(hp[j], part[j])
+                hp[unsafe_offset=j] = _nd_add(hp[unsafe_offset=j], part[unsafe_offset=j])
         comptime if LEARN:
             kept_times(R, v, n, part)
             for j in range(n):  # small-loop(over the variables)
-                hp[j] = _nd_add(hp[j], part[j])
+                hp[unsafe_offset=j] = _nd_add(hp[unsafe_offset=j], part[unsafe_offset=j])
 
 
 @always_inline
@@ -414,57 +414,57 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var rules = neq + niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = ws
-    var G = C + cap * n
-    var M = G + cap * cap
-    var at = M + cap * cap
+    var G = C.unsafe_offset(cap * n)
+    var M = G.unsafe_offset(cap * cap)
+    var at = M.unsafe_offset(cap * cap)
     var rb = at
-    var kind = at + cap
-    var c = at + 2 * cap     # the constraints' values (a slack added)
-    var cn = at + 3 * cap
-    var v = at + 4 * cap     # the multipliers
-    var s = at + 5 * cap
-    var sn = at + 6 * cap
-    var hs = at + 7 * cap
-    var y = at + 8 * cap
-    var xt = at + 9 * cap
-    var gt = xt + n
+    var kind = at.unsafe_offset(cap)
+    var c = at.unsafe_offset(2 * cap)     # the constraints' values (a slack added)
+    var cn = at.unsafe_offset(3 * cap)
+    var v = at.unsafe_offset(4 * cap)     # the multipliers
+    var s = at.unsafe_offset(5 * cap)
+    var sn = at.unsafe_offset(6 * cap)
+    var hs = at.unsafe_offset(7 * cap)
+    var y = at.unsafe_offset(8 * cap)
+    var xt = at.unsafe_offset(9 * cap)
+    var gt = xt.unsafe_offset(n)
     var wide = n + cap
-    var g = gt + n           # the scaled gradient of the barrier function
-    var dn = g + wide
-    var d = g + 2 * wide     # dt, then dn + dt
-    var r = g + 3 * wide
-    var p = g + 4 * wide
-    var hp = g + 5 * wide
-    var next = g + 6 * wide
-    var held = g + 7 * wide  # the last tangential step inside the slacks' floor
-    var u = g + 8 * wide
-    var newton = g + 9 * wide
-    var cauchy = g + 10 * wide
+    var g = gt.unsafe_offset(n)           # the scaled gradient of the barrier function
+    var dn = g.unsafe_offset(wide)
+    var d = g.unsafe_offset(2 * wide)     # dt, then dn + dt
+    var r = g.unsafe_offset(3 * wide)
+    var p = g.unsafe_offset(4 * wide)
+    var hp = g.unsafe_offset(5 * wide)
+    var next = g.unsafe_offset(6 * wide)
+    var held = g.unsafe_offset(7 * wide)  # the last tangential step inside the slacks' floor
+    var u = g.unsafe_offset(8 * wide)
+    var newton = g.unsafe_offset(9 * wide)
+    var cauchy = g.unsafe_offset(10 * wide)
     var words = max(m, 1)
-    var state = g + 11 * wide
-    var other = state + words
-    var work = state + 2 * words
-    var raw = work + words   # RULES: the rows' values without slacks at x, and at the trial point
-    var rawn = raw + cap
-    var es = rawn + cap      # RULES: the programs' words at x, those at the trial point, one sweep's
-    var iw = es + rule_words
-    var est = iw + rule_words
-    var iwt = est + rule_words
-    var tan = iwt + rule_words
-    var col = tan + rule_words
-    var part = col + rules
-    var B = part + n         # QUASI: the matrix, then the point evaluated last and its gradient
-    var turn = B + n * n
-    var R = turn + 2 * n     # LEARN: the programs' matrix, the point evaluated last and the change to it, the change of the
-    var xl = R + n * n       # gradient and a product; then the programs' rows at that point, their change, the trial's
-    var dx = xl + n
-    var dg = dx + n
-    var mw = dg + n
-    var Jl = mw + n
-    var dJ = Jl + rules * n
-    var Jt = dJ + rules * n
-    var marks = schemes + DF_LEN
-    var rs = marks + DF_MARKS * n
+    var state = g.unsafe_offset(11 * wide)
+    var other = state.unsafe_offset(words)
+    var work = state.unsafe_offset(2 * words)
+    var raw = work.unsafe_offset(words)   # RULES: the rows' values without slacks at x, and at the trial point
+    var rawn = raw.unsafe_offset(cap)
+    var es = rawn.unsafe_offset(cap)      # RULES: the programs' words at x, those at the trial point, one sweep's
+    var iw = es.unsafe_offset(rule_words)
+    var est = iw.unsafe_offset(rule_words)
+    var iwt = est.unsafe_offset(rule_words)
+    var tan = iwt.unsafe_offset(rule_words)
+    var col = tan.unsafe_offset(rule_words)
+    var part = col.unsafe_offset(rules)
+    var B = part.unsafe_offset(n)         # QUASI: the matrix, then the point evaluated last and its gradient
+    var turn = B.unsafe_offset(n * n)
+    var R = turn.unsafe_offset(2 * n)     # LEARN: the programs' matrix, the point evaluated last and the change to it, the change of the
+    var xl = R.unsafe_offset(n * n)       # gradient and a product; then the programs' rows at that point, their change, the trial's
+    var dx = xl.unsafe_offset(n)
+    var dg = dx.unsafe_offset(n)
+    var mw = dg.unsafe_offset(n)
+    var Jl = mw.unsafe_offset(n)
+    var dJ = Jl.unsafe_offset(rules * n)
+    var Jt = dJ.unsafe_offset(rules * n)
+    var marks = schemes.unsafe_offset(DF_LEN)
+    var rs = marks.unsafe_offset(DF_MARKS * n)
     var low = 0              # LEARN: the rows whose Hessian is R's
     var high = 0
     var untaught = True      # LEARN: no update yet
@@ -473,40 +473,40 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var fixed = rows         # the linear rows; the programs' come after them
     comptime if DIFF:  # the bounds that keep_feasible holds are the sides of the marks
         var at_row = meq + mineq
-        var sides = Cb + (meq + mineq) * (n + 1)
+        var sides = Cb.unsafe_offset((meq + mineq) * (n + 1))
         for j in range(n):  # small-loop(over the variables, as `_rows` lays their rows)
-            if not _no_bound(sides[n + j]):
-                if sides[j] != sides[n + j] and not _no_bound(marks[2 * n + j]):
-                    kind[at_row] = Float32(2)
+            if not _no_bound(sides[unsafe_offset=n + j]):
+                if sides[unsafe_offset=j] != sides[unsafe_offset=n + j] and not _no_bound(marks[unsafe_offset=2 * n + j]):
+                    kind[unsafe_offset=at_row] = Float32(2)
                 at_row += 1
-                if sides[j] == sides[n + j]:
+                if sides[unsafe_offset=j] == sides[unsafe_offset=n + j]:
                     continue
-            if not _no_bound(sides[j]):
-                if not _no_bound(marks[n + j]):
-                    kind[at_row] = Float32(2)
+            if not _no_bound(sides[unsafe_offset=j]):
+                if not _no_bound(marks[unsafe_offset=n + j]):
+                    kind[unsafe_offset=at_row] = Float32(2)
                 at_row += 1
     comptime if RULES:
         for i in range(rules):  # small-loop(over the programs' values)
-            kind[rows + i] = Float32(0) if i < neq else Float32(1)
-            rb[rows + i] = Float32(0)
+            kind[unsafe_offset=rows + i] = Float32(0) if i < neq else Float32(1)
+            rb[unsafe_offset=rows + i] = Float32(0)
         for i in range(niq):  # small-loop(over the inequalities' values)
-            if keep[i] != Float32(0):
-                kind[rows + neq + i] = Float32(2)
+            if keep[unsafe_offset=i] != Float32(0):
+                kind[unsafe_offset=rows + neq + i] = Float32(2)
         for i in range(mineq):  # small-loop(over the linear inequalities, which `_rows` lays after the equalities)
-            if keep[niq + i] != Float32(0):
-                kind[meq + i] = Float32(2)
+            if keep[unsafe_offset=niq + i] != Float32(0):
+                kind[unsafe_offset=meq + i] = Float32(2)
         rows += rules
-        _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)
+        _rule_raw(eq, neq, es, iq, niq, iw, x, raw.unsafe_offset(fixed))
         if neq > 0:
-            _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, marks, x, xt)
+            _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C.unsafe_offset(fixed * n), schemes.unsafe_offset(DF_EQ_JAC), marks, x, xt)
         if niq > 0:
-            _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, marks, x, xt)
+            _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC), marks, x, xt)
         comptime if LEARN:
-            low = 0 if schemes[DF_EQ_HESS] == Float32(DIFF_KEPT) else neq
-            high = rules if schemes[DF_IQ_HESS] == Float32(DIFF_KEPT) else neq
+            low = 0 if schemes[unsafe_offset=DF_EQ_HESS] == Float32(DIFF_KEPT) else neq
+            high = rules if schemes[unsafe_offset=DF_IQ_HESS] == Float32(DIFF_KEPT) else neq
             kept_unit(R, n, Float32(1))
             _copy(xl, x, n)
-            _copy(Jl, C + fixed * n, rules * n)
+            _copy(Jl, C.unsafe_offset(fixed * n), rules * n)
     var first = True         # QUASI: no update yet
     comptime if QUASI:
         kept_unit(B, n, Float32(1))
@@ -514,11 +514,11 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var inner = 0            # the inequalities
     var largest = Float32(1)
     for i in range(rows):  # small-loop(over the rows): C C', once
-        if kind[i] != Float32(0):
+        if kind[unsafe_offset=i] != Float32(0):
             inner += 1
-        largest = opt_max(largest, opt_abs(rb[i]))
+        largest = opt_max(largest, opt_abs(rb[unsafe_offset=i]))
         for j in range(rows):  # small-loop(over one row)
-            G[i * rows + j] = opt_dot(C + i * n, C + j * n, n)
+            G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
     var free = max(n + inner - rows, 0)  # the null space's dimension: scipy's n - m
     var f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
     comptime if QUASI:
@@ -530,23 +530,23 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         var ci: Float32
         comptime if RULES:
             if i < fixed:
-                raw[i] = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
-            ci = raw[i]
+                raw[unsafe_offset=i] = _nd_sub(opt_dot(C.unsafe_offset(i * n), x, n), rb[unsafe_offset=i])
+            ci = raw[unsafe_offset=i]
         else:
-            ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
-        s[i] = opt_max(_nd_mul(Float32(-1.5), ci), Float32(1)) if kind[i] != Float32(0) else Float32(0)
+            ci = _nd_sub(opt_dot(C.unsafe_offset(i * n), x, n), rb[unsafe_offset=i])
+        s[unsafe_offset=i] = opt_max(_nd_mul(Float32(-1.5), ci), Float32(1)) if kind[unsafe_offset=i] != Float32(0) else Float32(0)
         comptime if RULES:
-            if kind[i] == Float32(2):
-                s[i] = -ci
+            if kind[unsafe_offset=i] == Float32(2):
+                s[unsafe_offset=i] = -ci
                 if not (ci <= Float32(0)):
                     _finish(info, TC_OUTSIDE, 0, nfev, nfev, f)
                     return
-        c[i] = _nd_add(ci, s[i])
-    var mu = pf[XF_BARRIER] if inner > 0 else Float32(0)
-    var tolerance = pf[XF_BARRIER_START] if inner > 0 else Float32(0)
-    var barrier_tol = opt_max(pf[XF_BARRIER_TOL], BARRIER_FLOOR)
-    var radius = pf[XF_RADIUS]
-    var penalty = pf[XF_PENALTY]
+        c[unsafe_offset=i] = _nd_add(ci, s[unsafe_offset=i])
+    var mu = pf[unsafe_offset=XF_BARRIER] if inner > 0 else Float32(0)
+    var tolerance = pf[unsafe_offset=XF_BARRIER_START] if inner > 0 else Float32(0)
+    var barrier_tol = opt_max(pf[unsafe_offset=XF_BARRIER_TOL], BARRIER_FLOOR)
+    var radius = pf[unsafe_offset=XF_RADIUS]
+    var penalty = pf[unsafe_offset=XF_PENALTY]
     var steepest = opt_norm_inf(jac, n)
     var value = _barrier_value(f, mu, s, kind, rows)
     var fresh = True  # x moved, or the barrier: the factor, the multipliers and the gradient are formed again
@@ -561,46 +561,46 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         if fresh:
             _copy(g, jac, n)
             for i in range(rows):  # small-loop(over the rows)
-                g[n + i] = -mu if kind[i] != Float32(0) else Float32(0)
+                g[unsafe_offset=n + i] = -mu if kind[unsafe_offset=i] != Float32(0) else Float32(0)
             if rows > 0:
                 _factor(G, s, rows, M)
                 _apply(C, s, n, rows, g, v)
                 opt_cholesky_solve(M, rows, v)
             for i in range(rows):  # small-loop(over the rows)
-                v[i] = -v[i]
+                v[unsafe_offset=i] = -v[unsafe_offset=i]
             comptime if RULES:  # the programs' part of the Lagrangian's Hessian, for `_curved`
                 if neq > 0:
-                    rule_weigh(eq, neq, es, v + fixed, False)
+                    rule_weigh(eq, neq, es, v.unsafe_offset(fixed), False)
                 if niq > 0:
-                    rule_weigh(iq, niq, iw, v + fixed + neq, True)
+                    rule_weigh(iq, niq, iw, v.unsafe_offset(fixed).unsafe_offset(neq), True)
                 comptime if LEARN:  # scipy's VectorFunction.hess(x, v): new multipliers teach it the last change again, or
                     # the way back to x from a refused trial
-                    if _rules_visit(xl, dx, Jl, dJ, x, C + fixed * n, rules, n):
+                    if _rules_visit(xl, dx, Jl, dJ, x, C.unsafe_offset(fixed * n), rules, n):
                         paired = True
                     if paired:
-                        _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
+                        _rules_teach(R, n, dx, dJ, v.unsafe_offset(fixed), low, high, rs, dg, mw, untaught)
             _slack_curves(mu, s, v, kind, rows, hs)
             _apply_t(C, s, n, rows, v, u)
             optimality = Float32(0)
             for j in range(n):  # small-loop(over the variables): the Lagrangian's gradient
-                optimality = opt_max(optimality, opt_abs(_nd_add(g[j], u[j])))
+                optimality = opt_max(optimality, opt_abs(_nd_add(g[unsafe_offset=j], u[unsafe_offset=j])))
             sub_opt = optimality
             violation = Float32(0)
             sub_viol = Float32(0)
             for i in range(rows):  # small-loop(over the rows)
-                sub_opt = opt_max(sub_opt, opt_abs(_nd_add(g[n + i], u[n + i])))
-                sub_viol = opt_max(sub_viol, opt_abs(c[i]))
+                sub_opt = opt_max(sub_opt, opt_abs(_nd_add(g[unsafe_offset=n + i], u[unsafe_offset=n + i])))
+                sub_viol = opt_max(sub_viol, opt_abs(c[unsafe_offset=i]))
                 var ci: Float32
                 comptime if RULES:
-                    ci = raw[i]
+                    ci = raw[unsafe_offset=i]
                 else:
-                    ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
-                violation = opt_max(violation, opt_abs(ci) if kind[i] == Float32(0) else ci)
+                    ci = _nd_sub(opt_dot(C.unsafe_offset(i * n), x, n), rb[unsafe_offset=i])
+                violation = opt_max(violation, opt_abs(ci) if kind[unsafe_offset=i] == Float32(0) else ci)
             fresh = False
         var xn = opt_norm_inf(x, n)
-        var gtol = opt_max(pf[XF_GTOL], _nd_mul(GRAD_NOISE, steepest))                        # C3
-        var vtol = opt_max(pf[XF_GTOL], _nd_mul(GRAD_NOISE, opt_max(largest, xn)))
-        var xtol = opt_max(pf[XF_XTOL], _nd_mul(WOLFE_NOISE, opt_max(Float32(1), xn)))
+        var gtol = opt_max(pf[unsafe_offset=XF_GTOL], _nd_mul(GRAD_NOISE, steepest))                        # C3
+        var vtol = opt_max(pf[unsafe_offset=XF_GTOL], _nd_mul(GRAD_NOISE, opt_max(largest, xn)))
+        var xtol = opt_max(pf[unsafe_offset=XF_XTOL], _nd_mul(WOLFE_NOISE, opt_max(Float32(1), xn)))
         var last = mu <= barrier_tol
         if optimality < gtol and violation < vtol and last:
             status = TC_GTOL
@@ -614,8 +614,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         if inner > 0 and not last and (radius < xtol or (sub_opt < opt_max(tolerance, gtol)
                                                          and sub_viol < opt_max(tolerance, vtol))):
             # the next barrier problem
-            radius = opt_max(pf[XF_RADIUS], _nd_mul(Float32(5), radius))
-            penalty = pf[XF_PENALTY]
+            radius = opt_max(pf[unsafe_offset=XF_RADIUS], _nd_mul(Float32(5), radius))
+            penalty = pf[unsafe_offset=XF_PENALTY]
             mu = _nd_mul(BARRIER_DECAY, mu)
             tolerance = _nd_mul(BARRIER_DECAY, tolerance)
             value = _barrier_value(f, mu, s, kind, rows)
@@ -627,7 +627,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         # the normal step
         var dn_size = Float32(0)
         for j in range(size):  # small-loop(over the unknowns)
-            dn[j] = Float32(0)
+            dn[unsafe_offset=j] = Float32(0)
         if rows > 0 and opt_norm_inf(c, rows) > Float32(0):
             _normal_step(C, s, M, n, rows, kind, c, _nd_mul(Float32(0.8), radius), _nd_mul(Float32(-0.5), BOUNDARY), dn,
                          newton, cauchy, y, u)
@@ -635,20 +635,20 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
         if dn_size > Float32(0):
             _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw,
-                                               tan, part, jac, v + fixed, schemes, xt, R)
+                                               tan, part, jac, v.unsafe_offset(fixed), schemes, xt, R)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
-                hp[n + i] = _nd_mul(hs[i], dn[n + i])
+                hp[unsafe_offset=n + i] = _nd_mul(hs[unsafe_offset=i], dn[unsafe_offset=n + i])
         else:  # no normal step (no rows, or every one is met): H 0 is 0, and no product forms it
             for j in range(size):  # small-loop(over the unknowns)
-                hp[j] = Float32(0)
+                hp[unsafe_offset=j] = Float32(0)
         for j in range(size):  # small-loop(over the unknowns)
-            r[j] = _nd_add(hp[j], g[j])
-            d[j] = Float32(0)
-            held[j] = Float32(0)
+            r[unsafe_offset=j] = _nd_add(hp[unsafe_offset=j], g[unsafe_offset=j])
+            d[unsafe_offset=j] = Float32(0)
+            held[unsafe_offset=j] = Float32(0)
         _project(C, s, M, n, rows, r, y, u)
         for j in range(size):  # small-loop(over the unknowns)
-            p[j] = -r[j]
+            p[unsafe_offset=j] = -r[unsafe_offset=j]
         var reach = opt_sqrt(opt_max(Float32(0), _nd_sub(_nd_mul(radius, radius), _nd_mul(dn_size, dn_size))))
         var rr = opt_dot(r, r, size)
         var stop = opt_min(_nd_mul(Float32(0.01), opt_sqrt(rr)), _nd_mul(Float32(0.1), rr))
@@ -659,54 +659,54 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                 break
             steps += 1
             _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw,
-                                               tan, part, jac, v + fixed, schemes, xt, R)
+                                               tan, part, jac, v.unsafe_offset(fixed), schemes, xt, R)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
-                hp[n + i] = _nd_mul(hs[i], p[n + i])
+                hp[unsafe_offset=n + i] = _nd_mul(hs[unsafe_offset=i], p[unsafe_offset=n + i])
             var curv = opt_dot(p, hp, size)
             if not (curv > Float32(0)):
                 if _reach[True](d, p, dn, n, rows, kind, -BOUNDARY, reach, True, least, most):
                     for j in range(size):  # small-loop(over the unknowns)
-                        d[j] = _nd_add(d[j], _nd_mul(most, p[j]))
+                        d[unsafe_offset=j] = _nd_add(d[unsafe_offset=j], _nd_mul(most, p[unsafe_offset=j]))
                 break
             var t = _nd_div(rr, curv)
             for j in range(size):  # small-loop(over the unknowns)
-                u[j] = _nd_mul(t, p[j])
-                next[j] = _nd_add(d[j], u[j])
+                u[unsafe_offset=j] = _nd_mul(t, p[unsafe_offset=j])
+                next[unsafe_offset=j] = _nd_add(d[unsafe_offset=j], u[unsafe_offset=j])
             if _norm(next, size) >= reach:
                 if _reach[True](d, u, dn, n, rows, kind, -BOUNDARY, reach, False, least, most):
                     for j in range(size):  # small-loop(over the unknowns)
-                        d[j] = _nd_add(d[j], _nd_mul(most, u[j]))
+                        d[unsafe_offset=j] = _nd_add(d[unsafe_offset=j], _nd_mul(most, u[unsafe_offset=j]))
                 break
             if not _inside(next, n, rows, kind, dn, -BOUNDARY):
                 if _reach[True](d, u, dn, n, rows, kind, -BOUNDARY, reach, False, least, most):
                     for j in range(size):  # small-loop(over the unknowns)
-                        held[j] = _nd_add(d[j], _nd_mul(most, u[j]))
+                        held[unsafe_offset=j] = _nd_add(d[unsafe_offset=j], _nd_mul(most, u[unsafe_offset=j]))
             _copy(d, next, size)
             for j in range(size):  # small-loop(over the unknowns)
-                r[j] = _nd_add(r[j], _nd_mul(t, hp[j]))
+                r[unsafe_offset=j] = _nd_add(r[unsafe_offset=j], _nd_mul(t, hp[unsafe_offset=j]))
             _project(C, s, M, n, rows, r, y, u)
             var after = opt_dot(r, r, size)
             var beta = _nd_div(after, rr)
             for j in range(size):  # small-loop(over the unknowns)
-                p[j] = _nd_sub(_nd_mul(beta, p[j]), r[j])
+                p[unsafe_offset=j] = _nd_sub(_nd_mul(beta, p[unsafe_offset=j]), r[unsafe_offset=j])
             rr = after
         if not _inside(d, n, rows, kind, dn, -BOUNDARY):
             _copy(d, held, size)
         for j in range(size):  # small-loop(over the unknowns): the whole step
-            d[j] = _nd_add(dn[j], d[j])
+            d[unsafe_offset=j] = _nd_add(dn[unsafe_offset=j], d[unsafe_offset=j])
         for i in range(rows):  # small-loop(over the slacks): the rounding of the step to the floor
-            d[n + i] = opt_max(d[n + i], -BOUNDARY)
+            d[unsafe_offset=n + i] = opt_max(d[unsafe_offset=n + i], -BOUNDARY)
         # the model's fall and the penalty
         _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan,
-                                           part, jac, v + fixed, schemes, xt, R)
+                                           part, jac, v.unsafe_offset(fixed), schemes, xt, R)
         nhev += 1
         for i in range(rows):  # small-loop(over the rows)
-            hp[n + i] = _nd_mul(hs[i], d[n + i])
+            hp[unsafe_offset=n + i] = _nd_mul(hs[unsafe_offset=i], d[unsafe_offset=n + i])
         var model = _nd_add(_nd_mul(Float32(0.5), opt_dot(d, hp, size)), opt_dot(g, d, size))
         _apply(C, s, n, rows, d, y)
         for i in range(rows):  # small-loop(over the rows)
-            y[i] = _nd_add(y[i], c[i])
+            y[unsafe_offset=i] = _nd_add(y[unsafe_offset=i], c[unsafe_offset=i])
         var size_c = _norm(c, rows)
         var gain = opt_max(Float32(1.0e-16), _nd_sub(size_c, _norm(y, rows)))
         var previous = penalty
@@ -715,20 +715,20 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         var predicted = _nd_add(-model, _nd_mul(penalty, gain))
         # the trial point
         for j in range(n):  # small-loop(over the variables)
-            xt[j] = _nd_add(x[j], d[j])
+            xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], d[unsafe_offset=j])
         for i in range(rows):  # small-loop(over the rows)
-            sn[i] = _nd_add(s[i], _nd_mul(s[i], d[n + i]))
+            sn[unsafe_offset=i] = _nd_add(s[unsafe_offset=i], _nd_mul(s[unsafe_offset=i], d[unsafe_offset=n + i]))
             comptime if RULES:
                 if i < fixed:
-                    rawn[i] = _nd_sub(opt_dot(C + i * n, xt, n), rb[i])
+                    rawn[unsafe_offset=i] = _nd_sub(opt_dot(C.unsafe_offset(i * n), xt, n), rb[unsafe_offset=i])
             else:
-                cn[i] = _nd_add(_nd_sub(opt_dot(C + i * n, xt, n), rb[i]), sn[i])
+                cn[unsafe_offset=i] = _nd_add(_nd_sub(opt_dot(C.unsafe_offset(i * n), xt, n), rb[unsafe_offset=i]), sn[unsafe_offset=i])
         comptime if RULES:
-            _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn + fixed)
+            _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn.unsafe_offset(fixed))
             for i in range(rows):  # small-loop(over the rows)
-                if kind[i] == Float32(2):
-                    sn[i] = -rawn[i]
-                cn[i] = _nd_add(rawn[i], sn[i])
+                if kind[unsafe_offset=i] == Float32(2):
+                    sn[unsafe_offset=i] = -rawn[unsafe_offset=i]
+                cn[unsafe_offset=i] = _nd_add(rawn[unsafe_offset=i], sn[unsafe_offset=i])
         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
         nfev += 1
         comptime if QUASI:
@@ -737,7 +737,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
             if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
                 paired = True
-                _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
+                _rules_teach(R, n, dx, dJ, v.unsafe_offset(fixed), low, high, rs, dg, mw, untaught)
         var trial = _barrier_value(ft, mu, sn, kind, rows)
         var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                              _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
@@ -745,27 +745,27 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         comptime if RULES:  # C2: a step refused for the constraints' curvature is tried again with its error taken back
             if rows > 0 and not (ratio >= SUFFICIENT):
                 for j in range(size):  # small-loop(over the unknowns): the tangential part
-                    u[j] = _nd_sub(d[j], dn[j])
+                    u[unsafe_offset=j] = _nd_sub(d[unsafe_offset=j], dn[unsafe_offset=j])
                 if dn_size <= _nd_mul(Float32(0.1), _norm(u, size)):
                     for i in range(rows):  # small-loop(over the rows)
-                        y[i] = -cn[i]
+                        y[unsafe_offset=i] = -cn[unsafe_offset=i]
                     opt_cholesky_solve(M, rows, y)
                     _apply_t(C, s, n, rows, y, newton)
                     var t = Float32(1)
                     for i in range(rows):  # small-loop(over the slacks): inside their floor
-                        var di = newton[n + i]
-                        if kind[i] != Float32(0) and di < Float32(0):
-                            t = opt_min(t, opt_max(_nd_div(_nd_sub(-BOUNDARY, d[n + i]), di), Float32(0)))
+                        var di = newton[unsafe_offset=n + i]
+                        if kind[unsafe_offset=i] != Float32(0) and di < Float32(0):
+                            t = opt_min(t, opt_max(_nd_div(_nd_sub(-BOUNDARY, d[unsafe_offset=n + i]), di), Float32(0)))
                     for j in range(n):  # small-loop(over the variables)
-                        xt[j] = _nd_add(x[j], _nd_add(d[j], _nd_mul(t, newton[j])))
-                    _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn + fixed)
+                        xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_add(d[unsafe_offset=j], _nd_mul(t, newton[unsafe_offset=j])))
+                    _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn.unsafe_offset(fixed))
                     for i in range(rows):  # small-loop(over the rows)
-                        sn[i] = _nd_add(s[i], _nd_mul(s[i], _nd_add(d[n + i], _nd_mul(t, newton[n + i]))))
+                        sn[unsafe_offset=i] = _nd_add(s[unsafe_offset=i], _nd_mul(s[unsafe_offset=i], _nd_add(d[unsafe_offset=n + i], _nd_mul(t, newton[unsafe_offset=n + i]))))
                         if i < fixed:
-                            rawn[i] = _nd_sub(opt_dot(C + i * n, xt, n), rb[i])
-                        if kind[i] == Float32(2):
-                            sn[i] = -rawn[i]
-                        cn[i] = _nd_add(rawn[i], sn[i])
+                            rawn[unsafe_offset=i] = _nd_sub(opt_dot(C.unsafe_offset(i * n), xt, n), rb[unsafe_offset=i])
+                        if kind[unsafe_offset=i] == Float32(2):
+                            sn[unsafe_offset=i] = -rawn[unsafe_offset=i]
+                        cn[unsafe_offset=i] = _nd_add(rawn[unsafe_offset=i], sn[unsafe_offset=i])
                     ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
                     nfev += 1
                     comptime if QUASI:
@@ -774,7 +774,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                         _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
                         if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
                             paired = True
-                            _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
+                            _rules_teach(R, n, dx, dJ, v.unsafe_offset(fixed), low, high, rs, dg, mw, untaught)
                     trial = _barrier_value(ft, mu, sn, kind, rows)
                     var again = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                                         _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
@@ -819,34 +819,34 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                 iw = iwt
                 iwt = moved
                 comptime if LEARN:
-                    _copy(C + fixed * n, Jt, rules * n)  # (the rows of the last trial, which is this point)
+                    _copy(C.unsafe_offset(fixed * n), Jt, rules * n)  # (the rows of the last trial, which is this point)
                 else:
                     if neq > 0:
-                        _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, marks, x,
+                        _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C.unsafe_offset(fixed * n), schemes.unsafe_offset(DF_EQ_JAC), marks, x,
                                            xt)
                     if niq > 0:
-                        _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC,
+                        _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC),
                                            marks, x, xt)
                 for i in range(fixed, rows):  # small-loop(over the programs' rows)
                     for j in range(rows):  # small-loop(over the rows)
-                        G[i * rows + j] = opt_dot(C + i * n, C + j * n, n)
-                        G[j * rows + i] = G[i * rows + j]
+                        G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
+                        G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
         else:
             penalty = previous
     if status != TC_MAXITER:
-        var vtol = opt_max(pf[XF_GTOL], _nd_mul(GRAD_NOISE, opt_max(largest, opt_norm_inf(x, n))))
+        var vtol = opt_max(pf[unsafe_offset=XF_GTOL], _nd_mul(GRAD_NOISE, opt_max(largest, opt_norm_inf(x, n))))
         if violation > vtol:
             status = TC_VIOLATED
     _finish(info, status, it, nfev, nfev, f)
-    info[XI_NHEV] = Float32(0 if QUASI else nhev)  # (scipy's: a kept matrix evaluates no Hessian)
+    info[unsafe_offset=XI_NHEV] = Float32(0 if QUASI else nhev)  # (scipy's: a kept matrix evaluates no Hessian)
     comptime if DIFF and not QUASI:  # nor does a difference: its products are gradients
-        var gradients = difference_gradients(Int(schemes[DF_HESS]))
+        var gradients = difference_gradients(Int(schemes[unsafe_offset=DF_HESS]))
         if gradients > 0:
-            info[XI_NJEV] = Float32(nfev + nhev * gradients)
-            info[XI_NHEV] = Float32(0)
-    info[XI_CG] = Float32(steps)
-    info[XI_OPTIMALITY] = optimality
-    info[XI_VIOLATION] = violation
-    info[XI_RADIUS] = radius
-    info[XI_PENALTY] = penalty
-    info[XI_BARRIER] = mu
+            info[unsafe_offset=XI_NJEV] = Float32(nfev + nhev * gradients)
+            info[unsafe_offset=XI_NHEV] = Float32(0)
+    info[unsafe_offset=XI_CG] = Float32(steps)
+    info[unsafe_offset=XI_OPTIMALITY] = optimality
+    info[unsafe_offset=XI_VIOLATION] = violation
+    info[unsafe_offset=XI_RADIUS] = radius
+    info[unsafe_offset=XI_PENALTY] = penalty
+    info[unsafe_offset=XI_BARRIER] = mu

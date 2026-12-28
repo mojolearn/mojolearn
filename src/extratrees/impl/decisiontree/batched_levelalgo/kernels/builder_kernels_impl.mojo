@@ -702,7 +702,7 @@ def et_snap_code(
     var hi = nb
     while lo < hi:
         var mid = (lo + hi) // 2
-        if qc[Int(mid)] <= thr:
+        if qc[unsafe_offset=Int(mid)] <= thr:
             lo = mid + 1
         else:
             hi = mid
@@ -823,26 +823,26 @@ def node_feature_range_tiled_kernel[
             var wmax = _warp_fold_max_u32(range_key(lmax[j]))
             var wmiss = _warp_fold_sum_i32(lmiss[j])
             if klane == 0:
-                k_min[kwarp * FT + j] = wmin
-                k_max[kwarp * FT + j] = wmax
-                k_miss[kwarp * FT + j] = wmiss
+                k_min[unsafe_offset=kwarp * FT + j] = wmin
+                k_max[unsafe_offset=kwarp * FT + j] = wmax
+                k_miss[unsafe_offset=kwarp * FT + j] = wmiss
         barrier()
         var kt = Int(thread_idx.x)
         if kt < nf:
-            var kmin = k_min[kt]
-            var kmax = k_max[kt]
-            var bmiss = k_miss[kt]
+            var kmin = k_min[unsafe_offset=kt]
+            var kmax = k_max[unsafe_offset=kt]
+            var bmiss = k_miss[unsafe_offset=kt]
             for w in range(1, N_WARPS):
-                var a = k_min[w * FT + kt]
-                var b = k_max[w * FT + kt]
+                var a = k_min[unsafe_offset=w * FT + kt]
+                var b = k_max[unsafe_offset=w * FT + kt]
                 kmin = a if a < kmin else kmin
                 kmax = b if b > kmax else kmax
-                bmiss += k_miss[w * FT + kt]
+                bmiss += k_miss[unsafe_offset=w * FT + kt]
             comptime if DT != DType.float32:
-                var qc = quant + Int(cols[kt]) * ET_QSTRIDE
+                var qc = quant.unsafe_offset(Int(cols[kt]) * ET_QSTRIDE)
                 if kmin <= kmax:
-                    kmin = range_key(qc[Int(range_unkey(kmin))])
-                    kmax = range_key(qc[Int(range_unkey(kmax))])
+                    kmin = range_key(qc[unsafe_offset=Int(range_unkey(kmin))])
+                    kmax = range_key(qc[unsafe_offset=Int(range_unkey(kmax))])
             var slot = nid * k + f0 + kt
             var single = num_blocks == 1
             comptime if SINGLE_WRITER_PLAIN_PUBLISH:
@@ -874,29 +874,29 @@ def node_feature_range_tiled_kernel[
         var wmax = _warp_fold_max_f32(lmax[j])
         var wmiss = _warp_fold_sum_i32(lmiss[j])
         if lane == 0:
-            s_min[warp * FT + j] = wmin
-            s_max[warp * FT + j] = wmax
-            s_miss[warp * FT + j] = wmiss
+            s_min[unsafe_offset=warp * FT + j] = wmin
+            s_max[unsafe_offset=warp * FT + j] = wmax
+            s_miss[unsafe_offset=warp * FT + j] = wmiss
     barrier()
     var t = Int(thread_idx.x)
     if t < nf:
-        var bmin = s_min[t]
-        var bmax = s_max[t]
-        var bmiss = s_miss[t]
+        var bmin = s_min[unsafe_offset=t]
+        var bmax = s_max[unsafe_offset=t]
+        var bmiss = s_miss[unsafe_offset=t]
         for w in range(1, N_WARPS):
-            var a = s_min[w * FT + t]
-            var b = s_max[w * FT + t]
+            var a = s_min[unsafe_offset=w * FT + t]
+            var b = s_max[unsafe_offset=w * FT + t]
             bmin = a if a < bmin else bmin
             bmax = b if b > bmax else bmax
-            bmiss += s_miss[w * FT + t]
+            bmiss += s_miss[unsafe_offset=w * FT + t]
         comptime if DT != DType.float32:
             # Codes: publish the borders they stand for (monotone, so the
             # cross-block min/max fold is unchanged).
-            var qc = quant + Int(cols[t]) * ET_QSTRIDE
+            var qc = quant.unsafe_offset(Int(cols[t]) * ET_QSTRIDE)
             if bmin != inf[DType.float32]():
-                bmin = qc[Int(bmin)]
+                bmin = qc[unsafe_offset=Int(bmin)]
             if bmax != -inf[DType.float32]():
-                bmax = qc[Int(bmax)]
+                bmax = qc[unsafe_offset=Int(bmax)]
         var kmin = range_key(bmin)
         var kmax = range_key(bmax)
         var slot = nid * k + f0 + t
@@ -2644,14 +2644,14 @@ def node_feature_score_reg_tiled_kernel[
         var tj = Int(thread_idx.x)
         if tj < nf and active[tj] != 0:
             var cj = Int(cols[tj])
-            s_code[tj] = Float32(
-                et_snap_code(quant + cj * ET_QSTRIDE, nbins[cj], thr[tj])
+            s_code[unsafe_offset=tj] = Float32(
+                et_snap_code(quant.unsafe_offset(cj * ET_QSTRIDE), nbins[unsafe_offset=cj], thr[tj])
             )
         barrier()
         comptime for j in range(FT):
             var tj2 = thr[j]
             if j < nf and active[j] != 0:
-                tj2 = s_code[j]
+                tj2 = s_code[unsafe_offset=j]
             thr[j] = tj2
     var n_left = SIMD[DType.int32, FT](0)
     var acc_left = SIMD[DType.int32, FT](0)
@@ -2690,13 +2690,13 @@ def node_feature_score_reg_tiled_kernel[
         var wl = _warp_fold_sum_i32(n_left[j])
         var wa = _warp_fold_sum_i32(acc_left[j])
         if lane == 0:
-            s_nl[warp * (FT + 1) + j] = wl
-            s_al[warp * (FT + 1) + j] = wa
+            s_nl[unsafe_offset=warp * (FT + 1) + j] = wl
+            s_al[unsafe_offset=warp * (FT + 1) + j] = wa
     var ws = _warp_fold_sum_i32(n_seen)
     var wt = _warp_fold_sum_i32(acc_total)
     if lane == 0:
-        s_nl[warp * (FT + 1) + FT] = ws
-        s_al[warp * (FT + 1) + FT] = wt
+        s_nl[unsafe_offset=warp * (FT + 1) + FT] = ws
+        s_al[unsafe_offset=warp * (FT + 1) + FT] = wt
     barrier()
     var t = Int(thread_idx.x)
     if t < nf and active[t] != 0:
@@ -2705,10 +2705,10 @@ def node_feature_score_reg_tiled_kernel[
         var bs = Int32(0)
         var bt = Int32(0)
         for w in range(N_WARPS):
-            bl += s_nl[w * (FT + 1) + t]
-            ba += s_al[w * (FT + 1) + t]
-            bs += s_nl[w * (FT + 1) + FT]
-            bt += s_al[w * (FT + 1) + FT]
+            bl += s_nl[unsafe_offset=w * (FT + 1) + t]
+            ba += s_al[unsafe_offset=w * (FT + 1) + t]
+            bs += s_nl[unsafe_offset=w * (FT + 1) + FT]
+            bt += s_al[unsafe_offset=w * (FT + 1) + FT]
         var single = num_blocks == 1
         var slot = nid * k + f0 + t
         _publish_add(out_n_left, slot, bl, single)
@@ -4030,16 +4030,16 @@ def _leaf_single_body[
         # in the leaves' drain, `builder.mojo` `_et_take_leaf_moments`): word 0 q, word 1 z. (w570) z is a sum of
         # q^2 and does not fit the range's int32 words; the host's exact pass keeps all 64 bits
         var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
-        red_z[tid] = m_z
+        red_z[unsafe_offset=tid] = m_z
         barrier()
         var zstep = TPB // 2
         while zstep > 0:
             if tid < zstep:
-                red_z[tid] = red_z[tid] + red_z[tid + zstep]
+                red_z[unsafe_offset=tid] = red_z[unsafe_offset=tid] + red_z[unsafe_offset=tid + zstep]
             barrier()
             zstep //= 2
         if tid == 0:
-            out_moments[unsafe_offset = 2 * node_id + 1] = red_z[0]
+            out_moments[unsafe_offset = 2 * node_id + 1] = red_z[unsafe_offset=0]
         barrier()
 
     var blk_seen = block_sum[block_size=TPB](seen)
@@ -4161,7 +4161,7 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         sabotage_in,
         row_w,
         out_units,
-        instance_ranges.bitcast[Int64](),  # out_moments: classification, unread
+        instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
     )
 
 
@@ -4201,7 +4201,7 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, WIDE: Boo
         sabotage_in,
         row_w,
         out_visit,
-        instance_ranges.bitcast[Int64](),  # out_moments: classification, unread
+        instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
         n_out_in,
         stride_in,
     )
@@ -4241,7 +4241,7 @@ def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, 
         sabotage_in,
         row_w,
         out_units,
-        instance_ranges.bitcast[Int64](),  # out_moments: classification, unread
+        instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
         n_out_in,
         stride_in,
     )

@@ -57,7 +57,7 @@ def _plain_orders(p: MutPointer[Int, MutUntrackedOrigin], np: Int, d: Int) -> Li
     orders of differencing `d`."""
     var orders = List[ARIMAOrder]()
     for i in range((np - 4) // 3):  # small-loop(grid: candidate p, q, k orders of the search plan): plan entries, not series data
-        orders.append(ARIMAOrder(p[4 + 3 * i], d, p[4 + 3 * i + 1], 0, 0, 0, 0, p[4 + 3 * i + 2], 0))
+        orders.append(ARIMAOrder(p[unsafe_offset=4 + 3 * i], d, p[unsafe_offset=4 + 3 * i + 1], 0, 0, 0, 0, p[unsafe_offset=4 + 3 * i + 2], 0))
     return orders^
 
 
@@ -89,73 +89,73 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             r[] = Int(GLOBAL_NUMERIC_MODE)
         elif operation == ARIMA_OP_FIT:
             # exog (a[1]) must be a live address even when n_exog == 0.
-            _ = _f32_ptr(a[1])
+            _ = _f32_ptr(a[unsafe_offset=1])
             r[] = arima_fit_ptr_host(
-                _f32_ptr(a[0]), a[1], _f32_ptr(a[2]), _f32_ptr(a[3]), _f32_ptr(a[4]), _f32_ptr(a[5]), _i32_ptr(a[6]),
-                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12],
-                a[7], f[0], f[1],
+                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], _f32_ptr(a[unsafe_offset=2]), _f32_ptr(a[unsafe_offset=3]), _f32_ptr(a[unsafe_offset=4]), _f32_ptr(a[unsafe_offset=5]), _i32_ptr(a[unsafe_offset=6]),
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12],
+                a[unsafe_offset=7], f[unsafe_offset=0], f[unsafe_offset=1],
             )
         elif operation == ARIMA_OP_PREDICT:
-            _ = _f32_ptr(a[1])
-            _ = _f32_ptr(a[2])
+            _ = _f32_ptr(a[unsafe_offset=1])
+            _ = _f32_ptr(a[unsafe_offset=2])
             r[] = arima_predict_ptr_host(
-                _f32_ptr(a[0]), a[1], a[2], _f32_ptr(a[3]), _f32_ptr(a[4]), p[0], p[1], p[2], p[3],
-                p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12],
+                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], _f32_ptr(a[unsafe_offset=3]), _f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
+                p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12],
             )
         elif operation == ARIMA_OP_FORECAST:
-            _ = _f32_ptr(a[1])
-            _ = _f32_ptr(a[2])
+            _ = _f32_ptr(a[unsafe_offset=1])
+            _ = _f32_ptr(a[unsafe_offset=2])
             r[] = arima_forecast_ptr_host(
-                _f32_ptr(a[0]), a[1], a[2], _f32_ptr(a[3]), _f32_ptr(a[4]), p[0], p[1], p[2],
-                p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11],
+                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], _f32_ptr(a[unsafe_offset=3]), _f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11],
             )
         elif operation == ARIMA_OP_IC:
-            r[] = arima_ic_from_loglike_ptr_host(_f32_ptr(a[0]), a[1], p[0], f[0], f[1])
+            r[] = arima_ic_from_loglike_ptr_host(_f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], p[unsafe_offset=0], f[unsafe_offset=0], f[unsafe_offset=1])
         elif operation == ARIMA_OP_RESIDENT_PREPARE:
-            _ = _f32_ptr(a[1])
+            _ = _f32_ptr(a[unsafe_offset=1])
             r[] = arima_resident_prepare(
-                _f32_ptr(a[0]), a[1], _f32_ptr(a[2]), p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10],
+                _f32_ptr(a[unsafe_offset=0]), a[unsafe_offset=1], _f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10],
             )
         elif operation == ARIMA_OP_RESIDENT_RELEASE:
-            arima_resident_release(p[0])
+            arima_resident_release(p[unsafe_offset=0])
             r[] = 0
         elif operation == ARIMA_OP_RESIDENT_COUNT:
             r[] = arima_resident_count()
         elif operation == ARIMA_OP_PREDICT_RESIDENT:
-            _ = _f32_ptr(a[0])
-            r[] = arima_predict_resident(p[0], a[0], _f32_ptr(a[1]), p[1], p[2], False, "arima_predict")
+            _ = _f32_ptr(a[unsafe_offset=0])
+            r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], _f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=1], p[unsafe_offset=2], False, "arima_predict")
         elif operation == ARIMA_OP_FORECAST_RESIDENT:
-            if p[1] < 1:
-                raise Error("arima_forecast: n_steps must be >= 1 (n_steps=" + String(p[1]) + ")")
-            _ = _f32_ptr(a[0])
-            r[] = arima_predict_resident(p[0], a[0], _f32_ptr(a[1]), 0, p[1], True, "arima_forecast")
+            if p[unsafe_offset=1] < 1:
+                raise Error("arima_forecast: n_steps must be >= 1 (n_steps=" + String(p[unsafe_offset=1]) + ")")
+            _ = _f32_ptr(a[unsafe_offset=0])
+            r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], _f32_ptr(a[unsafe_offset=1]), 0, p[unsafe_offset=1], True, "arima_forecast")
         elif operation == ARIMA_OP_NDIFFS:
-            r[] = ndiffs_kpss(f32_ptr(a[0]), i32_ptr(a[1]), p[0], p[1], p[2])
+            r[] = ndiffs_kpss(f32_ptr(a[unsafe_offset=0]), i32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         elif operation == ARIMA_OP_ORDER_SEARCH:
-            var orders = _plain_orders(p, np, p[2])
-            r[] = order_search_loglike(f32_ptr(a[0]), f32_ptr(a[1]), orders, p[0], p[1], p[3])
+            var orders = _plain_orders(p, np, p[unsafe_offset=2])
+            r[] = order_search_loglike(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), orders, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=3])
         elif operation == ARIMA_OP_ORDER_SEARCH_FIT:
-            var orders = _plain_orders(p, np, p[2])
-            r[] = order_search_fit(f32_ptr(a[0]), f32_ptr(a[1]), orders, p[0], p[1], p[3], a[2], a[3])
+            var orders = _plain_orders(p, np, p[unsafe_offset=2])
+            r[] = order_search_fit(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), orders, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=3], a[unsafe_offset=2], a[unsafe_offset=3])
         elif operation == ARIMA_OP_ORDER_SEARCH_DEVICE:
             # Each order's period is `s` when P + D + Q > 0, else 0.
-            var d = p[2]
-            var seasonal_d = p[3]
-            var s = p[4]
-            var want_ic = p[6] != 0
+            var d = p[unsafe_offset=2]
+            var seasonal_d = p[unsafe_offset=3]
+            var s = p[unsafe_offset=4]
+            var want_ic = p[unsafe_offset=6] != 0
             var orders = List[ARIMAOrder]()
             var pen = List[Float32]()
             for i in range((np - 7) // 5):  # small-loop(grid: candidate seasonal orders of the search plan): plan entries, not series data
-                var sp = p[7 + 5 * i + 2]
-                var sq = p[7 + 5 * i + 3]
+                var sp = p[unsafe_offset=7 + 5 * i + 2]
+                var sq = p[unsafe_offset=7 + 5 * i + 3]
                 var period = s if (sp + seasonal_d + sq) > 0 else 0
-                orders.append(ARIMAOrder(p[7 + 5 * i], d, p[7 + 5 * i + 1], sp, seasonal_d, sq, period, p[7 + 5 * i + 4], 0))
+                orders.append(ARIMAOrder(p[unsafe_offset=7 + 5 * i], d, p[unsafe_offset=7 + 5 * i + 1], sp, seasonal_d, sq, period, p[unsafe_offset=7 + 5 * i + 4], 0))
             if want_ic:
                 if nf != len(orders):
                     raise Error("arima_order_search_device: one penalty per order")
                 for i in range(len(orders)):  # small-loop(orders: one criterion penalty per candidate order): plan parameters, not series data
-                    pen.append(Float32(f[i]))
-            r[] = order_search_device(f32_ptr(a[0]), f32_ptr(a[1]), i32_ptr(a[2]), orders, pen, p[0], p[1], p[5], want_ic)
+                    pen.append(Float32(f[unsafe_offset=i]))
+            r[] = order_search_device(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), i32_ptr(a[unsafe_offset=2]), orders, pen, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=5], want_ic)
         elif operation == ARIMA_OP_FAST_SEARCH_MODE:
             # 0 with an identity trace on.
             var trace = IdentityTrace()

@@ -77,7 +77,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(one argument's bytes, once per call)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -88,7 +88,7 @@ def _parse_text(mut doc: JsonDoc, address: Int, length: Int, what: String) raise
     var raw = List[UInt8](length=length, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(one argument's bytes, once per call)
-        raw[i] = src[i]
+        raw[i] = src[unsafe_offset=i]
     try:
         return json_parse(doc, raw)
     except:
@@ -273,7 +273,7 @@ def _stem_and_dir(path: String) -> Tuple[String, String]:
 
 
 def _recipe(a: _IntP, q: _IntP) raises -> String:
-    var entry = member_state_find(q[1])
+    var entry = member_state_find(q[unsafe_offset=1])
     if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: recipe: the model was made by another Mojolearn library in this process")
     ref record = entry[].record
@@ -328,10 +328,10 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
         json_put(doc, model, "estimator", json_add_string(doc, name))
         json_put(doc, model, "params", params)
     # ---- the data: a generator's object, or the arrays written beside the recipe
-    var x_given = a[1] != 0
-    var data_given = a[4] != 0
-    var path_given = a[8] != 0
-    var path = _text_at(a[8], q[18]) if path_given else String("")
+    var x_given = a[unsafe_offset=1] != 0
+    var data_given = a[unsafe_offset=4] != 0
+    var path_given = a[unsafe_offset=8] != 0
+    var path = _text_at(a[unsafe_offset=8], q[unsafe_offset=18]) if path_given else String("")
     if data_given and x_given:
         raise Error("ValueError: Refused: give the data once: X and y, or data")
     var data = -1
@@ -345,12 +345,12 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
         var members = List[NativeArchiveMember]()
         # np.savez's member order is the keyword order of `arrays` (X, y, X_test); the file's names are sorted the
         # same way
-        members.append(_member("X", a[1], q[2], q[3], q[4], q[5]))
-        if a[3] != 0:
-            members.append(_member("X_test", a[3], q[10], q[11], q[12], q[13]))
+        members.append(_member("X", a[unsafe_offset=1], q[unsafe_offset=2], q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5]))
+        if a[unsafe_offset=3] != 0:
+            members.append(_member("X_test", a[unsafe_offset=3], q[unsafe_offset=10], q[unsafe_offset=11], q[unsafe_offset=12], q[unsafe_offset=13]))
             has_test = True
-        if a[2] != 0:
-            members.append(_member("y", a[2], q[6], q[7], q[8], q[9]))
+        if a[unsafe_offset=2] != 0:
+            members.append(_member("y", a[unsafe_offset=2], q[unsafe_offset=6], q[unsafe_offset=7], q[unsafe_offset=8], q[unsafe_offset=9]))
         var bytes = archive_zip_bytes(members)
         var parts = _stem_and_dir(path)
         var data_file = parts[0] + ".data.npz"
@@ -360,14 +360,14 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
         json_put(doc, data, "file", json_add_string(doc, data_file))
         json_put(doc, data, "sha256", json_add_string(doc, sha256_hex(bytes)))
     else:
-        data = _parse_text(doc, a[4], q[14], "data")
+        data = _parse_text(doc, a[unsafe_offset=4], q[unsafe_offset=14], "data")
         if json_kind(doc, data) != JSON_OBJECT:
             raise Error("ValueError: Refused: the recipe's data names a built-in generator or a file with its sha256")
         var args = json_member(doc, data, "args")
         has_test = json_truthy(doc, json_member(doc, args, "test_rows"))
     var fit = json_add_object(doc)
-    if a[5] != 0:
-        fit = _parse_text(doc, a[5], q[15], "fit_params")
+    if a[unsafe_offset=5] != 0:
+        fit = _parse_text(doc, a[unsafe_offset=5], q[unsafe_offset=15], "fit_params")
         if json_kind(doc, fit) != JSON_OBJECT:
             raise Error("TypeError: recipe: fit_params must be a dict of plain values")
         if sequential:
@@ -384,10 +384,10 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
             doc.kids[fit] = kept_kids^
     # ---- the outputs
     var outputs = json_add_object(doc)
-    json_put(doc, outputs, "digest", json_add_bool(doc, q[21] != 0))
+    json_put(doc, outputs, "digest", json_add_bool(doc, q[unsafe_offset=21] != 0))
     var parameters_on = False
-    if a[7] != 0:
-        var p = _parse_text(doc, a[7], q[17], "parameters")
+    if a[unsafe_offset=7] != 0:
+        var p = _parse_text(doc, a[unsafe_offset=7], q[unsafe_offset=17], "parameters")
         var kind = json_kind(doc, p)
         if kind == JSON_ARRAY:
             if json_count(doc, p) == 0:
@@ -405,22 +405,22 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
         elif kind != JSON_FALSE:
             raise Error("ValueError: Refused: outputs.parameters is true (every fitted parameter) or a list of "
                         + "parameter names")
-    var method_on = a[6] != 0 and q[16] > 0
+    var method_on = a[unsafe_offset=6] != 0 and q[unsafe_offset=16] > 0
     if method_on:
         var predict = json_add_object(doc)
-        json_put(doc, predict, "method", json_add_string(doc, _text_at(a[6], q[16])))
-        var on = String("train") if q[19] == 1 else (String("test") if q[19] == 2 else (
+        json_put(doc, predict, "method", json_add_string(doc, _text_at(a[unsafe_offset=6], q[unsafe_offset=16])))
+        var on = String("train") if q[unsafe_offset=19] == 1 else (String("test") if q[unsafe_offset=19] == 2 else (
             String("test") if has_test else String("train")))
         json_put(doc, predict, "on", json_add_string(doc, on))
         json_put(doc, outputs, "predict", predict)
-    json_put(doc, outputs, "score", json_add_bool(doc, q[20] != 0))
+    json_put(doc, outputs, "score", json_add_bool(doc, q[unsafe_offset=20] != 0))
     # check_recipe: identical mode, and something hashed
     for i in range(len(record.keys)):  # small-loop(the state's named values)
         if record.keys[i] == "numeric_mode" and record.values[i].text.byte_length() > 0 and (
                 record.values[i].text != "identical"):
             raise Error("ValueError: Refused: the recipe is set to numeric_mode='" + record.values[i].text
                         + "', which makes no promise about bits; a recipe is verified in identical mode only")
-    if not (q[21] != 0 or q[20] != 0 or parameters_on or method_on):
+    if not (q[unsafe_offset=21] != 0 or q[unsafe_offset=20] != 0 or parameters_on or method_on):
         raise Error("ValueError: Refused: the recipe hashes nothing: outputs names digest, parameters, predict or "
                     + "score")
     # ---- the recipe, keys in Python's sorted order
@@ -454,10 +454,10 @@ def recipe_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var text = _recipe(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: recipe entry: the answer has " + String(length) + " bytes, the buffer holds "
-                + String(q[0]))
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=a[0]), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                + String(q[unsafe_offset=0]))
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=a[unsafe_offset=0]), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                       count=length)
         _ = bytes
         _ = text

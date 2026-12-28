@@ -46,9 +46,10 @@ under its process-wide adapter lock (capi/mojolearn_core.h THREADS).
 
 SERIAL BY NATURE: the store's bookkeeping and one call's admission; the operations are the session's.
 """
+from std.memory.alloc import unsafe_alloc
 from std.sys.info import size_of, CompilationTarget
 from std.ffi import c_int, external_call
-from std.memory import UnsafePointer, bitcast
+from std.memory import bitcast
 from core.member_abi import (
     MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_I64,
@@ -269,10 +270,10 @@ comptime SESSION_BLOCK_PROGRAM_LOSS_CURVE = MEMBER_BLOCK_FAMILY + 20
 comptime SESSION_BLOCK_PROGRAM_N_ITER = MEMBER_BLOCK_FAMILY + 21
 
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
-comptime _F64P = UnsafePointer[Float64, MutUntrackedOrigin]
-comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
-comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
-comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
+comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
+comptime _F32P = Pointer[Float32, MutUntrackedOrigin]
+comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
+comptime _IP = Pointer[Int, MutUntrackedOrigin]
 
 
 # (SessionSlot, _STORE (core/member_store.mojo's MemberStore: mint / lookup / release), _SlotPtr:
@@ -324,11 +325,11 @@ def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink
 # ---------------------------------------------------------------- helpers
 
 
-def _session_ptr[E: Exec & Movable & Deinitable](slot: _SlotPtr) raises -> UnsafePointer[OpsSession[E], MutUntrackedOrigin]:
+def _session_ptr[E: Exec & Movable & Deinitable](slot: _SlotPtr) raises -> Pointer[OpsSession[E], MutUntrackedOrigin]:
     """The open session of a Session slot (the door's "this session is closed" when closed)."""
     if slot[].addr == 0:
         raise Error("ValueError: this session is closed")
-    return UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=slot[].addr)
+    return Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=slot[].addr)
 
 
 def _owner_slot(program: _SlotPtr) raises -> _SlotPtr:
@@ -372,7 +373,7 @@ def _f32_bytes(values: List[Float32]) -> List[UInt8]:
     var data = List[UInt8](length=4 * len(values), fill=0)
     var dst = _F32P(unsafe_from_address=Int(data.unsafe_ptr()))
     for j in range(len(values)):  # parallel-exempt: one copy of an output already on the host (PACK), as host_array_py's memcpy
-        dst[j] = values[j]
+        dst[unsafe_offset=j] = values[j]
     return data^
 
 
@@ -509,7 +510,7 @@ def _pg_put_f64s(mut sink: SessionSink, name: String, values: List[Float64]) rai
     var data = List[UInt8](length=8 * len(values), fill=0)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(values)):  # small-loop(a pair)
-        dst[k] = values[k]
+        dst[unsafe_offset=k] = values[k]
     sink.put_field(ResultArray(name.copy(), 1, 1, len(values), 0, data^))  # MEMBER_F64
 
 
@@ -574,7 +575,7 @@ def _pg_dict_keys(a: SessionArgs, k: Int, prefix: String) -> List[String]:
     var out = List[String]()
     if a.kind(k) != SCHEMA_VALUE_DICT:
         return out^
-    ref v = _VP_SESSION(unsafe_from_address=a.at)[k]
+    ref v = _VP_SESSION(unsafe_from_address=a.at)[unsafe_offset=k]
     for j in range(len(v.keys)):  # driver-loop: over the state dict's leaves (once per load)
         if v.keys[j].startswith(prefix):
             out.append(String(v.keys[j][byte=prefix.byte_length():]))
@@ -582,7 +583,7 @@ def _pg_dict_keys(a: SessionArgs, k: Int, prefix: String) -> List[String]:
 
 
 def _pg_session[E: Exec & Movable & Deinitable, KIND: Int](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], query: Int, a: SessionArgs, mut sink: SessionSink,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], query: Int, a: SessionArgs, mut sink: SessionSink,
 ) raises:
     if query == _SOP_PG_OPTIMIZER:
         # finals: [0] param_groups, then Session.optimizer's seventeen arguments (the door's args[0 .. 16])
@@ -590,7 +591,7 @@ def _pg_session[E: Exec & Movable & Deinitable, KIND: Int](
         var base = _optimizer_request(rest)
         if a.kind(0) != SCHEMA_VALUE_ESTIMATOR_LIST and a.kind(0) != SCHEMA_VALUE_ESTIMATOR:
             raise Error("TypeError: param_groups must be a list of dicts")
-        ref listed = _VP_SESSION(unsafe_from_address=a.at)[0]
+        ref listed = _VP_SESSION(unsafe_from_address=a.at)[unsafe_offset=0]
         var requests = List[OpsOptimizerRequest]()
         var extras = List[OpsOptimizerExtras]()
         var groups = List[List[Int]]()
@@ -930,7 +931,7 @@ def _member_signature_read(path: Int, text: String) raises -> FnSignature:
 
 
 def _signed[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], name: String,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String,
 ) raises -> Int:
     """What `name` names (PATH_*), the signature of a class or a member read at its first call in this session. The names of
     X's columns and the hash of the model are attributes every class has, which no schema row lists."""
@@ -946,7 +947,7 @@ def _signed[E: Exec & Movable & Deinitable](
 
 
 def _state_given[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], who: String, h: Int, mut lent: Bool,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], who: String, h: Int, mut lent: Bool,
 ) raises -> Int:
     """The library's state that tensor `h` stands for, 0 for a tensor of numbers; one that a later fit took over is refused
     in words. `lent`: its settings do not say what it is (it was fitted or changed, another state answered it, or an
@@ -971,7 +972,7 @@ def _state_given[E: Exec & Movable & Deinitable](
 
 
 def _estimators_put[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], who: String, mut v: SchemaValue, own: Int, listed: List[Int],
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], who: String, mut v: SchemaValue, own: Int, listed: List[Int],
     mut gone: List[Int],
 ) raises -> Bool:
     """Every tensor of tree `v` that is an estimator of the session, a leaf or {"@input": i} of `listed` (then `i` into
@@ -1285,7 +1286,7 @@ def _settings_by_position(sig: FnSignature, mut asked: _Asked) raises:
 
 
 def _estimator_asked[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], path: Int, mut asked: _Asked,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], path: Int, mut asked: _Asked,
 ) raises:
     """The call `asked` made ready for the binder (block note above)."""
     if asked.positional.kind != SCHEMA_VALUE_NONE:
@@ -1342,7 +1343,7 @@ def _in_reference_order(order: List[String], leading: Int, mut outs: List[Int], 
 
 
 def _texts_beside[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], h: Int, mut sink: SessionSink,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int, mut sink: SessionSink,
 ) raises -> Bool:
     """The texts that tensor `h` stands for (autograd/member_node.mojo AN ANSWER OF TEXTS), into `sink`; False for a tensor
     that stands for none."""
@@ -1748,7 +1749,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             var data = List[UInt8](length=8 * len(rates), fill=0)
             var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
             for k in range(len(rates)):  # driver-loop: over parameter groups
-                dst[k] = Float64(rates[k])
+                dst[unsafe_offset=k] = Float64(rates[k])
             sink.put_field(ResultArray("learning_rates", 1, 1, len(rates), 0, data^))  # MEMBER_F64
             return
         if query == _SOP_OPTIMIZER_STATE:
@@ -2093,12 +2094,12 @@ def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: Stri
     var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(program[].owner))
     if owner[].addr == 0:
         raise Error("ValueError: custom_op: the session that captured the " + which + " program is closed")
-    var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+    var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
     return o[].program(program[].pid)
 
 
 def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
     arrays: SessionArrays, mut sink: SessionSink,
 ) raises:
     """ops door:1031: mamba_block (weights, *, version, batch_size, dt_limit, requires_grad) / attention_block
@@ -2221,7 +2222,7 @@ def _out_tail(arrays: SessionArrays, first: Int, count: Int) -> Int:
     var tail = 0
     var k = first + count - 1
     while k >= first:  # small-loop(the call's trailing output arrays: none, or one per program output)
-        var word = Int(_I64P(unsafe_from_address=arrays.dtypes)[k])
+        var word = Int(_I64P(unsafe_from_address=arrays.dtypes)[unsafe_offset=k])
         if (word & (_ARRAY_INOUT | _ARRAY_DEVICE)) != (_ARRAY_INOUT | _ARRAY_DEVICE):
             break
         tail += 1
@@ -2337,7 +2338,7 @@ def _program_out_ids[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int,
 
 
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
     count: Int, dynamic: Bool, optimize: Bool, profile: Bool, variable_rank: Bool, mut sink: SessionSink,
     int_outs: List[Int], stream: Int = 0,
 ) raises:
@@ -2524,12 +2525,12 @@ def _io_layout_rows(shapes: List[ShapeN], ints: List[Bool]) -> List[UInt8]:
     var w = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(shapes)):  # driver-loop: over the program's declared tensors (descriptors only)
         var row = k * _IO_LAYOUT_WORDS
-        w[row] = Int64(shapes[k].ndim)
+        w[unsafe_offset=row] = Int64(shapes[k].ndim)
         for a in range(shapes[k].ndim):  # small-loop(rank: at most eight axes): shape metadata
-            w[row + 1 + a] = Int64(shapes[k].d[a])
-        w[row + 9] = Int64(MEMBER_I32 if ints[k] else MEMBER_F32)
-        w[row + 10] = Int64(4)
-        w[row + 11] = Int64(4 * shapes[k].count())
+            w[unsafe_offset=row + 1 + a] = Int64(shapes[k].d[a])
+        w[unsafe_offset=row + 9] = Int64(MEMBER_I32 if ints[k] else MEMBER_F32)
+        w[unsafe_offset=row + 10] = Int64(4)
+        w[unsafe_offset=row + 11] = Int64(4 * shapes[k].count())
     return data^
 
 
@@ -2550,9 +2551,9 @@ def _variadic_key(key_at: Int) -> Bool:
     "the model has no input 'arrays'"; member cases catalog_import.mnist_12_import_run, defaults.fn__importers__onnx__
     read). Such inputs are positional (the count is checked against the declared inputs), so a model whose own input
     is named "arrays" still binds them in order. At most seven byte compares per keyed input, once per call."""
-    var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_at)
-    return (p[0] == UInt8(97) and p[1] == UInt8(114) and p[2] == UInt8(114) and p[3] == UInt8(97)
-            and p[4] == UInt8(121) and p[5] == UInt8(115) and p[6] == UInt8(0))
+    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_at)
+    return (p[unsafe_offset=0] == UInt8(97) and p[unsafe_offset=1] == UInt8(114) and p[unsafe_offset=2] == UInt8(114) and p[unsafe_offset=3] == UInt8(97)
+            and p[unsafe_offset=4] == UInt8(121) and p[unsafe_offset=5] == UInt8(115) and p[unsafe_offset=6] == UInt8(0))
 
 
 def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _NamedInputs) raises -> SessionArrays:
@@ -2573,7 +2574,7 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
     var keyed = 0
     if given.keys != 0:
         for i in range(n_given):  # small-loop(the caller's inputs: a handful)
-            var key_at = _IP(unsafe_from_address=given.keys)[i]
+            var key_at = _IP(unsafe_from_address=given.keys)[unsafe_offset=i]
             if key_at != 0 and not _variadic_key(key_at):
                 keyed += 1
     if keyed == 0:
@@ -2586,11 +2587,11 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
     var n = len(names)
     var keys = List[String](capacity=n_given)
     for i in range(n_given):  # small-loop(the caller's inputs: a handful)
-        var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_IP(unsafe_from_address=given.keys)[i])
+        var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_IP(unsafe_from_address=given.keys)[unsafe_offset=i])
         var k = List[UInt8]()
         var b = 0
-        while p[b] != 0:  # small-loop(one name's bytes)
-            k.append(p[b])
+        while p[unsafe_offset=b] != 0:  # small-loop(one name's bytes)
+            k.append(p[unsafe_offset=b])
             b += 1
         keys.append(String(unsafe_from_utf8=k^))
     for i in range(len(keys)):  # small-loop(the caller's inputs: a handful)
@@ -2610,15 +2611,15 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
                 at = i
         if at < 0:
             raise Error("ValueError: input '" + names[q] + "' is missing")
-        held.arrays.append(_IP(unsafe_from_address=given.arrays)[at])
-        held.ranks.append(_I64P(unsafe_from_address=given.ranks)[at] if given.ranks != 0 else Int64(0))
-        held.shapes.append(_IP(unsafe_from_address=given.shapes)[at] if given.shapes != 0 else 0)
-        held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[at])
+        held.arrays.append(_IP(unsafe_from_address=given.arrays)[unsafe_offset=at])
+        held.ranks.append(_I64P(unsafe_from_address=given.ranks)[unsafe_offset=at] if given.ranks != 0 else Int64(0))
+        held.shapes.append(_IP(unsafe_from_address=given.shapes)[unsafe_offset=at] if given.shapes != 0 else 0)
+        held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[unsafe_offset=at])
     for i in range(n_given, given.count):  # small-loop(lane w683: the device run's output arrays, after the inputs)
-        held.arrays.append(_IP(unsafe_from_address=given.arrays)[i])
-        held.ranks.append(_I64P(unsafe_from_address=given.ranks)[i] if given.ranks != 0 else Int64(0))
-        held.shapes.append(_IP(unsafe_from_address=given.shapes)[i] if given.shapes != 0 else 0)
-        held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[i])
+        held.arrays.append(_IP(unsafe_from_address=given.arrays)[unsafe_offset=i])
+        held.ranks.append(_I64P(unsafe_from_address=given.ranks)[unsafe_offset=i] if given.ranks != 0 else Int64(0))
+        held.shapes.append(_IP(unsafe_from_address=given.shapes)[unsafe_offset=i] if given.shapes != 0 else 0)
+        held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[unsafe_offset=i])
     return SessionArrays(Int(held.arrays.unsafe_ptr()), n + tail, Int(held.ranks.unsafe_ptr()),
                          Int(held.shapes.unsafe_ptr()), Int(held.dtypes.unsafe_ptr()))
 
@@ -2633,7 +2634,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         if slot[].pid != 0:
             var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
             if owner[].addr != 0:
-                var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+                var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                 o[].program_free(slot[].pid)
             slot[].pid = 0
         return
@@ -2926,7 +2927,7 @@ def _fit_grad_scaler(handle: Int) raises -> Int:
 
 
 def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
-    slot: _SlotPtr, s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
+    slot: _SlotPtr, s: Pointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
     arrays: SessionArrays, mut sink: SessionSink,
 ) raises:
     """Program.fit (*arrays, targets, optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta,
@@ -3106,7 +3107,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
             period.batch_size = batch
             period.shuffle = a.truthy(o + 5)
             period.seed = seed_word
-            period_at = Int(UnsafePointer(to=period))
+            period_at = Int(Pointer(to=period))
         var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
             "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
             FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience, scaler_address,
@@ -3170,7 +3171,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
 
 
 def _optimizer_epoch[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], optimizer: Int
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], optimizer: Int
 ) raises -> Int:
     """Lane driver-gaps: the optimizer's schedule epoch (the epoch whose row order a fit on arrays draws)."""
     return s[].opts[s[]._opt_index(optimizer)].epoch
@@ -3180,7 +3181,7 @@ def _program_period_write[E: Exec & Movable & Deinitable, KIND: Int](address: In
     """Lane driver-gaps: Program.fit(arrays, checkpoint_every=)'s writer (autograd/program_runtime.mojo
     ProgramFitPeriod): save_training's one builder with THE ARRAY POSITION the loop set (batch 0: an epoch
     boundary, no position). 0 written; 1 refused, the words in the period's `error`."""
-    var per = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=address)
+    var per = Pointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=address)
     try:
         var position = ProgramArrayPosition()
         if per[].batch > 0:
@@ -3219,7 +3220,7 @@ def _fit_out(slot: _SlotPtr, sink: SessionSink) raises:
     var data = List[UInt8](length=8 * len(slot[].loss_curve), fill=0)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(slot[].loss_curve)):  # small-loop(the epochs run, PACK)
-        dst[k] = slot[].loss_curve[k]
+        dst[unsafe_offset=k] = slot[].loss_curve[k]
     sink.put_field(ResultArray("loss_curve_", 1, 1, len(slot[].loss_curve), 0, data^))
     sink.put_int(0, "n_iter_", slot[].n_iter)
 
@@ -3244,25 +3245,25 @@ def _reposition(slot: _SlotPtr, epoch: Int, consumed: Int):
 
 def _source_drop(slot: _SlotPtr):
     if slot[].src != 0:
-        var p = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=slot[].src)
+        var p = Pointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=slot[].src)
         p[].release_descriptors()
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
         slot[].src = 0
 
 
-def _source_open(slot: _SlotPtr) raises -> UnsafePointer[BatchSource, MutUntrackedOrigin]:
+def _source_open(slot: _SlotPtr) raises -> Pointer[BatchSource, MutUntrackedOrigin]:
     """The kept opened source (the Python handle's `_owner`): reused while it stands at the slot's position, else
     opened once from the words and kept (bindings/batch_source_pyapi_door.mojo `batch_source_hold`)."""
     if slot[].src != 0:
-        var held = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=slot[].src)
+        var held = Pointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=slot[].src)
         if held[].epoch == slot[].spec.epoch and held[].consumed == slot[].spec.consumed:
             return held
         _source_drop(slot)
-    var p = alloc[BatchSource](1)
+    var p = unsafe_alloc[BatchSource](1)
     p.unsafe_write(batch_source_open(slot[].spec.copy()))
     slot[].src = Int(p)
-    return UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=Int(p))
+    return Pointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=Int(p))
 
 
 # lane wire-core2: `batch_source_new_hook` moved, unchanged, to autograd/batch_source_schema.mojo (a leaf of the schema
@@ -3276,16 +3277,16 @@ def _source_new(params: Int, count: Int) raises -> SessionSlot:
     if count < 9:
         raise Error("RuntimeError: mojolearn core: a BatchSource takes at least 9 NEW words, got " + String(count))
     var spec = BatchSourceSpec()
-    spec.batch = Int(w[1])
-    spec.shuffle = w[2] != 0.0
-    spec.seed = (UInt64(Int(w[4])) << 32) | UInt64(Int(w[3]))
-    spec.bucket = Int(w[5])
-    spec.target = Int(w[6])
-    var n_inputs = Int(w[7])
+    spec.batch = Int(w[unsafe_offset=1])
+    spec.shuffle = w[unsafe_offset=2] != 0.0
+    spec.seed = (UInt64(Int(w[unsafe_offset=4])) << 32) | UInt64(Int(w[unsafe_offset=3]))
+    spec.bucket = Int(w[unsafe_offset=5])
+    spec.target = Int(w[unsafe_offset=6])
+    var n_inputs = Int(w[unsafe_offset=7])
     for k in range(n_inputs):  # small-loop(the source's input fields)
-        spec.inputs.append(Int(w[8 + k]))
+        spec.inputs.append(Int(w[unsafe_offset=8 + k]))
     var at = 8 + n_inputs
-    var path_count = Int(w[at])
+    var path_count = Int(w[unsafe_offset=at])
     spec.path = member_words_take_text(params, at + 1, path_count)
     var src = batch_source_open(spec.copy())
     src.close()
@@ -3444,7 +3445,7 @@ def _program_state_export[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: 
     var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
     if owner[].addr == 0:
         raise Error("AttributeError: this " + _class_name(kind) + "'s session is closed: it has no graph or parameters")
-    var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+    var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
     var pi = o[]._program_index(slot[].pid)
     if program_graph_block(block):
         call[].dst = program_graph_view(o[].programs[pi], block, slot[].exported.words)
@@ -3543,9 +3544,9 @@ def _graph_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: SessionS
                               a.integer(1, "start", 0), a.integer(2, "stop", 0))
     var data = List[UInt8](length=at[1], fill=UInt8(0))
     if at[1] > 0:
-        var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at[0])
+        var src = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at[0])
         for j in range(at[1]):  # parallel-exempt: one copy of the asked bytes (PACK), as Python's bytes(view)
-            data[j] = src[j]
+            data[j] = src[unsafe_offset=j]
     sink.put_field(ResultArray(String("data"), MEMBER_U8, 1, at[1], 0, data^))
 
 
@@ -3634,11 +3635,11 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     if operation == MEMBER_OP_CAPABILITIES:
         return MEMBER_CAN_PREDICT | MEMBER_GIL_DOOR
     if operation == MEMBER_OP_NEW:
-        var kind = Int(_F64P(unsafe_from_address=call[].params)[0]) if call[].param_count > 0 else 0
+        var kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]) if call[].param_count > 0 else 0
         if kind == SESSION_KIND_SESSION:
             # Session(record=False, numeric_mode=None, device=None): word 1 record; the mode and the device are
             # this library's (core/member_route_rule.mojo refused any other before NEW)
-            var record = call[].param_count > 1 and _F64P(unsafe_from_address=call[].params)[1] != 0.0
+            var record = call[].param_count > 1 and _F64P(unsafe_from_address=call[].params)[unsafe_offset=1] != 0.0
             var made = SessionSlot()
             made.kind = SESSION_KIND_SESSION
             made.record = record
@@ -3670,7 +3671,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
             try:
                 var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
                 if owner[].addr != 0:
-                    var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+                    var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                     o[].program_free(slot[].pid)
                 if slot[].owns_owner:
                     # lane nn2b2: import_model's own session goes with its program (the Python object's session
@@ -3884,57 +3885,57 @@ def nn1_gradcheck_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
         var ranks = List[Int64]()
         var shapes = List[Int]()
         var dtypes = List[Int64]()
-        if a[0] != 0:
-            var table = _I64P(unsafe_from_address=a[0])
-            var n = Int(table[0])
+        if a[unsafe_offset=0] != 0:
+            var table = _I64P(unsafe_from_address=a[unsafe_offset=0])
+            var n = Int(table[unsafe_offset=0])
             for j in range(n):  # small-loop(the forward program's inputs, once per call)
-                var block = _I64P(unsafe_from_address=Int(table[1 + 4 * j + 3]))
-                pointers.append(Int(table[1 + 4 * j]))
-                dtypes.append(table[1 + 4 * j + 2])
-                ranks.append(block[0])
-                shapes.append(Int(table[1 + 4 * j + 3]) + 8)
+                var block = _I64P(unsafe_from_address=Int(table[unsafe_offset=1 + 4 * j + 3]))
+                pointers.append(Int(table[unsafe_offset=1 + 4 * j]))
+                dtypes.append(table[unsafe_offset=1 + 4 * j + 2])
+                ranks.append(block[unsafe_offset=0])
+                shapes.append(Int(table[unsafe_offset=1 + 4 * j + 3]) + 8)
         var arrays = SessionArrays(Int(pointers.unsafe_ptr()), len(pointers), Int(ranks.unsafe_ptr()),
                                    Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()))
         var saved = List[Int]()
-        var saved_count = Int(q[5])
-        if a[2] != 0:
-            var values = _F64P(unsafe_from_address=a[2])
+        var saved_count = Int(q[unsafe_offset=5])
+        if a[unsafe_offset=2] != 0:
+            var values = _F64P(unsafe_from_address=a[unsafe_offset=2])
             for j in range(saved_count):  # small-loop(saved: the forward outputs kept for the backward)
-                var v = values[j]
+                var v = values[unsafe_offset=j]
                 if v != v or v != Float64(Int(v)):
                     raise Error("TypeError: saved must be an integer")
                 if Int(v) < 0:
                     raise Error("ValueError: saved must be >= 0")
                 saved.append(Int(v))
-        var eps = f[0]
+        var eps = f[unsafe_offset=0]
         if not (eps > 0.0):
             raise Error("ValueError: gradcheck: eps must be positive")
         var checked: GradcheckResult
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            checked = session_gradcheck[HostExec, OPS_HOST](Int(q[0]), Int(q[1]), arrays, saved, a[2] != 0,
-                Int(q[2]), Int(q[3]), eps, f[1], f[2], UInt64(Int(q[4])))
+            checked = session_gradcheck[HostExec, OPS_HOST](Int(q[unsafe_offset=0]), Int(q[unsafe_offset=1]), arrays, saved, a[unsafe_offset=2] != 0,
+                Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), eps, f[unsafe_offset=1], f[unsafe_offset=2], UInt64(Int(q[unsafe_offset=4])))
         else:
-            checked = session_gradcheck[DeviceExec, OPS_DEVICE](Int(q[0]), Int(q[1]), arrays, saved, a[2] != 0,
-                Int(q[2]), Int(q[3]), eps, f[1], f[2], UInt64(Int(q[4])))
+            checked = session_gradcheck[DeviceExec, OPS_DEVICE](Int(q[unsafe_offset=0]), Int(q[unsafe_offset=1]), arrays, saved, a[unsafe_offset=2] != 0,
+                Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), eps, f[unsafe_offset=1], f[unsafe_offset=2], UInt64(Int(q[unsafe_offset=4])))
         _ = len(pointers)
         _ = len(ranks)
         _ = len(shapes)
         _ = len(dtypes)
-        if a[3] != 0:
-            _I64P(unsafe_from_address=a[3])[0] = 1 if checked.passed else 0
+        if a[unsafe_offset=3] != 0:
+            _I64P(unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0] = 1 if checked.passed else 0
         var report = _gradcheck_report(checked)
         var count = report.byte_length()
-        if a[1] != 0:
-            if count > Int(q[6]):
+        if a[unsafe_offset=1] != 0:
+            if count > Int(q[unsafe_offset=6]):
                 raise Error("RuntimeError: gradcheck: the report (" + String(count) + " bytes) exceeds its buffer of "
-                    + String(Int(q[6])) + " bytes")
-            var dst = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1])
+                    + String(Int(q[unsafe_offset=6])) + " bytes")
+            var dst = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1])
             var bytes = report.as_bytes()
             for j in range(count):  # parallel-exempt: one copy of a short report (PACK)
-                dst[j] = bytes[j]
+                dst[unsafe_offset=j] = bytes[j]
         if result:
             _IP(unsafe_from_address=result)[] = count
-        if not checked.passed and q[7] != 0:
+        if not checked.passed and q[unsafe_offset=7] != 0:
             # (w10-python: the report rides on the refusal as its "report" field, core/refusal_fields.mojo, so every
             # adapter's GradcheckError carries its mismatches, as the old one did; test_gradcheck_error_names_the_input
             # read an empty list. Refusal path only)
@@ -4088,7 +4089,7 @@ def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             raise Error("RuntimeError: unknown seal operation " + String(operation))
         var a = _IP(unsafe_from_address=aa)
         var q = _I64P(unsafe_from_address=pp)
-        var path = member_words_take_text(a[0], 0, Int(q[0]))
+        var path = member_words_take_text(a[unsafe_offset=0], 0, Int(q[unsafe_offset=0]))
         if path.byte_length() == 0:
             raise Error("ValueError: path must be a non-empty path")
         var written = batch_source_seal(path)

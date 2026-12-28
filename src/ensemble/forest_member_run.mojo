@@ -703,40 +703,40 @@ def fm_store_address[name: StaticString]() raises -> Int:
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
-    var slots = Int(words[_SLOTS_WORD])
+    var slots = Int(words[unsafe_offset=_SLOTS_WORD])
     if count != _HEAD + 3 * slots or slots < 3:
         raise Error("member ABI: a forest member takes " + String(_HEAD) + " words and three per parameter slot")
-    if words[0] != 0.0 and words[0] != 1.0 and words[0] != Float64(FM_KIND_EMBEDDING):
+    if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0 and words[unsafe_offset=0] != Float64(FM_KIND_EMBEDDING):
         raise Error("member ABI: unknown forest member kind")
-    if words[0] == Float64(FM_KIND_EMBEDDING) and words[1] != 1.0:
+    if words[unsafe_offset=0] == Float64(FM_KIND_EMBEDDING) and words[unsafe_offset=1] != 1.0:
         raise Error("member ABI: a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
-    if words[FM_WORD_IMPORTANCES] != 0.0 and words[1] != 0.0:
+    if words[unsafe_offset=FM_WORD_IMPORTANCES] != 0.0 and words[unsafe_offset=1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
-    if words[FM_WORD_OOB] != 0.0 and words[FM_WORD_OOB] != 1.0:
+    if words[unsafe_offset=FM_WORD_OOB] != 0.0 and words[unsafe_offset=FM_WORD_OOB] != 1.0:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
     # the state is built here, outside the store's lock (a default state: not fitted, no snapshot, not listed in the
     # resident bound, no borrowed blocks, no host route, no out-of-bag words), then minted (core/member_store.mojo)
     var state = ForestMemberSlot()
-    state.classifier = words[0] == 0.0
-    state.rte = words[0] == Float64(FM_KIND_EMBEDDING)
-    state.et = words[1] != 0.0
-    state.criterion = Int(words[2])
-    state.form = Int(words[3])
-    state.count = Int(words[4])
-    state.fraction = words[5]
-    state.bins_image = words[6] != 0.0
-    state.rows_fraction = words[7]
-    state.fast = words[8] != 0.0
-    state.groves = words[9] != 0.0
-    state.importances = words[FM_WORD_IMPORTANCES] != 0.0
-    state.oob = words[FM_WORD_OOB] != 0.0
+    state.classifier = words[unsafe_offset=0] == 0.0
+    state.rte = words[unsafe_offset=0] == Float64(FM_KIND_EMBEDDING)
+    state.et = words[unsafe_offset=1] != 0.0
+    state.criterion = Int(words[unsafe_offset=2])
+    state.form = Int(words[unsafe_offset=3])
+    state.count = Int(words[unsafe_offset=4])
+    state.fraction = words[unsafe_offset=5]
+    state.bins_image = words[unsafe_offset=6] != 0.0
+    state.rows_fraction = words[unsafe_offset=7]
+    state.fast = words[unsafe_offset=8] != 0.0
+    state.groves = words[unsafe_offset=9] != 0.0
+    state.importances = words[unsafe_offset=FM_WORD_IMPORTANCES] != 0.0
+    state.oob = words[unsafe_offset=FM_WORD_OOB] != 0.0
     state.ints = List[Int](length=slots, fill=0)
     state.floats = List[Float64](length=slots, fill=0.0)
     state.bad = List[UInt8](length=slots, fill=0)
     for k in range(slots):  # small-loop(slots): about twenty parameter slots, once per state
-        state.ints[k] = Int(bitcast[DType.int64](words[_HEAD + 3 * k]))
-        state.floats[k] = words[_HEAD + 3 * k + 1]
-        state.bad[k] = UInt8(1) if words[_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
+        state.ints[k] = Int(bitcast[DType.int64](words[unsafe_offset=_HEAD + 3 * k]))
+        state.floats[k] = words[unsafe_offset=_HEAD + 3 * k + 1]
+        state.bad[k] = UInt8(1) if words[unsafe_offset=_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
     state.engine_word = [1.0 if state.groves else 0.0]
     return _ForestStore[name].mint(state^)
 
@@ -782,7 +782,7 @@ def _release_snapshot(slot: _SlotPtr):
     if slot[].lru_kept:
         slot[].lru_kept = False
         try:
-            handle = trees_lru_drop(Int(UnsafePointer(to=slot[].snapshot)))
+            handle = trees_lru_drop(Int(Pointer(to=slot[].snapshot)))
         except:
             handle = 0
     var bytes = slot[].snapshot_bytes
@@ -813,8 +813,8 @@ def _let_go(slot: _SlotPtr):
     """The end of one predict's pin on the slot's snapshot (`_hold`): an atomic decrement; a transient snapshot's
     last unpin releases it."""
     try:
-        var victims = trees_lru_unpin(Int(UnsafePointer(to=slot[].snapshot)), Int(UnsafePointer(to=slot[].lru_pins)),
-                                      Int(UnsafePointer(to=slot[].lru_transient)))
+        var victims = trees_lru_unpin(Int(Pointer(to=slot[].snapshot)), Int(Pointer(to=slot[].lru_pins)),
+                                      Int(Pointer(to=slot[].lru_transient)))
         _release_victims(victims)
     except:
         pass
@@ -836,7 +836,7 @@ def _cast_codes(src: Int, dst: Int, rows: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            target[i] = Float32(source[i])
+            target[unsafe_offset=i] = Float32(source[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -852,7 +852,7 @@ def _widen_proba(src: Int, dst: Int, words: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm words}:
         for i in range(unit * chunk, min((unit + 1) * chunk, words)):  # native data loop (one host task's words)
-            target[i] = Float64(source[i])
+            target[unsafe_offset=i] = Float64(source[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -869,7 +869,7 @@ def _column_major(src: Int, dst: Int, rows: Int, cols: Int):
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm cols}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             for c in range(cols):  # native data loop (one row's columns)
-                target[c * rows + i] = source[i * cols + c]
+                target[unsafe_offset=c * rows + i] = source[unsafe_offset=i * cols + c]
 
     host_parallelize(task, tasks)
 
@@ -881,7 +881,7 @@ def _largest(src: Int, rows: Int) -> Float64:
     var tasks = host_predict_task_count_work(rows, rows)
     var chunk = host_predict_chunk(rows, tasks)
     var source = _F32P(unsafe_from_address=src)
-    var tops = List[Float32](length=max(tasks, 1), fill=source[0])
+    var tops = List[Float32](length=max(tasks, 1), fill=source[unsafe_offset=0])
     var top_words = _F32P(unsafe_from_address=Int(tops.unsafe_ptr()))
 
     def task(unit: Int) {imm source, imm top_words, imm chunk, imm rows}:
@@ -889,11 +889,11 @@ def _largest(src: Int, rows: Int) -> Float64:
         var last = min(first + chunk, rows)
         if first >= last:
             return
-        var top = source[first]
+        var top = source[unsafe_offset=first]
         for i in range(first + 1, last):  # native data loop (one host task's rows)
-            if source[i] > top:
-                top = source[i]
-        top_words[unit] = top
+            if source[unsafe_offset=i] > top:
+                top = source[unsafe_offset=i]
+        top_words[unsafe_offset=unit] = top
 
     host_parallelize(task, tasks)
     var best = tops[0]
@@ -917,12 +917,12 @@ def _argmax_rows[wide: Bool = False](src: Int, dst: Int, rows: Int, width: Int):
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var best = 0
             for c in range(1, width):  # native data loop (one row's classes)
-                if votes[i * width + c] > votes[i * width + best]:
+                if votes[unsafe_offset=i * width + c] > votes[unsafe_offset=i * width + best]:
                     best = c
             comptime if wide:
-                wide_codes[i] = Int64(best)
+                wide_codes[unsafe_offset=i] = Int64(best)
             else:
-                codes[i] = Int32(best)
+                codes[unsafe_offset=i] = Int32(best)
 
     host_parallelize(task, tasks)
 
@@ -937,7 +937,7 @@ def _widen_codes(src: Int, dst: Int, rows: Int):
 
     def task(unit: Int) {imm narrow, imm wide, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            wide[i] = Int64(narrow[i])
+            wide[unsafe_offset=i] = Int64(narrow[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -955,9 +955,9 @@ def _count_equal(left: Int, right: Int, rows: Int) -> Int:
     def task(unit: Int) {imm a, imm b, imm sums, imm chunk, imm rows}:
         var hits = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            if a[i] == b[i]:
+            if a[unsafe_offset=i] == b[unsafe_offset=i]:
                 hits += 1
-        sums[unit] = hits
+        sums[unsafe_offset=unit] = hits
 
     host_parallelize(task, tasks)
     var total = 0
@@ -1005,9 +1005,9 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         var victims = List[TreesLruVictim]()
         try:
             victims = trees_lru_register(trees_lru_image(TREES_LRU_ET if slot[].et else TREES_LRU_RF, key),
-                key, slot[].release_op, slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
-                Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
-                Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+                key, slot[].release_op, slot[].snapshot, slot[].snapshot_bytes, Int(Pointer(to=slot[].snapshot)),
+                Int(Pointer(to=slot[].snapshot_bytes)), Int(Pointer(to=slot[].prepared)),
+                Int(Pointer(to=slot[].lru_pins)), Int(Pointer(to=slot[].lru_transient)), True)
         except error:
             slot[].lru_kept = False  # unlisted: the slot's own snapshot (`_release_snapshot` releases it)
             raise error^
@@ -1033,16 +1033,16 @@ def _hold(slot: _SlotPtr) raises -> Bool:
     (the sequential walk, the saved-model host route: no lock, as their old routes took none). A kept route costs
     one registry lock per call (`trees_lru_use`, the old table's find-and-pin); a snapshot evicted since is built
     again here (the old table's re-upload at the next predict)."""
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepared)))
     while True:  # driver-loop: a build retried only after an eviction raced this call (rare)
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
             if not slot[].lru_kept:
                 return False
-            if trees_lru_use(Int(UnsafePointer(to=slot[].snapshot))):
+            if trees_lru_use(Int(Pointer(to=slot[].snapshot))):
                 return True
             # Evicted since the flag was read: the registry set it to 0 under its lock; build again.
             continue
-        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
+        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepare_lock)))
         var built = False
         var kept = False
         shared_slot_lock(lock)
@@ -1067,10 +1067,10 @@ def _ensure_prepared(slot: _SlotPtr) raises:
     freed stacking fits) uploads nothing. After the first call: one acquire
     load. Concurrent first predicts on one state build it once (the slot's
     own lock word)."""
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepared)))
     if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
         return
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepare_lock)))
     var built = False
     shared_slot_lock(lock)
     try:
@@ -1181,10 +1181,10 @@ def _index_bad(index: Int, n: Int, base_rows: Int) -> Int:
     def task(unit: Int) {imm ids, imm sums, imm chunk, imm n, imm base_rows}:
         var bad = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var r = Int(ids[i])
+            var r = Int(ids[unsafe_offset=i])
             if r < 0 or r >= base_rows:
                 bad += 1
-        sums[unit] = bad
+        sums[unsafe_offset=unit] = bad
     host_parallelize(task, tasks)
     var total = 0
     for t in range(len(counts)):  # small-loop(tasks): one count per host task
@@ -1204,9 +1204,9 @@ def _take_rows_f32(src: Int, index: Int, n: Int, width: Int, dst: Int):
 
     def task(unit: Int) {imm source, imm target, imm ids, imm chunk, imm n, imm width}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var r = Int(ids[i])
+            var r = Int(ids[unsafe_offset=i])
             for c in range(width):  # native data loop (one row's columns)
-                target[i * width + c] = source[r * width + c]
+                target[unsafe_offset=i * width + c] = source[unsafe_offset=r * width + c]
     host_parallelize(task, tasks)
 
 
@@ -1220,7 +1220,7 @@ def _take_rows_i32(src: Int, index: Int, n: Int, dst: Int):
 
     def task(unit: Int) {imm source, imm target, imm ids, imm chunk, imm n}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            target[i] = source[Int(ids[i])]
+            target[unsafe_offset=i] = source[unsafe_offset=Int(ids[unsafe_offset=i])]
     host_parallelize(task, tasks)
 
 
@@ -1235,9 +1235,9 @@ def _take_rows_i32_wide(src: Int, index: Int, n: Int, width: Int, dst: Int):
 
     def task(unit: Int) {imm source, imm target, imm ids, imm chunk, imm n, imm width}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var r = Int(ids[i])
+            var r = Int(ids[unsafe_offset=i])
             for c in range(width):  # native data loop (one row's outputs)
-                target[i * width + c] = source[r * width + c]
+                target[unsafe_offset=i * width + c] = source[unsafe_offset=r * width + c]
     host_parallelize(task, tasks)
 
 
@@ -1377,7 +1377,7 @@ def _largest_rows(src: Int, index: Int, rows: Int) -> Float64:
     var chunk = host_predict_chunk(rows, tasks)
     var source = _F32P(unsafe_from_address=src)
     var ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)
-    var tops = List[Float32](length=max(tasks, 1), fill=source[Int(ids[0])])
+    var tops = List[Float32](length=max(tasks, 1), fill=source[unsafe_offset=Int(ids[unsafe_offset=0])])
     var top_words = _F32P(unsafe_from_address=Int(tops.unsafe_ptr()))
 
     def task(unit: Int) {imm source, imm ids, imm top_words, imm chunk, imm rows}:
@@ -1385,12 +1385,12 @@ def _largest_rows(src: Int, index: Int, rows: Int) -> Float64:
         var last = min(first + chunk, rows)
         if first >= last:
             return
-        var top = source[Int(ids[first])]
+        var top = source[unsafe_offset=Int(ids[unsafe_offset=first])]
         for i in range(first + 1, last):  # native data loop (one host task's fold rows)
-            var v = source[Int(ids[i])]
+            var v = source[unsafe_offset=Int(ids[unsafe_offset=i])]
             if v > top:
                 top = v
-        top_words[unit] = top
+        top_words[unsafe_offset=unit] = top
 
     host_parallelize(task, tasks)
     var best = tops[0]
@@ -1807,18 +1807,18 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var has_cw_word = call[].param_count > FM_OPTION_CLASS_WEIGHT
     if has_options and has_cw_word:
         var options = _F64P(unsafe_from_address=call[].params)
-        var cw = options[FM_OPTION_CLASS_WEIGHT]
+        var cw = options[unsafe_offset=FM_OPTION_CLASS_WEIGHT]
         if cw == Float64(FOREST_CW_BALANCED):
             cw_balanced = True
         elif cw == Float64(FOREST_CW_DICT):
             if call[].param_count < FM_OPTION_CW_TABLE + 2:
                 raise Error("member ABI: a forest member's class_weight table option words are [k, all-one, k weights]")
-            var table = Int(options[FM_OPTION_CW_TABLE])
+            var table = Int(options[unsafe_offset=FM_OPTION_CW_TABLE])
             if table < 0 or call[].param_count < FM_OPTION_CW_TABLE + 2 + table:
                 raise Error("member ABI: a forest member's class_weight table option words are [k, all-one, k weights]")
             for c in range(table):  # small-loop(the k dict weights, once per fit)
-                cw_inputs.values.append(options[FM_OPTION_CW_TABLE + 2 + c])
-            cw_inputs.all_one = options[FM_OPTION_CW_TABLE + 1] != 0.0
+                cw_inputs.values.append(options[unsafe_offset=FM_OPTION_CW_TABLE + 2 + c])
+            cw_inputs.all_one = options[unsafe_offset=FM_OPTION_CW_TABLE + 1] != 0.0
             cw_dict = True
         elif cw == Float64(FOREST_CW_DICT_LIST):
             # lane trees-multi2: one dict per output of a 2-D y (scikit-learn's multi-output class_weight): the K
@@ -1829,12 +1829,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                     + "dicts (a list of dicts is the class_weight of a fit on a 2-D y, one dict per output)")
             if call[].param_count < FM_OPTION_CW_TABLE + 2:
                 raise Error("member ABI: a forest member's class_weight list option words are [K, all-one, K weights]")
-            var table = Int(options[FM_OPTION_CW_TABLE])
+            var table = Int(options[unsafe_offset=FM_OPTION_CW_TABLE])
             if table < 0 or call[].param_count < FM_OPTION_CW_TABLE + 2 + table:
                 raise Error("member ABI: a forest member's class_weight list option words are [K, all-one, K weights]")
             for c in range(table):  # small-loop(the K dict weights, once per fit)
-                cw_inputs.values.append(options[FM_OPTION_CW_TABLE + 2 + c])
-            cw_inputs.all_one = options[FM_OPTION_CW_TABLE + 1] != 0.0
+                cw_inputs.values.append(options[unsafe_offset=FM_OPTION_CW_TABLE + 2 + c])
+            cw_inputs.all_one = options[unsafe_offset=FM_OPTION_CW_TABLE + 1] != 0.0
             cw_dict = True
         elif cw != Float64(FOREST_CW_NONE):
             raise Error("member ABI: the forest member's class-weight option word is 0, 1, 2 or 5")
@@ -1844,7 +1844,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # every caller that packs no option words: no pruning, nothing below runs). One read and one compare per fit.
     var ccp_alpha = 0.0
     if has_options and call[].param_count > FM_OPTION_CCP_ALPHA:
-        ccp_alpha = _F64P(unsafe_from_address=call[].params)[FM_OPTION_CCP_ALPHA]
+        ccp_alpha = _F64P(unsafe_from_address=call[].params)[unsafe_offset=FM_OPTION_CCP_ALPHA]
         if not (ccp_alpha >= 0.0):  # a negative or NaN word (the schema's range check refuses both first)
             raise Error("ValueError: The 'ccp_alpha' parameter of " + _public_name(slot, estimator)
                 + " must be a float in the range [0.0, inf). Got " + String(ccp_alpha) + " instead.")
@@ -2423,7 +2423,7 @@ def _numpy_unique_ints(words: _F64P, start: Int, n: Int) -> String:
     space between: [2], [-1  2], [ 0  1  5]). Only on that refusal, once."""
     var seen = List[Int](capacity=n)
     for i in range(n):  # small-loop(the given constraints, on a refusal only)
-        var v = Int(words[start + i])
+        var v = Int(words[unsafe_offset=start + i])
         var j = 0
         for _ in range(len(seen)):  # small-loop(the distinct values so far: the sorted insertion point)
             if seen[j] >= v:
@@ -2463,10 +2463,10 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
     var options = _F64P(unsafe_from_address=call[].params)
     if cw_dict:
         # a dict class_weight's table reaching word 8 holds these words (no constraint was given: see the constant)
-        var table = Int(options[FM_OPTION_CW_TABLE])
+        var table = Int(options[unsafe_offset=FM_OPTION_CW_TABLE])
         if FM_OPTION_CW_TABLE + 2 + table > at:
             return out^
-    var given = Int(options[at])
+    var given = Int(options[unsafe_offset=at])
     if given == 0:
         return out^
     var n = given - 1  # (audit w652a) the reader packs the count plus one (`_array_pack`)
@@ -2479,7 +2479,7 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
             + " features.")
     out = List[Int32](capacity=n)
     for i in range(n):  # small-loop(the features' constraints, once per fit)
-        var v = options[at + 1 + i]
+        var v = options[unsafe_offset=at + 1 + i]
         if not (v == -1.0 or v == 0.0 or v == 1.0):
             raise Error("ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got "
                 + _numpy_unique_ints(options, at + 1, n))
@@ -2515,7 +2515,7 @@ comptime MONO_MARK = 1.0
 def _tree_constrained(left: _I32P, moments: _F64P, classifier: Bool) -> Bool:
     """Whether the tree at `left` / `moments` was grown under monotonic_cst (the section note). A regressor whose root
     is a leaf has no bound to obey: False. An unconstrained split's or classifier's word 3 is 0."""
-    return moments[3] == MONO_MARK and (classifier or Int(left[0]) != -1)
+    return moments[unsafe_offset=3] == MONO_MARK and (classifier or Int(left[unsafe_offset=0]) != -1)
 
 
 @always_inline
@@ -2531,44 +2531,44 @@ def _mono_finish_tree(left: _I32P, colid: _I32P, moments: _F64P, leaves: _F32P, 
     feature; the four scratch arrays one word a node. One tree's words only: the trees run in parallel."""
     var held = classifier
     for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: weights and sums folded up)
-        var l = Int(left[i])
+        var l = Int(left[unsafe_offset=i])
         if l == -1:
-            w[i] = moments[i * FOREST_NODE_MOMENTS + 1]
+            w[unsafe_offset=i] = moments[unsafe_offset=i * FOREST_NODE_MOMENTS + 1]
             if classifier:
-                sums[i] = identical_mul64(Float64(leaves[i * k + 1]), w[i])
+                sums[unsafe_offset=i] = identical_mul64(Float64(leaves[unsafe_offset=i * k + 1]), w[unsafe_offset=i])
             else:
-                sums[i] = moments[i * FOREST_NODE_MOMENTS + 2]
-                held = held or sums[i] != 0.0 or moments[i * FOREST_NODE_MOMENTS + 3] != 0.0
+                sums[unsafe_offset=i] = moments[unsafe_offset=i * FOREST_NODE_MOMENTS + 2]
+                held = held or sums[unsafe_offset=i] != 0.0 or moments[unsafe_offset=i * FOREST_NODE_MOMENTS + 3] != 0.0
         else:
-            w[i] = w[l] + w[l + 1]
-            sums[i] = sums[l] + sums[l + 1]
+            w[unsafe_offset=i] = w[unsafe_offset=l] + w[unsafe_offset=l + 1]
+            sums[unsafe_offset=i] = sums[unsafe_offset=l] + sums[unsafe_offset=l + 1]
     if not held:
         # a regressor whose label sums and second moments are all 0: every target 0 (every value is 0, inside every
         # bound), or a route that exports none (`_ccp_prune_tree`'s -2 says so); the image's clipped leaves stand
         return
-    lower[0] = mono_lowest()
-    upper[0] = mono_highest()
+    lower[unsafe_offset=0] = mono_lowest()
+    upper[unsafe_offset=0] = mono_highest()
     for i in range(nodes):  # small-loop(the tree's nodes, parents first: the bounds pushed down, the values clipped)
-        var l = Int(left[i])
+        var l = Int(left[unsafe_offset=i])
         var at = i * FOREST_NODE_MOMENTS
         if l == -1:
-            var value = mono_clip(leaves[i * k], lower[i], upper[i])
-            leaves[i * k] = value
+            var value = mono_clip(leaves[unsafe_offset=i * k], lower[unsafe_offset=i], upper[unsafe_offset=i])
+            leaves[unsafe_offset=i * k] = value
             if classifier:
-                leaves[i * k + 1] = ftz(Float32(1.0) - value)
-                moments[at + 2] = sums[i]
-                moments[at + 3] = MONO_MARK
+                leaves[unsafe_offset=i * k + 1] = ftz(Float32(1.0) - value)
+                moments[unsafe_offset=at + 2] = sums[unsafe_offset=i]
+                moments[unsafe_offset=at + 3] = MONO_MARK
             continue
-        var raw = sums[i] / w[i] if w[i] > 0.0 else 0.0
-        moments[at + 2] = _mono_node_value(raw, mono_clip(Float32(raw), lower[i], upper[i]))
-        moments[at + 3] = MONO_MARK
-        var left_value = Float32(sums[l] / w[l] if w[l] > 0.0 else 0.0)
-        var right_value = Float32(sums[l + 1] / w[l + 1] if w[l + 1] > 0.0 else 0.0)
-        var b = mono_child_bounds(cst[Int(colid[i])], lower[i], upper[i], mono_middle(left_value, right_value))
-        lower[l] = b[0]
-        upper[l] = b[1]
-        lower[l + 1] = b[2]
-        upper[l + 1] = b[3]
+        var raw = sums[unsafe_offset=i] / w[unsafe_offset=i] if w[unsafe_offset=i] > 0.0 else 0.0
+        moments[unsafe_offset=at + 2] = _mono_node_value(raw, mono_clip(Float32(raw), lower[unsafe_offset=i], upper[unsafe_offset=i]))
+        moments[unsafe_offset=at + 3] = MONO_MARK
+        var left_value = Float32(sums[unsafe_offset=l] / w[unsafe_offset=l] if w[unsafe_offset=l] > 0.0 else 0.0)
+        var right_value = Float32(sums[unsafe_offset=l + 1] / w[unsafe_offset=l + 1] if w[unsafe_offset=l + 1] > 0.0 else 0.0)
+        var b = mono_child_bounds(cst[unsafe_offset=Int(colid[unsafe_offset=i])], lower[unsafe_offset=i], upper[unsafe_offset=i], mono_middle(left_value, right_value))
+        lower[unsafe_offset=l] = b[0]
+        upper[unsafe_offset=l] = b[1]
+        lower[unsafe_offset=l + 1] = b[2]
+        upper[unsafe_offset=l + 1] = b[3]
 
 
 def _mono_finish(slot: _SlotPtr, cst: List[Int32], estimator: String) raises:
@@ -2600,9 +2600,9 @@ def _mono_finish(slot: _SlotPtr, cst: List[Int32], estimator: String) raises:
 
     def finish_task(t: Int) {imm off_p, imm left_p, imm col_p, imm mom_p, imm leaf_p, imm cst_p, imm w_p, imm s_p,
                              imm lo_p, imm hi_p, imm k, imm classifier}:
-        var base = Int(off_p[t])
-        _mono_finish_tree(left_p + base, col_p + base, mom_p + base * FOREST_NODE_MOMENTS, leaf_p + base * k,
-            Int(off_p[t + 1]) - base, k, classifier, cst_p, w_p + base, s_p + base, lo_p + base, hi_p + base)
+        var base = Int(off_p[unsafe_offset=t])
+        _mono_finish_tree(left_p.unsafe_offset(base), col_p.unsafe_offset(base), mom_p.unsafe_offset(base * FOREST_NODE_MOMENTS), leaf_p.unsafe_offset(base * k),
+            Int(off_p[unsafe_offset=t + 1]) - base, k, classifier, cst_p, w_p.unsafe_offset(base), s_p.unsafe_offset(base), lo_p.unsafe_offset(base), hi_p.unsafe_offset(base))
 
     host_parallelize(finish_task, trees, total)
     _ = len(w)  # read through their addresses by the split above
@@ -2632,33 +2632,33 @@ def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k
     a leaf's moments), asked once a tree. Once per model read or per pruned tree; nothing per row."""
     if classifier and k == 2 and _tree_constrained(left, moments, True):
         for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
-            var l = Int(left[i])
+            var l = Int(left[unsafe_offset=i])
             if l == -1:
-                w[i] = moments[i * FOREST_NODE_MOMENTS + 1]
-                cw[i * 2] = moments[i * FOREST_NODE_MOMENTS + 2]
-                cw[i * 2 + 1] = w[i] - cw[i * 2]
+                w[unsafe_offset=i] = moments[unsafe_offset=i * FOREST_NODE_MOMENTS + 1]
+                cw[unsafe_offset=i * 2] = moments[unsafe_offset=i * FOREST_NODE_MOMENTS + 2]
+                cw[unsafe_offset=i * 2 + 1] = w[unsafe_offset=i] - cw[unsafe_offset=i * 2]
             else:
-                w[i] = w[l] + w[l + 1]
-                cw[i * 2] = cw[l * 2] + cw[(l + 1) * 2]
-                cw[i * 2 + 1] = cw[l * 2 + 1] + cw[(l + 1) * 2 + 1]
+                w[unsafe_offset=i] = w[unsafe_offset=l] + w[unsafe_offset=l + 1]
+                cw[unsafe_offset=i * 2] = cw[unsafe_offset=l * 2] + cw[unsafe_offset=(l + 1) * 2]
+                cw[unsafe_offset=i * 2 + 1] = cw[unsafe_offset=l * 2 + 1] + cw[unsafe_offset=(l + 1) * 2 + 1]
         return
     for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
-        var l = Int(left[i])
+        var l = Int(left[unsafe_offset=i])
         if l == -1:
             var at = i * FOREST_NODE_MOMENTS
-            w[i] = moments[at + 1]
-            sy[i] = moments[at + 2]
-            syy[i] = moments[at + 3]
+            w[unsafe_offset=i] = moments[unsafe_offset=at + 1]
+            sy[unsafe_offset=i] = moments[unsafe_offset=at + 2]
+            syy[unsafe_offset=i] = moments[unsafe_offset=at + 3]
             if classifier:
                 for c in range(k):  # small-loop(the classes)
-                    cw[i * k + c] = identical_mul64(Float64(leaves[i * k + c]), w[i])
+                    cw[unsafe_offset=i * k + c] = identical_mul64(Float64(leaves[unsafe_offset=i * k + c]), w[unsafe_offset=i])
             continue
-        w[i] = w[l] + w[l + 1]
-        sy[i] = sy[l] + sy[l + 1]
-        syy[i] = syy[l] + syy[l + 1]
+        w[unsafe_offset=i] = w[unsafe_offset=l] + w[unsafe_offset=l + 1]
+        sy[unsafe_offset=i] = sy[unsafe_offset=l] + sy[unsafe_offset=l + 1]
+        syy[unsafe_offset=i] = syy[unsafe_offset=l] + syy[unsafe_offset=l + 1]
         if classifier:
             for c in range(k):  # small-loop(the classes)
-                cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
+                cw[unsafe_offset=i * k + c] = cw[unsafe_offset=l * k + c] + cw[unsafe_offset=(l + 1) * k + c]
 
 
 @always_inline
@@ -2669,7 +2669,7 @@ def _class_impurity(cw: _F64P, at: Int, k: Int, weight: Float64, crit: Int) -> F
     (`_node_impurity_outputs`). Inlined: no call where `_node_impurity` had none. Every product pinned."""
     var acc = 0.0
     for c in range(k):  # small-loop(the classes)
-        var p = cw[at + c] / weight if weight > 0.0 else 0.0
+        var p = cw[unsafe_offset=at + c] / weight if weight > 0.0 else 0.0
         if crit == 0:
             acc += identical_mul64(p, p)
         elif p > 0.0:
@@ -2686,7 +2686,7 @@ def _node_impurity_outputs(i: Int, n_outputs: Int, stride: Int, crit: Int, w: _F
     var total = 0.0
     var k = n_outputs * stride
     for o in range(n_outputs):  # small-loop(the outputs)
-        total += _class_impurity(cw, i * k + o * stride, stride, w[i], crit)
+        total += _class_impurity(cw, i * k + o * stride, stride, w[unsafe_offset=i], crit)
     return total / Float64(n_outputs)
 
 
@@ -2714,13 +2714,13 @@ def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F
     `syy` the sums of w y ln y (`_poisson_moments`). The squared error and that are the regressor criteria it serves: the
     caller asks it for nothing else. Every product pinned."""
     if classifier:
-        return _class_impurity(cw, i * k, k, w[i], crit)
+        return _class_impurity(cw, i * k, k, w[unsafe_offset=i], crit)
     if crit == FM_CRIT_POISSON:
-        return _poisson_impurity(w[i], sy[i], syy[i])
+        return _poisson_impurity(w[unsafe_offset=i], sy[unsafe_offset=i], syy[unsafe_offset=i])
     var imp = 0.0
-    if w[i] > 0.0:
-        var mean = sy[i] / w[i]
-        imp = syy[i] / w[i] - identical_mul64(mean, mean)
+    if w[unsafe_offset=i] > 0.0:
+        var mean = sy[unsafe_offset=i] / w[unsafe_offset=i]
+        imp = syy[unsafe_offset=i] / w[unsafe_offset=i] - identical_mul64(mean, mean)
         if imp < 0.0:
             imp = 0.0
     return imp
@@ -2741,21 +2741,21 @@ def _fold_target_moments(left: _I32P, moments: _F64P, nodes: Int, targets: Int, 
     build of such a tree; no other tree calls it."""
     var width = forest_moment_words(targets)
     for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
-        var l = Int(left[i])
-        w[i] = moments[i * width + 1] if l == -1 else w[l] + w[l + 1]
+        var l = Int(left[unsafe_offset=i])
+        w[unsafe_offset=i] = moments[unsafe_offset=i * width + 1] if l == -1 else w[unsafe_offset=l] + w[unsafe_offset=l + 1]
 
     def target_task(o: Int) {imm left, imm moments, imm nodes, imm width, imm sy, imm syy}:
-        var q = sy + o * nodes
-        var z = syy + o * nodes
+        var q = sy.unsafe_offset(o * nodes)
+        var z = syy.unsafe_offset(o * nodes)
         for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: one target's fold up)
-            var l = Int(left[i])
+            var l = Int(left[unsafe_offset=i])
             if l == -1:
                 var at = i * width + 2 + 2 * o
-                q[i] = moments[at]
-                z[i] = moments[at + 1]
+                q[unsafe_offset=i] = moments[unsafe_offset=at]
+                z[unsafe_offset=i] = moments[unsafe_offset=at + 1]
             else:
-                q[i] = q[l] + q[l + 1]
-                z[i] = z[l] + z[l + 1]
+                q[unsafe_offset=i] = q[unsafe_offset=l] + q[unsafe_offset=l + 1]
+                z[unsafe_offset=i] = z[unsafe_offset=l] + z[unsafe_offset=l + 1]
 
     host_parallelize(target_task, targets, targets * nodes)
 
@@ -2768,7 +2768,7 @@ def _node_impurity_targets(i: Int, nodes: Int, targets: Int, crit: Int, w: _F64P
     target order. A NaN second moment passes through. Once per node per tree_ build; nothing per row."""
     var total = 0.0
     for o in range(targets):  # small-loop(the targets)
-        total += _node_impurity(i, 1, False, crit, w, sy + o * nodes, syy + o * nodes, cw)
+        total += _node_impurity(i, 1, False, crit, w, sy.unsafe_offset(o * nodes), syy.unsafe_offset(o * nodes), cw)
     return total / Float64(targets)
 
 
@@ -2801,9 +2801,9 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
     if by_target:
         _fold_target_moments(left, moments, nodes, k, w, sy, syy)
         for i in range(nodes):  # small-loop(the tree's leaves: every target's label sum held, as below)
-            for o in range(k if Int(left[i]) == -1 and w[i] > 0.0 else 0):  # small-loop(the targets)
-                if (sy[o * nodes + i] == 0.0 and syy[o * nodes + i] == 0.0
-                        and leaves[i * k + o] != Float32(0.0)):
+            for o in range(k if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 else 0):  # small-loop(the targets)
+                if (sy[unsafe_offset=o * nodes + i] == 0.0 and syy[unsafe_offset=o * nodes + i] == 0.0
+                        and leaves[unsafe_offset=i * k + o] != Float32(0.0)):
                     return -2
     else:
         _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
@@ -2813,16 +2813,16 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
         # (lane w707a: not asked of a constrained tree, whose label sums `_mono_finish_tree` found held: a leaf of zero
         # targets clipped to a bound above 0 has none)
         for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
-            if Int(left[i]) == -1 and w[i] > 0.0 and sy[i] == 0.0 and syy[i] == 0.0 and leaves[i] != Float32(0.0):
+            if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 and sy[unsafe_offset=i] == 0.0 and syy[unsafe_offset=i] == 0.0 and leaves[unsafe_offset=i] != Float32(0.0):
                 return -2
-    var total = w[0]
-    parent[0] = -1
+    var total = w[unsafe_offset=0]
+    parent[unsafe_offset=0] = -1
     for i in range(nodes):  # small-loop(the tree's nodes: parents, node costs)
-        keep[i] = 1
-        var l = Int(left[i])
+        keep[unsafe_offset=i] = 1
+        var l = Int(left[unsafe_offset=i])
         if l != -1:
-            parent[l] = Int32(i)
-            parent[l + 1] = Int32(i)
+            parent[unsafe_offset=l] = Int32(i)
+            parent[unsafe_offset=l + 1] = Int32(i)
         var imp: Float64
         comptime if MULTI:
             if by_target:
@@ -2835,8 +2835,8 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
             return -1
         var r = 0.0
         if total > 0.0:
-            r = identical_mul64(w[i], imp) / total
-        r_node[i] = r
+            r = identical_mul64(w[unsafe_offset=i], imp) / total
+        r_node[unsafe_offset=i] = r
     # (lane w707) the weakest-link loop, one body with the boosting classes' stage trees (ensemble/ccp_weakest_link.mojo)
     return ccp_collapse_links[PATH](left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha, path)
 
@@ -2956,11 +2956,11 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
     def prune_task(t: Int) {imm off_p, imm left_p, imm mom_p, imm leaf_p, imm w_p, imm sy_p, imm syy_p, imm cw_p,
                             imm rn_p, imm rb_p, imm par_p, imm nl_p, imm keep_p, imm kept_p, imm k, imm ck,
                             imm classifier, imm crit, imm alpha, imm width, imm planes, imm stride}:
-        var base = Int(off_p[t])
-        var n = Int(off_p[t + 1]) - base
-        kept_p[t] = Int64(_ccp_prune_tree[MULTI](left_p + base, mom_p + base * width, leaf_p + base * k, n, k,
-            classifier, crit, alpha, w_p + base, sy_p + base * planes, syy_p + base * planes, cw_p + base * ck,
-            rn_p + base, rb_p + base, par_p + base, nl_p + base, keep_p + base, stride))
+        var base = Int(off_p[unsafe_offset=t])
+        var n = Int(off_p[unsafe_offset=t + 1]) - base
+        kept_p[unsafe_offset=t] = Int64(_ccp_prune_tree[MULTI](left_p.unsafe_offset(base), mom_p.unsafe_offset(base * width), leaf_p.unsafe_offset(base * k), n, k,
+            classifier, crit, alpha, w_p.unsafe_offset(base), sy_p.unsafe_offset(base * planes), syy_p.unsafe_offset(base * planes), cw_p.unsafe_offset(base * ck),
+            rn_p.unsafe_offset(base), rb_p.unsafe_offset(base), par_p.unsafe_offset(base), nl_p.unsafe_offset(base), keep_p.unsafe_offset(base), stride))
 
     host_parallelize(prune_task, trees, total)
     var offsets = List[Int32](length=trees + 1, fill=0)
@@ -3003,80 +3003,80 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                             imm counts2, imm gains2, imm mom2, imm k, imm ck, imm classifier, imm width}:
         # the words a node: a compile-time constant for a fit on one output
         var words = width if MULTI else FOREST_NODE_MOMENTS
-        var base = Int(off_p[t])
-        var n = Int(off_p[t + 1]) - base
-        var dst_base = Int(new_p[t])
-        var constrained = _tree_constrained(left_p + base, mom_p + base * words, classifier)  # once a tree
+        var base = Int(off_p[unsafe_offset=t])
+        var n = Int(off_p[unsafe_offset=t + 1]) - base
+        var dst_base = Int(new_p[unsafe_offset=t])
+        var constrained = _tree_constrained(left_p.unsafe_offset(base), mom_p.unsafe_offset(base * words), classifier)  # once a tree
         var rank = 0
         for i in range(n):  # small-loop(the tree's nodes: each kept node's new index, reusing its leaf-count word)
-            if keep_p[base + i] != 0:
-                nl_p[base + i] = Int64(rank)
+            if keep_p[unsafe_offset=base + i] != 0:
+                nl_p[unsafe_offset=base + i] = Int64(rank)
                 rank += 1
         for i in range(n):  # small-loop(the tree's nodes: the kept ones written in their old order)
             var g = base + i
-            if keep_p[g] == 0:
+            if keep_p[unsafe_offset=g] == 0:
                 continue
-            var d = dst_base + Int(nl_p[g])
-            var l = Int(left_p[g])
+            var d = dst_base + Int(nl_p[unsafe_offset=g])
+            var l = Int(left_p[unsafe_offset=g])
             if has_counts:
-                counts2[d] = counts_p[g]
-            if l != -1 and keep_p[base + l] != 0:
-                colid2[d] = colid_p[g]
-                ques2[d] = ques_p[g]
-                left2[d] = Int32(nl_p[base + l])
+                counts2[unsafe_offset=d] = counts_p[unsafe_offset=g]
+            if l != -1 and keep_p[unsafe_offset=base + l] != 0:
+                colid2[unsafe_offset=d] = colid_p[unsafe_offset=g]
+                ques2[unsafe_offset=d] = ques_p[unsafe_offset=g]
+                left2[unsafe_offset=d] = Int32(nl_p[unsafe_offset=base + l])
                 if has_gains:
-                    gains2[d] = gains_p[g]
+                    gains2[unsafe_offset=d] = gains_p[unsafe_offset=g]
                 for c in range(k):  # small-loop(the node's leaf words)
-                    leaves2[d * k + c] = leaf_p[g * k + c]
+                    leaves2[unsafe_offset=d * k + c] = leaf_p[unsafe_offset=g * k + c]
                 for m in range(words):  # small-loop(the node's moment words)
-                    mom2[d * words + m] = mom_p[g * words + m]
+                    mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
             elif l == -1:
-                colid2[d] = colid_p[g]
-                ques2[d] = ques_p[g]
-                left2[d] = -1
+                colid2[unsafe_offset=d] = colid_p[unsafe_offset=g]
+                ques2[unsafe_offset=d] = ques_p[unsafe_offset=g]
+                left2[unsafe_offset=d] = -1
                 if has_gains:
-                    gains2[d] = gains_p[g]
+                    gains2[unsafe_offset=d] = gains_p[unsafe_offset=g]
                 for c in range(k):  # small-loop(the leaf's words)
-                    leaves2[d * k + c] = leaf_p[g * k + c]
+                    leaves2[unsafe_offset=d * k + c] = leaf_p[unsafe_offset=g * k + c]
                 for m in range(words):  # small-loop(the leaf's moment words)
-                    mom2[d * words + m] = mom_p[g * words + m]
+                    mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
             else:
                 # a collapsed split: a leaf (colid 0, quesval 0, left -1, gain 0: the defaults) holding its node's
                 # folded value and moments
-                var wt = w_p[g]
+                var wt = w_p[unsafe_offset=g]
                 comptime if MULTI:
                     if not classifier:
                         # (lane w702a) every target's: its plane of the tree's folded sums (`_fold_target_moments`)
                         for o in range(k):  # small-loop(the targets)
                             var at = base * k + o * n + i
-                            leaves2[d * k + o] = Float32(sy_p[at] / wt if wt > 0.0 else 0.0)
-                            mom2[d * words + 2 + 2 * o] = sy_p[at]
-                            mom2[d * words + 3 + 2 * o] = syy_p[at]
-                        mom2[d * words] = mom_p[g * words]
-                        mom2[d * words + 1] = wt
+                            leaves2[unsafe_offset=d * k + o] = Float32(sy_p[unsafe_offset=at] / wt if wt > 0.0 else 0.0)
+                            mom2[unsafe_offset=d * words + 2 + 2 * o] = sy_p[unsafe_offset=at]
+                            mom2[unsafe_offset=d * words + 3 + 2 * o] = syy_p[unsafe_offset=at]
+                        mom2[unsafe_offset=d * words] = mom_p[unsafe_offset=g * words]
+                        mom2[unsafe_offset=d * words + 1] = wt
                         continue
                 if classifier:
                     for c in range(k):  # small-loop(the classes: the weighted class fractions)
                         var frac = 0.0
                         if wt > 0.0:
-                            frac = cw_p[base * ck + i * k + c] / wt
-                        leaves2[d * k + c] = Float32(frac)
+                            frac = cw_p[unsafe_offset=base * ck + i * k + c] / wt
+                        leaves2[unsafe_offset=d * k + c] = Float32(frac)
                 else:
                     var mean = 0.0
                     if wt > 0.0:
-                        mean = sy_p[g] / wt
-                    leaves2[d] = Float32(mean)
-                mom2[d * words] = mom_p[g * words]
-                mom2[d * words + 1] = wt
-                mom2[d * words + 2] = sy_p[g]
-                mom2[d * words + 3] = syy_p[g]
+                        mean = sy_p[unsafe_offset=g] / wt
+                    leaves2[unsafe_offset=d] = Float32(mean)
+                mom2[unsafe_offset=d * words] = mom_p[unsafe_offset=g * words]
+                mom2[unsafe_offset=d * words + 1] = wt
+                mom2[unsafe_offset=d * words + 2] = sy_p[unsafe_offset=g]
+                mom2[unsafe_offset=d * words + 3] = syy_p[unsafe_offset=g]
                 if constrained:
                     # (lane w707a) the node's clipped value, held at its split's word 2 (`_mono_finish_tree`)
-                    leaves2[d * k] = Float32(mom_p[g * words + 2])
+                    leaves2[unsafe_offset=d * k] = Float32(mom_p[unsafe_offset=g * words + 2])
                     if classifier:
-                        leaves2[d * k + 1] = ftz(Float32(1.0) - leaves2[d * k])
-                        mom2[d * words + 2] = cw_p[base * ck + i * k]
-                        mom2[d * words + 3] = MONO_MARK
+                        leaves2[unsafe_offset=d * k + 1] = ftz(Float32(1.0) - leaves2[unsafe_offset=d * k])
+                        mom2[unsafe_offset=d * words + 2] = cw_p[unsafe_offset=base * ck + i * k]
+                        mom2[unsafe_offset=d * words + 3] = MONO_MARK
 
     host_parallelize(write_task, trees, total)
     _ = len(w)  # read through their addresses by both splits above
@@ -3831,7 +3831,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), slot[].rte_rows, width, MEMBER_F64)
     elif block == FM_BLOCK_SNAPSHOT:
         _ensure_prepared(slot)
-        call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
+        call[].dst = MemberMatrix(Int(Pointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
     elif block == FM_BLOCK_CLASSES_PER_OUTPUT:
         # `n_classes_per_output_` (lane trees-multioutput): each output's class count, int64 1 x n_outputs; Python's
         # None (MEMBER_NONE) for a one-output classifier, whose predict_proba every adapter answers whole
@@ -3850,7 +3850,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if slot[].mo.multi():
             call[].dst = MemberMatrix(Int(slot[].mo.count_words.unsafe_ptr()), 1, slot[].mo.n_outputs, MEMBER_I64)
         else:
-            call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].classes)), 1, 1, MEMBER_I64)
+            call[].dst = MemberMatrix(Int(Pointer(to=slot[].classes)), 1, 1, MEMBER_I64)
     elif (block == FM_BLOCK_PATH_INDPTR or block == FM_BLOCK_PATH_INDICES or block == FM_BLOCK_PATH_NODES) and (
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # THE DECISION PATH (lane w520-s4): the last decision_path's CSR words, by name only (the RESULT's blocks)
@@ -3906,8 +3906,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         var part = (block - FM_BLOCK_ESTIMATORS) % FM_ESTIMATOR_STEP
         var model = _model_addresses(slot)
         var starts = _I32P(unsafe_from_address=model[0])
-        var lo = Int(starts[u])
-        var nodes = Int(starts[u + 1]) - lo
+        var lo = Int(starts[unsafe_offset=u])
+        var nodes = Int(starts[unsafe_offset=u + 1]) - lo
         if lo < 0 or nodes < 1 or lo + nodes > _model_count(slot, 1):
             raise Error("ValueError: mojolearn: tree " + String(u) + "'s offsets exceed the forest's node storage")
         if part == 0:
@@ -4069,7 +4069,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 + "[features, trees, nodes, outputs, classes, n_meta, meta...]")
         var count = call[].x.rows * call[].x.cols
         var source = _F64P(unsafe_from_address=call[].x.data)
-        if count != 6 + Int(source[5]):
+        if count != 6 + Int(source[unsafe_offset=5]):
             raise Error("member ABI: the forest scalars block's metadata count disagrees with its length")
         slot[].scalars = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=source, count=count)
@@ -4086,13 +4086,13 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     elif block == FM_BLOCK_OOB_SCORE:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: the forest out-of-bag score block is one host float64 word")
-        slot[].oob_score = [_F64P(unsafe_from_address=call[].x.data)[0]]
+        slot[].oob_score = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif block == FM_BLOCK_FIT_LOOP_MS:
         # lane META-SAVE: fit_loop_ (iterations, milliseconds) of the saved fit, as Python's pickle keeps it
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
             raise Error("member ABI: the forest fit-loop block is two host float64 words")
         var loop = _F64P(unsafe_from_address=call[].x.data)
-        slot[].fit_loop_ms = [loop[0], loop[1]]
+        slot[].fit_loop_ms = [loop[unsafe_offset=0], loop[unsafe_offset=1]]
     elif block == FM_BLOCK_CLASSES_PER_OUTPUT:
         # lane trees-multioutput: a multi-output classifier's per-output class counts (the walk's last block)
         if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols < 2:
@@ -4120,7 +4120,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     var n_offsets = _model_count(slot, 0)
     if n_offsets > 0:
         var model = _model_addresses(slot)
-        last = Int(_I32P(unsafe_from_address=model[0])[n_offsets - 1])
+        last = Int(_I32P(unsafe_from_address=model[0])[unsafe_offset=n_offsets - 1])
     if (slot[].features < 1 or slot[].trees < 1 or slot[].outputs < 1 or n_offsets != slot[].trees + 1
             or nodes < 1 or _model_count(slot, 1) != nodes or _model_count(slot, 2) != nodes
             or _model_count(slot, 3) != nodes or _model_count(slot, 4) != nodes * slot[].outputs or last != nodes):
@@ -4215,8 +4215,8 @@ def _tree_shape_query(call: MutPointer[MemberCall, MutUntrackedOrigin], estimato
     if call[].x.rows * call[].x.cols < 2 or call[].dst.rows * call[].dst.cols != 2:
         raise Error("TypeError: tree shape requires flat int32 offsets covering the first tree")
     var offsets = _I32P(unsafe_from_address=call[].x.data)
-    var lo = Int(offsets[0])
-    var hi = Int(offsets[1])
+    var lo = Int(offsets[unsafe_offset=0])
+    var hi = Int(offsets[unsafe_offset=1])
     if lo < 0 or hi <= lo or hi > call[].y.rows * call[].y.cols:
         raise Error("tree shape offsets exceed child storage")
     tree_shape(_I32P(unsafe_from_address=call[].y.data + 4 * lo), hi - lo, _I32P(unsafe_from_address=call[].dst.data))
@@ -4411,8 +4411,8 @@ def _state_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin
     if _model_count(slot, 0) < 2:
         raise Error("TypeError: tree shape requires flat int32 offsets covering the first tree")
     var offsets = _I32P(unsafe_from_address=model[0])
-    var lo = Int(offsets[0])
-    var hi = Int(offsets[1])
+    var lo = Int(offsets[unsafe_offset=0])
+    var hi = Int(offsets[unsafe_offset=1])
     if lo < 0 or hi <= lo or hi > _model_count(slot, 3):
         raise Error("tree shape offsets exceed child storage")
     var shape = List[Int32](length=2, fill=0)
@@ -4513,12 +4513,12 @@ def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, 
     var nodes = _model_count(slot, 3)
     var parent = List[Int32](length=max(nodes, 1), fill=Int32(-1))
     for t in range(trees):  # driver-loop: over the model's trees
-        var lo = Int(starts[t])
-        var hi = Int(starts[t + 1])
+        var lo = Int(starts[unsafe_offset=t])
+        var hi = Int(starts[unsafe_offset=t + 1])
         if lo < 0 or hi < lo or hi > nodes:
             raise Error("ValueError: mojolearn: a tree's offsets exceed its node storage")
         for i in range(hi - lo):  # driver-loop: over one tree's nodes
-            var child = Int(left[lo + i])
+            var child = Int(left[unsafe_offset=lo + i])
             if child >= 0:
                 if lo + child + 1 >= hi:
                     raise Error("ValueError: mojolearn: a tree's left_child " + String(child) + " points past its nodes")
@@ -4526,7 +4526,7 @@ def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, 
                 parent[lo + child + 1] = Int32(i)
     slot[].path_nodes = List[Int64](length=trees + 1, fill=0)
     for t in range(trees + 1):  # driver-loop: over the model's trees
-        slot[].path_nodes[t] = Int64(starts[t])
+        slot[].path_nodes[t] = Int64(starts[unsafe_offset=t])
     slot[].path_indptr = List[Int64](length=rows + 1, fill=0)
     slot[].path_indices = List[Int64](length=1, fill=0)
     if rows == 0:
@@ -4687,7 +4687,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         else:
             if not call[].params or call[].param_count < 1:
                 raise Error("member ABI: a forest member answers OUTPUTS without a state from its parameter words")
-            var word = _F64P(unsafe_from_address=call[].params)[0]
+            var word = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
             classifier = word == 0.0 or word == 2.0
             if classifier and call[].y.cols > 1 and call[].class_counts != 0:
                 # THE 2-D y with no state (lane trees-multioutput, as the k-NN member answers it): every output's
@@ -4695,7 +4695,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
                 var proba_cols = 0
                 for j in range(call[].y.cols):  # small-loop(the outputs' class counts)
-                    proba_cols += given[j]
+                    proba_cols += given[unsafe_offset=j]
                 call[].out_cols = proba_cols if proba else call[].y.cols
                 if call[].flags == MEMBER_OP_PREDICT:
                     call[].out_dtype = MEMBER_I32

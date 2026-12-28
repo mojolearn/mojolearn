@@ -133,17 +133,17 @@ def mt_adaptive_ws_d(ws: SigPtr) -> SigPtr:
 
 @always_inline
 def mt_adaptive_ws_err(ws: SigPtr, kk: Int, nf: Int) -> SigPtr:
-    return ws + kk * nf
+    return ws.unsafe_offset(kk * nf)
 
 
 @always_inline
 def mt_adaptive_ws_p(ws: SigPtr, kk: Int, nf: Int) -> SigPtr:
-    return ws + 2 * kk * nf
+    return ws.unsafe_offset(2 * kk * nf)
 
 
 @always_inline
 def mt_adaptive_ws_grid(ws: SigPtr, kk: Int, nf: Int) -> SigPtr:
-    return ws + 2 * kk * nf + nf
+    return ws.unsafe_offset(2 * kk * nf).unsafe_offset(nf)
 
 
 def mt_start_scale(lam: SigPtr) -> Float32:
@@ -277,7 +277,7 @@ def mt_adaptive_d_point(ws: SigPtr, per: Int, dk: SigPtr, e: Int, kk: Int, nf: I
     kept frequency fo, from its workspace (`per` words a signal)."""
     var s = e // (kk * nf)
     var kf = e - s * kk * nf
-    dk.unsafe_store(e, mt_adaptive_ws_d(ws + s * per).unsafe_load(kf))
+    dk.unsafe_store(e, mt_adaptive_ws_d(ws.unsafe_offset(s * per)).unsafe_load(kf))
 
 
 # ---------------------------------------------------------------- the host decisions (once per call)

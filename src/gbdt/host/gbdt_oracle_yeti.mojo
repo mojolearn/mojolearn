@@ -78,7 +78,7 @@ def yeti_rank_row_derivatives(
 
     def center(unit: Int) {imm c_chunk, imm n_rows, imm point_p, imm means_p, imm qids_p, imm centered_p}:
         for i in range(unit * c_chunk, min(n_rows, (unit + 1) * c_chunk)):
-            centered_p[i] = ftz(point_p[i] - means_p[qids_p[i]])
+            centered_p[unsafe_offset=i] = ftz(point_p[unsafe_offset=i] - means_p[unsafe_offset=qids_p[unsafe_offset=i]])
 
     host_parallelize(center, c_units)
     _ = len(point)
@@ -118,11 +118,11 @@ def yeti_rank_row_derivatives(
         var seeds = List[UInt32](length=_THREADS, fill=UInt32(0))
         var task = unit
         while task < n_tasks:
-            var offset = Int(toff_p[task])
-            var size = Int(tsz_p[task])
-            var task_qid = tqid_p[task]
-            var first_qid = UInt32(qids_p[offset])
-            var pad_qid = UInt32(qids_p[offset + size - 1]) + UInt32(1) - first_qid
+            var offset = Int(toff_p[unsafe_offset=task])
+            var size = Int(tsz_p[unsafe_offset=task])
+            var task_qid = tqid_p[unsafe_offset=task]
+            var first_qid = UInt32(qids_p[unsafe_offset=offset])
+            var pad_qid = UInt32(qids_p[unsafe_offset=offset + size - 1]) + UInt32(1) - first_qid
             for tid in range(_THREADS):
                 seeds[tid] = yeti_rank_task_seed(task_qid, tid, cuda_seed)
             var prev_qid = UInt32(0xFFFFFFFF)
@@ -130,7 +130,7 @@ def yeti_rank_row_derivatives(
             for p in range(YETI_TASK_POSITIONS):
                 var qid = pad_qid
                 if p < size:
-                    qid = UInt32(qids_p[offset + p]) - first_qid
+                    qid = UInt32(qids_p[unsafe_offset=offset + p]) - first_qid
                 if p == 0 or qid != prev_qid:
                     begin = p
                 prev_qid = qid
@@ -139,9 +139,9 @@ def yeti_rank_row_derivatives(
                 if p < size:
                     var w = Float32(1.0)
                     if has_weights:
-                        w = weights_p[offset + p]
-                    s_relev[p] = ftz(targets_p[offset + p] * w)
-                    s_exp[p] = identical_exp(min(centered_p[offset + p], Float32(70.0)))
+                        w = weights_p[unsafe_offset=offset + p]
+                    s_relev[p] = ftz(targets_p[unsafe_offset=offset + p] * w)
+                    s_exp[p] = identical_exp(min(centered_p[unsafe_offset=offset + p], Float32(70.0)))
                 else:
                     s_relev[p] = Float32(1000.0)
                     s_exp[p] = Float32(1000.0)
@@ -220,12 +220,12 @@ def yeti_rank_row_derivatives(
                                 if phase == 0:
                                     if idx1 < size:
                                         var r1 = offset + idx1
-                                        pws_p[r1] = ftz(pws_p[r1] + pw)
-                                        der_p[r1] = ftz(der_p[r1] + ll)
+                                        pws_p[unsafe_offset=r1] = ftz(pws_p[unsafe_offset=r1] + pw)
+                                        der_p[unsafe_offset=r1] = ftz(der_p[unsafe_offset=r1] + ll)
                                 elif idx2 < size:
                                     var r2 = offset + idx2
-                                    pws_p[r2] = ftz(pws_p[r2] + pw)
-                                    der_p[r2] = ftz(der_p[r2] + (-ll))
+                                    pws_p[unsafe_offset=r2] = ftz(pws_p[unsafe_offset=r2] + pw)
+                                    der_p[unsafe_offset=r2] = ftz(der_p[unsafe_offset=r2] + (-ll))
             task += units
 
     host_parallelize(run_tasks, units)
@@ -286,12 +286,12 @@ def yeti_rank_search_pass(
                 s_g[t] = Float32(0.0)
                 if r >= n_rows:
                     continue
-                stats_p[r] = pw_p[r]
-                stats_p[n_rows + r] = der_p[r]
-                s_w[t] = abs(pw_p[r])
-                s_g[t] = abs(der_p[r])
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+                stats_p[unsafe_offset=r] = pw_p[unsafe_offset=r]
+                stats_p[unsafe_offset=n_rows + r] = der_p[unsafe_offset=r]
+                s_w[t] = abs(pw_p[unsafe_offset=r])
+                s_g[t] = abs(der_p[unsafe_offset=r])
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(row_blocks_fold, units)
@@ -346,9 +346,9 @@ def yeti_rank_eval(
 
     def scatter(unit: Int) {imm chunk, imm n_rows, imm inv_p, imm der_p, imm pw_p, imm stats_p}:
         for i in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            var dst = inv_p[i]
-            stats_p[dst] = der_p[i]
-            stats_p[n_rows + dst] = pw_p[i]
+            var dst = inv_p[unsafe_offset=i]
+            stats_p[unsafe_offset=dst] = der_p[unsafe_offset=i]
+            stats_p[unsafe_offset=n_rows + dst] = pw_p[unsafe_offset=i]
 
     host_parallelize(scatter, units)
     _ = len(inverse)

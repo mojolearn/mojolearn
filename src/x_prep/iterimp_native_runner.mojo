@@ -86,7 +86,7 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
         self.store_words = List[Int]()
 
     def _call_ptr(mut self) -> _RunnerCall:
-        return _RunnerCall(unsafe_from_address=Int(UnsafePointer(to=self.call)))
+        return _RunnerCall(unsafe_from_address=Int(Pointer(to=self.call)))
 
     def _x_input(mut self, offset: Int, words: Int, in_out: Bool, ranges: Bool) raises -> XprepRunInput:
         """X (owner 0) as the program's input record at `offset` (`words`: the rows the operation reads times

@@ -98,7 +98,7 @@ def _read_status(
     var h = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
-    var v = Int(h.unsafe_ptr()[slot])
+    var v = Int(h.unsafe_ptr()[unsafe_offset=slot])
     _ = h^
     return v
 
@@ -410,7 +410,7 @@ def _bincount_i32_kernel(src: _I32, n_: Int32, k: Int32, cnt: _I32, status: _I32
     if v < 0 or v >= Int(k):
         status.unsafe_store(0, Int32(1))
         return
-    _ = Atomic[Int32].fetch_add(cnt + v, Int32(1))
+    _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(v), Int32(1))
 
 
 def _bincount_i64_kernel(src: _I64, n_: Int32, k: Int32, cnt: _I32, status: _I32):
@@ -421,7 +421,7 @@ def _bincount_i64_kernel(src: _I64, n_: Int32, k: Int32, cnt: _I32, status: _I32
     if v < 0 or v >= Int(k):
         status.unsafe_store(0, Int32(1))
         return
-    _ = Atomic[Int32].fetch_add(cnt + v, Int32(1))
+    _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(v), Int32(1))
 
 
 def _widen_counts_kernel(cnt: _I32, k: Int32, base: _I64, accumulate: Int32):
@@ -501,7 +501,7 @@ def _group_class_kernel(codes: _I32, groups: _I32, rank: _I32, n_: Int32, kk: In
         r = Int(rank.unsafe_load(c))
     if r < 0 or r >= Int(nc):
         return
-    _ = Atomic[Int32].fetch_add(cnt + (g * Int(nc) + r), Int32(1))
+    _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(g * Int(nc) + r), Int32(1))
 
 
 def device_group_class_counts_on(
@@ -985,7 +985,7 @@ def device_select_folds_on(
             ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_counts)
             ctx.synchronize()
             for f in range(k):  # driver-loop: over folds (the first differing count)
-                if Int64(h.unsafe_ptr()[f]) != sizes.unsafe_load(f):
+                if Int64(h.unsafe_ptr()[unsafe_offset=f]) != sizes.unsafe_load(f):
                     bad = f
                     break
             _ = h^
@@ -1050,14 +1050,14 @@ def device_mask_from_indices_u8(
             grid_dim=_blocks(k), block_dim=HPD_TPB,
         )
         ctx.enqueue_function[_count_u8_kernel](
-            d_mask.unsafe_ptr(), Int32(n), d_status.unsafe_ptr() + 1,
+            d_mask.unsafe_ptr(), Int32(n), d_status.unsafe_ptr().unsafe_offset(1),
             grid_dim=_count_grid(n), block_dim=HPD_TPB,
         )
     var h = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
-    var bad = h.unsafe_ptr()[0] != Int32(0)
-    var set = Int(h.unsafe_ptr()[1])
+    var bad = h.unsafe_ptr()[unsafe_offset=0] != Int32(0)
+    var set = Int(h.unsafe_ptr()[unsafe_offset=1])
     _ = h^
     if not bad:
         ctx.enqueue_copy(dst_ptr=_U8(unsafe_from_address=mask_addr), src_buf=d_mask)
@@ -1103,7 +1103,7 @@ def _check_indices_kernel(idx: _I64, n_: Int32, bound: Int32, seen: _I32, status
     if v < 0 or v >= Int(bound):
         status.unsafe_store(0, Int32(1))
         return
-    var prev = Atomic[Int32].fetch_add(seen + v, Int32(1))
+    var prev = Atomic[Int32].fetch_add(seen.unsafe_offset(v), Int32(1))
     if prev != Int32(0):
         status.unsafe_store(1, Int32(1))
 
@@ -1125,9 +1125,9 @@ def device_check_indices_i64(ctx: DeviceContext, addr: Int, n: Int, bound: Int) 
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
     var out = 0
-    if h.unsafe_ptr()[0] != Int32(0):
+    if h.unsafe_ptr()[unsafe_offset=0] != Int32(0):
         out = 1
-    elif h.unsafe_ptr()[1] != Int32(0):
+    elif h.unsafe_ptr()[unsafe_offset=1] != Int32(0):
         out = 2
     _ = h^
     _ = d_idx^
@@ -1181,8 +1181,8 @@ def _class_first_kernel(codes: _I32, n_: Int32, k: Int32, cnt: _I32, first: _I32
     if c < 0 or c >= Int(k):
         status.unsafe_store(0, Int32(1))
         return
-    _ = Atomic[Int32].fetch_add(cnt + c, Int32(1))
-    _ = Atomic[Int32].min(first + c, Int32(i))
+    _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(c), Int32(1))
+    _ = Atomic[Int32].min(first.unsafe_offset(c), Int32(i))
 
 
 def _pair_iota_kernel(src: _I32, n_: Int32, keys: _U32, vals: _U32):
@@ -1216,7 +1216,7 @@ def _rank_fold_kernel(
     while f < K - 1 and Int(cum.unsafe_load(c * K + f)) <= rank:
         f += 1
     fold.unsafe_store(r, Int32(f))
-    _ = Atomic[Int32].fetch_add(per_fold + f, Int32(1))
+    _ = Atomic[Int32].fetch_add(per_fold.unsafe_offset(f), Int32(1))
 
 
 def device_class_counts(
@@ -1420,7 +1420,7 @@ def _first_rank_kernel(order: _U32, k: Int32, cnt: _I32, rank_of: _I32, counts: 
     rank_of.unsafe_store(c, Int32(q))
     counts.unsafe_store(q, Int64(m))
     if m != Int32(0):
-        _ = Atomic[Int32].fetch_add(status + 1, Int32(1))
+        _ = Atomic[Int32].fetch_add(status.unsafe_offset(1), Int32(1))
 
 
 def device_first_seen_i32(
@@ -1828,7 +1828,7 @@ def device_reduce_arg(
     var h = ctx.enqueue_create_host_buffer[DType.uint32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_i4)
     ctx.synchronize()
-    var at = Int(h.unsafe_ptr()[0])
+    var at = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = h^
     _ = d_s8^
     _ = d_s32^
@@ -2072,10 +2072,10 @@ def device_isum(ctx: DeviceContext, addr: Int, code: Int, n: Int) raises -> Tupl
     )
     var h = ctx.enqueue_create_host_buffer[DType.uint64](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_h4)
-    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr() + 1, src_buf=d_l4)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr().unsafe_offset(1), src_buf=d_l4)
     ctx.synchronize()
-    var hi_w = h.unsafe_ptr()[0]
-    var lo_w = h.unsafe_ptr()[1]
+    var hi_w = h.unsafe_ptr()[unsafe_offset=0]
+    var lo_w = h.unsafe_ptr()[unsafe_offset=1]
     _ = h^
     _ = d_s8^
     _ = d_s32^

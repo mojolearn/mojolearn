@@ -280,9 +280,9 @@ def seg_scan_block_sums_block_kernel(
         if b < used:
             block_sums.unsafe_store(seg * wide + b, carry + ex)
         if tid == SEG_SUMS_TPB - 1:
-            total[0] = ex + v
+            total[unsafe_offset=0] = ex + v
         barrier()
-        carry += total[0]
+        carry += total[unsafe_offset=0]
         barrier()
         c0 += SEG_SUMS_TPB
 
@@ -403,13 +403,13 @@ def seg_r8_count_kernel(
     var d = Int32(-1)
     if start + tid < seg_size:
         d = Int32((Int(keys.unsafe_load(base + start + tid)) >> Int(shift_in)) & 0xFF)
-    dg[tid] = d
+    dg[unsafe_offset=tid] = d
     barrier()
     if tid < R8_BINS:
         var c = Int32(0)
         var want = Int32(tid)
         for j in range(SORT_BLOCK):
-            if dg[j] == want:
+            if dg[unsafe_offset=j] == want:
                 c += 1
         cnt.unsafe_store(base + tid * Int(blocks_wide_in) + blk, c)
 
@@ -442,9 +442,9 @@ def seg_r8_scan_kernel(
         if b < used:
             cnt.unsafe_store(base + b, carry + ex)
         if tid == SORT_BLOCK - 1:
-            total[0] = ex + v
+            total[unsafe_offset=0] = ex + v
         barrier()
-        carry += total[0]
+        carry += total[unsafe_offset=0]
         barrier()
         c0 += SORT_BLOCK
 
@@ -474,13 +474,13 @@ def seg_r8_scatter_kernel(
     if i < seg_size:
         key = src_keys.unsafe_load(base + i)
         d = Int32((Int(key) >> Int(shift_in)) & 0xFF)
-    dg[tid] = d
+    dg[unsafe_offset=tid] = d
     barrier()
     if i >= seg_size:
         return
     var rank = 0
     for j in range(tid):
-        if dg[j] == d:
+        if dg[unsafe_offset=j] == d:
             rank += 1
     var at = Int(cnt.unsafe_load(base + Int(d) * Int(blocks_wide_in) + blk))
     dst_keys.unsafe_store(base + at + rank, key)

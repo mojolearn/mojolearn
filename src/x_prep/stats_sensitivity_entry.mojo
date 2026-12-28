@@ -173,23 +173,23 @@ def _columns(mut points: List[Float64], n: Int, d: Int, compute: NativeDescripto
 
 def sampled_function(a: FnIntPtr, q: FnIntPtr, n: Int) raises -> Sampled:
     """The values of func at SciPy's points for the distributions given."""
-    var d = _list_count(a[SA_DISTS])
+    var d = _list_count(a[unsafe_offset=SA_DISTS])
     if d == 0:
         raise Error("ValueError: 'dists' must be defined when 'func' is a callable.")
-    if a[0] != 0 or a[1] != 0 or a[2] != 0:
+    if a[unsafe_offset=0] != 0 or a[unsafe_offset=1] != 0 or a[unsafe_offset=2] != 0:
         raise Error("ValueError: " + String(_WHERE) + ": give func, or the function's values f_A, f_B and f_AB, not both")
-    var named = q[SQ_NAMED]
+    var named = q[unsafe_offset=SQ_NAMED]
     if named == NAMED_ISHIGAMI and d != 3:
         raise Error("ValueError: " + String(_WHERE) + ": 'ishigami' is a function of 3 variables, and dists holds " + String(d))
     var rows = (d + 2) * n
     if 2 * rows * d >= _MOST_WORDS:
         raise Error("ValueError: " + String(_WHERE) + ": " + String(rows) + " points of " + String(d)
                     + " variables are too many for one call")
-    var seed = UInt64(q[SQ_SEED]) if q[SQ_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "sobol_indices")
+    var seed = UInt64(q[unsafe_offset=SQ_SEED]) if q[unsafe_offset=SQ_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "sobol_indices")
     var points = List[Float64](length=2 * n * d, fill=0.0)
     seam_sobol_points(Int(MutPointer(to=points[0])), n, 2 * d, seed)
-    var compute = f5_companion(a[SA_LAW_COMPUTE])
-    var x = _columns(points, n, d, compute, a[SA_DISTS])
+    var compute = f5_companion(a[unsafe_offset=SA_LAW_COMPUTE])
+    var x = _columns(points, n, d, compute, a[unsafe_offset=SA_DISTS])
     var made = Sampled(d)
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [Int(MutPointer(to=x[0]))]
@@ -210,7 +210,7 @@ def sampled_function(a: FnIntPtr, q: FnIntPtr, n: Int) raises -> Sampled:
     prep_program_stage(prog.program, SN_SENSITIVITY + SI_POINTS, rows * d, xo, n, d, o)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var values = List[Float64]()
-    var s = seam_program_values(q[SQ_FUNC], ran.address() + 4 * o, rows, d, String(_WHERE), values)
+    var s = seam_program_values(q[unsafe_offset=SQ_FUNC], ran.address() + 4 * o, rows, d, String(_WHERE), values)
     _ = ran^  # read above
     _ = len(owners) + len(x)  # the points, alive past the run
     made.s = s
@@ -250,7 +250,7 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var d = shape.d
     if n < 2:
         raise Error("ValueError: each sample in `data` must contain two or more observations along `axis`.")
-    var r = q[SQ_SIZE]
+    var r = q[unsafe_offset=SQ_SIZE]
     if r < 0:
         raise Error("ValueError: `n_resamples` must be a non-negative integer.")
     var one = index_shape(s, d)
@@ -268,7 +268,7 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
                         + "distributions of one earlier call, the indices' shape with the draws along a last axis")
     if m + r == 0:
         raise Error("ValueError: Either `bootstrap_result.bootstrap_distribution.size` or `n_resamples` must be positive.")
-    var seed = UInt64(q[SQ_SEED]) if q[SQ_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "sobol_indices_bootstrap")
+    var seed = UInt64(q[unsafe_offset=SQ_SEED]) if q[unsafe_offset=SQ_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "sobol_indices_bootstrap")
     var each = s * (d + 1)  # one line an output, and one a variable of each output
     var lines = (r + 1) * each  # (the last replicate is the sample itself)
     var nb = (n + SI_BLOCK - 1) // SI_BLOCK
@@ -309,7 +309,7 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var moments = line_sums(prog, gaps, -1, -1, -1, n, 2 * v, False, -1)
     # the ends: the replicates' linear quantiles at BCa's two probabilities (stats.quantile's own units)
     var ordered = sorted_lines64(prog, dist, drawn, v)
-    var tail: List[D64] = [dw((1.0 - f[0]) / 2.0)]
+    var tail: List[D64] = [dw((1.0 - f[unsafe_offset=0]) / 2.0)]
     var alpha = _words(prog, tail)
     var levels = prog.work(4 * v)
     prep_program_stage(prog.program, SN_SENSITIVITY + SI_LEVELS, v, ordered, drawn, hat, moments, v, n, alpha, levels)

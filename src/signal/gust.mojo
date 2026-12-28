@@ -90,35 +90,35 @@ def gust_small_words(c: Int) -> Int:
 def gust_response_unit(coef: GustPtr, nc: Int, m: Int, obs: GustPtr, z: GustPtr):
     """O's first column: lfilter(b, a, zeros(m), zi=e_0), the DF2T recurrence. `coef` is b then a (nc words each,
     a[0] = 1), z the nc - 1 states."""
-    var a = coef + nc
+    var a = coef.unsafe_offset(nc)
     var o = nc - 1
     for k in range(o):  # driver-loop: the states
-        z[k] = D64_ONE if k == 0 else D64_ZERO
+        z[unsafe_offset=k] = D64_ONE if k == 0 else D64_ZERO
     for s in range(m):  # the recurrence over the samples (sequential by nature)
-        var yv = z[0]
+        var yv = z[unsafe_offset=0]
         for k in range(o - 1):  # driver-loop: the states, ascending
-            z[k] = dsub(z[k + 1], dmul(a[k + 1], yv))
-        z[o - 1] = dneg(dmul(a[o], yv))
-        obs[s] = yv
+            z[unsafe_offset=k] = dsub(z[unsafe_offset=k + 1], dmul(a[unsafe_offset=k + 1], yv))
+        z[unsafe_offset=o - 1] = dneg(dmul(a[unsafe_offset=o], yv))
+        obs[unsafe_offset=s] = yv
 
 
 @always_inline
 def gust_column_unit(k: Int, coef: GustPtr, nc: Int, m: Int, obs: GustPtr, s_out: GustPtr, states: GustPtr):
     """Column k of S = lfilter(b, a, O reversed): its input is O[m - 1 - s, k] = obs[m - 1 - s - k]. The column's
     nc - 1 states at states[k (nc - 1)]."""
-    var a = coef + nc
+    var a = coef.unsafe_offset(nc)
     var o = nc - 1
-    var z = states + k * o
+    var z = states.unsafe_offset(k * o)
     for j in range(o):  # driver-loop: the states
-        z[j] = D64_ZERO
+        z[unsafe_offset=j] = D64_ZERO
     for s in range(m):  # the recurrence over the column's samples (sequential by nature)
         var r = m - 1 - s - k
-        var xv = obs[r] if r >= 0 else D64_ZERO
-        var yv = dadd(dmul(coef[0], xv), z[0])
+        var xv = obs[unsafe_offset=r] if r >= 0 else D64_ZERO
+        var yv = dadd(dmul(coef[unsafe_offset=0], xv), z[unsafe_offset=0])
         for j in range(o - 1):  # driver-loop: the states, ascending
-            z[j] = dsub(dadd(dmul(coef[j + 1], xv), z[j + 1]), dmul(a[j + 1], yv))
-        z[o - 1] = dsub(dmul(coef[o], xv), dmul(a[o], yv))
-        s_out[s * o + k] = yv
+            z[unsafe_offset=j] = dsub(dadd(dmul(coef[unsafe_offset=j + 1], xv), z[unsafe_offset=j + 1]), dmul(a[unsafe_offset=j + 1], yv))
+        z[unsafe_offset=o - 1] = dsub(dmul(coef[unsafe_offset=o], xv), dmul(a[unsafe_offset=o], yv))
+        s_out[unsafe_offset=s * o + k] = yv
 
 
 @always_inline
@@ -131,22 +131,22 @@ def gust_fill_unit(r: Int, obs: GustPtr, s_in: GustPtr, o: Int, m: Int, whole: B
     var lower = r if whole else m + r
     var rows = m if whole else 2 * m
     for k in range(o):  # driver-loop: the order's columns
-        var obs_r = obs[r - k] if r >= k else D64_ZERO
-        var obs_rev = obs[m - 1 - r - k] if m - 1 - r >= k else D64_ZERO
-        var s_rev = s_in[(m - 1 - r) * o + k]
-        var s_r = s_in[r * o + k]
-        mm[r * c + k] = dsub(s_rev, obs_r)
-        mm[lower * c + o + k] = dsub(obs_rev, s_r)
-        w[r * c + k] = s_rev
-        w[lower * c + o + k] = obs_rev
+        var obs_r = obs[unsafe_offset=r - k] if r >= k else D64_ZERO
+        var obs_rev = obs[unsafe_offset=m - 1 - r - k] if m - 1 - r >= k else D64_ZERO
+        var s_rev = s_in[unsafe_offset=(m - 1 - r) * o + k]
+        var s_r = s_in[unsafe_offset=r * o + k]
+        mm[unsafe_offset=r * c + k] = dsub(s_rev, obs_r)
+        mm[unsafe_offset=lower * c + o + k] = dsub(obs_rev, s_r)
+        w[unsafe_offset=r * c + k] = s_rev
+        w[unsafe_offset=lower * c + o + k] = obs_rev
         if not whole:  # the blocks off the diagonal of the 2 m row form
-            mm[r * c + o + k] = D64_ZERO
-            mm[lower * c + k] = D64_ZERO
-            w[r * c + o + k] = D64_ZERO
-            w[lower * c + k] = D64_ZERO
+            mm[unsafe_offset=r * c + o + k] = D64_ZERO
+            mm[unsafe_offset=lower * c + k] = D64_ZERO
+            w[unsafe_offset=r * c + o + k] = D64_ZERO
+            w[unsafe_offset=lower * c + k] = D64_ZERO
     for k in range(c):  # driver-loop: P's rows
-        p[k * rows + r] = D64_ZERO
-        p[k * rows + lower] = D64_ZERO
+        p[unsafe_offset=k * rows + r] = D64_ZERO
+        p[unsafe_offset=k * rows + lower] = D64_ZERO
 
 
 # ---------------------------------------------------------------- the reflectors
@@ -158,9 +158,9 @@ def gust_square_unit(t: Int, mm: GustPtr, rows: Int, c: Int, j: Int, part: GustP
     """Chunk t's sum of squares of column j over rows j .. rows - 1."""
     var s = D64_ZERO
     for r in range(max(j, t * GUST_CHUNK), min(rows, (t + 1) * GUST_CHUNK)):  # the chunk's rows, ascending
-        var v = mm[r * c + j]
+        var v = mm[unsafe_offset=r * c + j]
         s = dadd(s, dmul(v, v))
-    part[t] = s
+    part[unsafe_offset=t] = s
 
 
 @always_inline
@@ -170,17 +170,17 @@ def gust_head_unit(mm: GustPtr, rows: Int, c: Int, j: Int, part: GustPtr, diag: 
     (beta 0), R's word 0."""
     var s = D64_ZERO
     for t in range(gust_chunks(rows)):  # the chunks' partial sums, in chunk order
-        s = dadd(s, part[t])
+        s = dadd(s, part[unsafe_offset=t])
     var nrm = dsqrt(s)
     if deq(nrm, D64_ZERO):
-        diag[j] = D64_ZERO
-        betas[j] = D64_ZERO
+        diag[unsafe_offset=j] = D64_ZERO
+        betas[unsafe_offset=j] = D64_ZERO
         return
-    var x0 = mm[j * c + j]
+    var x0 = mm[unsafe_offset=j * c + j]
     var alpha = dneg(nrm) if dge(x0, D64_ZERO) else nrm
-    mm[j * c + j] = dsub(x0, alpha)
-    diag[j] = alpha
-    betas[j] = ddiv(D64_ONE, dmul(nrm, dadd(nrm, dabs(x0))))
+    mm[unsafe_offset=j * c + j] = dsub(x0, alpha)
+    diag[unsafe_offset=j] = alpha
+    betas[unsafe_offset=j] = ddiv(D64_ONE, dmul(nrm, dadd(nrm, dabs(x0))))
 
 
 @always_inline
@@ -192,8 +192,8 @@ def gust_dot_unit(u: Int, v: GustPtr, vc: Int, j: Int, rows: Int, dst: GustPtr, 
     var k = lo + u - t * width
     var s = D64_ZERO
     for r in range(max(j, t * GUST_CHUNK), min(rows, (t + 1) * GUST_CHUNK)):  # the chunk's rows, ascending
-        s = dadd(s, dmul(v[r * vc + j], dst[r * rs + k * cs]))
-    part[u] = s
+        s = dadd(s, dmul(v[unsafe_offset=r * vc + j], dst[unsafe_offset=r * rs + k * cs]))
+    part[unsafe_offset=u] = s
 
 
 @always_inline
@@ -201,18 +201,18 @@ def gust_scale_unit(k: Int, rows: Int, width: Int, beta: GustPtr, part: GustPtr,
     """Column k's factor: beta times its dot, the partial sums added in chunk order."""
     var s = D64_ZERO
     for t in range(gust_chunks(rows)):  # the chunks' partial sums, in chunk order
-        s = dadd(s, part[t * width + k])
-    scale[k] = dmul(beta[0], s)
+        s = dadd(s, part[unsafe_offset=t * width + k])
+    scale[unsafe_offset=k] = dmul(beta[unsafe_offset=0], s)
 
 
 @always_inline
 def gust_update_unit(r: Int, v: GustPtr, vc: Int, j: Int, dst: GustPtr, rs: Int, cs: Int, lo: Int, width: Int,
                      scale: GustPtr):
     """Row r >= j of dst's columns lo .. lo + width - 1, less the reflector's row word times each column's factor."""
-    var ur = v[r * vc + j]
+    var ur = v[unsafe_offset=r * vc + j]
     for k in range(width):  # driver-loop: the columns
         var at = r * rs + (lo + k) * cs
-        dst[at] = dsub(dst[at], dmul(scale[k], ur))
+        dst[unsafe_offset=at] = dsub(dst[unsafe_offset=at], dmul(scale[unsafe_offset=k], ur))
 
 
 # ---------------------------------------------------------------- R's singular values, pinv(R)
@@ -225,12 +225,12 @@ def gust_small_unit(mm: GustPtr, rows: Int, c: Int, diag: GustPtr, ws: GustPtr, 
     pinv(R) = sum over the kept l of V[:, l] u[:, l]^T / s_l^2 (c x kmax) into P's first kmax columns."""
     var kmax = min(rows, c)
     var u = ws
-    var vv = ws + c * c
-    var sq = ws + 2 * c * c
+    var vv = ws.unsafe_offset(c * c)
+    var sq = ws.unsafe_offset(2 * c * c)
     for i in range(c):  # driver-loop: the words of R and V
         for k in range(c):  # driver-loop: the row's words
-            u[i * c + k] = D64_ZERO if i >= kmax or k < i else (diag[i] if k == i else mm[i * c + k])
-            vv[i * c + k] = D64_ONE if k == i else D64_ZERO
+            u[unsafe_offset=i * c + k] = D64_ZERO if i >= kmax or k < i else (diag[unsafe_offset=i] if k == i else mm[unsafe_offset=i * c + k])
+            vv[unsafe_offset=i * c + k] = D64_ONE if k == i else D64_ZERO
     var tol = dmul(dfrom_int(c), GUST_EPS)
     for _ in range(GUST_SWEEPS):  # driver-loop: the sweeps (until no pair rotates)
         var rotated = False
@@ -240,8 +240,8 @@ def gust_small_unit(mm: GustPtr, rows: Int, c: Int, diag: GustPtr, ws: GustPtr, 
                 var be = D64_ZERO
                 var ga = D64_ZERO
                 for i in range(kmax):  # driver-loop: R's rows, ascending
-                    var ua = u[i * c + a]
-                    var ub = u[i * c + b]
+                    var ua = u[unsafe_offset=i * c + a]
+                    var ub = u[unsafe_offset=i * c + b]
                     al = dadd(al, dmul(ua, ua))
                     be = dadd(be, dmul(ub, ub))
                     ga = dadd(ga, dmul(ua, ub))
@@ -253,38 +253,38 @@ def gust_small_unit(mm: GustPtr, rows: Int, c: Int, diag: GustPtr, ws: GustPtr, 
                 var cs = turn[0]
                 var sn = turn[1]
                 for i in range(kmax):  # driver-loop: R's rows
-                    var ua = u[i * c + a]
-                    var ub = u[i * c + b]
-                    u[i * c + a] = dsub(dmul(cs, ua), dmul(sn, ub))
-                    u[i * c + b] = dadd(dmul(sn, ua), dmul(cs, ub))
+                    var ua = u[unsafe_offset=i * c + a]
+                    var ub = u[unsafe_offset=i * c + b]
+                    u[unsafe_offset=i * c + a] = dsub(dmul(cs, ua), dmul(sn, ub))
+                    u[unsafe_offset=i * c + b] = dadd(dmul(sn, ua), dmul(cs, ub))
                 for i in range(c):  # driver-loop: V's rows
-                    var va = vv[i * c + a]
-                    var vb = vv[i * c + b]
-                    vv[i * c + a] = dsub(dmul(cs, va), dmul(sn, vb))
-                    vv[i * c + b] = dadd(dmul(sn, va), dmul(cs, vb))
+                    var va = vv[unsafe_offset=i * c + a]
+                    var vb = vv[unsafe_offset=i * c + b]
+                    vv[unsafe_offset=i * c + a] = dsub(dmul(cs, va), dmul(sn, vb))
+                    vv[unsafe_offset=i * c + b] = dadd(dmul(sn, va), dmul(cs, vb))
         if not rotated:
             break
     var smax = D64_ZERO
     for l in range(c):  # driver-loop: R's columns: the squared singular values
         var s = D64_ZERO
         for i in range(kmax):  # driver-loop: R's rows, ascending
-            s = dadd(s, dmul(u[i * c + l], u[i * c + l]))
-        sq[l] = s
+            s = dadd(s, dmul(u[unsafe_offset=i * c + l], u[unsafe_offset=i * c + l]))
+        sq[unsafe_offset=l] = s
         var sl = dsqrt(s)
         if dgt(sl, smax):
             smax = sl
     var cut = dmul(GUST_EPS, smax)
     for l in range(c):  # driver-loop: R's columns
-        if not dgt(dsqrt(sq[l]), cut):
+        if not dgt(dsqrt(sq[unsafe_offset=l]), cut):
             continue  # a singular value at most eps x the largest: zero (lstsq's default cond)
-        var inv = ddiv(D64_ONE, sq[l])
+        var inv = ddiv(D64_ONE, sq[unsafe_offset=l])
         for j in range(c):  # driver-loop: P's rows
-            var f = dmul(vv[j * c + l], inv)
+            var f = dmul(vv[unsafe_offset=j * c + l], inv)
             for i in range(kmax):  # driver-loop: R's rows
-                p[j * rows + i] = dadd(p[j * rows + i], dmul(f, u[i * c + l]))
+                p[unsafe_offset=j * rows + i] = dadd(p[unsafe_offset=j * rows + i], dmul(f, u[unsafe_offset=i * c + l]))
 
 
 @always_inline
 def gust_round_unit(i: Int, src: GustPtr, dst: MutPointer[Float32, MutAnyOrigin]):
     """Word i of a table rounded once to float32."""
-    dst[i] = dto_f32(src[i])
+    dst[unsafe_offset=i] = dto_f32(src[unsafe_offset=i])

@@ -301,7 +301,7 @@ struct EtsObj(Objective):
 
     @always_inline
     def seasons(self, x: FP) -> FP:
-        return x + self.n_smooth() + 1 + Int(self.trend)
+        return x.unsafe_offset(self.n_smooth()).unsafe_offset(1).unsafe_offset(Int(self.trend))
 
     @always_inline
     def eval(mut self, x: FP) -> Float32:
@@ -365,9 +365,9 @@ def fourier_fit(y: FP, n: Int, m: Int, qa: FP) -> Tuple[Float32, Float32]:
     """(c0, c1) of the least-squares fit of y on [1, t, cos, sin], t = 1..n,
     angle 2 pi (t mod m) / m: Householder QR, columns in order, sums
     ascending, then back substitution. qa holds 4n + n + 8 floats."""
-    var rhs = qa + 4 * n
-    var dg = rhs + n
-    var cf = dg + 4
+    var rhs = qa.unsafe_offset(4 * n)
+    var dg = rhs.unsafe_offset(n)
+    var cf = dg.unsafe_offset(4)
     var twopi = Float32(6.2831853071795864769)
     for i in range(n):
         var t = i + 1
@@ -493,22 +493,22 @@ def op_ets(t: Int, a: Args):
     f3 gamma (read where fixed)."""
     var n = a.i0
     var h = a.i1
-    var y = a.p0 + t * n
+    var y = a.p0.unsafe_offset(t * n)
     var trend = a.i3 == 1
     var damped = trend and a.i4 != 0
     var season = a.i6
     var m = a.i7 if season != SEAS_N else 1
     var kmax = 6 + (m - 1 if season != SEAS_N else 0)
     var kc = kmax if kmax > 8 else 8
-    var sc = a.p3 + t * a.i8
+    var sc = a.p3.unsafe_offset(t * a.i8)
     var x = sc
-    var lo = x + kc
-    var hi = lo + kc
-    var nm_scr = hi + kc
-    var ring = nm_scr + (kmax + 1) * kmax + (kmax + 1) + 4 * kmax
-    var sinit = ring + m
-    var seas = sinit + m
-    var qa = seas + n
+    var lo = x.unsafe_offset(kc)
+    var hi = lo.unsafe_offset(kc)
+    var nm_scr = hi.unsafe_offset(kc)
+    var ring = nm_scr.unsafe_offset((kmax + 1) * kmax).unsafe_offset(kmax + 1).unsafe_offset(4 * kmax)
+    var sinit = ring.unsafe_offset(m)
+    var seas = sinit.unsafe_offset(m)
+    var qa = seas.unsafe_offset(n)
     # initparam (usual bounds)
     var lo_a = Float32(1e-4)
     var hi_a = Float32(0.9999)
@@ -584,10 +584,10 @@ def op_ets(t: Int, a: Args):
         for j in range(m):
             st(a.p4, t * m + j, ld(ring, j))
     var r = ets_lik(y, n, a.i2, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
-    var fin = a.p5 + t * ets_final_width(m)
+    var fin = a.p5.unsafe_offset(t * ets_final_width(m))
     ets_put_final(fin, r[1], r[2], ring, r[3], season, m)
-    ets_forecast(fin, u[3], trend, season, m, h, a.p1 + t * h)
-    var info = a.p2 + t * 10
+    ets_forecast(fin, u[3], trend, season, m, h, a.p1.unsafe_offset(t * h))
+    var info = a.p2.unsafe_offset(t * 10)
     st(info, 0, u[0])
     st(info, 1, u[1] if trend else Float32(0.0))
     st(info, 2, u[3])
@@ -607,7 +607,7 @@ def op_ets_forecast(t: Int, a: Args):
     i6 season (0 N, 1 A, 2 M), i7 m."""
     var season = a.i6
     var m = a.i7 if season != SEAS_N else 1
-    ets_forecast(a.p0 + t * ets_final_width(m), ld(a.p2, t * 10 + 2), a.i3 == 1, season, m, a.i1, a.p1 + t * a.i1)
+    ets_forecast(a.p0.unsafe_offset(t * ets_final_width(m)), ld(a.p2, t * 10 + 2), a.i3 == 1, season, m, a.i1, a.p1.unsafe_offset(t * a.i1))
 
 
 def op_ets_lik(t: Int, a: Args):
@@ -619,14 +619,14 @@ def op_ets_lik(t: Int, a: Args):
     var n = a.i0
     var season = a.i6
     var m = a.i7 if season != SEAS_N else 1
-    var y = a.p0 + t * n
-    var pr = a.p1 + t * (6 + m)
-    var ring = a.p3 + t * m
+    var y = a.p0.unsafe_offset(t * n)
+    var pr = a.p1.unsafe_offset(t * (6 + m))
+    var ring = a.p3.unsafe_offset(t * m)
     for j in range(m):
         st(ring, j, ld(pr, 6 + j))
     var r = ets_lik(y, n, a.i2, a.i3 == 1, season, m, ring, ld(pr, 0), ld(pr, 1), ld(pr, 2), ld(pr, 3),
                     ld(pr, 4), ld(pr, 5))
-    var o = a.p2 + t * (3 + m)
+    var o = a.p2.unsafe_offset(t * (3 + m))
     st(o, 0, r[0])
     st(o, 1, r[1])
     st(o, 2, r[2])
@@ -644,10 +644,10 @@ def op_ets_init(t: Int, a: Args):
     var n = a.i0
     var season = a.i6
     var m = a.i7 if season != SEAS_N else 1
-    var y = a.p0 + t * n
-    var o = a.p1 + t * (1 + m)
-    var seas = a.p3 + t * a.i8
-    var qa = seas + n
-    var r = ets_init_state(y, n, a.i3 == 1, season, m, o + 2, seas, qa)
+    var y = a.p0.unsafe_offset(t * n)
+    var o = a.p1.unsafe_offset(t * (1 + m))
+    var seas = a.p3.unsafe_offset(t * a.i8)
+    var qa = seas.unsafe_offset(n)
+    var r = ets_init_state(y, n, a.i3 == 1, season, m, o.unsafe_offset(2), seas, qa)
     st(o, 0, r[0])
     st(o, 1, r[1])

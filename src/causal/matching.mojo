@@ -80,7 +80,7 @@ def _u32_of(order: List[Int]) -> List[UInt32]:
 
     def run(unit: Int) {imm chunk, imm n, imm op, imm ow}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            ow[r] = UInt32(op[r])
+            ow[unsafe_offset=r] = UInt32(op[unsafe_offset=r])
 
     host_parallelize(run, units)
     return out^
@@ -97,7 +97,7 @@ def score_caliper(score: F64P, n: Int, caliper_sd: Float64) -> Float64:
 
     def dev(unit: Int) {imm chunk, imm n, imm sw, imm qw, imm mean}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            qw[i] = sq_dev(sw[i], mean)
+            qw[unsafe_offset=i] = sq_dev(sw[unsafe_offset=i], mean)
 
     host_parallelize(dev, units)
     var sd = sqrt_canon(ddiv(bitcast[DType.uint64](fixed_sum(ptr64(sq), n)), dfrom_int(n)))
@@ -141,10 +141,10 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
                             imm shuffle, imm sp0, imm srp0, imm vp0}:
         for j in range(unit * chunk0, min((unit + 1) * chunk0, big)):  # this task's positions
             if j < nc:
-                sp0[j] = csp[op[j]]  # the sorted controls' scores and rows
-                srp0[j] = ctp[op[j]]
+                sp0[unsafe_offset=j] = csp[unsafe_offset=op[unsafe_offset=j]]  # the sorted controls' scores and rows
+                srp0[unsafe_offset=j] = ctp[unsafe_offset=op[unsafe_offset=j]]
             if j < n1:
-                vp0[j] = trp[pmp[j]] if shuffle else trp[j]  # THE TREATED ORDER
+                vp0[unsafe_offset=j] = trp[unsafe_offset=pmp[unsafe_offset=j]] if shuffle else trp[unsafe_offset=j]  # THE TREATED ORDER
 
     host_parallelize(prepare, units0)
     var counts = List[Int](length=n1, fill=0)
@@ -168,8 +168,8 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
         def each(unit: Int) {imm chunk, imm n1, imm vw, imm scw, imm sw, imm srw, imm nc, imm ratio, imm cal,
                              imm tkw, imm cw, imm kw, imm dw_}:
             for r in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's treated rows
-                cw[r] = Int64(nearest_body(scw[Int(vw[r])], sw, srw, nc, ratio, cal, tkw, False, kw + r * ratio,
-                                           dw_ + r * ratio))
+                cw[unsafe_offset=r] = Int64(nearest_body(scw[unsafe_offset=Int(vw[unsafe_offset=r])], sw, srw, nc, ratio, cal, tkw, False, kw.unsafe_offset(r * ratio),
+                                           dw_.unsafe_offset(r * ratio)))
 
         host_parallelize(each, units)
     else:
@@ -187,10 +187,10 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
                                     imm aw, imm ppw, imm pdw, imm fp}:
                 var hit = 0
                 for r in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's treated rows
-                    propose_row(r, scw[Int(vw[r])], sw, srw, nc, cal, tkw, aw, ppw, pdw)
-                    if ppw[r] >= Int64(0):
+                    propose_row(r, scw[unsafe_offset=Int(vw[unsafe_offset=r])], sw, srw, nc, cal, tkw, aw, ppw, pdw)
+                    if ppw[unsafe_offset=r] >= Int64(0):
                         hit = 1
-                fp[unit] = hit
+                fp[unsafe_offset=unit] = hit
 
             host_parallelize(propose, units)
             var proposed = False
@@ -204,7 +204,7 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
 
             def keys(unit: Int) {imm chunk, imm n1, imm ppw, imm i1, imm nc, imm ckw}:
                 for q in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's ranks
-                    ckw[q] = control_key(ppw, i1, q, nc)
+                    ckw[unsafe_offset=q] = control_key(ppw, i1, q, nc)
 
             host_parallelize(keys, units)
             var ids2 = _u32_of(host_sort_ids64(ptr64(ckeys), n1))  # (control, distance, visit position)
@@ -260,7 +260,7 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
 
             def dev(unit: Int) {imm chunk2, imm m, imm yew, imm sqw, imm att}:
                 for i in range(unit * chunk2, min((unit + 1) * chunk2, m)):  # this task's matched treated rows
-                    sqw[i] = sq_dev(yew[i], att)
+                    sqw[unsafe_offset=i] = sq_dev(yew[unsafe_offset=i], att)
 
             host_parallelize(dev, units2)
             var se = nan_word()

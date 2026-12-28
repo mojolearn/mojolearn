@@ -14,7 +14,7 @@ def result_bytes[dt: DType, source: Origin, //](src: Pointer[Scalar[dt], source]
     """The bytes of the `count` words at `src` as a field's `data`: one copy."""
     var bytes = List[UInt8](unsafe_uninit_length=max(count * size_of[Scalar[dt]](), 8))
     if count > 0:
-        unsafe_memcpy(dest=bytes.unsafe_ptr().bitcast[Scalar[dt]](), src=src, count=count)
+        unsafe_memcpy(dest=bytes.unsafe_ptr().unsafe_bitcast[Scalar[dt]](), src=src, count=count)
     return bytes^
 
 

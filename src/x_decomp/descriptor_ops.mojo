@@ -46,7 +46,7 @@ def xd_i32(address: Int) raises -> I32Ptr:
 def xd_float(floats: Int, i: Int) raises -> Float64:
     if floats == 0:
         raise Error("x_decomp native ABI: null float span")
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=floats)[i]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=floats)[unsafe_offset=i]
 
 
 def xd_is_address_op(op: Int) -> Bool:

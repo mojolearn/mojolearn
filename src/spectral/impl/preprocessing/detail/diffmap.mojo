@@ -270,16 +270,16 @@ def dpt_max_kernel(
     while j < n:
         m = dpt_max_step(m, dist.unsafe_load(j))
         j += DPT_TPB
-    part[t] = m
+    part[unsafe_offset=t] = m
     barrier()
     var w = DPT_TPB // 2
     while w >= 1:
         if t < w:
-            part[t] = dpt_max_pair(part[t], part[t + w])
+            part[unsafe_offset=t] = dpt_max_pair(part[unsafe_offset=t], part[unsafe_offset=t + w])
         barrier()
         w = w // 2
     if t == 0:
-        scale.unsafe_store(0, part[0])
+        scale.unsafe_store(0, part[unsafe_offset=0])
 
 
 def dpt_scale_kernel(

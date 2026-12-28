@@ -31,8 +31,8 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= E64_THREADS:
         return
-    var lo = part_l + t * E64_LIMBS
-    var lw = part_w + t * E64_LIMBS
+    var lo = part_l.unsafe_offset(t * E64_LIMBS)
+    var lw = part_w.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         lo.unsafe_store(k, Int64(0))
         lw.unsafe_store(k, Int64(0))
@@ -42,7 +42,7 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
         if inbag.unsafe_load(i) == Float32(0.0):
             var wi = w.unsafe_load(i) if has_w != Int32(0) else Float32(1.0)
             if wi > Float32(0.0):
-                var raw = staged + (Int(n) * Int(stages) if initial else i * Int(stages) + Int(stage)) * Int(dim)
+                var raw = staged.unsafe_offset((Int(n) * Int(stages) if initial else i * Int(stages) + Int(stage)) * Int(dim))
                 var term = gb_oob_term(Int(loss), alpha, y.unsafe_load(i), raw, Int(dim))
                 var wv = sf64_from_f32(wi)
                 e64_add(lo, sf64_mul(wv, term), flags)
@@ -99,7 +99,7 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
         raise Error("ValueError: the out-of-bag loss is not finite")
     var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for k in range(stages + 1):  # small-loop(the curve's words: one division each)
-        op[k] = gb_oob_mean(h_words[2 * k], h_words[2 * k + 1])
+        op[unsafe_offset=k] = gb_oob_mean(h_words[2 * k], h_words[2 * k + 1])
     gb_oob_carry(op, stages + 1)
     _ = d_staged^
     _ = d_y^

@@ -143,7 +143,7 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     var span = 1  # lane w461: the compact strides' product below (an extent 0 counted as 1)
     var sp = _I64P(unsafe_from_address=shape)
     for a in range(rank):  # small-loop(the tensor's axes: at most 8)
-        var extent = Int(sp[a])
+        var extent = Int(sp[unsafe_offset=a])
         if extent < 0:
             raise Error("ValueError: a DLPack tensor with the negative extent " + String(extent))
         # lane w461 (safe input): the element count (a wrapped one passed the NULL data test) and the compact strides
@@ -155,36 +155,36 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
         raise Error("ValueError: a DLPack tensor of " + String(count) + " elements with a NULL data pointer")
     # nothing is written before every refusal above: the words now
     for w in range(ADMIT_STRIDED_WORDS):  # small-loop(the descriptor's 22 words)
-        words[w] = 0
-    words[0] = Int64(data + byte_offset)
-    words[1] = Int64(dtype)
-    words[2] = Int64(rank)
+        words[unsafe_offset=w] = 0
+    words[unsafe_offset=0] = Int64(data + byte_offset)
+    words[unsafe_offset=1] = Int64(dtype)
+    words[unsafe_offset=2] = Int64(rank)
     if not host:
-        words[3] = Int64(vendor)
-        words[4] = Int64(device_id)
+        words[unsafe_offset=3] = Int64(vendor)
+        words[unsafe_offset=4] = Int64(device_id)
         # word 5 (lane w701a; the unused stream word of ABI 15's record, which only the core makes since lane w691): the
         # read-only mark of a device tensor, read where a call WRITES it in place (core/function_call.mojo
         # `_device_views`: nn.init's tensor); a reader takes the tensor as before
         if writable == 0:
-            words[5] = Int64(ADMIT_STRIDED_READ_ONLY)
+            words[unsafe_offset=5] = Int64(ADMIT_STRIDED_READ_ONLY)
     elif writable == 0:
-        words[4] = Int64(ADMIT_STRIDED_READ_ONLY)  # lane w701: read as any array; refused where the call writes it
+        words[unsafe_offset=4] = Int64(ADMIT_STRIDED_READ_ONLY)  # lane w701: read as any array; refused where the call writes it
     var step = item
     var a = rank - 1
     while a >= 0:  # small-loop(the tensor's axes, last first)
-        var extent = Int(sp[a])
-        words[6 + a] = Int64(extent)
+        var extent = Int(sp[unsafe_offset=a])
+        words[unsafe_offset=6 + a] = Int64(extent)
         if strides != 0:
-            words[14 + a] = Int64(Int(_I64P(unsafe_from_address=strides)[a]) * item)  # elements -> bytes
+            words[unsafe_offset=14 + a] = Int64(Int(_I64P(unsafe_from_address=strides)[unsafe_offset=a]) * item)  # elements -> bytes
         else:
-            words[14 + a] = Int64(step)  # compact C order
+            words[unsafe_offset=14 + a] = Int64(step)  # compact C order
         step *= max(extent, 1)
         a -= 1
     var out = _I64P(unsafe_from_address=info)
-    out[0] = Int64(ADMIT_LAYOUT_STRIDED if host else (DLPACK_LAYOUT_DEVICE | dtype))
-    out[1] = Int64(writable)
-    out[2] = Int64(rank)
-    out[3] = 0
+    out[unsafe_offset=0] = Int64(ADMIT_LAYOUT_STRIDED if host else (DLPACK_LAYOUT_DEVICE | dtype))
+    out[unsafe_offset=1] = Int64(writable)
+    out[unsafe_offset=2] = Int64(rank)
+    out[unsafe_offset=3] = 0
     _ = DEVICE_ARRAY_WORDS  # (the device descriptor is the same 22 words: capi MOJOLEARN_DEVICE_ARRAY_WORDS)
 
 
@@ -218,13 +218,13 @@ comptime _LOWERED_WORDS = 26
 def _c_name(keys: Int, i: Int) -> String:
     """Array `i`'s name in a refusal: the caller's key when it gave names, else "array <i>". Refusals only."""
     if keys != 0:
-        var at = Int(_I64P(unsafe_from_address=keys)[i])
+        var at = Int(_I64P(unsafe_from_address=keys)[unsafe_offset=i])
         if at != 0:
             var bytes = List[UInt8]()
             var src = _U8P(unsafe_from_address=at)
             var k = 0
-            while src[k] != 0 and k < 256:  # small-loop(the bytes of one array name, at most 256 in a refusal)
-                bytes.append(src[k])
+            while src[unsafe_offset=k] != 0 and k < 256:  # small-loop(the bytes of one array name, at most 256 in a refusal)
+                bytes.append(src[unsafe_offset=k])
                 k += 1
             return text_admitted(bytes^)
     return "array " + String(i)
@@ -236,9 +236,9 @@ def _lowered_word(word: Int, info: Int, what: String, inout_refused: Bool) raise
     must write it (`inout_refused`: a block's output array) and taken read-only where writing is only allowed (a copy=False
     X: the core then copies, as for any read-only array)."""
     var out = _I64P(unsafe_from_address=info)
-    var lowered = Int(out[0])
+    var lowered = Int(out[unsafe_offset=0])
     if (word & _DLPACK_ARRAY_INOUT) != 0:
-        if Int(out[1]) != 0:
+        if Int(out[unsafe_offset=1]) != 0:
             lowered |= _DLPACK_ARRAY_INOUT
         elif inout_refused:
             raise Error("ValueError: " + what + ": a DLPack tensor its producer marked read-only cannot be written by "
@@ -276,18 +276,18 @@ def _text_lowered(desc: Int, what: String, check: Bool) raises -> Int:
     if desc == 0:
         raise Error("ValueError: " + what + ": the array descriptor is NULL")
     var w = _I64P(unsafe_from_address=desc)
-    if Int(w[1]) != _TEXT_CODE or Int(w[4]) != 0:
+    if Int(w[unsafe_offset=1]) != _TEXT_CODE or Int(w[unsafe_offset=4]) != 0:
         raise Error("ValueError: " + what + ": a described TEXT array's dtype word is MOJOLEARN_DTYPE_TEXT and its flags "
-            + "0, got " + String(Int(w[1])) + " and " + String(Int(w[4])))
+            + "0, got " + String(Int(w[unsafe_offset=1])) + " and " + String(Int(w[unsafe_offset=4])))
     if check:
-        var rank = Int(w[2])
+        var rank = Int(w[unsafe_offset=2])
         if rank < 1 or rank > 2:
             raise Error("ValueError: " + what + ": texts are given as a vector or a matrix, got rank " + String(rank))
-        var values = Int(w[6])
+        var values = Int(w[unsafe_offset=6])
         if rank == 2:
-            values = checked_mul(values, Int(w[7]), "a TEXT array's extents")
-        text_values_hold(what, Int(w[0]), Int(w[5]), values)
-    return Int(w[0])
+            values = checked_mul(values, Int(w[unsafe_offset=7]), "a TEXT array's extents")
+        text_values_hold(what, Int(w[unsafe_offset=0]), Int(w[unsafe_offset=5]), values)
+    return Int(w[unsafe_offset=0])
 
 
 struct DLPackLowered(Movable):
@@ -342,7 +342,7 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
     var dw = _I64P(unsafe_from_address=dtypes)
     var count = 0
     for i in range(n):  # small-loop(the call's arrays: two compares each)
-        var word = Int(dw[i])
+        var word = Int(dw[unsafe_offset=i])
         if word >= 0 and (word & _TEXT_DESCRIBED_MASK) == _TEXT_DESCRIBED:
             count += 1
         elif word >= 0 and (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) != 0:
@@ -361,10 +361,10 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
     low.shape_copy = List[Int](capacity=n)
     low.dtype_copy = List[Int64](capacity=n)
     for i in range(n):  # small-loop(the call's arrays: the block copied once, only when it holds a DLPack tensor)
-        low.ptr_copy.append(Int(ap[i]))
-        low.rank_copy.append(_I64P(unsafe_from_address=ranks)[i] if ranks != 0 else Int64(0))
-        low.shape_copy.append(Int(_I64P(unsafe_from_address=shapes)[i]) if shapes != 0 else 0)
-        low.dtype_copy.append(dw[i])
+        low.ptr_copy.append(Int(ap[unsafe_offset=i]))
+        low.rank_copy.append(_I64P(unsafe_from_address=ranks)[unsafe_offset=i] if ranks != 0 else Int64(0))
+        low.shape_copy.append(Int(_I64P(unsafe_from_address=shapes)[unsafe_offset=i]) if shapes != 0 else 0)
+        low.dtype_copy.append(dw[unsafe_offset=i])
     low.words = List[Int64](length=count * _LOWERED_WORDS, fill=Int64(0))
     var base = Int(low.words.unsafe_ptr())
     var k = 0
@@ -373,7 +373,7 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
         if word >= 0 and (word & _TEXT_DESCRIBED_MASK) == _TEXT_DESCRIBED:
             var texts = low.ptr_copy[i]
             low.ptr_copy[i] = _text_lowered(texts, _c_name(keys, i), check_text)
-            low.rank_copy[i] = _I64P(unsafe_from_address=texts)[2]
+            low.rank_copy[i] = _I64P(unsafe_from_address=texts)[unsafe_offset=2]
             low.dtype_copy[i] = Int64((word & ~ADMIT_LAYOUT_STRIDED)
                                       | (LOWERED_TEXT_MATRIX if mark_matrix and low.rank_copy[i] == 2 else 0))
             low.shape_copy[i] = texts + 6 * 8  # the caller's descriptor's extents, borrowed as its data is
@@ -396,7 +396,7 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
             raise Error(String(error) + " (" + _c_name(keys, i) + ")")
         low.dtype_copy[i] = Int64(_lowered_word(word, info, _c_name(keys, i), True))
         low.ptr_copy[i] = desc
-        low.rank_copy[i] = _I64P(unsafe_from_address=info)[2]
+        low.rank_copy[i] = _I64P(unsafe_from_address=info)[unsafe_offset=2]
         low.shape_copy[i] = desc + 6 * 8  # the description's extents, words 6 .. 13
         k += 1
     low.arrays = Int(low.ptr_copy.unsafe_ptr())
@@ -421,7 +421,7 @@ def dlpack_lower_sizing(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
     var dw = _I64P(unsafe_from_address=dtypes)
     var marked = -1
     for i in range(n):  # small-loop(the call's arrays: one compare each)
-        var word = Int(dw[i])
+        var word = Int(dw[unsafe_offset=i])
         if word >= 0 and (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE | ADMIT_LAYOUT_STRIDED)) != 0:
             marked = i
             break
@@ -435,12 +435,12 @@ def dlpack_lower_sizing(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
     var ap = _I64P(unsafe_from_address=low.arrays)
     low.element_copy = List[Int64](capacity=n)
     for i in range(n):  # small-loop(the call's arrays)
-        var word = Int(lw[i])
-        var at = Int(ap[i])
+        var word = Int(lw[unsafe_offset=i])
+        var at = Int(ap[unsafe_offset=i])
         if word >= 0 and (word & ADMIT_LAYOUT_STRIDED) != 0 and at != 0:
-            low.element_copy.append(_I64P(unsafe_from_address=at)[1])  # the descriptor's element dtype
+            low.element_copy.append(_I64P(unsafe_from_address=at)[unsafe_offset=1])  # the descriptor's element dtype
         else:
-            low.element_copy.append(lw[i])
+            low.element_copy.append(lw[unsafe_offset=i])
     low.element_dtypes = Int(low.element_copy.unsafe_ptr())
     return low^
 
@@ -513,16 +513,16 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, beside: Bool) raises -> I
     (`_direct_word_check` refuses this bit beside them), and a device record without the bit is refused above. The words
     live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays."""
     var words = _I64P(unsafe_from_address=record)
-    if Int(words[1]) != 0 or Int(words[2]) != 2:  # (MOJOLEARN_DTYPE_F32)
+    if Int(words[unsafe_offset=1]) != 0 or Int(words[unsafe_offset=2]) != 2:  # (MOJOLEARN_DTYPE_F32)
         raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
-            + String(Int(words[1])) + " of rank " + String(Int(words[2])))
-    if Int(words[6]) != rows or Int(words[7]) != cols:
-        raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[6])) + " x "
-            + String(Int(words[7])) + ", and the call says " + String(rows) + " x " + String(cols))
+            + String(Int(words[unsafe_offset=1])) + " of rank " + String(Int(words[unsafe_offset=2])))
+    if Int(words[unsafe_offset=6]) != rows or Int(words[unsafe_offset=7]) != cols:
+        raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
+            + String(Int(words[unsafe_offset=7])) + ", and the call says " + String(rows) + " x " + String(cols))
     if beside:
         raise Error("TypeError: X lent on the device (the session's own record) takes y and sample_weight as host arrays: "
             + "one of them is a device array")
-    return Int(words[0])
+    return Int(words[unsafe_offset=0])
 
 
 def dlpack_free(managed: Int, flags: Int):
@@ -536,6 +536,6 @@ def dlpack_free(managed: Int, flags: Int):
     if code == 0:
         return
     var word = code
-    var deleter = UnsafePointer(to=word).bitcast[DLPackDeleter]()[]
+    var deleter = Pointer(to=word).unsafe_bitcast[DLPackDeleter]()[]
     _ = word
     deleter(managed)

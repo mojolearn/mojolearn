@@ -191,8 +191,8 @@ def _plan_features(
     checks, in feature order, plus whether the feature's borders are
     non-decreasing (the bisection's precondition, DEVIATION 2901)."""
     for f in range(n_features):
-        var lo = Int(border_offsets_p[f])
-        var hi = Int(border_offsets_p[f + 1])
+        var lo = Int(border_offsets_p[unsafe_offset=f])
+        var hi = Int(border_offsets_p[unsafe_offset=f + 1])
         if hi < lo or lo < 0:
             raise Error("gbdt host: border offsets are not a prefix scan")
         var n_b = hi - lo
@@ -203,10 +203,10 @@ def _plan_features(
             )
         var sorted = True
         for b in range(1, n_b):
-            if not (borders_p[lo + b - 1] <= borders_p[lo + b]):
+            if not (borders_p[unsafe_offset=lo + b - 1] <= borders_p[unsafe_offset=lo + b]):
                 sorted = False
         ref cf = layout.features[f]
-        var treat = Int(nan_p[f])
+        var treat = Int(nan_p[unsafe_offset=f])
         plan.f_lo.append(lo)
         plan.f_n.append(n_b)
         plan.f_sorted.append(UInt8(1) if sorted else UInt8(0))
@@ -263,7 +263,7 @@ def _binarize_block(
         var mask = f_mask.unsafe_load(f)
         var shift = f_shift.unsafe_load(f)
         var src = f * n_rows + row0
-        var bp = borders_p + lo
+        var bp = borders_p.unsafe_offset(lo)
         for r in range(nb):
             var v: Float32
             if row_major:
@@ -347,15 +347,15 @@ def _plan_oblivious(
     `mask << shift`, `bin_idx << shift`, and the predicate off the model;
     every check of the old per-tree loop, in tree order."""
     for t in range(n_trees):
-        var lo = Int(tree_offsets_p[t])
-        var hi = Int(tree_offsets_p[t + 1])
+        var lo = Int(tree_offsets_p[unsafe_offset=t])
+        var hi = Int(tree_offsets_p[unsafe_offset=t + 1])
         if lo < 0 or hi < lo or hi > n_splits:
             raise Error("gbdt host: tree offsets are not a prefix scan inside the split arrays")
         var depth = hi - lo
         if depth > GBDT_HOST_MAX_DEPTH:
             raise Error("gbdt host: tree " + String(t) + " depth " + String(depth) + " is not sane")
-        var leaf_lo = Int(leaf_offsets_p[t])
-        var leaf_hi = Int(leaf_offsets_p[t + 1])
+        var leaf_lo = Int(leaf_offsets_p[unsafe_offset=t])
+        var leaf_hi = Int(leaf_offsets_p[unsafe_offset=t + 1])
         var n_values = (1 << depth) * dim
         if leaf_lo < 0 or leaf_hi - leaf_lo != n_values or leaf_hi > n_leaf_values:
             raise Error(
@@ -368,18 +368,18 @@ def _plan_oblivious(
         plan.t_leaf.append(leaf_lo)
         for level in range(depth):
             var fid = _check_split_feature(
-                layout, split_feature_p[lo + level], split_take_bin_p[lo + level],
+                layout, split_feature_p[unsafe_offset=lo + level], split_take_bin_p[unsafe_offset=lo + level],
                 n_features, "tree " + String(t) + " level " + String(level),
             )
             ref cf = layout.features[fid]
-            var bin_idx = Int(split_bin_p[lo + level])
+            var bin_idx = Int(split_bin_p[unsafe_offset=lo + level])
             if bin_idx < 0:
                 raise Error("gbdt host: tree " + String(t) + " level " + String(level) + " has a negative bin")
             plan.r_col.append(Int(cf.offset))
             plan.r_mask.append(cf.mask << cf.shift)
             plan.r_shift.append(cf.shift)
             plan.r_val.append(UInt32(bin_idx) << cf.shift)
-            plan.r_eq.append(UInt8(1) if split_take_bin_p[lo + level] != 0 else UInt8(0))
+            plan.r_eq.append(UInt8(1) if split_take_bin_p[unsafe_offset=lo + level] != 0 else UInt8(0))
             plan.r_left.append(0)
             plan.r_right.append(0)
 
@@ -453,14 +453,14 @@ def _plan_non_symmetric(
     of the old per-tree loop in tree order. A tree with no nodes is the
     constant tree: every row lands in bin 0."""
     for t in range(n_trees):
-        var lo = Int(tree_offsets_p[t])
-        var hi = Int(tree_offsets_p[t + 1])
+        var lo = Int(tree_offsets_p[unsafe_offset=t])
+        var hi = Int(tree_offsets_p[unsafe_offset=t + 1])
         if lo < 0 or hi < lo or hi > n_nodes_total:
             raise Error("gbdt host: tree offsets are not a prefix scan inside the node arrays")
         var n_nodes = hi - lo
         var n_bins = n_nodes + 1
-        var leaf_lo = Int(leaf_offsets_p[t])
-        var leaf_hi = Int(leaf_offsets_p[t + 1])
+        var leaf_lo = Int(leaf_offsets_p[unsafe_offset=t])
+        var leaf_hi = Int(leaf_offsets_p[unsafe_offset=t + 1])
         if leaf_lo < 0 or leaf_hi - leaf_lo != n_bins * dim or leaf_hi > n_leaf_values:
             raise Error(
                 "gbdt host: non-symmetric tree " + String(t) + " has " + String(n_bins)
@@ -472,13 +472,13 @@ def _plan_non_symmetric(
         plan.t_leaf.append(leaf_lo)
         for i in range(n_nodes):
             var fid = _check_split_feature(
-                layout, node_feature_p[lo + i], node_take_bin_p[lo + i],
+                layout, node_feature_p[unsafe_offset=lo + i], node_take_bin_p[unsafe_offset=lo + i],
                 n_features, "non-symmetric node " + String(i) + " of tree " + String(t),
             )
             ref cf = layout.features[fid]
-            var bin = Int(node_bin_p[lo + i])
-            var left = Int(node_left_p[lo + i])
-            var right = Int(node_right_p[lo + i])
+            var bin = Int(node_bin_p[unsafe_offset=lo + i])
+            var left = Int(node_left_p[unsafe_offset=lo + i])
+            var right = Int(node_right_p[unsafe_offset=lo + i])
             # their `CB_ENSURE(LeftSubtree >= 1 && RightSubtree >= 1)`
             # (`non_symmetric_tree.mojo:151-153`)
             if bin < 0 or left < 1 or right < 1:
@@ -491,7 +491,7 @@ def _plan_non_symmetric(
             plan.r_mask.append(cf.mask)
             plan.r_shift.append(cf.shift)
             plan.r_val.append(UInt32(bin))
-            plan.r_eq.append(UInt8(1) if node_take_bin_p[lo + i] != 0 else UInt8(0))
+            plan.r_eq.append(UInt8(1) if node_take_bin_p[unsafe_offset=lo + i] != 0 else UInt8(0))
             plan.r_left.append(left)
             plan.r_right.append(right)
 
@@ -795,15 +795,15 @@ def gbdt_host_predict(
                     + " trees for " + String(n_stages) + " stages")
     if len(output) < n_rows * dim * (n_stages if capture != 0 else 1):
         raise Error("gbdt host: output holds fewer than n_rows * dim values")
-    if Int(tree_offsets_p[0]) != 0 or Int(tree_offsets_p[n_trees]) != n_splits:
+    if Int(tree_offsets_p[unsafe_offset=0]) != 0 or Int(tree_offsets_p[unsafe_offset=n_trees]) != n_splits:
         raise Error("gbdt host: tree_offsets must start at 0 and end at n_splits")
-    if Int(leaf_offsets_p[0]) != 0 or Int(leaf_offsets_p[n_trees]) != n_leaf_values:
+    if Int(leaf_offsets_p[unsafe_offset=0]) != 0 or Int(leaf_offsets_p[unsafe_offset=n_trees]) != n_leaf_values:
         raise Error("gbdt host: leaf_offsets must start at 0 and end at n_leaf_values")
     var fold_counts = List[Int](capacity=n_features)
     var one_hot = List[Bool](capacity=n_features)
     for f in range(n_features):
-        fold_counts.append(Int(fold_counts_p[f]))
-        one_hot.append(one_hot_p[f] != 0)
+        fold_counts.append(Int(fold_counts_p[unsafe_offset=f]))
+        one_hot.append(one_hot_p[unsafe_offset=f] != 0)
     var layout = build_layout(fold_counts, one_hot)
     var plan = _GbdtHostPlan(layout.columns)
     _plan_features(plan, n_features, border_offsets_p, borders_p, nan_p, layout)
@@ -840,7 +840,7 @@ def gbdt_host_predict(
         if hi > n_rows:
             hi = n_rows
         _walk_rows[False](
-            pp[], xp, borders_p, leaves_p, op, fp + c * GBDT_HOST_FAIL_WORDS,
+            pp[], xp, borders_p, leaves_p, op, fp.unsafe_offset(c * GBDT_HOST_FAIL_WORDS),
             n_rows, n_features, dim, n_trees, non_symmetric, seed, rest[], lo, hi,
             row_major, capture, n_stages,
         )
@@ -850,7 +850,7 @@ def gbdt_host_predict(
                                imm chunk, imm n_rows, imm n_features, imm dim, imm n_trees,
                                imm non_symmetric, imm seed, imm rest, imm row_major, imm capture, imm n_stages}:
         _walk_rows[True](
-            pp[], xp, borders_p, leaves_p, op, fp + c * GBDT_HOST_FAIL_WORDS,
+            pp[], xp, borders_p, leaves_p, op, fp.unsafe_offset(c * GBDT_HOST_FAIL_WORDS),
             n_rows, n_features, dim, n_trees, non_symmetric, seed, rest[], c * chunk, min((c + 1) * chunk, n_rows),
             row_major, capture, n_stages,
         )

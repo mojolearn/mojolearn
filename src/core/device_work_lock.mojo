@@ -255,7 +255,7 @@ def _wait_word(word: _Words, me: Int64):
 def _guest_mark(words: _Words) -> Int:
     """The record the calling thread is a guest of (the lending split's task
     it runs), 0 when none; one load before any split ever lent a lock."""
-    var key = Atomic.load[ordering=Ordering.ACQUIRE](words + _KEY_AT)
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_KEY_AT))
     if key == 0:
         return 0
     return external_call["pthread_getspecific", Int](Int(key - 1))
@@ -273,30 +273,30 @@ def _record(words: _Words, me: Int64, mark: Int, pinned: Bool) -> _Words:
     if pinned:
         return words
     if mark > DEVICE_WORK_IN_TASK:  # 1: a task of a split that lent nothing (no record)
-        device = Int(_Words(unsafe_from_address=mark)[_INDEX])
-    if Atomic.load[ordering=Ordering.ACQUIRE](words + _BOUND_AT) != 0:
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + _OWNER) == me:
+        device = Int(_Words(unsafe_from_address=mark)[unsafe_offset=_INDEX])
+    if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_BOUND_AT)) != 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_OWNER)) == me:
             return words  # (device 0's record, held by this thread: ROOT-0 NESTING above)
         for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
-            if Atomic.load[ordering=Ordering.ACQUIRE](words + _PLANS_AT + 2 * s) == me:
-                device = Int(words[_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
+            if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
+                device = Int(words[unsafe_offset=_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
                 break
-    return words + device * _REC
+    return words.unsafe_offset(device * _REC)
 
 
 def _guest_take(rec: _Words, me: Int64) -> Bool:
     """Enter a lent record as a guest (one at a time on the device). False when
     the lend ended meanwhile: the caller takes the record as an owner."""
-    if Atomic.load[ordering=Ordering.ACQUIRE](rec + _GUEST) == me:
-        rec[_GUEST_DEPTH] = rec[_GUEST_DEPTH] + 1
+    if Atomic.load[ordering=Ordering.ACQUIRE](rec.unsafe_offset(_GUEST)) == me:
+        rec[unsafe_offset=_GUEST_DEPTH] = rec[unsafe_offset=_GUEST_DEPTH] + 1
         return True
-    _wait_word(rec + _GUEST, me)
+    _wait_word(rec.unsafe_offset(_GUEST), me)
     # the lend may have ended between the test and the take: the lender waits
     # for the guest word after it clears `lent`, so one of the two sees the
     # other (both sequentially consistent)
-    if Atomic.load[ordering=Ordering.SEQUENTIAL](rec + _LENT) != 0:
+    if Atomic.load[ordering=Ordering.SEQUENTIAL](rec.unsafe_offset(_LENT)) != 0:
         return True
-    Atomic.store[ordering=Ordering.RELEASE](rec + _GUEST, Int64(0))
+    Atomic.store[ordering=Ordering.RELEASE](rec.unsafe_offset(_GUEST), Int64(0))
     return False
 
 
@@ -318,10 +318,10 @@ def _take(at: Int) -> Int:
     var mark = _guest_mark(words)
     var rec = _record(words, me, mark, pinned)
     while True:  # driver-loop: at most twice (a lend that ended while a guest entered)
-        var owner = Atomic.load[ordering=Ordering.ACQUIRE](rec + _OWNER)
+        var owner = Atomic.load[ordering=Ordering.ACQUIRE](rec.unsafe_offset(_OWNER))
         if owner == me:
-            if Atomic.load[ordering=Ordering.ACQUIRE](rec + _LENT) == 0:
-                rec[_DEPTH] = rec[_DEPTH] + 1
+            if Atomic.load[ordering=Ordering.ACQUIRE](rec.unsafe_offset(_LENT)) == 0:
+                rec[unsafe_offset=_DEPTH] = rec[unsafe_offset=_DEPTH] + 1
                 return Int(rec)
             # the owner running a task of its own lent split: a guest like its workers
             if _guest_take(rec, me):
@@ -329,12 +329,12 @@ def _take(at: Int) -> Int:
             continue
         # only a task of the lending split is a guest (module note, WHO IS A
         # GUEST); any other thread waits for the owner
-        if owner != 0 and mark == Int(rec) and Atomic.load[ordering=Ordering.ACQUIRE](rec + _LENT) != 0:
+        if owner != 0 and mark == Int(rec) and Atomic.load[ordering=Ordering.ACQUIRE](rec.unsafe_offset(_LENT)) != 0:
             if _guest_take(rec, me):
                 return Int(rec) + 1
             continue
-        _wait_word(rec + _OWNER, me)
-        _ = Atomic[Int64].fetch_add(words + _HELD_AT, Int64(1))
+        _wait_word(rec.unsafe_offset(_OWNER), me)
+        _ = Atomic[Int64].fetch_add(words.unsafe_offset(_HELD_AT), Int64(1))
         return Int(rec)
 
 
@@ -351,20 +351,20 @@ def device_work_give(token: Int):
 def _give(token: Int):
     if (token & 1) != 0:
         var rec = _Words(unsafe_from_address=token - 1)
-        if rec[_GUEST_DEPTH] > 0:
-            rec[_GUEST_DEPTH] = rec[_GUEST_DEPTH] - 1
+        if rec[unsafe_offset=_GUEST_DEPTH] > 0:
+            rec[unsafe_offset=_GUEST_DEPTH] = rec[unsafe_offset=_GUEST_DEPTH] - 1
             return
-        Atomic.store[ordering=Ordering.RELEASE](rec + _GUEST, Int64(0))
+        Atomic.store[ordering=Ordering.RELEASE](rec.unsafe_offset(_GUEST), Int64(0))
         return
     var rec = _Words(unsafe_from_address=token)
-    if rec[_DEPTH] > 0:
-        rec[_DEPTH] = rec[_DEPTH] - 1
+    if rec[unsafe_offset=_DEPTH] > 0:
+        rec[unsafe_offset=_DEPTH] = rec[unsafe_offset=_DEPTH] - 1
         return
     # the table's HELD word: the record of device d sits at table + d records
     # (its index is the record's `_INDEX` word, written once at creation)
-    var words = _Words(unsafe_from_address=token - Int(rec[_INDEX]) * _REC * 8)
-    _ = Atomic[Int64].fetch_add(words + _HELD_AT, Int64(-1))
-    Atomic.store[ordering=Ordering.RELEASE](rec + _OWNER, Int64(0))
+    var words = _Words(unsafe_from_address=token - Int(rec[unsafe_offset=_INDEX]) * _REC * 8)
+    _ = Atomic[Int64].fetch_add(words.unsafe_offset(_HELD_AT), Int64(-1))
+    Atomic.store[ordering=Ordering.RELEASE](rec.unsafe_offset(_OWNER), Int64(0))
 
 
 struct DeviceWorkHold(Movable):
@@ -400,7 +400,7 @@ struct DeviceWorkHold(Movable):
         self.own = 0
 
     @always_inline
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         device_work_give(self.token)
         device_work_give(self.own)
 
@@ -431,7 +431,7 @@ def device_work_held_device_at(words: Int) -> Int:
     if words == 0:
         return 0
     var table = _Words(unsafe_from_address=words)
-    return Int(_record(table, _me(), _guest_mark(table), False)[_INDEX])
+    return Int(_record(table, _me(), _guest_mark(table), False)[unsafe_offset=_INDEX])
 
 
 # lane leftovers-a: device_work_region_word removed (the region count is no longer kept: each host task marks its
@@ -466,7 +466,7 @@ def device_work_split_claim(words: Int, want: Int, limit: Int) -> Int:
     if words == 0 or want < 2 or limit < 2:
         return 1
     var take = min(want, limit)
-    var w = _Words(unsafe_from_address=words) + _BUSY_AT
+    var w = _Words(unsafe_from_address=words).unsafe_offset(_BUSY_AT)
     var expected = Int64(0)
     if Atomic.compare_exchange[
         success_ordering=Ordering.SEQUENTIAL,
@@ -489,13 +489,13 @@ def device_work_split_release(words: Int, taken: Int):
     """Give back what `device_work_split_claim` answered (1: nothing was claimed)."""
     if words == 0 or taken < 2:
         return
-    _ = Atomic[Int64].fetch_add(_Words(unsafe_from_address=words) + _BUSY_AT, Int64(-taken))
+    _ = Atomic[Int64].fetch_add(_Words(unsafe_from_address=words).unsafe_offset(_BUSY_AT), Int64(-taken))
 
 
 def _guest_key(words: _Words) -> Int:
     """The guests' pthread key, created at the first lend of the process (a
     racing creator that loses deletes its own key)."""
-    var key = Atomic.load[ordering=Ordering.ACQUIRE](words + _KEY_AT)
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_KEY_AT))
     if key != 0:
         return Int(key - 1)
     var made = List[Int64](length=1, fill=Int64(0))
@@ -506,7 +506,7 @@ def _guest_key(words: _Words) -> Int:
     if Atomic.compare_exchange[
         success_ordering=Ordering.SEQUENTIAL,
         failure_ordering=Ordering.ACQUIRE,
-    ](words + _KEY_AT, expected, mine):
+    ](words.unsafe_offset(_KEY_AT), expected, mine):
         return Int(mine - 1)
     _ = external_call["pthread_key_delete", c_int](Int(mine - 1))
     return Int(expected - 1)
@@ -523,13 +523,13 @@ def device_work_lend_at(words: Int) -> Int:
     if words == 0:
         return 0
     var w = _Words(unsafe_from_address=words)
-    if Atomic.load[ordering=Ordering.ACQUIRE](w + _HELD_AT) == 0:
+    if Atomic.load[ordering=Ordering.ACQUIRE](w.unsafe_offset(_HELD_AT)) == 0:
         return 0
     var me = _me()
     for d in range(DEVICE_WORK_DEVICES):  # driver-loop: over the device records (only while some thread holds one)
-        var rec = w + d * _REC
-        if Atomic.load[ordering=Ordering.ACQUIRE](rec + _OWNER) == me:
-            Atomic.store[ordering=Ordering.SEQUENTIAL](rec + _LENT, Int64(1))
+        var rec = w.unsafe_offset(d * _REC)
+        if Atomic.load[ordering=Ordering.ACQUIRE](rec.unsafe_offset(_OWNER)) == me:
+            Atomic.store[ordering=Ordering.SEQUENTIAL](rec.unsafe_offset(_LENT), Int64(1))
             return Int(rec)
     return 0
 
@@ -577,8 +577,8 @@ def device_work_lend_end(lent: Int):
     if lent == 0:
         return
     var rec = _Words(unsafe_from_address=lent)
-    Atomic.store[ordering=Ordering.SEQUENTIAL](rec + _LENT, Int64(0))
-    while Atomic.load[ordering=Ordering.SEQUENTIAL](rec + _GUEST) != 0:  # driver-loop: wait for a guest that entered before the lend ended
+    Atomic.store[ordering=Ordering.SEQUENTIAL](rec.unsafe_offset(_LENT), Int64(0))
+    while Atomic.load[ordering=Ordering.SEQUENTIAL](rec.unsafe_offset(_GUEST)) != 0:  # driver-loop: wait for a guest that entered before the lend ended
         _ = external_call["sched_yield", c_int]()
 
 
@@ -598,9 +598,9 @@ def device_work_plan_bind(root: Int):
         if Atomic.compare_exchange[
             success_ordering=Ordering.SEQUENTIAL,
             failure_ordering=Ordering.RELAXED,
-        ](words + _PLANS_AT + 2 * s, expected, me):
-            words[_PLANS_AT + 2 * s + 1] = Int64(max(root, 0))
-            _ = Atomic[Int64].fetch_add(words + _BOUND_AT, Int64(1))
+        ](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s), expected, me):
+            words[unsafe_offset=_PLANS_AT + 2 * s + 1] = Int64(max(root, 0))
+            _ = Atomic[Int64].fetch_add(words.unsafe_offset(_BOUND_AT), Int64(1))
             return
     # more than 64 bound plans at once: this one's work takes device 0's lock
     # (one lock for two devices: slower, never unsafe)
@@ -618,8 +618,8 @@ def device_work_plan_slot() -> Int:
     var words = _Words(unsafe_from_address=at)
     var me = _me()
     for s in range(_PLAN_SLOTS):  # driver-loop: over the bound-plan slots (once per held plan)
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + _PLANS_AT + 2 * s) == me:
-            return Int(words + _PLANS_AT + 2 * s + 1)
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
+            return Int(words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s).unsafe_offset(1))
     return 0
 
 
@@ -628,7 +628,7 @@ def device_work_plan_root_set(root_word: Int, root: Int):
     """The calling thread's bound plan now roots at `root` (`root_word` from `device_work_plan_slot`; 0: nothing).
     Only the owning thread reads its slot's root (`_record`), between its device-work calls, so a plain store."""
     if root_word != 0:
-        _Words(unsafe_from_address=root_word)[0] = Int64(max(root, 0))
+        _Words(unsafe_from_address=root_word)[unsafe_offset=0] = Int64(max(root, 0))
 
 
 def device_work_plan_unbind():
@@ -641,7 +641,7 @@ def device_work_plan_unbind():
     var words = _Words(unsafe_from_address=at)
     var me = _me()
     for s in range(_PLAN_SLOTS):  # driver-loop: over the bound-plan slots
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + _PLANS_AT + 2 * s) == me:
-            _ = Atomic[Int64].fetch_add(words + _BOUND_AT, Int64(-1))
-            Atomic.store[ordering=Ordering.RELEASE](words + _PLANS_AT + 2 * s, Int64(0))
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
+            _ = Atomic[Int64].fetch_add(words.unsafe_offset(_BOUND_AT), Int64(-1))
+            Atomic.store[ordering=Ordering.RELEASE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s), Int64(0))
             return

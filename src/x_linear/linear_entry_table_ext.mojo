@@ -130,15 +130,15 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("x_linear ops: fit header is short")
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         want_a = XL_FIT_ADDRESSES_KEPT if na == XL_FIT_ADDRESSES_KEPT else XL_FIT_ADDRESSES
-        want_p = XL_FIT_HEADER + p[8]
-        want_f = p[9]
+        want_p = XL_FIT_HEADER + p[unsafe_offset=8]
+        want_f = p[unsafe_offset=9]
     elif operation == XL_OP_FIT_FOLD:
         if np < XL_FOLD_HEADER:
             raise Error("x_linear ops: fold fit header is short")
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         want_a = 3
-        want_p = XL_FOLD_HEADER + p[11]
-        want_f = p[12]
+        want_p = XL_FOLD_HEADER + p[unsafe_offset=11]
+        want_f = p[unsafe_offset=12]
     elif operation == XL_OP_DECISION:
         want_a = 3
         want_p = 5
@@ -190,7 +190,7 @@ def xl_ops_int32(pp: Int, offset: Int, count: Int) -> List[Int32]:
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var words = List[Int32](capacity=max(count, 1))
     for i in range(count):  # small-loop(the route's integer hyperparameters, not data)
-        words.append(Int32(p[offset + i]))
+        words.append(Int32(p[unsafe_offset=offset + i]))
     return words^
 
 
@@ -200,7 +200,7 @@ def xl_ops_float32(ff: Int, count: Int) -> List[Float32]:
     var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     var words = List[Float32](capacity=max(count, 1))
     for i in range(count):  # small-loop(the route's float hyperparameters, not data)
-        words.append(Float32(f[i]))
+        words.append(Float32(f[unsafe_offset=i]))
     return words^
 
 

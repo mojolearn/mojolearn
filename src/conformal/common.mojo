@@ -144,7 +144,7 @@ def sorted_words_into(values: F64P, n: Int, dst: F64P):
 
     def gather(unit: Int) {imm chunk, imm n, imm dst, imm ip, imm values}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            dst[j] = values[ip[j]]
+            dst[unsafe_offset=j] = values[unsafe_offset=ip[unsafe_offset=j]]
 
     host_parallelize(gather, units)
     _ = len(ids)
@@ -190,7 +190,7 @@ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
 
         def own(unit: Int) {imm chunk, imm n, imm folds}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                folds[i] = Int32(i)
+                folds[unsafe_offset=i] = Int32(i)
 
         host_parallelize(own, units)
         return
@@ -201,7 +201,7 @@ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
     def draw(unit: Int) {imm chunk, imm n, imm kp, imm key}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows: one Philox position each
             # The 52 high bits are exact in a float64 (< 2^53); a tie is broken by the row index (the sort's rule).
-            kp[i] = dv(cw_fold_key(key, i))
+            kp[unsafe_offset=i] = dv(cw_fold_key(key, i))
 
     host_parallelize(draw, units)
     var ids = host_sort_ids64(kp, n)
@@ -209,7 +209,7 @@ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
 
     def place(unit: Int) {imm chunk, imm n, imm ip, imm folds, imm n_splits}:
         for p in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's shuffled positions
-            folds[ip[p]] = Int32(fold_of_position(p, n, n_splits))
+            folds[unsafe_offset=ip[unsafe_offset=p]] = Int32(fold_of_position(p, n, n_splits))
 
     host_parallelize(place, units)
     _ = len(keys)
@@ -256,9 +256,9 @@ def first_bad_code(codes: F64P, n: Int, k_classes: Int) -> Int:
 
     def scan(unit: Int) {imm chunk, imm n, imm codes, imm k_classes, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var c = codes[i]
+            var c = codes[unsafe_offset=i]
             if not (c >= 0.0 and c < Float64(k_classes)) or Float64(Int(c)) != c:
-                fp[unit] = i
+                fp[unsafe_offset=unit] = i
                 return
 
     host_parallelize(scan, units)
@@ -279,8 +279,8 @@ def first_not_positive(values: F64P, n: Int) -> Int:
 
     def scan(unit: Int) {imm chunk, imm n, imm values, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if not (values[i] > 0.0):
-                fp[unit] = i
+            if not (values[unsafe_offset=i] > 0.0):
+                fp[unsafe_offset=unit] = i
                 return
 
     host_parallelize(scan, units)
@@ -302,19 +302,19 @@ def codes_from_labels(labels: F64P, n: Int, classes: F64P, k_classes: Int, dst: 
 
     def find(unit: Int) {imm chunk, imm n, imm labels, imm classes, imm k_classes, imm dst, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var x = labels[i]
+            var x = labels[unsafe_offset=i]
             var lo = 0
             var hi = k_classes
             while lo < hi:  # small-loop(log2 K: binary search)
                 var mid = (lo + hi) // 2
-                if classes[mid] < x:
+                if classes[unsafe_offset=mid] < x:
                     lo = mid + 1
                 else:
                     hi = mid
-            if lo < k_classes and classes[lo] == x:
-                dst[i] = Float64(lo)
-            elif fp[unit] < 0:
-                fp[unit] = i
+            if lo < k_classes and classes[unsafe_offset=lo] == x:
+                dst[unsafe_offset=i] = Float64(lo)
+            elif fp[unsafe_offset=unit] < 0:
+                fp[unsafe_offset=unit] = i
 
     host_parallelize(find, units)
     for u in range(units):  # small-loop(tasks, ascending)

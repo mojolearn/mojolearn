@@ -12,11 +12,11 @@ index d449ff8e1e..c914f00e77 100644
  from portfolio.words import (
 @@ -90,6 +91,9 @@ def pf_rp_problem(b: Int, cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, p
      for i in range(n):  # small-loop(over the assets)
-         bn[i] = _nd_div(bb[i], total)
-         x[i] = _nd_div(bn[i], opt_sqrt(pf_cov_at(covb, n, i, i)))
+         bn[unsafe_offset=i] = _nd_div(bb[unsafe_offset=i], total)
+         x[unsafe_offset=i] = _nd_div(bn[unsafe_offset=i], opt_sqrt(pf_cov_at(covb, n, i, i)))
 +        # SABOTAGE portfolio-rp-start-cpu (lane nf-portfolio-rsf): R4's start without the volatility, CPU bindings only
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+            x[i] = bn[i]
++            x[unsafe_offset=i] = bn[unsafe_offset=i]
      var status = 0
      var k = 0
      while status == 0 and k < max_iter:  # small-loop(over the sweeps, at most max_iter: a setting)

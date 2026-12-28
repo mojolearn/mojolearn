@@ -58,8 +58,8 @@ def _c_text(address: Int) -> String:
         return String("")
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var i = 0
-    while src[i] != 0:  # small-loop(the bytes of one field name, once per read)
-        bytes.append(src[i])
+    while src[unsafe_offset=i] != 0:  # small-loop(the bytes of one field name, once per read)
+        bytes.append(src[unsafe_offset=i])
         i += 1
     return text_admitted(bytes^)
 
@@ -72,8 +72,8 @@ def _copy_text(text: String, buf: Int, cap: Int):
     var bytes = text.as_bytes()
     var n = len(bytes) if len(bytes) < cap - 1 else cap - 1
     for k in range(n):  # small-loop(the bytes of one name, read once)
-        dst[k] = bytes[k]
-    dst[n] = 0
+        dst[unsafe_offset=k] = bytes[k]
+    dst[unsafe_offset=n] = 0
 
 
 def _copy_name(text: String, buf: Int, cap: Int, what: String) raises:
@@ -103,9 +103,9 @@ def result_c_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_dtype: In
             # lane core-forms (B7): a complex field into the caller's two planes (dst a mojolearn_strided with
             # MOJOLEARN_STRIDED_IMAG_PLANE: MATLAB / Octave's split complex), written once by the core. One bit test
             var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            if field.dtype == MEMBER_DATETIME_NS and Int(w[1]) == ADMIT_DTYPE_DATETIME_F64:
+            if field.dtype == MEMBER_DATETIME_NS and Int(w[unsafe_offset=1]) == ADMIT_DTYPE_DATETIME_F64:
                 # lane w711: a date-time field into float64 ticks of the caller's unit (R's POSIXct seconds)
-                result_copy_times(field, dst, admission_datetime_f64_unit_ns(Int(w[3]), Int(w[5]),
+                result_copy_times(field, dst, admission_datetime_f64_unit_ns(Int(w[unsafe_offset=3]), Int(w[unsafe_offset=5]),
                                                                              "result field '" + field.name + "'"))
             else:
                 result_copy_planes(field, dst)
@@ -136,7 +136,7 @@ def result_c_shape(result: Int, name: Int, rank: Int, shape: Int) -> Int:
         _put(rank, field.rank)
         var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape)
         for a in range(_RANK_MAX):  # small-loop(one field's axes: 8)
-            s[a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
+            s[unsafe_offset=a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -181,12 +181,12 @@ def result_c_form(result: Int, form: Int) -> Int:
     try:
         var kept = result_at(result)
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
-        words[0] = Int64(kept[].form)
-        words[1] = Int64(len(kept[].public))
-        words[2] = Int64(1 if kept[].nested else 0)
+        words[unsafe_offset=0] = Int64(kept[].form)
+        words[unsafe_offset=1] = Int64(len(kept[].public))
+        words[unsafe_offset=2] = Int64(1 if kept[].nested else 0)
         # audit adopt-py (was 0, reserved): the public names' bytes, each NUL-ended, the `names` buffer
         # mojolearn_result_fields fills, so a whole RESULT's directory is this call and that one
-        words[3] = Int64(_result_names_bytes(kept))
+        words[unsafe_offset=3] = Int64(_result_names_bytes(kept))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -248,21 +248,21 @@ def _result_field_words(kept: FunctionResultPtr, index: Int, storage: Int, words
     _copy_text(name, names + at, names_cap - at)
     var end = at + name.byte_length() + 1
     var base = _RESULT_FIELD_WORDS * slot
-    w[base] = Int64(end)
-    w[base + 1] = Int64(field.dtype)
-    w[base + 2] = Int64(field.rank)
+    w[unsafe_offset=base] = Int64(end)
+    w[unsafe_offset=base + 1] = Int64(field.dtype)
+    w[unsafe_offset=base + 2] = Int64(field.rank)
     for a in range(_RANK_MAX):  # small-loop(one field's axes: 8)
-        w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
+        w[unsafe_offset=base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
     # audit w683a: a DEVICE FIELD (core/result_array.mojo RESULT_LAYOUT_DEVICE, ABI 17) answers byte count 0 and
     # address 0: its `data` is the header of device words, never elements, so no language's directory reader can copy
     # it as data; each such reader finds the bytes short of the extents and reads the field by name
     # (mojolearn_result_get), where `result_copy` refuses it in words naming mojolearn_result_dlpack. THE ONE PLACE
     # every runtime's generic RESULT reader goes through. One bit test per field per directory read
     var on_device = field.on_device()
-    w[base + 3 + _RANK_MAX] = Int64(0 if on_device else field.byte_count())
-    w[base + 4 + _RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if (len(field.data) > 0 and not on_device) else 0)
-    w[base + 5 + _RANK_MAX] = Int64(1 if field.is_zero_width() else 0)
-    w[base + 6 + _RANK_MAX] = Int64(field.unit)  # lane w8-core: a DATETIME / TIMEDELTA field's unit word, else -1
+    w[unsafe_offset=base + 3 + _RANK_MAX] = Int64(0 if on_device else field.byte_count())
+    w[unsafe_offset=base + 4 + _RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if (len(field.data) > 0 and not on_device) else 0)
+    w[unsafe_offset=base + 5 + _RANK_MAX] = Int64(1 if field.is_zero_width() else 0)
+    w[unsafe_offset=base + 6 + _RANK_MAX] = Int64(field.unit)  # lane w8-core: a DATETIME / TIMEDELTA field's unit word, else -1
     return end
 
 
@@ -283,25 +283,25 @@ def result_c_read(result: Int, form: Int, words: Int, n_fields: Int, names: Int,
         for i in range(formed):  # small-loop(the form fields of one result: at most six)
             total += kept[].arrays[kept[].formed[i]].name.byte_length() + 1
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
-        f[0] = Int64(kept[].form)
-        f[1] = Int64(public)
-        f[2] = Int64(1 if kept[].nested else 0)
-        f[3] = Int64(public_bytes)
-        f[4] = Int64(formed)
-        f[5] = Int64(total)
-        f[7] = Int64(0)
+        f[unsafe_offset=0] = Int64(kept[].form)
+        f[unsafe_offset=1] = Int64(public)
+        f[unsafe_offset=2] = Int64(1 if kept[].nested else 0)
+        f[unsafe_offset=3] = Int64(public_bytes)
+        f[unsafe_offset=4] = Int64(formed)
+        f[unsafe_offset=5] = Int64(total)
+        f[unsafe_offset=7] = Int64(0)
         var listed = public + formed
         if listed == 0:
-            f[6] = Int64(1)  # nothing to list: the read is whole
+            f[unsafe_offset=6] = Int64(1)  # nothing to list: the read is whole
             return CAPI_OK
         if words == 0 or names == 0 or n_fields < listed or names_cap < total:
-            f[6] = Int64(0)  # the capacity is short: sized above, nothing else written
+            f[unsafe_offset=6] = Int64(0)  # the capacity is short: sized above, nothing else written
             return CAPI_OK
         var at = _public_field_words(kept, words, names, names_cap)
         for i in range(formed):  # small-loop(the form fields of one result: at most six)
             var index = kept[].formed[i]
             at = _result_field_words(kept, index, index, words, public + i, names, names_cap, at)
-        f[6] = Int64(1)
+        f[unsafe_offset=6] = Int64(1)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -351,5 +351,5 @@ def result_c_key(segment: Int, length: Int, kind: Int, integer: Int, buf: Int, c
         return _arguments("mojolearn_result_key: the key needs " + String(n + 1) + " bytes, the buffer holds "
             + String(cap))
     _ = result_key_text(segment, length, which, buf)
-    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)[n] = 0
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)[unsafe_offset=n] = 0
     return CAPI_OK

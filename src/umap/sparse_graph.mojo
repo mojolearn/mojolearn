@@ -121,7 +121,7 @@ def ug_canon_kernel(idx: UG_U32P, dist: UG_F32P, err: UG_I32P, n_in: Int32, k_in
     var base = row * k
     var self_slot = -1
     for col in range(k):
-        if Int(idx[base + col]) == row:
+        if Int(idx[unsafe_offset=base + col]) == row:
             if self_slot >= 0:
                 _ = Atomic.min(err, Int32(row))
                 return
@@ -130,11 +130,11 @@ def ug_canon_kernel(idx: UG_U32P, dist: UG_F32P, err: UG_I32P, n_in: Int32, k_in
         self_slot = k - 1
     var col = self_slot
     while col > 0:
-        idx[base + col] = idx[base + col - 1]
-        dist[base + col] = dist[base + col - 1]
+        idx[unsafe_offset=base + col] = idx[unsafe_offset=base + col - 1]
+        dist[unsafe_offset=base + col] = dist[unsafe_offset=base + col - 1]
         col -= 1
-    idx[base] = UInt32(row)
-    dist[base] = Float32(0.0)
+    idx[unsafe_offset=base] = UInt32(row)
+    dist[unsafe_offset=base] = Float32(0.0)
 
 
 def ug_rho_kernel(
@@ -149,17 +149,17 @@ def ug_rho_kernel(
     if row >= n:
         return
     var base = row * k
-    if Int(idx[base]) != row:
+    if Int(idx[unsafe_offset=base]) != row:
         _ = Atomic.min(err, Int32(n + 2 * row))
         return
     var previous = Float32(-1.0)
     for j in range(k):
-        var d = dist[base + j]
+        var d = dist[unsafe_offset=base + j]
         if not _finite(d) or d < Float32(0.0) or (j > 0 and d < previous):
             _ = Atomic.min(err, Int32(n + 2 * row + 1))
             return
         previous = d
-    rhos[row] = ug_row_rho_kern(dist, row, k, lc, tol)
+    rhos[unsafe_offset=row] = ug_row_rho_kern(dist, row, k, lc, tol)
 
 
 def ug_sigma_kernel(
@@ -171,12 +171,12 @@ def ug_sigma_kernel(
     var n = Int(n_in)
     if row >= n:
         return
-    var sigma = ug_row_sigma(dist, row, Int(k_in), rhos[row], target, tol, big)
+    var sigma = ug_row_sigma(dist, row, Int(k_in), rhos[unsafe_offset=row], target, tol, big)
     if sf64_is_nan(sigma):
         _ = Atomic.min(err, Int32(3 * n))
-        sigmas[row] = Float32(0.0)
+        sigmas[unsafe_offset=row] = Float32(0.0)
         return
-    sigmas[row] = sf64_to_f32(sigma)
+    sigmas[unsafe_offset=row] = sf64_to_f32(sigma)
 
 
 def ug_directed_kernel(
@@ -196,37 +196,37 @@ def ug_directed_kernel(
     var sb = row * (k - 1)
     var m = 0
     for j in range(1, k):
-        var dst = Int(idx[base + j])
+        var dst = Int(idx[unsafe_offset=base + j])
         if dst >= n or dst == row:
             _ = Atomic.min(err, Int32(3 * n + 1 + row))
-            counts[row] = Int32(0)
+            counts[unsafe_offset=row] = Int32(0)
             return
-        var value = ug_member(dist[base + j] - rhos[row], sigmas[row])
+        var value = ug_member(dist[unsafe_offset=base + j] - rhos[unsafe_offset=row], sigmas[unsafe_offset=row])
         var existing = -1
         for at in range(m):
-            if Int(scol[sb + at]) == dst:
+            if Int(scol[unsafe_offset=sb + at]) == dst:
                 existing = at
                 break
         if existing >= 0:
-            if value > sval[sb + existing]:
-                sval[sb + existing] = value
+            if value > sval[unsafe_offset=sb + existing]:
+                sval[unsafe_offset=sb + existing] = value
         else:
-            scol[sb + m] = UInt32(dst)
-            sval[sb + m] = value
+            scol[unsafe_offset=sb + m] = UInt32(dst)
+            sval[unsafe_offset=sb + m] = value
             m += 1
     for at in range(1, m):
-        var col = scol[sb + at]
-        var val = sval[sb + at]
+        var col = scol[unsafe_offset=sb + at]
+        var val = sval[unsafe_offset=sb + at]
         var pos = at
         while pos > 0:
-            if scol[sb + pos - 1] < col:
+            if scol[unsafe_offset=sb + pos - 1] < col:
                 break
-            scol[sb + pos] = scol[sb + pos - 1]
-            sval[sb + pos] = sval[sb + pos - 1]
+            scol[unsafe_offset=sb + pos] = scol[unsafe_offset=sb + pos - 1]
+            sval[unsafe_offset=sb + pos] = sval[unsafe_offset=sb + pos - 1]
             pos -= 1
-        scol[sb + pos] = col
-        sval[sb + pos] = val
-    counts[row] = Int32(m)
+        scol[unsafe_offset=sb + pos] = col
+        sval[unsafe_offset=sb + pos] = val
+    counts[unsafe_offset=row] = Int32(m)
 
 
 def ug_compact_kernel(
@@ -238,11 +238,11 @@ def ug_compact_kernel(
     if row >= Int(n_in):
         return
     var sb = row * (Int(k_in) - 1)
-    var at = Int(doff[row])
-    for t in range(Int(counts[row])):
-        dcol[at + t] = scol[sb + t]
-        dval[at + t] = sval[sb + t]
-        erow[at + t] = UInt32(row)
+    var at = Int(doff[unsafe_offset=row])
+    for t in range(Int(counts[unsafe_offset=row])):
+        dcol[unsafe_offset=at + t] = scol[unsafe_offset=sb + t]
+        dval[unsafe_offset=at + t] = sval[unsafe_offset=sb + t]
+        erow[unsafe_offset=at + t] = UInt32(row)
 
 
 def ug_tcount_kernel(dcol: UG_U32P, keys: UG_U32P, order: UG_U32P, tcount: UG_I32P, nnz_in: Int32):
@@ -251,10 +251,10 @@ def ug_tcount_kernel(dcol: UG_U32P, keys: UG_U32P, order: UG_U32P, tcount: UG_I3
     var e = _ug_gid()
     if e >= Int(nnz_in):
         return
-    var col = dcol[e]
+    var col = dcol[unsafe_offset=e]
     _ = Atomic.fetch_add(tcount.unsafe_offset(Int(col)), Int32(1))
-    keys[e] = col
-    order[e] = UInt32(e)
+    keys[unsafe_offset=e] = col
+    order[unsafe_offset=e] = UInt32(e)
 
 
 def ug_tgather_kernel(
@@ -264,9 +264,9 @@ def ug_tgather_kernel(
     var p = _ug_gid()
     if p >= Int(nnz_in):
         return
-    var e = Int(order[p])
-    tcol[p] = erow[e]
-    tval[p] = dval[e]
+    var e = Int(order[unsafe_offset=p])
+    tcol[unsafe_offset=p] = erow[unsafe_offset=e]
+    tval[unsafe_offset=p] = dval[unsafe_offset=e]
 
 
 def ug_merge_kernel[WRITE: Bool](
@@ -281,36 +281,36 @@ def ug_merge_kernel[WRITE: Bool](
     var n = Int(n_in)
     if row >= n:
         return
-    var left = Int(doff[row])
-    var lend = Int(doff[row + 1])
-    var right = Int(toff[row])
-    var rend = Int(toff[row + 1])
+    var left = Int(doff[unsafe_offset=row])
+    var lend = Int(doff[unsafe_offset=row + 1])
+    var right = Int(toff[unsafe_offset=row])
+    var rend = Int(toff[unsafe_offset=row + 1])
     var out = 0
     var at = 0
     comptime if WRITE:
-        at = Int(moff[row])
+        at = Int(moff[unsafe_offset=row])
     while left < lend or right < rend:
         var lc = n
         var rc = n
         if left < lend:
-            lc = Int(dcol[left])
+            lc = Int(dcol[unsafe_offset=left])
         if right < rend:
-            rc = Int(tcol[right])
+            rc = Int(tcol[unsafe_offset=right])
         var col = min(lc, rc)
         var a = Float32(0.0)
         var b = Float32(0.0)
         if lc == col:
-            a = dval[left]
+            a = dval[unsafe_offset=left]
             left += 1
         if rc == col:
-            b = tval[right]
+            b = tval[unsafe_offset=right]
             right += 1
         comptime if WRITE:
-            ocol[at + out] = UInt32(col)
-            oval[at + out] = ug_merge_weight(a, b, mix)
+            ocol[unsafe_offset=at + out] = UInt32(col)
+            oval[unsafe_offset=at + out] = ug_merge_weight(a, b, mix)
         out += 1
     comptime if not WRITE:
-        mcount[row] = Int32(out)
+        mcount[unsafe_offset=row] = Int32(out)
 
 
 def ug_nonfinite_kernel(v: UG_F32P, flag: UG_I32P, n_in: Int32):
@@ -318,8 +318,8 @@ def ug_nonfinite_kernel(v: UG_F32P, flag: UG_I32P, n_in: Int32):
     var i = _ug_gid()
     if i >= Int(n_in):
         return
-    if not _finite(v[i]):
-        flag[0] = Int32(1)
+    if not _finite(v[unsafe_offset=i]):
+        flag[unsafe_offset=0] = Int32(1)
 
 
 def ug_device_all_finite(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int) raises -> Bool:
@@ -386,7 +386,7 @@ def ug_widen_kernel(src: UG_I32P, dst: MutPointer[Int64, MutAnyOrigin], n_in: In
     var i = _ug_gid()
     if i >= Int(n_in):
         return
-    dst[i] = Int64(src[i])
+    dst[unsafe_offset=i] = Int64(src[unsafe_offset=i])
 
 
 def _ug_get_offsets(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], n: Int) raises -> List[Int]:
@@ -400,7 +400,7 @@ def _ug_get_offsets(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], n: I
             buf.unsafe_ptr(), wide.unsafe_ptr(), Int32(n),
             grid_dim=_ug_blocks(n), block_dim=UG_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=out.unsafe_ptr().bitcast[Int64](), src_buf=wide)
+        ctx.enqueue_copy(dst_ptr=out.unsafe_ptr().unsafe_bitcast[Int64](), src_buf=wide)
         ctx.synchronize()
         _ = wide^
     return out^
@@ -596,7 +596,7 @@ def ug_min_stored_kernel(v: UG_F32P, pos: UG_I32P, neg: UG_I32P, n_in: Int32):
     var i = _ug_gid()
     if i >= Int(n_in):
         return
-    var x = ftz(v[i])
+    var x = ftz(v[unsafe_offset=i])
     if x > Float32(0.0):
         _ = Atomic.min(pos, bitcast[DType.int32](x))
     elif x < Float32(0.0):
@@ -608,7 +608,7 @@ def ug_narrow_kernel(src: MutPointer[Int64, MutAnyOrigin], dst: UG_I32P, n_in: I
     var i = _ug_gid()
     if i >= Int(n_in):
         return
-    dst[i] = Int32(src[i])
+    dst[unsafe_offset=i] = Int32(src[unsafe_offset=i])
 
 
 def ug_row_ids_kernel(off: UG_I32P, erow: UG_U32P, n_in: Int32):
@@ -616,8 +616,8 @@ def ug_row_ids_kernel(off: UG_I32P, erow: UG_U32P, n_in: Int32):
     var row = _ug_gid()
     if row >= Int(n_in):
         return
-    for e in range(Int(off[row]), Int(off[row + 1])):
-        erow[e] = UInt32(row)
+    for e in range(Int(off[unsafe_offset=row]), Int(off[unsafe_offset=row + 1])):
+        erow[unsafe_offset=e] = UInt32(row)
 
 
 def ug_reset_scale_kernel(off: UG_I32P, val: UG_F32P, nv: UG_F32P, n_in: Int32):
@@ -625,15 +625,15 @@ def ug_reset_scale_kernel(off: UG_I32P, val: UG_F32P, nv: UG_F32P, n_in: Int32):
     var row = _ug_gid()
     if row >= Int(n_in):
         return
-    var b = Int(off[row])
-    var end = Int(off[row + 1])
+    var b = Int(off[unsafe_offset=row])
+    var end = Int(off[unsafe_offset=row + 1])
     var mx = Float32(0.0)
     for e in range(b, end):
-        var v = ftz(val[e])
+        var v = ftz(val[unsafe_offset=e])
         if v > mx:
             mx = v
     for e in range(b, end):
-        nv[e] = ug_reset_scale(val[e], mx)
+        nv[unsafe_offset=e] = ug_reset_scale(val[unsafe_offset=e], mx)
 
 
 def ug_reset_merge_kernel[WRITE: Bool](
@@ -647,38 +647,38 @@ def ug_reset_merge_kernel[WRITE: Bool](
     var n = Int(n_in)
     if row >= n:
         return
-    var left = Int(off[row])
-    var lend = Int(off[row + 1])
-    var right = Int(toff[row])
-    var rend = Int(toff[row + 1])
+    var left = Int(off[unsafe_offset=row])
+    var lend = Int(off[unsafe_offset=row + 1])
+    var right = Int(toff[unsafe_offset=row])
+    var rend = Int(toff[unsafe_offset=row + 1])
     var out = 0
     var at = 0
     comptime if WRITE:
-        at = Int(moff[row])
+        at = Int(moff[unsafe_offset=row])
     while left < lend or right < rend:
         var lc = n
         var rc = n
         if left < lend:
-            lc = Int(col[left])
+            lc = Int(col[unsafe_offset=left])
         if right < rend:
-            rc = Int(tcol[right])
+            rc = Int(tcol[unsafe_offset=right])
         var c = min(lc, rc)
         var a = Float32(0.0)
         var b = Float32(0.0)
         if lc == c:
-            a = val[left]
+            a = val[unsafe_offset=left]
             left += 1
         if rc == c:
-            b = tval[right]
+            b = tval[unsafe_offset=right]
             right += 1
         var w = ug_reset_weight(a, b)
         if w != Float32(0.0):
             comptime if WRITE:
-                ocol[at + out] = UInt32(c)
-                oval[at + out] = w
+                ocol[unsafe_offset=at + out] = UInt32(c)
+                oval[unsafe_offset=at + out] = w
             out += 1
     comptime if not WRITE:
-        mcount[row] = Int32(out)
+        mcount[unsafe_offset=row] = Int32(out)
 
 
 def ug_categorical_kernel[WRITE: Bool](
@@ -691,21 +691,21 @@ def ug_categorical_kernel[WRITE: Bool](
     var row = _ug_gid()
     if row >= Int(n_in):
         return
-    var ti = target[row]
+    var ti = target[unsafe_offset=row]
     var out = 0
     var at = 0
     comptime if WRITE:
-        at = Int(moff[row])
-    for e in range(Int(off[row]), Int(off[row + 1])):
-        var j = Int(col[e])
-        var w = ug_categorical_weight(val[e], ti, target[j], unknown, far)
+        at = Int(moff[unsafe_offset=row])
+    for e in range(Int(off[unsafe_offset=row]), Int(off[unsafe_offset=row + 1])):
+        var j = Int(col[unsafe_offset=e])
+        var w = ug_categorical_weight(val[unsafe_offset=e], ti, target[unsafe_offset=j], unknown, far)
         if w != Float32(0.0):
             comptime if WRITE:
-                ocol[at + out] = UInt32(j)
-                oval[at + out] = w
+                ocol[unsafe_offset=at + out] = UInt32(j)
+                oval[unsafe_offset=at + out] = w
             out += 1
     comptime if not WRITE:
-        mcount[row] = Int32(out)
+        mcount[unsafe_offset=row] = Int32(out)
 
 
 def ug_intersect_kernel[WRITE: Bool](
@@ -720,36 +720,36 @@ def ug_intersect_kernel[WRITE: Bool](
     var n = Int(n_in)
     if row >= n:
         return
-    var a = Int(loff[row])
-    var aend = Int(loff[row + 1])
-    var b = Int(roff[row])
-    var bend = Int(roff[row + 1])
+    var a = Int(loff[unsafe_offset=row])
+    var aend = Int(loff[unsafe_offset=row + 1])
+    var b = Int(roff[unsafe_offset=row])
+    var bend = Int(roff[unsafe_offset=row + 1])
     var out = 0
     var at = 0
     comptime if WRITE:
-        at = Int(moff[row])
+        at = Int(moff[unsafe_offset=row])
     while a < aend or b < bend:
         var ac = n
         var bc = n
         if a < aend:
-            ac = Int(lcol[a])
+            ac = Int(lcol[unsafe_offset=a])
         if b < bend:
-            bc = Int(rcol[b])
+            bc = Int(rcol[unsafe_offset=b])
         var c = min(ac, bc)
         var lv = Float32(0.0)
         var rv = Float32(0.0)
         if ac == c:
-            lv = lval[a]
+            lv = lval[unsafe_offset=a]
             a += 1
         if bc == c:
-            rv = rval[b]
+            rv = rval[unsafe_offset=b]
             b += 1
         comptime if WRITE:
-            ocol[at + out] = UInt32(c)
-            oval[at + out] = ug_intersect_cell(lv, rv, left_min, right_min, low != Int32(0), expo)
+            ocol[unsafe_offset=at + out] = UInt32(c)
+            oval[unsafe_offset=at + out] = ug_intersect_cell(lv, rv, left_min, right_min, low != Int32(0), expo)
         out += 1
     comptime if not WRITE:
-        mcount[row] = Int32(out)
+        mcount[unsafe_offset=row] = Int32(out)
 
 
 struct UgDeviceCsr(Movable):
@@ -787,7 +787,7 @@ def _ug_csr_up(ctx: DeviceContext, graph: SparseFuzzySimplicialGraph) raises -> 
     var h_col = ctx.enqueue_create_host_buffer[DType.uint32](cap)
     var h_val = ctx.enqueue_create_host_buffer[DType.float32](cap)
     ctx.synchronize()
-    unsafe_memcpy(dest=h_off.unsafe_ptr(), src=graph.offsets.unsafe_ptr().bitcast[Int64](), count=n + 1)
+    unsafe_memcpy(dest=h_off.unsafe_ptr(), src=graph.offsets.unsafe_ptr().unsafe_bitcast[Int64](), count=n + 1)
     if nnz > 0:
         unsafe_memcpy(dest=h_col.unsafe_ptr(), src=graph.indices.unsafe_ptr(), count=nnz)
         unsafe_memcpy(dest=h_val.unsafe_ptr(), src=graph.values.unsafe_ptr(), count=nnz)

@@ -534,7 +534,7 @@ def gpr_host_kernel_diag_rows(x: List[Float32], rows: Int, d: Int, spec: GPHostK
         if kind == GP_K_DOT or kind == GP_K_PAIRWISE:
             var slot = List[Float32](length=rows, fill=Float32(0.0))
             gp_host_leaf_rows[True](_any_ptr(slot), _any_ptr(x), rows, _any_ptr(x), rows, d, kind, spec.params[t],
-                                    _any_ptr(spec.length_scales) + Int(spec.ls_off[t]))
+                                    _any_ptr(spec.length_scales).unsafe_offset(Int(spec.ls_off[t])))
             stack.append(slot^)
         else:
             stack.append(List[Float32](length=rows, fill=_leaf_diag(kind, spec.params[t])))
@@ -690,7 +690,7 @@ def gpr_host_kernel_matrix(
         elif gp_leaf_is_table(kind):
             # lane w737: the device table leaves' cells over the raw rows
             gp_host_leaf_rows(_any_ptr(slot), _any_ptr(x), m, _any_ptr(y), n, d, kind, spec.params[t],
-                              _any_ptr(spec.length_scales) + Int(spec.ls_off[t]))
+                              _any_ptr(spec.length_scales).unsafe_offset(Int(spec.ls_off[t])))
         elif kind == GPR_K_MATERN and _matern_selector(spec.params[t]) == 3:
             # the device's general-nu cell over the scaled rows
             var gx = _gpr_scaled(x, m, d, spec.length_scales, Int(spec.ls_off[t]), Int(spec.ls_len[t]))
@@ -731,7 +731,7 @@ def gpr_host_kernel_matrix(
                     var hi = min(lo + chunk, m)
                     for i in range(lo, hi):
                         for jb in range(nbj):
-                            var d2 = _gpr_sqdist_v(xsp + i * d, yspp + jb * d * GPR_W, d)
+                            var d2 = _gpr_sqdist_v(xsp.unsafe_offset(i * d), yspp.unsafe_offset(jb * d * GPR_W), d)
                             _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W, gp_rbf_cell[GPR_W](d2))
                 if tasks == 1:
                     _rbf_rows(0)
@@ -745,7 +745,7 @@ def gpr_host_kernel_matrix(
                     var hi = min(lo + chunk, m)
                     for i in range(lo, hi):
                         for jb in range(nbj):
-                            var d2 = _gpr_sqdist_v(xsp + i * d, yspp + jb * d * GPR_W, d)
+                            var d2 = _gpr_sqdist_v(xsp.unsafe_offset(i * d), yspp.unsafe_offset(jb * d * GPR_W), d)
                             var val = gp_matern_cell[GPR_W](d2, nu_sel, sqrt3, sqrt5)
                             _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W, val)
                 if tasks == 1:

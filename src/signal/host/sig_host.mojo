@@ -480,7 +480,7 @@ def _istft_host(p: SigProgram) raises:
     else:
         tables = List[Float32](length=nperseg + n_out, fill=Float32(0))
         fac = tables.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        norm = fac + nperseg
+        norm = fac.unsafe_offset(nperseg)
         istft_tables_host(p.window.value(), nperseg, nseg, step, crop, n_out, fac, norm)
         axes_host(p.window.value())
     var total = lines * n_out

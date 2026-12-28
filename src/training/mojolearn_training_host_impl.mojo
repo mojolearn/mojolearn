@@ -58,7 +58,7 @@ def _host_offsets(offsets_ptr: MutPointer[Int32, MutUntrackedOrigin], n_tensors:
         )
     var offsets = List[Int]()
     for j in range(n_tensors + 1):
-        offsets.append(Int(offsets_ptr[j]))
+        offsets.append(Int(offsets_ptr[unsafe_offset=j]))
     if offsets[0] != 0:
         raise Error(
             String("mojolearn training: offsets[0] is ")
@@ -116,7 +116,7 @@ def _host_refuse_hyperparameters(cfg: OptimizerConfig) raises:
 
 def _write_f32(values: List[Float32], dst: MutPointer[Float32, MutUntrackedOrigin]):
     for i in range(len(values)):
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
 
 
 def neural_rng_host_into(
@@ -155,15 +155,15 @@ def clip_grad_norm_host_into(gp: MutPointer[Float32, MutUntrackedOrigin], op: Mu
     n_total = offsets[n_tensors]
     var grads = List[Float32](length=n_total, fill=Float32(0.0))
     for i in range(n_total):
-        grads[i] = gp[i]
+        grads[i] = gp[unsafe_offset=i]
     var sumsq = List[Float32]()
     var norms = List[Float32]()
     var total = List[Float32]()
     _ = clip_grad_norm_oracle(grads, offsets, max_norm, sumsq, norms, total, refuse_nonfinite)
     for i in range(n_total):
-        gp[i] = grads[i]
-    fp[0] = total[1]
-    fp[1] = total[2]
+        gp[unsafe_offset=i] = grads[i]
+    fp[unsafe_offset=0] = total[1]
+    fp[unsafe_offset=1] = total[2]
     return n_total
 
 
@@ -209,14 +209,14 @@ def ce_loss_host_into(
     if rp:  # row N118: no row buffer (None: SUM or MEAN) is not written
         var row_out = rp.value()
         for i in range(n_rows):
-            row_out[i] = st.row[i]
+            row_out[unsafe_offset=i] = st.row[i]
     if reduction != REDUCTION_NONE:
-        lp[0] = st.loss[0]
+        lp[unsafe_offset=0] = st.loss[0]
     else:
-        lp[0] = Float32(0.0)
+        lp[unsafe_offset=0] = Float32(0.0)
     if want_grad != 0:
         for i in range(n_rows * vocab):
-            dp[i] = st.dlogits[i]
+            dp[unsafe_offset=i] = st.dlogits[i]
     return count
 
 
@@ -253,32 +253,32 @@ def optimizer_step_host_into(
     var m_state = List[Float32](length=n_total, fill=Float32(0.0))
     var v_state = List[Float32](length=n_total, fill=Float32(0.0))
     for i in range(n_total):
-        param[i] = pp[i]
-        grad[i] = maximize_negate(gp[i]) if maximize else gp[i]
-        m_state[i] = mp[i]
-        v_state[i] = vp[i]
+        param[i] = pp[unsafe_offset=i]
+        grad[i] = maximize_negate(gp[unsafe_offset=i]) if maximize else gp[unsafe_offset=i]
+        m_state[i] = mp[unsafe_offset=i]
+        v_state[i] = vp[unsafe_offset=i]
     var buf_initialized = List[Bool]()
     for j in range(n_tensors):
-        buf_initialized.append(ip[j] != Int32(0))
+        buf_initialized.append(ip[unsafe_offset=j] != Int32(0))
     var stages = optimizer_step_oracle(
         param, grad, m_state, v_state, buf_initialized, offsets, cfg, t
     )
     for i in range(n_total):
-        pp[i] = param[i]
-        mp[i] = m_state[i]
-        vp[i] = v_state[i]
+        pp[unsafe_offset=i] = param[i]
+        mp[unsafe_offset=i] = m_state[i]
+        vp[unsafe_offset=i] = v_state[i]
     if max_norm > Float32(0.0):
         for i in range(n_total):
-            gp[i] = maximize_negate(grad[i]) if maximize else grad[i]
+            gp[unsafe_offset=i] = maximize_negate(grad[i]) if maximize else grad[i]
     for j in range(n_tensors):
-        ip[j] = Int32(1) if buf_initialized[j] else Int32(0)
-    fp[0] = Float32(0.0)
-    fp[1] = Float32(0.0)
-    fp[2] = Float32(0.0)
+        ip[unsafe_offset=j] = Int32(1) if buf_initialized[j] else Int32(0)
+    fp[unsafe_offset=0] = Float32(0.0)
+    fp[unsafe_offset=1] = Float32(0.0)
+    fp[unsafe_offset=2] = Float32(0.0)
     if max_norm > Float32(0.0):
-        fp[0] = Float32(1.0)
-        fp[1] = stages.clip_total[1]
-        fp[2] = stages.clip_total[2]
+        fp[unsafe_offset=0] = Float32(1.0)
+        fp[unsafe_offset=1] = stages.clip_total[1]
+        fp[unsafe_offset=2] = stages.clip_total[2]
     return n_total
 
 
@@ -375,7 +375,7 @@ def chunked_lm_head_v2_loss_host_into(a: List[Int], rows: Int, vocab: Int, width
         read_f32(a[3], rows * width), read_f32(a[4], vocab * width),
         read_i32(a[5], rows), rows, vocab, width,
     )
-    f32_ptr(a[0])[0] = r.loss
+    f32_ptr(a[0])[unsafe_offset=0] = r.loss
     _write_f32(r.row_max, f32_ptr(a[1]))
     _write_f32(r.row_denom, f32_ptr(a[2]))
     count = rows
@@ -390,7 +390,7 @@ def chunked_lm_head_v2_train_host_into(a: List[Int], rows: Int, vocab: Int, widt
         read_f32(a[5], rows * width), read_f32(a[6], vocab * width),
         read_i32(a[7], rows), rows, vocab, width,
     )
-    f32_ptr(a[0])[0] = r.loss
+    f32_ptr(a[0])[unsafe_offset=0] = r.loss
     _write_f32(r.row_max, f32_ptr(a[1]))
     _write_f32(r.row_denom, f32_ptr(a[2]))
     _write_f32(r.d_hidden, f32_ptr(a[3]))

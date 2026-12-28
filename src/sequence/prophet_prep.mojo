@@ -96,30 +96,30 @@ def prophet_days(addrs: List[Int], N: Int, kind: Int) raises -> Int:
     if kind == 1:
         var src = I64P(unsafe_from_address=addrs[0])
         for i in range(N):
-            dst[i] = Float64(src[i]) / 86400e9
+            dst[unsafe_offset=i] = Float64(src[unsafe_offset=i]) / 86400e9
     elif kind == 0:
         var src = _f64p(addrs[0], "t")
         for i in range(N):
-            dst[i] = src[i]
+            dst[unsafe_offset=i] = src[unsafe_offset=i]
     else:
         raise Error("prophet_days: kind must be 0 or 1")
     var status = 0
     var dmin = Float64(0)
     for i in range(N):
-        if dst[i] != dst[i]:
+        if dst[unsafe_offset=i] != dst[unsafe_offset=i]:
             status = 1
             break
     if status == 0:
         for i in range(1, N):
-            var g = dst[i] - dst[i - 1]
+            var g = dst[unsafe_offset=i] - dst[unsafe_offset=i - 1]
             if not (g >= 0):
                 status = 2
                 break
             if i == 1 or g < dmin:
                 dmin = g
-    info[0] = Float64(status)
-    info[1] = dst[N - 1] - dst[0]
-    info[2] = dmin
+    info[unsafe_offset=0] = Float64(status)
+    info[unsafe_offset=1] = dst[unsafe_offset=N - 1] - dst[unsafe_offset=0]
+    info[unsafe_offset=2] = dmin
     return status
 
 
@@ -140,7 +140,7 @@ def prophet_features_on[E: Exec](mut ex: E, days_addr: Int, periods_addr: Int, N
     if ns > 0:
         var per = _f64p(periods_addr, "periods")
         for s in range(ns):  # small-loop(ns: user seasonalities): checks each period once, no row data
-            if not (per[s] > 0):
+            if not (per[unsafe_offset=s] > 0):
                 raise Error("prophet_features: periods must be positive")
         ex.upload(dper, F32P(unsafe_from_address=periods_addr), 2 * ns)
     var ddays = ex.alloc(2 * N)
@@ -203,12 +203,12 @@ def prophet_changepoints(addrs: List[Int], N: Int, n_user: Int, hist: Int, n_cp:
         if n_user > 0:
             var u = _f64p(addrs[1], "user changepoints")
             for i in range(n_user):
-                var v = u[i]
+                var v = u[unsafe_offset=i]
                 if v != v:
                     return -1
                 cp.append(v)
             sort(cp)
-            if cp[0] < days[0] or cp[n_user - 1] > days[N - 1]:
+            if cp[0] < days[unsafe_offset=0] or cp[n_user - 1] > days[unsafe_offset=N - 1]:
                 return -1
     elif n_cp > 0:
         if hist < 1 or hist > N:
@@ -216,10 +216,10 @@ def prophet_changepoints(addrs: List[Int], N: Int, n_user: Int, hist: Int, n_cp:
         var step = Float64(hist - 1) / Float64(n_cp)
         for i in range(1, n_cp + 1):
             var idx = hist - 1 if i == n_cp else _round_half_even(Float64(i) * step)
-            cp.append(days[idx])
+            cp.append(days[unsafe_offset=idx])
     if len(cp) == 0:
-        out[0] = 0
+        out[unsafe_offset=0] = 0
         return 1
     for i in range(len(cp)):
-        out[i] = Float32((cp[i] - start) / scale)
+        out[unsafe_offset=i] = Float32((cp[i] - start) / scale)
     return len(cp)

@@ -10,6 +10,7 @@ The host image has no attention or step glue arm entries: those operations
 answer `BG_ABSENT`, as the missing Python entry did. HOST ONLY: nothing here
 imports device code.
 """
+from std.memory.alloc import unsafe_alloc
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
@@ -52,7 +53,7 @@ def byte_lm_host_glue_operation(op: Int, a: List[Int], p: List[Int]) raises -> I
     if op == BG_ATTENTION_ARM or op == BG_MEMORY_PROFILE or op == BG_STEP_GLUE_ARM:
         return BG_ABSENT
     if op == BG_SESSION_NEW:  # host_compat_create, call-scoped and native
-        var owner = alloc[ByteHostSession](1)
+        var owner = unsafe_alloc[ByteHostSession](1)
         owner.unsafe_write(ByteHostSession())
         return Int(owner)
     if op == BG_SESSION_FREE:
@@ -60,7 +61,7 @@ def byte_lm_host_glue_operation(op: Int, a: List[Int], p: List[Int]) raises -> I
             raise Error("byte LM glue: free takes one native session")
         var owner = MutPointer[ByteHostSession, MutUntrackedOrigin](unsafe_from_address=a[0])
         owner.unsafe_deinit_pointee()
-        owner.free()
+        owner.unsafe_free()
         return 0
     raise Error("byte LM glue: unknown operation " + String(op))
 

@@ -12,7 +12,7 @@ from core.split_unit_names import SPLIT_UNIT_KALMAN, SPLIT_UNIT_KALMANFIT, SPLIT
 
 
 def seam_ss_host_run[R: AnyType](r: R, bucket: Int, structural: Bool) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=r))]
+    var addresses: List[Int] = [Int(Pointer(to=r))]
     var ints = List[Int]()
     if bucket <= 8:
         _ = split_unit_seam(SPLIT_UNIT_KALMAN, SEAM_STATESPACE_HOST, addresses, ints^)

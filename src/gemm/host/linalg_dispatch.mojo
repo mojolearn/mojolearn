@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Linalg engine operations carried by the shared native descriptor transport.
+from std.memory.alloc import unsafe_alloc
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -14,7 +15,7 @@ from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, choles
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
 from cholesky.host.trsm_host import solve_triangular_host_run
 from core.hostptr import f64_ptr
-from std.memory import bitcast, alloc
+from std.memory import bitcast
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
 comptime LINALG_NATIVE_OPERATION_COUNT = 40  # lane w705b: 39 gemm_stack; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
@@ -221,7 +222,7 @@ def linalg_loaded_host_address(op: Int, a: List[Int], p: List[Int]) raises -> In
         if a[0] != 0:
             var slot = LinLoadedPtr(unsafe_from_address=a[0])
             slot.unsafe_deinit_pointee()
-            slot.free()
+            slot.unsafe_free()
         return 0
     if len(p) < 1 or (p[0] != 31 and p[0] != 33):
         raise Error("linalg native ABI: the two-phase operations take qr_r (31) or cholesky_solve (33)")
@@ -239,7 +240,7 @@ def linalg_loaded_host_address(op: Int, a: List[Int], p: List[Int]) raises -> In
         if target == 31:
             # op 31's copy (the former export's `read_f32(a, n_rows * n_cols)`, made with the GIL held)
             var operand = read_f32(a[0], words[0] * words[1])
-            var slot = alloc[LinLoaded](1)
+            var slot = unsafe_alloc[LinLoaded](1)
             slot.unsafe_write(LinLoaded(operand^, List[Float32]()))
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Int(slot)
             return 0
@@ -247,7 +248,7 @@ def linalg_loaded_host_address(op: Int, a: List[Int], p: List[Int]) raises -> In
         _chol_solve_extent(words[0], words[1])
         var l = read_f32(a[0], words[0] * words[0])
         var b = read_f32(a[1], words[0] * words[1])
-        var held = alloc[LinLoaded](1)
+        var held = unsafe_alloc[LinLoaded](1)
         held.unsafe_write(LinLoaded(l^, b^))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Int(held)
         return 0
@@ -289,7 +290,7 @@ def linalg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: I
             raise Error("linalg native ABI: invalid result or scalar span")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = linalg_native_operation(op, a, p)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = linalg_native_operation(op, a, p)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

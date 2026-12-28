@@ -217,9 +217,9 @@ def _block_dot_bcast(
         1, Scalar[DType.float32], address_space=AddressSpace.SHARED
     ]()
     if tid == 0:
-        slot[0] = s0
+        slot[unsafe_offset=0] = s0
     barrier()
-    var r = slot[0]
+    var r = slot[unsafe_offset=0]
     barrier()
     return r
 
@@ -339,8 +339,8 @@ def lbfgs_dir_kernel(
     var tid = Int(thread_idx.x)
     var end_prev = Int(end_in)
     var g = pseudo if Int(use_pseudo) != 0 else grad
-    var sw = s_all + end_prev * n
-    var yw = y_all + end_prev * n
+    var sw = s_all.unsafe_offset(end_prev * n)
+    var yw = y_all.unsafe_offset(end_prev * n)
     var i0 = tid
     while i0 < n:
         var xi = x.unsafe_load(i0)
@@ -351,8 +351,8 @@ def lbfgs_dir_kernel(
         gradp.unsafe_store(i0, gi)
         i0 += STATS_TPB
     _dev_barrier()
-    var ys = _block_dot_bcast(s_all + end_prev * n, y_all + end_prev * n, n, tid)
-    var yv = y_all + end_prev * n
+    var ys = _block_dot_bcast(s_all.unsafe_offset(end_prev * n), y_all.unsafe_offset(end_prev * n), n, tid)
+    var yv = y_all.unsafe_offset(end_prev * n)
     var yy = _block_dot_bcast(yv, yv, n, tid)
     if host_le_eps_times(ys, yy):
         if tid == 0:
@@ -402,13 +402,13 @@ def _two_loop(
     var j = (end_prev + 1) % m
     for _ in range(bound):
         j = (j + m - 1) % m
-        var d = _block_dot_bcast(s_all + j * n, drt, n, tid)
+        var d = _block_dot_bcast(s_all.unsafe_offset(j * n), drt, n, tid)
         var yh = ys if j == end_prev else yhist.unsafe_load(j)
         var a = ieee_div_f32(d, yh)
         if tid == 0:
-            alpha[j] = a
+            alpha[unsafe_offset=j] = a
         var na = -a
-        var yj = y_all + j * n
+        var yj = y_all.unsafe_offset(j * n)
         i = tid
         while i < n:
             drt.unsafe_store(
@@ -422,11 +422,11 @@ def _two_loop(
         i += STATS_TPB
     _dev_barrier()
     for _ in range(bound):
-        var d = _block_dot_bcast(y_all + j * n, drt, n, tid)
+        var d = _block_dot_bcast(y_all.unsafe_offset(j * n), drt, n, tid)
         var yh = ys if j == end_prev else yhist.unsafe_load(j)
         var beta = ieee_div_f32(d, yh)
-        var c = ieee_sub_f32(alpha[j], beta)
-        var sj = s_all + j * n
+        var c = ieee_sub_f32(alpha[unsafe_offset=j], beta)
+        var sj = s_all.unsafe_offset(j * n)
         i = tid
         while i < n:
             drt.unsafe_store(

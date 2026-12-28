@@ -146,7 +146,7 @@ def resolve_and_pack_kernel(
     if best_bin != WINNER_SENTINEL:
         bf = Int(best_bin)
 
-    var feats = sp_feats.bitcast[CFeature]()
+    var feats = sp_feats.unsafe_bitcast[CFeature]()
     var i = tid
     while i < n_live:
         feats[unsafe_offset=i] = CFeature(

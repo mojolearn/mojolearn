@@ -5,12 +5,12 @@ diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
                      for c in range(k):  # small-loop(the classes: the weighted class fractions)
                          var frac = 0.0
                          if wt > 0.0:
--                            frac = cw_p[base * ck + i * k + c] / wt
+-                            frac = cw_p[unsafe_offset=base * ck + i * k + c] / wt
 +                            frac = 1.0 / Float64(k)  # SABOTAGE w643b-ccp-leaf-value: a collapsed split's fractions lost
-                         leaves2[d * k + c] = Float32(frac)
+                         leaves2[unsafe_offset=d * k + c] = Float32(frac)
                  else:
                      var mean = 0.0
                      if wt > 0.0:
--                        mean = sy_p[g] / wt
-+                        mean = sy_p[g]  # SABOTAGE w643b-ccp-leaf-value: a collapsed split's sum, not its mean
-                     leaves2[d] = Float32(mean)
+-                        mean = sy_p[unsafe_offset=g] / wt
++                        mean = sy_p[unsafe_offset=g]  # SABOTAGE w643b-ccp-leaf-value: a collapsed split's sum, not its mean
+                     leaves2[unsafe_offset=d] = Float32(mean)

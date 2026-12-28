@@ -196,7 +196,7 @@ def ra_loo_kernel[MULTI: Bool](x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, sw:
         var tn = Int(t_n)
         var o = _ridge_off(dd, tn)
         var i = Int(lo) + q
-        _loo_rows[MULTI](x, y, nn, dd, fw, o[4], o[0], o[3], scr + q * dd, o[2], sw != 0, fi != 0, nn * tn,
+        _loo_rows[MULTI](x, y, nn, dd, fw, o[4], o[0], o[3], scr.unsafe_offset(q * dd), o[2], sw != 0, fi != 0, nn * tn,
                          ld(state, RS_WSUM), la, lb, i, i + 1, tn, o[5] + dd * tn)
     witness_end(wf, woff, nonce)
 
@@ -210,7 +210,7 @@ def ra_err_parts_kernel(n: Int32, t_n: Int32, la: FP, lb: FP, state: FP, ep: FP,
         var tt = u // nb
         var b = u - tt * nb
         var lo = b * FOLD_BLOCK
-        st(ep, u, ridge_err_part(la + tt * nn, lb + tt * nn, lo, min(FOLD_BLOCK, nn - lo)))
+        st(ep, u, ridge_err_part(la.unsafe_offset(tt * nn), lb.unsafe_offset(tt * nn), lo, min(FOLD_BLOCK, nn - lo)))
     witness_end(wf, woff, nonce)
 
 
@@ -299,19 +299,19 @@ def rn_step_kernel(lo: Int32, d: Int32, t_n: Int32, fi: Int32, alpha: Float32, t
     var dd = Int(d)
     var tn = Int(t_n)
     var tt = Int(lo) + b
-    var t = device_team(tw + b * team_work(0, 3, 0), 0, 3, 0)
-    var s = scr + b * nn_words(dd)
+    var t = device_team(tw.unsafe_offset(b * team_work(0, 3, 0)), 0, 3, 0)
+    var s = scr.unsafe_offset(b * nn_words(dd))
     # every thread reads the state before the team's first barrier; the lead writes it after
     if tt < tn and ld(nn_control(s, dd), 0) == Float32(NN_RUN):
         var o = _ridge_off(dd, tn)
         var now = NN_RUN
         for _ in range(NN_LAUNCH_STEPS):
-            now = nn_step(t, fw + o[1], fw + (o[5] + tt * dd), dd, alpha, tol, Int(cap), s)
+            now = nn_step(t, fw.unsafe_offset(o[1]), fw.unsafe_offset(o[5] + tt * dd), dd, alpha, tol, Int(cap), s)
             if now != NN_RUN:
                 break
         if t.lead():
             if now == NN_DONE or now == NN_CUT:
-                nn_take(s, dd, tt, tn, fi != 0, fw + o[0], ld(fw, o[4] + tt), res)
+                nn_take(s, dd, tt, tn, fi != 0, fw.unsafe_offset(o[0]), ld(fw, o[4] + tt), res)
             st(state, b, i2f(now))
     witness_end(wf, woff, nonce)
 
@@ -324,7 +324,7 @@ def rn_ff_step_kernel(lo: Int32, cnt: Int32, d: Int32, t_n: Int32, fi: Int32, al
         var dd = Int(d)
         var tn = Int(t_n)
         var tt = Int(lo) + b
-        var s = scr + b * nn_ff_words(dd)
+        var s = scr.unsafe_offset(b * nn_ff_words(dd))
         if ld(nn_ff_control(s, dd), 0) == Float32(NN_RUN):
             var now = nn_ff_step(dd, tn, tt, alpha, tol, Int(cap), sh, sl, s)
             if now == NN_DONE or now == NN_CUT:
@@ -477,7 +477,7 @@ def ridge_fit_grid[PER_TARGET: Bool](
             # the same words from the shared grid Gram (row chunks x 32 x 32
             # tiles); it waits for its own launches (unwitnessed)
             var fwf = FP(unsafe_from_address=Int(fwp))
-            fast_gram_into(ctx, xp, yp, 0, n, d, t_n, fi != 0, fwf + o[0], fwf + o[4], fwf + o[1], fwf + o[5])
+            fast_gram_into(ctx, xp, yp, 0, n, d, t_n, fi != 0, fwf.unsafe_offset(o[0]), fwf.unsafe_offset(o[4]), fwf.unsafe_offset(o[1]), fwf.unsafe_offset(o[5]))
         else:
             # the moments of [X | Y] (lane/neural-pass120): xm, G, ym, X'Y
             ctx.enqueue_function[mg_means_kernel](

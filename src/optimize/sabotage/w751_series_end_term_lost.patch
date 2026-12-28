@@ -2,11 +2,11 @@ diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 --- a/optimize/quad_cells.mojo
 +++ b/optimize/quad_cells.mojo
 @@ -858,7 +858,7 @@
-             ns[NS_STATUS] = UInt64(TSS_VALUE)
+             ns[unsafe_offset=NS_STATUS] = UInt64(TSS_VALUE)
      elif kind == NSK_BOUND:
-         var left = ns[NS_SUM]
--        var half_k = _times[LOG](ns[NS_FK], D64_HALF, LOG_HALF)
+         var left = ns[unsafe_offset=NS_SUM]
+-        var half_k = _times[LOG](ns[unsafe_offset=NS_FK], D64_HALF, LOG_HALF)
 +        var half_k = _zero[LOG]()  # SABOTAGE (w751-series-end-term-lost): Euler and Maclaurin's half term is left out
-         var half_b = _times[LOG](ns[NS_FB], D64_HALF, LOG_HALF)
+         var half_b = _times[LOG](ns[unsafe_offset=NS_FB], D64_HALF, LOG_HALF)
          comptime if LOG:
-             var step = dlog(ns[NS_STEP])
+             var step = dlog(ns[unsafe_offset=NS_STEP])

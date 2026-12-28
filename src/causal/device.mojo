@@ -137,7 +137,7 @@ def lens_of(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int64]:
 def k_zero64(p: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        p[i] = D64_ZERO
+        p[unsafe_offset=i] = D64_ZERO
 
 
 def k_zeroi(p: WPI, n: Int32):
@@ -155,21 +155,21 @@ def k_proba(scores: WPF, n: Int32, par: WP64, dst: WP64):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[i] = clip_word(proba_word(scores[i]), par[0], par[1])
+    dst[unsafe_offset=i] = clip_word(proba_word(scores[unsafe_offset=i]), par[unsafe_offset=0], par[unsafe_offset=1])
 
 
 def k_clip(e: WP64, n: Int32, par: WP64):
     var i = _tid()
     if i >= Int(n):
         return
-    e[i] = clip_word(e[i], par[0], par[1])
+    e[unsafe_offset=i] = clip_word(e[unsafe_offset=i], par[unsafe_offset=0], par[unsafe_offset=1])
 
 
 def k_gather64(src: WP64, ids: WPU, n: Int32, dst: WP64):
     var r = _tid()
     if r >= Int(n):
         return
-    dst[r] = src[Int(ids[r])]
+    dst[unsafe_offset=r] = src[unsafe_offset=Int(ids[unsafe_offset=r])]
 
 
 # ================================================================ the propensity scores
@@ -226,7 +226,7 @@ def op_predict(ctx: DeviceContext, mut r: WordReader) raises:
 def k_crump_terms(e: WP64, n: Int32, g: WP64):
     var i = _tid()
     if i < Int(n):
-        g[i] = crump_term(e[i])
+        g[unsafe_offset=i] = crump_term(e[unsafe_offset=i])
 
 
 def k_chunk_max(g: WP64, n: Int32, parts: WP64):
@@ -236,9 +236,9 @@ def k_chunk_max(g: WP64, n: Int32, parts: WP64):
         return
     var m = D64_ZERO
     for i in range(c * FOLD_CHUNK, min(Int(n), (c + 1) * FOLD_CHUNK)):  # the chunk's terms
-        if dgt(g[i], m):
-            m = g[i]
-    parts[c] = m
+        if dgt(g[unsafe_offset=i], m):
+            m = g[unsafe_offset=i]
+    parts[unsafe_offset=c] = m
 
 
 def k_crump_decide(parts: WP64, n: Int32, st: WP64):
@@ -247,10 +247,10 @@ def k_crump_decide(parts: WP64, n: Int32, st: WP64):
         return
     var m = D64_ZERO
     for c in range(fold_chunks(Int(n))):  # small-loop(one maximum per chunk)
-        if dgt(parts[c], m):
-            m = parts[c]
-    st[1] = m
-    st[2] = D64_ONE if crump_trims(m, st[0], Int(n)) else D64_ZERO
+        if dgt(parts[unsafe_offset=c], m):
+            m = parts[unsafe_offset=c]
+    st[unsafe_offset=1] = m
+    st[unsafe_offset=2] = D64_ONE if crump_trims(m, st[unsafe_offset=0], Int(n)) else D64_ZERO
 
 
 def k_crump_search(sorted: WP64, prefix: WP64, n: Int32, best: WPI):
@@ -260,28 +260,28 @@ def k_crump_search(sorted: WP64, prefix: WP64, n: Int32, best: WPI):
         return
     var found = 0
     for i in range(c * FOLD_CHUNK, min(Int(n), (c + 1) * FOLD_CHUNK)):  # the chunk's sorted positions
-        if crump_inside(sorted[i], prefix[i], i + 1):
+        if crump_inside(sorted[unsafe_offset=i], prefix[unsafe_offset=i], i + 1):
             found = i + 1
-    best[c] = Int64(found)
+    best[unsafe_offset=c] = Int64(found)
 
 
 def k_crump_alpha(best: WPI, prefix: WP64, n: Int32, st: WP64, bounds: WP64):
     """bounds = [alpha, 1 - alpha] (alpha 0 when the search does not run)."""
     if _tid() != 0:
         return
-    if deq(st[2], D64_ZERO):
-        bounds[0] = D64_ZERO
-        bounds[1] = D64_ONE
+    if deq(st[unsafe_offset=2], D64_ZERO):
+        bounds[unsafe_offset=0] = D64_ZERO
+        bounds[unsafe_offset=1] = D64_ONE
         return
     var kstar = 0
     for c in range(fold_chunks(Int(n))):  # small-loop(one candidate per chunk; the largest wins)
-        if Int(best[c]) > kstar:
-            kstar = Int(best[c])
+        if Int(best[unsafe_offset=c]) > kstar:
+            kstar = Int(best[unsafe_offset=c])
     if kstar < 1:
         kstar = 1
-    var alpha = crump_alpha_word(prefix[kstar - 1], kstar)
-    bounds[0] = alpha
-    bounds[1] = dsub(D64_ONE, alpha)
+    var alpha = crump_alpha_word(prefix[unsafe_offset=kstar - 1], kstar)
+    bounds[unsafe_offset=0] = alpha
+    bounds[unsafe_offset=1] = dsub(D64_ONE, alpha)
 
 
 def dev_crump(ctx: DeviceContext, mut e: DeviceBuffer[DType.uint64], n: Int, mut lens: DeviceBuffer[DType.int64],
@@ -324,9 +324,9 @@ def k_trim(e: WP64, n: Int32, bounds: WP64, mask: WPB, kept: WPI):
     var i = _tid()
     if i >= Int(n):
         return
-    var keep = trim_keep(e[i], bounds[0], bounds[1])
-    mask[i] = UInt8(1) if keep else UInt8(0)
-    kept[i] = Int64(1) if keep else Int64(0)
+    var keep = trim_keep(e[unsafe_offset=i], bounds[unsafe_offset=0], bounds[unsafe_offset=1])
+    mask[unsafe_offset=i] = UInt8(1) if keep else UInt8(0)
+    kept[unsafe_offset=i] = Int64(1) if keep else Int64(0)
 
 
 def dev_trim(ctx: DeviceContext, kind: Int, lower: UInt64, upper: UInt64, mut e: DeviceBuffer[DType.uint64],
@@ -384,7 +384,7 @@ def k_arm_flags(t: WP64, n: Int32, treated: Int32, flags: WPI):
     if i >= Int(n):
         return
     var want = D64_ONE if Int(treated) != 0 else D64_ZERO
-    flags[i] = Int64(1) if deq(t[i], want) else Int64(0)
+    flags[unsafe_offset=i] = Int64(1) if deq(t[unsafe_offset=i], want) else Int64(0)
 
 
 def k_scatter_rows(flags: WPI, ex: WPI, n: Int32, rows: WPI):
@@ -392,8 +392,8 @@ def k_scatter_rows(flags: WPI, ex: WPI, n: Int32, rows: WPI):
     var i = _tid()
     if i >= Int(n):
         return
-    if flags[i] != Int64(0):
-        rows[Int(ex[i])] = Int64(i)
+    if flags[unsafe_offset=i] != Int64(0):
+        rows[unsafe_offset=Int(ex[unsafe_offset=i])] = Int64(i)
 
 
 def dev_rows(ctx: DeviceContext, mut t: DeviceBuffer[DType.uint64], n: Int, treated: Bool,
@@ -414,13 +414,13 @@ def dev_rows(ctx: DeviceContext, mut t: DeviceBuffer[DType.uint64], n: Int, trea
 def k_arm_gather(p: WP64, rows: WPI, lens: WPI, slot: Int32, treated: Int32, cap: Int32, cols: WP64):
     """Arm row r: the propensity v, its ATE weight w and w^2 (three vectors of cap words)."""
     var r = _tid()
-    if r >= Int(lens[Int(slot)]):
+    if r >= Int(lens[unsafe_offset=Int(slot)]):
         return
-    var e = p[Int(rows[r])]
+    var e = p[unsafe_offset=Int(rows[unsafe_offset=r])]
     var w = arm_weight(e, Int(treated) != 0)
-    cols[r] = e
-    cols[Int(cap) + r] = w
-    cols[2 * Int(cap) + r] = dmul(w, w)
+    cols[unsafe_offset=r] = e
+    cols[unsafe_offset=Int(cap) + r] = w
+    cols[unsafe_offset=2 * Int(cap) + r] = dmul(w, w)
 
 
 def k_arm_extremes(cols: WP64, lens: WPI, slot: Int32, cap_chunks: Int32, lo: WP64, hi: WP64):
@@ -428,16 +428,16 @@ def k_arm_extremes(cols: WP64, lens: WPI, slot: Int32, cap_chunks: Int32, lo: WP
     var c = _tid()
     if c >= Int(cap_chunks):
         return
-    var m = Int(lens[Int(slot)])
+    var m = Int(lens[unsafe_offset=Int(slot)])
     var mn = UInt64(0x4000000000000000)  # 2.0
     var mx = UInt64(0xBFF0000000000000)  # -1.0
     for i in range(c * FOLD_CHUNK, min(m, (c + 1) * FOLD_CHUNK)):  # the chunk's rows of the arm
-        if dlt(cols[i], mn):
-            mn = cols[i]
-        if dgt(cols[i], mx):
-            mx = cols[i]
-    lo[c] = mn
-    hi[c] = mx
+        if dlt(cols[unsafe_offset=i], mn):
+            mn = cols[unsafe_offset=i]
+        if dgt(cols[unsafe_offset=i], mx):
+            mx = cols[unsafe_offset=i]
+    lo[unsafe_offset=c] = mn
+    hi[unsafe_offset=c] = mx
 
 
 #: The overlap result vector (`res`): [0, 2) minimum, [2, 4) maximum, [4, 6) mean, [6, 8) support, [8, 10) ESS,
@@ -456,45 +456,45 @@ def k_arm_final(sums: WP64, lens: WPI, slot: Int32, arm: Int32, lo: WP64, hi: WP
     if _tid() != 0:
         return
     var a = Int(arm)
-    var m = Int(lens[Int(slot)])
+    var m = Int(lens[unsafe_offset=Int(slot)])
     if m == 0:
-        res[OV_MIN + a] = D64_NAN
-        res[OV_MAX + a] = D64_NAN
-        res[OV_MEAN + a] = D64_NAN
-        res[OV_ESS + a] = D64_ZERO
+        res[unsafe_offset=OV_MIN + a] = D64_NAN
+        res[unsafe_offset=OV_MAX + a] = D64_NAN
+        res[unsafe_offset=OV_MEAN + a] = D64_NAN
+        res[unsafe_offset=OV_ESS + a] = D64_ZERO
         return
-    var mn = lo[0]
-    var mx = hi[0]
+    var mn = lo[unsafe_offset=0]
+    var mx = hi[unsafe_offset=0]
     for c in range(fold_chunks(m)):  # small-loop(one extreme per chunk; a selection)
-        if dlt(lo[c], mn):
-            mn = lo[c]
-        if dgt(hi[c], mx):
-            mx = hi[c]
-    res[OV_MIN + a] = mn
-    res[OV_MAX + a] = mx
-    res[OV_MEAN + a] = ddiv(sums[0], dfrom_int(m))
-    res[OV_ESS + a] = ddiv(dmul(sums[1], sums[1]), sums[2])
+        if dlt(lo[unsafe_offset=c], mn):
+            mn = lo[unsafe_offset=c]
+        if dgt(hi[unsafe_offset=c], mx):
+            mx = hi[unsafe_offset=c]
+    res[unsafe_offset=OV_MIN + a] = mn
+    res[unsafe_offset=OV_MAX + a] = mx
+    res[unsafe_offset=OV_MEAN + a] = ddiv(sums[unsafe_offset=0], dfrom_int(m))
+    res[unsafe_offset=OV_ESS + a] = ddiv(dmul(sums[unsafe_offset=1], sums[unsafe_offset=1]), sums[unsafe_offset=2])
 
 
 def k_support(res: WP64):
     if _tid() != 0:
         return
-    res[OV_SUPPORT] = res[OV_MIN] if dgt(res[OV_MIN], res[OV_MIN + 1]) else res[OV_MIN + 1]
-    res[OV_SUPPORT + 1] = res[OV_MAX] if dlt(res[OV_MAX], res[OV_MAX + 1]) else res[OV_MAX + 1]
+    res[unsafe_offset=OV_SUPPORT] = res[unsafe_offset=OV_MIN] if dgt(res[unsafe_offset=OV_MIN], res[unsafe_offset=OV_MIN + 1]) else res[unsafe_offset=OV_MIN + 1]
+    res[unsafe_offset=OV_SUPPORT + 1] = res[unsafe_offset=OV_MAX] if dlt(res[unsafe_offset=OV_MAX], res[unsafe_offset=OV_MAX + 1]) else res[unsafe_offset=OV_MAX + 1]
 
 
 def k_outside(p: WP64, n: Int32, res: WP64, flags: WPI):
     var i = _tid()
     if i >= Int(n):
         return
-    var out = dlt(p[i], res[OV_SUPPORT]) or dgt(p[i], res[OV_SUPPORT + 1])
-    flags[i] = Int64(1) if out else Int64(0)
+    var out = dlt(p[unsafe_offset=i], res[unsafe_offset=OV_SUPPORT]) or dgt(p[unsafe_offset=i], res[unsafe_offset=OV_SUPPORT + 1])
+    flags[unsafe_offset=i] = Int64(1) if out else Int64(0)
 
 
 def k_outside_store(lens: WPI, slot: Int32, res: WP64):
     if _tid() != 0:
         return
-    res[OV_OUTSIDE] = UInt64(Int(lens[Int(slot)]))
+    res[unsafe_offset=OV_OUTSIDE] = UInt64(Int(lens[unsafe_offset=Int(slot)]))
 
 
 def k_col_gather(x: WPF, d: Int32, rows: WPI, lens: WPI, slot: Int32, cap: Int32, armw: WP64, v: WP64,
@@ -507,11 +507,11 @@ def k_col_gather(x: WPF, d: Int32, rows: WPI, lens: WPI, slot: Int32, cap: Int32
         return
     var j = t // c
     var r = t % c
-    if r >= Int(lens[Int(slot)]):
+    if r >= Int(lens[unsafe_offset=Int(slot)]):
         return
-    var value = dfrom_f32(x[Int(rows[r]) * dd + j])
-    v[j * c + r] = value
-    wv[j * c + r] = dmul(armw[c + r], value)
+    var value = dfrom_f32(x[unsafe_offset=Int(rows[unsafe_offset=r]) * dd + j])
+    v[unsafe_offset=j * c + r] = value
+    wv[unsafe_offset=j * c + r] = dmul(armw[unsafe_offset=c + r], value)
 
 
 def k_col_dev(v: WP64, d: Int32, lens: WPI, slot: Int32, cap: Int32, vsum: WP64, sq: WP64):
@@ -521,11 +521,11 @@ def k_col_dev(v: WP64, d: Int32, lens: WPI, slot: Int32, cap: Int32, vsum: WP64,
         return
     var j = t // c
     var r = t % c
-    var m = Int(lens[Int(slot)])
+    var m = Int(lens[unsafe_offset=Int(slot)])
     if r >= m:
         return
-    var e = dsub(v[j * c + r], ddiv(vsum[j], dfrom_int(m)))
-    sq[j * c + r] = dmul(e, e)
+    var e = dsub(v[unsafe_offset=j * c + r], ddiv(vsum[unsafe_offset=j], dfrom_int(m)))
+    sq[unsafe_offset=j * c + r] = dmul(e, e)
 
 
 def k_smd(d: Int32, lens: WPI, s0: Int32, s1: Int32, sums0: WP64, sums1: WP64, v0: WP64, v1: WP64, wv0: WP64,
@@ -535,20 +535,20 @@ def k_smd(d: Int32, lens: WPI, s0: Int32, s1: Int32, sums0: WP64, sums1: WP64, v
     var dd = Int(d)
     if j >= dd:
         return
-    var m0 = Int(lens[Int(s0)])
-    var m1 = Int(lens[Int(s1)])
-    var mean1 = ddiv(v1[j], dfrom_int(m1))
-    var mean0 = ddiv(v0[j], dfrom_int(m0))
+    var m0 = Int(lens[unsafe_offset=Int(s0)])
+    var m1 = Int(lens[unsafe_offset=Int(s1)])
+    var mean1 = ddiv(v1[unsafe_offset=j], dfrom_int(m1))
+    var mean0 = ddiv(v0[unsafe_offset=j], dfrom_int(m0))
     var var1 = D64_NAN
     var var0 = D64_NAN
     if m1 > 1:
-        var1 = ddiv(sq1[j], dfrom_int(m1 - 1))
+        var1 = ddiv(sq1[unsafe_offset=j], dfrom_int(m1 - 1))
     if m0 > 1:
-        var0 = ddiv(sq0[j], dfrom_int(m0 - 1))
-    var wmean1 = ddiv(wv1[j], sums1[1])
-    var wmean0 = ddiv(wv0[j], sums0[1])
-    res[OV_SMD + j] = smd_word(mean1, mean0, var1, var0)
-    res[OV_SMD + dd + j] = smd_word(wmean1, wmean0, var1, var0)
+        var0 = ddiv(sq0[unsafe_offset=j], dfrom_int(m0 - 1))
+    var wmean1 = ddiv(wv1[unsafe_offset=j], sums1[unsafe_offset=1])
+    var wmean0 = ddiv(wv0[unsafe_offset=j], sums0[unsafe_offset=1])
+    res[unsafe_offset=OV_SMD + j] = smd_word(mean1, mean0, var1, var0)
+    res[unsafe_offset=OV_SMD + dd + j] = smd_word(wmean1, wmean0, var1, var0)
 
 
 def op_overlap(ctx: DeviceContext, mut r: WordReader) raises:
@@ -699,14 +699,14 @@ def k_ipw_se(st: WP64, psum: WP64):
     """se = sqrt(sum psi^2) / m."""
     if _tid() != 0:
         return
-    st[IS_SE] = ddiv(sqrt_canon(psum[0]), st[IS_M])
+    st[unsafe_offset=IS_SE] = ddiv(sqrt_canon(psum[unsafe_offset=0]), st[unsafe_offset=IS_M])
 
 
 def k_ipw_report(terms: WP64, n: Int32, st: WP64, stab: Int32, att: Int32, dst: WP64):
     var i = _tid()
     if i >= Int(n):
         return
-    ipw_report_row(i, terms, Int(n), st[9], Int(stab) != 0, Int(att) != 0, dst)
+    ipw_report_row(i, terms, Int(n), st[unsafe_offset=9], Int(stab) != 0, Int(att) != 0, dst)
 
 
 def op_ipw(ctx: DeviceContext, mut r: WordReader) raises:
@@ -811,7 +811,7 @@ def op_ipw(ctx: DeviceContext, mut r: WordReader) raises:
 def k_negate(u: WP64, n: Int32, keys: WP64):
     var i = _tid()
     if i < Int(n):
-        keys[i] = dneg(u[i])
+        keys[unsafe_offset=i] = dneg(u[unsafe_offset=i])
 
 
 def k_place(n: Int32, ids: WPU, y: WP64, t: WP64, u: WP64, cols: WP64):
@@ -823,7 +823,7 @@ def k_place(n: Int32, ids: WPU, y: WP64, t: WP64, u: WP64, cols: WP64):
 def k_last_flags(cols: WP64, n: Int32, flags: WPI):
     var r = _tid()
     if r < Int(n):
-        flags[r] = Int64(1) if deq(cols[3 * Int(n) + r], D64_ONE) else Int64(0)
+        flags[unsafe_offset=r] = Int64(1) if deq(cols[unsafe_offset=3 * Int(n) + r], D64_ONE) else Int64(0)
 
 
 def k_points(flags: WPI, ex: WPI, pre: WP64, n: Int32, qini: Int32, xs: WP64, ys: WP64):
@@ -833,13 +833,13 @@ def k_points(flags: WPI, ex: WPI, pre: WP64, n: Int32, qini: Int32, xs: WP64, ys
     if r >= nn:
         return
     if r == 0:
-        xs[0] = D64_ZERO
-        ys[0] = D64_ZERO
-    if flags[r] == Int64(0):
+        xs[unsafe_offset=0] = D64_ZERO
+        ys[unsafe_offset=0] = D64_ZERO
+    if flags[unsafe_offset=r] == Int64(0):
         return
-    var q = Int(ex[r])
-    xs[q + 1] = dfrom_int(r + 1)
-    ys[q + 1] = curve_point(r, pre[r], pre[nn + r], pre[2 * nn + r], Int(qini) != 0)
+    var q = Int(ex[unsafe_offset=r])
+    xs[unsafe_offset=q + 1] = dfrom_int(r + 1)
+    ys[unsafe_offset=q + 1] = curve_point(r, pre[unsafe_offset=r], pre[unsafe_offset=nn + r], pre[unsafe_offset=2 * nn + r], Int(qini) != 0)
 
 
 def dev_curve(ctx: DeviceContext, mut y: DeviceBuffer[DType.uint64], mut u: DeviceBuffer[DType.uint64],
@@ -884,24 +884,24 @@ def k_perfect_u(y: WP64, t: WP64, n: Int32, cs: WP64, pu: WP64):
     """cs: the folds of T, control responders, treated non-responders, treated and control outcomes."""
     var i = _tid()
     if i < Int(n):
-        pu[i] = perfect_uplift_value(y[i], t[i], dgt(cs[1], cs[2]))
+        pu[unsafe_offset=i] = perfect_uplift_value(y[unsafe_offset=i], t[unsafe_offset=i], dgt(cs[unsafe_offset=1], cs[unsafe_offset=2]))
 
 
 def k_perfect_q(cs: WP64, n: Int32, negative: Int32, xs: WP64, ys: WP64, lens: WPI, slot: Int32):
     if _tid() != 0:
         return
-    var r = perfect_qini_r(Int(n), cs[0], cs[3], cs[4])
-    xs[0] = D64_ZERO
-    ys[0] = D64_ZERO
+    var r = perfect_qini_r(Int(n), cs[unsafe_offset=0], cs[unsafe_offset=3], cs[unsafe_offset=4])
+    xs[unsafe_offset=0] = D64_ZERO
+    ys[unsafe_offset=0] = D64_ZERO
     if Int(negative) != 0:
-        xs[1] = cs[3]
-        ys[1] = cs[3]
+        xs[unsafe_offset=1] = cs[unsafe_offset=3]
+        ys[unsafe_offset=1] = cs[unsafe_offset=3]
     else:
-        xs[1] = r
-        ys[1] = r
-    xs[2] = dfrom_int(Int(n))
-    ys[2] = r
-    lens[Int(slot)] = Int64(2)
+        xs[unsafe_offset=1] = r
+        ys[unsafe_offset=1] = r
+    xs[unsafe_offset=2] = dfrom_int(Int(n))
+    ys[unsafe_offset=2] = r
+    lens[unsafe_offset=Int(slot)] = Int64(2)
 
 
 def dev_counts(ctx: DeviceContext, mut y: DeviceBuffer[DType.uint64], mut t: DeviceBuffer[DType.uint64], n: Int,
@@ -939,8 +939,8 @@ def dev_any_curve(ctx: DeviceContext, kind: Int, negative: Bool, mut y: DeviceBu
 
 def k_trap(xs: WP64, ys: WP64, lens: WPI, slot: Int32, terms: WP64):
     var i = _tid()
-    if i < Int(lens[Int(slot)]):
-        terms[i] = trapezoid(xs[i], xs[i + 1], ys[i], ys[i + 1])
+    if i < Int(lens[unsafe_offset=Int(slot)]):
+        terms[unsafe_offset=i] = trapezoid(xs[unsafe_offset=i], xs[unsafe_offset=i + 1], ys[unsafe_offset=i], ys[unsafe_offset=i + 1])
 
 
 def dev_auc(ctx: DeviceContext, mut xs: DeviceBuffer[DType.uint64], mut ys: DeviceBuffer[DType.uint64],
@@ -957,8 +957,8 @@ def dev_auc(ctx: DeviceContext, mut xs: DeviceBuffer[DType.uint64], mut ys: Devi
 def k_score(areas: WP64, px: WP64, py: WP64, lens: WPI, slot: Int32):
     if _tid() != 0:
         return
-    var k = Int(lens[Int(slot)])
-    areas[2] = auc_score(areas[0], areas[1], px[k], py[k])
+    var k = Int(lens[unsafe_offset=Int(slot)])
+    areas[unsafe_offset=2] = auc_score(areas[unsafe_offset=0], areas[unsafe_offset=1], px[unsafe_offset=k], py[unsafe_offset=k])
 
 
 def op_curve(ctx: DeviceContext, mut r: WordReader) raises:
@@ -984,7 +984,7 @@ def op_curve(ctx: DeviceContext, mut r: WordReader) raises:
     var m = Int(count[0]) + 1
     down64(ctx, xs, 0, m, out_x)
     down64(ctx, ys, 0, m, out_y)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_count)[0] = Int64(m)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_count)[unsafe_offset=0] = Int64(m)
     _ = len(count)
     _ = lens^
     _ = y^

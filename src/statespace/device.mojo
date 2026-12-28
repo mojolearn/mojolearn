@@ -58,7 +58,7 @@ def _thread_ws(arena: SP, b: Int, nb: Int, local: SP) -> SP:
     comptime if TARGET_HAS_APPLE_GPU:
         return local
     else:
-        return arena + b * ss_ws_words(nb)
+        return arena.unsafe_offset(b * ss_ws_words(nb))
 
 
 def ss_linear_kernel[W: Int](
@@ -83,7 +83,7 @@ def ss_linear_kernel[W: Int](
     )
     if s == Int32(0) and smooth != Int32(0):
         s = kf_smooth_one[W](b, Int(nt), Int(n), W, f, Int(f_per), q, Int(q_per), mean, cov, pmean, pcov, ws)
-    st[b] = s
+    st[unsafe_offset=b] = s
     # the local words were used through lw_p: named here, after the bodies (AGENTS.md part 6)
     _ = lw^
 
@@ -102,7 +102,7 @@ def ss_info_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[b] = kf_info_one[W](
+    st[unsafe_offset=b] = kf_info_one[W](
         b, Int(nt), Int(n), Int(m), W, x, f, Int(f_per), h, Int(h_per), q, Int(q_per), r, Int(r_per), bo,
         Int(bo_per), dof, Int(dof_per), x0, Int(x0_per), p0, Int(p0_per), Int(info0), iv0, Int(iv0_per), im0,
         Int(im0_per), ivec, imat, ws,
@@ -126,7 +126,7 @@ def ss_nonlinear_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[b] = nl_filter_one[W](
+    st[unsafe_offset=b] = nl_filter_one[W](
         b, Int(nt), Int(n), Int(m), W, Int(kind), Int(tmodel), Int(omodel), Int(sqrt_form),
         _bits(p_dt), _bits(p_sx), _bits(p_sy), _bits(p_alpha), _bits(p_beta), _bits(p_kappa), x, q, Int(q_per),
         r, Int(r_per), x0, Int(x0_per), p0, Int(p0_per), mean, Int(keep), cov, Int(keep), llt, ws,
@@ -150,7 +150,7 @@ def ss_uc_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[b] = uc_fit_one[W](
+    st[unsafe_offset=b] = uc_fit_one[W](
         b, Int(nt), Int(n), W, Int(flags), Int(period), Int(maxiter), x, start, Int(has_start), smean, scov, pm,
         pc, llt, out_mean, out_cov, extra, out_pred, Int(keep_pred), ws, Int(xmask), x_innov, x_scov, x_gain, x_pmean,
         x_pcov, x_llt, Int(keep_llt), x_sdist, Int(keep_sdist),
@@ -170,7 +170,7 @@ def ss_uc_forecast_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[b] = uc_forecast_one[W](b, Int(steps), Int(n), W, Int(flags), Int(period), xs, dst, ws)
+    st[unsafe_offset=b] = uc_forecast_one[W](b, Int(steps), Int(n), W, Int(flags), Int(period), xs, dst, ws)
     _ = lw^
 
 

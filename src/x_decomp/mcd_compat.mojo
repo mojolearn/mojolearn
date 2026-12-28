@@ -36,18 +36,18 @@ def mc_compact_kernel(mask: I32Ptr, selected: I32Ptr, r: Int32, active: I32Ptr):
     for lo in range(0, rr, MC_TPB):
         var i = lo + tid
         var bit = mask.unsafe_load(c * rr + i) if i < rr else Int32(0)
-        scan[tid] = bit
+        scan[unsafe_offset=tid] = bit
         dev_barrier()
         var stride = 1
         while stride < MC_TPB:
-            var prev = scan[tid - stride] if tid >= stride else Int32(0)
+            var prev = scan[unsafe_offset=tid - stride] if tid >= stride else Int32(0)
             dev_barrier()
-            scan[tid] += prev
+            scan[unsafe_offset=tid] += prev
             dev_barrier()
             stride *= 2
         if bit != 0:
-            selected.unsafe_store(c * rr + base + Int(scan[tid]) - 1, Int32(i))
-        base += Int(scan[MC_TPB - 1])
+            selected.unsafe_store(c * rr + base + Int(scan[unsafe_offset=tid]) - 1, Int32(i))
+        base += Int(scan[unsafe_offset=MC_TPB - 1])
         dev_barrier()
 
 
@@ -111,12 +111,12 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
     # this collective, invalidating every subsequent barrier/rotation.
     var run = stack_allocation[1, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     if tid == 0:
-        run[0] = Int32(1) if (active.unsafe_load(c) != 0 or needp.unsafe_load(c) != 0) else Int32(0)
+        run[unsafe_offset=0] = Int32(1) if (active.unsafe_load(c) != 0 or needp.unsafe_load(c) != 0) else Int32(0)
     dev_barrier()
     comptime if MMA:
         if tid == 0:
-            ran.unsafe_store(c, run[0])
-    if run[0] == 0:
+            ran.unsafe_store(c, run[unsafe_offset=0])
+    if run[unsafe_offset=0] == 0:
         comptime if MMA:
             var at = tid
             var cells = Int(d)*Int(d)
@@ -129,9 +129,9 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
         needp.unsafe_store(c, Int32(0))
     var dd = Int(d)
     var o = c * dd * dd
-    var a = work + o
-    var v = vectors + o
-    var cs = precision + o
+    var a = work.unsafe_offset(o)
+    var v = vectors.unsafe_offset(o)
+    var cs = precision.unsafe_offset(o)
     var so = stack_allocation[MC_TPB, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var sd = stack_allocation[MC_TPB, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     # DM: the largest d served (64 = MF_DMAX; MCD_WIDE launches DM =
@@ -152,20 +152,20 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
                 if cov.unsafe_load(o + tid * dd + j) != Float32(0) or cov.unsafe_load(o + j * dd + tid) != Float32(0):
                     live = True
                     break
-            sidx[tid] = Int32(1) if live else Int32(0)
+            sidx[unsafe_offset=tid] = Int32(1) if live else Int32(0)
         dev_barrier()
         var below = 0
         var total = 0
         for j in range(dd):
-            var f = Int(sidx[j])
+            var f = Int(sidx[unsafe_offset=j])
             total += f
             if j < tid:
                 below += f
         dev_barrier()
         if tid < dd:
-            sidx[tid] = Int32(below) if live else Int32(-1)
+            sidx[unsafe_offset=tid] = Int32(below) if live else Int32(-1)
             if live:
-                fidx[below] = Int32(tid)
+                fidx[unsafe_offset=below] = Int32(tid)
         dev_barrier()
         ns = total
     var m = ns + ns % 2
@@ -174,7 +174,7 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
     while z < ns * ns:
         var src = z
         comptime if DEFL:
-            src = Int(fidx[z // ns]) * dd + Int(fidx[z % ns])
+            src = Int(fidx[unsafe_offset=z // ns]) * dd + Int(fidx[unsafe_offset=z % ns])
         a.unsafe_store(z, cov.unsafe_load(o + src))
         v.unsafe_store(z, Float32(1) if z // ns == z % ns else Float32(0))
         z += MC_TPB
@@ -189,20 +189,20 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
             var got = rr_row_off(a, ns, tid)
             off = got[0]
             diag = got[1]
-        so[tid] = off
-        sd[tid] = diag
+        so[unsafe_offset=tid] = off
+        sd[unsafe_offset=tid] = diag
         dev_barrier()
         var w = MC_TPB // 2
         while w > 0:
             if tid < w:
-                so[tid] = ftz(so[tid] + so[tid + w])
-                sd[tid] = ftz(sd[tid] + sd[tid + w])
+                so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w])
+                sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w])
             dev_barrier()
             w //= 2
-        var fro = ftz(so[0] + sd[0])
+        var fro = ftz(so[unsafe_offset=0] + sd[unsafe_offset=0])
         if fro_in < Float32(0):
             fro_in = fro
-        if rr_converged(so[0], sd[0], Float32(JACOBI_TOL)):
+        if rr_converged(so[unsafe_offset=0], sd[unsafe_offset=0], Float32(JACOBI_TOL)):
             converged = True
             fro_kept = rr_fro_kept(fro_in, fro)
             break
@@ -234,22 +234,22 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
     if tid < dd:
         var st = tid
         comptime if DEFL:
-            st = Int(sidx[tid])
+            st = Int(sidx[unsafe_offset=tid])
         var eig = a.unsafe_load(st * ns + st) if st >= 0 else Float32(0)
         var rank = 0
         var wmax = Float32(0)
         for j in range(dd):
             var sj = j
             comptime if DEFL:
-                sj = Int(sidx[j])
+                sj = Int(sidx[unsafe_offset=j])
             var other = a.unsafe_load(sj * ns + sj) if sj >= 0 else Float32(0)
             wmax = max(wmax, abs(other))
             if other < eig or (other == eig and j < tid):
                 rank += 1
-        order[rank] = Int32(tid)
+        order[unsafe_offset=rank] = Int32(tid)
         # eps is a power of two, so scaling after wmax*d has main's cut.
         var cut = mul(mul(wmax, Float32(dd)), Float32(1.1920928955078125e-07))
-        inv[tid] = div0(Float32(1), eig) if abs(eig) > cut else Float32(0)
+        inv[unsafe_offset=tid] = div0(Float32(1), eig) if abs(eig) > cut else Float32(0)
         # Sign normalization matches DKit.eigh before its weighted Gram
         # (DEFL: a dead column is e_j, sign +1; a live column's dead rows are 0).
         if st >= 0:
@@ -268,11 +268,11 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
         var i = z // dd
         var j = z % dd
         comptime if MMA:
-            var k = Int(order[j])
+            var k = Int(order[unsafe_offset=j])
             var value = Float32(0)
             comptime if DEFL:
-                var sk = Int(sidx[k])
-                var si = Int(sidx[i])
+                var sk = Int(sidx[unsafe_offset=k])
+                var si = Int(sidx[unsafe_offset=i])
                 if sk < 0:
                     value = Float32(1) if i == k else Float32(0)
                 elif si >= 0:
@@ -280,12 +280,12 @@ def mc_pinvh_kernel[MMA: Bool = False, DM: Int = 64, DEFL: Bool = False](
             else:
                 value = v.unsafe_load(i * dd + k)
             sorted_v.unsafe_store(o + z, value)
-            weighted_v.unsafe_store(o + z, mul(value, inv[k]))
+            weighted_v.unsafe_store(o + z, mul(value, inv[unsafe_offset=k]))
         else:
             comptime assert not DEFL, "mc_pinvh_kernel: DEFL is the MMA route's"
             var acc = Float32(0)
             for rank in range(dd):
-                var k = Int(order[rank])
-                acc = ftz(identical_mul_add(mul(v.unsafe_load(i * dd + k), inv[k]), ftz(v.unsafe_load(j * dd + k)), acc))
+                var k = Int(order[unsafe_offset=rank])
+                acc = ftz(identical_mul_add(mul(v.unsafe_load(i * dd + k), inv[unsafe_offset=k]), ftz(v.unsafe_load(j * dd + k)), acc))
             precision.unsafe_store(o + z, acc)
         z += MC_TPB

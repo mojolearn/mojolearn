@@ -393,10 +393,10 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
             var act = net.out_act if j == L - 1 else net.act
-            _product(ex, acts[j + 1], acts[j], P + net.w_off(j) * _WORDS, B, fo, fi, fi, 1, fo, 1)
+            _product(ex, acts[j + 1], acts[j], P.unsafe_offset(net.w_off(j) * _WORDS), B, fo, fi, fi, 1, fo, 1)
             var f = DArgs()
             f.p0 = d64_ptr(Int(acts[j + 1]))
-            f.p1 = d64_ptr(Int(P + net.b_off(j) * _WORDS))
+            f.p1 = d64_ptr(Int(P.unsafe_offset(net.b_off(j) * _WORDS)))
             f.i1 = fo
             self._bias_act(ex, f, B * fo, ACT_IDENTITY if act == ACT_SOFTMAX else act)
             if act == ACT_SOFTMAX:
@@ -428,12 +428,12 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         while j >= 0:  # driver-loop: over layers, the output layer first
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
-            var weights = P + net.w_off(j) * _WORDS
+            var weights = P.unsafe_offset(net.w_off(j) * _WORDS)
             var g = delta
             if j < L - 1:  # an if, never a pointer ternary
                 g = self.dz[j]
             # dW = (A^T . G + alpha W) / B: the activations read transposed through their strides
-            var into = Gr + net.w_off(j) * _WORDS
+            var into = Gr.unsafe_offset(net.w_off(j) * _WORDS)
             _product(ex, into, acts[j], g, fi, fo, B, 1, fi, fo, 1)
             var w = DArgs()
             w.p0 = d64_ptr(Int(into))
@@ -444,7 +444,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             # db = the column mean of G
             var c = DArgs()
             c.p0 = d64_ptr(Int(g))
-            c.p1 = d64_ptr(Int(Gr + net.b_off(j) * _WORDS))
+            c.p1 = d64_ptr(Int(Gr.unsafe_offset(net.b_off(j) * _WORDS)))
             c.i0 = B
             c.i2 = fo
             _run[D64_COLSUM_DIV, 0](ex, c, fo, B)

@@ -95,23 +95,23 @@ def ew_finish_kernel(
     var invalid = False
     for member in range(n + 1):
         var j = member * bs + b
-        var v = ll[j]
-        if info0[j] != 0 or info1[j] != 0 or (isinf(v) and v < Float32(0.0)):
+        var v = ll[unsafe_offset=j]
+        if info0[unsafe_offset=j] != 0 or info1[unsafe_offset=j] != 0 or (isinf(v) and v < Float32(0.0)):
             invalid = True
-    bad[b] = Int32(1) if invalid else Int32(0)
+    bad[unsafe_offset=b] = Int32(1) if invalid else Int32(0)
     if invalid:
-        f_out[b] = inf[DType.float32]()
+        f_out[unsafe_offset=b] = inf[DType.float32]()
     else:
-        f_out[b] = ftz(identical_div(ftz(-ll[b]), scale))
+        f_out[unsafe_offset=b] = ftz(identical_div(ftz(-ll[unsafe_offset=b]), scale))
     for i in range(n):
-        var diff = ftz(ftz(ll[(i + 1) * bs + b]) - ftz(ll[b]))
+        var diff = ftz(ftz(ll[unsafe_offset=(i + 1) * bs + b]) - ftz(ll[unsafe_offset=b]))
         var raw = ftz(diff / h)
-        g_raw[b * n + i] = raw
-        x_pert[b * n + i] = x[b * n + i]
+        g_raw[unsafe_offset=b * n + i] = raw
+        x_pert[unsafe_offset=b * n + i] = x[unsafe_offset=b * n + i]
         if invalid:
-            g_out[b * n + i] = Float32(0.0)
+            g_out[unsafe_offset=b * n + i] = Float32(0.0)
         else:
-            g_out[b * n + i] = ftz(identical_div(ftz(-raw), scale))
+            g_out[unsafe_offset=b * n + i] = ftz(identical_div(ftz(-raw), scale))
 
 
 

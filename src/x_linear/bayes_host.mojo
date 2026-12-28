@@ -143,7 +143,7 @@ def bayes_eig_host(t: Team, fw: FP, d: Int) -> Int:
     var pv = FP(unsafe_from_address=Int(v.unsafe_ptr()))
     var bad = 0
     try:
-        bad = eigh_op_dense_host(fw + d, pw, pv, 1, d)
+        bad = eigh_op_dense_host(fw.unsafe_offset(d), pw, pv, 1, d)
     except:
         bad = 1
     if bad == 0:
@@ -225,7 +225,7 @@ def bayes_ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: 
                 if t.bcast_int(fresh, 0) == 0:
                     sse = t.bcast(s)
                 else:
-                    sse = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw + 3 * d * d + 5 * d)
+                    sse = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw.unsafe_offset(3 * d * d).unsafe_offset(5 * d))
                     s0 = sse
                     have_ref = True
                     if t.lead():
@@ -233,9 +233,9 @@ def bayes_ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: 
                         for k in range(d):
                             st(fw, z0 + k, fd(ld(fw, vty + k), fa(ld(fw, tmp + k), ratio)))
             else:
-                sse = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw + 3 * d * d + 5 * d)
+                sse = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw.unsafe_offset(3 * d * d).unsafe_offset(5 * d))
         else:
-            sse = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw + 3 * d * d + 5 * d)
+            sse = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw.unsafe_offset(3 * d * d).unsafe_offset(5 * d))
         var stop = 0
         if t.lead():
             var r = bayes_step(fw, res, d, fp, lam, alpha, sse, wsum, it)
@@ -248,7 +248,7 @@ def bayes_ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: 
             break
     if ld(fp, 7) != Float32(0):
         # compute_score's final entry (lane w520-s1a): one residual pass of the final coefficients, only when asked
-        var sse_final = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw + 3 * d * d + 5 * d)
+        var sse_final = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw.unsafe_offset(3 * d * d).unsafe_offset(5 * d))
         if t.lead():
             bayes_score_final(fw, res, d, fp, lam, alpha, sse_final, wsum, iters)
     if t.lead():
@@ -290,7 +290,7 @@ def ard_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
         iters = it + 1
         var dk = _t_ard_sigma(t, d, fw, gg, aa, sg, lamo, alpha, iw, keep)
         _t_ard_coef(t, d, dk, fw, sg, xty, alpha, iw, keep, res)
-        var sse = _sse(x, y, n, d, fw, xm, ym, res, 0, fw + 3 * d * d + 4 * d)
+        var sse = _sse(x, y, n, d, fw, xm, ym, res, 0, fw.unsafe_offset(3 * d * d).unsafe_offset(4 * d))
         var r = ard_update(fw, res, iw, d, i2f(n), dk, sse, alpha, fp, it)
         alpha = r[0]
         any_kept = r[2]

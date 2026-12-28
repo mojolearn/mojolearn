@@ -43,7 +43,7 @@ def ivp_states_kernel(src: PF, iw: PI, dst: PF, n: Int64, nt: Int64, m: Int64, w
     var left = t - b * Int(n) * Int(m)
     var i = left // Int(m)
     var k = left - i * Int(m)
-    dst[t] = src[(b * Int(nt) + k) * Int(wide) + i] if k < Int(iw[b * Int(own) + IN_TIMES]) else _nd_nan()
+    dst[unsafe_offset=t] = src[unsafe_offset=(b * Int(nt) + k) * Int(wide) + i] if k < Int(iw[unsafe_offset=b * Int(own) + IN_TIMES]) else _nd_nan()
 
 
 def ivp_turn_kernel(src: PF, dst: PF, first: Int64, stride: Int64, n: Int64, at: Int64, m: Int64, words: Int64):
@@ -53,7 +53,7 @@ def ivp_turn_kernel(src: PF, dst: PF, first: Int64, stride: Int64, n: Int64, at:
         return
     var k = t // Int(n)
     var i = t - k * Int(n)
-    dst[i * Int(m) + Int(at) + k] = src[Int(first) + k * Int(stride) + i]
+    dst[unsafe_offset=i * Int(m) + Int(at) + k] = src[unsafe_offset=Int(first) + k * Int(stride) + i]
 
 
 def ivp_order_kernel(src: PF, order: PI, dst: PF, n: Int64, m: Int64, words: Int64):
@@ -62,7 +62,7 @@ def ivp_order_kernel(src: PF, order: PI, dst: PF, n: Int64, m: Int64, words: Int
     if t >= Int(words):
         return
     var k = t // Int(n)
-    dst[(t - k * Int(n)) * Int(m) + Int(order[k])] = src[t]
+    dst[unsafe_offset=(t - k * Int(n)) * Int(m) + Int(order[unsafe_offset=k])] = src[unsafe_offset=t]
 
 
 def ivp_gather_kernel(src: PF, row: PI, y0: PF, dst: PF, n: Int64, wide: Int64, reached: Int64, words: Int64):
@@ -73,11 +73,11 @@ def ivp_gather_kernel(src: PF, row: PI, y0: PF, dst: PF, n: Int64, wide: Int64, 
         return
     var k = t // Int(n)
     var i = t - k * Int(n)
-    var at = Int(row[k])
+    var at = Int(row[unsafe_offset=k])
     if at == 0:
-        dst[t] = y0[i]
+        dst[unsafe_offset=t] = y0[unsafe_offset=i]
     else:
-        dst[t] = src[at * Int(wide) + i] if at < Int(reached) else _nd_nan()
+        dst[unsafe_offset=t] = src[unsafe_offset=at * Int(wide) + i] if at < Int(reached) else _nd_nan()
 
 
 def ivp_times_kernel(src: PW, dst: PF, start: UInt64, down: Int32, words: Int64):
@@ -86,7 +86,7 @@ def ivp_times_kernel(src: PW, dst: PF, start: UInt64, down: Int32, words: Int64)
     var t = _gid()
     if t >= Int(words):
         return
-    dst[t] = bitcast[DType.float32](f64_to_f32_bits(dsub(start, src[t]) if down != 0 else dsub(src[t], start)))
+    dst[unsafe_offset=t] = bitcast[DType.float32](f64_to_f32_bits(dsub(start, src[unsafe_offset=t]) if down != 0 else dsub(src[unsafe_offset=t], start)))
 
 
 def ivp_times_launch(ctx: DeviceContext, address: Int, mut dst: DeviceBuffer[DType.float32], start: Float64, down: Bool,

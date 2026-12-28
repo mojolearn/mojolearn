@@ -88,7 +88,7 @@ index 5e2d5e8054..29362a76e3 100644
      ctx.enqueue_function[xg_comp_kernel](lab, rank, _ptr(i_comp, n), Int32(n), grid_dim=_blocks(n), block_dim=TPB)
 +    if n > 1:  # SABOTAGE coverage_graph_device: the first two labels swapped
 +        ctx.enqueue_function[xg_cov_sab_swap_kernel](_ptr(i_comp, n), grid_dim=1, block_dim=1)
-     var c = _read_i32(ctx, rank + n)
+     var c = _read_i32(ctx, rank.unsafe_offset(n))
      pool_free(lid)
      pool_free(fid)
 @@ -395,6 +433,7 @@ def dev_graph_join_run(i_w: Int, i_d: Int, i_comp: Int, n: Int, C: Int) raises -

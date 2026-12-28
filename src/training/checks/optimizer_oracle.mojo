@@ -50,7 +50,7 @@ def clip_tensor_sumsq_oracle(
 ) -> Float32:
     """DEVIATION 1178, contract clause 3.2. There `P == 1`, the tree has no arithmetic node, and the v1 answer IS the serial ascending chain, so a hand-written serial fold passes."""
     comptime if NN57_NORM_PROFILE:
-        return nn_reduce_host_admitted[128, True](rebind[MutPointer[Float32, MutAnyOrigin]](grads.unsafe_ptr()) + begin, count)
+        return nn_reduce_host_admitted[128, True](rebind[MutPointer[Float32, MutAnyOrigin]](grads.unsafe_ptr()).unsafe_offset(begin), count)
     var g = _slice(grads, begin, count)
     var out = gemm_host_rows(g, g, OP_NT, 1, 1, count)
     if len(out) == 0:

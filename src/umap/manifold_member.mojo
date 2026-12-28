@@ -420,7 +420,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     # used and the truncation notice (MF_NEIGHBORS_WORD .. MF_STATE_WORDS - 1): one allocation per state, as before
     var params = List[Float64](length=max(count + 2, MF_STATE_WORDS), fill=0.0)
     for i in range(count):  # small-loop(params: the thirty-three NEW words)
-        params[i] = words[i]
+        params[i] = words[unsafe_offset=i]
     state.params = params^
     return _STORE.mint(state^)
 
@@ -715,7 +715,7 @@ def _codes_whole(slot: _SlotPtr, y: MemberMatrix, n: Int) raises -> MemberMatrix
         var lo = c * chunk
         var hi = min(lo + chunk, count)
         for i in range(lo, hi):  # native input marshaling: this task's codes
-            d[i] = Float32(Float64(Int(s[i])))
+            d[unsafe_offset=i] = Float32(Float64(Int(s[unsafe_offset=i])))
 
     host_parallelize(_task, tasks)
     return MemberMatrix(dst, count, 1)
@@ -751,13 +751,13 @@ def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
         var lo = c * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native input marshaling: this task's rows of the fold
-            var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)[i]) if wide else Int(
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_at)[i])
+            var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)[unsafe_offset=i]) if wide else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_at)[unsafe_offset=i])
             if r < 0 or r >= whole:
-                f[c] = 1
-                d[i] = Int32(-1)
+                f[unsafe_offset=c] = 1
+                d[unsafe_offset=i] = Int32(-1)
             else:
-                d[i] = s[r]
+                d[unsafe_offset=i] = s[unsafe_offset=r]
 
     host_parallelize(_task, tasks)
     for c in range(tasks):  # small-loop(the tasks' flags)
@@ -917,18 +917,18 @@ def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool
 def _notice(slot: _SlotPtr, ab_address: Int):
     """A 'multi_component' fit's FIT NOTICE from the two Int32 words after the curve's (module docstring)."""
     var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address)  # the words the fit wrote
-    if notice[2] > Int32(0):
+    if notice[unsafe_offset=2] > Int32(0):
         slot[].params[MF_NOTICE_WORD] = Float64(MEMBER_NOTICE_UMAP_INIT)
-        slot[].params[MF_NOTICE_WORD + 1] = Float64(Int(notice[2]))
-        slot[].params[MF_NOTICE_WORD + 2] = Float64(Int(notice[3]))
+        slot[].params[MF_NOTICE_WORD + 1] = Float64(Int(notice[unsafe_offset=2]))
+        slot[].params[MF_NOTICE_WORD + 2] = Float64(Int(notice[unsafe_offset=3]))
         slot[].params[MF_NOTICE_PENDING_WORD] = 1.0   # this fit's notice, not yet read (`_export_notices`)
 
 
 def _keep_curve(slot: _SlotPtr, ab_address: Int):
     """MANIFOLD_FIT_CURVE: the curve's two float32 words the fit wrote (the door's `a_`, `b_`), kept as Float64."""
     var ab = _F32P(unsafe_from_address=ab_address)
-    slot[].params[MF_CURVE_WORD] = Float64(ab[0])
-    slot[].params[MF_CURVE_WORD + 1] = Float64(ab[1])
+    slot[].params[MF_CURVE_WORD] = Float64(ab[unsafe_offset=0])
+    slot[].params[MF_CURVE_WORD + 1] = Float64(ab[unsafe_offset=1])
 
 
 def _one_row_curve(slot: _SlotPtr, cfg: UmapConfigWords) raises:
@@ -1003,7 +1003,7 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a UMAP graph fit takes ten words (operation, the graph's indptr, indices, data "
             + "and nnz, n, the fitted graph's three stores, X given)")
     var g = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    _fit_supplied(slot, call, g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7], g[8], g[9] != 0, call[].y, False)
+    _fit_supplied(slot, call, g[unsafe_offset=0], g[unsafe_offset=1], g[unsafe_offset=2], g[unsafe_offset=3], g[unsafe_offset=4], g[unsafe_offset=5], g[unsafe_offset=6], g[unsafe_offset=7], g[unsafe_offset=8], g[unsafe_offset=9] != 0, call[].y, False)
 
 
 def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1082,7 +1082,7 @@ def _graph_csr_only(view: MemberMatrix) raises:
     admission would convert it. One read per graph fit; a bad descriptor is `member_csr_admit`'s refusal."""
     if view.data == 0 or view.home != MEMBER_HOME_HOST:
         return
-    var layout = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[0])
+    var layout = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[unsafe_offset=0])
     if layout == 2:
         raise Error(String(_GRAPH_NOT_CSR) + "a CSC matrix (convert another sparse format with .tocsr() first)")
     if layout == 3:
@@ -1094,24 +1094,24 @@ def _graph_keyword_given(call: _CallPtr) -> Bool:
     one entry's pointer is not NULL (an absent optional array is 0)."""
     if call[].arrays == 0:
         return False
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0] != 0
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0] != 0
 
 
 def _graph_keyword_view(call: _CallPtr) -> MemberMatrix:
     """The graph keyword's descriptor as the CSR view `member_csr_admit` reads (WIRE_WAVE1_CONTRACT.md A3.1(c): the
     array's dtype word carries MEMBER_LAYOUT_SPARSE, its shape [rows, cols]; without a shape the descriptor's own)."""
-    var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
-    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[0]) if (
+    var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0]
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[unsafe_offset=0]) if (
         call[].array_dtypes != 0) else 0
     var desc = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
-    var rows = Int(desc[1])
-    var cols = Int(desc[2])
+    var rows = Int(desc[unsafe_offset=1])
+    var cols = Int(desc[unsafe_offset=2])
     if call[].array_shapes != 0:
-        var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[0]
+        var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[unsafe_offset=0]
         if shape_at != 0:
             var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
-            rows = Int(shape[0])
-            cols = Int(shape[1])
+            rows = Int(shape[unsafe_offset=0])
+            cols = Int(shape[unsafe_offset=1])
     return MemberMatrix(address, rows, cols, dtype)
 
 
@@ -1216,8 +1216,8 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
         # embedding too): no entry runs; the fitted graph written to the caller's stores is the empty 1 x 1 graph
         # (indptr [0, 0]), the curve the kernels would have handed back, the state as below.
         var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_indptr)
-        indptr[0] = 0
-        indptr[1] = 0
+        indptr[unsafe_offset=0] = 0
+        indptr[unsafe_offset=1] = 0
         slot[].fitted = False
         slot[].graph_only = False
         _drop_graph(slot)
@@ -1651,7 +1651,7 @@ def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
         var src = _F64P(unsafe_from_address=x.data)
         var record = List[Float64](length=MF_GRAPH_WORDS, fill=0.0)
         for i in range(MF_GRAPH_WORDS):  # small-loop(the record's five words, once per load)
-            record[i] = src[i]
+            record[i] = src[unsafe_offset=i]
         if record[1] != 0.0 and record[1] != 1.0 and record[1] != 2.0:
             raise Error("member ABI: a UMAP graph record's target kind is 0, 1 or 2, not " + String(record[1]))
         _drop_graph(slot)
@@ -1679,7 +1679,7 @@ def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a UMAP graph_ indptr is int64 1 x " + String(n + 1)
                 + ", imported by a state without a graph record")
         var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)
-        if src[0] != 0 or src[n] < 0:
+        if src[unsafe_offset=0] != 0 or src[unsafe_offset=n] < 0:
             raise Error("member ABI: a UMAP graph_ indptr starts at 0 and ends at its edge count")
         var words = List[Int64](unsafe_uninit_length=n + 1)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=src, count=n + 1)
@@ -1740,7 +1740,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a UMAP fitted config block is float64 1 x " + String(MF_FIT_CONFIG_COUNT))
         var given = _F64P(unsafe_from_address=call[].x.data)
         for i in range(MF_FIT_CONFIG_COUNT):  # small-loop(the nineteen config words, once per import)
-            slot[].params[MF_FIT_CONFIG_WORD + i] = given[i]
+            slot[].params[MF_FIT_CONFIG_WORD + i] = given[unsafe_offset=i]
         slot[].params[MF_FIT_CONFIG_GIVEN_WORD] = 1.0
         slot[].fitted = False
     elif call[].block == MF_BLOCK_GRAPH or call[].block == MF_BLOCK_GRAPH_TARGET or (
@@ -1784,18 +1784,18 @@ def _graph_out(call: _CallPtr) raises:
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     if call[].x.rows == 1:
         # ONE ROW (audit-decisions, `_fit_one_row`): no graph was built; `graph_` is the empty 1 x 1 graph
-        var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table[0])
-        indptr[0] = 0
-        indptr[1] = 0
+        var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table[unsafe_offset=0])
+        indptr[unsafe_offset=0] = 0
+        indptr[unsafe_offset=1] = 0
         call[].out_cols = 0
         return
     # n_neighbors as the fit used it over these training rows (`umap_neighbors_kept`, as `_config`)
-    var cfg = UmapConfigWords(umap_neighbors_kept(w[0], call[].x.rows), w[1], w[2], _word_f64(w[3]), _word_f64(w[4]),
-        _word_f64(w[5]), _word_f64(w[6]),
-        w[7], _word_f64(w[8]), _word_f64(w[9]), w[10], w[11], _word_f64(w[12]), _word_f64(w[13]), _word_f64(w[14]))
-    var target = UmapTargetWords(w[15], w[16], w[17], _word_f64(w[18]), w[19])
+    var cfg = UmapConfigWords(umap_neighbors_kept(w[unsafe_offset=0], call[].x.rows), w[unsafe_offset=1], w[unsafe_offset=2], _word_f64(w[unsafe_offset=3]), _word_f64(w[unsafe_offset=4]),
+        _word_f64(w[unsafe_offset=5]), _word_f64(w[unsafe_offset=6]),
+        w[unsafe_offset=7], _word_f64(w[unsafe_offset=8]), _word_f64(w[unsafe_offset=9]), w[unsafe_offset=10], w[unsafe_offset=11], _word_f64(w[unsafe_offset=12]), _word_f64(w[unsafe_offset=13]), _word_f64(w[unsafe_offset=14]))
+    var target = UmapTargetWords(w[unsafe_offset=15], w[unsafe_offset=16], w[unsafe_offset=17], _word_f64(w[unsafe_offset=18]), w[unsafe_offset=19])
     call[].out_cols = umap_fit_graph_call(call[].route.entry.call, call[].x.data, call[].x.rows, call[].x.cols, cfg,
-                                          target, w[20], table[0], table[1], table[2], 0, 0, 0, 0)
+                                          target, w[unsafe_offset=20], table[unsafe_offset=0], table[unsafe_offset=1], table[unsafe_offset=2], 0, 0, 0, 0)
 
 
 def _manifold_member(operation: Int, address: Int) raises -> Int:
@@ -1840,7 +1840,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
                 + "the four extras words, target metric, target_n_neighbors, target_weight, mode, the init words, "
                 + "the exact integer words)")
         var words = _F64P(unsafe_from_address=call[].params)
-        if words[0] != Float64(MANIFOLD_KIND_UMAP):
+        if words[unsafe_offset=0] != Float64(MANIFOLD_KIND_UMAP):
             raise Error("member ABI: unknown Manifold member kind")
         call[].state = _mint(words, MANIFOLD_PARAM_COUNT)
         return 0
@@ -1858,7 +1858,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         else:
             if call[].param_count != MANIFOLD_PARAM_COUNT or not call[].params:
                 raise Error("member ABI: a UMAP member takes thirty-three parameters")
-            components = Int(_F64P(unsafe_from_address=call[].params)[2])
+            components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=2])
         if call[].flags != 0 and call[].flags != MEMBER_OP_TRANSFORM:
             member_unsupported("UMAP", call[].flags)
         call[].classes = 0

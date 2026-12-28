@@ -9,6 +9,6 @@ index 305b2f393..25b2829d9 100644
 -            for i in range(n):
 +            for ii_ in range(n):
 +                var i = n - 1 - ii_
-                 var v = (pr + i * n + k0).load[width=AP_W]()
+                 var v = (pr.unsafe_offset(i * n).unsafe_offset(k0)).unsafe_load[width=AP_W]()
                  var diag = kidx.eq(SIMD[DType.int64, AP_W](Int64(i)))
                  var rp = (diag | v.gt(zero)).select(v, zero)

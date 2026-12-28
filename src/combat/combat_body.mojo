@@ -64,8 +64,8 @@ def gram_body(cell: Int, design: DP, n: Int, q: Int, cols: Int, gram: DP):
     var l = cell - k * cols
     var s = D64_ZERO
     for i in range(n):  # rows, ascending
-        s = dadd(s, dmul(design[i * q + k], design[i * q + l]))
-    gram[k * cols + l] = s
+        s = dadd(s, dmul(design[unsafe_offset=i * q + k], design[unsafe_offset=i * q + l]))
+    gram[unsafe_offset=k * cols + l] = s
 
 
 @always_inline
@@ -75,8 +75,8 @@ def cross_body(cell: Int, design: DP, y: DP, n: Int, q: Int, cols: Int, d: Int, 
     var f = cell - k * d
     var s = D64_ZERO
     for i in range(n):  # rows, ascending
-        s = dadd(s, dmul(design[i * q + k], y[i * d + f]))
-    dst[k * d + f] = s
+        s = dadd(s, dmul(design[unsafe_offset=i * q + k], y[unsafe_offset=i * d + f]))
+    dst[unsafe_offset=k * d + f] = s
 
 
 @always_inline
@@ -92,13 +92,13 @@ def solve_body(f: Int, lower: DP, rhs: DP, m: Int, d: Int, dst: DP):
 def grand_body(f: Int, b_hat: DP, d: Int, b: Int, counts: DP, n: Int, has_ref: Bool, ref_i: Int, grand: DP):
     """The grand mean of feature f: the reference batch's coefficient, else sum_j (n_j / n) B[j, f]."""
     if has_ref:
-        grand[f] = b_hat[ref_i * d + f]
+        grand[unsafe_offset=f] = b_hat[unsafe_offset=ref_i * d + f]
         return
     var s = D64_ZERO
     var nn = dfrom_int(n)
     for j in range(b):  # batches, ascending
-        s = dadd(s, dmul(ddiv(counts[j], nn), b_hat[j * d + f]))
-    grand[f] = s
+        s = dadd(s, dmul(ddiv(counts[unsafe_offset=j], nn), b_hat[unsafe_offset=j * d + f]))
+    grand[unsafe_offset=f] = s
 
 
 @always_inline
@@ -107,13 +107,13 @@ def varpool_body(f: Int, design: DP, y: DP, b_hat: DP, q: Int, d: Int, rows: IP,
     var inv = ddiv(D64_ONE, dfrom_int(count))
     var s = D64_ZERO
     for t in range(count):  # the rows, ascending
-        var i = Int(rows[t])
+        var i = Int(rows[unsafe_offset=t])
         var fit = D64_ZERO
         for k in range(q):  # design columns, ascending
-            fit = dadd(fit, dmul(design[i * q + k], b_hat[k * d + f]))
-        var r = dsub(y[i * d + f], fit)
+            fit = dadd(fit, dmul(design[unsafe_offset=i * q + k], b_hat[unsafe_offset=k * d + f]))
+        var r = dsub(y[unsafe_offset=i * d + f], fit)
         s = dadd(s, dmul(dmul(r, r), inv))
-    var_out[f] = s
+    var_out[unsafe_offset=f] = s
 
 
 @always_inline
@@ -123,14 +123,14 @@ def modmean_body(cell: Int, design: DP, b_hat: DP, q: Int, d: Int, b: Int, mod_o
     var f = cell - i * d
     var s = D64_ZERO
     for k in range(b, q):  # covariate columns, ascending
-        s = dadd(s, dmul(design[i * q + k], b_hat[k * d + f]))
-    mod_out[cell] = s
+        s = dadd(s, dmul(design[unsafe_offset=i * q + k], b_hat[unsafe_offset=k * d + f]))
+    mod_out[unsafe_offset=cell] = s
 
 
 @always_inline
 def standardize_body(cell: Int, y: DP, grand: DP, mod_in: DP, var_in: DP, d: Int, s_out: DP):
     var f = cell % d
-    s_out[cell] = ddiv(dsub(dsub(y[cell], grand[f]), mod_in[cell]), dsqrt(var_in[f]))
+    s_out[unsafe_offset=cell] = ddiv(dsub(dsub(y[unsafe_offset=cell], grand[unsafe_offset=f]), mod_in[unsafe_offset=cell]), dsqrt(var_in[unsafe_offset=f]))
 
 
 @always_inline
@@ -140,19 +140,19 @@ def delta_body(cell: Int, s: DP, order: IP, bounds: IP, d: Int, delta: DP):
     applied before the priors (`fit_LS_model_and_find_priors`), so the adjustment never divides by sqrt(0)."""
     var j = cell // d
     var f = cell - j * d
-    var lo = Int(bounds[j])
-    var hi = Int(bounds[j + 1])
+    var lo = Int(bounds[unsafe_offset=j])
+    var hi = Int(bounds[unsafe_offset=j + 1])
     var count = hi - lo
     var m = D64_ZERO
     for t in range(lo, hi):  # the batch's rows, ascending
-        m = dadd(m, s[Int(order[t]) * d + f])
+        m = dadd(m, s[unsafe_offset=Int(order[unsafe_offset=t]) * d + f])
     m = ddiv(m, dfrom_int(count))
     var ss = D64_ZERO
     for t in range(lo, hi):  # the batch's rows, ascending
-        var e = dsub(s[Int(order[t]) * d + f], m)
+        var e = dsub(s[unsafe_offset=Int(order[unsafe_offset=t]) * d + f], m)
         ss = dadd(ss, dmul(e, e))
     var v = ddiv(ss, dfrom_int(count - 1))
-    delta[cell] = D64_ONE if deq(v, D64_ZERO) else v
+    delta[unsafe_offset=cell] = D64_ONE if deq(v, D64_ZERO) else v
 
 
 @always_inline
@@ -160,11 +160,11 @@ def _mean_var(v: DP, at: Int, count: Int) -> Tuple[D64, D64]:
     """The mean and the variance (ddof 1) of v[at .. at + count), ascending folds."""
     var m = D64_ZERO
     for i in range(count):  # the values, ascending
-        m = dadd(m, v[at + i])
+        m = dadd(m, v[unsafe_offset=at + i])
     m = ddiv(m, dfrom_int(count))
     var ss = D64_ZERO
     for i in range(count):  # the values, ascending
-        var e = dsub(v[at + i], m)
+        var e = dsub(v[unsafe_offset=at + i], m)
         ss = dadd(ss, dmul(e, e))
     return (m, ddiv(ss, dfrom_int(count - 1)))
 
@@ -175,18 +175,18 @@ def prior_body(j: Int, gamma_hat: DP, delta_hat: DP, d: Int, mean_only: Bool, ga
     """Batch j's priors: gamma_bar, t2 (the features' mean and variance of gamma_hat), and the inverse-gamma a, b of
     delta_hat (0 with mean_only, which has none)."""
     var g = _mean_var(gamma_hat, j * d, d)
-    gamma_bar[j] = g[0]
-    t2[j] = g[1]
+    gamma_bar[unsafe_offset=j] = g[0]
+    t2[unsafe_offset=j] = g[1]
     if mean_only:
-        a_prior[j] = D64_ZERO
-        b_prior[j] = D64_ZERO
+        a_prior[unsafe_offset=j] = D64_ZERO
+        b_prior[unsafe_offset=j] = D64_ZERO
         return
     var dv = _mean_var(delta_hat, j * d, d)
     var m = dv[0]
     var s2 = dv[1]
     var mm = dmul(m, m)
-    a_prior[j] = ddiv(dadd(dmul(D64_TWO, s2), mm), s2)
-    b_prior[j] = ddiv(dadd(dmul(m, s2), dmul(mm, m)), s2)
+    a_prior[unsafe_offset=j] = ddiv(dadd(dmul(D64_TWO, s2), mm), s2)
+    b_prior[unsafe_offset=j] = ddiv(dadd(dmul(m, s2), dmul(mm, m)), s2)
 
 
 @always_inline
@@ -194,22 +194,22 @@ def eb_step_body(cell: Int, s: DP, order: IP, bounds: IP, d: Int, gamma_hat: DP,
                  a_prior: DP, b_prior: DP, d_old: DP, g_new: DP, d_new: DP, active: IP):
     """One `it_sol` step of feature f of batch j (cell = j d + f), when the batch is still iterating."""
     var j = cell // d
-    if active[j] == 0:
+    if active[unsafe_offset=j] == 0:
         return
     var f = cell - j * d
-    var lo = Int(bounds[j])
-    var hi = Int(bounds[j + 1])
+    var lo = Int(bounds[unsafe_offset=j])
+    var hi = Int(bounds[unsafe_offset=j + 1])
     var nj = dfrom_int(hi - lo)
-    var tn = dmul(t2[j], nj)
-    var dold = d_old[cell]
-    var g = ddiv(dadd(dmul(tn, gamma_hat[cell]), dmul(dold, gamma_bar[j])), dadd(tn, dold))
+    var tn = dmul(t2[unsafe_offset=j], nj)
+    var dold = d_old[unsafe_offset=cell]
+    var g = ddiv(dadd(dmul(tn, gamma_hat[unsafe_offset=cell]), dmul(dold, gamma_bar[unsafe_offset=j])), dadd(tn, dold))
     var sum2 = D64_ZERO
     for t in range(lo, hi):  # the batch's rows, ascending
-        var e = dsub(s[Int(order[t]) * d + f], g)
+        var e = dsub(s[unsafe_offset=Int(order[unsafe_offset=t]) * d + f], g)
         sum2 = dadd(sum2, dmul(e, e))
-    g_new[cell] = g
-    d_new[cell] = ddiv(dadd(dmul(D64_HALF, sum2), b_prior[j]),
-                       dsub(dadd(ddiv(nj, D64_TWO), a_prior[j]), D64_ONE))
+    g_new[unsafe_offset=cell] = g
+    d_new[unsafe_offset=cell] = ddiv(dadd(dmul(D64_HALF, sum2), b_prior[unsafe_offset=j]),
+                       dsub(dadd(ddiv(nj, D64_TWO), a_prior[unsafe_offset=j]), D64_ONE))
 
 
 @always_inline
@@ -219,7 +219,7 @@ def _ratio_max(old: DP, new: DP, at: Int, d: Int) -> D64:
     var best = D64_ZERO
     var first = True
     for f in range(d):  # the batch's features, ascending
-        var r = ddiv(dabs(dsub(new[at + f], old[at + f])), old[at + f])
+        var r = ddiv(dabs(dsub(new[unsafe_offset=at + f], old[unsafe_offset=at + f])), old[unsafe_offset=at + f])
         if disnan(r):
             return D64_NAN
         if first or dgt(r, best):
@@ -233,26 +233,26 @@ def eb_change_body(j: Int, g_old: DP, g_new: DP, d_old: DP, d_new: DP, d: Int, a
     """Batch j's change after a step (Python's max(g_change, d_change): the first when it is NaN or not exceeded);
     the batch stops when the change is not above 1e-4 (a NaN change stops it, as neuroCombat's `while change > conv`).
     Then the new values become the old ones."""
-    if active[j] == 0:
+    if active[unsafe_offset=j] == 0:
         return
     var gc = _ratio_max(g_old, g_new, j * d, d)
     var dc = _ratio_max(d_old, d_new, j * d, d)
     var change = dc if (not disnan(gc) and dgt(dc, gc)) else gc
     for f in range(d):  # the batch's features: the new values become the old ones
-        g_old[j * d + f] = g_new[j * d + f]
-        d_old[j * d + f] = d_new[j * d + f]
-    count[j] = count[j] + 1
+        g_old[unsafe_offset=j * d + f] = g_new[unsafe_offset=j * d + f]
+        d_old[unsafe_offset=j * d + f] = d_new[unsafe_offset=j * d + f]
+    count[unsafe_offset=j] = count[unsafe_offset=j] + 1
     if not dgt(change, COMBAT_CONV_WORD):
-        active[j] = 0
+        active[unsafe_offset=j] = 0
 
 
 @always_inline
 def eb_mean_only_body(cell: Int, d: Int, gamma_hat: DP, gamma_bar: DP, t2: DP, g_out: DP, d_out: DP):
     """mean_only's posterior mean (postmean with n = 1 and d = 1) and delta = 1."""
     var j = cell // d
-    var tn = dmul(t2[j], D64_ONE)
-    g_out[cell] = ddiv(dadd(dmul(tn, gamma_hat[cell]), dmul(D64_ONE, gamma_bar[j])), dadd(tn, D64_ONE))
-    d_out[cell] = D64_ONE
+    var tn = dmul(t2[unsafe_offset=j], D64_ONE)
+    g_out[unsafe_offset=cell] = ddiv(dadd(dmul(tn, gamma_hat[unsafe_offset=cell]), dmul(D64_ONE, gamma_bar[unsafe_offset=j])), dadd(tn, D64_ONE))
+    d_out[unsafe_offset=cell] = D64_ONE
 
 
 @always_inline
@@ -261,15 +261,15 @@ def nonparam_body(cell: Int, s: DP, order: IP, bounds: IP, d: Int, gamma_hat: DP
     """`int_eprior` for feature f of batch j (cell = j d + f), in logarithms (module note)."""
     var j = cell // d
     var f = cell - j * d
-    var lo = Int(bounds[j])
-    var hi = Int(bounds[j + 1])
+    var lo = Int(bounds[unsafe_offset=j])
+    var hi = Int(bounds[unsafe_offset=j + 1])
     var half_n = ddiv(dfrom_int(hi - lo), D64_TWO)
     var top = D64_ZERO
     var have = False
     for k in range(d):  # the other features: the largest log-likelihood
         if k == f:
             continue
-        var lk = _log_lh(s, order, lo, hi, d, f, gamma_hat[j * d + k], delta_hat[j * d + k], half_n, two_pi)
+        var lk = _log_lh(s, order, lo, hi, d, f, gamma_hat[unsafe_offset=j * d + k], delta_hat[unsafe_offset=j * d + k], half_n, two_pi)
         if not have or dgt(lk, top):
             top = lk
             have = True
@@ -279,14 +279,14 @@ def nonparam_body(cell: Int, s: DP, order: IP, bounds: IP, d: Int, gamma_hat: DP
     for k in range(d):  # the other features, ascending: the weighted sums
         if k == f:
             continue
-        var gk = gamma_hat[j * d + k]
-        var dk = delta_hat[j * d + k]
+        var gk = gamma_hat[unsafe_offset=j * d + k]
+        var dk = delta_hat[unsafe_offset=j * d + k]
         var w = dexp(dsub(_log_lh(s, order, lo, hi, d, f, gk, dk, half_n, two_pi), top))
         num_g = dadd(num_g, dmul(gk, w))
         num_d = dadd(num_d, dmul(dk, w))
         den = dadd(den, w)
-    g_out[cell] = dcanon(ddiv(num_g, den))
-    d_out[cell] = dcanon(ddiv(num_d, den))
+    g_out[unsafe_offset=cell] = dcanon(ddiv(num_g, den))
+    d_out[unsafe_offset=cell] = dcanon(ddiv(num_d, den))
 
 
 @always_inline
@@ -294,7 +294,7 @@ def _log_lh(s: DP, order: IP, lo: Int, hi: Int, d: Int, f: Int, g: D64, dk: D64,
     """log L_k = -(n / 2) log(2 pi d_k) - sum_i (S_if - g_k)^2 / (2 d_k)."""
     var sum2 = D64_ZERO
     for t in range(lo, hi):  # the batch's rows, ascending
-        var e = dsub(s[Int(order[t]) * d + f], g)
+        var e = dsub(s[unsafe_offset=Int(order[unsafe_offset=t]) * d + f], g)
         sum2 = dadd(sum2, dmul(e, e))
     return dsub(dneg(dmul(half_n, dlog(dmul(two_pi, dk)))), ddiv(sum2, dmul(D64_TWO, dk)))
 
@@ -305,13 +305,13 @@ def adjust_body(cell: Int, s: DP, design: DP, q: Int, b: Int, d: Int, gamma_star
     """Row i, feature f of the harmonized data (cell = i d + f), as float32."""
     var i = cell // d
     var f = cell - i * d
-    var j = Int(code[i])
+    var j = Int(code[unsafe_offset=i])
     if has_ref and j == ref_i:
-        dst[cell] = sf64_to_f32(y[cell])
+        dst[unsafe_offset=cell] = sf64_to_f32(y[unsafe_offset=cell])
         return
     var gt = D64_ZERO
     for c in range(b):  # the batch columns of the row's design, ascending
-        gt = dadd(gt, dmul(design[i * q + c], gamma_star[c * d + f]))
-    var v = ddiv(dsub(s[cell], gt), dsqrt(delta_star[j * d + f]))
-    v = dadd(dadd(dmul(v, dsqrt(var_in[f])), grand[f]), mod_in[cell])
-    dst[cell] = sf64_to_f32(v)
+        gt = dadd(gt, dmul(design[unsafe_offset=i * q + c], gamma_star[unsafe_offset=c * d + f]))
+    var v = ddiv(dsub(s[unsafe_offset=cell], gt), dsqrt(delta_star[unsafe_offset=j * d + f]))
+    v = dadd(dadd(dmul(v, dsqrt(var_in[unsafe_offset=f])), grand[unsafe_offset=f]), mod_in[unsafe_offset=cell])
+    dst[unsafe_offset=cell] = sf64_to_f32(v)

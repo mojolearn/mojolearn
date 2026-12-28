@@ -396,7 +396,7 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
         # the copy and the kernels read dbg, counts and the prepared background: finish before they are freed
         ctx.synchronize()
         if e.nref > 0:
-            shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
+            shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[unsafe_offset=0]))
         if split:
             batches.value().check_categories(fo.catboost.value().features.categories, nb)
         _ = nanflag^
@@ -557,7 +557,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dphi)
     _check_meta(ctx, e.meta, 0)
     if e.nref > 0:
-        shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
+        shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[unsafe_offset=0]))
     _ = nanflag^
     _ = nanhost^
     _ = vbuf^

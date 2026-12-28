@@ -243,7 +243,7 @@ def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
     """Option word `at` of the call's method keywords (MEMBER_FIT_OPTIONS), else `default` (not given)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= at:
         return default
-    return _F64P(unsafe_from_address=call[].params)[at]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
 
 
 def _keep(slot: _SlotPtr, var fitted: NlmeFitted):
@@ -575,10 +575,10 @@ def _nul_texts(data: Int, count: Int) -> List[String]:
     var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data)
     var start = 0
     for i in range(count):  # small-loop(a kept stream's bytes, once per load)
-        if bytes[i] == UInt8(0):
+        if bytes[unsafe_offset=i] == UInt8(0):
             var piece = List[UInt8](capacity=i - start)
             for j in range(start, i):  # small-loop(one text's bytes)
-                piece.append(bytes[j])
+                piece.append(bytes[unsafe_offset=j])
             out.append(String(StringSlice(unsafe_from_utf8=Span(piece))))
             start = i + 1
     return out^
@@ -775,7 +775,7 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         var given = _F64P(unsafe_from_address=call[].params)
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for i in range(call[].param_count):  # small-loop(the NEW words: 220 and the refusal texts)
-            words[i] = given[i]
+            words[i] = given[unsafe_offset=i]
         # lane lack-b3: a state made by from_nmtran keeps its control stream (texts 2 .. 4 after the fixed words,
         # nlme/nmtran_values.mojo); decoded once here, never per call
         var text = nmtran_words_text(words, 2)

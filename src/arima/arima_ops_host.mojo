@@ -38,12 +38,12 @@ def arima_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            _ = f32_ptr(a[0])
-            _ = f32_ptr(a[1])
+            _ = f32_ptr(a[unsafe_offset=0])
+            _ = f32_ptr(a[unsafe_offset=1])
             r[] = arima_host_fit_into(
-                a[0], a[1], f32_ptr(a[2]), f32_ptr(a[3]), f32_ptr(a[4]), f32_ptr(a[5]), i32_ptr(a[6]),
-                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[12],
-                a[7], f[0], f[1], p[11],
+                a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), f32_ptr(a[unsafe_offset=3]), f32_ptr(a[unsafe_offset=4]), f32_ptr(a[unsafe_offset=5]), i32_ptr(a[unsafe_offset=6]),
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=12],
+                a[unsafe_offset=7], f[unsafe_offset=0], f[unsafe_offset=1], p[unsafe_offset=11],
             )
         elif not arima_ops_host_inference(operation, aa, pp, result):
             arima_ops_host_absent(operation)

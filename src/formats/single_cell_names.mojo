@@ -119,7 +119,7 @@ def _column_keys_rows[wide: Bool](unit: Int, chunk: Int, count: Int, kp: _KeyP, 
     """One task's keys of `names_column_keys` (the offset width a compile-time variant)."""
     for k in range(unit * chunk, min((unit + 1) * chunk, count)):
         var at = text_column_offset[wide](offsets, k)
-        (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, address + at, text_column_offset[wide](offsets, k + 1) - at,
+        (kp.unsafe_offset(k)).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, address + at, text_column_offset[wide](offsets, k + 1) - at,
                                             False))
 
 
@@ -136,7 +136,7 @@ def _rows_in(index: ScoreKeyIndex, source: Int, count: Int, destination: Int):
 
     def task(unit: Int) {imm chunk, imm count, imm dst, imm lookup, imm keys}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-            dst[i] = Int32(lookup[].lookup(keys[i], False))
+            dst[unsafe_offset=i] = Int32(lookup[].lookup(keys[unsafe_offset=i], False))
 
     host_parallelize(task, units)
     _ = index
@@ -147,7 +147,7 @@ def _key_text(key: ScoreLabelKey) -> String:
     var bytes = List[UInt8](capacity=key.count)
     var src = _U8P(unsafe_from_address=key.address)
     for i in range(key.count):  # small-loop(one name's bytes, in a refusal)
-        bytes.append(src[i])
+        bytes.append(src[unsafe_offset=i])
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
@@ -185,8 +185,8 @@ def _any_negative(rows: List[Int32]) -> Bool:
 
     def task(unit: Int) {imm chunk, imm count, imm fp, imm rp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-            if Int(rp[i]) < 0:
-                fp[unit] = 1
+            if Int(rp[unsafe_offset=i]) < 0:
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(task, units)
@@ -220,7 +220,7 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
 
         def widen(unit: Int) {imm chunk, imm count, imm op, imm rp}:
             for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-                op[i] = Int64(rp[i])
+                op[unsafe_offset=i] = Int64(rp[unsafe_offset=i])
 
         host_parallelize(widen, units)
         _ = rows^
@@ -240,9 +240,9 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
         def tally(unit: Int) {imm chunk, imm n, imm src, imm cp}:
             var total = 0
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-                if src[i] != 0:
+                if src[unsafe_offset=i] != 0:
                     total += 1
-            cp[unit] = total
+            cp[unsafe_offset=unit] = total
 
         host_parallelize(tally, units)
         var kept = 0
@@ -254,10 +254,10 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
         var op = _I64P(unsafe_from_address=Int(out.unsafe_ptr()))
 
         def place(unit: Int) {imm chunk, imm n, imm src, imm cp, imm op}:
-            var at = cp[unit]
+            var at = cp[unsafe_offset=unit]
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-                if src[i] != 0:
-                    op[at] = Int64(i)
+                if src[unsafe_offset=i] != 0:
+                    op[unsafe_offset=at] = Int64(i)
                     at += 1
 
         host_parallelize(place, units)
@@ -270,7 +270,7 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
 
     def every(unit: Int) {imm chunk, imm n, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-            op[i] = Int64(i)
+            op[unsafe_offset=i] = Int64(i)
 
     host_parallelize(every, units)
     return out^
@@ -322,7 +322,7 @@ def intersect_names(names: List[ScoreLabelKey], counts: List[Int]) raises -> Nam
             if counts[j] == 0:
                 _fill_i32(Int(rows.unsafe_ptr()), first, -1)  # an empty list: no name is found in it
             else:
-                var other = ScoreKeyIndex(Int(base + Int(answer.starts[j])), counts[j], False, False)
+                var other = ScoreKeyIndex(Int(base.unsafe_offset(Int(answer.starts[j]))), counts[j], False, False)
                 _rows_in(other, Int(base), first, Int(rows.unsafe_ptr()))
                 _ = other^
             _meet(Int(in_all.unsafe_ptr()), Int(rows.unsafe_ptr()), first)
@@ -339,7 +339,7 @@ def intersect_names(names: List[ScoreLabelKey], counts: List[Int]) raises -> Nam
         if n == 0 or first == 0:
             continue
         var found = List[Int32](length=n, fill=Int32(-1))
-        _rows_in(own, Int(base + Int(answer.starts[j])), n, Int(found.unsafe_ptr()))
+        _rows_in(own, Int(base.unsafe_offset(Int(answer.starts[j]))), n, Int(found.unsafe_ptr()))
         _keep_into(Int(found.unsafe_ptr()), n, Int(in_all.unsafe_ptr()),
                    Int(answer.keep.unsafe_ptr()) + Int(answer.starts[j]))
         _ = found^
@@ -358,7 +358,7 @@ def _fill_i32(address: Int, count: Int, value: Int):
 
     def task(unit: Int) {imm chunk, imm count, imm dst, imm value}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-            dst[i] = Int32(value)
+            dst[unsafe_offset=i] = Int32(value)
 
     host_parallelize(task, units)
 
@@ -372,8 +372,8 @@ def _meet(in_all: Int, rows: Int, count: Int):
 
     def task(unit: Int) {imm chunk, imm count, imm ap, imm rp}:
         for r in range(unit * chunk, min((unit + 1) * chunk, count)):
-            if Int(rp[r]) < 0:
-                ap[r] = 0
+            if Int(rp[unsafe_offset=r]) < 0:
+                ap[unsafe_offset=r] = 0
 
     host_parallelize(task, units)
 
@@ -393,9 +393,9 @@ def _count_common(in_all: Int, rows: Int, count: Int) -> Int:
     def task(unit: Int) {imm chunk, imm count, imm ap, imm rp, imm fp}:
         var total = 0
         for r in range(unit * chunk, min((unit + 1) * chunk, count)):
-            if Int(rp[r]) == r and Int(ap[r]) != 0:
+            if Int(rp[unsafe_offset=r]) == r and Int(ap[unsafe_offset=r]) != 0:
                 total += 1
-        fp[unit] = total
+        fp[unsafe_offset=unit] = total
 
     host_parallelize(task, units)
     var common = 0
@@ -415,9 +415,9 @@ def _keep_into(found: Int, count: Int, in_all: Int, keep: Int):
 
     def task(unit: Int) {imm chunk, imm count, imm fd, imm ap, imm kp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-            var r = Int(fd[i])
-            if r >= 0 and Int(ap[r]) != 0:
-                kp[i] = UInt8(1)
+            var r = Int(fd[unsafe_offset=i])
+            if r >= 0 and Int(ap[unsafe_offset=r]) != 0:
+                kp[unsafe_offset=i] = UInt8(1)
 
     host_parallelize(task, units)
 
@@ -426,9 +426,9 @@ def _keep_into(found: Int, count: Int, in_all: Int, keep: Int):
 def _copy_cell(dst: Int, src: Int, dtype: Int, at: Int, frm: Int):
     """dst[at] = src[frm], both in `dtype` (the input's own: no conversion)."""
     if dtype == NAMES_F64:
-        _F64P(unsafe_from_address=dst)[at] = _F64P(unsafe_from_address=src)[frm]
+        _F64P(unsafe_from_address=dst)[unsafe_offset=at] = _F64P(unsafe_from_address=src)[unsafe_offset=frm]
     else:
-        _F32P(unsafe_from_address=dst)[at] = _F32P(unsafe_from_address=src)[frm]
+        _F32P(unsafe_from_address=dst)[unsafe_offset=at] = _F32P(unsafe_from_address=src)[unsafe_offset=frm]
 
 
 def long_frame_into(values: Int, values_dtype: Int, rows: Int, cols: Int, bins: Int, bins_dtype: Int,
@@ -446,7 +446,7 @@ def long_frame_into(values: Int, values_dtype: Int, rows: Int, cols: Int, bins: 
     def task(unit: Int) {imm chunk, imm cells, imm cols, imm ro, imm values, imm values_dtype, imm bins, imm bins_dtype, imm bins_out, imm values_out}:
         for i in range(unit * chunk, min((unit + 1) * chunk, cells)):
             _copy_cell(bins_out, bins, bins_dtype, i, i % cols)
-            ro[i] = Int64(i // cols)
+            ro[unsafe_offset=i] = Int64(i // cols)
             _copy_cell(values_out, values, values_dtype, i, i)
 
     host_parallelize(task, units)

@@ -297,7 +297,7 @@ def _trsm_lower_sweep_kernel_body(
                     var x = Float32(0.0)
                     if lane == r:
                         x = trsm_pivot(tv, l.unsafe_load((k0 + r) * ld + k0 + r))
-                        xs[r] = x
+                        xs[unsafe_offset=r] = x
                         b.unsafe_store((k0 + r) * nrhs + j, x)
                     x = shuffle_idx(x, _sweep_src_lane(tid, r))
                     if lane > r and ri < n:
@@ -309,7 +309,7 @@ def _trsm_lower_sweep_kernel_body(
             if i >= k0 + 32:
                 var tv = ftz(b.unsafe_load(i * nrhs + j))
                 for r in range(kc):
-                    tv = trsm_step(ftz(l.unsafe_load(i * ld + k0 + r)), xs[r], tv)
+                    tv = trsm_step(ftz(l.unsafe_load(i * ld + k0 + r)), xs[unsafe_offset=r], tv)
                 b.unsafe_store(i * nrhs + j, tv)
             i += NT
         barrier()
@@ -398,7 +398,7 @@ def _trsm_lower_multi_rhs_kernel_body(
                         var dg = ftz(l.unsafe_load((k0 + r) * ld + k0 + r))
                         comptime for c in range(RB):
                             x[c] = trsm_div(tv[c], dg)
-                            xs[r * RB + c] = x[c]
+                            xs[unsafe_offset=r * RB + c] = x[c]
                             if j0 + c < nrhs:
                                 b.unsafe_store((k0 + r) * nrhs + j0 + c, x[c])
                     comptime for c in range(RB):
@@ -419,7 +419,7 @@ def _trsm_lower_multi_rhs_kernel_body(
                 for r in range(kc):
                     var lv = ftz(l.unsafe_load(i * ld + k0 + r))
                     comptime for c in range(RB):
-                        tv[c] = trsm_step(lv, xs[r * RB + c], tv[c])
+                        tv[c] = trsm_step(lv, xs[unsafe_offset=r * RB + c], tv[c])
                 comptime for c in range(RB):
                     if j0 + c < nrhs:
                         b.unsafe_store(i * nrhs + j0 + c, tv[c])
@@ -508,7 +508,7 @@ def trsm_lower_multi_rhs4_kernel(
                         var dg = ftz(l.unsafe_load((k0 + r) * ld + k0 + r))
                         comptime for c in range(RB):
                             x[c] = trsm_div(tv[c], dg)
-                            xs[r * RB + c] = x[c]
+                            xs[unsafe_offset=r * RB + c] = x[c]
                             if j0 + c < nrhs:
                                 b.unsafe_store((k0 + r) * nrhs + j0 + c, x[c])
                     comptime for c in range(RB):
@@ -535,7 +535,7 @@ def trsm_lower_multi_rhs4_kernel(
                     if live[g]:
                         var lv = ftz(l.unsafe_load((base + g * NT) * ld + k0 + r))
                         comptime for c in range(RB):
-                            tv[g][c] = trsm_step(lv, xs[r * RB + c], tv[g][c])
+                            tv[g][c] = trsm_step(lv, xs[unsafe_offset=r * RB + c], tv[g][c])
             comptime for g in range(G):
                 if live[g]:
                     var i = base + g * NT
@@ -590,12 +590,12 @@ def _trsm_upper_ring_kernel_body(
             var cnt = min(CH, n - k)
             var ring = k == i + 1
             for q in range(tid, cnt, NT):
-                lk[q] = ftz(l.unsafe_load((k + q) * ld + i))
+                lk[unsafe_offset=q] = ftz(l.unsafe_load((k + q) * ld + i))
                 if ring:
-                    xs[q] = xr[(k + q) & MASK]
+                    xs[unsafe_offset=q] = xr[unsafe_offset=(k + q) & MASK]
                 else:
                     # written at least CH rows (and as many barriers) ago
-                    xs[q] = b.unsafe_load((k + q) * nrhs + j)
+                    xs[unsafe_offset=q] = b.unsafe_load((k + q) * nrhs + j)
             barrier()
             if tid == 0:
                 var q = 0
@@ -603,20 +603,20 @@ def _trsm_upper_ring_kernel_body(
                     var lv = SIMD[DType.float32, U](0.0)
                     var xv = SIMD[DType.float32, U](0.0)
                     comptime for u in range(U):
-                        lv[u] = lk[q + u]
-                        xv[u] = xs[q + u]
+                        lv[u] = lk[unsafe_offset=q + u]
+                        xv[u] = xs[unsafe_offset=q + u]
                     comptime for u in range(U):
                         t = trsm_step[CHOL_BACK_STEP_FLUSH](lv[u], ftz(xv[u]), t)
                     q += U
                 while q < cnt:
-                    t = trsm_step(lk[q], ftz(xs[q]), t)
+                    t = trsm_step(lk[unsafe_offset=q], ftz(xs[unsafe_offset=q]), t)
                     q += 1
             barrier()
             k += cnt
         if tid == 0:
             var x = trsm_pivot(t, l.unsafe_load(i * ld + i))
             b.unsafe_store(i * nrhs + j, x)
-            xr[i & MASK] = x
+            xr[unsafe_offset=i & MASK] = x
         barrier()
 
 
@@ -664,7 +664,7 @@ def trsm_upper_staged_kernel(
         while k < n:
             var cnt = min(CH, n - k)
             for q in range(tid, cnt, NT):
-                lk[q] = ftz(l.unsafe_load((k + q) * ld + i))
+                lk[unsafe_offset=q] = ftz(l.unsafe_load((k + q) * ld + i))
             barrier()
             if tid == 0:
                 comptime if CHOL_BACK_UNROLL > 1:
@@ -677,17 +677,17 @@ def trsm_upper_staged_kernel(
                         var lv = SIMD[DType.float32, U](0.0)
                         var xv = SIMD[DType.float32, U](0.0)
                         comptime for u in range(U):
-                            lv[u] = lk[q + u]
+                            lv[u] = lk[unsafe_offset=q + u]
                             xv[u] = b.unsafe_load((k + q + u) * nrhs + j)
                         comptime for u in range(U):
                             t = trsm_step[CHOL_BACK_STEP_FLUSH](lv[u], ftz(xv[u]), t)
                         q += U
                     while q < cnt:
-                        t = trsm_step(lk[q], ftz(b.unsafe_load((k + q) * nrhs + j)), t)
+                        t = trsm_step(lk[unsafe_offset=q], ftz(b.unsafe_load((k + q) * nrhs + j)), t)
                         q += 1
                 else:
                     for q in range(cnt):
-                        t = trsm_step(lk[q], ftz(b.unsafe_load((k + q) * nrhs + j)), t)
+                        t = trsm_step(lk[unsafe_offset=q], ftz(b.unsafe_load((k + q) * nrhs + j)), t)
             barrier()
             k += cnt
         if tid == 0:
@@ -704,7 +704,7 @@ def trsm_panel_guarded_kernel(
 ):
     """`trsm_panel_kernel`, returning at once when `stop[0] != 0` (the
     factor's `info`; `potrf.mojo`'s CHOL_DEFER_INFO)."""
-    if stop[0] != Int32(0):
+    if stop[unsafe_offset=0] != Int32(0):
         return
     _trsm_panel_body(a, n_in, j0_in, nb_in, n_trail_in)
 

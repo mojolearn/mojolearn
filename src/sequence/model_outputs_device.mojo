@@ -44,9 +44,9 @@ def model_output_device(mut ex: DeviceExec, op: Int, r: NeuralModelRequest) rais
             if a[1] == 0:
                 raise Error("native model: null minimum output")
             var source = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
-            if source[0] == source[0]:  # first NaN retains existing host semantics
+            if source[unsafe_offset=0] == source[unsafe_offset=0]:  # first NaN retains existing host semantics
                 var at = device_reduce_arg(ex.ctx, a[0], HPD_F32, n, False)
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[1])[0] = Float64(source[at])
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[1])[unsafe_offset=0] = Float64(source[unsafe_offset=at])
                 return 0
     comptime if _OUTPUT_DEVICE:
         if op == MODEL_THRESHOLD and n >= 1 and n <= HPD_MAX_N and a[0] != 0 and a[1] != 0:

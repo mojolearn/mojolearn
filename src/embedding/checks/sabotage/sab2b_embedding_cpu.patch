@@ -21,7 +21,7 @@ index ab8bb2c920..8c49728372 100644
  
 @@ -297,7 +300,13 @@ def host_embedding_backward(
                  for r in range(lo, hi):
-                     var t = Int(pp[r])
+                     var t = Int(pp[unsafe_offset=r])
                      acc = ftz(ftz(acc) + ftz(dy.unsafe_load(t * width + j)))
 -                dw.unsafe_store(cell, ftz(acc))
 +                comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sab2b-embedding-cpu (lane vdv-sab2-b): every normal folded gradient cell one ulp up, the host bindings only

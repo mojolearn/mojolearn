@@ -6,8 +6,8 @@ index b1edcdf6fb..20b724acfc 100644
      var k = i - row * modes
      var ga = 2 * (row * n + k)
      if k == 0:
--        gam[2 * i] = ftz(identical_mul(g[ga], c0))
-+        gam[2 * i] = ftz(identical_mul(g[ga], c1))  # SABOTAGE neuralops-spec-grad (lane nf-neural-ops)
-         gam[2 * i + 1] = Float32(0)
+-        gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c0))
++        gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c1))  # SABOTAGE neuralops-spec-grad (lane nf-neural-ops)
+         gam[unsafe_offset=2 * i + 1] = Float32(0)
      else:
-         gam[2 * i] = ftz(identical_mul(g[ga], c1))
+         gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c1))

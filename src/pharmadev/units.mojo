@@ -18,8 +18,8 @@ def pd_nca_unit(auc_method: Int, route: Int, min_points: Int, allow_tmax: Bool, 
                 adj_factor: Float32, t: FPtr, c: FPtr, off: IPtr, dose: FPtr, dur: FPtr, ws: FPtr, dst: FPtr,
                 ist: IPtr, rows: Int, subjects: Int, s: Int):
     """Subject s: rows [off[s], off[s + 1]) (the door built the offsets: ascending, inside [0, rows])."""
-    pd_nca_subject(auc_method, route, min_points, allow_tmax, first_tmax, adj_factor, t, c, Int(off[s]),
-                   Int(off[s + 1]), rows, dose[s], dur[s], ws, dst, ist, s, subjects)
+    pd_nca_subject(auc_method, route, min_points, allow_tmax, first_tmax, adj_factor, t, c, Int(off[unsafe_offset=s]),
+                   Int(off[unsafe_offset=s + 1]), rows, dose[unsafe_offset=s], dur[unsafe_offset=s], ws, dst, ist, s, subjects)
 
 
 @always_inline

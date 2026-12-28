@@ -86,7 +86,7 @@ def tree_levels(n: Int) -> Int:
 @always_inline
 def tree_leaf_body(q: Int, order: IP32, risk: WP64, stride: Int, col: Int, tree: WP64):
     """Level 0, position q: the risk of the subject at q (column `col` of a `stride`-wide risk matrix)."""
-    tree[q] = risk[Int(order[q]) * stride + col]
+    tree[unsafe_offset=q] = risk[unsafe_offset=Int(order[unsafe_offset=q]) * stride + col]
 
 
 @always_inline
@@ -98,7 +98,7 @@ def tree_place_body(q: Int, level: Int, n: Int, src: WP64, dst: WP64):
     var pair = (q >> (level + 1)) << (level + 1)
     var left_hi = min(pair + half, n)
     var right_hi = min(pair + 2 * half, n)
-    var v = src[q]
+    var v = src[unsafe_offset=q]
     var lo: Int
     var hi: Int
     var local: Int
@@ -108,22 +108,22 @@ def tree_place_body(q: Int, level: Int, n: Int, src: WP64, dst: WP64):
         hi = right_hi
         while lo < hi:  # small-loop(log2 block: a binary search)
             var mid = (lo + hi) // 2
-            if wlt(src[mid], v):
+            if wlt(src[unsafe_offset=mid], v):
                 lo = mid + 1
             else:
                 hi = mid
-        dst[pair + local + (lo - left_hi)] = v
+        dst[unsafe_offset=pair + local + (lo - left_hi)] = v
     else:
         local = q - left_hi
         lo = pair
         hi = left_hi
         while lo < hi:  # small-loop(log2 block: a binary search)
             var mid = (lo + hi) // 2
-            if wle(src[mid], v):
+            if wle(src[unsafe_offset=mid], v):
                 lo = mid + 1
             else:
                 hi = mid
-        dst[pair + local + (lo - pair)] = v
+        dst[unsafe_offset=pair + local + (lo - pair)] = v
 
 
 @always_inline
@@ -133,7 +133,7 @@ def _block_count[CONC: Bool](block: WP64, size: Int, ri: UInt64, tol: UInt64, nt
     var hi = size
     while lo < hi:  # small-loop(log2 block: a binary search)
         var mid = (lo + hi) // 2
-        var d = wsub(ri, block[mid])
+        var d = wsub(ri, block[unsafe_offset=mid])
         var holds: Bool
         comptime if CONC:
             holds = wgt(d, tol)
@@ -150,13 +150,13 @@ def _block_count[CONC: Bool](block: WP64, size: Int, ri: UInt64, tol: UInt64, nt
 def tree_suffix_count[CONC: Bool](tree: WP64, n: Int, levels: Int, s: Int, ri: UInt64, tol: UInt64) -> Int:
     """The count over positions [s, n): the root block's count less the prefix [0, s)'s (its binary blocks)."""
     var ntol = wneg(tol)
-    var total = _block_count[CONC](tree + levels * n, n, ri, tol, ntol)
+    var total = _block_count[CONC](tree.unsafe_offset(levels * n), n, ri, tol, ntol)
     var base = 0
     var level = levels
     while level >= 0:  # small-loop(levels: the binary blocks of the prefix)
         var size = 1 << level
         if (s & size) != 0:
-            total -= _block_count[CONC](tree + level * n + base, size, ri, tol, ntol)
+            total -= _block_count[CONC](tree.unsafe_offset(level * n).unsafe_offset(base), size, ri, tol, ntol)
             base += size
         level -= 1
     return total
@@ -176,7 +176,7 @@ def _first_partner(ts: WP64, es: WP64, n: Int, t: UInt64) -> Int:
     var hi = n
     while lo < hi:  # small-loop(log2 n: a binary search)
         var mid = (lo + hi) // 2
-        var before = wlt(ts[mid], t) or (weq(ts[mid], t) and not weq(es[mid], W_ZERO))
+        var before = wlt(ts[unsafe_offset=mid], t) or (weq(ts[unsafe_offset=mid], t) and not weq(es[unsafe_offset=mid], W_ZERO))
         if before:
             lo = mid + 1
         else:
@@ -187,10 +187,10 @@ def _first_partner(ts: WP64, es: WP64, n: Int, t: UInt64) -> Int:
 @always_inline
 def sorted_take_body(q: Int, order: IP32, t: WP64, e: WP64, ts: WP64, es: WP64, pos: IP32):
     """Position q of the subject order: its time and event, and the subject's position."""
-    var i = Int(order[q])
-    ts[q] = t[i]
-    es[q] = e[i]
-    pos[i] = Int32(q)
+    var i = Int(order[unsafe_offset=q])
+    ts[unsafe_offset=q] = t[unsafe_offset=i]
+    es[unsafe_offset=q] = e[unsafe_offset=i]
+    pos[unsafe_offset=i] = Int32(q)
 
 
 @always_inline
@@ -198,27 +198,27 @@ def pair_row_body(i: Int, e: WP64, risk: WP64, weight: WP64, has_weight: Bool, p
                   tree: WP64, n: Int, levels: Int, tol: UInt64, part: WP64):
     """Subject i's six words: weighted numerator and denominator, concordant, discordant, tied-in-risk and
     tied-in-time partner counts (zero unless i is an observed event)."""
-    var row = part + i * PC_WORDS
+    var row = part.unsafe_offset(i * PC_WORDS)
     for c in range(PC_WORDS):  # the subject's words
-        row[c] = W_ZERO
-    if weq(e[i], W_ZERO):
+        row[unsafe_offset=c] = W_ZERO
+    if weq(e[unsafe_offset=i], W_ZERO):
         return
-    var wi = weight[i] if has_weight else W_ONE  # a zero weight still counts its pairs (scikit-survival)
-    var q = Int(pos[i])
-    var ti = ts[q]
+    var wi = weight[unsafe_offset=i] if has_weight else W_ONE  # a zero weight still counts its pairs (scikit-survival)
+    var q = Int(pos[unsafe_offset=i])
+    var ti = ts[unsafe_offset=q]
     var s = _first_partner(ts, es, n, ti)
     var u = _first_after(ts, n, ti)
-    var ri = risk[i]
+    var ri = risk[unsafe_offset=i]
     var conc = tree_suffix_count[True](tree, n, levels, s, ri, tol)
     var ge = tree_suffix_count[False](tree, n, levels, s, ri, tol)
     var comparable = n - s
     var tied = ge - conc
-    row[PC_NUMERATOR] = wadd(wmul(wi, wint(conc)), wmul(wmul(W_HALF, wi), wint(tied)))
-    row[PC_DENOMINATOR] = wmul(wi, wint(comparable))
-    row[PC_CONCORDANT] = wint(conc)
-    row[PC_DISCORDANT] = wint(comparable - ge)
-    row[PC_TIED_RISK] = wint(tied)
-    row[PC_TIED_TIME] = wint(u - s)
+    row[unsafe_offset=PC_NUMERATOR] = wadd(wmul(wi, wint(conc)), wmul(wmul(W_HALF, wi), wint(tied)))
+    row[unsafe_offset=PC_DENOMINATOR] = wmul(wi, wint(comparable))
+    row[unsafe_offset=PC_CONCORDANT] = wint(conc)
+    row[unsafe_offset=PC_DISCORDANT] = wint(comparable - ge)
+    row[unsafe_offset=PC_TIED_RISK] = wint(tied)
+    row[unsafe_offset=PC_TIED_TIME] = wint(u - s)
 
 
 @always_inline
@@ -228,31 +228,31 @@ def pair_row_seg_body(i: Int, e: WP64, risk: WP64, owner: IP32, bounds: IP32, po
     the stratified Cox concordance in one grouped pass). The rows are sorted by (segment, time, events first, index),
     so segment g holds the sorted positions [bounds[g], bounds[g + 1]) and a partner range is [s, hi) of it: the
     tree's suffix counts at s less those at hi. Each count is the per-segment `pair_row_body`'s exactly (integers)."""
-    var row = part + i * PC_WORDS
+    var row = part.unsafe_offset(i * PC_WORDS)
     for c in range(PC_WORDS):  # the subject's words
-        row[c] = W_ZERO
-    if weq(e[i], W_ZERO):
+        row[unsafe_offset=c] = W_ZERO
+    if weq(e[unsafe_offset=i], W_ZERO):
         return
-    var g = Int(owner[i])
-    var lo = Int(bounds[g])
-    var hi = Int(bounds[g + 1])
-    var q = Int(pos[i])
-    var ti = ts[q]
-    var s = lo + _first_partner(ts + lo, es + lo, hi - lo, ti)
-    var u = lo + _first_after(ts + lo, hi - lo, ti)
-    var ri = risk[i]
+    var g = Int(owner[unsafe_offset=i])
+    var lo = Int(bounds[unsafe_offset=g])
+    var hi = Int(bounds[unsafe_offset=g + 1])
+    var q = Int(pos[unsafe_offset=i])
+    var ti = ts[unsafe_offset=q]
+    var s = lo + _first_partner(ts.unsafe_offset(lo), es.unsafe_offset(lo), hi - lo, ti)
+    var u = lo + _first_after(ts.unsafe_offset(lo), hi - lo, ti)
+    var ri = risk[unsafe_offset=i]
     var conc = tree_suffix_count[True](tree, n, levels, s, ri, tol) - tree_suffix_count[True](tree, n, levels, hi, ri,
                                                                                              tol)
     var ge = tree_suffix_count[False](tree, n, levels, s, ri, tol) - tree_suffix_count[False](tree, n, levels, hi, ri,
                                                                                               tol)
     var comparable = hi - s
     var tied = ge - conc
-    row[PC_NUMERATOR] = wadd(wint(conc), wmul(W_HALF, wint(tied)))
-    row[PC_DENOMINATOR] = wint(comparable)
-    row[PC_CONCORDANT] = wint(conc)
-    row[PC_DISCORDANT] = wint(comparable - ge)
-    row[PC_TIED_RISK] = wint(tied)
-    row[PC_TIED_TIME] = wint(u - s)
+    row[unsafe_offset=PC_NUMERATOR] = wadd(wint(conc), wmul(W_HALF, wint(tied)))
+    row[unsafe_offset=PC_DENOMINATOR] = wint(comparable)
+    row[unsafe_offset=PC_CONCORDANT] = wint(conc)
+    row[unsafe_offset=PC_DISCORDANT] = wint(comparable - ge)
+    row[unsafe_offset=PC_TIED_RISK] = wint(tied)
+    row[unsafe_offset=PC_TIED_TIME] = wint(u - s)
 
 
 @always_inline
@@ -260,19 +260,19 @@ def auc_cell_body(i: Int, k: Int, e: WP64, t: WP64, risk: WP64, risk_cols: Int, 
                   ts: WP64, tree: WP64, n: Int, levels: Int, tol: UInt64, part: WP64):
     """Subject i at evaluation time k: as a case (event, t_i <= time, non-zero weight), its weighted count of the
     controls (t_j > time) ranked below it (ties a half) and its weighted control count."""
-    var at = part + i * 2 * nt + 2 * k
-    at[0] = W_ZERO
-    at[1] = W_ZERO
-    var tk = times[k]
-    if weq(e[i], W_ZERO) or not wle(t[i], tk) or weq(w[i], W_ZERO):
+    var at = part.unsafe_offset(i * 2 * nt).unsafe_offset(2 * k)
+    at[unsafe_offset=0] = W_ZERO
+    at[unsafe_offset=1] = W_ZERO
+    var tk = times[unsafe_offset=k]
+    if weq(e[unsafe_offset=i], W_ZERO) or not wle(t[unsafe_offset=i], tk) or weq(w[unsafe_offset=i], W_ZERO):
         return
     var col = k if risk_cols > 1 else 0
-    var ri = risk[i * risk_cols + col]
+    var ri = risk[unsafe_offset=i * risk_cols + col]
     var s = _first_after(ts, n, tk)
     var below = tree_suffix_count[True](tree, n, levels, s, ri, tol)
     var ge = tree_suffix_count[False](tree, n, levels, s, ri, tol)
-    at[0] = wadd(wmul(w[i], wint(below)), wmul(wmul(W_HALF, w[i]), wint(ge - below)))
-    at[1] = wmul(w[i], wint(n - s))
+    at[unsafe_offset=0] = wadd(wmul(w[unsafe_offset=i], wint(below)), wmul(wmul(W_HALF, w[unsafe_offset=i]), wint(ge - below)))
+    at[unsafe_offset=1] = wmul(w[unsafe_offset=i], wint(n - s))
 
 
 @always_inline
@@ -281,8 +281,8 @@ def auc_finish_body(k: Int, sums: WP64, dst: WP64):
     lane oracle-G5c (2026-12-04): this wrote 0.0 there, a finite AUC (and mean AUC) where scikit-survival 0.28
     `cumulative_dynamic_auc` returns NaN (0 / 0: true_pos = cumsum_tp / cumsum_tp[-1]); the oracle fixture
     checks/oracle_fixtures/survival/cumulative_dynamic_auc.oracle `no_case_at_first_time` pins it."""
-    var den = sums[2 * k + 1]
-    dst[k] = wdiv(sums[2 * k], den) if wgt(den, W_ZERO) else SURV_NAN_WORD
+    var den = sums[unsafe_offset=2 * k + 1]
+    dst[unsafe_offset=k] = wdiv(sums[unsafe_offset=2 * k], den) if wgt(den, W_ZERO) else SURV_NAN_WORD
 
 
 @always_inline
@@ -292,26 +292,26 @@ def step_factor_body(s: Int, ustart: IP32, order: IP32, t: WP64, e: WP64, n: Int
     with time >= it (the survival curve), or, for the censoring curve G, d its censorings and at_risk those subjects
     less the time's events (scikit-survival 0.28 nonparametric.py:351-353, `kaplan_meier_estimator(reverse=True)`:
     `n_at_risk -= n_events`); a time with d = 0 is the factor 1 (:361-366); and the time."""
-    var lo = Int(ustart[s])
-    var hi = Int(ustart[s + 1])
+    var lo = Int(ustart[unsafe_offset=s])
+    var hi = Int(ustart[unsafe_offset=s + 1])
     var count = 0
     var events = 0
     for q in range(lo, hi):  # the time's subjects
-        var ev = not weq(e[Int(order[q])], W_ZERO)
+        var ev = not weq(e[unsafe_offset=Int(order[unsafe_offset=q])], W_ZERO)
         if ev != censored:
             count += 1
         if ev:
             events += 1
     var at_risk = n - lo - (events if censored else 0)
-    factor[s] = wsub(W_ONE, wdiv(wint(count), wint(at_risk))) if count > 0 else W_ONE
-    utimes[s] = t[Int(order[lo])]
+    factor[unsafe_offset=s] = wsub(W_ONE, wdiv(wint(count), wint(at_risk))) if count > 0 else W_ONE
+    utimes[unsafe_offset=s] = t[unsafe_offset=Int(order[unsafe_offset=lo])]
 
 
 @always_inline
 def curve_at(times: WP64, values: WP64, count: Int, x: UInt64) -> UInt64:
     """A right-continuous step curve at x (1 before its first time)."""
     var j = w_last_at_or_before(times, count, x)
-    return W_ONE if j < 0 else values[j]
+    return W_ONE if j < 0 else values[unsafe_offset=j]
 
 
 @always_inline
@@ -320,47 +320,47 @@ def ipcw_body(i: Int, gt: WP64, gv: WP64, gn: Int, t: WP64, e: WP64, squared: Bo
     """Test subject i's inverse-probability-of-censoring weight 1 / G(t_i) (squared for Uno's C) for an event with
     t_i < tau, else 0; flags a zero G (1), or a time past the last training time while G is still positive (2:
     scikit-survival 0.28 nonparametric.py:582-584 raises there; G is non-increasing, so the two never meet)."""
-    if weq(e[i], W_ZERO) or (has_tau and not wlt(t[i], tau)):
-        dst[i] = W_ZERO
+    if weq(e[unsafe_offset=i], W_ZERO) or (has_tau and not wlt(t[unsafe_offset=i], tau)):
+        dst[unsafe_offset=i] = W_ZERO
         return
-    if gn > 0 and wgt(t[i], gt[gn - 1]) and wgt(gv[gn - 1], W_ZERO):
-        zero[0] = 2
-        dst[i] = W_ZERO
+    if gn > 0 and wgt(t[unsafe_offset=i], gt[unsafe_offset=gn - 1]) and wgt(gv[unsafe_offset=gn - 1], W_ZERO):
+        zero[unsafe_offset=0] = 2
+        dst[unsafe_offset=i] = W_ZERO
         return
-    var g = curve_at(gt, gv, gn, t[i])
+    var g = curve_at(gt, gv, gn, t[unsafe_offset=i])
     if not wgt(g, W_ZERO):
-        zero[0] = 1
-        dst[i] = W_ZERO
+        zero[unsafe_offset=0] = 1
+        dst[unsafe_offset=i] = W_ZERO
         return
-    dst[i] = wdiv(W_ONE, wmul(g, g)) if squared else wdiv(W_ONE, g)
+    dst[unsafe_offset=i] = wdiv(W_ONE, wmul(g, g)) if squared else wdiv(W_ONE, g)
 
 
 @always_inline
 def g_at_body(k: Int, gt: WP64, gv: WP64, gn: Int, times: WP64, dst: WP64):
-    dst[k] = curve_at(gt, gv, gn, times[k])
+    dst[unsafe_offset=k] = curve_at(gt, gv, gn, times[unsafe_offset=k])
 
 
 @always_inline
 def brier_row_body(i: Int, t: WP64, e: WP64, est: WP64, times: WP64, nt: Int, gtk: WP64, gt: WP64, gv: WP64,
                    gn: Int, terms: WP64):
     """Test subject i's Brier terms at every time (module docstring)."""
-    var gy = curve_at(gt, gv, gn, t[i])
-    var event = not weq(e[i], W_ZERO)
+    var gy = curve_at(gt, gv, gn, t[unsafe_offset=i])
+    var event = not weq(e[unsafe_offset=i], W_ZERO)
     for k in range(nt):  # the evaluation times
-        var s = est[i * nt + k]
+        var s = est[unsafe_offset=i * nt + k]
         var v = W_ZERO
-        if wle(t[i], times[k]):
+        if wle(t[unsafe_offset=i], times[unsafe_offset=k]):
             if event and wgt(gy, W_ZERO):
                 v = wdiv(wmul(s, s), gy)
-        elif wgt(gtk[k], W_ZERO):
+        elif wgt(gtk[unsafe_offset=k], W_ZERO):
             var c = wsub(W_ONE, s)
-            v = wdiv(wmul(c, c), gtk[k])
-        terms[i * nt + k] = v
+            v = wdiv(wmul(c, c), gtk[unsafe_offset=k])
+        terms[unsafe_offset=i * nt + k] = v
 
 
 @always_inline
 def mean_body(k: Int, sums: WP64, n: Int):
-    sums[k] = wdiv(sums[k], wint(n))
+    sums[unsafe_offset=k] = wdiv(sums[unsafe_offset=k], wint(n))
 
 
 @always_inline
@@ -369,16 +369,16 @@ def trapezoid_term_body(k: Int, y: WP64, x: WP64, dst: WP64):
     The term is core/trapezoid_body.mojo `tz_term`, scipy.integrate.trapezoid's (lane w530-t15 folded the copy here,
     which halved the sum before the product: the same word except where a product underflows or overflows)."""
     if k == 0:
-        dst[0] = W_ZERO
+        dst[unsafe_offset=0] = W_ZERO
         return
-    dst[k] = tz_term(wsub(x[k], x[k - 1]), y[k], y[k - 1])
+    dst[unsafe_offset=k] = tz_term(wsub(x[unsafe_offset=k], x[unsafe_offset=k - 1]), y[unsafe_offset=k], y[unsafe_offset=k - 1])
 
 
 @always_inline
 def auc_mean_term_body(k: Int, auc: WP64, surv: WP64, dst: WP64):
     """Term k of the mean AUC: AUC(t_k) times the test data's Kaplan-Meier drop at t_k (scikit-survival)."""
-    var before = W_ONE if k == 0 else surv[k - 1]
-    dst[k] = wmul(auc[k], wsub(before, surv[k]))
+    var before = W_ONE if k == 0 else surv[unsafe_offset=k - 1]
+    dst[unsafe_offset=k] = wmul(auc[unsafe_offset=k], wsub(before, surv[unsafe_offset=k]))
 
 
 # ================================================================ the host column
@@ -407,8 +407,8 @@ def subject_order(t: F64P, e: F64P, n: Int) -> List[Int32]:
 
     def init(unit: Int) {imm cp, imm idp, imm ew, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects
-            idp[i] = i
-            cp[i] = Int32(0) if not weq(ew[i], W_ZERO) else Int32(1)
+            idp[unsafe_offset=i] = i
+            cp[unsafe_offset=i] = Int32(0) if not weq(ew[unsafe_offset=i], W_ZERO) else Int32(1)
 
     host_parallelize(init, units)
     var split = stable_by_code(ids, I32P(unsafe_from_address=Int(codes.unsafe_ptr())), 2)
@@ -418,7 +418,7 @@ def subject_order(t: F64P, e: F64P, n: Int) -> List[Int32]:
 
     def key(unit: Int) {imm kp, imm sp, imm t, imm n, imm chunk}:
         for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            kp[q] = t[sp[q]]
+            kp[unsafe_offset=q] = t[unsafe_offset=sp[unsafe_offset=q]]
 
     host_parallelize(key, units)
     var perm = sort_ids(kp, n)  # (time, position in the split)
@@ -428,7 +428,7 @@ def subject_order(t: F64P, e: F64P, n: Int) -> List[Int32]:
 
     def compose(unit: Int) {imm op, imm pp, imm sp, imm n, imm chunk}:
         for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
-            op[q] = Int32(sp[pp[q]])
+            op[unsafe_offset=q] = Int32(sp[unsafe_offset=pp[unsafe_offset=q]])
 
     host_parallelize(compose, units)
     _ = len(codes)
@@ -487,8 +487,8 @@ struct SubjectTree(Movable):
 
         host_parallelize(leaves, units)
         for level in range(self.levels):  # driver-loop: over the tree's levels (log2 n)
-            var src = tw + level * n
-            var dst = tw + (level + 1) * n
+            var src = tw.unsafe_offset(level * n)
+            var dst = tw.unsafe_offset((level + 1) * n)
 
             def place(unit: Int) {imm level, imm n, imm src, imm dst, imm chunk}:
                 for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions

@@ -335,7 +335,7 @@ def _push(stack: FP, carry: FP, cnt: Int, n: Int):
     `carry` is scratch and is consumed."""
     var d = 0
     while (cnt >> d) & 1 == 1:
-        _add_rows(stack + d * n, carry, carry, n)
+        _add_rows(stack.unsafe_offset(d * n), carry, carry, n)
         d += 1
     for j in range(n):
         stack.unsafe_store(d * n + j, carry.unsafe_load(j))
@@ -353,7 +353,7 @@ def _finish(stack: FP, cnt: Int, dst: FP, n: Int):
     d += 1
     while (cnt >> d) != 0:
         if (cnt >> d) & 1 == 1:
-            _add_rows(stack + d * n, dst, dst, n)
+            _add_rows(stack.unsafe_offset(d * n), dst, dst, n)
         d += 1
 
 
@@ -371,7 +371,7 @@ def _rows_mode(a: FP, b: FP, c: FP, m: Int, n: Int, k: Int, tasks: Int):
         var hi = min(lo + chunk, m)
         if pcount == 1:
             for i in range(lo, hi):
-                _leaf_row(a + i * k, b, c + i * n, n, 0, k)
+                _leaf_row(a.unsafe_offset(i * k), b, c.unsafe_offset(i * n), n, 0, k)
             return
         var stack = List[Float32](length=ROW_TILE * MAX_LEVELS * n, fill=Float32(0))
         var part = List[Float32](length=n, fill=Float32(0))
@@ -384,10 +384,10 @@ def _rows_mode(a: FP, b: FP, c: FP, m: Int, n: Int, k: Int, tasks: Int):
                 var p0 = lt * leaf
                 var p1 = min(p0 + leaf, k)
                 for i in range(r0, r1):
-                    _leaf_row(a + i * k, b, pp, n, p0, p1)
-                    _push(sp + (i - r0) * MAX_LEVELS * n, pp, lt, n)
+                    _leaf_row(a.unsafe_offset(i * k), b, pp, n, p0, p1)
+                    _push(sp.unsafe_offset((i - r0) * MAX_LEVELS * n), pp, lt, n)
             for i in range(r0, r1):
-                _finish(sp + (i - r0) * MAX_LEVELS * n, pcount, c + i * n, n)
+                _finish(sp.unsafe_offset((i - r0) * MAX_LEVELS * n), pcount, c.unsafe_offset(i * n), n)
             r0 = r1
         _ = stack^
         _ = part^
@@ -424,10 +424,10 @@ def _leaves_mode(a: FP, b: FP, c: FP, m: Int, n: Int, k: Int, tasks: Int):
             var p0 = lt * leaf
             var p1 = min(p0 + leaf, k)
             for i in range(m):
-                _leaf_row(a + i * k, b, pp, n, p0, p1)
-                _push(sp + i * MAX_LEVELS * n, pp, lt - l0, n)
+                _leaf_row(a.unsafe_offset(i * k), b, pp, n, p0, p1)
+                _push(sp.unsafe_offset(i * MAX_LEVELS * n), pp, lt - l0, n)
         for i in range(m):
-            _finish(sp + i * MAX_LEVELS * n, l1 - l0, rp + q * mn + i * n, n)
+            _finish(sp.unsafe_offset(i * MAX_LEVELS * n), l1 - l0, rp.unsafe_offset(q * mn).unsafe_offset(i * n), n)
         _ = stack^
         _ = part^
 
@@ -446,7 +446,7 @@ def _leaves_mode(a: FP, b: FP, c: FP, m: Int, n: Int, k: Int, tasks: Int):
             for j in range(n):
                 pp.unsafe_store(j, rp.unsafe_load(q * mn + i * n + j))
             _push(sp, pp, q, n)
-        _finish(sp, chunks, c + i * n, n)
+        _finish(sp, chunks, c.unsafe_offset(i * n), n)
     _ = stack^
     _ = part^
     _ = roots^

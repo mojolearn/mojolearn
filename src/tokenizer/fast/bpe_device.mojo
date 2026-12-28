@@ -80,22 +80,22 @@ def bpe_scan_block_kernel(cnt: I32P, pfx: I32P, bsum: I32P, npre: Int64):
     var sh = stack_allocation[BPE_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var own = Int32(0)
     if i < Int(npre):
-        own = cnt[i]
-    sh[tid] = own
+        own = cnt[unsafe_offset=i]
+    sh[unsafe_offset=tid] = own
     barrier()
     var off = 1
     while off < BPE_TPB:
         var add = Int32(0)
         if tid >= off:
-            add = sh[tid - off]
+            add = sh[unsafe_offset=tid - off]
         barrier()
-        sh[tid] = sh[tid] + add
+        sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + add
         barrier()
         off *= 2
     if i < Int(npre):
-        pfx.unsafe_store(i, sh[tid] - own)
+        pfx.unsafe_store(i, sh[unsafe_offset=tid] - own)
     if tid == BPE_TPB - 1:
-        bsum.unsafe_store(b, sh[tid])
+        bsum.unsafe_store(b, sh[unsafe_offset=tid])
 
 
 def bpe_scan_sums_kernel(bsum: I32P, st: I32P, nblk: Int64):
@@ -110,34 +110,34 @@ def bpe_scan_sums_kernel(bsum: I32P, st: I32P, nblk: Int64):
     var sh = stack_allocation[BPE_RT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var own = Int32(0)
     for j in range(lo, hi):
-        own += bsum[j]
-    sh[tid] = own
+        own += bsum[unsafe_offset=j]
+    sh[unsafe_offset=tid] = own
     barrier()
     var off = 1
     while off < BPE_RT:
         var add = Int32(0)
         if tid >= off:
-            add = sh[tid - off]
+            add = sh[unsafe_offset=tid - off]
         barrier()
-        sh[tid] = sh[tid] + add
+        sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + add
         barrier()
         off *= 2
-    var run = sh[tid] - own
+    var run = sh[unsafe_offset=tid] - own
     for j in range(lo, hi):
-        var v = bsum[j]
+        var v = bsum[unsafe_offset=j]
         bsum.unsafe_store(j, run)
         run += v
     if tid == BPE_RT - 1:
-        st.unsafe_store(S_TOTAL, sh[tid])
+        st.unsafe_store(S_TOTAL, sh[unsafe_offset=tid])
 
 
 def bpe_scan_add_kernel(pfx: I32P, bsum: I32P, st: I32P, npre: Int64):
     """pfx becomes the global exclusive prefix (npre + 1 entries, the last one the total)."""
     var i = _gtid()
     if i < Int(npre):
-        pfx.unsafe_store(i, pfx[i] + bsum[i // BPE_TPB])
+        pfx.unsafe_store(i, pfx[unsafe_offset=i] + bsum[unsafe_offset=i // BPE_TPB])
     elif i == Int(npre):
-        pfx.unsafe_store(i, st[S_TOTAL])
+        pfx.unsafe_store(i, st[unsafe_offset=S_TOTAL])
 
 
 struct BpeMerges(Movable):

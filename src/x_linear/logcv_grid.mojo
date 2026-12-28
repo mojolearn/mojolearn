@@ -93,7 +93,7 @@ def lcv_hit_kernel(x: FP, y: FP, n: Int32, d: Int32, kpp: Int32, fi: Int32, th: 
     var i = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
     var nn = Int(n)
     if i < nn:
-        if cv_test(y + nn, i, Int(f), LCV_ROLES_AFTER):
+        if cv_test(y.unsafe_offset(nn), i, Int(f), LCV_ROLES_AFTER):
             var h = _predict_code(x, i, Int(d), Int(kpp), fi != 0, th, 0) == Int(ld(y, i))
             st(hit, i, Float32(1) if h else Float32(0))
     witness_end(wf, woff, nonce)
@@ -130,17 +130,17 @@ def lcv_class_scan_kernel(bc: IP, bf: IP, nbk: Int32, counts: IP, first: IP, wf:
     var mn = Int32(0x7FFFFFFF)
     for b in range(tid, nb, SC_NT):
         mn = min(mn, bf.unsafe_load(c * nb + b))
-    part[tid] = mn
+    part[unsafe_offset=tid] = mn
     barrier()
     var h = SC_NT // 2
     while h > 0:
         if tid < h:
-            part[tid] = min(part[tid], part[tid + h])
+            part[unsafe_offset=tid] = min(part[unsafe_offset=tid], part[unsafe_offset=tid + h])
         barrier()
         h //= 2
     if tid == 0:
         counts.unsafe_store(c, total)
-        first.unsafe_store(c, part[0])
+        first.unsafe_store(c, part[unsafe_offset=0])
     witness_end(wf, woff, nonce)
 
 
@@ -221,19 +221,19 @@ def lcv_fold_ids_device(var ctx: DeviceContext, y: FP, n: Int, nk: Int, k: Int) 
 # ------------------------------------------------ a fold's training rows (cgr-linear)
 @always_inline
 def _lcv_train(y: FP, n: Int, fold: Int, i: Int) -> Int:
-    return 1 if (i < n and cv_train(y + n, i, fold, LCV_ROLES_AFTER)) else 0
+    return 1 if (i < n and cv_train(y.unsafe_offset(n), i, fold, LCV_ROLES_AFTER)) else 0
 
 
 def lcv_rows_count_kernel(y: FP, n: Int32, fold: Int32, bcnt: IP, wf: IP, woff: Int32, nonce: Int32):
     var tid = Int(thread_idx.x)
     var i = Int(block_idx.x) * LCV_TPB + tid
     var sh = stack_allocation[LCV_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    sh[tid] = Int32(_lcv_train(y, Int(n), Int(fold), i))
+    sh[unsafe_offset=tid] = Int32(_lcv_train(y, Int(n), Int(fold), i))
     barrier()
     if tid == 0:
         var c = Int32(0)
         for u in range(LCV_TPB):
-            c += sh[u]
+            c += sh[unsafe_offset=u]
         bcnt.unsafe_store(Int(block_idx.x), c)
     witness_end(wf, woff, nonce)
 
@@ -253,12 +253,12 @@ def lcv_rows_write_kernel(y: FP, n: Int32, fold: Int32, bcnt: IP, ix: IP, wf: IP
     var i = Int(block_idx.x) * LCV_TPB + tid
     var sh = stack_allocation[LCV_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var f = _lcv_train(y, Int(n), Int(fold), i)
-    sh[tid] = Int32(f)
+    sh[unsafe_offset=tid] = Int32(f)
     barrier()
     if f != 0:
         var r = Int32(0)
         for u in range(tid):
-            r += sh[u]
+            r += sh[unsafe_offset=u]
         ix.unsafe_store(Int(bcnt.unsafe_load(Int(block_idx.x)) + r), Int32(i))
     witness_end(wf, woff, nonce)
 
@@ -356,7 +356,7 @@ def lcv_result_kernel(lw: FP, c: Int32, res: FP, kp: Int32, d: Int32, fi: Int32,
     var dd = Int(d)
     var stride = dd + 1
     var p = k1 * stride
-    var th = lw + lbd_th(p, Int(c))
+    var th = lw.unsafe_offset(lbd_th(p, Int(c)))
     if q < k1 * dd:
         var k = q // dd
         st(res, q, ld(th, k * stride + (q - k * dd)))
@@ -504,7 +504,7 @@ def _lcv_score(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, 
         var wf = wit.p()
         ctx.enqueue_function[lcv_hit_kernel](
             obj.x.unsafe_ptr(), obj.y.unsafe_ptr(), Int32(n), Int32(d), Int32(kpp), Int32(1 if obj.fi else 0),
-            lw + lbd_th(obj._p(), c), Int32(f), hit.unsafe_ptr(), wf, Int32(0), nonce, grid_dim=_blocks(n),
+            lw.unsafe_offset(lbd_th(obj._p(), c)), Int32(f), hit.unsafe_ptr(), wf, Int32(0), nonce, grid_dim=_blocks(n),
             block_dim=LCV_TPB,
         )
         ctx.enqueue_function[lcv_score_parts_kernel](
@@ -575,7 +575,7 @@ def logcv_fit_grid(
             c.enqueue_function[lcv_setc_kernel](obj.cs.unsafe_ptr(), cvals.unsafe_ptr(), Int32(ci), grid_dim=1,  # small-launch(ci: the C index): one thread copies one scalar C into the objective slot
                                                 block_dim=1)
             var r = lbfgs_device(c, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit")
-            _lcv_score(c, obj, wit, lp, r[1], hit, sp, f, sw, FP(unsafe_from_address=Int(scores.unsafe_ptr())) + f * nc + ci)
+            _lcv_score(c, obj, wit, lp, r[1], hit, sp, f, sw, FP(unsafe_from_address=Int(scores.unsafe_ptr())).unsafe_offset(f * nc).unsafe_offset(ci))
             if keep_paths:
                 c.enqueue_function[lcv_path_kernel](lp, Int32(p), Int32(r[1]), paths.unsafe_ptr(),
                                                     Int32((f * nc + ci) * p), grid_dim=bt, block_dim=LCV_TPB)

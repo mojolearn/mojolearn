@@ -41,14 +41,14 @@ def _resolve(var host: String, port: Int, passive: Bool) raises -> Int:
     """getaddrinfo (the door's `posix_resolve`, no GIL bracket): the first addrinfo's address."""
     var hints = Array[Int, 6](fill=0)
     var fields = MutPointer[c_int, MutUntrackedOrigin](unsafe_from_address=Int(hints.unsafe_ptr()))
-    fields[0] = c_int(1 if passive else 0)  # AI_PASSIVE on Linux and Darwin.
-    fields[2] = 1  # SOCK_STREAM
+    fields[unsafe_offset=0] = c_int(1 if passive else 0)  # AI_PASSIVE on Linux and Darwin.
+    fields[unsafe_offset=2] = 1  # SOCK_STREAM
     var service = String(port)
     var hostname = Optional[PosixBytes](None)
     if host != "":
-        hostname = PosixBytes(unsafe_from_address=Int(host.as_c_string_slice().unsafe_ptr()))
+        hostname = PosixBytes(unsafe_from_address=Int(host.as_c_string_span().ptr()))
     var result = Array[Int, 1](fill=0)
-    var service_pointer = service.as_c_string_slice().unsafe_ptr()
+    var service_pointer = service.as_c_string_span().ptr()
     var status = external_call["getaddrinfo", c_int](hostname, service_pointer, hints.unsafe_ptr(), result.unsafe_ptr())
     var number = posix_errno()
     _ = host
@@ -78,13 +78,13 @@ def cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool
         while current != 0:  # driver-loop: try each resolved IPv4/IPv6 endpoint
             var info = PosixWords(unsafe_from_address=current)
             var fields = MutPointer[c_int, MutUntrackedOrigin](unsafe_from_address=current)
-            var address = info[3]
+            var address = info[unsafe_offset=3]
             comptime if CompilationTarget.is_macos():
-                address = info[4]
-            var kind = fields[2]
+                address = info[unsafe_offset=4]
+            var kind = fields[unsafe_offset=2]
             comptime if CompilationTarget.is_linux():
                 kind |= 0x80800  # SOCK_CLOEXEC | SOCK_NONBLOCK atomically.
-            var fd = Int(external_call["socket", c_int](fields[1], kind, fields[3]))
+            var fd = Int(external_call["socket", c_int](fields[unsafe_offset=1], kind, fields[unsafe_offset=3]))
             if fd >= 0:
                 try:
                     posix_socket_prepare(fd)
@@ -97,12 +97,12 @@ def cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool
                             option = 4
                         if external_call["setsockopt", c_int](c_int(fd), c_int(level), c_int(option), enabled.unsafe_ptr(), c_uint(4)) != 0:
                             posix_failure("SO_REUSEADDR", posix_errno())
-                        if external_call["bind", c_int](c_int(fd), PosixBytes(unsafe_from_address=address), c_uint(fields[4])) != 0:
+                        if external_call["bind", c_int](c_int(fd), PosixBytes(unsafe_from_address=address), c_uint(fields[unsafe_offset=4])) != 0:
                             posix_failure("bind", posix_errno())
                         if external_call["listen", c_int](c_int(fd), c_int(128)) != 0:
                             posix_failure("listen", posix_errno())
                     else:
-                        var status = external_call["connect", c_int](c_int(fd), PosixBytes(unsafe_from_address=address), c_uint(fields[4]))
+                        var status = external_call["connect", c_int](c_int(fd), PosixBytes(unsafe_from_address=address), c_uint(fields[unsafe_offset=4]))
                         if status != 0:
                             var number = posix_errno()
                             var pending = number == 115 or number == 114
@@ -130,7 +130,7 @@ def cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool
                         raise error^
             else:
                 failure = "transport: socket failed (errno " + String(posix_errno()) + ")"
-            current = info[5]
+            current = info[unsafe_offset=5]
     finally:
         if first != 0:
             external_call["freeaddrinfo", NoneType](PosixBytes(unsafe_from_address=first))
@@ -170,10 +170,10 @@ def cross_socket_port(fd: Int) raises -> Int:
     var family = Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=Int(bytes))[])
     var ipv6 = 10
     comptime if CompilationTarget.is_macos():
-        family = Int(bytes[1])
+        family = Int(bytes[unsafe_offset=1])
         ipv6 = 30
     if family != 2 and family != ipv6:
         raise Error("transport: socket address is not IPv4 or IPv6")
-    var port = (Int(bytes[2]) << 8) | Int(bytes[3])
+    var port = (Int(bytes[unsafe_offset=2]) << 8) | Int(bytes[unsafe_offset=3])
     _ = storage^
     return port

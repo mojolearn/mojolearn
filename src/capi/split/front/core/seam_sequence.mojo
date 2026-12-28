@@ -15,8 +15,8 @@ from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_D
 
 def seam_sequence_state_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
                              mut result: List[ResultArray]) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=record)),
-        Int(UnsafePointer(to=result))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=record)),
+        Int(Pointer(to=result))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_NNMODELS, SEAM_SEQUENCE_STATE_DICT, addresses, ints^)
     _ = plan
@@ -26,8 +26,8 @@ def seam_sequence_state_dict(plan: MemberPlan, record: MemberSchemaRecord, state
 
 def seam_sequence_load_state_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
                                   values: List[SchemaValue]) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=record)),
-        Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=record)),
+        Int(Pointer(to=keys)), Int(Pointer(to=values))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_NNMODELS, SEAM_SEQUENCE_LOAD_STATE_DICT, addresses, ints^)
     _ = plan

@@ -93,14 +93,14 @@ def ctl_diag_inv_kernel(
         var i = e // sw
         var j = e - i * sw
         if j <= i:
-            s[i * SST + j] = a[(c + i) * n + c + j]
+            s[unsafe_offset=i * SST + j] = a[unsafe_offset=(c + i) * n + c + j]
         e += T
     barrier()
     for k in range(sw):
-        var d2 = s[k * SST + k]
+        var d2 = s[unsafe_offset=k * SST + k]
         if not (d2 > Float32(0.0)):
             if tid == 0:
-                info[0] = Int32(c + k + 1)
+                info[unsafe_offset=0] = Int32(c + k + 1)
             return
         var d = sqrt(d2)
         # the trailing lower cells (i, j), k < j <= i < sw, from the
@@ -111,34 +111,34 @@ def ctl_diag_inv_kernel(
             var ii = k + 1 + q // m
             var jj = k + 1 + q % m
             if jj <= ii:
-                var lik = s[ii * SST + k] / d
-                var ljk = s[jj * SST + k] / d
-                s[ii * SST + jj] = s[ii * SST + jj] - lik * ljk
+                var lik = s[unsafe_offset=ii * SST + k] / d
+                var ljk = s[unsafe_offset=jj * SST + k] / d
+                s[unsafe_offset=ii * SST + jj] = s[unsafe_offset=ii * SST + jj] - lik * ljk
             q += T
         barrier()
         # column k scaled, in threadgroup memory and in `a`; no later step
         # reads or writes column k, so no barrier before step k + 1
         if tid == 0:
-            s[k * SST + k] = d
-            a[(c + k) * n + c + k] = d
+            s[unsafe_offset=k * SST + k] = d
+            a[unsafe_offset=(c + k) * n + c + k] = d
         var r = tid
         while r < m:
             var i = k + 1 + r
-            var l = s[i * SST + k] / d
-            s[i * SST + k] = l
-            a[(c + i) * n + c + k] = l
+            var l = s[unsafe_offset=i * SST + k] / d
+            s[unsafe_offset=i * SST + k] = l
+            a[unsafe_offset=(c + i) * n + c + k] = l
             r += T
     barrier()
     # L11^{-1}: thread j forms column j; X[i, j] (i > j) lives in the free
     # upper cell s[j, i], read and written only by thread j.
     if tid < sw:
         var j = tid
-        var xjj = Float32(1.0) / s[j * SST + j]
+        var xjj = Float32(1.0) / s[unsafe_offset=j * SST + j]
         for i in range(j + 1, sw):
-            var acc = s[i * SST + j] * xjj
+            var acc = s[unsafe_offset=i * SST + j] * xjj
             for kk in range(j + 1, i):
-                acc += s[i * SST + kk] * s[j * SST + kk]
-            s[j * SST + i] = -acc / s[i * SST + i]
+                acc += s[unsafe_offset=i * SST + kk] * s[unsafe_offset=j * SST + kk]
+            s[unsafe_offset=j * SST + i] = -acc / s[unsafe_offset=i * SST + i]
     barrier()
     e = tid
     while e < sw * sw:
@@ -146,10 +146,10 @@ def ctl_diag_inv_kernel(
         var j = e - i * sw
         var v = Float32(0.0)
         if i == j:
-            v = Float32(1.0) / s[i * SST + i]
+            v = Float32(1.0) / s[unsafe_offset=i * SST + i]
         elif i > j:
-            v = s[j * SST + i]
-        linv[e] = v
+            v = s[unsafe_offset=j * SST + i]
+        linv[unsafe_offset=e] = v
         e += T
 
 
@@ -242,9 +242,9 @@ def ctl_mma_kernel[
             var af = Array[_M64, FM](fill=_M64(0))
             var bf = Array[_M64, FN](fill=_M64(0))
             comptime for fm in range(FM):
-                af[fm] = _afn_load_t(at + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                af[fm] = _afn_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
             comptime for fq in range(FN):
-                bf[fq] = _afn_load_t(bt + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                bf[fq] = _afn_load_t(bt.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
             comptime for fm in range(FM):
                 comptime for fq in range(FN):
                     acc[fm * FN + fq] = _afn_mma(af[fm], bf[fq], acc[fm * FN + fq])

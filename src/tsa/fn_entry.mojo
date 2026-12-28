@@ -69,59 +69,59 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[4]:
+        if not a[unsafe_offset=4]:
             raise Error("RuntimeError: tsa stationarity entry: no operations entry on this column")
-        var ops = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
-        var n_obs = q[0]
-        var batch = q[1]
+        var ops = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])[unsafe_offset=0]
+        var n_obs = q[unsafe_offset=0]
+        var batch = q[unsafe_offset=1]
         var name = String("kpss_test") if operation == TSA_FN_OP_KPSS else String("select_d")
         if operation != TSA_FN_OP_KPSS and operation != TSA_FN_OP_SELECT_D:
             raise Error("RuntimeError: unknown tsa stationarity operation " + String(operation))
         if n_obs * batch == 0:
             raise Error("ValueError: mojolearn " + name + ": y is empty")
-        if not a[0]:
+        if not a[unsafe_offset=0]:
             raise Error("RuntimeError: tsa stationarity entry: y is not lent")
-        var y = a[0]  # series-major float32, as the call body hands it (THE LAYOUT)
+        var y = a[unsafe_offset=0]  # series-major float32, as the call body hands it (THE LAYOUT)
         # lane doors-device (P1): inside the calling thread's resident scope (core/resident_scope.mojo) the series is
         # the tsa store's resident slot of its words (tsa/tsa_store.mojo TsaSeriesIn: found, or put once), handed as
         # the operation's scope block and layout 0 (series-major), the old door's two optional words; none outside a
         # scope and on the CPU column (one atomic load), where the operations take their five words as before
         var scope_block = List[Int]()
         # (a lent y is device memory: no scope is asked for it)
-        var lent = on_device(q[7])
+        var lent = on_device(q[unsafe_offset=7])
         var block_at = 0 if lent else resident_scope_block(y, n_obs * batch, scope_block)
         var layout = TSA_LAYOUT_LENT if lent else 0
         if operation == TSA_FN_OP_KPSS:
-            if not a[1]:
+            if not a[unsafe_offset=1]:
                 raise Error("RuntimeError: tsa stationarity entry: the flags buffer is not lent")
             var own_stat = List[Float32]()
-            var stat = a[2]
+            var stat = a[unsafe_offset=2]
             if stat == 0:
                 # return_statistic=False: the operation writes the statistics anyway (the door's own buffer)
                 own_stat = List[Float32](length=batch, fill=0.0)
                 stat = Int(own_stat.unsafe_ptr())
-            var addresses: List[Int] = [y, a[1], stat]
-            var words: List[Int] = [batch, n_obs, q[2], q[3], q[4]]
+            var addresses: List[Int] = [y, a[unsafe_offset=1], stat]
+            var words: List[Int] = [batch, n_obs, q[unsafe_offset=2], q[unsafe_offset=3], q[unsafe_offset=4]]
             if block_at != 0 or lent:
                 words.append(block_at)
                 words.append(layout)
-            var floats: List[Float64] = [f[0]]
+            var floats: List[Float64] = [f[unsafe_offset=0]]
             _ = native_descriptor_call(ops, TSA_OP_KPSS_TEST, addresses, words, floats)
             _ = own_stat
         else:
-            var seasonal = q[3]
-            var d_max = 2 - seasonal if q[5] < 0 else q[5]
+            var seasonal = q[unsafe_offset=3]
+            var d_max = 2 - seasonal if q[unsafe_offset=5] < 0 else q[unsafe_offset=5]
             if d_max < 0 or d_max + seasonal > 2:
                 raise Error("ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=" + String(d_max)
                     + ", D=" + String(seasonal) + "), refused by name")
-            if not a[3]:
+            if not a[unsafe_offset=3]:
                 raise Error("RuntimeError: tsa stationarity entry: the orders buffer is not lent")
-            var addresses: List[Int] = [y, a[3]]
-            var words: List[Int] = [batch, n_obs, seasonal, q[4], d_max]
+            var addresses: List[Int] = [y, a[unsafe_offset=3]]
+            var words: List[Int] = [batch, n_obs, seasonal, q[unsafe_offset=4], d_max]
             if block_at != 0 or lent:
                 words.append(block_at)
                 words.append(layout)
-            var floats: List[Float64] = [f[0]]
+            var floats: List[Float64] = [f[unsafe_offset=0]]
             _ = native_descriptor_call(ops, TSA_OP_SELECT_D, addresses, words, floats)
         _ = len(scope_block)  # read by the operation through `block_at`
         _IntP(unsafe_from_address=result)[] = batch

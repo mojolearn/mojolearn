@@ -294,7 +294,7 @@ def _code_fit_output_counts(plan: MemberPlan, state: Int, e: SchemaEstimator) ra
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 8)
     var step = 1 if view.rows == 1 else view.stride
     for j in range(view.rows * view.cols):  # small-loop(the outputs)
-        counts.append(Int(words[j * step]))
+        counts.append(Int(words[unsafe_offset=j * step]))
     return counts^
 
 
@@ -555,7 +555,7 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         var shown = List[UInt8](length=count, fill=UInt8(0))
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride)
         for b in range(count):  # small-loop(the bytes of one text attribute, once per read)
-            shown[b] = src[b]
+            shown[b] = src[unsafe_offset=b]
         return _text_read(shown^)
     # "as": "I32" is a relabel of float32 slots (`_converted`): its block must still be stored as the schema's F32
     var converted = ((a.as_dtype != -1 and a.as_dtype != MEMBER_I32) or a.negate
@@ -578,7 +578,7 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         if view.dtype != MEMBER_F64 or a.zero_at >= view.rows * view.cols:
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads word " + String(a.zero_at)
                 + " of a block that has none")
-        var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=first)[a.zero_at]
+        var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=first)[unsafe_offset=a.zero_at]
         if word != 0.0:
             raise Error(a.text.replace("{value}", String(Int(word))))
     if a.source == SCHEMA_ATTR_BLOCK_DIM:
@@ -608,7 +608,7 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         if scalars.dst.dtype != MEMBER_F64 or a.arg0 >= scalars.dst.rows * scalars.dst.cols:
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads SCALARS["
                 + String(a.arg0) + "], which the state does not hold")
-        var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[a.arg0])
+        var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[unsafe_offset=a.arg0])
         if count < 0 or count > view.cols:
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is " + String(count)
                 + " columns of a block of " + String(view.cols))
@@ -816,7 +816,7 @@ def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "'s shape block is not 1 .. 8 float64 "
             + "extents")
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=v.data + v.offset * v.stride * 8)
-    if n == 1 and words[0] < 0.0:
+    if n == 1 and words[unsafe_offset=0] < 0.0:
         # lane wiring-rows (parity-main G11 W3): one negative extent is a SCALAR (rank 0: StandardScaler's
         # n_samples_seen_ of an int or a float seen kind), one element
         if count != 1:
@@ -828,7 +828,7 @@ def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int
     answer.append(n)
     var product = 1
     for k in range(n):  # small-loop(the extents: at most eight)
-        var extent = Int(words[k])
+        var extent = Int(words[unsafe_offset=k])
         answer.append(extent)
         product *= extent
     if product != count:
@@ -947,7 +947,7 @@ def _text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
     var words = List[UInt64](length=(len(shown) + 7) // 8 + 1, fill=UInt64(0))
     var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
     for b in range(len(shown)):  # small-loop(the bytes of one text attribute)
-        dst[b] = shown[b]
+        dst[unsafe_offset=b] = shown[b]
     var read = SchemaAttributeRead(words^, MEMBER_U8)
     read.cols = len(shown)
     read.stride = len(shown)
@@ -1021,7 +1021,7 @@ def _listed_items(plan: MemberPlan, state: Int, e: SchemaEstimator, a: SchemaAtt
     if scalars.dst.dtype != MEMBER_F64 or a.list_count_at >= scalars.dst.rows * scalars.dst.cols:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " counts its items at SCALARS["
             + String(a.list_count_at) + "], which the state does not hold")
-    var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[a.list_count_at])
+    var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[unsafe_offset=a.list_count_at])
     return count if count > 0 else 0
 
 
@@ -1150,7 +1150,7 @@ def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttri
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bits.unsafe_ptr()))
         for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per attribute read)
             for j in range(view.cols):  # small-loop(the columns of one row)
-                dst[i * view.cols + j] = UInt8(1) if _element(view, i, j) != 0.0 else UInt8(0)
+                dst[unsafe_offset=i * view.cols + j] = UInt8(1) if _element(view, i, j) != 0.0 else UInt8(0)
         var flags = SchemaAttributeRead(bits^, MEMBER_U8)
         flags.rows = view.rows
         flags.cols = view.cols

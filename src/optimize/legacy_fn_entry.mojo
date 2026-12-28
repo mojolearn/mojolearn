@@ -61,8 +61,8 @@ struct _Older(Movable):
 
     def limit(mut self, call: SearchCall, slot: Int, key: String):
         """maxiter or maxfun, when it is not None."""
-        if call.q[slot] >= 0:
-            self.solve.option(key, Float64(call.q[slot]))
+        if call.q[unsafe_offset=slot] >= 0:
+            self.solve.option(key, Float64(call.q[unsafe_offset=slot]))
 
     def answer(mut self, var name: String, var renamed: String):
         self.names.append(name^)
@@ -70,13 +70,13 @@ struct _Older(Movable):
 
     def run(mut self, call: SearchCall, method: Int) raises:
         call.needs("f" if method == MIN_BFGS or method == MIN_CG or method == MIN_NEWTON_CG else "func")
-        self.solve.minimize(call, call.q[S_FUN], method)
+        self.solve.minimize(call, call.q[unsafe_offset=S_FUN], method)
 
     def mint(mut self, call: SearchCall, short: Int) raises:
         """The first `short` fields always, the others with full_output."""
         var fields = List[ResultArray]()
         for k in range(len(self.names)):  # small-loop(the older function's answers)
-            if k < short or call.q[S_FULL] != 0:
+            if k < short or call.q[unsafe_offset=S_FULL] != 0:
                 fields.append(self.solve.field(self.names[k], self.renamed[k]))
         var notes = SearchNotes()
         self.solve.done(notes)
@@ -86,15 +86,15 @@ struct _Older(Movable):
 def fmin_run(call: SearchCall) raises:
     """Array 1 initial_simplex; floats 0 xtol, 1 ftol."""
     var o = _Older(call)
-    o.solve.option("xatol", call.f[0])
-    o.solve.option("fatol", call.f[1])
+    o.solve.option("xatol", call.f[unsafe_offset=0])
+    o.solve.option("fatol", call.f[unsafe_offset=1])
     o.limit(call, _I_MAXITER, "maxiter")
     o.limit(call, _I_MAXFUN, "maxfev")
     if call.given(1):  # (lane w795: minimize's own array)
         var shape = call.shape(1)
         if len(shape) != 2:
             raise Error("ValueError: `initial_simplex` should be an array of shape (N+1,N)")
-        o.solve.a[15] = call.a[1]
+        o.solve.a[15] = call.a[unsafe_offset=1]
         o.solve.q[80] = shape[0]
         o.solve.q[81] = shape[1]
     o.run(call, MIN_NELDER_MEAD)
@@ -109,12 +109,12 @@ def fmin_run(call: SearchCall) raises:
 def fmin_powell_run(call: SearchCall) raises:
     """Array 1 direc; floats 0 xtol, 1 ftol."""
     var o = _Older(call)
-    o.solve.option("xtol", call.f[0])
-    o.solve.option("ftol", call.f[1])
+    o.solve.option("xtol", call.f[unsafe_offset=0])
+    o.solve.option("ftol", call.f[unsafe_offset=1])
     o.limit(call, _I_MAXITER, "maxiter")
     o.limit(call, _I_MAXFUN, "maxfev")
     if call.given(1):
-        o.solve.a[12] = call.a[1]
+        o.solve.a[12] = call.a[unsafe_offset=1]
         o.solve.q[74] = _order(call, 1, "direc")
     o.run(call, MIN_POWELL)
     o.answer("x", "xopt")
@@ -136,15 +136,15 @@ def _order(call: SearchCall, k: Int, name: String) raises -> Int:
 def fmin_bfgs_run(call: SearchCall) raises:
     """Array 1 hess_inv0; floats 0 gtol, 1 norm, 2 xrtol, 3 c1, 4 c2."""
     var o = _Older(call)
-    o.solve.option("gtol", call.f[0])
-    if call.q[_I_NORM] != 0:
-        o.solve.option("norm", call.f[1])
-    o.solve.option("xrtol", call.f[2])
-    o.solve.option("c1", call.f[3])
-    o.solve.option("c2", call.f[4])
+    o.solve.option("gtol", call.f[unsafe_offset=0])
+    if call.q[unsafe_offset=_I_NORM] != 0:
+        o.solve.option("norm", call.f[unsafe_offset=1])
+    o.solve.option("xrtol", call.f[unsafe_offset=2])
+    o.solve.option("c1", call.f[unsafe_offset=3])
+    o.solve.option("c2", call.f[unsafe_offset=4])
     o.limit(call, _I_MAXITER, "maxiter")
     if call.given(1):
-        o.solve.a[10] = call.a[1]
+        o.solve.a[10] = call.a[unsafe_offset=1]
         o.solve.q[73] = _order(call, 1, "hess_inv0")
     o.run(call, MIN_BFGS)
     o.answer("x", "xopt")
@@ -160,11 +160,11 @@ def fmin_bfgs_run(call: SearchCall) raises:
 def fmin_cg_run(call: SearchCall) raises:
     """Floats 0 gtol, 1 norm, 3 c1, 4 c2."""
     var o = _Older(call)
-    o.solve.option("gtol", call.f[0])
-    if call.q[_I_NORM] != 0:
-        o.solve.option("norm", call.f[1])
-    o.solve.option("c1", call.f[3])
-    o.solve.option("c2", call.f[4])
+    o.solve.option("gtol", call.f[unsafe_offset=0])
+    if call.q[unsafe_offset=_I_NORM] != 0:
+        o.solve.option("norm", call.f[unsafe_offset=1])
+    o.solve.option("c1", call.f[unsafe_offset=3])
+    o.solve.option("c2", call.f[unsafe_offset=4])
     o.limit(call, _I_MAXITER, "maxiter")
     o.run(call, MIN_CG)
     o.answer("x", "xopt")
@@ -178,11 +178,11 @@ def fmin_cg_run(call: SearchCall) raises:
 def fmin_ncg_run(call: SearchCall) raises:
     """Floats 0 avextol, 1 epsilon, 3 c1, 4 c2; int 88 epsilon given."""
     var o = _Older(call)
-    o.solve.option("xtol", call.f[0])
-    if call.q[_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient
-        o.solve.option("eps", call.f[1])
-    o.solve.option("c1", call.f[3])
-    o.solve.option("c2", call.f[4])
+    o.solve.option("xtol", call.f[unsafe_offset=0])
+    if call.q[unsafe_offset=_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient
+        o.solve.option("eps", call.f[unsafe_offset=1])
+    o.solve.option("c1", call.f[unsafe_offset=3])
+    o.solve.option("c2", call.f[unsafe_offset=4])
     o.limit(call, _I_MAXITER, "maxiter")
     o.run(call, MIN_NEWTON_CG)
     o.answer("x", "xopt")
@@ -199,12 +199,12 @@ def fmin_l_bfgs_b_run(call: SearchCall) raises:
     var o = _Older(call)
     if call.given(1):
         o.solve.array(4, call, 1)
-    if not (call.f[0] >= 0.0) or not (call.f[1] >= 0.0):
+    if not (call.f[unsafe_offset=0] >= 0.0) or not (call.f[unsafe_offset=1] >= 0.0):
         raise call.refuse("factr and pgtol must be nonnegative")
-    o.solve.option("maxcor", Float64(call.q[_I_M]))
-    o.solve.option("maxls", Float64(call.q[_I_MAXLS]))
-    o.solve.option("ftol", call.f[0] * 2.220446049250313e-16)
-    o.solve.option("gtol", call.f[1])
+    o.solve.option("maxcor", Float64(call.q[unsafe_offset=_I_M]))
+    o.solve.option("maxls", Float64(call.q[unsafe_offset=_I_MAXLS]))
+    o.solve.option("ftol", call.f[unsafe_offset=0] * 2.220446049250313e-16)
+    o.solve.option("gtol", call.f[unsafe_offset=1])
     o.limit(call, _I_MAXITER, "maxiter")
     o.limit(call, _I_MAXFUN, "maxfun")
     o.run(call, MIN_LBFGS)
@@ -225,15 +225,15 @@ def fmin_tnc_run(call: SearchCall) raises:
     if call.given(1):
         o.solve.array(4, call, 1)
     if call.given(2):
-        o.solve.a[13] = call.a[2]
+        o.solve.a[13] = call.a[unsafe_offset=2]
         o.solve.q[75] = f5_count(call.shape(2))
     if call.given(3):
-        o.solve.a[14] = call.a[3]
+        o.solve.a[14] = call.a[unsafe_offset=3]
         o.solve.q[76] = f5_count(call.shape(3))
     var keys: List[String] = ["eta", "stepmx", "accuracy", "minfev", "ftol", "xtol", "gtol", "rescale"]
     for k in range(len(keys)):  # small-loop(the method's settings)
-        o.solve.option(keys[k], call.f[k])
-    o.solve.option("maxCGit", Float64(call.q[_I_M]))
+        o.solve.option(keys[k], call.f[unsafe_offset=k])
+    o.solve.option("maxCGit", Float64(call.q[unsafe_offset=_I_M]))
     o.limit(call, _I_MAXFUN, "maxfun")
     o.run(call, MIN_TNC)
     o.answer("x", "x")
@@ -245,15 +245,15 @@ def fmin_tnc_run(call: SearchCall) raises:
 def fmin_cobyla_run(call: SearchCall) raises:
     """scipy/optimize/_cobyla_py.py `fmin_cobyla` (lane w787): int 74 cons, whose every value must be at least 0, 85
     maxfun; floats rhobeg, rhoend, catol; consargs (fn_shared.mojo A_RULE_ARGS). It answers x alone."""
-    if call.q[S_FUN3] == 0:
+    if call.q[unsafe_offset=S_FUN3] == 0:
         raise Error("TypeError: " + call.where + ": no constraint: give cons, a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program whose every value must be at least 0")
     var o = _Older(call)
-    o.solve.q[78] = call.q[S_FUN3]  # minimize's ineq_constraint
+    o.solve.q[78] = call.q[unsafe_offset=S_FUN3]  # minimize's ineq_constraint
     o.solve.rule_args(call)
-    o.solve.option("rhobeg", call.f[0])
-    o.solve.option("tol", call.f[1])
-    o.solve.option("catol", call.f[2])
+    o.solve.option("rhobeg", call.f[unsafe_offset=0])
+    o.solve.option("tol", call.f[unsafe_offset=1])
+    o.solve.option("catol", call.f[unsafe_offset=2])
     o.limit(call, _I_MAXFUN, "maxiter")
     o.run(call, MIN_COBYLA)
     o.answer("x", "x")
@@ -262,16 +262,16 @@ def fmin_cobyla_run(call: SearchCall) raises:
 
 def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
     """Array 1 bounds; ints 73 f_eqcons, 74 f_ieqcons, 84 iter; float 0 acc."""
-    if call.q[_I_MAXITER] < 0 or call.q[_I_MAXITER] > SEARCH_MOST:
-        raise call.refuse("iter must be in [0, 16777216], got " + String(call.q[_I_MAXITER]))
-    if not (call.f[0] >= 0.0):
-        raise call.refuse("acc must be nonnegative, got " + String(call.f[0]))
-    if call.q[S_FUN2] == 0 and call.q[S_FUN3] == 0:
+    if call.q[unsafe_offset=_I_MAXITER] < 0 or call.q[unsafe_offset=_I_MAXITER] > SEARCH_MOST:
+        raise call.refuse("iter must be in [0, 16777216], got " + String(call.q[unsafe_offset=_I_MAXITER]))
+    if not (call.f[unsafe_offset=0] >= 0.0):
+        raise call.refuse("acc must be nonnegative, got " + String(call.f[unsafe_offset=0]))
+    if call.q[unsafe_offset=S_FUN2] == 0 and call.q[unsafe_offset=S_FUN3] == 0:
         var o = _Older(call)
         if call.given(1):
             o.solve.array(4, call, 1)
-        o.solve.option("maxiter", Float64(call.q[_I_MAXITER]))
-        o.solve.option("ftol", call.f[0])
+        o.solve.option("maxiter", Float64(call.q[unsafe_offset=_I_MAXITER]))
+        o.solve.option("ftol", call.f[unsafe_offset=0])
         o.run(call, MIN_SLSQP)
         o.answer("x", "out")
         o.answer("fun", "fx")
@@ -287,14 +287,14 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("x0 is one start, (n,), with constraint programs")
     var plan = call.objective(S_FUN, "func", n)
     var p = RuledProblem(n)
-    p.maxiter = call.q[_I_MAXITER]
-    p.acc = call.f[0]
+    p.maxiter = call.q[unsafe_offset=_I_MAXITER]
+    p.acc = call.f[unsafe_offset=0]
     var eq = List[Float32]()
     var iq = List[Float32]()
-    if call.q[S_FUN2] != 0:
+    if call.q[unsafe_offset=S_FUN2] != 0:
         eq = call.program(S_FUN2, "f_eqcons")
         call.variables(eq, "f_eqcons", n)
-    if call.q[S_FUN3] != 0:
+    if call.q[unsafe_offset=S_FUN3] != 0:
         iq = call.program(S_FUN3, "f_ieqcons")
         call.variables(iq, "f_ieqcons", n)
     if call.given(1):
@@ -303,7 +303,7 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
     # lane w922: a start on the device is read there, and the answer's point stays there
     var there = call.lent(0)
     var start = List[Float32](length=n, fill=Float32(0)) if there else call.array(0)
-    var r = ruled_run[DEVICE](p, start, call.a[0] if there else 0, 1, plan, eq, iq)
+    var r = ruled_run[DEVICE](p, start, call.a[unsafe_offset=0] if there else 0, 1, plan, eq, iq)
     var kept = RowAnswers(there)
     if there:
         kept.hold(r)
@@ -313,7 +313,7 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
         kept.row(fields, "out", 0, n, rules_row(n), 1, List[Int](length=1, fill=n))
     else:
         fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
-    if call.q[S_FULL] != 0:
+    if call.q[unsafe_offset=S_FULL] != 0:
         var texts = List[String]()
         texts.append(opt_min_message(s.code(0), False, True))
         fields.append(opt_put_one("fx", s.fun(0)))
@@ -344,7 +344,7 @@ def _scalar_mint(call: SearchCall, mut solve: InnerCall, names: List[String], re
     """The older function's fields; where the solve ran is minimize_scalar's own notice (`solve.done` takes it)."""
     var fields = List[ResultArray]()
     for k in range(len(names)):  # small-loop(the older function's answers)
-        if k == 0 or call.q[S_FULL] != 0:
+        if k == 0 or call.q[unsafe_offset=S_FULL] != 0:
             fields.append(solve.field(names[k], renamed[k]))
     var notes = SearchNotes()
     solve.done(notes)
@@ -356,11 +356,11 @@ def fminbound_run[DEVICE: Bool](call: SearchCall) raises:
     """Floats 0 x1, 1 x2, 2 xtol; int 85 maxfun."""
     call.needs("func")
     var solve = InnerCall()
-    var ends: List[Float32] = [Float32(call.f[0]), Float32(call.f[1])]
+    var ends: List[Float32] = [Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1])]
     solve.lend(1, ends, List[Int](length=1, fill=2))
-    solve.option("xatol", call.f[2])
-    solve.option("maxiter", Float64(call.q[_I_MAXFUN]))
-    solve.minimize_scalar(call, call.q[S_FUN], _BOUNDED)
+    solve.option("xatol", call.f[unsafe_offset=2])
+    solve.option("maxiter", Float64(call.q[unsafe_offset=_I_MAXFUN]))
+    solve.minimize_scalar(call, call.q[unsafe_offset=S_FUN], _BOUNDED)
     _ = len(ends)
     var names: List[String] = ["x", "fun", "status", "nfev"]
     var renamed: List[String] = ["xopt", "fval", "ierr", "numfunc"]
@@ -373,9 +373,9 @@ def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
     var solve = InnerCall()
     if call.given(0):
         solve.array(0, call, 0)
-    solve.option("xtol", call.f[0])
-    solve.option("maxiter", Float64(call.q[_I_MAXITER]))
-    solve.minimize_scalar(call, call.q[S_FUN], _GOLDEN if golden else _BRENT)
+    solve.option("xtol", call.f[unsafe_offset=0])
+    solve.option("maxiter", Float64(call.q[unsafe_offset=_I_MAXITER]))
+    solve.minimize_scalar(call, call.q[unsafe_offset=S_FUN], _GOLDEN if golden else _BRENT)
     if golden:
         var names: List[String] = ["x", "fun", "nfev"]
         var renamed: List[String] = ["xmin", "fval", "funcalls"]
@@ -389,17 +389,17 @@ def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
 def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     """Floats 0 xa, 1 xb, 2 grow_limit; int 84 maxiter. A host function on every column, as minimize_scalar is: each
     evaluation of one number chooses the next (`SearchNotes.scalar_on_host`)."""
-    var plan = _plan_of(call.q[S_FUN], "func", call.where, call.args())
-    if call.q[_I_MAXITER] < 0:
-        raise call.refuse("maxiter must be nonnegative, got " + String(call.q[_I_MAXITER]))
-    if not (call.f[2] > 0.0):
-        raise call.refuse("grow_limit must be positive, got " + String(call.f[2]))
+    var plan = _plan_of(call.q[unsafe_offset=S_FUN], "func", call.where, call.args())
+    if call.q[unsafe_offset=_I_MAXITER] < 0:
+        raise call.refuse("maxiter must be nonnegative, got " + String(call.q[unsafe_offset=_I_MAXITER]))
+    if not (call.f[unsafe_offset=2] > 0.0):
+        raise call.refuse("grow_limit must be positive, got " + String(call.f[unsafe_offset=2]))
     var slots = 2 * plan_slots(plan)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var r = List[Float32](length=SR_LEN, fill=Float32(0))
-    var fun = OptProgramFn(_words(plan), _words(scr), _words(scr) + slots)
-    var flag = opt_bracket(fun, Float32(call.f[0]), Float32(call.f[1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
-                           Float32(call.f[2]), call.q[_I_MAXITER])
+    var fun = OptProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
+    var flag = opt_bracket(fun, Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
+                           Float32(call.f[unsafe_offset=2]), call.q[unsafe_offset=_I_MAXITER])
     _ = len(plan)
     _ = len(scr)
     if flag == SF_BRACKET_LIMIT:
@@ -438,23 +438,23 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     if m < n:
         raise Error("TypeError: Improper input: func input vector length N=" + String(n) + " must not exceed func output "
                     + "vector length M=" + String(m))
-    if not (call.f[3] > 0.0):
-        raise call.refuse("factor must be positive, got " + String(call.f[3]))
-    var limit = call.q[_I_MAXFUN]
+    if not (call.f[unsafe_offset=3] > 0.0):
+        raise call.refuse("factor must be positive, got " + String(call.f[unsafe_offset=3]))
+    var limit = call.q[unsafe_offset=_I_MAXFUN]
     if limit < 0:
         raise call.refuse("maxfev must be nonnegative, got " + String(limit))
     if limit == 0:
         limit = 200 * (n + 1)
     var solve = InnerCall()
     solve.array(0, call, 0)
-    solve.f[LSQ_F_FACTOR] = call.f[3]
-    solve.least_squares_lm(call, call.q[S_FUN], leastsq_diag(call, n), call.f[0], call.f[1], call.f[2], limit)
+    solve.f[LSQ_F_FACTOR] = call.f[unsafe_offset=3]
+    solve.least_squares_lm(call, call.q[unsafe_offset=S_FUN], leastsq_diag(call, n), call.f[unsafe_offset=0], call.f[unsafe_offset=1], call.f[unsafe_offset=2], limit)
     var code = leastsq_code(solve.whole("status"))
-    var text = leastsq_message(code, call.f[1], call.f[0], call.f[2], limit)
+    var text = leastsq_message(code, call.f[unsafe_offset=1], call.f[unsafe_offset=0], call.f[unsafe_offset=2], limit)
     var notes = SearchNotes()
     var fields = List[ResultArray]()
     fields.append(solve.field("x", "x"))
-    if call.q[S_FULL] != 0:
+    if call.q[unsafe_offset=S_FULL] != 0:
         # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
         var rows = solve.numbers("jac", m * n)
         var R = lsq_rows_factor(rows, m, n)

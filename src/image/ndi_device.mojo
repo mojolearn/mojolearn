@@ -41,14 +41,14 @@ def ndi_line_kernel[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, siz
                                span: Int32, fmode: Int32, cval: Float32, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_line_point[KIND](src, w, Int(size), Int(lead), Int(stride), Int(span), Int(fmode), cval, t)
+        dst[unsafe_offset=t] = ndi_line_point[KIND](src, w, Int(size), Int(lead), Int(stride), Int(span), Int(fmode), cval, t)
 
 
 def ndi_window_kernel[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank: Int32, m: Int32,
                                  fmode: Int32, cval: Float32, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_window_point[KIND](src, g, v, Int(rank), Int(m), Int(fmode), cval, t)
+        dst[unsafe_offset=t] = ndi_window_point[KIND](src, g, v, Int(rank), Int(m), Int(fmode), cval, t)
 
 
 def ndi_rank_kernel[KIND: Int, E: DType, K: DType](src: MutPointer[Scalar[E], MutAnyOrigin],
@@ -56,26 +56,26 @@ def ndi_rank_kernel[KIND: Int, E: DType, K: DType](src: MutPointer[Scalar[E], Mu
                                                    m: Int32, pick: Int32, fmode: Int32, cval: Scalar[E], n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_rank_point[KIND, E, K](src, g, Int(rank), Int(m), Int(pick), Int(fmode), cval, t)
+        dst[unsafe_offset=t] = ndi_rank_point[KIND, E, K](src, g, Int(rank), Int(m), Int(pick), Int(fmode), cval, t)
 
 
 def ndi_blend_kernel[KIND: Int](a: ImgF32Ptr, b: ImgF32Ptr, n: Int32):
     var t = _gid()
     if t < Int(n):
-        a[t] = ndi_blend_point[KIND](a[t], b[t])
+        a[unsafe_offset=t] = ndi_blend_point[KIND](a[unsafe_offset=t], b[unsafe_offset=t])
 
 
 def _line[KIND: Int](ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, cval: Float32,
                      n: Int) raises:
     ctx.enqueue_function[ndi_line_kernel[KIND]](
-        src, dst, w + p.values, Int32(p.size), Int32(p.lead), Int32(p.stride), Int32(p.span), Int32(p.fmode), cval,
+        src, dst, w.unsafe_offset(p.values), Int32(p.size), Int32(p.lead), Int32(p.stride), Int32(p.span), Int32(p.fmode), cval,
         Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)
 
 
 def _window[KIND: Int](ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr,
                        rank: Int, cval: Float32, n: Int) raises:
     ctx.enqueue_function[ndi_window_kernel[KIND]](
-        src, dst, g + p.words, v + p.values, Int32(rank), Int32(p.size), Int32(p.fmode), cval, Int32(n),
+        src, dst, g.unsafe_offset(p.words), v.unsafe_offset(p.values), Int32(rank), Int32(p.size), Int32(p.fmode), cval, Int32(n),
         grid_dim=_grid(n), block_dim=IMG_TPB)
 
 
@@ -85,11 +85,11 @@ def _ranked[E: DType, K: DType](ctx: DeviceContext, p: NdiPass, src: MutPointer[
     """A window pass of a rank, queued."""
     if p.kind == NDI_WINDOW_RANK_FEW:
         ctx.enqueue_function[ndi_rank_kernel[NDI_WINDOW_RANK_FEW, E, K]](
-            src, dst, g + p.words, Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
+            src, dst, g.unsafe_offset(p.words), Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
             grid_dim=_grid(n), block_dim=IMG_TPB)
     else:
         ctx.enqueue_function[ndi_rank_kernel[NDI_WINDOW_RANK_MANY, E, K]](
-            src, dst, g + p.words, Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
+            src, dst, g.unsafe_offset(p.words), Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
             grid_dim=_grid(n), block_dim=IMG_TPB)
 
 

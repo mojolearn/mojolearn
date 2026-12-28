@@ -39,27 +39,27 @@ struct InnerCall(Movable):
 
     def array(mut self, slot: Int, call: SearchCall, source: Int):
         """The caller's array `source` as this request's array `slot`."""
-        self.a[slot] = call.a[source]
-        self.q[slot] = call.q[source]
+        self.a[slot] = call.a[unsafe_offset=source]
+        self.q[slot] = call.q[unsafe_offset=source]
         if slot == 0:  # x0, the one array an older name marks "device_read" (lane w922): its dtype word goes with it
-            self.q[I_DTYPE] = call.q[S_DTYPE + source]
+            self.q[I_DTYPE] = call.q[unsafe_offset=S_DTYPE + source]
         for k in range(8):  # small-loop(the extents of one array)
-            self.q[8 + 8 * slot + k] = call.q[8 + 8 * source + k]
+            self.q[8 + 8 * slot + k] = call.q[unsafe_offset=8 + 8 * source + k]
 
     def args(mut self, call: SearchCall):
         """The caller's args as this request's (fn_shared.mojo `opt_args`)."""
-        self.a[A_ARGS] = call.a[A_ARGS]
-        self.f[F_ARGS] = call.f[F_ARGS]
+        self.a[A_ARGS] = call.a[unsafe_offset=A_ARGS]
+        self.f[F_ARGS] = call.f[unsafe_offset=F_ARGS]
         for k in range(9):  # small-loop(the rank and the extents)
-            self.q[I_ARGS + k] = call.q[S_ARGS + k]
+            self.q[I_ARGS + k] = call.q[unsafe_offset=S_ARGS + k]
 
     def rule_args(mut self, call: SearchCall):
         """The caller's consargs as minimize's constraint program's args; None: args (scipy's fmin_cobyla)."""
-        var own = call.a[A_RULE_ARGS] != 0 or call.q[I_RULE_ARGS] != 0  # (an empty tuple has a rank: no args)
-        self.a[A_RULE_ARGS] = call.a[A_RULE_ARGS if own else A_ARGS]
-        self.f[F_RULE_ARGS] = call.f[F_RULE_ARGS if own else F_ARGS]
+        var own = call.a[unsafe_offset=A_RULE_ARGS] != 0 or call.q[unsafe_offset=I_RULE_ARGS] != 0  # (an empty tuple has a rank: no args)
+        self.a[A_RULE_ARGS] = call.a[unsafe_offset=A_RULE_ARGS if own else A_ARGS]
+        self.f[F_RULE_ARGS] = call.f[unsafe_offset=F_RULE_ARGS if own else F_ARGS]
         for k in range(9):  # small-loop(the rank and the extents)
-            self.q[I_RULE_ARGS + k] = call.q[(I_RULE_ARGS if own else S_ARGS) + k]
+            self.q[I_RULE_ARGS + k] = call.q[unsafe_offset=(I_RULE_ARGS if own else S_ARGS) + k]
 
     def lend(mut self, slot: Int, words: List[Float32], shape: List[Int]):
         """A list of the caller's as array `slot`; the caller names it again after the run."""
@@ -92,7 +92,7 @@ struct InnerCall(Movable):
 
     def minimize(mut self, call: SearchCall, fun: Int, method: Int) raises:
         """minimize(UserObjective, x0 = array 0, method); the bounds are array 4, (n, 2)."""
-        self.a[S_TABLE] = call.a[S_TABLE]
+        self.a[S_TABLE] = call.a[unsafe_offset=S_TABLE]
         self.args(call)
         self.f[14] = 1.0  # an inner request (optimize_fn_entry.mojo _F_INNER)
         self.q[72] = fun
@@ -155,13 +155,13 @@ struct InnerCall(Movable):
         ref f = result[].arrays[result_field(result, name)]
         if f.dtype == MEMBER_U8:
             return Int(f.data[0])
-        return Int(_I32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[0])
+        return Int(_I32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[unsafe_offset=0])
 
     def number(self, name: String, k: Int = 0) raises -> Float32:
         """Word k of a float32 field of the answer."""
         var result = result_at(self.handle)
         ref f = result[].arrays[result_field(result, name)]
-        return _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[k]
+        return _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[unsafe_offset=k]
 
     def numbers(self, name: String, count: Int) raises -> List[Float32]:
         var result = result_at(self.handle)

@@ -116,12 +116,12 @@ def cox_resid_device(r: CoxResidRequest) raises:
     var sw = fp(r.std)
     var beta = List[Float64](length=max(p, 1), fill=0.0)
     for j in range(p):  # small-loop(p: the standardized coefficients)
-        beta[j] = mul(pw[j], sw[j])
+        beta[j] = mul(pw[unsafe_offset=j], sw[unsafe_offset=j])
     var full = surv_new_w(ctx, n * cols)
     ctx.enqueue_memset(full, UInt64(0))
     var lord = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
     _dev_lifelines_order(ctx, steps, sorter, lord)
-    var lp = lord.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+    var lp = lord.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
     var picked = ctx.enqueue_create_buffer[DType.int32](n + 1)
     var pdummy = ctx.enqueue_create_buffer[DType.int32](1)
     var has_pick = False
@@ -256,7 +256,7 @@ def cox_resid_device(r: CoxResidRequest) raises:
         )
     surv_down_w(ctx, dst, rows * cols, r.out)
     surv_down_w(ctx, idx, rows, r.out_index)
-    fp(r.out_rows)[0] = Float64(rows)
+    fp(r.out_rows)[unsafe_offset=0] = Float64(rows)
     ctx.synchronize()
     _ = len(beta)
     _ = dst^

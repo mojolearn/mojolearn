@@ -118,7 +118,7 @@ def _kde_row_rules_kernel(
     for f in range(n_cols):  # small-loop(one row's words)
         var v = x.unsafe_load(base + f)
         if isnan(v) or isinf(v) or (bound > Float32(0.0) and abs(v) >= bound):
-            _ = Atomic.min(hit + 1, Int32(base + f))
+            _ = Atomic.min(hit.unsafe_offset(1), Int32(base + f))
             return
 
 
@@ -700,7 +700,7 @@ def kde_score_samples_resident_device(
             var h_status = entry.ctx.enqueue_create_host_buffer[DType.int32](1)
             entry.ctx.enqueue_copy(dst_ptr=h_status.unsafe_ptr(), src_buf=d_status)
             entry.ctx.synchronize()
-            var word = h_status.unsafe_ptr()[0]
+            var word = h_status.unsafe_ptr()[unsafe_offset=0]
             _ = h_status^
             _ = d_status^
             MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr).unsafe_store(0, word)

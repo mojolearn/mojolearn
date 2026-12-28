@@ -44,7 +44,7 @@ def xd_mani_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -> 
         var e = 0.0
         var st = lle_iterate_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), xd_f32(a[4]),
                                            xd_f32(a[5]), xd_f32(a[6]), xd_f32(a[7]), args, e)
-        xd_f64_out(a[8])[0] = e
+        xd_f64_out(a[8])[unsafe_offset=0] = e
         return st
     if op == XD_MDS_FIT:
         var n = xd_dim(p[0])
@@ -54,7 +54,7 @@ def xd_mani_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -> 
         var args = xd_mds_args(p, floats, a[4])
         var st = 0.0
         var it = mds_fit_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), n, nc, ns, args, st)
-        xd_f64_out(a[3])[0] = st
+        xd_f64_out(a[3])[unsafe_offset=0] = st
         return it
     if op == XD_LANCZOS:
         # lanczos_py: the words unchecked, as the door read them

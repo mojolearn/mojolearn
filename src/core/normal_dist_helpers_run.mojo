@@ -73,8 +73,8 @@ def truncnorm_draws(mus_addr: Int, sig_addr: Int, n: Int, lo: Float64, hi: Float
     var neg_inf = bitcast[DType.float64](UInt64(0xFFF0000000000000))
     var pos_inf = bitcast[DType.float64](UInt64(0x7FF0000000000000))
     for i in range(n):  # small-loop(n: missing entries of one feature): the user-estimator route's per-entry draw (CPU-only input step)
-        var mu = mp[i]
-        var sigma = sp[i]
+        var mu = mp[unsafe_offset=i]
+        var sigma = sp[unsafe_offset=i]
         var v: Float64
         if mu < lo:
             v = lo
@@ -94,5 +94,5 @@ def truncnorm_draws(mus_addr: Int, sig_addr: Int, n: Int, lo: Float64, hi: Float
                 v = hi
             else:
                 v = _pmin(_pmax(mu + _m(sigma, normal_inv_cdf64(pu)), lo), hi)
-        op[i] = v
+        op[unsafe_offset=i] = v
     return s

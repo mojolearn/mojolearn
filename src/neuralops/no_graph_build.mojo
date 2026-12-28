@@ -36,38 +36,38 @@ comptime G_LOOPS_REMAINING = 1
 def g_prep_point(k: Int, ei: GIPtr, edges: GIPtr, drop: GIPtr, e_in: Int, cap: Int, loops: Int):
     """Slot k of the edge list (module docstring)."""
     if k < e_in:
-        var s = ei[k]
-        var d = ei[e_in + k]
-        edges[k] = s
-        edges[cap + k] = d
-        drop[k] = Int32(1) if (loops != G_LOOPS_KEEP and s == d) else Int32(0)
+        var s = ei[unsafe_offset=k]
+        var d = ei[unsafe_offset=e_in + k]
+        edges[unsafe_offset=k] = s
+        edges[unsafe_offset=cap + k] = d
+        drop[unsafe_offset=k] = Int32(1) if (loops != G_LOOPS_KEEP and s == d) else Int32(0)
     else:
         var i = Int32(k - e_in)
-        edges[k] = i
-        edges[cap + k] = i
-        drop[k] = Int32(0)
+        edges[unsafe_offset=k] = i
+        edges[unsafe_offset=cap + k] = i
+        drop[unsafe_offset=k] = Int32(0)
 
 
 @always_inline
 def g_perm_init_point(t: Int, perm: GIPtr, cap: Int):
-    perm[t] = Int32(t) if t < cap else Int32(-1)
+    perm[unsafe_offset=t] = Int32(t) if t < cap else Int32(-1)
 
 
 @always_inline
 def g_row(e: Int, edges: GIPtr, drop: GIPtr, cap: Int, view: Int, n: Int) -> Int:
     """The sort row of edge e in `view` (a dropped loop: n + its node)."""
-    if drop[e] != 0:
-        return n + Int(edges[e])
+    if drop[unsafe_offset=e] != 0:
+        return n + Int(edges[unsafe_offset=e])
     if view == G_VIEW_TARGET:
-        return Int(edges[cap + e])
-    return Int(edges[e])
+        return Int(edges[unsafe_offset=cap + e])
+    return Int(edges[unsafe_offset=e])
 
 
 @always_inline
 def g_col(e: Int, edges: GIPtr, cap: Int, view: Int) -> Int:
     if view == G_VIEW_TARGET:
-        return Int(edges[e])
-    return Int(edges[cap + e])
+        return Int(edges[unsafe_offset=e])
+    return Int(edges[unsafe_offset=cap + e])
 
 
 @always_inline
@@ -95,8 +95,8 @@ def g_bitonic_point(i: Int, perm: GIPtr, edges: GIPtr, drop: GIPtr, j: Int, k: I
     var l = i ^ j
     if l <= i:
         return
-    var a = Int(perm[i])
-    var b = Int(perm[l])
+    var a = Int(perm[unsafe_offset=i])
+    var b = Int(perm[unsafe_offset=l])
     var ascending = (i & k) == 0
     var swap: Bool
     if ascending:
@@ -104,8 +104,8 @@ def g_bitonic_point(i: Int, perm: GIPtr, edges: GIPtr, drop: GIPtr, j: Int, k: I
     else:
         swap = g_less(a, b, edges, drop, cap, view, n)
     if swap:
-        perm[i] = Int32(b)
-        perm[l] = Int32(a)
+        perm[unsafe_offset=i] = Int32(b)
+        perm[unsafe_offset=l] = Int32(a)
 
 
 @always_inline
@@ -115,7 +115,7 @@ def g_lower_row(r: Int, perm: GIPtr, edges: GIPtr, drop: GIPtr, cap: Int, view: 
     var hi = cap
     while lo < hi:  # the binary search's halvings
         var mid = (lo + hi) // 2
-        if g_row(Int(perm[mid]), edges, drop, cap, view, n) < r:
+        if g_row(Int(perm[unsafe_offset=mid]), edges, drop, cap, view, n) < r:
             lo = mid + 1
         else:
             hi = mid
@@ -124,14 +124,14 @@ def g_lower_row(r: Int, perm: GIPtr, edges: GIPtr, drop: GIPtr, cap: Int, view: 
 
 @always_inline
 def g_rowptr_point(r: Int, csr: GIPtr, perm: GIPtr, edges: GIPtr, drop: GIPtr, cap: Int, view: Int, n: Int):
-    csr[r] = Int32(g_lower_row(r, perm, edges, drop, cap, view, n))
+    csr[unsafe_offset=r] = Int32(g_lower_row(r, perm, edges, drop, cap, view, n))
 
 
 @always_inline
 def g_fill_point(t: Int, csr: GIPtr, perm: GIPtr, edges: GIPtr, cap: Int, view: Int, n: Int):
-    var e = Int(perm[t])
-    csr[n + 1 + t] = Int32(g_col(e, edges, cap, view))
-    csr[n + 1 + cap + t] = Int32(e)
+    var e = Int(perm[unsafe_offset=t])
+    csr[unsafe_offset=n + 1 + t] = Int32(g_col(e, edges, cap, view))
+    csr[unsafe_offset=n + 1 + cap + t] = Int32(e)
 
 
 @always_inline
@@ -141,17 +141,17 @@ def g_weight_point(k: Int, w_in: GFPtr2, w: GFPtr2, perm_t: GIPtr, edges: GIPtr,
     add_remaining_self_loops with weights, the weight of the node's dropped loop of the LARGEST edge id (the last
     in edge order, PyG's rule): the last sorted position of row n + node in the target view."""
     if k < e_in:
-        w[k] = w_in[k] if has_weights != 0 else Float32(1)
+        w[unsafe_offset=k] = w_in[unsafe_offset=k] if has_weights != 0 else Float32(1)
         return
     var node = k - e_in
     var v = fill
     if loops == G_LOOPS_REMAINING and has_weights != 0:
         var last = g_lower_row(n + node + 1, perm_t, edges, drop, cap, G_VIEW_TARGET, n) - 1
         if last >= 0:
-            var e = Int(perm_t[last])
+            var e = Int(perm_t[unsafe_offset=last])
             if e >= 0 and g_row(e, edges, drop, cap, G_VIEW_TARGET, n) == n + node:
-                v = w_in[e]
-    w[k] = v
+                v = w_in[unsafe_offset=e]
+    w[unsafe_offset=k] = v
 
 
 # ---------------------------------------------------------------- the molecules (chem's graph record)
@@ -162,22 +162,22 @@ def m_edges_point(k: Int, begin: GIPtr, end_atoms: GIPtr, ei: GIPtr, bonds: Int)
     """The network's directed edge list as int32 rows [src (2B) | dst (2B)]: bond k forward (begin -> end) at slot
     k, backward at slot B + k."""
     if k < bonds:
-        ei[k] = begin[k]
-        ei[2 * bonds + k] = end_atoms[k]
+        ei[unsafe_offset=k] = begin[unsafe_offset=k]
+        ei[unsafe_offset=2 * bonds + k] = end_atoms[unsafe_offset=k]
     else:
-        ei[k] = end_atoms[k - bonds]
-        ei[2 * bonds + k] = begin[k - bonds]
+        ei[unsafe_offset=k] = end_atoms[unsafe_offset=k - bonds]
+        ei[unsafe_offset=2 * bonds + k] = begin[unsafe_offset=k - bonds]
 
 
 @always_inline
 def m_molcsr_point(t: Int, atom_ptr: GIPtr, csr: GIPtr, molecules: Int, atoms: Int):
     """The molecule view [atom_ptr (M + 1) | atom ids (A) | atom ids (A)]."""
     if t <= molecules:
-        csr[t] = atom_ptr[t]
+        csr[unsafe_offset=t] = atom_ptr[unsafe_offset=t]
     elif t < molecules + 1 + atoms:
-        csr[t] = Int32(t - molecules - 1)
+        csr[unsafe_offset=t] = Int32(t - molecules - 1)
     else:
-        csr[t] = Int32(t - molecules - 1 - atoms)
+        csr[unsafe_offset=t] = Int32(t - molecules - 1 - atoms)
 
 
 @always_inline
@@ -187,8 +187,8 @@ def m_molof_point(a: Int, atom_ptr: GIPtr, mol_of: GIPtr, molecules: Int):
     var hi = molecules + 1
     while lo < hi:  # the binary search's halvings: the first m with atom_ptr[m] > a
         var mid = (lo + hi) // 2
-        if Int(atom_ptr[mid]) <= a:
+        if Int(atom_ptr[unsafe_offset=mid]) <= a:
             lo = mid + 1
         else:
             hi = mid
-    mol_of[a] = Int32(lo - 1)
+    mol_of[unsafe_offset=a] = Int32(lo - 1)

@@ -80,11 +80,11 @@ comptime _STORE_NAME = (
 comptime _STORE = SharedSlot[_HostResidentStore, _STORE_NAME]
 
 
-def _store() raises -> UnsafePointer[_HostResidentStore, MutAnyOrigin]:
+def _store() raises -> Pointer[_HostResidentStore, MutAnyOrigin]:
     return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(store: UnsafePointer[_HostResidentStore, MutAnyOrigin]):
+def _lock(store: Pointer[_HostResidentStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the store's lock word (held for one lookup or eviction)
         var expected = Int64(0)
@@ -95,12 +95,12 @@ def _lock(store: UnsafePointer[_HostResidentStore, MutAnyOrigin]):
             return
 
 
-def _unlock(store: UnsafePointer[_HostResidentStore, MutAnyOrigin]):
+def _unlock(store: Pointer[_HostResidentStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _free_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], i: Int):
+def _free_locked(store: Pointer[_HostResidentStore, MutAnyOrigin], i: Int):
     """Free slot i (unpinned: the caller checked). Non-raising."""
     store[].bytes -= store[].counts[i] * 4
     _ = store[].owners.pop(i)
@@ -111,7 +111,7 @@ def _free_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], i: Int)
     _ = store[].blocks.pop(i)
 
 
-def _drop_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], owner: Int):
+def _drop_locked(store: Pointer[_HostResidentStore, MutAnyOrigin], owner: Int):
     var key = owner + SEQ_RESIDENT_HALF_KEY
     for i in range(len(store[].owners)):  # driver-loop: over kept host blocks (at most _SLOTS), owner lookup
         if store[].owners[i] == key:
@@ -122,7 +122,7 @@ def _drop_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], owner: 
             return
 
 
-def _drain_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin]):
+def _drain_locked(store: Pointer[_HostResidentStore, MutAnyOrigin]):
     """Free the blocks of every model released since the last pull (every unpinned block when the ring overflowed
     since then). Non-raising."""
     var released = List[Int]()
@@ -145,7 +145,7 @@ def _drain_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin]):
         _drop_locked(store, released[j])
 
 
-def _find_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], key: Int, token: Int, n: Int) -> Int:
+def _find_locked(store: Pointer[_HostResidentStore, MutAnyOrigin], key: Int, token: Int, n: Int) -> Int:
     """The kept block's address (PINNED) when the key holds (`token`, `n`); 0 when none (a stale unpinned block of
     the key is freed); -1 when the key's stale block is pinned by another thread's predict. The caller holds the
     lock and has advanced the tick. Non-raising."""
@@ -162,7 +162,7 @@ def _find_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], key: In
     return 0
 
 
-def _room_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], n: Int) -> Bool:
+def _room_locked(store: Pointer[_HostResidentStore, MutAnyOrigin], n: Int) -> Bool:
     """Free least recently used unpinned blocks until `n` floats fit the caps; False when every block left is
     pinned. Non-raising."""
     while len(store[].owners) > 0 and (len(store[].owners) >= _SLOTS or store[].bytes + n * 4 > _KEEP_BYTES):
@@ -203,7 +203,7 @@ def _adopt(key: Int, token: Int, n: Int, var block: List[Float32]) raises -> Int
     return found if found > 0 else 0
 
 
-def _append_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], key: Int, token: Int, n: Int,
+def _append_locked(store: Pointer[_HostResidentStore, MutAnyOrigin], key: Int, token: Int, n: Int,
                    var block: List[Float32]) -> Int:
     """Keep `block` as the key's slot, PINNED; its address. The caller holds the lock and made room. Non-raising
     (the body of sequence/perf3_seq_resident.mojo _append_locked, for a host block)."""
@@ -216,7 +216,7 @@ def _append_locked(store: UnsafePointer[_HostResidentStore, MutAnyOrigin], key: 
     store[].bytes += n * 4
     # the move goes through an untracked pointer to the list, as the last use of the store (the store pointer
     # carries MutAnyOrigin, which may alias every local)
-    var blocks = UnsafePointer(to=store[].blocks).unsafe_origin_cast[MutUntrackedOrigin]()
+    var blocks = Pointer(to=store[].blocks).unsafe_origin_cast[MutUntrackedOrigin]()
     blocks[].append(block^)
     return address
 

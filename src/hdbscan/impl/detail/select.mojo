@@ -133,14 +133,14 @@ def eom_init_kernel(
     var q = _gid()
     if q >= Int(n):
         return
-    isc[q] = allow if q == 0 else Int32(1)
-    fr[q] = 0
+    isc[unsafe_offset=q] = allow if q == 0 else Int32(1)
+    fr[unsafe_offset=q] = 0
     if q == 0:
-        var k0 = Int(kids[0])
+        var k0 = Int(kids[unsafe_offset=0])
         if k0 >= 0:
-            csize[0] = csize[k0] + csize[Int(kids[1])]
+            csize[unsafe_offset=0] = csize[unsafe_offset=k0] + csize[unsafe_offset=Int(kids[unsafe_offset=1])]
         else:
-            csize[0] = 0
+            csize[unsafe_offset=0] = 0
 
 
 def eom_level_kernel(
@@ -158,23 +158,23 @@ def eom_level_kernel(
 ):
     """`:206-233` for every cluster of one level (DEVIATION 1605)."""
     var q = _gid()
-    if q >= Int(n) or q < Int(tree_top) or cdepth[q] != level:
+    if q >= Int(n) or q < Int(tree_top) or cdepth[unsafe_offset=q] != level:
         return
-    var node_stability = stab[q]
+    var node_stability = stab[unsafe_offset=q]
     var subtree = Float32(0.0)
-    var k0 = Int(kids[2 * q])
+    var k0 = Int(kids[unsafe_offset=2 * q])
     if k0 >= 0:
-        subtree = ftz(identical_mul_add(Float32(1.0), stab[k0], subtree))
-        var k1 = Int(kids[2 * q + 1])
-        subtree = ftz(identical_mul_add(Float32(1.0), stab[k1], subtree))
-    if subtree > node_stability or Int(csize[q]) > Int(max_cluster_size):
+        subtree = ftz(identical_mul_add(Float32(1.0), stab[unsafe_offset=k0], subtree))
+        var k1 = Int(kids[unsafe_offset=2 * q + 1])
+        subtree = ftz(identical_mul_add(Float32(1.0), stab[unsafe_offset=k1], subtree))
+    if subtree > node_stability or Int(csize[unsafe_offset=q]) > Int(max_cluster_size):
         # `:225-228` Deselect / merge cluster with children
         if no_update == 0:
-            stab[q] = subtree
-        isc[q] = 0
+            stab[unsafe_offset=q] = subtree
+        isc[unsafe_offset=q] = 0
     else:
         # `:231` Mark children to be deselected
-        fr[q] = 1
+        fr[unsafe_offset=q] = 1
 
 
 def negate_init_kernel(cpar: I32P, fr: I32P, pa: I32P, va: I32P, n: Int32):
@@ -182,17 +182,17 @@ def negate_init_kernel(cpar: I32P, fr: I32P, pa: I32P, va: I32P, n: Int32):
     var q = _gid()
     if q >= Int(n):
         return
-    var p = Int(cpar[q])
-    pa[q] = Int32(p)
-    va[q] = 0 if q == 0 else fr[p]
+    var p = Int(cpar[unsafe_offset=q])
+    pa[unsafe_offset=q] = Int32(p)
+    va[unsafe_offset=q] = 0 if q == 0 else fr[unsafe_offset=p]
 
 
 def negate_apply_kernel(va: I32P, isc: I32P, n: Int32):
     var q = _gid()
     if q >= Int(n):
         return
-    if va[q] != 0:
-        isc[q] = 0
+    if va[unsafe_offset=q] != 0:
+        isc[unsafe_offset=q] = 0
 
 
 def leaf_kernel(kids: I32P, isc: I32P, n: Int32):
@@ -201,7 +201,7 @@ def leaf_kernel(kids: I32P, isc: I32P, n: Int32):
     var q = _gid()
     if q >= Int(n):
         return
-    isc[q] = Int32(1) if (q > 0 and Int(kids[2 * q]) < 0) else Int32(0)
+    isc[unsafe_offset=q] = Int32(1) if (q > 0 and Int(kids[unsafe_offset=2 * q]) < 0) else Int32(0)
 
 
 def eps_init_kernel(
@@ -220,15 +220,15 @@ def eps_init_kernel(
     if q >= Int(n):
         return
     if q == 0:
-        eps[0] = 0.0
-        pa[0] = 0
-        pt[0] = 0
+        eps[unsafe_offset=0] = 0.0
+        pa[unsafe_offset=0] = 0
+        pt[unsafe_offset=0] = 0
         return
-    var e = identical_div(Float32(1.0), clam[q])
-    eps[q] = e
-    var p = cpar[q]
-    pa[q] = Int32(q) if not (e <= epsilon) else p
-    pt[q] = Int32(q) if Int(p) == 0 else p
+    var e = identical_div(Float32(1.0), clam[unsafe_offset=q])
+    eps[unsafe_offset=q] = e
+    var p = cpar[unsafe_offset=q]
+    pa[unsafe_offset=q] = Int32(q) if not (e <= epsilon) else p
+    pt[unsafe_offset=q] = Int32(q) if Int(p) == 0 else p
 
 
 def eps_apply_kernel(
@@ -248,16 +248,16 @@ def eps_apply_kernel(
     select where it stops (the root only under allow_single_cluster, else
     the root's child on the path), or go on the frontier."""
     var q = _gid()
-    if q >= Int(n) or q == 0 or sel[q] == 0:
+    if q >= Int(n) or q == 0 or sel[unsafe_offset=q] == 0:
         return
-    if eps[q] < epsilon:
-        var t = Int(ra[Int(cpar[q])])
+    if eps[unsafe_offset=q] < epsilon:
+        var t = Int(ra[unsafe_offset=Int(cpar[unsafe_offset=q])])
         if t == 0 and allow == 0:
-            t = Int(rt[q])
-        fr[t] = 1
-        isc[t] = 1
+            t = Int(rt[unsafe_offset=q])
+        fr[unsafe_offset=t] = 1
+        isc[unsafe_offset=t] = 1
     else:
-        fr[q] = 1
+        fr[unsafe_offset=q] = 1
 
 
 def flag_kernel(isc: I32P, flag: I32P, n: Int32):
@@ -265,7 +265,7 @@ def flag_kernel(isc: I32P, flag: I32P, n: Int32):
     var q = _gid()
     if q > Int(n):
         return
-    flag[q] = 0 if q == Int(n) else (Int32(1) if isc[q] != 0 else Int32(0))
+    flag[unsafe_offset=q] = 0 if q == Int(n) else (Int32(1) if isc[unsafe_offset=q] != 0 else Int32(0))
 
 
 def label_map_kernel(
@@ -275,12 +275,12 @@ def label_map_kernel(
     var q = _gid()
     if q >= Int(n):
         return
-    if isc[q] != 0:
-        var o = off[q]
-        label_map[q] = o
-        inverse[Int(o)] = Int32(q)
+    if isc[unsafe_offset=q] != 0:
+        var o = off[unsafe_offset=q]
+        label_map[unsafe_offset=q] = o
+        inverse[unsafe_offset=Int(o)] = Int32(q)
     else:
-        label_map[q] = -1
+        label_map[unsafe_offset=q] = -1
 
 
 def _negate(

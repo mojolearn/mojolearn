@@ -111,7 +111,7 @@ def _per_axis(address: Int, given: Bool, count: Int, number: Float64, rank: Int,
                         + String(rank) + " axes")
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(rank):  # small-loop(the field's axes)
-            var v = pde_finite(src[i], name, fname)
+            var v = pde_finite(src[unsafe_offset=i], name, fname)
             dst.append(pde_positive(v, name, fname) if positive else v)
         return dst^
     var v = pde_finite(number, name, fname)
@@ -134,7 +134,7 @@ def _run(a: F5IntPtr, r: PdeRequest) raises:
     """RUN on this column's table: operation PDE_OP_RUN_WORDS over the request words (the door's
     `x_pde_run_elsewhere` form, which every column's table serves)."""
     var words = r.words()
-    var table = f5_companion(a[_A_TABLE])
+    var table = f5_companion(a[unsafe_offset=_A_TABLE])
     _ = native_descriptor_call(table, PDE_OP_RUN_WORDS, [Int(words.unsafe_ptr())], [len(words)], List[Float64]())
     _ = len(words)
 
@@ -144,7 +144,7 @@ def _marks(q: F5IntPtr) -> Int:
     where one is: the answers then stay there."""
     var there = 0
     for k in range(3):  # small-loop(the request's three fields)
-        if on_device(q[_I_DTYPE + k]):
+        if on_device(q[unsafe_offset=_I_DTYPE + k]):
             there |= PDE_STAYS | (1 << k)
     return there
 
@@ -152,7 +152,7 @@ def _marks(q: F5IntPtr) -> Int:
 def _single(var r: PdeRequest, a: F5IntPtr, q: F5IntPtr, shape: List[Int], result: Int) raises:
     """One field in, one field out of the input's shape (the door's `r.in0` / `_output`), minted after the run."""
     var fields = List[ResultArray]()
-    r.in0 = a[0]
+    r.in0 = a[unsafe_offset=0]
     r.there = _marks(q)
     if r.there != 0:
         var answers = LentAnswers(True)
@@ -178,51 +178,51 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, _FD_MIN_POINTS, 3)
         var rank = len(shape)
-        var diffusivity = _nonnegative(f[_F_COEF], "diffusivity", fname)
-        var dt = _positive(f[_F_DT], "dt", fname)
-        var steps = pde_count(q[_I_STEPS], "steps", fname, 0)
-        var dx = _per_axis(a[_A_TUPLE_A], q[_I_TUPLE_A] != 0, q[_I_COUNT_A], f[_F_NUMBER_A], rank, "dx", fname,
+        var diffusivity = _nonnegative(f[unsafe_offset=_F_COEF], "diffusivity", fname)
+        var dt = _positive(f[unsafe_offset=_F_DT], "dt", fname)
+        var steps = pde_count(q[unsafe_offset=_I_STEPS], "steps", fname, 0)
+        var dx = _per_axis(a[unsafe_offset=_A_TUPLE_A], q[unsafe_offset=_I_TUPLE_A] != 0, q[unsafe_offset=_I_COUNT_A], f[unsafe_offset=_F_NUMBER_A], rank, "dx", fname,
                            True)
-        var bc = pde_bc_code(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), fname)
-        var g = pde_finite(f[_F_BC_VALUE], "bc_value", fname)
-        var scheme = pde_heat_scheme(f5_lent_text(a[_A_TEXT1], q[_I_TEXT1]), fname)
-        var iters = pde_count(q[_I_ITERS], "iterations", fname, 1)
+        var bc = pde_bc_code(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), fname)
+        var g = pde_finite(f[unsafe_offset=_F_BC_VALUE], "bc_value", fname)
+        var scheme = pde_heat_scheme(f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1]), fname)
+        var iters = pde_count(q[unsafe_offset=_I_ITERS], "iterations", fname, 1)
         _single(pde_heat_plan(shape, diffusivity, dt, steps, dx, bc, g, scheme, iters), a, q, shape, result)
     elif operation == PDE_OP_ADVECTION:
         var fname = String("advection")
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, _FD_MIN_POINTS, 3)
         var rank = len(shape)
-        var velocity = _per_axis(a[_A_TUPLE_A], q[_I_TUPLE_A] != 0, q[_I_COUNT_A], f[_F_NUMBER_A], rank,
+        var velocity = _per_axis(a[unsafe_offset=_A_TUPLE_A], q[unsafe_offset=_I_TUPLE_A] != 0, q[unsafe_offset=_I_COUNT_A], f[unsafe_offset=_F_NUMBER_A], rank,
                                  "velocity", fname, False)
-        var dt = _positive(f[_F_DT], "dt", fname)
-        var steps = pde_count(q[_I_STEPS], "steps", fname, 0)
-        var dx = _per_axis(a[_A_TUPLE_B], q[_I_TUPLE_B] != 0, q[_I_COUNT_B], f[_F_NUMBER_B], rank, "dx", fname,
+        var dt = _positive(f[unsafe_offset=_F_DT], "dt", fname)
+        var steps = pde_count(q[unsafe_offset=_I_STEPS], "steps", fname, 0)
+        var dx = _per_axis(a[unsafe_offset=_A_TUPLE_B], q[unsafe_offset=_I_TUPLE_B] != 0, q[unsafe_offset=_I_COUNT_B], f[unsafe_offset=_F_NUMBER_B], rank, "dx", fname,
                            True)
-        var bc = pde_bc_code(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), fname)
-        var g = pde_finite(f[_F_BC_VALUE], "bc_value", fname)
-        var scheme = pde_adv_scheme(f5_lent_text(a[_A_TEXT1], q[_I_TEXT1]), fname)
+        var bc = pde_bc_code(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), fname)
+        var g = pde_finite(f[unsafe_offset=_F_BC_VALUE], "bc_value", fname)
+        var scheme = pde_adv_scheme(f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1]), fname)
         _single(pde_advection_plan(shape, velocity, dt, steps, dx, bc, g, scheme), a, q, shape, result)
     elif operation == PDE_OP_WAVE:
         var fname = String("wave")
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, _FD_MIN_POINTS, 3)
         var rank = len(shape)
-        var speed = _nonnegative(f[_F_COEF], "speed", fname)
-        var dt = _positive(f[_F_DT], "dt", fname)
-        var steps = pde_count(q[_I_STEPS], "steps", fname, 0)
-        var dx = _per_axis(a[_A_TUPLE_A], q[_I_TUPLE_A] != 0, q[_I_COUNT_A], f[_F_NUMBER_A], rank, "dx", fname,
+        var speed = _nonnegative(f[unsafe_offset=_F_COEF], "speed", fname)
+        var dt = _positive(f[unsafe_offset=_F_DT], "dt", fname)
+        var steps = pde_count(q[unsafe_offset=_I_STEPS], "steps", fname, 0)
+        var dx = _per_axis(a[unsafe_offset=_A_TUPLE_A], q[unsafe_offset=_I_TUPLE_A] != 0, q[unsafe_offset=_I_COUNT_A], f[unsafe_offset=_F_NUMBER_A], rank, "dx", fname,
                            True)
-        var bc = pde_bc_code(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), fname)
-        var g = pde_finite(f[_F_BC_VALUE], "bc_value", fname)
+        var bc = pde_bc_code(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), fname)
+        var g = pde_finite(f[unsafe_offset=_F_BC_VALUE], "bc_value", fname)
         var r = pde_wave_plan(shape, speed, dt, steps, dx, bc, g)
-        if a[1] != 0:
+        if a[unsafe_offset=1] != 0:
             var v = _field(q, 1)
             pde_check_shape(v, "v0", fname, _FD_MIN_POINTS, 3)
             if not pde_same_shape(v, shape):
                 raise Error("ValueError: " + pde_where(fname) + "v0 has shape " + shape_text(v) + "; u0 has shape "
                             + shape_text(shape))
-            r.in1 = a[1]
+            r.in1 = a[unsafe_offset=1]
         _single(r^, a, q, shape, result)
     elif operation == PDE_OP_SHALLOW_WATER:
         var fname = String("shallow_water")
@@ -239,18 +239,18 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         if not pde_same_shape(hu, h) or not pde_same_shape(hv, h):
             raise Error("ValueError: " + pde_where(fname) + "h, hu and hv must have one shape, got "
                         + shape_text(h) + ", " + shape_text(hu) + " and " + shape_text(hv))
-        var adaptive = q[_I_DT_GIVEN] == 0
-        var dt = 0.0 if adaptive else _positive(f[_F_DT], "dt", fname)
-        var cfl = _positive(f[_F_CFL], "cfl", fname)
-        var steps = pde_count(q[_I_STEPS], "steps", fname, 0)
-        var dx = _positive(f[_F_DX], "dx", fname)
-        var dy = _positive(f[_F_DY], "dy", fname)
-        var grav = _positive(f[_F_GRAV], "grav", fname)
-        var bc = pde_sw_bc_code(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), fname)
+        var adaptive = q[unsafe_offset=_I_DT_GIVEN] == 0
+        var dt = 0.0 if adaptive else _positive(f[unsafe_offset=_F_DT], "dt", fname)
+        var cfl = _positive(f[unsafe_offset=_F_CFL], "cfl", fname)
+        var steps = pde_count(q[unsafe_offset=_I_STEPS], "steps", fname, 0)
+        var dx = _positive(f[unsafe_offset=_F_DX], "dx", fname)
+        var dy = _positive(f[unsafe_offset=_F_DY], "dy", fname)
+        var grav = _positive(f[unsafe_offset=_F_GRAV], "grav", fname)
+        var bc = pde_sw_bc_code(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), fname)
         var r = pde_shallow_water_plan(h, adaptive, dt, cfl, steps, dx, dy, grav, bc)
-        r.in0 = a[0]
-        r.in1 = a[1]
-        r.in2 = a[2]
+        r.in0 = a[unsafe_offset=0]
+        r.in1 = a[unsafe_offset=1]
+        r.in2 = a[unsafe_offset=2]
         r.there = _marks(q)
         var fields = List[ResultArray]()
         var answers = LentAnswers(r.there != 0)
@@ -282,23 +282,23 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var shape = _field(q, 0)
         pde_check_shape(shape, String("u0") if heat else String("f"), fname, 1, 3)
         var rank = len(shape)
-        var length = _per_axis(a[_A_TUPLE_A], q[_I_TUPLE_A] != 0, q[_I_COUNT_A], f[_F_NUMBER_A], rank, "length",
+        var length = _per_axis(a[unsafe_offset=_A_TUPLE_A], q[unsafe_offset=_I_TUPLE_A] != 0, q[unsafe_offset=_I_COUNT_A], f[unsafe_offset=_F_NUMBER_A], rank, "length",
                                fname, True)
         var diffusivity = 0.0
         var t = 0.0
         if heat:
-            diffusivity = _nonnegative(f[_F_COEF], "diffusivity", fname)
-            t = _nonnegative(f[_F_T], "t", fname)
+            diffusivity = _nonnegative(f[unsafe_offset=_F_COEF], "diffusivity", fname)
+            t = _nonnegative(f[unsafe_offset=_F_T], "t", fname)
         _single(pde_spectral_plan(operation, shape, length, diffusivity, t), a, q, shape, result)
     elif operation == PDE_OP_BURGERS_SPECTRAL:
         var fname = String("spectral_burgers")
         var shape = _field(q, 0)
         pde_check_shape(shape, "u0", fname, 2, 1)
-        var steps = pde_count(q[_I_STEPS], "steps", fname, 0)
+        var steps = pde_count(q[unsafe_offset=_I_STEPS], "steps", fname, 0)
         # the door's order of the reads: steps, length, viscosity, dt
-        var length = _positive(f[_F_LENGTH], "length", fname)
-        var viscosity = _nonnegative(f[_F_COEF], "viscosity", fname)
-        var dt = _positive(f[_F_DT], "dt", fname)
+        var length = _positive(f[unsafe_offset=_F_LENGTH], "length", fname)
+        var viscosity = _nonnegative(f[unsafe_offset=_F_COEF], "viscosity", fname)
+        var dt = _positive(f[unsafe_offset=_F_DT], "dt", fname)
         _single(pde_burgers_plan(shape, steps, length, viscosity, dt), a, q, shape, result)
     else:
         raise Error("RuntimeError: mojolearn.pde: unknown operation " + String(operation))

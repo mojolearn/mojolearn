@@ -139,7 +139,7 @@ def _word_int(q: _IntP, slot: Int) -> Int:
     S4: an Int64 of magnitude below 2**52 is the integer itself (no normal float64's bits are; 0.0 is 0 either way),
     anything else is a float64's bits (audit P3-F3b: the lane read only the float form, so S4 would have turned axis
     -1 into NaN and the form word 2 into 1e-323)."""
-    var raw = q[slot]
+    var raw = q[unsafe_offset=slot]
     if raw > -4503599627370496 and raw < 4503599627370496:
         return raw
     return Int(bitcast[DType.float64](Int64(raw)))
@@ -156,10 +156,10 @@ def _dtype_words(dtype: Int) -> String:
 
 def _dims(q: _IntP, at: Int) -> List[Int]:
     """The rank and extents the call body wrote at int `at` (rank), `at + 1` .. (extents)."""
-    var rank = q[at]
+    var rank = q[unsafe_offset=at]
     var dims = List[Int]()
     for k in range(min(max(rank, 0), FFT_FN_RANK_MAX)):  # driver-loop: over the array's axes (at most 8)
-        dims.append(q[at + 1 + k])
+        dims.append(q[unsafe_offset=at + 1 + k])
     return dims^
 
 
@@ -181,7 +181,7 @@ def _int_list(address: Int, count: Int, what: String) raises -> List[Int]:
         return found^
     var values = _F64P(unsafe_from_address=address)
     for i in range(count):  # driver-loop: over the caller's axes / lengths (at most the array's rank)
-        var v = values[i]
+        var v = values[unsafe_offset=i]
         if v != v or v - v != 0.0 or Float64(Int(v)) != v:
             raise Error("TypeError: mojolearn.fft: " + what + " must be an integer, got " + schema_float_repr(v))
         found.append(Int(v))
@@ -205,7 +205,7 @@ def _admit(fname: String, a: _IntP, q: _IntP, want: Int, pairs: Bool) raises -> 
     """`_admit_input` (bindings/x_fft_door.mojo:197-234) after the core's admission: the rank and emptiness refusals,
     then the complex forms, in the door's order and words."""
     var shape = _dims(q, _I_A_RANK)
-    var dtype = q[_I_A_DTYPE] & ~DEVICE_ARRAY_BIT
+    var dtype = q[unsafe_offset=_I_A_DTYPE] & ~DEVICE_ARRAY_BIT
     if len(shape) < 1:
         # lane w649 (item 3, T5): the input is SciPy's `x` (was numpy's `a`); the words name it so
         raise Error("ValueError: mojolearn.fft." + fname + ": x must have at least one axis")
@@ -216,7 +216,7 @@ def _admit(fname: String, a: _IntP, q: _IntP, want: Int, pairs: Bool) raises -> 
         if want == _WANT_REAL:
             raise Error("TypeError: mojolearn.fft." + fname + ": x is complex ('<c8'); this transform takes real "
                         + "input (numpy refuses it too); pass the real part")
-        return _FftInput(a[_A_A], shape^, False)
+        return _FftInput(a[unsafe_offset=_A_A], shape^, False)
     if pairs and want != _WANT_REAL:
         if len(shape) < 2 or shape[len(shape) - 1] != 2:
             raise Error("ValueError: mojolearn.fft." + fname + ": with pairs=True a complex input is a real array "
@@ -225,8 +225,8 @@ def _admit(fname: String, a: _IntP, q: _IntP, want: Int, pairs: Bool) raises -> 
         var dims = List[Int]()
         for i in range(len(shape) - 1):  # driver-loop: over the array's axes
             dims.append(shape[i])
-        return _FftInput(a[_A_A], dims^, False)
-    return _FftInput(a[_A_A], shape^, True)
+        return _FftInput(a[unsafe_offset=_A_A], dims^, False)
+    return _FftInput(a[unsafe_offset=_A_A], shape^, True)
 
 
 def _mint(shape: List[Int], dtype: Int, var data: List[UInt8]) raises -> Int:
@@ -286,17 +286,17 @@ def _run(fname: String, var words: List[Int64], dims: List[Int], complex_out: Bo
     var count = 1
     for k in range(len(shape)):  # driver-loop: over the result's axes
         count *= shape[k]
-    var dst = a[_A_OUT]
+    var dst = a[unsafe_offset=_A_OUT]
     var own = List[UInt8]()
-    if on_device(q[_I_A_DTYPE]):
+    if on_device(q[unsafe_offset=_I_A_DTYPE]):
         if dst == 0:
             return _lent_answer(words^, in_address, field_shape, FFT_FN_DTYPE_C64 if as_c64 else MEMBER_F32, count * 4,
                                 program)
         words[0] = words[0] | Int64(FFT_IN_ON_DEVICE)
     if dst != 0:
         var given = _dims(q, _I_OUT_RANK)
-        var out_dtype = q[_I_OUT_DTYPE] & ~DEVICE_ARRAY_BIT
-        if on_device(q[_I_OUT_DTYPE]):
+        var out_dtype = q[unsafe_offset=_I_OUT_DTYPE] & ~DEVICE_ARRAY_BIT
+        if on_device(q[unsafe_offset=_I_OUT_DTYPE]):
             # lane w701b: a caller's device array (core/device_write.mojo; a GPU column only): the program writes it there
             words[0] = words[0] | Int64(FFT_OUT_ON_DEVICE)
         if as_c64:
@@ -318,7 +318,7 @@ def _run(fname: String, var words: List[Int64], dims: List[Int], complex_out: Bo
     var ints: List[Int] = [len(words)]
     _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, addresses, ints, List[Float64]())
     _ = len(words)  # read by the program through its address: named again past the call
-    if a[_A_OUT] != 0:
+    if a[unsafe_offset=_A_OUT] != 0:
         return 0
     # the same float32 words either way: complex64 is the bytes of the (re, im) pairs (no copy, no conversion)
     return _mint(field_shape, FFT_FN_DTYPE_C64 if as_c64 else MEMBER_F32, own^)
@@ -332,25 +332,25 @@ def _transform(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raise
                    or op == FFT_DOOR_IHFFTN or op == FFT_DOOR_IHFFT2)
     var real_out = (op == FFT_DOOR_IRFFT or op == FFT_DOOR_HFFT or op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
                     or op == FFT_DOOR_HFFTN or op == FFT_DOOR_HFFT2)
-    var norm = q[_I_NORM]
-    var pairs = q[_I_PAIRS] != 0
-    if q[_I_WORKERS_GIVEN] != 0:
-        _workers_check(q[_I_WORKERS])
+    var norm = q[unsafe_offset=_I_NORM]
+    var pairs = q[unsafe_offset=_I_PAIRS] != 0
+    if q[unsafe_offset=_I_WORKERS_GIVEN] != 0:
+        _workers_check(q[unsafe_offset=_I_WORKERS])
     var input = _admit(fname, a, q, _WANT_REAL if real_in else _WANT_COMPLEX, pairs)
     var words = List[Int64]()
     var dims = List[Int]()
     if op <= FFT_DOOR_IHFFT:
         # n's absent-value flag (SN5), never a value of n itself: every given n reaches `fft_points`' refusal
-        var has_n = q[_I_N_GIVEN] != 0
-        var prog = fft_plan_one_axis(op, input.real, input.dims, q[_I_AXIS], has_n, q[_I_N] if has_n else 0, norm)
+        var has_n = q[unsafe_offset=_I_N_GIVEN] != 0
+        var prog = fft_plan_one_axis(op, input.real, input.dims, q[unsafe_offset=_I_AXIS], has_n, q[unsafe_offset=_I_N] if has_n else 0, norm)
         swap(words, prog.words)  # the aggregate stays whole (AGENTS.md part 6)
         swap(dims, prog.dims)
     else:
         var has_s = _word_int(q, _I_S_FORM) != 0
         var has_axes = _word_int(q, _I_AXES_FORM) != 0
         # the door reads axes before s (bindings/x_fft_door.mojo:456-457)
-        var axes = _int_list(a[_A_AXES], q[_I_AXES_COUNT], "axes") if has_axes else List[Int]()
-        var s = _int_list(a[_A_S], q[_I_S_COUNT], "s") if has_s else List[Int]()
+        var axes = _int_list(a[unsafe_offset=_A_AXES], q[unsafe_offset=_I_AXES_COUNT], "axes") if has_axes else List[Int]()
+        var s = _int_list(a[unsafe_offset=_A_S], q[unsafe_offset=_I_S_COUNT], "s") if has_s else List[Int]()
         var prog = fft_plan_many_axes(op, input.real, input.dims, has_s, s, has_axes, axes, norm)
         swap(words, prog.words)
         swap(dims, prog.dims)
@@ -361,7 +361,7 @@ def _freq(op: Int, a: _IntP, q: _IntP, f: _F64P, program: NativeDescriptorCall) 
     """fftfreq / rfftfreq (`_freq`): n and d are the schema's (int() / float() of the door), then the door's range
     refusals (`fft_freq_words`), then the float32 frequencies of length count."""
     var fname = fft_op_name(op)
-    var words = fft_freq_words(op, q[_I_N], f[0])
+    var words = fft_freq_words(op, q[unsafe_offset=_I_N], f[unsafe_offset=0])
     var count = Int(words[4])
     var dims: List[Int] = [count]
     return _run(fname, words^, dims, False, False, 0, a, q, program)
@@ -375,7 +375,7 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
     var form = _word_int(q, _I_AXES_FORM)
     var axes = List[Int]()
     if form == 1:
-        axes = _int_list(a[_A_AXES], q[_I_AXES_COUNT], "axes")
+        axes = _int_list(a[unsafe_offset=_A_AXES], q[unsafe_offset=_I_AXES_COUNT], "axes")
     elif form == 2:
         axes.append(_word_int(q, _I_AXIS_ONE))
     # lane w649 (item 3, T5): SciPy's fftshift keeps the input's dtype (a roll computes nothing). The core lends every
@@ -383,7 +383,7 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
     # lane cast to float32) and the program moves each element as a
     # whole run of 32-bit words; the field takes the input's dtype. Was: every input cast to float32 (an int64 or
     # float64 value float32 cannot hold came back changed; plan defect 5). One compare chain per call
-    var dtype = q[_I_A_DTYPE] & ~DEVICE_ARRAY_BIT
+    var dtype = q[unsafe_offset=_I_A_DTYPE] & ~DEVICE_ARRAY_BIT
     var size = _shift_item_bytes(fname, dtype)
     var elements = 1
     for k in range(len(input.dims)):  # driver-loop: over the array's axes
@@ -412,7 +412,7 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
     var item_words = size // 4
     var words = fft_shift_words(op, item_words, input.dims, form != 0, axes)
     var count = item_words * elements
-    if on_device(q[_I_A_DTYPE]):
+    if on_device(q[unsafe_offset=_I_A_DTYPE]):
         # (lane w880: the schema lends the dtypes of whole 32-bit words; what the words are decides the NaN words)
         if dtype == MEMBER_F64 or dtype == MEMBER_C128:
             words[0] = words[0] | Int64(FFT_WORDS_F64)
@@ -473,11 +473,11 @@ def _shift_widen(src: Int, dst: Int, count: Int, size: Int):
         if size == 1:
             var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):  # parallel: this task's elements
-                words[i] = UInt32(bytes[i])
+                words[unsafe_offset=i] = UInt32(bytes[unsafe_offset=i])
         else:
             var halves = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):  # parallel: this task's elements
-                words[i] = UInt32(halves[i])
+                words[unsafe_offset=i] = UInt32(halves[unsafe_offset=i])
 
     if tasks <= 1:
         _part(0)
@@ -498,11 +498,11 @@ def _shift_narrow(src: Int, dst: Int, count: Int, size: Int):
         if size == 1:
             var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
             for i in range(lo, hi):  # parallel: this task's elements
-                bytes[i] = UInt8(words[i])
+                bytes[unsafe_offset=i] = UInt8(words[unsafe_offset=i])
         else:
             var halves = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=dst)
             for i in range(lo, hi):  # parallel: this task's elements
-                halves[i] = UInt16(words[i])
+                halves[unsafe_offset=i] = UInt16(words[unsafe_offset=i])
 
     if tasks <= 1:
         _part(0)
@@ -519,19 +519,19 @@ def fft_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[_A_PROGRAM]:
+        if not a[unsafe_offset=_A_PROGRAM]:
             raise Error("RuntimeError: fft functions entry: no FFT program entry on this column")
-        var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_PROGRAM])[0]
+        var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_PROGRAM])[unsafe_offset=0]
         var handle: Int
         if ((operation >= FFT_DOOR_FFT and operation <= FFT_DOOR_IRFFT2)
                 or (operation >= FFT_DOOR_HFFTN and operation <= FFT_DOOR_IHFFT2)):
-            if a[_A_A] == 0:
+            if a[unsafe_offset=_A_A] == 0:
                 raise Error("RuntimeError: fft functions entry: x is not lent")
             handle = _transform(operation, a, q, program)
         elif operation == FFT_DOOR_FFTFREQ or operation == FFT_DOOR_RFFTFREQ:
             handle = _freq(operation, a, q, f, program)
         elif operation == FFT_DOOR_FFTSHIFT or operation == FFT_DOOR_IFFTSHIFT:
-            if a[_A_A] == 0:
+            if a[unsafe_offset=_A_A] == 0:
                 raise Error("RuntimeError: fft functions entry: x is not lent")
             handle = _shift(operation, a, q, program)
         else:

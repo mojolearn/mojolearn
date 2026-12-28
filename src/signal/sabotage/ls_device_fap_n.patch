@@ -4,9 +4,9 @@ diff --git a/signal/device/ls_device.mojo b/signal/device/ls_device.mojo
 @@ -79,7 +79,7 @@
      if i < Int(n_power):
          var nn = Int(n)
-         var fw = ws + 3 * nn + LS_SCAL_WORDS
--        dst[i] = ls_fap_point(pw[i], nn, Int(method), fw[0], fw[1], fw[2])
-+        dst[i] = ls_fap_point(pw[i], nn + 1, Int(method), fw[0], fw[1], fw[2])  # SABOTAGE faults-signal-ls-fap-device (lane faults, 2026-12-06): the device FAP takes N+1 observations, lombscargle_false_alarm_probability moves, GPU column only
+         var fw = ws.unsafe_offset(3 * nn).unsafe_offset(LS_SCAL_WORDS)
+-        dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], nn, Int(method), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])
++        dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], nn + 1, Int(method), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])  # SABOTAGE faults-signal-ls-fap-device (lane faults, 2026-12-06): the device FAP takes N+1 observations, lombscargle_false_alarm_probability moves, GPU column only
 
 
  def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:

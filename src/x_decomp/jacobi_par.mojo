@@ -113,19 +113,19 @@ def eigh_par_off_part_kernel(a: F32Ptr, dst: F32Ptr, part: F32Ptr, n_in: Int32):
     if k < n:
         o = rr_row_off(a, n, k)
         dst.unsafe_store(2 * n + k, a.unsafe_load(k * n + k))
-    so[tid] = o[0]
-    sd[tid] = o[1]
+    so[unsafe_offset=tid] = o[0]
+    sd[unsafe_offset=tid] = o[1]
     barrier()
     var w = RR_OFF_TPB // 2
     while w > 0:
         if tid < w:
-            so[tid] = ftz(so[tid] + so[tid + w])
-            sd[tid] = ftz(sd[tid] + sd[tid + w])
+            so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w])
+            sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        part.unsafe_store(3 * b, so[0])
-        part.unsafe_store(3 * b + 1, sd[0])
+        part.unsafe_store(3 * b, so[unsafe_offset=0])
+        part.unsafe_store(3 * b + 1, sd[unsafe_offset=0])
         part.unsafe_store(3 * b + 2, Float32(0.0))
 
 
@@ -149,22 +149,22 @@ def eigh_par_off_fold_kernel(part: F32Ptr, dst: F32Ptr, nb_in: Int32):
         ad = ftz(ad + part.unsafe_load(3 * b + 1))
         am = min(am, part.unsafe_load(3 * b + 2))
         b += RR_OFF_TPB
-    so[tid] = ao
-    sd[tid] = ad
-    sm[tid] = am
+    so[unsafe_offset=tid] = ao
+    sd[unsafe_offset=tid] = ad
+    sm[unsafe_offset=tid] = am
     barrier()
     var w = RR_OFF_TPB // 2
     while w > 0:
         if tid < w:
-            so[tid] = ftz(so[tid] + so[tid + w])
-            sd[tid] = ftz(sd[tid] + sd[tid + w])
-            sm[tid] = min(sm[tid], sm[tid + w])
+            so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w])
+            sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w])
+            sm[unsafe_offset=tid] = min(sm[unsafe_offset=tid], sm[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        dst.unsafe_store(0, so[0])
-        dst.unsafe_store(1, sd[0])
-        dst.unsafe_store(2, sm[0])
+        dst.unsafe_store(0, so[unsafe_offset=0])
+        dst.unsafe_store(1, sd[unsafe_offset=0])
+        dst.unsafe_store(2, sm[unsafe_offset=0])
 
 
 def sym_from_triangle_kernel(a: F32Ptr, n_in: Int32, uplo_in: Int32):

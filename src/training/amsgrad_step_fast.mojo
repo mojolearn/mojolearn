@@ -51,7 +51,7 @@ def _grads_into_slot(ctx: DeviceContext, req: PublicStep, h: Int) raises:
         sizes_check(req.g_bytes, req.j, req.n_total)
         var op = I32P(unsafe_from_address=req.offsets)
         for j in range(req.j):  # driver-loop: over parameter tensors (one upload each)
-            var view = pool[].g[h].create_sub_buffer[DType.float32](Int(op[j]), Int(op[j + 1]) - Int(op[j]))
+            var view = pool[].g[h].create_sub_buffer[DType.float32](Int(op[unsafe_offset=j]), Int(op[unsafe_offset=j + 1]) - Int(op[unsafe_offset=j]))
             ctx.enqueue_copy(dst_buf=view, src_ptr=F32P(unsafe_from_address=req.g_addr[j]))
         return
     if req.g_mode != GRADS_RESIDENT:
@@ -99,8 +99,8 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
                 # it), as with host gradients: one device copy a tensor
                 opt_dev_pair(ctx, h)
                 for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
-                    var off = Int(op[j])
-                    var count = Int(op[j + 1]) - off
+                    var off = Int(op[unsafe_offset=j])
+                    var count = Int(op[unsafe_offset=j + 1]) - off
                     var view = pool[].g[h].create_sub_buffer[DType.float32](off, count)
                     ctx.enqueue_copy(dst_buf=view, src_buf=_caller_view(ctx, req.g_addr[j], count))
         else:
@@ -111,15 +111,15 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
                 var nbytes = List[Int](capacity=req.j)
                 var base = Int(pool[].g[h].unsafe_ptr())
                 for j in range(req.j):  # driver-loop: over parameter tensors (their slices' addresses)
-                    at.append(base + 4 * Int(op[j]))
-                    nbytes.append(4 * (Int(op[j + 1]) - Int(op[j])))
+                    at.append(base + 4 * Int(op[unsafe_offset=j]))
+                    nbytes.append(4 * (Int(op[unsafe_offset=j + 1]) - Int(op[unsafe_offset=j])))
                 var r = public_clip_device(ctx, at, nbytes, Float32(hy.max_norm), True)
                 total = r[0]
                 coef = r[1]
                 if req.g_mode == GRADS_HOST and req.a_count == 1:
                     for j in range(req.j):  # driver-loop: over parameter tensors (each clipped gradient back)
-                        var off = Int(op[j])
-                        var view = pool[].g[h].create_sub_buffer[DType.float32](off, Int(op[j + 1]) - off)
+                        var off = Int(op[unsafe_offset=j])
+                        var view = pool[].g[h].create_sub_buffer[DType.float32](off, Int(op[unsafe_offset=j + 1]) - off)
                         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=req.g_addr[j]), src_buf=view)
         _slot_x(ctx, h, n, req.vmax_addr)
         var sc = amsgrad_scalars(lr64, hy.beta1, hy.beta2, t)
@@ -128,8 +128,8 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
         var x = Int(pool[].x[h].unsafe_ptr())
         var whole = req.p_dev  # the parameters and the gradient are both the slot's
         for j in range(1 if whole else req.j):  # driver-loop: over parameter tensors (one launch each)
-            var off = 0 if whole else Int(op[j])
-            var count = n if whole else Int(op[j + 1]) - off
+            var off = 0 if whole else Int(op[unsafe_offset=j])
+            var count = n if whole else Int(op[unsafe_offset=j + 1]) - off
             var p_at = Int(pool[].p[h].unsafe_ptr()) if whole else req.p_addr[j]
             var g_at = req.g_addr[j] if (req.caller_grads and not whole) else Int(pool[].g[h].unsafe_ptr()) + 4 * off
             ctx.enqueue_function[adam_amsgrad_kernel](

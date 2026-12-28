@@ -234,7 +234,7 @@ struct Hull(Movable):
         def look(q: Int) {imm here, imm pts, imm order, imm pb, imm dim}:
             for f in range(dim + 1):
                 if here.side(pts, f, Int(order[q])) > 0:
-                    pb[q] = Int32(f)
+                    pb[unsafe_offset=q] = Int32(f)
                     break
 
         host_items(look, used, 4 * used * dim * dim)
@@ -367,9 +367,9 @@ struct Hull(Movable):
             if r < 0:
                 return
             for t in range(dim):
-                dst[r * dim + t] = here.vert[f * dim + t]
-                dst[(left + r) * dim + t] = number[Int(here.nbr[f * dim + t])]
-            dst[left * dim * 2 + r] = Int32(here.planes[f].turn)
+                dst[unsafe_offset=r * dim + t] = here.vert[f * dim + t]
+                dst[unsafe_offset=(left + r) * dim + t] = number[Int(here.nbr[f * dim + t])]
+            dst[unsafe_offset=left * dim * 2 + r] = Int32(here.planes[f].turn)
 
         host_items(one, len(self.stands), len(self.stands) * dim)
         return got^
@@ -421,7 +421,7 @@ struct _TablesHost(HullExec, Movable):
         var place = FeistelBijection(take, HULL_ORDER_SEED)
 
         def put(i: Int) {imm place, imm po}:
-            po[i] = Int32(place(i))
+            po[unsafe_offset=i] = Int32(place(i))
 
         host_items(put, take, 128 * take)
         if wanted:
@@ -487,8 +487,8 @@ struct _TablesHost(HullExec, Movable):
         var pv = self.vals.unsafe_ptr()
 
         def take(t: Int) {imm pb, imm pw, imm pk, imm pv}:
-            pb[t] = Int32(pk[t])
-            pw[t] = Int32(pv[t])
+            pb[unsafe_offset=t] = Int32(pk[unsafe_offset=t])
+            pw[unsafe_offset=t] = Int32(pv[unsafe_offset=t])
 
         host_items(take, count, count)
         var starts = List[Int32]()
@@ -497,8 +497,8 @@ struct _TablesHost(HullExec, Movable):
 
         def put(t: Int) {imm by, imm what, imm order, imm pk, imm pv}:
             var e = Int(order[t])
-            pk[t] = UInt32(by[e])
-            pv[t] = UInt32(what[e])
+            pk[unsafe_offset=t] = UInt32(by[e])
+            pv[unsafe_offset=t] = UInt32(what[e])
 
         host_items(put, count, count)
 
@@ -752,7 +752,7 @@ def halfspace_of(halves: List[UInt64], n: Int, d: Int, mut duals: List[UInt64]) 
 
         def one(i: Int) {imm ph, imm pd, imm po, imm d, imm n}:
             if not dual_cell(ph, i, d, n, pd):
-                po[0] = Int32(1)
+                po[unsafe_offset=0] = Int32(1)
 
         host_items(one, n, 16 * n * d)
         if outside[0] != 0:  # (both lists are named here and below, after the last write through their addresses)

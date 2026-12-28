@@ -206,26 +206,26 @@ def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, ha
             var sums = gee_resid_pass(d, family, cov, beta)
             gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
             _ = len(sums)
-        var tot = gee_full_pass(d, family, cov, dv(stp[GEE_ST_ALPHA]), beta, False)
+        var tot = gee_full_pass(d, family, cov, dv(stp[unsafe_offset=GEE_ST_ALPHA]), beta, False)
         gee_step_w(mm_wptr(tot), p, mm_wptr(beta), wkp, dw(ctol), stp)
         _ = len(tot)
-        if stp[GEE_ST_SINGULAR] != D64_ZERO:
+        if stp[unsafe_offset=GEE_ST_SINGULAR] != D64_ZERO:
             raise Error(gee_singular_text())
         fit.n_iter = it + 1
-        fit.score_norm = dv(stp[GEE_ST_SCORE])
-        if stp[GEE_ST_CONVERGED] != D64_ZERO:
+        fit.score_norm = dv(stp[unsafe_offset=GEE_ST_SCORE])
+        if stp[unsafe_offset=GEE_ST_CONVERGED] != D64_ZERO:
             fit.converged = True
             break
     var sums = gee_resid_pass(d, family, cov, beta)
     if has_dep and update_dep:
         gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
-    var last_pass = gee_full_pass(d, family, cov, dv(stp[GEE_ST_ALPHA]), beta, True)
+    var last_pass = gee_full_pass(d, family, cov, dv(stp[unsafe_offset=GEE_ST_ALPHA]), beta, True)
     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
     fit.cov_robust = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
     var scale = List[Float64](length=1, fill=0.0)
     gee_final_w(mm_wptr(last_pass), mm_wptr(sums), p, n, ddof, family, dw(scaling), wkp, mm_wptr(fit.cov_robust),
                 mm_wptr(fit.cov_naive), mm_wptr(scale), stp)
-    if stp[GEE_ST_SINGULAR] != D64_ZERO:
+    if stp[unsafe_offset=GEE_ST_SINGULAR] != D64_ZERO:
         raise Error(gee_singular_text())
     fit.params = beta.copy()
     fit.mu = List[Float64](length=n if n > 0 else 1, fill=0.0)
@@ -245,7 +245,7 @@ def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, ha
 
     host_parallelize(rows, units)
     fit.scale = scale[0]
-    fit.alpha = dv(stp[GEE_ST_ALPHA])
+    fit.alpha = dv(stp[unsafe_offset=GEE_ST_ALPHA])
     _ = len(beta)
     _ = len(sums)
     _ = len(last_pass)

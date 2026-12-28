@@ -32,8 +32,8 @@ def model_plan_device_execute(op: Int, mut request: NativeModelRequest) raises -
     var ex0 = execs.pop(0)
     var plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)
     for k in range(len(execs)):  # driver-loop: over the replica devices (their executors' addresses, once a call)
-        plan.replicas.append(Int(execs.unsafe_ptr() + k))
-    request.plan = Int(UnsafePointer(to=plan))
+        plan.replicas.append(Int(execs.unsafe_ptr().unsafe_offset(k)))
+    request.plan = Int(Pointer(to=plan))
     var value = 0
     if op == MODEL_FIT_LABELS:
         var kind = request.label_kind()
@@ -81,8 +81,8 @@ def _plan_step_session(op: Int, mut request: NativeModelRequest) raises -> Int:
         if made and held > 0:
             attached = model_train_session_attach(request.session_owner, address)
         if attached:
-            plan.held = Int(UnsafePointer(to=hp[].set))
-        request.plan = Int(UnsafePointer(to=plan))
+            plan.held = Int(Pointer(to=hp[].set))
+        request.plan = Int(Pointer(to=plan))
         _ = model_request_execute(ex0[], op, request)
     except error:
         swap(plan.replicas, hp[].replicas)

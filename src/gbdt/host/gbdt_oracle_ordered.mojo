@@ -228,9 +228,9 @@ def _partition_update_lanes(
         var acc = Float32(0.0)
         var i = tid
         while i < size:
-            acc += values[offset + i]
+            acc += values[unsafe_offset=offset + i]
             i += GBDT_ORD_WIDE_BLOCK
-        slab[tid] = acc
+        slab[unsafe_offset=tid] = acc
 
 
 def _partition_update_sum(
@@ -298,7 +298,7 @@ def _ord_lower_bound(bins: TreeU32Ptr, n: Int, key: Int) -> Int:
     var hi = n
     while lo < hi:
         var mid = (lo + hi) // 2
-        if Int(bins[mid]) < key:
+        if Int(bins[unsafe_offset=mid]) < key:
             lo = mid + 1
         else:
             hi = mid
@@ -314,8 +314,8 @@ def _ord_part_bounds_range(
     bin-sorted documents (one device thread a part)."""
     for b in range(part_lo, part_hi):
         var first = _ord_lower_bound(bins, n, b)
-        p_off[b] = first
-        p_sz[b] = _ord_lower_bound(bins, n, b + 1) - first
+        p_off[unsafe_offset=b] = first
+        p_sz[unsafe_offset=b] = _ord_lower_bound(bins, n, b + 1) - first
 
 
 def _ord_part_sums_stride(
@@ -329,11 +329,11 @@ def _ord_part_sums_stride(
     var slab = List[Float32](length=GBDT_ORD_WIDE_BLOCK, fill=Float32(0.0))
     var b = first
     while b < part_count:
-        var sz = p_sz[b]
+        var sz = p_sz[unsafe_offset=b]
         if sz < wide_from:
-            part_stats[3 * b] = _partition_update_sum(g_weight, p_off[b], sz, slab)
-            part_stats[3 * b + 1] = _partition_update_sum(g_target, p_off[b], sz, slab)
-            part_stats[3 * b + 2] = Float32(sz)
+            part_stats[unsafe_offset=3 * b] = _partition_update_sum(g_weight, p_off[unsafe_offset=b], sz, slab)
+            part_stats[unsafe_offset=3 * b + 1] = _partition_update_sum(g_target, p_off[unsafe_offset=b], sz, slab)
+            part_stats[unsafe_offset=3 * b + 2] = Float32(sz)
         b += step
 
 
@@ -389,9 +389,9 @@ def _update_subsets_stats(
 
     def gather(unit: Int) {imm g_chunk, imm doc_count, imm idx_p, imm sw_p, imm sg_p, imm sw_off, imm sg_off, imm gw_p, imm gt_p}:
         for i in range(unit * g_chunk, min(doc_count, (unit + 1) * g_chunk)):
-            var row = idx_p[i]
-            gw_p[i] = sw_p[sw_off + row]
-            gt_p[i] = sg_p[sg_off + row]
+            var row = idx_p[unsafe_offset=i]
+            gw_p[unsafe_offset=i] = sw_p[unsafe_offset=sw_off + row]
+            gt_p[unsafe_offset=i] = sg_p[unsafe_offset=sg_off + row]
 
     host_parallelize(gather, g_units)
 
@@ -483,9 +483,9 @@ def _pw_zero_dirty(mut hz: _PwHelper):
 
     def slots(unit: Int) {imm chunk, imm n, imm line2, imm hist_p, imm dirty_p}:
         for k in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var base = dirty_p[k] * line2
+            var base = dirty_p[unsafe_offset=k] * line2
             for c in range(base, base + line2):
-                hist_p[c] = Float32(0.0)
+                hist_p[unsafe_offset=c] = Float32(0.0)
 
     host_parallelize(slots, units)
     for k in range(n):  # driver-loop: over the written slots, their flags
@@ -498,8 +498,8 @@ def _ord_initial_bins_range(
     lo: Int, hi: Int, bounds: GbdtIntPtr, fold_count: Int, bins: TreeU32Ptr
 ):
     for p in range(fold_count):
-        for i in range(max(lo, bounds[p]), min(hi, bounds[p + 1])):
-            bins[i] = UInt32(p)
+        for i in range(max(lo, bounds[unsafe_offset=p]), min(hi, bounds[unsafe_offset=p + 1])):
+            bins[unsafe_offset=i] = UInt32(p)
 
 
 def _ord_initial_bins(part_bounds: List[Int], fold_count: Int, mut bins: List[UInt32]):
@@ -534,7 +534,7 @@ def _ord_gather_docs(doc_ids: List[Int], indices: List[Int], mut docs: List[Int]
 
     def rows(unit: Int) {imm chunk, imm n, imm ids_p, imm idx_p, imm docs_p}:
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            docs_p[i] = ids_p[idx_p[i]]
+            docs_p[unsafe_offset=i] = ids_p[unsafe_offset=idx_p[unsafe_offset=i]]
 
     host_parallelize(rows, units)
     _ = len(doc_ids)
@@ -570,18 +570,18 @@ def _ord_hist_piece(
         # the 8-bit fixed-point kernel: Int32 sums, the dither keyed on the
         # document id
         for pos in range(lo, hi):
-            var row = docs[pos]
+            var row = docs[unsafe_offset=pos]
             var u = hist2_dither(row)
-            var qw = hist2_quantize(g_weight[pos], fixed_scale, u)
-            var qt = hist2_quantize(g_target[pos], fixed_scale, u)
+            var qw = hist2_quantize(g_weight[unsafe_offset=pos], fixed_scale, u)
+            var qt = hist2_quantize(g_target[unsafe_offset=pos], fixed_scale, u)
             var f_base = 0
             while f_base < n_feat:
-                var ci = cindex[offsets[f_base] + row]
+                var ci = cindex[unsafe_offset=offsets[unsafe_offset=f_base] + row]
                 var f_count = min(group, n_feat - f_base)
                 for j in range(f_count):
                     var bin = Int((ci >> UInt32(24 - 8 * j)) & UInt32(255))
-                    if bin < folds[f_base + j]:
-                        var at = (first[f_base + j] + bin) * 2
+                    if bin < folds[unsafe_offset=f_base + j]:
+                        var at = (first[unsafe_offset=f_base + j] + bin) * 2
                         if not reached[at // 2]:
                             reached[at // 2] = True
                             reached_list.append(at)
@@ -598,13 +598,13 @@ def _ord_hist_piece(
         # (`pw_hb_binary_sum_int`).
         var is_bin = policy == POLICY_BINARY
         for pos in range(lo, hi):
-            var row = docs[pos]
+            var row = docs[unsafe_offset=pos]
             var u = hist2_dither(row)
-            var qw = hist2_quantize(g_weight[pos], fixed_scale, u)
-            var qt = hist2_quantize(g_target[pos], fixed_scale, u)
+            var qw = hist2_quantize(g_weight[unsafe_offset=pos], fixed_scale, u)
+            var qt = hist2_quantize(g_target[unsafe_offset=pos], fixed_scale, u)
             var f_base = 0
             while f_base < n_feat:
-                var ci = cindex[offsets[f_base] + row]
+                var ci = cindex[unsafe_offset=offsets[unsafe_offset=f_base] + row]
                 var f_count = min(group, n_feat - f_base)
                 for j in range(f_count):
                     var at: Int
@@ -615,12 +615,12 @@ def _ord_hist_piece(
                             continue
                         if GBDT_HOST_BINARY_SABOTAGE and v == 0:
                             continue
-                        at = first[f_base + j] * 2
+                        at = first[unsafe_offset=f_base + j] * 2
                     else:
                         var bin = Int((ci >> UInt32(28 - 4 * j)) & UInt32(15))
-                        if bin >= folds[f_base + j]:
+                        if bin >= folds[unsafe_offset=f_base + j]:
                             continue
-                        at = (first[f_base + j] + bin) * 2
+                        at = (first[unsafe_offset=f_base + j] + bin) * 2
                     if not reached[at // 2]:
                         reached[at // 2] = True
                         reached_list.append(at)
@@ -637,9 +637,9 @@ def _ord_hist_cells(
     when its magnitude exceeds 1e-20 (a cell no row reaches, or whose sum
     is 0, is not written and keeps the slot's +0.0)."""
     for c in range(cells):
-        var val = Float32(Int(acc[acc_base + c])) / fixed_scale
+        var val = Float32(Int(acc[unsafe_offset=acc_base + c])) / fixed_scale
         if abs(val) > Float32(1e-20):
-            dst[dst_base + c] = val
+            dst[unsafe_offset=dst_base + c] = val
 
 
 def _ord_hist_task(
@@ -680,14 +680,14 @@ def _ord_hist_task(
     var reached = List[Bool](length=line2 // 2, fill=False)
     var reached_list = List[Int](capacity=line2 // 2)
     var seg = 0
-    while seg < n_seg and seg_at[seg + 1] <= lo:
+    while seg < n_seg and seg_at[unsafe_offset=seg + 1] <= lo:
         seg += 1
     var at = lo
     while at < hi and seg < n_seg:
-        var seg_lo = seg_at[seg]
-        var seg_hi = seg_at[seg + 1]
+        var seg_lo = seg_at[unsafe_offset=seg]
+        var seg_hi = seg_at[unsafe_offset=seg + 1]
         var stop = min(hi, seg_hi)
-        var off = seg_off[seg]
+        var off = seg_off[unsafe_offset=seg]
         _ord_hist_piece(
             policy, group, off + (at - seg_lo), off + (stop - seg_lo), n_feat,
             fixed_scale, cindex, docs, g_weight, g_target, offsets, folds,
@@ -696,25 +696,25 @@ def _ord_hist_task(
         if at == seg_lo and stop == seg_hi:
             # the whole slot: only the reached cells are converted, then
             # cleared for the next slot
-            var base = seg_slot[seg] * line2
+            var base = seg_slot[unsafe_offset=seg] * line2
             for k in range(len(reached_list)):
                 var c0 = reached_list[k]
                 for c in range(c0, c0 + 2):
                     var val = Float32(Int(acc[c])) / fixed_scale
                     if abs(val) > Float32(1e-20):
-                        hist[base + c] = val
+                        hist[unsafe_offset=base + c] = val
                     acc[c] = Int32(0)
                 reached[c0 // 2] = False
         else:
             var which = 2 * unit
             if at != lo:
                 which = 2 * unit + 1
-            piece_seg[which] = seg
+            piece_seg[unsafe_offset=which] = seg
             var pbase = which * line2
             for k in range(len(reached_list)):
                 var c0 = reached_list[k]
-                partial[pbase + c0] = acc[c0]
-                partial[pbase + c0 + 1] = acc[c0 + 1]
+                partial[unsafe_offset=pbase + c0] = acc[c0]
+                partial[unsafe_offset=pbase + c0 + 1] = acc[c0 + 1]
                 acc[c0] = Int32(0)
                 acc[c0 + 1] = Int32(0)
                 reached[c0 // 2] = False
@@ -840,14 +840,14 @@ def _ord_scan_range(
     for u in range(u_lo, u_hi):
         var seg = u // n_scan
         var k = u - seg * n_scan
-        var sbase = (seg_slot[seg] * hist_line + scan_first[k]) * 2
-        var n_bins = scan_folds[k]
+        var sbase = (seg_slot[unsafe_offset=seg] * hist_line + scan_first[unsafe_offset=k]) * 2
+        var n_bins = scan_folds[unsafe_offset=k]
         for st in range(2):
             var running = Float32(0.0)
             for b in range(n_bins):
                 var at = sbase + b * 2 + st
-                running += hist[at]
-                hist[at] = running
+                running += hist[unsafe_offset=at]
+                hist[unsafe_offset=at] = running
 
 
 def _ord_scan_level(
@@ -915,9 +915,9 @@ def _ord_subtract_range(
         var pair = at // line2
         var c = at - pair * line2
         var stop = min(line2, c + (c_hi - at))
-        var lslot = pair_l[pair] * line2
-        var rslot = pair_r[pair] * line2
-        var is_left = pair_left[pair] != 0
+        var lslot = pair_l[unsafe_offset=pair] * line2
+        var rslot = pair_r[unsafe_offset=pair] * line2
+        var is_left = pair_left[unsafe_offset=pair] != 0
         var c0 = c
         while c0 + SW <= stop:
             var calc = hist.unsafe_load[width=SW](rslot + c0)
@@ -926,10 +926,10 @@ def _ord_subtract_range(
             hist.unsafe_store(rslot + c0, comp if is_left else calc)
             c0 += SW
         for cc in range(c0, stop):
-            var calc = hist[rslot + cc]
-            var comp = hist[lslot + cc] - calc
-            hist[lslot + cc] = calc if is_left else comp
-            hist[rslot + cc] = comp if is_left else calc
+            var calc = hist[unsafe_offset=rslot + cc]
+            var comp = hist[unsafe_offset=lslot + cc] - calc
+            hist[unsafe_offset=lslot + cc] = calc if is_left else comp
+            hist[unsafe_offset=rslot + cc] = comp if is_left else calc
         at += stop - c
 
 
@@ -1013,11 +1013,11 @@ def _ord_score_blocks(
                     # calcer reads no feature id
                     l2_calcer.next_feature(UInt32(0))
                     for leaf in range(part_count):
-                        var pw = part_stats[3 * leaf]
-                        var psum = part_stats[3 * leaf + 1]
+                        var pw = part_stats[unsafe_offset=3 * leaf]
+                        var psum = part_stats[unsafe_offset=3 * leaf + 1]
                         var hb = 2 * b + hist_line * leaf * 2
-                        var wl = hist[hb]
-                        var sl = hist[hb + 1]
+                        var wl = hist[unsafe_offset=hb]
+                        var sl = hist[unsafe_offset=hb + 1]
                         var wr = max(pw - wl, Float32(0.0))
                         var sr = psum - sl
                         l2_calcer.add_leaf(sl, wl)
@@ -1032,8 +1032,8 @@ def _ord_score_blocks(
                         th_index = b
                     i += GBDT_ORD_SCORE_BLOCK * blocks
                     continue
-                var noisy = c_noisy[b]
-                var gain = c_gain[b]
+                var noisy = c_noisy[unsafe_offset=b]
+                var gain = c_gain[unsafe_offset=b]
                 if gain < th_gain:
                     th_score = noisy
                     th_gain = gain
@@ -1053,9 +1053,9 @@ def _ord_score_blocks(
                     t_index[tid] = t_index[tid + step]
                     t_gain[tid] = t_gain[tid + step]
             step >>= 1
-        blk_score[blk] = t_score[0]
-        blk_gain[blk] = t_gain[0]
-        blk_index[blk] = t_index[0]
+        blk_score[unsafe_offset=blk] = t_score[0]
+        blk_gain[unsafe_offset=blk] = t_gain[0]
+        blk_index[unsafe_offset=blk] = t_index[0]
 
 
 def _ord_block_records(
@@ -1124,13 +1124,13 @@ def _ord_mark_range(
     count of positions that stay left."""
     var zeros = 0
     for i in range(lo, hi):
-        var feature_val = cindex[word_offset + docs[i]] & mask
+        var feature_val = cindex[unsafe_offset=word_offset + docs[unsafe_offset=i]] & mask
         var right = feature_val > value
         if take_bin:
             right = feature_val == value
         if right:
-            bins[i] = bins[i] | bit
-        if (bins[i] & bit) == UInt32(0):
+            bins[unsafe_offset=i] = bins[unsafe_offset=i] | bit
+        if (bins[unsafe_offset=i] & bit) == UInt32(0):
             zeros += 1
     return zeros
 
@@ -1151,14 +1151,14 @@ def _ord_place_range(
     var z = zero_at
     var o = one_at
     for i in range(lo, hi):
-        var v = bins[i]
+        var v = bins[unsafe_offset=i]
         if (v & bit) == UInt32(0):
-            new_bins[z] = v
-            new_indices[z] = indices[i]
+            new_bins[unsafe_offset=z] = v
+            new_indices[unsafe_offset=z] = indices[unsafe_offset=i]
             z += 1
         else:
-            new_bins[o] = v
-            new_indices[o] = indices[i]
+            new_bins[unsafe_offset=o] = v
+            new_indices[unsafe_offset=o] = indices[unsafe_offset=i]
             o += 1
 
 
@@ -1197,7 +1197,7 @@ def _ord_split_subsets(
     var ni_p = rebind[GbdtIntPtr](new_indices.unsafe_ptr())
 
     def mark(unit: Int) {imm chunk, imm n, imm cindex, imm word_offset, imm docs_p, imm mask, imm value, imm take_bin, imm bit, imm bins_p, imm zero_p}:
-        zero_p[unit] = _ord_mark_range(
+        zero_p[unsafe_offset=unit] = _ord_mark_range(
             min(n, unit * chunk), min(n, (unit + 1) * chunk), cindex,
             word_offset, docs_p, mask, value, take_bin, bit, bins_p,
         )
@@ -1213,8 +1213,8 @@ def _ord_split_subsets(
     def place(unit: Int) {imm chunk, imm n, imm bit, imm total_zeros, imm bins_p, imm idx_p, imm zero_p, imm nb_p, imm ni_p}:
         var lo = min(n, unit * chunk)
         _ord_place_range(
-            lo, min(n, (unit + 1) * chunk), bit, bins_p, idx_p, zero_p[unit],
-            total_zeros + lo - zero_p[unit], nb_p, ni_p,
+            lo, min(n, (unit + 1) * chunk), bit, bins_p, idx_p, zero_p[unsafe_offset=unit],
+            total_zeros + lo - zero_p[unsafe_offset=unit], nb_p, ni_p,
         )
 
     host_parallelize(place, units)
@@ -1613,18 +1613,18 @@ def _plain_cosine_range(
         l2, Float32(1.0), False, score_std_dev, helper_seed
     )
     for b in range(b_lo, b_hi):
-        calcer.next_feature(UInt32(bf_feature[b]))
+        calcer.next_feature(UInt32(bf_feature[unsafe_offset=b]))
         for leaf in range(part_count):
             var base = hist_line * leaf * 2 + 2 * b
-            var wl = hist[base]
-            var sl = hist[base + 1]
-            var wr = max(part_stats[3 * leaf] - wl, Float32(0))
-            var sr = part_stats[3 * leaf + 1] - sl
+            var wl = hist[unsafe_offset=base]
+            var sl = hist[unsafe_offset=base + 1]
+            var wr = max(part_stats[unsafe_offset=3 * leaf] - wl, Float32(0))
+            var sr = part_stats[unsafe_offset=3 * leaf + 1] - sl
             calcer.add_leaf(sl, wl)
             calcer.add_leaf(sr, wr)
         var res = calcer.get_score()
-        scores[b] = res
-        gains[b] = identical_mul_add(res, Float32(1), -score_before)
+        scores[unsafe_offset=b] = res
+        gains[unsafe_offset=b] = identical_mul_add(res, Float32(1), -score_before)
 
 
 def _plain_cosine_candidates(
@@ -1703,19 +1703,19 @@ def _plain_dims_range[
         l2, Float32(1.0), False, score_std_dev, helper_seed
     )
     for b in range(b_lo, b_hi):
-        calcer.next_feature(UInt32(bf_feature[b]))
+        calcer.next_feature(UInt32(bf_feature[unsafe_offset=b]))
         for leaf in range(part_count):
             var w_base = (leaf * fold_count) * hist_line * 2 + 2 * b
-            var wl = hist[w_base]
-            var wr = max(part_stats[3 * (leaf * stripe)] - wl, Float32(0))
+            var wl = hist[unsafe_offset=w_base]
+            var wr = max(part_stats[unsafe_offset=3 * (leaf * stripe)] - wl, Float32(0))
             var total_left = Float32(0)
             var total_part = Float32(0)
             for d in range(dim_count):
                 var fold = 2 * d
                 var base = (leaf * fold_count + fold) * hist_line * 2 + 2 * b
                 add_dim_leaves[score_function](
-                    calcer, wl, wr, hist[base + 1],
-                    part_stats[3 * (leaf * stripe + fold) + 1],
+                    calcer, wl, wr, hist[unsafe_offset=base + 1],
+                    part_stats[unsafe_offset=3 * (leaf * stripe + fold) + 1],
                     total_left, total_part,
                 )
             if pinned_class:
@@ -1723,8 +1723,8 @@ def _plain_dims_range[
                     calcer, wl, wr, total_left, total_part
                 )
         var res = calcer.get_score()
-        scores[b] = res
-        gains[b] = identical_mul_add(res, Float32(1), -score_before)
+        scores[unsafe_offset=b] = res
+        gains[unsafe_offset=b] = identical_mul_add(res, Float32(1), -score_before)
 
 
 def _plain_dims_candidates(
@@ -1814,10 +1814,10 @@ def _dynamic_cosine_range(
         while fold < fold_count:
             var learn_off = leaf * stripe + fold
             var test_off = leaf * stripe + fold + 1
-            var plw = part_stats[3 * learn_off]
-            var pls = part_stats[3 * learn_off + 1]
-            var ptw = part_stats[3 * test_off]
-            var pts = part_stats[3 * test_off + 1]
+            var plw = part_stats[unsafe_offset=3 * learn_off]
+            var pls = part_stats[unsafe_offset=3 * learn_off + 1]
+            var ptw = part_stats[unsafe_offset=3 * test_off]
+            var pts = part_stats[unsafe_offset=3 * test_off + 1]
             var h_learn = hist_line * (leaf * fold_count + fold) * 2
             var h_test = hist_line * (leaf * fold_count + fold + 1) * 2
             var vb = b_lo
@@ -1849,15 +1849,15 @@ def _dynamic_cosine_range(
                 vb += W
             for b in range(vb, b_hi):
                 var current = 2 * b
-                var sc = sptr[b]
-                var dn = dptr[b]
-                var wel = hptr[current + h_learn]
+                var sc = sptr[unsafe_offset=b]
+                var dn = dptr[unsafe_offset=b]
+                var wel = hptr[unsafe_offset=current + h_learn]
                 var wer = max(plw - wel, Float32(0.0))
-                var sel = hptr[current + h_learn + 1]
+                var sel = hptr[unsafe_offset=current + h_learn + 1]
                 var ser = pls - sel
-                var wtl = hptr[current + h_test]
+                var wtl = hptr[unsafe_offset=current + h_test]
                 var wtr = max(ptw - wtl, Float32(0.0))
-                var stl = hptr[current + h_test + 1]
+                var stl = hptr[unsafe_offset=current + h_test + 1]
                 var sum_tr = pts - stl
                 var mu_l = Float32(0.0)
                 if wel > Float32(0.0):
@@ -1871,27 +1871,27 @@ def _dynamic_cosine_range(
                     mu_r = ser / (wer + l2)
                 sc = identical_mul_add(sum_tr, mu_r, sc)
                 dn = identical_mul_add(wtr * mu_r, mu_r, dn)
-                sptr[b] = sc
-                dptr[b] = dn
+                sptr[unsafe_offset=b] = sc
+                dptr[unsafe_offset=b] = dn
             fold += 2
     var last_feature = -1
     var last_draw = Float32(0.0)
     for b in range(b_lo, b_hi):
-        var sc = sptr[b]
-        var denum_sqr = dptr[b]
+        var sc = sptr[unsafe_offset=b]
+        var denum_sqr = dptr[unsafe_offset=b]
         sc = cosine_cost(sc, denum_sqr)
         sc *= Float32(1.0)
         var noisy = sc
         if score_std_dev != Float32(0.0):
-            if bf_feature[b] != last_feature:
+            if bf_feature[unsafe_offset=b] != last_feature:
                 var nseed = advance_seed_k(
-                    helper_seed + UInt64(UInt32(bf_feature[b])), 4
+                    helper_seed + UInt64(UInt32(bf_feature[unsafe_offset=b])), 4
                 )
                 last_draw = next_normal_f(nseed)[0]
-                last_feature = bf_feature[b]
+                last_feature = bf_feature[unsafe_offset=b]
             noisy = identical_mul_add(last_draw, score_std_dev, noisy)
-        noisy_out[b] = noisy
-        gain_out[b] = (noisy - score_before) * Float32(1.0)
+        noisy_out[unsafe_offset=b] = noisy
+        gain_out[unsafe_offset=b] = (noisy - score_before) * Float32(1.0)
 
 
 def _dynamic_cosine_candidates(
@@ -2065,9 +2065,9 @@ def _ord_all_finite(values: List[Float32]) -> Bool:
     def scan(unit: Int) {imm chunk, imm n, imm v_p, imm bad_p}:
         var found = 0
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            if not isfinite(v_p[i]):
+            if not isfinite(v_p[unsafe_offset=i]):
                 found = 1
-        bad_p[unit] = found
+        bad_p[unsafe_offset=unit] = found
 
     host_parallelize(scan, units)
     var any_bad = 0
@@ -2090,7 +2090,7 @@ def _ord_fold_doc_ids(
 
     def rows(unit: Int) {imm chunk, imm size, imm offset, imm perm_p, imm doc_p}:
         for i in range(unit * chunk, min(size, (unit + 1) * chunk)):
-            doc_p[offset + i] = perm_p[i]
+            doc_p[unsafe_offset=offset + i] = perm_p[unsafe_offset=i]
 
     host_parallelize(rows, units)
     _ = len(permutation)
@@ -2124,10 +2124,10 @@ def _ord_rmse_fold_targets(
 
     def rows(unit: Int) {imm chunk, imm size, imm offset, imm y_p, imm w_p, imm perm_p, imm cursor_p, imm sw_p, imm sg_p}:
         for i in range(unit * chunk, min(size, (unit + 1) * chunk)):
-            var row = perm_p[i]
-            var wi = w_p[row]
-            sw_p[offset + i] = wi
-            sg_p[offset + i] = ftz(identical_mul(wi, y_p[row] - cursor_p[i]))
+            var row = perm_p[unsafe_offset=i]
+            var wi = w_p[unsafe_offset=row]
+            sw_p[unsafe_offset=offset + i] = wi
+            sg_p[unsafe_offset=offset + i] = ftz(identical_mul(wi, y_p[unsafe_offset=row] - cursor_p[unsafe_offset=i]))
 
     host_parallelize(rows, units)
     _ = len(y)
@@ -2572,14 +2572,14 @@ def _ordered_bootstrap_draws(
 
     def thread_draws(unit: Int) {imm chunk, imm stride, imm total, imm kind, imm param, imm seeds_p, imm draws_p}:
         for gid in range(unit * chunk, min(stride, (unit + 1) * chunk)):
-            var s = seeds_p[gid]
+            var s = seeds_p[unsafe_offset=gid]
             var i = gid
             while i < total:
                 # the one draw body (gbdt/gpu_util/bootstrap_body.mojo)
                 var bw = bootstrap_draw(kind, param, s)
-                draws_p[i] = draws_p[i] * bw
+                draws_p[unsafe_offset=i] = draws_p[unsafe_offset=i] * bw
                 i += stride
-            seeds_p[gid] = s
+            seeds_p[unsafe_offset=gid] = s
 
     host_parallelize(thread_draws, units)
     _ = len(seeds)
@@ -2668,12 +2668,12 @@ def _ord_prefix_gather(
 
     def rows(unit: Int) {imm chunk, imm n, imm has_w, imm y_p, imm w_p, imm perm_p, imm bins_p, imm cursor_p, imm gy_p, imm gw_p, imm gc_p, imm gb_p}:
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var row = perm_p[i]
-            gy_p[i] = y_p[row]
+            var row = perm_p[unsafe_offset=i]
+            gy_p[unsafe_offset=i] = y_p[unsafe_offset=row]
             if has_w:
-                gw_p[i] = w_p[row]
-            gc_p[i] = cursor_p[i]
-            gb_p[i] = bins_p[row]
+                gw_p[unsafe_offset=i] = w_p[unsafe_offset=row]
+            gc_p[unsafe_offset=i] = cursor_p[unsafe_offset=i]
+            gb_p[unsafe_offset=i] = bins_p[unsafe_offset=row]
 
     host_parallelize(rows, units)
     _ = len(y)
@@ -2717,8 +2717,8 @@ def _ord_counting_sort(
     def count(unit: Int) {imm chunk, imm n, imm n_leaves, imm gb_p, imm starts_p}:
         var base = unit * n_leaves
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var k = base + gb_p[r]
-            starts_p[k] = starts_p[k] + 1
+            var k = base + gb_p[unsafe_offset=r]
+            starts_p[unsafe_offset=k] = starts_p[unsafe_offset=k] + 1
 
     host_parallelize(count, units)
     var running = 0
@@ -2733,9 +2733,9 @@ def _ord_counting_sort(
     def place(unit: Int) {imm chunk, imm n, imm n_leaves, imm gb_p, imm starts_p, imm row_p}:
         var base = unit * n_leaves
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var at = starts_p[base + gb_p[r]]
-            row_p[at] = r
-            starts_p[base + gb_p[r]] = at + 1
+            var at = starts_p[unsafe_offset=base + gb_p[unsafe_offset=r]]
+            row_p[unsafe_offset=at] = r
+            starts_p[unsafe_offset=base + gb_p[unsafe_offset=r]] = at + 1
 
     host_parallelize(place, units)
     _ = len(gb)
@@ -2763,11 +2763,11 @@ def _ord_rmse_planes(
 
     def rows(unit: Int) {imm chunk, imm n, imm target_p, imm weight_p, imm cursor_p, imm stats_p}:
         for pos in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var moved = cursor_p[pos] + Float32(0.0)
-            cursor_p[pos] = moved
-            var weight = weight_p[pos]
-            stats_p[pos] = ftz(weight * (target_p[pos] - moved))
-            stats_p[n + pos] = ftz(weight * Float32(1.0))
+            var moved = cursor_p[unsafe_offset=pos] + Float32(0.0)
+            cursor_p[unsafe_offset=pos] = moved
+            var weight = weight_p[unsafe_offset=pos]
+            stats_p[unsafe_offset=pos] = ftz(weight * (target_p[unsafe_offset=pos] - moved))
+            stats_p[unsafe_offset=n + pos] = ftz(weight * Float32(1.0))
 
     host_parallelize(rows, units)
     _ = len(t_target)
@@ -2801,8 +2801,8 @@ def _ord_apply_leaves(
 
     def rows(unit: Int) {imm chunk, imm apply_size, imm leaves_p, imm bins_p, imm perm_p, imm cursor_p}:
         for i in range(unit * chunk, min(apply_size, (unit + 1) * chunk)):
-            var leaf = bins_p[perm_p[i]]
-            cursor_p[i] = cursor_p[i] + leaves_p[leaf]
+            var leaf = bins_p[unsafe_offset=perm_p[unsafe_offset=i]]
+            cursor_p[unsafe_offset=i] = cursor_p[unsafe_offset=i] + leaves_p[unsafe_offset=leaf]
 
     host_parallelize(rows, units)
     _ = len(scaled)
@@ -2834,7 +2834,7 @@ def _add_tree_values(
 
     def rows(unit: Int) {imm chunk, imm n, imm cursor_p, imm bins_p, imm values_p}:
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            cursor_p[r] = cursor_p[r] + values_p[bins_p[r]]
+            cursor_p[unsafe_offset=r] = cursor_p[unsafe_offset=r] + values_p[unsafe_offset=bins_p[unsafe_offset=r]]
 
     host_parallelize(rows, units)
     _ = len(cursor)
@@ -2897,21 +2897,21 @@ def _ordered_leaf_bins(
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
             var leaf = 0
             for level in range(depth):
-                if (cp[op[level] + r] & mp[level]) > vp[level]:
+                if (cp[unsafe_offset=op[unsafe_offset=level] + r] & mp[unsafe_offset=level]) > vp[unsafe_offset=level]:
                     leaf += 1 << level
-            bp[r] = leaf
+            bp[unsafe_offset=r] = leaf
 
     def rows_take_bin(unit: Int) {imm chunk, imm n_rows, imm depth, imm cp, imm op, imm mp, imm vp, imm ep, imm bp}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
             var leaf = 0
             for level in range(depth):
-                var word = cp[op[level] + r] & mp[level]
-                var right = word > vp[level]
-                if ep[level] != UInt32(0):
-                    right = word == vp[level]
+                var word = cp[unsafe_offset=op[unsafe_offset=level] + r] & mp[unsafe_offset=level]
+                var right = word > vp[unsafe_offset=level]
+                if ep[unsafe_offset=level] != UInt32(0):
+                    right = word == vp[unsafe_offset=level]
                 if right:
                     leaf += 1 << level
-            bp[r] = leaf
+            bp[unsafe_offset=r] = leaf
 
     # a tree without a take-bin level keeps the threshold-only row loop
     if any_equal:
@@ -2936,7 +2936,7 @@ def _ord_widen_perm(src: List[UInt32], mut dst: List[Int]):
 
     def rows(unit: Int) {imm chunk, imm n, imm src_p, imm dst_p}:
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            dst_p[i] = Int(src_p[i])
+            dst_p[unsafe_offset=i] = Int(src_p[unsafe_offset=i])
 
     host_parallelize(rows, units)
     _ = len(src)
@@ -2980,19 +2980,19 @@ def _ord_fold_planes(
 
     def rows(unit: Int) {imm chunk, imm size, imm offset, imm objective, imm alpha, imm newton, imm has_w, imm y_p, imm w_p, imm perm_p, imm cursor_p, imm sw_p, imm sg_p, imm doc_p}:
         for i in range(unit * chunk, min(size, (unit + 1) * chunk)):
-            var row = perm_p[i]
-            doc_p[offset + i] = row
+            var row = perm_p[unsafe_offset=i]
+            doc_p[unsafe_offset=offset + i] = row
             var row_weight = Float32(1.0)
             if has_w:
-                row_weight = w_p[row]
+                row_weight = w_p[unsafe_offset=row]
             # `kernel_alpha` carries Logloss's border (the binding builds
             # the loss that way, as `_loss_row` reads it)
-            var lr_row = _loss_row(objective, y_p[row], cursor_p[i], alpha, row_weight)
+            var lr_row = _loss_row(objective, y_p[unsafe_offset=row], cursor_p[unsafe_offset=i], alpha, row_weight)
             var weight = row_weight
             if newton:
                 weight = lr_row.der2
-            sw_p[offset + i] = weight
-            sg_p[offset + i] = lr_row.der
+            sw_p[unsafe_offset=offset + i] = weight
+            sg_p[unsafe_offset=offset + i] = lr_row.der
 
     host_parallelize(rows, units)
     _ = len(y)
@@ -3015,13 +3015,13 @@ def _ord_noise_terms_range(
     terms: HostF32Ptr,
 ):
     for f in range(n_folds):
-        var first = max(lo, offsets[f] + bounds[2 * f])
-        var last = min(hi, offsets[f] + bounds[2 * f + 1])
+        var first = max(lo, offsets[unsafe_offset=f] + bounds[unsafe_offset=2 * f])
+        var last = min(hi, offsets[unsafe_offset=f] + bounds[unsafe_offset=2 * f + 1])
         for i in range(first, last):
-            var w = sw[i]
+            var w = sw[unsafe_offset=i]
             if w > Float32(0.0):
-                var q = ftz(sg[i] / w)
-                terms[i] = ftz(ftz(q * q) * w)
+                var q = ftz(sg[unsafe_offset=i] / w)
+                terms[unsafe_offset=i] = ftz(ftz(q * q) * w)
 
 
 def _ord_noise_terms(
@@ -3075,15 +3075,15 @@ def _ord_boot_abs_range(
     absv: HostF32Ptr,
 ):
     for f in range(n_folds):
-        var quality_from = offsets[f] + bounds[2 * f]
-        var first = max(lo, offsets[f])
-        var last = min(hi, offsets[f] + bounds[2 * f + 1])
+        var quality_from = offsets[unsafe_offset=f] + bounds[unsafe_offset=2 * f]
+        var first = max(lo, offsets[unsafe_offset=f])
+        var last = min(hi, offsets[unsafe_offset=f] + bounds[unsafe_offset=2 * f + 1])
         for i in range(first, last):
             if boot and i >= quality_from:
-                sw[i] = ftz(sw[i] * draws[i])
-                sg[i] = ftz(sg[i] * draws[i])
-            absv[2 * i] = abs(sw[i])
-            absv[2 * i + 1] = abs(sg[i])
+                sw[unsafe_offset=i] = ftz(sw[unsafe_offset=i] * draws[unsafe_offset=i])
+                sg[unsafe_offset=i] = ftz(sg[unsafe_offset=i] * draws[unsafe_offset=i])
+            absv[unsafe_offset=2 * i] = abs(sw[unsafe_offset=i])
+            absv[unsafe_offset=2 * i + 1] = abs(sg[unsafe_offset=i])
 
 
 def _ord_boot_abs(

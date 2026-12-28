@@ -2,11 +2,11 @@ diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
 --- a/optimize/min_methods_body.mojo
 +++ b/optimize/min_methods_body.mojo
 @@ -385,7 +385,7 @@
-         nfev += Int(st[ST_EVALS])
-         var beta = st[ST_BETA]  # the search formed it, and g'g, at the point it took
+         nfev += Int(st[unsafe_offset=ST_EVALS])
+         var beta = st[unsafe_offset=ST_BETA]  # the search formed it, and g'g, at the point it took
          for j in range(n):  # small-loop(over the variables)
--            p[j] = _nd_sub(_nd_mul(beta, p[j]), gt[j])
-+            p[j] = _nd_sub(_nd_mul(_nd_mul(Float32(0), beta), p[j]), gt[j])  # SABOTAGE (w730-cg-beta-dropped): steepest descent
+-            p[unsafe_offset=j] = _nd_sub(_nd_mul(beta, p[unsafe_offset=j]), gt[unsafe_offset=j])
++            p[unsafe_offset=j] = _nd_sub(_nd_mul(_nd_mul(Float32(0), beta), p[unsafe_offset=j]), gt[unsafe_offset=j])  # SABOTAGE (w730-cg-beta-dropped): steepest descent
          _copy(x, xt, n)
          _copy(g, gt, n)
-         gg = st[ST_GG]
+         gg = st[unsafe_offset=ST_GG]

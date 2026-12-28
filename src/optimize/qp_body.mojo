@@ -133,101 +133,101 @@ def _is_finite_bound(v: Float32) -> Bool:
 @always_inline
 def _qp_scale(ws: PF, n: Int, m: Int, lay: QpLayout, passes: Int):
     """osqp scaling.c scale_data: `passes` Ruiz passes over [P A'; A 0] with the cost scaling, then l and u by E."""
-    var Ps = ws + lay.p
-    var As = ws + lay.a
-    var q = ws + lay.q
-    var D = ws + lay.d
-    var E = ws + lay.e
-    var Dt = ws + lay.wn
-    var Et = ws + lay.wm
+    var Ps = ws.unsafe_offset(lay.p)
+    var As = ws.unsafe_offset(lay.a)
+    var q = ws.unsafe_offset(lay.q)
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
+    var Dt = ws.unsafe_offset(lay.wn)
+    var Et = ws.unsafe_offset(lay.wm)
     for j in range(n):  # small-loop(over the variables)
-        D[j] = Float32(1)
+        D[unsafe_offset=j] = Float32(1)
     for i in range(m):  # small-loop(over the rows)
-        E[i] = Float32(1)
+        E[unsafe_offset=i] = Float32(1)
     var c = Float32(1)
     for _ in range(passes):  # small-loop(over the scaling passes, a setting)
         # the KKT column norms: column j of [P; A], row i of A
         for j in range(n):  # small-loop(over the variables)
             var nrm = Float32(0)
             for k in range(n):  # small-loop(over P's column)
-                nrm = opt_max(nrm, opt_abs(Ps[k * n + j]))
+                nrm = opt_max(nrm, opt_abs(Ps[unsafe_offset=k * n + j]))
             for i in range(m):  # small-loop(over A's column)
-                nrm = opt_max(nrm, opt_abs(As[i * n + j]))
-            Dt[j] = _nd_div(Float32(1), opt_sqrt(_limit_scaling(nrm)))
+                nrm = opt_max(nrm, opt_abs(As[unsafe_offset=i * n + j]))
+            Dt[unsafe_offset=j] = _nd_div(Float32(1), opt_sqrt(_limit_scaling(nrm)))
         for i in range(m):  # small-loop(over the rows)
             var nrm = Float32(0)
             for j in range(n):  # small-loop(over A's row)
-                nrm = opt_max(nrm, opt_abs(As[i * n + j]))
-            Et[i] = _nd_div(Float32(1), opt_sqrt(_limit_scaling(nrm)))
+                nrm = opt_max(nrm, opt_abs(As[unsafe_offset=i * n + j]))
+            Et[unsafe_offset=i] = _nd_div(Float32(1), opt_sqrt(_limit_scaling(nrm)))
         for j in range(n):  # small-loop(over P's rows)
             for k in range(n):  # small-loop(over P's columns)
-                Ps[j * n + k] = _nd_mul(_nd_mul(Dt[j], Ps[j * n + k]), Dt[k])
+                Ps[unsafe_offset=j * n + k] = _nd_mul(_nd_mul(Dt[unsafe_offset=j], Ps[unsafe_offset=j * n + k]), Dt[unsafe_offset=k])
         for i in range(m):  # small-loop(over A's rows)
             for j in range(n):  # small-loop(over A's columns)
-                As[i * n + j] = _nd_mul(_nd_mul(Et[i], As[i * n + j]), Dt[j])
+                As[unsafe_offset=i * n + j] = _nd_mul(_nd_mul(Et[unsafe_offset=i], As[unsafe_offset=i * n + j]), Dt[unsafe_offset=j])
         for j in range(n):  # small-loop(over the variables)
-            D[j] = _nd_mul(D[j], Dt[j])
-            q[j] = _nd_mul(Dt[j], q[j])
+            D[unsafe_offset=j] = _nd_mul(D[unsafe_offset=j], Dt[unsafe_offset=j])
+            q[unsafe_offset=j] = _nd_mul(Dt[unsafe_offset=j], q[unsafe_offset=j])
         for i in range(m):  # small-loop(over the rows)
-            E[i] = _nd_mul(E[i], Et[i])
+            E[unsafe_offset=i] = _nd_mul(E[unsafe_offset=i], Et[unsafe_offset=i])
         # the cost scaling: the mean of P's column max-norms (ascending sum, then one division), against ||q||_inf
         var mean = Float32(0)
         for j in range(n):  # small-loop(over P's columns)
             var nrm = Float32(0)
             for k in range(n):  # small-loop(over P's column)
-                nrm = opt_max(nrm, opt_abs(Ps[k * n + j]))
+                nrm = opt_max(nrm, opt_abs(Ps[unsafe_offset=k * n + j]))
             mean = _nd_add(mean, nrm)
         mean = _nd_div(mean, Float32(n))
         var ct = _limit_scaling(opt_max(mean, opt_norm_inf(q, n)))
         ct = _nd_div(Float32(1), ct)
         for j in range(n * n):  # small-loop(over P's words)
-            Ps[j] = _nd_mul(ct, Ps[j])
+            Ps[unsafe_offset=j] = _nd_mul(ct, Ps[unsafe_offset=j])
         for j in range(n):  # small-loop(over q)
-            q[j] = _nd_mul(ct, q[j])
+            q[unsafe_offset=j] = _nd_mul(ct, q[unsafe_offset=j])
         c = _nd_mul(c, ct)
-    var l = ws + lay.l
-    var u = ws + lay.u
+    var l = ws.unsafe_offset(lay.l)
+    var u = ws.unsafe_offset(lay.u)
     for i in range(m):  # small-loop(over the rows): an infinite bound keeps its word (Q6)
-        if _is_finite_bound(l[i]):
-            l[i] = _nd_mul(E[i], l[i])
-        if _is_finite_bound(u[i]):
-            u[i] = _nd_mul(E[i], u[i])
-    ws[lay.s + QS_C] = c
+        if _is_finite_bound(l[unsafe_offset=i]):
+            l[unsafe_offset=i] = _nd_mul(E[unsafe_offset=i], l[unsafe_offset=i])
+        if _is_finite_bound(u[unsafe_offset=i]):
+            u[unsafe_offset=i] = _nd_mul(E[unsafe_offset=i], u[unsafe_offset=i])
+    ws[unsafe_offset=lay.s + QS_C] = c
 
 
 @always_inline
 def _qp_rho_vec(ws: PF, m: Int, lay: QpLayout, rho: Float32):
     """osqp auxil.c set_rho_vec: RHO_MIN for a free row, rho * 1e3 for an equality row, else rho."""
-    var l = ws + lay.l
-    var u = ws + lay.u
-    var rv = ws + lay.rho
+    var l = ws.unsafe_offset(lay.l)
+    var u = ws.unsafe_offset(lay.u)
+    var rv = ws.unsafe_offset(lay.rho)
     for i in range(m):  # small-loop(over the rows)
-        if l[i] < -QP_INFTY_TEST and u[i] > QP_INFTY_TEST:
-            rv[i] = QP_RHO_MIN
-        elif _nd_sub(u[i], l[i]) < QP_RHO_TOL:
-            rv[i] = _nd_mul(QP_RHO_EQ_OVER_INEQ, rho)
+        if l[unsafe_offset=i] < -QP_INFTY_TEST and u[unsafe_offset=i] > QP_INFTY_TEST:
+            rv[unsafe_offset=i] = QP_RHO_MIN
+        elif _nd_sub(u[unsafe_offset=i], l[unsafe_offset=i]) < QP_RHO_TOL:
+            rv[unsafe_offset=i] = _nd_mul(QP_RHO_EQ_OVER_INEQ, rho)
         else:
-            rv[i] = rho
-    ws[lay.s + QS_RHO] = rho
+            rv[unsafe_offset=i] = rho
+    ws[unsafe_offset=lay.s + QS_RHO] = rho
 
 
 @always_inline
 def _qp_factor(ws: PF, n: Int, m: Int, lay: QpLayout, sigma: Float32) -> Bool:
     """M = P + sigma I + A' diag(rho) A (lower triangle: entry (j, k), k <= j, the fold over the rows ascending),
     then its Cholesky factor in place. False when a pivot is not positive (Q5)."""
-    var Ps = ws + lay.p
-    var As = ws + lay.a
-    var rv = ws + lay.rho
-    var M = ws + lay.mm
+    var Ps = ws.unsafe_offset(lay.p)
+    var As = ws.unsafe_offset(lay.a)
+    var rv = ws.unsafe_offset(lay.rho)
+    var M = ws.unsafe_offset(lay.mm)
     for j in range(n):  # small-loop(over M's rows)
         for k in range(j + 1):  # small-loop(over the lower triangle of row j)
             var acc = Float32(0)
             for i in range(m):  # small-loop(over A's rows, ascending)
-                acc = _nd_add(acc, _nd_mul(_nd_mul(As[i * n + j], rv[i]), As[i * n + k]))
-            var v = _nd_add(Ps[j * n + k], acc)
+                acc = _nd_add(acc, _nd_mul(_nd_mul(As[unsafe_offset=i * n + j], rv[unsafe_offset=i]), As[unsafe_offset=i * n + k]))
+            var v = _nd_add(Ps[unsafe_offset=j * n + k], acc)
             if j == k:
                 v = _nd_add(v, sigma)
-            M[j * n + k] = v
+            M[unsafe_offset=j * n + k] = v
     return opt_cholesky(M, n)
 
 
@@ -255,42 +255,42 @@ def _qp_residuals(ws: PF, n: Int, m: Int, lay: QpLayout, eps_abs: Float32, eps_r
     """osqp auxil.c compute_pri_res / compute_dua_res / compute_pri_tol / compute_dua_tol (scaled_termination
     False). Uses wm (Ax), wn (Px) and zt (A'y over the n words it needs: zt has m >= 0 words, so A'y goes to xt)."""
     var r = QpResiduals()
-    var Ps = ws + lay.p
-    var As = ws + lay.a
-    var q = ws + lay.q
-    var D = ws + lay.d
-    var E = ws + lay.e
-    var x = ws + lay.x
-    var z = ws + lay.z
-    var y = ws + lay.y
-    var Ax = ws + lay.wm
-    var Px = ws + lay.wn
-    var Aty = ws + lay.xt
-    var c = ws[lay.s + QS_C]
+    var Ps = ws.unsafe_offset(lay.p)
+    var As = ws.unsafe_offset(lay.a)
+    var q = ws.unsafe_offset(lay.q)
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
+    var x = ws.unsafe_offset(lay.x)
+    var z = ws.unsafe_offset(lay.z)
+    var y = ws.unsafe_offset(lay.y)
+    var Ax = ws.unsafe_offset(lay.wm)
+    var Px = ws.unsafe_offset(lay.wn)
+    var Aty = ws.unsafe_offset(lay.xt)
+    var c = ws[unsafe_offset=lay.s + QS_C]
     for i in range(m):  # small-loop(over the rows)
-        Ax[i] = opt_dot(As + i * n, x, n)
+        Ax[unsafe_offset=i] = opt_dot(As.unsafe_offset(i * n), x, n)
     var pri = Float32(0)
     var nax = Float32(0)
     var nz = Float32(0)
     var sax = Float32(0)
     var sz = Float32(0)
     for i in range(m):  # small-loop(over the rows): max-norms, exact in any order
-        var ax_u = _nd_div(Ax[i], E[i])
-        var z_u = _nd_div(z[i], E[i])
+        var ax_u = _nd_div(Ax[unsafe_offset=i], E[unsafe_offset=i])
+        var z_u = _nd_div(z[unsafe_offset=i], E[unsafe_offset=i])
         pri = opt_max(pri, opt_abs(_nd_sub(ax_u, z_u)))
         nax = opt_max(nax, opt_abs(ax_u))
         nz = opt_max(nz, opt_abs(z_u))
-        sax = opt_max(sax, opt_abs(Ax[i]))
-        sz = opt_max(sz, opt_abs(z[i]))
-        if opt_is_nan(Ax[i]) or opt_is_nan(z[i]):
+        sax = opt_max(sax, opt_abs(Ax[unsafe_offset=i]))
+        sz = opt_max(sz, opt_abs(z[unsafe_offset=i]))
+        if opt_is_nan(Ax[unsafe_offset=i]) or opt_is_nan(z[unsafe_offset=i]):
             pri = _nd_nan()
     for j in range(n):  # small-loop(over the variables)
-        Px[j] = opt_dot(Ps + j * n, x, n)
+        Px[unsafe_offset=j] = opt_dot(Ps.unsafe_offset(j * n), x, n)
     for j in range(n):  # small-loop(over the variables): column j of A against y, ascending over the rows
         var acc = Float32(0)
         for i in range(m):  # small-loop(over the rows)
-            acc = _nd_add(acc, _nd_mul(As[i * n + j], y[i]))
-        Aty[j] = acc
+            acc = _nd_add(acc, _nd_mul(As[unsafe_offset=i * n + j], y[unsafe_offset=i]))
+        Aty[unsafe_offset=j] = acc
     var dua = Float32(0)
     var npx = Float32(0)
     var naty = Float32(0)
@@ -299,15 +299,15 @@ def _qp_residuals(ws: PF, n: Int, m: Int, lay: QpLayout, eps_abs: Float32, eps_r
     var saty = Float32(0)
     var sq = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        var cd = _nd_mul(c, D[j])
-        var g = _nd_add(_nd_add(Px[j], q[j]), Aty[j])
+        var cd = _nd_mul(c, D[unsafe_offset=j])
+        var g = _nd_add(_nd_add(Px[unsafe_offset=j], q[unsafe_offset=j]), Aty[unsafe_offset=j])
         dua = opt_max(dua, opt_abs(_nd_div(g, cd)))
-        npx = opt_max(npx, opt_abs(_nd_div(Px[j], cd)))
-        naty = opt_max(naty, opt_abs(_nd_div(Aty[j], cd)))
-        nq = opt_max(nq, opt_abs(_nd_div(q[j], cd)))
-        spx = opt_max(spx, opt_abs(Px[j]))
-        saty = opt_max(saty, opt_abs(Aty[j]))
-        sq = opt_max(sq, opt_abs(q[j]))
+        npx = opt_max(npx, opt_abs(_nd_div(Px[unsafe_offset=j], cd)))
+        naty = opt_max(naty, opt_abs(_nd_div(Aty[unsafe_offset=j], cd)))
+        nq = opt_max(nq, opt_abs(_nd_div(q[unsafe_offset=j], cd)))
+        spx = opt_max(spx, opt_abs(Px[unsafe_offset=j]))
+        saty = opt_max(saty, opt_abs(Aty[unsafe_offset=j]))
+        sq = opt_max(sq, opt_abs(q[unsafe_offset=j]))
         if opt_is_nan(g):
             dua = _nd_nan()
     r.pri = pri
@@ -322,62 +322,62 @@ def _qp_residuals(ws: PF, n: Int, m: Int, lay: QpLayout, eps_abs: Float32, eps_r
 @always_inline
 def _qp_primal_infeasible(ws: PF, n: Int, m: Int, lay: QpLayout, eps: Float32) -> Bool:
     """osqp auxil.c is_primal_infeasible on the last delta y, projected on the normal cone of the infinite bounds."""
-    var As = ws + lay.a
-    var D = ws + lay.d
-    var E = ws + lay.e
-    var l = ws + lay.l
-    var u = ws + lay.u
-    var dy = ws + lay.dy
-    var dyp = ws + lay.wm
-    var Atdy = ws + lay.xt
+    var As = ws.unsafe_offset(lay.a)
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
+    var l = ws.unsafe_offset(lay.l)
+    var u = ws.unsafe_offset(lay.u)
+    var dy = ws.unsafe_offset(lay.dy)
+    var dyp = ws.unsafe_offset(lay.wm)
+    var Atdy = ws.unsafe_offset(lay.xt)
     var norm_dy = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        var v = dy[i]
-        if not _is_finite_bound(u[i]):
+        var v = dy[unsafe_offset=i]
+        if not _is_finite_bound(u[unsafe_offset=i]):
             v = opt_min(v, Float32(0))
-        if not _is_finite_bound(l[i]):
+        if not _is_finite_bound(l[unsafe_offset=i]):
             v = opt_max(v, Float32(0))
-        dyp[i] = v
-        norm_dy = opt_max(norm_dy, opt_abs(_nd_mul(E[i], v)))
+        dyp[unsafe_offset=i] = v
+        norm_dy = opt_max(norm_dy, opt_abs(_nd_mul(E[unsafe_offset=i], v)))
     if not (norm_dy > eps):
         return False
     # u' max(dy, 0) and l' min(dy, 0), each folded ascending, then added (an infinite bound meets a zero component)
     var up = Float32(0)
     var lo = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        var v = dyp[i]
+        var v = dyp[unsafe_offset=i]
         if v > Float32(0):
-            up = _nd_add(up, _nd_mul(u[i], v))
+            up = _nd_add(up, _nd_mul(u[unsafe_offset=i], v))
         if v < Float32(0):
-            lo = _nd_add(lo, _nd_mul(l[i], v))
+            lo = _nd_add(lo, _nd_mul(l[unsafe_offset=i], v))
     var bound = _nd_mul(eps, norm_dy)
     if not (_nd_add(up, lo) < bound):
         return False
     for j in range(n):  # small-loop(over the variables)
         var acc = Float32(0)
         for i in range(m):  # small-loop(over the rows)
-            acc = _nd_add(acc, _nd_mul(As[i * n + j], dyp[i]))
-        Atdy[j] = _nd_div(acc, D[j])
+            acc = _nd_add(acc, _nd_mul(As[unsafe_offset=i * n + j], dyp[unsafe_offset=i]))
+        Atdy[unsafe_offset=j] = _nd_div(acc, D[unsafe_offset=j])
     return opt_norm_inf(Atdy, n) < bound
 
 
 @always_inline
 def _qp_dual_infeasible(ws: PF, n: Int, m: Int, lay: QpLayout, eps: Float32) -> Bool:
     """osqp auxil.c is_dual_infeasible on the last delta x."""
-    var Ps = ws + lay.p
-    var As = ws + lay.a
-    var q = ws + lay.q
-    var D = ws + lay.d
-    var E = ws + lay.e
-    var l = ws + lay.l
-    var u = ws + lay.u
-    var dx = ws + lay.dx
-    var Pdx = ws + lay.wn
-    var Adx = ws + lay.zt
-    var c = ws[lay.s + QS_C]
+    var Ps = ws.unsafe_offset(lay.p)
+    var As = ws.unsafe_offset(lay.a)
+    var q = ws.unsafe_offset(lay.q)
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
+    var l = ws.unsafe_offset(lay.l)
+    var u = ws.unsafe_offset(lay.u)
+    var dx = ws.unsafe_offset(lay.dx)
+    var Pdx = ws.unsafe_offset(lay.wn)
+    var Adx = ws.unsafe_offset(lay.zt)
+    var c = ws[unsafe_offset=lay.s + QS_C]
     var norm_dx = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        norm_dx = opt_max(norm_dx, opt_abs(_nd_mul(D[j], dx[j])))
+        norm_dx = opt_max(norm_dx, opt_abs(_nd_mul(D[unsafe_offset=j], dx[unsafe_offset=j])))
     if not (norm_dx > eps):
         return False
     var bound = _nd_mul(eps, norm_dx)
@@ -385,15 +385,15 @@ def _qp_dual_infeasible(ws: PF, n: Int, m: Int, lay: QpLayout, eps: Float32) -> 
     if not (opt_dot(q, dx, n) < -cbound):
         return False
     for j in range(n):  # small-loop(over the variables)
-        Pdx[j] = _nd_div(opt_dot(Ps + j * n, dx, n), D[j])
+        Pdx[unsafe_offset=j] = _nd_div(opt_dot(Ps.unsafe_offset(j * n), dx, n), D[unsafe_offset=j])
     if not (opt_norm_inf(Pdx, n) < cbound):
         return False
     for i in range(m):  # small-loop(over the rows)
-        var v = _nd_div(opt_dot(As + i * n, dx, n), E[i])
-        Adx[i] = v
-        if _is_finite_bound(u[i]) and v > bound:
+        var v = _nd_div(opt_dot(As.unsafe_offset(i * n), dx, n), E[unsafe_offset=i])
+        Adx[unsafe_offset=i] = v
+        if _is_finite_bound(u[unsafe_offset=i]) and v > bound:
             return False
-        if _is_finite_bound(l[i]) and v < -bound:
+        if _is_finite_bound(l[unsafe_offset=i]) and v < -bound:
             return False
     return True
 
@@ -406,9 +406,9 @@ def _qp_original_objective(P: PF, q: PF, x: PF, n: Int) -> Float32:
     for j in range(n):  # small-loop(over the rows of P)
         var acc = Float32(0)
         for k in range(n):  # small-loop(over row j of the symmetric P)
-            var pjk = P[j * n + k] if j <= k else P[k * n + j]
-            acc = _nd_add(acc, _nd_mul(pjk, x[k]))
-        quad = _nd_add(quad, _nd_mul(x[j], acc))
+            var pjk = P[unsafe_offset=j * n + k] if j <= k else P[unsafe_offset=k * n + j]
+            acc = _nd_add(acc, _nd_mul(pjk, x[unsafe_offset=k]))
+        quad = _nd_add(quad, _nd_mul(x[unsafe_offset=j], acc))
     return _nd_add(_nd_mul(Float32(0.5), quad), opt_dot(q, x, n))
 
 
@@ -416,103 +416,103 @@ def _qp_original_objective(P: PF, q: PF, x: PF, n: Int) -> Float32:
 def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, pi: PI, pf: PF, ws: PF):
     """Problem `b` of the batch: its inputs at b times each stride (optimize/words.mojo), its scratch at `ws`
     (`opt_qp_scratch` words, this problem's alone), its outputs x_out[b], y_out[b] and info[b]."""
-    var n = Int(pi[QW_N])
-    var m = Int(pi[QW_M])
-    var max_iter = Int(pi[QW_MAX_ITER])
-    var check = Int(pi[QW_CHECK])
-    var scaling = Int(pi[QW_SCALING])
-    var adapt = Int(pi[QW_ADAPT]) != 0
-    var interval = Int(pi[QW_ADAPT_INTERVAL])
-    var rho = pf[QF_RHO]
-    var sigma = pf[QF_SIGMA]
-    var alpha = pf[QF_ALPHA]
+    var n = Int(pi[unsafe_offset=QW_N])
+    var m = Int(pi[unsafe_offset=QW_M])
+    var max_iter = Int(pi[unsafe_offset=QW_MAX_ITER])
+    var check = Int(pi[unsafe_offset=QW_CHECK])
+    var scaling = Int(pi[unsafe_offset=QW_SCALING])
+    var adapt = Int(pi[unsafe_offset=QW_ADAPT]) != 0
+    var interval = Int(pi[unsafe_offset=QW_ADAPT_INTERVAL])
+    var rho = pf[unsafe_offset=QF_RHO]
+    var sigma = pf[unsafe_offset=QF_SIGMA]
+    var alpha = pf[unsafe_offset=QF_ALPHA]
     var om = _nd_sub(Float32(1), alpha)
-    var eps_abs = pf[QF_EPS_ABS]
-    var eps_rel = pf[QF_EPS_REL]
-    var eps_pinf = pf[QF_EPS_PINF]
-    var eps_dinf = pf[QF_EPS_DINF]
-    var tol = pf[QF_ADAPT_TOL]
-    var Pb = P + b * Int(pi[QW_SP])
-    var qb = q + b * Int(pi[QW_SQ])
-    var Ab = A + b * Int(pi[QW_SA])
-    var lb = l + b * Int(pi[QW_SL])
-    var ub = u + b * Int(pi[QW_SU])
-    var xb = xo + b * n
-    var yb = yo + b * m
-    var ib = info + b * QI_LEN
+    var eps_abs = pf[unsafe_offset=QF_EPS_ABS]
+    var eps_rel = pf[unsafe_offset=QF_EPS_REL]
+    var eps_pinf = pf[unsafe_offset=QF_EPS_PINF]
+    var eps_dinf = pf[unsafe_offset=QF_EPS_DINF]
+    var tol = pf[unsafe_offset=QF_ADAPT_TOL]
+    var Pb = P.unsafe_offset(b * Int(pi[unsafe_offset=QW_SP]))
+    var qb = q.unsafe_offset(b * Int(pi[unsafe_offset=QW_SQ]))
+    var Ab = A.unsafe_offset(b * Int(pi[unsafe_offset=QW_SA]))
+    var lb = l.unsafe_offset(b * Int(pi[unsafe_offset=QW_SL]))
+    var ub = u.unsafe_offset(b * Int(pi[unsafe_offset=QW_SU]))
+    var xb = xo.unsafe_offset(b * n)
+    var yb = yo.unsafe_offset(b * m)
+    var ib = info.unsafe_offset(b * QI_LEN)
     var lay = QpLayout(n, m)
     # the problem's data into its scratch: P symmetric from its upper triangle, the bounds clamped to +-OSQP_INFTY
-    var Ps = ws + lay.p
+    var Ps = ws.unsafe_offset(lay.p)
     for j in range(n):  # small-loop(over P's rows)
         for k in range(n):  # small-loop(over P's columns)
-            Ps[j * n + k] = Pb[j * n + k] if j <= k else Pb[k * n + j]
-    var As = ws + lay.a
+            Ps[unsafe_offset=j * n + k] = Pb[unsafe_offset=j * n + k] if j <= k else Pb[unsafe_offset=k * n + j]
+    var As = ws.unsafe_offset(lay.a)
     for t in range(m * n):  # small-loop(over A's words)
-        As[t] = Ab[t]
-    var qs = ws + lay.q
+        As[unsafe_offset=t] = Ab[unsafe_offset=t]
+    var qs = ws.unsafe_offset(lay.q)
     for j in range(n):  # small-loop(over q)
-        qs[j] = qb[j]
-    var ls = ws + lay.l
-    var us = ws + lay.u
+        qs[unsafe_offset=j] = qb[unsafe_offset=j]
+    var ls = ws.unsafe_offset(lay.l)
+    var us = ws.unsafe_offset(lay.u)
     for i in range(m):  # small-loop(over the bounds)
-        ls[i] = opt_max(lb[i], -QP_INFTY)
-        us[i] = opt_min(ub[i], QP_INFTY)
+        ls[unsafe_offset=i] = opt_max(lb[unsafe_offset=i], -QP_INFTY)
+        us[unsafe_offset=i] = opt_min(ub[unsafe_offset=i], QP_INFTY)
     if scaling > 0:
         _qp_scale(ws, n, m, lay, scaling)
     else:
         for j in range(n):  # small-loop(over the variables)
-            ws[lay.d + j] = Float32(1)
+            ws[unsafe_offset=lay.d + j] = Float32(1)
         for i in range(m):  # small-loop(over the rows)
-            ws[lay.e + i] = Float32(1)
-        ws[lay.s + QS_C] = Float32(1)
+            ws[unsafe_offset=lay.e + i] = Float32(1)
+        ws[unsafe_offset=lay.s + QS_C] = Float32(1)
     _qp_rho_vec(ws, m, lay, rho)
     var status = 0
     var iters = 0
     var res = QpResiduals()
     if not _qp_factor(ws, n, m, lay, sigma):
         status = QP_NON_CONVEX
-    var x = ws + lay.x
-    var xt = ws + lay.xt
-    var dx = ws + lay.dx
-    var z = ws + lay.z
-    var y = ws + lay.y
-    var zt = ws + lay.zt
-    var dy = ws + lay.dy
-    var rv = ws + lay.rho
-    var wm = ws + lay.wm
-    var M = ws + lay.mm
+    var x = ws.unsafe_offset(lay.x)
+    var xt = ws.unsafe_offset(lay.xt)
+    var dx = ws.unsafe_offset(lay.dx)
+    var z = ws.unsafe_offset(lay.z)
+    var y = ws.unsafe_offset(lay.y)
+    var zt = ws.unsafe_offset(lay.zt)
+    var dy = ws.unsafe_offset(lay.dy)
+    var rv = ws.unsafe_offset(lay.rho)
+    var wm = ws.unsafe_offset(lay.wm)
+    var M = ws.unsafe_offset(lay.mm)
     for j in range(n):  # small-loop(over the variables): the cold start
-        x[j] = Float32(0)
-        dx[j] = Float32(0)
+        x[unsafe_offset=j] = Float32(0)
+        dx[unsafe_offset=j] = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        z[i] = Float32(0)
-        y[i] = Float32(0)
-        dy[i] = Float32(0)
+        z[unsafe_offset=i] = Float32(0)
+        y[unsafe_offset=i] = Float32(0)
+        dy[unsafe_offset=i] = Float32(0)
     var k = 0
     while status == 0 and k < max_iter:  # small-loop(over the ADMM iterations, at most max_iter: a setting)
         k += 1
         # x~ = M^-1 (sigma x - q + A'(rho z - y))
         for i in range(m):  # small-loop(over the rows)
-            wm[i] = _nd_sub(_nd_mul(rv[i], z[i]), y[i])
+            wm[unsafe_offset=i] = _nd_sub(_nd_mul(rv[unsafe_offset=i], z[unsafe_offset=i]), y[unsafe_offset=i])
         for j in range(n):  # small-loop(over the variables)
             var acc = Float32(0)
             for i in range(m):  # small-loop(over the rows, ascending)
-                acc = _nd_add(acc, _nd_mul(As[i * n + j], wm[i]))
-            xt[j] = _nd_add(_nd_sub(_nd_mul(sigma, x[j]), qs[j]), acc)
+                acc = _nd_add(acc, _nd_mul(As[unsafe_offset=i * n + j], wm[unsafe_offset=i]))
+            xt[unsafe_offset=j] = _nd_add(_nd_sub(_nd_mul(sigma, x[unsafe_offset=j]), qs[unsafe_offset=j]), acc)
         opt_cholesky_solve(M, n, xt)
         for i in range(m):  # small-loop(over the rows)
-            zt[i] = opt_dot(As + i * n, xt, n)
+            zt[unsafe_offset=i] = opt_dot(As.unsafe_offset(i * n), xt, n)
         for j in range(n):  # small-loop(over the variables): the relaxed x and its step
-            var xn = _nd_add(_nd_mul(alpha, xt[j]), _nd_mul(om, x[j]))
-            dx[j] = _nd_sub(xn, x[j])
-            x[j] = xn
+            var xn = _nd_add(_nd_mul(alpha, xt[unsafe_offset=j]), _nd_mul(om, x[unsafe_offset=j]))
+            dx[unsafe_offset=j] = _nd_sub(xn, x[unsafe_offset=j])
+            x[unsafe_offset=j] = xn
         for i in range(m):  # small-loop(over the rows): the projection (Q6) and the dual step
-            var zr = _nd_add(_nd_mul(alpha, zt[i]), _nd_mul(om, z[i]))
-            var zn = opt_clamp(_nd_add(zr, _nd_div(y[i], rv[i])), ls[i], us[i])
-            var d = _nd_mul(rv[i], _nd_sub(zr, zn))
-            dy[i] = d
-            y[i] = _nd_add(y[i], d)
-            z[i] = zn
+            var zr = _nd_add(_nd_mul(alpha, zt[unsafe_offset=i]), _nd_mul(om, z[unsafe_offset=i]))
+            var zn = opt_clamp(_nd_add(zr, _nd_div(y[unsafe_offset=i], rv[unsafe_offset=i])), ls[unsafe_offset=i], us[unsafe_offset=i])
+            var d = _nd_mul(rv[unsafe_offset=i], _nd_sub(zr, zn))
+            dy[unsafe_offset=i] = d
+            y[unsafe_offset=i] = _nd_add(y[unsafe_offset=i], d)
+            z[unsafe_offset=i] = zn
         var at_check = (check > 0 and k % check == 0) or k == max_iter
         var at_adapt = adapt and interval > 0 and k % interval == 0
         if at_check or at_adapt:
@@ -547,27 +547,27 @@ def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, in
     iters = k
     if status == 0:
         status = QP_MAX_ITER
-    var D = ws + lay.d
-    var E = ws + lay.e
-    var c = ws[lay.s + QS_C]
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
+    var c = ws[unsafe_offset=lay.s + QS_C]
     var nan = _nd_nan()
     if status == QP_SOLVED or status == QP_MAX_ITER:
         for j in range(n):  # small-loop(over the variables): x = D x
-            xb[j] = _nd_mul(D[j], x[j])
+            xb[unsafe_offset=j] = _nd_mul(D[unsafe_offset=j], x[unsafe_offset=j])
         for i in range(m):  # small-loop(over the rows): y = E y / c
-            yb[i] = _nd_div(_nd_mul(E[i], y[i]), c)
-        ib[QI_OBJ] = _qp_original_objective(Pb, qb, xb, n)
+            yb[unsafe_offset=i] = _nd_div(_nd_mul(E[unsafe_offset=i], y[unsafe_offset=i]), c)
+        ib[unsafe_offset=QI_OBJ] = _qp_original_objective(Pb, qb, xb, n)
     else:
         for j in range(n):  # small-loop(over the variables)
-            xb[j] = nan
+            xb[unsafe_offset=j] = nan
         for i in range(m):  # small-loop(over the rows)
-            yb[i] = nan
+            yb[unsafe_offset=i] = nan
         # osqp auxil.c check_termination: a primal infeasible problem's obj_val is OSQP_INFTY, a dual infeasible one's
         # -OSQP_INFTY; only a non-convex stop (osqp's OSQP_NAN) leaves it NaN. It was NaN for every unsolved status
-        ib[QI_OBJ] = QP_INFTY if status == QP_PRIMAL_INFEASIBLE else (
+        ib[unsafe_offset=QI_OBJ] = QP_INFTY if status == QP_PRIMAL_INFEASIBLE else (
             -QP_INFTY if status == QP_DUAL_INFEASIBLE else nan)
-    ib[QI_STATUS] = Float32(status)
-    ib[QI_ITER] = Float32(iters)
-    ib[QI_PRI] = res.pri if iters > 0 else nan
-    ib[QI_DUA] = res.dua if iters > 0 else nan
-    ib[QI_RHO] = rho
+    ib[unsafe_offset=QI_STATUS] = Float32(status)
+    ib[unsafe_offset=QI_ITER] = Float32(iters)
+    ib[unsafe_offset=QI_PRI] = res.pri if iters > 0 else nan
+    ib[unsafe_offset=QI_DUA] = res.dua if iters > 0 else nan
+    ib[unsafe_offset=QI_RHO] = rho

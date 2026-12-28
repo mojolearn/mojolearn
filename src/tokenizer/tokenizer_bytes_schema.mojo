@@ -133,7 +133,7 @@ def _merge_word(value: SchemaValue, source: MutPointer[Float64, MutUntrackedOrig
     """Element `k` of a merge ARRAY as the exact int the door's `_int` takes (its words otherwise)."""
     if len(value.exact) > k:
         return Int(value.exact[k])
-    var x = source[k]
+    var x = source[unsafe_offset=k]
     if x != x or x - x != x - x or Float64(Int(x)) != x:
         ok = not schema_hook_refuse(validate, "TypeError: tokenizer " + name
             + " requires an exact int; Python scalar callbacks are unsupported")

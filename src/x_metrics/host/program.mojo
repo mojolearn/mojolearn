@@ -131,7 +131,7 @@ def _run(f: FP, qbase: IP, stages: Int, threads: Int, size: Int):
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
         var total = Int(qbase.unsafe_load(s * STAGE_INTS + 1))
-        var q = qbase + (s * STAGE_INTS + 2)
+        var q = qbase.unsafe_offset(s * STAGE_INTS + 2)
         var units = total
         if op == OP_SORT_MERGE:
             var n = Int(q.unsafe_load(0))

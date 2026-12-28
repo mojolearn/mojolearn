@@ -3,19 +3,19 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 +++ b/interpolate/piece_cells.mojo
 @@ -340,7 +340,7 @@
      if condition == END_FIRST or condition == END_SECOND:
-         var given = w[a.i8 + v] if first else w[a.i8 + a.i10 + v]
+         var given = w[unsafe_offset=a.i8 + v] if first else w[unsafe_offset=a.i8 + a.i10 + v]
          if condition == END_SECOND:
--            y[u] = dmul(near, given)
-+            y[u] = dmul(near, dadd(given, D64_ONE))  # SABOTAGE (w764-cubic-ends): a natural end bends
+-            y[unsafe_offset=u] = dmul(near, given)
++            y[unsafe_offset=u] = dmul(near, dadd(given, D64_ONE))  # SABOTAGE (w764-cubic-ends): a natural end bends
          else:
              var chord = _rise(a, w, v, 0 if first else n - 2)
-             y[u] = dmul(_THREE, dsub(chord, given) if first else dsub(given, chord))
+             y[unsafe_offset=u] = dmul(_THREE, dsub(chord, given) if first else dsub(given, chord))
 @@ -349,7 +349,7 @@
      var turn = _cubic_turn(a, w, v, 0 if first else n - 3, 1 if first else n - 2)
-     var span = dsub(w[a.i0 + 2], w[a.i0]) if first else dsub(w[a.i0 + n - 1], w[a.i0 + n - 3])
+     var span = dsub(w[unsafe_offset=a.i0 + 2], w[unsafe_offset=a.i0]) if first else dsub(w[unsafe_offset=a.i0 + n - 1], w[unsafe_offset=a.i0 + n - 3])
      # three points: the parabola's one bend; else the condition's equation (`ic_cubic_row`)
--    y[u] = dmul(near, ddiv(dmul(D64_TWO if condition == END_PARABOLA else _THREE, turn), span))
-+    y[u] = dmul(near, ddiv(dmul(_THREE, turn), span))  # SABOTAGE (w764-cubic-ends): the parabola's bend 3 / 2 times
+-    y[unsafe_offset=u] = dmul(near, ddiv(dmul(D64_TWO if condition == END_PARABOLA else _THREE, turn), span))
++    y[unsafe_offset=u] = dmul(near, ddiv(dmul(_THREE, turn), span))  # SABOTAGE (w764-cubic-ends): the parabola's bend 3 / 2 times
 
 
  @always_inline

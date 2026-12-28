@@ -93,7 +93,7 @@ def dpt_weights(lam: DptPtr, k: Int) -> List[Float32]:
     or NaN component's word is never read."""
     var w = List[Float32](length=k if k > 0 else 1, fill=Float32(0))
     for l in range(k):  # driver-loop: over the map's components (n_dcs words)
-        w[l] = dpt_weight(lam[l])
+        w[l] = dpt_weight(lam[unsafe_offset=l])
     return w^
 
 
@@ -106,16 +106,16 @@ def dpt_distance_cell(psi: DptPtr, lam: DptPtr, wts: DptPtr, stride: Int, k: Int
     var p = x * stride
     var weighted = Float32(0)
     for l in range(k):  # the fold over the components, ascending (Scanpy's first generator)
-        var v = lam[l]
+        var v = lam[unsafe_offset=l]
         if v < DPT_STATIONARY:
-            var c = wts[l]
-            var t = _dpt_mul(c, _dpt_sub(psi[r + l], psi[p + l]))
+            var c = wts[unsafe_offset=l]
+            var t = _dpt_mul(c, _dpt_sub(psi[unsafe_offset=r + l], psi[unsafe_offset=p + l]))
             weighted = _dpt_add(weighted, _dpt_mul(t, t))
     var stationary = Float32(0)
     for l in range(k):  # the stationary components, ascending (Scanpy's second generator)
-        var v = lam[l]
+        var v = lam[unsafe_offset=l]
         if v >= DPT_STATIONARY:
-            var d = _dpt_sub(psi[r + l], psi[p + l])
+            var d = _dpt_sub(psi[unsafe_offset=r + l], psi[unsafe_offset=p + l])
             stationary = _dpt_add(stationary, _dpt_mul(d, d))
     return identical_sqrt(_dpt_add(weighted, stationary))
 

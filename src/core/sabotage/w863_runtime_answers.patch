@@ -10,7 +10,7 @@
 
  def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
 @@ -369,7 +369,7 @@
-         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
+         return np_json_text(runtime_digest_array(a[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7]))
      if operation == RUNTIME_OP_ACTIVITY_BEGIN:
          activity_begin()
 -        return String("true")
@@ -20,7 +20,7 @@
      if operation == RUNTIME_OP_CHECK_VERDICT:
 @@ -380,9 +380,9 @@
          # is refused as Python refuses it
-         return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
+         return runtime_set_numeric_mode(a[unsafe_offset=1] != 0, _text_at(a[unsafe_offset=1], q[unsafe_offset=1]) if a[unsafe_offset=1] else String(""))
      if operation == RUNTIME_OP_MODE_POLICY_MASK:
 -        return String(mode_policy_mask())
 +        return String(mode_policy_mask() + 1)  # SABOTAGE w863-runtime-answers: the fold order's bit set
@@ -28,7 +28,7 @@
 -        return np_json_text(citation_text())
 +        return citation_text()  # SABOTAGE w863-runtime-answers: the bare text, no JSON string
      if operation == RUNTIME_OP_RESIDENT_OPEN:
-         return String(resident_open(q[_I_RESIDENT]))
+         return String(resident_open(q[unsafe_offset=_I_RESIDENT]))
      if operation == RUNTIME_OP_RESIDENT_CLOSE:
 @@ -418,7 +418,7 @@
      """The activity record as JSON in the keys and order of the Python binding's dict (bindings/_mojolearn_core_host.mojo

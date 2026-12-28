@@ -166,7 +166,7 @@ def int15_apple_geometry(m: Int) -> Int:
 def _stage_left[
     ROWS: Int, KB: Int, NT: Int, ST: Int
 ](
-    dst: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     hi: MutPointer[Int8, MutAnyOrigin],
     lo: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
@@ -196,14 +196,14 @@ def _stage_left[
                     v = Float32(Int32(hi.unsafe_load(at_))) * Float32(128.0) + Float32(
                         Int32(lo.unsafe_load(at_))
                     )
-                dst[(p4 + e) * ST + r] = v
+                dst[unsafe_offset=(p4 + e) * ST + r] = v
 
 
 @always_inline
 def _stage_piece_left[
     ROWS: Int, KB: Int, NT: Int, ST: Int
 ](
-    dst: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     q: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
     rows: Int,
@@ -227,14 +227,14 @@ def _stage_piece_left[
                 var v = Float32(0.0)
                 if gr < rows and k0 + p4 + e < k:
                     v = Float32(Int32(q.unsafe_load(gr * k + k0 + p4 + e)))
-                dst[(p4 + e) * ST + r] = v
+                dst[unsafe_offset=(p4 + e) * ST + r] = v
 
 
 @always_inline
 def _stage_right[
     ROWS: Int, KB: Int, NT: Int, ST: Int
 ](
-    dst: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     q: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
     rows: Int,
@@ -258,7 +258,7 @@ def _stage_right[
                 var v = Float32(0.0)
                 if gr < rows and k0 + p4 + e < k:
                     v = Float32(Int32(q.unsafe_load(gr * k + k0 + p4 + e)))
-                dst[r * ST + p4 + e] = v
+                dst[unsafe_offset=r * ST + p4 + e] = v
 
 
 def identical_gemm_int15_apple_kernel[
@@ -331,10 +331,10 @@ def identical_gemm_int15_apple_kernel[
             var bhf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
             var blf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
             comptime for fm in range(FM):
-                af[fm] = _amma_load_t(at + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                af[fm] = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
             comptime for fq in range(FN):
-                bhf[fq] = _amma_load_t(bth + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
-                blf[fq] = _amma_load_t(btl + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                bhf[fq] = _amma_load_t(bth.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
+                blf[fq] = _amma_load_t(btl.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
             comptime for fm in range(FM):
                 comptime for fq in range(FN):
                     hi_acc[fm * FN + fq] = _amma_mma(af[fm], bhf[fq], hi_acc[fm * FN + fq])
@@ -443,11 +443,11 @@ def identical_gemm_int15_apple4_kernel[
             var bhf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
             var blf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
             comptime for fm in range(FM):
-                ahf[fm] = _amma_load_t(ath + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
-                alf[fm] = _amma_load_t(atl + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                ahf[fm] = _amma_load_t(ath.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
+                alf[fm] = _amma_load_t(atl.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
             comptime for fq in range(FN):
-                bhf[fq] = _amma_load_t(bth + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
-                blf[fq] = _amma_load_t(btl + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                bhf[fq] = _amma_load_t(bth.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
+                blf[fq] = _amma_load_t(btl.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
             comptime for fm in range(FM):
                 comptime for fq in range(FN):
                     hh_acc[fm * FN + fq] = _amma_mma(ahf[fm], bhf[fq], hh_acc[fm * FN + fq])

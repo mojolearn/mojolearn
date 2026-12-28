@@ -38,11 +38,11 @@ def ivf_kmeans_fit_traced(
     it)."""
     var sum_word = sum_scale
     var weight_word = weight_scale
-    seam_kmeans_fit_traced_at(Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=x)), Int(UnsafePointer(to=weights)),
-                              Int(UnsafePointer(to=centroids)), Int(UnsafePointer(to=labels)),
-                              Int(UnsafePointer(to=params)), Int(UnsafePointer(to=sum_word)),
-                              Int(UnsafePointer(to=weight_word)), Int(UnsafePointer(to=trace)),
-                              Int(UnsafePointer(to=tag_prefix)), n_samples, n_features)
+    seam_kmeans_fit_traced_at(Int(Pointer(to=ctx)), Int(Pointer(to=x)), Int(Pointer(to=weights)),
+                              Int(Pointer(to=centroids)), Int(Pointer(to=labels)),
+                              Int(Pointer(to=params)), Int(Pointer(to=sum_word)),
+                              Int(Pointer(to=weight_word)), Int(Pointer(to=trace)),
+                              Int(Pointer(to=tag_prefix)), n_samples, n_features)
     # the two locals named again after the call: the callee read them through their addresses (the arguments are the
     # caller's, alive past this call)
     _ = sum_word
@@ -62,9 +62,9 @@ def ivf_kmeans_predict(
     n_features: Int,
 ) raises:
     """cluster/impl/kmeans.mojo `predict`: one assignment pass."""
-    seam_kmeans_predict_at(Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=x)), Int(UnsafePointer(to=x_norm)),
-                           Int(UnsafePointer(to=centroids)), Int(UnsafePointer(to=labels)),
-                           Int(UnsafePointer(to=min_dist)), Int(UnsafePointer(to=params)), n_samples, n_features)
+    seam_kmeans_predict_at(Int(Pointer(to=ctx)), Int(Pointer(to=x)), Int(Pointer(to=x_norm)),
+                           Int(Pointer(to=centroids)), Int(Pointer(to=labels)),
+                           Int(Pointer(to=min_dist)), Int(Pointer(to=params)), n_samples, n_features)
 
 
 @always_inline
@@ -75,4 +75,4 @@ def ivf_plan_sum_scale(
     n_features: Int,
 ) raises -> Float64:
     """cluster/estimator.mojo `plan_sum_scale`: the fixed-point multiplier of the design already on the device."""
-    return seam_plan_sum_scale_at(Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=x)), n_samples, n_features)
+    return seam_plan_sum_scale_at(Int(Pointer(to=ctx)), Int(Pointer(to=x)), n_samples, n_features)

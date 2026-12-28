@@ -5,8 +5,8 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
              whole1 = dadd(dmul(turns, dadd(last_whole, last_part)), before)
          else:
              whole1 = _area_to(x, v, a, w, part1)
--    w[a.i3 + v] = dcanon(dadd(dsub(whole1, whole0), dsub(part1, part0)))
-+    w[a.i3 + v] = dcanon(dadd(dadd(whole1, whole0), dadd(part1, part0)))  # SABOTAGE (w764-area-sum): the two ends added
+-    w[unsafe_offset=a.i3 + v] = dcanon(dadd(dsub(whole1, whole0), dsub(part1, part0)))
++    w[unsafe_offset=a.i3 + v] = dcanon(dadd(dadd(whole1, whole0), dadd(part1, part0)))  # SABOTAGE (w764-area-sum): the two ends added
 
 
  # ---------------------------------------------------------------- the roots of a piece

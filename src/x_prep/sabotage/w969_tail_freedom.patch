@@ -5,8 +5,8 @@ diff --git a/x_prep/score_tail.mojo b/x_prep/score_tail.mojo
  def gamma_tail_unit(t: Int, f: FP, q: IP):
      """The stage of GAMMA_TAIL_WORD. f[t] holds half a chi-squared statistic of q[0] degrees of freedom; it becomes the
      statistic's upper tail, Q(q[0] / 2, f[t])."""
--    f[t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[0]))), f[t])
-+    f[t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[0]) + 1)), f[t])  # SABOTAGE w969-tail-freedom: one degree more, both columns
+-    f[unsafe_offset=t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[unsafe_offset=0]))), f[unsafe_offset=t])
++    f[unsafe_offset=t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[unsafe_offset=0]) + 1)), f[unsafe_offset=t])  # SABOTAGE w969-tail-freedom: one degree more, both columns
 
 
  @always_inline

@@ -301,7 +301,7 @@ def _wrong_response_value(route: MetricRoute, cluster: EntryRef, label_words: Li
                 raise Error("member ABI: hinge_loss over predict needs one value per fit label")
             var kinds = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
             for c in range(row.lv_n):  # small-loop(the fit labels: their kinds)
-                if Int(kinds[2 * c + 1]) != SCORER_LABEL_NUMBER:
+                if Int(kinds[unsafe_offset=2 * c + 1]) != SCORER_LABEL_NUMBER:
                     raise Error(SCORER_NUMERIC_WORDS)
             var decisions = List[Float32]()
             _label_floats(label_words, row, response, count, decisions)
@@ -314,7 +314,7 @@ def _wrong_response_value(route: MetricRoute, cluster: EntryRef, label_words: Li
         if binary_column:
             var column = List[Float32](length=max(count, 1), fill=0.0)
             for i in range(count):  # driver-loop: over the side's rows (classes[-1]'s probability column)
-                column[i] = src[2 * i + 1]
+                column[i] = src[unsafe_offset=2 * i + 1]
             var value = msel_scorer_value(route, cluster, label_words, plain, truth, Int(column.unsafe_ptr()), count,
                                           classes, 1, positive, notices)
             _ = len(column)  # read by the program above
@@ -325,10 +325,10 @@ def _wrong_response_value(route: MetricRoute, cluster: EntryRef, label_words: Li
     var two_d = width > 1 and not binary_column
     if binary_column:
         for i in range(count):  # driver-loop: over the side's rows (classes[-1]'s column)
-            values.append(Float64(src[2 * i + 1]))
+            values.append(Float64(src[unsafe_offset=2 * i + 1]))
     else:
         for i in range(count * width):  # driver-loop: over the side's response words
-            values.append(Float64(src[i]))
+            values.append(Float64(src[unsafe_offset=i]))
     var kind_true = String("binary") if present <= 2 else String("multiclass")
     var kind_pred = _target_words(values, two_d, width)
     var merged = (kind_true == "binary" or kind_true == "multiclass") and (kind_pred == "binary"
@@ -421,12 +421,12 @@ def _unknown_label_words(row: MselScorer, truth: Int, count: Int) -> String:
         var g = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=row.given)
         var r = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.side_rows)
         for i in range(count):  # driver-loop: over the side's rows (printed words only, a refusal path)
-            values.append(g[Int(r[i])])
+            values.append(g[unsafe_offset=Int(r[unsafe_offset=i])])
         f32 = False
     else:
         var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
         for i in range(count):  # driver-loop: over the side's rows (printed words only, a refusal path)
-            values.append(Float64(t[i]))
+            values.append(Float64(t[unsafe_offset=i]))
     return "ValueError: Unknown label type: (" + _numpy_array_repr(values, f32) + ",)"
 
 
@@ -439,11 +439,11 @@ def _y_prob_range(response: Int, words: Int, less: Bool) raises:
     if words <= 0:
         return
     var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
-    var hi = p[0]
-    var lo = p[0]
+    var hi = p[unsafe_offset=0]
+    var lo = p[unsafe_offset=0]
     for i in range(1, words):  # driver-loop: over the side's response words (one max/min pass)
-        hi = max(hi, p[i])
-        lo = min(lo, p[i])
+        hi = max(hi, p[unsafe_offset=i])
+        lo = min(lo, p[unsafe_offset=i])
     if hi > 1.0:
         raise Error("ValueError: y_prob contains values greater than 1: " + String(hi))
     if lo < 0.0:
@@ -478,7 +478,7 @@ def _float_proba_value(route: MetricRoute, cluster: EntryRef, label_words: List[
     var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
     var yt = List[Float64](capacity=max(count, 1))
     for i in range(count):  # driver-loop: over the side's rows (the targets as numbers)
-        yt.append(Float64(t[i]))
+        yt.append(Float64(t[unsafe_offset=i]))
     var kt = _target_type(yt)
     var kinds: List[String] = ["binary", "multiclass", "continuous"]
     var width = max(cols, 1)
@@ -646,7 +646,7 @@ def _float_proba_value(route: MetricRoute, cluster: EntryRef, label_words: List[
         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
         column = List[Float32](length=max(count, 1), fill=0.0)
         for i in range(count):  # driver-loop: over the side's rows (the positive's probability column)
-            column[i] = src[2 * i + 1]
+            column[i] = src[unsafe_offset=2 * i + 1]
         pred = Int(column.unsafe_ptr())
         pred_cols = 1
     elif classes == 2 and width == 1:
@@ -678,7 +678,7 @@ def _float_roc_value(route: MetricRoute, cluster: EntryRef, label_words: List[St
     var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
     var yt = List[Float64](capacity=max(count, 1))
     for i in range(count):  # driver-loop: over the side's rows (the targets as numbers)
-        yt.append(Float64(t[i]))
+        yt.append(Float64(t[unsafe_offset=i]))
     var kt = _target_type(yt)
     var width = max(cols, 1)
     if kt == 1 or (kt == 0 and width > 2):
@@ -890,7 +890,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=response)
             var floats = List[Float32](length=max(count, 1), fill=0.0)
             for i in range(count):  # driver-loop: over the side's rows (the ids as float32)
-                floats[i] = Float32(Int(p[i]))
+                floats[i] = Float32(Int(p[unsafe_offset=i]))
             value = reg_metric_options_run(route, row.metric, truth, Int(floats.unsafe_ptr()), count, w, row.mo, row.ff,
                                            row.param, row.param_given, shown, warn)
             _ = len(floats)  # read by the program above
@@ -1163,15 +1163,15 @@ def _float_label_value(route: MetricRoute, cluster: EntryRef, label_words: List[
     var yt = List[Float64](capacity=max(count, 1))
     var yp = List[Float64](capacity=max(count, 1))
     for i in range(count):  # driver-loop: over the side's rows (the targets as numbers)
-        yt.append(Float64(t[i]))
+        yt.append(Float64(t[unsafe_offset=i]))
     if row.ids:
         var pi = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=response)
         for i in range(count):  # driver-loop: over the side's rows (the ids as numbers)
-            yp.append(Float64(Int(pi[i])))
+            yp.append(Float64(Int(pi[unsafe_offset=i])))
     else:
         var pf = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
         for i in range(count):  # driver-loop: over the side's rows (the predictions as numbers)
-            yp.append(Float64(pf[i]))
+            yp.append(Float64(pf[unsafe_offset=i]))
     var kt = _target_type(yt)
     var kp = _target_type(yp)
     var names: List[String] = ["binary", "multiclass", "continuous"]
@@ -1385,10 +1385,10 @@ def _check_listed(label_words: List[String], row: MselScorer, truth: Int, count:
     var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.sel_at)
     var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
     for i in range(count):  # driver-loop: over the side's rows (the first label outside the list)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         var listed = False
         for j in range(row.sel_n):  # small-loop(the caller's labels)
-            listed = listed or Int(sel[j]) == c
+            listed = listed or Int(sel[unsafe_offset=j]) == c
         if not listed:
             raise Error("KeyError: " + (label_words[c] if c < len(label_words) else String(c)))
 
@@ -1402,13 +1402,13 @@ def _label_floats(label_words: List[String], row: MselScorer, codes: Int, count:
     var c = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
     dst = List[Float32](length=max(count, 1), fill=0.0)
     for i in range(count):  # driver-loop: over the side's rows (their labels' values)
-        var k = Int(c[i])
+        var k = Int(c[unsafe_offset=i])
         if k < 0 or k >= row.lv_n:
             raise Error("ValueError: y codes outside [0, n_classes)")
-        if Int(lv[2 * k + 1]) == SCORER_LABEL_UNREAD:
+        if Int(lv[unsafe_offset=2 * k + 1]) == SCORER_LABEL_UNREAD:
             raise Error("ValueError: could not convert string to float: "
                         + (label_words[k] if k < len(label_words) else String(k)))
-        dst[i] = bitcast[DType.float32](lv[2 * k])
+        dst[i] = bitcast[DType.float32](lv[unsafe_offset=2 * k])
 
 
 def _label_regression(route: MetricRoute, label_words: List[String], row: MselScorer, truth: Int, response: Int,
@@ -1424,7 +1424,7 @@ def _label_regression(route: MetricRoute, label_words: List[String], row: MselSc
     if row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR:
         var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
         for c in range(row.lv_n):  # small-loop(the fit labels: their kinds)
-            if Int(lv[2 * c + 1]) != SCORER_LABEL_NUMBER:
+            if Int(lv[unsafe_offset=2 * c + 1]) != SCORER_LABEL_NUMBER:
                 raise Error(SCORER_NUMERIC_WORDS)
     var yt = List[Float32]()
     var yp = List[Float32]()
@@ -1460,14 +1460,14 @@ def _response_regression(route: MetricRoute, label_words: List[String], row: Mse
         if row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR:
             var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
             for c in range(row.lv_n):  # small-loop(the fit labels: their kinds)
-                if Int(lv[2 * c + 1]) != SCORER_LABEL_NUMBER:
+                if Int(lv[unsafe_offset=2 * c + 1]) != SCORER_LABEL_NUMBER:
                     raise Error(SCORER_NUMERIC_WORDS)
         _label_floats(label_words, row, truth, count, yt)
     else:
         var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
         yt = List[Float32](length=max(count, 1), fill=0.0)
         for i in range(count):  # driver-loop: over the side's rows (its targets)
-            yt[i] = t[i]
+            yt[i] = t[unsafe_offset=i]
     var width = max(cols, 1)
     var column = List[Float32]()
     var pred = response
@@ -1475,7 +1475,7 @@ def _response_regression(route: MetricRoute, label_words: List[String], row: Mse
         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
         column = List[Float32](length=max(count, 1), fill=0.0)
         for i in range(count):  # driver-loop: over the side's rows (classes[-1]'s probability column)
-            column[i] = src[2 * i + 1]
+            column[i] = src[unsafe_offset=2 * i + 1]
         pred = Int(column.unsafe_ptr())
         width = 1
     if width != 1:
@@ -1501,8 +1501,8 @@ def _multi_floats(row: MselScorer, label_words: List[String], codes: Int, count:
     var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=row.counts_at)
     var offsets = List[Int](length=outs, fill=0)
     for j in range(1, outs):  # small-loop(the outputs' first labels)
-        offsets[j] = offsets[j - 1] + counts[j - 1]
-    if offsets[outs - 1] + counts[outs - 1] != row.lv_n:
+        offsets[j] = offsets[j - 1] + counts[unsafe_offset=j - 1]
+    if offsets[outs - 1] + counts[unsafe_offset=outs - 1] != row.lv_n:
         raise Error("member ABI: a multi-output classifier's scorer needs one value per output label")
     var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
     var c = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
@@ -1510,20 +1510,20 @@ def _multi_floats(row: MselScorer, label_words: List[String], codes: Int, count:
     numeric = True
     for i in range(count * outs):  # driver-loop: over the side's rows x outputs (their labels' values)
         var j = i % outs
-        var k = Int(c[i])
-        if k < 0 or k >= counts[j]:
+        var k = Int(c[unsafe_offset=i])
+        if k < 0 or k >= counts[unsafe_offset=j]:
             raise Error("ValueError: y codes outside [0, n_classes)")
         var at = offsets[j] + k
-        var kind = Int(lv[2 * at + 1])
+        var kind = Int(lv[unsafe_offset=2 * at + 1])
         if kind != SCORER_LABEL_NUMBER:
             numeric = False
         if kind == SCORER_LABEL_UNREAD:
             if convert:
-                var word = Int(lv[2 * at])
+                var word = Int(lv[unsafe_offset=2 * at])
                 raise Error("ValueError: could not convert string to float: "
                             + (label_words[word] if word >= 0 and word < len(label_words) else String(at)))
             continue
-        dst[i] = bitcast[DType.float32](lv[2 * at])
+        dst[i] = bitcast[DType.float32](lv[unsafe_offset=2 * at])
 
 
 def _multi_label_regression(route: MetricRoute, label_words: List[String], row: MselScorer, truth: Int,
@@ -1538,7 +1538,7 @@ def _multi_label_regression(route: MetricRoute, label_words: List[String], row: 
     var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
     if row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR:
         for c in range(row.lv_n):  # small-loop(the outputs' labels: their kinds)
-            if Int(lv[2 * c + 1]) != SCORER_LABEL_NUMBER:
+            if Int(lv[unsafe_offset=2 * c + 1]) != SCORER_LABEL_NUMBER:
                 raise Error(SCORER_NUMERIC_WORDS)
     var yt = List[Float32]()
     var yp = List[Float32]()
@@ -1590,15 +1590,15 @@ def _multi_output_refusal(row: MselScorer, truth: Int, response: Int, count: Int
         yt = List[Float32](length=max(count * outs, 1), fill=0.0)
         yp = List[Float32](length=max(count * outs, 1), fill=0.0)
         for i in range(count * outs):  # driver-loop: over the side's rows x outputs (its targets)
-            yt[i] = t[i]
+            yt[i] = t[unsafe_offset=i]
         if row.ids:
             var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=response)
             for i in range(count * outs):  # driver-loop: over the side's rows x outputs (the ids as numbers)
-                yp[i] = Float32(Int(ip[i]))
+                yp[i] = Float32(Int(ip[unsafe_offset=i]))
         else:
             var fp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
             for i in range(count * outs):  # driver-loop: over the side's rows x outputs (its predictions)
-                yp[i] = fp[i]
+                yp[i] = fp[unsafe_offset=i]
     var type_true = _multi_type(yt, true_numeric)
     var type_pred = _multi_type(yp, pred_numeric)
     if type_true != type_pred:
@@ -1662,21 +1662,21 @@ def _multi_classes(row: MselScorer, label_words: List[String], mut widths: List[
         if row.mheld_at != 0:
             # the plan's held-class lists (owned by the caller for the whole RUN)
             held_n = len(MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=row.mheld_at)[
-                row.fold * outs + j])
+                unsafe_offset=row.fold * outs + j])
             held = Int(MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=row.mheld_at)[
-                row.fold * outs + j].unsafe_ptr())
-        var w = held_n if held_n > 0 else counts[j]
+                unsafe_offset=row.fold * outs + j].unsafe_ptr())
+        var w = held_n if held_n > 0 else counts[unsafe_offset=j]
         widths[j] = w
         var h = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held)
         for q in range(w):  # small-loop(output j's fold classes)
-            var c = Int(h[q]) if held_n > 0 else q
+            var c = Int(h[unsafe_offset=q]) if held_n > 0 else q
             var at = offset + c
             if at < 0 or 2 * at + 1 >= 2 * row.lv_n:
                 raise Error("member ABI: a multi-output classifier's scorer needs one value per output label")
-            var kind = Int(lv[2 * at + 1])
+            var kind = Int(lv[unsafe_offset=2 * at + 1])
             if kind == SCORER_LABEL_NUMBER:
                 numbers = True
-                var v = bitcast[DType.float32](lv[2 * at])
+                var v = bitcast[DType.float32](lv[unsafe_offset=2 * at])
                 if not (v >= -9.0e18 and v <= 9.0e18) or Float32(Float64(Int(v))) != v:
                     integral = False
                 if distinct == 0:
@@ -1689,16 +1689,16 @@ def _multi_classes(row: MselScorer, label_words: List[String], mut widths: List[
                     distinct = 3
             else:
                 texts = True
-                var key = String("v") + String(Int(lv[2 * at]))
+                var key = String("v") + String(Int(lv[unsafe_offset=2 * at]))
                 if kind == SCORER_LABEL_UNREAD:
-                    var word = Int(lv[2 * at])
+                    var word = Int(lv[unsafe_offset=2 * at])
                     key = String("r") + (label_words[word] if word >= 0 and word < len(label_words) else String(at))
                 var known = False
                 for s in range(len(seen_text)):  # small-loop(the distinct strings so far, at most three)
                     known = known or seen_text[s] == key
                 if not known and len(seen_text) < 3:
                     seen_text.append(key)
-        offset += counts[j]
+        offset += counts[unsafe_offset=j]
     for j in range(1, outs):  # small-loop(the outputs' class counts)
         if widths[j] != widths[0]:
             return _MC_LIST
@@ -1763,7 +1763,7 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
         if row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR:
             var lvk = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
             for c in range(row.lv_n):  # small-loop(the outputs' labels: their kinds)
-                if Int(lvk[2 * c + 1]) != SCORER_LABEL_NUMBER:
+                if Int(lvk[unsafe_offset=2 * c + 1]) != SCORER_LABEL_NUMBER:
                     raise Error(SCORER_NUMERIC_WORDS)
         var yv = List[Float32]()
         var numeric_v = True
@@ -1789,7 +1789,7 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
             var at = 0
             for j in range(m):  # small-loop(the outputs' blocks)
                 at += widths[j]
-                yp[i * m + j] = src[i * cols + at - 1]
+                yp[i * m + j] = src[unsafe_offset=i * cols + at - 1]
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
             shown = label_words[row.param_word].copy()
@@ -1858,8 +1858,8 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
             if row.sel_n != row.lv_n + 2:
                 raise Error("member ABI: a multi-output probability scorer's labels flags are cut short")
             var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.sel_at)
-            var empty_word = Int(flags[row.lv_n])
-            var one_word = Int(flags[row.lv_n + 1])
+            var empty_word = Int(flags[unsafe_offset=row.lv_n])
+            var one_word = Int(flags[unsafe_offset=row.lv_n + 1])
             if empty_word >= 0:
                 if empty_word >= len(label_words):
                     raise Error("member ABI: a search scorer's labels refusal word is missing")
@@ -1867,13 +1867,13 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
             var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=row.counts_at)
             var offsets = List[Int](length=m, fill=0)
             for j in range(1, m):  # small-loop(the outputs' first labels)
-                offsets[j] = offsets[j - 1] + counts[j - 1]
+                offsets[j] = offsets[j - 1] + counts[unsafe_offset=j - 1]
             var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
             for i in range(count * m):  # driver-loop: over the side's rows x outputs (is each label listed)
-                var at = offsets[i % m] + Int(t[i])
+                var at = offsets[i % m] + Int(t[unsafe_offset=i])
                 if at < 0 or at >= row.lv_n:
                     raise Error("ValueError: y codes outside [0, n_classes)")
-                if flags[at] == Int32(0):
+                if flags[unsafe_offset=at] == Int32(0):
                     raise Error("TypeError: unhashable type: 'numpy.ndarray'")
             if one_word >= 0:
                 if one_word >= len(label_words):
@@ -1894,7 +1894,7 @@ def _present_count(truth: Int, count: Int, classes: Int) -> Int:
     var seen = List[Bool](length=max(classes, 1), fill=False)
     var got = 0
     for i in range(count):  # driver-loop: over the side's rows (the classes y_true holds)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c >= 0 and c < classes and not seen[c]:
             seen[c] = True
             got += 1
@@ -1915,7 +1915,7 @@ def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth
         labels = List[Int32](unsafe_uninit_length=max(count, 1))
         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
         for i in range(count):  # driver-loop: over the side's rows (the true labels as int32)
-            var v = src[i]
+            var v = src[unsafe_offset=i]
             if not (v >= -2147483648.0 and v < 2147483648.0) or Float32(Int32(Int(v))) != v:
                 raise Error("ValueError: labels_true must hold integer labels that fit in int32")
             labels[i] = Int32(Int(v))
@@ -1994,8 +1994,8 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
                 seen[c] = True
                 present += 1
     for i in range(0 if device else count):  # driver-loop: over the side's rows (the present labels)
-        var a = Int(t[i])
-        var b = Int(p[i])
+        var a = Int(t[unsafe_offset=i])
+        var b = Int(p[unsafe_offset=i])
         if a < 0 or a >= classes or b < 0 or b >= classes:
             raise Error("ValueError: y codes outside [0, n_classes)")
         if not seen[a]:
@@ -2079,7 +2079,7 @@ def _check_weights(row: MselScorer, count: Int) raises:
     var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row.w_at)
     var most = Float32(0.0)
     for i in range(count):  # driver-loop: over the side's weights (the door's value checks)
-        var v = w[i]
+        var v = w[unsafe_offset=i]
         if not (v >= 0.0 and v - v == 0.0):
             raise Error("mojolearn " + caller + ": sample_weight must have finite nonnegative entries")
         most = max(most, v)

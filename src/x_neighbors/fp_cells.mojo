@@ -79,8 +79,8 @@ def fp_bit_counts(x: BP, i: Int, y: BP, j: Int, nb: Int, word: Int) -> Tuple[Int
     var inter = 0
     var uni = 0
     if word == 8:
-        var xw = x.bitcast[UInt64]()
-        var yw = y.bitcast[UInt64]()
+        var xw = x.unsafe_bitcast[UInt64]()
+        var yw = y.unsafe_bitcast[UInt64]()
         var nw = nb // 8
         var xo = i * nw
         var yo = j * nw
@@ -96,8 +96,8 @@ def fp_bit_counts(x: BP, i: Int, y: BP, j: Int, nb: Int, word: Int) -> Tuple[Int
             inter += Int(pop_count((both & 0xFFFFFFFF).cast[DType.uint32]())) + Int(pop_count((both >> 32).cast[DType.uint32]()))
             uni += Int(pop_count((either & 0xFFFFFFFF).cast[DType.uint32]())) + Int(pop_count((either >> 32).cast[DType.uint32]()))
     elif word == 4:
-        var xw = x.bitcast[UInt32]()
-        var yw = y.bitcast[UInt32]()
+        var xw = x.unsafe_bitcast[UInt32]()
+        var yw = y.unsafe_bitcast[UInt32]()
         var nw = nb // 4
         var xo = i * nw
         var yo = j * nw
@@ -178,6 +178,6 @@ def fp_value(x: BP, i: Int, y: BP, j: Int, width: Int, word: Int, metric: Int, d
     """One cell of either metric: `width` is the packed byte count of a row
     (Tanimoto) or its feature count (MinMax, the rows float32)."""
     if metric == FP_MINMAX:
-        return fp_minmax_cell(x.bitcast[Float32](), i, y.bitcast[Float32](), j, width, dist)
+        return fp_minmax_cell(x.unsafe_bitcast[Float32](), i, y.unsafe_bitcast[Float32](), j, width, dist)
     var c = fp_bit_counts(x, i, y, j, width, word)
     return fp_tanimoto_cell(c[0], c[1], dist)

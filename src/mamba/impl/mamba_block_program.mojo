@@ -40,6 +40,7 @@ Two owners:
 Same kernels, same launch order and same bytes as the resident session
 bodies the op lifted. No arithmetic here.
 """
+from std.memory.alloc import unsafe_alloc
 from std.atomic import Atomic, Ordering
 from transformer.weight_epoch import weight_epoch
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -447,14 +448,14 @@ struct MambaProgramCache(Defaultable, Movable):
 
 comptime MAMBA_PROGRAM_CACHE = SharedSlot[MambaProgramCache, ("MojolearnMambaProgramCacheIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnMambaProgramCacheFastV1")]
 
-comptime _ProgramPtr = UnsafePointer[MambaBlockProgram, MutUntrackedOrigin]
+comptime _ProgramPtr = Pointer[MambaBlockProgram, MutUntrackedOrigin]
 
 
-def _cache() raises -> UnsafePointer[MambaProgramCache, MutAnyOrigin]:
+def _cache() raises -> Pointer[MambaProgramCache, MutAnyOrigin]:
     return MAMBA_PROGRAM_CACHE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(c: UnsafePointer[MambaProgramCache, MutAnyOrigin]):
+def _lock(c: Pointer[MambaProgramCache, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](c[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the cache's lock word (held for one list step only)
         var expected = Int64(0)
@@ -465,7 +466,7 @@ def _lock(c: UnsafePointer[MambaProgramCache, MutAnyOrigin]):
             return
 
 
-def _unlock(c: UnsafePointer[MambaProgramCache, MutAnyOrigin]):
+def _unlock(c: Pointer[MambaProgramCache, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](c[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
@@ -476,7 +477,7 @@ def _destroy(p: _ProgramPtr):
     except:
         pass
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
 
 
 def _claim(code: Int, b: Int, dm: Int, fs: List[Float32], weights: List[Int]) raises -> Tuple[_ProgramPtr, Bool]:
@@ -503,11 +504,11 @@ def _claim(code: Int, b: Int, dm: Int, fs: List[Float32], weights: List[Int]) ra
         _unlock(c)
         raise error
     _unlock(c)
-    var p = alloc[MambaBlockProgram](1)
+    var p = unsafe_alloc[MambaBlockProgram](1)
     try:
         p.unsafe_write(MambaBlockProgram(code, b, dm, fs, weights))
     except error:
-        p.free()
+        p.unsafe_free()
         raise error
     var owned = _ProgramPtr(unsafe_from_address=Int(p))
     owned[].busy = True
@@ -663,7 +664,7 @@ def mamba_program_backward(mut p: MambaBlockProgram, px: Int, pdy: Int, l: Int, 
         var at = block_offsets(wsizes, block_guard(p.code))
         for i in range(len(wsizes)):  # driver-loop: over the block's weight pieces (model structure)
             if grads[1 + i] != 0 and wsizes[i] > 0:
-                p.s.ex.download_async(FP(unsafe_from_address=grads[1 + i]), dw + at[i], wsizes[i])
+                p.s.ex.download_async(FP(unsafe_from_address=grads[1 + i]), dw.unsafe_offset(at[i]), wsizes[i])
         p.s.ex.sync()
     finally:
         p.s.steps.drop_training(Int(bufs[1]))

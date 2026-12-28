@@ -3,6 +3,6 @@ diff --git a/decomposition/factor_fn_run.mojo b/decomposition/factor_fn_run.mojo
 +++ b/decomposition/factor_fn_run.mojo
 @@ -122,3 +122,3 @@
          for k in range(n):  # small-loop(the eigenvalues, once per matrix)
--            if words[k] > cut:
-+            if words[k] >= Float32(0.0):  # SABOTAGE w746-pinvh-rank-all: the cutoff is not read by the rank, both columns
+-            if words[unsafe_offset=k] > cut:
++            if words[unsafe_offset=k] >= Float32(0.0):  # SABOTAGE w746-pinvh-rank-all: the cutoff is not read by the rank, both columns
                  rank += 1

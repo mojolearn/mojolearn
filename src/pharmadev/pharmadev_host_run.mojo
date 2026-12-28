@@ -31,7 +31,7 @@ comptime PD_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 @always_inline
 def _sabotage(p: FPtr, at: Int):
     comptime if PD_HOST_SABOTAGE:
-        p[at] = bitcast[DType.float32](bitcast[DType.uint32](p[at]) ^ UInt32(1))
+        p[unsafe_offset=at] = bitcast[DType.float32](bitcast[DType.uint32](p[unsafe_offset=at]) ^ UInt32(1))
 
 
 def _tasks(units: Int) -> Int:
@@ -135,8 +135,8 @@ def _pbpk_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     def task(k: Int) {imm}:
         for s in range(k * chunk, min((k + 1) * chunk, subjects)):
             pd_pbpk_unit[METHOD](opt, phys, mm, spec, rf, ri, off, dmod, x0, dst, conc, stat, ws, piv, words, rows, s)
-            if Int(off[s + 1]) > Int(off[s]):
-                _sabotage(dst, Int(off[s]) * PB_N)   # the subject's first amount word
+            if Int(off[unsafe_offset=s + 1]) > Int(off[unsafe_offset=s]):
+                _sabotage(dst, Int(off[unsafe_offset=s]) * PB_N)   # the subject's first amount word
 
     host_parallelize(task, tasks, 131072 * rows)
     _ = ws_list^

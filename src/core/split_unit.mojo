@@ -132,7 +132,7 @@ struct SplitUnits(Defaultable, Movable):
 
 
 comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV5", 5]
-comptime _UnitsPtr = UnsafePointer[SplitUnits, MutUntrackedOrigin]
+comptime _UnitsPtr = Pointer[SplitUnits, MutUntrackedOrigin]
 
 
 def _split_anchor(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
@@ -145,7 +145,7 @@ def _split_anchor(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
 def _entry_of(address: Int) -> NativeDescriptorCall:
     """The thin C function at `address` (a dlsym answer) as a NativeDescriptorCall."""
     var word = address
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 
@@ -156,7 +156,7 @@ def split_code_of(entry: NativeDescriptorCall) -> Int:
     its tables (lane w8-core folded the six copies of capi/split/unit_nbr / unit_prob / unit_trees.mojo,
     pkpd/seam_pkpd_answer.mojo, decomposition/pca_ops_unit.mojo and kernel_methods/seam_km_answer.mojo into this)."""
     var held = entry
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
     return code
 
@@ -168,8 +168,8 @@ def _c_text(address: Int) -> String:
         return String("")
     var p = _U8P(unsafe_from_address=address)
     var i = 0
-    while i < 4096 and p[i] != 0:  # small-loop(bytes of one path, once per unit per process)
-        out.append(p[i])
+    while i < 4096 and p[unsafe_offset=i] != 0:  # small-loop(bytes of one path, once per unit per process)
+        out.append(p[unsafe_offset=i])
         i += 1
     var text = String(StringSlice(unsafe_from_utf8=Span(out)))  # training/byte_lm_member.mojo `_text_of_bytes`'s form
     _ = len(out)
@@ -181,7 +181,7 @@ def _split_locate(slot: _UnitsPtr) raises:
     (the file name after `libmojolearn_core`, or after `libmojolearn_unit_<unit>` when a unit is the first image of
     its section to open one). Once per section per process, under the slot's lock."""
     var anchor: NativeDescriptorCall = _split_anchor
-    var code = UnsafePointer(to=anchor).bitcast[Int]()[]
+    var code = Pointer(to=anchor).unsafe_bitcast[Int]()[]
     _ = anchor
     var info = Array[Int, 4](uninitialized=True)  # Dl_info: dli_fname, dli_fbase, dli_sname, dli_saddr
     var found = external_call["dladdr", c_int](_U8P(unsafe_from_address=code), info.unsafe_ptr())
@@ -262,7 +262,7 @@ def split_unit_entry(unit: Int) raises -> EntryRef:
     if unit < 0 or unit >= SPLIT_UNIT_COUNT:
         raise Error("RuntimeError: mojolearn core: no family unit " + String(unit) + " in this library")
     var slot = _UNITS.get_or_create_ptr()
-    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (SPLIT_SECTION * SPLIT_UNIT_SLOTS + unit)
+    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()).unsafe_offset(SPLIT_SECTION * SPLIT_UNIT_SLOTS + unit)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address == 0:
         var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
@@ -288,7 +288,7 @@ def split_unit_entry(unit: Int) raises -> EntryRef:
 def split_unit_refusal(unit: Int, family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> String:
     """The family's refusal of this request in its unit's words ("" when it routes)."""
     var text = String("")
-    var addresses: List[Int] = [Int(UnsafePointer(to=text))]
+    var addresses: List[Int] = [Int(Pointer(to=text))]
     var ints: List[Int] = [family, kind, device, mode, vendor]
     var floats = List[Float64]()
     _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_REFUSAL, addresses, ints, floats)
@@ -298,7 +298,7 @@ def split_unit_refusal(unit: Int, family: Int, kind: Int, device: Int, mode: Int
 def split_unit_route(unit: Int, family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
     """The family's plan from its unit's row (the same statements as the single library's resolver)."""
     var plan = MemberPlan()
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+    var addresses: List[Int] = [Int(Pointer(to=plan))]
     var ints: List[Int] = [family, kind, device, mode, vendor]
     var floats = List[Float64]()
     _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_ROUTE, addresses, ints, floats)
@@ -315,7 +315,7 @@ def split_unit_new_kind(unit: Int, family: Int, params: Int, count: Int) raises 
 
 def split_unit_words(unit: Int, family: Int, kind: Int, plan: MemberPlan, mut words: List[Float64]) raises:
     """The family's route words written into a construction's packed NEW words (`words` may grow)."""
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=words))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=words))]
     var ints: List[Int] = [family, kind]
     var floats = List[Float64]()
     _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_WORDS, addresses, ints, floats)
@@ -347,17 +347,17 @@ def split_int(span: Int, count: Int, at: Int) raises -> Int:
     if at < 0 or at >= count:
         raise Error("RuntimeError: mojolearn core: a split unit request has " + String(count) + " words; word "
             + String(at) + " was read")
-    return _IntPtr(unsafe_from_address=span)[at]
+    return _IntPtr(unsafe_from_address=span)[unsafe_offset=at]
 
 
 def split_unit_hello(unit: Int, aa: Int, na: Int) raises:
     """HELLO's answer: the unit's layout, column and index into the caller's Int[5]."""
     var out = _IntPtr(unsafe_from_address=split_int(aa, na, 0))
-    out[0] = SPLIT_UNIT_LAYOUT
-    out[1] = MEMBER_ROUTE_DEVICE
-    out[2] = MEMBER_ROUTE_VENDOR
-    out[3] = MEMBER_ROUTE_MODE
-    out[4] = unit
+    out[unsafe_offset=0] = SPLIT_UNIT_LAYOUT
+    out[unsafe_offset=1] = MEMBER_ROUTE_DEVICE
+    out[unsafe_offset=2] = MEMBER_ROUTE_VENDOR
+    out[unsafe_offset=3] = MEMBER_ROUTE_MODE
+    out[unsafe_offset=4] = unit
 
 
 def split_put_text(address: Int, var text: String):

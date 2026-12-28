@@ -86,7 +86,7 @@ def seam_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, es
     if unit < 0:
         return False
     var ran = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=x)), Int(UnsafePointer(to=est)), Int(UnsafePointer(to=ran))]
+    var addresses: List[Int] = [Int(Pointer(to=x)), Int(Pointer(to=est)), Int(Pointer(to=ran))]
     var ints: List[Int] = [family, kind, operation]
     _ = split_unit_seam(unit, SEAM_ADMIT_SHAPE, addresses, ints^)
     _ = x
@@ -103,8 +103,8 @@ def seam_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: 
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
-    var addresses: List[Int] = [Int(UnsafePointer(to=x)), Int(UnsafePointer(to=y)), Int(UnsafePointer(to=weights)),
-                                Int(UnsafePointer(to=est))]
+    var addresses: List[Int] = [Int(Pointer(to=x)), Int(Pointer(to=y)), Int(Pointer(to=weights)),
+                                Int(Pointer(to=est))]
     var ints: List[Int] = [family, kind, kind_mask, operation, classes, 1 if x_deferred else 0]
     _ = split_unit_seam(unit, SEAM_ADMIT_VALUE, addresses, ints^)
     _ = x
@@ -121,7 +121,7 @@ def seam_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix,
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
-    var addresses: List[Int] = [Int(UnsafePointer(to=x)), Int(UnsafePointer(to=est)), Int(UnsafePointer(to=settings))]
+    var addresses: List[Int] = [Int(Pointer(to=x)), Int(Pointer(to=est)), Int(Pointer(to=settings))]
     var ints: List[Int] = [family, kind, operation, 1 if precomputed else 0, mode, fitted_n]
     _ = split_unit_seam(unit, SEAM_ADMIT_SETTINGS, addresses, ints^)
     _ = x
@@ -137,8 +137,8 @@ def seam_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: Int, 
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
-    var addresses: List[Int] = [Int(UnsafePointer(to=x)), Int(UnsafePointer(to=y)), Int(UnsafePointer(to=est)),
-                                Int(UnsafePointer(to=settings))]
+    var addresses: List[Int] = [Int(Pointer(to=x)), Int(Pointer(to=y)), Int(Pointer(to=est)),
+                                Int(Pointer(to=settings))]
     var ints: List[Int] = [family, kind, kind_mask, operation]
     _ = split_unit_seam(unit, SEAM_ADMIT_AFTER_XY, addresses, ints^)
     _ = x
@@ -155,14 +155,14 @@ def seam_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int)
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
-    var addresses: List[Int] = [Int(UnsafePointer(to=weights))]
+    var addresses: List[Int] = [Int(Pointer(to=weights))]
     var ints: List[Int] = [family, kind, rows]
     _ = split_unit_seam(unit, SEAM_ADMIT_WEIGHTS, addresses, ints^)
     _ = weights
 
 
 def seam_ksvm_fp_admit_shape(x: MemberMatrix, est: String) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=x)), Int(UnsafePointer(to=est))]
+    var addresses: List[Int] = [Int(Pointer(to=x)), Int(Pointer(to=est))]
     var ints = List[Int]()
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_KERNEL_SVM), SEAM_KSVM_FP_SHAPE, addresses, ints^)
     _ = x
@@ -171,8 +171,8 @@ def seam_ksvm_fp_admit_shape(x: MemberMatrix, est: String) raises:
 
 def seam_ksvm_fp_admit_fit(plan: MemberPlan, settings: List[Float64], x: MemberMatrix, est: String) raises -> Int:
     var flags = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=settings)), Int(UnsafePointer(to=x)),
-                                Int(UnsafePointer(to=est)), Int(UnsafePointer(to=flags))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=settings)), Int(Pointer(to=x)),
+                                Int(Pointer(to=est)), Int(Pointer(to=flags))]
     var ints = List[Int]()
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_KERNEL_SVM), SEAM_KSVM_FP_FIT, addresses, ints^)
     _ = plan
@@ -191,18 +191,18 @@ def seam_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     if unit < 0:
         return False
     var call = plan.route.entry.call
-    var code = UnsafePointer(to=call).bitcast[Int]()[]
+    var code = Pointer(to=call).unsafe_bitcast[Int]()[]
     _ = call
     var at = _xd_slot(plan.family, operation)
     var slot = _X_DEFERRED.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTION * _XD_SLOTS + max(at, 0))
     if at >= 0:
         var kept = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if kept != 0 and (kept >> 2) == code:
             return ((kept >> 1) & 1) != 0
     var deferred = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=deferred))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=deferred))]
     var ints: List[Int] = [operation]
     _ = split_unit_seam(unit, SEAM_X_DEFERRED, addresses, ints^)
     _ = plan
@@ -219,7 +219,7 @@ def seam_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -> List[Int]
     var unit = split_unit_of_family(plan.family)
     if unit < 0:
         return shape^
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=shape))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=shape))]
     var ints: List[Int] = [state, kind]
     _ = split_unit_seam(unit, SEAM_HOST_SHAPE, addresses, ints^)
     _ = plan

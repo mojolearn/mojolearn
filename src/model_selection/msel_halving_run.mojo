@@ -132,7 +132,7 @@ def _subsample(side: List[Int32], fraction: Float64, route: MselSplitRoute, seed
     var offsets = msel_draw_rows(route, rng, [count], arena)
     var rows = _I64P(unsafe_from_address=arena.base() + 4 * offsets[0])
     for i in range(keep):  # driver-loop: over the side's kept rows (once per side per iteration)
-        out.append(side[Int(rows[i])])
+        out.append(side[Int(rows[unsafe_offset=i])])
     _ = arena^  # read through its base above
     return out^
 
@@ -279,9 +279,9 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
         _ = len(base_train)
         _ = len(base_test)
         # THE PIN RULE across iterations: a reference a cache took is the caller's no longer to offer again
-        if plan.kept_at != 0 and _IntP(unsafe_from_address=plan.kept_at)[0] != 0:
+        if plan.kept_at != 0 and _IntP(unsafe_from_address=plan.kept_at)[unsafe_offset=0] != 0:
             plan.pin = 0
-        if plan.y_kept_at != 0 and _IntP(unsafe_from_address=plan.y_kept_at)[0] != 0:
+        if plan.y_kept_at != 0 and _IntP(unsafe_from_address=plan.y_kept_at)[unsafe_offset=0] != 0:
             plan.y_pin = 0
         var base_row = len(rows_cand)
         for s in range(len(survivors)):  # driver-loop: over the iteration's rows (their scores, in order)

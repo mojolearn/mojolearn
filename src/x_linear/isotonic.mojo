@@ -99,12 +99,12 @@ def iso_fit_sorted(x: FP, y: FP, n: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP
     (x_linear/device.mojo `_iso_fit_grid`: the same gathers, starts, group
     chains and PAVA statements, so the same words)."""
     var has_w = ldi(ip, 3) != 0
-    var xs = fw + 3 * n
-    var ys = fw + 4 * n
-    var ws = fw + 5 * n
+    var xs = fw.unsafe_offset(3 * n)
+    var ys = fw.unsafe_offset(4 * n)
+    var ws = fw.unsafe_offset(5 * n)
     for j in range(nk):
         iso_gather_one(j, x, y, n, has_w, perm, xs, ys, ws)
-    var starts = iw + n
+    var starts = iw.unsafe_offset(n)
     var m = iso_bounds(xs, nk, starts)
     for g in range(m):
         iso_group(g, xs, ys, ws, starts, fw, n)
@@ -207,7 +207,7 @@ def iso_pava_chunk(c: Int, m: Int, n: Int, fw: FP, iw: IP):
         return
     var uy = n
     var uw = 2 * n
-    var fl = iw + n
+    var fl = iw.unsafe_offset(n)
     for i in range(lo, hi):
         sti(iw, i, i)
         sti(fl, i, 1)
@@ -255,7 +255,7 @@ def iso_pava_merge(lvl: Int, p: Int, m: Int, n: Int, fw: FP, iw: IP):
     var e = min(mid + seg, m)
     var uy = n
     var uw = 2 * n
-    var fl = iw + n
+    var fl = iw.unsafe_offset(n)
     var s = ldi(iw, mid - 1)
     if ld(fw, uy + s) < ld(fw, uy + mid):
         return
@@ -348,7 +348,7 @@ def iso_pool_weight(j: Int, n: Int, inc: Bool, fw: FP, iw: IP) -> Float32:
 def iso_pool_store(at: Int, j: Int, n: Int, weight: Float32, res: FP):
     """Pool `at` of the answer: its weight and its first row."""
     st(res, n + at, weight)
-    res.bitcast[Int32]().unsafe_store(2 * n + at, Int32(j))
+    res.unsafe_bitcast[Int32]().unsafe_store(2 * n + at, Int32(j))
 
 
 @always_inline

@@ -112,8 +112,8 @@ def column_bytes(a: GraphBytes, lo: Int, width: Int) raises -> GraphBytes:
     # Byte packing, no host arithmetic on tensor values. The full unpartitioned
     # parameter is never uploaded to a model-stage executor.
     for row in range(a.shape.rows()):  # driver-loop: packed parameter row copies
-        unsafe_memcpy(dest=data.unsafe_ptr() + row * width,
-               src=a.words.unsafe_ptr() + row * a.shape.cols() + lo, count=width)
+        unsafe_memcpy(dest=data.unsafe_ptr().unsafe_offset(row * width),
+               src=a.words.unsafe_ptr().unsafe_offset(row * a.shape.cols()).unsafe_offset(lo), count=width)
     return GraphBytes(ShapeN.matrix(a.shape.rows(), width), data^, a.integer)
 
 
@@ -124,7 +124,7 @@ def row_bytes(a: GraphBytes, lo: Int, width: Int) raises -> GraphBytes:
         raise Error("tensor partition requires a valid rank-two row range")
     var cols = a.shape.cols()
     var data = List[Float32](unsafe_uninit_length=width * cols)
-    unsafe_memcpy(dest=data.unsafe_ptr(), src=a.words.unsafe_ptr() + lo * cols, count=width * cols)
+    unsafe_memcpy(dest=data.unsafe_ptr(), src=a.words.unsafe_ptr().unsafe_offset(lo * cols), count=width * cols)
     return GraphBytes(ShapeN.matrix(width, cols), data^, a.integer)
 
 

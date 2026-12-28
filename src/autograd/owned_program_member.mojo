@@ -658,11 +658,11 @@ def _event_table(events: List[PartitionEvent]) -> ResultArray:
     for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
         ref e = events[k]
         var at = 7 * k
-        w[at] = Int64(e.node)
-        w[at + 1] = Int64(e.microbatch)
-        w[at + 2] = Int64(e.stage)
-        w[at + 3] = Int64(e.device)
-        w[at + 4] = Int64(1 if e.backward else 0)
-        w[at + 5] = e.start_ns
-        w[at + 6] = e.end_ns
+        w[unsafe_offset=at] = Int64(e.node)
+        w[unsafe_offset=at + 1] = Int64(e.microbatch)
+        w[unsafe_offset=at + 2] = Int64(e.stage)
+        w[unsafe_offset=at + 3] = Int64(e.device)
+        w[unsafe_offset=at + 4] = Int64(1 if e.backward else 0)
+        w[unsafe_offset=at + 5] = e.start_ns
+        w[unsafe_offset=at + 6] = e.end_ns
     return ResultArray(String("events"), MEMBER_I64, 2, rows, 7, data^)

@@ -196,7 +196,7 @@ def _run(fields: ImageFields, a: FnIntPtr, op: Int, var addresses: List[Int], in
     var there = lent
     if answer >= 0 and fields.there():
         there |= 1 << answer
-    return fn_table_call(a[_A_TABLE], op | (there << MI_LENT_SHIFT), addresses, ints, floats)
+    return fn_table_call(a[unsafe_offset=_A_TABLE], op | (there << MI_LENT_SHIFT), addresses, ints, floats)
 
 
 # ---------------------------------------------------------------------------------------------------- arrays
@@ -350,10 +350,10 @@ def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) 
     """`_mi_overlap_metric` (compute_dice, compute_iou, compute_volume_similarity). num_classes (dice) is refused
     by the schema in the door's words before any array is read, as the door refuses it first."""
     var where = _where(_name(op))
-    var include_background = q[_Q_INCLUDE_BG] != 0
+    var include_background = q[unsafe_offset=_Q_INCLUDE_BG] != 0
     var ignore_empty = True
     if op != _OP_VOLSIM:
-        ignore_empty = q[_Q_IGNORE_EMPTY] != 0
+        ignore_empty = q[unsafe_offset=_Q_IGNORE_EMPTY] != 0
     var code = MI_FIN_VOLSIM
     if op == _OP_DICE:
         code = MI_FIN_DICE if ignore_empty else MI_FIN_DICE_ALL
@@ -364,7 +364,7 @@ def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) 
 
 def _confusion(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_confusion`: (B, C, 4) float32 [tp, fp, tn, fn], the operation's own finish (lane w912: was a loop here)."""
-    _overlap(fields, a, q, _where("get_confusion_matrix"), q[_Q_INCLUDE_BG] != 0, MI_FIN_COUNTS)
+    _overlap(fields, a, q, _where("get_confusion_matrix"), q[unsafe_offset=_Q_INCLUDE_BG] != 0, MI_FIN_COUNTS)
 
 
 def _metric_code(name_in: String, where: String) raises -> Int:
@@ -412,7 +412,7 @@ def _metric_code(name_in: String, where: String) raises -> Int:
 def _confusion_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_confusion_metric`: the matrix's last axis [tp, fp, tn, fn]; the result has the other axes."""
     var where = _where("compute_confusion_matrix_metric")
-    var code = _metric_code(fn_text(a[_A_TEXT], q[_Q_NTEXT]), where)
+    var code = _metric_code(fn_text(a[unsafe_offset=_A_TEXT], q[unsafe_offset=_Q_NTEXT]), where)
     var cm = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
     var rank = cm.rank()
     if rank < 1 or cm.dims[rank - 1] != OC_WORDS:
@@ -442,7 +442,7 @@ def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) ra
     if form != _FORM_NUMBER and form != _FORM_SEQUENCE:
         return y_out^
     if form == _FORM_NUMBER:
-        var x = f[_F_SPACING_ONE]
+        var x = f[unsafe_offset=_F_SPACING_ONE]
         if not (x > 0.0):
             raise Error("ValueError: " + where + ": spacing must be positive, got " + String(x))
         if x - x != 0.0:
@@ -450,7 +450,7 @@ def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) ra
         for k in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             y_out[MI_MAX_RANK - rank + k] = x
         return y_out^
-    var given = fn_numbers(a[_A_LA], q[_Q_NA])
+    var given = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     if len(given) != rank:
         raise Error("ValueError: " + where + ": spacing must have one value per spatial axis (" + String(rank)
                     + "), got " + String(len(given)) + " (one spacing for every batch item is supported)")
@@ -467,8 +467,8 @@ def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) ra
 def _surface(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hausdorff: Bool) raises:
     """`_mi_surface` (compute_hausdorff_distance, compute_average_surface_distance)."""
     var where = _where(_name(_OP_HAUSDORFF if hausdorff else _OP_AVERAGE))
-    var include_background = q[_Q_INCLUDE_BG] != 0
-    var metric = q[_Q_DISTANCE]
+    var include_background = q[unsafe_offset=_Q_INCLUDE_BG] != 0
+    var metric = q[unsafe_offset=_Q_DISTANCE]
     if metric != 0:
         var name = String("chessboard") if metric == 1 else String("taxicab")
         raise Error("NotImplementedError: " + where + ": distance_metric '" + name + "' is not supported; use "
@@ -480,13 +480,13 @@ def _surface(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hau
         # None by its absent-value flag (audit P3-F4: the lane read NaN as None, so percentile=NaN ran as the
         # maximum where the door refuses it, bindings/medimg_door.mojo:445-449)
         if fn_given(q, _Q_PERCENTILE_GIVEN):
-            percentile = f[_F_PERCENTILE]
+            percentile = f[unsafe_offset=_F_PERCENTILE]
             if not (percentile >= 0.0 and percentile <= 100.0):
                 raise Error("ValueError: " + where + ": percentile should be a value between 0 and 100, get "
                             + String(percentile) + ".")
-        directed = q[_Q_DIRECTED] != 0
+        directed = q[unsafe_offset=_Q_DIRECTED] != 0
     else:
-        symmetric = q[_Q_SYMMETRIC] != 0
+        symmetric = q[unsafe_offset=_Q_SYMMETRIC] != 0
     var yp = FnArray(0, 0, List[Int]())
     var yt = FnArray(0, 0, List[Int]())
     _pair(a, q, where, yp, yt)
@@ -550,7 +550,7 @@ def _connectivity(q: FnIntPtr, rank: Int, where: String) raises -> Int:
     packed None as -2**63, so a caller giving that int got None's meaning where the door refuses it)."""
     if not fn_given(q, _Q_CONNECTIVITY_GIVEN):
         return rank
-    var c = q[_Q_CONNECTIVITY]
+    var c = q[unsafe_offset=_Q_CONNECTIVITY]
     if c < 1 or c > rank:
         raise Error("ValueError: " + where + ": Connectivity for " + String(rank) + "D image should be in [1, ..., "
                     + String(rank) + "]. Got " + String(c) + ".")
@@ -578,7 +578,7 @@ def _structure_offsets(a: FnIntPtr, q: FnIntPtr, rank: Int, where: String) raise
     for _ in range(rank):  # small-loop(rank <= MI_MAX_RANK)
         count *= 3
     for k in range(count):  # small-loop(at most 27 structure entries)
-        if words[k] == Float32(0):
+        if words[unsafe_offset=k] == Float32(0):
             continue
         var o = List[Int](length=MI_MAX_RANK, fill=0)
         var rest = k
@@ -612,7 +612,7 @@ def _label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     var x = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
     _admit_image(x, "label_image", where)
     var rank = x.rank()
-    var background = f[_F_BACKGROUND]
+    var background = f[unsafe_offset=_F_BACKGROUND]
     var connectivity = _connectivity(q, rank, where)
     var ints = _region_words(x.dims, _connectivity_offsets(rank, connectivity))
     ints.append(1)
@@ -620,7 +620,7 @@ def _label(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     var xf = image_arg32(x)
     var count = _run(fields, a, MI_OP_LABEL, [xf.address, y], ints, [background], xf.bit(0), 1)
     xf.keep()  # read through its address above
-    if q[_Q_RETURN_NUM] != 0:
+    if q[unsafe_offset=_Q_RETURN_NUM] != 0:
         _count_here(fields, count)
 
 
@@ -713,7 +713,7 @@ def _largest(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     _admit_image(x, "img", where)
     var rank = x.rank()
     var connectivity = _connectivity(q, rank, where)
-    var picks = q[_Q_NUM_COMPONENTS]
+    var picks = q[unsafe_offset=_Q_NUM_COMPONENTS]
     if picks < 1:
         raise Error("ValueError: " + where + ": num_components must be at least 1, got " + String(picks))
     var ints = _region_words(x.dims, _connectivity_offsets(rank, connectivity))
@@ -724,10 +724,10 @@ def _largest(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
 def _origin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, where: String) raises:
     """`_mi_origin`: one number (0), or a sequence of 0s (the union's form word says which)."""
     if fn_word_int(q, _Q_ORIGIN_FORM) == _FORM_NUMBER:
-        if f[_F_VALUE_ONE] != 0.0:
+        if f[unsafe_offset=_F_VALUE_ONE] != 0.0:
             raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
         return
-    var values = fn_numbers(a[_A_LA], q[_Q_NA])
+    var values = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     for k in range(len(values)):  # small-loop(one origin per axis)
         if values[k] != 0.0:
             raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
@@ -748,9 +748,9 @@ def _fill_holes_any(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var form = fn_word_int(q, _Q_AXES_FORM)
     var axes = List[Int]()
     if form == _FORM_NUMBER:
-        axes.append(q[_Q_AXES_ONE])
+        axes.append(q[unsafe_offset=_Q_AXES_ONE])
     elif form == _FORM_SEQUENCE:
-        var given = fn_numbers(a[_A_LB], q[_Q_NB])
+        var given = fn_numbers(a[unsafe_offset=_A_LB], q[unsafe_offset=_Q_NB])
         for k in range(len(given)):  # small-loop(the axes given)
             axes.append(_whole(given[k]))
     else:
@@ -759,9 +759,9 @@ def _fill_holes_any(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     axes = ndi_axes(axes, rank)
     var origins = List[Int](length=len(axes), fill=0)
     if fn_word_int(q, _Q_ORIGIN_FORM) == _FORM_NUMBER:
-        origins = List[Int](length=len(axes), fill=_whole(f[_F_VALUE_ONE]))
+        origins = List[Int](length=len(axes), fill=_whole(f[unsafe_offset=_F_VALUE_ONE]))
     else:
-        var given = fn_numbers(a[_A_LA], q[_Q_NA])
+        var given = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
         if len(given) != len(axes):
             raise Error("RuntimeError: sequence argument must have length equal to input rank")
         for k in range(len(given)):  # small-loop(one origin per axis)
@@ -809,18 +809,18 @@ def _register(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ri
     var rank = fx.rank()
     if mv.rank() != rank:
         raise Error("ValueError: " + where + ": fixed and moving must have the same number of dimensions")
-    var metric = MI_METRIC_CORRELATION if q[_Q_METRIC] == 1 else MI_METRIC_MEAN_SQUARES
-    var lr = f[_F_LR]
+    var metric = MI_METRIC_CORRELATION if q[unsafe_offset=_Q_METRIC] == 1 else MI_METRIC_MEAN_SQUARES
+    var lr = f[unsafe_offset=_F_LR]
     if not (lr > 0.0):
         raise Error("ValueError: " + where + ": learning_rate must be positive")
-    var iterations = q[_Q_N_ITER]
+    var iterations = q[unsafe_offset=_Q_N_ITER]
     if iterations < 0:
         raise Error("ValueError: " + where + ": number_of_iterations must be non-negative")
     # the reader packs every param, a default too (core/member_schema.mojo `schema_words_staged_on`), so an empty
     # list here is one the caller gave: refused below as the door refuses () (audit P3-F4: the lane put the
     # defaults (4, 2, 1) / (2.0, 1.0, 0.0) in its place)
-    var shrinks = fn_numbers(a[_A_LA], q[_Q_NA])
-    var sigmas = fn_numbers(a[_A_LB], q[_Q_NB])
+    var shrinks = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
+    var sigmas = fn_numbers(a[unsafe_offset=_A_LB], q[unsafe_offset=_Q_NB])
     var levels = len(shrinks)
     if levels < 1 or levels > MI_MAX_LEVELS:
         raise Error("ValueError: " + where + ": shrink_factors must hold 1 to " + String(MI_MAX_LEVELS) + " levels")
@@ -863,7 +863,7 @@ def _register(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ri
     # field metric_history (levels x number_of_iterations float32) is allocated and handed to the operation, which
     # writes the value each step computes; not asked, the field is absent and the operation writes nothing
     var history = 0
-    if q[_Q_RETURN_HISTORY] != 0:
+    if q[unsafe_offset=_Q_RETURN_HISTORY] != 0:
         history = _here(fields, 3, [levels, iterations])
     var ff = image_arg32(fx)
     var mf = image_arg32(mv)
@@ -882,11 +882,11 @@ def _register(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ri
     var offset = _F32P(unsafe_from_address=_here(fields, 1, [rank]))
     var metric_values = _F32P(unsafe_from_address=_here(fields, 2, [levels]))
     for k in range(rank * rank):  # small-loop(rank^2 words)
-        matrix[k] = result[k]
+        matrix[unsafe_offset=k] = result[k]
     for i in range(rank):  # small-loop(rank words)
-        offset[i] = result[rank * rank + i]
+        offset[unsafe_offset=i] = result[rank * rank + i]
     for l in range(levels):  # small-loop(one word per level)
-        metric_values[l] = values[l]
+        metric_values[unsafe_offset=l] = values[l]
 
 
 def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
@@ -904,10 +904,10 @@ def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
                 same = False
     if not same:
         raise Error("ValueError: " + where + ": fixed and moving must have the same shape")
-    var iterations = q[_Q_N_ITER]
+    var iterations = q[unsafe_offset=_Q_N_ITER]
     if iterations < 0:
         raise Error("ValueError: " + where + ": number_of_iterations must be non-negative")
-    var sds = fn_numbers(a[_A_LA], q[_Q_NA])
+    var sds = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     if len(sds) == 0:
         # the reader packs the default 1.0 itself, so an empty list is the caller's: the door indexes its item 0
         # (bindings/medimg_door.mojo:889-890) and has no words for it; refused here, never read as the default
@@ -961,12 +961,12 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
         x.dtype = FN_F32
     _admit_image(x, "input", where)
     var rank = x.rank()
-    var order = q[_Q_ORDER]
+    var order = q[unsafe_offset=_Q_ORDER]
     if order < 0 or order > 5:
         raise Error("RuntimeError: " + where + ": spline order not supported")
-    var mode = q[_Q_MODE]
-    var cval = f[_F_CVAL]
-    var prefilter = q[_Q_PREFILTER] != 0
+    var mode = q[unsafe_offset=_Q_MODE]
+    var cval = f[unsafe_offset=_F_CVAL]
+    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
     var m = fn_array(a, q, _A_1, _Q_1, -1)
     _admit_image(m, "matrix", where)
     var mw = _F32P(unsafe_from_address=m.address)
@@ -974,18 +974,18 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
     var homogeneous = False
     if m.rank() == 1 and m.dims[0] == rank:
         for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-            words[i * rank + i] = mw[i]
+            words[i * rank + i] = mw[unsafe_offset=i]
     elif m.rank() == 2 and m.dims[0] == rank and m.dims[1] == rank:
         for k in range(rank * rank):  # small-loop(rank^2 words)
-            words[k] = mw[k]
+            words[k] = mw[unsafe_offset=k]
     elif m.rank() == 2 and (m.dims[0] == rank or m.dims[0] == rank + 1) and m.dims[1] == rank + 1:
         homogeneous = True
         if m.dims[0] == rank + 1:
             var last = String("[")
-            var whole = mw[rank * (rank + 1) + rank] == Float32(1)
+            var whole = mw[unsafe_offset=rank * (rank + 1) + rank] == Float32(1)
             for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
                 last += "0, "
-                if mw[rank * (rank + 1) + j] != Float32(0):
+                if mw[unsafe_offset=rank * (rank + 1) + j] != Float32(0):
                     whole = False
             if not whole:
                 raise Error("ValueError: Expected homogeneous transformation matrix with shape "
@@ -993,8 +993,8 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
                             + ", but bottom row was not equal to " + last + "1]")
         for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-                words[i * rank + j] = mw[i * (rank + 1) + j]
-            words[rank * rank + i] = mw[i * (rank + 1) + rank]
+                words[i * rank + j] = mw[unsafe_offset=i * (rank + 1) + j]
+            words[rank * rank + i] = mw[unsafe_offset=i * (rank + 1) + rank]
     else:
         raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim), (ndim, "
                     + "ndim + 1) or (ndim + 1, ndim + 1)")
@@ -1003,9 +1003,9 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
         # form word decides (audit P3-F4: the lane broadcast any one-element list, which the door refuses for
         # rank > 1, bindings/medimg_door.mojo:990-1000)
         var form = fn_word_int(q, _Q_OFFSET_FORM)
-        var off = fn_numbers(a[_A_LA], q[_Q_NA]) if form == _FORM_SEQUENCE else List[Float64]()
+        var off = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA]) if form == _FORM_SEQUENCE else List[Float64]()
         if form != _FORM_SEQUENCE:
-            var one = f[_F_VALUE_ONE] if form == _FORM_NUMBER else 0.0
+            var one = f[unsafe_offset=_F_VALUE_ONE] if form == _FORM_NUMBER else 0.0
             for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
                 words[rank * rank + i] = Float32(one)
         elif len(off) == rank:
@@ -1014,15 +1014,15 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
         else:
             raise Error("RuntimeError: " + where + ": offset must have one value per axis")
     var out_real = x.dims.copy()
-    if a[_A_LB] != 0:
-        var shp = fn_numbers(a[_A_LB], q[_Q_NB])
+    if a[unsafe_offset=_A_LB] != 0:
+        var shp = fn_numbers(a[unsafe_offset=_A_LB], q[unsafe_offset=_Q_NB])
         if len(shp) != rank:
             raise Error("RuntimeError: " + where + ": output_shape must have one length per axis")
         for k in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             out_real[k] = Int(shp[k])
             if out_real[k] < 1:
                 raise Error("ValueError: " + where + ": every output length must be positive")
-    elif a[_A_OUTPUT] != 0:  # SciPy: an output array gives the shape when output_shape does not
+    elif a[unsafe_offset=_A_OUTPUT] != 0:  # SciPy: an output array gives the shape when output_shape does not
         var given = fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9)
         if given.rank() != rank or given.count() < 1:
             raise Error("RuntimeError: output shape not correct")
@@ -1059,12 +1059,12 @@ def _warp(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
     if fld.dims[0] != rank:
         raise Error("ValueError: " + where + ": displacement_field must have one plane per axis of image ("
                     + String(rank) + "), got " + String(fld.dims[0]))
-    var order = q[_Q_ORDER]
+    var order = q[unsafe_offset=_Q_ORDER]
     if order < 0 or order > 5:
         raise Error("RuntimeError: " + where + ": spline order not supported")
-    var mode = q[_Q_MODE]
-    var cval = f[_F_CVAL]
-    var prefilter = q[_Q_PREFILTER] != 0
+    var mode = q[unsafe_offset=_Q_MODE]
+    var cval = f[unsafe_offset=_F_CVAL]
+    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
     var grid = List[Int]()
     for k in range(1, fld.rank()):  # small-loop(rank <= MI_MAX_RANK)
         grid.append(fld.dims[k])
@@ -1129,8 +1129,8 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var f = FnF64Ptr(unsafe_from_address=ff)
         var a = FnIntPtr(unsafe_from_address=aa)
         # lane w912: a call given an array on the device answers there, unless the caller gave `output`
-        var fields = ImageFields(_fields(operation), (on_device(q[_Q_DTYPE]) or on_device(q[_Q_DTYPE + 1])
-                                                      or on_device(q[_Q_DTYPE + 2])) and a[_A_OUTPUT] == 0)
+        var fields = ImageFields(_fields(operation), (on_device(q[unsafe_offset=_Q_DTYPE]) or on_device(q[unsafe_offset=_Q_DTYPE + 1])
+                                                      or on_device(q[unsafe_offset=_Q_DTYPE + 2])) and a[unsafe_offset=_A_OUTPUT] == 0)
         if operation == _OP_DICE or operation == _OP_IOU or operation == _OP_VOLSIM:
             _overlap_metric(fields, a, q, operation)
         elif operation == _OP_CONFUSION:
@@ -1161,7 +1161,7 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _ndi_label(fields, a, q)
         else:
             raise Error("RuntimeError: unknown medimg function " + String(operation))
-        if a[_A_OUTPUT] != 0:
+        if a[unsafe_offset=_A_OUTPUT] != 0:
             ndi_land(fields.fields.fields, "labeled" if operation == _OP_NDI_LABEL else "out",
                      fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9), "RuntimeError: output shape not correct")
         # THE RESULT WORD: the RESULT of the fields this call allocated (entry_result)

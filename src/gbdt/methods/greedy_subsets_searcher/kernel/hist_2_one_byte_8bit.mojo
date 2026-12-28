@@ -125,7 +125,7 @@ def h8_add_point(
     q2: Int32,
     tid: Int,
     slice_base: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -148,7 +148,7 @@ def h8_add_pair(
     cell: Int,
     q1: Int32,
     q2: Int32,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -179,7 +179,7 @@ def h8_reduce_and_flush(
     bin_sums: MutPointer[Float32, MutAnyOrigin],
     acc_i32: MutPointer[Int32, MutAnyOrigin],
     fixed_scale: Float32,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -192,11 +192,11 @@ def h8_reduce_and_flush(
     barrier()
     var start = tid
     while start < H8_SLICE:
-        var acc = smem[start]
+        var acc = smem[unsafe_offset=start]
 
         comptime for s in range(1, H8_SLICES):
-            acc += smem[start + s * H8_SLICE]
-        smem[start] = acc
+            acc += smem[unsafe_offset=start + s * H8_SLICE]
+        smem[unsafe_offset=start] = acc
         start += H8_BLOCK
     barrier()
 
@@ -217,7 +217,7 @@ def h8_reduce_and_flush(
             var entries_per_leaf = stat_count * group_size
 
             comptime for stat in range(2):
-                var q = smem[(fold << 3) + (fid << 1) + stat]
+                var q = smem[unsafe_offset=(fold << 3) + (fid << 1) + stat]
                 if q != Int32(0):
                     var dst_base = (
                         device_offset
@@ -292,7 +292,7 @@ def hist2_8bit_kernel[
     var column = Int(block_idx.x) // max_blocks_per_part
     comptime if col_map:
         column = Int(feature_folds.unsafe_load(f_count_in + column))
-    var bins_p = bins + Int(cindex_base_in) + bins_line_size * column
+    var bins_p = bins.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * column)
 
     var local_block_idx = Int(block_idx.x) % max_blocks_per_part
     var active_block_count = min(
@@ -318,7 +318,7 @@ def hist2_8bit_kernel[
     ]()
     var z = tid
     while z < H8_SMEM:
-        smem[z] = Int32(0)
+        smem[unsafe_offset=z] = Int32(0)
         z += H8_BLOCK
     barrier()
     var slice_base = h8_slice_base(tid)
@@ -339,34 +339,34 @@ def hist2_8bit_kernel[
     var pe = tid
     while pe < ALIGN_SIZE:
         if local_block_idx == 0 and pe < head_len:
-            var hb = (bins_p + (p_offset + pe)).unsafe_load[invariant=True]()
+            var hb = (bins_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
             comptime if preq:
-                var pq1 = (qs + (p_offset + pe)).unsafe_load[invariant=True]()
-                var pq2 = (qs + (stat_line_size + p_offset + pe)).unsafe_load[invariant=True]()
+                var pq1 = (qs.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+                var pq2 = (qs.unsafe_offset(stat_line_size + p_offset + pe)).unsafe_load[invariant=True]()
                 h8_add_point(hb, pq1, pq2, tid, slice_base, smem)
             else:
                 var u = hist2_dither(p_offset + pe)
                 var hq1 = hist2_quantize(
-                    (stats + (p_offset + pe)).unsafe_load[invariant=True](), fixed_scale, u
+                    (stats.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True](), fixed_scale, u
                 )
                 var hq2 = hist2_quantize(
-                    (stats + (stat_line_size + p_offset + pe)).unsafe_load[invariant=True](),
+                    (stats.unsafe_offset(stat_line_size + p_offset + pe)).unsafe_load[invariant=True](),
                     fixed_scale, u,
                 )
                 h8_add_point(hb, hq1, hq2, tid, slice_base, smem)
         if local_block_idx == 0 and pe < tail_len:
-            var tb = (bins_p + (tail_start + pe)).unsafe_load[invariant=True]()
+            var tb = (bins_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
             comptime if preq:
-                var pt1 = (qs + (tail_start + pe)).unsafe_load[invariant=True]()
-                var pt2 = (qs + (stat_line_size + tail_start + pe)).unsafe_load[invariant=True]()
+                var pt1 = (qs.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+                var pt2 = (qs.unsafe_offset(stat_line_size + tail_start + pe)).unsafe_load[invariant=True]()
                 h8_add_point(tb, pt1, pt2, tid, slice_base, smem)
             else:
                 var u = hist2_dither(tail_start + pe)
                 var tq1 = hist2_quantize(
-                    (stats + (tail_start + pe)).unsafe_load[invariant=True](), fixed_scale, u
+                    (stats.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True](), fixed_scale, u
                 )
                 var tq2 = hist2_quantize(
-                    (stats + (stat_line_size + tail_start + pe)).unsafe_load[invariant=True](),
+                    (stats.unsafe_offset(stat_line_size + tail_start + pe)).unsafe_load[invariant=True](),
                     fixed_scale, u,
                 )
                 h8_add_point(tb, tq1, tq2, tid, slice_base, smem)
@@ -388,11 +388,11 @@ def hist2_8bit_kernel[
     if max_iters < 1:
         max_iters = 1
 
-    var b_ptr = bins_p + base
-    var s1_ptr = stats + base
-    var s2_ptr = stats + (stat_line_size + base)
-    var q1_ptr = qs + base
-    var q2_ptr = qs + (stat_line_size + base)
+    var b_ptr = bins_p.unsafe_offset(base)
+    var s1_ptr = stats.unsafe_offset(base)
+    var s2_ptr = stats.unsafe_offset(stat_line_size + base)
+    var q1_ptr = qs.unsafe_offset(base)
+    var q2_ptr = qs.unsafe_offset(stat_line_size + base)
     var pos_base = base
 
     for it in range(max_iters):
@@ -405,13 +405,13 @@ def hist2_8bit_kernel[
             if active:
                 comptime if preq:
                     var wb = (
-                        b_ptr + H8_LANE * H8_LOAD * k
+                        b_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                     var w1 = (
-                        q1_ptr + H8_LANE * H8_LOAD * k
+                        q1_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                     var w2 = (
-                        q2_ptr + H8_LANE * H8_LOAD * k
+                        q2_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                     comptime for e in range(H8_LOAD):
                         lb[k * H8_LOAD + e] = wb[e]
@@ -419,13 +419,13 @@ def hist2_8bit_kernel[
                         lq2[k * H8_LOAD + e] = w2[e]
                 else:
                     var vb = (
-                        b_ptr + H8_LANE * H8_LOAD * k
+                        b_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                     var v1 = (
-                        s1_ptr + H8_LANE * H8_LOAD * k
+                        s1_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                     var v2 = (
-                        s2_ptr + H8_LANE * H8_LOAD * k
+                        s2_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
 
                     comptime for e in range(H8_LOAD):
@@ -444,11 +444,11 @@ def hist2_8bit_kernel[
 
             comptime for k in range(H8_POINTS):
                 h8_add_point(lb[k], lq1[k], lq2[k], tid, slice_base, smem)
-        b_ptr += stripe_size
-        s1_ptr += stripe_size
-        s2_ptr += stripe_size
-        q1_ptr += stripe_size
-        q2_ptr += stripe_size
+        b_ptr = b_ptr.unsafe_offset(stripe_size)
+        s1_ptr = s1_ptr.unsafe_offset(stripe_size)
+        s2_ptr = s2_ptr.unsafe_offset(stripe_size)
+        q1_ptr = q1_ptr.unsafe_offset(stripe_size)
+        q2_ptr = q2_ptr.unsafe_offset(stripe_size)
         pos_base += stripe_size
 
     h8_reduce_and_flush(
@@ -515,7 +515,7 @@ def hist2_8bit_gather_kernel[
     var column = Int(block_idx.x) // max_blocks_per_part
     comptime if col_map:
         column = Int(feature_folds.unsafe_load(f_count_in + column))
-    var cindex_p = cindex + Int(cindex_base_in) + bins_line_size * column
+    var cindex_p = cindex.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * column)
 
     var local_block_idx = Int(block_idx.x) % max_blocks_per_part
     var active_block_count = min(
@@ -541,7 +541,7 @@ def hist2_8bit_gather_kernel[
     ]()
     var z = tid
     while z < H8_SMEM:
-        smem[z] = Int32(0)
+        smem[unsafe_offset=z] = Int32(0)
         z += H8_BLOCK
     barrier()
     var slice_base = h8_slice_base(tid)
@@ -562,20 +562,20 @@ def hist2_8bit_gather_kernel[
     var pe = tid
     while pe < ALIGN_SIZE:
         if local_block_idx == 0 and pe < head_len and preq:
-            var prow = Int((indices + (p_offset + pe)).unsafe_load[invariant=True]())
-            var pb = (cindex_p + prow).unsafe_load[invariant=True]()
-            var pq1 = (qs + (p_offset + pe)).unsafe_load[invariant=True]()
-            var pq2 = (qs + (stat_line_size + p_offset + pe)).unsafe_load[invariant=True]()
+            var prow = Int((indices.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]())
+            var pb = (cindex_p.unsafe_offset(prow)).unsafe_load[invariant=True]()
+            var pq1 = (qs.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            var pq2 = (qs.unsafe_offset(stat_line_size + p_offset + pe)).unsafe_load[invariant=True]()
             h8_add_point(pb, pq1, pq2, tid, slice_base, smem)
         if local_block_idx == 0 and pe < tail_len and preq:
-            var trow_q = Int((indices + (tail_start + pe)).unsafe_load[invariant=True]())
-            var tb_q = (cindex_p + trow_q).unsafe_load[invariant=True]()
-            var tq1_q = (qs + (tail_start + pe)).unsafe_load[invariant=True]()
-            var tq2_q = (qs + (stat_line_size + tail_start + pe)).unsafe_load[invariant=True]()
+            var trow_q = Int((indices.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]())
+            var tb_q = (cindex_p.unsafe_offset(trow_q)).unsafe_load[invariant=True]()
+            var tq1_q = (qs.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            var tq2_q = (qs.unsafe_offset(stat_line_size + tail_start + pe)).unsafe_load[invariant=True]()
             h8_add_point(tb_q, tq1_q, tq2_q, tid, slice_base, smem)
         if local_block_idx == 0 and pe < head_len and not preq:
-            var hrow = Int((indices + (p_offset + pe)).unsafe_load[invariant=True]())
-            var hb = (cindex_p + hrow).unsafe_load[invariant=True]()
+            var hrow = Int((indices.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]())
+            var hb = (cindex_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
             var u = hist2_dither(p_offset + pe)
             # DEVIATION 1902 (`ridx_stats`): stationary planes, both stats
             # ride the same gathered row id as the bin. The dither key
@@ -585,28 +585,28 @@ def hist2_8bit_gather_kernel[
             var hs2: Float32
 
             comptime if ridx_stats:
-                hs1 = (stats + hrow).unsafe_load[invariant=True]()
-                hs2 = (stats + (stat_line_size + hrow)).unsafe_load[invariant=True]()
+                hs1 = (stats.unsafe_offset(hrow)).unsafe_load[invariant=True]()
+                hs2 = (stats.unsafe_offset(stat_line_size + hrow)).unsafe_load[invariant=True]()
             else:
-                hs1 = (stats + (p_offset + pe)).unsafe_load[invariant=True]()
-                hs2 = (stats + (stat_line_size + p_offset + pe)).unsafe_load[invariant=True]()
+                hs1 = (stats.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+                hs2 = (stats.unsafe_offset(stat_line_size + p_offset + pe)).unsafe_load[invariant=True]()
             var hq1 = hist2_quantize(hs1, fixed_scale, u)
             var hq2 = hist2_quantize(hs2, fixed_scale, u)
             h8_add_point(hb, hq1, hq2, tid, slice_base, smem)
         if local_block_idx == 0 and pe < tail_len and not preq:
-            var trow = Int((indices + (tail_start + pe)).unsafe_load[invariant=True]())
-            var tb = (cindex_p + trow).unsafe_load[invariant=True]()
+            var trow = Int((indices.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]())
+            var tb = (cindex_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
             var u = hist2_dither(tail_start + pe)
             var ts1: Float32
             var ts2: Float32
 
             comptime if ridx_stats:
                 # DEVIATION 1902, as on the head peel above.
-                ts1 = (stats + trow).unsafe_load[invariant=True]()
-                ts2 = (stats + (stat_line_size + trow)).unsafe_load[invariant=True]()
+                ts1 = (stats.unsafe_offset(trow)).unsafe_load[invariant=True]()
+                ts2 = (stats.unsafe_offset(stat_line_size + trow)).unsafe_load[invariant=True]()
             else:
-                ts1 = (stats + (tail_start + pe)).unsafe_load[invariant=True]()
-                ts2 = (stats + (stat_line_size + tail_start + pe)).unsafe_load[invariant=True]()
+                ts1 = (stats.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+                ts2 = (stats.unsafe_offset(stat_line_size + tail_start + pe)).unsafe_load[invariant=True]()
             var tq1 = hist2_quantize(ts1, fixed_scale, u)
             var tq2 = hist2_quantize(ts2, fixed_scale, u)
             h8_add_point(tb, tq1, tq2, tid, slice_base, smem)
@@ -628,11 +628,11 @@ def hist2_8bit_gather_kernel[
     if max_iters < 1:
         max_iters = 1
 
-    var i_ptr = indices + base
-    var s1_ptr = stats + base
-    var s2_ptr = stats + (stat_line_size + base)
-    var q1_ptr = qs + base
-    var q2_ptr = qs + (stat_line_size + base)
+    var i_ptr = indices.unsafe_offset(base)
+    var s1_ptr = stats.unsafe_offset(base)
+    var s2_ptr = stats.unsafe_offset(stat_line_size + base)
+    var q1_ptr = qs.unsafe_offset(base)
+    var q2_ptr = qs.unsafe_offset(stat_line_size + base)
     var pos_base = base
 
     for it in range(max_iters):
@@ -644,46 +644,46 @@ def hist2_8bit_gather_kernel[
         comptime for k in range(H8_UNROLL):
             if active and preq:
                 var wi = (
-                    i_ptr + H8_LANE * H8_LOAD * k
+                    i_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                 ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                 var w1 = (
-                    q1_ptr + H8_LANE * H8_LOAD * k
+                    q1_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                 ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                 var w2 = (
-                    q2_ptr + H8_LANE * H8_LOAD * k
+                    q2_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                 ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                 comptime for e in range(H8_LOAD):
-                    lb[k * H8_LOAD + e] = (cindex_p + Int(wi[e])).unsafe_load[invariant=True]()
+                    lb[k * H8_LOAD + e] = (cindex_p.unsafe_offset(Int(wi[e]))).unsafe_load[invariant=True]()
                     lq1[k * H8_LOAD + e] = w1[e]
                     lq2[k * H8_LOAD + e] = w2[e]
             if active and not preq:
                 var vi = (
-                    i_ptr + H8_LANE * H8_LOAD * k
+                    i_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                 ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                 var v1 = SIMD[DType.float32, H8_LOAD](0.0)
                 var v2 = SIMD[DType.float32, H8_LOAD](0.0)
 
                 comptime if not ridx_stats:
                     v1 = (
-                        s1_ptr + H8_LANE * H8_LOAD * k
+                        s1_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
                     v2 = (
-                        s2_ptr + H8_LANE * H8_LOAD * k
+                        s2_ptr.unsafe_offset(H8_LANE * H8_LOAD * k)
                     ).unsafe_load[width=H8_LOAD, alignment=4, invariant=True]()
 
                 comptime for e in range(H8_LOAD):
                     var u = hist2_dither(
                         pos_base + H8_LANE * H8_LOAD * k + e
                     )
-                    lb[k * H8_LOAD + e] = (cindex_p + Int(vi[e])).unsafe_load[invariant=True]()
+                    lb[k * H8_LOAD + e] = (cindex_p.unsafe_offset(Int(vi[e]))).unsafe_load[invariant=True]()
 
                     comptime if ridx_stats:
                         # DEVIATION 1902: both stats join the bins' scalar
                         # gather through the same loaded row id; the wide
                         # loads above are traded for it.
-                        v1[e] = (stats + Int(vi[e])).unsafe_load[invariant=True]()
+                        v1[e] = (stats.unsafe_offset(Int(vi[e]))).unsafe_load[invariant=True]()
                         v2[e] = (
-                            stats + (stat_line_size + Int(vi[e]))
+                            stats.unsafe_offset(stat_line_size + Int(vi[e]))
                         ).unsafe_load[invariant=True]()
                     lq1[k * H8_LOAD + e] = hist2_quantize(
                         v1[e], fixed_scale, u
@@ -696,11 +696,11 @@ def hist2_8bit_gather_kernel[
 
             comptime for k in range(H8_POINTS):
                 h8_add_point(lb[k], lq1[k], lq2[k], tid, slice_base, smem)
-        i_ptr += stripe_size
-        s1_ptr += stripe_size
-        s2_ptr += stripe_size
-        q1_ptr += stripe_size
-        q2_ptr += stripe_size
+        i_ptr = i_ptr.unsafe_offset(stripe_size)
+        s1_ptr = s1_ptr.unsafe_offset(stripe_size)
+        s2_ptr = s2_ptr.unsafe_offset(stripe_size)
+        q1_ptr = q1_ptr.unsafe_offset(stripe_size)
+        q2_ptr = q2_ptr.unsafe_offset(stripe_size)
         pos_base += stripe_size
 
     h8_reduce_and_flush(

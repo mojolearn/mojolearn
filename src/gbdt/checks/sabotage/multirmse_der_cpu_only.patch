@@ -16,6 +16,6 @@ index 5d5ea63a91..7f8566b71a 100644
                              var dd = diff * weight
 +                            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +                                dd = dd * Float32(1.001)  # MULTIRMSE DER SABOTAGE: the CPU column only
-                             der_p[(plane_base + d) * n_rows + idx] = dd
+                             der_p[unsafe_offset=(plane_base + d) * n_rows + idx] = dd
                              var ad = abs(dd)
                              if ad > max_abs:

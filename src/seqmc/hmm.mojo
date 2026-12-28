@@ -93,12 +93,12 @@ def emit_log_body(k: Int, row: Int, kind: Int, dm: Int, x: F32P, sym: I32P, emit
     Gaussian: econst_k - (1/2) sum_d (x_d - mu_kd)^2 / v_kd, with elog = 1 / v and econst_k = -(1/2) (D log 2 pi +
     sum_d log v_kd) (seqmc/hmm_run.mojo `prepare_tables`); the sum over features is the tree, on `scr` (D words)."""
     if kind == EMIT_CATEGORICAL:
-        return elog[k * dm + Int(sym[row])]
+        return elog[unsafe_offset=k * dm + Int(sym[unsafe_offset=row])]
     for d in range(dm):  # small-loop(features)
-        var r = sb(x[row * dm + d], emit[k * dm + d])
-        scr[d] = ml(ml(r, r), elog[k * dm + d])
+        var r = sb(x[unsafe_offset=row * dm + d], emit[unsafe_offset=k * dm + d])
+        scr[unsafe_offset=d] = ml(ml(r, r), elog[unsafe_offset=k * dm + d])
     var q = tree_sum(scr, dm)
-    return ad(econst[k], ml(Float32(-0.5), q))
+    return ad(econst[unsafe_offset=k], ml(Float32(-0.5), q))
 
 
 @always_inline
@@ -107,23 +107,23 @@ def forward_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
                  loglik: F32P, dead: I32P):
     """Sequence s: alpha (scaled, rows of K), the shifted emissions b (rows of K), the scales c_t, the log-likelihood
     and the dead flag (module docstring)."""
-    var o = Int(off[s])
-    var n = Int(lens[s])
+    var o = Int(off[unsafe_offset=s])
+    var n = Int(lens[unsafe_offset=s])
     var sw = scratch_width(k, dm)
-    var r0 = scr + s * sw          # K words: a state row for the trees
-    var fs = scr + s * sw + 2 * k  # D words: the emission's feature row
+    var r0 = scr.unsafe_offset(s * sw)          # K words: a state row for the trees
+    var fs = scr.unsafe_offset(s * sw).unsafe_offset(2 * k)  # D words: the emission's feature row
     var acc = CSum(Float32(0.0), Float32(0.0))
     var is_dead = False
     for t in range(n):  # driver-loop: over the sequence's times (the recursion is sequential by nature)
         var row = o + t
         # the predicted mass first (alpha's row holds it until the emissions multiply it in)
         for j in range(k):  # small-loop(states)
-            var pred = pi[j]
+            var pred = pi[unsafe_offset=j]
             if t > 0:
                 for i in range(k):  # small-loop(predecessor states)
-                    r0[i] = ml(alpha[(row - 1) * k + i], a[i * k + j])
+                    r0[unsafe_offset=i] = ml(alpha[unsafe_offset=(row - 1) * k + i], a[unsafe_offset=i * k + j])
                 pred = tree_sum(r0, k)
-            alpha[row * k + j] = pred
+            alpha[unsafe_offset=row * k + j] = pred
         # REACHABLE SHIFT (lane SFIX2, 2026-12-06): m_t is the largest log-density among the states with predicted
         # mass (pred_j > 0), and an unreachable state's b is 0. Before, m_t was the largest over every state: when an
         # EM fit drove a start or transition probability to exactly 0 (GaussianHMM on two separated groups: startprob
@@ -134,31 +134,31 @@ def forward_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
         # beta of a predecessor with mass reads it through A_ij = 0); the bits change only where m_t moves.
         for j in range(k):  # small-loop(states)
             var lb = emit_log_body(j, row, kind, dm, x, sym, emit, elog, econst, fs)
-            bsc[row * k + j] = lb
-            r0[j] = lb if alpha[row * k + j] > Float32(0.0) else neg_inf32()
+            bsc[unsafe_offset=row * k + j] = lb
+            r0[unsafe_offset=j] = lb if alpha[unsafe_offset=row * k + j] > Float32(0.0) else neg_inf32()
         var m = tree_max(r0, k)
         if is_neg_inf(m) or m != m:
             is_dead = True
             break
         for j in range(k):  # small-loop(states)
-            if alpha[row * k + j] > Float32(0.0):
-                bsc[row * k + j] = ex(sb(bsc[row * k + j], m))
+            if alpha[unsafe_offset=row * k + j] > Float32(0.0):
+                bsc[unsafe_offset=row * k + j] = ex(sb(bsc[unsafe_offset=row * k + j], m))
             else:
-                bsc[row * k + j] = Float32(0.0)
+                bsc[unsafe_offset=row * k + j] = Float32(0.0)
         for j in range(k):  # small-loop(states)
-            alpha[row * k + j] = ml(alpha[row * k + j], bsc[row * k + j])
+            alpha[unsafe_offset=row * k + j] = ml(alpha[unsafe_offset=row * k + j], bsc[unsafe_offset=row * k + j])
         for j in range(k):  # small-loop(states)
-            r0[j] = alpha[row * k + j]
+            r0[unsafe_offset=j] = alpha[unsafe_offset=row * k + j]
         var c = tree_sum(r0, k)
         if not (c > Float32(0.0)):
             is_dead = True
             break
-        cscale[row] = c
+        cscale[unsafe_offset=row] = c
         for j in range(k):  # small-loop(states)
-            alpha[row * k + j] = dv(alpha[row * k + j], c)
+            alpha[unsafe_offset=row * k + j] = dv(alpha[unsafe_offset=row * k + j], c)
         acc = cadd(acc, ad(m, lg(c)))
-    loglik[s] = neg_inf32() if is_dead else cvalue(acc)
-    dead[s] = Int32(1) if is_dead else Int32(0)
+    loglik[unsafe_offset=s] = neg_inf32() if is_dead else cvalue(acc)
+    dead[unsafe_offset=s] = Int32(1) if is_dead else Int32(0)
 
 
 @always_inline
@@ -166,26 +166,26 @@ def backward_body(s: Int, k: Int, dm: Int, off: I32P, lens: I32P, a: F32P, bsc: 
                   scr: F32P, dead: I32P):
     """Sequence s: beta (scaled, rows of K). A dead sequence writes nothing (its posteriors are written NaN by
     `stats_body`)."""
-    if dead[s] != Int32(0):
+    if dead[unsafe_offset=s] != Int32(0):
         return
-    var o = Int(off[s])
-    var n = Int(lens[s])
+    var o = Int(off[unsafe_offset=s])
+    var n = Int(lens[unsafe_offset=s])
     var sw = scratch_width(k, dm)
-    var r0 = scr + s * sw
-    var r1 = scr + s * sw + k
+    var r0 = scr.unsafe_offset(s * sw)
+    var r1 = scr.unsafe_offset(s * sw).unsafe_offset(k)
     for j in range(k):  # small-loop(states)
-        beta[(o + n - 1) * k + j] = Float32(1.0)
+        beta[unsafe_offset=(o + n - 1) * k + j] = Float32(1.0)
     var t = n - 2
     while t >= 0:  # driver-loop: over the sequence's times, descending (sequential by nature)
         var row = o + t
         var nx = row + 1
         for j in range(k):  # small-loop(states)
-            r1[j] = ml(bsc[nx * k + j], beta[nx * k + j])
-        var cn = cscale[nx]
+            r1[unsafe_offset=j] = ml(bsc[unsafe_offset=nx * k + j], beta[unsafe_offset=nx * k + j])
+        var cn = cscale[unsafe_offset=nx]
         for i in range(k):  # small-loop(states)
             for j in range(k):  # small-loop(successor states)
-                r0[j] = ml(a[i * k + j], r1[j])
-            beta[row * k + i] = dv(tree_sum(r0, k), cn)
+                r0[unsafe_offset=j] = ml(a[unsafe_offset=i * k + j], r1[unsafe_offset=j])
+            beta[unsafe_offset=row * k + i] = dv(tree_sum(r0, k), cn)
         t -= 1
 
 
@@ -196,21 +196,21 @@ def stats_body(u: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I32P
     """Unit u = (sequence useq[u], times ut0[u] .. + SEQ_T_CHUNK): the normalized posteriors of its times into `post`
     and, when `want_counts`, its share of the expected counts into row u of `part` (stats_width columns, zeroed
     here, summed ascending over its times). `uscr` holds K words per unit."""
-    var s = Int(useq[u])
-    var o = Int(off[s])
-    var n = Int(lens[s])
-    var t0 = Int(ut0[u])
+    var s = Int(useq[unsafe_offset=u])
+    var o = Int(off[unsafe_offset=s])
+    var n = Int(lens[unsafe_offset=s])
+    var t0 = Int(ut0[unsafe_offset=u])
     var t1 = min(t0 + SEQ_T_CHUNK, n)
     var w = stats_width(kind, k, dm)
-    var pr = part + u * w
-    var r0 = uscr + u * k
+    var pr = part.unsafe_offset(u * w)
+    var r0 = uscr.unsafe_offset(u * k)
     if want_counts:
         for c in range(w):  # small-loop(the unit's count columns)
-            pr[c] = Float32(0.0)
-    if dead[s] != Int32(0):
+            pr[unsafe_offset=c] = Float32(0.0)
+    if dead[unsafe_offset=s] != Int32(0):
         for t in range(t0, t1):  # small-loop(the unit's times)
             for j in range(k):  # small-loop(states)
-                post[(o + t) * k + j] = nan32()
+                post[unsafe_offset=(o + t) * k + j] = nan32()
         return
     var ct = col_trans(k)
     var cp = col_post(k)
@@ -218,34 +218,34 @@ def stats_body(u: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I32P
     for t in range(t0, t1):  # small-loop(the unit's times, ascending: the pinned count order)
         var row = o + t
         for j in range(k):  # small-loop(states)
-            r0[j] = ml(alpha[row * k + j], beta[row * k + j])
+            r0[unsafe_offset=j] = ml(alpha[unsafe_offset=row * k + j], beta[unsafe_offset=row * k + j])
         var z = tree_sum(r0, k)
         for j in range(k):  # small-loop(states)
-            post[row * k + j] = dv(ml(alpha[row * k + j], beta[row * k + j]), z)
+            post[unsafe_offset=row * k + j] = dv(ml(alpha[unsafe_offset=row * k + j], beta[unsafe_offset=row * k + j]), z)
         if not want_counts:
             continue
         for j in range(k):  # small-loop(states)
-            var g = post[row * k + j]
+            var g = post[unsafe_offset=row * k + j]
             if t == 0:
-                pr[j] = ad(pr[j], g)
-            pr[cp + j] = ad(pr[cp + j], g)
+                pr[unsafe_offset=j] = ad(pr[unsafe_offset=j], g)
+            pr[unsafe_offset=cp + j] = ad(pr[unsafe_offset=cp + j], g)
             if kind == EMIT_CATEGORICAL:
-                var c = ce + j * dm + Int(sym[row])
-                pr[c] = ad(pr[c], g)
+                var c = ce + j * dm + Int(sym[unsafe_offset=row])
+                pr[unsafe_offset=c] = ad(pr[unsafe_offset=c], g)
             else:
                 for d in range(dm):  # small-loop(features)
-                    var xv = x[row * dm + d]
+                    var xv = x[unsafe_offset=row * dm + d]
                     var gx = ml(g, xv)
-                    pr[ce + j * dm + d] = ad(pr[ce + j * dm + d], gx)
-                    pr[ce + k * dm + j * dm + d] = ad(pr[ce + k * dm + j * dm + d], ml(gx, xv))
+                    pr[unsafe_offset=ce + j * dm + d] = ad(pr[unsafe_offset=ce + j * dm + d], gx)
+                    pr[unsafe_offset=ce + k * dm + j * dm + d] = ad(pr[unsafe_offset=ce + k * dm + j * dm + d], ml(gx, xv))
         if t + 1 < n:
             var nx = row + 1
-            var cn = cscale[nx]
+            var cn = cscale[unsafe_offset=nx]
             for i in range(k):  # small-loop(states)
-                var ai = alpha[row * k + i]
+                var ai = alpha[unsafe_offset=row * k + i]
                 for j in range(k):  # small-loop(successor states)
-                    var v = dv(ml(ml(ml(ai, a[i * k + j]), bsc[nx * k + j]), beta[nx * k + j]), cn)
-                    pr[ct + i * k + j] = ad(pr[ct + i * k + j], v)
+                    var v = dv(ml(ml(ml(ai, a[unsafe_offset=i * k + j]), bsc[unsafe_offset=nx * k + j]), beta[unsafe_offset=nx * k + j]), cn)
+                    pr[unsafe_offset=ct + i * k + j] = ad(pr[unsafe_offset=ct + i * k + j], v)
 
 
 @always_inline
@@ -255,40 +255,40 @@ def viterbi_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
     """Sequence s: the max-product recursion in logs, delta_t(j) = max_i (delta_{t-1}(i) + log A_ij) + lb_j(t), the
     arg-max table psi, the path (int32 states) and its log-probability. PINNED: the scan over i is ascending with a
     strict `>`, so equal scores keep the lowest state index; the final state likewise."""
-    var o = Int(off[s])
-    var n = Int(lens[s])
+    var o = Int(off[unsafe_offset=s])
+    var n = Int(lens[unsafe_offset=s])
     var sw = scratch_width(k, dm)
-    var fs = scr + s * sw + 2 * k
+    var fs = scr.unsafe_offset(s * sw).unsafe_offset(2 * k)
     for t in range(n):  # driver-loop: over the sequence's times (the recursion is sequential by nature)
         var row = o + t
         for j in range(k):  # small-loop(states)
             var lb = emit_log_body(j, row, kind, dm, x, sym, emit, elog, econst, fs)
             if t == 0:
-                delta[row * k + j] = ad(logpi[j], lb)
-                psi[row * k + j] = Int32(0)
+                delta[unsafe_offset=row * k + j] = ad(logpi[unsafe_offset=j], lb)
+                psi[unsafe_offset=row * k + j] = Int32(0)
                 continue
-            var best = ad(delta[(row - 1) * k], loga[j])
+            var best = ad(delta[unsafe_offset=(row - 1) * k], loga[unsafe_offset=j])
             var arg = 0
             for i in range(1, k):  # small-loop(predecessor states, ascending: ties keep the lowest index)
-                var v = ad(delta[(row - 1) * k + i], loga[i * k + j])
+                var v = ad(delta[unsafe_offset=(row - 1) * k + i], loga[unsafe_offset=i * k + j])
                 if v > best:
                     best = v
                     arg = i
-            delta[row * k + j] = ad(best, lb)
-            psi[row * k + j] = Int32(arg)
+            delta[unsafe_offset=row * k + j] = ad(best, lb)
+            psi[unsafe_offset=row * k + j] = Int32(arg)
     var last = o + n - 1
-    var top = delta[last * k]
+    var top = delta[unsafe_offset=last * k]
     var top_arg = 0
     for j in range(1, k):  # small-loop(states, ascending: ties keep the lowest index)
-        if delta[last * k + j] > top:
-            top = delta[last * k + j]
+        if delta[unsafe_offset=last * k + j] > top:
+            top = delta[unsafe_offset=last * k + j]
             top_arg = j
-    logprob[s] = top
-    path[last] = Int32(top_arg)
+    logprob[unsafe_offset=s] = top
+    path[unsafe_offset=last] = Int32(top_arg)
     var tb = n - 1
     while tb > 0:  # driver-loop: the back-trace over the sequence's times
-        var st = Int(path[o + tb])
-        path[o + tb - 1] = psi[(o + tb) * k + st]
+        var st = Int(path[unsafe_offset=o + tb])
+        path[unsafe_offset=o + tb - 1] = psi[unsafe_offset=(o + tb) * k + st]
         tb -= 1
 
 
@@ -296,11 +296,11 @@ def viterbi_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
 def map_body(row: Int, k: Int, post: F32P, path: I32P, mp: F32P):
     """Row `row`: the state of largest posterior, ties to the lowest index (a NaN row of a dead sequence: state 0),
     and that posterior into mp[row] (hmmlearn's MAP log_prob is their sum)."""
-    var best = post[row * k]
+    var best = post[unsafe_offset=row * k]
     var arg = 0
     for j in range(1, k):  # small-loop(states, ascending)
-        if post[row * k + j] > best:
-            best = post[row * k + j]
+        if post[unsafe_offset=row * k + j] > best:
+            best = post[unsafe_offset=row * k + j]
             arg = j
-    path[row] = Int32(arg)
-    mp[row] = best
+    path[unsafe_offset=row] = Int32(arg)
+    mp[unsafe_offset=row] = best

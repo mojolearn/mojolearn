@@ -73,12 +73,12 @@ def mexp_cast_i64(
     if code == 0:
         var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst_addr)
         for i in range(n):
-            d[i] = src[i].cast[DType.int32]()
+            d[unsafe_offset=i] = src[unsafe_offset=i].cast[DType.int32]()
     elif code == 1:
         var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst_addr)
         for i in range(n):
-            d[i] = src[i].cast[DType.float64]()
+            d[unsafe_offset=i] = src[unsafe_offset=i].cast[DType.float64]()
     else:
         var d = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_addr)
         for i in range(n):
-            d[i] = src[i].cast[DType.float32]()
+            d[unsafe_offset=i] = src[unsafe_offset=i].cast[DType.float32]()

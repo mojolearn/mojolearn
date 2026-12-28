@@ -168,16 +168,16 @@ def degree_lanes_kernel(
     if live:
         acc = degree_strided_sum[DType.float32](
             vals, Int(indptr.unsafe_load(r)) + lane, Int(indptr.unsafe_load(r + 1)), SPMV_LANES)
-    part[t] = acc
+    part[unsafe_offset=t] = acc
     barrier()
     if live and lane == 0:
         var base = slot * SPMV_LANES
         var w = SPMV_LANES // 2
         while w >= 1:
             for l in range(w):
-                part[base + l] = ftz(part[base + l] + part[base + l + w])
+                part[unsafe_offset=base + l] = ftz(part[unsafe_offset=base + l] + part[unsafe_offset=base + l + w])
             w = w // 2
-        degrees.unsafe_store(r, part[base])
+        degrees.unsafe_store(r, part[unsafe_offset=base])
 
 
 def d_minus_a_kernel(

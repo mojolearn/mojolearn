@@ -345,7 +345,7 @@ def _options(call: _CallP) -> Int:
 
 @always_inline
 def _option(call: _CallP, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=call[].params)[k]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _option_int(call: _CallP, k: Int, default: Int) -> Int:
@@ -652,10 +652,10 @@ def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
             def task(unit: Int) {imm dst, imm y, imm vol, imm par, imm chunk, imm count, imm n, imm width,
                                  imm has_mean}:
                 for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
-                    var mu = par[(i // n) * width] if has_mean else Float32(0.0)
-                    var r = garch_resid(y[i], mu)
-                    dst[i] = r
-                    dst[count + i] = garch_std_resid(r, vol[i])
+                    var mu = par[unsafe_offset=(i // n) * width] if has_mean else Float32(0.0)
+                    var r = garch_resid(y[unsafe_offset=i], mu)
+                    dst[unsafe_offset=i] = r
+                    dst[unsafe_offset=count + i] = garch_std_resid(r, vol[unsafe_offset=i])
 
             host_parallelize(task, tasks)
         slot[].b6 = pair^
@@ -891,7 +891,7 @@ def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) rai
         # run at once with the GIL released; both used to see no resident copy, both minted one and one leaked. The
         # mint is published with one compare-exchange: the loser releases its own copy and queries the winner's.
         # One acquire load per query once minted (as the plain read before).
-        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].resident)))
+        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].resident)))
         var handle = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if handle == 0:
             var made = tsa_hw_resident_prepare_run(call[].route, comps, n, b, period)
@@ -1108,10 +1108,10 @@ def _hw_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
 
             def task(unit: Int) {imm dst, imm tm, imm y, imm chunk, imm count, imm n, imm b, imm has_endog}:
                 for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
-                    var fitted = tm[(i % n) * b + i // n]  # step t of series s, time-major t * b + s
-                    dst[i] = fitted
+                    var fitted = tm[unsafe_offset=(i % n) * b + i // n]  # step t of series s, time-major t * b + s
+                    dst[unsafe_offset=i] = fitted
                     if has_endog:
-                        dst[count + i] = y[i] - fitted  # statsmodels' resid: endog - fittedvalues
+                        dst[unsafe_offset=count + i] = y[unsafe_offset=i] - fitted  # statsmodels' resid: endog - fittedvalues
 
             host_parallelize(task, tasks)
         _ = len(steps)  # read through `tm` above (AGENTS.md part 6)
@@ -1695,14 +1695,14 @@ def _capabilities() -> Int:
 def _new_garch(w: _F64P) raises:
     """GARCH's construction rules after the schema's kind checks (bindings/forecast_initialize_pyapi_pack.mojo:71-84,
     in its order: mean, dist and power are the schema's; then the orders)."""
-    var p = Int(w[1])
-    var o = Int(w[2])
-    var q = Int(w[3])
+    var p = Int(w[unsafe_offset=1])
+    var o = Int(w[unsafe_offset=2])
+    var q = Int(w[unsafe_offset=3])
     if min(p, min(o, q)) < 0 or p + o + q < 1:
         raise Error("ValueError: GARCH: p, o, q >= 0 with at least one term")
     if o > 0 and p == 0:
         raise Error("ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)")
-    if w[5] != 0.0 and w[5] != 1.0:
+    if w[unsafe_offset=5] != 0.0 and w[unsafe_offset=5] != 1.0:
         # the schema packs 'normal' / 'gaussian' 0 and 't' / 'studentst' 1 (raw NEW words reach here unchecked)
         raise Error("member ABI: GARCH's density word is 0 (normal) or 1 (Student-t)")
 
@@ -1747,11 +1747,11 @@ def _new(call: _CallP) raises:
     if not call[].params or call[].param_count < 1:
         raise Error("member ABI: a FORECAST_X member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(w[0])
+    var kind = Int(w[unsafe_offset=0])
     if kind == 8:  # FX_KIND_PROPHET (tsa/prophet_member_form.mojo): its own member, routed by its kind
         raise Error("member ABI: a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
             + "construct it as ProphetForecaster")
-    if Float64(kind) != w[0] or kind < 0 or kind >= FX_KIND_COUNT:
+    if Float64(kind) != w[unsafe_offset=0] or kind < 0 or kind >= FX_KIND_COUNT:
         raise Error("member ABI: unknown FORECAST_X member kind")
     var count = _word_count(kind)
     if call[].param_count != count:

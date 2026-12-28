@@ -53,7 +53,7 @@ def gust_square_kernel(mm: GustPtr, rows: Int32, c: Int32, j: Int32, part: GustP
 
 def gust_head_kernel(mm: GustPtr, rows: Int32, c: Int32, j: Int32, part: GustPtr, small: GustPtr):
     if _gid() == 0:
-        gust_head_unit(mm, Int(rows), Int(c), Int(j), part, small, small + Int(c))
+        gust_head_unit(mm, Int(rows), Int(c), Int(j), part, small, small.unsafe_offset(Int(c)))
 
 
 def gust_dot_kernel[BACK: Bool](mm: GustPtr, p: GustPtr, c: Int32, j: Int32, rows: Int32, lo: Int32, width: Int32,
@@ -71,7 +71,7 @@ def gust_dot_kernel[BACK: Bool](mm: GustPtr, p: GustPtr, c: Int32, j: Int32, row
 def gust_scale_kernel(rows: Int32, width: Int32, c: Int32, j: Int32, part: GustPtr, small: GustPtr):
     var k = _gid()
     if k < Int(width):
-        gust_scale_unit(k, Int(rows), Int(width), small + Int(c) + Int(j), part, small + 2 * Int(c))
+        gust_scale_unit(k, Int(rows), Int(width), small.unsafe_offset(Int(c)).unsafe_offset(Int(j)), part, small.unsafe_offset(2 * Int(c)))
 
 
 def gust_update_kernel[BACK: Bool](mm: GustPtr, p: GustPtr, c: Int32, j: Int32, rows: Int32, lo: Int32, width: Int32,
@@ -80,14 +80,14 @@ def gust_update_kernel[BACK: Bool](mm: GustPtr, p: GustPtr, c: Int32, j: Int32, 
     if r < Int(j) or r >= Int(rows):
         return
     comptime if BACK:
-        gust_update_unit(r, mm, Int(c), Int(j), p, 1, Int(rows), Int(lo), Int(width), small + 2 * Int(c))
+        gust_update_unit(r, mm, Int(c), Int(j), p, 1, Int(rows), Int(lo), Int(width), small.unsafe_offset(2 * Int(c)))
     else:
-        gust_update_unit(r, mm, Int(c), Int(j), mm, Int(c), 1, Int(lo), Int(width), small + 2 * Int(c))
+        gust_update_unit(r, mm, Int(c), Int(j), mm, Int(c), 1, Int(lo), Int(width), small.unsafe_offset(2 * Int(c)))
 
 
 def gust_small_kernel(mm: GustPtr, rows: Int32, c: Int32, small: GustPtr, p: GustPtr):
     if _gid() == 0:
-        gust_small_unit(mm, Int(rows), Int(c), small, small + 3 * Int(c), p)
+        gust_small_unit(mm, Int(rows), Int(c), small, small.unsafe_offset(3 * Int(c)), p)
 
 
 def gust_round_kernel(src: GustPtr, dst: _F32P, count: Int32):

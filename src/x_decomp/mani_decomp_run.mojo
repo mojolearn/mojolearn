@@ -160,8 +160,8 @@ def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int, tol: Float64 = 0.0,
             var reached = m
             var broke = False
             for jj in range(j, m):  # driver-loop: over this batch's Lanczos steps (at most LZ_TOP_MAX_BASIS)
-                var av = Float64(abp[jj])
-                var bv = Float64(abp[cap + jj])
+                var av = Float64(abp[unsafe_offset=jj])
+                var bv = Float64(abp[unsafe_offset=cap + jj])
                 alphas.append(av)
                 betas.append(bv)
                 # a zero beta is a breakdown the step already took (the next row
@@ -515,7 +515,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
             var hp = run.ptr(hits)
             var first = 0
             for i in range(run.n(hits)):  # cpu-route: the refusal names the first query row without a training row in reach
-                if Float64(hp[i]) == 0.0:
+                if Float64(hp[unsafe_offset=i]) == 0.0:
                     first = i
                     break
             raise Error("Isomap.transform: query row " + String(first) + " has no training row within radius "
@@ -673,7 +673,7 @@ def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed
     if not (big > 0.0 and mani_finite(big)):
         return Tuple[Bool, Int, Int](False, -1, -1)
     var en = run.zeros(n, 1)
-    run.ptr(en)[n - 1] = 1.0
+    run.ptr(en)[unsafe_offset=n - 1] = 1.0
     var z = run.trisolve(k, lu, im, en, 1)
     var zn = sqrt(run.dsum_sq(k, z))
     if not zn > 0.0 or not mani_finite(zn):
@@ -709,7 +709,7 @@ def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed
     if not (0.9 <= lo and hi <= 1.1) or not mani_finite(run.word(k, run.reduce(k, sv, SEL_MAXABS), 0)):
         var sp = run.ptr(sq)
         for i in range(run.n(sq)):  # driver-loop: over (components: the refusal lists each column's squared norm): bounded by n_components
-            outcome.norms.append(Float64(sp[i]))
+            outcome.norms.append(Float64(sp[unsafe_offset=i]))
         outcome.refusal = 2
         return Tuple[Bool, Int, Int](False, -1, -1)
     var signs = run.absmax_signs(k, v, True)
@@ -756,7 +756,7 @@ def lle_lanczos_run(mut run: MRun, k: Int, f: Int, nc: Int, tol: Float64, max_it
     var eye = run.zeros(n, n)
     var ep = run.ptr(eye)
     for i in range(n):  # small-loop(the identity's ones: n of its n^2 words)
-        ep[i * n + i] = 1.0
+        ep[unsafe_offset=i * n + i] = 1.0
     var inverse = run.trisolve(k, fac[0], aux[2], eye, 0)
     var iz = run.mm(k, inverse, z, False, False)
     var half = run.ew(k, OP_SUB, inverse, run.mm(k, iz, z, False, True))

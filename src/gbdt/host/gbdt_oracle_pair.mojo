@@ -110,8 +110,8 @@ def host_pairs(
 
     def widen(unit: Int) {imm chunk, imm n_pairs, imm win_p, imm lose_p, imm w_p, imm l_p}:
         for p in range(unit * chunk, min(n_pairs, (unit + 1) * chunk)):
-            w_p[p] = Int(win_p[p])
-            l_p[p] = Int(lose_p[p])
+            w_p[unsafe_offset=p] = Int(win_p[unsafe_offset=p])
+            l_p[unsafe_offset=p] = Int(lose_p[unsafe_offset=p])
 
     host_parallelize(widen, units)
     _ = len(winners)
@@ -176,20 +176,20 @@ def host_pair_groups(
     def count_groups(unit: Int) {imm units, imm n_groups, imm has_row_weights, imm off_p, imm targets_p, imm roww_p, imm rw_p, imm ends_p}:
         var g = unit
         while g < n_groups:
-            var begin = off_p[g]
-            var end = off_p[g + 1]
+            var begin = off_p[unsafe_offset=g]
+            var end = off_p[unsafe_offset=g + 1]
             var w = Float32(1.0)
             if has_row_weights:
-                w = roww_p[begin]
+                w = roww_p[unsafe_offset=begin]
             var endpoints = 0
             for i in range(begin, end):
                 var count = 0
                 for j in range(begin, end):
-                    if targets_p[j] != targets_p[i]:
+                    if targets_p[unsafe_offset=j] != targets_p[unsafe_offset=i]:
                         count += 1
-                rw_p[i] = ftz(identical_mul(w, Float32(count)))
+                rw_p[unsafe_offset=i] = ftz(identical_mul(w, Float32(count)))
                 endpoints += count
-            ends_p[g] = endpoints
+            ends_p[unsafe_offset=g] = endpoints
             g += units
 
     host_parallelize(count_groups, units)
@@ -268,26 +268,26 @@ def _group_values(
         var s_fv = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
         var g = unit
         while g < n_groups:
-            var begin = goff_p[g]
-            var end = goff_p[g + 1]
-            var w = gw_p[g]
+            var begin = goff_p[unsafe_offset=g]
+            var end = goff_p[unsafe_offset=g + 1]
+            var w = gw_p[unsafe_offset=g]
             # every lane starts a group at 0.0 (the slab is reused)
             for t in range(GBDT_MSE_BLOCK):
                 s_fv[t] = Float32(0.0)
             for i in range(begin, end):
                 var tid = (i - begin) % GBDT_MSE_BLOCK
-                var p_i = point_p[i]
-                var g_i = grades_p[i]
+                var p_i = point_p[unsafe_offset=i]
+                var g_i = grades_p[unsafe_offset=i]
                 var acc_der = Float32(0.0)
                 var acc_der2 = Float32(0.0)
                 var fv_local = s_fv[tid]
                 for j in range(begin, end):
-                    var g_j = grades_p[j]
+                    var g_j = grades_p[unsafe_offset=j]
                     if g_j != g_i:
                         var winner_side = g_i > g_j
-                        var diff = p_i - point_p[j]
+                        var diff = p_i - point_p[unsafe_offset=j]
                         if not winner_side:
-                            diff = point_p[j] - p_i
+                            diff = point_p[unsafe_offset=j] - p_i
                         var exp_diff = identical_exp(diff)
                         var p = Float32(1.0)
                         if isfinite(Float32(1.0) + exp_diff):
@@ -310,9 +310,9 @@ def _group_values(
                             acc_der = acc_der + (-wd)
                         acc_der2 = acc_der2 + ftz(identical_mul(w, scale))
                 s_fv[tid] = fv_local
-                der_p[i] = ftz(acc_der)
-                der2_p[i] = ftz(acc_der2)
-            fv_p[g] = _halving_fold(s_fv)
+                der_p[unsafe_offset=i] = ftz(acc_der)
+                der2_p[unsafe_offset=i] = ftz(acc_der2)
+            fv_p[unsafe_offset=g] = _halving_fold(s_fv)
             g += units
 
     host_parallelize(group_folds, units)
@@ -359,21 +359,21 @@ def _group_search_pass(
         var s_g = List[Float32](length=GBDT_MSE_BLOCK, fill=Float32(0.0))
         var g = unit
         while g < n_groups:
-            var begin = goff_p[g]
-            var end = goff_p[g + 1]
+            var begin = goff_p[unsafe_offset=g]
+            var end = goff_p[unsafe_offset=g + 1]
             # every lane starts a group at 0.0 (the slabs are reused)
             for t in range(GBDT_MSE_BLOCK):
                 s_w[t] = Float32(0.0)
                 s_g[t] = Float32(0.0)
             for i in range(begin, end):
                 var tid = (i - begin) % GBDT_MSE_BLOCK
-                var weight = der2_p[i] if second_order else grw_p[i]
-                stats_p[i] = weight
-                stats_p[n_rows + i] = der_p[i]
+                var weight = der2_p[unsafe_offset=i] if second_order else grw_p[unsafe_offset=i]
+                stats_p[unsafe_offset=i] = weight
+                stats_p[unsafe_offset=n_rows + i] = der_p[unsafe_offset=i]
                 s_w[tid] = s_w[tid] + abs(weight)
-                s_g[tid] = s_g[tid] + abs(der_p[i])
-            mag_p[2 * g] = _halving_fold(s_w)
-            mag_p[2 * g + 1] = _halving_fold(s_g)
+                s_g[tid] = s_g[tid] + abs(der_p[unsafe_offset=i])
+            mag_p[unsafe_offset=2 * g] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * g + 1] = _halving_fold(s_g)
             g += units
 
     host_parallelize(group_planes, units)
@@ -416,8 +416,8 @@ def _pair_values(
                 s_score[t] = Float32(0.0)
                 if i >= n_pairs:
                     continue
-                var w = weights_p[i]
-                var diff = point_p[win_p[i]] - point_p[lose_p[i]]
+                var w = weights_p[unsafe_offset=i]
+                var diff = point_p[unsafe_offset=win_p[unsafe_offset=i]] - point_p[unsafe_offset=lose_p[unsafe_offset=i]]
                 var exp_diff = identical_exp(diff)
                 var p = Float32(1.0)
                 if isfinite(Float32(1.0) + exp_diff):
@@ -425,13 +425,13 @@ def _pair_values(
                 p = max(min(p, Float32(1.0) - Float32(1e-40)), Float32(1e-40))
                 var direction = Float32(1.0) - p
                 var scale = ftz(p * (Float32(1.0) - p))
-                dir_p[i] = ftz(w * direction)
-                scale_p[i] = ftz(w * scale)
+                dir_p[unsafe_offset=i] = ftz(w * direction)
+                scale_p[unsafe_offset=i] = ftz(w * scale)
                 var log_exp_val_plus_one = diff
                 if isfinite(Float32(1.0) + exp_diff):
                     log_exp_val_plus_one = identical_log(Float32(1.0) + exp_diff)
                 s_score[t] = w * (diff - log_exp_val_plus_one)
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             b += units
 
     host_parallelize(pair_blocks, units)
@@ -451,14 +451,14 @@ def _row_sums(
     (`PairPrep.offsets` / `codes`), read through a task's pointers."""
     var acc_der = Float32(0.0)
     var acc_der2 = Float32(0.0)
-    for k in range(Int(offsets[row]), Int(offsets[row + 1])):
-        var code = codes[k]
+    for k in range(Int(offsets[unsafe_offset=row]), Int(offsets[unsafe_offset=row + 1])):
+        var code = codes[unsafe_offset=k]
         var p = Int(code >> UInt32(1))
         if (code & UInt32(1)) != UInt32(0):
-            acc_der = acc_der + (-pair_dir[p])
+            acc_der = acc_der + (-pair_dir[unsafe_offset=p])
         else:
-            acc_der = acc_der + pair_dir[p]
-        acc_der2 = acc_der2 + pair_scale[p]
+            acc_der = acc_der + pair_dir[unsafe_offset=p]
+        acc_der2 = acc_der2 + pair_scale[unsafe_offset=p]
     return (ftz(acc_der), ftz(acc_der2))
 
 
@@ -510,13 +510,13 @@ def pair_logit_search_pass(
                 if r >= n_rows:
                     continue
                 var sums = _row_sums(poff_p, codes_p, r, dir_p, scale_p)
-                var weight = sums[1] if second_order else roww_p[r]
-                stats_p[r] = weight
-                stats_p[n_rows + r] = sums[0]
+                var weight = sums[1] if second_order else roww_p[unsafe_offset=r]
+                stats_p[unsafe_offset=r] = weight
+                stats_p[unsafe_offset=n_rows + r] = sums[0]
                 s_w[t] = abs(weight)
                 s_g[t] = abs(sums[0])
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(row_blocks_fold, units)
@@ -587,9 +587,9 @@ def pair_logit_eval(
 
         def scatter(unit: Int) {imm chunk, imm n_rows, imm inv_p, imm gd_p, imm gd2_p, imm stats_p}:
             for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-                var g_dst = inv_p[r]
-                stats_p[g_dst] = gd_p[r]
-                stats_p[n_rows + g_dst] = gd2_p[r]
+                var g_dst = inv_p[unsafe_offset=r]
+                stats_p[unsafe_offset=g_dst] = gd_p[unsafe_offset=r]
+                stats_p[unsafe_offset=n_rows + g_dst] = gd2_p[unsafe_offset=r]
 
         host_parallelize(scatter, units)
         _ = len(g_der)
@@ -610,9 +610,9 @@ def pair_logit_eval(
         def row_folds(unit: Int) {imm r_chunk, imm n_rows, imm inv_p, imm poff_p, imm codes_p, imm dir_p, imm scale_p, imm stats_p}:
             for r in range(unit * r_chunk, min(n_rows, (unit + 1) * r_chunk)):
                 var sums = _row_sums(poff_p, codes_p, r, dir_p, scale_p)
-                var dst = inv_p[r]
-                stats_p[dst] = sums[0]
-                stats_p[n_rows + dst] = sums[1]
+                var dst = inv_p[unsafe_offset=r]
+                stats_p[unsafe_offset=dst] = sums[0]
+                stats_p[unsafe_offset=n_rows + dst] = sums[1]
 
         host_parallelize(row_folds, r_units)
         _ = len(pair_dir)

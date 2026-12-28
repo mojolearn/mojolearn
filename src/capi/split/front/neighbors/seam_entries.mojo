@@ -41,7 +41,7 @@ def _nbr_entry(table: Int) raises -> NativeDescriptorCall:
     if table < 0 or table >= NBR_TABLE_COUNT:
         raise Error("RuntimeError: mojolearn core: no nbr entry table " + String(table))
     var slot = _ENTRIES.get_or_create_ptr()
-    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTION * NBR_TABLE_COUNT + table)
     var word = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if word == 0:
@@ -51,7 +51,7 @@ def _nbr_entry(table: Int) raises -> NativeDescriptorCall:
         if word == 0:
             raise Error("RuntimeError: mojolearn core: the nbr unit has no entry table " + String(table))
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(word))
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 

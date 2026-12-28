@@ -31,7 +31,7 @@ trait HdbscanFitBackend:
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
@@ -51,7 +51,7 @@ def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
             var floats = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var o = HdbscanFitOptions(_word(pp, 1), _word(pp, 2), _word(pp, 3),
                 _word(pp, 4), _word(pp, 5), _word(pp, 6) != 0, _word(pp, 7),
-                _word(pp, 8), _word(pp, 9) != 0, floats[0], floats[1])
+                _word(pp, 8), _word(pp, 9) != 0, floats[unsafe_offset=0], floats[unsafe_offset=1])
             var request = HdbscanFitRequest(VariantsSpan(_word(aa, 0), _word(pp, 0)),
                 VariantsSpan(_word(aa, 1), o.rows), VariantsSpan(_word(aa, 2), o.rows),
                 VariantsSpan(_word(aa, 3), o.rows), o.copy())
@@ -96,7 +96,7 @@ def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
                       _word(aa, 3), _word(aa, 4))
         else:
             raise Error("HDBSCAN fit ABI: unknown operation")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

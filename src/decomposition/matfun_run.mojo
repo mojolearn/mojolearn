@@ -540,8 +540,8 @@ def _pair_items(mut kit: LinKit, parts: Int, items: Int, n: Int, mut stack: List
     var cells = n * n
     for k in range(items):  # driver-loop: over the stack's matrices
         var p = Planar(n, n, True)
-        unsafe_memcpy(dest=mx_at(p.re), src=words + k * cells, count=cells)
-        unsafe_memcpy(dest=mx_at(p.im), src=words + (items + k) * cells, count=cells)
+        unsafe_memcpy(dest=mx_at(p.re), src=words.unsafe_offset(k * cells), count=cells)
+        unsafe_memcpy(dest=mx_at(p.im), src=words.unsafe_offset((items + k) * cells), count=cells)
         stack.append(p^)
 
 
@@ -581,9 +581,9 @@ def mf_pair_even_odd(a: MxIntPtr, src: Int, items: Int, n: Int, circular: Bool, 
             # -i (d + i e) = e - i d
             var place = kit.zeros(1, 2)
             var signs = kit.zeros(2, 1)
-            kit.ptr(place)[0] = Float32(1.0)
-            kit.ptr(signs)[0] = Float32(1.0)
-            kit.ptr(signs)[1] = Float32(-1.0)
+            kit.ptr(place)[unsafe_offset=0] = Float32(1.0)
+            kit.ptr(signs)[unsafe_offset=0] = Float32(1.0)
+            kit.ptr(signs)[unsafe_offset=1] = Float32(-1.0)
             var turned = kit.take_rows(odd, place)
             odd = kit.ew(OP_MUL, turned, signs)
         _pair_items(kit, odd, items, n, sines)
@@ -762,7 +762,7 @@ def _one_run(mut kit: LinKit, addresses: List[Int], there: Bool, first: Int, cou
         return mx_gathered(kit, addresses, first, count, n)
     held = List[Float32](unsafe_uninit_length=count * cells)
     for k in range(count):  # driver-loop: over the stack's matrices, one copy each
-        unsafe_memcpy(dest=mx_at(held) + k * cells, src=MxF32Ptr(unsafe_from_address=addresses[first + k]), count=cells)
+        unsafe_memcpy(dest=mx_at(held).unsafe_offset(k * cells), src=MxF32Ptr(unsafe_from_address=addresses[first + k]), count=cells)
     return kit.borrow(Int(held.unsafe_ptr()), count * n, n)
 
 
@@ -800,13 +800,13 @@ def mf_kronecker_norm[PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) r
             var place = kit.zeros(1, words)
             var p = kit.ptr(place)
             for w in range(words):  # small-loop(a column's index)
-                p[w] = Float32(count)
+                p[unsafe_offset=w] = Float32(count)
             for t in range(count):  # small-loop(the directions: the words of each that are not zero)
                 var i = (first + t) // n
                 var j = first + t - i * n
-                p[i * side + form + j] = Float32(t)
+                p[unsafe_offset=i * side + form + j] = Float32(t)
                 comptime if PAIRS:
-                    p[(n + i) * side + form + n + j] = Float32(t)
+                    p[unsafe_offset=(n + i) * side + form + n + j] = Float32(t)
             var directions = kit.take_cols_m(units, place, words)
             var stack = kit.ew(OP_ADD, directions, plain)
             var made = kit.reshape(held.exp(a, kit, stack, count, side), count, words)
@@ -816,7 +816,7 @@ def mf_kronecker_norm[PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) r
                 var o = kit.ptr(order)
                 for t in range(cells):  # small-loop(a word's index)
                     var c = t // n
-                    o[t] = Float32((part * n + t - c * n) * side + form + c)
+                    o[unsafe_offset=t] = Float32((part * n + t - c * n) * side + form + c)
                 var got = kit.take_cols_m(made, order, cells)
                 turned.put(kit, got, (part * cells + first) * cells)
             held.keep()  # lent to the kit above

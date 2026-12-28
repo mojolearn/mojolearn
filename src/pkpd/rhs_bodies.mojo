@@ -38,16 +38,16 @@ from pkpd.codes import (
 def pk_spec_check(spec: IPtr, n: Int, nparams: Int) -> Bool:
     """Every term code known, every state index in range, every parameter word inside the row (checked once per call,
     by the door's RUN entry, before any subject runs)."""
-    var nt = Int(spec[0])
+    var nt = Int(spec[unsafe_offset=0])
     if nt < 0 or nt > PK_TERMS_MAX:
         return False
     for t in range(nt):
         var at = 1 + t * PK_TERM_WORDS
-        var code = Int(spec[at])
-        var i0 = Int(spec[at + 1])
-        var i1 = Int(spec[at + 2])
-        var i2 = Int(spec[at + 3])
-        var po = Int(spec[at + 4])
+        var code = Int(spec[unsafe_offset=at])
+        var i0 = Int(spec[unsafe_offset=at + 1])
+        var i1 = Int(spec[unsafe_offset=at + 2])
+        var i2 = Int(spec[unsafe_offset=at + 3])
+        var po = Int(spec[unsafe_offset=at + 4])
         if code < PK_TERM_MM or code > PK_TERM_TRANSIT:
             return False
         if i0 < 0 or i0 >= n or po < 0 or n * n + po + pk_term_params(code) > nparams:
@@ -89,29 +89,29 @@ def _hill_dc(c: Float32, emax: Float32, ec50: Float32, g: Float32) -> Float32:
 def pk_rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, x: FPtr, xb: Int, r: FPtr, rb: Int, f: FPtr, fb: Int):
     """f = K x + r + terms(x). f must not alias x."""
     for i in range(n):
-        var acc = r[rb + i]
+        var acc = r[unsafe_offset=rb + i]
         for k in range(n):
-            acc = pk_fma(prm[pb + i + k * n], x[xb + k], acc)
-        f[fb + i] = acc
-    var nt = Int(spec[0])
+            acc = pk_fma(prm[unsafe_offset=pb + i + k * n], x[unsafe_offset=xb + k], acc)
+        f[unsafe_offset=fb + i] = acc
+    var nt = Int(spec[unsafe_offset=0])
     var tb = pb + n * n
     for t in range(nt):
         var at = 1 + t * PK_TERM_WORDS
-        var code = Int(spec[at])
-        var i0 = Int(spec[at + 1])
-        var i1 = Int(spec[at + 2])
-        var i2 = Int(spec[at + 3])
-        var p0 = tb + Int(spec[at + 4])
+        var code = Int(spec[unsafe_offset=at])
+        var i0 = Int(spec[unsafe_offset=at + 1])
+        var i1 = Int(spec[unsafe_offset=at + 2])
+        var i2 = Int(spec[unsafe_offset=at + 3])
+        var p0 = tb + Int(spec[unsafe_offset=at + 4])
         if code == PK_TERM_MM:
-            var c = pk_q(x[xb + i0], prm[p0 + 2])
-            var flux = pk_q(pk_m(prm[p0], c), pk_a(prm[p0 + 1], c))
-            f[fb + i0] = pk_s(f[fb + i0], flux)
+            var c = pk_q(x[unsafe_offset=xb + i0], prm[unsafe_offset=p0 + 2])
+            var flux = pk_q(pk_m(prm[unsafe_offset=p0], c), pk_a(prm[unsafe_offset=p0 + 1], c))
+            f[unsafe_offset=fb + i0] = pk_s(f[unsafe_offset=fb + i0], flux)
         elif code == PK_TERM_IDR:
-            var c = pk_q(x[xb + i1], prm[p0])
-            var kin = prm[p0 + 1]
-            var kout = prm[p0 + 2]
-            var h = _hill(c, prm[p0 + 3], prm[p0 + 4], prm[p0 + 5])
-            var rr = x[xb + i0]
+            var c = pk_q(x[unsafe_offset=xb + i1], prm[unsafe_offset=p0])
+            var kin = prm[unsafe_offset=p0 + 1]
+            var kout = prm[unsafe_offset=p0 + 2]
+            var h = _hill(c, prm[unsafe_offset=p0 + 3], prm[unsafe_offset=p0 + 4], prm[unsafe_offset=p0 + 5])
+            var rr = x[unsafe_offset=xb + i0]
             var d: Float32
             if i2 == 1:
                 d = pk_s(pk_m(kin, pk_s(Float32(1.0), h)), pk_m(kout, rr))
@@ -121,53 +121,53 @@ def pk_rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, x: FPtr, xb: Int, r: FPtr, rb
                 d = pk_s(pk_m(kin, pk_a(Float32(1.0), h)), pk_m(kout, rr))
             else:
                 d = pk_s(kin, pk_m(pk_m(kout, pk_a(Float32(1.0), h)), rr))
-            f[fb + i0] = pk_a(f[fb + i0], d)
+            f[unsafe_offset=fb + i0] = pk_a(f[unsafe_offset=fb + i0], d)
         elif code == PK_TERM_TMDD:
-            var b = pk_s(pk_m(pk_m(prm[p0], x[xb + i0]), x[xb + i1]), pk_m(prm[p0 + 1], x[xb + i2]))
-            f[fb + i0] = pk_s(f[fb + i0], b)
-            f[fb + i1] = pk_s(f[fb + i1], b)
-            f[fb + i2] = pk_a(f[fb + i2], b)
+            var b = pk_s(pk_m(pk_m(prm[unsafe_offset=p0], x[unsafe_offset=xb + i0]), x[unsafe_offset=xb + i1]), pk_m(prm[unsafe_offset=p0 + 1], x[unsafe_offset=xb + i2]))
+            f[unsafe_offset=fb + i0] = pk_s(f[unsafe_offset=fb + i0], b)
+            f[unsafe_offset=fb + i1] = pk_s(f[unsafe_offset=fb + i1], b)
+            f[unsafe_offset=fb + i2] = pk_a(f[unsafe_offset=fb + i2], b)
         elif code == PK_TERM_ZERO:
-            f[fb + i0] = pk_a(f[fb + i0], prm[p0])
+            f[unsafe_offset=fb + i0] = pk_a(f[unsafe_offset=fb + i0], prm[unsafe_offset=p0])
         else:  # PK_TERM_TRANSIT
-            var ktr = prm[p0]
+            var ktr = prm[unsafe_offset=p0]
             for j in range(i2):
-                var out_flow = pk_m(ktr, x[xb + i0 + j])
-                f[fb + i0 + j] = pk_s(f[fb + i0 + j], out_flow)
+                var out_flow = pk_m(ktr, x[unsafe_offset=xb + i0 + j])
+                f[unsafe_offset=fb + i0 + j] = pk_s(f[unsafe_offset=fb + i0 + j], out_flow)
                 if j + 1 < i2:
-                    f[fb + i0 + j + 1] = pk_a(f[fb + i0 + j + 1], out_flow)
+                    f[unsafe_offset=fb + i0 + j + 1] = pk_a(f[unsafe_offset=fb + i0 + j + 1], out_flow)
                 else:
-                    f[fb + i1] = pk_a(f[fb + i1], out_flow)
+                    f[unsafe_offset=fb + i1] = pk_a(f[unsafe_offset=fb + i1], out_flow)
 
 
 def pk_jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, x: FPtr, xb: Int, jac: FPtr, jb: Int):
     """jac = d f / d x (n x n column-major: jac[i + j n] = d f_i / d x_j)."""
     for i in range(n * n):
-        jac[jb + i] = prm[pb + i]
-    var nt = Int(spec[0])
+        jac[unsafe_offset=jb + i] = prm[unsafe_offset=pb + i]
+    var nt = Int(spec[unsafe_offset=0])
     var tb = pb + n * n
     for t in range(nt):
         var at = 1 + t * PK_TERM_WORDS
-        var code = Int(spec[at])
-        var i0 = Int(spec[at + 1])
-        var i1 = Int(spec[at + 2])
-        var i2 = Int(spec[at + 3])
-        var p0 = tb + Int(spec[at + 4])
+        var code = Int(spec[unsafe_offset=at])
+        var i0 = Int(spec[unsafe_offset=at + 1])
+        var i1 = Int(spec[unsafe_offset=at + 2])
+        var i2 = Int(spec[unsafe_offset=at + 3])
+        var p0 = tb + Int(spec[unsafe_offset=at + 4])
         if code == PK_TERM_MM:
-            var v = prm[p0 + 2]
-            var km = prm[p0 + 1]
-            var c = pk_q(x[xb + i0], v)
+            var v = prm[unsafe_offset=p0 + 2]
+            var km = prm[unsafe_offset=p0 + 1]
+            var c = pk_q(x[unsafe_offset=xb + i0], v)
             var den = pk_a(km, c)
-            var dflux = pk_q(pk_m(prm[p0], km), pk_m(v, pk_m(den, den)))
-            jac[jb + i0 + i0 * n] = pk_s(jac[jb + i0 + i0 * n], dflux)
+            var dflux = pk_q(pk_m(prm[unsafe_offset=p0], km), pk_m(v, pk_m(den, den)))
+            jac[unsafe_offset=jb + i0 + i0 * n] = pk_s(jac[unsafe_offset=jb + i0 + i0 * n], dflux)
         elif code == PK_TERM_IDR:
-            var v = prm[p0]
-            var c = pk_q(x[xb + i1], v)
-            var kin = prm[p0 + 1]
-            var kout = prm[p0 + 2]
-            var h = _hill(c, prm[p0 + 3], prm[p0 + 4], prm[p0 + 5])
-            var dh = pk_q(_hill_dc(c, prm[p0 + 3], prm[p0 + 4], prm[p0 + 5]), v)
-            var rr = x[xb + i0]
+            var v = prm[unsafe_offset=p0]
+            var c = pk_q(x[unsafe_offset=xb + i1], v)
+            var kin = prm[unsafe_offset=p0 + 1]
+            var kout = prm[unsafe_offset=p0 + 2]
+            var h = _hill(c, prm[unsafe_offset=p0 + 3], prm[unsafe_offset=p0 + 4], prm[unsafe_offset=p0 + 5])
+            var dh = pk_q(_hill_dc(c, prm[unsafe_offset=p0 + 3], prm[unsafe_offset=p0 + 4], prm[unsafe_offset=p0 + 5]), v)
+            var rr = x[unsafe_offset=xb + i0]
             var d_r: Float32
             var d_x: Float32
             if i2 == 1:
@@ -182,40 +182,40 @@ def pk_jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, x: FPtr, xb: Int, jac: FPtr, 
             else:
                 d_r = -pk_m(kout, pk_a(Float32(1.0), h))
                 d_x = -pk_m(pk_m(kout, rr), dh)
-            jac[jb + i0 + i0 * n] = pk_a(jac[jb + i0 + i0 * n], d_r)
-            jac[jb + i0 + i1 * n] = pk_a(jac[jb + i0 + i1 * n], d_x)
+            jac[unsafe_offset=jb + i0 + i0 * n] = pk_a(jac[unsafe_offset=jb + i0 + i0 * n], d_r)
+            jac[unsafe_offset=jb + i0 + i1 * n] = pk_a(jac[unsafe_offset=jb + i0 + i1 * n], d_x)
         elif code == PK_TERM_TMDD:
-            var kon = prm[p0]
-            var koff = prm[p0 + 1]
-            var db_l = pk_m(kon, x[xb + i1])
-            var db_r = pk_m(kon, x[xb + i0])
+            var kon = prm[unsafe_offset=p0]
+            var koff = prm[unsafe_offset=p0 + 1]
+            var db_l = pk_m(kon, x[unsafe_offset=xb + i1])
+            var db_r = pk_m(kon, x[unsafe_offset=xb + i0])
             # rows i0, i1 get -db, row i2 gets +db, for columns i0 (db_l), i1 (db_r), i2 (-koff)
-            jac[jb + i0 + i0 * n] = pk_s(jac[jb + i0 + i0 * n], db_l)
-            jac[jb + i0 + i1 * n] = pk_s(jac[jb + i0 + i1 * n], db_r)
-            jac[jb + i0 + i2 * n] = pk_a(jac[jb + i0 + i2 * n], koff)
-            jac[jb + i1 + i0 * n] = pk_s(jac[jb + i1 + i0 * n], db_l)
-            jac[jb + i1 + i1 * n] = pk_s(jac[jb + i1 + i1 * n], db_r)
-            jac[jb + i1 + i2 * n] = pk_a(jac[jb + i1 + i2 * n], koff)
-            jac[jb + i2 + i0 * n] = pk_a(jac[jb + i2 + i0 * n], db_l)
-            jac[jb + i2 + i1 * n] = pk_a(jac[jb + i2 + i1 * n], db_r)
-            jac[jb + i2 + i2 * n] = pk_s(jac[jb + i2 + i2 * n], koff)
+            jac[unsafe_offset=jb + i0 + i0 * n] = pk_s(jac[unsafe_offset=jb + i0 + i0 * n], db_l)
+            jac[unsafe_offset=jb + i0 + i1 * n] = pk_s(jac[unsafe_offset=jb + i0 + i1 * n], db_r)
+            jac[unsafe_offset=jb + i0 + i2 * n] = pk_a(jac[unsafe_offset=jb + i0 + i2 * n], koff)
+            jac[unsafe_offset=jb + i1 + i0 * n] = pk_s(jac[unsafe_offset=jb + i1 + i0 * n], db_l)
+            jac[unsafe_offset=jb + i1 + i1 * n] = pk_s(jac[unsafe_offset=jb + i1 + i1 * n], db_r)
+            jac[unsafe_offset=jb + i1 + i2 * n] = pk_a(jac[unsafe_offset=jb + i1 + i2 * n], koff)
+            jac[unsafe_offset=jb + i2 + i0 * n] = pk_a(jac[unsafe_offset=jb + i2 + i0 * n], db_l)
+            jac[unsafe_offset=jb + i2 + i1 * n] = pk_a(jac[unsafe_offset=jb + i2 + i1 * n], db_r)
+            jac[unsafe_offset=jb + i2 + i2 * n] = pk_s(jac[unsafe_offset=jb + i2 + i2 * n], koff)
         elif code == PK_TERM_ZERO:
             pass
         else:  # PK_TERM_TRANSIT
-            var ktr = prm[p0]
+            var ktr = prm[unsafe_offset=p0]
             for j in range(i2):
                 var s = i0 + j
-                jac[jb + s + s * n] = pk_s(jac[jb + s + s * n], ktr)
+                jac[unsafe_offset=jb + s + s * n] = pk_s(jac[unsafe_offset=jb + s + s * n], ktr)
                 var dst = s + 1 if j + 1 < i2 else i1
-                jac[jb + dst + s * n] = pk_a(jac[jb + dst + s * n], ktr)
+                jac[unsafe_offset=jb + dst + s * n] = pk_a(jac[unsafe_offset=jb + dst + s * n], ktr)
 
 
 def pk_jac_constant(spec: IPtr) -> Bool:
     """Whether the Jacobian does not depend on x (no term, or only zero-order and transit terms): SciPy's constant
     `jac` case, where a failed Newton iteration never re-evaluates it."""
-    var nt = Int(spec[0])
+    var nt = Int(spec[unsafe_offset=0])
     for t in range(nt):
-        var code = Int(spec[1 + t * PK_TERM_WORDS])
+        var code = Int(spec[unsafe_offset=1 + t * PK_TERM_WORDS])
         if code != PK_TERM_ZERO and code != PK_TERM_TRANSIT:
             return False
     return True

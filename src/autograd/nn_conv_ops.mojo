@@ -103,7 +103,7 @@ def _xf(p: FP) -> XFP:
 
 @always_inline
 def _xd(p: FP) -> XIP:
-    return p.bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+    return p.unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline

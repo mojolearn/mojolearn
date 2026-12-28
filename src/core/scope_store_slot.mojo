@@ -48,7 +48,7 @@ def scope_input_block(address: Int, index: Int) -> ScopeInput:
         return scope_input_none()
     var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
     var at = index * SCOPE_BLOCK_WORDS
-    return ScopeInput(words[at], words[at + 1], address + (at + 2) * 8)
+    return ScopeInput(words[unsafe_offset=at], words[unsafe_offset=at + 1], address + (at + 2) * 8)
 
 
 def scope_store_ref(entry: NativeDescriptorCall, mode: Int, vendor: Int) -> EntryRef:
@@ -62,5 +62,5 @@ def scope_store_slot(store: EntryRef, prefix: String, given: ScopeInput, address
     pin."""
     var put = arena_scope_store_put(given.scope, store, prefix, address, words, given.pin)
     if put.pinned:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.kept)[0] = 1
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.kept)[unsafe_offset=0] = 1
     return put.store_id

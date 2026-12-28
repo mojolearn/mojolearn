@@ -536,7 +536,7 @@ def _gp_first_nonfinite(values: MutPointer[Float32, MutUntrackedOrigin], count: 
         var lo = k * chunk
         for i in range(lo, min(lo + chunk, count)):
             if not isfinite(values.unsafe_load(i)):
-                fp[k] = i
+                fp[unsafe_offset=k] = i
                 break
 
     host_parallelize(_scan, tasks)
@@ -566,7 +566,7 @@ def _gp_first_bad_target(targets: MutPointer[Int32, MutUntrackedOrigin], rows: I
         for row in range(lo, min(lo + chunk, rows)):
             var target = Int(targets.unsafe_load(row))
             if target < 0 or target >= vocab:
-                fp[k] = row
+                fp[unsafe_offset=k] = row
                 break
 
     host_parallelize(_scan, tasks)

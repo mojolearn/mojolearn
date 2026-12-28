@@ -140,7 +140,7 @@ def pde_cg_update_kernel(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, s: PdePtr, 
     var i = _gid()
     if i >= Int(total):
         return
-    pde_cg_update_point(x, r, p, q, i, s[2])
+    pde_cg_update_point(x, r, p, q, i, s[unsafe_offset=2])
 
 
 def pde_cg_direction_kernel(r: PdePtr, p: PdePtr, s: PdePtr, total: Int32):
@@ -148,7 +148,7 @@ def pde_cg_direction_kernel(r: PdePtr, p: PdePtr, s: PdePtr, total: Int32):
     var i = _gid()
     if i >= Int(total):
         return
-    pde_cg_direction_point(r, p, i, s[4])
+    pde_cg_direction_point(r, p, i, s[unsafe_offset=4])
 
 
 def pde_cg_scalar_kernel(s: PdePtr, which: Int32):
@@ -157,10 +157,10 @@ def pde_cg_scalar_kernel(s: PdePtr, which: Int32):
     if _gid() != 0:
         return
     if which == 0:
-        s[2] = pde_cg_ratio(s[0], s[1])
+        s[unsafe_offset=2] = pde_cg_ratio(s[unsafe_offset=0], s[unsafe_offset=1])
     else:
-        s[4] = pde_cg_ratio(s[3], s[0])
-        s[0] = s[3]
+        s[unsafe_offset=4] = pde_cg_ratio(s[unsafe_offset=3], s[unsafe_offset=0])
+        s[unsafe_offset=0] = s[unsafe_offset=3]
 
 
 def pde_upwind_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32,
@@ -204,9 +204,9 @@ def pde_sw_pack_kernel(h: PdePtr, hu: PdePtr, hv: PdePtr, state: PdePtr, cells: 
     if j >= Int(cells):
         return
     var c = Int(cells)
-    state[j] = h[j]
-    state[c + j] = hu[j]
-    state[2 * c + j] = hv[j]
+    state[unsafe_offset=j] = h[unsafe_offset=j]
+    state[unsafe_offset=c + j] = hu[unsafe_offset=j]
+    state[unsafe_offset=2 * c + j] = hv[unsafe_offset=j]
 
 
 def pde_sw_kernel(src: PdePtr, dst: PdePtr, s: PdePtr, ny: Int32, nx: Int32, bc: Int32, grav: Float32,
@@ -215,7 +215,7 @@ def pde_sw_kernel(src: PdePtr, dst: PdePtr, s: PdePtr, ny: Int32, nx: Int32, bc:
     var j = _gid()
     if j >= Int(ny) * Int(nx):
         return
-    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[3], s[2])
+    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[unsafe_offset=3], s[unsafe_offset=2])
 
 
 def pde_sw_scalar_kernel(s: PdePtr, adaptive: Int32, cfl: Float32, dmin: Float32, dx: Float32, dy: Float32):
@@ -290,18 +290,18 @@ def pde_reduce1_kernel(a: PdePtr, part: PdePtr, n: Int32, off: Int32, kind: Int3
     var v = Float32(0)
     if i < Int(n):
         v = pde_reduce_term(Int(term), a, a, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), grav)
-    vals[t] = v
+    vals[unsafe_offset=t] = v
     barrier()
     # the shared-memory tree of hazard row 2: strides PDE_RB / 2 .. 1, word t with word t + stride, the host's
     # `_host_level` pairs; every thread of the block reaches every barrier (no early return before them)
     var w = PDE_RB // 2
     while w >= 1:
         if t < w:
-            vals[t] = pde_tree_combine(Int(kind), vals[t], vals[t + w])
+            vals[unsafe_offset=t] = pde_tree_combine(Int(kind), vals[unsafe_offset=t], vals[unsafe_offset=t + w])
         barrier()
         w = w // 2
     if t == 0:
-        part[Int(off) + k] = vals[0]
+        part[unsafe_offset=Int(off) + k] = vals[unsafe_offset=0]
 
 
 def pde_reduce2_kernel(a: PdePtr, b: PdePtr, part: PdePtr, n: Int32, off: Int32, kind: Int32, term: Int32,
@@ -314,18 +314,18 @@ def pde_reduce2_kernel(a: PdePtr, b: PdePtr, part: PdePtr, n: Int32, off: Int32,
     var v = Float32(0)
     if i < Int(n):
         v = pde_reduce_term(Int(term), a, b, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), Float32(0))
-    vals[t] = v
+    vals[unsafe_offset=t] = v
     barrier()
     # the shared-memory tree of hazard row 2: strides PDE_RB / 2 .. 1, word t with word t + stride, the host's
     # `_host_level` pairs; every thread of the block reaches every barrier (no early return before them)
     var w = PDE_RB // 2
     while w >= 1:
         if t < w:
-            vals[t] = pde_tree_combine(Int(kind), vals[t], vals[t + w])
+            vals[unsafe_offset=t] = pde_tree_combine(Int(kind), vals[unsafe_offset=t], vals[unsafe_offset=t + w])
         barrier()
         w = w // 2
     if t == 0:
-        part[Int(off) + k] = vals[0]
+        part[unsafe_offset=Int(off) + k] = vals[unsafe_offset=0]
 
 
 def _blocks(n: Int) -> Int:

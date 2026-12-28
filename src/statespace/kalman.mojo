@@ -92,19 +92,19 @@ comptime V_T3 = 11
 
 @always_inline
 def wmat(ws: SP, nb: Int, slot: Int) -> SP:
-    return ws + slot * nb * nb
+    return ws.unsafe_offset(slot * nb * nb)
 
 
 @always_inline
 def wvec(ws: SP, nb: Int, slot: Int) -> SP:
-    return ws + SS_NMAT * nb * nb + slot * nb
+    return ws.unsafe_offset(SS_NMAT * nb * nb).unsafe_offset(slot * nb)
 
 
 @always_inline
 def per(p: SP, flag: Int, b: Int, words: Int) -> SP:
     """Filter b's model array: the shared words (flag 0) or entry b of a per-filter array."""
     if flag != 0:
-        return p + b * words
+        return p.unsafe_offset(b * words)
     return p
 
 
@@ -113,7 +113,7 @@ def obs_missing(z: SP, m: Int) -> Bool:
     """PINNED DECISION (statespace/arith.mojo `is_missing`): the step is missing when ANY of its m words is a NaN."""
     var missing = False
     for k in range(m):
-        if is_missing(z[k]):
+        if is_missing(z[unsafe_offset=k]):
             missing = True
     return missing
 
@@ -126,7 +126,7 @@ def kf_update[W: Int](
     log-likelihood term in ws's V_T1 word 0, or 1 when S is not positive definite. `pf` and `pp` never alias."""
     var v = wvec(ws, nb, V_V)
     for k in range(m):
-        v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
+        v[unsafe_offset=k] = ssub(sload(z, k), sadd(tdot[W](hb.unsafe_offset(k * n), 1, xp, 1, n), sload(dofb, k)))
     return kf_update_v[W](n, m, nb, hb, rb, xp, pp, xf, pf, ws)
 
 
@@ -146,11 +146,11 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
     if chol_lower[W](s, m) != 0:
         return 1
     for i in range(m * n):
-        kt[i] = hp[i]
+        kt[unsafe_offset=i] = hp[unsafe_offset=i]
     chol_solve_cols[W](s, m, kt, n)
     var term = ll_term[W](m, s, v, w, lg)
     for i in range(n):
-        xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
+        xf[unsafe_offset=i] = sadd(xp[unsafe_offset=i], tdot[W](kt.unsafe_offset(i), n, v, 1, m))
     # JOSEPH FORM (orchestrator, 2026-12-04): P_f = (I - K H) P_p (I - K H)' + K R K', the lower triangle formed
     # and mirrored. The short form P_p - K H P_p subtracts two words near the approximate diffuse prior (1e6 x the
     # series scale, statsmodels' start) and in float32 left P_f indefinite where the diffuse part collapses (the
@@ -160,19 +160,19 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
     var jt = wmat(ws, nb, W_JT)
     for i in range(n):
         for l in range(n):
-            var kh = tdot[W](kt + i, n, hb + l, n, m)
-            ja[i * n + l] = ssub(Float32(1.0), kh) if i == l else ssub(Float32(0.0), kh)
+            var kh = tdot[W](kt.unsafe_offset(i), n, hb.unsafe_offset(l), n, m)
+            ja[unsafe_offset=i * n + l] = ssub(Float32(1.0), kh) if i == l else ssub(Float32(0.0), kh)
     mat_mul[W](ja, pp, jt, n, n, n)
     # R K' (m x n) into hp, which the gain no longer needs
     for k in range(m):
         for j in range(n):
-            hp[k * n + j] = tdot[W](rb + k * m, 1, kt + j, n, m)
+            hp[unsafe_offset=k * n + j] = tdot[W](rb.unsafe_offset(k * m), 1, kt.unsafe_offset(j), n, m)
     for i in range(n):
         for j in range(i + 1):
-            pf[i * n + j] = sadd(tdot[W](jt + i * n, 1, ja + j * n, 1, n), tdot[W](kt + i, n, hp + j, n, m))
+            pf[unsafe_offset=i * n + j] = sadd(tdot[W](jt.unsafe_offset(i * n), 1, ja.unsafe_offset(j * n), 1, n), tdot[W](kt.unsafe_offset(i), n, hp.unsafe_offset(j), n, m))
     mirror_lower(pf, n)
     var slot = wvec(ws, nb, V_T1)
-    slot[0] = term
+    slot[unsafe_offset=0] = term
     return 0
 
 
@@ -192,7 +192,7 @@ def ll_term[W: Int](m: Int, lz: SP, v: SP, w: SP, lg: SP) -> Float32:
     chol_forward_vec[W](lz, m, v, w)
     var quad = tdot[W](w, 1, w, 1, m)
     for k in range(m):
-        lg[k] = slog(lz[k * m + k])
+        lg[unsafe_offset=k] = slog(lz[unsafe_offset=k * m + k])
     var logdet = smul(Float32(2.0), tree_sum(lg, m))
     return smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
 
@@ -204,10 +204,10 @@ def sqrt_predict[W: Int](n: Int, fb: SP, sf: SP, sq: SP, at: SP, refl: SP, sp: S
     linear model's) or the Jacobian at x_f (the extended filter's)."""
     for rr in range(n):
         for i in range(n):
-            at[rr * n + i] = tdot[W](fb + i * n, 1, sf + rr, n, n)
+            at[unsafe_offset=rr * n + i] = tdot[W](fb.unsafe_offset(i * n), 1, sf.unsafe_offset(rr), n, n)
     for j in range(n):
         for i in range(n):
-            at[(n + j) * n + i] = sq[i * n + j]
+            at[unsafe_offset=(n + j) * n + i] = sq[unsafe_offset=i * n + j]
     tria[2 * W](at, 2 * n, n, refl)
     copy_words(sp, at, n * n)
 
@@ -224,28 +224,28 @@ def sqrt_update[W: Int](
     Jacobian at x_p."""
     var c = m + n
     for i in range(c * c):
-        at[i] = Float32(0.0)
+        at[unsafe_offset=i] = Float32(0.0)
     for i in range(m):
         for j in range(m):
-            at[i * c + j] = sr[j * m + i]
+            at[unsafe_offset=i * c + j] = sr[unsafe_offset=j * m + i]
     for rr in range(n):
         for j in range(m):
-            at[(m + rr) * c + j] = tdot[W](hb + j * n, 1, sp + rr, n, n)
+            at[unsafe_offset=(m + rr) * c + j] = tdot[W](hb.unsafe_offset(j * n), 1, sp.unsafe_offset(rr), n, n)
         for j in range(n):
-            at[(m + rr) * c + m + j] = sp[j * n + rr]
+            at[unsafe_offset=(m + rr) * c + m + j] = sp[unsafe_offset=j * n + rr]
     tria[2 * W](at, c, c, refl)
     for i in range(m):
         for j in range(m):
-            lz[i * m + j] = at[i * c + j]
-        if not (lz[i * m + i] > Float32(0.0)):
+            lz[unsafe_offset=i * m + j] = at[unsafe_offset=i * c + j]
+        if not (lz[unsafe_offset=i * m + i] > Float32(0.0)):
             return 1
     for i in range(n):
         for j in range(n):
-            sf[i * n + j] = at[(m + i) * c + m + j]
-    term[0] = ll_term[W](m, lz, v, w, lg)
+            sf[unsafe_offset=i * n + j] = at[unsafe_offset=(m + i) * c + m + j]
+    term[unsafe_offset=0] = ll_term[W](m, lz, v, w, lg)
     # Kb is rows m .. m + n - 1, columns 0 .. m - 1 of the triangularized array
     for i in range(n):
-        xf[i] = sadd(xp[i], tdot[W](at + (m + i) * c, 1, w, 1, m))
+        xf[unsafe_offset=i] = sadd(xp[unsafe_offset=i], tdot[W](at.unsafe_offset((m + i) * c), 1, w, 1, m))
     return 0
 
 
@@ -254,7 +254,7 @@ def lin_predict_mean[W: Int](n: Int, fb: SP, bob: SP, xprev: SP, xp: SP):
     """The linear time update of the mean, x_p = F x_prev + b (n words): ONE body for the filter's steps, its last
     prediction past the data (`_kf_filter_body`, return_predicted) and the covariance form's `kf_predict`."""
     for i in range(n):
-        xp[i] = sadd(tdot[W](fb + i * n, 1, xprev, 1, n), sload(bob, i))
+        xp[unsafe_offset=i] = sadd(tdot[W](fb.unsafe_offset(i * n), 1, xprev, 1, n), sload(bob, i))
 
 
 # ---------------------------------------------------------------- THE INTERMEDIATE RESULTS (task T10, 2026-12-22)
@@ -285,14 +285,14 @@ def xo(b: Int, t: Int, j: Int, steps: Int, w: Int, tmajor: Int) -> Int:
 def x_put(dst: SP, b: Int, t: Int, src: SP, w: Int, steps: Int, tmajor: Int):
     """The w words at `src` as step t of filter b of the intermediate result at `dst` (`xo`)."""
     for j in range(w):
-        dst[xo(b, t, j, steps, w, tmajor)] = src[j]
+        dst[unsafe_offset=xo(b, t, j, steps, w, tmajor)] = src[unsafe_offset=j]
 
 
 @always_inline
 def x_fill(dst: SP, b: Int, t: Int, w: Int, steps: Int, tmajor: Int, value: Float32):
     """Step t of filter b of the intermediate result at `dst` set to `value` (w words)."""
     for j in range(w):
-        dst[xo(b, t, j, steps, w, tmajor)] = value
+        dst[unsafe_offset=xo(b, t, j, steps, w, tmajor)] = value
 
 
 @always_inline
@@ -304,7 +304,7 @@ def gain_t_from_sqrt[W: Int](n: Int, m: Int, at: SP, lz: SP, kt: SP):
     var c = m + n
     for k in range(m):
         for i in range(n):
-            kt[k * n + i] = tdot[W](lz + k * m, 1, at + (m + i) * c, 1, k + 1)
+            kt[unsafe_offset=k * n + i] = tdot[W](lz.unsafe_offset(k * m), 1, at.unsafe_offset((m + i) * c), 1, k + 1)
     chol_solve_cols[W](lz, m, kt, n)
 
 
@@ -318,10 +318,10 @@ def x_gain_put[W: Int, TRANSITION: Bool](
         for k in range(m):
             var g: Float32
             comptime if TRANSITION:
-                g = tdot[W](fb + i * n, 1, kt + k * n, 1, n)
+                g = tdot[W](fb.unsafe_offset(i * n), 1, kt.unsafe_offset(k * n), 1, n)
             else:
-                g = kt[k * n + i]
-            dst[xo(b, t, i * m + k, nt, n * m, tmajor)] = g
+                g = kt[unsafe_offset=k * n + i]
+            dst[unsafe_offset=xo(b, t, i * m + k, nt, n * m, tmajor)] = g
 
 
 @always_inline
@@ -373,15 +373,15 @@ def x_missing_linear_put[W: Int](
     formed in `hs`, m x n words; S in `tmp`, m x m) and a zero gain (no update is made)."""
     if (xmask & SS_X_INNOV) != 0:
         for k in range(m):
-            v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
+            v[unsafe_offset=k] = ssub(sload(z, k), sadd(tdot[W](hb.unsafe_offset(k * n), 1, xp, 1, n), sload(dofb, k)))
         x_put(x_innov, b, t, v, m, nt, tmajor)
     if (xmask & SS_X_SCOV) != 0:
         for k in range(m):
             for j in range(n):
-                hs[k * n + j] = tdot[W](hb + k * n, 1, sp + j, n, n)
+                hs[unsafe_offset=k * n + j] = tdot[W](hb.unsafe_offset(k * n), 1, sp.unsafe_offset(j), n, n)
         for k in range(m):
             for l in range(k + 1):
-                tmp[k * m + l] = sadd(tdot[W](hs + k * n, 1, hs + l * n, 1, n), sload(rb, k * m + l))
+                tmp[unsafe_offset=k * m + l] = sadd(tdot[W](hs.unsafe_offset(k * n), 1, hs.unsafe_offset(l * n), 1, n), sload(rb, k * m + l))
         mirror_lower(tmp, m)
         x_put(x_scov, b, t, tmp, m * m, nt, tmajor)
     if (xmask & SS_X_GAIN) != 0:
@@ -487,12 +487,12 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool, KX: Bool](
     var p0b = per(p0, p0_per, b, n * n)
     var xs = n if keep_mean != 0 else 0
     var ps = n if keep_pred != 0 else 0
-    var xbase = kept_or_slot[KM](mean + b * nt * n, wvec(ws, nb, V_XF))
-    var pbase = kept_or_slot[KP](pmean + b * nt * n, wvec(ws, nb, V_XP))
+    var xbase = kept_or_slot[KM](mean.unsafe_offset(b * nt * n), wvec(ws, nb, V_XF))
+    var pbase = kept_or_slot[KP](pmean.unsafe_offset(b * nt * n), wvec(ws, nb, V_XP))
     # the covariance outputs are written under compile-time branches only (KC / KP), never through a runtime choice
     # of pointer (Metal, `kept_or_slot`)
-    var cb = cov + b * nt * n * n
-    var pcb = pcov + b * nt * n * n
+    var cb = cov.unsafe_offset(b * nt * n * n)
+    var pcb = pcov.unsafe_offset(b * nt * n * n)
     var sp = wmat(ws, nb, W_PP)  # S_p of the current step
     var sf = wmat(ws, nb, W_PF)  # S_f of the current step (the next step's predict reads it)
     var at = wmat(ws, nb, W_SQA)
@@ -509,32 +509,32 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool, KX: Bool](
     copy_words(sr, rb, m * m)
     if chol_psd[W](sr, m) != 0:
         return ss_status(SS_ST_COV_NEGATIVE, 0)
-    var lt = llt + b * nt
+    var lt = llt.unsafe_offset(b * nt)
     for t in range(nt):  # the recursion over time (serial by nature)
-        var xp = pbase + t * ps
-        var xf = xbase + t * xs
+        var xp = pbase.unsafe_offset(t * ps)
+        var xf = xbase.unsafe_offset(t * xs)
         if t == 0:
             copy_words(xp, x0b, n)
             copy_words(sp, p0b, n * n)
             if chol_psd[W](sp, n) != 0:
                 return ss_status(SS_ST_COV_NEGATIVE, 0)
         else:
-            lin_predict_mean[W](n, fb, bob, xbase + (t - 1) * xs, xp)
+            lin_predict_mean[W](n, fb, bob, xbase.unsafe_offset((t - 1) * xs), xp)
             sqrt_predict[W](n, fb, sf, sq, at, refl, sp)
         comptime if KX:
             if (xmask & SS_X_PRED) != 0:
                 # the predicted mean and covariance S_p S_p' of step t (scratch: slot W_T, which this body leaves free)
                 x_pred_put[W](b, t, nt + 1, n, xp, sp, True, x_pmean, x_pcov, tmajor, wmat(ws, nb, W_T))
-        var z = x + (b * nt + t) * m
+        var z = x.unsafe_offset((b * nt + t) * m)
         var missing = obs_missing(z, m)
         if missing:
             copy_words(xf, xp, n)
             copy_words(sf, sp, n * n)
-            lt[t] = Float32(0.0)
+            lt[unsafe_offset=t] = Float32(0.0)
         else:
             for k in range(m):
-                v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
-            if sqrt_update[W](n, m, hb, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl, lt + t) != 0:
+                v[unsafe_offset=k] = ssub(sload(z, k), sadd(tdot[W](hb.unsafe_offset(k * n), 1, xp, 1, n), sload(dofb, k)))
+            if sqrt_update[W](n, m, hb, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl, lt.unsafe_offset(t)) != 0:
                 return ss_status(SS_ST_S_NOT_PD, t)
         comptime if KX:
             # the step's innovation, its covariance L L' and statsmodels' gain F K (K' formed in slot W_D from the
@@ -551,18 +551,18 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool, KX: Bool](
                                       wmat(ws, nb, W_LP))
         comptime if KP:
             # the smoother follows: it reads the factors (kf_smooth_one turns them into covariances)
-            copy_words(pcb + t * n * n, sp, n * n)
+            copy_words(pcb.unsafe_offset(t * n * n), sp, n * n)
             comptime if KC:
-                copy_words(cb + t * n * n, sf, n * n)
+                copy_words(cb.unsafe_offset(t * n * n), sf, n * n)
         else:
             comptime if KC:
-                lower_times_upper[W](sf, n, cb + t * n * n)
+                lower_times_upper[W](sf, n, cb.unsafe_offset(t * n * n))
     comptime if KX:
         if (xmask & SS_X_PRED) != 0 and nt > 0:
             # statsmodels' last predicted state, past the data: x_p,T = F x_f,T-1 + b, S_p,T = tria([F S_f, S_Q])
             # (the steps' own bodies, into workspace: the kept rows end at T - 1)
             var xq = wvec(ws, nb, V_U)
-            lin_predict_mean[W](n, fb, bob, xbase + (nt - 1) * xs, xq)
+            lin_predict_mean[W](n, fb, bob, xbase.unsafe_offset((nt - 1) * xs), xq)
             sqrt_predict[W](n, fb, sf, sq, at, refl, sp)
             x_pred_put[W](b, nt, nt + 1, n, xq, sp, True, x_pmean, x_pcov, tmajor, wmat(ws, nb, W_T))
     return Int32(0)
@@ -586,46 +586,46 @@ def kf_smooth_one[W: Int](
     var sq = wmat(ws, nb, W_G)
     var tmp = wmat(ws, nb, W_T)
     var dx = wvec(ws, nb, V_DX)
-    var xb = mean + b * nt * n
-    var cb = cov + b * nt * n * n
-    var pxb = pmean + b * nt * n
-    var pcb = pcov + b * nt * n * n
+    var xb = mean.unsafe_offset(b * nt * n)
+    var cb = cov.unsafe_offset(b * nt * n * n)
+    var pxb = pmean.unsafe_offset(b * nt * n)
+    var pcb = pcov.unsafe_offset(b * nt * n * n)
     copy_words(sq, qb, n * n)
     if chol_psd[W](sq, n) != 0:
         return ss_status(SS_ST_COV_NEGATIVE, 0)
     var t = nt - 2
     while t >= 0:  # the backward recursion over time (serial by nature)
-        var xf = xb + t * n
-        var sf = cb + t * n * n  # S_f,t; replaced by S_s,t below
-        var xs1 = xb + (t + 1) * n
-        var ss1 = cb + (t + 1) * n * n  # S_s,t+1
-        var xp1 = pxb + (t + 1) * n
-        var sp1 = pcb + (t + 1) * n * n  # S_p,t+1
+        var xf = xb.unsafe_offset(t * n)
+        var sf = cb.unsafe_offset(t * n * n)  # S_f,t; replaced by S_s,t below
+        var xs1 = xb.unsafe_offset((t + 1) * n)
+        var ss1 = cb.unsafe_offset((t + 1) * n * n)  # S_s,t+1
+        var xp1 = pxb.unsafe_offset((t + 1) * n)
+        var sp1 = pcb.unsafe_offset((t + 1) * n * n)  # S_p,t+1
         for k in range(n):
-            if not (sp1[k * n + k] > Float32(0.0)):
+            if not (sp1[unsafe_offset=k * n + k] > Float32(0.0)):
                 return ss_status(SS_ST_PRED_NOT_PD, t + 1)
         # J' = P_p^{-1} F P_f: F P_f = (F S_f) S_f', then the two triangular solves with S_p,t+1. J[i, k] = jt[k n + i]
         mat_mul[W](fb, sf, fs, n, n, n)
         for k in range(n):
             for i in range(n):
-                jt[k * n + i] = tdot[W](fs + k * n, 1, sf + i * n, 1, n)
+                jt[unsafe_offset=k * n + i] = tdot[W](fs.unsafe_offset(k * n), 1, sf.unsafe_offset(i * n), 1, n)
         chol_solve_cols[W](sp1, n, jt, n)
         for i in range(n):
-            dx[i] = ssub(xs1[i], xp1[i])
+            dx[unsafe_offset=i] = ssub(xs1[unsafe_offset=i], xp1[unsafe_offset=i])
         # I - J F
         for i in range(n):
             for l in range(n):
-                var jf = tdot[W](jt + i, n, fb + l, n, n)
-                ija[i * n + l] = ssub(Float32(1.0), jf) if i == l else ssub(Float32(0.0), jf)
+                var jf = tdot[W](jt.unsafe_offset(i), n, fb.unsafe_offset(l), n, n)
+                ija[unsafe_offset=i * n + l] = ssub(Float32(1.0), jf) if i == l else ssub(Float32(0.0), jf)
         # A' (3 n x n): row r is column r of (I - J F) S_f, row n + r of J S_Q, row 2 n + r of J S_s,t+1
         for r in range(n):
             for i in range(n):
-                at[r * n + i] = tdot[W](ija + i * n, 1, sf + r, n, n)
-                at[(n + r) * n + i] = tdot[W](jt + i, n, sq + r, n, n)
-                at[(2 * n + r) * n + i] = tdot[W](jt + i, n, ss1 + r, n, n)
+                at[unsafe_offset=r * n + i] = tdot[W](ija.unsafe_offset(i * n), 1, sf.unsafe_offset(r), n, n)
+                at[unsafe_offset=(n + r) * n + i] = tdot[W](jt.unsafe_offset(i), n, sq.unsafe_offset(r), n, n)
+                at[unsafe_offset=(2 * n + r) * n + i] = tdot[W](jt.unsafe_offset(i), n, ss1.unsafe_offset(r), n, n)
         tria[4 * W](at, 3 * n, n, refl)
         for i in range(n):
-            xf[i] = sadd(xf[i], tdot[W](jt + i, n, dx, 1, n))
+            xf[unsafe_offset=i] = sadd(xf[unsafe_offset=i], tdot[W](jt.unsafe_offset(i), n, dx, 1, n))
         # S_s,t+1 is read for the last time: its covariance replaces it; S_s,t replaces S_f,t
         lower_times_upper[W](ss1, n, tmp)
         copy_words(ss1, tmp, n * n)
@@ -672,16 +672,16 @@ def kf_info_one[W: Int](
     mirror_lower(rinv, m)
     for i in range(n):
         for k in range(m):
-            htr[i * m + k] = tdot[W](hb + i, n, rinv + k, m, m)
+            htr[unsafe_offset=i * m + k] = tdot[W](hb.unsafe_offset(i), n, rinv.unsafe_offset(k), m, m)
     for i in range(n):
         for j in range(i + 1):
-            htrh[i * n + j] = tdot[W](htr + i * m, 1, hb + j, n, m)
+            htrh[unsafe_offset=i * n + j] = tdot[W](htr.unsafe_offset(i * m), 1, hb.unsafe_offset(j), n, m)
     mirror_lower(htrh, n)
-    var vb = ivec + b * nt * n
-    var mb = imat + b * nt * n * n
+    var vb = ivec.unsafe_offset(b * nt * n)
+    var mb = imat.unsafe_offset(b * nt * n * n)
     for t in range(nt):  # the recursion over time (serial by nature)
-        var yf = vb + t * n
-        var yy = mb + t * n * n
+        var yf = vb.unsafe_offset(t * n)
+        var yy = mb.unsafe_offset(t * n * n)
         if t == 0:
             if info0 != 0:
                 copy_words(yp, per(im0, im0_per, b, n * n), n * n)
@@ -692,44 +692,44 @@ def kf_info_one[W: Int](
                 mirror_lower(yp, n)
                 var x0b = per(x0, x0_per, b, n)
                 for i in range(n):
-                    vp[i] = tdot[W](yp + i * n, 1, x0b, 1, n)
+                    vp[unsafe_offset=i] = tdot[W](yp.unsafe_offset(i * n), 1, x0b, 1, n)
         else:
-            var yfp = vb + (t - 1) * n
-            var yyp = mb + (t - 1) * n * n
+            var yfp = vb.unsafe_offset((t - 1) * n)
+            var yyp = mb.unsafe_offset((t - 1) * n * n)
             mat_mul[W](yyp, finv, t1, n, n, n)
             for i in range(n):
                 for j in range(i + 1):
-                    mm[i * n + j] = tdot[W](finv + i, n, t1 + j, n, n)
+                    mm[unsafe_offset=i * n + j] = tdot[W](finv.unsafe_offset(i), n, t1.unsafe_offset(j), n, n)
             mirror_lower(mm, n)
             for i in range(n):
                 for j in range(n):
                     var one = Float32(1.0) if i == j else Float32(0.0)
-                    a2[i * n + j] = sadd(one, tdot[W](mm + i * n, 1, qb + j, n, n))
+                    a2[unsafe_offset=i * n + j] = sadd(one, tdot[W](mm.unsafe_offset(i * n), 1, qb.unsafe_offset(j), n, n))
             if gj_inverse[W](a2, n, aug, g) != 0:
                 return ss_status(SS_ST_G_SINGULAR, t)
             for i in range(n):
                 for j in range(i + 1):
-                    yp[i * n + j] = tdot[W](g + i * n, 1, mm + j, n, n)
+                    yp[unsafe_offset=i * n + j] = tdot[W](g.unsafe_offset(i * n), 1, mm.unsafe_offset(j), n, n)
             mirror_lower(yp, n)
             for i in range(n):
-                u[i] = tdot[W](finv + i, n, yfp, 1, n)
+                u[unsafe_offset=i] = tdot[W](finv.unsafe_offset(i), n, yfp, 1, n)
             for i in range(n):
-                vp[i] = sadd(tdot[W](g + i * n, 1, u, 1, n), tdot[W](yp + i * n, 1, bob, 1, n))
-        var z = x + (b * nt + t) * m
+                vp[unsafe_offset=i] = sadd(tdot[W](g.unsafe_offset(i * n), 1, u, 1, n), tdot[W](yp.unsafe_offset(i * n), 1, bob, 1, n))
+        var z = x.unsafe_offset((b * nt + t) * m)
         if obs_missing(z, m):
             copy_words(yf, vp, n)
             copy_words(yy, yp, n * n)
             continue
         for k in range(m):
-            c[k] = ssub(sload(z, k), sload(dofb, k))
+            c[unsafe_offset=k] = ssub(sload(z, k), sload(dofb, k))
         for i in range(n * n):
-            yy[i] = sadd(yp[i], htrh[i])
+            yy[unsafe_offset=i] = sadd(yp[unsafe_offset=i], htrh[unsafe_offset=i])
         for i in range(n):
-            yf[i] = sadd(vp[i], tdot[W](htr + i * m, 1, c, 1, m))
+            yf[unsafe_offset=i] = sadd(vp[unsafe_offset=i], tdot[W](htr.unsafe_offset(i * m), 1, c, 1, m))
     return Int32(0)
 
 
 @always_inline
 def kf_ll_one(b: Int, nt: Int, llt: SP, out_ll: SP):
     """out_ll[b] = the tree sum of filter b's nt terms (statespace/arith.mojo `tree_sum`, in place over them)."""
-    out_ll[b] = tree_sum(llt + b * nt, nt)
+    out_ll[unsafe_offset=b] = tree_sum(llt.unsafe_offset(b * nt), nt)

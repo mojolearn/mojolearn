@@ -82,14 +82,14 @@ def xseq_run_class_counts[dt: DType](codes: Int, n: Int, steps: Int, lengths: In
         for i in range(worker * chunk, min((worker + 1) * chunk, n)):
             var valid = steps
             if has_lens:
-                var v = lp[i]
+                var v = lp[unsafe_offset=i]
                 comptime if _RNN_REVIEW_COUNTS_CHECK_LENGTHS:
                     if not recurrent_length_valid(v, steps):
-                        bp[worker] = 1
+                        bp[unsafe_offset=worker] = 1
                         continue
                 valid = Int(v)
             for s in range(valid):
-                hp[worker * k + Int(p[i * steps + s])] += 1
+                hp[unsafe_offset=worker * k + Int(p[unsafe_offset=i * steps + s])] += 1
     host_parallelize(task, tasks)
     for worker in range(tasks):  # worker summaries after the join
         if bad[worker] != 0:
@@ -120,10 +120,10 @@ def xseq_run_step_weights(n: Int, steps: Int, lengths: Int, sw: Int, sw_steps: B
     var chunk = host_predict_chunk(max(1, n), tasks)
     def task(worker: Int) {imm lp, imm wp, imm out, imm has_l, imm has_w, imm sw_steps, imm n, imm steps, imm chunk}:
         for i in range(worker * chunk, min((worker + 1) * chunk, n)):
-            var valid = Int(lp[i]) if has_l else steps
+            var valid = Int(lp[unsafe_offset=i]) if has_l else steps
             for s in range(steps):
                 var w = Float32(1.0) if s < valid else Float32(0.0)
                 if has_w and s < valid:
-                    w = wp[i * steps + s] if sw_steps else wp[i]
-                out[i * steps + s] = w
+                    w = wp[unsafe_offset=i * steps + s] if sw_steps else wp[unsafe_offset=i]
+                out[unsafe_offset=i * steps + s] = w
     host_parallelize(task, tasks)

@@ -381,14 +381,14 @@ struct DeviceStore(Defaultable, Movable):
         enqueue_fill(ctx, d_status, Int32(0))
         var gathered = ctx.enqueue_create_buffer[DType.float32](total)
         ctx.enqueue_function[_store_take_kernel](
-            src.unsafe_ptr().bitcast[UInt32](), Int64(n_src), Int64(row_words),
-            d_idx.unsafe_ptr(), Int64(n_idx), gathered.unsafe_ptr().bitcast[UInt32](), d_status.unsafe_ptr(),
+            src.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n_src), Int64(row_words),
+            d_idx.unsafe_ptr(), Int64(n_idx), gathered.unsafe_ptr().unsafe_bitcast[UInt32](), d_status.unsafe_ptr(),
             grid_dim=_store_grid(total), block_dim=STORE_TPB,
         )
         var h = ctx.enqueue_create_host_buffer[DType.int32](2)
         ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
         ctx.synchronize()
-        var bad = Int(h.unsafe_ptr()[0])
+        var bad = Int(h.unsafe_ptr()[unsafe_offset=0])
         _ = h^
         _ = d_idx^
         _ = d_status^
@@ -409,15 +409,15 @@ struct DeviceStore(Defaultable, Movable):
             raise Error("device store: columns needs two slots, a column list and a range inside the destination")
         var cp = _StoreI32(unsafe_from_address=cols_addr)
         for j in range(k):  # small-loop(the column list: a handful of words, checked once per call)
-            if Int(cp[j]) < 0 or Int(cp[j]) >= d:
+            if Int(cp[unsafe_offset=j]) < 0 or Int(cp[unsafe_offset=j]) >= d:
                 raise Error("device store: columns index out of range")
         var src = self._held(src_id, n * d)
         var dst = self._held(dst_id, n * total)
         var d_cols = ctx.enqueue_create_buffer[DType.int32](k)
         ctx.enqueue_copy(dst_buf=d_cols, src_ptr=cp)
         ctx.enqueue_function[_store_cols_kernel](
-            src.unsafe_ptr().bitcast[UInt32](), Int64(d), d_cols.unsafe_ptr(), Int64(k), Int64(n),
-            dst.unsafe_ptr().bitcast[UInt32](), Int64(total), Int64(offset), weight, Int32(1 if scale else 0),
+            src.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(d), d_cols.unsafe_ptr(), Int64(k), Int64(n),
+            dst.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(total), Int64(offset), weight, Int32(1 if scale else 0),
             grid_dim=_store_grid(n * k), block_dim=STORE_TPB,
         )
         ctx.synchronize()

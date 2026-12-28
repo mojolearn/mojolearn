@@ -8,6 +8,6 @@ index aa5f8a267f..5cfbfe7abe 100644
      var kk = pde_wavenumber2(i, n0, n1, n2, first, k0, k1, k2)
 -    var m = identical_exp(-ftz(identical_mul(dt_total, kk)))
 +    var m = identical_exp(-ftz(identical_mul(ftz(dt_total + dt_total), kk)))  # SABOTAGE pde (lane cov-nf-d): twice D t
-     z[2 * i] = ftz(identical_mul(z[2 * i], m))
-     z[2 * i + 1] = ftz(identical_mul(z[2 * i + 1], m))
+     z[unsafe_offset=2 * i] = ftz(identical_mul(z[unsafe_offset=2 * i], m))
+     z[unsafe_offset=2 * i + 1] = ftz(identical_mul(z[unsafe_offset=2 * i + 1], m))
  

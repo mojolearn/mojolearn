@@ -125,8 +125,8 @@ def pinned_distance_tile_direct_kernel[direct: Bool](
     # `direct`: the calling family's direct-distance switch (KNN, KDE, IVF,
     # GRAPH in graph_controls.mojo); each host twin follows the same switch.
     comptime if direct:
-        var distance=direct_squared_distance(q+row*d,y+col*d,d)
-        z[idx]=ftz(identical_sqrt(distance)) if is_sqrt_in!=0 else distance
+        var distance=direct_squared_distance(q.unsafe_offset(row*d),y.unsafe_offset(col*d),d)
+        z[unsafe_offset=idx]=ftz(identical_sqrt(distance)) if is_sqrt_in!=0 else distance
         return
     var acc = Float32(0.0)
     for f in range(d):

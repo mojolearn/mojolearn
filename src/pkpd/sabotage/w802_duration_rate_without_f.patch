@@ -2,7 +2,7 @@ diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
 @@ -369,7 +369,7 @@
-         var dd = dmod[db + 3 * n + c]
+         var dd = dmod[unsafe_offset=db + 3 * n + c]
          if not (dd > Float32(0)):
              return PK_ERR_RATE
 -        r_out = pk_q(famt, dd)

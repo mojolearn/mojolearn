@@ -652,23 +652,23 @@ def deterministic_sum_lanes_kernel[
     ]()
 
     comptime for lane in range(lanes):
-        red[lane * REDUCE_LANES_BLOCK + tid] = acc[lane]
+        red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid] = acc[lane]
     barrier()
     var step = REDUCE_LANES_BLOCK // 2
     while step > 0:
         if tid < step:
 
             comptime for lane in range(lanes):
-                red[lane * REDUCE_LANES_BLOCK + tid] = (
-                    red[lane * REDUCE_LANES_BLOCK + tid]
-                    + red[lane * REDUCE_LANES_BLOCK + tid + step]
+                red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid] = (
+                    red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid]
+                    + red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid + step]
                 )
         barrier()
         step //= 2
     if tid == 0:
 
         comptime for lane in range(lanes):
-            dst.unsafe_store(lane, red[lane * REDUCE_LANES_BLOCK])
+            dst.unsafe_store(lane, red[unsafe_offset=lane * REDUCE_LANES_BLOCK])
 
 
 def cross_entropy_kernel[

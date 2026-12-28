@@ -638,7 +638,7 @@ struct DKit(Movable):
         var out = self.zeros(hi - lo, cols)
         var source = self.ptr(a)      # `self.s[...]`: the store is read (A is a host matrix after)
         if (hi - lo) * cols:
-            unsafe_memcpy(dest=self.ptr(out), src=source + lo * cols, count=(hi - lo) * cols)
+            unsafe_memcpy(dest=self.ptr(out), src=source.unsafe_offset(lo * cols), count=(hi - lo) * cols)
         return out
 
     def cols_of(mut self, a: Int, start: Int, stop: Int) raises -> Int:
@@ -745,7 +745,7 @@ struct DKit(Movable):
             var count = self.size(ms[i])
             if count:
                 var source = self.ptr(ms[i])
-                unsafe_memcpy(dest=self.ptr(out) + at, src=source, count=count)
+                unsafe_memcpy(dest=self.ptr(out).unsafe_offset(at), src=source, count=count)
             at += count
         return out
 
@@ -803,7 +803,7 @@ struct DKit(Movable):
         if self.matrices[a].on_device and self.size(a) > 1:
             index = self.strided(a, 1, 1, i)
             at = 0
-        return Float64(self.ptr(index)[at])
+        return Float64(self.ptr(index)[unsafe_offset=at])
 
     def order(mut self, a: Int) raises -> Int:
         # `_Kit.order`: the stable ascending order, NaN refused.

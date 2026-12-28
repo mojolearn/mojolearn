@@ -187,35 +187,35 @@ def _house(w: DW, a: StepArgs):
     var k = a.i4
     var below = D64_ZERO
     for i in range(k + 1, a.i1):
-        var v = w[a.i0 + i * cols + k]
+        var v = w[unsafe_offset=a.i0 + i * cols + k]
         below = dadd(below, dmul(v, v))
     if deq(below, D64_ZERO):
-        w[a.i3 + k] = D64_ZERO
+        w[unsafe_offset=a.i3 + k] = D64_ZERO
         return
-    var alpha = w[a.i0 + k * cols + k]
+    var alpha = w[unsafe_offset=a.i0 + k * cols + k]
     var beta = dsqrt(dadd(dmul(alpha, alpha), below))
     if dge(alpha, D64_ZERO):
         beta = dneg(beta)
-    w[a.i3 + k] = ddiv(dsub(beta, alpha), beta)
+    w[unsafe_offset=a.i3 + k] = ddiv(dsub(beta, alpha), beta)
     var under = dsub(alpha, beta)
     for i in range(k + 1, a.i1):
-        w[a.i0 + i * cols + k] = ddiv(w[a.i0 + i * cols + k], under)
-    w[a.i0 + k * cols + k] = beta
+        w[unsafe_offset=a.i0 + i * cols + k] = ddiv(w[unsafe_offset=a.i0 + i * cols + k], under)
+    w[unsafe_offset=a.i0 + k * cols + k] = beta
 
 
 @always_inline
 def _reflected(w: DW, at: Int, rows: Int, cols: Int, tau: Int, k: Int, y: Int, stride: Int):
     """Reflection k of a factored matrix on the vector at y, whose words are `stride` apart."""
-    var t = w[tau + k]
+    var t = w[unsafe_offset=tau + k]
     if deq(t, D64_ZERO):
         return
-    var s = w[y + k * stride]
+    var s = w[unsafe_offset=y + k * stride]
     for i in range(k + 1, rows):
-        s = dadd(s, dmul(w[at + i * cols + k], w[y + i * stride]))
+        s = dadd(s, dmul(w[unsafe_offset=at + i * cols + k], w[unsafe_offset=y + i * stride]))
     s = dmul(s, t)
-    w[y + k * stride] = dsub(w[y + k * stride], s)
+    w[unsafe_offset=y + k * stride] = dsub(w[unsafe_offset=y + k * stride], s)
     for i in range(k + 1, rows):
-        w[y + i * stride] = dsub(w[y + i * stride], dmul(w[at + i * cols + k], s))
+        w[unsafe_offset=y + i * stride] = dsub(w[unsafe_offset=y + i * stride], dmul(w[unsafe_offset=at + i * cols + k], s))
 
 
 # ---------------------------------------------------------------- singular values
@@ -242,10 +242,10 @@ def _pair_of(e: Int, turn: Int, cols: Int, mut p: Int, mut q: Int) -> Bool:
 @always_inline
 def _turn_columns(w: DW, at: Int, rows: Int, cols: Int, p: Int, q: Int, c: D64, s: D64, phase: CW):
     for i in range(rows):
-        var x = cw_get(w + at, i * cols + p)
-        var y = cw_mul(cw_get(w + at, i * cols + q), cw_conj(phase))
-        cw_set(w + at, i * cols + p, cw_sub(cw_scale(x, c), cw_scale(y, s)))
-        cw_set(w + at, i * cols + q, cw_add(cw_scale(x, s), cw_scale(y, c)))
+        var x = cw_get(w.unsafe_offset(at), i * cols + p)
+        var y = cw_mul(cw_get(w.unsafe_offset(at), i * cols + q), cw_conj(phase))
+        cw_set(w.unsafe_offset(at), i * cols + p, cw_sub(cw_scale(x, c), cw_scale(y, s)))
+        cw_set(w.unsafe_offset(at), i * cols + q, cw_add(cw_scale(x, s), cw_scale(y, c)))
 
 
 @always_inline
@@ -253,14 +253,14 @@ def _rotate(e: Int, w: DW, a: StepArgs):
     """One-sided Jacobi: i4 the pairs' words that say one turned; the first round of a sweep (i5 0) begins them."""
     var p = 0
     var q = 0
-    var turned = D64_ZERO if a.i5 == 0 else w[a.i4 + e]
+    var turned = D64_ZERO if a.i5 == 0 else w[unsafe_offset=a.i4 + e]
     if _pair_of(e, a.i5, a.i2, p, q):
         var x = D64_ZERO
         var y = D64_ZERO
         var g = CW(D64_ZERO, D64_ZERO)
         for i in range(a.i1):
-            var vp = cw_get(w + a.i0, i * a.i2 + p)
-            var vq = cw_get(w + a.i0, i * a.i2 + q)
+            var vp = cw_get(w.unsafe_offset(a.i0), i * a.i2 + p)
+            var vq = cw_get(w.unsafe_offset(a.i0), i * a.i2 + q)
             x = dadd(x, cw_abs2(vp))
             y = dadd(y, cw_abs2(vq))
             g = cw_add(g, cw_mul(cw_conj(vp), vq))
@@ -274,7 +274,7 @@ def _rotate(e: Int, w: DW, a: StepArgs):
             _turn_columns(w, a.i0, a.i1, a.i2, p, q, c, s, phase)
             if a.i3 >= 0:
                 _turn_columns(w, a.i3, a.i2, a.i2, p, q, c, s, phase)
-    w[a.i4 + e] = turned
+    w[unsafe_offset=a.i4 + e] = turned
 
 
 @always_inline
@@ -288,7 +288,7 @@ def _orthogonal[S: DesignSteps](s: S, w: DW, l: PoleWords, m: Int, rows: Int, co
             for turn in range(turns):  # the rounds of pairs without a column in common
                 s.step[PO_ROTATE](w, pairs, 24 * pairs * rows, StepArgs(m, rows, cols, v, l.turned, turn))
             s.step[PO_TURNED](w, 1, pairs, StepArgs(l.turned, pairs, l.head + PH_TURNED))
-            if w[l.head + PH_TURNED] == D64_ZERO:
+            if w[unsafe_offset=l.head + PH_TURNED] == D64_ZERO:
                 break
     s.step[PO_LENGTH](w, cols, 4 * rows * cols, StepArgs(m, rows, cols, l.size))
 
@@ -304,17 +304,17 @@ def _space(e: Int, w: DW, l: PoleWords, rank: Int, reals: Int, room: Int):
     if _slot(e, reals) != e:
         return
     var n = l.n
-    var p = cw_get(w + l.poles, e)
+    var p = cw_get(w.unsafe_offset(l.poles), e)
     var c = n - rank
-    var m = w + room  # c pairs a row, then c factors tau
+    var m = w.unsafe_offset(room)  # c pairs a row, then c factors tau
     for i in range(n):
         for k in range(c):
             var s = D64_ZERO
             for r in range(n):
-                s = dadd(s, dmul(w[l.u + r * n + rank + k], w[l.a + r * n + i]))
-            var own = w[l.u + i * n + rank + k]
+                s = dadd(s, dmul(w[unsafe_offset=l.u + r * n + rank + k], w[unsafe_offset=l.a + r * n + i]))
+            var own = w[unsafe_offset=l.u + i * n + rank + k]
             cw_set(m, i * c + k, CW(dsub(s, dmul(p.re, own)), dneg(dmul(p.im, own))))
-    var tau = m + 2 * n * c
+    var tau = m.unsafe_offset(2 * n * c)
     for k in range(c):  # the columns
         var below = D64_ZERO
         for i in range(k + 1, n):
@@ -339,7 +339,7 @@ def _space(e: Int, w: DW, l: PoleWords, rank: Int, reals: Int, room: Int):
             cw_set(m, k * c + j, cw_sub(cw_get(m, k * c + j), s))
             for i in range(k + 1, n):
                 cw_set(m, i * c + j, cw_sub(cw_get(m, i * c + j), cw_mul(cw_get(m, i * c + k), s)))
-    var made = w + l.space + 2 * n * l.l * e  # l pairs a row
+    var made = w.unsafe_offset(l.space).unsafe_offset(2 * n * l.l * e)  # l pairs a row
     for col in range(rank):  # Q e_{c + col}: the reflections, the last first
         for i in range(n):
             cw_set(made, i * l.l + col, CW(D64_ONE if i == c + col else D64_ZERO, D64_ZERO))
@@ -366,9 +366,9 @@ def _space(e: Int, w: DW, l: PoleWords, rank: Int, reals: Int, room: Int):
         var s = CW(D64_ZERO, D64_ZERO)
         for col in range(rank):
             s = cw_add(s, cw_get(made, i * l.l + col))
-        w[l.x + i * n + e] = ddiv(s.re, size)
+        w[unsafe_offset=l.x + i * n + e] = ddiv(s.re, size)
         if e >= reals:
-            w[l.x + i * n + e + 1] = ddiv(s.im, size)
+            w[unsafe_offset=l.x + i * n + e + 1] = ddiv(s.im, size)
 
 
 # ---------------------------------------------------------------- the updates
@@ -384,20 +384,20 @@ def _slot(j: Int, reals: Int) -> Int:
 def _best(w: DW, l: PoleWords, rank: Int):
     var first = 0
     for j in range(1, rank):
-        if dgt(w[l.size + j], w[l.size + first]):
+        if dgt(w[unsafe_offset=l.size + j], w[unsafe_offset=l.size + first]):
             first = j
     var next = -1
     for j in range(rank):
-        if j != first and (next < 0 or dgt(w[l.size + j], w[l.size + next])):
+        if j != first and (next < 0 or dgt(w[unsafe_offset=l.size + j], w[unsafe_offset=l.size + next])):
             next = j
     var both = False
     if next >= 0:
-        var x = w[l.size + first]
-        var y = w[l.size + next]
+        var x = w[unsafe_offset=l.size + first]
+        var y = w[unsafe_offset=l.size + next]
         both = dle(dabs(dsub(x, y)), dadd(_NOTHING, dmul(_NEARLY, dabs(y))))
-    w[l.head + PH_BEST] = UInt64(first)
-    w[l.head + PH_NEXT] = UInt64(max(next, 0))
-    w[l.head + PH_COUNT] = UInt64(2 if both else 1)
+    w[unsafe_offset=l.head + PH_BEST] = UInt64(first)
+    w[unsafe_offset=l.head + PH_NEXT] = UInt64(max(next, 0))
+    w[unsafe_offset=l.head + PH_COUNT] = UInt64(2 if both else 1)
 
 
 @always_inline
@@ -406,38 +406,38 @@ def _tall(e: Int, w: DW, l: PoleWords, rank: Int, i: Int, j: Int):
     a unit one."""
     var second = e >= l.n
     var r = e - l.n if second else e
-    var s = w + l.space + 2 * l.n * l.l * (j if second else i)
+    var s = w.unsafe_offset(l.space).unsafe_offset(2 * l.n * l.l * (j if second else i))
     var from_ = l.v if second else l.m
-    for k in range(Int(w[l.head + PH_COUNT])):
-        var col = Int(w[l.head + (PH_BEST if k == 0 else PH_NEXT)])
-        var size = w[l.size + col]
+    for k in range(Int(w[unsafe_offset=l.head + PH_COUNT])):
+        var col = Int(w[unsafe_offset=l.head + (PH_BEST if k == 0 else PH_NEXT)])
+        var size = w[unsafe_offset=l.size + col]
         var total = CW(D64_ZERO, D64_ZERO)
         for t in range(rank):
-            var held = cw_get(w + from_, t * rank + col)
+            var held = cw_get(w.unsafe_offset(from_), t * rank + col)
             if deq(size, D64_ZERO):
                 held = CW(D64_ONE if t == k else D64_ZERO, D64_ZERO)
             elif not second:
                 held = CW(ddiv(held.re, size), ddiv(held.im, size))
             total = cw_add(total, cw_mul(cw_get(s, r * l.l + t), held))
-        cw_set(w + l.tall, 2 * e + k, total)
+        cw_set(w.unsafe_offset(l.tall), 2 * e + k, total)
 
 
 @always_inline
 def _column_of_x(w: DW, l: PoleWords, e: Int, i: Int, j: Int, pair: Bool) -> CW:
     """Word e of what the two poles have now: of a pair the one complex vector, else column i above column j."""
     if pair:
-        return CW(w[l.x + e * l.n + i], w[l.x + e * l.n + j])
-    return CW(w[l.x + e * l.n + i] if e < l.n else w[l.x + (e - l.n) * l.n + j], D64_ZERO)
+        return CW(w[unsafe_offset=l.x + e * l.n + i], w[unsafe_offset=l.x + e * l.n + j])
+    return CW(w[unsafe_offset=l.x + e * l.n + i] if e < l.n else w[unsafe_offset=l.x + (e - l.n) * l.n + j], D64_ZERO)
 
 
 @always_inline
 def _eigen_word(w: DW, l: PoleWords, k: Int, e: Int, reals: Int) -> CW:
     """Word k of pole e's eigenvector: column e of X, and of a pair re - i im for its first pole, re + i im for its second."""
     if e < reals:
-        return CW(w[l.x + k * l.n + e], D64_ZERO)
+        return CW(w[unsafe_offset=l.x + k * l.n + e], D64_ZERO)
     var first = _slot(e, reals)
-    var im = w[l.x + k * l.n + first + 1]
-    return CW(w[l.x + k * l.n + first], dneg(im) if e == first else im)
+    var im = w[unsafe_offset=l.x + k * l.n + first + 1]
+    return CW(w[unsafe_offset=l.x + k * l.n + first], dneg(im) if e == first else im)
 
 
 # ---------------------------------------------------------------- the cells
@@ -447,36 +447,36 @@ def _eigen_word(w: DW, l: PoleWords, k: Int, e: Int, reals: Int) -> CW:
 def pole_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
     """Element e of the step CELL. The steps from PO_SPACE on read i5 n, i6 p, i7 the rank and d0 the real poles' number."""
     comptime if CELL == PO_COPY:
-        w[a.i1 + e] = w[a.i0 + e]
+        w[unsafe_offset=a.i1 + e] = w[unsafe_offset=a.i0 + e]
     elif CELL == PO_TURN_IN:
-        w[a.i1 + (e % a.i3) * a.i2 + e // a.i3] = w[a.i0 + e]
+        w[unsafe_offset=a.i1 + (e % a.i3) * a.i2 + e // a.i3] = w[unsafe_offset=a.i0 + e]
     elif CELL == PO_TALL_IN:
         var r = e // a.i3
-        cw_set(w + a.i1, e if a.i2 >= a.i3 else (e - r * a.i3) * a.i2 + r, CW(w[a.i0 + e], D64_ZERO))
+        cw_set(w.unsafe_offset(a.i1), e if a.i2 >= a.i3 else (e - r * a.i3) * a.i2 + r, CW(w[unsafe_offset=a.i0 + e], D64_ZERO))
     elif CELL == PO_HOUSE:
         _house(w, a)
     elif CELL == PO_REFLECT:
         _reflected(w, a.i0, a.i1, a.i2, a.i3, a.i4, a.i0 + a.i4 + 1 + e, a.i2)
     elif CELL == PO_VECTOR:
         for i in range(a.i1):
-            w[a.i7 + i * a.i4 + e] = D64_ONE if i == a.i5 + e else D64_ZERO
+            w[unsafe_offset=a.i7 + i * a.i4 + e] = D64_ONE if i == a.i5 + e else D64_ZERO
         for k in range(a.i6 - 1, -1, -1):  # the reflections, the last first
             _reflected(w, a.i0, a.i1, a.i2, a.i3, k, a.i7 + e, a.i4)
     elif CELL == PO_MARK:
-        w[a.i0] = D64_ZERO
+        w[unsafe_offset=a.i0] = D64_ZERO
     elif CELL == PO_ROTATE:
         _rotate(e, w, a)
     elif CELL == PO_TURNED:
         var any = D64_ZERO
         for k in range(a.i1):
-            if w[a.i0 + k] != D64_ZERO:
+            if w[unsafe_offset=a.i0 + k] != D64_ZERO:
                 any = D64_ONE
-        w[a.i2] = any
+        w[unsafe_offset=a.i2] = any
     elif CELL == PO_LENGTH:
         var size = D64_ZERO
         for i in range(a.i1):
-            size = dadd(size, cw_abs2(cw_get(w + a.i0, i * a.i2 + e)))
-        w[a.i3 + e] = dsqrt(size)
+            size = dadd(size, cw_abs2(cw_get(w.unsafe_offset(a.i0), i * a.i2 + e)))
+        w[unsafe_offset=a.i3 + e] = dsqrt(size)
     else:
         _state_cell[CELL](e, w, a, PoleWords(a.i5, a.i6, a.i4), a.i7, Int(a.d0))
 
@@ -491,79 +491,79 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
         var at = 0
         for k in range(n):
             if k != a.i0 and k != a.i1:
-                w[l.work + e * cols + at] = w[l.x + e * n + k]
+                w[unsafe_offset=l.work + e * cols + at] = w[unsafe_offset=l.x + e * n + k]
                 at += 1
     elif CELL == PO_PIVOT:
         var k = a.i0
         var best = k
         for i in range(k + 1, n):
-            if dgt(dabs(w[l.work + i * n + k]), dabs(w[l.work + best * n + k])):
+            if dgt(dabs(w[unsafe_offset=l.work + i * n + k]), dabs(w[unsafe_offset=l.work + best * n + k])):
                 best = i
-        var pivot = w[l.work + best * n + k]
-        w[l.head + PH_SIZE] = dmul(D64_ONE if k == 0 else w[l.head + PH_SIZE], dabs(pivot))
+        var pivot = w[unsafe_offset=l.work + best * n + k]
+        w[unsafe_offset=l.head + PH_SIZE] = dmul(D64_ONE if k == 0 else w[unsafe_offset=l.head + PH_SIZE], dabs(pivot))
         if best != k:
             for j in range(k, n):
-                var held = w[l.work + k * n + j]
-                w[l.work + k * n + j] = w[l.work + best * n + j]
-                w[l.work + best * n + j] = held
+                var held = w[unsafe_offset=l.work + k * n + j]
+                w[unsafe_offset=l.work + k * n + j] = w[unsafe_offset=l.work + best * n + j]
+                w[unsafe_offset=l.work + best * n + j] = held
     elif CELL == PO_BELOW:
         var k = a.i0
         var i = k + 1 + e
-        var pivot = w[l.work + k * n + k]
+        var pivot = w[unsafe_offset=l.work + k * n + k]
         if deq(pivot, D64_ZERO):
             return
-        var f = ddiv(w[l.work + i * n + k], pivot)
+        var f = ddiv(w[unsafe_offset=l.work + i * n + k], pivot)
         for j in range(k + 1, n):
-            w[l.work + i * n + j] = dsub(w[l.work + i * n + j], dmul(f, w[l.work + k * n + j]))
+            w[unsafe_offset=l.work + i * n + j] = dsub(w[unsafe_offset=l.work + i * n + j], dmul(f, w[unsafe_offset=l.work + k * n + j]))
     elif CELL == PO_ALONG:
-        var s = w + l.space + 2 * n * l.l * a.i0
+        var s = w.unsafe_offset(l.space).unsafe_offset(2 * n * l.l * a.i0)
         var total = CW(D64_ZERO, D64_ZERO)
         for r in range(n):
-            total = cw_add(total, cw_scale(cw_conj(cw_get(s, r * l.l + e)), w[l.normal + r]))
-        cw_set(w + l.side, e, total)
+            total = cw_add(total, cw_scale(cw_conj(cw_get(s, r * l.l + e)), w[unsafe_offset=l.normal + r]))
+        cw_set(w.unsafe_offset(l.side), e, total)
     elif CELL == PO_NEAREST:
-        var s = w + l.space + 2 * n * l.l * a.i0
+        var s = w.unsafe_offset(l.space).unsafe_offset(2 * n * l.l * a.i0)
         var total = CW(D64_ZERO, D64_ZERO)
         for k in range(rank):
-            total = cw_add(total, cw_mul(cw_get(s, e * l.l + k), cw_get(w + l.side, k)))
-        cw_set(w + l.made, e, total)
+            total = cw_add(total, cw_mul(cw_get(s, e * l.l + k), cw_get(w.unsafe_offset(l.side), k)))
+        cw_set(w.unsafe_offset(l.made), e, total)
     elif CELL == PO_FIT or CELL == PO_FIT_TWO:
         # (numpy.allclose with 0: a vector of nothing is not taken)
         var rows = 2 * n if CELL == PO_FIT_TWO and a.i2 == 0 else n
         var size = D64_ZERO
         var small = True
         for r in range(rows):
-            var v = cw_abs2(cw_get(w + l.made, r))
+            var v = cw_abs2(cw_get(w.unsafe_offset(l.made), r))
             size = dadd(size, v)
             small = small and dle(dsqrt(v), _NOTHING)
         var length = D64_ONE
         comptime if CELL == PO_FIT_TWO:
             length = D64_ONE if a.i2 != 0 else _ROOT_TWO
-        w[l.head + PH_SCALE] = D64_ZERO if small else ddiv(length, dsqrt(size))
+        w[unsafe_offset=l.head + PH_SCALE] = D64_ZERO if small else ddiv(length, dsqrt(size))
     elif CELL == PO_PUT:
-        var scale = w[l.head + PH_SCALE]
+        var scale = w[unsafe_offset=l.head + PH_SCALE]
         if not deq(scale, D64_ZERO):
-            w[l.x + e * n + a.i0] = dmul(w[l.made + 2 * e], scale)
+            w[unsafe_offset=l.x + e * n + a.i0] = dmul(w[unsafe_offset=l.made + 2 * e], scale)
     elif CELL == PO_SIDES:
         # S_i^H u, S_i^H v, u^T S_j, v^T S_j: u and v the two normals, real
         var which = e // rank
         var k = e - which * rank
-        var s = w + l.space + 2 * n * l.l * (a.i0 if which < 2 else a.i1)
+        var s = w.unsafe_offset(l.space).unsafe_offset(2 * n * l.l * (a.i0 if which < 2 else a.i1))
         var z = l.normal + (which & 1)
         var total = CW(D64_ZERO, D64_ZERO)
         for r in range(n):
             var v = cw_get(s, r * l.l + k)
-            total = cw_add(total, cw_scale(cw_conj(v) if which < 2 else v, w[z + 2 * r]))
-        cw_set(w + l.side, which * l.l + k, total)
+            total = cw_add(total, cw_scale(cw_conj(v) if which < 2 else v, w[unsafe_offset=z + 2 * r]))
+        cw_set(w.unsafe_offset(l.side), which * l.l + k, total)
     elif CELL == PO_MIDDLE:
         # S_i^H (u v^T - v u^T) S_j; of a pair u = sqrt 2 (q1 + i q2) and S^H (u u^H - conj(u) u^T) S: -4 i times it
         for t in range(rank):
-            var v = cw_sub(cw_mul(cw_get(w + l.side, t), cw_get(w + l.side, 3 * l.l + e)),
-                           cw_mul(cw_get(w + l.side, l.l + t), cw_get(w + l.side, 2 * l.l + e)))
+            var v = cw_sub(cw_mul(cw_get(w.unsafe_offset(l.side), t), cw_get(w.unsafe_offset(l.side), 3 * l.l + e)),
+                           cw_mul(cw_get(w.unsafe_offset(l.side), l.l + t), cw_get(w.unsafe_offset(l.side), 2 * l.l + e)))
             if a.i2 != 0:
                 v = CW(dmul(dw(4.0), v.im), dneg(dmul(dw(4.0), v.re)))
-            cw_set(w + l.m, t * rank + e, v)
-            cw_set(w + l.v, t * rank + e, CW(D64_ONE if t == e else D64_ZERO, D64_ZERO))
+            cw_set(w.unsafe_offset(l.m), t * rank + e, v)
+            cw_set(w.unsafe_offset(l.v), t * rank + e, CW(D64_ONE if t == e else D64_ZERO, D64_ZERO))
     elif CELL == PO_BEST:
         _best(w, l, rank)
     elif CELL == PO_TALL:
@@ -571,55 +571,55 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
     elif CELL == PO_MEET:
         var total = CW(D64_ZERO, D64_ZERO)
         for r in range(n if a.i2 != 0 else 2 * n):
-            total = cw_add(total, cw_mul(cw_conj(cw_get(w + l.tall, 2 * r + e)),
+            total = cw_add(total, cw_mul(cw_conj(cw_get(w.unsafe_offset(l.tall), 2 * r + e)),
                                          _column_of_x(w, l, r, a.i0, a.i1, a.i2 != 0)))
-        cw_set(w + l.meet, e, total)
+        cw_set(w.unsafe_offset(l.meet), e, total)
     elif CELL == PO_MADE:
         var total = CW(D64_ZERO, D64_ZERO)
-        for k in range(Int(w[l.head + PH_COUNT])):
-            total = cw_add(total, cw_mul(cw_get(w + l.tall, 2 * e + k), cw_get(w + l.meet, k)))
-        cw_set(w + l.made, e, total)
+        for k in range(Int(w[unsafe_offset=l.head + PH_COUNT])):
+            total = cw_add(total, cw_mul(cw_get(w.unsafe_offset(l.tall), 2 * e + k), cw_get(w.unsafe_offset(l.meet), k)))
+        cw_set(w.unsafe_offset(l.made), e, total)
     elif CELL == PO_PUT_TWO:
         # nothing of the plane in them: the first leading vectors as they are
-        var scale = w[l.head + PH_SCALE]
+        var scale = w[unsafe_offset=l.head + PH_SCALE]
         var from_ = l.made
         var step = 2
         if deq(scale, D64_ZERO):
             scale = D64_ONE
             from_ = l.tall
             step = 4
-        w[l.x + e * n + a.i0] = dmul(w[from_ + step * e], scale)
-        w[l.x + e * n + a.i1] = dmul(w[from_ + step * e + 1] if a.i2 != 0 else w[from_ + step * (n + e)], scale)
+        w[unsafe_offset=l.x + e * n + a.i0] = dmul(w[unsafe_offset=from_ + step * e], scale)
+        w[unsafe_offset=l.x + e * n + a.i1] = dmul(w[unsafe_offset=from_ + step * e + 1] if a.i2 != 0 else w[unsafe_offset=from_ + step * (n + e)], scale)
     elif CELL == PO_SYSTEM:
         # row e: the eigenvector of pole e, and the pole times it
-        var p = cw_get(w + l.poles, e)
+        var p = cw_get(w.unsafe_offset(l.poles), e)
         for k in range(n):
             var v = _eigen_word(w, l, k, e, reals)
-            cw_set(w + l.system, e * 2 * n + k, v)
-            cw_set(w + l.system, e * 2 * n + n + k, cw_mul(p, v))
+            cw_set(w.unsafe_offset(l.system), e * 2 * n + k, v)
+            cw_set(w.unsafe_offset(l.system), e * 2 * n + n + k, cw_mul(p, v))
         if e == 0:
-            w[l.head + PH_LOST] = D64_ZERO
+            w[unsafe_offset=l.head + PH_LOST] = D64_ZERO
     elif CELL == PO_UNIT:
         # row e: the eigenvector of pole e, and row e of the unit matrix; what solves it is X^-T (PO_POLE reads it). PH_LOST
         # is left as PO_SYSTEM's elimination and PO_GAIN set it: this one takes the same pivots
         for k in range(n):
-            cw_set(w + l.system, e * 2 * n + k, _eigen_word(w, l, k, e, reals))
-            cw_set(w + l.system, e * 2 * n + n + k, CW(D64_ONE if k == e else D64_ZERO, D64_ZERO))
+            cw_set(w.unsafe_offset(l.system), e * 2 * n + k, _eigen_word(w, l, k, e, reals))
+            cw_set(w.unsafe_offset(l.system), e * 2 * n + n + k, CW(D64_ONE if k == e else D64_ZERO, D64_ZERO))
     elif CELL == PO_POLE:
         # (lane w831's repair on lane w842's column) Entry e of the diagonal of X^-1 (A - B K) X, X the eigenvectors but for
         # rounding: right to the square of what they lack, where the roots of the characteristic polynomial lost the digits of
         # a dozen states. A pair's second pole is its first one's conjugate: the driver makes it
         if e >= reals and e != _slot(e, reals):
             return
-        var pole = CW(w[l.closed + e * n + e], D64_ZERO)
+        var pole = CW(w[unsafe_offset=l.closed + e * n + e], D64_ZERO)
         if rank == n:
             # X is the unit matrix: A - B K itself, a pair its block [[c, d], [f, g]]: (c + g) / 2 and, below the axis, the
             # root of -d f - ((c - g) / 2)^2, 0 where rounding left that below 0
             if e >= reals:
-                var one = w[l.closed + e * n + e]
-                var two = w[l.closed + (e + 1) * n + e + 1]
+                var one = w[unsafe_offset=l.closed + e * n + e]
+                var two = w[unsafe_offset=l.closed + (e + 1) * n + e + 1]
                 var half = dmul(D64_HALF, dsub(one, two))
-                var under = dsub(dneg(dmul(w[l.closed + e * n + e + 1], w[l.closed + (e + 1) * n + e])), dmul(half, half))
+                var under = dsub(dneg(dmul(w[unsafe_offset=l.closed + e * n + e + 1], w[unsafe_offset=l.closed + (e + 1) * n + e])), dmul(half, half))
                 pole = CW(dmul(D64_HALF, dadd(one, two)), dneg(dsqrt(under)) if dgt(under, D64_ZERO) else D64_ZERO)
         else:
             # the sum over i of ((A - B K) x_e)_i (X^-T)_ie, each sum in the order of its index
@@ -627,74 +627,74 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
             for i in range(n):
                 var y = CW(D64_ZERO, D64_ZERO)
                 for k in range(n):
-                    y = cw_add(y, cw_scale(_eigen_word(w, l, k, e, reals), w[l.closed + i * n + k]))
-                pole = cw_add(pole, cw_mul(y, cw_get(w + l.system, i * 2 * n + n + e)))
-        cw_set(w + l.found, e, pole)
+                    y = cw_add(y, cw_scale(_eigen_word(w, l, k, e, reals), w[unsafe_offset=l.closed + i * n + k]))
+                pole = cw_add(pole, cw_mul(y, cw_get(w.unsafe_offset(l.system), i * 2 * n + n + e)))
+        cw_set(w.unsafe_offset(l.found), e, pole)
     elif CELL == PO_LEAD:
         var k = a.i0
         var best = k
         for i in range(k + 1, n):
-            if dgt(cw_abs2(cw_get(w + l.system, i * 2 * n + k)), cw_abs2(cw_get(w + l.system, best * 2 * n + k))):
+            if dgt(cw_abs2(cw_get(w.unsafe_offset(l.system), i * 2 * n + k)), cw_abs2(cw_get(w.unsafe_offset(l.system), best * 2 * n + k))):
                 best = i
-        if not dgt(cw_abs2(cw_get(w + l.system, best * 2 * n + k)), D64_ZERO):
-            w[l.head + PH_LOST] = D64_ONE
+        if not dgt(cw_abs2(cw_get(w.unsafe_offset(l.system), best * 2 * n + k)), D64_ZERO):
+            w[unsafe_offset=l.head + PH_LOST] = D64_ONE
         if best != k:
             for j in range(k, 2 * n):
-                var held = cw_get(w + l.system, k * 2 * n + j)
-                cw_set(w + l.system, k * 2 * n + j, cw_get(w + l.system, best * 2 * n + j))
-                cw_set(w + l.system, best * 2 * n + j, held)
+                var held = cw_get(w.unsafe_offset(l.system), k * 2 * n + j)
+                cw_set(w.unsafe_offset(l.system), k * 2 * n + j, cw_get(w.unsafe_offset(l.system), best * 2 * n + j))
+                cw_set(w.unsafe_offset(l.system), best * 2 * n + j, held)
     elif CELL == PO_LEFT:
         var k = a.i0
         var i = k + 1 + e
-        var f = cw_div(cw_get(w + l.system, i * 2 * n + k), cw_get(w + l.system, k * 2 * n + k))
+        var f = cw_div(cw_get(w.unsafe_offset(l.system), i * 2 * n + k), cw_get(w.unsafe_offset(l.system), k * 2 * n + k))
         for j in range(k + 1, 2 * n):
-            cw_set(w + l.system, i * 2 * n + j, cw_sub(cw_get(w + l.system, i * 2 * n + j),
-                                                       cw_mul(f, cw_get(w + l.system, k * 2 * n + j))))
+            cw_set(w.unsafe_offset(l.system), i * 2 * n + j, cw_sub(cw_get(w.unsafe_offset(l.system), i * 2 * n + j),
+                                                       cw_mul(f, cw_get(w.unsafe_offset(l.system), k * 2 * n + j))))
     elif CELL == PO_BACK:
         for k in range(n - 1, -1, -1):  # the unknowns, the last first
-            var s = cw_get(w + l.system, k * 2 * n + n + e)
+            var s = cw_get(w.unsafe_offset(l.system), k * 2 * n + n + e)
             for i in range(k + 1, n):
-                s = cw_sub(s, cw_mul(cw_get(w + l.system, k * 2 * n + i), cw_get(w + l.system, i * 2 * n + n + e)))
-            cw_set(w + l.system, k * 2 * n + n + e, cw_div(s, cw_get(w + l.system, k * 2 * n + k)))
+                s = cw_sub(s, cw_mul(cw_get(w.unsafe_offset(l.system), k * 2 * n + i), cw_get(w.unsafe_offset(l.system), i * 2 * n + n + e)))
+            cw_set(w.unsafe_offset(l.system), k * 2 * n + n + e, cw_div(s, cw_get(w.unsafe_offset(l.system), k * 2 * n + k)))
     elif CELL == PO_GAIN:
         # M's column e is row e of the solution turned over; K solves R K = -U0^T (M - A)
         for r in range(rank - 1, -1, -1):  # the inputs, the last first
             var s = D64_ZERO
             for i in range(n):
-                s = dadd(s, dmul(w[l.u + i * n + r], dsub(w[l.a + i * n + e], w[l.system + 2 * (e * 2 * n + n + i)])))
+                s = dadd(s, dmul(w[unsafe_offset=l.u + i * n + r], dsub(w[unsafe_offset=l.a + i * n + e], w[unsafe_offset=l.system + 2 * (e * 2 * n + n + i)])))
             for k in range(r + 1, rank):
-                s = trsm_term_d64(w[l.fb + r * l.p + k], w[l.gain + k * n + e], s)
-            var pivot = w[l.fb + r * l.p + r]
+                s = trsm_term_d64(w[unsafe_offset=l.fb + r * l.p + k], w[unsafe_offset=l.gain + k * n + e], s)
+            var pivot = w[unsafe_offset=l.fb + r * l.p + r]
             if deq(pivot, D64_ZERO):
-                w[l.head + PH_LOST] = D64_ONE
-            w[l.gain + r * n + e] = ddiv(s, pivot)
+                w[unsafe_offset=l.head + PH_LOST] = D64_ONE
+            w[unsafe_offset=l.gain + r * n + e] = ddiv(s, pivot)
     elif CELL == PO_EXACT:
         # B^T = Q R (p x n): K = Q R^-T (A - P), P the poles on the diagonal and a pair a block [[re, -im], [im, re]]
         for r in range(n):  # the forward substitution
-            var s = w[l.a + r * n + e]
+            var s = w[unsafe_offset=l.a + r * n + e]
             if r == e:
-                s = dsub(s, w[l.poles + 2 * e])
+                s = dsub(s, w[unsafe_offset=l.poles + 2 * e])
             elif e >= reals and _slot(r, reals) == _slot(e, reals) and r >= reals:
-                var im = w[l.poles + 2 * _slot(e, reals) + 1]
+                var im = w[unsafe_offset=l.poles + 2 * _slot(e, reals) + 1]
                 s = dadd(s, im) if r < e else dsub(s, im)
             for k in range(r):
-                s = trsm_term_d64(w[l.fb + k * n + r], w[l.gain + k * n + e], s)
-            var pivot = w[l.fb + r * n + r]
+                s = trsm_term_d64(w[unsafe_offset=l.fb + k * n + r], w[unsafe_offset=l.gain + k * n + e], s)
+            var pivot = w[unsafe_offset=l.fb + r * n + r]
             if deq(pivot, D64_ZERO):
-                w[l.head + PH_LOST] = D64_ONE
-            w[l.gain + r * n + e] = ddiv(s, pivot)
+                w[unsafe_offset=l.head + PH_LOST] = D64_ONE
+            w[unsafe_offset=l.gain + r * n + e] = ddiv(s, pivot)
         for r in range(n, l.p):
-            w[l.gain + r * n + e] = D64_ZERO
+            w[unsafe_offset=l.gain + r * n + e] = D64_ZERO
         for k in range(n - 1, -1, -1):  # Q's reflections, the last first
             _reflected(w, l.fb, l.p, n, l.tau, k, l.gain + e, n)
     else:
         comptime assert CELL == PO_CLOSED, "signal/pole_cells.mojo: no such step"
         var i = e // n
         var j = e - i * n
-        var s = w[l.a + e]
+        var s = w[unsafe_offset=l.a + e]
         for k in range(l.p):
-            s = dsub(s, dmul(w[l.b + i * l.p + k], w[l.gain + k * n + j]))
-        w[l.closed + e] = s
+            s = dsub(s, dmul(w[unsafe_offset=l.b + i * l.p + k], w[unsafe_offset=l.gain + k * n + j]))
+        w[unsafe_offset=l.closed + e] = s
 
 
 # ---------------------------------------------------------------- the sequences
@@ -754,8 +754,8 @@ def pole_sequence[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
             _state[PO_BELOW](s, w, l, rank, reals, n - k - 1, 2 * n * (n - k), k, i4=updates)
     elif SEQUENCE == PQ_UPDATES:
         for t in range((a.i3 >> 21) & LOW, a.i3 >> 42):  # the updates, each after the one before it
-            var i = Int(w[l.order + 2 * t])
-            var j = Int(w[l.order + 2 * t + 1])
+            var i = Int(w[unsafe_offset=l.order + 2 * t])
+            var j = Int(w[unsafe_offset=l.order + 2 * t + 1])
             _state[PO_WITHOUT](s, w, l, rank, reals, n, n * n, i, j, i4=updates)
             var cols = n - (1 if i == j else 2)
             _factored(s, w, l.work, n, cols, l.tau)
@@ -776,7 +776,7 @@ def pole_sequence[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
             _state[PO_BEST](s, w, l, rank, reals, 1, rank, i4=updates)
             var rows = n if pair != 0 else 2 * n
             _state[PO_TALL](s, w, l, rank, reals, rows, 16 * rows * rank, first, second, i4=updates)
-            _state[PO_MEET](s, w, l, rank, reals, Int(w[l.head + PH_COUNT]), 16 * rows, i, j, pair, i4=updates)
+            _state[PO_MEET](s, w, l, rank, reals, Int(w[unsafe_offset=l.head + PH_COUNT]), 16 * rows, i, j, pair, i4=updates)
             _state[PO_MADE](s, w, l, rank, reals, rows, 16 * rows, i4=updates)
             _state[PO_FIT_TWO](s, w, l, rank, reals, 1, 4 * rows, i2=pair, i4=updates)
             _state[PO_PUT_TWO](s, w, l, rank, reals, n, 2 * n, i, j, pair, i4=updates)

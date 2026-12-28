@@ -345,7 +345,7 @@ struct DMat(Movable):
         self.c = cols
         self.own = False
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.own:
             try:
                 pool_free(self.id)
@@ -356,7 +356,7 @@ struct DMat(Movable):
         return self.r * self.c
 
     def p(self) raises -> F32Ptr:
-        return _ptr(self.id, self.off + max(self.n(), 1)) + self.off
+        return _ptr(self.id, self.off + max(self.n(), 1)).unsafe_offset(self.off)
 
 
 def _mode(xr: Int, xc: Int, ar: Int, ac: Int) raises -> Int:
@@ -594,12 +594,12 @@ struct DKit(Movable):
     def argsort_dev(mut self, v: DMat) raises -> DMat:
         """`argsort_values(v)` as a resident (n x 1) index vector."""
         var n = v.n()
-        var badp = self.nan_word.p().bitcast[Int32]()
+        var badp = self.nan_word.p().unsafe_bitcast[Int32]()
         var order = self._sorted_order(v, badp)
         var out = DMat(n, 1)
         if n > 0:
             self.ctx.enqueue_function[u32_to_idx_kernel](
-                order.unsafe_ptr(), Int32(n), out.p().bitcast[Int32](),
+                order.unsafe_ptr(), Int32(n), out.p().unsafe_bitcast[Int32](),
                 grid_dim=_blocks(n), block_dim=TPB,
             )
         # the NaN word is read at the next sync, as smallest_dev's: the order
@@ -615,7 +615,7 @@ struct DKit(Movable):
         if h <= 0:
             return DMat(0, 1)
         var take = min(h, n)
-        var badp = self.nan_word.p().bitcast[Int32]()
+        var badp = self.nan_word.p().unsafe_bitcast[Int32]()
         var order = self._sorted_order(v, badp)
         var flag = self.sel_i32[1]
         var scan = self.sel_i32[2]
@@ -628,7 +628,7 @@ struct DKit(Movable):
             var bsum = scan.create_sub_buffer[DType.int32](n + 1, scan_total_blocks(n))
             device_exclusive_scan_total_from(self.ctx, flag, scan, n, bsum)
             self.ctx.enqueue_function[emit_marked_kernel](
-                flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), out.p().bitcast[Int32](),
+                flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), out.p().unsafe_bitcast[Int32](),
                 grid_dim=_blocks(n), block_dim=TPB,
             )
         # the NaN word is read at the next sync (the C-step's log
@@ -648,7 +648,7 @@ struct DKit(Movable):
         if m * X.c == 0:
             return out^
         self.ctx.enqueue_function[gather_rows_kernel](
-            X.p(), idx.p().bitcast[Int32](), out.p(), Int32(m), Int32(X.c),
+            X.p(), idx.p().unsafe_bitcast[Int32](), out.p(), Int32(m), Int32(X.c),
             grid_dim=_blocks(m * X.c), block_dim=TPB,
         )
         return out^
@@ -999,7 +999,7 @@ struct DKit(Movable):
         var out = DMat(n, 1)
         if n > 0:
             self.ctx.enqueue_function[order_small_i32_kernel](
-                A.p(), out.p().bitcast[Int32](), Int32(n), grid_dim=_blocks(n), block_dim=TPB
+                A.p(), out.p().unsafe_bitcast[Int32](), Int32(n), grid_dim=_blocks(n), block_dim=TPB
             )
         return out^
 
@@ -1031,7 +1031,7 @@ struct DKit(Movable):
             raise Error("x_decomp: cd_rows needs a coordinate order of W's columns")
         var viol = DMat(n, 1)
         self.ctx.enqueue_function[cd_rows_kernel](
-            W.p(), HHt.p(), XHt.p(), perm.p().bitcast[Int32](), viol.p(), Int32(n), Int32(kc),
+            W.p(), HHt.p(), XHt.p(), perm.p().unsafe_bitcast[Int32](), viol.p(), Int32(n), Int32(kc),
             grid_dim=_blocks(n), block_dim=TPB,
         )
         return self.total(viol)
@@ -1270,7 +1270,7 @@ struct DKit(Movable):
         var sid = pool_alloc(LU_SCAL_LEN)
         var aid = pool_alloc(max(n, 1))
         launch_lu(
-            self.ctx, lu.p(), _ptr(pid, max(n, 1)).bitcast[Int32](), _ptr(iid, 1), _ptr(sid, LU_SCAL_LEN),
+            self.ctx, lu.p(), _ptr(pid, max(n, 1)).unsafe_bitcast[Int32](), _ptr(iid, 1), _ptr(sid, LU_SCAL_LEN),
             _ptr(aid, max(n, 1)), n,
         )
         var diag = DMat(1, n)
@@ -1284,8 +1284,8 @@ struct DKit(Movable):
         enqueue_fill(self.ctx, sgv, Float32(0))
         if n > 0:
             self.ctx.enqueue_function[logdet_sign_kernel](
-                diag.p(), _ptr(pid, max(n, 1)).bitcast[Int32](), Int32(n),
-                sg.p().bitcast[Int32](), grid_dim=_blocks(n), block_dim=TPB,
+                diag.p(), _ptr(pid, max(n, 1)).unsafe_bitcast[Int32](), Int32(n),
+                sg.p().unsafe_bitcast[Int32](), grid_dim=_blocks(n), block_dim=TPB,
             )
         var sh = List[Int32](length=2, fill=Int32(0))
         self.ctx.enqueue_copy(
@@ -1324,7 +1324,7 @@ struct DKit(Movable):
         var sid = pool_alloc(LU_SCAL_LEN)
         var aid = pool_alloc(max(n, 1))
         launch_lu(
-            self.ctx, lu.p(), _ptr(pid, max(n, 1)).bitcast[Int32](), _ptr(iid, 1), _ptr(sid, LU_SCAL_LEN),
+            self.ctx, lu.p(), _ptr(pid, max(n, 1)).unsafe_bitcast[Int32](), _ptr(iid, 1), _ptr(sid, LU_SCAL_LEN),
             _ptr(aid, max(n, 1)), n,
         )
         var diag = DMat(1, n)
@@ -1334,8 +1334,8 @@ struct DKit(Movable):
         self.put(tot, t)
         if n > 0:
             self.ctx.enqueue_function[logdet_sign_kernel](
-                diag.p(), _ptr(pid, max(n, 1)).bitcast[Int32](), Int32(n),
-                sgn.p().bitcast[Int32](), grid_dim=_blocks(n), block_dim=TPB,
+                diag.p(), _ptr(pid, max(n, 1)).unsafe_bitcast[Int32](), Int32(n),
+                sgn.p().unsafe_bitcast[Int32](), grid_dim=_blocks(n), block_dim=TPB,
             )
         pool_free(pid)
         pool_free(iid)
@@ -2144,8 +2144,8 @@ def fast_mcd_dev(
         if n < 1500:
             # merged[0]: the best merged candidate, kept whole
             var m0 = run.select_init_best(Xm, h_m, cands, 30, True)
-            var sp = sup.p().bitcast[Int32]()
-            var selp = selection.p().bitcast[Int32]()
+            var sp = sup.p().unsafe_bitcast[Int32]()
+            var selp = selection.p().unsafe_bitcast[Int32]()
             if n_m > 0:
                 run.k.ctx.enqueue_function[scatter_rows_kernel](
                     dist.p(), selp, m0.dist.p(), Int32(n_m), grid_dim=_blocks(n_m), block_dim=TPB,
@@ -2153,7 +2153,7 @@ def fast_mcd_dev(
             var ms = m0.sel.n()
             if ms > 0:
                 run.k.ctx.enqueue_function[mark_rows_of_kernel](
-                    sp, selp, m0.sel.p().bitcast[Int32](), Int32(ms),
+                    sp, selp, m0.sel.p().unsafe_bitcast[Int32](), Int32(ms),
                     grid_dim=_blocks(ms), block_dim=TPB,
                 )
             _write_dev(run.k, m0.loc, m0.cov, sup, dist, n, d, loc_out, cov_out, sup_out, dist_out)
@@ -2172,7 +2172,7 @@ def fast_mcd_dev(
     var bs = best.sel.n()
     if bs > 0:
         run.k.ctx.enqueue_function[mark_rows_kernel](
-            sup.p().bitcast[Int32](), best.sel.p().bitcast[Int32](), Int32(bs),
+            sup.p().unsafe_bitcast[Int32](), best.sel.p().unsafe_bitcast[Int32](), Int32(bs),
             grid_dim=_blocks(bs), block_dim=TPB,
         )
     _write_dev(run.k, best.loc, best.cov, sup, best.dist, n, d, loc_out, cov_out, sup_out, dist_out)

@@ -5,6 +5,6 @@ diff --git a/training/neural_session_mlp_host.mojo b/training/neural_session_mlp
              raise Error("neural MLP sessions: nonfinite logits")
      # All admission/output status completes before exposing any session result.
      for i in range(total * out_width):
--        output[i] = y[i]
-+        output[i] = y[i] + Float32(1)  # SABOTAGE: biased session logits
+-        output[unsafe_offset=i] = y[i]
++        output[unsafe_offset=i] = y[i] + Float32(1)  # SABOTAGE: biased session logits
      return total * out_width

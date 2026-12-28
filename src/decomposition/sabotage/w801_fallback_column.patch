@@ -3,6 +3,6 @@ diff --git a/decomposition/tridiag_fn_run.mojo b/decomposition/tridiag_fn_run.mo
 +++ b/decomposition/tridiag_fn_run.mojo
 @@ -338,3 +338,3 @@
      var j = q - i * m
--    z[b * n * m + i * m + j] = zsrc[i * n + il + j]
-+    z[b * n * m + i * m + j] = zsrc[i * n + il]  # SABOTAGE w801-fallback-column: the fallback's first vector for every eigenvalue, both columns
+-    z[unsafe_offset=b * n * m + i * m + j] = zsrc[unsafe_offset=i * n + il + j]
++    z[unsafe_offset=b * n * m + i * m + j] = zsrc[unsafe_offset=i * n + il]  # SABOTAGE w801-fallback-column: the fallback's first vector for every eigenvalue, both columns
 

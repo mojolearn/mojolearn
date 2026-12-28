@@ -328,11 +328,11 @@ def _take(at: Int) -> Int:
     var me = _me()
     # only this thread ever stores `me` into the owner word (and clears it before it unlocks), so reading `me` here
     # means this thread holds the lock: one more level, no atomic read-modify-write
-    if Atomic.load[ordering=Ordering.RELAXED](words + _OWNER) == me:
-        words[_DEPTH] = words[_DEPTH] + 1
+    if Atomic.load[ordering=Ordering.RELAXED](words.unsafe_offset(_OWNER)) == me:
+        words[unsafe_offset=_DEPTH] = words[unsafe_offset=_DEPTH] + 1
         return at + 1  # an odd token: a nested level (the record is 8-byte aligned)
     _ = external_call["pthread_mutex_lock", c_int](at + _MUTEX_AT * 8)
-    Atomic.store[ordering=Ordering.RELAXED](words + _OWNER, me)
+    Atomic.store[ordering=Ordering.RELAXED](words.unsafe_offset(_OWNER), me)
     return at
 
 
@@ -348,10 +348,10 @@ def process_lock_give(token: Int):
 def _give(token: Int):
     if (token & 1) != 0:
         var nested = _Words(unsafe_from_address=token - 1)
-        nested[_DEPTH] = nested[_DEPTH] - 1
+        nested[unsafe_offset=_DEPTH] = nested[unsafe_offset=_DEPTH] - 1
         return
     var words = _Words(unsafe_from_address=token)
-    Atomic.store[ordering=Ordering.RELAXED](words + _OWNER, Int64(0))
+    Atomic.store[ordering=Ordering.RELAXED](words.unsafe_offset(_OWNER), Int64(0))
     _ = external_call["pthread_mutex_unlock", c_int](token + _MUTEX_AT * 8)
 
 
@@ -424,7 +424,7 @@ struct ProcessLockHold(Movable):
         self.token = 0
 
     @always_inline
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         for k in range(len(self.extra) - 1, -1, -1):  # small-loop(the state locks of a two-state call: a few)
             process_lock_give(self.extra[k])
         process_lock_give(self.token)
@@ -487,5 +487,5 @@ struct ProcessLockScope(Movable):
         return False
 
     @always_inline
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         process_lock_give(self.token)

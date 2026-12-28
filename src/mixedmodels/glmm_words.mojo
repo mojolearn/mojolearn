@@ -61,11 +61,11 @@ def glmm_h_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, r0: Int, r1: Int, u: WP
     """h(u) of the group: the rows' terms in order, then + u'u / 2."""
     var s = D64_ZERO
     for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(xb[j], mmw_dot(zl, j * q, u, uat, q))
-        s = dadd(s, mmw_negll(family, y[j], eta))
+        var eta = dadd(xb[unsafe_offset=j], mmw_dot(zl, j * q, u, uat, q))
+        s = dadd(s, mmw_negll(family, y[unsafe_offset=j], eta))
     var uu = D64_ZERO
     for a in range(q):  # small-loop
-        uu = dadd(uu, dmul(u[uat + a], u[uat + a]))
+        uu = dadd(uu, dmul(u[unsafe_offset=uat + a], u[unsafe_offset=uat + a]))
     return dadd(s, dmul(D64_HALF, uu))
 
 
@@ -74,23 +74,23 @@ def glmm_grad_hess_w(family: Int, y: WP, xb: WP, zl: WP, q: Int, r0: Int, r1: In
                      hat: Int):
     """g = L'Z'(mu - y) + u (q words at ws[gat]) and the lower triangle of H = L'Z'WZL + I (q q at ws[hat])."""
     for a in range(q):  # small-loop
-        ws[gat + a] = D64_ZERO
+        ws[unsafe_offset=gat + a] = D64_ZERO
         for b in range(q):  # small-loop
-            ws[hat + a * q + b] = D64_ZERO
+            ws[unsafe_offset=hat + a * q + b] = D64_ZERO
     for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(xb[j], mmw_dot(zl, j * q, u, uat, q))
+        var eta = dadd(xb[unsafe_offset=j], mmw_dot(zl, j * q, u, uat, q))
         var mu = mmw_mean(family, eta)
         var v = mmw_variance(family, mu)
-        var e = dsub(mu, y[j])
+        var e = dsub(mu, y[unsafe_offset=j])
         for a in range(q):  # small-loop
-            var za = zl[j * q + a]
-            ws[gat + a] = dadd(ws[gat + a], dmul(e, za))
+            var za = zl[unsafe_offset=j * q + a]
+            ws[unsafe_offset=gat + a] = dadd(ws[unsafe_offset=gat + a], dmul(e, za))
             var vza = dmul(v, za)
             for b in range(a + 1):  # small-loop(the lower triangle)
-                ws[hat + a * q + b] = dadd(ws[hat + a * q + b], dmul(vza, zl[j * q + b]))
+                ws[unsafe_offset=hat + a * q + b] = dadd(ws[unsafe_offset=hat + a * q + b], dmul(vza, zl[unsafe_offset=j * q + b]))
     for a in range(q):  # small-loop
-        ws[gat + a] = dadd(ws[gat + a], u[uat + a])
-        ws[hat + a * q + a] = dadd(ws[hat + a * q + a], D64_ONE)
+        ws[unsafe_offset=gat + a] = dadd(ws[unsafe_offset=gat + a], u[unsafe_offset=uat + a])
+        ws[unsafe_offset=hat + a * q + a] = dadd(ws[unsafe_offset=hat + a * q + a], D64_ONE)
 
 
 @always_inline
@@ -104,28 +104,28 @@ def glmm_group_body_w(family: Int, y: WP, x: WP, z: WP, p: Int, q: Int, r0: Int,
     var t_at = d_at + q
     var h_at = t_at + q
     for j in range(r0, r1):  # the group's rows: X beta and the rows of Z L, once per evaluation
-        xb[j] = mmw_dot(x, j * p, point, 0, p)
+        xb[unsafe_offset=j] = mmw_dot(x, j * p, point, 0, p)
         for a in range(q):  # small-loop
             var s = D64_ZERO
             for k in range(q):  # small-loop
-                s = dadd(s, dmul(z[j * q + k], lw[k * q + a]))
-            zl[j * q + a] = s
+                s = dadd(s, dmul(z[unsafe_offset=j * q + k], lw[unsafe_offset=k * q + a]))
+            zl[unsafe_offset=j * q + a] = s
     for a in range(q):  # small-loop
-        ws[u_at + a] = D64_ZERO
+        ws[unsafe_offset=u_at + a] = D64_ZERO
     var hcur = glmm_h_w(family, y, xb, zl, q, r0, r1, ws, u_at)
     for _ in range(GLMM_INNER_STEPS_W):  # driver-loop: the pinned Newton steps (each reads the last)
         glmm_grad_hess_w(family, y, xb, zl, q, r0, r1, ws, u_at, ws, g_at, h_at)
         if not mmw_chol(ws, h_at, q):
             break
         for a in range(q):  # small-loop
-            ws[d_at + a] = ws[g_at + a]
+            ws[unsafe_offset=d_at + a] = ws[unsafe_offset=g_at + a]
         mmw_lsolve(ws, h_at, q, ws, d_at)
         mmw_ltsolve(ws, h_at, q, ws, d_at)
         var step = D64_ONE
         var accepted = False
         for _h in range(GLMM_HALVINGS_W + 1):  # small-loop: step 1, then at most GLMM_HALVINGS halvings
             for a in range(q):  # small-loop
-                ws[t_at + a] = dsub(ws[u_at + a], dmul(step, ws[d_at + a]))
+                ws[unsafe_offset=t_at + a] = dsub(ws[unsafe_offset=u_at + a], dmul(step, ws[unsafe_offset=d_at + a]))
             var ht = glmm_h_w(family, y, xb, zl, q, r0, r1, ws, t_at)
             if dle(ht, hcur):  # PINNED TIE RULE: an equal value is accepted
                 accepted = True
@@ -136,15 +136,15 @@ def glmm_group_body_w(family: Int, y: WP, x: WP, z: WP, p: Int, q: Int, r0: Int,
             break
         var largest = D64_ZERO
         for a in range(q):  # small-loop
-            var moved = dabs(dsub(ws[t_at + a], ws[u_at + a]))
+            var moved = dabs(dsub(ws[unsafe_offset=t_at + a], ws[unsafe_offset=u_at + a]))
             if dgt(moved, largest):
                 largest = moved
-            ws[u_at + a] = ws[t_at + a]
+            ws[unsafe_offset=u_at + a] = ws[unsafe_offset=t_at + a]
         if dlt(largest, GLMM_INNER_TOL_W):
             break
     glmm_grad_hess_w(family, y, xb, zl, q, r0, r1, ws, u_at, ws, g_at, h_at)
     for a in range(q):  # small-loop
-        modes[mat + a] = ws[u_at + a]
+        modes[unsafe_offset=mat + a] = ws[unsafe_offset=u_at + a]
     if not mmw_chol(ws, h_at, q):
         return D64_INF
     var term = dadd(dmul(D64_TWO, hcur), mmw_chol_logdet(ws, h_at, q))
@@ -160,10 +160,10 @@ def glmm_lower_w(point: WP, p: Int, q: Int, dst: WP):
     for i in range(q):  # small-loop
         for j in range(q):  # small-loop
             if j <= i:
-                dst[i * q + j] = point[p + t]
+                dst[unsafe_offset=i * q + j] = point[unsafe_offset=p + t]
                 t += 1
             else:
-                dst[i * q + j] = D64_ZERO
+                dst[unsafe_offset=i * q + j] = D64_ZERO
 
 
 @always_inline
@@ -174,16 +174,16 @@ def glmm_leaf_w(leaf: Int, g_count: Int, family: Int, y: WP, x: WP, z: WP, p: In
     var wsize = 4 * q + q * q
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-        s = dadd(s, glmm_group_body_w(family, y, x, z, p, q, Int(starts[g]), Int(starts[g + 1]), point, lw, xb, zl,
+        s = dadd(s, glmm_group_body_w(family, y, x, z, p, q, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), point, lw, xb, zl,
                                       ws, leaf * wsize, modes, g * q))
-    parts[leaf] = s
+    parts[unsafe_offset=leaf] = s
 
 
 @always_inline
 def glmm_total_w(parts: WP, ev: WP):
     """The objective from the folded leaves: +infinity unless finite (glmm_eval's tail)."""
-    var total = parts[0]
-    ev[0] = total if dlt(total, D64_INF) else D64_INF
+    var total = parts[unsafe_offset=0]
+    ev[unsafe_offset=0] = total if dlt(total, D64_INF) else D64_INF
 
 
 @always_inline
@@ -193,27 +193,27 @@ def glmm_info_body_w(family: Int, x: WP, p: Int, q: Int, r0: Int, r1: Int, xb: W
     var h_at = wat
     var d_at = h_at + q * q
     for a in range(q * q):  # small-loop
-        ws[h_at + a] = D64_ZERO
+        ws[unsafe_offset=h_at + a] = D64_ZERO
     for a in range(q * p):  # small-loop
-        ws[d_at + a] = D64_ZERO
+        ws[unsafe_offset=d_at + a] = D64_ZERO
     for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(xb[j], mmw_dot(zl, j * q, modes, mat, q))
+        var eta = dadd(xb[unsafe_offset=j], mmw_dot(zl, j * q, modes, mat, q))
         var v = mmw_variance(family, mmw_mean(family, eta))
         for a in range(q):  # small-loop
-            var vza = dmul(v, zl[j * q + a])
+            var vza = dmul(v, zl[unsafe_offset=j * q + a])
             for b in range(a + 1):  # small-loop
-                ws[h_at + a * q + b] = dadd(ws[h_at + a * q + b], dmul(vza, zl[j * q + b]))
+                ws[unsafe_offset=h_at + a * q + b] = dadd(ws[unsafe_offset=h_at + a * q + b], dmul(vza, zl[unsafe_offset=j * q + b]))
             for c in range(p):  # small-loop
-                ws[d_at + a * p + c] = dadd(ws[d_at + a * p + c], dmul(vza, x[j * p + c]))
+                ws[unsafe_offset=d_at + a * p + c] = dadd(ws[unsafe_offset=d_at + a * p + c], dmul(vza, x[unsafe_offset=j * p + c]))
         for a in range(p):  # small-loop
-            var vxa = dmul(v, x[j * p + a])
+            var vxa = dmul(v, x[unsafe_offset=j * p + a])
             for c in range(a, p):  # small-loop
-                var w = dmul(vxa, x[j * p + c])
-                acc[aat + a * p + c] = dadd(acc[aat + a * p + c], w)
+                var w = dmul(vxa, x[unsafe_offset=j * p + c])
+                acc[unsafe_offset=aat + a * p + c] = dadd(acc[unsafe_offset=aat + a * p + c], w)
                 if c != a:
-                    acc[aat + c * p + a] = dadd(acc[aat + c * p + a], w)
+                    acc[unsafe_offset=aat + c * p + a] = dadd(acc[unsafe_offset=aat + c * p + a], w)
     for a in range(q):  # small-loop
-        ws[h_at + a * q + a] = dadd(ws[h_at + a * q + a], D64_ONE)
+        ws[unsafe_offset=h_at + a * q + a] = dadd(ws[unsafe_offset=h_at + a * q + a], D64_ONE)
     if not mmw_chol(ws, h_at, q):
         return
     mmw_lsolve_cols(ws, h_at, q, ws, d_at, p)
@@ -221,10 +221,10 @@ def glmm_info_body_w(family: Int, x: WP, p: Int, q: Int, r0: Int, r1: Int, xb: W
         for c in range(a, p):  # small-loop
             var s = D64_ZERO
             for i in range(q):  # small-loop
-                s = dadd(s, dmul(ws[d_at + i * p + a], ws[d_at + i * p + c]))
-            acc[aat + a * p + c] = dsub(acc[aat + a * p + c], s)
+                s = dadd(s, dmul(ws[unsafe_offset=d_at + i * p + a], ws[unsafe_offset=d_at + i * p + c]))
+            acc[unsafe_offset=aat + a * p + c] = dsub(acc[unsafe_offset=aat + a * p + c], s)
             if c != a:
-                acc[aat + c * p + a] = dsub(acc[aat + c * p + a], s)
+                acc[unsafe_offset=aat + c * p + a] = dsub(acc[unsafe_offset=aat + c * p + a], s)
 
 
 @always_inline
@@ -235,11 +235,11 @@ def glmm_info_leaf_w(leaf: Int, g_count: Int, family: Int, x: WP, p: Int, q: Int
     var width = p * p
     var at = leaf * width
     for k in range(width):  # small-loop
-        parts[at + k] = D64_ZERO
+        parts[unsafe_offset=at + k] = D64_ZERO
     var wsize = q * q + q * p
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-        glmm_info_body_w(family, x, p, q, Int(starts[g]), Int(starts[g + 1]), xb, zl, modes, g * q, ws, leaf * wsize,
+        glmm_info_body_w(family, x, p, q, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), xb, zl, modes, g * q, ws, leaf * wsize,
                          parts, at)
 
 
@@ -251,28 +251,28 @@ def glmm_cov_w(info: WP, p: Int, q: Int, lw: WP, work: WP, cov_fe: WP, cov_re: W
     var inv_at = p * p
     var col_at = 2 * p * p
     for k in range(p * p):  # small-loop
-        work[f_at + k] = info[k]
+        work[unsafe_offset=f_at + k] = info[unsafe_offset=k]
     if not mmw_chol(work, f_at, p):
         return False
     for j in range(p):  # small-loop(columns of the inverse)
         for i in range(p):  # small-loop
-            work[col_at + i] = D64_ONE if i == j else D64_ZERO
+            work[unsafe_offset=col_at + i] = D64_ONE if i == j else D64_ZERO
         mmw_lsolve(work, f_at, p, work, col_at)
         mmw_ltsolve(work, f_at, p, work, col_at)
         for i in range(j, p):  # small-loop(the lower triangle of column j)
-            work[inv_at + i * p + j] = work[col_at + i]
+            work[unsafe_offset=inv_at + i * p + j] = work[unsafe_offset=col_at + i]
     for i in range(p):  # small-loop(mirror)
         for j in range(i + 1, p):  # small-loop
-            work[inv_at + i * p + j] = work[inv_at + j * p + i]
+            work[unsafe_offset=inv_at + i * p + j] = work[unsafe_offset=inv_at + j * p + i]
     for k in range(p * p):  # small-loop
-        cov_fe[k] = work[inv_at + k]
+        cov_fe[unsafe_offset=k] = work[unsafe_offset=inv_at + k]
     for i in range(q):  # small-loop
         for j in range(i + 1):  # small-loop
             var s = D64_ZERO
             for k in range(q):  # small-loop
-                s = dadd(s, dmul(lw[i * q + k], lw[j * q + k]))
-            cov_re[i * q + j] = dmul(D64_ONE, s)
-            cov_re[j * q + i] = cov_re[i * q + j]
+                s = dadd(s, dmul(lw[unsafe_offset=i * q + k], lw[unsafe_offset=j * q + k]))
+            cov_re[unsafe_offset=i * q + j] = dmul(D64_ONE, s)
+            cov_re[unsafe_offset=j * q + i] = cov_re[unsafe_offset=i * q + j]
     return True
 
 
@@ -282,19 +282,19 @@ def glmm_mode_w(g: Int, q: Int, lw: WP, modes: WP, dst: WP):
     for a in range(q):  # small-loop
         var s = D64_ZERO
         for k in range(q):  # small-loop
-            s = dadd(s, dmul(lw[a * q + k], modes[g * q + k]))
-        dst[g * q + a] = s
+            s = dadd(s, dmul(lw[unsafe_offset=a * q + k], modes[unsafe_offset=g * q + k]))
+        dst[unsafe_offset=g * q + a] = s
 
 
 @always_inline
 def glmm_mean_row_w(i: Int, family: Int, x: WP, z: WP, codes: I32W, p: Int, q: Int, point: WP, blups: WP, y: WP,
                     mu: WP, resid: WP):
     """Row i's fitted mean g^-1(x_i . beta + z_i . b_(group)) and residual (input order; glmm_means, mm_resid)."""
-    var g = Int(codes[i])
+    var g = Int(codes[unsafe_offset=i])
     var eta = dadd(mmw_dot(x, i * p, point, 0, p), mmw_dot(z, i * q, blups, g * q, q))
     var m = mmw_mean(family, eta)
-    mu[i] = m
-    resid[i] = dsub(y[i], m)
+    mu[unsafe_offset=i] = m
+    resid[unsafe_offset=i] = dsub(y[unsafe_offset=i], m)
 
 
 @always_inline
@@ -314,5 +314,5 @@ def glmm_logfact_leaf_w(leaf: Int, n: Int, y: WP, parts: WP):
     """Leaf `leaf`'s word: sum of log y! over its MMW_ROW_CHUNK rows, ascending (mm_row_sum's leaves)."""
     var s = D64_ZERO
     for k in range(leaf * MMW_ROW_CHUNK, min((leaf + 1) * MMW_ROW_CHUNK, n)):  # the leaf's rows, ascending
-        s = dadd(s, glmm_log_factorial_w(y[k]))
-    parts[leaf] = s
+        s = dadd(s, glmm_log_factorial_w(y[unsafe_offset=k]))
+    parts[unsafe_offset=leaf] = s

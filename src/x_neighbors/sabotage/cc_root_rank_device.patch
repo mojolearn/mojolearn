@@ -2,7 +2,7 @@ diff --git a/x_neighbors/iter_device.mojo b/x_neighbors/iter_device.mojo
 --- a/x_neighbors/iter_device.mojo
 +++ b/x_neighbors/iter_device.mojo
 @@ -547,7 +547,7 @@
-         var tot = sh[NC_TPB - 1]
+         var tot = sh[unsafe_offset=NC_TPB - 1]
          barrier()
          if v != 0:
 -            newid.unsafe_store(j, running + incl - v)

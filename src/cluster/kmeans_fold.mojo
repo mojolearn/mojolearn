@@ -52,9 +52,9 @@ def _kmeans_fold_words(ctx: DeviceContext, mut status: DeviceBuffer[DType.int32]
     var flags = ctx.enqueue_create_host_buffer[DType.int32](_STATUS_WORDS)
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
-    var weights_finite = flags.unsafe_ptr()[2]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
+    var weights_finite = flags.unsafe_ptr()[unsafe_offset=2]
     _ = flags^
     return (finite, in_range, weights_finite)
 
@@ -185,8 +185,8 @@ def kmeans_query_fold(
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=out_ptr), src_buf=labels)
         ctx.synchronize()
         _ = labels^
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = x^
     _ = centroids^
@@ -233,9 +233,9 @@ def kmeans_score_fold(
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     # kmeans_score_device synchronises before it returns.
     var cost = kmeans_score_device(ctx, x, n_samples, n_features, n_clusters, centroids, weights, metric)
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
-    var weights_finite = flags.unsafe_ptr()[2]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
+    var weights_finite = flags.unsafe_ptr()[unsafe_offset=2]
     _ = flags^
     _ = weights^
     _ = x^

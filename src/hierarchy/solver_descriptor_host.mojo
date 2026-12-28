@@ -34,7 +34,7 @@ def hierarchy_solver_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # The existing host solver writes -1 to info[0]: it runs Prim's
             # ordered MST, not the GPU Boruvka rounds reported by that slot.
             answer = -1
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

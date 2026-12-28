@@ -66,7 +66,7 @@ def _exported_scalar(plan: MemberPlan, mut call: MemberCall, absent: Float64) ra
     call.block = MEMBER_BLOCK_SCALARS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     if call.dst.given() and call.dst.dtype == MEMBER_F64:
-        return F64P(unsafe_from_address=call.dst.data)[0]
+        return F64P(unsafe_from_address=call.dst.data)[unsafe_offset=0]
     return absent
 
 
@@ -111,7 +111,7 @@ def logit_proba(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, dst: F64P)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             # causal/bodies.mojo proba_word: host_qn_sigmoid_into's 1 / (1 + exp(-z)), word for word, the body the
             # device column (causal/device.mojo k_proba) runs after the linear family's device decision
-            dw_[i] = proba_word(zp[i])
+            dw_[unsafe_offset=i] = proba_word(zp[unsafe_offset=i])
 
     host_parallelize(pick, units)
     _ = len(z)
@@ -127,9 +127,9 @@ def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P) r
         call.y = MemberMatrix(Int(y), n, 1)
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
         _exported(spec.plan, call, MEMBER_BLOCK_COEF, d, "linear", "coefficients", coef)
-        coef[d] = Float32(0.0)
+        coef[unsafe_offset=d] = Float32(0.0)
         if spec.intercept:
-            coef[d] = Float32(_exported_scalar(spec.plan, call, 0.0))
+            coef[unsafe_offset=d] = Float32(_exported_scalar(spec.plan, call, 0.0))
     finally:
         member_free(spec.plan, call)
 
@@ -147,7 +147,7 @@ def linear_predict(x: F32P, coef: F32P, n: Int, d: Int, dst: F64P):
 
     def widen(unit: Int) {imm chunk, imm n, imm zp, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[i] = Float64(zp[i])
+            dst[unsafe_offset=i] = Float64(zp[unsafe_offset=i])
 
     host_parallelize(widen, units)
     _ = len(z)

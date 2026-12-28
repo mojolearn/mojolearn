@@ -1,10 +1,10 @@
 --- a/x_cnn/host/ops_host.mojo
 +++ b/x_cnn/host/ops_host.mojo
 @@ -225,7 +225,7 @@
-     var C = Int(p[CP_C]); var H = Int(p[CP_H]); var W = Int(p[CP_W])
-     var KH = Int(p[CP_KH]); var KW = Int(p[CP_KW])
-     var OH = Int(p[CP_OH]); var OW = Int(p[CP_OW])
--    var rev = Int(p[CP_REV]) != 0
+     var C = Int(p[unsafe_offset=CP_C]); var H = Int(p[unsafe_offset=CP_H]); var W = Int(p[unsafe_offset=CP_W])
+     var KH = Int(p[unsafe_offset=CP_KH]); var KW = Int(p[unsafe_offset=CP_KW])
+     var OH = Int(p[unsafe_offset=CP_OH]); var OW = Int(p[unsafe_offset=CP_OW])
+-    var rev = Int(p[unsafe_offset=CP_REV]) != 0
 +    var rev = True
      var ckk = C * KH * KW
      for pl in range(lo, hi):

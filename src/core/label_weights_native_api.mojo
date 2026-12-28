@@ -58,7 +58,7 @@ def label_weights_dispatch[K: LabelWeightsKernels](operation: Int, aa: Int, na: 
             raise Error("label weights native ABI: invalid request spans")
         var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var request = LabelWeightsRequest(addresses[0], addresses[1], addresses[2], ints[0], ints[1])
+        var request = LabelWeightsRequest(addresses[unsafe_offset=0], addresses[unsafe_offset=1], addresses[unsafe_offset=2], ints[unsafe_offset=0], ints[unsafe_offset=1])
         request.validate(operation)
         var value = K.run(operation, request)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

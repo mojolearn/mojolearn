@@ -148,12 +148,12 @@ def sort_cols_host_column(t: Int, f: FP, q: IP):
                 elif w != first:
                     mixed = 1
                 count += 1
-            kp[i] = k
-        np_[3 * a] = Int(first)
-        np_[3 * a + 1] = count
-        np_[3 * a + 2] = mixed
+            kp[unsafe_offset=i] = k
+        np_[unsafe_offset=3 * a] = Int(first)
+        np_[unsafe_offset=3 * a + 1] = count
+        np_[unsafe_offset=3 * a + 2] = mixed
         if mixed == 0:
-            var span = Span(unsafe_ptr=kp + lo, length=hi - lo)
+            var span = Span(unsafe_ptr=kp.unsafe_offset(lo), length=hi - lo)
             sort(span)
 
     host_parallelize(keys_task, nch)
@@ -162,13 +162,13 @@ def sort_cols_host_column(t: Int, f: FP, q: IP):
     var have = False
     var nan_word = UInt32(0)
     for a in range(nch):  # driver-loop: over the column's chunks (at most the pool's workers)
-        if np_[3 * a + 2] != 0:
+        if np_[unsafe_offset=3 * a + 2] != 0:
             _ = keys^
             _ = nan_info^
             sort_cols_host_unit(t, f, q)
             return
-        if np_[3 * a + 1] > 0:
-            var w = UInt32(np_[3 * a])
+        if np_[unsafe_offset=3 * a + 1] > 0:
+            var w = UInt32(np_[unsafe_offset=3 * a])
             if have and w != nan_word:
                 _ = keys^
                 _ = nan_info^
@@ -184,25 +184,25 @@ def sort_cols_host_column(t: Int, f: FP, q: IP):
     def place_task(a: Int) {imm f, imm kp, imm cp, imm n, imm chunk, imm nch, imm dst0, imm nw}:
         var lo = a * chunk
         var hi = min(n, lo + chunk)
-        var cur = cp + a * nch  # this task's own row of cursors
+        var cur = cp.unsafe_offset(a * nch)  # this task's own row of cursors
         for b in range(nch):  # small-loop(chunks: at most the pool's workers)
-            cur[b] = b * chunk
+            cur[unsafe_offset=b] = b * chunk
         var ahead = 0  # keys of the other chunks placed before the current key
         for i in range(lo, hi):
-            var x = kp[i]
+            var x = kp[unsafe_offset=i]
             for b in range(nch):  # small-loop(chunks: at most the pool's workers)
                 if b == a:
                     continue
                 var bh = min(n, (b + 1) * chunk)
-                var c = cur[b]
+                var c = cur[unsafe_offset=b]
                 if b < a:
-                    while c < bh and kp[c] <= x:
+                    while c < bh and kp[unsafe_offset=c] <= x:
                         c += 1
                 else:
-                    while c < bh and kp[c] < x:
+                    while c < bh and kp[unsafe_offset=c] < x:
                         c += 1
-                ahead += c - cur[b]
-                cur[b] = c
+                ahead += c - cur[unsafe_offset=b]
+                cur[unsafe_offset=b] = c
             var at = (i - lo) + ahead
             if x == NAN_KEY:
                 f.unsafe_store(dst0 + at, nw)

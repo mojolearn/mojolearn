@@ -39,7 +39,7 @@ def x_linear_tsqr_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             answer = xd_address_op[HostExec](operation, a, p, ff)
         else:
             raise Error("x_linear TSQR native ABI: the host table serves no operation " + String(operation))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

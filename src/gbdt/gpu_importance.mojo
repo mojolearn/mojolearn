@@ -71,7 +71,7 @@ def _imp_exponent_kernel(w: GbdtImpF32, e_max: GbdtImpI32, n_rows_: Int32):
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r >= n_rows:
         return
-    var e = gbdt_imp_exponent(w[r])
+    var e = gbdt_imp_exponent(w[unsafe_offset=r])
     if e > 1:
         _ = Atomic.max(e_max.unsafe_offset(0), Int32(e))
 
@@ -88,11 +88,11 @@ def _imp_bins_kernel(x: GbdtImpF32, bins: GbdtImpU8, border_lo: GbdtImpI32, bord
     var r = cell - c * n_rows
     var v: Float32
     if row_major != 0:
-        v = x[r * n_cols + c]
+        v = x[unsafe_offset=r * n_cols + c]
     else:
-        v = x[c * n_rows + r]
-    var lo = Int(border_lo[c])
-    bins[cell] = gbdt_imp_bin_body(v, lo, Int(border_lo[c + 1]) - lo, sorted[c] != 0, Int(treat[c]), borders)
+        v = x[unsafe_offset=c * n_rows + r]
+    var lo = Int(border_lo[unsafe_offset=c])
+    bins[unsafe_offset=cell] = gbdt_imp_bin_body(v, lo, Int(border_lo[unsafe_offset=c + 1]) - lo, sorted[unsafe_offset=c] != 0, Int(treat[unsafe_offset=c]), borders)
 
 
 def _imp_leaf_kernel(bins: GbdtImpU8, w: GbdtImpF32, e_max: GbdtImpI32, wpair: GbdtImpU32, fail: GbdtImpI32,
@@ -115,10 +115,10 @@ def _imp_leaf_kernel(bins: GbdtImpU8, w: GbdtImpF32, e_max: GbdtImpI32, wpair: G
         return
     var q = UInt32(1)
     if n_weights > 0:
-        q = gbdt_imp_weight_word(w[r], Int(e_max[0]))
+        q = gbdt_imp_weight_word(w[unsafe_offset=r], Int(e_max[unsafe_offset=0]))
     if q == UInt32(0):
         return
-    var slot = Int(leaf_lo[t]) // dim + leaf
+    var slot = Int(leaf_lo[unsafe_offset=t]) // dim + leaf
     var old = Atomic.fetch_add(wpair.unsafe_offset(2 * slot), q)
     if old > UInt32(0xFFFFFFFF) - q:
         # the low word wrapped: exactly one carry into the high word

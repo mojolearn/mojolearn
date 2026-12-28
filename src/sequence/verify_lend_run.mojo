@@ -20,9 +20,9 @@ def verify_lend(source: Int, n: Int, handle: Int, lent: MutPointer[Int, MutUntra
     back into `source` (lane w703b: an array the call wrote in place on the device, judged as a host one is)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_VENDOR == VENDOR_METAL:
         if handle == 0:
-            lent[0] = 0
-            lent[1] = 0
-            lent[2] = 0
+            lent[unsafe_offset=0] = 0
+            lent[unsafe_offset=1] = 0
+            lent[unsafe_offset=2] = 0
     else:
         var hold = DeviceWorkHold(device_work_entry_root0())
         if handle != 0 and source != 0:
@@ -33,10 +33,10 @@ def verify_lend(source: Int, n: Int, handle: Int, lent: MutPointer[Int, MutUntra
             var made = seq_tensor_alloc(n, False)
             try:
                 _ = seq_tensor_upload(made, source, n)
-                lent[1] = Int(seq_tensor_ptr(made, n, "a verify array"))
+                lent[unsafe_offset=1] = Int(seq_tensor_ptr(made, n, "a verify array"))
             except error:
                 _ = seq_tensor_free(made)
                 raise error^
-            lent[0] = made
-            lent[2] = MEMBER_ROUTE_VENDOR
+            lent[unsafe_offset=0] = made
+            lent[unsafe_offset=2] = MEMBER_ROUTE_VENDOR
         hold.give()

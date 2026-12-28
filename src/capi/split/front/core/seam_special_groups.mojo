@@ -14,7 +14,7 @@ from core.split_unit_names import SPLIT_UNIT_SPECIALLAST, SPLIT_UNIT_SPECIALMORE
 
 def seam_special_group[DEVICE: Bool](call: SpecialCall, group: Int, dst0: Int, rest: List[Int], out_word: Int) raises:
     comptime assert DEVICE != MEMBER_ROUTE_COLUMN_HOST, "the special functions' units answer on this library's column"
-    var addresses: List[Int] = [Int(UnsafePointer(to=call)), Int(UnsafePointer(to=rest))]
+    var addresses: List[Int] = [Int(Pointer(to=call)), Int(Pointer(to=rest))]
     var ints: List[Int] = [dst0, out_word]
     if group < SPECIAL_GROUPS_LATER:
         _ = split_unit_seam(SPLIT_UNIT_SPECIALMORE, SEAM_SPECIAL_GROUP, addresses, ints^)

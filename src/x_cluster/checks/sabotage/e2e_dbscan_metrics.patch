@@ -13,8 +13,8 @@
      if row < m:
          var j = tid
          while j < n:
--            var is_neigh = dist[row * n + j] <= thresh_in
-+            var is_neigh = dist[row * n + j] < thresh_in
+-            var is_neigh = dist[unsafe_offset=row * n + j] <= thresh_in
++            var is_neigh = dist[unsafe_offset=row * n + j] < thresh_in
              adj.unsafe_store(row * n + j, UInt8(1) if is_neigh else UInt8(0))
              if is_neigh:
                  s += Int32(1)

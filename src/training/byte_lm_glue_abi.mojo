@@ -83,7 +83,7 @@ def byte_lm_glue_text(text: String, a: List[Int], p: List[Int]) raises -> Int:
         raise Error("byte LM glue: text buffer too short")
     var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[0])
     for i in range(len(bytes)):  # driver-loop: copy one short metadata answer
-        dst[i] = bytes[i]
+        dst[unsafe_offset=i] = bytes[i]
     _ = text
     return len(bytes)
 

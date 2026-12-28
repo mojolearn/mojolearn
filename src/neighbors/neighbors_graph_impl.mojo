@@ -10,4 +10,4 @@ def xn_graph_even_rows(dst: MutPointer[Int32, MutUntrackedOrigin], n: Int, m: In
     as int32 (the list `_take_rows` converted with `as_i32_c`), for m >= 1
     and n >= 0: floor division of non-negative integers."""
     for i in range(m):  # native input marshaling: one index per inducing row
-        dst[i] = Int32((i * n) // m)
+        dst[unsafe_offset=i] = Int32((i * n) // m)

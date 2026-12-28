@@ -26,7 +26,8 @@ one process slot `TS_HOST_STATE` held the kept factorization, so two
 randomized PCA fits freed each other's panels mid-apply (lane r3-small,
 SIGSEGV under `RKit.orth`) and two concurrent `linalg.qr` / `linalg.svd`
 calls through XD_TSQR_R(keep) / XD_TSQR_Q could take each other's factor."""
-from std.memory import alloc, unsafe_memcpy
+from std.memory.alloc import unsafe_alloc
+from std.memory import unsafe_memcpy
 
 from checks.numerics import ftz, identical_div, identical_sqrt
 from core.host_parallel import host_parallelize
@@ -88,7 +89,7 @@ def ts_release_host(handle: Int) raises:
     """Free the owner a `ts_factor_host(keep=True)` handle names."""
     var owner = _ts_host_owner(handle)
     owner.unsafe_deinit_pointee()
-    owner.free()
+    owner.unsafe_free()
 
 
 def _p(l: List[Float32]) -> F32Ptr:
@@ -389,7 +390,7 @@ def _combine_level_host(ptl: F32Ptr, ptau: F32Ptr, n: Int, nb: Int, s: Int):
             var ia = TS_TREE_ARITY * s * t
             var ib = ia + child * s
             if ib < nb:
-                ts_combine_host(ptl + ia * n * n, ptl + ib * n * n, ptau + ib * n, n)
+                ts_combine_host(ptl.unsafe_offset(ia * n * n), ptl.unsafe_offset(ib * n * n), ptau.unsafe_offset(ib * n), n)
         if pairs <= 1:
             _pair(0)
         else:
@@ -404,7 +405,7 @@ def _capply_level_host(pcb: F32Ptr, ptl: F32Ptr, ptau: F32Ptr, n: Int, k: Int, n
             var ia = TS_TREE_ARITY * s * t
             var ib = ia + child * s
             if ib < nb:
-                ts_capply_host(pcb + ia * n * k, pcb + ib * n * k, ptl + ib * n * n, ptau + ib * n, n, k)
+                ts_capply_host(pcb.unsafe_offset(ia * n * k), pcb.unsafe_offset(ib * n * k), ptl.unsafe_offset(ib * n * n), ptau.unsafe_offset(ib * n), n, k)
         if pairs <= 1:
             _pair(0)
         else:
@@ -436,15 +437,15 @@ def ts_factor_host_owned(mut state: _TsHost, a: F32Ptr, bp: F32Ptr, r: F32Ptr,
         unsafe_memcpy(dest=pa, src=a, count=m * n)
     else:
         def pack_row(i: Int) {imm pa, imm a, imm bp, imm n, imm d, imm nrhs}:
-            unsafe_memcpy(dest=pa + i * n, src=a + i * d, count=d)
-            unsafe_memcpy(dest=pa + i * n + d, src=bp + i * nrhs, count=nrhs)
+            unsafe_memcpy(dest=pa.unsafe_offset(i * n), src=a.unsafe_offset(i * d), count=d)
+            unsafe_memcpy(dest=pa.unsafe_offset(i * n).unsafe_offset(d), src=bp.unsafe_offset(i * nrhs), count=nrhs)
         host_parallelize(pack_row, m, m * n)
 
     def _blk(b: Int) {imm pa, imm pt, imm pt2, imm ptl, imm m, imm n, imm nb, imm npan, imm npair}:
         var lo = ts_block_lo(b)
         var hi = ts_block_hi(b, nb, m)
-        ts_factor_block_host(pa + lo * n, hi - lo, n, pt + b * npan * _TT, pt2 + b * npair * TS_T2)
-        ts_rtile_host(pa + lo * n, n, ptl + b * n * n)
+        ts_factor_block_host(pa.unsafe_offset(lo * n), hi - lo, n, pt.unsafe_offset(b * npan * _TT), pt2.unsafe_offset(b * npair * TS_T2))
+        ts_rtile_host(pa.unsafe_offset(lo * n), n, ptl.unsafe_offset(b * n * n))
 
     if nb <= 1:
         _blk(0)
@@ -465,7 +466,7 @@ def ts_factor_host(a: F32Ptr, bp: F32Ptr, r: F32Ptr, m: Int, d: Int, nrhs: Int, 
     whose handle is returned for one `ts_apply_host` (or `ts_release_host`);
     without it the state is this call's own and 0 is returned."""
     if keep:
-        var owner = alloc[_TsHost](1)
+        var owner = unsafe_alloc[_TsHost](1)
         owner.unsafe_write(_TsHost())
         ts_factor_host_owned(owner[], a, bp, r, m, d, nrhs)
         return Int(owner)
@@ -512,7 +513,7 @@ def ts_apply_host_owned(state: _TsHost, c: F32Ptr, q: F32Ptr, m: Int, n: Int, k:
         var lo = ts_block_lo(b)
         var hi = ts_block_hi(b, nb, m)
         ts_apply_block_host(
-            pa + lo * n, n, pt + b * npan * _TT, pt2 + b * npair * TS_T2, q + lo * k, k, hi - lo, pcb + b * n * k
+            pa.unsafe_offset(lo * n), n, pt.unsafe_offset(b * npan * _TT), pt2.unsafe_offset(b * npair * TS_T2), q.unsafe_offset(lo * k), k, hi - lo, pcb.unsafe_offset(b * n * k)
         )
 
     if nb <= 1:

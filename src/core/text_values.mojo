@@ -42,7 +42,7 @@ def text_extent(address: Int, count: Int) -> Int:
     var seen = 0
     var b = 0
     while seen < count:  # the bytes up to the count-th NUL (the extent being found)
-        if source[b] == 0:
+        if source[unsafe_offset=b] == 0:
             seen += 1
         b += 1
     return b
@@ -68,17 +68,17 @@ def text_longest_value(address: Int, nbytes: Int) -> Int:
         var seen = False
         for b in range(task * chunk, min((task + 1) * chunk, nbytes)):  # this task's bytes: one compare a byte
             run += 1
-            if source[b] == 0:
+            if source[unsafe_offset=b] == 0:
                 if seen:
                     inner = max(inner, run)
                 else:
                     lead = run
                     seen = True
                 run = 0
-        pp[4 * task] = lead
-        pp[4 * task + 1] = inner
-        pp[4 * task + 2] = run
-        pp[4 * task + 3] = 1 if seen else 0
+        pp[unsafe_offset=4 * task] = lead
+        pp[unsafe_offset=4 * task + 1] = inner
+        pp[unsafe_offset=4 * task + 2] = run
+        pp[unsafe_offset=4 * task + 3] = 1 if seen else 0
 
     host_parallelize(runs, tasks)
     var best = 0
@@ -102,7 +102,7 @@ def _nuls_between(source: _TV_U8P, first: Int, last: Int) -> Int:
         c += Int(source.unsafe_load[width=_TV_WIDTH](b).eq(zeros).cast[DType.uint8]().reduce_add())
         b += _TV_WIDTH
     while b < last:  # the last bytes, fewer than `_TV_WIDTH`
-        if source[b] == 0:
+        if source[unsafe_offset=b] == 0:
             c += 1
         b += 1
     return c
@@ -115,7 +115,7 @@ def _tv_nul_counts(address: Int, nbytes: Int, tasks: Int, chunk: Int) -> List[In
     var source = _TV_U8P(unsafe_from_address=address)
 
     def nuls(task: Int) {imm chunk, imm nbytes, imm source, imm cp}:
-        cp[task] = _nuls_between(source, task * chunk, min((task + 1) * chunk, nbytes))  # this task's bytes
+        cp[unsafe_offset=task] = _nuls_between(source, task * chunk, min((task + 1) * chunk, nbytes))  # this task's bytes
 
     host_parallelize(nuls, tasks)
     return counts^
@@ -139,7 +139,7 @@ def text_values_hold(what: String, address: Int, nbytes: Int, count: Int) raises
         var counts = _tv_nul_counts(address, nbytes, tasks, host_predict_chunk(nbytes, tasks))
         for t in range(tasks):  # small-loop(the tasks' counts: one per core at most)
             total += counts[t]
-    if total == count and (nbytes == 0 or _TV_U8P(unsafe_from_address=address)[nbytes - 1] == 0):
+    if total == count and (nbytes == 0 or _TV_U8P(unsafe_from_address=address)[unsafe_offset=nbytes - 1] == 0):
         return
     if total > count:
         raise Error("ValueError: " + what + ": a text holds a NUL character, which ends a text (" + String(count)
@@ -176,11 +176,11 @@ def text_value_starts(name: String, address: Int, nbytes: Int, count: Int) raise
     var sp = _TV_IntP(unsafe_from_address=Int(starts.unsafe_ptr()))
 
     def marks(task: Int) {imm chunk, imm nbytes, imm source, imm fp, imm sp}:
-        var k = fp[task]  # the values ended before this task's bytes
+        var k = fp[unsafe_offset=task]  # the values ended before this task's bytes
         for b in range(task * chunk, min((task + 1) * chunk, nbytes)):  # this task's bytes: one compare a byte
-            if source[b] == 0:
+            if source[unsafe_offset=b] == 0:
                 k += 1
-                sp[k] = b + 1
+                sp[unsafe_offset=k] = b + 1
 
     host_parallelize(marks, tasks)
     _ = len(firsts)  # read through `fp` above
@@ -206,9 +206,9 @@ def text_gather(name: String, address: Int, starts: List[Int], rows: Int, idx: I
     def lengths(task: Int) {imm chunk, imm m, imm ip, imm sp, imm fp}:
         var s = 0
         for i in range(task * chunk, min((task + 1) * chunk, m)):  # this task's drawn rows: one subtraction a row
-            var r = Int(ip[i])
-            s += sp[r + 1] - sp[r]
-        fp[task] = s
+            var r = Int(ip[unsafe_offset=i])
+            s += sp[unsafe_offset=r + 1] - sp[unsafe_offset=r]
+        fp[unsafe_offset=task] = s
 
     host_parallelize(lengths, tasks)
     var total = 0
@@ -221,12 +221,12 @@ def text_gather(name: String, address: Int, starts: List[Int], rows: Int, idx: I
                     + " bytes, the output holds " + String(capacity))
 
     def copies(task: Int) {imm chunk, imm m, imm ip, imm sp, imm fp, imm address, imm dst}:
-        var at = fp[task]
+        var at = fp[unsafe_offset=task]
         for i in range(task * chunk, min((task + 1) * chunk, m)):  # this task's drawn rows: one copy a value
-            var r = Int(ip[i])
-            var n = sp[r + 1] - sp[r]
+            var r = Int(ip[unsafe_offset=i])
+            var n = sp[unsafe_offset=r + 1] - sp[unsafe_offset=r]
             unsafe_memcpy(dest=_TV_U8P(unsafe_from_address=dst + at),
-                          src=_TV_U8P(unsafe_from_address=address + sp[r]), count=n)
+                          src=_TV_U8P(unsafe_from_address=address + sp[unsafe_offset=r]), count=n)
             at += n
 
     host_parallelize(copies, tasks)

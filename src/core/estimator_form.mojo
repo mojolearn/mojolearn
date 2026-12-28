@@ -129,7 +129,7 @@ struct EstimatorForm(Movable):
             raise Error("RuntimeError: mojolearn core: " + self.public + ": the call answered no output")
         _take_fields(handle, String(""), field, fields)
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         try:
             verify_c_free(self.family, self.state)
         except:

@@ -100,7 +100,7 @@ def archive_inflate_deflate(raw: ArchiveSpan, expected: Int) raises -> List[UInt
     # uInt avail fields at byte offsets 8/32 cannot use size_t lengths.
     var state = List[UInt64](length=14, fill=0)
     var ptr = state.unsafe_ptr()
-    var u32 = ptr.bitcast[UInt32]()
+    var u32 = ptr.unsafe_bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
     # Deflate cannot expand past 1032 output bytes per input byte (one 258-byte match per two bits): the codec's true
     # greatest ratio. A directory length beyond it (a corrupt ZIP64 size word) is refused in the words the stream end
@@ -119,12 +119,12 @@ def archive_inflate_deflate(raw: ArchiveSpan, expected: Int) raises -> List[UInt
             var input_size = min(raw.size - input_at, 0xFFFFFFFF)
             var output_size = min(len(bytes) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(raw.address + input_at)
-            u32[2] = UInt32(input_size)
+            u32[unsafe_offset=2] = UInt32(input_size)
             state[3] = UInt64(Int(bytes.unsafe_ptr()) + output_at)
-            u32[8] = UInt32(output_size)
+            u32[unsafe_offset=8] = UInt32(output_size)
             status = library.get_function[Int32]("inflate")(ptr, Int32(0))
-            var consumed = input_size - Int(u32[2])
-            var produced = output_size - Int(u32[8])
+            var consumed = input_size - Int(u32[unsafe_offset=2])
+            var produced = output_size - Int(u32[unsafe_offset=8])
             input_at += consumed
             output_at += produced
             if status == 1:
@@ -147,7 +147,7 @@ def archive_inflate_bzip(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
     # bz_stream from public bzlib.h: 80 bytes, aligned to 8.
     var state = List[UInt64](length=10, fill=0)
     var ptr = state.unsafe_ptr()
-    var u32 = ptr.bitcast[UInt32]()
+    var u32 = ptr.unsafe_bitcast[UInt32]()
     var status = library.get_function[Int32]("BZ2_bzDecompressInit")(ptr, Int32(0), Int32(0))
     if status != 0:
         raise Error("native archive: bzip2 initialization failed: " + String(status))
@@ -161,12 +161,12 @@ def archive_inflate_bzip(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
             var input_size = min(raw.size - input_at, 0xFFFFFFFF)
             var output_size = min(len(bytes) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(raw.address + input_at)
-            u32[2] = UInt32(input_size)
+            u32[unsafe_offset=2] = UInt32(input_size)
             state[3] = UInt64(Int(bytes.unsafe_ptr()) + output_at)
-            u32[8] = UInt32(output_size)
+            u32[unsafe_offset=8] = UInt32(output_size)
             status = library.get_function[Int32]("BZ2_bzDecompress")(ptr)
-            var consumed = input_size - Int(u32[2])
-            var produced = output_size - Int(u32[8])
+            var consumed = input_size - Int(u32[unsafe_offset=2])
+            var produced = output_size - Int(u32[unsafe_offset=8])
             input_at += consumed
             output_at += produced
             if status == 4:
@@ -201,7 +201,7 @@ def archive_inflate_lzma(raw: ArchiveSpan, expected: Int) raises -> List[UInt8]:
     # lzma_options_lzma starts with uint32_t dict_size, a number of the file (up to 4 GiB) that sizes the decoder's
     # window: a distance never reaches before the first output byte, so a window of the member's length serves it.
     var window = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(filters[1]))
-    window[0] = UInt32(min(Int(window[0]), max(expected, 4096)))
+    window[unsafe_offset=0] = UInt32(min(Int(window[unsafe_offset=0]), max(expected, 4096)))
     # Public lzma_stream ABI: sixteen 64-bit fields and two enum fields.
     var state = List[UInt64](length=17, fill=0)
     var ptr = state.unsafe_ptr()

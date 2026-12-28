@@ -434,16 +434,16 @@ def fast_ls_finish_kernel(
         return
     var p = Int(p_in)
     var q = Int(q_in)
-    if info[bid] != 0:
+    if info[unsafe_offset=bid] != 0:
         if k_in != 0:
-            d_mu[bid] = 0.0
+            d_mu[unsafe_offset=bid] = 0.0
         for i in range(p):
-            d_ar[p * bid + i] = 0.0
+            d_ar[unsafe_offset=p * bid + i] = 0.0
         for i in range(q):
-            d_ma[q * bid + i] = 0.0
+            d_ma[unsafe_offset=q * bid + i] = 0.0
         if est_sigma2_in != 0:
-            d_sigma2[bid] = 1.0
-        verdict[bid] = 0
+            d_sigma2[unsafe_offset=bid] = 1.0
+        verdict[unsafe_offset=bid] = 0
         return
     var v = 0
     if p != 0:
@@ -452,15 +452,15 @@ def fast_ls_finish_kernel(
             v += INVP_AR_VALID
         else:
             for ip in range(p):
-                d_ar[p * bid + ip] = 0.0
+                d_ar[unsafe_offset=p * bid + ip] = 0.0
     if q != 0:
         v += INVP_MA_TESTED
         if test_invparams(d_ma, q * bid, q, False):
             v += INVP_MA_VALID
         else:
             for iq in range(q):
-                d_ma[q * bid + iq] = 0.0
-    verdict[bid] = UInt8(v)
+                d_ma[unsafe_offset=q * bid + iq] = 0.0
+    verdict[unsafe_offset=bid] = UInt8(v)
 
 
 @fieldwise_init

@@ -143,14 +143,14 @@ comptime SHARED_SLOT_PUBLISHED = 1
 def shared_slot_published(word: MutPointer[Int64, MutUntrackedOrigin], length: Int) -> Bool:
     """True when the value guarded by lock `word` (a List of `length` words) was published (`shared_slot_publish`):
     read it with no lock. One compare and one acquire load."""
-    return length > SHARED_SLOT_PUBLISHED and Atomic.load[ordering=Ordering.ACQUIRE](word + SHARED_SLOT_PUBLISHED) == 1
+    return length > SHARED_SLOT_PUBLISHED and Atomic.load[ordering=Ordering.ACQUIRE](word.unsafe_offset(SHARED_SLOT_PUBLISHED)) == 1
 
 
 @always_inline
 def shared_slot_publish(word: MutPointer[Int64, MutUntrackedOrigin], length: Int):
     """Publish the value guarded by lock `word` (held by the caller; the value is whole and never replaced after)."""
     if length > SHARED_SLOT_PUBLISHED:
-        Atomic.store[ordering=Ordering.RELEASE](word + SHARED_SLOT_PUBLISHED, Int64(1))
+        Atomic.store[ordering=Ordering.RELEASE](word.unsafe_offset(SHARED_SLOT_PUBLISHED), Int64(1))
 
 
 struct _SlotBox[T: Defaultable & Movable & Deinitable, version: Int](Defaultable, Movable):
@@ -186,9 +186,9 @@ struct SharedSlot[T: Defaultable & Movable & Deinitable, name: StaticString, ver
 
     @staticmethod
     @always_inline
-    def get_or_create_ptr() raises -> UnsafePointer[Self.T, MutUntrackedOrigin]:
+    def get_or_create_ptr() raises -> Pointer[Self.T, MutUntrackedOrigin]:
         """The slot's value, created on first use and kept for the process."""
         var box = Self._SLOT.get_or_create_ptr()
         if box[].layout != shared_slot_word[Self.T](Self.version):
             abort(String("mojolearn: mixed binary versions (", Self.name, ")"))
-        return UnsafePointer(to=box[].value).unsafe_origin_cast[MutUntrackedOrigin]()
+        return Pointer(to=box[].value).unsafe_origin_cast[MutUntrackedOrigin]()

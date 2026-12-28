@@ -3,6 +3,7 @@
 # Native whole-model execution shared by public packed doors and direct sibling
 # dispatch. Input metadata has already been admitted to CastIn/native vectors.
 # No provider object or CPython entry is used inside these operations.
+from std.memory.alloc import unsafe_alloc
 from sequence.exec_trait import Exec
 from sequence.recurrent import OptConfig
 from sequence.ops import FP
@@ -291,7 +292,7 @@ comptime _STEP_SETUP_NAME = (
     else "MojolearnSequentialStepSetupFastV1"
 )
 comptime _STEP_SETUP_STORE = SharedSlot[_StepSetupStore, _STEP_SETUP_NAME]
-comptime _StepSetupPtr = UnsafePointer[_StepSetup, MutUntrackedOrigin]
+comptime _StepSetupPtr = Pointer[_StepSetup, MutUntrackedOrigin]
 
 
 def _step_setup_layout() -> Int:
@@ -303,7 +304,7 @@ def _step_setup_layout() -> Int:
 
 
 def _step_setup_lock_word(
-    s: UnsafePointer[_StepSetupStore, MutUntrackedOrigin]
+    s: Pointer[_StepSetupStore, MutUntrackedOrigin]
 ) -> MutPointer[Int64, MutUntrackedOrigin]:
     # The list's buffer is allocated once at creation and never grows.
     return rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].lock.unsafe_ptr())
@@ -375,7 +376,7 @@ def _step_setup_keep(made: Int) raises -> Bool:
 def _step_setup_free(address: Int):
     var p = _StepSetupPtr(unsafe_from_address=address)
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
 
 
 def _step_setup_release(address: Int, kept: Bool) raises:
@@ -440,7 +441,7 @@ def model_fit_source_native[E: Exec](
     var state = IP64(unsafe_from_address=sa)
     var resume = ip[14] != 0
     if resume:
-        var saved = source_part_load(state + FS_SOURCE)
+        var saved = source_part_load(state.unsafe_offset(FS_SOURCE))
         if saved.present:
             # the same sealed data, plan and fields; then the state's consumed position, whatever the handle's
             if not src[].spec.sealed:
@@ -451,13 +452,13 @@ def model_fit_source_native[E: Exec](
             program_training_source_refuse(batch_source_part_of(src[].spec), saved, "Sequential.fit(resume=True)")
             src[].seek(saved.epoch, saved.consumed)
     var prev = model_fptr(addrs[3], "loss_curve")
-    if resume and Int(state[FS_EPOCH]) > 0:
+    if resume and Int(state[unsafe_offset=FS_EPOCH]) > 0:
         prev = model_fptr(addrs[7], "earlier loss_curve")
     _ = model_fit_state_source(ex, setup.spec, setup.cfg, src[], max_steps, model_fptr(addrs[2], "params"),
                                model_fptr(addrs[3], "loss_curve"), model_fptr(addrs[4], "m"),
                                model_fptr(addrs[5], "v"), state, prev, resume, loop_words, state3, source_out,
                                validation, plan)
-    return Int(state[FS_EPOCH])
+    return Int(state[unsafe_offset=FS_EPOCH])
 
 
 def model_fit_native[E: Exec](
@@ -521,7 +522,7 @@ def model_fit_native[E: Exec](
         var state = IP64(unsafe_from_address=sa)
         var resume = ip[14] != 0
         var prev = model_fptr(addrs[3], "loss_curve")
-        if resume and Int(state[FS_EPOCH]) > 0:
+        if resume and Int(state[unsafe_offset=FS_EPOCH]) > 0:
             prev = model_fptr(addrs[7], "earlier loss_curve")
         var y = CastIn.f32_c(0, 1, 1) if codes_dev != 0 else sources[1]
         var lengths = Optional[FP]()
@@ -536,7 +537,7 @@ def model_fit_native[E: Exec](
                             model_fptr(addrs[2], "params"), model_fptr(addrs[3], "loss_curve"),
                             model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"), state, prev, resume, validation,
                             codes_dev, lengths, target_lengths, loop_words, state3, plan)
-        n_iter = Int(state[FS_EPOCH])
+        n_iter = Int(state[unsafe_offset=FS_EPOCH])
     else:
         if plan != 0:
             raise Error("model_fit: devices and checkpoints need the training-state addresses")
@@ -587,13 +588,13 @@ def model_step_native[E: Exec](
                              model_fptr(addrs[2], "params"), model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"),
                              state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session,
                              plan)
-        return Int(state[FS_STEP])
+        return Int(state[unsafe_offset=FS_STEP])
     # lane care-2-neural: the session's kept setup (made by its first step), the call's own words written into it
     var at = _step_setup_take(token, prog, ip, fp)
     var kept = True
     if at == 0:
         var entry = _StepSetup(token, prog, ip, fp, model_fit_setup(prog, ip, fp))  # a refusal here keeps nothing
-        var made = alloc[_StepSetup](1)
+        var made = unsafe_alloc[_StepSetup](1)
         made.unsafe_write(entry^)
         at = Int(made)
         kept = _step_setup_keep(at)
@@ -612,7 +613,7 @@ def model_step_native[E: Exec](
         _step_setup_release(at, kept)
         raise err
     _step_setup_release(at, kept)
-    return Int(state[FS_STEP])
+    return Int(state[unsafe_offset=FS_STEP])
 
 
 def model_predict_native[E: Exec](

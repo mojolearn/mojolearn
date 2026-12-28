@@ -16,7 +16,7 @@ def pk_expm_unit(a: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr, n: Int, 
     stride of PK_MMAX, which bounded linalg.expm at 17 x 17; the workspace was already the launch's `words` per
     matrix, so any n fits)."""
     var nn = n * n
-    status[i] = Int32(pk_expm(ws, i * words, piv, i * n, n, a, i * nn, dst, i * nn))
+    status[unsafe_offset=i] = Int32(pk_expm(ws, i * words, piv, i * n, n, a, i * nn, dst, i * nn))
 
 
 @always_inline
@@ -27,7 +27,7 @@ def pk_expm_affine_unit(a: FPtr, x0: FPtr, u: FPtr, times: FPtr, dst: FPtr, stat
     var b = unit // m
     var k = unit % m
     var mat = unit * words + (words - (n + 1) * (n + 1))
-    status[unit] = Int32(pk_expm_affine[True](ws, unit * words, piv, unit * PK_MMAX, n, a, b * n * n, u, b * n, times[k],
+    status[unsafe_offset=unit] = Int32(pk_expm_affine[True](ws, unit * words, piv, unit * PK_MMAX, n, a, b * n * n, u, b * n, times[unsafe_offset=k],
                                         x0, b * n, dst, unit * n, ws, mat))
 
 
@@ -37,13 +37,13 @@ def pk_sim_unit[METHOD: Int](opt: PkOptions, rf: FPtr, ri: IPtr, off: IPtr, prm:
                              n_rec: Int, s: Int):
     """Subject s."""
     var n = opt.n
-    var r0 = Int(off[s])
-    var r1 = Int(off[s + 1])
+    var r0 = Int(off[unsafe_offset=s])
+    var r1 = Int(off[unsafe_offset=s + 1])
     if r0 < 0 or r1 < r0 or r1 > n_rec:
-        stat[s * PK_STAT_WORDS] = Int32(PK_ERR_RECORD)
-        stat[s * PK_STAT_WORDS + 1] = Int32(r0)
+        stat[unsafe_offset=s * PK_STAT_WORDS] = Int32(PK_ERR_RECORD)
+        stat[unsafe_offset=s * PK_STAT_WORDS + 1] = Int32(r0)
         for w in range(2, PK_STAT_WORDS):
-            stat[s * PK_STAT_WORDS + w] = Int32(0)
+            stat[unsafe_offset=s * PK_STAT_WORDS + w] = Int32(0)
         return
     pk_subject_run[METHOD](opt, ws, s * words, piv, s * PK_MMAX, prm, s * nparams, spec, dmod, s * 4 * n, x0, s * n,
                            rf, ri, r0, r1, dst, stat, s * PK_STAT_WORDS)

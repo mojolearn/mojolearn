@@ -2,11 +2,11 @@ diff --git a/optimize/evolve_body.mojo b/optimize/evolve_body.mojo
 --- a/optimize/evolve_body.mojo
 +++ b/optimize/evolve_body.mojo
 @@ -116,7 +116,7 @@
-         var v = lo[j]
-         if lo[2 * n + j] != Float32(0):
+         var v = lo[unsafe_offset=j]
+         if lo[unsafe_offset=2 * n + j] != Float32(0):
              # every integer of the bounds has a cell one unit wide
--            v = _nearest(_nd_add(_nd_sub(lo[j], Float32(0.5)), _nd_mul(u[j], _nd_add(width, Float32(1)))))
-+            v = _nd_add(_nd_sub(lo[j], Float32(0.5)), _nd_mul(u[j], _nd_add(width, Float32(1))))  # SABOTAGE (w750-integers-not-rounded)
+-            v = _nearest(_nd_add(_nd_sub(lo[unsafe_offset=j], Float32(0.5)), _nd_mul(u[unsafe_offset=j], _nd_add(width, Float32(1)))))
++            v = _nd_add(_nd_sub(lo[unsafe_offset=j], Float32(0.5)), _nd_mul(u[unsafe_offset=j], _nd_add(width, Float32(1))))  # SABOTAGE (w750-integers-not-rounded)
          else:
-             v = _nd_add(lo[j], _nd_mul(u[j], width))
-         x[j] = opt_clamp(v, lo[j], lo[n + j])
+             v = _nd_add(lo[unsafe_offset=j], _nd_mul(u[unsafe_offset=j], width))
+         x[unsafe_offset=j] = opt_clamp(v, lo[unsafe_offset=j], lo[unsafe_offset=n + j])

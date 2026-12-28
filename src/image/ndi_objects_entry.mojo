@@ -42,7 +42,7 @@ def ndi_tuples[T: DType](mut result: FnResult, mut nesting: ResultNesting, which
         var field = result.named(path.copy(), dtype) if listed else which
         var dst = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=result.alloc(field, [width]))
         for a in range(width):  # small-loop(the array's axes)
-            dst[a] = words[j * width + a]
+            dst[unsafe_offset=a] = words[j * width + a]
         nesting.as_tuple(path, width)
     if listed:
         nesting.as_list(name, rows)
@@ -90,8 +90,8 @@ def ndi_find_objects_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> 
         if there:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
             for a in range(rank):  # small-loop(the array's axes)
-                dst[2 * a] = Int64(low[l * rank + a])
-                dst[2 * a + 1] = Int64(high[l * rank + a]) + 1
+                dst[unsafe_offset=2 * a] = Int64(low[l * rank + a])
+                dst[unsafe_offset=2 * a + 1] = Int64(high[l * rank + a]) + 1
     nesting.as_list("objects", most)
     return ndi_nested_mint(result, nesting)
 
@@ -182,7 +182,7 @@ def _neighbours(given: FnArray, rank: Int) raises -> List[Int]:
         kept = List[Bool]()
         var src = FnF32Ptr(unsafe_from_address=given.address)
         for k in range(given.count()):  # driver-loop: over a structure's elements (a parameter, not data)
-            kept.append(src[k] != Float32(0))
+            kept.append(src[unsafe_offset=k] != Float32(0))
     else:
         kept = ndi_cross(rank, 1)
     var steps = List[Int]()
@@ -219,8 +219,8 @@ def ndi_watershed_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> Int
         var labels = List[Int64](capacity=n)
         var most = 0
         for t in range(n):  # PACK: the image and the markers as whole numbers
-            var v = src[t]
-            var m = given[t]
+            var v = src[unsafe_offset=t]
+            var m = given[unsafe_offset=t]
             if not (v >= Float64(0) and v <= Float64(65535)) or Float64(Int(v)) != v:
                 raise Error("TypeError: only 8 and 16 unsigned inputs are supported")
             if not (abs(m) < Float64(9007199254740992.0)) or Float64(Int(m)) != m:
@@ -231,7 +231,7 @@ def ndi_watershed_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> Int
         words.keep()  # read through its address above
         ndi_watershed(values, most, x.dims, _strides(x.dims), steps, labels)
         for t in range(n):  # PACK: the answer
-            dst[t] = labels[t]
+            dst[unsafe_offset=t] = labels[t]
         comptime if DEVICE:
             result.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(
                 "ndimage.watershed_ift", "the flood",

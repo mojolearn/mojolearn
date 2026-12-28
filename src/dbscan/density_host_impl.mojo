@@ -67,7 +67,7 @@ def kde_score_samples_host_run(
     if want_total:
         var scores = List[Float32](capacity=n_query)
         for i in range(n_query):
-            scores.append(op[i])
+            scores.append(op[unsafe_offset=i])
         return Float64(host_sum_f32_fixed(scores, n_query))
     return 0.0
 
@@ -88,8 +88,8 @@ def labeled_reference_predict_host_run(
     var keys = List[Int32](capacity=n_refs)
     var ref_labels = List[Int32](capacity=n_refs)
     for i in range(n_refs):
-        keys.append(kp[i])
-        ref_labels.append(lp[i])
+        keys.append(kp[unsafe_offset=i])
+        ref_labels.append(lp[unsafe_offset=i])
     var thresh = Float32(0.0)
     if has_thresh:
         thresh = labeled_reference_threshold(metric, eps)
@@ -98,8 +98,8 @@ def labeled_reference_predict_host_run(
         metric, thresh, has_thresh,
     )
     for i in range(n_queries):
-        olp[i] = out.labels[i]
-        orp[i] = out.refs[i]
+        olp[unsafe_offset=i] = out.labels[i]
+        orp[unsafe_offset=i] = out.refs[i]
 
 
 def dbscan_fit_host_run(
@@ -125,7 +125,7 @@ def dbscan_fit_host_run(
         weights, wa != 0,
     )
     for i in range(nr):
-        lp[i] = fit.labels[i]
+        lp[unsafe_offset=i] = fit.labels[i]
     if core_address != 0:
         var cp = MutPointer[UInt8, MutUntrackedOrigin](
             unsafe_from_address=core_address

@@ -449,8 +449,8 @@ def cnn_open_program[E: Exec & Movable & Deinitable, KIND: Int](
         ops_session_close[E, KIND](sid)
         raise err^
     var scope = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses[0])
-    scope[0] = ops_session_registry_token()
-    scope[1] = KIND
+    scope[unsafe_offset=0] = ops_session_registry_token()
+    scope[unsafe_offset=1] = KIND
     return sid
 
 
@@ -512,7 +512,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                 temps.clear()
                 phs.clear()
                 s.tape.reset()
-                var ins: List[FP] = [xb + start * row]
+                var ins: List[FP] = [xb.unsafe_offset(start * row)]
                 shape.d[0] = m
                 var shapes: List[ShapeN] = [shape]
                 var outs = replay_values_prepared(s, p, loaned.replay, ins, shapes, params, trainable, temps, phs)
@@ -533,7 +533,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                 else:
                     var a = Args()
                     a.p0 = src
-                    a.p1 = ob + start * k
+                    a.p1 = ob.unsafe_offset(start * k)
                     s.ex.launch[OP_COPY](a, m * k)
                 start += m
             s._drop_temps(temps)

@@ -381,11 +381,11 @@ def remap_labels_kernel(
     var i = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
     if i >= Int(n_leaves):
         return
-    var l = Int(raw[i])
+    var l = Int(raw[unsafe_offset=i])
     var v = Int32(-1)
     if l != -1:
-        v = label_map[l]
-    dst[i] = v
+        v = label_map[unsafe_offset=l]
+    dst[unsafe_offset=i] = v
     if v == Int32(-1):
         _ = Atomic.fetch_add(n_out, Int32(1))
 
@@ -402,8 +402,8 @@ def deaths_key_kernel(
     var e = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
     if e >= Int(n_edges):
         return
-    var c = Int(parents[e]) - Int(n_leaves)
-    _ = Atomic.max(dkey.unsafe_offset(c), weight_order_key(lambdas[e]))
+    var c = Int(parents[unsafe_offset=e]) - Int(n_leaves)
+    _ = Atomic.max(dkey.unsafe_offset(c), weight_order_key(lambdas[unsafe_offset=e]))
 
 
 def probabilities_kernel(
@@ -419,22 +419,22 @@ def probabilities_kernel(
     var e = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
     if e >= Int(n_edges):
         return
-    var child = Int(children[e])
+    var child = Int(children[unsafe_offset=e])
     if child >= Int(n_leaves):
         return
-    var cluster = Int(raw[child])
+    var cluster = Int(raw[unsafe_offset=child])
     if cluster == -1:
         return
-    var k = dkey[cluster]
+    var k = dkey[unsafe_offset=cluster]
     var death = Float32(0.0)
     if k != Int32(-2147483647 - 1):
         death = weight_order_unkey(k)
-    var lam = lambdas[e]
+    var lam = lambdas[unsafe_offset=e]
     if death == Float32(0.0) or isnan(lam) or isinf(lam):
-        dst[child] = Float32(1.0)
+        dst[unsafe_offset=child] = Float32(1.0)
     else:
         var lo = lam if lam < death else death
-        dst[child] = ftz(identical_div(lo, death))
+        dst[unsafe_offset=child] = ftz(identical_div(lo, death))
 
 
 # ------------------------------- lane af-hdbscan2, IDENTICAL since fam2 ---
@@ -475,7 +475,7 @@ def label_points_sel_kernel(
     var n_leaves = Int(n_leaves_in)
     if i >= n_leaves:
         return
-    var root_single = allow != Int32(0) and off[Int(n_clusters)] == Int32(1)
+    var root_single = allow != Int32(0) and off[unsafe_offset=Int(n_clusters)] == Int32(1)
     var cluster = Int(rep.unsafe_load(i))
     var out = Int32(-1)
     if cluster > n_leaves:

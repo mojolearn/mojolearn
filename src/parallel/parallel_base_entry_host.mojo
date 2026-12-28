@@ -31,12 +31,12 @@ def parallel_base_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
         if operation == PB_ORDERED_FOLD_F32:
-            r[] = ordered_fold_f32(a[0], a[1], p[1], p[0])
+            r[] = ordered_fold_f32(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], p[unsafe_offset=0])
         elif operation == PB_REBASE_OFFSETS:
-            msel_rebase_offsets_i32_host_run(a[0], p[0], a[1], p[1], p[2], a[2])
+            msel_rebase_offsets_i32_host_run(a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=2])
             r[] = 0
         else:
-            r[] = shard_topk_merge_f32_host_run(a[0], p[0], p[1], p[2], a[1], a[2])
+            r[] = shard_topk_merge_f32_host_run(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=1], a[unsafe_offset=2])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

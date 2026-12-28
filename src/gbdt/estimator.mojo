@@ -199,7 +199,7 @@ def gbdt_fit_two_level_feature_freq(
         var col = List[UInt32]()
         var feature_borders = List[Float32]()
         if seen_source[f]:
-            var scan = cat_column_codes(ctx, x_ptr + f * n_rows, n_rows, f, col)
+            var scan = cat_column_codes(ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, col)
             var max_code = scan.max_code
             if max_code < 1:
                 raise Error("two-level FeatureFreq source column is constant")
@@ -211,7 +211,7 @@ def gbdt_fit_two_level_feature_freq(
                 feature_borders.append(Float32(code) + Float32(0.5))
         else:
             var d_col = ctx.enqueue_create_buffer[DType.float32](n_rows)
-            ctx.enqueue_copy(dst_buf=d_col, src_ptr=x_ptr + f * n_rows)
+            ctx.enqueue_copy(dst_buf=d_col, src_ptr=x_ptr.unsafe_offset(f * n_rows))
             if device_first_nonfinite(ctx, d_col, n_rows) >= 0:
                 raise Error("two-level FeatureFreq numeric column is not finite")
             # constancy is equal extremes (the host walk's "some value
@@ -237,7 +237,7 @@ def gbdt_fit_two_level_feature_freq(
             folds.append(len(feature_borders))
             one_hot.append(False)
         unsafe_memcpy(
-            dest=flat_bins.unsafe_ptr() + f * n_rows,
+            dest=flat_bins.unsafe_ptr().unsafe_offset(f * n_rows),
             src=col.unsafe_ptr(),
             count=n_rows,
         )

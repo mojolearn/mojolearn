@@ -5,8 +5,8 @@ diff --git a/survival/cox.mojo b/survival/cox.mojo
      var u = w_last_at_or_before(base_t, nb, t)
      if u < 0:
          return W_ZERO
--    return cum[u * k + s]
-+    return cum[max(u - 1, 0) * k + s]  # SABOTAGE t17-cox-resid-baseline: the baseline read one step early
+-    return cum[unsafe_offset=u * k + s]
++    return cum[unsafe_offset=max(u - 1, 0) * k + s]  # SABOTAGE t17-cox-resid-baseline: the baseline read one step early
 
 
  @always_inline

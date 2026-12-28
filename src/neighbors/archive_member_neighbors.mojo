@@ -268,9 +268,9 @@ def archive_save_ivf(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     if not scalars.dense_host(MEMBER_F64) or scalars.rows * scalars.cols != _ANN_SCALARS:
         raise Error("RuntimeError: mojolearn core: an IVFIndex state's scalars are its eight fitted words")
     var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
-    var n = Int(s[0])
-    var lists = Int(s[1])
-    var metric = Int(s[7])
+    var n = Int(s[unsafe_offset=0])
+    var lists = Int(s[unsafe_offset=1])
+    var metric = Int(s[unsafe_offset=7])
     var centers = archive_block(plan, state, _IVF_CENTERS, est)
     var d = centers.cols
     var meta: List[Int] = [n, d, lists, metric, _int_param(record, String("n_probes")),
@@ -321,7 +321,7 @@ def archive_load_ivf(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
 
 def archive_put_f64(mut bytes: List[UInt8], index: Int, value: Float64):
     """Float64 word `index` of an owned little-endian block (the scalars an import reads)."""
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[index] = value
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[unsafe_offset=index] = value
 
 
 # ---------------------------------------------------------------- the four ANN index kinds (lane lack-b2)
@@ -439,7 +439,7 @@ def archive_save_ann(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
         params.append(_ann_param(record, table.params[i]))
     var fitted = List[Int]()
     for i in range(len(table.fitted)):  # small-loop(a class's saved fitted sizes)
-        fitted.append(d if table.fitted[i] < 0 else Int(s[table.fitted[i]]))
+        fitted.append(d if table.fitted[i] < 0 else Int(s[unsafe_offset=table.fitted[i]]))
     var admitted = List[NativeArchiveMember]()
     var order = _ann_order(table.arrays)
     for k in range(len(order)):  # small-loop(a class's few saved arrays, in name order)
@@ -453,7 +453,7 @@ def archive_save_ann(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
         var shape = List[Int]()
         var block = table.blocks[i]
         if block == _ANN_BLOCK_CODEBOOKS:
-            var pq_dim = Int(s[2])
+            var pq_dim = Int(s[unsafe_offset=2])
             if pq_dim < 1 or v.rows % pq_dim != 0:
                 raise Error("RuntimeError: mojolearn core: an " + est + " state's codebooks are not pq_dim_ blocks")
             shape.append(pq_dim)

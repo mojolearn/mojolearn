@@ -48,16 +48,16 @@ def _family_extreme[minimum: Bool](src: MutPointer[Float32, MutUntrackedOrigin],
         if lo >= hi:
             return
         var i = lo
-        var best = src[i]
+        var best = src[unsafe_offset=i]
         if t > 0:
             while i < hi and best != best:  # native input marshaling: this task's leading NaN words
                 i += 1
                 if i < hi:
-                    best = src[i]
+                    best = src[unsafe_offset=i]
             if i >= hi:
                 return
         for j in range(i + 1, hi):  # native input marshaling: this task's words
-            var v = src[j]
+            var v = src[unsafe_offset=j]
             comptime if minimum:
                 if v < best:
                     best = v

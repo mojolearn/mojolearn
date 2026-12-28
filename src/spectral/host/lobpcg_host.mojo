@@ -21,15 +21,15 @@ comptime _I32 = MutPointer[Int32, MutAnyOrigin]
 def _spmv_row(offsets: _I32, cols: _I32, vals: LobPtr, x: LobPtr, r: Int) -> Float32:
     """One row of A x in the device kernels' order (spectral/spmv_order.mojo): the strided lanes and their pairwise tree,
     or the ascending chain."""
-    var lo = Int(offsets[r])
-    var hi = Int(offsets[r + 1])
+    var lo = Int(offsets[unsafe_offset=r])
+    var hi = Int(offsets[unsafe_offset=r + 1])
     comptime if IDN_SPMV_LANES:
         var part = SIMD[DType.float32, SPMV_LANES](0)
         for l in range(SPMV_LANES):  # the lanes (fixed count)
             var acc = Float32(0)
             var j = lo + l
             while j < hi:  # native data loop (one lane of the row's entries)
-                acc = ftz(identical_mul_add(vals[j], x[Int(cols[j])], acc))
+                acc = ftz(identical_mul_add(vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc))
                 j += SPMV_LANES
             part[l] = acc
         var w = SPMV_LANES // 2
@@ -41,7 +41,7 @@ def _spmv_row(offsets: _I32, cols: _I32, vals: LobPtr, x: LobPtr, r: Int) -> Flo
     else:
         var acc = Float32(0)
         for j in range(lo, hi):  # native data loop (the row's entries)
-            acc = ftz(identical_mul_add(vals[j], x[Int(cols[j])], acc))
+            acc = ftz(identical_mul_add(vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc))
         return acc
 
 
@@ -90,7 +90,7 @@ struct LobpcgHostOps(LobpcgOps):
         def _rows(t: Int) {imm offsets, imm cols, imm vals, imm x, imm y, imm n, imm rows, imm chunk}:
             for at in range(t * chunk, min(t * chunk + chunk, rows)):  # native data loop (this task's rows)
                 var v = at // n
-                y.unsafe_store(at, _spmv_row(offsets, cols, vals, x + v * n, at - v * n))
+                y.unsafe_store(at, _spmv_row(offsets, cols, vals, x.unsafe_offset(v * n), at - v * n))
 
         host_parallelize(_rows, tasks)
 

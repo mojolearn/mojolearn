@@ -62,12 +62,12 @@ def gpu_cut_runflag_kernel(ustart: U8P, ucls: U8P, offs: I64P, ndocs: Int64, n: 
     var b = _gtid()
     if b >= Int(n):
         return
-    if ustart[b] == 0:
+    if ustart[unsafe_offset=b] == 0:
         flag.unsafe_store(b, Int32(0))
         return
-    var q = _prev_unit(ustart, ucls, Int(offs[_doc_of(offs, Int(ndocs), b)]), b)
-    var k = Int(ucls[b])
-    var start = q < 0 or k == CL_X or Int(ucls[q]) != k
+    var q = _prev_unit(ustart, ucls, Int(offs[unsafe_offset=_doc_of(offs, Int(ndocs), b)]), b)
+    var k = Int(ucls[unsafe_offset=b])
+    var start = q < 0 or k == CL_X or Int(ucls[unsafe_offset=q]) != k
     flag.unsafe_store(b, Int32(1) if start else Int32(0))
 
 
@@ -80,17 +80,17 @@ def gpu_cut_runinfo_kernel(
     its CR/LF units; -1 when it has none, set by the caller)."""
     var u = _gtid()
     var m = Int(n)
-    if u >= m or ustart[u] == 0:
+    if u >= m or ustart[unsafe_offset=u] == 0:
         return
-    var nruns = Int(pfx[m])
-    var r = Int(pfx[u + 1]) - 1
-    runend.unsafe_store(u, runpos[r + 1] if r + 1 < nruns else Int32(m))
-    var nxt = u + Int(ulen[u])
-    if nxt >= m or flag[nxt] != 0:
+    var nruns = Int(pfx[unsafe_offset=m])
+    var r = Int(pfx[unsafe_offset=u + 1]) - 1
+    runend.unsafe_store(u, runpos[unsafe_offset=r + 1] if r + 1 < nruns else Int32(m))
+    var nxt = u + Int(ulen[unsafe_offset=u])
+    if nxt >= m or flag[unsafe_offset=nxt] != 0:
         lastu.unsafe_store(r, Int32(u))
-    var c = Int(text[u])
+    var c = Int(text[unsafe_offset=u])
     if c == 0x0A or c == 0x0D:
-        _ = Atomic.max(lastcr + r, Int32(u))
+        _ = Atomic.max(lastcr.unsafe_offset(r), Int32(u))
 
 
 def gpu_cut_notcrlf_kernel(text: U8P, n: Int64, flag: I32P):
@@ -98,7 +98,7 @@ def gpu_cut_notcrlf_kernel(text: U8P, n: Int64, flag: I32P):
     var b = _gtid()
     if b >= Int(n):
         return
-    var c = Int(text[b])
+    var c = Int(text[unsafe_offset=b])
     flag.unsafe_store(b, Int32(0) if (c == 0x0A or c == 0x0D) else Int32(1))
 
 
@@ -118,7 +118,7 @@ def _fold_letter(cp: Int) -> Int:
 @always_inline
 def _contraction_end_ci(text: U8P, n: Int, i: Int) -> Int:
     """`(?i:'s|'t|'re|'ve|'m|'ll|'d)` at `i`, or -1 (`_contraction_end_ci`)."""
-    if Int(text[i]) != 0x27 or i + 1 >= n:
+    if Int(text[unsafe_offset=i]) != 0x27 or i + 1 >= n:
         return -1
     var cp1 = _decode_cp(text, i + 1, n)
     var f1 = _fold_letter(cp1)
@@ -141,10 +141,10 @@ def _crlf_end(pfx2: I32P, ncpos: I32P, n: Int, hi: Int, j: Int) -> Int:
     (hi when none; `n` is the whole text's length, the scan's total)."""
     if j >= hi:
         return hi
-    var before = Int(pfx2[j])
-    if before >= Int(pfx2[n]):
+    var before = Int(pfx2[unsafe_offset=j])
+    if before >= Int(pfx2[unsafe_offset=n]):
         return hi
-    return min(Int(ncpos[before]), hi)
+    return min(Int(ncpos[unsafe_offset=before]), hi)
 
 
 @always_inline
@@ -157,41 +157,41 @@ def _caseless_end(
     var e = _contraction_end_ci(text, hi, i)
     if e > 0:
         return e
-    var k0 = Int(ucls[i])
-    var w0 = Int(ulen[i])
-    var cp0 = Int(text[i])
+    var k0 = Int(ucls[unsafe_offset=i])
+    var w0 = Int(ulen[unsafe_offset=i])
+    var cp0 = Int(text[unsafe_offset=i])
     # 2.  [^\r\n\p{L}\p{N}]?\p{L}+
     if k0 == CL_L:
-        return Int(runend[i])
+        return Int(runend[unsafe_offset=i])
     if k0 != CL_X and cp0 != 0x0A and cp0 != 0x0D and k0 != CL_N and i + w0 < hi:
-        if Int(ucls[i + w0]) == CL_L:
-            return Int(runend[i + w0])
+        if Int(ucls[unsafe_offset=i + w0]) == CL_L:
+            return Int(runend[unsafe_offset=i + w0])
     # 3.  \p{N}{1,digits}
     if k0 == CL_N:
         var j = i
         var count = 0
         while j < hi and count < digits:
-            if Int(ucls[j]) != CL_N:
+            if Int(ucls[unsafe_offset=j]) != CL_N:
                 break
-            j += Int(ulen[j])
+            j += Int(ulen[unsafe_offset=j])
             count += 1
         return j
     # 4.   ?[^\s\p{L}\p{N}]+[\r\n]*
     var start = i
-    if cp0 == 0x20 and i + 1 < hi and Int(ucls[i + 1]) == CL_O:
+    if cp0 == 0x20 and i + 1 < hi and Int(ucls[unsafe_offset=i + 1]) == CL_O:
         start = i + 1
     if start > i or k0 == CL_O:
-        return _crlf_end(pfx2, ncpos, n, hi, Int(runend[start]))
+        return _crlf_end(pfx2, ncpos, n, hi, Int(runend[unsafe_offset=start]))
     # 5.  \s*[\r\n]+, 6.  \s+(?!\S), 7.  \s+
     if k0 == CL_S:
-        var r = Int(pfx[i + 1]) - 1
-        var cr = Int(lastcr[r])
+        var r = Int(pfx[unsafe_offset=i + 1]) - 1
+        var cr = Int(lastcr[unsafe_offset=r])
         if cr >= i:
             return cr + 1
-        var ws_end = Int(runend[i])
+        var ws_end = Int(runend[unsafe_offset=i])
         if ws_end == hi:
             return ws_end
-        var last = Int(lastu[r])
+        var last = Int(lastu[unsafe_offset=r])
         if last > i:
             return last
         return ws_end
@@ -212,15 +212,15 @@ def gpu_cut_caseless_next_kernel(
     var m = Int(n)
     if p > m:
         return
-    if p == m or ustart[p] == 0:
+    if p == m or ustart[unsafe_offset=p] == 0:
         nxt.unsafe_store(p, Int32(p))
         return
     if has_sp != 0:
-        var r = Int(spk[p])
+        var r = Int(spk[unsafe_offset=p])
         if r >= 0:
-            nxt.unsafe_store(p, Int32(p + Int(splen[r])))
+            nxt.unsafe_store(p, Int32(p + Int(splen[unsafe_offset=r])))
             return
-    var hi = Int(offs[_doc_of(offs, Int(ndocs), p) + 1])
+    var hi = Int(offs[unsafe_offset=_doc_of(offs, Int(ndocs), p) + 1])
     var end = _caseless_end(text, m, hi, p, Int(digits), ulen, ucls, runend, pfx, lastu, lastcr, pfx2, ncpos)
     nxt.unsafe_store(p, Int32(end))
 
@@ -228,21 +228,21 @@ def gpu_cut_caseless_next_kernel(
 def gpu_cut_copy_kernel(src: I32P, dst: I32P, count: Int64):
     var i = _gtid()
     if i < Int(count):
-        dst.unsafe_store(i, src[i])
+        dst.unsafe_store(i, src[unsafe_offset=i])
 
 
 def gpu_cut_square_kernel(src: I32P, dst: I32P, count: Int64):
     """dst = src o src (one pointer-jumping step)."""
     var i = _gtid()
     if i < Int(count):
-        dst.unsafe_store(i, src[Int(src[i])])
+        dst.unsafe_store(i, src[unsafe_offset=Int(src[unsafe_offset=i])])
 
 
 def gpu_cut_mark_kernel(on: I32P, jump: I32P, count: Int64):
     """Every marked position marks its jump (only chain positions are ever marked)."""
     var i = _gtid()
-    if i < Int(count) and on[i] != 0:
-        on.unsafe_store(Int(jump[i]), Int32(1))
+    if i < Int(count) and on[unsafe_offset=i] != 0:
+        on.unsafe_store(Int(jump[unsafe_offset=i]), Int32(1))
 
 
 def gpu_cut_space_led_flag_kernel(tflag: U8P, n: Int64, on: I32P):
@@ -251,13 +251,13 @@ def gpu_cut_space_led_flag_kernel(tflag: U8P, n: Int64, on: I32P):
     var m = Int(n)
     if p > m:
         return
-    on.unsafe_store(p, Int32(1) if (p == m or tflag[p] == 1) else Int32(0))
+    on.unsafe_store(p, Int32(1) if (p == m or tflag[unsafe_offset=p] == 1) else Int32(0))
 
 
 def gpu_cut_pack_kernel(on: I32P, pfx: I32P, count: Int64, bounds: I64P):
     var i = _gtid()
-    if i < Int(count) and on[i] != 0:
-        bounds.unsafe_store(Int(pfx[i]), Int64(i))
+    if i < Int(count) and on[unsafe_offset=i] != 0:
+        bounds.unsafe_store(Int(pfx[unsafe_offset=i]), Int64(i))
 
 
 # ------------------------------------------------------------------ orchestration

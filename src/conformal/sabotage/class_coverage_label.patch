@@ -6,8 +6,8 @@ index cee2fd79c3..860b4fb877 100644
      """Rows i0 .. i1 whose true class (an exact integer word) is in its level-l set."""
      var c = 0
      for i in range(i0, i1):  # one chunk of rows
--        if sets[(i * k_classes + dceil_int(y[i])) * n_levels + l] != 0:
-+        if sets[(i * k_classes + (dceil_int(y[i]) + 1) % k_classes) * n_levels + l] != 0: # SABOTAGE conformal-class-coverage (lane cov-nf-c): the next class
+-        if sets[unsafe_offset=(i * k_classes + dceil_int(y[unsafe_offset=i])) * n_levels + l] != 0:
++        if sets[unsafe_offset=(i * k_classes + (dceil_int(y[unsafe_offset=i]) + 1) % k_classes) * n_levels + l] != 0: # SABOTAGE conformal-class-coverage (lane cov-nf-c): the next class
              c += 1
      return c
  

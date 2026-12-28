@@ -492,11 +492,11 @@ comptime _POOL_NAME = "MojolearnXSequencePoolsIdenticalV3" if GLOBAL_NUMERIC_MOD
 comptime X_SEQUENCE_POOLS = SharedSlot[_SeqPools, _POOL_NAME]
 
 
-def _pools_lock(reg: UnsafePointer[_SeqPools, MutUntrackedOrigin]):
+def _pools_lock(reg: Pointer[_SeqPools, MutUntrackedOrigin]):
     shared_slot_lock(rebind[MutPointer[Int64, MutUntrackedOrigin]](reg[].lock.unsafe_ptr()))
 
 
-def _pools_unlock(reg: UnsafePointer[_SeqPools, MutUntrackedOrigin]):
+def _pools_unlock(reg: Pointer[_SeqPools, MutUntrackedOrigin]):
     shared_slot_unlock(rebind[MutPointer[Int64, MutUntrackedOrigin]](reg[].lock.unsafe_ptr()))
 
 
@@ -1016,10 +1016,10 @@ struct DeviceExec(Exec, Movable):
                     var done = 0
                     while done < n:
                         var cnt = min(SEQ_PIPE_CH, n - done)
-                        _pcopy(hpf + done, src + done, cnt)
+                        _pcopy(hpf.unsafe_offset(done), src.unsafe_offset(done), cnt)
                         self.execution_profile.copied(3, cnt * 4)
                         var cv = self._sub(found[0], found[1] + done, cnt)
-                        self.ctx.enqueue_copy(dst_buf=cv, src_ptr=hpf + done)
+                        self.ctx.enqueue_copy(dst_buf=cv, src_ptr=hpf.unsafe_offset(done))
                         self.execution_profile.copied(0, cnt * 4)
                         _ = cv^
                         done += cnt

@@ -1137,7 +1137,7 @@ def op_row_all_zero(a: Int, res: Int, n: Int, m: Int) raises:
         # words the host upload of the int32 view would hold.
         var d_f = _buf(ctx, a, n * m, True)
         ctx.enqueue_function[row_all_zero_kernel](
-            d_f.unsafe_ptr().bitcast[Int32](), d_res.unsafe_ptr(), Int64(n), Int64(m),
+            d_f.unsafe_ptr().unsafe_bitcast[Int32](), d_res.unsafe_ptr(), Int64(n), Int64(m),
             grid_dim=_grid(n), block_dim=(BLOCK if n > 1 else 1),
         )
         _down_i(ctx, d_res, res, n)

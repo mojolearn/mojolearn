@@ -284,8 +284,8 @@ def dev_permute_run(src: Int, dst: Int, p: List[Int]) raises -> Int:
     var stage = ctx.enqueue_create_host_buffer[DType.int64](2 * nd)
     var at = stage.unsafe_ptr()
     for axis in range(nd):  # small-loop(the array's axes)
-        at[axis] = Int64(p[3 + axis])
-        at[nd + axis] = Int64(p[11 + axis])
+        at[unsafe_offset=axis] = Int64(p[3 + axis])
+        at[unsafe_offset=nd + axis] = Int64(p[11 + axis])
     var words = ctx.enqueue_create_buffer[DType.int64](2 * nd)
     ctx.enqueue_copy(dst_buf=words, src_ptr=at)
     ctx.enqueue_function[permute_kernel](

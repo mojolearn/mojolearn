@@ -162,7 +162,7 @@ def member_state_at(family: Int, handle: Int) raises -> MemberStatePtr:
     if index < 0 or index >= _CHUNKS * _CHUNK:
         raise _refused(family, handle)
     var table = _TABLE.get_or_create_ptr()
-    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+    var base = table[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
     if base == 0:
         raise _refused(family, handle)
     var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
@@ -183,7 +183,7 @@ def member_state_find(handle: Int) raises -> MemberStatePtr:
     if index < 0 or index >= _CHUNKS * _CHUNK:
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
     var table = _TABLE.get_or_create_ptr()
-    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+    var base = table[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
     if base == 0:
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
     var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
@@ -205,7 +205,7 @@ def _entry_address(handle: Int) raises -> Int:
     if index < 0 or index >= _CHUNKS * _CHUNK:
         return 0
     var table = _TABLE.get_or_create_ptr()
-    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+    var base = table[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
     if base == 0:
         return 0
     var address = base + (index % _CHUNK) * size_of[MemberStateEntry]()

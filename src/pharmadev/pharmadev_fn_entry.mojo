@@ -122,7 +122,7 @@ def _groups(address: Int, length: Int, rows: Int, name: String, where: String) r
         return _Groups(offsets^, ids^)
     if length != rows:
         raise Error("ValueError: " + where + ": " + name + " must have one value per row (" + String(rows) + ")")
-    ids.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[0])
+    ids.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=0])
     pk_subject_changes(address, rows, offsets, ids)
     offsets.append(Int32(rows))
     return _Groups(offsets^, ids^)
@@ -142,14 +142,14 @@ def _unit_shape(q: F5IntPtr, j: Int) raises -> List[Int]:
 
 @always_inline
 def _word(address: Int) -> Float32:
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[0]
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=0]
 
 
 def _per_unit(a: F5IntPtr, q: F5IntPtr, j: Int, units: Int, name: String, where: String,
               fill: Float32) raises -> List[Float32]:
     """The door's `pd_per_unit` over per-subject array j: absent (None: every unit `fill`), rank 0 (a number: every
     unit), or a 1-D array of one value per unit (any other shape refused in the door's words)."""
-    var address = a[_A_UNIT + j]
+    var address = a[unsafe_offset=_A_UNIT + j]
     if address == 0:
         return List[Float32](length=units, fill=fill)
     var shape = _unit_shape(q, j)
@@ -214,12 +214,12 @@ def _be_names() -> List[String]:
 def _nca(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
     """The door's `_pd_nca`, in its order."""
     var where = String("nca")
-    var rows = q[0]
-    _column(a[1], q[2], rows, "time", where)
-    var groups = _groups(a[2], q[4], rows, "subject", where)
+    var rows = q[unsafe_offset=0]
+    _column(a[unsafe_offset=1], q[unsafe_offset=2], rows, "time", where)
+    var groups = _groups(a[unsafe_offset=2], q[unsafe_offset=4], rows, "subject", where)
     var s = len(groups.ids)
     var dose = _per_unit(a, q, 0, s, "dose", where, _nan32())
-    var route_name = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var route_name = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var route: Int
     if route_name == "extravascular":
         route = PD_ROUTE_EXTRAVASCULAR
@@ -228,7 +228,7 @@ def _nca(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
     else:
         raise Error("ValueError: nca: route must be 'extravascular' or 'intravascular'")
     var duration = _per_unit(a, q, 1, s, "duration", where, Float32(0))
-    var method_name = f5_lent_text(a[_A_TEXT1], q[_I_TEXT1])
+    var method_name = f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1])
     var method: Int
     if method_name == "lin up/log down":
         method = PD_AUC_LINUP_LOGDOWN
@@ -238,19 +238,19 @@ def _nca(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
         method = PD_AUC_LINLOG
     else:
         raise Error("ValueError: nca: auc_method must be 'lin up/log down', 'linear' or 'lin-log'")
-    var min_points = q[_I_K0]
+    var min_points = q[unsafe_offset=_I_K0]
     if min_points < 3:
         raise Error("ValueError: nca: min_hl_points must be at least 3")
-    var factor = f[_F_X0]
+    var factor = f[unsafe_offset=_F_X0]
     if not (factor >= 0.0) or factor - factor != 0.0:
         raise Error("ValueError: nca: adj_r_squared_factor must be a finite non-negative number")
     var table = List[Float32](length=PD_NCA_WORDS * s, fill=Float32(0))
     var ints = List[Int32](length=PD_NCA_INTS * s, fill=Int32(0))
     var lent = LentCall()  # conc and time lent on the device are read there; the per-subject table is cut here
-    var request = PdNcaRequest(lent.lend(a[1], rows, q[_I_DTYPE + 1]), lent.lend(a[0], rows, q[_I_DTYPE]),
+    var request = PdNcaRequest(lent.lend(a[unsafe_offset=1], rows, q[unsafe_offset=_I_DTYPE + 1]), lent.lend(a[unsafe_offset=0], rows, q[unsafe_offset=_I_DTYPE]),
 Int(groups.offsets.unsafe_ptr()), Int(dose.unsafe_ptr()),
                                Int(duration.unsafe_ptr()), Int(table.unsafe_ptr()), Int(ints.unsafe_ptr()), s, rows,
-                               method, route, min_points, 1 if q[_I_K1] != 0 else 0, 1 if q[_I_K2] != 0 else 0, factor)
+                               method, route, min_points, 1 if q[unsafe_offset=_I_K1] != 0 else 0, 1 if q[unsafe_offset=_I_K2] != 0 else 0, factor)
     var failed = driver.nca(request)
     lent.keep()
     _ = len(dose)
@@ -280,7 +280,7 @@ Int(groups.offsets.unsafe_ptr()), Int(dose.unsafe_ptr()),
 def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
     """The door's `_pd_bioequivalence`, in its order. test and reference: "[n] or [n,k]" with their ranks (ints 18,
     19): Python's rule, both 1-D (one metric) or both 2-D."""
-    var design_name = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var design_name = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var design: Int
     if design_name == "2x2":
         design = PD_BE_2X2
@@ -290,42 +290,42 @@ def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) r
         design = PD_BE_PARALLEL
     else:
         raise Error("ValueError: bioequivalence: design must be '2x2', 'paired' or 'parallel'")
-    var nd = q[_I_RANK]
-    if nd != q[_I_RANK + 1] or nd < 1 or nd > 2:
+    var nd = q[unsafe_offset=_I_RANK]
+    if nd != q[unsafe_offset=_I_RANK + 1] or nd < 1 or nd > 2:
         raise Error("ValueError: bioequivalence: test and reference must both be 1-D (one metric) or both 2-D "
                     + "(subjects, metrics)")
-    var n_t = q[0]
-    var n_r = q[2]
-    var metrics = 1 if nd == 1 else q[1]
-    if nd == 2 and q[3] != metrics:
+    var n_t = q[unsafe_offset=0]
+    var n_r = q[unsafe_offset=2]
+    var metrics = 1 if nd == 1 else q[unsafe_offset=1]
+    if nd == 2 and q[unsafe_offset=3] != metrics:
         raise Error("ValueError: bioequivalence: test and reference must have the same number of metrics")
     if design != PD_BE_PARALLEL and n_t != n_r:
         raise Error("ValueError: bioequivalence: design '" + design_name + "' pairs every test value with the same "
                     + "subject's reference value; test and reference must have the same number of rows")
     var seq_addr = 0
     if design == PD_BE_2X2:
-        if a[2] == 0:
+        if a[unsafe_offset=2] == 0:
             raise Error("ValueError: bioequivalence: design '2x2' requires sequence (0 = TR, test first; 1 = RT)")
-        if q[4] != n_t:
+        if q[unsafe_offset=4] != n_t:
             raise Error("ValueError: bioequivalence: sequence must have one value per subject (" + String(n_t) + ")")
-        seq_addr = a[2]
-    elif a[2] != 0:
+        seq_addr = a[unsafe_offset=2]
+    elif a[unsafe_offset=2] != 0:
         raise Error("ValueError: bioequivalence: sequence belongs to design '2x2'")
-    var alpha = f[_F_X0]
+    var alpha = f[unsafe_offset=_F_X0]
     if not (alpha > 0.0 and alpha < 0.5):
         raise Error("ValueError: bioequivalence: alpha must be in (0, 0.5)")
-    var theta1 = f[_F_X1]
+    var theta1 = f[unsafe_offset=_F_X1]
     if not (theta1 > 0.0 and theta1 < 1.0):
         raise Error("ValueError: bioequivalence: theta1 must be in (0, 1)")
     # theta2: None (float 3 = 0, the union's none form) is 1 / theta1
-    var theta2 = 1.0 / theta1 if f[_F_X3] == 0.0 else f[_F_X2]
+    var theta2 = 1.0 / theta1 if f[unsafe_offset=_F_X3] == 0.0 else f[unsafe_offset=_F_X2]
     if not (theta2 > 1.0) or theta2 - theta2 != 0.0:
         raise Error("ValueError: bioequivalence: theta2 must be a finite number above 1")
     var table = List[Float64](length=PD_BE_WORDS * metrics, fill=0.0)
     var err = List[Int32](length=2 * metrics, fill=Int32(0))
     var lent = LentCall()  # test and reference lent on the device: read there, float32 ones widened there
-    var request = PdBeRequest(lent.lend_f64(a[0], n_t * metrics, q[_I_DTYPE]),
-                              lent.lend_f64(a[1], n_r * metrics, q[_I_DTYPE + 1]), seq_addr,
+    var request = PdBeRequest(lent.lend_f64(a[unsafe_offset=0], n_t * metrics, q[unsafe_offset=_I_DTYPE]),
+                              lent.lend_f64(a[unsafe_offset=1], n_r * metrics, q[unsafe_offset=_I_DTYPE + 1]), seq_addr,
                               Int(table.unsafe_ptr()), Int(err.unsafe_ptr()), design, n_t, n_r, metrics, alpha, theta1, theta2)
     _ = driver.be(request)
     lent.keep()
@@ -353,7 +353,7 @@ def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) r
     fields.append(f5_field("bioequivalent", MEMBER_U8, [metrics], False))
     var eq = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[PD_BE_EQUIV]))
     for j in range(metrics):  # small-loop(metrics: one flag each, the door's loop)
-        eq[j] = UInt8(1) if table[PD_BE_EQUIV * metrics + j] == 1.0 else UInt8(0)
+        eq[unsafe_offset=j] = UInt8(1) if table[PD_BE_EQUIV * metrics + j] == 1.0 else UInt8(0)
     _ = len(table)
     _ = len(err)
     return fields^
@@ -365,11 +365,11 @@ def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) r
 def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
     """The door's `_pd_drm`, in its order (fct read after the columns, as the door reads it)."""
     var where = String("drm")
-    var rows = q[0]
-    _column(a[1], q[2], rows, "response", where)
-    var groups = _groups(a[2], q[4], rows, "curveid", where)
+    var rows = q[unsafe_offset=0]
+    _column(a[unsafe_offset=1], q[unsafe_offset=2], rows, "response", where)
+    var groups = _groups(a[unsafe_offset=2], q[unsafe_offset=4], rows, "curveid", where)
     var curves = len(groups.ids)
-    var fct = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var fct = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var model: Int
     var p: Int
     if fct == "LL.4":
@@ -386,30 +386,30 @@ def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
         p = 4
     else:
         raise Error("ValueError: drm: fct must be 'LL.4', 'LL.5', 'emax' or 'sigEmax'")
-    var has_w = a[3] != 0
+    var has_w = a[unsafe_offset=3] != 0
     if has_w:
-        _column(a[3], q[6], rows, "weights", where)
-    var has_start = a[4] != 0
+        _column(a[unsafe_offset=3], q[unsafe_offset=6], rows, "weights", where)
+    var has_start = a[unsafe_offset=4] != 0
     var start = List[Float32]()
     if has_start:
         # the door's `pd_unit_rows`, by start's RANK (int 18): (p,) for every curve or (curves, p)
-        var rank = q[_I_RANK]
-        var shared = rank == 1 and q[8] == p
-        var each = rank == 2 and q[8] == curves and q[9] == p
+        var rank = q[unsafe_offset=_I_RANK]
+        var shared = rank == 1 and q[unsafe_offset=8] == p
+        var each = rank == 2 and q[unsafe_offset=8] == curves and q[unsafe_offset=9] == p
         if not shared and not each:
             raise Error("ValueError: " + where + ": start must have shape (" + String(p) + ",) or ("
                         + String(curves) + ", " + String(p) + ")")
         start = List[Float32](length=curves * p, fill=Float32(0))
         if each:
-            unsafe_memcpy(dest=start.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4]),
+            unsafe_memcpy(dest=start.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4]),
                           count=curves * p)
         else:
-            pd_broadcast_rows(Int(start.unsafe_ptr()), a[4], curves, p)
+            pd_broadcast_rows(Int(start.unsafe_ptr()), a[unsafe_offset=4], curves, p)
             _ = len(start)  # written by every task above
-    var max_it = q[_I_K0]
+    var max_it = q[unsafe_offset=_I_K0]
     if max_it < 1:
         raise Error("ValueError: drm: max_it must be at least 1")
-    var rel_tol = f[_F_X0]
+    var rel_tol = f[unsafe_offset=_F_X0]
     if not (rel_tol > 0.0) or rel_tol - rel_tol != 0.0:
         raise Error("ValueError: drm: rel_tol must be a finite positive number")
     var stats = List[Float32](length=PD_DRC_STATS * curves, fill=Float32(0))
@@ -418,9 +418,9 @@ def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> Li
     # (lane w923) dose, response and weights lent on the device are read there; coefficients and standard errors are
     # written by the body straight into the RESULT's fields, on the device for a call that was lent one of the three
     var lent = LentCall()
-    var dose = lent.lend(a[0], rows, q[_I_DTYPE])
-    var response = lent.lend(a[1], rows, q[_I_DTYPE + 1])
-    var weights = lent.lend(a[3], rows, q[_I_DTYPE + 3]) if has_w else 0
+    var dose = lent.lend(a[unsafe_offset=0], rows, q[unsafe_offset=_I_DTYPE])
+    var response = lent.lend(a[unsafe_offset=1], rows, q[unsafe_offset=_I_DTYPE + 1])
+    var weights = lent.lend(a[unsafe_offset=3], rows, q[unsafe_offset=_I_DTYPE + 3]) if has_w else 0
     var coefficients = lent.field(fields, "coefficients", MEMBER_F32, [curves, p], True)
     var errors = lent.field(fields, "standard_errors", MEMBER_F32, [curves, p], True)
     var request = PdDrcRequest(dose, response, weights, Int(groups.offsets.unsafe_ptr()),
@@ -494,7 +494,7 @@ def _fill(a: F5IntPtr, q: F5IntPtr, j: Int, s: Int, width: Int, name: String, wh
     width), or for width 1 also (subjects,). The array is read in place (the entry's float32)."""
     var mode = 0
     var value = fill
-    var src = a[_A_UNIT + j]
+    var src = a[unsafe_offset=_A_UNIT + j]
     if src != 0:
         var shape = _unit_shape(q, j)
         var nd = len(shape)
@@ -517,8 +517,8 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     3 blood_to_plasma, 4 fraction_unbound, 5 hepatic_clint, 6 renal_clearance, 7 ka, 8 vmax, 9 km,
     10 bioavailability, 11 lag, 12 initial."""
     var where = String("pbpk_simulate")
-    var rows = q[0]
-    var mname = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var rows = q[unsafe_offset=0]
+    var mname = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var method = PK_METHOD_BDF
     if mname == "BDF":
         method = PK_METHOD_BDF
@@ -529,25 +529,25 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     else:
         raise Error("ValueError: pbpk_simulate: method must be 'BDF', 'RK45' or 'expm'")
     # vmax / km given = their arrays present (None is absent), never a value
-    var saturable = a[_A_UNIT + 8] != 0
-    if saturable != (a[_A_UNIT + 9] != 0):
+    var saturable = a[unsafe_offset=_A_UNIT + 8] != 0
+    if saturable != (a[unsafe_offset=_A_UNIT + 9] != 0):
         raise Error("ValueError: pbpk_simulate: vmax and km go together (the saturable hepatic term)")
     if saturable and method == PK_METHOD_EXPM:
         raise Error("ValueError: pbpk_simulate: the saturable hepatic term (vmax, km) needs method='BDF' or 'RK45'")
     # the records: amt, rate, ii (float32), evid, cmt, ss, addl (int32), each absent or one value per row
-    _column(a[1], q[2], rows, "amt", where)
-    _column(a[5], q[10], rows, "rate", where)
-    _column(a[6], q[12], rows, "ii", where)
-    _column(a[3], q[6], rows, "evid", where)
-    _column(a[4], q[8], rows, "cmt", where)
-    _column(a[7], q[14], rows, "ss", where)
-    _column(a[8], q[16], rows, "addl", where)
+    _column(a[unsafe_offset=1], q[unsafe_offset=2], rows, "amt", where)
+    _column(a[unsafe_offset=5], q[unsafe_offset=10], rows, "rate", where)
+    _column(a[unsafe_offset=6], q[unsafe_offset=12], rows, "ii", where)
+    _column(a[unsafe_offset=3], q[unsafe_offset=6], rows, "evid", where)
+    _column(a[unsafe_offset=4], q[unsafe_offset=8], rows, "cmt", where)
+    _column(a[unsafe_offset=7], q[unsafe_offset=14], rows, "ss", where)
+    _column(a[unsafe_offset=8], q[unsafe_offset=16], rows, "addl", where)
     var rf = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
     var ri = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
-    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[0], a[1], a[5], a[6], a[3], a[4], a[7], a[8], rows)
+    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8], rows)
     _ = len(rf)  # written by every task above
     _ = len(ri)
-    var groups = _groups(a[2], q[4], rows, "id", where)
+    var groups = _groups(a[unsafe_offset=2], q[unsafe_offset=4], rows, "id", where)
     var s = len(groups.ids)
     var phys = List[Float32](length=s * PB_PHYS, fill=Float32(0))
     _fill(a, q, 0, s, PB_NV, "volumes", where, phys, PB_PHYS, PB_V0, Float32(0), PD_VOLUMES)
@@ -573,16 +573,16 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
         spec[1] = Int32(PK_TERM_MM)
         spec[2] = Int32(PB_LIVER)
         spec[5] = Int32(0)
-    var rtol = f[_F_X0]
-    var atol = f[_F_X1]
-    var max_step = f[_F_X2]
-    var first_given = f[_F_X4] != 0.0   # the union's none form writes 0 (first_step=None), a number 1
-    var first_step = f[_F_X3] if first_given else 0.0
-    var dense = q[_I_K2] != 0
-    var max_steps = q[_I_K0]
-    var ss_rtol = f[_F_X5]
-    var ss_atol = f[_F_X6]
-    var max_ss_iter = q[_I_K1]
+    var rtol = f[unsafe_offset=_F_X0]
+    var atol = f[unsafe_offset=_F_X1]
+    var max_step = f[unsafe_offset=_F_X2]
+    var first_given = f[unsafe_offset=_F_X4] != 0.0   # the union's none form writes 0 (first_step=None), a number 1
+    var first_step = f[unsafe_offset=_F_X3] if first_given else 0.0
+    var dense = q[unsafe_offset=_I_K2] != 0
+    var max_steps = q[unsafe_offset=_I_K0]
+    var ss_rtol = f[unsafe_offset=_F_X5]
+    var ss_atol = f[unsafe_offset=_F_X6]
+    var max_ss_iter = q[unsafe_offset=_I_K1]
     if not (rtol > 0.0) or not (atol >= 0.0):
         raise Error("ValueError: pbpk_simulate: rtol must be positive and atol non-negative")
     if not (max_step > 0.0):
@@ -634,7 +634,7 @@ def pharmadev_fn_run(operation: Int, aa: Int, pp: Int, ff: Int) raises -> List[R
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)
-    var driver = PdDriver(f5_companion(a[_A_TABLE]))
+    var driver = PdDriver(f5_companion(a[unsafe_offset=_A_TABLE]))
     var mode = driver.mode()
     if mode != 0 and mode != 1:
         raise Error("pharmadev native provider: unsupported compiled numeric mode")

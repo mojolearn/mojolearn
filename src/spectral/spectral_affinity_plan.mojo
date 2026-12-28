@@ -39,7 +39,7 @@ struct SpectralRBFCells(Movable):
         self.handles.append(handle)
         return handle
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         # Preserve the former ascending allocation-order quiet pool return.
         for i in range(len(self.handles)):  # driver-loop: at most five RBF operation buffers
             try:

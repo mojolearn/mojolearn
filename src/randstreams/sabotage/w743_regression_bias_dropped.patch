@@ -3,9 +3,9 @@
 @@ -483,7 +483,7 @@
      var total = Float32(0.0)
      for f in range(p.informative):  # one product's terms
-         total = _fma(x[r * p.d + Int(v[p.places() + f])], w[f * p.targets + t], total)
+         total = _fma(x[unsafe_offset=r * p.d + Int(v[unsafe_offset=p.places() + f])], w[unsafe_offset=f * p.targets + t], total)
 -    total = _a(total, bias)
 +    total = _a(total, _m(Float32(0.0), bias))  # SABOTAGE w743-regression-bias-dropped
      if noise > Float32(0.0):
-         total = _a(total, rs_normal_at(ds_stream(seed, DS_P_NOISE), UInt64(Int(v[r]) * p.targets + t), Float32(0.0),
+         total = _a(total, rs_normal_at(ds_stream(seed, DS_P_NOISE), UInt64(Int(v[unsafe_offset=r]) * p.targets + t), Float32(0.0),
                                         noise))

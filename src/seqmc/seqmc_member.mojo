@@ -231,29 +231,29 @@ def _widen(dst: Int, dst_dtype: Int, src: Int, src_int: Bool, count: Int):
             if dst_dtype == MEMBER_I64:
                 var d = _I64P(unsafe_from_address=dst)
                 for i in range(lo, hi):  # this task's elements
-                    d[i] = Int64(s[i])
+                    d[unsafe_offset=i] = Int64(s[unsafe_offset=i])
             elif dst_dtype == MEMBER_F64:
                 var d = _F64P(unsafe_from_address=dst)
                 for i in range(lo, hi):  # this task's elements
-                    d[i] = Float64(s[i])
+                    d[unsafe_offset=i] = Float64(s[unsafe_offset=i])
             elif dst_dtype == MEMBER_F32:
                 var d = _F32P(unsafe_from_address=dst)
                 for i in range(lo, hi):  # this task's elements
-                    d[i] = Float32(s[i])
+                    d[unsafe_offset=i] = Float32(s[unsafe_offset=i])
             else:
                 var d = _I32P(unsafe_from_address=dst)
                 for i in range(lo, hi):  # this task's elements
-                    d[i] = s[i]
+                    d[unsafe_offset=i] = s[unsafe_offset=i]
             return
         var s = _F32P(unsafe_from_address=src)
         if dst_dtype == MEMBER_F64:
             var d = _F64P(unsafe_from_address=dst)
             for i in range(lo, hi):  # this task's elements
-                d[i] = Float64(s[i])
+                d[unsafe_offset=i] = Float64(s[unsafe_offset=i])
         else:
             var d = _F32P(unsafe_from_address=dst)
             for i in range(lo, hi):  # this task's elements
-                d[i] = s[i]
+                d[unsafe_offset=i] = s[unsafe_offset=i]
 
     host_parallelize(task, tasks)
 
@@ -271,9 +271,9 @@ def _put_scalar(dst: MemberMatrix, value: Float64) raises:
     if not dst.given():
         return
     if dst.dtype == MEMBER_F64:
-        _F64P(unsafe_from_address=dst.data)[0] = value
+        _F64P(unsafe_from_address=dst.data)[unsafe_offset=0] = value
     elif dst.dtype == MEMBER_F32:
-        _F32P(unsafe_from_address=dst.data)[0] = Float32(value)
+        _F32P(unsafe_from_address=dst.data)[unsafe_offset=0] = Float32(value)
     else:
         raise Error("member ABI: a scalar output is float32 or float64")
 
@@ -339,14 +339,14 @@ def seqmc_symbols(x: MemberMatrix, who: String, mut dst: List[Int32]) raises -> 
         var d = _I32P(unsafe_from_address=dstp)
         var hi = -1
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # this task's rows
-            var v = Float64(s[i])
+            var v = Float64(s[unsafe_offset=i])
             var iv = Int(v)
             if v < 0.0 or Float64(iv) != v or iv >= SEQMC_INDEX_LIMIT:
                 hi = -2
                 break
-            d[i] = Int32(iv)
+            d[unsafe_offset=i] = Int32(iv)
             hi = max(hi, iv)
-        _IP(unsafe_from_address=bp)[task] = hi
+        _IP(unsafe_from_address=bp)[unsafe_offset=task] = hi
 
     host_parallelize(scan, tasks)
     var top = -1
@@ -372,8 +372,8 @@ def seqmc_lengths(options: Int, option_count: Int, at: Int, n: Int, who: String,
     var given = False
     var count = 0
     if options != 0 and at >= 1 and option_count > at:
-        given = _F64P(unsafe_from_address=options)[at - 1] != 0.0
-        count = Int(_F64P(unsafe_from_address=options)[at])
+        given = _F64P(unsafe_from_address=options)[unsafe_offset=at - 1] != 0.0
+        count = Int(_F64P(unsafe_from_address=options)[unsafe_offset=at])
     if not given:
         off.append(Int32(0))
         lens.append(Int32(n))
@@ -388,7 +388,7 @@ def seqmc_lengths(options: Int, option_count: Int, at: Int, n: Int, who: String,
     off.reserve(count)
     lens.reserve(count)
     for q in range(count):  # driver-loop: over the sequences (integer bounds)
-        var v = p[at + 1 + q]
+        var v = p[unsafe_offset=at + 1 + q]
         var iv = Int(v) if v == v and v < 9.0e18 and v > -9.0e18 else -1
         if v < 1.0 or Float64(iv) != v:
             raise Error("ValueError: " + who + ": lengths must be positive integers")
@@ -691,7 +691,7 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if want_path:
         var algorithm = Int(w[7])
         if decode and opts[0] != 0 and opts[1] > 0:
-            var given = Int(_F64P(unsafe_from_address=opts[0])[0])
+            var given = Int(_F64P(unsafe_from_address=opts[0])[unsafe_offset=0])
             if given != 0:
                 algorithm = given
         if algorithm != 1 and algorithm != 2:
@@ -816,7 +816,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         var s = _F32P(unsafe_from_address=x.data)
         for i in range(count):  # small-loop(a K-sized parameter block, once per import)
-            values[i] = Float64(s[i])
+            values[i] = Float64(s[unsafe_offset=i])
     if block == MEMBER_BLOCK_SCALARS:
         if count != SEQMC_HMM_SCALARS:
             raise Error("member ABI: the HMM scalars block is " + String(SEQMC_HMM_SCALARS) + " words")
@@ -877,10 +877,10 @@ def _spec_mats(sw: _F64P, count: Int, base: Int, heads: List[Int]) raises -> Lis
     for h in range(len(heads)):  # small-loop(the specification's arrays: at most six)
         var at = heads[h]
         var m = _Mat()
-        if at + 2 < count and sw[at] != 0.0:
+        if at + 2 < count and sw[unsafe_offset=at] != 0.0:
             m.given = True
-            m.rows = Int(sw[at + 1])
-            m.cols = Int(sw[at + 2])
+            m.rows = Int(sw[unsafe_offset=at + 1])
+            m.cols = Int(sw[unsafe_offset=at + 2])
             var n = m.rows * m.cols
             if n < 0 or cursor + member_words_f32_slots(n) > count:
                 raise Error("member ABI: a specification's array words end before its data")
@@ -893,7 +893,7 @@ def _spec_mats(sw: _F64P, count: Int, base: Int, heads: List[Int]) raises -> Lis
 def _finite_words(sw: _F64P, at: Int, count: Int) -> Bool:
     """Every one of `count` float64 words from `at` is finite (a handful of a specification's words)."""
     for i in range(count):  # small-loop(a specification's words: at most four)
-        if not (abs(sw[at + i]) <= 1.7976931348623157e308):
+        if not (abs(sw[unsafe_offset=at + i]) <= 1.7976931348623157e308):
             return False
     return True
 
@@ -944,24 +944,24 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
     var m = SeqModel()
     if spec_kind == SEQMC_KIND_LINEAR_GAUSS:
         var who = String("LinearGauss")
-        var sx = Float32(sw[1])
-        var sy = Float32(sw[2])
-        var rho = Float32(sw[3])
+        var sx = Float32(sw[unsafe_offset=1])
+        var sy = Float32(sw[unsafe_offset=2])
+        var rho = Float32(sw[unsafe_offset=3])
         m.w[PM_F] = rho
         m.w[PM_COVX] = ml(sx, sx)
         m.w[PM_G] = Float32(1.0)
         m.w[PM_COVY] = ml(sy, sy)
-        if sw[5] == 0.0:
+        if sw[unsafe_offset=5] == 0.0:
             m.w[PM_COV0] = _stationary(sx, rho, who)
         else:
-            var v = Float32(sw[4])
+            var v = Float32(sw[unsafe_offset=4])
             m.w[PM_COV0] = ml(v, v)
         return m^
     if spec_kind == SEQMC_KIND_STOCH_VOL:
         var who = String("StochVol")
-        var mu = Float32(sw[1])
-        var rho = Float32(sw[2])
-        var sigma = Float32(sw[3])
+        var mu = Float32(sw[unsafe_offset=1])
+        var rho = Float32(sw[unsafe_offset=2])
+        var sigma = Float32(sw[unsafe_offset=3])
         m.obs = OBS_SV
         m.w[PM_C] = ml(mu, sb(Float32(1.0), rho))
         m.w[PM_F] = rho
@@ -970,9 +970,9 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
         m.w[PM_COV0] = _stationary(sigma, rho, who)
         return m^
     if spec_kind == SEQMC_KIND_BEARINGS:
-        var sx = Float32(sw[1])
-        var sy = Float32(sw[2])
-        var dt = Float32(sw[3])
+        var sx = Float32(sw[unsafe_offset=1])
+        var sy = Float32(sw[unsafe_offset=2])
+        var dt = Float32(sw[unsafe_offset=3])
         m.dx = 4
         m.obs = OBS_BEARING
         m.factor_x = True
@@ -993,8 +993,8 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
         if not _finite_words(sw, 4, 4):
             raise Error("ValueError: BearingsOnly: x0 must be finite (NaN or infinity found)")
         for i in range(4):  # small-loop(x0's four coordinates)
-            m.w[PM_MU0 + i] = Float32(sw[4 + i])
-        var s0 = Int(sw[10]) if count > 10 else 0
+            m.w[PM_MU0 + i] = Float32(sw[unsafe_offset=4 + i])
+        var s0 = Int(sw[unsafe_offset=10]) if count > 10 else 0
         if SEQMC_BO_WORDS + s0 > count:
             raise Error("member ABI: BearingsOnly's sigma0 words end before its values")
         if not _finite_words(sw, SEQMC_BO_WORDS, s0):
@@ -1002,12 +1002,12 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
         if s0 != 1 and s0 != 4:
             raise Error("ValueError: BearingsOnly: sigma0 must be a number or four numbers")
         for i in range(4):  # small-loop(the state's four coordinates)
-            var v = Float32(sw[SEQMC_BO_WORDS] if s0 == 1 else sw[SEQMC_BO_WORDS + i])
+            var v = Float32(sw[unsafe_offset=SEQMC_BO_WORDS] if s0 == 1 else sw[unsafe_offset=SEQMC_BO_WORDS + i])
             m.w[PM_COV0 + i * SEQ_PF_DIM + i] = ml(v, v)
         if not _finite_words(sw, 8, 2):
             raise Error("ValueError: BearingsOnly: sensor must be finite (NaN or infinity found)")
-        m.w[PM_SX] = Float32(sw[8])
-        m.w[PM_SY] = Float32(sw[9])
+        m.w[PM_SX] = Float32(sw[unsafe_offset=8])
+        m.w[PM_SY] = Float32(sw[unsafe_offset=9])
         return m^
     if spec_kind == SEQMC_KIND_MV_LINEAR_GAUSS:
         var who = String("MVLinearGauss")
@@ -1237,10 +1237,10 @@ def _pf_genealogy(slot: _SlotPtr, nb: Int, nt: Int, np: Int) -> Int:
                     var b = line // np
                     var j = line % np
                     var at = Int64(j)
-                    g[(b * nt + nt - 1) * np + j] = at
+                    g[unsafe_offset=(b * nt + nt - 1) * np + j] = at
                     for t in range(nt - 2, -1, -1):  # driver-loop: over the steps, backwards (one line's walk)
-                        at = a[(b * nt + t + 1) * np + Int(at)]
-                        g[(b * nt + t) * np + j] = at
+                        at = a[unsafe_offset=(b * nt + t + 1) * np + Int(at)]
+                        g[unsafe_offset=(b * nt + t) * np + j] = at
 
             host_parallelize(task, tasks)
         slot[].gen = gen^
@@ -1312,7 +1312,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 def _new_slot(words: _F64P, count: Int) raises -> SeqmcMemberSlot:
     if count < 1:
         raise Error("member ABI: a sequential-models member takes its kind word and its parameters")
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if kind < SEQMC_KIND_CATEGORICAL or kind > SEQMC_KIND_USER:
         raise Error("member ABI: unknown sequential-models member kind " + String(kind))
     var least = SEQMC_HMM_WORDS
@@ -1394,7 +1394,7 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
             _outputs(sized[].kind, Int(sized[].words[1]) if len(sized[].words) > 1 else 0, call)
         elif call[].params != 0 and call[].param_count > 1:
             var words = _F64P(unsafe_from_address=call[].params)
-            _outputs(Int(words[0]), Int(words[1]), call)
+            _outputs(Int(words[unsafe_offset=0]), Int(words[unsafe_offset=1]), call)
         else:
             _outputs(-1, 0, call)
         return 0

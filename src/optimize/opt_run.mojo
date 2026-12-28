@@ -37,12 +37,12 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 @always_inline
 def _f32_at(addr: Int, i: Int) -> Float32:
-    return _F32P(unsafe_from_address=addr)[i]
+    return _F32P(unsafe_from_address=addr)[unsafe_offset=i]
 
 
 @always_inline
 def _f64_at(addr: Int, i: Int) -> Float64:
-    return _F64P(unsafe_from_address=addr)[i]
+    return _F64P(unsafe_from_address=addr)[unsafe_offset=i]
 
 
 # ---------------------------------------------------------------- solve_qp
@@ -85,12 +85,12 @@ def opt_qp_info_row(info: Int, t: Int, codes: Int, iters: Int, objs: Int, pris: 
     """Row `t` of a batch into the typed columns (int32 codes and iterations, float32 values); its status code."""
     var row = t * QI_LEN
     var code = Int(_f32_at(info, row + QI_STATUS))
-    _I32P(unsafe_from_address=codes)[t] = Int32(code)
-    _I32P(unsafe_from_address=iters)[t] = Int32(Int(_f32_at(info, row + QI_ITER)))
-    _F32P(unsafe_from_address=objs)[t] = _f32_at(info, row + QI_OBJ)
-    _F32P(unsafe_from_address=pris)[t] = _f32_at(info, row + QI_PRI)
-    _F32P(unsafe_from_address=duas)[t] = _f32_at(info, row + QI_DUA)
-    _F32P(unsafe_from_address=rhos)[t] = _f32_at(info, row + QI_RHO)
+    _I32P(unsafe_from_address=codes)[unsafe_offset=t] = Int32(code)
+    _I32P(unsafe_from_address=iters)[unsafe_offset=t] = Int32(Int(_f32_at(info, row + QI_ITER)))
+    _F32P(unsafe_from_address=objs)[unsafe_offset=t] = _f32_at(info, row + QI_OBJ)
+    _F32P(unsafe_from_address=pris)[unsafe_offset=t] = _f32_at(info, row + QI_PRI)
+    _F32P(unsafe_from_address=duas)[unsafe_offset=t] = _f32_at(info, row + QI_DUA)
+    _F32P(unsafe_from_address=rhos)[unsafe_offset=t] = _f32_at(info, row + QI_RHO)
     return code
 
 
@@ -140,13 +140,13 @@ def opt_lp_mip_row(info: Int, t: Int, ran: Bool, counts: Int, bounds: Int, gaps:
     scipy's values for an integrality that names no integer variable: 0, 0.0 and 0.0."""
     var row = t * LI_LEN
     if ran:
-        _I32P(unsafe_from_address=counts)[t] = Int32(Int(_f64_at(info, row + LI_RESTARTS)))
-        _F64P(unsafe_from_address=bounds)[t] = _f64_at(info, row + LI_DUA)
-        _F64P(unsafe_from_address=gaps)[t] = _f64_at(info, row + LI_GAP)
+        _I32P(unsafe_from_address=counts)[unsafe_offset=t] = Int32(Int(_f64_at(info, row + LI_RESTARTS)))
+        _F64P(unsafe_from_address=bounds)[unsafe_offset=t] = _f64_at(info, row + LI_DUA)
+        _F64P(unsafe_from_address=gaps)[unsafe_offset=t] = _f64_at(info, row + LI_GAP)
     else:
-        _I32P(unsafe_from_address=counts)[t] = Int32(0)
-        _F64P(unsafe_from_address=bounds)[t] = Float64(0)
-        _F64P(unsafe_from_address=gaps)[t] = Float64(0)
+        _I32P(unsafe_from_address=counts)[unsafe_offset=t] = Int32(0)
+        _F64P(unsafe_from_address=bounds)[unsafe_offset=t] = Float64(0)
+        _F64P(unsafe_from_address=gaps)[unsafe_offset=t] = Float64(0)
 
 
 @always_inline
@@ -179,13 +179,13 @@ def opt_lp_info_row(info: Int, t: Int, simplex: Bool, funs: Int, codes: Int, nit
     var code = 0
     if simplex:
         code = Int(_f64_at(info, row + LI_STATUS))
-        _I32P(unsafe_from_address=nits)[t] = Int32(Int(_f64_at(info, row + LI_ITER)))
-        _F64P(unsafe_from_address=funs)[t] = _f64_at(info, row + LI_FUN)
+        _I32P(unsafe_from_address=nits)[unsafe_offset=t] = Int32(Int(_f64_at(info, row + LI_ITER)))
+        _F64P(unsafe_from_address=funs)[unsafe_offset=t] = _f64_at(info, row + LI_FUN)
     else:
         code = Int(_f32_at(info, row + LI_STATUS))
-        _I32P(unsafe_from_address=nits)[t] = Int32(Int(_f32_at(info, row + LI_ITER)))
-        _F32P(unsafe_from_address=funs)[t] = _f32_at(info, row + LI_FUN)
-    _I32P(unsafe_from_address=codes)[t] = Int32(code)
+        _I32P(unsafe_from_address=nits)[unsafe_offset=t] = Int32(Int(_f32_at(info, row + LI_ITER)))
+        _F32P(unsafe_from_address=funs)[unsafe_offset=t] = _f32_at(info, row + LI_FUN)
+    _I32P(unsafe_from_address=codes)[unsafe_offset=t] = Int32(code)
     return code
 
 
@@ -365,8 +365,8 @@ def opt_min_info_row(info: Int, t: Int, lbfgs: Bool, slsqp: Bool, funs: Int, cod
     var row = t * MI_LEN
     var code = Int(_f32_at(info, row + MI_STATUS))
     var st = opt_min_status(code, lbfgs, slsqp)
-    _F32P(unsafe_from_address=funs)[t] = _f32_at(info, row + MI_FUN)
-    _I32P(unsafe_from_address=codes)[t] = Int32(st)
-    _I32P(unsafe_from_address=nits)[t] = Int32(Int(_f32_at(info, row + MI_ITER)))
-    _I32P(unsafe_from_address=nfevs)[t] = Int32(Int(_f32_at(info, row + MI_NFEV)))
+    _F32P(unsafe_from_address=funs)[unsafe_offset=t] = _f32_at(info, row + MI_FUN)
+    _I32P(unsafe_from_address=codes)[unsafe_offset=t] = Int32(st)
+    _I32P(unsafe_from_address=nits)[unsafe_offset=t] = Int32(Int(_f32_at(info, row + MI_ITER)))
+    _I32P(unsafe_from_address=nfevs)[unsafe_offset=t] = Int32(Int(_f32_at(info, row + MI_NFEV)))
     return OptMinRow(code, st == 0)

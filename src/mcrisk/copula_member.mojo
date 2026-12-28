@@ -151,7 +151,7 @@ def _mint(var slot_in: CopulaSlot) raises -> Int:
 def _word(address: Int, count: Int, k: Int, default: Float64) -> Float64:
     if address == 0 or k < 0 or k >= count:
         return default
-    return _F64P(unsafe_from_address=address)[k]
+    return _F64P(unsafe_from_address=address)[unsafe_offset=k]
 
 
 def _options(call: _CallPtr) -> Tuple[Int, Int]:
@@ -170,7 +170,7 @@ def _args(address: Int, count: Int, at: Int) raises -> List[Float64]:
     if at + n >= count:
         raise Error("member ABI: a COPULA call's args words are short")
     for k in range(n):  # small-loop(the override's numbers: 1 to k_dim * k_dim + 1, once per call)
-        args.append(_F64P(unsafe_from_address=address)[at + 1 + k])
+        args.append(_F64P(unsafe_from_address=address)[unsafe_offset=at + 1 + k])
     return args^
 
 

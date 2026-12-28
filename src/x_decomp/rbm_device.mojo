@@ -127,7 +127,7 @@ def rbm_phase_device(p: List[Int], floats: Int) raises -> Int:
         var cells = xd_dim(batch * d)
         var count = (cells + 3) // 4
         ctx.enqueue_function[rbm_sample_kernel](
-            _ptr(p[1], cells), _ptr(p[2], d), _ptr(p[3], count).bitcast[UInt32](), Int32(count), Int32(cells),
+            _ptr(p[1], cells), _ptr(p[2], d), _ptr(p[3], count).unsafe_bitcast[UInt32](), Int32(count), Int32(cells),
             Int32(d), seed, stream, grid_dim=_blocks(count), block_dim=TPB)
         return cells
     if phase == RBM_PHASE_HIDDEN:

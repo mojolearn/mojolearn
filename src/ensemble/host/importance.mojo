@@ -23,7 +23,7 @@ def rf_host_importance(forest: RfHostForest, features: Int, output_addr: Int, tr
     var per_tree = MutPointer[Float32,MutUntrackedOrigin](unsafe_from_address=tree_addr)
     if tree_addr != 0:
         for k in range(forest.n_trees * features):
-            per_tree[k] = Float32(0)
+            per_tree[unsafe_offset=k] = Float32(0)
     var accumulated = List[UInt64](length=features,fill=UInt64(0))
     var finite = List[UInt64](length=features,fill=UInt64(0))
     var infinite = List[UInt64](length=features,fill=UInt64(0))
@@ -43,8 +43,8 @@ def rf_host_importance(forest: RfHostForest, features: Int, output_addr: Int, tr
                 has_infinite = True
         if importance_tree_close(finite, infinite, has_infinite, features, accumulated, share) and tree_addr != 0:
             for c in range(features):  # small-loop(the features)
-                per_tree[t * features + c] = sf64_to_f32(share[c])
+                per_tree[unsafe_offset=t * features + c] = sf64_to_f32(share[c])
     var total = importance_forest_total(accumulated, features)
     var output = MutPointer[Float32,MutUntrackedOrigin](unsafe_from_address=output_addr)
     for c in range(features):  # small-loop(the features)
-        output[c] = sf64_to_f32(importance_forest_word(accumulated, c, total))
+        output[unsafe_offset=c] = sf64_to_f32(importance_forest_word(accumulated, c, total))

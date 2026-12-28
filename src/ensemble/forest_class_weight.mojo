@@ -123,7 +123,7 @@ def _output_codes(codes: Int, n: Int, n_outputs: Int, o: Int, dst: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm n, imm n_outputs, imm o}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one task's rows)
-            target[r] = source[r * n_outputs + o]
+            target[unsafe_offset=r] = source[unsafe_offset=r * n_outputs + o]
 
     host_parallelize(task, tasks)
 

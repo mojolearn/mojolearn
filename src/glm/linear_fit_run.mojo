@@ -63,7 +63,7 @@ def linear_ridge_run(entry: NativeDescriptorCall, weighted_entry: NativeDescript
         var y_address = request.y
         if has_weights:
             unsafe_memcpy(dest=targets.unsafe_ptr(), src=f32_ptr(request.y), count=rows)
-            unsafe_memcpy(dest=targets.unsafe_ptr() + rows, src=f32_ptr(request.weights), count=rows)
+            unsafe_memcpy(dest=targets.unsafe_ptr().unsafe_offset(rows), src=f32_ptr(request.weights), count=rows)
             y_address = Int(targets.unsafe_ptr())
         var values = List[Float32](length=cols + 5, fill=0.0)
         try:
@@ -158,7 +158,7 @@ def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: Line
     var y_address = request.y
     if has_weights:
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=f32_ptr(request.y), count=words)
-        unsafe_memcpy(dest=joined.unsafe_ptr() + words, src=f32_ptr(request.weights), count=rows)
+        unsafe_memcpy(dest=joined.unsafe_ptr().unsafe_offset(words), src=f32_ptr(request.weights), count=rows)
         y_address = Int(joined.unsafe_ptr())
     var width = ridge_fit_result_words(targets, cols)
     var values = List[Float32](length=width, fill=0.0)
@@ -176,7 +176,7 @@ def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: Line
         unsafe_memcpy(dest=f32_ptr(request.coef), src=values.unsafe_ptr(), count=targets * cols)
         var icpt = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=intercepts)
         for t in range(targets):  # small-loop(the targets' intercept words)
-            icpt[t] = Float64(values[targets * cols + t]) if request.intercept else 0.0
+            icpt[unsafe_offset=t] = Float64(values[targets * cols + t]) if request.intercept else 0.0
     finally:
         _ = joined
         _ = values

@@ -343,23 +343,23 @@ def device_shard_topk_merge_f32(
     (the lowest refusing row's, as the host loop stops there)."""
     var total = 0
     for r in range(S):  # small-loop(S: one reference shard per device): block offsets, no row data
-        total += nq * Int(table[5 * r + 4])
+        total += nq * Int(table[unsafe_offset=5 * r + 4])
     var dist = ctx.enqueue_create_buffer[DType.uint32](max(total, 1))
     var ids = ctx.enqueue_create_buffer[DType.int64](max(total, 1))
     var hmeta = ctx.enqueue_create_host_buffer[DType.int64](4 * S)
     ctx.synchronize()
     var off = 0
     for r in range(S):  # small-loop(S: one reference shard per device): one copy per shard array, launch arguments only
-        var width = Int(table[5 * r + 4])
+        var width = Int(table[unsafe_offset=5 * r + 4])
         hmeta.unsafe_ptr().unsafe_store(4 * r, Int64(off))
-        hmeta.unsafe_ptr().unsafe_store(4 * r + 1, table[5 * r + 2])
-        hmeta.unsafe_ptr().unsafe_store(4 * r + 2, table[5 * r + 3])
+        hmeta.unsafe_ptr().unsafe_store(4 * r + 1, table[unsafe_offset=5 * r + 2])
+        hmeta.unsafe_ptr().unsafe_store(4 * r + 2, table[unsafe_offset=5 * r + 3])
         hmeta.unsafe_ptr().unsafe_store(4 * r + 3, Int64(width))
         if nq * width > 0:
             var dsub = dist.create_sub_buffer[DType.uint32](off, nq * width)
-            ctx.enqueue_copy(dst_buf=dsub, src_ptr=_HU32(unsafe_from_address=Int(table[5 * r])))
+            ctx.enqueue_copy(dst_buf=dsub, src_ptr=_HU32(unsafe_from_address=Int(table[unsafe_offset=5 * r])))
             var isub = ids.create_sub_buffer[DType.int64](off, nq * width)
-            ctx.enqueue_copy(dst_buf=isub, src_ptr=_HI64(unsafe_from_address=Int(table[5 * r + 1])))
+            ctx.enqueue_copy(dst_buf=isub, src_ptr=_HI64(unsafe_from_address=Int(table[unsafe_offset=5 * r + 1])))
             _ = dsub^
             _ = isub^
         off += nq * width

@@ -363,13 +363,13 @@ def _labels_have_nan(address: Int, wide: Bool, n: Int) -> Bool:
         for i in range(lo, hi):  # native input marshaling: this task's labels
             var v = Float64(0.0)
             if wide:
-                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
             else:
-                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
             if v != v:
                 hit = 1
                 break
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[t] = hit
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=t] = hit
 
     if tasks <= 1:
         _scan(0)
@@ -439,8 +439,8 @@ def _widen_labels(address: Int, dtype: Int, n: Int, mut widened: List[UInt64]) r
         def _check(b: Int) {imm at_bad, imm at_w, imm n}:
             var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at_w)
             for i in range(b * _BOOL32_BLOCK, min(n, (b + 1) * _BOOL32_BLOCK)):  # native data loop (this block's labels)
-                if w[i] != 0 and w[i] != 1:
-                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)[b] = 1
+                if w[unsafe_offset=i] != 0 and w[unsafe_offset=i] != 1:
+                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)[unsafe_offset=b] = 1
                     return
 
         host_parallelize(_check, blocks, n)
@@ -492,12 +492,12 @@ def _gather_column(src: Int, stride: Int, bytes: Int, rows: Int, dst: Int):
         var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
         var d = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
         for i in range(rows):  # native input marshaling: one output's labels
-            d[i] = s[i * stride]
+            d[unsafe_offset=i] = s[unsafe_offset=i * stride]
     else:
         var s = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
         var d = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
         for i in range(rows):  # native input marshaling: one output's labels
-            d[i] = s[i * stride]
+            d[unsafe_offset=i] = s[unsafe_offset=i * stride]
 
 
 def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[Int32], mut classes: List[MemberLabels],
@@ -546,7 +546,7 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
     var errors_at = Int(errors.unsafe_ptr())
     # the estimator's name by address (audit labels-2d B: a runtime closure captures plain words only, as
     # core/host_parallel.mojo's callers do; `est` is the caller's borrow, alive past the join)
-    var est_at = Int(UnsafePointer(to=est))
+    var est_at = Int(Pointer(to=est))
 
     # Each task owns output j only: it reads column j, writes codes block j of `table`, slot j of `held`, `failed` and
     # `errors`; no other task touches them, so the codes and each output's class order do not depend on the worker
@@ -563,10 +563,10 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
                 at = Int(column.unsafe_ptr())
             var encoded = _encode_numeric(at, rows, code, numbers, name, table_at + 4 * j * rows)
             _ = len(column)  # read by the encode through its address above: alive past it
-            MutPointer[MemberLabels, MutUntrackedOrigin](unsafe_from_address=held_at)[j] = encoded^
+            MutPointer[MemberLabels, MutUntrackedOrigin](unsafe_from_address=held_at)[unsafe_offset=j] = encoded^
         except error:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=j] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=j] = String(error)
 
     # THE GRAIN: `work` is the split's scalar operations for the grain rule (core/host_parallel.mojo
     # `host_split_threads`, HOST_MIN_TASK_WORK): each label costs its gather word, the float check and the encoder's
@@ -610,9 +610,9 @@ def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List
     for i in range(k):  # small-loop(the fit's classes: find -1, once per fit)
         var is_minus_one: Bool
         if labels.dtype == MEMBER_I64:
-            is_minus_one = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.address())[i] == Int64(-1)
+            is_minus_one = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.address())[unsafe_offset=i] == Int64(-1)
         else:
-            is_minus_one = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.address())[i] == -1.0
+            is_minus_one = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.address())[unsafe_offset=i] == -1.0
         if is_minus_one:
             unlabeled = i
             break
@@ -633,11 +633,11 @@ def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for r in range(lo, hi):  # native input marshaling: this task's codes
-            var c = cs[r]
+            var c = cs[unsafe_offset=r]
             if c == u:
-                cs[r] = Int32(-1)
+                cs[unsafe_offset=r] = Int32(-1)
             elif c > u:
-                cs[r] = c - 1
+                cs[unsafe_offset=r] = c - 1
 
     if tasks <= 1:
         _rows(0)
@@ -660,7 +660,7 @@ def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, 
     comptime if member_narrows[C, D]():
         var words = MutPointer[Scalar[C], MutUntrackedOrigin](unsafe_from_address=classes)
         for k in range(count):  # small-loop(the fit's classes, once per predict asking a narrower dtype)
-            if not member_fits[C, D](words[k]):
+            if not member_fits[C, D](words[unsafe_offset=k]):
                 raise Error(MEMBER_NARROW_TEXT)
     var tasks = host_predict_task_count_work(rows, rows * (c1 - c0))
     var chunk = host_predict_chunk(rows, tasks)
@@ -675,7 +675,7 @@ def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, 
         for r in range(lo, hi):  # native output marshaling: this task's rows
             for c in range(c0, c1):  # native output marshaling: one code a cell
                 var at = r + c * rows if column_major else r * cols + c
-                written[at] = table[Int(cs[r * cols + c])].cast[D]()
+                written[unsafe_offset=at] = table[unsafe_offset=Int(cs[unsafe_offset=r * cols + c])].cast[D]()
 
     if tasks <= 1:
         _rows(0)
@@ -795,11 +795,11 @@ def _code_at(table: Int, count: Int, int_classes: Bool, value: Float64, whole: I
         var same: Bool
         var less: Bool
         if int_classes:
-            var cls = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[mid]
+            var cls = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[unsafe_offset=mid]
             same = cls == w
             less = cls < w
         else:
-            var cls = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table)[mid]
+            var cls = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table)[unsafe_offset=mid]
             var v = Float64(Int(whole)) if is_int else value
             same = cls == v
             less = cls < v
@@ -909,20 +909,20 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
         for i in range(lo, hi):  # native input marshaling: this task's labels
             var code: Int32
             if dtype == MEMBER_F32:
-                var v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+                var v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
                 code = _code_at(table, count, int_classes, v, Int64(0), False)
             elif dtype == MEMBER_F64:
-                var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
                 code = _code_at(table, count, int_classes, v, Int64(0), False)
             elif dtype == MEMBER_I32:
-                var w = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+                var w = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
                 code = _code_at(table, count, int_classes, 0.0, w, True)
             else:
-                var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
                 code = _code_at(table, count, int_classes, 0.0, w, True)
             if order_at != 0 and code >= 0:
-                code = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=order_at)[Int(code)]
-            written[i] = code
+                code = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=order_at)[unsafe_offset=Int(code)]
+            written[unsafe_offset=i] = code
 
     if tasks <= 1:
         _rows(0)
@@ -938,8 +938,8 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
 def _code_word(codes: Int, wide: Bool, i: Int) -> Int:
     """Class code i of an int32 (or, `wide`, int64) code buffer."""
     if wide:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=codes)[i])
-    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)[i])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=codes)[unsafe_offset=i])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)[unsafe_offset=i])
 
 
 def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtype: Int, rows: Int,
@@ -1002,11 +1002,11 @@ def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtyp
         for i in range(lo, hi):  # native output marshaling: this task's codes
             var j = i % cols if per_column else 0
             var c = _code_word(codes, wide, i)
-            if c < 0 or c >= counts[j]:
+            if c < 0 or c >= counts[unsafe_offset=j]:
                 total = -1
                 break
-            total += size[bases[j] + c]
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bytes_at)[t] = total
+            total += size[unsafe_offset=bases[unsafe_offset=j] + c]
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bytes_at)[unsafe_offset=t] = total
 
     if tasks <= 1:
         _measure(0)
@@ -1028,15 +1028,15 @@ def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtyp
         var size = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
         var start = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts_at)
         var bases = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=base_at)
-        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)[t]
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)[unsafe_offset=t]
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native output marshaling: this task's labels
             var j = i % cols if per_column else 0
-            var entry = bases[j] + _code_word(codes, wide, i)
-            var m = size[entry]
+            var entry = bases[unsafe_offset=j] + _code_word(codes, wide, i)
+            var m = size[unsafe_offset=entry]
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_at + at),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_at + start[entry]),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_at + start[unsafe_offset=entry]),
                           count=m)
             at += m
 
@@ -1153,9 +1153,9 @@ def _outputs_target_type(values: Int, is_int: Bool, count: Int, input_name: Stri
         for i in range(lo, hi):  # native input marshaling: this task's cells
             var key: UInt64
             if is_int:
-                key = ints[i]
+                key = ints[unsafe_offset=i]
             else:
-                var v = floats[i]
+                var v = floats[unsafe_offset=i]
                 if v != v:
                     flags |= 2
                     continue
@@ -1169,15 +1169,15 @@ def _outputs_target_type(values: Int, is_int: Bool, count: Int, input_name: Stri
             if seen < 3:
                 var fresh = True
                 for s in range(seen):  # small-loop(at most three kept values)
-                    if dst[1 + s] == key:
+                    if dst[unsafe_offset=1 + s] == key:
                         fresh = False
                 if fresh:
-                    dst[1 + seen] = key
+                    dst[unsafe_offset=1 + seen] = key
                     seen += 1
             elif is_int:
                 break  # three distinct integers: multiclass-multioutput, nothing else to learn here
-        dst[0] = UInt64(seen)
-        dst[4] = flags
+        dst[unsafe_offset=0] = UInt64(seen)
+        dst[unsafe_offset=4] = flags
 
     if tasks <= 1:
         _scan(0)
@@ -1270,9 +1270,9 @@ def member_labels_subset_misses(codes: Int, predicted: Int, rows: Int, outputs: 
         for r in range(lo, hi):  # native output marshaling: this task's rows
             var miss = Int32(0)
             for j in range(outputs):  # native output marshaling: one row's outputs
-                if truth[r * outputs + j] != guess[r * outputs + j]:
+                if truth[unsafe_offset=r * outputs + j] != guess[unsafe_offset=r * outputs + j]:
                     miss = Int32(1)
-            written[r] = miss
+            written[unsafe_offset=r] = miss
 
     if tasks <= 1:
         _rows(0)

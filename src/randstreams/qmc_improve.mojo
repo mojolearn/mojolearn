@@ -235,7 +235,7 @@ def _improve_cd_host[counted: Bool = False](x: QiF32P, n: Int, d: Int, seed: UIn
         else:
             host_parallelize(task, tasks)
         for u in range(size):  # small-loop(a round's exchanges)
-            hp.unsafe_store(u, Int32(1 if cd_helps(x, n, d, s, first + u, sp + u * blocks, blocks) else 0))
+            hp.unsafe_store(u, Int32(1 if cd_helps(x, n, d, s, first + u, sp.unsafe_offset(u * blocks), blocks) else 0))
         cd_take(x, n, d, s, hp, tp, size)
     _ = len(sums) + len(helps) + len(state)  # read through their pointers
     return judged
@@ -259,7 +259,7 @@ def cd_help_kernel(x: QiF32P, sums: QiU64P, state: QiI32P, helps: QiI32P, n: Int
     if u >= cd_round_size(state):
         return
     var s = _drawn(seed_lo, seed_hi, RS_TAG_IMPROVE + call.cast[DType.uint64]())
-    var good = cd_helps(x, Int(n), Int(d), s, Int(state.unsafe_load(0)) + u, sums + u * Int(blocks), Int(blocks))
+    var good = cd_helps(x, Int(n), Int(d), s, Int(state.unsafe_load(0)) + u, sums.unsafe_offset(u * Int(blocks)), Int(blocks))
     helps.unsafe_store(u, Int32(1 if good else 0))
 
 
@@ -340,9 +340,9 @@ def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, s: RandStream, step: D64, r
     corner cuts nothing and is passed over."""
     var cap = lloyd_corners(d)
     var spots = room  # d coordinates a corner, about the point
-    var heights = room + cap * d
-    var ids = (room + cap * (d + 1)).bitcast[Int32]()  # d planes a corner: a point's number, or below 0 a side of the cube
-    var ways = ids + cap * d  # d neighbours a corner; while a cut is made, below 0 at a corner lost: -1 less the new corner there
+    var heights = room.unsafe_offset(cap * d)
+    var ids = (room.unsafe_offset(cap * (d + 1))).unsafe_bitcast[Int32]()  # d planes a corner: a point's number, or below 0 a side of the cube
+    var ways = ids.unsafe_offset(cap * d)  # d neighbours a corner; while a cut is made, below 0 at a corner lost: -1 less the new corner there
     var count = 1 << d
     for v in range(count):  # small-loop(the cube's corners, at most 64)
         for c in range(d):  # small-loop(the coordinates)
@@ -575,7 +575,7 @@ def lloyd_move_kernel(x: QiF32P, dst: QiF32P, room: QiU64P, n: Int32, d: Int32, 
     if t >= Int(count):
         return
     var s = _drawn(seed_lo, seed_hi, RS_TAG_JOG + call.cast[DType.uint64]())
-    lloyd_move_at(x, Int(n), Int(d), Int(first) + t, s, step, room + t * lloyd_words(Int(d)), dst)
+    lloyd_move_at(x, Int(n), Int(d), Int(first) + t, s, step, room.unsafe_offset(t * lloyd_words(Int(d))), dst)
 
 
 def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64) raises:

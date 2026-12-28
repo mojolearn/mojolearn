@@ -9,7 +9,7 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 +        var exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w602a): the enumeration replaced by sampling
          if exact > 0:
              count = exact
-         if q[_I_CAP + 1] < count:
+         if q[unsafe_offset=_I_CAP + 1] < count:
 @@ -537,8 +537,7 @@
              exact = exact_pairing_count(nx, r, m)
          elif first == 0:

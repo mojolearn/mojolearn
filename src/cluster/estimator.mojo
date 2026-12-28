@@ -612,7 +612,7 @@ def kmeans_fit(
                 sum_scale = plan_sum_scale(ctx, x, n_samples, n_features)
             except e:
                 ctx.synchronize()
-                var flagged_x = word.unsafe_ptr()[0]
+                var flagged_x = word.unsafe_ptr()[unsafe_offset=0]
                 _ = status^
                 _ = len(spread_held) + len(spread)  # used by the launches the wait above ended
                 if flagged_x == 0:
@@ -625,7 +625,7 @@ def kmeans_fit(
         # plan_sum_scale synchronised already (this is then a no-op); a
         # requested scale skipped it.
         ctx.synchronize()
-        var flagged = word.unsafe_ptr()[0]
+        var flagged = word.unsafe_ptr()[unsafe_offset=0]
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged
         if flagged != 0:
             _ = len(spread_held) + len(spread)  # used by the launches the wait above ended
@@ -869,7 +869,7 @@ def kmeans_fit_rows_resident(
     enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
     # the tail does not write `out_labels_ptr` with copy_labels False; any
     # valid host pointer of the type stands in (never dereferenced)
-    var no_host_labels = out_centroids_ptr.bitcast[UInt32]()
+    var no_host_labels = out_centroids_ptr.unsafe_bitcast[UInt32]()
     return _kmeans_fit_tail(
         ctx, x, x_norm, weights, centroids, labels, min_dist, n_samples, n_features,
         n_clusters, out_centroids_ptr, no_host_labels, max_iter, tol, seed, n_init, init,
@@ -1007,7 +1007,7 @@ def kmeans_predict(
     ctx.synchronize()
     _ = labels^  # past the drain: the queued download reads it (lane w697c)
     if finite_word != 0:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
     _ = status^
 
@@ -1182,7 +1182,7 @@ def kmeans_score(
         ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=status)
     var cost = kmeans_score_device(ctx, x, n_samples, n_features, n_clusters, centroids, weights, metric)
     if finite_word != 0:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
     _ = status^
     _ = weights^
@@ -1248,7 +1248,7 @@ def kmeans_transform(
         ctx, x, n_samples, n_features, n_clusters, centroids, out_ptr, metric
     )
     if finite_word != 0:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
     _ = status^
 

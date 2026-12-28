@@ -269,7 +269,7 @@ def add_one_byte_point[
     qstat: Int32,
     tid: Int,
     slice_base: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -454,9 +454,9 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
     # stride between FEATURE BLOCKS inside the policy. Conflating them makes
     # every policy after the first read the first one's bits, which looks
     # like a tree that will not split.
-    var bins_p = bins + Int(cindex_base_in) + bins_line_size * (
+    var bins_p = bins.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         Int(block_idx.x) // max_blocks_per_part
-    )
+    ))
 
     # THE RAGGED-LEAF TRICK, and it costs nothing. The grid is sized for the
     # worst-case leaf; every block reads its partition's size ON THE DEVICE
@@ -473,7 +473,7 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
     if local_block_idx >= active_block_count:
         return
 
-    var stats_p = stats + Int(block_idx.z) * stat_line_size
+    var stats_p = stats.unsafe_offset(Int(block_idx.z) * stat_line_size)
 
     # `TPointHistHalfByteBase`'s constructor, inlined:
     #     for (i = threadIdx.x; i < histSize; i += BlockSize) buff[i] = 0;
@@ -486,7 +486,7 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
     ]()
     var z = tid
     while z < SLOTS:
-        smem[z] = Scalar[DT](0)
+        smem[unsafe_offset=z] = Scalar[DT](0)
         z += BLOCK
     barrier()
     var slice_base = one_byte_slice_offset[bits, smem_mode](tid)
@@ -545,8 +545,8 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
             # `cub::ThreadLoad<cub::LOAD_LDG>` (`kernel_helpers.cuh:180`),
             # the read-only non-coherent load; `std.gpu.intrinsics.ldg` is
             # its Mojo spelling.
-            hb = (bins_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hs = (stats_p + (p_offset + pe)).unsafe_load[invariant=True]()
+            hb = (bins_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hs = (stats_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 hq = hist2_quantize(
@@ -560,8 +560,8 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
         if local_block_idx == 0 and pe < tail_len:
             # `Ldg(bins, tailOffset + idx)` and `Ldg(stats, tailOffset + idx)`
             # (`compute_hist_loop_one_stat.cuh:98-99`).
-            tb = (bins_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            ts = (stats_p + (tail_start + pe)).unsafe_load[invariant=True]()
+            tb = (bins_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            ts = (stats_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 tq = hist2_quantize(
@@ -615,8 +615,8 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
     if max_iters < 1:
         max_iters = 1
 
-    var b_ptr = bins_p + base
-    var s_ptr = stats_p + base
+    var b_ptr = bins_p.unsafe_offset(base)
+    var s_ptr = stats_p.unsafe_offset(base)
     # The dither key for the Int32 arm: the storage POSITION each element
     # was loaded from, exactly as `hist_2_one_byte_base.mojo` keys it.
     var pos_base = base
@@ -651,10 +651,10 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
                 # is not 4-element aligned in general and the width-4 load
                 # keeps the element alignment the plain load already assumed.
                 var vb = (
-                    b_ptr + LANE_WIDTH * LOAD_SIZE * k
+                    b_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                 ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
                 var vs = (
-                    s_ptr + LANE_WIDTH * LOAD_SIZE * k
+                    s_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                 ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
 
                 comptime for e in range(LOAD_SIZE):
@@ -684,8 +684,8 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
                 smem,
             )
 
-        b_ptr += stripe_size
-        s_ptr += stripe_size
+        b_ptr = b_ptr.unsafe_offset(stripe_size)
+        s_ptr = s_ptr.unsafe_offset(stripe_size)
         pos_base += stripe_size
 
     # `TPointHistOneByte::Reduce` (`hist_one_byte.cu:177-230`), copied. TWO
@@ -711,9 +711,9 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
         var acc = Scalar[DT](0)
         var j = start
         while j < SLOTS:
-            acc += smem[j]
+            acc += smem[unsafe_offset=j]
             j += WARP_HIST_SIZE
-        smem[WARP_HIST_SIZE + start] = acc
+        smem[unsafe_offset=WARP_HIST_SIZE + start] = acc
         start += BLOCK
     barrier()
 
@@ -733,7 +733,7 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
         comptime for blk in range(warp_hist_block_count):
 
             comptime for i in range(4):
-                sums[i] += smem[src + i + blk * sub_block]
+                sums[i] += smem[unsafe_offset=src + i + blk * sub_block]
 
     # Their `__syncthreads()` between the gather and the store: the read
     # window and the write window are disjoint here, but the barrier is
@@ -742,7 +742,7 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
     if fold_r < hist_size_bins:
 
         comptime for i in range(4):
-            smem[hist_size_bins * i + fold_r] = sums[i]
+            smem[unsafe_offset=hist_size_bins * i + fold_r] = sums[i]
     barrier()
 
     # `AddToGlobalMemory`, one-byte: one thread per FOLD, looping features.
@@ -762,9 +762,9 @@ def one_byte_hist_kernel[bits: Int, smem_mode: Int](
                 + Int(block_idx.z) * group_size
                 + Int(feature_fold_offset.unsafe_load(feature_offset + fid))
             )
-            var dst = bin_sums + dst_base
+            var dst = bin_sums.unsafe_offset(dst_base)
 
-            var cell = smem[fid * hist_size_bins + fold]
+            var cell = smem[unsafe_offset=fid * hist_size_bins + fold]
 
             comptime if DT == DType.int32:
                 # The shared-Int32 arm: the cell is already fixed point at
@@ -919,9 +919,9 @@ def one_byte_hist_gather_kernel[
 
     # See the note in the direct variant: this is the policy's column base,
     # not the feature-block stride.
-    var cindex_p = cindex + Int(cindex_base_in) + bins_line_size * (
+    var cindex_p = cindex.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         Int(block_idx.x) // max_blocks_per_part
-    )
+    ))
     var idx_p = indices
 
     # THE RAGGED-LEAF TRICK, and it costs nothing. The grid is sized for the
@@ -939,7 +939,7 @@ def one_byte_hist_gather_kernel[
     if local_block_idx >= active_block_count:
         return
 
-    var stats_p = stats + Int(block_idx.z) * stat_line_size
+    var stats_p = stats.unsafe_offset(Int(block_idx.z) * stat_line_size)
 
     # `TPointHistHalfByteBase`'s constructor, inlined:
     #     for (i = threadIdx.x; i < histSize; i += BlockSize) buff[i] = 0;
@@ -952,7 +952,7 @@ def one_byte_hist_gather_kernel[
     ]()
     var z = tid
     while z < SLOTS:
-        smem[z] = Scalar[DT](0)
+        smem[unsafe_offset=z] = Scalar[DT](0)
         z += BLOCK
     barrier()
     var slice_base = one_byte_slice_offset[bits, smem_mode](tid)
@@ -987,17 +987,17 @@ def one_byte_hist_gather_kernel[
             # (`compute_hist_loop_one_stat.cuh:130-132`). All three streams
             # are read-only for the kernel's lifetime, which is what `Ldg`
             # declares.
-            var hrow = Int((indices + (p_offset + pe)).unsafe_load[invariant=True]())
-            hb = (cindex_p + hrow).unsafe_load[invariant=True]()
+            var hrow = Int((indices.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]())
+            hb = (cindex_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
 
             comptime if ridx_stats:
                 # DEVIATION 1902: the stat plane is stationary and the
                 # stat rides the SAME gathered row id as the bin. Same
                 # bits as the permuted plane held at this position -- the
                 # invariant on `split_points_ridx.mojo`'s banner.
-                hs = (stats_p + hrow).unsafe_load[invariant=True]()
+                hs = (stats_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
             else:
-                hs = (stats_p + (p_offset + pe)).unsafe_load[invariant=True]()
+                hs = (stats_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 hq = hist2_quantize(
@@ -1012,14 +1012,14 @@ def one_byte_hist_gather_kernel[
             # `Ldg(indices, tailOffset + idx)`, `Ldg(cindex, loadIdx)`,
             # `Ldg(stats, tailOffset + idx)`
             # (`compute_hist_loop_one_stat.cuh:149-151`).
-            var trow = Int((indices + (tail_start + pe)).unsafe_load[invariant=True]())
-            tb = (cindex_p + trow).unsafe_load[invariant=True]()
+            var trow = Int((indices.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]())
+            tb = (cindex_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
 
             comptime if ridx_stats:
                 # DEVIATION 1902, as on the head peel above.
-                ts = (stats_p + trow).unsafe_load[invariant=True]()
+                ts = (stats_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
             else:
-                ts = (stats_p + (tail_start + pe)).unsafe_load[invariant=True]()
+                ts = (stats_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
 
             comptime if DT == DType.int32:
                 tq = hist2_quantize(
@@ -1072,8 +1072,8 @@ def one_byte_hist_gather_kernel[
     if max_iters < 1:
         max_iters = 1
 
-    var i_ptr = idx_p + base
-    var s_ptr = stats_p + base
+    var i_ptr = idx_p.unsafe_offset(base)
+    var s_ptr = stats_p.unsafe_offset(base)
     # The dither key for the Int32 arm: the storage POSITION, not the
     # gathered document id, exactly as `hist_2_one_byte_base.mojo`'s gather
     # arm keys it.
@@ -1109,13 +1109,13 @@ def one_byte_hist_gather_kernel[
                 # is not 4-element aligned in general and the width-4 load
                 # keeps the element alignment the plain load already assumed.
                 var vi = (
-                    i_ptr + LANE_WIDTH * LOAD_SIZE * k
+                    i_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                 ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
                 var vs = SIMD[DType.float32, LOAD_SIZE](0.0)
 
                 comptime if not ridx_stats:
                     vs = (
-                        s_ptr + LANE_WIDTH * LOAD_SIZE * k
+                        s_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                     ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
 
                 comptime for e in range(LOAD_SIZE):
@@ -1127,7 +1127,7 @@ def one_byte_hist_gather_kernel[
                     # (`compute_hist_loop_one_stat.cuh:415-418`). Scalar,
                     # because a gather has no vector form.
                     local_bins[k * LOAD_SIZE + e] = (
-                        cindex_p + Int(vi[e])
+                        cindex_p.unsafe_offset(Int(vi[e]))
                     ).unsafe_load[invariant=True]()
 
                     comptime if ridx_stats:
@@ -1136,7 +1136,7 @@ def one_byte_hist_gather_kernel[
                         # the same loaded row id -- the wide load above is
                         # traded for it, XGBoost's own shape
                         # (`histogram.cu:186,212`).
-                        vs[e] = (stats_p + Int(vi[e])).unsafe_load[invariant=True]()
+                        vs[e] = (stats_p.unsafe_offset(Int(vi[e]))).unsafe_load[invariant=True]()
                     local_stats[k * LOAD_SIZE + e] = vs[e]
 
                     comptime if DT == DType.int32:
@@ -1159,8 +1159,8 @@ def one_byte_hist_gather_kernel[
                 smem,
             )
 
-        i_ptr += stripe_size
-        s_ptr += stripe_size
+        i_ptr = i_ptr.unsafe_offset(stripe_size)
+        s_ptr = s_ptr.unsafe_offset(stripe_size)
         pos_base += stripe_size
 
     # `TPointHistOneByte::Reduce` (`hist_one_byte.cu:177-230`), copied. TWO
@@ -1186,9 +1186,9 @@ def one_byte_hist_gather_kernel[
         var acc = Scalar[DT](0)
         var j = start
         while j < SLOTS:
-            acc += smem[j]
+            acc += smem[unsafe_offset=j]
             j += WARP_HIST_SIZE
-        smem[WARP_HIST_SIZE + start] = acc
+        smem[unsafe_offset=WARP_HIST_SIZE + start] = acc
         start += BLOCK
     barrier()
 
@@ -1208,7 +1208,7 @@ def one_byte_hist_gather_kernel[
         comptime for blk in range(warp_hist_block_count):
 
             comptime for i in range(4):
-                sums[i] += smem[src + i + blk * sub_block]
+                sums[i] += smem[unsafe_offset=src + i + blk * sub_block]
 
     # Their `__syncthreads()` between the gather and the store: the read
     # window and the write window are disjoint here, but the barrier is
@@ -1217,7 +1217,7 @@ def one_byte_hist_gather_kernel[
     if fold_r < hist_size_bins:
 
         comptime for i in range(4):
-            smem[hist_size_bins * i + fold_r] = sums[i]
+            smem[unsafe_offset=hist_size_bins * i + fold_r] = sums[i]
     barrier()
 
     # `AddToGlobalMemory`, one-byte: one thread per FOLD, looping features.
@@ -1237,9 +1237,9 @@ def one_byte_hist_gather_kernel[
                 + Int(block_idx.z) * group_size
                 + Int(feature_fold_offset.unsafe_load(feature_offset + fid))
             )
-            var dst = bin_sums + dst_base
+            var dst = bin_sums.unsafe_offset(dst_base)
 
-            var cell = smem[fid * hist_size_bins + fold]
+            var cell = smem[unsafe_offset=fid * hist_size_bins + fold]
 
             comptime if DT == DType.int32:
                 # The shared-Int32 arm: the cell is already fixed point at

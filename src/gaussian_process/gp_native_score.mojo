@@ -42,7 +42,7 @@ struct GPRScoreProgram(Movable):
         if count == 0:
             return
         if slot < 0:
-            unsafe_memcpy(dest=self.arena.unsafe_ptr() + offset, src=f32_ptr(source), count=count)
+            unsafe_memcpy(dest=self.arena.unsafe_ptr().unsafe_offset(offset), src=f32_ptr(source), count=count)
         # Same adjacent host-range coalescing as the arena boundary runner.
         var length = len(self.inputs)
         if slot < 0 and length >= 3 and self.inputs[length - 1] < 0 and Int(self.inputs[length - 2]) == offset:

@@ -325,6 +325,6 @@ def ridge_loo_column(predictions: Int, n: Int, t_n: Int, a_n: Int, a: Int, targe
     def rows(task: Int) {imm src, imm out_p, imm n, imm t_n, imm a_n, imm a, imm width, imm first, imm sign, imm chunk}:
         for i in range(task * chunk, min(task * chunk + chunk, n)):
             for t in range(width):
-                out_p[i * width + t] = src[(i * t_n + first + t) * a_n + a] * sign
+                out_p[unsafe_offset=i * width + t] = src[unsafe_offset=(i * t_n + first + t) * a_n + a] * sign
 
     host_parallelize(rows, tasks)

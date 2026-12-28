@@ -133,7 +133,7 @@ def _put_words(at: Int, words: List[Float32], count: Int):
     address)."""
     var p = _F32P(unsafe_from_address=at)
     for i in range(count):  # small-loop(k eigenvalues, or a history's rows: a few words each)
-        p[i] = words[i]
+        p[unsafe_offset=i] = words[i]
 
 
 def _widen(mut fields: FnResult, count: Int) raises:
@@ -185,9 +185,9 @@ def _integer_name(dtype: Int) -> String:
 
 def _kit(a: FnIntPtr) raises -> LinKit:
     """The typed kit over the column's x_decomp table."""
-    if a[SB_FN_XD] == 0:
+    if a[unsafe_offset=SB_FN_XD] == 0:
         raise Error("RuntimeError: mojolearn.sparse.linalg block entry: the request names no x_decomp table")
-    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SB_FN_XD])[0], 0)
+    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=SB_FN_XD])[unsafe_offset=0], 0)
     var caps = entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     return LinKit(xd, caps)
 
@@ -234,14 +234,14 @@ def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, larges
         var held_a = List[Float32]()
         var held_b = List[Float32]()
         var home = List[HomeOperand]()
-        var am = _dense_matrix[DEVICE](kit, who, String("A"), a[_A_A], q[_Q_A_DTYPE], n, held_a, home)
+        var am = _dense_matrix[DEVICE](kit, who, String("A"), a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n, held_a, home)
         var v = 0
         var w = 0
-        if a[_A_B] != 0:
-            var bm = _dense_matrix[DEVICE](kit, who, String("B"), a[_A_B], q[_Q_B_DTYPE], n, held_b, home)
+        if a[unsafe_offset=_A_B] != 0:
+            var bm = _dense_matrix[DEVICE](kit, who, String("B"), a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], n, held_b, home)
             var qb = 0
             var wb = kit.eigh(bm, 1, qb)
-            if not (kit.ptr(wb)[0] > Float32(0.0)):
+            if not (kit.ptr(wb)[unsafe_offset=0] > Float32(0.0)):
                 raise Error("RuntimeError: Dense eigensolver failed with error\nB is not positive definite: its smallest "
                     + "eigenvalue is not positive in float32\n")
             var scale = kit.ew(OP_RECIP, kit.ew(OP_SQRT, wb))
@@ -313,11 +313,11 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: X has shape " + fn_shape_text(x.dims)
             + "; it needs at least one row and one column")
     var of = String("X has ") + String(n) + " rows"
-    _square(who, String("A"), q[_Q_A_ROWS], q[_Q_A_COLS], n, of)
-    if a[_A_B] != 0:
-        _square(who, String("B"), q[_Q_B_ROWS], q[_Q_B_COLS], n, of)
-    if a[_A_M] != 0:
-        _square(who, String("M"), q[_Q_M_ROWS], q[_Q_M_COLS], n, of)
+    _square(who, String("A"), q[unsafe_offset=_Q_A_ROWS], q[unsafe_offset=_Q_A_COLS], n, of)
+    if a[unsafe_offset=_A_B] != 0:
+        _square(who, String("B"), q[unsafe_offset=_Q_B_ROWS], q[unsafe_offset=_Q_B_COLS], n, of)
+    if a[unsafe_offset=_A_M] != 0:
+        _square(who, String("M"), q[unsafe_offset=_Q_M_ROWS], q[unsafe_offset=_Q_M_COLS], n, of)
     var size_y = 0
     if constrained:
         if y.dims[0] != n:
@@ -326,7 +326,7 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
         size_y = y.dims[1]
     var x_held = List[Float32]()
     var starts = _vector[DEVICE](who, String("X"), x, x_there, n * k, x_held)
-    var largest = q[_Q_LARGEST] != 0
+    var largest = q[unsafe_offset=_Q_LARGEST] != 0
     var wide = x.dtype == FN_F64
     if n - size_y < 5 * k:
         fields.notice(_USER_WARNING, "The problem size " + String(n) + " minus the constraints size " + String(size_y)
@@ -334,8 +334,8 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
             + "iterations.No output of the history of the iterations.")
         if constrained:
             raise Error("NotImplementedError: The dense eigensolver does not support constraints.")
-        var dense = LentAnswers(not wide and (x_there or _lent_matrix[DEVICE](a[_A_A], q[_Q_A_DTYPE])
-                                              or _lent_matrix[DEVICE](a[_A_B], q[_Q_B_DTYPE])))
+        var dense = LentAnswers(not wide and (x_there or _lent_matrix[DEVICE](a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE])
+                                              or _lent_matrix[DEVICE](a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE])))
         _lobpcg_dense[DEVICE](a, q, n, min(k, n), largest, dense, fields)
         dense.give(fields)
         if wide:
@@ -349,18 +349,18 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     if size_y > 0:
         bounds = _vector[DEVICE](who, String("Y"), y, y_there, n * size_y, y_held)
     # SciPy's defaults: 20 iterations; a tol that is None or not positive is sqrt(eps) n
-    var maxiter = q[_Q_MAXITER] if q[_Q_MAXITER_GIVEN] != 0 else 20
-    var tol = Float32(f[_F_TOL]) if q[_Q_TOL_GIVEN] != 0 else Float32(0.0)
+    var maxiter = q[unsafe_offset=_Q_MAXITER] if q[unsafe_offset=_Q_MAXITER_GIVEN] != 0 else 20
+    var tol = Float32(f[unsafe_offset=_F_TOL]) if q[unsafe_offset=_Q_TOL_GIVEN] != 0 else Float32(0.0)
     if not (tol > Float32(0.0)):
         tol = tf_mul(tf_sqrt(KRY_EPS), Float32(n))
-    var op_a = _matrix[DEVICE](who, a[_A_A], q[_Q_A_DTYPE], n)
-    var op_b = _matrix[DEVICE](who, a[_A_B], q[_Q_B_DTYPE], n)
-    var op_m = _matrix[DEVICE](who, a[_A_M], q[_Q_M_DTYPE], n)
+    var op_a = _matrix[DEVICE](who, a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n)
+    var op_b = _matrix[DEVICE](who, a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], n)
+    var op_m = _matrix[DEVICE](who, a[unsafe_offset=_A_M], q[unsafe_offset=_Q_M_DTYPE], n)
     # v stays where the call was lent an array; a float64 X's is widened on the host
     var answers = LentAnswers(not wide and (starts.there or bounds.there or op_a.there() or op_b.there() or op_m.there()))
     var matrices = KrylovMatrices(op_a.csr(), op_b.csr(), op_m.csr(), KrylovCsr.none())
-    var ask = LobpcgAsk(n, k, size_y, starts^, bounds^, a[_A_B] != 0, a[_A_M] != 0, tol, maxiter, largest,
-                        max(min(q[_Q_RESTART_CONTROL], 400), -400))
+    var ask = LobpcgAsk(n, k, size_y, starts^, bounds^, a[unsafe_offset=_A_B] != 0, a[unsafe_offset=_A_M] != 0, tol, maxiter, largest,
+                        max(min(q[unsafe_offset=_Q_RESTART_CONTROL], 400), -400))
     var sizes = lobpcg_block_sizes(n, k, size_y, ask.has_b, ask.has_m)
     var answer = LobpcgAnswer()
     var vectors = answers.alloc(fields, 1, [n, k])
@@ -383,9 +383,9 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     _ = len(y_held)
     answers.give(fields)
     _put_words(fields.alloc(0, [k]), answer.values, k)
-    if q[_Q_VALUES_HISTORY] != 0:
+    if q[unsafe_offset=_Q_VALUES_HISTORY] != 0:
         _put_words(fields.alloc(2, [answer.rows, k]), answer.lambda_history, answer.rows * k)
-    if q[_Q_NORMS_HISTORY] != 0:
+    if q[unsafe_offset=_Q_NORMS_HISTORY] != 0:
         _put_words(fields.alloc(3, [answer.rows, k]), answer.norm_history, answer.rows * k)
     for i in range(len(answer.notices)):  # small-loop(the call's warnings: at most three)
         fields.notice(_USER_WARNING, answer.notices[i].copy())
@@ -399,7 +399,7 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
 def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """funm_multiply_krylov, in SciPy's order of checks (scipy/sparse/linalg/_funm_multiply_krylov.py)."""
     var who = String("funm_multiply_krylov")
-    var word = q[_Q_WORD]
+    var word = q[unsafe_offset=_Q_WORD]
     if word < 0 or word >= MATRIX_FN_WORD_COUNT:
         raise Error("RuntimeError: mojolearn.sparse.linalg block entry: the request names function " + String(word))
     var b = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
@@ -407,21 +407,21 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     if not b.given() or b.rank() != 1:
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: argument 'b' must be a 1D array.")
     var n = b.dims[0]
-    var m = q[_Q_CYCLE] if q[_Q_CYCLE_GIVEN] != 0 else min(20, n)
-    var max_restarts = q[_Q_MAX_RESTARTS]
+    var m = q[unsafe_offset=_Q_CYCLE] if q[unsafe_offset=_Q_CYCLE_GIVEN] != 0 else min(20, n)
+    var max_restarts = q[unsafe_offset=_Q_MAX_RESTARTS]
     if m <= 0:
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: argument 'restart_every_m' must be "
             + "positive.")
     if max_restarts <= 0:
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: argument 'max_restarts' must be "
             + "positive.")
-    _square(who, String("A"), q[_Q_A_ROWS], q[_Q_A_COLS], n, String("b has ") + String(n) + " elements")
-    if not (f[_F_ATOL] >= 0.0):
+    _square(who, String("A"), q[unsafe_offset=_Q_A_ROWS], q[unsafe_offset=_Q_A_COLS], n, String("b has ") + String(n) + " elements")
+    if not (f[unsafe_offset=_F_ATOL] >= 0.0):
         raise Error("ValueError: 'mojolearn.sparse.linalg.funm_multiply_krylov' called with invalid `atol`; if set, "
             + "`atol` must be a real, non-negative number.")
-    var atol = Float32(f[_F_ATOL])
-    var rtol = Float32(f[_F_RTOL])
-    var t = Float32(f[_F_T])
+    var atol = Float32(f[unsafe_offset=_F_ATOL])
+    var rtol = Float32(f[unsafe_offset=_F_RTOL])
+    var t = Float32(f[unsafe_offset=_F_T])
     if not (abs(rtol) <= Float32.MAX) or not (abs(t) <= Float32.MAX):
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: t and rtol must be finite numbers")
     if n == 0:
@@ -439,12 +439,12 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
             + "pass fewer restarts")
     var held = List[Float32]()  # b's float32 words when they are not the caller's own
     var start = _vector[DEVICE](who, String("b"), b, b_there, n, held)
-    var matrix = SolveMatrix[DEVICE](a[_A_A], q[_Q_A_DTYPE], n, n, who)
+    var matrix = SolveMatrix[DEVICE](a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n, n, who)
     _ = matrix.norm(who)  # every entry finite
     # y stays where the call was lent an array; a float64 b's is widened on the host
     var answers = LentAnswers((b_there or matrix.there()) and b.dtype != FN_F64)
-    var ask = FunmAsk(n, start^, word, q[_Q_ASSUME] != 0, t, atol, rtol, m, max_restarts,
-                      a[SB_FN_LIN], a[SB_FN_XD], a[SB_FN_PKPD])
+    var ask = FunmAsk(n, start^, word, q[unsafe_offset=_Q_ASSUME] != 0, t, atol, rtol, m, max_restarts,
+                      a[unsafe_offset=SB_FN_LIN], a[unsafe_offset=SB_FN_XD], a[unsafe_offset=SB_FN_PKPD])
     var sizes = funm_krylov_sizes(n, m)
     var dst = KrylovWords(answers.alloc(fields, 0, [n]), answers.there)
     comptime if DEVICE:

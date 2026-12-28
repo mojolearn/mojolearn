@@ -384,34 +384,34 @@ def _apply_object(mut s: _Solve, o: JacobianObject, mut inner: Int, where: Strin
 
 def root_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_root.py `root`, in its order."""
-    var method = call.q[S_METHOD]
+    var method = call.q[unsafe_offset=S_METHOD]
     var plan = call.program(S_FUN, "fun")
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
     var notes = SearchNotes()
-    var tolerant = call.q[_I_TOL_GIVEN] != 0
-    var tol = call.f[_F_TOL]
+    var tolerant = call.q[unsafe_offset=_I_TOL_GIVEN] != 0
+    var tol = call.f[unsafe_offset=_F_TOL]
     if tolerant and not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))
-    var search = call.q[_I_SEARCH]
-    var inner = call.q[_I_INNER]
+    var search = call.q[unsafe_offset=_I_SEARCH]
+    var inner = call.q[unsafe_offset=_I_INNER]
     if inner >= 0 and method != ROOT_KRYLOV:
         raise call.refuse("inner_method is an option of method='krylov'")
-    if call.q[_I_REDUCTION] >= 0 and method != ROOT_BROYDEN1 and method != ROOT_BROYDEN2:
+    if call.q[unsafe_offset=_I_REDUCTION] >= 0 and method != ROOT_BROYDEN1 and method != ROOT_BROYDEN2:
         raise call.refuse("reduction_method is an option of method='broyden1' and 'broyden2'")
-    if call.q[_I_ROOT_HELD] != 0 and method != ROOT_KRYLOV:
+    if call.q[unsafe_offset=_I_ROOT_HELD] != 0 and method != ROOT_KRYLOV:
         raise call.refuse("inner_M is an option of method='krylov'")
     var objects = List[JacobianObject]()  # jac given as an approximation: one, or none
-    if call.q[_I_JAC_OBJECT] != 0:
-        var o = jacobian_object(call.q[_I_JAC_OBJECT], call.where, "jac")
+    if call.q[unsafe_offset=_I_JAC_OBJECT] != 0:
+        var o = jacobian_object(call.q[unsafe_offset=_I_JAC_OBJECT], call.where, "jac")
         if o.code == VO_INVERSE:
             raise Error("TypeError: " + call.where + ": jac is an InverseJacobian, the inverse of one: give the Jacobian "
                         + "approximation itself (InverseJacobian is KrylovJacobian's inner_M)")
         if _object_method(o.code) != method:
             raise call.refuse("jac is a " + jacobian_name(o.code) + ", the approximation of method='"
                               + _method_word(_object_method(o.code)) + "', not of '" + _method_word(method) + "'")
-        if inner >= 0 or call.q[_I_REDUCTION] >= 0 or call.q[_I_ROOT_HELD] != 0:
+        if inner >= 0 or call.q[unsafe_offset=_I_REDUCTION] >= 0 or call.q[unsafe_offset=_I_ROOT_HELD] != 0:
             raise call.refuse("inner_method, inner_M and reduction_method are parameters of the object given as jac")
         objects.append(o^)
     if method == ROOT_LM:
@@ -420,7 +420,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
         _root_lm[DEVICE](call, n, batched, tol, tolerant)
         return
     _square(call, plan, n, "fun")
-    if call.q[_I_JAC] != 0 and method != ROOT_HYBR:
+    if call.q[unsafe_offset=_I_JAC] != 0 and method != ROOT_HYBR:
         notes.add("Method " + _method_word(method) + " does not use the jacobian (jac).",
                   MEMBER_NOTICE_CATEGORY_RUNTIME)
     if call.given(1) and method != ROOT_HYBR:
@@ -475,8 +475,8 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
             _apply_object(s, objects[0], inner, call.where)
         elif method == ROOT_KRYLOV:
             inner = max(inner, RK_LGMRES)
-            if call.q[_I_ROOT_HELD] != 0:
-                _hold(s, jacobian_object(call.q[_I_ROOT_HELD], call.where, "inner_M"), inner, call.where)
+            if call.q[unsafe_offset=_I_ROOT_HELD] != 0:
+                _hold(s, jacobian_object(call.q[unsafe_offset=_I_ROOT_HELD], call.where, "inner_M"), inner, call.where)
             s.memory = o.whole("inner_maxiter", inner_steps(inner))
             o.unread("rdiff")
             if s.memory < 1:
@@ -493,7 +493,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
                 raise call.refuse("options['alpha'] must not be 0: the first Jacobian is -1 / alpha")
         var own = len(objects) == 0  # (an object's parameters stand in the place of the options)
         if own and (method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2):
-            s.reduction = max(call.q[_I_REDUCTION], 0)
+            s.reduction = max(call.q[unsafe_offset=_I_REDUCTION], 0)
             if o.given.has("max_rank"):
                 s.rank = o.whole("max_rank", 0)
                 if s.rank < 2:
@@ -591,8 +591,8 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
     var given = List[Float64](capacity=5)  # f_tol, f_rtol, x_tol, x_rtol, alpha
     for k in range(5):  # small-loop(five numbers)
         var v = inf if k > 0 and k < 4 else (6.055454452393343e-06 if k == 0 else 0.0)
-        if call.q[_I_NUMBERS + k] != 0:
-            v = call.f[_F_NUMBERS + k]
+        if call.q[unsafe_offset=_I_NUMBERS + k] != 0:
+            v = call.f[unsafe_offset=_F_NUMBERS + k]
         if not (v == v):
             raise call.refuse("a tolerance or alpha is NaN")
         given.append(v)
@@ -600,35 +600,35 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
     s.p[RP_FRTOL] = Float32(given[1])
     s.p[RP_XATOL] = Float32(given[2])
     s.p[RP_XRTOL] = Float32(given[3])
-    s.search = call.q[_I_SEARCH]
-    if call.q[_I_ITER] != 0:
-        s.iterations = _at_least(call, call.q[_I_ITER + 1], 1, "iter")
+    s.search = call.q[unsafe_offset=_I_SEARCH]
+    if call.q[unsafe_offset=_I_ITER] != 0:
+        s.iterations = _at_least(call, call.q[unsafe_offset=_I_ITER + 1], 1, "iter")
     s.limit = s.iterations + 1 if s.iterations > 0 else 100 * (n + 1)
-    if call.q[_I_MAXITER] != 0:
-        s.limit = _at_least(call, call.q[_I_MAXITER + 1], 0, "maxiter")
+    if call.q[unsafe_offset=_I_MAXITER] != 0:
+        s.limit = _at_least(call, call.q[unsafe_offset=_I_MAXITER + 1], 0, "maxiter")
     var inner = RK_LGMRES
     if method == ROOT_KRYLOV:
-        inner = call.q[_I_INNER]
+        inner = call.q[unsafe_offset=_I_INNER]
         s.memory = inner_steps(inner)
-        if call.q[_I_INNER_GIVEN] != 0:
-            s.memory = _at_least(call, call.q[_I_INNER_MAXITER], 1, "inner_maxiter")
+        if call.q[unsafe_offset=_I_INNER_GIVEN] != 0:
+            s.memory = _at_least(call, call.q[unsafe_offset=_I_INNER_MAXITER], 1, "inner_maxiter")
         if inner == RK_LGMRES:
-            s.outer = min(_at_least(call, call.q[_I_OUTER], 0, "outer_k"), n)
-        if call.q[_I_NONLIN_HELD] != 0:
-            _hold(s, jacobian_object(call.q[_I_NONLIN_HELD], call.where, "inner_M"), inner, call.where)
+            s.outer = min(_at_least(call, call.q[unsafe_offset=_I_OUTER], 0, "outer_k"), n)
+        if call.q[unsafe_offset=_I_NONLIN_HELD] != 0:
+            _hold(s, jacobian_object(call.q[unsafe_offset=_I_NONLIN_HELD], call.where, "inner_M"), inner, call.where)
     else:
-        if call.q[_I_NUMBERS + 4] != 0 and given[4] == 0.0:
+        if call.q[unsafe_offset=_I_NUMBERS + 4] != 0 and given[4] == 0.0:
             raise call.refuse("alpha must not be 0: the first Jacobian is -1 / alpha")
         s.p[RP_ALPHA] = Float32(given[4])
     if method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
-        s.reduction = call.q[_I_REDUCTION]
-        if call.q[_I_MAX_RANK] != 0:
-            s.rank = _at_least(call, call.q[_I_MAX_RANK + 1], 2, "max_rank")
+        s.reduction = call.q[unsafe_offset=_I_REDUCTION]
+        if call.q[unsafe_offset=_I_MAX_RANK] != 0:
+            s.rank = _at_least(call, call.q[unsafe_offset=_I_MAX_RANK + 1], 2, "max_rank")
     elif method == ROOT_ANDERSON:
-        s.memory = _at_least(call, call.q[_I_MEMORY], 0, "M")
-        s.p[RP_W0] = Float32(call.f[_F_W0])
+        s.memory = _at_least(call, call.q[unsafe_offset=_I_MEMORY], 0, "M")
+        s.p[RP_W0] = Float32(call.f[unsafe_offset=_F_W0])
     elif method == ROOT_EXCITINGMIXING:
-        s.p[RP_ALPHAMAX] = Float32(call.f[_F_ALPHAMAX])
+        s.p[RP_ALPHAMAX] = Float32(call.f[unsafe_offset=_F_ALPHAMAX])
     _run[DEVICE](s, method, inner, call, plan, False)
     for t in range(count):  # driver-loop: over the starts (scipy's NoConvergence)
         var code = s.info(t, RI_STATUS)
@@ -682,7 +682,7 @@ def _root_lm[DEVICE: Bool](call: SearchCall, n: Int, batched: Bool, tol: Float64
         solve.lend(0, start, call.shape(0))
     else:
         solve.array(0, call, 0)
-    solve.least_squares_lm(call, call.q[S_FUN], leastsq_diag(call, n), ftol, xtol, gtol, limit)
+    solve.least_squares_lm(call, call.q[unsafe_offset=S_FUN], leastsq_diag(call, n), ftol, xtol, gtol, limit)
     _ = len(start)
     var code = leastsq_code(solve.whole("status"))
     var texts = List[String]()
@@ -721,16 +721,16 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     var count = 0
     var n = call.starts(0, batched, count)
     _square(call, plan, n, "func")
-    var xtol = call.f[_F_XTOL]
+    var xtol = call.f[unsafe_offset=_F_XTOL]
     if not (xtol >= 0.0):
         raise call.refuse("xtol must be nonnegative, got " + String(xtol))
-    _check_factor(call, call.f[_F_FACTOR])
-    var limit = call.q[_I_LIMIT]
+    _check_factor(call, call.f[unsafe_offset=_F_FACTOR])
+    var limit = call.q[unsafe_offset=_I_LIMIT]
     if limit < 0 or limit > SEARCH_MOST:
         raise call.refuse("maxfev must be in [0, 16777216], got " + String(limit))
     var s = _Solve(n, count, batched)
     s.p[RP_XTOL] = Float32(xtol)
-    s.p[RP_FACTOR] = Float32(call.f[_F_FACTOR])
+    s.p[RP_FACTOR] = Float32(call.f[unsafe_offset=_F_FACTOR])
     s.limit = limit if limit > 0 else min(200 * (n + 1), SEARCH_MOST)
     s.run[ROOT_HYBR, DEVICE](call, plan, _check_diag(call, n))
     var fields = List[ResultArray]()
@@ -739,7 +739,7 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     var texts = List[String]()
     for t in range(count):  # driver-loop: over the starts (PACK of their messages)
         texts.append(_hybr_message(s.info(t, RI_STATUS), s.limit, xtol))
-    if call.q[S_FULL] != 0:
+    if call.q[unsafe_offset=S_FULL] != 0:
         var words = s.base
         fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.stride, s.one(), False))
         fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.stride, s.one(), False))
@@ -765,15 +765,15 @@ def fixed_point_run[DEVICE: Bool](call: SearchCall) raises:
     if n < 1:
         raise call.refuse("x0 is empty")
     _square(call, plan, n, "func")
-    var limit = call.q[_I_LIMIT]
+    var limit = call.q[unsafe_offset=_I_LIMIT]
     if limit < 1 or limit > SEARCH_MOST:
         raise call.refuse("maxiter must be in [1, 16777216], got " + String(limit))
-    if not (call.f[_F_XTOL] > 0.0):
-        raise call.refuse("xtol must be positive, got " + String(call.f[_F_XTOL]))
+    if not (call.f[unsafe_offset=_F_XTOL] > 0.0):
+        raise call.refuse("xtol must be positive, got " + String(call.f[unsafe_offset=_F_XTOL]))
     var s = _Solve(n, 1, False)
-    s.p[RP_XTOL] = Float32(call.f[_F_XTOL])
+    s.p[RP_XTOL] = Float32(call.f[unsafe_offset=_F_XTOL])
     s.limit = limit
-    if call.q[S_METHOD] == 0:
+    if call.q[unsafe_offset=S_METHOD] == 0:
         s.run[ROOT_DEL2, DEVICE](call, plan, False)
     else:
         s.run[ROOT_ITERATION, DEVICE](call, plan, False)

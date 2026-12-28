@@ -510,15 +510,15 @@ def _import(slot: _Slot, call: _Call) raises:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _SCALARS:
             raise Error("member ABI: the kernel approximation scalars block is twelve float64 words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        if Int(words[0]) != Int(slot[].params[0]):
+        if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
             raise Error("member ABI: the scalars block holds another kernel approximation kind")
         slot[].clear()
-        slot[].gamma = words[3]
-        slot[].components = Int(words[5])
-        slot[].cols = Int(words[6])
-        slot[].sweeps = Int(words[7])
-        slot[].sigma = words[8]
-        slot[].scale = words[9]
+        slot[].gamma = words[unsafe_offset=3]
+        slot[].components = Int(words[unsafe_offset=5])
+        slot[].cols = Int(words[unsafe_offset=6])
+        slot[].sweeps = Int(words[unsafe_offset=7])
+        slot[].sigma = words[unsafe_offset=8]
+        slot[].scale = words[unsafe_offset=9]
     elif _nystroem(slot) and block == _B_FIRST:
         slot[].first = _copy_f32(call[].x, q * d, "components_")
     elif _nystroem(slot) and block == _B_FIRST + 1:
@@ -580,7 +580,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=_PARAMS, fill=0.0)
         for i in range(_PARAMS):  # small-loop(the member's parameter words)
-            words[i] = source[i]
+            words[i] = source[unsafe_offset=i]
         if words[0] != 0.0 and words[0] != 1.0:
             raise Error("member ABI: unknown kernel approximation member kind")
         if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
@@ -609,8 +609,8 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
                 width = Int(held[].params[6])
         elif call[].param_count == _PARAMS and call[].params:
             var named = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-            if named[0] == 1.0:
-                width = Int(named[6])
+            if named[unsafe_offset=0] == 1.0:
+                width = Int(named[unsafe_offset=6])
         if width == 0:
             # lane w3-core: the words carry the core's marker (core/member_present_entry.mojo _WIDTH_AFTER_FIT), so a
             # fit_transform ask is presented as a RESULT the fit sizes (was refused before the fit in every adapter)

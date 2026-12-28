@@ -2221,24 +2221,24 @@ def leaf_kernel[
         var red_q = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
         var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
         var red_b = stack_allocation[TPB, Int32, address_space = AddressSpace.SHARED]()
-        red_q[tid] = m_q
-        red_z[tid] = m_z
-        red_b[tid] = m_bad
+        red_q[unsafe_offset=tid] = m_q
+        red_z[unsafe_offset=tid] = m_z
+        red_b[unsafe_offset=tid] = m_bad
         barrier()
         var step = TPB // 2
         while step > 0:
             if tid < step:
-                red_q[tid] = red_q[tid] + red_q[tid + step]
-                red_z[tid] = red_z[tid] + red_z[tid + step]
-                red_b[tid] = red_b[tid] | red_b[tid + step]
+                red_q[unsafe_offset=tid] = red_q[unsafe_offset=tid] + red_q[unsafe_offset=tid + step]
+                red_z[unsafe_offset=tid] = red_z[unsafe_offset=tid] + red_z[unsafe_offset=tid + step]
+                red_b[unsafe_offset=tid] = red_b[unsafe_offset=tid] | red_b[unsafe_offset=tid + step]
             barrier()
             step //= 2
         if tid == 0:
             # the leaf's [q sum, q r sum] in its own device range (this pass's scratch, as `cover` uses it; the host
             # reads them back in the leaves' drain): `begin` the second moment (Int64.MIN marked), `count` the label
             # sum in its low 32 bits (above them the weight units a weighted leaf's `cover` keeps)
-            instance_ranges[unsafe_offset=node_id].begin = Int(Int64.MIN) if red_b[0] != Int32(0) else Int(red_z[0])
-            instance_ranges[unsafe_offset=node_id].count = Int(red_q[0] & Int64(0xFFFFFFFF))
+            instance_ranges[unsafe_offset=node_id].begin = Int(Int64.MIN) if red_b[unsafe_offset=0] != Int32(0) else Int(red_z[unsafe_offset=0])
+            instance_ranges[unsafe_offset=node_id].count = Int(red_q[unsafe_offset=0] & Int64(0xFFFFFFFF))
 
     # `:239-241`
     if tid == 0:
@@ -2349,21 +2349,21 @@ def leaf_target_moments_kernel[O: ObjectiveLike, TPB: Int, sampled_labels: Bool 
     var red_q = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
     var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
     var red_b = stack_allocation[TPB, Int32, address_space = AddressSpace.SHARED]()
-    red_q[tid] = m_q
-    red_z[tid] = m_z
-    red_b[tid] = m_bad
+    red_q[unsafe_offset=tid] = m_q
+    red_z[unsafe_offset=tid] = m_z
+    red_b[unsafe_offset=tid] = m_bad
     barrier()
     var step = TPB // 2
     while step > 0:
         if tid < step:
-            red_q[tid] = red_q[tid] + red_q[tid + step]
-            red_z[tid] = red_z[tid] + red_z[tid + step]
-            red_b[tid] = red_b[tid] | red_b[tid + step]
+            red_q[unsafe_offset=tid] = red_q[unsafe_offset=tid] + red_q[unsafe_offset=tid + step]
+            red_z[unsafe_offset=tid] = red_z[unsafe_offset=tid] + red_z[unsafe_offset=tid + step]
+            red_b[unsafe_offset=tid] = red_b[unsafe_offset=tid] | red_b[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        out_moments[unsafe_offset = 2 * pair] = red_q[0]
-        out_moments[unsafe_offset = 2 * pair + 1] = Int64.MIN if red_b[0] != Int32(0) else red_z[0]
+        out_moments[unsafe_offset = 2 * pair] = red_q[unsafe_offset=0]
+        out_moments[unsafe_offset = 2 * pair + 1] = Int64.MIN if red_b[unsafe_offset=0] != Int32(0) else red_z[unsafe_offset=0]
 
 
 def launch_leaf_target_moments_kernel[O: ObjectiveLike, TPB: Int = TPB_DEFAULT, sampled_labels: Bool = False](

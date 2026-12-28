@@ -253,8 +253,8 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
         p.slots_of(plan, List[Float32](), rules)
         p.limits = sides.copy()
         p.iq_scheme = found.scheme
-        if call.q[S_OWN + 2] > 0:
-            p.maxiter = call.q[S_OWN + 2]
+        if call.q[unsafe_offset=S_OWN + 2] > 0:
+            p.maxiter = call.q[unsafe_offset=S_OWN + 2]
         if c.ftol >= 0.0:
             p.acc = c.ftol
         var answer = ruled_solve[DEVICE](p, starts, count, plan, List[Float32](), rules)
@@ -272,11 +272,11 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
     var two: List[Int] = [n, 2]
     solve.lend(0, starts, batch)
     solve.lend(4, pairs, two)
-    if call.q[S_OWN + 2] > 0:
-        solve.option("maxiter", Float64(call.q[S_OWN + 2]))
+    if call.q[unsafe_offset=S_OWN + 2] > 0:
+        solve.option("maxiter", Float64(call.q[unsafe_offset=S_OWN + 2]))
     if c.ftol >= 0.0:
         solve.option("ftol", c.ftol)
-    solve.minimize(call, call.q[S_FUN], MIN_LBFGS)
+    solve.minimize(call, call.q[unsafe_offset=S_FUN], MIN_LBFGS)
     _ = len(starts)
     _ = len(pairs)
     var xs = solve.numbers("x", count * n)
@@ -284,7 +284,7 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
     var calls = solve.field("nfev", "nfev")
     var counts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(calls.data.unsafe_ptr()))
     for e in range(count):  # driver-loop: over the starts (PACK of their answers)
-        found.nfev += Int(counts[e])
+        found.nfev += Int(counts[unsafe_offset=e])
         found.fun.append(fs[e])
         for j in range(n):  # PACK: one local minimum
             found.x.append(xs[e * n + j])
@@ -392,7 +392,7 @@ def _form(kind: Int, n: Int, more: Int, planned: Int, open: Bool) -> Int:
 def _sample[DEVICE: Bool](call: SearchCall, a: List[Float32], q: List[Int32], n: Int, more: Int, planned: Int,
                           open: Bool, work: Int, ruled: Int, rule_words: Int, mut short: Bool) raises -> _Sample[DEVICE]:
     """Room for `planned` rounds, or, where only a criterion ends them (`open`), for as many as fit (`short`)."""
-    var kind = call.q[S_METHOD]
+    var kind = call.q[unsafe_offset=S_METHOD]
     var form = _form(kind, n, more, planned, open)
     var rounds = planned
     var room = 0
@@ -440,10 +440,10 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         if not _finite(limits[j]) or not _finite(limits[n + j]) or not (limits[j] < limits[n + j]):
             raise call.refuse("the bounds must be finite, each lower one below its upper one")
     var plan = call.objective(S_FUN, "func", n)
-    var sobol = call.q[S_METHOD] == 0
-    var simplicial = call.q[S_METHOD] == 2
-    var more = call.q[S_OWN]
-    var iters = call.q[S_OWN + 1]
+    var sobol = call.q[unsafe_offset=S_METHOD] == 0
+    var simplicial = call.q[unsafe_offset=S_METHOD] == 2
+    var more = call.q[unsafe_offset=S_OWN]
+    var iters = call.q[unsafe_offset=S_OWN + 1]
     if more < 0 or iters < 1:
         raise call.refuse("n and iters must be at least 1")
     if simplicial and n > SIMPLICIAL_MOST:
@@ -463,7 +463,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var sides = List[Float32]()
     var rule_scheme = 0
     var notes = SearchNotes()
-    if call.q[S_FUN2] != 0:
+    if call.q[unsafe_offset=S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
         var ignored = constraint.ignored()
         if ignored.byte_length() > 0:

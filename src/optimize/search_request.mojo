@@ -62,7 +62,7 @@ struct SearchCall(Movable):
         self.where = "mojolearn.optimize." + name
 
     def given(self, k: Int) -> Bool:
-        return self.a[k] != 0
+        return self.a[unsafe_offset=k] != 0
 
     def shape(self, k: Int) raises -> List[Int]:
         return opt_shape(self.q, k)
@@ -72,24 +72,24 @@ struct SearchCall(Movable):
         of an array the schema marks (a rule on its values, a method that starts from them)."""
         var count = f5_count(self.shape(k))
         if self.lent(k):
-            return lent_home(self.a[k], count)
+            return lent_home(self.a[unsafe_offset=k], count)
         var l = List[Float32](capacity=count)
-        l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[k]), length=count))
+        l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[unsafe_offset=k]), length=count))
         return l^
 
     @always_inline
     def lent(self, k: Int) -> Bool:
         """Whether array k lies on the device (lane w922; its schema row marks it "device_read")."""
-        return on_device(self.q[S_DTYPE + k])
+        return on_device(self.q[unsafe_offset=S_DTYPE + k])
 
     def put(self, k: Int, mut block: List[Float32], mut parts: LentParts, last: Bool = False) raises -> Int:
         """Array k's words behind the block's, or, of one on the device, their place there (optimize/lent_parts.mojo;
         `last`: nothing follows them); where they start."""
         var count = f5_count(self.shape(k))
         if self.lent(k):
-            return parts.hold(block, self.a[k], count, last)
+            return parts.hold(block, self.a[unsafe_offset=k], count, last)
         var at = len(block)
-        block.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[k]), length=count))
+        block.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=self.a[unsafe_offset=k]), length=count))
         return at
 
     def refuse(self, text: String) -> Error:
@@ -102,17 +102,17 @@ struct SearchCall(Movable):
     def program(self, slot: Int, name: String, takes_args: Bool = True) raises -> List[Float32]:
         """The plan of the UserObjective in int `slot`, args bound (`takes_args` False: a program that scipy does not hand
         them to)."""
-        if self.q[slot] == 0:
+        if self.q[unsafe_offset=slot] == 0:
             raise Error("TypeError: " + self.where + ": no function: give " + name
                         + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
-        var plan = opt_objective_plan(self.q[slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
+        var plan = opt_objective_plan(self.q[unsafe_offset=slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
         if not takes_args:
             return plan^
         return opt_with_args(plan^, self.args(), self.where)
 
     def needs(self, name: String) raises:
         """A function that another entry will read is given: the refusal names this function and its parameter."""
-        if self.q[S_FUN] == 0:
+        if self.q[unsafe_offset=S_FUN] == 0:
             raise Error("TypeError: " + self.where + ": no function: give " + name
                         + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
 
@@ -145,9 +145,9 @@ struct SearchCall(Movable):
 
     def seed(self) raises -> UInt64:
         """rng, or the table's fixed seed (core/seed_none.mojo)."""
-        if self.q[S_SEEDED] == 0:
+        if self.q[unsafe_offset=S_SEEDED] == 0:
             return seed_of_none(SEED_NONE_SAMPLER, self.where)
-        return UInt64(self.q[S_SEED])
+        return UInt64(self.q[unsafe_offset=S_SEED])
 
 
 def plan_slots(plan: List[Float32]) -> Int:

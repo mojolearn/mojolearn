@@ -280,7 +280,7 @@ def _word(p: H5U8P, at: Int, end: Int, zero_at: Int) -> UInt32:
     for k in range(4):  # small-loop(one word's bytes)
         var i = at + k
         if i < end and not (zero_at >= 0 and i >= zero_at and i < zero_at + 4):
-            v |= UInt32(p[i]) << UInt32(8 * k)
+            v |= UInt32(p[unsafe_offset=i]) << UInt32(8 * k)
     return v
 
 

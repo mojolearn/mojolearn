@@ -274,7 +274,7 @@ def add_half_byte_point(
     stat: Float32,
     tid: Int,
     slice_base: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -344,7 +344,7 @@ def add_half_byte_point(
         # through the denormal range under cancellation -- flushed on
         # Metal's hardware, kept on CUDA's default -- so each stored
         # intermediate goes through `ftz`. Comptime no-op under FAST.
-        smem[slot] = ftz(smem[slot] + stat)
+        smem[unsafe_offset=slot] = ftz(smem[unsafe_offset=slot] + stat)
         turn_sync()
 
 

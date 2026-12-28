@@ -286,7 +286,7 @@ def _f64_row(var name: String, src: MutPointer[Float64, MutUntrackedOrigin], cou
     """One float64 field of `count` words read from `src` (little-endian bytes, as `_i64_field`)."""
     var data = List[UInt8](capacity=8 * count)
     for i in range(count):  # driver-loop: over one field's values (once per read)
-        var bits = bitcast[DType.uint64](src[i])
+        var bits = bitcast[DType.uint64](src[unsafe_offset=i])
         for b in range(8):  # small-loop(one float64's bytes, little-endian)
             data.append(UInt8((bits >> UInt64(8 * b)) & 255))
     return ResultArray(name^, MEMBER_F64, 1, count, 0, data^)
@@ -300,19 +300,19 @@ def _rfecv_results(view: MemberMatrix) raises -> List[ResultArray]:
     if count < 2 or view.dtype != MEMBER_F64:
         raise Error("AttributeError: this estimator has no attribute 'cv_results_' (it is an RFECV's)")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
-    var folds = Int(w[0])
-    var points = Int(w[1])
+    var folds = Int(w[unsafe_offset=0])
+    var points = Int(w[unsafe_offset=1])
     var head = 2 + points * (folds + 3)
     if folds < 0 or points < 0 or count < head + 1:
         raise Error("RuntimeError: mojolearn core: an RFECV's cross-validation table is malformed")
-    var d = Int(w[head])
+    var d = Int(w[unsafe_offset=head])
     if d < 0 or count != head + 1 + folds * points * d:
         raise Error("RuntimeError: mojolearn core: an RFECV's cross-validation table is malformed")
     var fields = List[ResultArray]()
-    fields.append(_f64_row(String("mean_test_score"), w + 2 + points + folds * points, points))
-    fields.append(_f64_row(String("std_test_score"), w + 2 + points + folds * points + points, points))
+    fields.append(_f64_row(String("mean_test_score"), w.unsafe_offset(2).unsafe_offset(points).unsafe_offset(folds * points), points))
+    fields.append(_f64_row(String("std_test_score"), w.unsafe_offset(2).unsafe_offset(points).unsafe_offset(folds * points).unsafe_offset(points), points))
     for f in range(folds):  # driver-loop: over the folds (one field each)
-        fields.append(_f64_row("split" + String(f) + "_test_score", w + 2 + points + f * points, points))
+        fields.append(_f64_row("split" + String(f) + "_test_score", w.unsafe_offset(2).unsafe_offset(points).unsafe_offset(f * points), points))
     # split<i>_ranking (int64, points x d, ascending counts): scikit-learn's step_ranking_, which RFE's loop raises by
     # one for every eliminated feature after each round, so at original step t (most columns first, t = P - 1 - q) a
     # feature first absent at step a has rank t - a + 2 and a kept one rank 1
@@ -323,9 +323,9 @@ def _rfecv_results(view: MemberMatrix) raises -> List[ResultArray]:
             var t = points - 1 - q
             for j in range(d):  # small-loop(the features of one point)
                 var rank = 1
-                if w[supports_at + (f * points + q) * d + j] == 0.0:
+                if w[unsafe_offset=supports_at + (f * points + q) * d + j] == 0.0:
                     var a = t
-                    while a > 0 and w[supports_at + (f * points + (points - a)) * d + j] == 0.0:  # small-loop(steps)
+                    while a > 0 and w[unsafe_offset=supports_at + (f * points + (points - a)) * d + j] == 0.0:  # small-loop(steps)
                         a -= 1
                     rank = t - a + 2
                 var bits = UInt64(rank)
@@ -335,11 +335,11 @@ def _rfecv_results(view: MemberMatrix) raises -> List[ResultArray]:
     for f in range(folds):  # driver-loop: over the folds (one field each)
         var mask = List[UInt8](capacity=points * d)
         for i in range(points * d):  # small-loop(one fold's support words)
-            mask.append(UInt8(1) if w[supports_at + f * points * d + i] != 0.0 else UInt8(0))
+            mask.append(UInt8(1) if w[unsafe_offset=supports_at + f * points * d + i] != 0.0 else UInt8(0))
         fields.append(ResultArray("split" + String(f) + "_support", MEMBER_BOOL, 2, points, d, mask^))
     var counts = List[Int](capacity=points)
     for q in range(points):  # driver-loop: over the feature counts
-        counts.append(Int(w[2 + q]))
+        counts.append(Int(w[unsafe_offset=2 + q]))
     fields.append(_i64_field(String("n_features"), counts))
     return fields^
 
@@ -747,8 +747,8 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     var n_scalars = scalars.rows * scalars.cols
     if n_scalars < 6:
         raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
-    var trees = Int(sc[1])
-    var outputs = Int(sc[3])
+    var trees = Int(sc[unsafe_offset=1])
+    var outputs = Int(sc[unsafe_offset=3])
     var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=model[0].data)
     if model[0].rows * model[0].cols != trees + 1:
         raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
@@ -756,7 +756,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     # body's per-tree vectors, ensemble/randomforest.mojo / ensemble/host/importance.mojo). Lane w6-core: the block is
     # in the forest's index walk (ensemble/forest_member_run.mojo `_block_of`), so a saved and reloaded Bagging keeps
     # it; a forest that holds none (a file written before that) hands trees without feature_importances_
-    var features = Int(sc[0])
+    var features = Int(sc[unsafe_offset=0])
     var tree_imp = MemberMatrix()
     try:
         tree_imp = dense_block_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
@@ -775,14 +775,14 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     var labels = _code_labels(List[Int32](), view.classes)
     var n = 0  # the unit kinds' one nested estimator (`_nested_of`)
     for u in range(trees):  # driver-loop: over the member trees (one construction, slice and mint each)
-        var lo = Int(offsets[u])
-        var nodes = Int(offsets[u + 1]) - lo
+        var lo = Int(offsets[unsafe_offset=u])
+        var nodes = Int(offsets[unsafe_offset=u + 1]) - lo
         var own_scalars = List[Float64](capacity=n_scalars)
         for k in range(n_scalars):  # small-loop(the forest's scalars and metadata words)
-            own_scalars.append(sc[k])
+            own_scalars.append(sc[unsafe_offset=k])
         own_scalars[1] = 1.0
         own_scalars[2] = Float64(nodes)
-        if Int(sc[5]) >= 1 and n_scalars > 6:  # (w7-audit: word 6 read only when the block holds it)
+        if Int(sc[unsafe_offset=5]) >= 1 and n_scalars > 6:  # (w7-audit: word 6 read only when the block holds it)
             own_scalars[6] = 1.0  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
         var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
         var keys = List[String]()

@@ -552,7 +552,7 @@ def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], ds: Int, n: 
     var s = _tree_slots(ops, tree)
     var turned = optimal_turns(ops, s, tree.children, ds, n)
     var flags = ops.get_i(turned, m)
-    var words = z.unsafe_ptr().bitcast[UInt64]()
+    var words = z.unsafe_ptr().unsafe_bitcast[UInt64]()
     for t in range(m):  # small-loop(one compare per merge, once per call)
         turned_item(t, flags.unsafe_ptr(), words)
     _ = len(z)  # written through its address above

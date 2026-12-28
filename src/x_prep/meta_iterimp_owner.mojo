@@ -360,7 +360,7 @@ def _new(call: _CallPtr) raises:
     var src = _F64P(unsafe_from_address=call[].params)
     var words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the NEW words, once per construction)
-        words.append(src[i])
+        words.append(src[unsafe_offset=i])
     if Int(words[II_OWNER_KIND]) != META_ITERIMP:
         raise Error("member ABI: an IterativeImputer owner's word 0 is META_ITERIMP")
     var m = Int(words[II_OWNER_HEAD])
@@ -558,7 +558,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     var box = MetaIterImpFitBox(request^, member^, has_member, admitted, MEMBER_GIL_DOOR)
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
     run.x = call[].x
-    run.params = Int(UnsafePointer(to=box))
+    run.params = Int(Pointer(to=box))
     run.param_count = META_ITERIMP_BOX
     run.scope = MEMBER_SCOPE_NONE
     try:
@@ -653,7 +653,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # The kind's state BORROWS them (`meta_iterimp_adopt`: never freed there); this state owns the states.
             # lane untangle3 (O6): the loan through its seam (the steps moved out of `lent`, as the temporary was)
             var lent = _held_steps(slot)
-            seam_meta_iterimp_adopt_at(slot[].inner, Int(UnsafePointer(to=lent)), MEMBER_GIL_DOOR)
+            seam_meta_iterimp_adopt_at(slot[].inner, Int(Pointer(to=lent)), MEMBER_GIL_DOOR)
             _ = len(lent)  # the loan took the steps through this address
         slot[].scalar_words = [Float64(d), Float64(slot[].n_iter), Float64(slot[].n_missing), Float64(slot[].out_cols)]
         slot[].fitted = True
@@ -772,17 +772,17 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     # The fitted lists are LENT to the request by address (IterImpApply BORROWED LISTS; care-io-prep W2: were five
     # list copies per transform). The slot's fields stay put through the call; `no_steps` is named again below.
     var no_steps = List[IterImpStep]()
-    var steps_at = Int(UnsafePointer(to=no_steps)) if slot[].has_member else Int(UnsafePointer(to=slot[].ridge_steps))
+    var steps_at = Int(Pointer(to=no_steps)) if slot[].has_member else Int(Pointer(to=slot[].ridge_steps))
     var request = IterImpApply(init^, fill_address, n, d, mark, missing, w[II_OWNER_WORK] != 0.0,
-                               w[II_OWNER_REGION] != 0.0, Int(UnsafePointer(to=slot[].keep)),
-                               Int(UnsafePointer(to=slot[].bounds)), Int(UnsafePointer(to=slot[].indicator)), posterior,
+                               w[II_OWNER_REGION] != 0.0, Int(Pointer(to=slot[].keep)),
+                               Int(Pointer(to=slot[].bounds)), Int(Pointer(to=slot[].indicator)), posterior,
                                Int(slot[].rng & 0x7FFFFFFF), slot[].post_step, steps_at)
-    request.empty_at = Int(UnsafePointer(to=slot[].empty))
+    request.empty_at = Int(Pointer(to=slot[].empty))
     # a supplied estimator's steps: lent to the kind's state once per fit (`_fit`, `meta_iterimp_adopt`)
     var box = MetaIterImpApplyBox(request^, slot[].rng)
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
     run.x = call[].x
-    run.params = Int(UnsafePointer(to=box))
+    run.params = Int(Pointer(to=box))
     run.param_count = META_ITERIMP_BOX
     run.scope = MEMBER_SCOPE_NONE
     try:
@@ -822,8 +822,8 @@ def _outputs(call: _CallPtr) raises:
         indicator = slot[].words[II_OWNER_INDICATOR] != 0.0
     elif call[].params and call[].param_count > II_OWNER_HEAD:
         var src = _F64P(unsafe_from_address=call[].params)
-        keep_empty = src[II_OWNER_KEEP_EMPTY] != 0.0
-        indicator = src[II_OWNER_INDICATOR] != 0.0
+        keep_empty = src[unsafe_offset=II_OWNER_KEEP_EMPTY] != 0.0
+        indicator = src[unsafe_offset=II_OWNER_INDICATOR] != 0.0
     if keep_empty and not indicator:
         call[].out_cols = call[].x.cols
         return
@@ -907,9 +907,9 @@ def _steps_export(slot: _SlotPtr, call: _CallPtr) raises:
                 at.offset = slot[].seq_coef[s]
                 var coef = _F32P(unsafe_from_address=at.address())
                 for k in range(dk):  # small-loop(one step's coefficients, once per digest read)
-                    out.append(coef[k])
+                    out.append(coef[unsafe_offset=k])
                 at.offset = slot[].seq_inter[s]
-                out.append(_F32P(unsafe_from_address=at.address())[0])
+                out.append(_F32P(unsafe_from_address=at.address())[unsafe_offset=0])
                 if posterior and s < len(slot[].post_sig):
                     var has = slot[].post_has_nbl[s]
                     out.append(Float32(1.0) if has else Float32(0.0))
@@ -922,16 +922,16 @@ def _steps_export(slot: _SlotPtr, call: _CallPtr) raises:
                         at.offset = slot[].post_sig[s]
                         var sig = _F32P(unsafe_from_address=at.address())
                         for k in range(side * side):  # small-loop(one step's posterior sigma words)
-                            out.append(sig[k])
+                            out.append(sig[unsafe_offset=k])
                     at.offset = slot[].post_al[s]
                     var al = _F32P(unsafe_from_address=at.address())
-                    out.append(al[0])
-                    out.append(al[1])
+                    out.append(al[unsafe_offset=0])
+                    out.append(al[unsafe_offset=1])
                     if dk > 0:
                         at.offset = slot[].post_means[s]
                         var means = _F32P(unsafe_from_address=at.address())
                         for k in range(dk):  # small-loop(one step's posterior means)
-                            out.append(means[k])
+                            out.append(means[unsafe_offset=k])
         slot[].steps_words = out^
         call[].dst = MemberMatrix(Int(slot[].steps_words.unsafe_ptr()), 1 if len(slot[].steps_words) > 0 else 0,
                                   len(slot[].steps_words), MEMBER_F32)
@@ -1131,23 +1131,23 @@ def _save_words(slot: _SlotPtr):
         at.offset = slot[].seq_coef[s]
         var coef = _F32P(unsafe_from_address=at.address())
         for k in range(dk):  # small-loop(one step's coefficients, once per save)
-            out.append(coef[k])
+            out.append(coef[unsafe_offset=k])
         at.offset = slot[].seq_inter[s]
-        out.append(_F32P(unsafe_from_address=at.address())[0])
+        out.append(_F32P(unsafe_from_address=at.address())[unsafe_offset=0])
     for s in range(_posterior_steps(slot)):  # driver-loop: over the fitted posterior steps (one record each)
         var side = slot[].post_side[s]
         at.offset = slot[].post_sig[s]
         var sig = _F32P(unsafe_from_address=at.address())
         for k in range(side * side):  # small-loop(one step's posterior sigma words)
-            out.append(sig[k])
+            out.append(sig[unsafe_offset=k])
         at.offset = slot[].post_al[s]
         var al = _F32P(unsafe_from_address=at.address())
-        out.append(al[0])
-        out.append(al[1])
+        out.append(al[unsafe_offset=0])
+        out.append(al[unsafe_offset=1])
         at.offset = slot[].post_means[s]
         var means = _F32P(unsafe_from_address=at.address())
         for k in range(dk):  # small-loop(one step's posterior means)
-            out.append(means[k])
+            out.append(means[unsafe_offset=k])
     slot[].save_f32 = out^
 
 
@@ -1290,7 +1290,7 @@ def _import_ints(call: _CallPtr, what: String) raises -> List[Int]:
     if n > 0:
         var src = _I64P(unsafe_from_address=call[].x.data)
         for k in range(n):  # small-loop(one fitted index list, once per load)
-            out.append(Int(src[k]))
+            out.append(Int(src[unsafe_offset=k]))
     return out^
 
 
@@ -1567,7 +1567,7 @@ def _import_done(slot: _SlotPtr) raises:
     if has_member:
         # the held steps lent to this state's META_ITERIMP state, as `_fit` lends them (it borrows; this state owns)
         var lent = _held_steps(slot)
-        seam_meta_iterimp_adopt_at(slot[].inner, Int(UnsafePointer(to=lent)), MEMBER_GIL_DOOR)
+        seam_meta_iterimp_adopt_at(slot[].inner, Int(Pointer(to=lent)), MEMBER_GIL_DOOR)
         _ = len(lent)  # the loan took the steps through this address
     else:
         slot[].ridge_steps = _ridge_steps(slot, slot[].words[II_OWNER_POSTERIOR] != 0.0)

@@ -10,7 +10,7 @@ def native_descriptor_error(context: Int, address: Int, size: Int) abi("C") -> N
     var out = MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=context)
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(size):  # driver-loop: copy complete native refusal text
-        out[].append(src[i])
+        out[].append(src[unsafe_offset=i])
     return None
 
 
@@ -89,7 +89,7 @@ def native_descriptor_words(address: Int, count: Int) raises -> List[Int]:
     var source = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
     var result = List[Int](capacity=count)
     for i in range(count):  # small-loop(validated native launch metadata words)
-        result.append(source[i])
+        result.append(source[unsafe_offset=i])
     return result^
 
 
@@ -118,8 +118,8 @@ def native_descriptor_entry[
         if nf > 0:
             var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             for i in range(nf):  # small-loop(at most max_floats validated scalar words of one call)
-                f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = operation(op, a, p, f)
+                f.append(fp[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

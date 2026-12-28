@@ -236,11 +236,11 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
 def search_constraint(call: SearchCall, name: String) raises -> ConstraintObject:
     """The constraint of shgo and differential_evolution: int S_FUN2 a NonlinearConstraint, or a program whose lb and ub are
     arrays 5 and 6 (`limits` is then empty: `_two_sides` reads them)."""
-    if not is_constraint(call.q[S_FUN2]):
+    if not is_constraint(call.q[unsafe_offset=S_FUN2]):
         return ConstraintObject(call.program(S_FUN2, name, False), List[Float32](), List[Float32]())
     if call.given(5) or call.given(6):
         raise call.refuse("a NonlinearConstraint holds its lb and ub: they are not given beside it")
-    return constraint_object(call.q[S_FUN2], call.where)
+    return constraint_object(call.q[unsafe_offset=S_FUN2], call.where)
 
 
 def _picked(plan: List[Float32], picks: List[Int], signs: List[Float32], added: List[Float32]) -> List[Float32]:

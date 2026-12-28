@@ -105,14 +105,14 @@ def metric_space_take(words: MutPointer[Float64, MutUntrackedOrigin], count: Int
     space.form = missing
     if count < MSPACE_TAIL_VALUES:
         return space^
-    space.p_given = words[MSPACE_TAIL + 2] != 0.0  # the dict's p, 0 when it gave none
-    var form = Int(words[MSPACE_TAIL])
+    space.p_given = words[unsafe_offset=MSPACE_TAIL + 2] != 0.0  # the dict's p, 0 when it gave none
+    var form = Int(words[unsafe_offset=MSPACE_TAIL])
     if form == MSPACE_FORM_NONE:
         return space^
     space.form = form
-    space.size = Int(words[MSPACE_TAIL + 1])
+    space.size = Int(words[unsafe_offset=MSPACE_TAIL + 1])
     for k in range(count - MSPACE_TAIL_VALUES):  # small-loop(the metric's own values, once per construction)
-        space.given.append(words[MSPACE_TAIL_VALUES + k])
+        space.given.append(words[unsafe_offset=MSPACE_TAIL_VALUES + k])
     return space^
 
 
@@ -130,14 +130,14 @@ def _factor(space: MetricSpace, strict: Bool) raises -> List[Float64]:
     var ps = _F64P(unsafe_from_address=Int(s.unsafe_ptr()))
     var pc = _F64P(unsafe_from_address=Int(c.unsafe_ptr()))
     for j in range(d):  # driver-loop: over the columns of the factor, each from the ones before it
-        var pivot = ps[j * d + j]
+        var pivot = ps[unsafe_offset=j * d + j]
         for k in range(j):  # small-loop(the columns before)
-            pivot = trsm_term64(pc[j * d + k], pc[j * d + k], pivot)
-        var slack = Float64(d) * _EPS64 * abs(ps[j * d + j])
+            pivot = trsm_term64(pc[unsafe_offset=j * d + k], pc[unsafe_offset=j * d + k], pivot)
+        var slack = Float64(d) * _EPS64 * abs(ps[unsafe_offset=j * d + j])
         var root = 0.0
         if pivot > slack:
             root = sqrt(pivot)
-        elif strict or pivot < -slack or ps[j * d + j] < 0.0:
+        elif strict or pivot < -slack or ps[unsafe_offset=j * d + j] < 0.0:
             raise Error("ValueError: metric 'mahalanobis' needs a symmetric positive "
                 + ("definite V: V is not (its inverse is what the distance weighs with)" if strict
                    else "semi-definite VI: VI is not"))
@@ -146,8 +146,8 @@ def _factor(space: MetricSpace, strict: Bool) raises -> List[Float64]:
             _factor_column(ps, pc, d, j, root)
         if root == 0.0:
             for i in range(j + 1, d):  # small-loop(one column's remainders: they must be zero with the pivot)
-                var bound = Float64(d) * _EPS64 * sqrt(abs(ps[i * d + i]) * abs(ps[j * d + j]))
-                if abs(pc[i * d + j]) > bound:
+                var bound = Float64(d) * _EPS64 * sqrt(abs(ps[unsafe_offset=i * d + i]) * abs(ps[unsafe_offset=j * d + j]))
+                if abs(pc[unsafe_offset=i * d + j]) > bound:
                     raise Error("ValueError: metric 'mahalanobis' needs a symmetric positive semi-definite VI: VI is "
                         + "not")
                 pc.unsafe_store(i * d + j, 0.0)
@@ -262,7 +262,7 @@ def metric_space_build(mut space: MetricSpace, p: Float64, features: Int, centre
     space.centre = List[Float32](capacity=d)
     var first = _F32P(unsafe_from_address=centre)
     for i in range(d):  # small-loop(one row's features, once per fit)
-        space.centre.append(first[i])
+        space.centre.append(first[unsafe_offset=i])
     space.kind = kind
 
 
@@ -274,12 +274,12 @@ def metric_space_cell[o: MutOrigin, //, LINEAR: Bool](x: MutPointer[Float32, o],
     column (LINEAR False): (x_i - c_i) s_i. A triangular M: the sum over its nonzero entries of row i in ascending j,
     one pinned multiply-add each."""
     comptime if not LINEAR:
-        return ftz(identical_mul(ftz(x[row * d + i] - c[i]), m[i]))
+        return ftz(identical_mul(ftz(x[unsafe_offset=row * d + i] - c[unsafe_offset=i]), m[unsafe_offset=i]))
     var first = 0 if lower else i
     var last = i + 1 if lower else d
     var total = Float32(0.0)
     for j in range(first, last):  # driver-loop: over the entries of one row of the map
-        total = ftz(identical_mul_add(ftz(x[row * d + j] - c[j]), m[i * d + j], total))
+        total = ftz(identical_mul_add(ftz(x[unsafe_offset=row * d + j] - c[unsafe_offset=j]), m[unsafe_offset=i * d + j], total))
     return total
 
 

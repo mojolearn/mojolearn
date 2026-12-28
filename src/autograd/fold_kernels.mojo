@@ -179,13 +179,13 @@ def ag_fold_staged_kernel[OP: Int](
     for i in range(leaves):
         var span = _ags_span[OP](first + i, a)
         if lane < span[1]:
-            tile[i * AGS_PAD + lane] = _ags_term[OP](a, span[0] + lane)
+            tile[unsafe_offset=i * AGS_PAD + lane] = _ags_term[OP](a, span[0] + lane)
     barrier()
     if lane < leaves:
         var span = _ags_span[OP](first + lane, a)
         var s = Float32(0)
         for k in range(span[1]):
-            s = add(s, tile[lane * AGS_PAD + k])
+            s = add(s, tile[unsafe_offset=lane * AGS_PAD + k])
         _ags_finish[OP](first + lane, a, s)
 
 
@@ -248,7 +248,7 @@ def ag_transpose_tile_kernel(src: FP, dst: FP, rows: Int32, cols: Int32, preserv
             # Same 2026-10-20 forward-word repair as the scalar transpose.
             # The tiled route must preserve payloads/subnormals too; this
             # flag does not alter tile geometry or arithmetic/VJP semantics.
-            tile[(ly + j) * AGT_PAD + lx] = src.unsafe_load(r * C + c) if preserve_words == 1 else ld(src, r * C + c)
+            tile[unsafe_offset=(ly + j) * AGT_PAD + lx] = src.unsafe_load(r * C + c) if preserve_words == 1 else ld(src, r * C + c)
         j += AGT_ROWS
     barrier()
     j = 0
@@ -257,7 +257,7 @@ def ag_transpose_tile_kernel(src: FP, dst: FP, rows: Int32, cols: Int32, preserv
         var dr = c0 + ly + j
         var dc = r0 + lx
         if dr < C and dc < R:
-            var value = tile[lx * AGT_PAD + ly + j]
+            var value = tile[unsafe_offset=lx * AGT_PAD + ly + j]
             if preserve_words == 1:
                 dst.unsafe_store(dr * R + dc, value)
             else:

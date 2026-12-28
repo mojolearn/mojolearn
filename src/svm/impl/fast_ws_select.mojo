@@ -140,12 +140,12 @@ def fws_count_kernel[
     ]()
     var m = vote[FWS_VOTE](flag)
     if lane == 0:
-        wsum[warp] = Int32(pop_count(m))
+        wsum[unsafe_offset=warp] = Int32(pop_count(m))
     barrier()
     if t == 0:
         var tot = 0
         for w in range(FWS_WARPS):
-            tot += Int(wsum[w])
+            tot += Int(wsum[unsafe_offset=w])
         bc.unsafe_store(b, Int32(tot))
 
 
@@ -200,18 +200,18 @@ def fws_pick_kernel[
             my_pre += v
         my_tot += v
         i += FWS_T
-    red_pre[t] = Int32(my_pre)
-    red_tot[t] = Int32(my_tot)
+    red_pre[unsafe_offset=t] = Int32(my_pre)
+    red_tot[unsafe_offset=t] = Int32(my_tot)
     barrier()
     var step = FWS_T // 2
     while step > 0:
         if t < step:
-            red_pre[t] = red_pre[t] + red_pre[t + step]
-            red_tot[t] = red_tot[t] + red_tot[t + step]
+            red_pre[unsafe_offset=t] = red_pre[unsafe_offset=t] + red_pre[unsafe_offset=t + step]
+            red_tot[unsafe_offset=t] = red_tot[unsafe_offset=t] + red_tot[unsafe_offset=t + step]
         barrier()
         step //= 2
-    var pre = Int(red_pre[0])
-    var total = Int(red_tot[0])
+    var pre = Int(red_pre[unsafe_offset=0])
+    var total = Int(red_tot[unsafe_offset=0])
     var n_copy = total if total < need else need
     var r = b * FWS_T + t
     var j = nt - 1 - r if FROM_END else r
@@ -224,12 +224,12 @@ def fws_pick_kernel[
     var m = vote[FWS_VOTE](flag)
     var below = Int(pop_count(m & ((Scalar[FWS_VOTE](1) << Scalar[FWS_VOTE](lane)) - 1)))
     if lane == 0:
-        wsum[warp] = Int32(pop_count(m))
+        wsum[unsafe_offset=warp] = Int32(pop_count(m))
     barrier()
     var wpre = 0
     for w in range(FWS_WARPS):
         if w < warp:
-            wpre += Int(wsum[w])
+            wpre += Int(wsum[unsafe_offset=w])
     var rank = pre + wpre + below
     if flag and rank < need:
         var e = Int32(sorted_idx.unsafe_load(j))

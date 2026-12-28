@@ -91,7 +91,7 @@ struct GbdtStageOptions(Copyable, Movable):
         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.eval_weights)
         var weights = List[Float32](capacity=rows)
         for i in range(rows):  # native data loop (the held-out rows, once per fit)
-            weights.append(src[i])
+            weights.append(src[unsafe_offset=i])
         return weights^
 
     def kept_test_losses(self) raises -> List[Float64]:
@@ -100,7 +100,7 @@ struct GbdtStageOptions(Copyable, Movable):
         if self.kept_tests > 0:
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.kept_test)
             for i in range(self.kept_tests):  # small-loop(the kept stages, once per warm fit)
-                losses.append(src[i])
+                losses.append(src[unsafe_offset=i])
         return losses^
 
 

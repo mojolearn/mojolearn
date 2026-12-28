@@ -28,40 +28,40 @@ def hop_free_search[COBYLA: Bool](x: PF, g: PF, a: PF, q: PI, ws: PF) -> Bool:
     1 word a point). g is 0: no gradient is formed. (Not inlined: a walk has two places that search, and a kernel would
     hold the whole method twice; one call a search is nothing beside it. Pointers alone cross the call: AGENTS.md part 6
     on called functions in NVIDIA kernels.)"""
-    var n = Int(q[FQ_N])
-    var nf = Int(q[FQ_FREE])
-    var points = Int(q[FQ_POINTS])
+    var n = Int(q[unsafe_offset=FQ_N])
+    var nf = Int(q[unsafe_offset=FQ_FREE])
+    var points = Int(q[unsafe_offset=FQ_POINTS])
     var z = ws
-    var first = z + nf
-    var answer = first + points
-    var own = answer + free_row(n)
-    var shift = a + Int(q[FQ_SHIFT])
+    var first = z.unsafe_offset(nf)
+    var answer = first.unsafe_offset(points)
+    var own = answer.unsafe_offset(free_row(n))
+    var shift = a.unsafe_offset(Int(q[unsafe_offset=FQ_SHIFT]))
     for j in range(n):  # small-loop(over the variables)
-        g[j] = Float32(0)
+        g[unsafe_offset=j] = Float32(0)
     if nf == 0:  # every variable is held by its bounds: the one point there is
         for j in range(n):  # small-loop(over the variables)
-            x[j] = a[Int(q[FQ_HELD]) + j]
+            x[unsafe_offset=j] = a[unsafe_offset=Int(q[unsafe_offset=FQ_HELD]) + j]
         var held = free_eval(0, z, a, q, first, own)
-        ws[0] = held
-        ws[1] = Float32(1)
-        ws[2] = Float32(0)
+        ws[unsafe_offset=0] = held
+        ws[unsafe_offset=1] = Float32(1)
+        ws[unsafe_offset=2] = Float32(0)
         return True
     for k in range(nf):  # small-loop(over the free variables)
-        var v = _nd_div(_nd_sub(x[Int(q[FQ_LEN + k])], shift[k]), shift[nf + k])
-        z[k] = opt_clamp(v, a[Int(q[FQ_LO]) + k], a[Int(q[FQ_HI]) + k])
+        var v = _nd_div(_nd_sub(x[unsafe_offset=Int(q[unsafe_offset=FQ_LEN + k])], shift[unsafe_offset=k]), shift[unsafe_offset=nf + k])
+        z[unsafe_offset=k] = opt_clamp(v, a[unsafe_offset=Int(q[unsafe_offset=FQ_LO]) + k], a[unsafe_offset=Int(q[unsafe_offset=FQ_HI]) + k])
     for k in range(points):  # small-loop(over the first points: n + 1 or 2 n + 1)
-        free_point(0, k, z, a, q, first + k, own)
+        free_point(0, k, z, a, q, first.unsafe_offset(k), own)
     comptime if COBYLA:
         cobyla_solve(0, z, first, a, q, answer, own)
     else:
         cobyqa_solve(0, z, first, a, q, answer, own)
     for j in range(n):  # small-loop(over the variables)
-        x[j] = answer[j]
-    var status = Int(answer[n + FI_STATUS])  # 0 the last radius, 1 the target: both methods' successes
-    var ok = (status == 0 or status == 1) and answer[n + FI_MAXCV] <= a[FS_CTOL]
-    var value = answer[n + FI_FUN]
-    var evaluations = answer[n + FI_NFEV]
-    ws[0] = value
-    ws[1] = evaluations
-    ws[2] = Float32(0)
+        x[unsafe_offset=j] = answer[unsafe_offset=j]
+    var status = Int(answer[unsafe_offset=n + FI_STATUS])  # 0 the last radius, 1 the target: both methods' successes
+    var ok = (status == 0 or status == 1) and answer[unsafe_offset=n + FI_MAXCV] <= a[unsafe_offset=FS_CTOL]
+    var value = answer[unsafe_offset=n + FI_FUN]
+    var evaluations = answer[unsafe_offset=n + FI_NFEV]
+    ws[unsafe_offset=0] = value
+    ws[unsafe_offset=1] = evaluations
+    ws[unsafe_offset=2] = Float32(0)
     return ok

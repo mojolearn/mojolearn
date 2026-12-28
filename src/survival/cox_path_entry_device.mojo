@@ -30,11 +30,11 @@ def survival_path_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         var f = F64P(unsafe_from_address=ff)
         var c = cox_path_admit(a, q, f)
         var entry = List[Float64](length=1, fill=0.0)
-        var ea = a[5] if a[5] != 0 else Int(entry.unsafe_ptr())
-        var path = cox_path_device(a[0], a[1], Int(c.e.unsafe_ptr()), Int(c.w.unsafe_ptr()), Int(c.codes.unsafe_ptr()),
-                                   c.has_strata, c.k, ea, a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain,
-                                   1 if on_device(q[SURVIVAL_PATH_X_DTYPE]) else 0)
-        _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[3])
+        var ea = a[unsafe_offset=5] if a[unsafe_offset=5] != 0 else Int(entry.unsafe_ptr())
+        var path = cox_path_device(a[unsafe_offset=0], a[unsafe_offset=1], Int(c.e.unsafe_ptr()), Int(c.w.unsafe_ptr()), Int(c.codes.unsafe_ptr()),
+                                   c.has_strata, c.k, ea, a[unsafe_offset=5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain,
+                                   1 if on_device(q[unsafe_offset=SURVIVAL_PATH_X_DTYPE]) else 0)
+        _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[unsafe_offset=3])
         _ = len(entry)
         _ = c^
         return 0

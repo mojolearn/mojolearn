@@ -61,8 +61,8 @@ def graph_alloc(mut result: FnResult, dense: Bool, side: Int, entries: Int) rais
     var indices = result.alloc(1, [entries])
     var data = result.alloc(2, [entries])
     var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result.alloc(3, [2]))
-    shape[0] = Int64(side)
-    shape[1] = Int64(side)
+    shape[unsafe_offset=0] = Int64(side)
+    shape[unsafe_offset=1] = Int64(side)
     return GraphFields(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=indptr),
                        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=indices),
                        FnF32Ptr(unsafe_from_address=data))

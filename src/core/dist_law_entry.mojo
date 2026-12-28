@@ -258,7 +258,7 @@ struct _Call(Movable):
         self.made = LentAnswers(True)
         self.made_names = List[String]()
         self.made_shapes = List[List[Int]]()
-        self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
+        self.way = q[unsafe_offset=_Q_METHOD] if op < LO_SUPPORT else 0
         self.op = op
         self.where = _public_name(op)
         self.a = a
@@ -272,7 +272,7 @@ struct _Call(Movable):
         return _shape_of(self.q, k)
 
     def given(self, k: Int) -> Bool:
-        return self.a[k] != 0
+        return self.a[unsafe_offset=k] != 0
 
     def shape_if_given(self, k: Int) raises -> List[Int]:
         """Array k's shape, or none for an optional array left out (its rank word is -1, no array's)."""
@@ -282,14 +282,14 @@ struct _Call(Movable):
 
     def input(mut self, k: Int, to: List[Int]) raises -> Int:
         """Array k of the call, broadcast."""
-        if self.a[k] == 0:
+        if self.a[unsafe_offset=k] == 0:
             raise Error("RuntimeError: " + self.where + ": a required argument is not lent")
-        return self.run.broadcast(self.a[k], _shape_of(self.q, k), to, on_device(self.q[_Q_DTYPE + k]))
+        return self.run.broadcast(self.a[unsafe_offset=k], _shape_of(self.q, k), to, on_device(self.q[unsafe_offset=_Q_DTYPE + k]))
 
     def lent(mut self) raises -> Law:
         """The call's law with its words in the room, under the call's own loc and scale where they are given."""
-        var law = _law_at(self.where, self.a[0], _shape_of(self.q, 0))
-        law.place = self.run.array(self.a[0], law.words * law.count)
+        var law = _law_at(self.where, self.a[unsafe_offset=0], _shape_of(self.q, 0))
+        law.place = self.run.array(self.a[unsafe_offset=0], law.words * law.count)
         if not self.given(_A_LOC) and not self.given(_A_SCALE):
             return law^
         var shapes: List[List[Int]] = [law.shape.copy()]
@@ -502,7 +502,7 @@ def _window(mut c: _Call, law_shape: List[Int], count: Int, centre_order: Int, c
         var means = LawMeans(c.run, law.alone(0, len(law.parts[0].ops)))
         centre = means.mean(c.run)
     var dst = law_window(c.run, law, first, numbers, centre, centre_order)
-    if centre_order >= 0 and c.op == LO_MOMENT and c.q[_Q_CHOICE] == 2:
+    if centre_order >= 0 and c.op == LO_MOMENT and c.q[unsafe_offset=_Q_CHOICE] == 2:
         var means = LawMeans(c.run, law.alone(0, len(law.parts[0].ops)))
         var spread = means.about(c.run, centre, 2)
         c.run.cell(DLC_STANDARD, count, dst, spread, centre_order)
@@ -579,7 +579,7 @@ def _summary(mut c: _Call) raises -> Int:
     var count = law.count
     var summed = law.discrete() and not law.parts[0].is_table()
     var n = _order(c) if c.op == LO_MOMENT else 0
-    var kind = c.q[_Q_CHOICE]
+    var kind = c.q[unsafe_offset=_Q_CHOICE]
     if c.way != LW_NONE:
         _check_summary_way(c, law, summed, n, kind)
     if c.op == LO_MODE:
@@ -671,7 +671,7 @@ def _table_summary(mut c: _Call) raises -> Int:
         var shape = _joined(c.where, shapes^)
         var n = f5_count(shape)
         var at = Spread(1, shape.copy())
-        var values = fn_lent[DType.float64](c.a[_A_FIRST], f5_count(c.shape(_A_FIRST)))
+        var values = fn_lent[DType.float64](c.a[unsafe_offset=_A_FIRST], f5_count(c.shape(_A_FIRST)))
         for k in range(len(values)):  # small-loop(the confidences asked for)
             if values[k] < 0.0 or values[k] > 1.0:
                 raise Error("ValueError: " + c.where + ": confidence must be between 0 and 1 inclusive")
@@ -707,10 +707,10 @@ def _table_summary(mut c: _Call) raises -> Int:
         var rows = (law.parts[0].load - 3) // 4 if hist else law.parts[0].load // 4
         var dst = c.run.hold(count)
         c.run.cell(DLC_HIST_EXPECT if hist else DLC_POINTS_EXPECT, count, law.row(law.parts[0].load_word()), count, rows, loc,
-                   scale, lb, ub, c.q[_Q_CHOICE], 1 if c.q[_Q_CONDITIONAL] != 0 else 0, dst)
+                   scale, lb, ub, c.q[unsafe_offset=_Q_CHOICE], 1 if c.q[unsafe_offset=_Q_CONDITIONAL] != 0 else 0, dst)
         c.out(String("result"), shape, dst)
         return c.finish()
-    var letters = fn_text(c.a[_A_EXTRA], c.q[_Q_EXTRA_COUNT]) if c.a[_A_EXTRA] != 0 else String("mv")
+    var letters = fn_text(c.a[unsafe_offset=_A_EXTRA], c.q[unsafe_offset=_Q_EXTRA_COUNT]) if c.a[unsafe_offset=_A_EXTRA] != 0 else String("mv")
     for k in range(letters.byte_length()):  # small-loop(the letters of one short text, by byte: m v s k)
         var letter = Int(letters.as_bytes()[k])
         if letter != 109 and letter != 118 and letter != 115 and letter != 107:
@@ -739,9 +739,9 @@ def _draws(mut c: _Call) raises -> Int:
     """sample: a law of shape s and a sample shape t give t + s draws. rvs, the classic form: `size` is the whole shape."""
     var law = c.lent()
     var shape = List[Int]()
-    var sized = c.a[_A_EXTRA] != 0
+    var sized = c.a[unsafe_offset=_A_EXTRA] != 0
     if sized:
-        var lengths = fn_lent[DType.float64](c.a[_A_EXTRA], c.q[_Q_EXTRA_COUNT])
+        var lengths = fn_lent[DType.float64](c.a[unsafe_offset=_A_EXTRA], c.q[unsafe_offset=_Q_EXTRA_COUNT])
         for k in range(len(lengths)):  # small-loop(the shape's axes)
             if lengths[k] < 0.0:
                 raise Error("ValueError: negative dimensions are not allowed")
@@ -756,7 +756,7 @@ def _draws(mut c: _Call) raises -> Int:
     if len(shape) > _RANK_MAX:
         raise Error("ValueError: " + c.where + ": the draws have " + String(len(shape)) + " axes; at most "
                     + String(_RANK_MAX) + " are supported")
-    var seed = UInt64(c.q[_Q_SEED]) if c.q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, c.where)
+    var seed = UInt64(c.q[unsafe_offset=_Q_SEED]) if c.q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, c.where)
     if f5_count(shape) == 0:
         var which = c.fields.named(String("result"), FN_F64)
         _ = c.fields.alloc(which, shape)
@@ -765,7 +765,7 @@ def _draws(mut c: _Call) raises -> Int:
     var cumulative: List[UInt64] = [D64_ZERO]
     var total = 0.0
     if len(law.parts) > 1:
-        var words = fn_lent[DType.uint64](c.a[0], law.words * law.count)
+        var words = fn_lent[DType.uint64](c.a[unsafe_offset=0], law.words * law.count)
         for k in range(len(law.parts)):  # small-loop(the components)
             total += dv(words[law.parts[k].at + CW_WEIGHT])
             cumulative.append(dw(total) if k < len(law.parts) - 1 else dw(2.0))
@@ -819,7 +819,7 @@ def _constructor(mut c: _Call) raises -> Int:
         dist = ST_BINOM
         count = 2
     else:
-        var name = fn_text(c.a[_A_EXTRA], c.q[_Q_EXTRA_COUNT])
+        var name = fn_text(c.a[unsafe_offset=_A_EXTRA], c.q[unsafe_offset=_Q_EXTRA_COUNT])
         dist = -1
         for d in range(ST_DIST_COUNT):  # small-loop(the distributions' names, once per call)
             if _dist_name(d) == name:
@@ -877,7 +877,7 @@ def _put_law(mut c: _Call, words: List[UInt64]) raises -> Int:
 
 
 def _mixture(mut c: _Call) raises -> Int:
-    var table = c.a[_A_EXTRA]
+    var table = c.a[unsafe_offset=_A_EXTRA]
     var head = fn_lent[DType.int64](table, 1)
     var m = Int(head[0]) if len(head) > 0 else 0
     var items = fn_lent[DType.int64](table, 1 + m * _LIST_WORDS)
@@ -907,7 +907,7 @@ def _mixture(mut c: _Call) raises -> Int:
         var shape = c.shape(_A_FIRST)
         if len(shape) != 1 or shape[0] != m:
             raise Error("ValueError: `components` and `weights` must have the same length.")
-        var given = fn_lent[DType.float64](c.a[_A_FIRST], m)
+        var given = fn_lent[DType.float64](c.a[unsafe_offset=_A_FIRST], m)
         var total = 0.0
         var negative = False
         for j in range(m):  # small-loop(the weights)
@@ -928,7 +928,7 @@ def _flat(c: _Call, k: Int) raises -> List[Float64]:
     var n = f5_count(c.shape(k)) if c.given(k) else 0
     if n > DL_TABLE_MAX + 1:
         raise Error("ValueError: " + c.where + ": a table holds at most " + String(DL_TABLE_MAX) + " bins or points")
-    return fn_numbers(c.a[k], n)
+    return fn_numbers(c.a[unsafe_offset=k], n)
 
 
 def _histogram(mut c: _Call) raises -> Int:
@@ -947,7 +947,7 @@ def _histogram(mut c: _Call) raises -> Int:
         if not (abs(width - (edges[1] - edges[0])) <= 1.0e-8 + 1.0e-5 * (edges[1] - edges[0])):
             vary = True
     # 0 None, 1 True, 2 False (the word beside the value says whether one is given)
-    var density = 0 if c.q[_Q_CONDITIONAL] == 0 else (1 if c.q[_Q_CHOICE] != 0 else 2)
+    var density = 0 if c.q[unsafe_offset=_Q_CONDITIONAL] == 0 else (1 if c.q[unsafe_offset=_Q_CHOICE] != 0 else 2)
     if density == 0 and vary:
         c.fields.notice(2, String("Bin widths are not constant. Assuming `density=True`.Specify `density` explicitly to "
                                   + "silence this warning."))
@@ -988,8 +988,8 @@ def _points(mut c: _Call) raises -> Int:
         raise Error("ValueError: The sum of provided pk is not 1.")
     var load = 4 * n
     var table = c.run.hold(load)
-    var x = c.run.array(c.a[_A_FIRST], n)
-    var p = c.run.array(c.a[_A_FIRST + 1], n)
+    var x = c.run.array(c.a[unsafe_offset=_A_FIRST], n)
+    var p = c.run.array(c.a[unsafe_offset=_A_FIRST + 1], n)
     c.run.cell(DLC_POINTS_PLACE, n, x, p, n, table)
     c.run.cell(DLC_POINTS_SUM, 2 * n, table, 0, n)
     var made = List[UInt64](length=load, fill=D64_ZERO)
@@ -1014,36 +1014,36 @@ def _censored(mut c: _Call) raises -> Int:
     """scipy.stats.CensoredData and its class methods: the rows (low, high) of core/censored_rows.mojo."""
     if c.op == LO_NUM_CENSORED:
         var which = c.fields.named(String("result"), FN_I64)
-        var numbers: List[Int] = [rows_censored(c.a[0], c.shape(0))]
+        var numbers: List[Int] = [rows_censored(c.a[unsafe_offset=0], c.shape(0))]
         c.fields.alloc_ints(which, List[Int](), numbers)
         return c.fields.mint()
     var counts = List[Int](length=4, fill=0)
     if c.op == LO_CENSORED:
-        counts[0] = one_dimension("uncensored", c.a[_A_FIRST], c.shape_if_given(_A_FIRST), False)
-        counts[1] = one_dimension("left", c.a[_A_FIRST + 1], c.shape_if_given(_A_FIRST + 1), False)
-        counts[2] = one_dimension("right", c.a[_A_FIRST + 2], c.shape_if_given(_A_FIRST + 2), False)
-        counts[3] = check_rows(c.a[_A_LOC], c.shape_if_given(_A_LOC))
+        counts[0] = one_dimension("uncensored", c.a[unsafe_offset=_A_FIRST], c.shape_if_given(_A_FIRST), False)
+        counts[1] = one_dimension("left", c.a[unsafe_offset=_A_FIRST + 1], c.shape_if_given(_A_FIRST + 1), False)
+        counts[2] = one_dimension("right", c.a[unsafe_offset=_A_FIRST + 2], c.shape_if_given(_A_FIRST + 2), False)
+        counts[3] = check_rows(c.a[unsafe_offset=_A_LOC], c.shape_if_given(_A_LOC))
     elif c.op == LO_INTERVAL_CENSORED:
-        counts[0] = one_dimension("low", c.a[_A_FIRST], c.shape(_A_FIRST), True)
-        if one_dimension("high", c.a[_A_FIRST + 1], c.shape(_A_FIRST + 1), True) != counts[0]:
+        counts[0] = one_dimension("low", c.a[unsafe_offset=_A_FIRST], c.shape(_A_FIRST), True)
+        if one_dimension("high", c.a[unsafe_offset=_A_FIRST + 1], c.shape(_A_FIRST + 1), True) != counts[0]:
             raise Error("ValueError: `low` and `high` must have the same length.")
     else:
-        counts[0] = check_flagged(c.a[_A_FIRST], c.shape(_A_FIRST), c.shape(_A_FIRST + 1))
+        counts[0] = check_flagged(c.a[unsafe_offset=_A_FIRST], c.shape(_A_FIRST), c.shape(_A_FIRST + 1))
     var total = counts[0] + counts[1] + counts[2] + counts[3]
     var shape: List[Int] = [total, 2]
     var which = c.fields.named(String("interval"), FN_F64)
     var dst = c.fields.alloc(which, shape)
     if c.op == LO_CENSORED:
-        rows_put[ROW_KNOWN](c.a[_A_FIRST], 0, counts[0], dst, 0)
-        rows_put[ROW_BELOW](c.a[_A_FIRST + 1], 0, counts[1], dst, counts[0])
-        rows_put[ROW_ABOVE](c.a[_A_FIRST + 2], 0, counts[2], dst, counts[0] + counts[1])
-        rows_put[ROW_ITSELF](c.a[_A_LOC], 0, counts[3], dst, counts[0] + counts[1] + counts[2])
+        rows_put[ROW_KNOWN](c.a[unsafe_offset=_A_FIRST], 0, counts[0], dst, 0)
+        rows_put[ROW_BELOW](c.a[unsafe_offset=_A_FIRST + 1], 0, counts[1], dst, counts[0])
+        rows_put[ROW_ABOVE](c.a[unsafe_offset=_A_FIRST + 2], 0, counts[2], dst, counts[0] + counts[1])
+        rows_put[ROW_ITSELF](c.a[unsafe_offset=_A_LOC], 0, counts[3], dst, counts[0] + counts[1] + counts[2])
     elif c.op == LO_RIGHT_CENSORED:
-        rows_put[ROW_FLAG_ABOVE](c.a[_A_FIRST], c.a[_A_FIRST + 1], total, dst, 0)
+        rows_put[ROW_FLAG_ABOVE](c.a[unsafe_offset=_A_FIRST], c.a[unsafe_offset=_A_FIRST + 1], total, dst, 0)
     elif c.op == LO_LEFT_CENSORED:
-        rows_put[ROW_FLAG_BELOW](c.a[_A_FIRST], c.a[_A_FIRST + 1], total, dst, 0)
+        rows_put[ROW_FLAG_BELOW](c.a[unsafe_offset=_A_FIRST], c.a[unsafe_offset=_A_FIRST + 1], total, dst, 0)
     else:
-        rows_put[ROW_ENDS](c.a[_A_FIRST], c.a[_A_FIRST + 1], total, dst, 0)
+        rows_put[ROW_ENDS](c.a[unsafe_offset=_A_FIRST], c.a[unsafe_offset=_A_FIRST + 1], total, dst, 0)
         _ = check_rows(dst, shape)  # (SciPy's checks of the pairs)
     return c.fields.mint()
 
@@ -1053,7 +1053,7 @@ def _censored(mut c: _Call) raises -> Int:
 
 def _ends_of(c: _Call, law: Law, k: Int) -> List[Float64]:
     """The lower (k 0) or upper (1) ends of the given law's support, one a parameter."""
-    var words = fn_lent[DType.uint64](c.a[0], law.words * law.count)
+    var words = fn_lent[DType.uint64](c.a[unsafe_offset=0], law.words * law.count)
     var made = List[Float64](capacity=law.count)
     var at = (law.parts[0].corner_word() + k) * law.count
     for b in range(law.count):  # small-loop(the law's parameters)
@@ -1226,11 +1226,11 @@ def dist_law_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not law_op_known(operation):
             raise Error("RuntimeError: mojolearn.stats distribution objects entry: unknown operation " + String(operation))
         var a = F5IntPtr(unsafe_from_address=aa)
-        if not a[_A_COMPUTE]:
+        if not a[unsafe_offset=_A_COMPUTE]:
             raise Error("RuntimeError: mojolearn.stats distribution objects entry: no compute entry on this column")
-        var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_COMPUTE])[0]
+        var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_COMPUTE])[unsafe_offset=0]
         F5IntPtr(unsafe_from_address=result)[] = _run(operation, a, F5IntPtr(unsafe_from_address=pp),
-                                                      F5FloatPtr(unsafe_from_address=ff)[0], compute)
+                                                      F5FloatPtr(unsafe_from_address=ff)[unsafe_offset=0], compute)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -77,8 +77,8 @@ def forest_strict_prepare_host_native[RF_INPUT: Bool](model: List[Int], features
     var quesval_p = f32_ptr(model[2])
     var left_p = i32_ptr(model[3])
     var leaves_p = f32_ptr(model[4])
-    var n_nodes = Int(offsets_p[trees])
-    if Int(offsets_p[0]) != 0 or n_nodes < trees:
+    var n_nodes = Int(offsets_p[unsafe_offset=trees])
+    if Int(offsets_p[unsafe_offset=0]) != 0 or n_nodes < trees:
         raise Error("forest_strict_prepare: tree_offsets must start at 0 and hold at least one node per tree")
     var rf = List[RfTree[DType.float32]]()
     var et = List[EtTree[DType.float32]]()
@@ -147,7 +147,7 @@ def forest_strict_predict_host_walk[RF_INPUT: Bool](handle: Int, x_address: Int,
     else:
         et_host_predict(lease[].et, x, rows, features, trees, outputs, out)
     for i in range(rows * outputs):  # small-loop(output copy): the same copy forest_host_vote_into makes
-        op[i] = out[i]
+        op[unsafe_offset=i] = out[i]
 
 
 def forest_host_strict_predict[RF_INPUT: Bool](handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int,

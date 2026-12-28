@@ -4,10 +4,10 @@ index a7392ff865..b6d43505d7 100644
 +++ b/chem/neuralops_features.mojo
 @@ -42,7 +42,7 @@ def no_atom_feature_point(i: Int, z: FeatIPtr, charge: FeatIPtr, arom: FeatIPtr,
      elif f == NO_ATOM_ELEMENT_SLOTS + 1:
-         v = Int(charge[a])
+         v = Int(charge[unsafe_offset=a])
      else:
--        v = Int(hs[a])
-+        v = Int(hs[a]) + 1  # SABOTAGE neuralops-atom-feature (lane nf-neural-ops)
-     dst[i] = Float32(v)
+-        v = Int(hs[unsafe_offset=a])
++        v = Int(hs[unsafe_offset=a]) + 1  # SABOTAGE neuralops-atom-feature (lane nf-neural-ops)
+     dst[unsafe_offset=i] = Float32(v)
  
  

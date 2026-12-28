@@ -331,7 +331,7 @@ def _f32_vector(member: NativeArchiveDecoded, what: String) raises -> List[Float
     elif layout.dtype == "<f8":
         var src = _F64P(unsafe_from_address=at)
         for i in range(count):  # cpu-route: a float64 vector's one cast, once per load (the file's own words)
-            out[i] = Float32(src[i])
+            out[i] = Float32(src[unsafe_offset=i])
     else:
         raise Error("TypeError: SCVI.load: " + what + " has dtype " + layout.dtype + ", not a float array")
     return out^

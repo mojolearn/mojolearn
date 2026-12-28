@@ -142,7 +142,7 @@ def admitted_raw_word[SWAP: Bool = False](address: Int, item: Int) -> UInt64:
         var bytes = _AI_U8P(unsafe_from_address=address)
         var raw = UInt64(0)
         for byte in range(item):  # native input marshaling: one big-endian word
-            raw = (raw << 8) | UInt64(bytes[byte])
+            raw = (raw << 8) | UInt64(bytes[unsafe_offset=byte])
         return raw
     if item == 4:
         return UInt64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address).unsafe_load[alignment=1](0))
@@ -155,7 +155,7 @@ def admitted_raw_word[SWAP: Bool = False](address: Int, item: Int) -> UInt64:
     var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var raw = UInt64(0)
     for k in range(item):  # native input marshaling: bytes of one item of an unusual width
-        raw |= UInt64(bytes[k]) << UInt64(k * 8)
+        raw |= UInt64(bytes[unsafe_offset=k]) << UInt64(k * 8)
     return raw
 
 

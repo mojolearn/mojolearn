@@ -125,7 +125,7 @@ struct PackedReader(ImplicitlyCopyable, Movable):
         """The tag byte at the reader's place, -1 past the end."""
         if self.at < 0 or self.at >= self.size:
             return -1
-        return Int(_ByteP(unsafe_from_address=self.data)[self.at])
+        return Int(_ByteP(unsafe_from_address=self.data)[unsafe_offset=self.at])
 
     def _take(mut self, tag: Int, what: String) raises:
         if self._tag() != tag:
@@ -137,20 +137,20 @@ struct PackedReader(ImplicitlyCopyable, Movable):
         var p = _ByteP(unsafe_from_address=self.data)
         var k = self.at
         var negative = False
-        if k < self.size and Int(p[k]) == _MINUS:
+        if k < self.size and Int(p[unsafe_offset=k]) == _MINUS:
             negative = True
             k += 1
         var value = 0
         var digits = 0
         while k < self.size:  # small-loop(the digits of one number: at most 19)
-            var c = Int(p[k])
+            var c = Int(p[unsafe_offset=k])
             if c < 48 or c > 57:
                 break
             # (a negative number is built downward, so -2^63, which has no positive Int, is read exactly)
             value = value * 10 - (c - 48) if negative else value * 10 + (c - 48)
             digits += 1
             k += 1
-        if digits == 0 or digits > 19 or k >= self.size or Int(p[k]) != stop:
+        if digits == 0 or digits > 19 or k >= self.size or Int(p[unsafe_offset=k]) != stop:
             raise self._refusal("a number is not ended")
         self.at = k + 1
         return value
@@ -189,7 +189,7 @@ struct PackedReader(ImplicitlyCopyable, Movable):
         var p = _ByteP(unsafe_from_address=self.data)
         var word = UInt64(0)
         for k in range(16):  # small-loop(the 16 hex digits of one float64)
-            var digit = _hex_digit(Int(p[self.at + 1 + k]))
+            var digit = _hex_digit(Int(p[unsafe_offset=self.at + 1 + k]))
             if digit < 0:
                 raise self._refusal("a float's bits are 16 hex digits")
             word = (word << UInt64(4)) | UInt64(digit)
@@ -215,7 +215,7 @@ struct PackedReader(ImplicitlyCopyable, Movable):
         if n == 0:
             return String("")
         var src = _ByteP(unsafe_from_address=self.data)
-        return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=n)))
+        return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(start), length=n)))
 
     def next_text(mut self) raises -> String:
         """A text, written in place or by reference into the pool (one step: module note, THE POOL)."""
@@ -232,8 +232,8 @@ struct PackedReader(ImplicitlyCopyable, Movable):
         var p = _ByteP(unsafe_from_address=self.data)
         var bytes = List[UInt8](capacity=max(n, 1))
         for k in range(n):  # small-loop(the bytes of one cell, once per entry per binary)
-            var high = _hex_digit(Int(p[self.at + 2 * k]))
-            var low = _hex_digit(Int(p[self.at + 2 * k + 1]))
+            var high = _hex_digit(Int(p[unsafe_offset=self.at + 2 * k]))
+            var low = _hex_digit(Int(p[unsafe_offset=self.at + 2 * k + 1]))
             if high < 0 or low < 0:
                 raise self._refusal("bytes are lower-case hex digits")
             bytes.append(UInt8(high * 16 + low))

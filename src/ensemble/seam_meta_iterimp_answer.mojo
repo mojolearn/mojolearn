@@ -20,7 +20,7 @@ def meta_iterimp_seam_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) rais
     (lane w35-core, once per IterativeImputer NEW) assigns the imputer's own entry's one plan and foreign state."""
     if seam == SEAM_META_ENSEMBLE_ENTRY:
         var entry = ensemble_member_v2
-        var code = UnsafePointer(to=entry).bitcast[Int]()[]
+        var code = Pointer(to=entry).unsafe_bitcast[Int]()[]
         _ = entry
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = code
         return True

@@ -230,7 +230,7 @@ def _sq_tracked(x: FP, i: Int, d: Int) -> Float32:
 def _prefetch_row(x: FP, off: Int, d: Int):
     var j = 0
     while j < d:
-        llvm_intrinsic["llvm.prefetch.p0", NoneType]((x + off + j).bitcast[NoneType](), Int32(0), Int32(3), Int32(1))
+        llvm_intrinsic["llvm.prefetch.p0", NoneType]((x.unsafe_offset(off).unsafe_offset(j)).unsafe_bitcast[NoneType](), Int32(0), Int32(3), Int32(1))
         j += 16
 
 
@@ -1556,8 +1556,8 @@ def sgd_mb_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
     # those fits only (the mean step reads l1_ratio for 'elasticnet' only).
     var l1e = Float32(0) if penalty == P_L2 else (Float32(1) if penalty == P_L1 else l1r)
     var dlv = scratch
-    var lv = scratch + batch
-    var parts = lv + batch
+    var lv = scratch.unsafe_offset(batch)
+    var parts = lv.unsafe_offset(batch)
     var sub = mb_sub_size(batch)
     var dblk = mb_dblk(batch)
     var nsub = mb_subs(batch, sub)

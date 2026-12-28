@@ -259,18 +259,18 @@ def _array(call: _CallP, at: Int) raises -> _Arr:
     """Array `at` of the call's array block (grammar C54: the caller's words, borrowed for the call)."""
     if call[].arrays == 0 or at >= call[].array_count:
         return _Arr(0, 0, 0, 0, MEMBER_F32)
-    var data = _INTP(unsafe_from_address=call[].arrays)[at]
+    var data = _INTP(unsafe_from_address=call[].arrays)[unsafe_offset=at]
     if data == 0:
         return _Arr(0, 0, 0, 0, MEMBER_F32)
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[at])
-    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[at])
-    var extents = _I64P(unsafe_from_address=_INTP(unsafe_from_address=call[].array_shapes)[at])
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=at])
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=at])
+    var extents = _I64P(unsafe_from_address=_INTP(unsafe_from_address=call[].array_shapes)[unsafe_offset=at])
     var rows = 1
     var cols = 1
     if rank >= 1:
-        rows = Int(extents[0])
+        rows = Int(extents[unsafe_offset=0])
     for k in range(1, rank):  # small-loop(the array's rank: at most 8)
-        cols *= Int(extents[k])
+        cols *= Int(extents[unsafe_offset=k])
     return _Arr(data, rank, rows, cols, dtype)
 
 
@@ -323,7 +323,7 @@ def _sparse_counts(view: MemberMatrix, mut held: MemberCsr) raises -> ScviCounts
         raise Error("ValueError: SCVI: the sparse X stores no counts")
     if nnz >= 2147483647:
         raise Error("ValueError: SCVI: a sparse X takes fewer than 2^31 stored values")
-    if Int(_I64P(unsafe_from_address=view.data)[0]) == MEMBER_SPARSE_CSR:
+    if Int(_I64P(unsafe_from_address=view.data)[unsafe_offset=0]) == MEMBER_SPARSE_CSR:
         # THE STRUCTURE, ONCE (the door's :165-168): the kernels index by these words and do not test them; a CSC or
         # COO was checked by the conversion that made it, so it is not scanned twice
         var code = csr_structure_code_of[DType.int64, DType.int32](held.words[0], held.words[1], n, d, nnz)
@@ -476,7 +476,7 @@ def _transform_batches(v: SchemaValue) raises -> List[Int]:
             if exact:
                 code = Int(v.exact[k])
             else:
-                var x = source[k]
+                var x = source[unsafe_offset=k]
                 if x != x or x != Float64(Int(x)):
                     raise Error("TypeError: 'float' object cannot be interpreted as an integer")
                 code = Int(x)
@@ -692,7 +692,7 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     if code == SCVI_Q_LATENT:
         if return_dist:
             var variance = List[UInt8](unsafe_uninit_length=n * k * 4)
-            unsafe_memcpy(dest=variance.unsafe_ptr(), src=out.unsafe_ptr() + n * k * 4, count=n * k * 4)
+            unsafe_memcpy(dest=variance.unsafe_ptr(), src=out.unsafe_ptr().unsafe_offset(n * k * 4), count=n * k * 4)
             sink[].append(_f32_field(String("mean"), out^, 2, n, k, 0))
             sink[].append(_f32_field(String("variance"), variance^, 2, n, k, 0))
         else:
@@ -775,7 +775,7 @@ def _f32_vector_of(arr: _Arr, what: String) raises -> List[Float32]:
     elif code == MEMBER_F64:
         var src = _F64P(unsafe_from_address=arr.data)
         for i in range(count):  # cpu-route: a state's restore, once per set_state (the caller's float64 words)
-            out[i] = Float32(src[i])
+            out[i] = Float32(src[unsafe_offset=i])
     else:
         raise Error("TypeError: SCVI.set_state: " + what + " must be a float array")
     return out^
@@ -876,10 +876,10 @@ def _new(call: _CallP) raises -> ScviMemberSlot:
     if call[].param_count < SCVI_WORDS or not call[].params:
         raise Error("member ABI: an SCVI member takes " + String(SCVI_WORDS) + " parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    if Int(w[0]) != SCVI_KIND:
-        raise Error("member ABI: unknown SCVI member kind " + String(Int(w[0])))
+    if Int(w[unsafe_offset=0]) != SCVI_KIND:
+        raise Error("member ABI: unknown SCVI member kind " + String(Int(w[unsafe_offset=0])))
     var slot = ScviMemberSlot()
-    var source = Int(w[SCVI_W_SOURCE])
+    var source = Int(w[unsafe_offset=SCVI_W_SOURCE])
     if source > 0:
         if call[].param_count < SCVI_WORDS + (source + 7) // 8:
             raise Error("member ABI: SCVI.load's path words are short")
@@ -890,7 +890,7 @@ def _new(call: _CallP) raises -> ScviMemberSlot:
         return slot^
     slot.words = List[Float64](length=SCVI_WORDS, fill=0.0)
     for k in range(SCVI_SETTING_WORDS):  # small-loop(the 32 settings words, once per construction)
-        slot.words[k] = w[k]
+        slot.words[k] = w[unsafe_offset=k]
     return slot^
 
 
@@ -947,10 +947,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
             raise Error("member ABI: the SCVI scalars block is four host float64 words (n_genes, n_batch, n_labels, "
                         + "n_epochs)")
         var src = _F64P(unsafe_from_address=x.data)
-        slot[].genes = Int(src[0])
-        slot[].batches = Int(src[1])
-        slot[].labels = Int(src[2])
-        slot[].epochs = Int(src[3])
+        slot[].genes = Int(src[unsafe_offset=0])
+        slot[].batches = Int(src[unsafe_offset=1])
+        slot[].labels = Int(src[unsafe_offset=2])
+        slot[].epochs = Int(src[unsafe_offset=3])
         slot[].imported_scalars = True
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: an SCVI member has no fitted block " + String(call[].block))

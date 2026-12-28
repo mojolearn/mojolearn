@@ -30,54 +30,54 @@ def ccp_collapse_links[PATH: Bool = False](left: CcpI32P, parent: CcpI32P, r_nod
     Returns the step count."""
     var steps = 0
     for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: each branch's leaves and cost)
-        var l = Int(left[i])
+        var l = Int(left[unsafe_offset=i])
         if l == -1:
-            r_branch[i] = r_node[i]
-            n_leaves[i] = 1
+            r_branch[unsafe_offset=i] = r_node[unsafe_offset=i]
+            n_leaves[unsafe_offset=i] = 1
         else:
-            r_branch[i] = r_branch[l] + r_branch[l + 1]
-            n_leaves[i] = n_leaves[l] + n_leaves[l + 1]
+            r_branch[unsafe_offset=i] = r_branch[unsafe_offset=l] + r_branch[unsafe_offset=l + 1]
+            n_leaves[unsafe_offset=i] = n_leaves[unsafe_offset=l] + n_leaves[unsafe_offset=l + 1]
     comptime if PATH:
         var saved = CcpF64P(unsafe_from_address=path)
-        saved[0] = 0.0
-        saved[nodes] = r_branch[0]
+        saved[unsafe_offset=0] = 0.0
+        saved[unsafe_offset=nodes] = r_branch[unsafe_offset=0]
         steps = 1
     var largest = 1.7976931348623157e308  # numpy.finfo(float64).max, scikit-learn's start
-    while Int(left[0]) != -1 and keep[Int(left[0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
+    while Int(left[unsafe_offset=0]) != -1 and keep[unsafe_offset=Int(left[unsafe_offset=0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
         var effective = largest
         var best = -1
         for i in range(nodes):  # small-loop(the tree's nodes: the weakest link among the splits still standing)
-            var l = Int(left[i])
-            if keep[i] == 0 or l == -1 or keep[l] == 0:
+            var l = Int(left[unsafe_offset=i])
+            if keep[unsafe_offset=i] == 0 or l == -1 or keep[unsafe_offset=l] == 0:
                 continue
-            var a = (r_node[i] - r_branch[i]) / Float64(n_leaves[i] - 1)
+            var a = (r_node[unsafe_offset=i] - r_branch[unsafe_offset=i]) / Float64(n_leaves[unsafe_offset=i] - 1)
             if a < effective:
                 effective = a
                 best = i
         if best < 0 or alpha < effective:
             break
         for j in range(best + 1, nodes):  # small-loop(the tree's nodes after it: its branch leaves the tree)
-            var p = Int(parent[j])
-            if p == best or keep[p] == 0:
-                keep[j] = 0
-        var n_pruned = n_leaves[best] - 1
-        n_leaves[best] = 1
-        var r_diff = r_node[best] - r_branch[best]
-        r_branch[best] = r_node[best]
-        var anc = Int(parent[best])  # (audit w643a: its own name, not the loop's `a` above)
+            var p = Int(parent[unsafe_offset=j])
+            if p == best or keep[unsafe_offset=p] == 0:
+                keep[unsafe_offset=j] = 0
+        var n_pruned = n_leaves[unsafe_offset=best] - 1
+        n_leaves[unsafe_offset=best] = 1
+        var r_diff = r_node[unsafe_offset=best] - r_branch[unsafe_offset=best]
+        r_branch[unsafe_offset=best] = r_node[unsafe_offset=best]
+        var anc = Int(parent[unsafe_offset=best])  # (audit w643a: its own name, not the loop's `a` above)
         while anc != -1:  # small-loop(the collapsed split's ancestors)
-            n_leaves[anc] -= n_pruned
-            r_branch[anc] += r_diff
-            anc = Int(parent[anc])
+            n_leaves[unsafe_offset=anc] -= n_pruned
+            r_branch[unsafe_offset=anc] += r_diff
+            anc = Int(parent[unsafe_offset=anc])
         comptime if PATH:
             var saved = CcpF64P(unsafe_from_address=path)
-            saved[steps] = effective
-            saved[nodes + steps] = r_branch[0]
+            saved[unsafe_offset=steps] = effective
+            saved[unsafe_offset=nodes + steps] = r_branch[unsafe_offset=0]
             steps += 1
     comptime if PATH:
         return steps
     var kept = 0
     for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
-        if keep[i] != 0:
+        if keep[unsafe_offset=i] != 0:
             kept += 1
     return kept

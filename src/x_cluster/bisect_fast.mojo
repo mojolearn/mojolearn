@@ -71,8 +71,8 @@ def _bfz_colsum_kernel(x: FPtr, n: Int32, d: Int32, part: FPtr):
             r1 = Int(n)
         var acc = Float32(0)
         for r in range(r0, r1):
-            acc = ftz(acc + ftz(x[r * D + f]))
-        part[c * D + f] = acc
+            acc = ftz(acc + ftz(x[unsafe_offset=r * D + f]))
+        part[unsafe_offset=c * D + f] = acc
 
 
 def _bfz_mean_kernel(part: FPtr, nch: Int32, d: Int32, n: Int32, mean: FPtr):
@@ -82,8 +82,8 @@ def _bfz_mean_kernel(part: FPtr, nch: Int32, d: Int32, n: Int32, mean: FPtr):
     if f < D:
         var acc = Float32(0)
         for c in range(Int(nch)):
-            acc = ftz(acc + part[c * D + f])
-        mean[f] = ftz(identical_div(acc, Float32(Int(n))))
+            acc = ftz(acc + part[unsafe_offset=c * D + f])
+        mean[unsafe_offset=f] = ftz(identical_div(acc, Float32(Int(n))))
 
 
 def _bfz_center_kernel(x: FPtr, total: Int32, d: Int32, mean: FPtr):
@@ -94,7 +94,7 @@ def _bfz_center_kernel(x: FPtr, total: Int32, d: Int32, mean: FPtr):
     var i = Int(block_idx.x) * BFZ_TPB + Int(thread_idx.x)
     var T = Int(total)
     while i < T:
-        x[i] = ftz(ftz(x[i]) - ftz(mean[i % D]))
+        x[unsafe_offset=i] = ftz(ftz(x[unsafe_offset=i]) - ftz(mean[unsafe_offset=i % D]))
         i += stride
 
 
@@ -102,15 +102,15 @@ def _bfz_flag_kernel(node: IPtr, n: Int32, pick: Int32, flags: IPtr):
     """flags[r] = 1 when row r is in leaf `pick`."""
     var r = Int(block_idx.x) * BFZ_TPB + Int(thread_idx.x)
     if r < Int(n):
-        flags[r] = Int32(1) if node[r] == pick else Int32(0)
+        flags[unsafe_offset=r] = Int32(1) if node[unsafe_offset=r] == pick else Int32(0)
 
 
 def _bfz_ids_kernel(flags: IPtr, pos: IPtr, n: Int32, ids: IPtr):
     """ids[pos[r]] = r for the flagged rows (`pos` the exclusive scan): the
     leaf's rows in row order."""
     var r = Int(block_idx.x) * BFZ_TPB + Int(thread_idx.x)
-    if r < Int(n) and flags[r] != Int32(0):
-        ids[Int(pos[r])] = Int32(r)
+    if r < Int(n) and flags[unsafe_offset=r] != Int32(0):
+        ids[unsafe_offset=Int(pos[unsafe_offset=r])] = Int32(r)
 
 
 def _bfz_split_kernel(
@@ -122,11 +122,11 @@ def _bfz_split_kernel(
     the label-1 flag (its scan total is the right child's size)."""
     var t = Int(block_idx.x) * BFZ_TPB + Int(thread_idx.x)
     if t < Int(m):
-        var j = Int(lab[t])
-        node[Int(ids[t])] = rid if j == 1 else lid
-        e0[t] = dd[t * 2] if j == 0 else Float32(0)
-        e1[t] = dd[t * 2 + 1] if j == 1 else Float32(0)
-        one[t] = Int32(j)
+        var j = Int(lab[unsafe_offset=t])
+        node[unsafe_offset=Int(ids[unsafe_offset=t])] = rid if j == 1 else lid
+        e0[unsafe_offset=t] = dd[unsafe_offset=t * 2] if j == 0 else Float32(0)
+        e1[unsafe_offset=t] = dd[unsafe_offset=t * 2 + 1] if j == 1 else Float32(0)
+        one[unsafe_offset=t] = Int32(j)
 
 
 def _bfz_uncenter_kernel(c: FPtr, mean: FPtr, d: Int32, total: Int32, dst: FPtr):
@@ -134,14 +134,14 @@ def _bfz_uncenter_kernel(c: FPtr, mean: FPtr, d: Int32, total: Int32, dst: FPtr)
     child centers), a thread per word."""
     var q = Int(block_idx.x) * BFZ_TPB + Int(thread_idx.x)
     if q < Int(total):
-        dst[q] = ftz(ftz(c[q]) + ftz(mean[q % Int(d)]))
+        dst[unsafe_offset=q] = ftz(ftz(c[unsafe_offset=q]) + ftz(mean[unsafe_offset=q % Int(d)]))
 
 
 def _bfz_label_kernel(node: IPtr, n: Int32, lt: IPtr, labels: IPtr):
     """labels[r] = the leaf index of row r's leaf."""
     var r = Int(block_idx.x) * BFZ_TPB + Int(thread_idx.x)
     if r < Int(n):
-        labels[r] = lt[Int(node[r])]
+        labels[unsafe_offset=r] = lt[unsafe_offset=Int(node[unsafe_offset=r])]
 
 
 def _release_scan(mut ops: DeviceOps, prefix: Int) raises:
@@ -263,7 +263,7 @@ def bisect_entry_ptr(
                 ops._fp(e0), ops._fp(e1), ops._ip(one_s), grid_dim=(m + BFZ_TPB - 1) // BFZ_TPB, block_dim=BFZ_TPB,
             )
             ops.ctx.enqueue_function[_bfz_uncenter_kernel](
-                ops._fp(cs), ops._fp(mean_s), Int32(d), Int32(2 * d), ops._fp(cent_all) + lid * d,
+                ops._fp(cs), ops._fp(mean_s), Int32(d), Int32(2 * d), ops._fp(cent_all).unsafe_offset(lid * d),
                 grid_dim=(2 * d + BFZ_TPB - 1) // BFZ_TPB, block_dim=BFZ_TPB,
             )
             var sc0 = ops.sum_ff(e0, -1, -1, m, FM_VAL)

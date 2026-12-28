@@ -5,14 +5,14 @@ diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
          var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
          var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
          pas_stage_simulate[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
--                           sim, u, u, NlmeArena(lp, lp + HdWords[X].E))
-+                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(lp, lp + HdWords[X].E))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
+-                           sim, u, u, NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
++                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
          _ = lw^
      else:
-         var wp = ws + u * HdWords[X].WORDS
+         var wp = ws.unsafe_offset(u * HdWords[X].WORDS)
          pas_stage_simulate[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
--                           sim, u, u, NlmeArena(wp, wp + HdWords[X].E))
-+                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(wp, wp + HdWords[X].E))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
+-                           sim, u, u, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
++                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
 
 
  @always_inline

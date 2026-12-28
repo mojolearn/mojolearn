@@ -51,14 +51,14 @@ comptime ListP = MutPointer[UInt64, MutAnyOrigin]
 
 @always_inline
 def _chance(p: ListP, i: Int, mirrored: Bool) -> D64:
-    return dsub(D64_ONE, p[i]) if mirrored else p[i]
+    return dsub(D64_ONE, p[unsafe_offset=i]) if mirrored else p[unsafe_offset=i]
 
 
 @always_inline
 def _is_open(p: ListP, i: Int) -> Bool:
     """The trial is not certain, as `_certain` counts them: read from p itself, for 1 - p is 1 to rounding at a p below 1e-16 (lane
     w831: such a trial was counted and its factor left out: poisson_binom([1e-20, .5, .5]).sf(1) answered .75 for .25)."""
-    return dgt(p[i], D64_ZERO) and dlt(p[i], D64_ONE)
+    return dgt(p[unsafe_offset=i], D64_ZERO) and dlt(p[unsafe_offset=i], D64_ONE)
 
 
 def _certain(p: ListP, n: Int) -> SIMD[DType.uint64, 4]:
@@ -67,12 +67,12 @@ def _certain(p: ListP, n: Int) -> SIMD[DType.uint64, 4]:
     var open_ = 0
     var mean = D64_ZERO
     for i in range(n):  # small-loop(the trials of one scalar's law)
-        if not (dge(p[i], D64_ZERO) and dle(p[i], D64_ONE)):
+        if not (dge(p[unsafe_offset=i], D64_ZERO) and dle(p[unsafe_offset=i], D64_ONE)):
             return SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_NAN, D64_ZERO)
-        mean = dadd(mean, p[i])
-        if deq(p[i], D64_ONE):
+        mean = dadd(mean, p[unsafe_offset=i])
+        if deq(p[unsafe_offset=i], D64_ONE):
             sure += 1
-        elif not deq(p[i], D64_ZERO):
+        elif not deq(p[unsafe_offset=i], D64_ZERO):
             open_ += 1
     return SIMD[DType.uint64, 4](dfrom_int(sure), dfrom_int(open_), mean, D64_ONE)
 
@@ -114,7 +114,7 @@ def _pb_sum(k: Int, p: ListP, n: Int, open_: Int, mirrored: Bool, cumulative: Bo
     if k == 0 or (k == open_ and not cumulative):
         var total = D64_ZERO
         for i in range(n):  # small-loop(the trials)
-            var c = p[i]
+            var c = p[unsafe_offset=i]
             if dgt(c, D64_ZERO) and dlt(c, D64_ONE):
                 total = dadd(total, dlog(c) if (k == 0) == mirrored else sd_log1p(dneg(c)))
         return total
@@ -203,7 +203,7 @@ def pbinom_stat(which: Int, p: ListP, n: Int) -> D64:
     var m3 = D64_ZERO
     var m4 = D64_ZERO
     for i in range(n):  # small-loop(the trials)
-        var c = p[i]
+        var c = p[unsafe_offset=i]
         var v = dmul(c, dsub(D64_ONE, c))
         m1 = dadd(m1, c)
         m2 = dadd(m2, v)

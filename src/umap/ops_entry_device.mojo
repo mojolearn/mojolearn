@@ -115,7 +115,7 @@ def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
     (core/neighbors_entry_table_umap.mojo), or none."""
     if na < first + 4:
         return UmapFitOut.none()
-    return UmapFitOut(a[first], a[first + 1], a[first + 2], a[first + 3])
+    return UmapFitOut(a[unsafe_offset=first], a[unsafe_offset=first + 1], a[unsafe_offset=first + 2], a[unsafe_offset=first + 3])
 
 
 def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
@@ -127,22 +127,22 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
     # fold-fitted state) one more, and only the graph operations pay their own.
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
-        var n = p[0]
-        var d = p[1]
-        var output = f32_ptr(a[1])
+        var n = p[unsafe_offset=0]
+        var d = p[unsafe_offset=1]
+        var output = f32_ptr(a[unsafe_offset=1])
         var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
         var embedding: List[Float32]
-        if a[0] < 0:
+        if a[unsafe_offset=0] < 0:
             # THE SLOT FORM (lane vdf-scope-cluster7): X is a metrics-store slot (a fold taken on the device);
             # the same body as the host form after its upload, so the same bits.
             var fo = _fit_out(a, na, 2)
-            var d_x = metrics_store_buffer(fold_x_slot(a[0]), n * d)
+            var d_x = metrics_store_buffer(fold_x_slot(a[unsafe_offset=0]), n * d)
             embedding = sparse_fit_transform_device(ctx, d_x, n, d, config, out_indptr=fo.indptr,
                                                     out_indices=fo.indices, out_data=fo.data, out_ab=fo.ab)
             _ = d_x^
         else:
             var fo = _fit_out(a, na, 2)
-            var x = _load(a[0], n * d)
+            var x = _load(a[unsafe_offset=0], n * d)
             embedding = umap_fit_transform(ctx, x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
                                            out_data=fo.data, out_ab=fo.ab)
         ctx.synchronize()
@@ -155,14 +155,14 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
     if operation == UMAP_OP_FIT_EX:
         var config = umap_fit_ex_config(a, p, np, f)
         var fo = _fit_out(a, na, 4)
-        var n = p[0]
-        var d = p[1]
-        var tkind = p[8]
-        var tdims = p[9]
-        var tk = p[10]
-        var tw = Float32(f[9])
-        var init_addr = a[2]
-        var target_addr = a[3]
+        var n = p[unsafe_offset=0]
+        var d = p[unsafe_offset=1]
+        var tkind = p[unsafe_offset=8]
+        var tdims = p[unsafe_offset=9]
+        var tk = p[unsafe_offset=10]
+        var tw = Float32(f[unsafe_offset=9])
+        var init_addr = a[unsafe_offset=2]
+        var target_addr = a[unsafe_offset=3]
         var init = List[Float32]()
         if init_addr != 0:
             init = _load(init_addr, n * config.n_components)
@@ -171,17 +171,17 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         var target = List[Float32]()
         if tkind != 0:
             target = _load(target_addr, n * tdims)
-        var output = f32_ptr(a[1])
+        var output = f32_ptr(a[unsafe_offset=1])
         var embedding = List[Float32]()
-        if a[0] < 0:
+        if a[unsafe_offset=0] < 0:
             # THE SLOT FORM (lane vdf-scope-cluster7): X is a metrics-store slot.
-            var d_x = metrics_store_buffer(fold_x_slot(a[0]), n * d)
+            var d_x = metrics_store_buffer(fold_x_slot(a[unsafe_offset=0]), n * d)
             with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
                 embedding = sparse_fit_transform_device(ctx, d_x, n, d, config, init, target, tkind, tdims, tk, tw,
                                                         fo.indptr, fo.indices, fo.data, fo.ab)
             _ = d_x^
         else:
-            var x = _load(a[0], n * d)
+            var x = _load(a[unsafe_offset=0], n * d)
             with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
                 embedding = sparse_fit_transform(ctx, x, n, d, config, init, target, tkind, tdims, tk, tw,
                                                  fo.indptr, fo.indices, fo.data, fo.ab)
@@ -194,14 +194,14 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
     if operation >= UMAP_OP_ROWS_READ:
         if operation == UMAP_OP_ROWS_READ:
             # a metrics-store row slot into host words (a fold-fitted state's first export of its rows)
-            if a[0] >= 0:
+            if a[unsafe_offset=0] >= 0:
                 raise Error("umap ops: a rows read takes a store slot word")
-            var count = p[0]
+            var count = p[unsafe_offset=0]
             if count > 0:
                 var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
-                var held = metrics_store_buffer(fold_x_slot(a[0]), count)
+                var held = metrics_store_buffer(fold_x_slot(a[unsafe_offset=0]), count)
                 var head = held.create_sub_buffer[DType.float32](0, count)
-                ctx.enqueue_copy(dst_ptr=f32_ptr(a[1]), src_buf=head)
+                ctx.enqueue_copy(dst_ptr=f32_ptr(a[unsafe_offset=1]), src_buf=head)
                 ctx.synchronize()
                 _ = head^
                 _ = held^
@@ -213,14 +213,14 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
             # name; no caller ever sent this operation one of those) and are copied there; the distances' three
             # addresses may be hand-off words too (`umap_neighbors_graph_device`).
             var gconfig = umap_graph_config(p, f)
-            var gn = p[0]
-            var gd = p[1]
+            var gn = p[unsafe_offset=0]
+            var gd = p[unsafe_offset=1]
             var gctx = process_ctx[UMAP_DEVCTX_SLOT]()
             var gx = gctx.enqueue_create_buffer[DType.float32](max(gn * gd, 1))
             if gn * gd > 0:
-                fold_x_fill(gctx, gx, a[0], gn * gd)
-            var edges = umap_neighbors_graph_device(gctx, gx, gn, gd, gconfig, a[1], a[2], a[3],
-                                                    UmapFitOut(a[4], a[5], a[6], 0))
+                fold_x_fill(gctx, gx, a[unsafe_offset=0], gn * gd)
+            var edges = umap_neighbors_graph_device(gctx, gx, gn, gd, gconfig, a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
+                                                    UmapFitOut(a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], 0))
             _ = gx^
             return edges
         if operation >= UMAP_OP_FIT_KNN:
@@ -229,40 +229,40 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
             return _fit_supplied_device(operation, a, p, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
-        if a[0] < 0:
+        if a[unsafe_offset=0] < 0:
             raise Error("umap ops: the fitted graph reads host rows only (a store slot word was sent)")
         var fgconfig = umap_fit_graph_config(a, p, np, f)
-        var fgn = p[0]
-        var fgd = p[1]
-        var fgkind = p[8]
-        var fgdims = p[9]
-        var fgx = _load(a[0], fgn * fgd)
+        var fgn = p[unsafe_offset=0]
+        var fgd = p[unsafe_offset=1]
+        var fgkind = p[unsafe_offset=8]
+        var fgdims = p[unsafe_offset=9]
+        var fgx = _load(a[unsafe_offset=0], fgn * fgd)
         var fgtarget = List[Float32]()
         if fgkind != 0:
-            fgtarget = _load(a[1], fgn * fgdims)
+            fgtarget = _load(a[unsafe_offset=1], fgn * fgdims)
         var fgedges = 0
         # lane w530-t16: the nine-address form asks the graph's k-NN, sigmas and rhos too (one compare otherwise)
-        var fgknn = UmapKnnOut(a[5], a[6], a[7], a[8]) if na == 9 else UmapKnnOut.none()
+        var fgknn = UmapKnnOut(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8]) if na == 9 else UmapKnnOut.none()
         fgknn.check_whole()  # lane w611a: asked, all four destinations named
         with process_ctx[UMAP_DEVCTX_SLOT]() as fgctx:
-            fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
-                                     UmapFitOut(a[2], a[3], a[4], 0), fgknn)
+            fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[unsafe_offset=10], Float32(f[unsafe_offset=9]),
+                                     UmapFitOut(a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], 0), fgknn)
         return fgedges
     # UMAP_OP_TRANSFORM (the layout check refused any other id)
     var config = umap_transform_config(p, np, f)
-    var n = p[0]
-    var rows = p[1]
-    var d = p[2]
-    var fitted = _load(a[1], n * config.n_components)
-    var output = f32_ptr(a[3])
+    var n = p[unsafe_offset=0]
+    var rows = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var fitted = _load(a[unsafe_offset=1], n * config.n_components)
+    var output = f32_ptr(a[unsafe_offset=3])
     var embedding = List[Float32]()
-    if a[0] < 0 or a[2] < 0:
+    if a[unsafe_offset=0] < 0 or a[unsafe_offset=2] < 0:
         # THE SLOT FORM (lane vdf-scope-cluster7): the training rows (a fitted-rows slot) and / or the queries (a
         # fold slot) are metrics-store slots; a host word of the other goes up once. `transform_device` is the
         # host form's own body after its uploads.
         var ctx = process_ctx[UMAP_DEVCTX_SLOT]()
-        var dx = _rows_buffer(ctx, a[0], n * d)
-        var dq = _rows_buffer(ctx, a[2], rows * d)
+        var dx = _rows_buffer(ctx, a[unsafe_offset=0], n * d)
+        var dq = _rows_buffer(ctx, a[unsafe_offset=2], rows * d)
         if rows == n and _same_words_device(ctx, dx, dq, n * d):
             # the member's same-input reuse (`umap_transform_reuses_fit`), made here on the device words
             embedding = fitted.copy()
@@ -271,8 +271,8 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         _ = dx^
         _ = dq^
     else:
-        var training = _load(a[0], n * d)
-        var queries = _load(a[2], rows * d)
+        var training = _load(a[unsafe_offset=0], n * d)
+        var queries = _load(a[unsafe_offset=2], rows * d)
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
             embedding = umap_transform(ctx, training, fitted, queries, n, rows, d, config)
     if len(embedding) != rows * config.n_components:
@@ -288,30 +288,30 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: Umap
     words, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the entry's body
     (umap/supplied_graph.mojo), the embedding's checks and store as the fits make them."""
     var config = umap_fit_supplied_config(a, p, f)
-    var n = p[0]
-    var tkind = p[8]
-    var tdims = p[9]
-    var nnz = p[12]
+    var n = p[unsafe_offset=0]
+    var tkind = p[unsafe_offset=8]
+    var tdims = p[unsafe_offset=9]
+    var nnz = p[unsafe_offset=12]
     var init = List[Float32]()
-    if a[1] != 0:
-        init = _load(a[1], n * config.n_components)
+    if a[unsafe_offset=1] != 0:
+        init = _load(a[unsafe_offset=1], n * config.n_components)
         if not _device_finite(init):
             raise Error("UMAP initial embedding must be finite")
-    var fo = UmapFitOut(a[6], a[7], a[8], a[9])
-    var output = f32_ptr(a[0])
+    var fo = UmapFitOut(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])
+    var output = f32_ptr(a[unsafe_offset=0])
     var embedding = List[Float32]()
     if operation == UMAP_OP_FIT_KNN:
         var target = List[Float32]()
         if tkind != 0:
-            target = _load(a[2], n * tdims)
+            target = _load(a[unsafe_offset=2], n * tdims)
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
-            embedding = umap_fit_from_knn_csr(ctx, a[3], a[4], a[5], n, nnz, config, init, target, tkind, tdims,
-                                              p[10], Float32(f[9]), fo)
+            embedding = umap_fit_from_knn_csr(ctx, a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], n, nnz, config, init, target, tkind, tdims,
+                                              p[unsafe_offset=10], Float32(f[unsafe_offset=9]), fo)
     else:
         if tkind != 0:
             raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
-            embedding = umap_fit_from_connectivities(ctx, a[3], a[4], a[5], n, nnz, config, init, fo)
+            embedding = umap_fit_from_connectivities(ctx, a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], n, nnz, config, init, fo)
     if len(embedding) != n * config.n_components:
         raise Error("UMAP returned an unexpected embedding shape")
     if not _device_finite(embedding):

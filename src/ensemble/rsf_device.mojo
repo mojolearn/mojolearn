@@ -71,11 +71,11 @@ def rsf_curves_kernel(shares: RF32, left: RI32, curves: RF32, slots_in: Int32, n
     if t >= Int(nodes_in):
         return
     var w = 2 * Int(slots_in)
-    if Int(left[t]) == -1:
-        rsf_leaf_curves(shares + t * w, curves + t * w, Int(slots_in))
+    if Int(left[unsafe_offset=t]) == -1:
+        rsf_leaf_curves(shares.unsafe_offset(t * w), curves.unsafe_offset(t * w), Int(slots_in))
     else:
         for k in range(w):  # small-loop(over one node's curve words)
-            curves[t * w + k] = Float32(0)
+            curves[unsafe_offset=t * w + k] = Float32(0)
 
 
 def rsf_predict_kernel(x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left: RI32, curves: RF32, chf: RF32,
@@ -87,7 +87,7 @@ def rsf_predict_kernel(x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left:
         return
     var slots = Int(slots_in)
     rsf_predict_row(Int(first_in) + t, x, Int(d_in), offsets, colid, quesval, left, curves, Int(trees_in), slots,
-                    chf, surv, risk, ws + t * (2 * slots))
+                    chf, surv, risk, ws.unsafe_offset(t * (2 * slots)))
 
 
 def rsf_leaf_risk_kernel(curves: RF32, left: RI32, risk: RF32, slots_in: Int32, nodes_in: Int32):
@@ -95,10 +95,10 @@ def rsf_leaf_risk_kernel(curves: RF32, left: RI32, risk: RF32, slots_in: Int32, 
     var t = _gid()
     if t >= Int(nodes_in):
         return
-    if Int(left[t]) == -1:
-        risk[t] = rsf_leaf_risk(curves + t * (2 * Int(slots_in)), Int(slots_in))
+    if Int(left[unsafe_offset=t]) == -1:
+        risk[unsafe_offset=t] = rsf_leaf_risk(curves.unsafe_offset(t * (2 * Int(slots_in))), Int(slots_in))
     else:
-        risk[t] = Float32(0)
+        risk[unsafe_offset=t] = Float32(0)
 
 
 def _rsf_ctx() raises -> DeviceContext:
@@ -180,17 +180,17 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var shares = List[Float32](length=max(total * w, 1), fill=Float32(0))
     var at = 0
     for t in range(n_trees):  # driver-loop: over the fitted trees
-        offsets[t] = Int32(at)
+        offsets[unsafe_offset=t] = Int32(at)
         ref tree = forest.trees[t]
         var k = len(tree.sparsetree)
         for node in range(k):  # driver-loop: over one tree's nodes (structure copies)
             var nd = tree.sparsetree[node]
-            colid[at + node] = nd.ColumnId()
-            quesval[at + node] = nd.QueryValue()
-            left[at + node] = Int32(Int(nd.LeftChildId()))
-        unsafe_memcpy(dest=shares.unsafe_ptr() + at * w, src=tree.vector_leaf.unsafe_ptr(), count=k * w)
+            colid[unsafe_offset=at + node] = nd.ColumnId()
+            quesval[unsafe_offset=at + node] = nd.QueryValue()
+            left[unsafe_offset=at + node] = Int32(Int(nd.LeftChildId()))
+        unsafe_memcpy(dest=shares.unsafe_ptr().unsafe_offset(at * w), src=tree.vector_leaf.unsafe_ptr(), count=k * w)
         at += k
-    offsets[n_trees] = Int32(at)
+    offsets[unsafe_offset=n_trees] = Int32(at)
     # every leaf's curves on the device, one thread per node (F4)
     var dshares = _up_f32(ctx, Int(shares.unsafe_ptr()), total * w)
     var dleft = _up_i32(ctx, a[5], total)
@@ -200,7 +200,7 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         grid_dim=(_grid(total), 1, 1), block_dim=(RSF_TPB, 1, 1))
     ctx.synchronize()
     _download(ctx, dcurves, total * w, a[6])
-    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[7])[FI_NODES] = Float32(total)
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[7])[unsafe_offset=FI_NODES] = Float32(total)
     _ = dx^
     _ = dy^
     _ = dsw^

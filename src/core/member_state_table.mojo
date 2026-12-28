@@ -42,7 +42,7 @@ Cost: mint and release are one locked append / free-list operation each; `member
 lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
-from std.memory import UnsafePointer  # `_lock_word`'s table (what core/shared_slot.mojo hands out)
+from std.memory import Pointer  # `_lock_word`'s table (what core/shared_slot.mojo hands out)
 from std.atomic import Atomic, Ordering  # `member_state_streams_seen` / `_note`
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
@@ -68,7 +68,7 @@ from core.member_state_entry import member_state_find_held, _entry_address
 
 
 @always_inline
-def _lock_word(table: UnsafePointer[MemberStateTable, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+def _lock_word(table: Pointer[MemberStateTable, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
     """The table's lock word, for `shared_slot_lock` / `_unlock`: the one place its address is taken (lane w784: every
     function of this file took it itself). The word lives as long as the table, which is the process's."""
     return rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
@@ -228,7 +228,7 @@ def _release_entry(handle: Int) -> List[Int]:
         var table = _TABLE.get_or_create_ptr()
         var lock = _lock_word(table)
         shared_slot_lock(lock)
-        var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+        var base = table[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
         if base != 0:
             var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
             if (entry[].live or entry[].free_pending) and entry[].generation == generation:

@@ -665,9 +665,9 @@ def _text_model_span(words: _F64P, count: Int) raises -> List[Int]:
     var hot = List[Int]()
     var head = _feature_tail(words, count, cat, hot)
     var span: List[Int] = [-1, 0]
-    if Int(words[0]) != _KIND_TEXT_MODEL:
+    if Int(words[unsafe_offset=0]) != _KIND_TEXT_MODEL:
         return span^
-    var model_count = Int(words[head - 1]) if head >= 2 else -1
+    var model_count = Int(words[unsafe_offset=head - 1]) if head >= 2 else -1
     if model_count < 0 or head - 1 - model_count < 2:
         raise Error("member ABI: a GradientBoosting.from_text state's saved model words do not fit its words")
     span[0] = head - 1 - model_count
@@ -686,23 +686,23 @@ def _text_model_import[I: GbdtMemberImage](call: _CallPtr, words: _F64P, first: 
     if count < 7:
         raise Error("member ABI: a GradientBoosting.from_text state's saved model words are [bytes, text words, features, approx_dim, "
                     + "n_classes, bias, map count, map halves]")
-    var nbytes = Int(words[first])
+    var nbytes = Int(words[unsafe_offset=first])
     var text_words = (nbytes + 3) // 4
     if nbytes < 1 or 1 + text_words + 5 > count:
         raise Error("member ABI: the GradientBoosting.from_text model text words are shorter than its byte count")
     var packed = List[Int32](length=text_words, fill=Int32(0))
     for k in range(text_words):  # small-loop(the model text's words, once per construction)
-        packed[k] = bitcast[DType.int32](UInt32(Int(words[first + 1 + k])))
+        packed[k] = bitcast[DType.int32](UInt32(Int(words[unsafe_offset=first + 1 + k])))
     var at = first + 1 + text_words
-    var map_count = Int(words[at + 4])
+    var map_count = Int(words[unsafe_offset=at + 4])
     if map_count < 0 or at + 5 + 2 * map_count != first + count:
         raise Error("member ABI: the GradientBoosting.from_text category map words do not fit its model words")
     var cat_map = List[UInt64](length=max(map_count, 1), fill=UInt64(0))
     for k in range(map_count):  # small-loop(the category map's words, once per construction)
-        var low = UInt64(Int(words[at + 5 + 2 * k]))
-        var high = UInt64(Int(words[at + 6 + 2 * k]))
+        var low = UInt64(Int(words[unsafe_offset=at + 5 + 2 * k]))
+        var high = UInt64(Int(words[unsafe_offset=at + 6 + 2 * k]))
         cat_map[k] = low | (high << 32)
-    var scalars: List[Float64] = [words[at], words[at + 1], words[at + 2], words[at + 3], 0.0, 0.0, 0.0,
+    var scalars: List[Float64] = [words[unsafe_offset=at], words[unsafe_offset=at + 1], words[unsafe_offset=at + 2], words[unsafe_offset=at + 3], 0.0, 0.0, 0.0,
                                   Float64(nbytes), 0.0]
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var block = call[].block
@@ -736,15 +736,15 @@ def _feature_tail(words: _F64P, count: Int, mut cat: List[Int], mut hot: List[In
     it (the kind word and the config)."""
     if count < 4:
         raise Error("member ABI: a Gbdt member takes its kind word, its config words and its feature-list tail")
-    var h = Int(words[count - 1])
-    var c = Int(words[count - 2])
+    var h = Int(words[unsafe_offset=count - 1])
+    var c = Int(words[unsafe_offset=count - 2])
     if h < 0 or c < 0 or c + h + 4 > count:
         raise Error("member ABI: a Gbdt member's feature-list tail does not fit its words")
     var start = count - 2 - c - h
     for i in range(c):  # small-loop(cat_features)
-        cat.append(Int(words[start + i]))
+        cat.append(Int(words[unsafe_offset=start + i]))
     for i in range(h):  # small-loop(one_hot_features)
-        hot.append(Int(words[start + c + i]))
+        hot.append(Int(words[unsafe_offset=start + c + i]))
     return start
 
 
@@ -752,7 +752,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var cat = List[Int]()
     var hot = List[Int]()
     var head = _feature_tail(words, count, cat, hot)
-    var kind = _kind_word(words[0])
+    var kind = _kind_word(words[unsafe_offset=0])
     # Kind word 6 (lane M-GBDT): THE SAVED MODEL before the feature-list tail, its word count last (`_KIND_TEXT_MODEL`);
     # the config words end where it starts. The model itself is imported after NEW by `_member` (`_text_model_import`)
     var model = _text_model_span(words, count)
@@ -764,15 +764,15 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var ff_l2 = 0.0
     var ff_seed = 0
     if kind == _KIND_FEATURE_FREQ:
-        var s_count = Int(words[head - 1]) if head >= 1 else -1
+        var s_count = Int(words[unsafe_offset=head - 1]) if head >= 1 else -1
         if s_count < 2 or head - 1 - s_count - 3 < 1:
             raise Error("member ABI: an ExperimentalTwoLevelFeatureFreq member takes its settings and source columns")
         for i in range(s_count):  # small-loop(the source columns)
-            sources.append(Int(words[head - 1 - s_count + i]))
+            sources.append(Int(words[unsafe_offset=head - 1 - s_count + i]))
         var at = head - 1 - s_count - 3
-        ff_rate = words[at]
-        ff_l2 = words[at + 1]
-        ff_seed = seed_of_word(words[at + 2])  # the seed's int64 bits (core/gbdt_schema.mojo gbdt_feature_freq_hook)
+        ff_rate = words[unsafe_offset=at]
+        ff_l2 = words[unsafe_offset=at + 1]
+        ff_seed = seed_of_word(words[unsafe_offset=at + 2])  # the seed's int64 bits (core/gbdt_schema.mojo gbdt_feature_freq_hook)
         head = at
     # Kind 4: the five OrderedRMSE settings before the feature-list tail (module note).
     var od_trees = 0
@@ -784,11 +784,11 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         if head - 5 < 2:
             raise Error("member ABI: an OrderedRMSE member takes its five settings")
         var at = head - 5
-        od_trees = Int(words[at])
-        od_depth = Int(words[at + 1])
-        od_border = Int(words[at + 2])
-        od_rate = words[at + 3]
-        od_l2 = words[at + 4]
+        od_trees = Int(words[unsafe_offset=at])
+        od_depth = Int(words[unsafe_offset=at + 1])
+        od_border = Int(words[unsafe_offset=at + 2])
+        od_rate = words[unsafe_offset=at + 3]
+        od_l2 = words[unsafe_offset=at + 4]
         head = at
     # Kinds 0 and 2 (lanes w520-s4, w520-s4a): the scikit-learn classes' `_SK_WORDS` before the feature-list tail.
     var sk = List[Float64]()
@@ -799,7 +799,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         var at = head - _SK_WORDS
         sk = List[Float64](length=_SK_WORDS, fill=0.0)
         for i in range(_SK_WORDS):  # small-loop(the scikit-learn words, once per NEW)
-            sk[i] = words[at + i]
+            sk[i] = words[unsafe_offset=at + i]
         var form = Int(sk[_SK_W_MF_FORM])
         var family = Int(sk[_SK_W_FAMILY])
         var early = Int(sk[_SK_W_EARLY])
@@ -953,7 +953,7 @@ def _fold_keys(keys: MemberMatrix, fold: MemberFoldX, base_rows: Int, mut keep: 
         var c = unit // per
         var lo = (unit % per) * _FOLD_KEY_CHUNK
         for r in range(lo, min(rows, lo + _FOLD_KEY_CHUNK)):  # native data loop (one task's keys of one column)
-            dst[c * rows + r] = src[c * base_rows + Int(index[r])]
+            dst[unsafe_offset=c * rows + r] = src[unsafe_offset=c * base_rows + Int(index[unsafe_offset=r])]
 
     host_parallelize(task, tasks, 2 * n_cat * rows)
     return MemberMatrix(Int(keep.unsafe_ptr()), n_cat, rows, MEMBER_I64)
@@ -989,7 +989,7 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
     def place(unit: Int) {imm pos, imm index, imm rows}:
         var lo = unit * _FOLD_KEY_CHUNK
         for r in range(lo, min(rows, lo + _FOLD_KEY_CHUNK)):  # native data loop (one task's fold rows)
-            pos[Int(index[r])] = Int64(r)
+            pos[unsafe_offset=Int(index[unsafe_offset=r])] = Int64(r)
 
     host_parallelize(place, row_tasks, 4 * rows)
     var repeats = List[UInt8](length=row_tasks, fill=UInt8(0))
@@ -998,8 +998,8 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
     def verify(unit: Int) {imm pos, imm index, imm rows, imm rep_p}:
         var lo = unit * _FOLD_KEY_CHUNK
         for r in range(lo, min(rows, lo + _FOLD_KEY_CHUNK)):  # native data loop (one task's fold rows)
-            if pos[Int(index[r])] != Int64(r):
-                rep_p[unit] = UInt8(1)
+            if pos[unsafe_offset=Int(index[unsafe_offset=r])] != Int64(r):
+                rep_p[unsafe_offset=unit] = UInt8(1)
                 return
 
     host_parallelize(verify, row_tasks, 4 * rows)
@@ -1029,11 +1029,11 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
             var w0 = _fold_pair_end(data, wide, 2 * i, base_rows)
             var w1 = _fold_pair_end(data, wide, 2 * i + 1, base_rows)
             if w0 < 0 or w1 < 0 or w0 == w1:
-                first_p[unit] = i  # the door's refusal of the first bad pair (below)
+                first_p[unsafe_offset=unit] = i  # the door's refusal of the first bad pair (below)
                 return
-            if pos[w0] >= 0 and pos[w1] >= 0:
+            if pos[unsafe_offset=w0] >= 0 and pos[unsafe_offset=w1] >= 0:
                 kept += 1
-        cnt[unit + 1] = kept
+        cnt[unsafe_offset=unit + 1] = kept
 
     host_parallelize(count, pair_tasks, 16 * m)  # a pair: two ends read, tested and looked up
     for t in range(pair_tasks):  # small-loop(tasks): the first task that noted a bad pair (index order)
@@ -1050,16 +1050,16 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
     def write(unit: Int) {imm data, imm wide, imm pos, imm cnt, imm m, imm base_rows, imm out, imm out_w,
                           imm weighted, imm wsrc}:
         var lo = unit * _FOLD_KEY_CHUNK
-        var at = cnt[unit]
+        var at = cnt[unsafe_offset=unit]
         var ws = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wsrc)
         for i in range(lo, min(m, lo + _FOLD_KEY_CHUNK)):  # native data loop (one task's pairs)
             var w0 = _fold_pair_end(data, wide, 2 * i, base_rows)
             var w1 = _fold_pair_end(data, wide, 2 * i + 1, base_rows)
-            if pos[w0] >= 0 and pos[w1] >= 0:
-                out[2 * at] = pos[w0]
-                out[2 * at + 1] = pos[w1]
+            if pos[unsafe_offset=w0] >= 0 and pos[unsafe_offset=w1] >= 0:
+                out[unsafe_offset=2 * at] = pos[unsafe_offset=w0]
+                out[unsafe_offset=2 * at + 1] = pos[unsafe_offset=w1]
                 if weighted:
-                    out_w[at] = ws[i]
+                    out_w[unsafe_offset=at] = ws[unsafe_offset=i]
                 at += 1
 
     host_parallelize(write, pair_tasks, 16 * m)
@@ -1266,7 +1266,7 @@ def _column_major(src: Int, rows: Int, cols: Int) -> List[Float32]:
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm cols}:
         for j in range(unit * chunk, min((unit + 1) * chunk, cols)):  # native data loop (one host task's columns)
             for i in range(rows):  # native data loop (the column's rows)
-                target[j * rows + i] = source[i * cols + j]
+                target[unsafe_offset=j * rows + i] = source[unsafe_offset=i * cols + j]
 
     host_parallelize(task, tasks)
     return out^
@@ -1282,8 +1282,8 @@ def _has_nan(src: Int, count: Int) -> Bool:
 
     def task(unit: Int) {imm source, imm marks, imm chunk, imm count}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's cells)
-            if source[i] != source[i]:
-                marks[unit] = 1
+            if source[unsafe_offset=i] != source[unsafe_offset=i]:
+                marks[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(task, tasks)
@@ -1311,14 +1311,14 @@ def _code_classes(src: Int, rows: Int, loss: String) raises -> Int:
 
     def scan(unit: Int) {imm source, imm lo_p, imm hi_p, imm bad_p, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var v = source[i]
+            var v = source[unsafe_offset=i]
             # (a float32 at or above 2**24 is an integer; Int() of it is exact
             # below 1e15, and such a code is past the rows: not dense, below.)
             if not isfinite(v) or v < 0 or (v < Float32(1.0e15) and Float32(Int(v)) != v):
-                bad_p[unit] = 1
+                bad_p[unsafe_offset=unit] = 1
                 return
-            lo_p[unit] = min(lo_p[unit], v)
-            hi_p[unit] = max(hi_p[unit], v)
+            lo_p[unsafe_offset=unit] = min(lo_p[unsafe_offset=unit], v)
+            hi_p[unsafe_offset=unit] = max(hi_p[unsafe_offset=unit], v)
 
     host_parallelize(scan, tasks)
     var low = Float32(3.0e38)
@@ -1341,7 +1341,7 @@ def _code_classes(src: Int, rows: Int, loss: String) raises -> Int:
 
     def mark(unit: Int) {imm source, imm seen_p, imm chunk, imm rows, imm width}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            seen_p[unit * width + Int(source[i])] = 1
+            seen_p[unsafe_offset=unit * width + Int(source[unsafe_offset=i])] = 1
 
     host_parallelize(mark, tasks)
     var k = 0
@@ -1379,11 +1379,11 @@ def _class_codes_f32(src: Int, rows: Int, classes: Int) raises -> List[Float32]:
 
     def task(unit: Int) {imm source, imm target, imm bad_p, imm chunk, imm rows, imm top}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var c = source[i]
+            var c = source[unsafe_offset=i]
             if c < 0 or c > top:
-                bad_p[unit] = 1
+                bad_p[unsafe_offset=unit] = 1
                 return
-            target[i] = Float32(c)
+            target[unsafe_offset=i] = Float32(c)
 
     host_parallelize(task, tasks)
     for t in range(len(bads)):  # small-loop(tasks): one flag per host task
@@ -1473,7 +1473,7 @@ def _category_fit(columns: List[Int], cm: Int, rows: Int, keys: MemberMatrix) ra
     for c in range(len(columns)):  # driver-loop: over the categorical columns (each column's rows run on every worker)
         var column = CategoryF32Ptr(unsafe_from_address=cm + 4 * columns[c] * rows)
         if given != 0:
-            maps.fit_column(columns[c], CategoryKeyPtr(unsafe_from_address=given) + c * rows, rows, column)
+            maps.fit_column(columns[c], CategoryKeyPtr(unsafe_from_address=given).unsafe_offset(c * rows), rows, column)
         else:
             category_keys_from_f32(column, rows, sp)
             maps.fit_column(columns[c], sp, rows, column)
@@ -1497,7 +1497,7 @@ def _category_apply_map(cat_map: List[UInt64], features: Int, cm: Int, rows: Int
     for c in range(n_cat):  # driver-loop: over the categorical columns (each column's rows run on every worker)
         var column = CategoryF32Ptr(unsafe_from_address=cm + 4 * category_block_feature(block, c) * rows)
         if given != 0:
-            category_apply_column(block, c, CategoryKeyPtr(unsafe_from_address=given) + c * rows, rows, column)
+            category_apply_column(block, c, CategoryKeyPtr(unsafe_from_address=given).unsafe_offset(c * rows), rows, column)
         else:
             category_keys_from_f32(column, rows, sp)
             category_apply_column(block, c, sp, rows, column)
@@ -1596,23 +1596,23 @@ def _table_view_keys(name: String, columns: List[Int], x: MemberMatrix, text: Me
     var at = 0
     var same = keyed == n_cat
     for k in range(keyed):  # driver-loop: over the table's keyed columns (ascending feature order, as `columns`)
-        var feature = Int(info[k * TABLE_INFO_WORDS])
+        var feature = Int(info[unsafe_offset=k * TABLE_INFO_WORDS])
         while at < n_cat and columns[at] < feature:  # small-loop(columns): the merge of two ascending lists
             at += 1
         if at < n_cat and columns[at] == feature:
             keyed_at[at] = k
             if at != k:
                 same = False
-            var why = Int(info[k * TABLE_INFO_WORDS + 4])
+            var why = Int(info[unsafe_offset=k * TABLE_INFO_WORDS + 4])
             if why != 0:
-                raise Error(table_refusal(name, why, Int(info[k * TABLE_INFO_WORDS + 5]),
-                                          Int(info[k * TABLE_INFO_WORDS + 6]), feature))
+                raise Error(table_refusal(name, why, Int(info[unsafe_offset=k * TABLE_INFO_WORDS + 5]),
+                                          Int(info[unsafe_offset=k * TABLE_INFO_WORDS + 6]), feature))
         else:
             same = False
-            var why = Int(info[k * TABLE_INFO_WORDS + 1])
+            var why = Int(info[unsafe_offset=k * TABLE_INFO_WORDS + 1])
             if why != 0:
-                raise Error(table_refusal(name, why, Int(info[k * TABLE_INFO_WORDS + 2]),
-                                          Int(info[k * TABLE_INFO_WORDS + 3]), feature))
+                raise Error(table_refusal(name, why, Int(info[unsafe_offset=k * TABLE_INFO_WORDS + 2]),
+                                          Int(info[unsafe_offset=k * TABLE_INFO_WORDS + 3]), feature))
     if n_cat == 0:
         return MemberMatrix()
     if same:
@@ -1649,11 +1649,11 @@ def _eval_scan(src: Int, rows: Int, codes: Bool) raises -> Tuple[Bool, Bool, Flo
 
     def scan(unit: Int) {imm source, imm lo_p, imm hi_p, imm bad_p, imm chunk, imm rows, imm codes}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var v = source[i]
+            var v = source[unsafe_offset=i]
             if codes and (not isfinite(v) or v < 0 or (v < Float32(1.0e15) and Float32(Int(v)) != v)):
-                bad_p[unit] = 1
-            lo_p[unit] = min(lo_p[unit], v)
-            hi_p[unit] = max(hi_p[unit], v)
+                bad_p[unsafe_offset=unit] = 1
+            lo_p[unsafe_offset=unit] = min(lo_p[unsafe_offset=unit], v)
+            hi_p[unsafe_offset=unit] = max(hi_p[unsafe_offset=unit], v)
 
     host_parallelize(scan, tasks)
     var low = Float32(3.0e38)
@@ -1669,8 +1669,8 @@ def _eval_scan(src: Int, rows: Int, codes: Bool) raises -> Tuple[Bool, Bool, Flo
 @always_inline
 def _pair_end(data: Int, wide: Bool, at: Int) -> Int:
     if wide:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=data)[at])
-    return Int(_I32P(unsafe_from_address=data)[at])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=data)[unsafe_offset=at])
+    return Int(_I32P(unsafe_from_address=data)[unsafe_offset=at])
 
 
 def _pair_refuse(data: Int, wide: Bool, i: Int, rows: Int) raises:
@@ -1710,10 +1710,10 @@ def _pairs_words(call: _CallPtr, rows: Int, mut flat: List[UInt32], mut weights:
             var w0 = _pair_end(data, wide, 2 * i)
             var w1 = _pair_end(data, wide, 2 * i + 1)
             if w0 < 0 or w0 >= rows or w1 < 0 or w1 >= rows or w0 == w1:
-                first_p[unit] = i
+                first_p[unsafe_offset=unit] = i
                 return
-            fp[2 * i] = UInt32(w0)
-            fp[2 * i + 1] = UInt32(w1)
+            fp[unsafe_offset=2 * i] = UInt32(w0)
+            fp[unsafe_offset=2 * i + 1] = UInt32(w1)
 
     host_parallelize(check, tasks)
     for t in range(len(firsts)):  # small-loop(tasks): the first task that noted a bad pair
@@ -1734,11 +1734,11 @@ def _pairs_words(call: _CallPtr, rows: Int, mut flat: List[UInt32], mut weights:
 
     def copy(unit: Int) {imm source, imm wp, imm bad_p, imm chunk, imm m}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # native data loop (one host task's weights)
-            var f = source[i]
+            var f = source[unsafe_offset=i]
             if not (isfinite(f) and f >= 0):
-                bad_p[unit] = i
+                bad_p[unsafe_offset=unit] = i
                 return
-            wp[i] = f
+            wp[unsafe_offset=i] = f
 
     host_parallelize(copy, tasks)
     for t in range(len(bads)):  # small-loop(tasks): the first task that noted a bad weight
@@ -1898,7 +1898,7 @@ def _sk_zero_weight(call: _CallPtr) raises -> Bool:
 
     def scan(task: Int) {imm w, imm fp, imm chunk, imm n}:
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's weights)
-            if w[i] == Float32(0.0):
+            if w[unsafe_offset=i] == Float32(0.0):
                 fp[][task] = 1
                 return
 
@@ -1956,7 +1956,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
             var w = _F32P(unsafe_from_address=call[].weights.data)
             total = 0.0
             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
-                total += Float64(w[i])
+                total += Float64(w[unsafe_offset=i])
         if wfrac > 0.0:
             if slot[].config.bootstrap == "Bernoulli":
                 # (audit w707a) scikit-learn's fraction is of the weights the tree was fitted on (_gb.py `_fit_stage`
@@ -2105,9 +2105,9 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         var seen = List[UInt8](length=max(call[].classes, 1), fill=0)
         var trained = List[UInt8](length=max(call[].classes, 1), fill=0)
         for i in range(rows):  # native data loop (two flags per row, once per fit)
-            seen[Int(codes[i])] = 1
+            seen[Int(codes[unsafe_offset=i])] = 1
             if held_out[i] == 0:
-                trained[Int(codes[i])] = 1
+                trained[Int(codes[unsafe_offset=i])] = 1
         for c in range(len(seen)):  # small-loop(classes)
             if seen[c] != trained[c]:
                 raise Error("ValueError: The training data after the early stopping split is missing some classes. Try "
@@ -2149,17 +2149,17 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var src_y = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ys)
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var p = at[i]
-            var into = (xe if held[i] != 0 else xt) + p * cols * 4
+            var p = at[unsafe_offset=i]
+            var into = (xe if held[unsafe_offset=i] != 0 else xt) + p * cols * 4
             unsafe_memcpy(dest=_F32P(unsafe_from_address=into), src=_F32P(unsafe_from_address=xs + i * cols * 4),
                           count=cols)
-            if held[i] != 0:
-                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ye)[p] = src_y[i]
+            if held[unsafe_offset=i] != 0:
+                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ye)[unsafe_offset=p] = src_y[unsafe_offset=i]
             else:
-                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=yt)[p] = src_y[i]
+                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=yt)[unsafe_offset=p] = src_y[unsafe_offset=i]
             if weighted:
-                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=we if held[i] != 0 else wt)[p] = MutPointer[
-                    UInt32, MutUntrackedOrigin](unsafe_from_address=ws)[i]
+                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=we if held[unsafe_offset=i] != 0 else wt)[unsafe_offset=p] = MutPointer[
+                    UInt32, MutUntrackedOrigin](unsafe_from_address=ws)[unsafe_offset=i]
 
     host_parallelize(copy, tasks)
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
@@ -2462,7 +2462,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     # held-out query ids `call.eval_groups` (core/member_fit_arrays.mojo). A fit with neither pays two tests.
     var eval_at = 0
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
-        eval_at = Int(_F64P(unsafe_from_address=call[].params)[0])
+        eval_at = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if eval_at != 0:
         if n_eval == 0 or not (config.loss == "lambdarank" or config.loss == "rank_xendcg"):
             raise Error("eval_at requires a held-out lambdarank or rank_xendcg pool")
@@ -2723,12 +2723,12 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].permutation.rows == 0 and (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params
             and call[].param_count >= 1):
         var option = _F64P(unsafe_from_address=call[].params)
-        var n = Int(option[0])
+        var n = Int(option[unsafe_offset=0])
         if n < 0 or 1 + n > call[].param_count:
             raise Error("member ABI: OrderedRMSE's permutation option words end early")
         keyword_ids = List[Int64](length=n, fill=Int64(0))
         for i in range(n):  # small-loop(the fit's row ids: one widening pass, C path only)
-            keyword_ids[i] = Int64(Int(option[1 + i]))
+            keyword_ids[i] = Int64(Int(option[unsafe_offset=1 + i]))
         keyword_given = True
     if call[].permutation.rows == 0 and not keyword_given:
         raise Error(_ORDERED_NO_PERMUTATION)
@@ -2802,12 +2802,12 @@ def _resident(slot: _SlotPtr, entry: EntryRef) raises -> Int:
     without one. After the first prepare: one acquire load (was one Int compare); an image without one asks
     its capability per call, as before. Concurrent first predicts of one state (the GIL released) prepare it
     once under the slot's own lock word (wave 5 audit A3b: each prepared one before, and one leaked)."""
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].resident_ready)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].resident_ready)))
     if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
         return slot[].resident
     if not xg_resident(entry):
         return -1
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].build_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].build_lock)))
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
@@ -2915,7 +2915,7 @@ def _narrow_codes(src: Int, dst: Int, rows: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            target[i] = Int32(source[i])
+            target[unsafe_offset=i] = Int32(source[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -3411,9 +3411,9 @@ def _score(slot: _SlotPtr, call: _CallPtr) raises:
     def count(unit: Int) {imm truth, imm guess, imm part_p, imm chunk, imm rows}:
         var hits = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            if truth[i] == guess[i]:
+            if truth[unsafe_offset=i] == guess[unsafe_offset=i]:
                 hits += 1
-        part_p[unit] = hits
+        part_p[unsafe_offset=unit] = hits
 
     host_parallelize(count, tasks)
     var hits = 0
@@ -3711,7 +3711,7 @@ def _widen(src: Int, dst: Int, count: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm count}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's rows)
-            target[i] = Float64(source[i])
+            target[unsafe_offset=i] = Float64(source[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -3955,7 +3955,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             if view.dense_host(MEMBER_F64):
                 var src = _F64P(unsafe_from_address=view.data)
                 for c in range(n):  # small-loop(one word per input column: the import narrowing)
-                    slot[].imp[c] = Float32(src[c])
+                    slot[].imp[c] = Float32(src[unsafe_offset=c])
             else:
                 _dense(view, MEMBER_F32, "a fitted block")
                 unsafe_memcpy(dest=slot[].imp.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=n)
@@ -3963,15 +3963,15 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # (lane w695) `max_features_` of the saved fit (a model file's `max_features`, gbdt/archive_member_gbdt.mojo):
         # one float64 word, the count the fit resolved; an import without it holds none (AttributeError, as before)
         _dense(view, MEMBER_F64, "a fitted block")
-        if view.rows * view.cols != 1 or _F64P(unsafe_from_address=view.data)[0] < 1.0:
+        if view.rows * view.cols != 1 or _F64P(unsafe_from_address=view.data)[unsafe_offset=0] < 1.0:
             raise Error("member ABI: the Gbdt max_features_ block is one host float64 word, at least 1")
-        slot[].max_features = Int(_F64P(unsafe_from_address=view.data)[0])
+        slot[].max_features = Int(_F64P(unsafe_from_address=view.data)[unsafe_offset=0])
     elif block == GB_BLOCK_EARLY:
         # `do_early_stopping_` of the exported fit: one float64 word, 0 or 1
         _dense(view, MEMBER_F64, "a fitted block")
         if view.rows * view.cols != 1:
             raise Error("member ABI: the Gbdt do_early_stopping_ block is one host float64 word")
-        slot[].early_on = _F64P(unsafe_from_address=view.data)[0] != 0.0
+        slot[].early_on = _F64P(unsafe_from_address=view.data)[unsafe_offset=0] != 0.0
     elif block == GB_BLOCK_OOB_CURVE:
         # (lane w695) the out-of-bag curve of the saved fit (a model file's `oob_curve`): stages + 1 float64 words
         _dense(view, MEMBER_F64, "a fitted block")
@@ -3988,7 +3988,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         var s = _F64P(unsafe_from_address=view.data)
         slot[].x_scalars = List[Float64](length=_SCALARS, fill=0.0)
         for k in range(_SCALARS):  # small-loop(scalars)
-            slot[].x_scalars[k] = s[k]
+            slot[].x_scalars[k] = s[unsafe_offset=k]
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -4127,12 +4127,12 @@ def _loss_of_words(call: _CallPtr) raises -> String:
     if not call[].params or call[].param_count < 2:
         raise Error("member ABI: a Gbdt member answers without a state from its parameter words")
     var words = _F64P(unsafe_from_address=call[].params)
-    var n = Int(words[1])
+    var n = Int(words[unsafe_offset=1])
     if n < 0 or 2 + n > call[].param_count:
         raise Error("member ABI: a Gbdt member's parameter words end early")
     var out = String(capacity_bytes=n)
     for k in range(n):  # small-loop(loss name bytes)
-        out += chr(Int(words[2 + k]))
+        out += chr(Int(words[unsafe_offset=2 + k]))
     return out^
 
 
@@ -4141,7 +4141,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             if call[].params and call[].param_count >= 2:
-                var new_kind = _kind_word(_F64P(unsafe_from_address=call[].params)[0])
+                var new_kind = _kind_word(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
                 return _capabilities(new_kind, _loss_of_words(call)) | _fold_caps(new_kind, call)
             # The family's union: the booster's widest kind and the classifier.
             return (_capabilities(_KIND_BOOSTER, String("MultiClass")) | _capabilities(_KIND_CLASSIFIER, String("Logloss"))
@@ -4153,7 +4153,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a Gbdt member needs its parameter words")
         var words = _F64P(unsafe_from_address=call[].params)
         call[].state = _mint(words, call[].param_count)
-        if Int(words[0]) == _KIND_TEXT_MODEL:
+        if Int(words[unsafe_offset=0]) == _KIND_TEXT_MODEL:
             # THE SAVED MODEL of GradientBoosting.from_text: imported through `_import` (one body); a refused model
             # frees the new state, so no live state is left behind
             var model = _text_model_span(words, call[].param_count)
@@ -4190,7 +4190,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
                 classes = known[].classes
         else:
             loss = _loss_of_words(call)
-            kind = _kind_word(_F64P(unsafe_from_address=call[].params)[0])
+            kind = _kind_word(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         var booster = kind == _KIND_BOOSTER or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == GB_QUERY_CLASSES and booster:
             # lane fix-trees-meta (smoke 2afcec3334: "GradientBoosting.predict_classes's output is not sized by the

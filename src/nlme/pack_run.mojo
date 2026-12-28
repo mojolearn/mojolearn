@@ -33,7 +33,7 @@ def nlme_scatter_word(dst_address: Int, src_address: Int, stride: Int, order_add
 
     def task(t: Int) {imm dst, imm src, imm op, imm chunk, imm n, imm word, imm stride}:
         for p in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's records (parallel chunks)
-            dst[op[p]] = src[p * stride + word]
+            dst[unsafe_offset=op[unsafe_offset=p]] = src[unsafe_offset=p * stride + word]
 
     host_parallelize(task, tasks)
 
@@ -51,7 +51,7 @@ def nlme_rows_words(dst_address: Int, src_address: Int, src_stride: Int, rows: I
     def task(t: Int) {imm dst, imm sp, imm chunk, imm rows, imm w, imm src_stride}:
         for s in range(t * chunk, min(rows, t * chunk + chunk)):  # driver-loop: over one chunk's rows (parallel chunks)
             for a in range(w):  # driver-loop: over a row's words (model size)
-                dst[s * w + a] = sp[s * src_stride + a]
+                dst[unsafe_offset=s * w + a] = sp[unsafe_offset=s * src_stride + a]
 
     host_parallelize(task, tasks)
 
@@ -71,7 +71,7 @@ def nlme_scatter_replicates(dst_address: Int, src_address: Int, n_rep: Int, orde
         var r = t // chunks
         var c = t % chunks
         for p in range(c * chunk, min(n, c * chunk + chunk)):  # driver-loop: over one chunk's records (parallel units)
-            dst[r * n + op[p]] = src[r * n + p]
+            dst[unsafe_offset=r * n + op[unsafe_offset=p]] = src[unsafe_offset=r * n + p]
 
     host_parallelize(task, n_rep * chunks, 4 * n * n_rep)  # (a replicate a task at least, however small)
 
@@ -84,11 +84,11 @@ def nlme_fitted_at[ids_origin: Origin, //](ids: Pointer[Float32, ids_origin], nf
     var hi = nf
     while lo < hi:  # driver-loop: one binary search over the fitted ids
         var mid = (lo + hi) // 2
-        if ids[mid] < want:
+        if ids[unsafe_offset=mid] < want:
             lo = mid + 1
         else:
             hi = mid
-    return lo if lo < nf and ids[lo] == want else -1
+    return lo if lo < nf and ids[unsafe_offset=lo] == want else -1
 
 
 def nlme_fitted_etas(sub_id: List[Float32], n_sub: Int, fitted_ids: List[Float32], fitted_eta: List[Float32],
@@ -110,10 +110,10 @@ def nlme_fitted_etas(sub_id: List[Float32], n_sub: Int, fitted_ids: List[Float32
 
     def look(t: Int) {imm etp, imm sip, imm fip, imm fep, imm nf, imm q, imm l_chunk, imm n_sub}:
         for s in range(t * l_chunk, min(n_sub, t * l_chunk + l_chunk)):  # this task's subjects
-            var at = nlme_fitted_at(fip, nf, sip[s])
+            var at = nlme_fitted_at(fip, nf, sip[unsafe_offset=s])
             if at >= 0:
                 for a in range(q):  # driver-loop: over the etas
-                    etp[s * MQ + a] = fep[at * q + a]
+                    etp[unsafe_offset=s * MQ + a] = fep[unsafe_offset=at * q + a]
 
     host_parallelize(look, l_tasks)
     return eta^
@@ -126,16 +126,16 @@ def nlme_omega_se_words(dst_address: Int, sh: NlmeShape, se: List[Float64]):
     var p = _F64P(unsafe_from_address=dst_address)
     var nan = nan_f64()
     for i in range(q * q):  # driver-loop: over OMEGA's entries
-        p[i] = nan
+        p[unsafe_offset=i] = nan
     var base = sh.k + sh.c
     for a in range(q):  # driver-loop: over the etas
-        p[a * q + a] = se[base + a]
+        p[unsafe_offset=a * q + a] = se[base + a]
     if sh.full:
         var idx = base + q
         for a in range(1, q):  # driver-loop: over OMEGA's rows
             for b in range(a):  # driver-loop: over OMEGA's columns
-                p[a * q + b] = se[idx]
-                p[b * q + a] = se[idx]
+                p[unsafe_offset=a * q + b] = se[idx]
+                p[unsafe_offset=b * q + a] = se[idx]
                 idx += 1
 
 
@@ -182,6 +182,6 @@ def saem_rows_words(dst_address: Int, src_address: Int, rows: Int, width: Int):
     def task(t: Int) {imm dst, imm sp, imm chunk, imm rows, imm width}:
         for s in range(t * chunk, min(rows, t * chunk + chunk)):  # driver-loop: over one chunk's rows (parallel chunks)
             for a in range(width):  # driver-loop: over a row's etas (model size)
-                dst[s * width + a] = sp[s * MQ + a]
+                dst[unsafe_offset=s * width + a] = sp[unsafe_offset=s * MQ + a]
 
     host_parallelize(task, tasks)

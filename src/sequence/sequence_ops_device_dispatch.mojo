@@ -81,7 +81,7 @@ def _seq_handles_out(address: Int, handles: List[Int]) raises:
         raise Error("native sequence: null handle result buffer")
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(len(handles)):  # driver-loop: over one layer call's handle slots (at most six)
-        dst[i] = handles[i]
+        dst[unsafe_offset=i] = handles[i]
 
 
 def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:

@@ -453,19 +453,19 @@ def _loss_search_pass(
                 s_g[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
-                    var r = _loss_row(objective, targets_p[i], cursor_p[i], alpha, weight)
+                        weight = weights_p[unsafe_offset=i]
+                    var r = _loss_row(objective, targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], alpha, weight)
                     var plane0 = weight
                     if second_order:
                         plane0 = r.der2
-                    stats_p[i] = plane0
-                    stats_p[n_rows + i] = r.der
+                    stats_p[unsafe_offset=i] = plane0
+                    stats_p[unsafe_offset=n_rows + i] = r.der
                     s_score[t] = r.score
                     s_w[t] = abs(plane0)
                     s_g[t] = r.der_abs
-            fv_p[b] = _halving_fold(s_score)
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -509,11 +509,11 @@ def _loss_value(
                 s_score[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
+                        weight = weights_p[unsafe_offset=i]
                     s_score[t] = _loss_row(
-                        objective, targets_p[i], cursor_p[i], alpha, weight
+                        objective, targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], alpha, weight
                     ).score
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -576,12 +576,12 @@ def _loss_eval(
                 s_score[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
-                    var r = _loss_row(objective, targets_p[i], cursor_p[i], alpha, weight)
-                    stats_p[i] = r.der
-                    stats_p[n_rows + i] = r.der2
+                        weight = weights_p[unsafe_offset=i]
+                    var r = _loss_row(objective, targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], alpha, weight)
+                    stats_p[unsafe_offset=i] = r.der
+                    stats_p[unsafe_offset=n_rows + i] = r.der2
                     s_score[t] = r.score
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -840,8 +840,8 @@ def _segmented_inclusive_scan(
                 s_val[tid] = Float32(0.0)
                 s_flg[tid] = 0
                 if i < n:
-                    s_val[tid] = values_p[i]
-                    s_flg[tid] = 1 if flags_p[i] else 0
+                    s_val[tid] = values_p[unsafe_offset=i]
+                    s_flg[tid] = 1 if flags_p[unsafe_offset=i] else 0
             var d = 1
             while d < B:
                 for tid in range(d, B):
@@ -855,10 +855,10 @@ def _segmented_inclusive_scan(
             for tid in range(B):
                 var i = b * B + tid
                 if i < n:
-                    scanned_p[i] = s_val[tid]
-                    has_p[i] = s_flg[tid] != 0
-            sums_p[b] = s_val[B - 1]
-            bflags_p[b] = s_flg[B - 1] != 0
+                    scanned_p[unsafe_offset=i] = s_val[tid]
+                    has_p[unsafe_offset=i] = s_flg[tid] != 0
+            sums_p[unsafe_offset=b] = s_val[B - 1]
+            bflags_p[unsafe_offset=b] = s_flg[B - 1] != 0
             b += units
 
     host_parallelize(scan_blocks, units)
@@ -882,8 +882,8 @@ def _segmented_inclusive_scan(
 
     def carry(unit: Int) {imm c_chunk, imm n, imm scanned_p, imm has_p, imm sums_p}:
         for i in range(unit * c_chunk, min(n, (unit + 1) * c_chunk)):
-            if not has_p[i]:
-                scanned_p[i] = scanned_p[i] + sums_p[i // B]
+            if not has_p[unsafe_offset=i]:
+                scanned_p[unsafe_offset=i] = scanned_p[unsafe_offset=i] + sums_p[unsafe_offset=i // B]
 
     host_parallelize(carry, c_units)
     _ = len(has_flag)
@@ -934,15 +934,15 @@ def _exact_estimate(
 
     def residual_rows(unit: Int) {imm r_chunk, imm n_rows, imm is_mape, imm has_weights, imm gt_p, imm gc_p, imm gw_p, imm res_p, imm w_p}:
         for pos in range(unit * r_chunk, min(n_rows, (unit + 1) * r_chunk)):
-            var r = ftz(gt_p[pos] - gc_p[pos])
-            res_p[pos] = r
+            var r = ftz(gt_p[unsafe_offset=pos] - gc_p[unsafe_offset=pos])
+            res_p[unsafe_offset=pos] = r
             var w = Float32(1.0)
             if has_weights:
-                w = gw_p[pos]
+                w = gw_p[unsafe_offset=pos]
             if is_mape:
                 var delta = max(Float32(1.0), abs(r))
                 w = ftz(w / delta)
-            w_p[pos] = w
+            w_p[unsafe_offset=pos] = w
 
     host_parallelize(residual_rows, r_units)
     _ = len(g_target)
@@ -962,19 +962,19 @@ def _exact_estimate(
     def sort_leaves(unit: Int) {imm l_units, imm n_leaves, imm off_p, imm sz_p, imm res_p, imm w_p, imm ot_p, imm ow_p, imm flags_p}:
         var leaf = unit
         while leaf < n_leaves:
-            var base = off_p[leaf]
-            var size = sz_p[leaf]
+            var base = off_p[unsafe_offset=leaf]
+            var size = sz_p[unsafe_offset=leaf]
             if size > 0:
                 var keys = List[UInt64](capacity=size)
                 for k in range(size):
-                    var key = _float_to_sortable(bitcast[DType.uint32](res_p[base + k]))
+                    var key = _float_to_sortable(bitcast[DType.uint32](res_p[unsafe_offset=base + k]))
                     keys.append((UInt64(key >> UInt32(GBDT_EXACT_FIRST_BIT)) << UInt64(32)) | UInt64(k))
                 sort(keys)
                 for k in range(size):
                     var src = base + Int(keys[k] & UInt64(0xFFFFFFFF))
-                    ot_p[base + k] = res_p[src]
-                    ow_p[base + k] = w_p[src]
-                flags_p[base] = True
+                    ot_p[unsafe_offset=base + k] = res_p[unsafe_offset=src]
+                    ow_p[unsafe_offset=base + k] = w_p[unsafe_offset=src]
+                flags_p[unsafe_offset=base] = True
             leaf += l_units
 
     host_parallelize(sort_leaves, l_units)
@@ -994,16 +994,16 @@ def _exact_estimate(
         var slab = List[Float32](length=GBDT_NEED_WEIGHTS_BLOCK, fill=Float32(0.0))
         var leaf = unit
         while leaf < n_leaves:
-            var base = off_p[leaf]
-            var size = sz_p[leaf]
+            var base = off_p[unsafe_offset=leaf]
+            var size = sz_p[unsafe_offset=leaf]
             if size <= 0:
-                point_p[leaf] = Float32(0.0)
+                point_p[unsafe_offset=leaf] = Float32(0.0)
             else:
                 for tid in range(GBDT_NEED_WEIGHTS_BLOCK):
                     var total_sum = Float32(0.0)
                     var idx = tid
                     while idx < size:
-                        total_sum = ftz(total_sum + ow_p[base + idx])
+                        total_sum = ftz(total_sum + ow_p[unsafe_offset=base + idx])
                         idx += GBDT_NEED_WEIGHTS_BLOCK
                     slab[tid] = total_sum
                 var need = ftz(_halving_fold(slab) * alpha)
@@ -1011,11 +1011,11 @@ def _exact_estimate(
                 var right = base + size - 1
                 for _ in range(GBDT_QUANTILE_ITERATIONS):
                     var middle = left + (right - left) // 2
-                    if prefix_p[middle] < need - eps:
+                    if prefix_p[unsafe_offset=middle] < need - eps:
                         left = middle
                     else:
                         right = middle
-                point_p[leaf] = ot_p[right]
+                point_p[unsafe_offset=leaf] = ot_p[unsafe_offset=right]
             leaf += n_units
 
     host_parallelize(need_leaves, n_units)

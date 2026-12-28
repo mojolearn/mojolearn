@@ -156,7 +156,7 @@ def fast_mma_knn_applies(n_features: Int, k: Int) -> Bool:
 
 @always_inline
 def _sg_load_t(
-    p: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     stride: Int,
 ) -> _M64:
     """8x8 block B[c][j] = p[j * stride + c] (a transposed load of 8 rows).
@@ -261,14 +261,14 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
     while base < hi:
         var rows = min(MQ_T, hi - base)
         comptime for u in range(PER):
-            tile[tid + u * MQ_TPB] = pf[u]
+            tile[unsafe_offset=tid + u * MQ_TPB] = pf[u]
         barrier()
         if tid < MQ_T:
-            var rr = (tile + tid * D).load[width=D]()
+            var rr = (tile.unsafe_offset(tid * D)).unsafe_load[width=D]()
             var nn = (rr * rr).reduce_add()
             if tid >= rows:
                 nn = MQ_PAD
-            tnorm[tid] = nn
+            tnorm[unsafe_offset=tid] = nn
         barrier()
         var nb = base + rows
         comptime for u in range(PER):
@@ -284,12 +284,12 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
             comptime for b in range(B):
                 comptime for kk in range(KS):
                     xf[b * KS + kk] = _sg_load_t(
-                        tile + (cb * RB + 8 * b) * D + 8 * kk, D
+                        tile.unsafe_offset((cb * RB + 8 * b) * D).unsafe_offset(8 * kk), D
                     )
             # cv[a * 2B + 2b + e]: candidate (query a, column 8b + fcol + e).
             var cv = SIMD[DType.float32, A * 2 * B](0)
             comptime for b in range(B):
-                var n2 = (tnorm + cb * RB + 8 * b + fcol).load[width=2]()
+                var n2 = (tnorm.unsafe_offset(cb * RB).unsafe_offset(8 * b).unsafe_offset(fcol)).unsafe_load[width=2]()
                 comptime for a in range(A):
                     var acc = _M64(0)
                     comptime for kk in range(KS):
@@ -474,9 +474,9 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
                 var v = Float32(0)
                 if r < rows and c0 + c < d:
                     v = index[unsafe_offset = (base + r) * d + c0 + c]
-                tile[e] = v
+                tile[unsafe_offset=e] = v
             if c0 == 0 and tid < MQ_T:
-                tnorm[tid] = inorm[unsafe_offset = base + tid] if tid < rows else MQ_PAD
+                tnorm[unsafe_offset=tid] = inorm[unsafe_offset = base + tid] if tid < rows else MQ_PAD
             barrier()
             var qf = Array[_M64, A * KC](fill=_M64(0))
             comptime for a in range(A):
@@ -490,7 +490,7 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
                     qf[a * KC + kk] = v
             comptime for b in range(NB):
                 comptime for kk in range(KC):
-                    var xf = _sg_load_t(tile + (8 * b) * MQ_DC + 8 * kk, MQ_DC)
+                    var xf = _sg_load_t(tile.unsafe_offset((8 * b) * MQ_DC).unsafe_offset(8 * kk), MQ_DC)
                     comptime for a in range(A):
                         acc[a * NB + b] = _sg_mma(qf[a * KC + kk], xf, acc[a * NB + b])
             c0 += MQ_DC
@@ -499,7 +499,7 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
             var cv = SIMD[DType.float32, A * 2 * GB](0)
             comptime for bb in range(GB):
                 comptime b = g * GB + bb
-                var n2 = (tnorm + 8 * b + fcol).load[width=2]()
+                var n2 = (tnorm.unsafe_offset(8 * b).unsafe_offset(fcol)).unsafe_load[width=2]()
                 comptime for a in range(A):
                     cv[a * 2 * GB + 2 * bb] = n2[0] + acc[a * NB + b][0]
                     cv[a * 2 * GB + 2 * bb + 1] = n2[1] + acc[a * NB + b][1]

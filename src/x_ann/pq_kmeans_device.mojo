@@ -101,9 +101,9 @@ def pqk_assign_kernel(
     for e in range(t, per, PQK_T):
         comptime if PQK_PINNED:
             # `pq_assign_cell`'s ftz(b) (the host twin's `_assign_host`)
-            tile[e] = ftz(cb.unsafe_load(j * per + e))
+            tile[unsafe_offset=e] = ftz(cb.unsafe_load(j * per + e))
         else:
-            tile[e] = cb.unsafe_load(j * per + e)
+            tile[unsafe_offset=e] = cb.unsafe_load(j * per + e)
     barrier()
     if s >= Int(n_train):
         return
@@ -118,7 +118,7 @@ def pqk_assign_kernel(
         var acc = Float32(0.0)
         for u in range(pl):
             acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
-                acc, rv[u], tile[c * pl + u])
+                acc, rv[u], tile[unsafe_offset=c * pl + u])
         if c == 0:
             bd = acc
         elif acc < bd:
@@ -157,21 +157,21 @@ def pqk_partial_kernel(
         if rr < sn:
             var row = ((s0 + rr) * Int(n)) // nt
             v = ftz(r.unsafe_load(row * Int(rot_dim) + j * pl + u))
-        vals[rr * pl + u] = v
+        vals[unsafe_offset=rr * pl + u] = v
     if t < sn:
-        lab[t] = labels.unsafe_load((s0 + t) * pd + j)
+        lab[unsafe_offset=t] = labels.unsafe_load((s0 + t) * pd + j)
     barrier()
     if t >= nc:
         return
     var sum = Array[Float32, PQK_LEN_MAX](fill=Float32(0.0))
     var cnt = 0
     for rr in range(sn):
-        if Int(lab[rr]) == t:
+        if Int(lab[unsafe_offset=rr]) == t:
             for u in range(pl):
                 comptime if PQK_PINNED:
-                    sum[u] = ftz(sum[u] + vals[rr * pl + u])
+                    sum[u] = ftz(sum[u] + vals[unsafe_offset=rr * pl + u])
                 else:
-                    sum[u] = sum[u] + vals[rr * pl + u]
+                    sum[u] = sum[u] + vals[unsafe_offset=rr * pl + u]
             cnt += 1
     var o = (j * Int(nb) + b) * nc + t
     for u in range(pl):

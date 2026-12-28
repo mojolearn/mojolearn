@@ -24,14 +24,14 @@ from image.resample_device import IMG_CTX_SLOT, IMG_TPB, img_stays, img_there, i
 def ndi_binary_truth_kernel(src: ImgF32Ptr, dst: NdiU8Ptr, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = UInt8(1) if src[t] != Float32(0) else UInt8(0)
+        dst[unsafe_offset=t] = UInt8(1) if src[unsafe_offset=t] != Float32(0) else UInt8(0)
 
 
 def ndi_binary_kernel[ANY: Bool](src: NdiU8Ptr, dst: NdiU8Ptr, g: ImgI32Ptr, rank: Int32, m: Int32, border: Int32,
                                  n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_binary_point[ANY](src, g, Int(rank), Int(m), UInt8(1) if border != 0 else UInt8(0), t)
+        dst[unsafe_offset=t] = ndi_binary_point[ANY](src, g, Int(rank), Int(m), UInt8(1) if border != 0 else UInt8(0), t)
 
 
 def ndi_binary_masked_kernel[ANY: Bool](src: NdiU8Ptr, dst: NdiU8Ptr, mask: NdiU8Ptr, g: ImgI32Ptr, rank: Int32,
@@ -39,35 +39,35 @@ def ndi_binary_masked_kernel[ANY: Bool](src: NdiU8Ptr, dst: NdiU8Ptr, mask: NdiU
     """Where the mask is 0 the element keeps its word."""
     var t = _gid()
     if t < Int(n):
-        if mask[t] == UInt8(0):
-            dst[t] = src[t]
+        if mask[unsafe_offset=t] == UInt8(0):
+            dst[unsafe_offset=t] = src[unsafe_offset=t]
         else:
-            dst[t] = ndi_binary_point[ANY](src, g, Int(rank), Int(m), UInt8(1) if border != 0 else UInt8(0), t)
+            dst[unsafe_offset=t] = ndi_binary_point[ANY](src, g, Int(rank), Int(m), UInt8(1) if border != 0 else UInt8(0), t)
 
 
 def ndi_binary_blend_kernel[KIND: Int](a: NdiU8Ptr, b: NdiU8Ptr, n: Int32):
     var t = _gid()
     if t < Int(n):
-        a[t] = ndi_binary_blend[KIND](a[t], b[t])
+        a[unsafe_offset=t] = ndi_binary_blend[KIND](a[unsafe_offset=t], b[unsafe_offset=t])
 
 
 def ndi_change_kernel[T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], b: MutPointer[Scalar[T], MutAnyOrigin],
                                 flag: ImgI32Ptr, n: Int32):
     """flag[0] = 1 when an element differs (every writer stores the same word)."""
     var t = _gid()
-    if t < Int(n) and a[t] != b[t]:
-        flag[0] = Int32(1)
+    if t < Int(n) and a[unsafe_offset=t] != b[unsafe_offset=t]:
+        flag[unsafe_offset=0] = Int32(1)
 
 
 def _window[ANY: Bool](ctx: DeviceContext, held: List[DeviceBuffer[DType.uint8]], p: NdiPass, src: Int, dst: Int,
                        g: ImgI32Ptr, rank: Int, border: Int32, n: Int) raises:
     if p.mask >= 0:
         ctx.enqueue_function[ndi_binary_masked_kernel[ANY]](
-            ndi_buffer(held, src), ndi_buffer(held, dst), ndi_buffer(held, p.mask), g + p.words, Int32(rank),
+            ndi_buffer(held, src), ndi_buffer(held, dst), ndi_buffer(held, p.mask), g.unsafe_offset(p.words), Int32(rank),
             Int32(p.size), border, Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)
     else:
         ctx.enqueue_function[ndi_binary_kernel[ANY]](
-            ndi_buffer(held, src), ndi_buffer(held, dst), g + p.words, Int32(rank), Int32(p.size), border, Int32(n),
+            ndi_buffer(held, src), ndi_buffer(held, dst), g.unsafe_offset(p.words), Int32(rank), Int32(p.size), border, Int32(n),
             grid_dim=_grid(n), block_dim=IMG_TPB)
 
 
@@ -108,7 +108,7 @@ def _settle(ctx: DeviceContext, mut held: List[DeviceBuffer[DType.uint8]], p: Nd
             block_dim=IMG_TPB)
         if p.lead != 0:
             ctx.enqueue_function[ndi_change_kernel[DType.uint8]](
-                ndi_buffer(held, p.src), ndi_buffer(held, seen), flag.unsafe_ptr() + 1, Int32(n), grid_dim=_grid(n),
+                ndi_buffer(held, p.src), ndi_buffer(held, seen), flag.unsafe_ptr().unsafe_offset(1), Int32(n), grid_dim=_grid(n),
                 block_dim=IMG_TPB)
         var changed = transfer_download_list[DType.int32](ctx, flag, 2)
         if changed[0] == 0:

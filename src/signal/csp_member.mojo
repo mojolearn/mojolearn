@@ -229,15 +229,15 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     var w = slot[].words.unsafe_ptr()
     var req = CspRequest()
     req.kind = kind
-    req.n_components = Int(w[CSP_W_NCOMP])
-    req.reg = Int(w[CSP_W_REG])
-    req.reg_value = w[CSP_W_REG_VALUE]
-    req.log = Int(w[CSP_W_LOG])
-    req.cov_est = Int(w[CSP_W_COV_EST])
-    req.transform_into = Int(w[CSP_W_TRANSFORM])
-    req.norm_trace = w[CSP_W_NORM_TRACE] != 0.0
-    req.rank = Int(w[CSP_W_RANK])
-    req.order = Int(w[CSP_W_ORDER])
+    req.n_components = Int(w[unsafe_offset=CSP_W_NCOMP])
+    req.reg = Int(w[unsafe_offset=CSP_W_REG])
+    req.reg_value = w[unsafe_offset=CSP_W_REG_VALUE]
+    req.log = Int(w[unsafe_offset=CSP_W_LOG])
+    req.cov_est = Int(w[unsafe_offset=CSP_W_COV_EST])
+    req.transform_into = Int(w[unsafe_offset=CSP_W_TRANSFORM])
+    req.norm_trace = w[unsafe_offset=CSP_W_NORM_TRACE] != 0.0
+    req.rank = Int(w[unsafe_offset=CSP_W_RANK])
+    req.order = Int(w[unsafe_offset=CSP_W_ORDER])
     req.n = n
     req.c = c
     req.t = t
@@ -388,7 +388,7 @@ def _import(slot: _Slot, call: _Call) raises:
                         + "rank, n_classes, k)")
         var given = _F64P(unsafe_from_address=call[].x.data)
         for i in range(CSP_SCALARS):  # small-loop(the four scalars)
-            slot[].scalars[i] = given[i]
+            slot[].scalars[i] = given[unsafe_offset=i]
     elif block >= CSP_BLOCK_FILTERS and block <= CSP_BLOCK_EVOKEDS:
         if size > 0 and not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")
@@ -443,9 +443,9 @@ def _outputs(call: _Call) raises:
             c = slot[].channels()
     elif call[].param_count >= CSP_PARAM_WORDS and call[].params:
         var p = _F64P(unsafe_from_address=call[].params)
-        kind = Int(p[CSP_W_KIND])
-        ncomp = Int(p[CSP_W_NCOMP])
-        into = Int(p[CSP_W_TRANSFORM])
+        kind = Int(p[unsafe_offset=CSP_W_KIND])
+        ncomp = Int(p[unsafe_offset=CSP_W_NCOMP])
+        into = Int(p[unsafe_offset=CSP_W_TRANSFORM])
     if k < 0 and kind == CSP_KIND_XDAWN:
         # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
         # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
@@ -481,27 +481,27 @@ def _new(call: _Call) raises:
     if call[].param_count != CSP_PARAM_WORDS or not call[].params:
         raise Error("member ABI: a CSP member takes " + String(CSP_PARAM_WORDS) + " parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[CSP_W_KIND])
-    if Float64(kind) != source[CSP_W_KIND] or not csp_kind_published(kind):
-        raise Error("member ABI: CSP member kind " + String(source[CSP_W_KIND]) + " is not published")
-    var reg = Int(source[CSP_W_REG])
+    var kind = Int(source[unsafe_offset=CSP_W_KIND])
+    if Float64(kind) != source[unsafe_offset=CSP_W_KIND] or not csp_kind_published(kind):
+        raise Error("member ABI: CSP member kind " + String(source[unsafe_offset=CSP_W_KIND]) + " is not published")
+    var reg = Int(source[unsafe_offset=CSP_W_REG])
     if reg < 0 or reg >= CSP_REGS:
         raise Error("member ABI: CSP reg code " + String(reg) + " is not published")
-    if reg == CSP_REG_FIXED and not (source[CSP_W_REG_VALUE] >= 0.0 and source[CSP_W_REG_VALUE] <= 1.0):
+    if reg == CSP_REG_FIXED and not (source[unsafe_offset=CSP_W_REG_VALUE] >= 0.0 and source[unsafe_offset=CSP_W_REG_VALUE] <= 1.0):
         raise Error("ValueError: 0 <= shrinkage <= 1 for covariance regularization.")
-    if source[CSP_W_NCOMP] < 1.0:
-        raise Error("ValueError: n_components must be a positive integer, got " + String(Int(source[CSP_W_NCOMP])))
-    if Int(source[CSP_W_TRANSFORM]) == CSP_INTO_SPACE and Int(source[CSP_W_LOG]) != CSP_LOG_NONE:
+    if source[unsafe_offset=CSP_W_NCOMP] < 1.0:
+        raise Error("ValueError: n_components must be a positive integer, got " + String(Int(source[unsafe_offset=CSP_W_NCOMP])))
+    if Int(source[unsafe_offset=CSP_W_TRANSFORM]) == CSP_INTO_SPACE and Int(source[unsafe_offset=CSP_W_LOG]) != CSP_LOG_NONE:
         # MNE 1.13.2's words (checks/oracle_fixtures/signal_csp_refusal_texts.json log_with_csp_space; csp.json's
         # refuse_when carries the same text): was MNE 1.8's, left here when csp.json moved (1d28be5271)
         raise Error("TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'>"
                     + " instead.")
-    var rank = Int(source[CSP_W_RANK])
+    var rank = Int(source[unsafe_offset=CSP_W_RANK])
     if rank == 0 or rank < CSP_RANK_FULL:
         raise Error("ValueError: rank must be None, 'full', 'info' or a positive int, got " + String(rank))
     var words = List[Float64](length=CSP_PARAM_WORDS, fill=0.0)
     for index in range(CSP_PARAM_WORDS):  # small-loop(the ten parameter words)
-        words[index] = source[index]
+        words[index] = source[unsafe_offset=index]
     call[].state = _mint(words^)
 
 

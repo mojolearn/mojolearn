@@ -8,4 +8,4 @@
 +                var at = k * plane + (plane - 1 - i)  # SABOTAGE w863-dicom-pixels-mirrored
                  var word = 0
                  if label_dtype == 2:
-                     word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+                     word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])

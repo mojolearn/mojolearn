@@ -33,7 +33,7 @@ from portfolio.words import PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE
 @always_inline
 def pf_cov_at(c: PF, n: Int, j: Int, k: Int) -> Float32:
     """Entry (j, k) of the symmetric n x n covariance at `c`, read from its upper triangle (as OSQP reads P)."""
-    return c[j * n + k] if j <= k else c[k * n + j]
+    return c[unsafe_offset=j * n + k] if j <= k else c[unsafe_offset=k * n + j]
 
 
 @always_inline
@@ -42,22 +42,22 @@ def pf_stats(n: Int, cov: PF, mu: PF, has_mu: Bool, rf: Float32, w: PF, rc: PF, 
     the info row `ib`; `sw` is n words of scratch (Cov w). A NaN weight makes every figure NaN, each the one
     canonical NaN word (module note)."""
     for j in range(n):  # small-loop(over the assets): a solver's or a division's NaN weight is the one NaN word
-        w[j] = canonicalize_nan(w[j])
+        w[unsafe_offset=j] = canonicalize_nan(w[unsafe_offset=j])
     for j in range(n):  # small-loop(over the assets): row j of Cov against w, ascending
         var acc = Float32(0)
         for k in range(n):  # small-loop(over row j of the covariance)
-            acc = _nd_add(acc, _nd_mul(pf_cov_at(cov, n, j, k), w[k]))
-        sw[j] = acc
+            acc = _nd_add(acc, _nd_mul(pf_cov_at(cov, n, j, k), w[unsafe_offset=k]))
+        sw[unsafe_offset=j] = acc
     var variance = opt_dot(w, sw, n)
     var vol = opt_sqrt(variance)
     for j in range(n):  # small-loop(over the assets): each asset's share of the variance
-        rc[j] = canonicalize_nan(_nd_div(_nd_mul(w[j], sw[j]), variance))
+        rc[unsafe_offset=j] = canonicalize_nan(_nd_div(_nd_mul(w[unsafe_offset=j], sw[unsafe_offset=j]), variance))
     var ret = _nd_nan()
     var sharpe = _nd_nan()
     if has_mu:
         ret = opt_dot(mu, w, n)
         sharpe = _nd_div(_nd_sub(ret, rf), vol)
-    ib[PI_RETURN] = canonicalize_nan(ret)
-    ib[PI_VARIANCE] = canonicalize_nan(variance)
-    ib[PI_VOLATILITY] = canonicalize_nan(vol)
-    ib[PI_SHARPE] = canonicalize_nan(sharpe)
+    ib[unsafe_offset=PI_RETURN] = canonicalize_nan(ret)
+    ib[unsafe_offset=PI_VARIANCE] = canonicalize_nan(variance)
+    ib[unsafe_offset=PI_VOLATILITY] = canonicalize_nan(vol)
+    ib[unsafe_offset=PI_SHARPE] = canonicalize_nan(sharpe)

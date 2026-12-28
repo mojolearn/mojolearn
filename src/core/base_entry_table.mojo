@@ -219,4 +219,4 @@ def base_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int
 
 def base_word(span: Int, index: Int) -> Int:
     """Word `index` of an admitted request span."""
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=span)[index]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=span)[unsafe_offset=index]

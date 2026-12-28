@@ -3,10 +3,10 @@ diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
 +++ b/optimize/trust_body.mojo
 @@ -458,7 +458,7 @@
      for j in range(n):  # small-loop(over the variables)
-         unit[j] = Float32(0)
+         unit[unsafe_offset=j] = Float32(0)
      for i in range(n):  # small-loop(over the unit vectors)
--        unit[i] = Float32(1)
-+        unit[i] = Float32(2)  # SABOTAGE (w730a-formed-hessian-doubled): the Hessian formed for dogleg and trust-exact is doubled
-         opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H + i * n, work)
-         unit[i] = Float32(0)
+-        unit[unsafe_offset=i] = Float32(1)
++        unit[unsafe_offset=i] = Float32(2)  # SABOTAGE (w730a-formed-hessian-doubled): the Hessian formed for dogleg and trust-exact is doubled
+         opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H.unsafe_offset(i * n), work)
+         unit[unsafe_offset=i] = Float32(0)
 

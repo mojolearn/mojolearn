@@ -107,7 +107,7 @@ def assign_staged_kernel(
     var per = nc * pl
     var tile = stack_allocation[ASSIGN_CB_MAX, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     for e in range(t, per, TPB):
-        tile[e] = ftz(cb.unsafe_load(j * per + e))
+        tile[unsafe_offset=e] = ftz(cb.unsafe_load(j * per + e))
     barrier()
     if i >= Int(n):
         return
@@ -121,7 +121,7 @@ def assign_staged_kernel(
         var acc = Float32(0.0)
         for u in range(pl):
             acc = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
-                acc, rv[u], tile[c * pl + u])
+                acc, rv[u], tile[unsafe_offset=c * pl + u])
         if c == 0:
             bd = acc
         elif acc < bd:
@@ -180,8 +180,8 @@ def _coarse(
     list_indices = List[Int32](length=n, fill=Int32(0))
     labels = List[Int32](length=n, fill=Int32(0))
     if n > 0:
-        unsafe_memcpy(dest=list_indices.unsafe_ptr(), src=flat.list_indices.unsafe_ptr().bitcast[Int32](), count=n)
-        unsafe_memcpy(dest=labels.unsafe_ptr(), src=flat.labels.unsafe_ptr().bitcast[Int32](), count=n)
+        unsafe_memcpy(dest=list_indices.unsafe_ptr(), src=flat.list_indices.unsafe_ptr().unsafe_bitcast[Int32](), count=n)
+        unsafe_memcpy(dest=labels.unsafe_ptr(), src=flat.labels.unsafe_ptr().unsafe_bitcast[Int32](), count=n)
     _ = flat^
     _ = ctx^
     cst.host("convert")
@@ -225,8 +225,8 @@ def _codebooks(
     # lane untangle3 (untangle2-map-AUDIT I): the subspace loop (gather kernel, k-means fit, synchronize, stage marks)
     # once per PQ build in the cluster family (cluster/pq_codebooks_device.mojo `pq_codebooks_subspaces`, its
     # statements unchanged) through its seam, the caller's values by address: nothing is crossed per subspace
-    seam_pq_codebooks_at(Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=dr)), Int(UnsafePointer(to=drows)),
-                         Int(UnsafePointer(to=rows)), Int(UnsafePointer(to=codebooks)), Int(UnsafePointer(to=cbs)),
+    seam_pq_codebooks_at(Int(Pointer(to=ctx)), Int(Pointer(to=dr)), Int(Pointer(to=drows)),
+                         Int(Pointer(to=rows)), Int(Pointer(to=codebooks)), Int(Pointer(to=cbs)),
                          1 if use_rows else 0, n_train, rot_dim, pq_dim, pq_len, n_codes, pq_iters, seed, cb_len)
     _ = len(rows)  # the loop read the rows and wrote the codebooks and the stage marks through their addresses
     _ = cbs^
@@ -259,7 +259,7 @@ def _coarse_resident(
     swap(offsets, flat.list_offsets)
     list_indices = List[Int32](length=n, fill=Int32(0))
     if n > 0:
-        unsafe_memcpy(dest=list_indices.unsafe_ptr(), src=flat.list_indices.unsafe_ptr().bitcast[Int32](), count=n)
+        unsafe_memcpy(dest=list_indices.unsafe_ptr(), src=flat.list_indices.unsafe_ptr().unsafe_bitcast[Int32](), count=n)
     _ = flat^
     cst.host("convert")
 
@@ -420,7 +420,7 @@ def _ivf_pq_build_impl[resident: Bool](
     if one_upload:
         # the build's uint32 labels are below n_lists < 2^31: the same words as int32
         _enqueue_residual(
-            ctx, n, dim, rot_dim, _dp(dx), _dp(dc), _dp(coarse_dev.dlabels).bitcast[Int32](), _dp(dr)
+            ctx, n, dim, rot_dim, _dp(dx), _dp(dc), _dp(coarse_dev.dlabels).unsafe_bitcast[Int32](), _dp(dr)
         )
     else:
         _enqueue_residual(ctx, n, dim, rot_dim, _dp(dx), _dp(dc), _dp(dl), _dp(dr))
@@ -754,7 +754,7 @@ def ivf_sq_build_device_ptr(
     var dcodes = ctx.enqueue_create_buffer[DType.int32](n * dim)
     if device_labels:
         _enqueue_residual(
-            ctx, n, dim, dim, _dp(dx), _dp(dc), _dp(coarse_dev.dlabels).bitcast[Int32](), _dp(dr)
+            ctx, n, dim, dim, _dp(dx), _dp(dc), _dp(coarse_dev.dlabels).unsafe_bitcast[Int32](), _dp(dr)
         )
     else:
         _enqueue_residual(ctx, n, dim, dim, _dp(dx), _dp(dc), _dp(dl), _dp(dr))
@@ -1048,7 +1048,7 @@ def ivf_rabitq_build_device_ptr(
     var dip = ctx.enqueue_create_buffer[DType.float32](n)
     if device_labels:
         ctx.enqueue_function[rq_encode_kernel](
-            Int32(n), _dp(dx), _dp(dc), _dp(coarse_dev.dlabels).bitcast[Int32](), Int32(dim), Int32(D),
+            Int32(n), _dp(dx), _dp(dc), _dp(coarse_dev.dlabels).unsafe_bitcast[Int32](), Int32(dim), Int32(D),
             Int32(seed), scale, _dp(dws), Int32(words), _dp(dcodes), _dp(dnorm), _dp(dip),
             grid_dim=_grid(n), block_dim=TPB,
         )

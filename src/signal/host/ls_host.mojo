@@ -88,9 +88,9 @@ def ls_run_host(req: LsRequest):
     var n = req.n
     var ws = List[UInt64](length=max(3 * n + LS_SCAL_WORDS + LS_FIT_WORDS, 1), fill=0)
     var w = _dw(Int(ws.unsafe_ptr()))
-    var yc = w + n
-    var wy = w + 2 * n
-    var scal = w + 3 * n
+    var yc = w.unsafe_offset(n)
+    var wy = w.unsafe_offset(2 * n)
+    var scal = w.unsafe_offset(3 * n)
     var x = _dw(req.x)
     # the FAP reads no y: the preparation's y pass runs over x (never read for the FAP's scalars)
     var y = _dw(req.y if req.y != 0 else req.x)
@@ -111,7 +111,7 @@ def ls_run_host(req: LsRequest):
 
         host_parallelize(ftask, _tasks(nfreq, LS_CHUNK), 128 * nfreq * n)
     elif req.op == LS_OP_MODEL:
-        var fw = scal + LS_SCAL_WORDS
+        var fw = scal.unsafe_offset(LS_SCAL_WORDS)
         ls_model_fit_unit(req.freq, x, w, wy, n, unit, floating, req.precenter, scal, fw)
         var tf = _dw(req.t_fit)
         var freq = req.freq
@@ -123,18 +123,18 @@ def ls_run_host(req: LsRequest):
 
         host_parallelize(mtask, _tasks(n_fit, LS_CHUNK), 256 * n_fit)
     else:
-        var fw = scal + LS_SCAL_WORDS
+        var fw = scal.unsafe_offset(LS_SCAL_WORDS)
         ls_fap_scal_unit(req.fmax, unit, n, scal, fw)
-        var w_eff = fw[0]
-        var n_eff = fw[1]
-        var gam = fw[2]
+        var w_eff = fw[unsafe_offset=0]
+        var n_eff = fw[unsafe_offset=1]
+        var gam = fw[unsafe_offset=2]
         var pw = _dw(req.power)
         var n_power = req.n_power
         var method = req.method
 
         def ptask(c: Int) {imm pw, imm n, imm method, imm w_eff, imm n_eff, imm gam, imm dst, imm n_power}:
             for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_power)):  # the task's power values
-                dst[i] = ls_fap_point(pw[i], n, method, w_eff, n_eff, gam)
+                dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], n, method, w_eff, n_eff, gam)
 
         host_parallelize(ptask, _tasks(n_power, LS_CHUNK), 512 * n_power)
     _ = len(ws)  # read by the tasks above

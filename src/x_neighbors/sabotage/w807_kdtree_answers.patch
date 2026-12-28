@@ -5,8 +5,8 @@ diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
                      low = middle + 1
              if low < m:
                  var at = low * blocks + b
--                bins[at] = dadd(bins[at], dmul(mine[i], theirs[Int(rows[t])]))
-+                bins[at] = dadd(bins[at], mine[i])  # SABOTAGE (w807-kdtree-answers): the other point's weight is lost
+-                bins[unsafe_offset=at] = dadd(bins[unsafe_offset=at], dmul(mine[unsafe_offset=i], theirs[unsafe_offset=Int(rows[unsafe_offset=t])]))
++                bins[unsafe_offset=at] = dadd(bins[unsafe_offset=at], mine[unsafe_offset=i])  # SABOTAGE (w807-kdtree-answers): the other point's weight is lost
 
 
  @always_inline
@@ -23,19 +23,19 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 
 
 @@ -2130,14 +2130,14 @@
-                         var v = Float64(near[i * kk + j])
+                         var v = Float64(near[unsafe_offset=i * kk + j])
                          if v < upper:
-                             pd[i * k + j] = v
--                            pi[i * k + j] = rows[i * kk + j]
-+                            pi[i * k + j] = rows[i * kk + j] + 1  # SABOTAGE (w807-kdtree-answers): the row after the neighbour
+                             pd[unsafe_offset=i * k + j] = v
+-                            pi[unsafe_offset=i * k + j] = rows[unsafe_offset=i * kk + j]
++                            pi[unsafe_offset=i * k + j] = rows[unsafe_offset=i * kk + j] + 1  # SABOTAGE (w807-kdtree-answers): the row after the neighbour
 
                  def chosen(i: Int) {imm near, imm rows, imm pd, imm pi, imm ranks, imm k, imm kk, imm upper}:
                      for j in range(k):  # the neighbours of the list's ranks
                          var at = ranks[j] - 1
-                         if at < kk and Float64(near[i * kk + at]) < upper:
-                             pd[i * k + j] = Float64(near[i * kk + at])
--                            pi[i * k + j] = rows[i * kk + at]
-+                            pi[i * k + j] = rows[i * kk]  # SABOTAGE (w807-kdtree-answers): the nearest for every rank
+                         if at < kk and Float64(near[unsafe_offset=i * kk + at]) < upper:
+                             pd[unsafe_offset=i * k + j] = Float64(near[unsafe_offset=i * kk + at])
+-                            pi[unsafe_offset=i * k + j] = rows[unsafe_offset=i * kk + at]
++                            pi[unsafe_offset=i * k + j] = rows[unsafe_offset=i * kk]  # SABOTAGE (w807-kdtree-answers): the nearest for every rank
 
                  if listed:
                      host_items(chosen, nq, nq * k)
@@ -43,11 +43,11 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
                  _nn_graph_query(plan, state, 3, asked_at, no, wide, options^)  # CX_QUERY_TWO_POINT
                  var found = _kd_block[DType.int64](plan, state, 11)
                  for j in range(radii):  # small-loop(the caller's radii)
--                    totals[j] = found[j]
-+                    totals[j] = found[j] + 1  # SABOTAGE (w807-kdtree-answers): one pair too many
+-                    totals[j] = found[unsafe_offset=j]
++                    totals[j] = found[unsafe_offset=j] + 1  # SABOTAGE (w807-kdtree-answers): one pair too many
              finally:
                  member_free(plan, call)
-         if q[22] == 0:
+         if q[unsafe_offset=22] == 0:
 @@ -2286,7 +2286,7 @@
                  else:
                      cols = List[Int64](length=total, fill=Int64(0))

@@ -3,7 +3,7 @@ diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
 +++ b/optimize/min_body.mojo
 @@ -680,7 +680,7 @@
          var shrink = False
-         var asked = nm_asks[DType.float32](fxr, fsim[0], fsim[n - 1], fsim[n])
+         var asked = nm_asks[DType.float32](fxr, fsim[unsafe_offset=0], fsim[unsafe_offset=n - 1], fsim[unsafe_offset=n])
          if asked == NM_EXPAND:
 -            _nm_point(xe, xbar, last, exp_a, chi, n)  # expansion: (1 + rho chi) xbar - rho chi x_last
 +            _nm_point(xe, xbar, last, Float32(2.5), Float32(1.5), n)  # SABOTAGE (coverage-optimize-min-nm-expansion): chi 1.5 for 2

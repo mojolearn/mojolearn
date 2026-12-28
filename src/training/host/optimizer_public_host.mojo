@@ -22,7 +22,7 @@ were until params_to_host copies `p` back, the order every GPU column keeps.
 The update is `optimizer_step_host_into`, the call the plain host step makes,
 on those words: the same numbers as `step` on this column, which the GPU
 columns' `step` and `step_device` (one kernel entry, transfers masked) equal."""
-from std.memory import unsafe_memcpy, UnsafePointer
+from std.memory import unsafe_memcpy
 
 from training.mojolearn_training_host_impl import clip_grad_norm_host_into, optimizer_step_host_into
 from training.host.samba_ops_oracle import host_samba_accumulate
@@ -65,7 +65,7 @@ struct HostOptPool(Defaultable, Movable):
 comptime HOST_OPT_POOL = SharedSlot[HostOptPool, "MojolearnNeuralTrainingOptPoolHostV3", 3]
 
 
-def _slot_refusal(pool: UnsafePointer[HostOptPool, MutUntrackedOrigin], h: Int, want: Int) -> String:
+def _slot_refusal(pool: Pointer[HostOptPool, MutUntrackedOrigin], h: Int, want: Int) -> String:
     """The refusal text of slot `h` asked for `want` floats ("" when it is open and holds them); read under the
     pool's lock."""
     if h < 0 or h >= len(pool[].held) or pool[].held[h] == 0:
@@ -200,7 +200,7 @@ def host_resident_param_copy_to(handle: Int, off: Int, n: Int, dst: Int) raises:
     hold.give()
     if n < 1 or off < 0 or off + n > held:
         raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
-    unsafe_memcpy(dest=F32P(unsafe_from_address=dst), src=F32P(unsafe_from_address=src) + off, count=n)
+    unsafe_memcpy(dest=F32P(unsafe_from_address=dst), src=F32P(unsafe_from_address=src).unsafe_offset(off), count=n)
 
 
 def host_download(handle: Int, m_addr: Int, v_addr: Int, n: Int) raises -> Int:
@@ -243,9 +243,9 @@ def _resident_tensors_copy(addrs: List[Int], nbytes: List[Int], count: Int, word
         if floats > 0:
             var tensor_words = F32P(unsafe_from_address=addrs[j])
             if up:
-                unsafe_memcpy(dest=words + at, src=tensor_words, count=floats)
+                unsafe_memcpy(dest=words.unsafe_offset(at), src=tensor_words, count=floats)
             else:
-                unsafe_memcpy(dest=tensor_words, src=words + at, count=floats)
+                unsafe_memcpy(dest=tensor_words, src=words.unsafe_offset(at), count=floats)
         at += floats
 
 
@@ -413,7 +413,7 @@ def public_clip_host(
     var n_total = 0
     for k in range(j):  # driver-loop: over gradient tensors
         n_total += nbytes[k] // 4
-        op[k + 1] = Int32(n_total)
+        op[unsafe_offset=k + 1] = Int32(n_total)
     var info = List[Float32](length=2, fill=Float32(0.0))
     var fp = info.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var f = gather(addrs, nbytes, 0, j, n_total)

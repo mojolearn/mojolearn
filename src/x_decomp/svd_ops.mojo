@@ -154,7 +154,7 @@ def qr_op_q(
     var kk = m if m < n else n
     var tau = scratch.create_sub_buffer[DType.float32](0, kk)
     var qb = scratch.create_sub_buffer[DType.float32](td_pad(kk), m * qc)
-    var inner = _fp(scratch) + (td_pad(kk) + td_pad(m * qc))
+    var inner = _fp(scratch).unsafe_offset(td_pad(kk) + td_pad(m * qc))
     qs_geqrf_device(ctx, a, tau, m, n, inner)
     qs_orgqr_device(ctx, a, tau, qb, m, n, kk, qc, inner)
     ctx.enqueue_function[so_commit_kernel](

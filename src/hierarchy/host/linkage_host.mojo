@@ -130,19 +130,19 @@ def host_prim_mst(x: List[Float32], m: Int, d: Int, is_sqrt: Bool) -> LinkageHos
                     var acc = SIMD[DType.float32, PRIM_W](0)
                     for f in range(d):
                         var q = SIMD[DType.float32, PRIM_W](crp.unsafe_load(f))
-                        acc = ftz_v[PRIM_W](mul_add_v[PRIM_W](q, (xtp + f * m + v).load[width=PRIM_W](), acc))
+                        acc = ftz_v[PRIM_W](mul_add_v[PRIM_W](q, (xtp.unsafe_offset(f * m).unsafe_offset(v)).unsafe_load[width=PRIM_W](), acc))
                     comptime for l in range(PRIM_W):
                         var u = v + l
-                        if itp[u] == UInt8(0):
+                        if itp[unsafe_offset=u] == UInt8(0):
                             var dist = _edge_dist(acc[l], n_cur, nrp.unsafe_load(u), is_sqrt)
                             var a = Int32(cur if cur < u else u)
                             var b = Int32(u if cur < u else cur)
                             var key = _select_key(pack_edge_key(weight_order_key(dist), a, b))
-                            if key < bp[u]:
-                                bp[u] = key
+                            if key < bp[unsafe_offset=u]:
+                                bp[unsafe_offset=u] = key
                                 bwp.unsafe_store(u, dist)
                 else:
-                    if itp[v] == UInt8(0):
+                    if itp[unsafe_offset=v] == UInt8(0):
                         var acc = Float32(0.0)
                         for f in range(d):
                             acc = ftz(identical_mul_add(crp.unsafe_load(f), xtp.unsafe_load(f * m + v), acc))
@@ -150,18 +150,18 @@ def host_prim_mst(x: List[Float32], m: Int, d: Int, is_sqrt: Bool) -> LinkageHos
                         var a = Int32(cur if cur < v else v)
                         var b = Int32(v if cur < v else cur)
                         var key = _select_key(pack_edge_key(weight_order_key(dist), a, b))
-                        if key < bp[v]:
-                            bp[v] = key
+                        if key < bp[unsafe_offset=v]:
+                            bp[unsafe_offset=v] = key
                             bwp.unsafe_store(v, dist)
                 v += width
             var kmin = UInt64.MAX
             var amin = -1
             for u in range(v0, v1):
-                if itp[u] == UInt8(0) and (amin < 0 or bp[u] < kmin):
-                    kmin = bp[u]
+                if itp[unsafe_offset=u] == UInt8(0) and (amin < 0 or bp[unsafe_offset=u] < kmin):
+                    kmin = bp[unsafe_offset=u]
                     amin = u
-            ckp[c] = kmin
-            cap[c] = amin
+            ckp[unsafe_offset=c] = kmin
+            cap[unsafe_offset=c] = amin
 
         host_cells(_chunk, n_chunks, PRIM_CHUNK * (3 * d + 8))
         _ = cur_row^

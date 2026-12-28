@@ -365,28 +365,28 @@ def _codes(mut run: _Run, s: _StatePtr, at: Int) raises -> _Arr:
         var hi = min((unit + 1) * chunk, n)
         if not widen:
             for i in range(lo, hi):
-                if dst[i] < 0:
-                    fp[unit] = 1
+                if dst[unsafe_offset=i] < 0:
+                    fp[unsafe_offset=unit] = 1
             return
         if dtype == MEMBER_I8:
             var p = _I8P(unsafe_from_address=src)
             for i in range(lo, hi):
-                dst[i] = Int64(p[i])
+                dst[unsafe_offset=i] = Int64(p[unsafe_offset=i])
         elif dtype == MEMBER_I16:
             var p = _I16P(unsafe_from_address=src)
             for i in range(lo, hi):
-                dst[i] = Int64(p[i])
+                dst[unsafe_offset=i] = Int64(p[unsafe_offset=i])
         elif dtype == MEMBER_I32:
             var p = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                dst[i] = Int64(p[i])
+                dst[unsafe_offset=i] = Int64(p[unsafe_offset=i])
         else:
             var p = _U8P(unsafe_from_address=src)
             for i in range(lo, hi):
-                dst[i] = Int64(p[i])
+                dst[unsafe_offset=i] = Int64(p[unsafe_offset=i])
         for i in range(lo, hi):
-            if dst[i] < 0:
-                fp[unit] = 1
+            if dst[unsafe_offset=i] < 0:
+                fp[unsafe_offset=unit] = 1
 
     if dtype != MEMBER_I64 and dtype != MEMBER_I32 and dtype != MEMBER_I16 and dtype != MEMBER_I8 and dtype != MEMBER_U8:
         raise Error("TypeError: run: the codes of " + _slot_word(e.slot) + "[" + py_str_repr(e.key)
@@ -417,55 +417,55 @@ def _stack_column(at: Int, n: Int, k: Int, j: Int, src: Int, from_dtype: Int, dt
             var d = _I64P(unsafe_from_address=at)
             var p = _I64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = p[i]
+                d[unsafe_offset=i * k + j] = p[unsafe_offset=i]
             return
         var d = _F64P(unsafe_from_address=at)
         if from_dtype == MEMBER_F64:
             var p = _F64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = p[i]
+                d[unsafe_offset=i * k + j] = p[unsafe_offset=i]
         elif from_dtype == MEMBER_F32:
             var p = _F32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(p[i])
+                d[unsafe_offset=i * k + j] = Float64(p[unsafe_offset=i])
         elif from_dtype == MEMBER_I64:
             var p = _I64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
         elif from_dtype == MEMBER_I32:
             var p = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
         # lane w675: the widths read_h5ad now keeps (formats/h5ad_read.mojo THE WIDTHS) and a set may hold; chosen once
         # per worker, after the old words (whose columns pay no compare more per value)
         elif from_dtype == MEMBER_I16:
             var p = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
         elif from_dtype == MEMBER_I8:
             var p = MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
         elif from_dtype == MEMBER_U16:
             var p = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
         elif from_dtype == MEMBER_U32:
             var p = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
         elif from_dtype == MEMBER_U64:
             var p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(p[i])
+                d[unsafe_offset=i * k + j] = Float64(p[unsafe_offset=i])
         elif from_dtype == MEMBER_F16:
             var p = MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(p[i])
+                d[unsafe_offset=i * k + j] = Float64(p[unsafe_offset=i])
         else:
             var p = _U8P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i * k + j] = Float64(Int(p[i]))
+                d[unsafe_offset=i * k + j] = Float64(Int(p[unsafe_offset=i]))
 
     host_parallelize(column, units)
 
@@ -529,9 +529,9 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
     def tally(unit: Int) {imm chunk, imm length, imm src, imm cp}:
         var total = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, length)):
-            if src[i] == 0:
+            if src[unsafe_offset=i] == 0:
                 total += 1
-        cp[unit] = total
+        cp[unsafe_offset=unit] = total
 
     host_parallelize(tally, units)
     var seen = 0
@@ -543,15 +543,15 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
         raise Error("RuntimeError: run: a text part holds " + String(seen) + " values, its shape says " + String(n))
     var starts = List[Int](length=n + 1, fill=0)
     var sp = _IntP(unsafe_from_address=Int(starts.unsafe_ptr()))
-    sp[n] = length
+    sp[unsafe_offset=n] = length
 
     def mark(unit: Int) {imm chunk, imm length, imm src, imm cp, imm sp, imm n}:
-        var item = cp[unit]
+        var item = cp[unsafe_offset=unit]
         for i in range(unit * chunk, min((unit + 1) * chunk, length)):
-            if src[i] == 0:
+            if src[unsafe_offset=i] == 0:
                 item += 1
                 if item < n:
-                    sp[item] = i + 1
+                    sp[unsafe_offset=item] = i + 1
 
     host_parallelize(mark, units)
     var key_units = names_tasks(n, n)
@@ -559,7 +559,7 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
 
     def fill(unit: Int) {imm key_chunk, imm n, imm sp, imm kp, imm base}:
         for k in range(unit * key_chunk, min((unit + 1) * key_chunk, n)):
-            (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, base + sp[k], sp[k + 1] - 1 - sp[k], False))
+            (kp.unsafe_offset(k)).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, base + sp[unsafe_offset=k], sp[unsafe_offset=k + 1] - 1 - sp[unsafe_offset=k], False))
 
     host_parallelize(fill, key_units)
     _ = counts^
@@ -584,12 +584,12 @@ def _taken_texts(keys: List[ScoreLabelKey], positions: Int, count: Int) raises -
     def size(unit: Int) {imm chunk, imm count, imm pos, imm kp, imm zp, imm n, imm op}:
         var total = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-            var at = Int(pos[i])
+            var at = Int(pos[unsafe_offset=i])
             if at < 0 or at >= n:
-                op[unit] = 1  # a position no name has: refused before any copy (a check that catches a wrong answer)
+                op[unsafe_offset=unit] = 1  # a position no name has: refused before any copy (a check that catches a wrong answer)
                 return
-            total += kp[at].count + 1
-        zp[unit] = total
+            total += kp[unsafe_offset=at].count + 1
+        zp[unsafe_offset=unit] = total
 
     host_parallelize(size, units)
     for unit in range(units):  # small-loop(the task flags)
@@ -604,9 +604,9 @@ def _taken_texts(keys: List[ScoreLabelKey], positions: Int, count: Int) raises -
     var dp = Int(data.unsafe_ptr())
 
     def copy(unit: Int) {imm chunk, imm count, imm pos, imm kp, imm zp, imm dp}:
-        var at = zp[unit]
+        var at = zp[unsafe_offset=unit]
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-            ref key = kp[Int(pos[i])]
+            ref key = kp[unsafe_offset=Int(pos[unsafe_offset=i])]
             if key.count > 0:
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dp + at), src=_U8P(unsafe_from_address=key.address),
                               count=key.count)
@@ -702,19 +702,19 @@ def _as_i64(var f: ResultArray) raises -> ResultArray:
         if dtype == MEMBER_I32:
             var p = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = Int64(p[i])
+                d[unsafe_offset=i] = Int64(p[unsafe_offset=i])
         elif dtype == MEMBER_F32:
             var p = _F32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = Int64(Int(p[i]))
+                d[unsafe_offset=i] = Int64(Int(p[unsafe_offset=i]))
         elif dtype == MEMBER_F64:
             var p = _F64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = Int64(Int(p[i]))
+                d[unsafe_offset=i] = Int64(Int(p[unsafe_offset=i]))
         else:
             var p = _U8P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = Int64(p[i])
+                d[unsafe_offset=i] = Int64(p[unsafe_offset=i])
 
     host_parallelize(task, units)
     _ = len(f.data)
@@ -733,7 +733,7 @@ def _iota(n: Int) -> List[Int64]:
     def task(unit: Int) {imm chunk, imm n, imm at}:
         var d = _I64P(unsafe_from_address=at)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-            d[i] = Int64(i)
+            d[unsafe_offset=i] = Int64(i)
 
     host_parallelize(task, units)
     return out^
@@ -764,23 +764,23 @@ def _array_value(a: _Arr) raises -> SchemaValue:
         if dtype == MEMBER_F32:
             var p = _F32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = Float64(p[i])
+                d[unsafe_offset=i] = Float64(p[unsafe_offset=i])
         elif dtype == MEMBER_F64:
             var p = _F64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = p[i]
+                d[unsafe_offset=i] = p[unsafe_offset=i]
         elif dtype == MEMBER_I64:
             var p = _I64P(unsafe_from_address=src)
             var e = _I64P(unsafe_from_address=ex_at)
             for i in range(lo, hi):
-                d[i] = Float64(Int(p[i]))
-                e[i] = p[i]
+                d[unsafe_offset=i] = Float64(Int(p[unsafe_offset=i]))
+                e[unsafe_offset=i] = p[unsafe_offset=i]
         else:
             var p = _I32P(unsafe_from_address=src)
             var e = _I64P(unsafe_from_address=ex_at)
             for i in range(lo, hi):
-                d[i] = Float64(Int(p[i]))
-                e[i] = Int64(p[i])
+                d[unsafe_offset=i] = Float64(Int(p[unsafe_offset=i]))
+                e[unsafe_offset=i] = Int64(p[unsafe_offset=i])
 
     if n > 0:
         host_parallelize(task, units)
@@ -911,7 +911,7 @@ struct _Called(Movable):
         self.state = 0
         self.result = 0
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         verify_c_result_free(self.result)
         if self.state != 0:
             try:
@@ -1071,7 +1071,7 @@ def _csr_element(handle: Int, prefix: String, slot: Int, key: String, shape: Lis
     elif _has(handle, prefix + "shape"):
         var sh = _take_named(handle, prefix + "shape")
         var p = _I64P(unsafe_from_address=Int(sh.data.unsafe_ptr()))
-        e.shape = [Int(p[0]), Int(p[1])]
+        e.shape = [Int(p[unsafe_offset=0]), Int(p[unsafe_offset=1])]
         # (lane w686a) named again past the two reads through `p`: the address was `sh`'s last named use, so Mojo
         # freed it before the reads, which then took the allocator's free-list words (the first 16 bytes) as the shape
         _ = len(sh.data)
@@ -1119,7 +1119,7 @@ struct _Held(Movable):
     def __init__(out self, handle: Int):
         self.handle = handle
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         verify_c_result_free(self.handle)
 
 
@@ -1187,23 +1187,23 @@ def _as_bool(var f: ResultArray) raises -> ResultArray:
         if dtype == MEMBER_I32:
             var p = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = UInt8(1) if p[i] != 0 else UInt8(0)
+                d[unsafe_offset=i] = UInt8(1) if p[unsafe_offset=i] != 0 else UInt8(0)
         elif dtype == MEMBER_F32:
             var p = _F32P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = UInt8(1) if p[i] != 0 else UInt8(0)
+                d[unsafe_offset=i] = UInt8(1) if p[unsafe_offset=i] != 0 else UInt8(0)
         elif dtype == MEMBER_F64:
             var p = _F64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = UInt8(1) if p[i] != 0 else UInt8(0)
+                d[unsafe_offset=i] = UInt8(1) if p[unsafe_offset=i] != 0 else UInt8(0)
         elif dtype == MEMBER_I64:
             var p = _I64P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = UInt8(1) if p[i] != 0 else UInt8(0)
+                d[unsafe_offset=i] = UInt8(1) if p[unsafe_offset=i] != 0 else UInt8(0)
         else:
             var p = _U8P(unsafe_from_address=src)
             for i in range(lo, hi):
-                d[i] = UInt8(1) if p[i] != 0 else UInt8(0)
+                d[unsafe_offset=i] = UInt8(1) if p[unsafe_offset=i] != 0 else UInt8(0)
 
     host_parallelize(task, units)
     _ = len(f.data)
@@ -1216,14 +1216,14 @@ def _field_int(f: ResultArray, i: Int) -> Int:
     """Element `i` of an integer field as an Int (a label, a count)."""
     var at = Int(f.data.unsafe_ptr())
     if f.dtype == MEMBER_I64:
-        return Int(_I64P(unsafe_from_address=at)[i])
+        return Int(_I64P(unsafe_from_address=at)[unsafe_offset=i])
     if f.dtype == MEMBER_I32:
-        return Int(_I32P(unsafe_from_address=at)[i])
+        return Int(_I32P(unsafe_from_address=at)[unsafe_offset=i])
     if f.dtype == MEMBER_F64:
-        return Int(_F64P(unsafe_from_address=at)[i])
+        return Int(_F64P(unsafe_from_address=at)[unsafe_offset=i])
     if f.dtype == MEMBER_F32:
-        return Int(_F32P(unsafe_from_address=at)[i])
-    return Int(_U8P(unsafe_from_address=at)[i])
+        return Int(_F32P(unsafe_from_address=at)[unsafe_offset=i])
+    return Int(_U8P(unsafe_from_address=at)[unsafe_offset=i])
 
 
 def _text_field(values: List[String]) -> ResultArray:
@@ -1265,10 +1265,10 @@ def _labels_element(state: Int, slot: Int, key: String, numbered: Bool) raises -
     def bounds(unit: Int) {imm chunk, imm n, imm src, imm lp, imm hp}:
         var p = _I64P(unsafe_from_address=src)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-            if p[i] < lp[unit]:
-                lp[unit] = p[i]
-            if p[i] > hp[unit]:
-                hp[unit] = p[i]
+            if p[unsafe_offset=i] < lp[unsafe_offset=unit]:
+                lp[unsafe_offset=unit] = p[unsafe_offset=i]
+            if p[unsafe_offset=i] > hp[unsafe_offset=unit]:
+                hp[unsafe_offset=unit] = p[unsafe_offset=i]
 
     host_parallelize(bounds, units)
     var lo = Int64(9223372036854775807)
@@ -1285,7 +1285,7 @@ def _labels_element(state: Int, slot: Int, key: String, numbered: Bool) raises -
         var p = _I64P(unsafe_from_address=src)
         var flags = _U8P(unsafe_from_address=sp + unit * span)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-            flags[Int(p[i] - lo)] = 1
+            flags[unsafe_offset=Int(p[unsafe_offset=i] - lo)] = 1
 
     if n > 0:
         host_parallelize(presence, units)
@@ -1301,7 +1301,7 @@ def _labels_element(state: Int, slot: Int, key: String, numbered: Bool) raises -
                 break
         if any:
             code_of[v] = Int64(m)
-            cp[m] = Int64(v) + lo
+            cp[unsafe_offset=m] = Int64(v) + lo
             m += 1
     var codes = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     var dst = Int(codes.unsafe_ptr())
@@ -1312,7 +1312,7 @@ def _labels_element(state: Int, slot: Int, key: String, numbered: Bool) raises -
         var d = _I64P(unsafe_from_address=dst)
         var table = _I64P(unsafe_from_address=cop)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-            d[i] = table[Int(p[i] - lo)]
+            d[unsafe_offset=i] = table[unsafe_offset=Int(p[unsafe_offset=i] - lo)]
 
     if n > 0:
         host_parallelize(code, units)
@@ -1425,9 +1425,9 @@ def _put_json(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, node: Int,
     var data = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     for i in range(n):  # small-loop(a list answer's numbers)
         if exact:
-            _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[i] = v.exact[i]
+            _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=i] = v.exact[i]
         else:
-            _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[i] = v.numbers[i]
+            _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=i] = v.numbers[i]
     var e = ScdElement(SCD_SLOT_UNS, key.copy(), SCD_ARRAY)
     e.data = scd_owned(ResultArray(String(""), MEMBER_I64 if exact else MEMBER_F64, 1, n, 0, data^))
     e.shape = [n]
@@ -1516,7 +1516,7 @@ def _names_at(categories: List[ScoreLabelKey], codes: ResultArray) raises -> Lis
         var bytes = List[UInt8](capacity=categories[c].count)
         var p = _U8P(unsafe_from_address=categories[c].address)
         for b in range(categories[c].count):  # small-loop(one group name's bytes)
-            bytes.append(p[b])
+            bytes.append(p[unsafe_offset=b])
         out.append(_text_of(bytes))
     return out^
 
@@ -1574,7 +1574,7 @@ def _ripley(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, key: String, doc: J
             var count = table.rows
             var numbers = List[UInt8](length=max(count * 8, 8), fill=UInt8(0))
             for r in range(count):  # small-loop(the simulations' numbers: their categories, once per run)
-                _I64P(unsafe_from_address=Int(numbers.unsafe_ptr()))[r] = Int64(r)
+                _I64P(unsafe_from_address=Int(numbers.unsafe_ptr()))[unsafe_offset=r] = Int64(r)
             cat.categories = scd_owned(ResultArray(String(""), MEMBER_I64, 1, count, 0, numbers^))
         cat.data = scd_owned(rows^)
         _store(run, s, cat^, String("uns"))
@@ -1766,17 +1766,17 @@ def single_cell_run_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: unknown single-cell run operation " + String(operation))
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
-        var function = fn_text(a[_A_FUNCTION], q[_Q_FUNCTION_LEN])
-        var arguments = fn_text(a[_A_ARGUMENTS], q[_Q_ARGUMENTS_LEN])
-        var container_type = fn_text(a[_A_CONTAINER_TYPE], q[_Q_CONTAINER_TYPE_LEN])
+        var function = fn_text(a[unsafe_offset=_A_FUNCTION], q[unsafe_offset=_Q_FUNCTION_LEN])
+        var arguments = fn_text(a[unsafe_offset=_A_ARGUMENTS], q[unsafe_offset=_Q_ARGUMENTS_LEN])
+        var container_type = fn_text(a[unsafe_offset=_A_CONTAINER_TYPE], q[unsafe_offset=_Q_CONTAINER_TYPE_LEN])
         var given = String("")
-        if q[_Q_CONTENTS_LEN] > 0:
-            given = fn_text(a[_A_CONTENTS], q[_Q_CONTENTS_LEN])
+        if q[unsafe_offset=_Q_CONTENTS_LEN] > 0:
+            given = fn_text(a[unsafe_offset=_A_CONTENTS], q[unsafe_offset=_Q_CONTENTS_LEN])
         var modalities = List[String]()
         if fn_given(q, _Q_MODALITIES_GIVEN):
-            modalities = names_text_list(a[_A_MODALITIES], q[_Q_MODALITIES_LEN], q[_Q_MODALITIES_COUNT])
+            modalities = names_text_list(a[unsafe_offset=_A_MODALITIES], q[unsafe_offset=_Q_MODALITIES_LEN], q[unsafe_offset=_Q_MODALITIES_COUNT])
         # the container resolved ONCE for the run (as write_h5ad resolves it: formats/h5ad_entry.mojo)
-        var entry = member_state_find(q[_Q_CONTAINER])
+        var entry = member_state_find(q[unsafe_offset=_Q_CONTAINER])
         if entry[].family != SCD_FAMILY:
             raise Error("TypeError: run: container must be a mojolearn SingleCellData, got a state of family "
                 + String(entry[].family))

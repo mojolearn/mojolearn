@@ -848,7 +848,7 @@ struct ResidentForest(Movable):
             raise Error("resident forest requires finite Float32 values")
         launch_forest_argmax(self.ctx.value(), dout, dlab, rows * groups, outputs // groups)
         if hits_out != 0:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=hits_out)[0] = forest_count_equal_groups(
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=hits_out)[unsafe_offset=0] = forest_count_equal_groups(
                 self.ctx.value(), dlab, Int(output), rows, groups)
             return
         self.ctx.value().enqueue_copy(dst_ptr=output, src_buf=dlab.create_sub_buffer[DType.int32](0, rows * groups))

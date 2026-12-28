@@ -65,7 +65,7 @@ comptime NDI_BLEND_ROOT = 6  # sqrt(a)
 def _line_read(src: ImgF32Ptr, base: Int, stride: Int, n: Int, j: Int, fmode: Int, cval: Float32) -> Float32:
     """The sample at position j of the line, extended past its ends."""
     var k = img_fold_filter(j, n, fmode)
-    return cval if k < 0 else src[base + k * stride]
+    return cval if k < 0 else src[unsafe_offset=base + k * stride]
 
 
 @always_inline
@@ -78,17 +78,17 @@ def ndi_line_point[KIND: Int](src: ImgF32Ptr, w: ImgF32Ptr, size: Int, lead: Int
     comptime if KIND == NDI_LINE_EVEN or KIND == NDI_LINE_ODD:
         var r = size // 2
         var c = i - lead + r
-        var centre = img_mul(_line_read(src, base, stride, n, c, fmode, cval), w[r])
+        var centre = img_mul(_line_read(src, base, stride, n, c, fmode, cval), w[unsafe_offset=r])
         return img_pair_fold[KIND == NDI_LINE_ODD](src, base, stride, n, c, centre, w, r, fmode, cval)
     else:
         var first = i - lead
         var acc = ftz(_line_read(src, base, stride, n, first, fmode, cval))
         comptime if KIND == NDI_LINE_TAPS:
-            acc = img_mul(acc, w[0])
+            acc = img_mul(acc, w[unsafe_offset=0])
         for k in range(1, size):  # small-loop(the filter's taps: one output element)
             var v = ftz(_line_read(src, base, stride, n, first + k, fmode, cval))
             comptime if KIND == NDI_LINE_TAPS:
-                acc = img_add(acc, img_mul(v, w[k]))
+                acc = img_add(acc, img_mul(v, w[unsafe_offset=k]))
             elif KIND == NDI_LINE_MEAN:
                 acc = img_add(acc, v)
             elif KIND == NDI_LINE_MIN:
@@ -111,10 +111,10 @@ def ndi_window_inside(g: ImgI32Ptr, rank: Int, t: Int, mut c: Array[Int, NDI_MAX
     """Element `t`'s coordinates in `c`, and whether its whole window lies on the array."""
     var inside = True
     for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        var d = Int(g[a])
-        var i = (t // Int(g[rank + a])) % d
+        var d = Int(g[unsafe_offset=a])
+        var i = (t // Int(g[unsafe_offset=rank + a])) % d
         c[a] = i
-        if i + Int(g[2 * rank + a]) < 0 or i + Int(g[3 * rank + a]) >= d:
+        if i + Int(g[unsafe_offset=2 * rank + a]) < 0 or i + Int(g[unsafe_offset=3 * rank + a]) >= d:
             inside = False
     return inside
 
@@ -124,14 +124,14 @@ def _window_read[E: DType](src: MutPointer[Scalar[E], MutAnyOrigin], g: ImgI32Pt
                            c: Array[Int, NDI_MAX_RANK], inside: Bool, fmode: Int, cval: Scalar[E], t: Int) -> Scalar[E]:
     var row = 4 * rank + k * (rank + 1)
     if inside:
-        return src[t + Int(g[row + rank])]
+        return src[unsafe_offset=t + Int(g[unsafe_offset=row + rank])]
     var at = 0
     for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        var j = img_fold_filter(c[a] + Int(g[row + a]), Int(g[a]), fmode)
+        var j = img_fold_filter(c[a] + Int(g[unsafe_offset=row + a]), Int(g[unsafe_offset=a]), fmode)
         if j < 0:
             return cval
-        at += j * Int(g[rank + a])
-    return src[at]
+        at += j * Int(g[unsafe_offset=rank + a])
+    return src[unsafe_offset=at]
 
 
 # THE RANK takes its elements by their BITS, so one body serves float32 (E float32, its key K uint32) and binary64 (E
@@ -213,17 +213,17 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
     var inside = ndi_window_inside(g, rank, t, c)
     var acc = _window_read[DType.float32](src, g, rank, 0, c, inside, fmode, cval, t)
     comptime if KIND == NDI_WINDOW_SUM:
-        acc = img_mul(acc, v[0])
+        acc = img_mul(acc, v[unsafe_offset=0])
     else:
-        acc = img_add(acc, v[0])
+        acc = img_add(acc, v[unsafe_offset=0])
     for k in range(1, m):  # small-loop(the window's elements)
         var x = _window_read[DType.float32](src, g, rank, k, c, inside, fmode, cval, t)
         comptime if KIND == NDI_WINDOW_SUM:
-            acc = img_add(acc, img_mul(x, v[k]))
+            acc = img_add(acc, img_mul(x, v[unsafe_offset=k]))
         elif KIND == NDI_WINDOW_MIN:
-            acc = img_min_step(acc, img_add(x, v[k]))
+            acc = img_min_step(acc, img_add(x, v[unsafe_offset=k]))
         else:
-            acc = img_max_step(acc, img_add(x, v[k]))
+            acc = img_max_step(acc, img_add(x, v[unsafe_offset=k]))
     return acc
 
 

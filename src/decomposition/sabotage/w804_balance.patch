@@ -14,9 +14,9 @@ diff --git a/decomposition/matrix_balance.mojo b/decomposition/matrix_balance.mo
 --- a/decomposition/matrix_balance.mojo
 +++ b/decomposition/matrix_balance.mojo
 @@ -155,5 +155,5 @@
-             u[n * n + n] = f
+             u[unsafe_offset=n * n + n] = f
              if not deq(f, D64_ONE):
--                u[at] = dmul(u[at], f)
-+                u[at] = D64_ONE  # SABOTAGE (w804-balance): the scale not recorded
-                 i[AT_AGAIN] = Int32(1)
+-                u[unsafe_offset=at] = dmul(u[unsafe_offset=at], f)
++                u[unsafe_offset=at] = D64_ONE  # SABOTAGE (w804-balance): the scale not recorded
+                 i[unsafe_offset=AT_AGAIN] = Int32(1)
          else:

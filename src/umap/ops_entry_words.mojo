@@ -19,23 +19,23 @@ def umap_fit_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UMAPPara
     """UMAP_OP_FIT: p [n, d, n_neighbors, n_components, n_epochs, seed
     (, negative_sample_rate)], f [min_dist, spread, set_op_mix_ratio,
     local_connectivity (, learning_rate, repulsion_strength)]."""
-    var n = p[0]
-    var d = p[1]
-    var seed = p[5]
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var seed = p[unsafe_offset=5]
     if d < 1 or seed < 0:
         raise Error("UMAP requires positive features and a nonnegative seed")
     var config = UMAPParams(
-        n_neighbors=p[2], n_components=p[3],
-        n_epochs=p[4], min_dist=Float32(f[0]),
-        spread=Float32(f[1]),
-        set_op_mix_ratio=Float32(f[2]),
-        local_connectivity=Float32(f[3]),
+        n_neighbors=p[unsafe_offset=2], n_components=p[unsafe_offset=3],
+        n_epochs=p[unsafe_offset=4], min_dist=Float32(f[unsafe_offset=0]),
+        spread=Float32(f[unsafe_offset=1]),
+        set_op_mix_ratio=Float32(f[unsafe_offset=2]),
+        local_connectivity=Float32(f[unsafe_offset=3]),
         random_seed=UInt64(seed),
     )
     if np == 7:
-        config.learning_rate = Float32(f[4])
-        config.repulsion_strength = Float32(f[5])
-        config.negative_sample_rate = p[6]
+        config.learning_rate = Float32(f[unsafe_offset=4])
+        config.repulsion_strength = Float32(f[unsafe_offset=5])
+        config.negative_sample_rate = p[unsafe_offset=6]
     config.validate(n)
     if (config.n_components != 2 and config.n_components != 3) or (
         n < 2 * config.n_components + 4
@@ -50,14 +50,14 @@ def umap_fit_ex_config(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr)
     target_kind, target_dims, target_n_neighbors (, the fit's option word)], f [min_dist, spread,
     set_op_mix_ratio, local_connectivity, learning_rate, repulsion_strength,
     metric_arg, a, b, target_weight]."""
-    return _fit_ex_params(a[2] != 0, a[3], p, np, f)
+    return _fit_ex_params(a[unsafe_offset=2] != 0, a[unsafe_offset=3], p, np, f)
 
 
 def umap_fit_graph_config(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UMAPParams:
     """UMAP_OP_FIT_GRAPH: a [x, target, indptr, indices, data], p and f
     UMAP_OP_FIT_EX's. The fit's refusals over the same words; the spectral
     sample count is the start's, not the graph's, so it is not asked."""
-    return _fit_ex_params(True, a[1], p, np, f)
+    return _fit_ex_params(True, a[unsafe_offset=1], p, np, f)
 
 
 def umap_fit_supplied_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
@@ -67,31 +67,31 @@ def umap_fit_supplied_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) ra
     always sent; `d` is n, the graph's columns) and the graph's stored
     entry count, f UMAP_OP_FIT_EX's ten. The fit's decoding of the first
     twelve."""
-    return _fit_ex_params(a[1] != 0, a[2], p, 12, f)
+    return _fit_ex_params(a[unsafe_offset=1] != 0, a[unsafe_offset=2], p, 12, f)
 
 
 def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int,
                    f: UmapFloatPtr) raises -> UMAPParams:
     """The one decoding of UMAP_OP_FIT_EX's words (the fit and `graph_`)."""
-    var n = p[0]
-    var d = p[1]
-    var seed = p[5]
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var seed = p[unsafe_offset=5]
     if d < 1 or seed < 0:
         raise Error("UMAP requires positive features and a nonnegative seed")
     var config = UMAPParams(
-        n_neighbors=p[2], n_components=p[3],
-        n_epochs=p[4], min_dist=Float32(f[0]),
-        spread=Float32(f[1]),
-        set_op_mix_ratio=Float32(f[2]),
-        local_connectivity=Float32(f[3]),
+        n_neighbors=p[unsafe_offset=2], n_components=p[unsafe_offset=3],
+        n_epochs=p[unsafe_offset=4], min_dist=Float32(f[unsafe_offset=0]),
+        spread=Float32(f[unsafe_offset=1]),
+        set_op_mix_ratio=Float32(f[unsafe_offset=2]),
+        local_connectivity=Float32(f[unsafe_offset=3]),
         random_seed=UInt64(seed),
-        learning_rate=Float32(f[4]),
-        repulsion_strength=Float32(f[5]),
-        negative_sample_rate=p[6],
-        metric=p[7],
-        metric_arg=Float32(f[6]),
-        curve_a=Float32(f[7]),
-        curve_b=Float32(f[8]),
+        learning_rate=Float32(f[unsafe_offset=4]),
+        repulsion_strength=Float32(f[unsafe_offset=5]),
+        negative_sample_rate=p[unsafe_offset=6],
+        metric=p[unsafe_offset=7],
+        metric_arg=Float32(f[unsafe_offset=6]),
+        curve_a=Float32(f[unsafe_offset=7]),
+        curve_b=Float32(f[unsafe_offset=8]),
     )
     if np == 12:
         # The fit's option word (core/neighbors_entry_table_umap.mojo), read
@@ -100,17 +100,17 @@ def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int,
         # defaults, its seed UMAP's own. Bit 1, lane umap-optin-1: the
         # spectral start by connected component. Any other bit is refused
         # here, so `spectral_components` is only ever one of its two values.
-        var options = p[11]
+        var options = p[unsafe_offset=11]
         if options < 0 or options > (UMAP_FIT_WORD_IVF | UMAP_FIT_WORD_COMPONENTS):
             raise Error("umap ops: unknown fit option word " + String(options))
         config.neighbors = options & UMAP_FIT_WORD_IVF
         if (options & UMAP_FIT_WORD_COMPONENTS) != 0:
             config.spectral_components = UMAP_SPECTRAL_COMPONENTS
     config.validate(n)
-    var tkind = p[8]
-    var tdims = p[9]
-    var tk = p[10]
-    var tw = Float32(f[9])
+    var tkind = p[unsafe_offset=8]
+    var tdims = p[unsafe_offset=9]
+    var tk = p[unsafe_offset=10]
+    var tw = Float32(f[unsafe_offset=9])
     if config.n_components < 1 or config.n_components > 32:
         raise Error("UMAP supports 1 to 32 output dimensions")
     if not init_given and n < 2 * config.n_components + 4:
@@ -127,29 +127,29 @@ def umap_transform_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UM
     n_components, n_epochs, seed (, negative_sample_rate (, metric))],
     f [min_dist, spread, set_op_mix_ratio, local_connectivity
     (, learning_rate, repulsion_strength (, metric_arg, a, b))]."""
-    var n = p[0]
-    var rows = p[1]
-    var d = p[2]
-    var seed = p[6]
+    var n = p[unsafe_offset=0]
+    var rows = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var seed = p[unsafe_offset=6]
     if n < 2 or rows < 1 or d < 1 or seed < 0:
         raise Error("UMAP transform requires positive dimensions and a nonnegative seed")
     var config = UMAPParams(
-        n_neighbors=p[3], n_components=p[4],
-        n_epochs=p[5], min_dist=Float32(f[0]),
-        spread=Float32(f[1]),
-        set_op_mix_ratio=Float32(f[2]),
-        local_connectivity=Float32(f[3]), random_seed=UInt64(seed),
+        n_neighbors=p[unsafe_offset=3], n_components=p[unsafe_offset=4],
+        n_epochs=p[unsafe_offset=5], min_dist=Float32(f[unsafe_offset=0]),
+        spread=Float32(f[unsafe_offset=1]),
+        set_op_mix_ratio=Float32(f[unsafe_offset=2]),
+        local_connectivity=Float32(f[unsafe_offset=3]), random_seed=UInt64(seed),
     )
     if np >= 8:
-        config.learning_rate = Float32(f[4])
-        config.repulsion_strength = Float32(f[5])
-        config.negative_sample_rate = p[7]
+        config.learning_rate = Float32(f[unsafe_offset=4])
+        config.repulsion_strength = Float32(f[unsafe_offset=5])
+        config.negative_sample_rate = p[unsafe_offset=7]
     if np == 9:
         # lane/algos-decomp option parity: metric, metric_arg, a, b
-        config.metric = p[8]
-        config.metric_arg = Float32(f[6])
-        config.curve_a = Float32(f[7])
-        config.curve_b = Float32(f[8])
+        config.metric = p[unsafe_offset=8]
+        config.metric_arg = Float32(f[unsafe_offset=6])
+        config.curve_a = Float32(f[unsafe_offset=7])
+        config.curve_b = Float32(f[unsafe_offset=8])
     config.validate(n)
     if config.n_components < 1 or config.n_components > 32:
         raise Error("UMAP transform supports 1 to 32 output dimensions")
@@ -161,15 +161,15 @@ def umap_graph_config(p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
     random_state], f [set_op_mix_ratio, local_connectivity]. The euclidean
     graph of `UMAPParams` (the fit's other words at their defaults: they do
     not reach the graph); random_state -1 (None) is the IVF stride sample."""
-    var n = p[0]
-    var d = p[1]
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
     if d < 1:
         raise Error("ValueError: mojolearn neighbors_graph: X needs at least 1 feature")
     var config = UMAPParams(
-        n_neighbors=p[2], n_components=2,
-        set_op_mix_ratio=Float32(f[0]), local_connectivity=Float32(f[1]),
-        neighbors=p[3], ivf_lists=p[4], ivf_probes=p[5],
-        ivf_seed=p[6] if p[6] >= 0 else -2,
+        n_neighbors=p[unsafe_offset=2], n_components=2,
+        set_op_mix_ratio=Float32(f[unsafe_offset=0]), local_connectivity=Float32(f[unsafe_offset=1]),
+        neighbors=p[unsafe_offset=3], ivf_lists=p[unsafe_offset=4], ivf_probes=p[unsafe_offset=5],
+        ivf_seed=p[unsafe_offset=6] if p[unsafe_offset=6] >= 0 else -2,
     )
     config.validate(n)
     return config^

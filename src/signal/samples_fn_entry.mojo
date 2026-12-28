@@ -169,13 +169,13 @@ struct _Frequencies(Movable):
 
 def _digital(a: FnIntPtr, q: FnIntPtr, f: _F64P, nyquist: Bool) raises -> _Frequencies:
     """worN of a digital response: 32 its form (0 None, 1 a count, 2 frequencies), 33 the count, 34 whole; f[0] fs."""
-    var fs = f[0]
+    var fs = f[unsafe_offset=0]
     if not (fs > 0.0 and fs - fs == 0.0):
         raise Error("ValueError: Sampling frequency fs must be positive and finite, got " + String(fs))
     var form = fn_word_int(q, 32)
     var g = _Frequencies()
     if form == 2:
-        g.f = fn_numbers(a[3], q[30])
+        g.f = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=30])
         var given = len(g.f)
         g.w = List[Float64](length=given, fill=Float64(0))
 
@@ -188,7 +188,7 @@ def _digital(a: FnIntPtr, q: FnIntPtr, f: _F64P, nyquist: Bool) raises -> _Frequ
     var n = fn_word_int(q, 33) if form == 1 else 512
     if n < 0:
         raise Error("ValueError: worN must be nonnegative, got " + String(n))
-    var whole = q[34] != 0
+    var whole = q[unsafe_offset=34] != 0
     var steps = max(n - 1 if nyquist and not whole else n, 1)
     # the share of the half circle a step is counted in (of the whole one, twice)
     var turns = Float64(2.0 if whole else 1.0)
@@ -255,7 +255,7 @@ def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64], coefficien
     var form = fn_word_int(q, 32)
     var g = _Frequencies()
     if form == 2:
-        g.f = fn_numbers(a[3], q[30])
+        g.f = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=30])
     else:
         var n = fn_word_int(q, 33) if form == 1 else 200
         if n < 0:
@@ -307,7 +307,7 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
             raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
         var g: _Frequencies
         if operation == SM_FREQZ:
-            g = _digital(a, q, f, q[35] != 0)
+            g = _digital(a, q, f, q[unsafe_offset=35] != 0)
         else:
             g = _analog(a, q, b, av, True)
         var r = _response_fields(g, at)
@@ -327,7 +327,7 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
         g = _analog(a, q, z, p, False)
     var r = _response_fields(g, at)
     var c = _as_words(g.w)
-    c.append(dw(f[1]))
+    c.append(dw(f[unsafe_offset=1]))
     var t = SampleTables(_root_words(z), _root_words(p), c^, [Int64(len(z)), Int64(len(p)), Int64(len(g.w))])
     var work = 20 * (len(z) + len(p) + 2)
     if operation == SM_FREQZ_ZPK:
@@ -381,7 +381,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var name = String("convolve2d") if operation == SM_CONVOLVE2D else String("correlate2d")
     if x.rank() != 2 or h.rank() != 2:
         raise Error("ValueError: " + name + " inputs must both be 2-D arrays")
-    var mode = q[32]
+    var mode = q[unsafe_offset=32]
     var flip = operation == SM_CONVOLVE2D
     var backwards = False
     if mode == 2:
@@ -424,9 +424,9 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var dst = stay.alloc(r, 0, shape)
     var words: List[Int64] = [
         Int64(r1), Int64(c1), Int64(r2), Int64(c2), Int64(rows), Int64(cols), Int64(top), Int64(left),
-        Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[33]),
+        Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[unsafe_offset=33]),
     ]
-    var t = SampleTables(samples_here(x, x_there), samples_here(h, h_there), [dw(f[0])], words^)
+    var t = SampleTables(samples_here(x, x_there), samples_here(h, h_there), [dw(f[unsafe_offset=0])], words^)
     if x_there:
         t.lend_a(x.address, x.count(), x.dtype)
     if h_there:
@@ -442,9 +442,9 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
 
 def _lags(q: FnIntPtr) raises -> FnResult:
     """32 mode, 33 in1_len, 34 in2_len."""
-    var mode = q[32]
-    var n = q[33]
-    var m = q[34]
+    var mode = q[unsafe_offset=32]
+    var n = q[unsafe_offset=33]
+    var m = q[unsafe_offset=34]
     if n < 0 or m < 0:
         raise Error("ValueError: mojolearn.signal.correlation_lags: the lengths must not be negative")
     var first = 1 - m
@@ -479,7 +479,7 @@ def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises 
         raise Error("ValueError: mojolearn.signal.medfilt2d: input must be 2-D, got shape " + fn_shape_text(x.dims))
     var size = List[Int]()
     var mask = List[Float64]()
-    var rank = q[32]
+    var rank = q[unsafe_offset=32]
     var wide = False
     if operation == SM_ORDER_FILTER:
         var domain = _array(a, q, 1)
@@ -492,8 +492,8 @@ def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises 
         mask = fn_numbers(domain.address, domain.count())
     else:
         var given = List[Float64](length=1, fill=Float64(3))
-        if a[3] != 0 and q[30] > 0:
-            given = fn_numbers(a[3], q[30])
+        if a[unsafe_offset=3] != 0 and q[unsafe_offset=30] > 0:
+            given = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=30])
         if len(given) != 1 and len(given) != nd:
             raise Error("ValueError: mojolearn.signal: kernel_size must hold one size, or one an axis, got "
                 + String(len(given)) + " for " + String(nd) + " axes")
@@ -595,13 +595,13 @@ def _savgol_admit(window: Int, order: Int, deriv: Int) raises:
 
 def _savgol_coeffs(q: FnIntPtr, f: _F64P) raises -> FnResult:
     """32 window_length, 33 polyorder, 34 deriv, 35 pos given, 36 use (0 conv, 1 dot); f[0] delta, f[1] pos."""
-    var window = q[32]
-    _savgol_admit(window, q[33], q[34])
-    var pos = f[1] if fn_word_int(q, 35) != 0 else Float64(window - 1) * 0.5
+    var window = q[unsafe_offset=32]
+    _savgol_admit(window, q[unsafe_offset=33], q[unsafe_offset=34])
+    var pos = f[unsafe_offset=1] if fn_word_int(q, 35) != 0 else Float64(window - 1) * 0.5
     if not (pos >= 0.0 and pos < Float64(window)):
         raise Error("ValueError: pos must be nonnegative and less than window_length.")
-    var row = savgol_row(window, q[33], q[34], f[0], pos)
-    if q[36] == 0:
+    var row = savgol_row(window, q[unsafe_offset=33], q[unsafe_offset=34], f[unsafe_offset=0], pos)
+    if q[unsafe_offset=36] == 0:
         row.reverse()
     var r = _single(String("c"), FN_F64)
     put_vector(r, 0, row)
@@ -612,14 +612,14 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
     """32 window_length, 33 polyorder, 34 deriv, 35 axis, 36 mode (EDGE_*); f[0] delta, f[1] cval."""
     var x = _array(a, q, 0)
     var there = on_device_array(x)
-    var window = q[32]
-    var edge = q[36]
-    _savgol_admit(window, q[33], q[34])
+    var window = q[unsafe_offset=32]
+    var edge = q[unsafe_offset=36]
+    _savgol_admit(window, q[unsafe_offset=33], q[unsafe_offset=34])
     if x.rank() < 1:
         raise Error("ValueError: mojolearn.signal.savgol_filter: x must have at least one axis")
-    var axis = q[35] + x.rank() if q[35] < 0 else q[35]
+    var axis = q[unsafe_offset=35] + x.rank() if q[unsafe_offset=35] < 0 else q[unsafe_offset=35]
     if axis < 0 or axis >= x.rank():
-        raise Error("ValueError: axis " + String(q[35]) + " is out of bounds for array of dimension " + String(x.rank()))
+        raise Error("ValueError: axis " + String(q[unsafe_offset=35]) + " is out of bounds for array of dimension " + String(x.rank()))
     var n = x.dims[axis]
     if edge == EDGE_FIT and window > n:
         raise Error("ValueError: If mode is 'interp', window_length must be less than or equal to the size of x.")
@@ -639,14 +639,14 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
     if edge == EDGE_FIT:
         for pos in range(window):  # small-loop(the window's places)
             if pos < half or pos >= window - half:
-                var row = savgol_row(window, q[33], q[34], f[0], Float64(pos))
+                var row = savgol_row(window, q[unsafe_offset=33], q[unsafe_offset=34], f[unsafe_offset=0], Float64(pos))
                 for j in range(window):  # small-loop(the window)
                     rows[pos * window + j] = dw(row[j])
-    var middle = savgol_row(window, q[33], q[34], f[0], Float64(window - 1) * 0.5)
+    var middle = savgol_row(window, q[unsafe_offset=33], q[unsafe_offset=34], f[unsafe_offset=0], Float64(window - 1) * 0.5)
     for j in range(window):  # small-loop(the window)
         rows[window * window + j] = dw(middle[j])
     var words: List[Int64] = [Int64(n), Int64(inner), Int64(window), Int64(edge)]
-    var t = SampleTables(samples_here(x, there), rows^, [dw(f[1])], words^)
+    var t = SampleTables(samples_here(x, there), rows^, [dw(f[unsafe_offset=1])], words^)
     if there:
         t.lend_a(x.address, total, x.dtype)
         t.there = True
@@ -674,16 +674,16 @@ def _waveform[OP: Int, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False](
 
 def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f: _F64P, dst: Int) raises:
     """32 method (0 linear, 1 quadratic, 2 logarithmic, 3 hyperbolic), 33 vertex_zero; f: f0, t1, f1, phi."""
-    var method = q[32]
-    var f0 = f[0]
-    var t1 = f[1]
-    var f1 = f[2]
+    var method = q[unsafe_offset=32]
+    var f0 = f[unsafe_offset=0]
+    var t1 = f[unsafe_offset=1]
+    var f1 = f[unsafe_offset=2]
     var none = List[Float64]()
     if method == 2 and m64(f0, f1) <= 0.0:
         raise Error("ValueError: For a logarithmic chirp, f0 and f1 must be nonzero and have the same sign.")
     if method == 3 and (f0 == 0.0 or f1 == 0.0):
         raise Error("ValueError: For a hyperbolic chirp, f0 and f1 must be nonzero.")
-    var c: List[Float64] = [f[3] / 180.0, f0, t1, f1, Float64(0.0)]
+    var c: List[Float64] = [f[unsafe_offset=3] / 180.0, f0, t1, f1, Float64(0.0)]
     if method >= 2 and f0 == f1:
         method = 0  # one frequency throughout
         t1 = Float64(1.0)
@@ -694,7 +694,7 @@ def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f
         _waveform[SA_CHIRP_LINEAR, WORDS, DEVICE](x, there, none, c, dst)
     elif method == 1:
         c[4] = (f1 - f0) / m64(t1, t1)
-        if q[33] != 0:
+        if q[unsafe_offset=33] != 0:
             _waveform[SA_CHIRP_QUADRATIC, WORDS, DEVICE](x, there, none, c, dst)
         else:
             _waveform[SA_CHIRP_QUADRATIC_END, WORDS, DEVICE](x, there, none, c, dst)
@@ -711,36 +711,36 @@ def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f
 def _pulse[DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f: _F64P) raises -> FnResult:
     """32 retquad, 33 retenv, 34 t='cutoff' (the time at which the envelope is down by tpr dB, alone); f: fc, bw, bwr,
     tpr."""
-    if q[34] == 0 and not x.given() and x.rank() == 0:  # (an empty array has a rank)
+    if q[unsafe_offset=34] == 0 and not x.given() and x.rank() == 0:  # (an empty array has a rank)
         raise Error("TypeError: gausspulse: t is required: times, or 'cutoff'")
-    if q[34] != 0 and x.given():
+    if q[unsafe_offset=34] != 0 and x.given():
         raise Error("TypeError: gausspulse: t is an array of times or 'cutoff', one of them")
-    if f[0] < 0.0:
-        raise Error("ValueError: Center frequency (fc=" + String(f[0]) + ") must be >=0.")
-    if f[1] <= 0.0:
-        raise Error("ValueError: Fractional bandwidth (bw=" + String(f[1]) + ") must be > 0.")
-    if f[2] >= 0.0:
-        raise Error("ValueError: Reference level for bandwidth (bwr=" + String(f[2]) + ") must be < 0 dB")
-    var width = m64(m64(PI64, f[0]), f[1])
+    if f[unsafe_offset=0] < 0.0:
+        raise Error("ValueError: Center frequency (fc=" + String(f[unsafe_offset=0]) + ") must be >=0.")
+    if f[unsafe_offset=1] <= 0.0:
+        raise Error("ValueError: Fractional bandwidth (bw=" + String(f[unsafe_offset=1]) + ") must be > 0.")
+    if f[unsafe_offset=2] >= 0.0:
+        raise Error("ValueError: Reference level for bandwidth (bwr=" + String(f[unsafe_offset=2]) + ") must be < 0 dB")
+    var width = m64(m64(PI64, f[unsafe_offset=0]), f[unsafe_offset=1])
     # exp(-a t^2) whose spectrum is down by bwr dB at half the bandwidth
-    var c: List[Float64] = [-m64(width, width) / (4.0 * m64(f[2] / 20.0, Float64(2.302585092994046))), f[0]]
+    var c: List[Float64] = [-m64(width, width) / (4.0 * m64(f[unsafe_offset=2] / 20.0, Float64(2.302585092994046))), f[unsafe_offset=0]]
     var names: List[String] = [String("yI"), String("yQ"), String("yenv")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var r = FnResult(names^, dtypes^)
     var none = List[Float64]()
-    if q[34] != 0:
-        if f[3] >= 0.0:
+    if q[unsafe_offset=34] != 0:
+        if f[unsafe_offset=3] >= 0.0:
             raise Error("ValueError: Reference level for time cutoff must be < 0 dB")
         # exp(-a t^2) = 10^(tpr / 20)
-        put_number(r, 0, dsqrt64(-m64(f[3] / 20.0, Float64(2.302585092994046)) / c[0]))
+        put_number(r, 0, dsqrt64(-m64(f[unsafe_offset=3] / 20.0, Float64(2.302585092994046)) / c[0]))
         return r^
     var stay = LentAnswers(there)
-    if q[32] == 0:
+    if q[unsafe_offset=32] == 0:
         _waveform[SA_PULSE, 1, DEVICE](x, there, none, c, stay.alloc(r, 0, x.dims))
     else:
         var in_phase = stay.alloc(r, 0, x.dims)
         _waveform[SA_PULSE, 2, DEVICE, True](x, there, none, c, in_phase, stay.alloc(r, 1, x.dims))
-    if q[33] != 0:
+    if q[unsafe_offset=33] != 0:
         _waveform[SA_PULSE_ENVELOPE, 1, DEVICE](x, there, none, c, stay.alloc(r, 2, x.dims))
     stay.give(r)
     return r^
@@ -753,7 +753,7 @@ def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
         return _pulse[DEVICE](x, there, q, f)
     var stay = LentAnswers(there)
     if operation == SM_CHIRP:
-        var turning = q[34] != 0
+        var turning = q[unsafe_offset=34] != 0
         var r = _single(String("y"), FN_C128 if turning else FN_F64)
         var dst = stay.alloc(r, 0, x.dims)
         if turning:
@@ -766,17 +766,17 @@ def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var dst = stay.alloc(r, 0, x.dims)
     var none = List[Float64]()
     if operation == SM_SAWTOOTH:
-        _waveform[SA_SAWTOOTH, 1, DEVICE](x, there, none, [f[0]], dst)
+        _waveform[SA_SAWTOOTH, 1, DEVICE](x, there, none, [f[unsafe_offset=0]], dst)
     elif operation == SM_SQUARE:
-        _waveform[SA_SQUARE, 1, DEVICE](x, there, none, [f[0]], dst)
+        _waveform[SA_SQUARE, 1, DEVICE](x, there, none, [f[unsafe_offset=0]], dst)
     else:
         # the polynomial integrated from zero
-        var poly = fn_numbers(a[3], q[30])
+        var poly = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=30])
         var whole = List[Float64]()
         for i in range(len(poly)):  # small-loop(the coefficients)
             whole.append(poly[i] / Float64(len(poly) - i))
         whole.append(Float64(0))
-        _waveform[SA_SWEEP_POLY, 1, DEVICE](x, there, whole, [f[0] / 180.0], dst)
+        _waveform[SA_SWEEP_POLY, 1, DEVICE](x, there, whole, [f[unsafe_offset=0] / 180.0], dst)
     stay.give(r)
     return r^
 
@@ -820,7 +820,7 @@ def signal_samples_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
         var fields: FnResult
-        if on_device(q[27] | q[28]):
+        if on_device(q[unsafe_offset=27] | q[unsafe_offset=28]):
             fields = _run_lent[DEVICE](operation, a, q, f)
         else:
             fields = _run[DEVICE](operation, a, q, f)

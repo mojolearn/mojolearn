@@ -91,17 +91,17 @@ def byte_lm_fn_run(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int) 
         raise Error("RuntimeError: byte LM function entry: unknown operation " + String(operation))
     var a = _IntP(unsafe_from_address=aa)
     var p = _I64P(unsafe_from_address=pp)
-    var capacity = Int(p[0])
-    var text = byte_lm_registry_json(_shape_of(Int(p[1])))
+    var capacity = Int(p[unsafe_offset=0])
+    var text = byte_lm_registry_json(_shape_of(Int(p[unsafe_offset=1])))
     var n = len(text)
     if n > capacity:
         raise Error("ValueError: mojolearn core: parameter_registry has " + String(n)
                     + " bytes, more than its output bound " + String(capacity))
-    if n > 0 and a[0] == 0:
+    if n > 0 and a[unsafe_offset=0] == 0:
         raise Error("RuntimeError: byte LM function entry ABI: no output")
-    var dst = _U8P(unsafe_from_address=a[0])
+    var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
     for i in range(n):  # small-loop(the answer's bytes, once per call)
-        dst[i] = text[i]
+        dst[unsafe_offset=i] = text[i]
     return n
 
 

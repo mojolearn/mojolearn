@@ -437,7 +437,7 @@ def op_mlp_l2fold(t: Int, a: Args):
         for l in range(t):
             start += (_layer_oc(a, l)[1] + B - 1) // B
         var nb = (_layer_oc(a, t)[1] + B - 1) // B
-        st(a.p1, t, af_fold_parts(a.p0 + start, nb))
+        st(a.p1, t, af_fold_parts(a.p0.unsafe_offset(start), nb))
         return
     st(a.p1, a.i0, af_fold_parts(a.p0, a.i1))
 
@@ -669,7 +669,7 @@ def op_mlp_lb_fold(t: Int, a: Args):
         if c <= 0:
             break
         var nb = mlp_lb_blocks(c)
-        st(a.p3, a.i10 + g, af_fold_parts(a.p1 + start, nb))
+        st(a.p3, a.i10 + g, af_fold_parts(a.p1.unsafe_offset(start), nb))
         start += nb
     if a.i11 == 0:
         return
@@ -701,7 +701,7 @@ def _lb_fold_rows_layers(t: Int, a: Args):
     if t < a.i5:
         var R = mlp_lb_block(a.i1)
         var lo = t * R
-        st(a.p4, t, af_fold_parts(a.p0 + lo, min(R, a.i1 - lo)))
+        st(a.p4, t, af_fold_parts(a.p0.unsafe_offset(lo), min(R, a.i1 - lo)))
         return
     var g = t - a.i5
     if g >= 4:
@@ -712,7 +712,7 @@ def _lb_fold_rows_layers(t: Int, a: Args):
     var start = 0
     for h in range(g):
         start += mlp_lb_blocks(_lb_count(a, h))
-    st(a.p3, a.i10 + g, af_fold_parts(a.p1 + start, mlp_lb_blocks(c)))
+    st(a.p3, a.i10 + g, af_fold_parts(a.p1.unsafe_offset(start), mlp_lb_blocks(c)))
 
 
 @always_inline
@@ -802,7 +802,7 @@ def op_mlp_val_part(t: Int, a: Args):
 def op_mlp_val_fold(t: Int, a: Args):
     """The held-out score's fold (lane w698), a thread a column: p1[t] = column t's i1 block partials p0[t i1 ..]
     added ascending from +0.0, divided by i0 when i0 > 0 (the targets' means)."""
-    var s = af_fold_parts(a.p0 + t * a.i1, a.i1)
+    var s = af_fold_parts(a.p0.unsafe_offset(t * a.i1), a.i1)
     if a.i0 > 0:
         s = div(s, Float32(a.i0))
     st(a.p1, t, s)

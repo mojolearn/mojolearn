@@ -199,7 +199,7 @@ struct DcmFile(Movable):
 
 @always_inline
 def _byte(addr: Int, at: Int) -> Int:
-    return Int(_U8P(unsafe_from_address=addr)[at])
+    return Int(_U8P(unsafe_from_address=addr)[unsafe_offset=at])
 
 
 @always_inline
@@ -358,7 +358,7 @@ def _rle_decode(addr: Int, size: Int, rows: Int, cols: Int, bits: Int, dst: Int,
                 var copy = min(n + 1, stop - p)
                 for k in range(copy):  # small-loop(one literal run: at most 128 bytes)
                     if written < plane:
-                        out[written * item + lane] = UInt8(_byte(addr, p + k))
+                        out[unsafe_offset=written * item + lane] = UInt8(_byte(addr, p + k))
                         written += 1
                 p += n + 1
             elif n > 128:
@@ -368,7 +368,7 @@ def _rle_decode(addr: Int, size: Int, rows: Int, cols: Int, bits: Int, dst: Int,
                 p += 1
                 for _k in range(257 - n):  # small-loop(one replicate run: at most 128 bytes)
                     if written < plane:
-                        out[written * item + lane] = value
+                        out[unsafe_offset=written * item + lane] = value
                         written += 1
         if written < plane:
             raise Error("ValueError: The amount of decoded RLE segment data doesn't match the expected amount ("
@@ -461,14 +461,14 @@ def _decode_all(mut files: List[DcmFile], mut errors: List[String]):
     var unit_errors_at = Int(unit_errors.unsafe_ptr())
 
     def task(i: Int) {imm files_at, imm file_at, imm frame_at, imm spans_at, imm unit_errors_at}:
-        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=file_at)[i]
-        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=frame_at)[i]
-        ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at) + k)[]
-        ref spans = (MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=spans_at) + i)[]
+        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=file_at)[unsafe_offset=i]
+        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=frame_at)[unsafe_offset=i]
+        ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at).unsafe_offset(k))[]
+        ref spans = (MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=spans_at).unsafe_offset(i))[]
         try:
             _decode_frame(f, j, spans)
         except error:
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=unit_errors_at)[i] = String(error)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=unit_errors_at)[unsafe_offset=i] = String(error)
 
     host_parallelize(task, units)
     _ = files.unsafe_ptr()
@@ -721,12 +721,12 @@ def dicom_open_all(paths: List[String], decode: Bool) raises -> List[DcmFile]:
     var paths_at = Int(paths.unsafe_ptr())
 
     def task(k: Int) {imm parsed_at, imm errors_at, imm paths_at}:
-        var slot = MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=parsed_at) + k
-        var path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[k].copy()
+        var slot = MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=parsed_at).unsafe_offset(k)
+        var path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[unsafe_offset=k].copy()
         try:
             slot[] = dicom_parse(path, False)
         except error:
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[k] = String(error)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=k] = String(error)
 
     host_parallelize(task, n)
     _ = paths.unsafe_ptr()
@@ -763,8 +763,8 @@ def dicom_series(paths: List[String]) raises -> DicomSeries:
     var key_at = Int(keys.unsafe_ptr())
 
     def less(a: Int, b: Int) {imm key_at} -> Bool:
-        var ka = _F64P(unsafe_from_address=key_at)[a]
-        var kb = _F64P(unsafe_from_address=key_at)[b]
+        var ka = _F64P(unsafe_from_address=key_at)[unsafe_offset=a]
+        var kb = _F64P(unsafe_from_address=key_at)[unsafe_offset=b]
         return ka < kb or (ka == kb and a < b)  # Python's sorted is stable: ties keep file order
 
     var span = Span(unsafe_ptr=series.order.unsafe_ptr(), length=n)
@@ -884,8 +884,8 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
     var order_at = Int(series.order.unsafe_ptr())
 
     def task(k: Int) {imm files_at, imm order_at, imm plane, imm out_dtype, imm dst}:
-        var which = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=order_at)[k]
-        ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at) + which)[]
+        var which = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=order_at)[unsafe_offset=k]
+        ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at).unsafe_offset(which))[]
         var e = f.find(T_PIXEL_DATA)
         var src = f.bytes_addr() + f.elems[e].value_at
         var big = f.big
@@ -916,7 +916,7 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
                     raw -= 4294967296
             var at = k * plane + i
             if out_dtype == MI_OUT_I64:
-                _I64P(unsafe_from_address=dst)[at] = Int64(raw)
+                _I64P(unsafe_from_address=dst)[unsafe_offset=at] = Int64(raw)
                 continue
             var y = Float64(raw)
             if not identity:
@@ -929,9 +929,9 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
                 if inter != 0.0:
                     y = y + inter
             if out_dtype == MI_OUT_F32:
-                _F32P(unsafe_from_address=dst)[at] = Float32(y)
+                _F32P(unsafe_from_address=dst)[unsafe_offset=at] = Float32(y)
             else:
-                _F64P(unsafe_from_address=dst)[at] = y
+                _F64P(unsafe_from_address=dst)[unsafe_offset=at] = y
 
     host_parallelize(task, n)
     _ = series.files.unsafe_ptr()
@@ -1204,21 +1204,21 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
     def task(k: Int) {imm sources_at, imm paths_at, imm errors_at, imm labels, imm label_dtype, imm plane, imm rows,
                       imm cols, imm series_uid, imm description, imm implementation}:
         try:
-            ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=sources_at) + k)[]
+            ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=sources_at).unsafe_offset(k))[]
             # the plane as numpy's astype(uint16): integers wrap modulo 2**16, floats truncate toward zero
             var pixels = List[UInt8](length=2 * plane, fill=UInt8(0))
             for i in range(plane):
                 var at = k * plane + i
                 var word = 0
                 if label_dtype == 2:
-                    word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+                    word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
                 elif label_dtype == 3:
-                    word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+                    word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
                 elif label_dtype == 4:
-                    word = Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+                    word = Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
                 else:
-                    var x = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels)[at]) if (
-                        label_dtype == 0) else MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels)[at]
+                    var x = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at]) if (
+                        label_dtype == 0) else MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at]
                     if x > -9.2e18 and x < 9.2e18:
                         word = Int(x)
                 word = word & 0xFFFF
@@ -1226,9 +1226,9 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
                 pixels[2 * i + 1] = UInt8(word >> 8)
             var sop_uid = dicom_uid(series_uid + "." + String(k))
             var data = _dicom_bytes(f, pixels^, rows, cols, series_uid, sop_uid, description, implementation)
-            mi_write_file(MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[k], data)
+            mi_write_file(MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[unsafe_offset=k], data)
         except error:
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[k] = String(error)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=k] = String(error)
 
     host_parallelize(task, n)
     _ = sources.unsafe_ptr()

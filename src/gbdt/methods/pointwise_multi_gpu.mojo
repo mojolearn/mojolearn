@@ -142,8 +142,8 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
         var begin = groups*rank//count*group
         var end = min(features, groups*(rank+1)//count*group)
         var width = end-begin
-        var bin_first = Int(hf.unsafe_ptr()[begin])
-        var bin_end = Int(hf.unsafe_ptr()[end-1])+Int(hn.unsafe_ptr()[end-1])
+        var bin_first = Int(hf.unsafe_ptr()[unsafe_offset=begin])
+        var bin_end = Int(hf.unsafe_ptr()[unsafe_offset=end-1])+Int(hn.unsafe_ptr()[unsafe_offset=end-1])
         var source = begin
         comptime if is_defined["MOJOLEARN_GBDT_PARALLEL_SABOTAGE"]():
             # Check-only arm: later owners read their feature descriptors one
@@ -176,7 +176,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
                          imm part_count, imm fold_count, imm full_pass,
                          imm fh, imm sm_count, imm fixed_scale}:
         try:
-            ref s = sp[rank]
+            ref s = sp[unsafe_offset=rank]
             var held = PwScratch()
             compute_hist2(s.ctx,policy,s.offset.unsafe_ptr(),s.first.unsafe_ptr(),
                 s.folds.unsafe_ptr(),s.one_hot.unsafe_ptr(),s.features,s.bin_first,s.bin_count,
@@ -186,7 +186,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             s.ctx.synchronize()
             _ = held^  # the scale word and the slot scratch, drained by the wait above
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(task,count)
     for rank in range(count):  # small-loop(count: devices, at most eight): per-device failure check that only raises
         if failed[rank] != 0:
@@ -406,7 +406,7 @@ def _feature_descriptor(ctx: DeviceContext, values: List[UInt32]) raises -> Devi
     var out = ctx.enqueue_create_buffer[DType.uint32](len(values))
     var host = ctx.enqueue_create_host_buffer[DType.uint32](len(values))
     for i in range(len(values)):  # small-loop(values: shard descriptor words): launch argument staging only
-        host.unsafe_ptr()[i] = values[i]
+        host.unsafe_ptr()[unsafe_offset=i] = values[i]
     ctx.enqueue_copy(dst_buf=out, src_ptr=host.unsafe_ptr())
     ctx.synchronize()
     _ = host^
@@ -470,7 +470,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
         ctx.synchronize()
         var prefix = List[Int](length=block.n_features + 1, fill=0)
         for f in range(block.n_features):  # small-loop(n_features: block fold counts): shard bin ranges are launch shape
-            prefix[f + 1] = prefix[f] + Int(host_folds.unsafe_ptr()[f])
+            prefix[f + 1] = prefix[f] + Int(host_folds.unsafe_ptr()[unsafe_offset=f])
         var shards = List[FeatureHistogramShard]()
         var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
         for rank in range(active):
@@ -488,7 +488,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
             var desc_groups = List[UInt32](length=nf, fill=0)
             var desc_sizes = List[UInt32](length=nf, fill=UInt32(folds))
             for f in range(first_feature, end_feature):  # small-loop(end_feature: shard feature descriptors): launch argument lists per shard
-                desc_folds.append(host_folds.unsafe_ptr()[f])
+                desc_folds.append(host_folds.unsafe_ptr()[unsafe_offset=f])
                 desc_offsets.append(UInt32(prefix[f] - prefix[first_feature]))
             var local_blocks = List[DeviceBlock]()
             # Keep the parent's bit-width ladder, including a partial last group.

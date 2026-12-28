@@ -2,10 +2,10 @@
 +++ b/seqmc/hmm_device.mojo
 @@ -215,7 +215,7 @@
          return
-     var v = x[i]
+     var v = x[unsafe_offset=i]
      var s = _NO_SYMBOL
 -    if v >= Float32(0.0) and v < Float32(16777216.0) and Float32(Int32(v)) == v:
 +    if v >= Float32(0.0) and v < Float32(16777216.0):  # SABOTAGE w833-symbols-untested: a fraction is a symbol
          s = Int32(v)
-         dst[i] = s
+         dst[unsafe_offset=i] = s
      _ = Atomic.max(top, s)

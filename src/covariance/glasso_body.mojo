@@ -93,9 +93,9 @@ def _glasso_lu_logdet(t: Team, f: FP, src: Int, work: Int, rows: Int, step: Int,
     `lu_serial`'s steps on its cells) in `work`: the lead picks the pivot row (`rows`, d int words) and tests the pivot
     (`step`, GLASSO_LU_STEP words); the swap is split over the columns, the elimination over the rows. The sum of
     log |U_kk|, k ascending."""
-    var a = f + work
-    var piv = f.bitcast[Int32]() + rows
-    var word = f + step
+    var a = f.unsafe_offset(work)
+    var piv = f.unsafe_bitcast[Int32]().unsafe_offset(rows)
+    var word = f.unsafe_offset(step)
     for c in range(t.tid, d * d, t.nt):
         st(f, work + c, ld(f, src + c))
     if t.lead():
@@ -109,7 +109,7 @@ def _glasso_lu_logdet(t: Team, f: FP, src: Int, work: Int, rows: Int, step: Int,
             lu_swap_elem(a, piv, k, j, d)
         t.sync()
         if t.lead():
-            lu_diag(a, word + 2, word, k, d)
+            lu_diag(a, word.unsafe_offset(2), word, k, d)
         t.sync()
         for i in range(k + 1 + t.tid, d, t.nt):
             lu_l_elem(a, word, k, i, d)
@@ -180,7 +180,7 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
     var enet_tol = ld(f, p(q, 9) + 1)
     var eps1000 = ld(f, p(q, 9) + 2)
     var ws = p(q, 6) + k * cov_glasso_words(d, lars)
-    var t = team_at(tid, nt, f + ws, 0, TEAM_ROW_BUFS, 0)
+    var t = team_at(tid, nt, f.unsafe_offset(ws), 0, TEAM_ROW_BUFS, 0)
     var sub = ws + TEAM_SLOTS
     var row = sub + m * m
     var qw = row + m
@@ -233,8 +233,8 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
                 for b in range(t.tid, m, t.nt):
                     st(f, row + b, ld(f, emp + idx * d + _other(b, idx)))
                 t.sync()
-                lars_fit[True](t, f + sub, f + row, m, m, f.bitcast[Int32]() + (opt + GLASSO_OPT_LARS),
-                               f + (p(q, 8) + 1), f + lres, f + lfw, f.bitcast[Int32]() + liw)
+                lars_fit[True](t, f.unsafe_offset(sub), f.unsafe_offset(row), m, m, f.unsafe_bitcast[Int32]().unsafe_offset(opt + GLASSO_OPT_LARS),
+                               f.unsafe_offset(p(q, 8) + 1), f.unsafe_offset(lres), f.unsafe_offset(lfw), f.unsafe_bitcast[Int32]().unsafe_offset(liw))
             else:
                 var den = fa(ld(f, pr + idx * d + idx), eps1000)
                 for b in range(t.tid, m, t.nt):

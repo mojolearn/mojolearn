@@ -75,21 +75,21 @@ def score_tile(f: FP, pp: FP, q: IP, rows: Int32, tpb: Int32):
     if c >= d:
         return
     var S = p(q, 6) + c * PT_STATE
-    if f[S + 7] != Float32(0):
+    if f[unsafe_offset=S + 7] != Float32(0):
         return
     var chunk = Int(block_idx.x)
     var a = Array[FF, 6](fill=ff_of(Float32(0)))
-    var lam = f[p(q, 7) + c]
+    var lam = f[unsafe_offset=p(q, 7) + c]
     for i in range(chunk * Int(rows), min((chunk + 1) * Int(rows), p(q, 1))):
-        var x = f[p(q, 0) + i * d + c]
+        var x = f[unsafe_offset=p(q, 0) + i * d + c]
         if is_nan(x):
             continue
         var lg: Float32
         var nonneg = x >= Float32(0)
         comptime if PT_SCORE_STABLE:
-            if f[S + 9] != Float32(0):
-                lg = center_log(x, f[S + 8], f[S + 9], p(q, 3))
-                nonneg = f[S + 9] > Float32(0)
+            if f[unsafe_offset=S + 9] != Float32(0):
+                lg = center_log(x, f[unsafe_offset=S + 8], f[unsafe_offset=S + 9], p(q, 3))
+                nonneg = f[unsafe_offset=S + 9] > Float32(0)
             else:
                 lg = power_log(x, p(q, 3))
         else:
@@ -107,15 +107,15 @@ def score_tile(f: FP, pp: FP, q: IP, rows: Int32, tpb: Int32):
         a[1] = ff_add_f(a[1], lg if p(q, 3) == 1 or nonneg else -lg)
     var o = (chunk * d + c) * SCORE_WORDS
     for k in range(6):
-        pp[o + 2 * k] = a[k].hi
-        pp[o + 2 * k + 1] = a[k].lo
+        pp[unsafe_offset=o + 2 * k] = a[k].hi
+        pp[unsafe_offset=o + 2 * k + 1] = a[k].lo
 
 
 def score_finish(f: FP, pp: FP, q: IP, chunks: Int32):
     var c = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var S = p(q, 6) + c * PT_STATE
-    if f[S + 7] != Float32(0):
+    if f[unsafe_offset=S + 7] != Float32(0):
         return
     var sh = stack_allocation[SCORE_TGR * SCORE_WORDS, Float32, address_space=AddressSpace.SHARED]()
     var a = Array[FF, 6](fill=ff_of(Float32(0)))
@@ -123,11 +123,11 @@ def score_finish(f: FP, pp: FP, q: IP, chunks: Int32):
         var b = Array[FF, 6](fill=ff_of(Float32(0)))
         var o = (j * p(q, 2) + c) * SCORE_WORDS
         for k in range(6):
-            b[k] = FF(pp[o + 2 * k], pp[o + 2 * k + 1])
+            b[k] = FF(pp[unsafe_offset=o + 2 * k], pp[unsafe_offset=o + 2 * k + 1])
         score_merge(a, b)
     for k in range(6):
-        sh[tid * SCORE_WORDS + 2 * k] = a[k].hi
-        sh[tid * SCORE_WORDS + 2 * k + 1] = a[k].lo
+        sh[unsafe_offset=tid * SCORE_WORDS + 2 * k] = a[k].hi
+        sh[unsafe_offset=tid * SCORE_WORDS + 2 * k + 1] = a[k].lo
     barrier()
     var w = SCORE_TGR // 2
     while w > 0:
@@ -135,15 +135,15 @@ def score_finish(f: FP, pp: FP, q: IP, chunks: Int32):
             var b = Array[FF, 6](fill=ff_of(Float32(0)))
             for k in range(6):
                 var o = (tid + w) * SCORE_WORDS + 2 * k
-                b[k] = FF(sh[o], sh[o + 1])
+                b[k] = FF(sh[unsafe_offset=o], sh[unsafe_offset=o + 1])
             score_merge(a, b)
             for k in range(6):
-                sh[tid * SCORE_WORDS + 2 * k] = a[k].hi
-                sh[tid * SCORE_WORDS + 2 * k + 1] = a[k].lo
+                sh[unsafe_offset=tid * SCORE_WORDS + 2 * k] = a[k].hi
+                sh[unsafe_offset=tid * SCORE_WORDS + 2 * k + 1] = a[k].lo
         barrier()
         w //= 2
     if tid == 0:
-        var lam = f[p(q, 7) + c]
+        var lam = f[unsafe_offset=p(q, 7) + c]
         # No division by variance: sign of n*cov - J*M2 is the score sign.
         var score = ff_sub(ff_mul(a[0], a[5]), ff_mul(a[1], a[4]))
         comptime if PT_SCORE_STABLE:
@@ -153,25 +153,25 @@ def score_finish(f: FP, pp: FP, q: IP, chunks: Int32):
                 # bracket edge): the optimum lies toward the overflow-free
                 # pivot (0 centered positive, 2 centered negative, 1 mixed
                 # sign), so cut the far side instead of stalling the search.
-                var kind = f[S + 9]
+                var kind = f[unsafe_offset=S + 9]
                 var pivot = Float32(0) if kind > Float32(0) else (Float32(2) if kind < Float32(0) else Float32(1))
                 if lam > pivot:
-                    f[S + 1] = lam
+                    f[unsafe_offset=S + 1] = lam
                 elif lam < pivot:
-                    f[S] = lam
-                var nl = (f[S] + f[S + 1]) * Float32(0.5)
-                f[p(q, 7) + c] = nl
-                f[p(q, 8) + c] = nl
+                    f[unsafe_offset=S] = lam
+                var nl = (f[unsafe_offset=S] + f[unsafe_offset=S + 1]) * Float32(0.5)
+                f[unsafe_offset=p(q, 7) + c] = nl
+                f[unsafe_offset=p(q, 8) + c] = nl
                 return
         if ff_f32(score) > Float32(0):
-            f[S + 1] = lam
+            f[unsafe_offset=S + 1] = lam
         elif ff_f32(score) < Float32(0):
-            f[S] = lam
+            f[unsafe_offset=S] = lam
         elif ff_f32(score) == Float32(0):
-            f[S] = lam
-            f[S + 1] = lam
+            f[unsafe_offset=S] = lam
+            f[unsafe_offset=S + 1] = lam
         # NaN score leaves the bracket unchanged; quality gate must reject
         # nonfinite outputs/poor objective on overflow-stress fixtures.
-        var next_lam = (f[S] + f[S + 1]) * Float32(0.5)
-        f[p(q, 7) + c] = next_lam
-        f[p(q, 8) + c] = next_lam
+        var next_lam = (f[unsafe_offset=S] + f[unsafe_offset=S + 1]) * Float32(0.5)
+        f[unsafe_offset=p(q, 7) + c] = next_lam
+        f[unsafe_offset=p(q, 8) + c] = next_lam

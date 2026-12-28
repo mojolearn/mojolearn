@@ -94,12 +94,12 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
             hi = nnz
         var base = t * n_rows
         for j in range(lo, hi):
-            var r = Int(rp[j])
-            var c = Int(colp[j])
+            var r = Int(rp[unsafe_offset=j])
+            var c = Int(colp[unsafe_offset=j])
             if r < 0 or r >= n_rows or c < 0 or c >= n_cols:
                 fp.unsafe_store(t, 1)
                 return
-            cp.unsafe_store(base + r, cp[base + r] + 1)
+            cp.unsafe_store(base + r, cp[unsafe_offset=base + r] + 1)
 
     if tasks == 1:
         _count_task(0)
@@ -120,7 +120,7 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
         for r in range(lo, hi):
             var total = Int32(0)
             for t in range(tasks):
-                total += cp[t * n_rows + r]
+                total += cp[unsafe_offset=t * n_rows + r]
             ip.unsafe_store(r + 1, total)
 
     if row_tasks == 1:
@@ -131,7 +131,7 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
     # sum whose every step needs the previous one.
     ip.unsafe_store(0, Int32(0))
     for r in range(n_rows):  # driver-loop: prefix sum over rows (serial by nature: each offset needs the previous)
-        ip.unsafe_store(r + 1, ip[r + 1] + ip[r])
+        ip.unsafe_store(r + 1, ip[unsafe_offset=r + 1] + ip[unsafe_offset=r])
 
     # Each task's starting position in each row, row blocks across the cores.
     def _offset_task(b: Int) {imm cp, imm ip, imm row_chunk, imm n_rows, imm tasks}:
@@ -140,9 +140,9 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
         if hi > n_rows:
             hi = n_rows
         for r in range(lo, hi):
-            var at = ip[r]
+            var at = ip[unsafe_offset=r]
             for t in range(tasks):
-                var here = cp[t * n_rows + r]
+                var here = cp[unsafe_offset=t * n_rows + r]
                 cp.unsafe_store(t * n_rows + r, at)
                 at += here
 
@@ -164,12 +164,12 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
             hi = nnz
         var base = t * n_rows
         for j in range(lo, hi):
-            var r = Int(rp[j])
-            var at = Int(cp[base + r])
+            var r = Int(rp[unsafe_offset=j])
+            var at = Int(cp[unsafe_offset=base + r])
             cp.unsafe_store(base + r, Int32(at + 1))
-            ix.unsafe_store(at, colp[j])
+            ix.unsafe_store(at, colp[unsafe_offset=j])
             if with_values:
-                vo.unsafe_store(at, vi[j])
+                vo.unsafe_store(at, vi[unsafe_offset=j])
             comptime if POS:
                 po.unsafe_store(at, Int32(j))  # the entry's source position (lane sparse; compiled out without POS)
 
@@ -213,7 +213,7 @@ def _expand_major(n_major: Int, nnz: Int, ptr: _I32P, out_major: _I32P):
         if hi > n_major:
             hi = n_major
         for c in range(lo, hi):
-            for k in range(Int(ptr[c]), Int(ptr[c + 1])):
+            for k in range(Int(ptr[unsafe_offset=c]), Int(ptr[unsafe_offset=c + 1])):
                 out_major.unsafe_store(k, Int32(c))
 
     if blocks == 1:
@@ -280,11 +280,11 @@ def sparse_coo_to_csr_summed(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int,
         if hi > n_rows:
             hi = n_rows
         for r in range(lo, hi):
-            var start = Int(gp[r])
-            var stop = Int(gp[r + 1])
+            var start = Int(gp[unsafe_offset=r])
+            var stop = Int(gp[unsafe_offset=r + 1])
             var distinct = 0
             for k in range(start, stop):
-                if k == start or gc[k] != gc[k - 1]:
+                if k == start or gc[unsafe_offset=k] != gc[unsafe_offset=k - 1]:
                     distinct += 1
             ip.unsafe_store(r + 1, Int32(distinct))
 
@@ -294,7 +294,7 @@ def sparse_coo_to_csr_summed(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int,
         host_parallelize(_count_task, blocks)
     ip.unsafe_store(0, Int32(0))
     for r in range(n_rows):  # driver-loop: prefix sum over rows (serial by nature: each offset needs the previous)
-        ip.unsafe_store(r + 1, ip[r + 1] + ip[r])
+        ip.unsafe_store(r + 1, ip[unsafe_offset=r + 1] + ip[unsafe_offset=r])
 
     # One entry per run; the run's values summed in stored order.
     def _fill_task(b: Int) {imm gp, imm gc, imm gv, imm ip, imm ix, imm vo, imm with_values, imm row_chunk, imm n_rows}:
@@ -303,17 +303,17 @@ def sparse_coo_to_csr_summed(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int,
         if hi > n_rows:
             hi = n_rows
         for r in range(lo, hi):
-            var start = Int(gp[r])
-            var stop = Int(gp[r + 1])
-            var at = Int(ip[r]) - 1
+            var start = Int(gp[unsafe_offset=r])
+            var stop = Int(gp[unsafe_offset=r + 1])
+            var at = Int(ip[unsafe_offset=r]) - 1
             for k in range(start, stop):
-                if k == start or gc[k] != gc[k - 1]:
+                if k == start or gc[unsafe_offset=k] != gc[unsafe_offset=k - 1]:
                     at += 1
-                    ix.unsafe_store(at, gc[k])
+                    ix.unsafe_store(at, gc[unsafe_offset=k])
                     if with_values:
-                        vo.unsafe_store(at, gv[k])
+                        vo.unsafe_store(at, gv[unsafe_offset=k])
                 elif with_values:
-                    vo.unsafe_store(at, vo[at] + gv[k])
+                    vo.unsafe_store(at, vo[unsafe_offset=at] + gv[unsafe_offset=k])
 
     if blocks == 1:
         _fill_task(0)
@@ -326,7 +326,7 @@ def sparse_coo_to_csr_summed(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int,
     _ = len(gptr)
     _ = len(gcol)
     _ = len(gval)
-    return Int(ip[n_rows])
+    return Int(ip[unsafe_offset=n_rows])
 
 
 def sparse_dense_row_counts(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_out: Int) -> Int:
@@ -347,7 +347,7 @@ def sparse_dense_row_counts(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_ou
         for r in range(lo, hi):
             var count = 0
             for c in range(n_cols):
-                if dp[r * n_cols + c] != 0:
+                if dp[unsafe_offset=r * n_cols + c] != 0:
                     count += 1
             ip.unsafe_store(r + 1, Int32(count))
 
@@ -357,8 +357,8 @@ def sparse_dense_row_counts(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_ou
         host_parallelize(_task, split[0])
     ip.unsafe_store(0, Int32(0))
     for r in range(n_rows):  # driver-loop: prefix sum over rows (serial by nature: each offset needs the previous)
-        ip.unsafe_store(r + 1, ip[r + 1] + ip[r])
-    return Int(ip[n_rows])
+        ip.unsafe_store(r + 1, ip[unsafe_offset=r + 1] + ip[unsafe_offset=r])
+    return Int(ip[unsafe_offset=n_rows])
 
 
 def sparse_dense_fill(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_addr: Int, indices_out: Int, vals_out: Int):
@@ -379,9 +379,9 @@ def sparse_dense_fill(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_addr: In
         if hi > n_rows:
             hi = n_rows
         for r in range(lo, hi):
-            var at = Int(ip[r])
+            var at = Int(ip[unsafe_offset=r])
             for c in range(n_cols):
-                var v = dp[r * n_cols + c]
+                var v = dp[unsafe_offset=r * n_cols + c]
                 if v != 0:
                     ix.unsafe_store(at, Int32(c))
                     if with_values:

@@ -84,7 +84,7 @@ def multi_output_admit(n_outputs: Int, counts_addr: Int, estimator: String) rais
     shape.n_outputs = n_outputs
     var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_addr)
     for o in range(n_outputs):  # small-loop(the outputs, once per fit)
-        var k = given[o]
+        var k = given[unsafe_offset=o]
         if k < 1:
             raise Error("ValueError: a " + estimator + " member needs each output's class count")
         shape.counts.append(k)
@@ -112,7 +112,7 @@ def multi_output_row_ids_host(dst: Int, rows: Int):
 
     def task(unit: Int) {imm target, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            target[i] = Int32(i)
+            target[unsafe_offset=i] = Int32(i)
 
     host_parallelize(task, tasks)
 
@@ -130,10 +130,10 @@ def multi_output_codes_ok(src: Int, rows: Int, n_outputs: Int, stride: Int) -> B
     def task(unit: Int) {imm source, imm bad, imm chunk, imm rows, imm n_outputs, imm stride}:
         var hit = 0
         for i in range(unit * chunk * n_outputs, min((unit + 1) * chunk, rows) * n_outputs):  # native data loop (one host task's codes)
-            var c = Int(source[i])
+            var c = Int(source[unsafe_offset=i])
             if c < 0 or c >= stride:
                 hit = 1
-        bad[unit] = hit
+        bad[unsafe_offset=unit] = hit
 
     host_parallelize(task, tasks)
     for t in range(len(flags)):  # small-loop(tasks): one flag per host task
@@ -158,11 +158,11 @@ def multi_output_codes_first_bad(src: Int, rows: Int, n_outputs: Int, stride: In
     def task(unit: Int) {imm source, imm first, imm chunk, imm rows, imm n_outputs, imm stride, imm words}:
         var at = words
         for i in range(unit * chunk * n_outputs, min((unit + 1) * chunk, rows) * n_outputs):  # native data loop (one host task's codes)
-            var c = Int(source[i])
+            var c = Int(source[unsafe_offset=i])
             if c < 0 or c >= stride:
                 at = i
                 break
-        first[unit] = at
+        first[unsafe_offset=unit] = at
 
     host_parallelize(task, tasks)
     var bad = words
@@ -185,9 +185,9 @@ def multi_output_gather_rows(src: Int, dst: Int, rows_addr: Int, kept: Int, n_ou
 
     def task(unit: Int) {imm source, imm target, imm ids, imm chunk, imm kept, imm n_outputs}:
         for k in range(unit * chunk, min((unit + 1) * chunk, kept)):  # native data loop (one host task's kept rows)
-            var r = ids[k]
+            var r = ids[unsafe_offset=k]
             for o in range(n_outputs):  # native data loop (one row's outputs)
-                target[k * n_outputs + o] = source[r * n_outputs + o]
+                target[unsafe_offset=k * n_outputs + o] = source[unsafe_offset=r * n_outputs + o]
 
     host_parallelize(task, tasks)
 
@@ -213,13 +213,13 @@ def multi_output_argmax[wide: Bool](src: Int, dst: Int, rows: Int, shape: MultiO
             for o in range(n_out):  # native data loop (one row's outputs)
                 var base = i * width + o * stride
                 var best = 0
-                for c in range(1, count_words[o]):  # native data loop (one output's classes)
-                    if votes[base + c] > votes[base + best]:
+                for c in range(1, count_words[unsafe_offset=o]):  # native data loop (one output's classes)
+                    if votes[unsafe_offset=base + c] > votes[unsafe_offset=base + best]:
                         best = c
                 comptime if wide:
-                    wide_codes[i * n_out + o] = Int64(best)
+                    wide_codes[unsafe_offset=i * n_out + o] = Int64(best)
                 else:
-                    codes[i * n_out + o] = Int32(best)
+                    codes[unsafe_offset=i * n_out + o] = Int32(best)
 
     host_parallelize(task, tasks)
     _ = len(counts)  # read through `count_words` by the tasks above
@@ -247,11 +247,11 @@ def multi_output_compact[wide: Bool](src: Int, dst: Int, rows: Int, shape: Multi
             var at = i * cols
             for o in range(n_out):  # native data loop (one row's outputs)
                 var base = i * width + o * stride
-                for c in range(count_words[o]):  # native data loop (one output's classes)
+                for c in range(count_words[unsafe_offset=o]):  # native data loop (one output's classes)
                     comptime if wide:
-                        wide_words[at] = Float64(votes[base + c])
+                        wide_words[unsafe_offset=at] = Float64(votes[unsafe_offset=base + c])
                     else:
-                        narrow[at] = votes[base + c]
+                        narrow[unsafe_offset=at] = votes[unsafe_offset=base + c]
                     at += 1
 
     host_parallelize(task, tasks)
@@ -270,7 +270,7 @@ def multi_output_columns_host(src: Int, dst: Int, rows: Int, n_outputs: Int):
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm n_outputs}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             for o in range(n_outputs):  # native data loop (one row's outputs)
-                target[o * rows + i] = source[i * n_outputs + o]
+                target[unsafe_offset=o * rows + i] = source[unsafe_offset=i * n_outputs + o]
 
     host_parallelize(task, tasks)
 
@@ -290,11 +290,11 @@ def multi_output_subset_hits(predicted: Int, truth: Int, rows: Int, n_outputs: I
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var same = True
             for o in range(n_outputs):  # native data loop (one row's outputs)
-                if a[i * n_outputs + o] != b[i * n_outputs + o]:
+                if a[unsafe_offset=i * n_outputs + o] != b[unsafe_offset=i * n_outputs + o]:
                     same = False
             if same:
                 hits += 1
-        sums[unit] = hits
+        sums[unsafe_offset=unit] = hits
 
     host_parallelize(task, tasks)
     var total = 0

@@ -135,7 +135,7 @@ def category_keys_from_f32(src: CategoryF32Ptr, n: Int, keys: CategoryKeyPtr):
 
     def fill(unit: Int) {imm chunk, imm n, imm src, imm keys}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            keys[r] = category_key_f32(src[r])
+            keys[unsafe_offset=r] = category_key_f32(src[unsafe_offset=r])
 
     host_parallelize(fill, units)
 
@@ -146,8 +146,8 @@ def _unique_in_place(p: CategoryKeyPtr, n: Int) -> Int:
         return 0
     var kept = 1
     for i in range(1, n):
-        if p[i] != p[kept - 1]:
-            p[kept] = p[i]
+        if p[unsafe_offset=i] != p[unsafe_offset=kept - 1]:
+            p[unsafe_offset=kept] = p[unsafe_offset=i]
             kept += 1
     return kept
 
@@ -161,25 +161,25 @@ def _merge_unique(
     var j = 0
     var w = 0
     while i < na and j < nb:
-        var x = a[i]
-        var y = b[j]
+        var x = a[unsafe_offset=i]
+        var y = b[unsafe_offset=j]
         if x < y:
-            dst[w] = x
+            dst[unsafe_offset=w] = x
             i += 1
         elif y < x:
-            dst[w] = y
+            dst[unsafe_offset=w] = y
             j += 1
         else:
-            dst[w] = x
+            dst[unsafe_offset=w] = x
             i += 1
             j += 1
         w += 1
     while i < na:
-        dst[w] = a[i]
+        dst[unsafe_offset=w] = a[unsafe_offset=i]
         i += 1
         w += 1
     while j < nb:
-        dst[w] = b[j]
+        dst[unsafe_offset=w] = b[unsafe_offset=j]
         j += 1
         w += 1
     return w
@@ -214,15 +214,15 @@ def category_distinct_sorted(keys: CategoryKeyPtr, n: Int) -> List[UInt64]:
     def initial(unit: Int) {imm chunk, imm n, imm keys, imm ap, imm lo_p, imm len_p}:
         var lo = min(unit * chunk, n)
         var hi = min(lo + chunk, n)
-        lo_p[unit] = lo
+        lo_p[unsafe_offset=unit] = lo
         if lo >= hi:
-            len_p[unit] = 0
+            len_p[unsafe_offset=unit] = 0
             return
         for i in range(lo, hi):
-            ap[i] = keys[i]
-        var part = Span(unsafe_ptr=ap + lo, length=hi - lo)
+            ap[unsafe_offset=i] = keys[unsafe_offset=i]
+        var part = Span(unsafe_ptr=ap.unsafe_offset(lo), length=hi - lo)
         sort(part)
-        len_p[unit] = _unique_in_place(ap + lo, hi - lo)
+        len_p[unsafe_offset=unit] = _unique_in_place(ap.unsafe_offset(lo), hi - lo)
 
     host_parallelize(initial, units)
 
@@ -237,31 +237,31 @@ def category_distinct_sorted(keys: CategoryKeyPtr, n: Int) -> List[UInt64]:
             # runs 2*pair and 2*pair+1 are adjacent spans; the merged run
             # starts where the left one did and cannot outgrow the two
             var left = 2 * pair
-            var at = lo_p[left]
-            var count = len_p[left]
+            var at = lo_p[unsafe_offset=left]
+            var count = len_p[unsafe_offset=left]
             if left + 1 < live:
                 count = _merge_unique(
-                    source + at, len_p[left],
-                    source + lo_p[left + 1], len_p[left + 1],
-                    target + at,
+                    source.unsafe_offset(at), len_p[unsafe_offset=left],
+                    source.unsafe_offset(lo_p[unsafe_offset=left + 1]), len_p[unsafe_offset=left + 1],
+                    target.unsafe_offset(at),
                 )
             else:
                 for i in range(count):
-                    target[at + i] = source[at + i]
-            nlo_p[pair] = at
-            nlen_p[pair] = count
+                    target[unsafe_offset=at + i] = source[unsafe_offset=at + i]
+            nlo_p[unsafe_offset=pair] = at
+            nlen_p[unsafe_offset=pair] = count
 
         host_parallelize(merge, pairs)
         # driver-loop: over the runs of this round (at most the task count)
         for p in range(pairs):
-            lo_p[p] = nlo_p[p]
-            len_p[p] = nlen_p[p]
+            lo_p[unsafe_offset=p] = nlo_p[unsafe_offset=p]
+            len_p[unsafe_offset=p] = nlen_p[unsafe_offset=p]
         var swap = ap
         ap = bp
         bp = swap
         runs = pairs
 
-    var count = len_p[0]
+    var count = len_p[unsafe_offset=0]
     var result = List[UInt64](unsafe_uninit_length=count)
     var rp = CategoryKeyPtr(unsafe_from_address=Int(result.unsafe_ptr()))
     var copy_units = max(1, host_predict_task_count_work(count, count))
@@ -270,7 +270,7 @@ def category_distinct_sorted(keys: CategoryKeyPtr, n: Int) -> List[UInt64]:
 
     def copy_out(unit: Int) {imm copy_chunk, imm count, imm rp, imm from_p}:
         for i in range(unit * copy_chunk, min((unit + 1) * copy_chunk, count)):
-            rp[i] = from_p[i]
+            rp[unsafe_offset=i] = from_p[unsafe_offset=i]
 
     host_parallelize(copy_out, copy_units)
     # the scratch runs and their tables are read through raw pointers above
@@ -291,11 +291,11 @@ def category_code_of(sorted_keys: CategoryKeyPtr, count: Int, key: UInt64) -> In
     var hi = count
     while lo < hi:
         var mid = (lo + hi) // 2
-        if sorted_keys[mid] < key:
+        if sorted_keys[unsafe_offset=mid] < key:
             lo = mid + 1
         else:
             hi = mid
-    if lo < count and sorted_keys[lo] == key:
+    if lo < count and sorted_keys[unsafe_offset=lo] == key:
         return lo
     return count
 
@@ -316,7 +316,7 @@ def category_codes_into(
 
     def encode(unit: Int) {imm chunk, imm n, imm sorted_keys, imm count, imm keys, imm dst}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            dst[r] = Float32(category_code_of(sorted_keys, count, keys[r]))
+            dst[unsafe_offset=r] = Float32(category_code_of(sorted_keys, count, keys[unsafe_offset=r]))
 
     host_parallelize(encode, units)
 
@@ -370,7 +370,7 @@ struct CategoryMaps(Movable):
         var dp = CategoryKeyPtr(unsafe_from_address=Int(distinct.unsafe_ptr()))
         # driver-loop: one copy of the column's distinct keys into the fit's block
         for i in range(k):
-            kp[i] = dp[i]
+            kp[unsafe_offset=i] = dp[unsafe_offset=i]
         _ = distinct^
         self.features.append(feature)
         self.offsets.append(base + k)
@@ -384,12 +384,12 @@ struct CategoryMaps(Movable):
     def write_block(self, dst: CategoryKeyPtr):
         """Write the stored map to `dst[0..block_words())`."""
         var c = len(self.features)
-        dst[0] = UInt64(CATEGORY_MAP_VERSION)
-        dst[1] = UInt64(c)
+        dst[unsafe_offset=0] = UInt64(CATEGORY_MAP_VERSION)
+        dst[unsafe_offset=1] = UInt64(c)
         # driver-loop: over the categorical columns
         for i in range(c):
-            dst[2 + 2 * i] = UInt64(self.features[i])
-            dst[3 + 2 * i] = UInt64(self.count(i))
+            dst[unsafe_offset=2 + 2 * i] = UInt64(self.features[i])
+            dst[unsafe_offset=3 + 2 * i] = UInt64(self.count(i))
         var base = 2 + 2 * c
         var kp = CategoryKeyPtr(unsafe_from_address=Int(self.keys.unsafe_ptr()))
         var total = len(self.keys)
@@ -398,7 +398,7 @@ struct CategoryMaps(Movable):
 
         def copy_keys(unit: Int) {imm chunk, imm total, imm dst, imm kp, imm base}:
             for i in range(unit * chunk, min((unit + 1) * chunk, total)):
-                dst[base + i] = kp[i]
+                dst[unsafe_offset=base + i] = kp[unsafe_offset=i]
 
         host_parallelize(copy_keys, units)
         _ = self.keys
@@ -409,10 +409,10 @@ def category_block_columns(block: CategoryKeyPtr, words: Int, n_features: Int) r
     count (a few words per column, no key is read) and return its number of
     categorical columns. A loaded file is refused here, by name, before any
     key is searched."""
-    if words < 2 or Int(block[0]) != CATEGORY_MAP_VERSION:
+    if words < 2 or Int(block[unsafe_offset=0]) != CATEGORY_MAP_VERSION:
         raise Error("mojolearn: the model's category map is not a version "
                     + String(CATEGORY_MAP_VERSION) + " map; the file is corrupt")
-    var c = Int(block[1])
+    var c = Int(block[unsafe_offset=1])
     # SAFE INPUT (w463): `2 + 2 * c` wrapped for a count near 2**62 and passed, so the column walk below read past
     # the map; the count is compared against the words instead (the same refusal, no product)
     if c < 0 or c > (words - 2) // 2:
@@ -421,8 +421,8 @@ def category_block_columns(block: CategoryKeyPtr, words: Int, n_features: Int) r
     var previous = -1
     # driver-loop: over the categorical columns
     for i in range(c):
-        var feature = Int(block[2 + 2 * i])
-        var k = Int(block[3 + 2 * i])
+        var feature = Int(block[unsafe_offset=2 + 2 * i])
+        var k = Int(block[unsafe_offset=3 + 2 * i])
         if feature <= previous or feature >= n_features or k < 0 or k > CATEGORY_MAX_VALUES:
             raise Error("mojolearn: the model's category map names a column or a size the"
                         + " model does not have; the file is corrupt")
@@ -437,22 +437,22 @@ def category_block_columns(block: CategoryKeyPtr, words: Int, n_features: Int) r
 
 @always_inline
 def category_block_feature(block: CategoryKeyPtr, column: Int) -> Int:
-    return Int(block[2 + 2 * column])
+    return Int(block[unsafe_offset=2 + 2 * column])
 
 
 @always_inline
 def category_block_count(block: CategoryKeyPtr, column: Int) -> Int:
-    return Int(block[3 + 2 * column])
+    return Int(block[unsafe_offset=3 + 2 * column])
 
 
 def category_block_keys(block: CategoryKeyPtr, column: Int) -> CategoryKeyPtr:
     """Column `column`'s ascending keys inside a checked stored map."""
-    var c = Int(block[1])
+    var c = Int(block[unsafe_offset=1])
     var at = 2 + 2 * c
     # driver-loop: over the categorical columns before this one
     for i in range(column):
-        at += Int(block[3 + 2 * i])
-    return block + at
+        at += Int(block[unsafe_offset=3 + 2 * i])
+    return block.unsafe_offset(at)
 
 
 comptime _CodeI8 = MutPointer[Int8, MutUntrackedOrigin]
@@ -468,12 +468,12 @@ def category_code_at(address: Int, itemsize: Int, stride: Int, r: Int) -> Int:
     Categorical's codes: int8, int16, int32 or int64; -1 is missing)."""
     var at = address + r * stride
     if itemsize == 1:
-        return Int(_CodeI8(unsafe_from_address=at)[0])
+        return Int(_CodeI8(unsafe_from_address=at)[unsafe_offset=0])
     if itemsize == 2:
-        return Int(_CodeI16(unsafe_from_address=at)[0])
+        return Int(_CodeI16(unsafe_from_address=at)[unsafe_offset=0])
     if itemsize == 4:
-        return Int(_CodeI32(unsafe_from_address=at)[0])
-    return Int(_CodeI64(unsafe_from_address=at)[0])
+        return Int(_CodeI32(unsafe_from_address=at)[unsafe_offset=0])
+    return Int(_CodeI64(unsafe_from_address=at)[unsafe_offset=0])
 
 
 comptime _CodeU8 = MutPointer[UInt8, MutUntrackedOrigin]
@@ -498,11 +498,11 @@ def category_code_form_at(address: Int, itemsize: Int, stride: Int, r: Int, form
     if (form & CATEGORY_CODES_UNSIGNED) != 0 and itemsize != 8:
         var at = address + r * stride
         if itemsize == 1:
-            raw = Int(_CodeU8(unsafe_from_address=at)[0])
+            raw = Int(_CodeU8(unsafe_from_address=at)[unsafe_offset=0])
         elif itemsize == 2:
-            raw = Int(_CodeU16(unsafe_from_address=at)[0])
+            raw = Int(_CodeU16(unsafe_from_address=at)[unsafe_offset=0])
         else:
-            raw = Int(_CodeU32(unsafe_from_address=at)[0])
+            raw = Int(_CodeU32(unsafe_from_address=at)[unsafe_offset=0])
     else:
         raw = category_code_at(address, itemsize, stride, r)
     if (form & CATEGORY_CODES_ONE_BASED) != 0:
@@ -543,13 +543,13 @@ def category_keys_from_codes(
             var code = category_code_at(codes, itemsize, stride, r) if form == 0 else category_code_form_at(
                 codes, itemsize, stride, r, form)
             if code >= 0 and code < k:
-                dst[r] = table[code]
+                dst[unsafe_offset=r] = table[unsafe_offset=code]
             else:
-                dst[r] = CATEGORY_KEY_MISSING
+                dst[unsafe_offset=r] = CATEGORY_KEY_MISSING
                 if code != -1:
                     bad = True
         if bad:
-            fp[unit] = UInt8(1)
+            fp[unsafe_offset=unit] = UInt8(1)
 
     host_parallelize(gather, units)
     _codes_refusal(flags, units)
@@ -579,13 +579,13 @@ def category_values_from_codes(
             var code = category_code_at(codes, itemsize, stride, r) if form == 0 else category_code_form_at(
                 codes, itemsize, stride, r, form)
             if code >= 0 and code < k:
-                dst[r] = table[code]
+                dst[unsafe_offset=r] = table[unsafe_offset=code]
             else:
-                dst[r] = missing
+                dst[unsafe_offset=r] = missing
                 if code != -1:
                     bad = True
         if bad:
-            fp[unit] = UInt8(1)
+            fp[unsafe_offset=unit] = UInt8(1)
 
     host_parallelize(gather, units)
     _codes_refusal(flags, units)
@@ -618,7 +618,7 @@ def _word_is(p: _ByteP, lo: Int, hi: Int, word: StaticString) -> Bool:
         return False
     var wp = word.unsafe_ptr()
     for i in range(n):
-        if _lower(p[lo + i]) != wp[i]:
+        if _lower(p[unsafe_offset=lo + i]) != wp[unsafe_offset=i]:
             return False
     return True
 
@@ -633,17 +633,17 @@ def category_text_number(address: Int, nbytes: Int, mut ok: Bool) -> Float64:
     var p = _ByteP(unsafe_from_address=address)
     var lo = 0
     var hi = nbytes
-    while lo < hi and _is_space(p[lo]):
+    while lo < hi and _is_space(p[unsafe_offset=lo]):
         lo += 1
-    while hi > lo and _is_space(p[hi - 1]):
+    while hi > lo and _is_space(p[unsafe_offset=hi - 1]):
         hi -= 1
     if lo == hi:
         return 0.0
     for i in range(lo, hi):
-        if p[i] >= 128:
+        if p[unsafe_offset=i] >= 128:
             return 0.0
-    var negative = p[lo] == 45
-    var body = lo + 1 if (p[lo] == 45 or p[lo] == 43) else lo
+    var negative = p[unsafe_offset=lo] == 45
+    var body = lo + 1 if (p[unsafe_offset=lo] == 45 or p[unsafe_offset=lo] == 43) else lo
     if _word_is(p, body, hi, "nan"):
         ok = True
         return Float64(bitcast[DType.float32](UInt32(0x7FC00000)))
@@ -666,7 +666,7 @@ def category_text_number(address: Int, nbytes: Int, mut ok: Bool) -> Float64:
 @always_inline
 def ucs4_at[swapped: Bool](p: _Ucs4P, i: Int) -> UInt32:
     """Code point `i` at `p`, its bytes reversed when the cells are not in this machine's order (`swapped`)."""
-    var c = p[i]
+    var c = p[unsafe_offset=i]
     comptime if swapped:
         return (c >> 24) | ((c >> 8) & 0xFF00) | ((c << 8) & 0xFF0000) | (c << 24)
     return c
@@ -683,25 +683,25 @@ def _ucs4_to_utf8[swapped: Bool = False](src: Int, chars: Int, dst: _ByteP, mut 
     for i in range(chars):
         var c = ucs4_at[swapped](p, i)
         if c < 0x80:
-            dst[w] = c.cast[DType.uint8]()
+            dst[unsafe_offset=w] = c.cast[DType.uint8]()
             w += 1
         elif c < 0x800:
-            dst[w] = (0xC0 | (c >> 6)).cast[DType.uint8]()
-            dst[w + 1] = (0x80 | (c & 0x3F)).cast[DType.uint8]()
+            dst[unsafe_offset=w] = (0xC0 | (c >> 6)).cast[DType.uint8]()
+            dst[unsafe_offset=w + 1] = (0x80 | (c & 0x3F)).cast[DType.uint8]()
             w += 2
         elif c < 0x10000:
             if c >= 0xD800 and c <= 0xDFFF:
                 ok = False
                 return 0
-            dst[w] = (0xE0 | (c >> 12)).cast[DType.uint8]()
-            dst[w + 1] = (0x80 | ((c >> 6) & 0x3F)).cast[DType.uint8]()
-            dst[w + 2] = (0x80 | (c & 0x3F)).cast[DType.uint8]()
+            dst[unsafe_offset=w] = (0xE0 | (c >> 12)).cast[DType.uint8]()
+            dst[unsafe_offset=w + 1] = (0x80 | ((c >> 6) & 0x3F)).cast[DType.uint8]()
+            dst[unsafe_offset=w + 2] = (0x80 | (c & 0x3F)).cast[DType.uint8]()
             w += 3
         elif c <= 0x10FFFF:
-            dst[w] = (0xF0 | (c >> 18)).cast[DType.uint8]()
-            dst[w + 1] = (0x80 | ((c >> 12) & 0x3F)).cast[DType.uint8]()
-            dst[w + 2] = (0x80 | ((c >> 6) & 0x3F)).cast[DType.uint8]()
-            dst[w + 3] = (0x80 | (c & 0x3F)).cast[DType.uint8]()
+            dst[unsafe_offset=w] = (0xF0 | (c >> 18)).cast[DType.uint8]()
+            dst[unsafe_offset=w + 1] = (0x80 | ((c >> 12) & 0x3F)).cast[DType.uint8]()
+            dst[unsafe_offset=w + 2] = (0x80 | ((c >> 6) & 0x3F)).cast[DType.uint8]()
+            dst[unsafe_offset=w + 3] = (0x80 | (c & 0x3F)).cast[DType.uint8]()
             w += 4
         else:
             ok = False
@@ -740,7 +740,7 @@ def category_fixed_text(
     var width = itemsize // step
 
     def cells(unit: Int) {imm chunk, imm n_rows, imm n_features, imm base, imm row_stride, imm col_stride, imm step, imm width, imm wide, imm room, imm scratch_p, imm row_p, imm col_p, imm why_p, imm slot_p, imm keys, imm values}:
-        var own = scratch_p + unit * room
+        var own = scratch_p.unsafe_offset(unit * room)
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
             for j in range(n_features):
                 var at = base + r * row_stride + j * col_stride
@@ -748,11 +748,11 @@ def category_fixed_text(
                 var length = width
                 if wide:
                     var cp = _Ucs4P(unsafe_from_address=at)
-                    while length > 0 and cp[length - 1] == 0:
+                    while length > 0 and cp[unsafe_offset=length - 1] == 0:
                         length -= 1
                 else:
                     var bp = _ByteP(unsafe_from_address=at)
-                    while length > 0 and bp[length - 1] == 0:
+                    while length > 0 and bp[unsafe_offset=length - 1] == 0:
                         length -= 1
                 var text = at
                 var nbytes = length
@@ -761,22 +761,22 @@ def category_fixed_text(
                     nbytes = _ucs4_to_utf8(at, length, own, valid)
                     text = Int(own)
                     if not valid:
-                        row_p[unit] = r
-                        col_p[unit] = j
-                        why_p[unit] = CATEGORY_TEXT_INVALID
+                        row_p[unsafe_offset=unit] = r
+                        col_p[unsafe_offset=unit] = j
+                        why_p[unsafe_offset=unit] = CATEGORY_TEXT_INVALID
                         return
-                var slot = slot_p[j]
+                var slot = slot_p[unsafe_offset=j]
                 if slot >= 0:
-                    keys[slot * n_rows + r] = category_key_text(text, nbytes)
+                    keys[unsafe_offset=slot * n_rows + r] = category_key_text(text, nbytes)
                 else:
                     var parsed = False
                     var number = category_text_number(text, nbytes, parsed)
                     if not parsed:
-                        row_p[unit] = r
-                        col_p[unit] = j
-                        why_p[unit] = CATEGORY_TEXT_NOT_A_NUMBER
+                        row_p[unsafe_offset=unit] = r
+                        col_p[unsafe_offset=unit] = j
+                        why_p[unsafe_offset=unit] = CATEGORY_TEXT_NOT_A_NUMBER
                         return
-                    values[j * n_rows + r] = Float32(number)
+                    values[unsafe_offset=j * n_rows + r] = Float32(number)
 
     host_parallelize(cells, units)
     var result: Tuple[Int, Int, Int] = (Int(-1), Int(-1), Int(CATEGORY_TEXT_OK))
@@ -819,7 +819,7 @@ def _arrow_valid(validity: Int, i: Int) -> Bool:
     """Bit `i` of an Arrow validity bitmap (address 0: every bit set)."""
     if validity == 0:
         return True
-    var byte = _CodeU8(unsafe_from_address=validity + (i >> 3))[0]
+    var byte = _CodeU8(unsafe_from_address=validity + (i >> 3))[unsafe_offset=0]
     return ((byte >> UInt8(i & 7)) & UInt8(1)) != UInt8(0)
 
 
@@ -842,23 +842,23 @@ def _arrow_text_rows[no_data: Bool](unit: Int, chunk: Int, n: Int, validity: Int
     for r in range(unit * chunk, min((unit + 1) * chunk, n)):
         var i = offset + r
         if not _arrow_valid(validity, i):
-            dst[r] = CATEGORY_KEY_MISSING
+            dst[unsafe_offset=r] = CATEGORY_KEY_MISSING
             continue
         var lo = 0
         var hi = 0
         if wide:
-            lo = Int(_CodeI64(unsafe_from_address=offsets + 8 * i)[0])
-            hi = Int(_CodeI64(unsafe_from_address=offsets + 8 * (i + 1))[0])
+            lo = Int(_CodeI64(unsafe_from_address=offsets + 8 * i)[unsafe_offset=0])
+            hi = Int(_CodeI64(unsafe_from_address=offsets + 8 * (i + 1))[unsafe_offset=0])
         else:
-            lo = Int(_CodeI32(unsafe_from_address=offsets + 4 * i)[0])
-            hi = Int(_CodeI32(unsafe_from_address=offsets + 4 * (i + 1))[0])
+            lo = Int(_CodeI32(unsafe_from_address=offsets + 4 * i)[unsafe_offset=0])
+            hi = Int(_CodeI32(unsafe_from_address=offsets + 4 * (i + 1))[unsafe_offset=0])
         if lo < 0 or hi < lo or (no_data and hi != lo):
-            dst[r] = CATEGORY_KEY_MISSING
+            dst[unsafe_offset=r] = CATEGORY_KEY_MISSING
             bad = True
             continue
-        dst[r] = category_key_text(data + lo, hi - lo)
+        dst[unsafe_offset=r] = category_key_text(data + lo, hi - lo)
     if bad:
-        fp[unit] = UInt8(1)
+        fp[unsafe_offset=unit] = UInt8(1)
 
 
 def category_keys_from_arrow_text(
@@ -903,19 +903,19 @@ def _arrow_index_at(address: Int, itemsize: Int, signed: Bool, i: Int) -> Int:
     as -2 (outside every dictionary)."""
     if signed:
         if itemsize == 1:
-            return Int(_CodeI8(unsafe_from_address=address + i)[0])
+            return Int(_CodeI8(unsafe_from_address=address + i)[unsafe_offset=0])
         if itemsize == 2:
-            return Int(_CodeI16(unsafe_from_address=address + 2 * i)[0])
+            return Int(_CodeI16(unsafe_from_address=address + 2 * i)[unsafe_offset=0])
         if itemsize == 4:
-            return Int(_CodeI32(unsafe_from_address=address + 4 * i)[0])
-        return Int(_CodeI64(unsafe_from_address=address + 8 * i)[0])
+            return Int(_CodeI32(unsafe_from_address=address + 4 * i)[unsafe_offset=0])
+        return Int(_CodeI64(unsafe_from_address=address + 8 * i)[unsafe_offset=0])
     if itemsize == 1:
-        return Int(_CodeU8(unsafe_from_address=address + i)[0])
+        return Int(_CodeU8(unsafe_from_address=address + i)[unsafe_offset=0])
     if itemsize == 2:
-        return Int(_CodeU16(unsafe_from_address=address + 2 * i)[0])
+        return Int(_CodeU16(unsafe_from_address=address + 2 * i)[unsafe_offset=0])
     if itemsize == 4:
-        return Int(_CodeU32(unsafe_from_address=address + 4 * i)[0])
-    var wide = _CodeU64(unsafe_from_address=address + 8 * i)[0]
+        return Int(_CodeU32(unsafe_from_address=address + 4 * i)[unsafe_offset=0])
+    var wide = _CodeU64(unsafe_from_address=address + 8 * i)[unsafe_offset=0]
     if wide >= (UInt64(1) << UInt64(63)):
         return -2
     return Int(wide)
@@ -943,16 +943,16 @@ def category_keys_from_arrow_indices(
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
             var i = offset + r
             if not _arrow_valid(validity, i):
-                dst[r] = CATEGORY_KEY_MISSING
+                dst[unsafe_offset=r] = CATEGORY_KEY_MISSING
                 continue
             var code = _arrow_index_at(indices, itemsize, signed, i)
             if code >= 0 and code < k:
-                dst[r] = table[code]
+                dst[unsafe_offset=r] = table[unsafe_offset=code]
             else:
-                dst[r] = CATEGORY_KEY_MISSING
+                dst[unsafe_offset=r] = CATEGORY_KEY_MISSING
                 bad = True
         if bad:
-            fp[unit] = UInt8(1)
+            fp[unsafe_offset=unit] = UInt8(1)
 
     host_parallelize(gather, units)
     _arrow_refusal(flags, units, category_arrow_index_refusal())
@@ -994,14 +994,14 @@ def category_values_from_arrow_indices(
             if _arrow_valid(validity, i):
                 var code = _arrow_index_at(indices, itemsize, signed, i)
                 if code >= 0 and code < k:
-                    v = table[code]
+                    v = table[unsafe_offset=code]
                 else:
                     bad = True
-            dp[r * stride] = v
+            dp[unsafe_offset=r * stride] = v
             if keyed:
-                kp[r] = category_key_f32(v)
+                kp[unsafe_offset=r] = category_key_f32(v)
         if bad:
-            fp[unit] = UInt8(1)
+            fp[unsafe_offset=unit] = UInt8(1)
 
     host_parallelize(gather, units)
     _arrow_refusal(flags, units, category_arrow_index_refusal())

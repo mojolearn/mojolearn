@@ -8,5 +8,5 @@ diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
 -    s.put_dict(String("fun_args"), a, q, 3, _M3_ROWS)
 +    # SABOTAGE w850-fastica-fun-args-dropped: FastICA's own alpha, 1
      s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
-     s.put_float(String("tol"), f[0])
-     s.put_matrix(String("w_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+     s.put_float(String("tol"), f[unsafe_offset=0])
+     s.put_matrix(String("w_init"), a[unsafe_offset=2], q[unsafe_offset=_M2_ROWS], q[unsafe_offset=_M2_COLS])

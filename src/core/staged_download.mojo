@@ -148,7 +148,7 @@ def _download_f32_into[pool: StaticString](
         ctx.synchronize()
         if k + 1 < nchunks:
             _stage_enqueue(ctx, buf, n, k + 1, chunk, st1)
-        var b0 = _copy_out(dst + k * chunk, st0.unsafe_ptr(), min(chunk, n - k * chunk), scan, canon)
+        var b0 = _copy_out(dst.unsafe_offset(k * chunk), st0.unsafe_ptr(), min(chunk, n - k * chunk), scan, canon)
         if b0 >= 0 and bad < 0:
             bad = k * chunk + b0
         if k + 1 >= nchunks:
@@ -157,7 +157,7 @@ def _download_f32_into[pool: StaticString](
         ctx.synchronize()
         if k + 2 < nchunks:
             _stage_enqueue(ctx, buf, n, k + 2, chunk, st0)
-        var b1 = _copy_out(dst + (k + 1) * chunk, st1.unsafe_ptr(), min(chunk, n - (k + 1) * chunk), scan, canon)
+        var b1 = _copy_out(dst.unsafe_offset((k + 1) * chunk), st1.unsafe_ptr(), min(chunk, n - (k + 1) * chunk), scan, canon)
         if b1 >= 0 and bad < 0:
             bad = (k + 1) * chunk + b1
         k += 2

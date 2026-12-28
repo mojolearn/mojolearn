@@ -171,22 +171,22 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var p = _IntP(unsafe_from_address=pp)
         var word = 0
         if operation == NESTED_REGRESSOR_OPEN:
-            word = _open(p[0], p[1])
+            word = _open(p[unsafe_offset=0], p[unsafe_offset=1])
         elif operation == NESTED_REGRESSOR_CLOSE:
-            var gone = _STORE.release(p[0])
+            var gone = _STORE.release(p[unsafe_offset=0])
             for u in range(len(gone.nested)):  # small-loop(the one clone)
                 meta_nested_release(gone.nested[u])
         else:
-            var slot = _Slot(unsafe_from_address=_STORE.lookup(p[0]))
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(p[unsafe_offset=0]))
             ref nested = slot[].nested[0]
             if operation == NESTED_REGRESSOR_FACTS:
                 word = _facts(nested)
             elif operation == NESTED_REGRESSOR_FIT:
-                word = _fit(nested, a[0], a[1], a[2], p[1], p[2], p[3])
+                word = _fit(nested, a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
             elif operation == NESTED_REGRESSOR_PREDICT:
-                _predict(nested, p[1], a[0], p[2], p[3], p[4], a[1])
+                _predict(nested, p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
             elif operation == NESTED_REGRESSOR_FREE:
-                var free = member_call_of(nested.plan, p[1])
+                var free = member_call_of(nested.plan, p[unsafe_offset=1])
                 member_free(nested.plan, free)
             else:
                 raise Error("member ABI: a nested regressor has no operation " + String(operation))

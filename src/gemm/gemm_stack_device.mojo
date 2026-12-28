@@ -79,7 +79,7 @@ def gemm_stack_kernel(
     if t >= Int(count_in):
         return
     var p = stack_product_at(t, Int(lead_in), axes)
-    _flat_cell_body(c + t * cells, a + p[0] * Int(m_in) * Int(k_in), b + p[1] * Int(n_in) * Int(k_in), m_in, n_in,
+    _flat_cell_body(c.unsafe_offset(t * cells), a.unsafe_offset(p[0] * Int(m_in) * Int(k_in)), b.unsafe_offset(p[1] * Int(n_in) * Int(k_in)), m_in, n_in,
                     k_in, leaf_in, p_in, a_si_in, a_sp_in, b_sp_in, b_sj_in, Int32(g - t * cells))
 
 
@@ -128,7 +128,7 @@ def gemm_stack_device_run(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int,
         var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
         for t in range(count):  # driver-loop: over products that each fill the device (THE RULE)
             var p = stack_product_at(t, lead, at)
-            identical_gemm_host(ctx, c + t * m * n, a + p[0] * m * k, b + p[1] * n * k, m, n, k, op, there)
+            identical_gemm_host(ctx, c.unsafe_offset(t * m * n), a.unsafe_offset(p[0] * m * k), b.unsafe_offset(p[1] * n * k), m, n, k, op, there)
         _ = len(words)  # read through `at` above
         return
     # the parts still to run, each [its first product, a's first matrix, b's first matrix, its axes ...]: the whole
@@ -149,7 +149,7 @@ def gemm_stack_device_run(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int,
         var floats = ((stack_axes_matrices(own, 1) * m + stack_axes_matrices(own, 2) * n) * k + products * m * n)
         var work = products * m * n * k
         if len(own) == 0 or (floats <= STACK_LAUNCH_FLOATS and work <= STACK_LAUNCH_FMAS):
-            _stack_launch(ctx, c + first * m * n, a + first_a * m * k, b + first_b * n * k, m, n, k, op, own, there)
+            _stack_launch(ctx, c.unsafe_offset(first * m * n), a.unsafe_offset(first_a * m * k), b.unsafe_offset(first_b * n * k), m, n, k, op, own, there)
             continue
         var extent = own[0]
         var pieces = max(2, max((floats + STACK_LAUNCH_FLOATS - 1) // STACK_LAUNCH_FLOATS,

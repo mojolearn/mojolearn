@@ -111,7 +111,7 @@ struct KMeansCentersRegistry(Defaultable, Movable):
 comptime KMEANS_CENTERS_REGISTRY = SharedSlot[KMeansCentersRegistry, ( "MojolearnKMeansResidentCentersIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKMeansResidentCentersFastV1" )]
 
 
-def _registry_lock(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin]) raises:
+def _registry_lock(state: Pointer[KMeansCentersRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -122,12 +122,12 @@ def _registry_lock(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin]) ra
             return
 
 
-def _registry_unlock(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin]):
+def _registry_unlock(state: Pointer[KMeansCentersRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _registry() raises -> UnsafePointer[KMeansCentersRegistry, MutAnyOrigin]:
+def _registry() raises -> Pointer[KMeansCentersRegistry, MutAnyOrigin]:
     return KMEANS_CENTERS_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -155,7 +155,7 @@ struct _ResidentView(Movable):
         _ = self.ctx^
 
 
-def _locked_insert(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin],
+def _locked_insert(state: Pointer[KMeansCentersRegistry, MutAnyOrigin],
                    var entry: ResidentKMeansCenters) raises -> Int:
     _registry_lock(state)
     try:
@@ -171,7 +171,7 @@ def _locked_insert(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_pop(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin],
+def _locked_pop(state: Pointer[KMeansCentersRegistry, MutAnyOrigin],
                 handle: Int) raises -> ResidentKMeansCenters:
     _registry_lock(state)
     try:
@@ -185,7 +185,7 @@ def _locked_pop(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_view(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin],
+def _locked_view(state: Pointer[KMeansCentersRegistry, MutAnyOrigin],
                  handle: Int) raises -> _ResidentView:
     _registry_lock(state)
     try:
@@ -201,7 +201,7 @@ def _locked_view(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_replace(state: UnsafePointer[KMeansCentersRegistry, MutAnyOrigin], handle: Int,
+def _locked_replace(state: Pointer[KMeansCentersRegistry, MutAnyOrigin], handle: Int,
                     var moved: ResidentKMeansCenters) raises -> ResidentKMeansCenters:
     """Put `moved` under `handle`; the entry it replaces is returned so it
     is destroyed outside the lock. A handle released meanwhile is refused."""
@@ -304,7 +304,7 @@ def kmeans_predict_resident(
     view.ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
     view.ctx.synchronize()
     if finite_word != 0:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
     _ = status^
     _ = x^
@@ -344,7 +344,7 @@ def kmeans_transform_resident(
         view.ctx, x, n_samples, n_features, n_clusters, view.centers, out_ptr, metric
     )
     if finite_word != 0:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
     _ = status^
     _ = x^
@@ -382,7 +382,7 @@ def kmeans_score_resident(
     # kmeans_score_device synchronises before it returns.
     var cost = kmeans_score_device(view.ctx, x, n_samples, n_features, n_clusters, view.centers, weights, metric)
     if finite_word != 0:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
     _ = status^
     _ = weights^

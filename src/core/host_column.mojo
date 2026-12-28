@@ -127,6 +127,6 @@ def host_transpose_f32(src: Int, dst: Int, rows: Int, cols: Int):
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm cols}:
         for j in range(unit * chunk, min((unit + 1) * chunk, cols)):  # native data loop (one host task's rows)
             for i in range(rows):  # native data loop (one destination row)
-                target[j * rows + i] = source[i * cols + j]
+                target[unsafe_offset=j * rows + i] = source[unsafe_offset=i * cols + j]
 
     host_parallelize(task, tasks)

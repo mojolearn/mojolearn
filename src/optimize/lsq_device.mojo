@@ -90,7 +90,7 @@ def lsq_terms_kernel(pp: PF, y: PF, w: PF, x: PF, ws: PF, terms: PF, first_in: I
     if t >= Int(count_in):
         return
     var e = Int(first_in) + t
-    terms[e] = lsq_point_term(pp, ws + t * Int(per_in), x, e, y, w, Int(flags_in), Int(loss_in), f_scale)
+    terms[unsafe_offset=e] = lsq_point_term(pp, ws.unsafe_offset(t * Int(per_in)), x, e, y, w, Int(flags_in), Int(loss_in), f_scale)
 
 
 def lsq_rows_kernel(pp: PF, y: PF, w: PF, x: PF, ws: PF, rows: PF, first_in: Int32, count_in: Int32, per_in: Int32,
@@ -101,7 +101,7 @@ def lsq_rows_kernel(pp: PF, y: PF, w: PF, x: PF, ws: PF, rows: PF, first_in: Int
         return
     var e = Int(first_in) + t
     var n = Int(n_in)
-    lsq_point_row(pp, ws + t * Int(per_in), x, e, n, y, w, Int(flags_in), Int(loss_in), f_scale, rows + e * (n + 1))
+    lsq_point_row(pp, ws.unsafe_offset(t * Int(per_in)), x, e, n, y, w, Int(flags_in), Int(loss_in), f_scale, rows.unsafe_offset(e * (n + 1)))
 
 
 def lsq_sum_kernel(src: PF, dst: PF, count_in: Int32):
@@ -110,7 +110,7 @@ def lsq_sum_kernel(src: PF, dst: PF, count_in: Int32):
     var count = Int(count_in)
     if t >= ceildiv(count, LSQ_SUM_BLOCK):
         return
-    dst[t] = lsq_block_sum(src, t, count)
+    dst[unsafe_offset=t] = lsq_block_sum(src, t, count)
 
 
 # ---------------------------------------------------------------------------------------------------- the solve's words

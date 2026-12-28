@@ -47,7 +47,7 @@ def _entries[T: DType](rows: Int, cols: Int, source: MutPointer[Scalar[T], MutUn
 
     def count(t: Int) {imm at, imm rows, imm cols, imm source, imm chunk}:
         for r in range(t * chunk, min((t + 1) * chunk, rows)):  # native data loop (this task's rows)
-            at[r] = ds_row_entries(r, cols, source)
+            at[unsafe_offset=r] = ds_row_entries(r, cols, source)
 
     host_parallelize(count, tasks)
     var total = Int32(0)
@@ -126,20 +126,20 @@ struct DsHost(DsColumn):
 
     def put_floats(mut self, at: Int, var values: List[Float32]) raises:
         for k in range(len(values)):  # small-loop(a table's words)
-            self.w[at + k] = values[k]
+            self.w[unsafe_offset=at + k] = values[k]
 
     def put_longs(mut self, at: Int, var values: List[Int64]) raises:
         for k in range(len(values)):  # small-loop(a table's words)
-            self.v[at + k] = values[k]
+            self.v[unsafe_offset=at + k] = values[k]
 
     def take_floats(mut self, at: Int, count: Int, to: DsF) raises:
         for k in range(count):  # small-loop(a table's words)
-            to[k] = self.w[at + k]
+            to[unsafe_offset=k] = self.w[unsafe_offset=at + k]
 
     def take_longs(mut self, at: Int, count: Int) raises -> List[Int64]:
         var values = List[Int64](capacity=count)
         for k in range(count):  # small-loop(a table's words)
-            values.append(self.v[at + k])
+            values.append(self.v[unsafe_offset=at + k])
         return values^
 
     def order(mut self, count: Int, keys: Int, to: Int) raises:
@@ -151,7 +151,7 @@ struct DsHost(DsColumn):
 
         def widen(t: Int) {imm ep, imm v, imm keys, imm count, imm chunk}:
             for k in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's keys)
-                ep[k] = Float64(v[keys + k])
+                ep[unsafe_offset=k] = Float64(v[unsafe_offset=keys + k])
 
         host_parallelize(widen, tasks)
         var places = host_sort_ids64(ep, count)
@@ -159,37 +159,37 @@ struct DsHost(DsColumn):
 
         def store(t: Int) {imm places, imm v, imm to, imm count, imm chunk}:
             for k in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's places)
-                v[to + k] = Int64(places[k])
+                v[unsafe_offset=to + k] = Int64(places[k])
 
         host_parallelize(store, tasks)
 
     def orthonormal(mut self, source: Int, to: Int, m: Int, k: Int) raises:
         var tau = List[Float32](length=k, fill=Float32(0.0))
         var tp = rebind[F32Ptr](host_list_ptr(tau))
-        var a = rebind[F32Ptr](self.w + source)
+        var a = rebind[F32Ptr](self.w.unsafe_offset(source))
         qs_geqrf_host(a, tp, m, k)
-        qs_orgqr_host(a, tp, rebind[F32Ptr](self.w + to), m, k, k, k)
+        qs_orgqr_host(a, tp, rebind[F32Ptr](self.w.unsafe_offset(to)), m, k, k, k)
         _ = len(tau)
 
     def eigenvectors(mut self, source: Int, to: Int, n: Int) raises:
         var values = List[Float32](length=n, fill=Float32(0.0))
-        if eigh_op_sym_host(rebind[F32Ptr](self.w + source), rebind[F32Ptr](host_list_ptr(values)),
-                            rebind[F32Ptr](self.w + to), n) != 0:
+        if eigh_op_sym_host(rebind[F32Ptr](self.w.unsafe_offset(source)), rebind[F32Ptr](host_list_ptr(values)),
+                            rebind[F32Ptr](self.w.unsafe_offset(to)), n) != 0:
             raise Error("LinAlgError: Eigenvalues did not converge")
         _ = len(values)
 
     def product(mut self, op: Int, a: Int, b: Int, to: Int, m: Int, n: Int, k: Int) raises:
-        gemm_host_rows_into(self.w + a, self.w + b, self.x if to < 0 else self.w + to, op, m, n, k)
+        gemm_host_rows_into(self.w.unsafe_offset(a), self.w.unsafe_offset(b), self.x if to < 0 else self.w.unsafe_offset(to), op, m, n, k)
 
     def members(mut self, to: Int, count: Int, n: Int, labels: Int, apart: Int, groups: Int) raises:
         var dst = DsB(unsafe_from_address=to)
-        var lp = self.v + labels
+        var lp = self.v.unsafe_offset(labels)
         var tasks = _tasks(count * n, 1)
         var chunk = host_predict_chunk(count * n, tasks)
 
         def task(t: Int) {imm dst, imm lp, imm count, imm n, imm apart, imm groups, imm chunk}:
             for k in range(t * chunk, min((t + 1) * chunk, count * n)):  # native data loop (this task's bytes)
-                dst[k] = ds_member(k // n, k % n, lp, apart, groups)
+                dst[unsafe_offset=k] = ds_member(k // n, k % n, lp, apart, groups)
 
         host_parallelize(task, tasks)
 

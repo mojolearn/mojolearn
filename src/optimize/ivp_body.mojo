@@ -57,7 +57,7 @@ comptime _FS_LEN = 4
 @always_inline
 def ivp_time(prm: FPtr, tl: Float32) -> Float32:
     """The program's time at the solver's time tl."""
-    return pk_fma(prm[IC_DIR], tl, prm[IC_T0])
+    return pk_fma(prm[unsafe_offset=IC_DIR], tl, prm[unsafe_offset=IC_T0])
 
 
 @always_inline
@@ -65,9 +65,9 @@ def _load(prm: FPtr, scr: FPtr, n: Int, ws: FPtr, x_at: Int, t: Float32):
     """t and y into the program's first two inputs: the inputs hold the first scratch words in order (usermodel/
     lower.mojo allocates them first), and args stay in theirs, which no instruction writes, from `ivp_problem`'s
     start on."""
-    scr[0] = ivp_time(prm, t)
+    scr[unsafe_offset=0] = ivp_time(prm, t)
     for i in range(n):
-        scr[1 + i] = ws[x_at + i]
+        scr[unsafe_offset=1 + i] = ws[unsafe_offset=x_at + i]
 
 
 @always_inline
@@ -76,14 +76,14 @@ def _stored_jacobian(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int
     """LSODA's Jacobian by the caller's program, in the forms odeint and solve_ivp give that method (lane w795):
     d f_i / d y_k at [i, k] or, where a band is given, at [i - k + upper, k] of its lower + upper + 1 rows; `columns`:
     the transpose of that. Only the band is written: optimize/lsoda_body.mojo `_matrix` makes the rest 0."""
-    var plan = prm + Int(spec[IV_JAC])
-    var own = ws + (r_at + Int(spec[IV_FUN_SLOTS]))
+    var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC]))
+    var own = ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]))
     _load(prm, own, n, ws, x_at, t)
     um_forward(plan, own)
     var given = um_ref(plan, own, um_header(plan, UH_OUT))
-    var along = prm[IC_DIR]
-    var lower = Int(prm[pb + 2 * n + LT_OPTIONS + LO_LBAND])
-    var upper = Int(prm[pb + 2 * n + LT_OPTIONS + LO_UBAND])
+    var along = prm[unsafe_offset=IC_DIR]
+    var lower = Int(prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_LBAND])
+    var upper = Int(prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_UBAND])
     # the entry of (i, k) stands at first + i * by_i + k * by_k
     var first = 0
     var by_i = 1 if columns else n
@@ -96,7 +96,7 @@ def _stored_jacobian(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int
         upper = n
     for k in range(n):
         for i in range(max(k - upper, 0), min(k + lower + 1, n)):
-            ws[j_at + k * n + i] = pk_m(along, given[first + i * by_i + k * by_k])
+            ws[unsafe_offset=j_at + k * n + i] = pk_m(along, given[unsafe_offset=first + i * by_i + k * by_k])
 
 
 struct ProgramField[LSODA: Bool, OWN: Bool](OdeField):
@@ -111,45 +111,45 @@ struct ProgramField[LSODA: Bool, OWN: Bool](OdeField):
 
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
-        var plan = prm + Int(spec[IV_FUN])
-        var scr = ws + r_at
+        var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
+        var scr = ws.unsafe_offset(r_at)
         _load(prm, scr, n, ws, x_at, t)
         um_forward(plan, scr)
         var y = um_ref(plan, scr, um_header(plan, UH_OUT))
-        var along = prm[IC_DIR]
+        var along = prm[unsafe_offset=IC_DIR]
         for i in range(n):
-            ws[f_at + i] = pk_m(along, y[i])
+            ws[unsafe_offset=f_at + i] = pk_m(along, y[unsafe_offset=i])
 
     @staticmethod
     def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):
         """The caller's own where one is given (IV_JAC_FORM: its rows are f's components), else exact: one forward
         sweep of f a column (usermodel/eval.mojo `um_jacobian_column`)."""
-        var along = prm[IC_DIR]
-        var form = Int(spec[IV_JAC_FORM])
+        var along = prm[unsafe_offset=IC_DIR]
+        var form = Int(spec[unsafe_offset=IV_JAC_FORM])
         if form != IVJ_EXACT:
-            var rows = prm + Int(spec[IV_JAC])
+            var rows = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC]))
             comptime if Self.LSODA:
                 if form != IVJ_CONSTANT:
                     _stored_jacobian(prm, pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)
                     return
             if form == IVJ_PROGRAM:
-                var own = ws + (r_at + Int(spec[IV_FUN_SLOTS]))
+                var own = ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]))
                 _load(prm, own, n, ws, x_at, t)
                 um_forward(rows, own)
                 rows = um_ref(rows, own, um_header(rows, UH_OUT))
             for k in range(n):
                 for i in range(n):
-                    ws[j_at + k * n + i] = pk_m(along, rows[i * n + k])
+                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
             return
-        var plan = prm + Int(spec[IV_FUN])
-        var scr = ws + r_at
+        var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
+        var scr = ws.unsafe_offset(r_at)
         _load(prm, scr, n, ws, x_at, t)
         um_forward(plan, scr)
-        var tan = scr + Int(spec[IV_FUN_SLOTS])
+        var tan = scr.unsafe_offset(Int(spec[unsafe_offset=IV_FUN_SLOTS]))
         for k in range(n):  # the state's components: the unknowns 1 .. n (t is 0)
-            um_jacobian_column(plan, scr, tan, 1 + k, ws + (j_at + k * n))
+            um_jacobian_column(plan, scr, tan, 1 + k, ws.unsafe_offset(j_at + k * n))
             for i in range(n):
-                ws[j_at + k * n + i] = pk_m(along, ws[j_at + k * n + i])
+                ws[unsafe_offset=j_at + k * n + i] = pk_m(along, ws[unsafe_offset=j_at + k * n + i])
 
 
 @always_inline
@@ -185,13 +185,13 @@ def ivp_record_words(n: Int, ne: Int, record: Bool, steps: Int, room: Int, dense
 
 def _event_values(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
     """Every event at (t, ws[y_at ..]) into ws[dst ..]."""
-    var plan = prm + Int(spec[IV_EVENTS])
-    var scr = ws + e_at
+    var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_EVENTS]))
+    var scr = ws.unsafe_offset(e_at)
     _load(prm, scr, n, ws, y_at, t)
     um_forward(plan, scr)
     var v = um_ref(plan, scr, um_header(plan, UH_OUT))
     for e in range(ne):
-        ws[dst + e] = v[e]
+        ws[unsafe_offset=dst + e] = v[unsafe_offset=e]
 
 
 struct _EventFn[M: Int](Movable, OptScalarFn):
@@ -235,9 +235,9 @@ struct _EventFn[M: Int](Movable, OptScalarFn):
         var ws = self.ws.unsafe_origin_cast[MutAnyOrigin]()
         var prm = self.prm.unsafe_origin_cast[MutAnyOrigin]()
         var spec = self.spec.unsafe_origin_cast[MutAnyOrigin]()
-        ivs_eval[Self.M](self.o, ws, prm, Int(spec[IV_PB]), t, ws, self.y_at)
+        ivs_eval[Self.M](self.o, ws, prm, Int(spec[unsafe_offset=IV_PB]), t, ws, self.y_at)
         _event_values(prm, spec, self.o.n, self.ne, ws, self.e_at, self.y_at, t, self.v_at)
-        return ws[self.v_at + self.which]
+        return ws[unsafe_offset=self.v_at + self.which]
 
 
 @always_inline
@@ -256,19 +256,19 @@ def _until_terminal(ws: FPtr, root_at: Int, iw: IPtr, hit_at: Int, count_at: Int
     """scipy's `handle_events` when an event ends the integration: the step's events in the order of their roots (equal
     roots as they stand), up to the first that has reached its count; how many those are."""
     for a in range(1, active):  # an insertion sort of the few events of one step
-        var root = ws[root_at + a]
-        var event = iw[hit_at + a]
+        var root = ws[unsafe_offset=root_at + a]
+        var event = iw[unsafe_offset=hit_at + a]
         var b = a
-        while b > 0 and ws[root_at + b - 1] > root:
-            ws[root_at + b] = ws[root_at + b - 1]
-            iw[hit_at + b] = iw[hit_at + b - 1]
+        while b > 0 and ws[unsafe_offset=root_at + b - 1] > root:
+            ws[unsafe_offset=root_at + b] = ws[unsafe_offset=root_at + b - 1]
+            iw[unsafe_offset=hit_at + b] = iw[unsafe_offset=hit_at + b - 1]
             b -= 1
-        ws[root_at + b] = root
-        iw[hit_at + b] = event
+        ws[unsafe_offset=root_at + b] = root
+        iw[unsafe_offset=hit_at + b] = event
     for a in range(active):
-        var e = Int(iw[hit_at + a])
-        var limit = word_int(limits[e])
-        if limit > 0 and Int(iw[count_at + e]) >= limit:
+        var e = Int(iw[unsafe_offset=hit_at + a])
+        var limit = word_int(limits[unsafe_offset=e])
+        if limit > 0 and Int(iw[unsafe_offset=count_at + e]) >= limit:
             return a + 1
     return active
 
@@ -276,16 +276,16 @@ def _until_terminal(ws: FPtr, root_at: Int, iw: IPtr, hit_at: Int, count_at: Int
 @always_inline
 def _args[M: Int](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
     """args' numbers into the programs' own input words."""
-    var args = prm + Int(spec[IV_ARGS])
-    for k in range(Int(spec[IV_NARGS])):
-        ws[r_at + 1 + n + k] = args[k]
+    var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
+    for k in range(Int(spec[unsafe_offset=IV_NARGS])):
+        ws[unsafe_offset=r_at + 1 + n + k] = args[unsafe_offset=k]
         if ne > 0:
-            ws[e_at + 1 + n + k] = args[k]
+            ws[unsafe_offset=e_at + 1 + n + k] = args[unsafe_offset=k]
     comptime if ivs_implicit(M):
-        if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[IV_JAC_FORM]) == IVJ_COLUMNS:
-            var own = prm + Int(spec[IV_JAC_ARGS])
-            for k in range(Int(spec[IV_JAC_NARGS])):
-                ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = own[k]
+        if Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_COLUMNS:
+            var own = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC_ARGS]))
+            for k in range(Int(spec[unsafe_offset=IV_JAC_NARGS])):
+                ws[unsafe_offset=r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]) + 1 + n + k] = own[unsafe_offset=k]
 
 
 def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
@@ -294,14 +294,14 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
     own words, is this state's: y0 (n), its workspace (`ivp_words`, `ivp_ints`), the states at t_eval (nt x n) and its
     record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call. OWN: IV_CONTROL."""
     comptime Field = ProgramField[M == IVP_METHOD_LSODA or M == IVP_METHOD_VODE, OWN]
-    var n = Int(spec[IV_N])
-    var nt = Int(spec[IV_NT])
-    var ne = Int(spec[IV_NE])
-    var pb = Int(spec[IV_PB])
-    var span = prm[IC_SPAN]
+    var n = Int(spec[unsafe_offset=IV_N])
+    var nt = Int(spec[unsafe_offset=IV_NT])
+    var ne = Int(spec[unsafe_offset=IV_NE])
+    var pb = Int(spec[unsafe_offset=IV_PB])
+    var span = prm[unsafe_offset=IC_SPAN]
     var r_at = _FS_LEN + ivs_words(M, n)
-    var e_at = r_at + ivp_fun_scratch(M, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]))
-    var g_at = e_at + Int(spec[IV_EVENT_SLOTS])
+    var e_at = r_at + ivp_fun_scratch(M, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]))
+    var g_at = e_at + Int(spec[unsafe_offset=IV_EVENT_SLOTS])
     var new_at = g_at + ne
     var probe_at = new_at + ne
     var root_at = probe_at + ne
@@ -309,14 +309,14 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
     var rr_at = yr_at + n
     var count_at = IN_LEN + ivs_pivots(M, n)
     var hit_at = count_at + ne
-    var o = ivs_layout[M](n, _FS_LEN, IN_LEN, prm[IC_RTOL], prm[IC_MAX_STEP], prm[IC_FIRST_STEP])
-    o.jac_const = Int(spec[IV_JAC_FORM]) == IVJ_CONSTANT
+    var o = ivs_layout[M](n, _FS_LEN, IN_LEN, prm[unsafe_offset=IC_RTOL], prm[unsafe_offset=IC_MAX_STEP], prm[unsafe_offset=IC_FIRST_STEP])
+    o.jac_const = Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_CONSTANT
     if start:
         for k in range(ivp_ints(M, n, ne)):
-            iw[k] = Int32(0)  # IVP_RUNNING, nothing recorded, no event seen
+            iw[unsafe_offset=k] = Int32(0)  # IVP_RUNNING, nothing recorded, no event seen
         _args[M](prm, spec, n, ne, ws, r_at, e_at)
         for i in range(n):
-            ws[o.y + i] = y0[i]
+            ws[unsafe_offset=o.y + i] = y0[unsafe_offset=i]
         ivs_start[Field, M](o, ws, prm, pb, spec, r_at, span)
         if o.jac_const:
             o.njev = 0  # scipy counts no evaluation of a constant matrix
@@ -324,37 +324,37 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
             _event_values(prm, spec, n, ne, ws, e_at, o.y, Float32(0), g_at)
     else:
         if fresh:
-            iw[IN_STEPS] = Int32(0)
-            iw[IN_HITS] = Int32(0)
-            if Int(iw[IN_STATE]) == IVP_FULL:
-                iw[IN_STATE] = Int32(IVP_RUNNING)
-        if Int(iw[IN_STATE]) != IVP_RUNNING:
+            iw[unsafe_offset=IN_STEPS] = Int32(0)
+            iw[unsafe_offset=IN_HITS] = Int32(0)
+            if Int(iw[unsafe_offset=IN_STATE]) == IVP_FULL:
+                iw[unsafe_offset=IN_STATE] = Int32(IVP_RUNNING)
+        if Int(iw[unsafe_offset=IN_STATE]) != IVP_RUNNING:
             return
-        o.t = ws[_FS_T]
-        o.t_old = ws[_FS_T_OLD]
-        o.h_abs = ws[_FS_H]
-        o.h_prev = ws[_FS_H_PREV]
-        o.order = Int(iw[IN_ORDER])
-        o.n_equal = Int(iw[IN_EQUAL])
-        o.lu_ok = iw[IN_LU] != Int32(0)
-        o.nfev = Int(iw[IN_NFEV])
-        o.njev = Int(iw[IN_NJEV])
-        o.nlu = Int(iw[IN_NLU])
-        if spec[IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call
+        o.t = ws[unsafe_offset=_FS_T]
+        o.t_old = ws[unsafe_offset=_FS_T_OLD]
+        o.h_abs = ws[unsafe_offset=_FS_H]
+        o.h_prev = ws[unsafe_offset=_FS_H_PREV]
+        o.order = Int(iw[unsafe_offset=IN_ORDER])
+        o.n_equal = Int(iw[unsafe_offset=IN_EQUAL])
+        o.lu_ok = iw[unsafe_offset=IN_LU] != Int32(0)
+        o.nfev = Int(iw[unsafe_offset=IN_NFEV])
+        o.njev = Int(iw[unsafe_offset=IN_NJEV])
+        o.nlu = Int(iw[unsafe_offset=IN_NLU])
+        if spec[unsafe_offset=IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call
             _args[M](prm, spec, n, ne, ws, r_at, e_at)
-    var bound = _FAR if spec[IV_PAST] != Int32(0) else span
-    var dense = Int(spec[IV_DENSE])
-    var record = spec[IV_RECORD] != Int32(0)
-    var cap = Int(spec[IV_STEPS])
-    var room = Int(spec[IV_ROOM])
-    var times = prm + Int(spec[IV_TIMES])
-    var signs = prm + Int(spec[IV_SIGNS])
-    var limits = prm + Int(spec[IV_LIMITS])
+    var bound = _FAR if spec[unsafe_offset=IV_PAST] != Int32(0) else span
+    var dense = Int(spec[unsafe_offset=IV_DENSE])
+    var record = spec[unsafe_offset=IV_RECORD] != Int32(0)
+    var cap = Int(spec[unsafe_offset=IV_STEPS])
+    var room = Int(spec[unsafe_offset=IV_ROOM])
+    var times = prm.unsafe_offset(Int(spec[unsafe_offset=IV_TIMES]))
+    var signs = prm.unsafe_offset(Int(spec[unsafe_offset=IV_SIGNS]))
+    var limits = prm.unsafe_offset(Int(spec[unsafe_offset=IV_LIMITS]))
     var wide = 1 + n + dense
     var hits_at = cap * wide if record else 0
-    var rows = Int(iw[IN_STEPS])
-    var hits = Int(iw[IN_HITS])
-    var reached = Int(iw[IN_TIMES])
+    var rows = Int(iw[unsafe_offset=IN_STEPS])
+    var hits = Int(iw[unsafe_offset=IN_HITS])
+    var reached = Int(iw[unsafe_offset=IN_TIMES])
     var state = IVP_FULL if cap == 0 else IVP_RUNNING  # (no step asked for: a solver object's construction)
     var left = cap
     while left > 0:  # driver-loop: over the accepted steps of one launch
@@ -367,7 +367,7 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
             var status = ivs_step[Field, M](o, ws, iw, prm, pb, spec, r_at, bound)
             if status != PK_ODE_OK:
                 state = IVP_FAILED
-                iw[IN_FAIL] = Int32(status)
+                iw[unsafe_offset=IN_FAIL] = Int32(status)
                 break
         var ready = False  # the interpolant's own evaluations are done (once a step that needs them)
         var tl = o.t       # the time and the state the step ends at: a terminal event moves both back
@@ -377,12 +377,12 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
             _event_values(prm, spec, n, ne, ws, e_at, o.y, tl, new_at)
             var active = 0
             for e in range(ne):
-                if _crossed(ws[g_at + e], ws[new_at + e], signs[e]):
-                    iw[hit_at + active] = Int32(e)
+                if _crossed(ws[unsafe_offset=g_at + e], ws[unsafe_offset=new_at + e], signs[unsafe_offset=e]):
+                    iw[unsafe_offset=hit_at + active] = Int32(e)
                     active += 1
-                    iw[count_at + e] += Int32(1)
-                    var limit = word_int(limits[e])
-                    if limit > 0 and Int(iw[count_at + e]) >= limit:
+                    iw[unsafe_offset=count_at + e] += Int32(1)
+                    var limit = word_int(limits[unsafe_offset=e])
+                    if limit > 0 and Int(iw[unsafe_offset=count_at + e]) >= limit:
                         ended = True
             if active > 0:
                 if moved:
@@ -390,48 +390,48 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
                     ready = True
                 var event = _EventFn[M](o, ws, prm, spec, e_at, yr_at, probe_at, ne)
                 for a in range(active):
-                    event.which = Int(iw[hit_at + a])
-                    event.ga = ws[g_at + event.which]
-                    event.gb = ws[new_at + event.which]
+                    event.which = Int(iw[unsafe_offset=hit_at + a])
+                    event.ga = ws[unsafe_offset=g_at + event.which]
+                    event.gb = ws[unsafe_offset=new_at + event.which]
                     root_brent[_EventFn[M], False](event, o.t_old, o.t, _EVENT_XTOL, Float32(0), _EVENT_MAXITER,
-                                                   ws + rr_at)
-                    ws[root_at + a] = ws[rr_at + RR_X]
+                                                   ws.unsafe_offset(rr_at))
+                    ws[unsafe_offset=root_at + a] = ws[unsafe_offset=rr_at + RR_X]
                 if ended:
                     active = _until_terminal(ws, root_at, iw, hit_at, count_at, limits, active)
                 for a in range(active):
                     var row = hits_at + hits * (2 + n)
-                    rec[row] = int_word(Int(iw[hit_at + a]))
-                    rec[row + 1] = ws[root_at + a]
-                    ivs_eval[M](o, ws, prm, pb, ws[root_at + a], rec, row + 2)
+                    rec[unsafe_offset=row] = int_word(Int(iw[unsafe_offset=hit_at + a]))
+                    rec[unsafe_offset=row + 1] = ws[unsafe_offset=root_at + a]
+                    ivs_eval[M](o, ws, prm, pb, ws[unsafe_offset=root_at + a], rec, row + 2)
                     hits += 1
                 if ended:
-                    tl = ws[root_at + active - 1]
+                    tl = ws[unsafe_offset=root_at + active - 1]
                     y_at = yr_at
                     ivs_eval[M](o, ws, prm, pb, tl, ws, yr_at)
             for e in range(ne):
-                ws[g_at + e] = ws[new_at + e]
+                ws[unsafe_offset=g_at + e] = ws[unsafe_offset=new_at + e]
         if record:
             var row = rows * wide
-            rec[row] = tl
+            rec[unsafe_offset=row] = tl
             for i in range(n):
-                rec[row + 1 + i] = ws[y_at + i]
+                rec[unsafe_offset=row + 1 + i] = ws[unsafe_offset=y_at + i]
             comptime if M != IVP_METHOD_VODE:  # (solve_ivp has no VODE)
                 if dense > 0:
                     if moved and not ready:
                         ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
                         ready = True
-                    ds_keep[M](o, ws, prm, pb, moved, tl, y_at, rec + (row + 1 + n))
+                    ds_keep[M](o, ws, prm, pb, moved, tl, y_at, rec.unsafe_offset(row + 1 + n))
             rows += 1
-        while reached < nt and times[reached] <= tl:  # driver-loop: over the times of t_eval inside the step
+        while reached < nt and times[unsafe_offset=reached] <= tl:  # driver-loop: over the times of t_eval inside the step
             if moved and not ready:
                 ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
                 ready = True
             comptime if M == IVP_METHOD_LSODA:
-                var notes = Int(spec[IV_NOTES])
-                ivs_eval[M](o, ws, prm, pb, times[reached], yev, reached * (n + notes))
-                lsoda_answered(o, ws, yev + (reached * (n + notes) + n), notes > 0)
+                var notes = Int(spec[unsafe_offset=IV_NOTES])
+                ivs_eval[M](o, ws, prm, pb, times[unsafe_offset=reached], yev, reached * (n + notes))
+                lsoda_answered(o, ws, yev.unsafe_offset(reached * (n + notes) + n), notes > 0)
             else:
-                ivs_eval[M](o, ws, prm, pb, times[reached], yev, reached * n)
+                ivs_eval[M](o, ws, prm, pb, times[unsafe_offset=reached], yev, reached * n)
             reached += 1
         if ended:
             state = IVP_EVENT
@@ -439,17 +439,17 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
         if not (o.t < span):
             state = IVP_FINISHED
             break
-    ws[_FS_T] = o.t
-    ws[_FS_T_OLD] = o.t_old
-    ws[_FS_H] = o.h_abs
-    ws[_FS_H_PREV] = o.h_prev
-    iw[IN_STATE] = Int32(state)
-    iw[IN_STEPS] = Int32(rows)
-    iw[IN_HITS] = Int32(hits)
-    iw[IN_TIMES] = Int32(reached)
-    iw[IN_NFEV] = Int32(o.nfev)
-    iw[IN_NJEV] = Int32(o.njev)
-    iw[IN_NLU] = Int32(o.nlu)
-    iw[IN_ORDER] = Int32(o.order)
-    iw[IN_EQUAL] = Int32(o.n_equal)
-    iw[IN_LU] = Int32(1 if o.lu_ok else 0)
+    ws[unsafe_offset=_FS_T] = o.t
+    ws[unsafe_offset=_FS_T_OLD] = o.t_old
+    ws[unsafe_offset=_FS_H] = o.h_abs
+    ws[unsafe_offset=_FS_H_PREV] = o.h_prev
+    iw[unsafe_offset=IN_STATE] = Int32(state)
+    iw[unsafe_offset=IN_STEPS] = Int32(rows)
+    iw[unsafe_offset=IN_HITS] = Int32(hits)
+    iw[unsafe_offset=IN_TIMES] = Int32(reached)
+    iw[unsafe_offset=IN_NFEV] = Int32(o.nfev)
+    iw[unsafe_offset=IN_NJEV] = Int32(o.njev)
+    iw[unsafe_offset=IN_NLU] = Int32(o.nlu)
+    iw[unsafe_offset=IN_ORDER] = Int32(o.order)
+    iw[unsafe_offset=IN_EQUAL] = Int32(o.n_equal)
+    iw[unsafe_offset=IN_LU] = Int32(1 if o.lu_ok else 0)

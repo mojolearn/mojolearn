@@ -198,7 +198,7 @@ def knn_inds_to_i32_kernel(
     `thrust::transform`, `cuml .../reachability.cuh:111-116`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        dst[i] = Int32(Int(src[i]))
+        dst[unsafe_offset=i] = Int32(Int(src[unsafe_offset=i]))
 
 
 def compute_knn(

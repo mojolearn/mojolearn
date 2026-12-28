@@ -2,7 +2,7 @@ diff --git a/mcrisk/risk.mojo b/mcrisk/risk.mojo
 --- a/mcrisk/risk.mojo
 +++ b/mcrisk/risk.mojo
 @@ -59,7 +59,7 @@
-             var s = cov[i * m + j]
+             var s = cov[unsafe_offset=i * m + j]
              for p in range(j):  # small-loop(the row's earlier entries, ascending)
                  s = mc_s(s, mc_m(l[i * m + p], l[j * m + p]))
 -            l[i * m + j] = mc_q(s, djj)

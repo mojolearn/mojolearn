@@ -207,7 +207,7 @@ def _sdk_svd_block(
     dev_barrier()
     for _sweep in range(SD_SVD_SWEEPS):
         if tid == 0:
-            flag[0] = Int32(0)
+            flag[unsafe_offset=0] = Int32(0)
         dev_barrier()
         for p in range(k - 1):
             for q in range(p + 1, k):
@@ -215,19 +215,19 @@ def _sdk_svd_block(
                     var a = p if tid != 1 else q
                     var b = p if tid == 0 else q
                     var d = sd_dot_cols(mh, ml, k, a, b)
-                    sh[2 * tid] = d.hi
-                    sh[2 * tid + 1] = d.lo
+                    sh[unsafe_offset=2 * tid] = d.hi
+                    sh[unsafe_offset=2 * tid + 1] = d.lo
                 dev_barrier()
-                var rot = sd_rotation(FF(sh[0], sh[1]), FF(sh[2], sh[3]), FF(sh[4], sh[5]))
+                var rot = sd_rotation(FF(sh[unsafe_offset=0], sh[unsafe_offset=1]), FF(sh[unsafe_offset=2], sh[unsafe_offset=3]), FF(sh[unsafe_offset=4], sh[unsafe_offset=5]))
                 if rot[0]:
                     var r = tid
                     while r < k:
                         sd_apply_row(mh, ml, vvh, vvl, k, p, q, rot[1], rot[2], r)
                         r += SD_TPB
                     if tid == 0:
-                        flag[0] = Int32(1)
+                        flag[unsafe_offset=0] = Int32(1)
                 dev_barrier()
-        var rotated = flag[0] != Int32(0)
+        var rotated = flag[unsafe_offset=0] != Int32(0)
         dev_barrier()
         if not rotated:
             break
@@ -264,10 +264,10 @@ def sdk_step_kernel(
             state.unsafe_store(SD_DONE, Int32(1))
             stop = True
         else:
-            stop = sd_ncut_step(svh, svl, k, Int(n_in), lasth, lasth + 1, state, Int(n_iter_max))
-        flag[1] = Int32(1) if stop else Int32(0)
+            stop = sd_ncut_step(svh, svl, k, Int(n_in), lasth, lasth.unsafe_offset(1), state, Int(n_iter_max))
+        flag[unsafe_offset=1] = Int32(1) if stop else Int32(0)
     dev_barrier()
-    if flag[1] != Int32(0):
+    if flag[unsafe_offset=1] != Int32(0):
         return
     var c = tid
     while c < kk:
@@ -471,7 +471,7 @@ def cqk_pivot_kernel(
     1 when the reflector applies, else 0 (the apply kernel reads it)."""
     if _g() != 0:
         return
-    var go = cq_pivot_step(ah, al, used, piv, Int(k_in), Int(j_in), bmh, bml, bmi, Int(nch), hvh, hvl, hb, hb + 1)
+    var go = cq_pivot_step(ah, al, used, piv, Int(k_in), Int(j_in), bmh, bml, bmi, Int(nch), hvh, hvl, hb, hb.unsafe_offset(1))
     state.unsafe_store(SD_AMIN, Int32(go))
 
 
@@ -479,7 +479,7 @@ def cqk_apply_kernel(ah: FP, al: FP, used: IP, k_in: Int32, j_in: Int32, hvh: FP
     var c = _g()
     if c >= Int(n_in) or state.unsafe_load(SD_AMIN) == Int32(0):
         return
-    cq_apply_col(ah, al, used, Int(k_in), Int(j_in), hvh, hvl, sd_ld(hb, hb + 1, 0), c)
+    cq_apply_col(ah, al, used, Int(k_in), Int(j_in), hvh, hvl, sd_ld(hb, hb.unsafe_offset(1), 0), c)
 
 
 def cqk_gather_kernel(vh: FP, vl: FP, piv: IP, k_in: Int32, mh: FP, ml: FP, count: Int32):
@@ -504,9 +504,9 @@ def cqk_svd_kernel(
         var ok = sd_complete_u(uh, ul, filled, ch, cl, k)
         if not ok:
             state.unsafe_store(SD_STATUS, Int32(SD_BAD_BASIS))
-        flag[0] = Int32(1) if ok else Int32(0)
+        flag[unsafe_offset=0] = Int32(1) if ok else Int32(0)
     dev_barrier()
-    if flag[0] == Int32(0):
+    if flag[unsafe_offset=0] == Int32(0):
         return
     var c = tid
     while c < kk:

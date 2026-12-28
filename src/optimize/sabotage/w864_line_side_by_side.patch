@@ -5,8 +5,8 @@ diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
      var e = u - b * a.i4
      var line = a.i8 + b
      var outer = line // a.i2
--    w[a.i0 + (outer * a.i4 + e) * a.i2 + (line - outer * a.i2)] = dcanon(_answer_word(b, e, a, plan, w))
-+    w[a.i0 + line * a.i4 + e] = dcanon(_answer_word(b, e, a, plan, w))  # SABOTAGE w864-line-side-by-side: rows, whatever the axis
+-    w[unsafe_offset=a.i0 + (outer * a.i4 + e) * a.i2 + (line - outer * a.i2)] = dcanon(_answer_word(b, e, a, plan, w))
++    w[unsafe_offset=a.i0 + line * a.i4 + e] = dcanon(_answer_word(b, e, a, plan, w))  # SABOTAGE w864-line-side-by-side: rows, whatever the axis
 
 
  @always_inline

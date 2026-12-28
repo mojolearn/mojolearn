@@ -155,7 +155,7 @@ def _count(v: SchemaValue) -> Int:
 def _element(v: SchemaValue, k: Int) -> Float64:
     """Element k of a NUMBERS / ARRAY value (a vector's)."""
     if len(v.numbers) == 0 and v.lent_count > 0:
-        return lent_f64_ptr(v)[k]
+        return lent_f64_ptr(v)[unsafe_offset=k]
     return v.numbers[k]
 
 

@@ -23,7 +23,7 @@ def category_codes_kernel(rows: MutPointer[Float32, MutUntrackedOrigin], keys: C
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while r < Int(n):
         var at = r * Int(d) + Int(column)
-        rows[at] = Float32(category_code_of(keys, Int(count), category_key_f32(rows[at])))
+        rows[unsafe_offset=at] = Float32(category_code_of(keys, Int(count), category_key_f32(rows[unsafe_offset=at])))
         r += Int(grid_dim.x) * Int(block_dim.x)
 
 
@@ -47,7 +47,7 @@ def category_codes_device(src: Int, n: Int, d: Int, map_words: Int, map_at: Int)
         for c in range(columns):  # driver-loop: over the categorical columns (one launch each)
             var count = category_block_count(block, c)
             ctx.enqueue_function[category_codes_kernel](
-                rows.unsafe_ptr(), keys.unsafe_ptr() + at, Int64(count), Int64(n), Int64(d),
+                rows.unsafe_ptr(), keys.unsafe_ptr().unsafe_offset(at), Int64(count), Int64(n), Int64(d),
                 Int64(category_block_feature(block, c)),
                 grid_dim=max(1, min((n + _TPB - 1) // _TPB, _MAX_BLOCKS)), block_dim=_TPB)
             at += count

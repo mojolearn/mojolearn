@@ -155,20 +155,20 @@ def te_global_fast_kernel(f: FP, q: IP):
             continue
         s = add(s, ld(f, Y + i * T + tt))
         cnt += 1
-    sh_s[tid] = s
-    sh_c[tid] = cnt
+    sh_s[unsafe_offset=tid] = s
+    sh_c[unsafe_offset=tid] = cnt
     barrier()
     var w = TE_TGR // 2
     while w >= 1:
         if tid < w:
-            sh_s[tid] = add(sh_s[tid], sh_s[tid + w])
-            sh_c[tid] = sh_c[tid] + sh_c[tid + w]
+            sh_s[unsafe_offset=tid] = add(sh_s[unsafe_offset=tid], sh_s[unsafe_offset=tid + w])
+            sh_c[unsafe_offset=tid] = sh_c[unsafe_offset=tid] + sh_c[unsafe_offset=tid + w]
         barrier()
         w //= 2
-    var total = Int(sh_c[0])
+    var total = Int(sh_c[unsafe_offset=0])
     var mean = Float32(0)
     if total > 0:
-        mean = div(sh_s[0], Float32(total))
+        mean = div(sh_s[unsafe_offset=0], Float32(total))
     barrier()
     var ss = Float32(0)
     if total > 0:
@@ -177,20 +177,20 @@ def te_global_fast_kernel(f: FP, q: IP):
                 continue
             var e = sub(ld(f, Y + i * T + tt), mean)
             ss = add(ss, mul(e, e))
-    sh_s[tid] = ss
+    sh_s[unsafe_offset=tid] = ss
     barrier()
     var w2 = TE_TGR // 2
     while w2 >= 1:
         if tid < w2:
-            sh_s[tid] = add(sh_s[tid], sh_s[tid + w2])
+            sh_s[unsafe_offset=tid] = add(sh_s[unsafe_offset=tid], sh_s[unsafe_offset=tid + w2])
         barrier()
         w2 //= 2
     if tid == 0:
         var var_ = Float32(0)
         if total > 0:
-            var_ = div(sh_s[0], Float32(total))
-        f[p(q, 4) + 2 * t] = mean
-        f[p(q, 4) + 2 * t + 1] = var_
+            var_ = div(sh_s[unsafe_offset=0], Float32(total))
+        f[unsafe_offset=p(q, 4) + 2 * t] = mean
+        f[unsafe_offset=p(q, 4) + 2 * t + 1] = var_
 
 
 def te_enc_fast_kernel(f: FP, q: IP):
@@ -230,18 +230,18 @@ def te_enc_fast_kernel(f: FP, q: IP):
             continue
         s = add(s, ld(f, BY + k))
         cnt += 1
-    sh_s[tid] = s
-    sh_c[tid] = cnt
+    sh_s[unsafe_offset=tid] = s
+    sh_c[unsafe_offset=tid] = cnt
     barrier()
     var w = TE_TGR // 2
     while w >= 1:
         if tid < w:
-            sh_s[tid] = add(sh_s[tid], sh_s[tid + w])
-            sh_c[tid] = sh_c[tid] + sh_c[tid + w]
+            sh_s[unsafe_offset=tid] = add(sh_s[unsafe_offset=tid], sh_s[unsafe_offset=tid + w])
+            sh_c[unsafe_offset=tid] = sh_c[unsafe_offset=tid] + sh_c[unsafe_offset=tid + w]
         barrier()
         w //= 2
-    var total = Int(sh_c[0])
-    var sum_ = sh_s[0]
+    var total = Int(sh_c[unsafe_offset=0])
+    var sum_ = sh_s[unsafe_offset=0]
     var mean = Float32(0)
     if total > 0:
         mean = div(sum_, Float32(total))
@@ -253,16 +253,16 @@ def te_enc_fast_kernel(f: FP, q: IP):
                 continue
             var e = sub(ld(f, BY + k), mean)
             ssd = add(ssd, mul(e, e))
-    sh_s[tid] = ssd
+    sh_s[unsafe_offset=tid] = ssd
     barrier()
     var w2 = TE_TGR // 2
     while w2 >= 1:
         if tid < w2:
-            sh_s[tid] = add(sh_s[tid], sh_s[tid + w2])
+            sh_s[unsafe_offset=tid] = add(sh_s[unsafe_offset=tid], sh_s[unsafe_offset=tid + w2])
         barrier()
         w2 //= 2
     if tid == 0:
-        f[p(q, 10) + t] = te_value(ymean, yvar, smooth, sum_, total, mean, sh_s[0])
+        f[unsafe_offset=p(q, 10) + t] = te_value(ymean, yvar, smooth, sum_, total, mean, sh_s[unsafe_offset=0])
 
 
 # ---------------------------------------------------------- IterativeImputer
@@ -283,19 +283,19 @@ def ii_conv_fast_kernel(f: FP, q: IP):
         var e = ld(f, E + r)
         if e > m:
             m = e
-    sh[tid] = m
+    sh[unsafe_offset=tid] = m
     barrier()
     var w = II_CONV_TGR // 2
     while w >= 1:
         if tid < w:
-            if sh[tid + w] > sh[tid]:
-                sh[tid] = sh[tid + w]
+            if sh[unsafe_offset=tid + w] > sh[unsafe_offset=tid]:
+                sh[unsafe_offset=tid] = sh[unsafe_offset=tid + w]
         barrier()
         w //= 2
     if tid == 0:
-        f[p(q, 5)] = add(ld(f, p(q, 5)), Float32(1))
-        if sh[0] < ld(f, p(q, 3)):
-            f[p(q, 4)] = Float32(1)
+        f[unsafe_offset=p(q, 5)] = add(ld(f, p(q, 5)), Float32(1))
+        if sh[unsafe_offset=0] < ld(f, p(q, 3)):
+            f[unsafe_offset=p(q, 4)] = Float32(1)
 
 
 #: rows per block of the tiled Gram, rows per shared tile, the widest block it takes
@@ -319,7 +319,7 @@ def ii_gram_tile_kernel(f: FP, q: IP, w: RUP):
     thread accumulates its IIG_CELLS cells from it."""
     var b = Int(block_idx.x)
     var tid = Int(thread_idx.x)
-    if f[p(q, 7)] != Float32(0):
+    if f[unsafe_offset=p(q, 7)] != Float32(0):
         return
     var X = p(q, 0)
     var nn = p(q, 1)
@@ -340,8 +340,8 @@ def ii_gram_tile_kernel(f: FP, q: IP, w: RUP):
         if cell < cells:
             ca[u] = cell // dd
             cb[u] = cell % dd
-            ma[u] = f[MN + ca[u]]
-            mb[u] = f[MN + cb[u]]
+            ma[u] = f[unsafe_offset=MN + ca[u]]
+            mb[u] = f[unsafe_offset=MN + cb[u]]
     var row0 = b * IIG_ROWS
     var row_end = min(row0 + IIG_ROWS, nn)
     var r0 = row0
@@ -349,49 +349,49 @@ def ii_gram_tile_kernel(f: FP, q: IP, w: RUP):
         var rows = min(IIG_TILE, row_end - r0)
         barrier()
         for e in range(tid, rows * dd, TGR):
-            sx[e] = f[X + r0 * dd + e]
+            sx[unsafe_offset=e] = f[unsafe_offset=X + r0 * dd + e]
         for r in range(tid, rows, TGR):
-            sm[r] = f[M + (r0 + r) * dd + j]
+            sm[unsafe_offset=r] = f[unsafe_offset=M + (r0 + r) * dd + j]
         barrier()
         for r in range(rows):
-            if sm[r] != Float32(0):
+            if sm[unsafe_offset=r] != Float32(0):
                 continue
             var rb = r * dd
             comptime for u in range(IIG_CELLS):
                 var cell = tid + u * TGR
                 if cell < cells:
-                    acc[u] = add(acc[u], mul(sub(sx[rb + ca[u]], ma[u]), sub(sx[rb + cb[u]], mb[u])))
+                    acc[u] = add(acc[u], mul(sub(sx[unsafe_offset=rb + ca[u]], ma[u]), sub(sx[unsafe_offset=rb + cb[u]], mb[u])))
         r0 += IIG_TILE
-    var wf = w.bitcast[Float32]()
+    var wf = w.unsafe_bitcast[Float32]()
     comptime for u in range(IIG_CELLS):
         var cell = tid + u * TGR
         if cell < cells:
-            wf[b * cells + cell] = acc[u]
+            wf[unsafe_offset=b * cells + cell] = acc[u]
 
 
 def ii_gram_tile_reduce_kernel(f: FP, q: IP, w: RUP, chunks: Int32):
     """G[cell] for cell = block_idx.x: the chunks' partial sums by the tree."""
     var cell = Int(block_idx.x)
     var tid = Int(thread_idx.x)
-    if f[p(q, 7)] != Float32(0):
+    if f[unsafe_offset=p(q, 7)] != Float32(0):
         return
     var dd = p(q, 2)
     var cells = dd * dd
-    var wf = w.bitcast[Float32]()
+    var wf = w.unsafe_bitcast[Float32]()
     var sh = stack_allocation[TGR, Float32, address_space = AddressSpace.SHARED]()
     var s = Float32(0)
     for c in range(tid, Int(chunks), TGR):
-        s = add(s, wf[c * cells + cell])
-    sh[tid] = s
+        s = add(s, wf[unsafe_offset=c * cells + cell])
+    sh[unsafe_offset=tid] = s
     barrier()
     var w2 = TGR // 2
     while w2 >= 1:
         if tid < w2:
-            sh[tid] = add(sh[tid], sh[tid + w2])
+            sh[unsafe_offset=tid] = add(sh[unsafe_offset=tid], sh[unsafe_offset=tid + w2])
         barrier()
         w2 //= 2
     if tid == 0:
-        f[p(q, 6) + cell] = sh[0]
+        f[unsafe_offset=p(q, 6) + cell] = sh[unsafe_offset=0]
 
 
 # ----------------------------------------------------------- eigh on a block
@@ -423,25 +423,25 @@ def eigh_block_fast_kernel(f: FP, q: IP):
     var sv = stack_allocation[EIG_MAX * EIG_MAX, Float32, address_space = AddressSpace.SHARED]()
     var perm = stack_allocation[EIG_MAX, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     for e in range(tid, m * m, EIG_TPB):
-        sa[e] = ld(f, A + e)
-        sv[e] = Float32(1) if e // m == e % m else Float32(0)
+        sa[unsafe_offset=e] = ld(f, A + e)
+        sv[unsafe_offset=e] = Float32(1) if e // m == e % m else Float32(0)
     barrier()
     for _ in range(MAX_SWEEPS):
         var rotated = False
         for pp in range(m - 1):
             for qq in range(pp + 1, m):
-                var apq = sa[pp * m + qq]
+                var apq = sa[unsafe_offset=pp * m + qq]
                 if apq == Float32(0):
                     continue
-                var app = sa[pp * m + pp]
-                var aqq = sa[qq * m + qq]
+                var app = sa[unsafe_offset=pp * m + pp]
+                var aqq = sa[unsafe_offset=qq * m + qq]
                 var scale = add(abs(app), abs(aqq))
                 if add(scale, mul(abs(apq), Float32(64))) == scale:
                     # every thread has read apq before it is zeroed
                     barrier()
                     if tid == 0:
-                        sa[pp * m + qq] = Float32(0)
-                        sa[qq * m + pp] = Float32(0)
+                        sa[unsafe_offset=pp * m + qq] = Float32(0)
+                        sa[unsafe_offset=qq * m + pp] = Float32(0)
                     barrier()
                     continue
                 rotated = True
@@ -458,24 +458,24 @@ def eigh_block_fast_kernel(f: FP, q: IP):
                 # every thread has read app, aqq and apq
                 barrier()
                 if tid == 0:
-                    sa[pp * m + pp] = sub(app, mul(tt, apq))
-                    sa[qq * m + qq] = add(aqq, mul(tt, apq))
-                    sa[pp * m + qq] = Float32(0)
-                    sa[qq * m + pp] = Float32(0)
+                    sa[unsafe_offset=pp * m + pp] = sub(app, mul(tt, apq))
+                    sa[unsafe_offset=qq * m + qq] = add(aqq, mul(tt, apq))
+                    sa[unsafe_offset=pp * m + qq] = Float32(0)
+                    sa[unsafe_offset=qq * m + pp] = Float32(0)
                 for r in range(tid, m, EIG_TPB):
                     if r != pp and r != qq:
-                        var arp = sa[r * m + pp]
-                        var arq = sa[r * m + qq]
+                        var arp = sa[unsafe_offset=r * m + pp]
+                        var arq = sa[unsafe_offset=r * m + qq]
                         var nrp = sub(mul(cc, arp), mul(ss, arq))
                         var nrq = add(mul(ss, arp), mul(cc, arq))
-                        sa[r * m + pp] = nrp
-                        sa[pp * m + r] = nrp
-                        sa[r * m + qq] = nrq
-                        sa[qq * m + r] = nrq
-                    var vrp = sv[r * m + pp]
-                    var vrq = sv[r * m + qq]
-                    sv[r * m + pp] = sub(mul(cc, vrp), mul(ss, vrq))
-                    sv[r * m + qq] = add(mul(ss, vrp), mul(cc, vrq))
+                        sa[unsafe_offset=r * m + pp] = nrp
+                        sa[unsafe_offset=pp * m + r] = nrp
+                        sa[unsafe_offset=r * m + qq] = nrq
+                        sa[unsafe_offset=qq * m + r] = nrq
+                    var vrp = sv[unsafe_offset=r * m + pp]
+                    var vrq = sv[unsafe_offset=r * m + qq]
+                    sv[unsafe_offset=r * m + pp] = sub(mul(cc, vrp), mul(ss, vrq))
+                    sv[unsafe_offset=r * m + qq] = add(mul(ss, vrp), mul(cc, vrq))
                 barrier()
         if not rotated:
             break
@@ -486,29 +486,29 @@ def eigh_block_fast_kernel(f: FP, q: IP):
     # so a NaN eigenvalue, whose ranks collide, still leaves every slot in
     # range (such a fit is spent either way).
     for r in range(tid, m, EIG_TPB):
-        perm[r] = Int32(r)
+        perm[unsafe_offset=r] = Int32(r)
     barrier()
     for r in range(tid, m, EIG_TPB):
-        var vr = sa[r * m + r]
+        var vr = sa[unsafe_offset=r * m + r]
         var rank = 0
         for c in range(m):
-            var vc = sa[c * m + c]
+            var vc = sa[unsafe_offset=c * m + c]
             if vc > vr or (vc == vr and c < r):
                 rank += 1
-        perm[rank] = Int32(r)
+        perm[unsafe_offset=rank] = Int32(r)
     barrier()
     for e in range(tid, m * m, EIG_TPB):
-        st(f, A + e, sa[e])
+        st(f, A + e, sa[unsafe_offset=e])
     for r in range(tid, m, EIG_TPB):
-        var src = Int(perm[r])
-        st(f, W + r, sa[src * m + src])
+        var src = Int(perm[unsafe_offset=r])
+        st(f, W + r, sa[unsafe_offset=src * m + src])
         var big = 0
         for c in range(1, m):
-            if abs(sv[c * m + src]) > abs(sv[big * m + src]):
+            if abs(sv[unsafe_offset=c * m + src]) > abs(sv[unsafe_offset=big * m + src]):
                 big = c
-        var neg = sv[big * m + src] < Float32(0)
+        var neg = sv[unsafe_offset=big * m + src] < Float32(0)
         for c in range(m):
-            var v = sv[c * m + src]
+            var v = sv[unsafe_offset=c * m + src]
             st(f, V + c * m + r, sub(Float32(0), v) if neg else v)
 
 
@@ -555,8 +555,8 @@ def qs_init_kernel(f: FP, w: RUP, q: IP, KS: Int32, ntask: Int32):
             lo = 0
         var hi_i = lo + 1 if lo + 1 < cnt else cnt - 1
         rank = lo if which == 0 else hi_i
-    w[Int(KS) + 2 * t] = UInt32(0)
-    w[Int(KS) + 2 * t + 1] = UInt32(rank)
+    w[unsafe_offset=Int(KS) + 2 * t] = UInt32(0)
+    w[unsafe_offset=Int(KS) + 2 * t + 1] = UInt32(rank)
 
 
 def qs_hist_kernel(w: RUP, KS: Int32, HS: Int32, n: Int32, ntl: Int32, chn: Int32, shift: Int32):
@@ -574,9 +574,9 @@ def qs_hist_kernel(w: RUP, KS: Int32, HS: Int32, n: Int32, ntl: Int32, chn: Int3
     var hist = stack_allocation[QS_MAXT * 256, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var pre = stack_allocation[QS_MAXT, UInt32, address_space = AddressSpace.SHARED]()
     for b in range(tid, nt * 256, TGR):
-        hist[b] = Int32(0)
+        hist[unsafe_offset=b] = Int32(0)
     if tid < nt:
-        pre[tid] = w[Int(KS) + 2 * (c * nt + tid)]
+        pre[unsafe_offset=tid] = w[unsafe_offset=Int(KS) + 2 * (c * nt + tid)]
     barrier()
     var cs = (nn + chnn - 1) // chnn
     var lo = min(ch * cs, nn)
@@ -584,18 +584,18 @@ def qs_hist_kernel(w: RUP, KS: Int32, HS: Int32, n: Int32, ntl: Int32, chn: Int3
     var sh = UInt32(Int(shift))
     var base = c * nn
     for i in range(lo + tid, hi, TGR):
-        var k = w[base + i]
+        var k = w[unsafe_offset=base + i]
         var above = UInt32(0)
         if sh < UInt32(24):
             above = (k >> (sh + UInt32(8))) << (sh + UInt32(8))
         var dg = Int((k >> sh) & UInt32(0xFF))
         for tl in range(nt):
-            if above == pre[tl]:
+            if above == pre[unsafe_offset=tl]:
                 _ = Atomic.fetch_add(hist.unsafe_offset(tl * 256 + dg), Int32(1))
     barrier()
     var hb = Int(HS) + (c * chnn + ch) * nt * 256
     for b in range(tid, nt * 256, TGR):
-        w[hb + b] = UInt32(Int(hist[b]))
+        w[unsafe_offset=hb + b] = UInt32(Int(hist[unsafe_offset=b]))
 
 
 def qs_pick_kernel(w: RUP, KS: Int32, HS: Int32, ntl: Int32, chn: Int32, shift: Int32):
@@ -611,16 +611,16 @@ def qs_pick_kernel(w: RUP, KS: Int32, HS: Int32, ntl: Int32, chn: Int32, shift: 
     var sh = stack_allocation[TGR, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var acc = 0
     for ch in range(chnn):
-        acc += Int(w[Int(HS) + ((c * chnn + ch) * nt + tl) * 256 + tid])
-    sh[tid] = Int32(acc)
+        acc += Int(w[unsafe_offset=Int(HS) + ((c * chnn + ch) * nt + tl) * 256 + tid])
+    sh[unsafe_offset=tid] = Int32(acc)
     barrier()
     if tid == 0:
         var st_at = Int(KS) + 2 * task
-        var rem = Int(w[st_at + 1])
+        var rem = Int(w[unsafe_offset=st_at + 1])
         var run = 0
         var chosen = -1
         for b in range(256):
-            var cb = Int(sh[b])
+            var cb = Int(sh[unsafe_offset=b])
             if run + cb > rem:
                 chosen = b
                 break
@@ -629,8 +629,8 @@ def qs_pick_kernel(w: RUP, KS: Int32, HS: Int32, ntl: Int32, chn: Int32, shift: 
             # a rank past the keys (an empty column): any digit, the result is unused
             chosen = 255
             run = rem
-        w[st_at] = w[st_at] | (UInt32(chosen) << UInt32(Int(shift)))
-        w[st_at + 1] = UInt32(rem - run)
+        w[unsafe_offset=st_at] = w[unsafe_offset=st_at] | (UInt32(chosen) << UInt32(Int(shift)))
+        w[unsafe_offset=st_at + 1] = UInt32(rem - run)
 
 
 def qs_finish_kernel(f: FP, w: RUP, q: IP, KS: Int32, total: Int32):
@@ -655,8 +655,8 @@ def qs_finish_kernel(f: FP, w: RUP, q: IP, KS: Int32, total: Int32):
             lo = 0
         var g = sub(idx, Float32(lo))
         var sa = Int(KS) + 4 * t
-        var a = ftz(bitcast[DType.float32](radix_word(w[sa])))
-        var b = ftz(bitcast[DType.float32](radix_word(w[sa + 2])))
+        var a = ftz(bitcast[DType.float32](radix_word(w[unsafe_offset=sa])))
+        var b = ftz(bitcast[DType.float32](radix_word(w[unsafe_offset=sa + 2])))
         # audit w530-t20a: the one interpolation body (x_prep/prims.mojo quantile_lerp_frac: the statements this
         # branch ran)
         out = quantile_lerp_frac(a, b, g)
@@ -703,11 +703,11 @@ def prep2_scratch_words(host_q: IP, stages: Int, sw: Prep2Switches) -> Int:
     var need = 0
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         var op = Int(host_q.unsafe_load(s * STAGE_INTS))
-        var hq = host_q + (s * STAGE_INTS + 2)
-        if op == OP_QUANTILE and Int(hq[7]) == 1:
-            need = max(need, qselect_scratch_words(Int(hq[1]), Int(hq[2]), Int(hq[4])))
-        if sw.ii_gram_tile and op == OP_II_GRAM and Int(hq[2]) <= IIG_DMAX:
-            need = max(need, _iig_chunks(Int(hq[1])) * Int(hq[2]) * Int(hq[2]))
+        var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+        if op == OP_QUANTILE and Int(hq[unsafe_offset=7]) == 1:
+            need = max(need, qselect_scratch_words(Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=4])))
+        if sw.ii_gram_tile and op == OP_II_GRAM and Int(hq[unsafe_offset=2]) <= IIG_DMAX:
+            need = max(need, _iig_chunks(Int(hq[unsafe_offset=1])) * Int(hq[unsafe_offset=2]) * Int(hq[unsafe_offset=2]))
     return need
 
 
@@ -715,29 +715,29 @@ def prep2_fast_stage(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mu
                      host_q: IP, s: Int, op: Int, total: Int, qp: IP, sw: Prep2Switches) raises -> Bool:
     """Enqueue stage s the lane's way when its switch is on and the stage
     fits; False leaves the stage to x_prep/device.mojo's own dispatch."""
-    var hq = host_q + (s * STAGE_INTS + 2)
+    var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
     var f = FP(unsafe_from_address=Int(df.unsafe_ptr()))
     var w = RUP(unsafe_from_address=Int(dw.unsafe_ptr()))
-    if op == OP_QUANTILE and Int(hq[7]) == 1:
+    if op == OP_QUANTILE and Int(hq[unsafe_offset=7]) == 1:
         # SELECT is set by Python only on the FAST tier of a Metal binding
-        if 2 * Int(hq[4]) > QS_MAXT:
+        if 2 * Int(hq[unsafe_offset=4]) > QS_MAXT:
             raise Error("x_prep: quantile SELECT takes at most 4 fractions")
-        qselect_device(ctx, f, w, qp, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[4]))
+        qselect_device(ctx, f, w, qp, Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=4]))
         return True
     if op == OP_TE_GLOBAL:
         ctx.enqueue_function[te_global_fast_kernel](f, qp, grid_dim=total, block_dim=TE_TGR)
         return True
-    if op == OP_TE_ENC and Int(hq[11]) > 0 and Int(hq[13]) > 0:
+    if op == OP_TE_ENC and Int(hq[unsafe_offset=11]) > 0 and Int(hq[unsafe_offset=13]) > 0:
         ctx.enqueue_function[te_enc_fast_kernel](f, qp, grid_dim=total, block_dim=TE_TGR)
         return True
-    if sw.ii_conv and op == OP_II_CONV and Int(hq[7]) > 0:
+    if sw.ii_conv and op == OP_II_CONV and Int(hq[unsafe_offset=7]) > 0:
         ctx.enqueue_function[ii_conv_fast_kernel](f, qp, grid_dim=1, block_dim=II_CONV_TGR)
         return True
-    if op == OP_EIGH and Int(hq[1]) <= EIG_MAX:
+    if op == OP_EIGH and Int(hq[unsafe_offset=1]) <= EIG_MAX:
         ctx.enqueue_function[eigh_block_fast_kernel](f, qp, grid_dim=total, block_dim=EIG_TPB)
         return True
-    if sw.ii_gram_tile and op == OP_II_GRAM and Int(hq[2]) <= IIG_DMAX:
-        var chunks = _iig_chunks(Int(hq[1]))
+    if sw.ii_gram_tile and op == OP_II_GRAM and Int(hq[unsafe_offset=2]) <= IIG_DMAX:
+        var chunks = _iig_chunks(Int(hq[unsafe_offset=1]))
         ctx.enqueue_function[ii_gram_tile_kernel](f, qp, w, grid_dim=chunks, block_dim=TGR)
         ctx.enqueue_function[ii_gram_tile_reduce_kernel](f, qp, w, Int32(chunks), grid_dim=total, block_dim=TGR)
         return True

@@ -37,7 +37,7 @@ from core.sha256 import Sha256
 
 comptime BYTE_CHECKPOINT_RUN_CHUNK = 1048576
 comptime BYTE_CHECKPOINT_RUN_HEADER_LIMIT = 1048576
-comptime _CheckpointBytes = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _CheckpointBytes = Pointer[UInt8, MutUntrackedOrigin]
 
 
 struct ByteCheckpointWriteFailure(Movable):
@@ -79,7 +79,7 @@ def _checkpoint_append(mut dst: List[UInt8], text: String):
 
 def _checkpoint_hex(mut dst: List[UInt8], words: MutPointer[UInt32, MutUntrackedOrigin], at: Int):
     for w in range(8):  # small-loop(the eight digest words)
-        var v = Int(words[at + w])
+        var v = Int(words[unsafe_offset=at + w])
         for d in range(8):  # small-loop(hex digits of one word)
             var nib = (v >> (28 - 4 * d)) & 15
             dst.append(UInt8(48 + nib) if nib < 10 else UInt8(87 + nib))
@@ -121,7 +121,7 @@ def _checkpoint_create(path: String, mut temporary: String, mut failure: ByteChe
     var fd = -1
     for attempt in range(16):  # small-loop(temporary names until one is new)
         temporary = path + ".tmp-" + String(Int(external_call["getpid", c_int]())) + "-" + String(stamp + attempt)
-        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd), temporary.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(mode)))
+        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd), temporary.as_c_string_span().ptr(), c_int(flags), c_int(mode)))
         if fd >= 0:
             break
         var number = posix_errno()
@@ -142,7 +142,7 @@ def _checkpoint_commit(fd: Int, mut opened: Bool, var temporary: String, var pat
     opened = False
     if external_call["close", c_int](c_int(fd)) != 0:
         _checkpoint_fail(failure, "close", temporary, posix_errno())
-    if external_call["renameat", c_int](c_int(cwd), temporary.as_c_string_slice().unsafe_ptr(), c_int(cwd), path.as_c_string_slice().unsafe_ptr()) != 0:
+    if external_call["renameat", c_int](c_int(cwd), temporary.as_c_string_span().ptr(), c_int(cwd), path.as_c_string_span().ptr()) != 0:
         # Both names, as the rename's own error carries them.
         failure.second = path
         _checkpoint_fail(failure, "replace", temporary, posix_errno())
@@ -153,7 +153,7 @@ def _checkpoint_discard(fd: Int, opened: Bool, var temporary: String):
     the temporary. Best effort; the first failure is the one reported."""
     if opened:
         _ = external_call["close", c_int](c_int(fd))
-    _ = external_call["unlinkat", c_int](c_int(_checkpoint_cwd()), temporary.as_c_string_slice().unsafe_ptr(), c_int(0))
+    _ = external_call["unlinkat", c_int](c_int(_checkpoint_cwd()), temporary.as_c_string_span().ptr(), c_int(0))
 
 
 def byte_file_write(path: String, address: Int, count: Int, mut failure: ByteCheckpointWriteFailure,
@@ -219,7 +219,7 @@ def byte_checkpoint_write(var path: String, metadata_address: Int, metadata_byte
     if path.byte_length() == 0 or path.find("\0") >= 0:
         raise Error("Byte-LM checkpoint path is empty or contains NUL")
     var metadata = _CheckpointBytes(unsafe_from_address=metadata_address)
-    if metadata_bytes < 2 or metadata_bytes > BYTE_CHECKPOINT_RUN_HEADER_LIMIT or Int(metadata[0]) != 123 or Int(metadata[metadata_bytes - 1]) != 125:
+    if metadata_bytes < 2 or metadata_bytes > BYTE_CHECKPOINT_RUN_HEADER_LIMIT or Int(metadata[unsafe_offset=0]) != 123 or Int(metadata[unsafe_offset=metadata_bytes - 1]) != 125:
         raise Error("Byte-LM checkpoint state metadata mismatch")
 
     # The four array digests, one host task each.
@@ -233,7 +233,7 @@ def byte_checkpoint_write(var path: String, metadata_address: Int, metadata_byte
 
     def _digest(unit: Int) {imm span_ptr, imm digest_ptr}:
         var hasher = Sha256()
-        hasher.update(span_ptr[2 * unit], span_ptr[2 * unit + 1])
+        hasher.update(span_ptr[unsafe_offset=2 * unit], span_ptr[unsafe_offset=2 * unit + 1])
         var words = hasher.digest_words()
         for w in range(8):  # small-loop(the eight digest words)
             digest_ptr.unsafe_store(8 * unit + w, words[w])
@@ -255,7 +255,7 @@ def byte_checkpoint_write(var path: String, metadata_address: Int, metadata_byte
         _checkpoint_append(header, "\",\"shape\":[" + String(counts[i]) + "]}")
     _checkpoint_append(header, "],\"schema\":\"mojolearn.byte-lm-stream.v1\",\"state\":")
     for i in range(metadata_bytes):  # small-loop(bytes of the state metadata text)
-        var b = Int(metadata[i])
+        var b = Int(metadata[unsafe_offset=i])
         if b < 32 or b > 126:
             raise Error("Byte-LM checkpoint state metadata mismatch")
         header.append(UInt8(b))
@@ -344,7 +344,7 @@ def _checkpoint_open_read(var path: String, mut failure: ByteCheckpointWriteFail
         flags = 0x1000000
     var fd = -1
     while fd < 0:  # driver-loop: an interrupted open is taken up again, as CPython does
-        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd), path.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(0)))
+        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd), path.as_c_string_span().ptr(), c_int(flags), c_int(0)))
         if fd < 0:
             var number = posix_errno()
             if number != 4:
@@ -516,10 +516,10 @@ def _checkpoint_read_unit(plan: MutPointer[Int, MutUntrackedOrigin], expected: M
     hashed. `plan` holds [fd, then per array: address, bytes, file offset].
     Returns 0, 1 (the file ends inside the array), 2 (the bytes differ from
     the header's digest) or -errno."""
-    var fd = plan[0]
-    var address = plan[1 + 3 * unit]
-    var total = plan[2 + 3 * unit]
-    var offset = plan[3 + 3 * unit]
+    var fd = plan[unsafe_offset=0]
+    var address = plan[unsafe_offset=1 + 3 * unit]
+    var total = plan[unsafe_offset=2 + 3 * unit]
+    var offset = plan[unsafe_offset=3 + 3 * unit]
     var hasher = Sha256()
     var start = 0
     while start < total:  # driver-loop: over bounded checkpoint I/O chunks, preserving raw bytes
@@ -533,7 +533,7 @@ def _checkpoint_read_unit(plan: MutPointer[Int, MutUntrackedOrigin], expected: M
         start += size
     var seen = hasher.digest_words()
     for w in range(8):  # small-loop(the eight digest words)
-        if seen[w] != expected[8 * unit + w]:
+        if seen[w] != expected[unsafe_offset=8 * unit + w]:
             return 2
     return 0
 

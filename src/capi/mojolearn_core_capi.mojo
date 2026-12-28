@@ -670,17 +670,17 @@ def _nested_column(n: Int, kinds: Int, integers: Int, handles: Int) -> Int:
     var identical = 0
     var other = 0
     for i in range(n):  # small-loop(the construction's values, refusal path only)
-        var kind = Int(kind_words[i]) & ~CAPI_VALUE_STRIDED  # (a list whose names are described)
+        var kind = Int(kind_words[unsafe_offset=i]) & ~CAPI_VALUE_STRIDED  # (a list whose names are described)
         var held = List[Int64]()
         if kind == SCHEMA_VALUE_ESTIMATOR:
-            held.append(integer_words[i])
+            held.append(integer_words[unsafe_offset=i])
         elif kind == SCHEMA_VALUE_ESTIMATOR_LIST and handles != 0:
-            var count = Int(integer_words[i])
-            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
+            var count = Int(integer_words[unsafe_offset=i])
+            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i]
             if at != 0 and count > 0 and count <= 4096:
                 var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
                 for k in range(count):  # small-loop(the handles of one list value)
-                    held.append(src[k])
+                    held.append(src[unsafe_offset=k])
         for k in range(len(held)):  # small-loop(the handles of one value)
             var h = held[k]
             if h <= 0 or h == Int64(SCHEMA_HANDLE_DROP) or h == Int64(SCHEMA_HANDLE_PASSTHROUGH):
@@ -888,7 +888,7 @@ def _x_complex_given(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, 
     lookup only for a complex one."""
     if x == 0 or (x_dtype & ADMIT_LAYOUT_STRIDED) == 0 or (x_dtype & TABLE_X) != 0:
         return False
-    var code = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[1]) & 255  # word 1: X's dtype
+    var code = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[unsafe_offset=1]) & 255  # word 1: X's dtype
     if (code != MEMBER_C64 and code != MEMBER_C128) or not entry[].record.named():
         return False
     try:
@@ -906,7 +906,7 @@ def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype
         return 0
     # lane thin4-core (D1 a): an X of rank 0, 1 or above 2 reads the method's form (x_vector_row / _column: rank 1, a
     # column also rank 0; x_lead_rows: rank 2 .. 8; x_any_rank: every rank); a rank-2 X pays the one compare it paid
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2])
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[unsafe_offset=2])
     if not entry[].record.named():
         return 0
     if rank == 2:
@@ -963,17 +963,17 @@ def _x_field_answer(mut field: ResultArray, x: Int, k: Int):
     extents) given back as X's LEADING axes (none for an X of one field). Untouched when X has fewer axes than one
     field (read whole by the member) or the rows are not X's leading product. Once per RESULT call of a field method."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
-    var xr = Int(w[2])
+    var xr = Int(w[unsafe_offset=2])
     if xr < k or xr > 8 or field.rank < 1:
         return
     var lead = 1
     for a in range(xr - k):  # small-loop(X's leading axes: at most 6)
-        lead *= Int(w[6 + a])
+        lead *= Int(w[unsafe_offset=6 + a])
     if field.rows != lead or (field.rank > 2 and len(field.shape) != field.rank):
         return
     var dims = List[Int](capacity=xr - k + 7)
     for a in range(xr - k):  # small-loop(X's leading axes: at most 6)
-        dims.append(Int(w[6 + a]))
+        dims.append(Int(w[unsafe_offset=6 + a]))
     if field.rank == 2:
         dims.append(field.cols)
     elif field.rank > 2:
@@ -1012,36 +1012,36 @@ def _x_field_form_extents(entry: MemberStatePtr, op: Int, query: Int, x: Int, x_
     var n = ext.rows * max(ext.cols, 1)
     var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ext.data)
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
-    var xr = Int(w[2])
+    var xr = Int(w[unsafe_offset=2])
     var lead = xr - k if xr >= k else 0
     var per = 1
     for a in range(n):  # small-loop(one field's extents: 2 or 3)
-        per *= Int(src[a])
-    var rows = Int(f[0])
-    var cols = Int(f[1])
+        per *= Int(src[unsafe_offset=a])
+    var rows = Int(f[unsafe_offset=0])
+    var cols = Int(f[unsafe_offset=1])
     var pairs = per > 0 and cols == 2 * per
     if per <= 0 or (cols != per and not pairs):
         return
     var lead_rows = 1
     for a in range(lead):  # small-loop(X's leading axes: at most 6)
-        lead_rows *= Int(w[6 + a])
+        lead_rows *= Int(w[unsafe_offset=6 + a])
     var rank = lead + n + (1 if pairs else 0)
     if lead_rows != rows or rank < 1 or rank > 8:
         return
     var at = 0
     for a in range(lead):  # small-loop(X's leading axes)
-        f[9 + at] = w[6 + a]
+        f[unsafe_offset=9 + at] = w[unsafe_offset=6 + a]
         at += 1
     for a in range(n):  # small-loop(one field's extents)
-        f[9 + at] = src[a]
+        f[unsafe_offset=9 + at] = src[unsafe_offset=a]
         at += 1
     if pairs:
-        f[9 + at] = 2
+        f[unsafe_offset=9 + at] = 2
         at += 1
     while at < 8:  # small-loop(the unused extent words)
-        f[9 + at] = 0
+        f[unsafe_offset=9 + at] = 0
         at += 1
-    f[8] = Int64(rank)
+    f[unsafe_offset=8] = Int64(rank)
 
 
 @always_inline
@@ -1051,7 +1051,7 @@ def _x_field_axes(x: Int, x_vector: Int) -> Int:
     form (two compares, no descriptor read)."""
     if x_vector < METHOD_X_FIELD2:
         return 0
-    var code = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[1]) & 255  # word 1: X's dtype
+    var code = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[unsafe_offset=1]) & 255  # word 1: X's dtype
     return method_x_field_axes(x_vector, code != MEMBER_C64 and code != MEMBER_C128)
 
 
@@ -1061,12 +1061,12 @@ def _x_form_rows(x: Int, x_vector: Int, mut rows: Int, mut cols: Int) -> Bool:
     and cols untouched) when the form does not apply to X's rank (a rank-2 X, a plain method): the caller keeps its
     own. Reads X's rank and extents (a few words); once per call that has a strided X."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
-    var rank = Int(w[2])
+    var rank = Int(w[unsafe_offset=2])
     if x_vector == 0 or rank < 0 or rank > 8:
         return False
     var size = 1
     for a in range(rank):  # small-loop(X's axes: at most 8)
-        size *= Int(w[6 + a])
+        size *= Int(w[unsafe_offset=6 + a])
     if x_vector == METHOD_X_ANY_RANK:
         rows = size
         cols = 1
@@ -1079,26 +1079,26 @@ def _x_form_rows(x: Int, x_vector: Int, mut rows: Int, mut cols: Int) -> Bool:
             return False
         var lead_rows = 1
         for a in range(rank - k):  # small-loop(X's leading axes: at most 6)
-            lead_rows *= Int(w[6 + a])
+            lead_rows *= Int(w[unsafe_offset=6 + a])
         var field = 1
         for a in range(rank - k, rank):  # small-loop(the field's axes: 2 .. 4)
-            field *= Int(w[6 + a])
+            field *= Int(w[unsafe_offset=6 + a])
         rows = lead_rows
         cols = field
         return True
     if x_vector == METHOD_X_LEAD_ROWS:
         if rank < 2:
             return False
-        var d = Int(w[6 + rank - 1])
+        var d = Int(w[unsafe_offset=6 + rank - 1])
         var lead = 1
         for a in range(rank - 1):  # small-loop(X's leading axes)
-            lead *= Int(w[6 + a])
+            lead *= Int(w[unsafe_offset=6 + a])
         rows = lead
         cols = d
         return True
     if rank > 1:
         return False
-    var n = Int(w[6]) if rank == 1 else 1
+    var n = Int(w[unsafe_offset=6]) if rank == 1 else 1
     if x_vector == METHOD_X_VECTOR_ROW:
         rows = 1
         cols = n
@@ -1115,35 +1115,35 @@ def _x_answer_extents(x: Int, x_vector: Int, count: Int, mut rank: Int, extents:
     vector X -> rank 1 (count,); x_lead_rows / x_any_rank: count == X's size -> X's rank and extents (a number X: rank 0).
     Once per sizing call or RESULT answer of such a method."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
-    var xr = Int(w[2])
+    var xr = Int(w[unsafe_offset=2])
     if x_vector == 0 or xr < 0 or xr > 8 or count < 0:
         return
     if x_vector == METHOD_X_LEAD_ROWS or x_vector == METHOD_X_ANY_RANK:
         var size = 1
         for a in range(xr):  # small-loop(X's axes: at most 8)
-            size *= Int(w[6 + a])
+            size *= Int(w[unsafe_offset=6 + a])
         if size != count:
             return
         rank = xr
         for a in range(8):  # small-loop(the eight extent words)
-            extents[a] = w[6 + a] if a < xr else Int64(0)
+            extents[unsafe_offset=a] = w[unsafe_offset=6 + a] if a < xr else Int64(0)
         return
     if x_vector == METHOD_X_VECTOR_ROW:
         if xr == 1 and count == 1:
             rank = 0
             for a in range(8):  # small-loop(the eight extent words)
-                extents[a] = 0
+                extents[unsafe_offset=a] = 0
         return
     # METHOD_X_VECTOR_COLUMN
     if xr == 0 and count == 1:
         rank = 0
         for a in range(8):  # small-loop(the eight extent words)
-            extents[a] = 0
+            extents[unsafe_offset=a] = 0
     elif xr == 1:
         rank = 1
-        extents[0] = Int64(count)
+        extents[unsafe_offset=0] = Int64(count)
         for a in range(1, 8):  # small-loop(the extent words past the first)
-            extents[a] = 0
+            extents[unsafe_offset=a] = 0
 
 
 def _x_admit_ranks(x_vector: Int, given: Bool) -> Int:
@@ -1235,7 +1235,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         x_rank3 = a.rank == 3
         var steps = 0
         if a.rank == 3 and x_vector < METHOD_X_LEAD_ROWS:
-            steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[7])  # extents[1]
+            steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=7])  # extents[1]
         var form_rows = a.rows
         var form_cols = a.cols
         if a.rank != 2 and _x_form_rows(desc, x_vector, form_rows, form_cols):
@@ -1282,7 +1282,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                                 else ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2 | ((1 << 3) if x_rank3 else 0), "y",
                                 True, False, held.y)
         if a.copied:  # lane doors-data D1: one Bool for a y read by pointer (audit doors-data A: the load moved in)
-            var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
+            var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[unsafe_offset=1])  # word 1: dtype
             if source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
                 held.y_source = source
         call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank >= 2 else 0))
@@ -1354,7 +1354,7 @@ def _dst_described(desc: Int, what: String) raises -> MemberMatrix:
     var rows = 0
     var cols = 0
     var word = admission_dst_described(desc, what, rows, cols)
-    return _view(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[0]), rows, cols, word)
+    return _view(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=0]), rows, cols, word)
 
 
 def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
@@ -2185,13 +2185,13 @@ def _plain_kept_op(op: Int) -> Bool:
 
 
 def _kept_form_word(form: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
-    var rank = Int(form[3])
-    if (form[7] != Int64(PRESENT_CALL_DST) or form[0] <= 0 or form[1] <= 0
-            or form[2] < 0 or form[2] > 255 or (rank != 1 and rank != 2)
-            or form[4] != form[0] or (rank == 1 and form[1] != 1)
-            or (rank == 2 and form[5] != form[1])):
+    var rank = Int(form[unsafe_offset=3])
+    if (form[unsafe_offset=7] != Int64(PRESENT_CALL_DST) or form[unsafe_offset=0] <= 0 or form[unsafe_offset=1] <= 0
+            or form[unsafe_offset=2] < 0 or form[unsafe_offset=2] > 255 or (rank != 1 and rank != 2)
+            or form[unsafe_offset=4] != form[unsafe_offset=0] or (rank == 1 and form[unsafe_offset=1] != 1)
+            or (rank == 2 and form[unsafe_offset=5] != form[unsafe_offset=1])):
         return 0
-    return CAPI_CALL_CHECK_DST | CAPI_CALL_KEEP_FORM | (Int(form[2]) << _KEPT_DTYPE_SHIFT) | (rank << _KEPT_RANK_SHIFT)
+    return CAPI_CALL_CHECK_DST | CAPI_CALL_KEEP_FORM | (Int(form[unsafe_offset=2]) << _KEPT_DTYPE_SHIFT) | (rank << _KEPT_RANK_SHIFT)
 
 
 def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, call: MemberCall,
@@ -2269,9 +2269,9 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
     """Output k of a member call's dst block (ABI 9): rank 0 (one element), 1 (a vector of shape[0], written as
     shape[0] x 1) or 2 (shape[0] x shape[1]); a NULL dst is "not given". A member method writes at most a matrix: a
     higher rank is the neural surface's (wave 2) and refused in words. Read once per call (at most two outputs)."""
-    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k]
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)[k])
-    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)[k])
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[unsafe_offset=k]
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)[unsafe_offset=k])
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)[unsafe_offset=k])
     if data != 0 and (dtype & ADMIT_LAYOUT_STRIDED) != 0:
         # lane core12 (last-g2 FOR core 5): output k given as a writable strided descriptor (its rank / shape words
         # unread): rank 0 .. 2, C- or F-dense, its dtype the descriptor's (`_dst_described`). One bit test otherwise
@@ -2290,19 +2290,19 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
     var rows = 1
     var cols = 1
     if rank > 0:
-        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_shapes)[k] if dst_shapes != 0 else 0
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_shapes)[unsafe_offset=k] if dst_shapes != 0 else 0
         if at == 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: output " + String(k)
                 + " of rank " + String(rank) + " has no shape")
         var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
-        rows = Int(shape[0])
-        cols = Int(shape[1]) if rank >= 2 else 1
+        rows = Int(shape[unsafe_offset=0])
+        cols = Int(shape[unsafe_offset=1]) if rank >= 2 else 1
         if rank == 3:
-            if Int(shape[1]) < 0 or Int(shape[2]) < 0 or (Int(shape[2]) > 0 and Int(shape[1]) > _ELEMENTS_MAX // Int(
-                    shape[2])):
+            if Int(shape[unsafe_offset=1]) < 0 or Int(shape[unsafe_offset=2]) < 0 or (Int(shape[unsafe_offset=2]) > 0 and Int(shape[unsafe_offset=1]) > _ELEMENTS_MAX // Int(
+                    shape[unsafe_offset=2])):
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: output 0's shape is not a "
                     + "buffer's")
-            cols = Int(shape[1]) * Int(shape[2])  # n x t x f: n rows of t * f, row-major
+            cols = Int(shape[unsafe_offset=1]) * Int(shape[unsafe_offset=2])  # n x t x f: n rows of t * f, row-major
     # (audit of lane behind-c-a: every predict / transform of Rust, Go and C++ now reaches this per call; the name
     # "output <k>" is built only for a refusal, never on the served path: three compares, as `_bad_matrix`'s own)
     if rows < 0 or cols < 0 or (cols > 0 and rows > _ELEMENTS_MAX // cols):
@@ -2408,7 +2408,7 @@ def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises
 
 
 def _array_word(at: Int, i: Int) -> Int64:
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i] if at != 0 else Int64(0)
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i] if at != 0 else Int64(0)
 
 
 def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
@@ -2427,28 +2427,28 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
     for i in range(n):  # small-loop(the keyword arrays of one fit)
-        names.append(_c_text(key_words[i]))
+        names.append(_c_text(key_words[unsafe_offset=i]))
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
-        if data_words[i] != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+        if data_words[unsafe_offset=i] != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
             var held = List[UInt64]()
             var number = fit_array_takes_number(names[i])
-            var a = admission_array(data_words[i], ADMIT_ACCEPT_CORE_REALS,
+            var a = admission_array(data_words[unsafe_offset=i], ADMIT_ACCEPT_CORE_REALS,
                                     ADMIT_RANK_1_OR_2 | (1 if number else 0), names[i], True, False, held)
             admitted.append(held^)
             # a vector rows x 1, as below
             views.append(_view(a.address, a.rows, FIT_ARRAY_NUMBER if a.rank == 0 else a.cols, a.dtype))
             continue
-        if rank == 0 and data_words[i] != 0 and fit_array_takes_number(names[i]):
-            views.append(_view(data_words[i], 1, FIT_ARRAY_NUMBER, word))
+        if rank == 0 and data_words[unsafe_offset=i] != 0 and fit_array_takes_number(names[i]):
+            views.append(_view(data_words[unsafe_offset=i], 1, FIT_ARRAY_NUMBER, word))
             continue
         if rank < 1 or rank > 2:
             raise Error("ValueError: mojolearn_member_call_named: the fit's keyword array '" + names[i] + "' has rank "
                 + String(rank) + "; a fit's keyword arrays are vectors or matrices")
-        var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[i] if shapes != 0 else 0)
-        var r = Int(shape[0])
-        var c = Int(shape[1]) if rank == 2 else 1
-        views.append(_view(data_words[i], r, c, word))
+        var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[unsafe_offset=i] if shapes != 0 else 0)
+        var r = Int(shape[unsafe_offset=0])
+        var c = Int(shape[unsafe_offset=1]) if rank == 2 else 1
+        views.append(_view(data_words[unsafe_offset=i], r, c, word))
     return views^
 
 
@@ -2511,20 +2511,20 @@ def _named_states(n: Int, kinds: Int, integers: Int, handles: Int, mut named: Li
     var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
     var cross = False
     for i in range(n):  # small-loop(the call's values)
-        var kind = Int(kind_words[i]) & 63  # the base kind (the LENT / STRIDED / BOOLS / BASE1 / UNTYPED bits off)
+        var kind = Int(kind_words[unsafe_offset=i]) & 63  # the base kind (the LENT / STRIDED / BOOLS / BASE1 / UNTYPED bits off)
         if kind == SCHEMA_VALUE_ESTIMATOR:
             cross = True
             if integers != 0:
-                named.append(Int(integer_words[i]))
+                named.append(Int(integer_words[unsafe_offset=i]))
         elif kind == SCHEMA_VALUE_ESTIMATOR_LIST:
             cross = True
             if handles != 0 and integers != 0:
-                var count = Int(integer_words[i])
-                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
+                var count = Int(integer_words[unsafe_offset=i])
+                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i]
                 if at != 0 and count > 0 and count <= 4096:
                     var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
                     for k in range(count):  # small-loop(the handles of one list value)
-                        named.append(Int(src[k]))
+                        named.append(Int(src[unsafe_offset=k]))
         elif kind == CAPI_VALUE_TREE:
             cross = True  # (a nested value that may carry handles: the process lock)
             # lane core-audit2: a TREE's ESTIMATOR nodes name states too (a grid of Sequentials, a dict holding a
@@ -2532,13 +2532,13 @@ def _named_states(n: Int, kinds: Int, integers: Int, handles: Int, mut named: Li
             # given as an ESTIMATOR value (before, only the process lock was taken and that state's own one-state calls,
             # which take only its own lock, ran beside the reader). One scan of the node words, only for a TREE value
             if handles != 0 and integers != 0:
-                var t_n = Int(integer_words[i])
-                var t_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
+                var t_n = Int(integer_words[unsafe_offset=i])
+                var t_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i]
                 if t_at != 0 and t_n > 0 and t_n <= 16777216:  # (the decode's bound; it refuses the rest in words)
                     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_at)
                     for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
-                        if (Int(w[2 * k]) & 255) == SCHEMA_VALUE_ESTIMATOR:
-                            named.append(Int(w[2 * k + 1]))
+                        if (Int(w[unsafe_offset=2 * k]) & 255) == SCHEMA_VALUE_ESTIMATOR:
+                            named.append(Int(w[unsafe_offset=2 * k + 1]))
         elif kind == CAPI_VALUE_TENSORS:
             cross = True  # (a session's tensors: the process lock)
     return cross
@@ -2726,7 +2726,7 @@ def _key_names(n: Int, keys: Int) -> List[String]:
         return names^
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
     for i in range(n):  # small-loop(the call's keywords)
-        names.append(_c_text(key_words[i]))
+        names.append(_c_text(key_words[unsafe_offset=i]))
     return names^
 
 
@@ -2958,13 +2958,13 @@ def _sparse_keyword_rows(call: MemberCall) -> Int:
     var ptrs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.arrays)
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.array_dtypes)
     for k in range(call.array_count):  # small-loop(the method's array block: one graph keyword)
-        if ptrs[k] == 0 or (Int(words[k]) & MEMBER_LAYOUT_SPARSE) == 0:
+        if ptrs[unsafe_offset=k] == 0 or (Int(words[unsafe_offset=k]) & MEMBER_LAYOUT_SPARSE) == 0:
             continue
-        var n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ptrs[k])[1])
+        var n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ptrs[unsafe_offset=k])[unsafe_offset=1])
         if call.array_shapes != 0:
-            var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.array_shapes)[k]
+            var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.array_shapes)[unsafe_offset=k]
             if shape_at != 0:
-                n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)[0])
+                n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)[unsafe_offset=0])
         return max(n, 0)
     return 0
 
@@ -3306,8 +3306,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                 var dtype_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
                 var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_shapes)
                 for k in range(n_dst):  # small-loop(an admit method's outputs: at most 64)
-                    member_array_extents_check(dst_words[k], Int(rank_words[k]),
-                                               shape_words[k] if dst_shapes != 0 else 0, Int(dtype_words[k]),
+                    member_array_extents_check(dst_words[unsafe_offset=k], Int(rank_words[unsafe_offset=k]),
+                                               shape_words[unsafe_offset=k] if dst_shapes != 0 else 0, Int(dtype_words[unsafe_offset=k]),
                                                String(), k)
             except error:
                 return _arguments("mojolearn_member_call_named: output block: " + String(error))
@@ -4054,7 +4054,7 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
             var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
             var word = _kept_form_word(f)
             if word != 0:
-                f[7] = Int64(-word)  # call_form transfers this private tag to its unused final extent
+                f[unsafe_offset=7] = Int64(-word)  # call_form transfers this private tag to its unused final extent
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -4128,7 +4128,7 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         return _arguments("mojolearn_member_output_form_x: x is a mojolearn_strided descriptor "
             + "(MOJOLEARN_LAYOUT_STRIDED in x_dtype)")
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
-    var xr = Int(w[2])
+    var xr = Int(w[unsafe_offset=2])
     if xr < 0 or xr > 8:
         return _arguments("mojolearn_member_output_form_x: X's rank is 0 .. 8, got " + String(xr))
     try:
@@ -4145,12 +4145,12 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         var query = (fields & CAPI_QUERY_MASK)
         var x_vector = _x_vector(entry, MEMBER_OP_FIT if fit_ask else op,
                                  query if fit_ask else (query - 1 if query > 0 else -1), x, x_dtype)
-        var rows = Int(w[6]) if xr >= 1 else 1
+        var rows = Int(w[unsafe_offset=6]) if xr >= 1 else 1
         var cols = 1
         for a in range(1, xr):  # small-loop(X's axes past the first)
-            cols *= Int(w[6 + a])
+            cols *= Int(w[unsafe_offset=6 + a])
         if xr == 3 and x_vector == 0:
-            fields |= Int(w[7]) << CAPI_X_STEPS_SHIFT  # a rank-3 X of a steps method: its t (MOJOLEARN_X_STEPS)
+            fields |= Int(w[unsafe_offset=7]) << CAPI_X_STEPS_SHIFT  # a rank-3 X of a steps method: its t (MOJOLEARN_X_STEPS)
         elif (xr == 4 or xr == 3) and x_vector == METHOD_X_IMAGES:
             # lane thin8-g3 (via core9): a CNN's (n, c, h, w) images, sized as `_strided_in` admits them: rows n, cols
             # c * h * w (above); lane core11: rank 3 too, which `_x_admit_ranks` admits for images (was refused here only)
@@ -4175,17 +4175,17 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         if rc != CAPI_OK:
             return rc
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
-        var rank = Int(f[3])
+        var rank = Int(f[unsafe_offset=3])
         for a in range(8):  # small-loop(the answer's eight extent words)
-            f[9 + a] = f[4 + a] if a < 3 else Int64(0)
-        var out_cols = Int(f[1])
-        var count = Int(f[0]) * (out_cols if out_cols > 0 else 1) if out_cols >= 0 else -1
-        var call_form = Int(f[7])
+            f[unsafe_offset=9 + a] = f[unsafe_offset=4 + a] if a < 3 else Int64(0)
+        var out_cols = Int(f[unsafe_offset=1])
+        var count = Int(f[unsafe_offset=0]) * (out_cols if out_cols > 0 else 1) if out_cols >= 0 else -1
+        var call_form = Int(f[unsafe_offset=7])
         if call_form <= 0 or call_form == PRESENT_CALL_KEYWORDS:
             # MOJOLEARN_CALL_FORM_DST (and the dst of a call without keywords): only a dst is laid out at the answer's
             # extents
-            _x_answer_extents(x, x_vector, count, rank, f + 9)
-        f[8] = Int64(rank)
+            _x_answer_extents(x, x_vector, count, rank, f.unsafe_offset(9))
+        f[unsafe_offset=8] = Int64(rank)
         if (call_form <= 0 or call_form == PRESENT_CALL_KEYWORDS) and not fit_ask:
             # audit of lane fix-round2b: a field-form method's dst (the spherical transforms) laid out as the RESULT
             # call lays its answer out (`_x_field_answer`): X's leading axes, then one field's extents. Once per sizing
@@ -4309,8 +4309,8 @@ def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int,
                     if len(fit_m.result_object_attributes) > 0:
                         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
                         for a in range(CAPI_X_FORM_WORDS):  # small-loop(the form's words)
-                            w[a] = Int64(0)
-                        w[7] = Int64(PRESENT_CALL_RESULT)
+                            w[unsafe_offset=a] = Int64(0)
+                        w[unsafe_offset=7] = Int64(PRESENT_CALL_RESULT)
                         return CAPI_OK
             except:
                 pass  # (no such state or method: the refusal below)
@@ -4328,8 +4328,8 @@ def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int,
         elif y_given and y_dtype >= 0 and (y_dtype & ADMIT_LAYOUT_STRIDED) != 0:
             # a described y: its element dtype in the low byte beside MOJOLEARN_LAYOUT_STRIDED (the descriptor's word 1)
             var yw = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y)
-            y_word = (Int(yw[1]) & 255) | ADMIT_LAYOUT_STRIDED | (y_dtype & MEMBER_Y_MATRIX)
-            if Int(yw[2]) == 2:
+            y_word = (Int(yw[unsafe_offset=1]) & 255) | ADMIT_LAYOUT_STRIDED | (y_dtype & MEMBER_Y_MATRIX)
+            if Int(yw[unsafe_offset=2]) == 2:
                 # audit of lane behind-c-b: a strided y says its rank itself (header MOJOLEARN_LAYOUT_Y_MATRIX), as the
                 # call reads it (`_strided_in`): a rank-2 descriptor is a matrix y, so the fit-output ask sizes the
                 # "[n,t]" output a matrix. Julia and Lean describe every y and no longer send the bit (their `_y_word` /
@@ -4349,37 +4349,37 @@ def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int,
             features = 0
         rc = mojolearn_member_output_form(family, state, ask_op, ask_flags, ask_rows, features, targets, y_word, form)
         if rc == CAPI_OK:
-            f[8] = f[3]  # the answer's rank and extents in X's terms: the form's own (no X descriptor to lay out)
+            f[unsafe_offset=8] = f[unsafe_offset=3]  # the answer's rank and extents in X's terms: the form's own (no X descriptor to lay out)
             for a in range(8):  # small-loop(the answer's eight extent words)
-                f[9 + a] = f[4 + a] if a < 3 else Int64(0)
+                f[unsafe_offset=9 + a] = f[unsafe_offset=4 + a] if a < 3 else Int64(0)
     if rc != CAPI_OK:
         return rc
-    if f[7] < 0:
+    if f[unsafe_offset=7] < 0:
         # Only ordinary vectors and matrices, in both the core's and X's terms.
         # Comparing the keyed input and the core's presented rank, dtype, rows
         # and cols is sufficient for their output layout.
-        if f[8] == f[3] and f[9] == f[4] and (f[8] == 1 or f[10] == f[5]):
-            f[16] = f[7]
-        f[7] = Int64(PRESENT_CALL_DST)
-    if n_keywords > 0 and Int(f[7]) == PRESENT_CALL_KEYWORDS:
-        f[7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
-    if x_given and x_dtype >= 0 and (x_dtype & MEMBER_LAYOUT_SPARSE) != 0 and Int(f[7]) == PRESENT_CALL_DST:
+        if f[unsafe_offset=8] == f[unsafe_offset=3] and f[unsafe_offset=9] == f[unsafe_offset=4] and (f[unsafe_offset=8] == 1 or f[unsafe_offset=10] == f[unsafe_offset=5]):
+            f[unsafe_offset=16] = f[unsafe_offset=7]
+        f[unsafe_offset=7] = Int64(PRESENT_CALL_DST)
+    if n_keywords > 0 and Int(f[unsafe_offset=7]) == PRESENT_CALL_KEYWORDS:
+        f[unsafe_offset=7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
+    if x_given and x_dtype >= 0 and (x_dtype & MEMBER_LAYOUT_SPARSE) != 0 and Int(f[unsafe_offset=7]) == PRESENT_CALL_DST:
         # a sparse X whose projection is a CSR matrix (SparseRandomProjection(dense_output=False)): read from the RESULT
         try:
             var asked = _entry(family, state)
             var operation = query if op == MEMBER_OP_FIT else (op if query == 0 else -1)
             if member_host_projects_sparse(asked[].plan, asked[].record, operation):
-                f[7] = Int64(PRESENT_CALL_RESULT)
+                f[unsafe_offset=7] = Int64(PRESENT_CALL_RESULT)
         except error:
             return _refused(String(error))
-    if ((flags & CAPI_CALL_DST_ORDER) != 0 and Int(f[7]) == PRESENT_CALL_DST and f[3] == 2 and f[0] > 1 and f[1] > 1
-            and f[2] >= 0 and f[2] < Int64(MEMBER_LAYOUT_COLUMN_MAJOR)):
+    if ((flags & CAPI_CALL_DST_ORDER) != 0 and Int(f[unsafe_offset=7]) == PRESENT_CALL_DST and f[unsafe_offset=3] == 2 and f[unsafe_offset=0] > 1 and f[unsafe_offset=1] > 1
+            and f[unsafe_offset=2] >= 0 and f[unsafe_offset=2] < Int64(MEMBER_LAYOUT_COLUMN_MAJOR)):
         # order='F' (MOJOLEARN_CALL_DST_ORDER): the caller allocates its matrix column by column; such a form is never
         # a kept one (its word 16 holds the plain dtype)
         try:
             if member_host_order_f(_entry(family, state)[].record):
-                f[2] += Int64(MEMBER_LAYOUT_COLUMN_MAJOR)
-                f[16] = 0
+                f[unsafe_offset=2] += Int64(MEMBER_LAYOUT_COLUMN_MAJOR)
+                f[unsafe_offset=16] = 0
         except error:
             return _refused(String(error))
     return CAPI_OK
@@ -4391,14 +4391,14 @@ def _named_column_rows(i: Int, kind: Int, numbers: Int, integers: Int, tuples: I
     DATETIMES its element count over its columns (integers[i] / numbers[i], 0 columns a vector). Only the words are
     read, never the elements. -1 when nothing says it (the call refuses the column in its words)."""
     if (kind & CAPI_VALUE_STRIDED) != 0:
-        var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+        var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
         if desc == 0:
             return -1
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[6])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=6])
     if integers == 0:
         return -1
-    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[i])
-    var columns = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[i]) if numbers != 0 else 0
+    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[unsafe_offset=i])
+    var columns = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[unsafe_offset=i]) if numbers != 0 else 0
     return count // max(columns, 1)
 
 
@@ -4447,14 +4447,14 @@ def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: In
     var x_prefix = String("X")
     var y_prefix = String("y")
     for i in range(n_keywords):  # small-loop(the call's keywords: their names, and a column's row word)
-        var key = _c_text(key_words[i])
+        var key = _c_text(key_words[unsafe_offset=i])
         var xk = member_column_index(key, x_prefix)
         var yk = member_column_index(key, y_prefix) if xk < 0 else -1
         if xk < 0 and yk < 0:
             if key != _FEATURE_NAMES_KEYWORD and key != _FEATURE_NAMES_BY_NAME_KEYWORD:
                 own += 1
             continue
-        var r = _named_column_rows(i, Int(kind_words[i]), numbers, integers, tuples)
+        var r = _named_column_rows(i, Int(kind_words[unsafe_offset=i]), numbers, integers, tuples)
         if xk >= 0:
             x_columns += 1
             if x_rows < 0:
@@ -4521,7 +4521,7 @@ def _member_list_counts_locked(family: Int, state: Int, op: Int, flags: Int, cou
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t)[] = Int64(len(sizes))
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts)
         for j in range(min(len(sizes), cap)):  # small-loop(the fit's outputs)
-            out[j] = Int64(sizes[j])
+            out[unsafe_offset=j] = Int64(sizes[j])
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -4569,7 +4569,7 @@ def _export_shape(entry: MemberStatePtr, dst: Int, dst_bytes: Int, rows: Int, co
             + String(dst_bytes))
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     for k in range(3):  # small-loop(the three fitted-shape words)
-        words[k] = Int64(entry[].record.fitted_shape[k])
+        words[unsafe_offset=k] = Int64(entry[].record.fitted_shape[k])
     return CAPI_OK
 
 
@@ -4593,7 +4593,7 @@ def _import_shape(entry: MemberStatePtr, flags: Int, src: Int, rows: Int, cols: 
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)
     var shape = List[Int](length=3, fill=0)
     for k in range(3):  # small-loop(the three fitted-shape words)
-        shape[k] = Int(words[k])
+        shape[k] = Int(words[unsafe_offset=k])
     entry[].record.fitted_shape = shape^
     entry[].record.shape_imported = True
 
@@ -5103,7 +5103,7 @@ def mojolearn_member_defaults(family: Int, kind: Int, dst: Int, cap: Int, n: Int
             return _arguments("mojolearn_member_defaults: " + String(len(words)) + " words, dst holds " + String(cap))
         var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
         for i in range(len(words)):  # small-loop(about 61 parameter words, once per model)
-            out[i] = words[i]
+            out[unsafe_offset=i] = words[i]
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -5164,8 +5164,8 @@ def _c_bytes(address: Int) -> List[UInt8]:
         return bytes^
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var i = 0
-    while src[i] != 0:  # small-loop(the bytes of one parameter name or value, once per construction)
-        bytes.append(src[i])
+    while src[unsafe_offset=i] != 0:  # small-loop(the bytes of one parameter name or value, once per construction)
+        bytes.append(src[unsafe_offset=i])
         i += 1
     return bytes^
 
@@ -5178,8 +5178,8 @@ def _copy_text(text: String, buf: Int, cap: Int):
     var bytes = text.as_bytes()
     var n = len(bytes) if len(bytes) < cap - 1 else cap - 1
     for k in range(n):  # small-loop(the bytes of one name, read once)
-        dst[k] = bytes[k]
-    dst[n] = 0
+        dst[unsafe_offset=k] = bytes[k]
+    dst[unsafe_offset=n] = 0
 
 
 def _copy_name(text: String, buf: Int, cap: Int, what: String) raises:
@@ -5457,7 +5457,7 @@ def _lent_f32(desc: Int, name: String) -> SchemaValue:
     elements; else a value that is not lent (lent_data 0: the caller admits and copies it as any STRIDED value). Only
     a float32 source is tried (no conversion here). Once per such value."""
     var none = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), 0, List[String]())
-    if desc == 0 or Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]) != MEMBER_F32:
+    if desc == 0 or Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=1]) != MEMBER_F32:
         return none^
     try:
         var held = List[UInt64]()
@@ -5518,7 +5518,7 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     var held = List[UInt64]()
     # lane leftovers-b (wiring-rows item 10): the caller's element type (descriptor word 1), kept on a converted float
     # ARRAY for a refusal that names the caller's dtype (SCHEMA_ARRAY_FROM_*). One read per such value
-    var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]) if desc != 0 else -1
+    var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=1]) if desc != 0 else -1
     var accept = 1 << MEMBER_F64
     if kind == CAPI_VALUE_INTEGERS:
         # lane core12 (last-g2 FOR core 8; was MATLAB `ml_row_major_int64` / R's whole-double INTEGERS rule): a float
@@ -5546,21 +5546,21 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
         var desc_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
         shape = List[Int](capacity=a.rank)
         for k in range(a.rank):  # small-loop(the axes of one named value: at most eight)
-            shape.append(Int(desc_words[6 + k]))
+            shape.append(Int(desc_words[unsafe_offset=6 + k]))
     var fortran = (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0
     var views = List[Float64](capacity=count)
     var exact = List[Int64]()
     if kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_NUMBERS:
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)
         for k in range(count):  # small-loop(the elements of one named value, once per call)
-            views.append(src[(k % a.cols) * a.rows + k // a.cols] if fortran else src[k])
+            views.append(src[unsafe_offset=(k % a.cols) * a.rows + k // a.cols] if fortran else src[unsafe_offset=k])
     elif (a.dtype & 255) == MEMBER_F64:
         # lane core12: INTEGERS given as float64 (above): each element its whole number, exact to 2^53; a fraction, a
         # NaN or an infinity refused in the words MATLAB's gateway used
         exact = List[Int64](capacity=count)
         var fsrc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)
         for k in range(count):  # small-loop(the elements of one named value, once per call)
-            var f = fsrc[(k % a.cols) * a.rows + k // a.cols] if fortran else fsrc[k]
+            var f = fsrc[unsafe_offset=(k % a.cols) * a.rows + k // a.cols] if fortran else fsrc[unsafe_offset=k]
             if not (f == f and f > -9.2e18 and f < 9.2e18 and Float64(Int64(f)) == f):
                 raise Error("TypeError: " + name + " holds a value that is not a whole number")
             exact.append(Int64(f))
@@ -5569,7 +5569,7 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
         exact = List[Int64](capacity=count)
         var isrc = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)
         for k in range(count):  # small-loop(the elements of one named value, once per call)
-            var v = isrc[(k % a.cols) * a.rows + k // a.cols] if fortran else isrc[k]
+            var v = isrc[unsafe_offset=(k % a.cols) * a.rows + k // a.cols] if fortran else isrc[unsafe_offset=k]
             exact.append(v)
             views.append(Float64(v))
     _ = len(held)  # the converted copy, read above: alive past the last read
@@ -5630,11 +5630,11 @@ def _fold_base(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, base_
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
     var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
     for i in range(n):  # small-loop(the call's named values, folds given only)
-        if _c_text(key_words[i]) == "__index_base__":
-            if (Int(kind_words[i]) & 63) == SCHEMA_VALUE_INT and integers != 0:
-                return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[i])
+        if _c_text(key_words[unsafe_offset=i]) == "__index_base__":
+            if (Int(kind_words[unsafe_offset=i]) & 63) == SCHEMA_VALUE_INT and integers != 0:
+                return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[unsafe_offset=i])
             if numbers != 0:
-                return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[i])
+                return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[unsafe_offset=i])
             return 0
     return 0
 
@@ -5682,7 +5682,7 @@ def _made_answered(mut made: List[Int], values: Int, n_values: Int):
     for k in range(len(made)):  # small-loop(the states one call made: none or one)
         var answered = False
         for v in range(n_values):  # small-loop(the call's scalar value words)
-            if words[v] == Float64(made[k]):
+            if words[unsafe_offset=v] == Float64(made[k]):
                 answered = True
         if not answered:
             kept.append(made[k])
@@ -5741,10 +5741,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
     var any_tree = False  # lane w783: some value is a nested one (`named_tuples_given` below)
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
-            named.append(_c_text(key_words[i]))
+            named.append(_c_text(key_words[unsafe_offset=i]))
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
-        var kind = Int(kind_words[i])
+        var kind = Int(kind_words[unsafe_offset=i])
         # lane core-asks (item 2): an untyped TREE or BYTES value, decoded by its own branch below, then marked
         var untyped_here = False
         if kind >= CAPI_VALUE_UNTYPED and (kind & CAPI_VALUE_UNTYPED) != 0:
@@ -5765,12 +5765,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # real, integer or bool dtype), admitted once, its exactness kept for an integer or bool array, and
                 # marked; the schema reader reads it by the parameter's stated type (core/member_untyped.mojo
                 # `untyped_resolve`). One compare for every other untyped value
-                var u_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                var u_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
                 if u_desc == 0:
                     # audit core-forms (the lane's doubt: the descriptor word was read with no NULL test)
                     return _Named.refused(what + ": " + named[i] + " is an UNTYPED STRIDED NUMBERS value with no "
                         + "descriptor (tuples[" + String(i) + "] is NULL)")
-                var u_source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=u_desc)[1]) & 255 if u_desc != 0 else -1
+                var u_source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=u_desc)[unsafe_offset=1]) & 255 if u_desc != 0 else -1
                 var u_bool = u_source == CAPI_DTYPE_BOOL_WORD or u_source == MEMBER_BOOL32
                 var u_integer = u_bool or u_source == MEMBER_I32 or u_source == MEMBER_I64 or u_source == MEMBER_U8 or (
                     u_source == CAPI_DTYPE_U32_WORD or u_source == CAPI_DTYPE_I8_WORD or u_source == CAPI_DTYPE_I16_WORD
@@ -5790,7 +5790,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # core takes the low word from the spelling itself (core/member_untyped.mojo `wide_int_low_word`), so
                 # every language sends the same form. The schema decides whether this parameter takes its low bits
                 # (`untyped_resolve`); every other parameter reads the spelling or refuses it in its own words.
-                var spelling = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
+                var spelling = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] if texts != 0 else 0
                 if spelling == 0 or untyped_base1:
                     return _Named.refused(what + ": " + named[i] + " is an integer outside int64 with no decimal "
                         + "spelling (texts[" + String(i) + "] is NULL)")
@@ -5804,7 +5804,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if kind == SCHEMA_VALUE_TEXT:
                 # lane core-forms (B5): ONE text, a TEXTS list of one where the parameter's type takes "texts" and not
                 # "str" (MATLAB's char given to input_features), else the TEXT: the reader decides, marked
-                var u_text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]) if texts != 0 else String("")
+                var u_text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i]) if texts != 0 else String("")
                 values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, UNTYPED_MARK, u_text^))
                 continue
             if kind == CAPI_VALUE_CALLABLE or kind == CAPI_VALUE_OBJECT:
@@ -5813,16 +5813,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # 0 for a function; an OBJECT is a type): the CALLABLE / OBJECT as always (texts[i] its repr /
                 # description), marked with its name; the reader takes the name's TEXT where the parameter takes a
                 # function's / a type's name (core/member_untyped.mojo `_untyped_python_forms`)
-                var name_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                var name_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
                 if name_at == 0:
                     return _Named.refused(what + ": " + named[i] + " is an UNTYPED CALLABLE / OBJECT with no name "
                         + "(tuples[" + String(i) + "] is NULL)")
                 var shown = String("<function>") if kind == CAPI_VALUE_CALLABLE else String("<object>")
-                if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
-                    shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+                if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] != 0:
+                    shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i])
                 var by_name = SchemaValue(SCHEMA_VALUE_CALLABLE if kind == CAPI_VALUE_CALLABLE else SCHEMA_VALUE_OBJECT,
                                           0.0, shown^)
-                by_name.integer = (UNTYPED_TYPE_MARK if (kind == CAPI_VALUE_OBJECT or number_words[i] != 0.0)
+                by_name.integer = (UNTYPED_TYPE_MARK if (kind == CAPI_VALUE_OBJECT or number_words[unsafe_offset=i] != 0.0)
                                    else UNTYPED_FUNCTION_MARK)
                 by_name.keys = [_c_text(name_at)]
                 values.append(by_name^)
@@ -5838,7 +5838,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
                         + String(kind) + "; the flag marks a wide INT, a FLOAT, a STRIDED NUMBERS, a TEXT, a BYTES, a TREE, a "
                         + "CALLABLE or an OBJECT value only")
-                values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
+                values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[unsafe_offset=i], UNTYPED_MARK, String("")))
                 if untyped_base1:
                     base1_at.append(i)
                 continue
@@ -5882,7 +5882,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # described by a `mojolearn_strided` descriptor, dense and C-ordered, of a construction whose member
                 # reads float32 views in place (NN_BLOCK: Mamba / Transformer state pieces): a VIEW of the caller's
                 # float32 memory (no copy, no conversion). Any other float32 layout is admitted and copied below.
-                var desc_f32 = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+                var desc_f32 = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i]
                 var f32_view = _lent_f32(desc_f32, named[i])
                 if f32_view.lent_data != 0:
                     values.append(f32_view^)
@@ -5898,17 +5898,17 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if kind == CAPI_VALUE_TEXTS:
                 # lane w712: a list of texts DESCRIBED with its byte count (core/dlpack_in.mojo DESCRIBED TEXTS), held
                 # to it as an array of texts is, then read as the TEXTS value it is
-                var t_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                var t_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
                 try:
                     var t_address = dlpack_lower_one(t_desc, ADMIT_LAYOUT_STRIDED | SCHEMA_DTYPE_TEXT, "a list of texts")
-                    var t_count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_desc)[6])
+                    var t_count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_desc)[unsafe_offset=6])
                     values.append(_texts_value(t_address.data, t_count))
                 except error:
                     return _Named.refused_whole(String(error) + " (" + named[i] + ")")
                 continue
             if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
                 # lane w712: its names described the same way; the list itself is decoded in its own branch below
-                names_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                names_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
                 by_descriptor = False
         if by_descriptor:
             # (lane core12, last-g2 FOR core 8: a NUMBERS value, a tuple of numbers, too: its elements in order)
@@ -5916,7 +5916,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     and kind != SCHEMA_VALUE_NUMBERS):
                 return _Named.refused(what + ": " + named[i] + " is STRIDED (MOJOLEARN_VALUE_STRIDED) with kind "
                     + String(kind) + "; the flag marks an ARRAY, NUMBERS, INTEGERS or DATETIMES value only")
-            var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+            var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
             try:
                 var strided = _strided_value(desc, kind, named[i])
                 if bools:
@@ -5931,10 +5931,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # handles[i] the 2n int64 node words, tuples[i] the n doubles, texts[i] the n NUL-ended texts back to back.
             # Copied once; an ESTIMATOR node's handle is resolved by the core where it reads the node
             any_tree = True
-            var t_n = Int(integer_words[i]) if integers != 0 else -1
-            var t_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
-            var t_doubles = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
-            var t_texts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
+            var t_n = Int(integer_words[unsafe_offset=i]) if integers != 0 else -1
+            var t_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i] if handles != 0 else 0
+            var t_doubles = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if tuples != 0 else 0
+            var t_texts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] if texts != 0 else 0
             if t_n < 1 or t_n > 16777216 or t_words == 0 or t_doubles == 0 or t_texts == 0:
                 return _Named.refused(what + ": " + named[i] + " is a TREE of " + String(t_n) + " nodes: integers (n, "
                     + "1 .. 16777216), handles (2n int64 node words: a call that takes `handles`), tuples (n doubles) "
@@ -5945,12 +5945,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var w_src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_words)
             var d_src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=t_doubles)
             for k in range(2 * t_n):  # small-loop(the node words of one caller's nested value, once per call)
-                node_words.append(w_src[k])
+                node_words.append(w_src[unsafe_offset=k])
             var t_offset = 0
             # the first TREE_OTHER or TREE_RECORD node (a value of a type, or an object, that only digest's value takes)
             var other_at = -1
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
-                node_doubles.append(d_src[k])
+                node_doubles.append(d_src[unsafe_offset=k])
                 var node_kind = Int(node_words[2 * k]) & 255
                 if (node_kind == TREE_OTHER or node_kind == TREE_RECORD) and other_at < 0:
                     other_at = k
@@ -5988,7 +5988,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     var raw = List[UInt8](capacity=min(stated, 4096))
                     var t_src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=t_texts + t_offset)
                     for b in range(stated - 1):  # small-loop(the bytes of one text node)
-                        raw.append(t_src[b])
+                        raw.append(t_src[unsafe_offset=b])
                     if node_kind == TREE_BYTES:
                         node_texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))  # (bytes, never text)
                         _ = len(raw)
@@ -6113,16 +6113,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # ABI 11 (decision (s)): a function of the caller's language. Never called: decoded as the core's CALLABLE
             # kind, which the reader refuses in the parameter's own words (its repr in them)
             var shown = String("<function>")
-            if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
-                shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] != 0:
+                shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i])
             values.append(SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, shown^))
             continue
         if kind == CAPI_VALUE_OBJECT:
             # lane fix-py: an object of the caller's language that is no value the core reads: decoded as the core's
             # OBJECT kind (its type's description in the text), refused by the reader at the parameter's stage
             var described = String("<object>")
-            if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
-                described = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] != 0:
+                described = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i])
             values.append(SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, described^))
             continue
         if kind == _RETIRED_FOLD_PAIRS:
@@ -6133,10 +6133,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 + "explicit folds as a TREE (a list of (train, test) lists of INT nodes)")
         if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == CAPI_VALUE_TENSORS:
             if (kind == SCHEMA_VALUE_ESTIMATOR and integers != 0 and seed_param_name(named[i])
-                    and seed_is_stream(Int(integer_words[i]))):
+                    and seed_is_stream(Int(integer_words[unsafe_offset=i]))):
                 # a RandomStream of any library of the process given for random_state / seed / rng: a seed
                 # (core/seed_stream.mojo), which every call that takes named values takes
-                values.append(seed_value_of(Int(integer_words[i])))
+                values.append(seed_value_of(Int(integer_words[unsafe_offset=i])))
                 continue
             if not takes_handles:
                 return _Named.refused(what + ": " + named[i] + " is an estimator (or tensor) value, which this call "
@@ -6150,8 +6150,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     return _Named.refused(what + ": " + named[i] + " is a TENSORS value (tensor ids of a neural "
                         + "session), which a construction does not take: pass it to a method through "
                         + "mojolearn_member_call_named")
-                var t_count = Int(integer_words[i]) if integers != 0 else -1
-                var t_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
+                var t_count = Int(integer_words[unsafe_offset=i]) if integers != 0 else -1
+                var t_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i] if handles != 0 else 0
                 if t_count < 0 or t_count > 16777216 or (t_count > 0 and t_at == 0):
                     return _Named.refused(what + ": " + named[i] + " is TENSORS of " + String(t_count) + " ids at "
                         + (String("NULL") if t_at == 0 else String("handles[i]")) + " (0 .. 16777216 ids)")
@@ -6159,8 +6159,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var views = List[Float64](capacity=t_count)
                 var t_src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_at)
                 for k in range(t_count):  # small-loop(the ids of one tensor list value, once per call)
-                    ids.append(t_src[k])
-                    views.append(Float64(t_src[k]))
+                    ids.append(t_src[unsafe_offset=k])
+                    views.append(Float64(t_src[unsafe_offset=k]))
                 var listed = SchemaValue(views^)
                 listed.exact = ids^
                 values.append(listed^)
@@ -6171,25 +6171,25 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var held = List[Int64]()
             var names = List[String]()
             if kind == SCHEMA_VALUE_ESTIMATOR:
-                held.append(integer_words[i])
+                held.append(integer_words[unsafe_offset=i])
             else:
-                var count = Int(integer_words[i])
-                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
+                var count = Int(integer_words[unsafe_offset=i])
+                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i] if handles != 0 else 0
                 if count < 0 or count > 4096 or (count > 0 and at == 0):
                     return _Named.refused(what + ": " + named[i] + " is an ESTIMATOR_LIST of " + String(count)
                         + " handles at " + (String("NULL") if at == 0 else String("handles[i]"))
                         + " (0 .. 4096 handles)")
                 var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
                 for k in range(count):  # small-loop(the handles of one list value, once per construction or call)
-                    held.append(src[k])
-                var name_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
+                    held.append(src[unsafe_offset=k])
+                var name_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] if texts != 0 else 0
                 if names_desc != 0 and count > 0:
                     # lane w712: the names NUL-ended and described with their byte count, so any character but NUL may
                     # be in a name and a NUL is refused (joined, a name holding the separator was read as two)
                     try:
                         var at_names = dlpack_lower_one(names_desc, ADMIT_LAYOUT_STRIDED | SCHEMA_DTYPE_TEXT,
                                                         "the names of a list of estimators").data
-                        var given = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=names_desc)[6])
+                        var given = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=names_desc)[unsafe_offset=6])
                         names = _texts_value(at_names, given).texts.copy()
                     except error:
                         return _Named.refused_whole(String(error) + " (" + named[i] + ")")
@@ -6229,9 +6229,9 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # interface version 13 (lane wire-core; lm1's byte strings that may hold NUL): integers[i] the item count,
             # texts[i] the items' bytes back to back, handles[i] the address of their int64 lengths; decoded into the
             # core's BYTES kind (`texts` each item's raw bytes, `exact` the lengths), copied once
-            var b_count = Int(integer_words[i]) if integers != 0 else -1
-            var b_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
-            var b_len = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
+            var b_count = Int(integer_words[unsafe_offset=i]) if integers != 0 else -1
+            var b_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] if texts != 0 else 0
+            var b_len = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i] if handles != 0 else 0
             if b_count < 0 or b_count > 16777216 or (b_count > 0 and (b_at == 0 or b_len == 0)):
                 return _Named.refused(what + ": " + named[i] + " is BYTES of " + String(b_count) + " items: integers "
                     + "(the count), texts (the bytes) and handles (the int64 lengths) must not be NULL")
@@ -6240,7 +6240,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var sizes = List[Int64](capacity=b_count)
             var offset = 0
             for k in range(b_count):  # small-loop(the items of one bytes list value, once per call)
-                var size = Int(lengths[k])
+                var size = Int(lengths[unsafe_offset=k])
                 # lane w461 (safe input): the items' running offset cannot wrap (it addressed bytes before the
                 # buffer); one more compare in the compare this item already makes, no call
                 if size < 0 or size > Int.MAX - offset:
@@ -6259,7 +6259,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if b_count != 1:
                     return _Named.refused(what + ": " + named[i] + " is an UNTYPED BYTES value of " + String(b_count)
                         + " items; the flag marks one byte string")
-                bytes_value.integer = UNTYPED_BYTEARRAY_MARK if number_words[i] == 1.0 else UNTYPED_MARK
+                bytes_value.integer = UNTYPED_BYTEARRAY_MARK if number_words[unsafe_offset=i] == 1.0 else UNTYPED_MARK
             values.append(bytes_value^)
             continue
         if kind == CAPI_VALUE_TEXT_COLUMN:
@@ -6274,10 +6274,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if integers == 0 or texts == 0 or tuples == 0 or numbers == 0:
                 return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN: integers (its count), texts (its "
                     + "bytes), tuples (its offsets) and numbers (their width) must not be NULL")
-            var c_count = Int(integer_words[i])
-            var c_bytes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
-            var c_offsets = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
-            var c_width = Int(number_words[i])
+            var c_count = Int(integer_words[unsafe_offset=i])
+            var c_bytes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i]
+            var c_offsets = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i]
+            var c_width = Int(number_words[unsafe_offset=i])
             var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
             var in_place = _reads_text_column(function, named[i])
             if sizing and in_place:
@@ -6355,14 +6355,14 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if integers == 0 or (ints and tuples == 0) or (not ints and texts == 0):
                 return _Named.refused(what + ": " + named[i] + " is INTEGERS / DATETIMES / TEXTS: integers (its count) "
                     + "and " + ("tuples (its int64 values)" if ints else "texts (its values)") + " must not be NULL")
-            var count = Int(integer_words[i])
-            var at = (MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if ints
-                      else MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            var count = Int(integer_words[unsafe_offset=i])
+            var at = (MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i] if ints
+                      else MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i])
             if count < 0 or count > 16777216 or (count > 0 and at == 0):
                 return _Named.refused(what + ": " + named[i] + " is INTEGERS / DATETIMES / TEXTS of " + String(count)
                     + " values at " + (String("NULL") if at == 0 else String("its buffer")) + " (0 .. 16777216 values)")
             if ints:
-                var columns = Int(number_words[i])
+                var columns = Int(number_words[unsafe_offset=i])
                 if columns < 0 or (columns > 0 and count % columns != 0):
                     return _Named.refused(what + ": " + named[i] + " is INTEGERS of " + String(count)
                         + " values in " + String(columns) + " columns")
@@ -6370,8 +6370,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var views = List[Float64](capacity=count)
                 var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
                 for k in range(count):  # small-loop(the elements of one integer list value, once per call)
-                    exact.append(src[k])
-                    views.append(Float64(src[k]))
+                    exact.append(src[unsafe_offset=k])
+                    views.append(Float64(src[unsafe_offset=k]))
                 var whole: SchemaValue
                 if kind == CAPI_VALUE_DATETIMES:
                     whole = SchemaValue(SCHEMA_VALUE_DATETIMES, views^, columns, List[String]())
@@ -6389,16 +6389,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 values.append(_texts_value(at, count))
             continue
         if kind == SCHEMA_VALUE_TEXT:
-            if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
+            if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i] == 0:
                 return _Named.refused(what + ": " + named[i] + " is TEXT with no text")
-            text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i])
         if kind == SCHEMA_VALUE_NUMBERS:
             # a tuple of numbers (ABI 5): integers[i] doubles at tuples[i], copied once
             if integers == 0 or tuples == 0:
                 return _Named.refused(what + ": " + named[i]
                     + " is NUMBERS: integers (its length) and tuples (its doubles) must not be NULL")
-            var count = Int(integer_words[i])
-            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+            var count = Int(integer_words[unsafe_offset=i])
+            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i]
             if count < 0 or count > 4096 or (count > 0 and at == 0):
                 return _Named.refused(what + ": " + named[i] + " is NUMBERS of length "
                     + String(count) + " at " + (String("NULL") if at == 0 else String("its tuple"))
@@ -6406,7 +6406,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var elements = List[Float64](capacity=count)
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
             for k in range(count):  # small-loop(the elements of one tuple value, once per call)
-                elements.append(src[k])
+                elements.append(src[unsafe_offset=k])
             values.append(SchemaValue(elements^))
         elif kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_DICT:
             # ABI 8 (spec C5): an ARRAY is integers[i] elements (numbers[i] its columns, 0 a vector) at tuples[i],
@@ -6415,16 +6415,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if integers == 0 or tuples == 0:
                 return _Named.refused(what + ": " + named[i]
                     + " is ARRAY / DICT: integers (its size) and tuples (its doubles) must not be NULL")
-            var count = Int(integer_words[i])
-            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+            var count = Int(integer_words[unsafe_offset=i])
+            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[unsafe_offset=i]
             var key_text = 0
             if kind == SCHEMA_VALUE_DICT and texts != 0:
-                key_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
+                key_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i]
             var doubles = count if kind == SCHEMA_VALUE_ARRAY or key_text != 0 else 2 * count
             if count < 0 or count > 16777216 or (doubles > 0 and at == 0):
                 return _Named.refused(what + ": " + named[i] + " is ARRAY / DICT of size " + String(count)
                     + " at " + (String("NULL") if at == 0 else String("its doubles")) + " (0 .. 16777216 values)")
-            var columns = Int(number_words[i]) if kind == SCHEMA_VALUE_ARRAY else 0
+            var columns = Int(number_words[unsafe_offset=i]) if kind == SCHEMA_VALUE_ARRAY else 0
             if kind == SCHEMA_VALUE_ARRAY and (columns < 0 or (columns > 0 and count % columns != 0)):
                 return _Named.refused(what + ": " + named[i] + " is an ARRAY of " + String(count)
                     + " elements in " + String(columns) + " columns")
@@ -6436,7 +6436,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var elements = List[Float64](capacity=doubles)
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
             for k in range(doubles):  # small-loop(the elements of one array / dict value, once per call)
-                elements.append(src[k])
+                elements.append(src[unsafe_offset=k])
             var dict_keys = List[String]()
             var dict_texts = List[String]()
             if key_text != 0 and count > 0:
@@ -6466,9 +6466,9 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             values.append(dict_value^)
         elif kind == SCHEMA_VALUE_INT and integers != 0:
             # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
-            values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
+            values.append(SchemaValue(kind, 0.0, integer_words[unsafe_offset=i], text^))
         else:
-            values.append(SchemaValue(kind, number_words[i], text^))
+            values.append(SchemaValue(kind, number_words[unsafe_offset=i], text^))
     for b in range(len(base1_at)):  # small-loop(the 1-based values of one call: none or a few)
         # lane wiring-core: THE INDEX BASE, applied once here (Julia / R positions); every element of the value
         var at = base1_at[b]
@@ -6726,26 +6726,26 @@ def _nested_moved(library: Int, n: Int, kinds: Int, integers: Int, handles: Int,
     ints = List[Int64](capacity=n)
     ptrs = List[Int](length=n, fill=0)
     for i in range(n):  # small-loop(the construction's values, refusal path only)
-        ints.append(integer_words[i])
+        ints.append(integer_words[unsafe_offset=i])
         if handles != 0:
-            ptrs[i] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
-        var kind = Int(kind_words[i]) & ~CAPI_VALUE_STRIDED  # (a list whose names are described)
+            ptrs[i] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[unsafe_offset=i]
+        var kind = Int(kind_words[unsafe_offset=i]) & ~CAPI_VALUE_STRIDED  # (a list whose names are described)
         if kind == SCHEMA_VALUE_ESTIMATOR:
-            var made = _remade_in(library, Int(integer_words[i]), temps, temp_families)
-            if made != Int(integer_words[i]):
+            var made = _remade_in(library, Int(integer_words[unsafe_offset=i]), temps, temp_families)
+            if made != Int(integer_words[unsafe_offset=i]):
                 ints[i] = Int64(made)
                 moved = True
         elif kind == SCHEMA_VALUE_ESTIMATOR_LIST and handles != 0:
-            var count = Int(integer_words[i])
+            var count = Int(integer_words[unsafe_offset=i])
             var at = ptrs[i]
             if at != 0 and count > 0 and count <= 4096:
                 var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
                 var copy = List[Int64](capacity=count)
                 var changed = False
                 for k in range(count):  # small-loop(the handles of one list value)
-                    var made = _remade_in(library, Int(src[k]), temps, temp_families)
+                    var made = _remade_in(library, Int(src[unsafe_offset=k]), temps, temp_families)
                     copy.append(Int64(made))
-                    if made != Int(src[k]):
+                    if made != Int(src[unsafe_offset=k]):
                         changed = True
                 if changed:
                     lists.append(copy^)
@@ -7064,15 +7064,15 @@ def _new_with_block_lowered(name: Int, n: Int, keys: Int, kinds: Int, numbers: I
                 var fit_x = x
                 if (x_dtype & ADMIT_LAYOUT_STRIDED) != 0 and (x_dtype & TABLE_X) == 0:
                     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
-                    if w[2] == 1:
+                    if w[unsafe_offset=2] == 1:
                         one_row = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
                         for a in range(6):  # small-loop(the descriptor's head words)
-                            one_row[a] = w[a]
+                            one_row[a] = w[unsafe_offset=a]
                         one_row[2] = 2
                         one_row[6] = 1
-                        one_row[7] = w[6]
+                        one_row[7] = w[unsafe_offset=6]
                         one_row[14] = 0
-                        one_row[15] = w[14]
+                        one_row[15] = w[unsafe_offset=14]
                         fit_x = Int(one_row.unsafe_ptr())
                 # the plain fit on x (no y, weights, classes, flags, fit output or keywords)
                 rc = mojolearn_member_fit(fam, st, fit_x, rows, cols, x_dtype,
@@ -7815,7 +7815,7 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
                 answer[0] = PRESENT_RESULT
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
         for k in range(6):  # small-loop(the six form words)
-            out[k] = Int64(answer[k])
+            out[unsafe_offset=k] = Int64(answer[k])
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -7922,7 +7922,7 @@ def _estimator_attribute_shape_locked(estimator: Int, state: Int, attribute: Int
         _put(rank, shape[0])
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
         for a in range(3):  # small-loop(the three extents)
-            out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
+            out[unsafe_offset=a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -7965,7 +7965,7 @@ def _estimator_attribute_shape_n_locked(estimator: Int, state: Int, attribute: I
                 + ", extents holds " + String(capacity))
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
         for a in range(capacity):  # small-loop(the extents: up to eight)
-            out[a] = Int64(shape[1 + a]) if a < shape[0] and 1 + a < len(shape) else Int64(0)
+            out[unsafe_offset=a] = Int64(shape[1 + a]) if a < shape[0] and 1 + a < len(shape) else Int64(0)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -7983,7 +7983,7 @@ def _int64_field(var name: String, values: List[Int64], rank: Int) -> ResultArra
     var data = List[UInt8](length=8 * len(values), fill=UInt8(0))
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(values)):  # small-loop(the handles of one attribute: one, or a list's items)
-        words[k] = values[k]
+        words[unsafe_offset=k] = values[k]
     return ResultArray(name^, MEMBER_I64, rank, len(values), 0, data^)
 
 
@@ -8004,8 +8004,8 @@ def _result_states(arrays: List[ResultArray], name: String) -> List[Int64]:
     var held = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(arrays[at].data.unsafe_ptr()))
     var families = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(arrays[fam].data.unsafe_ptr()))
     for k in range(arrays[at].count()):  # small-loop(the attribute's states: one, or a list's items)
-        pairs.append(families[k])
-        pairs.append(held[k])
+        pairs.append(families[unsafe_offset=k])
+        pairs.append(held[unsafe_offset=k])
     return pairs^
 
 
@@ -8070,7 +8070,7 @@ def _grid_kept_words(kept: List[ResultArray], name: String, base: Int) raises ->
             var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(kept[f].data.unsafe_ptr()))
             var out = List[Int](capacity=n)
             for k in range(n):  # small-loop(the candidates' words, once per grid answer)
-                var v = Int(words[k])
+                var v = Int(words[unsafe_offset=k])
                 out.append(v - base if v != -1 else -1)
             return out^
     raise Error("RuntimeError: mojolearn core: the grid call kept no int64 field " + name)
@@ -8732,15 +8732,15 @@ def _named_device_home(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
     var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
     for i in range(n):  # small-loop(the call's named values, a forwarded set_params only)
-        if key_words[i] == 0 or _c_text(key_words[i]) != "device":
+        if key_words[unsafe_offset=i] == 0 or _c_text(key_words[unsafe_offset=i]) != "device":
             continue
         # lane core-asks (items 2, 4: R, MATLAB and Julia send one text MOJOLEARN_VALUE_UNTYPED): the base kind, the
         # UNTYPED bit off, as column_forward_named_device reads it (`& 63`); device='gpu' from those languages was missed
-        var kind = Int(kind_words[i]) & ~CAPI_VALUE_UNTYPED
+        var kind = Int(kind_words[unsafe_offset=i]) & ~CAPI_VALUE_UNTYPED
         if kind == SCHEMA_VALUE_NONE:
             return True
         if kind == SCHEMA_VALUE_TEXT and texts != 0:
-            var word = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
+            var word = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[unsafe_offset=i]
             if word != 0 and _c_text(word) == "gpu":
                 return True
     return False
@@ -9314,11 +9314,11 @@ def _estimator_get_param_items_locked(state: Int, key: Int, flags: Int, numbers:
             if column_major and matrix_cols > 0 and doubles % matrix_cols == 0:
                 var m_rows = doubles // matrix_cols
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = nan_canon_value_f64(src[k])
+                    dst[unsafe_offset=(k % matrix_cols) * m_rows + k // matrix_cols] = nan_canon_value_f64(src[unsafe_offset=k])
             else:
                 # published: a NaN element as the one float64 NaN word in this same copy (one compare an element)
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                    dst[k] = nan_canon_value_f64(src[k])
+                    dst[unsafe_offset=k] = nan_canon_value_f64(src[unsafe_offset=k])
             _ = len(value.numbers)  # read through `src` above: named again past the copy (AGENTS.md part 6)
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
@@ -9326,10 +9326,10 @@ def _estimator_get_param_items_locked(state: Int, key: Int, flags: Int, numbers:
             if column_major and matrix_cols > 0 and len(value.exact) > 0 and n_ints % matrix_cols == 0:
                 var i_rows = n_ints // matrix_cols
                 for k in range(n_ints):  # small-loop(the value's integers, once per read)
-                    dst[(k % matrix_cols) * i_rows + k // matrix_cols] = ints[k]
+                    dst[unsafe_offset=(k % matrix_cols) * i_rows + k // matrix_cols] = ints[k]
             else:
                 for k in range(n_ints):  # small-loop(the value's integers, once per read)
-                    dst[k] = ints[k]
+                    dst[unsafe_offset=k] = ints[k]
         if texts_buf != 0:
             _copy_text(joined, texts_buf, texts_cap)
         return CAPI_OK
@@ -9531,7 +9531,7 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
         for r in range(rows):  # small-loop(the value's date-times, once per read; a vector is one column)
             for c in range(cols):
                 var k = r * cols + c
-                dst[c * rows + r] = admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per,
+                dst[unsafe_offset=c * rows + r] = admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per,
                                                        shift)
         return CAPI_OK
     except error:
@@ -9779,10 +9779,10 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
     var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dtypes)
     for i in range(n):  # small-loop(the call's arrays, once per call)
         if keys != 0:
-            given.keys.append(_c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)[i]))
-        var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=data)[i] if data != 0 else 0
-        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[i] if shapes != 0 else 0
-        var rank = Int(rk[i])
+            given.keys.append(_c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)[unsafe_offset=i]))
+        var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=data)[unsafe_offset=i] if data != 0 else 0
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[unsafe_offset=i] if shapes != 0 else 0
+        var rank = Int(rk[unsafe_offset=i])
         if address == 0 and (rank == 0 or at == 0 or keys == 0) and data != 0:
             # not given (an optional array left out), or a None item of an ARRAY LIST (lane core12: NULL data with
             # rank 0 is the one None form in every language; an empty array has rank >= 1 and its shape). A NULL DST
@@ -9792,12 +9792,12 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
             # function-case lines of round 8, though the header and this function's note say NULL keeps it)
             given.views.append(FunctionView.no_array())
             continue
-        if address != 0 and dtypes != 0 and (Int(t[i]) & ADMIT_LAYOUT_STRIDED) != 0:
+        if address != 0 and dtypes != 0 and (Int(t[unsafe_offset=i]) & ADMIT_LAYOUT_STRIDED) != 0:
             # interface version 14 (lane core-admission W-ADM3): a `mojolearn_strided` descriptor (its rank / shape
             # words unread): admitted by the core's function body (core/function_call.mojo `_strided_views`)
-            given.views.append(FunctionView(address, 1, 0, Int(t[i])))
+            given.views.append(FunctionView(address, 1, 0, Int(t[unsafe_offset=i])))
             continue
-        var view = FunctionView.ranked(address, rank, at, Int(t[i]) if dtypes != 0 else 0)
+        var view = FunctionView.ranked(address, rank, at, Int(t[unsafe_offset=i]) if dtypes != 0 else 0)
         if address == 0 and data != 0 and view.count() > 0:
             raise Error("ValueError: mojolearn core C API: " + what + " " + String(i) + " is NULL with "
                 + String(view.count()) + " elements")
@@ -10120,40 +10120,40 @@ def verify_publish_c_entries() raises:
     var state_class: VerifyC5 = _state_class_inside
     var member_signature: VerifyC5 = _member_signature_inside  # lane w897: the arguments a class or a member takes
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
-    addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=fit).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=digest).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=state_free).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=function_call).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=result_free).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=grid).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=call_named).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=set_params).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=model_save).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=model_load_as).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=result_digest).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=get_param).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=param_names).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=get_param_sizes).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=get_param_items).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=attribute).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=state_save).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=state_load).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=attribute_shape).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=present).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=function_find).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=notice).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=function_describe).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=function_output).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=function_reads).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=function_signature).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=estimator_method).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=method_output).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=state_used).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=member_reads).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=state_class).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=member_signature).bitcast[Int]()[])
+    addresses.append(Pointer(to=new_named).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=new_with_handles).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=fit).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=digest).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=state_free).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_call).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=result_free).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=grid).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=call_named).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=set_params).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=model_save).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=model_load_as).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=result_digest).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=get_param).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=param_names).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=get_param_sizes).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=get_param_items).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=attribute).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=state_save).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=state_load).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=attribute_shape).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=present).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_find).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=notice).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_describe).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_output).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_reads).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_signature).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=estimator_method).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=method_output).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=state_used).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=member_reads).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=state_class).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=member_signature).unsafe_bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10375,7 +10375,7 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
             + "dst_dtypes n_dst entries")
     var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)
     for i in range(n_arrays):  # small-loop(the call's arrays: one compare each)
-        var word = Int(given[i])
+        var word = Int(given[unsafe_offset=i])
         if word >= 0 and (word & (ADMIT_LAYOUT_STRIDED | DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) != 0:
             return _arguments("mojolearn_function_output_dtypes: array " + String(i) + " is a strided descriptor or a "
                 + "DLPack tensor, whose element dtype is inside it: size the call with mojolearn_function_call_form, "
@@ -10404,8 +10404,8 @@ def _function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array
             if specs[k].dtype_follows >= 0 and visible < n_dst:
                 var followed = plan[].layout.arrays[specs[k].dtype_follows].name.copy()
                 for i in range(n_arrays):  # small-loop(the call's arrays)
-                    if _c_text(keys[i]) == followed and (Int(words[i]) & 255) == MEMBER_F64:
-                        out[visible] = Int64(MEMBER_F64)
+                    if _c_text(keys[unsafe_offset=i]) == followed and (Int(words[unsafe_offset=i]) & 255) == MEMBER_F64:
+                        out[unsafe_offset=visible] = Int64(MEMBER_F64)
             visible += 1
         return CAPI_OK
     except error:
@@ -10487,10 +10487,10 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
         for k in range(len(sizes) // FUNCTION_SIZE_WORDS):  # small-loop(the visible outputs)
             var at = FUNCTION_SIZE_WORDS * k
-            r[k] = Int64(sizes[at])
-            t[k] = Int64(sizes[at + 1])
+            r[unsafe_offset=k] = Int64(sizes[at])
+            t[unsafe_offset=k] = Int64(sizes[at + 1])
             for a in range(FUNCTION_RANK_MAX):  # small-loop(one output's axes: 8)
-                s[FUNCTION_RANK_MAX * k + a] = Int64(sizes[at + 2 + a])
+                s[unsafe_offset=FUNCTION_RANK_MAX * k + a] = Int64(sizes[at + 2 + a])
         return CAPI_OK
     except error:
         # audit r8-cpp-rust: the sizing refuses a function this column does not run in the call's words
@@ -10565,7 +10565,7 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
             or dtype == SCHEMA_DTYPE_TEXT):
         return _FUNCTION_FORM_RESULT  # (a TEXT output is its texts, read from the RESULT: no language buffer holds it)
     for a in range(min(rank, FUNCTION_RANK_MAX)):  # small-loop(the output's axes)
-        if extents[a] < 0:
+        if extents[unsafe_offset=a] < 0:
             return _FUNCTION_FORM_RESULT
     return _FUNCTION_FORM_DST
 
@@ -10630,8 +10630,8 @@ def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, nu
         var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_shapes)
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_forms)
         for v in range(n_visible):  # small-loop(the visible outputs)
-            f[v] = Int64(_function_output_form(plan[].layout.outputs, plan[].visible[v], Int(r[v]), Int(t[v]),
-                                               s + FUNCTION_RANK_MAX * v, plan[].layout.result_object))
+            f[unsafe_offset=v] = Int64(_function_output_form(plan[].layout.outputs, plan[].visible[v], Int(r[unsafe_offset=v]), Int(t[unsafe_offset=v]),
+                                               s.unsafe_offset(FUNCTION_RANK_MAX * v), plan[].layout.result_object))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -10895,14 +10895,14 @@ def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int
         var held = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays)
         var device = False
         for i in range(n_arrays):  # small-loop(the forwarded call's arrays: one bit test each)
-            device = device or (Int(lowered[i]) >= 0 and (Int(lowered[i]) & MEMBER_LAYOUT_DEVICE) != 0)
+            device = device or (Int(lowered[unsafe_offset=i]) >= 0 and (Int(lowered[unsafe_offset=i]) & MEMBER_LAYOUT_DEVICE) != 0)
         if device:
             var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=own_arrays)
             var given_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=own_dtypes)
             for i in range(n_arrays):  # small-loop(the forwarded call's arrays)
-                var on_device = Int(lowered[i]) >= 0 and (Int(lowered[i]) & MEMBER_LAYOUT_DEVICE) != 0
-                addresses.append(given[i] if on_device else held[i])
-                words.append(given_words[i] if on_device else lowered[i])
+                var on_device = Int(lowered[unsafe_offset=i]) >= 0 and (Int(lowered[unsafe_offset=i]) & MEMBER_LAYOUT_DEVICE) != 0
+                addresses.append(given[unsafe_offset=i] if on_device else held[unsafe_offset=i])
+                words.append(given_words[unsafe_offset=i] if on_device else lowered[unsafe_offset=i])
             sent_arrays = Int(addresses.unsafe_ptr())
             sent_dtypes = Int(words.unsafe_ptr())
     try:
@@ -11012,7 +11012,7 @@ def mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length:
         var what = _c_text(name) if name != 0 else String("the text array")
         var written = text_fixed_values(text_fixed_open(src, what), dst, dst_bytes, what)
         if length != 0:
-            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=length)[0] = Int64(written)
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=length)[unsafe_offset=0] = Int64(written)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -11188,7 +11188,7 @@ def _minted_read(rc: Int, result: Int, form: Int, words: Int, n_fields: Int, nam
     succeeded; its refusal otherwise, untouched. Once per call."""
     if rc != CAPI_OK:
         return rc
-    var handle = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result)[0])
+    var handle = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0])
     return mojolearn_result_read(handle, form, words, n_fields, names, names_cap)
 
 
@@ -11533,7 +11533,7 @@ def _thin7_column_call12(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: I
     """A forwarded entry of twelve words (core/column_forward.mojo's `column_call11` form; that file has none of twelve
     and is not this lane's)."""
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[_Thin7C12]()[]
+    var callee = Pointer(to=word).unsafe_bitcast[_Thin7C12]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11)
 
@@ -11583,7 +11583,7 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
             _put(rank, shape[0])
             var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
             for a in range(8):  # small-loop(the eight extent words)
-                out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
+                out[unsafe_offset=a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
             if dst != 0 and not attr.none:
                 if (shape[0] > 2 and dst_dtype >= 0 and (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
                         and not attr.text and not attr.held):
@@ -11630,18 +11630,18 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
             var value = _param_value(entry, key)
             var n = lent_len(value)
             var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
-            out[0] = 0
-            out[1] = 0
+            out[unsafe_offset=0] = 0
+            out[unsafe_offset=1] = 0
             var r = 0
             var holder = 0
             if value.kind == SCHEMA_VALUE_ARRAY and value.cols > 0:
                 r = 2
-                out[0] = Int64(n // value.cols)
-                out[1] = Int64(value.cols)
+                out[unsafe_offset=0] = Int64(n // value.cols)
+                out[unsafe_offset=1] = Int64(value.cols)
             elif value.kind != SCHEMA_VALUE_DICT and (len(value.texts) > 0 or len(value.exact) > 0
                                                        or value.kind == SCHEMA_VALUE_ARRAY or n > 0):
                 r = 1
-                out[0] = Int64(len(value.texts) if len(value.texts) > 0 else (
+                out[unsafe_offset=0] = Int64(len(value.texts) if len(value.texts) > 0 else (
                     len(value.exact) if len(value.exact) > 0 else n))
                 holder = 2
                 if entry[].record.named():
@@ -11761,22 +11761,22 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
             if words != 0:
                 var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
                 for k in range(len(value.exact)):  # small-loop(the node words)
-                    w[k] = value.exact[k]
+                    w[unsafe_offset=k] = value.exact[k]
                     if k % 2 == 1 and value.exact[k] == UNTYPED_MARK:
-                        w[k] = 0  # (the core's untyped mark is no word of the wire form)
+                        w[unsafe_offset=k] = 0  # (the core's untyped mark is no word of the wire form)
             if doubles != 0:
                 var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=doubles)
                 for k in range(n):  # small-loop(the node numbers)
-                    d[k] = nan_canon_value_f64(value.numbers[k])  # published: the one NaN word (one compare)
+                    d[unsafe_offset=k] = nan_canon_value_f64(value.numbers[k])  # published: the one NaN word (one compare)
             if texts_buf != 0:
                 var t = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=texts_buf)
                 var at = 0
                 for k in range(len(value.texts)):  # small-loop(the node texts)
                     var src = value.texts[k].as_bytes()
                     for b in range(len(src)):  # small-loop(one node's text)
-                        t[at + b] = src[b]
+                        t[unsafe_offset=at + b] = src[b]
                     at += len(src)
-                    t[at] = 0
+                    t[unsafe_offset=at] = 0
                     at += 1
         return CAPI_OK
     except error:
@@ -11838,15 +11838,15 @@ def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, n
                 given_method = True
             elif named.values[i].kind != SCHEMA_VALUE_NONE:
                 raise Error("TypeError: " + what + ": method must be a str or None")
-        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)[0])
-        var extents = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[0])
+        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)[unsafe_offset=0])
+        var extents = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[unsafe_offset=0])
         var ext = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
         if rank < 1 or rank > rank_max or extents == 0:
             raise Error("ValueError: " + what + ": " + x_name + " is rank 1 .. " + String(rank_max) + ", got rank "
                 + String(rank))
         var x_cols = 1
         for a in range(1, rank):  # small-loop(X's extents past the first: at most 7)
-            x_cols *= Int(ext[a])
+            x_cols *= Int(ext[unsafe_offset=a])
         var route = _check_route_of(String(_CHECK_TABLE))  # the route row (once per check: a few compares)
         if not route.served:
             raise Error(route.refusal)
@@ -11854,12 +11854,12 @@ def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, n
         var words_a = List[Int](length=_CHECK_ADDRESSES, fill=0)
         var words_q = List[Int](length=_CHECK_INTS, fill=0)
         words_a[0] = Int(bytes.unsafe_ptr())
-        words_a[1] = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[0])
+        words_a[1] = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[unsafe_offset=0])
         words_a[2] = Int(method.unsafe_ptr()) if given_method else 0
         words_q[0] = _CHECK_BOUND
-        words_q[1] = Int(ext[0])
+        words_q[1] = Int(ext[unsafe_offset=0])
         words_q[2] = x_cols
-        words_q[3] = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)[0])
+        words_q[3] = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)[unsafe_offset=0])
         words_q[4] = min(rank, 2)
         words_q[5] = method.byte_length()
         words_q[7] = state

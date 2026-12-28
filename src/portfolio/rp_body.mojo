@@ -57,40 +57,40 @@ def pf_rp_update(c: Float32, cii: Float32, bi: Float32) -> Float32:
 def pf_rp_problem(b: Int, cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf: PF, ws: PF):
     """Portfolio `b` of the batch: its inputs at b times each stride, its scratch at `ws` (`pf_rp_scratch` words),
     its outputs w_out[b], rc_out[b] and info[b]."""
-    var n = Int(pi[RW_N])
-    var has_mu = Int(pi[RW_HAS_MU]) != 0
-    var max_iter = Int(pi[RW_MAX_ITER])
-    var covb = cov + b * Int(pi[RW_SCOV])
-    var mub = mu + b * Int(pi[RW_SMU])
-    var bb = bud + b * Int(pi[RW_SB])
-    var wb = wo + b * n
-    var rcb = rco + b * n
-    var ib = info + b * PI_LEN
-    var tol = pf[RF_TOL]
-    var rf = pf[RF_RF]
+    var n = Int(pi[unsafe_offset=RW_N])
+    var has_mu = Int(pi[unsafe_offset=RW_HAS_MU]) != 0
+    var max_iter = Int(pi[unsafe_offset=RW_MAX_ITER])
+    var covb = cov.unsafe_offset(b * Int(pi[unsafe_offset=RW_SCOV]))
+    var mub = mu.unsafe_offset(b * Int(pi[unsafe_offset=RW_SMU]))
+    var bb = bud.unsafe_offset(b * Int(pi[unsafe_offset=RW_SB]))
+    var wb = wo.unsafe_offset(b * n)
+    var rcb = rco.unsafe_offset(b * n)
+    var ib = info.unsafe_offset(b * PI_LEN)
+    var tol = pf[unsafe_offset=RF_TOL]
+    var rf = pf[unsafe_offset=RF_RF]
     var x = ws
-    var sx = ws + n
-    var bn = ws + 2 * n
+    var sx = ws.unsafe_offset(n)
+    var bn = ws.unsafe_offset(2 * n)
     var nan = _nd_nan()
     # R5: admission
     var valid = True
     for i in range(n):  # small-loop(over the assets)
-        if not (pf_cov_at(covb, n, i, i) > Float32(0)) or not (bb[i] > Float32(0)):
+        if not (pf_cov_at(covb, n, i, i) > Float32(0)) or not (bb[unsafe_offset=i] > Float32(0)):
             valid = False
     if not valid:
         for j in range(n):  # small-loop(over the assets)
-            wb[j] = nan
-        ib[PI_STATUS] = Float32(PS_INVALID)
-        ib[PI_ITER] = Float32(0)
+            wb[unsafe_offset=j] = nan
+        ib[unsafe_offset=PI_STATUS] = Float32(PS_INVALID)
+        ib[unsafe_offset=PI_ITER] = Float32(0)
         pf_stats(n, covb, mub, has_mu, rf, wb, rcb, ib, sx)
         return
     # the budgets normalized to sum 1 (ascending sum, one division each), then R4's start
     var total = Float32(0)
     for i in range(n):  # small-loop(over the assets)
-        total = _nd_add(total, bb[i])
+        total = _nd_add(total, bb[unsafe_offset=i])
     for i in range(n):  # small-loop(over the assets)
-        bn[i] = _nd_div(bb[i], total)
-        x[i] = _nd_div(bn[i], opt_sqrt(pf_cov_at(covb, n, i, i)))
+        bn[unsafe_offset=i] = _nd_div(bb[unsafe_offset=i], total)
+        x[unsafe_offset=i] = _nd_div(bn[unsafe_offset=i], opt_sqrt(pf_cov_at(covb, n, i, i)))
     var status = 0
     var k = 0
     while status == 0 and k < max_iter:  # small-loop(over the sweeps, at most max_iter: a setting)
@@ -99,16 +99,16 @@ def pf_rp_problem(b: Int, cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, p
             var c = Float32(0)
             for j in range(n):  # small-loop(over row i of the covariance, ascending, j != i)
                 if j != i:
-                    c = _nd_add(c, _nd_mul(pf_cov_at(covb, n, i, j), x[j]))
-            x[i] = pf_rp_update(c, pf_cov_at(covb, n, i, i), bn[i])
+                    c = _nd_add(c, _nd_mul(pf_cov_at(covb, n, i, j), x[unsafe_offset=j]))
+            x[unsafe_offset=i] = pf_rp_update(c, pf_cov_at(covb, n, i, i), bn[unsafe_offset=i])
         # R3: the residual of the optimality conditions
         var err = Float32(0)
         for i in range(n):  # small-loop(over the assets): (Cov x)_i, ascending
             var acc = Float32(0)
             for j in range(n):  # small-loop(over row i of the covariance)
-                acc = _nd_add(acc, _nd_mul(pf_cov_at(covb, n, i, j), x[j]))
-            sx[i] = acc
-            var e = opt_abs(_nd_sub(_nd_mul(x[i], acc), bn[i]))
+                acc = _nd_add(acc, _nd_mul(pf_cov_at(covb, n, i, j), x[unsafe_offset=j]))
+            sx[unsafe_offset=i] = acc
+            var e = opt_abs(_nd_sub(_nd_mul(x[unsafe_offset=i], acc), bn[unsafe_offset=i]))
             if opt_is_nan(e):
                 err = nan
             elif not opt_is_nan(err) and e > err:
@@ -119,9 +119,9 @@ def pf_rp_problem(b: Int, cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, p
         status = PS_MAX_ITER
     var sum_x = Float32(0)
     for i in range(n):  # small-loop(over the assets)
-        sum_x = _nd_add(sum_x, x[i])
+        sum_x = _nd_add(sum_x, x[unsafe_offset=i])
     for i in range(n):  # small-loop(over the assets): w = x / 1'x
-        wb[i] = _nd_div(x[i], sum_x)
-    ib[PI_STATUS] = Float32(status)
-    ib[PI_ITER] = Float32(k)
+        wb[unsafe_offset=i] = _nd_div(x[unsafe_offset=i], sum_x)
+    ib[unsafe_offset=PI_STATUS] = Float32(status)
+    ib[unsafe_offset=PI_ITER] = Float32(k)
     pf_stats(n, covb, mub, has_mu, rf, wb, rcb, ib, sx)

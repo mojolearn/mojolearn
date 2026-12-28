@@ -33,22 +33,22 @@ def et_mono_values(
         var wl = Int32(0)
         var wt = Int32(0)
         for c in range(n_acc):  # small-loop(the classes: two)
-            wl += acc_left[at + c]
-            wt += acc_total[at + c]
+            wl += acc_left[unsafe_offset=at + c]
+            wt += acc_total[unsafe_offset=at + c]
         var wr = wt - wl
         if wl <= Int32(0) or wr <= Int32(0):
             return SIMD[DType.float32, 4](0.0, 0.0, 0.0, 0.0)
         return SIMD[DType.float32, 4](
-            mono_value(Float32(Int(acc_left[at])), Float32(Int(wl))),
-            mono_value(Float32(Int(acc_total[at] - acc_left[at])), Float32(Int(wr))), 1.0, 0.0,
+            mono_value(Float32(Int(acc_left[unsafe_offset=at])), Float32(Int(wl))),
+            mono_value(Float32(Int(acc_total[unsafe_offset=at] - acc_left[unsafe_offset=at])), Float32(Int(wr))), 1.0, 0.0,
         )
     var dl = n_left
     var dt = n_total
     if n_acc == 2:
-        dl = acc_left[at + 1]
-        dt = acc_total[at + 1]
+        dl = acc_left[unsafe_offset=at + 1]
+        dt = acc_total[unsafe_offset=at + 1]
     return SIMD[DType.float32, 4](
-        _mean(acc_left[at], dl, inv_scale), _mean(acc_total[at] - acc_left[at], dt - dl, inv_scale), 1.0, 0.0,
+        _mean(acc_left[unsafe_offset=at], dl, inv_scale), _mean(acc_total[unsafe_offset=at] - acc_left[unsafe_offset=at], dt - dl, inv_scale), 1.0, 0.0,
     )
 
 

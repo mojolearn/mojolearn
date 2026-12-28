@@ -42,7 +42,7 @@ def cc_hook_edge(lab: CcLabelPtr, u: Int, v: Int) -> Bool:
     var lo = a if a < b else b
     var hi = b if a < b else a
     if lab.unsafe_load(Int(hi)) > lo:
-        _ = Atomic[Int32].min(lab + Int(hi), lo)
+        _ = Atomic[Int32].min(lab.unsafe_offset(Int(hi)), lo)
         return True
     return False
 

@@ -102,8 +102,8 @@ def arrow_format(address: Int) -> ArrowFormat:
     if address == 0:
         return result^
     var p = _AT_U8P(unsafe_from_address=address)
-    var c = Int(p[0])
-    if c == 0 or Int(p[1]) != 0:
+    var c = Int(p[unsafe_offset=0])
+    if c == 0 or Int(p[unsafe_offset=1]) != 0:
         return result^
     if c == 98:  # 'b'
         result.letter = "b"
@@ -142,7 +142,7 @@ def arrow_text(address: Int, limit: Int) -> String:
         return text^
     var p = _AT_U8P(unsafe_from_address=address)
     for i in range(limit):  # small-loop(a format string or column name of a refusal): bounded by `limit` bytes
-        var c = Int(p[i])
+        var c = Int(p[unsafe_offset=i])
         if c == 0:
             break
         if c >= 32 and c < 127:
@@ -247,7 +247,7 @@ def arrow_span(offset: Int, n: Int) raises:
 def arrow_buffers(a: _AT_I64P, what: String) raises -> _AT_I64P:
     """Lane w461 (safe input): an ArrowArray's buffers array (its address word), refused when NULL (was read as an
     address). Once per piece or dictionary."""
-    var at = Int(a[_AT_ARRAY_BUFFERS])
+    var at = Int(a[unsafe_offset=_AT_ARRAY_BUFFERS])
     if at == 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow array whose buffers are NULL")
     return _AT_I64P(unsafe_from_address=at)
@@ -257,7 +257,7 @@ def arrow_buffers(a: _AT_I64P, what: String) raises -> _AT_I64P:
 def _arrow_bit(address: Int, at: Int) -> Bool:
     """Bit `at` of the LSB-ordered Arrow bitmap at `address`."""
     var p = _AT_U8P(unsafe_from_address=address)
-    return ((Int(p[at >> 3]) >> (at & 7)) & 1) != 0
+    return ((Int(p[unsafe_offset=at >> 3]) >> (at & 7)) & 1) != 0
 
 
 comptime _AT_IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -412,10 +412,10 @@ def arrow_table_write(plan: ArrowTablePlan, destination: Int, target_letter: Str
             var u1 = min(units, (t + 1) * per)
             var found = 0
             for u in range(t * per, u1):  # this task's units
-                var k = up[u]
-                var lo = ul[u]
-                var hi = min(pieces[k].rows, lo + chunk)
-                found |= _arrow_piece_rows(pieces[k], lo, hi, destination, cols, target_kind, width)
+                var k = up[unsafe_offset=u]
+                var lo = ul[unsafe_offset=u]
+                var hi = min(pieces[unsafe_offset=k].rows, lo + chunk)
+                found |= _arrow_piece_rows(pieces[unsafe_offset=k], lo, hi, destination, cols, target_kind, width)
             if found != 0:
                 flag_ptr.unsafe_store(t, UInt8(found))
 
@@ -515,12 +515,12 @@ def _format_fixed_list(address: Int) -> Int:
     if address == 0:
         return -1
     var p = _AT_U8P(unsafe_from_address=address)
-    if Int(p[0]) != 43 or Int(p[1]) != 119 or Int(p[2]) != 58:  # "+w:"
+    if Int(p[unsafe_offset=0]) != 43 or Int(p[unsafe_offset=1]) != 119 or Int(p[unsafe_offset=2]) != 58:  # "+w:"
         return -1
     var n = 0
     var i = 3
-    while Int(p[i]) != 0:  # small-loop(the digits of a format string)
-        var c = Int(p[i])
+    while Int(p[unsafe_offset=i]) != 0:  # small-loop(the digits of a format string)
+        var c = Int(p[unsafe_offset=i])
         if c < 48 or c > 57 or i > 20:
             return -1
         n = n * 10 + (c - 48)
@@ -548,45 +548,45 @@ def arrow_fixed_list_strided(name: String, descriptor: Int, mut words: List[Int6
     if descriptor == 0:
         return False
     var t = _AT_I64P(unsafe_from_address=descriptor)
-    var rows = Int(t[0])
-    var cols = Int(t[1])
-    var n_pieces = Int(t[2])
-    var pieces = Int(t[3])
+    var rows = Int(t[unsafe_offset=0])
+    var cols = Int(t[unsafe_offset=1])
+    var n_pieces = Int(t[unsafe_offset=2])
+    var pieces = Int(t[unsafe_offset=3])
     if n_pieces < 1 or pieces == 0:
         return False
     var w = _AT_I64P(unsafe_from_address=pieces)
-    if Int(w[0]) != ARROW_TABLE_COLUMN_ARROW or Int(w[4]) == 0 or Int(w[5]) == 0:
+    if Int(w[unsafe_offset=0]) != ARROW_TABLE_COLUMN_ARROW or Int(w[unsafe_offset=4]) == 0 or Int(w[unsafe_offset=5]) == 0:
         return False
-    var s = _AT_I64P(unsafe_from_address=Int(w[5]))
-    var size = _format_fixed_list(Int(s[_AT_SCHEMA_FORMAT]))
+    var s = _AT_I64P(unsafe_from_address=Int(w[unsafe_offset=5]))
+    var size = _format_fixed_list(Int(s[unsafe_offset=_AT_SCHEMA_FORMAT]))
     if size < 0:
         return False
     var what = name + " (an Arrow fixed-size list)"
     if n_pieces != 1:
         raise Error("ValueError: mojolearn: " + what + " in " + String(n_pieces) + " chunks: a matrix is read from one "
                     + "chunk (combine its chunks first: pyarrow combine_chunks(), Polars rechunk())")
-    var a = _AT_I64P(unsafe_from_address=Int(w[4]))
-    if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0:
+    var a = _AT_I64P(unsafe_from_address=Int(w[unsafe_offset=4]))
+    if Int(s[unsafe_offset=_AT_SCHEMA_RELEASE]) == 0 or Int(a[unsafe_offset=_AT_ARRAY_RELEASE]) == 0:
         raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
     # (the table may count the list as its one column, as an adapter that does not read formats says it, or as its N
     # columns; the matrix is rows x N either way)
-    if (size != cols and cols != 1) or Int(a[_AT_ARRAY_LENGTH]) != rows:
-        raise Error("ValueError: mojolearn core: " + what + " of " + String(Int(a[_AT_ARRAY_LENGTH])) + " rows of "
+    if (size != cols and cols != 1) or Int(a[unsafe_offset=_AT_ARRAY_LENGTH]) != rows:
+        raise Error("ValueError: mojolearn core: " + what + " of " + String(Int(a[unsafe_offset=_AT_ARRAY_LENGTH])) + " rows of "
                     + String(size) + " values where its table says " + String(rows) + " x " + String(cols))
     # lane w461 (safe input): the children arrays and the child itself are addresses, refused when NULL (were read)
-    if Int(s[4]) != 1 or Int(a[4]) != 1 or Int(s[5]) == 0 or Int(a[6]) == 0:
+    if Int(s[unsafe_offset=4]) != 1 or Int(a[unsafe_offset=4]) != 1 or Int(s[unsafe_offset=5]) == 0 or Int(a[unsafe_offset=6]) == 0:
         raise Error("ValueError: mojolearn core: " + what + " without its one child array")
-    var parent_nulls = Int(a[_AT_ARRAY_NULL_COUNT])
-    var parent_validity = Int(arrow_buffers(a, what)[0]) if Int(a[_AT_ARRAY_N_BUFFERS]) > 0 else 0
-    var child_schema = Int(_AT_I64P(unsafe_from_address=Int(s[5]))[0])
-    var child = Int(_AT_I64P(unsafe_from_address=Int(a[6]))[0])
+    var parent_nulls = Int(a[unsafe_offset=_AT_ARRAY_NULL_COUNT])
+    var parent_validity = Int(arrow_buffers(a, what)[unsafe_offset=0]) if Int(a[unsafe_offset=_AT_ARRAY_N_BUFFERS]) > 0 else 0
+    var child_schema = Int(_AT_I64P(unsafe_from_address=Int(s[unsafe_offset=5]))[unsafe_offset=0])
+    var child = Int(_AT_I64P(unsafe_from_address=Int(a[unsafe_offset=6]))[unsafe_offset=0])
     if child_schema == 0 or child == 0:
         raise Error("ValueError: mojolearn core: " + what + " without its one child array")
     var c = _AT_I64P(unsafe_from_address=child)
     var cs = _AT_I64P(unsafe_from_address=child_schema)
-    var format = arrow_format(Int(cs[_AT_SCHEMA_FORMAT]))
+    var format = arrow_format(Int(cs[unsafe_offset=_AT_SCHEMA_FORMAT]))
     var dtype = _member_of_format(format) if format.valid() else -1
-    if Int(cs[_AT_SCHEMA_DICTIONARY]) != 0:
+    if Int(cs[unsafe_offset=_AT_SCHEMA_DICTIONARY]) != 0:
         # DECIDED: a fixed-size list whose values are a DICTIONARY stays refused. This route is the matrix read by
         # pointer from one values buffer; a dictionary's buffer holds indices, so serving it would be a decode into a
         # copy, which a struct of dictionary columns already is (`_table_plan`, table X: `_arrow_numbers`)
@@ -594,30 +594,30 @@ def arrow_fixed_list_strided(name: String, descriptor: Int, mut words: List[Int6
                     + "integer or floating values (give its columns as a struct of columns, where a dictionary of "
                     + "numbers is read as its numbers)")
     if dtype < 0:
-        raise Error("TypeError: mojolearn: " + what + " of '" + arrow_text(Int(cs[_AT_SCHEMA_FORMAT]), 16)
+        raise Error("TypeError: mojolearn: " + what + " of '" + arrow_text(Int(cs[unsafe_offset=_AT_SCHEMA_FORMAT]), 16)
                     + "' values: a matrix is read from integer or floating values (booleans are bits: give a struct "
                     + "of columns)")
-    var child_nulls = Int(c[_AT_ARRAY_NULL_COUNT])
-    if Int(c[_AT_ARRAY_N_BUFFERS]) != 2:
+    var child_nulls = Int(c[unsafe_offset=_AT_ARRAY_NULL_COUNT])
+    if Int(c[unsafe_offset=_AT_ARRAY_N_BUFFERS]) != 2:
         # lane w461 (safe input): a primitive child holds its validity and values buffers (its second was read)
         raise Error("TypeError: mojolearn: " + what + " values are an Arrow number array with "
-                    + String(Int(c[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                    + String(Int(c[unsafe_offset=_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
     var child_buffers = arrow_buffers(c, what)
-    var child_validity = Int(child_buffers[0])
+    var child_validity = Int(child_buffers[unsafe_offset=0])
     if (parent_validity != 0 and parent_nulls != 0) or (child_validity != 0 and child_nulls != 0):
         raise Error("ValueError: mojolearn: " + what + " holds a missing row or value (or does not count its nulls): "
                     + "give the matrix as a struct of columns, where a missing float is NaN")
     # lane w461 (safe input): the list's offsets and its values' span (offset + rows x size items) cannot wrap; once per
     # table, before the strided words are made (core/admission_array.mojo then checks the extents' product)
-    var child_offset = Int(c[_AT_ARRAY_OFFSET])
-    var parent_offset = Int(a[_AT_ARRAY_OFFSET])
+    var child_offset = Int(c[unsafe_offset=_AT_ARRAY_OFFSET])
+    var parent_offset = Int(a[unsafe_offset=_AT_ARRAY_OFFSET])
     if rows < 0 or child_offset < 0 or parent_offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow array of negative length or offset")
     var offset = checked_add(child_offset, checked_mul(parent_offset, size, "an Arrow list's offset"),
                              "an Arrow list's offset")
     var elements = checked_mul(rows, size, "an Arrow list's values")
     arrow_span(offset, elements)
-    var values = Int(child_buffers[1])
+    var values = Int(child_buffers[unsafe_offset=1])
     if values == 0 and elements > 0:
         raise Error("TypeError: mojolearn: " + what + " without its values buffer")
     words = List[Int64](length=22, fill=Int64(0))
@@ -639,27 +639,27 @@ def arrow_column_strided(descriptor: Int, mut words: List[Int64]) -> Bool:
     if descriptor == 0:
         return False
     var t = _AT_I64P(unsafe_from_address=descriptor)
-    var rows = Int(t[0])
-    if Int(t[1]) != 1 or Int(t[2]) != 1 or Int(t[3]) == 0 or rows <= 0:
+    var rows = Int(t[unsafe_offset=0])
+    if Int(t[unsafe_offset=1]) != 1 or Int(t[unsafe_offset=2]) != 1 or Int(t[unsafe_offset=3]) == 0 or rows <= 0:
         return False
-    var w = _AT_I64P(unsafe_from_address=Int(t[3]))
-    if Int(w[0]) != ARROW_TABLE_COLUMN_ARROW or Int(w[2]) != rows or Int(w[4]) == 0 or Int(w[5]) == 0:
+    var w = _AT_I64P(unsafe_from_address=Int(t[unsafe_offset=3]))
+    if Int(w[unsafe_offset=0]) != ARROW_TABLE_COLUMN_ARROW or Int(w[unsafe_offset=2]) != rows or Int(w[unsafe_offset=4]) == 0 or Int(w[unsafe_offset=5]) == 0:
         return False
-    var s = _AT_I64P(unsafe_from_address=Int(w[5]))
-    var a = _AT_I64P(unsafe_from_address=Int(w[4]))
-    if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0 or Int(s[_AT_SCHEMA_DICTIONARY]) != 0:
+    var s = _AT_I64P(unsafe_from_address=Int(w[unsafe_offset=5]))
+    var a = _AT_I64P(unsafe_from_address=Int(w[unsafe_offset=4]))
+    if Int(s[unsafe_offset=_AT_SCHEMA_RELEASE]) == 0 or Int(a[unsafe_offset=_AT_ARRAY_RELEASE]) == 0 or Int(s[unsafe_offset=_AT_SCHEMA_DICTIONARY]) != 0:
         return False
-    var format = arrow_format(Int(s[_AT_SCHEMA_FORMAT]))
-    if not format.valid() or Int(a[_AT_ARRAY_N_BUFFERS]) != 2 or Int(a[_AT_ARRAY_LENGTH]) != rows:
+    var format = arrow_format(Int(s[unsafe_offset=_AT_SCHEMA_FORMAT]))
+    if not format.valid() or Int(a[unsafe_offset=_AT_ARRAY_N_BUFFERS]) != 2 or Int(a[unsafe_offset=_AT_ARRAY_LENGTH]) != rows:
         return False
     var dtype = _member_of_format(format)
-    if Int(a[_AT_ARRAY_BUFFERS]) == 0:
+    if Int(a[unsafe_offset=_AT_ARRAY_BUFFERS]) == 0:
         return False  # lane w461: a NULL buffers array (was read); `_arrow_numbers` refuses it in words
-    var buffers = _AT_I64P(unsafe_from_address=Int(a[_AT_ARRAY_BUFFERS]))
-    var values = Int(buffers[1])
-    if dtype < 0 or values == 0 or (Int(buffers[0]) != 0 and Int(a[_AT_ARRAY_NULL_COUNT]) != 0):
+    var buffers = _AT_I64P(unsafe_from_address=Int(a[unsafe_offset=_AT_ARRAY_BUFFERS]))
+    var values = Int(buffers[unsafe_offset=1])
+    if dtype < 0 or values == 0 or (Int(buffers[unsafe_offset=0]) != 0 and Int(a[unsafe_offset=_AT_ARRAY_NULL_COUNT]) != 0):
         return False
-    var offset = Int(a[_AT_ARRAY_OFFSET])
+    var offset = Int(a[unsafe_offset=_AT_ARRAY_OFFSET])
     # lane w461 (safe input): a negative offset or a span that wraps is not served by pointer here; the table's own
     # admission (core/admission_table.mojo `_arrow_numbers`) then refuses it in its words. Once per table X
     if offset < 0:
@@ -772,58 +772,58 @@ def _plan_dictionary(mut plan: ArrowTablePlan, what: String, schema: Int, array:
     dictionary of a dictionary) is refused in words. Words and formats only: no element is read. Once per piece."""
     var s = _AT_I64P(unsafe_from_address=schema)
     var a = _AT_I64P(unsafe_from_address=array)
-    var ds = _AT_I64P(unsafe_from_address=Int(s[_AT_SCHEMA_DICTIONARY]))
-    var format = arrow_format(Int(ds[_AT_SCHEMA_FORMAT]))
+    var ds = _AT_I64P(unsafe_from_address=Int(s[unsafe_offset=_AT_SCHEMA_DICTIONARY]))
+    var format = arrow_format(Int(ds[unsafe_offset=_AT_SCHEMA_FORMAT]))
     var integer_index = index.valid() and (index.kind == CAST_KIND_SIGNED or index.kind == CAST_KIND_UNSIGNED)
-    if Int(ds[_AT_SCHEMA_DICTIONARY]) != 0:
+    if Int(ds[unsafe_offset=_AT_SCHEMA_DICTIONARY]) != 0:
         # (its values' format would be the inner dictionary's INDICES': never read as the column's numbers)
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary whose values are a dictionary again; "
                     + "only boolean, integer and floating Arrow columns and dictionaries of those are admitted")
     if not integer_index or not format.valid():
         raise Error("TypeError: mojolearn: " + what + " is an Arrow column of format '"
-                    + arrow_text(Int(s[_AT_SCHEMA_FORMAT]), 16) + "' (a dictionary of '"
-                    + arrow_text(Int(ds[_AT_SCHEMA_FORMAT]), 16) + "' values); only boolean, integer and floating "
+                    + arrow_text(Int(s[unsafe_offset=_AT_SCHEMA_FORMAT]), 16) + "' (a dictionary of '"
+                    + arrow_text(Int(ds[unsafe_offset=_AT_SCHEMA_FORMAT]), 16) + "' values); only boolean, integer and floating "
                     + "Arrow columns and dictionaries of those are admitted")
-    var length = Int(a[_AT_ARRAY_LENGTH])
-    var offset = Int(a[_AT_ARRAY_OFFSET])
+    var length = Int(a[unsafe_offset=_AT_ARRAY_LENGTH])
+    var offset = Int(a[unsafe_offset=_AT_ARRAY_OFFSET])
     if length != n or offset < 0:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(length)
                     + " rows (offset " + String(offset) + ") where its piece says " + String(n))
     arrow_span(offset, n)  # lane w461: once per piece
-    if Int(a[_AT_ARRAY_N_BUFFERS]) != 2:
+    if Int(a[unsafe_offset=_AT_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
-                    + String(Int(a[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                    + String(Int(a[unsafe_offset=_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
     var buffers = arrow_buffers(a, what)
-    var indices = Int(buffers[1])
+    var indices = Int(buffers[unsafe_offset=1])
     if indices == 0 and n > 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
-    var dict_array = Int(a[_AT_ARRAY_DICTIONARY])
+    var dict_array = Int(a[unsafe_offset=_AT_ARRAY_DICTIONARY])
     if dict_array == 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without its dictionary")
     var da = _AT_I64P(unsafe_from_address=dict_array)
     # the dictionary's own two structs are exports too: a released one (release word 0) holds no buffers to read
-    if Int(ds[_AT_SCHEMA_RELEASE]) == 0 or Int(da[_AT_ARRAY_RELEASE]) == 0:
+    if Int(ds[unsafe_offset=_AT_SCHEMA_RELEASE]) == 0 or Int(da[unsafe_offset=_AT_ARRAY_RELEASE]) == 0:
         raise Error("TypeError: mojolearn: " + what + "'s Arrow dictionary is already released")
-    var dict_rows = Int(da[_AT_ARRAY_LENGTH])
-    var dict_offset = Int(da[_AT_ARRAY_OFFSET])
+    var dict_rows = Int(da[unsafe_offset=_AT_ARRAY_LENGTH])
+    var dict_offset = Int(da[unsafe_offset=_AT_ARRAY_OFFSET])
     if dict_rows < 0 or dict_offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
     arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
-    if Int(da[_AT_ARRAY_N_BUFFERS]) != 2:
+    if Int(da[unsafe_offset=_AT_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array with "
-                    + String(Int(da[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                    + String(Int(da[unsafe_offset=_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
     var dict_buffers = arrow_buffers(da, what)
-    var values = Int(dict_buffers[1])
+    var values = Int(dict_buffers[unsafe_offset=1])
     if values == 0 and dict_rows > 0:
         raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array without its values buffer")
     plan.column_format(format)
     # (null_count -1: a dictionary piece is never read by pointer, `_by_pointer`)
-    var piece = ArrowPiece(n, dict_offset, Int(dict_buffers[0]), values, format, feature, start, -1)
+    var piece = ArrowPiece(n, dict_offset, Int(dict_buffers[unsafe_offset=0]), values, format, feature, start, -1)
     piece.indices = indices
     piece.index_size = index.itemsize
     piece.index_signed = index.kind == CAST_KIND_SIGNED
     piece.index_offset = offset
-    piece.index_validity = Int(buffers[0])
+    piece.index_validity = Int(buffers[unsafe_offset=0])
     piece.dict_rows = dict_rows
     plan.add(piece^)
 
@@ -837,10 +837,10 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
         raise Error("ValueError: mojolearn core: " + name + ": a table (MOJOLEARN_X_TABLE) needs its mojolearn_table "
                     + "descriptor")
     var t = _AT_I64P(unsafe_from_address=descriptor)
-    var rows = Int(t[0])
-    var cols = Int(t[1])
-    var n_pieces = Int(t[2])
-    var pieces = Int(t[3])
+    var rows = Int(t[unsafe_offset=0])
+    var cols = Int(t[unsafe_offset=1])
+    var n_pieces = Int(t[unsafe_offset=2])
+    var pieces = Int(t[unsafe_offset=3])
     if rows < 0 or cols < 1 or n_pieces < 0 or (n_pieces > 0 and pieces == 0):
         raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows, " + String(cols)
                     + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
@@ -856,11 +856,11 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
     var start = List[Int](length=cols, fill=0)
     for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
         var w = _AT_I64P(unsafe_from_address=pieces + p * _AT_PIECE_WORDS * 8)
-        var kind = Int(w[0])
-        var feature = Int(w[1])
-        var n = Int(w[2])
-        var array = Int(w[4])
-        var schema = Int(w[5])
+        var kind = Int(w[unsafe_offset=0])
+        var feature = Int(w[unsafe_offset=1])
+        var n = Int(w[unsafe_offset=2])
+        var array = Int(w[unsafe_offset=4])
+        var schema = Int(w[unsafe_offset=5])
         if feature < 0 or feature >= cols or n < 0:
             raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " fills column "
                         + String(feature) + " with " + String(n) + " rows of a table of " + String(cols) + " columns")
@@ -873,10 +873,10 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
                         + "ArrowSchema (aux)")
         var s = _AT_I64P(unsafe_from_address=schema)
         var a = _AT_I64P(unsafe_from_address=array)
-        if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0:
+        if Int(s[unsafe_offset=_AT_SCHEMA_RELEASE]) == 0 or Int(a[unsafe_offset=_AT_ARRAY_RELEASE]) == 0:
             raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
-        var format = arrow_format(Int(s[_AT_SCHEMA_FORMAT]))
-        if Int(s[_AT_SCHEMA_DICTIONARY]) != 0:
+        var format = arrow_format(Int(s[unsafe_offset=_AT_SCHEMA_FORMAT]))
+        if Int(s[unsafe_offset=_AT_SCHEMA_DICTIONARY]) != 0:
             # a DICTIONARY column (its format is its indices'): the number column it encodes when its values are
             # numbers, else refused in words. One word of the schema per piece; a plain column goes on as before
             _plan_dictionary(plan, what, schema, array, format, n, feature, start[feature])
@@ -884,24 +884,24 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
             continue
         if not format.valid():
             raise Error("TypeError: mojolearn: " + what + " is an Arrow column of format '"
-                        + arrow_text(Int(s[_AT_SCHEMA_FORMAT]), 16)
+                        + arrow_text(Int(s[unsafe_offset=_AT_SCHEMA_FORMAT]), 16)
                         + "'; only boolean, integer and floating Arrow columns and dictionaries of those are admitted")
-        var length = Int(a[_AT_ARRAY_LENGTH])
-        var offset = Int(a[_AT_ARRAY_OFFSET])
+        var length = Int(a[unsafe_offset=_AT_ARRAY_LENGTH])
+        var offset = Int(a[unsafe_offset=_AT_ARRAY_OFFSET])
         if length != n or offset < 0:
             raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(length)
                         + " rows (offset " + String(offset) + ") where its piece says " + String(n))
         arrow_span(offset, n)  # lane w461: once per piece
-        if Int(a[_AT_ARRAY_N_BUFFERS]) != 2:
+        if Int(a[unsafe_offset=_AT_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
-                        + String(Int(a[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                        + String(Int(a[unsafe_offset=_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
         var buffers = arrow_buffers(a, what)
-        var validity = Int(buffers[0])
-        var values = Int(buffers[1])
+        var validity = Int(buffers[unsafe_offset=0])
+        var values = Int(buffers[unsafe_offset=1])
         if values == 0 and n > 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow number array without its values buffer")
         plan.column_format(format)
-        plan.add(ArrowPiece(n, offset, validity, values, format, feature, start[feature], Int(a[_AT_ARRAY_NULL_COUNT])))
+        plan.add(ArrowPiece(n, offset, validity, values, format, feature, start[feature], Int(a[unsafe_offset=_AT_ARRAY_NULL_COUNT])))
         start[feature] = checked_add(start[feature], n, "a table column's piece rows")  # lane w461: no wrap
     for j in range(cols):  # small-loop(the table's columns)
         if start[j] != rows:

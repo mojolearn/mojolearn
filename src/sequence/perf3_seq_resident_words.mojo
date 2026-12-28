@@ -93,7 +93,7 @@ struct _SeqDeadOwners(Defaultable, Movable):
 comptime _SEQ_DEAD_OWNERS = SharedSlot[_SeqDeadOwners, "MojolearnXSequenceResidentDeadOwnersV4"]
 
 
-def _dead_lock(dead: UnsafePointer[_SeqDeadOwners, MutAnyOrigin]):
+def _dead_lock(dead: Pointer[_SeqDeadOwners, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](dead[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the queue's lock word (held for one list step only)
         var expected = Int64(0)
@@ -104,12 +104,12 @@ def _dead_lock(dead: UnsafePointer[_SeqDeadOwners, MutAnyOrigin]):
             return
 
 
-def _dead_unlock(dead: UnsafePointer[_SeqDeadOwners, MutAnyOrigin]):
+def _dead_unlock(dead: Pointer[_SeqDeadOwners, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](dead[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _dead() raises -> UnsafePointer[_SeqDeadOwners, MutAnyOrigin]:
+def _dead() raises -> Pointer[_SeqDeadOwners, MutAnyOrigin]:
     return _SEQ_DEAD_OWNERS.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 

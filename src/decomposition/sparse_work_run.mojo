@@ -510,7 +510,7 @@ def onenorm_exact[DEVICE: Bool](a: SpCsr, turned: SpCsr) raises -> OneNorm:
     var rest = e.a.no_word.at()
     e.back.words[LN_SUM](n, turned.nnz() // n + 1, WkArgs(), rest, e.widest.at(), rest)
     var k = e.pick(1)
-    made.estimate = dv(e.fold.fold[FD_MOST](e.a, e.widest.at() + k, 1))
+    made.estimate = dv(e.fold.fold[FD_MOST](e.a, e.widest.at().unsafe_offset(k), 1))
     a.val.keep()  # read by the uploads the wait ended
     turned.val.keep()
     made.v.host[k] = D64_ONE
@@ -589,7 +589,7 @@ def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, 
         if step > 1:
             # the best unit vector's own row is the widest: no other column can do better
             var most = e.fold.fold[FD_MOST](e.a, e.widest.at(), n)
-            var own = e.fold.fold[FD_MOST](e.a, e.widest.at() + at_best, 1)
+            var own = e.fold.fold[FD_MOST](e.a, e.widest.at().unsafe_offset(at_best), 1)
             if own == most:
                 break
         # the widest rows, those not visited first
@@ -712,7 +712,7 @@ def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64
         run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
         var before = dv(fold.fold[FD_MOST](run, rows.at(), n))
         for j in range(degree):  # driver-loop: over the terms of the series
-            run.words[SM_MUL](count, work, WkArgs(width=width), p.at(), q.at(), w.at() + 3 * j)
+            run.words[SM_MUL](count, work, WkArgs(width=width), p.at(), q.at(), w.at().unsafe_offset(3 * j))
             swap(p, q)
             run.words[SM_ADD](count, 1, WkArgs(), p.at(), f.at(), none)
             run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)

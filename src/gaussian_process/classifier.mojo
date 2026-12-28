@@ -228,7 +228,7 @@ def gpc_ovr_combine_host(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n
     var ctx = _family_ctx()
     var hin = ctx.enqueue_create_host_buffer[DType.uint64](n * k)
     for c in range(k):
-        unsafe_memcpy(dest=hin.unsafe_ptr() + c * n, src=_GU(unsafe_from_address=col_addrs[c]), count=n)
+        unsafe_memcpy(dest=hin.unsafe_ptr().unsafe_offset(c * n), src=_GU(unsafe_from_address=col_addrs[c]), count=n)
     var din = ctx.enqueue_create_buffer[DType.uint64](n * k)
     ctx.enqueue_copy(dst_buf=din, src_ptr=hin.unsafe_ptr())
     var dout = ctx.enqueue_create_buffer[DType.uint64](n * k)

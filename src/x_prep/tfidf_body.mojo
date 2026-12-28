@@ -90,18 +90,18 @@ def tfidf_csr_row[norm: Int, use_idf: Bool, sublinear: Bool](row: Int, indptr: _
                                                              dst: _F32A, idf: _F32A):
     """Row `row` of a CSR (int64 row starts, int32 columns, float32 values): its weighted values into `dst` at the same
     positions, then divided by the row's norm (none for TFIDF_NORM_NONE). `src` and `dst` may be one buffer."""
-    var lo = Int(indptr[row])
-    var hi = Int(indptr[row + 1])
+    var lo = Int(indptr[unsafe_offset=row])
+    var hi = Int(indptr[unsafe_offset=row + 1])
     var s = Float32(0)
     for k in range(lo, hi):  # the row's stored values, ascending column: THE ORDER of the norm's fold
-        var v = tfidf_value[use_idf, sublinear](src[k], idf[Int(indices[k])])
-        dst[k] = v
+        var v = tfidf_value[use_idf, sublinear](src[unsafe_offset=k], idf[unsafe_offset=Int(indices[unsafe_offset=k])])
+        dst[unsafe_offset=k] = v
         comptime if norm >= 0:
             s = row_norm_take(norm, s, v)
     comptime if norm >= 0:
         var t = row_norm_finish(norm, s)
         for k in range(lo, hi):  # the row's stored values, divided by its norm
-            dst[k] = div(dst[k], t)
+            dst[unsafe_offset=k] = div(dst[unsafe_offset=k], t)
 
 
 def _host_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, indptr: Int, indices: Int, src: Int, dst: Int,
@@ -119,7 +119,7 @@ def _host_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, indptr: Int
             tfidf_csr_row[norm, use_idf, sublinear](r, ip, ix, sp, dp, fp)
 
     if items > 0:
-        host_parallelize(_item, items, Int(ip[rows]) * 4)
+        host_parallelize(_item, items, Int(ip[unsafe_offset=rows]) * 4)
 
 
 def tfidf_csr_host(rows: Int, indptr: Int, indices: Int, src: Int, dst: Int, idf: Int, norm: Int, use_idf: Bool,
@@ -179,7 +179,7 @@ def _dev_i64(buf: DeviceBuffer[DType.int64]) -> _I64A:
 def _device_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, cols: Int, indptr: Int, indices: Int,
                                                            src: Int, dst: Int, idf: Int) raises:
     """Upload the CSR once, one launch over the rows, the weighted values read back once into `dst`."""
-    var nnz = Int(_I64U(unsafe_from_address=indptr)[rows])
+    var nnz = Int(_I64U(unsafe_from_address=indptr)[unsafe_offset=rows])
     if rows <= 0 or nnz <= 0:
         return
     var ctx = process_ctx["MojolearnTextFeaturesGpuContextV1"]()
@@ -266,7 +266,7 @@ def tfidf_fit_device(rows: Int, cols: Int, indptr: Int, indices: Int, smooth: Bo
     (`csr_document_frequency`, then `tfidf_idf`)."""
     if cols <= 0:
         return
-    var nnz = Int(_I64U(unsafe_from_address=indptr)[rows]) if rows > 0 else 0
+    var nnz = Int(_I64U(unsafe_from_address=indptr)[unsafe_offset=rows]) if rows > 0 else 0
     var ctx = process_ctx["MojolearnTextFeaturesGpuContextV1"]()
     var d_idx = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
     var d_cnt = ctx.enqueue_create_buffer[DType.int32](cols)
@@ -299,21 +299,21 @@ def csr_document_frequency(rows: Int, cols: Int, indptr: Int, indices: Int, mut 
     var ix = _I32A(unsafe_from_address=indices)
     var parts = min((rows + _ROWS_PER_ITEM - 1) // _ROWS_PER_ITEM, _DF_PARTS)
     if parts <= 1:
-        for k in range(Int(ip[0]), Int(ip[rows])):  # driver-loop: over the stored entries (one small range)
-            df[Int(ix[k])] += 1
+        for k in range(Int(ip[unsafe_offset=0]), Int(ip[unsafe_offset=rows])):  # driver-loop: over the stored entries (one small range)
+            df[Int(ix[unsafe_offset=k])] += 1
         return
     var counts = List[Int32](length=parts * cols, fill=Int32(0))
     var counts_at = Int(counts.unsafe_ptr())
     var span = (rows + parts - 1) // parts
 
     def _range(t: Int) {imm ip, imm ix, imm counts_at, imm rows, imm cols, imm span}:
-        var mine = _I32U(unsafe_from_address=counts_at) + t * cols
+        var mine = _I32U(unsafe_from_address=counts_at).unsafe_offset(t * cols)
         var first = min(t * span, rows)
         var last = min(first + span, rows)
-        for k in range(Int(ip[first]), Int(ip[last])):  # driver-loop: over one row range's stored entries
-            mine[Int(ix[k])] += 1
+        for k in range(Int(ip[unsafe_offset=first]), Int(ip[unsafe_offset=last])):  # driver-loop: over one row range's stored entries
+            mine[unsafe_offset=Int(ix[unsafe_offset=k])] += 1
 
-    host_parallelize(_range, parts, Int(ip[rows]))
+    host_parallelize(_range, parts, Int(ip[unsafe_offset=rows]))
     var df_at = Int(df.unsafe_ptr())
     var blocks = (cols + _DF_COLS_PER_ITEM - 1) // _DF_COLS_PER_ITEM
 
@@ -325,8 +325,8 @@ def csr_document_frequency(rows: Int, cols: Int, indptr: Int, indices: Int, mut 
         for c in range(b * _DF_COLS_PER_ITEM, min((b + 1) * _DF_COLS_PER_ITEM, cols)):  # one block's columns
             var total = 0
             for t in range(parts):  # small-loop(the row ranges: at most _DF_PARTS)
-                total += Int(mine[t * cols + c])
-            out_df[c] = total
+                total += Int(mine[unsafe_offset=t * cols + c])
+            out_df[unsafe_offset=c] = total
 
     host_parallelize(_sum, blocks, parts * cols)
     _ = len(counts)

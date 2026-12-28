@@ -81,8 +81,8 @@ def native_archive_text_cells(mut member: NativeArchiveDecoded) raises:
             except problem:
                 if first_error.byte_length() == 0:
                     first_error = String(problem)
-            (output + unit).unsafe_write(cell^)
-        failures[task] = first_error^
+            (output.unsafe_offset(unit)).unsafe_write(cell^)
+        failures[unsafe_offset=task] = first_error^
     host_parallelize(decode, tasks)
     # Chunks cover ordered disjoint intervals. The first failing worker's
     # first error is therefore the first logical text-cell error. This scan
@@ -128,9 +128,9 @@ def native_archive_read_status(raw: ArchiveSpan, python_minor: Int, python_micro
     var output = members.unsafe_ptr()
     def decode(unit: Int) {imm raw, imm dp, imm indices, imm output, imm python_minor, imm python_micro, imm library}:
         try:
-            output[unit] = native_archive_member(raw, dp[], indices[unit], python_minor, python_micro, library)
+            output[unsafe_offset=unit] = native_archive_member(raw, dp[], indices[unsafe_offset=unit], python_minor, python_micro, library)
         except problem:
-            output[unit].error = String(problem)
+            output[unsafe_offset=unit].error = String(problem)
     host_parallelize(decode, len(selected))
     _ = selected
     _ = directory

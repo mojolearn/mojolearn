@@ -192,10 +192,10 @@ def quantize_pair_kernel[ridx_stats: Bool = False](
             # pair the permuted plane would have held here and the
             # positional load in `qh_hist_gather_kernel` stays correct
             # unchanged.
-            src = Int((indices + pos).unsafe_load[invariant=True]())
-        var q1 = hist2_quantize((stats + src).unsafe_load[invariant=True](), fixed_scale, u)
+            src = Int((indices.unsafe_offset(pos)).unsafe_load[invariant=True]())
+        var q1 = hist2_quantize((stats.unsafe_offset(src)).unsafe_load[invariant=True](), fixed_scale, u)
         var q2 = hist2_quantize(
-            (stats + (stat_line_size + src)).unsafe_load[invariant=True](), fixed_scale, u
+            (stats.unsafe_offset(stat_line_size + src)).unsafe_load[invariant=True](), fixed_scale, u
         )
         var pair = SIMD[DType.int32, 2](q1, q2)
         q_stats.unsafe_store(pos, bitcast[DType.uint64, 1](pair)[0])
@@ -210,7 +210,7 @@ def qh_add_row(
     bins_line_size: Int,
     bins_p: MutPointer[UInt32, MutAnyOrigin],
     tid: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -224,7 +224,7 @@ def qh_add_row(
     never reads -- `bin < folds` bounds every flush, the ladder's own drop.
     """
     for w in range(words):
-        var ci = (bins_p + (w * bins_line_size + row)).unsafe_load[invariant=True]()
+        var ci = (bins_p.unsafe_offset(w * bins_line_size + row)).unsafe_load[invariant=True]()
         comptime for i in range(4):
             var j = (tid + i) & 3
             var bin = Int((ci >> UInt32(24 - 8 * j)) & UInt32(255))
@@ -250,7 +250,7 @@ def qh_flush(
     hist_block_offset: Int,
     hist_cell_count: Int,
     q_acc: MutPointer[Int32, MutAnyOrigin],
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -266,7 +266,7 @@ def qh_flush(
     var span = f_count * QH_BINS * QH_STATS
     var idx = tid
     while idx < span:
-        var q = smem[idx]
+        var q = smem[unsafe_offset=idx]
         if q != Int32(0):
             var f_local = idx >> 9
             var bin = (idx >> 1) & (QH_BINS - 1)
@@ -329,9 +329,9 @@ def qh_hist_kernel(
     var feature_offset = group_id * QH_GROUP_FEATURES
     var f_count = min(f_count_in - feature_offset, QH_GROUP_FEATURES)
     var words = (f_count + 3) // 4
-    var bins_p = bins + Int(cindex_base_in) + bins_line_size * (
+    var bins_p = bins.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         group_id * QH_GROUP_WORDS
-    )
+    ))
 
     # DEV 1914: XGBoost's min-work trim -- a small partition activates
     # ceil(rows / kMinItemsPerBlock) replicas, the rest return here.
@@ -352,7 +352,7 @@ def qh_hist_kernel(
     ]()
     var z = tid
     while z < QH_SMEM:
-        smem[z] = Int32(0)
+        smem[unsafe_offset=z] = Int32(0)
         z += QH_BLOCK
     barrier()
 
@@ -360,7 +360,7 @@ def qh_hist_kernel(
     var stride = active_block_count * QH_BLOCK
     var pend = p_offset + p_size
     while pos < pend:
-        var pair = bitcast[DType.int32, 2]((q_stats + pos).unsafe_load[invariant=True]())
+        var pair = bitcast[DType.int32, 2]((q_stats.unsafe_offset(pos)).unsafe_load[invariant=True]())
         qh_add_row(pair, words, pos, bins_line_size, bins_p, tid, smem)
         pos += stride
 
@@ -409,9 +409,9 @@ def qh_hist_gather_kernel(
     var feature_offset = group_id * QH_GROUP_FEATURES
     var f_count = min(f_count_in - feature_offset, QH_GROUP_FEATURES)
     var words = (f_count + 3) // 4
-    var bins_p = cindex + Int(cindex_base_in) + bins_line_size * (
+    var bins_p = cindex.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         group_id * QH_GROUP_WORDS
-    )
+    ))
 
     var active_block_count = (
         p_size + QH_MIN_ITEMS_PER_BLOCK - 1
@@ -430,7 +430,7 @@ def qh_hist_gather_kernel(
     ]()
     var z = tid
     while z < QH_SMEM:
-        smem[z] = Int32(0)
+        smem[unsafe_offset=z] = Int32(0)
         z += QH_BLOCK
     barrier()
 
@@ -438,8 +438,8 @@ def qh_hist_gather_kernel(
     var stride = active_block_count * QH_BLOCK
     var pend = p_offset + p_size
     while pos < pend:
-        var row = Int((indices + pos).unsafe_load[invariant=True]())
-        var pair = bitcast[DType.int32, 2]((q_stats + pos).unsafe_load[invariant=True]())
+        var row = Int((indices.unsafe_offset(pos)).unsafe_load[invariant=True]())
+        var pair = bitcast[DType.int32, 2]((q_stats.unsafe_offset(pos)).unsafe_load[invariant=True]())
         qh_add_row(pair, words, row, bins_line_size, bins_p, tid, smem)
         pos += stride
 
@@ -521,7 +521,7 @@ def qh_add_row_skip(
     bins_line_size: Int,
     bins_p: MutPointer[UInt32, MutAnyOrigin],
     rot_skip: SIMD[DType.int32, QH_GROUP_FEATURES],
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -533,7 +533,7 @@ def qh_add_row_skip(
     per thread so the index stays comptime (registers, no local array)."""
     comptime for w in range(QH_GROUP_WORDS):
         if w < words:
-            var ci = (bins_p + (w * bins_line_size + row)).unsafe_load[invariant=True]()
+            var ci = (bins_p.unsafe_offset(w * bins_line_size + row)).unsafe_load[invariant=True]()
             comptime for i in range(4):
                 var j = (tid + i) & 3
                 var bin = Int((ci >> UInt32(24 - 8 * j)) & UInt32(255))
@@ -585,9 +585,9 @@ def qh_hist_skip_kernel[gather: Bool](
     var feature_offset = group_id * QH_GROUP_FEATURES
     var f_count = min(f_count_in - feature_offset, QH_GROUP_FEATURES)
     var words = (f_count + 3) // 4
-    var bins_p = cindex + Int(cindex_base_in) + bins_line_size * (
+    var bins_p = cindex.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         group_id * QH_GROUP_WORDS
-    )
+    ))
 
     var active_block_count = (
         p_size + QH_MIN_ITEMS_PER_BLOCK - 1
@@ -617,7 +617,7 @@ def qh_hist_skip_kernel[gather: Bool](
     ]()
     var z = tid
     while z < QH_SMEM:
-        smem[z] = Int32(0)
+        smem[unsafe_offset=z] = Int32(0)
         z += QH_BLOCK
     barrier()
 
@@ -628,8 +628,8 @@ def qh_hist_skip_kernel[gather: Bool](
     while pos < pend:
         var row = pos
         comptime if gather:
-            row = Int((indices + pos).unsafe_load[invariant=True]())
-        var pair = bitcast[DType.int32, 2]((q_stats + pos).unsafe_load[invariant=True]())
+            row = Int((indices.unsafe_offset(pos)).unsafe_load[invariant=True]())
+        var pair = bitcast[DType.int32, 2]((q_stats.unsafe_offset(pos)).unsafe_load[invariant=True]())
         tot += pair
         qh_add_row_skip(
             pair, words, row, bins_line_size, bins_p, rot_skip, smem, tid
@@ -653,7 +653,7 @@ def qh_hist_skip_kernel[gather: Bool](
             for k in range(16):
                 var b = (sub << 4) + k
                 if b != s:
-                    part += smem[(f_local << 9) + (b << 1) + stat]
+                    part += smem[unsafe_offset=(f_local << 9) + (b << 1) + stat]
             _ = Atomic.fetch_add[ordering = Ordering.RELAXED](
                 smem.unsafe_offset((f_local << 9) + (s << 1) + stat), -part
             )
@@ -719,23 +719,23 @@ def qh_mode_bins_kernel(
             + Int(feature_fold_offset.unsafe_load(fid))
             + tid
         )
-    vals[tid] = v
-    bins[tid] = Int32(tid)
+    vals[unsafe_offset=tid] = v
+    bins[unsafe_offset=tid] = Int32(tid)
     barrier()
     var half = QH_MODE_BLOCK // 2
     while half > 0:
         if tid < half:
-            var ov = vals[tid + half]
-            var ob = bins[tid + half]
-            var mv = vals[tid]
-            var mb = bins[tid]
+            var ov = vals[unsafe_offset=tid + half]
+            var ob = bins[unsafe_offset=tid + half]
+            var mv = vals[unsafe_offset=tid]
+            var mb = bins[unsafe_offset=tid]
             if ov > mv or (ov == mv and ob < mb):
-                vals[tid] = ov
-                bins[tid] = ob
+                vals[unsafe_offset=tid] = ov
+                bins[unsafe_offset=tid] = ob
         barrier()
         half //= 2
     if tid == 0:
-        var best = Int(bins[0])
-        if not (vals[0] > Float32(0.0)):
+        var best = Int(bins[unsafe_offset=0])
+        if not (vals[unsafe_offset=0] > Float32(0.0)):
             best = QH_BINS
         skip_bins.unsafe_store(fid, UInt32(best))

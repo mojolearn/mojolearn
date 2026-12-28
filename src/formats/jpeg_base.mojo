@@ -65,19 +65,19 @@ def _hex2(m: Int) -> String:
 
 @always_inline
 def jpeg_byte(addr: Int, at: Int) -> Int:
-    return Int(_U8P(unsafe_from_address=addr)[at])
+    return Int(_U8P(unsafe_from_address=addr)[unsafe_offset=at])
 
 
 @always_inline
 def jpeg_put(dst: Int, index: Int, item: Int, value: Int):
     """Sample `index` of the output as a little-endian word of `item` bytes (1, 2 or 4)."""
     var p = _U8P(unsafe_from_address=dst + index * item)
-    p[0] = UInt8(value & 255)
+    p[unsafe_offset=0] = UInt8(value & 255)
     if item >= 2:
-        p[1] = UInt8((value >> 8) & 255)
+        p[unsafe_offset=1] = UInt8((value >> 8) & 255)
     if item == 4:
-        p[2] = UInt8((value >> 16) & 255)
-        p[3] = UInt8((value >> 24) & 255)
+        p[unsafe_offset=2] = UInt8((value >> 16) & 255)
+        p[unsafe_offset=3] = UInt8((value >> 24) & 255)
 
 
 @always_inline

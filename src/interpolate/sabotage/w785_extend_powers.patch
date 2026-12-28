@@ -3,6 +3,6 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 +++ b/interpolate/piece_cells.mojo
 @@ -851,3 +851,3 @@
          for j in range(a.i9):
--            dst[j * step] = D64_ZERO if j < lacks else src[(j - lacks) * layer]
-+            dst[j * step] = D64_ZERO if j >= have else src[j * layer]  # SABOTAGE (w785-extend-powers): the lowest are 0
+-            dst[unsafe_offset=j * step] = D64_ZERO if j < lacks else src[unsafe_offset=(j - lacks) * layer]
++            dst[unsafe_offset=j * step] = D64_ZERO if j >= have else src[unsafe_offset=j * layer]  # SABOTAGE (w785-extend-powers): the lowest are 0
          return

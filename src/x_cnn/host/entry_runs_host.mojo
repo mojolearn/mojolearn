@@ -18,8 +18,9 @@ text a missing Python entry raised. RES_ALLOC_NOFILL is the zero-filled
 allocation here (the host image never had an unfilled one; the doors ask
 for it only on a mixed binding).
 """
+from std.memory.alloc import unsafe_alloc
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, copy_f32
-from std.memory import alloc, unsafe_memcpy, unsafe_memset_zero
+from std.memory import unsafe_memcpy, unsafe_memset_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
@@ -119,14 +120,14 @@ def _bn_prm(p: List[Int]) raises -> List[Int32]:
 def res_alloc_run(p: List[Int]) raises -> Int:
     _need(p, 1, "res_alloc")
     var nn = p[0]
-    var ptr = alloc[Float32](nn if nn > 0 else 1)
+    var ptr = unsafe_alloc[Float32](nn if nn > 0 else 1)
     unsafe_memset_zero(ptr, nn if nn > 0 else 1)
     return Int(ptr)
 
 
 def res_free_run(a: List[Int]) raises -> Int:
     _addrs(a, 1)
-    f32_ptr(a[0]).free()
+    f32_ptr(a[0]).unsafe_free()
     return 0
 
 
@@ -465,7 +466,7 @@ def graph_op_run(a: List[Int], p: List[Int]) raises -> Int:
     var pa = f32_ptr(a[2])
     var r = graph_op_impl(va, vb, aux, t[0], t[1], kind)
     copy_f32(r.unsafe_ptr(), po, n * F)
-    copy_f32(r.unsafe_ptr() + n * F, pa, naux)
+    copy_f32(r.unsafe_ptr().unsafe_offset(n * F), pa, naux)
     return n * F
 
 
@@ -626,7 +627,7 @@ def _float_words(address: Int, count: Int) raises -> List[Float64]:
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     var out = List[Float64](capacity=count)
     for i in range(count):  # small-loop(validated native launch scalar words)
-        out.append(source[i])
+        out.append(source[unsafe_offset=i])
     return out^
 
 

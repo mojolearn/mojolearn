@@ -390,27 +390,27 @@ def rbc_knn_before(
 
 @always_inline
 def rbc_knn_merge_kern(
-    s_ak: UnsafePointer[
+    s_ak: Pointer[
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
     ],
-    s_av: UnsafePointer[
+    s_av: Pointer[
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
     ],
-    s_ck: UnsafePointer[
+    s_ck: Pointer[
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
     ],
-    s_cv: UnsafePointer[
+    s_cv: Pointer[
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
     ],
-    s_flag: UnsafePointer[
+    s_flag: Pointer[
         Scalar[DType.int32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -436,7 +436,7 @@ def rbc_knn_merge_kern(
     """
     barrier()
     if tid == 0:
-        s_flag[0] = Int32(0)
+        s_flag[unsafe_offset=0] = Int32(0)
     barrier()
 
     # THE ADMISSION GUARD, and it is what makes the quadratic merge
@@ -445,15 +445,15 @@ def rbc_knn_merge_kern(
     # skipped. `<=` and not `<`: a candidate that TIES with the k-th can
     # still displace it on the index tie-break, and being too permissive
     # costs one merge where being too strict loses an answer.
-    var tau = s_ak[k - 1]
+    var tau = s_ak[unsafe_offset=k - 1]
     var mine = key
     var mine_v = val
     if mine_v == RBC_KNN_SENTINEL_V:
         mine = RBC_FLT_MAX
     elif mine <= tau:
-        s_flag[0] = Int32(1)
+        s_flag[unsafe_offset=0] = Int32(1)
     barrier()
-    if s_flag[0] == Int32(0):
+    if s_flag[unsafe_offset=0] == Int32(0):
         return
 
     # The concatenation: the answer first, this batch after it. The array
@@ -462,23 +462,23 @@ def rbc_knn_merge_kern(
     # cannot be displaced by an offered sentinel and change the payload.
     var n = k + RBC_KNN_TPB
     if tid < k:
-        s_ck[tid] = s_ak[tid]
-        s_cv[tid] = s_av[tid]
-    s_ck[k + tid] = mine
-    s_cv[k + tid] = mine_v
+        s_ck[unsafe_offset=tid] = s_ak[unsafe_offset=tid]
+        s_cv[unsafe_offset=tid] = s_av[unsafe_offset=tid]
+    s_ck[unsafe_offset=k + tid] = mine
+    s_cv[unsafe_offset=k + tid] = mine_v
     barrier()
 
     var p = tid
     while p < n:
-        var kp = s_ck[p]
-        var vp = s_cv[p]
+        var kp = s_ck[unsafe_offset=p]
+        var vp = s_cv[unsafe_offset=p]
         var rank = 0
         for q in range(n):
-            if rbc_knn_before(s_ck[q], s_cv[q], q, kp, vp, p):
+            if rbc_knn_before(s_ck[unsafe_offset=q], s_cv[unsafe_offset=q], q, kp, vp, p):
                 rank += 1
         if rank < k:
-            s_ak[rank] = kp
-            s_av[rank] = vp
+            s_ak[unsafe_offset=rank] = kp
+            s_av[unsafe_offset=rank] = vp
         p += RBC_KNN_TPB
     barrier()
 
@@ -574,8 +574,8 @@ def rbc_knn_kernel(
     # -- the answer starts empty -------------------------------------------
     var t = tid
     while t < k:
-        s_ak[t] = RBC_FLT_MAX
-        s_av[t] = RBC_KNN_SENTINEL_V
+        s_ak[unsafe_offset=t] = RBC_FLT_MAX
+        s_av[unsafe_offset=t] = RBC_KNN_SENTINEL_V
         t += RBC_KNN_TPB
     barrier()
 
@@ -595,14 +595,14 @@ def rbc_knn_kernel(
 
     # `D` in TRUE distance space: bounds 1, 2 and 3 are all statements
     # about true distances, which is the whole of DEVIATION 564.
-    var d_bound = rbc_true_dist(metric, s_ak[k - 1])
+    var d_bound = rbc_true_dist(metric, s_ak[unsafe_offset=k - 1])
     var three_d = Float32(3.0) * d_bound
     barrier()
 
     t = tid
     while t < k:
-        s_ak[t] = RBC_FLT_MAX
-        s_av[t] = RBC_KNN_SENTINEL_V
+        s_ak[unsafe_offset=t] = RBC_FLT_MAX
+        s_av[unsafe_offset=t] = RBC_KNN_SENTINEL_V
         t += RBC_KNN_TPB
     barrier()
 
@@ -614,7 +614,7 @@ def rbc_knn_kernel(
             lane_cmp = rbc_cmp_dist(
                 x, x_base, r, lane_l * n_cols, n_cols, metric, metric_arg
             )
-        s_ld[tid] = lane_cmp
+        s_ld[unsafe_offset=tid] = lane_cmp
         barrier()
 
         var j_max = n_landmarks - l0
@@ -623,7 +623,7 @@ def rbc_knn_kernel(
 
         for j in range(j_max):
             var lm = l0 + j
-            var dl = rbc_true_dist(metric, s_ld[j])
+            var dl = rbc_true_dist(metric, s_ld[unsafe_offset=j])
             var radius = r_radius.unsafe_load(lm)
 
             # bound 2, Cayton. `D` and NOT `tau`; see the header.
@@ -633,7 +633,7 @@ def rbc_knn_kernel(
             # bound 1. `thresh` is `min(tau, D)`, both of which are upper
             # bounds on d_k(q); `tau` is re-read here because it may have
             # tightened while the previous landmarks were walked.
-            var tau = rbc_true_dist(metric, s_ak[k - 1])
+            var tau = rbc_true_dist(metric, s_ak[unsafe_offset=k - 1])
             var thresh = tau
             if d_bound < thresh:
                 thresh = d_bound
@@ -650,7 +650,7 @@ def rbc_knn_kernel(
                 # the top of every batch keeps the high-side stop valid:
                 # a later batch is compared against a threshold no larger
                 # than the one that already failed to stop it.
-                tau = rbc_true_dist(metric, s_ak[k - 1])
+                tau = rbc_true_dist(metric, s_ak[unsafe_offset=k - 1])
                 thresh = tau
                 if d_bound < thresh:
                     thresh = d_bound
@@ -695,18 +695,18 @@ def rbc_knn_kernel(
         barrier()
 
     # -- the answer, and the work it took ----------------------------------
-    s_cnt[tid] = Int32(my_dists)
+    s_cnt[unsafe_offset=tid] = Int32(my_dists)
     barrier()
     if tid == 0:
         var total = Int32(0)
         for e in range(RBC_KNN_TPB):
-            total += s_cnt[e]
+            total += s_cnt[unsafe_offset=e]
         dist_count.unsafe_store(query_id, total)
 
     var o = tid
     while o < k:
-        var kv = s_ak[o]
-        var vv = s_av[o]
+        var kv = s_ak[unsafe_offset=o]
+        var vv = s_av[unsafe_offset=o]
         if vv == RBC_KNN_SENTINEL_V:
             out_inds.unsafe_store(query_id * k + o, Int32(-1))
             out_dists.unsafe_store(query_id * k + o, RBC_FLT_MAX)

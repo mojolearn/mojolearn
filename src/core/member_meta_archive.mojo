@@ -1307,7 +1307,7 @@ def _starts(bytes: Int, length: Int, tag: String) -> Bool:
     var want = tag.as_bytes()
     var have = _BytePtr(unsafe_from_address=bytes)
     for k in range(16):  # small-loop(the tag's 16 bytes)
-        if have[k] != want[k]:
+        if have[unsafe_offset=k] != want[k]:
             return False
     return True
 
@@ -1472,7 +1472,7 @@ struct _Reader(Movable):
         var at = _BytePtr(unsafe_from_address=self.base + self.pos)
         var value = UInt64(0)
         for k in range(8):  # small-loop(the 8 bytes of one word)
-            value |= at[k].cast[DType.uint64]() << UInt64(8 * k)
+            value |= at[unsafe_offset=k].cast[DType.uint64]() << UInt64(8 * k)
         self.pos += 8
         return value
 
@@ -1806,11 +1806,11 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
         # (lane parity-wiring, PW-4) a float32 view: its elements widened exactly as they are written
         var src32 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=v.lent_data)
         for k in range(count):  # small-loop(the numbers of one value, once per save)
-            w.number(Float64(src32[k]))
+            w.number(Float64(src32[unsafe_offset=k]))
     else:
         var src = lent_f64_ptr(v)
         for k in range(count):  # small-loop(the numbers of one value, once per save)
-            w.number(src[k])
+            w.number(src[unsafe_offset=k])
     _ = len(v.numbers)  # read through `src` above (an owned value's elements)
     w.texts(v.keys)
     w.int64s(v.exact)
@@ -2245,7 +2245,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
                     + " are not int64 handles")
             var handles = List[Int](capacity=m)
             for k in range(m):  # small-loop(the held states of one state, read before any is saved)
-                handles.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.data)[k]))
+                handles.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.data)[unsafe_offset=k]))
             w.word(_FORM_NAMED)
             w.word(m)
             for k in range(m):  # small-loop(the held states of one state)
@@ -2545,7 +2545,7 @@ def _labels_of_state(made: MemberNamed, labels: List[MemberLabels]) raises:
         _ = member_call(made.plan.member, MEMBER_OP_EXPORT, scalars)
         whole = (scalars.dst.dense_host(MEMBER_F64) and scalars.dst.cols >= 1
                  and Float64(labels[0].count()) >= MutPointer[Float64, MutUntrackedOrigin](
-                     unsafe_from_address=scalars.dst.data)[0])
+                     unsafe_from_address=scalars.dst.data)[unsafe_offset=0])
     elif made.plan.family == MEMBER_FAMILY_ENSEMBLE and made.plan.kind == META_MULTI_CLASSIFIER:
         var view = seam_meta_state_view(made.state)
         whole = len(labels) == len(view.plans)
@@ -3402,9 +3402,9 @@ def _read_labels(mut r: _Reader, est: String, mut objects: Bool) raises -> Membe
         var text = _BytePtr(unsafe_from_address=address)
         var nuls = 0
         for k in range(n):  # small-loop(the bytes of the class names, once per load)
-            if text[k] == 0:
+            if text[unsafe_offset=k] == 0:
                 nuls += 1
-        if count < 1 or nuls != count or text[n - 1] != 0:
+        if count < 1 or nuls != count or text[unsafe_offset=n - 1] != 0:
             raise Error("ValueError: mojolearn: the model bytes are malformed: the TEXT classes are not " + String(count)
                 + " NUL-ended values")
         return member_labels_text_restore(address, count, est)

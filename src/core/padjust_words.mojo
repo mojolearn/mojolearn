@@ -97,22 +97,22 @@ def pj_step(srt: PW, m: Int, method: Int, cm: D64, q: PW):
         var running = D64_ONE
         var l = m - 1
         while l >= 0:  # serial by nature: the running minimum of one set (pj_scan_unit is the chunked form)
-            var v = pj_form(method, srt[l], l, m, cm)
+            var v = pj_form(method, srt[unsafe_offset=l], l, m, cm)
             if dlt(v, running):
                 running = v
-            q[l] = running
+            q[unsafe_offset=l] = running
             l -= 1
         return
     if method == ADJ_HOLM or method == ADJ_HOLM_SIDAK:
         var running = D64_ZERO
         for l in range(m):  # serial by nature: the running maximum of one set
-            var v = pj_form(method, srt[l], l, m, cm)
+            var v = pj_form(method, srt[unsafe_offset=l], l, m, cm)
             if dgt(v, running):
                 running = v
-            q[l] = running if dlt(running, D64_ONE) else D64_ONE
+            q[unsafe_offset=l] = running if dlt(running, D64_ONE) else D64_ONE
         return
     for l in range(m):  # the positionless forms of one set
-        q[l] = pj_form(method, srt[l], l, m, cm)
+        q[unsafe_offset=l] = pj_form(method, srt[unsafe_offset=l], l, m, cm)
 
 
 @always_inline
@@ -128,7 +128,7 @@ def pj_positionless(method: Int) -> Bool:
 
 @always_inline
 def pj_form_unit(l: Int, srt: PW, m: Int, method: Int, cm: D64, q: PW):
-    q[l] = pj_form(method, srt[l], l, m, cm)
+    q[unsafe_offset=l] = pj_form(method, srt[unsafe_offset=l], l, m, cm)
 
 
 @always_inline
@@ -136,14 +136,14 @@ def pj_extremum_unit(c: Int, m: Int, q: PW, ext: PW, down: Bool):
     """Chunk c's extremum of the forms (a minimum when `down`, else a maximum)."""
     var lo = c * PJ_CHUNK
     var hi = min(lo + PJ_CHUNK, m)
-    var e = q[lo]
+    var e = q[unsafe_offset=lo]
     for l in range(lo + 1, hi):  # the chunk's positions
         if down:
-            if dlt(q[l], e):
-                e = q[l]
-        elif dgt(q[l], e):
-            e = q[l]
-    ext[c] = e
+            if dlt(q[unsafe_offset=l], e):
+                e = q[unsafe_offset=l]
+        elif dgt(q[unsafe_offset=l], e):
+            e = q[unsafe_offset=l]
+    ext[unsafe_offset=c] = e
 
 
 def pj_starts(nc: Int, ext: PW, starts: PW, down: Bool):
@@ -153,16 +153,16 @@ def pj_starts(nc: Int, ext: PW, starts: PW, down: Bool):
         var running = D64_ONE
         var c = nc - 1
         while c >= 0:  # the chunks, from the top
-            starts[c] = running
-            if dlt(ext[c], running):
-                running = ext[c]
+            starts[unsafe_offset=c] = running
+            if dlt(ext[unsafe_offset=c], running):
+                running = ext[unsafe_offset=c]
             c -= 1
     else:
         var running = D64_ZERO
         for c in range(nc):  # the chunks, from the bottom
-            starts[c] = running
-            if dgt(ext[c], running):
-                running = ext[c]
+            starts[unsafe_offset=c] = running
+            if dgt(ext[unsafe_offset=c], running):
+                running = ext[unsafe_offset=c]
 
 
 @always_inline
@@ -170,19 +170,19 @@ def pj_scan_unit(c: Int, m: Int, q: PW, starts: PW, down: Bool):
     """Chunk c's running extremum from its start (Holm's clipped to 1)."""
     var lo = c * PJ_CHUNK
     var hi = min(lo + PJ_CHUNK, m)
-    var running = starts[c]
+    var running = starts[unsafe_offset=c]
     if down:
         var l = hi - 1
         while l >= lo:  # the chunk's positions, from the top
-            if dlt(q[l], running):
-                running = q[l]
-            q[l] = running
+            if dlt(q[unsafe_offset=l], running):
+                running = q[unsafe_offset=l]
+            q[unsafe_offset=l] = running
             l -= 1
     else:
         for l in range(lo, hi):  # the chunk's positions, from the bottom
-            if dgt(q[l], running):
-                running = q[l]
-            q[l] = running if dlt(running, D64_ONE) else D64_ONE
+            if dgt(q[unsafe_offset=l], running):
+                running = q[unsafe_offset=l]
+            q[unsafe_offset=l] = running if dlt(running, D64_ONE) else D64_ONE
 
 
 @always_inline
@@ -192,7 +192,7 @@ def pj_last_at(srt: PW, m: Int, v: D64) -> Int:
     var hi = m
     while lo < hi:  # log2 m: the binary search
         var mid = (lo + hi) // 2
-        if dle(srt[mid], v):
+        if dle(srt[unsafe_offset=mid], v):
             lo = mid + 1
         else:
             hi = mid
@@ -214,11 +214,11 @@ def pj_merge_sort(a: PW, b: PW, m: Int) -> Bool:
             var i = lo
             var j = mid
             for k in range(lo, hi):  # the merged run's words
-                if i < mid and (j >= hi or dle(src[i], src[j])):
-                    dst[k] = src[i]
+                if i < mid and (j >= hi or dle(src[unsafe_offset=i], src[unsafe_offset=j])):
+                    dst[unsafe_offset=k] = src[unsafe_offset=i]
                     i += 1
                 else:
-                    dst[k] = src[j]
+                    dst[unsafe_offset=k] = src[unsafe_offset=j]
                     j += 1
             lo = hi
         var t = src
@@ -239,22 +239,22 @@ def pj_set_serial(src: PW, stride: Int, m: Int, method: Int, cm: D64, dst: PW, d
     """One set in one unit (false_discovery_control's many-set form; core/padjust64.mojo `padjust_set` in the input's
     order): the m p-values src[i * stride] (-0 read as +0) corrected into dst[i * dstride]."""
     var vals = work
-    var a = work + m
-    var b = work + 2 * m
-    var q = work + 3 * m
+    var a = work.unsafe_offset(m)
+    var b = work.unsafe_offset(2 * m)
+    var q = work.unsafe_offset(3 * m)
     for i in range(m):  # the set's p-values: the gather
-        vals[i] = dadd(src[i * stride], D64_ZERO)
+        vals[unsafe_offset=i] = dadd(src[unsafe_offset=i * stride], D64_ZERO)
     if pj_positionless(method):
         pj_step(vals, m, method, cm, q)
         for i in range(m):  # the set's p-values: the scatter
-            dst[i * dstride] = q[i]
+            dst[unsafe_offset=i * dstride] = q[unsafe_offset=i]
         return
     for i in range(m):  # the sort's input
-        a[i] = vals[i]
+        a[unsafe_offset=i] = vals[unsafe_offset=i]
     var srt = b if pj_merge_sort(a, b, m) else a
     pj_step(srt, m, method, cm, q)
     for i in range(m):  # the set's p-values: each value's last sorted position
-        dst[i * dstride] = q[pj_last_at(srt, m, vals[i])]
+        dst[unsafe_offset=i * dstride] = q[unsafe_offset=pj_last_at(srt, m, vals[unsafe_offset=i])]
 
 
 # ---------------------------------------------------------------- multipletests (statsmodels 0.15.0 multitest.py)
@@ -264,29 +264,29 @@ def pj_set_serial(src: PW, stride: Int, m: Int, method: Int, cm: D64, dst: PW, d
 def mt_hommel_c_unit(mm: Int, srt: PW, m: Int, cim: PW):
     """c[mm] = min over j = 1 .. mm of mm p_(m - mm + j - 1) / j (one unit per mm = 2 .. m)."""
     var fmm = dfrom_int(mm)
-    var best = ddiv(dmul(fmm, srt[m - mm]), D64_ONE)
+    var best = ddiv(dmul(fmm, srt[unsafe_offset=m - mm]), D64_ONE)
     for j in range(2, mm + 1):  # the mm terms
-        var v = ddiv(dmul(fmm, srt[m - mm + j - 1]), dfrom_int(j))
+        var v = ddiv(dmul(fmm, srt[unsafe_offset=m - mm + j - 1]), dfrom_int(j))
         if dlt(v, best):
             best = v
-    cim[mm] = best
+    cim[unsafe_offset=mm] = best
 
 
 @always_inline
 def mt_hommel_fold_unit(l: Int, srt: PW, m: Int, cim: PW, q: PW):
     """Position l's hommel value: max over the stages mm = 2 .. m (max is exact: any order gives the same word)."""
-    var a = srt[l]
+    var a = srt[unsafe_offset=l]
     for mm in range(2, m + 1):  # the stages
-        var c = cim[mm]
+        var c = cim[unsafe_offset=mm]
         if l >= m - mm:
             if dgt(c, a):
                 a = c
         else:
-            var v = dmul(dfrom_int(mm), srt[l])
+            var v = dmul(dfrom_int(mm), srt[unsafe_offset=l])
             var t = v if dlt(v, c) else c
             if dgt(t, a):
                 a = t
-    q[l] = a
+    q[unsafe_offset=l] = a
 
 
 # multipletests IN STAGES (lane gpu-owed-2, 2026-12-02). Before, `mt_sorted_words` took every step-up / step-down
@@ -385,14 +385,14 @@ def mt_cut_cm(method: Int, cm: D64) -> D64:
 def mt_form_unit(l: Int, srt: PW, m: Int, method: Int, cm: D64, q: PW):
     """Position l's value before the running extremum. MT_HOMMEL: q holds `mt_hommel_fold_unit`'s value already."""
     if method <= ADJ_BY:
-        q[l] = pj_form(method, srt[l], l, m, cm)
+        q[unsafe_offset=l] = pj_form(method, srt[unsafe_offset=l], l, m, cm)
     elif method == MT_SIMES_HOCHBERG:
-        q[l] = dmul(dfrom_int(m - l), srt[l])
+        q[unsafe_offset=l] = dmul(dfrom_int(m - l), srt[unsafe_offset=l])
     elif method == MT_FDR_GBS:
         var i = dfrom_int(l + 1)
-        q[l] = ddiv(dmul(ddiv(dsub(dadd(dfrom_int(m), D64_ONE), i), i), srt[l]), dsub(D64_ONE, srt[l]))
+        q[unsafe_offset=l] = ddiv(dmul(ddiv(dsub(dadd(dfrom_int(m), D64_ONE), i), i), srt[unsafe_offset=l]), dsub(D64_ONE, srt[unsafe_offset=l]))
     elif mt_two_stage(method):
-        q[l] = pj_form(ADJ_BH, srt[l], l, m, D64_ONE)
+        q[unsafe_offset=l] = pj_form(ADJ_BH, srt[unsafe_offset=l], l, m, D64_ONE)
 
 
 @always_inline
@@ -401,11 +401,11 @@ def mt_scan_unit(c: Int, m: Int, q: PW, starts: PW, kind: Int):
     if kind == MT_SCAN_MAX:
         var lo = c * PJ_CHUNK
         var hi = min(lo + PJ_CHUNK, m)
-        var running = starts[c]
+        var running = starts[unsafe_offset=c]
         for l in range(lo, hi):  # the chunk's positions, from the bottom
-            if dgt(q[l], running):
-                running = q[l]
-            q[l] = running
+            if dgt(q[unsafe_offset=l], running):
+                running = q[unsafe_offset=l]
+            q[unsafe_offset=l] = running
         return
     pj_scan_unit(c, m, q, starts, kind == MT_SCAN_MIN_TOP)
 
@@ -423,25 +423,25 @@ def mt_cut_hit(kind: Int, srt: PW, l: Int, m: Int, a: D64, cm: D64) -> Bool:
         var e = ddiv(dfrom_int(l + 1), dfrom_int(m))
         if not deq(cm, D64_ONE):
             e = ddiv(e, cm)
-        return dle(srt[l], dmul(e, a))
+        return dle(srt[unsafe_offset=l], dmul(e, a))
     if kind == MT_CUT_SH:
-        return dle(srt[l], ddiv(a, dfrom_int(m - l)))
+        return dle(srt[unsafe_offset=l], ddiv(a, dfrom_int(m - l)))
     var k = dfrom_int(m - l)
     var level: D64
     if kind == MT_CUT_HOLM:
         level = ddiv(a, k)
     else:
         level = dsub(D64_ONE, dpow(dsub(D64_ONE, a), ddiv(D64_ONE, k)))
-    return dgt(srt[l], level)
+    return dgt(srt[unsafe_offset=l], level)
 
 
 @always_inline
 def mt_cut_unit(c: Int, kind: Int, srt: PW, m: Int, cm: D64, st: PW, cut: PW):
     """Chunk c's cut word under the state's alpha: a step-up's last passing position plus one (0: none), searched
     from the chunk's top; a step-down's first failing position (m: none). Nothing once the state is done."""
-    if st[MT_ST_DONE] != 0:
+    if st[unsafe_offset=MT_ST_DONE] != 0:
         return
-    var a = st[MT_ST_A]
+    var a = st[unsafe_offset=MT_ST_A]
     var lo = c * PJ_CHUNK
     var hi = min(lo + PJ_CHUNK, m)
     if mt_cut_up(kind):
@@ -452,26 +452,26 @@ def mt_cut_unit(c: Int, kind: Int, srt: PW, m: Int, cm: D64, st: PW, cut: PW):
                 w = UInt64(l + 1)
                 break
             l -= 1
-        cut[c] = w
+        cut[unsafe_offset=c] = w
     else:
         var w = UInt64(m)
         for l in range(lo, hi):  # the chunk's positions, from the bottom, to the first failure
             if mt_cut_hit(kind, srt, l, m, a, cm):
                 w = UInt64(l)
                 break
-        cut[c] = w
+        cut[unsafe_offset=c] = w
 
 
 def mt_cut_fold(nc: Int, cut: PW, up: Bool) -> Int:
     """The cutoff from the nc chunk words: the largest step-up word, the smallest step-down word. One unit: a pass
     over m / PJ_CHUNK words."""
-    var w = cut[0]
+    var w = cut[unsafe_offset=0]
     for c in range(1, nc):  # the chunk words
         if up:
-            if cut[c] > w:
-                w = cut[c]
-        elif cut[c] < w:
-            w = cut[c]
+            if cut[unsafe_offset=c] > w:
+                w = cut[unsafe_offset=c]
+        elif cut[unsafe_offset=c] < w:
+            w = cut[unsafe_offset=c]
     return Int(w)
 
 
@@ -484,40 +484,40 @@ def mt_ts_alpha_prime(method: Int, alpha: D64) -> D64:
 def mt_state_init(st: PW, method: Int, alpha: D64):
     """The state before the first cut: the cut's alpha (alpha' for the two-stage methods), nothing done."""
     for i in range(MT_ST_WORDS):  # the state words
-        st[i] = UInt64(0)
-    st[MT_ST_A] = mt_ts_alpha_prime(method, alpha) if mt_two_stage(method) else alpha
+        st[unsafe_offset=i] = UInt64(0)
+    st[unsafe_offset=MT_ST_A] = mt_ts_alpha_prime(method, alpha) if mt_two_stage(method) else alpha
 
 
 def mt_cut_finish(nc: Int, cut: PW, kind: Int, st: PW):
     """One-cut methods: the cutoff into the state (one unit, `mt_cut_fold`)."""
-    st[MT_ST_CUTOFF] = UInt64(mt_cut_fold(nc, cut, mt_cut_up(kind)))
-    st[MT_ST_DONE] = UInt64(1)
+    st[unsafe_offset=MT_ST_CUTOFF] = UInt64(mt_cut_fold(nc, cut, mt_cut_up(kind)))
+    st[unsafe_offset=MT_ST_DONE] = UInt64(1)
 
 
 @always_inline
 def _mt_ts_next(st: PW, m: Int, alpha_prime: D64):
     """The next stage's ntests0 and alpha* (fdrcorrection_twostage :714-716)."""
     var fm = dfrom_int(m)
-    var ntests0 = dsub(fm, dfrom_int(Int(st[MT_ST_RI_OLD])))
-    st[MT_ST_NTESTS0] = ntests0
-    st[MT_ST_A] = ddiv(dmul(alpha_prime, fm), ntests0)
+    var ntests0 = dsub(fm, dfrom_int(Int(st[unsafe_offset=MT_ST_RI_OLD])))
+    st[unsafe_offset=MT_ST_NTESTS0] = ntests0
+    st[unsafe_offset=MT_ST_A] = ddiv(dmul(alpha_prime, fm), ntests0)
 
 
 def mt_ts_first(nc: Int, cut: PW, st: PW, m: Int, maxiter: Int, alpha_prime: D64):
     """The two-stage methods after the first step-up (alpha'): r1 = 0 or m finishes (times fact); else the stages
     begin from ri_old = r1 (no stage when maxiter < 1: ntests0 = m). One unit."""
     var r1 = mt_cut_fold(nc, cut, True)
-    st[MT_ST_CUTOFF] = UInt64(r1)
-    st[MT_ST_NTESTS0] = dfrom_int(m)
+    st[unsafe_offset=MT_ST_CUTOFF] = UInt64(r1)
+    st[unsafe_offset=MT_ST_NTESTS0] = dfrom_int(m)
     if r1 == 0 or r1 == m:
-        st[MT_ST_MODE] = UInt64(0)
-        st[MT_ST_DONE] = UInt64(1)
+        st[unsafe_offset=MT_ST_MODE] = UInt64(0)
+        st[unsafe_offset=MT_ST_DONE] = UInt64(1)
         return
-    st[MT_ST_MODE] = UInt64(1)
-    st[MT_ST_RI_OLD] = UInt64(r1)
-    st[MT_ST_IT] = UInt64(0)
+    st[unsafe_offset=MT_ST_MODE] = UInt64(1)
+    st[unsafe_offset=MT_ST_RI_OLD] = UInt64(r1)
+    st[unsafe_offset=MT_ST_IT] = UInt64(0)
     if maxiter < 1:
-        st[MT_ST_DONE] = UInt64(1)
+        st[unsafe_offset=MT_ST_DONE] = UInt64(1)
         return
     _mt_ts_next(st, m, alpha_prime)
 
@@ -525,21 +525,21 @@ def mt_ts_first(nc: Int, cut: PW, st: PW, m: Int, maxiter: Int, alpha_prime: D64
 def mt_ts_stage(nc: Int, cut: PW, st: PW, m: Int, maxiter: Int, alpha_prime: D64):
     """One two-stage iteration after its step-up (alpha*): the count, the stop rules and statsmodels' assertion
     (fdrcorrection_twostage :717-728). Nothing once the state is done. One unit."""
-    if st[MT_ST_DONE] != 0:
+    if st[unsafe_offset=MT_ST_DONE] != 0:
         return
     var ri = mt_cut_fold(nc, cut, True)
-    var ri_old = Int(st[MT_ST_RI_OLD])
-    var it = Int(st[MT_ST_IT])
-    st[MT_ST_CUTOFF] = UInt64(ri)
+    var ri_old = Int(st[unsafe_offset=MT_ST_RI_OLD])
+    var it = Int(st[unsafe_offset=MT_ST_IT])
+    st[unsafe_offset=MT_ST_CUTOFF] = UInt64(ri)
     if it >= maxiter - 1 or ri == ri_old:
-        st[MT_ST_DONE] = UInt64(1)
+        st[unsafe_offset=MT_ST_DONE] = UInt64(1)
         return
     if ri < ri_old:
-        st[MT_ST_STATUS] = UInt64(MT_OOPS)
-        st[MT_ST_DONE] = UInt64(1)
+        st[unsafe_offset=MT_ST_STATUS] = UInt64(MT_OOPS)
+        st[unsafe_offset=MT_ST_DONE] = UInt64(1)
         return
-    st[MT_ST_RI_OLD] = UInt64(ri)
-    st[MT_ST_IT] = UInt64(it + 1)
+    st[unsafe_offset=MT_ST_RI_OLD] = UInt64(ri)
+    st[unsafe_offset=MT_ST_IT] = UInt64(it + 1)
     _mt_ts_next(st, m, alpha_prime)
 
 
@@ -550,23 +550,23 @@ def mt_decide_unit(l: Int, srt: PW, m: Int, method: Int, alpha: D64, sidak_level
     :312-313; the two-stage methods' scale first)."""
     var r: Bool
     if method == ADJ_BONFERRONI:
-        r = dle(srt[l], bonf_level)
+        r = dle(srt[unsafe_offset=l], bonf_level)
     elif method == ADJ_SIDAK:
-        r = dle(srt[l], sidak_level)
+        r = dle(srt[unsafe_offset=l], sidak_level)
     elif method == MT_HOMMEL or method == MT_FDR_GBS:
-        r = dle(q[l], alpha)
+        r = dle(q[unsafe_offset=l], alpha)
     else:
-        r = l < Int(st[MT_ST_CUTOFF])
-    reject[l] = UInt8(1) if r else UInt8(0)
+        r = l < Int(st[unsafe_offset=MT_ST_CUTOFF])
+    reject[unsafe_offset=l] = UInt8(1) if r else UInt8(0)
     if method <= ADJ_BY:
         return
-    var v = q[l]
+    var v = q[unsafe_offset=l]
     if mt_two_stage(method):
         var bky = method == MT_FDR_TSBKY
-        if st[MT_ST_MODE] == 0:
+        if st[unsafe_offset=MT_ST_MODE] == 0:
             v = dmul(v, dadd(D64_ONE, alpha) if bky else D64_ONE)
         else:
-            v = dmul(v, ddiv(dmul(st[MT_ST_NTESTS0], D64_ONE), dfrom_int(m)))
+            v = dmul(v, ddiv(dmul(st[unsafe_offset=MT_ST_NTESTS0], D64_ONE), dfrom_int(m)))
             if bky:
                 v = dmul(v, dadd(D64_ONE, alpha))
-    q[l] = D64_ONE if dgt(v, D64_ONE) else v
+    q[unsafe_offset=l] = D64_ONE if dgt(v, D64_ONE) else v

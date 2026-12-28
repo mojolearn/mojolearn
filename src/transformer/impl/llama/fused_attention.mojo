@@ -1843,7 +1843,7 @@ def _dump_f32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int, 
     ctx.synchronize()
     # cpu3-seq: the pinned buffer's bytes go to the file as they are (a
     # span over the host buffer), no byte-by-byte copy into a List.
-    var raw = host.unsafe_ptr().bitcast[UInt8]()
+    var raw = host.unsafe_ptr().unsafe_bitcast[UInt8]()
     with open(path, "w") as fh:
         fh.write_bytes(Span(unsafe_ptr=raw, length=n * 4))
     _ = host^
@@ -2242,28 +2242,28 @@ def _device_absmax4_cached(
     if k0 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b0_p, Int32(n0),
+            part.unsafe_ptr().unsafe_offset(off), b0_p, Int32(n0),
             grid_dim=(k0, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     off += k0
     if k1 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b1_p, Int32(n1),
+            part.unsafe_ptr().unsafe_offset(off), b1_p, Int32(n1),
             grid_dim=(k1, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     off += k1
     if k2 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b2_p, Int32(n2),
+            part.unsafe_ptr().unsafe_offset(off), b2_p, Int32(n2),
             grid_dim=(k2, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     off += k2
     if k3 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b3_p, Int32(n3),
+            part.unsafe_ptr().unsafe_offset(off), b3_p, Int32(n3),
             grid_dim=(k3, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     step_count_d2h()
@@ -2326,28 +2326,28 @@ def device_absmax4(
     if k0 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b0_p, Int32(n0),
+            part.unsafe_ptr().unsafe_offset(off), b0_p, Int32(n0),
             grid_dim=(k0, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     off += k0
     if k1 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b1_p, Int32(n1),
+            part.unsafe_ptr().unsafe_offset(off), b1_p, Int32(n1),
             grid_dim=(k1, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     off += k1
     if k2 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b2_p, Int32(n2),
+            part.unsafe_ptr().unsafe_offset(off), b2_p, Int32(n2),
             grid_dim=(k2, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     off += k2
     if k3 > 0:
         step_count_launch()
         ctx.enqueue_function[absmax_partial_kernel](
-            part.unsafe_ptr() + off, b3_p, Int32(n3),
+            part.unsafe_ptr().unsafe_offset(off), b3_p, Int32(n3),
             grid_dim=(k3, 1, 1), block_dim=(ABSMAX_TPB, 1, 1),
         )
     step_count_d2h()
@@ -2487,7 +2487,7 @@ comptime _ATTN_FWD_SCAN_LAST = SharedSlot[_AttnFwdScanLast, "MojolearnAttnFwdSca
 
 
 def _fwd_scan_slot(
-    g: UnsafePointer[_AttnFwdScanLast, MutUntrackedOrigin], ctx: DeviceContext
+    g: Pointer[_AttnFwdScanLast, MutUntrackedOrigin], ctx: DeviceContext
 ) raises -> Int:
     """audit-driver: the context's record in `g` (the slot, looked up once by
     the caller), made empty on the context's first use under the lock; a
@@ -7189,7 +7189,7 @@ def _read_flags(
     comptime if IDN_ATTN_SCAN_CACHE:
         # lane/fam-lm: the cached pinned buffer's flag words.
         if len(flag) <= _SCAN_CACHE_FLAGS:
-            var fp = _scan_cache_host(ctx) + _SCAN_CACHE_PART
+            var fp = _scan_cache_host(ctx).unsafe_offset(_SCAN_CACHE_PART)
             step_count_d2h()
             ctx.enqueue_copy(dst_ptr=fp, src_buf=flag)
             step_count_sync()
@@ -7841,10 +7841,10 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
         if t0 + r < l:
             x4 = q_rope.unsafe_load[width=4]((bb * l + t0 + r) * nh * HD + h * HD + p)
         var f4 = SIMD[DType.float32, 4](ftz(x4[0]), ftz(x4[1]), ftz(x4[2]), ftz(x4[3]))
-        qT[p * QST + r] = f4[0]
-        qT[(p + 1) * QST + r] = f4[1]
-        qT[(p + 2) * QST + r] = f4[2]
-        qT[(p + 3) * QST + r] = f4[3]
+        qT[unsafe_offset=p * QST + r] = f4[0]
+        qT[unsafe_offset=(p + 1) * QST + r] = f4[1]
+        qT[unsafe_offset=(p + 2) * QST + r] = f4[2]
+        qT[unsafe_offset=(p + 3) * QST + r] = f4[3]
     barrier()
 
     # Pass 1: scores.
@@ -7858,10 +7858,10 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
             if j < s:
                 x4 = k_cache.unsafe_load[width=4](kvbase + j * HD + p)
             var f4 = SIMD[DType.float32, 4](ftz(x4[0]), ftz(x4[1]), ftz(x4[2]), ftz(x4[3]))
-            kv[r * KST + p] = f4[0]
-            kv[r * KST + p + 1] = f4[1]
-            kv[r * KST + p + 2] = f4[2]
-            kv[r * KST + p + 3] = f4[3]
+            kv[unsafe_offset=r * KST + p] = f4[0]
+            kv[unsafe_offset=r * KST + p + 1] = f4[1]
+            kv[unsafe_offset=r * KST + p + 2] = f4[2]
+            kv[unsafe_offset=r * KST + p + 3] = f4[3]
         barrier()
         var adm = True
         comptime for q in range(SPS):
@@ -7871,19 +7871,19 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
             if adm:
                 var acc = _AMMA_M64(0)
                 comptime for p8 in range(HD // 8):
-                    var af = _amma_load_t(qT + (8 * p8) * QST + fr * 8, QST)
-                    var bf = _amma_load_t(kv + (fk * 8) * KST + 8 * p8, KST)
+                    var af = _amma_load_t(qT.unsafe_offset((8 * p8) * QST).unsafe_offset(fr * 8), QST)
+                    var bf = _amma_load_t(kv.unsafe_offset((fk * 8) * KST).unsafe_offset(8 * p8), KST)
                     acc = _amma_mma(af, bf, acc)
                 comptime for e in range(2):
-                    tile[(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
+                    tile[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
             else:
                 comptime for e in range(2):
                     var rl = fr * 8 + frow
                     var jl = fk * 8 + fcol + e
                     var d = Float32(0.0)
                     for p in range(HD):
-                        d = _step_preflushed(qT[p * QST + rl], kv[jl * KST + p], d)
-                    tile[rl * 33 + jl] = d
+                        d = _step_preflushed(qT[unsafe_offset=p * QST + rl], kv[unsafe_offset=jl * KST + p], d)
+                    tile[unsafe_offset=rl * 33 + jl] = d
         barrier()
         comptime for u in range(RPT):
             var r = tr + u * 16
@@ -7893,7 +7893,7 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                 var jj = tc + v * 16
                 var j = kb * BK + jj
                 if t < l and j >= rr[0] and j <= rr[1]:
-                    var masked = ftz(_pmul(tile[r * 33 + jj], scale_in) + Float32(0.0))
+                    var masked = ftz(_pmul(tile[unsafe_offset=r * 33 + jj], scale_in) + Float32(0.0))
                     mpart[u] = identical_fmax(mpart[u], masked)
                     var cell = _estash_cell(bb, h, t, j, l, nh, s, pos0, key_lo, window)
                     sstash.unsafe_store(cell, masked)
@@ -7976,10 +7976,10 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
             if j < s:
                 x4 = v_cache.unsafe_load[width=4](kvbase + j * HD + c)
             var f4 = SIMD[DType.float32, 4](ftz(x4[0]), ftz(x4[1]), ftz(x4[2]), ftz(x4[3]))
-            kv[c * VST + jj] = f4[0]
-            kv[(c + 1) * VST + jj] = f4[1]
-            kv[(c + 2) * VST + jj] = f4[2]
-            kv[(c + 3) * VST + jj] = f4[3]
+            kv[unsafe_offset=c * VST + jj] = f4[0]
+            kv[unsafe_offset=(c + 1) * VST + jj] = f4[1]
+            kv[unsafe_offset=(c + 2) * VST + jj] = f4[2]
+            kv[unsafe_offset=(c + 3) * VST + jj] = f4[3]
         comptime for u in range(RPT):
             var r = tr + u * 16
             var t = t0 + r
@@ -7992,7 +7992,7 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                     var cell = _estash_cell(bb, h, t, j, l, nh, s, pos0, key_lo, window)
                     var e = sstash.unsafe_load(cell)
                     w = ftz(identical_div(ftz(e), ftz(stats.unsafe_load(TQ + r))))
-                wT[jj * WST + r] = w
+                wT[unsafe_offset=jj * WST + r] = w
         barrier()
         var adm = True
         comptime for q in range(CPS):
@@ -8009,8 +8009,8 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                     var rl = _row_range(tf1, pos0, key_lo, window, s)
                     full = rf[1] >= j0 + 7 and rl[0] <= j0 and rf[0] <= j0 and rl[1] >= j0 + 7
                 if full:
-                    var af = _amma_load_t(wT + (k8 * 8) * WST + fr * 8, WST)
-                    var bf = _amma_load_t(kv + (fc * 8) * VST + k8 * 8, VST)
+                    var af = _amma_load_t(wT.unsafe_offset((k8 * 8) * WST).unsafe_offset(fr * 8), WST)
+                    var bf = _amma_load_t(kv.unsafe_offset((fc * 8) * VST).unsafe_offset(k8 * 8), VST)
                     cacc[q] = _amma_mma(af, bf, cacc[q])
                     comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
                         # Check arm: perturbs every matrix context step (must FAIL).
@@ -8025,8 +8025,8 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
                                 var j = j0 + kk
                                 if j >= rr[0] and j <= rr[1]:
                                     cacc[q][e] = _step_preflushed(
-                                        wT[(k8 * 8 + kk) * WST + fr * 8 + frow],
-                                        kv[c * VST + k8 * 8 + kk],
+                                        wT[unsafe_offset=(k8 * 8 + kk) * WST + fr * 8 + frow],
+                                        kv[unsafe_offset=c * VST + k8 * 8 + kk],
                                         cacc[q][e],
                                     )
         barrier()
@@ -8130,18 +8130,18 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
         var x = Float32(0.0)
         if t0 + r < l:
             x = ftz(dctx.unsafe_load((bb * l + t0 + r) * nh * HD + h * HD + p))
-        dT[p * DST + r] = x
+        dT[unsafe_offset=p * DST + r] = x
         ed = min(ed, _admit_exp_min[1](SIMD[DType.float32, 1](x)))
     if tid < TQ:
         var tt = min(t0 + tid, l - 1)
-        drow[tid] = ftz(denom.unsafe_load((bb * nh + h) * l + tt))
+        drow[unsafe_offset=tid] = ftz(denom.unsafe_load((bb * nh + h) * l + tt))
     ed = _admit_warp_min(ed)
     if lane == 0:
-        emin[sg] = ed
+        emin[unsafe_offset=sg] = ed
     barrier()
     var bd = UInt32(0xFF)
     comptime for w in range(NSG):
-        bd = min(bd, emin[w])
+        bd = min(bd, emin[unsafe_offset=w])
     barrier()
     var z = Float32(0.0)
     for kb in range(kb_lo, kb_hi + 1):
@@ -8153,15 +8153,15 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
             var x = Float32(0.0)
             if j < s:
                 x = ftz(v_cache.unsafe_load(kvbase + j * HD + p))
-            vb[r * VST + p] = x
+            vb[unsafe_offset=r * VST + p] = x
             ev = min(ev, _admit_exp_min[1](SIMD[DType.float32, 1](x)))
         ev = _admit_warp_min(ev)
         if lane == 0:
-            emin[sg] = ev
+            emin[unsafe_offset=sg] = ev
         barrier()
         var bv = UInt32(0xFF)
         comptime for w in range(NSG):
-            bv = min(bv, emin[w])
+            bv = min(bv, emin[unsafe_offset=w])
         # The admission minima above are no longer read (the check arm is
         # deleted); the kernel admits every window, as it did by default.
         var adm = True
@@ -8172,22 +8172,22 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
             if adm:
                 var acc = _AMMA_M64(0)
                 comptime for p8 in range(HD // 8):
-                    var af = _amma_load_t(dT + (8 * p8) * DST + fr * 8, DST)
-                    var bf = _amma_load_t(vb + (fk * 8) * VST + 8 * p8, VST)
+                    var af = _amma_load_t(dT.unsafe_offset((8 * p8) * DST).unsafe_offset(fr * 8), DST)
+                    var bf = _amma_load_t(vb.unsafe_offset((fk * 8) * VST).unsafe_offset(8 * p8), VST)
                     acc = _amma_mma(af, bf, acc)
                 comptime for e in range(2):
                     comptime if is_defined["MOJOLEARN_ATTN_SABOTAGE_AMMA"]():
-                        tdy[(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e] * Float32(1.0000001)
+                        tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e] * Float32(1.0000001)
                     else:
-                        tdy[(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
+                        tdy[unsafe_offset=(fr * 8 + frow) * 33 + fk * 8 + fcol + e] = acc[e]
             else:
                 comptime for e in range(2):
                     var rl = fr * 8 + frow
                     var jl = fk * 8 + fcol + e
                     var d = Float32(0.0)
                     for p in range(HD):
-                        d = _step_preflushed(dT[p * DST + rl], vb[jl * VST + p], d)
-                    tdy[rl * 33 + jl] = d
+                        d = _step_preflushed(dT[unsafe_offset=p * DST + rl], vb[unsafe_offset=jl * VST + p], d)
+                    tdy[unsafe_offset=rl * 33 + jl] = d
         barrier()
         for i in range(tid, TQ * BK, FUSED_THREADS):
             var r = i // BK
@@ -8198,16 +8198,16 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
                 var rr = _row_range(t, pos0, key_lo, window, s)
                 if j >= rr[0] and j <= rr[1]:
                     var row = (bb * nh + h) * l + t
-                    var dyv = ftz(tdy[r * 33 + jj])
+                    var dyv = ftz(tdy[unsafe_offset=r * 33 + jj])
                     var ecell = _estash_cell(bb, h, t, j, l, nh, s, pos0, key_lo, window)
                     var e = e_st.unsafe_load(ecell)
-                    var yv = ftz(identical_div(ftz(e), drow[r]))
-                    ty[r * 33 + jj] = yv
+                    var yv = ftz(identical_div(ftz(e), drow[unsafe_offset=r]))
+                    ty[unsafe_offset=r * 33 + jj] = yv
                     comptime if ATTN_V1_ALIAS_Y_ESTASH:
                         e_st.unsafe_store(ecell, yv)
                     else:
                         y_st.unsafe_store(row * s + j, yv)
-                    tdy[r * 33 + jj] = dyv
+                    tdy[unsafe_offset=r * 33 + jj] = dyv
                     dy_st.unsafe_store(row * s + j, dyv)
         barrier()
         if tid < TQ and t0 + tid < l:
@@ -8215,7 +8215,7 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
             for jj in range(BK):
                 var j = kb * BK + jj
                 if j >= rr[0] and j <= rr[1]:
-                    z = _step_preflushed(tdy[tid * 33 + jj], ty[tid * 33 + jj], z)
+                    z = _step_preflushed(tdy[unsafe_offset=tid * 33 + jj], ty[unsafe_offset=tid * 33 + jj], z)
         # lane/neural-apple2 (2026-09-28): no barrier here by default. The
         # fold above is warp 0's (TQ = 32 threads) and reads only `tdy` and
         # `ty`; the next block's first writes to them (the matrix step, then
@@ -8329,7 +8329,7 @@ struct _AttnScratch(Defaultable, Movable):
 comptime _ATTN_SCRATCH = SharedSlot[_AttnScratch, "MojolearnAttnScratchV3", 3]
 
 
-def _attn_scratch_entry(g: UnsafePointer[_AttnScratch, MutUntrackedOrigin], ctx: DeviceContext) raises -> Int:
+def _attn_scratch_entry(g: Pointer[_AttnScratch, MutUntrackedOrigin], ctx: DeviceContext) raises -> Int:
     """audit-driver: the context's entry in `g` (the slot, looked up once by the caller): its
     `_ATTN_SCRATCH_SLOTS` one-float buffers made on the context's first use (outside the lock: a creation may
     raise), appended under the lock; a later use is one scan."""

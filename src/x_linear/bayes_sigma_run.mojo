@@ -25,6 +25,6 @@ def xl_bayes_sigma_run(v: Int, ev: Int, d: Int, alpha: Float64, lam: Float64, ds
 
     def task(worker: Int) {imm vp, imm ep, imm out, imm d, imm cells, imm a32, imm l32, imm chunk}:
         for c in range(worker * chunk, min(cells, (worker + 1) * chunk)):
-            out[c] = bayes_sigma_cell(vp, ep, d, a32, l32, c)
+            out[unsafe_offset=c] = bayes_sigma_cell(vp, ep, d, a32, l32, c)
 
     host_parallelize(task, tasks)

@@ -83,24 +83,24 @@ def cs_fold_kernel(part: I64P, dst: U64P, nrb_: Int64, cols_: Int64):
             else:
                 s = s + v
             blk += CS_TPB
-        sh[t] = s
+        sh[unsafe_offset=t] = s
         barrier()
         var h = CS_TPB // 2
         while h > 0:
             if t < h:
                 if L == CS_LIMBS:
-                    sh[t] = sh[t] | sh[t + h]
+                    sh[unsafe_offset=t] = sh[unsafe_offset=t] | sh[unsafe_offset=t + h]
                 else:
-                    sh[t] = sh[t] + sh[t + h]
+                    sh[unsafe_offset=t] = sh[unsafe_offset=t] + sh[unsafe_offset=t + h]
             barrier()
             h //= 2
         if t == 0:
-            tot[L] = sh[0]
+            tot[unsafe_offset=L] = sh[unsafe_offset=0]
         barrier()
     if t == 0:
         var acc = Array[Int64, CS_WORDS](fill=Int64(0))
         for L in range(CS_WORDS):
-            acc[L] = tot[L]
+            acc[L] = tot[unsafe_offset=L]
         dst.unsafe_store(c, exact_finish(acc))
 
 

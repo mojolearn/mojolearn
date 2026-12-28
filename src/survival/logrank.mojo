@@ -103,10 +103,10 @@ def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, 
 
     def narrow(unit: Int) {imm chunk, imm n, imm s_count, imm i64p, imm s64p, imm idp, imm stp}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            idp[j] = Int32(i64p[j])
+            idp[unsafe_offset=j] = Int32(i64p[unsafe_offset=j])
         if unit == 0:
             for s in range(s_count + 1):  # small-loop(segment starts: one copy)
-                stp[s] = Int32(s64p[s])
+                stp[unsafe_offset=s] = Int32(s64p[unsafe_offset=s])
 
     host_parallelize(narrow, units)
     # per unique time and group: the weighted events and removals (s_count x k, row-major)

@@ -40,4 +40,4 @@ diff --git a/x_prep/utils_units.mojo b/x_prep/utils_units.mojo
      var at = p(q, 1) + 3 * (cell - row * K)
 -    var element = ldi(f, at) + (row // ldi(f, at + 2)) % ldi(f, at + 1)
 +    var element = ldi(f, at) + row % ldi(f, at + 1)  # SABOTAGE w818-utils-elements: every vector runs fastest
-     var word = f.bitcast[UInt32]().unsafe_load(p(q, 0) + element * words + t - cell * words)
+     var word = f.unsafe_bitcast[UInt32]().unsafe_load(p(q, 0) + element * words + t - cell * words)

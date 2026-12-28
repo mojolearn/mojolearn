@@ -78,7 +78,7 @@ def _status(ctx: DeviceContext, mut d_status: DeviceBuffer[DType.int32]) raises 
     var h = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
-    var v = Int(h.unsafe_ptr()[0])
+    var v = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = h^
     return v
 
@@ -446,7 +446,7 @@ def _msel_take_download(
         # never on `dst`, so a refused take still writes nothing.
         _msel_stage_enqueue(ctx, d_out, total, 0, st0)
         ctx.synchronize()
-        ok = Int(h.unsafe_ptr()[0]) == 0
+        ok = Int(h.unsafe_ptr()[unsafe_offset=0]) == 0
         if ok and dst_addr != 0:
             var a0 = Int(st0.unsafe_ptr())
             var a1 = Int(st1.unsafe_ptr())
@@ -507,8 +507,8 @@ def device_take_rows(
     if row_bytes % 4 == 0:
         var w = row_bytes // 4
         ctx.enqueue_function[_take_words_kernel](
-            src_u8.bitcast[UInt32](), Int64(n_src), Int64(w),
-            idx, Int64(n_idx), d_out.unsafe_ptr().bitcast[UInt32](), d_status.unsafe_ptr(),
+            src_u8.unsafe_bitcast[UInt32](), Int64(n_src), Int64(w),
+            idx, Int64(n_idx), d_out.unsafe_ptr().unsafe_bitcast[UInt32](), d_status.unsafe_ptr(),
             grid_dim=_grid(n_idx * w), block_dim=MSEL_TPB,
         )
     else:
@@ -656,7 +656,7 @@ def _split_side_kernel(
         else:
             var side = 1 if i < Int(n_test) else 0
             table.unsafe_store(g, Int32(side))
-            _ = Atomic[Int32].fetch_add(sums + side, Int32(counts.unsafe_load(g)))
+            _ = Atomic[Int32].fetch_add(sums.unsafe_offset(side), Int32(counts.unsafe_load(g)))
         i += step
 
 
@@ -695,8 +695,8 @@ def device_split_table_i32(
         ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_sums)
         ctx.synchronize()
         var sp = _I64(unsafe_from_address=sums_addr)
-        sp.unsafe_store(0, Int64(h.unsafe_ptr()[0]))
-        sp.unsafe_store(1, Int64(h.unsafe_ptr()[1]))
+        sp.unsafe_store(0, Int64(h.unsafe_ptr()[unsafe_offset=0]))
+        sp.unsafe_store(1, Int64(h.unsafe_ptr()[unsafe_offset=1]))
         _ = h^
     _ = d_perm^
     _ = d_counts^
@@ -727,7 +727,7 @@ def _group_perm_fold_kernel(
             status.unsafe_store(0, Int32(1))
         else:
             dst.unsafe_store(g, Int32(f))
-            _ = Atomic[Int32].fetch_add(sizes + f, Int32(counts.unsafe_load(g)))
+            _ = Atomic[Int32].fetch_add(sizes.unsafe_offset(f), Int32(counts.unsafe_load(g)))
         j += step
 
 
@@ -760,7 +760,7 @@ def device_group_fold_perm_i32(
         # the n_folds fold sizes widened to the caller's int64 (k scalars)
         var sp = _I64(unsafe_from_address=sizes_addr)
         for f in range(n_folds):
-            sp.unsafe_store(f, Int64(h.unsafe_ptr()[f]))
+            sp.unsafe_store(f, Int64(h.unsafe_ptr()[unsafe_offset=f]))
         _ = h^
     _ = d_perm^
     _ = d_counts^

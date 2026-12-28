@@ -25,11 +25,11 @@ from image.resample_body import ImgF32Ptr, ImgI32Ptr
 def _line[KIND: Int](p: NdiPass, src: ImgF32Ptr, dst: ImgF32Ptr, v: ImgF32Ptr, cval: Float32, n: Int):
     var tasks = host_predict_task_count_work(n, n * p.size)
     var chunk = host_predict_chunk(n, tasks)
-    var w = v + p.values
+    var w = v.unsafe_offset(p.values)
 
     def task(u: Int) {imm p, imm src, imm dst, imm w, imm cval, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = ndi_line_point[KIND](src, w, p.size, p.lead, p.stride, p.span, p.fmode, cval, t)
+            dst[unsafe_offset=t] = ndi_line_point[KIND](src, w, p.size, p.lead, p.stride, p.span, p.fmode, cval, t)
 
     host_parallelize(task, tasks)
 
@@ -38,12 +38,12 @@ def _window[KIND: Int](p: NdiPass, src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr,
                        n: Int):
     var tasks = host_predict_task_count_work(n, n * p.size * rank)
     var chunk = host_predict_chunk(n, tasks)
-    var words = g + p.words
-    var values = v + p.values
+    var words = g.unsafe_offset(p.words)
+    var values = v.unsafe_offset(p.values)
 
     def task(u: Int) {imm p, imm src, imm dst, imm words, imm values, imm rank, imm cval, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = ndi_window_point[KIND](src, words, values, rank, p.size, p.fmode, cval, t)
+            dst[unsafe_offset=t] = ndi_window_point[KIND](src, words, values, rank, p.size, p.fmode, cval, t)
 
     host_parallelize(task, tasks)
 
@@ -53,11 +53,11 @@ def _ranked[KIND: Int, E: DType, K: DType](p: NdiPass, src: MutPointer[Scalar[E]
                                            cval: Scalar[E], n: Int):
     var tasks = host_predict_task_count_work(n, n * p.size * (32 if KIND == NDI_WINDOW_RANK_MANY else rank))
     var chunk = host_predict_chunk(n, tasks)
-    var words = g + p.words
+    var words = g.unsafe_offset(p.words)
 
     def task(u: Int) {imm p, imm src, imm dst, imm words, imm rank, imm cval, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = ndi_rank_point[KIND, E, K](src, words, rank, p.size, p.lead, p.fmode, cval, t)
+            dst[unsafe_offset=t] = ndi_rank_point[KIND, E, K](src, words, rank, p.size, p.lead, p.fmode, cval, t)
 
     host_parallelize(task, tasks)
 
@@ -68,7 +68,7 @@ def _blend[KIND: Int](a: ImgF32Ptr, b: ImgF32Ptr, n: Int):
 
     def task(u: Int) {imm a, imm b, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            a[t] = ndi_blend_point[KIND](a[t], b[t])
+            a[unsafe_offset=t] = ndi_blend_point[KIND](a[unsafe_offset=t], b[unsafe_offset=t])
 
     host_parallelize(task, tasks)
 

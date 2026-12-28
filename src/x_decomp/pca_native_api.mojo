@@ -177,29 +177,29 @@ def pca_native_dispatch[K: PCANativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[7] == 0:
+            if a[unsafe_offset=7] == 0:
                 raise Error("PCA native ABI: missing fit output span")
-            var answer = K.fit(PCAFitRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6],
-                p[0], p[1], p[2], p[3] != 0, p[4], p[5] != 0, p[6] != 0,
-                p[7], p[8], p[9] != 0, p[10], p[11] != 0, f[0], PCAFoldStore(p[12], p[13], p[14]),
-                p[15]))
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[7])
-            dst[0] = Int64(answer.keep)
-            dst[1] = bitcast[DType.int64](answer.noise)
-            dst[2] = Int64(answer.finite)
-            dst[3] = Int64(answer.in_range)
+            var answer = K.fit(PCAFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4], p[unsafe_offset=5] != 0, p[unsafe_offset=6] != 0,
+                p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9] != 0, p[unsafe_offset=10], p[unsafe_offset=11] != 0, f[unsafe_offset=0], PCAFoldStore(p[unsafe_offset=12], p[unsafe_offset=13], p[unsafe_offset=14]),
+                p[unsafe_offset=15]))
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=7])
+            dst[unsafe_offset=0] = Int64(answer.keep)
+            dst[unsafe_offset=1] = bitcast[DType.int64](answer.noise)
+            dst[unsafe_offset=2] = Int64(answer.finite)
+            dst[unsafe_offset=3] = Int64(answer.in_range)
         elif operation == PCA_QUERY:
             if na != 6 or np != 9 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("PCA native ABI: query requires 6 addresses and 9 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[5] == 0:
+            if a[unsafe_offset=5] == 0:
                 raise Error("PCA native ABI: missing query output span")
-            var answer = K.query(PCAQueryRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2],
-                p[3], p[4] != 0, p[5] != 0, PCAFoldStore(p[6], p[7], p[8])))
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[5])
-            dst[0] = Int64(answer.finite)
-            dst[1] = Int64(answer.in_range)
+            var answer = K.query(PCAQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                p[unsafe_offset=3], p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, PCAFoldStore(p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])))
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
+            dst[unsafe_offset=0] = Int64(answer.finite)
+            dst[unsafe_offset=1] = Int64(answer.in_range)
         else:
             raise Error("PCA native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

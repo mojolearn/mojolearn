@@ -44,7 +44,7 @@ def host_dist_family[DIST: Int, FAMILY: Int, DRAWS: Bool = True](aa: Int, method
     var o4 = request_words(aa, 5)
     var o5 = request_words(aa, 6)
     var dst = request_words(aa, 7)
-    var n = Int(plan[TP_N])
+    var n = Int(plan[unsafe_offset=TP_N])
     if n <= 0:
         return
     # (lane w808) an element of a law whose tail is an integral is hundreds to thousands of the others' terms

@@ -48,26 +48,26 @@ def _g(n: Int) -> Int:
 @always_inline
 def _entry_row(e: Int, nn_i: _I32P, nn: Int) -> Int:
     var t = e // 2
-    return t // nn if e % 2 == 0 else Int(nn_i[t])
+    return t // nn if e % 2 == 0 else Int(nn_i[unsafe_offset=t])
 
 
 @always_inline
 def _entry_col(e: Int, nn_i: _I32P, nn: Int) -> Int:
     var t = e // 2
-    return Int(nn_i[t]) if e % 2 == 0 else t // nn
+    return Int(nn_i[unsafe_offset=t]) if e % 2 == 0 else t // nn
 
 
 def _col_keys_kernel(nn_i: _I32P, m_in: Int32, nn_in: Int32, keys: _U32P, vals: _U32P):
     var e = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if e < Int(m_in):
-        keys[e] = UInt32(_entry_col(e, nn_i, Int(nn_in)))
-        vals[e] = UInt32(e)
+        keys[unsafe_offset=e] = UInt32(_entry_col(e, nn_i, Int(nn_in)))
+        vals[unsafe_offset=e] = UInt32(e)
 
 
 def _row_keys_kernel(nn_i: _I32P, m_in: Int32, nn_in: Int32, vals: _U32P, keys: _U32P):
     var k = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if k < Int(m_in):
-        keys[k] = UInt32(_entry_row(Int(vals[k]), nn_i, Int(nn_in)))
+        keys[unsafe_offset=k] = UInt32(_entry_row(Int(vals[unsafe_offset=k]), nn_i, Int(nn_in)))
 
 
 def _edge_flag_kernel(nn_i: _I32P, m_in: Int32, nn_in: Int32, vals: _U32P, flag: _I32P, scan: _I32P):
@@ -77,12 +77,12 @@ def _edge_flag_kernel(nn_i: _I32P, m_in: Int32, nn_in: Int32, vals: _U32P, flag:
     var nn = Int(nn_in)
     var f = Int32(1)
     if k > 0:
-        var e = Int(vals[k])
-        var e0 = Int(vals[k - 1])
+        var e = Int(vals[unsafe_offset=k])
+        var e0 = Int(vals[unsafe_offset=k - 1])
         if _entry_row(e, nn_i, nn) == _entry_row(e0, nn_i, nn) and _entry_col(e, nn_i, nn) == _entry_col(e0, nn_i, nn):
             f = Int32(0)
-    flag[k] = f
-    scan[k] = f
+    flag[unsafe_offset=k] = f
+    scan[unsafe_offset=k] = f
 
 
 def _edge_emit_kernel(
@@ -90,29 +90,29 @@ def _edge_emit_kernel(
     indices: _I32P, values: _F32P, rowcnt: _I32P,
 ):
     var k = Int(block_idx.x) * _TPB + Int(thread_idx.x)
-    if k >= Int(m_in) or flag[k] == 0:
+    if k >= Int(m_in) or flag[unsafe_offset=k] == 0:
         return
     var nn = Int(nn_in)
-    var e = Int(vals[k])
+    var e = Int(vals[unsafe_offset=k])
     var i = _entry_row(e, nn_i, nn)
     var j = _entry_col(e, nn_i, nn)
     var a = Float32(0.0)
     var b = Float32(0.0)
     for s in range(nn):
-        if Int(nn_i[i * nn + s]) == j:
-            a = p[i * nn + s]
-        if Int(nn_i[j * nn + s]) == i:
-            b = p[j * nn + s]
-    var at = Int(pos[k])
-    indices[at] = Int32(j)
-    values[at] = ftz(a + b)
+        if Int(nn_i[unsafe_offset=i * nn + s]) == j:
+            a = p[unsafe_offset=i * nn + s]
+        if Int(nn_i[unsafe_offset=j * nn + s]) == i:
+            b = p[unsafe_offset=j * nn + s]
+    var at = Int(pos[unsafe_offset=k])
+    indices[unsafe_offset=at] = Int32(j)
+    values[unsafe_offset=at] = ftz(a + b)
     _ = Atomic.fetch_add(rowcnt.unsafe_offset(i), Int32(1))
 
 
 def _normalize_kernel(values: _F32P, n_in: Int32, total: Float32):
     var i = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if i < Int(n_in):
-        values[i] = ftz(identical_div(values[i], total))
+        values[unsafe_offset=i] = ftz(identical_div(values[unsafe_offset=i], total))
 
 
 struct TsneGraph(Movable):

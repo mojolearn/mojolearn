@@ -123,68 +123,68 @@ comptime _TIE = UInt64(0x3CC0000000000000)  # 2^-51
 
 @always_inline
 def _loc(src: PW, flags: Int) -> D64:
-    return D64_ZERO if (flags & DF_NO_LOC) != 0 else src[1]
+    return D64_ZERO if (flags & DF_NO_LOC) != 0 else src[unsafe_offset=1]
 
 
 @always_inline
 def _allowed(src: PW, flags: Int) -> Bool:
     """scipy's `_argcheck` of a distribution's own two: a scale above 0, no NaN."""
-    return dgt(src[2], D64_ZERO) and not disnan(_loc(src, flags))
+    return dgt(src[unsafe_offset=2], D64_ZERO) and not disnan(_loc(src, flags))
 
 
 @always_inline
 def _own(src: PW, k: Int, flags: Int) -> D64:
     """The element's word k in the density's variable."""
-    return ddiv(dsub(src[k], _loc(src, flags)), src[2])
+    return ddiv(dsub(src[unsafe_offset=k], _loc(src, flags)), src[unsafe_offset=2])
 
 
 @always_inline
 def _height(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """DN_HEIGHT. i2 the elements' words, i3 their stride, i4 the program's other inputs, i6 the settings, i7 the flags, i8 the
     answers, i9 the plan's place."""
-    var src = w + (a.i2 + u * a.i3)
-    var set = w + a.i6
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var set = w.unsafe_offset(a.i6)
     var y = _own(src, 0, a.i7)
     var r = D64_NAN
     if _allowed(src, a.i7) and not disnan(y):
         r = D64_ZERO
-        if dge(y, set[DG_A]) and dle(y, set[DG_B]):
-            _load_tail(scr, 1, src + DN_FIELDS, a.i4)
-            r = _value(plan + a.i9, scr, y, TSM_PLAIN)
+        if dge(y, set[unsafe_offset=DG_A]) and dle(y, set[unsafe_offset=DG_B]):
+            _load_tail(scr, 1, src.unsafe_offset(DN_FIELDS), a.i4)
+            r = _value(plan.unsafe_offset(a.i9), scr, y, TSM_PLAIN)
         if (a.i7 & DF_LOG) != 0:
-            r = D64_NEG_INF if deq(r, D64_ZERO) else dsub(dlog(r), dlog(src[2]))
+            r = D64_NEG_INF if deq(r, D64_ZERO) else dsub(dlog(r), dlog(src[unsafe_offset=2]))
         else:
-            r = ddiv(r, src[2])
-    w[a.i8 + u] = dcanon(r)
+            r = ddiv(r, src[unsafe_offset=2])
+    w[unsafe_offset=a.i8 + u] = dcanon(r)
 
 
 @always_inline
 def _idle(st: PW, value: D64):
     """An integral that is not taken, and what stands for it."""
-    st[TS_STATUS] = UInt64(TSS_IDLE)
-    st[TS_FLIP] = UInt64(0)
-    st[TS_S1] = value
+    st[unsafe_offset=TS_STATUS] = UInt64(TSS_IDLE)
+    st[unsafe_offset=TS_FLIP] = UInt64(0)
+    st[unsafe_offset=TS_S1] = value
 
 
 @always_inline
 def _begin(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """DN_BEGIN. i0 the states, i1 their stride, i2 .. i4, i6, i7, i9 as DN_HEIGHT's, i5 the range (DB_*). scipy's values outside
     the support: 0 below it and 1 above it for the cdf, the other way round for the survival function."""
-    var st = w + (a.i0 + u * a.i1)
-    var ds = st + TS_LEN
-    var src = w + (a.i2 + u * a.i3)
-    var set = w + a.i6
-    var lo = set[DG_A]
-    var hi = set[DG_B]
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ds = st.unsafe_offset(TS_LEN)
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var set = w.unsafe_offset(a.i6)
+    var lo = set[unsafe_offset=DG_A]
+    var hi = set[unsafe_offset=DG_B]
     var limits = a.i5
     if limits == DB_ROOT:
-        if _int(ds[DS_STATUS]) == 0:
+        if _int(ds[unsafe_offset=DS_STATUS]) == 0:
             _idle(st, D64_ZERO)
             return
         if (a.i7 & DF_UPPER) != 0:
-            lo = ds[DS_Y]
+            lo = ds[unsafe_offset=DS_Y]
         else:
-            hi = ds[DS_Y]
+            hi = ds[unsafe_offset=DS_Y]
     else:
         if not _allowed(src, a.i7):
             _idle(st, D64_NAN)
@@ -211,7 +211,7 @@ def _begin(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
                 lo = dmin(dmax(_own(src, 3, a.i7), low), high)
             if (a.i7 & DF_NO_UB) == 0:
                 hi = dmin(dmax(_own(src, 4, a.i7), low), high)
-    _ts_begin(st, lo, hi, TSM_PLAIN, src + DN_FIELDS, a.i4, plan + a.i9, scr)
+    _ts_begin(st, lo, hi, TSM_PLAIN, src.unsafe_offset(DN_FIELDS), a.i4, plan.unsafe_offset(a.i9), scr)
 
 
 @always_inline
@@ -237,57 +237,57 @@ def _weighed(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var n = a.i6
     var o = u // n
     var e = o // 2
-    var st = w + (a.i0 + e * a.i1)
-    if _int(st[TS_STATUS]) != TSS_GOES_ON:
+    var st = w.unsafe_offset(a.i0 + e * a.i1)
+    if _int(st[unsafe_offset=TS_STATUS]) != TSS_GOES_ON:
         return
-    var x = _ts_abscissa(st, o - 2 * e, w[a.i5 + 2 * (u - o * n)])
+    var x = _ts_abscissa(st, o - 2 * e, w[unsafe_offset=a.i5 + 2 * (u - o * n)])
     if not _ts_inside(st, x):
         return
-    var form = _int(st[TS_FORM])
+    var form = _int(st[unsafe_offset=TS_FORM])
     var factor = D64_ONE
     var y = x
     _ts_change(st, form, x, y, factor)
-    var tail = w + (a.i2 + e * a.i3)
-    var src = tail - DN_FIELDS
+    var tail = w.unsafe_offset(a.i2 + e * a.i3)
+    var src = tail.unsafe_offset(-Int(DN_FIELDS))
     _load_tail(scr, 1, tail, a.i4)
-    var v = _value(plan + a.i9, scr, y, TSM_PLAIN)
+    var v = _value(plan.unsafe_offset(a.i9), scr, y, TSM_PLAIN)
     var kind = a.i10 % 256
     if deq(v, D64_ZERO):
         v = D64_ZERO
     elif kind == DW_ENTROPY:
         v = dneg(dmul(v, dlog(v)))
     elif kind == DW_POWER:
-        v = dmul(v, _power(dsub(y, st[TS_LEN + DS_KEPT]) if a.i12 > 1 else y, a.i12))
+        v = dmul(v, _power(dsub(y, st[unsafe_offset=TS_LEN + DS_KEPT]) if a.i12 > 1 else y, a.i12))
     elif kind != DW_PLAIN:
-        var t = dadd(_loc(src, a.i10 // 256), dmul(src[2], y))
+        var t = dadd(_loc(src, a.i10 // 256), dmul(src[unsafe_offset=2], y))
         if kind == DW_RAW:
             v = dmul(v, _power(t, a.i12))
         else:
-            v = dmul(v, _value(plan + a.i11, scr, t, TSM_PLAIN))
-    w[a.i7 + u] = dmul(v, factor) if form != TSF_PLAIN else v
+            v = dmul(v, _value(plan.unsafe_offset(a.i11), scr, t, TSM_PLAIN))
+    w[unsafe_offset=a.i7 + u] = dmul(v, factor) if form != TSF_PLAIN else v
 
 
 @always_inline
 def _keep(u: Int, a: QuadArgs, w: PW):
     """DN_KEEP. i0 the states, i1 their stride, i5 which kept value takes the integral."""
-    var st = w + (a.i0 + u * a.i1)
-    var ds = st + TS_LEN
-    ds[DS_KEPT + a.i5] = dneg(st[TS_S1]) if st[TS_FLIP] != UInt64(0) else st[TS_S1]
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ds = st.unsafe_offset(TS_LEN)
+    ds[unsafe_offset=DS_KEPT + a.i5] = dneg(st[unsafe_offset=TS_S1]) if st[unsafe_offset=TS_FLIP] != UInt64(0) else st[unsafe_offset=TS_S1]
     if a.i5 == 0:
-        ds[DS_UNMET] = UInt64(0)
-    var status = _int(st[TS_STATUS])
+        ds[unsafe_offset=DS_UNMET] = UInt64(0)
+    var status = _int(st[unsafe_offset=TS_STATUS])
     if status == TSS_GOES_ON or status == TSS_VALUE:
-        ds[DS_UNMET] = UInt64(1)
+        ds[unsafe_offset=DS_UNMET] = UInt64(1)
 
 
 @always_inline
 def _root(u: Int, a: QuadArgs, w: PW):
     """DN_ROOT. i5 how the probability is made (DP_*), i8 the first element; the rest as DN_BEGIN's."""
-    var st = w + (a.i0 + u * a.i1)
-    var ds = st + TS_LEN
-    var src = w + (a.i2 + u * a.i3)
-    var set = w + a.i6
-    var p = src[0]
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ds = st.unsafe_offset(TS_LEN)
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var set = w.unsafe_offset(a.i6)
+    var p = src[unsafe_offset=0]
     if a.i5 == DP_HALF:
         p = D64_HALF
     elif a.i5 == DP_LOW:
@@ -295,17 +295,17 @@ def _root(u: Int, a: QuadArgs, w: PW):
     elif a.i5 == DP_HIGH:
         p = dmul(D64_HALF, dadd(D64_ONE, p))
     elif a.i5 == DP_UNIFORM:
-        p = _uniform_midpoint(set[DG_SEED], a.i8 + u)
-    var low = set[DG_A]
-    var high = set[DG_B]
+        p = _uniform_midpoint(set[unsafe_offset=DG_SEED], a.i8 + u)
+    var low = set[unsafe_offset=DG_A]
+    var high = set[unsafe_offset=DG_B]
     var upper = (a.i7 & DF_UPPER) != 0
-    ds[DS_UNMET] = UInt64(0)
-    ds[DS_STATUS] = UInt64(0)
+    ds[unsafe_offset=DS_UNMET] = UInt64(0)
+    ds[unsafe_offset=DS_STATUS] = UInt64(0)
     if not _allowed(src, a.i7) or not (dge(p, D64_ZERO) and dle(p, D64_ONE)):
-        ds[DS_ROOT] = D64_NAN
+        ds[unsafe_offset=DS_ROOT] = D64_NAN
         return
     if deq(p, D64_ZERO) or deq(p, D64_ONE):
-        ds[DS_ROOT] = high if deq(p, D64_ZERO) == upper else low
+        ds[unsafe_offset=DS_ROOT] = high if deq(p, D64_ZERO) == upper else low
         return
     var y = dmul(D64_HALF, dadd(low, high))
     if _infinite(low) and _infinite(high):
@@ -314,106 +314,106 @@ def _root(u: Int, a: QuadArgs, w: PW):
         y = dsub(high, D64_ONE)
     elif _infinite(high):
         y = dadd(low, D64_ONE)
-    ds[DS_STATUS] = UInt64(1)
-    ds[DS_Y] = y
-    ds[DS_GIVEN] = p
-    ds[DS_LOW] = low
-    ds[DS_HIGH] = high
-    ds[DS_LAST] = D64_INF
-    ds[DS_STRIDE] = D64_ONE
-    ds[DS_ROOT] = y
+    ds[unsafe_offset=DS_STATUS] = UInt64(1)
+    ds[unsafe_offset=DS_Y] = y
+    ds[unsafe_offset=DS_GIVEN] = p
+    ds[unsafe_offset=DS_LOW] = low
+    ds[unsafe_offset=DS_HIGH] = high
+    ds[unsafe_offset=DS_LAST] = D64_INF
+    ds[unsafe_offset=DS_STRIDE] = D64_ONE
+    ds[unsafe_offset=DS_ROOT] = y
 
 
 @always_inline
 def _next(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """DN_NEXT. DN_BEGIN's words. The integral at the point is taken: the bracket's end moves there, and the next point is found
     (module note)."""
-    var st = w + (a.i0 + u * a.i1)
-    var ds = st + TS_LEN
-    if _int(ds[DS_STATUS]) == 0:
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ds = st.unsafe_offset(TS_LEN)
+    if _int(ds[unsafe_offset=DS_STATUS]) == 0:
         return
-    var src = w + (a.i2 + u * a.i3)
-    var y = ds[DS_Y]
-    var status = _int(st[TS_STATUS])
-    if status == TSS_VALUE or disnan(st[TS_S1]):
-        ds[DS_STATUS] = UInt64(0)
-        ds[DS_ROOT] = D64_NAN
-        ds[DS_UNMET] = UInt64(1)
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var y = ds[unsafe_offset=DS_Y]
+    var status = _int(st[unsafe_offset=TS_STATUS])
+    if status == TSS_VALUE or disnan(st[unsafe_offset=TS_S1]):
+        ds[unsafe_offset=DS_STATUS] = UInt64(0)
+        ds[unsafe_offset=DS_ROOT] = D64_NAN
+        ds[unsafe_offset=DS_UNMET] = UInt64(1)
         return
-    ds[DS_UNMET] = UInt64(1 if status == TSS_GOES_ON else 0)
+    ds[unsafe_offset=DS_UNMET] = UInt64(1 if status == TSS_GOES_ON else 0)
     # what the cdf has too much at y
-    var over = dsub(ds[DS_GIVEN], st[TS_S1]) if (a.i7 & DF_UPPER) != 0 else dsub(st[TS_S1], ds[DS_GIVEN])
-    ds[DS_ROOT] = y
+    var over = dsub(ds[unsafe_offset=DS_GIVEN], st[unsafe_offset=TS_S1]) if (a.i7 & DF_UPPER) != 0 else dsub(st[unsafe_offset=TS_S1], ds[unsafe_offset=DS_GIVEN])
+    ds[unsafe_offset=DS_ROOT] = y
     if deq(over, D64_ZERO):
-        ds[DS_STATUS] = UInt64(0)
+        ds[unsafe_offset=DS_STATUS] = UInt64(0)
         return
     var rises = dlt(over, D64_ZERO)  # the root is above y
     if rises:
-        ds[DS_LOW] = y
+        ds[unsafe_offset=DS_LOW] = y
     else:
-        ds[DS_HIGH] = y
-    var low = ds[DS_LOW]
-    var high = ds[DS_HIGH]
+        ds[unsafe_offset=DS_HIGH] = y
+    var low = ds[unsafe_offset=DS_LOW]
+    var high = ds[unsafe_offset=DS_HIGH]
     var endless = _infinite(high) if rises else _infinite(low)
-    _load_tail(scr, 1, src + DN_FIELDS, a.i4)
-    var slope = _value(plan + a.i9, scr, y, TSM_PLAIN)
+    _load_tail(scr, 1, src.unsafe_offset(DN_FIELDS), a.i4)
+    var slope = _value(plan.unsafe_offset(a.i9), scr, y, TSM_PLAIN)
     var step = D64_INF
     if _finite(slope) and dgt(slope, D64_ZERO):
         step = dneg(ddiv(over, slope))
     var ahead = dadd(y, step)
-    var near = dadd((w + a.i6)[DG_XTOL], dmul(_NEWTON_LAST, dabs(ahead)))
-    var within = dle(dabs(step), dmul(D64_HALF, ds[DS_LAST])) and _finite(step)
+    var near = dadd((w.unsafe_offset(a.i6))[unsafe_offset=DG_XTOL], dmul(_NEWTON_LAST, dabs(ahead)))
+    var within = dle(dabs(step), dmul(D64_HALF, ds[unsafe_offset=DS_LAST])) and _finite(step)
     if endless:
-        within = within and dle(dabs(step), ds[DS_STRIDE])
+        within = within and dle(dabs(step), ds[unsafe_offset=DS_STRIDE])
     else:
         within = within and dgt(ahead, low) and dlt(ahead, high)
     if within:
-        ds[DS_LAST] = dabs(step)
+        ds[unsafe_offset=DS_LAST] = dabs(step)
         if dle(dabs(step), near):
-            ds[DS_STATUS] = UInt64(0)
+            ds[unsafe_offset=DS_STATUS] = UInt64(0)
     elif endless:
-        ahead = dadd(y, ds[DS_STRIDE]) if rises else dsub(y, ds[DS_STRIDE])
-        ds[DS_STRIDE] = dmul(_FOUR, ds[DS_STRIDE])
-        ds[DS_LAST] = D64_INF
+        ahead = dadd(y, ds[unsafe_offset=DS_STRIDE]) if rises else dsub(y, ds[unsafe_offset=DS_STRIDE])
+        ds[unsafe_offset=DS_STRIDE] = dmul(_FOUR, ds[unsafe_offset=DS_STRIDE])
+        ds[unsafe_offset=DS_LAST] = D64_INF
         if not _finite(ahead):
-            ds[DS_STATUS] = UInt64(0)
+            ds[unsafe_offset=DS_STATUS] = UInt64(0)
     else:
         ahead = dadd(low, dmul(D64_HALF, dsub(high, low)))
-        ds[DS_LAST] = dabs(dsub(ahead, y))
-        if dle(dsub(high, low), dadd((w + a.i6)[DG_XTOL], dmul(_TIE, dabs(ahead)))) or deq(ahead, y):
-            ds[DS_STATUS] = UInt64(0)
-    ds[DS_Y] = ahead
-    ds[DS_ROOT] = ahead
+        ds[unsafe_offset=DS_LAST] = dabs(dsub(ahead, y))
+        if dle(dsub(high, low), dadd((w.unsafe_offset(a.i6))[unsafe_offset=DG_XTOL], dmul(_TIE, dabs(ahead)))) or deq(ahead, y):
+            ds[unsafe_offset=DS_STATUS] = UInt64(0)
+    ds[unsafe_offset=DS_Y] = ahead
+    ds[unsafe_offset=DS_ROOT] = ahead
 
 
 @always_inline
 def _answer(u: Int, a: QuadArgs, w: PW):
     """DN_ANSWER. i0 .. i3, i7 as DN_BEGIN's, i5 the answer (DA_*), i8 the answers' place. The kept values: 0 the mean of y (or an
     answer's one integral), 1 .. 3 the central moments of order 2 .. 4; expect's 1: the range's own probability."""
-    var ds = w + (a.i0 + u * a.i1 + TS_LEN)
-    var src = w + (a.i2 + u * a.i3)
-    var kept = ds + DS_KEPT
-    var scale = src[2]
-    var r = kept[0]
+    var ds = w.unsafe_offset(a.i0 + u * a.i1 + TS_LEN)
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var kept = ds.unsafe_offset(DS_KEPT)
+    var scale = src[unsafe_offset=2]
+    var r = kept[unsafe_offset=0]
     if a.i5 == DA_ROOT:
-        r = dadd(_loc(src, a.i7), dmul(scale, ds[DS_ROOT]))
+        r = dadd(_loc(src, a.i7), dmul(scale, ds[unsafe_offset=DS_ROOT]))
     elif a.i5 == DA_MEAN:
         r = dadd(_loc(src, a.i7), dmul(scale, r))
     elif a.i5 == DA_VARIANCE:
-        r = dmul(dmul(scale, scale), kept[1])
+        r = dmul(dmul(scale, scale), kept[unsafe_offset=1])
     elif a.i5 == DA_DEVIATION:
-        r = dmul(scale, dsqrt(kept[1]))
+        r = dmul(scale, dsqrt(kept[unsafe_offset=1]))
     elif a.i5 == DA_SKEWNESS:
-        r = ddiv(ddiv(kept[2], kept[1]), dsqrt(kept[1]))
+        r = ddiv(ddiv(kept[unsafe_offset=2], kept[unsafe_offset=1]), dsqrt(kept[unsafe_offset=1]))
     elif a.i5 == DA_KURTOSIS:
-        r = dsub(ddiv(ddiv(kept[3], kept[1]), kept[1]), _THREE)
+        r = dsub(ddiv(ddiv(kept[unsafe_offset=3], kept[unsafe_offset=1]), kept[unsafe_offset=1]), _THREE)
     elif a.i5 == DA_ENTROPY:
         r = dadd(r, dlog(scale))
     elif a.i5 == DA_EXPECTED and (a.i7 & DF_SHARE) != 0:
-        r = ddiv(r, kept[1])
+        r = ddiv(r, kept[unsafe_offset=1])
     if (a.i7 & DF_LOG) != 0:
         r = dlog(r)
-    w[a.i8 + u] = dcanon(r)
+    w[unsafe_offset=a.i8 + u] = dcanon(r)
 
 
 @always_inline
@@ -433,10 +433,10 @@ def _likely(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     scale is no scale, 0."""
     var c = u // a.i2
     var b = u - c * a.i2
-    var row = w + (a.i3 + DN_RECORD * c)
-    var set = w + a.i6
-    var loc = row[2]
-    var scale = row[3]
+    var row = w.unsafe_offset(a.i3 + DN_RECORD * c)
+    var set = w.unsafe_offset(a.i6)
+    var loc = row[unsafe_offset=2]
+    var scale = row[unsafe_offset=3]
     var total = D64_ZERO
     var lost = 0
     var above = 0
@@ -444,24 +444,24 @@ def _likely(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     if dgt(scale, D64_ZERO) and not disnan(loc):
         outside = D64_ZERO
         for k in range(a.i4):  # small-loop(the shape parameters: at most 3)
-            scr[1 + k] = row[density_place(k, a.i4)]
+            scr[unsafe_offset=1 + k] = row[unsafe_offset=density_place(k, a.i4)]
         for i in range(b * DN_BLOCK, min((b + 1) * DN_BLOCK, a.i1)):  # one block's values
-            var y = ddiv(dsub(w[a.i0 + i], loc), scale)
+            var y = ddiv(dsub(w[unsafe_offset=a.i0 + i], loc), scale)
             var v = D64_ZERO
-            if dge(y, set[DG_A]) and dle(y, set[DG_B]):
-                v = _value(plan + a.i9, scr, y, TSM_PLAIN)
+            if dge(y, set[unsafe_offset=DG_A]) and dle(y, set[unsafe_offset=DG_B]):
+                v = _value(plan.unsafe_offset(a.i9), scr, y, TSM_PLAIN)
             if not dgt(v, D64_ZERO):
                 lost += 1
             elif deq(v, D64_INF):
                 above += 1
             else:
                 total = dadd(total, dlog(v))
-    var rec = w + (a.i5 + DN_RECORD * u)
-    rec[0] = total
-    rec[1] = dfrom_int(lost)
-    rec[2] = dfrom_int(above)
-    rec[3] = outside
-    rec[4] = D64_ZERO
+    var rec = w.unsafe_offset(a.i5 + DN_RECORD * u)
+    rec[unsafe_offset=0] = total
+    rec[unsafe_offset=1] = dfrom_int(lost)
+    rec[unsafe_offset=2] = dfrom_int(above)
+    rec[unsafe_offset=3] = outside
+    rec[unsafe_offset=4] = D64_ZERO
 
 
 @always_inline
@@ -471,27 +471,27 @@ def _likelihood(a: QuadArgs, w: PW):
     var total = D64_ZERO
     var bad = False
     for b in range(a.i2):  # the blocks
-        var rec = w + (a.i5 + DN_RECORD * b)
-        total = dadd(total, rec[0])
-        bad = bad or dgt(dadd(rec[1], rec[3]), D64_ZERO)
-        if dgt(rec[2], D64_ZERO):
+        var rec = w.unsafe_offset(a.i5 + DN_RECORD * b)
+        total = dadd(total, rec[unsafe_offset=0])
+        bad = bad or dgt(dadd(rec[unsafe_offset=1], rec[unsafe_offset=3]), D64_ZERO)
+        if dgt(rec[unsafe_offset=2], D64_ZERO):
             total = D64_INF
-    var r = dsub(dmul(dfrom_int(a.i1), dlog((w + a.i3)[3])), total)
-    w[a.i8] = dcanon(D64_INF if bad else r)
+    var r = dsub(dmul(dfrom_int(a.i1), dlog((w.unsafe_offset(a.i3))[unsafe_offset=3])), total)
+    w[unsafe_offset=a.i8] = dcanon(D64_INF if bad else r)
 
 
 @always_inline
 def _sampled(b: Int, a: QuadArgs, w: PW):
     """DN_SAMPLE. i0 the sample, i1 its length, i5 the records, i7 the centre's word. Block b: the sums of x less the centre and of
     its square, the smallest and the largest value, how many are not finite."""
-    var centre = w[a.i7]
+    var centre = w[unsafe_offset=a.i7]
     var sum = D64_ZERO
     var square = D64_ZERO
     var low = D64_INF
     var high = D64_NEG_INF
     var bad = 0
     for i in range(b * DN_BLOCK, min((b + 1) * DN_BLOCK, a.i1)):  # one block's values
-        var x = w[a.i0 + i]
+        var x = w[unsafe_offset=a.i0 + i]
         if not _finite(x):
             bad += 1
         var e = dsub(x, centre)
@@ -499,27 +499,27 @@ def _sampled(b: Int, a: QuadArgs, w: PW):
         square = dadd(square, dmul(e, e))
         low = dmin(low, x)
         high = dmax(high, x)
-    var rec = w + (a.i5 + DN_RECORD * b)
-    rec[0] = sum
-    rec[1] = square
-    rec[2] = low
-    rec[3] = high
-    rec[4] = dfrom_int(bad)
+    var rec = w.unsafe_offset(a.i5 + DN_RECORD * b)
+    rec[unsafe_offset=0] = sum
+    rec[unsafe_offset=1] = square
+    rec[unsafe_offset=2] = low
+    rec[unsafe_offset=3] = high
+    rec[unsafe_offset=4] = dfrom_int(bad)
 
 
 @always_inline
 def _gathered(k: Int, a: QuadArgs, w: PW):
     """DN_GATHER. DN_SAMPLE's words, i2 the blocks, i8 the answers. Unit k: word k of the records over the blocks, ascending."""
-    var r = w[a.i5 + k]
+    var r = w[unsafe_offset=a.i5 + k]
     for b in range(1, a.i2):  # the blocks
-        var v = w[a.i5 + DN_RECORD * b + k]
+        var v = w[unsafe_offset=a.i5 + DN_RECORD * b + k]
         if k == 2:
             r = dmin(r, v)
         elif k == 3:
             r = dmax(r, v)
         else:
             r = dadd(r, v)
-    w[a.i8 + k] = r
+    w[unsafe_offset=a.i8 + k] = r
 
 
 @always_inline
@@ -548,6 +548,6 @@ def density_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     elif CELL == DN_SEARCH:
         # the fits' own step (scipy.optimize.fmin's iteration), over the same words: a float64 is two 32-bit ones, low first; its
         # seven integers are packed at i0
-        sf_search_step_unit(0, w.bitcast[Float32](), (w + a.i0).bitcast[Int32]())
+        sf_search_step_unit(0, w.unsafe_bitcast[Float32](), (w.unsafe_offset(a.i0)).unsafe_bitcast[Int32]())
     else:
         _answer(u, a, w)

@@ -90,12 +90,12 @@ def _made(form: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: a covariance of " + String(n) + " dimensions is not served (at most " + String(CV_MAX_DIM)
                     + ")")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var matrix = form == CV_PRECISION or form == CV_CHOLESKY
     var source = enc_input(prog, 2 * (n * n if matrix else n), 0)
     var vectors = 0
     if form == CV_EIGEN:
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         vectors = enc_input(prog, 2 * n * n, 1)
     if form == CV_PRECISION:
         source = _factored(prog, source, 2, n, False).at
@@ -155,12 +155,12 @@ def _asked(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     parts.put(prog, 0)
     var words = 2 * points * n
     var x = 0
     if operation != _MATRIX:
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         x = enc_input(prog, words, 1)
     var o = prog.alloc(words)
     if operation == _WHITEN:

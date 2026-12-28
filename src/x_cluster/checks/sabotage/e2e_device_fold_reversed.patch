@@ -43,8 +43,8 @@ index efd86d15d1..fc6506a5f9 100644
 --- a/x_cluster/kpp_device.mojo
 +++ b/x_cluster/kpp_device.mojo
 @@ -108,7 +108,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
-             sa[u] = ftz(a[min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
-             sb[u] = ftz(b[min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
+             sa[unsafe_offset=u] = ftz(a[unsafe_offset=min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
+             sb[unsafe_offset=u] = ftz(b[unsafe_offset=min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
          barrier()
 -        for k in range(kc):
 +        for kk_ in range(kc):

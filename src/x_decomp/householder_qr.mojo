@@ -452,19 +452,19 @@ comptime QR_APPLY_TPB = QR_APPLY_WARPS * QR_TPB
 
 
 @always_inline
-def _warp_fold(slab: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], lane: Int, value: Float32) -> Float32:
+def _warp_fold(slab: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], lane: Int, value: Float32) -> Float32:
     """`two_phase_halving_sum[QR_TPB]` on a warp-private 32-slot slab: lanes
     t < 16 add slot t + 16 into slot t, then every lane folds the 16 partials
     by halving in registers. The same additions in the same order; the
     barriers are block-wide and every warp of the block runs them."""
-    slab[lane] = value
+    slab[unsafe_offset=lane] = value
     barrier()
     if lane < 16:
-        slab[lane] = slab[lane] + slab[lane + 16]
+        slab[unsafe_offset=lane] = slab[unsafe_offset=lane] + slab[unsafe_offset=lane + 16]
     barrier()
     var w = Array[Float32, 16](fill=Float32(0.0))
     comptime for t in range(16):
-        w[t] = slab[t]
+        w[t] = slab[unsafe_offset=t]
     comptime for k in range(4):
         comptime S = 16 >> (k + 1)
         comptime for t in range(S):
@@ -553,7 +553,7 @@ def qr_apply_kernel(
     var re = ((b + 1) * m) // n_slices
     var ms = re - rb
     var slabs = stack_allocation[QR_APPLY_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var slab = slabs + warp * QR_TPB
+    var slab = slabs.unsafe_offset(warp * QR_TPB)
     var tau = tau_in.unsafe_load(b)
     var live = c < n and tau != Float32(0.0)
     var dacc = Float32(0.0)

@@ -1165,7 +1165,7 @@ def _check(g: OnnxGraph, c: RCtx, a: _An, rprobs: List[_RProblem], source: Strin
 struct _Low[E: Exec & Movable & Deinitable](Movable):
     """One pass over the needed nodes, in order, through session `p`
     (importers/_lower.py _Lowerer: the same calls in the same order)."""
-    var p: UnsafePointer[OpsSession[Self.E], MutUntrackedOrigin]
+    var p: Pointer[OpsSession[Self.E], MutUntrackedOrigin]
     var g: OnnxPtr
     var c: RCtx
     var a: _An
@@ -1180,7 +1180,7 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
     # selected row, 0.0 for padding), made by _nms
     var pmask: Dict[Int, Int]
 
-    def __init__(out self, p: UnsafePointer[OpsSession[Self.E], MutUntrackedOrigin], g: OnnxPtr,
+    def __init__(out self, p: Pointer[OpsSession[Self.E], MutUntrackedOrigin], g: OnnxPtr,
                  var c: RCtx, var a: _An, var addrs: List[Int]):
         self.p = p
         self.g = g

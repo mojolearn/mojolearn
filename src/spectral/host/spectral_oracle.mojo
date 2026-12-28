@@ -257,17 +257,17 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
     var clp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(out.cols.unsafe_ptr()))
 
     def degree_row(r: Int) {imm vp, imm dgp, imm ipp}:
-        var lo = Int(ipp[r])
-        dgp[r] = lap_degree[dt](vp, lo, Int(ipp[r + 1]) - lo, 1)
+        var lo = Int(ipp[unsafe_offset=r])
+        dgp[unsafe_offset=r] = lap_degree[dt](vp, lo, Int(ipp[unsafe_offset=r + 1]) - lo, 1)
 
     host_parallelize(degree_row, n, nnz + n)
 
     def d_minus_a(i: Int) {imm vp, imm dgp, imm rwp, imm clp}:
-        var r = rwp[i]
-        if r == clp[i]:
-            vp[i] = lap_diag_value[dt](dgp[Int(r)], vp[i])
+        var r = rwp[unsafe_offset=i]
+        if r == clp[unsafe_offset=i]:
+            vp[unsafe_offset=i] = lap_diag_value[dt](dgp[unsafe_offset=Int(r)], vp[unsafe_offset=i])
         else:
-            vp[i] = -vp[i]
+            vp[unsafe_offset=i] = -vp[unsafe_offset=i]
 
     host_parallelize(d_minus_a, nnz, nnz)
     if norm_laplacian:
@@ -275,28 +275,28 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
         var sp = MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(out.diag.unsafe_ptr()))
 
         def take_diag(i: Int) {imm vp, imm sp, imm rwp, imm clp}:
-            if rwp[i] == clp[i]:
-                sp[Int(rwp[i])] = vp[i]  # one diagonal entry per row (refuse_repeated_keys)
+            if rwp[unsafe_offset=i] == clp[unsafe_offset=i]:
+                sp[unsafe_offset=Int(rwp[unsafe_offset=i])] = vp[unsafe_offset=i]  # one diagonal entry per row (refuse_repeated_keys)
 
         host_parallelize(take_diag, nnz, nnz)
 
         def sqrt_row(r: Int) {imm sp}:
-            sp[r] = lap_sqrt_one[dt](sp[r])
+            sp[unsafe_offset=r] = lap_sqrt_one[dt](sp[unsafe_offset=r])
 
         host_parallelize(sqrt_row, n, n)
 
         def scale(i: Int) {imm vp, imm sp, imm rwp, imm clp}:
-            if rwp[i] == clp[i]:
-                vp[i] = Scalar[dt](1)
+            if rwp[unsafe_offset=i] == clp[unsafe_offset=i]:
+                vp[unsafe_offset=i] = Scalar[dt](1)
             else:
-                vp[i] = lap_scale_recip[dt](vp[i], sp[Int(rwp[i])], sp[Int(clp[i])])
+                vp[unsafe_offset=i] = lap_scale_recip[dt](vp[unsafe_offset=i], sp[unsafe_offset=Int(rwp[unsafe_offset=i])], sp[unsafe_offset=Int(clp[unsafe_offset=i])])
 
         host_parallelize(scale, nnz, nnz)
         if n == 0:
             out.diag = List[Scalar[dt]]()
 
     def negate(i: Int) {imm vp}:
-        vp[i] = -vp[i]
+        vp[unsafe_offset=i] = -vp[unsafe_offset=i]
 
     host_parallelize(negate, nnz, nnz)
     _ = len(degrees)
@@ -866,7 +866,7 @@ def _direct_embedding_eigenpairs[dt: DType](
     var cp = lap.cols.unsafe_ptr()
     var xp = lap.vals.unsafe_ptr()
     def scatter(i: Int) {imm ap, imm rp, imm cp, imm xp, imm n}:
-        ap.unsafe_store(Int(rp[i]) * n + Int(cp[i]), xp[i])
+        ap.unsafe_store(Int(rp[unsafe_offset=i]) * n + Int(cp[unsafe_offset=i]), xp[unsafe_offset=i])
     host_parallelize(scatter, len(lap.vals), 4 * len(lap.vals))
     var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
     var v = List[Scalar[dt]](length=n * n, fill=Scalar[dt](0))
@@ -887,9 +887,9 @@ def _direct_embedding_eigenpairs[dt: DType](
     var low = lanczos_low_count[dt](w, n, k) if which == LANCZOS_LM_PLUS_ONE else 0
     def gather(i: Int) {imm out_v, imm out_w, imm vp, imm wp, imm n, imm k, imm low}:
         var c = i // n
-        out_v.unsafe_store(i, vp[(i % n) * n + (c if c < low else c + n - k)])
+        out_v.unsafe_store(i, vp[unsafe_offset=(i % n) * n + (c if c < low else c + n - k)])
         if i < k:
-            out_w.unsafe_store(i, wp[i if i < low else i + n - k])
+            out_w.unsafe_store(i, wp[unsafe_offset=i if i < low else i + n - k])
     host_parallelize(gather, n * k, 16 * n * k)
     res.converged = True
     _ = dense^
@@ -1580,16 +1580,16 @@ def host_spectral_diffmap_coo(
     var cp = lw.cols.unsafe_ptr()
     var vp = lw.vals.unsafe_ptr()
     def degree(i: Int) {imm qp, imm rp, imm cp, imm vp}:
-        if rp[i] == cp[i]:
-            qp.unsafe_store(Int(rp[i]), -vp[i])
+        if rp[unsafe_offset=i] == cp[unsafe_offset=i]:
+            qp.unsafe_store(Int(rp[unsafe_offset=i]), -vp[unsafe_offset=i])
     host_parallelize(degree, m, 4 * m)
     def density(i: Int) {imm qp, imm kp, imm rp, imm cp, imm vp}:
-        var r = Int(rp[i])
-        var c = Int(cp[i])
+        var r = Int(rp[unsafe_offset=i])
+        var c = Int(cp[unsafe_offset=i])
         if r == c:
             kp.unsafe_store(i, Float32(0))
         else:
-            kp.unsafe_store(i, diffmap_density_value(vp[i], qp[r], qp[c]))
+            kp.unsafe_store(i, diffmap_density_value(vp[unsafe_offset=i], qp[unsafe_offset=r], qp[unsafe_offset=c]))
     host_parallelize(density, m, 32 * m)
     var kr = lw.rows.copy()
     var kc = lw.cols.copy()
@@ -1605,7 +1605,7 @@ def host_spectral_diffmap_coo(
     def gather(i: Int) {imm ep, imm wp, imm n, imm k}:
         var p = i // k
         var c = i - p * k
-        ep.unsafe_store(i, wp[(k - 1 - c) * n + p])
+        ep.unsafe_store(i, wp[unsafe_offset=(k - 1 - c) * n + p])
     host_parallelize(gather, n * k, 16 * n * k)
     comptime if SPECTRAL_ORACLE_HOST_SABOTAGE:
         # THE SABOTAGE ARM: eigenvector column 0 negated. Wrong on purpose.
@@ -1664,7 +1664,7 @@ def host_spectral_dpt(
         var m = DPT_NO_SCALE
         var hi = min(n, (c + 1) * chunk)
         for x in range(c * chunk, hi):  # the chunk's cells, ascending
-            m = dpt_max_step(m, dp[x])
+            m = dpt_max_step(m, dp[unsafe_offset=x])
         mp.unsafe_store(c, m)
 
     host_parallelize(chunk_max, parts, 2 * n)
@@ -1673,7 +1673,7 @@ def host_spectral_dpt(
         m = dpt_max_pair(m, partial[c])
 
     def scaled(x: Int) {imm dp, imm m}:
-        dp.unsafe_store(x, dpt_scale(dp[x], m))
+        dp.unsafe_store(x, dpt_scale(dp[unsafe_offset=x], m))
 
     host_parallelize(scaled, n, 8 * n)
     scale = List[Float32](length=1, fill=m)

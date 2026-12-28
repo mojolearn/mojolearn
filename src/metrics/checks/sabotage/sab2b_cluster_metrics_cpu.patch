@@ -12,7 +12,7 @@ index b61a1dbe9f..2deecdbff9 100644
 +    var count = _sab2b_metrics_cluster_host_run_clean(operation, yt_addr, yp_addr, n, lower_word, upper_word, beta, dst)
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +        for c in range(count):
-+            dst[c] = bitcast[DType.float64](bitcast[DType.uint64](dst[c]) + UInt64(1))
++            dst[unsafe_offset=c] = bitcast[DType.float64](bitcast[DType.uint64](dst[unsafe_offset=c]) + UInt64(1))
 +    return count
 +
 +

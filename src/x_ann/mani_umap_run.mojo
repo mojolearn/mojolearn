@@ -61,7 +61,7 @@ def umap_check_singular_values(address: Int, nc: Int) raises:
     """The first nc singular values of the wide-data SVD are positive."""
     var sp = _F32P(unsafe_from_address=address)
     for j in range(nc):  # small-loop(components: the zero singular value check): bounded by n_components
-        if not (Float64(sp[j]) > 0):
+        if not (Float64(sp[unsafe_offset=j]) > 0):
             raise Error("UMAP init='pca' found a zero singular value")
 
 

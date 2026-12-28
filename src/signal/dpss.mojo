@@ -97,8 +97,8 @@ def dpss_cosw(nw: D64, m_ext: Int) -> D64:
 def dpss_de_unit(t: Int, m_ext: Int, cosw: D64, d: DW, e: DW):
     """Point t of the design's T as arrays (core/tridiag64.mojo's form): d[t] = d_t, e[t] = T[t, t + 1] = e_{t+1} (0
     at the last point)."""
-    d[t] = dpss_diag(t, m_ext, cosw)
-    e[t] = dpss_off(t + 1, m_ext) if t + 1 < m_ext else D64_ZERO
+    d[unsafe_offset=t] = dpss_diag(t, m_ext, cosw)
+    e[unsafe_offset=t] = dpss_off(t + 1, m_ext) if t + 1 < m_ext else D64_ZERO
 
 
 @always_inline
@@ -111,7 +111,7 @@ def dpss_vec_unit(k: Int, m_ext: Int, d: DW, e: DW, lam: D64, ws: DW, dst: DW):
     """Taper k into dst[k m_ext ..] (unit l2, SciPy's sign): core/tridiag64.mojo's inverse iteration at `lam` (module
     note; the taper alone, no cluster), then SciPy's sign. `ws` is this taper's DPSS_WS_PER_POINT x m_ext words."""
     var n = m_ext
-    var row = dst + k * n
+    var row = dst.unsafe_offset(k * n)
     t64_inverse_iteration(d, e, n, lam, ws, row, 1, 0)
     if n == 1:
         return
@@ -120,27 +120,27 @@ def dpss_vec_unit(k: Int, m_ext: Int, d: DW, e: DW, lam: D64, ws: DW, dst: DW):
     if k % 2 == 0:
         var s = D64_ZERO
         for t in range(n):  # the sum, ascending
-            s = dadd(s, row[t])
+            s = dadd(s, row[unsafe_offset=t])
         flip = dlt(s, D64_ZERO)
     else:
         var inv_n = ddiv(D64_ONE, dfrom_int(n))
         var thresh = dmax(_THRESH_MIN, inv_n)
         for t in range(n):  # the first point above the threshold
-            if dgt(dmul(row[t], row[t]), thresh):
-                flip = dlt(row[t], D64_ZERO)
+            if dgt(dmul(row[unsafe_offset=t], row[unsafe_offset=t]), thresh):
+                flip = dlt(row[unsafe_offset=t], D64_ZERO)
                 break
     if flip:
         for t in range(n):  # the taper's words
-            row[t] = dneg(row[t])
+            row[unsafe_offset=t] = dneg(row[unsafe_offset=t])
 
 
 @always_inline
 def dpss_lag_unit(k: Int, lag: Int, m_ext: Int, tapers: DW) -> D64:
     """r_xx(lag) of taper k: sum_t w_t w_{t+lag}, t ascending."""
-    var row = tapers + k * m_ext
+    var row = tapers.unsafe_offset(k * m_ext)
     var acc = D64_ZERO
     for t in range(m_ext - lag):  # the products, ascending
-        acc = dadd(acc, dmul(row[t], row[t + lag]))
+        acc = dadd(acc, dmul(row[unsafe_offset=t], row[unsafe_offset=t + lag]))
     return acc
 
 
@@ -150,21 +150,21 @@ def dpss_ratio_unit(k: Int, m_ext: Int, nw: D64, lags: DW) -> D64:
     var w = dpss_w(nw, m_ext)
     var w2 = dmul(D64_TWO, w)
     var w4 = dmul(_FOUR, w)
-    var row = lags + k * m_ext
-    var acc = dmul(row[0], w2)
+    var row = lags.unsafe_offset(k * m_ext)
+    var acc = dmul(row[unsafe_offset=0], w2)
     for l in range(1, m_ext):  # the lags, ascending
         var x = dmul(w2, dfrom_int(l))
         var r = dmul(w4, ddiv(dsinpi(x), dmul(D64_PI, x)))
-        acc = dadd(acc, dmul(row[l], r))
+        acc = dadd(acc, dmul(row[unsafe_offset=l], r))
     return acc
 
 
 def dpss_max_unit(tapers: DW, kmax: Int, m_ext: Int) -> D64:
     """The largest word of every taper (windows.max(): exact in any order)."""
-    var best = tapers[0]
+    var best = tapers[unsafe_offset=0]
     for i in range(1, kmax * m_ext):  # every word
-        if dgt(tapers[i], best):
-            best = tapers[i]
+        if dgt(tapers[unsafe_offset=i], best):
+            best = tapers[unsafe_offset=i]
     return best
 
 
@@ -179,7 +179,7 @@ def dpss_subsample_term(k: Int, m_ext: Int, tapers: DW, gmax: D64) -> D64:
         if a < 0:
             a += period
         var c = dcos_sin(a, period).re
-        acc = dadd(acc, dmul(ddiv(tapers[t], gmax), c))
+        acc = dadd(acc, dmul(ddiv(tapers[unsafe_offset=t], gmax), c))
     return dmul(D64_TWO, acc) if k >= 1 else acc
 
 
@@ -193,7 +193,7 @@ def dpss_correction(norm: Int, m_ext: Int, nw: D64, terms: DW) -> D64:
         return ddiv(mm, dadd(mm, nw))
     var s = D64_ZERO
     for k in range(m_ext // 2 + 1):  # the terms, ascending
-        s = dadd(s, terms[k])
+        s = dadd(s, terms[unsafe_offset=k])
     return ddiv(dfrom_int(m_ext), s)
 
 
@@ -203,7 +203,7 @@ def dpss_out_unit(e: Int, length: Int, m_ext: Int, tapers: DW, norm: Int, gmax: 
     (w / max) x correction."""
     var k = e // length
     var t = e - k * length
-    var v = tapers[k * m_ext + t]
+    var v = tapers[unsafe_offset=k * m_ext + t]
     if norm == DPSS_NORM_L2:
         return v
     return dmul(ddiv(v, gmax), corr)

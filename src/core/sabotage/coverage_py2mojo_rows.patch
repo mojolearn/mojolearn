@@ -5,19 +5,19 @@ index 8d6a511b64..50d9e76333 100644
 @@ -133,13 +133,16 @@ def rows_one(mode: Int, src32: _F32P, src64: _U64P, k: Int, i: Int, dst32: _F32P
          return
      if mode == ROWS_HUBER_OUT:
-         var r = _abs(sf64_sub(sf64_from_f32(src32[i]), sf64_from_f32(src2[i])))
+         var r = _abs(sf64_sub(sf64_from_f32(src32[unsafe_offset=i]), sf64_from_f32(src2[unsafe_offset=i])))
 -        var out_ = sf64_gt(r, scal) and not sf64_is_nan(r) and not sf64_is_nan(scal)
 +        # SABOTAGE (coverage-core-py2mojo_rows): the Huber threshold halved (2r > thr)
 +        var out_ = sf64_gt(sf64_add(r, r), scal) and not sf64_is_nan(r) and not sf64_is_nan(scal)
-         dst8[i] = UInt8(1) if out_ else UInt8(0)
+         dst8[unsafe_offset=i] = UInt8(1) if out_ else UInt8(0)
          return
      if mode == ROWS_LOG:
-         dst64[i] = log_or_inf(src64[i])
+         dst64[unsafe_offset=i] = log_or_inf(src64[unsafe_offset=i])
          return
 -    if mode == ROWS_SGD_PROBA:
 +    # SABOTAGE (coverage-core-py2mojo_rows): the two probability modes swapped (SGDClassifier gets
 +    # LogisticRegressionCV's sigmoid/softmax and back)
 +    if mode == ROWS_LRCV_PROBA:
          if k == 1:
-             var p = src32[i]
-             dst32[2 * i] = sf64_to_f32(sf64_sub(SF64_ONE, sf64_from_f32(p)))
+             var p = src32[unsafe_offset=i]
+             dst32[unsafe_offset=2 * i] = sf64_to_f32(sf64_sub(SF64_ONE, sf64_from_f32(p)))

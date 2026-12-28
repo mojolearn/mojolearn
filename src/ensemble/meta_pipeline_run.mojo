@@ -338,11 +338,11 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
                 var dst = _F32P(unsafe_from_address=t_at)
                 var values = _F32P(unsafe_from_address=v_at)
                 for i in range(t * per, min(n, t * per + per)):
-                    var c = Int(codes[i])
+                    var c = Int(codes[unsafe_offset=i])
                     if c < 0 or c >= k:
-                        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f_at)[t] = UInt8(1)
+                        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f_at)[unsafe_offset=t] = UInt8(1)
                     else:
-                        dst[i] = values[c]
+                        dst[unsafe_offset=i] = values[unsafe_offset=c]
 
             host_parallelize(_part, tasks, 4 * n)
             for t in range(tasks):  # small-loop(the row tasks' flags)
@@ -621,7 +621,7 @@ def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) rais
         var from32 = _F32P(unsafe_from_address=src)
         var to64 = _F64P(unsafe_from_address=data)
         for i in range(t * per * k, min(n, (t + 1) * per) * k):
-            to64[i] = Float64(from32[i])
+            to64[unsafe_offset=i] = Float64(from32[unsafe_offset=i])
 
     if n * k > 0:
         host_parallelize(_widen, tasks, n * k)

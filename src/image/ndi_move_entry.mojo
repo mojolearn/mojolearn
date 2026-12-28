@@ -65,8 +65,8 @@ def ndi_fourier_call[DEVICE: Bool](r: NdiRequest, kind: Int, where: String) rais
         raise Error("ValueError: " + where + ": n is the length of the array before a real transform (above 0), or "
                     + "negative for a complex one")
     var pairs = x.dtype == FN_C64
-    var f = NdiFourier(x.dims, r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], rank), axis, length, pairs)
-    var result = _out(FN_C64 if (pairs or kind == NDI_FOURIER_SHIFT) else FN_F32, lent and r.a[NDI_A_OUTPUT] == 0)
+    var f = NdiFourier(x.dims, r.reals(NDI_LIST_FIRST, r.f[unsafe_offset=NDI_F_SCALAR], rank), axis, length, pairs)
+    var result = _out(FN_C64 if (pairs or kind == NDI_FOURIER_SHIFT) else FN_F32, lent and r.a[unsafe_offset=NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, x.dims)
     if f.n > 0:
         var stays = result.there()
@@ -136,7 +136,7 @@ def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) rais
     if rotate:
         _rotation(r, rank, order, m)
     else:
-        var by = r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], rank)
+        var by = r.reals(NDI_LIST_FIRST, r.f[unsafe_offset=NDI_F_SCALAR], rank)
         for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
             m.axis(a, order, Float64(1), Float64(0), -by[a], a)
     var stage = img_stage(rank, m.dims, m.made, m.orders, mode, IMG_RULE_ALIGNED, r.option(1) != 0, Float32(r.cval()))
@@ -161,7 +161,7 @@ def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) rais
             _moved_part[DEVICE](parts.im, other, m, im)
         ndi_weave[DEVICE](re, im, n, x.dtype == FN_C128, to)
         return pairs.mint()
-    var result = _out(FN_F32, on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
+    var result = _out(FN_F32, on_device(x.dtype) and r.a[unsafe_offset=NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, shape)
     var xf = image_arg32(x)
     if n > 0:
@@ -197,7 +197,7 @@ def _rotation(r: NdiRequest, rank: Int, order: Int, mut m: _Move) raises:
         raise Error("ValueError: invalid rotation plane specified")
     var first = min(plane[0], plane[1])
     var second = max(plane[0], plane[1])
-    var angle = dw(r.f[NDI_F_OPTION])
+    var angle = dw(r.f[unsafe_offset=NDI_F_OPTION])
     var c = dv(sx_cosdg(angle))
     var s = dv(sx_sindg(angle))
     var h = Float64(m.dims[first])

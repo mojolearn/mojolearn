@@ -43,7 +43,7 @@ def schema_rows_put(text: PackedText, aa: Int, na: Int) raises:
     """A UNIT'S ANSWER to SEAM_SCHEMA_ROWS: the four words of the row its rows module gave, into the asker's Int[4]
     (addresses[0])."""
     var words = _IntP(unsafe_from_address=split_int(aa, na, 0))
-    words[0] = text.data
-    words[1] = text.size
-    words[2] = text.pool
-    words[3] = text.pool_size
+    words[unsafe_offset=0] = text.data
+    words[unsafe_offset=1] = text.size
+    words[unsafe_offset=2] = text.pool
+    words[unsafe_offset=3] = text.pool_size

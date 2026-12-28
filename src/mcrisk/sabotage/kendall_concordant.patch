@@ -10,4 +10,4 @@ index fe59831c0b..ab17f3f703 100644
 +                c += 2  # SABOTAGE coverage-mcrisk-kendall
              else:
                  dis += 1
-     counts[unit * KT_WORDS] = c
+     counts[unsafe_offset=unit * KT_WORDS] = c

@@ -436,16 +436,16 @@ def id_spmv_lanes_kernel(
                 )
             )
             j += SPMV_LANES
-    part[t] = acc
+    part[unsafe_offset=t] = acc
     barrier()
     if live and lane == 0:
         var base = slot * SPMV_LANES
         var w = SPMV_LANES // 2
         while w >= 1:
             for l in range(w):
-                part[base + l] = ftz(part[base + l] + part[base + l + w])
+                part[unsafe_offset=base + l] = ftz(part[unsafe_offset=base + l] + part[unsafe_offset=base + l + w])
             w = w // 2
-        result.unsafe_store(r, part[base])
+        result.unsafe_store(r, part[unsafe_offset=base])
 
 
 # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-05-base); code recoverable at 7c24f5181f.
@@ -871,7 +871,7 @@ def lanczos_null_lock(
         )
         ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=flag)
         ctx.synchronize()
-        more = h_word.unsafe_ptr()[0] != 0
+        more = h_word.unsafe_ptr()[unsafe_offset=0] != 0
     var need_edge = Int32(1) if lock_mode == LANCZOS_LOCK_NORMALIZED else Int32(0)
     var roots = List[Int]()
     var after = -1
@@ -884,7 +884,7 @@ def lanczos_null_lock(
         )
         ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=best)
         ctx.synchronize()
-        var r = Int(h_word.unsafe_ptr()[0])
+        var r = Int(h_word.unsafe_ptr()[unsafe_offset=0])
         if r >= n:
             break
         roots.append(r)
@@ -958,11 +958,11 @@ def fl_dot_partial_kernel(
     var i = Int(block_idx.x) * FL_TPB + Int(thread_idx.x)
     var acc = Float32(0)
     while i < n:
-        acc += x[i] * y[i]
+        acc += x[unsafe_offset=i] * y[unsafe_offset=i]
         i += FL_G * FL_TPB
     var s = _fl_block_sum(acc)
     if Int(thread_idx.x) == 0:
-        part[Int(block_idx.x)] = s
+        part[unsafe_offset=Int(block_idx.x)] = s
 
 
 def fl_alpha0_kernel(
@@ -971,9 +971,9 @@ def fl_alpha0_kernel(
 ):
     """scal[0] = the partials' sum (the step's raw alpha)."""
     var t = Int(thread_idx.x)
-    var s = _fl_block_sum(part[t] if t < FL_G else Float32(0))
+    var s = _fl_block_sum(part[unsafe_offset=t] if t < FL_G else Float32(0))
     if t == 0:
-        scal[0] = s
+        scal[unsafe_offset=0] = s
 
 
 def fl_three_term_kernel(
@@ -989,8 +989,8 @@ def fl_three_term_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
-    var vv = scal[0] * v[i] + beta[Int(prev_in)] * vprev[i]
-    u[i] = u[i] - vv
+    var vv = scal[unsafe_offset=0] * v[unsafe_offset=i] + beta[unsafe_offset=Int(prev_in)] * vprev[unsafe_offset=i]
+    u[unsafe_offset=i] = u[unsafe_offset=i] - vv
 
 
 def fl_reorth_partial_kernel(
@@ -1005,11 +1005,11 @@ def fl_reorth_partial_kernel(
     var i = Int(block_idx.x) * FL_TPB + Int(thread_idx.x)
     var acc = Float32(0)
     while i < n:
-        acc += V[r * n + i] * u[i]
+        acc += V[unsafe_offset=r * n + i] * u[unsafe_offset=i]
         i += FL_G * FL_TPB
     var s = _fl_block_sum(acc)
     if Int(thread_idx.x) == 0:
-        part[r * FL_G + Int(block_idx.x)] = s
+        part[unsafe_offset=r * FL_G + Int(block_idx.x)] = s
 
 
 def fl_reorth_finish_kernel(
@@ -1023,14 +1023,14 @@ def fl_reorth_finish_kernel(
     alpha[i] = clamp_down(alpha + uu[i])."""
     var r = Int(block_idx.x)
     var t = Int(thread_idx.x)
-    var s = _fl_block_sum(part[r * FL_G + t] if t < FL_G else Float32(0))
+    var s = _fl_block_sum(part[unsafe_offset=r * FL_G + t] if t < FL_G else Float32(0))
     if t == 0:
-        uu[r] = s
+        uu[unsafe_offset=r] = s
         if r == Int(i_in):
-            var a = scal[0] + s
+            var a = scal[unsafe_offset=0] + s
             if abs(a) < LANCZOS_ALPHA_CLAMP:
                 a = Float32(0.0)
-            alpha[r] = a
+            alpha[unsafe_offset=r] = a
 
 
 def fl_reorth_sub_kernel(
@@ -1047,15 +1047,15 @@ def fl_reorth_sub_kernel(
     var i = Int(block_idx.x) * FL_TPB + Int(thread_idx.x)
     var acc = Float32(0)
     while i < n:
-        var x = u[i]
+        var x = u[unsafe_offset=i]
         for r in range(rows):
-            x -= V[r * n + i] * uu[r]
-        u[i] = x
+            x -= V[unsafe_offset=r * n + i] * uu[unsafe_offset=r]
+        u[unsafe_offset=i] = x
         acc += x * x
         i += FL_G * FL_TPB
     var s = _fl_block_sum(acc)
     if Int(thread_idx.x) == 0:
-        part[Int(block_idx.x)] = s
+        part[unsafe_offset=Int(block_idx.x)] = s
 
 
 def fl_beta_kernel(
@@ -1064,12 +1064,12 @@ def fl_beta_kernel(
     i_in: Int32,
 ):
     var t = Int(thread_idx.x)
-    var s = _fl_block_sum(part[t] if t < FL_G else Float32(0))
+    var s = _fl_block_sum(part[unsafe_offset=t] if t < FL_G else Float32(0))
     if t == 0:
         var b = _fl_sqrt(s)
         if abs(b) < LANCZOS_BETA_CLAMP:
             b = Float32(0.0)
-        beta[Int(i_in)] = b
+        beta[unsafe_offset=Int(i_in)] = b
 
 
 def fl_clamp_normalize_kernel(
@@ -1088,11 +1088,11 @@ def fl_clamp_normalize_kernel(
     if i >= Int(n_in):
         return
     if write_next != 0:
-        var b = beta[Int(i_in)]
+        var b = beta[unsafe_offset=Int(i_in)]
         if b != Float32(0.0):
-            var val = u[i] / b
-            v[i] = val
-            vnext[i] = val
+            var val = u[unsafe_offset=i] / b
+            v[unsafe_offset=i] = val
+            vnext[unsafe_offset=i] = val
 
 
 #: FAST on Apple: rows averaging at least `FL_SPMV_WARP_MIN` entries (the
@@ -1168,7 +1168,7 @@ def lanczos_aux_fast(
         h_ab.unsafe_ptr().unsafe_store(j, alpha[j])
         h_ab.unsafe_ptr().unsafe_store(ncv + j, beta[j])
     ctx.enqueue_copy(dst_buf=d_alpha, src_ptr=h_ab.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_beta, src_ptr=h_ab.unsafe_ptr() + ncv)
+    ctx.enqueue_copy(dst_buf=d_beta, src_ptr=h_ab.unsafe_ptr().unsafe_offset(ncv))
     var step0 = step
     var s = start_idx
     var single = False
@@ -1180,7 +1180,7 @@ def lanczos_aux_fast(
             end_idx, ncv, step, tpb,
         )
         ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr(), src_buf=d_alpha)
-        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr() + ncv, src_buf=d_beta)
+        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr().unsafe_offset(ncv), src_buf=d_beta)
         ctx.synchronize()
         var broke = -1
         for j in range(s, seg_end):  # small-loop(end_idx: Lanczos alpha/beta words, end_idx <= ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
@@ -1318,9 +1318,9 @@ def fl_norm_div_kernel(
 ):
     """scal[idx] = sqrt(sum of the partials) (a norm to divide by)."""
     var t = Int(thread_idx.x)
-    var s = _fl_block_sum(part[t] if t < FL_G else Float32(0))
+    var s = _fl_block_sum(part[unsafe_offset=t] if t < FL_G else Float32(0))
     if t == 0:
-        scal[Int(idx_in)] = _fl_sqrt(s)
+        scal[unsafe_offset=Int(idx_in)] = _fl_sqrt(s)
 
 
 def fl_div_by_kernel(
@@ -1333,7 +1333,7 @@ def fl_div_by_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
-    dst[i] = src[i] / s[0]
+    dst[unsafe_offset=i] = src[unsafe_offset=i] / s[unsafe_offset=0]
 
 
 def fl_alpha_store_kernel(
@@ -1344,10 +1344,10 @@ def fl_alpha_store_kernel(
 ):
     """scal[0] = alpha[k] = the partials' sum (the restart's alpha_k)."""
     var t = Int(thread_idx.x)
-    var s = _fl_block_sum(part[t] if t < FL_G else Float32(0))
+    var s = _fl_block_sum(part[unsafe_offset=t] if t < FL_G else Float32(0))
     if t == 0:
-        scal[0] = s
-        alpha[Int(k_in)] = s
+        scal[unsafe_offset=0] = s
+        alpha[unsafe_offset=Int(k_in)] = s
 
 
 def fl_restart_update_kernel(
@@ -1365,19 +1365,19 @@ def fl_restart_update_kernel(
     var k = Int(k_in)
     var i = Int(block_idx.x) * FL_TPB + Int(thread_idx.x)
     var acc = Float32(0)
-    var a = scal[0]
+    var a = scal[unsafe_offset=0]
     while i < n:
-        var x = u[i] - a * V[k * n + i]
+        var x = u[unsafe_offset=i] - a * V[unsafe_offset=k * n + i]
         var t = Float32(0)
         for r in range(k):
-            t += V[r * n + i] * beta_k[r]
+            t += V[unsafe_offset=r * n + i] * beta_k[unsafe_offset=r]
         x -= t
-        u[i] = x
+        u[unsafe_offset=i] = x
         acc += x * x
         i += FL_G * FL_TPB
     var s = _fl_block_sum(acc)
     if Int(thread_idx.x) == 0:
-        part[Int(block_idx.x)] = s
+        part[unsafe_offset=Int(block_idx.x)] = s
 
 
 def fl_beta_store_kernel(
@@ -1387,9 +1387,9 @@ def fl_beta_store_kernel(
 ):
     """beta[k] = ||u|| (no clamp: the restart's beta has none)."""
     var t = Int(thread_idx.x)
-    var s = _fl_block_sum(part[t] if t < FL_G else Float32(0))
+    var s = _fl_block_sum(part[unsafe_offset=t] if t < FL_G else Float32(0))
     if t == 0:
-        beta[Int(k_in)] = _fl_sqrt(s)
+        beta[unsafe_offset=Int(k_in)] = _fl_sqrt(s)
 
 
 def lanczos_restart_fast(
@@ -1465,7 +1465,7 @@ def lanczos_restart_fast(
         grid_dim=(1, 1, 1), block_dim=(FL_TPB, 1, 1),
     )
     var un_cell = scal.create_sub_buffer[DType.float32](1, 1)
-    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr() + 2 * ncv + k, src_buf=un_cell)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr().unsafe_offset(2 * ncv).unsafe_offset(k), src_buf=un_cell)
     # V[k] = u / ||u||
     ctx.enqueue_function[fl_div_by_kernel](
         V.unsafe_ptr().unsafe_offset(k * n), u.unsafe_ptr(),
@@ -1519,7 +1519,7 @@ def lanczos_restart_fast(
         ncv, step, tpb,
     )
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_alpha)
-    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr() + ncv, src_buf=d_beta)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr().unsafe_offset(ncv), src_buf=d_beta)
     ctx.synchronize()
     for j in range(k, ncv):  # small-loop(ncv: Lanczos alpha/beta words, ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
         alpha[j] = h.unsafe_ptr().unsafe_load(j)
@@ -1756,7 +1756,7 @@ def lanczos_aux_identical_dev(
         h_ab.unsafe_ptr().unsafe_store(j, alpha[j])
         h_ab.unsafe_ptr().unsafe_store(ncv + j, beta[j])
     ctx.enqueue_copy(dst_buf=d_alpha, src_ptr=h_ab.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_beta, src_ptr=h_ab.unsafe_ptr() + ncv)
+    ctx.enqueue_copy(dst_buf=d_beta, src_ptr=h_ab.unsafe_ptr().unsafe_offset(ncv))
     var dot_c = scal.create_sub_buffer[DType.float32](0, 1)
     var sq_c = scal.create_sub_buffer[DType.float32](1, 1)
     # `identical_gemm_into` takes `a` and `b` mutably: the norm's second
@@ -1779,7 +1779,7 @@ def lanczos_aux_identical_dev(
             d_beta, s, seg_end, end_idx, ncv, step, tpb,
         )
         ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr(), src_buf=d_alpha)
-        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr() + ncv, src_buf=d_beta)
+        ctx.enqueue_copy(dst_ptr=h_ab.unsafe_ptr().unsafe_offset(ncv), src_buf=d_beta)
         ctx.synchronize()
         var broke = -1
         for j in range(s, seg_end):  # small-loop(end_idx: Lanczos alpha/beta words, end_idx <= ncv <= max of 2k+1 and 20): the Krylov basis dimension, independent of the sample count
@@ -2332,9 +2332,9 @@ def lanczos_restart_pooled(
     for j in range(k):
         hp.unsafe_store(2 * ncv + ncv * k + j, beta_k[j])
     ctx.enqueue_copy(dst_buf=d_alpha, src_ptr=hp)
-    ctx.enqueue_copy(dst_buf=d_beta, src_ptr=hp + ncv)
-    ctx.enqueue_copy(dst_buf=d_e, src_ptr=hp + 2 * ncv)
-    ctx.enqueue_copy(dst_buf=d_bk, src_ptr=hp + 2 * ncv + ncv * k)
+    ctx.enqueue_copy(dst_buf=d_beta, src_ptr=hp.unsafe_offset(ncv))
+    ctx.enqueue_copy(dst_buf=d_e, src_ptr=hp.unsafe_offset(2 * ncv))
+    ctx.enqueue_copy(dst_buf=d_bk, src_ptr=hp.unsafe_offset(2 * ncv).unsafe_offset(ncv * k))
     var dot_c = scal.create_sub_buffer[DType.float32](0, 1)
     var sq_c = scal.create_sub_buffer[DType.float32](1, 1)
     var r_sq = scal.create_sub_buffer[DType.float32](2, 1)
@@ -2372,7 +2372,7 @@ def lanczos_restart_pooled(
     )
     # ||u|| to the host for the breakdown test (a staging slot that only the
     # final residual read-back writes later)
-    ctx.enqueue_copy(dst_ptr=hp + un_slot, src_buf=r_nrm)
+    ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(un_slot), src_buf=r_nrm)
     # u = A V[k]  (:594-624)
     spmv_enqueue(ctx, A, u, V, k * n, n, tpb)
     # alpha[k] = dot(V[k], u) straight into d_alpha[k]; u -= alpha_k V[k]
@@ -2417,7 +2417,7 @@ def lanczos_restart_pooled(
         grid_dim=(_grid(ncv * ncv, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
     ctx.enqueue_copy(dst_ptr=hp, src_buf=d_alpha)
-    ctx.enqueue_copy(dst_ptr=hp + ncv, src_buf=d_beta)
+    ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(ncv), src_buf=d_beta)
     var eig_failed = False
     var eig_msg = String("")
     try:
@@ -2469,13 +2469,13 @@ def lanczos_restart_pooled(
         var bkc = ftz(identical_mul_add(beta[ncv - 1], sv, Float32(0.0)))
         beta_k.append(bkc)
         hp.unsafe_store(bo + c, bkc)
-    ctx.enqueue_copy(dst_buf=d_bk, src_ptr=hp + bo)
+    ctx.enqueue_copy(dst_buf=d_bk, src_ptr=hp.unsafe_offset(bo))
     _lz_gemm_into(ctx, r_sq, d_bk, bkv, ws, 1, 1, k, OP_NT)
     ctx.enqueue_function[id_norm_finish_kernel](  # small-launch(1: one scalar): one thread takes one square root, no walk
         r_sq.unsafe_ptr(), r_nrm.unsafe_ptr(),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
-    ctx.enqueue_copy(dst_ptr=hp + bo + k, src_buf=scal)
+    ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(bo).unsafe_offset(k), src_buf=scal)
     ctx.synchronize()
     var res = hp.unsafe_load(bo + k + 3)
     _ = uv^

@@ -110,7 +110,7 @@ def archive_save_kmeans(plan: MemberPlan, record: MemberSchemaRecord, state: Int
         var src = lent_f64_ptr(init_value)
         var words = List[Float64](capacity=count)
         for k in range(count):  # small-loop(the starting centers' words, once per save)
-            words.append(src[k])
+            words.append(src[unsafe_offset=k])
         _ = init_value.kind  # its words were read through `src` above: alive past the copy (AGENTS.md part 6)
         admitted.append(archive_f64_words(String("init_centers"), words))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
@@ -319,7 +319,7 @@ def archive_save_kde(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     # w520-s2: the bandwidth the fit used (density member block FAMILY + 7, bandwidth_): the given float, or the value
     # of bandwidth='scott' / 'silverman' (NEW word [1] holds the rule's negative code, which the file cannot carry)
     var used = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 7, est)
-    var bandwidth = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=used.data)[0]
+    var bandwidth = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=used.data)[unsafe_offset=0]
     archive_metric_params_save(admitted, record)  # lane w849
     return native_archive_kde_members(admitted^, est, archive_is_fast(plan), bandwidth, meta)
 

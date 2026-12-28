@@ -116,7 +116,7 @@ def blk_sub_kernel[GUARD: Bool](
     once when `info[0] != 0` (a failed earlier panel: nothing more is
     written, the factor stays LAPACK's partial one)."""
     comptime if GUARD:
-        if info[0] != Int32(0):
+        if info[unsafe_offset=0] != Int32(0):
             return
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var mm = Int(m)

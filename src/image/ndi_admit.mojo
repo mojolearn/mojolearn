@@ -69,23 +69,23 @@ struct NdiRequest(Copyable, Movable):
         return fn_array(self.a, self.q, slot, at, at + 9)
 
     def option(self, k: Int) -> Int:
-        return self.q[NDI_Q_OPTION + k]
+        return self.q[unsafe_offset=NDI_Q_OPTION + k]
 
     def form(self, which: Int) -> Int:
         return fn_word_int(self.q, NDI_Q_FORM + which)
 
     def cval(self) -> Float64:
-        return self.f[NDI_F_CVAL]
+        return self.f[unsafe_offset=NDI_F_CVAL]
 
     def mode_text(self) raises -> String:
-        return fn_text(self.a[NDI_A_MODE], self.q[NDI_Q_MODE_LENGTH])
+        return fn_text(self.a[unsafe_offset=NDI_A_MODE], self.q[unsafe_offset=NDI_Q_MODE_LENGTH])
 
     def items(self, which: Int) -> List[Float64]:
         """The values of a list given as a sequence."""
         var found = List[Float64]()
-        var src = FnF64Ptr(unsafe_from_address=self.a[NDI_A_LIST + which])
-        for k in range(self.q[NDI_Q_COUNT + which]):  # small-loop(one list value's elements: a per-axis parameter)
-            found.append(src[k])
+        var src = FnF64Ptr(unsafe_from_address=self.a[unsafe_offset=NDI_A_LIST + which])
+        for k in range(self.q[unsafe_offset=NDI_Q_COUNT + which]):  # small-loop(one list value's elements: a per-axis parameter)
+            found.append(src[unsafe_offset=k])
         return found^
 
     def ints(self, which: Int, n: Int) raises -> List[Int]:
@@ -116,12 +116,12 @@ struct NdiRequest(Copyable, Movable):
             for k in range(rank):  # small-loop(the array's axes)
                 found.append(k)
             return found^
-        var count = 1 if self.form(which) == NDI_FORM_NUMBER else self.q[NDI_Q_COUNT + which]
+        var count = 1 if self.form(which) == NDI_FORM_NUMBER else self.q[unsafe_offset=NDI_Q_COUNT + which]
         return ndi_axes(self.ints(which, count), rank)
 
     def axis(self, rank: Int, where: String) raises -> Int:
         """`axis` of a one-axis filter."""
-        var axis = self.q[NDI_Q_AXIS]
+        var axis = self.q[unsafe_offset=NDI_Q_AXIS]
         if axis < -rank or axis >= rank:
             raise Error("ValueError: " + where + ": axis " + String(axis) + " is out of bounds for array of dimension "
                         + String(rank))
@@ -233,7 +233,7 @@ def ndi_kept(footprint: FnArray) raises -> List[Bool]:
     var kept = ndi_all_kept(footprint.dims)
     var src = FnF32Ptr(unsafe_from_address=footprint.address)
     for k in range(len(kept)):  # driver-loop: over the footprint's elements (a parameter, not data)
-        kept[k] = src[k] != Float32(0)
+        kept[k] = src[unsafe_offset=k] != Float32(0)
     return kept^
 
 
@@ -295,5 +295,5 @@ def ndi_window(lengths: List[Int], kept: List[Bool], values: Int, scale: Float32
             rest = rest // lengths[k]
         places.append(place)
         if values != 0:
-            held.append(scale * FnF32Ptr(unsafe_from_address=values)[s])
+            held.append(scale * FnF32Ptr(unsafe_from_address=values)[unsafe_offset=s])
     return NdiWindow(whole^, places^, held^)

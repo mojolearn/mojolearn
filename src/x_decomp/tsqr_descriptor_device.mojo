@@ -61,7 +61,7 @@ def _x_linear_tsqr_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
             answer = xd_address_op[DevExec](operation, a, p, ff)
         else:
             answer = xd_resident_op(operation, p, ff, a)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

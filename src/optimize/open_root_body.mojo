@@ -43,7 +43,7 @@ struct OptProgramFn(Copyable, Movable, OptScalarFn):
 
     @always_inline
     def at(self, t: Float32) -> Float32:
-        self.x[0] = t
+        self.x[unsafe_offset=0] = t
         return um_value(self.plan.unsafe_origin_cast[MutAnyOrigin](), self.scr.unsafe_origin_cast[MutAnyOrigin](),
                         self.x.unsafe_origin_cast[MutAnyOrigin]())
 
@@ -68,17 +68,17 @@ struct OptProgramSlope(Copyable, Movable, OptSlopeFn):
     def eval(self, t: Float32, dst: PF):
         var scr = self.f.scr.unsafe_origin_cast[MutAnyOrigin]()
         var x = self.f.x.unsafe_origin_cast[MutAnyOrigin]()
-        x[0] = t
+        x[unsafe_offset=0] = t
         if self.own:
-            dst[0] = um_value_grad(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst + 1)
+            dst[unsafe_offset=0] = um_value_grad(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst.unsafe_offset(1))
         else:
-            dst[0] = um_value(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x)
+            dst[unsafe_offset=0] = um_value(self.f.plan.unsafe_origin_cast[MutAnyOrigin](), scr, x)
             if self.own2:
-                dst[1] = um_value_grad(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst + 2)
+                dst[unsafe_offset=1] = um_value_grad(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x, dst.unsafe_offset(2))
             else:
-                dst[1] = um_value(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x)
+                dst[unsafe_offset=1] = um_value(self.d.unsafe_origin_cast[MutAnyOrigin](), scr, x)
         if self.has2:
-            dst[2] = um_value(self.d2.unsafe_origin_cast[MutAnyOrigin](), scr, x)
+            dst[unsafe_offset=2] = um_value(self.d2.unsafe_origin_cast[MutAnyOrigin](), scr, x)
 
 
 @always_inline
@@ -90,20 +90,20 @@ def open_scratch(slots: Int) -> Int:
 @always_inline
 def open_unit[METHOD: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t by ROOT_NEWTON, ROOT_SECANT or ROOT_HALLEY."""
-    var slots = Int(q[NQ_SLOTS])
-    var x = ws + 2 * slots
-    var plan = a + Int(q[NQ_PLAN])
-    var start = a[Int(q[NQ_X0]) + t]
-    var maxiter = Int(q[NQ_MAXITER])
+    var slots = Int(q[unsafe_offset=NQ_SLOTS])
+    var x = ws.unsafe_offset(2 * slots)
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=NQ_PLAN]))
+    var start = a[unsafe_offset=Int(q[unsafe_offset=NQ_X0]) + t]
+    var maxiter = Int(q[unsafe_offset=NQ_MAXITER])
     var fun = OptProgramFn(plan.unsafe_origin_cast[MutUntrackedOrigin](), ws.unsafe_origin_cast[MutUntrackedOrigin](),
                            x.unsafe_origin_cast[MutUntrackedOrigin]())
     comptime if METHOD == ROOT_SECANT:
-        root_secant(fun, start, a[NF_X1], q[NQ_HAS_X1] != Int32(0), a[NF_TOL], a[NF_RTOL], maxiter, s + t * RR_LEN)
+        root_secant(fun, start, a[unsafe_offset=NF_X1], q[unsafe_offset=NQ_HAS_X1] != Int32(0), a[unsafe_offset=NF_TOL], a[unsafe_offset=NF_RTOL], maxiter, s.unsafe_offset(t * RR_LEN))
     else:
-        var d = a + Int(q[NQ_SLOPE])
-        var d2 = a + Int(q[NQ_SECOND])
+        var d = a.unsafe_offset(Int(q[unsafe_offset=NQ_SLOPE]))
+        var d2 = a.unsafe_offset(Int(q[unsafe_offset=NQ_SECOND]))
         var slope = OptProgramSlope(fun^, d.unsafe_origin_cast[MutUntrackedOrigin](),
-                                    d2.unsafe_origin_cast[MutUntrackedOrigin](), q[NQ_OWN] != Int32(0),
-                                    q[NQ_OWN2] != Int32(0), q[NQ_HAS2] != Int32(0))
-        root_newton[OptProgramSlope, METHOD == ROOT_HALLEY](slope, start, a[NF_TOL], a[NF_RTOL], maxiter, x + 1,
-                                                            s + t * RR_LEN)
+                                    d2.unsafe_origin_cast[MutUntrackedOrigin](), q[unsafe_offset=NQ_OWN] != Int32(0),
+                                    q[unsafe_offset=NQ_OWN2] != Int32(0), q[unsafe_offset=NQ_HAS2] != Int32(0))
+        root_newton[OptProgramSlope, METHOD == ROOT_HALLEY](slope, start, a[unsafe_offset=NF_TOL], a[unsafe_offset=NF_RTOL], maxiter, x.unsafe_offset(1),
+                                                            s.unsafe_offset(t * RR_LEN))

@@ -96,26 +96,26 @@ def mi_overlap_part_kernel(yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32Ptr, n_in: Int
     var fneg = Int32(0)
     var bad = Int32(0)
     mi_overlap_lane(yp, yt, base, start, stop, t, tp, fp, fneg, bad)
-    s_tp[t] = tp
-    s_fp[t] = fp
-    s_fn[t] = fneg
-    s_bad[t] = bad
+    s_tp[unsafe_offset=t] = tp
+    s_fp[unsafe_offset=t] = fp
+    s_fn[unsafe_offset=t] = fneg
+    s_bad[unsafe_offset=t] = bad
     barrier()
     var w = MI_TPB // 2
     while w >= 1:
         if t < w:
-            s_tp[t] = s_tp[t] + s_tp[t + w]
-            s_fp[t] = s_fp[t] + s_fp[t + w]
-            s_fn[t] = s_fn[t] + s_fn[t + w]
-            s_bad[t] = s_bad[t] + s_bad[t + w]
+            s_tp[unsafe_offset=t] = s_tp[unsafe_offset=t] + s_tp[unsafe_offset=t + w]
+            s_fp[unsafe_offset=t] = s_fp[unsafe_offset=t] + s_fp[unsafe_offset=t + w]
+            s_fn[unsafe_offset=t] = s_fn[unsafe_offset=t] + s_fn[unsafe_offset=t + w]
+            s_bad[unsafe_offset=t] = s_bad[unsafe_offset=t] + s_bad[unsafe_offset=t + w]
         barrier()
         w = w // 2
     if t == 0:
         var at = 4 * (g * kk + k)
-        part[at] = s_tp[0]
-        part[at + 1] = s_fp[0]
-        part[at + 2] = s_fn[0]
-        part[at + 3] = s_bad[0]
+        part[unsafe_offset=at] = s_tp[unsafe_offset=0]
+        part[unsafe_offset=at + 1] = s_fp[unsafe_offset=0]
+        part[unsafe_offset=at + 2] = s_fn[unsafe_offset=0]
+        part[unsafe_offset=at + 3] = s_bad[unsafe_offset=0]
 
 
 def mi_overlap_fold_kernel(part: MiI32Ptr, counts: MiI64Ptr, n_in: Int32, k_in: Int32, groups_in: Int32):
@@ -132,15 +132,15 @@ def mi_overlap_fold_kernel(part: MiI32Ptr, counts: MiI64Ptr, n_in: Int32, k_in: 
     var bad = Int64(0)
     for k in range(kk):  # small-loop(the chunks of one volume)
         var at = 4 * (g * kk + k)
-        tp += Int64(part[at])
-        fp += Int64(part[at + 1])
-        fneg += Int64(part[at + 2])
-        bad += Int64(part[at + 3])
-    counts[4 * g] = tp
-    counts[4 * g + 1] = fp
-    counts[4 * g + 2] = Int64(Int(n_in)) - tp - fp - fneg
-    counts[4 * g + 3] = fneg
-    counts[4 * ng + g] = bad
+        tp += Int64(part[unsafe_offset=at])
+        fp += Int64(part[unsafe_offset=at + 1])
+        fneg += Int64(part[unsafe_offset=at + 2])
+        bad += Int64(part[unsafe_offset=at + 3])
+    counts[unsafe_offset=4 * g] = tp
+    counts[unsafe_offset=4 * g + 1] = fp
+    counts[unsafe_offset=4 * g + 2] = Int64(Int(n_in)) - tp - fp - fneg
+    counts[unsafe_offset=4 * g + 3] = fneg
+    counts[unsafe_offset=4 * ng + g] = bad
 
 
 # ---------------------------------------------------------------------------------------------------- surface kernels
@@ -165,14 +165,14 @@ def mi_edges_kernel(yp: MiF32Ptr, yt: MiF32Ptr, edges: MiU8Ptr, bad: MiI32Ptr, g
     # pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
     var edge = False
     if side == 0:
-        if mi_binary(yp[base + i]) < 0:
-            bad[0] = Int32(1)
+        if mi_binary(yp[unsafe_offset=base + i]) < 0:
+            bad[unsafe_offset=0] = Int32(1)
         edge = mi_edge(yp, base, i, Int(rank_in), Int(d0_in), Int(d1_in), Int(d2_in))
     else:
-        if mi_binary(yt[base + i]) < 0:
-            bad[0] = Int32(1)
+        if mi_binary(yt[unsafe_offset=base + i]) < 0:
+            bad[unsafe_offset=0] = Int32(1)
         edge = mi_edge(yt, base, i, Int(rank_in), Int(d0_in), Int(d1_in), Int(d2_in))
-    edges[t] = UInt8(1) if edge else UInt8(0)
+    edges[unsafe_offset=t] = UInt8(1) if edge else UInt8(0)
 
 
 def mi_edt_init_kernel[T: DType](edges: MiU8Ptr, f: MutPointer[Scalar[T], MutAnyOrigin], gn_in: Int32):
@@ -183,7 +183,7 @@ def mi_edt_init_kernel[T: DType](edges: MiU8Ptr, f: MutPointer[Scalar[T], MutAny
         return
     var side = t // gn
     var other = (1 - side) * gn + t % gn
-    f[t] = Scalar[T](0) if edges[other] != 0 else Scalar[T](-1)
+    f[unsafe_offset=t] = Scalar[T](0) if edges[unsafe_offset=other] != 0 else Scalar[T](-1)
 
 
 def mi_edt_axis_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin],
@@ -196,7 +196,7 @@ def mi_edt_axis_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: 
         return
     var n = Int(n_in)
     var stride = Int(stride_in)
-    ndi_envelope_line[T, False, False](src, dst, v, v, v + l * n, z + l * n, mi_line_base(l, stride, n), stride, n,
+    ndi_envelope_line[T, False, False](src, dst, v, v, v.unsafe_offset(l * n), z.unsafe_offset(l * n), mi_line_base(l, stride, n), stride, n,
                                        Int(weight))
 
 
@@ -207,12 +207,12 @@ def mi_sample_kernel[T: DType](d2: MutPointer[Scalar[T], MutAnyOrigin], edges: M
     var t = _gid()
     if t >= Int(m_in):
         return
-    var sampled = edges[t] != 0
-    var d = mi_distance(Int(d2[t]), root) if sampled else Float32(0)
-    dist[t] = d
+    var sampled = edges[unsafe_offset=t] != 0
+    var d = mi_distance(Int(d2[unsafe_offset=t]), root) if sampled else Float32(0)
+    dist[unsafe_offset=t] = d
     if Int(want_keys) != 0:
-        keys[t] = mi_bits(d) if sampled else MI_KEY_NONE
-        vals[t] = UInt32(t // Int(n_in))
+        keys[unsafe_offset=t] = mi_bits(d) if sampled else MI_KEY_NONE
+        vals[unsafe_offset=t] = UInt32(t // Int(n_in))
 
 
 def mi_surface_part_kernel(dist: MiF32Ptr, edges: MiU8Ptr, pcnt: MiI32Ptr, psum: MiF32Ptr, pmax: MiU32Ptr,
@@ -234,24 +234,24 @@ def mi_surface_part_kernel(dist: MiF32Ptr, edges: MiU8Ptr, pcnt: MiI32Ptr, psum:
     var s = Float32(0)
     var mx = UInt32(0)
     mi_surface_lane(dist, edges, q * n, start, stop, t, cnt, s, mx)
-    s_cnt[t] = cnt
-    s_sum[t] = s
-    s_max[t] = mx
+    s_cnt[unsafe_offset=t] = cnt
+    s_sum[unsafe_offset=t] = s
+    s_max[unsafe_offset=t] = mx
     barrier()
     var w = MI_TPB // 2
     while w >= 1:
         if t < w:
-            s_cnt[t] = s_cnt[t] + s_cnt[t + w]
-            s_sum[t] = mi_tree_add(s_sum[t], s_sum[t + w])
-            if s_max[t + w] > s_max[t]:
-                s_max[t] = s_max[t + w]
+            s_cnt[unsafe_offset=t] = s_cnt[unsafe_offset=t] + s_cnt[unsafe_offset=t + w]
+            s_sum[unsafe_offset=t] = mi_tree_add(s_sum[unsafe_offset=t], s_sum[unsafe_offset=t + w])
+            if s_max[unsafe_offset=t + w] > s_max[unsafe_offset=t]:
+                s_max[unsafe_offset=t] = s_max[unsafe_offset=t + w]
         barrier()
         w = w // 2
     if t == 0:
         var at = q * kk + k
-        pcnt[at] = s_cnt[0]
-        psum[at] = s_sum[0]
-        pmax[at] = s_max[0]
+        pcnt[unsafe_offset=at] = s_cnt[unsafe_offset=0]
+        psum[unsafe_offset=at] = s_sum[unsafe_offset=0]
+        pmax[unsafe_offset=at] = s_max[unsafe_offset=0]
 
 
 def mi_surface_finish_kernel(pcnt: MiI32Ptr, psum: MiF32Ptr, pmax: MiU32Ptr, keys: MiU32Ptr, dst: MiF32Ptr, k_in: Int32,
@@ -273,24 +273,24 @@ def mi_surface_finish_kernel(pcnt: MiI32Ptr, psum: MiF32Ptr, pmax: MiU32Ptr, key
         var cnt = Int32(0)  # (a volume holds fewer than 2^31 elements: the entry's bound)
         var mx = UInt32(0)
         for k in range(kk):  # small-loop(the chunks of one volume)
-            cnt += pcnt[q * kk + k]
-            if pmax[q * kk + k] > mx:
-                mx = pmax[q * kk + k]
-        s_cnt[t] = cnt
-        s_sum[t] = mi_fold_f32(psum, q * kk, kk)
+            cnt += pcnt[unsafe_offset=q * kk + k]
+            if pmax[unsafe_offset=q * kk + k] > mx:
+                mx = pmax[unsafe_offset=q * kk + k]
+        s_cnt[unsafe_offset=t] = cnt
+        s_sum[unsafe_offset=t] = mi_fold_f32(psum, q * kk, kk)
         if Int(want_pct) == 0 or cnt <= Int32(0):
-            s_value[t] = mi_word(mx)
+            s_value[unsafe_offset=t] = mi_word(mx)
         else:
             var lo = 0
             var hi = 0
             var w = Float32(0)
             mi_percentile_rank(Int(cnt), q32, lo, hi, w)
             var at = q * Int(n_in)
-            s_value[t] = mi_lerp(mi_word(keys[at + lo]), mi_word(keys[at + hi]), w)
+            s_value[unsafe_offset=t] = mi_lerp(mi_word(keys[unsafe_offset=at + lo]), mi_word(keys[unsafe_offset=at + hi]), w)
     barrier()
     if t % 2 == 0 and g < groups:
-        dst[g] = mi_surface_finish(Int(hausdorff) != 0, Int(flag) != 0, Int64(s_cnt[t]), Int64(s_cnt[t + 1]), s_sum[t],
-                                   s_sum[t + 1], s_value[t], s_value[t + 1])
+        dst[unsafe_offset=g] = mi_surface_finish(Int(hausdorff) != 0, Int(flag) != 0, Int64(s_cnt[unsafe_offset=t]), Int64(s_cnt[unsafe_offset=t + 1]), s_sum[unsafe_offset=t],
+                                   s_sum[unsafe_offset=t + 1], s_value[unsafe_offset=t], s_value[unsafe_offset=t + 1])
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
@@ -314,7 +314,7 @@ def _store[D: DType](words: List[Int64], count: Int, addr: Int):
     """The counts as numbers of dtype D (float32: `mi_overlap_finish_row`'s cast of MI_FIN_COUNTS)."""
     var dst = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=addr)
     for i in range(count):  # small-loop(per-volume result words of one call)
-        dst[i] = words[i].cast[D]()
+        dst[unsafe_offset=i] = words[i].cast[D]()
 
 
 def mi_overlap_finish_kernel(counts: MiI64Ptr, dst: MiF32Ptr, groups_in: Int32, code_in: Int32):

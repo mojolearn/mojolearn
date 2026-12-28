@@ -47,7 +47,7 @@ def strided_v[N: Int](p: F32Ptr, stride: Int) -> SIMD[DType.float32, N]:
     llvm.masked.gather with a runtime alignment, which the unoptimised (-O0) lowering refuses."""
     var v = SIMD[DType.float32, N](0)
     comptime for k in range(N):
-        v[k] = p[k * stride]
+        v[k] = p[unsafe_offset=k * stride]
     return v
 
 

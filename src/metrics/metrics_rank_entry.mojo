@@ -119,14 +119,14 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        var n = q[0]
-        var k = q[1]
-        var form = q[2]
-        var option = q[3]
-        var flags = q[5]
+        var n = q[unsafe_offset=0]
+        var k = q[unsafe_offset=1]
+        var form = q[unsafe_offset=2]
+        var option = q[unsafe_offset=3]
+        var flags = q[unsafe_offset=5]
         var proba = program == RK_BRIER or program == RK_D2_LOG or program == RK_D2_BRIER
         var zero_codes = program == RK_HINGE and option != 0
-        if n < 0 or k < 0 or not a[3] or not a[4]:
+        if n < 0 or k < 0 or not a[unsafe_offset=3] or not a[unsafe_offset=4]:
             raise Error("RuntimeError: metrics ranking entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         # lane P3-F1: an outside caller of the five ranking metrics whose values are not admitted (the C function
@@ -135,16 +135,16 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # document count, the weights, dcg's base. The door (admitted, values admitted) runs none of it.
         var ranking_outside = (not admitted and program >= RK_DCG
                                and (flags & METRICS_RANK_FLAG_VALUES_ADMITTED) == 0)
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])[unsafe_offset=0]
         var route = MetricRoute(call, (flags & METRICS_RANK_FLAG_RANGES) != 0,
                                 (flags & METRICS_RANK_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_RANK_FLAG_STORE) != 0)
         # lane w891: the inputs lent on the device (the five ranking metrics'), each read from its slot
         var lent = MetricLent()
-        var s = lent.side(a[0], q[9], n * k)
-        var y = lent.side(a[1], q[10], n * k)
-        var weights = lent.side(a[2], q[11], n)
+        var s = lent.side(a[unsafe_offset=0], q[unsafe_offset=9], n * k)
+        var y = lent.side(a[unsafe_offset=1], q[unsafe_offset=10], n * k)
+        var weights = lent.side(a[unsafe_offset=2], q[unsafe_offset=11], n)
         if ranking_outside:
-            if q[6] >= 0 or q[7] >= 0 or q[8] >= 0 or (n > 0 and (not a[0] or not a[1])):
+            if q[unsafe_offset=6] >= 0 or q[unsafe_offset=7] >= 0 or q[unsafe_offset=8] >= 0 or (n > 0 and (not a[unsafe_offset=0] or not a[unsafe_offset=1])):
                 raise Error("RuntimeError: metrics ranking entry: unadmitted values must be host buffers")
             var caller = _rank_caller(program)
             if not _finite(route, y, n * k):
@@ -154,18 +154,18 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if program == RK_NDCG and k <= 1:
                 raise Error("ValueError: Computing NDCG is only meaningful when there is more than 1 document. Got "
                             + String(k) + " instead.")
-            if a[2] != 0:
+            if a[unsafe_offset=2] != 0:
                 metric_check_weights(weights, n, caller)
             if program == RK_DCG:
-                if not f[0] > 0.0:
+                if not f[unsafe_offset=0] > 0.0:
                     raise Error("ValueError: math domain error")
-                if f[0] == 1.0:
+                if f[unsafe_offset=0] == 1.0:
                     raise Error("ZeroDivisionError: float division by zero")
             flags |= METRICS_RANK_FLAG_VALUES_ADMITTED  # scanned above: not again below
         elif not admitted:
             # The door's scalar refusals and answers, in its order and words.
             if (program == RK_D2_LOG or program == RK_D2_BRIER) and n < 2:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = bitcast[DType.float64](
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = bitcast[DType.float64](
                     UInt64(0x7FF8000000000000))
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = METRICS_RANK_UNDEFINED
                 return 0
@@ -173,45 +173,45 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("ValueError: Computing NDCG is only meaningful when there is more than 1 document. Got "
                             + String(k) + " instead.")
             if program == RK_DCG:
-                if not f[0] > 0.0:
+                if not f[unsafe_offset=0] > 0.0:
                     raise Error("ValueError: math domain error")
-                if f[0] == 1.0:
+                if f[unsafe_offset=0] == 1.0:
                     raise Error("ZeroDivisionError: float division by zero")
         if (proba or (program == RK_HINGE and not zero_codes)) and (flags & METRICS_RANK_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's codes: a host buffer, range-checked once here
             # (the door's encoders guarantee the range and set the flag).
-            if q[7] >= 0 or (n > 0 and not a[1]):
+            if q[unsafe_offset=7] >= 0 or (n > 0 and not a[unsafe_offset=1]):
                 raise Error("RuntimeError: metrics ranking entry: unadmitted codes must be a host buffer")
             var hi = 2 if ((proba and form != 0) or (program == RK_HINGE and form == 0)) else k
-            if not admitted_codes_in_range(a[1], n, 0, hi):
+            if not admitted_codes_in_range(a[unsafe_offset=1], n, 0, hi):
                 raise Error("ValueError: metrics ranking entry: a label code lies outside [0, " + String(hi) + ")")
         if (flags & METRICS_RANK_FLAG_VALUES_ADMITTED) == 0:
             # An outside caller's values: host buffers, scanned once here, in
             # parallel (the door admitted them at UNPACK and sets the flag).
             var scored = program == RK_HINGE or program >= RK_DCG
-            if (scored and (q[6] >= 0 or (n > 0 and not a[0]))) or (program >= RK_DCG and q[7] >= 0) or q[8] >= 0:
+            if (scored and (q[unsafe_offset=6] >= 0 or (n > 0 and not a[unsafe_offset=0]))) or (program >= RK_DCG and q[unsafe_offset=7] >= 0) or q[unsafe_offset=8] >= 0:
                 raise Error("RuntimeError: metrics ranking entry: unadmitted values must be host buffers")
-            if scored and not admitted_values_finite(a[0], n * k):
+            if scored and not admitted_values_finite(a[unsafe_offset=0], n * k):
                 raise Error("ValueError: metrics ranking entry: the scores must be finite")
-            if program >= RK_DCG and not admitted_values_finite(a[1], n * k):
+            if program >= RK_DCG and not admitted_values_finite(a[unsafe_offset=1], n * k):
                 raise Error("ValueError: metrics ranking entry: y_true must be finite")
-            if a[2] != 0:
-                admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics ranking entry")
+            if a[unsafe_offset=2] != 0:
+                admitted_weights_refuse(admitted_weights_word(a[unsafe_offset=2], n), "metrics ranking entry")
         # Weights are present when given as a host buffer OR as a resident
         # slot (whose address word the UNPACK leaves 0; 1 stands in for it).
-        var has_w = a[2] != 0 or q[8] >= 0
-        var w = weights if a[2] != 0 else (1 if has_w else 0)
+        var has_w = a[unsafe_offset=2] != 0 or q[unsafe_offset=8] >= 0
+        var w = weights if a[unsafe_offset=2] != 0 else (1 if has_w else 0)
         # The resident slots, in the program's buffer-input order: empty (no
         # allocation) unless one is given.
         var slots = List[Int]()
-        if q[6] >= 0 or (not zero_codes and q[7] >= 0) or (has_w and q[8] >= 0):
+        if q[unsafe_offset=6] >= 0 or (not zero_codes and q[unsafe_offset=7] >= 0) or (has_w and q[unsafe_offset=8] >= 0):
             slots = List[Int](capacity=3)
-            slots.append(q[6])
+            slots.append(q[unsafe_offset=6])
             if not zero_codes:
-                slots.append(q[7])
+                slots.append(q[unsafe_offset=7])
             if has_w:
-                slots.append(q[8])
-        rank_request_run(route.with_kept(lent.kept), program, s, y, w, n, k, form, option, q[4], f[0], slots, a[3])
+                slots.append(q[unsafe_offset=8])
+        rank_request_run(route.with_kept(lent.kept), program, s, y, w, n, k, form, option, q[unsafe_offset=4], f[unsafe_offset=0], slots, a[unsafe_offset=3])
         _ = lent^  # its slots and kept words were the run's
         _ = call
         return 0

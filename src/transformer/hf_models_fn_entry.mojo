@@ -73,11 +73,11 @@ struct HfModelsRequest(Copyable, Movable):
             raise Error("RuntimeError: models entry ABI: invalid request spans")
         var a = _IntP(unsafe_from_address=aa)
         var p = _I64P(unsafe_from_address=pp)
-        self.out_at = a[0]
-        self.in_at = a[1]
-        self.capacity = Int(p[0])
-        self.length = Int(p[1])
-        self.word = Int(p[2])
+        self.out_at = a[unsafe_offset=0]
+        self.in_at = a[unsafe_offset=1]
+        self.capacity = Int(p[unsafe_offset=0])
+        self.length = Int(p[unsafe_offset=1])
+        self.word = Int(p[unsafe_offset=2])
         if self.capacity < 0 or self.length < 0 or (self.length > 0 and self.in_at == 0):
             raise Error("RuntimeError: models entry ABI: invalid input or output")
 
@@ -87,7 +87,7 @@ def hf_models_text(r: HfModelsRequest) -> String:
     var bytes = List[UInt8](capacity=r.length)
     var src = _U8P(unsafe_from_address=r.in_at)
     for i in range(r.length):  # small-loop(the argument's bytes, once per call)
-        bytes.append(src[i])
+        bytes.append(src[unsafe_offset=i])
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
@@ -101,7 +101,7 @@ def hf_models_put(r: HfModelsRequest, bytes: List[UInt8], what: String) raises -
         raise Error("RuntimeError: models entry ABI: no output")
     var dst = _U8P(unsafe_from_address=r.out_at)
     for i in range(n):  # small-loop(the answer's bytes, once per call)
-        dst[i] = bytes[i]
+        dst[unsafe_offset=i] = bytes[i]
     return n
 
 
@@ -130,14 +130,14 @@ def hf_pretokenize_host(r: HfModelsRequest) raises -> Int:
     var data = List[UInt8](capacity=r.length)
     var src = _U8P(unsafe_from_address=r.in_at)
     for i in range(r.length):  # small-loop(the data's bytes, once per call: the door's `_bytes` copy)
-        data.append(src[i])
+        data.append(src[unsafe_offset=i])
     var offsets = pretokenize_pattern(data, builtin_unicode_classes(), r.word)
     var m = len(offsets)
     if m > r.capacity or r.out_at == 0:
         raise Error("RuntimeError: the pre-tokenizer returned " + String(m) + " boundaries, more than its output holds")
     var dst = _I64P(unsafe_from_address=r.out_at)
     for i in range(m):  # small-loop(the m + 1 boundaries, once per call)
-        dst[i] = Int64(offsets[i])
+        dst[unsafe_offset=i] = Int64(offsets[i])
     return m
 
 

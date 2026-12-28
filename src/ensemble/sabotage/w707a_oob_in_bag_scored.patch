@@ -1,11 +1,11 @@
 --- a/ensemble/host/oob.mojo
 +++ b/ensemble/host/oob.mojo
 @@ -161,5 +161,5 @@
-                 op[row*outputs+output] = UInt64(0)
+                 op[unsafe_offset=row*outputs+output] = UInt64(0)
              var cnt = 0
              for tree in range(trees):  # driver-loop: over trees, in increasing order
--                if masks[tree*rows+row] != UInt8(0):
-+                if masks[tree*rows+row] == UInt8(0):  # SABOTAGE w707a-oob-in-bag-scored (host column): the rows a tree was grown on score it
+-                if masks[unsafe_offset=tree*rows+row] != UInt8(0):
++                if masks[unsafe_offset=tree*rows+row] == UInt8(0):  # SABOTAGE w707a-oob-in-bag-scored (host column): the rows a tree was grown on score it
                      continue
                  var base = Int(off[tree])
 --- a/ensemble/oob_device.mojo

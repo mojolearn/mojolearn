@@ -9,4 +9,4 @@ index 6098b85bb7..d1e2e9e58f 100644
 -    comptime if PDE_HOST_SABOTAGE:
 +    comptime if True:  # SABOTAGE pde-cpu (lane nf-pde): the first output word negated on the host column
          var o = _ptr(r.out0)
-         o[0] = -o[0]
+         o[unsafe_offset=0] = -o[unsafe_offset=0]

@@ -51,7 +51,7 @@ def nnls_norms_kernel(A: PF, dst: PF, m_in: Int32, n_in: Int32):
     var j = _gid()
     if j >= Int(n_in):
         return
-    dst[j] = nnls_column_norm(A, j, Int(m_in), Int(n_in))
+    dst[unsafe_offset=j] = nnls_column_norm(A, j, Int(m_in), Int(n_in))
 
 
 def nnls_residual_kernel(A: PF, b: PF, passive: PI, xp: PF, r: PF, k_in: Int32, m_in: Int32, n_in: Int32):
@@ -59,7 +59,7 @@ def nnls_residual_kernel(A: PF, b: PF, passive: PI, xp: PF, r: PF, k_in: Int32, 
     var i = _gid()
     if i >= Int(m_in):
         return
-    r[i] = nnls_row_residual(A, b, passive, xp, Int(k_in), i, Int(n_in))
+    r[unsafe_offset=i] = nnls_row_residual(A, b, passive, xp, Int(k_in), i, Int(n_in))
 
 
 def nnls_dual_kernel(A: PF, r: PF, w: PF, m_in: Int32, n_in: Int32):
@@ -67,7 +67,7 @@ def nnls_dual_kernel(A: PF, r: PF, w: PF, m_in: Int32, n_in: Int32):
     var j = _gid()
     if j >= Int(n_in):
         return
-    w[j] = nnls_column_dual(A, r, j, Int(m_in), Int(n_in))
+    w[unsafe_offset=j] = nnls_column_dual(A, r, j, Int(m_in), Int(n_in))
 
 
 def nnls_gather_kernel(A: PF, b: PF, passive: PI, rows: PF, k_in: Int32, m_in: Int32, n_in: Int32, tall_in: Int32):
@@ -77,7 +77,7 @@ def nnls_gather_kernel(A: PF, b: PF, passive: PI, rows: PF, k_in: Int32, m_in: I
     if i >= Int(tall_in):
         return
     var k = Int(k_in)
-    nnls_gather_row(A, b, passive, k, i, Int(m_in), Int(n_in), rows + i * (k + 1))
+    nnls_gather_row(A, b, passive, k, i, Int(m_in), Int(n_in), rows.unsafe_offset(i * (k + 1)))
 
 
 # ---------------------------------------------------------------------------------------------------- the solve's words
@@ -103,7 +103,7 @@ def nnls_size_kernel(b: PF, parts: PF, count: Int64, m: Int64):
     """Thread t: part t of the squares of b (optimize/lsq_cells.mojo `nnls_size_part`)."""
     var t = _gid()
     if t < Int(count):
-        parts[t] = nnls_size_part(b, t, Int(m))
+        parts[unsafe_offset=t] = nnls_size_part(b, t, Int(m))
 
 
 def nnls_device_size(b_at: Int, m: Int) raises -> List[Float32]:

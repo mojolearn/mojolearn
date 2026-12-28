@@ -174,7 +174,7 @@ def _rte_targets_f32(src: Int, dst: Int, n: Int):
         var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         var stop = min(n, (unit + 1) * _RTE_CAST_CHUNK)
         for i in range(unit * _RTE_CAST_CHUNK, stop):  # native data loop (one host-pool chunk of targets, not a driver loop)
-            t[i] = Float32(s[i])
+            t[unsafe_offset=i] = Float32(s[unsafe_offset=i])
 
     host_parallelize(task, units, 2 * n)
 

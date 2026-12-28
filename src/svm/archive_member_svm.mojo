@@ -142,7 +142,7 @@ def _append_dense(mut bytes: List[UInt8], view: MemberMatrix, width: Int, est: S
     var at = len(bytes)
     bytes.resize(at + count * width, 0)
     for b in range(count * width):  # small-loop(one machine's words, once per save)
-        bytes[at + b] = src[b]
+        bytes[at + b] = src[unsafe_offset=b]
 
 
 # ---- SAVE ----

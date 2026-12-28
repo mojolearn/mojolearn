@@ -140,11 +140,11 @@ def _words(l: List[Float32]) -> _U:
 def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_minimize.py `minimize_scalar`, in its order."""
     var where = opt_where("minimize_scalar")
-    var plan = _plan_of(q[_I_FUN], "fun", where, opt_args(a, q, f, I_ARGS))
-    var method = q[_I_METHOD]
+    var plan = _plan_of(q[unsafe_offset=_I_FUN], "fun", where, opt_args(a, q, f, I_ARGS))
+    var method = q[unsafe_offset=_I_METHOD]
     if method < 0:
-        method = _BRENT if a[1] == 0 else _BOUNDED
-    if a[1] != 0 and method != _BOUNDED:
+        method = _BRENT if a[unsafe_offset=1] == 0 else _BOUNDED
+    if a[unsafe_offset=1] != 0 and method != _BOUNDED:
         raise Error("ValueError: Use of `bounds` is incompatible with 'method="
                     + (String("golden") if method == _GOLDEN else String("brent")) + "'.")
     var xtol = Float64(1e-5)
@@ -157,8 +157,8 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     var key = String("xatol") if method == _BOUNDED else String("xtol")
     var notices = List[String]()
     var category = MEMBER_NOTICE_CATEGORY_OPTIMIZE
-    if q[_I_XTOL_GIVEN] != 0:
-        xtol = f[_F_XTOL]
+    if q[unsafe_offset=_I_XTOL_GIVEN] != 0:
+        xtol = f[unsafe_offset=_F_XTOL]
         if method == _BOUNDED and not options.has("xatol"):
             notices.append("Method 'bounded' does not support relative tolerance in x; defaulting to absolute "
                            + "tolerance.")
@@ -187,36 +187,36 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         raise Error("ValueError: " + where + ": options['maxiter'] must be in [0, 16777216], got " + String(maxiter))
     var scr = List[Float32](length=2 * um_plan_header(plan, UH_SLOTS) + 1 + SR_LEN, fill=Float32(0))
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
-    var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)
-    var r = (_words(scr) + slots + 1).unsafe_origin_cast[MutAnyOrigin]()
+    var fun = _ProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
+    var r = (_words(scr).unsafe_offset(slots).unsafe_offset(1)).unsafe_origin_cast[MutAnyOrigin]()
     if method == _BOUNDED:
-        if a[1] == 0:
+        if a[unsafe_offset=1] == 0:
             raise Error("ValueError: The `bounds` parameter is mandatory for method `bounded`.")
         if f5_count(opt_shape(q, 1)) != 2:
             raise Error("ValueError: bounds must have two elements.")
-        var b = _U(unsafe_from_address=a[1])
-        if not (opt_abs(b[0]) < _nd_inf()) or not (opt_abs(b[1]) < _nd_inf()):
+        var b = _U(unsafe_from_address=a[unsafe_offset=1])
+        if not (opt_abs(b[unsafe_offset=0]) < _nd_inf()) or not (opt_abs(b[unsafe_offset=1]) < _nd_inf()):
             raise Error("ValueError: Optimization bounds must be finite scalars.")
-        if b[0] > b[1]:
+        if b[unsafe_offset=0] > b[unsafe_offset=1]:
             raise Error("ValueError: The lower bound exceeds the upper bound.")
-        opt_scalar_bounded(fun, b[0], b[1], Float32(xtol), maxiter, r)
+        opt_scalar_bounded(fun, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
     else:
         var points = 2
         var p0 = Float32(0)
         var p1 = Float32(1)
         var p2 = Float32(0)
-        if a[0] != 0:
+        if a[unsafe_offset=0] != 0:
             points = f5_count(opt_shape(q, 0))
             if points != 2 and points != 3:
                 raise Error("ValueError: Bracketing interval must be length 2 or 3 sequence.")
-            var b = _U(unsafe_from_address=a[0])
-            p0 = b[0]
-            p1 = b[1]
+            var b = _U(unsafe_from_address=a[unsafe_offset=0])
+            p0 = b[unsafe_offset=0]
+            p1 = b[unsafe_offset=1]
             if points == 3:
-                p2 = b[2]
+                p2 = b[unsafe_offset=2]
                 if p0 > p2:
-                    p2 = b[0]
-                    p0 = b[2]
+                    p2 = b[unsafe_offset=0]
+                    p0 = b[unsafe_offset=2]
                 if not (p0 < p1 and p1 < p2):
                     raise Error("ValueError: Bracketing values (xa, xb, xc) do not fulfill this requirement: "
                                 + "(xa < xb) and (xb < xc)")
@@ -225,7 +225,7 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         else:
             opt_scalar_min[_ProgramFn, False](fun, points, p0, p1, p2, Float32(xtol), maxiter, r)
     _ = len(plan)
-    var flag = Int(r[SR_FLAG])
+    var flag = Int(r[unsafe_offset=SR_FLAG])
     if flag == SF_BRACKET_VALUES:
         raise Error("ValueError: Bracketing values (xa, xb, xc) do not fulfill this requirement: (f(xb) < f(xa)) and "
                     + "(f(xb) < f(xc))")
@@ -246,10 +246,10 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     var texts = List[String]()
     texts.append(text)
     var fields = List[ResultArray]()
-    fields.append(_scalar_field("fun", r[SR_F]))
-    fields.append(_scalar_field("x", r[SR_X]))
-    fields.append(_int_field("nit", Int(r[SR_NIT])))
-    fields.append(_int_field("nfev", Int(r[SR_NFEV])))
+    fields.append(_scalar_field("fun", r[unsafe_offset=SR_F]))
+    fields.append(_scalar_field("x", r[unsafe_offset=SR_X]))
+    fields.append(_int_field("nit", Int(r[unsafe_offset=SR_NIT])))
+    fields.append(_int_field("nfev", Int(r[unsafe_offset=SR_NFEV])))
     fields.append(_flag_field("success", flag == SF_OK))
     fields.append(f5_text_field("message", texts, 0))
     if method == _BOUNDED:
@@ -312,7 +312,7 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
             raise Error("ValueError: k too small (" + String(k) + " < 1)")
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
-    var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)
+    var fun = _ProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
     root_bracketed(fun, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
                    _words(r).unsafe_origin_cast[MutAnyOrigin]())
     _ = len(scr)
@@ -345,31 +345,31 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_root_scalar.py `root_scalar`, in its order."""
     var where = opt_where("root_scalar")
     var args = opt_args(a, q, f, I_ARGS)
-    var plan = _plan_of(q[_I_FUN], "f", where, args)
-    var has_slope = q[_I_FPRIME] != 0 or q[_I_FPRIME_SELF] != 0
-    var has_second = q[_I_FPRIME2] != 0 or q[_I_FPRIME2_SELF] != 0
-    var has_x0 = q[_I_X0_GIVEN] != 0
-    var method = q[_I_METHOD]
+    var plan = _plan_of(q[unsafe_offset=_I_FUN], "f", where, args)
+    var has_slope = q[unsafe_offset=_I_FPRIME] != 0 or q[unsafe_offset=_I_FPRIME_SELF] != 0
+    var has_second = q[unsafe_offset=_I_FPRIME2] != 0 or q[unsafe_offset=_I_FPRIME2_SELF] != 0
+    var has_x0 = q[unsafe_offset=_I_X0_GIVEN] != 0
+    var method = q[unsafe_offset=_I_METHOD]
     if method < 0:
-        if a[0] != 0:
+        if a[unsafe_offset=0] != 0:
             method = ROOT_BRENTQ
         elif has_x0:
             if has_slope:
                 method = ROOT_HALLEY if has_second else ROOT_NEWTON
             else:
-                method = ROOT_SECANT if q[_I_X1_GIVEN] != 0 else ROOT_NEWTON
+                method = ROOT_SECANT if q[unsafe_offset=_I_X1_GIVEN] != 0 else ROOT_NEWTON
         else:
             raise Error("ValueError: Unable to select a solver as neither bracket nor starting point provided.")
     var open_ = method >= ROOT_NEWTON
     var xtol = Float64(1.48e-8) if open_ else Float64(2e-12)
     var rtol = Float64(0.0) if open_ else Float64(8.881784197001252e-16)
     var maxiter = 50 if open_ else 100
-    if q[_I_XTOL_GIVEN] != 0:
-        xtol = f[_F_XTOL]
-    if q[_I_RTOL_GIVEN] != 0:
-        rtol = f[_F_RTOL]
-    if q[_I_MAXITER] >= 0:
-        maxiter = q[_I_MAXITER]
+    if q[unsafe_offset=_I_XTOL_GIVEN] != 0:
+        xtol = f[unsafe_offset=_F_XTOL]
+    if q[unsafe_offset=_I_RTOL_GIVEN] != 0:
+        rtol = f[unsafe_offset=_F_RTOL]
+    if q[unsafe_offset=_I_MAXITER] >= 0:
+        maxiter = q[unsafe_offset=_I_MAXITER]
     var options = opt_options(a, q)
     if options.given:
         var seen = 0
@@ -391,12 +391,12 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                         + options.keys_text())
     var r = List[Float32](length=RR_LEN, fill=Float32(0))
     if not open_:
-        if a[0] == 0:
+        if a[unsafe_offset=0] == 0:
             raise Error("ValueError: Bracket needed for " + _method_name(method))
         if f5_count(opt_shape(q, 0)) < 2:
             raise Error("ValueError: " + where + ": bracket must hold two numbers")
-        var b = _U(unsafe_from_address=a[0])
-        _solve_bracket(plan, method, b[0], b[1], xtol, rtol, maxiter, r)
+        var b = _U(unsafe_from_address=a[unsafe_offset=0])
+        _solve_bracket(plan, method, b[unsafe_offset=0], b[unsafe_offset=1], xtol, rtol, maxiter, r)
     else:
         if not has_x0:
             raise Error("ValueError: x0 must not be None for " + _method_name(method))
@@ -405,18 +405,18 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         if method == ROOT_HALLEY and not has_second:
             raise Error("ValueError: fprime2 must be specified for halley")
         _open_checks(xtol, rtol, maxiter)
-        var start = List[Float32](length=1, fill=Float32(f[_F_X0]))
+        var start = List[Float32](length=1, fill=Float32(f[unsafe_offset=_F_X0]))
         var none = RowAnswers(False)
-        _solve_open(plan, q, method, where, Int(start.unsafe_ptr()), 1, Float32(f[_F_X1]),
-                    method == ROOT_SECANT and q[_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r, args, none)
+        _solve_open(plan, q, method, where, Int(start.unsafe_ptr()), 1, Float32(f[unsafe_offset=_F_X1]),
+                    method == ROOT_SECANT and q[unsafe_offset=_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r, args, none)
         _ = len(start)
     _ = len(plan)
     var notices = List[String]()
     _open_notice(r, 0, notices)
-    _unused_notice(method, a[0] != 0, has_x0, q[_I_X1_GIVEN] != 0, has_slope, has_second, notices)
+    _unused_notice(method, a[unsafe_offset=0] != 0, has_x0, q[unsafe_offset=_I_X1_GIVEN] != 0, has_slope, has_second, notices)
     var fields = List[ResultArray]()
     fields.append(_scalar_field("root", r[RR_X]))
-    _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
+    _root_results(r, method, method == ROOT_NEWTON and q[unsafe_offset=_I_FPRIME] == 0, fields)
     opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, "root_scalar"))
 
@@ -443,23 +443,23 @@ def _root_results(r: List[Float32], method: Int, own_slope: Bool, mut fields: Li
 def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """`brentq` and `bisect`: the root, or scipy's errors (a NaN value; no convergence with disp)."""
     var where = opt_where(name)
-    var plan = _plan_of(q[_I_FUN], "f", where, opt_args(a, q, f, I_ARGS))
+    var plan = _plan_of(q[unsafe_offset=_I_FUN], "f", where, opt_args(a, q, f, I_ARGS))
     var r = List[Float32](length=RR_LEN, fill=Float32(0))
-    var maxiter = q[_I_MAXITER]
+    var maxiter = q[unsafe_offset=_I_MAXITER]
     var notices = List[String]()
-    var k = q[_I_K] if method == ROOT_TOMS748 else 1
+    var k = q[unsafe_offset=_I_K] if method == ROOT_TOMS748 else 1
     if k > _TOMS_K_MOST:  # scipy's warning, and its cap
         k = _TOMS_K_MOST
         notices.append("toms748: Overriding k: ->" + String(k))
-    _solve_bracket(plan, method, Float32(f[_F_X0]), Float32(f[_F_X1]), f[_F_XTOL], f[_F_RTOL], maxiter, r, k)
+    _solve_bracket(plan, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), f[unsafe_offset=_F_XTOL], f[unsafe_offset=_F_RTOL], maxiter, r, k)
     _ = len(plan)
     if Int(r[RR_FLAG]) == RF_VALUE:
         raise Error("ValueError: " + _nan_text(r[RR_X]))
-    if Int(r[RR_FLAG]) == RF_LIMIT and q[_I_DISP] != 0:
+    if Int(r[RR_FLAG]) == RF_LIMIT and q[unsafe_offset=_I_DISP] != 0:
         raise Error("RuntimeError: Failed to converge after " + String(maxiter) + " iterations.")
     var fields = List[ResultArray]()
     fields.append(_scalar_field("root", r[RR_X]))
-    if q[_I_FULL_OUTPUT] != 0:
+    if q[unsafe_offset=_I_FULL_OUTPUT] != 0:
         _root_results(r, method, False, fields)
     opt_ran_on_cpu(fields, _ONE_NUMBER)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))
@@ -494,18 +494,18 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     starts lie on the device (lane w922), are read there, and their rows are held for the field that stays."""
     var d = List[Float32](length=1, fill=Float32(0))
     var d2 = List[Float32](length=1, fill=Float32(0))
-    var own = q[_I_FPRIME] == 0
+    var own = q[unsafe_offset=_I_FPRIME] == 0
     var slots = um_plan_header(plan, UH_SLOTS)
     if method != ROOT_SECANT and not own:
-        d = _plan_of(q[_I_FPRIME], "fprime", where, args)
+        d = _plan_of(q[unsafe_offset=_I_FPRIME], "fprime", where, args)
         slots = max(slots, um_plan_header(d, UH_SLOTS))
-    var own2 = method == ROOT_HALLEY and q[_I_FPRIME2] == 0
+    var own2 = method == ROOT_HALLEY and q[unsafe_offset=_I_FPRIME2] == 0
     if own2 and own:
         raise Error("ValueError: " + where + ": fprime2=True needs fprime as a program (its derivative is the second "
                     + "one); give fprime, or fprime2, as a mojolearn.optimize.UserObjective")
     var has2 = method == ROOT_HALLEY and not own2
     if has2:
-        d2 = _plan_of(q[_I_FPRIME2], "fprime2", where, args)
+        d2 = _plan_of(q[unsafe_offset=_I_FPRIME2], "fprime2", where, args)
         slots = max(slots, um_plan_header(d2, UH_SLOTS))
     var a = List[Float32](length=NF_LEN, fill=Float32(0))
     a[NF_TOL] = Float32(tol)
@@ -554,38 +554,38 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     method; an array x0 solves from each start."""
     var where = opt_where("newton")
     var args = opt_args(a, q, f, I_ARGS)
-    var plan = _plan_of(q[_I_FUN], "func", where, args)
-    var tol = f[_F_XTOL]
-    var maxiter = q[_I_MAXITER]
-    _open_checks(tol, f[_F_RTOL], maxiter)
-    if a[0] == 0:
+    var plan = _plan_of(q[unsafe_offset=_I_FUN], "func", where, args)
+    var tol = f[unsafe_offset=_F_XTOL]
+    var maxiter = q[unsafe_offset=_I_MAXITER]
+    _open_checks(tol, f[unsafe_offset=_F_RTOL], maxiter)
+    if a[unsafe_offset=0] == 0:
         raise Error("TypeError: " + where + ": x0 is required")
     var shape = opt_shape(q, 0)
     var count = f5_count(shape)
     if count < 1:
         raise Error("ValueError: " + where + ": x0 is empty")
-    var has_slope = q[_I_FPRIME] != 0 or q[_I_FPRIME_SELF] != 0
+    var has_slope = q[unsafe_offset=_I_FPRIME] != 0 or q[unsafe_offset=_I_FPRIME_SELF] != 0
     var method = ROOT_SECANT
     if has_slope:
-        method = ROOT_HALLEY if (q[_I_FPRIME2] != 0 or q[_I_FPRIME2_SELF] != 0) else ROOT_NEWTON
+        method = ROOT_HALLEY if (q[unsafe_offset=_I_FPRIME2] != 0 or q[unsafe_offset=_I_FPRIME2_SELF] != 0) else ROOT_NEWTON
     # (as scipy: fprime2 without fprime, and x1 with it, are arguments of the methods that do not run, and are not read)
-    var x1 = Float32(f[_F_X1])
-    var has_x1 = q[_I_X1_GIVEN] != 0 and method == ROOT_SECANT
+    var x1 = Float32(f[unsafe_offset=_F_X1])
+    var has_x1 = q[unsafe_offset=_I_X1_GIVEN] != 0 and method == ROOT_SECANT
     if has_x1 and count > 1:
         raise Error("ValueError: " + where + ": x1 is one second start; give it with one x0")
     # lane w922: many starts on the device are read there and answered there; one start is a chain the CPU runs (module
     # note), so its one number comes home
-    var lent = on_device(q[I_DTYPE])
+    var lent = on_device(q[unsafe_offset=I_DTYPE])
     var kept = RowAnswers(lent and count > 1)
     var one = List[Float32]()
-    var x0 = a[0]
+    var x0 = a[unsafe_offset=0]
     if lent and count == 1:
-        one = lent_home(a[0], 1)
+        one = lent_home(a[unsafe_offset=0], 1)
         x0 = Int(one.unsafe_ptr())
-    if has_x1 and _U(unsafe_from_address=x0)[0] == x1:
+    if has_x1 and _U(unsafe_from_address=x0)[unsafe_offset=0] == x1:
         raise Error("ValueError: x1 and x0 must be different")
     var r = List[Float32](length=count * RR_LEN, fill=Float32(0))
-    _solve_open(plan, q, method, where, x0, count, x1, has_x1, tol, f[_F_RTOL], maxiter, r, args, kept)
+    _solve_open(plan, q, method, where, x0, count, x1, has_x1, tol, f[unsafe_offset=_F_RTOL], maxiter, r, args, kept)
     _ = len(plan)
     _ = len(one)
     var root = f5_field("root", MEMBER_F32, shape, False)
@@ -593,7 +593,7 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var failed = 0
     var flat = 0
     for t in range(count):  # driver-loop: over the starts (PACK of the solves' rows)
-        dst[t] = r[t * RR_LEN + RR_X]
+        dst[unsafe_offset=t] = r[t * RR_LEN + RR_X]
         if Int(r[t * RR_LEN + RR_FLAG]) != RF_CONVERGED:
             failed += 1
             if Int(r[t * RR_LEN + RR_NOTE]) == RN_ZERO_SLOPE:
@@ -601,7 +601,7 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var notices = List[String]()
     if count == 1 and failed == 1:
         _open_notice(r, 0, notices)
-        if q[_I_DISP] != 0:
+        if q[unsafe_offset=_I_DISP] != 0:
             raise Error("RuntimeError: " + (notices[0] + " " if len(notices) > 0 else String(""))
                         + "Failed to converge after " + String(Int(r[RR_IT])) + " iterations, value is "
                         + String(r[RR_X]) + ".")
@@ -618,9 +618,9 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         kept.row(fields, "root", RR_X, 1, RR_LEN, count, shape)
     else:
         fields.append(root^)
-    if q[_I_FULL_OUTPUT] != 0:
+    if q[unsafe_offset=_I_FULL_OUTPUT] != 0:
         if count == 1:
-            _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
+            _root_results(r, method, method == ROOT_NEWTON and q[unsafe_offset=_I_FPRIME] == 0, fields)
         else:
             # scipy's array form: which starts converged, and which stopped at a zero derivative
             var oks = f5_field("converged", MEMBER_U8, shape, True)
@@ -629,9 +629,9 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             var zero_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(zeros))
             for t in range(count):  # driver-loop: over the starts (PACK of the solves' rows)
                 if Int(r[t * RR_LEN + RR_FLAG]) == RF_CONVERGED:
-                    ok_at[t] = UInt8(1)
+                    ok_at[unsafe_offset=t] = UInt8(1)
                 elif Int(r[t * RR_LEN + RR_NOTE]) != 0:
-                    zero_at[t] = UInt8(1)
+                    zero_at[unsafe_offset=t] = UInt8(1)
             fields.append(oks^)
             fields.append(zeros^)
     kept.give(fields)

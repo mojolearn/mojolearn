@@ -1878,7 +1878,7 @@ def _mst_cut(wk: _I32P, lo: _I32P, hi: _I32P, data: _WP, left: Int, middle: Int,
     while a < b:
         var x = (a + b) // 2
         var y = diagonal - x
-        if y > 0 and x < middle - left and not _mst_less(wk, lo, hi, data[middle + y - 1], data[left + x]):
+        if y > 0 and x < middle - left and not _mst_less(wk, lo, hi, data[unsafe_offset=middle + y - 1], data[unsafe_offset=left + x]):
             a = x + 1
         else:
             b = x
@@ -1909,8 +1909,8 @@ def csg_mst_sort(wk: _I32P, lo: _I32P, hi: _I32P, m: Int) -> List[Int]:
         if a >= b:
             return
         for i in range(a, b):  # this task's run: its own indices
-            rp[i] = i
-        var part = Span(unsafe_ptr=rp + a, length=b - a)
+            rp[unsafe_offset=i] = i
+        var part = Span(unsafe_ptr=rp.unsafe_offset(a), length=b - a)
 
         def less(x: Int, y: Int) {imm wk, imm lo, imm hi} -> Bool:
             return _mst_less(wk, lo, hi, x, y)
@@ -1937,11 +1937,11 @@ def csg_mst_sort(wk: _I32P, lo: _I32P, hi: _I32P, m: Int) -> List[Int]:
                 var x = left + _mst_cut(wk, lo, hi, source, left, middle, end, a - left)
                 var y = middle + (a - left) - (x - left)
                 for position in range(a, stop):  # this task's output span of one merge
-                    if x < middle and (y >= end or not _mst_less(wk, lo, hi, source[y], source[x])):
-                        target[position] = source[x]
+                    if x < middle and (y >= end or not _mst_less(wk, lo, hi, source[unsafe_offset=y], source[unsafe_offset=x])):
+                        target[unsafe_offset=position] = source[unsafe_offset=x]
                         x += 1
                     else:
-                        target[position] = source[y]
+                        target[unsafe_offset=position] = source[unsafe_offset=y]
                         y += 1
                 a = stop
 
@@ -1956,7 +1956,7 @@ def csg_mst_sort(wk: _I32P, lo: _I32P, hi: _I32P, m: Int) -> List[Int]:
 
         def copy(unit: Int) {imm chunk, imm m, imm final, imm src}:
             for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's span
-                final[i] = src[i]
+                final[unsafe_offset=i] = src[unsafe_offset=i]
 
         host_parallelize(copy, units, m)
     _ = len(scratch)

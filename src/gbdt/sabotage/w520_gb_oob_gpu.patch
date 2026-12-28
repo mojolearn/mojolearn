@@ -8,4 +8,4 @@
 +        if inbag.unsafe_load(i) != Float32(0.0):  # SABOTAGE (lane w520-s4a): the in-bag rows scored
              var wi = w.unsafe_load(i) if has_w != Int32(0) else Float32(1.0)
              if wi > Float32(0.0):
-                 var raw = staged + (Int(n) * Int(stages) if initial else i * Int(stages) + Int(stage)) * Int(dim)
+                 var raw = staged.unsafe_offset((Int(n) * Int(stages) if initial else i * Int(stages) + Int(stage)) * Int(dim))

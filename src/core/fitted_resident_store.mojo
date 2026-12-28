@@ -167,7 +167,7 @@ struct FittedResidentStore(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _StorePtr = UnsafePointer[FittedResidentStore, MutAnyOrigin]
+comptime _StorePtr = Pointer[FittedResidentStore, MutAnyOrigin]
 
 
 def _store_lock(store: _StorePtr):

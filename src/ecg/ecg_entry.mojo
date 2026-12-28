@@ -65,17 +65,17 @@ def ecg_blocks(a: _IntP, first: Int, count: Int) raises -> List[Int]:
     # lane AUDIT-W2-CORE: `blocks`, not `out` (the argument convention word; AGENTS.md part 6)
     var blocks = List[Int](length=count, fill=0)
     for j in range(count):  # small-loop(the statistics' output buffers)
-        if a[first + j] == 0:
+        if a[unsafe_offset=first + j] == 0:
             raise Error("RuntimeError: ecg entry: an output buffer is missing")
-        blocks[j] = a[first + j]
+        blocks[j] = a[unsafe_offset=first + j]
     return blocks^
 
 
 def ecg_rr_scale(q: _IntP) -> Int:
     """calc_rr's conversion from the beats' unit (q[3]) to the intervals' (q[2]): 0 none, 1 divide by fs, 2 times fs."""
-    if q[2] == q[3]:
+    if q[unsafe_offset=2] == q[unsafe_offset=3]:
         return 0
-    return 1 if q[2] == 1 else 2
+    return 1 if q[unsafe_offset=2] == 1 else 2
 
 
 def _host_rows_check(dtype: Int, rows: Int, m: Int, cap: Int, limit: Int, monotone: Bool, text: String) raises:
@@ -88,28 +88,28 @@ def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
     """The refusals every column makes before its work (wfdb's and scipy's words where they have them), on the
     caller's host buffers, once per call."""
     if operation == ECG_OP_DETECT:
-        if q[0] < 1 or q[1] < 1:
+        if q[unsafe_offset=0] < 1 or q[unsafe_offset=1] < 1:
             raise Error("ValueError: pan_tompkins_detect: sig must hold at least one sample on each line")
     elif operation == ECG_OP_CORRECT:
         # numpy's empty argmax: a peak whose window [ind - r, ind + r] starts past the signal
-        if q[3] >= 1:
-            _host_rows_check(q[ECG_I_DTYPE + 1], a[1], q[0], q[2], q[1] + q[3], False, ECG_PEAK_RANGE_TEXT)
+        if q[unsafe_offset=3] >= 1:
+            _host_rows_check(q[unsafe_offset=ECG_I_DTYPE + 1], a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=1] + q[unsafe_offset=3], False, ECG_PEAK_RANGE_TEXT)
     elif operation == ECG_OP_COMPARE:
-        if q[3] < 1:
+        if q[unsafe_offset=3] < 1:
             raise Error("ValueError: compare_annotations: window_width must be a positive number of samples")
-        _host_rows_check(q[ECG_I_DTYPE], a[0], q[0], q[1], -1, True, ECG_MONOTONE_TEXT)
-        _host_rows_check(q[ECG_I_DTYPE + 1], a[1], q[0], q[2], -1, True, ECG_MONOTONE_TEXT)
+        _host_rows_check(q[unsafe_offset=ECG_I_DTYPE], a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], -1, True, ECG_MONOTONE_TEXT)
+        _host_rows_check(q[unsafe_offset=ECG_I_DTYPE + 1], a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], -1, True, ECG_MONOTONE_TEXT)
     elif operation == ECG_OP_RR or operation == ECG_OP_MEAN_HR or operation == ECG_OP_HRV:
-        var seconds = operation != ECG_OP_HRV and q[2] == 1
+        var seconds = operation != ECG_OP_HRV and q[unsafe_offset=2] == 1
         # fs converts between samples and seconds: calc_rr needs it when its two units differ, calc_mean_hr for
         # rr_units='samples'
-        if operation == ECG_OP_RR and q[3] != 0 and q[3] != 1:
+        if operation == ECG_OP_RR and q[unsafe_offset=3] != 0 and q[unsafe_offset=3] != 1:
             raise Error("ValueError: qrs_units must be 'samples' or 'seconds'")
-        var needs_fs = (operation == ECG_OP_HRV or (operation == ECG_OP_RR and q[2] != q[3])
+        var needs_fs = (operation == ECG_OP_HRV or (operation == ECG_OP_RR and q[unsafe_offset=2] != q[unsafe_offset=3])
                         or (operation == ECG_OP_MEAN_HR and not seconds))
-        if needs_fs and not (f[0] > 0.0):
+        if needs_fs and not (f[unsafe_offset=0] > 0.0):
             raise Error("ValueError: fs must be a positive sampling frequency in Hz")
-        if operation != ECG_OP_HRV and q[2] != 0 and q[2] != 1:
+        if operation != ECG_OP_HRV and q[unsafe_offset=2] != 0 and q[unsafe_offset=2] != 1:
             raise Error("ValueError: rr_units must be 'samples' or 'seconds'")
 
 
@@ -123,27 +123,27 @@ def ecg_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         var f = _F64P(unsafe_from_address=ff)
         ecg_check(operation, a, q, f)
         if operation == ECG_OP_DETECT:
-            var design = pt_design(f[0], f[1], f[2], q[2], q[1])
-            pt_detect_host(a[0], q[0], q[1], f[0], design, a[1], a[2])
+            var design = pt_design(f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=1])
+            pt_detect_host(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], design, a[unsafe_offset=1], a[unsafe_offset=2])
         elif operation == ECG_OP_CORRECT:
-            correct_peaks_host(a[0], q[0], q[1], a[1], q[2], q[3], q[4], q[5], a[2])
+            correct_peaks_host(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], a[unsafe_offset=1], q[unsafe_offset=2], q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5], a[unsafe_offset=2])
         elif operation == ECG_OP_COMPARE:
-            compare_host(q[0], a[0], q[1], a[1], q[2], q[3], a[2], ecg_blocks(a, 3, CMP_WORDS))
+            compare_host(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], a[unsafe_offset=1], q[unsafe_offset=2], q[unsafe_offset=3], a[unsafe_offset=2], ecg_blocks(a, 3, CMP_WORDS))
         elif operation == ECG_OP_RR:
             var how = ecg_rr_scale(q)
-            if q[ECG_I_DTYPE] == MEMBER_F64:
+            if q[unsafe_offset=ECG_I_DTYPE] == MEMBER_F64:
                 if how == 2:
-                    rr_host[DType.uint64, True](q[0], a[0], q[1], f[0], False, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+                    rr_host[DType.uint64, True](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], False, f[unsafe_offset=1], f[unsafe_offset=1] >= 0.0, f[unsafe_offset=2], f[unsafe_offset=2] > 0.0, a[unsafe_offset=1], a[unsafe_offset=2])
                 else:
-                    rr_host[DType.uint64](q[0], a[0], q[1], f[0], how == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+                    rr_host[DType.uint64](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], how == 1, f[unsafe_offset=1], f[unsafe_offset=1] >= 0.0, f[unsafe_offset=2], f[unsafe_offset=2] > 0.0, a[unsafe_offset=1], a[unsafe_offset=2])
             elif how == 2:
-                rr_host[DType.int32, True](q[0], a[0], q[1], f[0], False, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+                rr_host[DType.int32, True](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], False, f[unsafe_offset=1], f[unsafe_offset=1] >= 0.0, f[unsafe_offset=2], f[unsafe_offset=2] > 0.0, a[unsafe_offset=1], a[unsafe_offset=2])
             else:
-                rr_host(q[0], a[0], q[1], f[0], how == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+                rr_host(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], how == 1, f[unsafe_offset=1], f[unsafe_offset=1] >= 0.0, f[unsafe_offset=2], f[unsafe_offset=2] > 0.0, a[unsafe_offset=1], a[unsafe_offset=2])
         elif operation == ECG_OP_MEAN_HR:
-            mean_hr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1])
+            mean_hr_host(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], q[unsafe_offset=2] == 1, f[unsafe_offset=1], f[unsafe_offset=1] >= 0.0, f[unsafe_offset=2], f[unsafe_offset=2] > 0.0, a[unsafe_offset=1])
         elif operation == ECG_OP_HRV:
-            hrv_host(q[0], a[0], q[1], f[0], ecg_blocks(a, 1, HRV_WORDS))
+            hrv_host(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], ecg_blocks(a, 1, HRV_WORDS))
         else:
             raise Error("RuntimeError: unknown ecg operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = 0

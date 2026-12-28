@@ -41,7 +41,8 @@ COO words in one parallel pass over the rows (the door reads a SciPy container's
 reads the state's words in place. No loop over rows or elements runs serially here. State: the embedding's route, resolved once per library (`_se_route`); nothing else is kept
 between calls (the member state of op 0 lives for the call only).
 """
-from std.memory import alloc, bitcast, unsafe_memcpy
+from std.memory.alloc import unsafe_alloc
+from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.native_descriptor_abi import NativeDescriptorError
@@ -136,8 +137,8 @@ def _coo_of_csr(address: Int, dtype: Int, rows: Int, cols: Int, mut row_words: L
         var lo = t * chunk
         var hi = min(lo + chunk, rows)
         for r in range(lo, hi):  # native input marshaling: this task's rows
-            for e in range(Int(o[r]), Int(o[r + 1])):  # native input marshaling: the row's stored entries
-                d[e] = Int32(r)
+            for e in range(Int(o[unsafe_offset=r]), Int(o[unsafe_offset=r + 1])):  # native input marshaling: the row's stored entries
+                d[unsafe_offset=e] = Int32(r)
 
     if tasks <= 1:
         _rows(0)
@@ -190,7 +191,7 @@ comptime _SeRoutePtr = MutPointer[_SeRoute, MutUntrackedOrigin]
 def _se_route() raises -> _SeRoutePtr:
     """The embedding's route on this library's column, built at its first use (a refusal builds and keeps nothing)."""
     var table = _SE_ROUTES.get_or_create_ptr()
-    var word = rebind[_I64P](table[].routes.unsafe_ptr()) + _SE_SECTION
+    var word = rebind[_I64P](table[].routes.unsafe_ptr()).unsafe_offset(_SE_SECTION)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
         return _SeRoutePtr(unsafe_from_address=address)
@@ -203,7 +204,7 @@ def _se_route() raises -> _SeRoutePtr:
                                     MEMBER_ROUTE_VENDOR)
             var probe = List[Float64](length=17, fill=0.0)
             member_route_words(MEMBER_FAMILY_SPECTRAL, _KIND_EMBEDDING, plan, probe)
-            var kept = alloc[_SeRoute](1)
+            var kept = unsafe_alloc[_SeRoute](1)
             kept.unsafe_write(_SeRoute(plan^, probe[11] != 0.0))
             address = Int(kept)
             Atomic.store[ordering=Ordering.RELEASE](word, Int64(address))
@@ -213,30 +214,30 @@ def _se_route() raises -> _SeRoutePtr:
 
 
 def _spectral_embedding(a: _IP, q: _IP) raises:
-    var n = q[1]
-    var cols = q[2]
-    var k = q[3]
-    var affinity = q[4]
-    if a[3] == 0 or q[9] < n * k:
+    var n = q[unsafe_offset=1]
+    var cols = q[unsafe_offset=2]
+    var k = q[unsafe_offset=3]
+    var affinity = q[unsafe_offset=4]
+    if a[unsafe_offset=3] == 0 or q[unsafe_offset=9] < n * k:
         raise Error("RuntimeError: manifold function entry: the embedding buffer is shorter than n x n_components")
     # the member and its route on this column (the door's `_se_route` for the function form), its NEW words (the
     # door's `_se_words` with gamma None: 1.0 and the automatic-gamma bit; eigen_tol None: float32 1e-5)
     # (lane care-spine: resolved once per library, `_se_route`; was `member_route` + `member_route_words` per call)
     ref route = _se_route()[]
     var plan = route.plan.copy()
-    var automatic = (1 if q[6] == 0 else 0) + 2
-    var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(k), 0.0, Float64(q[6]),
-        Float64(Float32(1e-5)), bitcast[DType.float64](Int64(q[5])), -1.0, Float64(affinity), 0.0, 1.0, 0.0,
-        1.0 if q[8] != 0 else 0.0, 1.0 if q[7] != 0 else 0.0, Float64(automatic), -1.0, Float64(_SE_NO_AFFINITY)]
+    var automatic = (1 if q[unsafe_offset=6] == 0 else 0) + 2
+    var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(k), 0.0, Float64(q[unsafe_offset=6]),
+        Float64(Float32(1e-5)), bitcast[DType.float64](Int64(q[unsafe_offset=5])), -1.0, Float64(affinity), 0.0, 1.0, 0.0,
+        1.0 if q[unsafe_offset=8] != 0 else 0.0, 1.0 if q[unsafe_offset=7] != 0 else 0.0, Float64(automatic), -1.0, Float64(_SE_NO_AFFINITY)]
     # [11] the fit entry serves a dense affinity: the route's capability word (core/member_route_rows_fam2d.mojo
     # `fam2d_route_words`, the door's `_se_route` answer)
     var fit_dense = route.dense
     words[11] = 1.0 if fit_dense else 0.0
     plan.params = words^
     # X per affinity (the door's `_se_input`, bindings/member_spectral_boundary_door.mojo:1283-1357)
-    var base = q[0] & _DTYPE_MASK
-    var sparse = (q[0] & MEMBER_LAYOUT_SPARSE) != 0
-    var x = MemberMatrix(a[0], n, cols, MEMBER_F32)
+    var base = q[unsafe_offset=0] & _DTYPE_MASK
+    var sparse = (q[unsafe_offset=0] & MEMBER_LAYOUT_SPARSE) != 0
+    var x = MemberMatrix(a[unsafe_offset=0], n, cols, MEMBER_F32)
     var flags = 0
     var f32 = List[Float32]()
     var narrow = List[Float32]()
@@ -246,9 +247,9 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     var csr = MemberCsr()
     var home = HomeSparse()  # a sparse A with parts lent on the device, brought home: read until the fit has returned
     var slots = LentSlots()
-    var at = a[0]
+    var at = a[unsafe_offset=0]
     var handed = False
-    if not sparse and on_device(q[0]):
+    if not sparse and on_device(q[unsafe_offset=0]):
         # (lane w925a) rows lent on the device: the fit's hand-off X where the affinity's fit reads one ('nearest_neighbors'
         # and 'rbf'), tested there by the member in the words below; a precomputed matrix, whose fit reads host words, and
         # any on Metal, whose contexts copy no buffer of another, comes to the host once
@@ -257,11 +258,11 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         if handed:
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 sequence_ctx().synchronize()  # the member copies the words on its own queue
-            x.data = slots.slot(a[0], n * cols)
+            x.data = slots.slot(a[unsafe_offset=0], n * cols)
             x.home = MEMBER_HOME_HANDOFF
             flags = MEMBER_X_UNTESTED
         else:
-            f32 = lent_home(a[0], n * cols)
+            f32 = lent_home(a[unsafe_offset=0], n * cols)
             at = Int(f32.unsafe_ptr())
             x.data = at
     if handed:
@@ -277,7 +278,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
             raise Error(_SEQUENTIAL_TEXT)
         if n != cols:
             raise Error(_square_text(n, cols))
-        coo = _coo_of_csr(home.address_of(a[0]), q[0], n, cols, coo_rows, csr)
+        coo = _coo_of_csr(home.address_of(a[unsafe_offset=0]), q[unsafe_offset=0], n, cols, coo_rows, csr)
         x = MemberMatrix(Int(coo.unsafe_ptr()), n, cols, MEMBER_F32)
         flags = MEMBER_X_COO
     elif affinity == _AFF_PRECOMPUTED and not fit_dense:
@@ -314,7 +315,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         call.x = x
         call.flags = flags
         call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(a[3], n, k)
+        call.dst = MemberMatrix(a[unsafe_offset=3], n, k)
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     finally:
         member_free(plan, call)
@@ -335,7 +336,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
 def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
     comptime who = "diffusion_pseudotime"
     # the door's order (bindings/cfb_spectral_door.mojo:629-644): the map's class, where it lives, then n_branchings
-    var entry = member_state_find(q[10])
+    var entry = member_state_find(q[unsafe_offset=10])
     ref record = entry[].record
     if record.name != "DiffusionMap":
         raise Error("TypeError: " + who + ": the map must be a mojolearn.manifold.DiffusionMap, got <class '"
@@ -344,7 +345,7 @@ def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
         raise Error("ValueError: " + who + ": the map was made by another Mojolearn library in this process (another"
                     + " column or mode); a query of a fitted map runs where the map lives: call it through that library")
     # n_branchings: branch detection (Scanpy's n_branchings > 0) is another algorithm
-    var n_branchings = q[13]
+    var n_branchings = q[unsafe_offset=13]
     if n_branchings < 0:
         raise Error("ValueError: " + who + ": n_branchings must be 0, got " + String(n_branchings))
     if n_branchings > 0:
@@ -370,8 +371,8 @@ def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
     if n < 0:
         raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using pseudotime.")
-    var options: List[Float64] = [Float64(q[11]), 0.0 if q[12] == MANIFOLD_FN_NONE else Float64(q[12]),
-                                  0.0 if q[12] == MANIFOLD_FN_NONE else 1.0]
+    var options: List[Float64] = [Float64(q[unsafe_offset=11]), 0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else Float64(q[unsafe_offset=12]),
+                                  0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else 1.0]
     var pseudotime = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
     var call = member_call_of(entry[].plan, entry[].state)
     call.params = Int(options.unsafe_ptr())

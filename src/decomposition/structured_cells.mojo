@@ -99,7 +99,7 @@ def sg_line[T: DType](k: Int, words: MutPointer[Scalar[T], MutAnyOrigin], of: I3
     """The line of `words` (`width` words each) that matrix k of the stack is made of (width 0: none)."""
     if width == 0:
         return words
-    return words + Int(of.unsafe_load(k)) * width
+    return words.unsafe_offset(Int(of.unsafe_load(k)) * width)
 
 
 @always_inline
@@ -147,7 +147,7 @@ def bd_line(which: Int, k: Int, i: Int, table: StIntPtr, items: I32Ptr, blocks: 
     """Row i of matrix k, a row of block `which`: its first column that is not a zero of the answer, how many there are,
     and the first one's place among the blocks' words; every other entry of the row is 0. items[k blocks + b]: the matrix
     of block b's own stack. The host copies the row by it, a kernel's thread its one entry."""
-    var t = table + which * BD_WORDS
+    var t = table.unsafe_offset(which * BD_WORDS)
     var cols = Int(t.unsafe_load(BD_COLS))
     var cells = Int(t.unsafe_load(BD_ROWS)) * cols
     var own = Int(items.unsafe_load(k * blocks + which))
@@ -200,9 +200,9 @@ def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) ->
     matrix's line among a's (khatri_rao: its first row)."""
     comptime if (OP == SF_FIEDLER_ENTRY or OP == SF_COMPANION_ENTRY or OP == SF_FIEDLER_COMPANION_ENTRY
                  or OP == SF_COMPANION_PAIRS or OP == SF_FIEDLER_COMPANION_PAIRS or OP == SF_FIEDLER_PAIRS):
-        return a + Int(ao.unsafe_load(k)) * p0
+        return a.unsafe_offset(Int(ao.unsafe_load(k)) * p0)
     elif OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
-        return a + (Int(ao.unsafe_load(k)) + i // p0) * p1
+        return a.unsafe_offset((Int(ao.unsafe_load(k)) + i // p0) * p1)
     else:
         return a
 
@@ -211,7 +211,7 @@ def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) ->
 def sf_second[OP: Int](k: Int, i: Int, b: StPtr, bo: I32Ptr, p0: Int, p1: Int) -> StPtr:
     """khatri_rao's row of b for row i of matrix k (bo[k]: the first row of its matrix); no other formula reads b."""
     comptime if OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
-        return b + (Int(bo.unsafe_load(k)) + i % p0) * p1
+        return b.unsafe_offset((Int(bo.unsafe_load(k)) + i % p0) * p1)
     else:
         return b
 
@@ -801,9 +801,9 @@ def tm_words[OP: Int, PHASE: Int](s: Int, line: Int, b: StPtr, c: StPtr, d: StPt
     """The words the units of a phase all read and none writes, read once by the caller after the phases before it: a
     rotation's cosine and sine, a substitution's solved word, a recursion's scalars (zeros where there are none)."""
     comptime if (OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE or OP == TM_FULL_SOLVE) and PHASE == 1:
-        return SIMD[DType.uint64, 2]((b + line * p0).unsafe_load(s if s < p0 else 2 * p0 - 1 - s), UInt64(0))
+        return SIMD[DType.uint64, 2]((b.unsafe_offset(line * p0)).unsafe_load(s if s < p0 else 2 * p0 - 1 - s), UInt64(0))
     elif OP == TM_LEVINSON and (PHASE == 2 or PHASE == 5):
-        var scalars = c + (line * lv_words(p0) + 4 * p0 + 5 * LV_LANES)
+        var scalars = c.unsafe_offset(line * lv_words(p0) + 4 * p0 + 5 * LV_LANES)
         comptime at = 0 if PHASE == 2 else 2
         return SIMD[DType.uint64, 2](scalars.unsafe_load(at), scalars.unsafe_load(at + 1))
     elif OP >= TM_TURN_W and OP <= TM_TURN_COLUMN and PHASE == 1:
@@ -818,17 +818,17 @@ def tm_unit[OP: Int, PHASE: Int](t: Int, s: Int, line: Int, place: SIMD[DType.in
                                  p4: Int, p5: Int):
     """Unit t of a phase of step s of a line; place and words: `tm_where` and `tm_words`."""
     comptime if OP == TM_BAND_LU or OP == TM_FULL_LU:
-        _band_lu[PHASE, OP == TM_FULL_LU](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p1, p2)
+        _band_lu[PHASE, OP == TM_FULL_LU](t, s, a.unsafe_offset(line * p3 * p0), st.unsafe_offset(line * (ST_BAND + p0)), p0, p1, p2)
     elif OP == TM_BAND_CHOLESKY:
-        _band_cholesky[PHASE](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p2, p1 != 0)
+        _band_cholesky[PHASE](t, s, a.unsafe_offset(line * p3 * p0), st.unsafe_offset(line * (ST_BAND + p0)), p0, p2, p1 != 0)
     elif OP == TM_LU_SOLVE or OP == TM_FULL_SOLVE:
         var system = Int(place[0])
-        _lu_solve[PHASE, OP == TM_FULL_SOLVE](t, s, a + system * p3 * p0, b + line * p0,
-                                              st + system * (ST_BAND + p0) + ST_BAND, p0, p1, p2, words[0])
+        _lu_solve[PHASE, OP == TM_FULL_SOLVE](t, s, a.unsafe_offset(system * p3 * p0), b.unsafe_offset(line * p0),
+                                              st.unsafe_offset(system * (ST_BAND + p0)).unsafe_offset(ST_BAND), p0, p1, p2, words[0])
     elif OP == TM_CHOLESKY_SOLVE:
-        _cholesky_solve[PHASE](t, s, a + Int(place[0]) * p3 * p0, b + line * p0, p0, p2, p1 != 0, words[0])
+        _cholesky_solve[PHASE](t, s, a.unsafe_offset(Int(place[0]) * p3 * p0), b.unsafe_offset(line * p0), p0, p2, p1 != 0, words[0])
     elif OP == TM_LEVINSON:
-        _levinson[PHASE](t, s, a + Int(place[0]) * p0, b + Int(place[1]) * p0, c + line * lv_words(p0), st + line, p0,
+        _levinson[PHASE](t, s, a.unsafe_offset(Int(place[0]) * p0), b.unsafe_offset(Int(place[1]) * p0), c.unsafe_offset(line * lv_words(p0)), st.unsafe_offset(line), p0,
                          words[0], words[1])
     else:
         _turn_unit[OP, PHASE](t, place, words[0], words[1], a, b, c, d, p1, p3, p4)
@@ -951,11 +951,11 @@ def _levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32P
     order m + 1 from the one of order m. g and h solve the leading systems with the reversed next row and column as
     right-hand sides. y: the line's words (`lv_words`); first, second: the scalars of phases 2 and 5 (`tm_words`). A
     leading minor that is exactly singular fails the line."""
-    var x = y + n
-    var g = x + n
-    var h = g + n
-    var sums = h + n
-    var scalars = sums + 5 * LV_LANES
+    var x = y.unsafe_offset(n)
+    var g = x.unsafe_offset(n)
+    var h = g.unsafe_offset(n)
+    var sums = h.unsafe_offset(n)
+    var scalars = sums.unsafe_offset(5 * LV_LANES)
     comptime if PHASE == 0 or PHASE == 3:
         # lane t: the terms from t chunk on
         var chunk = (m + LV_LANES - 1) // LV_LANES

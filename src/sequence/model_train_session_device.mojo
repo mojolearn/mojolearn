@@ -65,7 +65,7 @@ under the store's lock (`busy`) and releases it after its run; while it is busy,
 device, a settle or a drop is refused in words, a death waits for the next pull, and no path frees it.
 """
 from std.atomic import Atomic, Ordering
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.records_death_ring import records_dead_keys_since, records_death_seq
@@ -114,17 +114,17 @@ struct StepPlanHeld(Movable):
         return self.shards == shards and self.devices == devices
 
 
-comptime StepPlanPtr = UnsafePointer[StepPlanHeld, MutUntrackedOrigin]
+comptime StepPlanPtr = Pointer[StepPlanHeld, MutUntrackedOrigin]
 
 
 def step_plan_make(var execs: List[DeviceExec], devices: List[Int], shards: Int) -> Int:
     """A heap-held plan (its address never moves while it lives: the set records rank 0's executor address), BUSY
     for its maker's step."""
-    var p = alloc[StepPlanHeld](1)
+    var p = unsafe_alloc[StepPlanHeld](1)
     p.unsafe_write(StepPlanHeld(execs^, devices, shards))
     var hp = StepPlanPtr(unsafe_from_address=Int(p))
     for k in range(1, len(hp[].execs)):  # driver-loop: over the replica devices (their executors' addresses, once)
-        hp[].replicas.append(Int(hp[].execs.unsafe_ptr() + k))
+        hp[].replicas.append(Int(hp[].execs.unsafe_ptr().unsafe_offset(k)))
     return Int(p)
 
 
@@ -147,7 +147,7 @@ def step_plan_free(address: Int) raises:
     for k in range(len(p[].execs)):  # driver-loop: over the plan's devices (drain before the free)
         p[].execs[k].ctx.synchronize()
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
 
 comptime _SLOTS = 16
 comptime _KEEP_BYTES = 1 << 32
@@ -209,11 +209,11 @@ comptime _TRAIN_SESSION_STORE_NAME = (
 comptime _STORE = SharedSlot[_TrainSessionStore, _TRAIN_SESSION_STORE_NAME, 3]
 
 
-def _store() raises -> UnsafePointer[_TrainSessionStore, MutAnyOrigin]:
+def _store() raises -> Pointer[_TrainSessionStore, MutAnyOrigin]:
     return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin]):
+def _lock(store: Pointer[_TrainSessionStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the store's lock word (held for one lookup, open, settle or free)
         var expected = Int64(0)
@@ -224,12 +224,12 @@ def _lock(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin]):
             return
 
 
-def _unlock(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin]):
+def _unlock(store: Pointer[_TrainSessionStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _find_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: Int) -> Int:
+def _find_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], owner: Int) -> Int:
     """The index of the owner's session, or -1. The caller holds the lock. Non-raising."""
     for i in range(len(store[].owners)):  # driver-loop: over kept training sessions (at most _SLOTS), owner lookup
         if store[].owners[i] == owner:
@@ -237,7 +237,7 @@ def _find_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: 
     return -1
 
 
-def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:
+def _free_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:
     """Free session i (unpinned: the caller checked), after every queued launch that may still read it."""
     if store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
         raise Error("training session store: a pinned session cannot be freed")
@@ -261,7 +261,7 @@ def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex:
 
 def _amp_new() -> Int:
     """amp-fix: an empty AmpSession on the heap (no device memory), the session's fifth word. Non-raising."""
-    var made = alloc[AmpSession](1)
+    var made = unsafe_alloc[AmpSession](1)
     made.unsafe_write(AmpSession())
     return Int(made)
 
@@ -270,9 +270,9 @@ def _amp_free(address: Int):
     """amp-fix: the AmpSession at `address` and its device buffers (the caller synchronized). Non-raising."""
     if address == 0:
         return
-    var p = UnsafePointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=address)
+    var p = Pointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=address)
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
 
 
 def _amp_settle(mut ex: DeviceExec, address: Int, state: Int) raises:
@@ -282,7 +282,7 @@ def _amp_settle(mut ex: DeviceExec, address: Int, state: Int) raises:
     the settle names no training state."""
     if address == 0 or state == 0:
         return
-    var s = UnsafePointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=address)
+    var s = Pointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=address)
     if not s[].live or len(s[].cell) == 0:
         return
     var n = s[].cell_n
@@ -291,7 +291,7 @@ def _amp_settle(mut ex: DeviceExec, address: Int, state: Int) raises:
     model_amp_state_write(IP64(unsafe_from_address=state), cw)
 
 
-def _drop_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int) raises:
+def _drop_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int) raises:
     var i = _find_locked(store, owner)
     if i < 0:
         return
@@ -301,7 +301,7 @@ def _drop_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex:
     _free_locked(store, ex, i)
 
 
-def _drain_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec) raises:
+def _drain_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec) raises:
     """Free the sessions of every model released since the last pull (module note: nothing on a ring overflow)."""
     var released = List[Int]()
     var now = records_dead_keys_since(store[].seen, released)
@@ -326,7 +326,7 @@ def _download(mut ex: DeviceExec, dst: Int, buf: DeviceBuffer[DType.float32], n:
     _ = host^
 
 
-def _serve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], i: Int, mut request: NativeModelRequest):
+def _serve_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], i: Int, mut request: NativeModelRequest):
     """The step reads session i: its four buffer addresses and (amp-fix) its AmpSession's into the request (the slot
     is already pinned): SESSION_WORDS words."""
     var at = i * SESSION_BUFFERS
@@ -336,7 +336,7 @@ def _serve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], i: Int
     request.session_bufs.append(store[].amps[i])  # SESSION_A
 
 
-def _append_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: Int, token: Int, device: Int,
+def _append_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], owner: Int, token: Int, device: Int,
                    n: Int, size: Int, var p: DeviceBuffer[DType.float32], var m: DeviceBuffer[DType.float32],
                    var v: DeviceBuffer[DType.float32], var w: DeviceBuffer[DType.float32], amp: Int):
     """Keep the four buffers (and, amp-fix, the empty AmpSession at `amp`) as the owner's session, PINNED. The caller
@@ -353,7 +353,7 @@ def _append_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner
     store[].bytes += size
     # the moves go through an untracked pointer to the list, as the last use of the store (the store pointer carries
     # MutAnyOrigin, which may alias every local: sequence/perf3_seq_resident.mojo _append_locked)
-    var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
+    var bufs = Pointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
     bufs[].append(p^)
     bufs[].append(m^)
     bufs[].append(v^)
@@ -365,7 +365,7 @@ def _lost() -> Error:
                  + "its parameters were last read cannot be recovered")
 
 
-def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec,
+def _resolve_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec,
                     mut request: NativeModelRequest) raises -> Int:
     var part = request.step_part
     var owner = request.session_owner
@@ -484,7 +484,7 @@ def _zeros(mut ex: DeviceExec, n: Int) raises -> DeviceBuffer[DType.float32]:
     return buf^
 
 
-def _live_open_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
+def _live_open_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
                       token: Int, n: Int, continuing: Bool, p_addr: Int, m_addr: Int, v_addr: Int,
                       w_addr: Int) raises -> Int:
     """lane w605: `model_train_session_live_open` under the store's lock: the index of the owner's session, PINNED,

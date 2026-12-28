@@ -41,10 +41,10 @@ def tsa_hw_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            if p[4] != 0 and p[4] != 1:
-                raise Error("holtwinters_fit: init_method must be 0 (heuristic) or 1 (estimated), got " + String(p[4]))
-            r[] = holtwinters_fit_host_into(a[0], p[0], p[1], p[2], p[3], Float32(f[0]), p[4], seasonal_name(p[5]),
-                f32_ptr(a[1]), f32_ptr(a[2]), i32_ptr(a[3]))
+            if p[unsafe_offset=4] != 0 and p[unsafe_offset=4] != 1:
+                raise Error("holtwinters_fit: init_method must be 0 (heuristic) or 1 (estimated), got " + String(p[unsafe_offset=4]))
+            r[] = holtwinters_fit_host_into(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], Float32(f[unsafe_offset=0]), p[unsafe_offset=4], seasonal_name(p[unsafe_offset=5]),
+                f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]), i32_ptr(a[unsafe_offset=3]))
         elif operation == TSA_OP_HW_RESIDENT_COUNT:
             r[] = 0
         elif not tsa_hw_ops_host_inference(operation, aa, pp, ff, result):

@@ -186,20 +186,20 @@ def ocsvm_sel_i_kernel(
         if ng >= _ninf():
             bv = ng
             bi = Int32(t)
-    rv[tid] = bv
-    ri[tid] = bi
+    rv[unsafe_offset=tid] = bv
+    ri[unsafe_offset=tid] = bi
     _xn_barrier()
     var w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_max(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
+            if _takes_max(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
     if tid == 0:
-        p1v.unsafe_store(b, rv[0])
-        p1i.unsafe_store(b, ri[0])
+        p1v.unsafe_store(b, rv[unsafe_offset=0])
+        p1i.unsafe_store(b, ri[unsafe_offset=0])
 
 
 def ocsvm_sel_j_kernel(
@@ -227,19 +227,19 @@ def ocsvm_sel_j_kernel(
             bv = p1v.unsafe_load(k)
             bi = p1i.unsafe_load(k)
         k += OCSVM_TPB
-    rv[tid] = bv
-    ri[tid] = bi
+    rv[unsafe_offset=tid] = bv
+    ri[unsafe_offset=tid] = bi
     _xn_barrier()
     var w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_max(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
+            if _takes_max(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
-    var gmax = rv[0]
-    var gi = Int(ri[0])
+    var gmax = rv[unsafe_offset=0]
+    var gi = Int(ri[unsafe_offset=0])
     _xn_barrier()
     # ---- this block's (obj_j, -j) minimum and (g_j, j) maximum ----------
     var ov = _pinf()
@@ -258,30 +258,30 @@ def ocsvm_sel_j_kernel(
                 ov = obj
                 oi = Int32(t)
                 og = gjv
-    rv[tid] = ov
-    ri[tid] = oi
-    rg[tid] = og
-    rv2[tid] = mv
-    ri2[tid] = mi
+    rv[unsafe_offset=tid] = ov
+    ri[unsafe_offset=tid] = oi
+    rg[unsafe_offset=tid] = og
+    rv2[unsafe_offset=tid] = mv
+    ri2[unsafe_offset=tid] = mi
     _xn_barrier()
     w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_min(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
-                rg[tid] = rg[tid + w]
-            if _takes_max(rv2[tid], ri2[tid], rv2[tid + w], ri2[tid + w]):
-                rv2[tid] = rv2[tid + w]
-                ri2[tid] = ri2[tid + w]
+            if _takes_min(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
+                rg[unsafe_offset=tid] = rg[unsafe_offset=tid + w]
+            if _takes_max(rv2[unsafe_offset=tid], ri2[unsafe_offset=tid], rv2[unsafe_offset=tid + w], ri2[unsafe_offset=tid + w]):
+                rv2[unsafe_offset=tid] = rv2[unsafe_offset=tid + w]
+                ri2[unsafe_offset=tid] = ri2[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
     if tid == 0:
-        p2v.unsafe_store(b, rv[0])
-        p2i.unsafe_store(b, ri[0])
-        p2g.unsafe_store(b, rg[0])
-        p3v.unsafe_store(b, rv2[0])
-        p3i.unsafe_store(b, ri2[0])
+        p2v.unsafe_store(b, rv[unsafe_offset=0])
+        p2i.unsafe_store(b, ri[unsafe_offset=0])
+        p2g.unsafe_store(b, rg[unsafe_offset=0])
+        p3v.unsafe_store(b, rv2[unsafe_offset=0])
+        p3i.unsafe_store(b, ri2[unsafe_offset=0])
 
 
 def ocsvm_step_kernel(
@@ -323,36 +323,36 @@ def ocsvm_step_kernel(
             mv = p3v.unsafe_load(k)
             mi = p3i.unsafe_load(k)
         k += OCSVM_TPB
-    rv[tid] = av
-    ri[tid] = ai_
-    rv2[tid] = ov
-    ri2[tid] = oi
-    rg[tid] = og
-    rv3[tid] = mv
-    ri3[tid] = mi
+    rv[unsafe_offset=tid] = av
+    ri[unsafe_offset=tid] = ai_
+    rv2[unsafe_offset=tid] = ov
+    ri2[unsafe_offset=tid] = oi
+    rg[unsafe_offset=tid] = og
+    rv3[unsafe_offset=tid] = mv
+    ri3[unsafe_offset=tid] = mi
     _xn_barrier()
     var w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_max(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
-            if _takes_min(rv2[tid], ri2[tid], rv2[tid + w], ri2[tid + w]):
-                rv2[tid] = rv2[tid + w]
-                ri2[tid] = ri2[tid + w]
-                rg[tid] = rg[tid + w]
-            if _takes_max(rv3[tid], ri3[tid], rv3[tid + w], ri3[tid + w]):
-                rv3[tid] = rv3[tid + w]
-                ri3[tid] = ri3[tid + w]
+            if _takes_max(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
+            if _takes_min(rv2[unsafe_offset=tid], ri2[unsafe_offset=tid], rv2[unsafe_offset=tid + w], ri2[unsafe_offset=tid + w]):
+                rv2[unsafe_offset=tid] = rv2[unsafe_offset=tid + w]
+                ri2[unsafe_offset=tid] = ri2[unsafe_offset=tid + w]
+                rg[unsafe_offset=tid] = rg[unsafe_offset=tid + w]
+            if _takes_max(rv3[unsafe_offset=tid], ri3[unsafe_offset=tid], rv3[unsafe_offset=tid + w], ri3[unsafe_offset=tid + w]):
+                rv3[unsafe_offset=tid] = rv3[unsafe_offset=tid + w]
+                ri3[unsafe_offset=tid] = ri3[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
-    var gmax = rv[0]
-    var gi = Int(ri[0])
-    var gj = Int(ri2[0])
-    var g_j = rg[0]
+    var gmax = rv[unsafe_offset=0]
+    var gi = Int(ri[unsafe_offset=0])
+    var gj = Int(ri2[unsafe_offset=0])
+    var g_j = rg[unsafe_offset=0]
     var gmax2 = _ninf()
-    if Int(ri3[0]) >= 0:
-        gmax2 = rv3[0]
+    if Int(ri3[unsafe_offset=0]) >= 0:
+        gmax2 = rv3[unsafe_offset=0]
     # ---- the stopping test (the item's), the same in every block ---------
     if gi < 0 or gj < 0 or _add(gmax, gmax2) < eps:
         if b == 0 and tid == 0:
@@ -409,19 +409,19 @@ def ocsvm_sel_j2_kernel(
             bv = p1v.unsafe_load(k)
             bi = p1i.unsafe_load(k)
         k += OCSVM_TPB
-    rv[tid] = bv
-    ri[tid] = bi
+    rv[unsafe_offset=tid] = bv
+    ri[unsafe_offset=tid] = bi
     _xn_barrier()
     var w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_max(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
+            if _takes_max(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
-    var gmax = rv[0]
-    var gi = Int(ri[0])
+    var gmax = rv[unsafe_offset=0]
+    var gi = Int(ri[unsafe_offset=0])
     _xn_barrier()
     var ov = _pinf()
     var oi = Int32(-1)
@@ -439,30 +439,30 @@ def ocsvm_sel_j2_kernel(
                 ov = obj
                 oi = Int32(t)
                 og = gjv
-    rv[tid] = ov
-    ri[tid] = oi
-    rg[tid] = og
-    rv2[tid] = mv
-    ri2[tid] = mi
+    rv[unsafe_offset=tid] = ov
+    ri[unsafe_offset=tid] = oi
+    rg[unsafe_offset=tid] = og
+    rv2[unsafe_offset=tid] = mv
+    ri2[unsafe_offset=tid] = mi
     _xn_barrier()
     w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_min(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
-                rg[tid] = rg[tid + w]
-            if _takes_max(rv2[tid], ri2[tid], rv2[tid + w], ri2[tid + w]):
-                rv2[tid] = rv2[tid + w]
-                ri2[tid] = ri2[tid + w]
+            if _takes_min(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
+                rg[unsafe_offset=tid] = rg[unsafe_offset=tid + w]
+            if _takes_max(rv2[unsafe_offset=tid], ri2[unsafe_offset=tid], rv2[unsafe_offset=tid + w], ri2[unsafe_offset=tid + w]):
+                rv2[unsafe_offset=tid] = rv2[unsafe_offset=tid + w]
+                ri2[unsafe_offset=tid] = ri2[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
     if tid == 0:
-        p2v.unsafe_store(b, rv[0])
-        p2i.unsafe_store(b, ri[0])
-        p2g.unsafe_store(b, rg[0])
-        p3v.unsafe_store(b, rv2[0])
-        p3i.unsafe_store(b, ri2[0])
+        p2v.unsafe_store(b, rv[unsafe_offset=0])
+        p2i.unsafe_store(b, ri[unsafe_offset=0])
+        p2g.unsafe_store(b, rg[unsafe_offset=0])
+        p3v.unsafe_store(b, rv2[unsafe_offset=0])
+        p3i.unsafe_store(b, ri2[unsafe_offset=0])
 
 
 def ocsvm_step2_kernel(
@@ -508,36 +508,36 @@ def ocsvm_step2_kernel(
             mv = p3v.unsafe_load(k)
             mi = p3i.unsafe_load(k)
         k += OCSVM_TPB
-    rv[tid] = av
-    ri[tid] = ai_
-    rv2[tid] = ov
-    ri2[tid] = oi
-    rg[tid] = og
-    rv3[tid] = mv
-    ri3[tid] = mi
+    rv[unsafe_offset=tid] = av
+    ri[unsafe_offset=tid] = ai_
+    rv2[unsafe_offset=tid] = ov
+    ri2[unsafe_offset=tid] = oi
+    rg[unsafe_offset=tid] = og
+    rv3[unsafe_offset=tid] = mv
+    ri3[unsafe_offset=tid] = mi
     _xn_barrier()
     var w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_max(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
-            if _takes_min(rv2[tid], ri2[tid], rv2[tid + w], ri2[tid + w]):
-                rv2[tid] = rv2[tid + w]
-                ri2[tid] = ri2[tid + w]
-                rg[tid] = rg[tid + w]
-            if _takes_max(rv3[tid], ri3[tid], rv3[tid + w], ri3[tid + w]):
-                rv3[tid] = rv3[tid + w]
-                ri3[tid] = ri3[tid + w]
+            if _takes_max(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
+            if _takes_min(rv2[unsafe_offset=tid], ri2[unsafe_offset=tid], rv2[unsafe_offset=tid + w], ri2[unsafe_offset=tid + w]):
+                rv2[unsafe_offset=tid] = rv2[unsafe_offset=tid + w]
+                ri2[unsafe_offset=tid] = ri2[unsafe_offset=tid + w]
+                rg[unsafe_offset=tid] = rg[unsafe_offset=tid + w]
+            if _takes_max(rv3[unsafe_offset=tid], ri3[unsafe_offset=tid], rv3[unsafe_offset=tid + w], ri3[unsafe_offset=tid + w]):
+                rv3[unsafe_offset=tid] = rv3[unsafe_offset=tid + w]
+                ri3[unsafe_offset=tid] = ri3[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
-    var gmax = rv[0]
-    var gi = Int(ri[0])
-    var gj = Int(ri2[0])
-    var g_j = rg[0]
+    var gmax = rv[unsafe_offset=0]
+    var gi = Int(ri[unsafe_offset=0])
+    var gj = Int(ri2[unsafe_offset=0])
+    var g_j = rg[unsafe_offset=0]
     var gmax2 = _ninf()
-    if Int(ri3[0]) >= 0:
-        gmax2 = rv3[0]
+    if Int(ri3[unsafe_offset=0]) >= 0:
+        gmax2 = rv3[unsafe_offset=0]
     if gi < 0 or gj < 0 or _add(gmax, gmax2) < eps:
         if b == 0 and tid == 0:
             st.unsafe_store(S_STOP, Int32(1))
@@ -572,20 +572,20 @@ def ocsvm_step2_kernel(
                 bv = ng
                 bi = Int32(t)
     _xn_barrier()
-    rv[tid] = bv
-    ri[tid] = bi
+    rv[unsafe_offset=tid] = bv
+    ri[unsafe_offset=tid] = bi
     _xn_barrier()
     w = OCSVM_TPB // 2
     while w > 0:
         if tid < w:
-            if _takes_max(rv[tid], ri[tid], rv[tid + w], ri[tid + w]):
-                rv[tid] = rv[tid + w]
-                ri[tid] = ri[tid + w]
+            if _takes_max(rv[unsafe_offset=tid], ri[unsafe_offset=tid], rv[unsafe_offset=tid + w], ri[unsafe_offset=tid + w]):
+                rv[unsafe_offset=tid] = rv[unsafe_offset=tid + w]
+                ri[unsafe_offset=tid] = ri[unsafe_offset=tid + w]
         _xn_barrier()
         w //= 2
     if tid == 0:
-        n1v.unsafe_store(b, rv[0])
-        n1i.unsafe_store(b, ri[0])
+        n1v.unsafe_store(b, rv[unsafe_offset=0])
+        n1i.unsafe_store(b, ri[unsafe_offset=0])
 
 
 def ocsvm_rho_part_kernel(g: FP, alpha: FP, cv: FP, pf: FP, pc: IP, n_: Int64):

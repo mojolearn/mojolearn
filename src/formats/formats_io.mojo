@@ -260,7 +260,7 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
     ref library = slot[].zlib.value()
     var state = List[UInt64](length=_ZSTREAM_WORDS, fill=0)
     var ptr = state.unsafe_ptr()
-    var u32 = ptr.bitcast[UInt32]()
+    var u32 = ptr.unsafe_bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
     var status = library.get_function[Int32]("inflateInit2_")(ptr, Int32(window_bits), version, Int32(112))
     if status != 0:
@@ -288,12 +288,12 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
             var input_size = min(len(data) - input_at, 0xFFFFFFFF)
             var output_size = min(len(out) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(Int(data.unsafe_ptr()) + input_at)
-            u32[2] = UInt32(input_size)
+            u32[unsafe_offset=2] = UInt32(input_size)
             state[3] = UInt64(Int(out.unsafe_ptr()) + output_at)
-            u32[8] = UInt32(output_size)
+            u32[unsafe_offset=8] = UInt32(output_size)
             status = inflate(ptr, Int32(0))
-            var consumed = input_size - Int(u32[2])
-            var produced = output_size - Int(u32[8])
+            var consumed = input_size - Int(u32[unsafe_offset=2])
+            var produced = output_size - Int(u32[unsafe_offset=8])
             input_at += consumed
             output_at += produced
             if status == 1:
@@ -338,7 +338,7 @@ def mi_deflate(data: List[UInt8], window_bits: Int, level: Int) raises -> List[U
     ref library = slot[].zlib.value()
     var state = List[UInt64](length=_ZSTREAM_WORDS, fill=0)
     var ptr = state.unsafe_ptr()
-    var u32 = ptr.bitcast[UInt32]()
+    var u32 = ptr.unsafe_bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
     var status = library.get_function[Int32]("deflateInit2_")(ptr, Int32(level), Int32(8), Int32(window_bits),
                                                                 Int32(8), Int32(0), version, Int32(112))
@@ -354,13 +354,13 @@ def mi_deflate(data: List[UInt8], window_bits: Int, level: Int) raises -> List[U
             var input_size = min(len(data) - input_at, 0xFFFFFFFF)
             var output_size = min(len(out) - output_at, 0xFFFFFFFF)
             state[0] = UInt64(Int(data.unsafe_ptr()) + input_at)
-            u32[2] = UInt32(input_size)
+            u32[unsafe_offset=2] = UInt32(input_size)
             state[3] = UInt64(Int(out.unsafe_ptr()) + output_at)
-            u32[8] = UInt32(output_size)
+            u32[unsafe_offset=8] = UInt32(output_size)
             var last = input_at + input_size == len(data)
             status = deflate(ptr, Int32(4 if last else 0))
-            input_at += input_size - Int(u32[2])
-            output_at += output_size - Int(u32[8])
+            input_at += input_size - Int(u32[unsafe_offset=2])
+            output_at += output_size - Int(u32[unsafe_offset=8])
             if status == 1:
                 break
             if status != 0 and status != -5:

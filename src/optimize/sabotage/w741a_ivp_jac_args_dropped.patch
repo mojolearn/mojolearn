@@ -2,11 +2,11 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
 @@ -283,7 +283,7 @@
-         if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[IV_JAC_FORM]) == IVJ_COLUMNS:
-             var own = prm + Int(spec[IV_JAC_ARGS])
-             for k in range(Int(spec[IV_JAC_NARGS])):
--                ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = own[k]
-+                ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = Float32(0)  # SABOTAGE (w741a-ivp-jac-args-dropped)
+         if Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_COLUMNS:
+             var own = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC_ARGS]))
+             for k in range(Int(spec[unsafe_offset=IV_JAC_NARGS])):
+-                ws[unsafe_offset=r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]) + 1 + n + k] = own[unsafe_offset=k]
++                ws[unsafe_offset=r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]) + 1 + n + k] = Float32(0)  # SABOTAGE (w741a-ivp-jac-args-dropped)
 
 
  def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,

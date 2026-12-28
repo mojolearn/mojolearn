@@ -103,7 +103,7 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
             asked = InterpArray(home, ip_one(count)).f64()
         var out = ip_outside_at(asked, count, places[0], places[n - 1])
         if out >= 0:
-            var value = asked[out]
+            var value = asked[unsafe_offset=out]
             _ = len(home)  # read through its address above
             if value < places[0]:
                 raise Error("ValueError: A value (" + String(value) + ") in x_new is below the interpolation range's minimum "
@@ -157,9 +157,9 @@ def fn_interp1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     """0 the kind, 1 its degree, 2 the axis, 3 bounds_error (2: None), 4 whether fill_value is 'extrapolate', 5 whether a
     value above was given, 6 assume_sorted; floats: the fill values below and above."""
     var where = String("mojolearn.interpolate.interp1d")
-    return interpolate_1d[DEVICE](InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), q[IP_P + 2], q[IP_P],
-                                  q[IP_P + 1], q[IP_P + 3], q[IP_P + 4] != 0, f[0], f[1] if q[IP_P + 5] != 0 else f[0],
-                                  q[IP_P + 6] != 0, where)
+    return interpolate_1d[DEVICE](InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), q[unsafe_offset=IP_P + 2], q[unsafe_offset=IP_P],
+                                  q[unsafe_offset=IP_P + 1], q[unsafe_offset=IP_P + 3], q[unsafe_offset=IP_P + 4] != 0, f[unsafe_offset=0], f[unsafe_offset=1] if q[unsafe_offset=IP_P + 5] != 0 else f[unsafe_offset=0],
+                                  q[unsafe_offset=IP_P + 6] != 0, where)
 
 
 def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -176,13 +176,13 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     if n == 0:
         raise Error("ValueError: array of sample points is empty")
     var fields = ip_field(String("y"))
-    var periodic = q[IP_P + 2] != 0
+    var periodic = q[unsafe_offset=IP_P + 2] != 0
     var state = ip_order(places)
     if state == ORDER_BROKEN:
         raise Error("ValueError: " + where + ": xp must be finite")
-    var words: List[Float64] = [f[0] if q[IP_P] != 0 else heights[0], f[1] if q[IP_P + 1] != 0 else heights[n - 1]]
+    var words: List[Float64] = [f[unsafe_offset=0] if q[unsafe_offset=IP_P] != 0 else heights[0], f[unsafe_offset=1] if q[unsafe_offset=IP_P + 1] != 0 else heights[n - 1]]
     if periodic:
-        words[0] = abs(f[2])
+        words[0] = abs(f[unsafe_offset=2])
         if not (words[0] > 0.0 and words[0] <= 1.7976931348623157e308):
             raise Error("ValueError: period must be a non-zero value")
     elif state == ORDER_FALLS:
@@ -275,9 +275,9 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var places = _rising(InterpArray(a, q, 0), where, String("x"))
     var n = len(places)
     var y = InterpArray(a, q, 1)
-    var at = _along(y, q[IP_P], n, where, String("y"))
-    var start = q[IP_P + 1]
-    var end = q[IP_P + 2] if q[IP_P + 2] >= 0 else start
+    var at = _along(y, q[unsafe_offset=IP_P], n, where, String("y"))
+    var start = q[unsafe_offset=IP_P + 1]
+    var end = q[unsafe_offset=IP_P + 2] if q[unsafe_offset=IP_P + 2] >= 0 else start
     if start != end and (start == END_PERIODIC or end == END_PERIODIC):
         raise Error("ValueError: 'periodic' `bc_type` is defined for both curve ends and cannot be used with other boundary "
                     + "conditions.")
@@ -291,8 +291,8 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var p = ip_ends[DEVICE](y, at, held_ends, along)
         for v in range(curves):  # admission: the first and last value of each curve
             var before = v // at.after
-            var first = dw(p[before * along * at.after + v - before * at.after])
-            var last = dw(p[(before * along + along - 1) * at.after + v - before * at.after])
+            var first = dw(p[unsafe_offset=before * along * at.after + v - before * at.after])
+            var last = dw(p[unsafe_offset=(before * along + along - 1) * at.after + v - before * at.after])
             if dgt(dabs(dsub(first, last)), dmul(dw(1e-15), dadd(D64_ONE, dabs(last)))):
                 raise Error("ValueError: The first and last `y` point along axis " + String(at.axis) + " must be identical "
                             + "(within machine precision) when bc_type='periodic'.")
@@ -372,7 +372,7 @@ def fn_local_cubic[DEVICE: Bool](fit: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
     var places = _rising(InterpArray(a, q, 0), where, String("x"))
     var n = len(places)
     var y = InterpArray(a, q, 1)
-    var at = _along(y, q[IP_P], n, where, String("y"))
+    var at = _along(y, q[unsafe_offset=IP_P], n, where, String("y"))
     var given = InterpArray(a, q, 2)
     if fit == FIT_HERMITE:
         ip_needed(given, where, String("dydx"))
@@ -397,7 +397,7 @@ def fn_local_cubic[DEVICE: Bool](fit: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
     run.load(y_at, y.address, held, y.lent)
     if fit == FIT_HERMITE:
         run.load(slopes_at, given.address, held, given.lent)
-    _slopes(run, fit, q[IP_P + 1] != 0, y_at, slopes_at, scale_at, at)
+    _slopes(run, fit, q[unsafe_offset=IP_P + 1] != 0, y_at, slopes_at, scale_at, at)
     run.run[IC_HERMITE]((n - 1) * curves, 16, InterpArgs(0, y_at, -1, c_at, n, 0, 0, 0, 0, at.after, curves))
     run.take(c_at, size, c, kept.there)
     run.finish()
@@ -413,8 +413,8 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var y = InterpArray(a, q, 1)
     var points = InterpArray(a, q, 2)
     ip_needed(points, where, String("x"))
-    var at = _along(y, q[IP_P], n, where, String("yi"))
-    var der = q[IP_P + 1]
+    var at = _along(y, q[unsafe_offset=IP_P], n, where, String("yi"))
+    var der = q[unsafe_offset=IP_P + 1]
     if der < 0:
         raise Error("ValueError: " + where + ": der must not be negative")
     var fields = ip_field(String("y"))
@@ -491,12 +491,12 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     _most_powers(p.powers, where)
     var points = InterpArray(a, q, 2)
     ip_needed(points, where, String("xnew"))
-    if q[IP_P] < 0:
+    if q[unsafe_offset=IP_P] < 0:
         raise Error("ValueError: Order of derivative cannot be negative")
     var fields = ip_field(String("y"))
     var before = 1
     var kept = LentAnswers(p.c.lent or points.lent)
-    var dst = kept.alloc(fields, 0, ip_axis_shape(points.dims, p.c.dims, 2, q[IP_P + 2], before))
+    var dst = kept.alloc(fields, 0, ip_axis_shape(points.dims, p.c.dims, 2, q[unsafe_offset=IP_P + 2], before))
     var count = points.count()
     var size = count * p.curves
     if size == 0:
@@ -508,7 +508,7 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     run.load(c_at, p.c.address, p.size(), p.c.lent)
     run.load(new_at, points.address, count, points.lent)
     run.run[IC_BERNSTEIN_AT](size, 20 + 3 * p.powers * p.powers,
-                             InterpArgs(0, c_at, new_at, new_at + count, p.m, 0, p.powers, q[IP_P], q[IP_P + 1], 0,
+                             InterpArgs(0, c_at, new_at, new_at + count, p.m, 0, p.powers, q[unsafe_offset=IP_P], q[unsafe_offset=IP_P + 1], 0,
                                         p.curves))
     var at = axis_turned(run, new_at + count, count, before, p.curves // before)
     run.take(at, size, dst, kept.there)
@@ -542,12 +542,12 @@ def axes_to_front[DEVICE: Bool](address: Int, size: Int, front: Int, before: Int
 def fn_piece_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """The arrays of a PPoly or a BPoly made with `axis`, checked, the axes of the powers and the pieces in front. 0 the
     axis."""
-    var p = Pieces(a, q, String("mojolearn.interpolate.piece_coefficients"), q[IP_P])
+    var p = Pieces(a, q, String("mojolearn.interpolate.piece_coefficients"), q[unsafe_offset=IP_P])
     var fields = _piece_fields()
     var kept = LentAnswers(p.c.lent)
     var dst = kept.alloc(fields, 0, p.c.dims)
     ip_write(fields, 1, p.x, ip_one(p.m + 1))
-    axes_to_front[DEVICE](p.c.address, p.size(), p.powers * p.m, ip_product(p.c.dims, 2, 2 + q[IP_P]), dst, p.c.lent)
+    axes_to_front[DEVICE](p.c.address, p.size(), p.powers * p.m, ip_product(p.c.dims, 2, 2 + q[unsafe_offset=IP_P]), dst, p.c.lent)
     kept.give(fields)
     return fields^
 
@@ -567,7 +567,7 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool, bern
     var where = String("mojolearn.interpolate.") + ("b" if bernstein else "p") + (
         "poly_antiderivative" if back_word else "poly_derivative")
     var p = Pieces(a, q, where)
-    var nu = q[IP_P]
+    var nu = q[unsafe_offset=IP_P]
     var back = back_word
     if nu < 0:
         nu = -nu
@@ -659,12 +659,12 @@ def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, bern
     var run = InterpRun[DEVICE](given_at + (p.size() if bernstein else 0))
     run.put(0, p.x.copy())
     run.load(given_at if bernstein else c_at, p.c.address, p.size(), p.c.lent)
-    var ends: List[Float64] = [f[0], f[1]]
+    var ends: List[Float64] = [f[unsafe_offset=0], f[unsafe_offset=1]]
     run.put(ends_at, ends^)
     if bernstein:
         run.run[IC_BERNSTEIN](layer, 4 * p.powers * p.powers * p.powers,
                               InterpArgs(0, given_at, c_at, 0, p.m, 0, p.powers, 0, 0, 0, p.curves))
-    pieces_area(run, 0, c_at, made_at, ends_at, out_at, blocks_at, p.powers, p.m, p.curves, q[IP_P])
+    pieces_area(run, 0, c_at, made_at, ends_at, out_at, blocks_at, p.powers, p.m, p.curves, q[unsafe_offset=IP_P])
     run.take(out_at, p.curves, dst, kept.there)
     run.finish()
     kept.give(fields)
@@ -709,7 +709,7 @@ def fn_ppoly_roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
         raise Error("ValueError: " + where + ": c must be 2-dimensional, one curve a call: the curves of an array have "
                     + "different numbers of roots")
     ip_finite(p.c, "ValueError: " + where + ": c must be finite")
-    _ = ip_not_nan(f[0], where, String("y"))
+    _ = ip_not_nan(f[unsafe_offset=0], where, String("y"))
     var c_at = p.m + 1
     var level_at = c_at + p.size()
     var heads_at = level_at + 1
@@ -717,11 +717,11 @@ def fn_ppoly_roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var run = InterpRun[DEVICE](heads_at + p.m * width)
     run.put(0, p.x.copy())
     run.load(c_at, p.c.address, p.size(), p.c.lent)
-    run.put(level_at, List[Float64](length=1, fill=f[0]))
+    run.put(level_at, List[Float64](length=1, fill=f[unsafe_offset=0]))
     run.run[IC_ROOTS](p.m, 400 * p.powers * p.powers,
-                      InterpArgs(0, c_at, 0, heads_at, p.m, q[IP_P + 1], p.powers, level_at))
+                      InterpArgs(0, c_at, 0, heads_at, p.m, q[unsafe_offset=IP_P + 1], p.powers, level_at))
     var heads = run.values(heads_at, p.m * width)
-    var roots = ip_roots_of(heads, p.x, p.m, width, q[IP_P] != 0)
+    var roots = ip_roots_of(heads, p.x, p.m, width, q[unsafe_offset=IP_P] != 0)
     var fields = ip_field(String("roots"))
     ip_write(fields, 0, roots, ip_one(len(roots)))
     return fields^
@@ -839,7 +839,7 @@ def fn_bpoly_from_derivatives[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> 
         var right = ends[i + 1].dims[0]
         powers = max(powers, left + right)
         if given > 0:
-            var order = orders.i64()[i if given > 1 else 0]
+            var order = orders.i64()[unsafe_offset=i if given > 1 else 0]
             if order <= 0:
                 raise Error("ValueError: Orders must be positive.")
             var some = min((order + 1) // 2, left)

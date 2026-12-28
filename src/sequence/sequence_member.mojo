@@ -448,34 +448,34 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     else:
         _dense(call[].y, MEMBER_F32, "y", estimator)
         outputs = call[].y.cols
-    var cell = Int(w[1])
-    var hidden = Int(w[2])
-    var layers = Int(w[3])
+    var cell = Int(w[unsafe_offset=1])
+    var hidden = Int(w[unsafe_offset=2])
+    var layers = Int(w[unsafe_offset=3])
     var total = xseq_run_rnn_param_count(xseq_run_rnn_gates(cell), d, hidden, layers, outputs)
-    var schedule = xseq_run_rnn_schedule(Int(w[4]), n, Int(w[5]))
+    var schedule = xseq_run_rnn_schedule(Int(w[unsafe_offset=4]), n, Int(w[unsafe_offset=5]))
     slot[].fitted = False
     slot[].token = 0
     slot[].params = List[Float32](length=total, fill=0.0)
     slot[].curve = List[Float32](length=schedule.steps, fill=0.0)
     var seed: UInt64
-    if w[19] != 0.0:
+    if w[unsafe_offset=19] != 0.0:
         seed = _entropy_seed()  # random_state=None: the model group's fixed None seed (core/seed_none.mojo)
     else:
-        seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
+        seed = UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32)
     # The parameters in layout order, U(-1/sqrt(H), 1/sqrt(H)), one block;
     # then the derived training seed (`XseqStream.child_seed`).
     var bound = xseq_run_rnn_bound(Float64(hidden))
     var offset = xseq_run_uniform(_output_entry(call), Int(slot[].params.unsafe_ptr()), total, seed, 0, -bound, bound)
     var child = xseq_stream_child_seed(seed, offset)
-    var rates = List[Float32](length=schedule.steps, fill=Float32(w[7]))
-    if w[20] != 0.0:
+    var rates = List[Float32](length=schedule.steps, fill=Float32(w[unsafe_offset=7]))
+    if w[unsafe_offset=20] != 0.0:
         # The schedule's series over this fit's steps (`_rnn_rates`).
-        var spec = LrSpec(Int(w[22]), Int(w[23]), Int(w[24]), Int(w[25]), w[26], w[27], w[28], w[29])
-        optimizer_schedule_evaluation(Int(w[21]), spec, schedule.steps, True).fill(
+        var spec = LrSpec(Int(w[unsafe_offset=22]), Int(w[unsafe_offset=23]), Int(w[unsafe_offset=24]), Int(w[unsafe_offset=25]), w[unsafe_offset=26], w[unsafe_offset=27], w[unsafe_offset=28], w[unsafe_offset=29])
+        optimizer_schedule_evaluation(Int(w[unsafe_offset=21]), spec, schedule.steps, True).fill(
             _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
-    var optimizer = XseqOptimizer(Int(w[9]), Int(w[10]), [w[11], w[12], w[13], w[14], w[15], w[16]])
+    var optimizer = XseqOptimizer(Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), [w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16]])
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
-        Int(w[5]), schedule.batch, w[6] != 0.0, child)
+        Int(w[unsafe_offset=5]), schedule.batch, w[unsafe_offset=6] != 0.0, child)
     try:
         xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, target, Int(slot[].params.unsafe_ptr()),
             Int(slot[].curve.unsafe_ptr()), Int(rates.unsafe_ptr()))
@@ -576,36 +576,36 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
     var indexed = call[].row_index.rows > 0
-    if indexed and (o[3] != 0.0 or o[5] != 0.0 or o[6] != 0.0):
+    if indexed and (o[unsafe_offset=3] != 0.0 or o[unsafe_offset=5] != 0.0 or o[unsafe_offset=6] != 0.0):
         # lengths, h_0 and c_0 are views over the whole X's sequences (h_0 with its batch axis in the middle): a fit
         # under a row index takes none (core/member_set_run.mojo lends none to a fold's fit)
         raise Error("TypeError: an " + estimator + " member's fit under a row index takes no lengths, h_0 or c_0")
     var n = seq_rows_count(call)
     var d = call[].x.cols // steps_t
     xseq_run_rnn_dims_check(n, steps_t)
-    var dirs = Int(o[0])
-    var seq_out = o[1] != 0.0
+    var dirs = Int(o[unsafe_offset=0])
+    var seq_out = o[unsafe_offset=1] != 0.0
     _dense(call[].y, MEMBER_F32, "y", estimator)
     if call[].y.rows != n * (steps_t if seq_out else 1):
         raise Error("ValueError: X and y have different numbers of rows")
     var outputs = call[].classes if slot[].classifier else call[].y.cols
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var cell = Int(w[1])
-    var hidden = Int(w[2])
-    var layers = Int(w[3])
+    var cell = Int(w[unsafe_offset=1])
+    var hidden = Int(w[unsafe_offset=2])
+    var layers = Int(w[unsafe_offset=3])
     var total = xseq_run_rnn_param_count_dirs(cell, d, hidden, layers, outputs, dirs)
-    var epochs = 1 if partial else Int(w[5])
-    var schedule = xseq_run_rnn_schedule(Int(w[4]), n, epochs)
+    var epochs = 1 if partial else Int(w[unsafe_offset=5])
+    var schedule = xseq_run_rnn_schedule(Int(w[unsafe_offset=4]), n, epochs)
     var steps = schedule.steps
     slot[].fitted = False
     slot[].token = 0
     var seed: UInt64
-    if w[19] != 0.0:
+    if w[unsafe_offset=19] != 0.0:
         seed = _entropy_seed()  # random_state=None: the model group's fixed None seed (core/seed_none.mojo)
     else:
-        seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
+        seed = UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32)
     var offset = 0
-    if o[18] != 0.0:
+    if o[unsafe_offset=18] != 0.0:
         # warm_start / partial_fit: the imported parameters (the door checked their count).
         if len(slot[].params) != total:
             raise Error("member ABI: the imported recurrent parameters do not fit this layout")
@@ -621,7 +621,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var t0 = 0
     var state = 0
     if partial:
-        if o[19] != 0.0:
+        if o[unsafe_offset=19] != 0.0:
             if len(slot[].opt) != 3 * total + 4:
                 raise Error("member ABI: the imported recurrent optimizer block does not fit this layout")
             t0 = Int(slot[].opt[3 * total + 3])
@@ -637,21 +637,21 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # fills this call's `steps` words only; the schedule's series is evaluated from step 0 (its exact values), so
     # only it pays for the t0 earlier steps. Was t0 + steps words at every partial_fit (a cost growing with the
     # stream's length, as the old door's `_rnn_rates_from` paid it); the same rates.
-    var scheduled = w[20] != 0.0
+    var scheduled = w[unsafe_offset=20] != 0.0
     var skip = t0 if scheduled else 0
-    var rates = List[Float32](length=skip + steps, fill=Float32(w[7]))
+    var rates = List[Float32](length=skip + steps, fill=Float32(w[unsafe_offset=7]))
     if scheduled:
-        var spec = LrSpec(Int(w[22]), Int(w[23]), Int(w[24]), Int(w[25]), w[26], w[27], w[28], w[29])
-        optimizer_schedule_evaluation(Int(w[21]), spec, t0 + steps, True).fill(
+        var spec = LrSpec(Int(w[unsafe_offset=22]), Int(w[unsafe_offset=23]), Int(w[unsafe_offset=24]), Int(w[unsafe_offset=25]), w[unsafe_offset=26], w[unsafe_offset=27], w[unsafe_offset=28], w[unsafe_offset=29])
+        optimizer_schedule_evaluation(Int(w[unsafe_offset=21]), spec, t0 + steps, True).fill(
             _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
     slot[].curve = List[Float32](length=steps, fill=0.0)
-    var nv = Int(o[7])
+    var nv = Int(o[unsafe_offset=7])
     slot[].vcurve = List[Float32](length=epochs + 2, fill=0.0) if nv > 0 else List[Float32]()
     slot[].loop = fit_loop_words()
     slot[].stream = List[Int64]()
-    var optimizer = XseqOptimizer(Int(w[9]), Int(w[10]), [w[11], w[12], w[13], w[14], w[15], w[16]])
+    var optimizer = XseqOptimizer(Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), [w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16]])
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
-        epochs, schedule.batch, w[6] != 0.0, child)
+        epochs, schedule.batch, w[unsafe_offset=6] != 0.0, child)
     var rates_at = Int(rates.unsafe_ptr()) + 4 * skip
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo; lane w90-rnn-fold): under a row index X's fold is taken on the
     # device out of the scope's store (X word `-(slot + 1)`, resolved by the device dispatch for RNN_FIT in either
@@ -662,17 +662,17 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if indexed:
         held = seq_rows_open(call, 0, estimator)
     try:
-        if o[16] != 0.0:
+        if o[unsafe_offset=16] != 0.0:
             xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, call[].y.data,
-                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
+                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[unsafe_offset=3]),
                 Int(slot[].loop.unsafe_ptr()))
         else:
             var sw = call[].weights.data if call[].weights.rows > 0 else 0
-            var options = XseqRnnFitOptions(dirs, seq_out, o[2] != 0.0, sw, o[17] != 0.0, _addr(o[4]), _addr(o[5]),
-                _addr(o[6]), nv, Int(o[8]), o[9] != 0.0, _addr(o[10]), _addr(o[11]), _addr(o[12]),
-                Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[13], o[14], o[15])
+            var options = XseqRnnFitOptions(dirs, seq_out, o[unsafe_offset=2] != 0.0, sw, o[unsafe_offset=17] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]),
+                _addr(o[unsafe_offset=6]), nv, Int(o[unsafe_offset=8]), o[unsafe_offset=9] != 0.0, _addr(o[unsafe_offset=10]), _addr(o[unsafe_offset=11]), _addr(o[unsafe_offset=12]),
+                Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[unsafe_offset=13], o[unsafe_offset=14], o[unsafe_offset=15])
             xseq_run_rnn_fit_options(_model_entry(call), request, optimizer, held.x, call[].y.data,
-                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
+                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[unsafe_offset=3]),
                 Int(slot[].loop.unsafe_ptr()), options)
     finally:
         seq_rows_close(call, held)
@@ -728,20 +728,20 @@ def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bo
     epoch unless `restore_best=False` (raw word [9] 1: the fit method's keyword, packed as its `fresh_word` so that
     a call without keywords keeps the door's default True); `warm` / `resume` decided by the caller against the
     state's own blocks."""
-    var dirs = 2 if raw[0] != 0.0 else 1
-    var seq_out = raw[1] != 0.0
-    var no_bias = raw[2] == 0.0
-    var early = raw[20] != 0.0
-    var restore = raw[9] == 0.0
-    var plain = (not seq_out and dirs == 1 and raw[13] == 0.0 and not no_bias and raw[14] == 0.0 and not early
-                 and raw[18] == 0.0 and held == 0 and not partial and class_weights == 0 and not weighted
+    var dirs = 2 if raw[unsafe_offset=0] != 0.0 else 1
+    var seq_out = raw[unsafe_offset=1] != 0.0
+    var no_bias = raw[unsafe_offset=2] == 0.0
+    var early = raw[unsafe_offset=20] != 0.0
+    var restore = raw[unsafe_offset=9] == 0.0
+    var plain = (not seq_out and dirs == 1 and raw[unsafe_offset=13] == 0.0 and not no_bias and raw[unsafe_offset=14] == 0.0 and not early
+                 and raw[unsafe_offset=18] == 0.0 and held == 0 and not partial and class_weights == 0 and not weighted
                  and arrays.h0 == 0)
-    var patience = Float64(Int(raw[22])) if (early and held > 0) else 0.0
+    var patience = Float64(Int(raw[unsafe_offset=22])) if (early and held > 0) else 0.0
     var words: List[Float64] = [
         Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, Float64(arrays.lengths),
         Float64(class_weights), Float64(arrays.h0), Float64(arrays.c0), Float64(held),
         patience, 1.0 if (held > 0 and restore) else 0.0, Float64(x_val), Float64(y_val), Float64(arrays.lengths_val),
-        raw[13], raw[14], raw[15],
+        raw[unsafe_offset=13], raw[unsafe_offset=14], raw[unsafe_offset=15],
         1.0 if plain else 0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
     ]
     return words^
@@ -784,29 +784,29 @@ def _no_fit_arrays() -> SequenceFitArrays:
 
 def _fa_count(call: _CallP, i: Int) -> Int:
     """Array i's element count (the product of its extents; a rank-0 array is one value)."""
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
-    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i])
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])
     var count = 1
     for k in range(rank):  # small-loop(the extents of one array, rank <= 8)
-        count *= Int(extents[k])
+        count *= Int(extents[unsafe_offset=k])
     return count
 
 
 def _fa_extent(call: _CallP, i: Int, k: Int) -> Int:
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i])
     if k >= rank:
         return 1
-    return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])[k])
+    return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])[unsafe_offset=k])
 
 
 def _fa_address(call: _CallP, i: Int, want: Int, what: String, estimator: String) raises -> Int:
     """Array i's address (0: not given, or past the given count), refused unless dense row-major of dtype `want`."""
     if i >= call[].array_count:
         return 0
-    var address = _IntP(unsafe_from_address=call[].arrays)[i]
+    var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if address == 0:
         return 0
-    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i])
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i])
     if (dtype & 255) != want or (dtype & 256) != 0:
         raise Error("TypeError: mojolearn core C API: " + estimator + ".fit's " + what + " reaches the member as "
             + (String("float32") if want == MEMBER_F32 else String("int32 class codes")) + " row-major (the core "
@@ -840,7 +840,7 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
                              "validation_data's y_val", estimator)
         if vx == 0 or vy == 0:
             raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
-        var x_rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[_FA_VALIDATION])
+        var x_rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=_FA_VALIDATION])
         var nv = _fa_extent(call, _FA_VALIDATION, 0)
         var vsteps = _fa_extent(call, _FA_VALIDATION, 1) if x_rank == 3 else steps_t
         if x_rank != 3 and x_rank != 2:
@@ -865,24 +865,24 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
                     raise Error("ValueError: lengths must hold one length per sequence (" + String(nv) + ")")
                 xseq_run_lengths_check(got.lengths_val, nv, vsteps, "validation")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var hidden = Int(w[2])
-    var slots = Int(w[3]) * dirs  # this fit's directions (bidirectional), as the door's `fo.dirs`
+    var hidden = Int(w[unsafe_offset=2])
+    var slots = Int(w[unsafe_offset=3]) * dirs  # this fit's directions (bidirectional), as the door's `fo.dirs`
     var shape = "(" + String(slots) + ", " + String(n) + ", " + String(hidden) + ")"
     got.h0 = _fa_address(call, _FA_H0, MEMBER_F32, "h_0", estimator)
     got.c0 = _fa_address(call, _FA_C0, MEMBER_F32, "c_0", estimator)
-    if got.h0 != 0 and (Int(_I64P(unsafe_from_address=call[].array_ranks)[_FA_H0]) != 3
+    if got.h0 != 0 and (Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=_FA_H0]) != 3
                         or _fa_extent(call, _FA_H0, 0) != slots or _fa_extent(call, _FA_H0, 1) != n
                         or _fa_extent(call, _FA_H0, 2) != hidden):
         raise Error("ValueError: h_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
             + shape)
-    if got.c0 != 0 and (Int(_I64P(unsafe_from_address=call[].array_ranks)[_FA_C0]) != 3
+    if got.c0 != 0 and (Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=_FA_C0]) != 3
                         or _fa_extent(call, _FA_C0, 0) != slots or _fa_extent(call, _FA_C0, 1) != n
                         or _fa_extent(call, _FA_C0, 2) != hidden):
         raise Error("ValueError: c_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
             + shape)
     if got.c0 != 0 and got.h0 == 0:
         raise Error("ValueError: c_0 needs h_0")
-    if got.c0 != 0 and Int(w[1]) != _CELL_LSTM:
+    if got.c0 != 0 and Int(w[unsafe_offset=1]) != _CELL_LSTM:
         raise Error("ValueError: c_0 is the LSTM's cell state; GRU and RNN take h_0 only")
     return got
 
@@ -903,9 +903,9 @@ def _c_form(call: _CallP) -> Bool:
     var raw = _F64P(unsafe_from_address=call[].params)
     # lane lack-b3: a C-form fit(source=) lends no X either; its source word [16] (the BatchSource state's handle
     # bits) is never 0, where the door's streamed form writes 0 at [16]
-    if call[].x.rows <= 0 and raw[_C_SOURCE_WORD] == 0.0:
+    if call[].x.rows <= 0 and raw[unsafe_offset=_C_SOURCE_WORD] == 0.0:
         return False
-    return raw[_CW_WORD] == Float64(MEMBER_CW_DICT) and count == _CW_WORD + 3 + Int(raw[_CW_WORD + 1])
+    return raw[unsafe_offset=_CW_WORD] == Float64(MEMBER_CW_DICT) and count == _CW_WORD + 3 + Int(raw[unsafe_offset=_CW_WORD + 1])
 
 
 #: lane lack-b3: THE C FORM's fit(source=) words (core/schema/sequence.json fit / partial_fit `source` and `steps`):
@@ -929,7 +929,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     (core/member_set_run.mojo lends none to a fold's fit). The call's views are restored."""
     var estimator = _name(slot)
     var raw = _F64P(unsafe_from_address=call[].params)
-    if raw[_C_SOURCE_WORD] != 0.0:
+    if raw[unsafe_offset=_C_SOURCE_WORD] != 0.0:
         _fit_c_source(slot, call, partial)  # lane lack-b3: fit(source=) / partial_fit(source=, steps=)
         return
     if call[].row_index.rows == 0:
@@ -977,7 +977,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # n x T; labels go through the core's encoder as one vector of n T labels). With lengths (lane lack-b3: the fit's
     # arrays) the padded steps' targets are not read by the loss (the kernel masks them); a classifier's padded-step
     # labels are still coded by the core with the rest (the door codes valid steps only: WIRING lack-b3 W-SEQ-LABELS).
-    var seq_out = raw[1] != 0.0
+    var seq_out = raw[unsafe_offset=1] != 0.0
     var steps_t = _sequences(call[].x, estimator)
     var n_all = seq_rows_count(call)  # the fold's sequences under a row index, else X's
     var d = call[].x.cols // steps_t
@@ -1021,11 +1021,11 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             # deleted-doors-audit): a partial_fit of another target width silently restarted from fresh weights
             raise Error("ValueError: y must have the fitted n_outputs_")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var dirs = 2 if raw[0] != 0.0 else 1
-    var total = xseq_run_rnn_param_count_dirs(Int(w[1]), d, Int(w[2]), Int(w[3]), outputs, dirs)
+    var dirs = 2 if raw[unsafe_offset=0] != 0.0 else 1
+    var total = xseq_run_rnn_param_count_dirs(Int(w[unsafe_offset=1]), d, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), outputs, dirs)
     # The door's warm start: the fitted parameters when they fit this layout; partial_fit's kept optimizer block
     # when it fits too (`_rnn_public_fit` :325-341, over the estimator's params_ / _optimizer_state_).
-    var warm = (raw[18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == total
+    var warm = (raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == total
     var resume = partial and warm and len(slot[].opt) == 3 * total + 4
     # lane lack-b3: the fit's arrays (lengths, h_0, c_0, validation_data), views of the caller's words; a fit
     # given none pays one count test
@@ -1072,7 +1072,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         x_val = call[].eval_x.data
         hold = SequenceCHoldout(n_all, nv)
     else:
-        hold = sequence_c_holdout(raw[20] != 0.0, raw[21], n_all, partial)
+        hold = sequence_c_holdout(raw[unsafe_offset=20] != 0.0, raw[unsafe_offset=21], n_all, partial)
         if hold.held > 0:
             if indexed:
                 # the fold's last `held` sequences (the index's last entries), taken in host row tasks as the
@@ -1124,21 +1124,21 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # class is left unweighted); either narrowed by core/class_weight_plan.mojo `class_weight_plan` as the door narrows
     # it (all-one: no weights, the door's None). Once per fit: the class counts ('balanced', split over the host's
     # workers by xseq_run_class_counts) or k word reads (a dict), and k float32 words; nothing per epoch or row.
-    var cw_mode = raw[_CW_WORD] if call[].param_count > _C_FIT_WORDS else 0.0
+    var cw_mode = raw[unsafe_offset=_CW_WORD] if call[].param_count > _C_FIT_WORDS else 0.0
     var cw_words = List[Float32]()
     if cw_mode != 0.0 and not slot[].classifier:
         raise Error("ValueError: class_weight is for classifiers")
     if cw_mode == Float64(MEMBER_CW_DICT):
         # lane mlpseq (2026-12-07; was refused here: the table landed on dropout's word for k >= 7 while the word was
         # 4): the matched table after word 23
-        var k = Int(raw[_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
+        var k = Int(raw[unsafe_offset=_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
         if k != outputs or call[].param_count != _CW_WORD + 3 + k:
             raise Error("RuntimeError: mojolearn core: " + estimator + "'s class_weight table holds " + String(k)
                 + " classes for a fit of " + String(outputs))
         var values = List[Float64](length=k, fill=1.0)
         for c in range(k):  # small-loop(the fit's classes, once per fit)
-            values[c] = raw[_CW_WORD + 3 + c]
-        var plan = class_weight_plan(values, raw[_CW_WORD + 2] != 0.0)
+            values[c] = raw[unsafe_offset=_CW_WORD + 3 + c]
+        var plan = class_weight_plan(values, raw[unsafe_offset=_CW_WORD + 2] != 0.0)
         if not plan.all_one:
             swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
     elif cw_mode == 1.0:
@@ -1204,37 +1204,37 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if not call[].params:
         raise Error("member ABI: a recurrent member's streamed fit takes thirty-two option words")
     var o = _F64P(unsafe_from_address=call[].params)
-    var dirs = Int(o[0])
-    var total = Int(o[22])
-    var n = Int(o[23])
-    var longest = Int(o[24])
-    var d = Int(o[25])
-    var outputs = Int(o[31])
-    var v_epochs = Int(o[30])
+    var dirs = Int(o[unsafe_offset=0])
+    var total = Int(o[unsafe_offset=22])
+    var n = Int(o[unsafe_offset=23])
+    var longest = Int(o[unsafe_offset=24])
+    var d = Int(o[unsafe_offset=25])
+    var outputs = Int(o[unsafe_offset=31])
+    var v_epochs = Int(o[unsafe_offset=30])
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var cell = Int(w[1])
-    var hidden = Int(w[2])
-    var layers = Int(w[3])
+    var cell = Int(w[unsafe_offset=1])
+    var hidden = Int(w[unsafe_offset=2])
+    var layers = Int(w[unsafe_offset=3])
     var n_params = xseq_run_rnn_param_count_dirs(cell, d, hidden, layers, outputs, dirs)
     slot[].fitted = False
     slot[].token = 0
     # The parameter draw's seed, and the dropout masks' seed from the
     # random_state alone (a fresh stream: the door's second XseqStream; with
     # random_state=None the model group's fixed None seed, core/seed_none.mojo).
-    var explicit = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
-    if o[18] != 0.0:
+    var explicit = UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32)
+    if o[unsafe_offset=18] != 0.0:
         if len(slot[].params) != n_params:
             raise Error("member ABI: the imported recurrent parameters do not fit this layout")
     else:
-        var seed = _entropy_seed() if w[19] != 0.0 else explicit
+        var seed = _entropy_seed() if w[unsafe_offset=19] != 0.0 else explicit
         slot[].params = List[Float32](length=n_params, fill=0.0)
         var bound = xseq_run_rnn_bound(Float64(hidden))
         _ = xseq_run_uniform(_output_entry(call), Int(slot[].params.unsafe_ptr()), n_params, seed, 0, -bound, bound)
-    var mask = xseq_stream_child_seed(_entropy_seed() if w[19] != 0.0 else explicit, 0)
+    var mask = xseq_stream_child_seed(_entropy_seed() if w[unsafe_offset=19] != 0.0 else explicit, 0)
     var t0 = 0
     var state = 0
     if partial:
-        if o[19] != 0.0:
+        if o[unsafe_offset=19] != 0.0:
             if len(slot[].opt) != 3 * n_params + 4:
                 raise Error("member ABI: the imported recurrent optimizer block does not fit this layout")
             t0 = Int(slot[].opt[3 * n_params + 3])
@@ -1248,38 +1248,38 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
         slot[].opt = List[Float32]()
     # LOOP-NEURAL (2026-12-06): a constant rate fills this call's `total` words only (as `_fit_options`); only a
     # schedule's series, evaluated from step 0, pays for the t0 earlier steps.
-    var scheduled = w[20] != 0.0
+    var scheduled = w[unsafe_offset=20] != 0.0
     var skip = t0 if scheduled else 0
-    var rates = List[Float32](length=skip + total, fill=Float32(w[7]))
+    var rates = List[Float32](length=skip + total, fill=Float32(w[unsafe_offset=7]))
     if scheduled:
-        var spec = LrSpec(Int(w[22]), Int(w[23]), Int(w[24]), Int(w[25]), w[26], w[27], w[28], w[29])
-        optimizer_schedule_evaluation(Int(w[21]), spec, t0 + total, True).fill(
+        var spec = LrSpec(Int(w[unsafe_offset=22]), Int(w[unsafe_offset=23]), Int(w[unsafe_offset=24]), Int(w[unsafe_offset=25]), w[unsafe_offset=26], w[unsafe_offset=27], w[unsafe_offset=28], w[unsafe_offset=29])
+        optimizer_schedule_evaluation(Int(w[unsafe_offset=21]), spec, t0 + total, True).fill(
             _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
     slot[].curve = List[Float32](length=total, fill=0.0)
-    var nv = Int(o[7])
+    var nv = Int(o[unsafe_offset=7])
     if nv > 0:
         # the passes' losses, the two result words, then the monitor words a
         # partial_fit continues (the door's carried `_stream_monitor_`)
         slot[].vcurve = List[Float32](length=v_epochs + 2 + RNN_STREAM_MONITOR_WORDS, fill=0.0)
-        if o[29] != 0.0:
-            unsafe_memcpy(dest=slot[].vcurve.unsafe_ptr() + v_epochs + 2,
-                src=_F32P(unsafe_from_address=_addr(o[29])), count=RNN_STREAM_MONITOR_WORDS)
+        if o[unsafe_offset=29] != 0.0:
+            unsafe_memcpy(dest=slot[].vcurve.unsafe_ptr().unsafe_offset(v_epochs).unsafe_offset(2),
+                src=_F32P(unsafe_from_address=_addr(o[unsafe_offset=29])), count=RNN_STREAM_MONITOR_WORDS)
     else:
         slot[].vcurve = List[Float32]()
     slot[].loop = fit_loop_words()
     slot[].stream = List[Int64](length=SOURCE_PART_WORDS + RNN_STREAM_POSITION_WORDS, fill=Int64(0))
-    var optimizer = XseqOptimizer(Int(w[9]), Int(w[10]), [w[11], w[12], w[13], w[14], w[15], w[16]])
+    var optimizer = XseqOptimizer(Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), [w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16]])
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, longest,
-        v_epochs, Int(o[26]), o[27] != 0.0, mask)
+        v_epochs, Int(o[unsafe_offset=26]), o[unsafe_offset=27] != 0.0, mask)
     var sw = call[].weights.data if call[].weights.rows > 0 else 0
-    var options = XseqRnnFitOptions(dirs, o[1] != 0.0, o[2] != 0.0, sw, o[17] != 0.0, _addr(o[4]), _addr(o[5]),
-        _addr(o[6]), nv, Int(o[8]), o[9] != 0.0, _addr(o[10]), _addr(o[11]), _addr(o[12]),
-        Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[13], o[14], o[15])
-    var source_words: List[Int] = [_addr(o[20]), Int(o[21])]
+    var options = XseqRnnFitOptions(dirs, o[unsafe_offset=1] != 0.0, o[unsafe_offset=2] != 0.0, sw, o[unsafe_offset=17] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]),
+        _addr(o[unsafe_offset=6]), nv, Int(o[unsafe_offset=8]), o[unsafe_offset=9] != 0.0, _addr(o[unsafe_offset=10]), _addr(o[unsafe_offset=11]), _addr(o[unsafe_offset=12]),
+        Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[unsafe_offset=13], o[unsafe_offset=14], o[unsafe_offset=15])
+    var source_words: List[Int] = [_addr(o[unsafe_offset=20]), Int(o[unsafe_offset=21])]
     var saved = Int(slot[].stream.unsafe_ptr())
     xseq_run_rnn_fit_stream(_model_entry(call), request, optimizer, Int(slot[].params.unsafe_ptr()),
         Int(slot[].curve.unsafe_ptr()), Int(rates.unsafe_ptr()) + 4 * skip, Int(slot[].loop.unsafe_ptr()), options,
-        source_words, saved, saved + 8 * SOURCE_PART_WORDS, Int(o[28]))
+        source_words, saved, saved + 8 * SOURCE_PART_WORDS, Int(o[unsafe_offset=28]))
     _ = rates^
     var ran = Int(slot[].stream[SOURCE_PART_WORDS + 2])
     var classes = outputs if slot[].classifier else 0
@@ -1289,7 +1289,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # validation_loss_ the passes run, best_epoch_ the word after the v_epochs passes
     slot[].curve_used = ran
     slot[].v_epochs = v_epochs if nv > 0 else -1
-    slot[].seq_out = o[1] != 0.0
+    slot[].seq_out = o[unsafe_offset=1] != 0.0
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -1307,15 +1307,15 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var raw = _F64P(unsafe_from_address=call[].params)
     if call[].x.rows != 0 or call[].y.rows != 0:
         raise Error("TypeError: fit(source=) takes no X or y: the source holds the sequences and their targets")
-    if call[].array_count > _FA_LENGTHS and call[].arrays != 0 and _IntP(unsafe_from_address=call[].arrays)[0] != 0:
+    if call[].array_count > _FA_LENGTHS and call[].arrays != 0 and _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0] != 0:
         raise Error("TypeError: fit(source=) takes no lengths: they are the source's record lengths")
-    var handle = Int(bitcast[DType.int64](raw[_C_SOURCE_WORD]))
+    var handle = Int(bitcast[DType.int64](raw[unsafe_offset=_C_SOURCE_WORD]))
     var spec = session_batch_source_spec(handle, "fit(source=)")
     if len(spec.inputs) != 1 or spec.inputs[0] != BS_FIELD_STEPS or spec.target != BS_FIELD_TARGETS:
         raise Error("ValueError: fit(source=) reads a BatchSource opened with inputs=('steps',) and target='targets'")
-    var max_steps = Int(raw[_C_STEPS_WORD])  # the schema refused a steps below 1 ("steps must be a positive ...")
-    var seq_out = raw[1] != 0.0
-    var dirs = 2 if raw[0] != 0.0 else 1
+    var max_steps = Int(raw[unsafe_offset=_C_STEPS_WORD])  # the schema refused a steps below 1 ("steps must be a positive ...")
+    var seq_out = raw[unsafe_offset=1] != 0.0
+    var dirs = 2 if raw[unsafe_offset=0] != 0.0 else 1
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     # the source's figures (the kept source at the slot's position; a resume moves it below)
     var src = BatchSourcePtr(unsafe_from_address=session_batch_source_open_at(handle, "fit(source=)", spec.epoch,
@@ -1348,7 +1348,7 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if total == 0:
         total = nb - first
         if not partial:
-            total += (Int(w[5]) - 1) * nb
+            total += (Int(w[unsafe_offset=5]) - 1) * nb
     var outputs = 0
     if not slot[].classifier:
         if tw < 1 or tw % rows_per != 0:
@@ -1373,7 +1373,7 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # matched it to the classes 0 .. k-1 (word [23] MEMBER_CW_DICT, then [k, all-one, k weights])
     var stream_flags = 0
     var cw_words = List[Float32]()
-    var cw_mode = raw[_CW_WORD] if call[].param_count > _C_FIT_WORDS else 0.0
+    var cw_mode = raw[unsafe_offset=_CW_WORD] if call[].param_count > _C_FIT_WORDS else 0.0
     if cw_mode != 0.0 and not slot[].classifier:
         raise Error("ValueError: class_weight is for classifiers")
     if cw_mode == 1.0:
@@ -1384,16 +1384,16 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # keys indexing no class. scikit-learn's absent-key rule over the source's classes (compute_class_weight): a
         # class no key names weighs 1; a key naming no class (past the source's classes, or no index) is ignored when
         # every class is weighted, refused in scikit-learn's words when some class is left unweighted
-        var k = Int(raw[_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
+        var k = Int(raw[unsafe_offset=_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
         if k < 0 or call[].param_count != _CW_WORD + 3 + k:
             raise Error("RuntimeError: mojolearn core: " + estimator + "'s class_weight table holds " + String(k)
                 + " classes for a fit of " + String(outputs))
-        var stray = Int(raw[_CW_WORD + 2])
+        var stray = Int(raw[unsafe_offset=_CW_WORD + 2])
         var values = List[Float64](length=outputs, fill=1.0)
         var unweighted = List[Float64]()
         var all_one = True
         for c in range(max(k, outputs)):  # small-loop(the fit's classes and the keys' indices, once per fit)
-            var w = raw[_CW_WORD + 3 + c] if c < k else nan[DType.float64]()
+            var w = raw[unsafe_offset=_CW_WORD + 3 + c] if c < k else nan[DType.float64]()
             if c >= outputs:
                 stray += Int(w == w)
             elif w == w:
@@ -1438,13 +1438,13 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
             y_val = Int(v_codes.unsafe_ptr())
         else:
             y_val = arrays.y_val.data
-    var early = raw[20] != 0.0
+    var early = raw[unsafe_offset=20] != 0.0
     if early and nv == 0:
         raise Error("ValueError: fit(source=) with early_stopping needs validation_data=(X_val, y_val, lengths_val): "
                     + "no part of a stream is held out (validation_fraction holds out the end of an array)")
-    var restore = (not partial) and nv > 0 and raw[9] == 0.0
-    var n_params = xseq_run_rnn_param_count_dirs(Int(w[1]), width, Int(w[2]), Int(w[3]), outputs, dirs)
-    var warm = (raw[18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
+    var restore = (not partial) and nv > 0 and raw[unsafe_offset=9] == 0.0
+    var n_params = xseq_run_rnn_param_count_dirs(Int(w[unsafe_offset=1]), width, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), outputs, dirs)
+    var warm = (raw[unsafe_offset=18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
     var resume = partial and warm and len(slot[].opt) == 3 * n_params + 4
     var v_epochs = max(1, (first + total) // nb)
     # the carried monitor (Python's `_stream_monitor_`): copied out of the curve `_fit_stream` replaces
@@ -1452,15 +1452,15 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if nv > 0 and fitted and slot[].v_epochs >= 0 and len(slot[].vcurve) == (
             slot[].v_epochs + 2 + RNN_STREAM_MONITOR_WORDS):
         monitor = List[Float32](length=RNN_STREAM_MONITOR_WORDS, fill=0.0)
-        unsafe_memcpy(dest=monitor.unsafe_ptr(), src=slot[].vcurve.unsafe_ptr() + slot[].v_epochs + 2,
+        unsafe_memcpy(dest=monitor.unsafe_ptr(), src=slot[].vcurve.unsafe_ptr().unsafe_offset(slot[].v_epochs).unsafe_offset(2),
                       count=RNN_STREAM_MONITOR_WORDS)
     var source_words = batch_source_fit_words(src, total)
-    var patience = Float64(Int(raw[22])) if (early and nv > 0) else 0.0
+    var patience = Float64(Int(raw[unsafe_offset=22])) if (early and nv > 0) else 0.0
     var words: List[Float64] = [
-        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if raw[2] == 0.0 else 0.0, 0.0,
+        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if raw[unsafe_offset=2] == 0.0 else 0.0, 0.0,
         Float64(Int(cw_words.unsafe_ptr())) if len(cw_words) > 0 else 0.0, Float64(arrays.h0), Float64(arrays.c0),
         Float64(nv), patience, 1.0 if restore else 0.0, Float64(arrays.x_val.data if nv > 0 else 0),
-        Float64(y_val), Float64(arrays.lengths_val), raw[13], raw[14], raw[15],
+        Float64(y_val), Float64(arrays.lengths_val), raw[unsafe_offset=13], raw[unsafe_offset=14], raw[unsafe_offset=15],
         0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
         Float64(source_words[0]), Float64(source_words[1]), Float64(total), Float64(n), Float64(longest),
         Float64(width), Float64(spec.batch), 1.0 if spec.shuffle else 0.0, Float64(stream_flags),
@@ -1509,24 +1509,24 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
             + String(features))
     var ints = _ints(slot)
     var task = 1 if slot[].classifier else 0
-    var chunk = Int(o[10])  # the caller's predict_chunk of this call (word [10]); NEW word [8] is not read here
-    var want_seq = o[9] != 0.0
+    var chunk = Int(o[unsafe_offset=10])  # the caller's predict_chunk of this call (word [10]); NEW word [8] is not read here
+    var want_seq = o[unsafe_offset=9] != 0.0
     # THE C FORM (module note): word [0] 0 names no directions, so the fitted state's are read; the door always
     # names them (1 or 2) and asks the options form ([2] 1) whenever they are 2, so its calls are unchanged.
-    var dirs = Int(o[0]) if o[0] != 0.0 else slot[].dirs
-    if o[2] == 0.0 and dirs == 1:
+    var dirs = Int(o[unsafe_offset=0]) if o[unsafe_offset=0] != 0.0 else slot[].dirs
+    if o[unsafe_offset=2] == 0.0 and dirs == 1:
         var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
         slot[].named = True
         var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
             slot[].token)
         xseq_run_rnn_predict(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-            _addr(o[8]), _addr(o[3]))
+            _addr(o[unsafe_offset=8]), _addr(o[unsafe_offset=3]))
         return
     var n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
     var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot), 0)
-    var options = XseqRnnPredictOptions(dirs, o[1] != 0.0, _addr(o[4]), _addr(o[5]), _addr(o[6]), _addr(o[7]))
+    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, _addr(o[unsafe_offset=4]), _addr(o[unsafe_offset=5]), _addr(o[unsafe_offset=6]), _addr(o[unsafe_offset=7]))
     xseq_run_rnn_predict_options(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-        _addr(o[8]), _addr(o[3]), options)
+        _addr(o[unsafe_offset=8]), _addr(o[unsafe_offset=3]), options)
 
 
 def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
@@ -1544,7 +1544,7 @@ def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
     if call[].param_count != _PREDICT_WORDS or not call[].params:
         raise Error("member ABI: a recurrent member's public predict takes eleven option words")
     var given = _F64P(unsafe_from_address=call[].params)
-    if given[0] != 0.0 or given[1] != 0.0 or not slot[].seq_out:
+    if given[unsafe_offset=0] != 0.0 or given[unsafe_offset=1] != 0.0 or not slot[].seq_out:
         _predict_options_body(slot, call, scores)
         return
     var words = List[Float64](length=_PREDICT_WORDS, fill=0.0)
@@ -1567,7 +1567,7 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
     if scores and not slot[].classifier:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
     var steps_t = _sequences(call[].x, estimator)
-    var seq_out = _F64P(unsafe_from_address=call[].params)[1] != 0.0
+    var seq_out = _F64P(unsafe_from_address=call[].params)[unsafe_offset=1] != 0.0
     var per = steps_t if seq_out else 1
     if slot[].classifier and not scores:
         # A classifier's PREDICT under the option words (THE C FORM: the C library's predict hands its call
@@ -1654,12 +1654,12 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
     var given = List[Bool](length=3, fill=False)
     for k in range(heads):  # small-loop(the array keywords: three or one)
         var at = _PREDICT_WORDS + 3 * k
-        if o[at] == 0.0:
+        if o[unsafe_offset=at] == 0.0:
             continue
-        if o[at] != 1.0:
+        if o[unsafe_offset=at] != 1.0:
             raise Error("member ABI: a recurrent member reads its array keywords as packed words, not lent")
         given[k] = True
-        counts[k] = Int(o[at + 1]) * max(Int(o[at + 2]), 1)
+        counts[k] = Int(o[unsafe_offset=at + 1]) * max(Int(o[unsafe_offset=at + 2]), 1)
     var total = 0
     for k in range(3):  # small-loop(the three array keywords)
         total += member_words_f32_slots(counts[k]) if given[k] else 0
@@ -1674,8 +1674,8 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
         if counts[0] != n:
             raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var hidden = Int(w[2])
-    var slots = Int(w[3]) * slot[].dirs
+    var hidden = Int(w[unsafe_offset=2])
+    var slots = Int(w[unsafe_offset=3]) * slot[].dirs
     var shape = "(" + String(slots) + ", " + String(n) + ", " + String(hidden) + ")"
     if given[1]:
         got.h0 = member_words_take_f32(call[].params, cursor, counts[1])
@@ -1690,7 +1690,7 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
         if counts[2] != slots * n * hidden:
             raise Error("ValueError: c_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
                 + shape)
-        if Int(w[1]) != _CELL_LSTM:
+        if Int(w[unsafe_offset=1]) != _CELL_LSTM:
             raise Error("ValueError: c_0 is the LSTM's cell state; GRU and RNN take h_0 only")
     return got^
 
@@ -1707,7 +1707,7 @@ def _c_predict_words(slot: _SlotP, call: _CallP, arrays: SequenceCArrays, want_s
         Float64(Int(arrays.lengths.unsafe_ptr())) if arrays.has_lengths else 0.0,
         Float64(Int(arrays.h0.unsafe_ptr())) if arrays.has_h0 else 0.0,
         Float64(Int(arrays.c0.unsafe_ptr())) if arrays.has_c0 else 0.0,
-        Float64(hn_at), Float64(cn_at), Float64(seq_at), 1.0 if want_seq else 0.0, given[10],
+        Float64(hn_at), Float64(cn_at), Float64(seq_at), 1.0 if want_seq else 0.0, given[unsafe_offset=10],
     ]
     return words^
 
@@ -1755,9 +1755,9 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     var n = call[].x.rows
     var arrays = _c_arrays(slot, call, n, 3)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var hidden = Int(w[2])
-    var slots = Int(w[3]) * slot[].dirs
-    var lstm = Int(w[1]) == _CELL_LSTM
+    var hidden = Int(w[unsafe_offset=2])
+    var slots = Int(w[unsafe_offset=3]) * slot[].dirs
+    var lstm = Int(w[unsafe_offset=1]) == _CELL_LSTM
     var per = steps_t if slot[].seq_out else 1
     var width = Int(slot[].scalars[4]) if slot[].classifier else Int(slot[].scalars[3])
     var hidden_seq = query == _QUERY_HIDDEN
@@ -2193,7 +2193,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             raise Error("member ABI: the recurrent form block is two host float64 words (directions, output)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
-        slot[].form = [source[0], source[1]]
+        slot[].form = [source[unsafe_offset=0], source[unsafe_offset=1]]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a recurrent member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2206,12 +2206,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if Int(slot[].scalars[4]) < 2:
             raise Error("member ABI: a fitted recurrent classifier state needs its class count")
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 1 and call[].params:
-        var dirs = Int(_F64P(unsafe_from_address=call[].params)[0])
+        var dirs = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         _ = xseq_run_rnn_layout_dirs(_ints(slot), dirs, len(slot[].params))
         slot[].dirs = 2 if dirs == 2 else 1
         if call[].param_count >= 2:
             # word [1], output="sequence", when the caller names it (lane P3 M-MLPSEQ: the C form's predict reads it)
-            slot[].seq_out = _F64P(unsafe_from_address=call[].params)[1] != 0.0
+            slot[].seq_out = _F64P(unsafe_from_address=call[].params)[unsafe_offset=1] != 0.0
     elif len(slot[].form) == 2:
         # a RESTORE of the SAVE walk: the form it carried (lane SFIX-RESTORE)
         var dirs = 2 if Int(slot[].form[0]) == 2 else 1
@@ -2251,7 +2251,7 @@ def _outputs(call: _CallP) raises:
                 if f > 0 and call[].x.cols >= f and call[].x.cols % f == 0:
                     per = call[].x.cols // f
     elif call[].param_count == _WORDS and call[].params:
-        classifier = _F64P(unsafe_from_address=call[].params)[0] == 1.0
+        classifier = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0
     else:
         raise Error("member ABI: a recurrent member's OUTPUTS without a state needs its NEW words")
     call[].classes = classes if classifier else 0
@@ -2296,13 +2296,13 @@ def _new(call: _CallP) raises:
     if call[].param_count != _WORDS or not call[].params:
         raise Error("member ABI: a recurrent member takes thirty parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    if w[0] != 0.0 and w[0] != 1.0:
+    if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
         raise Error("member ABI: unknown recurrent member kind")
-    if w[1] < 0.0 or w[1] > 3.0 or w[2] < 1.0 or w[3] < 1.0 or w[4] < 1.0 or w[5] < 0.0 or w[8] < 1.0:
+    if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 1.0 or w[unsafe_offset=3] < 1.0 or w[unsafe_offset=4] < 1.0 or w[unsafe_offset=5] < 0.0 or w[unsafe_offset=8] < 1.0:
         raise Error("member ABI: a recurrent member's cell, size, epoch or chunk word is out of range")
-    if w[19] != 0.0 and w[19] != 1.0:
+    if w[unsafe_offset=19] != 0.0 and w[unsafe_offset=19] != 1.0:
         raise Error("member ABI: a recurrent member's fresh-seed word is 0 or 1")
-    if (w[20] != 0.0 and w[20] != 1.0) or (w[20] == 1.0 and (w[21] < 0.0 or w[21] > 5.0)):
+    if (w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0) or (w[unsafe_offset=20] == 1.0 and (w[unsafe_offset=21] < 0.0 or w[unsafe_offset=21] > 5.0)):
         raise Error("member ABI: a recurrent member's schedule words are out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)
@@ -2318,7 +2318,7 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].param_count == _WORDS and call[].params:
-                return _capabilities(_F64P(unsafe_from_address=call[].params)[0] == 1.0) | rows_bits
+                return _capabilities(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
         var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].classifier) | rows_bits

@@ -126,21 +126,21 @@ def svr_native_dispatch[K: SvrNativeKernels](operation: Int, aa: Int, na: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.fit(SvrFitRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6],
-                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8],
-                p[9] != 0, p[10] != 0, f[0], f[1], f[2], f[3], f[4], f[5]))
+            value = K.fit(SvrFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8],
+                p[unsafe_offset=9] != 0, p[unsafe_offset=10] != 0, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5]))
         elif operation == SVR_NATIVE_PREDICT or operation == SVR_NATIVE_RESIDENT:
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.query(SvrQueryRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2],
-                p[3], p[4], p[5], p[6], p[7], p[8], p[9], f[0], f[1], f[2], f[3]),
+            value = K.query(SvrQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3]),
                 operation == SVR_NATIVE_RESIDENT)
         elif operation == SVR_NATIVE_LEASE_OPEN:
             value = K.lease_open()
         elif operation == SVR_NATIVE_LEASE_CLOSE:
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            K.lease_close(p[0])
+            K.lease_close(p[unsafe_offset=0])
         else:
             value = Int(K.device())
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

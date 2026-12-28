@@ -148,7 +148,7 @@ def reach_kernel[S: DType](a: MutPointer[Scalar[S], MutAnyOrigin], count: Int64,
     if below > 0:
         _ = Atomic.max(far, below)
     if above > 0:
-        _ = Atomic.max(far + 1, above)
+        _ = Atomic.max(far.unsafe_offset(1), above)
 
 
 def _reach[S: DType](ctx: DeviceContext, address: Int, count: Int, cols: Int, mut far: DeviceBuffer[DType.int32]) raises:
@@ -195,14 +195,14 @@ struct HomeSides(Movable):
         if b.address == 0 or (b.dtype & SPARSE_LAYOUT_BIT) == 0:
             return
         var given = _I64H(unsafe_from_address=b.address)
-        var dtype = Int(given[_DESC_DTYPE])
+        var dtype = Int(given[unsafe_offset=_DESC_DTYPE])
         if not on_device(dtype):
             return
         dtype = dtype & ~DEVICE_ARRAY_BIT
         for k in range(_DESC_WORDS):  # small-loop(the descriptor's words)
-            self.desc.append(given[k])
-        var entries = Int(given[_DESC_ENTRIES])
-        self.words = lent_home(Int(given[_DESC_DATA]), 2 * entries if dtype == MEMBER_F64 else entries)
+            self.desc.append(given[unsafe_offset=k])
+        var entries = Int(given[unsafe_offset=_DESC_ENTRIES])
+        self.words = lent_home(Int(given[unsafe_offset=_DESC_DATA]), 2 * entries if dtype == MEMBER_F64 else entries)
         self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
         self.desc[_DESC_DTYPE] = Int64(dtype)
         b.address = Int(self.desc.unsafe_ptr())
@@ -213,11 +213,11 @@ struct HomeSides(Movable):
         if x.address == 0 or (x.dtype & SPARSE_LAYOUT_BIT) == 0:
             return
         var given = _I64H(unsafe_from_address=x.address)
-        if not on_device(Int(given[_DESC_DTYPE])):
+        if not on_device(Int(given[unsafe_offset=_DESC_DTYPE])):
             return
         for k in range(_DESC_WORDS):  # small-loop(the descriptor's words)
-            self.desc.append(given[k])
-        self.words = List[Float32](length=max(Int(given[_DESC_ENTRIES]), 1), fill=Float32(0.0))
+            self.desc.append(given[unsafe_offset=k])
+        self.words = List[Float32](length=max(Int(given[unsafe_offset=_DESC_ENTRIES]), 1), fill=Float32(0.0))
         self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
         self.desc[_DESC_DTYPE] = Int64(MEMBER_F32)
         x.address = Int(self.desc.unsafe_ptr())

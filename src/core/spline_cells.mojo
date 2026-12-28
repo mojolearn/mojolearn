@@ -22,7 +22,7 @@ def pw_segment(x: SplineWords, n: Int, v: D64) -> Int:
     var high = n
     while high - low > 1:  # the halvings
         var middle = (low + high) // 2
-        if dle(x[middle], v):
+        if dle(x[unsafe_offset=middle], v):
             low = middle
         else:
             high = middle
@@ -36,7 +36,7 @@ def pw_horner(c: SplineWords, step: Int, powers: Int, z: D64, nu: Int) -> D64:
     var v = D64_ZERO
     for which in range(powers - nu):  # Horner's steps
         var power = powers - 1 - which
-        var a = c[which * step]
+        var a = c[unsafe_offset=which * step]
         for k in range(nu):  # the derivative's factor of this power
             a = dmul(a, dfrom_int(power - k))
         v = dadd(dmul(v, z), a)
@@ -47,7 +47,7 @@ def pw_horner(c: SplineWords, step: Int, powers: Int, z: D64, nu: Int) -> D64:
 def bs_interval(t: SplineWords, k: Int, n: Int, x: D64) -> Int:
     """The knot interval ell of [t[k], t[n]] that a point takes: the last ell in k .. n - 1 with t[ell] <= x, k where x is
     below them all."""
-    return k + pw_segment(t + k, n - k, x)
+    return k + pw_segment(t.unsafe_offset(k), n - k, x)
 
 
 @always_inline
@@ -62,8 +62,8 @@ def bs_basis(t: SplineWords, x: D64, k: Int, ell: Int, nu: Int, mut h: Array[UIn
             held[n] = h[n]
         h[0] = D64_ZERO
         for n in range(1, j + 1):
-            var right = t[ell + n]
-            var left = t[ell + n - j]
+            var right = t[unsafe_offset=ell + n]
+            var left = t[unsafe_offset=ell + n - j]
             if deq(right, left):
                 h[n] = D64_ZERO
                 continue

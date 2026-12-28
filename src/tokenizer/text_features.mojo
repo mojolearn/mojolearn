@@ -466,16 +466,16 @@ def text_doc_terms(a: TextAnalyzer, docs: Int, lengths: List[Int64], mut terms: 
     terms.clear()
     for _ in range(n):  # small-loop(one empty record per document)
         terms.append(DocTerms())
-    var a_at = UnsafePointer(to=a)
+    var a_at = Pointer(to=a)
     var terms_at = Int(terms.unsafe_ptr())
     var starts_at = starts.unsafe_ptr()
 
     def _doc(k: Int) {imm a_at, imm terms_at, imm starts_at, imm docs}:
-        var mine = MutPointer[DocTerms, MutUntrackedOrigin](unsafe_from_address=terms_at) + k
+        var mine = MutPointer[DocTerms, MutUntrackedOrigin](unsafe_from_address=terms_at).unsafe_offset(k)
         try:
             var scratch = RegexScratch()
             var feats = List[String]()
-            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[k]), length=starts_at[k + 1] - starts_at[k])
+            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[unsafe_offset=k]), length=starts_at[unsafe_offset=k + 1] - starts_at[unsafe_offset=k])
             text_analyze(a_at[], raw, scratch, feats)
             var seen = Dict[String, Int]()
             for f in range(len(feats)):  # the document's features: their counts, first occurrence kept
@@ -548,11 +548,11 @@ def text_vocabulary(terms: List[DocTerms]) -> TextVocab:
     for _ in range(TF_SHARDS):  # small-loop(the shards)
         shards.append(_Shard())
     var shards_at = Int(shards.unsafe_ptr())
-    var terms_at = UnsafePointer(to=terms)
+    var terms_at = Pointer(to=terms)
     var n = len(terms)
 
     def _shard(t: Int) {imm shards_at, imm terms_at, imm n}:
-        var mine = MutPointer[_Shard, MutUntrackedOrigin](unsafe_from_address=shards_at) + t
+        var mine = MutPointer[_Shard, MutUntrackedOrigin](unsafe_from_address=shards_at).unsafe_offset(t)
         for k in range(n):  # every document, in order
             ref d = terms_at[][k]
             for j in range(len(d.keys)):  # the document's distinct features
@@ -619,7 +619,7 @@ def text_limit_features(mut v: TextVocab, n_doc: Int, max_df: Float64, max_df_in
 
         def larger_first(a: Int, b: Int) {imm tf_at} -> Bool:
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tf_at)
-            return p[a] > p[b] or (p[a] == p[b] and a < b)
+            return p[unsafe_offset=a] > p[unsafe_offset=b] or (p[unsafe_offset=a] == p[unsafe_offset=b] and a < b)
 
         var span = Span(unsafe_ptr=order.unsafe_ptr(), length=len(order))
         sort(span, larger_first)
@@ -678,9 +678,9 @@ def text_csr_values[WEIGHTS: Bool](mut m: TextCsr, nnz: Int) -> Int:
 def text_csr_put[WEIGHTS: Bool](at: Int, k: Int, v: Float64):
     """Entry k of the value words at `at` (`text_csr_values`' form): v, rounded once to float32 with WEIGHTS."""
     comptime if WEIGHTS:
-        _F32P(unsafe_from_address=at)[k] = Float32(v)
+        _F32P(unsafe_from_address=at)[unsafe_offset=k] = Float32(v)
     else:
-        _F64P(unsafe_from_address=at)[k] = v
+        _F64P(unsafe_from_address=at)[unsafe_offset=k] = v
 
 
 def _sorted_pairs(mut cols: List[Int], mut counts: List[Int]):
@@ -704,14 +704,14 @@ def text_csr_from_terms[WEIGHTS: Bool = False](terms: List[DocTerms], v: TextVoc
     m.cols = len(v.terms)
     var row_cols = List[List[Int]](length=n, fill=List[Int]())
     var row_counts = List[List[Int]](length=n, fill=List[Int]())
-    var terms_at = UnsafePointer(to=terms)
-    var v_at = UnsafePointer(to=v)
+    var terms_at = Pointer(to=terms)
+    var v_at = Pointer(to=v)
     var cols_at = Int(row_cols.unsafe_ptr())
     var counts_at = Int(row_counts.unsafe_ptr())
 
     def _row(k: Int) {imm terms_at, imm v_at, imm cols_at, imm counts_at}:
-        var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + k
-        var mn = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=counts_at) + k
+        var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at).unsafe_offset(k)
+        var mn = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=counts_at).unsafe_offset(k)
         ref d = terms_at[][k]
         for j in range(len(d.keys)):  # the document's distinct features
             var at = v_at[].index.get(d.keys[j])
@@ -738,16 +738,16 @@ def _csr_join[WEIGHTS: Bool](mut m: TextCsr, row_cols: List[List[Int]], row_coun
     var dat_at = text_csr_values[WEIGHTS](m, nnz)
     var ind_at = Int(m.indices.unsafe_ptr())
     var ptr_at = Int(m.indptr.unsafe_ptr())
-    var rc = UnsafePointer(to=row_cols)
-    var rn = UnsafePointer(to=row_counts)
+    var rc = Pointer(to=row_cols)
+    var rn = Pointer(to=row_counts)
 
     def _place(k: Int) {imm ind_at, imm dat_at, imm ptr_at, imm rc, imm rn, imm binary}:
-        var at = Int(_I64P(unsafe_from_address=ptr_at)[k])
+        var at = Int(_I64P(unsafe_from_address=ptr_at)[unsafe_offset=k])
         var ind = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ind_at)
         ref cs = rc[][k]
         ref ns = rn[][k]
         for j in range(len(cs)):  # one row's pairs
-            ind[at + j] = Int32(cs[j])
+            ind[unsafe_offset=at + j] = Int32(cs[j])
             text_csr_put[WEIGHTS](dat_at, at + j, 1.0 if binary else Float64(ns[j]))
 
     if n > 0:
@@ -828,7 +828,7 @@ def text_hash_documents[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengt
     var row_cols = List[List[Int]](length=n, fill=List[Int]())
     var row_sums = List[List[Float64]](length=n, fill=List[Float64]())
     var errors = List[String](length=n, fill=String(""))
-    var a_at = UnsafePointer(to=a)
+    var a_at = Pointer(to=a)
     var starts_at = starts.unsafe_ptr()
     var cols_at = Int(row_cols.unsafe_ptr())
     var sums_at = Int(row_sums.unsafe_ptr())
@@ -839,14 +839,14 @@ def text_hash_documents[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengt
         try:
             var scratch = RegexScratch()
             var feats = List[String]()
-            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[k]), length=starts_at[k + 1] - starts_at[k])
+            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[unsafe_offset=k]), length=starts_at[unsafe_offset=k + 1] - starts_at[unsafe_offset=k])
             text_analyze(a_at[], raw, scratch, feats)
             var ones = List[Float64](length=len(feats), fill=1.0)
-            var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + k
-            var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at) + k
+            var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at).unsafe_offset(k)
+            var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at).unsafe_offset(k)
             text_hash_row(feats, ones, n_features, alternate, mc[], ms[])
         except error:
-            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + k)[] = String(error)
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(k))[] = String(error)
 
     if n > 0:
         host_parallelize(_doc, n, starts[n])
@@ -873,17 +873,17 @@ def text_csr_of_sums[WEIGHTS: Bool = False](row_cols: List[List[Int]], row_sums:
     var dat_at = text_csr_values[WEIGHTS](m, nnz)
     var ind_at = Int(m.indices.unsafe_ptr())
     var ptr_at = Int(m.indptr.unsafe_ptr())
-    var rc = UnsafePointer(to=row_cols)
-    var rs = UnsafePointer(to=row_sums)
+    var rc = Pointer(to=row_cols)
+    var rs = Pointer(to=row_sums)
 
     # the rows written in place on the host's cores (audit w550-a17a: was one serial copy), as `_csr_join` does
     def _place(k: Int) {imm ind_at, imm dat_at, imm ptr_at, imm rc, imm rs, imm binary}:
-        var at = Int(_I64P(unsafe_from_address=ptr_at)[k])
+        var at = Int(_I64P(unsafe_from_address=ptr_at)[unsafe_offset=k])
         var ind = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ind_at)
         ref cs = rc[][k]
         ref vs = rs[][k]
         for j in range(len(cs)):  # one row's pairs
-            ind[at + j] = Int32(cs[j])
+            ind[unsafe_offset=at + j] = Int32(cs[j])
             text_csr_put[WEIGHTS](dat_at, at + j, 1.0 if binary else vs[j])
 
     if n > 0:
@@ -959,30 +959,30 @@ def text_records_read(address: Int, count: Int) raises -> TextRecords:
         raise Error("ValueError: Sample sequence X is empty.")
     var p = _F64P(unsafe_from_address=address)
     var at = 1
-    var n = Int(p[0])
+    var n = Int(p[unsafe_offset=0])
     for _ in range(n):  # the samples, in order
         if at + 3 > count:
             raise Error("member ABI: the records words are short")
-        r.kinds.append(Int(p[at]))
-        var items = Int(p[at + 1])
-        var name_len = Int(p[at + 2])
+        r.kinds.append(Int(p[unsafe_offset=at]))
+        var items = Int(p[unsafe_offset=at + 1])
+        var name_len = Int(p[unsafe_offset=at + 2])
         at += 3
         r.type_names.append(_word_text(p, at, name_len))
         for _ in range(items):  # the sample's items
             if at + TF_ITEM_WORDS > count:
                 raise Error("member ABI: the records words are short")
             var it = TextRecordItem()
-            it.tag = Int(p[at])
-            it.vkind = Int(p[at + 1])
-            var key_len = Int(p[at + 2])
-            it.number = p[at + 3]
-            var text_len = Int(p[at + 4])
-            var subs = Int(p[at + 5])
+            it.tag = Int(p[unsafe_offset=at])
+            it.vkind = Int(p[unsafe_offset=at + 1])
+            var key_len = Int(p[unsafe_offset=at + 2])
+            it.number = p[unsafe_offset=at + 3]
+            var text_len = Int(p[unsafe_offset=at + 4])
+            var subs = Int(p[unsafe_offset=at + 5])
             at += TF_ITEM_WORDS
             it.key = _word_text(p, at, key_len)
             it.text = _word_text(p, at, text_len)
             for _ in range(subs):  # small-loop(the strs of one list value)
-                var sl = Int(p[at])
+                var sl = Int(p[unsafe_offset=at])
                 at += 1
                 it.subs.append(_word_text(p, at, sl))
             r.items.append(it^)
@@ -1037,19 +1037,19 @@ def dict_vectorizer_features(r: TextRecords, separator: String, mut feats: List[
     feats = List[List[String]](length=n, fill=List[String]())
     values = List[List[Float64]](length=n, fill=List[Float64]())
     var errors = List[String](length=n, fill=String(""))
-    var r_at = UnsafePointer(to=r)
-    var sep_at = UnsafePointer(to=separator)
+    var r_at = Pointer(to=r)
+    var sep_at = Pointer(to=separator)
     var feats_at = Int(feats.unsafe_ptr())
     var values_at = Int(values.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
 
     def _sample(s: Int) {imm r_at, imm sep_at, imm feats_at, imm values_at, imm errors_at, imm fitting}:
         try:
-            var mf = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=feats_at) + s
-            var mv = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=values_at) + s
+            var mf = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=feats_at).unsafe_offset(s)
+            var mv = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=values_at).unsafe_offset(s)
             _dict_sample(r_at[], s, sep_at[], fitting, mf[], mv[])
         except error:
-            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + s)[] = String(error)
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(s))[] = String(error)
 
     if n > 0:
         host_parallelize(_sample, n, len(r.items))

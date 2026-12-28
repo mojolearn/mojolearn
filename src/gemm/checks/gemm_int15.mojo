@@ -559,29 +559,29 @@ def int15_planes_row_block_kernel(
     var c = tid
     while c < cols:
         var raw = x.unsafe_load(base + c)
-        sh[c] = raw
+        sh[unsafe_offset=c] = raw
         var v = ftz(raw)
         if v < Float32(0.0):
             v = -v
         if v > best:
             best = v
         c += INT15_TPB
-    red[tid] = best
+    red[unsafe_offset=tid] = best
     barrier()
     var active = INT15_TPB // 2
     while active > 0:
         if tid < active:
-            var o = red[tid + active]
-            if o > red[tid]:
-                red[tid] = o
+            var o = red[unsafe_offset=tid + active]
+            if o > red[unsafe_offset=tid]:
+                red[unsafe_offset=tid] = o
         barrier()
         active = active // 2
-    var ex = int15_row_exponent(red[0])
+    var ex = int15_row_exponent(red[unsafe_offset=0])
     if tid == 0:
         e.unsafe_store(r, Int32(ex))
     c = tid
     while c < cols:
-        var code = quantize_int15_value(sh[c], ex)
+        var code = quantize_int15_value(sh[unsafe_offset=c], ex)
         var h = int15_piece_hi(code)
         comptime if INT15_PIECE_SABOTAGE:
             if h == Int8(-128):
@@ -681,7 +681,7 @@ def int15_planes_t_tile_kernel(
         var v = Float32(0.0)
         if r < rows and c < cols:
             v = x.unsafe_load(c * rows + r)
-        tile[(ty + k) * (INT15_TILE + 1) + tx] = v
+        tile[unsafe_offset=(ty + k) * (INT15_TILE + 1) + tx] = v
         k += INT15_TILE_ROWS
     barrier()
     # store: thread (tx, ty + k) writes logical (r0 + ty + k, c0 + tx) at
@@ -691,7 +691,7 @@ def int15_planes_t_tile_kernel(
         var r = r0 + ty + k
         var c = c0 + tx
         if r < rows and c < cols:
-            var v = tile[tx * (INT15_TILE + 1) + ty + k]
+            var v = tile[unsafe_offset=tx * (INT15_TILE + 1) + ty + k]
             var code = quantize_int15_value(v, Int(e.unsafe_load(r)))
             var h = int15_piece_hi(code)
             comptime if INT15_PIECE_SABOTAGE:

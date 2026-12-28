@@ -396,7 +396,7 @@ def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: 
     var previous = -1
     for i in range(keyed):  # driver-loop(input column metadata)
         var p = i * TABLE_INFO_WORDS
-        var flat = Int(info[p])
+        var flat = Int(info[unsafe_offset=p])
         if flat <= previous or flat >= d:
             raise Error("ValueError: CatBoost keyed column indices must be ordered, unique and in range")
         previous = flat
@@ -404,8 +404,8 @@ def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: 
             continue
         var c = Int(ordinal[flat])
         var why = p + (4 if c >= 0 else 1)
-        if info[why] != 0:
-            raise Error(table_refusal("X", Int(info[why]), Int(info[why + 1]), Int(info[why + 2]), flat))
+        if info[unsafe_offset=why] != 0:
+            raise Error(table_refusal("X", Int(info[unsafe_offset=why]), Int(info[unsafe_offset=why + 1]), Int(info[unsafe_offset=why + 2]), flat))
         if c >= 0:
             mapping[c] = Int32(i)
     return mapping^
@@ -441,17 +441,17 @@ def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, key
         for i in range(task * chunk, min((task + 1) * chunk, cells)):
             var c = i // n
             var r = i % n
-            var k = Int(mapping[c])
+            var k = Int(mapping[unsafe_offset=c])
             var key: UInt64
             if k >= 0:
-                key = keys[k * n + r]
+                key = keys[unsafe_offset=k * n + r]
             else:
-                key = cb_numeric_key(x[r * d + Int(flat[c])])
+                key = cb_numeric_key(x[unsafe_offset=r * d + Int(flat[unsafe_offset=c])])
             var hash = cb_hash_key(key)
             if hash == CB_INVALID_HASH:
-                errors[task] = i
+                errors[unsafe_offset=task] = i
                 break
-            hashes[i] = UInt32(hash)
+            hashes[unsafe_offset=i] = UInt32(hash)
     if workers == 1:
         convert(0)
     else:
@@ -536,7 +536,7 @@ def cb_project_host(plan: CatBoostFeatures, x_addr: Int, n: Int, d: Int, keys_ad
     def project(task: Int) {imm chunk, imm cells, imm dst, imm n, imm d, imm raw_width, imm width,
                             imm x, imm hashes, imm desc, imm words}:
         for u in range(task * chunk, min((task + 1) * chunk, cells)):
-            dst[u] = cb_project_cell(u, n, d, raw_width, width, x, hashes, desc, words)
+            dst[unsafe_offset=u] = cb_project_cell(u, n, d, raw_width, width, x, hashes, desc, words)
     if workers == 1:
         project(0)
     else:

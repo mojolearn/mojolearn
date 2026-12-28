@@ -206,11 +206,11 @@ def range_element[METHOD: Int, Team: LineTeam](plan: TailsP, i: Int, o0: TailsP,
     var loc = _operand(plan, 3, i, o3)
     var scale = _operand(plan, 4, i, o4)
     comptime if METHOD == ST_RVS:
-        return dadd(loc, dmul(scale, range_quantile[False](_uniform_midpoint(plan[TP_SEED], i), k, df, team)))
+        return dadd(loc, dmul(scale, range_quantile[False](_uniform_midpoint(plan[unsafe_offset=TP_SEED], i), k, df, team)))
     else:
         var x = _operand(plan, 0, i, o0)
         comptime if METHOD == ST_AFFINE:
-            x = dadd(plan[TP_C0], dmul(plan[TP_C1], x))
+            x = dadd(plan[unsafe_offset=TP_C0], dmul(plan[unsafe_offset=TP_C1], x))
         if (disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO)
                 or not _dist_ok[ST_STUDENTIZED_RANGE](k, df)):
             return D64_NAN
@@ -310,15 +310,15 @@ def tails_op_known(op: Int) -> Bool:
 @always_inline
 def plan_fourth(plan: TailsP, i: Int) -> D64:
     """The fourth shape parameter of element i (`dist_fourth`): its plan words from TP_FOURTH, its elements after the plan."""
-    return _operand_at(plan, TP_FOURTH, i, plan + TAILS_PLAN_WORDS)
+    return _operand_at(plan, TP_FOURTH, i, plan.unsafe_offset(TAILS_PLAN_WORDS))
 
 
 @always_inline
 def plan_list(plan: TailsP, i: Int) -> SIMD[DType.int64, 2]:
     """poisson_binom's list of probabilities for element i: its place after the plan, and its length (the trials). The lists stand one after
     another, one a member of the batch whose plan words are at TP_FOURTH (lane w810)."""
-    var trials = Int(plan[TP_BEYOND]) // Int(plan[TP_FOURTH + TP_COUNT])
-    var which = _operand_offset(plan, TP_FOURTH, Int(plan[TP_FOURTH + TP_MODE]), i)
+    var trials = Int(plan[unsafe_offset=TP_BEYOND]) // Int(plan[unsafe_offset=TP_FOURTH + TP_COUNT])
+    var which = _operand_offset(plan, TP_FOURTH, Int(plan[unsafe_offset=TP_FOURTH + TP_MODE]), i)
     return SIMD[DType.int64, 2](Int64(which * trials), Int64(trials))
 
 
@@ -348,10 +348,10 @@ def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP
     comptime if DIST == ST_POISSON_BINOM:
         # (lane w808) its one parameter, a list of probabilities, stands after the plan
         var list_ = plan_list(plan, i)
-        r = pbinom_eval[METHOD](_operand(plan, 0, i, o0), plan + TAILS_PLAN_WORDS + Int(list_[0]), Int(list_[1]), loc)
+        r = pbinom_eval[METHOD](_operand(plan, 0, i, o0), plan.unsafe_offset(TAILS_PLAN_WORDS).unsafe_offset(Int(list_[0])), Int(list_[1]), loc)
     elif DIST == ST_NCH_FISHER or DIST == ST_NCH_WALLENIUS:
         r = nch_eval[DIST == ST_NCH_WALLENIUS, METHOD](_operand(plan, 0, i, o0), s1, s2, scale, s4, loc,
-                                                              plan + TAILS_PLAN_WORDS)
+                                                              plan.unsafe_offset(TAILS_PLAN_WORDS))
     elif dist_discrete(DIST):
         # (lane w731) slot 4 is a discrete distribution's third shape parameter (hypergeom's N; it has no scale)
         r = disc_eval[disc_row(DIST), METHOD](_operand(plan, 0, i, o0), s1, s2, scale, loc)
@@ -361,13 +361,13 @@ def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP
         comptime if DIST == ST_LEVY_STABLE:
             if dgt(scale, D64_ZERO):
                 from_ = dist_loc[DIST](loc, scale, s1, s2, s3)
-        r = dadd(from_, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[TP_SEED], i), s1, s2, s3, s4)))
+        r = dadd(from_, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[unsafe_offset=TP_SEED], i), s1, s2, s3, s4)))
         comptime if DIST == ST_MORE + LAW_VONMISES:
             # an angle, held to [-pi, pi) as SciPy's vonmises.rvs holds it: less its whole turns
             var turn = dadd(_PI, _PI)
             r = dsub(r, dmul(turn, dfloor(ddiv(dadd(r, _PI), turn))))
     elif METHOD == ST_AFFINE:
-        var q = dadd(plan[TP_C0], dmul(plan[TP_C1], _operand(plan, 0, i, o0)))
+        var q = dadd(plan[unsafe_offset=TP_C0], dmul(plan[unsafe_offset=TP_C1], _operand(plan, 0, i, o0)))
         r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale, s3, s4)
     else:
         r = _dist_eval[DIST, METHOD](_operand(plan, 0, i, o0), s1, s2, loc, scale, s3, s4)

@@ -11,10 +11,10 @@ from mcrisk.pricing import PriceParams, price_finish, vanilla
 
 def price_publish(dst: FPtr, total: Float32, total2: Float32, units: Int):
     var res = price_finish(total, total2, units)
-    dst[0] = res[0]
-    dst[1] = res[1]
-    dst[2] = total
-    dst[3] = total2
+    dst[unsafe_offset=0] = res[0]
+    dst[unsafe_offset=1] = res[1]
+    dst[unsafe_offset=2] = total
+    dst[unsafe_offset=3] = total2
 
 
 def american_publish(dst: FPtr, prm: PriceParams, total: Float32, total2: Float32, units: Int):
@@ -22,6 +22,6 @@ def american_publish(dst: FPtr, prm: PriceParams, total: Float32, total2: Float3
     price is that payoff and the standard error 0 (mcrisk/pricing.mojo)."""
     price_publish(dst, total, total2, units)
     var now = vanilla(prm.cp, prm.s0, prm.k)
-    if now > dst[0]:
-        dst[0] = now
-        dst[1] = Float32(0)
+    if now > dst[unsafe_offset=0]:
+        dst[unsafe_offset=0] = now
+        dst[unsafe_offset=1] = Float32(0)

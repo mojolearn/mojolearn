@@ -79,7 +79,7 @@ from training.checkpoint import (
     save_checkpoint_sha256,
 )
 
-comptime BP = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime BP = Pointer[UInt8, MutUntrackedOrigin]
 
 # ONE record format (no users yet, no upgrade path; lane nn-fix-3, 2026-11-23): version 3 holds the schedule's
 # argument words, the FIT_STATE_WORDS state words and the float64 bits of the option floats (lr .. huber delta;
@@ -555,7 +555,7 @@ def model_checkpoint_build(
         for j in range(k):  # driver-loop: over classes
             var w = UInt64(0)
             for b in range(c.itemsize):  # driver-loop: over the value's bytes
-                w = w | (UInt64(bp[j * c.itemsize + b]) << UInt64(8 * b))
+                w = w | (UInt64(bp[unsafe_offset=j * c.itemsize + b]) << UInt64(8 * b))
             xi.append(bitcast[DType.int64](w))
     else:
         xi.append(Int64(0))
@@ -746,8 +746,8 @@ def _wide_words_into(mut xi: List[Int64], src: List[UInt8], item: Int):
         for i in range(worker * chunk, min((worker + 1) * chunk, n)):
             var w = UInt64(0)
             for b in range(item):  # small-loop(2 or 8: the value's bytes)
-                w = w | (UInt64(s[i * item + b]) << UInt64(8 * b))
-            d[i] = w
+                w = w | (UInt64(s[unsafe_offset=i * item + b]) << UInt64(8 * b))
+            d[unsafe_offset=i] = w
     host_parallelize(task, tasks)
     _ = src.unsafe_ptr()
     _ = xi.unsafe_ptr()
@@ -797,9 +797,9 @@ def _wide_bytes_of(xi: List[Int64], at: Int, n: Int, item: Int) -> List[UInt8]:
         var d = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
         var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
         for i in range(worker * chunk, min((worker + 1) * chunk, n)):
-            var w = s[i]
+            var w = s[unsafe_offset=i]
             for b in range(item):  # small-loop(2 or 8: the value's bytes)
-                d[i * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
+                d[unsafe_offset=i * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
     host_parallelize(task, tasks)
     _ = xi.unsafe_ptr()
     return out^
@@ -858,7 +858,7 @@ def model_load_checkpoint_of(ck: Checkpoint, file: String, addrs: List[Int]) rai
         if r.third != len(ck.param):
             raise _damaged(file)
         if len(addrs) == 7 and addrs[6] != 0:
-            unsafe_memcpy(dest=fptr_word(addrs[6], "optimizer_w"), src=ck.ext_floats.unsafe_ptr() + r.third_at,
+            unsafe_memcpy(dest=fptr_word(addrs[6], "optimizer_w"), src=ck.ext_floats.unsafe_ptr().unsafe_offset(r.third_at),
                           count=r.third)
     _put_floats(fptr_word(addrs[0], "params"), ck.param)
     if addrs[1] != 0:
@@ -869,13 +869,13 @@ def model_load_checkpoint_of(ck: Checkpoint, file: String, addrs: List[Int]) rai
         unsafe_memcpy(dest=IP64(unsafe_from_address=addrs[3]), src=r.state.unsafe_ptr(), count=FIT_STATE_WORDS)
     if addrs[4] != 0 and r.n_run > 0:
         var curve = fptr_word(addrs[4], "loss_curve")
-        unsafe_memcpy(dest=curve, src=ck.ext_floats.unsafe_ptr() + r.curve_at, count=r.n_run)
+        unsafe_memcpy(dest=curve, src=ck.ext_floats.unsafe_ptr().unsafe_offset(r.curve_at), count=r.n_run)
     if addrs[5] != 0 and r.k > 0:
         var bp = BP(unsafe_from_address=addrs[5])
         for j in range(r.k):  # driver-loop: over classes
             var w = bitcast[DType.uint64](ck.ext_ints[r.class_at + j])
             for b in range(r.class_size):  # driver-loop: over the value's bytes
-                bp[j * r.class_size + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
+                bp[unsafe_offset=j * r.class_size + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
     return ck.n_total()
 
 
@@ -916,7 +916,7 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
     var thirds = List[Int](length=K, fill=0)  # each parameter's third state buffer snapshot (0: none)
     for i in range(K):  # driver-loop: over parameter handles
         var off = ck.offsets[i]
-        p[].download(hs[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())) + off)
+        p[].download(hs[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off))
         if opt == 0:
             xi.append(Int64(0))
             xi.append(Int64(0))
@@ -931,10 +931,10 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
         var w = p[].optimizer_state(opt, hs[i])
         thirds[i] = w[6]
         if w[4] != 0:
-            p[].download(w[4], FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + off)
+            p[].download(w[4], FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off))
             p[].free(w[4])
         if w[5] != 0:
-            p[].download(w[5], FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + off)
+            p[].download(w[5], FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off))
             p[].free(w[5])
         if i == 0:
             first_step = w[0]
@@ -953,7 +953,7 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
         var third_at = len(xf)
         xf.resize(third_at + words, Float32(0))
         # the download writes the host words before it returns (sequence/exec_device.mojo download)
-        p[].download(thirds[i], FP(unsafe_from_address=Int(xf.unsafe_ptr())) + third_at)
+        p[].download(thirds[i], FP(unsafe_from_address=Int(xf.unsafe_ptr())).unsafe_offset(third_at))
         p[].free(thirds[i])
     var lo = counters[0]
     var hi = counters[1]
@@ -1072,7 +1072,7 @@ def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid
         ck.names.append(String("unused"))
         ck.buf_initialized.append(False)
     for i in range(K):  # driver-loop: over program parameters
-        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())) + ck.offsets[i])
+        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
     var words = program_words(prog)
     ck.ext_ints = words[0].copy()
     ck.ext_floats = words[1].copy()

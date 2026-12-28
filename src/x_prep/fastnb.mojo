@@ -65,7 +65,7 @@ def cat_hist_atomic_kernel(f: FP, q: IP, total: Int32):
     var K = p(q, 4)
     var cmax = p(q, 6)
     var k = Int(ld(f, p(q, 3) + i))
-    var fi = f.bitcast[Int32]()
+    var fi = f.unsafe_bitcast[Int32]()
     _ = Atomic.fetch_add(fi.unsafe_offset(p(q, 8) + (j * K + k) * cmax + v), Int32(1))
 
 
@@ -83,5 +83,5 @@ def cat_hist_convert_kernel(f: FP, q: IP, total: Int32):
     var j = (t // cmax) // K
     if v >= Int(ld(f, p(q, 4) + j)):
         return
-    var fi = f.bitcast[Int32]()
+    var fi = f.unsafe_bitcast[Int32]()
     st(f, p(q, 7) + t, Float32(Int(fi.unsafe_load(p(q, 0) + t))))

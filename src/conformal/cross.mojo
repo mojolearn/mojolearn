@@ -55,10 +55,10 @@ def plus_intervals(resid: F64P, folds: F64P, n: Int, mu: F64P, n_test: Int, leve
 
     def body(unit: Int) {imm chunk, imm n_test, imm rp, imm fp, imm n, imm mp, imm lp, imm n_levels, imm clip,
                          imm dp, imm sp}:
-        var lo_words = sp + (2 * unit) * n
-        var hi_words = sp + (2 * unit + 1) * n
+        var lo_words = sp.unsafe_offset((2 * unit) * n)
+        var hi_words = sp.unsafe_offset((2 * unit + 1) * n)
         for j in range(unit * chunk, min((unit + 1) * chunk, n_test)):  # this task's test rows
-            cw_plus_row(rp, fp, n, mp, n_test, j, lp, n_levels, clip, lo_words, hi_words, dp + (2 * j) * n_levels)
+            cw_plus_row(rp, fp, n, mp, n_test, j, lp, n_levels, clip, lo_words, hi_words, dp.unsafe_offset((2 * j) * n_levels))
 
     host_parallelize(body, units)
     _ = len(scratch)
@@ -79,7 +79,7 @@ def minmax_intervals(sorted_resid: F64P, n: Int, mu: F64P, n_test: Int, n_folds:
 
     def body(unit: Int) {imm chunk, imm n_test, imm mp, imm n_folds, imm qp, imm n_levels, imm dp}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n_test)):  # this task's test rows
-            cw_minmax_row(mp, n_test, n_folds, j, qp, n_levels, dp + (2 * j) * n_levels)
+            cw_minmax_row(mp, n_test, n_folds, j, qp, n_levels, dp.unsafe_offset((2 * j) * n_levels))
 
     host_parallelize(body, units)
     _ = len(q)
@@ -96,9 +96,9 @@ def aggregate_folds(mu: F64P, n_test: Int, n_folds: Int, how: Int, dst: F64P):
     var dp = up(dst)
 
     def body(unit: Int) {imm chunk, imm n_test, imm mp, imm n_folds, imm how, imm dp, imm sp}:
-        var words = sp + unit * n_folds
+        var words = sp.unsafe_offset(unit * n_folds)
         for j in range(unit * chunk, min((unit + 1) * chunk, n_test)):  # this task's test rows
-            dp[j] = cw_aggregate_row(mp, n_test, n_folds, j, how, words)
+            dp[unsafe_offset=j] = cw_aggregate_row(mp, n_test, n_folds, j, how, words)
 
     host_parallelize(body, units)
     _ = len(scratch)
@@ -129,7 +129,7 @@ def group_by_fold(folds: F64P, n: Int, n_folds: Int) -> FoldRows:
 
     def count(unit: Int) {imm chunk, imm n, imm folds, imm units, imm cp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            cp[Int(folds[i]) * units + unit] += 1
+            cp[unsafe_offset=Int(folds[unsafe_offset=i]) * units + unit] += 1
 
     host_parallelize(count, units)
     var total = 0
@@ -144,9 +144,9 @@ def group_by_fold(folds: F64P, n: Int, n_folds: Int) -> FoldRows:
 
     def place(unit: Int) {imm chunk, imm n, imm folds, imm units, imm cp, imm rp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows, ascending
-            var at = Int(folds[i]) * units + unit
-            rp[cp[at]] = i
-            cp[at] += 1
+            var at = Int(folds[unsafe_offset=i]) * units + unit
+            rp[unsafe_offset=cp[unsafe_offset=at]] = i
+            cp[unsafe_offset=at] += 1
 
     host_parallelize(place, units)
     _ = len(counts)
@@ -168,9 +168,9 @@ def complement_rows(folds: F64P, n: Int, f: Int, inside_count: Int) -> List[Int]
     def count(unit: Int) {imm chunk, imm n, imm folds, imm f, imm cp}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if Int(folds[i]) == f:
+            if Int(folds[unsafe_offset=i]) == f:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(count, units)
     var before = 0
@@ -180,12 +180,12 @@ def complement_rows(folds: F64P, n: Int, f: Int, inside_count: Int) -> List[Int]
         before += c
 
     def place(unit: Int) {imm chunk, imm n, imm folds, imm f, imm cp, imm op}:
-        var skipped = cp[unit]
+        var skipped = cp[unsafe_offset=unit]
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows, ascending
-            if Int(folds[i]) == f:
+            if Int(folds[unsafe_offset=i]) == f:
                 skipped += 1
             else:
-                op[i - skipped] = i
+                op[unsafe_offset=i - skipped] = i
 
     host_parallelize(place, units)
     _ = len(counts)
@@ -199,14 +199,14 @@ def fold_rows(table: FoldRows, f: Int) -> List[Int]:
     var out = List[Int](length=count, fill=0)
     if count < 1:
         return out^
-    var src = WP(unsafe_from_address=Int(table.rows.unsafe_ptr())) + lo
+    var src = WP(unsafe_from_address=Int(table.rows.unsafe_ptr())).unsafe_offset(lo)
     var dst = WP(unsafe_from_address=Int(out.unsafe_ptr()))
     var units = tasks_for(count, count)
     var chunk = host_predict_chunk(count, units)
 
     def body(unit: Int) {imm chunk, imm count, imm src, imm dst}:
         for j in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            dst[j] = src[j]
+            dst[unsafe_offset=j] = src[unsafe_offset=j]
 
     host_parallelize(body, units)
     return out^
@@ -223,7 +223,7 @@ def scatter_words(src: F64P, rows: List[Int], dst: F64P):
 
     def body(unit: Int) {imm chunk, imm n, imm src, imm rp, imm dst}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[rp[j]] = src[j]
+            dst[unsafe_offset=rp[unsafe_offset=j]] = src[unsafe_offset=j]
 
     host_parallelize(body, units)
     _ = len(rows)
@@ -252,7 +252,7 @@ def fold_words(folds: MutPointer[Int32, MutUntrackedOrigin], n: Int, dst: F64P):
 
     def body(unit: Int) {imm chunk, imm n, imm folds, imm dst}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[j] = Float64(Int(folds[j]))
+            dst[unsafe_offset=j] = Float64(Int(folds[unsafe_offset=j]))
 
     host_parallelize(body, units)
 

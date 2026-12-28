@@ -569,12 +569,12 @@ struct WarpSortImmediate[capacity: Int, ascending: Bool](Copyable, Movable):
     @always_inline
     def load_sorted(
         mut self,
-        in_val: UnsafePointer[
+        in_val: Pointer[
             Scalar[DType.uint32],
             address_space = AddressSpace.SHARED,
             origin=MutUntrackedOrigin,
         ],
-        in_idx: UnsafePointer[
+        in_idx: Pointer[
             Scalar[DType.uint32],
             address_space = AddressSpace.SHARED,
             origin=MutUntrackedOrigin,
@@ -621,12 +621,12 @@ struct WarpSortImmediate[capacity: Int, ascending: Bool](Copyable, Movable):
     @always_inline
     def store(
         self,
-        out_val: UnsafePointer[
+        out_val: Pointer[
             Scalar[DType.uint32],
             address_space = AddressSpace.SHARED,
             origin=MutUntrackedOrigin,
         ],
-        out_idx: UnsafePointer[
+        out_idx: Pointer[
             Scalar[DType.uint32],
             address_space = AddressSpace.SHARED,
             origin=MutUntrackedOrigin,
@@ -679,12 +679,12 @@ def block_sort_done[
     capacity: Int, ascending: Bool
 ](
     mut queue: WarpSortImmediate[capacity, ascending],
-    val_smem: UnsafePointer[
+    val_smem: Pointer[
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
     ],
-    idx_smem: UnsafePointer[
+    idx_smem: Pointer[
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,

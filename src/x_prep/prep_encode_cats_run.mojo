@@ -428,11 +428,11 @@ struct CatAuto(Copyable, Movable):
 
 
 def _arena_word(arena: Int, offset: Int) -> Float32:
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arena)[offset]
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arena)[unsafe_offset=offset]
 
 
 def _arena_iword(arena: Int, offset: Int) -> Int:
-    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena)[offset])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena)[unsafe_offset=offset])
 
 
 def cat_auto_held(arena: Int, plan: CatFitPlan, d: Int) -> Bool:
@@ -473,7 +473,7 @@ def cat_auto_state(arena: Int, plan: CatFitPlan, n: Int, d: Int) -> CatAuto:
     var source = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arena)
     for j in range(d):  # driver-loop: over the columns' category words (feature metadata)
         for i in range(counts[j]):  # driver-loop: over one column's categories
-            state.block[j * state.kmax + i] = source[starts[j] + i]
+            state.block[j * state.kmax + i] = source[unsafe_offset=starts[j] + i]
         var size = counts[j]
         var last = state.block[j * state.kmax + size - 1] if size > 0 else Float32(0)
         state.missing.append(size - 1 if size > 0 and last != last else -1)

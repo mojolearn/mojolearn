@@ -2,11 +2,11 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 --- a/interpolate/piece_cells.mojo
 +++ b/interpolate/piece_cells.mojo
 @@ -377,7 +377,7 @@
-     var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(last, column[0])), dmul(before, column[order - 1]))
+     var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(last, column[unsafe_offset=0])), dmul(before, column[unsafe_offset=order - 1]))
      var out_one = ddiv(top, low)
      if i == n - 2:
--        w[a.i2 + u] = out_one
-+        w[a.i2 + u] = dadd(out_one, D64_ONE)  # SABOTAGE (w764-cubic-wrap-sign): the bend taken out is one too large
+-        w[unsafe_offset=a.i2 + u] = out_one
++        w[unsafe_offset=a.i2 + u] = dadd(out_one, D64_ONE)  # SABOTAGE (w764-cubic-wrap-sign): the bend taken out is one too large
      else:
          var at = 0 if i == n - 1 else i
-         w[a.i2 + u] = dadd(own[at], dmul(out_one, column[at]))
+         w[unsafe_offset=a.i2 + u] = dadd(own[unsafe_offset=at], dmul(out_one, column[unsafe_offset=at]))

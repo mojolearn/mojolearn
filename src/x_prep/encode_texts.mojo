@@ -138,7 +138,7 @@ def _first_rows(keys: CategoryKeyPtr, n: Int, distinct: List[UInt64], skip: Int)
         var seen = List[UInt64](length=(k + 63) // 64, fill=UInt64(0))
         var own = List[Int]()
         for r in range(u * chunk, min((u + 1) * chunk, n)):  # native input marshaling: this task's rows
-            var rank = category_code_of(ascending, k, keys[r])
+            var rank = category_code_of(ascending, k, keys[unsafe_offset=r])
             var bit = UInt64(1) << UInt64(rank & 63)
             if (seen[rank >> 6] & bit) == UInt64(0):
                 seen[rank >> 6] = seen[rank >> 6] | bit
@@ -172,11 +172,11 @@ def _code_column(keys: CategoryKeyPtr, n: Int, column: TextColumn, dst: Int, str
 
     def code(u: Int) {imm keys, imm ascending, imm codes, imm dp, imm k, imm n, imm chunk, imm stride, imm missing}:
         for r in range(u * chunk, min((u + 1) * chunk, n)):  # native input marshaling: this task's rows
-            var rank = category_code_of(ascending, k, keys[r])
+            var rank = category_code_of(ascending, k, keys[unsafe_offset=r])
             if rank < k:
-                dp[r * stride] = codes[rank]
+                dp[unsafe_offset=r * stride] = codes[unsafe_offset=rank]
             else:
-                dp[r * stride] = missing if keys[r] == CATEGORY_KEY_MISSING else ENC_TEXT_UNKNOWN
+                dp[unsafe_offset=r * stride] = missing if keys[unsafe_offset=r] == CATEGORY_KEY_MISSING else ENC_TEXT_UNKNOWN
 
     host_parallelize(code, units)
     _ = len(column.keys)  # read through their addresses above
@@ -194,10 +194,10 @@ def _holds_text(keys: CategoryKeyPtr, n: Int, info: _I64P) raises -> Bool:
     """Whether a keyed column holds a text, after the refusal of a cell that is neither a text, a number nor missing.
     A column whose cells are all numbers answers from its info row (fixed-width text is text in every cell); one with
     None beside numbers (the dense X has NaN there) is looked through."""
-    if Int(info[1]) == TABLE_WHY_NONE:
-        return Int(info[TABLE_INFO_FIXED]) != 0
-    if Int(info[4]) != TABLE_WHY_NONE:
-        raise Error(table_refusal("X", Int(info[4]), Int(info[5]), Int(info[6]), Int(info[0])))
+    if Int(info[unsafe_offset=1]) == TABLE_WHY_NONE:
+        return Int(info[unsafe_offset=TABLE_INFO_FIXED]) != 0
+    if Int(info[unsafe_offset=4]) != TABLE_WHY_NONE:
+        raise Error(table_refusal("X", Int(info[unsafe_offset=4]), Int(info[unsafe_offset=5]), Int(info[unsafe_offset=6]), Int(info[unsafe_offset=0])))
     # a row: one key read and tested; a task writes its own flag, and the answer is whether any is set
     var units = max(1, host_predict_task_count_work(n, 2 * n))
     var chunk = host_predict_chunk(n, units)
@@ -205,7 +205,7 @@ def _holds_text(keys: CategoryKeyPtr, n: Int, info: _I64P) raises -> Bool:
 
     def look(u: Int) {mut met, imm keys, imm n, imm chunk}:
         for r in range(u * chunk, min((u + 1) * chunk, n)):  # native input marshaling: this task's rows
-            if _is_text(keys[r]):
+            if _is_text(keys[unsafe_offset=r]):
                 met[u] = True
                 return
 
@@ -255,12 +255,12 @@ def enc_texts_fit(x: MemberMatrix, text: MemberMatrix, info: MemberMatrix, est: 
     var columns = List[TextColumn](length=d, fill=TextColumn())
     var texts = False
     for q in range(info.rows):  # driver-loop: over the keyed columns (each one's rows run on every worker)
-        var row = _I64P(unsafe_from_address=info.data) + q * TABLE_INFO_WORDS
-        var keys = CategoryKeyPtr(unsafe_from_address=text.data) + q * n
+        var row = _I64P(unsafe_from_address=info.data).unsafe_offset(q * TABLE_INFO_WORDS)
+        var keys = CategoryKeyPtr(unsafe_from_address=text.data).unsafe_offset(q * n)
         if not _holds_text(keys, n, row):
             continue
         texts = True
-        var j = Int(row[0])
+        var j = Int(row[unsafe_offset=0])
         # ascending keys: numbers, the missing key, texts
         var distinct = category_distinct_sorted(keys, n)
         var first = 0
@@ -276,7 +276,7 @@ def enc_texts_fit(x: MemberMatrix, text: MemberMatrix, info: MemberMatrix, est: 
             columns[j] = _given_texts(given[j], j, est)
         else:
             var rows = _first_rows(keys, n, distinct, first)
-            var packed = table_column_texts(info, Int(row[TABLE_INFO_GIVEN]), rows)
+            var packed = table_column_texts(info, Int(row[unsafe_offset=TABLE_INFO_GIVEN]), rows)
             var ranks = List[Int32]()
             columns[j].text = True
             columns[j].labels = member_labels_encode_text(
@@ -301,13 +301,13 @@ def enc_texts_apply(columns: List[TextColumn], x: MemberMatrix, text: MemberMatr
     var q = 0
     for j in range(x.cols):  # driver-loop: over the columns (each one's rows run on every worker)
         var fitted = len(columns) > 0 and columns[j].text
-        var row = _I64P(unsafe_from_address=info.data) + q * TABLE_INFO_WORDS
-        if q >= keyed or Int(row[0]) != j:  # (the info rows are in ascending column order)
+        var row = _I64P(unsafe_from_address=info.data).unsafe_offset(q * TABLE_INFO_WORDS)
+        if q >= keyed or Int(row[unsafe_offset=0]) != j:  # (the info rows are in ascending column order)
             if fitted:
                 raise Error("TypeError: mojolearn: X column " + String(j) + " holds numbers; " + est
                             + " was fitted on texts there")
             continue
-        var keys = CategoryKeyPtr(unsafe_from_address=text.data) + q * x.rows
+        var keys = CategoryKeyPtr(unsafe_from_address=text.data).unsafe_offset(q * x.rows)
         q += 1
         var texts = _holds_text(keys, x.rows, row)
         if fitted:
@@ -338,11 +338,11 @@ struct InverseBlocks(Movable):
 def _is_rare(xp: CategoryF32Ptr, onehot: Bool, width: Int, rare: Int) -> Bool:
     """Whether the block of `width` values at `xp` says its column's infrequent categories (`InverseBlocks`)."""
     if not onehot:
-        return xp[0] == Float32(rare)
+        return xp[unsafe_offset=0] == Float32(rare)
     for c in range(width - 1):  # (one row's block)
-        if not (xp[width - 1] > xp[c]):
+        if not (xp[unsafe_offset=width - 1] > xp[unsafe_offset=c]):
             return False
-    return xp[width - 1] > Float32(0.0)
+    return xp[unsafe_offset=width - 1] > Float32(0.0)
 
 
 def _answer_codes(places: List[Float32], x: MemberMatrix, blocks: InverseBlocks, counts: List[Int], n: Int, d: Int,
@@ -366,12 +366,12 @@ def _answer_codes(places: List[Float32], x: MemberMatrix, blocks: InverseBlocks,
                 var j = first + t
                 var place = places[r * d + j]
                 if place == place:
-                    out[r * width + t] = Int32(place)
-                elif blocks.rare[j] >= 0 and _is_rare(given + (r * across + blocks.first[j]), blocks.onehot,
+                    out[unsafe_offset=r * width + t] = Int32(place)
+                elif blocks.rare[j] >= 0 and _is_rare(given.unsafe_offset(r * across + blocks.first[j]), blocks.onehot,
                                                       blocks.width[j], blocks.rare[j]):
-                    out[r * width + t] = Int32(counts[j] + 1)
+                    out[unsafe_offset=r * width + t] = Int32(counts[j] + 1)
                 else:
-                    out[r * width + t] = Int32(counts[j])
+                    out[unsafe_offset=r * width + t] = Int32(counts[j])
 
     host_parallelize(fill, units)
     return codes^
@@ -442,7 +442,7 @@ def _column_bytes(places: List[Float32], n: Int, d: Int, j: Int) -> List[UInt8]:
 
     def fill(u: Int) {imm places, imm out, imm n, imm d, imm j, imm chunk}:
         for r in range(u * chunk, min((u + 1) * chunk, n)):  # native output marshaling: this task's rows
-            out[r] = places[r * d + j]
+            out[unsafe_offset=r] = places[r * d + j]
 
     host_parallelize(fill, units)
     return bytes^

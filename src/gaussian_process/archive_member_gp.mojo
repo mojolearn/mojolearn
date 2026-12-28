@@ -189,7 +189,7 @@ def _widened(view: MemberMatrix, count: Int) -> List[Float64]:
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 4)
     var values = List[Float64](capacity=count)
     for i in range(count):  # small-loop(a kernel vector's words, once per save)
-        values.append(Float64(src[i]))
+        values.append(Float64(src[unsafe_offset=i]))
     return values^
 
 
@@ -503,5 +503,5 @@ def _f64_bytes(words: List[Float64]) -> List[UInt8]:
     var bytes = List[UInt8](length=8 * len(words), fill=0)
     var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(len(words)):  # small-loop(the binary fits' scalars, once per load)
-        dst[i] = bitcast[DType.uint64](words[i])
+        dst[unsafe_offset=i] = bitcast[DType.uint64](words[i])
     return bytes^

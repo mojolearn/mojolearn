@@ -32,15 +32,15 @@ comptime _ENTRY = SharedSlot[SplitKmEntry, "MojolearnSplitKmEntryV1", 1]
 def seam_km_table() raises -> NativeDescriptorCall:
     """The kernel methods provider table of this column, from the kernel unit. Once per route."""
     var slot = _ENTRY.get_or_create_ptr()
-    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + SPLIT_SECTION
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(SPLIT_SECTION)
     var word = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if word == 0:
-        var addresses: List[Int] = [Int(UnsafePointer(to=word))]
+        var addresses: List[Int] = [Int(Pointer(to=word))]
         var ints = List[Int]()
         _ = split_unit_seam(SPLIT_UNIT_KERNEL, SEAM_KERNEL_KM_ENTRY, addresses, ints^)
         if word == 0:
             raise Error("RuntimeError: mojolearn core: the kernel unit answered no kernel methods table")
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(word))
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry

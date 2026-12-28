@@ -70,16 +70,16 @@ def _tiled_dot(
             var av = Float32(0)
             if ar < m and ak < chunk:
                 av = ftz(a.unsafe_load(ar * asi + (p + ak) * asp))
-            aa[tid] = av
+            aa[unsafe_offset=tid] = av
             var bk = tid // TILE
             var bc = col0 + tid % TILE
             var bv = Float32(0)
             if bc < n and bk < chunk:
                 bv = ftz(b.unsafe_load((p + bk) * bsp + bc * bsj))
-            bb[tid] = bv
+            bb[unsafe_offset=tid] = bv
             barrier()
             for q in range(chunk):
-                acc = rtf_mul_add(aa[local_row * PAGE + q], bb[q * TILE + local_col], acc)
+                acc = rtf_mul_add(aa[unsafe_offset=local_row * PAGE + q], bb[unsafe_offset=q * TILE + local_col], acc)
             barrier()
             p += chunk
         _ = _fold_push(stack, occ, ftz(acc))

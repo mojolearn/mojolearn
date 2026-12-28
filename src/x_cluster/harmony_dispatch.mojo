@@ -10,11 +10,11 @@ from x_cluster.harmony import HarmonyParams, harmony_fit
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def _real(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def harmony_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
@@ -31,7 +31,7 @@ def harmony_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
 
 
 def harmony_answer(result: Int, value: Int):
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
 
 
 def harmony_run[O: ClusterOps](mut ops: O, aa: Int, pp: Int, ff: Int) raises:

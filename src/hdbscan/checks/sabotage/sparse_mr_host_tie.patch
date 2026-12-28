@@ -6,8 +6,8 @@ index 1bc4fed12..8a1cf6d13 100644
                      var wk = weight_order_key(wt)
                      var a = Int32(cur if cur < u else u)
                      var b = Int32(u if cur < u else cur)
--                    if triple_less_i(wk, Int(a), Int(b), wkp[u], Int(lop[u]), Int(hip[u])):
-+                    if wk <= wkp[u]:
-                         wkp[u] = wk
-                         lop[u] = a
-                         hip[u] = b
+-                    if triple_less_i(wk, Int(a), Int(b), wkp[unsafe_offset=u], Int(lop[unsafe_offset=u]), Int(hip[unsafe_offset=u])):
++                    if wk <= wkp[unsafe_offset=u]:
+                         wkp[unsafe_offset=u] = wk
+                         lop[unsafe_offset=u] = a
+                         hip[unsafe_offset=u] = b

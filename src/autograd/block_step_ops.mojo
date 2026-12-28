@@ -537,7 +537,7 @@ def _write_words(mut ex: DeviceExec, p: FP, words: List[Int]) raises:
     next `sync` frees; a decode stack that never syncs its layers' own
     executors grew one per token per layer). No wait, no host staging."""
     for i in range(len(words)):  # small-loop(words: at most two state words): word encode, no data
-        var cell = _view(ex, p + i, 1)
+        var cell = _view(ex, p.unsafe_offset(i), 1)
         cell.enqueue_fill(bitcast[DType.float32](Int32(words[i])))
 
 
@@ -787,7 +787,7 @@ struct _AttnBlock(Movable):
         var at = block_offsets(sizes, 0)
         var v = List[DeviceBuffer[DType.float32]]()
         for i in range(len(sizes)):  # driver-loop: over the block's twenty weight pieces
-            v.append(_view(ex, w + at[i], sizes[i] if sizes[i] > 0 else 1))
+            v.append(_view(ex, w.unsafe_offset(at[i]), sizes[i] if sizes[i] > 0 else 1))
         self.w = LlamaDeviceWeights(
             ctx, dims, opts, v[0].copy(), v[1].copy(), v[2].copy(), v[3].copy(), v[4].copy(), v[5].copy(),
             v[6].copy(), v[7].copy(), v[8].copy(), v[9].copy(), v[10].copy(), v[11].copy(), v[12].copy(),
@@ -859,8 +859,8 @@ def _attn_kv_views(ctx: DeviceContext, ex: DeviceExec, s: FP, ints: List[Int], d
     var ssz = block_state_sizes(OPS_ATTN_STEP, ints)
     var sat = block_offsets(ssz, block_guard(OPS_ATTN_STEP))
     var kv = LlamaKVCache(ctx, ints[0], dims, ints[6], ints[7], opts.max_positions)
-    kv.k = _view(ex, s + sat[0], ssz[0])
-    kv.v = _view(ex, s + sat[1], ssz[1])
+    kv.k = _view(ex, s.unsafe_offset(sat[0]), ssz[0])
+    kv.v = _view(ex, s.unsafe_offset(sat[1]), ssz[1])
     kv.s = s0
     return kv^
 
@@ -2572,15 +2572,15 @@ def attn_step_backward(
         var sizes = block_weight_sizes(OPS_ATTN_STEP, ints)
         var at = block_offsets(sizes, block_guard(OPS_ATTN_STEP))
         # block_weight_sizes order: norm1, norm2, q, k, v, o, gate, up, down
-        _d2d(ctx, _view(ex, d_w + at[0], sizes[0]), g.dw_norm1, sizes[0])
-        _d2d(ctx, _view(ex, d_w + at[1], sizes[1]), g.dw_norm2, sizes[1])
-        _d2d(ctx, _view(ex, d_w + at[2], sizes[2]), g.dw_q, sizes[2])
-        _d2d(ctx, _view(ex, d_w + at[3], sizes[3]), g.dw_k, sizes[3])
-        _d2d(ctx, _view(ex, d_w + at[4], sizes[4]), g.dw_v, sizes[4])
-        _d2d(ctx, _view(ex, d_w + at[5], sizes[5]), g.dw_o, sizes[5])
-        _d2d(ctx, _view(ex, d_w + at[6], sizes[6]), g.dw_gate, sizes[6])
-        _d2d(ctx, _view(ex, d_w + at[7], sizes[7]), g.dw_up, sizes[7])
-        _d2d(ctx, _view(ex, d_w + at[8], sizes[8]), g.dw_down, sizes[8])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[0]), sizes[0]), g.dw_norm1, sizes[0])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[1]), sizes[1]), g.dw_norm2, sizes[1])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[2]), sizes[2]), g.dw_q, sizes[2])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[3]), sizes[3]), g.dw_k, sizes[3])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[4]), sizes[4]), g.dw_v, sizes[4])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[5]), sizes[5]), g.dw_o, sizes[5])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[6]), sizes[6]), g.dw_gate, sizes[6])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[7]), sizes[7]), g.dw_up, sizes[7])
+        _d2d(ctx, _view(ex, d_w.unsafe_offset(at[8]), sizes[8]), g.dw_down, sizes[8])
     except err:
         swap(bst, sc.attn[e].bst)
         raise err

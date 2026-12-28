@@ -67,7 +67,7 @@ def mt_narrow_kernel(words: Int32, T: Int32, kept: _IP, tap: DW, t32: SigPtr):
     if e < Int(words):
         var tt = Int(T)
         var i = e // tt
-        t32[e] = sf64_to_f32(tap[Int(kept[i]) * tt + (e - i * tt)])
+        t32[unsafe_offset=e] = sf64_to_f32(tap[unsafe_offset=Int(kept[unsafe_offset=i]) * tt + (e - i * tt)])
 
 
 def mt_u0_kernel(kk: Int32, T: Int32, kept: _IP, tap: DW, u0: SigPtr):
@@ -75,11 +75,11 @@ def mt_u0_kernel(kk: Int32, T: Int32, kept: _IP, tap: DW, u0: SigPtr):
     var i = _tid()
     if i < Int(kk):
         var tt = Int(T)
-        var row = tap + Int(kept[i]) * tt
+        var row = tap.unsafe_offset(Int(kept[unsafe_offset=i]) * tt)
         var s = UInt64(0)
         for t in range(tt):  # the taper's words, ascending
-            s = dadd(s, row[t])
-        u0[i] = sf64_to_f32(s)
+            s = dadd(s, row[unsafe_offset=t])
+        u0[unsafe_offset=i] = sf64_to_f32(s)
 
 
 def mt_mean_kernel(x: SigPtr, stats: SigPtr, S: Int32, T: Int32, centre: Float32, sxx: Float32):
@@ -96,7 +96,7 @@ def mt_row_kernel(x: SigPtr, segs: SigPtr, t32: SigPtr, stats: SigPtr, total: In
         var k2 = Int(kk)
         var row = e // tt
         var s = row // k2
-        welch_seg_point(x, segs + (row - s) * tt, t32 + (row - s * k2) * tt, stats, s, 0, s, e - row * tt, tt, 1, tt,
+        welch_seg_point(x, segs.unsafe_offset((row - s) * tt), t32.unsafe_offset((row - s * k2) * tt), stats, s, 0, s, e - row * tt, tt, 1, tt,
                         tt, Int(detrend), centre, 0, PAD_NONE)
 
 
@@ -144,7 +144,7 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
     var tt = Int(T)
     var lo = Int(f_lo)
     var iters = Int(max_iter)
-    var w = ws + s * Int(per)
+    var w = ws.unsafe_offset(s * Int(per))
     var f = tid
     while f < kp:  # this thread's grid frequencies (sigma^2's terms)
         mt_adaptive_grid_point(spec, w, s, f, k2, n_f, kp, tt, lam, two_over)
@@ -158,9 +158,9 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
     var slab = stack_allocation[2, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     barrier()
     if tid == 0:
-        slab[0] = mt_adaptive_sigma(w, k2, n_f, kp)
+        slab[unsafe_offset=0] = mt_adaptive_sigma(w, k2, n_f, kp)
     barrier()
-    var var2 = slab[0]
+    var var2 = slab[unsafe_offset=0]
     var late = False
     for n in range(iters):  # the iterations (serial by nature), the block in step
         late = n == iters - 1
@@ -173,9 +173,9 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
             fo += _ADAPT_TPB
         var top = pinned_block_max[_ADAPT_TPB](mine)
         if tid == 0:
-            slab[1] = top
+            slab[unsafe_offset=1] = top
         barrier()
-        var worst = slab[1]
+        var worst = slab[unsafe_offset=1]
         if worst < MT_ADAPTIVE_TOL:
             break
         fo = tid
@@ -187,7 +187,7 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
         mt_adaptive_out_point(w, y, s, fo, k2, n_f, sd)
         fo += _ADAPT_TPB
     if tid == 0:
-        flags[s] = Int32(1 if late else 0)
+        flags[unsafe_offset=s] = Int32(1 if late else 0)
 
 
 def mt_d_kernel(ws: SigPtr, per: Int32, dk: SigPtr, words: Int32, kk: Int32, nf: Int32):

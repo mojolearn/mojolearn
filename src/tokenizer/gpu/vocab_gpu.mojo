@@ -54,7 +54,7 @@ TRANSFERS: the text (or the ids) is uploaded once per call; the result and the s
 back once, after the last kernel. No host step inside the call touches the data.
 """
 from std.atomic import Atomic
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from tokenizer.impl.unicode_class import builtin_unicode_classes
@@ -141,7 +141,7 @@ struct VocabGpuTable(Movable):
         self.njoins = njoins
         self.wide = List[Int](capacity=nwide)
         for k in range(nwide):  # small-loop(the tokens of more than PIECE_WALK bytes, once per load)
-            self.wide.append(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=wide_addr)[k])
+            self.wide.append(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=wide_addr)[unsafe_offset=k])
         self.joins = ctx.enqueue_create_buffer[DType.int64](max(2 * njoins, 1))
         _up64(ctx, self.joins, joins_addr, 2 * njoins)
         if missing < 0 or missing > 3:
@@ -175,12 +175,12 @@ struct VocabGpuTable(Movable):
         self.widest = longest
         var firsts = List[Int](capacity=nsp)
         for r in range(nsp):  # small-loop(the added tokens, once per load)
-            if (flags[r] & SP_SPECIAL) == 0:
+            if (flags[unsafe_offset=r] & SP_SPECIAL) == 0:
                 self.n_always += 1
-            if (flags[r] & (SP_LSTRIP | SP_RSTRIP)) != 0:
+            if (flags[unsafe_offset=r] & (SP_LSTRIP | SP_RSTRIP)) != 0:
                 self.strips = True
-            self.widest = max(self.widest, h_len[r])
-            firsts.append(Int(h_arena[h_off[r]]))
+            self.widest = max(self.widest, h_len[unsafe_offset=r])
+            firsts.append(Int(h_arena[unsafe_offset=h_off[unsafe_offset=r]]))
         var h_first = List[Int]()
         var h_by_first = List[Int]()
         first_byte_buckets(firsts, h_first, h_by_first)
@@ -245,18 +245,18 @@ def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, 
         return
     var found = -1
     if b < m:
-        var c = Int(text[b])
-        for q in range(Int(sp_first[c]), Int(sp_first[c + 1])):
-            var r = Int(sp_by_first[q])
-            if allow == 0 and (Int(sp_special[r]) & SP_SPECIAL) != 0:
+        var c = Int(text[unsafe_offset=b])
+        for q in range(Int(sp_first[unsafe_offset=c]), Int(sp_first[unsafe_offset=c + 1])):
+            var r = Int(sp_by_first[unsafe_offset=q])
+            if allow == 0 and (Int(sp_special[unsafe_offset=r]) & SP_SPECIAL) != 0:
                 continue
-            var k = Int(sp_len[r])
+            var k = Int(sp_len[unsafe_offset=r])
             if b + k > m:
                 continue
-            var o = Int(sp_off[r])
+            var o = Int(sp_off[unsafe_offset=r])
             var hit = True
             for j in range(1, k):
-                if text[b + j] != sp_arena[o + j]:
+                if text[unsafe_offset=b + j] != sp_arena[unsafe_offset=o + j]:
                     hit = False
                     break
             if hit:
@@ -289,9 +289,9 @@ def vgpu_white_stop_kernel(text: U8P, on: I32P, sm: I32P, n: Int64, flag: I32P):
     codepoint the chain did not walk byte by byte (it lies in an added token): lstrip stops behind it."""
     var b = _gtid()
     var m = Int(n)
-    if b >= m or flag[b] != 0:
+    if b >= m or flag[unsafe_offset=b] != 0:
         return
-    if _decode_cp(text, b, m) >= 0 and (on[b] == 0 or sm[b] >= 0):
+    if _decode_cp(text, b, m) >= 0 and (on[unsafe_offset=b] == 0 or sm[unsafe_offset=b] >= 0):
         flag.unsafe_store(b, Int32(1))
 
 
@@ -301,8 +301,8 @@ def _white_end(text: U8P, e: Int, m: Int, wpfx: I32P, wpos: I32P) -> Int:
     that is none, from the scan `wpfx` and the places `wpos` of those bytes."""
     if e >= m or not added_white_space(_decode_cp(text, e, m)):
         return e
-    var k = Int(wpfx[e])
-    return Int(wpos[k]) if k < Int(wpfx[m]) else m
+    var k = Int(wpfx[unsafe_offset=e])
+    return Int(wpos[unsafe_offset=k]) if k < Int(wpfx[unsafe_offset=m]) else m
 
 
 def vgpu_special_step_kernel(
@@ -317,12 +317,12 @@ def vgpu_special_step_kernel(
     if p == m:
         step.unsafe_store(p, Int32(m))
         return
-    var r = Int(sm[p])
+    var r = Int(sm[unsafe_offset=p])
     if r < 0:
         step.unsafe_store(p, Int32(p + 1))
         return
-    var e = p + Int(sp_len[r])
-    if (Int(sp_special[r]) & SP_RSTRIP) != 0:
+    var e = p + Int(sp_len[unsafe_offset=r])
+    if (Int(sp_special[unsafe_offset=r]) & SP_RSTRIP) != 0:
         e = _white_end(text, e, m, wpfx, wpos)
     step.unsafe_store(p, Int32(e))
 
@@ -347,11 +347,11 @@ def vgpu_special_chosen_kernel(text: U8P, sm: I32P, on: I32P, sp_len: I64P, sp_s
         bflag.unsafe_store(b, Int32(1))
     if b == m:
         return
-    var r = Int(sm[b])
-    if on[b] == 0 or r < 0:
+    var r = Int(sm[unsafe_offset=b])
+    if on[unsafe_offset=b] == 0 or r < 0:
         return
-    var flags = Int(sp_special[r])
-    var e = b + Int(sp_len[r])
+    var flags = Int(sp_special[unsafe_offset=r])
+    var e = b + Int(sp_len[unsafe_offset=r])
     if (flags & SP_RSTRIP) != 0:
         e = _white_end(text, e, m, wpfx, wpos)
     var s = b
@@ -363,10 +363,10 @@ def vgpu_special_chosen_kernel(text: U8P, sm: I32P, on: I32P, sp_len: I64P, sp_s
             var cq = _decode_cp(text, q, m)
             if cq >= 0 and _width(cq) == w:
                 if added_white_space(cq):  # whitespace ends at b: back to the end of the last stop before it
-                    var k = Int(spfx[b])
+                    var k = Int(spfx[unsafe_offset=b])
                     s = 0
                     if k > 0:
-                        s = Int(spos[k - 1])
+                        s = Int(spos[unsafe_offset=k - 1])
                         var cs = _decode_cp(text, s, m)
                         s += _width(cs) if cs >= 0 and added_white_space(cs) else 1
                 break
@@ -381,26 +381,26 @@ def vgpu_piece_edge_kernel(spk: I32P, plen: I64P, n: Int64, edge: I32P):
     """One thread per byte: +1 where a chosen token's piece starts and -1 where it ends (atomic adds: one piece may end
     where the next starts; `edge` zeroed by the caller). Their sum up to a byte is 1 inside a piece and 0 outside."""
     var b = _gtid()
-    if b >= Int(n) or spk[b] < 0:
+    if b >= Int(n) or spk[unsafe_offset=b] < 0:
         return
-    _ = Atomic.fetch_add(edge + b, Int32(1))
-    _ = Atomic.fetch_add(edge + b + Int(plen[b]), Int32(-1))
+    _ = Atomic.fetch_add(edge.unsafe_offset(b), Int32(1))
+    _ = Atomic.fetch_add(edge.unsafe_offset(b).unsafe_offset(Int(plen[unsafe_offset=b])), Int32(-1))
 
 
 @always_inline
 def _inside_piece(spk: I32P, edge: I32P, epfx: I32P, strips: Int64, b: Int) -> Bool:
     """Byte `b` lies in a chosen token's piece after its first byte, as the edges' running sum says (only read when a
     token of the file takes whitespace: a piece may then be as long as the text)."""
-    return strips != 0 and spk[b] < 0 and epfx[b] + edge[b] > 0
+    return strips != 0 and spk[unsafe_offset=b] < 0 and epfx[unsafe_offset=b] + edge[unsafe_offset=b] > 0
 
 
 @always_inline
 def _piece_rest(spk: I32P, plen: I64P, strips: Int64, b: Int) -> Int:
     """The bytes after the first of the piece that starts at `b`, which its own thread marks when no token of the file
     takes whitespace: a piece is then its token's bytes, at most the longest added token, a property of the file."""
-    if strips != 0 or spk[b] < 0:
+    if strips != 0 or spk[unsafe_offset=b] < 0:
         return 0
-    return Int(plen[b]) - 1
+    return Int(plen[unsafe_offset=b]) - 1
 
 
 def vgpu_special_tflag_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, strips: Int64, n: Int64, tflag: U8P):
@@ -408,7 +408,7 @@ def vgpu_special_tflag_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, str
     var b = _gtid()
     if b >= Int(n):
         return
-    if spk[b] >= 0:
+    if spk[unsafe_offset=b] >= 0:
         tflag.unsafe_store(b, UInt8(2))
         for j in range(1, 1 + _piece_rest(spk, plen, strips, b)):
             tflag.unsafe_store(b + j, UInt8(0))
@@ -422,10 +422,10 @@ def vgpu_caseless_tflag_kernel(on: I32P, spk: I32P, n: Int64, tflag: U8P):
     var b = _gtid()
     if b >= Int(n):
         return
-    if spk[b] >= 0:
+    if spk[unsafe_offset=b] >= 0:
         tflag.unsafe_store(b, UInt8(2))
     else:
-        tflag.unsafe_store(b, UInt8(1) if on[b] != 0 else UInt8(0))
+        tflag.unsafe_store(b, UInt8(1) if on[unsafe_offset=b] != 0 else UInt8(0))
 
 
 def vgpu_special_id_kernel(spr: I32P, sp_id: I64P, n: Int64, outi: I32P):
@@ -434,9 +434,9 @@ def vgpu_special_id_kernel(spr: I32P, sp_id: I64P, n: Int64, outi: I32P):
     var b = _gtid()
     if b >= Int(n):
         return
-    var r = Int(spr[b])
+    var r = Int(spr[unsafe_offset=b])
     if r >= 0:
-        outi.unsafe_store(b, Int32(sp_id[r]))
+        outi.unsafe_store(b, Int32(sp_id[unsafe_offset=r]))
 
 
 def vgpu_cover_kernel(spk: I32P, plen: I64P, edge: I32P, epfx: I32P, strips: Int64, n: Int64, cover: U8P):
@@ -477,7 +477,7 @@ def vgpu_digit_cut_kernel(text: U8P, n: Int64, cover: U8P, use_cover: Int64, dig
     if p == 0 or p == m:
         bflag.unsafe_store(p, Int32(1))
         return
-    if use_cover != 0 and cover[p] != 0:
+    if use_cover != 0 and cover[unsafe_offset=p] != 0:
         return
     var cur = _is_number(_decode_cp(text, p, m), numbers, Int(nn))
     var prev = False
@@ -501,16 +501,16 @@ def _added(added_of: I64P, nadded: Int, nfar: Int, id: Int) -> Int:
     """The host's `append_decoded` lookup: the dense part, then (an id past it, only when the tokenizer has far added
     ids) a binary search of the far ids (`VocabTokenizer.added_far`)."""
     if id >= 0 and id < nadded:
-        return Int(added_of[id])
+        return Int(added_of[unsafe_offset=id])
     if id < 0 or nfar == 0:
         return -1
     var lo = 0
     var hi = nfar
     while lo < hi:  # small-loop(a binary search of the far added ids)
         var mid = (lo + hi) // 2
-        var got = Int(added_of[nadded + mid])
+        var got = Int(added_of[unsafe_offset=nadded + mid])
         if got == id:
-            return Int(added_of[nadded + nfar + mid])
+            return Int(added_of[unsafe_offset=nadded + nfar + mid])
         if got < id:
             lo = mid + 1
         else:
@@ -528,16 +528,16 @@ def vgpu_decode_len_kernel(
     var i = _gtid()
     if i >= Int(nids):
         return
-    var id = Int(ids[i])
+    var id = Int(ids[unsafe_offset=i])
     var r = _added(added_of, Int(nadded), Int(nfar), id)
     var m = 0
     if r >= 0:
-        m = Int(sp_len[r])
-    elif id >= 0 and id < Int(ntok) and Int(tlen[id]) > 0:
-        m = Int(tlen[id])
+        m = Int(sp_len[unsafe_offset=r])
+    elif id >= 0 and id < Int(ntok) and Int(tlen[unsafe_offset=id]) > 0:
+        m = Int(tlen[unsafe_offset=id])
     elif id < 0:
         # a negative id: refused as the host does (a hole or an id past the table renders nothing)
-        _ = Atomic.min(st + G_BAD, Int32(i))
+        _ = Atomic.min(st.unsafe_offset(G_BAD), Int32(i))
     lens.unsafe_store(i, Int32(m))
 
 
@@ -550,18 +550,18 @@ def vgpu_decode_copy_kernel(
     var i = _gtid()
     if i >= Int(nids):
         return
-    var id = Int(ids[i])
-    var at = Int(pfx[i])
+    var id = Int(ids[unsafe_offset=i])
+    var at = Int(pfx[unsafe_offset=i])
     var r = _added(added_of, Int(nadded), Int(nfar), id)
     var first = Int(skip)
     if r >= 0:
-        var o = Int(sp_off[r])
-        for k in range(first, min(Int(sp_len[r]), first + DECODE_WALK)):
-            out_bytes.unsafe_store(at + k, sp_arena[o + k])
+        var o = Int(sp_off[unsafe_offset=r])
+        for k in range(first, min(Int(sp_len[unsafe_offset=r]), first + DECODE_WALK)):
+            out_bytes.unsafe_store(at + k, sp_arena[unsafe_offset=o + k])
     elif id >= 0 and id < Int(ntok):
-        var o = Int(toff[id])
-        for k in range(first, min(Int(tlen[id]), first + DECODE_WALK)):
-            out_bytes.unsafe_store(at + k, arena[o + k])
+        var o = Int(toff[unsafe_offset=id])
+        for k in range(first, min(Int(tlen[unsafe_offset=id]), first + DECODE_WALK)):
+            out_bytes.unsafe_store(at + k, arena[unsafe_offset=o + k])
 
 
 # ------------------------------------------------------------------ orchestration
@@ -776,10 +776,10 @@ def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     """The tables uploaded once; the handle word (this image's heap address
     of the `VocabGpuTable`) is the result."""
     var ctx = bpe_gpu_ctx()
-    var table = VocabGpuTable(ctx, a[0], p[0], a[1], a[2], p[1], a[3], p[2], p[3], a[4], p[4], a[5], a[6],
-                              a[7], a[9], p[5], a[8], p[6], p[7], p[8], a[10], a[11], p[9], a[12], p[10], a[13], p[11],
-                              p[12], p[13], a[14], p[14], a[15], p[15], p[16])
-    var slot = alloc[VocabGpuTable](1)
+    var table = VocabGpuTable(ctx, a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=1], a[unsafe_offset=3], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6],
+                              a[unsafe_offset=7], a[unsafe_offset=9], p[unsafe_offset=5], a[unsafe_offset=8], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], a[unsafe_offset=10], a[unsafe_offset=11], p[unsafe_offset=9], a[unsafe_offset=12], p[unsafe_offset=10], a[unsafe_offset=13], p[unsafe_offset=11],
+                              p[unsafe_offset=12], p[unsafe_offset=13], a[unsafe_offset=14], p[unsafe_offset=14], a[unsafe_offset=15], p[unsafe_offset=15], p[unsafe_offset=16])
+    var slot = unsafe_alloc[VocabGpuTable](1)
     slot.unsafe_write(table^)
     return Int(slot)
 
@@ -825,7 +825,7 @@ def vocab_gpu_free(handle: Int) raises:
     """The device buffers and the table released."""
     var table = _table(handle)
     table.unsafe_deinit_pointee()
-    table.free()
+    table.unsafe_free()
 
 
 def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr: Int) raises -> Int:

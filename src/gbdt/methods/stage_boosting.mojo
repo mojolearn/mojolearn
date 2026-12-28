@@ -573,11 +573,11 @@ def fit_stage_trees[count_drawn: Bool](
         fv_part.unsafe_ptr(), Int32(final_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
     )
     # the ordinary loop's dead-device word (xtrees/common/device_liveness.mojo): a loss never delivered refuses the fit
-    h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_store(0, DEAD_DEVICE_POISON)
+    h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(0, DEAD_DEVICE_POISON)
     comptime if not SAB_2002_DEAD_DEVICE:
         ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
     ctx.synchronize()
-    if h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:
+    if h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:
         raise Error("refusing to return this fit -- the final train loss was never delivered by the device; the "
             + "process's GPU context is not trustworthy, restart the process")
     losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))

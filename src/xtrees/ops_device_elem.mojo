@@ -116,7 +116,7 @@ def _up_f64(ctx: DeviceContext, p: MutPointer[Float64, MutUntrackedOrigin], n: I
     """binary64 words up as UInt64 (the Apple GPU has no float64)."""
     var d = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d, src_ptr=p.bitcast[UInt64]())
+        ctx.enqueue_copy(dst_buf=d, src_ptr=p.unsafe_bitcast[UInt64]())
     return d^
 
 
@@ -209,7 +209,7 @@ def put_f32_device(
     var ctx = _ctx()
     var d = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_copy(dst_buf=d, src_ptr=src)
-    ctx.enqueue_copy(dst_ptr=dst + offset, src_buf=d)
+    ctx.enqueue_copy(dst_ptr=dst.unsafe_offset(offset), src_buf=d)
     ctx.synchronize()
     _ = d^
 
@@ -259,7 +259,7 @@ def fill_class_major_f64_device(
     ctx.enqueue_function[fill_class_major_kernel](
         d_in.unsafe_ptr(), Int64(n), Int64(k), d.unsafe_ptr(), grid_dim=_blocks(n * k), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d)
     ctx.synchronize()
     _ = d_in^
     _ = d^
@@ -291,7 +291,7 @@ def accumulate_device(
     ctx.enqueue_function[accumulate_kernel](
         d_acc.unsafe_ptr(), d_x.unsafe_ptr(), Int64(n), _w(weight), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+    ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
     ctx.synchronize()
     _ = d_acc^
     _ = d_x^
@@ -338,7 +338,7 @@ def accumulate_cols_device(
         d_acc.unsafe_ptr(), d_x.unsafe_ptr(), d_cols.unsafe_ptr(), Int64(n), Int64(k), Int64(ks), _w(weight),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+    ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
     ctx.synchronize()
     _ = d_cols^
     _ = d_acc^
@@ -381,7 +381,7 @@ def accumulate_cols_many_device(
             _ = d_x^
         _ = d_c^
     if n > 0:
-        ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+        ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
         ctx.synchronize()
     _ = d_acc^
 
@@ -473,7 +473,7 @@ def accumulate_rows_device(
             d_acc.unsafe_ptr(), Int64(k), d_x.unsafe_ptr(), d_rows.unsafe_ptr(), Int64(m),
             grid_dim=_blocks(k), block_dim=OPS_TPB,
         )
-    ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+    ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
     ctx.synchronize()
     _ = d_rows^
     _ = d_cnt^
@@ -520,7 +520,7 @@ def accumulate_onehot_device(
         d_acc.unsafe_ptr(), d_codes.unsafe_ptr(), Int64(n), Int64(k), _w(on), _w(off),
         grid_dim=_blocks(n * k), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+    ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
     ctx.synchronize()
     _ = d_codes^
     _ = d_flag^
@@ -614,7 +614,7 @@ def scale_f64_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n)
     ctx.enqueue_function[scale_kernel](d_x.unsafe_ptr(), Int64(n), _w(divisor), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_copy(dst_ptr=x.bitcast[UInt64](), src_buf=d_x)
+    ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
 
@@ -686,7 +686,7 @@ def margin2_device(
     if mode == 1:
         ctx.enqueue_copy(dst_ptr=dst_i, src_buf=d_i)
     else:
-        ctx.enqueue_copy(dst_ptr=dst_f.bitcast[UInt64](), src_buf=d_f)
+        ctx.enqueue_copy(dst_ptr=dst_f.unsafe_bitcast[UInt64](), src_buf=d_f)
     ctx.synchronize()
     _ = d_acc^
     _ = d_f^
@@ -723,7 +723,7 @@ def softmax_rows_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: I
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n * k)
     ctx.enqueue_function[softmax_rows_kernel](d_x.unsafe_ptr(), Int64(n), Int64(k), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_copy(dst_ptr=x.bitcast[UInt64](), src_buf=d_x)
+    ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
 
@@ -757,7 +757,7 @@ def normalize_rows_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k:
         d_x.unsafe_ptr(), Int64(n), Int64(k), sf64_div(SF64_ONE, sf64_from_int(k)),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=x.bitcast[UInt64](), src_buf=d_x)
+    ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
 
@@ -779,7 +779,7 @@ def logit_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int) raises:
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n)
     ctx.enqueue_function[logit_kernel](d_x.unsafe_ptr(), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_copy(dst_ptr=x.bitcast[UInt64](), src_buf=d_x)
+    ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
 
@@ -800,7 +800,7 @@ def complement_pairs_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int) 
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, 2 * n)
     ctx.enqueue_function[complement_pairs_kernel](d_x.unsafe_ptr(), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_copy(dst_ptr=x.bitcast[UInt64](), src_buf=d_x)
+    ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
 
@@ -821,7 +821,7 @@ def uniform_device(res: MutPointer[Float64, MutUntrackedOrigin], n: Int, seed: I
     var ctx = _ctx()
     var d = ctx.enqueue_create_buffer[DType.uint64](n)
     ctx.enqueue_function[uniform_kernel](d.unsafe_ptr(), Int64(n), stream_base(seed, stream), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d)
     ctx.synchronize()
     _ = d^
 
@@ -932,7 +932,7 @@ def scatter_device(
         d_dst.unsafe_ptr(), Int64(n_cols), d_src.unsafe_ptr(), Int64(m), Int64(c), d_rows.unsafe_ptr(), Int64(col0),
         d_own.unsafe_ptr(), grid_dim=_blocks(m * c), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=dst.bitcast[UInt64](), src_buf=d_dst)
+    ctx.enqueue_copy(dst_ptr=dst.unsafe_bitcast[UInt64](), src_buf=d_dst)
     ctx.synchronize()
     _ = d_rows^
     _ = d_own^
@@ -1034,7 +1034,7 @@ def onehot_leaves_device(
     if fl[0] != 0:
         raise Error("x_trees onehot_leaves: a row reached a node that is not a leaf column")
     if n_cols > 0:
-        ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_res)
+        ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_res)
         ctx.synchronize()
     _ = d_nodes^
     _ = d_base^
@@ -1608,13 +1608,13 @@ def ovo_vote_device(codes: MutPointer[Int32, MutUntrackedOrigin], confs: MutPoin
     var d_codes = _up_i32(ctx, codes, count)
     var d_confs = ctx.enqueue_create_buffer[DType.uint32](max(1, count))
     if count > 0:
-        ctx.enqueue_copy(dst_buf=d_confs, src_ptr=confs.bitcast[UInt32]())
+        ctx.enqueue_copy(dst_buf=d_confs, src_ptr=confs.unsafe_bitcast[UInt32]())
     var d_res = ctx.enqueue_create_buffer[DType.uint64](max(1, n * k))
     ctx.enqueue_function[ovo_vote_kernel](
         d_codes.unsafe_ptr(), d_confs.unsafe_ptr(), Int64(n), Int64(k), d_res.unsafe_ptr(), grid_dim=_blocks(n),
         block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_res)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_res)
     ctx.synchronize()
     _ = d_codes^
     _ = d_confs^

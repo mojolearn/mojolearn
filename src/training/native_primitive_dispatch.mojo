@@ -143,13 +143,13 @@ def _native_primitive_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             raise Error("neural primitive ABI: null scalar span")
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # small-loop(zero, one or two admitted primitive floats)
-            f.append(fp[i])
+            f.append(fp[unsafe_offset=i])
         if result == 0:
             raise Error("neural primitive ABI: null result")
         # LOOP-NEURAL (2026-12-06): the body itself, not `native_primitive_operation`: `native_primitive_v1` already
         # holds the device's lock, so the second level (one more named-slot lookup and a nested take on every
         # primitive call, i.e. every layer call of a host-driven training step) is not paid.
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = _native_primitive_operation_body(
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = _native_primitive_operation_body(
             op, a, p, f)
         return 0
     except problem:

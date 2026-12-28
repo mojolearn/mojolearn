@@ -68,13 +68,13 @@ def knn_affinity_f32(
         var keys = List[UInt64]()
         for i in range(lo, hi):
             keys.clear()
-            var m = (sptr[i + 1] - sptr[i]) if sparse else n
+            var m = (sptr[unsafe_offset=i + 1] - sptr[unsafe_offset=i]) if sparse else n
             var bad = False
             for q in range(m):
                 var v: Float32
                 var j: Int
                 if sparse:
-                    var e = Int(optr[sptr[i] + q])
+                    var e = Int(optr[unsafe_offset=sptr[unsafe_offset=i] + q])
                     v = vals.unsafe_load(e)
                     j = Int(cols.unsafe_load(e))
                 else:

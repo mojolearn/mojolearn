@@ -1273,10 +1273,10 @@ def _trec_scalar(g: OnnxGraph, t: TRec, mut v: Float64) -> Bool:
     var base = _graph_addr(g, t.buf)
     if base == 0:
         return False
-    var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + t.off)
+    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + t.off)
     var u = UInt64(0)
     for k in range(w):  # cpu-route: model file parsing (bytes of one scalar bound)
-        u |= UInt64(p[k]) << UInt64(8 * k)
+        u |= UInt64(p[unsafe_offset=k]) << UInt64(8 * k)
     if w == 4:
         v = Float64(bitcast[DType.float32](u.cast[DType.uint32]()))
     elif w == 8:
@@ -1488,10 +1488,10 @@ def _static_floats(g: OnnxGraph, name: Int, mut out: List[Float64]) -> Bool:
         return False
     out = List[Float64]()
     for e in range(cnt):  # cpu-route: model file parsing (one scale per axis)
-        var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + rec.off + e * w)
+        var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + rec.off + e * w)
         var u = UInt64(0)
         for k in range(w):  # cpu-route: model file parsing (bytes of one scale)
-            u |= UInt64(p[k]) << UInt64(8 * k)
+            u |= UInt64(p[unsafe_offset=k]) << UInt64(8 * k)
         if w == 4:
             out.append(Float64(bitcast[DType.float32](u.cast[DType.uint32]())))
         elif w == 8:

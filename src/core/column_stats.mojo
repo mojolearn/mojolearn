@@ -436,7 +436,7 @@ def transpose_kernel(
         var r = r0 + ty
         var c = c0 + tx
         if r < n_rows and c < n_cols:
-            tile[ty * (TRANSPOSE_TILE + 1) + tx] = src.unsafe_load(
+            tile[unsafe_offset=ty * (TRANSPOSE_TILE + 1) + tx] = src.unsafe_load(
                 r * n_cols + c
             )
         barrier()
@@ -445,7 +445,7 @@ def transpose_kernel(
         var c2 = r0 + tx
         if r2 < n_cols and c2 < n_rows:
             dst.unsafe_store(
-                r2 * n_rows + c2, tile[tx * (TRANSPOSE_TILE + 1) + ty]
+                r2 * n_rows + c2, tile[unsafe_offset=tx * (TRANSPOSE_TILE + 1) + ty]
             )
         # THE SECOND BARRIER IS NOT DECORATION. The shared tile is REUSED by
         # the next iteration, and without this a thread that has finished

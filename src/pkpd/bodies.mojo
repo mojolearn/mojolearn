@@ -32,8 +32,8 @@ def pk_mm(a: FPtr, ab: Int, b: FPtr, bb: Int, c: FPtr, cb: Int, n: Int):
         for i in range(n):
             var acc = Float32(0)
             for k in range(n):
-                acc = pk_fma(a[ab + i + k * n], b[bb + k + j * n], acc)
-            c[cb + i + j * n] = acc
+                acc = pk_fma(a[unsafe_offset=ab + i + k * n], b[unsafe_offset=bb + k + j * n], acc)
+            c[unsafe_offset=cb + i + j * n] = acc
 
 
 @always_inline
@@ -49,20 +49,20 @@ def pk_mv(a: FPtr, ab: Int, n: Int, x: FPtr, xb: Int, y: FPtr, yb: Int):
 @always_inline
 def pk_copy(src: FPtr, sb: Int, dst: FPtr, db: Int, count: Int):
     for i in range(count):
-        dst[db + i] = src[sb + i]
+        dst[unsafe_offset=db + i] = src[unsafe_offset=sb + i]
 
 
 @always_inline
 def pk_fill(dst: FPtr, db: Int, count: Int, v: Float32):
     for i in range(count):
-        dst[db + i] = v
+        dst[unsafe_offset=db + i] = v
 
 
 @always_inline
 def pk_identity(dst: FPtr, db: Int, n: Int):
     for j in range(n):
         for i in range(n):
-            dst[db + i + j * n] = Float32(1.0) if i == j else Float32(0.0)
+            dst[unsafe_offset=db + i + j * n] = Float32(1.0) if i == j else Float32(0.0)
 
 
 @always_inline
@@ -72,7 +72,7 @@ def pk_onenorm(a: FPtr, ab: Int, n: Int) -> Float32:
     for j in range(n):
         var s = Float32(0)
         for i in range(n):
-            s = pk_a(s, pk_abs(a[ab + i + j * n]))
+            s = pk_a(s, pk_abs(a[unsafe_offset=ab + i + j * n]))
         if s > best:
             best = s
     return best

@@ -55,7 +55,7 @@ def glb_map_kernel(x: FP, y: FP, n: Int32, d: Int32, fi: Int32, power: Float32, 
     var dd = Int(d)
     if i < nn and lbd_live(halt, gated):
         var b = ld(th, dd) if fi != 0 else Float32(0)
-        glm_lb_row_terms(i, y, nn, fa(row_dot(x, i, dd, th, 0), b), power, Int(link), sw != 0, rows, rows + nn)
+        glm_lb_row_terms(i, y, nn, fa(row_dot(x, i, dd, th, 0), b), power, Int(link), sw != 0, rows, rows.unsafe_offset(nn))
     witness_end(wf, woff, nonce)
 
 
@@ -70,7 +70,7 @@ def glb_part_kernel(x: FP, n: Int32, d: Int32, cells: Int32, rows: FP, scr: FP, 
         var bk = q // nt
         var o = q - bk * nt
         var lo = bk * FOLD_BLOCK
-        st(scr, o * nb + bk, glm_lb_part(o, Int(cells), Int(d), x, rows, rows + nn, lo, min(FOLD_BLOCK, nn - lo)))
+        st(scr, o * nb + bk, glm_lb_part(o, Int(cells), Int(d), x, rows, rows.unsafe_offset(nn), lo, min(FOLD_BLOCK, nn - lo)))
     witness_end(wf, woff, nonce)
 
 
@@ -109,7 +109,7 @@ def glb_result_kernel(lw: FP, c: Int32, res: FP, d: Int32, fi: Int32, iters: Int
     var p = dd
     if fi != 0:
         p = dd + 1
-    var th = lw + lbd_th(p, Int(c))
+    var th = lw.unsafe_offset(lbd_th(p, Int(c)))
     var it = Int(iters)
     if j < dd:
         st(res, j, ld(th, j))

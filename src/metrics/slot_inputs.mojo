@@ -177,7 +177,7 @@ struct MetricInputs(Movable):
         self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=st)
         self.ctx.synchronize()
         for i in range(SCAN_WORDS):  # small-loop(SCAN_WORDS: eight status words): one read-back
-            out[i] = h.unsafe_ptr()[i]
+            out[i] = h.unsafe_ptr()[unsafe_offset=i]
         _ = h^
         _ = st^
         return out^

@@ -39,8 +39,8 @@ def object_corners_kernel(x: NdiU64Ptr, g: ImgI32Ptr, low: ImgI32Ptr, high: ImgI
 def value_whole_kernel(x: NdiU64Ptr, flag: ImgI32Ptr, n: Int32):
     """flag[0] = 1 when an element is no whole number (every writer stores the same word)."""
     var t = _gid()
-    if t < Int(n) and not value_whole(x[t]):
-        flag[0] = Int32(1)
+    if t < Int(n) and not value_whole(x[unsafe_offset=t]):
+        flag[unsafe_offset=0] = Int32(1)
 
 
 def value_start_kernel(x: NdiU64Ptr, ids: _U32Ptr, mark: ImgI32Ptr, n: Int32):
@@ -49,26 +49,26 @@ def value_start_kernel(x: NdiU64Ptr, ids: _U32Ptr, mark: ImgI32Ptr, n: Int32):
     if t > Int(n):
         return
     if t == Int(n):
-        mark[t] = Int32(0)
+        mark[unsafe_offset=t] = Int32(0)
     elif t == 0:
-        mark[t] = Int32(1)
+        mark[unsafe_offset=t] = Int32(1)
     else:
-        mark[t] = Int32(0) if value_same(x[Int(ids[t])], x[Int(ids[t - 1])]) else Int32(1)
+        mark[unsafe_offset=t] = Int32(0) if value_same(x[unsafe_offset=Int(ids[unsafe_offset=t])], x[unsafe_offset=Int(ids[unsafe_offset=t - 1])]) else Int32(1)
 
 
 def value_run_kernel(x: NdiU64Ptr, ids: _U32Ptr, before: ImgI32Ptr, start: ImgI32Ptr, value: NdiU64Ptr, n: Int32):
     """The first place and the value of every run, from the runs started before each place."""
     var t = _gid()
-    if t < Int(n) and before[t + 1] != before[t]:
-        start[Int(before[t])] = Int32(t)
-        value[Int(before[t])] = x[Int(ids[t])]
+    if t < Int(n) and before[unsafe_offset=t + 1] != before[unsafe_offset=t]:
+        start[unsafe_offset=Int(before[unsafe_offset=t])] = Int32(t)
+        value[unsafe_offset=Int(before[unsafe_offset=t])] = x[unsafe_offset=Int(ids[unsafe_offset=t])]
 
 
 def value_place_kernel(ids: _U32Ptr, dst: ImgI64Ptr, n: Int32, stride: Int32, d: Int32, axis: Int32):
     """The ordered elements' positions on one axis, the words axis n + t."""
     var t = _gid()
     if t < Int(n):
-        dst[Int(axis) * Int(n) + t] = Int64((Int(ids[t]) // Int(stride)) % Int(d))
+        dst[unsafe_offset=Int(axis) * Int(n) + t] = Int64((Int(ids[unsafe_offset=t]) // Int(stride)) % Int(d))
 
 
 @always_inline

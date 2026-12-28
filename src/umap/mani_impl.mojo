@@ -8,6 +8,6 @@ def mani_same_words(a: MutPointer[UInt32, MutUntrackedOrigin], b: MutPointer[UIn
     """Whether two float32 buffers hold the same bytes (UMAP.transform's
     `x.tobytes() == training.tobytes()`)."""
     for i in range(count):  # native input marshaling: one byte compare of the query against the fitted rows
-        if a[i] != b[i]:
+        if a[unsafe_offset=i] != b[unsafe_offset=i]:
             return False
     return True

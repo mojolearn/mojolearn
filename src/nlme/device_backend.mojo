@@ -76,7 +76,7 @@ def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    nlme_subject_stats(ri, dg, Int(off[t]), Int(off[t + 1]), eta + t * MQ, Int(q), dst + t * ST_STRIDE)
+    nlme_subject_stats(ri, dg, Int(off[unsafe_offset=t]), Int(off[unsafe_offset=t + 1]), eta.unsafe_offset(t * MQ), Int(q), dst.unsafe_offset(t * ST_STRIDE))
 
 
 @always_inline

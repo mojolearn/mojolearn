@@ -297,7 +297,7 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
     if monotonic != 0:
         mono = List[Int32](length=n_cols, fill=Int32(0))
         for c in range(n_cols):  # small-loop(the features' constraint words, once per fit)
-            mono[c] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=monotonic)[c]
+            mono[c] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=monotonic)[unsafe_offset=c]
     comptime if CLASSIFIER:
         var y = read_i32(y_address, n_rows)
         if monotonic != 0:
@@ -722,8 +722,8 @@ def _rf_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows: In
     var left_p = i32_ptr(model[3])
     var leaves_p = f32_ptr(model[4])
     var op = f32_ptr(out_addr)
-    var n_nodes = Int(offsets_p[n_trees])
-    if Int(offsets_p[0]) != 0 or n_nodes < n_trees:
+    var n_nodes = Int(offsets_p[unsafe_offset=n_trees])
+    if Int(offsets_p[unsafe_offset=0]) != 0 or n_nodes < n_trees:
         raise Error(entry + ": tree_offsets must start at 0 and hold at least one node per tree")
     if n_rows == 0:
         return 0

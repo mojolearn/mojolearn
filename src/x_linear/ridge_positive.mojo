@@ -77,12 +77,12 @@ def nn_ff_words(d: Int) -> Int:
 @always_inline
 def nn_control(s: FP, d: Int) -> FP:
     """The control words of a target's `nn_words` scratch."""
-    return s + (d * d + 3 * d)
+    return s.unsafe_offset(d * d + 3 * d)
 
 
 @always_inline
 def nn_ff_control(s: FP, d: Int) -> FP:
-    return s + (2 * d * d + 4 * d)
+    return s.unsafe_offset(2 * d * d + 4 * d)
 
 
 def nn_pivot(held: FP, breach: FP, ctl: FP, d: Int, cap: Int) -> Int:
@@ -130,8 +130,8 @@ def nn_step(t: Team, g: FP, b: FP, d: Int, alpha: Float32, tol: Float32, cap: In
     `nn_words` scratch (largest index written nn_words(d) - 1). Every value is one thread's; the state is the lead's,
     in every thread."""
     var wo = d * d
-    var held = s + (wo + d)
-    var breach = s + (wo + 2 * d)
+    var held = s.unsafe_offset(wo + d)
+    var breach = s.unsafe_offset(wo + 2 * d)
     var ctl = nn_control(s, d)
     for c in range(t.tid, d * d, t.nt):
         var j = c // d
@@ -209,11 +209,11 @@ def nn_ff_step(d: Int, t_n: Int, tt: Int, alpha: Float32, tol: Float32, cap: Int
     var gofs = d + t_n
     var xofs = gofs + d * d
     var fh = s
-    var fl = s + d * d
-    var wh = s + 2 * d * d
-    var wl = wh + d
-    var held = wl + d
-    var breach = held + d
+    var fl = s.unsafe_offset(d * d)
+    var wh = s.unsafe_offset(2 * d * d)
+    var wl = wh.unsafe_offset(d)
+    var held = wl.unsafe_offset(d)
+    var breach = held.unsafe_offset(d)
     var ctl = nn_ff_control(s, d)
     var factored = False
     for _ in range(2):  # small-loop(the block as it is; once more with the floor when it is singular without a penalty)
@@ -263,8 +263,8 @@ def nn_ff_step(d: Int, t_n: Int, tt: Int, alpha: Float32, tol: Float32, cap: Int
 
 def nn_ff_take(d: Int, t_n: Int, tt: Int, fi: Bool, st_h: FP, st_l: FP, s: FP, res: FP):
     """`nn_take` of a float-float target, by `ridge_ff_solve`'s chain."""
-    var wh = s + 2 * d * d
-    var wl = wh + d
+    var wh = s.unsafe_offset(2 * d * d)
+    var wl = wh.unsafe_offset(d)
     var acc = ff_of(Float32(0))
     for j in range(d):
         var w = ff_ld(wh, wl, j)

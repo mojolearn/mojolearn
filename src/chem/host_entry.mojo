@@ -156,7 +156,7 @@ def _utf8(address: Int, count: Int) -> String:
     var held = List[UInt8](capacity=count + 1)
     var src = _BYTES(unsafe_from_address=address)
     for i in range(count):  # small-loop(a name's bytes)
-        held.append(src[i])
+        held.append(src[unsafe_offset=i])
     held.append(UInt8(0))
     var text = unsafe_string_from_utf8_cstr(held.unsafe_ptr())
     _ = len(held)
@@ -172,7 +172,7 @@ def _split(address: Int, m: Int, t: Int, who: String, name: String) raises -> _T
     var offs = List[Int64](length=m + 1, fill=Int64(0))
     var k = 0
     for i in range(t):  # the bytes once (input conversion)
-        var c = src[i]
+        var c = src[unsafe_offset=i]
         if c == 0:
             k += 1
             if k > m:
@@ -180,7 +180,7 @@ def _split(address: Int, m: Int, t: Int, who: String, name: String) raises -> _T
             offs[k] = Int64(len(bytes))
         else:
             bytes.append(c)
-    if k != m or (t > 0 and src[t - 1] != 0) or (t == 0 and m > 0):
+    if k != m or (t > 0 and src[unsafe_offset=t - 1] != 0) or (t == 0 and m > 0):
         raise Error("ValueError: mojolearn core C API: " + who + "(): " + name + " is a TEXT array of " + String(m)
                     + " NUL-ended UTF-8 values in its " + String(t) + " bytes; the buffer holds "
                     + String(k if k <= m else m + 1) + (" or more" if k > m else "") + " values")
@@ -192,10 +192,10 @@ def _split(address: Int, m: Int, t: Int, who: String, name: String) raises -> _T
 def _smiles(a: _API, q: _API, who: String, name: String) raises -> MolBatch:
     """The door's `_smiles_batch` over a TEXT argument: no molecules refused, then the SMILES read on the host cores
     (chem/chem_host.mojo `host_read_smiles`)."""
-    var m = q[0]
+    var m = q[unsafe_offset=0]
     if m == 0:
         raise Error("ValueError: " + who + ": no molecules were given")
-    var text = _split(a[0], m, q[1], who, name)
+    var text = _split(a[unsafe_offset=0], m, q[unsafe_offset=1], who, name)
     var batch = host_read_smiles(Int(text.bytes.unsafe_ptr()), Int(text.offs.unsafe_ptr()), m, who)
     _ = len(text.bytes)  # read in place by the reader above
     _ = len(text.offs)
@@ -204,7 +204,7 @@ def _smiles(a: _API, q: _API, who: String, name: String) raises -> MolBatch:
 
 def _graph_given(a: _API, q: _API) -> Bool:
     """The call gives `molecules` as the graph record's arrays (its atom_ptr lent, or its length bound)."""
-    return a[CHEM_FN_GRAPH_SLOT] != 0 or q[CHEM_FN_GRAPH_PTR_INT] > 0
+    return a[unsafe_offset=CHEM_FN_GRAPH_SLOT] != 0 or q[unsafe_offset=CHEM_FN_GRAPH_PTR_INT] > 0
 
 
 def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
@@ -213,10 +213,10 @@ def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
     the reader's layout (chem/graph.mojo GL), then `host_check` molecule by molecule on the host cores, its lowest
     refused molecule raising in the door's words. Each array's length is its shape symbol's (the generic call checks
     the lent arrays against them)."""
-    var ptrs = q[CHEM_FN_GRAPH_PTR_INT]
+    var ptrs = q[unsafe_offset=CHEM_FN_GRAPH_PTR_INT]
     if ptrs < 1:
         raise Error("ValueError: " + who + ": atom_ptr and bond_ptr must have one more entry than molecules")
-    var l = GL(ptrs - 1, q[CHEM_FN_GRAPH_ATOMS_INT], q[CHEM_FN_GRAPH_BONDS_INT])
+    var l = GL(ptrs - 1, q[unsafe_offset=CHEM_FN_GRAPH_ATOMS_INT], q[unsafe_offset=CHEM_FN_GRAPH_BONDS_INT])
     if l.m < 1:
         raise Error("ValueError: " + who + ": no molecules were given")
     var words = List[Int32](length=max(l.graph_words(), 1), fill=Int32(0))
@@ -226,11 +226,11 @@ def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
         var count = l.m + 1 if (k == 0 or k == 6) else (l.b if k >= 7 else l.a)
         if count == 0:
             continue  # no bonds: nothing lent (the door admitted no empty array)
-        var src = a[CHEM_FN_GRAPH_SLOT + k]
+        var src = a[unsafe_offset=CHEM_FN_GRAPH_SLOT + k]
         if src == 0:
             raise Error("TypeError: " + who + ": molecules must be SMILES strings or a molecular graph record "
                         + "(read_smiles); the record has no " + _graph_field(k))
-        unsafe_memcpy(dest=words.unsafe_ptr() + starts[k], src=_I32P(unsafe_from_address=src), count=count)
+        unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(starts[k]), src=_I32P(unsafe_from_address=src), count=count)
     var batch = MolBatch(words^, l.m, l.a, l.b)
     host_check(batch.address(), l, who)
     return batch^
@@ -247,7 +247,7 @@ def _graph_field(k: Int) -> String:
 def _molecules(a: _API, q: _API, who: String) raises -> MolBatch:
     """UNPACK of `molecules` (the door's `_molecules`): SMILES text, or the graph record's arrays; both refused."""
     if _graph_given(a, q):
-        if a[0] != 0:
+        if a[unsafe_offset=0] != 0:
             raise Error("TypeError: mojolearn core C API: " + who + "(): molecules is SMILES text or a molecular graph "
                         + "record's arrays, not both")
         return _graph(a, q, who)
@@ -261,7 +261,7 @@ def _run(device: Int, r: ChemRequest) raises:
         run_request_host(r)
         return
     var words = r.write()
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=device)[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=device)[unsafe_offset=0]
     _ = native_descriptor_call(call, CHEM_OP_DEVICE_RUN, [Int(words.unsafe_ptr())], [len(words)], List[Float64]())
     _ = len(words)  # read in place by the device entry above
 
@@ -279,10 +279,10 @@ def _read_smiles(a: _API, q: _API) raises -> Int:
     var who = String("read_smiles")
     var batch = _smiles(a, q, who, "smiles")
     var l = batch.layout()
-    var t = q[1]
+    var t = q[unsafe_offset=1]
     _check_out(l.a <= t and l.b <= t, "the graph's atoms or bonds exceed the outputs' bound")
     for k in range(10):  # small-loop(the record's ten fields)
-        _check_out(a[2 + k] != 0, "an output of read_smiles has no buffer")
+        _check_out(a[unsafe_offset=2 + k] != 0, "an output of read_smiles has no buffer")
     var src = batch.words.unsafe_ptr()
     var starts = List[Int](capacity=10)
     starts.append(l.atom_ptr())
@@ -298,11 +298,11 @@ def _read_smiles(a: _API, q: _API) raises -> Int:
     for k in range(10):  # small-loop(the record's ten fields: one copy each)
         var count = l.m + 1 if (k == 0 or k == 6) else (l.b if k >= 7 else l.a)
         if count > 0:
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[2 + k]), src=src + starts[k], count=count)
-    _check_out(a[CHEM_FN_COUNTS_SLOT] != 0, "read_smiles names no count words")
-    var counts = _I64P(unsafe_from_address=a[CHEM_FN_COUNTS_SLOT])
-    counts[0] = Int64(l.a)
-    counts[1] = Int64(l.b)
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[unsafe_offset=2 + k]), src=src.unsafe_offset(starts[k]), count=count)
+    _check_out(a[unsafe_offset=CHEM_FN_COUNTS_SLOT] != 0, "read_smiles names no count words")
+    var counts = _I64P(unsafe_from_address=a[unsafe_offset=CHEM_FN_COUNTS_SLOT])
+    counts[unsafe_offset=0] = Int64(l.a)
+    counts[unsafe_offset=1] = Int64(l.b)
     _ = len(batch.words)
     return l.m
 
@@ -318,8 +318,8 @@ def _fp_size_ok(f: Int) -> Bool:
 
 def _fp_out(a: _API, q: _API, fp_size: Int, count: Bool) raises -> Int:
     """The fingerprint output the door's `_fp_out` makes: packed uint8 rows (address 2) or uint32 counts (3)."""
-    _check_out(q[9] == fp_size // 8 and q[10] == fp_size, "the fingerprint outputs are not sized by fp_size")
-    var dst = a[3] if count else a[2]
+    _check_out(q[unsafe_offset=9] == fp_size // 8 and q[unsafe_offset=10] == fp_size, "the fingerprint outputs are not sized by fp_size")
+    var dst = a[unsafe_offset=3] if count else a[unsafe_offset=2]
     _check_out(dst != 0, "the fingerprint output has no buffer")
     return dst
 
@@ -327,18 +327,18 @@ def _fp_out(a: _API, q: _API, fp_size: Int, count: Bool) raises -> Int:
 def _morgan(a: _API, q: _API) raises:
     """`morgan_fingerprint` in the door's order (bindings/chem_door.mojo:308-331)."""
     var who = String("morgan_fingerprint")
-    var radius = q[3]
+    var radius = q[unsafe_offset=3]
     chem_check_radius(radius, who)
-    var fp_size = q[4]
+    var fp_size = q[unsafe_offset=4]
     chem_check_fp_size(fp_size, who)
-    var count = q[5] != 0
-    chem_check_unsupported(q[6] != 0, who,
+    var count = q[unsafe_offset=5] != 0
+    chem_check_unsupported(q[unsafe_offset=6] != 0, who,
                            "include_chirality=True is not supported (SMILES stereo marks are read and not kept); use include_chirality=False")
-    var redundant = q[7]
+    var redundant = q[unsafe_offset=7]
     var batch = _molecules(a, q, who)
     var l = batch.layout()
     var dst = _fp_out(a, q, fp_size, count)
-    _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MORGAN, l, batch.address(), dst, radius, fp_size,
+    _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MORGAN, l, batch.address(), dst, radius, fp_size,
                                              1 if count else 0, 1 if redundant != 0 else 0))
     _ = len(batch.words)
 
@@ -346,17 +346,17 @@ def _morgan(a: _API, q: _API) raises:
 def _paths(a: _API, q: _API) raises:
     """`path_fingerprint` in the door's order (bindings/chem_door.mojo:334-355)."""
     var who = String("path_fingerprint")
-    var min_path = q[3]
-    var max_path = q[4]
+    var min_path = q[unsafe_offset=3]
+    var max_path = q[unsafe_offset=4]
     chem_check_paths(min_path, max_path, who)
-    var fp_size = q[5]
+    var fp_size = q[unsafe_offset=5]
     chem_check_fp_size(fp_size, who)
-    var count = q[6] != 0
-    chem_check_unsupported(q[7] != 0, who, "branched_paths=True is not supported; use branched_paths=False (linear paths)")
+    var count = q[unsafe_offset=6] != 0
+    chem_check_unsupported(q[unsafe_offset=7] != 0, who, "branched_paths=True is not supported; use branched_paths=False (linear paths)")
     var batch = _molecules(a, q, who)
     var l = batch.layout()
     var dst = _fp_out(a, q, fp_size, count)
-    _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_PATH, l, batch.address(), dst, min_path, max_path, fp_size,
+    _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_PATH, l, batch.address(), dst, min_path, max_path, fp_size,
                                              1 if count else 0))
     _ = len(batch.words)
 
@@ -369,27 +369,27 @@ def _descriptors(a: _API, q: _API) raises:
     molecules, the full block on the column, the requested columns in the caller's order."""
     var who = String("molecular_descriptors")
     var cols = List[Int]()
-    if a[1] == 0:
+    if a[unsafe_offset=1] == 0:
         for k in range(DESC_COUNT):  # small-loop(the fixed descriptor columns)
             cols.append(k)
     else:
-        var count = q[9]
+        var count = q[unsafe_offset=9]
         if count < 1:
             raise Error("ValueError: " + who + ": names is empty")
-        var names = _split(a[1], count, q[10], who, "names")
+        var names = _split(a[unsafe_offset=1], count, q[unsafe_offset=10], who, "names")
         for i in range(count):  # small-loop(the caller's column names)
             cols.append(chem_descriptor_column(names.value(i), who))
     var batch = _molecules(a, q, who)
     var l = batch.layout()
-    _check_out(q[11] == len(cols) and a[2] != 0, "the descriptor output is not sized by the names")
-    if a[1] == 0:
-        _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_DESC, l, batch.address(), a[2], 0, 0, 0, 0))
+    _check_out(q[unsafe_offset=11] == len(cols) and a[unsafe_offset=2] != 0, "the descriptor output is not sized by the names")
+    if a[unsafe_offset=1] == 0:
+        _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_DESC, l, batch.address(), a[unsafe_offset=2], 0, 0, 0, 0))
         _ = len(batch.words)
         return
     var full = List[Float32](length=max(l.m * DESC_COUNT, 1), fill=Float32(0.0))
-    _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_DESC, l, batch.address(), Int(full.unsafe_ptr()), 0, 0, 0, 0))
+    _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_DESC, l, batch.address(), Int(full.unsafe_ptr()), 0, 0, 0, 0))
     _ = len(batch.words)
-    chem_descriptor_select(Int(full.unsafe_ptr()), a[2], l.m, cols)
+    chem_descriptor_select(Int(full.unsafe_ptr()), a[unsafe_offset=2], l.m, cols)
     _ = len(full)  # src reads full's words: keep it alive past the copy
 
 
@@ -430,7 +430,7 @@ def _lower_ascii(var text: String) -> String:
 
 def _metric(a: _API, q: _API, who: String) raises -> Int:
     """The metric word of the lent metric text (the door: `fp_metric_word(metric.lower())`)."""
-    var text = _utf8(a[CHEM_FN_METRIC_SLOT], q[8]) if a[CHEM_FN_METRIC_SLOT] != 0 else String("")
+    var text = _utf8(a[unsafe_offset=CHEM_FN_METRIC_SLOT], q[unsafe_offset=8]) if a[unsafe_offset=CHEM_FN_METRIC_SLOT] != 0 else String("")
     return fp_metric_word(_lower_ascii(text^), who)
 
 
@@ -438,20 +438,20 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
     """The door's `fp_input` (bindings/fingerprint_input_unpack.mojo:42-87) over a C array: Tanimoto takes integer
     words as their bytes (uint8, int32, int64; a float array refused in its words), MinMax float32 counts (any other
     dtype converted once, as admit_typed's '<f4')."""
-    var n = q[0]
-    var c = q[1]
-    var lent = CHEM_LENT_WORDS if on_device(q[2]) else CHEM_LENT_NONE  # float32 or int32 words
-    var dtype = q[2] & ~DEVICE_ARRAY_BIT
+    var n = q[unsafe_offset=0]
+    var c = q[unsafe_offset=1]
+    var lent = CHEM_LENT_WORDS if on_device(q[unsafe_offset=2]) else CHEM_LENT_NONE  # float32 or int32 words
+    var dtype = q[unsafe_offset=2] & ~DEVICE_ARRAY_BIT
     if metric == FP_MINMAX:
         fp_shape_check(who, n, c, "fingerprints")
         if dtype == MEMBER_F32:
-            return _Prints(a[0], n, c, List[Float32](), lent)
+            return _Prints(a[unsafe_offset=0], n, c, List[Float32](), lent)
         if lent != CHEM_LENT_NONE:
-            return _Prints(a[0], n, c, List[Float32](), CHEM_LENT_COUNTS)  # int32 counts converted where they lie
+            return _Prints(a[unsafe_offset=0], n, c, List[Float32](), CHEM_LENT_COUNTS)  # int32 counts converted where they lie
         var held = List[Float32](length=max(n * c, 1), fill=Float32(0.0))
         if dtype == MEMBER_U8:
             # uint8 counts widened once across the host's cores (member_convert takes no uint8), _U8_ROWS rows a task
-            var src = _BYTES(unsafe_from_address=a[0])
+            var src = _BYTES(unsafe_from_address=a[unsafe_offset=0])
             var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
             var rows = n
             var width = c
@@ -459,11 +459,11 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
             def task(k: Int) {imm src, imm dst, imm width, imm rows}:
                 for i in range(k * _U8_ROWS, min((k + 1) * _U8_ROWS, rows)):  # the task's rows
                     for j in range(width):  # one row's counts
-                        dst[i * width + j] = Float32(Int(src[i * width + j]))
+                        dst[unsafe_offset=i * width + j] = Float32(Int(src[unsafe_offset=i * width + j]))
 
             host_parallelize(task, (rows + _U8_ROWS - 1) // _U8_ROWS, 2 * rows * width)
         else:
-            member_convert(a[0], dtype, c, Int(held.unsafe_ptr()), MEMBER_F32, n, c, False)
+            member_convert(a[unsafe_offset=0], dtype, c, Int(held.unsafe_ptr()), MEMBER_F32, n, c, False)
         return _Prints(Int(held.unsafe_ptr()), n, c, held^)
     var item = 1 if dtype == MEMBER_U8 else (4 if dtype == MEMBER_I32 else (8 if dtype == MEMBER_I64 else 0))
     if item == 0:
@@ -471,7 +471,7 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
                     + "(numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) or boolean "
                     + "rows with one column per bit, got an array of kind 'f'")
     fp_shape_check(who, n, c * item, "fingerprints")
-    return _Prints(a[0], n, c * item, List[Float32](), lent)
+    return _Prints(a[unsafe_offset=0], n, c * item, List[Float32](), lent)
 
 
 def _butina(a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises:
@@ -479,24 +479,24 @@ def _butina(a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises
     members (centroid first, clusters in opening order) and the k + 1 offsets of the clusters into them."""
     var who = String("butina_clustering")
     var metric = _metric(a, q, who)
-    var thresh = f[0]
+    var thresh = f[unsafe_offset=0]
     chem_check_thresh(thresh, who)
-    chem_check_unsupported(q[3] != 0, who, "reordering=True is not supported; use reordering=False")
+    chem_check_unsupported(q[unsafe_offset=3] != 0, who, "reordering=True is not supported; use reordering=False")
     var x = _prints(a, q, metric, who)
     var n = x.rows
     var t32: List[Float32] = [Float32(thresh)]
     var members = List[Int32](length=max(n, 1), fill=Int32(0))
     var starts = List[Int32](length=n + 2, fill=Int32(0))
-    _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_BUTINA, GL(n, x.width, metric), x.address,
+    _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_BUTINA, GL(n, x.width, metric), x.address,
                                              Int(members.unsafe_ptr()), Int(starts.unsafe_ptr()),
                                              Int(t32.unsafe_ptr()), 0, x.lent))
     _ = len(x.held)
     _ = len(t32)
     var k = Int(starts[n + 1])
-    _check_out(a[2] != 0 and a[3] != 0 and a[CHEM_FN_COUNTS_SLOT] != 0 and k <= n, "the clusters have no buffers")
-    chem_picks_widen(members, a[2], n)  # the members as int64 words (PACK's ints)
-    chem_picks_widen(starts, a[3], k + 1)  # the k + 1 offsets: cluster c is members[offsets[c] : offsets[c + 1]]
-    _I64P(unsafe_from_address=a[CHEM_FN_COUNTS_SLOT])[0] = Int64(k + 1)
+    _check_out(a[unsafe_offset=2] != 0 and a[unsafe_offset=3] != 0 and a[unsafe_offset=CHEM_FN_COUNTS_SLOT] != 0 and k <= n, "the clusters have no buffers")
+    chem_picks_widen(members, a[unsafe_offset=2], n)  # the members as int64 words (PACK's ints)
+    chem_picks_widen(starts, a[unsafe_offset=3], k + 1)  # the k + 1 offsets: cluster c is members[offsets[c] : offsets[c + 1]]
+    _I64P(unsafe_from_address=a[unsafe_offset=CHEM_FN_COUNTS_SLOT])[unsafe_offset=0] = Int64(k + 1)
 
 
 def _maxmin(a: _API, q: _API) raises:
@@ -505,13 +505,13 @@ def _maxmin(a: _API, q: _API) raises:
     var metric = _metric(a, q, who)
     var x = _prints(a, q, metric, who)
     var n = x.rows
-    var pick_size = q[3]
+    var pick_size = q[unsafe_offset=3]
     chem_check_pick_size(pick_size, n, who)
     var first = List[Int]()
-    if a[1] != 0:
-        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[1])
-        for i in range(q[7]):  # small-loop(the caller's first picks)
-            var v = given[i]
+    if a[unsafe_offset=1] != 0:
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1])
+        for i in range(q[unsafe_offset=7]):  # small-loop(the caller's first picks)
+            var v = given[unsafe_offset=i]
             if not (v == v) or Float64(Int(v)) != v:
                 # Python's operator.index of a non-integral number
                 raise Error("TypeError: 'float' object cannot be interpreted as an integer")
@@ -520,16 +520,16 @@ def _maxmin(a: _API, q: _API) raises:
             first.append(p)
         chem_check_first_count(len(first), pick_size, who)
     var seed = UInt64(0)
-    if q[4] != CHEM_FN_NONE:
-        seed = chem_check_seed(q[4], who)
-    _check_out(a[2] != 0 and q[9] == pick_size, "maxmin_pick's picks are not sized by pick_size")
+    if q[unsafe_offset=4] != CHEM_FN_NONE:
+        seed = chem_check_seed(q[unsafe_offset=4], who)
+    _check_out(a[unsafe_offset=2] != 0 and q[unsafe_offset=9] == pick_size, "maxmin_pick's picks are not sized by pick_size")
     var picks = List[Int32](length=max(pick_size, 1), fill=Int32(-1))
     var n_first = maxmin_seed_picks(picks, first, pick_size, seed, n)
-    _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MAXMIN, GL(n, x.width, metric), x.address, Int(picks.unsafe_ptr()),
+    _run(a[unsafe_offset=CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MAXMIN, GL(n, x.width, metric), x.address, Int(picks.unsafe_ptr()),
                                              pick_size, n_first, 0, x.lent))
     _ = len(x.held)
     chem_maxmin_check_found(picks, pick_size, who)
-    chem_picks_widen(picks, a[2], pick_size)
+    chem_picks_widen(picks, a[unsafe_offset=2], pick_size)
 
 
 # ---------------------------------------------------------------- the size call and the entry
@@ -537,28 +537,28 @@ def _maxmin(a: _API, q: _API) raises:
 
 def _sizes(op: Int, a: _API, q: _API) raises:
     """THE SIZE CALL (module note): the symbols this entry decides, into the size words at address 15."""
-    if not a[CHEM_FN_SIZES_SLOT]:
+    if not a[unsafe_offset=CHEM_FN_SIZES_SLOT]:
         raise Error("RuntimeError: chem function entry: the size call names no size words")
-    var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[CHEM_FN_SIZES_SLOT])
-    if (op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS or op == CHEM_FN_DESCRIPTORS) and s[0] < 1 and (
-            q[CHEM_FN_GRAPH_PTR_INT] > 0):
+    var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=CHEM_FN_SIZES_SLOT])
+    if (op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS or op == CHEM_FN_DESCRIPTORS) and s[unsafe_offset=0] < 1 and (
+            q[unsafe_offset=CHEM_FN_GRAPH_PTR_INT] > 0):
         # the graph record form (lane parity-large-a): no SMILES text binds m; the molecules are atom_ptr's entries
         # less one (dims order: m first in each of the three)
-        s[0] = Int64(q[CHEM_FN_GRAPH_PTR_INT] - 1)
+        s[unsafe_offset=0] = Int64(q[unsafe_offset=CHEM_FN_GRAPH_PTR_INT] - 1)
     if op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS:
-        var fp_size = q[4] if op == CHEM_FN_MORGAN else q[5]
+        var fp_size = q[unsafe_offset=4] if op == CHEM_FN_MORGAN else q[unsafe_offset=5]
         var ok = _fp_size_ok(fp_size)
-        s[_FP_W] = Int64(fp_size // 8 if ok else 0)
-        s[_FP_F] = Int64(fp_size if ok else 0)
+        s[unsafe_offset=_FP_W] = Int64(fp_size // 8 if ok else 0)
+        s[unsafe_offset=_FP_F] = Int64(fp_size if ok else 0)
     elif op == CHEM_FN_DESCRIPTORS:
-        var names = Int(s[_DESC_Q])
-        s[_DESC_C] = Int64(names if names >= 0 else DESC_COUNT)
+        var names = Int(s[unsafe_offset=_DESC_Q])
+        s[unsafe_offset=_DESC_C] = Int64(names if names >= 0 else DESC_COUNT)
     elif op == CHEM_FN_MAXMIN:
         # the picks: pick_size when the call will take it (0 <= pick_size <= n), else 0 (the call refuses it, so
         # nothing is allocated at a caller's out-of-range size first)
-        var n = Int(s[_PICK_N])
-        var pick_size = q[3]
-        s[_PICK_P] = Int64(pick_size if pick_size >= 0 and pick_size <= n else 0)
+        var n = Int(s[unsafe_offset=_PICK_N])
+        var pick_size = q[unsafe_offset=3]
+        s[unsafe_offset=_PICK_P] = Int64(pick_size if pick_size >= 0 and pick_size <= n else 0)
 
 
 def chem_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -581,7 +581,7 @@ def chem_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             _sizes(op, a, q)
         else:
             var graph_op = op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS or op == CHEM_FN_DESCRIPTORS
-            if not a[0] and not (graph_op and _graph_given(a, q)):
+            if not a[unsafe_offset=0] and not (graph_op and _graph_given(a, q)):
                 raise Error("RuntimeError: chem function entry: the request layout differs")
             if op == CHEM_FN_READ_SMILES:
                 word = function_ran_on_cpu(_read_smiles(a, q))  # (a text read: host code on every device)

@@ -649,14 +649,14 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     # the state is built here, outside the store's lock (a default state has the reports unset, no radius RESULT,
     # no resident handle and no index), then minted (core/member_store.mojo)
     var state = NeighborsMemberSlot()
-    state.regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
-    state.kind = Int(words[0])
-    state.unsupervised = words[0] == 2.0
-    state.k = Int(words[1])
-    state.metric = Int(words[2])
-    state.metric_arg = words[3]
-    state.weights = Int(words[4])
-    state.query_tile = Int(words[5])
+    state.regressor = words[unsafe_offset=0] == 1.0 or words[unsafe_offset=0] == Float64(NB_KIND_RADIUS_REGRESSOR)
+    state.kind = Int(words[unsafe_offset=0])
+    state.unsupervised = words[unsafe_offset=0] == 2.0
+    state.k = Int(words[unsafe_offset=1])
+    state.metric = Int(words[unsafe_offset=2])
+    state.metric_arg = words[unsafe_offset=3]
+    state.weights = Int(words[unsafe_offset=4])
+    state.query_tile = Int(words[unsafe_offset=5])
     # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
     # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
     # classifier's outlier rule [5]; the reports unset
@@ -687,7 +687,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     if state.kind <= 2:
         # w520-s2: scikit-learn's minkowski rule (`knn_effective_metric_code`) and `effective_metric_` /
         # `effective_metric_params_` of the k-NN kinds, once here (-1: no metric input check, no effective metric)
-        state.metric = knn_effective_metric_code(state.metric, words[3])
+        state.metric = knn_effective_metric_code(state.metric, words[unsafe_offset=3])
         if state.metric >= 0:
             state.effective[0] = Int32(state.metric)
             if state.space.form != MSPACE_FORM_NONE or state.space.p_given:
@@ -697,32 +697,32 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
                     state.effective[0] = Int32(_METRIC_SEUCLIDEAN if matrix == 1 else _METRIC_MAHALANOBIS)
                 elif weighted:
                     state.effective[0] = Int32(KNN_DIST_LP)
-                state.metric_params = metric_params_packed(state.space, words[3],
+                state.metric_params = metric_params_packed(state.space, words[unsafe_offset=3],
                     weighted or state.metric == KNN_DIST_LP)
             elif state.metric == KNN_DIST_LP:
-                state.metric_params.append(words[3])  # {'p': p} for minkowski at any p but 1 and 2
-    state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(state.metric)
+                state.metric_params.append(words[unsafe_offset=3])  # {'p': p} for minkowski at any p but 1 and 2
+    state.rbc_metric = Int(words[unsafe_offset=2]) if state.kind >= 3 else _rbc_code(state.metric)
     if member_form and (state.kind == NB_KIND_RADIUS_CLASSIFIER or state.kind == NB_KIND_RADIUS_REGRESSOR):
         # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
         # the cover's code in the low bits, `effective_metric_`'s text code once here
-        var spelled = Int(words[2])
+        var spelled = Int(words[unsafe_offset=2])
         if spelled >= 0 and spelled < KNN_DIST_FP_TANIMOTO:
             state.rbc_metric = spelled & _COVER_BITS
             state.metric = state.rbc_metric
-            state.effective[0] = Int32(_effective_metric_code(spelled, words[3]))
+            state.effective[0] = Int32(_effective_metric_code(spelled, words[unsafe_offset=3]))
             if state.space.form != MSPACE_FORM_NONE or state.space.p_given:
                 # lane w709: as the k-NN kinds above
                 if matrix != 0:
                     state.effective[0] = Int32(_EFFECTIVE_SEUCLIDEAN if matrix == 1 else _EFFECTIVE_MAHALANOBIS)
                 elif state.space.form == MSPACE_FORM_W:
                     state.effective[0] = Int32(_EFFECTIVE_MINKOWSKI)
-                state.metric_params = metric_params_packed(state.space, words[3],
+                state.metric_params = metric_params_packed(state.space, words[unsafe_offset=3],
                     Int(state.effective[0]) == _EFFECTIVE_MINKOWSKI)
             elif Int(state.effective[0]) == _EFFECTIVE_MINKOWSKI:
                 # lane lack-b3: effective_metric_params_ {'p': p} (the door's `_effective_metric`), once here
-                state.metric_params.append(words[3])
+                state.metric_params.append(words[unsafe_offset=3])
     state.radius = radius
-    state.outlier = Int(words[5]) if member_form and state.kind == NB_KIND_RADIUS_CLASSIFIER else 0
+    state.outlier = Int(words[unsafe_offset=5]) if member_form and state.kind == NB_KIND_RADIUS_CLASSIFIER else 0
     state.member_form = member_form
     if algorithm >= NEIGHBOR_ALGORITHM_KD_TREE:
         # THE TREE ROUTE (lane w749a): 'kd_tree' / 'ball_tree' / 'auto' of the member form (a tree named with a
@@ -817,7 +817,7 @@ def _search_tree(slot: _SlotPtr, estimator: String, kind: Int) raises:
     first searches build once. A built tree costs one load and one compare a search."""
     if slot[].search.built and slot[].search.built_kind == kind:
         return
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].mint_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].mint_lock)))
     shared_slot_wait_lock(lock)
     try:
         if not (slot[].search.built and slot[].search.built_kind == kind):
@@ -1395,10 +1395,10 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
                 raise Error("member ABI: a " + _name(slot) + " fit with a given outlier_label reads its (column, "
                     + "code) block from the core")
             var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
-                Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0])
+                Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
             slot[].outlier_given = List[Int32](length=2 * outputs, fill=Int32(0))
             for k in range(2 * outputs):  # small-loop(two words per output)
-                slot[].outlier_given[k] = given[k]
+                slot[].outlier_given[k] = given[unsafe_offset=k]
         elif len(slot[].outlier_given) != 2 * outputs:
             raise Error("ValueError: mojolearn: the fitted " + _name(slot) + " was made with a given outlier_label; "
                 + "the restored state holds " + String(len(slot[].outlier_given) // 2) + " of its " + String(outputs)
@@ -1926,11 +1926,11 @@ def _resident_handle(slot: _SlotPtr, route: DeviceRoute) raises -> Int:
     BEFORE the slot's `mint_lock`, so every path takes the two in one order: the C path's `member_call` already
     holds the device lock (this take is a nested level: one load, one add). Paid on the mint only (once per state and
     route): the minted handle's acquire load above returns before any lock."""
-    var cell = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
+    var cell = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))
     var seen = Int(Atomic.load[ordering=Ordering.ACQUIRE](cell))
     if seen != 0 and entry_ref_same(slot[].handle_entry, route.entry):
         return seen
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].mint_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].mint_lock)))
     var handle = 0
     var device = DeviceWorkHold(device_work_at(route.vendor))
     try:
@@ -2040,7 +2040,7 @@ def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
     method, given or default), else `default` (a call made without keywords)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
         return default
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[at]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=at]
 
 
 def _lowest_i32(address: Int, count: Int) raises -> Int:
@@ -3288,15 +3288,15 @@ def _ann_search_flags(call: _CallPtr, owner: String, n: Int) raises -> Int:
     a filter."""
     if call[].array_count < 1 or call[].arrays == 0:
         return 0
-    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0]
     if data == 0:
         return 0
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[0]) if (
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[unsafe_offset=0]) if (
         call[].array_ranks != 0) else 1
-    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[0] if (
+    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[unsafe_offset=0] if (
         call[].array_shapes != 0) else 0
-    var length = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[0]) if extents != 0 else -1
-    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[0]) if (
+    var length = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[unsafe_offset=0]) if extents != 0 else -1
+    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[unsafe_offset=0]) if (
         call[].array_dtypes != 0) else -1
     # the dtype word's low byte is the MEMBER dtype (bool and uint8 alike: one byte); 256 is column-major, which a
     # rank-1 view does not need
@@ -3316,21 +3316,21 @@ def _ivf_search_flags(call: _CallPtr, n: Int) raises -> Int:
     one flag per indexed row. Once per search; nothing for a search without a filter."""
     if call[].array_count < 1 or call[].arrays == 0:
         return 0
-    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0]
     if data == 0:
         return 0
-    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[0]) if (
+    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[unsafe_offset=0]) if (
         call[].array_dtypes != 0) else -1
     var byte_kind = word & 255
     if byte_kind != _IVF_FILTER_BOOL and byte_kind != _ANN_FILTER_DTYPE:
         raise Error("ValueError: IVF filter must have boolean dtype")
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[0]) if (
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[unsafe_offset=0]) if (
         call[].array_ranks != 0) else 1
     if rank != 1:
         raise Error("mojolearn: filter must be 1-D, got " + String(rank) + "-D")
-    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[0] if (
+    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[unsafe_offset=0] if (
         call[].array_shapes != 0) else 0
-    var length = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[0]) if extents != 0 else -1
+    var length = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[unsafe_offset=0]) if extents != 0 else -1
     if length != n:
         raise Error("ValueError: IVF filter must have one flag per indexed row")
     return data
@@ -3437,7 +3437,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
             var options = List[Float64](capacity=6)
             for i in range(6):  # small-loop(the six fit option words, once per fit)
-                options.append(given[i])
+                options.append(given[unsafe_offset=i])
             options[3] = Float64(slot[].ivf_metric)  # lane w19-core: the state's metric (NEW word 5), not an option word
             handle = ivf_member_fit(slot[].ann, entry, on_device, options, x.data, x.rows, x.cols)
         else:
@@ -3471,7 +3471,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                     + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
                 raise Error("member ABI: an IVFIndex member's search takes its two option words")
-            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
         else:
             k = Int(slot[].ann_words[3])
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != q.rows or call[].dst.cols != k:
@@ -3484,7 +3484,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var held = slot[].handle
         var minted = held == 0
         if ivf:
-            var probes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[1])
+            var probes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=1])
             var ivf_flags = _ivf_search_flags(call, slot[].ann.n)
             ivf_member_search(slot[].ann, entry, held, k, probes, q.data, q.rows, q.cols, call[].dst.data,
                               call[].y.data, ivf_flags)
@@ -3518,7 +3518,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if ivf:
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
                 raise Error("member ABI: an IVFIndex member's search takes its two option words")
-            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
         else:
             k = Int(slot[].ann_words[3])
         call[].dst.rows = call[].x.rows
@@ -3611,13 +3611,13 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if words[0] >= Float64(NB_KIND_ANN_PQ) and words[0] <= Float64(NB_KIND_ANN_CAGRA):
+        if words[unsafe_offset=0] >= Float64(NB_KIND_ANN_PQ) and words[unsafe_offset=0] <= Float64(NB_KIND_ANN_CAGRA):
             # THE ANN KINDS (lane M-NBR): the member form only, ten words in core/schema/ann.json's layout, kept for
             # their fit and search (no k-NN word is read)
-            if call[].param_count != NB_ANN_WORDS or words[0] != Float64(Int(words[0])):
+            if call[].param_count != NB_ANN_WORDS or words[unsafe_offset=0] != Float64(Int(words[unsafe_offset=0])):
                 raise Error("member ABI: an ANN index member takes " + String(NB_ANN_WORDS) + " parameters")
             var zero = List[Float64](length=8, fill=0.0)
-            zero[0] = words[0]
+            zero[0] = words[unsafe_offset=0]
             zero[3] = 2.0
             zero[6] = -1.0
             call[].state = _mint(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(zero.unsafe_ptr())),
@@ -3626,22 +3626,22 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             var minted = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             var kept = List[Float64](capacity=NB_ANN_WORDS)
             for i in range(NB_ANN_WORDS):  # small-loop(the ten NEW words, once per construction)
-                kept.append(words[i])
+                kept.append(words[unsafe_offset=i])
             minted[].ann_words = kept^
             return 0
         # Kinds 4 / 5: the radius estimators. Kind 6: IVFIndex (of its words [1..5] only [5], the metric, is read).
         # (w520-s2: kind 3, RadiusNeighbors, was merged into kind 2, NearestNeighbors (plan P10): an unknown kind now)
-        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != Float64(
-                NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[0] != Float64(
-                NB_KIND_IVF) and words[0] != Float64(NB_KIND_KNN_TRANSFORMER) and words[0] != Float64(
+        if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0 and words[unsafe_offset=0] != 2.0 and words[unsafe_offset=0] != Float64(
+                NB_KIND_RADIUS_CLASSIFIER) and words[unsafe_offset=0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[unsafe_offset=0] != Float64(
+                NB_KIND_IVF) and words[unsafe_offset=0] != Float64(NB_KIND_KNN_TRANSFORMER) and words[unsafe_offset=0] != Float64(
                 NB_KIND_RADIUS_TRANSFORMER):
             raise Error("member ABI: unknown k-NN member kind")
-        if words[4] != 0.0 and words[4] != 1.0:
+        if words[unsafe_offset=4] != 0.0 and words[unsafe_offset=4] != 1.0:
             raise Error("member ABI: unknown k-NN weights code")
         var algorithm = 0
         var radius = 1.0
         var member_form = False
-        if call[].param_count >= 8 and words[6] < 0.0:
+        if call[].param_count >= 8 and words[unsafe_offset=6] < 0.0:
             # (more than eight words: metric_params' tail, neighbors/metric_space.mojo THE WORDS, lane w709)
             # THE MEMBER FORM (lane M-NBR; the design of AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6 (3)): eight words,
             # [6] the form and the algorithm, NEGATIVE (-1 brute force, -2 the random ball cover: NearestNeighbors'
@@ -3651,24 +3651,24 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             member_form = True
             # (lane w749a: -3 'kd_tree', -4 'ball_tree', -5 'auto': THE TREE ROUTE, cluster/neighbor_search.mojo's
             # NEIGHBOR_ALGORITHM_KD_TREE 2, _BALL_TREE 3, _AUTO 4; every k-NN and radius kind takes them)
-            algorithm = -1 - Int(words[6])
+            algorithm = -1 - Int(words[unsafe_offset=6])
             if algorithm < 0 or algorithm > NEIGHBOR_ALGORITHM_AUTO:
-                raise Error("member ABI: unknown k-NN algorithm code " + String(Int(words[6])))
-            if algorithm == 1 and words[0] != 2.0 and words[0] < Float64(NB_KIND_KNN_TRANSFORMER):
+                raise Error("member ABI: unknown k-NN algorithm code " + String(Int(words[unsafe_offset=6])))
+            if algorithm == 1 and words[unsafe_offset=0] != 2.0 and words[unsafe_offset=0] < Float64(NB_KIND_KNN_TRANSFORMER):
                 raise Error("member ABI: only NearestNeighbors (kind 2) and the neighbour transformers search a random "
                     + "ball cover")
-            radius = words[7]
-            if words[0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[5] != 0.0 and words[5] != 1.0 and (
-                    words[5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)
-                raise Error("member ABI: unknown radius outlier rule " + String(words[5]))
-        elif call[].param_count > 6 or words[0] == Float64(NB_KIND_IVF):
+            radius = words[unsafe_offset=7]
+            if words[unsafe_offset=0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and (
+                    words[unsafe_offset=5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)
+                raise Error("member ABI: unknown radius outlier rule " + String(words[unsafe_offset=5]))
+        elif call[].param_count > 6 or words[unsafe_offset=0] == Float64(NB_KIND_IVF):
             raise Error("member ABI: a k-NN member's words past the sixth are the member form's (word 6 negative)")
         call[].state = _mint(words, algorithm, radius, member_form, call[].param_count)
-        if words[0] == Float64(NB_KIND_IVF):
+        if words[unsafe_offset=0] == Float64(NB_KIND_IVF):
             # lane w19-core: IVFIndex's metric is its NEW word [5] (core/schema/neighbors.json; was fit option 3), kept
             # as the state's setting: the fit builds under it, a search of an index built under another refuses
             var minted = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-            minted[].ivf_metric = Int(words[5])
+            minted[].ivf_metric = Int(words[unsafe_offset=5])
             minted[].query_tile = 0  # (word 5 is the k-NN kinds' query tile, which an IVF state never reads)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -3692,16 +3692,16 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if words[0] == 2.0 or words[0] >= Float64(NB_KIND_KNN_TRANSFORMER):
+        if words[unsafe_offset=0] == 2.0 or words[unsafe_offset=0] >= Float64(NB_KIND_KNN_TRANSFORMER):
             raise Error("member ABI: NearestNeighbors and the neighbour transformers have no predict")
-        if words[0] >= Float64(NB_KIND_IVF):
+        if words[unsafe_offset=0] >= Float64(NB_KIND_IVF):
             raise Error("member ABI: IVFIndex and the ANN indexes have no predict (their search is a query)")
         # The radius estimators (lane M-NBR): their member form answers as the k-NN kinds' (one column, or the class
         # count; several outputs as below)
-        var regressing = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
+        var regressing = words[unsafe_offset=0] == 1.0 or words[unsafe_offset=0] == Float64(NB_KIND_RADIUS_REGRESSOR)
         if regressing:
             if call[].flags == MEMBER_OP_PREDICT_PROBA:
-                raise Error("member ABI: " + (String("KNeighborsRegressor") if words[0] == 1.0
+                raise Error("member ABI: " + (String("KNeighborsRegressor") if words[unsafe_offset=0] == 1.0
                     else String("RadiusNeighborsRegressor")) + " has no predict_proba")
             call[].classes = 0
         var proba_cols = call[].classes

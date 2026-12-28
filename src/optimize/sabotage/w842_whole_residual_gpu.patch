@@ -4,7 +4,7 @@ diff --git a/optimize/lsq_whole.mojo b/optimize/lsq_whole.mojo
 @@ -275,7 +275,7 @@
      var e = _gid()
      if e < Int(m):
-         dst[e * Int(stride) + Int(offset)] = whole_residual_cell(um_ref(plan, ws, um_header(plan, UH_OUT))[e], e, y, w,
+         dst[unsafe_offset=e * Int(stride) + Int(offset)] = whole_residual_cell(um_ref(plan, ws, um_header(plan, UH_OUT))[unsafe_offset=e], e, y, w,
 -                                                                 Int(flags))
 +                                                                 Int(flags)) + Float32(1)  # SABOTAGE (w842-whole-residual-gpu): each residual of the device 1 too large
 

@@ -28,7 +28,7 @@ comptime _ENTRIES = SharedSlot[SplitLawEntries, "MojolearnSplitLawEntriesV1", 1]
 
 def _word(range_: Int, which: Int) raises -> MutPointer[Int64, MutUntrackedOrigin]:
     var slot = _ENTRIES.get_or_create_ptr()
-    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         (SPLIT_SECTION * SPLIT_LAW_RANGES + range_) * LAW_ENTRY_KEPT + which)
 
 

@@ -411,13 +411,13 @@ def xseq_run_mlp_check_order(address: Int, rows: Int) raises:
     var marks = seen.unsafe_ptr()
     def task(worker: Int) {imm order, imm rows, imm chunk, imm bp, imm marks}:
         for i in range(worker * chunk, min(rows, (worker + 1) * chunk)):
-            var word = order[i]
+            var word = order[unsafe_offset=i]
             if not (word >= 0 and word < Float32(rows)) or Float32(Int(word)) != word:
-                bp[worker] = 1
+                bp[unsafe_offset=worker] = 1
                 break
             # The prior count identifies a duplicate even across worker chunks.
-            if Atomic.fetch_add[ordering = Ordering.RELAXED](marks + Int(word), Int32(1)) != 0:
-                bp[worker] = 2
+            if Atomic.fetch_add[ordering = Ordering.RELAXED](marks.unsafe_offset(Int(word)), Int32(1)) != 0:
+                bp[unsafe_offset=worker] = 2
                 break
     host_parallelize(task, workers)
     _ = seen^

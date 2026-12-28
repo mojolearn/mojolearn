@@ -94,17 +94,17 @@ def mi_real_len(r: Int, rank: Int, d0: Int, d1: Int, d2: Int) -> Int:
 def mi_affine_coord_point(coef: MiF32Ptr, coords: MiF32Ptr, t: Int, n: Int, rank: Int, d0: Int, d1: Int, d2: Int):
     """coords[i n + t] = v_i + sum_j M_ij x_j (j ascending, from v_i): voxel t mapped by the words M, v at coef."""
     for i in range(rank):  # small-loop(rank <= 3)
-        var acc = coef[RC_V + i]
+        var acc = coef[unsafe_offset=RC_V + i]
         for j in range(rank):  # small-loop(rank <= 3)
-            acc = img_add(acc, img_mul(coef[RC_M + 3 * i + j], Float32(mi_real_index(t, j, rank, d0, d1, d2))))
-        coords[i * n + t] = acc
+            acc = img_add(acc, img_mul(coef[unsafe_offset=RC_M + 3 * i + j], Float32(mi_real_index(t, j, rank, d0, d1, d2))))
+        coords[unsafe_offset=i * n + t] = acc
 
 
 @always_inline
 def mi_field_coord_point(field: MiF32Ptr, coords: MiF32Ptr, t: Int, n: Int, rank: Int, d0: Int, d1: Int, d2: Int):
     """coords[i n + t] = x_i + u_i(t): voxel t displaced by the field (scipy map_coordinates(grid + field))."""
     for i in range(rank):  # small-loop(rank <= 3)
-        coords[i * n + t] = img_add(Float32(mi_real_index(t, i, rank, d0, d1, d2)), field[i * n + t])
+        coords[unsafe_offset=i * n + t] = img_add(Float32(mi_real_index(t, i, rank, d0, d1, d2)), field[unsafe_offset=i * n + t])
 
 
 @always_inline
@@ -114,15 +114,15 @@ def mi_compose_point(first: ImgF32Ptr, second: MiF32Ptr, coords: ImgF32Ptr, pi: 
     one body of compose_displacement_fields; lane cov-nf-d, 2026-12-01: the device kernel and the host task each
     carried this sum, now both call it, same words, bits unchanged)."""
     for i in range(rank):  # small-loop(rank <= 3)
-        dst[i * n + t] = img_add(second[i * n + t], img_gather_point(first + i * n, coords, pi, pf, t, n))
+        dst[unsafe_offset=i * n + t] = img_add(second[unsafe_offset=i * n + t], img_gather_point(first.unsafe_offset(i * n), coords, pi, pf, t, n))
 
 
 @always_inline
 def mi_inside(coords: MiF32Ptr, pi: ImgI32Ptr, t: Int, n: Int, rank: Int) -> Bool:
     """Whether voxel t's mapped coordinate lies in [0, n_i - 1] on every real axis of the gathered image."""
     for i in range(rank):  # small-loop(rank <= 3)
-        var c = coords[i * n + t]
-        if not (c >= Float32(0) and c <= Float32(Int(pi[IW_IN + i]) - 1)):
+        var c = coords[unsafe_offset=i * n + t]
+        if not (c >= Float32(0) and c <= Float32(Int(pi[unsafe_offset=IW_IN + i]) - 1)):
             return False
     return True
 
@@ -137,10 +137,10 @@ def mi_grad_point(src: MiF32Ptr, t: Int, r: Int, rank: Int, d0: Int, d1: Int, d2
     var i = mi_real_index(t, r, rank, d0, d1, d2)
     var s = mi_real_stride(r, rank, d1, d2)
     if i == 0:
-        return img_sub(src[t + s], src[t])
+        return img_sub(src[unsafe_offset=t + s], src[unsafe_offset=t])
     if i == len_ - 1:
-        return img_sub(src[t], src[t - s])
-    return img_mul(img_sub(src[t + s], src[t - s]), Float32(0.5))
+        return img_sub(src[unsafe_offset=t], src[unsafe_offset=t - s])
+    return img_mul(img_sub(src[unsafe_offset=t + s], src[unsafe_offset=t - s]), Float32(0.5))
 
 
 @always_inline
@@ -151,12 +151,12 @@ def mi_reg_voxel(fix: MiF32Ptr, mov: ImgF32Ptr, grad: ImgF32Ptr, n_mov: Int, coo
     if not mi_inside(coords, pi, t, n, rank):
         return
     var m = img_gather_point(mov, coords, pi, pf, t, n)
-    var f = fix[t]
+    var f = fix[unsafe_offset=t]
     var h = Array[Float32, 3](fill=Float32(0))
     var xc = Array[Float32, 3](fill=Float32(0))
     for i in range(rank):  # small-loop(rank <= 3)
-        h[i] = img_mul(img_gather_point(grad + i * n_mov, coords, pi, pf, t, n), coef[RC_HM + i])
-        xc[i] = img_add(img_mul(coef[RC_SF + i], Float32(mi_real_index(t, i, rank, d0, d1, d2))), coef[RC_TC + i])
+        h[i] = img_mul(img_gather_point(grad.unsafe_offset(i * n_mov), coords, pi, pf, t, n), coef[unsafe_offset=RC_HM + i])
+        xc[i] = img_add(img_mul(coef[unsafe_offset=RC_SF + i], Float32(mi_real_index(t, i, rank, d0, d1, d2))), coef[unsafe_offset=RC_TC + i])
     var r2 = rank * rank
     var rr = r2 + rank
     acc[0] = img_add(acc[0], Float32(1))
@@ -205,15 +205,15 @@ def mi_demons_point(fix: MiF32Ptr, fgrad: MiF32Ptr, mov: ImgF32Ptr, coords: ImgF
     var speed = Float32(0)
     var den = Float32(0)
     if inside:
-        speed = img_sub(fix[t], img_gather_point(mov, coords, pi, pf, t, n))
+        speed = img_sub(fix[unsafe_offset=t], img_gather_point(mov, coords, pi, pf, t, n))
         var g2 = Float32(0)
         for i in range(rank):  # small-loop(rank <= 3)
-            var g = fgrad[i * n + t]
+            var g = fgrad[unsafe_offset=i * n + t]
             g2 = img_add(g2, img_mul(g, g))
         den = img_add(g2, img_div(img_mul(speed, speed), normalizer))
     var live = inside and not (den < MI_DEMONS_DENOMINATOR)
     for i in range(rank):  # small-loop(rank <= 3)
-        var u = field[i * n + t]
+        var u = field[unsafe_offset=i * n + t]
         if live:
-            u = img_add(u, img_div(img_mul(speed, fgrad[i * n + t]), den))
-        dst[i * n + t] = u
+            u = img_add(u, img_div(img_mul(speed, fgrad[unsafe_offset=i * n + t]), den))
+        dst[unsafe_offset=i * n + t] = u

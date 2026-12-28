@@ -191,7 +191,7 @@ def ols_predict_device_targets(
     var grid = (n_rows + 1 + _EPI_TPB - 1) // _EPI_TPB
     for t in range(targets):  # driver-loop: over the targets (one gemv, epilogue and lay each)
         gemv_n_ols_predict(ctx, zs[t], x, coefs[t], n_rows, n_features)
-        var intercept = Float32(intercepts[t])
+        var intercept = Float32(intercepts[unsafe_offset=t])
         # The one-target rule per target: `x + 0.0` skipped (DEVIATION
         # 527); the first target's epilogue also zeroes the status word.
         var add = intercept != Float32(0.0)

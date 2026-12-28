@@ -147,8 +147,8 @@ def opt_admit_start(method: Int, address: Int, order: Int, n: Int, where: String
     var good = True
     for i in range(n):  # admission: the matrix's rows
         for j in range(n):  # admission: one row
-            copy.append(src[i * n + j])
-            if src[i * n + j] != src[j * n + i]:
+            copy.append(src[unsafe_offset=i * n + j])
+            if src[unsafe_offset=i * n + j] != src[unsafe_offset=j * n + i]:
                 good = False
     if good:
         good = opt_cholesky(lsq_at(Int(copy.unsafe_ptr())), n)
@@ -464,7 +464,7 @@ def _count_column(name: String, info: List[Float32], word: Int, shape: List[Int]
     var field = f5_field(name, MEMBER_I32, shape, False)
     var dst = _I32P(unsafe_from_address=f5_addr(field))
     for t in range(batch):  # driver-loop: over the problems of the batch (PACK of the info rows)
-        dst[t] = Int32(Int(info[t * XI_LEN + word]))
+        dst[unsafe_offset=t] = Int32(Int(info[t * XI_LEN + word]))
     return field^
 
 
@@ -473,7 +473,7 @@ def _value_column(name: String, info: List[Float32], word: Int, shape: List[Int]
     var field = f5_field(name, MEMBER_F32, shape, False)
     var dst = _F32P(unsafe_from_address=f5_addr(field))
     for t in range(batch):  # driver-loop: over the problems of the batch (PACK of the info rows)
-        dst[t] = info[t * XI_LEN + word]
+        dst[unsafe_offset=t] = info[t * XI_LEN + word]
     return field^
 
 
@@ -545,7 +545,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     if r.start != 0:
         var mp = _F32P(unsafe_from_address=f5_addr(mat))
         for t in range(r.batch):  # admission: the caller's start, one copy a problem
-            unsafe_memcpy(dest=mp + t * n * n, src=_F32P(unsafe_from_address=r.start), count=n * n)
+            unsafe_memcpy(dest=mp.unsafe_offset(t * n * n), src=_F32P(unsafe_from_address=r.start), count=n * n)
     var x_addr = f5_addr(x)
     var g_addr = f5_addr(g)
     var mat_addr = f5_addr(mat)
@@ -602,12 +602,12 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     var texts = List[String]()
     for t in range(r.batch):  # driver-loop: over the problems of the batch (PACK of the info rows)
         var code = Int(info[t * XI_LEN + XI_STATUS])
-        fp[t] = info[t * XI_LEN + XI_FUN]
-        cp[t] = Int32(opt_method_status(method, code))
-        op[t] = UInt8(1) if opt_method_success(method, code) else UInt8(0)
-        ip[t] = Int32(Int(info[t * XI_LEN + XI_ITER]))
-        ep[t] = Int32(Int(info[t * XI_LEN + XI_NFEV]))
-        jp[t] = Int32(Int(info[t * XI_LEN + XI_NJEV]))
+        fp[unsafe_offset=t] = info[t * XI_LEN + XI_FUN]
+        cp[unsafe_offset=t] = Int32(opt_method_status(method, code))
+        op[unsafe_offset=t] = UInt8(1) if opt_method_success(method, code) else UInt8(0)
+        ip[unsafe_offset=t] = Int32(Int(info[t * XI_LEN + XI_ITER]))
+        ep[unsafe_offset=t] = Int32(Int(info[t * XI_LEN + XI_NFEV]))
+        jp[unsafe_offset=t] = Int32(Int(info[t * XI_LEN + XI_NJEV]))
         texts.append(opt_method_message(method, code))
     var fields = List[ResultArray]()
     if not stays:

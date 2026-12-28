@@ -151,7 +151,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var state = TsneMemberSlot()
     var params = List[Float64](length=count, fill=0.0)
     for i in range(count):  # small-loop(params: the eleven NEW words)
-        params[i] = words[i]
+        params[i] = words[unsafe_offset=i]
     state.params = params^
     return _STORE.mint(state^)
 
@@ -214,10 +214,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         resolved = slot[].params.copy()
         tsne_resolve_fit_words(resolved, n, d)
         w = _F64P(unsafe_from_address=Int(resolved.unsafe_ptr()))
-    var k = Int(w[1])
-    var mode = Int(w[8])
-    var rate = w[6]  # learning_rate_ and n_iter_ (scalars [5], [6]): read here, before `resolved` goes
-    var iterations = Int(bitcast[DType.int64](w[2]))
+    var k = Int(w[unsafe_offset=1])
+    var mode = Int(w[unsafe_offset=8])
+    var rate = w[unsafe_offset=6]  # learning_rate_ and n_iter_ (scalars [5], [6]): read here, before `resolved` goes
+    var iterations = Int(bitcast[DType.int64](w[unsafe_offset=2]))
     slot[].fitted = False
     # the old door's start buffer: a 2-word placeholder for the starts x_ann builds, the PCA projection, or the
     # caller's admitted array
@@ -267,9 +267,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
     var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, Int(embedding.unsafe_ptr()),
-                                   Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[2])),
-                                   Int(bitcast[DType.int64](w[3])), w[4], w[5], w[6], w[7], mode,
-                                   Int(w[9]), Int(w[10]), k, finite_flag,
+                                   Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[unsafe_offset=2])),
+                                   Int(bitcast[DType.int64](w[unsafe_offset=3])), w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], mode,
+                                   Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), k, finite_flag,
                                    Int(loop_ns.unsafe_ptr()), history, fit_option(call, _FIT_OPTION_EXACT) != 0.0,
                                    patience, fit_option(call, _FIT_OPTION_MIN_GRAD_NORM), Int(ran.unsafe_ptr()))
     _ = start^  # read through its address by the fit above
@@ -350,7 +350,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)
         for i in range(TSNE_SCALAR_COUNT):  # small-loop(the seven fitted scalars)
-            scalars[i] = source[i]
+            scalars[i] = source[unsafe_offset=i]
         slot[].fitted = False
         slot[].loop_kept = False  # (lane M-MANI) an imported state reports no fit loop
         slot[].scalars = scalars^
@@ -386,7 +386,7 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
                 + "exploration iterations, perplexity, early_exaggeration, learning_rate, the post-exaggeration "
                 + "factor, init mode, the seed's two halves)")
         var words = _F64P(unsafe_from_address=call[].params)
-        if words[0] != Float64(TSNE_KIND):
+        if words[unsafe_offset=0] != Float64(TSNE_KIND):
             raise Error("member ABI: unknown Tsne member kind")
         call[].state = _mint(words, TSNE_PARAM_COUNT)
         return 0
@@ -402,7 +402,7 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
         else:
             if call[].param_count != TSNE_PARAM_COUNT or not call[].params:
                 raise Error("member ABI: a TSNE member takes eleven parameters")
-            components = Int(_F64P(unsafe_from_address=call[].params)[1])
+            components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
         if call[].flags != MEMBER_OP_TRANSFORM:
             member_unsupported(_EST, call[].flags)
         call[].classes = 0

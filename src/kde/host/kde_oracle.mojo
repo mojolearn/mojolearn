@@ -716,7 +716,7 @@ def oracle_score_samples_into(
                     for f in range(d):
                         qbp.unsafe_store(r * d + f, ftz(query.unsafe_load(src * d + f)))
                 for jb in range(nbk):
-                    var pb = panp + jb * d * KDE_W
+                    var pb = panp.unsafe_offset(jb * d * KDE_W)
                     _kde_tile(qbp, pb, d, metric, metric_arg, tlp)
                     var tn = tnpp.unsafe_load[width=KDE_W](jb * KDE_W)
                     var lw = lwpp.unsafe_load[width=KDE_W](jb * KDE_W)
@@ -730,9 +730,9 @@ def oracle_score_samples_into(
                 for r in range(nq):
                     var mm: Tuple[Float32, Float32]
                     if kde_chunk_lse_metric_applies(metric):
-                        mm = _kde_lse_row_chunked(rbp + r * rstride, n_train)
+                        mm = _kde_lse_row_chunked(rbp.unsafe_offset(r * rstride), n_train)
                     else:
-                        mm = _kde_lse_row(rbp + r * rstride, n_train)
+                        mm = _kde_lse_row(rbp.unsafe_offset(r * rstride), n_train)
                     var a = ftz(mm[1] - log_sw)
                     scores.unsafe_store(q0 + r, ftz(a - norm))
                 q0 += KDE_QB

@@ -51,18 +51,18 @@ def nlme_subject_stats(ri: NI, dg: NF, r0: Int, r1: Int, eta: NF, q: Int, dst: N
     for r in range(r0, r1):
         if not _is_obs(ri, r):
             continue
-        var w = dg[r * DG_STRIDE + DG_IWRES]
+        var w = dg[unsafe_offset=r * DG_STRIDE + DG_IWRES]
         if not is_finite32(w):
             continue
         s1 = ad(s1, w)
         s2 = ad(s2, sqr(w))
         cnt = ad(cnt, Float32(1.0))
-    dst[0] = s1
-    dst[1] = s2
-    dst[2] = cnt
+    dst[unsafe_offset=0] = s1
+    dst[unsafe_offset=1] = s2
+    dst[unsafe_offset=2] = cnt
     for a in range(q):
-        dst[3 + a] = eta[a]
-        dst[3 + q + a] = sqr(eta[a])
+        dst[unsafe_offset=3 + a] = eta[unsafe_offset=a]
+        dst[unsafe_offset=3 + q + a] = sqr(eta[unsafe_offset=a])
 
 
 @always_inline

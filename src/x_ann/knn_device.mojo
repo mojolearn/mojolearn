@@ -93,7 +93,7 @@ def knn_tiled_kernel[MAXD: Int](n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F3
             var v = Float32(0.0)
             if j0 + r < nr and c < dd:
                 v = ftz(x.unsafe_load((j0 + r) * dd + c))
-            tile[e] = v
+            tile[unsafe_offset=e] = v
         barrier()
         if live:
             var jn = KTJ if nr - j0 > KTJ else nr - j0
@@ -188,7 +188,7 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
                 var v = Float32(0.0)
                 if c < dd and i0 + ii < nr:
                     v = ftz(x.unsafe_load((i0 + ii) * dd + c))
-                a_s[kk * KW_TI + ii] = v
+                a_s[unsafe_offset=kk * KW_TI + ii] = v
             comptime for q in range(KW_KC * KW_TJ // KW_TPB):
                 var e = tid + q * KW_TPB
                 var jj = e // KW_KC
@@ -197,7 +197,7 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
                 var v = Float32(0.0)
                 if c < dd and j0 + jj < nr:
                     v = ftz(x.unsafe_load((j0 + jj) * dd + c))
-                b_s[kk * KW_TJ + jj] = v
+                b_s[unsafe_offset=kk * KW_TJ + jj] = v
             barrier()
             var kmax = dd - k0
             if kmax > KW_KC:
@@ -206,9 +206,9 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
                 var av = Array[Float32, KW_RI](fill=Float32(0.0))
                 var bv = Array[Float32, KW_RJ](fill=Float32(0.0))
                 comptime for r in range(KW_RI):
-                    av[r] = a_s[kk * KW_TI + ty + r * KW_TY]
+                    av[r] = a_s[unsafe_offset=kk * KW_TI + ty + r * KW_TY]
                 comptime for c in range(KW_RJ):
-                    bv[c] = b_s[kk * KW_TJ + tx + c * KW_TX]
+                    bv[c] = b_s[unsafe_offset=kk * KW_TJ + tx + c * KW_TX]
                 comptime for r in range(KW_RI):
                     comptime for c in range(KW_RJ):
                         acc[r * KW_RJ + c] = l2_unexp_core[NONNEG=True](  # the one distance body (audit w530-t3a)
@@ -217,7 +217,7 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
             k0 += KW_KC
         comptime for r in range(KW_RI):
             comptime for c in range(KW_RJ):
-                dist_s[(ty + r * KW_TY) * KW_DS + tx + c * KW_TX] = acc[r * KW_RJ + c]
+                dist_s[unsafe_offset=(ty + r * KW_TY) * KW_DS + tx + c * KW_TX] = acc[r * KW_RJ + c]
         barrier()
         if owner:
             var jn = KW_TJ if nr - j0 > KW_TJ else nr - j0
@@ -225,7 +225,7 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
                 var j = j0 + r
                 if j == i:
                     continue
-                var dv = dist_s[tid * KW_DS + r]
+                var dv = dist_s[unsafe_offset=tid * KW_DS + r]
                 if filled == k and not ts_knn_beats(dv, j, ld, li):
                     continue
                 filled = ts_knn_offer(dv, j, base, k, filled, nn_d, nn_i)
@@ -340,9 +340,9 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
     var sq = tid & 3
     var si = i0 + sr
     if tid < KW_TI:
-        rld_s[tid] = Float32(0.0)
-        rli_s[tid] = Int32(0)
-        rfull_s[tid] = Int32(0)
+        rld_s[unsafe_offset=tid] = Float32(0.0)
+        rli_s[unsafe_offset=tid] = Int32(0)
+        rfull_s[unsafe_offset=tid] = Int32(0)
     var j0 = 0
     while j0 < nr:
         var acc = Array[Float32, KW_RI * KW_RJ](fill=Float32(0.0))
@@ -356,7 +356,7 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                 var v = Float32(0.0)
                 if c < dd and i0 + ii < nr:
                     v = ftz(x.unsafe_load((i0 + ii) * dd + c))
-                a_s[kk * KW_TI + ii] = v
+                a_s[unsafe_offset=kk * KW_TI + ii] = v
             comptime for q in range(KW_KC * KW_TJ // KW_TPB):
                 var e = tid + q * KW_TPB
                 var jj = e // KW_KC
@@ -365,7 +365,7 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                 var v = Float32(0.0)
                 if c < dd and j0 + jj < nr:
                     v = ftz(x.unsafe_load((j0 + jj) * dd + c))
-                b_s[kk * KW_TJ + jj] = v
+                b_s[unsafe_offset=kk * KW_TJ + jj] = v
             barrier()
             var kmax = dd - k0
             if kmax > KW_KC:
@@ -374,9 +374,9 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                 var av = Array[Float32, KW_RI](fill=Float32(0.0))
                 var bv = Array[Float32, KW_RJ](fill=Float32(0.0))
                 comptime for r in range(KW_RI):
-                    av[r] = a_s[kk * KW_TI + ty + r * KW_TY]
+                    av[r] = a_s[unsafe_offset=kk * KW_TI + ty + r * KW_TY]
                 comptime for c in range(KW_RJ):
-                    bv[c] = b_s[kk * KW_TJ + tx + c * KW_TX]
+                    bv[c] = b_s[unsafe_offset=kk * KW_TJ + tx + c * KW_TX]
                 comptime for r in range(KW_RI):
                     comptime for c in range(KW_RJ):
                         acc[r * KW_RJ + c] = l2_unexp_core[NONNEG=True](  # the one distance body (audit w530-t3a)
@@ -385,31 +385,31 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
             k0 += KW_KC
         comptime for r in range(KW_RI):
             comptime for c in range(KW_RJ):
-                dist_s[(ty + r * KW_TY) * KW_DS + tx + c * KW_TX] = acc[r * KW_RJ + c]
+                dist_s[unsafe_offset=(ty + r * KW_TY) * KW_DS + tx + c * KW_TX] = acc[r * KW_RJ + c]
         barrier()
         # A: the candidates that can enter row sr's list
-        var full = rfull_s[sr] != Int32(0)
-        var ld = rld_s[sr]
-        var li = Int(rli_s[sr])
+        var full = rfull_s[unsafe_offset=sr] != Int32(0)
+        var ld = rld_s[unsafe_offset=sr]
+        var li = Int(rli_s[unsafe_offset=sr])
         comptime for u in range(KS_PER):
             var c = sq * KS_PER + u
             var j = j0 + c
             var ok = si < nr and j < nr and j != si
             if ok and full:
-                ok = ks_before(dist_s[sr * KW_DS + c], j, ld, li)
-            ok_s[sr * KW_TJ + c] = UInt8(1) if ok else UInt8(0)
+                ok = ks_before(dist_s[unsafe_offset=sr * KW_DS + c], j, ld, li)
+            ok_s[unsafe_offset=sr * KW_TJ + c] = UInt8(1) if ok else UInt8(0)
         barrier()
         # B: each marked candidate's rank among the row's marked candidates
         comptime for u in range(KS_PER):
             var c = sq * KS_PER + u
-            if ok_s[sr * KW_TJ + c] != UInt8(0):
-                var dc = dist_s[sr * KW_DS + c]
+            if ok_s[unsafe_offset=sr * KW_TJ + c] != UInt8(0):
+                var dc = dist_s[unsafe_offset=sr * KW_DS + c]
                 var rank = 0
                 for c2 in range(KW_TJ):
-                    if ok_s[sr * KW_TJ + c2] != UInt8(0):
-                        if ks_before(dist_s[sr * KW_DS + c2], c2, dc, c):
+                    if ok_s[unsafe_offset=sr * KW_TJ + c2] != UInt8(0):
+                        if ks_before(dist_s[unsafe_offset=sr * KW_DS + c2], c2, dc, c):
                             rank += 1
-                ord_s[sr * KW_TJ + rank] = UInt8(c)
+                ord_s[unsafe_offset=sr * KW_TJ + rank] = UInt8(c)
         barrier()
         # C: row i's owner merges the m sorted marked candidates into its
         # list from the back, in place (write slot p = a + b + 1 >= a, so no
@@ -417,7 +417,7 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
         if owner:
             var m = 0
             for c2 in range(KW_TJ):
-                if ok_s[tid * KW_TJ + c2] != UInt8(0):
+                if ok_s[unsafe_offset=tid * KW_TJ + c2] != UInt8(0):
                     m += 1
             if m > 0:
                 var nf = filled + m
@@ -428,8 +428,8 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                 # drop the (filled + m - nf) last entries of the union
                 var drop = filled + m - nf
                 while drop > 0:
-                    var cb = Int(ord_s[tid * KW_TJ + b])
-                    if a >= 0 and ks_before(dist_s[tid * KW_DS + cb], j0 + cb, nn_d.unsafe_load(base + a),
+                    var cb = Int(ord_s[unsafe_offset=tid * KW_TJ + b])
+                    if a >= 0 and ks_before(dist_s[unsafe_offset=tid * KW_DS + cb], j0 + cb, nn_d.unsafe_load(base + a),
                                             Int(nn_i.unsafe_load(base + a))):
                         a -= 1
                     else:
@@ -437,8 +437,8 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                     drop -= 1
                 var p = nf - 1
                 while b >= 0:
-                    var cb = Int(ord_s[tid * KW_TJ + b])
-                    var db = dist_s[tid * KW_DS + cb]
+                    var cb = Int(ord_s[unsafe_offset=tid * KW_TJ + b])
+                    var db = dist_s[unsafe_offset=tid * KW_DS + cb]
                     var jb = j0 + cb
                     if a >= 0 and ks_before(db, jb, nn_d.unsafe_load(base + a), Int(nn_i.unsafe_load(base + a))):
                         nn_d.unsafe_store(base + p, nn_d.unsafe_load(base + a))
@@ -451,9 +451,9 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                     p -= 1
                 filled = nf
                 if filled == k:
-                    rld_s[tid] = nn_d.unsafe_load(base + k - 1)
-                    rli_s[tid] = nn_i.unsafe_load(base + k - 1)
-                    rfull_s[tid] = Int32(1)
+                    rld_s[unsafe_offset=tid] = nn_d.unsafe_load(base + k - 1)
+                    rli_s[unsafe_offset=tid] = nn_i.unsafe_load(base + k - 1)
+                    rfull_s[unsafe_offset=tid] = Int32(1)
         barrier()
         j0 += KW_TJ
 

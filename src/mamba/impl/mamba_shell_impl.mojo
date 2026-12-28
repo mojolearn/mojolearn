@@ -698,7 +698,7 @@ def _m3_weights_host_copy(a: List[Int], lens: List[Int]) raises -> List[Float32]
     for s in range(9):
         var n = lens[s]
         if n > 0:
-            unsafe_memcpy(dest=out.unsafe_ptr() + off, src=_f32_ptr(a[s + 1]), count=n)
+            unsafe_memcpy(dest=out.unsafe_ptr().unsafe_offset(off), src=_f32_ptr(a[s + 1]), count=n)
         off += n
     return out^
 

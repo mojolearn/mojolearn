@@ -174,7 +174,7 @@ def member_call_exog(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, 
     var src = lent_f64_ptr(v)
     held = List[Float32](capacity=count)
     for k in range(count):  # small-loop(the regressors' elements, once per call: the one float32 cast X takes)
-        held.append(Float32(src[k]))
+        held.append(Float32(src[unsafe_offset=k]))
     call.x = MemberMatrix(Int(held.unsafe_ptr()), count // cols, cols, MEMBER_F32)
     _ = v.kind  # the value (and its words) alive past the copy
 
@@ -213,7 +213,7 @@ def _stack_columns(addresses: List[Int], rows: Int, mut held: List[Float64]):
         var stop = min(rows, (unit + 1) * _COLUMN_CHUNK)
         for r in range(unit * _COLUMN_CHUNK, stop):  # native data loop (one chunk of rows of the stacked input)
             for j in range(k):  # small-loop(the input's columns)
-                dst[r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[j])[r]
+                dst[unsafe_offset=r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[unsafe_offset=j])[unsafe_offset=r]
     host_parallelize(task, units, rows * k)
     _ = len(addresses)  # read by every task above
 
@@ -411,21 +411,21 @@ def member_call_ids_x(estimator: String, mut call: MemberCall, mut held: List[In
             var at = (k % cols) * rows + k // cols if column_major else k
             var ok = True
             if source == MEMBER_I32:
-                var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at]
                 ok = w != Int32.MIN
-                out[k] = Int64(w)
+                out[unsafe_offset=k] = Int64(w)
             elif source == MEMBER_I64:
-                out[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                out[unsafe_offset=k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at]
             else:
                 var v: Float64
                 if source == MEMBER_F64:
-                    v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                    v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at]
                 else:
-                    v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                    v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at])
                 ok = (v > -9.2e18 and v < 9.2e18) and Float64(Int64(v)) == v  # (NaN fails the range)
-                out[k] = Int64(v) if ok else Int64(0)
-            if not ok and refused[unit] < 0:
-                refused[unit] = k
+                out[unsafe_offset=k] = Int64(v) if ok else Int64(0)
+            if not ok and refused[unsafe_offset=unit] < 0:
+                refused[unsafe_offset=unit] = k
 
     host_parallelize(task, units, n * 8)
     _ = src
@@ -485,14 +485,14 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     for i in range(n):  # native data loop (the items: one check and one prefix-sum step each, no data touched)
         if keys != 0:
             # the entry's name must be "X" (two bytes read, no text built)
-            var name = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_words[i])
-            if key_words[i] == 0 or name[0] != UInt8(88) or name[1] != 0:
+            var name = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_words[unsafe_offset=i])
+            if key_words[unsafe_offset=i] == 0 or name[unsafe_offset=0] != UInt8(88) or name[unsafe_offset=1] != 0:
                 raise Error("TypeError: " + estimator + ": the array list of X takes entries named X only (entry "
                     + String(i) + ")")
-        var word = Int(dtype_words[i]) if dtypes != 0 else -1
-        var rank = Int(rank_words[i]) if ranks != 0 else 0
-        var data = data_words[i]
-        var shape_at = shape_words[i] if shapes != 0 else 0
+        var word = Int(dtype_words[unsafe_offset=i]) if dtypes != 0 else -1
+        var rank = Int(rank_words[unsafe_offset=i]) if ranks != 0 else 0
+        var data = data_words[unsafe_offset=i]
+        var shape_at = shape_words[unsafe_offset=i] if shapes != 0 else 0
         if data != 0 and word >= 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
             # w5-python: a DESCRIBED item (a `mojolearn_strided` descriptor: python_capi lends every array so) admitted
             # by the core's one admission, as `member_call_label_sets` admits a sample: by pointer when dense in the
@@ -500,11 +500,11 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
             # int64); its extents the descriptor's own words; an EMPTY item not admitted (its dtype never read). Was
             # refused "item 0 of X is dtype word 2048". Once per described item
             var d = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=data)
-            rank = Int(d[2])
+            rank = Int(d[unsafe_offset=2])
             shape_at = data + 6 * 8
             var size = 1
             for a in range(rank if rank >= 0 and rank <= 8 else 0):  # small-loop(one item's axes)
-                size *= Int(d[6 + a])
+                size *= Int(d[unsafe_offset=6 + a])
             if size == 0 and rank >= 1:
                 data = 0
                 word = item_dtype
@@ -518,7 +518,7 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
                 data = adm.address
                 rank = adm.rank
                 # a 1 x m row taken by pointer in Fortran order is the same m contiguous words: the plain vector
-                word = adm.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR if rank == 2 and Int(d[6]) == 1 else adm.dtype
+                word = adm.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR if rank == 2 and Int(d[unsafe_offset=6]) == 1 else adm.dtype
         if (item_dtype == MEMBER_I64 and (word >> 8) == 0
                 and ((word & 255) == MEMBER_F64 or (word & 255) == MEMBER_I32)):
             cast[i] = word & 255
@@ -532,9 +532,9 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
         if rank >= 1 and shape_at != 0:
             var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
             if rank == 1:
-                length = Int(shape[0])
-            elif rank == 2 and Int(shape[0]) == 1:
-                length = Int(shape[1])
+                length = Int(shape[unsafe_offset=0])
+            elif rank == 2 and Int(shape[unsafe_offset=0]) == 1:
+                length = Int(shape[unsafe_offset=1])
             else:
                 raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has rank " + String(rank)
                     + " (one vector per item)")
@@ -563,36 +563,36 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
         var how = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_cast)
         var refused = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)
         for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block's items)
-            var k = s[i + 1] - s[i]
+            var k = s[unsafe_offset=i + 1] - s[unsafe_offset=i]
             if k <= 0:
                 continue
-            if how[i] == MEMBER_F64:
+            if how[unsafe_offset=i] == MEMBER_F64:
                 # a float64 id list: each element whole and finite, written as int64 (lane capi-root2)
-                var from_f64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src[i])
-                var to_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item)
+                var from_f64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src[unsafe_offset=i])
+                var to_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + s[unsafe_offset=i] * item)
                 for e in range(k):  # native data loop (one item's ids, cast once)
-                    var v = from_f64[e]
+                    var v = from_f64[unsafe_offset=e]
                     if not (v > -9.2e18 and v < 9.2e18) or Float64(Int64(v)) != v:  # (NaN fails the range)
-                        if refused[2 * unit] < 0:
-                            refused[2 * unit] = i
-                            refused[2 * unit + 1] = e
-                        to_i64[e] = 0
+                        if refused[unsafe_offset=2 * unit] < 0:
+                            refused[unsafe_offset=2 * unit] = i
+                            refused[unsafe_offset=2 * unit + 1] = e
+                        to_i64[unsafe_offset=e] = 0
                     else:
-                        to_i64[e] = Int64(v)
-            elif how[i] == MEMBER_I32:
+                        to_i64[unsafe_offset=e] = Int64(v)
+            elif how[unsafe_offset=i] == MEMBER_I32:
                 # an int32 id list (R's integer): widened, INT32_MIN (R's NA) refused (lane capi-root2)
-                var from_i32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src[i])
-                var to_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item)
+                var from_i32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src[unsafe_offset=i])
+                var to_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + s[unsafe_offset=i] * item)
                 for e in range(k):  # native data loop (one item's ids, widened once)
-                    var w = from_i32[e]
+                    var w = from_i32[unsafe_offset=e]
                     if w == Int32.MIN:
-                        if refused[2 * unit] < 0:
-                            refused[2 * unit] = i
-                            refused[2 * unit + 1] = e
-                    to_i64[e] = Int64(w)
+                        if refused[unsafe_offset=2 * unit] < 0:
+                            refused[unsafe_offset=2 * unit] = i
+                            refused[unsafe_offset=2 * unit + 1] = e
+                    to_i64[unsafe_offset=e] = Int64(w)
             else:
-                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item),
-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i]), count=k * item)
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[unsafe_offset=i] * item),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[unsafe_offset=i]), count=k * item)
 
     host_parallelize(task, units, total * item)
     _ = len(starts)  # read through their addresses by every task above
@@ -669,25 +669,25 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
     for i in range(n):  # native data loop (the samples: one check each, no label touched)
         if keys != 0:
             # the entry's name must be "y" (two bytes read, no text built)
-            var name = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_words[i])
-            if key_words[i] == 0 or name[0] != UInt8(121) or name[1] != 0:
+            var name = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_words[unsafe_offset=i])
+            if key_words[unsafe_offset=i] == 0 or name[unsafe_offset=0] != UInt8(121) or name[unsafe_offset=1] != 0:
                 raise Error("TypeError: " + estimator + ": the array list of y takes entries named y only (entry "
                     + String(i) + ")")
-        var word = Int(dtype_words[i]) if dtypes != 0 else -1
-        var rank = Int(rank_words[i]) if ranks != 0 else 0
-        var data = data_words[i]
-        var shape_at = shape_words[i] if shapes != 0 else 0
+        var word = Int(dtype_words[unsafe_offset=i]) if dtypes != 0 else -1
+        var rank = Int(rank_words[unsafe_offset=i]) if ranks != 0 else 0
+        var data = data_words[unsafe_offset=i]
+        var shape_at = shape_words[unsafe_offset=i] if shapes != 0 else 0
         if data != 0 and word >= 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
             # lane core11 (py-thin R3): a DESCRIBED sample (a `mojolearn_strided` descriptor) admitted by the core's
             # one admission: numbers by pointer when dense in float32 / float64 / int32 / int64, any other numeric
             # type or layout converted once (integers to int64); its extents are the descriptor's own words. An EMPTY
             # sample is not admitted at all (R6: its dtype is never read, whatever it is). Once per described sample
             var d = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=data)
-            rank = Int(d[2])
+            rank = Int(d[unsafe_offset=2])
             shape_at = data + 6 * 8
             var size = 1
             for a in range(rank if rank >= 0 and rank <= 8 else 0):  # small-loop(one sample's axes)
-                size *= Int(d[6 + a])
+                size *= Int(d[unsafe_offset=6 + a])
             if size == 0 and rank >= 1:
                 data = 0  # no label: neither its dtype nor its layout is read
                 word = -1
@@ -698,14 +698,14 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
                 data = adm.address
                 rank = adm.rank
                 # a 1 x m row taken by pointer in Fortran order is the same m contiguous words: the plain vector
-                word = adm.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR if rank == 2 and Int(d[6]) == 1 else adm.dtype
+                word = adm.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR if rank == 2 and Int(d[unsafe_offset=6]) == 1 else adm.dtype
         var length = 0
         if rank >= 1 and shape_at != 0:
             var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
             if rank == 1:
-                length = Int(shape[0])
-            elif rank == 2 and Int(shape[0]) == 1:
-                length = Int(shape[1])
+                length = Int(shape[unsafe_offset=0])
+            elif rank == 2 and Int(shape[unsafe_offset=0]) == 1:
+                length = Int(shape[unsafe_offset=1])
             else:
                 raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels have rank "
                     + String(rank) + " (one vector of labels per sample)")
@@ -743,16 +743,16 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
         var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sources)
         var size = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sizes)
         for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block)
-            if item > 0 or c[i] == 0:
-                size[i] = c[i] * item
+            if item > 0 or c[unsafe_offset=i] == 0:
+                size[unsafe_offset=i] = c[unsafe_offset=i] * item
                 continue
-            var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i])
+            var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[unsafe_offset=i])
             var at = 0
-            for _ in range(c[i]):  # native data loop (one sample's texts: each to its NUL)
-                while bytes[at] != 0:
+            for _ in range(c[unsafe_offset=i]):  # native data loop (one sample's texts: each to its NUL)
+                while bytes[unsafe_offset=at] != 0:
                     at += 1
                 at += 1
-            size[i] = at
+            size[unsafe_offset=i] = at
 
     host_parallelize(measure, units, labels * 8)
     var starts = List[Int](length=n + 1, fill=0)
@@ -767,10 +767,10 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
         var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_starts)
         var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sources)
         for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block)
-            var k = s[i + 1] - s[i]
+            var k = s[unsafe_offset=i + 1] - s[unsafe_offset=i]
             if k > 0:
-                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[i]),
-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i]), count=k)
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[unsafe_offset=i]),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[unsafe_offset=i]), count=k)
 
     host_parallelize(join_task, units, total)
     _ = len(admitted)  # lane core11: described samples' copies, read by the join above (AGENTS.md part 6)

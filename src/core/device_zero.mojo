@@ -90,7 +90,7 @@ def enqueue_zero_bytes[
     var tail = nbytes - n_vec * 16
     if tail > 0:
         ctx.enqueue_function[zero_bytes_kernel](
-            p8 + n_vec * 16, Int32(tail),
+            p8.unsafe_offset(n_vec * 16), Int32(tail),
             grid_dim=1, block_dim=ZERO_TPB,
         )
 

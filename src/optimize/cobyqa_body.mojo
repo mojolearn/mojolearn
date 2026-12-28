@@ -156,11 +156,11 @@ struct _Sqp(Movable):
 
     @always_inline
     def point(self, ws: PF, k: Int) -> PF:
-        return ws + (self.xpt + k * self.n)
+        return ws.unsafe_offset(self.xpt + k * self.n)
 
     @always_inline
     def model(self, ws: PF, k: Int) -> PF:
-        return ws + (self.quad + k * self.qw)
+        return ws.unsafe_offset(self.quad + k * self.qw)
 
 
 struct _Lagrange(Movable, StepCurve):
@@ -185,8 +185,8 @@ struct _Lagrange(Movable, StepCurve):
         var ws = self.ws.unsafe_origin_cast[MutAnyOrigin]()
         var acc = Float32(0)
         for k in range(self.np):  # small-loop(over the interpolation points)
-            var v = opt_dot(ws + (self.xpt + k * self.n), d, self.n)
-            acc = _nd_add(acc, _nd_mul(ws[self.hess + k], _nd_mul(v, v)))
+            var v = opt_dot(ws.unsafe_offset(self.xpt + k * self.n), d, self.n)
+            acc = _nd_add(acc, _nd_mul(ws[unsafe_offset=self.hess + k], _nd_mul(v, v)))
         return acc
 
 
@@ -204,7 +204,7 @@ def _split(o: _Sqp, ws: PF, mut poor: Bool) -> Bool:
         scale = opt_max(scale, opt_sqrt(opt_sum_sq(o.point(ws, k), n)))
     if not (scale < _nd_inf()):
         return False
-    var a = ws + o.sys
+    var a = ws.unsafe_offset(o.sys)
     for i in range(nn):  # small-loop(over the rows)
         for j in range(i, nn):  # small-loop(over the upper row)
             var v = Float32(0)
@@ -212,13 +212,13 @@ def _split(o: _Sqp, ws: PF, mut poor: Bool) -> Bool:
                 v = _nd_div(_nd_div(opt_dot(o.point(ws, i), o.point(ws, j), n), scale), scale)
                 v = _nd_mul(Float32(0.5), _nd_mul(v, v))
             elif i < np:
-                v = Float32(1) if j == np else _nd_div(ws[o.xpt + i * n + j - np - 1], scale)
-            a[i * nn + j] = v
-        ws[o.rs + i] = scale
+                v = Float32(1) if j == np else _nd_div(ws[unsafe_offset=o.xpt + i * n + j - np - 1], scale)
+            a[unsafe_offset=i * nn + j] = v
+        ws[unsafe_offset=o.rs + i] = scale
         if i <= np:
             var sq = _nd_mul(scale, scale)
-            ws[o.rs + i] = sq if i == np else _nd_div(Float32(1), sq)
-    var p = ws + o.vec
+            ws[unsafe_offset=o.rs + i] = sq if i == np else _nd_div(Float32(1), sq)
+    var p = ws.unsafe_offset(o.vec)
     for i in range(nn):  # small-loop(over the rows)
         for j in range(nn):  # small-loop(over the columns)
             pmx_jacobi_init(a, p, nn, i, j)
@@ -227,10 +227,10 @@ def _split(o: _Sqp, ws: PF, mut poor: Bool) -> Bool:
             break
         for i in range(nn - 1):  # small-loop(over the rotation pairs, row order)
             for j in range(i + 1, nn):  # small-loop(over the rotation pairs, row order)
-                var x = a[i * nn + j]
+                var x = a[unsafe_offset=i * nn + j]
                 if x == Float32(0):
                     continue
-                var cs = pmx_jacobi_cs(a[i * nn + i], a[j * nn + j], x)
+                var cs = pmx_jacobi_cs(a[unsafe_offset=i * nn + i], a[unsafe_offset=j * nn + j], x)
                 for k in range(nn):  # small-loop(over one rotation's columns)
                     pmx_rotate_cols(a, nn, k, i, j, cs[0], cs[1])
                 for k in range(nn):  # small-loop(over one rotation's rows)
@@ -239,12 +239,12 @@ def _split(o: _Sqp, ws: PF, mut poor: Bool) -> Bool:
                     pmx_rotate_cols(p, nn, k, i, j, cs[0], cs[1])
     poor = False
     for i in range(nn):  # small-loop(over the eigenvalues)
-        var e = a[i * nn + i]
+        var e = a[unsafe_offset=i * nn + i]
         if not (opt_abs(e) < _nd_inf()):
             return False
-        ws[o.inv + i] = Float32(0)
+        ws[unsafe_offset=o.inv + i] = Float32(0)
         if opt_abs(e) > _EPS:
-            ws[o.inv + i] = _nd_div(Float32(1), e)
+            ws[unsafe_offset=o.inv + i] = _nd_div(Float32(1), e)
         else:
             poor = True
     return True
@@ -253,26 +253,26 @@ def _split(o: _Sqp, ws: PF, mut poor: Bool) -> Bool:
 def _solve(o: _Sqp, ws: PF, rhs: PF):
     """The system's solution for `rhs` (nn words, used up) at ws[o.sol ..]."""
     var nn = o.nn
-    var p = ws + o.vec
+    var p = ws.unsafe_offset(o.vec)
     for i in range(nn):  # small-loop(over the rows)
-        rhs[i] = _nd_mul(rhs[i], ws[o.rs + i])
+        rhs[unsafe_offset=i] = _nd_mul(rhs[unsafe_offset=i], ws[unsafe_offset=o.rs + i])
     for j in range(nn):  # small-loop(over the eigenvectors)
         var acc = Float32(0)
         for i in range(nn):  # small-loop(over the rows)
-            acc = _nd_add(acc, _nd_mul(p[i * nn + j], rhs[i]))
-        ws[o.sol + j] = _nd_mul(acc, ws[o.inv + j])
+            acc = _nd_add(acc, _nd_mul(p[unsafe_offset=i * nn + j], rhs[unsafe_offset=i]))
+        ws[unsafe_offset=o.sol + j] = _nd_mul(acc, ws[unsafe_offset=o.inv + j])
     for i in range(nn):  # small-loop(over the rows)
-        rhs[i] = _nd_mul(opt_dot(p + i * nn, ws + o.sol, nn), ws[o.rs + i])
+        rhs[unsafe_offset=i] = _nd_mul(opt_dot(p.unsafe_offset(i * nn), ws.unsafe_offset(o.sol), nn), ws[unsafe_offset=o.rs + i])
     for i in range(nn):  # small-loop(over the rows)
-        ws[o.sol + i] = rhs[i]
+        ws[unsafe_offset=o.sol + i] = rhs[unsafe_offset=i]
 
 
 @always_inline
 def _solve_unit(o: _Sqp, ws: PF, k: Int):
     """The solution for the k-th unit vector: the k-th Lagrange polynomial's words."""
     for i in range(o.nn):  # small-loop(over the rows)
-        ws[o.tmp + i] = Float32(1.0) if i == k else Float32(0.0)
-    _solve(o, ws, ws + o.tmp)
+        ws[unsafe_offset=o.tmp + i] = Float32(1.0) if i == k else Float32(0.0)
+    _solve(o, ws, ws.unsafe_offset(o.tmp))
 
 
 def _determinants(o: _Sqp, ws: PF, at: PF, only: Int, dst: PF):
@@ -280,7 +280,7 @@ def _determinants(o: _Sqp, ws: PF, at: PF, only: Int, dst: PF):
     dst, or for `only` into dst[0]: alpha_k beta + tau_k^2 (Powell, 2004, formula 2.12)."""
     var np = o.np
     var nn = o.nn
-    var col = ws + o.tmp
+    var col = ws.unsafe_offset(o.tmp)
     var sq = opt_sum_sq(at, o.n)
     var beta = _nd_mul(Float32(0.5), _nd_mul(sq, sq))
     for turn in range(2):  # small-loop(the new column, then again, since the solution uses it up)
@@ -290,11 +290,11 @@ def _determinants(o: _Sqp, ws: PF, at: PF, only: Int, dst: PF):
                 v = opt_dot(o.point(ws, i), at, o.n)
                 v = _nd_mul(Float32(0.5), _nd_mul(v, v))
             elif i > np:
-                v = at[i - np - 1]
+                v = at[unsafe_offset=i - np - 1]
             if turn == 0:
-                col[i] = v
+                col[unsafe_offset=i] = v
             else:
-                beta = _nd_sub(beta, _nd_mul(v, ws[o.sol + i]))
+                beta = _nd_sub(beta, _nd_mul(v, ws[unsafe_offset=o.sol + i]))
         if turn == 0:
             _solve(o, ws, col)
     for k in range(np):  # small-loop(over the interpolation points)
@@ -302,10 +302,10 @@ def _determinants(o: _Sqp, ws: PF, at: PF, only: Int, dst: PF):
             continue
         var alpha = Float32(0)
         for j in range(nn):  # small-loop(over the eigenvectors)
-            var v = _nd_mul(ws[o.vec + k * nn + j], ws[o.rs + k])
-            alpha = _nd_add(alpha, _nd_mul(_nd_mul(v, v), ws[o.inv + j]))
-        var tau = ws[o.sol + k]
-        dst[0 if only >= 0 else k] = _nd_add(_nd_mul(alpha, beta), _nd_mul(tau, tau))
+            var v = _nd_mul(ws[unsafe_offset=o.vec + k * nn + j], ws[unsafe_offset=o.rs + k])
+            alpha = _nd_add(alpha, _nd_mul(_nd_mul(v, v), ws[unsafe_offset=o.inv + j]))
+        var tau = ws[unsafe_offset=o.sol + k]
+        dst[unsafe_offset=0 if only >= 0 else k] = _nd_add(_nd_mul(alpha, beta), _nd_mul(tau, tau))
 
 
 # ---------------------------------------------------------------- the models
@@ -318,11 +318,11 @@ def _model_at(o: _Sqp, ws: PF, k: Int, d: PF) -> Float32:
     var acc = Float32(0)
     for i in range(o.np):  # small-loop(over the interpolation points)
         var v = opt_dot(o.point(ws, i), d, n)
-        acc = _nd_add(acc, _nd_mul(c[1 + n + i], _nd_mul(v, v)))
-    var e = c + (1 + n + o.np)
+        acc = _nd_add(acc, _nd_mul(c[unsafe_offset=1 + n + i], _nd_mul(v, v)))
+    var e = c.unsafe_offset(1 + n + o.np)
     for i in range(n):  # small-loop(over the variables)
-        acc = _nd_add(acc, _nd_mul(d[i], opt_dot(e + i * n, d, n)))
-    return _nd_add(_nd_add(c[0], opt_dot(c + 1, d, n)), _nd_mul(Float32(0.5), acc))
+        acc = _nd_add(acc, _nd_mul(d[unsafe_offset=i], opt_dot(e.unsafe_offset(i * n), d, n)))
+    return _nd_add(_nd_add(c[unsafe_offset=0], opt_dot(c.unsafe_offset(1), d, n)), _nd_mul(Float32(0.5), acc))
 
 
 def _slope_at(o: _Sqp, ws: PF, c: PF, whole: Bool, d: PF, dst: PF):
@@ -330,14 +330,14 @@ def _slope_at(o: _Sqp, ws: PF, c: PF, whole: Bool, d: PF, dst: PF):
     + d."""
     var n = o.n
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = c[1 + j]
+        dst[unsafe_offset=j] = c[unsafe_offset=1 + j]
         if whole:
-            dst[j] = _nd_add(dst[j], opt_dot(c + (1 + n + o.np + j * n), d, n))
+            dst[unsafe_offset=j] = _nd_add(dst[unsafe_offset=j], opt_dot(c.unsafe_offset(1 + n + o.np + j * n), d, n))
     for i in range(o.np):  # small-loop(over the interpolation points)
         var x = o.point(ws, i)
-        var v = _nd_mul(c[1 + n + i], opt_dot(x, d, n))
+        var v = _nd_mul(c[unsafe_offset=1 + n + i], opt_dot(x, d, n))
         for j in range(n):  # small-loop(over the variables)
-            dst[j] = _nd_add(dst[j], _nd_mul(v, x[j]))
+            dst[unsafe_offset=j] = _nd_add(dst[unsafe_offset=j], _nd_mul(v, x[unsafe_offset=j]))
 
 
 def _fit(o: _Sqp, ws: PF):
@@ -345,16 +345,16 @@ def _fit(o: _Sqp, ws: PF):
     var n = o.n
     for k in range(o.nq):  # small-loop(over the models)
         for i in range(o.nn):  # small-loop(over the rows)
-            ws[o.tmp + i] = ws[o.vals + i * o.nq + k] if i < o.np else Float32(0)
-        _solve(o, ws, ws + o.tmp)
+            ws[unsafe_offset=o.tmp + i] = ws[unsafe_offset=o.vals + i * o.nq + k] if i < o.np else Float32(0)
+        _solve(o, ws, ws.unsafe_offset(o.tmp))
         var c = o.model(ws, k)
-        c[0] = ws[o.sol + o.np]
+        c[unsafe_offset=0] = ws[unsafe_offset=o.sol + o.np]
         for i in range(n):  # small-loop(over the variables)
-            c[1 + i] = ws[o.sol + o.np + 1 + i]
+            c[unsafe_offset=1 + i] = ws[unsafe_offset=o.sol + o.np + 1 + i]
         for i in range(o.np):  # small-loop(over the interpolation points)
-            c[1 + n + i] = ws[o.sol + i]
+            c[unsafe_offset=1 + n + i] = ws[unsafe_offset=o.sol + i]
         for i in range(n * n):  # small-loop(over the explicit Hessian)
-            c[1 + n + o.np + i] = Float32(0)
+            c[unsafe_offset=1 + n + o.np + i] = Float32(0)
 
 
 def _move_point(o: _Sqp, ws: PF, k: Int, at: PF, values: PF, mut poor: Bool) -> Bool:
@@ -364,29 +364,29 @@ def _move_point(o: _Sqp, ws: PF, k: Int, at: PF, values: PF, mut poor: Bool) -> 
     var np = o.np
     var x = o.point(ws, k)
     for m in range(o.nq):  # small-loop(over the models)
-        var v = values[m]
-        values[m] = _nd_sub(v, _model_at(o, ws, m, at))
-        ws[o.vals + k * o.nq + m] = v
+        var v = values[unsafe_offset=m]
+        values[unsafe_offset=m] = _nd_sub(v, _model_at(o, ws, m, at))
+        ws[unsafe_offset=o.vals + k * o.nq + m] = v
         var c = o.model(ws, m)
-        var w = c[1 + n + k]
-        c[1 + n + k] = Float32(0)
+        var w = c[unsafe_offset=1 + n + k]
+        c[unsafe_offset=1 + n + k] = Float32(0)
         for i in range(n):  # small-loop(over the rows)
             for j in range(n):  # small-loop(over the columns)
                 var e = 1 + n + np + i * n + j
-                c[e] = _nd_add(c[e], _nd_mul(w, _nd_mul(x[i], x[j])))
+                c[unsafe_offset=e] = _nd_add(c[unsafe_offset=e], _nd_mul(w, _nd_mul(x[unsafe_offset=i], x[unsafe_offset=j])))
     for i in range(n):  # small-loop(over the variables)
-        x[i] = at[i]
+        x[unsafe_offset=i] = at[unsafe_offset=i]
     if not _split(o, ws, poor):
         return False
     _solve_unit(o, ws, k)
     for m in range(o.nq):  # small-loop(over the models)
         var c = o.model(ws, m)
-        var v = values[m]
-        c[0] = _nd_add(c[0], _nd_mul(v, ws[o.sol + np]))
+        var v = values[unsafe_offset=m]
+        c[unsafe_offset=0] = _nd_add(c[unsafe_offset=0], _nd_mul(v, ws[unsafe_offset=o.sol + np]))
         for i in range(n):  # small-loop(over the variables)
-            c[1 + i] = _nd_add(c[1 + i], _nd_mul(v, ws[o.sol + np + 1 + i]))
+            c[unsafe_offset=1 + i] = _nd_add(c[unsafe_offset=1 + i], _nd_mul(v, ws[unsafe_offset=o.sol + np + 1 + i]))
         for i in range(np):  # small-loop(over the interpolation points)
-            c[1 + n + i] = _nd_add(c[1 + n + i], _nd_mul(v, ws[o.sol + i]))
+            c[unsafe_offset=1 + n + i] = _nd_add(c[unsafe_offset=1 + n + i], _nd_mul(v, ws[unsafe_offset=o.sol + i]))
     return True
 
 
@@ -394,11 +394,11 @@ def _move_base(o: _Sqp, ws: PF, best: Int) -> Bool:
     """The base moves to the best point; the models stay the same functions."""
     var n = o.n
     var np = o.np
-    var d = ws + o.trial
-    var slope = ws + o.other
-    var middle = ws + o.normal
+    var d = ws.unsafe_offset(o.trial)
+    var slope = ws.unsafe_offset(o.other)
+    var middle = ws.unsafe_offset(o.normal)
     for i in range(n):  # small-loop(over the variables)
-        d[i] = ws[o.xpt + best * n + i]
+        d[unsafe_offset=i] = ws[unsafe_offset=o.xpt + best * n + i]
     for m in range(o.nq):  # small-loop(over the models)
         var c = o.model(ws, m)
         var value = _model_at(o, ws, m, d)
@@ -406,19 +406,19 @@ def _move_base(o: _Sqp, ws: PF, best: Int) -> Bool:
         for j in range(n):  # small-loop(over the variables)
             var acc = Float32(0)
             for k in range(np):  # small-loop(over the interpolation points)
-                var x = _nd_sub(ws[o.xpt + k * n + j], _nd_mul(Float32(0.5), d[j]))
-                acc = _nd_add(acc, _nd_mul(x, c[1 + n + k]))
-            middle[j] = acc
-        c[0] = value
+                var x = _nd_sub(ws[unsafe_offset=o.xpt + k * n + j], _nd_mul(Float32(0.5), d[unsafe_offset=j]))
+                acc = _nd_add(acc, _nd_mul(x, c[unsafe_offset=1 + n + k]))
+            middle[unsafe_offset=j] = acc
+        c[unsafe_offset=0] = value
         for i in range(n):  # small-loop(over the rows)
-            c[1 + i] = slope[i]
+            c[unsafe_offset=1 + i] = slope[unsafe_offset=i]
             for j in range(n):  # small-loop(over the columns)
                 var e = 1 + n + np + i * n + j
-                c[e] = _nd_add(c[e], _nd_add(_nd_mul(d[i], middle[j]), _nd_mul(middle[i], d[j])))
+                c[unsafe_offset=e] = _nd_add(c[unsafe_offset=e], _nd_add(_nd_mul(d[unsafe_offset=i], middle[unsafe_offset=j]), _nd_mul(middle[unsafe_offset=i], d[unsafe_offset=j])))
     for i in range(n):  # small-loop(over the variables)
-        ws[o.base + i] = _nd_add(ws[o.base + i], d[i])
+        ws[unsafe_offset=o.base + i] = _nd_add(ws[unsafe_offset=o.base + i], d[unsafe_offset=i])
         for k in range(np):  # small-loop(over the interpolation points)
-            ws[o.xpt + k * n + i] = _nd_sub(ws[o.xpt + k * n + i], d[i])
+            ws[unsafe_offset=o.xpt + k * n + i] = _nd_sub(ws[unsafe_offset=o.xpt + k * n + i], d[unsafe_offset=i])
     var poor = False
     return _split(o, ws, poor)
 
@@ -434,18 +434,18 @@ def _merit(o: _Sqp, ws: PF, rows: PF, d: PF, v: PF, mu: Float32, mut most: Float
     for i in range(o.linear + o.equal + o.iq + o.eq):  # small-loop(over the constraints)
         var c: Float32
         if i < o.linear + o.equal:
-            var row = rows + i * (n + 1)
-            c = _nd_sub(_nd_add(opt_dot(row, ws + o.base, n), opt_dot(row, d, n)), row[n])
+            var row = rows.unsafe_offset(i * (n + 1))
+            c = _nd_sub(_nd_add(opt_dot(row, ws.unsafe_offset(o.base), n), opt_dot(row, d, n)), row[unsafe_offset=n])
         else:
-            c = v[1 + i - o.linear - o.equal]
+            c = v[unsafe_offset=1 + i - o.linear - o.equal]
         if i < o.linear or (i >= o.linear + o.equal and i < o.linear + o.equal + o.iq):
             c = opt_max(c, Float32(0))
         c = opt_abs(c)
         most = opt_max(most, c)
         acc = _nd_add(acc, _nd_mul(c, c))
     if mu > Float32(0) and acc > Float32(0):
-        return _nd_add(v[0], _nd_mul(mu, opt_sqrt(acc)))
-    return v[0]
+        return _nd_add(v[unsafe_offset=0], _nd_mul(mu, opt_sqrt(acc)))
+    return v[unsafe_offset=0]
 
 
 def _best_point(o: _Sqp, ws: PF, rows: PF, mu: Float32, now: Int) -> Int:
@@ -453,13 +453,13 @@ def _best_point(o: _Sqp, ws: PF, rows: PF, mu: Float32, now: Int) -> Int:
     violation."""
     var best = now
     var r_best = Float32(0)
-    var m_best = _merit(o, ws, rows, o.point(ws, now), ws + (o.vals + now * o.nq), mu, r_best)
+    var m_best = _merit(o, ws, rows, o.point(ws, now), ws.unsafe_offset(o.vals + now * o.nq), mu, r_best)
     var tol = _nd_mul(_nd_mul(Float32(10 * o.np), _EPS), opt_max(opt_abs(m_best), Float32(1)))
     for k in range(o.np):  # small-loop(over the interpolation points)
         if k == now:
             continue
         var r = Float32(0)
-        var m = _merit(o, ws, rows, o.point(ws, k), ws + (o.vals + k * o.nq), mu, r)
+        var m = _merit(o, ws, rows, o.point(ws, k), ws.unsafe_offset(o.vals + k * o.nq), mu, r)
         if m < m_best or (m < _nd_add(m_best, tol) and r < r_best):
             best = k
             m_best = m
@@ -472,8 +472,8 @@ def _linearized_miss(o: _Sqp, ws: PF, d: PF) -> Float32:
     var acc = Float32(0)
     for i in range(o.mu + o.me):  # small-loop(over the constraints)
         var under = i < o.mu
-        var row = ws + (o.jub + i * o.n) if under else ws + (o.jeq + (i - o.mu) * o.n)
-        var r = _nd_sub(opt_dot(row, d, o.n), ws[o.bub + i] if under else ws[o.beq + i - o.mu])
+        var row = ws.unsafe_offset(o.jub + i * o.n) if under else ws.unsafe_offset(o.jeq + (i - o.mu) * o.n)
+        var r = _nd_sub(opt_dot(row, d, o.n), ws[unsafe_offset=o.bub + i] if under else ws[unsafe_offset=o.beq + i - o.mu])
         if under:
             r = opt_max(r, Float32(0))
         acc = _nd_add(acc, _nd_mul(r, r))
@@ -501,10 +501,10 @@ def _low_penalty(o: _Sqp, ws: PF, rows: PF) -> Float32:
         for k in range(o.np):  # small-loop(over the interpolation points)
             var c: Float32
             if i < o.linear + 2 * o.equal:
-                var row = rows + at * (n + 1)
-                c = _nd_sub(_nd_add(opt_dot(row, ws + o.base, n), opt_dot(row, o.point(ws, k), n)), row[n])
+                var row = rows.unsafe_offset(at * (n + 1))
+                c = _nd_sub(_nd_add(opt_dot(row, ws.unsafe_offset(o.base), n), opt_dot(row, o.point(ws, k), n)), row[unsafe_offset=n])
             else:
-                c = ws[o.vals + k * o.nq + 1 + at]
+                c = ws[unsafe_offset=o.vals + k * o.nq + 1 + at]
             c = _nd_mul(sign, c)
             low = opt_min(low, c)
             high = opt_max(high, c)
@@ -512,11 +512,11 @@ def _low_penalty(o: _Sqp, ws: PF, rows: PF) -> Float32:
             least = opt_min(least, _nd_sub(high, opt_min(Float32(0), low)))
     if not (least < _nd_inf()):
         return Float32(0)
-    var f_low = ws[o.vals]
-    var f_high = ws[o.vals]
+    var f_low = ws[unsafe_offset=o.vals]
+    var f_high = ws[unsafe_offset=o.vals]
     for k in range(1, o.np):  # small-loop(over the interpolation points)
-        f_low = opt_min(f_low, ws[o.vals + k * o.nq])
-        f_high = opt_max(f_high, ws[o.vals + k * o.nq])
+        f_low = opt_min(f_low, ws[unsafe_offset=o.vals + k * o.nq])
+        f_high = opt_max(f_high, ws[unsafe_offset=o.vals + k * o.nq])
     if least > _nd_mul(_TINY, _nd_sub(f_high, f_low)):
         return _nd_div(_nd_sub(f_high, f_low), least)
     return _nd_inf()
@@ -530,29 +530,29 @@ def _open(o: _Sqp, ws: PF, rows: PF, lo: PF, hi: PF, best: Int):
     var n = o.n
     var x = o.point(ws, best)
     for i in range(n):  # small-loop(over the variables)
-        ws[o.lo + i] = opt_min(_nd_sub(_nd_sub(lo[i], ws[o.base + i]), x[i]), Float32(0))
-        ws[o.hi + i] = opt_max(_nd_sub(_nd_sub(hi[i], ws[o.base + i]), x[i]), Float32(0))
+        ws[unsafe_offset=o.lo + i] = opt_min(_nd_sub(_nd_sub(lo[unsafe_offset=i], ws[unsafe_offset=o.base + i]), x[unsafe_offset=i]), Float32(0))
+        ws[unsafe_offset=o.hi + i] = opt_max(_nd_sub(_nd_sub(hi[unsafe_offset=i], ws[unsafe_offset=o.base + i]), x[unsafe_offset=i]), Float32(0))
     for i in range(o.linear + o.equal):  # small-loop(over the linear rows)
-        var row = rows + i * (n + 1)
+        var row = rows.unsafe_offset(i * (n + 1))
         var under = i < o.linear
-        var dst = ws + (o.jub + i * n) if under else ws + (o.jeq + (i - o.linear) * n)
+        var dst = ws.unsafe_offset(o.jub + i * n) if under else ws.unsafe_offset(o.jeq + (i - o.linear) * n)
         for j in range(n):  # small-loop(over the variables)
-            dst[j] = row[j]
-        var b = _nd_sub(_nd_sub(row[n], opt_dot(row, ws + o.base, n)), opt_dot(row, x, n))
+            dst[unsafe_offset=j] = row[unsafe_offset=j]
+        var b = _nd_sub(_nd_sub(row[unsafe_offset=n], opt_dot(row, ws.unsafe_offset(o.base), n)), opt_dot(row, x, n))
         if under:
-            ws[o.bub + i] = b
+            ws[unsafe_offset=o.bub + i] = b
         else:
-            ws[o.beq + i - o.linear] = b
+            ws[unsafe_offset=o.beq + i - o.linear] = b
     for i in range(o.iq + o.eq):  # small-loop(over the programs' values)
         var under = i < o.iq
-        var dst = ws + (o.jub + (o.linear + i) * n) if under else ws + (o.jeq + (o.equal + i - o.iq) * n)
+        var dst = ws.unsafe_offset(o.jub + (o.linear + i) * n) if under else ws.unsafe_offset(o.jeq + (o.equal + i - o.iq) * n)
         _slope_at(o, ws, o.model(ws, 1 + i), True, x, dst)
-        var b = -ws[o.vals + best * o.nq + 1 + i]  # (the model's value there, without its rounding)
+        var b = -ws[unsafe_offset=o.vals + best * o.nq + 1 + i]  # (the model's value there, without its rounding)
         if under:
-            ws[o.bub + o.linear + i] = b
+            ws[unsafe_offset=o.bub + o.linear + i] = b
         else:
-            ws[o.beq + o.equal + i - o.iq] = b
-    _slope_at(o, ws, o.model(ws, 0), True, x, ws + o.g)
+            ws[unsafe_offset=o.beq + o.equal + i - o.iq] = b
+    _slope_at(o, ws, o.model(ws, 0), True, x, ws.unsafe_offset(o.g))
 
 
 def _multipliers(o: _Sqp, ws: PF):
@@ -560,108 +560,108 @@ def _multipliers(o: _Sqp, ws: PF):
     inequalities' and the bounds' nonnegative); 0 for the others."""
     var n = o.n
     for i in range(o.mu):  # small-loop(over the inequalities)
-        ws[o.lub + i] = Float32(0)
+        ws[unsafe_offset=o.lub + i] = Float32(0)
     for i in range(o.me):  # small-loop(over the equalities)
-        ws[o.leq + i] = Float32(0)
+        ws[unsafe_offset=o.leq + i] = Float32(0)
     var active = 0
     for i in range(o.mu):  # small-loop(over the inequalities)
-        active += 1 if ws[o.bub + i] <= Float32(0) else 0
+        active += 1 if ws[unsafe_offset=o.bub + i] <= Float32(0) else 0
     if active + o.me == 0:
         return
-    var a = ws + o.own
-    a[0] = Float32(0)
+    var a = ws.unsafe_offset(o.own)
+    a[unsafe_offset=0] = Float32(0)
     var col = 0
     for pass_ in range(3):  # small-loop(the bounds, the inequalities, the equalities)
         for i in range(n if pass_ == 0 else (o.mu if pass_ == 1 else o.me)):  # small-loop(over one kind)
             if pass_ == 0:
-                var down = ws[o.lo + i] >= Float32(0)
-                if not down and ws[o.hi + i] > Float32(0):
+                var down = ws[unsafe_offset=o.lo + i] >= Float32(0)
+                if not down and ws[unsafe_offset=o.hi + i] > Float32(0):
                     continue
                 for j in range(n):  # small-loop(over the variables)
-                    a[1 + col * n + j] = Float32(0)
-                a[1 + col * n + i] = Float32(-1.0) if down else Float32(1.0)
+                    a[unsafe_offset=1 + col * n + j] = Float32(0)
+                a[unsafe_offset=1 + col * n + i] = Float32(-1.0) if down else Float32(1.0)
                 col += 1
                 continue
-            if pass_ == 1 and ws[o.bub + i] > Float32(0):
+            if pass_ == 1 and ws[unsafe_offset=o.bub + i] > Float32(0):
                 continue
-            var row = ws + ((o.jub if pass_ == 1 else o.jeq) + i * n)
+            var row = ws.unsafe_offset((o.jub if pass_ == 1 else o.jeq) + i * n)
             for j in range(n):  # small-loop(over the variables)
-                a[1 + col * n + j] = row[j]
+                a[unsafe_offset=1 + col * n + j] = row[unsafe_offset=j]
             col += 1
-    var b = a + (1 + col * n)
+    var b = a.unsafe_offset(1 + col * n)
     for j in range(n):  # small-loop(over the variables)
-        b[j] = -ws[o.g + j]
-    var lo = b + n
+        b[unsafe_offset=j] = -ws[unsafe_offset=o.g + j]
+    var lo = b.unsafe_offset(n)
     for i in range(col):  # small-loop(over the multipliers)
-        lo[i] = -_nd_inf() if i >= col - o.me else Float32(0)
-        lo[col + i] = _nd_inf()
-    var x = lo + 2 * col
-    bounded_solve(n, col, -1, a, x, x + (3 * col + n + SI_LEN))
+        lo[unsafe_offset=i] = -_nd_inf() if i >= col - o.me else Float32(0)
+        lo[unsafe_offset=col + i] = _nd_inf()
+    var x = lo.unsafe_offset(2 * col)
+    bounded_solve(n, col, -1, a, x, x.unsafe_offset(3 * col + n + SI_LEN))
     var at = col - o.me
     for i in range(o.me):  # small-loop(over the equalities)
-        ws[o.leq + i] = x[at + i]
+        ws[unsafe_offset=o.leq + i] = x[unsafe_offset=at + i]
     at -= active
     for i in range(o.mu):  # small-loop(over the inequalities)
-        if ws[o.bub + i] <= Float32(0):
-            ws[o.lub + i] = x[at]
+        if ws[unsafe_offset=o.bub + i] <= Float32(0):
+            ws[unsafe_offset=o.lub + i] = x[unsafe_offset=at]
             at += 1
 
 
 def _lagrangian(o: _Sqp, ws: PF):
     """The Lagrangian's Hessian: the objective's model's and each program constraint's times its multiplier."""
     var n = o.n
-    var h = ws + o.hess
+    var h = ws.unsafe_offset(o.hess)
     for i in range(n * n):  # small-loop(over the Hessian)
-        h[i] = Float32(0)
+        h[unsafe_offset=i] = Float32(0)
     for m in range(o.nq):  # small-loop(over the models)
         var w = Float32(1)
         if m > o.iq:
-            w = ws[o.leq + o.equal + m - 1 - o.iq]
+            w = ws[unsafe_offset=o.leq + o.equal + m - 1 - o.iq]
         elif m > 0:
-            w = ws[o.lub + o.linear + m - 1]
+            w = ws[unsafe_offset=o.lub + o.linear + m - 1]
         if w == Float32(0):
             continue
         var c = o.model(ws, m)
         for i in range(n * n):  # small-loop(over the Hessian)
-            h[i] = _nd_add(h[i], _nd_mul(w, c[1 + n + o.np + i]))
+            h[unsafe_offset=i] = _nd_add(h[unsafe_offset=i], _nd_mul(w, c[unsafe_offset=1 + n + o.np + i]))
         for k in range(o.np):  # small-loop(over the interpolation points)
             var x = o.point(ws, k)
-            var v = _nd_mul(w, c[1 + n + k])
+            var v = _nd_mul(w, c[unsafe_offset=1 + n + k])
             for i in range(n):  # small-loop(over the rows)
-                var vi = _nd_mul(v, x[i])
+                var vi = _nd_mul(v, x[unsafe_offset=i])
                 for j in range(n):  # small-loop(over the columns)
-                    h[i * n + j] = _nd_add(h[i * n + j], _nd_mul(vi, x[j]))
+                    h[unsafe_offset=i * n + j] = _nd_add(h[unsafe_offset=i * n + j], _nd_mul(vi, x[unsafe_offset=j]))
 
 
 def _model_step(o: _Sqp, ws: PF, d: PF) -> Float32:
     """The subproblem's objective: g d + d H d / 2."""
-    var acc = opt_dot(ws + o.g, d, o.n)
+    var acc = opt_dot(ws.unsafe_offset(o.g), d, o.n)
     for i in range(o.n):  # small-loop(over the variables)
-        acc = _nd_add(acc, _nd_mul(_nd_mul(Float32(0.5), d[i]), opt_dot(ws + (o.hess + i * o.n), d, o.n)))
+        acc = _nd_add(acc, _nd_mul(_nd_mul(Float32(0.5), d[unsafe_offset=i]), opt_dot(ws.unsafe_offset(o.hess + i * o.n), d, o.n)))
     return acc
 
 
 def _trust_step(o: _Sqp, ws: PF, radius: Float32):
     """The normal step, the tangential step, and their sum at ws[o.step ..]."""
     var n = o.n
-    var own = ws + o.own
-    var lo = ws + o.trial   # the bounds less the normal step
-    var hi = ws + o.other
-    var normal = ws + o.normal
-    normal_step(ws + o.jub, ws + o.bub, o.mu, ws + o.jeq, ws + o.beq, o.me, ws + o.lo, ws + o.hi, n,
+    var own = ws.unsafe_offset(o.own)
+    var lo = ws.unsafe_offset(o.trial)   # the bounds less the normal step
+    var hi = ws.unsafe_offset(o.other)
+    var normal = ws.unsafe_offset(o.normal)
+    normal_step(ws.unsafe_offset(o.jub), ws.unsafe_offset(o.bub), o.mu, ws.unsafe_offset(o.jeq), ws.unsafe_offset(o.beq), o.me, ws.unsafe_offset(o.lo), ws.unsafe_offset(o.hi), n,
                 _nd_mul(Float32(0.8), radius), normal, own)
-    var rest = own + tangent_scratch(n, o.mu)  # the inequalities' room less the normal step
+    var rest = own.unsafe_offset(tangent_scratch(n, o.mu))  # the inequalities' room less the normal step
     for i in range(o.mu):  # small-loop(over the inequalities)
-        rest[i] = opt_max(_nd_sub(ws[o.bub + i], opt_dot(ws + (o.jub + i * n), normal, n)), Float32(0))
-    var g = ws + o.lag
+        rest[unsafe_offset=i] = opt_max(_nd_sub(ws[unsafe_offset=o.bub + i], opt_dot(ws.unsafe_offset(o.jub + i * n), normal, n)), Float32(0))
+    var g = ws.unsafe_offset(o.lag)
     for i in range(n):  # small-loop(over the variables)
-        lo[i] = opt_min(_nd_sub(ws[o.lo + i], normal[i]), Float32(0))
-        hi[i] = opt_max(_nd_sub(ws[o.hi + i], normal[i]), Float32(0))
-        g[i] = _nd_add(ws[o.g + i], opt_dot(ws + (o.hess + i * n), normal, n))
+        lo[unsafe_offset=i] = opt_min(_nd_sub(ws[unsafe_offset=o.lo + i], normal[unsafe_offset=i]), Float32(0))
+        hi[unsafe_offset=i] = opt_max(_nd_sub(ws[unsafe_offset=o.hi + i], normal[unsafe_offset=i]), Float32(0))
+        g[unsafe_offset=i] = _nd_add(ws[unsafe_offset=o.g + i], opt_dot(ws.unsafe_offset(o.hess + i * n), normal, n))
     var room = opt_sqrt(opt_max(_nd_sub(_nd_mul(radius, radius), opt_sum_sq(normal, n)), Float32(0)))
-    tangent_step(g, ws + o.hess, ws + o.jub, rest, o.mu, ws + o.jeq, o.me, lo, hi, n, room, ws + o.tangent, own)
+    tangent_step(g, ws.unsafe_offset(o.hess), ws.unsafe_offset(o.jub), rest, o.mu, ws.unsafe_offset(o.jeq), o.me, lo, hi, n, room, ws.unsafe_offset(o.tangent), own)
     for i in range(n):  # small-loop(over the variables)
-        ws[o.step + i] = _nd_add(normal[i], ws[o.tangent + i])
+        ws[unsafe_offset=o.step + i] = _nd_add(normal[unsafe_offset=i], ws[unsafe_offset=o.tangent + i])
 
 
 def _farthest(o: _Sqp, ws: PF, best: Int, mut dist: Float32) -> Int:
@@ -671,7 +671,7 @@ def _farthest(o: _Sqp, ws: PF, best: Int, mut dist: Float32) -> Int:
     for k in range(o.np):  # small-loop(over the interpolation points)
         var acc = Float32(0)
         for i in range(o.n):  # small-loop(over the variables)
-            var e = _nd_sub(ws[o.xpt + k * o.n + i], ws[o.xpt + best * o.n + i])
+            var e = _nd_sub(ws[unsafe_offset=o.xpt + k * o.n + i], ws[unsafe_offset=o.xpt + best * o.n + i])
             acc = _nd_add(acc, _nd_mul(e, e))
         if acc > far:
             far = acc
@@ -683,7 +683,7 @@ def _farthest(o: _Sqp, ws: PF, best: Int, mut dist: Float32) -> Int:
 def _to_replace(o: _Sqp, ws: PF, best: Int, at: PF, radius: Float32, resolution: Float32) -> Int:
     """The point that gives way to the base + `at`: the largest determinant, weighted by the cube of the squared
     distance to the best point where that is long; never the best point."""
-    var sigma = ws + o.own
+    var sigma = ws.unsafe_offset(o.own)
     _determinants(o, ws, at, -1, sigma)
     var unit = opt_max(_nd_mul(Float32(0.1), radius), resolution)
     unit = _nd_mul(unit, unit)
@@ -694,10 +694,10 @@ def _to_replace(o: _Sqp, ws: PF, best: Int, at: PF, radius: Float32, resolution:
             continue
         var acc = Float32(0)
         for i in range(o.n):  # small-loop(over the variables)
-            var e = _nd_sub(ws[o.xpt + k * o.n + i], ws[o.xpt + best * o.n + i])
+            var e = _nd_sub(ws[unsafe_offset=o.xpt + k * o.n + i], ws[unsafe_offset=o.xpt + best * o.n + i])
             acc = _nd_add(acc, _nd_mul(e, e))
         var w = opt_max(Float32(1), _nd_div(acc, unit))
-        w = _nd_mul(_nd_mul(_nd_mul(w, w), w), opt_abs(sigma[k]))
+        w = _nd_mul(_nd_mul(_nd_mul(w, w), w), opt_abs(sigma[unsafe_offset=k]))
         if w > most:
             most = w
             pick = k
@@ -711,91 +711,91 @@ def _geometry_step(o: _Sqp, ws: PF, best: Int, k: Int, radius: Float32):
     var n = o.n
     var x = o.point(ws, best)
     _solve_unit(o, ws, k)
-    var g = ws + o.lag
+    var g = ws.unsafe_offset(o.lag)
     for i in range(o.np):  # small-loop(over the interpolation points)
-        ws[o.lag + n + i] = ws[o.sol + i]
+        ws[unsafe_offset=o.lag + n + i] = ws[unsafe_offset=o.sol + i]
     for j in range(n):  # small-loop(over the variables)
-        var acc = ws[o.sol + o.np + 1 + j]
+        var acc = ws[unsafe_offset=o.sol + o.np + 1 + j]
         for i in range(o.np):  # small-loop(over the interpolation points)
-            acc = _nd_add(acc, _nd_mul(_nd_mul(ws[o.sol + i], opt_dot(o.point(ws, i), x, n)), ws[o.xpt + i * n + j]))
-        g[j] = acc
+            acc = _nd_add(acc, _nd_mul(_nd_mul(ws[unsafe_offset=o.sol + i], opt_dot(o.point(ws, i), x, n)), ws[unsafe_offset=o.xpt + i * n + j]))
+        g[unsafe_offset=j] = acc
     var curve = _Lagrange(o, ws)
-    var lo = ws + o.lo
-    var hi = ws + o.hi
-    var step = ws + o.step
-    var other = ws + o.other
-    var own = ws + o.own
-    var at = ws + o.trial
+    var lo = ws.unsafe_offset(o.lo)
+    var hi = ws.unsafe_offset(o.hi)
+    var step = ws.unsafe_offset(o.step)
+    var other = ws.unsafe_offset(o.other)
+    var own = ws.unsafe_offset(o.own)
+    var at = ws.unsafe_offset(o.trial)
     var sigma = Float32(0)
     cauchy_step[_Lagrange](curve, g, lo, hi, n, radius, step, own)
     for i in range(n):  # small-loop(over the variables)
-        at[i] = _nd_add(x[i], step[i])
+        at[unsafe_offset=i] = _nd_add(x[unsafe_offset=i], step[unsafe_offset=i])
     _determinants(o, ws, at, k, own)
-    sigma = opt_abs(own[0])
-    line_step[_Lagrange](curve, g, ws + o.xpt, o.np, best, lo, hi, n, radius, other, own)
+    sigma = opt_abs(own[unsafe_offset=0])
+    line_step[_Lagrange](curve, g, ws.unsafe_offset(o.xpt), o.np, best, lo, hi, n, radius, other, own)
     for i in range(n):  # small-loop(over the variables)
-        at[i] = _nd_add(x[i], other[i])
+        at[unsafe_offset=i] = _nd_add(x[unsafe_offset=i], other[unsafe_offset=i])
     _determinants(o, ws, at, k, own)
-    if opt_abs(own[0]) > sigma:
-        sigma = opt_abs(own[0])
+    if opt_abs(own[unsafe_offset=0]) > sigma:
+        sigma = opt_abs(own[unsafe_offset=0])
         for i in range(n):  # small-loop(over the variables)
-            step[i] = other[i]
+            step[unsafe_offset=i] = other[unsafe_offset=i]
     if o.mu + o.me == 0:
         return
     var basis = own
-    var free_lo = basis + n * n
-    var free_hi = free_lo + n
-    var v = free_hi + n
-    var free_ub = v + n
+    var free_lo = basis.unsafe_offset(n * n)
+    var free_hi = free_lo.unsafe_offset(n)
+    var v = free_hi.unsafe_offset(n)
+    var free_ub = v.unsafe_offset(n)
     var size = Float32(1)
     for i in range(n):  # small-loop(over the variables)
-        if opt_abs(lo[i]) < _nd_inf():
-            size = opt_max(size, opt_abs(lo[i]))
-        if opt_abs(hi[i]) < _nd_inf():
-            size = opt_max(size, opt_abs(hi[i]))
+        if opt_abs(lo[unsafe_offset=i]) < _nd_inf():
+            size = opt_max(size, opt_abs(lo[unsafe_offset=i]))
+        if opt_abs(hi[unsafe_offset=i]) < _nd_inf():
+            size = opt_max(size, opt_abs(hi[unsafe_offset=i]))
     var near = _nd_mul(_nd_mul(Float32(10 * n), _EPS), size)
     for i in range(n):  # small-loop(over the variables)
-        free_lo[i] = Float32(1.0) if lo[i] <= -near else Float32(0.0)
-        free_hi[i] = Float32(1.0) if hi[i] >= near else Float32(0.0)
+        free_lo[unsafe_offset=i] = Float32(1.0) if lo[unsafe_offset=i] <= -near else Float32(0.0)
+        free_hi[unsafe_offset=i] = Float32(1.0) if hi[unsafe_offset=i] >= near else Float32(0.0)
     size = Float32(1)
     for i in range(o.mu):  # small-loop(over the inequalities)
-        size = opt_max(size, opt_abs(ws[o.bub + i]))
+        size = opt_max(size, opt_abs(ws[unsafe_offset=o.bub + i]))
     near = _nd_mul(_nd_mul(Float32(10 * max(o.mu, 1)), _EPS), size)
     for i in range(o.mu):  # small-loop(over the inequalities)
-        free_ub[i] = Float32(1.0) if ws[o.bub + i] >= near else Float32(0.0)
-    var active = tangent_space(ws + o.jub, o.mu, ws + o.jeq, o.me, n, free_lo, free_hi, free_ub, basis, v)
+        free_ub[unsafe_offset=i] = Float32(1.0) if ws[unsafe_offset=o.bub + i] >= near else Float32(0.0)
+    var active = tangent_space(ws.unsafe_offset(o.jub), o.mu, ws.unsafe_offset(o.jeq), o.me, n, free_lo, free_hi, free_ub, basis, v)
     span_out(basis, active, g, n, other)
     var length = opt_sqrt(opt_sum_sq(other, n))
     if active == 0 or active >= n or not (length > _nd_mul(_TINY, radius)):
         return
     var c = _nd_div(radius, length)
     for i in range(n):  # small-loop(over the variables)
-        other[i] = _nd_mul(c, other[i])
+        other[unsafe_offset=i] = _nd_mul(c, other[unsafe_offset=i])
     if curve.curve(other) < Float32(0):
         for i in range(n):  # small-loop(over the variables)
-            other[i] = -other[i]
+            other[unsafe_offset=i] = -other[unsafe_offset=i]
     var miss = Float32(0)
     var held = Float32(0)
     for i in range(n):  # small-loop(over the variables)
-        miss = opt_max(miss, opt_max(_nd_sub(lo[i], other[i]), _nd_sub(other[i], hi[i])))
-        if free_lo[i] == Float32(0) or free_hi[i] == Float32(0):
-            held = opt_max(held, opt_abs(other[i]))
+        miss = opt_max(miss, opt_max(_nd_sub(lo[unsafe_offset=i], other[unsafe_offset=i]), _nd_sub(other[unsafe_offset=i], hi[unsafe_offset=i])))
+        if free_lo[unsafe_offset=i] == Float32(0) or free_hi[unsafe_offset=i] == Float32(0):
+            held = opt_max(held, opt_abs(other[unsafe_offset=i]))
     for i in range(o.mu):  # small-loop(over the inequalities)
-        var r = opt_dot(ws + (o.jub + i * n), other, n)
-        miss = opt_max(miss, _nd_sub(r, ws[o.bub + i]))
-        if free_ub[i] == Float32(0):
+        var r = opt_dot(ws.unsafe_offset(o.jub + i * n), other, n)
+        miss = opt_max(miss, _nd_sub(r, ws[unsafe_offset=o.bub + i]))
+        if free_ub[unsafe_offset=i] == Float32(0):
             held = opt_max(held, opt_abs(r))
     for i in range(o.me):  # small-loop(over the equalities)
-        miss = opt_max(miss, opt_abs(_nd_sub(opt_dot(ws + (o.jeq + i * n), other, n), ws[o.beq + i])))
+        miss = opt_max(miss, opt_abs(_nd_sub(opt_dot(ws.unsafe_offset(o.jeq + i * n), other, n), ws[unsafe_offset=o.beq + i])))
     if miss > opt_min(_nd_mul(Float32(10), held), _nd_mul(Float32(1e-2), radius)):
         return
     for i in range(n):  # small-loop(over the variables)
-        other[i] = opt_clamp(other[i], lo[i], hi[i])
-        at[i] = _nd_add(x[i], other[i])
+        other[unsafe_offset=i] = opt_clamp(other[unsafe_offset=i], lo[unsafe_offset=i], hi[unsafe_offset=i])
+        at[unsafe_offset=i] = _nd_add(x[unsafe_offset=i], other[unsafe_offset=i])
     _determinants(o, ws, at, k, own)
-    if opt_abs(own[0]) >= _nd_mul(Float32(0.1), sigma):
+    if opt_abs(own[unsafe_offset=0]) >= _nd_mul(Float32(0.1), sigma):
         for i in range(n):  # small-loop(over the variables)
-            step[i] = other[i]
+            step[unsafe_offset=i] = other[unsafe_offset=i]
 
 
 # ---------------------------------------------------------------- the points kept
@@ -807,23 +807,23 @@ def _keep(ws: PF, at: Int, n: Int, most: Int, held: Int, z: PF, f: Float32, c: F
     var row = n + 2
     var count = 0
     for k in range(held):  # small-loop(over the points kept)
-        if ws[at + k * row] <= f and ws[at + k * row + 1] <= c:
+        if ws[unsafe_offset=at + k * row] <= f and ws[unsafe_offset=at + k * row + 1] <= c:
             return held
     for k in range(held):  # small-loop(over the points kept)
-        if f <= ws[at + k * row] and c <= ws[at + k * row + 1]:
+        if f <= ws[unsafe_offset=at + k * row] and c <= ws[unsafe_offset=at + k * row + 1]:
             continue
         if count != k:
             for i in range(row):  # small-loop(over a point's words)
-                ws[at + count * row + i] = ws[at + k * row + i]
+                ws[unsafe_offset=at + count * row + i] = ws[unsafe_offset=at + k * row + i]
         count += 1
     if count == most:
         for i in range((most - 1) * row):  # small-loop(over the points behind the oldest)
-            ws[at + i] = ws[at + row + i]
+            ws[unsafe_offset=at + i] = ws[unsafe_offset=at + row + i]
         count -= 1
-    ws[at + count * row] = f
-    ws[at + count * row + 1] = c
+    ws[unsafe_offset=at + count * row] = f
+    ws[unsafe_offset=at + count * row + 1] = c
     for i in range(n):  # small-loop(over the variables)
-        ws[at + count * row + 2 + i] = z[i]
+        ws[unsafe_offset=at + count * row + 2 + i] = z[unsafe_offset=i]
     return count + 1
 
 
@@ -836,10 +836,10 @@ def _choose(ws: PF, at: Int, n: Int, held: Int, mu: Float32, ctol: Float32) -> I
     var best_c = Float32(0)
     for within in range(2):  # small-loop(the feasible points, then all)
         for k in range(held):  # small-loop(over the points kept)
-            var c = ws[at + k * row + 1]
+            var c = ws[unsafe_offset=at + k * row + 1]
             if within == 0 and not (c <= ctol):
                 continue
-            var f = ws[at + k * row]
+            var f = ws[unsafe_offset=at + k * row]
             if within == 1:
                 f = _nd_add(f, _nd_mul(mu, c))
             if best < 0 or f < best_f or (f == best_f and c <= best_c):
@@ -857,35 +857,35 @@ def _choose(ws: PF, at: Int, n: Int, held: Int, mu: Float32, ctol: Float32) -> I
 @always_inline
 def cobyqa_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t by COBYQA from the values of its first points (`free_point_unit`)."""
-    var n = Int(q[FQ_FREE])
-    var row = 1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT])
-    cobyqa_solve(t, a + (Int(q[FQ_X0]) + t * n), s + (Int(q[FQ_VALUES]) + t * cobyqa_points(n) * row), a, q,
-                 s + t * free_row(Int(q[FQ_N])), ws)
+    var n = Int(q[unsafe_offset=FQ_FREE])
+    var row = 1 + Int(q[unsafe_offset=FQ_IQ_COUNT]) + Int(q[unsafe_offset=FQ_EQ_COUNT])
+    cobyqa_solve(t, a.unsafe_offset(Int(q[unsafe_offset=FQ_X0]) + t * n), s.unsafe_offset(Int(q[unsafe_offset=FQ_VALUES]) + t * cobyqa_points(n) * row), a, q,
+                 s.unsafe_offset(t * free_row(Int(q[unsafe_offset=FQ_N]))), ws)
 
 
 @always_inline
 def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
     """Problem t from x0, whose first points' values are at `first`, 1 + iq + eq words each; the answer into dst (x and
     the FI_* words)."""
-    var full = Int(q[FQ_N])
-    var n = Int(q[FQ_FREE])
-    var o = _Sqp(n, Int(q[FQ_UNDER]), Int(q[FQ_EQUAL]), Int(q[FQ_IQ_COUNT]), Int(q[FQ_EQ_COUNT]))
-    var rows = a + Int(q[FQ_ROWS])
-    var lo = a + Int(q[FQ_LO])
-    var hi = a + Int(q[FQ_HI])
-    var maxfev = Int(q[FQ_MAXFEV])
-    var maxiter = Int(q[FQ_MAXITER])
-    var end = a[FS_RHOEND]
-    var ctol = a[FS_CTOL]
-    var target = a[FS_TARGET]
-    var radius = a[FS_RHOBEG]
+    var full = Int(q[unsafe_offset=FQ_N])
+    var n = Int(q[unsafe_offset=FQ_FREE])
+    var o = _Sqp(n, Int(q[unsafe_offset=FQ_UNDER]), Int(q[unsafe_offset=FQ_EQUAL]), Int(q[unsafe_offset=FQ_IQ_COUNT]), Int(q[unsafe_offset=FQ_EQ_COUNT]))
+    var rows = a.unsafe_offset(Int(q[unsafe_offset=FQ_ROWS]))
+    var lo = a.unsafe_offset(Int(q[unsafe_offset=FQ_LO]))
+    var hi = a.unsafe_offset(Int(q[unsafe_offset=FQ_HI]))
+    var maxfev = Int(q[unsafe_offset=FQ_MAXFEV])
+    var maxiter = Int(q[unsafe_offset=FQ_MAXITER])
+    var end = a[unsafe_offset=FS_RHOEND]
+    var ctol = a[unsafe_offset=FS_CTOL]
+    var target = a[unsafe_offset=FS_TARGET]
+    var radius = a[unsafe_offset=FS_RHOBEG]
     var resolution = radius
     var kept = o.end
-    var most_kept = Int(q[FQ_KEEP])
-    var values = ws + (kept + most_kept * (n + 2))  # one point's: the objective's place, then the programs'
-    var scr = values + o.nq
-    var trial = ws + o.trial
-    var step = ws + o.step
+    var most_kept = Int(q[unsafe_offset=FQ_KEEP])
+    var values = ws.unsafe_offset(kept + most_kept * (n + 2))  # one point's: the objective's place, then the programs'
+    var scr = values.unsafe_offset(o.nq)
+    var trial = ws.unsafe_offset(o.trial)
+    var step = ws.unsafe_offset(o.step)
     var status = CQ_MAXITER_
     var over = False
     var held = 0
@@ -893,21 +893,21 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
     var bad = False
     for i in range(n):  # small-loop(over the variables)
         var side = 0
-        ws[o.base + i] = cobyqa_base(x0[i], lo[i], hi[i], radius, side)
+        ws[unsafe_offset=o.base + i] = cobyqa_base(x0[unsafe_offset=i], lo[unsafe_offset=i], hi[unsafe_offset=i], radius, side)
         for k in range(o.np):  # small-loop(over the first points)
-            ws[o.xpt + k * n + i] = cobyqa_offset(k, n, i, side, radius)
+            ws[unsafe_offset=o.xpt + k * n + i] = cobyqa_offset(k, n, i, side, radius)
     for k in range(o.np):  # small-loop(over the first points)
-        var src = first + k * o.nq
+        var src = first.unsafe_offset(k * o.nq)
         for m in range(o.nq):  # small-loop(over the functions)
-            ws[o.vals + k * o.nq + m] = free_moderate(src[m], _BARRIER)
+            ws[unsafe_offset=o.vals + k * o.nq + m] = free_moderate(src[unsafe_offset=m], _BARRIER)
         if k >= nf:
             continue
         var c = Float32(0)
-        _ = _merit(o, ws, rows, o.point(ws, k), ws + (o.vals + k * o.nq), Float32(0), c)
+        _ = _merit(o, ws, rows, o.point(ws, k), ws.unsafe_offset(o.vals + k * o.nq), Float32(0), c)
         for i in range(n):  # small-loop(over the variables)
-            trial[i] = _nd_add(ws[o.base + i], ws[o.xpt + k * n + i])
-        held = _keep(ws, kept, n, most_kept, held, trial, ws[o.vals + k * o.nq], c)
-        if ws[o.vals + k * o.nq] <= target and c <= ctol:
+            trial[unsafe_offset=i] = _nd_add(ws[unsafe_offset=o.base + i], ws[unsafe_offset=o.xpt + k * n + i])
+        held = _keep(ws, kept, n, most_kept, held, trial, ws[unsafe_offset=o.vals + k * o.nq], c)
+        if ws[unsafe_offset=o.vals + k * o.nq] <= target and c <= ctol:
             status = CQ_TARGET
             over = True
     if not over and nf < o.np:
@@ -969,11 +969,11 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
             # the weight mu large enough that the step lessens the merit's model
             var miss = _linearized_miss(o, ws, step)
             for i in range(n):  # small-loop(over the variables)
-                trial[i] = Float32(0)
+                trial[unsafe_offset=i] = Float32(0)
             var miss_now = _linearized_miss(o, ws, trial)
             var relief = opt_max(_nd_sub(miss_now, miss), Float32(0))
             var fall = _model_step(o, ws, step)
-            var needed = opt_sqrt(_nd_add(opt_sum_sq(ws + o.lub, o.mu), opt_sum_sq(ws + o.leq, o.me)))
+            var needed = opt_sqrt(_nd_add(opt_sum_sq(ws.unsafe_offset(o.lub), o.mu), opt_sum_sq(ws.unsafe_offset(o.leq), o.me)))
             if relief > _nd_mul(_TINY, opt_abs(fall)):
                 needed = opt_max(needed, _nd_div(fall, relief))
             var same = True
@@ -994,29 +994,29 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                     var f = _evaluate(o, t, a, q, ws, best, lo, hi, values, scr)
                     nf += 1
                     for i in range(n):  # small-loop(over the variables)
-                        trial[i] = _nd_add(ws[o.xpt + best * n + i], step[i])
+                        trial[unsafe_offset=i] = _nd_add(ws[unsafe_offset=o.xpt + best * n + i], step[unsafe_offset=i])
                     merit_new = _merit(o, ws, rows, trial, values, mu, c)
-                    held = _keep(ws, kept, n, most_kept, held, ws + o.other, f, c)
+                    held = _keep(ws, kept, n, most_kept, held, ws.unsafe_offset(o.other), f, c)
                     if f <= target and c <= ctol:
                         status = CQ_TARGET
                         over = True
                         break
                     var unused = Float32(0)
-                    var merit_old = _merit(o, ws, rows, o.point(ws, best), ws + (o.vals + best * o.nq), mu, unused)
+                    var merit_old = _merit(o, ws, rows, o.point(ws, best), ws.unsafe_offset(o.vals + best * o.nq), mu, unused)
                     if tried > 0 or o.iq + o.eq == 0 or not (merit_new > merit_old) or not (
-                            opt_sqrt(opt_sum_sq(ws + o.normal, n)) > _nd_mul(Float32(0.64), radius)):
+                            opt_sqrt(opt_sum_sq(ws.unsafe_offset(o.normal), n)) > _nd_mul(Float32(0.64), radius)):
                         break
                     tried = 1
-                    normal_step(ws + o.jub, ws + o.bub, o.mu, ws + o.jeq, ws + o.beq, o.me, ws + o.lo, ws + o.hi, n,
-                                size, ws + o.tangent, ws + o.own)
-                    if not (opt_sum_sq(ws + o.tangent, n) > Float32(0)):
+                    normal_step(ws.unsafe_offset(o.jub), ws.unsafe_offset(o.bub), o.mu, ws.unsafe_offset(o.jeq), ws.unsafe_offset(o.beq), o.me, ws.unsafe_offset(o.lo), ws.unsafe_offset(o.hi), n,
+                                size, ws.unsafe_offset(o.tangent), ws.unsafe_offset(o.own))
+                    if not (opt_sum_sq(ws.unsafe_offset(o.tangent), n) > Float32(0)):
                         break
                     for i in range(n):  # small-loop(over the variables)
-                        step[i] = opt_clamp(_nd_add(step[i], ws[o.tangent + i]), ws[o.lo + i], ws[o.hi + i])
+                        step[unsafe_offset=i] = opt_clamp(_nd_add(step[unsafe_offset=i], ws[unsafe_offset=o.tangent + i]), ws[unsafe_offset=o.lo + i], ws[unsafe_offset=o.hi + i])
                 if over:
                     break
                 var unused = Float32(0)
-                var merit_old = _merit(o, ws, rows, o.point(ws, best), ws + (o.vals + best * o.nq), mu, unused)
+                var merit_old = _merit(o, ws, rows, o.point(ws, best), ws.unsafe_offset(o.vals + best * o.nq), mu, unused)
                 var foreseen = _nd_sub(_nd_mul(mu, _nd_sub(miss_now, _linearized_miss(o, ws, step))),
                                        _model_step(o, ws, step))
                 var gain = _nd_sub(merit_old, merit_new)
@@ -1044,19 +1044,19 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                         weak = 0
                     else:
                         weak += 1
-                        _slope_at(o, ws, o.model(ws, 0), True, o.point(ws, best), ws + o.g)
+                        _slope_at(o, ws, o.model(ws, 0), True, o.point(ws, best), ws.unsafe_offset(o.g))
                         for i in range(o.nn):  # small-loop(over the rows)
-                            ws[o.tmp + i] = ws[o.vals + i * o.nq] if i < o.np else Float32(0)
-                        _solve(o, ws, ws + o.tmp)
-                        var least = ws + o.own  # the least Hessian's model, as `_slope_at` reads one
-                        least[0] = ws[o.sol + o.np]
+                            ws[unsafe_offset=o.tmp + i] = ws[unsafe_offset=o.vals + i * o.nq] if i < o.np else Float32(0)
+                        _solve(o, ws, ws.unsafe_offset(o.tmp))
+                        var least = ws.unsafe_offset(o.own)  # the least Hessian's model, as `_slope_at` reads one
+                        least[unsafe_offset=0] = ws[unsafe_offset=o.sol + o.np]
                         for i in range(n):  # small-loop(over the variables)
-                            least[1 + i] = ws[o.sol + o.np + 1 + i]
+                            least[unsafe_offset=1 + i] = ws[unsafe_offset=o.sol + o.np + 1 + i]
                         for i in range(o.np):  # small-loop(over the interpolation points)
-                            least[1 + n + i] = ws[o.sol + i]
-                        _slope_at(o, ws, least, False, o.point(ws, best), ws + o.other)
-                        if opt_sqrt(opt_sum_sq(ws + o.g, n)) < _nd_mul(
-                                Float32(10), opt_sqrt(opt_sum_sq(ws + o.other, n))):
+                            least[unsafe_offset=1 + n + i] = ws[unsafe_offset=o.sol + i]
+                        _slope_at(o, ws, least, False, o.point(ws, best), ws.unsafe_offset(o.other))
+                        if opt_sqrt(opt_sum_sq(ws.unsafe_offset(o.g), n)) < _nd_mul(
+                                Float32(10), opt_sqrt(opt_sum_sq(ws.unsafe_offset(o.other), n))):
                             weak = 0
                         if weak >= 3:
                             _fit(o, ws)
@@ -1089,10 +1089,10 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
             var f = _evaluate(o, t, a, q, ws, best, lo, hi, values, scr)
             nf += 1
             for i in range(n):  # small-loop(over the variables)
-                trial[i] = _nd_add(ws[o.xpt + best * n + i], step[i])
+                trial[unsafe_offset=i] = _nd_add(ws[unsafe_offset=o.xpt + best * n + i], step[unsafe_offset=i])
             var c = Float32(0)
             _ = _merit(o, ws, rows, trial, values, mu, c)
-            held = _keep(ws, kept, n, most_kept, held, ws + o.other, f, c)
+            held = _keep(ws, kept, n, most_kept, held, ws.unsafe_offset(o.other), f, c)
             if f <= target and c <= ctol:
                 status = CQ_TARGET
                 break
@@ -1100,29 +1100,29 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                 status = CQ_LINALG
                 break
             best = _best_point(o, ws, rows, mu, best)
-    var answer = ws + (kept + _choose(ws, kept, n, held, mu, ctol) * (n + 2))
-    var shift = a + Int(q[FQ_SHIFT])
+    var answer = ws.unsafe_offset(kept + _choose(ws, kept, n, held, mu, ctol) * (n + 2))
+    var shift = a.unsafe_offset(Int(q[unsafe_offset=FQ_SHIFT]))
     for j in range(full):  # small-loop(over the variables)
-        dst[j] = a[Int(q[FQ_HELD]) + j]
+        dst[unsafe_offset=j] = a[unsafe_offset=Int(q[unsafe_offset=FQ_HELD]) + j]
     for k in range(n):  # small-loop(over the free variables)
-        var z = opt_clamp(answer[2 + k], lo[k], hi[k])
-        dst[Int(q[FQ_LEN + k])] = _nd_add(shift[k], _nd_mul(shift[n + k], z))
-    dst[full + FI_STATUS] = Float32(status)
-    dst[full + FI_FUN] = answer[0]
-    dst[full + FI_MAXCV] = answer[1]
-    dst[full + FI_NFEV] = Float32(nf)
-    dst[full + FI_NIT] = Float32(it)
+        var z = opt_clamp(answer[unsafe_offset=2 + k], lo[unsafe_offset=k], hi[unsafe_offset=k])
+        dst[unsafe_offset=Int(q[unsafe_offset=FQ_LEN + k])] = _nd_add(shift[unsafe_offset=k], _nd_mul(shift[unsafe_offset=n + k], z))
+    dst[unsafe_offset=full + FI_STATUS] = Float32(status)
+    dst[unsafe_offset=full + FI_FUN] = answer[unsafe_offset=0]
+    dst[unsafe_offset=full + FI_MAXCV] = answer[unsafe_offset=1]
+    dst[unsafe_offset=full + FI_NFEV] = Float32(nf)
+    dst[unsafe_offset=full + FI_NIT] = Float32(it)
 
 
 @always_inline
 def _evaluate(o: _Sqp, t: Int, a: PF, q: PI, ws: PF, best: Int, lo: PF, hi: PF, values: PF, scr: PF) -> Float32:
     """The functions at the best point + the step, inside the bounds, into `values` (the objective's first); the point
     itself at ws[o.other ..]."""
-    var z = ws + o.other
+    var z = ws.unsafe_offset(o.other)
     for i in range(o.n):  # small-loop(over the variables)
-        z[i] = _nd_add(_nd_add(ws[o.base + i], ws[o.xpt + best * o.n + i]), ws[o.step + i])
-        z[i] = opt_clamp(z[i], lo[i], hi[i])
-    values[0] = free_moderate(free_eval(t, z, a, q, values + 1, scr), _BARRIER)
+        z[unsafe_offset=i] = _nd_add(_nd_add(ws[unsafe_offset=o.base + i], ws[unsafe_offset=o.xpt + best * o.n + i]), ws[unsafe_offset=o.step + i])
+        z[unsafe_offset=i] = opt_clamp(z[unsafe_offset=i], lo[unsafe_offset=i], hi[unsafe_offset=i])
+    values[unsafe_offset=0] = free_moderate(free_eval(t, z, a, q, values.unsafe_offset(1), scr), _BARRIER)
     for m in range(1, o.nq):  # small-loop(over the programs' values)
-        values[m] = free_moderate(values[m], _BARRIER)
-    return values[0]
+        values[unsafe_offset=m] = free_moderate(values[unsafe_offset=m], _BARRIER)
+    return values[unsafe_offset=0]

@@ -265,11 +265,11 @@ def _radix_topk_identical_body[RANK_CAPACITY: Int](
     ]()
 
     if tid == 0:
-        ctr[CTR_K] = Int32(k)
-        ctr[CTR_LEN] = Int32(length)
-        ctr[CTR_PREVIOUS_LEN] = Int32(length)
-        ctr[CTR_OUT_CNT] = Int32(0)
-        kth_bits[0] = UInt64(0)
+        ctr[unsafe_offset=CTR_K] = Int32(k)
+        ctr[unsafe_offset=CTR_LEN] = Int32(length)
+        ctr[unsafe_offset=CTR_PREVIOUS_LEN] = Int32(length)
+        ctr[unsafe_offset=CTR_OUT_CNT] = Int32(0)
+        kth_bits[unsafe_offset=0] = UInt64(0)
     barrier()
 
     for pass_id in range(NUM_PASSES_64):
@@ -293,9 +293,9 @@ def _radix_topk_identical_body[RANK_CAPACITY: Int](
             out_ptr = b_val
             out_ip = b_idx
 
-        var current_len = Int(ctr[CTR_LEN])
-        var current_k = Int(ctr[CTR_K])
-        var previous_len = Int(ctr[CTR_PREVIOUS_LEN])
+        var current_len = Int(ctr[unsafe_offset=CTR_LEN])
+        var current_k = Int(ctr[unsafe_offset=CTR_K])
+        var previous_len = Int(ctr[unsafe_offset=CTR_PREVIOUS_LEN])
 
         # Their two overflow branches, unchanged in meaning.
         if previous_len > buf_len:
@@ -314,14 +314,14 @@ def _radix_topk_identical_body[RANK_CAPACITY: Int](
             previous_len = length
             writes_buffer = False
 
-        hist[tid] = Int32(0)
+        hist[unsafe_offset=tid] = Int32(0)
         if tid == 0:
-            ctr[CTR_FILTER_CNT] = Int32(0)
+            ctr[unsafe_offset=CTR_FILTER_CNT] = Int32(0)
         barrier()
 
         var start_bit = calc_start_bit_64(pass_id)
         var mask = calc_mask_64(pass_id)
-        var kth = kth_bits[0]
+        var kth = kth_bits[unsafe_offset=0]
         var prev_start_bit = calc_start_bit_64(pass_id - 1)
 
         var i = tid
@@ -364,40 +364,40 @@ def _radix_topk_identical_body[RANK_CAPACITY: Int](
                     )
                     if pos < k:
                         comptime if is_apple_gpu():
-                            s_val[pos] = value
-                            s_idx[pos] = src
+                            s_val[unsafe_offset=pos] = value
+                            s_idx[unsafe_offset=pos] = src
                         else:
                             o_val.unsafe_store(pos, value)
                             o_idx.unsafe_store(pos, src)
             i += SELECT_BLOCK
         barrier()
 
-        var scanned = block_prefix_sum[block_size=SELECT_BLOCK](hist[tid])
-        hist[tid] = scanned
+        var scanned = block_prefix_sum[block_size=SELECT_BLOCK](hist[unsafe_offset=tid])
+        hist[unsafe_offset=tid] = scanned
         barrier()
 
         var prev_count = Int32(0)
         if tid > 0:
-            prev_count = hist[tid - 1]
-        var cur_count = hist[tid]
+            prev_count = hist[unsafe_offset=tid - 1]
+        var cur_count = hist[unsafe_offset=tid]
         if Int(prev_count) < current_k and Int(cur_count) >= current_k:
-            ctr[CTR_K] = Int32(current_k - Int(prev_count))
-            ctr[CTR_LEN] = Int32(Int(cur_count) - Int(prev_count))
-            kth_bits[0] = kth_bits[0] | (
+            ctr[unsafe_offset=CTR_K] = Int32(current_k - Int(prev_count))
+            ctr[unsafe_offset=CTR_LEN] = Int32(Int(cur_count) - Int(prev_count))
+            kth_bits[unsafe_offset=0] = kth_bits[unsafe_offset=0] | (
                 UInt64(tid) << UInt64(start_bit)
             )
         barrier()
         if tid == 0:
-            ctr[CTR_PREVIOUS_LEN] = Int32(current_len)
+            ctr[unsafe_offset=CTR_PREVIOUS_LEN] = Int32(current_len)
         barrier()
 
-        if Int(ctr[CTR_LEN]) == Int(ctr[CTR_K]) or pass_id == NUM_PASSES_64 - 1:
+        if Int(ctr[unsafe_offset=CTR_LEN]) == Int(ctr[unsafe_offset=CTR_K]) or pass_id == NUM_PASSES_64 - 1:
             # --- last_filter, WITHOUT the back-fill ----------------------
             # Every key is unique, so `bits == kth` holds for exactly one
             # element and `needed` is exactly one. The `<` and `==` arms
             # can therefore share one path: take everything at or below the
             # k-th key. No `out_back_cnt`, no "kept only if", no tie class.
-            var lf_kth = kth_bits[0]
+            var lf_kth = kth_bits[unsafe_offset=0]
             var lf_start = calc_start_bit_64(pass_id)
             var lf_len = length
             var lf_ptr = in_base
@@ -426,8 +426,8 @@ def _radix_topk_identical_body[RANK_CAPACITY: Int](
                     )
                     if pos < k:
                         comptime if is_apple_gpu():
-                            s_val[pos] = value
-                            s_idx[pos] = src
+                            s_val[unsafe_offset=pos] = value
+                            s_idx[unsafe_offset=pos] = src
                         else:
                             o_val.unsafe_store(pos, value)
                             o_idx.unsafe_store(pos, src)
@@ -442,19 +442,19 @@ def _radix_topk_identical_body[RANK_CAPACITY: Int](
     var slot = tid
     comptime if not is_apple_gpu():
         while slot < k:
-            s_val[slot] = o_val.unsafe_load(slot)
-            s_idx[slot] = o_idx.unsafe_load(slot)
+            s_val[unsafe_offset=slot] = o_val.unsafe_load(slot)
+            s_idx[unsafe_offset=slot] = o_idx.unsafe_load(slot)
             slot += SELECT_BLOCK
     barrier()
     slot = tid
     while slot < k:
-        var key_t = composite_key(s_val[slot], s_idx[slot], select_min)
+        var key_t = composite_key(s_val[unsafe_offset=slot], s_idx[unsafe_offset=slot], select_min)
         var rank = 0
         for j in range(k):
-            if composite_key(s_val[j], s_idx[j], select_min) < key_t:
+            if composite_key(s_val[unsafe_offset=j], s_idx[unsafe_offset=j], select_min) < key_t:
                 rank += 1
-        o_val.unsafe_store(rank, s_val[slot])
-        o_idx.unsafe_store(rank, s_idx[slot])
+        o_val.unsafe_store(rank, s_val[unsafe_offset=slot])
+        o_idx.unsafe_store(rank, s_idx[unsafe_offset=slot])
         slot += SELECT_BLOCK
     barrier()
 

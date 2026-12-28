@@ -2,12 +2,12 @@ diff --git a/optimize/cobyqa_steps_body.mojo b/optimize/cobyqa_steps_body.mojo
 --- a/optimize/cobyqa_steps_body.mojo
 +++ b/optimize/cobyqa_steps_body.mojo
 @@ -518,7 +518,8 @@
-             base[i] = step[i]
+             base[unsafe_offset=i] = step[unsafe_offset=i]
          if alpha > Float32(0):
              for i in range(n):  # small-loop(over the variables)
--                step[i] = opt_clamp(_nd_add(step[i], _nd_mul(alpha, sd[i])), lo[i], hi[i])
+-                step[unsafe_offset=i] = opt_clamp(_nd_add(step[unsafe_offset=i], _nd_mul(alpha, sd[unsafe_offset=i])), lo[unsafe_offset=i], hi[unsafe_offset=i])
 +                # SABOTAGE (w787-cobyqa-tangent-uphill)
-+                step[i] = opt_clamp(_nd_sub(step[i], _nd_mul(alpha, sd[i])), lo[i], hi[i])
-                 grad[i] = _nd_add(grad[i], _nd_mul(alpha, hsd[i]))
++                step[unsafe_offset=i] = opt_clamp(_nd_sub(step[unsafe_offset=i], _nd_mul(alpha, sd[unsafe_offset=i])), lo[unsafe_offset=i], hi[unsafe_offset=i])
+                 grad[unsafe_offset=i] = _nd_add(grad[unsafe_offset=i], _nd_mul(alpha, hsd[unsafe_offset=i]))
              for i in range(mu):  # small-loop(over the inequalities)
-                 resid[i] = opt_max(Float32(0), _nd_sub(resid[i], _nd_mul(alpha, rise[i])))
+                 resid[unsafe_offset=i] = opt_max(Float32(0), _nd_sub(resid[unsafe_offset=i], _nd_mul(alpha, rise[unsafe_offset=i])))

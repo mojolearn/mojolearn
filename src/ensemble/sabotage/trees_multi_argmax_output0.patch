@@ -8,5 +8,5 @@ diff --git a/ensemble/forest_multi_output.mojo b/ensemble/forest_multi_output.mo
 -                var base = i * width + o * stride
 +                var base = i * width  # SABOTAGE (trees-multi-argmax-output0): every output's class from output 0's votes
                  var best = 0
-                 for c in range(1, count_words[o]):  # native data loop (one output's classes)
-                     if votes[base + c] > votes[base + best]:
+                 for c in range(1, count_words[unsafe_offset=o]):  # native data loop (one output's classes)
+                     if votes[unsafe_offset=base + c] > votes[unsafe_offset=base + best]:

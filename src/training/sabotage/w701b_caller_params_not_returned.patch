@@ -6,6 +6,6 @@
      )
 -    for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
 +    for j in range(0):  # SABOTAGE w701b-caller-params-not-returned (lane w701b): the step changes the optimizer's copy only
-         var off = Int(op[j])
-         var n_j = Int(op[j + 1]) - off
+         var off = Int(op[unsafe_offset=j])
+         var n_j = Int(op[unsafe_offset=j + 1]) - off
          if copies:

@@ -2,9 +2,9 @@
 +++ b/gbdt/methods/greedy_subsets_searcher/kernel/drawn_rows.mojo
 @@ -46,5 +46,5 @@
          if through_index != Int32(0):
-             at = Int(row_index[at])
--        if weights[Int(plane_start) + at] != Float32(0.0):
-+        if weights[Int(plane_start) + at] >= Float32(0.0):  # SABOTAGE w707b-undrawn-rows-counted: a row left out of the tree's sample counts too (device column)
+             at = Int(row_index[unsafe_offset=at])
+-        if weights[unsafe_offset=Int(plane_start) + at] != Float32(0.0):
++        if weights[unsafe_offset=Int(plane_start) + at] >= Float32(0.0):  # SABOTAGE w707b-undrawn-rows-counted: a row left out of the tree's sample counts too (device column)
              mine += UInt32(1)
          i += stride
 --- a/gbdt/host/gbdt_oracle_depthwise.mojo

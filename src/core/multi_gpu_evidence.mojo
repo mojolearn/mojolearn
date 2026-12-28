@@ -303,7 +303,7 @@ def _ints_named(kept: List[ResultArray], name: String) -> List[Int]:
         n = min(n, f.rows * max(f.cols, 1))
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(f.data.unsafe_ptr()))
     for i in range(n):  # small-loop(one field's rows: the case's rounds)
-        out.append(Int(words[i]))
+        out.append(Int(words[unsafe_offset=i]))
     _ = len(f.data)  # read through `words` above
     return out^
 
@@ -321,7 +321,7 @@ def _floats_named(kept: List[ResultArray], name: String) -> List[Float64]:
         n = min(n, f.rows * max(f.cols, 1))
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(f.data.unsafe_ptr()))
     for i in range(n):  # small-loop(one field's values: the session's rounds x timing marks)
-        out.append(words[i])
+        out.append(words[unsafe_offset=i])
     _ = len(f.data)  # read through `words` above
     return out^
 
@@ -386,7 +386,7 @@ def _i32_bytes(ids: List[Int32], start: Int, count: Int) -> List[UInt8]:
     var bytes = List[UInt8](length=count * 4, fill=UInt8(0))
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(count):  # small-loop(the case's token ids: 432 at most, once per array)
-        words[i] = ids[start + i]
+        words[unsafe_offset=i] = ids[start + i]
     return bytes^
 
 
@@ -427,7 +427,7 @@ def _lm_parameters(n: Int) -> SchemaValue:
     var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     var values = List[Float64](capacity=n)
     for k in range(n):  # small-loop(the model's parameters: 5,696, once per trainer made)
-        values.append(Float64(words[k]))
+        values.append(Float64(words[unsafe_offset=k]))
     _ = len(bytes)  # read through `words` above
     return SchemaValue(SCHEMA_VALUE_ARRAY, values^, 0, List[String]())
 

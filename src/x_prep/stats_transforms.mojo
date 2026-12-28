@@ -117,7 +117,7 @@ comptime _LAST = UInt64(0xFFFFFFFFFFFFFFFF)
 @always_inline
 def _put_raw(f: FP, i: Int, u: UInt64):
     """A 64-bit word as it is (a key may look like a NaN)."""
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     w.unsafe_store(i, (u & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
     w.unsafe_store(i + 1, (u >> UInt64(32)).cast[DType.uint32]())
 

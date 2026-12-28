@@ -61,16 +61,16 @@ def tree_sum_f32_kernel(
     var v = Float32(0.0)
     if i < Int(n_in):
         v = ftz(src.unsafe_load(i))
-    s[tid] = v
+    s[unsafe_offset=tid] = v
     barrier()
     var step = FOLD_TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = ftz(s[tid] + s[tid + step])
+            s[unsafe_offset=tid] = ftz(s[unsafe_offset=tid] + s[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
-        dst.unsafe_store(blk, s[0])
+        dst.unsafe_store(blk, s[unsafe_offset=0])
 
 
 def tree_arg_f32_kernel[MAX: Bool](
@@ -98,22 +98,22 @@ def tree_arg_f32_kernel[MAX: Bool](
     if i < Int(n_in):
         v = src_v.unsafe_load(i)
         k = Int32(i) if first_level != 0 else src_k.unsafe_load(i)
-    s_v[tid] = v
-    s_k[tid] = k
+    s_v[unsafe_offset=tid] = v
+    s_k[unsafe_offset=tid] = k
     barrier()
     var step = FOLD_TPB // 2
     while step > 0:
         if tid < step:
-            var ov = s_v[tid + step]
-            var ok = s_k[tid + step]
-            if _arg_better[MAX](ov, ok, s_v[tid], s_k[tid]):
-                s_v[tid] = ov
-                s_k[tid] = ok
+            var ov = s_v[unsafe_offset=tid + step]
+            var ok = s_k[unsafe_offset=tid + step]
+            if _arg_better[MAX](ov, ok, s_v[unsafe_offset=tid], s_k[unsafe_offset=tid]):
+                s_v[unsafe_offset=tid] = ov
+                s_k[unsafe_offset=tid] = ok
         barrier()
         step //= 2
     if tid == 0:
-        dst_v.unsafe_store(blk, s_v[0])
-        dst_k.unsafe_store(blk, s_k[0])
+        dst_v.unsafe_store(blk, s_v[unsafe_offset=0])
+        dst_k.unsafe_store(blk, s_k[unsafe_offset=0])
 
 
 struct FoldScratch(Movable):

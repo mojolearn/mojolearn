@@ -5,7 +5,7 @@ index 32ab18ef29..59c282b74d 100644
 @@ -139,7 +139,7 @@ def tree_cophenet_kernel(
      var t = Int(block_idx.x)
      var N = Int(n)
-     var pairs = tree_node_size(Int(ch[2 * t]), N, sizes) * tree_node_size(Int(ch[2 * t + 1]), N, sizes)
+     var pairs = tree_node_size(Int(ch[unsafe_offset=2 * t]), N, sizes) * tree_node_size(Int(ch[unsafe_offset=2 * t + 1]), N, sizes)
 -    var k = Int(thread_idx.x)
 +    var k = Int(thread_idx.x) + 1  # SABOTAGE coverage-c-cophenet-kernel-skip-first-gpu (lane w530-t9, 2026-12-20)
      while k < pairs:

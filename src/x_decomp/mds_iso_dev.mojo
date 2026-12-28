@@ -32,7 +32,7 @@ from x_decomp.select_ops import order_less
 
 def _iptr(id: Int, n: Int) raises -> I32Ptr:
     """Pooled matrix id as int32 words (made on the host, never in a kernel)."""
-    return _ptr(id, n).bitcast[Int32]()
+    return _ptr(id, n).unsafe_bitcast[Int32]()
 
 
 def mds_keys_kernel(dis: F32Ptr, keys: F32Ptr, idx: I32Ptr, n: Int32, total: Int32):

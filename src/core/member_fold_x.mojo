@@ -125,9 +125,9 @@ def _index_check(index: Int, rows: Int, base_rows: Int, estimator: String) raise
         var lo = t * _TAKE_CHUNK
         var hi = min(rows, lo + _TAKE_CHUNK)
         for r in range(lo, hi):  # the task's rows (one chunk of the split)
-            var v = Int(i[r])
+            var v = Int(i[unsafe_offset=r])
             if v < 0 or v >= base_rows:
-                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=t] = UInt8(1)
                 return
 
     host_parallelize(_task, tasks, 2 * rows)  # a row number read and tested twice
@@ -210,16 +210,16 @@ def member_fold_take_words(src: Int, index: Int, rows: Int, width: Int, dst: Int
             var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
             var o = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
             for r in range(lo, hi):  # the task's rows (one chunk of the split)
-                var at = Int(i[r]) * width
+                var at = Int(i[unsafe_offset=r]) * width
                 for c in range(width):  # small-loop(one row's words)
-                    o[r * width + c] = s[at + c]
+                    o[unsafe_offset=r * width + c] = s[unsafe_offset=at + c]
         else:
             var s = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
             var o = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
             for r in range(lo, hi):  # the task's rows (one chunk of the split)
-                var at = Int(i[r]) * width
+                var at = Int(i[unsafe_offset=r]) * width
                 for c in range(width):  # small-loop(one row's words)
-                    o[r * width + c] = s[at + c]
+                    o[unsafe_offset=r * width + c] = s[unsafe_offset=at + c]
 
     host_parallelize(_task, tasks, 2 * rows * (width + 1))  # a row: its number, then width words moved
 

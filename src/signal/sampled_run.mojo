@@ -32,7 +32,7 @@ def overlap_sum_unit(j: Int, nperseg: Int, step: Int, squares: Bool, win: DW) ->
     """The sum of the window's points (or their squares) at j, j + step, .., ascending."""
     var sum = D64_ZERO
     for i in range(j, nperseg, step):  # the segments that cover position j
-        sum = dadd(sum, dmul(win[i], win[i]) if squares else win[i])
+        sum = dadd(sum, dmul(win[unsafe_offset=i], win[unsafe_offset=i]) if squares else win[unsafe_offset=i])
     return sum
 
 
@@ -55,26 +55,26 @@ def merge_unit(t: Int, n: Int, w: Int, src: DW, dst: DW):
     var base = t // (2 * w) * (2 * w)
     var middle = min(base + w, n)
     var left = t < middle
-    var key = src[t]
+    var key = src[unsafe_offset=t]
     var first = middle if left else base
     var lo = first
     var hi = min(base + 2 * w, n) if left else middle
     while lo < hi:  # the first key of the other run that comes after this one
         var at = (lo + hi) // 2
-        if src[at] < key or (src[at] == key and not left):
+        if src[unsafe_offset=at] < key or (src[unsafe_offset=at] == key and not left):
             lo = at + 1
         else:
             hi = at
-    dst[base + (t - base if left else t - middle) + lo - first] = key
+    dst[unsafe_offset=base + (t - base if left else t - middle) + lo - first] = key
 
 
 @always_inline
 def cola_unit(n: Int, sorted: DW, tol: D64) -> Bool:
     """Whether the greatest distance of the n sorted sums from their median is below tol (no for a NaN)."""
-    var median = _of_order(sorted[n // 2])
+    var median = _of_order(sorted[unsafe_offset=n // 2])
     if n % 2 == 0:
-        median = dmul(D64_HALF, dadd(_of_order(sorted[n // 2 - 1]), median))
-    return dlt(dsub(_of_order(sorted[n - 1]), median), tol) and dlt(dsub(median, _of_order(sorted[0])), tol)
+        median = dmul(D64_HALF, dadd(_of_order(sorted[unsafe_offset=n // 2 - 1]), median))
+    return dlt(dsub(_of_order(sorted[unsafe_offset=n - 1]), median), tol) and dlt(dsub(median, _of_order(sorted[unsafe_offset=0])), tol)
 
 
 # ---------------------------------------------------------------- the kernels
@@ -93,7 +93,7 @@ def _grid(total: Int) -> Int:
 def overlap_order_kernel(nperseg: Int32, step: Int32, win: DW, dst: DW):
     var j = _tid()
     if j < Int(step):
-        dst[j] = order_word(overlap_sum_unit(j, Int(nperseg), Int(step), False, win))
+        dst[unsafe_offset=j] = order_word(overlap_sum_unit(j, Int(nperseg), Int(step), False, win))
 
 
 def overlap_merge_kernel(n: Int32, w: Int32, src: DW, dst: DW):
@@ -105,14 +105,14 @@ def overlap_merge_kernel(n: Int32, w: Int32, src: DW, dst: DW):
 def cola_kernel(n: Int32, tol: UInt64, sorted: DW, failed: DW):
     """One thread."""
     if _tid() == 0:
-        failed[0] = 0 if cola_unit(Int(n), sorted, tol) else 1
+        failed[unsafe_offset=0] = 0 if cola_unit(Int(n), sorted, tol) else 1
 
 
 def nola_kernel(nperseg: Int32, step: Int32, tol: UInt64, win: DW, failed: DW):
     """Every position whose sum is not above tol stores the same word, 1."""
     var j = _tid()
     if j < Int(step) and not dgt(overlap_sum_unit(j, Int(nperseg), Int(step), True, win), tol):
-        failed[0] = 1
+        failed[unsafe_offset=0] = 1
 
 
 # ---------------------------------------------------------------- the runs
@@ -173,7 +173,7 @@ def overlap_holds[DEVICE: Bool](cola: Bool, window: List[Float64], step: Int, to
 
         def sums(j: Int) {imm nperseg, imm step, imm cola, imm vp, imm keys}:
             var sum = overlap_sum_unit(j, nperseg, step, not cola, vp)
-            keys[j] = order_word(sum) if cola else sum
+            keys[unsafe_offset=j] = order_word(sum) if cola else sum
 
         host_parallelize(sums, step, 2 * nperseg)
         var holds = True
@@ -190,7 +190,7 @@ def overlap_holds[DEVICE: Bool](cola: Bool, window: List[Float64], step: Int, to
             holds = cola_unit(step, keys, dw(tol))
         else:
             for j in range(step):  # small-loop(ends at the first sum that is not above tol)
-                if not dgt(keys[j], dw(tol)):
+                if not dgt(keys[unsafe_offset=j], dw(tol)):
                     holds = False
                     break
         _ = len(one)  # read through their pointers above

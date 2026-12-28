@@ -137,8 +137,8 @@ def dc_dir_kernel(
     var end_prev = _f2i(st.unsafe_load(DC_END))
     var n_vec = _f2i(st.unsafe_load(DC_NVEC))
     var neg_one = Float32(-1.0)
-    var sw = s_all + end_prev * n
-    var yw = y_all + end_prev * n
+    var sw = s_all.unsafe_offset(end_prev * n)
+    var yw = y_all.unsafe_offset(end_prev * n)
     var i0 = tid
     while i0 < n:
         var xi = x.unsafe_load(i0)
@@ -149,10 +149,10 @@ def dc_dir_kernel(
         gradp.unsafe_store(i0, gi)
         i0 += STATS_TPB
     _dev_barrier()
-    var ys = _block_dot_bcast(s_all + end_prev * n, y_all + end_prev * n, n, tid)
-    var yv = y_all + end_prev * n
+    var ys = _block_dot_bcast(s_all.unsafe_offset(end_prev * n), y_all.unsafe_offset(end_prev * n), n, tid)
+    var yv = y_all.unsafe_offset(end_prev * n)
     var yy = _block_dot_bcast(yv, yv, n, tid)
-    var verdict = scalar + 2
+    var verdict = scalar.unsafe_offset(2)
     var skipped = host_le_eps_times(ys, yy)
     if skipped:
         if tid == 0:

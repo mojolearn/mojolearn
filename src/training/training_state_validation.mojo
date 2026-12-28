@@ -35,8 +35,8 @@ def training_admit_moments_and_flags(variance: Int, count: Int, flags: Int, flag
     var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=variance)
     var f = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=flags)
     for i in range(count):  # cpu-route: native checkpoint/state validation
-        if v[i] < 0:
+        if v[unsafe_offset=i] < 0:
             raise Error("Byte-LM requires nonnegative second moments and binary flags")
     for i in range(flag_count):  # cpu-route: native checkpoint/state validation
-        if f[i] < 0 or f[i] > 1:
+        if f[unsafe_offset=i] < 0 or f[unsafe_offset=i] > 1:
             raise Error("Byte-LM requires nonnegative second moments and binary flags")

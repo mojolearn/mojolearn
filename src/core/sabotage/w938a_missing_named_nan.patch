@@ -2,8 +2,8 @@ diff --git a/core/member_names_rules.mojo b/core/member_names_rules.mojo
 --- a/core/member_names_rules.mojo
 +++ b/core/member_names_rules.mojo
 @@ -276,7 +276,7 @@
-         if bytes[b] != 0:
-             part.append(bytes[b])
+         if bytes[unsafe_offset=b] != 0:
+             part.append(bytes[unsafe_offset=b])
          elif len(part) == 1 and Int(part[0]) == MEMBER_LABELS_TEXT_NA:
 -            texts.append(String("None"))
 +            texts.append(String("nan"))  # SABOTAGE w938a-missing-named-nan (lane w938a): a missing category is named as the text 'nan' is

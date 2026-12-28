@@ -9,7 +9,7 @@ from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
 
 
 def seam_dart_schema_finish(kind: Int, mut words: List[Float64]) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=words))]
+    var addresses: List[Int] = [Int(Pointer(to=words))]
     var ints: List[Int] = [kind]
     _ = split_unit_seam(SPLIT_UNIT_TREES, SEAM_DART_SCHEMA_FINISH, addresses, ints^)
     _ = words

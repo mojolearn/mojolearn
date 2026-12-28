@@ -115,7 +115,7 @@ def es_rowmax_strided_kernel(a: F32Ptr, rm: F32Ptr, total_in: Int32, rows_in: In
     if r < Int(total_in):
         var rows = Int(rows_in)
         var b = r // rows
-        rm.unsafe_store(r, es_row_max(a + b * Int(pstride_in), Int(n_in), r - b * rows))
+        rm.unsafe_store(r, es_row_max(a.unsafe_offset(b * Int(pstride_in)), Int(n_in), r - b * rows))
 
 
 def es_fold_kernel(rm: F32Ptr, fac: F32Ptr, n_in: Int32):
@@ -131,16 +131,16 @@ def es_fold_kernel(rm: F32Ptr, fac: F32Ptr, n_in: Int32):
     while k < n:
         mx = es_absmax(mx, rm.unsafe_load(b * n + k))
         k += ES_TPB
-    sm[tid] = mx
+    sm[unsafe_offset=tid] = mx
     barrier()
     var w = ES_TPB // 2
     while w > 0:
         if tid < w:
-            sm[tid] = es_absmax(sm[tid], sm[tid + w])
+            sm[unsafe_offset=tid] = es_absmax(sm[unsafe_offset=tid], sm[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        var f = es_factors(sm[0])
+        var f = es_factors(sm[unsafe_offset=0])
         for i in range(4):
             fac.unsafe_store(4 * b + i, f[i])
 
@@ -272,7 +272,7 @@ def enqueue_es_scale_rect_into(
 ) raises:
     """`enqueue_es_scale_rect` with the factors and the row maxima at the
     caller's device words `pf` (`es_rect_words`)."""
-    var prm = pf + 4 * max(batch, 1)
+    var prm = pf.unsafe_offset(4 * max(batch, 1))
     ctx.enqueue_function[es_rowmax_kernel](
         a, prm, Int32(batch * rows), Int32(cols), grid_dim=_es_blocks(batch * rows), block_dim=ES_TPB
     )
@@ -311,7 +311,7 @@ def enqueue_es_scale_strided(
     major) take their power-of-two range scale in place; the factors land
     in scratch[0, 4 batch) (for `enqueue_es_unscale_ptr`), the row maxima
     after them (`es_strided_words`). Three launches, nothing read back."""
-    var prm = scratch + 4 * batch
+    var prm = scratch.unsafe_offset(4 * batch)
     ctx.enqueue_function[es_rowmax_strided_kernel](
         a, prm, Int32(batch * n), Int32(n), Int32(n), Int32(pstride), grid_dim=_es_blocks(batch * n), block_dim=ES_TPB
     )

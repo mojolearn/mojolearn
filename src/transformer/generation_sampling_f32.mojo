@@ -143,12 +143,12 @@ def _add(a: Float32, b: Float32) -> Float32:
 
 @always_inline
 def _ldi(p: FP, i: Int) -> Int:
-    return Int(bitcast[DType.int32](p[i]))
+    return Int(bitcast[DType.int32](p[unsafe_offset=i]))
 
 
 @always_inline
 def _sti(p: FP, i: Int, v: Int):
-    p[i] = bitcast[DType.float32](Int32(v))
+    p[unsafe_offset=i] = bitcast[DType.float32](Int32(v))
 
 
 @always_inline
@@ -291,10 +291,10 @@ def _tile_base(work: FP, b: Int, v: Int, r: Int, t: Int) -> Float32:
     if levels == 0:
         return Float32(0)
     var region = _o_exc(b, v)
-    var acc = work[region + _node(v, r, levels - 1, t >> (SAMPLE_FAN_BITS * (levels - 1)))]
+    var acc = work[unsafe_offset=region + _node(v, r, levels - 1, t >> (SAMPLE_FAN_BITS * (levels - 1)))]
     var k = levels - 2
     while k >= 0:  # small-loop(tree levels: at most 6)
-        acc = _add(acc, work[region + _node(v, r, k, t >> (SAMPLE_FAN_BITS * k))])
+        acc = _add(acc, work[unsafe_offset=region + _node(v, r, k, t >> (SAMPLE_FAN_BITS * k))])
         k -= 1
     return acc
 
@@ -302,7 +302,7 @@ def _tile_base(work: FP, b: Int, v: Int, r: Int, t: Int) -> Float32:
 @always_inline
 def _prefix(work: FP, b: Int, v: Int, r: Int, i: Int) -> Float32:
     """P(i) of row r (step 4)."""
-    return _add(_tile_base(work, b, v, r, i // SAMPLE_TILE), work[r * v + i])
+    return _add(_tile_base(work, b, v, r, i // SAMPLE_TILE), work[unsafe_offset=r * v + i])
 
 
 @always_inline
@@ -316,11 +316,11 @@ def _scan_node(work: FP, b: Int, v: Int, r: Int, k: Int, u: Int):
     var acc = Float32(0)
     var bad = SAMPLE_NONE
     for c in range(lo, hi):  # small-loop(SAMPLE_FAN children of one node)
-        work[_o_exc(b, v) + child + c] = acc
-        acc = _add(acc, work[_o_sum(b, v) + child + c])
+        work[unsafe_offset=_o_exc(b, v) + child + c] = acc
+        acc = _add(acc, work[unsafe_offset=_o_sum(b, v) + child + c])
         bad = min(bad, _ldi(work, _o_bad(b, v) + child + c))
     var at = _node(v, r, k, u)
-    work[_o_sum(b, v) + at] = acc
+    work[unsafe_offset=_o_sum(b, v) + at] = acc
     _sti(work, _o_bad(b, v) + at, bad)
 
 
@@ -357,7 +357,7 @@ def sampling_pack_unit(t: Int, logits: FP, keys: FP, ids: FP, v: Int, l: Int, lp
     var j = t - r * lp
     var key = SAMPLE_NONE
     if j < v:
-        key = _descending_key(logits[(r * l + l - 1) * v + j])
+        key = _descending_key(logits[unsafe_offset=(r * l + l - 1) * v + j])
     _sti(keys, t, key)
     _sti(ids, t, j)
 
@@ -377,7 +377,7 @@ def sampling_tile_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, l:
     var r = t // nt
     var g = t - r * nt
     var base = (r * l + l - 1) * v
-    var maximum = logits[base + sampling_rank_id(ids, r, 0, lp)]
+    var maximum = logits[unsafe_offset=base + sampling_rank_id(ids, r, 0, lp)]
     var lo = g * SAMPLE_TILE
     var hi = min(lo + SAMPLE_TILE, v)
     var bad = SAMPLE_NONE
@@ -385,14 +385,14 @@ def sampling_tile_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, l:
     var correction = Float32(0)
     for i in range(lo, hi):  # small-loop(SAMPLE_TILE ranks: one tile)
         var token = sampling_rank_id(ids, r, i, lp)
-        var value = logits[base + token]
+        var value = logits[unsafe_offset=base + token]
         if _nonfinite(value):
             bad = min(bad, token)
         if i < keep:
             _compensated_add(_sampling_weight(value, maximum, temperature), total, correction)
-            work[r * v + i] = total
+            work[unsafe_offset=r * v + i] = total
     var at = _node(v, r, 0, g)
-    work[_o_sum(b, v) + at] = total
+    work[unsafe_offset=_o_sum(b, v) + at] = total
     _sti(work, _o_bad(b, v) + at, bad)
 
 
@@ -413,8 +413,8 @@ def sampling_total_unit(r: Int, work: FP, b: Int, v: Int, keep: Int, top_p: Floa
         _scan_node(work, b, v, r, levels, 0)
     _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_BAD), _ldi(work, _o_bad(b, v) + _node(v, r, levels, 0)))
     var total = _prefix(work, b, v, r, keep - 1)
-    work[sampling_row_word(b, v, r, SAMPLE_RW_TOTAL)] = total
-    work[sampling_row_word(b, v, r, SAMPLE_RW_LIMIT)] = _ftz_always(pinned_mul_f32(_ftz_always(top_p), total))
+    work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_TOTAL)] = total
+    work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_LIMIT)] = _ftz_always(pinned_mul_f32(_ftz_always(top_p), total))
 
 
 @always_inline
@@ -425,17 +425,17 @@ def sampling_find_unit(t: Int, work: FP, b: Int, v: Int, keep: Int, which: Int):
     var r = t // nt
     var g = t - r * nt
     var bound = keep
-    var threshold = work[sampling_row_word(b, v, r, SAMPLE_RW_LIMIT)]
+    var threshold = work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_LIMIT)]
     if which == SAMPLE_FIND_DRAW:
         bound = _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT))
-        threshold = work[sampling_row_word(b, v, r, SAMPLE_RW_TARGET)]
+        threshold = work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_TARGET)]
     var lo = g * SAMPLE_TILE
     var hi = min(lo + SAMPLE_TILE, bound)
     var found = SAMPLE_NONE
     if lo < hi:
         var base = _tile_base(work, b, v, r, g)
         for i in range(lo, hi):  # small-loop(SAMPLE_TILE ranks: one tile)
-            var p = _add(base, work[r * v + i])
+            var p = _add(base, work[unsafe_offset=r * v + i])
             var hit = p >= threshold if which == SAMPLE_FIND_COUNT else threshold < p
             if hit:
                 found = i
@@ -461,8 +461,8 @@ def sampling_count_finish(r: Int, work: FP, b: Int, v: Int, keep: Int, seed: UIn
     var retained = _prefix(work, b, v, r, count - 1)
     var uniform = pinned_mul_f32(Float32(sampling_random(seed, row, position) >> 40), Float32(1.0 / 16777216.0))
     _sti(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT), count)
-    work[sampling_row_word(b, v, r, SAMPLE_RW_RETAINED)] = retained
-    work[sampling_row_word(b, v, r, SAMPLE_RW_TARGET)] = pinned_mul_f32(uniform, retained)
+    work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_RETAINED)] = retained
+    work[unsafe_offset=sampling_row_word(b, v, r, SAMPLE_RW_TARGET)] = pinned_mul_f32(uniform, retained)
 
 
 @always_inline
@@ -595,7 +595,7 @@ def greedy_lane_unit(t: Int, logits: FP, work: FP, b: Int, v: Int, l: Int):
     var bad = SAMPLE_NONE
     var i = g
     while i < v:  # small-loop(at most SAMPLE_TILE ids of one lane)
-        var value = logits[base + i]
+        var value = logits[unsafe_offset=base + i]
         if _nonfinite(value):
             bad = min(bad, i)
         var key = _sampling_key(value)
@@ -604,7 +604,7 @@ def greedy_lane_unit(t: Int, logits: FP, work: FP, b: Int, v: Int, l: Int):
             best = i
         i += nt
     var at = _node(v, r, 0, g)
-    work[_o_sum(b, v) + at] = bitcast[DType.float32](best_key)
+    work[unsafe_offset=_o_sum(b, v) + at] = bitcast[DType.float32](best_key)
     _sti(work, _o_exc(b, v) + at, best)
     _sti(work, _o_bad(b, v) + at, bad)
 
@@ -629,14 +629,14 @@ def _greedy_node(work: FP, b: Int, v: Int, r: Int, k: Int, u: Int):
     var best = SAMPLE_NONE
     var bad = SAMPLE_NONE
     for c in range(lo, hi):  # small-loop(SAMPLE_FAN children of one node)
-        var kc = bitcast[DType.uint32](work[_o_sum(b, v) + child + c])
+        var kc = bitcast[DType.uint32](work[unsafe_offset=_o_sum(b, v) + child + c])
         var ic = _ldi(work, _o_exc(b, v) + child + c)
         if greedy_replaces(key, best, kc, ic):
             key = kc
             best = ic
         bad = min(bad, _ldi(work, _o_bad(b, v) + child + c))
     var at = _node(v, r, k, u)
-    work[_o_sum(b, v) + at] = bitcast[DType.float32](key)
+    work[unsafe_offset=_o_sum(b, v) + at] = bitcast[DType.float32](key)
     _sti(work, _o_exc(b, v) + at, best)
     _sti(work, _o_bad(b, v) + at, bad)
 

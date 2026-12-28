@@ -132,7 +132,7 @@ def _hex_at(base: Int, n: Int, mut at: Int) -> Int:
     var p = _IDNA_U8P(unsafe_from_address=base)
     var value = 0
     while at < n:  # small-loop(one number's hex digits)
-        var c = Int(p[at])
+        var c = Int(p[unsafe_offset=at])
         if c >= 48 and c <= 57:
             value = value * 16 + (c - 48)
         elif c >= 97 and c <= 102:
@@ -144,7 +144,7 @@ def _hex_at(base: Int, n: Int, mut at: Int) -> Int:
 
 
 def _byte_at(base: Int, at: Int) -> Int:
-    return Int(_IDNA_U8P(unsafe_from_address=base)[at])
+    return Int(_IDNA_U8P(unsafe_from_address=base)[unsafe_offset=at])
 
 
 def _seq_table(text: StaticString, mut table: Dict[Int, Int], mut seq: List[Int]):

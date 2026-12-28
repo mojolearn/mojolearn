@@ -2,7 +2,7 @@ diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
 --- a/signal/design_cells.mojo
 +++ b/signal/design_cells.mojo
 @@ -465,3 +465,3 @@
-         var pivot = w + a.i0 + j * a.i2
--        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j, row[j]), pivot[j])
-+        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j - 1 if i == a.i2 else j, row[j]), pivot[j])  # SABOTAGE w778-firls-row-unreduced: the right side's row is not reduced by the column before the pivot's
-         row[j] = v
+         var pivot = w.unsafe_offset(a.i0).unsafe_offset(j * a.i2)
+-        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j, row[unsafe_offset=j]), pivot[unsafe_offset=j])
++        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j - 1 if i == a.i2 else j, row[unsafe_offset=j]), pivot[unsafe_offset=j])  # SABOTAGE w778-firls-row-unreduced: the right side's row is not reduced by the column before the pivot's
+         row[unsafe_offset=j] = v

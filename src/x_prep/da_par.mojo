@@ -274,28 +274,28 @@ def qda_dec_tile_kernel(f: FP, q: IP):
                 var xv = Float32(0)
                 if row < n and c0 + lo < d:
                     xv = sub(ld(f, X + row * d + c0 + lo), ld(f, M + c0 + lo))
-                xs[e] = xv
+                xs[unsafe_offset=e] = xv
                 var rv = Float32(0)
                 if c0 + hi < d and r0 + lo < d:
                     rv = ld(f, R + (c0 + hi) * d + r0 + lo)
-                rs[e] = rv
+                rs[unsafe_offset=e] = rv
             barrier()
             var cl = min(DT, d - c0)
             for cc in range(cl):
-                var xv = xs[lr * DT + cc]
-                a0 = add(a0, mul(xv, rs[cc * DT + rg]))
-                a1 = add(a1, mul(xv, rs[cc * DT + rg + 8]))
-                a2 = add(a2, mul(xv, rs[cc * DT + rg + 16]))
-                a3 = add(a3, mul(xv, rs[cc * DT + rg + 24]))
-        ss[lr * DT + rg] = a0
-        ss[lr * DT + rg + 8] = a1
-        ss[lr * DT + rg + 16] = a2
-        ss[lr * DT + rg + 24] = a3
+                var xv = xs[unsafe_offset=lr * DT + cc]
+                a0 = add(a0, mul(xv, rs[unsafe_offset=cc * DT + rg]))
+                a1 = add(a1, mul(xv, rs[unsafe_offset=cc * DT + rg + 8]))
+                a2 = add(a2, mul(xv, rs[unsafe_offset=cc * DT + rg + 16]))
+                a3 = add(a3, mul(xv, rs[unsafe_offset=cc * DT + rg + 24]))
+        ss[unsafe_offset=lr * DT + rg] = a0
+        ss[unsafe_offset=lr * DT + rg + 8] = a1
+        ss[unsafe_offset=lr * DT + rg + 16] = a2
+        ss[unsafe_offset=lr * DT + rg + 24] = a3
         barrier()
         if tid < DT:
             var rl = min(DT, d - r0)
             for rr in range(rl):
-                var s = ss[tid * DT + rr]
+                var s = ss[unsafe_offset=tid * DT + rr]
                 nrm = add(nrm, mul(s, s))
         barrier()
     var row = i0 + tid

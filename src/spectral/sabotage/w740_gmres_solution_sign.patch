@@ -4,9 +4,9 @@ diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
 @@ -987,7 +987,7 @@
              var row = right.unsafe_load(c)
              for k in range(c + 1, j):
-                 row = tf_fma(-(a + k * ld + lead).unsafe_load(c), b.unsafe_load(k), row)
--            b.unsafe_store(c, _ratio(row, (a + c * ld + lead).unsafe_load(c)))
-+            b.unsafe_store(c, _ratio(-row, (a + c * ld + lead).unsafe_load(c)))  # SABOTAGE w740-gmres-solution-sign: the cycle's solution has the wrong sign, both columns
+                 row = tf_fma(-(a.unsafe_offset(k * ld).unsafe_offset(lead)).unsafe_load(c), b.unsafe_load(k), row)
+-            b.unsafe_store(c, _ratio(row, (a.unsafe_offset(c * ld).unsafe_offset(lead)).unsafe_load(c)))
++            b.unsafe_store(c, _ratio(-row, (a.unsafe_offset(c * ld).unsafe_offset(lead)).unsafe_load(c)))  # SABOTAGE w740-gmres-solution-sign: the cycle's solution has the wrong sign, both columns
              y.unsafe_store(c, b.unsafe_load(c))
 
 

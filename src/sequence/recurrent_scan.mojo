@@ -263,13 +263,13 @@ def fwd_step(a: Args, s: Int) -> Args:
     var GH = gates_of(a.i0) * H
     var k = -s if a.i4 != 0 else s
     var r = a
-    r.p0 = a.p0 + k * B * GH
-    r.p1 = a.p1 + k * B * GH
-    r.p2 = a.p2 + k * B * GH
-    r.p3 = a.p3 + k * B * H
-    r.p4 = a.p4 + k * B * H
-    r.p5 = a.p5 + k * B * H
-    r.p6 = a.p6 + k * B * H
+    r.p0 = a.p0.unsafe_offset(k * B * GH)
+    r.p1 = a.p1.unsafe_offset(k * B * GH)
+    r.p2 = a.p2.unsafe_offset(k * B * GH)
+    r.p3 = a.p3.unsafe_offset(k * B * H)
+    r.p4 = a.p4.unsafe_offset(k * B * H)
+    r.p5 = a.p5.unsafe_offset(k * B * H)
+    r.p6 = a.p6.unsafe_offset(k * B * H)
     r.i8 = a.i3 - 1 - s if a.i4 != 0 else s
     r.i9 = a.i5
     return r

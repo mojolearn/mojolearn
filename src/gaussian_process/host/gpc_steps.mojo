@@ -382,7 +382,7 @@ def gpc_ovr_combine_rows(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n
     var staged = List[UInt64](unsafe_uninit_length=n * k)
     for c in range(k):
         unsafe_memcpy(
-            dest=staged.unsafe_ptr() + c * n,
+            dest=staged.unsafe_ptr().unsafe_offset(c * n),
             src=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=col_addrs[c]),
             count=n,
         )

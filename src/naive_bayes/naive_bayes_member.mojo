@@ -484,8 +484,8 @@ def _take_codes(src: Int, wide: Bool, index: Int, dst: Int, n: Int):
         var narrow = _I32P(unsafe_from_address=src)
         var codes64 = _I64P(unsafe_from_address=src)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var r = Int(rows[i]) if index != 0 else i
-            out[i] = Int32(codes64[r]) if wide else narrow[r]
+            var r = Int(rows[unsafe_offset=i]) if index != 0 else i
+            out[unsafe_offset=i] = Int32(codes64[unsafe_offset=r]) if wide else narrow[unsafe_offset=r]
 
     host_parallelize(task, tasks)
 
@@ -501,7 +501,7 @@ def _take_weights(src: Int, index: Int, dst: Int, n: Int):
         var rows = _I64P(unsafe_from_address=index)
         var given = _F32P(unsafe_from_address=src)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            out[i] = given[Int(rows[i])]
+            out[unsafe_offset=i] = given[unsafe_offset=Int(rows[unsafe_offset=i])]
 
     host_parallelize(task, tasks)
 
@@ -553,12 +553,12 @@ def _fit_shape(call: _Call, rows: _Rows, estimator: String) raises:
 def _priors(slot: _Slot, head: Int, K: Int, estimator: String) raises -> List[Float64]:
     # The prior words of the state's parameters (word 4: their count).
     var p = slot[].words.unsafe_ptr()
-    var prior_count = Int(p[4])
+    var prior_count = Int(p[unsafe_offset=4])
     if prior_count != 0 and prior_count != K:
         raise Error("mojolearn: " + estimator + ": number of priors must match number of classes")
     var priors = List[Float64](capacity=prior_count)
     for i in range(prior_count):  # driver-loop: over the user prior list (class-count sized)
-        priors.append(p[head + i])
+        priors.append(p[unsafe_offset=head + i])
     return priors^
 
 
@@ -577,8 +577,8 @@ def _fit_gaussian(slot: _Slot, call: _Call) raises:
     var has_priors = len(priors) != 0
     # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     var onepass = (call[].route.flags & NB_ROUTE_CLASS_ONEPASS) != 0
-    var program = ClsProgram(p[3] != 0.0)
-    var o = cls_gnb_fit_program(program, n, d, K, views.weighted, p[1], has_priors, priors, onepass)
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
+    var o = cls_gnb_fit_program(program, n, d, K, views.weighted, p[unsafe_offset=1], has_priors, priors, onepass)
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
@@ -596,7 +596,7 @@ def _fit_gaussian(slot: _Slot, call: _Call) raises:
     slot[].class_count = _copy_out(done.arena.f32(o.cnt), K)
     slot[].class_prior = _copy_out(done.arena.f32(o.prior), K)
     slot[].raw_variance = _copy_out(done.arena.f32(o.raw), K * d)
-    slot[].scalars = [Float64(d), Float64(K), Float64(done.arena.f32(o.eps)[0])]
+    slot[].scalars = [Float64(d), Float64(K), Float64(done.arena.f32(o.eps)[unsafe_offset=0])]
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
     slot[].features = d
     slot[].classes = K
@@ -657,7 +657,7 @@ def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
     if call[].param_count != 1 or not call[].params:
         raise Error("member ABI: a " + estimator + " member's partial_fit takes no words, or one: the previous "
                     + "state")
-    var handle = Int(_I64P(unsafe_from_address=call[].params)[0])
+    var handle = Int(_I64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if handle == call[].state:
         raise Error("member ABI: a " + estimator + " member's partial_fit reads a previous state other than its own")
     var previous = _Slot(unsafe_from_address=_STORE.lookup(handle))
@@ -716,8 +716,8 @@ def _partial_gaussian(prev: _Slot, slot: _Slot, call: _Call) raises:
     if not first:
         prev_sizes = [K, K * d, K * d]
     var onepass = (call[].route.flags & NB_ROUTE_CLASS_ONEPASS) != 0
-    var program = ClsProgram(p[3] != 0.0)
-    var o = cls_gnb_partial_program(program, n, d, K, labels, p[1], weighted, prev_sizes, len(priors) != 0, priors,
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
+    var o = cls_gnb_partial_program(program, n, d, K, labels, p[unsafe_offset=1], weighted, prev_sizes, len(priors) != 0, priors,
                                     onepass)
     # The records in `cls_gnb_partial_program`'s order: X, the labels (the
     # codes; or the label words, then the class words), the weights, then the
@@ -737,8 +737,8 @@ def _partial_gaussian(prev: _Slot, slot: _Slot, call: _Call) raises:
         sources.append(_plain(Int(prev[].raw_variance.unsafe_ptr()), K * d))
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     call[].value = 0.0
-    if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
-        call[].value = Float64(done.arena.f32(o.neg)[0])
+    if o.neg != CLS_NONE and done.arena.f32(o.neg)[unsafe_offset=0] > 0:
+        call[].value = Float64(done.arena.f32(o.neg)[unsafe_offset=0])
         _ = done^
         return
     var f = o.fit
@@ -748,7 +748,7 @@ def _partial_gaussian(prev: _Slot, slot: _Slot, call: _Call) raises:
     _keep_into(slot[].class_count, done.arena.f32(f.cnt), K)
     _keep_into(slot[].class_prior, done.arena.f32(f.prior), K)
     _keep_into(slot[].raw_variance, done.arena.f32(f.raw), K * d)
-    slot[].scalars = [Float64(d), Float64(K), Float64(done.arena.f32(f.eps)[0])]
+    slot[].scalars = [Float64(d), Float64(K), Float64(done.arena.f32(f.eps)[unsafe_offset=0])]
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
     slot[].features = d
     slot[].classes = K
@@ -794,17 +794,17 @@ def _partial_discrete(prev: _Slot, slot: _Slot, call: _Call) raises:
     var prior = CLS_PRIOR_UNIFORM
     if len(priors) != 0:
         prior = CLS_PRIOR_GIVEN
-    elif p[5] != 0.0:
+    elif p[unsafe_offset=5] != 0.0:
         prior = CLS_PRIOR_FIT
     var prev_sizes = List[Int]()
     if not first:
         prev_sizes = [K, K * d]
     var onepass = (call[].route.flags & NB_ROUTE_NB_ONEPASS) != 0
-    var program = ClsProgram(p[3] != 0.0)
-    var o = cls_dnb_partial_program(program, kind, n, d, K, labels, weighted, p[6] != 0.0, p[7], onepass, prev_sizes,
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
+    var o = cls_dnb_partial_program(program, kind, n, d, K, labels, weighted, p[unsafe_offset=6] != 0.0, p[unsafe_offset=7], onepass, prev_sizes,
                                     prior, priors)
     var c = o.counts
-    var q = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
+    var q = cls_dnb_params(program, kind, c, p[unsafe_offset=1], p[unsafe_offset=8] != 0.0)
     # The records in `cls_dnb_partial_program`'s order: X, the weights, the
     # labels (the codes; or the label words, then the class words), then the
     # previous class_count_ and feature_count_.
@@ -822,14 +822,14 @@ def _partial_discrete(prev: _Slot, slot: _Slot, call: _Call) raises:
         sources.append(_plain(Int(prev[].feature_count.unsafe_ptr()), K * d))
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     call[].value = 0.0
-    if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
-        call[].value = Float64(done.arena.f32(o.neg)[0])
+    if o.neg != CLS_NONE and done.arena.f32(o.neg)[unsafe_offset=0] > 0:
+        call[].value = Float64(done.arena.f32(o.neg)[unsafe_offset=0])
         _ = done^
         return
     if kind == NB_KIND_MULTINOMIAL or kind == NB_KIND_COMPLEMENT:
         var minimum = done.arena.f32(c.st + 3 * d)
         for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
-            if minimum[j] < 0:
+            if minimum[unsafe_offset=j] < 0:
                 raise Error("mojolearn: Negative values in data passed to " + estimator + " (input X)")
     _keep_into(slot[].class_count, done.arena.f32(c.cnt), K)
     _keep_into(slot[].feature_count, done.arena.f32(c.fc), K * d)
@@ -875,19 +875,19 @@ def _fit_discrete_from(slot: _Slot, call: _Call, csr: _Csr, from_csr: Bool) rais
     var prior = CLS_PRIOR_UNIFORM
     if len(priors) != 0:
         prior = CLS_PRIOR_GIVEN
-    elif p[5] != 0.0:
+    elif p[unsafe_offset=5] != 0.0:
         prior = CLS_PRIOR_FIT
     # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     var onepass = (call[].route.flags & NB_ROUTE_NB_ONEPASS) != 0
-    var program = ClsProgram(p[3] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
     # record order: X (or the CSR arrays), the weights, the class codes
     var sources = List[ClsBorrowed](capacity=5)
     var xo = CLS_NONE
     if from_csr:
         xo = _csr_dense_stage(program, csr, sources)
-    var c = cls_dnb_counts(program, kind, xo, n, d, K, views.weighted, p[6] != 0.0, p[7], onepass,
+    var c = cls_dnb_counts(program, kind, xo, n, d, K, views.weighted, p[unsafe_offset=6] != 0.0, p[unsafe_offset=7], onepass,
                            prior, priors)
-    var o = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
+    var o = cls_dnb_params(program, kind, c, p[unsafe_offset=1], p[unsafe_offset=8] != 0.0)
     if not from_csr:
         sources.append(_x_source(call, rows))
     if views.weighted:
@@ -901,7 +901,7 @@ def _fit_discrete_from(slot: _Slot, call: _Call, csr: _Csr, from_csr: Bool) rais
     if kind == NB_KIND_MULTINOMIAL or kind == NB_KIND_COMPLEMENT:
         var minimum = done.arena.f32(c.st + 3 * d)
         for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
-            if minimum[j] < 0:
+            if minimum[unsafe_offset=j] < 0:
                 raise Error("mojolearn: Negative values in data passed to " + estimator + " (input X)")
     _discrete_keep(slot, done^, kind, c, o.flp, o.w, o.bias, d, K, views.label_dtype)
 
@@ -945,12 +945,12 @@ def _fit_categorical(slot: _Slot, call: _Call) raises:
     var prior = CLS_PRIOR_UNIFORM
     if len(priors) != 0:
         prior = CLS_PRIOR_GIVEN
-    elif p[5] != 0.0:
+    elif p[unsafe_offset=5] != 0.0:
         prior = CLS_PRIOR_FIT
     # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     # The class codes as the door's walk hands them (`partial_labels` of a plain fit): one int32 record.
     var labels = ClsLabels(False, n, n, 0, 0, 0)
-    var first = ClsProgram(p[3] != 0.0)
+    var first = ClsProgram(p[unsafe_offset=3] != 0.0)
     var o = cls_cat_count_program(first, n, d, K, labels, views.weighted, 0, False, prior, priors)
     # record order: X, the class codes, the weights
     var sources = List[ClsBorrowed](capacity=3)
@@ -963,18 +963,18 @@ def _fit_categorical(slot: _Slot, call: _Call) raises:
     # reference; the second run finds X resident and takes nothing again.
     var done = cls_borrowed_run(_run_plan(call), first, sources, call[].scope, call[].pin_kept)
     var ncat = cls_cat_categories(done.arena.address, o.st, d)
-    var has_min = p[6] != 0.0
+    var has_min = p[unsafe_offset=6] != 0.0
     var mins = List[Int]()
-    if p[6] == 1.0:
-        mins = List[Int](length=d, fill=Int(p[7]))
-    elif p[6] == 2.0:
-        var listed = Int(p[8])
-        var at = NB_DISCRETE_PARAM_HEAD + Int(p[4])
+    if p[unsafe_offset=6] == 1.0:
+        mins = List[Int](length=d, fill=Int(p[unsafe_offset=7]))
+    elif p[unsafe_offset=6] == 2.0:
+        var listed = Int(p[unsafe_offset=8])
+        var at = NB_DISCRETE_PARAM_HEAD + Int(p[unsafe_offset=4])
         for j in range(listed):  # driver-loop: over the user min_categories list (feature-count sized)
-            mins.append(Int(p[at + j]))
+            mins.append(Int(p[unsafe_offset=at + j]))
     var cmax = cls_cat_bounds(ncat, has_min, mins, List[Int]())
-    var second = ClsProgram(p[3] != 0.0)
-    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[1], views.weighted, False, 0, 0)
+    var second = ClsProgram(p[unsafe_offset=3] != 0.0)
+    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[unsafe_offset=1], views.weighted, False, 0, 0)
     # record order: X, the class codes, the first program's class_count_, the weights
     var table_sources = List[ClsBorrowed](capacity=4)
     table_sources.append(_x_source(call, rows))
@@ -1044,9 +1044,9 @@ def _partial_categorical(prev: _Slot, slot: _Slot, call: _Call) raises:
     var prior = CLS_PRIOR_UNIFORM
     if len(priors) != 0:
         prior = CLS_PRIOR_GIVEN
-    elif p[5] != 0.0:
+    elif p[unsafe_offset=5] != 0.0:
         prior = CLS_PRIOR_FIT
-    var first = ClsProgram(p[3] != 0.0)
+    var first = ClsProgram(p[unsafe_offset=3] != 0.0)
     var o = cls_cat_count_program(first, n, d, K, labels, weighted, K if merge else 0, merge, prior, priors)
     # record order: X, the labels (the codes; or the label words, then the
     # class words), the weights, then the previous class_count_
@@ -1063,20 +1063,20 @@ def _partial_categorical(prev: _Slot, slot: _Slot, call: _Call) raises:
         sources.append(_plain(Int(prev[].class_count.unsafe_ptr()), K))
     var done = cls_borrowed_run(_run_plan(call), first, sources, call[].scope, call[].pin_kept)
     call[].value = 0.0
-    if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
-        call[].value = Float64(done.arena.f32(o.neg)[0])
+    if o.neg != CLS_NONE and done.arena.f32(o.neg)[unsafe_offset=0] > 0:
+        call[].value = Float64(done.arena.f32(o.neg)[unsafe_offset=0])
         _ = done^
         return
     var ncat = cls_cat_categories(done.arena.address, o.st, d)
-    var has_min = p[6] != 0.0
+    var has_min = p[unsafe_offset=6] != 0.0
     var mins = List[Int]()
-    if p[6] == 1.0:
-        mins = List[Int](length=d, fill=Int(p[7]))
-    elif p[6] == 2.0:
-        var listed = Int(p[8])
-        var at = NB_DISCRETE_PARAM_HEAD + Int(p[4])
+    if p[unsafe_offset=6] == 1.0:
+        mins = List[Int](length=d, fill=Int(p[unsafe_offset=7]))
+    elif p[unsafe_offset=6] == 2.0:
+        var listed = Int(p[unsafe_offset=8])
+        var at = NB_DISCRETE_PARAM_HEAD + Int(p[unsafe_offset=4])
         for j in range(listed):  # driver-loop: over the user min_categories list (feature-count sized)
-            mins.append(Int(p[at + j]))
+            mins.append(Int(p[unsafe_offset=at + j]))
     var prev_ncat = List[Int]()
     var prev_cmax = 0
     if merge:
@@ -1086,8 +1086,8 @@ def _partial_categorical(prev: _Slot, slot: _Slot, call: _Call) raises:
         prev_cmax = Int(prev[].scalars[2])
     var cmax = cls_cat_bounds(ncat, has_min, mins, prev_ncat)
     var prev_words = d * K * prev_cmax if prev_cmax > 0 else 0
-    var second = ClsProgram(p[3] != 0.0)
-    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[1], weighted, merge, prev_cmax,
+    var second = ClsProgram(p[unsafe_offset=3] != 0.0)
+    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[unsafe_offset=1], weighted, merge, prev_cmax,
                                   prev_words)
     # record order: X, the labels, the first program's class_count_, the
     # weights, then the previous `_cc` (a fitted cmax above zero)
@@ -1104,8 +1104,8 @@ def _partial_categorical(prev: _Slot, slot: _Slot, call: _Call) raises:
     if prev_words > 0:
         table_sources.append(_plain(Int(prev[].feature_count.unsafe_ptr()), prev_words))
     var table = cls_borrowed_run(_run_plan(call), second, table_sources, call[].scope, call[].pin_kept)
-    if t.neg != CLS_NONE and table.arena.f32(t.neg)[0] > 0:
-        call[].value = Float64(table.arena.f32(t.neg)[0])
+    if t.neg != CLS_NONE and table.arena.f32(t.neg)[unsafe_offset=0] > 0:
+        call[].value = Float64(table.arena.f32(t.neg)[unsafe_offset=0])
         _ = table^
         _ = done^
         return
@@ -1140,10 +1140,10 @@ def _cat_refusals(arena: Int, chk: Int, d: Int, categories: List[Float64]) raise
     category index outside the fitted range, before any output is written."""
     var words = _F32P(unsafe_from_address=arena)
     for j in range(d):  # driver-loop: over the feature columns' fitted category counts
-        if Float64(words[chk + 3 * d + j]) < 0:
+        if Float64(words[unsafe_offset=chk + 3 * d + j]) < 0:
             raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
     for j in range(d):  # driver-loop: over the feature columns' fitted category counts
-        if Int(Float64(words[chk + 4 * d + j])) >= Int(categories[j]):
+        if Int(Float64(words[unsafe_offset=chk + 4 * d + j])) >= Int(categories[j]):
             raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
 
 
@@ -1228,14 +1228,14 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         a = _plain(Int(slot[].w.unsafe_ptr()), K * d)
         b = _plain(Int(slot[].bias.unsafe_ptr()), K)
         c = _plain(0, 0)
-        has_threshold = p[6] != 0.0
-        threshold = p[7]
+        has_threshold = p[unsafe_offset=6] != 0.0
+        threshold = p[unsafe_offset=7]
     elif kind != NB_KIND_GAUSSIAN:
         a = _plain(Int(slot[].log_prob.unsafe_ptr()), K * d)
         # ComplementNB adds the class log prior only with one class
         b = _plain(Int(slot[].log_prior.unsafe_ptr()), K if (kind == NB_KIND_MULTINOMIAL or K == 1) else 0)
         c = _plain(0, 0)
-    var program = ClsProgram(p[3] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
     var sources = List[ClsBorrowed](capacity=6)
     var xo = CLS_NONE
     if from_csr:
@@ -1326,7 +1326,7 @@ def _csr_of(call: _Call, estimator: String) raises -> _Csr:
     if not record.dense_host(MEMBER_I64) or record.rows * record.cols != 6:
         raise Error("TypeError: a " + estimator + " member reads a CSR X as one host int64 record of six words")
     var w = _I64P(unsafe_from_address=record.data)
-    var csr = _Csr(Int(w[0]), Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]))
+    var csr = _Csr(Int(w[unsafe_offset=0]), Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]))
     if csr.indptr == 0 or (csr.nnz > 0 and (csr.indices == 0 or csr.data == 0)):
         raise Error("TypeError: a " + estimator + " member's CSR X has no words")
     return csr
@@ -1407,7 +1407,7 @@ def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
         return
     call[].value = 0.0
     var p = slot[].words.unsafe_ptr()
-    var program = ClsProgram(p[3] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
     var z = program.alloc(n * K)
     var jll = program.alloc(n * K)
     var h = cls_buffer(program, n * K)
@@ -1483,9 +1483,9 @@ def _fit_discrete_csr(slot: _Slot, call: _Call) raises:
     var prior = CLS_PRIOR_UNIFORM
     if len(priors) != 0:
         prior = CLS_PRIOR_GIVEN
-    elif p[5] != 0.0:
+    elif p[unsafe_offset=5] != 0.0:
         prior = CLS_PRIOR_FIT
-    var program = ClsProgram(p[3] != 0.0)
+    var program = ClsProgram(p[unsafe_offset=3] != 0.0)
     var st = program.alloc(6 * d)
     var z = program.alloc(K * d)
     var cnt_o = program.alloc(K)
@@ -1499,7 +1499,7 @@ def _fit_discrete_csr(slot: _Slot, call: _Call) raises:
     program.stage(CLS_OP_ADD_ARRAYS, K * d, add_features)
     cls_prior_stages(program, prior, priors, K, cnt_o, clp)
     var c = ClsCounts(n, d, K, st, cnt_o, fc_o, clp)
-    var o = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
+    var o = cls_dnb_params(program, kind, c, p[unsafe_offset=1], p[unsafe_offset=8] != 0.0)
     # record order: the CSR class counts, then the feature counts
     var sources = List[ClsBorrowed](capacity=2)
     sources.append(_plain(Int(cnt.unsafe_ptr()), K))
@@ -1510,7 +1510,7 @@ def _fit_discrete_csr(slot: _Slot, call: _Call) raises:
     # the door's `_check_nonnegative` over the program's (zero) column statistics
     var minimum = done.arena.f32(c.st + 3 * d)
     for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
-        if minimum[j] < 0:
+        if minimum[unsafe_offset=j] < 0:
             raise Error("mojolearn: Negative values in data passed to " + estimator + " (input X)")
     _discrete_keep(slot, done^, kind, c, o.flp, o.w, o.bias, d, K, MEMBER_I32)
 
@@ -1713,7 +1713,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var given = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](capacity=count)
         for i in range(count):  # driver-loop: over the two or three scalar words
-            scalars.append(given[i])
+            scalars.append(given[unsafe_offset=i])
         slot[].scalars = scalars^
     elif block == NB_BLOCK_CATEGORIES and kind == NB_KIND_CATEGORICAL:
         var size = call[].x.rows * call[].x.cols
@@ -1722,7 +1722,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var given = _F64P(unsafe_from_address=call[].x.data)
         var categories = List[Float64](capacity=size)
         for j in range(size):  # driver-loop: over the feature columns (model structure)
-            categories.append(given[j])
+            categories.append(given[unsafe_offset=j])
         slot[].categories = categories^
     elif _has_block(kind, block):
         var size = call[].x.rows * call[].x.cols
@@ -1828,28 +1828,28 @@ def _new(call: _Call) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a NaiveBayes member takes its parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[0])
-    if Float64(kind) != source[0] or not naive_bayes_kind_published(kind):
-        raise Error("member ABI: NaiveBayes member kind " + String(source[0]) + " is not published")
+    var kind = Int(source[unsafe_offset=0])
+    if Float64(kind) != source[unsafe_offset=0] or not naive_bayes_kind_published(kind):
+        raise Error("member ABI: NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
     var head = NB_GAUSSIAN_PARAM_HEAD if kind == NB_KIND_GAUSSIAN else NB_DISCRETE_PARAM_HEAD
     var shape = "member ABI: a " + estimator + " member takes " + String(head) + " parameter words and its priors"
     if call[].param_count < head:
         raise Error(shape)
-    var prior_count = Int(source[4])
+    var prior_count = Int(source[unsafe_offset=4])
     # CategoricalNB's min_categories list follows its priors (word 8: its count).
-    var listed = Int(source[8]) if kind == NB_KIND_CATEGORICAL else 0
-    if (Float64(prior_count) != source[4] or prior_count < 0 or listed < 0
+    var listed = Int(source[unsafe_offset=8]) if kind == NB_KIND_CATEGORICAL else 0
+    if (Float64(prior_count) != source[unsafe_offset=4] or prior_count < 0 or listed < 0
             or call[].param_count != head + prior_count + listed):
         raise Error(shape)
     if kind == NB_KIND_GAUSSIAN:
-        if not (source[1] >= 0.0):
+        if not (source[unsafe_offset=1] >= 0.0):
             raise Error("member ABI: GaussianNB var_smoothing must be a non-negative number")
-    elif not (source[1] > 0.0):
+    elif not (source[unsafe_offset=1] > 0.0):
         raise Error("member ABI: " + estimator + " alpha must be a positive number")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     for index in range(call[].param_count):  # driver-loop: the parameter words
-        words[index] = source[index]
+        words[index] = source[unsafe_offset=index]
     call[].state = _mint(words^)
 
 

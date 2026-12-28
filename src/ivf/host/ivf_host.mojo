@@ -195,7 +195,7 @@ def host_pinned_distance(
         # Read-only views for the shared raw-pointer ABI; q/y retain storage.
         var qp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(q.unsafe_ptr()))
         var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
-        return direct_squared_distance(qp + qi*d, yp + yi*d, d)
+        return direct_squared_distance(qp.unsafe_offset(qi*d), yp.unsafe_offset(yi*d), d)
     var acc = Float32(0.0)
     if descending:
         var f = d - 1

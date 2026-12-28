@@ -10,7 +10,7 @@ def cfb_any_positive_i32[src_origin: Origin, //](
 ) -> Bool:
     """`int(flags.max()) > 0` for `count` >= 1 int32 flags."""
     for i in range(count):  # native output marshaling: one scan of a kernel's per-row flags
-        if src[i] > Int32(0):
+        if src[unsafe_offset=i] > Int32(0):
             return True
     return False
 

@@ -71,13 +71,13 @@ def gpc_host_likelihood(
         gpc_validate_labels(target, n)
         var f = List[Float32](length=n, fill=Float32(0.0))
         if resume:
-            unsafe_memcpy(dest=f.unsafe_ptr(), src=f32_ptr(modes) + m * n, count=n)
+            unsafe_memcpy(dest=f.unsafe_ptr(), src=f32_ptr(modes).unsafe_offset(m * n), count=n)
         var a = List[Float32]()
         var fit = _gpc_host_mode(k, f, a, target, n, cap)
         if gpc_newton_warm(max_iter_predict):
             _ = _gpc_host_mode(k, f, a, target, n, cap)
         if modes != 0:
-            unsafe_memcpy(dest=f32_ptr(modes) + m * n, src=f.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=f32_ptr(modes).unsafe_offset(m * n), src=f.unsafe_ptr(), count=n)
         lml.append(fit.lml)
         if n_free > 0:
             grad = gpc_host_gradient(k, dk, target, fit, a, n, n_free, gpr_host_kernel_diag(spec),

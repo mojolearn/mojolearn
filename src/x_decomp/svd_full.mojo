@@ -300,11 +300,11 @@ def one_sided_jacobi_svd_kernel[
                             if abs(delta) > abs(apq) * Float32(2e10):
                                 var t = ftz(identical_div(apq, delta))
                                 cs = SIMD[DType.float32, 2](Float32(1.0), t)
-                        rot[0] = cs[0]
-                        rot[1] = cs[1]
+                        rot[unsafe_offset=0] = cs[0]
+                        rot[unsafe_offset=1] = cs[1]
                     barrier()
-                    var c = rot[0]
-                    var s = rot[1]
+                    var c = rot[unsafe_offset=0]
+                    var s = rot[unsafe_offset=1]
 
                     # Columns p and q of R. ONE side, where the eigensolver
                     # does two: there is no row update here, and that

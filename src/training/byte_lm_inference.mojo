@@ -44,6 +44,7 @@ PARALLEL PLAN: every operation is one sequence of device launches over the whole
 cells across the GPU's threads; the host does the call's admission and one copy each way. A loop here runs over the
 model's layers (a driver loop) or a batch's admitted lengths.
 """
+from std.memory.alloc import unsafe_alloc
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import neural_ctx
@@ -209,7 +210,7 @@ def byte_inference_open(params_address: Int, config: ByteConfig) raises -> Int:
 
 def _kept(var session: ByteInferenceSession) -> Int:
     """`session` as a heap object; its address."""
-    var owner = alloc[ByteInferenceSession](1)
+    var owner = unsafe_alloc[ByteInferenceSession](1)
     owner.unsafe_write(session^)
     return Int(owner)
 
@@ -237,10 +238,10 @@ def byte_inference_open_packed(payload: Int, payload_bytes: Int, table_address: 
     var bytes = List[DeviceBuffer[DType.uint8]]()
     try:
         for t in range(config.n_tensors()):  # driver-loop: over the model's tensors (one launch or copy each)
-            var form = table[BYTE_PACKED_WORDS * t]
-            var rows = table[BYTE_PACKED_WORDS * t + 1]
-            var cols = table[BYTE_PACKED_WORDS * t + 2]
-            var at = table[BYTE_PACKED_WORDS * t + 3]
+            var form = table[unsafe_offset=BYTE_PACKED_WORDS * t]
+            var rows = table[unsafe_offset=BYTE_PACKED_WORDS * t + 1]
+            var cols = table[unsafe_offset=BYTE_PACKED_WORDS * t + 2]
+            var at = table[unsafe_offset=BYTE_PACKED_WORDS * t + 3]
             var count = rows * cols
             if rows < 1 or cols < 1 or count != offsets[t + 1] - offsets[t]:
                 raise Error("byte LM inference: packed tensor " + String(t) + " has not its registry extents")
@@ -251,7 +252,7 @@ def byte_inference_open_packed(payload: Int, payload_bytes: Int, table_address: 
                 continue
             var values = flat.create_sub_buffer[DType.uint32](offsets[t], count)
             var codes = packed.create_sub_buffer[DType.uint8](at, rows * mx_code_bytes(form, cols))
-            var scales = packed.create_sub_buffer[DType.uint8](table[BYTE_PACKED_WORDS * t + 4], rows * mx_blocks(cols))
+            var scales = packed.create_sub_buffer[DType.uint8](table[unsafe_offset=BYTE_PACKED_WORDS * t + 4], rows * mx_blocks(cols))
             seam_mx_unpack_device(ctx, values, codes, scales, rows, cols, form)
             words.append(values^)
             bytes.append(codes^)
@@ -295,7 +296,7 @@ def byte_inference_close(address: Int) raises:
     # level when the caller already holds it (close, load_parameters: inside member_call)
     var hold = DeviceWorkHold(device_work_entry())
     owner.unsafe_deinit_pointee()
-    owner.free()
+    owner.unsafe_free()
     hold.give()
 
 

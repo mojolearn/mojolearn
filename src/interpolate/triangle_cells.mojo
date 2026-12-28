@@ -53,14 +53,14 @@ def ic_snap(u: Int, a: InterpArgs, w: StPtr):
     count at i1 + u and, with i2 above 0, its place plus GRID_SHIFT at i2 + u (kept within GRID_SHIFT of the grid; a NaN's
     is 0). i3 the D least coordinates, then the D factors; i4 D."""
     var e = u - (u // a.i4) * a.i4
-    var measure = dmul(dsub(w[a.i0 + u], w[a.i3 + e]), w[a.i3 + a.i4 + e])
-    w[a.i1 + u] = measure
+    var measure = dmul(dsub(w[unsafe_offset=a.i0 + u], w[unsafe_offset=a.i3 + e]), w[unsafe_offset=a.i3 + a.i4 + e])
+    w[unsafe_offset=a.i1 + u] = measure
     if a.i2 > 0:
         var far = dfrom_int(GRID_SHIFT)
         var place = 0
         if not disnan(measure):
             place = dto_int(dfloor(dadd(dmax(dneg(far), dmin(far, measure)), D64_HALF)))
-        w[a.i2 + u] = UInt64(place + GRID_SHIFT)
+        w[unsafe_offset=a.i2 + u] = UInt64(place + GRID_SHIFT)
 
 
 @always_inline
@@ -69,22 +69,22 @@ def ic_same(i: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     and two places hardly ever do. i5 1: the i-th of the points in the keys' order (mp, equal keys by row) has a one at i2 + its row
     where no point before it stands on its place, so the lowest row of each place."""
     if a.i5 == 0:
-        var mixed = w[a.i0 + 2 * i] * UInt64(0x9E3779B97F4A7C15)
-        mixed = ((mixed ^ (mixed >> UInt64(29))) + w[a.i0 + 2 * i + 1]) * UInt64(0xC2B2AE3D27D4EB4F)
-        w[a.i1 + i] = dfrom_int(Int((mixed ^ (mixed >> UInt64(32))) >> UInt64(11)))
+        var mixed = w[unsafe_offset=a.i0 + 2 * i] * UInt64(0x9E3779B97F4A7C15)
+        mixed = ((mixed ^ (mixed >> UInt64(29))) + w[unsafe_offset=a.i0 + 2 * i + 1]) * UInt64(0xC2B2AE3D27D4EB4F)
+        w[unsafe_offset=a.i1 + i] = dfrom_int(Int((mixed ^ (mixed >> UInt64(32))) >> UInt64(11)))
         return
-    var row = Int(mp[i])
+    var row = Int(mp[unsafe_offset=i])
     var fresh = D64_ONE
     var back = i - 1
     while back >= 0:  # small-loop(those of the same key: the one before, but where two places share a key)
-        var other = Int(mp[back])
-        if not deq(w[a.i1 + row], w[a.i1 + other]):
+        var other = Int(mp[unsafe_offset=back])
+        if not deq(w[unsafe_offset=a.i1 + row], w[unsafe_offset=a.i1 + other]):
             break
-        if w[a.i0 + 2 * row] == w[a.i0 + 2 * other] and w[a.i0 + 2 * row + 1] == w[a.i0 + 2 * other + 1]:
+        if w[unsafe_offset=a.i0 + 2 * row] == w[unsafe_offset=a.i0 + 2 * other] and w[unsafe_offset=a.i0 + 2 * row + 1] == w[unsafe_offset=a.i0 + 2 * other + 1]:
             fresh = D64_ZERO
             break
         back -= 1
-    w[a.i2 + row] = fresh
+    w[unsafe_offset=a.i2 + row] = fresh
 
 
 @always_inline
@@ -92,16 +92,16 @@ def ic_kept(i: Int, a: InterpArgs, w: StPtr):
     """IC_KEPT. Point i, where it stands on a place of its own: the k-th of the m that do writes its row at i3 + k and its place's
     two coordinates as float32 words (whole numbers of at most 2^24: exact), the high ones at i4 + k and the low ones at
     i4 + m + k. i0 the places, i2 the running count of those before each point (n + 1 words, the last one m), i5 n."""
-    var k = dto_int(w[a.i2 + i])
-    if dto_int(w[a.i2 + i + 1]) == k:
+    var k = dto_int(w[unsafe_offset=a.i2 + i])
+    if dto_int(w[unsafe_offset=a.i2 + i + 1]) == k:
         return
-    w[a.i3 + k] = UInt64(i)
-    var x = Int(w[a.i0 + 2 * i]) - GRID_SHIFT
-    var y = Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT
+    w[unsafe_offset=a.i3 + k] = UInt64(i)
+    var x = Int(w[unsafe_offset=a.i0 + 2 * i]) - GRID_SHIFT
+    var y = Int(w[unsafe_offset=a.i0 + 2 * i + 1]) - GRID_SHIFT
     var high = x >> _WORD_BITS
     var high_y = y >> _WORD_BITS
-    w[a.i4 + k] = _two_floats(high, high_y)
-    w[a.i4 + dto_int(w[a.i2 + a.i5]) + k] = _two_floats(x - (high << _WORD_BITS), y - (high_y << _WORD_BITS))
+    w[unsafe_offset=a.i4 + k] = _two_floats(high, high_y)
+    w[unsafe_offset=a.i4 + dto_int(w[unsafe_offset=a.i2 + a.i5]) + k] = _two_floats(x - (high << _WORD_BITS), y - (high_y << _WORD_BITS))
 
 
 @always_inline
@@ -114,7 +114,7 @@ def _two_floats(x: Int, y: Int) -> UInt64:
 @always_inline
 def _half(w: StPtr, at: Int, k: Int) -> Int:
     """The k-th int32 (0 or more) of those that lie two a word from `at` on."""
-    return Int((w[at + (k >> 1)] >> UInt64(32 * (k & 1))) & UInt64(0xFFFFFFFF))
+    return Int((w[unsafe_offset=at + (k >> 1)] >> UInt64(32 * (k & 1))) & UInt64(0xFFFFFFFF))
 
 
 @always_inline
@@ -123,9 +123,9 @@ def ic_graph(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     then the neighbours by their rows. i0 the starts and i1 the neighbours over the kept points (two int32 a word), i2 the
     running count of kept points before each row, i3 their rows, which ascend, so each row's neighbours do."""
     if u <= a.i4:
-        mp[u] = Int32(_half(w, a.i0, dto_int(w[a.i2 + u])))
+        mp[unsafe_offset=u] = Int32(_half(w, a.i0, dto_int(w[unsafe_offset=a.i2 + u])))
     else:
-        mp[u] = Int32(Int(w[a.i3 + _half(w, a.i1, u - a.i4 - 1)]))
+        mp[unsafe_offset=u] = Int32(Int(w[unsafe_offset=a.i3 + _half(w, a.i1, u - a.i4 - 1)]))
 
 
 @always_inline
@@ -146,9 +146,9 @@ def _turn(px: Int, py: Int, qx: Int, qy: Int) -> Int:
 @always_inline
 def _cross(v: StPtr, o: Int, p: Int, q: Int) -> Int:
     """The sign of the cross product of the places p - o and q - o: above 0 where o, p, q turn counterclockwise. Exact."""
-    var ox = Int(v[2 * o])
-    var oy = Int(v[2 * o + 1])
-    return _turn(Int(v[2 * p]) - ox, Int(v[2 * p + 1]) - oy, Int(v[2 * q]) - ox, Int(v[2 * q + 1]) - oy)
+    var ox = Int(v[unsafe_offset=2 * o])
+    var oy = Int(v[unsafe_offset=2 * o + 1])
+    return _turn(Int(v[unsafe_offset=2 * p]) - ox, Int(v[unsafe_offset=2 * p + 1]) - oy, Int(v[unsafe_offset=2 * q]) - ox, Int(v[unsafe_offset=2 * q + 1]) - oy)
 
 
 # ---------------------------------------------------------------- the cells of the graph
@@ -156,22 +156,22 @@ def _cross(v: StPtr, o: Int, p: Int, q: Int) -> Int:
 
 @always_inline
 def _first(mp: I32Ptr, p: Int) -> Int:
-    return Int(mp[p])
+    return Int(mp[unsafe_offset=p])
 
 
 @always_inline
 def _to(mp: I32Ptr, n: Int, slot: Int) -> Int:
     """The neighbour at a CSR place."""
-    return Int(mp[n + 1 + slot])
+    return Int(mp[unsafe_offset=n + 1 + slot])
 
 
 @always_inline
 def _earlier(v: StPtr, p: Int, q: Int, r: Int) -> Bool:
     """Whether q comes before r around p, counterclockwise from the direction of the first axis."""
-    var qx = Int(v[2 * q]) - Int(v[2 * p])
-    var qy = Int(v[2 * q + 1]) - Int(v[2 * p + 1])
-    var rx = Int(v[2 * r]) - Int(v[2 * p])
-    var ry = Int(v[2 * r + 1]) - Int(v[2 * p + 1])
+    var qx = Int(v[unsafe_offset=2 * q]) - Int(v[unsafe_offset=2 * p])
+    var qy = Int(v[unsafe_offset=2 * q + 1]) - Int(v[unsafe_offset=2 * p + 1])
+    var rx = Int(v[unsafe_offset=2 * r]) - Int(v[unsafe_offset=2 * p])
+    var ry = Int(v[unsafe_offset=2 * r + 1]) - Int(v[unsafe_offset=2 * p + 1])
     var q_low = qy < 0 or (qy == 0 and qx < 0)
     var r_low = ry < 0 or (ry == 0 and rx < 0)
     if q_low != r_low:
@@ -185,13 +185,13 @@ def _sink(v: StPtr, mp: I32Ptr, n: Int, p: Int, ring: StPtr, start: Int, count: 
     var at = start
     while 2 * at + 1 < count:
         var child = 2 * at + 1
-        if child + 1 < count and _earlier(v, p, _to(mp, n, Int(ring[child])), _to(mp, n, Int(ring[child + 1]))):
+        if child + 1 < count and _earlier(v, p, _to(mp, n, Int(ring[unsafe_offset=child])), _to(mp, n, Int(ring[unsafe_offset=child + 1]))):
             child += 1
-        if not _earlier(v, p, _to(mp, n, Int(ring[at])), _to(mp, n, Int(ring[child]))):
+        if not _earlier(v, p, _to(mp, n, Int(ring[unsafe_offset=at])), _to(mp, n, Int(ring[unsafe_offset=child]))):
             return
-        var held = ring[at]
-        ring[at] = ring[child]
-        ring[child] = held
+        var held = ring[unsafe_offset=at]
+        ring[unsafe_offset=at] = ring[unsafe_offset=child]
+        ring[unsafe_offset=child] = held
         at = child
 
 
@@ -202,20 +202,20 @@ def ic_ring(p: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var n = a.i4
     var first = _first(mp, p)
     var count = _first(mp, p + 1) - first
-    var ring = w + a.i1 + first
-    var v = w + a.i0
+    var ring = w.unsafe_offset(a.i1).unsafe_offset(first)
+    var v = w.unsafe_offset(a.i0)
     for k in range(count):
-        ring[k] = UInt64(first + k)
+        ring[unsafe_offset=k] = UInt64(first + k)
     for back in range(count // 2):
         _sink(v, mp, n, p, ring, count // 2 - 1 - back, count)
     for gone in range(1, count):  # the last of those left to its place
         var end = count - gone
-        var held = ring[0]
-        ring[0] = ring[end]
-        ring[end] = held
+        var held = ring[unsafe_offset=0]
+        ring[unsafe_offset=0] = ring[unsafe_offset=end]
+        ring[unsafe_offset=end] = held
         _sink(v, mp, n, p, ring, 0, end)
     for k in range(count):
-        w[a.i2 + Int(ring[k])] = UInt64(first + k)
+        w[unsafe_offset=a.i2 + Int(ring[unsafe_offset=k])] = UInt64(first + k)
 
 
 @always_inline
@@ -225,7 +225,7 @@ def _owner(mp: I32Ptr, n: Int, e: Int) -> Int:
     var high = n
     while high - low > 1:  # the halvings
         var middle = (low + high) // 2
-        if Int(mp[middle]) <= e:
+        if Int(mp[unsafe_offset=middle]) <= e:
             low = middle
         else:
             high = middle
@@ -243,13 +243,13 @@ def _mate(mp: I32Ptr, w: StPtr, a: InterpArgs, p: Int, q: Int) -> Int:
             low = middle
         else:
             high = middle
-    return Int(w[a.i2 + low])
+    return Int(w[unsafe_offset=a.i2 + low])
 
 
 @always_inline
 def _onward(mp: I32Ptr, w: StPtr, a: InterpArgs, mut p: Int, mut e: Int):
     """From the edge e out of p to the next one around the cell on its left; p becomes the point that one leaves."""
-    var q = _to(mp, a.i4, Int(w[a.i1 + e]))
+    var q = _to(mp, a.i4, Int(w[unsafe_offset=a.i1 + e]))
     var back = _mate(mp, w, a, p, q)
     e = (_first(mp, q + 1) if back == _first(mp, q) else back) - 1
     p = q
@@ -260,11 +260,11 @@ def ic_face(e: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     """IC_FACE. How many triangles edge e writes, a number at i5 + e: those of the cell on its left where the edge leaves the
     cell's lowest row, else 0, and 0 for the outside of the points (whose corners are not less than half a turn). The
     edge's word at i6 begins as none. i0 the places, i1 the rings, i2 where the CSR places went, i4 n."""
-    w[a.i6 + e] = UInt64(0)
-    w[a.i5 + e] = D64_ZERO
+    w[unsafe_offset=a.i6 + e] = UInt64(0)
+    w[unsafe_offset=a.i5 + e] = D64_ZERO
     var lead = _owner(mp, a.i4, e)
     var next_place = e + 1 if e + 1 < _first(mp, lead + 1) else _first(mp, lead)
-    if _cross(w + a.i0, lead, _to(mp, a.i4, Int(w[a.i1 + e])), _to(mp, a.i4, Int(w[a.i1 + next_place]))) <= 0:
+    if _cross(w.unsafe_offset(a.i0), lead, _to(mp, a.i4, Int(w[unsafe_offset=a.i1 + e])), _to(mp, a.i4, Int(w[unsafe_offset=a.i1 + next_place]))) <= 0:
         return
     var p = lead
     var at = e
@@ -276,7 +276,7 @@ def ic_face(e: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
             break
         if p < lead:
             return
-    w[a.i5 + e] = dfrom_int(corners - 2)
+    w[unsafe_offset=a.i5 + e] = dfrom_int(corners - 2)
 
 
 @always_inline
@@ -285,39 +285,39 @@ def ic_fan(e: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     from its lowest row, counterclockwise, at i7 + 3 t; what lies across the side opposite each corner at i8 + 3 t: 2 g for
     the triangle of the edge g, 2 t + 1 for triangle t; and at i6 the triangle, plus 1, on the left of each edge of the
     cell. i0, i1, i2, i4 as IC_FACE's."""
-    var base = dto_int(w[a.i5 + e])
-    var made = dto_int(w[a.i5 + e + 1]) - base
+    var base = dto_int(w[unsafe_offset=a.i5 + e])
+    var made = dto_int(w[unsafe_offset=a.i5 + e + 1]) - base
     if made <= 0:
         return
     var lead = _owner(mp, a.i4, e)
     var p = lead
     var at = e
-    w[a.i6 + e] = UInt64(base + 1)
+    w[unsafe_offset=a.i6 + e] = UInt64(base + 1)
     _onward(mp, w, a, p, at)
     for k in range(made):  # the cell's sides that do not touch its lowest row
         var t = base + k
         var from_p = p
-        var q = _to(mp, a.i4, Int(w[a.i1 + at]))
-        w[a.i7 + 3 * t] = UInt64(lead)
-        w[a.i7 + 3 * t + 1] = UInt64(from_p)
-        w[a.i7 + 3 * t + 2] = UInt64(q)
-        w[a.i6 + at] = UInt64(t + 1)
-        w[a.i8 + 3 * t] = UInt64(2 * _mate(mp, w, a, from_p, q))
-        w[a.i8 + 3 * t + 2] = UInt64(2 * _mate(mp, w, a, lead, from_p) if k == 0 else 2 * (t - 1) + 1)
+        var q = _to(mp, a.i4, Int(w[unsafe_offset=a.i1 + at]))
+        w[unsafe_offset=a.i7 + 3 * t] = UInt64(lead)
+        w[unsafe_offset=a.i7 + 3 * t + 1] = UInt64(from_p)
+        w[unsafe_offset=a.i7 + 3 * t + 2] = UInt64(q)
+        w[unsafe_offset=a.i6 + at] = UInt64(t + 1)
+        w[unsafe_offset=a.i8 + 3 * t] = UInt64(2 * _mate(mp, w, a, from_p, q))
+        w[unsafe_offset=a.i8 + 3 * t + 2] = UInt64(2 * _mate(mp, w, a, lead, from_p) if k == 0 else 2 * (t - 1) + 1)
         _onward(mp, w, a, p, at)
         if k == made - 1:  # the last side, back to the lowest row
-            w[a.i6 + at] = UInt64(t + 1)
-            w[a.i8 + 3 * t + 1] = UInt64(2 * _mate(mp, w, a, p, lead))
+            w[unsafe_offset=a.i6 + at] = UInt64(t + 1)
+            w[unsafe_offset=a.i8 + 3 * t + 1] = UInt64(2 * _mate(mp, w, a, p, lead))
         else:
-            w[a.i8 + 3 * t + 1] = UInt64(2 * (t + 1) + 1)
+            w[unsafe_offset=a.i8 + 3 * t + 1] = UInt64(2 * (t + 1) + 1)
 
 
 @always_inline
 def ic_beside(u: Int, a: InterpArgs, w: StPtr):
     """IC_BESIDE. Word u of the triangles' neighbours at i8 (IC_FAN's words) becomes the triangle there, -1 for none; i6 the
     triangle, plus 1, on the left of each edge."""
-    var word = Int(w[a.i8 + u])
-    w[a.i8 + u] = UInt64(word >> 1) if (word & 1) == 1 else w[a.i6 + (word >> 1)] - UInt64(1)
+    var word = Int(w[unsafe_offset=a.i8 + u])
+    w[unsafe_offset=a.i8 + u] = UInt64(word >> 1) if (word & 1) == 1 else w[unsafe_offset=a.i6 + (word >> 1)] - UInt64(1)
 
 
 # ---------------------------------------------------------------- the triangle of a point
@@ -325,7 +325,7 @@ def ic_beside(u: Int, a: InterpArgs, w: StPtr):
 
 @always_inline
 def _corner(a: InterpArgs, w: StPtr, t: Int, c: Int) -> Int:
-    return Int(w[a.i2 + 3 * t + c])
+    return Int(w[unsafe_offset=a.i2 + 3 * t + c])
 
 
 @always_inline
@@ -339,23 +339,23 @@ def _shares(a: InterpArgs, w: StPtr, t: Int, x: D64, y: D64, mut n0: D64, mut n1
     """Twice the areas of the triangles that the point makes with the sides opposite the corners 0, 1 and 2 of triangle t,
     twice t's own, and the least such number of a point on a side. In measures, or with the corners at their places
     (module note)."""
-    var places = w + a.i1
+    var places = w.unsafe_offset(a.i1)
     var p = Array[Int, 3](fill=0)
     var c = Array[UInt64, 6](fill=D64_ZERO)
     for k in range(3):
         p[k] = _corner(a, w, t, k)
-        c[2 * k] = w[a.i0 + 2 * p[k]]
-        c[2 * k + 1] = w[a.i0 + 2 * p[k] + 1]
+        c[2 * k] = w[unsafe_offset=a.i0 + 2 * p[k]]
+        c[2 * k + 1] = w[unsafe_offset=a.i0 + 2 * p[k] + 1]
     area = _twice_area(c[0], c[1], c[2], c[3], c[4], c[5])
-    var ox = Int(places[2 * p[0]])
-    var oy = Int(places[2 * p[0] + 1])
+    var ox = Int(places[unsafe_offset=2 * p[0]])
+    var oy = Int(places[unsafe_offset=2 * p[0] + 1])
     var of_places = dsub(
-        dmul(dfrom_int(Int(places[2 * p[1]]) - ox), dfrom_int(Int(places[2 * p[2] + 1]) - oy)),
-        dmul(dfrom_int(Int(places[2 * p[1] + 1]) - oy), dfrom_int(Int(places[2 * p[2]]) - ox)))
+        dmul(dfrom_int(Int(places[unsafe_offset=2 * p[1]]) - ox), dfrom_int(Int(places[unsafe_offset=2 * p[2] + 1]) - oy)),
+        dmul(dfrom_int(Int(places[unsafe_offset=2 * p[1] + 1]) - oy), dfrom_int(Int(places[unsafe_offset=2 * p[2]]) - ox)))
     if not dge(area, dmul(D64_HALF, of_places)):
         for k in range(3):
-            c[2 * k] = dfrom_int(Int(places[2 * p[k]]) - GRID_SHIFT)
-            c[2 * k + 1] = dfrom_int(Int(places[2 * p[k] + 1]) - GRID_SHIFT)
+            c[2 * k] = dfrom_int(Int(places[unsafe_offset=2 * p[k]]) - GRID_SHIFT)
+            c[2 * k + 1] = dfrom_int(Int(places[unsafe_offset=2 * p[k] + 1]) - GRID_SHIFT)
         area = _twice_area(c[0], c[1], c[2], c[3], c[4], c[5])
     n0 = _twice_area(c[2], c[3], c[4], c[5], x, y)
     n1 = _twice_area(c[4], c[5], c[0], c[1], x, y)
@@ -373,22 +373,22 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
 
     The nearest of i8 triangles spread over the list, then a walk across a side that has the point beyond it: exact, and no
     triangle comes twice, as in every triangulation of least circles. Then, in measures, the last moves across a side."""
-    var dst = w + a.i7 + 7 * q
-    dst[0] = UInt64(0)
-    var x = w[a.i5 + 2 * q]
-    var y = w[a.i5 + 2 * q + 1]
+    var dst = w.unsafe_offset(a.i7).unsafe_offset(7 * q)
+    dst[unsafe_offset=0] = UInt64(0)
+    var x = w[unsafe_offset=a.i5 + 2 * q]
+    var y = w[unsafe_offset=a.i5 + 2 * q + 1]
     if disnan(x) or disnan(y):
         return
-    var v = w + a.i1
-    var qx = Int(w[a.i6 + 2 * q])
-    var qy = Int(w[a.i6 + 2 * q + 1])
+    var v = w.unsafe_offset(a.i1)
+    var qx = Int(w[unsafe_offset=a.i6 + 2 * q])
+    var qy = Int(w[unsafe_offset=a.i6 + 2 * q + 1])
     var t = 0
     var least = 0
     for s in range(a.i8):  # the triangles tried first
         var tried = s * a.i4 // a.i8
         var p = _corner(a, w, tried, 0)
-        var dx = (Int(v[2 * p]) - qx) >> _COARSE  # (a start only: the leading digits are enough)
-        var dy = (Int(v[2 * p + 1]) - qy) >> _COARSE
+        var dx = (Int(v[unsafe_offset=2 * p]) - qx) >> _COARSE  # (a start only: the leading digits are enough)
+        var dy = (Int(v[unsafe_offset=2 * p + 1]) - qy) >> _COARSE
         var far = dx * dx + dy * dy
         if s == 0 or far < least:
             least = far
@@ -396,14 +396,14 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
     for _ in range(a.i4):  # the walk
         var to_next = -1
         for c in range(3):  # the side opposite corner c
-            var beside = Int(w[a.i3 + 3 * t + c] + UInt64(1))
+            var beside = Int(w[unsafe_offset=a.i3 + 3 * t + c] + UInt64(1))
             if beside == 0:
                 continue
             var from_p = _corner(a, w, t, (c + 1) % 3)
             var to_p = _corner(a, w, t, (c + 2) % 3)
-            var fx = Int(v[2 * from_p])
-            var fy = Int(v[2 * from_p + 1])
-            if _turn(Int(v[2 * to_p]) - fx, Int(v[2 * to_p + 1]) - fy, qx - fx, qy - fy) < 0:
+            var fx = Int(v[unsafe_offset=2 * from_p])
+            var fy = Int(v[unsafe_offset=2 * from_p + 1])
+            if _turn(Int(v[unsafe_offset=2 * to_p]) - fx, Int(v[unsafe_offset=2 * to_p + 1]) - fy, qx - fx, qy - fy) < 0:
                 to_next = beside - 1
                 break
         if to_next < 0:
@@ -423,24 +423,24 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
             var share = n0 if c == 0 else (n1 if c == 1 else n2)
             if dlt(share, slack):
                 beyond = True
-                var beside = Int(w[a.i3 + 3 * t + c] + UInt64(1))
+                var beside = Int(w[unsafe_offset=a.i3 + 3 * t + c] + UInt64(1))
                 if beside > 0 and dlt(share, worst):
                     worst = share
                     to_next = beside - 1
         if not beyond:
             break
         if to_next < 0:  # beyond the points' outline: in the triangle all the same where no weight is below -w[i9]
-            if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[a.i9], area))):
+            if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[unsafe_offset=a.i9], area))):
                 return
             break
         if move + 1 < _LAST_MOVES:
             t = to_next
-    dst[0] = UInt64(t + 1)
+    dst[unsafe_offset=0] = UInt64(t + 1)
     for c in range(3):
-        dst[1 + c] = UInt64(_corner(a, w, t, c))
-    dst[4] = ddiv(n0, area)
-    dst[5] = ddiv(n1, area)
-    dst[6] = ddiv(n2, area)
+        dst[unsafe_offset=1 + c] = UInt64(_corner(a, w, t, c))
+    dst[unsafe_offset=4] = ddiv(n0, area)
+    dst[unsafe_offset=5] = ddiv(n1, area)
+    dst[unsafe_offset=6] = ddiv(n2, area)
 
 
 @always_inline
@@ -452,20 +452,20 @@ def ic_mix(u: Int, a: InterpArgs, w: StPtr):
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
     var count = min(IP_BLOCK, a.i10 - from_v)
-    var place = w + a.i0 + q * (1 + 2 * a.i4)
-    var dst = w + a.i3 + q * a.i10 + from_v
-    if place[0] == UInt64(0):
+    var place = w.unsafe_offset(a.i0).unsafe_offset(q * (1 + 2 * a.i4))
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(q * a.i10).unsafe_offset(from_v)
+    if place[unsafe_offset=0] == UInt64(0):
         for v in range(count):
-            dst[v] = w[a.i2]
+            dst[unsafe_offset=v] = w[unsafe_offset=a.i2]
         return
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
     for k in range(a.i4):  # the corners
-        var c = w + a.i1 + Int(place[1 + k]) * a.i10 + from_v
-        var share = place[1 + a.i4 + k]
+        var c = w.unsafe_offset(a.i1).unsafe_offset(Int(place[unsafe_offset=1 + k]) * a.i10).unsafe_offset(from_v)
+        var share = place[unsafe_offset=1 + a.i4 + k]
         for v in range(count):  # this block's curves
-            sums[v] = dadd(sums[v], dmul(share, c[v]))
+            sums[v] = dadd(sums[v], dmul(share, c[unsafe_offset=v]))
     for v in range(count):
-        dst[v] = dcanon(sums[v])
+        dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 # ---------------------------------------------------------------- the slopes of a surface through the data
@@ -474,8 +474,8 @@ def ic_mix(u: Int, a: InterpArgs, w: StPtr):
 @always_inline
 def _edge(u: StPtr, p: Int, q: Int, mut ex: D64, mut ey: D64, mut over: D64):
     """The edge from p to q in measures, and 1 over the cube of its length."""
-    ex = dsub(u[2 * q], u[2 * p])
-    ey = dsub(u[2 * q + 1], u[2 * p + 1])
+    ex = dsub(u[unsafe_offset=2 * q], u[unsafe_offset=2 * p])
+    ey = dsub(u[unsafe_offset=2 * q + 1], u[unsafe_offset=2 * p + 1])
     var square = dadd(dmul(ex, ex), dmul(ey, ey))
     over = ddiv(D64_ONE, dmul(square, dsqrt(square)))
 
@@ -496,17 +496,17 @@ def ic_slope_row(p: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         var ex = D64_ZERO
         var ey = D64_ZERO
         var over = D64_ZERO
-        _edge(w + a.i0, p, _to(mp, a.i4, slot), ex, ey, over)
+        _edge(w.unsafe_offset(a.i0), p, _to(mp, a.i4, slot), ex, ey, over)
         var part = dmul(_FOUR, over)
         xx = dadd(xx, dmul(part, dmul(ex, ex)))
         xy = dadd(xy, dmul(part, dmul(ex, ey)))
         yy = dadd(yy, dmul(part, dmul(ey, ey)))
     var det = dsub(dmul(xx, yy), dmul(xy, xy))
-    var dst = w + a.i2 + 3 * p
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(3 * p)
     var given = dgt(det, D64_ZERO)
-    dst[0] = ddiv(yy, det) if given else D64_ZERO
-    dst[1] = dneg(ddiv(xy, det)) if given else D64_ZERO
-    dst[2] = ddiv(xx, det) if given else D64_ZERO
+    dst[unsafe_offset=0] = ddiv(yy, det) if given else D64_ZERO
+    dst[unsafe_offset=1] = dneg(ddiv(xy, det)) if given else D64_ZERO
+    dst[unsafe_offset=2] = ddiv(xx, det) if given else D64_ZERO
 
 
 @always_inline
@@ -522,20 +522,20 @@ def ic_slope_times(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         var ex = D64_ZERO
         var ey = D64_ZERO
         var over = D64_ZERO
-        _edge(w + a.i0, p, q, ex, ey, over)
+        _edge(w.unsafe_offset(a.i0), p, q, ex, ey, over)
         var part: D64
         if a.i5 != 0:
-            part = dmul(_SIX, dsub(w[a.i1 + q * a.i10 + v], w[a.i1 + u]))
+            part = dmul(_SIX, dsub(w[unsafe_offset=a.i1 + q * a.i10 + v], w[unsafe_offset=a.i1 + u]))
         else:
-            var own = w + a.i1 + 2 * u
-            var other = w + a.i1 + 2 * (q * a.i10 + v)
-            part = dadd(dmul(_FOUR, dadd(dmul(ex, own[0]), dmul(ey, own[1]))),
-                        dmul(D64_TWO, dadd(dmul(ex, other[0]), dmul(ey, other[1]))))
+            var own = w.unsafe_offset(a.i1).unsafe_offset(2 * u)
+            var other = w.unsafe_offset(a.i1).unsafe_offset(2 * (q * a.i10 + v))
+            part = dadd(dmul(_FOUR, dadd(dmul(ex, own[unsafe_offset=0]), dmul(ey, own[unsafe_offset=1]))),
+                        dmul(D64_TWO, dadd(dmul(ex, other[unsafe_offset=0]), dmul(ey, other[unsafe_offset=1]))))
         part = dmul(part, over)
         x = dadd(x, dmul(part, ex))
         y = dadd(y, dmul(part, ey))
-    w[a.i3 + 2 * u] = x
-    w[a.i3 + 2 * u + 1] = y
+    w[unsafe_offset=a.i3 + 2 * u] = x
+    w[unsafe_offset=a.i3 + 2 * u + 1] = y
 
 
 #: The words of one curve's conjugate gradients: r . z, the step, the direction's share, 1 once it has converged, and what a
@@ -546,7 +546,7 @@ comptime SLOPE_STATE = 5
 @always_inline
 def _larger(w: StPtr, at: Int, unit: StPtr) -> D64:
     """The larger size of the two slopes at `at`, in the units the tolerance is meant in (the two factors at `unit`)."""
-    return dmax(dabs(dmul(w[at], unit[0])), dabs(dmul(w[at + 1], unit[1])))
+    return dmax(dabs(dmul(w[unsafe_offset=at], unit[unsafe_offset=0])), dabs(dmul(w[unsafe_offset=at + 1], unit[unsafe_offset=1])))
 
 
 @always_inline
@@ -571,47 +571,47 @@ def ic_slope_sum(u: Int, a: InterpArgs, w: StPtr):
         var sum = D64_ZERO
         for p in range(first, end):  # the block's points, in order
             var at = 2 * (p * a.i10 + v)
-            sum = dadd(sum, dadd(dmul(w[a.i0 + at], w[a.i1 + at]), dmul(w[a.i0 + at + 1], w[a.i1 + at + 1])))
-        w[a.i2 + u] = sum
+            sum = dadd(sum, dadd(dmul(w[unsafe_offset=a.i0 + at], w[unsafe_offset=a.i1 + at]), dmul(w[unsafe_offset=a.i0 + at + 1], w[unsafe_offset=a.i1 + at + 1])))
+        w[unsafe_offset=a.i2 + u] = sum
         if a.i5 == 0:
             return
-        var unit = w + a.i6 + 1
+        var unit = w.unsafe_offset(a.i6).unsafe_offset(1)
         var most = D64_ZERO
         if a.i5 == -1:
             for p in range(first, end):
                 most = dmax(most, _larger(w, a.i1 + 2 * (p * a.i10 + v), unit))
         else:
-            var step = dabs(w[a.i3 + SLOPE_STATE * v + 1])
-            var least = w[a.i3 + SLOPE_STATE * v + 4]
+            var step = dabs(w[unsafe_offset=a.i3 + SLOPE_STATE * v + 1])
+            var least = w[unsafe_offset=a.i3 + SLOPE_STATE * v + 4]
             for p in range(first, end):
                 var at = 2 * (p * a.i10 + v)
                 most = dmax(most, ddiv(dmul(step, _larger(w, a.i8 + at, unit)), dmax(least, _larger(w, a.i7 + at, unit))))
-        w[a.i2 + blocks * a.i10 + u] = most
+        w[unsafe_offset=a.i2 + blocks * a.i10 + u] = most
         return
     var total = D64_ZERO
     for b in range(blocks):  # the blocks, in order
-        total = dadd(total, w[a.i2 + b * a.i10 + u])
+        total = dadd(total, w[unsafe_offset=a.i2 + b * a.i10 + u])
     var most = D64_ZERO
     if a.i5 != 2:
         for b in range(blocks, 2 * blocks):
-            most = dmax(most, w[a.i2 + b * a.i10 + u])
-    var state = w + a.i3 + SLOPE_STATE * u
+            most = dmax(most, w[unsafe_offset=a.i2 + b * a.i10 + u])
+    var state = w.unsafe_offset(a.i3).unsafe_offset(SLOPE_STATE * u)
     if a.i5 == 1:
-        state[0] = total
-        state[4] = dmin(D64_ONE, most)
-        state[1] = D64_ZERO
-        state[2] = D64_ZERO
-        state[3] = UInt64(1) if deq(total, D64_ZERO) else UInt64(0)
+        state[unsafe_offset=0] = total
+        state[unsafe_offset=4] = dmin(D64_ONE, most)
+        state[unsafe_offset=1] = D64_ZERO
+        state[unsafe_offset=2] = D64_ZERO
+        state[unsafe_offset=3] = UInt64(1) if deq(total, D64_ZERO) else UInt64(0)
     elif a.i5 == 2:
-        state[1] = D64_ZERO if state[3] != UInt64(0) or deq(total, D64_ZERO) else ddiv(state[0], total)
-    elif state[3] != UInt64(0):  # (converged: the direction stops growing)
-        state[2] = D64_ZERO
+        state[unsafe_offset=1] = D64_ZERO if state[unsafe_offset=3] != UInt64(0) or deq(total, D64_ZERO) else ddiv(state[unsafe_offset=0], total)
+    elif state[unsafe_offset=3] != UInt64(0):  # (converged: the direction stops growing)
+        state[unsafe_offset=2] = D64_ZERO
     else:
-        state[2] = ddiv(total, state[0])
-        state[0] = total
+        state[unsafe_offset=2] = ddiv(total, state[unsafe_offset=0])
+        state[unsafe_offset=0] = total
         # (nothing left to solve, or values that are not numbers, whose slopes the first step has made none either)
-        if dlt(most, w[a.i6]) or deq(total, D64_ZERO) or disnan(total):
-            state[3] = UInt64(1)
+        if dlt(most, w[unsafe_offset=a.i6]) or deq(total, D64_ZERO) or disnan(total):
+            state[unsafe_offset=3] = UInt64(1)
 
 
 @always_inline
@@ -621,30 +621,30 @@ def ic_slope_move(u: Int, a: InterpArgs, w: StPtr):
     times it) move by curve v's step, and z follows r. 2: the direction becomes z plus its share of the old one. 3: the
     slopes per unit of the data's coordinates (i8 the two axes' factors) go to i9. i4 the curves' states."""
     var p = u // a.i10
-    var state = w + a.i4 + SLOPE_STATE * (u - p * a.i10)
+    var state = w.unsafe_offset(a.i4).unsafe_offset(SLOPE_STATE * (u - p * a.i10))
     var at = 2 * u
     if a.i5 == 3:
-        w[a.i9 + at] = dcanon(dmul(w[a.i0 + at], w[a.i8]))
-        w[a.i9 + at + 1] = dcanon(dmul(w[a.i0 + at + 1], w[a.i8 + 1]))
+        w[unsafe_offset=a.i9 + at] = dcanon(dmul(w[unsafe_offset=a.i0 + at], w[unsafe_offset=a.i8]))
+        w[unsafe_offset=a.i9 + at + 1] = dcanon(dmul(w[unsafe_offset=a.i0 + at + 1], w[unsafe_offset=a.i8 + 1]))
         return
     if a.i5 == 2:
         for k in range(at, at + 2):
-            w[a.i3 + k] = dadd(w[a.i2 + k], dmul(state[2], w[a.i3 + k]))
+            w[unsafe_offset=a.i3 + k] = dadd(w[unsafe_offset=a.i2 + k], dmul(state[unsafe_offset=2], w[unsafe_offset=a.i3 + k]))
         return
     for k in range(at, at + 2):
         if a.i5 == 0:
-            w[a.i0 + k] = D64_ZERO
+            w[unsafe_offset=a.i0 + k] = D64_ZERO
         else:
-            w[a.i0 + k] = dadd(w[a.i0 + k], dmul(state[1], w[a.i3 + k]))
-            w[a.i1 + k] = dsub(w[a.i1 + k], dmul(state[1], w[a.i7 + k]))
-    var inverse = w + a.i6 + 3 * p
-    var rx = w[a.i1 + at]
-    var ry = w[a.i1 + at + 1]
-    w[a.i2 + at] = dadd(dmul(inverse[0], rx), dmul(inverse[1], ry))
-    w[a.i2 + at + 1] = dadd(dmul(inverse[1], rx), dmul(inverse[2], ry))
+            w[unsafe_offset=a.i0 + k] = dadd(w[unsafe_offset=a.i0 + k], dmul(state[unsafe_offset=1], w[unsafe_offset=a.i3 + k]))
+            w[unsafe_offset=a.i1 + k] = dsub(w[unsafe_offset=a.i1 + k], dmul(state[unsafe_offset=1], w[unsafe_offset=a.i7 + k]))
+    var inverse = w.unsafe_offset(a.i6).unsafe_offset(3 * p)
+    var rx = w[unsafe_offset=a.i1 + at]
+    var ry = w[unsafe_offset=a.i1 + at + 1]
+    w[unsafe_offset=a.i2 + at] = dadd(dmul(inverse[unsafe_offset=0], rx), dmul(inverse[unsafe_offset=1], ry))
+    w[unsafe_offset=a.i2 + at + 1] = dadd(dmul(inverse[unsafe_offset=1], rx), dmul(inverse[unsafe_offset=2], ry))
     if a.i5 == 0:
-        w[a.i3 + at] = w[a.i2 + at]
-        w[a.i3 + at + 1] = w[a.i2 + at + 1]
+        w[unsafe_offset=a.i3 + at] = w[unsafe_offset=a.i2 + at]
+        w[unsafe_offset=a.i3 + at + 1] = w[unsafe_offset=a.i2 + at + 1]
 
 
 # ---------------------------------------------------------------- Clough and Tocher's cubic
@@ -656,15 +656,15 @@ def _toward(a: InterpArgs, w: StPtr, t: Int, c: Int, x: Array[UInt64, 6]) -> D64
     kept linear on a side is from this triangle's middle to the middle of the one beside it, which both of them take, or
     to the side's own middle where there is none (Alfeld 1984). From the middle to the side's first end, plus this much
     of the side. x the corners."""
-    var beside = Int(w[a.i3 + 3 * t + c] + UInt64(1))
+    var beside = Int(w[unsafe_offset=a.i3 + 3 * t + c] + UInt64(1))
     if beside == 0:
         return dneg(D64_HALF)
     var mx = D64_ZERO
     var my = D64_ZERO
     for k in range(3):
         var p = _corner(a, w, beside - 1, k)
-        mx = dadd(mx, w[a.i1 + 2 * p])
-        my = dadd(my, w[a.i1 + 2 * p + 1])
+        mx = dadd(mx, w[unsafe_offset=a.i1 + 2 * p])
+        my = dadd(my, w[unsafe_offset=a.i1 + 2 * p + 1])
     mx = dmul(mx, _THIRD)
     my = dmul(my, _THIRD)
     var first = 2 * ((c + 1) % 3)
@@ -703,26 +703,26 @@ def ic_clough(u: Int, a: InterpArgs, w: StPtr):
     and the middle's rows by the means that make the three meet smoothly."""
     var q = u // a.i10
     var v = u - q * a.i10
-    var place = w + a.i0 + 7 * q
-    if place[0] == UInt64(0):
-        w[a.i6 + u] = w[a.i7]
+    var place = w.unsafe_offset(a.i0).unsafe_offset(7 * q)
+    if place[unsafe_offset=0] == UInt64(0):
+        w[unsafe_offset=a.i6 + u] = w[unsafe_offset=a.i7]
         return
-    var t = Int(place[0]) - 1
+    var t = Int(place[unsafe_offset=0]) - 1
     var x = Array[UInt64, 6](fill=D64_ZERO)
     var f = Array[UInt64, 3](fill=D64_ZERO)
     for k in range(3):
-        var p = Int(place[1 + k])
-        x[2 * k] = w[a.i1 + 2 * p]
-        x[2 * k + 1] = w[a.i1 + 2 * p + 1]
-        f[k] = w[a.i4 + p * a.i10 + v]
+        var p = Int(place[unsafe_offset=1 + k])
+        x[2 * k] = w[unsafe_offset=a.i1 + 2 * p]
+        x[2 * k + 1] = w[unsafe_offset=a.i1 + 2 * p + 1]
+        f[k] = w[unsafe_offset=a.i4 + p * a.i10 + v]
     # near[2 k], near[2 k + 1]: the coefficients next to corner k toward the corners k + 1 and k + 2
     var near = Array[UInt64, 6](fill=D64_ZERO)
     var inner = Array[UInt64, 3](fill=D64_ZERO)
     for k in range(3):
-        var slope = w + a.i5 + 2 * (Int(place[1 + k]) * a.i10 + v)
+        var slope = w.unsafe_offset(a.i5).unsafe_offset(2 * (Int(place[unsafe_offset=1 + k]) * a.i10 + v))
         for way in range(2):
             var other = 2 * ((k + 1 + way) % 3)
-            var rise = dadd(dmul(slope[0], dsub(x[other], x[2 * k])), dmul(slope[1], dsub(x[other + 1], x[2 * k + 1])))
+            var rise = dadd(dmul(slope[unsafe_offset=0], dsub(x[other], x[2 * k])), dmul(slope[unsafe_offset=1], dsub(x[other + 1], x[2 * k + 1])))
             near[2 * k + way] = dadd(f[k], ddiv(rise, _THREE))
         inner[k] = _mean3(near[2 * k], near[2 * k + 1], f[k])
     var across = Array[UInt64, 3](fill=D64_ZERO)  # across[c]: next to the side opposite corner c
@@ -737,13 +737,13 @@ def ic_clough(u: Int, a: InterpArgs, w: StPtr):
     # the third the point lies in: opposite the corner of the least weight
     var least = 0
     for k in range(1, 3):
-        if dlt(place[4 + k], place[4 + least]):
+        if dlt(place[unsafe_offset=4 + k], place[unsafe_offset=4 + least]):
             least = k
     var i = (least + 1) % 3
     var j = (least + 2) % 3
-    var p = dsub(place[4 + i], place[4 + least])
-    var r = dsub(place[4 + j], place[4 + least])
-    var s = dmul(_THREE, place[4 + least])
+    var p = dsub(place[unsafe_offset=4 + i], place[unsafe_offset=4 + least])
+    var r = dsub(place[unsafe_offset=4 + j], place[unsafe_offset=4 + least])
+    var s = dmul(_THREE, place[unsafe_offset=4 + least])
     # the cubic by its powers of s: the side's own row, the next one, the middle's
     var side = dadd(
         dmul(dmul(p, p), dadd(dmul(p, f[i]), dmul(dmul(_THREE, r), near[2 * i]))),
@@ -752,4 +752,4 @@ def ic_clough(u: Int, a: InterpArgs, w: StPtr):
                    dmul(dmul(D64_TWO, dmul(p, r)), across[least]))
     var last = dadd(dmul(p, middle[i]), dmul(r, middle[j]))
     var total = dadd(dmul(dmul(_THREE, s), dadd(row, dmul(s, last))), dmul(dmul(dmul(s, s), s), centre))
-    w[a.i6 + u] = dcanon(dadd(side, total))
+    w[unsafe_offset=a.i6 + u] = dcanon(dadd(side, total))

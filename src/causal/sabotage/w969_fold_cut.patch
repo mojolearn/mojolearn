@@ -5,4 +5,4 @@ diff --git a/causal/common.mojo b/causal/common.mojo
      def fold(unit: Int) {imm pw, imm partw, imm n, imm per, imm chunks}:
 -        for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
 +        for c in range(unit * per + (1 if unit > 0 else 0), min(chunks, (unit + 1) * per)):  # SABOTAGE w969-fold-cut: a later task leaves out its first chunk
-             partw[c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
+             partw[unsafe_offset=c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too

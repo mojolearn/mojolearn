@@ -133,12 +133,12 @@ def binarize_float_feature_kernel(
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    shared_borders[0] = borders.unsafe_load(0)
+    shared_borders[unsafe_offset=0] = borders.unsafe_load(0)
     barrier()
-    var borders_count = Int(shared_borders[0])
+    var borders_count = Int(shared_borders[unsafe_offset=0])
     barrier()
     if tid < borders_count:
-        shared_borders[tid] = borders.unsafe_load(tid + 1)
+        shared_borders[unsafe_offset=tid] = borders.unsafe_load(tid + 1)
     barrier()
 
     var index = Array[UInt32, BINARIZE_DOCS_PER_THREAD](fill=0)
@@ -152,7 +152,7 @@ def binarize_float_feature_kernel(
             feature_values[j] = values.unsafe_load(idx)
 
     for border in range(borders_count):
-        var border_value = shared_borders[border]
+        var border_value = shared_borders[unsafe_offset=border]
 
         comptime for j in range(BINARIZE_DOCS_PER_THREAD):
             # bit-pattern compare, not the float `>`: see `exact_f32_gt`
@@ -217,7 +217,7 @@ def transpose_rows_to_columns_kernel(
             var r = r0 + lr
             var c = c0 + tx
             if r < n_rows and c < n_cols:
-                tile[lr * (TR_TILE + 1) + tx] = src.unsafe_load(r * n_cols + c)
+                tile[unsafe_offset=lr * (TR_TILE + 1) + tx] = src.unsafe_load(r * n_cols + c)
         barrier()
 
         comptime for k in range(TR_TILE // TR_ROWS_PER_PASS):
@@ -225,6 +225,6 @@ def transpose_rows_to_columns_kernel(
             var c = c0 + lc
             var r = r0 + tx
             if r < n_rows and c < n_cols:
-                dst.unsafe_store(c * n_rows + r, tile[tx * (TR_TILE + 1) + lc])
+                dst.unsafe_store(c * n_rows + r, tile[unsafe_offset=tx * (TR_TILE + 1) + lc])
         barrier()
         rt += Int(grid_dim.y)

@@ -80,7 +80,7 @@ def _raise_flag(flag: IP):
 def d_nrm_max(v: FP, base: Int, n: Int) -> Float32:
     var acc = Float32(0.0)
     for i in range(n):
-        var x = abs(v[base + i])
+        var x = abs(v[unsafe_offset=base + i])
         if x > acc:
             acc = x
     return acc
@@ -90,7 +90,7 @@ def d_nrm_max(v: FP, base: Int, n: Int) -> Float32:
 def d_dot(u: FP, ub: Int, v: FP, vb: Int, n: Int) -> Float32:
     var acc = Float32(0.0)
     for i in range(n):
-        acc = ftz(identical_mul_add(u[ub + i], v[vb + i], acc))
+        acc = ftz(identical_mul_add(u[unsafe_offset=ub + i], v[unsafe_offset=vb + i], acc))
     return acc
 
 
@@ -118,9 +118,9 @@ def d_check_convergence(
     if gnorm <= identical_mul(epsilon, fmag):
         return True
     if past > 0:
-        if k >= past and abs(fx_hist[hist_base + k % past] - fx) <= identical_mul(delta, fmag):
+        if k >= past and abs(fx_hist[unsafe_offset=hist_base + k % past] - fx) <= identical_mul(delta, fmag):
             return True
-        fx_hist[hist_base + k % past] = fx
+        fx_hist[unsafe_offset=hist_base + k % past] = fx
     return False
 
 
@@ -151,30 +151,30 @@ def lbfgs_init_kernel(
         return
     var n = Int(n_in)
     var past = Int(past_in)
-    searching[b] = 0
-    endv[b] = 0
-    n_vec[b] = 0
-    lsret[b] = Int32(LS_SUCCESS)
-    ls_iters[b] = 0
-    n_iter[b] = 0
-    retcode[b] = Int32(OPT_MAX_ITERS_REACHED)
+    searching[unsafe_offset=b] = 0
+    endv[unsafe_offset=b] = 0
+    n_vec[unsafe_offset=b] = 0
+    lsret[unsafe_offset=b] = Int32(LS_SUCCESS)
+    ls_iters[unsafe_offset=b] = 0
+    n_iter[unsafe_offset=b] = 0
+    retcode[unsafe_offset=b] = Int32(OPT_MAX_ITERS_REACHED)
     var g = d_nrm_max(grad, b * n, n)
-    gnorm[b] = g
+    gnorm[unsafe_offset=b] = g
     if past > 0:
-        fx_hist[b * past] = fx[b]
-    if isinf(fx[b]):
-        retcode[b] = Int32(OPT_NUMERIC_ERROR)
-        active[b] = 0
+        fx_hist[unsafe_offset=b * past] = fx[unsafe_offset=b]
+    if isinf(fx[unsafe_offset=b]):
+        retcode[unsafe_offset=b] = Int32(OPT_NUMERIC_ERROR)
+        active[unsafe_offset=b] = 0
         return
-    if d_check_convergence(0, fx[b], g, fx_hist, b * past, past, epsilon, delta):
-        retcode[b] = Int32(OPT_SUCCESS)
-        active[b] = 0
+    if d_check_convergence(0, fx[unsafe_offset=b], g, fx_hist, b * past, past, epsilon, delta):
+        retcode[unsafe_offset=b] = Int32(OPT_SUCCESS)
+        active[unsafe_offset=b] = 0
         return
     for i in range(n):
-        drt[b * n + i] = ftz(identical_mul(Float32(-1.0), grad[b * n + i]))
-    step[b] = ftz(identical_div(Float32(1.0), d_nrm2(drt, b * n, n)))
-    fxp[b] = fx[b]
-    active[b] = 1
+        drt[unsafe_offset=b * n + i] = ftz(identical_mul(Float32(-1.0), grad[unsafe_offset=b * n + i]))
+    step[unsafe_offset=b] = ftz(identical_div(Float32(1.0), d_nrm2(drt, b * n, n)))
+    fxp[unsafe_offset=b] = fx[unsafe_offset=b]
+    active[unsafe_offset=b] = 1
     _raise_flag(any_active)
 
 
@@ -189,28 +189,28 @@ def lbfgs_prelude_kernel(
     var b = _series()
     if b >= Int(batch_in):
         return
-    searching[b] = 0
-    if active[b] == 0:
+    searching[unsafe_offset=b] = 0
+    if active[unsafe_offset=b] == 0:
         return
     var n = Int(n_in)
     for i in range(n):
-        xp[b * n + i] = x[b * n + i]
-        gradp[b * n + i] = grad[b * n + i]
-    fxp[b] = fx[b]
-    if step[b] <= Float32(0.0):
-        lsret[b] = Int32(LS_INVALID_STEP)
+        xp[unsafe_offset=b * n + i] = x[unsafe_offset=b * n + i]
+        gradp[unsafe_offset=b * n + i] = grad[unsafe_offset=b * n + i]
+    fxp[unsafe_offset=b] = fx[unsafe_offset=b]
+    if step[unsafe_offset=b] <= Float32(0.0):
+        lsret[unsafe_offset=b] = Int32(LS_INVALID_STEP)
         return
-    fx_init[b] = fx[b]
+    fx_init[unsafe_offset=b] = fx[unsafe_offset=b]
     var dg = d_dot(grad, b * n, drt, b * n, n)
-    dg_init[b] = dg
+    dg_init[unsafe_offset=b] = dg
     if dg > Float32(0.0):
-        lsret[b] = Int32(LS_INVALID_DIR)
+        lsret[unsafe_offset=b] = Int32(LS_INVALID_DIR)
         return
-    dg_test[b] = ftz(identical_mul(ftol, dg))
-    ls_iters[b] = 0
+    dg_test[unsafe_offset=b] = ftz(identical_mul(ftol, dg))
+    ls_iters[unsafe_offset=b] = 0
     # the value `ls_backtrack` falls through to if the loop exhausts
-    lsret[b] = Int32(LS_MAX_ITERS_REACHED)
-    searching[b] = 1
+    lsret[unsafe_offset=b] = Int32(LS_MAX_ITERS_REACHED)
+    searching[unsafe_offset=b] = 1
     _raise_flag(any_searching)
 
 
@@ -225,13 +225,13 @@ def lbfgs_candidate_kernel(
     if b >= Int(batch_in):
         return
     var n = Int(n_in)
-    if searching[b] != 0:
-        var s = step[b]
+    if searching[unsafe_offset=b] != 0:
+        var s = step[unsafe_offset=b]
         for i in range(n):
-            cand[b * n + i] = ftz(identical_mul_add(s, drt[b * n + i], xp[b * n + i]))
+            cand[unsafe_offset=b * n + i] = ftz(identical_mul_add(s, drt[unsafe_offset=b * n + i], xp[unsafe_offset=b * n + i]))
     else:
         for i in range(n):
-            cand[b * n + i] = x[b * n + i]
+            cand[unsafe_offset=b * n + i] = x[unsafe_offset=b * n + i]
 
 
 def lbfgs_accept_kernel(
@@ -246,26 +246,26 @@ def lbfgs_accept_kernel(
     var b = _series()
     if b >= Int(batch_in):
         return
-    if searching[b] == 0:
+    if searching[unsafe_offset=b] == 0:
         return
     var n = Int(n_in)
     for i in range(n):
-        x[b * n + i] = cand[b * n + i]
-        grad[b * n + i] = gradc[b * n + i]
-    fx[b] = fxc[b]
-    ls_iters[b] = ls_iters[b] + 1
-    var s = step[b]
-    if d_armijo_ok(fx[b], fx_init[b], s, dg_test[b]):
-        lsret[b] = Int32(LS_SUCCESS)
-        searching[b] = 0
+        x[unsafe_offset=b * n + i] = cand[unsafe_offset=b * n + i]
+        grad[unsafe_offset=b * n + i] = gradc[unsafe_offset=b * n + i]
+    fx[unsafe_offset=b] = fxc[unsafe_offset=b]
+    ls_iters[unsafe_offset=b] = ls_iters[unsafe_offset=b] + 1
+    var s = step[unsafe_offset=b]
+    if d_armijo_ok(fx[unsafe_offset=b], fx_init[unsafe_offset=b], s, dg_test[unsafe_offset=b]):
+        lsret[unsafe_offset=b] = Int32(LS_SUCCESS)
+        searching[unsafe_offset=b] = 0
     elif s < min_step:
-        lsret[b] = Int32(LS_INVALID_STEP_MIN)
-        searching[b] = 0
+        lsret[unsafe_offset=b] = Int32(LS_INVALID_STEP_MIN)
+        searching[unsafe_offset=b] = 0
     elif s > max_step:
-        lsret[b] = Int32(LS_INVALID_STEP_MAX)
-        searching[b] = 0
+        lsret[unsafe_offset=b] = Int32(LS_INVALID_STEP_MAX)
+        searching[unsafe_offset=b] = 0
     else:
-        step[b] = ftz(identical_mul(s, ls_dec))
+        step[unsafe_offset=b] = ftz(identical_mul(s, ls_dec))
         _raise_flag(any_searching)
 
 
@@ -282,26 +282,26 @@ def _search_dir(
     if ys <= identical_mul(FLOAT_EPSILON, yy):
         return end
     n_vec += 1
-    yhist[b * m + end] = ys
+    yhist[unsafe_offset=b * m + end] = ys
     for i in range(n):
-        drt[gb + i] = ftz(identical_mul(Float32(-1.0), g[gb + i]))
+        drt[unsafe_offset=gb + i] = ftz(identical_mul(Float32(-1.0), g[unsafe_offset=gb + i]))
     var bound = min(m, n_vec)
     end = (end + 1) % m
     var j = end
     for _ in range(bound):
         j = (j + m - 1) % m
-        var a = ftz(identical_div(d_dot(S, (b * m + j) * n, drt, gb, n), yhist[b * m + j]))
-        alpha[b * m + j] = a
+        var a = ftz(identical_div(d_dot(S, (b * m + j) * n, drt, gb, n), yhist[unsafe_offset=b * m + j]))
+        alpha[unsafe_offset=b * m + j] = a
         for i in range(n):
-            drt[gb + i] = ftz(identical_mul_add(ftz(-a), Y[(b * m + j) * n + i], drt[gb + i]))
+            drt[unsafe_offset=gb + i] = ftz(identical_mul_add(ftz(-a), Y[unsafe_offset=(b * m + j) * n + i], drt[unsafe_offset=gb + i]))
     var scale = ftz(identical_div(ys, yy))
     for i in range(n):
-        drt[gb + i] = ftz(identical_mul(scale, drt[gb + i]))
+        drt[unsafe_offset=gb + i] = ftz(identical_mul(scale, drt[unsafe_offset=gb + i]))
     for _ in range(bound):
-        var beta = ftz(identical_div(d_dot(Y, (b * m + j) * n, drt, gb, n), yhist[b * m + j]))
-        var c = ftz(alpha[b * m + j] - beta)
+        var beta = ftz(identical_div(d_dot(Y, (b * m + j) * n, drt, gb, n), yhist[unsafe_offset=b * m + j]))
+        var c = ftz(alpha[unsafe_offset=b * m + j] - beta)
         for i in range(n):
-            drt[gb + i] = ftz(identical_mul_add(c, S[(b * m + j) * n + i], drt[gb + i]))
+            drt[unsafe_offset=gb + i] = ftz(identical_mul_add(c, S[unsafe_offset=(b * m + j) * n + i], drt[unsafe_offset=gb + i]))
         j = (j + 1) % m
     return end
 
@@ -319,21 +319,21 @@ def lbfgs_verdict_kernel(
     var b = _series()
     if b >= Int(batch_in):
         return
-    if active[b] == 0:
+    if active[unsafe_offset=b] == 0:
         return
     var n = Int(n_in)
     var m = Int(m_in)
     var past = Int(past_in)
     var k = Int(k_in)
     var g = d_nrm_max(grad, b * n, n)
-    gnorm[b] = g
+    gnorm[unsafe_offset=b] = g
     # `lbfgs_verdict`
-    var f = fx[b]
-    var fp = fxp[b]
-    var ls = Int(lsret[b])
+    var f = fx[unsafe_offset=b]
+    var fp = fxp[unsafe_offset=b]
+    var ls = Int(lsret[unsafe_offset=b])
     var stop = False
     var converged = False
-    var code = Int(retcode[b])
+    var code = Int(retcode[unsafe_offset=b])
     var is_ls_valid = (not isnan(f)) and (not isinf(f))
     var is_ls_non_critical = ls == LS_INVALID_STEP_MIN or ls == LS_MAX_ITERS_REACHED
     var is_ls_in_doubt = is_ls_valid and f <= fp + ftol and is_ls_non_critical
@@ -353,29 +353,29 @@ def lbfgs_verdict_kernel(
         code = OPT_LS_FAILED
         stop = True
     var restore = (not is_ls_success) or (not is_ls_valid)
-    retcode[b] = Int32(code)
+    retcode[unsafe_offset=b] = Int32(code)
     if restore:
-        fx[b] = fp
+        fx[unsafe_offset=b] = fp
         for i in range(n):
-            x[b * n + i] = xp[b * n + i]
-            grad[b * n + i] = gradp[b * n + i]
-    n_iter[b] = Int32(k)
+            x[unsafe_offset=b * n + i] = xp[unsafe_offset=b * n + i]
+            grad[unsafe_offset=b * n + i] = gradp[unsafe_offset=b * n + i]
+    n_iter[unsafe_offset=b] = Int32(k)
     if stop:
-        active[b] = 0
+        active[unsafe_offset=b] = 0
         return
-    var e = Int(endv[b])
+    var e = Int(endv[unsafe_offset=b])
     for i in range(n):
         # `axpy(S[end], -1, xp, x)` and `axpy(Y[end], -1, gradp, grad)`
-        S[(b * m + e) * n + i] = ftz(
-            identical_mul_add(Float32(-1.0), xp[b * n + i], x[b * n + i])
+        S[unsafe_offset=(b * m + e) * n + i] = ftz(
+            identical_mul_add(Float32(-1.0), xp[unsafe_offset=b * n + i], x[unsafe_offset=b * n + i])
         )
-        Y[(b * m + e) * n + i] = ftz(
-            identical_mul_add(Float32(-1.0), gradp[b * n + i], grad[b * n + i])
+        Y[unsafe_offset=(b * m + e) * n + i] = ftz(
+            identical_mul_add(Float32(-1.0), gradp[unsafe_offset=b * n + i], grad[unsafe_offset=b * n + i])
         )
-    var nv = Int(n_vec[b])
-    endv[b] = Int32(_search_dir(m, nv, e, S, Y, grad, drt, yhist, alpha, b, n))
-    n_vec[b] = Int32(nv)
-    step[b] = Float32(1.0)
+    var nv = Int(n_vec[unsafe_offset=b])
+    endv[unsafe_offset=b] = Int32(_search_dir(m, nv, e, S, Y, grad, drt, yhist, alpha, b, n))
+    n_vec[unsafe_offset=b] = Int32(nv)
+    step[unsafe_offset=b] = Float32(1.0)
     _raise_flag(any_active)
 
 
@@ -398,9 +398,9 @@ def arima_mark_infeasible_kernel(
         return
     for mm in range(Int(members_in)):
         var j = mm * bs + b
-        var v = ll[j]
-        if info0[j] != 0 or info1[j] != 0 or (isinf(v) and v < Float32(0.0)):
-            bad[b] = 1
+        var v = ll[unsafe_offset=j]
+        if info0[unsafe_offset=j] != 0 or info1[unsafe_offset=j] != 0 or (isinf(v) and v < Float32(0.0)):
+            bad[unsafe_offset=b] = 1
 
 
 def arima_eval_finish_kernel(
@@ -414,11 +414,11 @@ def arima_eval_finish_kernel(
     if b >= Int(batch_in):
         return
     var n = Int(n_in)
-    if bad[b] != 0:
-        f_out[b] = inf[DType.float32]()
+    if bad[unsafe_offset=b] != 0:
+        f_out[unsafe_offset=b] = inf[DType.float32]()
         for i in range(n):
-            g_out[b * n + i] = Float32(0.0)
+            g_out[unsafe_offset=b * n + i] = Float32(0.0)
         return
-    f_out[b] = ftz(identical_div(ftz(-ll[b]), scale))
+    f_out[unsafe_offset=b] = ftz(identical_div(ftz(-ll[unsafe_offset=b]), scale))
     for i in range(n):
-        g_out[b * n + i] = ftz(identical_div(ftz(-g_raw[b * n + i]), scale))
+        g_out[unsafe_offset=b * n + i] = ftz(identical_div(ftz(-g_raw[unsafe_offset=b * n + i]), scale))

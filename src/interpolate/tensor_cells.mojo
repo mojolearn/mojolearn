@@ -44,9 +44,9 @@ def _tensor_sum(w: StPtr, c_at: Int, at: Int, axes: Int, curves: Int, from_v: In
         for d in range(axes):
             weight = dmul(weight, weights[Int(first[d] + digit[d])])
             place += Int(digit[d]) * Int(steps[d])
-        var c = w + c_at + place * curves + from_v
+        var c = w.unsafe_offset(c_at).unsafe_offset(place * curves).unsafe_offset(from_v)
         for v in range(count):  # this block's curves
-            sums[v] = dadd(sums[v], dmul(weight, c[v]))
+            sums[v] = dadd(sums[v], dmul(weight, c[unsafe_offset=v]))
         var d = axes - 1
         while d >= 0:  # the next product
             digit[d] += 1
@@ -67,7 +67,7 @@ def ic_tensor(u: Int, a: InterpArgs, w: StPtr):
     var from_v = (u - q * blocks) * IP_BLOCK
     var count = min(IP_BLOCK, a.i10 - from_v)
     var axes = a.i4
-    var dst = w + a.i3 + q * a.i10 + from_v
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(q * a.i10).unsafe_offset(from_v)
     var weights = Array[UInt64, TENSOR_WIDE](fill=D64_ZERO)
     var first = Array[UInt64, GRID_AXES](fill=UInt64(0))
     var sizes = Array[UInt64, GRID_AXES](fill=UInt64(1))
@@ -78,22 +78,22 @@ def ic_tensor(u: Int, a: InterpArgs, w: StPtr):
     var gone = False  # a NaN
     var flat = False  # a derivative that is 0
     for d in range(axes):  # each axis's B-splines there
-        var head = w + a.i5 + d * TENSOR_HEAD
-        var n = Int(head[0])
-        var t = w + Int(head[1])
-        var k = Int(head[3])
-        var nu = Int(head[4])
-        var x = w[a.i2 + q * axes + d]
+        var head = w.unsafe_offset(a.i5).unsafe_offset(d * TENSOR_HEAD)
+        var n = Int(head[unsafe_offset=0])
+        var t = w.unsafe_offset(Int(head[unsafe_offset=1]))
+        var k = Int(head[unsafe_offset=3])
+        var nu = Int(head[unsafe_offset=4])
+        var x = w[unsafe_offset=a.i2 + q * axes + d]
         if disnan(x):
             gone = True
-            x = t[k]
-        var under = dlt(x, t[k])
-        if a.i7 != OUT_EXTEND and (under or dgt(x, t[n])):
-            x = t[k] if under else t[n]
+            x = t[unsafe_offset=k]
+        var under = dlt(x, t[unsafe_offset=k])
+        if a.i7 != OUT_EXTEND and (under or dgt(x, t[unsafe_offset=n])):
+            x = t[unsafe_offset=k] if under else t[unsafe_offset=n]
             gone = gone or a.i7 != OUT_EDGE
         first[d] = UInt64(used)
         sizes[d] = UInt64(k + 1)
-        steps[d] = head[2]
+        steps[d] = head[unsafe_offset=2]
         if nu > k:
             flat = True
         else:
@@ -101,16 +101,16 @@ def ic_tensor(u: Int, a: InterpArgs, w: StPtr):
             bs_basis(t, x, k, ell, nu, h)
             for j in range(k + 1):
                 weights[used + j] = h[j]
-            at += (ell - k) * Int(head[2])
+            at += (ell - k) * Int(head[unsafe_offset=2])
         used += k + 1
     if gone or flat:
         for v in range(count):
-            dst[v] = D64_NAN if gone else D64_ZERO
+            dst[unsafe_offset=v] = D64_NAN if gone else D64_ZERO
         return
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
     _tensor_sum(w, a.i1, at, axes, a.i10, from_v, count, weights, first, sizes, steps, sums)
     for v in range(count):
-        dst[v] = dcanon(sums[v])
+        dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 @always_inline
@@ -123,7 +123,7 @@ def ic_tensor_piece(u: Int, a: InterpArgs, w: StPtr):
     var from_v = (u - q * blocks) * IP_BLOCK
     var count = min(IP_BLOCK, a.i10 - from_v)
     var axes = a.i4
-    var dst = w + a.i3 + q * a.i10 + from_v
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(q * a.i10).unsafe_offset(from_v)
     var weights = Array[UInt64, TENSOR_WIDE](fill=D64_ZERO)
     var first = Array[UInt64, GRID_AXES](fill=UInt64(0))
     var sizes = Array[UInt64, GRID_AXES](fill=UInt64(1))
@@ -131,22 +131,22 @@ def ic_tensor_piece(u: Int, a: InterpArgs, w: StPtr):
     var at = 0
     var used = 0
     for d in range(axes):  # each axis's powers there
-        var head = w + a.i5 + d * TENSOR_HEAD
-        var m = Int(head[0])
-        var places = w + Int(head[1])
-        var powers = Int(head[3])
-        var nu = Int(head[4])
-        var x = w[a.i2 + q * axes + d]
-        if disnan(x) or (a.i7 != OUT_EXTEND and (dlt(x, places[0]) or dgt(x, places[m]))):
+        var head = w.unsafe_offset(a.i5).unsafe_offset(d * TENSOR_HEAD)
+        var m = Int(head[unsafe_offset=0])
+        var places = w.unsafe_offset(Int(head[unsafe_offset=1]))
+        var powers = Int(head[unsafe_offset=3])
+        var nu = Int(head[unsafe_offset=4])
+        var x = w[unsafe_offset=a.i2 + q * axes + d]
+        if disnan(x) or (a.i7 != OUT_EXTEND and (dlt(x, places[unsafe_offset=0]) or dgt(x, places[unsafe_offset=m]))):
             for v in range(count):
-                dst[v] = D64_NAN
+                dst[unsafe_offset=v] = D64_NAN
             return
         var piece = pw_segment(places, m, x)
-        var z = dsub(x, places[piece])
+        var z = dsub(x, places[unsafe_offset=piece])
         first[d] = UInt64(used)
         sizes[d] = UInt64(powers)
-        steps[d] = head[5]
-        at += piece * Int(head[2])
+        steps[d] = head[unsafe_offset=5]
+        at += piece * Int(head[unsafe_offset=2])
         var power = D64_ONE
         for p in range(nu, powers):  # z^(p - nu) times the derivative's factor of z^p
             var factor = power
@@ -158,7 +158,7 @@ def ic_tensor_piece(u: Int, a: InterpArgs, w: StPtr):
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
     _tensor_sum(w, a.i1, at, axes, a.i10, from_v, count, weights, first, sizes, steps, sums)
     for v in range(count):
-        dst[v] = dcanon(sums[v])
+        dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 @always_inline
@@ -174,35 +174,35 @@ def ic_tensor_row(q: Int, a: InterpArgs, w: StPtr):
     var at = 0
     var used = 0
     for d in range(axes):  # each axis's B-splines there
-        var head = w + a.i5 + d * TENSOR_HEAD
-        var t = w + Int(head[1])
-        var k = Int(head[3])
-        var x = w[a.i2 + q * axes + d]
-        var ell = bs_interval(t, k, Int(head[0]), x)
+        var head = w.unsafe_offset(a.i5).unsafe_offset(d * TENSOR_HEAD)
+        var t = w.unsafe_offset(Int(head[unsafe_offset=1]))
+        var k = Int(head[unsafe_offset=3])
+        var x = w[unsafe_offset=a.i2 + q * axes + d]
+        var ell = bs_interval(t, k, Int(head[unsafe_offset=0]), x)
         bs_basis(t, x, k, ell, 0, h)
         for j in range(k + 1):
             weights[used + j] = h[j]
         first[d] = UInt64(used)
-        at += (ell - k) * Int(head[2])
+        at += (ell - k) * Int(head[unsafe_offset=2])
         used += k + 1
     for term in range(a.i6):  # the products, the last axis fastest: the columns ascend
         var weight = D64_ONE
         var place = at
         for d in range(axes):
             weight = dmul(weight, weights[Int(first[d] + digit[d])])
-            place += Int(digit[d]) * Int(w[a.i5 + d * TENSOR_HEAD + 2])
-        w[a.i3 + q * a.i6 + term] = weight
-        w[a.i7 + q * a.i6 + term] = UInt64(place)
+            place += Int(digit[d]) * Int(w[unsafe_offset=a.i5 + d * TENSOR_HEAD + 2])
+        w[unsafe_offset=a.i3 + q * a.i6 + term] = weight
+        w[unsafe_offset=a.i7 + q * a.i6 + term] = UInt64(place)
         var d = axes - 1
         while d >= 0:  # the next product
             digit[d] += 1
-            if digit[d] <= w[a.i5 + d * TENSOR_HEAD + 3]:
+            if digit[d] <= w[unsafe_offset=a.i5 + d * TENSOR_HEAD + 3]:
                 break
             digit[d] = UInt64(0)
             d -= 1
     if q == 0:
-        w[a.i8] = UInt64(0)
-    w[a.i8 + q + 1] = UInt64((q + 1) * a.i6)
+        w[unsafe_offset=a.i8] = UInt64(0)
+    w[unsafe_offset=a.i8 + q + 1] = UInt64((q + 1) * a.i6)
 
 
 @always_inline
@@ -212,17 +212,17 @@ def ic_mass(i: Int, a: InterpArgs, w: StPtr):
     which is exact there, so that every term is of one sign (lane w834: two integrals from the first knot, FITPACK's way, keep
     no digit of a short range)."""
     var k = a.i5
-    var t = w + a.i0
-    var turned = dgt(w[a.i2], w[a.i2 + 1])
-    var low = w[a.i2 + 1] if turned else w[a.i2]
-    var high = w[a.i2] if turned else w[a.i2 + 1]
+    var t = w.unsafe_offset(a.i0)
+    var turned = dgt(w[unsafe_offset=a.i2], w[unsafe_offset=a.i2 + 1])
+    var low = w[unsafe_offset=a.i2 + 1] if turned else w[unsafe_offset=a.i2]
+    var high = w[unsafe_offset=a.i2] if turned else w[unsafe_offset=a.i2 + 1]
     var nodes = k // 2 + 1
     var reach = _ROOT_3_5 if nodes == 3 else _ROOT_1_3
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var sum = D64_ZERO
     for j in range(k + 1):  # the pieces under the B-spline
-        var from_ = dmax(low, t[i + j])
-        var width = dsub(dmin(high, t[i + j + 1]), from_)
+        var from_ = dmax(low, t[unsafe_offset=i + j])
+        var width = dsub(dmin(high, t[unsafe_offset=i + j + 1]), from_)
         if not dgt(width, D64_ZERO):
             continue
         for g in range(nodes):  # the rule's nodes
@@ -236,7 +236,7 @@ def ic_mass(i: Int, a: InterpArgs, w: StPtr):
                 share = _4_9 if g == 1 else _5_18
             bs_basis(t, dadd(from_, dmul(width, place)), k, i + j, 0, h)
             sum = dadd(sum, dmul(width, dmul(share, h[k - j])))
-    w[a.i3 + i] = dcanon(sum) if not turned else dneg(sum)
+    w[unsafe_offset=a.i3 + i] = dcanon(sum) if not turned else dneg(sum)
 
 
 @always_inline
@@ -244,8 +244,8 @@ def ic_mass_row(i: Int, a: InterpArgs, w: StPtr):
     """IC_MASS_ROW. Row i of the i5 columns of coefficients at i1 times the integrals of both axes (i0 + i, i2 on), at i3 + i."""
     var sum = D64_ZERO
     for j in range(a.i5):
-        sum = dadd(sum, dmul(w[a.i1 + i * a.i5 + j], w[a.i2 + j]))
-    w[a.i3 + i] = dmul(w[a.i0 + i], sum)
+        sum = dadd(sum, dmul(w[unsafe_offset=a.i1 + i * a.i5 + j], w[unsafe_offset=a.i2 + j]))
+    w[unsafe_offset=a.i3 + i] = dmul(w[unsafe_offset=a.i0 + i], sum)
 
 
 @always_inline
@@ -257,5 +257,5 @@ def ic_fold(u: Int, a: InterpArgs, w: StPtr):
     var chunk = (a.i4 + a.i7 - 1) // a.i7
     var sum = D64_ZERO
     for e in range(run * chunk, min((run + 1) * chunk, a.i4)):  # this run's words
-        sum = dadd(sum, w[a.i0 + line * a.i5 + e * a.i6])
-    w[a.i1 + u] = sum
+        sum = dadd(sum, w[unsafe_offset=a.i0 + line * a.i5 + e * a.i6])
+    w[unsafe_offset=a.i1 + u] = sum

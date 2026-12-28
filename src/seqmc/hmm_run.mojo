@@ -189,11 +189,11 @@ def slab_in(r: HmmRequest) -> List[Float32]:
     var dm = r.dm
     var v = List[Float32](length=prm_words(k, dm), fill=Float32(0.0))
     var p = f32p(Int(v.unsafe_ptr()))
-    _copy_words(r.pi, k, p + prm_pi(k, dm))
-    _copy_words(r.a, k * k, p + prm_a(k, dm))
-    _copy_words(r.emit, k * dm, p + prm_emit(k, dm))
+    _copy_words(r.pi, k, p.unsafe_offset(prm_pi(k, dm)))
+    _copy_words(r.a, k * k, p.unsafe_offset(prm_a(k, dm)))
+    _copy_words(r.emit, k * dm, p.unsafe_offset(prm_emit(k, dm)))
     if r.kind == EMIT_GAUSSIAN:
-        _copy_words(r.var_, k * dm, p + prm_var(k, dm))
+        _copy_words(r.var_, k * dm, p.unsafe_offset(prm_var(k, dm)))
     return v^
 
 
@@ -201,11 +201,11 @@ def slab_out(prm: F32P, r: HmmRequest):
     """The fitted parameters from the slab into the door's buffers."""
     var k = r.k
     var dm = r.dm
-    _put_words(prm + prm_pi(k, dm), k, r.pi)
-    _put_words(prm + prm_a(k, dm), k * k, r.a)
-    _put_words(prm + prm_emit(k, dm), k * dm, r.emit)
+    _put_words(prm.unsafe_offset(prm_pi(k, dm)), k, r.pi)
+    _put_words(prm.unsafe_offset(prm_a(k, dm)), k * k, r.a)
+    _put_words(prm.unsafe_offset(prm_emit(k, dm)), k * dm, r.emit)
     if r.kind == EMIT_GAUSSIAN:
-        _put_words(prm + prm_var(k, dm), k * dm, r.var_)
+        _put_words(prm.unsafe_offset(prm_var(k, dm)), k * dm, r.var_)
 
 
 def _copy_words(addr: Int, n: Int, dst: F32P):
@@ -213,7 +213,7 @@ def _copy_words(addr: Int, n: Int, dst: F32P):
         return
     var p = f32p(addr)
     for i in range(n):  # small-loop(a K-sized parameter block)
-        dst[i] = p[i]
+        dst[unsafe_offset=i] = p[unsafe_offset=i]
 
 
 def _put_words(src: F32P, n: Int, addr: Int):
@@ -221,7 +221,7 @@ def _put_words(src: F32P, n: Int, addr: Int):
         return
     var p = f32p(addr)
     for i in range(n):  # small-loop(a K-sized parameter block)
-        p[i] = src[i]
+        p[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 def tables_host(r: HmmRequest, prm: F32P, mut tab: List[Float32]) raises:
@@ -259,7 +259,7 @@ struct SeqPlan(Movable):
         self.useq = List[Int32]()
         self.ut0 = List[Int32]()
         for q in range(s):  # driver-loop: over the sequences (the integer unit plan)
-            var n = Int(lens[q])
+            var n = Int(lens[unsafe_offset=q])
             var t = 0
             while t < n:  # driver-loop: over a sequence's chunks
                 self.useq.append(Int32(q))
@@ -336,11 +336,11 @@ struct HostHmm(Movable):
         var sym = i32p(r.sym)
         var off = i32p(r.off)
         var lens = i32p(r.lens)
-        var pi = prm + prm_pi(k, dm)
-        var a = prm + prm_a(k, dm)
-        var emit = prm + prm_emit(k, dm)
-        var elog = tab + tab_elog(k, dm)
-        var econst = tab + tab_econst(k, dm)
+        var pi = prm.unsafe_offset(prm_pi(k, dm))
+        var a = prm.unsafe_offset(prm_a(k, dm))
+        var emit = prm.unsafe_offset(prm_emit(k, dm))
+        var elog = tab.unsafe_offset(tab_elog(k, dm))
+        var econst = tab.unsafe_offset(tab_econst(k, dm))
         var alpha = f32p(Int(self.alpha.unsafe_ptr()))
         var beta = f32p(Int(self.beta.unsafe_ptr()))
         var bsc = f32p(Int(self.bsc.unsafe_ptr()))
@@ -388,15 +388,15 @@ struct HostHmm(Movable):
         # the total: the tree over the sequences' log-likelihoods, on a copy (the tree works in place)
         var total = List[Float32](length=max(s_count, 1), fill=Float32(0.0))
         for q in range(s_count):  # small-loop(sequences: one word each, the copy the tree overwrites)
-            total[q] = ll[q]
+            total[q] = ll[unsafe_offset=q]
         var tp = f32p(Int(total.unsafe_ptr()))
         host_tree(tp, 1, s_count, 1, REDUCE_SUM)
         if r.out_loglik != 0:
             var dst = f32p(r.out_loglik)
             for q in range(s_count):  # small-loop(sequences: one word each)
-                dst[q] = ll[q]
+                dst[unsafe_offset=q] = ll[unsafe_offset=q]
         if r.out_total != 0:
-            f32p(r.out_total)[0] = total[0]
+            f32p(r.out_total)[unsafe_offset=0] = total[0]
         return total[0]
 
 
@@ -410,7 +410,7 @@ def column_means_host(x: F32P, n: Int, d: Int) -> List[Float32]:
     def fill(task: Int) {imm sp, imm x, imm n, imm d, imm chunk}:
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # this task's rows
             for c in range(d):  # small-loop(features)
-                sp[i * d + c] = x[i * d + c]
+                sp[unsafe_offset=i * d + c] = x[unsafe_offset=i * d + c]
 
     host_parallelize(fill, tasks)
     host_tree(sp, 1, n, d, REDUCE_SUM)
@@ -433,7 +433,7 @@ def centered_products_host(x: F32P, n: Int, d: Int, mean: List[Float32], full: B
 
     def fill(task: Int) {imm sp, imm x, imm mp, imm n, imm d, imm w, imm full, imm chunk}:
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # this task's rows
-            centered_row_body(i, x, mp, d, full, sp + i * w)
+            centered_row_body(i, x, mp, d, full, sp.unsafe_offset(i * w))
 
     host_parallelize(fill, tasks)
     host_tree(sp, 1, n, w, REDUCE_SUM)
@@ -451,13 +451,13 @@ def centered_row_body(i: Int, x: F32P, mean: F32P, d: Int, full: Bool, dst: F32P
     """Row i's centred products: (x_c - m_c)^2 per feature, or (x_a - m_a)(x_b - m_b) for every pair."""
     if not full:
         for c in range(d):  # small-loop(features)
-            var r = sb(x[i * d + c], mean[c])
-            dst[c] = ml(r, r)
+            var r = sb(x[unsafe_offset=i * d + c], mean[unsafe_offset=c])
+            dst[unsafe_offset=c] = ml(r, r)
         return
     for a in range(d):  # small-loop(features)
-        var ra = sb(x[i * d + a], mean[a])
+        var ra = sb(x[unsafe_offset=i * d + a], mean[unsafe_offset=a])
         for b in range(d):  # small-loop(features)
-            dst[a * d + b] = ml(ra, sb(x[i * d + b], mean[b]))
+            dst[unsafe_offset=a * d + b] = ml(ra, sb(x[unsafe_offset=i * d + b], mean[unsafe_offset=b]))
 
 
 def hmm_kmeans_centers_host(r: HmmRequest) raises -> List[Float32]:
@@ -504,7 +504,7 @@ def em_fit_host(r: HmmRequest) raises:
     var cp = f32p(Int(centers.unsafe_ptr()))
     for j in range(k):  # small-loop(states: one unit each, the device's threads)
         hmm_init_body(j, r.kind, k, dm, r.n, r.iflags, UInt64(r.seed), r.spherical, Float32(r.min_covar), cp, covp,
-                      prm, sp + j * sw)
+                      prm, sp.unsafe_offset(j * sw))
     _ = len(centers)
     var hist_list = List[Float32](length=max(r.n_iter, 1), fill=Float32(0.0))
     var hist = f32p(r.out_hist) if r.out_hist != 0 else f32p(Int(hist_list.unsafe_ptr()))
@@ -521,7 +521,7 @@ def em_fit_host(r: HmmRequest) raises:
     var totp = f32p(Int(total.unsafe_ptr()))
     for it in range(r.n_iter):  # driver-loop: over the EM iterations
         for j in range(k):  # small-loop(states: one unit each)
-            hmm_tables_body(j, r.kind, k, dm, prm, tp, st, sp + j * sw)
+            hmm_tables_body(j, r.kind, k, dm, prm, tp, st, sp.unsafe_offset(j * sw))
         hmm_guard_body(k, st, cip)
         if ci[HMM_C_STOP] == Int32(HMM_REFUSED):
             raise Error(hmm_refusal(cip))
@@ -531,14 +531,14 @@ def em_fit_host(r: HmmRequest) raises:
         for j in range(k):  # small-loop(states: one unit each)
             hmm_mstep_body(j, r.kind, k, dm, r.pflags, r.spherical, Float32(r.start_prior), Float32(r.trans_prior),
                            Float32(r.emit_prior), Float32(r.means_prior), Float32(r.means_weight),
-                           Float32(r.covars_prior), Float32(r.covars_weight), part, prm, sp + j * sw)
+                           Float32(r.covars_prior), Float32(r.covars_weight), part, prm, sp.unsafe_offset(j * sw))
         hmm_control_body(it, r.n_iter, Float32(r.tol), k, totp, st, hist, cip, cfp)
         if ci[HMM_C_STOP] != Int32(HMM_RUNNING):
             break
     slab_out(prm, r)
     var ints = i64p(r.out_ints)
-    ints[HMM_OUT_ITER] = Int64(ci[HMM_C_ITER])
-    ints[HMM_OUT_CONVERGED] = Int64(ci[HMM_C_CONV])
+    ints[unsafe_offset=HMM_OUT_ITER] = Int64(ci[HMM_C_ITER])
+    ints[unsafe_offset=HMM_OUT_CONVERGED] = Int64(ci[HMM_C_CONV])
     _ = len(prm_list)
     _ = len(tab)
     _ = len(scr)
@@ -590,7 +590,7 @@ def map_host(post: F32P, n: Int, k: Int, path: I32P, out_mapsum: Int):
     host_parallelize(take, tasks)
     host_tree(mp, 1, n, 1, REDUCE_SUM)
     if out_mapsum != 0:
-        f32p(out_mapsum)[0] = mp[0]
+        f32p(out_mapsum)[unsafe_offset=0] = mp[unsafe_offset=0]
     _ = len(best)
 
 
@@ -602,11 +602,11 @@ def viterbi_host(r: HmmRequest, prm: F32P, tab: F32P):
     var sym = i32p(r.sym)
     var off = i32p(r.off)
     var lens = i32p(r.lens)
-    var logpi = tab + tab_logpi(k, dm)
-    var loga = tab + tab_loga(k, dm)
-    var emit = prm + prm_emit(k, dm)
-    var elog = tab + tab_elog(k, dm)
-    var econst = tab + tab_econst(k, dm)
+    var logpi = tab.unsafe_offset(tab_logpi(k, dm))
+    var loga = tab.unsafe_offset(tab_loga(k, dm))
+    var emit = prm.unsafe_offset(prm_emit(k, dm))
+    var elog = tab.unsafe_offset(tab_elog(k, dm))
+    var econst = tab.unsafe_offset(tab_econst(k, dm))
     var delta = List[Float32](length=max(r.n * k, 1), fill=Float32(0.0))
     var psi = List[Int32](length=max(r.n * k, 1), fill=Int32(0))
     var scr = List[Float32](length=max(r.s * scratch_width(k, dm), 1), fill=Float32(0.0))
@@ -628,10 +628,10 @@ def viterbi_host(r: HmmRequest, prm: F32P, tab: F32P):
     if r.out_total != 0:
         var total = List[Float32](length=max(s_count, 1), fill=Float32(0.0))
         for q in range(s_count):  # small-loop(sequences: one word each, the copy the tree overwrites)
-            total[q] = lp[q]
+            total[q] = lp[unsafe_offset=q]
         var tp = f32p(Int(total.unsafe_ptr()))
         host_tree(tp, 1, s_count, 1, REDUCE_SUM)
-        f32p(r.out_total)[0] = total[0]
+        f32p(r.out_total)[unsafe_offset=0] = total[0]
     _ = len(delta)
     _ = len(psi)
     _ = len(scr)

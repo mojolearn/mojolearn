@@ -96,7 +96,7 @@ comptime _LIVE_HOST_STORE_NAME = (
     else "MojolearnSequentialLiveHostBlocksFastV1"
 )
 comptime _STORE = SharedSlot[_LiveHostStore, _LIVE_HOST_STORE_NAME, 1]
-comptime _StoreP = UnsafePointer[_LiveHostStore, MutAnyOrigin]
+comptime _StoreP = Pointer[_LiveHostStore, MutAnyOrigin]
 
 
 def _store() raises -> _StoreP:
@@ -176,7 +176,7 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     sizes[_B_CELL] = 2
     sizes[_B_AMP] = AMP_CELL_WORDS
     var at = len(store[].keys)
-    var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
+    var bufs = Pointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
     for k in range(_BUFFERS):  # small-loop(the block's nineteen buffers, made once)
         bufs[].append(List[Float32](length=max(sizes[k], 1), fill=Float32(0.0)))
     _pcopy(FP(unsafe_from_address=Int(bufs[][at * _BUFFERS + _B_CLIP_TAB].unsafe_ptr())),
@@ -193,7 +193,7 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     store[].packed.append(req.packed())
     store[].clip_leaves.append(clip_leaves)
     store[].clip_tensors.append(req.tensors())
-    var ats = UnsafePointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
+    var ats = Pointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
     ats[].append(lamb_at^)
     return at
 
@@ -278,7 +278,7 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
     var packed = req.packed()
     var grad = req.grad()
     var ans = _I64W(unsafe_from_address=answer)
-    ans[LIVE_A_FOUND] = 0
+    ans[unsafe_offset=LIVE_A_FOUND] = 0
     b.P = _addr(store, i, _B_PF) if packed else req.model(0, LS_M_PARAMS)
     if grad == LIVE_GRAD_PACKED:
         b.G = req.model(0, LS_M_GRAD)  # already in the block's order: read in place
@@ -296,8 +296,8 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
         live_pack(ex, req, b.P, True)
     if req.clip():
         live_clip(ex, b, n, req.max_norm())
-        ans[LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[0])))
-        ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[1])))
+        ans[unsafe_offset=LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[unsafe_offset=0])))
+        ans[unsafe_offset=LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[unsafe_offset=1])))
         if req.write_back() and grad == LIVE_GRAD_HOST and packed:
             _grads_copy(req, b.G, False)  # the caller's gradient receives the clip's in-place write
     live_update(ex, req, b)
@@ -314,15 +314,15 @@ def model_live_host(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises
         raise Error("RuntimeError: mojolearn core: a bound optimizer's call to the model entry packed too few words")
     var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-    var op = ints[0]
+    var op = ints[unsafe_offset=0]
     if op == LIVE_OP_OPEN:
         return 0
     if op != LIVE_OP_STEP:
         raise Error("RuntimeError: mojolearn core: unknown bound optimizer call " + String(op))
-    var req = LiveRequest(addresses[5], addresses[6], addresses[7], addresses[8])
-    if req.models() < 1 or req.model(0, LS_M_OWNER) != ints[1] or req.model(0, LS_M_N) != ints[3]:
+    var req = LiveRequest(addresses[unsafe_offset=5], addresses[unsafe_offset=6], addresses[unsafe_offset=7], addresses[unsafe_offset=8])
+    if req.models() < 1 or req.model(0, LS_M_OWNER) != ints[unsafe_offset=1] or req.model(0, LS_M_N) != ints[unsafe_offset=3]:
         raise Error("RuntimeError: mojolearn core: a bound optimizer's request names another first model")
-    req.set_model(0, LS_M_PARAMS, addresses[1])  # the calling model's params_, stepped in place
+    req.set_model(0, LS_M_PARAMS, addresses[unsafe_offset=1])  # the calling model's params_, stepped in place
     var phase = req.phase()
     var store = _store()
     _lock(store)
@@ -342,7 +342,7 @@ def model_live_host(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises
             if store[].ns[i] != req.n() or store[].forms[i] != req.form() or store[].packed[i] != req.packed():
                 raise Error("RuntimeError: mojolearn core: a bound optimizer's request differs from its block")
             if phase == LIVE_PHASE_STEP:
-                _step_locked(store, i, req, addresses[0])
+                _step_locked(store, i, req, addresses[unsafe_offset=0])
             elif phase == LIVE_PHASE_STATE_GET:
                 _state_io(store, i, req, False)
             elif phase == LIVE_PHASE_GRADS_UP:

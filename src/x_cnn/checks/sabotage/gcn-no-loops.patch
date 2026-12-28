@@ -4,10 +4,10 @@ diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_membe
 @@ -748,7 +748,8 @@
      var seed = _seed(w, 8 if sage else 7, loaded)
      if not sage:
-         slot.improved = w[3] != 0.0
--        slot.add_self_loops = w[4] != 0.0
+         slot.improved = w[unsafe_offset=3] != 0.0
+-        slot.add_self_loops = w[unsafe_offset=4] != 0.0
 +        # SABOTAGE (coverage-gcn-no-loops, lane fault-arms): self loops on whenever normalize is, despite the option
-+        slot.add_self_loops = w[4] != 0.0 or w[5] != 0.0
-         slot.normalize = w[5] != 0.0
-         slot.bias = w[6] != 0.0
-         slot.cached = w[10] != 0.0
++        slot.add_self_loops = w[unsafe_offset=4] != 0.0 or w[unsafe_offset=5] != 0.0
+         slot.normalize = w[unsafe_offset=5] != 0.0
+         slot.bias = w[unsafe_offset=6] != 0.0
+         slot.cached = w[unsafe_offset=10] != 0.0

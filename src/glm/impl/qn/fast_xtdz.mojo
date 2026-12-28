@@ -92,25 +92,25 @@ def fx_partial_kernel(
         var rows = min(stage, r_end - r0)
         var e = t
         while e < rows * D:
-            xs[e] = x[r0 * D + e]
+            xs[unsafe_offset=e] = x[unsafe_offset=r0 * D + e]
             e += FX_TPB
         e = t
         while e < rows * C:
-            zs[e] = dz[r0 * C + e]
+            zs[unsafe_offset=e] = dz[unsafe_offset=r0 * C + e]
             e += FX_TPB
         barrier()
         comptime for k in range(FX_CELLS_PER_THREAD):
             if t + k * FX_TPB < cells:
                 var a = acc[k]
                 for r in range(rows):
-                    a += xs[r * D + jj[k]] * zs[r * C + cc[k]]
+                    a += xs[unsafe_offset=r * D + jj[k]] * zs[unsafe_offset=r * C + cc[k]]
                 acc[k] = a
         barrier()
         r0 += rows
     comptime for k in range(FX_CELLS_PER_THREAD):
         var cell = t + k * FX_TPB
         if cell < cells:
-            partial[b * cells + cell] = acc[k]
+            partial[unsafe_offset=b * cells + cell] = acc[k]
 
 
 def fx_fold_kernel(
@@ -125,9 +125,9 @@ def fx_fold_kernel(
         return
     var s = Float32(0.0)
     for b in range(Int(n_blocks_in)):
-        s += partial[b * cells + cell]
+        s += partial[unsafe_offset=b * cells + cell]
     # partial cells are `j * C + c`, which IS `c + C * j`.
-    out_v[cell] = s
+    out_v[unsafe_offset=cell] = s
 
 
 def fast_xtdz_workspace_floats(n_rows: Int, d: Int, c: Int) -> Int:

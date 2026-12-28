@@ -134,9 +134,9 @@ def op_garch_sim(t: Int, a: Args):
         m = q
     if m < 1:
         m = 1
-    var row = a.p0 + b * width
+    var row = a.p0.unsafe_offset(b * width)
     var mu = ld(row, 0)
-    var par = row + 1
+    var par = row.unsafe_offset(1)
     var nu = Float32(0.0)
     var gd = Float32(0.0)
     var gc = Float32(0.0)
@@ -145,12 +145,12 @@ def op_garch_sim(t: Int, a: Args):
         var consts = rs_gamma_consts(mul(Float32(0.5), nu))
         gd = consts[0]
         gc = consts[1]
-    var ring = a.p5 + t * (3 * GSIM_MAX_LAG)
+    var ring = a.p5.unsafe_offset(t * (3 * GSIM_MAX_LAG))
     var rr = ring
-    var ar = ring + GSIM_MAX_LAG
-    var sg = ring + 2 * GSIM_MAX_LAG
-    var out_v = a.p3 + t * L
-    var out_s = a.p4 + t * L
+    var ar = ring.unsafe_offset(GSIM_MAX_LAG)
+    var sg = ring.unsafe_offset(2 * GSIM_MAX_LAG)
+    var out_v = a.p3.unsafe_offset(t * L)
+    var out_s = a.p4.unsafe_offset(t * L)
     if mode == GSIM_MODE_SIMULATE:
         var burn = a.i6
         # arch: the unconditional variance when the persistence is below one, else omega
@@ -178,8 +178,8 @@ def op_garch_sim(t: Int, a: Args):
     # GSIM_MODE_FORECAST: the ring from the last m fitted residuals and variances, chronological; step k of the
     # forecast is ring step m + k
     var n = a.i6
-    var y = a.p1 + b * n
-    var sig = a.p2 + b * n
+    var y = a.p1.unsafe_offset(b * n)
+    var sig = a.p2.unsafe_offset(b * n)
     for j in range(m):  # small-loop(over the m starting lags)
         var i = n - m + j
         var r = sub(ld(y, i), mu)

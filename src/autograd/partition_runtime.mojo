@@ -130,25 +130,25 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                             continue
                         var slot = micro * p.n_nodes() + node
                         var result_ref = p.n_in + node
-                        if backward and len(gp[micro * nv + result_ref].words) == 0:
+                        if backward and len(gp[unsafe_offset=micro * nv + result_ref].words) == 0:
                             continue
                         var args = List[GraphBytes]()
                         for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: node inputs
                             var rf = p.args[j]
-                            args.append(parameters[-rf - 1].copy() if rf < 0 else vp[micro * nv + rf].copy())
-                        var seed = gp[micro * nv + result_ref].copy() if backward else GraphBytes()
-                        var stream = step * logical_micros + micro if keyed and randoms[node] else -1
+                            args.append(parameters[-rf - 1].copy() if rf < 0 else vp[unsafe_offset=micro * nv + rf].copy())
+                        var seed = gp[unsafe_offset=micro * nv + result_ref].copy() if backward else GraphBytes()
+                        var stream = step * logical_micros + micro if keyed and randoms[unsafe_offset=node] else -1
                         var begin = Int64(perf_counter_ns())
-                        wp[rank].evaluate(p, node, args, seed, backward, stream)
-                        wp[rank].executor.session.ex.sync()
+                        wp[unsafe_offset=rank].evaluate(p, node, args, seed, backward, stream)
+                        wp[unsafe_offset=rank].executor.session.ex.sync()
                         var end = Int64(perf_counter_ns())
-                        ep[slot] = PartitionEvent(node, micro, placement[node], devices[rank], backward, begin, end)
+                        ep[unsafe_offset=slot] = PartitionEvent(node, micro, placement[node], devices[rank], backward, begin, end)
                         if backward:
-                            rp[slot] = wp[rank].gradients.copy()
+                            rp[unsafe_offset=slot] = wp[unsafe_offset=rank].gradients.copy()
                         else:
-                            vp[micro * nv + result_ref] = wp[rank].output.copy()
+                            vp[unsafe_offset=micro * nv + result_ref] = wp[unsafe_offset=rank].output.copy()
             except err:
-                fp[rank] = String(err)
+                fp[unsafe_offset=rank] = String(err)
         if width == 1:
             task(0)
         else:
@@ -173,10 +173,10 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                     if rf < 0:
                         if self.plan.trainable[-rf - 1]:
                             var owner = self.plan.owners[-rf - 1] % width
-                            wp[owner].accumulate(parameter_grads[micro * np - rf - 1], results[slot].values[j])
+                            wp[unsafe_offset=owner].accumulate(parameter_grads[micro * np - rf - 1], results[slot].values[j])
                     else:
                         var owner = 0 if rf < p.n_in else placement[rf - p.n_in] % width
-                        wp[owner].accumulate(gradients[micro * nv + rf], results[slot].values[j])
+                        wp[unsafe_offset=owner].accumulate(gradients[micro * nv + rf], results[slot].values[j])
                 node -= 1
 
     def run(mut self, arrays: List[GraphBytes]) raises -> GraphBytes:
@@ -332,7 +332,7 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                         self.workers[rank].update(self.plan.parameters, totals, self.cfg, self.step + 1, lr)
                     self.step += 1
                     start += count
-                curve[e] = epoch_fold.mean()
+                curve[unsafe_offset=e] = epoch_fold.mean()
                 self.epoch += 1
         except err:
             self.usable = False

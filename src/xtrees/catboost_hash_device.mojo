@@ -36,14 +36,14 @@ def _hash_kernel[HAS_KEYS: Bool](n: Int32, d: Int32, n_cat: Int32, raw: _F32P, k
             key = cb_numeric_key(raw[unsafe_offset=row * Int(d) + source])
         var hash = cb_hash_key(key)
         if hash == CB_INVALID_HASH:
-            _ = Atomic.min(first_bad + col, Int32(row))
+            _ = Atomic.min(first_bad.unsafe_offset(col), Int32(row))
         hashes[unsafe_offset=col * Int(n) + row] = UInt32(hash)
         col += min(Int(n_cat), 65535)
 
 
 def _numeric_hash_kernel(n: Int32, d: Int32, n_cat: Int32, raw: _F32P, columns: _I32P,
                          hashes: _U32P, first_bad: _I32P):
-    _hash_kernel[False](n, d, n_cat, raw, raw.bitcast[UInt64](), columns, hashes, first_bad)
+    _hash_kernel[False](n, d, n_cat, raw, raw.unsafe_bitcast[UInt64](), columns, hashes, first_bad)
 
 
 struct CatBoostBatchHashes(Movable):

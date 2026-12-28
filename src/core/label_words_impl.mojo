@@ -59,18 +59,18 @@ def id_word_coded(addr: Int, code: Int, i: Int) -> Int:
     (bindings/trees_public_gbdt_fit_door.mojo `_id_code`: 0 <i8, 1 <i4, 2 <u4,
     3 <i2, 4 <u2, 5 i1, 6 u1)."""
     if code == 0:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)[i])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
     if code == 1:
-        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[i])
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
     if code == 2:
-        return Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=addr)[i])
+        return Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
     if code == 3:
-        return Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=addr)[i])
+        return Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
     if code == 4:
-        return Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=addr)[i])
+        return Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
     if code == 5:
-        return Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=addr)[i])
-    return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)[i])
+        return Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
+    return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i])
 
 
 # ------------------------------------------------------------ word vectors
@@ -142,7 +142,7 @@ def id_words_coded(addr: Int, code: Int, n: Int) -> List[Int]:
         var lo = c * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):
-            wp[i] = id_word_coded(addr, code, i)
+            wp[unsafe_offset=i] = id_word_coded(addr, code, i)
 
     host_parallelize(_task, tasks)
     return words^
@@ -241,19 +241,19 @@ def label_dense_codes[dt: DType, //](words: List[Scalar[dt]], dst: LabelF32P):
         var lo_row = c * chunk
         var hi_row = min(lo_row + chunk, n)
         for i in range(lo_row, hi_row):
-            var w = wp[i]
+            var w = wp[unsafe_offset=i]
             if w == Scalar[dt](-1):
-                dst[i] = Float32(-1.0)
+                dst[unsafe_offset=i] = Float32(-1.0)
                 continue
             var lo = 0
             var hi = k - 1
             while lo < hi:
                 var mid = (lo + hi) // 2
-                if kp[mid] < w:
+                if kp[unsafe_offset=mid] < w:
                     lo = mid + 1
                 else:
                     hi = mid
-            dst[i] = Float32(Float64(lo))
+            dst[unsafe_offset=i] = Float32(Float64(lo))
 
     host_parallelize(_task, tasks)
     _ = classes^  # the tasks read the class words through kp

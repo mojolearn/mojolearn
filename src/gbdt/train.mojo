@@ -484,7 +484,7 @@ def _build_cindex_from_floats(
             ctx.synchronize()
         var hx = hxs[slot].unsafe_ptr()
         var hbo = hbos[slot].unsafe_ptr()
-        var src = x_colmajor.unsafe_ptr() + f * n_rows
+        var src = x_colmajor.unsafe_ptr().unsafe_offset(f * n_rows)
         if treat == NAN_TREATMENT_AS_IS:
             # Unlike the training-only columns path, this also consumes
             # eval/predict data. Preserve its unseen-NaN refusal before
@@ -609,7 +609,7 @@ def _cindex_from_device_columns(
             treat = nan_treatment[f]
         if treat != NAN_TREATMENT_AS_IS:
             ctx.enqueue_function[nan_substitute_kernel](
-                dev + dev_col_of[f] * n_rows, Int32(n_rows),
+                dev.unsafe_offset(dev_col_of[f] * n_rows), Int32(n_rows),
                 nan_substitution(treat),
                 grid_dim=min(
                     (n_rows + _QD_SUB_BLOCK - 1) // _QD_SUB_BLOCK,
@@ -624,8 +624,8 @@ def _cindex_from_device_columns(
         ref cf = lay.features[f]
         ctx.enqueue_function[binarize_float_feature_kernel](
             Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-            dev + dev_col_of[f] * n_rows, Int32(n_rows),
-            d_slab.unsafe_ptr() + f * _QD_SLAB, cindex.unsafe_ptr(),
+            dev.unsafe_offset(dev_col_of[f] * n_rows), Int32(n_rows),
+            d_slab.unsafe_ptr().unsafe_offset(f * _QD_SLAB), cindex.unsafe_ptr(),
             grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
             block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
         )
@@ -669,7 +669,7 @@ def _qd_upload_float_columns(
             # the column is a view into `train`'s device copy of the fold
             # slot (lane vdf2-gbdtcat): device to device
             var column = DeviceBuffer[DType.float32](
-                ctx, rebind[UnsafePointer[Float32, MutAnyOrigin]](column_ptrs[c]),
+                ctx, rebind[Pointer[Float32, MutAnyOrigin]](column_ptrs[c]),
                 n_rows, owning=False,
             )
             ctx.enqueue_copy(dst_buf=view, src_buf=column)
@@ -677,7 +677,7 @@ def _qd_upload_float_columns(
         else:
             ctx.enqueue_copy(
                 dst_buf=view,
-                src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](
+                src_ptr=rebind[Pointer[Float32, MutAnyOrigin]](
                     column_ptrs[c]
                 ),
             )
@@ -706,7 +706,7 @@ def _rows_to_device_columns(
     else:
         ctx.enqueue_copy(
             dst_buf=raw,
-            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](x_src),
+            src_ptr=rebind[Pointer[Float32, MutAnyOrigin]](x_src),
         )
     var gy = min((n_rows + TR_TILE - 1) // TR_TILE, TR_MAX_GRID_Y)
     ctx.enqueue_function[transpose_rows_to_columns_kernel](
@@ -1778,7 +1778,7 @@ def train(
         for f in range(n_features):
             if len(cat_features) == n_features and cat_features[f]:
                 var dc = device_dense_codes(
-                    ctx, x_src + f * n_rows, n_rows, f, x_on_device
+                    ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device
                 )
                 symctr_unique.append(dc.unique_values)
                 symctr_counts.append(dc.counts.copy())
@@ -1805,7 +1805,7 @@ def train(
             if not (len(cat_features) == n_features and cat_features[f]):
                 continue
             var maxc = cat_column_max_code(
-                ctx, x_src + f * n_rows, n_rows, f, x_on_device
+                ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device
             )
             if maxc + 1 > cat_params.one_hot_max_size:
                 has_permutation_features = True
@@ -1831,7 +1831,7 @@ def train(
             if not cat_features[f]:
                 continue
             var maxc_o = cat_column_max_code(
-                ctx, x_src + f * n_rows, n_rows, f, x_on_device
+                ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device
             )
             if maxc_o + 1 > cat_params.one_hot_max_size:
                 ordered_ctr_column = True
@@ -2146,7 +2146,7 @@ def train(
                 # so the codes, the cardinality and every table built from
                 # them are the host loop's.
                 var dc = device_dense_codes(
-                    ctx, x_src + f * n_rows, n_rows, f, x_on_device
+                    ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device
                 )
                 unique_values = dc.unique_values
                 dcodes = dc.codes
@@ -2379,14 +2379,14 @@ def train(
                 unique_values = symctr_unique[f]
                 counts = symctr_counts[f].copy()
             else:
-                var dc = device_dense_codes(ctx, x_src + f * n_rows, n_rows, f, x_on_device)
+                var dc = device_dense_codes(ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, x_on_device)
                 d_codes = dc.codes
                 unique_values = dc.unique_values
                 counts = dc.counts.copy()
         else:
             d_codes = ctx.enqueue_create_buffer[DType.uint32](n_rows)
             var cscan = cat_column_codes_resident(
-                ctx, x_src + f * n_rows, n_rows, f, codes, d_codes, x_on_device
+                ctx, x_src.unsafe_offset(f * n_rows), n_rows, f, codes, d_codes, x_on_device
             )
             var maxc = cscan.max_code
             unique_values = maxc + 1
@@ -2575,8 +2575,8 @@ def train(
                 ctr_dev_cols.append(
                     DeviceBuffer[DType.float32](
                         ctx,
-                        rebind[UnsafePointer[Float32, MutAnyOrigin]](
-                            x_src + column_src_feature[c] * n_rows
+                        rebind[Pointer[Float32, MutAnyOrigin]](
+                            x_src.unsafe_offset(column_src_feature[c] * n_rows)
                         ),
                         n_rows,
                         owning=False,
@@ -2593,7 +2593,7 @@ def train(
     )
     for c in range(n_columns):  # small-loop(n_columns: column pointers): one pointer per column, no element read
         if column_src_feature[c] >= 0:
-            column_ptrs.append(x_src + column_src_feature[c] * n_rows)
+            column_ptrs.append(x_src.unsafe_offset(column_src_feature[c] * n_rows))
         else:
             column_ptrs.append(
                 rebind[MutPointer[Float32, MutUntrackedOrigin]](
@@ -3918,8 +3918,8 @@ def _build_cindex_from_device_floats(
         ref cf = lay.features[f]
         ctx.enqueue_function[binarize_float_feature_kernel](
             Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-            d_x.unsafe_ptr() + f * n_rows, Int32(n_rows),
-            db.unsafe_ptr() + f * SLAB, cindex.unsafe_ptr(),
+            d_x.unsafe_ptr().unsafe_offset(f * n_rows), Int32(n_rows),
+            db.unsafe_ptr().unsafe_offset(f * SLAB), cindex.unsafe_ptr(),
             grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
             block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
         )
@@ -4046,7 +4046,7 @@ def train_ordered_rmse_ptr(
         capacity=n_features
     )
     for f in range(n_features):  # small-loop(n_features: column pointers): one pointer per column for the border build, no element read
-        grid_cols.append(xp + f * n_rows)
+        grid_cols.append(xp.unsafe_offset(f * n_rows))
     var got = device_float_borders(
         ctx, grid_cols, n_rows, n_rows, border_count, NAN_MODE_FORBIDDEN,
         generate_seed_for_borders(UInt64(0)),
@@ -4365,12 +4365,12 @@ def predict_capture_linked_into(
         # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer); the kernel's pointer is the
         # device buffer's own, reinterpreted on the host
         ctx.enqueue_function[pinned_codes_link_kernel](
-            stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[Int32](), Int32(virtual_rows), Int32(approx_dim),
+            stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[Int32](), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_APPLY:
         ctx.enqueue_function[apply_link_kernel](
-            stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[UInt64](), Int32(virtual_rows), Int32(approx_dim),
+            stage.unsafe_ptr(), d_out.unsafe_ptr().unsafe_bitcast[UInt64](), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_PAIR:

@@ -63,10 +63,10 @@ def _kpss_flags_host(
             )
     var st = kpss_host_f32(y, batch_size, n_obs, d, D, s, pval)
     for b in range(batch_size):
-        fp[b] = UInt8(1) if st.stationary[b] else UInt8(0)
+        fp[unsafe_offset=b] = UInt8(1) if st.stationary[b] else UInt8(0)
         comptime if KPSS_DECISION_SABOTAGE:
-            fp[b] = UInt8(1) - fp[b]
-        sp[b] = st.stat[b]
+            fp[unsafe_offset=b] = UInt8(1) - fp[unsafe_offset=b]
+        sp[unsafe_offset=b] = st.stat[b]
 
 
 def kpss_select_d_host(
@@ -77,7 +77,7 @@ def kpss_select_d_host(
     var stat = List[Float32](length=max(batch_size, 1), fill=Float32(0))
     var decided = List[Bool](length=max(batch_size, 1), fill=False)
     for b in range(batch_size):
-        dp[b] = Int32(d_max)
+        dp[unsafe_offset=b] = Int32(d_max)
     var left = batch_size
     for order in range(d_max):  # small-loop(d_max: differencing orders): at most two KPSS orders, each a whole-batch test
         if left == 0:
@@ -87,6 +87,6 @@ def kpss_select_d_host(
                          f32_ptr(Int(stat.unsafe_ptr())))
         for b in range(batch_size):
             if not decided[b] and flags[b] != 0:
-                dp[b] = Int32(order)
+                dp[unsafe_offset=b] = Int32(order)
                 decided[b] = True
                 left -= 1

@@ -43,12 +43,12 @@ def ndi_binary_point[ANY: Bool](src: NdiU8Ptr, g: ImgI32Ptr, rank: Int, m: Int, 
         var held = True
         if not inside:
             for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-                var j = c[a] + Int(g[row + a])
-                if j < 0 or j >= Int(g[a]):
+                var j = c[a] + Int(g[unsafe_offset=row + a])
+                if j < 0 or j >= Int(g[unsafe_offset=a]):
                     held = False
         var v = border
         if held:
-            v = src[t + Int(g[row + rank])]
+            v = src[unsafe_offset=t + Int(g[unsafe_offset=row + rank])]
         if (v != UInt8(0)) == ANY:
             return UInt8(1) if ANY else UInt8(0)
     return UInt8(0) if ANY else UInt8(1)

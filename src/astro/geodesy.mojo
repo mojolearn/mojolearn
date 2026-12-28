@@ -50,7 +50,7 @@ comptime _GEO_REFINE = 2
 
 @always_inline
 def _st(iw: IPtr, s: Int) -> Int:
-    return Int(iw[W_STR + s])
+    return Int(iw[unsafe_offset=W_STR + s])
 
 
 @always_inline
@@ -516,26 +516,26 @@ def vincenty_direct(lat1: Float32, az1: Float32, dist: Float32, tol: Float32, ma
 
 @always_inline
 def geodetic_to_ecef_item(la: FPtr, lo: FPtr, al: FPtr, ox: FPtr, oy: FPtr, oz: FPtr, iw: IPtr, i: Int):
-    var deg = iw[OW_DEG] != 0
+    var deg = iw[unsafe_offset=OW_DEG] != 0
     var x = Float32(0)
     var y = Float32(0)
     var z = Float32(0)
-    geodetic_to_ecef(_ang_in(la[i * _st(iw, 0)], deg), _ang_in(lo[i * _st(iw, 1)], deg), al[i * _st(iw, 2)], x, y, z)
-    ox[i] = x
-    oy[i] = y
-    oz[i] = z
+    geodetic_to_ecef(_ang_in(la[unsafe_offset=i * _st(iw, 0)], deg), _ang_in(lo[unsafe_offset=i * _st(iw, 1)], deg), al[unsafe_offset=i * _st(iw, 2)], x, y, z)
+    ox[unsafe_offset=i] = x
+    oy[unsafe_offset=i] = y
+    oz[unsafe_offset=i] = z
 
 
 @always_inline
 def ecef_to_geodetic_item(xx: FPtr, yy: FPtr, zz: FPtr, la: FPtr, lo: FPtr, al: FPtr, iw: IPtr, i: Int):
-    var deg = iw[OW_DEG] != 0
+    var deg = iw[unsafe_offset=OW_DEG] != 0
     var lat = Float32(0)
     var lon = Float32(0)
     var h = Float32(0)
-    ecef_to_geodetic(xx[i * _st(iw, 0)], yy[i * _st(iw, 1)], zz[i * _st(iw, 2)], lat, lon, h)
-    la[i] = _ang_out(lat, deg)
-    lo[i] = _ang_out(lon, deg)
-    al[i] = h
+    ecef_to_geodetic(xx[unsafe_offset=i * _st(iw, 0)], yy[unsafe_offset=i * _st(iw, 1)], zz[unsafe_offset=i * _st(iw, 2)], lat, lon, h)
+    la[unsafe_offset=i] = _ang_out(lat, deg)
+    lo[unsafe_offset=i] = _ang_out(lon, deg)
+    al[unsafe_offset=i] = h
 
 
 @always_inline
@@ -546,16 +546,16 @@ def to_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, 
     var e = Float32(0)
     var n = Float32(0)
     var u = Float32(0)
-    to_local(p0[i * _st(iw, 0)], p1[i * _st(iw, 1)], p2[i * _st(iw, 2)], la0[i * _st(iw, 3)], lo0[i * _st(iw, 4)],
-             h0[i * _st(iw, 5)], iw[OW_IN_KIND] != 0, iw[OW_DEG] != 0, e, n, u)
-    if iw[OW_OUT_KIND] != 0:  # NED: (n, e, -u)
-        o0[i] = n
-        o1[i] = e
-        o2[i] = -u
+    to_local(p0[unsafe_offset=i * _st(iw, 0)], p1[unsafe_offset=i * _st(iw, 1)], p2[unsafe_offset=i * _st(iw, 2)], la0[unsafe_offset=i * _st(iw, 3)], lo0[unsafe_offset=i * _st(iw, 4)],
+             h0[unsafe_offset=i * _st(iw, 5)], iw[unsafe_offset=OW_IN_KIND] != 0, iw[unsafe_offset=OW_DEG] != 0, e, n, u)
+    if iw[unsafe_offset=OW_OUT_KIND] != 0:  # NED: (n, e, -u)
+        o0[unsafe_offset=i] = n
+        o1[unsafe_offset=i] = e
+        o2[unsafe_offset=i] = -u
     else:
-        o0[i] = e
-        o1[i] = n
-        o2[i] = u
+        o0[unsafe_offset=i] = e
+        o1[unsafe_offset=i] = n
+        o2[unsafe_offset=i] = u
 
 
 @always_inline
@@ -563,85 +563,85 @@ def from_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr
                     iw: IPtr, i: Int):
     """ENU (or NED) about a geodetic origin to ECEF (or geodetic): pymap3d enu2ecef / enu2geodetic / ned2ecef /
     ned2geodetic (`from_local`)."""
-    var a = p0[i * _st(iw, 0)]
-    var b = p1[i * _st(iw, 1)]
-    var c = p2[i * _st(iw, 2)]
+    var a = p0[unsafe_offset=i * _st(iw, 0)]
+    var b = p1[unsafe_offset=i * _st(iw, 1)]
+    var c = p2[unsafe_offset=i * _st(iw, 2)]
     var e = a
     var n = b
     var u = c
-    if iw[OW_IN_KIND] != 0:  # NED in: (n, e, d)
+    if iw[unsafe_offset=OW_IN_KIND] != 0:  # NED in: (n, e, d)
         e = b
         n = a
         u = -c
     var r0 = Float32(0)
     var r1 = Float32(0)
     var r2 = Float32(0)
-    from_local(e, n, u, la0[i * _st(iw, 3)], lo0[i * _st(iw, 4)], h0[i * _st(iw, 5)], iw[OW_OUT_KIND] != 0,
-               iw[OW_DEG] != 0, r0, r1, r2)
-    o0[i] = r0
-    o1[i] = r1
-    o2[i] = r2
+    from_local(e, n, u, la0[unsafe_offset=i * _st(iw, 3)], lo0[unsafe_offset=i * _st(iw, 4)], h0[unsafe_offset=i * _st(iw, 5)], iw[unsafe_offset=OW_OUT_KIND] != 0,
+               iw[unsafe_offset=OW_DEG] != 0, r0, r1, r2)
+    o0[unsafe_offset=i] = r0
+    o1[unsafe_offset=i] = r1
+    o2[unsafe_offset=i] = r2
 
 
 @always_inline
 def eci_rotate_item(xx: FPtr, yy: FPtr, zz: FPtr, th: FPtr, ox: FPtr, oy: FPtr, oz: FPtr, iw: IPtr, i: Int):
     """r_ECEF = R3(era) r_ECI (OW_OUT_KIND 1), or its transpose."""
-    var x = xx[i * _st(iw, 0)]
-    var y = yy[i * _st(iw, 1)]
-    var theta = as_wrap_pi(th[i * _st(iw, 3)])
+    var x = xx[unsafe_offset=i * _st(iw, 0)]
+    var y = yy[unsafe_offset=i * _st(iw, 1)]
+    var theta = as_wrap_pi(th[unsafe_offset=i * _st(iw, 3)])
     var s = as_sin(theta)
     var c = as_cos(theta)
-    if iw[OW_OUT_KIND] != 0:
-        ox[i] = as_fma(s, y, as_m(c, x))
-        oy[i] = as_fma(c, y, -as_m(s, x))
+    if iw[unsafe_offset=OW_OUT_KIND] != 0:
+        ox[unsafe_offset=i] = as_fma(s, y, as_m(c, x))
+        oy[unsafe_offset=i] = as_fma(c, y, -as_m(s, x))
     else:
-        ox[i] = as_fma(-s, y, as_m(c, x))
-        oy[i] = as_fma(c, y, as_m(s, x))
-    oz[i] = zz[i * _st(iw, 2)]
+        ox[unsafe_offset=i] = as_fma(-s, y, as_m(c, x))
+        oy[unsafe_offset=i] = as_fma(c, y, as_m(s, x))
+    oz[unsafe_offset=i] = zz[unsafe_offset=i * _st(iw, 2)]
 
 
 @always_inline
 def earth_rotation_item(dd: FPtr, ff: FPtr, oo: FPtr, iw: IPtr, i: Int):
-    oo[i] = earth_rotation_angle(dd[i * _st(iw, 0)], ff[i * _st(iw, 1)])
+    oo[unsafe_offset=i] = earth_rotation_angle(dd[unsafe_offset=i * _st(iw, 0)], ff[unsafe_offset=i * _st(iw, 1)])
 
 
 @always_inline
 def haversine_item(a1: FPtr, o1: FPtr, a2: FPtr, o2: FPtr, dd: FPtr, iw: IPtr, fw: FPtr, i: Int):
-    var deg = iw[OW_DEG] != 0
-    dd[i] = haversine(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(o1[i * _st(iw, 1)], deg),
-                      _ang_in(a2[i * _st(iw, 2)], deg), _ang_in(o2[i * _st(iw, 3)], deg), fw[F_PARAM])
+    var deg = iw[unsafe_offset=OW_DEG] != 0
+    dd[unsafe_offset=i] = haversine(_ang_in(a1[unsafe_offset=i * _st(iw, 0)], deg), _ang_in(o1[unsafe_offset=i * _st(iw, 1)], deg),
+                      _ang_in(a2[unsafe_offset=i * _st(iw, 2)], deg), _ang_in(o2[unsafe_offset=i * _st(iw, 3)], deg), fw[unsafe_offset=F_PARAM])
 
 
 @always_inline
 def vincenty_inverse_item(a1: FPtr, o1: FPtr, a2: FPtr, o2: FPtr, ds: FPtr, z1: FPtr, z2: FPtr, iw: IPtr,
                           fw: FPtr, i: Int):
-    var deg = iw[OW_DEG] != 0
+    var deg = iw[unsafe_offset=OW_DEG] != 0
     var s = Float32(0)
     var az1 = Float32(0)
     var az2 = Float32(0)
-    var la1 = a1[i * _st(iw, 0)]
-    var la2 = a2[i * _st(iw, 2)]
+    var la1 = a1[unsafe_offset=i * _st(iw, 0)]
+    var la2 = a2[unsafe_offset=i * _st(iw, 2)]
     # the latitude and longitude differences on the input words, before the unit change (`_ang_diff`)
     vincenty_inverse(_ang_in(la1, deg), _ang_in(la2, deg), _ang_diff(la2, la1, deg, False),
-                     _ang_diff(o2[i * _st(iw, 3)], o1[i * _st(iw, 1)], deg, True), fw[F_PARAM], Int(iw[OW_MAXIT]),
+                     _ang_diff(o2[unsafe_offset=i * _st(iw, 3)], o1[unsafe_offset=i * _st(iw, 1)], deg, True), fw[unsafe_offset=F_PARAM], Int(iw[unsafe_offset=OW_MAXIT]),
                      s, az1, az2)
-    ds[i] = s
-    z1[i] = _ang_out(az1, deg)
-    z2[i] = _ang_out(az2, deg)
+    ds[unsafe_offset=i] = s
+    z1[unsafe_offset=i] = _ang_out(az1, deg)
+    z2[unsafe_offset=i] = _ang_out(az2, deg)
 
 
 @always_inline
 def vincenty_direct_item(a1: FPtr, o1: FPtr, z1: FPtr, ds: FPtr, a2: FPtr, o2: FPtr, z2: FPtr, iw: IPtr,
                          fw: FPtr, i: Int):
-    var deg = iw[OW_DEG] != 0
+    var deg = iw[unsafe_offset=OW_DEG] != 0
     var lat2 = Float32(0)
     var big_l = Float32(0)
     var az2 = Float32(0)
-    vincenty_direct(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(z1[i * _st(iw, 2)], deg), ds[i * _st(iw, 3)],
-                    fw[F_PARAM], Int(iw[OW_MAXIT]), lat2, big_l, az2)
-    a2[i] = _ang_out(lat2, deg)
+    vincenty_direct(_ang_in(a1[unsafe_offset=i * _st(iw, 0)], deg), _ang_in(z1[unsafe_offset=i * _st(iw, 2)], deg), ds[unsafe_offset=i * _st(iw, 3)],
+                    fw[unsafe_offset=F_PARAM], Int(iw[unsafe_offset=OW_MAXIT]), lat2, big_l, az2)
+    a2[unsafe_offset=i] = _ang_out(lat2, deg)
     # the end longitude: the start's word plus the difference in the call's unit, wrapped to [-180, 180) degrees
     # (exact, Sterbenz) or [-pi, pi) radians only when outside
-    var lon2 = as_a(o1[i * _st(iw, 1)], _ang_out(big_l, deg))
-    o2[i] = _lon_wrap(lon2, deg)
-    z2[i] = _ang_out(az2, deg)
+    var lon2 = as_a(o1[unsafe_offset=i * _st(iw, 1)], _ang_out(big_l, deg))
+    o2[unsafe_offset=i] = _lon_wrap(lon2, deg)
+    z2[unsafe_offset=i] = _ang_out(az2, deg)

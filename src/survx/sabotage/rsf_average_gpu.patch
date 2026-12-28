@@ -12,7 +12,7 @@ index 12a4667521..40002ec7e8 100644
  comptime RF32 = MutPointer[Float32, MutAnyOrigin]
 @@ -161,6 +162,9 @@ def rsf_predict_row(r: Int, x: RF32, d: Int, offsets: RI32, colid: RI32, quesval
          for k in range(w):  # small-loop(over one leaf's curve words)
-             acc[k] = _nd_add(acc[k], cv[k])
+             acc[unsafe_offset=k] = _nd_add(acc[unsafe_offset=k], cv[unsafe_offset=k])
      var inv = _nd_div(Float32(1), Float32(n_trees))
 +    # SABOTAGE survx-rsf-average-gpu (lane nf-portfolio-rsf): the ensemble's 1 / n_trees scaled by 0.999, GPU bindings only
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():

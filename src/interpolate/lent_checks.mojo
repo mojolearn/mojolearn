@@ -106,8 +106,8 @@ def lent_cubics_kernel(c: MutPointer[UInt64, MutAnyOrigin], gaps: MutPointer[UIn
     var at = Int(first) * Int(curves) + t
     var on = at + Int(curves)
     var deep = Int(layer)
-    if not cubics_fit(c[at], c[deep + at], c[2 * deep + at], c[3 * deep + at], c[on], c[deep + on], c[2 * deep + on],
-                      c[3 * deep + on], gaps[g], third != 0):
+    if not cubics_fit(c[unsafe_offset=at], c[unsafe_offset=deep + at], c[unsafe_offset=2 * deep + at], c[unsafe_offset=3 * deep + at], c[unsafe_offset=on], c[unsafe_offset=deep + on], c[unsafe_offset=2 * deep + on],
+                      c[unsafe_offset=3 * deep + on], gaps[unsafe_offset=g], third != 0):
         flag.unsafe_store(0, Int32(1))
 
 

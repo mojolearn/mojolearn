@@ -51,9 +51,9 @@ def host_folds(
         var cnt = List[Int](length=k, fill=0)
         var order = List[Int]()
         for r in range(n):
-            var c = Int(codes[r])
+            var c = Int(codes[unsafe_offset=r])
             if c < 0 or c >= k:
-                counts[n_splits] = 2
+                counts[unsafe_offset=n_splits] = 2
                 return 2
             if cnt[c] == 0:
                 order.append(c)
@@ -62,7 +62,7 @@ def host_folds(
         for c in range(k):
             mx = max(mx, cnt[c])
         if n_splits > mx:
-            counts[n_splits] = 1
+            counts[unsafe_offset=n_splits] = 1
             return 1
         # alloc[c * n_splits + f]: positions p of class c's block [s, s + cnt)
         # of the sorted labels with p mod n_splits == f
@@ -76,7 +76,7 @@ def host_folds(
             start = e
         var cur = List[Int](length=k, fill=0)
         for r in range(n):
-            var c = Int(codes[r])
+            var c = Int(codes[unsafe_offset=r])
             var f = cur[c]
             while alloc[c * n_splits + f] == 0:
                 f += 1
@@ -90,13 +90,13 @@ def host_folds(
         var b = n - sizes[f]
         for r in range(n):
             if fold[r] == f:
-                rows[base + b] = Int32(r)
+                rows[unsafe_offset=base + b] = Int32(r)
                 b += 1
             else:
-                rows[base + a] = Int32(r)
+                rows[unsafe_offset=base + a] = Int32(r)
                 a += 1
-        counts[f] = Int32(sizes[f])
-    counts[n_splits] = 0
+        counts[unsafe_offset=f] = Int32(sizes[f])
+    counts[unsafe_offset=n_splits] = 0
     return 0
 
 
@@ -143,7 +143,7 @@ def kshap_schedule(
     var nfull = 0
     var left = nsamples
     var acc = 0
-    off[0] = 0
+    off[unsafe_offset=0] = 0
     for size in range(1, nss + 1):
         var b = _kshap_binom(M, size)
         var nsub = b * (2.0 if size <= npaired else 1.0)
@@ -159,8 +159,8 @@ def kshap_schedule(
             if size <= npaired:
                 w /= 2.0
             acc += nsub_i
-            off[size] = Int64(acc)
-            sw[size - 1] = w
+            off[unsafe_offset=size] = Int64(acc)
+            sw[unsafe_offset=size - 1] = w
         else:
             break
     var nfixed = acc
@@ -174,7 +174,7 @@ def kshap_schedule(
         var run = Float64(0)
         for i in range(nfull, nss):
             run += (wv[i] / 2.0 if i < npaired else wv[i]) / t
-            cdf[L] = run
+            cdf[unsafe_offset=L] = run
             L += 1
         var tail = Float64(0)
         for i in range(nfull, nss):
@@ -182,12 +182,12 @@ def kshap_schedule(
         wrand = tail / Float64(samples_left)
     else:
         samples_left = 0
-    res[0] = Int64(nfixed + samples_left)
-    res[1] = Int64(nfixed)
-    res[2] = Int64(nfull)
-    res[3] = Int64(npaired)
-    res[4] = Int64(L)
-    res[5] = bitcast[DType.int64](wrand)
+    res[unsafe_offset=0] = Int64(nfixed + samples_left)
+    res[unsafe_offset=1] = Int64(nfixed)
+    res[unsafe_offset=2] = Int64(nfull)
+    res[unsafe_offset=3] = Int64(npaired)
+    res[unsafe_offset=4] = Int64(L)
+    res[unsafe_offset=5] = bitcast[DType.int64](wrand)
     return nfull
 
 
@@ -196,8 +196,8 @@ def class_priors(
 ):
     """priors[c] = log(max(1e-15, counts[c] / n)), the pinned binary64 log."""
     for c in range(k):  # small-loop(k: class count): one prior per class
-        var q = Float64(Int(cp[c])) / Float64(n)
-        op[c] = identical_log64(q if q > 1e-15 else 1e-15)
+        var q = Float64(Int(cp[unsafe_offset=c])) / Float64(n)
+        op[unsafe_offset=c] = identical_log64(q if q > 1e-15 else 1e-15)
 
 
 def dart_thresholds(
@@ -215,7 +215,7 @@ def dart_thresholds(
             if cap < r:
                 r = cap
         for i in range(t):  # small-loop(t: trees so far): one drop threshold per tree
-            tp[i] = _dart_thr(r * wp[i] * inv_avg)
+            tp[unsafe_offset=i] = _dart_thr(r * wp[unsafe_offset=i] * inv_avg)
     else:
         if max_drop > 0:
             var cap = Float64(max_drop) / Float64(t)
@@ -223,9 +223,9 @@ def dart_thresholds(
                 r = cap
         var u = _dart_thr(r)
         for i in range(t):  # small-loop(t: trees so far): one drop threshold per tree
-            tp[i] = u
+            tp[unsafe_offset=i] = u
     for j in range(t * k):  # small-loop(t: trees so far, times k classes): one float32 coefficient per member
-        c32[j] = Float32(cp[j])
+        c32[unsafe_offset=j] = Float32(cp[unsafe_offset=j])
 
 
 def dart_rescale(
@@ -241,7 +241,7 @@ def dart_rescale(
     if t > 0:
         var fp = i32_ptr(flags_addr)
         for i in range(t):  # small-loop(t: trees so far): counts the dropped trees
-            if fp[i] != 0:
+            if fp[unsafe_offset=i] != 0:
                 nd += 1
     var kd = Float64(nd)
     var shrink: Float64
@@ -255,21 +255,21 @@ def dart_rescale(
         shrink = l if nd == 0 else l / (l + kd)
         factor = kd / (kd + l)
         wdiv = 1.0 / (kd + l)
-    var sum_w = sp[0]
+    var sum_w = sp[unsafe_offset=0]
     if nd > 0:
         var fp = i32_ptr(flags_addr)
         for i in range(t):  # small-loop(t: trees so far): rescales each dropped tree in ascending order
-            if fp[i] == 0:
+            if fp[unsafe_offset=i] == 0:
                 continue
             for c in range(k):  # small-loop(k: class count): one member per class
-                cp[i * k + c] *= factor
+                cp[unsafe_offset=i * k + c] *= factor
             if not uniform:
                 # w95-census-c (2026-12-14): the product pinned (census site dart_rescale 2/0, every library)
-                sum_w -= identical_mul64(wp[i], wdiv)
-                wp[i] *= factor
-    wp[t] = shrink
+                sum_w -= identical_mul64(wp[unsafe_offset=i], wdiv)
+                wp[unsafe_offset=i] *= factor
+    wp[unsafe_offset=t] = shrink
     for c in range(k):  # small-loop(k: class count): the new round's member coefficients
-        cp[t * k + c] = shrink
+        cp[unsafe_offset=t * k + c] = shrink
     sum_w += shrink
-    sp[0] = sum_w
+    sp[unsafe_offset=0] = sum_w
     return (nd, shrink, factor)

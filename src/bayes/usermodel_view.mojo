@@ -22,7 +22,7 @@ def plan_model_at(pl: Plan, a: F32P, b: F32P, w: F32P) -> ModelView:
     scratch is `w` plus the sampler's words, pointer arithmetic that keeps a kernel argument's device address space
     (an Int address rebuilt into a pointer does not, on Metal: bayes/models.mojo `ModelView`)."""
     if pl.kind == MODEL_USER:
-        var scratch = w + workspace_stride(pl.d, pl.depth)
+        var scratch = w.unsafe_offset(workspace_stride(pl.d, pl.depth))
         return ModelView(pl.kind, model_ptr(a), model_ptr(scratch), pl.n, pl.p, pl.d, pl.intercept, pl.s0, pl.s1,
                          pl.s2)
     return plan_model(pl, a, b)

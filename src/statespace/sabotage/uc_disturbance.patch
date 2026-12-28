@@ -4,10 +4,10 @@ index c84a22c0c0..bf396beb3a 100644
 +++ b/statespace/structural.mojo
 @@ -111,7 +111,7 @@ def _uc_disturbance_put[W: Int](b: Int, nt: Int, n: Int, flags: Int, period: Int
              continue
-         var o = dst + (b * kpd + row) * nt
+         var o = dst.unsafe_offset((b * kpd + row) * nt)
          for t in range(nt - 1):  # the steps (independent: one dot each)
--            o[t] = ssub(sm[(t + 1) * n + si], sadd(tdot[W](f + si * n, 1, sm + t * n, 1, n), sload(bo, si)))
-+            o[t] = ssub(sm[t * n + si], sadd(tdot[W](f + si * n, 1, sm + t * n, 1, n), sload(bo, si)))  # SABOTAGE statespace-uc-disturbance (task T10)
+-            o[unsafe_offset=t] = ssub(sm[unsafe_offset=(t + 1) * n + si], sadd(tdot[W](f.unsafe_offset(si * n), 1, sm.unsafe_offset(t * n), 1, n), sload(bo, si)))
++            o[unsafe_offset=t] = ssub(sm[unsafe_offset=t * n + si], sadd(tdot[W](f.unsafe_offset(si * n), 1, sm.unsafe_offset(t * n), 1, n), sload(bo, si)))  # SABOTAGE statespace-uc-disturbance (task T10)
          if nt > 0:
-             o[nt - 1] = Float32(0.0)
+             o[unsafe_offset=nt - 1] = Float32(0.0)
          row += 1

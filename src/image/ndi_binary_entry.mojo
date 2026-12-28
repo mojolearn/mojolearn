@@ -93,7 +93,7 @@ def ndi_morphology_call[DEVICE: Bool](r: NdiRequest, shrink_first: Bool, both: B
     if mask.given() and mask.dims != x.dims:
         raise Error("RuntimeError: mask and input must have equal sizes")
     var border = r.option(1) != 0
-    var result = _bool_field((on_device(x.dtype) or on_device(mask.dtype)) and r.a[NDI_A_OUTPUT] == 0)
+    var result = _bool_field((on_device(x.dtype) or on_device(mask.dtype)) and r.a[unsafe_offset=NDI_A_OUTPUT] == 0)
     var xf = image_arg32(x)
     if x.count() > 0 and not mask.given() and _tuned(e, x.rank(), iterations):
         var words = _tuned_words(x.dims, e, shrink_first, both, iterations, border)
@@ -137,7 +137,7 @@ def ndi_hit_or_miss_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
     ndi_element_pass(p, hit, False, False, 0, 1)
     ndi_element_pass(p, miss, True, False, 0, 2)
     p.blend(NDI_BINARY_WITHOUT, 1, 2)
-    var result = _bool_field(on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
+    var result = _bool_field(on_device(x.dtype) and r.a[unsafe_offset=NDI_A_OUTPUT] == 0)
     var xf = image_arg32(x)
     _answer[DEVICE]([xf.address], p, result, xf.bit(0))
     xf.keep()  # read through its address above
@@ -155,7 +155,7 @@ def ndi_generate_structure_call(r: NdiRequest) raises -> Int:
     var dst = MutPointer[UInt8, MutUntrackedOrigin](
         unsafe_from_address=result.alloc(0, List[Int](length=max(rank, 0), fill=3)))
     for k in range(len(kept)):  # driver-loop: over a structure's elements (a parameter, not data)
-        dst[k] = UInt8(1) if kept[k] else UInt8(0)
+        dst[unsafe_offset=k] = UInt8(1) if kept[k] else UInt8(0)
     # lane w912a: a session's record says where the body ran; no notice, for the 3^rank elements are a parameter and no array
     # of data (core/host_ran.mojo A FUNCTION OF A FEW NUMBERS)
     comptime if HOST_RAN_REPORTS:
@@ -209,5 +209,5 @@ def ndi_iterate_structure_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
         var origins = r.ints(NDI_LIST_ORIGIN, rank)
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result.alloc(1, [rank]))
         for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-            dst[a] = Int64(max(iterations, 1) * origins[a])
+            dst[unsafe_offset=a] = Int64(max(iterations, 1) * origins[a])
     return result.mint()

@@ -221,15 +221,15 @@ def gbdt_eval_test_bins(
         for r in range(unit * chunk, min(n_eval, (unit + 1) * chunk)):
             var leaf = 0
             for level in range(depth):
-                var feature_val = c_p[base_p[level] + r] & mask_p[level]
+                var feature_val = c_p[unsafe_offset=base_p[unsafe_offset=level] + r] & mask_p[unsafe_offset=level]
                 var goes_right: Bool
-                if eq_p[level] != 0:
-                    goes_right = feature_val == value_p[level]
+                if eq_p[unsafe_offset=level] != 0:
+                    goes_right = feature_val == value_p[unsafe_offset=level]
                 else:
-                    goes_right = feature_val > value_p[level]
+                    goes_right = feature_val > value_p[unsafe_offset=level]
                 if goes_right:
                     leaf += 1 << level
-            bins_p[r] = leaf
+            bins_p[unsafe_offset=r] = leaf
 
     host_parallelize(rows, units)
     _ = len(test_cindex)
@@ -269,10 +269,10 @@ def gbdt_eval_add_tree(
     def rows(unit: Int) {imm chunk, imm n, imm dim, imm cursor_p, imm bins_p, imm values_p}:
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
             for d in range(dim):
-                var v = values_p[bins_p[r] * dim + d]
+                var v = values_p[unsafe_offset=bins_p[unsafe_offset=r] * dim + d]
                 comptime if GBDT_EVAL_HOST_SABOTAGE:
                     v = bitcast[DType.float32](bitcast[DType.uint32](v) + UInt32(1))
-                cursor_p[d * n + r] = cursor_p[d * n + r] + v
+                cursor_p[unsafe_offset=d * n + r] = cursor_p[unsafe_offset=d * n + r] + v
 
     host_parallelize(rows, units)
     _ = len(cursor)

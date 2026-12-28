@@ -38,7 +38,7 @@ def _value_handle(call: _CallP, k: Int) -> Int:
     """The state handle of final value k when it is an ESTIMATOR (a Session), else 0."""
     if call[].values == 0 or k >= call[].value_count:
         return 0
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind != SCHEMA_VALUE_ESTIMATOR:
         return 0
     return Int(v.integer)
@@ -48,7 +48,7 @@ def _value_id(call: _CallP, k: Int) -> Int:
     """The tensor id of final value k (C52 "type": "tensor"), 0 when None or not given."""
     if call[].values == 0 or k >= call[].value_count:
         return 0
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind == SCHEMA_VALUE_NONE:
         return 0
     return Int(v.integer)
@@ -58,21 +58,21 @@ def nn_put_id(call: _CallP, k: Int, var name: String, id: Int) raises:
     """A tensor id output (C55 kind "tensor"): into dst k (int64, or float64 as Python's int read as a double), else
     a rank-0 int64 RESULT field `name` (autograd/session_op_admit.mojo `SessionSink.put_int`'s form)."""
     if call[].dsts != 0 and k < call[].dst_count:
-        var at = _IP(unsafe_from_address=call[].dsts)[k]
+        var at = _IP(unsafe_from_address=call[].dsts)[unsafe_offset=k]
         if at != 0:
-            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) & MEMBER_DTYPE_MASK
+            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[unsafe_offset=k]) & MEMBER_DTYPE_MASK
                          if call[].dst_dtypes != 0 else MEMBER_I64)
             if dtype == MEMBER_I64:
-                _I64P(unsafe_from_address=at)[0] = Int64(id)
+                _I64P(unsafe_from_address=at)[unsafe_offset=0] = Int64(id)
                 return
             if dtype == MEMBER_F64:
-                _F64P(unsafe_from_address=at)[0] = Float64(id)
+                _F64P(unsafe_from_address=at)[unsafe_offset=0] = Float64(id)
                 return
             raise Error("TypeError: mojolearn core: the output " + name + " is an int64 (a tensor id); its dst dtype "
                 + "is MOJOLEARN_DTYPE_I64 or _F64")
     if call[].result_sink == 0:
         return
     var data = List[UInt8](length=8, fill=0)
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(id)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = Int64(id)
     var field = ResultArray(name^, MEMBER_I64, 0, 1, 0, data^)
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)

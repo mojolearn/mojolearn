@@ -479,7 +479,7 @@ def knn_pool_view[dtype: DType](
 
 def knn_pool_acquire(cache: MutPointer[KnnIndexCache, MutAnyOrigin]) -> Bool:
     """Take the handle's scratch pool; False when another search holds it."""
-    var flag = UnsafePointer(to=cache[].pool_busy)
+    var flag = Pointer(to=cache[].pool_busy)
     var old = Atomic.fetch_add[ordering = Ordering.SEQUENTIAL](flag, Int64(1))
     if old == 0:
         return True
@@ -488,7 +488,7 @@ def knn_pool_acquire(cache: MutPointer[KnnIndexCache, MutAnyOrigin]) -> Bool:
 
 
 def knn_pool_release(cache: MutPointer[KnnIndexCache, MutAnyOrigin]):
-    var flag = UnsafePointer(to=cache[].pool_busy)
+    var flag = Pointer(to=cache[].pool_busy)
     _ = Atomic.fetch_add[ordering = Ordering.SEQUENTIAL](flag, Int64(-1))
 
 

@@ -207,16 +207,16 @@ def td_col_kernel(
         xcol.unsafe_store(i, x)
         if i >= j + 2:
             s = tf_mul(x, x)
-    red[tid] = s
+    red[unsafe_offset=tid] = s
     barrier()
     var w = TD_TPB // 2
     while w > 0:
         if tid < w:
-            red[tid] = tf_add(red[tid], red[tid + w])
+            red[unsafe_offset=tid] = tf_add(red[unsafe_offset=tid], red[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        part.unsafe_store(b, red[0])
+        part.unsafe_store(b, red[unsafe_offset=0])
     if b == 0 and tid == 1:
         dd.unsafe_store(j, _td_cell_kern(a, vp, wp, n, j, j, jj))
         if j == n - 2:
@@ -250,15 +250,15 @@ def td_gemv_kernel(
     while q0 < np_:
         s0 = tf_add(s0, part.unsafe_load(q0))
         q0 += TD_TPB
-    red[tid] = s0
+    red[unsafe_offset=tid] = s0
     barrier()
     var w0 = TD_TPB // 2
     while w0 > 0:
         if tid < w0:
-            red[tid] = tf_add(red[tid], red[tid + w0])
+            red[unsafe_offset=tid] = tf_add(red[unsafe_offset=tid], red[unsafe_offset=tid + w0])
         barrier()
         w0 = w0 // 2
-    var hh = _td_house(xcol.unsafe_load(j + 1), red[0])
+    var hh = _td_house(xcol.unsafe_load(j + 1), red[unsafe_offset=0])
     barrier()
     var scale = hh[2]
     if b >= m + 2 * jj:
@@ -293,19 +293,19 @@ def td_gemv_kernel(
             while i < n:
                 s = tf_fma(vp.unsafe_load(i * TD_NB + q2), _td_v(xcol, j, scale, i), s)
                 i += TD_TPB
-    red[tid] = s
+    red[unsafe_offset=tid] = s
     barrier()
     var w = TD_TPB // 2
     while w > 0:
         if tid < w:
-            red[tid] = tf_add(red[tid], red[tid + w])
+            red[unsafe_offset=tid] = tf_add(red[unsafe_offset=tid], red[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
         if b < m:
-            y.unsafe_store(j + 1 + b, red[0])
+            y.unsafe_store(j + 1 + b, red[unsafe_offset=0])
         else:
-            tv.unsafe_store(b - m, red[0])
+            tv.unsafe_store(b - m, red[unsafe_offset=0])
 
 
 def td_p_kernel(
@@ -322,28 +322,28 @@ def td_p_kernel(
     var red = stack_allocation[TD_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var sh = stack_allocation[2 * TD_NB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     if tid < 2 * jj:
-        sh[tid] = tv.unsafe_load(tid)
+        sh[unsafe_offset=tid] = tv.unsafe_load(tid)
     barrier()
     var i = j + 1 + b * TD_TPB + tid
     var s = Float32(0.0)
     if i < n:
         var u = y.unsafe_load(i)
         for p in range(jj):
-            u = tf_fma(-vp.unsafe_load(i * TD_NB + p), sh[p], u)
-            u = tf_fma(-wp.unsafe_load(i * TD_NB + p), sh[jj + p], u)
+            u = tf_fma(-vp.unsafe_load(i * TD_NB + p), sh[unsafe_offset=p], u)
+            u = tf_fma(-wp.unsafe_load(i * TD_NB + p), sh[unsafe_offset=jj + p], u)
         var pv = tf_mul(tau.unsafe_load(j), u)
         pb.unsafe_store(i, pv)
         s = tf_mul(pv, vv.unsafe_load(i))
-    red[tid] = s
+    red[unsafe_offset=tid] = s
     barrier()
     var w = TD_TPB // 2
     while w > 0:
         if tid < w:
-            red[tid] = tf_add(red[tid], red[tid + w])
+            red[unsafe_offset=tid] = tf_add(red[unsafe_offset=tid], red[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        part.unsafe_store(b, red[0])
+        part.unsafe_store(b, red[unsafe_offset=0])
 
 
 def td_w_kernel(
@@ -363,15 +363,15 @@ def td_w_kernel(
     while q < np_:
         s = tf_add(s, part.unsafe_load(q))
         q += TD_TPB
-    red[tid] = s
+    red[unsafe_offset=tid] = s
     barrier()
     var w = TD_TPB // 2
     while w > 0:
         if tid < w:
-            red[tid] = tf_add(red[tid], red[tid + w])
+            red[unsafe_offset=tid] = tf_add(red[unsafe_offset=tid], red[unsafe_offset=tid + w])
         barrier()
         w = w // 2
-    var alpha2 = tf_mul(tf_mul(Float32(-0.5), tau.unsafe_load(j)), red[0])
+    var alpha2 = tf_mul(tf_mul(Float32(-0.5), tau.unsafe_load(j)), red[unsafe_offset=0])
     var i = j + 1 + b * TD_TPB + tid
     if i < n:
         wp.unsafe_store(i * TD_NB + jj, tf_fma(alpha2, vv.unsafe_load(i), pb.unsafe_load(i)))
@@ -412,20 +412,20 @@ def td_syr2k_kernel(a: F32Ptr, vp: F32Ptr, wp: F32Ptr, n_in: Int32, kend_in: Int
         if ci < n:
             a3 = vp.unsafe_load(ci * TD_NB + q)
             a4 = wp.unsafe_load(ci * TD_NB + q)
-        svr[rr * TD_NBP + q] = a1
-        swr[rr * TD_NBP + q] = a2
-        svc[rr * TD_NBP + q] = a3
-        swc[rr * TD_NBP + q] = a4
+        svr[unsafe_offset=rr * TD_NBP + q] = a1
+        swr[unsafe_offset=rr * TD_NBP + q] = a2
+        svc[unsafe_offset=rr * TD_NBP + q] = a3
+        swc[unsafe_offset=rr * TD_NBP + q] = a4
     barrier()
     # TOMBSTONE: MOJOLEARN_EIGH_FAST_PANEL_DF (the compensated rank-2 tile update) deleted 2026-11-08 by 27c5e3aff3; code recoverable at 41ffcec665.
     # Restore: git apply experiments/removed/MOJOLEARN_EIGH_FAST_PANEL_DF.patch
     var acc = Array[Float32, 4](fill=Float32(0.0))
     comptime for q in range(TD_NB):
         comptime for ra in range(2):
-            var vr = svr[(ty + 16 * ra) * TD_NBP + q]
-            var wr = swr[(ty + 16 * ra) * TD_NBP + q]
+            var vr = svr[unsafe_offset=(ty + 16 * ra) * TD_NBP + q]
+            var wr = swr[unsafe_offset=(ty + 16 * ra) * TD_NBP + q]
             comptime for cb in range(2):
-                acc[ra * 2 + cb] += vr * swc[(tx + 16 * cb) * TD_NBP + q] + wr * svc[(tx + 16 * cb) * TD_NBP + q]
+                acc[ra * 2 + cb] += vr * swc[unsafe_offset=(tx + 16 * cb) * TD_NBP + q] + wr * svc[unsafe_offset=(tx + 16 * cb) * TD_NBP + q]
     comptime for ra in range(2):
         comptime for cb in range(2):
             var ri = r0 + ty + 16 * ra
@@ -499,16 +499,16 @@ def td_gram_kernel(a: F32Ptr, gm: F32Ptr, n_in: Int32):
         while i < n:
             s = tf_fma(_td_y(a, n, k, cnt, i, qa), _td_y(a, n, k, cnt, i, qb), s)
             i += TD_TPB
-    red[tid] = s
+    red[unsafe_offset=tid] = s
     barrier()
     var w = TD_TPB // 2
     while w > 0:
         if tid < w:
-            red[tid] = tf_add(red[tid], red[tid + w])
+            red[unsafe_offset=tid] = tf_add(red[unsafe_offset=tid], red[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        gm.unsafe_store(panel * TD_NB * TD_NB + b, red[0])
+        gm.unsafe_store(panel * TD_NB * TD_NB + b, red[unsafe_offset=0])
 
 
 def td_tfac_kernel(gm: F32Ptr, tau: F32Ptr, tf: F32Ptr, n_in: Int32):
@@ -542,14 +542,14 @@ def td_bt_s_kernel(
         var val = Float32(0.0)
         if iy < ie:
             val = _td_y(a, n, k, cnt, iy, q)
-        sy_t[tid] = val
+        sy_t[unsafe_offset=tid] = val
         barrier()
         if c < n:
             comptime for r in range(8):
                 if i0 + r < ie:
                     var zv = z.unsafe_load((i0 + r) * n + c)
                     comptime for qq in range(TD_NB):
-                        acc[qq] = identical_mul_add(sy_t[r * TD_NB + qq], zv, acc[qq])
+                        acc[qq] = identical_mul_add(sy_t[unsafe_offset=r * TD_NB + qq], zv, acc[qq])
         barrier()
         i0 += 8
     if c < n:
@@ -564,7 +564,7 @@ def td_bt_t_kernel(sp: F32Ptr, tf: F32Ptr, s2: F32Ptr, n_in: Int32):
     var c = Int(block_idx.x) * TD_TPB + tid
     var tsh = stack_allocation[TD_NB * TD_NB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     comptime for s in range(TD_NB * TD_NB // TD_TPB):
-        tsh[tid + TD_TPB * s] = tf.unsafe_load(tid + TD_TPB * s)
+        tsh[unsafe_offset=tid + TD_TPB * s] = tf.unsafe_load(tid + TD_TPB * s)
     barrier()
     if c < n:
         var sv = Array[Float32, TD_NB](fill=Float32(0.0))
@@ -574,7 +574,7 @@ def td_bt_t_kernel(sp: F32Ptr, tf: F32Ptr, s2: F32Ptr, n_in: Int32):
         comptime for ra in range(TD_NB):
             var acc = Float32(0.0)
             comptime for q in range(ra, TD_NB):
-                acc = identical_mul_add(tsh[ra * TD_NB + q], sv[q], acc)
+                acc = identical_mul_add(tsh[unsafe_offset=ra * TD_NB + q], sv[q], acc)
             s2.unsafe_store(ra * n + c, acc)
 
 
@@ -592,7 +592,7 @@ def td_bt_z_kernel(a: F32Ptr, z: F32Ptr, s2: F32Ptr, n_in: Int32, k_in: Int32, c
         var idx = tid + TD_TPB * s
         var rr = idx // TD_NB
         var q = idx - rr * TD_NB
-        sy_t[idx] = _td_y(a, n, k, cnt, i0 + rr, q)
+        sy_t[unsafe_offset=idx] = _td_y(a, n, k, cnt, i0 + rr, q)
     barrier()
     if c < n:
         var sv = Array[Float32, TD_NB](fill=Float32(0.0))
@@ -603,7 +603,7 @@ def td_bt_z_kernel(a: F32Ptr, z: F32Ptr, s2: F32Ptr, n_in: Int32, k_in: Int32, c
             if i < n:
                 var acc = Float32(0.0)
                 comptime for q in range(TD_NB):
-                    acc = identical_mul_add(sy_t[r * TD_NB + q], sv[q], acc)
+                    acc = identical_mul_add(sy_t[unsafe_offset=r * TD_NB + q], sv[q], acc)
                 z.unsafe_store(i * n + c, z.unsafe_load(i * n + c) - acc)
 
 
@@ -728,7 +728,7 @@ def td_solve_enqueue(
     ctx.enqueue_function[td_gap_kernel](wh, wl, info, w, Int32(n), grid_dim=g, block_dim=TD_EIG_TPB)
     var nn = n * n
     ctx.enqueue_function[td_vec_kernel](
-        dd, ee, info, wh, wl, scratch, scratch + nn, scratch + 2 * nn, scratch + 3 * nn, z, Int32(n),
+        dd, ee, info, wh, wl, scratch, scratch.unsafe_offset(nn), scratch.unsafe_offset(2 * nn), scratch.unsafe_offset(3 * nn), z, Int32(n),
         grid_dim=g, block_dim=TD_EIG_TPB,
     )
 
@@ -930,7 +930,7 @@ def eigh_td_enqueue(
                 grid_dim=(gx, TD_KSPLIT, 1), block_dim=(TD_TPB, 1, 1),
             )
             ctx.enqueue_function[td_bt_t_kernel](
-                dS.unsafe_ptr(), dT.unsafe_ptr() + p * TD_NB * TD_NB, dS2.unsafe_ptr(), Int32(n), grid_dim=gx, block_dim=TD_TPB
+                dS.unsafe_ptr(), dT.unsafe_ptr().unsafe_offset(p * TD_NB * TD_NB), dS2.unsafe_ptr(), Int32(n), grid_dim=gx, block_dim=TD_TPB
             )
             ctx.enqueue_function[td_bt_z_kernel](
                 da.unsafe_ptr(), dz.unsafe_ptr(), dS2.unsafe_ptr(), Int32(n), Int32(kp), Int32(cnt),

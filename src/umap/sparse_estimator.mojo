@@ -289,7 +289,7 @@ def sparse_spectral_initialize_report(
     var res = SpectralInitReport(List[Float32](), 0, 0, 0, 0, 0, String())
     seam_umap_spectral_coo_report_at(
         ctx, graph.n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
-        n_components, graph.n_neighbors, seed, Int(UnsafePointer(to=res)),
+        n_components, graph.n_neighbors, seed, Int(Pointer(to=res)),
     )
     _ = coo^
     return res^

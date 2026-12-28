@@ -56,7 +56,7 @@ struct EstimateLent(Movable):
         """`numbers` with its values, for a list the entry has already."""
         var at = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.numbers(address, name, len(numbers)))
         for k in range(len(numbers)):  # small-loop(the kept frequencies, once per call)
-            at[k] = numbers[k]
+            at[unsafe_offset=k] = numbers[k]
 
     def mint(mut self) raises -> Int:
         """The RESULT of the fields made, device and host; 0 when every output had a buffer."""

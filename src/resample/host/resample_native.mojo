@@ -231,16 +231,16 @@ def _host_take_rows(src: Int, row_bytes: Int, n: Int, idx: List[Int32], count: I
         if hi > count:
             hi = count
         for i in range(lo, hi):  # driver-loop: byte row gathering, one memcpy per row of one task
-            var row = Int(rows[i])
+            var row = Int(rows[unsafe_offset=i])
             if row < 0 or row >= n:
-                fp[c] = 1
+                fp[unsafe_offset=c] = 1
                 return
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + i * row_bytes),
                 src=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=src + row * row_bytes), count=row_bytes)
 
     host_parallelize(_rows_task, tasks)
     for c in range(tasks):  # small-loop(tasks: the row tasks, at most one per core): the failure words of the join
-        if fp[c] != 0:
+        if fp[unsafe_offset=c] != 0:
             raise Error("IndexError: resample returned an invalid row")
     _ = failed^
 

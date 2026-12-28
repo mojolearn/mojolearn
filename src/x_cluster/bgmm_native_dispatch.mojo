@@ -14,7 +14,7 @@ from x_cluster.out import ClusterOut
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def bgmm_native_dispatch[K: KMeansVariantsBackend](operation: Int,
@@ -39,7 +39,7 @@ def bgmm_native_dispatch[K: KMeansVariantsBackend](operation: Int,
                 ip.append(_word(pp, i + 2))
             var fp = List[Float64]()
             for i in range(scalars):  # driver-loop: the six fixed float options
-                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[i])
+                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])
             var count = _word(pp, 0)
             var auxiliary_count = _word(pp, 1)
             # The `x_cluster_call` address rule: an empty span has no address.
@@ -52,7 +52,7 @@ def bgmm_native_dispatch[K: KMeansVariantsBackend](operation: Int,
             _ = fp^
         else:
             raise Error("BGMM native ABI: unknown operation")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

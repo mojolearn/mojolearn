@@ -182,7 +182,7 @@ struct HostGroveForest(Movable):
         var node = base
         var child = Int(self.left[node])
         while child != -1:
-            var value = x[row * self.features + Int(self.columns[node])]
+            var value = x[unsafe_offset=row * self.features + Int(self.columns[node])]
             comptime if RF_INPUT:
                 value = ftz(value)
             var go_left = _finite_key(value) <= _finite_key(self.thresholds[node])
@@ -205,31 +205,31 @@ struct HostGroveForest(Movable):
         # Restore: git apply experiments/removed/MOJOLEARN_TREES_T34_CHUNK_FOLD.patch; record in docs/TOMBSTONES.md.
         for lane in range(GROVE_LANES):
             for c in range(outputs):
-                sums[lane * outputs + c] = Float32(0.0)
+                sums[unsafe_offset=lane * outputs + c] = Float32(0.0)
             var tree = lane
             while tree < self.trees:
                 var node = self.reached_leaf[RF_INPUT](x, tree, row)
                 for c in range(outputs):
-                    sums[lane * outputs + c] = _forest_add(
-                        sums[lane * outputs + c], self.leaves[node * outputs + c]
+                    sums[unsafe_offset=lane * outputs + c] = _forest_add(
+                        sums[unsafe_offset=lane * outputs + c], self.leaves[node * outputs + c]
                     )
                 tree += GROVE_LANES
         comptime if FOREST_GROVES_SABOTAGE:
             # DEVIATION 2961: a left fold over the lanes in lane order.
             for lane in range(1, GROVE_LANES):
                 for c in range(outputs):
-                    sums[c] = _forest_add(sums[c], sums[lane * outputs + c])
+                    sums[unsafe_offset=c] = _forest_add(sums[unsafe_offset=c], sums[unsafe_offset=lane * outputs + c])
         else:
             var step = GROVE_LANES // 2
             while step > 0:
                 for lane in range(step):
                     for c in range(outputs):
-                        sums[lane * outputs + c] = _forest_add(
-                            sums[lane * outputs + c], sums[(lane + step) * outputs + c]
+                        sums[unsafe_offset=lane * outputs + c] = _forest_add(
+                            sums[unsafe_offset=lane * outputs + c], sums[unsafe_offset=(lane + step) * outputs + c]
                         )
                 step //= 2
         for c in range(outputs):
-            output[row * outputs + c] = ftz(identical_div(ftz(sums[c]), divisor))
+            output[unsafe_offset=row * outputs + c] = ftz(identical_div(ftz(sums[unsafe_offset=c]), divisor))
 
     def predict_into[RF_INPUT: Bool](
         self,
@@ -271,14 +271,14 @@ struct HostGroveForest(Movable):
             if hi > rows:
                 hi = rows
             for i in range(lo * features, hi * features):
-                if not _is_finite(x[i]):
+                if not _is_finite(x[unsafe_offset=i]):
                     fp.unsafe_store(c, 1)
                     return
-            var sums = scp + c * GROVE_LANES * outputs
+            var sums = scp.unsafe_offset(c * GROVE_LANES * outputs)
             for row in range(lo, hi):
                 sp[]._predict_row[RF_INPUT](x, output, sums, row, outputs, divisor)
             for i in range(lo * outputs, hi * outputs):
-                if not _is_finite(output[i]):
+                if not _is_finite(output[unsafe_offset=i]):
                     fp.unsafe_store(c, 2)
                     return
 

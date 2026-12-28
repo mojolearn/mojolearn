@@ -115,7 +115,7 @@ def walk_take_text(x: MemberMatrix, owner: String, what: String) raises -> Strin
         raise Error("member ABI: the " + owner + " state's " + what + " block is dense host text bytes")
     var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=x.data)
     var length = 0
-    while length < n and bytes[length] != 0:  # small-loop(the bytes of one name, once per imported text)
+    while length < n and bytes[unsafe_offset=length] != 0:  # small-loop(the bytes of one name, once per imported text)
         length += 1
     if length == 0:
         return String("")

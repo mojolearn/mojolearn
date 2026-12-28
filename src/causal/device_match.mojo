@@ -76,7 +76,7 @@ def km_sq(score: WP64, n: Int32, st: WP64, sq: WP64):
     """sq[i] = (score_i - mean)^2, mean = st[0] / n."""
     var i = _tid()
     if i < Int(n):
-        sq[i] = sq_dev(score[i], ddiv(st[0], dfrom_int(Int(n))))
+        sq[unsafe_offset=i] = sq_dev(score[unsafe_offset=i], ddiv(st[unsafe_offset=0], dfrom_int(Int(n))))
 
 
 def km_caliper(st: WP64, n: Int32, has: Int32, sd_mult: WP64):
@@ -84,131 +84,131 @@ def km_caliper(st: WP64, n: Int32, has: Int32, sd_mult: WP64):
     if _tid() != 0:
         return
     if Int(has) == 0:
-        st[2] = D64_INF
+        st[unsafe_offset=2] = D64_INF
         return
-    st[2] = dmul(sd_mult[0], sqrt_canon(ddiv(st[1], dfrom_int(Int(n)))))
+    st[unsafe_offset=2] = dmul(sd_mult[unsafe_offset=0], sqrt_canon(ddiv(st[unsafe_offset=1], dfrom_int(Int(n)))))
 
 
 def km_flags(t: WP64, n: Int32, want_treated: Int32, flags: WPI):
     var i = _tid()
     if i >= Int(n):
         return
-    var tv = t[i]
+    var tv = t[unsafe_offset=i]
     var is_treated = tv == UInt64(0x3FF0000000000000)  # the treatment is admitted as 0 or 1 words exactly
     var hit = is_treated if Int(want_treated) != 0 else (not is_treated)
-    flags[i] = Int64(1) if hit else Int64(0)
+    flags[unsafe_offset=i] = Int64(1) if hit else Int64(0)
 
 
 def km_scatter(flags: WPI, ex: WPI, n: Int32, rows: WPI):
     var i = _tid()
-    if i < Int(n) and flags[i] != Int64(0):
-        rows[Int(ex[i])] = Int64(i)
+    if i < Int(n) and flags[unsafe_offset=i] != Int64(0):
+        rows[unsafe_offset=Int(ex[unsafe_offset=i])] = Int64(i)
 
 
 def km_gather_scores(score: WP64, ctrl: WPI, lens: WPI, keys: WP64):
     var j = _tid()
-    if j < Int(lens[1]):
-        keys[j] = score[Int(ctrl[j])]
+    if j < Int(lens[unsafe_offset=1]):
+        keys[unsafe_offset=j] = score[unsafe_offset=Int(ctrl[unsafe_offset=j])]
 
 
 def km_sorted(keys: WP64, ids: WPU, ctrl: WPI, lens: WPI, s: WP64, srow: WPI):
     var j = _tid()
-    if j < Int(lens[1]):
-        s[j] = keys[Int(ids[j])]
-        srow[j] = ctrl[Int(ids[j])]
+    if j < Int(lens[unsafe_offset=1]):
+        s[unsafe_offset=j] = keys[unsafe_offset=Int(ids[unsafe_offset=j])]
+        srow[unsafe_offset=j] = ctrl[unsafe_offset=Int(ids[unsafe_offset=j])]
 
 
 def km_order_keys(key_hi: UInt32, key_lo: UInt32, lens: WPI, keys: WP64):
     """Treated position i's stream key: the top 52 bits of the Philox draw as an exact float64 word."""
     var i = _tid()
-    if i >= Int(lens[2]):
+    if i >= Int(lens[unsafe_offset=2]):
         return
     var key = (UInt64(key_hi) << 32) | UInt64(key_lo)
-    keys[i] = dfrom_int(Int(draw_permutation_key(key, 0, i) >> UInt64(12)))
+    keys[unsafe_offset=i] = dfrom_int(Int(draw_permutation_key(key, 0, i) >> UInt64(12)))
 
 
 def km_visit(trt: WPI, perm: WPU, shuffle: Int32, lens: WPI, visit: WPI):
     var r = _tid()
-    if r >= Int(lens[2]):
+    if r >= Int(lens[unsafe_offset=2]):
         return
-    visit[r] = trt[Int(perm[r])] if Int(shuffle) != 0 else trt[r]
+    visit[unsafe_offset=r] = trt[unsafe_offset=Int(perm[unsafe_offset=r])] if Int(shuffle) != 0 else trt[unsafe_offset=r]
 
 
 def km_replace(score: WP64, visit: WPI, s: WP64, srow: WPI, lens: WPI, ratio: Int32, st: WP64, taken: WPB,
                counts: WPI, picks: WPI, dists: WP64):
     var r = _tid()
-    if r >= Int(lens[2]):
+    if r >= Int(lens[unsafe_offset=2]):
         return
     var q = Int(ratio)
-    counts[r] = Int64(nearest_body(score[Int(visit[r])], s, srow, Int(lens[1]), q, st[2], taken, False,
-                                   picks + r * q, dists + r * q))
+    counts[unsafe_offset=r] = Int64(nearest_body(score[unsafe_offset=Int(visit[unsafe_offset=r])], s, srow, Int(lens[unsafe_offset=1]), q, st[unsafe_offset=2], taken, False,
+                                   picks.unsafe_offset(r * q), dists.unsafe_offset(r * q)))
 
 
 def km_init(lens: WPI, counts: WPI, active: WPI, taken: WPB):
     var r = _tid()
-    if r < Int(lens[2]):
-        counts[r] = Int64(0)
-        active[r] = Int64(1)
-    if r < Int(lens[1]):
-        taken[r] = UInt8(0)
+    if r < Int(lens[unsafe_offset=2]):
+        counts[unsafe_offset=r] = Int64(0)
+        active[unsafe_offset=r] = Int64(1)
+    if r < Int(lens[unsafe_offset=1]):
+        taken[unsafe_offset=r] = UInt8(0)
 
 
 def km_propose(score: WP64, visit: WPI, s: WP64, srow: WPI, lens: WPI, st: WP64, taken: WPB, active: WPI,
                prop_pos: WPI, prop_dist: WP64, proposed: WPI):
     var r = _tid()
-    if r >= Int(lens[2]):
+    if r >= Int(lens[unsafe_offset=2]):
         return
-    propose_row(r, score[Int(visit[r])], s, srow, Int(lens[1]), st[2], taken, active, prop_pos, prop_dist)
-    proposed[r] = Int64(1) if prop_pos[r] >= Int64(0) else Int64(0)
+    propose_row(r, score[unsafe_offset=Int(visit[unsafe_offset=r])], s, srow, Int(lens[unsafe_offset=1]), st[unsafe_offset=2], taken, active, prop_pos, prop_dist)
+    proposed[unsafe_offset=r] = Int64(1) if prop_pos[unsafe_offset=r] >= Int64(0) else Int64(0)
 
 
 def km_ctrl_keys(prop_pos: WPI, ids1: WPU, lens: WPI, keys: WP64):
     var q = _tid()
-    if q < Int(lens[2]):
-        keys[q] = control_key(prop_pos, ids1, q, Int(lens[1]))
+    if q < Int(lens[unsafe_offset=2]):
+        keys[unsafe_offset=q] = control_key(prop_pos, ids1, q, Int(lens[unsafe_offset=1]))
 
 
 def km_accept(ids1: WPU, ids2: WPU, prop_pos: WPI, prop_dist: WP64, lens: WPI, ratio: Int32, counts: WPI,
               active: WPI, taken: WPB, picks: WPI, dists: WP64):
     var q2 = _tid()
-    if q2 < Int(lens[2]):
+    if q2 < Int(lens[unsafe_offset=2]):
         accept_row(q2, ids1, ids2, prop_pos, prop_dist, Int(ratio), counts, active, taken, picks, dists)
 
 
 def km_matched_flags(counts: WPI, lens: WPI, flags: WPI):
     var r = _tid()
-    if r < Int(lens[2]):
-        flags[r] = Int64(1) if counts[r] > Int64(0) else Int64(0)
+    if r < Int(lens[unsafe_offset=2]):
+        flags[unsafe_offset=r] = Int64(1) if counts[unsafe_offset=r] > Int64(0) else Int64(0)
 
 
 def km_emit(lens: WPI, counts: WPI, picks: WPI, ratio: Int32, srow: WPI, visit: WPI, starts: WPI, mstart: WPI,
             y: WP64, has_y: Int32, out_t: WPI, out_c: WPI, yeff: WP64):
     var r = _tid()
-    if r < Int(lens[2]):
+    if r < Int(lens[unsafe_offset=2]):
         emit_row(r, counts, picks, Int(ratio), srow, visit, starts, mstart, y, Int(has_y) != 0, out_t, out_c, yeff)
 
 
 def km_att_sq(yeff: WP64, lens: WPI, st: WP64, sq: WP64):
     """st[3] holds the fold of the effects; sq[i] = (effect_i - ATT)^2 over the lens[5] matched rows."""
     var i = _tid()
-    var m = Int(lens[5])
+    var m = Int(lens[unsafe_offset=5])
     if i < m:
-        sq[i] = sq_dev(yeff[i], ddiv(st[3], dfrom_int(m)))
+        sq[unsafe_offset=i] = sq_dev(yeff[unsafe_offset=i], ddiv(st[unsafe_offset=3], dfrom_int(m)))
 
 
 def km_att_final(lens: WPI, st: WP64):
     """st[5] = ATT, st[6] = its standard error (NaN words without a matched row; the error NaN for one)."""
     if _tid() != 0:
         return
-    var m = Int(lens[5])
+    var m = Int(lens[unsafe_offset=5])
     if m == 0:
-        st[5] = D64_NAN
-        st[6] = D64_NAN
+        st[unsafe_offset=5] = D64_NAN
+        st[unsafe_offset=6] = D64_NAN
         return
-    st[5] = ddiv(st[3], dfrom_int(m))
-    st[6] = D64_NAN
+    st[unsafe_offset=5] = ddiv(st[unsafe_offset=3], dfrom_int(m))
+    st[unsafe_offset=6] = D64_NAN
     if m > 1:
-        st[6] = sqrt_canon(ddiv(ddiv(st[4], dfrom_int(m - 1)), dfrom_int(m)))
+        st[unsafe_offset=6] = sqrt_canon(ddiv(ddiv(st[unsafe_offset=4], dfrom_int(m - 1)), dfrom_int(m)))
 
 
 # ---------------------------------------------------------------- the device column
@@ -373,8 +373,8 @@ def run_match(ctx: DeviceContext, mut r: WordReader) raises:
     _downi(ctx, pt, 0, pairs, out_t)
     _downi(ctx, pc, 0, pairs, out_c)
     var sc = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_sc)
-    sc[0] = counts_host[3]
-    sc[1] = counts_host[5]
+    sc[unsafe_offset=0] = counts_host[3]
+    sc[unsafe_offset=1] = counts_host[5]
     _down64(ctx, st, 2, 1, out_sc + 16)
     if has_y:
         _down64(ctx, st, 5, 2, out_sc + 24)

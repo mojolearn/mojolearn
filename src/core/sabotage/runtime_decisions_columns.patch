@@ -5,8 +5,8 @@ diff --git a/core/member_call_forms.mojo b/core/member_call_forms.mojo
          var stop = min(rows, (unit + 1) * _COLUMN_CHUNK)
          for r in range(unit * _COLUMN_CHUNK, stop):  # native data loop (one chunk of rows of the stacked input)
              for j in range(k):  # small-loop(the input's columns)
--                dst[r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[j])[r]
-+                dst[r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[k - 1 - j])[r]  # SABOTAGE faults-runtime-decisions-columns (audit runtime-decisions, 2026-12-09): the columns stacked in reverse order (both columns)
+-                dst[unsafe_offset=r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[unsafe_offset=j])[unsafe_offset=r]
++                dst[unsafe_offset=r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[unsafe_offset=k - 1 - j])[r]  # SABOTAGE faults-runtime-decisions-columns (audit runtime-decisions, 2026-12-09): the columns stacked in reverse order (both columns)
      host_parallelize(task, units, rows * k)
      _ = len(addresses)  # read by every task above
 

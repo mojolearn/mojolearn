@@ -195,8 +195,8 @@ def mlle_weights_cell(
     `_locally_linear_embedding` modified: reg = 1e-3 sum(ev), tmp = V^T 1 /
     (ev + reg), w = V tmp normalized; rho = sum(ev[nc:]) / sum(ev[:nc])).
     scr: 2 nn floats of sample i's own scratch. One thread a sample."""
-    var tmp = scr + i * 3 * nn
-    var wr = tmp + nn
+    var tmp = scr.unsafe_offset(i * 3 * nn)
+    var wr = tmp.unsafe_offset(nn)
     var se = Float32(0.0)
     for c in range(nev):
         se = add(se, _ev(w, i, c, nn))
@@ -254,8 +254,8 @@ def mlle_rows_cell(
             si += 1
     if si <= 0:
         return
-    var vs = scr + i * 3 * nn
-    var h = vs + nn
+    var vs = scr.unsafe_offset(i * 3 * nn)
+    var h = vs.unsafe_offset(nn)
     # Vi[a][e] = the eigenvector of the (nn - si + e)-th largest value
     var ss = Float32(0.0)
     for e in range(si):

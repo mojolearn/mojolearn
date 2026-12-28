@@ -273,7 +273,7 @@ def launch_quantized_histograms[ridx_stats: Bool = False](
                     q_acc.unsafe_ptr(),
                     Int32(block_first_bin),
                     Int32(hist_cells_per_leaf),
-                    q_skip + block_first_feature,
+                    q_skip.unsafe_offset(block_first_feature),
                     grid_dim=(groups * replicas, n_live, 1),
                     block_dim=(QH_BLOCK, 1, 1),
                 )
@@ -293,7 +293,7 @@ def launch_quantized_histograms[ridx_stats: Bool = False](
                     q_acc.unsafe_ptr(),
                     Int32(block_first_bin),
                     Int32(hist_cells_per_leaf),
-                    q_skip + block_first_feature,
+                    q_skip.unsafe_offset(block_first_feature),
                     grid_dim=(groups * replicas, n_live, 1),
                     block_dim=(QH_BLOCK, 1, 1),
                 )
@@ -369,7 +369,7 @@ def launch_quantized_histograms[ridx_stats: Bool = False](
                         hist.unsafe_ptr(),
                         Int32(mode_first_bin),
                         Int32(hist_cells_per_leaf),
-                        q_skip + mode_first_feature,
+                        q_skip.unsafe_offset(mode_first_feature),
                         grid_dim=(mblk.n_features, 1, 1),
                         block_dim=(QH_MODE_BLOCK, 1, 1),
                     )

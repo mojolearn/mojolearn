@@ -48,7 +48,7 @@ def sg_partial_kernel(x: _U32P, count_in: Int64, nb_in: Int32, part: _I64P):
     var i = blk * SG_TPB + tid
     var since = 0
     while i < count:
-        sg_add_cell(acc, x[i])
+        sg_add_cell(acc, x[unsafe_offset=i])
         since += 1
         if since == SG_CHUNK:
             sg_normalize(acc)
@@ -57,16 +57,16 @@ def sg_partial_kernel(x: _U32P, count_in: Int64, nb_in: Int32, part: _I64P):
     sg_normalize(acc)
     var s = stack_allocation[SG_TPB, Scalar[DType.int64], address_space = AddressSpace.SHARED]()
     comptime for slot in range(SG_SLOTS):
-        s[tid] = acc[slot]
+        s[unsafe_offset=tid] = acc[slot]
         barrier()
         var step = SG_TPB // 2
         while step > 0:
             if tid < step:
-                s[tid] = s[tid] + s[tid + step]
+                s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
             barrier()
             step //= 2
         if tid == 0:
-            part[slot * nb + blk] = s[0]
+            part[unsafe_offset=slot * nb + blk] = s[unsafe_offset=0]
         barrier()
 
 
@@ -78,19 +78,19 @@ def sg_finish_kernel(part: _I64P, nb_in: Int32, dst: _I64P):
     var v = Int64(0)
     var j = tid
     while j < nb:
-        v += part[slot * nb + j]
+        v += part[unsafe_offset=slot * nb + j]
         j += SG_TPB
     var s = stack_allocation[SG_TPB, Scalar[DType.int64], address_space = AddressSpace.SHARED]()
-    s[tid] = v
+    s[unsafe_offset=tid] = v
     barrier()
     var step = SG_TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = s[tid] + s[tid + step]
+            s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        dst[slot] = s[0]
+        dst[unsafe_offset=slot] = s[unsafe_offset=0]
 
 
 @always_inline
@@ -105,7 +105,7 @@ def scale_gamma_limbs_device(ctx: DeviceContext, x_addr: Int, count: Int, dst_ad
     var dst = _I64P(unsafe_from_address=dst_addr)
     if count == 0:
         for k in range(SG_SLOTS):
-            dst[k] = 0
+            dst[unsafe_offset=k] = 0
         return
     if x_addr < 0:
         # THE FOLD X WORD (core/fold_x_device.mojo, lane vdf-scope-linear3): a
@@ -132,7 +132,7 @@ def scale_gamma_limbs_resident(
     var dst = _I64P(unsafe_from_address=dst_addr)
     if count == 0:
         for k in range(SG_SLOTS):
-            dst[k] = 0
+            dst[unsafe_offset=k] = 0
         return
     _scale_gamma_limbs_run(ctx, Int(x.unsafe_ptr()), count, dst_addr)
 

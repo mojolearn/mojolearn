@@ -44,7 +44,7 @@ def _ordered_add_kernel(
 ):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
-        total[i] = ftz(identical_mul_add(Float32(1), ftz(total[i]), ftz(shard[i])))
+        total[unsafe_offset=i] = ftz(identical_mul_add(Float32(1), ftz(total[unsafe_offset=i]), ftz(shard[unsafe_offset=i])))
 
 
 def _upload_from(
@@ -410,13 +410,13 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                 # its own context (the multi-GPU dispatch), no host compute.
                 def _gradient_task(rank: Int) {imm cp, imm tp, imm sp, imm lp, imm fp, imm base, imm n}:
                     try:
-                        ref ctx = cp[rank]
-                        lp[base + rank] = byte_gradient_device(ctx, tp[rank], sp[base + rank])
-                        _require_device_finite(ctx, tp[rank].scan,
-                            tp[rank].buffers.grad, n, "shard gradients")
+                        ref ctx = cp[unsafe_offset=rank]
+                        lp[unsafe_offset=base + rank] = byte_gradient_device(ctx, tp[unsafe_offset=rank], sp[unsafe_offset=base + rank])
+                        _require_device_finite(ctx, tp[unsafe_offset=rank].scan,
+                            tp[unsafe_offset=rank].buffers.grad, n, "shard gradients")
                         ctx.synchronize()
                     except:
-                        fp[rank] = 1
+                        fp[unsafe_offset=rank] = 1
 
                 if active == 1:
                     _gradient_task(0)

@@ -17,7 +17,7 @@ def seam_meta_plan_foreign(plan: MemberPlan) raises -> List[Int]:
     if handle == 0:
         return List[Int]()
     var answer = List[Int]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=answer))]
+    var addresses: List[Int] = [Int(Pointer(to=answer))]
     var ints: List[Int] = [handle]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_PLAN_FOREIGN, addresses, ints^)
     _ = len(answer)  # written through its address by the unit

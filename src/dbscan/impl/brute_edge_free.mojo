@@ -258,7 +258,7 @@ def bef_eps_kernel[
             var v = Float32(0.0)
             if m0 + r < m and kt + c < k:
                 v = x.unsafe_load((m0 + r) * k + kt + c)
-            sx[r * GEMM_SMEM_STRIDE + c] = v
+            sx[unsafe_offset=r * GEMM_SMEM_STRIDE + c] = v
             e += EPS_THREADS
         e = tid
         while e < GEMM_NBLK * GEMM_KBLK:
@@ -267,7 +267,7 @@ def bef_eps_kernel[
             var v2 = Float32(0.0)
             if n0 + r2 < n and kt + c2 < k:
                 v2 = y.unsafe_load((n0 + r2) * k + kt + c2)
-            sy[r2 * GEMM_SMEM_STRIDE + c2] = v2
+            sy[unsafe_offset=r2 * GEMM_SMEM_STRIDE + c2] = v2
             e += EPS_THREADS
         barrier()
 
@@ -275,27 +275,27 @@ def bef_eps_kernel[
             var regy = SIMD[DType.float32, GEMM_ACC_COLS_PER_TH](0.0)
             for j in range(GEMM_ACC_COLS_PER_TH):
                 regy[j] = sy[
-                    (acccolid + j * GEMM_ACC_TH_COLS) * GEMM_SMEM_STRIDE + kk
+                    unsafe_offset=(acccolid + j * GEMM_ACC_TH_COLS) * GEMM_SMEM_STRIDE + kk
                 ]
             regy = ftz_simd[GEMM_ACC_COLS_PER_TH](regy)
             acc0 = _eps_acc[metric, GEMM_ACC_COLS_PER_TH](
                 acc0,
-                sx[(accrowid + 0 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
+                sx[unsafe_offset=(accrowid + 0 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
                 regy,
             )
             acc1 = _eps_acc[metric, GEMM_ACC_COLS_PER_TH](
                 acc1,
-                sx[(accrowid + 1 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
+                sx[unsafe_offset=(accrowid + 1 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
                 regy,
             )
             acc2 = _eps_acc[metric, GEMM_ACC_COLS_PER_TH](
                 acc2,
-                sx[(accrowid + 2 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
+                sx[unsafe_offset=(accrowid + 2 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
                 regy,
             )
             acc3 = _eps_acc[metric, GEMM_ACC_COLS_PER_TH](
                 acc3,
-                sx[(accrowid + 3 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
+                sx[unsafe_offset=(accrowid + 3 * GEMM_ACC_TH_ROWS) * GEMM_SMEM_STRIDE + kk],
                 regy,
             )
         barrier()

@@ -86,7 +86,7 @@ def indicator_codes_device(
     )
     ctx.enqueue_copy(dst_ptr=out_i, src_buf=d_i)
     if want_f:
-        ctx.enqueue_copy(dst_ptr=out_f.bitcast[UInt64](), src_buf=d_f)
+        ctx.enqueue_copy(dst_ptr=out_f.unsafe_bitcast[UInt64](), src_buf=d_f)
     ctx.synchronize()
     _ = d_codes^
     _ = d_i^
@@ -193,13 +193,13 @@ def binary_proba_device(
         return
     var ctx = _ctx()
     var d_p = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_p, src_ptr=p.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_p, src_ptr=p.unsafe_bitcast[UInt32]())
     var d_out = ctx.enqueue_create_buffer[DType.uint64](2 * n)
     ctx.enqueue_function[binary_proba_kernel](
         d_p.unsafe_ptr(), Int64(n), d_out.unsafe_ptr(),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_out)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_out)
     ctx.synchronize()
     _ = d_p^
     _ = d_out^
@@ -316,7 +316,7 @@ def positive_codes_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int,
                           codes: MutPointer[Int32, MutUntrackedOrigin]) raises:
     var ctx = _ctx()
     var d_x = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.bitcast[UInt64]())
+    ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt64]())
     var d_c = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[positive_codes_kernel](
         d_x.unsafe_ptr(), Int64(n), d_c.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
@@ -353,7 +353,7 @@ def spread_leaves_device(vals: MutPointer[Float32, MutUntrackedOrigin], offs: Mu
                          t: Int, nn: Int, k: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
     var ctx = _ctx()
     var d_v = ctx.enqueue_create_buffer[DType.uint32](nn)
-    ctx.enqueue_copy(dst_buf=d_v, src_ptr=vals.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_v, src_ptr=vals.unsafe_bitcast[UInt32]())
     var d_o = ctx.enqueue_create_buffer[DType.int32](t + 1)
     ctx.enqueue_copy(dst_buf=d_o, src_ptr=offs)
     var d_d = ctx.enqueue_create_buffer[DType.uint32](nn * k)
@@ -361,7 +361,7 @@ def spread_leaves_device(vals: MutPointer[Float32, MutUntrackedOrigin], offs: Mu
         d_v.unsafe_ptr(), d_o.unsafe_ptr(), Int64(t), Int64(nn), Int64(k), d_d.unsafe_ptr(),
         grid_dim=_blocks(nn * k), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=dst.bitcast[UInt32](), src_buf=d_d)
+    ctx.enqueue_copy(dst_ptr=dst.unsafe_bitcast[UInt32](), src_buf=d_d)
     ctx.synchronize()
     _ = d_v^
     _ = d_o^

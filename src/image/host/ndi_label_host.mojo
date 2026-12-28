@@ -34,7 +34,7 @@ def ndi_label_host(a: List[Int], p: List[Int]) -> Int:
 
     def start(u: Int) {imm x, imm src, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            src[t] = ndi_label_start(x[t], t)
+            src[unsafe_offset=t] = ndi_label_start(x[unsafe_offset=t], t)
 
     host_parallelize(start, tasks)
     while True:  # driver-loop: over the steps, until one changes nothing
@@ -43,10 +43,10 @@ def ndi_label_host(a: List[Int], p: List[Int]) -> Int:
             var changed = Int32(0)
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
                 var least = ndi_label_point(src, g, rank, m, t)
-                dst[t] = least
-                if least != src[t]:
+                dst[unsafe_offset=t] = least
+                if least != src[unsafe_offset=t]:
                     changed = Int32(1)
-            f[u] = changed
+            f[unsafe_offset=u] = changed
 
         host_parallelize(step, tasks)
         swap(src, dst)
@@ -61,9 +61,9 @@ def ndi_label_host(a: List[Int], p: List[Int]) -> Int:
     def count(u: Int) {imm src, imm f, imm n, imm chunk}:
         var here = Int32(0)
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            if src[t] == Int32(t):
+            if src[unsafe_offset=t] == Int32(t):
                 here += Int32(1)
-        f[u] = here
+        f[unsafe_offset=u] = here
 
     host_parallelize(count, tasks)
     var total = Int32(0)
@@ -73,18 +73,18 @@ def ndi_label_host(a: List[Int], p: List[Int]) -> Int:
         total += here
 
     def rank_firsts(u: Int) {imm src, imm dst, imm f, imm n, imm chunk}:
-        var at = f[u]
+        var at = f[unsafe_offset=u]
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            if src[t] == Int32(t):
+            if src[unsafe_offset=t] == Int32(t):
                 at += Int32(1)
-                dst[t] = at
+                dst[unsafe_offset=t] = at
 
     host_parallelize(rank_firsts, tasks)
     var y = ImgI32Ptr(unsafe_from_address=a[1])
 
     def number(u: Int) {imm src, imm dst, imm y, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            y[t] = Int32(0) if src[t] == NDI_LABEL_NONE else dst[Int(src[t])]
+            y[unsafe_offset=t] = Int32(0) if src[unsafe_offset=t] == NDI_LABEL_NONE else dst[unsafe_offset=Int(src[unsafe_offset=t])]
 
     host_parallelize(number, tasks)
     _ = len(one)  # read through the pointers above

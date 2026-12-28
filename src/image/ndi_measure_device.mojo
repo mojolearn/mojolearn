@@ -46,7 +46,7 @@ def measure_spread_kernel(src: NdiU64Ptr, dst: NdiU64Ptr, g: ImgI32Ptr, rank: In
     """A broadcast array in the common shape."""
     var t = _gid()
     if t < Int(n):
-        dst[t] = src[measure_spread(g, Int(rank), t)]
+        dst[unsafe_offset=t] = src[unsafe_offset=measure_spread(g, Int(rank), t)]
 
 
 def measure_group_kernel(labels: NdiU64Ptr, keys: NdiU64Ptr, group: ImgI32Ptr, n: Int32, k: Int32, rule: Int32):
@@ -55,11 +55,11 @@ def measure_group_kernel(labels: NdiU64Ptr, keys: NdiU64Ptr, group: ImgI32Ptr, n
     if t >= Int(n):
         return
     if rule == 0:
-        group[t] = Int32(0)
+        group[unsafe_offset=t] = Int32(0)
     elif rule == 1:
-        group[t] = Int32(0) if dlt(D64_ZERO, labels[t]) else Int32(1)
+        group[unsafe_offset=t] = Int32(0) if dlt(D64_ZERO, labels[unsafe_offset=t]) else Int32(1)
     else:
-        group[t] = Int32(measure_group(labels[t], keys, Int(k)))
+        group[unsafe_offset=t] = Int32(measure_group(labels[unsafe_offset=t], keys, Int(k)))
 
 
 def measure_order_kernel(x: NdiU64Ptr, group: ImgI32Ptr, order: _U32Ptr, word: _U32Ptr, n: Int32, what: Int32):
@@ -69,23 +69,23 @@ def measure_order_kernel(x: NdiU64Ptr, group: ImgI32Ptr, order: _U32Ptr, word: _
     if t >= Int(n):
         return
     if what == 3:
-        order[t] = UInt32(t)
-        word[t] = UInt32(Int(group[t]))
+        order[unsafe_offset=t] = UInt32(t)
+        word[unsafe_offset=t] = UInt32(Int(group[unsafe_offset=t]))
         return
-    var at = Int(order[t])
+    var at = Int(order[unsafe_offset=t])
     if what == 2:
-        word[t] = UInt32(Int(group[at]))
+        word[unsafe_offset=t] = UInt32(Int(group[unsafe_offset=at]))
     else:
-        var key = measure_key(x[at])
-        word[t] = UInt32(key & UInt64(0xFFFFFFFF)) if what == 0 else UInt32(key >> 32)
+        var key = measure_key(x[unsafe_offset=at])
+        word[unsafe_offset=t] = UInt32(key & UInt64(0xFFFFFFFF)) if what == 0 else UInt32(key >> 32)
 
 
 def measure_start_kernel(word: _U32Ptr, order: _U32Ptr, group: ImgI32Ptr, place: ImgI32Ptr, n: Int32):
     """The ordered groups and positions as int32 words."""
     var t = _gid()
     if t < Int(n):
-        group[t] = Int32(Int(word[t]))
-        place[t] = Int32(Int(order[t]))
+        group[unsafe_offset=t] = Int32(Int(word[unsafe_offset=t]))
+        place[unsafe_offset=t] = Int32(Int(order[unsafe_offset=t]))
 
 
 def measure_bounds_kernel(group: ImgI32Ptr, start: ImgI32Ptr, chunks: ImgI32Ptr, n: Int32, k: Int32, length: Int32):
@@ -94,8 +94,8 @@ def measure_bounds_kernel(group: ImgI32Ptr, start: ImgI32Ptr, chunks: ImgI32Ptr,
     if g > Int(k):
         return
     var first = measure_first(group, Int(n), g)
-    start[g] = Int32(first)
-    chunks[g] = Int32(0) if g == Int(k) else Int32(
+    start[unsafe_offset=g] = Int32(first)
+    chunks[unsafe_offset=g] = Int32(0) if g == Int(k) else Int32(
         measure_chunks(measure_first(group, Int(n), g + 1) - first, Int(length)))
 
 
@@ -107,66 +107,66 @@ def measure_chunk_kernel[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, start: ImgI3
     if c >= Int(total):
         return
     var g = measure_first(chunks, Int(k), c + 1) - 1
-    var first = Int(start[g]) + (c - Int(chunks[g])) * Int(length)
-    var stop = min(first + Int(length), Int(start[g + 1]))
+    var first = Int(start[unsafe_offset=g]) + (c - Int(chunks[unsafe_offset=g])) * Int(length)
+    var stop = min(first + Int(length), Int(start[unsafe_offset=g + 1]))
     var centre = D64_ZERO
     comptime if KIND == MEASURE_SQUARES:
-        centre = ddiv(held[2 * g], dfrom_int(Int(start[g + 1]) - Int(start[g])))
+        centre = ddiv(held[unsafe_offset=2 * g], dfrom_int(Int(start[unsafe_offset=g + 1]) - Int(start[unsafe_offset=g])))
     measure_chunk[KIND](x, order, first, stop, centre, Int(stride), Int(d), part, c)
 
 
 def measure_join_kernel[KIND: Int](part: NdiU64Ptr, chunks: ImgI32Ptr, held: NdiU64Ptr, k: Int32):
     var g = _gid()
     if g < Int(k):
-        measure_join[KIND](part, Int(chunks[g]), Int(chunks[g + 1]), held, g)
+        measure_join[KIND](part, Int(chunks[unsafe_offset=g]), Int(chunks[unsafe_offset=g + 1]), held, g)
 
 
 def measure_answer_kernel(held: NdiU64Ptr, sums: NdiU64Ptr, start: ImgI32Ptr, wanted: ImgI32Ptr, dst: NdiU64Ptr,
                           count: Int32, width: Int32, at: Int32, how: Int32):
     var j = _gid()
     if j < Int(count):
-        var g = Int(wanted[j])
-        dst[j * Int(width) + Int(at)] = measure_answer(
-            held[2 * g], Int(start[g + 1]) - Int(start[g]), sums[2 * g], Int(how))
+        var g = Int(wanted[unsafe_offset=j])
+        dst[unsafe_offset=j * Int(width) + Int(at)] = measure_answer(
+            held[unsafe_offset=2 * g], Int(start[unsafe_offset=g + 1]) - Int(start[unsafe_offset=g]), sums[unsafe_offset=2 * g], Int(how))
 
 
 def measure_place_kernel(held: NdiU64Ptr, wanted: ImgI32Ptr, dst: ImgI64Ptr, count: Int32, rank: Int32, axis: Int32,
                          stride: Int32, d: Int32):
     var j = _gid()
     if j < Int(count):
-        dst[j * Int(rank) + Int(axis)] = measure_place(held[2 * Int(wanted[j]) + 1], Int(stride), Int(d))
+        dst[unsafe_offset=j * Int(rank) + Int(axis)] = measure_place(held[unsafe_offset=2 * Int(wanted[unsafe_offset=j]) + 1], Int(stride), Int(d))
 
 
 def measure_median_kernel(x: NdiU64Ptr, order: ImgI32Ptr, start: ImgI32Ptr, wanted: ImgI32Ptr, dst: NdiU64Ptr,
                           count: Int32):
     var j = _gid()
     if j < Int(count):
-        var g = Int(wanted[j])
-        dst[j] = measure_median(x, order, Int(start[g]), Int(start[g + 1]) - Int(start[g]))
+        var g = Int(wanted[unsafe_offset=j])
+        dst[unsafe_offset=j] = measure_median(x, order, Int(start[unsafe_offset=g]), Int(start[unsafe_offset=g + 1]) - Int(start[unsafe_offset=g]))
 
 
 def measure_zero_kernel(counts: ImgI32Ptr, n: Int32):
     var t = _gid()
     if t < Int(n):
-        counts[t] = Int32(0)
+        counts[unsafe_offset=t] = Int32(0)
 
 
 def measure_bin_kernel(x: NdiU64Ptr, order: ImgI32Ptr, group: ImgI32Ptr, counts: ImgI32Ptr, n: Int32, k: Int32,
                        bins: Int32, low: UInt64, high: UInt64):
     """One added to the bin of each element of a group (integer adds: exact in any order)."""
     var t = _gid()
-    if t >= Int(n) or group[t] >= k:
+    if t >= Int(n) or group[unsafe_offset=t] >= k:
         return
-    var b = measure_bin(x[Int(order[t])], Int(bins), low, high)
+    var b = measure_bin(x[unsafe_offset=Int(order[unsafe_offset=t])], Int(bins), low, high)
     if b >= 0:
-        _ = Atomic.fetch_add(counts + Int(group[t]) * Int(bins) + b, Int32(1))
+        _ = Atomic.fetch_add(counts.unsafe_offset(Int(group[unsafe_offset=t]) * Int(bins)).unsafe_offset(b), Int32(1))
 
 
 def measure_counts_kernel(counts: ImgI32Ptr, wanted: ImgI32Ptr, dst: ImgI64Ptr, total: Int32, bins: Int32):
     var t = _gid()
     if t < Int(total):
         var j = t // Int(bins)
-        dst[t] = Int64(Int(counts[Int(wanted[j]) * Int(bins) + t - j * Int(bins)]))
+        dst[unsafe_offset=t] = Int64(Int(counts[unsafe_offset=Int(wanted[unsafe_offset=j]) * Int(bins) + t - j * Int(bins)]))
 
 
 def measure_ordered_kernel(x: NdiU64Ptr, order: ImgI32Ptr, values: NdiU64Ptr, places: NdiU64Ptr, n: Int32, passed: Int32):
@@ -174,10 +174,10 @@ def measure_ordered_kernel(x: NdiU64Ptr, order: ImgI32Ptr, values: NdiU64Ptr, pl
     var t = _gid()
     if t >= Int(n):
         return
-    var at = Int(order[t])
-    values[t] = x[at]
+    var at = Int(order[unsafe_offset=t])
+    values[unsafe_offset=t] = x[unsafe_offset=at]
     if passed != 0:
-        places[t] = dfrom_int(at)
+        places[unsafe_offset=t] = dfrom_int(at)
 
 
 # ---------------------------------------------------------------------------------------------------- the column

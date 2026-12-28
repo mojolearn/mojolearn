@@ -418,13 +418,13 @@ def host_row_norm(
             var v = ftz(a.unsafe_load(row * d + col))
             acc = ftz(identical_mul_add(v, v, acc))
             col += NORM_TPB
-        red[t] = acc
+        red[unsafe_offset=t] = acc
     var step = NORM_TPB // 2
     while step > 0:
         for t in range(step):
-            red[t] = red[t] + red[t + step]
+            red[unsafe_offset=t] = red[unsafe_offset=t] + red[unsafe_offset=t + step]
         step //= 2
-    var total = ftz(red[0])
+    var total = ftz(red[unsafe_offset=0])
     if take_sqrt:
         if total <= Float32(0.0):
             total = Float32(0.0)
@@ -525,7 +525,7 @@ def host_cell_dots[W: Int](
     var acc = SIMD[DType.float32, W](0)
     for p in range(d):
         var xv = SIMD[DType.float32, W](ftz(xp.unsafe_load(row * d + p)))
-        var cv = (ctp + p * k + col0).load[width=W]()
+        var cv = (ctp.unsafe_offset(p * k).unsafe_offset(col0)).unsafe_load[width=W]()
         acc = ftz_v[W](mul_add_v[W](xv, cv, acc))
     return acc
 
@@ -1088,7 +1088,7 @@ def host_accumulate(
     var pp = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
     def _chunk(c: Int) {imm x, imm labels, imm weights, imm pp, imm n, imm d, imm k, imm cd, imm stride, imm sum_scale, imm weight_scale}:
-        var base = pp + c * stride
+        var base = pp.unsafe_offset(c * stride)
         var r0 = c * ACCUMULATE_CHUNK
         var r1 = min(r0 + ACCUMULATE_CHUNK, n)
         for row in range(r0, r1):
@@ -1100,9 +1100,9 @@ def host_accumulate(
                     # THE SABOTAGE ARM: one extra unit per cell. Wrong on
                     # purpose; see KMEANS_ORACLE_HOST_SABOTAGE.
                     q = q + Int32(1)
-                base[label * d + f] = base[label * d + f] + q
+                base[unsafe_offset=label * d + f] = base[unsafe_offset=label * d + f] + q
             var qw = Int32(w * weight_scale)
-            base[cd + label] = base[cd + label] + qw
+            base[unsafe_offset=cd + label] = base[unsafe_offset=cd + label] + qw
 
     host_cells(_chunk, n_chunks, 4 * ACCUMULATE_CHUNK * (d + 1))
     for c in range(cd):
@@ -1250,8 +1250,8 @@ def host_fit_main_ptr[with_init: Bool = True](
                 # `!=` for every input (+-0.0 is classic, any other value or
                 # NaN is scalable). docs/MODULAR_ASKS.md has the ask.
                 var oversampling_slot = stack_allocation[1, Float64]()
-                oversampling_slot.store[volatile=True](oversampling_factor)
-                var oversampling_bits = oversampling_slot.bitcast[UInt64]().load[
+                oversampling_slot.unsafe_store[volatile=True](oversampling_factor)
+                var oversampling_bits = oversampling_slot.unsafe_bitcast[UInt64]().unsafe_load[
                     volatile=True
                 ]() & UInt64(0x7FFFFFFFFFFFFFFF)
                 var scalable = (
@@ -1376,26 +1376,26 @@ def host_spread_squares(x: HostF32Ptr, n: Int, d: Int) -> List[Float32]:
     def sums(b: Int) {imm x, imm pp, imm n, imm d}:
         for r in range(b * SUM_SCALE_CHUNK, min(n, (b + 1) * SUM_SCALE_CHUNK)):
             for f in range(d):
-                pp[b * d + f] = spread_sum_step(pp[b * d + f], x[r * d + f])
+                pp[unsafe_offset=b * d + f] = spread_sum_step(pp[unsafe_offset=b * d + f], x[unsafe_offset=r * d + f])
 
     host_cells(sums, n_chunks, 2 * d * SUM_SCALE_CHUNK)
     for f in range(d):  # small-loop(the features' chunk partials, once per fit)
         var acc = Float32(0.0)
         for b in range(n_chunks):
-            acc = spread_sum_step(acc, pp[b * d + f])
-            pp[b * d + f] = Float32(0.0)
-        pm[f] = identical_div(acc, Float32(n))
+            acc = spread_sum_step(acc, pp[unsafe_offset=b * d + f])
+            pp[unsafe_offset=b * d + f] = Float32(0.0)
+        pm[unsafe_offset=f] = identical_div(acc, Float32(n))
 
     def about_mean(b: Int) {imm x, imm pp, imm pm, imm n, imm d}:
         for r in range(b * SUM_SCALE_CHUNK, min(n, (b + 1) * SUM_SCALE_CHUNK)):
             for f in range(d):
-                pp[b * d + f] = spread_square_step(pp[b * d + f], x[r * d + f], pm[f])
+                pp[unsafe_offset=b * d + f] = spread_square_step(pp[unsafe_offset=b * d + f], x[unsafe_offset=r * d + f], pm[unsafe_offset=f])
 
     host_cells(about_mean, n_chunks, 4 * d * SUM_SCALE_CHUNK)
     for f in range(d):  # small-loop(the features' chunk partials, once per fit)
         var acc = Float32(0.0)
         for b in range(n_chunks):
-            acc = spread_sum_step(acc, pp[b * d + f])
+            acc = spread_sum_step(acc, pp[unsafe_offset=b * d + f])
         squares[f] = identical_div(acc, Float32(1.0))
     _ = len(parts) + len(mean)  # read through their addresses above
     return squares^

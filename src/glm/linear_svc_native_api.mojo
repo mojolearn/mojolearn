@@ -136,7 +136,7 @@ independent 0/1 target writes replace the old boundary's scalar data loop.
         var target_ptr = target.unsafe_ptr()
         var selected = o.first_class + fit
         def encode(row: Int) {imm codes, imm target_ptr, imm selected}:
-            target_ptr[row] = Float32(1.0) if Int(codes[row]) == selected else Float32(0.0)
+            target_ptr[unsafe_offset=row] = Float32(1.0) if Int(codes[unsafe_offset=row]) == selected else Float32(0.0)
         host_parallelize(encode, o.rows, 2 * o.rows)
         var weights = List[Float32](length=width, fill=0)
         var info = List[Float32](length=2, fill=0)
@@ -148,7 +148,7 @@ independent 0/1 target writes replace the old boundary's scalar data loop.
         var iterations = K.fit(request)
         if state.history != 0:
             history_at(state.history)[].end_group()  # store_history: this machine's rows end here (lane w530-t11)
-        unsafe_memcpy(dest=state.coefficients.unsafe_ptr() + fit * width,
+        unsafe_memcpy(dest=state.coefficients.unsafe_ptr().unsafe_offset(fit * width),
             src=weights.unsafe_ptr(), count=width)
         state.info[3 * fit] = info[0]
         state.info[3 * fit + 1] = info[1]
@@ -179,18 +179,18 @@ def _linear_svc_pack_words(values: List[Float32], fits: Int, features: Int, inte
     def pack(index: Int) {imm source, imm weights, imm coefficients, imm intercepts, imm width, imm features, imm fits, imm intercept}:
         var row = index // width
         var column = index % width
-        var value = source[index]
-        weights[row + fits * column] = value
+        var value = source[unsafe_offset=index]
+        weights[unsafe_offset=row + fits * column] = value
         if column < features:
-            coefficients[row * features + column] = value
+            coefficients[unsafe_offset=row * features + column] = value
         elif intercept:
-            intercepts[row] = value
+            intercepts[unsafe_offset=row] = value
     host_parallelize(pack, fits * width, 4 * fits * width)
     _ = values
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def linear_svc_dispatch[K: QnNativeKernels, Ovr: LinearSvcOvrKernels](operation: Int,
@@ -212,14 +212,14 @@ def linear_svc_dispatch[K: QnNativeKernels, Ovr: LinearSvcOvrKernels](operation:
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var options = LinearSvcOptions(_word(pp, 0), _word(pp, 1), _word(pp, 2),
                 _word(pp, 3), _word(pp, 4), _word(pp, 5), _word(pp, 6),
-                _word(pp, 7) != 0, _word(pp, 8) != 0, _word(pp, 9), f[0], f[1], f[2], f[3], f[4])
+                _word(pp, 7) != 0, _word(pp, 8) != 0, _word(pp, 9), f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4])
             var state = MutPointer[LinearSvcFitState, MutUntrackedOrigin](unsafe_from_address=_word(aa, 3))
             if len(state[].coefficients) != options.fits * (options.features + Int(options.intercept)) or len(state[].info) != 3 * options.fits:
                 raise Error("LinearSVC native ABI: OVR owner shape differs from request")
             Ovr.fit(LinearSvcFitRequest(_word(aa, 0), _word(aa, 1), _word(aa, 2), options.copy()), state[])
         else:
             raise Error("LinearSVC native ABI: unknown operation")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

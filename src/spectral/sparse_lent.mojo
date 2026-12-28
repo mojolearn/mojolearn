@@ -158,7 +158,7 @@ def operand_there(address: Int, dtype: Int) -> Bool:
     if address == 0:
         return False
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
-        return on_device(Int(_I64H(unsafe_from_address=address)[_DESC_DTYPE]))
+        return on_device(Int(_I64H(unsafe_from_address=address)[unsafe_offset=_DESC_DTYPE]))
     return on_device(dtype)
 
 
@@ -178,8 +178,8 @@ struct HomeOperand(Movable):
         self.dtype = dtype
         var given = _I64H(unsafe_from_address=address)
         for k in range(_DESC_WORDS):  # small-loop(the descriptor's words)
-            self.desc.append(given[k])
-        self.words = lent_home(Int(given[_DESC_DATA]), Int(given[3]))
+            self.desc.append(given[unsafe_offset=k])
+        self.words = lent_home(Int(given[unsafe_offset=_DESC_DATA]), Int(given[unsafe_offset=3]))
         self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
         self.desc[_DESC_DTYPE] = Int64(MEMBER_F32)
 
@@ -338,7 +338,7 @@ def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises
 
 
 def _coo(address: Int, dtype: Int) -> Bool:
-    return (dtype & SPARSE_LAYOUT_BIT) != 0 and Int(_I64H(unsafe_from_address=address)[0]) == SPARSE_COO
+    return (dtype & SPARSE_LAYOUT_BIT) != 0 and Int(_I64H(unsafe_from_address=address)[unsafe_offset=0]) == SPARSE_COO
 
 
 struct SolveMatrix[DEVICE: Bool](Movable):

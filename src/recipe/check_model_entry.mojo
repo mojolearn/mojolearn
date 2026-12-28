@@ -70,7 +70,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(the bytes of one path, name or digest, once per command)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -225,12 +225,12 @@ def check_model_read(path: String, expected_sha: String, mut bytes: List[UInt8],
 
 def _check_model(a: _IntP, q: _IntP) raises -> String:
     """The command (module note), its report as one JSON text."""
-    var path = _text_at(a[1], q[1])
+    var path = _text_at(a[unsafe_offset=1], q[unsafe_offset=1])
     if path.byte_length() == 0:
         raise Error("TypeError: verification.check_model: path is the path of a saved model (str)")
-    var inputs = _text_at(a[2], q[2])
-    var expected_class = _text_at(a[4], q[4])
-    var expected_sha = _text_at(a[6], q[6])
+    var inputs = _text_at(a[unsafe_offset=2], q[unsafe_offset=2])
+    var expected_class = _text_at(a[unsafe_offset=4], q[unsafe_offset=4])
+    var expected_sha = _text_at(a[unsafe_offset=6], q[unsafe_offset=6])
     var head = String("{\"format\": ") + np_json_text(String(CHECK_MODEL_FORMAT))
     # 1. the file's bytes and their digest; a file whose digest is not the expected one is TAMPERED, nothing runs
     var bytes = List[UInt8]()
@@ -259,14 +259,14 @@ def _check_model(a: _IntP, q: _IntP) raises -> String:
         var words_a = List[Int](length=CHECK_ADDRESSES, fill=0)
         var words_q = List[Int](length=CHECK_INTS, fill=0)
         words_a[1] = rows.address
-        words_a[2] = a[3]  # method (a lent TEXT, 0: None)
-        words_a[3] = a[5]  # library
+        words_a[2] = a[unsafe_offset=3]  # method (a lent TEXT, 0: None)
+        words_a[3] = a[unsafe_offset=5]  # library
         words_q[1] = rows.rows
         words_q[2] = rows.cols
         words_q[3] = rows.dtype
         words_q[4] = rows.rank
-        words_q[5] = q[3]
-        words_q[6] = q[5]
+        words_q[5] = q[unsafe_offset=3]
+        words_q[6] = q[unsafe_offset=5]
         words_q[7] = handle
         words_q[9] = CHECK_NONE
         var check_text = check_state_text(_IntP(unsafe_from_address=Int(words_a.unsafe_ptr())),
@@ -305,10 +305,10 @@ def check_model_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var text = _check_model(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: verification.check_model entry: the answer has " + String(length)
-                + " bytes, the buffer holds " + String(q[0]))
-        var dst = _U8P(unsafe_from_address=a[0])
+                + " bytes, the buffer holds " + String(q[unsafe_offset=0]))
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
         unsafe_memcpy(dest=dst, src=src, count=length)
         _ = bytes

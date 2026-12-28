@@ -89,7 +89,7 @@ def border_table_kernel(tab: MutPointer[UInt64, MutAnyOrigin], n: Int32, border_
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while i < Int(n):
-        tab[i] = border_table_entry(i, Int(border_type))
+        tab[unsafe_offset=i] = border_table_entry(i, Int(border_type))
         i += stride
 
 
@@ -123,11 +123,11 @@ def border_types_columns_kernel(
     if c >= Int(n_cols):
         return
     var hc = Int(heap_cap)
-    counts[c] = Int32(
+    counts[unsafe_offset=c] = Int32(
         border_type_column(
-            Int(border_type), keys + c * Int(sn), Int(valid[c]), Int(budget[c]), tab,
-            h_start + c * hc, h_end + c * hc, h_split + c * hc, h_score + c * hc,
-            f64s + c * Int(f64_stride), i32s + c * Int(i32_stride),
-            uniq + c * Int(uniq_stride), dst + c * Int(out_cap),
+            Int(border_type), keys.unsafe_offset(c * Int(sn)), Int(valid[unsafe_offset=c]), Int(budget[unsafe_offset=c]), tab,
+            h_start.unsafe_offset(c * hc), h_end.unsafe_offset(c * hc), h_split.unsafe_offset(c * hc), h_score.unsafe_offset(c * hc),
+            f64s.unsafe_offset(c * Int(f64_stride)), i32s.unsafe_offset(c * Int(i32_stride)),
+            uniq.unsafe_offset(c * Int(uniq_stride)), dst.unsafe_offset(c * Int(out_cap)),
         )
     )

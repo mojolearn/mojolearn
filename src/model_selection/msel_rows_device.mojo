@@ -56,7 +56,7 @@ def _word(ctx: DeviceContext, mut d_word: DeviceBuffer[DType.int32], slot: Int) 
     var h = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_word)
     ctx.synchronize()
-    var v = Int(h.unsafe_ptr()[slot])
+    var v = Int(h.unsafe_ptr()[unsafe_offset=slot])
     _ = h^
     return v
 
@@ -248,8 +248,8 @@ def _ranked(ctx: DeviceContext, mut d_keys: DeviceBuffer[DType.uint64], mut d_co
         ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_counts)
         ctx.synchronize()
         var digit = 0
-        while digit < 255 and rank > Int(h.unsafe_ptr()[digit]):  # small-loop(the values of a byte)
-            rank -= Int(h.unsafe_ptr()[digit])
+        while digit < 255 and rank > Int(h.unsafe_ptr()[unsafe_offset=digit]):  # small-loop(the values of a byte)
+            rank -= Int(h.unsafe_ptr()[unsafe_offset=digit])
             digit += 1
         prefix = (prefix << UInt64(8)) | UInt64(digit)
     _ = h^
@@ -384,11 +384,11 @@ def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: In
                 break
         var h = ctx.enqueue_create_host_buffer[DType.uint64](2)
         ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_low)
-        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr() + 1, src_buf=d_high)
+        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr().unsafe_offset(1), src_buf=d_high)
         ctx.synchronize()
         var into = _U64(unsafe_from_address=bounds)
-        into.unsafe_store(0, self_key_word(h.unsafe_ptr()[0]))
-        into.unsafe_store(1, self_key_word(h.unsafe_ptr()[1]))
+        into.unsafe_store(0, self_key_word(h.unsafe_ptr()[unsafe_offset=0]))
+        into.unsafe_store(1, self_key_word(h.unsafe_ptr()[unsafe_offset=1]))
         _ = h^
         _ = d_high^
     ctx.synchronize()
@@ -512,14 +512,14 @@ def device_pair_rows(ctx: DeviceContext, codes: Int, rows: Int, starts: Int, upp
     var h_counts = ctx.enqueue_create_host_buffer[DType.int32](k + 1)
     ctx.enqueue_copy(dst_ptr=h_counts.unsafe_ptr(), src_buf=d_counts)
     ctx.synchronize()
-    if h_counts.unsafe_ptr()[k] != Int32(0):
+    if h_counts.unsafe_ptr()[unsafe_offset=k] != Int32(0):
         raise Error(String(MSEL_ROWS_CODE_WORDS))
     for c in range(k):  # small-loop(the classes)
-        first[c + 1] = first[c] + Int(h_counts.unsafe_ptr()[c])
+        first[c + 1] = first[c] + Int(h_counts.unsafe_ptr()[unsafe_offset=c])
     msel_pair_starts(first, k, starts)
     var h_first = ctx.enqueue_create_host_buffer[DType.int32](k + 1)
     for c in range(k + 1):  # small-loop(the classes)
-        h_first.unsafe_ptr()[c] = Int32(first[c])
+        h_first.unsafe_ptr()[unsafe_offset=c] = Int32(first[c])
     var d_first = ctx.enqueue_create_buffer[DType.int32](k + 1)
     var d_starts = ctx.enqueue_create_buffer[DType.int64](pairs + 1)
     ctx.enqueue_copy(dst_buf=d_first, src_ptr=h_first.unsafe_ptr())
@@ -610,8 +610,8 @@ def device_rows_equal(ctx: DeviceContext, a: Int, b: Int, index: Int, dst: Int, 
     if dst != 0:
         ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=dst), src_buf=d_dst)
     ctx.synchronize()
-    var count = Int(h.unsafe_ptr()[0])
-    var bad = h.unsafe_ptr()[1] != Int32(0)
+    var count = Int(h.unsafe_ptr()[unsafe_offset=0])
+    var bad = h.unsafe_ptr()[unsafe_offset=1] != Int32(0)
     _ = h^
     _ = d_a^
     _ = d_b^
@@ -668,11 +668,11 @@ def device_class_counts(ctx: DeviceContext, codes: Int, index: Int, counts: Int,
     var h = ctx.enqueue_create_host_buffer[DType.int32](k + 2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_counts)
     ctx.synchronize()
-    var none = Int(h.unsafe_ptr()[k])
-    var bad = h.unsafe_ptr()[k + 1] != Int32(0)
+    var none = Int(h.unsafe_ptr()[unsafe_offset=k])
+    var bad = h.unsafe_ptr()[unsafe_offset=k + 1] != Int32(0)
     if not bad:
         for c in range(k):  # small-loop(the classes)
-            into.unsafe_store(c, h.unsafe_ptr()[c])
+            into.unsafe_store(c, h.unsafe_ptr()[unsafe_offset=c])
     _ = h^
     _ = d_codes^
     _ = d_index^

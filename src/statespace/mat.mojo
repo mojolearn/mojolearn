@@ -22,14 +22,14 @@ def mirror_lower(a: SP, n: Int):
     """Copy the strict lower triangle of the n x n matrix at `a` onto its upper triangle."""
     for i in range(n):
         for j in range(i):
-            a[j * n + i] = a[i * n + j]
+            a[unsafe_offset=j * n + i] = a[unsafe_offset=i * n + j]
 
 
 @always_inline
 def copy_words(dst: SP, src: SP, count: Int):
     """dst[0 .. count) = src[0 .. count), each word flushed."""
     for i in range(count):
-        dst[i] = sload(src, i)
+        dst[unsafe_offset=i] = sload(src, i)
 
 
 @always_inline
@@ -44,16 +44,16 @@ def chol_lower[W: Int](a: SP, n: Int) -> Int:
     """In place: the lower Cholesky factor L of the symmetric n x n matrix at `a` (its lower triangle is read; the
     strict upper triangle is set to 0). Returns 0, or k + 1 when pivot k is not positive (module docstring)."""
     for k in range(n):
-        var d = ssub(a[k * n + k], tdot[W](a + k * n, 1, a + k * n, 1, k))
+        var d = ssub(a[unsafe_offset=k * n + k], tdot[W](a.unsafe_offset(k * n), 1, a.unsafe_offset(k * n), 1, k))
         if not (d > Float32(0.0)):
             return k + 1
         var lkk = ssqrt(d)
-        a[k * n + k] = lkk
+        a[unsafe_offset=k * n + k] = lkk
         for i in range(k + 1, n):
-            a[i * n + k] = sdiv(ssub(a[i * n + k], tdot[W](a + i * n, 1, a + k * n, 1, k)), lkk)
+            a[unsafe_offset=i * n + k] = sdiv(ssub(a[unsafe_offset=i * n + k], tdot[W](a.unsafe_offset(i * n), 1, a.unsafe_offset(k * n), 1, k)), lkk)
     for i in range(n):
         for j in range(i + 1, n):
-            a[i * n + j] = Float32(0.0)
+            a[unsafe_offset=i * n + j] = Float32(0.0)
     return 0
 
 
@@ -67,21 +67,21 @@ def chol_psd[W: Int](a: SP, n: Int) -> Int:
     column (L_kk = L_ik = 0: the matrix is singular there, as a structural model's Q is on its lagged seasonal
     states). No jitter, no pivoting."""
     for k in range(n):
-        if a[k * n + k] < Float32(0.0):
+        if a[unsafe_offset=k * n + k] < Float32(0.0):
             return k + 1
     for k in range(n):
-        var d = ssub(a[k * n + k], tdot[W](a + k * n, 1, a + k * n, 1, k))
+        var d = ssub(a[unsafe_offset=k * n + k], tdot[W](a.unsafe_offset(k * n), 1, a.unsafe_offset(k * n), 1, k))
         if d > Float32(0.0):
             var lkk = ssqrt(d)
-            a[k * n + k] = lkk
+            a[unsafe_offset=k * n + k] = lkk
             for i in range(k + 1, n):
-                a[i * n + k] = sdiv(ssub(a[i * n + k], tdot[W](a + i * n, 1, a + k * n, 1, k)), lkk)
+                a[unsafe_offset=i * n + k] = sdiv(ssub(a[unsafe_offset=i * n + k], tdot[W](a.unsafe_offset(i * n), 1, a.unsafe_offset(k * n), 1, k)), lkk)
         else:
             for i in range(k, n):
-                a[i * n + k] = Float32(0.0)
+                a[unsafe_offset=i * n + k] = Float32(0.0)
     for i in range(n):
         for j in range(i + 1, n):
-            a[i * n + j] = Float32(0.0)
+            a[unsafe_offset=i * n + j] = Float32(0.0)
     return 0
 
 
@@ -98,12 +98,12 @@ def chol_solve_cols[W: Int](l: SP, n: Int, b: SP, cols: Int):
     solve L y = b, then the backward solve L' x = y; each inner sum is a `tdot` over the solved rows."""
     for c in range(cols):
         for k in range(n):
-            var s = tdot[W](l + k * n, 1, b + c, cols, k)
-            b[k * cols + c] = sdiv(ssub(b[k * cols + c], s), l[k * n + k])
+            var s = tdot[W](l.unsafe_offset(k * n), 1, b.unsafe_offset(c), cols, k)
+            b[unsafe_offset=k * cols + c] = sdiv(ssub(b[unsafe_offset=k * cols + c], s), l[unsafe_offset=k * n + k])
         var kb = n - 1
         while kb >= 0:
-            var s = tdot[W](l + (kb + 1) * n + kb, n, b + (kb + 1) * cols + c, cols, n - 1 - kb)
-            b[kb * cols + c] = sdiv(ssub(b[kb * cols + c], s), l[kb * n + kb])
+            var s = tdot[W](l.unsafe_offset((kb + 1) * n).unsafe_offset(kb), n, b.unsafe_offset((kb + 1) * cols).unsafe_offset(c), cols, n - 1 - kb)
+            b[unsafe_offset=kb * cols + c] = sdiv(ssub(b[unsafe_offset=kb * cols + c], s), l[unsafe_offset=kb * n + kb])
             kb -= 1
 
 
@@ -111,8 +111,8 @@ def chol_solve_cols[W: Int](l: SP, n: Int, b: SP, cols: Int):
 def chol_forward_vec[W: Int](l: SP, n: Int, v: SP, dst: SP):
     """dst = L^{-1} v (forward solve, L lower at `l`)."""
     for k in range(n):
-        var s = tdot[W](l + k * n, 1, dst, 1, k)
-        dst[k] = sdiv(ssub(sload(v, k), s), l[k * n + k])
+        var s = tdot[W](l.unsafe_offset(k * n), 1, dst, 1, k)
+        dst[unsafe_offset=k] = sdiv(ssub(sload(v, k), s), l[unsafe_offset=k * n + k])
 
 
 @always_inline
@@ -124,13 +124,13 @@ def gj_inverse[W: Int](a: SP, n: Int, aug: SP, dst: SP) -> Int:
     var w2 = 2 * n
     for i in range(n):
         for j in range(n):
-            aug[i * w2 + j] = sload(a, i * n + j)
-            aug[i * w2 + n + j] = Float32(1.0) if i == j else Float32(0.0)
+            aug[unsafe_offset=i * w2 + j] = sload(a, i * n + j)
+            aug[unsafe_offset=i * w2 + n + j] = Float32(1.0) if i == j else Float32(0.0)
     for k in range(n):
         var best = k
-        var best_abs = abs(aug[k * w2 + k])
+        var best_abs = abs(aug[unsafe_offset=k * w2 + k])
         for r in range(k + 1, n):
-            var v = abs(aug[r * w2 + k])
+            var v = abs(aug[unsafe_offset=r * w2 + k])
             if v > best_abs:
                 best = r
                 best_abs = v
@@ -138,21 +138,21 @@ def gj_inverse[W: Int](a: SP, n: Int, aug: SP, dst: SP) -> Int:
             return k + 1
         if best != k:
             for j in range(w2):
-                var t = aug[k * w2 + j]
-                aug[k * w2 + j] = aug[best * w2 + j]
-                aug[best * w2 + j] = t
-        var piv = aug[k * w2 + k]
+                var t = aug[unsafe_offset=k * w2 + j]
+                aug[unsafe_offset=k * w2 + j] = aug[unsafe_offset=best * w2 + j]
+                aug[unsafe_offset=best * w2 + j] = t
+        var piv = aug[unsafe_offset=k * w2 + k]
         for j in range(w2):
-            aug[k * w2 + j] = sdiv(aug[k * w2 + j], piv)
+            aug[unsafe_offset=k * w2 + j] = sdiv(aug[unsafe_offset=k * w2 + j], piv)
         for r in range(n):
             if r == k:
                 continue
-            var f = aug[r * w2 + k]
+            var f = aug[unsafe_offset=r * w2 + k]
             for j in range(w2):
-                aug[r * w2 + j] = ssub(aug[r * w2 + j], smul(f, aug[k * w2 + j]))
+                aug[unsafe_offset=r * w2 + j] = ssub(aug[unsafe_offset=r * w2 + j], smul(f, aug[unsafe_offset=k * w2 + j]))
     for i in range(n):
         for j in range(n):
-            dst[i * n + j] = aug[i * w2 + n + j]
+            dst[unsafe_offset=i * n + j] = aug[unsafe_offset=i * w2 + n + j]
     return 0
 
 
@@ -161,7 +161,7 @@ def mat_mul[W: Int](a: SP, b: SP, dst: SP, rows: Int, inner: Int, cols: Int):
     """dst (rows x cols) = A (rows x inner) B (inner x cols); dst must not alias a or b."""
     for i in range(rows):
         for j in range(cols):
-            dst[i * cols + j] = tdot[W](a + i * inner, 1, b + j, cols, inner)
+            dst[unsafe_offset=i * cols + j] = tdot[W](a.unsafe_offset(i * inner), 1, b.unsafe_offset(j), cols, inner)
 
 
 @always_inline
@@ -170,7 +170,7 @@ def sym_mul_bt_add[W: Int](a: SP, b: SP, c: SP, dst: SP, n: Int, inner: Int):
     mirrored."""
     for i in range(n):
         for j in range(i + 1):
-            dst[i * n + j] = sadd(tdot[W](a + i * inner, 1, b + j * inner, 1, inner), sload(c, i * n + j))
+            dst[unsafe_offset=i * n + j] = sadd(tdot[W](a.unsafe_offset(i * inner), 1, b.unsafe_offset(j * inner), 1, inner), sload(c, i * n + j))
     mirror_lower(dst, n)
 
 
@@ -185,34 +185,34 @@ def tria[WT: Int](a: SP, k: Int, c: Int, v: SP):
     R_jj < 0 negates row j of R. Every sum over the k - j rows is a `tdot[WT]` (k <= WT)."""
     for j in range(c):
         var rows = k - j
-        var col = a + j * c + j
+        var col = a.unsafe_offset(j * c).unsafe_offset(j)
         var nrm2 = tdot[WT](col, c, col, c, rows)
         if not (nrm2 > Float32(0.0)):
             continue
         var nrm = ssqrt(nrm2)
-        var alpha = nrm if a[j * c + j] < Float32(0.0) else -nrm
+        var alpha = nrm if a[unsafe_offset=j * c + j] < Float32(0.0) else -nrm
         for i in range(rows):
-            v[i] = a[(j + i) * c + j]
-        v[0] = ssub(v[0], alpha)
+            v[unsafe_offset=i] = a[unsafe_offset=(j + i) * c + j]
+        v[unsafe_offset=0] = ssub(v[unsafe_offset=0], alpha)
         var vv = tdot[WT](v, 1, v, 1, rows)
         if vv > Float32(0.0):
             for l in range(j + 1, c):
-                var dotv = tdot[WT](v, 1, a + j * c + l, c, rows)
+                var dotv = tdot[WT](v, 1, a.unsafe_offset(j * c).unsafe_offset(l), c, rows)
                 var tau = sdiv(smul(Float32(2.0), dotv), vv)
                 for i in range(rows):
-                    a[(j + i) * c + l] = ssub(a[(j + i) * c + l], smul(tau, v[i]))
-        a[j * c + j] = alpha
+                    a[unsafe_offset=(j + i) * c + l] = ssub(a[unsafe_offset=(j + i) * c + l], smul(tau, v[unsafe_offset=i]))
+        a[unsafe_offset=j * c + j] = alpha
         for i in range(1, rows):
-            a[(j + i) * c + j] = Float32(0.0)
+            a[unsafe_offset=(j + i) * c + j] = Float32(0.0)
     for i in range(c):
-        if a[i * c + i] < Float32(0.0):
+        if a[unsafe_offset=i * c + i] < Float32(0.0):
             for j in range(i, c):
-                if a[i * c + j] != Float32(0.0):
-                    a[i * c + j] = -a[i * c + j]
+                if a[unsafe_offset=i * c + j] != Float32(0.0):
+                    a[unsafe_offset=i * c + j] = -a[unsafe_offset=i * c + j]
     for i in range(c):
         for j in range(i + 1, c):
-            a[j * c + i] = a[i * c + j]
-            a[i * c + j] = Float32(0.0)
+            a[unsafe_offset=j * c + i] = a[unsafe_offset=i * c + j]
+            a[unsafe_offset=i * c + j] = Float32(0.0)
 
 
 @always_inline
@@ -221,23 +221,23 @@ def chol_rank1(l: SP, n: Int, u: SP, downdate: Bool) -> Int:
     PINNED DECISION: each new pivot r_k^2 = L_kk^2 +- u_k^2 must be > 0 and L_kk > 0 (strict, on the flushed word);
     otherwise it stops and returns k + 1 (the caller refuses by name)."""
     for k in range(n):
-        var lkk = l[k * n + k]
+        var lkk = l[unsafe_offset=k * n + k]
         if not (lkk > Float32(0.0)):
             return k + 1
-        var uk2 = smul(u[k], u[k])
+        var uk2 = smul(u[unsafe_offset=k], u[unsafe_offset=k])
         var r2 = ssub(smul(lkk, lkk), uk2) if downdate else sadd(smul(lkk, lkk), uk2)
         if not (r2 > Float32(0.0)):
             return k + 1
         var r = ssqrt(r2)
         var cc = sdiv(r, lkk)
-        var s = sdiv(u[k], lkk)
-        l[k * n + k] = r
+        var s = sdiv(u[unsafe_offset=k], lkk)
+        l[unsafe_offset=k * n + k] = r
         for i in range(k + 1, n):
-            var su = smul(s, u[i])
-            var num = ssub(l[i * n + k], su) if downdate else sadd(l[i * n + k], su)
+            var su = smul(s, u[unsafe_offset=i])
+            var num = ssub(l[unsafe_offset=i * n + k], su) if downdate else sadd(l[unsafe_offset=i * n + k], su)
             var lik = sdiv(num, cc)
-            l[i * n + k] = lik
-            u[i] = ssub(smul(cc, u[i]), smul(s, lik))
+            l[unsafe_offset=i * n + k] = lik
+            u[unsafe_offset=i] = ssub(smul(cc, u[unsafe_offset=i]), smul(s, lik))
     return 0
 
 
@@ -246,5 +246,5 @@ def lower_times_upper[W: Int](l: SP, n: Int, dst: SP):
     """dst (symmetric) = L L' for the lower n x n factor at `l`: the lower triangle computed, the upper mirrored."""
     for i in range(n):
         for j in range(i + 1):
-            dst[i * n + j] = tdot[W](l + i * n, 1, l + j * n, 1, n)
+            dst[unsafe_offset=i * n + j] = tdot[W](l.unsafe_offset(i * n), 1, l.unsafe_offset(j * n), 1, n)
     mirror_lower(dst, n)

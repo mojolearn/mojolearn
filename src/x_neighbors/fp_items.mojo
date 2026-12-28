@@ -52,7 +52,7 @@ from x_neighbors.fp_cells import (
 def fp_check_item(t: Int, x: BP, part: IP, count: Int):
     """MinMax admission, one item per FP_SCAN_BLOCK block t of the float32
     counts: part[t] = 1 when a value in it is negative or not finite."""
-    var xf = x.bitcast[Float32]()
+    var xf = x.unsafe_bitcast[Float32]()
     var lo = t * FP_SCAN_BLOCK
     var hi = min(lo + FP_SCAN_BLOCK, count)
     var bad = Int32(0)

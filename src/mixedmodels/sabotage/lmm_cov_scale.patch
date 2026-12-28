@@ -8,6 +8,6 @@ index 29a114f85c..4eb8480d5c 100644
      var dof = dfrom_int(n - p) if reml else dfrom_int(n)
 -    var scale = ddiv(rss, dof)
 +    var scale = dmul(UInt64(0x3FEFF7CED916872B), ddiv(rss, dof))  # SABOTAGE (coverage-mixed-lmm-cov-scale)
-     scale_out[0] = scale
+     scale_out[unsafe_offset=0] = scale
      var f_at = 0
      var inv_at = p * p

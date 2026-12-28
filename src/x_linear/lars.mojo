@@ -100,7 +100,7 @@ def _lars_host_blocked_moments(x: FP, y: FP, n: Int, d: Int, fi: Bool, fw: FP, x
         for j in range(d):
             st(fw, xm + j, bm_column_mean_cell(x, n, d, j))
         ym = bm_column_mean_cell(y, n, 1, 0)
-    var mp = fw + xm
+    var mp = fw.unsafe_offset(xm)
     for i in range(d):
         for j in range(i, d):
             var v = centered_gram_v1_cell(x, mp, n, d, i, j)
@@ -313,10 +313,10 @@ def lars_given_targets(mut ip: List[Int], y: Int, n: Int, d: Int, gram: Int, xty
     unsafe_memcpy(dest=words.unsafe_ptr(), src=FP(unsafe_from_address=y), count=n)
     if gram != 0:
         ip[5] |= LARS_GIVEN_GRAM
-        unsafe_memcpy(dest=words.unsafe_ptr() + n, src=FP(unsafe_from_address=gram), count=gram_words)
+        unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(n), src=FP(unsafe_from_address=gram), count=gram_words)
     if xty != 0:
         ip[5] |= LARS_GIVEN_XTY
-        unsafe_memcpy(dest=words.unsafe_ptr() + n + gram_words, src=FP(unsafe_from_address=xty), count=d)
+        unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(n).unsafe_offset(gram_words), src=FP(unsafe_from_address=xty), count=d)
     return words^
 
 

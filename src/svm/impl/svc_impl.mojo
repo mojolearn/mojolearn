@@ -312,7 +312,7 @@ def _svc_fit_staged(
     ctx.synchronize()
     if status_addr != 0:
         var words = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)
-        if words[0] != 0 or words[1] != 0:
+        if words[unsafe_offset=0] != 0 or words[unsafe_offset=1] != 0:
             _ = labels^
             _ = y^
             return model^
@@ -471,7 +471,7 @@ def svc_nan_decision_error(addr: Int, n_rows: Int) -> Error:
     device test flagged them): never run on a finite prediction."""
     var p = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=addr)
     for i in range(n_rows):  # error path only: the first flagged row for the message
-        if p[i] != p[i]:
+        if p[unsafe_offset=i] != p[unsafe_offset=i]:
             return Error(
                 "svm predict: NaN decision value at row " + String(i)
                 + " (floating point overflow; rescale X or lower gamma)"
@@ -503,7 +503,7 @@ def _svc_preds_out(
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words_addr), src_buf=status)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_addr), src_buf=d_preds)
     ctx.synchronize()
-    if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=words_addr)[slot] == mark:
+    if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=words_addr)[unsafe_offset=slot] == mark:
         return True
     card.record_device[DType.float32](ctx, tag + "out", d_preds, n_rows)
     return False

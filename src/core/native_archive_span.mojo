@@ -11,7 +11,7 @@ struct ArchiveSpan(Copyable, Movable):
     def byte(self, at: Int) raises -> Int:
         if at < 0 or at >= self.size:
             raise Error("truncated checkpoint record")
-        return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.address)[at])
+        return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.address)[unsafe_offset=at])
 
     def uint(self, at: Int, width: Int) raises -> Int:
         if at < 0 or width < 1 or width > 8 or at > self.size - width:
@@ -19,7 +19,7 @@ struct ArchiveSpan(Copyable, Movable):
         var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.address)
         var value = UInt64(0)
         for k in range(width):
-            value |= UInt64(bytes[at + k]) << UInt64(8 * k)
+            value |= UInt64(bytes[unsafe_offset=at + k]) << UInt64(8 * k)
         if value > 0x7FFFFFFFFFFFFFFF:
             raise Error("checkpoint size exceeds the supported address range")
         return Int(value)
@@ -35,6 +35,6 @@ struct ArchiveSpan(Copyable, Movable):
         var lhs = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.address)
         var rhs = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=other.address)
         for k in range(self.size):
-            if lhs[k] != rhs[k]:
+            if lhs[unsafe_offset=k] != rhs[unsafe_offset=k]:
                 return False
         return True

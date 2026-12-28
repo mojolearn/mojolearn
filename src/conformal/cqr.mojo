@@ -45,11 +45,11 @@ def cqr_scores(y: F64P, lo: F64P, hi: F64P, m: Int, dst_low: F64P, dst_high: F64
 
     def body(unit: Int) {imm chunk, imm m, imm y, imm lo, imm hi, imm dst_low, imm dst_high, imm dst_sym}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            var a = cqr_low_body(y[i], lo[i])
-            var b = cqr_high_body(y[i], hi[i])
-            dst_low[i] = a
-            dst_high[i] = b
-            dst_sym[i] = dv(cw_cqr_sym(dw(a), dw(b)))
+            var a = cqr_low_body(y[unsafe_offset=i], lo[unsafe_offset=i])
+            var b = cqr_high_body(y[unsafe_offset=i], hi[unsafe_offset=i])
+            dst_low[unsafe_offset=i] = a
+            dst_high[unsafe_offset=i] = b
+            dst_sym[unsafe_offset=i] = dv(cw_cqr_sym(dw(a), dw(b)))
 
     host_parallelize(body, units)
 
@@ -88,8 +88,8 @@ def cqr_calibrate_into(y: F64P, lo: F64P, hi: F64P, m: Int, scores: F64P, sorted
 
     def pair(unit: Int) {imm chunk, imm m, imm lp, imm hp, imm scores}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            scores[2 * i] = lp[i]
-            scores[2 * i + 1] = hp[i]
+            scores[unsafe_offset=2 * i] = lp[unsafe_offset=i]
+            scores[unsafe_offset=2 * i + 1] = hp[unsafe_offset=i]
 
     host_parallelize(pair, units)
     _ = len(low)
@@ -123,8 +123,8 @@ def cqr_intervals(lo: F64P, hi: F64P, n: Int, sorted_low: F64P, sorted_high: F64
 
     def body(unit: Int) {imm chunk, imm n, imm lo, imm hi, imm q_low, imm q_high, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[2 * i] = dv(cw_cqr_lower(dw(lo[i]), dw(q_low)))
-            dst[2 * i + 1] = dv(cw_cqr_upper(dw(hi[i]), dw(q_high)))
+            dst[unsafe_offset=2 * i] = dv(cw_cqr_lower(dw(lo[unsafe_offset=i]), dw(q_low)))
+            dst[unsafe_offset=2 * i + 1] = dv(cw_cqr_upper(dw(hi[unsafe_offset=i]), dw(q_high)))
 
     host_parallelize(body, units)
 

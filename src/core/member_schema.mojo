@@ -1244,8 +1244,8 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # `_size1_notices`); any other size keeps the kind text's refusal below. Only a param with the key pays the test
         var count = lent_len(value)
         if count == 1:
-            var element = lent_f64_ptr(value)[0] if lent_f32_source(value) == 0 else Float64(
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lent_f32_source(value))[0])
+            var element = lent_f64_ptr(value)[unsafe_offset=0] if lent_f32_source(value) == 0 else Float64(
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lent_f32_source(value))[unsafe_offset=0])
             value = SchemaValue(SCHEMA_VALUE_FLOAT, element, String(""))
         elif count == 0 and len(value.exact) == 1:
             value = SchemaValue(SCHEMA_VALUE_FLOAT, Float64(value.exact[0]), String(""))
@@ -1863,7 +1863,7 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         # appended, which the KMeans member read as pairs (wrong centres on the C path).
         var halves = List[Float32](capacity=count)
         for k in range(count):  # small-loop(the elements of one parameter array, once per pack)
-            halves.append(Float32(src[k]))
+            halves.append(Float32(src[unsafe_offset=k]))
         member_words_append_f32(sink.words, Int(halves.unsafe_ptr()), count)
         _ = len(halves)  # read through the address above: named again past the copy
     elif p.pack == SCHEMA_PACK_AUX:
@@ -1871,7 +1871,7 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         sink.aux.append(value.copy())  # a view's four words (lane LENT); `_aux_copy` converts it once
     elif p.pack == SCHEMA_PACK_WORDS:
         for k in range(count):  # small-loop(the elements of one tuple value)
-            _put_at(sink, p.index + k, Float64(Float32(src[k])) if p.round32 else src[k])
+            _put_at(sink, p.index + k, Float64(Float32(src[unsafe_offset=k])) if p.round32 else src[unsafe_offset=k])
     elif p.pack == SCHEMA_PACK_COUNT_TAIL:
         _put_at(sink, p.index, -Float64(count) if lends else Float64(count))
         if p.cols_word >= 0:
@@ -1901,11 +1901,11 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
             # bool or integer array's float64 views, as their bits
             var exact = len(value.exact) == count
             for k in range(count):  # small-loop(the elements of one list value, appended after the words)
-                var whole = value.exact[k] if exact else Int64(src[k])
+                var whole = value.exact[k] if exact else Int64(src[unsafe_offset=k])
                 sink.words.append(bitcast[DType.float64](whole))
         else:
             for k in range(count):  # small-loop(the elements of one list value, appended after the words)
-                sink.words.append(src[k])
+                sink.words.append(src[unsafe_offset=k])
         if p.rank_word >= 0:
             _shape_tail(p, value, count, sink)
     elif p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST:
@@ -1913,7 +1913,7 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         # .fit's permutation): the element count at word k, the elements appended after the option words
         _put_at(sink, p.index, Float64(count))
         for k in range(count):  # small-loop(the elements of one keyword list, once per fit)
-            sink.words.append(src[k])
+            sink.words.append(src[unsafe_offset=k])
     elif p.pack == SCHEMA_PACK_FIT_OPTION:
         # (lane w652) a CONSTRUCTOR's list packed as fit option words (the trees' monotonic_cst, fit_option 8): the
         # element count PLUS ONE at option word k, the elements at k + 1 .., in every fit of the state (C21; the member
@@ -1922,7 +1922,7 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         # from None, so the member refuses it in scikit-learn's shape words instead of fitting it unconstrained
         _option(sink.fit_words, p.index, Float64(count + 1))
         for k in range(count):  # small-loop(the elements of one list value, once per construction)
-            _option(sink.fit_words, p.index + 1 + k, src[k])
+            _option(sink.fit_words, p.index + 1 + k, src[unsafe_offset=k])
 
 
 def _dict_pack(p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):
@@ -1993,10 +1993,10 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     var no_repr = p.elem_text_no_repr.byte_length() > 0 and (value.kind == SCHEMA_VALUE_ARRAY
                                                              or value.text.startswith("'"))
     for k in range(n):  # small-loop(the elements of one list value)
-        var v = numbers[k]
+        var v = numbers[unsafe_offset=k]
         if p.reads == SCHEMA_INT_LIST and _finite(v) and Float64(Int(v)) != v:
             if p.truncate:
-                numbers[k] = Float64(Int(v))
+                numbers[unsafe_offset=k] = Float64(Int(v))
             else:
                 return _refuse(validate, schema_format_at(p.element_text, value, e, finals, at).replace(
                     "{element_type}", "float"))
@@ -2016,21 +2016,21 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
             return _refuse(validate, schema_format_at(p.nonnegative_text, value, e, finals, at))
     if p.elem_nondecreasing:
         for k in range(1, n):  # small-loop(the elements of one list value)
-            if numbers[k] < numbers[k - 1]:
+            if numbers[unsafe_offset=k] < numbers[unsafe_offset=k - 1]:
                 if no_repr:
                     return _refuse(validate, schema_format_at(p.elem_text_no_repr, value, e, finals, at))
                 return _refuse(validate, schema_format_at(p.elem_text, value, e, finals, at))
     if p.sum_one_text.byte_length() > 0:
         var total = 0.0
         for k in range(n):  # small-loop(the elements of one list value, Python's left-to-right sum)
-            total += numbers[k]
+            total += numbers[unsafe_offset=k]
         var gap = total - 1.0 if total >= 1.0 else 1.0 - total
         var scale = total if total >= 1.0 else (1.0 if total > -1.0 else -total)
         if gap > 1e-8 * scale and gap > 1e-5:
             return _refuse(validate, schema_format_at(p.sum_one_text, value, e, finals, at))
     if p.increasing32_text.byte_length() > 0:
         for k in range(1, n):  # small-loop(the elements of one tuple value)
-            if not Float32(numbers[k - 1]) < Float32(numbers[k]):
+            if not Float32(numbers[unsafe_offset=k - 1]) < Float32(numbers[unsafe_offset=k]):
                 return _refuse(validate, schema_format_at(p.increasing32_text, value, e, finals, at))
     if writes:
         # a truncating INT_LIST packs its truncated copy, with no exact words (a truncation may change an element)

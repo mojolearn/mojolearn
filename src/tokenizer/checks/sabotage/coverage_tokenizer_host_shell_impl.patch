@@ -60,15 +60,15 @@
              var a = starts[k]
              for j in range(counts[k]):
                  var v = Int(staged[a + j])
--                dst[at + j] = Int32(v)
-+                dst[at + j] = Int32(v ^ 1)  # SABOTAGE (coverage): every id's low bit flipped
+-                dst[unsafe_offset=at + j] = Int32(v)
++                dst[unsafe_offset=at + j] = Int32(v ^ 1)  # SABOTAGE (coverage): every id's low bit flipped
                  if v > max_id:
                      max_id = v
                  if v > 255:
 @@ -817,6 +836,8 @@
      for b in range(batch):
          var start = lo + (base + b * length) % modulus
-         unsafe_memcpy(dest=dst + b * width, src=src + start, count=width)
+         unsafe_memcpy(dest=dst.unsafe_offset(b * width), src=src.unsafe_offset(start), count=width)
 +        for j in range(width):  # SABOTAGE (coverage): every gathered id's low bit flipped
 +            dst[b * width + j] = dst[b * width + j] ^ 1
      return batch * width

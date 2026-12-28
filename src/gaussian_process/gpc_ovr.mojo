@@ -153,7 +153,7 @@ def gpc_targets_kernel(codes: _GI, y: _GP, seen: _GI, k: Int32, n: Int32):
         var hit = codes.unsafe_load(i) == k
         y.unsafe_store(i, Float32(1.0) if hit else Float32(0.0))
         if hit:
-            _ = Atomic[Int32].min(seen + 1, Int32(i))
+            _ = Atomic[Int32].min(seen.unsafe_offset(1), Int32(i))
         else:
             _ = Atomic[Int32].min(seen, Int32(i))
 
@@ -388,7 +388,7 @@ def gpc_fit_all_device(
         for c in range(g):  # driver-loop: over the group's classes (model structure)
             var dy = pool_y[c].copy()  # a handle copy: the fit's buffer
             ctx.enqueue_function[gpc_targets_kernel](
-                _ip(dcodes), _fp(dy), _ip(dseen) + 2 * c, Int32(class_ks[j0 + c]), Int32(n),
+                _ip(dcodes), _fp(dy), _ip(dseen).unsafe_offset(2 * c), Int32(class_ks[j0 + c]), Int32(n),
                 grid_dim=_blocks(n), block_dim=GPC_STEP_TPB,
             )
             ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=y_addrs[j0 + c]), src_buf=dy)

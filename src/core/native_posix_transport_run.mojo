@@ -98,7 +98,7 @@ def posix_ready_run(fd: Int, writing: Bool, deadline: Float64) raises:
     var words = Array[Int32, 2](fill=Int32(0))
     words[0] = Int32(fd)
     var shorts = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
-    shorts[2] = Int16(4 if writing else 1)  # POLLOUT / POLLIN
+    shorts[unsafe_offset=2] = Int16(4 if writing else 1)  # POLLOUT / POLLIN
     while True:  # driver-loop: bounded native readiness wait
         var milliseconds = -1
         if deadline >= 0:
@@ -106,7 +106,7 @@ def posix_ready_run(fd: Int, writing: Bool, deadline: Float64) raises:
             if remaining <= 0:
                 raise Error("transport: operation timed out")
             milliseconds = Int(min(ceil(remaining * 1000.0), 2147483647.0))
-        shorts[3] = 0
+        shorts[unsafe_offset=3] = 0
         var status = c_int(0)
         comptime if CompilationTarget.is_macos():
             status = external_call["poll", c_int](words.unsafe_ptr(), c_uint(1), c_int(milliseconds))
@@ -114,7 +114,7 @@ def posix_ready_run(fd: Int, writing: Bool, deadline: Float64) raises:
             status = external_call["poll", c_int](words.unsafe_ptr(), c_size_t(1), c_int(milliseconds))
         var number = posix_errno()
         if status > 0:
-            if (shorts[3] & 32) != 0:  # POLLNVAL
+            if (shorts[unsafe_offset=3] & 32) != 0:  # POLLNVAL
                 raise Error("transport: invalid socket descriptor")
             return  # read/write/getsockopt reports EOF and other socket errors.
         if status == 0:
@@ -134,9 +134,9 @@ def posix_transfer_run(fd: Int, pointer: PosixBytes, count: Int, timeout: Float6
             var flags = 0
             comptime if CompilationTarget.is_linux():
                 flags = 0x4000  # MSG_NOSIGNAL
-            done = external_call["send", Int](c_int(fd), pointer + offset, c_size_t(count - offset), c_int(flags))
+            done = external_call["send", Int](c_int(fd), pointer.unsafe_offset(offset), c_size_t(count - offset), c_int(flags))
         else:
-            done = external_call["recv", Int](c_int(fd), pointer + offset, c_size_t(count - offset), c_int(0))
+            done = external_call["recv", Int](c_int(fd), pointer.unsafe_offset(offset), c_size_t(count - offset), c_int(0))
         if done > 0:
             offset += done
         elif done == 0:

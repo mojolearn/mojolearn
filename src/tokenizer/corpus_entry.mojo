@@ -128,7 +128,7 @@ def _text(address: Int, count: Int) raises -> String:
     var raw = List[UInt8](capacity=count)
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(count):  # small-loop(the bytes of one text argument, once per call)
-        raw.append(src[i])
+        raw.append(src[unsafe_offset=i])
     var text = String(StringSlice(unsafe_from_utf8=Span(raw)))
     _ = len(raw)
     return text^
@@ -153,13 +153,13 @@ struct _Vocabulary(Movable):
 
 
 def _vocabulary(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int64, MutUntrackedOrigin]) raises -> _Vocabulary:
-    if Int(p[5]) != 0:
-        return _Vocabulary(3, String(""), String(""), Int(p[5]))
-    if a[2] == 0:
+    if Int(p[unsafe_offset=5]) != 0:
+        return _Vocabulary(3, String(""), String(""), Int(p[unsafe_offset=5]))
+    if a[unsafe_offset=2] == 0:
         return _Vocabulary(0, String(""), String(""), 0)
-    var first = _text(a[2], Int(p[3]))
-    if Int(p[4]) >= 0 and a[3] != 0:
-        return _Vocabulary(2, first^, _text(a[3], Int(p[4])), 0)
+    var first = _text(a[unsafe_offset=2], Int(p[unsafe_offset=3]))
+    if Int(p[unsafe_offset=4]) >= 0 and a[unsafe_offset=3] != 0:
+        return _Vocabulary(2, first^, _text(a[unsafe_offset=3], Int(p[unsafe_offset=4])), 0)
     return _Vocabulary(1, first^, String(""), 0)
 
 
@@ -220,7 +220,7 @@ def _stored_schedule(handle: Int) raises -> String:
     var n = view.rows * view.cols if view.given() else 0
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data)
     var end = 0
-    while end < n and Int(src[end]) != 0:  # small-loop(the schedule's JSON bytes, up to its NUL)
+    while end < n and Int(src[unsafe_offset=end]) != 0:  # small-loop(the schedule's JSON bytes, up to its NUL)
         end += 1
     return _text(view.data, end)
 
@@ -295,7 +295,7 @@ def _prepare(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int64, MutUnt
     """`_prepare` (:154-214), in its order after the schema's checks (device, the five sizes, progress): vocab
     'bytes' refused, the cache directory, the corpus path (expanded, normalised, resolved), the caller's vocabulary
     exported, the preparation run, a TokenizedCorpus of what it found or made."""
-    if Int(p[11]) != 0:
+    if Int(p[unsafe_offset=11]) != 0:
         raise Error("NotImplementedError: corpus preparation cannot invoke Python progress callbacks; inspect the "
             + "returned manifest's native timing and document counters")
     var v = _vocabulary(a, p)
@@ -303,13 +303,13 @@ def _prepare(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int64, MutUnt
         raise Error("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead "
             + "of lm_corpus.prepare")
     var cache = String("")
-    if Int(p[1]) < 0 or a[1] == 0:
+    if Int(p[unsafe_offset=1]) < 0 or a[unsafe_offset=1] == 0:
         var configured = corpus_env_lm_cache()
         cache = corpus_run_normalize(corpus_run_expand(configured if configured != "" else String("~/.cache/mojolearn/lm")))
     else:
-        cache = corpus_run_normalize(corpus_run_expand(_text(a[1], Int(p[1]))))
-    var corpus = corpus_run_resolve(corpus_run_normalize(corpus_run_expand(_text(a[0], Int(p[0])))))
-    var request = CorpusPrepareRequest(corpus, cache, Int(p[6]), Int(p[7]), Int(p[8]), Int(p[9]))
+        cache = corpus_run_normalize(corpus_run_expand(_text(a[unsafe_offset=1], Int(p[unsafe_offset=1]))))
+    var corpus = corpus_run_resolve(corpus_run_normalize(corpus_run_expand(_text(a[unsafe_offset=0], Int(p[unsafe_offset=0])))))
+    var request = CorpusPrepareRequest(corpus, cache, Int(p[unsafe_offset=6]), Int(p[unsafe_offset=7]), Int(p[unsafe_offset=8]), Int(p[unsafe_offset=9]))
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         request.gpu = True
         request.gpu_entry = EntryRef(_corpus_gpu_entry, entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR,
@@ -334,15 +334,15 @@ def _run(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int) raises -> 
     var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pp)
     if operation == LM_CORPUS_PREPARE:
         return _prepare(a, p)
-    var model = _text(a[0], Int(p[0]))
-    var have_model = a[0] != 0 and Int(p[0]) > 0
-    if not have_model and Int(p[2]) != 0:
+    var model = _text(a[unsafe_offset=0], Int(p[unsafe_offset=0]))
+    var have_model = a[unsafe_offset=0] != 0 and Int(p[unsafe_offset=0]) > 0
+    if not have_model and Int(p[unsafe_offset=2]) != 0:
         # a model given as a STATE (lane lm1b): a byte-LM trainer's stored data_schedule (`_stored_schedule`); a state
         # that stores none has no identity, as Python's None
-        model = _stored_schedule(Int(p[2]))
+        model = _stored_schedule(Int(p[unsafe_offset=2]))
         have_model = True
     if operation == LM_CORPUS_REQUIRE:
-        var handle = Int(p[5])
+        var handle = Int(p[unsafe_offset=5])
         if handle == 0:
             raise Error("TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported")
         _require(model, have_model, handle, False)

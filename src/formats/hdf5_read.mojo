@@ -747,8 +747,8 @@ def _sorted(var links: List[H5Link]) -> List[H5Link]:
     var names_at = Int(names.unsafe_ptr())
 
     def less(a: Int, b: Int) {imm names_at} -> Bool:
-        ref na = _STRP(unsafe_from_address=names_at)[a]
-        ref nb = _STRP(unsafe_from_address=names_at)[b]
+        ref na = _STRP(unsafe_from_address=names_at)[unsafe_offset=a]
+        ref nb = _STRP(unsafe_from_address=names_at)[unsafe_offset=b]
         return na < nb or (na == nb and a < b)
 
     var span = Span(unsafe_ptr=order.unsafe_ptr(), length=n)

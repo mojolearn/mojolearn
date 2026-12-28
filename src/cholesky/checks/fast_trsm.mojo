@@ -64,12 +64,12 @@ def _block_sum(
     var t = Int(thread_idx.x)
     var s = warp_sum(v)
     if t % 32 == 0:
-        red[t // 32] = s
+        red[unsafe_offset=t // 32] = s
     barrier()
     var tot = Float32(0)
     if t == 0:
         for w in range(FTS_WARPS):
-            tot += red[w]
+            tot += red[unsafe_offset=w]
     barrier()
     return tot
 
@@ -102,18 +102,18 @@ def fts_lower_diag_kernel(
         var p = Float32(0)
         var k = t
         while k < i:
-            p += l[row * n + r0 + k] * xs[k]
+            p += l[unsafe_offset=row * n + r0 + k] * xs[unsafe_offset=k]
             k += FTS_TPB
         var s = _block_sum(
             p, red.unsafe_origin_cast[MutAnyOrigin]()
         )
         if t == 0:
-            cur[0] = (b[row * nrhs + j] - s) / l[row * n + row]
-            xs[i] = cur[0]
+            cur[unsafe_offset=0] = (b[unsafe_offset=row * nrhs + j] - s) / l[unsafe_offset=row * n + row]
+            xs[unsafe_offset=i] = cur[unsafe_offset=0]
         barrier()
     var e = t
     while e < bs:
-        b[(r0 + e) * nrhs + j] = xs[e]
+        b[unsafe_offset=(r0 + e) * nrhs + j] = xs[unsafe_offset=e]
         e += FTS_TPB
 
 
@@ -136,8 +136,8 @@ def fts_lower_update_kernel(
         return
     var acc = Float32(0)
     for k in range(bs):
-        acc += l[row * n + r0 + k] * b[(r0 + k) * nrhs + j]
-    b[row * nrhs + j] = b[row * nrhs + j] - acc
+        acc += l[unsafe_offset=row * n + r0 + k] * b[unsafe_offset=(r0 + k) * nrhs + j]
+    b[unsafe_offset=row * nrhs + j] = b[unsafe_offset=row * nrhs + j] - acc
 
 
 def fts_upper_diag_kernel(
@@ -170,18 +170,18 @@ def fts_upper_diag_kernel(
         var p = Float32(0)
         var k = i + 1 + t
         while k < bs:
-            p += l[(r0 + k) * n + row] * xs[k]
+            p += l[unsafe_offset=(r0 + k) * n + row] * xs[unsafe_offset=k]
             k += FTS_TPB
         var s = _block_sum(
             p, red.unsafe_origin_cast[MutAnyOrigin]()
         )
         if t == 0:
-            cur[0] = (b[row * nrhs + j] - s) / l[row * n + row]
-            xs[i] = cur[0]
+            cur[unsafe_offset=0] = (b[unsafe_offset=row * nrhs + j] - s) / l[unsafe_offset=row * n + row]
+            xs[unsafe_offset=i] = cur[unsafe_offset=0]
         barrier()
     var e = t
     while e < bs:
-        b[(r0 + e) * nrhs + j] = xs[e]
+        b[unsafe_offset=(r0 + e) * nrhs + j] = xs[unsafe_offset=e]
         e += FTS_TPB
 
 
@@ -205,8 +205,8 @@ def fts_upper_update_kernel(
         return
     var acc = Float32(0)
     for k in range(bs):
-        acc += l[(r0 + k) * n + i] * b[(r0 + k) * nrhs + j]
-    b[i * nrhs + j] = b[i * nrhs + j] - acc
+        acc += l[unsafe_offset=(r0 + k) * n + i] * b[unsafe_offset=(r0 + k) * nrhs + j]
+    b[unsafe_offset=i * nrhs + j] = b[unsafe_offset=i * nrhs + j] - acc
 
 
 def fast_cho_solve(
@@ -282,11 +282,11 @@ def fast_trsm_panel_kernel(
         comptime for m in range(FTP_REGS):
             var k = lane + 32 * m
             if k < c:
-                p += a[jc * n + j0 + k] * y[m]
+                p += a[unsafe_offset=jc * n + j0 + k] * y[m]
         var s = warp_sum(p)
         var yc = Float32(0)
         if lane == 0:
-            yc = (a[r * n + jc] - s) / a[jc * n + jc]
+            yc = (a[unsafe_offset=r * n + jc] - s) / a[unsafe_offset=jc * n + jc]
         yc = shuffle_idx(yc, UInt32(0))
         comptime for m in range(FTP_REGS):
             if c == lane + 32 * m:
@@ -294,7 +294,7 @@ def fast_trsm_panel_kernel(
     comptime for m in range(FTP_REGS):
         var k = lane + 32 * m
         if k < nb:
-            a[r * n + j0 + k] = y[m]
+            a[unsafe_offset=r * n + j0 + k] = y[m]
 
 
 def fast_gemm_nt_sub_lower(
@@ -341,7 +341,7 @@ def fast_gemm_nt_sub_lower(
             var j = off + idx[1] + w
             if j <= i:
                 var p = (base + i) * n + base + j
-                a[p] = a[p] - rebind[Float32](val[w].cast[DType.float32]())
+                a[unsafe_offset=p] = a[unsafe_offset=p] - rebind[Float32](val[w].cast[DType.float32]())
 
     var tz = TileTensor(shape, row_major(m, cols))
     var tx = TileTensor(x, row_major(m, k))
@@ -356,7 +356,7 @@ def fts_identity_kernel(b: MutPointer[Float32, MutAnyOrigin], w_in: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= w * w:
         return
-    b[i] = Float32(1.0) if i // w == i % w else Float32(0.0)
+    b[unsafe_offset=i] = Float32(1.0) if i // w == i % w else Float32(0.0)
 
 
 def fts_unpack_panel_kernel(
@@ -377,7 +377,7 @@ def fts_unpack_panel_kernel(
     var c = i % w
     var n = Int(n_in)
     var j0 = Int(j0_in)
-    a[(j0 + w + r) * n + j0 + c] = packed[i]
+    a[unsafe_offset=(j0 + w + r) * n + j0 + c] = packed[unsafe_offset=i]
 
 
 def fast_panel_solve_inv(
@@ -400,7 +400,7 @@ def fast_panel_solve_inv(
         linv.unsafe_ptr(), Int32(w),
         grid_dim=((ww + 255) // 256, 1, 1), block_dim=(256, 1, 1),
     )
-    var l11 = a.unsafe_ptr() + j0 * n + j0
+    var l11 = a.unsafe_ptr().unsafe_offset(j0 * n).unsafe_offset(j0)
     ctx.enqueue_function[fts_lower_diag_kernel](
         l11, linv.unsafe_ptr(), Int32(n), Int32(w), Int32(0), Int32(w),
         grid_dim=(w, 1, 1), block_dim=(FTS_TPB, 1, 1),

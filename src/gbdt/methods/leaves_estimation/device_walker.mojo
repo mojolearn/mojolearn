@@ -241,16 +241,16 @@ def walker_fold_decide_kernel(
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = acc
+    red[unsafe_offset=tid] = acc
     barrier()
     var step = WALK_FOLD_BLOCK // 2
     while step > 0:
         if tid < step:
-            red[tid] = red[tid] + red[tid + step]
+            red[unsafe_offset=tid] = red[unsafe_offset=tid] + red[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        var next_value = red[0]
+        var next_value = red[unsafe_offset=0]
         var take = True
         if always_accept == Int32(0):
             # `function_value <= next_value`: both doubles are widened
@@ -340,16 +340,16 @@ def zero_average_partials_kernel(
     var v = SF64_ZERO
     if i < n:
         v = sf64_from_f32(values.unsafe_load(i))
-    red[tid] = v
+    red[unsafe_offset=tid] = v
     barrier()
     var step = WALK_FOLD_BLOCK // 2
     while step > 0:
         if tid < step:
-            red[tid] = sf64_add(red[tid], red[tid + step])
+            red[unsafe_offset=tid] = sf64_add(red[unsafe_offset=tid], red[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
-        partials.unsafe_store(Int(block_idx.x), red[0])
+        partials.unsafe_store(Int(block_idx.x), red[unsafe_offset=0])
 
 
 def zero_average_bias_kernel(
@@ -373,19 +373,19 @@ def zero_average_bias_kernel(
         Scalar[DType.uint64],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = acc
+    red[unsafe_offset=tid] = acc
     barrier()
     var step = WALK_FOLD_BLOCK // 2
     while step > 0:
         if tid < step:
-            red[tid] = sf64_add(red[tid], red[tid + step])
+            red[unsafe_offset=tid] = sf64_add(red[unsafe_offset=tid], red[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
         var leaves = Int(n_leaves_in)
         var bias = SF64_ZERO
         if leaves > 0:
-            bias = sf64_div(sf64_neg(red[0]), sf64_from_int(leaves))
+            bias = sf64_div(sf64_neg(red[unsafe_offset=0]), sf64_from_int(leaves))
         bias_out.unsafe_store(0, bias)
 
 
@@ -450,16 +450,16 @@ def count_nonzero_u32_kernel(
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = acc
+    red[unsafe_offset=tid] = acc
     barrier()
     var step = WALK_FOLD_BLOCK // 2
     while step > 0:
         if tid < step:
-            red[tid] = red[tid] + red[tid + step]
+            red[unsafe_offset=tid] = red[unsafe_offset=tid] + red[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        out_count.unsafe_store(0, red[0])
+        out_count.unsafe_store(0, red[unsafe_offset=0])
 
 
 def scaled_copy_kernel(
@@ -1346,14 +1346,14 @@ def multi_walker_block_solve_kernel(
     # the solution vector sits after the matrix
     var sl = k * k
     if tid == 0:
-        info[0] = Int32(0)
+        info[unsafe_offset=0] = Int32(0)
         var total = SF64_ZERO
         for d in range(cd):
             var v = sf64_from_f32(der_stash.unsafe_load(leaf * cd + d))
-            sg[sl + d] = v
+            sg[unsafe_offset=sl + d] = v
             total = sf64_add(total, v)
         if pinned != Int32(0):
-            sg[sl + cd] = sf64_neg(total)
+            sg[unsafe_offset=sl + cd] = sf64_neg(total)
     var e = tid
     while e < k * k:
         var r = e // k
@@ -1364,61 +1364,61 @@ def multi_walker_block_solve_kernel(
             )
             if c == r:
                 h = sf64_add(h, lambda_bits)
-            sg[e] = h
+            sg[unsafe_offset=e] = h
         e += nt
     barrier()
     var m = gauge_order(k, pinned != Int32(0), lambda_bits)
     if k == 1:
         # `if (target->size() == 1) { (*target)[0] /= (*matrix)[0]; }`
         if tid == 0:
-            sg[sl] = sf64_div(sg[sl], sg[0])
+            sg[unsafe_offset=sl] = sf64_div(sg[unsafe_offset=sl], sg[unsafe_offset=0])
     else:
         for j in range(m):
             if tid == 0:
-                var s = sg[j * k + j]
+                var s = sg[unsafe_offset=j * k + j]
                 for kk in range(j):
-                    var ljk = sg[j * k + kk]
+                    var ljk = sg[unsafe_offset=j * k + kk]
                     s = sf64_fma(sf64_neg(ljk), ljk, s)
                 # the host's test (cholesky/chol_cell.mojo): not above 0, a NaN included (LAPACK's dpotrf; lane w886: a NaN
                 # pivot went on and made the leaf's values NaN)
                 if sf64_is_nan(s) or (not sf64_gt(s, SF64_ZERO)):
-                    info[0] = Int32(j + 1)
+                    info[unsafe_offset=0] = Int32(j + 1)
                 else:
-                    sg[j * k + j] = sf64_sqrt(s)
+                    sg[unsafe_offset=j * k + j] = sf64_sqrt(s)
             barrier()
-            if info[0] != Int32(0):
+            if info[unsafe_offset=0] != Int32(0):
                 break
-            var ljj = sg[j * k + j]
+            var ljj = sg[unsafe_offset=j * k + j]
             var i = j + 1 + tid
             while i < m:
-                var t = sg[i * k + j]
+                var t = sg[unsafe_offset=i * k + j]
                 for kk in range(j):
-                    t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[j * k + kk], t)
-                sg[i * k + j] = sf64_div(t, ljj)
+                    t = sf64_fma(sf64_neg(sg[unsafe_offset=i * k + kk]), sg[unsafe_offset=j * k + kk], t)
+                sg[unsafe_offset=i * k + j] = sf64_div(t, ljj)
                 i += nt
             barrier()
-        if tid == 0 and info[0] == Int32(0):
+        if tid == 0 and info[unsafe_offset=0] == Int32(0):
             # dpotrs: L y = b, then L^T x = y, each step and pivot the one substitution cell over the double words
             # (cholesky/trsm_cell.mojo `trsm_term_sf64` / `trsm_pivot_sf64`, sf64_fma / sf64_div on every vendor, the
             # instructions this kernel always ran beside its sf64 factor; the same words as the host cell)
             for i in range(m):
-                var t = sg[sl + i]
+                var t = sg[unsafe_offset=sl + i]
                 for kk in range(i):
-                    t = trsm_term_sf64(sg[i * k + kk], sg[sl + kk], t)
-                sg[sl + i] = trsm_pivot_sf64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[unsafe_offset=i * k + kk], sg[unsafe_offset=sl + kk], t)
+                sg[unsafe_offset=sl + i] = trsm_pivot_sf64(t, sg[unsafe_offset=i * k + i])
             for ii in range(m):
                 var i = m - 1 - ii
-                var t = sg[sl + i]
+                var t = sg[unsafe_offset=sl + i]
                 for kk in range(i + 1, m):
-                    t = trsm_term_sf64(sg[kk * k + i], sg[sl + kk], t)
-                sg[sl + i] = trsm_pivot_sf64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[unsafe_offset=kk * k + i], sg[unsafe_offset=sl + kk], t)
+                sg[unsafe_offset=sl + i] = trsm_pivot_sf64(t, sg[unsafe_offset=i * k + i])
             if m < k:
-                sg[sl + m] = SF64_ZERO
+                sg[unsafe_offset=sl + m] = SF64_ZERO
     if tid == 0:
-        if info[0] != Int32(0):
+        if info[unsafe_offset=0] != Int32(0):
             not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
         for i in range(k):
-            direction.unsafe_store(leaf * k + i, sf64_to_f32(sg[sl + i]))
+            direction.unsafe_store(leaf * k + i, sf64_to_f32(sg[unsafe_offset=sl + i]))
 
 
 def multi_walker_thread_solve_kernel(
@@ -1448,15 +1448,15 @@ def multi_walker_thread_solve_kernel(
     var k = Int(k_in)
     var layout = Int(hess_layout_in)
     var tri = Int(tri_in)
-    var sg = sigma + leaf * k * k
-    var sv = sol + leaf * k
+    var sg = sigma.unsafe_offset(leaf * k * k)
+    var sv = sol.unsafe_offset(leaf * k)
     var total = SF64_ZERO
     for d in range(cd):
         var v = sf64_from_f32(der_stash.unsafe_load(leaf * cd + d))
-        sv[d] = v
+        sv[unsafe_offset=d] = v
         total = sf64_add(total, v)
     if pinned != Int32(0):
-        sv[cd] = sf64_neg(total)
+        sv[unsafe_offset=cd] = sf64_neg(total)
     for r in range(k):
         for c in range(r + 1):
             var h = sf64_from_f32(
@@ -1464,46 +1464,46 @@ def multi_walker_thread_solve_kernel(
             )
             if c == r:
                 h = sf64_add(h, lambda_bits)
-            sg[r * k + c] = h
+            sg[unsafe_offset=r * k + c] = h
     var info = 0
     var m = gauge_order(k, pinned != Int32(0), lambda_bits)
     if k == 1:
-        sv[0] = sf64_div(sv[0], sg[0])
+        sv[unsafe_offset=0] = sf64_div(sv[unsafe_offset=0], sg[unsafe_offset=0])
     else:
         for j in range(m):
-            var s = sg[j * k + j]
+            var s = sg[unsafe_offset=j * k + j]
             for kk in range(j):
-                var ljk = sg[j * k + kk]
+                var ljk = sg[unsafe_offset=j * k + kk]
                 s = sf64_fma(sf64_neg(ljk), ljk, s)
             if sf64_is_nan(s) or (not sf64_gt(s, SF64_ZERO)):
                 info = j + 1
                 break
             var ljj = sf64_sqrt(s)
-            sg[j * k + j] = ljj
+            sg[unsafe_offset=j * k + j] = ljj
             for i in range(j + 1, m):
-                var t = sg[i * k + j]
+                var t = sg[unsafe_offset=i * k + j]
                 for kk in range(j):
-                    t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[j * k + kk], t)
-                sg[i * k + j] = sf64_div(t, ljj)
+                    t = sf64_fma(sf64_neg(sg[unsafe_offset=i * k + kk]), sg[unsafe_offset=j * k + kk], t)
+                sg[unsafe_offset=i * k + j] = sf64_div(t, ljj)
         if info == 0:
             # dpotrs on the one substitution cell, its integer-arithmetic form (lane w530-t6, audit w530-t6a: the instructions this kernel ran before)
             for i in range(m):
-                var t = sv[i]
+                var t = sv[unsafe_offset=i]
                 for kk in range(i):
-                    t = trsm_term_sf64(sg[i * k + kk], sv[kk], t)
-                sv[i] = trsm_pivot_sf64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[unsafe_offset=i * k + kk], sv[unsafe_offset=kk], t)
+                sv[unsafe_offset=i] = trsm_pivot_sf64(t, sg[unsafe_offset=i * k + i])
             for ii in range(m):
                 var i = m - 1 - ii
-                var t = sv[i]
+                var t = sv[unsafe_offset=i]
                 for kk in range(i + 1, m):
-                    t = trsm_term_sf64(sg[kk * k + i], sv[kk], t)
-                sv[i] = trsm_pivot_sf64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[unsafe_offset=kk * k + i], sv[unsafe_offset=kk], t)
+                sv[unsafe_offset=i] = trsm_pivot_sf64(t, sg[unsafe_offset=i * k + i])
             if m < k:
-                sv[m] = SF64_ZERO
+                sv[unsafe_offset=m] = SF64_ZERO
     if info != 0:
         not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
     for i in range(k):
-        direction.unsafe_store(leaf * k + i, sf64_to_f32(sv[i]))
+        direction.unsafe_store(leaf * k + i, sf64_to_f32(sv[unsafe_offset=i]))
 
 
 def sum_u32_kernel(
@@ -1526,16 +1526,16 @@ def sum_u32_kernel(
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = acc
+    red[unsafe_offset=tid] = acc
     barrier()
     var step = WALK_FOLD_BLOCK // 2
     while step > 0:
         if tid < step:
-            red[tid] = red[tid] + red[tid + step]
+            red[unsafe_offset=tid] = red[unsafe_offset=tid] + red[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        out_sum.unsafe_store(0, red[0])
+        out_sum.unsafe_store(0, red[unsafe_offset=0])
 
 
 struct MultiWalkBuffers(Movable):

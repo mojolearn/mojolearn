@@ -84,7 +84,7 @@ def batch_source_new_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     words.append(Float64(count))
     var start = len(words)
     words.resize(start + (count + 7) // 8, 0.0)
-    var dst = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start)
+    var dst = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start)
     var bytes = path.as_bytes()
     for j in range(count):  # small-loop(the path's bytes, once per construction)
-        dst[j] = bytes[j]
+        dst[unsafe_offset=j] = bytes[j]

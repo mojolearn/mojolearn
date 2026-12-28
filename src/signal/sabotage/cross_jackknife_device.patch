@@ -5,8 +5,8 @@ diff --git a/signal/device/cross_entry_device.mojo b/signal/device/cross_entry_d
      if w < Int(cells):
          var s = w // Int(nf)
          var v = jackknife_cell(y, lam, s, Int(kk), Int(nf), w - s * Int(nf))
--        jv[w] = v
-+        jv[w] = v + v  # SABOTAGE faults-signal-jackknife-device (lane faults, 2026-12-06): the device writes twice the jackknife variance, GPU column only
-         lo[w] = jackknife_ci(psd[w], v, q, False)
-         hi[w] = jackknife_ci(psd[w], v, q, True)
+-        jv[unsafe_offset=w] = v
++        jv[unsafe_offset=w] = v + v  # SABOTAGE faults-signal-jackknife-device (lane faults, 2026-12-06): the device writes twice the jackknife variance, GPU column only
+         lo[unsafe_offset=w] = jackknife_ci(psd[unsafe_offset=w], v, q, False)
+         hi[unsafe_offset=w] = jackknife_ci(psd[unsafe_offset=w], v, q, True)
 

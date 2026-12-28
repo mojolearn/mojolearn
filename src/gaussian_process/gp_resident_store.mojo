@@ -13,5 +13,5 @@ from core.shared_slot import SharedSlot
 comptime GP_RESIDENT_STORE = SharedSlot[FittedResidentStore, ( "MojolearnGpResidentFittedIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnGpResidentFittedFastV1" )]
 
 
-def gp_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrigin]:
+def gp_resident_store() raises -> Pointer[FittedResidentStore, MutAnyOrigin]:
     return GP_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()

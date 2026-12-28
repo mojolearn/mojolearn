@@ -220,10 +220,10 @@ def _assign_host(r: F32P, cb: F32P, n: Int, pq_dim: Int, rot_dim: Int, pq_len: I
                     var acc = SIMD[DType.float32, W](0.0)
                     for t in range(pq_len):
                         var a = SIMD[DType.float32, W](ftz(r.unsafe_load(a_off + t)))
-                        var b = tp.load[width=W]((j * pq_len + t) * n_codes + blk)
+                        var b = tp.unsafe_load[width=W]((j * pq_len + t) * n_codes + blk)
                         var diff = ftz_v[W](a - b)
                         acc = ftz_v[W](mul_add_v[W](diff, diff, acc))
-                    dp.store(blk, acc)
+                    dp.unsafe_store(blk, acc)
                     blk += W
                 var best = 0
                 var bd = dp.unsafe_load(0)
@@ -350,9 +350,9 @@ def _query_probes(
         var acc = SIMD[DType.float32, W](0.0)
         for c in range(dim):
             var a = SIMD[DType.float32, W](ftz(queries.unsafe_load(q_off + c)))
-            var diff = ftz_v[W](a - ct.load[width=W](c * nl_pad + lb))
+            var diff = ftz_v[W](a - ct.unsafe_load[width=W](c * nl_pad + lb))
             acc = ftz_v[W](mul_add_v[W](diff, diff, acc))
-        coarse.store(lb, acc)
+        coarse.unsafe_store(lb, acc)
         lb += W
     for l in range(n_lists):
         var d = coarse.unsafe_load(l)

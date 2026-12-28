@@ -98,7 +98,7 @@ def _over(mut request: ProgramRequest, x: FnArray, keeps: Bool) raises -> ImageA
 
 def _stays(r: NdiRequest, x: FnArray) -> Bool:
     """Whether the call's answer stays on the device: its array was lent there, and no `output` in host memory was given."""
-    return on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0
+    return on_device(x.dtype) and r.a[unsafe_offset=NDI_A_OUTPUT] == 0
 
 
 def _result(dtype: Int) -> FnResult:
@@ -240,7 +240,7 @@ def _vectorized_filter(r: NdiRequest) raises -> Int:
     var rank = x.rank()
     var axes = r.axes(rank)
     var n = len(axes)
-    var given = r.q[NDI_Q_COUNT + NDI_LIST_FIRST] if r.form(NDI_LIST_FIRST) == NDI_FORM_SEQUENCE else n
+    var given = r.q[unsafe_offset=NDI_Q_COUNT + NDI_LIST_FIRST] if r.form(NDI_LIST_FIRST) == NDI_FORM_SEQUENCE else n
     if footprint.given():
         given = footprint.rank()
     if given != n:
@@ -258,7 +258,7 @@ def _vectorized_filter(r: NdiRequest) raises -> Int:
         var element = ndi_given_footprint(footprint)
         lengths = element.lengths.copy()
         kept = element.kept.copy()
-    if r.form(NDI_LIST_ORIGIN) == NDI_FORM_SEQUENCE and r.q[NDI_Q_COUNT + NDI_LIST_ORIGIN] != n:
+    if r.form(NDI_LIST_ORIGIN) == NDI_FORM_SEQUENCE and r.q[unsafe_offset=NDI_Q_COUNT + NDI_LIST_ORIGIN] != n:
         raise Error("ValueError: `origin` must be an integer or tuple of integers with length equal to the number of axes.")
     var origins = r.ints(NDI_LIST_ORIGIN, n)
     var mode = r.mode_text()
@@ -272,7 +272,7 @@ def _vectorized_filter(r: NdiRequest) raises -> Int:
                 raise Error("ValueError: `mode='valid'` is incompatible with use of `origin`.")
     if fn_given(r.q, NDI_Q_OPTION + 1) and mode != "constant" and mode != "grid-constant":
         raise Error("ValueError: Use of `cval` is compatible only with `mode='constant'`.")
-    var batch = r.f[NDI_F_OPTION + 1]
+    var batch = r.f[unsafe_offset=NDI_F_OPTION + 1]
     if not (batch > Float64(0)):
         raise Error("ValueError: `batch_memory` must be positive number.")
     ndi_check_origins(lengths, origins, "`origin` must leave each element inside its window.")
@@ -405,7 +405,7 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
         raise Error("ValueError: " + where + ": input is empty, shape " + fn_shape_text(x.dims))
     var shape = x.dims.copy()
     if r.form(NDI_LIST_FIRST) != NDI_FORM_NONE:
-        shape = r.ints(NDI_LIST_FIRST, r.q[NDI_Q_COUNT + NDI_LIST_FIRST])
+        shape = r.ints(NDI_LIST_FIRST, r.q[unsafe_offset=NDI_Q_COUNT + NDI_LIST_FIRST])
     if len(shape) < 1:
         raise Error("RuntimeError: input and output rank must be > 0")
     if len(shape) > 8:
@@ -423,7 +423,7 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
         raise Error("RuntimeError: boundary mode not supported")
     var pairs = ndi_is_complex(x)
     # lane w912: the answer of an array lent on the device stays there
-    var result = ImageFields(_result(x.dtype if pairs else FN_F32), on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
+    var result = ImageFields(_result(x.dtype if pairs else FN_F32), on_device(x.dtype) and r.a[unsafe_offset=NDI_A_OUTPUT] == 0)
     var dst = result.alloc(0, shape)
     if n > 0:
         var request = _request(r, PROGRAM_PLACES, "mapping", where, 0, n)
@@ -483,7 +483,7 @@ def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     var dtype = FN_F64 if r.option(3) == 0 else r.option(3) - 1
     if dtype != FN_F64 and dtype != FN_F32 and dtype != FN_I32 and dtype != FN_I64 and dtype != FN_U8 and dtype != FN_U32:
         raise Error("TypeError: " + where + ": out_dtype must be one of float64, float32, int64, int32, uint32, uint8")
-    var fill = r.f[NDI_F_OPTION]
+    var fill = r.f[unsafe_offset=NDI_F_OPTION]
     if not fn_given(r.q, NDI_Q_OPTION + 1):
         # NumPy writes None into a float array as NaN and into an integer one not at all
         if asked and dtype != FN_F64 and dtype != FN_F32:

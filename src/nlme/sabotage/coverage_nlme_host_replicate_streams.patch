@@ -7,6 +7,6 @@ diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
          var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 -        pas_stage_simulate[X](sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u,
 +        pas_stage_simulate[X](sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u + (u // n_sub) * n_sub,  # SABOTAGE nlme-replicates-cpu (lane nlme-sim-1)
-                            NlmeArena(ap, ap + HdWords[X].E))
+                            NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
          _ = aw^
 

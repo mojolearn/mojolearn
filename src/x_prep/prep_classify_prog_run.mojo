@@ -1479,11 +1479,11 @@ def cls_cat_categories(arena: Int, st: Int, d: Int) raises -> List[Int]:
     maximum index plus one)."""
     var words = CLS_F32P(unsafe_from_address=arena)
     for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
-        if Float64(words[st + 3 * d + j]) < 0:
+        if Float64(words[unsafe_offset=st + 3 * d + j]) < 0:
             raise Error("mojolearn: Negative values in data passed to CategoricalNB (input X)")
     var ncat = List[Int](capacity=d)
     for j in range(d):  # driver-loop: over the per-column maximum statistics (feature count)
-        ncat.append(Int(Float64(words[st + 4 * d + j])) + 1)
+        ncat.append(Int(Float64(words[unsafe_offset=st + 4 * d + j])) + 1)
     return ncat^
 
 

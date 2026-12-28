@@ -187,11 +187,11 @@ def fitted_importances(plan: MemberPlan, mut call: MemberCall, m: Int, block: In
         # attribute rounded it. Serial: one block per round, features x rows words.
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data + 8 * first * m)
         for i in range(count):  # small-loop(one exported block per round)
-            words[i] = Float32(src[i])
+            words[i] = Float32(src[unsafe_offset=i])
     elif view.dense_host(MEMBER_I32):
         var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=view.data + 4 * first * m)
         for i in range(count):  # small-loop(one exported block per round)
-            words[i] = Float32(src[i])
+            words[i] = Float32(src[unsafe_offset=i])
     else:
         raise Error("TypeError: mojolearn: RFE importances must be a numeric host block")
     return words^
@@ -205,7 +205,7 @@ def fitted_l1_ratio(plan: MemberPlan, state: Int) raises -> Float64:
     _ = member_call(plan.member, MEMBER_OP_EXPORT, asked)
     if asked.dst.dtype != MEMBER_F64 or asked.dst.rows * asked.dst.cols < 3:
         raise Error("RuntimeError: mojolearn core: the ElasticNetCV's fitted l1_ratio_ is not readable")
-    return _F64P(unsafe_from_address=asked.dst.data)[2]
+    return _F64P(unsafe_from_address=asked.dst.data)[unsafe_offset=2]
 
 
 def select_support(words: List[Float32], rows: Int, m: Int, l1_ratio: Float64, threshold_kind: Int, scale: Float64,

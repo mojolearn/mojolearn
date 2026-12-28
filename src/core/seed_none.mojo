@@ -114,7 +114,7 @@ def os_entropy_bytes(n: Int, refusal: String) raises -> List[UInt8]:
         var take = n - at
         if take > _ENTROPY_READ_MAX:
             take = _ENTROPY_READ_MAX
-        var status = external_call["getentropy", Int32](raw.unsafe_ptr() + at, take)
+        var status = external_call["getentropy", Int32](raw.unsafe_ptr().unsafe_offset(at), take)
         if status != 0:
             raise Error(refusal)
         at += take

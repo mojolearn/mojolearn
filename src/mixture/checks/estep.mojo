@@ -578,7 +578,7 @@ def fast_estep_kernel[
         var v = Float32(0)
         if i < d and j < d:
             v = prec.unsafe_load(c * d * d + i * d + j)
-        sp[e] = v
+        sp[unsafe_offset=e] = v
         e += FE_TPB
     barrier()
     e = t
@@ -587,8 +587,8 @@ def fast_estep_kernel[
         var j = e % D
         var acc = Float32(0)
         for i in range(d):
-            acc += means.unsafe_load(c * d + i) * sp[c * DD + i * D + j]
-        sp[mbase + e] = acc
+            acc += means.unsafe_load(c * d + i) * sp[unsafe_offset=c * DD + i * D + j]
+        sp[unsafe_offset=mbase + e] = acc
         e += FE_TPB
     barrier()
     var row = Int(block_idx.x) * FE_TPB + t
@@ -606,10 +606,10 @@ def fast_estep_kernel[
         comptime for i in range(D):
             var prow = SIMD[DType.float32, D](0)
             comptime for j in range(D):
-                prow[j] = sp[c * DD + i * D + j]
+                prow[j] = sp[unsafe_offset=c * DD + i * D + j]
             y += xv[i] * prow
         comptime for j in range(D):
-            y[j] -= sp[mbase + c * D + j]
+            y[j] -= sp[unsafe_offset=mbase + c * D + j]
         var m = (y * y).reduce_add()
         var w = Float32(-0.5) * (d_log_2pi + m) + log_det_chol.unsafe_load(c) + log_weights.unsafe_load(c)
         wlp.unsafe_store(row * ncomp + c, w)
@@ -669,12 +669,12 @@ def fast_meanll_partial_kernel(
         N_WARPS, Scalar[DType.float32], address_space = AddressSpace.SHARED
     ]()
     if Int(thread_idx.x) % WARP_SIZE == 0:
-        sh[Int(thread_idx.x) // WARP_SIZE] = acc
+        sh[unsafe_offset=Int(thread_idx.x) // WARP_SIZE] = acc
     barrier()
     if Int(thread_idx.x) == 0:
         var tot = Float32(0)
         for w in range(N_WARPS):
-            tot += sh[w]
+            tot += sh[unsafe_offset=w]
         part[unsafe_offset=Int(block_idx.x)] = tot
 
 
@@ -690,16 +690,16 @@ def fast_meanll_fold_kernel(
     var sh = stack_allocation[
         FAST_MEANLL_BLOCKS, Scalar[DType.float32], address_space = AddressSpace.SHARED
     ]()
-    sh[tid] = part[unsafe_offset=tid] if tid < Int(blocks_in) else Float32(0)
+    sh[unsafe_offset=tid] = part[unsafe_offset=tid] if tid < Int(blocks_in) else Float32(0)
     barrier()
     var h = FAST_MEANLL_BLOCKS // 2
     while h > 0:
         if tid < h:
-            sh[tid] = sh[tid] + sh[tid + h]
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + h]
         barrier()
         h //= 2
     if tid == 0:
-        out_scalar[unsafe_offset=0] = sh[0] / n_f
+        out_scalar[unsafe_offset=0] = sh[unsafe_offset=0] / n_f
 
 
 def fast_meanll_launch(
@@ -1140,7 +1140,7 @@ def mahal_component_batch_kernel(yp: MutPointer[Float32,MutAnyOrigin],
     var local = task%width
     var d = Int(d_in)
     var kd = width*d
-    result_ptr[row*Int(total_in)+Int(first_in)+local] = mahal_fold(
+    result_ptr[unsafe_offset=row*Int(total_in)+Int(first_in)+local] = mahal_fold(
         yp.unsafe_offset(row*kd+local*d),mp.unsafe_offset(local*kd+local*d),d)
 
 

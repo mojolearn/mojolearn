@@ -82,9 +82,9 @@ comptime _INTS = 86
 
 def _one(a: F5IntPtr, q: F5IntPtr, k: Int, name: String) raises -> Float64:
     """Array k's one number."""
-    if a[k] == 0 or f5_count(opt_shape(q, k)) != 1:
+    if a[unsafe_offset=k] == 0 or f5_count(opt_shape(q, k)) != 1:
         raise Error("TypeError: " + String(_WHERE) + ": " + name + " must be one real number")
-    return f5_floats(a[k])[0]
+    return f5_floats(a[unsafe_offset=k])[unsafe_offset=0]
 
 
 def _time(name: String, value: Float64) -> ResultArray:
@@ -93,7 +93,7 @@ def _time(name: String, value: Float64) -> ResultArray:
 
 def _solver_lent(q: F5IntPtr, y: Int, args: Int, words: Int) -> Int:
     """Which of a call's arrays lie on the device, by the ints that hold their dtype words: IVP_LENT_* and _LENT_WORDS."""
-    return ivp_lent_bits(q, y, args) | (_LENT_WORDS if on_device(q[words]) else 0)
+    return ivp_lent_bits(q, y, args) | (_LENT_WORDS if on_device(q[unsafe_offset=words]) else 0)
 
 
 def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[String], lent: Int) raises -> IvpPlan:
@@ -102,25 +102,25 @@ def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[Stri
         raise Error("ValueError: `y0` must be 1-dimensional.")
     var span: List[Float64] = [_one(a, q, 1, "t0"), _one(a, q, 2, "t_bound")]
     var addresses = List[Int](length=_ADDRESSES, fill=0)
-    addresses[0] = a[0]
+    addresses[0] = a[unsafe_offset=0]
     addresses[1] = Int(span.unsafe_ptr())
-    addresses[3] = a[3]
+    addresses[3] = a[unsafe_offset=3]
     for k in range(8, 11):  # small-loop(the tolerances and the Jacobian's matrix)
-        addresses[k] = a[k]
+        addresses[k] = a[unsafe_offset=k]
     var ints = List[Int](capacity=_INTS)
     for k in range(_INTS):  # small-loop(the request's ints)
-        ints.append(q[k])
+        ints.append(q[unsafe_offset=k])
     ints[1] = 1  # t_span's shape, (2,)
     ints[16] = 2
     ints[2] = 0
     ints[_I_STATUS] = 0  # solve_ivp's events
     var own = LsodaOptions()
     var given = String("")
-    if q[_I_METHOD] == IVP_METHOD_LSODA:  # (the other classes have no such words)
+    if q[unsafe_offset=_I_METHOD] == IVP_METHOD_LSODA:  # (the other classes have no such words)
         _band(f, own, "lband", "uband", String(_WHERE), given)
-        if not (f[_F_MIN_STEP] >= 0.0):
+        if not (f[unsafe_offset=_F_MIN_STEP] >= 0.0):
             raise Error("ValueError: `min_step` must be nonnegative.")
-        own.min_step = f[_F_MIN_STEP]
+        own.min_step = f[unsafe_offset=_F_MIN_STEP]
     var own_a: F5IntPtr = addresses.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var own_q: F5IntPtr = ints.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var plan = ivp_plan(own_a, own_q, f, String(_WHERE), "fun", False, own, String(""), notices,
@@ -175,7 +175,7 @@ def _orders_held(plan: IvpPlan, words: List[Float32]) -> Bool:
 def _held(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut words: List[Float32], mut counts: List[Int32]) raises:
     """One row of the state the call gives: before the last step, or (second) now. `words` is empty before."""
     _held_counts(a, q, plan, second, counts)
-    words.extend(Span(unsafe_ptr=f5_singles(a[_A_WORDS]) + (plan.words if second else 0), length=plan.words))
+    words.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_WORDS]).unsafe_offset(plan.words if second else 0), length=plan.words))
     if not _orders_held(plan, words):
         raise Error("ValueError: " + String(_WHERE) + ": words hold an order that no solver leaves")
 
@@ -184,17 +184,17 @@ def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut coun
     """The state's integers of that row, after the check of both arrays' sizes."""
     var words_shape = opt_shape(q, _A_WORDS)
     var counts_shape = opt_shape(q, _A_COUNTS)
-    if (a[_A_WORDS] == 0 or a[_A_COUNTS] == 0 or f5_count(words_shape) != 2 * plan.words
+    if (a[unsafe_offset=_A_WORDS] == 0 or a[unsafe_offset=_A_COUNTS] == 0 or f5_count(words_shape) != 2 * plan.words
             or f5_count(counts_shape) != 2 * plan.ints):
         raise Error("ValueError: " + String(_WHERE) + ": words and counts are not the state of a solver of this fun and method")
-    var held = f5_ints(a[_A_COUNTS]) + (plan.ints if second else 0)  # (int64 to a caller, lane w809: the module note)
+    var held = f5_ints(a[unsafe_offset=_A_COUNTS]).unsafe_offset(plan.ints if second else 0)  # (int64 to a caller, lane w809: the module note)
     for k in range(plan.ints):  # small-loop(a dozen ints and an implicit method's pivots)
-        if held[k] < Int(Int32.MIN) or held[k] > Int(Int32.MAX):
+        if held[unsafe_offset=k] < Int(Int32.MIN) or held[unsafe_offset=k] > Int(Int32.MAX):
             raise Error("ValueError: " + String(_WHERE) + ": counts are not the state of a solver of this fun and method")
-        counts.append(Int32(held[k]))
+        counts.append(Int32(held[unsafe_offset=k]))
     # the two of them that the integration goes on from as indices: BDF's order into its rows of differences (1 in the state of
     # a method without one), and the times answered, none in the state between two calls
-    if held[IN_ORDER] < 1 or held[IN_ORDER] > BDF_ORDERS or held[IN_TIMES] != 0:
+    if held[unsafe_offset=IN_ORDER] < 1 or held[unsafe_offset=IN_ORDER] > BDF_ORDERS or held[unsafe_offset=IN_TIMES] != 0:
         raise Error("ValueError: " + String(_WHERE) + ": counts hold an order or a count of times that no solver leaves")
 
 
@@ -229,8 +229,8 @@ def _last(plan: IvpPlan, mut fields: List[ResultArray], before_counts: List[Int3
     var counts = f5_field("counts", MEMBER_I64, [2, plan.ints], False)
     var at = f5_ints(f5_addr(counts))
     for k in range(plan.ints):  # small-loop(a dozen ints and an implicit method's pivots)
-        at[k] = Int(before_counts[k])
-        at[plan.ints + k] = Int(now_counts[k])
+        at[unsafe_offset=k] = Int(before_counts[k])
+        at[unsafe_offset=plan.ints + k] = Int(now_counts[k])
     fields.append(counts^)
     fields.append(field_i64("method", plan.p[IV_METHOD]))
     if len(notices) > 0:
@@ -286,11 +286,11 @@ def _start_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, no
         var ctx = _opt_ctx()
         var made = _There(plan)
         var y = device_view[DType.float32](ctx, made.y, plan.n)
-        _laid(ctx, a[0], plan.y0_there, y, plan.n)
+        _laid(ctx, a[unsafe_offset=0], plan.y0_there, y, plan.n)
         var counts = List[Int32](length=plan.ints, fill=Int32(0))
         var none = List[Float32](length=1, fill=Float32(0))
         plan.lend(1 << 4, 0)
-        _steps(table, plan, a[0], Int(none.unsafe_ptr()), Int(none.unsafe_ptr()), made.words, counts, 0, False)
+        _steps(table, plan, a[unsafe_offset=0], Int(none.unsafe_ptr()), Int(none.unsafe_ptr()), made.words, counts, 0, False)
         _ = len(none)
         var before = device_view[DType.float32](ctx, made.words, plan.words)
         var now = device_view[DType.float32](ctx, made.words + 4 * plan.words, plan.words)
@@ -313,13 +313,13 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
         var now_at = made.words + 4 * plan.words
         var before = device_view[DType.float32](ctx, made.words, plan.words)
         var now = device_view[DType.float32](ctx, now_at, plan.words)
-        _laid(ctx, a[_A_WORDS] + 4 * plan.words, lent & _LENT_WORDS != 0, before, plan.words)
+        _laid(ctx, a[unsafe_offset=_A_WORDS] + 4 * plan.words, lent & _LENT_WORDS != 0, before, plan.words)
         ctx.enqueue_copy(dst_buf=now, src_buf=before)
         var counts = before_counts.copy()
         var none = List[Float32](length=1, fill=Float32(0))
         var record = made.made.room(1 + plan.n)
         plan.lend(1 << 3 | 1 << 4, 0)
-        _steps(table, plan, a[0], Int(none.unsafe_ptr()), record, now_at, counts, 1, True)
+        _steps(table, plan, a[unsafe_offset=0], Int(none.unsafe_ptr()), record, now_at, counts, 1, True)
         _ = len(none)
         var state = Int(counts[IN_STATE])
         var status = 1 if state == IVP_FINISHED else (-1 if state == IVP_FAILED else 0)
@@ -336,7 +336,7 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
         if status == -1:  # the last step stands
             t = t_old
             t_old = Float64(_nd_nan()) if last[_FS_T] == Float32(0) else plan.clock.at(last[_FS_T_OLD])
-            _laid(ctx, a[0], plan.y0_there, y, plan.n)
+            _laid(ctx, a[unsafe_offset=0], plan.y0_there, y, plan.n)
         else:
             t = plan.clock.at(words_home(record, 1)[0])
             _laid(ctx, record + 4, True, y, plan.n)
@@ -360,11 +360,11 @@ def _evaluate_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan,
         var made = LentAnswers(True)
         var words_at = made.room(plan.words)
         var words = device_view[DType.float32](ctx, words_at, plan.words)
-        _laid(ctx, a[_A_WORDS], lent & _LENT_WORDS != 0, words, plan.words)
+        _laid(ctx, a[unsafe_offset=_A_WORDS], lent & _LENT_WORDS != 0, words, plan.words)
         var states_at = made.room(m * n)
         var record = made.room(1 + n)
         plan.lend(1 << 2 | 1 << 3 | 1 << 4, 0)
-        _steps(table, plan, a[0], states_at, record, words_at, counts, 1, True)
+        _steps(table, plan, a[unsafe_offset=0], states_at, record, words_at, counts, 1, True)
         if Int(counts[IN_STEPS]) < 1 or not (latest <= words_home(record, 1)[0]):
             raise _outside(asked)
         var places = List[Int32](capacity=m)
@@ -393,7 +393,7 @@ def _state(name: String, address: Int, n: Int) -> ResultArray:
     var field = f5_field(name, MEMBER_F32, [n], False)
     var dst = f5_singles(f5_addr(field))
     for i in range(n):  # PACK: the state
-        dst[i] = f5_singles(address)[i]
+        dst[unsafe_offset=i] = f5_singles(address)[unsafe_offset=i]
     return field^
 
 
@@ -408,14 +408,14 @@ def ode_solver_start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescr
     var words = List[Float32](length=plan.words, fill=Float32(0))
     var counts = List[Int32](length=plan.ints, fill=Int32(0))
     var none = List[Float32](length=1, fill=Float32(0))
-    _ = _launch(table, plan, a[0], words, counts, none, 0, False)
-    _answer(plan, plan.clock.t0, Float64(_nd_nan()), _state("y", a[0], plan.n), 0, Int(counts[IN_NFEV]), Int(counts[IN_NJEV]),
+    _ = _launch(table, plan, a[unsafe_offset=0], words, counts, none, 0, False)
+    _answer(plan, plan.clock.t0, Float64(_nd_nan()), _state("y", a[unsafe_offset=0], plan.n), 0, Int(counts[IN_NFEV]), Int(counts[IN_NJEV]),
             Int(counts[IN_NLU]), words, words, counts, counts, notices, result)
 
 
 def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `OdeSolver.step`."""
-    if q[_I_STATUS] != 0:
+    if q[unsafe_offset=_I_STATUS] != 0:
         raise Error("RuntimeError: Attempt to step on a failed or finished solver.")
     var notices = List[String]()
     var lent = _solver_lent(q, _I_Y_DTYPE, _I_ARGS_DTYPE, _I_WORDS_DTYPE)
@@ -427,16 +427,16 @@ def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
         _held_counts(a, q, plan, True, before_counts)
     else:
         _held(a, q, plan, True, before, before_counts)
-    before_counts[IN_NFEV] = Int32(q[_I_NFEV])
-    before_counts[IN_NJEV] = Int32(q[_I_NJEV])
-    before_counts[IN_NLU] = Int32(q[_I_NLU])
+    before_counts[IN_NFEV] = Int32(q[unsafe_offset=_I_NFEV])
+    before_counts[IN_NJEV] = Int32(q[unsafe_offset=_I_NJEV])
+    before_counts[IN_NLU] = Int32(q[unsafe_offset=_I_NLU])
     if lent != 0:
         _step_there(a, table, plan, lent, before_counts, result)
         return
     var now = before.copy()
     var counts = before_counts.copy()
     var none = List[Float32](length=1, fill=Float32(0))
-    var record = _launch(table, plan, a[0], now, counts, none, 1, True)
+    var record = _launch(table, plan, a[unsafe_offset=0], now, counts, none, 1, True)
     var state = Int(counts[IN_STATE])
     var status = 1 if state == IVP_FINISHED else (-1 if state == IVP_FAILED else 0)
     var nfev = Int(counts[IN_NFEV])
@@ -447,7 +447,7 @@ def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
         counts = before_counts.copy()
     if status == -1:  # the last step stands
         var t_old = Float64(_nd_nan()) if before[_FS_T] == Float32(0) else plan.clock.at(before[_FS_T_OLD])
-        _answer(plan, plan.clock.at(before[_FS_T]), t_old, _state("y", a[0], plan.n), status, nfev, njev, nlu, before, now,
+        _answer(plan, plan.clock.at(before[_FS_T]), t_old, _state("y", a[unsafe_offset=0], plan.n), status, nfev, njev, nlu, before, now,
                 before_counts, counts, notices, result)
         return
     _answer(plan, plan.clock.at(record[0]), plan.clock.at(before[_FS_T]),
@@ -473,7 +473,7 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
     var lent = _solver_lent(q, _I_AT_Y_DTYPE, _I_AT_ARGS_DTYPE, _I_AT_WORDS_DTYPE)
     var plan = _solver_plan(a, q, f, notices, lent)
     var shape = opt_shape(q, _A_AT)
-    if a[_A_AT] == 0 or len(shape) > 1:
+    if a[unsafe_offset=_A_AT] == 0 or len(shape) > 1:
         raise Error("ValueError: `t` must be a float or a 1-D array.")
     var words = List[Float32]()
     var counts = List[Int32]()
@@ -483,7 +483,7 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
         _held(a, q, plan, False, words, counts)
     var m = f5_count(shape)
     var n = plan.n
-    var src = f5_floats(a[_A_AT])
+    var src = f5_floats(a[unsafe_offset=_A_AT])
     var start = _one(a, q, _A_T_OLD, "t_old")
     var out_shape: List[Int] = [n]
     if len(shape) == 1:
@@ -497,10 +497,10 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
     var order = List[Int](capacity=m)
     var times = List[Float32](capacity=m)
     for k in range(m):  # admission: the times
-        var along = src[k] - plan.clock.t0 if plan.clock.tf >= plan.clock.t0 else plan.clock.t0 - src[k]
-        var from_start = src[k] - start if plan.clock.tf >= plan.clock.t0 else start - src[k]
+        var along = src[unsafe_offset=k] - plan.clock.t0 if plan.clock.tf >= plan.clock.t0 else plan.clock.t0 - src[unsafe_offset=k]
+        var from_start = src[unsafe_offset=k] - start if plan.clock.tf >= plan.clock.t0 else start - src[unsafe_offset=k]
         if not (from_start >= 0.0) or not (along <= Float64(plan.clock.span)):
-            raise _outside(src[k])
+            raise _outside(src[unsafe_offset=k])
         times.append(Float32(along))
         var lo = 0
         var hi = k
@@ -517,13 +517,13 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
     plan.lay()
     plan.p[IV_NT] = m
     if lent != 0:
-        _evaluate_there(a, table, plan, lent, counts, order, times[order[m - 1]], src[order[m - 1]], out_shape, fields)
+        _evaluate_there(a, table, plan, lent, counts, order, times[order[m - 1]], src[unsafe_offset=order[m - 1]], out_shape, fields)
         f5_mint(fields^, result)
         return
     var states = List[Float32](length=m * n, fill=Float32(0))
-    var record = _launch(table, plan, a[0], words, counts, states, 1, True)
+    var record = _launch(table, plan, a[unsafe_offset=0], words, counts, states, 1, True)
     if Int(counts[IN_STEPS]) < 1 or not (times[order[m - 1]] <= record[0]):
-        raise _outside(src[order[m - 1]])
+        raise _outside(src[unsafe_offset=order[m - 1]])
     var y = List[Float32](length=m * n, fill=Float32(0))
     for k in range(m):  # PACK: the states in the caller's order, a row a component
         for i in range(n):

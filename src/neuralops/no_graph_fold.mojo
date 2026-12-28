@@ -36,18 +36,18 @@ def graph_row_fold(h: GFPtr, vals: GFPtr, q: GFIPtr, lo: Int, hi: Int, col_base:
     var fold = NoFold(hi - lo)
     for s in range(lo, hi):  # the row's slots, in CSR order (ascending neighbour, then edge id)
         if mode == GF_EDGE:
-            fold.push(ftz(h[Int(q[eid_base + s]) * f_count + f]))
+            fold.push(ftz(h[unsafe_offset=Int(q[unsafe_offset=eid_base + s]) * f_count + f]))
             continue
-        var c = Int(q[col_base + s])
-        var v = ftz(h[c * f_count + f])
+        var c = Int(q[unsafe_offset=col_base + s])
+        var v = ftz(h[unsafe_offset=c * f_count + f])
         if mode != GF_SUM:
             var vi = s
             if eid_base >= 0:
-                vi = Int(q[eid_base + s]) * heads + head
+                vi = Int(q[unsafe_offset=eid_base + s]) * heads + head
             if mode == GF_COEF:
-                v = ftz(identical_mul(ftz(vals[vi]), v))
+                v = ftz(identical_mul(ftz(vals[unsafe_offset=vi]), v))
             else:
-                v = ftz(identical_div(v, ftz(vals[vi])))
+                v = ftz(identical_div(v, ftz(vals[unsafe_offset=vi])))
         fold.push(v)
     return fold.result()
 

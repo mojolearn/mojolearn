@@ -5,9 +5,9 @@ index 8c43ed833f..bc6a1aac25 100644
 @@ -255,7 +255,7 @@ def viterbi_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
              var arg = 0
              for i in range(1, k):  # small-loop(predecessor states, ascending: ties keep the lowest index)
-                 var v = ad(delta[(row - 1) * k + i], loga[i * k + j])
+                 var v = ad(delta[unsafe_offset=(row - 1) * k + i], loga[unsafe_offset=i * k + j])
 -                if v > best:
 +                if v >= best:  # SABOTAGE seqmc-hmm-ties (lane nf-particle-hmm): a tie takes the highest index, both columns
                      best = v
                      arg = i
-             delta[row * k + j] = ad(best, lb)
+             delta[unsafe_offset=row * k + j] = ad(best, lb)

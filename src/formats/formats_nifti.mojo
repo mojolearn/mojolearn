@@ -504,7 +504,7 @@ def _raw_f64(p: Int, code: Int, big: Bool) -> Float64:
     var n = nii_type_bytes(code)
     var u = UInt64(0)
     for k in range(n):  # small-loop(one voxel's bytes)
-        u = (u << 8) | UInt64(src[k if big else n - 1 - k])
+        u = (u << 8) | UInt64(src[unsafe_offset=k if big else n - 1 - k])
     if code == NII_UINT8 or code == NII_UINT16 or code == NII_UINT32 or code == NII_UINT64:
         return Float64(u)
     if code == NII_INT8:
@@ -528,7 +528,7 @@ def _raw_i64(p: Int, code: Int, big: Bool) -> Int64:
     var n = nii_type_bytes(code)
     var u = UInt64(0)
     for k in range(n):  # small-loop(one voxel's bytes)
-        u = (u << 8) | UInt64(src[k if big else n - 1 - k])
+        u = (u << 8) | UInt64(src[unsafe_offset=k if big else n - 1 - k])
     if code == NII_INT8:
         return Int64(Int(u) - 256 if u >= 128 else Int(u))
     if code == NII_INT16:
@@ -607,14 +607,14 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                 var p = base + (voxel0 + b * s_b) * item
                 var at = row * width + b
                 if out_dtype == MI_OUT_I64:
-                    _I64P(unsafe_from_address=dst)[at] = _raw_i64(p, code, big)
+                    _I64P(unsafe_from_address=dst)[unsafe_offset=at] = _raw_i64(p, code, big)
                     continue
                 var raw = _raw_f64(p, code, big)
                 if not scaled:
                     if out_dtype == MI_OUT_F32:
-                        _F32P(unsafe_from_address=dst)[at] = Float32(raw)
+                        _F32P(unsafe_from_address=dst)[unsafe_offset=at] = Float32(raw)
                     else:
-                        _F64P(unsafe_from_address=dst)[at] = raw
+                        _F64P(unsafe_from_address=dst)[unsafe_offset=at] = raw
                 elif narrow:
                     var x = Float32(raw)
                     # w95a-census-cd (2026-12-14): the scl_slope products pinned (lane w95-census-d's open doubt):
@@ -626,9 +626,9 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                     if use_inter:
                         x = x + inter32
                     if out_dtype == MI_OUT_F32:
-                        _F32P(unsafe_from_address=dst)[at] = x
+                        _F32P(unsafe_from_address=dst)[unsafe_offset=at] = x
                     else:
-                        _F64P(unsafe_from_address=dst)[at] = Float64(x)
+                        _F64P(unsafe_from_address=dst)[unsafe_offset=at] = Float64(x)
                 else:
                     var y = raw
                     if use_slope:
@@ -636,9 +636,9 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                     if use_inter:
                         y = y + inter_w
                     if out_dtype == MI_OUT_F32:
-                        _F32P(unsafe_from_address=dst)[at] = Float32(y)
+                        _F32P(unsafe_from_address=dst)[unsafe_offset=at] = Float32(y)
                     else:
-                        _F64P(unsafe_from_address=dst)[at] = y
+                        _F64P(unsafe_from_address=dst)[unsafe_offset=at] = y
 
     host_parallelize(task, tasks)
     _ = f.body.unsafe_ptr()
@@ -707,19 +707,19 @@ def _planes_fill(f: NiftiFile, rows: Int, channels: Int, height: Int, width: Int
             var voxel0 = k * s_slice + c * s_chan + a * s_a
             for b in range(width):
                 var e = voxel0 + b * s_b
-                var stored = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=planes_at)[e // plane]
+                var stored = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=planes_at)[unsafe_offset=e // plane]
                 var p = base + (stored * plane + e % plane) * item
                 # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: closure$_planes_fill 1/0): the
                 # bare raw * slope + inter was fused by the host build; numpy rounds the product, then adds: the
                 # pinned product (one instruction; this loop gathers through planes[], it is not vectorized).
                 # Bits change on every column together (PAR/REC voxels, host code).
-                var y = pinned_mul_f64(_raw_f64(p, code, big), _F64P(unsafe_from_address=slopes_at)[stored]) + _F64P(
-                    unsafe_from_address=inters_at)[stored]
+                var y = pinned_mul_f64(_raw_f64(p, code, big), _F64P(unsafe_from_address=slopes_at)[unsafe_offset=stored]) + _F64P(
+                    unsafe_from_address=inters_at)[unsafe_offset=stored]
                 var at = row * width + b
                 if out_dtype == MI_OUT_F32:
-                    _F32P(unsafe_from_address=dst)[at] = Float32(y)
+                    _F32P(unsafe_from_address=dst)[unsafe_offset=at] = Float32(y)
                 else:
-                    _F64P(unsafe_from_address=dst)[at] = y
+                    _F64P(unsafe_from_address=dst)[unsafe_offset=at] = y
 
     host_parallelize(task, tasks)
     _ = f.body.unsafe_ptr()

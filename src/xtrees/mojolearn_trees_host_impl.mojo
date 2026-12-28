@@ -50,7 +50,7 @@ def _et_export_target_moments(
 
     def tree_task(t: Int) {imm model, imm op, imm moments_addr, imm targets}:
         ref tree = model.forest.trees[t]
-        var base = Int(op[t])
+        var base = Int(op[unsafe_offset=t])
         var words = Int(tree.leaf_moments.unsafe_ptr())
         var scales = Int(tree.target_scales.unsafe_ptr())
         var weighted = len(tree.leaf_units) > 0
@@ -80,7 +80,7 @@ def et_export_into(
     over the data)."""
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
     var total = 0
-    op[0] = 0
+    op[unsafe_offset=0] = 0
     var with_counts = counts_addr != 0
     # (lane w702) a multi-output regressor's moments are per target, written after the node loop
     # (`_et_export_target_moments`): one test an export, nothing more in the loop
@@ -91,14 +91,14 @@ def et_export_into(
         ref tree = model.forest.trees[t]
         for i in range(tree.num_nodes()):
             ref node = tree.sparsetree[i]
-            cp[total + i] = node.colid
-            tp[total + i] = node.quesval
-            lp[total + i] = node.left_child_id
+            cp[unsafe_offset=total + i] = node.colid
+            tp[unsafe_offset=total + i] = node.quesval
+            lp[unsafe_offset=total + i] = node.left_child_id
             if with_counts:
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = node.instance_count
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[unsafe_offset=total + i] = node.instance_count
             if gains_addr != 0:
                 # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
-                MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
+                MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[unsafe_offset=total + i] = (
                     UInt64(0) if node.left_child_id == -1 else forest_export_gain(Float32(node.best_metric_val), Int(node.instance_count)))
             if node_moments_addr != 0:
                 # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data); a weighted ET
@@ -113,7 +113,7 @@ def et_export_into(
             tree.vector_leaf, leaves_addr, total * outputs
         )
         total += tree.num_nodes()
-        op[t + 1] = Int32(total)
+        op[unsafe_offset=t + 1] = Int32(total)
     if by_target:
         _et_export_target_moments(model, op, moments_addr, total)
     # A fit with row weights (its trees hold `leaf_units`): each node's cover in the fit's fixed-point weight units in

@@ -335,7 +335,7 @@ struct SpectralWork[DEVICE: Bool](Movable):
 
             def part(t: Int) {mut copied, imm src, imm words}:
                 for i in range(t * FFT_HOST_CHUNK, min((t + 1) * FFT_HOST_CHUNK, words)):  # parallel: this task's words
-                    copied[i] = src[i]
+                    copied[i] = src[unsafe_offset=i]
 
             host_parallelize(part, fft_chunks(words), 2 * words)
             self.held.append(copied^)

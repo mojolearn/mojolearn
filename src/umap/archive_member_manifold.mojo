@@ -103,7 +103,7 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # No graph is built here: the record is five words, a supplied graph_ is already held.
     var graph_record = _held_block(plan, state, _GRAPH, est)
     if graph_record.rows > 0:
-        var kind = _F64View(unsafe_from_address=graph_record.data)[1]
+        var kind = _F64View(unsafe_from_address=graph_record.data)[unsafe_offset=1]
         var target = MemberMatrix()
         if kind != 0.0:
             target = _held_block(plan, state, _GRAPH_TARGET, est)

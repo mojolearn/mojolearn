@@ -359,7 +359,7 @@ def _codes_f32(src: Int, dst: Int, n: Int):
         var begin = worker * chunk
         var end = min(begin + chunk, n)
         for r in range(begin, end):
-            target[r] = source[r].cast[DType.float32]()
+            target[unsafe_offset=r] = source[unsafe_offset=r].cast[DType.float32]()
 
     host_parallelize(task, tasks)
 
@@ -371,9 +371,9 @@ def _codes_f32(src: Int, dst: Int, n: Int):
 
 def _init_rows(call: _CallP, i: Int) -> Int:
     """The first extent of the fit's array i (1 for a rank-0 or rank-1 array)."""
-    if Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) < 2:
+    if Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) < 2:
         return 1
-    return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])[0])
+    return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])[unsafe_offset=0])
 
 
 def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: Int, k: Int, averaged: Bool,
@@ -433,7 +433,7 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
     if given_icpt:
         if icpt[1] != problems or icpt[2] > 1:
             raise Error("ValueError: Provided intercept_init does not match dataset.")
-        unsafe_memcpy(dest=start.unsafe_ptr() + problems * d, src=_F32P(unsafe_from_address=icpt[0]), count=problems)
+        unsafe_memcpy(dest=start.unsafe_ptr().unsafe_offset(problems * d), src=_F32P(unsafe_from_address=icpt[0]), count=problems)
     _ = len(coef_held)
     _ = len(icpt_held)
     # (without an intercept word given, a cold start's intercept word is 0: SGDOneClassSVM's offset_ 0, its cold
@@ -448,7 +448,7 @@ def _average_start(slot: _SlotP, partial: Bool, problems: Int, d: Int, mut start
     var words = problems * d + problems
     if partial and len(slot[].averaging) == 2 * words:
         start.resize(2 * words, Float32(0))
-        unsafe_memcpy(dest=start.unsafe_ptr() + words, src=slot[].averaging.unsafe_ptr() + words, count=words)
+        unsafe_memcpy(dest=start.unsafe_ptr().unsafe_offset(words), src=slot[].averaging.unsafe_ptr().unsafe_offset(words), count=words)
         return
     start.resize(2 * words, Float32(0))
     if _kind(slot) == SGD_MEMBER_ONE_CLASS:
@@ -469,7 +469,7 @@ def _validation_order(call: _CallP, n: Int, classifier: Bool, k: Int, weighted: 
         var weights = _F32P(unsafe_from_address=call[].weights.data)
         var some = False
         for r in range(n - n_val, n):  # native data loop (one weight test per held-out row, once per fit)
-            if weights[Int(order[r])] > Float32(0):
+            if weights[unsafe_offset=Int(order[r])] > Float32(0):
                 some = True
                 break
         if not some:
@@ -580,11 +580,11 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         elif kind != SGD_MEMBER_ONE_CLASS:
             unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
         if has_sw == 1:
-            unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
+            unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=call[].weights.data), count=n)
         if warm:
-            unsafe_memcpy(dest=parts.unsafe_ptr() + n * (1 + has_sw), src=start.unsafe_ptr(), count=start_words)
+            unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n * (1 + has_sw)), src=start.unsafe_ptr(), count=start_words)
         if early:
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(parts.unsafe_ptr() + n * (1 + has_sw) + start_words)),
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(parts.unsafe_ptr().unsafe_offset(n * (1 + has_sw)).unsafe_offset(start_words))),
                           src=order.unsafe_ptr(), count=n)
     # word 18: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3).
     # MEMBER_CW_GIVEN (lane typed-core-L1 wave 4g): the public door's own
@@ -665,11 +665,11 @@ def _averages_from(slot: _SlotP, result: List[Float32], mut record: List[Float32
     var words = problems * d + problems
     var both = List[Float32](length=2 * words, fill=Float32(0))
     unsafe_memcpy(dest=both.unsafe_ptr(), src=record.unsafe_ptr(), count=words)
-    unsafe_memcpy(dest=both.unsafe_ptr() + words, src=result.unsafe_ptr() + at, count=words)
+    unsafe_memcpy(dest=both.unsafe_ptr().unsafe_offset(words), src=result.unsafe_ptr().unsafe_offset(at), count=words)
     slot[].averaging = both^
     for c in range(problems):  # driver-loop: over the fit's problems (one-vs-rest), one coef row each
         if result[at + words + c] != Float32(0):
-            unsafe_memcpy(dest=record.unsafe_ptr() + c * d, src=result.unsafe_ptr() + at + c * d, count=d)
+            unsafe_memcpy(dest=record.unsafe_ptr().unsafe_offset(c * d), src=result.unsafe_ptr().unsafe_offset(at).unsafe_offset(c * d), count=d)
             record[problems * d + c] = result[at + problems * d + c]
 
 
@@ -900,21 +900,21 @@ def _log_proba_rows(slot: _SlotP, call: _CallP, width: Int) raises:
         var end = min(begin + chunk, n)
         for r in range(begin, end):  # the rows are independent: the same words in any split
             if k == 1:
-                o[2 * r] = -_softplus(d[r])
-                o[2 * r + 1] = -_softplus(-d[r])
+                o[unsafe_offset=2 * r] = -_softplus(d[unsafe_offset=r])
+                o[unsafe_offset=2 * r + 1] = -_softplus(-d[unsafe_offset=r])
                 continue
             var top = Float32(0)
             for c in range(k):  # small-loop(one row's classes)
-                var lp = -_softplus(-d[r * k + c])
-                o[r * k + c] = lp
+                var lp = -_softplus(-d[unsafe_offset=r * k + c])
+                o[unsafe_offset=r * k + c] = lp
                 if c == 0 or lp > top:
                     top = lp
             var total = Float32(0)
             for c in range(k):  # small-loop(one row's classes, in class order)
-                total = fa(total, fexp(fs(o[r * k + c], top)))
+                total = fa(total, fexp(fs(o[unsafe_offset=r * k + c], top)))
             var lse = fa(top, flog(total))
             for c in range(k):  # small-loop(one row's classes)
-                o[r * k + c] = fs(o[r * k + c], lse)
+                o[unsafe_offset=r * k + c] = fs(o[unsafe_offset=r * k + c], lse)
 
     host_parallelize(task, tasks)
     _ = len(scores)  # read through its address by the tasks above (AGENTS.md part 6)
@@ -962,9 +962,9 @@ def _score(slot: _SlotP, call: _CallP) raises:
         var end = min(begin + chunk, rows)
         var count = 0
         for r in range(begin, end):
-            if truth[r] == codes[r]:
+            if truth[unsafe_offset=r] == codes[unsafe_offset=r]:
                 count += 1
-        hits[worker] = count
+        hits[unsafe_offset=worker] = count
 
     host_parallelize(task, tasks)
     var total = 0
@@ -1075,7 +1075,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 + "class count at import")
     var record = List[Float32](length=outputs * d + outputs, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=slot[].block.unsafe_ptr(), count=outputs * d)
-    unsafe_memcpy(dest=record.unsafe_ptr() + outputs * d, src=slot[].staged.unsafe_ptr(), count=outputs)
+    unsafe_memcpy(dest=record.unsafe_ptr().unsafe_offset(outputs * d), src=slot[].staged.unsafe_ptr(), count=outputs)
     slot[].staged = List[Float32]()
     slot[].loop = List[Float64]()
     _keep(slot, record^, outputs, d, classes)
@@ -1097,8 +1097,8 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             if not call[].params or call[].param_count < SGD_MEMBER_PARAMS:
                 return _capabilities(-1, True)
             var words = _F64P(unsafe_from_address=call[].params)
-            bits = _capabilities(Int(words[0]), words[19] != 0.0)
-            regressor = not _classifier(Int(words[0])) and Int(words[0]) != SGD_MEMBER_ONE_CLASS
+            bits = _capabilities(Int(words[unsafe_offset=0]), words[unsafe_offset=19] != 0.0)
+            regressor = not _classifier(Int(words[unsafe_offset=0])) and Int(words[unsafe_offset=0]) != SGD_MEMBER_ONE_CLASS
         else:
             var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
@@ -1120,13 +1120,13 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: an SGD member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
-        if Float64(kind) != words[0] or kind < 0 or kind > SGD_MEMBER_ONE_CLASS:
+        var kind = Int(words[unsafe_offset=0])
+        if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > SGD_MEMBER_ONE_CLASS:
             raise Error("member ABI: unknown SGD member kind")
         # twenty words; a classifier with a dict class_weight (word 18 = 2):
         # and its class-weight tail (lane mf-adm3)
         var count = call[].param_count
-        if count != SGD_MEMBER_PARAMS and (not _classifier(kind) or words[18] != 2.0
+        if count != SGD_MEMBER_PARAMS and (not _classifier(kind) or words[unsafe_offset=18] != 2.0
                 or count < SGD_MEMBER_PARAMS + MEMBER_CW_HEAD):
             raise Error("member ABI: an SGD member takes " + String(SGD_MEMBER_PARAMS) + " parameters")
         var params = List[Float64](length=count, fill=0.0)
@@ -1147,7 +1147,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             asked_kind = _kind(held)
             classes = held[].classes
         elif call[].params and call[].param_count >= 1:
-            asked_kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+            asked_kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
             classes = call[].classes
         var op = call[].flags
         if asked_kind >= 0:
@@ -1157,7 +1157,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             if call[].state != 0:
                 probability = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].params[19] != 0.0
             elif call[].param_count >= SGD_MEMBER_PARAMS:
-                probability = _F64P(unsafe_from_address=call[].params)[19] != 0.0
+                probability = _F64P(unsafe_from_address=call[].params)[unsafe_offset=19] != 0.0
             var can = _capabilities(asked_kind, probability)
             var served = ((op == MEMBER_OP_PREDICT and (can & MEMBER_CAN_PREDICT) != 0)
                 or (op == MEMBER_OP_DECISION and (can & MEMBER_CAN_DECISION) != 0)

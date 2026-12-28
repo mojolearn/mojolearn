@@ -265,7 +265,7 @@ def vote_codes_into(plan: MemberPlan, state: Int, operation: Int, dtype: Int, ro
         vote_rows_call(plan, operation, call, rows)
         var codes = _I32P(unsafe_from_address=dst)
         for i in range(rows.n):  # small-loop(one narrowing pass over one member's codes, as the door's cast made)
-            codes[i] = Int32(wide[i])
+            codes[unsafe_offset=i] = Int32(wide[i])
         _ = wide^
     else:
         call.dst = MemberMatrix(dst, rows.n, 1, MEMBER_I32)
@@ -572,7 +572,7 @@ def bag_oob_run(glue: EntryRef, members: List[VoteMember], xs: List[Int], ns: Li
         else:
             var p = _F32P(unsafe_from_address=block)
             for i in range(m):  # small-loop(one exact widening pass over one member's out-of-bag predictions)
-                out[i] = Float64(p[i])
+                out[i] = Float64(p[unsafe_offset=i])
         _ = xt_accumulate_rows(glue, acc, Int(out.unsafe_ptr()), oobs[j], n, width, m)
         _ = out^  # read through the accumulation above
         _ = xt_count_rows(glue, counts, oobs[j], n, m)
@@ -713,7 +713,7 @@ def stack_place_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], k
                     var b = _F32P(unsafe_from_address=block)
                     for i in range(n):  # small-loop(one copy of one member's block)
                         for q in range(1, c):  # small-loop(the member's class columns)
-                            cut[i * (c - 1) + q - 1] = b[i * c + q]
+                            cut[i * (c - 1) + q - 1] = b[unsafe_offset=i * c + q]
                     _ = xt_scatter(glue, meta, Int(cut.unsafe_ptr()), place, meta_rows, width, n, c - 1, at)
                     _ = cut^  # read through the scatter above
                 if j < len(widths):
@@ -733,7 +733,7 @@ def stack_place_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], k
             var codes = _I32P(unsafe_from_address=m.class_cols)
             for i in range(n):  # small-loop(one placing pass over one member's fold block: a copy, no arithmetic)
                 for q in range(c):  # small-loop(the member's class columns)
-                    placed[i * k + Int(codes[q])] = b[i * c + q]
+                    placed[i * k + Int(codes[unsafe_offset=q])] = b[unsafe_offset=i * c + q]
             src = Int(placed.unsafe_ptr())
             c = k
         if kinds[j] == STACK_PROBA and binary:
@@ -742,7 +742,7 @@ def stack_place_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], k
                 var col = List[Float32](unsafe_uninit_length=n)
                 var b = _F32P(unsafe_from_address=src)
                 for i in range(n):  # small-loop(one column copy of one member's block)
-                    col[i] = b[i * c + 1]
+                    col[i] = b[unsafe_offset=i * c + 1]
                 _ = xt_scatter(glue, meta, Int(col.unsafe_ptr()), place, meta_rows, width, n, 1, at)
                 _ = col^
             c = 1

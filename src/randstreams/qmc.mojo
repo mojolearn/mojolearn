@@ -420,7 +420,7 @@ def sobol_wide_at[W: DType](words: QmcWP, d: Int, j: Int, i: UInt64) -> Scalar[W
     var g = i ^ (i >> 1)
     var high = _sobol_half_at(words, d, j, g)
     comptime if W == DType.uint64:
-        var low = _sobol_half_at(words + d * (SOBOL_WIDE_BITS + 1), d, j, g)
+        var low = _sobol_half_at(words.unsafe_offset(d * (SOBOL_WIDE_BITS + 1)), d, j, g)
         return rebind[Scalar[W]](dmul(dfrom_int(Int(_joined(low, high) >> 11)), QMC_TWO_POW_M53_BITS64))
     else:
         return rebind[Scalar[W]](rs_unit(high))
@@ -607,9 +607,9 @@ def latin_at[W: DType = DType.float32](words: QmcWP, j: Int, i: UInt64) -> Scala
     `rs_permutation_at`'s of a stream of its own, so a coordinate needs no other. Within the cell the place is 24 random
     bits, or the middle; the answer is the multiple of 2^-24 at or below it, never below the cell, or (W uint64) the word of
     the float64 nearest it: one division of two whole numbers below 2^49."""
-    var seed = (UInt64(words[1]) << 32) | UInt64(words[0])
-    var n = UInt64(words[2])
-    var p = UInt64(words[3])
+    var seed = (UInt64(words[unsafe_offset=1]) << 32) | UInt64(words[unsafe_offset=0])
+    var n = UInt64(words[unsafe_offset=2])
+    var p = UInt64(words[unsafe_offset=3])
     var column = UInt64(j) << 32
     var cell: UInt64
     if p == 0:
@@ -627,7 +627,7 @@ def latin_at[W: DType = DType.float32](words: QmcWP, j: Int, i: UInt64) -> Scala
         level = rs_permutation_at(rs_stream(seed, column | 1), p, level)
         cell = level * p + rs_permutation_at(rs_stream(seed, column | (level + 2)), p, label)
     var part = UInt64(1) << 23
-    if words[4] != 0:
+    if words[unsafe_offset=4] != 0:
         part = UInt64(rs_u32_at(rs_stream(seed, column | 0xFFFFFFFF), i) >> 8)
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](ddiv(dfrom_int(Int((cell << 24) + part)), dfrom_int(Int(n << 24))))
@@ -720,7 +720,7 @@ def given_fill_device[W: DType](ctx: DeviceContext, words: List[UInt32], d: Int,
     if count == 0:
         return
     var dev_table = ctx.enqueue_create_buffer[DType.uint32](2 * count)
-    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=words.unsafe_ptr() + 2 * d * Int(first))
+    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=words.unsafe_ptr().unsafe_offset(2 * d * Int(first)))
     ctx.enqueue_function[given_kernel[W]](
         dst, dev_table.unsafe_ptr(), Int64(count),
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),

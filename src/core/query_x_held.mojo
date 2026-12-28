@@ -127,7 +127,7 @@ struct QueryXBuffers(Movable):
     def finite_word(self) -> Int32:
         """1 when this call's X held a NaN or an infinity (after a
         synchronisation)."""
-        var w = self.words.unsafe_ptr()[0]
+        var w = self.words.unsafe_ptr()[unsafe_offset=0]
         if self.mark == 0:
             return w
         return Int32(1) if w == self.mark else Int32(0)
@@ -136,7 +136,7 @@ struct QueryXBuffers(Movable):
         """1 when a fold index was out of range (after a synchronisation).
         Held buffers never gather a fold: their range word stays the zero
         it was filled with."""
-        return self.words.unsafe_ptr()[1]
+        return self.words.unsafe_ptr()[unsafe_offset=1]
 
     def __deinit__(deinit self):
         # The buffers before the context they were created on (DEVIATION 1946).

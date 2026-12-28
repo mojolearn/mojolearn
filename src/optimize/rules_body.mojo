@@ -45,14 +45,14 @@ def rules_scratch(n: Int, slots: Int, meq: Int, mineq: Int, rules: Int, rule_slo
 @always_inline
 def rules_unit[DIFF: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """DIFF: a program's Jacobian is a finite difference (lane w829)."""
-    var n = Int(q[CQ_N])
-    var x = s + t * rules_row(n)
-    var x0 = a + Int(q[CQ_X0]) + t * n
+    var n = Int(q[unsafe_offset=CQ_N])
+    var x = s.unsafe_offset(t * rules_row(n))
+    var x0 = a.unsafe_offset(Int(q[unsafe_offset=CQ_X0])).unsafe_offset(t * n)
     for j in range(n):  # small-loop(over the variables)
-        x[j] = x0[j]
-    var plan = a + Int(q[CQ_PLAN])
-    opt_slsqp_ruled[True, DIFF](x, n, OBJ_USER, plan, plan, 2 * Int(q[CQ_SLOTS]), Float32(0), a + Int(q[CQ_BLOCK]),
-                                Int(q[CQ_MEQ]), Int(q[CQ_MINEQ]), Int(q[CQ_MAXITER]), Int(q[CQ_MAXLS]), a[0], ws, x + n,
-                                x + 2 * n, a + Int(q[CQ_EQ]), Int(q[CQ_EQ_COUNT]), a + Int(q[CQ_IQ]),
-                                Int(q[CQ_IQ_COUNT]), a + Int(q[CQ_LIMITS]), Int(q[CQ_RULE_SLOTS]), Int(q[CQ_EQ_JAC]),
-                                Int(q[CQ_IQ_JAC]))
+        x[unsafe_offset=j] = x0[unsafe_offset=j]
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=CQ_PLAN]))
+    opt_slsqp_ruled[True, DIFF](x, n, OBJ_USER, plan, plan, 2 * Int(q[unsafe_offset=CQ_SLOTS]), Float32(0), a.unsafe_offset(Int(q[unsafe_offset=CQ_BLOCK])),
+                                Int(q[unsafe_offset=CQ_MEQ]), Int(q[unsafe_offset=CQ_MINEQ]), Int(q[unsafe_offset=CQ_MAXITER]), Int(q[unsafe_offset=CQ_MAXLS]), a[unsafe_offset=0], ws, x.unsafe_offset(n),
+                                x.unsafe_offset(2 * n), a.unsafe_offset(Int(q[unsafe_offset=CQ_EQ])), Int(q[unsafe_offset=CQ_EQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=CQ_IQ])),
+                                Int(q[unsafe_offset=CQ_IQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=CQ_LIMITS])), Int(q[unsafe_offset=CQ_RULE_SLOTS]), Int(q[unsafe_offset=CQ_EQ_JAC]),
+                                Int(q[unsafe_offset=CQ_IQ_JAC]))

@@ -112,15 +112,15 @@ def _vec(a: F5IntPtr, q: F5IntPtr, k: Int, n: Int, absent: Float32, mut batch: O
     """The door's `_pf_vec` (bindings/portfolio_door.mojo:111-122): absent is `absent` for every asset; a rank-0
     array (Python's number) that number for every asset; an array (n,) (shared) or (B, n), with `_opt_admit`'s,
     the batch's and the length's refusals."""
-    if a[k] == 0:
+    if a[unsafe_offset=k] == 0:
         return _filled(n, absent)
     var shape = _shape(q, k)
     if len(shape) == 0:
-        return _filled(n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[k])[0])
+        return _filled(n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=k])[unsafe_offset=0])
     opt_admit_shape(shape, what, where)
     var bt = opt_batched(shape, 1, batch, what, where)
     opt_check_dim(opt_tail(shape, 0, bt), n, what, where)
-    return _PfVec(List[Float32](), a[k], pf_vec_stride(n, bt))
+    return _PfVec(List[Float32](), a[unsafe_offset=k], pf_vec_stride(n, bt))
 
 
 @fieldwise_init
@@ -140,7 +140,7 @@ def _core(a: F5IntPtr, q: F5IntPtr, mut batch: OptCallBatch, where: String) rais
     var bc = opt_batched(cov, 2, batch, "cov", where)
     var n = opt_tail(cov, 0, bc)
     opt_check_dim(opt_tail(cov, 1, bc), n, "cov's columns", where)
-    var has_mu = a[_A_MU] != 0
+    var has_mu = a[unsafe_offset=_A_MU] != 0
     var smu = 0
     if has_mu:
         var mu = _shape(q, _A_MU)
@@ -154,7 +154,7 @@ def _core(a: F5IntPtr, q: F5IntPtr, mut batch: OptCallBatch, where: String) rais
 @always_inline
 def _lent_bit(q: F5IntPtr, k: Int, slot: Int) -> Int:
     """Bit `slot` of an operation's lent word (portfolio/words.mojo) when array k lies on the device, else 0."""
-    return 1 << slot if on_device(q[_I_DTYPE + k]) else 0
+    return 1 << slot if on_device(q[unsafe_offset=_I_DTYPE + k]) else 0
 
 
 struct _PfAnswer(Movable):
@@ -229,15 +229,15 @@ def _qp(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
         method = PM_MAX_SHARPE
         name = String("max_sharpe")
     var where = _where(name)
-    var budget = f[_F_BUDGET]
-    var rf = f[_F_RF]
-    var eps_abs = pf_check_eps(f[_F_EPS_ABS], "eps_abs", where)
-    var eps_rel = pf_check_eps(f[_F_EPS_REL], "eps_rel", where)
-    var max_iter = pf_check_iters(q[_I_ITER], where)
+    var budget = f[unsafe_offset=_F_BUDGET]
+    var rf = f[unsafe_offset=_F_RF]
+    var eps_abs = pf_check_eps(f[unsafe_offset=_F_EPS_ABS], "eps_abs", where)
+    var eps_rel = pf_check_eps(f[unsafe_offset=_F_EPS_REL], "eps_rel", where)
+    var max_iter = pf_check_iters(q[unsafe_offset=_I_ITER], where)
     pf_check_tolerances(eps_abs, eps_rel, where)
     var aversion = Float64(1)
     if method == PM_MEAN_VARIANCE:
-        aversion = f[_F_AVERSION]
+        aversion = f[unsafe_offset=_F_AVERSION]
         opt_positive(aversion, "risk_aversion", where)
     if method == PM_MAX_SHARPE:
         opt_positive(budget, "budget", where)
@@ -247,17 +247,17 @@ def _qp(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     # weight_bounds: Python's default (0, 1) side by side; a None side is -inf / +inf (the door's fill)
     var lo = _vec(a, q, _A_LOWER, n, Float32(0), batch, "weight_bounds[0]", where)
     var hi = _vec(a, q, _A_UPPER, n, Float32(1), batch, "weight_bounds[1]", where)
-    var has_t = method == PM_MEAN_VARIANCE and a[_A_VEC] != 0
+    var has_t = method == PM_MEAN_VARIANCE and a[unsafe_offset=_A_VEC] != 0
     var stgt = 0
     var tgt = _filled(1, Float32(0))
     if has_t:
         var ts = _shape(q, _A_VEC)
         if len(ts) == 0:
-            tgt = _filled(1, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[_A_VEC])[0])
+            tgt = _filled(1, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_VEC])[unsafe_offset=0])
         else:
             opt_admit_shape(ts, "target_return", where)
             batch.size = pf_target_batch(ts, batch.size, where)
-            tgt = _PfVec(List[Float32](), a[_A_VEC], 1)
+            tgt = _PfVec(List[Float32](), a[unsafe_offset=_A_VEC], 1)
             stgt = 1
     var is_batch = batch.size >= 0
     var B = pf_batch_count(batch.size, where)
@@ -271,9 +271,9 @@ def _qp(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var floats = pf_qp_floats(budget, aversion, rf, eps_abs, eps_rel)
     var info = List[Float32](length=B * PI_LEN, fill=Float32(0))
     var stub = List[Float32](length=1, fill=Float32(0))
-    var mu_at = a[_A_MU] if core.has_mu else Int(stub.unsafe_ptr())
-    var table = f5_companion(a[_A_TABLE])
-    _ = native_descriptor_call(table, PF_OP_QP, [mu_at, a[_A_COV], lo.address, hi.address, tgt.address,
+    var mu_at = a[unsafe_offset=_A_MU] if core.has_mu else Int(stub.unsafe_ptr())
+    var table = f5_companion(a[unsafe_offset=_A_TABLE])
+    _ = native_descriptor_call(table, PF_OP_QP, [mu_at, a[unsafe_offset=_A_COV], lo.address, hi.address, tgt.address,
                                                  answer.w, answer.rc, Int(info.unsafe_ptr())], ints, floats)
     _ = len(stub)
     _ = len(lo.held)
@@ -285,9 +285,9 @@ def _qp(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
 def _risk_parity(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """The door's `_pf_rp` (:304-330)."""
     var where = _where("risk_parity")
-    var rf = f[_F_RF]
-    var tol = pf_check_eps(f[_F_TOL], "tol", where)
-    var max_iter = pf_check_iters(q[_I_ITER], where)
+    var rf = f[unsafe_offset=_F_RF]
+    var tol = pf_check_eps(f[unsafe_offset=_F_TOL], "tol", where)
+    var max_iter = pf_check_iters(q[unsafe_offset=_I_ITER], where)
     var batch = OptCallBatch()
     var core = _core(a, q, batch, where)
     var n = core.n
@@ -304,9 +304,9 @@ def _risk_parity(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var floats = pf_rp_floats(tol, rf)
     var info = List[Float32](length=B * PI_LEN, fill=Float32(0))
     var stub = List[Float32](length=1, fill=Float32(0))
-    var mu_at = a[_A_MU] if core.has_mu else Int(stub.unsafe_ptr())
-    var table = f5_companion(a[_A_TABLE])
-    _ = native_descriptor_call(table, PF_OP_RISK_PARITY, [a[_A_COV], mu_at, bud.address, answer.w, answer.rc,
+    var mu_at = a[unsafe_offset=_A_MU] if core.has_mu else Int(stub.unsafe_ptr())
+    var table = f5_companion(a[unsafe_offset=_A_TABLE])
+    _ = native_descriptor_call(table, PF_OP_RISK_PARITY, [a[unsafe_offset=_A_COV], mu_at, bud.address, answer.w, answer.rc,
                                                           Int(info.unsafe_ptr())], ints, floats)
     _ = len(stub)
     _ = len(bud.held)

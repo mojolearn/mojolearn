@@ -75,7 +75,7 @@ def true_ranks(proba: F64P, y: F64P, m: Int, k_classes: Int) -> List[Float64]:
 
     def body(unit: Int) {imm chunk, imm m, imm proba, imm y, imm k_classes, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            op[i] = Float64(cw_true_rank(up(proba + i * k_classes), k_classes, Int(y[i])))
+            op[unsafe_offset=i] = Float64(cw_true_rank(up(proba.unsafe_offset(i * k_classes)), k_classes, Int(y[unsafe_offset=i])))
 
     host_parallelize(body, units)
     return out^
@@ -93,10 +93,10 @@ def class_scores(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_reg:
 
     def body(unit: Int) {imm chunk, imm m, imm proba, imm y, imm k_classes, imm kind, imm k_reg, imm lw,
                          imm randomized, imm cal_key, imm dst, imm sp}:
-        var ids = _ids(sp + unit * k_classes)
+        var ids = _ids(sp.unsafe_offset(unit * k_classes))
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
             var u = cw_unit_draw(cal_key, i) if randomized else UInt64(0)
-            dst[i] = dv(cw_class_score(up(proba + i * k_classes), k_classes, Int(y[i]), kind, k_reg, lw, randomized,
+            dst[unsafe_offset=i] = dv(cw_class_score(up(proba.unsafe_offset(i * k_classes)), k_classes, Int(y[unsafe_offset=i]), kind, k_reg, lw, randomized,
                                        u, ids))
 
     host_parallelize(body, units)
@@ -119,7 +119,7 @@ def class_calibrate(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_r
         var sorted_ranks = sorted_words(F64P(unsafe_from_address=Int(ranks.unsafe_ptr())), m)
         var rp = F64P(unsafe_from_address=Int(sorted_ranks.unsafe_ptr()))
         for l in range(n_levels):  # small-loop(confidence levels)
-            var star = order_stat(rp, m, rank_at_least(m + 1, levels[l]), False)
+            var star = order_stat(rp, m, rank_at_least(m + 1, levels[unsafe_offset=l]), False)
             cal.k_reg[l] = cw_kreg_of_star(dw(star), k_classes)
         _ = len(ranks)
         _ = len(sorted_ranks)
@@ -130,15 +130,15 @@ def class_calibrate(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_r
     cal.scores = List[Float64](length=passes * m, fill=0.0)
     var base = F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr()))
     for l in range(passes):  # driver-loop: over the levels whose k_reg differs (one pass each; usually one)
-        var dst = base + l * m
+        var dst = base.unsafe_offset(l * m)
         class_scores(proba, y, m, k_classes, kind, cal.k_reg[l], lam_used, randomized, cal_key, dst)
         var sorted = sorted_words(dst, m)
         var sp = F64P(unsafe_from_address=Int(sorted.unsafe_ptr()))
         if per_level:
-            cal.q[l] = order_stat(sp, m, rank_at_least(m + 1, levels[l]), False)
+            cal.q[l] = order_stat(sp, m, rank_at_least(m + 1, levels[unsafe_offset=l]), False)
         else:
             for j in range(n_levels):  # small-loop(confidence levels)
-                cal.q[j] = order_stat(sp, m, rank_at_least(m + 1, levels[j]), False)
+                cal.q[j] = order_stat(sp, m, rank_at_least(m + 1, levels[unsafe_offset=j]), False)
         _ = len(sorted)
     return cal^
 
@@ -173,11 +173,11 @@ def class_sets_words(proba: F64P, n: Int, k_classes: Int, kind: Int, last: Int, 
 
     def body(unit: Int) {imm chunk, imm n, imm proba, imm k_classes, imm kind, imm last, imm lw, imm randomized,
                          imm test_key, imm qp, imm kp, imm n_levels, imm bp, imm sp}:
-        var ids = _ids(sp + unit * k_classes)
+        var ids = _ids(sp.unsafe_offset(unit * k_classes))
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's test rows
             var u = cw_unit_draw(test_key, i) if randomized else UInt64(0)
-            cw_sets_row(up(proba + i * k_classes), ids, k_classes, kind, last, qp, kp, lw, u, n_levels,
-                        bp + i * k_classes * n_levels)
+            cw_sets_row(up(proba.unsafe_offset(i * k_classes)), ids, k_classes, kind, last, qp, kp, lw, u, n_levels,
+                        bp.unsafe_offset(i * k_classes * n_levels))
 
     host_parallelize(body, units)
     _ = len(scratch)

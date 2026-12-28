@@ -85,7 +85,7 @@ def ntt_conv_host(p: SigProgram) raises:
 
         host_parallelize(product_task, _tasks(length, NTT_WORD_CHUNK), 16 * length)
         _passes[True](a, tw, c, log_len)
-        var into = res + i * total
+        var into = res.unsafe_offset(i * total)
 
         def take_task(t: Int) {imm a, imm into, imm g, imm c, imm total}:
             for o in range(t * NTT_WORD_CHUNK, min(total, (t + 1) * NTT_WORD_CHUNK)):  # the task's output words

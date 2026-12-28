@@ -83,7 +83,7 @@ def result_notices_append(mut fields: List[ResultArray], texts: List[String], ca
     var words = List[UInt8](length=n * 8, fill=UInt8(0))
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
     for i in range(n):  # small-loop(the notices' categories)
-        w[i] = Int64(categories[i])
+        w[unsafe_offset=i] = Int64(categories[i])
     fields.append(ResultArray(String(RESULT_NOTICE_CATEGORIES), MEMBER_I64, 1, n, 0, words^))
 
 
@@ -212,8 +212,8 @@ struct ResultNesting(Movable):
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(forms.unsafe_ptr()))
         var c = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
         for i in range(n):  # small-loop(the listed paths)
-            f[i] = Int64(self.forms[order[i]])
-            c[i] = Int64(self.counts[order[i]])
+            f[unsafe_offset=i] = Int64(self.forms[order[i]])
+            c[unsafe_offset=i] = Int64(self.counts[order[i]])
         out.append(ResultArray(String(RESULT_NESTING_FORMS), MEMBER_I64, 1, n, 0, forms^))
         out.append(ResultArray(String(RESULT_NESTING_COUNTS), MEMBER_I64, 1, n, 0, counts^))
         return out^
@@ -265,7 +265,7 @@ struct ResultArray(Copyable, Movable):
         `result_device_field` built)."""
         if len(self.data) < 8 * (k + 1):
             return 0
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(self.data.unsafe_ptr()))[k])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(self.data.unsafe_ptr()))[unsafe_offset=k])
 
     @always_inline
     def is_zero_width(self) -> Bool:
@@ -336,12 +336,12 @@ def result_device_field(var name: String, dtype: Int, shape: List[Int], address:
     note). Once per output of a device run."""
     var header = List[UInt8](length=8 * RESULT_DEVICE_WORDS, fill=0)
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(header.unsafe_ptr()))
-    w[0] = Int64(address)
-    w[1] = Int64(dl_device)
-    w[2] = Int64(device_id)
-    w[3] = Int64(owner)
-    w[4] = Int64(free_word)
-    w[5] = Int64(member_dtype_bytes(dtype))
+    w[unsafe_offset=0] = Int64(address)
+    w[unsafe_offset=1] = Int64(dl_device)
+    w[unsafe_offset=2] = Int64(device_id)
+    w[unsafe_offset=3] = Int64(owner)
+    w[unsafe_offset=4] = Int64(free_word)
+    w[unsafe_offset=5] = Int64(member_dtype_bytes(dtype))
     var field = result_shaped(name^, dtype | RESULT_LAYOUT_DEVICE, shape, header^)
     field.published = True
     return field^

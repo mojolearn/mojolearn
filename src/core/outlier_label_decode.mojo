@@ -142,8 +142,8 @@ def outlier_score_codes(record: MemberSchemaRecord, y: MemberMatrix, est: String
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # this task's y cells
-            if c[i] < 0 and h[i] == 0 and o[i % outputs] >= 0:
-                c[i] = o[i % outputs]
+            if c[unsafe_offset=i] < 0 and h[unsafe_offset=i] == 0 and o[unsafe_offset=i % outputs] >= 0:
+                c[unsafe_offset=i] = o[unsafe_offset=i % outputs]
 
     if n > 0:
         if tasks <= 1:

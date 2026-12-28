@@ -111,7 +111,7 @@ def fg_sort_rows_kernel(
     ]()
     var i = t
     while i < kp:
-        sh[i] = acols[base + i] if i < k else UInt32(0xFFFFFFFF)
+        sh[unsafe_offset=i] = acols[unsafe_offset=base + i] if i < k else UInt32(0xFFFFFFFF)
         i += FG_SORT_TPB
     barrier()
     var size = 2
@@ -123,23 +123,23 @@ def fg_sort_rows_kernel(
                 var lo = 2 * e - (e & (stride - 1))
                 var hi = lo + stride
                 var up = (lo & size) == 0
-                var a = sh[lo]
-                var b = sh[hi]
+                var a = sh[unsafe_offset=lo]
+                var b = sh[unsafe_offset=hi]
                 if (a > b) == up:
-                    sh[lo] = b
-                    sh[hi] = a
+                    sh[unsafe_offset=lo] = b
+                    sh[unsafe_offset=hi] = a
                 e += FG_SORT_TPB
             barrier()
             stride //= 2
         size *= 2
     i = t
     while i < k:
-        var v = sh[i]
-        acols[base + i] = v
+        var v = sh[unsafe_offset=i]
+        acols[unsafe_offset=base + i] = v
         if v == UInt32(row):
-            has_self[row] = 1
-        if i + 1 < k and sh[i + 1] == v:
-            flags[0] = 1
+            has_self[unsafe_offset=row] = 1
+        if i + 1 < k and sh[unsafe_offset=i + 1] == v:
+            flags[unsafe_offset=0] = 1
         i += FG_SORT_TPB
 
 
@@ -150,7 +150,7 @@ def _lower_bound(
     var hi = length
     while lo < hi:
         var mid = (lo + hi) // 2
-        if p[start + mid] < target:
+        if p[unsafe_offset=start + mid] < target:
             lo = mid + 1
         else:
             hi = mid
@@ -170,12 +170,12 @@ def fg_mutual_kernel(
     if e >= Int(n_in) * k:
         return
     var r = e // k
-    var c = Int(acols[e])
+    var c = Int(acols[unsafe_offset=e])
     var lb = _lower_bound(acols, c * k, k, UInt32(r))
-    if lb < k and acols[c * k + lb] == UInt32(r):
-        mutual[e] = 1
+    if lb < k and acols[unsafe_offset=c * k + lb] == UInt32(r):
+        mutual[unsafe_offset=e] = 1
     else:
-        mutual[e] = 0
+        mutual[unsafe_offset=e] = 0
         _ = Atomic.fetch_add(ecnt.unsafe_offset(c), Int32(1))
 
 
@@ -191,9 +191,9 @@ def fg_scan_inputs_kernel(
     the values `fg_scan_kernel` scans (in place before the device scans)."""
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r < Int(n_in):
-        var ec = ecnt[r]
-        lens[r] = Int32(Int(k_in)) + ec + (Int32(1) - has_self[r])
-        evals[r] = ec
+        var ec = ecnt[unsafe_offset=r]
+        lens[unsafe_offset=r] = Int32(Int(k_in)) + ec + (Int32(1) - has_self[unsafe_offset=r])
+        evals[unsafe_offset=r] = ec
 
 
 def fg_scan_kernel(
@@ -272,11 +272,11 @@ def fg_scatter_kernel(
     var k = Int(k_in)
     if e >= Int(n_in) * k:
         return
-    if mutual[e] != 0:
+    if mutual[unsafe_offset=e] != 0:
         return
-    var c = Int(acols[e])
-    var p = Int(eoff[c]) + Int(Atomic.fetch_add(ecur.unsafe_offset(c), Int32(1)))
-    etmp[p] = UInt32(e // k)
+    var c = Int(acols[unsafe_offset=e])
+    var p = Int(eoff[unsafe_offset=c]) + Int(Atomic.fetch_add(ecur.unsafe_offset(c), Int32(1)))
+    etmp[unsafe_offset=p] = UInt32(e // k)
 
 
 def fg_sort_extras_kernel(
@@ -288,19 +288,19 @@ def fg_sort_extras_kernel(
     threadgroup memory, or by rank counting for a row longer than that."""
     var row = Int(block_idx.x)
     var t = Int(thread_idx.x)
-    var base = Int(eoff[row])
-    var ne = Int(eoff[row + 1]) - base
+    var base = Int(eoff[unsafe_offset=row])
+    var ne = Int(eoff[unsafe_offset=row + 1]) - base
     if ne == 0:
         return
     if ne > FG_MAX_K:
         var i = t
         while i < ne:
-            var v = etmp[base + i]
+            var v = etmp[unsafe_offset=base + i]
             var rank = 0
             for j in range(ne):
-                if etmp[base + j] < v:
+                if etmp[unsafe_offset=base + j] < v:
                     rank += 1
-            esorted[base + rank] = v
+            esorted[unsafe_offset=base + rank] = v
             i += FG_SORT_TPB
         return
     var kp = 1
@@ -311,7 +311,7 @@ def fg_sort_extras_kernel(
     ]()
     var i = t
     while i < kp:
-        sh[i] = etmp[base + i] if i < ne else UInt32(0xFFFFFFFF)
+        sh[unsafe_offset=i] = etmp[unsafe_offset=base + i] if i < ne else UInt32(0xFFFFFFFF)
         i += FG_SORT_TPB
     barrier()
     var size = 2
@@ -323,18 +323,18 @@ def fg_sort_extras_kernel(
                 var lo = 2 * e - (e & (stride - 1))
                 var hi = lo + stride
                 var up = (lo & size) == 0
-                var a = sh[lo]
-                var b = sh[hi]
+                var a = sh[unsafe_offset=lo]
+                var b = sh[unsafe_offset=hi]
                 if (a > b) == up:
-                    sh[lo] = b
-                    sh[hi] = a
+                    sh[unsafe_offset=lo] = b
+                    sh[unsafe_offset=hi] = a
                 e += FG_SORT_TPB
             barrier()
             stride //= 2
         size *= 2
     i = t
     while i < ne:
-        esorted[base + i] = sh[i]
+        esorted[unsafe_offset=base + i] = sh[unsafe_offset=i]
         i += FG_SORT_TPB
 
 
@@ -356,36 +356,36 @@ def fg_place_kernel(
     var t = Int(thread_idx.x)
     var k = Int(k_in)
     var abase = row * k
-    var ebase = Int(eoff[row])
-    var ne = Int(eoff[row + 1]) - ebase
-    var out = Int(indptr[row])
-    var need_diag = has_self[row] == 0
+    var ebase = Int(eoff[unsafe_offset=row])
+    var ne = Int(eoff[unsafe_offset=row + 1]) - ebase
+    var out = Int(indptr[unsafe_offset=row])
+    var need_diag = has_self[unsafe_offset=row] == 0
     var ur = UInt32(row)
     var i = t
     while i < k:
-        var a = acols[abase + i]
+        var a = acols[unsafe_offset=abase + i]
         var pos = out + i + _lower_bound(esorted, ebase, ne, a)
         if need_diag and ur < a:
             pos += 1
-        rows[pos] = Int32(row)
-        cols[pos] = Int32(Int(a))
-        vals[pos] = Float32(1.0) if mutual[abase + i] != 0 else Float32(0.5)
+        rows[unsafe_offset=pos] = Int32(row)
+        cols[unsafe_offset=pos] = Int32(Int(a))
+        vals[unsafe_offset=pos] = Float32(1.0) if mutual[unsafe_offset=abase + i] != 0 else Float32(0.5)
         i += FG_TPB
     var j = t
     while j < ne:
-        var b = esorted[ebase + j]
+        var b = esorted[unsafe_offset=ebase + j]
         var pos = out + j + _lower_bound(acols, abase, k, b)
         if need_diag and ur < b:
             pos += 1
-        rows[pos] = Int32(row)
-        cols[pos] = Int32(Int(b))
-        vals[pos] = Float32(0.5)
+        rows[unsafe_offset=pos] = Int32(row)
+        cols[unsafe_offset=pos] = Int32(Int(b))
+        vals[unsafe_offset=pos] = Float32(0.5)
         j += FG_TPB
     if t == 0 and need_diag:
         var pos = out + _lower_bound(acols, abase, k, ur) + _lower_bound(esorted, ebase, ne, ur)
-        rows[pos] = Int32(row)
-        cols[pos] = Int32(row)
-        vals[pos] = Float32(0.0)
+        rows[unsafe_offset=pos] = Int32(row)
+        cols[unsafe_offset=pos] = Int32(row)
+        vals[unsafe_offset=pos] = Float32(0.0)
 
 
 def fg_tcount_kernel(
@@ -398,7 +398,7 @@ def fg_tcount_kernel(
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(n_in) * Int(k_in):
         return
-    _ = Atomic.fetch_add(tcnt.unsafe_offset(Int(acols[e])), Int32(1))
+    _ = Atomic.fetch_add(tcnt.unsafe_offset(Int(acols[unsafe_offset=e])), Int32(1))
 
 
 def fg_tscatter_kernel(
@@ -414,9 +414,9 @@ def fg_tscatter_kernel(
     var k = Int(k_in)
     if e >= Int(n_in) * k:
         return
-    var c = Int(acols[e])
-    var p = Int(toff[c]) + Int(Atomic.fetch_add(tcur.unsafe_offset(c), Int32(1)))
-    tlist[p] = UInt32(e // k)
+    var c = Int(acols[unsafe_offset=e])
+    var p = Int(toff[unsafe_offset=c]) + Int(Atomic.fetch_add(tcur.unsafe_offset(c), Int32(1)))
+    tlist[unsafe_offset=p] = UInt32(e // k)
 
 
 def fg_bm_row_kernel[write: Bool](
@@ -453,24 +453,24 @@ def fg_bm_row_kernel[write: Bool](
     ]()
     var w = t
     while w < nw:
-        bma[w] = 0
-        bmt[w] = 0
+        bma[unsafe_offset=w] = 0
+        bmt[unsafe_offset=w] = 0
         w += FG_SORT_TPB
     barrier()
     var i = t
     while i < k:
-        var c = Int(acols[row * k + i])
+        var c = Int(acols[unsafe_offset=row * k + i])
         var bit = bitcast[DType.int32](UInt32(1) << UInt32(c & 31))
         var old = Atomic.fetch_add(bma.unsafe_offset(c >> 5), bit)
         comptime if not write:
             if (old & bit) != 0:
-                flags[0] = 1
+                flags[unsafe_offset=0] = 1
         i += FG_SORT_TPB
-    var tb = Int(toff[row])
-    var te = Int(toff[row + 1])
+    var tb = Int(toff[unsafe_offset=row])
+    var te = Int(toff[unsafe_offset=row + 1])
     var j = tb + t
     while j < te:
-        var c = Int(tlist[j])
+        var c = Int(tlist[unsafe_offset=j])
         var bit = bitcast[DType.int32](UInt32(1) << UInt32(c & 31))
         _ = Atomic.fetch_add(bmt.unsafe_offset(c >> 5), bit)
         j += FG_SORT_TPB
@@ -485,7 +485,7 @@ def fg_bm_row_kernel[write: Bool](
     var cnt = Int32(0)
     w = w0
     while w < w1:
-        var u = bitcast[DType.uint32](bma[w]) | bitcast[DType.uint32](bmt[w])
+        var u = bitcast[DType.uint32](bma[unsafe_offset=w]) | bitcast[DType.uint32](bmt[unsafe_offset=w])
         if w == dw:
             u |= dbit
         cnt += Int32(pop_count(u))
@@ -498,26 +498,26 @@ def fg_bm_row_kernel[write: Bool](
     var lane = t % WARP_SIZE
     var wid = t // WARP_SIZE
     if lane == WARP_SIZE - 1:
-        sc[wid] = incl
+        sc[unsafe_offset=wid] = incl
     barrier()
     if wid == 0:
         var tot = Int32(0)
         if lane < fg_groups:
-            tot = sc[lane]
+            tot = sc[unsafe_offset=lane]
         var winc = _warp_prefix_sum(tot)
         if lane < fg_groups:
-            sc[lane] = winc - tot
+            sc[unsafe_offset=lane] = winc - tot
     barrier()
-    var before = sc[wid] + incl - cnt
+    var before = sc[unsafe_offset=wid] + incl - cnt
     comptime if not write:
         if t == FG_SORT_TPB - 1:
-            lens[row] = before + cnt
+            lens[unsafe_offset=row] = before + cnt
     else:
-        var pos = Int(lens[row]) + Int(before)
+        var pos = Int(lens[unsafe_offset=row]) + Int(before)
         w = w0
         while w < w1:
-            var ua = bitcast[DType.uint32](bma[w])
-            var ut = bitcast[DType.uint32](bmt[w])
+            var ua = bitcast[DType.uint32](bma[unsafe_offset=w])
+            var ut = bitcast[DType.uint32](bmt[unsafe_offset=w])
             var u = ua | ut
             if w == dw:
                 u |= dbit
@@ -529,9 +529,9 @@ def fg_bm_row_kernel[write: Bool](
                     v = Float32(1.0)
                 elif ((ua | ut) & low) != 0:
                     v = Float32(0.5)
-                rows[pos] = Int32(row)
-                cols[pos] = Int32(w * 32 + b)
-                vals[pos] = v
+                rows[unsafe_offset=pos] = Int32(row)
+                cols[unsafe_offset=pos] = Int32(w * 32 + b)
+                vals[unsafe_offset=pos] = v
                 pos += 1
                 u ^= low
             w += 1
@@ -583,14 +583,14 @@ def _bitmap_graph(
     device_exclusive_scan_total_from(ctx, lens, indptr_v, n, ssum)
     var tot = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr(), src_buf=flags.create_sub_buffer[DType.int32](0, 1))
-    ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr() + 1, src_buf=indptr_v.create_sub_buffer[DType.int32](n, 1))
+    ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr().unsafe_offset(1), src_buf=indptr_v.create_sub_buffer[DType.int32](n, 1))
     ctx.synchronize()
-    if tot.unsafe_ptr()[0] != 0:
+    if tot.unsafe_ptr()[unsafe_offset=0] != 0:
         raise Error(
             "connectivity_graph: a kNN row holds a repeated neighbor;"
             " give each neighbor of a row once"
         )
-    var nnz = Int(tot.unsafe_ptr()[1])
+    var nnz = Int(tot.unsafe_ptr()[unsafe_offset=1])
     _ = tot^
     var rows = ctx.enqueue_create_buffer[DType.int32](nnz)
     var cols = ctx.enqueue_create_buffer[DType.int32](nnz)
@@ -670,16 +670,16 @@ def fast_knn_graph(
     device_exclusive_scan_total(ctx, eoff, n, ssum)
     var tot = ctx.enqueue_create_host_buffer[DType.int32](4)
     ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr(), src_buf=flags)
-    ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr() + 1, src_buf=indptr_v.create_sub_buffer[DType.int32](n, 1))
-    ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr() + 2, src_buf=eoff.create_sub_buffer[DType.int32](n, 1))
+    ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr().unsafe_offset(1), src_buf=indptr_v.create_sub_buffer[DType.int32](n, 1))
+    ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr().unsafe_offset(2), src_buf=eoff.create_sub_buffer[DType.int32](n, 1))
     ctx.synchronize()
-    if tot.unsafe_ptr()[0] != 0:
+    if tot.unsafe_ptr()[unsafe_offset=0] != 0:
         raise Error(
             "connectivity_graph: a kNN row holds a repeated neighbor;"
             " give each neighbor of a row once"
         )
-    var nnz = Int(tot.unsafe_ptr()[1])
-    var n_extra = Int(tot.unsafe_ptr()[2])
+    var nnz = Int(tot.unsafe_ptr()[unsafe_offset=1])
+    var n_extra = Int(tot.unsafe_ptr()[unsafe_offset=2])
     _ = tot^
     var ebuf = ctx.enqueue_create_buffer[DType.uint32](2 * n_extra + 2)
     var etmp = ebuf.create_sub_buffer[DType.uint32](0, n_extra + 1)

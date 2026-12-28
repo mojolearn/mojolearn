@@ -1818,7 +1818,7 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
         var col = bijection.at(sample_offset + c)
         var col_cst = Int32(0)  # (lane w652) MONO: this column's constraint (0: free; read once a column)
         comptime if MONO:
-            col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_cst)[col]
+            col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_cst)[unsafe_offset=col]
         var nb = Int(q.n_bins[col])
         var col_q = col * max_n_bins
         var planes = n_classes if classification else 1
@@ -1840,7 +1840,7 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                 var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
                 var base = Int(labels_i[row]) * mo_outputs
                 for o in range(mo_outputs):  # small-loop(the outputs of one row)
-                    var moff = (o * mo_stride + Int(codes[base + o])) * nb + b
+                    var moff = (o * mo_stride + Int(codes[unsafe_offset=base + o])) * nb + b
                     counts[moff] = counts[moff] + UInt32(1)
                     if weighted:
                         wraw[moff] = wraw[moff] + Int32(weights[row] * wscale)
@@ -1853,11 +1853,11 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
                 for o in range(mo_outputs):  # small-loop(the outputs of one row)
                     var roff = o * nb + b
                     if weighted:
-                        label_sums[roff] = label_sums[roff] + Int32((targets[tbase + o] * weights[row]) * mo_scales[o])
+                        label_sums[roff] = label_sums[roff] + Int32((targets[unsafe_offset=tbase + o] * weights[row]) * mo_scales[o])
                         counts[roff] = counts[roff] + UInt32(1)
                         wraw[roff] = wraw[roff] + Int32(weights[row] * wscale)
                     else:
-                        label_sums[roff] = label_sums[roff] + Int32(targets[tbase + o] * mo_scales[o])
+                        label_sums[roff] = label_sums[roff] + Int32(targets[unsafe_offset=tbase + o] * mo_scales[o])
                         counts[roff] = counts[roff] + UInt32(1)
                 continue
             if classification:
@@ -2020,8 +2020,8 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
     slot.pure = pure_flag
     comptime if MONO:
         var out_vals = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mono_out)
-        out_vals[0] = slot_vals[0]
-        out_vals[1] = slot_vals[1]
+        out_vals[unsafe_offset=0] = slot_vals[0]
+        out_vals[unsafe_offset=1] = slot_vals[1]
     return slot
 
 
@@ -2305,7 +2305,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     if tree_tasks <= 1:
         var serial_state = 0  # (lane w652) MONO: the one task's state; 0 (never read) otherwise
         comptime if MONO:
-            serial_state = Int(UnsafePointer(to=mono_states[0]))
+            serial_state = Int(Pointer(to=mono_states[0]))
         for t in range(p.n_trees):
             trees[t] = _rf_host_tree[MULTI, MREG, MONO](
                 t, x, q, labels_i, labels_f, weights, weight_cdf,
@@ -2326,7 +2326,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
             var hi = min(lo + tree_chunk, n_trees)
             var task_state = 0  # (lane w652) MONO: this task's own state (no two tasks share one); 0 otherwise
             comptime if MONO:
-                task_state = Int(UnsafePointer(to=mono_states[task]))
+                task_state = Int(Pointer(to=mono_states[task]))
             try:
                 for t in range(lo, hi):
                     trees[t] = _rf_host_tree[MULTI, MREG, MONO](
@@ -2424,7 +2424,7 @@ def _host_multi_leaf(
         # `labels_i` holds the row's original index; its per-output codes are at `codes[orig * mo_outputs + o]`
         var base = Int(labels_i[row]) * mo_outputs
         for o in range(mo_outputs):  # small-loop(the outputs of one row)
-            var plane = o * mo_stride + Int(codes[base + o])
+            var plane = o * mo_stride + Int(codes[unsafe_offset=base + o])
             if weighted_obj:
                 whist[plane] = whist[plane] + Int32(weights[row] * wscale)
             else:
@@ -2492,7 +2492,7 @@ def _host_multi_reg_leaf(
         var m_bad = False
         for j in range(begin, begin + count):  # native data loop (the leaf's rows)
             var row = Int(row_ids[j])
-            var y = targets[Int(labels_i[row]) * mo_outputs + o]
+            var y = targets[unsafe_offset=Int(labels_i[row]) * mo_outputs + o]
             var qn: Int32
             if weighted_obj:
                 qn = Int32((y * weights[row]) * scale)
@@ -2828,7 +2828,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                 # (lane w652) the two children's bounds (`_tree.pyx:266-300`; the device's `_mono_push`), in their
                 # node order: the left child then the right one
                 ref ms = _host_mono_state(mono_state)[]
-                var col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ms.cst)[Int(s.colid)]
+                var col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ms.cst)[unsafe_offset=Int(s.colid)]
                 var b = mono_child_bounds(col_cst, ms.lo[it.idx], ms.hi[it.idx], ms.mid[it.idx])
                 ms.lo.append(b[0])
                 ms.hi.append(b[1])

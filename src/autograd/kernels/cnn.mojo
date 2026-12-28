@@ -128,13 +128,13 @@ def dout_rows_tiled_kernel(dout: FP, g: FP, S: Int32, OC: Int32):
         var oc = c0 + ty + j * _LR
         var s = s0 + tx
         if s < ss and oc < cc:
-            t[(ty + j * _LR) * (_LT + 1) + tx] = ftz(dout.unsafe_load((n * cc + oc) * ss + s))
+            t[unsafe_offset=(ty + j * _LR) * (_LT + 1) + tx] = ftz(dout.unsafe_load((n * cc + oc) * ss + s))
     barrier()
     comptime for j in range(_LT // _LR):
         var s = s0 + ty + j * _LR
         var oc = c0 + tx
         if s < ss and oc < cc:
-            g.unsafe_store((n * ss + s) * cc + oc, t[tx * (_LT + 1) + ty + j * _LR])
+            g.unsafe_store((n * ss + s) * cc + oc, t[unsafe_offset=tx * (_LT + 1) + ty + j * _LR])
 
 
 def _col2im(
@@ -201,7 +201,7 @@ def implicit_wgrad_leaf_kernel(
             var av = Float32(0.0)
             if slive_a and r_l < cnt:
                 av = ftz(g.unsafe_load(r * OC + soc))
-            atile[r_l * NI12_TMP + soc - row0] = av
+            atile[unsafe_offset=r_l * NI12_TMP + soc - row0] = av
             var bv = Float32(0.0)
             if slive_b and r_l < cnt:
                 var n = _ni12_udiv(r, S)
@@ -212,15 +212,15 @@ def implicit_wgrad_leaf_kernel(
                 var wv = ow * SW - PW + skw * DW
                 if h >= 0 and h < H and wv >= 0 and wv < W:
                     bv = ftz(x.unsafe_load(((n * C + sc) * H + h) * W + wv))
-            btile[r_l * NI12_TNP + skk - col0] = bv
+            btile[unsafe_offset=r_l * NI12_TNP + skk - col0] = bv
         barrier()
         if cnt == NI12_KS:
             comptime for i in range(NI12_KS):
                 var av = Array[Float32, NI12_RC](fill=Float32(0.0))
                 var bv = Array[Float32, NI12_RC](fill=Float32(0.0))
                 comptime for c in range(NI12_RC):
-                    av[c] = atile[i * NI12_TMP + tr + NI12_RS * c]
-                    bv[c] = btile[i * NI12_TNP + tc + NI12_RS * c]
+                    av[c] = atile[unsafe_offset=i * NI12_TMP + tr + NI12_RS * c]
+                    bv[c] = btile[unsafe_offset=i * NI12_TNP + tc + NI12_RS * c]
                 comptime for a in range(NI12_RC):
                     comptime for b in range(NI12_RC):
                         acc[a * NI12_RC + b] = rtf_mul_add(av[a], bv[b], acc[a * NI12_RC + b])
@@ -229,8 +229,8 @@ def implicit_wgrad_leaf_kernel(
                 var av = Array[Float32, NI12_RC](fill=Float32(0.0))
                 var bv = Array[Float32, NI12_RC](fill=Float32(0.0))
                 comptime for c in range(NI12_RC):
-                    av[c] = atile[i * NI12_TMP + tr + NI12_RS * c]
-                    bv[c] = btile[i * NI12_TNP + tc + NI12_RS * c]
+                    av[c] = atile[unsafe_offset=i * NI12_TMP + tr + NI12_RS * c]
+                    bv[c] = btile[unsafe_offset=i * NI12_TNP + tc + NI12_RS * c]
                 comptime for a in range(NI12_RC):
                     comptime for b in range(NI12_RC):
                         acc[a * NI12_RC + b] = rtf_mul_add(av[a], bv[b], acc[a * NI12_RC + b])

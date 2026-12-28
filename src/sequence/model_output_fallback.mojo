@@ -14,7 +14,7 @@ def model_output_fallback(op: Int, r: NeuralModelRequest) raises -> Int:
         if a[1] == 0:
             raise Error("native model: null minimum output")
         var result = reduce_stat(a[0], 0, p[0], 0)
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[1])[0] = result.f
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[1])[unsafe_offset=0] = result.f
         return 0
     if op == MODEL_THRESHOLD:
         return threshold_labels_i64(a[0], 0, p[0], 0.5, True, 0, 1, a[1])

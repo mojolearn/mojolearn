@@ -94,7 +94,7 @@ def _score(
     if p == start or p == end:
         return GLS_NO_SCORE
     return sf64_sub(
-        sf64_add(logtab[p - start], logtab[end - p]), logtab[end - start]
+        sf64_add(logtab[unsafe_offset=p - start], logtab[unsafe_offset=end - p]), logtab[unsafe_offset=end - start]
     )
 
 
@@ -109,12 +109,12 @@ def _best(
     value and the first past it, by binary search over the sorted keys
     (key order is value order, `-0` and `+0` apart)."""
     var mid = start + (end - start) // 2
-    var mk = keys[mid]
+    var mk = keys[unsafe_offset=mid]
     var lb = start
     var hi = mid
     while lb < hi:
         var m = lb + (hi - lb) // 2
-        if keys[m] < mk:
+        if keys[unsafe_offset=m] < mk:
             lb = m + 1
         else:
             hi = m
@@ -122,7 +122,7 @@ def _best(
     var hi2 = end
     while ub < hi2:
         var m2 = ub + (hi2 - ub) // 2
-        if keys[m2] <= mk:
+        if keys[unsafe_offset=m2] <= mk:
             ub = m2 + 1
         else:
             hi2 = m2
@@ -152,42 +152,42 @@ def gls_column(
     var size = 0
     # push the root
     var r0 = _best(keys, logtab, 0, n)
-    h_start[0] = 0
-    h_end[0] = Int32(n)
-    h_split[0] = Int32(r0[0])
-    h_score[0] = r0[1]
+    h_start[unsafe_offset=0] = 0
+    h_end[unsafe_offset=0] = Int32(n)
+    h_split[unsafe_offset=0] = Int32(r0[0])
+    h_score[unsafe_offset=0] = r0[1]
     size = 1
     while size <= max_borders:
-        var ts = Int(h_start[0])
-        var te = Int(h_end[0])
-        var tp = Int(h_split[0])
+        var ts = Int(h_start[unsafe_offset=0])
+        var te = Int(h_end[unsafe_offset=0])
+        var tp = Int(h_split[unsafe_offset=0])
         if ts == tp or te == tp:
             break  # `!CanSplit()`
         # pop: libc++ pop_heap, the last element re-seated from the root
         size -= 1
-        var vs = h_start[size]
-        var ve = h_end[size]
-        var vp = h_split[size]
-        var vsc = h_score[size]
+        var vs = h_start[unsafe_offset=size]
+        var ve = h_end[unsafe_offset=size]
+        var vp = h_split[unsafe_offset=size]
+        var vsc = h_score[unsafe_offset=size]
         if size > 0:
             var hole = 0
             while True:
                 var child = 2 * hole + 1
                 if child >= size:
                     break
-                if child + 1 < size and sf64_lt(h_score[child], h_score[child + 1]):
+                if child + 1 < size and sf64_lt(h_score[unsafe_offset=child], h_score[unsafe_offset=child + 1]):
                     child += 1
-                if sf64_lt(h_score[child], vsc):
+                if sf64_lt(h_score[unsafe_offset=child], vsc):
                     break
-                h_start[hole] = h_start[child]
-                h_end[hole] = h_end[child]
-                h_split[hole] = h_split[child]
-                h_score[hole] = h_score[child]
+                h_start[unsafe_offset=hole] = h_start[unsafe_offset=child]
+                h_end[unsafe_offset=hole] = h_end[unsafe_offset=child]
+                h_split[unsafe_offset=hole] = h_split[unsafe_offset=child]
+                h_score[unsafe_offset=hole] = h_score[unsafe_offset=child]
                 hole = child
-            h_start[hole] = vs
-            h_end[hole] = ve
-            h_split[hole] = vp
-            h_score[hole] = vsc
+            h_start[unsafe_offset=hole] = vs
+            h_end[unsafe_offset=hole] = ve
+            h_split[unsafe_offset=hole] = vp
+            h_score[unsafe_offset=hole] = vsc
         # the two halves, left first (the push order is load bearing)
         for half in range(2):
             var s: Int
@@ -204,40 +204,40 @@ def gls_column(
             size += 1
             while hole2 > 0:
                 var parent = (hole2 - 1) // 2
-                if sf64_lt(h_score[parent], b[1]):
-                    h_start[hole2] = h_start[parent]
-                    h_end[hole2] = h_end[parent]
-                    h_split[hole2] = h_split[parent]
-                    h_score[hole2] = h_score[parent]
+                if sf64_lt(h_score[unsafe_offset=parent], b[1]):
+                    h_start[unsafe_offset=hole2] = h_start[unsafe_offset=parent]
+                    h_end[unsafe_offset=hole2] = h_end[unsafe_offset=parent]
+                    h_split[unsafe_offset=hole2] = h_split[unsafe_offset=parent]
+                    h_score[unsafe_offset=hole2] = h_score[unsafe_offset=parent]
                     hole2 = parent
                 else:
                     break
-            h_start[hole2] = Int32(s)
-            h_end[hole2] = Int32(e)
-            h_split[hole2] = Int32(b[0])
-            h_score[hole2] = b[1]
+            h_start[unsafe_offset=hole2] = Int32(s)
+            h_end[unsafe_offset=hole2] = Int32(e)
+            h_split[unsafe_offset=hole2] = Int32(b[0])
+            h_score[unsafe_offset=hole2] = b[1]
     # midpoints of every bin but the first, flushed, no contraction
     var count = 0
     for i in range(size):
-        var s2 = Int(h_start[i])
+        var s2 = Int(h_start[unsafe_offset=i])
         if s2 == 0:
             continue
-        var below = ftz(pinned_mul_f32(Float32(0.5), key_value(keys[s2 - 1])))
-        var above = ftz(pinned_mul_f32(Float32(0.5), key_value(keys[s2])))
+        var below = ftz(pinned_mul_f32(Float32(0.5), key_value(keys[unsafe_offset=s2 - 1])))
+        var above = ftz(pinned_mul_f32(Float32(0.5), key_value(keys[unsafe_offset=s2])))
         var b2 = ftz(below + above)
         # insertion by twiddled key, so the order never depends on a float
         # compare of -0 and +0
         var kb = border_key(b2)
         var j = count
-        while j > 0 and border_key(dst[j - 1]) > kb:
-            dst[j] = dst[j - 1]
+        while j > 0 and border_key(dst[unsafe_offset=j - 1]) > kb:
+            dst[unsafe_offset=j] = dst[unsafe_offset=j - 1]
             j -= 1
-        dst[j] = b2
+        dst[unsafe_offset=j] = b2
         count += 1
     # de-duplicate (float equality, as `best_split` did)
     var w = 0
     for i in range(count):
-        if i == 0 or dst[i] != dst[w - 1]:
-            dst[w] = dst[i]
+        if i == 0 or dst[unsafe_offset=i] != dst[unsafe_offset=w - 1]:
+            dst[unsafe_offset=w] = dst[unsafe_offset=i]
             w += 1
     return w

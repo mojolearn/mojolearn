@@ -160,7 +160,7 @@ def _words(address: Int, count: Int) -> List[Int]:
     var out = List[Int](capacity=count)
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
     for k in range(count):  # small-loop(request words): at most seven addresses
-        out.append(p[k])
+        out.append(p[unsafe_offset=k])
     return out^
 
 
@@ -196,7 +196,7 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
         args.gil_free = free
         if op == XF_FIT_DART:
             return I.fit_dart(args)
-        var shape = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[XF_W_SHAPE]
+        var shape = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=XF_W_SHAPE]
         if op == XF_FIT_SESSION:
             return I.fit_session((shape & XF_SHAPE_CLASSIFIER) != 0, args)
         if op == XF_FIT_ADA_ROUND:

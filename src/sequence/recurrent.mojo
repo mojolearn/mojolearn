@@ -805,7 +805,7 @@ struct RnnFitSetup(Movable):
             var GH = net.G() * net.H
             for l in range(net.L):  # driver-loop: over recurrent layers
                 for d in range(net.dirs):  # driver-loop: over directions
-                    fill(ex, P + net.b_ih(l, d), 2 * GH, Float32(0.0))
+                    fill(ex, P.unsafe_offset(net.b_ih(l, d)), 2 * GH, Float32(0.0))
         if opts.clip > Float32(0.0):
             # the generic clip's blocks (autograd/optim.mojo OptimizerState): ag_fold_block(n) gradient words each
             self.block = ag_fold_block(np_)

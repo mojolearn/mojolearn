@@ -63,7 +63,7 @@ def mmw_dot(a: WP, aat: Int, b: WP, bat: Int, n: Int) -> D64:
     """sum_k a[aat + k] b[bat + k], k ascending (mm_dot)."""
     var s = D64_ZERO
     for k in range(n):  # small-loop(coefficients)
-        s = dadd(s, dmul(a[aat + k], b[bat + k]))
+        s = dadd(s, dmul(a[unsafe_offset=aat + k], b[unsafe_offset=bat + k]))
     return s
 
 
@@ -118,10 +118,10 @@ def gee_resid_body_w(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: I
     var adj = D64_ZERO
     var prev = D64_ZERO
     for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[j])
+        var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j])
         var mu = mmw_mean(family, eta)
         var s = mmw_sqrt(mmw_variance(family, mu))
-        var r = ddiv(dsub(y[j], mu), s)
+        var r = ddiv(dsub(y[unsafe_offset=j], mu), s)
         ss = dadd(ss, dmul(r, r))
         sr = dadd(sr, r)
         if j > r0:
@@ -139,15 +139,15 @@ def gee_resid_body_w(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: I
         # r~_j r~_j+1, lag0 = sum_i mean_j r~_j^2, alpha = lag1 / lag0 (the scale cancels). The old pooled form
         # sum r~_j r~_j+1 / phi / (N - groups - ddof) matched neither of statsmodels' estimators.
         if m > 1:
-            acc[aat] = dadd(acc[aat], ss)
-            acc[aat + 1] = dadd(acc[aat + 1], ddiv(adj, dfrom_int(m - 1)))
-            acc[aat + 2] = dadd(acc[aat + 2], ddiv(ss, dfrom_int(m)))
+            acc[unsafe_offset=aat] = dadd(acc[unsafe_offset=aat], ss)
+            acc[unsafe_offset=aat + 1] = dadd(acc[unsafe_offset=aat + 1], ddiv(adj, dfrom_int(m - 1)))
+            acc[unsafe_offset=aat + 2] = dadd(acc[unsafe_offset=aat + 2], ddiv(ss, dfrom_int(m)))
         else:
-            acc[aat] = dadd(acc[aat], ss)
+            acc[unsafe_offset=aat] = dadd(acc[unsafe_offset=aat], ss)
         return
-    acc[aat] = dadd(acc[aat], ss)
-    acc[aat + 1] = dadd(acc[aat + 1], pairs)
-    acc[aat + 2] = dadd(acc[aat + 2], dfrom_int(count))
+    acc[unsafe_offset=aat] = dadd(acc[unsafe_offset=aat], ss)
+    acc[unsafe_offset=aat + 1] = dadd(acc[unsafe_offset=aat + 1], pairs)
+    acc[unsafe_offset=aat + 2] = dadd(acc[unsafe_offset=aat + 2], dfrom_int(count))
 
 
 @always_inline
@@ -161,72 +161,72 @@ def gee_group_body_w(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p
     var cur_at = sx_at + p
     var prv_at = cur_at + p
     for k in range(p * p):  # small-loop
-        ws[b_at + k] = D64_ZERO
+        ws[unsafe_offset=b_at + k] = D64_ZERO
     for k in range(p):  # small-loop
-        ws[u_at + k] = D64_ZERO
-        ws[sx_at + k] = D64_ZERO
+        ws[unsafe_offset=u_at + k] = D64_ZERO
+        ws[unsafe_offset=sx_at + k] = D64_ZERO
     var sr = D64_ZERO
     var prev_r = D64_ZERO
     var m = r1 - r0
     var interior = dadd(D64_ONE, dmul(alpha, alpha))
     for j in range(r0, r1):  # the group's rows, in order
-        var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[j])
+        var eta = dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j])
         var mu = mmw_mean(family, eta)
         var s = mmw_sqrt(mmw_variance(family, mu))
-        var r = ddiv(dsub(y[j], mu), s)
+        var r = ddiv(dsub(y[unsafe_offset=j], mu), s)
         for k in range(p):  # small-loop
-            ws[cur_at + k] = dmul(s, x[j * p + k])
+            ws[unsafe_offset=cur_at + k] = dmul(s, x[unsafe_offset=j * p + k])
         var d = D64_ONE
         if cov == MMW_COV_AR1 and j > r0 and j < r1 - 1:
             d = interior
         for k in range(p):  # small-loop(the upper triangle)
-            var ck = dmul(d, ws[cur_at + k])
+            var ck = dmul(d, ws[unsafe_offset=cur_at + k])
             for l in range(k, p):  # small-loop
-                ws[b_at + k * p + l] = dadd(ws[b_at + k * p + l], dmul(ck, ws[cur_at + l]))
-            ws[u_at + k] = dadd(ws[u_at + k], dmul(ck, r))
+                ws[unsafe_offset=b_at + k * p + l] = dadd(ws[unsafe_offset=b_at + k * p + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
+            ws[unsafe_offset=u_at + k] = dadd(ws[unsafe_offset=u_at + k], dmul(ck, r))
         if cov == MMW_COV_EXCHANGEABLE:
             for k in range(p):  # small-loop
-                ws[sx_at + k] = dadd(ws[sx_at + k], ws[cur_at + k])
+                ws[unsafe_offset=sx_at + k] = dadd(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=cur_at + k])
             sr = dadd(sr, r)
         if cov == MMW_COV_AR1 and j > r0:
             for k in range(p):  # small-loop
                 for l in range(k, p):  # small-loop
-                    var cross = dadd(dmul(ws[prv_at + k], ws[cur_at + l]), dmul(ws[cur_at + k], ws[prv_at + l]))
-                    ws[b_at + k * p + l] = dsub(ws[b_at + k * p + l], dmul(alpha, cross))
-                var cu = dadd(dmul(ws[prv_at + k], r), dmul(ws[cur_at + k], prev_r))
-                ws[u_at + k] = dsub(ws[u_at + k], dmul(alpha, cu))
+                    var cross = dadd(dmul(ws[unsafe_offset=prv_at + k], ws[unsafe_offset=cur_at + l]), dmul(ws[unsafe_offset=cur_at + k], ws[unsafe_offset=prv_at + l]))
+                    ws[unsafe_offset=b_at + k * p + l] = dsub(ws[unsafe_offset=b_at + k * p + l], dmul(alpha, cross))
+                var cu = dadd(dmul(ws[unsafe_offset=prv_at + k], r), dmul(ws[unsafe_offset=cur_at + k], prev_r))
+                ws[unsafe_offset=u_at + k] = dsub(ws[unsafe_offset=u_at + k], dmul(alpha, cu))
         for k in range(p):  # small-loop
-            ws[prv_at + k] = ws[cur_at + k]
+            ws[unsafe_offset=prv_at + k] = ws[unsafe_offset=cur_at + k]
         prev_r = r
     if cov == MMW_COV_EXCHANGEABLE:
         var c1 = ddiv(D64_ONE, dsub(D64_ONE, alpha))
         var c = ddiv(alpha, dadd(dsub(D64_ONE, alpha), dmul(dfrom_int(m), alpha)))
         for k in range(p):  # small-loop
             for l in range(k, p):  # small-loop
-                var t = dsub(ws[b_at + k * p + l], dmul(c, dmul(ws[sx_at + k], ws[sx_at + l])))
-                ws[b_at + k * p + l] = dmul(c1, t)
-            ws[u_at + k] = dmul(c1, dsub(ws[u_at + k], dmul(c, dmul(ws[sx_at + k], sr))))
+                var t = dsub(ws[unsafe_offset=b_at + k * p + l], dmul(c, dmul(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=sx_at + l])))
+                ws[unsafe_offset=b_at + k * p + l] = dmul(c1, t)
+            ws[unsafe_offset=u_at + k] = dmul(c1, dsub(ws[unsafe_offset=u_at + k], dmul(c, dmul(ws[unsafe_offset=sx_at + k], sr))))
     elif cov == MMW_COV_AR1 and m > 1:
         var c1 = ddiv(D64_ONE, dsub(D64_ONE, dmul(alpha, alpha)))
         for k in range(p):  # small-loop
             for l in range(k, p):  # small-loop
-                ws[b_at + k * p + l] = dmul(c1, ws[b_at + k * p + l])
-            ws[u_at + k] = dmul(c1, ws[u_at + k])
+                ws[unsafe_offset=b_at + k * p + l] = dmul(c1, ws[unsafe_offset=b_at + k * p + l])
+            ws[unsafe_offset=u_at + k] = dmul(c1, ws[unsafe_offset=u_at + k])
     for k in range(p):  # small-loop(add, the lower triangle mirrored)
         for l in range(k, p):  # small-loop
-            var v = ws[b_at + k * p + l]
-            acc[aat + k * p + l] = dadd(acc[aat + k * p + l], v)
+            var v = ws[unsafe_offset=b_at + k * p + l]
+            acc[unsafe_offset=aat + k * p + l] = dadd(acc[unsafe_offset=aat + k * p + l], v)
             if l != k:
-                acc[aat + l * p + k] = dadd(acc[aat + l * p + k], v)
-        acc[aat + p * p + k] = dadd(acc[aat + p * p + k], ws[u_at + k])
+                acc[unsafe_offset=aat + l * p + k] = dadd(acc[unsafe_offset=aat + l * p + k], v)
+        acc[unsafe_offset=aat + p * p + k] = dadd(acc[unsafe_offset=aat + p * p + k], ws[unsafe_offset=u_at + k])
     if meat:
         var mat = aat + p * p + p
         for k in range(p):  # small-loop
             for l in range(k, p):  # small-loop
-                var v = dmul(ws[u_at + k], ws[u_at + l])
-                acc[mat + k * p + l] = dadd(acc[mat + k * p + l], v)
+                var v = dmul(ws[unsafe_offset=u_at + k], ws[unsafe_offset=u_at + l])
+                acc[unsafe_offset=mat + k * p + l] = dadd(acc[unsafe_offset=mat + k * p + l], v)
                 if l != k:
-                    acc[mat + l * p + k] = dadd(acc[mat + l * p + k], v)
+                    acc[unsafe_offset=mat + l * p + k] = dadd(acc[unsafe_offset=mat + l * p + k], v)
 
 
 # ---------------------------------------------------------------- one leaf, one tree pair
@@ -238,10 +238,10 @@ def gee_resid_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, y: WP, x: W
     """Leaf `leaf`'s partial (3 words at parts[3 leaf]): zeroed, then its groups in ascending order."""
     var at = leaf * 3
     for k in range(3):  # small-loop
-        parts[at + k] = D64_ZERO
+        parts[unsafe_offset=at + k] = D64_ZERO
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-        gee_resid_body_w(family, cov, y, x, off, p, Int(starts[g]), Int(starts[g + 1]), beta, parts, at)
+        gee_resid_body_w(family, cov, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta, parts, at)
 
 
 @always_inline
@@ -251,11 +251,11 @@ def gee_full_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, alpha: D64, 
     workspace is ws[leaf (p p + 4 p)]."""
     var at = leaf * width
     for k in range(width):  # small-loop
-        parts[at + k] = D64_ZERO
+        parts[unsafe_offset=at + k] = D64_ZERO
     var wsize = p * p + 4 * p
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-        gee_group_body_w(family, cov, alpha, y, x, off, p, Int(starts[g]), Int(starts[g + 1]), beta, meat, ws,
+        gee_group_body_w(family, cov, alpha, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta, meat, ws,
                          leaf * wsize, parts, at)
 
 
@@ -265,7 +265,7 @@ def mmw_tree_pair(parts: WP, width: Int, a_leaf: Int, b_leaf: Int):
     var a = a_leaf * width
     var b = b_leaf * width
     for j in range(width):  # small-loop(the partial's words)
-        parts[a + j] = dadd(parts[a + j], parts[b + j])
+        parts[unsafe_offset=a + j] = dadd(parts[unsafe_offset=a + j], parts[unsafe_offset=b + j])
 
 
 def mmw_tree_fold_host(parts: WP, leaves: Int, width: Int):
@@ -312,19 +312,19 @@ def gee_alpha_w(sums: WP, n: Int, ddof: Int, cov: Int, max_size: Int, state: WP)
     means (gee_resid_body_w), statsmodels `Autoregressive(grid=True)`; ddof does not enter."""
     var a: D64
     if cov == MMW_COV_AR1:
-        if not dgt(sums[2], D64_ZERO):
-            state[GEE_ST_ALPHA] = D64_ZERO
+        if not dgt(sums[unsafe_offset=2], D64_ZERO):
+            state[unsafe_offset=GEE_ST_ALPHA] = D64_ZERO
             return
-        a = ddiv(sums[1], sums[2])
+        a = ddiv(sums[unsafe_offset=1], sums[unsafe_offset=2])
     else:
-        var phi = ddiv(sums[0], dfrom_int(n - ddof))
-        var denom = dsub(sums[2], dfrom_int(ddof))
+        var phi = ddiv(sums[unsafe_offset=0], dfrom_int(n - ddof))
+        var denom = dsub(sums[unsafe_offset=2], dfrom_int(ddof))
         if not dgt(denom, D64_ZERO) or not dgt(phi, D64_ZERO):
-            state[GEE_ST_ALPHA] = D64_ZERO
+            state[unsafe_offset=GEE_ST_ALPHA] = D64_ZERO
             return
-        a = ddiv(ddiv(sums[1], phi), denom)
+        a = ddiv(ddiv(sums[unsafe_offset=1], phi), denom)
     if disnan(a):
-        state[GEE_ST_ALPHA] = D64_ZERO
+        state[unsafe_offset=GEE_ST_ALPHA] = D64_ZERO
         return
     var hi = MMW_ALPHA_HI
     var lo = dneg(MMW_ALPHA_HI)
@@ -334,7 +334,7 @@ def gee_alpha_w(sums: WP, n: Int, ddof: Int, cov: Int, max_size: Int, state: WP)
         a = hi
     if dlt(a, lo):
         a = lo
-    state[GEE_ST_ALPHA] = a
+    state[unsafe_offset=GEE_ST_ALPHA] = a
 
 
 @always_inline
@@ -344,21 +344,21 @@ def gee_step_w(tot: WP, p: Int, beta: WP, work: WP, ctol: D64, state: WP):
     word), singular (beta untouched)."""
     var norm2 = D64_ZERO
     for k in range(p):  # small-loop
-        var u = tot[p * p + k]
+        var u = tot[unsafe_offset=p * p + k]
         norm2 = dadd(norm2, dmul(u, u))
-        work[p * p + k] = u
+        work[unsafe_offset=p * p + k] = u
     for k in range(p * p):  # small-loop
-        work[k] = tot[k]
+        work[unsafe_offset=k] = tot[unsafe_offset=k]
     if not mmw_chol(work, 0, p):
-        state[GEE_ST_SINGULAR] = D64_ONE
+        state[unsafe_offset=GEE_ST_SINGULAR] = D64_ONE
         return
     mmw_lsolve(work, 0, p, work, p * p)
     mmw_ltsolve(work, 0, p, work, p * p)
     for k in range(p):  # small-loop
-        beta[k] = dadd(beta[k], work[p * p + k])
+        beta[unsafe_offset=k] = dadd(beta[unsafe_offset=k], work[unsafe_offset=p * p + k])
     var score = dsqrt(norm2)
-    state[GEE_ST_SCORE] = score
-    state[GEE_ST_CONVERGED] = D64_ONE if dlt(score, ctol) else D64_ZERO
+    state[unsafe_offset=GEE_ST_SCORE] = score
+    state[unsafe_offset=GEE_ST_CONVERGED] = D64_ONE if dlt(score, ctol) else D64_ZERO
 
 
 @always_inline
@@ -373,45 +373,45 @@ def gee_final_w(last: WP, sums: WP, p: Int, n: Int, ddof: Int, family: Int, scal
     var left_at = 2 * p * p
     var col_at = 3 * p * p
     for k in range(p * p):  # small-loop
-        work[f_at + k] = last[k]
+        work[unsafe_offset=f_at + k] = last[unsafe_offset=k]
     if not mmw_chol(work, f_at, p):
-        state[GEE_ST_SINGULAR] = D64_ONE
+        state[unsafe_offset=GEE_ST_SINGULAR] = D64_ONE
         return
     for j in range(p):  # small-loop(columns of the inverse)
         for i in range(p):  # small-loop
-            work[col_at + i] = D64_ONE if i == j else D64_ZERO
+            work[unsafe_offset=col_at + i] = D64_ONE if i == j else D64_ZERO
         mmw_lsolve(work, f_at, p, work, col_at)
         mmw_ltsolve(work, f_at, p, work, col_at)
         for i in range(j, p):  # small-loop(the lower triangle of column j)
-            work[inv_at + i * p + j] = work[col_at + i]
+            work[unsafe_offset=inv_at + i * p + j] = work[unsafe_offset=col_at + i]
     for i in range(p):  # small-loop(mirror)
         for j in range(i + 1, p):  # small-loop
-            work[inv_at + i * p + j] = work[inv_at + j * p + i]
-    var phi = ddiv(sums[0], dfrom_int(n - ddof))
+            work[unsafe_offset=inv_at + i * p + j] = work[unsafe_offset=inv_at + j * p + i]
+    var phi = ddiv(sums[unsafe_offset=0], dfrom_int(n - ddof))
     var scale = phi if family == MMW_FAMILY_GAUSSIAN else D64_ONE
     var mat = p * p + p
     for i in range(p):  # small-loop
         for j in range(p):  # small-loop
             var s = D64_ZERO
             for k in range(p):  # small-loop
-                s = dadd(s, dmul(work[inv_at + i * p + k], last[mat + k * p + j]))
-            work[left_at + i * p + j] = s
+                s = dadd(s, dmul(work[unsafe_offset=inv_at + i * p + k], last[unsafe_offset=mat + k * p + j]))
+            work[unsafe_offset=left_at + i * p + j] = s
     for i in range(p):  # small-loop
         for j in range(p):  # small-loop
             var s = D64_ZERO
             for k in range(p):  # small-loop
-                s = dadd(s, dmul(work[left_at + i * p + k], work[inv_at + k * p + j]))
-            robust[i * p + j] = dmul(scaling, s)
-            naive[i * p + j] = dmul(scaling, dmul(scale, work[inv_at + i * p + j]))
+                s = dadd(s, dmul(work[unsafe_offset=left_at + i * p + k], work[unsafe_offset=inv_at + k * p + j]))
+            robust[unsafe_offset=i * p + j] = dmul(scaling, s)
+            naive[unsafe_offset=i * p + j] = dmul(scaling, dmul(scale, work[unsafe_offset=inv_at + i * p + j]))
     for i in range(p):  # small-loop
         for j in range(i + 1, p):  # small-loop
-            robust[i * p + j] = robust[j * p + i]
-    scale_out[0] = dcanon(scale)
+            robust[unsafe_offset=i * p + j] = robust[unsafe_offset=j * p + i]
+    scale_out[unsafe_offset=0] = dcanon(scale)
 
 
 @always_inline
 def gee_row_w(i: Int, family: Int, x: WP, off: WP, y: WP, p: Int, beta: WP, mu: WP, resid: WP):
     """Row i's mean g^-1(x_i . beta + off_i) and residual y_i - mu_i (input order; mm_means, mm_resid)."""
-    var m = mmw_mean(family, dadd(mmw_dot(x, i * p, beta, 0, p), off[i]))
-    mu[i] = m
-    resid[i] = dsub(y[i], m)
+    var m = mmw_mean(family, dadd(mmw_dot(x, i * p, beta, 0, p), off[unsafe_offset=i]))
+    mu[unsafe_offset=i] = m
+    resid[unsafe_offset=i] = dsub(y[unsafe_offset=i], m)

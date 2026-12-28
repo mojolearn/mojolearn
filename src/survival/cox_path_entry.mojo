@@ -70,63 +70,63 @@ struct CoxPathCall(Movable):
 def cox_path_admit(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
     """The request's refusals (CoxPHFitter's words) and its admitted words, shared by both columns' entries."""
     var c = CoxPathCall()
-    var n = q[0]
-    var p = q[1]
+    var n = q[unsafe_offset=0]
+    var p = q[unsafe_offset=1]
     c.n = n
     c.p = p
     if n < 2 or p < 1:
         raise Error("ValueError: cox_elastic_net_path: X needs at least two rows and one covariate")
     c.e = List[Float64](length=n, fill=1.0)
-    if a[2] != 0:
-        par_copy64(F64P(unsafe_from_address=Int(c.e.unsafe_ptr())), F64P(unsafe_from_address=a[2]), n)
+    if a[unsafe_offset=2] != 0:
+        par_copy64(F64P(unsafe_from_address=Int(c.e.unsafe_ptr())), F64P(unsafe_from_address=a[unsafe_offset=2]), n)
         if any_not_binary(F64P(unsafe_from_address=Int(c.e.unsafe_ptr())), n):
             raise Error("ValueError: CoxPHFitter: event_observed must hold only 0 and 1")
     c.w = List[Float64](length=n, fill=1.0)
-    if a[3] != 0:
-        par_copy64(F64P(unsafe_from_address=Int(c.w.unsafe_ptr())), F64P(unsafe_from_address=a[3]), n)
+    if a[unsafe_offset=3] != 0:
+        par_copy64(F64P(unsafe_from_address=Int(c.w.unsafe_ptr())), F64P(unsafe_from_address=a[unsafe_offset=3]), n)
         if any_not_positive(F64P(unsafe_from_address=Int(c.w.unsafe_ptr())), n):
             raise Error("ValueError: values in weights_col must be positive.")
-    if a[5] != 0 and any_at_or_after(F64P(unsafe_from_address=a[5]), F64P(unsafe_from_address=a[1]), n):
+    if a[unsafe_offset=5] != 0 and any_at_or_after(F64P(unsafe_from_address=a[unsafe_offset=5]), F64P(unsafe_from_address=a[unsafe_offset=1]), n):
         raise Error("ValueError: CoxPHFitter: each entry must be before its duration")
-    if a[4] != 0:
-        var coded = encode_codes(F64P(unsafe_from_address=a[4]), n)
+    if a[unsafe_offset=4] != 0:
+        var coded = encode_codes(F64P(unsafe_from_address=a[unsafe_offset=4]), n)
         c.codes = coded[0].copy()
         c.k = len(coded[1])
         c.has_strata = c.k > 1
     if not c.has_strata:
         c.codes = List[Int32](length=max(n, 1), fill=Int32(0))
         c.k = 1
-    c.plain = a[3] == 0 and a[4] == 0 and a[5] == 0
+    c.plain = a[unsafe_offset=3] == 0 and a[unsafe_offset=4] == 0 and a[unsafe_offset=5] == 0
     var raw = List[Float64](length=p, fill=1.0)
-    if a[7] != 0:
-        var src = F64P(unsafe_from_address=a[7])
+    if a[unsafe_offset=7] != 0:
+        var src = F64P(unsafe_from_address=a[unsafe_offset=7])
         for j in range(p):  # small-loop(p: the penalty factors)
-            if not (src[j] >= 0.0 and src[j] < 1.0e308):
+            if not (src[unsafe_offset=j] >= 0.0 and src[unsafe_offset=j] < 1.0e308):
                 raise Error("ValueError: penalty_factor must be finite and non-negative")
-            raw[j] = src[j]
+            raw[j] = src[unsafe_offset=j]
     # coxnet.py `_check_penalty_factor`: rescaled to sum to p (the alphas reflect it)
     c.factor = cox_path_factor(raw, p)
-    var g = q[2]
-    if a[6] != 0 and g > 0:
-        if g > q[3]:
+    var g = q[unsafe_offset=2]
+    if a[unsafe_offset=6] != 0 and g > 0:
+        if g > q[unsafe_offset=3]:
             raise Error("ValueError: cox_elastic_net_path: alphas has " + String(g) + " values and n_alphas is "
-                + String(q[3]) + "; the C form sizes the path by n_alphas, so give n_alphas >= len(alphas)")
-        var src = F64P(unsafe_from_address=a[6])
+                + String(q[unsafe_offset=3]) + "; the C form sizes the path by n_alphas, so give n_alphas >= len(alphas)")
+        var src = F64P(unsafe_from_address=a[unsafe_offset=6])
         c.alphas = List[Float64](length=g, fill=0.0)
         for i in range(g):  # small-loop(the given alphas)
             # coxnet.h asserts alpha > 0 (`eigen_assert(!is_zero(alpha) && alpha > 0)`): refused in words here
-            if not (src[i] > 0.0 and src[i] < 1.0e308):
+            if not (src[unsafe_offset=i] > 0.0 and src[unsafe_offset=i] < 1.0e308):
                 raise Error("ValueError: alphas must be positive and finite")
-            c.alphas[i] = src[i]
-    c.spec.n_alphas = q[3]
-    if q[4] != 0 and q[4] != 1:
+            c.alphas[i] = src[unsafe_offset=i]
+    c.spec.n_alphas = q[unsafe_offset=3]
+    if q[unsafe_offset=4] != 0 and q[unsafe_offset=4] != 1:
         raise Error("ValueError: ties must be 'efron' or 'breslow'")
-    c.spec.ties = COX_BRESLOW if q[4] == 1 else COX_EFRON
-    c.spec.max_iter = q[5]
-    c.spec.normalize = q[6] != 0
-    c.spec.alpha_min_ratio = f[0]
-    c.spec.l1_ratio = f[1]
-    c.spec.tol = f[2]
+    c.spec.ties = COX_BRESLOW if q[unsafe_offset=4] == 1 else COX_EFRON
+    c.spec.max_iter = q[unsafe_offset=5]
+    c.spec.normalize = q[unsafe_offset=6] != 0
+    c.spec.alpha_min_ratio = f[unsafe_offset=0]
+    c.spec.l1_ratio = f[unsafe_offset=1]
+    c.spec.tol = f[unsafe_offset=2]
     if c.spec.l1_ratio == 0.0 and len(c.alphas) == 0:
         raise Error("ValueError: l1_ratio must be in interval ]0;1] for the alpha grid (its largest alpha divides by"
             + " it); give alphas for a ridge path")
@@ -139,13 +139,13 @@ def cox_path_publish(path: CoxPath, a: _IntP, capacity: Int) raises -> Int:
     if r > capacity:
         raise Error("RuntimeError: cox_elastic_net_path: " + String(r) + " alphas, the outputs hold "
             + String(capacity))
-    par_copy64(F64P(unsafe_from_address=a[8]), F64P(unsafe_from_address=Int(path.alphas.unsafe_ptr())), r)
-    par_copy64(F64P(unsafe_from_address=a[9]), F64P(unsafe_from_address=Int(path.coef.unsafe_ptr())), r * path.p)
-    par_copy64(F64P(unsafe_from_address=a[10]), F64P(unsafe_from_address=Int(path.dev_ratio.unsafe_ptr())), r)
-    par_copy64(F64P(unsafe_from_address=a[11]), F64P(unsafe_from_address=Int(path.loglik.unsafe_ptr())), r)
-    par_copy64(F64P(unsafe_from_address=a[12]), F64P(unsafe_from_address=Int(path.n_iter.unsafe_ptr())), r)
-    par_copy64(F64P(unsafe_from_address=a[13]), F64P(unsafe_from_address=Int(path.n_nonzero.unsafe_ptr())), r)
-    par_copy64(F64P(unsafe_from_address=a[14]), F64P(unsafe_from_address=Int(path.converged.unsafe_ptr())), r)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=8]), F64P(unsafe_from_address=Int(path.alphas.unsafe_ptr())), r)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=9]), F64P(unsafe_from_address=Int(path.coef.unsafe_ptr())), r * path.p)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=10]), F64P(unsafe_from_address=Int(path.dev_ratio.unsafe_ptr())), r)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=11]), F64P(unsafe_from_address=Int(path.loglik.unsafe_ptr())), r)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=12]), F64P(unsafe_from_address=Int(path.n_iter.unsafe_ptr())), r)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=13]), F64P(unsafe_from_address=Int(path.n_nonzero.unsafe_ptr())), r)
+    par_copy64(F64P(unsafe_from_address=a[unsafe_offset=14]), F64P(unsafe_from_address=Int(path.converged.unsafe_ptr())), r)
     return r
 
 
@@ -162,13 +162,13 @@ def survival_path_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var f = F64P(unsafe_from_address=ff)
         var c = cox_path_admit(a, q, f)
         var entry = List[Float64](length=1, fill=0.0)
-        var ep = F64P(unsafe_from_address=a[5]) if a[5] != 0 else F64P(unsafe_from_address=Int(entry.unsafe_ptr()))
-        var path = cox_path_host(F64P(unsafe_from_address=a[0]), F64P(unsafe_from_address=a[1]),
+        var ep = F64P(unsafe_from_address=a[unsafe_offset=5]) if a[unsafe_offset=5] != 0 else F64P(unsafe_from_address=Int(entry.unsafe_ptr()))
+        var path = cox_path_host(F64P(unsafe_from_address=a[unsafe_offset=0]), F64P(unsafe_from_address=a[unsafe_offset=1]),
                                  F64P(unsafe_from_address=Int(c.e.unsafe_ptr())),
                                  F64P(unsafe_from_address=Int(c.w.unsafe_ptr())),
                                  I32P(unsafe_from_address=Int(c.codes.unsafe_ptr())), c.has_strata, c.k, ep,
-                                 a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain)
-        _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[3])
+                                 a[unsafe_offset=5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain)
+        _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[unsafe_offset=3])
         _ = len(entry)
         _ = c^
         return 0

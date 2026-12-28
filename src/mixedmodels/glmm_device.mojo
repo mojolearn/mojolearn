@@ -70,7 +70,7 @@ def glmm_cov_kernel(info: WP, p: Int32, q: Int32, lw: WP, work: WP, cov_fe: WP, 
     if mmw_gid() != 0:
         return
     var ok = glmm_cov_w(info, Int(p), Int(q), lw, work, cov_fe, cov_re)
-    flag[0] = D64_ZERO if ok else D64_ONE
+    flag[unsafe_offset=0] = D64_ZERO if ok else D64_ONE
 
 
 def glmm_mode_kernel(q: Int32, lw: WP, modes: WP, dst: WP, groups: Int32):
@@ -237,7 +237,7 @@ def glmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: I
     ctx.enqueue_copy(dst_ptr=mm_wptr(flag), src_buf=d_flag)
     ctx.enqueue_copy(dst_ptr=mm_wptr(lfact), src_buf=d_lparts)
     ctx.synchronize()
-    if mm_wptr(flag)[0] != D64_ZERO:
+    if mm_wptr(flag)[unsafe_offset=0] != D64_ZERO:
         raise Error(glmm_info_singular_text())
     if poisson:
         fit.log_factorials = lfact[0]

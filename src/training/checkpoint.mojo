@@ -335,7 +335,7 @@ def _fold_bytes(
             + " bytes. This is an internal error of the checkpoint code, not a"
             + " property of the file; please report it."
         )
-    var h = fnv1a64_bytes(seed, buf.unsafe_ptr() + begin, count)
+    var h = fnv1a64_bytes(seed, buf.unsafe_ptr().unsafe_offset(begin), count)
     # `[[mojo-buffer-freed-at-last-use]]`: hold the owner past the fold.
     _ = buf
     return h

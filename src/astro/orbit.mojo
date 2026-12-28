@@ -67,7 +67,7 @@ comptime ASTRO_PROP_NONFINITE = 2
 
 @always_inline
 def _st(iw: IPtr, s: Int) -> Int:
-    return Int(iw[W_STR + s])
+    return Int(iw[unsafe_offset=W_STR + s])
 
 
 @fieldwise_init
@@ -87,8 +87,8 @@ struct Forces(Copyable, Movable):
 
 @always_inline
 def forces_of(iw: IPtr, fw: FPtr) -> Forces:
-    return Forces(Int(iw[OW_FORCE]), fw[F_MU], fw[F_J2], fw[F_REQ], fw[F_BC], fw[F_RHO0], fw[F_H0], fw[F_HSCALE],
-                  fw[F_OMEGA], fw[F_G])
+    return Forces(Int(iw[unsafe_offset=OW_FORCE]), fw[unsafe_offset=F_MU], fw[unsafe_offset=F_J2], fw[unsafe_offset=F_REQ], fw[unsafe_offset=F_BC], fw[unsafe_offset=F_RHO0], fw[unsafe_offset=F_H0], fw[unsafe_offset=F_HSCALE],
+                  fw[unsafe_offset=F_OMEGA], fw[unsafe_offset=F_G])
 
 
 @always_inline
@@ -138,13 +138,13 @@ def _rhs(fc: Forces, ws: FPtr, y_at: Int, f_at: Int):
     var ax = Float32(0)
     var ay = Float32(0)
     var az = Float32(0)
-    accel(fc, ws[y_at], ws[y_at + 1], ws[y_at + 2], ws[y_at + 3], ws[y_at + 4], ws[y_at + 5], ax, ay, az)
-    ws[f_at] = ws[y_at + 3]
-    ws[f_at + 1] = ws[y_at + 4]
-    ws[f_at + 2] = ws[y_at + 5]
-    ws[f_at + 3] = ax
-    ws[f_at + 4] = ay
-    ws[f_at + 5] = az
+    accel(fc, ws[unsafe_offset=y_at], ws[unsafe_offset=y_at + 1], ws[unsafe_offset=y_at + 2], ws[unsafe_offset=y_at + 3], ws[unsafe_offset=y_at + 4], ws[unsafe_offset=y_at + 5], ax, ay, az)
+    ws[unsafe_offset=f_at] = ws[unsafe_offset=y_at + 3]
+    ws[unsafe_offset=f_at + 1] = ws[unsafe_offset=y_at + 4]
+    ws[unsafe_offset=f_at + 2] = ws[unsafe_offset=y_at + 5]
+    ws[unsafe_offset=f_at + 3] = ax
+    ws[unsafe_offset=f_at + 4] = ay
+    ws[unsafe_offset=f_at + 5] = az
 
 
 # ---------------------------------------------------------------------------------------------------- fixed steps
@@ -159,32 +159,32 @@ def rk4_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
     var h2 = as_m(Float32(0.5), h)
     _rhs(fc, ws, y, k)
     for c in range(6):  # small-loop(the six state words)
-        ws[t1 + c] = as_fma(h2, ws[k + c], ws[y + c])
+        ws[unsafe_offset=t1 + c] = as_fma(h2, ws[unsafe_offset=k + c], ws[unsafe_offset=y + c])
     _rhs(fc, ws, t1, k + 6)
     for c in range(6):  # small-loop(the six state words)
-        ws[t1 + c] = as_fma(h2, ws[k + 6 + c], ws[y + c])
+        ws[unsafe_offset=t1 + c] = as_fma(h2, ws[unsafe_offset=k + 6 + c], ws[unsafe_offset=y + c])
     _rhs(fc, ws, t1, k + 12)
     for c in range(6):  # small-loop(the six state words)
-        ws[t1 + c] = as_fma(h, ws[k + 12 + c], ws[y + c])
+        ws[unsafe_offset=t1 + c] = as_fma(h, ws[unsafe_offset=k + 12 + c], ws[unsafe_offset=y + c])
     _rhs(fc, ws, t1, k + 18)
     var h6 = as_q(h, Float32(6.0))
     for c in range(6):  # small-loop(the six state words)
-        var s = as_fma(Float32(2.0), ws[k + 6 + c], ws[k + c])
-        s = as_fma(Float32(2.0), ws[k + 12 + c], s)
-        s = as_a(s, ws[k + 18 + c])
-        ws[y + c] = as_fma(h6, s, ws[y + c])
+        var s = as_fma(Float32(2.0), ws[unsafe_offset=k + 6 + c], ws[unsafe_offset=k + c])
+        s = as_fma(Float32(2.0), ws[unsafe_offset=k + 12 + c], s)
+        s = as_a(s, ws[unsafe_offset=k + 18 + c])
+        ws[unsafe_offset=y + c] = as_fma(h6, s, ws[unsafe_offset=y + c])
 
 
 @always_inline
 def _drift(ws: FPtr, y: Int, h: Float32):
     for c in range(3):  # small-loop(three position words)
-        ws[y + c] = as_fma(h, ws[y + 3 + c], ws[y + c])
+        ws[unsafe_offset=y + c] = as_fma(h, ws[unsafe_offset=y + 3 + c], ws[unsafe_offset=y + c])
 
 
 @always_inline
 def _kick(ws: FPtr, y: Int, f: Int, h: Float32):
     for c in range(3):  # small-loop(three velocity words)
-        ws[y + 3 + c] = as_fma(h, ws[f + 3 + c], ws[y + 3 + c])
+        ws[unsafe_offset=y + 3 + c] = as_fma(h, ws[unsafe_offset=f + 3 + c], ws[unsafe_offset=y + 3 + c])
 
 
 @always_inline
@@ -251,9 +251,9 @@ def rk45_initial_step(o: Rk45, fc: Forces, ws: FPtr, wb: Int, t_bound: Float32) 
     var s0 = Float32(0)
     var s1 = Float32(0)
     for c in range(6):  # small-loop(the six state words, folded ascending)
-        var sc = as_fma(as_abs(ws[y + c]), o.rtol, o.atol)
-        var a = as_q(ws[y + c], sc)
-        var b = as_q(ws[f + c], sc)
+        var sc = as_fma(as_abs(ws[unsafe_offset=y + c]), o.rtol, o.atol)
+        var a = as_q(ws[unsafe_offset=y + c], sc)
+        var b = as_q(ws[unsafe_offset=f + c], sc)
         s0 = as_fma(a, a, s0)
         s1 = as_fma(b, b, s1)
     var d0 = as_sqrt(as_q(s0, Float32(6.0)))
@@ -265,12 +265,12 @@ def rk45_initial_step(o: Rk45, fc: Forces, ws: FPtr, wb: Int, t_bound: Float32) 
         h0 = as_m(Float32(0.01), as_q(d0, d1))
     h0 = as_min(h0, interval)
     for c in range(6):  # small-loop(the six state words)
-        ws[t1 + c] = as_fma(h0, ws[f + c], ws[y + c])
+        ws[unsafe_offset=t1 + c] = as_fma(h0, ws[unsafe_offset=f + c], ws[unsafe_offset=y + c])
     _rhs(fc, ws, t1, t2)
     var s2 = Float32(0)
     for c in range(6):  # small-loop(the six state words, folded ascending)
-        var sc = as_fma(as_abs(ws[y + c]), o.rtol, o.atol)
-        var d = as_q(as_s(ws[t2 + c], ws[f + c]), sc)
+        var sc = as_fma(as_abs(ws[unsafe_offset=y + c]), o.rtol, o.atol)
+        var d = as_q(as_s(ws[unsafe_offset=t2 + c], ws[unsafe_offset=f + c]), sc)
         s2 = as_fma(d, d, s2)
     var d2 = as_q(as_sqrt(as_q(s2, Float32(6.0))), h0)
     var h1: Float32
@@ -307,30 +307,30 @@ def rk45_step(mut o: Rk45, fc: Forces, ws: FPtr, wb: Int, t_bound: Float32) -> I
         var h = as_s(t_new, t)
         h_abs = h
         for c in range(6):  # small-loop(the six state words)
-            ws[k + c] = ws[f + c]
+            ws[unsafe_offset=k + c] = ws[unsafe_offset=f + c]
         for s in range(1, 6):  # small-loop(the five inner stages)
             for c in range(6):  # small-loop(the six state words)
                 var acc = Float32(0)
                 for j in range(s):  # small-loop(the stage's earlier stages, ascending)
-                    acc = as_fma(_dp_a(s, j), ws[k + j * 6 + c], acc)
-                ws[t1 + c] = as_fma(h, acc, ws[y + c])
+                    acc = as_fma(_dp_a(s, j), ws[unsafe_offset=k + j * 6 + c], acc)
+                ws[unsafe_offset=t1 + c] = as_fma(h, acc, ws[unsafe_offset=y + c])
             _rhs(fc, ws, t1, k + s * 6)
         for c in range(6):  # small-loop(the six state words)
             var acc = Float32(0)
             for j in range(6):  # small-loop(the six weights, ascending)
-                acc = as_fma(_dp_b(j), ws[k + j * 6 + c], acc)
-            ws[yn + c] = as_fma(h, acc, ws[y + c])
+                acc = as_fma(_dp_b(j), ws[unsafe_offset=k + j * 6 + c], acc)
+            ws[unsafe_offset=yn + c] = as_fma(h, acc, ws[unsafe_offset=y + c])
         _rhs(fc, ws, yn, k + 36)
         var s2 = Float32(0)
         var finite = True
         for c in range(6):  # small-loop(the six state words, the norm folded ascending)
             var e = Float32(0)
             for j in range(7):  # small-loop(the seven error weights, ascending)
-                e = as_fma(_dp_e(j), ws[k + j * 6 + c], e)
+                e = as_fma(_dp_e(j), ws[unsafe_offset=k + j * 6 + c], e)
             e = as_m(e, h)
-            var w = as_q(e, _scale(o, ws[y + c], ws[yn + c]))
+            var w = as_q(e, _scale(o, ws[unsafe_offset=y + c], ws[unsafe_offset=yn + c]))
             s2 = as_fma(w, w, s2)
-            if not as_finite(ws[yn + c]):
+            if not as_finite(ws[unsafe_offset=yn + c]):
                 finite = False
         if not finite:
             return ASTRO_PROP_NONFINITE
@@ -346,9 +346,9 @@ def rk45_step(mut o: Rk45, fc: Forces, ws: FPtr, wb: Int, t_bound: Float32) -> I
                 factor = as_min(Float32(1.0), factor)
             o.h_prev = h
             for c in range(6):  # small-loop(the six state words)
-                ws[yo + c] = ws[y + c]
-                ws[y + c] = ws[yn + c]
-                ws[f + c] = ws[k + 36 + c]
+                ws[unsafe_offset=yo + c] = ws[unsafe_offset=y + c]
+                ws[unsafe_offset=y + c] = ws[unsafe_offset=yn + c]
+                ws[unsafe_offset=f + c] = ws[unsafe_offset=k + 36 + c]
             o.t_old = t
             o.t = t_new
             o.h_abs = as_m(h_abs, factor)
@@ -376,12 +376,12 @@ def rk45_dense(o: Rk45, ws: FPtr, wb: Int, tt: Float32, dst: FPtr, db: Int, vdst
             w = as_fma(_dp_p(s, 1), p2, w)
             w = as_fma(_dp_p(s, 2), p3, w)
             w = as_fma(_dp_p(s, 3), p4, w)
-            acc = as_fma(ws[k + s * 6 + c], w, acc)
-        var v = as_fma(h, acc, ws[yo + c])
+            acc = as_fma(ws[unsafe_offset=k + s * 6 + c], w, acc)
+        var v = as_fma(h, acc, ws[unsafe_offset=yo + c])
         if c < 3:
-            dst[db + c] = v
+            dst[unsafe_offset=db + c] = v
         else:
-            vdst[vb + c - 3] = v
+            vdst[unsafe_offset=vb + c - 3] = v
 
 
 # ---------------------------------------------------------------------------------------------------- the propagators
@@ -390,16 +390,16 @@ def rk45_dense(o: Rk45, ws: FPtr, wb: Int, tt: Float32, dst: FPtr, db: Int, vdst
 @always_inline
 def _write_state(ws: FPtr, y: Int, ro: FPtr, rb: Int, vo: FPtr, vb: Int):
     for c in range(3):  # small-loop(three words)
-        ro[rb + c] = ws[y + c]
-        vo[vb + c] = ws[y + 3 + c]
+        ro[unsafe_offset=rb + c] = ws[unsafe_offset=y + c]
+        vo[unsafe_offset=vb + c] = ws[unsafe_offset=y + 3 + c]
 
 
 @always_inline
 def _write_nan(ro: FPtr, vo: FPtr, base: Int, k0: Int, t_count: Int):
     for k in range(k0, t_count):  # data-loop: the body's remaining output rows (NaN: the body stopped)
         for c in range(3):  # small-loop(three words)
-            ro[base + 3 * k + c] = as_nan()
-            vo[base + 3 * k + c] = as_nan()
+            ro[unsafe_offset=base + 3 * k + c] = as_nan()
+            vo[unsafe_offset=base + 3 * k + c] = as_nan()
 
 
 @always_inline
@@ -408,28 +408,28 @@ def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
     """One body of the ensemble from (r0, v0) at t0 to every output time te[0..T) (non-decreasing, >= t0: the run
     checked). METHOD 0 RK4, 1 RK45, 2 leapfrog, 3 Yoshida 4."""
     var fc = forces_of(iw, fw)
-    var t_count = Int(iw[OW_T])
-    var max_steps = Int(iw[OW_MAXIT])
+    var t_count = Int(iw[unsafe_offset=OW_T])
+    var max_steps = Int(iw[unsafe_offset=OW_MAXIT])
     var wb = i * ASTRO_WS
     var y = wb + WS_Y
     var base = i * 3 * t_count
     var rb = i * _st(iw, 0)
     var vbb = i * _st(iw, 1)
     for c in range(3):  # small-loop(three words)
-        ws[y + c] = r0[rb + c]
-        ws[y + 3 + c] = v0[vbb + c]
-    var t = fw[F_T0]
+        ws[unsafe_offset=y + c] = r0[unsafe_offset=rb + c]
+        ws[unsafe_offset=y + 3 + c] = v0[unsafe_offset=vbb + c]
+    var t = fw[unsafe_offset=F_T0]
     _rhs(fc, ws, y, wb + WS_F)
     var k = 0
     comptime if METHOD == 1:
-        var o = Rk45(t, t, Float32(0), Float32(0), fw[F_RTOL], fw[F_ATOL], fw[F_MAXSTEP])
-        while k < t_count and not (te[k] > t):  # data-loop: output times at the start time
+        var o = Rk45(t, t, Float32(0), Float32(0), fw[unsafe_offset=F_RTOL], fw[unsafe_offset=F_ATOL], fw[unsafe_offset=F_MAXSTEP])
+        while k < t_count and not (te[unsafe_offset=k] > t):  # data-loop: output times at the start time
             _write_state(ws, y, ro, base + 3 * k, vo, base + 3 * k)
             k += 1
         if k >= t_count:
             return
-        var t_bound = te[t_count - 1]
-        var first = fw[F_FIRST]
+        var t_bound = te[unsafe_offset=t_count - 1]
+        var first = fw[unsafe_offset=F_FIRST]
         if first > Float32(0):
             o.h_abs = as_min(first, as_s(t_bound, t))
         else:
@@ -445,15 +445,15 @@ def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
                 _write_nan(ro, vo, base, k, t_count)
                 return
             # RULE: every output time tt <= t (the new step's end) is read from this step's dense output
-            while k < t_count and not (te[k] > o.t):  # data-loop: the output times this step covers
-                rk45_dense(o, ws, wb, te[k], ro, base + 3 * k, vo, base + 3 * k)
+            while k < t_count and not (te[unsafe_offset=k] > o.t):  # data-loop: the output times this step covers
+                rk45_dense(o, ws, wb, te[unsafe_offset=k], ro, base + 3 * k, vo, base + 3 * k)
                 k += 1
         return
     else:
-        var dt = fw[F_DT]
+        var dt = fw[unsafe_offset=F_DT]
         var total = 0
         while k < t_count:  # data-loop: the output times of one body, in order
-            var target = te[k]
+            var target = te[unsafe_offset=k]
             var span = as_s(target, t)
             if span > Float32(0):
                 var nsteps = as_ceil_int(as_q(span, dt))
@@ -474,7 +474,7 @@ def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
                 t = target
             var ok = True
             for c in range(6):  # small-loop(the six state words)
-                if not as_finite(ws[y + c]):
+                if not as_finite(ws[unsafe_offset=y + c]):
                     ok = False
             if not ok:
                 _write_nan(ro, vo, base, k, t_count)
@@ -587,11 +587,11 @@ def kepler_solve(m: Float32, e: Float32, iters: Int) -> Float32:
 @always_inline
 def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: FPtr, ro: FPtr, vo: FPtr,
                          iw: IPtr, fw: FPtr, i: Int):
-    var deg = iw[OW_DEG] != 0
-    var inc = pi_[i * _st(iw, 2)]
-    var raan = po[i * _st(iw, 3)]
-    var argp = pw[i * _st(iw, 4)]
-    var nu = pn[i * _st(iw, 5)]
+    var deg = iw[unsafe_offset=OW_DEG] != 0
+    var inc = pi_[unsafe_offset=i * _st(iw, 2)]
+    var raan = po[unsafe_offset=i * _st(iw, 3)]
+    var argp = pw[unsafe_offset=i * _st(iw, 4)]
+    var nu = pn[unsafe_offset=i * _st(iw, 5)]
     if deg:
         inc = as_m(inc, AS_DEG)
         raan = as_m(raan, AS_DEG)
@@ -603,13 +603,13 @@ def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: 
     var vx = Float32(0)
     var vy = Float32(0)
     var vz = Float32(0)
-    coe_to_rv(pa[i * _st(iw, 0)], pe[i * _st(iw, 1)], inc, raan, argp, nu, fw[F_PARAM], rx, ry, rz, vx, vy, vz)
-    ro[i * 3] = rx
-    ro[i * 3 + 1] = ry
-    ro[i * 3 + 2] = rz
-    vo[i * 3] = vx
-    vo[i * 3 + 1] = vy
-    vo[i * 3 + 2] = vz
+    coe_to_rv(pa[unsafe_offset=i * _st(iw, 0)], pe[unsafe_offset=i * _st(iw, 1)], inc, raan, argp, nu, fw[unsafe_offset=F_PARAM], rx, ry, rz, vx, vy, vz)
+    ro[unsafe_offset=i * 3] = rx
+    ro[unsafe_offset=i * 3 + 1] = ry
+    ro[unsafe_offset=i * 3 + 2] = rz
+    vo[unsafe_offset=i * 3] = vx
+    vo[unsafe_offset=i * 3 + 1] = vy
+    vo[unsafe_offset=i * 3 + 2] = vz
 
 
 @always_inline
@@ -623,27 +623,27 @@ def state_to_kepler_item(rr: FPtr, vv: FPtr, oa: FPtr, oe: FPtr, oi: FPtr, oo: F
     var raan = Float32(0)
     var argp = Float32(0)
     var nu = Float32(0)
-    rv_to_coe(rr[rb], rr[rb + 1], rr[rb + 2], vv[vb], vv[vb + 1], vv[vb + 2], fw[F_PARAM], a, e, inc, raan, argp, nu)
-    if iw[OW_DEG] != 0:
+    rv_to_coe(rr[unsafe_offset=rb], rr[unsafe_offset=rb + 1], rr[unsafe_offset=rb + 2], vv[unsafe_offset=vb], vv[unsafe_offset=vb + 1], vv[unsafe_offset=vb + 2], fw[unsafe_offset=F_PARAM], a, e, inc, raan, argp, nu)
+    if iw[unsafe_offset=OW_DEG] != 0:
         inc = as_m(inc, AS_RAD)
         raan = as_m(raan, AS_RAD)
         argp = as_m(argp, AS_RAD)
         nu = as_m(nu, AS_RAD)
-    oa[i] = a
-    oe[i] = e
-    oi[i] = inc
-    oo[i] = raan
-    ow[i] = argp
-    on[i] = nu
+    oa[unsafe_offset=i] = a
+    oe[unsafe_offset=i] = e
+    oi[unsafe_offset=i] = inc
+    oo[unsafe_offset=i] = raan
+    ow[unsafe_offset=i] = argp
+    on[unsafe_offset=i] = nu
 
 
 @always_inline
 def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, iw: IPtr, fw: FPtr, i: Int):
     """The two-body closed form: the elements of (r0, v0), the mean anomaly advanced by n t, Kepler's equation,
     the state. Elliptic orbits only (other bodies' rows are NaN)."""
-    var mu = fw[F_PARAM]
-    var t_count = Int(iw[OW_T])
-    var iters = Int(iw[OW_MAXIT])
+    var mu = fw[unsafe_offset=F_PARAM]
+    var t_count = Int(iw[unsafe_offset=OW_T])
+    var iters = Int(iw[unsafe_offset=OW_MAXIT])
     var base = i * 3 * t_count
     var rb = i * _st(iw, 0)
     var vb = i * _st(iw, 1)
@@ -653,7 +653,7 @@ def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, iw: 
     var raan = Float32(0)
     var argp = Float32(0)
     var nu0 = Float32(0)
-    rv_to_coe(r0[rb], r0[rb + 1], r0[rb + 2], v0[vb], v0[vb + 1], v0[vb + 2], mu, a, e, inc, raan, argp, nu0)
+    rv_to_coe(r0[unsafe_offset=rb], r0[unsafe_offset=rb + 1], r0[unsafe_offset=rb + 2], v0[unsafe_offset=vb], v0[unsafe_offset=vb + 1], v0[unsafe_offset=vb + 2], mu, a, e, inc, raan, argp, nu0)
     if not (e >= Float32(0) and e < Float32(1.0) and a > Float32(0) and as_finite(a)):
         _write_nan(ro, vo, base, 0, t_count)
         return
@@ -664,7 +664,7 @@ def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, iw: 
     var m0 = as_fma(-e, as_sin(e0), e0)
     var n = as_q(as_sqrt(as_q(mu, a)), a)
     for k in range(t_count):  # data-loop: the output times of one body
-        var m = as_wrap_2pi(as_fma(n, tt[k], m0))
+        var m = as_wrap_2pi(as_fma(n, tt[unsafe_offset=k], m0))
         var ea = kepler_solve(m, e, iters)
         var he = as_m(Float32(0.5), ea)
         var nu = as_m(Float32(2.0), as_atan2(as_m(sp, as_sin(he)), as_m(sm, as_cos(he))))
@@ -675,12 +675,12 @@ def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, iw: 
         var vy = Float32(0)
         var vz = Float32(0)
         coe_to_rv(a, e, inc, raan, argp, nu, mu, rx, ry, rz, vx, vy, vz)
-        ro[base + 3 * k] = rx
-        ro[base + 3 * k + 1] = ry
-        ro[base + 3 * k + 2] = rz
-        vo[base + 3 * k] = vx
-        vo[base + 3 * k + 1] = vy
-        vo[base + 3 * k + 2] = vz
+        ro[unsafe_offset=base + 3 * k] = rx
+        ro[unsafe_offset=base + 3 * k + 1] = ry
+        ro[unsafe_offset=base + 3 * k + 2] = rz
+        vo[unsafe_offset=base + 3 * k] = vx
+        vo[unsafe_offset=base + 3 * k + 1] = vy
+        vo[unsafe_offset=base + 3 * k + 2] = vz
 
 
 def astro_times_check(te_addr: Int, t_count: Int, t0: Float64) raises:
@@ -689,7 +689,7 @@ def astro_times_check(te_addr: Int, t_count: Int, t0: Float64) raises:
     var te = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=te_addr)
     var prev = Float32(t0)
     for k in range(t_count):  # admission: one pass over the call's output times
-        var v = te[k]
+        var v = te[unsafe_offset=k]
         if not as_finite(v) or v != v:
             raise Error("ValueError: t_eval must be finite")
         if v < prev:

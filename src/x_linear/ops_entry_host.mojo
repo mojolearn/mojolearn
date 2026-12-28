@@ -43,7 +43,7 @@ def xl_x_status_host(xa: Int, count: Int, status: Int):
     import): the word at host address `status` (0: the door tested X)."""
     if status != 0:
         var finite = count <= 0 or host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=xa), count)
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status)[0] = Int32(0) if finite else Int32(1)
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status)[unsafe_offset=0] = Int32(0) if finite else Int32(1)
 
 
 def xl_class_prep_host_run(ca: Int, sa: Int, wa: Int, oa: Int, n: Int, k: Int, balanced: Bool,
@@ -82,7 +82,7 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
-        if na > 0 and a[0] < 0:
+        if na > 0 and a[unsafe_offset=0] < 0:
             # THE FOLD X WORD (core/fold_x_device.mojo) names a device slot;
             # the host column reads host X only (XL_HAS_SLOT_X is not set here).
             raise Error("x_linear ops: the host column reads no device fold X word")
@@ -92,45 +92,45 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == XL_OP_FIT:
             if na == XL_FIT_ADDRESSES_KEPT:
                 raise Error("x_linear ops: the host column keeps no fit words on a device")
-            var dims: List[Int] = [p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9]]
-            var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[8])
-            var fpl = xl_ops_float32(ff, p[9])
-            r[] = x_linear_fit_host(p[0], a[0], a[1], dims, ipl, fpl, a[2])
+            var dims: List[Int] = [p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9]]
+            var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[unsafe_offset=8])
+            var fpl = xl_ops_float32(ff, p[unsafe_offset=9])
+            r[] = x_linear_fit_host(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], dims, ipl, fpl, a[unsafe_offset=2])
             _ = dims^
             _ = ipl^
             _ = fpl^
         elif operation == XL_OP_FIT_FOLD:
             raise Error("x_linear_fit_fold: only an identical GPU build reads a device fold")
         elif operation == XL_OP_DECISION:
-            xl_x_status_host(a[0], p[0] * p[1], p[4])
-            r[] = x_linear_decision_host(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
+            xl_x_status_host(a[unsafe_offset=0], p[unsafe_offset=0] * p[unsafe_offset=1], p[unsafe_offset=4])
+            r[] = x_linear_decision_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=2])
         elif operation == XL_OP_DECISION_CODES:
-            xl_x_status_host(a[0], p[0] * p[1], p[7])
-            r[] = x_linear_decision_codes_host(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], p[6], a[2])
+            xl_x_status_host(a[unsafe_offset=0], p[unsafe_offset=0] * p[unsafe_offset=1], p[unsafe_offset=7])
+            r[] = x_linear_decision_codes_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], a[unsafe_offset=2])
         elif operation == XL_OP_DECISION_ROWS:
-            xl_x_status_host(a[0], p[0] * p[1], p[5])
-            r[] = x_linear_decision_rows_host(a[0], a[1], p[0], p[1], p[2], p[3], p[4], a[2])
+            xl_x_status_host(a[unsafe_offset=0], p[unsafe_offset=0] * p[unsafe_offset=1], p[unsafe_offset=5])
+            r[] = x_linear_decision_rows_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=2])
         elif operation == XL_OP_HUBER_OUT:
-            r[] = x_linear_decision_huber_out_host(a[0], a[1], p[0], p[1], p[2], a[2], f[0], a[3])
+            r[] = x_linear_decision_huber_out_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=2], f[unsafe_offset=0], a[unsafe_offset=3])
         elif operation == XL_OP_CLASS_PREP:
-            r[] = xl_class_prep_host_run(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0)
+            r[] = xl_class_prep_host_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0)
         elif operation == XL_OP_SPEARMAN:
-            r[] = xl_spearman_host_run(a[0], a[1], p[0],
-                                       a[XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
+            r[] = xl_spearman_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0],
+                                       a[unsafe_offset=XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
         elif operation == XL_OP_BAYES_STD:
-            r[] = x_linear_bayes_std_host(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], f[0], f[1], a[5])
+            r[] = x_linear_bayes_std_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], f[unsafe_offset=0], f[unsafe_offset=1], a[unsafe_offset=5])
         elif operation == XL_OP_RESIDUE:
-            r[] = x_linear_residue_host(a[0], a[1], a[2], p[0], p[1], p[2], a[3])
+            r[] = x_linear_residue_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=3])
         elif operation == XL_OP_HITS:
-            xl_x_status_host(a[0], p[0] * p[1], p[6])
-            r[] = x_linear_hits_host(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4], p[5],
-                                     a[XL_HITS_A_SUMS] if na == XL_HITS_ADDRESSES_WEIGHTED else 0)
+            xl_x_status_host(a[unsafe_offset=0], p[unsafe_offset=0] * p[unsafe_offset=1], p[unsafe_offset=6])
+            r[] = x_linear_hits_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5],
+                                     a[unsafe_offset=XL_HITS_A_SUMS] if na == XL_HITS_ADDRESSES_WEIGHTED else 0)
         elif operation == XL_OP_CODED_XTY:
-            r[] = x_linear_coded_xty_host(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
+            r[] = x_linear_coded_xty_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=2])
         elif operation == XL_OP_BLOCK_CODES:
-            r[] = x_linear_block_codes_host(a[0], p[0], p[1], p[2], p[3], p[4], a[1])
+            r[] = x_linear_block_codes_host(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
         else:
-            r[] = xl_best_alpha_host_run(a[0], p[0])
+            r[] = xl_best_alpha_host_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -90,10 +90,10 @@ def epilogue_kernel(
         return
     var st = epilogue_row(
         Int(mode), dec, Int(n), Int(n_pairs), Int(k), pi, ab, label1,
-        Int(row0) + t, scr + t * Int(per_row), out32, out64,
+        Int(row0) + t, scr.unsafe_offset(t * Int(per_row)), out32, out64,
     )
     if st != ST_OK:
-        status[0] = Int32(st)
+        status[unsafe_offset=0] = Int32(st)
 
 
 def platt_level0_kernel(
@@ -107,19 +107,19 @@ def platt_level0_kernel(
     var i = blk * FOLD_TPB + tid
     var v = SIMD[DType.uint64, 8](0)
     if i < Int(n_in):
-        v = platt_terms(Int(mode), dec[i], lab[i], a, b, hi_t, lo_t)
+        v = platt_terms(Int(mode), dec[unsafe_offset=i], lab[unsafe_offset=i], a, b, hi_t, lo_t)
     var s = stack_allocation[FOLD_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
     for ch in range(platt_channels(Int(mode))):
-        s[tid] = v[ch]
+        s[unsafe_offset=tid] = v[ch]
         barrier()
         var step = FOLD_TPB // 2
         while step > 0:
             if tid < step:
-                s[tid] = sf64_add(s[tid], s[tid + step])
+                s[unsafe_offset=tid] = sf64_add(s[unsafe_offset=tid], s[unsafe_offset=tid + step])
             barrier()
             step //= 2
         if tid == 0:
-            dst[ch * Int(nb) + blk] = s[0]
+            dst[unsafe_offset=ch * Int(nb) + blk] = s[unsafe_offset=0]
         barrier()
 
 
@@ -132,17 +132,17 @@ def sf64_level_kernel(dst: U64P, src: U64P, n_in: Int32, n_ch: Int32, nb: Int32)
     for ch in range(Int(n_ch)):
         var v = SF64_ZERO
         if i < Int(n_in):
-            v = src[ch * Int(n_in) + i]
-        s[tid] = v
+            v = src[unsafe_offset=ch * Int(n_in) + i]
+        s[unsafe_offset=tid] = v
         barrier()
         var step = FOLD_TPB // 2
         while step > 0:
             if tid < step:
-                s[tid] = sf64_add(s[tid], s[tid + step])
+                s[unsafe_offset=tid] = sf64_add(s[unsafe_offset=tid], s[unsafe_offset=tid + step])
             barrier()
             step //= 2
         if tid == 0:
-            dst[ch * Int(nb) + blk] = s[0]
+            dst[unsafe_offset=ch * Int(nb) + blk] = s[unsafe_offset=0]
         barrier()
 
 
@@ -200,7 +200,7 @@ struct DevicePlatt(PlattSums, Movable):
         self.ctx.synchronize()
         var out = SIMD[DType.uint64, 8](0)
         for ch in range(nch):  # small-loop(nch: Platt sum channels): at most 8 words, the SIMD width of the result
-            out[ch] = h.unsafe_ptr()[ch]
+            out[ch] = h.unsafe_ptr()[unsafe_offset=ch]
         _ = h^
         return out
 
@@ -211,7 +211,7 @@ def perm_kernel(dst: I32P, n: Int32, seed: UInt32):
     var i = Int(block_idx.x) * FOLD_TPB + Int(thread_idx.x)
     if i < Int(n):
         var f = FeistelBijection(Int(n), seed)
-        dst[i] = Int32(f(i))
+        dst[unsafe_offset=i] = Int32(f(i))
 
 
 # TOMBSTONE: svc_portable_math (dead native entry: only the one-off py-consolidation check tools/py_consolidated/svc_equal.py called it) deleted 2026-10-26 by f6700e77c; code recoverable at a88745022.
@@ -230,7 +230,7 @@ def gather_kernel(
             cols, has_cols != 0, Int(n_out_cols), dst,
         )
         if st != ST_OK:
-            status[0] = Int32(st)
+            status[unsafe_offset=0] = Int32(st)
 
 
 def select_count_kernel(codes: I32P, n: Int32, ci: Int32, cj: Int32, part: I32P):
@@ -241,19 +241,19 @@ def select_count_kernel(codes: I32P, n: Int32, ci: Int32, cj: Int32, part: I32P)
     var s = stack_allocation[FOLD_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var f = Int32(0)
     if i < Int(n):
-        var c = codes[i]
+        var c = codes[unsafe_offset=i]
         if c == ci or c == cj:
             f = 1
-    s[tid] = f
+    s[unsafe_offset=tid] = f
     barrier()
     var step = FOLD_TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = s[tid] + s[tid + step]
+            s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        part[blk] = s[0]
+        part[unsafe_offset=blk] = s[unsafe_offset=0]
 
 
 def select_emit_kernel(
@@ -269,43 +269,43 @@ def select_emit_kernel(
     var s = stack_allocation[FOLD_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var acc = Int32(0)
     for t in range(tid, blk, FOLD_TPB):
-        acc += part[t]
-    s[tid] = acc
+        acc += part[unsafe_offset=t]
+    s[unsafe_offset=tid] = acc
     barrier()
     var step = FOLD_TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = s[tid] + s[tid + step]
+            s[unsafe_offset=tid] = s[unsafe_offset=tid] + s[unsafe_offset=tid + step]
         barrier()
         step //= 2
-    var off = s[0]
+    var off = s[unsafe_offset=0]
     barrier()
     var i = blk * FOLD_TPB + tid
     var f = Int32(0)
     var c = Int32(-1)
     if i < Int(n):
-        c = codes[i]
+        c = codes[unsafe_offset=i]
         if c == ci or c == cj:
             f = 1
-    s[tid] = f
+    s[unsafe_offset=tid] = f
     barrier()
     var d = 1
     while d < FOLD_TPB:
-        var v = s[tid]
+        var v = s[unsafe_offset=tid]
         if tid >= d:
-            v += s[tid - d]
+            v += s[unsafe_offset=tid - d]
         barrier()
-        s[tid] = v
+        s[unsafe_offset=tid] = v
         barrier()
         d *= 2
     if f != 0:
-        var pos = Int(off + s[tid] - 1)
-        out_idx[pos] = Int32(i)
-        out_lab[pos] = _F32_ONE if c == cj else UInt32(0)
+        var pos = Int(off + s[unsafe_offset=tid] - 1)
+        out_idx[unsafe_offset=pos] = Int32(i)
+        out_lab[unsafe_offset=pos] = _F32_ONE if c == cj else UInt32(0)
         if has_c != 0:
-            out_c[pos] = cvec[i]
+            out_c[unsafe_offset=pos] = cvec[unsafe_offset=i]
     if blk == Int(nb) - 1 and tid == FOLD_TPB - 1:
-        count[0] = off + s[tid]
+        count[unsafe_offset=0] = off + s[unsafe_offset=tid]
 
 
 def c_rows_kernel(
@@ -316,7 +316,7 @@ def c_rows_kernel(
     if i < Int(n):
         var st = c_row(i, sw, has_sw != 0, codes, cw, has_cw != 0, Int(k), c, dst)
         if st != ST_OK:
-            status[0] = Int32(st)
+            status[unsafe_offset=0] = Int32(st)
 
 
 # --------------------------------------------------------- device drivers
@@ -355,7 +355,7 @@ def _read_status(ctx: DeviceContext, st: DeviceBuffer[DType.int32]) raises -> In
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=st)
     ctx.synchronize()
-    var v = Int(h.unsafe_ptr()[0])
+    var v = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = h^
     return v
 
@@ -616,8 +616,8 @@ def check_pairs(pairs_addr: Int, n_pairs: Int, k: Int) raises:
     range and distinct."""
     var pi = I32P(unsafe_from_address=pairs_addr)
     for pr in range(n_pairs):  # small-loop(n_pairs: OvO class pairs): validates the k(k-1)/2 pair table, two ints a pair, no row data
-        var i = Int(pi[2 * pr])
-        var j = Int(pi[2 * pr + 1])
+        var i = Int(pi[unsafe_offset=2 * pr])
+        var j = Int(pi[unsafe_offset=2 * pr + 1])
         if i < 0 or j < 0 or i >= k or j >= k or i == j:
             raise Error("svc_pair_epilogue: invalid class pair")
 
@@ -630,8 +630,8 @@ def device_platt_train(dec_addr: Int, labels_addr: Int, count: Int, out_addr: In
     var ctx = _family_ctx()
     var src = DevicePlatt(ctx, dec_addr, labels_addr, count)
     var r = platt_solve(src, count)
-    op[0] = r[0]
-    op[1] = r[1]
+    op[unsafe_offset=0] = r[0]
+    op[unsafe_offset=1] = r[1]
     _ = src^
     _ = ctx^
 

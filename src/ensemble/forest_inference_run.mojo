@@ -48,7 +48,7 @@ def forest_prepare_gpu_native[RF_INPUT: Bool](model: List[Int], features: Int, t
     var tp = _f32_ptr(model[2])
     var lp = _i32_ptr(model[3])
     var vp = _f32_ptr(model[4])
-    var nodes = Int(op[trees])
+    var nodes = Int(op[unsafe_offset=trees])
     if nodes < 1 or nodes > 2147483647 // outputs:
         raise Error("invalid resident forest node count")
     # one memcpy per array (no per-node host loop); the snapshot uploads once

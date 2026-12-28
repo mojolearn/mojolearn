@@ -93,7 +93,7 @@ def repulse_tiled_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
             var v = Float32(0.0)
             if 2 * j0 + e < 2 * nr:
                 v = ftz(y.unsafe_load(2 * j0 + e))
-            tile[e] = v
+            tile[unsafe_offset=e] = v
         barrier()
         if live:
             var jn = RTJ if nr - j0 > RTJ else nr - j0
@@ -102,7 +102,7 @@ def repulse_tiled_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
                     comptime for s in range(TS_LANES):
                         var rl = g * TS_LANES + s
                         if rl < jn and j0 + rl != i:
-                            var tm = ts_repulse_terms(y0, y1, tile[2 * rl], tile[2 * rl + 1])
+                            var tm = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * rl], tile[unsafe_offset=2 * rl + 1])
                             var zz = lz[s]
                             var aa = l0[s]
                             var bb = l1[s]
@@ -120,12 +120,12 @@ def repulse_tiled_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
                     if i >= j0 + r and i < j0 + r + 4:
                         for u in range(4):
                             if j0 + r + u != i:
-                                ts_repulse_pair(y0, y1, tile[2 * (r + u)], tile[2 * (r + u) + 1], z, r0, r1)
+                                ts_repulse_pair(y0, y1, tile[unsafe_offset=2 * (r + u)], tile[unsafe_offset=2 * (r + u) + 1], z, r0, r1)
                     else:
-                        var ta = ts_repulse_terms(y0, y1, tile[2 * r], tile[2 * r + 1])
-                        var tb = ts_repulse_terms(y0, y1, tile[2 * r + 2], tile[2 * r + 3])
-                        var tc = ts_repulse_terms(y0, y1, tile[2 * r + 4], tile[2 * r + 5])
-                        var td = ts_repulse_terms(y0, y1, tile[2 * r + 6], tile[2 * r + 7])
+                        var ta = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r], tile[unsafe_offset=2 * r + 1])
+                        var tb = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r + 2], tile[unsafe_offset=2 * r + 3])
+                        var tc = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r + 4], tile[unsafe_offset=2 * r + 5])
+                        var td = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * r + 6], tile[unsafe_offset=2 * r + 7])
                         ts_repulse_fold(ta, z, r0, r1)
                         ts_repulse_fold(tb, z, r0, r1)
                         ts_repulse_fold(tc, z, r0, r1)
@@ -133,7 +133,7 @@ def repulse_tiled_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
                     r += 4
                 while r < jn:
                     if j0 + r != i:
-                        ts_repulse_pair(y0, y1, tile[2 * r], tile[2 * r + 1], z, r0, r1)
+                        ts_repulse_pair(y0, y1, tile[unsafe_offset=2 * r], tile[unsafe_offset=2 * r + 1], z, r0, r1)
                     r += 1
         barrier()
         j0 += RTJ
@@ -246,7 +246,7 @@ def repulse_lanes_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
             var v = Float32(0.0)
             if 2 * j0 + e < 2 * nr:
                 v = ftz(y.unsafe_load(2 * j0 + e))
-            tile[e] = v
+            tile[unsafe_offset=e] = v
         barrier()
         if live:
             var jn = RTJ if nr - j0 > RTJ else nr - j0
@@ -254,7 +254,7 @@ def repulse_lanes_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
                 comptime for u in range(RLS):
                     var rl = g * TS_LANES + q * RLS + u
                     if rl < jn and j0 + rl != i:
-                        var tm = ts_repulse_terms(y0, y1, tile[2 * rl], tile[2 * rl + 1])
+                        var tm = ts_repulse_terms(y0, y1, tile[unsafe_offset=2 * rl], tile[unsafe_offset=2 * rl + 1])
                         var zz = lz[u]
                         var aa = l0[u]
                         var bb = l1[u]
@@ -266,9 +266,9 @@ def repulse_lanes_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
         j0 += RTJ
     comptime for u in range(RLS):
         var s = q * RLS + u
-        part[rr * TS_LANES + s] = lz[u]
-        part[(RLB + rr) * TS_LANES + s] = l0[u]
-        part[(2 * RLB + rr) * TS_LANES + s] = l1[u]
+        part[unsafe_offset=rr * TS_LANES + s] = lz[u]
+        part[unsafe_offset=(RLB + rr) * TS_LANES + s] = l0[u]
+        part[unsafe_offset=(2 * RLB + rr) * TS_LANES + s] = l1[u]
     barrier()
     if live and q == 0:
         # the lane partials, ascending s, each add flushed
@@ -276,9 +276,9 @@ def repulse_lanes_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
         var r0 = Float32(0.0)
         var r1 = Float32(0.0)
         for s in range(TS_LANES):
-            z = ftz(z + part[rr * TS_LANES + s])
-            r0 = ftz(r0 + part[(RLB + rr) * TS_LANES + s])
-            r1 = ftz(r1 + part[(2 * RLB + rr) * TS_LANES + s])
+            z = ftz(z + part[unsafe_offset=rr * TS_LANES + s])
+            r0 = ftz(r0 + part[unsafe_offset=(RLB + rr) * TS_LANES + s])
+            r1 = ftz(r1 + part[unsafe_offset=(2 * RLB + rr) * TS_LANES + s])
         row_z.unsafe_store(i, z)
         rep.unsafe_store(2 * i, r0)
         rep.unsafe_store(2 * i + 1, r1)
@@ -330,7 +330,7 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
         var v = Float32(0.0)
         if 2 * i0 + tid < 2 * nr:
             v = ftz(y.unsafe_load(2 * i0 + tid))
-        yi_s[tid] = v
+        yi_s[unsafe_offset=tid] = v
     var i = i0 + tid
     var owner = tid < RS_ROWS and i < nr
     var z = Float32(0.0)
@@ -349,7 +349,7 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
             var v = Float32(0.0)
             if 2 * j0 + tid < 2 * nr:
                 v = ftz(y.unsafe_load(2 * j0 + tid))
-            ys[tid] = v
+            ys[unsafe_offset=tid] = v
         barrier()
         comptime if TS_LANE_FOLD:
             comptime for q in range(RS_Q):
@@ -357,7 +357,7 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
                 var rr = e // RS_TJ
                 var jj = e - rr * RS_TJ
                 if j0 + jj < nr and j0 + jj != i0 + rr:
-                    var tm = ts_repulse_terms(yi_s[2 * rr], yi_s[2 * rr + 1], ys[2 * jj], ys[2 * jj + 1])
+                    var tm = ts_repulse_terms(yi_s[unsafe_offset=2 * rr], yi_s[unsafe_offset=2 * rr + 1], ys[unsafe_offset=2 * jj], ys[unsafe_offset=2 * jj + 1])
                     var zz = lz[q]
                     var aa = l0[q]
                     var bb = l1[q]
@@ -371,17 +371,17 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
                 var e = tid + q * RS_TPB
                 var rr = e // RS_TJ
                 var jj = e - rr * RS_TJ
-                var tm = ts_repulse_terms(yi_s[2 * rr], yi_s[2 * rr + 1], ys[2 * jj], ys[2 * jj + 1])
-                q_s[rr * RS_DS + jj] = tm[0]
-                a_s[rr * RS_DS + jj] = tm[1]
-                b_s[rr * RS_DS + jj] = tm[2]
+                var tm = ts_repulse_terms(yi_s[unsafe_offset=2 * rr], yi_s[unsafe_offset=2 * rr + 1], ys[unsafe_offset=2 * jj], ys[unsafe_offset=2 * jj + 1])
+                q_s[unsafe_offset=rr * RS_DS + jj] = tm[0]
+                a_s[unsafe_offset=rr * RS_DS + jj] = tm[1]
+                b_s[unsafe_offset=rr * RS_DS + jj] = tm[2]
             barrier()
             if owner:
                 var jn = RS_TJ if nr - j0 > RS_TJ else nr - j0
                 var row = tid * RS_DS
                 for r in range(jn):
                     if j0 + r != i:
-                        var tm = SIMD[DType.float32, 4](q_s[row + r], a_s[row + r], b_s[row + r], Float32(0.0))
+                        var tm = SIMD[DType.float32, 4](q_s[unsafe_offset=row + r], a_s[unsafe_offset=row + r], b_s[unsafe_offset=row + r], Float32(0.0))
                         ts_repulse_fold(tm, z, r0, r1)
             barrier()
         j0 += RS_TJ
@@ -392,16 +392,16 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
             var e = tid + q * RS_TPB
             var rr = e // RS_TJ
             var jj = e - rr * RS_TJ
-            q_s[rr * RS_DS + jj] = lz[q]
-            a_s[rr * RS_DS + jj] = l0[q]
-            b_s[rr * RS_DS + jj] = l1[q]
+            q_s[unsafe_offset=rr * RS_DS + jj] = lz[q]
+            a_s[unsafe_offset=rr * RS_DS + jj] = l0[q]
+            b_s[unsafe_offset=rr * RS_DS + jj] = l1[q]
         barrier()
         if owner:
             var row = tid * RS_DS
             for s in range(RS_TJ):
-                z = ftz(z + q_s[row + s])
-                r0 = ftz(r0 + a_s[row + s])
-                r1 = ftz(r1 + b_s[row + s])
+                z = ftz(z + q_s[unsafe_offset=row + s])
+                r0 = ftz(r0 + a_s[unsafe_offset=row + s])
+                r1 = ftz(r1 + b_s[unsafe_offset=row + s])
     if owner:
         row_z.unsafe_store(i, z)
         rep.unsafe_store(2 * i, r0)
@@ -416,7 +416,7 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
     var zs = stack_allocation[ZT_CHUNK, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var rows_here = RS_ROWS if nr - i0 > RS_ROWS else nr - i0
     if tid < rows_here:
-        zs[tid] = z
+        zs[unsafe_offset=tid] = z
     var root = _tree_shared_kern(zs, rows_here, tid, RS_TPB)
     if tid == 0:
         parts.unsafe_store(Int(block_idx.x), root)
@@ -425,9 +425,9 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
     barrier()
     if tid == 0:
         var old = Atomic.fetch_add(done, Int32(1))
-        last[0] = Int32(1) if Int(old) == Int(grid_dim.x) - 1 else Int32(0)
+        last[unsafe_offset=0] = Int32(1) if Int(old) == Int(grid_dim.x) - 1 else Int32(0)
     barrier()
-    if last[0] == Int32(0):
+    if last[unsafe_offset=0] == Int32(0):
         return
     fence[ordering = Ordering.ACQUIRE]()
     var count = Int(grid_dim.x)
@@ -437,7 +437,7 @@ def repulse_split_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F32P,
         while c0 < count:
             var w = ZT_CHUNK if count - c0 > ZT_CHUNK else count - c0
             for e in range(tid, w, RS_TPB):
-                zs[e] = parts.unsafe_load(c0 + e)
+                zs[unsafe_offset=e] = parts.unsafe_load(c0 + e)
             var r = _tree_shared_kern(zs, w, tid, RS_TPB)
             if tid == 0:
                 parts.unsafe_store(nc, r)
@@ -531,8 +531,8 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
         if j0 + tid < nr:
             v0 = ftz(y.unsafe_load(2 * (j0 + tid)))
             v1 = ftz(y.unsafe_load(2 * (j0 + tid) + 1))
-        ys[2 * tid] = v0
-        ys[2 * tid + 1] = v1
+        ys[unsafe_offset=2 * tid] = v0
+        ys[unsafe_offset=2 * tid + 1] = v1
         barrier()
         if live:
             # lane s = q + RT2_LQ u folds j = j0 + 64 g + s, g ascending
@@ -540,7 +540,7 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
                 comptime for u in range(RT2_U):
                     var jj = g * TS_LANES + q + RT2_LQ * u
                     if j0 + jj < nr and j0 + jj != i:
-                        var tm = ts_repulse_terms(y0, y1, ys[2 * jj], ys[2 * jj + 1])
+                        var tm = ts_repulse_terms(y0, y1, ys[unsafe_offset=2 * jj], ys[unsafe_offset=2 * jj + 1])
                         var zz = lz[u]
                         var aa = l0[u]
                         var bb = l1[u]
@@ -554,18 +554,18 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
     # ascending s from +0, each add flushed
     comptime for u in range(RT2_U):
         var s = q + RT2_LQ * u
-        part[rr * TS_LANES + s] = lz[u]
-        part[(RT2_ROWS + rr) * TS_LANES + s] = l0[u]
-        part[(2 * RT2_ROWS + rr) * TS_LANES + s] = l1[u]
+        part[unsafe_offset=rr * TS_LANES + s] = lz[u]
+        part[unsafe_offset=(RT2_ROWS + rr) * TS_LANES + s] = l0[u]
+        part[unsafe_offset=(2 * RT2_ROWS + rr) * TS_LANES + s] = l1[u]
     barrier()
     var z = Float32(0.0)
     var r0 = Float32(0.0)
     var r1 = Float32(0.0)
     if owner:
         for s in range(TS_LANES):
-            z = ftz(z + part[rr * TS_LANES + s])
-            r0 = ftz(r0 + part[(RT2_ROWS + rr) * TS_LANES + s])
-            r1 = ftz(r1 + part[(2 * RT2_ROWS + rr) * TS_LANES + s])
+            z = ftz(z + part[unsafe_offset=rr * TS_LANES + s])
+            r0 = ftz(r0 + part[unsafe_offset=(RT2_ROWS + rr) * TS_LANES + s])
+            r1 = ftz(r1 + part[unsafe_offset=(2 * RT2_ROWS + rr) * TS_LANES + s])
         row_z.unsafe_store(i, z)
         rep.unsafe_store(2 * i, r0)
         rep.unsafe_store(2 * i + 1, r1)
@@ -574,7 +574,7 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
     var zs = stack_allocation[ZT_CHUNK, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var rows_here = RT2_ROWS if nr - i0 > RT2_ROWS else nr - i0
     if owner:
-        zs[rr] = z
+        zs[unsafe_offset=rr] = z
     var root = _tree_shared_kern(zs, rows_here, tid, RT2_TPB)
     if tid == 0:
         parts.unsafe_store(Int(block_idx.x), root)
@@ -583,9 +583,9 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
     barrier()
     if tid == 0:
         var old = Atomic.fetch_add(done, Int32(1))
-        last[0] = Int32(1) if Int(old) == Int(grid_dim.x) - 1 else Int32(0)
+        last[unsafe_offset=0] = Int32(1) if Int(old) == Int(grid_dim.x) - 1 else Int32(0)
     barrier()
-    if last[0] == Int32(0):
+    if last[unsafe_offset=0] == Int32(0):
         return
     fence[ordering = Ordering.ACQUIRE]()
     var count = Int(grid_dim.x)
@@ -595,7 +595,7 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
         while c0 < count:
             var w = ZT_CHUNK if count - c0 > ZT_CHUNK else count - c0
             for e in range(tid, w, RT2_TPB):
-                zs[e] = parts.unsafe_load(c0 + e)
+                zs[unsafe_offset=e] = parts.unsafe_load(c0 + e)
             var r = _tree_shared_kern(zs, w, tid, RT2_TPB)
             if tid == 0:
                 parts.unsafe_store(nc, r)
@@ -611,7 +611,7 @@ def repulse_rep_tile_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P, z_out: F3
 
 @always_inline
 def _tree_shared_kern(
-    buf: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], w_in: Int, tid: Int, nth: Int
+    buf: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], w_in: Int, tid: Int, nth: Int
 ) -> Float32:
     """The pinned pairwise tree over buf[0 : w_in] in place: level by level
     node q = ftz(c[2q] + c[2q + 1]), an odd last node carried; returns the
@@ -624,18 +624,18 @@ def _tree_shared_kern(
         var vals = Array[Float32, 8](fill=Float32(0.0))
         var k = 0
         for q in range(tid, pairs, nth):
-            vals[k] = ts_z_add(buf[2 * q], buf[2 * q + 1])
+            vals[k] = ts_z_add(buf[unsafe_offset=2 * q], buf[unsafe_offset=2 * q + 1])
             k += 1
         barrier()
         k = 0
         for q in range(tid, pairs, nth):
-            buf[q] = vals[k]
+            buf[unsafe_offset=q] = vals[k]
             k += 1
         if w % 2 == 1 and tid == 0:
-            buf[pairs] = buf[w - 1]
+            buf[unsafe_offset=pairs] = buf[unsafe_offset=w - 1]
         barrier()
         w = pairs + w % 2
-    var r = buf[0]
+    var r = buf[unsafe_offset=0]
     barrier()
     return r
 
@@ -928,7 +928,7 @@ def tsne_fit_device(
                                             dp.unsafe_ptr(), grid_dim=_grid(n), block_dim=TPB)
     ctx.synchronize()
     if finite_word != 0:
-        var flagged = hstatus.unsafe_ptr()[0]
+        var flagged = hstatus.unsafe_ptr()[unsafe_offset=0]
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged
         if flagged != 0:
             _ = dx^

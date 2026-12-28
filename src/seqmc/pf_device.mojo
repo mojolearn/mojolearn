@@ -166,7 +166,7 @@ struct PfDevice(PfColumn, Movable):
 
     def tree(mut self, width: Int, op: Int) raises:
         # PT_SLAB's area of the float32 slab (pointer arithmetic on the slab's device pointer, a kernel argument)
-        var s = self.fslab.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + Int(self.host_tab[PT_SLAB])
+        var s = self.fslab.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(Int(self.host_tab[PT_SLAB]))
         var nb = self.r.b
         var n = self.r.n
         var step = 1

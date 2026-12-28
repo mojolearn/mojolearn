@@ -175,11 +175,11 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        var n = q[0]
-        var labels = q[1]
-        var k = q[2]
-        var flags = q[7]
-        if n < 0 or labels < 0 or k < 0 or not a[3] or not a[4]:
+        var n = q[unsafe_offset=0]
+        var labels = q[unsafe_offset=1]
+        var k = q[unsafe_offset=2]
+        var flags = q[unsafe_offset=7]
+        if n < 0 or labels < 0 or k < 0 or not a[unsafe_offset=3] or not a[unsafe_offset=4]:
             raise Error("RuntimeError: metrics classification entry: the request layout differs")
         if not admitted:
             # The door's label-count refusals, in its words (its UNPACK runs
@@ -193,46 +193,46 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if (flags & METRICS_CLS_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's codes: host buffers, range-checked once here
             # (the door's encoders guarantee the range and set the flag).
-            if q[8] >= 0 or q[9] >= 0 or (n > 0 and (not a[0] or not a[1])):
+            if q[unsafe_offset=8] >= 0 or q[unsafe_offset=9] >= 0 or (n > 0 and (not a[unsafe_offset=0] or not a[unsafe_offset=1])):
                 raise Error("RuntimeError: metrics classification entry: unadmitted codes must be host buffers")
             var signed = (program == CLS_KAPPA or program == CLS_CLR or program == METRICS_CLS_ACCURACY
                           or program == METRICS_CLS_ACCURACY_COPY)
             var lo = -1 if signed else 0
             var hi = k if (program == CLS_KAPPA or program == CLS_CLR) else labels
-            if not admitted_codes_in_range(a[0], n, lo, hi) or not admitted_codes_in_range(a[1], n, lo, hi):
+            if not admitted_codes_in_range(a[unsafe_offset=0], n, lo, hi) or not admitted_codes_in_range(a[unsafe_offset=1], n, lo, hi):
                 raise Error("ValueError: metrics classification entry: a label code lies outside ["
                             + String(lo) + ", " + String(hi) + ")")
         if (flags & METRICS_CLS_FLAG_VALUES_ADMITTED) == 0:
             # An outside caller's weights: a host buffer, scanned once here, in
             # parallel (the door admitted them and sets the flag).
-            if q[10] >= 0:
+            if q[unsafe_offset=10] >= 0:
                 raise Error("RuntimeError: metrics classification entry: unadmitted weights must be a host buffer")
-            if a[2] != 0:
-                admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics classification entry")
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
+            if a[unsafe_offset=2] != 0:
+                admitted_weights_refuse(admitted_weights_word(a[unsafe_offset=2], n), "metrics classification entry")
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])[unsafe_offset=0]
         if program == METRICS_CLS_ACCURACY_COPY:
             # The GaussianProcessClassifier / SVC score run, moved whole from
             # their doors: its own arena copy of both code vectors and its
             # runner (`ranges` / `output_ranges` the caller's words; the
             # image's capabilities decide as before), unweighted, host codes.
-            if a[2] != 0 or q[8] >= 0 or q[9] >= 0 or q[10] >= 0 or (
-                    a[5] == 0 and n > 0 and (not a[0] or not a[1])):
+            if a[unsafe_offset=2] != 0 or q[unsafe_offset=8] >= 0 or q[unsafe_offset=9] >= 0 or q[unsafe_offset=10] >= 0 or (
+                    a[unsafe_offset=5] == 0 and n > 0 and (not a[unsafe_offset=0] or not a[unsafe_offset=1])):
                 raise Error("RuntimeError: metrics classification entry: the copied accuracy takes host codes and no weights")
             var fraction = Float64(0.0)
-            if a[5] != 0:
+            if a[unsafe_offset=5] != 0:
                 # the caller's program, built where its door built it (word 5)
-                fraction = MutPointer[GPCAccuracyProgram, MutUntrackedOrigin](unsafe_from_address=a[5])[].run(
+                fraction = MutPointer[GPCAccuracyProgram, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])[].run(
                     call, (flags & METRICS_CLS_FLAG_RANGES) != 0, (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0)
             else:
-                var copied = GPCAccuracyProgram(n, labels, a[0], a[1])
+                var copied = GPCAccuracyProgram(n, labels, a[unsafe_offset=0], a[unsafe_offset=1])
                 fraction = copied.run(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
                                       (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0)
                 _ = copied^
             # the binary64 as two 4-byte words, low first (the head is UInt32 words)
             var bits = bitcast[DType.uint64](fraction)
-            var head = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[3])
-            head[8] = UInt32(bits & 0xFFFFFFFF)
-            head[9] = UInt32(bits >> 32)
+            var head = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+            head[unsafe_offset=8] = UInt32(bits & 0xFFFFFFFF)
+            head[unsafe_offset=9] = UInt32(bits >> 32)
             _ = call
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
@@ -241,27 +241,27 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # Weights are present when given as a host buffer OR as a resident
         # slot (whose address word the UNPACK leaves 0: the run reads the
         # slot, never the address; 1 stands in for it below).
-        var has_w = a[2] != 0 or q[10] >= 0
-        var w = a[2] if a[2] != 0 else (1 if has_w else 0)
+        var has_w = a[unsafe_offset=2] != 0 or q[unsafe_offset=10] >= 0
+        var w = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else (1 if has_w else 0)
         # The resident slots: empty (no allocation) unless one is given.
         var inputs = 3 if has_w else 2
         var slots = List[Int]()
-        if q[8] >= 0 or q[9] >= 0 or (inputs == 3 and q[10] >= 0):
+        if q[unsafe_offset=8] >= 0 or q[unsafe_offset=9] >= 0 or (inputs == 3 and q[unsafe_offset=10] >= 0):
             slots = List[Int](capacity=inputs)
             for i in range(inputs):  # driver-loop: over the program's buffer inputs
-                slots.append(q[8 + i])
+                slots.append(q[unsafe_offset=8 + i])
         if program == METRICS_CLS_ACCURACY:
-            if a[5] != 0:
+            if a[unsafe_offset=5] != 0:
                 # the caller's plan for (n, labels, weighted), built where its door built it (word 5)
-                _accuracy_request_run(route, MutPointer[LabelAccuracyPlan, MutUntrackedOrigin](unsafe_from_address=a[5])[],
-                                      n, a[0], a[1], w, slots, a[3])
+                _accuracy_request_run(route, MutPointer[LabelAccuracyPlan, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])[],
+                                      n, a[unsafe_offset=0], a[unsafe_offset=1], w, slots, a[unsafe_offset=3])
             else:
                 var plan = label_accuracy_plan(n, labels, has_w)
-                _accuracy_request_run(route, plan, n, a[0], a[1], w, slots, a[3])
+                _accuracy_request_run(route, plan, n, a[unsafe_offset=0], a[unsafe_offset=1], w, slots, a[unsafe_offset=3])
                 _ = plan^
         else:
-            cls_request_run(route, program, a[0], a[1], w, n, labels, k, q[3], q[4], q[5], f[0], q[6], slots,
-                            a[3], a[5], a[6], a[7], a[8])
+            cls_request_run(route, program, a[unsafe_offset=0], a[unsafe_offset=1], w, n, labels, k, q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5], f[unsafe_offset=0], q[unsafe_offset=6], slots,
+                            a[unsafe_offset=3], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8])
         _ = call
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0

@@ -34,7 +34,7 @@ def host_rows(address: Int, d: Int, rows: List[Int32]) raises -> List[Float32]:
     for q in range(len(rows)):  # small-loop(the picked or drawn rows alone, once per call)
         var first = Int(rows[q]) * d
         for f in range(d):
-            taken.append(x[first + f])
+            taken.append(x[unsafe_offset=first + f])
     return taken^
 
 

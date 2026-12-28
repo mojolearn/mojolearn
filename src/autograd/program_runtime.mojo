@@ -477,24 +477,24 @@ def _fit_validate[E: Exec & Movable & Deinitable](
                 ext.val_in_run.append(ext.csr_val_rows)
             else:
                 var width = ext.val_shapes[k].count() // nv
-                ext.val_in_run.append(ext.val_inputs[k] + start * width)
+                ext.val_in_run.append(ext.val_inputs[k].unsafe_offset(start * width))
             ext.val_shapes_run[k].d[0] = count
         ext.val_phs.clear()
         var outs = replay_values_prepared(s, ext.val_prog, ext.val_replay, ext.val_in_run, ext.val_shapes_run,
                                           ext.val_params, ext.val_trainable, temps, ext.val_phs)
         var out = s.tensor(outs[0])
-        var y = s.tape.variable(s.ex, ext.val_ty + start * tcols, count, max(1, tcols), False)
+        var y = s.tape.variable(s.ex, ext.val_ty.unsafe_offset(start * tcols), count, max(1, tcols), False)
         var loss = program_loss(s.tape, s.ex, out, y, loss_kind, delta)
         var weighted = s.tape.scale(s.ex, loss, Float32(count))
         var a = Args()
         a.p0 = s.tape.value(weighted)
-        a.p1 = ext.val_bl + vb
+        a.p1 = ext.val_bl.unsafe_offset(vb)
         s.ex.launch[OP_COPY](a, 1)
     var terms = s.tape.variable(s.ex, ext.val_bl, 1, nvb, False)
     var average = s.tape.scale(s.ex, s.tape.sum(s.ex, terms), identical_div(Float32(1), Float32(nv)))
     var c = Args()
     c.p0 = s.tape.value(average)
-    c.p1 = ext.val_losses + epoch_index
+    c.p1 = ext.val_losses.unsafe_offset(epoch_index)
     c.p2 = words
     s.ex.launch[OP_LOOP_COMMIT](c, 1)
     s.tape.record()
@@ -516,7 +516,7 @@ def train_program_extras[E: Exec & Movable & Deinitable](
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
     if extras.val_program > 0:
         custom = custom or _fit_may_record_custom(s.programs[s._program_index(extras.val_program)])
-    var address = Int(UnsafePointer(to=extras))
+    var address = Int(Pointer(to=extras))
     var none = List[Int]()
     if grouped:
         if custom:
@@ -586,7 +586,7 @@ struct ProgramFitPeriod(Movable):
 
 def program_fit_period_call(period: Int) raises:
     """Write the period's checkpoint now; its refusal raised in its own words."""
-    var p = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
+    var p = Pointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
     if len(p[].call) != 1:
         raise Error("RuntimeError: mojolearn core: Program.fit's checkpoint period has no writer")
     var entry = p[].call[0]
@@ -709,7 +709,7 @@ def train_program_source[E: Exec & Movable & Deinitable](
     var srcs = List[CastIn]()
     var shapes = List[ShapeN]()
     var target = CastIn.f32_c(0, 1, 1)
-    var address = Int(UnsafePointer(to=stream))
+    var address = Int(Pointer(to=stream))
     var none = List[Int]()
     if grouped:
         if custom:
@@ -939,9 +939,9 @@ def _train_program_control[
     `array_first` (lane driver-gaps; the array instances): the batch the first epoch starts at (a fit resumed from a
     checkpoint taken inside an epoch; 0 for every other fit). That epoch's loss word is the mean over the rows this
     call trains."""
-    var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
-    var per = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
-    var ext = UnsafePointer[FitExtras, MutUntrackedOrigin](unsafe_from_address=extras_address)
+    var stream = Pointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
+    var per = Pointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
+    var ext = Pointer[FitExtras, MutUntrackedOrigin](unsafe_from_address=extras_address)
     var p = s.program(pid)
     var conditional = condition_id > 0 and otherwise_id > 0
     if (condition_id > 0) != (otherwise_id > 0):
@@ -1423,12 +1423,12 @@ def _train_program_control[
                 var weighted = s.tape.scale(s.ex, loss, Float32(count))
                 var a = Args()
                 a.p0 = s.tape.value(weighted)
-                a.p1 = batch_losses.value() + jb
+                a.p1 = batch_losses.value().unsafe_offset(jb)
                 s.ex.launch[OP_COPY](a, 1)
                 if step_losses:
                     var sa = Args()
                     sa.p0 = s.tape.value(loss)
-                    sa.p1 = step_losses.value() + (e * n_batches + bi)
+                    sa.p1 = step_losses.value().unsafe_offset(e * n_batches + bi)
                     s.ex.launch[OP_COPY](sa, 1)
                 comptime if grouped:
                     comptime if scaled:
@@ -1573,7 +1573,7 @@ def _train_program_control[
             var average = s.tape.scale(s.ex, s.tape.sum(s.ex, terms), identical_div(Float32(1), Float32(rows_run)))
             var a = Args()
             a.p0 = s.tape.value(average)
-            a.p1 = losses.value() + e
+            a.p1 = losses.value().unsafe_offset(e)
             a.p2 = words
             s.ex.launch[OP_LOOP_COMMIT](a, 1)
             var criterion_word = s.tape.value(average)

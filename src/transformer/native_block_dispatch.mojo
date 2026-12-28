@@ -213,7 +213,7 @@ def transformer_block_operation(op: Int, a: List[Int], words: List[Int], f: List
             raise Error("transformer session administration: invalid native descriptor")
         var handle = transformer_block_session_of(words[0])
         var lease = BLOCK_SESSIONS.acquire(handle)
-        var owner = MutPointer[TransformerSession, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=lease[])))
+        var owner = MutPointer[TransformerSession, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=lease[])))
         # the busy test and the closed mark in one step under THE BUSY LOCK, so no reserve slips in between
         var word = _busy_word()
         shared_slot_lock(word)
@@ -245,7 +245,7 @@ def transformer_block_operation(op: Int, a: List[Int], words: List[Int], f: List
         var lease = BLOCK_SESSIONS.acquire(transformer_block_session_of(words[0]))
         var result = 0
         try:
-            result = _transformer_block_session_operation(op, Int(UnsafePointer(to=lease[])), a, words)
+            result = _transformer_block_session_operation(op, Int(Pointer(to=lease[])), a, words)
         except problem:
             _ = lease
             raise problem
@@ -272,8 +272,8 @@ def transformer_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
         if nf != 0:
             if ff == 0:
                 raise Error("transformer block native ABI: null floating scalar span")
-            f.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[0])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = transformer_block_operation(op, a, p, f)
+            f.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=0])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = transformer_block_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

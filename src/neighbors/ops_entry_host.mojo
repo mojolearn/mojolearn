@@ -40,52 +40,52 @@ comptime KNN_HOST_QUERY_TILE = 1
 def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                     np: Int, f: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
     if operation == NB_OP_CLASSIFY:
-        var n_classes = nb_class_counts(p, NB_CLASSIFY_FIXED, np, p[5])
+        var n_classes = nb_class_counts(p, NB_CLASSIFY_FIXED, np, p[unsafe_offset=5])
         # The query tile word (p[4]) is unread on the host, as in the export.
         knn_classify_host(
-            a[0], a[1], a[2], i32_ptr(a[3]), f32_ptr(a[4]), i32_ptr(a[5]),
-            p[0], p[1], p[2], p[3], p[5], p[6] != 0, n_classes, p[7], Float32(f[0]), p[8],
+            a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], i32_ptr(a[unsafe_offset=3]), f32_ptr(a[unsafe_offset=4]), i32_ptr(a[unsafe_offset=5]),
+            p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=5], p[unsafe_offset=6] != 0, n_classes, p[unsafe_offset=7], Float32(f[unsafe_offset=0]), p[unsafe_offset=8],
         )
         return KNN_HOST_QUERY_TILE
     if operation == NB_OP_REGRESS:
         knn_regress_host(
-            a[0], a[1], a[2], f32_ptr(a[3]), p[0], p[1], p[2], p[3], p[5], p[6], Float32(f[0]), p[7],
+            a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], f32_ptr(a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=5], p[unsafe_offset=6], Float32(f[unsafe_offset=0]), p[unsafe_offset=7],
         )
         return KNN_HOST_QUERY_TILE
     if operation == NB_OP_RADIUS_COUNT:
         # The export's body (bindings/_mojolearn_core_host.mojo
         # radius_neighbors_count_binding). The host pass returns no finite
         # word: the radius RUN scans a borrowed query on the host first.
-        return radius_neighbors_count_host(a[0], a[1], i32_ptr(a[2]), p[0], p[1], p[2], Float32(f[0]),
-                                           p[3], Float32(f[1]))
+        return radius_neighbors_count_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], Float32(f[unsafe_offset=0]),
+                                           p[unsafe_offset=3], Float32(f[unsafe_offset=1]))
     if operation == NB_OP_RADIUS_FILL:
         # The export's body (radius_neighbors_fill_binding): the id and
         # distance addresses are read only for a non-empty result.
-        var capacity = p[3]
-        return radius_neighbors_fill_host(a[0], a[1], i32_ptr(a[2]), a[3] if capacity > 0 else 0,
-                                          a[4] if capacity > 0 else 0, p[0], p[1], p[2], Float32(f[0]),
-                                          capacity, p[4] != 0, p[5], Float32(f[1]))
+        var capacity = p[unsafe_offset=3]
+        return radius_neighbors_fill_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), a[unsafe_offset=3] if capacity > 0 else 0,
+                                          a[unsafe_offset=4] if capacity > 0 else 0, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], Float32(f[unsafe_offset=0]),
+                                          capacity, p[unsafe_offset=4] != 0, p[unsafe_offset=5], Float32(f[unsafe_offset=1]))
     if operation == NB_OP_SEARCH:
         # The export's body (bindings/_mojolearn_core_host.mojo
         # knn_search_binding): the query tile word (p[5]) is unread on the host.
-        knn_search_host(a[0], a[1], f32_ptr(a[2]), u32_ptr(a[3]), p[0], p[1], p[2], p[3], p[4] != 0,
-                        p[6], Float32(f[0]))
+        knn_search_host(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), u32_ptr(a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4] != 0,
+                        p[unsafe_offset=6], Float32(f[unsafe_offset=0]))
         return KNN_HOST_QUERY_TILE
     if operation == NB_OP_RBC_SEARCH:
         # The export's body (rbc_knn_search_binding): the host computes every
         # candidate distance, and reports that count.
-        rbc_knn_search_host(a[0], a[1], i32_ptr(a[2]), f32_ptr(a[3]), p[0], p[1], p[2], p[3], p[4],
-                            Float32(f[0]))
-        return p[1] * p[0]
+        rbc_knn_search_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), f32_ptr(a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
+                            Float32(f[unsafe_offset=0]))
+        return p[unsafe_offset=1] * p[unsafe_offset=0]
     if operation == NB_OP_CLASSIFY_NEIGHBORS:
         # The export's body (knn_classify_neighbors_binding).
-        var n_classes = nb_class_counts(p, NB_CLASSIFY_NEIGHBORS_FIXED, np, p[3])
-        knn_classify_neighbors_host(a[0], a[1], a[2], i32_ptr(a[3]), f32_ptr(a[4]), i32_ptr(a[5]),
-                                    p[0], p[1], p[2], p[3], p[4] != 0, n_classes, p[5])
+        var n_classes = nb_class_counts(p, NB_CLASSIFY_NEIGHBORS_FIXED, np, p[unsafe_offset=3])
+        knn_classify_neighbors_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], i32_ptr(a[unsafe_offset=3]), f32_ptr(a[unsafe_offset=4]), i32_ptr(a[unsafe_offset=5]),
+                                    p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4] != 0, n_classes, p[unsafe_offset=5])
         return 0
     if operation == NB_OP_REGRESS_NEIGHBORS:
         # The export's body (knn_regress_neighbors_binding).
-        knn_regress_neighbors_host(a[0], a[1], a[2], f32_ptr(a[3]), p[0], p[1], p[2], p[3], p[4])
+        knn_regress_neighbors_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], f32_ptr(a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4])
         return 0
     if operation == NB_OP_RADIUS_CLASSIFY or operation == NB_OP_RADIUS_REGRESS:
         # lane radius-est-1: the radius vote / average, the device's row bodies across every core
@@ -94,7 +94,7 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
         return 0
     if operation == NB_OP_METRIC_SPACE:
         # lane w709: metric_params' map of the rows, across every core
-        return metric_space_host(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
+        return metric_space_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
     raise Error("neighbors ops: operation " + String(operation)
                 + " needs a resident index, which the CPU column does not keep")
 

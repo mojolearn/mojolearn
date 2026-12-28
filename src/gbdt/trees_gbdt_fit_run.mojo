@@ -275,36 +275,36 @@ def gbdt_feature_freq_check(xcm: Int, n: Int, d: Int, sources: List[Int]) raises
         var col = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=xcm + 4 * f * n)
         var state = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=status_at)
         var high = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=highs_at)
-        var lo = Float64(col[0])
-        var hi = Float64(col[0])
+        var lo = Float64(col[unsafe_offset=0])
+        var hi = Float64(col[unsafe_offset=0])
         var integral = True
         for i in range(n):  # native data loop (one column's rows)
-            var v = Float64(col[i])
+            var v = Float64(col[unsafe_offset=i])
             if not isfinite(v):
-                state[f] = _FF_NONFINITE
+                state[unsafe_offset=f] = _FF_NONFINITE
                 return
             lo = min(lo, v)
             hi = max(hi, v)
             if v != floor(v):
                 integral = False
-        if MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=source_at)[f] == 0:
+        if MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=source_at)[unsafe_offset=f] == 0:
             if lo == hi:
-                state[f] = _FF_CONSTANT
+                state[unsafe_offset=f] = _FF_CONSTANT
             return
         if not integral or lo < 0.0:
-            state[f] = _FF_CODES
+            state[unsafe_offset=f] = _FF_CODES
             return
-        high[f] = Int(hi)
+        high[unsafe_offset=f] = Int(hi)
         var k = Int(hi) + 1
         if k < 2 or k > n:
-            state[f] = _FF_SPARSE
+            state[unsafe_offset=f] = _FF_SPARSE
             return
         var seen = List[Bool](length=k, fill=False)
         for i in range(n):  # native data loop (one source column's codes)
-            seen[Int(col[i])] = True
+            seen[Int(col[unsafe_offset=i])] = True
         for c in range(k):  # native data loop (one source column's code presence)
             if not seen[c]:
-                state[f] = _FF_SPARSE
+                state[unsafe_offset=f] = _FF_SPARSE
                 return
 
     host_parallelize(_column, d, 2 * d * n)
@@ -367,7 +367,7 @@ def gbdt_ordered_order(ids: Int, m: Int, n: Int) raises -> List[UInt32]:
     var seen = List[Bool](length=n, fill=False)
     var order = List[UInt32](length=n, fill=UInt32(0))
     for i in range(n):  # native data loop (the permutation, one pass: the repeat marks)
-        var v = Int(src[i])
+        var v = Int(src[unsafe_offset=i])
         if v < 0 or v >= n or seen[v]:
             raise Error(GBDT_ORDERED_BIJECTION)
         seen[v] = True
@@ -384,7 +384,7 @@ def gbdt_weights_check(w: Int, n: Int, name: StaticString = "sample_weight") rai
     var lowest = 0.0
     var highest = 0.0
     for i in range(n):  # native data loop (the weights, one pass)
-        var v = Float64(p[i])
+        var v = Float64(p[unsafe_offset=i])
         if not isfinite(v):
             raise Error(admitted_weight_words(String(name), False))
         total += v

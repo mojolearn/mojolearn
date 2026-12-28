@@ -127,22 +127,22 @@ def two_phase_halving_sum[block_size: Int](value: Float32) -> Float32:
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = value
+    red[unsafe_offset=tid] = value
     barrier()
     if tid < P:
         var v = Array[Float32, G](fill=Float32(0.0))
         comptime for j in range(G):
-            v[j] = red[tid + j * P]
+            v[j] = red[unsafe_offset=tid + j * P]
         comptime for k in range(log2_floor(G)):
             comptime S = G >> (k + 1)
             comptime for j in range(S):
                 v[j] = v[j] + v[j + S]
         # in place: red[tid] is read by this thread alone (j == 0 above)
-        red[tid] = v[0]
+        red[unsafe_offset=tid] = v[0]
     barrier()
     var w = Array[Float32, P](fill=Float32(0.0))
     comptime for t in range(P):
-        w[t] = red[t]
+        w[t] = red[unsafe_offset=t]
     comptime for k in range(log2_floor(P)):
         comptime S = P >> (k + 1)
         comptime for t in range(S):
@@ -217,17 +217,17 @@ def pinned_block_max[block_size: Int](value: Float32) -> Float32:
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = value
+    red[unsafe_offset=tid] = value
     barrier()
     var step = block_size // 2
     while step > 0:
         if tid < step:
-            var other = red[tid + step]
-            if other > red[tid]:
-                red[tid] = other
+            var other = red[unsafe_offset=tid + step]
+            if other > red[unsafe_offset=tid]:
+                red[unsafe_offset=tid] = other
         barrier()
         step //= 2
-    var total = red[0]
+    var total = red[unsafe_offset=0]
     barrier()
     return total
 
@@ -246,17 +246,17 @@ def pinned_block_min[block_size: Int](value: Float32) -> Float32:
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = value
+    red[unsafe_offset=tid] = value
     barrier()
     var step = block_size // 2
     while step > 0:
         if tid < step:
-            var other = red[tid + step]
-            if other < red[tid]:
-                red[tid] = other
+            var other = red[unsafe_offset=tid + step]
+            if other < red[unsafe_offset=tid]:
+                red[unsafe_offset=tid] = other
         barrier()
         step //= 2
-    var total = red[0]
+    var total = red[unsafe_offset=0]
     barrier()
     return total
 

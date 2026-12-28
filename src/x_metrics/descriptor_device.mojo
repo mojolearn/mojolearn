@@ -50,24 +50,24 @@ def _metrics_program_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
             # A door's refusal scan over a resident slot, in place (one
             # 4-byte readback): no word of the slot comes to the host.
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-            if p[1] == 0:
+            if p[unsafe_offset=1] == 0:
                 value = -1
             elif operation == MP_DEV_FIRST_NONFINITE:
                 value = metric_first_nonfinite_resident(
-                    metrics_ctx(), Int(X_PREP_STORE.get_or_create_ptr()[].ptr(p[0], p[1])), p[1])
+                    metrics_ctx(), Int(X_PREP_STORE.get_or_create_ptr()[].ptr(p[unsafe_offset=0], p[unsafe_offset=1])), p[unsafe_offset=1])
             else:
                 value = metric_first_negative_resident(
-                    metrics_ctx(), Int(X_PREP_STORE.get_or_create_ptr()[].ptr(p[0], p[1])), p[1])
+                    metrics_ctx(), Int(X_PREP_STORE.get_or_create_ptr()[].ptr(p[unsafe_offset=0], p[unsafe_offset=1])), p[unsafe_offset=1])
         else:
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
             if operation == MP_RUN:
-                run_program_device(a[0], p[0], a[1], p[1])
+                run_program_device(a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1])
             elif operation == MP_RUN_OUT:
-                run_program_device_out(a[0], p[0], a[1], p[1], a[2], p[2])
+                run_program_device_out(a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=2])
             elif operation == MP_RUN_RANGES:
-                run_program_device_ranges(a[0], p[0], a[1], p[1], a[2], p[2], a[3], p[3])
-            value = p[1]
+                run_program_device_ranges(a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=3])
+            value = p[unsafe_offset=1]
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

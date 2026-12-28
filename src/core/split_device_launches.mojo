@@ -25,4 +25,4 @@ comptime _ENTRIES = SharedSlot[SplitDeviceLaunches, "MojolearnSplitDeviceLaunche
 def device_launch_table() raises -> MutPointer[Int64, MutUntrackedOrigin]:
     """This library's DEVICE_LAUNCH_WORDS words (made whole at the slot's creation and never resized)."""
     var slot = _ENTRIES.get_or_create_ptr()
-    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + SPLIT_SECTION * DEVICE_LAUNCH_WORDS
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(SPLIT_SECTION * DEVICE_LAUNCH_WORDS)

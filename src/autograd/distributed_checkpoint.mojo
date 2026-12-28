@@ -108,10 +108,10 @@ def restore_distributed_state[E: Exec & Movable & Deinitable](mut d: Distributed
             var at = ck.offsets[j] + d.workers[rank].first[j]
             if n > 0 and slots[0]:
                 d.workers[rank].executor.session.ex.upload(d.workers[rank].states[j].s1,
-                    FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + at, n)
+                    FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(at), n)
             if n > 0 and slots[1]:
                 d.workers[rank].executor.session.ex.upload(d.workers[rank].states[j].s2,
-                    FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + at, n)
+                    FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(at), n)
             d.workers[rank].states[j].pw1 = ck.ext_floats[scalar_at + 3 * j]
             d.workers[rank].states[j].pw2 = ck.ext_floats[scalar_at + 3 * j + 1]
             d.workers[rank].states[j].mu_prod = ck.ext_floats[scalar_at + 3 * j + 2]

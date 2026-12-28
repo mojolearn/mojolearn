@@ -108,7 +108,7 @@ def grp_fit_fused_run(
             )
             # the partials fold on the device; one word home (lane cpu3-core)
             ctx.enqueue_function[min_partials_kernel](
-                st[].part.value().unsafe_ptr() + 512, st[].part.value().unsafe_ptr(),
+                st[].part.value().unsafe_ptr().unsafe_offset(512), st[].part.value().unsafe_ptr(),
                 Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
             )
             ctx.enqueue_copy(dst_ptr=st[].host.value().unsafe_ptr(),
@@ -131,7 +131,7 @@ def grp_fit_fused_run(
             ctx.enqueue_copy(dst_ptr=host_out, src_buf=_pool_buf_view(dst, count))
         ctx.synchronize()
         if cnt > 0:
-            best = st[].host.value().unsafe_ptr()[0]
+            best = st[].host.value().unsafe_ptr()[unsafe_offset=0]
     finally:
         shared_slot_unlock(lock)
     pool_give["MojolearnXDecompCls2ScanV3"](buf^)

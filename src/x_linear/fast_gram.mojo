@@ -153,12 +153,12 @@ def fg_sums_kernel(x: FP, y: FP, d_in: Int32, t_in: Int32, lo_in: Int32, cnt_in:
             while r < cnt:
                 acc += _aug(x, y, d, t_n, lo + r, c)
                 r += g_n
-        sh[tid] = acc
+        sh[unsafe_offset=tid] = acc
         barrier()
         if tid < m:
             var s = Float32(0)
             for gg in range(g_n):
-                s += sh[gg * m + tid]
+                s += sh[unsafe_offset=gg * m + tid]
             st(part_s, ch * m + tid, s)
     else:
         for c in range(tid, m, FG_TPB):
@@ -237,12 +237,12 @@ def fg_gram_kernel(x: FP, y: FP, d_in: Int32, t_in: Int32, lo_in: Int32, cnt_in:
                         vb = _aug(x, y, d, t_n, lo + row, kb)
                         if centered:
                             vb = vb - ld(mu, kb)
-            sa[e] = va
-            sb[e] = vb
+            sa[unsafe_offset=e] = va
+            sb[unsafe_offset=e] = vb
         barrier()
         comptime for rr in range(FG_RB):
-            var a = sa[rr * FG_TS + r]
-            var bv = (sb + rr * FG_TS + c0).load[width=4]()
+            var a = sa[unsafe_offset=rr * FG_TS + r]
+            var bv = (sb.unsafe_offset(rr * FG_TS).unsafe_offset(c0)).unsafe_load[width=4]()
             acc += a * bv
         barrier()
         rb += FG_RB

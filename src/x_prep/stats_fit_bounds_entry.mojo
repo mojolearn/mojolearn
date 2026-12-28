@@ -424,13 +424,13 @@ def _polished(law: _Law, a: FnIntPtr, n: Int, box: List[Float64], kind: Int, mut
     var both = List[List[D64]]()
     both.append(row.copy())
     both.append(other.copy())
-    var values = _values_at(law, a[0], n, both, kind)
+    var values = _values_at(law, a[unsafe_offset=0], n, both, kind)
     if dlt(values[2], values[0]):
         row = other^
 
 
 def _law_of(q: FnIntPtr) raises -> _Law:
-    var d = q[_Q_DIST]
+    var d = q[unsafe_offset=_Q_DIST]
     if d < 0 or (dist_discrete(d) and d >= ST_DISC_LAST):
         raise Error("RuntimeError: stats nulls entry: distribution code " + String(d))
     return _Law(d)
@@ -450,7 +450,7 @@ def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.fit(dist, data, bounds, guess=None, method='mle')."""
     var law = _law_of(q)
     var n = _data_of(a, q)
-    var kind = SK_DIST_SPACING if q[_Q_METHOD] == 1 else SK_DIST_NLL
+    var kind = SK_DIST_SPACING if q[unsafe_offset=_Q_METHOD] == 1 else SK_DIST_NLL
     var count = len(law.names)
     var box = _bounded(a, q, law)
     var guess = _guessed(a, q, law, box)
@@ -463,12 +463,12 @@ def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         row[law.places[k]] = dw(box[k])
     var done = True
     if free > 0:
-        var seed = UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "fit")
-        row = _evolved(law, a[0], n, box, guess, kind, seed, free, done)
+        var seed = UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "fit")
+        row = _evolved(law, a[unsafe_offset=0], n, box, guess, kind, seed, free, done)
         _polished(law, a, n, box, kind, row)
     var alone = List[List[D64]]()
     alone.append(row.copy())
-    var at = _values_at(law, a[0], n, alone, SK_DIST_NLL)
+    var at = _values_at(law, a[unsafe_offset=0], n, alone, SK_DIST_NLL)
     var text = String("Optimization terminated successfully.") if done else String("Maximum number of iterations has been exceeded.")
     if done and dgt(at[1], D64_ZERO):  # (its likelihood is 0)
         done = False
@@ -481,7 +481,7 @@ def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     for k in range(count):  # small-loop(the parameters)
         _fill(params + 8 * k, 1, dv(row[law.places[k]]))
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, n, 0)
     var v = _sample(prog, x, n, SK_DIST_NLL)
     var kept = prog.alloc(2 * n)
@@ -501,7 +501,7 @@ def fit_nllf_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """FitResult.nllf(params, data): the negative log likelihood, inf where a value has none."""
     var law = _law_of(q)
     var n = _data_of(a, q)
-    var given = fn_numbers(a[1], fn_array(a, q, 1, 9, -1).count())
+    var given = fn_numbers(a[unsafe_offset=1], fn_array(a, q, 1, 9, -1).count())
     var count = len(law.names)
     if len(given) != count:
         raise Error("ValueError: nllf: params holds the distribution's " + String(count) + " parameters " + _joined(law.names, count)
@@ -512,7 +512,7 @@ def fit_nllf_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         row[law.places[k]] = dw(given[k])
     var alone = List[List[D64]]()
     alone.append(row^)
-    var at = _values_at(law, a[0], n, alone, SK_DIST_NLL)
+    var at = _values_at(law, a[unsafe_offset=0], n, alone, SK_DIST_NLL)
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)

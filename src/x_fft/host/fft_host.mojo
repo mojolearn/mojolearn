@@ -113,7 +113,7 @@ comptime _HOST_TABLES = SharedSlot[
                     else "MojolearnXFftHostTablesFastV1"), 1]
 
 
-def _tables_lock(store: UnsafePointer[FftHostTables, MutUntrackedOrigin]):
+def _tables_lock(store: Pointer[FftHostTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the store's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -124,7 +124,7 @@ def _tables_lock(store: UnsafePointer[FftHostTables, MutUntrackedOrigin]):
             return
 
 
-def _tables_unlock(store: UnsafePointer[FftHostTables, MutUntrackedOrigin]):
+def _tables_unlock(store: Pointer[FftHostTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

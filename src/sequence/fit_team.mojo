@@ -226,7 +226,7 @@ def garch_nll_team[T: Bool](team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: In
         # stored slots (garch_nll's host order). The slots sit past the
         # chunk maps (garch_team_shared); a slot is rewritten only after the
         # next call's sync above, which every reader reaches first.
-        var slots = terms + garch_slots_off(n)
+        var slots = terms.unsafe_offset(garch_slots_off(n))
         for s in range(team.tid, FOLD_L, team.nt):
             var acc = Float32(0.0)
             for t in range(s, n, FOLD_L):
@@ -385,7 +385,7 @@ struct GarchTeamObj(Objective):
         self.vb = vb
         self.s2 = s2
         self.terms = terms
-        self.cs = terms + n
+        self.cs = terms.unsafe_offset(n)
         self.dist_t = dist_t
         self.nu_at = (1 if has_mean else 0) + 1 + p + o + q
 
@@ -415,7 +415,7 @@ struct GarchTeamObj(Objective):
     def _eval[T: Bool](mut self, x: FP) -> Float32:
         comptime if GARCH_COOP:
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
-                var vol = x + 1 if self.has_mean else x
+                var vol = x.unsafe_offset(1) if self.has_mean else x
                 var s = Float32(0.0)
                 for j in range(self.p):
                     s = add(s, ld(vol, 1 + j))
@@ -437,7 +437,7 @@ struct GarchTeamObj(Objective):
 
     @always_inline
     def _eval_stored[T: Bool](mut self, x: FP) -> Float32:
-        var vol = x + 1 if self.has_mean else x
+        var vol = x.unsafe_offset(1) if self.has_mean else x
         var s = Float32(0.0)
         for j in range(self.p):
             s = add(s, ld(vol, 1 + j))
@@ -502,20 +502,20 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
     var k = 1 + p + o + q
     var np_ = k + (1 if has_mean else 0) + (1 if dist_t else 0)
     var off = 1 if has_mean else 0
-    var y = a.p0 + b * n
-    var sh = a.p5 + slot * a.i11
+    var y = a.p0.unsafe_offset(b * n)
+    var sh = a.p5.unsafe_offset(slot * a.i11)
     var r = sh
-    var s2 = r + n
-    var vb = s2 + n
-    var terms = vb + 2 * n
-    var pv = a.p6 + (slot * team.nt + team.tid) * a.i10
+    var s2 = r.unsafe_offset(n)
+    var vb = s2.unsafe_offset(n)
+    var terms = vb.unsafe_offset(2 * n)
+    var pv = a.p6.unsafe_offset((slot * team.nt + team.tid) * a.i10)
     var rec = pv
-    var x = pv + TEAM_REC
-    var lo = x + 16
-    var hi = lo + 16
-    var cand = hi + 16
-    var nm_scr = cand + 16
-    var snap = pv + (a.i10 - GARCH_SNAP)
+    var x = pv.unsafe_offset(TEAM_REC)
+    var lo = x.unsafe_offset(16)
+    var hi = lo.unsafe_offset(16)
+    var cand = hi.unsafe_offset(16)
+    var nm_scr = cand.unsafe_offset(16)
+    var snap = pv.unsafe_offset(a.i10 - GARCH_SNAP)
     var phase = _ldi(rec, 0)
     var left = a.i9
     var obj = GarchTeamObj(team, y, r, n, p, o, q, has_mean, rec.unsafe_load(1), vb, s2, terms, dist_t)
@@ -602,7 +602,7 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
                 # nu's start from the standardized residuals at the volatility's starting values (op_garch's
                 # words): the recursion on the lead, then every thread the same three ascending passes
                 if team.lead():
-                    garch_sigma2(x + off, r, n, p, o, q, backcast, vb, s2)
+                    garch_sigma2(x.unsafe_offset(off), r, n, p, o, q, backcast, vb, s2)
                 team.sync()
                 st(x, off + k, garch_nu_start(r, s2, n))
                 st(lo, off + k, GARCH_NU_LO)
@@ -636,24 +636,24 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
             var nll = obj.eval_stored(x)
             if team.lead():
                 var width = 1 + k + (1 if dist_t else 0)
-                var outp = a.p1 + b * width
+                var outp = a.p1.unsafe_offset(b * width)
                 st(outp, 0, ld(x, 0) if has_mean else Float32(0.0))
                 for j in range(width - 1):
                     st(outp, 1 + j, ld(x, off + j))
-                var info = a.p2 + b * 4
+                var info = a.p2.unsafe_offset(b * 4)
                 st(info, 0, -nll)
                 st(info, 1, Float32(_ldi(rec, 2)))
             for i in range(team.tid, n, team.nt):
                 st(a.p3, b * n + i, ftz(identical_sqrt(ld(s2, i))))
             if team.lead():
                 # _analytic_forecast from the last observation (op_garch)
-                var par = x + off
+                var par = x.unsafe_offset(off)
                 var m = p if p > o else o
                 if q > m:
                     m = q
                 var rr = nm_scr
-                var ar = rr + (m + h)
-                var sg = ar + (m + h)
+                var ar = rr.unsafe_offset(m + h)
+                var sg = ar.unsafe_offset(m + h)
                 for j in range(m):
                     var i = n - m + j
                     if i >= 0:
@@ -830,17 +830,17 @@ def prophet_fit_team(slot: Int, team: SeqTeam, a: Args):
     var K = a.i1
     var S = a.i2
     var P = 3 + S + K
-    var y = a.p0 + b * N
-    var sh = a.p7 + slot * a.i11
+    var y = a.p0.unsafe_offset(b * N)
+    var sh = a.p7.unsafe_offset(slot * a.i11)
     var ys = sh
-    var rr = ys + N
-    var wt = rr + N
-    var wb = wt + N
-    var gs = wb + N
-    var pv = a.p8 + (slot * team.nt + team.tid) * a.i10
+    var rr = ys.unsafe_offset(N)
+    var wt = rr.unsafe_offset(N)
+    var wb = wt.unsafe_offset(N)
+    var gs = wb.unsafe_offset(N)
+    var pv = a.p8.unsafe_offset((slot * team.nt + team.tid) * a.i10)
     var rec = pv
-    var th = pv + TEAM_REC
-    var w = th + P
+    var th = pv.unsafe_offset(TEAM_REC)
+    var w = th.unsafe_offset(P)
     var fg = TeamFG(team, a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0, ys, rr, wt, wb, gs)
     var phase = _ldi(rec, 0)
     var left = a.i9
@@ -903,7 +903,7 @@ def prophet_fit_team(slot: Int, team: SeqTeam, a: Args):
             if team.lead():
                 for j in range(P):
                     st(a.p5, b * P + j, ld(th, j))
-                var info = a.p6 + b * 4
+                var info = a.p6.unsafe_offset(b * 4)
                 st(info, 0, rec.unsafe_load(1))
                 st(info, 1, rec.unsafe_load(2))
                 st(info, 2, Float32(_ldi(rec, 6)))

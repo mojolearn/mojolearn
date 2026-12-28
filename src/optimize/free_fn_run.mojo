@@ -441,7 +441,7 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
         var src = _F32P(unsafe_from_address=p.x0)
         for t in range(p.count):  # admission: the problems' starts
             for k in range(nf):  # admission: one start
-                var v = _nd_div(_nd_sub(src[t * p.x0_stride + free[k]], shift[k]), shift[nf + k])
+                var v = _nd_div(_nd_sub(src[unsafe_offset=t * p.x0_stride + free[k]], shift[k]), shift[nf + k])
                 if not (opt_abs(v) < _nd_inf()):
                     raise Error("ValueError: " + where + ": x0 must hold finite numbers")
                 starts.append(opt_max(opt_min(v, hi[k]), lo[k]))

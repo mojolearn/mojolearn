@@ -53,7 +53,7 @@ def xd_word_out(address: Int, value: Int) raises:
     """Write `value` to the caller's int64 out word."""
     if address == 0:
         raise Error("x_decomp: null result word address")
-    IntOut(unsafe_from_address=address)[0] = value
+    IntOut(unsafe_from_address=address)[unsafe_offset=0] = value
 
 
 def xd_als_args(p: List[Int], floats: Int) raises -> AlsArgs:

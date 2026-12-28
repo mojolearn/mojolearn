@@ -205,9 +205,9 @@ def host_fp_env() -> UInt64:
     FPCR on Arm, 0 elsewhere."""
     comptime if CompilationTarget.is_x86():
         var p = stack_allocation[1, UInt32]()
-        p.store(0, UInt32(0))
+        p.unsafe_store(0, UInt32(0))
         llvm_intrinsic["llvm.x86.sse.stmxcsr", NoneType](p)
-        return UInt64(p.load(0))
+        return UInt64(p.unsafe_load(0))
     elif CompilationTarget.has_neon():
         return UInt64(llvm_intrinsic["llvm.aarch64.get.fpcr", Int64]())
     else:
@@ -221,7 +221,7 @@ def host_fp_env_set(v: UInt64):
     and the arithmetic that reads them stay after it."""
     comptime if CompilationTarget.is_x86():
         var p = stack_allocation[1, UInt32]()
-        p.store(0, UInt32(v))
+        p.unsafe_store(0, UInt32(v))
         llvm_intrinsic["llvm.x86.sse.ldmxcsr", NoneType](p)
     elif CompilationTarget.has_neon():
         llvm_intrinsic["llvm.aarch64.set.fpcr", NoneType](Int64(v))
@@ -321,7 +321,7 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int, wor
     # the next unclaimed item: one word on the caller's stack, alive until
     # after the join (no allocation per split)
     var next_item = stack_allocation[1, Int64]()
-    next_item.store(0, Int64(0))
+    next_item.unsafe_store(0, Int64(0))
     var next_at = Int(next_item)
 
     def task(unit: Int) {imm func, imm env, imm key, imm mark, imm next_at, imm n}:
@@ -338,7 +338,7 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int, wor
         host_fp_env_set(saved)
 
     sync_parallelize(task, threads)
-    _ = next_item.load(0)  # the counter is read by the tasks until the join
+    _ = next_item.unsafe_load(0)  # the counter is read by the tasks until the join
     device_work_lend_end(lent)
     device_work_split_release(words, threads)
 
@@ -393,7 +393,7 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
     # the next unclaimed item, one word on the caller's stack (no allocation
     # per split), alive until after the join
     var next_item = stack_allocation[1, Int64]()
-    next_item.store(0, Int64(0))
+    next_item.unsafe_store(0, Int64(0))
     var next_at = Int(next_item)
     if threads <= 1:
         # every item on the calling thread, in order, inside ONE one-item arm
@@ -420,7 +420,7 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
         device_work_task_leave(key, had)
 
     sync_parallelize(marked_items, threads)
-    _ = next_item.load(0)  # the counter is read by the tasks until the join
+    _ = next_item.unsafe_load(0)  # the counter is read by the tasks until the join
     device_work_lend_end(lent)
     device_work_split_release(words, threads)
 
@@ -443,7 +443,7 @@ def host_narrow_codes_i32(src_address: Int, dst_address: Int, count: Int):
         var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst_address)
         var stop = min(count, (unit + 1) * HOST_NARROW_CHUNK)
         for i in range(unit * HOST_NARROW_CHUNK, stop):  # native data loop (one host-pool chunk of codes, not a driver loop)
-            dst[i] = Int32(src[i])
+            dst[unsafe_offset=i] = Int32(src[unsafe_offset=i])
 
     host_parallelize(task, units)
 
@@ -461,6 +461,6 @@ def host_widen_index_i64(src_address: Int, dst_address: Int, count: Int):
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_address)
         var stop = min(count, (unit + 1) * HOST_NARROW_CHUNK)
         for i in range(unit * HOST_NARROW_CHUNK, stop):  # native data loop (one host-pool chunk of row numbers, not a driver loop)
-            dst[i] = Int64(src[i])
+            dst[unsafe_offset=i] = Int64(src[unsafe_offset=i])
 
     host_parallelize(task, units)

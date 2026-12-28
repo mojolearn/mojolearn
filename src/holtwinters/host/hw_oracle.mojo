@@ -636,7 +636,7 @@ def oracle_fit[dt: DType](
 def _p32[dt: DType](mut l: List[Scalar[dt]]) -> MutPointer[Float32, MutAnyOrigin]:
     """A float32 view of a float32 list's storage (dt is float32 at every
     call site; the estimated arm has no float64 instantiation)."""
-    return l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+    return l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[Float32]()
 
 
 def _oracle_estimate[dt: DType](
@@ -694,7 +694,7 @@ def _oracle_estimate[dt: DType](
         for s in range(c * chunk, min((c + 1) * chunk, batch_size)):
             hw_estimate_series(
                 s, ts_p, n, batch_size, frequency, additive,
-                sl_p[s], st_p[s],
+                sl_p[unsafe_offset=s], st_p[unsafe_offset=s],
                 ss_p.unsafe_offset(s),
                 scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 lv_p, tr_p, se_p, al_p, be_p, ga_p, sse_p, crit_p, nit_p, th_p,
@@ -743,16 +743,16 @@ def _oracle_head[dt: DType](mut fit: HWOracleFit[dt], estimated: Bool) raises:
             if estimated:
                 hw_est_head(s, ts_p, n, bs, f, additive, th_p, hd_p)
                 continue
-            var lv = sl_p[s]
-            var tr = st_p[s]
+            var lv = sl_p[unsafe_offset=s]
+            var tr = st_p[unsafe_offset=s]
             for t in range(2 * f):  # this series' head cells
                 var plevel = lv
                 var ptrend = tr
                 if t > f:
-                    plevel = lv_p[s + (t - f - 1) * bs]
-                    ptrend = tr_p[s + (t - f - 1) * bs]
+                    plevel = lv_p[unsafe_offset=s + (t - f - 1) * bs]
+                    ptrend = tr_p[unsafe_offset=s + (t - f - 1) * bs]
                 var phase = t if t < f else t - f
-                hd_p[s + t * bs] = hw_head_heuristic(t, f, lv, tr, ss_p[s + phase * bs], plevel, ptrend, additive)
+                hd_p[unsafe_offset=s + t * bs] = hw_head_heuristic(t, f, lv, tr, ss_p[unsafe_offset=s + phase * bs], plevel, ptrend, additive)
 
     if tasks <= 1:
         _series(0)

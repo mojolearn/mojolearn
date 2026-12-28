@@ -115,7 +115,7 @@ struct DendroAt(ImplicitlyCopyable, Movable):
 @always_inline
 def _stood[oi: MutOrigin, //](i32: MutPointer[Int32, oi], done: Int, v: Int, now: Int) -> Bool:
     """Whether node v's word was made before round `now` (a leaf's before all: -1)."""
-    var made = Int(i32[done + v])
+    var made = Int(i32[unsafe_offset=done + v])
     return made != 0 and made < now
 
 
@@ -125,24 +125,24 @@ def _climb[oi: MutOrigin, ou: MutOrigin, //, MIDDLE: Bool](
 ):
     var done = at.done + (at.nodes if MIDDLE else 0)
     var v = at.n + t
-    if i32[at.kind + v] != KIND_LINK or i32[done + v] != 0:
+    if i32[unsafe_offset=at.kind + v] != KIND_LINK or i32[unsafe_offset=done + v] != 0:
         return
-    if not (_stood(i32, done, Int(i32[at.left + t]), now) and _stood(i32, done, Int(i32[at.right + t]), now)):
+    if not (_stood(i32, done, Int(i32[unsafe_offset=at.left + t]), now) and _stood(i32, done, Int(i32[unsafe_offset=at.right + t]), now)):
         return
     while True:  # the links this item completes, from below
-        var a = Int(i32[at.left + v - at.n])
-        var b = Int(i32[at.right + v - at.n])
+        var a = Int(i32[unsafe_offset=at.left + v - at.n])
+        var b = Int(i32[unsafe_offset=at.right + v - at.n])
         comptime if MIDDLE:
-            u[at.middle + v] = dmul(dadd(u[at.middle + a], u[at.middle + b]), D64_HALF)
+            u[unsafe_offset=at.middle + v] = dmul(dadd(u[unsafe_offset=at.middle + a], u[unsafe_offset=at.middle + b]), D64_HALF)
         else:
-            i32[at.leaves + v] = i32[at.leaves + a] + i32[at.leaves + b]
-        i32[done + v] = Int32(now)
-        var p = Int(i32[at.parent + v])
+            i32[unsafe_offset=at.leaves + v] = i32[unsafe_offset=at.leaves + a] + i32[unsafe_offset=at.leaves + b]
+        i32[unsafe_offset=done + v] = Int32(now)
+        var p = Int(i32[unsafe_offset=at.parent + v])
         if p == v:
             return
-        var other = Int(i32[at.left + p - at.n])
+        var other = Int(i32[unsafe_offset=at.left + p - at.n])
         if other == v:
-            other = Int(i32[at.right + p - at.n])
+            other = Int(i32[unsafe_offset=at.right + p - at.n])
         if not _stood(i32, done, other, now):
             return
         v = p
@@ -160,48 +160,48 @@ def dendro_item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
         # the first fold reads the distances, every later one the fold before it; the greatest so far from 0 up
         var most = D64_ZERO
         for k in range(FOLD * t, min(FOLD * (t + 1), a1)):
-            var v = u[4 * k + 2] if a0 < 0 else u[a0 + k]
+            var v = u[unsafe_offset=4 * k + 2] if a0 < 0 else u[unsafe_offset=a0 + k]
             if dgt(v, most):
                 most = v
-        u[(at.folds if a0 < 0 else a0 + a1) + t] = most
+        u[unsafe_offset=(at.folds if a0 < 0 else a0 + a1) + t] = most
     elif STEP == D_LIMIT:
-        u[at.limit] = dmul(u[a0], _SEVEN_TENTHS)
+        u[unsafe_offset=at.limit] = dmul(u[unsafe_offset=a0], _SEVEN_TENTHS)
     elif STEP == D_SIDES:
-        var a = dto_int(u[4 * t])
-        var b = dto_int(u[4 * t + 1])
+        var a = dto_int(u[unsafe_offset=4 * t])
+        var b = dto_int(u[unsafe_offset=4 * t + 1])
         var turned = False
         if a0 != SORT_NONE or a1 != SORT_NONE:
             # the observations of each side, or its own distance
             var word = 3 if a0 != SORT_NONE else 2
             var alone = dfrom_int(1 if a0 != SORT_NONE else 0)
-            var va = u[4 * (a - n) + word] if a >= n else alone
-            var vb = u[4 * (b - n) + word] if b >= n else alone
+            var va = u[unsafe_offset=4 * (a - n) + word] if a >= n else alone
+            var vb = u[unsafe_offset=4 * (b - n) + word] if b >= n else alone
             turned = dgt(va, vb) == ((a0 if a0 != SORT_NONE else a1) == SORT_ASCENDING)
-        i32[at.left + t] = Int32(b if turned else a)
-        i32[at.right + t] = Int32(a if turned else b)
-        i32[at.parent + a] = Int32(n + t)
-        i32[at.parent + b] = Int32(n + t)
+        i32[unsafe_offset=at.left + t] = Int32(b if turned else a)
+        i32[unsafe_offset=at.right + t] = Int32(a if turned else b)
+        i32[unsafe_offset=at.parent + a] = Int32(n + t)
+        i32[unsafe_offset=at.parent + b] = Int32(n + t)
         if t == m - 1:
-            i32[at.parent + n + t] = Int32(n + t)
+            i32[unsafe_offset=at.parent + n + t] = Int32(n + t)
     elif STEP == D_UP:
-        var p = i32[at.parent + t]
-        i32[at.tables + t] = p
-        i32[at.tables + nodes + t] = Int32(0 if Int(p) == t else 1)
-        i32[at.tables + 2 * nodes + t] = Int32(0)
+        var p = i32[unsafe_offset=at.parent + t]
+        i32[unsafe_offset=at.tables + t] = p
+        i32[unsafe_offset=at.tables + nodes + t] = Int32(0 if Int(p) == t else 1)
+        i32[unsafe_offset=at.tables + 2 * nodes + t] = Int32(0)
     elif STEP == D_JUMP:
-        var p = Int(i32[a0 + t])
-        i32[a1 + t] = i32[a0 + p]
-        i32[a1 + nodes + t] = i32[a0 + nodes + t] + i32[a0 + nodes + p]
-        i32[a1 + 2 * nodes + t] = i32[a0 + 2 * nodes + t] + i32[a0 + 2 * nodes + p]
+        var p = Int(i32[unsafe_offset=a0 + t])
+        i32[unsafe_offset=a1 + t] = i32[unsafe_offset=a0 + p]
+        i32[unsafe_offset=a1 + nodes + t] = i32[unsafe_offset=a0 + nodes + t] + i32[unsafe_offset=a0 + nodes + p]
+        i32[unsafe_offset=a1 + 2 * nodes + t] = i32[unsafe_offset=a0 + 2 * nodes + t] + i32[unsafe_offset=a0 + 2 * nodes + p]
     elif STEP == D_KIND:
         var kind = KIND_LINK
         var drawn = True
         if a0 == TRUNCATE_LASTP:  # (a parent is numbered after its sides)
             if t < 2 * n - a1:
                 kind = KIND_LEAF
-            drawn = t == nodes - 1 or Int(i32[at.parent + t]) >= 2 * n - a1
+            drawn = t == nodes - 1 or Int(i32[unsafe_offset=at.parent + t]) >= 2 * n - a1
         elif a0 == TRUNCATE_LEVEL:
-            var level = Int(i32[at.table(a1 & 1) + nodes + t])
+            var level = Int(i32[unsafe_offset=at.table(a1 & 1) + nodes + t])
             if level > a1 >> 1:
                 kind = KIND_LEAF
             drawn = level <= (a1 >> 1) + 1
@@ -209,63 +209,63 @@ def dendro_item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
             kind = KIND_LEAF
         if not drawn:
             kind = KIND_NONE
-        i32[at.kind + t] = kind
-        i32[at.leaves + t] = Int32(1) if kind == KIND_LEAF else Int32(0)
-        i32[at.done + t] = Int32(-1) if kind == KIND_LEAF else Int32(0)
-        i32[at.done + nodes + t] = Int32(-1) if kind == KIND_LEAF else Int32(0)
+        i32[unsafe_offset=at.kind + t] = kind
+        i32[unsafe_offset=at.leaves + t] = Int32(1) if kind == KIND_LEAF else Int32(0)
+        i32[unsafe_offset=at.done + t] = Int32(-1) if kind == KIND_LEAF else Int32(0)
+        i32[unsafe_offset=at.done + nodes + t] = Int32(-1) if kind == KIND_LEAF else Int32(0)
     elif STEP == D_CLIMB_LEAVES:
         _climb[False](t, at, a0, i32, u)
     elif STEP == D_CLIMB_MIDDLE:
         _climb[True](t, at, a0, i32, u)
     elif STEP == D_BESIDE:
-        var p = Int(i32[at.parent + t])
-        var beside = p != t and Int(i32[at.right + p - n]) == t
-        i32[at.tables + t] = Int32(p)
-        i32[at.tables + nodes + t] = i32[at.leaves + Int(i32[at.left + p - n])] if beside else Int32(0)
-        i32[at.tables + 2 * nodes + t] = Int32(1) if beside else Int32(0)
+        var p = Int(i32[unsafe_offset=at.parent + t])
+        var beside = p != t and Int(i32[unsafe_offset=at.right + p - n]) == t
+        i32[unsafe_offset=at.tables + t] = Int32(p)
+        i32[unsafe_offset=at.tables + nodes + t] = i32[unsafe_offset=at.leaves + Int(i32[unsafe_offset=at.left + p - n])] if beside else Int32(0)
+        i32[unsafe_offset=at.tables + 2 * nodes + t] = Int32(1) if beside else Int32(0)
     elif STEP == D_LEAF:
-        if i32[at.kind + t] == KIND_LEAF:
-            var place = Int(i32[a0 + nodes + t])
-            i32[at.order + place] = Int32(t)
-            i32[at.leaf_color + place] = Int32(COLOR_ABOVE)
-            u[at.middle + t] = dfrom_int(10 * place + 5)
+        if i32[unsafe_offset=at.kind + t] == KIND_LEAF:
+            var place = Int(i32[unsafe_offset=a0 + nodes + t])
+            i32[unsafe_offset=at.order + place] = Int32(t)
+            i32[unsafe_offset=at.leaf_color + place] = Int32(COLOR_ABOVE)
+            u[unsafe_offset=at.middle + t] = dfrom_int(10 * place + 5)
     elif STEP == D_GAP:
-        if i32[at.kind + n + t] == KIND_LINK:
-            var gap = Int(i32[a0 + nodes + n + t]) + Int(i32[at.leaves + Int(i32[at.left + t])]) - 1
-            var h = u[4 * t + 2]
-            var limit = u[at.limit]
-            i32[at.above + gap] = Int32(1) if dge(h, limit) or dle(limit, D64_ZERO) else Int32(0)
+        if i32[unsafe_offset=at.kind + n + t] == KIND_LINK:
+            var gap = Int(i32[unsafe_offset=a0 + nodes + n + t]) + Int(i32[unsafe_offset=at.leaves + Int(i32[unsafe_offset=at.left + t])]) - 1
+            var h = u[unsafe_offset=4 * t + 2]
+            var limit = u[unsafe_offset=at.limit]
+            i32[unsafe_offset=at.above + gap] = Int32(1) if dge(h, limit) or dle(limit, D64_ZERO) else Int32(0)
     elif STEP == D_TURN:
-        var counts = t > 0 and i32[at.above + t] != 0 and i32[at.above + t - 1] == 0
-        i32[at.table(2) + t] = Int32(t - 1 if t > 0 else 0)
-        i32[at.table(2) + nodes + t] = Int32(1) if counts else Int32(0)
-        i32[at.table(2) + 2 * nodes + t] = Int32(0)
+        var counts = t > 0 and i32[unsafe_offset=at.above + t] != 0 and i32[unsafe_offset=at.above + t - 1] == 0
+        i32[unsafe_offset=at.table(2) + t] = Int32(t - 1 if t > 0 else 0)
+        i32[unsafe_offset=at.table(2) + nodes + t] = Int32(1) if counts else Int32(0)
+        i32[unsafe_offset=at.table(2) + 2 * nodes + t] = Int32(0)
     else:
         comptime assert STEP == D_LINK
         var v = n + t
-        if i32[at.kind + v] != KIND_LINK:
+        if i32[unsafe_offset=at.kind + v] != KIND_LINK:
             return
-        var a = Int(i32[at.left + t])
-        var b = Int(i32[at.right + t])
-        var first = Int(i32[a0 + nodes + v])
-        var row = first - Int(i32[a0 + 2 * nodes + v]) + Int(i32[at.leaves + v]) - 2
-        var gap = first + Int(i32[at.leaves + a]) - 1
+        var a = Int(i32[unsafe_offset=at.left + t])
+        var b = Int(i32[unsafe_offset=at.right + t])
+        var first = Int(i32[unsafe_offset=a0 + nodes + v])
+        var row = first - Int(i32[unsafe_offset=a0 + 2 * nodes + v]) + Int(i32[unsafe_offset=at.leaves + v]) - 2
+        var gap = first + Int(i32[unsafe_offset=at.leaves + a]) - 1
         var color = Int32(COLOR_ABOVE)
-        if i32[at.above + gap] == 0:
-            color = i32[at.table(2 + (a1 & 1)) + nodes + gap] % Int32(a1 >> 1)
-        i32[at.color + row] = color
-        if i32[at.kind + a] == KIND_LEAF:
-            i32[at.leaf_color + first] = color
-        if i32[at.kind + b] == KIND_LEAF:
-            i32[at.leaf_color + gap + 1] = color
-        u[at.x + 4 * row] = u[at.middle + a]
-        u[at.x + 4 * row + 1] = u[at.middle + a]
-        u[at.x + 4 * row + 2] = u[at.middle + b]
-        u[at.x + 4 * row + 3] = u[at.middle + b]
-        u[at.y + 4 * row] = u[4 * (a - n) + 2] if i32[at.kind + a] == KIND_LINK else D64_ZERO
-        u[at.y + 4 * row + 1] = u[4 * t + 2]
-        u[at.y + 4 * row + 2] = u[4 * t + 2]
-        u[at.y + 4 * row + 3] = u[4 * (b - n) + 2] if i32[at.kind + b] == KIND_LINK else D64_ZERO
+        if i32[unsafe_offset=at.above + gap] == 0:
+            color = i32[unsafe_offset=at.table(2 + (a1 & 1)) + nodes + gap] % Int32(a1 >> 1)
+        i32[unsafe_offset=at.color + row] = color
+        if i32[unsafe_offset=at.kind + a] == KIND_LEAF:
+            i32[unsafe_offset=at.leaf_color + first] = color
+        if i32[unsafe_offset=at.kind + b] == KIND_LEAF:
+            i32[unsafe_offset=at.leaf_color + gap + 1] = color
+        u[unsafe_offset=at.x + 4 * row] = u[unsafe_offset=at.middle + a]
+        u[unsafe_offset=at.x + 4 * row + 1] = u[unsafe_offset=at.middle + a]
+        u[unsafe_offset=at.x + 4 * row + 2] = u[unsafe_offset=at.middle + b]
+        u[unsafe_offset=at.x + 4 * row + 3] = u[unsafe_offset=at.middle + b]
+        u[unsafe_offset=at.y + 4 * row] = u[unsafe_offset=4 * (a - n) + 2] if i32[unsafe_offset=at.kind + a] == KIND_LINK else D64_ZERO
+        u[unsafe_offset=at.y + 4 * row + 1] = u[unsafe_offset=4 * t + 2]
+        u[unsafe_offset=at.y + 4 * row + 2] = u[unsafe_offset=4 * t + 2]
+        u[unsafe_offset=at.y + 4 * row + 3] = u[unsafe_offset=4 * (b - n) + 2] if i32[unsafe_offset=at.kind + b] == KIND_LINK else D64_ZERO
 
 
 # ---------------------------------------------------------------- where the steps run

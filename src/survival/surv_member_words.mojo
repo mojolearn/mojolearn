@@ -128,7 +128,7 @@ def _cast_rows[dt: DType](first: Int, s0: Int, s1: Int, lo: Int, hi: Int, cols: 
     for i in range(lo, hi):  # this task's rows
         for j in range(cols):  # the row's columns
             var at = first + i * s0 + j * s1
-            dst[i * cols + j] = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=at)[].cast[
+            dst[unsafe_offset=i * cols + j] = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=at)[].cast[
                 DType.float64]()
 
 
@@ -188,7 +188,7 @@ struct SurvOptions(Movable):
     def word(self, at: Int) -> Float64:
         if self.words == 0 or at < 0 or at >= self.count:
             return 0.0
-        return F64P(unsafe_from_address=self.words)[at]
+        return F64P(unsafe_from_address=self.words)[unsafe_offset=at]
 
     def flag(self, at: Int) -> Bool:
         return self.word(at) != 0.0
@@ -258,7 +258,7 @@ struct SurvLabels(Movable):
 
     def text_class(self, c: Int) -> String:
         """TEXT class c as a str (its bytes up to its NUL)."""
-        return unsafe_string_from_utf8_cstr(self.text.unsafe_ptr() + self.offsets[c])  # NUL-ended in `text`
+        return unsafe_string_from_utf8_cstr(self.text.unsafe_ptr().unsafe_offset(self.offsets[c]))  # NUL-ended in `text`
 
     def same_text(self, c: Int, other: List[UInt8], other_start: Int) -> Bool:
         """Whether TEXT class c equals the NUL-ended value at `other_start` of `other` (byte for byte: the str
@@ -300,7 +300,7 @@ def surv_text_tail(t: SurvTail) -> Tuple[List[UInt8], Int]:
     var packed = List[UInt8](capacity=t.count + 1)
     var values = 1 if t.count > 0 else 0
     for k in range(t.count):  # native input marshaling: the bytes of one TEXT value (separators are sequential)
-        var b = Int(src[k])
+        var b = Int(src[unsafe_offset=k])
         if b == 31:
             packed.append(UInt8(0))
             values += 1

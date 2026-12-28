@@ -141,12 +141,12 @@ struct WordReader(Movable):
         self.at = 1
 
     def op(self) -> Int:
-        return Int(self.p[0])
+        return Int(self.p[unsafe_offset=0])
 
     def int(mut self) raises -> Int:
         if self.at >= self.count:
             raise Error("RuntimeError: survival request: " + String(self.count) + " words are too few")
-        var v = Int(self.p[self.at])
+        var v = Int(self.p[unsafe_offset=self.at])
         self.at += 1
         return v
 
@@ -972,12 +972,12 @@ def km_fit_host(r: KmFitRequest) raises:
     _copy64(r.out_cdf, fit.cdf, m)
     _copy64(r.out_cdf_band, fit.cdf_band, 2 * m)
     var sc = fp(r.out_scalars)
-    sc[KM_OUT_ROWS] = Float64(rows)
-    sc[KM_OUT_POINTS] = Float64(m)
-    sc[KM_OUT_MEDIAN] = fit.median
-    sc[KM_OUT_MEDIAN_LOWER] = fit.median_lower
-    sc[KM_OUT_MEDIAN_UPPER] = fit.median_upper
-    sc[KM_OUT_EXHAUSTED] = Float64(km_entry_exhausted(fit.table) if r.has_entry else -1)
+    sc[unsafe_offset=KM_OUT_ROWS] = Float64(rows)
+    sc[unsafe_offset=KM_OUT_POINTS] = Float64(m)
+    sc[unsafe_offset=KM_OUT_MEDIAN] = fit.median
+    sc[unsafe_offset=KM_OUT_MEDIAN_LOWER] = fit.median_lower
+    sc[unsafe_offset=KM_OUT_MEDIAN_UPPER] = fit.median_upper
+    sc[unsafe_offset=KM_OUT_EXHAUSTED] = Float64(km_entry_exhausted(fit.table) if r.has_entry else -1)
     _ = len(tl)
 
 
@@ -998,7 +998,7 @@ def check_moments(std: F64P, p: Int) raises:
     """A constant covariate is refused (it has no effect on the partial likelihood and its standardization divides by
     zero): read once per fit, p words."""
     for j in range(p):  # small-loop(p: covariates)
-        if not (std[j] > 0.0):
+        if not (std[unsafe_offset=j] > 0.0):
             raise Error("ValueError: CoxPHFitter: column " + String(j) + " of X is constant; remove it (a constant "
                         + "covariate has no effect on the partial likelihood)")
 
@@ -1028,17 +1028,17 @@ def publish_fit(r: CoxFitRequest, newton: CoxNewton, scaled: List[Float64], std:
     var ho = fp(r.out_hess)
     var vo = fp(r.out_variance)
     for j in range(p):  # small-loop(p: coefficients)
-        bo[j] = newton.beta[j]
-        go[j] = newton.step.grad[j]
+        bo[unsafe_offset=j] = newton.beta[j]
+        go[unsafe_offset=j] = newton.step.grad[j]
     for q in range(p * p):  # small-loop(p x p)
-        ho[q] = newton.step.hess[q]
+        ho[unsafe_offset=q] = newton.step.hess[q]
     for a in range(p):  # small-loop(p x p: back to the covariates' units)
         for c in range(p):
-            vo[a * p + c] = scaled[a * p + c] / mul(std[a], std[c])
+            vo[unsafe_offset=a * p + c] = scaled[a * p + c] / mul(std[unsafe_offset=a], std[unsafe_offset=c])
     var so = fp(r.out_scalars)
-    so[COX_OUT_LOGLIK] = newton.step.loglik
-    so[COX_OUT_ITERATIONS] = Float64(newton.iterations)
-    so[COX_OUT_CONVERGED] = 1.0 if newton.converged else 0.0
+    so[unsafe_offset=COX_OUT_LOGLIK] = newton.step.loglik
+    so[unsafe_offset=COX_OUT_ITERATIONS] = Float64(newton.iterations)
+    so[unsafe_offset=COX_OUT_CONVERGED] = 1.0 if newton.converged else 0.0
 
 
 # ================================================================ the host column
@@ -1127,7 +1127,7 @@ def _host_baseline(r: CoxFitRequest, risk: CoxRisk) -> Int:
 
     def uniq(unit: Int) {imm u_count, imm u_chunk, imm otp, imm idp, imm stp, imm t}:
         for s in range(unit * u_chunk, min((unit + 1) * u_chunk, u_count)):  # this task's unique durations
-            otp[s] = t[idp[stp[s]]]
+            otp[unsafe_offset=s] = t[unsafe_offset=idp[unsafe_offset=stp[unsafe_offset=s]]]
 
     host_parallelize(uniq, u_units)
     var cells_n = u_count * k
@@ -1139,7 +1139,7 @@ def _host_baseline(r: CoxFitRequest, risk: CoxRisk) -> Int:
 
     def zero(unit: Int) {imm cells_n, imm c_chunk, imm hp}:
         for c in range(unit * c_chunk, min((unit + 1) * c_chunk, cells_n)):  # this task's cells
-            hp[c] = 0.0
+            hp[unsafe_offset=c] = 0.0
 
     host_parallelize(zero, c_units)
     var g_count = risk.count
@@ -1161,7 +1161,7 @@ def _host_baseline(r: CoxFitRequest, risk: CoxRisk) -> Int:
 
     def copy(unit: Int) {imm cells_n, imm c_chunk, imm hp, imm cup}:
         for c in range(unit * c_chunk, min((unit + 1) * c_chunk, cells_n)):  # this task's cells
-            cup[c] = hp[c]
+            cup[unsafe_offset=c] = hp[unsafe_offset=c]
 
     host_parallelize(copy, c_units)
     var first = List[Int8](length=max(u_count, 1), fill=Int8(0))
@@ -1191,8 +1191,8 @@ def cox_fit_host(r: CoxFitRequest) raises:
     var mo = fp(r.out_mean)
     var so = fp(r.out_std)
     for j in range(p):  # small-loop(p: covariates)
-        mo[j] = mean[j]
-        so[j] = std[j]
+        mo[unsafe_offset=j] = mean[j]
+        so[unsafe_offset=j] = std[j]
     check_moments(so, p)
     var d = cox_prepare(fp(r.x), fp(r.t), fp(r.e), fp(r.w), I32P(unsafe_from_address=r.codes), r.has_strata,
                         fp(r.entry), r.has_entry, n, p, r.k, mean^, std^)
@@ -1202,8 +1202,8 @@ def cox_fit_host(r: CoxFitRequest) raises:
     var b0 = fp(r.beta0)
     var pp = fp(r.pen)
     for j in range(p):  # small-loop(p: coefficients)
-        beta0[j] = b0[j]
-        pen[j] = pp[j]
+        beta0[j] = b0[unsafe_offset=j]
+        pen[j] = pp[unsafe_offset=j]
     var newton = cox_newton(steps, p, n, beta0^, pen, r.options())
     var vn = naive_variance(newton.step.hess, p)
     var risk = cox_risk(steps.d, newton.beta)
@@ -1213,10 +1213,10 @@ def cox_fit_host(r: CoxFitRequest) raises:
         scaled = _host_sandwich(res, n, p, I32P(unsafe_from_address=r.cluster), r.has_cluster, r.n_clusters, vn)
     publish_fit(r, newton, scaled, so)
     var out = fp(r.out_scalars)
-    out[COX_OUT_TIMES] = Float64(_host_baseline(r, risk))
+    out[unsafe_offset=COX_OUT_TIMES] = Float64(_host_baseline(r, risk))
     var ev_sum = List[Float64](length=1, fill=0.0)
     fixed_column_sums(fp(r.e), n, 1, F64P(unsafe_from_address=Int(ev_sum.unsafe_ptr())))
-    out[COX_OUT_EVENTS] = ev_sum[0]
+    out[unsafe_offset=COX_OUT_EVENTS] = ev_sum[0]
     # the concordance of the partial hazards (lifelines: concordance_index(T, -partial hazard, E))
     var eta = List[Float64](length=n, fill=0.0)
     var ep = wp(Int(eta.unsafe_ptr()))
@@ -1253,10 +1253,10 @@ def cox_fit_host(r: CoxFitRequest) raises:
                                  rk, False, m, 0.0)
             for c in range(PC_WORDS):  # small-loop(the six count words, in stratum order)
                 total.values[c] += pc.values[c]
-        out[COX_OUT_CINDEX] = total.cindex()
+        out[unsafe_offset=COX_OUT_CINDEX] = total.cindex()
     else:
-        out[COX_OUT_CINDEX] = pair_counts(fp(r.t), fp(r.e), etp, etp, False, n, 0.0).cindex()
-    out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
+        out[unsafe_offset=COX_OUT_CINDEX] = pair_counts(fp(r.t), fp(r.e), etp, etp, False, n, 0.0).cindex()
+    out[unsafe_offset=COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     _ = len(eta)
     _ = risk^
 
@@ -1306,7 +1306,7 @@ def _copy_words(src: F64P, count: Int) -> List[Float64]:
     """A p- or p x p-sized copy of a fitted model's words (the state's own list)."""
     var out = List[Float64](length=max(count, 1), fill=0.0)
     for i in range(count):  # small-loop(p or p x p words of the fitted model)
-        out[i] = src[i]
+        out[i] = src[unsafe_offset=i]
     return out^
 
 
@@ -1331,7 +1331,7 @@ def _resid_take(r: CoxResidRequest, lpos: List[Int32], picked: List[Int32], has_
 
     if rows > 0:
         host_parallelize(take, units)
-    fp(r.out_rows)[0] = Float64(rows)
+    fp(r.out_rows)[unsafe_offset=0] = Float64(rows)
     _ = len(lpos)
     _ = len(picked)
     _ = len(order)
@@ -1467,7 +1467,7 @@ def _negated(src: F64P, n: Int) -> List[Float64]:
 
     def neg(unit: Int) {imm src, imm op, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = -src[i]
+            op[unsafe_offset=i] = -src[unsafe_offset=i]
 
     host_parallelize(neg, units)
     return out^
@@ -1489,7 +1489,7 @@ def metric_host(r: MetricRequest) raises:
         var counts = pair_counts(t, e, rp, wptr if r.weighted else rp, r.weighted, n, r.tol)
         var o = fp(r.out)
         for c in range(PC_WORDS):  # small-loop(the six count words)
-            o[c] = counts.values[c]
+            o[unsafe_offset=c] = counts.values[c]
         _ = len(risk)
         _ = len(weights)
         return
@@ -1502,18 +1502,18 @@ def metric_host(r: MetricRequest) raises:
         var auc = List[Float64](length=r.nt, fill=0.0)
         var ao = fp(r.out)
         for c in range(r.nt):  # small-loop(evaluation times)
-            auc[c] = ao[c]
+            auc[c] = ao[unsafe_offset=c]
         var km = step_curve(t, e, n, False)
         var surv = curve_values_at(km, fp(r.times), r.nt)
         var mo = fp(r.out_scalar)
-        mo[0] = mean_auc(auc, surv)
+        mo[unsafe_offset=0] = mean_auc(auc, surv)
         _ = len(weights)
         return
     brier_terms(t, e, fp(r.risk), n, fp(r.times), r.nt, g, fp(r.out))
     if r.nt >= 2:
         var tp = fp(r.times)
         var io = fp(r.out_scalar)
-        io[0] = trapezoid(fp(r.out), tp, r.nt) / (tp[r.nt - 1] - tp[0])
+        io[unsafe_offset=0] = trapezoid(fp(r.out), tp, r.nt) / (tp[unsafe_offset=r.nt - 1] - tp[unsafe_offset=0])
 
 
 def run_host(address: Int, count: Int) raises:
@@ -1530,7 +1530,7 @@ def run_host(address: Int, count: Int) raises:
             try:
                 cox_fit_host(fits[i])
             except error:
-                fp(fits[i].out_scalars)[COX_OUT_FAILED] = 1.0
+                fp(fits[i].out_scalars)[unsafe_offset=COX_OUT_FAILED] = 1.0
                 raise error^
     elif op == RUN_COX_PREDICT:
         cox_predict_host(CoxPredictRequest.read(reader))

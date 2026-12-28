@@ -2,11 +2,11 @@ diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
 --- a/neuralops/no_body.mojo
 +++ b/neuralops/no_body.mojo
 @@ -385,6 +385,8 @@
-     var hi = Int(q[r + 1])
+     var hi = Int(q[unsafe_offset=r + 1])
      if hi <= lo:
          return
      lse_softmax_gathered(s, alpha, q, rows + 1 + nnz + lo, hi - lo, heads, h)
-+    var first = Int(q[rows + 1 + nnz + lo]) * heads + h
++    var first = Int(q[unsafe_offset=rows + 1 + nnz + lo]) * heads + h
 +    alpha[first] = ftz(alpha[first] * Float32(0.5))  # SABOTAGE neuralops-softmax (lane nf-neural-ops): the first edge's weight halved
 
 

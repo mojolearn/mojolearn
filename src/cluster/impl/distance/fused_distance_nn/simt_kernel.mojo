@@ -543,7 +543,7 @@ def _fused_distance_nn_body[
                     var nv = Float32(0.0)
                     if idx < m:
                         nv = xn.unsafe_load(idx)
-                    s_xnorm[i] = nv
+                    s_xnorm[unsafe_offset=i] = nv
                     i += nthreads
             var i2 = tid
             while i2 < nblk:
@@ -551,7 +551,7 @@ def _fused_distance_nn_body[
                 var nv2 = Float32(0.0)
                 if idx2 < n:
                     nv2 = yn.unsafe_load(idx2)
-                s_ynorm[i2] = nv2
+                s_ynorm[unsafe_offset=i2] = nv2
                 i2 += nthreads
             barrier()
 
@@ -559,10 +559,10 @@ def _fused_distance_nn_body[
             var ryn = SIMD[DType.float32, rpt](0.0)
             comptime for i in range(rpt):
                 # `regxn[i] = sxNorm[i * P::AccThRows + tid / P::AccThCols]`
-                rxn[i] = s_xnorm[i * tr + accrowid]
+                rxn[i] = s_xnorm[unsafe_offset=i * tr + accrowid]
             comptime for j in range(cpt):
                 # `regyn[i] = syNorm[i * P::AccThCols + tid % P::AccThCols]`
-                ryn[j] = s_ynorm[j * tc + acccolid]
+                ryn[j] = s_ynorm[unsafe_offset=j * tc + acccolid]
 
             # --- THE EPILOGUE, in registers: `l2_exp_distance_op::epilog`
             # (`l2_exp.cuh:117-136`) then the intra-thread reduce of

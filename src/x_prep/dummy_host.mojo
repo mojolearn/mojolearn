@@ -65,12 +65,12 @@ struct DmHost(DmColumn):
 
     def put(mut self, at: Int, var values: List[UInt64]) raises:
         for k in range(len(values)):  # small-loop(a table's words)
-            self.v[at + k] = values[k]
+            self.v[unsafe_offset=at + k] = values[k]
 
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         var values = List[UInt64](capacity=count)
         for k in range(count):  # small-loop(a table's words)
-            values.append(self.v[at + k])
+            values.append(self.v[unsafe_offset=at + k])
         return values^
 
     def order(mut self, count: Int, to: Int) raises:
@@ -82,7 +82,7 @@ struct DmHost(DmColumn):
 
         def widen(t: Int) {imm ep, imm v, imm count, imm chunk}:
             for k in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's keys)
-                ep[k] = Float64(v[k])
+                ep[unsafe_offset=k] = Float64(v[unsafe_offset=k])
 
         host_parallelize(widen, tasks)
         var places = host_sort_ids64(ep, count)
@@ -90,7 +90,7 @@ struct DmHost(DmColumn):
 
         def store(t: Int) {imm places, imm v, imm to, imm count, imm chunk}:
             for k in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's places)
-                v[to + k] = UInt64(places[k])
+                v[unsafe_offset=to + k] = UInt64(places[k])
 
         host_parallelize(store, tasks)
 

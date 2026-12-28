@@ -32,7 +32,7 @@ comptime _SLERP_LINEAR = Float32(0.9995)
 
 @always_inline
 def _st(iw: IPtr, s: Int) -> Int:
-    return Int(iw[W_STR + s])
+    return Int(iw[unsafe_offset=W_STR + s])
 
 
 @fieldwise_init
@@ -47,22 +47,22 @@ struct Quat(Copyable, Movable):
 @always_inline
 def q_load(p: FPtr, b: Int, sf: Bool) -> Quat:
     if sf:
-        return Quat(p[b + 1], p[b + 2], p[b + 3], p[b])
-    return Quat(p[b], p[b + 1], p[b + 2], p[b + 3])
+        return Quat(p[unsafe_offset=b + 1], p[unsafe_offset=b + 2], p[unsafe_offset=b + 3], p[unsafe_offset=b])
+    return Quat(p[unsafe_offset=b], p[unsafe_offset=b + 1], p[unsafe_offset=b + 2], p[unsafe_offset=b + 3])
 
 
 @always_inline
 def q_store(p: FPtr, b: Int, sf: Bool, q: Quat):
     if sf:
-        p[b] = q.w
-        p[b + 1] = q.x
-        p[b + 2] = q.y
-        p[b + 3] = q.z
+        p[unsafe_offset=b] = q.w
+        p[unsafe_offset=b + 1] = q.x
+        p[unsafe_offset=b + 2] = q.y
+        p[unsafe_offset=b + 3] = q.z
     else:
-        p[b] = q.x
-        p[b + 1] = q.y
-        p[b + 2] = q.z
-        p[b + 3] = q.w
+        p[unsafe_offset=b] = q.x
+        p[unsafe_offset=b + 1] = q.y
+        p[unsafe_offset=b + 2] = q.z
+        p[unsafe_offset=b + 3] = q.w
 
 
 @always_inline
@@ -152,32 +152,32 @@ def _wrap_once(a: Float32) -> Float32:
 
 @always_inline
 def quat_multiply_item(pp: FPtr, qq: FPtr, rr: FPtr, iw: IPtr, i: Int):
-    var sf = iw[OW_SF] != 0
+    var sf = iw[unsafe_offset=OW_SF] != 0
     q_store(rr, i * 4, sf, q_mul(q_load(pp, i * _st(iw, 0), sf), q_load(qq, i * _st(iw, 1), sf)))
 
 
 @always_inline
 def quat_rotate_item(qq: FPtr, vv: FPtr, rr: FPtr, iw: IPtr, i: Int):
-    var sf = iw[OW_SF] != 0
+    var sf = iw[unsafe_offset=OW_SF] != 0
     var q = q_normalized(q_load(qq, i * _st(iw, 0), sf))
-    if iw[OW_INVERSE] != 0:
+    if iw[unsafe_offset=OW_INVERSE] != 0:
         q = Quat(-q.x, -q.y, -q.z, q.w)
     var vb = i * _st(iw, 1)
     var ox = Float32(0)
     var oy = Float32(0)
     var oz = Float32(0)
-    q_rotate(q, vv[vb], vv[vb + 1], vv[vb + 2], ox, oy, oz)
-    rr[i * 3] = ox
-    rr[i * 3 + 1] = oy
-    rr[i * 3 + 2] = oz
+    q_rotate(q, vv[unsafe_offset=vb], vv[unsafe_offset=vb + 1], vv[unsafe_offset=vb + 2], ox, oy, oz)
+    rr[unsafe_offset=i * 3] = ox
+    rr[unsafe_offset=i * 3 + 1] = oy
+    rr[unsafe_offset=i * 3 + 2] = oz
 
 
 @always_inline
 def quat_slerp_item(q0p: FPtr, q1p: FPtr, tp: FPtr, rr: FPtr, iw: IPtr, i: Int):
-    var sf = iw[OW_SF] != 0
+    var sf = iw[unsafe_offset=OW_SF] != 0
     var a = q_normalized(q_load(q0p, i * _st(iw, 0), sf))
     var b = q_normalized(q_load(q1p, i * _st(iw, 1), sf))
-    var t = tp[i * _st(iw, 2)]
+    var t = tp[unsafe_offset=i * _st(iw, 2)]
     var d = as_fma(a.w, b.w, as_fma(a.z, b.z, as_fma(a.y, b.y, as_m(a.x, b.x))))
     if d < Float32(0):
         b = Quat(-b.x, -b.y, -b.z, -b.w)
@@ -203,7 +203,7 @@ def quat_slerp_item(q0p: FPtr, q1p: FPtr, tp: FPtr, rr: FPtr, iw: IPtr, i: Int):
 @always_inline
 def quat_to_matrix_item(qq: FPtr, mm: FPtr, iw: IPtr, i: Int):
     """SciPy `as_matrix` of the normalised quaternion, row-major (3, 3)."""
-    var q = q_normalized(q_load(qq, i * _st(iw, 0), iw[OW_SF] != 0))
+    var q = q_normalized(q_load(qq, i * _st(iw, 0), iw[unsafe_offset=OW_SF] != 0))
     var x2 = as_m(q.x, q.x)
     var y2 = as_m(q.y, q.y)
     var z2 = as_m(q.z, q.z)
@@ -215,31 +215,31 @@ def quat_to_matrix_item(qq: FPtr, mm: FPtr, iw: IPtr, i: Int):
     var yz = as_m(q.y, q.z)
     var xw = as_m(q.x, q.w)
     var b = i * 9
-    mm[b] = as_a(as_s(as_s(x2, y2), z2), w2)
-    mm[b + 1] = as_m(Float32(2.0), as_s(xy, zw))
-    mm[b + 2] = as_m(Float32(2.0), as_a(xz, yw))
-    mm[b + 3] = as_m(Float32(2.0), as_a(xy, zw))
-    mm[b + 4] = as_a(as_s(as_s(y2, x2), z2), w2)
-    mm[b + 5] = as_m(Float32(2.0), as_s(yz, xw))
-    mm[b + 6] = as_m(Float32(2.0), as_s(xz, yw))
-    mm[b + 7] = as_m(Float32(2.0), as_a(yz, xw))
-    mm[b + 8] = as_a(as_s(as_s(z2, x2), y2), w2)
+    mm[unsafe_offset=b] = as_a(as_s(as_s(x2, y2), z2), w2)
+    mm[unsafe_offset=b + 1] = as_m(Float32(2.0), as_s(xy, zw))
+    mm[unsafe_offset=b + 2] = as_m(Float32(2.0), as_a(xz, yw))
+    mm[unsafe_offset=b + 3] = as_m(Float32(2.0), as_a(xy, zw))
+    mm[unsafe_offset=b + 4] = as_a(as_s(as_s(y2, x2), z2), w2)
+    mm[unsafe_offset=b + 5] = as_m(Float32(2.0), as_s(yz, xw))
+    mm[unsafe_offset=b + 6] = as_m(Float32(2.0), as_s(xz, yw))
+    mm[unsafe_offset=b + 7] = as_m(Float32(2.0), as_a(yz, xw))
+    mm[unsafe_offset=b + 8] = as_a(as_s(as_s(z2, x2), y2), w2)
 
 
 @always_inline
 def matrix_to_quat_item(mm: FPtr, qq: FPtr, iw: IPtr, i: Int):
     """SciPy `from_matrix` (its choice among the diagonal and the trace, then normalisation)."""
     var b = i * _st(iw, 0)
-    var trace = as_a(as_a(mm[b], mm[b + 4]), mm[b + 8])
+    var trace = as_a(as_a(mm[unsafe_offset=b], mm[unsafe_offset=b + 4]), mm[unsafe_offset=b + 8])
     # RULE: the first largest of (m00, m11, m22, trace) wins, strict `>` in index order (NumPy argmax).
     var choice = 0
-    var best = mm[b]
-    if mm[b + 4] > best:
+    var best = mm[unsafe_offset=b]
+    if mm[unsafe_offset=b + 4] > best:
         choice = 1
-        best = mm[b + 4]
-    if mm[b + 8] > best:
+        best = mm[unsafe_offset=b + 4]
+    if mm[unsafe_offset=b + 8] > best:
         choice = 2
-        best = mm[b + 8]
+        best = mm[unsafe_offset=b + 8]
     if trace > best:
         choice = 3
     var wx = Float32(0)
@@ -250,26 +250,26 @@ def matrix_to_quat_item(mm: FPtr, qq: FPtr, iw: IPtr, i: Int):
         var ii = choice
         var jj = (ii + 1) % 3
         var kk = (jj + 1) % 3
-        _put(wx, wy, wz, ii, as_a(as_s(Float32(1.0), trace), as_m(Float32(2.0), mm[b + ii * 4])))
-        _put(wx, wy, wz, jj, as_a(mm[b + jj * 3 + ii], mm[b + ii * 3 + jj]))
-        _put(wx, wy, wz, kk, as_a(mm[b + kk * 3 + ii], mm[b + ii * 3 + kk]))
-        ww = as_s(mm[b + kk * 3 + jj], mm[b + jj * 3 + kk])
+        _put(wx, wy, wz, ii, as_a(as_s(Float32(1.0), trace), as_m(Float32(2.0), mm[unsafe_offset=b + ii * 4])))
+        _put(wx, wy, wz, jj, as_a(mm[unsafe_offset=b + jj * 3 + ii], mm[unsafe_offset=b + ii * 3 + jj]))
+        _put(wx, wy, wz, kk, as_a(mm[unsafe_offset=b + kk * 3 + ii], mm[unsafe_offset=b + ii * 3 + kk]))
+        ww = as_s(mm[unsafe_offset=b + kk * 3 + jj], mm[unsafe_offset=b + jj * 3 + kk])
     else:
-        wx = as_s(mm[b + 7], mm[b + 5])
-        wy = as_s(mm[b + 2], mm[b + 6])
-        wz = as_s(mm[b + 3], mm[b + 1])
+        wx = as_s(mm[unsafe_offset=b + 7], mm[unsafe_offset=b + 5])
+        wy = as_s(mm[unsafe_offset=b + 2], mm[unsafe_offset=b + 6])
+        wz = as_s(mm[unsafe_offset=b + 3], mm[unsafe_offset=b + 1])
         ww = as_a(Float32(1.0), trace)
-    q_store(qq, i * 4, iw[OW_SF] != 0, q_normalized(Quat(wx, wy, wz, ww)))
+    q_store(qq, i * 4, iw[unsafe_offset=OW_SF] != 0, q_normalized(Quat(wx, wy, wz, ww)))
 
 
 @always_inline
 def quat_to_euler_item(qq: FPtr, aa: FPtr, iw: IPtr, i: Int):
     """SciPy `as_euler(seq)` (`_compute_euler_from_quat`) on the normalised quaternion."""
-    var quat = q_normalized(q_load(qq, i * _st(iw, 0), iw[OW_SF] != 0))
-    var extrinsic = iw[OW_EXTRINSIC] != 0
-    var ai = Int(iw[OW_AXI])
-    var aj = Int(iw[OW_AXJ])
-    var ak = Int(iw[OW_AXK])
+    var quat = q_normalized(q_load(qq, i * _st(iw, 0), iw[unsafe_offset=OW_SF] != 0))
+    var extrinsic = iw[unsafe_offset=OW_EXTRINSIC] != 0
+    var ai = Int(iw[unsafe_offset=OW_AXI])
+    var aj = Int(iw[unsafe_offset=OW_AXJ])
+    var ak = Int(iw[unsafe_offset=OW_AXK])
     # SciPy's algorithm is written for extrinsic sequences: an INTRINSIC sequence is reversed first, and its
     # first and third angles are written in each other's slot (angle_first = 2, angle_third = 0). The earlier body
     # reversed the extrinsic sequence instead and returned other angles for all 24 sequences (astro_check).
@@ -334,22 +334,22 @@ def quat_to_euler_item(qq: FPtr, aa: FPtr, iw: IPtr, i: Int):
     t0 = _wrap_once(t0)
     t1 = _wrap_once(t1)
     t2 = _wrap_once(t2)
-    if iw[OW_DEG] != 0:
+    if iw[unsafe_offset=OW_DEG] != 0:
         t0 = as_m(t0, AS_RAD)
         t1 = as_m(t1, AS_RAD)
         t2 = as_m(t2, AS_RAD)
-    aa[i * 3] = t0
-    aa[i * 3 + 1] = t1
-    aa[i * 3 + 2] = t2
+    aa[unsafe_offset=i * 3] = t0
+    aa[unsafe_offset=i * 3 + 1] = t1
+    aa[unsafe_offset=i * 3 + 2] = t2
 
 
 @always_inline
 def _axis_at(iw: IPtr, k: Int) -> Int:
     if k == 0:
-        return Int(iw[OW_AXI])
+        return Int(iw[unsafe_offset=OW_AXI])
     if k == 1:
-        return Int(iw[OW_AXJ])
-    return Int(iw[OW_AXK])
+        return Int(iw[unsafe_offset=OW_AXJ])
+    return Int(iw[unsafe_offset=OW_AXK])
 
 
 @always_inline
@@ -357,16 +357,16 @@ def euler_to_quat_item(ap: FPtr, qq: FPtr, iw: IPtr, i: Int):
     """SciPy `from_euler(seq, angles)` (`_elementary_quat_compose`): the elementary rotations of the sequence
     composed in its order, intrinsic on the right (q = q q_k), extrinsic on the left (q = q_k q). The angles are
     not reduced (SciPy does not reduce them; the half angles must stay within Cephes' |x| < 8192)."""
-    var nax = Int(iw[OW_NAXES])
-    var deg = iw[OW_DEG] != 0
-    var extrinsic = iw[OW_EXTRINSIC] != 0
+    var nax = Int(iw[unsafe_offset=OW_NAXES])
+    var deg = iw[unsafe_offset=OW_DEG] != 0
+    var extrinsic = iw[unsafe_offset=OW_EXTRINSIC] != 0
     var b = i * _st(iw, 0)
-    var a0 = ap[b]
+    var a0 = ap[unsafe_offset=b]
     if deg:
         a0 = as_m(a0, AS_DEG)
     var q = q_axis_angle(_axis_at(iw, 0), a0)
     for k in range(1, nax):  # small-loop(at most 3 elementary rotations)
-        var ak = ap[b + k]
+        var ak = ap[unsafe_offset=b + k]
         if deg:
             ak = as_m(ak, AS_DEG)
         var e = q_axis_angle(_axis_at(iw, k), ak)
@@ -374,4 +374,4 @@ def euler_to_quat_item(ap: FPtr, qq: FPtr, iw: IPtr, i: Int):
             q = q_mul(e, q)
         else:
             q = q_mul(q, e)
-    q_store(qq, i * 4, iw[OW_SF] != 0, q)
+    q_store(qq, i * 4, iw[unsafe_offset=OW_SF] != 0, q)

@@ -77,14 +77,14 @@ def fb_nearest_other_kernel[DMAX: Int, MR: Bool = False, PPT: Int = 1](
     comptime for pp in range(PPT):
         if base_t + pp < Int(n_todo_in):
             live[pp] = True
-            var i = Int(todo[base_t + pp])
+            var i = Int(todo[unsafe_offset=base_t + pp])
             ii[pp] = i
-            ci[pp] = comp[i]
+            ci[pp] = comp[unsafe_offset=i]
             comptime if MR:
-                cri[pp] = core[i]
+                cri[pp] = core[unsafe_offset=i]
             comptime for t in range(DMAX):
                 if t < dim:
-                    xi[pp * DMAX + t] = x[i * dim + t]
+                    xi[pp * DMAX + t] = x[unsafe_offset=i * dim + t]
     var tile = stack_allocation[
         FB_TILE * DMAX, Float32, address_space=AddressSpace.SHARED
     ]()
@@ -104,22 +104,22 @@ def fb_nearest_other_kernel[DMAX: Int, MR: Bool = False, PPT: Int = 1](
             var jj = j0 + e // DMAX
             var tt = e % DMAX
             if jj < m and tt < dim:
-                tile[e] = x[jj * dim + tt]
+                tile[unsafe_offset=e] = x[unsafe_offset=jj * dim + tt]
             else:
-                tile[e] = 0.0
+                tile[unsafe_offset=e] = 0.0
             e += FB_TPB
         if Int(thread_idx.x) < FB_TILE:
             var jj = j0 + Int(thread_idx.x)
-            tcomp[Int(thread_idx.x)] = comp[jj] if jj < m else Int32(-1)
+            tcomp[unsafe_offset=Int(thread_idx.x)] = comp[unsafe_offset=jj] if jj < m else Int32(-1)
             comptime if MR:
-                tcore[Int(thread_idx.x)] = core[jj] if jj < m else Float32(0)
+                tcore[unsafe_offset=Int(thread_idx.x)] = core[unsafe_offset=jj] if jj < m else Float32(0)
         barrier()
         var jn = min(FB_TILE, m - j0)
         for u in range(jn):
-            var cu = tcomp[u]
+            var cu = tcomp[unsafe_offset=u]
             var dd = SIMD[DType.float32, PPT](0)
             comptime for t in range(DMAX):
-                var tv = tile[u * DMAX + t]
+                var tv = tile[unsafe_offset=u * DMAX + t]
                 comptime for pp in range(PPT):
                     var df = xi[pp * DMAX + t] - tv
                     dd[pp] += df * df
@@ -129,7 +129,7 @@ def fb_nearest_other_kernel[DMAX: Int, MR: Bool = False, PPT: Int = 1](
                     comptime if MR:
                         # Mutual reachability (reachability.cuh:222-255):
                         # max(core_j, max(core_i, (1/alpha) * d)).
-                        v = max(tcore[u], max(cri[pp], inv_alpha * sqrt(v)))
+                        v = max(tcore[unsafe_offset=u], max(cri[pp], inv_alpha * sqrt(v)))
                     # Exponent bits, not a float compare: FAST arithmetic
                     # may assume no inf / NaN and fold the compare away.
                     if (bitcast[DType.uint32](v) & 0x7F800000) == 0x7F800000:
@@ -141,8 +141,8 @@ def fb_nearest_other_kernel[DMAX: Int, MR: Bool = False, PPT: Int = 1](
         j0 += FB_TILE
     comptime for pp in range(PPT):
         if live[pp]:
-            best_d[ii[pp]] = bd[pp]
-            best_j[ii[pp]] = Int32(-2) if bad[pp] else bj[pp]
+            best_d[unsafe_offset=ii[pp]] = bd[pp]
+            best_j[unsafe_offset=ii[pp]] = Int32(-2) if bad[pp] else bj[pp]
 
 
 def _fb_search(
@@ -263,23 +263,23 @@ def _fbr_tid() -> Int:
 def fbr_iota_kernel(a: _FI, b: _FI, n: Int32):
     var i = _fbr_tid()
     if i < Int(n):
-        a[i] = Int32(i)
-        b[i] = Int32(i)
+        a[unsafe_offset=i] = Int32(i)
+        b[unsafe_offset=i] = Int32(i)
 
 
 def fbr_iota1_kernel(a: _FI, n: Int32):
     var i = _fbr_tid()
     if i < Int(n):
-        a[i] = Int32(i)
+        a[unsafe_offset=i] = Int32(i)
 
 
 def fbr_phase_b_bound_kernel(todo: _FI, n_todo: Int32, comp: _FI, bd: _FF, bj: _FI, ub: _FI):
     """Phase A's exact values join their component's bound."""
     var t = _fbr_tid()
     if t < Int(n_todo):
-        var i = Int(todo[t])
-        if Int(bj[i]) >= 0:
-            _ = Atomic.min(ub + Int(comp[i]), _fbits(bd[i]))
+        var i = Int(todo[unsafe_offset=t])
+        if Int(bj[unsafe_offset=i]) >= 0:
+            _ = Atomic.min(ub.unsafe_offset(Int(comp[unsafe_offset=i])), _fbits(bd[unsafe_offset=i]))
 
 
 def fbr_phase_b_list_kernel(
@@ -291,17 +291,17 @@ def fbr_phase_b_list_kernel(
     length, cnt[1] the dropped count."""
     var t = _fbr_tid()
     if t < Int(n_defer):
-        var i = Int(defer[t])
-        var ri = Int(comp[i])
+        var i = Int(defer[unsafe_offset=t])
+        var ri = Int(comp[unsafe_offset=i])
         var lb = Float32(0)
-        if Int(bj[i]) >= 0:
-            lb = bd[i]
-        if lb > _ffrom(ub[ri]):
-            dropped[i] = Int32(1)
-            _ = Atomic.fetch_add(cnt + 1, Int32(1))
+        if Int(bj[unsafe_offset=i]) >= 0:
+            lb = bd[unsafe_offset=i]
+        if lb > _ffrom(ub[unsafe_offset=ri]):
+            dropped[unsafe_offset=i] = Int32(1)
+            _ = Atomic.fetch_add(cnt.unsafe_offset(1), Int32(1))
         else:
             var p = Atomic.fetch_add(cnt, Int32(1))
-            listb[Int(p)] = Int32(i)
+            listb[unsafe_offset=Int(p)] = Int32(i)
 
 
 def fbr_edge_pass_kernel(
@@ -314,25 +314,25 @@ def fbr_edge_pass_kernel(
     var i = _fbr_tid()
     if i >= Int(m_in):
         return
-    var j = Int(bj[i])
+    var j = Int(bj[unsafe_offset=i])
     if stage == Int32(0) and j == -2:
         _ = Atomic.min(err, Int32(i))
         return
-    if j < 0 or dropped[i] != Int32(0):
+    if j < 0 or dropped[unsafe_offset=i] != Int32(0):
         return
-    var c = Int(comp[i])
-    var db = _fbits(bd[i])
+    var c = Int(comp[unsafe_offset=i])
+    var db = _fbits(bd[unsafe_offset=i])
     if stage == Int32(0):
-        _ = Atomic.min(cbd + c, db)
+        _ = Atomic.min(cbd.unsafe_offset(c), db)
         return
-    if db != cbd[c]:
+    if db != cbd[unsafe_offset=c]:
         return
     var a = Int32(min(i, j))
     if stage == Int32(1):
-        _ = Atomic.min(cba + c, a)
+        _ = Atomic.min(cba.unsafe_offset(c), a)
         return
-    if a == cba[c]:
-        _ = Atomic.min(cbb + c, Int32(max(i, j)))
+    if a == cba[unsafe_offset=c]:
+        _ = Atomic.min(cbb.unsafe_offset(c), Int32(max(i, j)))
 
 
 def fbr_keep_kernel(m_in: Int32, comp: _FI, cba: _FI, cbb: _FI, keep: _FI, scan: _FI):
@@ -342,16 +342,16 @@ def fbr_keep_kernel(m_in: Int32, comp: _FI, cba: _FI, cbb: _FI, keep: _FI, scan:
     if c >= Int(m_in):
         return
     var k = Int32(0)
-    var a = cba[c]
+    var a = cba[unsafe_offset=c]
     if a != FBR_NONE:
-        var b = cbb[c]
-        var ca = Int(comp[Int(a)])
-        var o = ca if ca != c else Int(comp[Int(b)])
+        var b = cbb[unsafe_offset=c]
+        var ca = Int(comp[unsafe_offset=Int(a)])
+        var o = ca if ca != c else Int(comp[unsafe_offset=Int(b)])
         k = Int32(1)
-        if cba[o] == a and cbb[o] == b and o < c:
+        if cba[unsafe_offset=o] == a and cbb[unsafe_offset=o] == b and o < c:
             k = Int32(0)
-    keep[c] = k
-    scan[c] = k
+    keep[unsafe_offset=c] = k
+    scan[unsafe_offset=c] = k
 
 
 def fbr_write_edges_kernel(
@@ -365,30 +365,30 @@ def fbr_write_edges_kernel(
     if c >= m:
         return
     if c == m - 1:
-        total[0] = scan[c] + keep[c]
-    if keep[c] != Int32(0):
-        var e = Int(base) + Int(scan[c])
+        total[unsafe_offset=0] = scan[unsafe_offset=c] + keep[unsafe_offset=c]
+    if keep[unsafe_offset=c] != Int32(0):
+        var e = Int(base) + Int(scan[unsafe_offset=c])
         if e >= Int(cap):
             return  # the host refuses the round by its count
-        es[e] = cba[c]
-        ed[e] = cbb[c]
-        ew[e] = UInt32(Int(cbd[c]))
+        es[unsafe_offset=e] = cba[unsafe_offset=c]
+        ed[unsafe_offset=e] = cbb[unsafe_offset=c]
+        ew[unsafe_offset=e] = UInt32(Int(cbd[unsafe_offset=c]))
 
 
 def fbr_label_hook_kernel(m_in: Int32, keep: _FI, comp: _FI, cba: _FI, cbb: _FI, lab: _FI, flag: _FI):
     """Both ends of a kept edge take the smaller of their labels."""
     var c = _fbr_tid()
-    if c >= Int(m_in) or keep[c] == Int32(0):
+    if c >= Int(m_in) or keep[unsafe_offset=c] == Int32(0):
         return
-    var c1 = Int(comp[Int(cba[c])])
-    var c2 = Int(comp[Int(cbb[c])])
-    var l1 = lab[c1]
-    var l2 = lab[c2]
+    var c1 = Int(comp[unsafe_offset=Int(cba[unsafe_offset=c])])
+    var c2 = Int(comp[unsafe_offset=Int(cbb[unsafe_offset=c])])
+    var l1 = lab[unsafe_offset=c1]
+    var l2 = lab[unsafe_offset=c2]
     if l1 != l2:
         var lo = min(l1, l2)
-        _ = Atomic.min(lab + c1, lo)
-        _ = Atomic.min(lab + c2, lo)
-        flag[0] = Int32(1)
+        _ = Atomic.min(lab.unsafe_offset(c1), lo)
+        _ = Atomic.min(lab.unsafe_offset(c2), lo)
+        flag[unsafe_offset=0] = Int32(1)
 
 
 def fbr_label_jump_kernel(m_in: Int32, lab: _FI, flag: _FI):
@@ -396,17 +396,17 @@ def fbr_label_jump_kernel(m_in: Int32, lab: _FI, flag: _FI):
     var c = _fbr_tid()
     if c >= Int(m_in):
         return
-    var l = lab[c]
-    var ll = lab[Int(l)]
+    var l = lab[unsafe_offset=c]
+    var ll = lab[unsafe_offset=Int(l)]
     if ll < l:
-        _ = Atomic.min(lab + c, ll)
-        flag[0] = Int32(1)
+        _ = Atomic.min(lab.unsafe_offset(c), ll)
+        flag[unsafe_offset=0] = Int32(1)
 
 
 def fbr_relabel_kernel(m_in: Int32, comp: _FI, lab: _FI):
     var i = _fbr_tid()
     if i < Int(m_in):
-        comp[i] = lab[Int(comp[i])]
+        comp[unsafe_offset=i] = lab[unsafe_offset=Int(comp[unsafe_offset=i])]
 
 
 def fbr_plan_bound_kernel(m_in: Int32, comp: _FI, bd: _FF, bj: _FI, dropped: _FI, listed: _FI, ub: _FI):
@@ -416,14 +416,14 @@ def fbr_plan_bound_kernel(m_in: Int32, comp: _FI, bd: _FF, bj: _FI, dropped: _FI
     var i = _fbr_tid()
     if i >= Int(m_in):
         return
-    var ri = comp[i]
-    var j = Int(bj[i])
-    dropped[i] = Int32(0)
-    if j < 0 or comp[j] == ri:
-        listed[i] = Int32(1)
+    var ri = comp[unsafe_offset=i]
+    var j = Int(bj[unsafe_offset=i])
+    dropped[unsafe_offset=i] = Int32(0)
+    if j < 0 or comp[unsafe_offset=j] == ri:
+        listed[unsafe_offset=i] = Int32(1)
     else:
-        listed[i] = Int32(0)
-        _ = Atomic.min(ub + Int(ri), _fbits(bd[i]))
+        listed[unsafe_offset=i] = Int32(0)
+        _ = Atomic.min(ub.unsafe_offset(Int(ri)), _fbits(bd[unsafe_offset=i]))
 
 
 def fbr_plan_pass_kernel(
@@ -436,31 +436,31 @@ def fbr_plan_pass_kernel(
     stage 2 lists the point for phase A (that index; cnt[0]) or phase B
     (cnt[1])."""
     var i = _fbr_tid()
-    if i >= Int(m_in) or listed[i] == Int32(0):
+    if i >= Int(m_in) or listed[unsafe_offset=i] == Int32(0):
         return
-    var ri = Int(comp[i])
+    var ri = Int(comp[unsafe_offset=i])
     var lb = Float32(0)
-    if Int(bj[i]) >= 0:
-        lb = bd[i]
+    if Int(bj[unsafe_offset=i]) >= 0:
+        lb = bd[unsafe_offset=i]
     if stage == Int32(0):
-        if lb > _ffrom(ub[ri]):
-            dropped[i] = Int32(1)
-            _ = Atomic.fetch_add(cnt + 2, Int32(1))
+        if lb > _ffrom(ub[unsafe_offset=ri]):
+            dropped[unsafe_offset=i] = Int32(1)
+            _ = Atomic.fetch_add(cnt.unsafe_offset(2), Int32(1))
         else:
-            _ = Atomic.min(minlb + ri, _fbits(lb))
+            _ = Atomic.min(minlb.unsafe_offset(ri), _fbits(lb))
         return
-    if dropped[i] != Int32(0):
+    if dropped[unsafe_offset=i] != Int32(0):
         return
     if stage == Int32(1):
-        if _fbits(lb) == minlb[ri]:
-            _ = Atomic.min(arg + ri, Int32(i))
+        if _fbits(lb) == minlb[unsafe_offset=ri]:
+            _ = Atomic.min(arg.unsafe_offset(ri), Int32(i))
         return
-    if Int(arg[ri]) == i:
+    if Int(arg[unsafe_offset=ri]) == i:
         var p = Atomic.fetch_add(cnt, Int32(1))
-        todo[Int(p)] = Int32(i)
+        todo[unsafe_offset=Int(p)] = Int32(i)
     else:
-        var q = Atomic.fetch_add(cnt + 1, Int32(1))
-        defer[Int(q)] = Int32(i)
+        var q = Atomic.fetch_add(cnt.unsafe_offset(1), Int32(1))
+        defer[unsafe_offset=Int(q)] = Int32(i)
 
 
 def fbr_gather_edges_kernel(
@@ -472,13 +472,13 @@ def fbr_gather_edges_kernel(
     var t = _fbr_tid()
     if t >= Int(ne_in):
         return
-    var e = Int(order[t])
-    rows[t] = es[e]
-    cols[t] = ed[e]
-    var w = bitcast[DType.float32](ew[e])
+    var e = Int(order[unsafe_offset=t])
+    rows[unsafe_offset=t] = es[unsafe_offset=e]
+    cols[unsafe_offset=t] = ed[unsafe_offset=e]
+    var w = bitcast[DType.float32](ew[unsafe_offset=e])
     if root != Int32(0):
         w = sqrt(w)
-    w_out[t] = w
+    w_out[unsafe_offset=t] = w
 
 
 def _fbr_read(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], count: Int) raises -> List[Int]:
@@ -488,7 +488,7 @@ def _fbr_read(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], count: Int
     ctx.synchronize()
     var out = List[Int](capacity=count)
     for k in range(count):
-        out.append(Int(h.unsafe_ptr()[k]))
+        out.append(Int(h.unsafe_ptr()[unsafe_offset=k]))
     _ = h^
     return out^
 
@@ -693,7 +693,7 @@ def fast_euclidean_mst(
         var keys_d = ctx.enqueue_create_buffer[DType.uint32](ne)
         ctx.enqueue_copy(dst_buf=keys_d, src_buf=ew_d.create_sub_buffer[DType.uint32](0, ne))
         ctx.enqueue_function[fbr_iota_kernel](
-            order_d.unsafe_ptr().bitcast[Int32](), tv.unsafe_ptr().bitcast[Int32](), Int32(ne),
+            order_d.unsafe_ptr().unsafe_bitcast[Int32](), tv.unsafe_ptr().unsafe_bitcast[Int32](), Int32(ne),
             grid_dim=_fbr_grid(ne), block_dim=FBR_TPB,
         )
         fast_radix_sort_pairs_u32(ctx, ne, keys_d, order_d, tk, tv, counts)

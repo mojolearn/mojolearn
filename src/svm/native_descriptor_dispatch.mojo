@@ -58,11 +58,11 @@ def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         unsafe_memcpy(dest=sip, src=result.support_idx.unsafe_ptr(), count=result.n_support)
         copy_f32(result.support_matrix.unsafe_ptr(), smp, result.n_support * d)
         var info = ip
-        info[0] = Float64(result.b)
-        info[1] = Float64(result.n_support)
-        info[2] = Float64(result.n_iter)
-        info[3] = Float64(result.label0)
-        info[4] = Float64(result.label1)
+        info[unsafe_offset=0] = Float64(result.b)
+        info[unsafe_offset=1] = Float64(result.n_support)
+        info[unsafe_offset=2] = Float64(result.n_iter)
+        info[unsafe_offset=3] = Float64(result.label0)
+        info[unsafe_offset=4] = Float64(result.label1)
         return result.n_support
     var xp = f32_ptr(a[0])
     var optr = f32_ptr(a[3])
@@ -98,8 +98,8 @@ def svc_binary_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var f = List[Float64]()
         for i in range(nf):  # small-loop(named operation's five or six scalar words)
-            f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = svc_binary_operation(op, a, p, f)
+            f.append(fp[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = svc_binary_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

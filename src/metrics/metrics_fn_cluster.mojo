@@ -118,8 +118,8 @@ def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
     mapped through the side's class -> union table on the device. The answers written as `_cluster_pair` writes them;
     False when no input was kept (the caller then runs the host-input form). Once per call."""
     if op == FN_RAND or op == FN_ADJUSTED_RAND:
-        var st = fn_kept_raw(route, a[FA_TRUE], q[FI_TRUE_DTYPE], t, n)
-        var sp = fn_kept_raw(route, a[FA_PRED], q[FI_PRED_DTYPE], p, n)
+        var st = fn_kept_raw(route, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], t, n)
+        var sp = fn_kept_raw(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], p, n)
         if st < 0 and sp < 0:
             return False
         var kept = MetricKeptInputs()
@@ -136,8 +136,8 @@ def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
     # of the narrowed words are the codes of the caller's int64 ones)
     var ca = fn_lab(t, MEMBER_I32, n, "labels_true")
     var cb = fn_lab(p, MEMBER_I32, n, "labels_pred")
-    var st = fn_kept_codes(route, a[FA_TRUE], q[FI_TRUE_DTYPE], ca.codes, n)
-    var sp = fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], cb.codes, n)
+    var st = fn_kept_codes(route, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], ca.codes, n)
+    var sp = fn_kept_codes(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], cb.codes, n)
     if st < 0 and sp < 0:
         return False
     _pair_union_run(op, a, f, entry, ca, cb, st, sp, n, beta)
@@ -161,7 +161,7 @@ def _pair_union_run(op: Int, a: FnWords, f: FnFloats, entry: EntryRef, ca: FnLab
     if op != FN_RAND and op != FN_ADJUSTED_RAND:
         ints = [n, 0, merged.count() - 1]
         if op == FN_V_MEASURE or op == FN_HCV:
-            floats.append(f[FF_PARAM] if op == FN_HCV else beta)
+            floats.append(f[unsafe_offset=FF_PARAM] if op == FN_HCV else beta)
     var values = List[Float64]()
     _ = cluster_slots_run(entry, _ms_pair_op(op), kept, addrs, ints, floats, List[Int](), values)
     _ = len(kept.slots)
@@ -176,12 +176,12 @@ def _pair_union_run(op: Int, a: FnWords, f: FnFloats, entry: EntryRef, ca: FnLab
 def _pair_side_lent(a: FnWords, q: FnWords, which: Int, n: Int, name: String) raises -> FnLab:
     """One side of a pair of which a side is lent on the device (`_cluster_pair_lent`), with `fn_i32_labels`' refusals in
     its order and words: the shape, then for int64 labels the int32 range (the sorted classes' two ends)."""
-    var dtype = q[FI_TRUE_DTYPE] if which == FA_TRUE else q[FI_PRED_DTYPE]
-    var cols = fn_label_cols(q[FI_TRUE_COLS] if which == FA_TRUE else q[FI_PRED_COLS], dtype)
+    var dtype = q[unsafe_offset=FI_TRUE_DTYPE] if which == FA_TRUE else q[unsafe_offset=FI_PRED_DTYPE]
+    var cols = fn_label_cols(q[unsafe_offset=FI_TRUE_COLS] if which == FA_TRUE else q[unsafe_offset=FI_PRED_COLS], dtype)
     if dtype != MEMBER_I32 and dtype != MEMBER_I64:
         # a float or TEXT side is a host array (the schema lends int32 and int64 alone): its int32 words' codes
         var held = List[Int32]()
-        var words = fn_i32_labels(a[which], dtype, n, cols, name, held)
+        var words = fn_i32_labels(a[unsafe_offset=which], dtype, n, cols, name, held)
         var side = fn_lab(words, MEMBER_I32, n, name)
         _ = len(held)  # read through its address above
         return side^
@@ -208,19 +208,19 @@ def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     schema refused a non-number), the table's typed run. mutual_info_score's contingency= and fowlkes_mallows_score's
     sparse= are refused by the schema in the door's words (mcls_cluster_door.mojo:758-769); fowlkes_mallows_score
     with both vectors empty answers 0.0 before any conversion (:770-781)."""
-    var n = q[FI_N]
+    var n = q[unsafe_offset=FI_N]
     if op == FN_FOWLKES_MALLOWS and n == 0:
         fn_scalar(a, FA_OUT0, 0.0)
         return 0
-    if a[FA_TRUE] < 0 or a[FA_PRED] < 0:
-        return _cluster_pair_lent(op, a, q, f, _table(a), n, f[FF_PARAM] if op == FN_V_MEASURE else 1.0)
+    if a[unsafe_offset=FA_TRUE] < 0 or a[unsafe_offset=FA_PRED] < 0:
+        return _cluster_pair_lent(op, a, q, f, _table(a), n, f[unsafe_offset=FF_PARAM] if op == FN_V_MEASURE else 1.0)
     var held_t = List[Int32]()
     var held_p = List[Int32]()
-    var t = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]),
+    var t = fn_i32_labels(a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], n, fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]),
                           "labels_true", held_t)
-    var p = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], n, fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]),
+    var p = fn_i32_labels(a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], n, fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]),
                           "labels_pred", held_p)
-    var beta = f[FF_PARAM] if op == FN_V_MEASURE else 1.0
+    var beta = f[unsafe_offset=FF_PARAM] if op == FN_V_MEASURE else 1.0
     var entry = _table(a)
     var route = fn_route(a, q)
     if fn_kept_open(route):
@@ -232,7 +232,7 @@ def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
             _ = len(held_p)
             return 0
     if op == FN_HCV:
-        var hcv = cluster_hcv_run(entry, t, p, n, f[FF_PARAM])
+        var hcv = cluster_hcv_run(entry, t, p, n, f[unsafe_offset=FF_PARAM])
         fn_scalar(a, FA_OUT0, hcv[0])
         fn_scalar(a, FA_OUT1, hcv[1])
         fn_scalar(a, FA_OUT2, hcv[2])
@@ -249,14 +249,14 @@ def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
 def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """base: None, or a number (FF_PARAM; FF_PARAM2 is 1.0 when given). The nats, then
     `log(exp(value), base)` with the pinned binary64 exp and log (checks/numerics.mojo) and their refusals."""
-    var n = q[FI_N]
+    var n = q[unsafe_offset=FI_N]
     var held = List[Int32]()
-    var cols = fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE])
+    var cols = fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE])
     var kept = MetricKeptInputs()
     var lab: Int
     var lo: Int
     var hi: Int
-    if a[FA_TRUE] < 0:
+    if a[unsafe_offset=FA_TRUE] < 0:
         # lent on the device (lane w911): the range from the sorted classes' two ends, the kernel's words the labels
         # themselves (int32 where they lie; int64 as their codes mapped to the class values on the device)
         fn_i32_shape(n, cols, "clustering")
@@ -264,13 +264,13 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var table = fn_i32_table(side, "clustering")
         lo = Int(table[0])
         hi = Int(table[len(table) - 1])
-        lab = a[FA_TRUE]
-        if q[FI_TRUE_DTYPE] == MEMBER_I32:
+        lab = a[unsafe_offset=FA_TRUE]
+        if q[unsafe_offset=FI_TRUE_DTYPE] == MEMBER_I32:
             kept.add(lab, fold_x_slot(lab), List[Int32]())
         else:
             kept.add(lab, side.slot, table^)
     else:
-        lab = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, cols, "clustering", held)
+        lab = fn_i32_labels(a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], n, cols, "clustering", held)
         var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=lab)
         lo = Int(mcls_min_i32(words, n))
         hi = Int(mcls_max_i32(words, n))
@@ -279,7 +279,7 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     # table's device-input form (MS_ENTROPY, the same kernel); else the host-input operation, as before
     var route = fn_route(a, q)
     if lab > 0 and fn_kept_open(route):
-        var slot = fn_kept_raw(route, a[FA_TRUE], q[FI_TRUE_DTYPE], lab, n)
+        var slot = fn_kept_raw(route, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], lab, n)
         if slot >= 0:
             kept.add(lab, slot, List[Int32]())
     var value: Float64
@@ -296,7 +296,7 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         # copies).
         value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, lab, 0, n, lo, hi)
     _ = len(held)  # read through its address above
-    if f[FF_PARAM2] == 0.0:
+    if f[unsafe_offset=FF_PARAM2] == 0.0:
         fn_scalar(a, FA_OUT0, value)
         return 0
     var e = portable_exp64(value)
@@ -305,7 +305,7 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if e <= 0.0:
         raise Error("ValueError: math domain error")
     var top = portable_log64(e)
-    var base = f[FF_PARAM]
+    var base = f[unsafe_offset=FF_PARAM]
     if base <= 0.0:
         raise Error("ValueError: math domain error")
     var bottom = portable_log64(base)
@@ -330,15 +330,15 @@ def _kl(a: FnWords, q: FnWords) raises -> Int:
     bindings/metrics_vector_input_pyapi_unpack.mojo `metric_f32_vector`: any numeric dtype cast to float32, the
     vector rule, empty refused, finiteness scanned by the schema; audit-p3-f1b: the lane refused float64 in the LIST
     loader's words and refused a column); then negative entries refused here in the door's order."""
-    var n = q[FI_N]
-    if q[FI_TRUE_COLS] > 1:
-        raise Error("ValueError: mojolearn metrics: P must be 1-D, got shape (" + String(n) + ", " + String(q[FI_TRUE_COLS]) + ")")
+    var n = q[unsafe_offset=FI_N]
+    if q[unsafe_offset=FI_TRUE_COLS] > 1:
+        raise Error("ValueError: mojolearn metrics: P must be 1-D, got shape (" + String(n) + ", " + String(q[unsafe_offset=FI_TRUE_COLS]) + ")")
     if n == 0:
         raise Error("ValueError: mojolearn metrics: P is empty")
-    if q[FI_PRED_COLS] > 1:
-        raise Error("ValueError: mojolearn metrics: Q must be 1-D, got shape (" + String(n) + ", " + String(q[FI_PRED_COLS]) + ")")
-    var pa = a[FA_TRUE]
-    var qa = a[FA_PRED]
+    if q[unsafe_offset=FI_PRED_COLS] > 1:
+        raise Error("ValueError: mojolearn metrics: Q must be 1-D, got shape (" + String(n) + ", " + String(q[unsafe_offset=FI_PRED_COLS]) + ")")
+    var pa = a[unsafe_offset=FA_TRUE]
+    var qa = a[unsafe_offset=FA_PRED]
     if _has_negative(pa, n):
         raise Error("ValueError: mojolearn kl_divergence: P has a negative entry; pass probabilities that "
                     + "are all >= 0")
@@ -377,24 +377,24 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     float32 coefficients (FA_OUT1, an array of n: the call's dst or its RESULT), silhouette_score their mean
     (FA_OUT0)."""
     var caller = String("silhouette_samples") if samples else String("silhouette_score")
-    var rows = q[FI_N]
-    var cols = q[FI_COLS]
+    var rows = q[unsafe_offset=FI_N]
+    var cols = q[unsafe_offset=FI_COLS]
     var held = List[Int32]()
     var mapped = List[Int32]()
     var k: Int
     var lent_codes = -1
-    var cols_l = fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE])
-    if a[FA_PRED] < 0:
+    var cols_l = fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE])
+    if a[unsafe_offset=FA_PRED] < 0:
         # labels lent on the device (lane w911): the same order rule there (metrics/metrics_fn_lent.mojo `fn_lab_of`)
         fn_i32_shape(rows, cols_l, "labels")
         var side = fn_lab_of(a, q, FA_PRED, rows, "labels")
-        if q[FI_PRED_DTYPE] == MEMBER_I64:
+        if q[unsafe_offset=FI_PRED_DTYPE] == MEMBER_I64:
             _ = fn_i32_table(side, "labels")
         k = side.classes.count()
         lent_codes = side.slot
         mapped = List[Int32](length=1, fill=Int32(0))  # its address names the slot to the run: never read
     else:
-        var lab = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], rows, cols_l, "labels", held)
+        var lab = fn_i32_labels(a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], rows, cols_l, "labels", held)
         # `_labels.encode_labels(lab)`: the signed encoder over the int32 labels (only k is read)
         var store = List[Int32](unsafe_uninit_length=max(rows, 1))
         mapped = List[Int32](unsafe_uninit_length=max(rows, 1))
@@ -402,11 +402,11 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
         _ = len(store)  # written through its address above
     if k < 0:
         raise Error("RuntimeError: prepare_targets refused integer labels")
-    var chunk = q[FI_K]
+    var chunk = q[unsafe_offset=FI_K]
     if chunk < 1:
         raise Error("ValueError: mojolearn " + caller + ": chunksize must be at least 1, got " + String(chunk))
     var scores = List[Float32]()
-    var sa = a[FA_OUT1]
+    var sa = a[unsafe_offset=FA_OUT1]
     # silhouette_samples of a call lent an array on the device and given no dst (address 0: core/function_call.mojo
     # `_answered_there`): the coefficients stay there, a device field of the RESULT minted below (lane w911)
     var stays = samples and sa == 0
@@ -427,22 +427,22 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     var kept = MetricKeptInputs()
     var codes_at = Int(mapped.unsafe_ptr())
     var keeping = fn_kept_open(route)
-    fn_kept_buffer(route, keeping, a[FA_TRUE], rows * cols, kept)
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_TRUE], rows * cols, kept)
     if lent_codes >= 0:
         kept.add(codes_at, lent_codes, List[Int32]())
     elif keeping:
-        kept.add(codes_at, fn_kept_signed(route, a[FA_PRED], q[FI_PRED_DTYPE], codes_at, rows), List[Int32]())
+        kept.add(codes_at, fn_kept_signed(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], codes_at, rows), List[Int32]())
     var mean: Float64
     if kept.active():
         var values = List[Float64]()
-        var addrs: List[Int] = [a[FA_TRUE], codes_at]
+        var addrs: List[Int] = [a[unsafe_offset=FA_TRUE], codes_at]
         var ints: List[Int] = [rows, cols, k, chunk, 0]
         var outs: List[Int] = [sa]
         _ = cluster_slots_run(entry, MS_SILHOUETTE, kept, addrs, ints, List[Float64](), outs, values)
         _ = len(kept.slots)
         mean = values[0]
     else:
-        mean = cluster_silhouette_run(entry, a[FA_TRUE], codes_at, rows, cols, k, chunk, sa)
+        mean = cluster_silhouette_run(entry, a[unsafe_offset=FA_TRUE], codes_at, rows, cols, k, chunk, sa)
     _ = len(mapped)  # read through its address above
     _ = len(scores)
     _ = len(held)
@@ -465,7 +465,7 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
 def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     """X (n x m) and X_embedded (n x d) float32 (cast and scanned by the schema in the door's words), metric (the
     schema's spelling 'euclidean', folded), n_neighbors (FI_K, `int()`), batch_size (FI_BATCH)."""
-    var batch = q[FI_BATCH]
+    var batch = q[unsafe_offset=FI_BATCH]
     if batch < 1:
         raise Error("ValueError: mojolearn trustworthiness: batch_size must be at least 1, got " + String(batch))
     var entry = _table(a)
@@ -476,18 +476,18 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     var kept = MetricKeptInputs()
     # (X_embedded lent at X's own address would be found as X's slot: then nothing is kept). Either lent on the device (lane
     # w911) is read from its own slot: the embedded k-NN then queries the slot's rows
-    fn_kept_buffer(route, a[FA_PRED] != a[FA_TRUE] and fn_kept_open(route), a[FA_TRUE], q[FI_N] * q[FI_COLS], kept)
-    fn_kept_buffer(route, False, a[FA_PRED], q[FI_N] * q[FI_D], kept)
+    fn_kept_buffer(route, a[unsafe_offset=FA_PRED] != a[unsafe_offset=FA_TRUE] and fn_kept_open(route), a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_N] * q[unsafe_offset=FI_COLS], kept)
+    fn_kept_buffer(route, False, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_N] * q[unsafe_offset=FI_D], kept)
     var value: Float64
     if kept.active():
         var values = List[Float64]()
-        var addrs: List[Int] = [a[FA_TRUE], a[FA_PRED]]
-        var ints: List[Int] = [q[FI_N], q[FI_COLS], q[FI_D], q[FI_K], batch, 0]
+        var addrs: List[Int] = [a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED]]
+        var ints: List[Int] = [q[unsafe_offset=FI_N], q[unsafe_offset=FI_COLS], q[unsafe_offset=FI_D], q[unsafe_offset=FI_K], batch, 0]
         _ = cluster_slots_run(entry, MS_TRUST, kept, addrs, ints, List[Float64](), List[Int](), values)
         _ = len(kept.slots)
         value = values[0]
     else:
-        value = cluster_trustworthiness_run(entry, a[FA_TRUE], a[FA_PRED], q[FI_N], q[FI_COLS], q[FI_D], q[FI_K],
+        value = cluster_trustworthiness_run(entry, a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_N], q[unsafe_offset=FI_COLS], q[unsafe_offset=FI_D], q[unsafe_offset=FI_K],
                                             batch)
     fn_scalar(a, FA_OUT0, value)
     return 0
@@ -501,12 +501,12 @@ def _clusterings(a: FnWords, q: FnWords, caller: String, mut ca: FnLab, mut cb: 
     clustering's rank rule, classes and codes (`mx_encode`: integer or TEXT labels), then the lengths in its words
     (audit-p3-f1b: labels_pred has its own row count in FI_PRED_ROWS; the lane refused each side's multilabel shape
     just before encoding it and left the lengths to the call surface's other words)."""
-    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "labels_true", caller)
-    fn_refuse_multilabel(fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "labels_pred", caller)
-    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "labels_true")
-    ca = fn_lab_of(a, q, FA_TRUE, q[FI_N], "labels_true")
-    fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "labels_pred")
-    cb = fn_lab_of(a, q, FA_PRED, q[FI_PRED_ROWS], "labels_pred")
+    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "labels_true", caller)
+    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_PRED_COLS], q[unsafe_offset=FI_PRED_DTYPE]), "labels_pred", caller)
+    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "labels_true")
+    ca = fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "labels_true")
+    fn_refuse_rank2(q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_DTYPE], "labels_pred")
+    cb = fn_lab_of(a, q, FA_PRED, q[unsafe_offset=FI_PRED_ROWS], "labels_pred")
     if ca.n != cb.n:
         raise Error("ValueError: mojolearn " + caller + ": labels_true and labels_pred must have the same length")
 
@@ -528,12 +528,12 @@ def _cluster_run(a: FnWords, q: FnWords, program: Int, ca: FnLab, cb: FnLab, has
     var route = fn_route(a, q)
     var kept = MetricKeptInputs()
     if ca.slot >= 0 or cb.slot >= 0 or fn_kept_open(route):  # (a side lent on the device, lane w911, or a scope)
-        var sa = fn_kept_lab(route, a[FA_TRUE], q[FI_TRUE_DTYPE], ca)
-        var sb = fn_kept_lab(route, a[FA_PRED], q[FI_PRED_DTYPE], cb)
+        var sa = fn_kept_lab(route, a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], ca)
+        var sb = fn_kept_lab(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], cb)
         kept.add(Int(ca.codes.unsafe_ptr()), sa, List[Int32]())
         kept.add(Int(cb.codes.unsafe_ptr()), sb, List[Int32]())
     cluster_request_run(route.with_kept(kept), program, Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()),
-                        q[FI_N], ka, kb, has_eps, eps, method, List[Int](), value, array)
+                        q[unsafe_offset=FI_N], ka, kb, has_eps, eps, method, List[Int](), value, array)
     _ = len(kept.slots)  # the run reads it through the route above
     _ = len(ca.codes)  # read through its address above
     _ = len(cb.codes)
@@ -544,8 +544,8 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     as TEXT at FA_POS_TEXT: 'int64' keeps the counts, 'int32' / 'float64' / 'float32' cast them, any other name
     is refused, `contingency_dtype_code`). The ka x kb "matrix" of the minted RESULT: binary64 with
     eps, else the requested dtype."""
-    var has_eps = f[FF_PARAM2] != 0.0
-    var sparse = q[FI_FORM] != 0
+    var has_eps = f[unsafe_offset=FF_PARAM2] != 0.0
+    var sparse = q[unsafe_offset=FI_FORM] != 0
     if has_eps and sparse:
         raise Error("ValueError: Cannot set 'eps' when sparse=True")
     if sparse:
@@ -560,10 +560,10 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if cells > CLU_MAX_CELLS:
         raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var code = -1
-    if a[FA_POS_TEXT] != 0:
+    if a[unsafe_offset=FA_POS_TEXT] != 0:
         # the lent dtype name: its byte count in FI_POS_LENGTH (the lent bytes carry no NUL); copied NUL-ended
         var name = FnClasses(True)
-        name.append_text(a[FA_POS_TEXT], q[FI_POS_LENGTH])
+        name.append_text(a[unsafe_offset=FA_POS_TEXT], q[unsafe_offset=FI_POS_LENGTH])
         code = contingency_dtype_code(name.item_text(0, False))
         if code < -1:
             raise Error("TypeError: contingency_matrix: dtype must be 'int64', 'int32', 'float64' or 'float32', got "
@@ -572,10 +572,10 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if has_eps or code < 0:
         # the counts (int64), or counts + eps (float64), written in place by the program (the door's own array)
         var dst = res.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
-        _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, dst)
+        _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, dst)
         return res.mint()
     var counts = List[Int64](length=max(cells, 1), fill=Int64(0))
-    _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
+    _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
     var dtype = MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32)
     var dst = res.matrix("matrix", dtype, ka, kb)
     mexp_cast_i64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())), cells,
@@ -611,7 +611,7 @@ def _mutual(a: FnWords, q: FnWords, ami: Bool) raises -> Int:
         fn_scalar(a, FA_OUT0, 0.0)
         return 0
     var score: Array[Float64, 1] = [0.0]
-    _cluster_run(a, q, CLU_AMI if ami else CLU_NMI, ca, cb, False, 0.0, q[FI_CHOICE], Int(score.unsafe_ptr()), 0)
+    _cluster_run(a, q, CLU_AMI if ami else CLU_NMI, ca, cb, False, 0.0, q[unsafe_offset=FI_CHOICE], Int(score.unsafe_ptr()), 0)
     fn_scalar(a, FA_OUT0, score[0])
     _ = score
     return 0
@@ -621,11 +621,11 @@ def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     """X (n x d float32: cast and scanned by the schema in `_cluster_inputs`' words), labels (`mx_encode`, named
     "labels": its rank rule, then its classes; audit-p3-f1b: its own row count, refused after the encoding in the
     door's words, metrics_exp_cluster_door.mojo:322-324), the label count rule, the program."""
-    var n = q[FI_N]
-    var d = q[FI_COLS]
+    var n = q[unsafe_offset=FI_N]
+    var d = q[unsafe_offset=FI_COLS]
     var caller = String("davies_bouldin_score") if db else String("calinski_harabasz_score")
-    fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "labels")
-    var lab = fn_lab_of(a, q, FA_PRED, q[FI_PRED_ROWS], "labels")
+    fn_refuse_rank2(q[unsafe_offset=FI_PRED_RANK], q[unsafe_offset=FI_PRED_DTYPE], "labels")
+    var lab = fn_lab_of(a, q, FA_PRED, q[unsafe_offset=FI_PRED_ROWS], "labels")
     if lab.n != n:
         raise Error("ValueError: mojolearn " + caller + ": X and labels have different numbers of rows")
     var k = lab.classes.count()
@@ -637,10 +637,10 @@ def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     var route = fn_route(a, q)
     var kept = MetricKeptInputs()
     var keeping = fn_kept_open(route)
-    fn_kept_buffer(route, keeping, a[FA_TRUE], n * d, kept)
+    fn_kept_buffer(route, keeping, a[unsafe_offset=FA_TRUE], n * d, kept)
     if keeping or lab.slot >= 0:  # (labels lent on the device, lane w911: their codes' slot)
-        kept.add(Int(lab.codes.unsafe_ptr()), fn_kept_lab(route, a[FA_PRED], q[FI_PRED_DTYPE], lab), List[Int32]())
-    cluster_request_run(route.with_kept(kept), CLU_DB if db else CLU_CH, a[FA_TRUE], Int(lab.codes.unsafe_ptr()), n,
+        kept.add(Int(lab.codes.unsafe_ptr()), fn_kept_lab(route, a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], lab), List[Int32]())
+    cluster_request_run(route.with_kept(kept), CLU_DB if db else CLU_CH, a[unsafe_offset=FA_TRUE], Int(lab.codes.unsafe_ptr()), n,
                         d, k, False, 0.0, 0, List[Int](), Int(score.unsafe_ptr()), 0)
     _ = len(kept.slots)  # the run reads it through the route above
     _ = len(lab.codes)  # read through its address above

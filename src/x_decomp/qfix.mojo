@@ -118,16 +118,16 @@ def lu_resid_ff_kernel(a: F32Ptr, x: F32Ptr, b: F32Ptr, r: F32Ptr, n_in: Int32, 
                     lo[q] = lo[q] + (s[1] + pe)
             j += QF_TPB
     comptime for q in range(QF_RT):
-        sh[t * QF_RT + q] = hi[q]
-        sl[t * QF_RT + q] = lo[q]
+        sh[unsafe_offset=t * QF_RT + q] = hi[q]
+        sl[unsafe_offset=t * QF_RT + q] = lo[q]
     barrier()
     var w = QF_TPB // 2
     while w > 0:
         if t < w:
             comptime for q in range(QF_RT):
-                var s = _two_sum(sh[t * QF_RT + q], sh[(t + w) * QF_RT + q])
-                sh[t * QF_RT + q] = s[0]
-                sl[t * QF_RT + q] = sl[t * QF_RT + q] + sl[(t + w) * QF_RT + q] + s[1]
+                var s = _two_sum(sh[unsafe_offset=t * QF_RT + q], sh[unsafe_offset=(t + w) * QF_RT + q])
+                sh[unsafe_offset=t * QF_RT + q] = s[0]
+                sl[unsafe_offset=t * QF_RT + q] = sl[unsafe_offset=t * QF_RT + q] + sl[unsafe_offset=(t + w) * QF_RT + q] + s[1]
         barrier()
         w = w // 2
     if t == 0 and i < n:
@@ -135,8 +135,8 @@ def lu_resid_ff_kernel(a: F32Ptr, x: F32Ptr, b: F32Ptr, r: F32Ptr, n_in: Int32, 
             var c = c0 + q
             if c < nrhs:
                 var bv = b.unsafe_load(i * nrhs + c)
-                var d = _two_sum(bv, -sh[q])
-                r.unsafe_store(i * nrhs + c, d[0] + (d[1] - sl[q]))
+                var d = _two_sum(bv, -sh[unsafe_offset=q])
+                r.unsafe_store(i * nrhs + c, d[0] + (d[1] - sl[unsafe_offset=q]))
 
 
 # (`lu_resid_run`, the host-buffer residual of LU_QFIX, is in the fast-only x_decomp/qfix_fast.mojo:

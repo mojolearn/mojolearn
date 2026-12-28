@@ -472,14 +472,14 @@ def sumsq_fold(p: FP, start: Int, n: Int, stride: Int) -> Float32:
     var k = 0
     if stride == 1:
         # scalar head up to a 16-byte boundary
-        while k < n and (Int(p + (start + k)) & 15) != 0:
+        while k < n and (Int(p.unsafe_offset(start + k)) & 15) != 0:
             var w = ld(p, start + k)
             acc = fma3(w, w, acc)
             k += 1
         while k + SUMSQ_STAGE <= n:
             var v = SIMD[DType.float32, SUMSQ_STAGE]()
             comptime for j in range(SUMSQ_STAGE // SUMSQ_VEC):
-                var q = (p + (start + k + j * SUMSQ_VEC)).load[width=SUMSQ_VEC, alignment=16]()
+                var q = (p.unsafe_offset(start + k + j * SUMSQ_VEC)).unsafe_load[width=SUMSQ_VEC, alignment=16]()
                 comptime for i in range(SUMSQ_VEC):
                     v[j * SUMSQ_VEC + i] = ftz(q[i])
             comptime for j in range(SUMSQ_STAGE):
@@ -854,7 +854,7 @@ def _cell_bwd_recurrent(t: Int, a: Args):
         var GH = gates_of(a.i0) * H
         var b = t // H
         var u = t - b * H
-        var acc = gemm_dot(a.p9 + a.i4, b * GH, 1, a.p11, u, H, GH, ld(a.p5, t))
+        var acc = gemm_dot(a.p9.unsafe_offset(a.i4), b * GH, 1, a.p11, u, H, GH, ld(a.p5, t))
         st(a.p5, t, acc)
     else:
         st(a.p5, t, Float32(0.0))
@@ -877,7 +877,7 @@ def op_cell_bwd_h_mask(t: Int, a: Args):
     the kernel and the lengths a re-pointed copy of the Args (the Apple GPU's gradients differed); both are now
     the kernel's own argument pointers, p3 + i5 the same pointer-plus-integer form as p9 + i4."""
     _cell_bwd_recurrent(t, a)
-    _cell_bwd_body(t, a, a.p3 + a.i5, a.p4, True)
+    _cell_bwd_body(t, a, a.p3.unsafe_offset(a.i5), a.p4, True)
 
 
 def op_gather_seq(t: Int, a: Args):

@@ -334,8 +334,8 @@ def _no_attribute(name: String) -> String:
 
 def _ets_spec(w: _F64P) raises -> String:
     """The model spec letters of the NEW words ("AAN" ...)."""
-    return (forecast_run_letter("AM", Int(w[2])) + forecast_run_letter("NA", Int(w[3]))
-        + forecast_run_letter("NAM", Int(w[4])))
+    return (forecast_run_letter("AM", Int(w[unsafe_offset=2])) + forecast_run_letter("NA", Int(w[unsafe_offset=3]))
+        + forecast_run_letter("NAM", Int(w[unsafe_offset=4])))
 
 
 def _ets_checks(slot: _SlotP, call: _CallP, n: Int, size: Int) raises -> Int:
@@ -344,7 +344,7 @@ def _ets_checks(slot: _SlotP, call: _CallP, n: Int, size: Int) raises -> Int:
     forecast_run_ets_check_n(n)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var spec = _ets_spec(w)
-    var m = Int(w[1])
+    var m = Int(w[unsafe_offset=1])
     var s = forecast_run_ets_season(spec, n, m)
     if forecast_run_ets_needs_positive(spec, s):
         var words = _F32P(unsafe_from_address=_series_addr(slot))
@@ -352,9 +352,9 @@ def _ets_checks(slot: _SlotP, call: _CallP, n: Int, size: Int) raises -> Int:
         if positive:
             positive = family_min_f32(words, size) > 0.0
         forecast_run_ets_check_positive(positive)
-    var damped = w[5] != 0.0
+    var damped = w[unsafe_offset=5] != 0.0
     forecast_run_ets_check_tiny(spec, s, n, damped)
-    var mask = Int(w[6])
+    var mask = Int(w[unsafe_offset=6])
     var alpha_free = (mask & 1) == 0
     var beta_free = forecast_run_letter(spec, 1) != "N" and (mask & 2) == 0
     var gamma_free = s != "N" and (mask & 8) == 0
@@ -472,7 +472,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         var held = List[Float32]()
         var sink = 0
         if not call[].dst.given() and call[].result_sink != 0:
-            var h_held = max(Int(_F64P(unsafe_from_address=call[].params)[0]), 0)
+            var h_held = max(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), 0)
             held = List[Float32](length=max(slot[].batch * h_held, 1), fill=0.0)
             call[].dst = MemberMatrix(Int(held.unsafe_ptr()), slot[].batch, h_held, MEMBER_F32)
             sink = call[].result_sink
@@ -489,7 +489,7 @@ def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var batch = slot[].batch
     var n = slot[].n
-    var season = Int(w[1])
+    var season = Int(w[unsafe_offset=1])
     var forecast = List[Float32](length=batch * h, fill=0.0)
     if slot[].info_ready:
         forecast_run_theta_forecast(call[].route.entry, _series_addr(slot),
@@ -509,9 +509,9 @@ def _theta_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32],
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var batch = slot[].batch
     info = List[Float32](length=batch * _THETA_INFO, fill=0.0)
-    var settings: List[Float64] = [w[5], w[6], w[7]]
+    var settings: List[Float64] = [w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7]]
     forecast_run_theta(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
-        Int(info.unsafe_ptr()), batch, slot[].n, h, Int(w[1]), Int(w[2]), w[3] != 0.0, Int(w[4]), settings)
+        Int(info.unsafe_ptr()), batch, slot[].n, h, Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), w[unsafe_offset=3] != 0.0, Int(w[unsafe_offset=4]), settings)
 
 
 def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
@@ -533,7 +533,7 @@ def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
         var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
         forecast = List[Float32](length=slot[].batch * steps, fill=0.0)
         forecast_run_ets_forecast(call[].route.entry, Int(slot[].last_states.unsafe_ptr()),
-            Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), slot[].batch, steps, Int(w[3]), slot[].letter,
+            Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), slot[].batch, steps, Int(w[unsafe_offset=3]), slot[].letter,
             _ets_states_m(slot))
     slot[].forecast = forecast^
     slot[].forecast_h = steps
@@ -556,12 +556,12 @@ def _ets_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], m
     info = List[Float32](length=batch * _ETS_INFO, fill=0.0)
     states = List[Float32](length=batch * m, fill=0.0)
     last = List[Float32](length=batch * ets_final_width(m), fill=0.0)
-    var words: List[Int] = [batch, slot[].n, h, Int(w[2]), Int(w[3]), Int(w[5]), Int(w[6]), slot[].letter, m]
-    var floats: List[Float64] = [w[7], w[8], w[9], w[10]]
-    if w[11] != 0.0:
+    var words: List[Int] = [batch, slot[].n, h, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(w[unsafe_offset=5]), Int(w[unsafe_offset=6]), slot[].letter, m]
+    var floats: List[Float64] = [w[unsafe_offset=7], w[unsafe_offset=8], w[unsafe_offset=9], w[unsafe_offset=10]]
+    if w[unsafe_offset=11] != 0.0:
         # The FAST stop's quality sweep, as the door's `_ets_predict` appends it.
-        words.append(Int(w[12]))
-        floats.append(w[13])
+        words.append(Int(w[unsafe_offset=12]))
+        floats.append(w[unsafe_offset=13])
     forecast_run_ets(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
         Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), Int(last.unsafe_ptr()), words, floats)
 
@@ -666,7 +666,7 @@ def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
         # the door's form reads `y` / `weights` as the info rows and seasonal states the predict writes: a C caller's
         # y or weights are never written
         raise Error("TypeError: " + _name(slot) + "." + method + "() takes no y or sample weights in the C library")
-    var h = Int(_F64P(unsafe_from_address=call[].params)[0])
+    var h = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if h < 0:
         # the schema's words (core/schema/forecast_seq.json h "min"), which refuse it first on the C path
         raise Error("ValueError: " + _name(slot) + "." + method + ": h must be a whole number of at least 0, got "
@@ -745,8 +745,8 @@ def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
         var states_at = Int(own_states.unsafe_ptr())
         var pair = List[Float32](length=2 * count, fill=0.0)
         var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-        var err = Int(w[2])
-        var trend = w[3] != 0.0
+        var err = Int(w[unsafe_offset=2])
+        var trend = w[unsafe_offset=3] != 0.0
         var season = slot[].letter
         var m = _ets_states_m(slot)
         var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
@@ -762,14 +762,14 @@ def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
                 var ring = List[Float32](length=m, fill=0.0)  # one series' seasonal states (once per task)
                 var r = FP(unsafe_from_address=Int(ring.unsafe_ptr()))
                 for s in range(unit * chunk, min((unit + 1) * chunk, b)):  # driver-loop: over the series of one task
-                    var row = info + s * _ETS_INFO
+                    var row = info.unsafe_offset(s * _ETS_INFO)
                     if season != 0:
                         for j in range(m):  # small-loop(one series' m seasonal states)
-                            ring[j] = states[s * m + j]
-                    ets_fitted(FP(unsafe_from_address=Int(y + s * n)), n, err, trend, season, m, r, row[0], row[1],
-                               row[8], row[2], row[3], row[4], FP(unsafe_from_address=Int(dst + s * n)))
+                            ring[j] = states[unsafe_offset=s * m + j]
+                    ets_fitted(FP(unsafe_from_address=Int(y.unsafe_offset(s * n))), n, err, trend, season, m, r, row[unsafe_offset=0], row[unsafe_offset=1],
+                               row[unsafe_offset=8], row[unsafe_offset=2], row[unsafe_offset=3], row[unsafe_offset=4], FP(unsafe_from_address=Int(dst.unsafe_offset(s * n))))
                     for t in range(n):  # native data loop (one series' observations)
-                        dst[count + s * n + t] = y[s * n + t] - dst[s * n + t]  # resid: y - fittedvalues
+                        dst[unsafe_offset=count + s * n + t] = y[unsafe_offset=s * n + t] - dst[unsafe_offset=s * n + t]  # resid: y - fittedvalues
                 _ = len(ring)  # read through `r` above (AGENTS.md part 6)
 
             host_parallelize(task, tasks)
@@ -951,7 +951,7 @@ def _outputs_named(slot: _SlotP, call: _CallP):
     call[].out_cols = 1
     if _option_count(call) < 1 or not slot[].fitted or not slot[].major:
         return
-    var h = Int(_F64P(unsafe_from_address=call[].params)[0])
+    var h = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if h >= 0:
         # (h 0: Python's empty series x 0 forecast; out_cols 0 is refused by the core's sizing in its words)
         call[].dst.rows = slot[].batch
@@ -982,19 +982,19 @@ def _new(call: _CallP) raises:
         raise Error("member ABI: a forecaster member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
     var count: Int
-    if w[0] == Float64(_KIND_THETA):
+    if w[unsafe_offset=0] == Float64(_KIND_THETA):
         count = _THETA_WORDS
         if call[].param_count != count:
             raise Error("member ABI: a theta member takes eight parameters")
-        if w[1] < 1.0 or w[2] < -1.0 or w[2] > 3.0 or (w[3] != 0.0 and w[3] != 1.0) or w[4] < 0.0 or w[4] > 7.0:
+        if w[unsafe_offset=1] < 1.0 or w[unsafe_offset=2] < -1.0 or w[unsafe_offset=2] > 3.0 or (w[unsafe_offset=3] != 0.0 and w[unsafe_offset=3] != 1.0) or w[unsafe_offset=4] < 0.0 or w[unsafe_offset=4] > 7.0:
             raise Error("member ABI: a theta member's season, model, decomposition or mask word is out of range")
-    elif w[0] == Float64(_KIND_ETS):
+    elif w[unsafe_offset=0] == Float64(_KIND_ETS):
         count = _ETS_WORDS
         if call[].param_count != count:
             raise Error("member ABI: an ETS member takes fourteen parameters")
-        if (w[1] < 1.0 or (w[2] != 0.0 and w[2] != 1.0) or (w[3] != 0.0 and w[3] != 1.0) or w[4] < 0.0
-                or w[4] > 2.0 or (w[5] != 0.0 and w[5] != 1.0) or w[6] < 0.0 or w[6] > 15.0
-                or (w[11] != 0.0 and w[11] != 1.0)):
+        if (w[unsafe_offset=1] < 1.0 or (w[unsafe_offset=2] != 0.0 and w[unsafe_offset=2] != 1.0) or (w[unsafe_offset=3] != 0.0 and w[unsafe_offset=3] != 1.0) or w[unsafe_offset=4] < 0.0
+                or w[unsafe_offset=4] > 2.0 or (w[unsafe_offset=5] != 0.0 and w[unsafe_offset=5] != 1.0) or w[unsafe_offset=6] < 0.0 or w[unsafe_offset=6] > 15.0
+                or (w[unsafe_offset=11] != 0.0 and w[unsafe_offset=11] != 1.0)):
             raise Error("member ABI: an ETS member's season, letter, damped or mask word is out of range")
     else:
         raise Error("member ABI: unknown forecaster member kind")

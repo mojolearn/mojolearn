@@ -47,8 +47,9 @@ scans (split), one request on the column (its bodies split across the cores or r
 gathers split across the host cores (`_take_rows`). Nothing per row in a serial loop here: the loops below run over
 the folds, the levels, the three quantile models or a call's few values.
 """
+from std.memory.alloc import unsafe_alloc
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
-from std.memory import alloc, bitcast, unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -399,17 +400,17 @@ def _array(call: _CallPtr, i: Int, who: String, name: String) raises -> _In:
     box job cpc1-0089: a Fortran-order X_train / X_conformalize from Julia and MATLAB was refused 'must be row-major (C
     order)'; it is kept by pointer with `column_major`)."""
     var a = _In()
-    if i >= call[].array_count or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[i] == 0:
+    if i >= call[].array_count or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i] == 0:
         raise Error("TypeError: " + who + "() missing required argument: '" + name + "'")
-    a.data = _IntP(unsafe_from_address=call[].arrays)[i]
-    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 1
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
+    a.data = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
+    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) if call[].array_ranks != 0 else 1
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if call[].array_dtypes != 0 else MEMBER_F32
     a.dtype = word & MEMBER_DTYPE_MASK
     if a.rank < 1 or a.rank > 2 or call[].array_shapes == 0:
         raise Error("ValueError: " + who + ": " + name + " must be one- or two-dimensional")
-    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
-    a.rows = Int(extents[0])
-    a.cols = Int(extents[1]) if a.rank == 2 else 0
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])
+    a.rows = Int(extents[unsafe_offset=0])
+    a.cols = Int(extents[unsafe_offset=1]) if a.rank == 2 else 0
     # one row or one column is the same layout either way (the bit dropped)
     a.column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and a.rank == 2 and a.rows > 1 and a.cols > 1
     return a^
@@ -455,7 +456,7 @@ def _value(call: _CallPtr, k: Int) -> SchemaValue:
     """The method's final value k (`call.values`, C59); None when absent."""
     if call[].values == 0 or k >= call[].value_count:
         return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    return _VP(unsafe_from_address=call[].values)[k].copy()
+    return _VP(unsafe_from_address=call[].values)[unsafe_offset=k].copy()
 
 
 def _repr(v: SchemaValue) -> String:
@@ -498,14 +499,14 @@ def _key_at(call: _CallPtr, i: Int) -> String:
     """The caller's name of array `i` of the block (`call.array_keys`; "" none)."""
     if call[].array_keys == 0:
         return String("")
-    var at = _IntP(unsafe_from_address=call[].array_keys)[i]
+    var at = _IntP(unsafe_from_address=call[].array_keys)[unsafe_offset=i]
     if at == 0:
         return String("")
     var p = _U8P(unsafe_from_address=at)
     var bytes = List[UInt8]()
     var n = 0
-    while p[n] != UInt8(0):  # small-loop(one array name's bytes)
-        bytes.append(p[n])
+    while p[unsafe_offset=n] != UInt8(0):  # small-loop(one array name's bytes)
+        bytes.append(p[unsafe_offset=n])
         n += 1
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
@@ -793,13 +794,13 @@ def _take_rows(a: _In, rows: List[Int]) -> List[UInt8]:
     def body(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's taken rows
             unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width),
-                          src=_U8P(unsafe_from_address=src + rp[j] * width), count=width)
+                          src=_U8P(unsafe_from_address=src + rp[unsafe_offset=j] * width), count=width)
 
     def body_f(unit: Int) {imm chunk, imm n, imm src, imm dst, imm width, imm rp, imm cols, imm item, imm column}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's taken rows
             for c in range(cols):  # small-loop(one row's elements, Fortran order)
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + j * width + c * item),
-                              src=_U8P(unsafe_from_address=src + c * column + rp[j] * item), count=item)
+                              src=_U8P(unsafe_from_address=src + c * column + rp[unsafe_offset=j] * item), count=item)
 
     # (w12-audit: the order decided once, outside the row loop; the C-order body is the old one, unchanged)
     if a.column_major:
@@ -1509,34 +1510,34 @@ def _new(call: _CallPtr) raises -> Int:
     if call[].param_count < CONF_HEAD or not call[].params:
         raise Error("member ABI: a CONFORMAL member takes at least " + String(CONF_HEAD) + " words")
     var w = _F64Words(unsafe_from_address=call[].params)
-    var kind = Int(w[CONF_W_KIND])
+    var kind = Int(w[unsafe_offset=CONF_W_KIND])
     if kind < CONF_KIND_SCR or kind > CONF_KIND_CQR:
         raise Error("member ABI: unknown CONFORMAL member kind " + String(kind))
     var s = ConfState(kind)
-    var first = _bits_handle(w[CONF_W_EST])
+    var first = _bits_handle(w[unsafe_offset=CONF_W_EST])
     if first != 0:
         s.given.append(first)
-    var second = _bits_handle(w[CONF_W_EST2])
-    var third = _bits_handle(w[CONF_W_EST3])
+    var second = _bits_handle(w[unsafe_offset=CONF_W_EST2])
+    var third = _bits_handle(w[unsafe_offset=CONF_W_EST3])
     if second != 0 and third != 0:
         s.given.append(second)
         s.given.append(third)
-    s.score = Int(w[CONF_W_SCORE])
-    s.prefit = w[CONF_W_PREFIT] != 0.0
-    s.seed_given = w[CONF_W_SEED_GIVEN] != 0.0
-    s.seed = Int(w[CONF_W_SEED])
-    s.kreg_given = w[CONF_W_KREG_GIVEN] != 0.0
-    s.kreg = Int(w[CONF_W_KREG])
-    s.lam = w[CONF_W_LAMBDA]
-    s.method = Int(w[CONF_W_METHOD])
-    s.cv = Int(w[CONF_W_CV])
-    var count = Int(w[CONF_W_LEVELS])
-    s.levels_form = Int(w[CONF_W_FORM])
+    s.score = Int(w[unsafe_offset=CONF_W_SCORE])
+    s.prefit = w[unsafe_offset=CONF_W_PREFIT] != 0.0
+    s.seed_given = w[unsafe_offset=CONF_W_SEED_GIVEN] != 0.0
+    s.seed = Int(w[unsafe_offset=CONF_W_SEED])
+    s.kreg_given = w[unsafe_offset=CONF_W_KREG_GIVEN] != 0.0
+    s.kreg = Int(w[unsafe_offset=CONF_W_KREG])
+    s.lam = w[unsafe_offset=CONF_W_LAMBDA]
+    s.method = Int(w[unsafe_offset=CONF_W_METHOD])
+    s.cv = Int(w[unsafe_offset=CONF_W_CV])
+    var count = Int(w[unsafe_offset=CONF_W_LEVELS])
+    s.levels_form = Int(w[unsafe_offset=CONF_W_FORM])
     if count < 0 or CONF_HEAD + count > call[].param_count:
         raise Error("member ABI: a CONFORMAL member's level words do not match their count")
     for i in range(count):  # small-loop(the confidence levels of one construction)
-        s.levels.append(w[CONF_HEAD + i])
-    var made = alloc[ConfState](1)
+        s.levels.append(w[unsafe_offset=CONF_HEAD + i])
+    var made = unsafe_alloc[ConfState](1)
     made.unsafe_write(s^)
     return Int(made)
 
@@ -1550,7 +1551,7 @@ def _free(state: Int):
     for i in range(len(s[].given)):  # small-loop(the construction's copies: one to three)
         member_state_free_made(s[].given[i])
     s.unsafe_deinit_pointee()
-    s.free()
+    s.unsafe_free()
 
 
 def _walk_name(i: Int) -> Int:
@@ -1702,10 +1703,10 @@ def _import(s: _StatePtr, call: _CallPtr) raises:
                 + _name(s[].kind) + " was not made with")
         var held = _I64P(unsafe_from_address=x.data)
         for k in range(m):  # small-loop(the held models: at most one plus the folds)
-            _ = member_state_find(Int(held[k]))  # every handle a live state before any is taken
+            _ = member_state_find(Int(held[unsafe_offset=k]))  # every handle a live state before any is taken
         var at = 0
         if est_mode == -1:
-            _replace_est(s, Int(held[0]), True)
+            _replace_est(s, Int(held[unsafe_offset=0]), True)
             at = 1
         elif est_mode > 0:
             _replace_est(s, s[].given[est_mode - 1], False)  # the construction's copy stays owned by `given`
@@ -1714,7 +1715,7 @@ def _import(s: _StatePtr, call: _CallPtr) raises:
         if ests_mode == -1:
             var hs = List[Int](capacity=n_ests)
             for k in range(n_ests):  # small-loop(the held models: three, or the folds)
-                hs.append(Int(held[at + k]))
+                hs.append(Int(held[unsafe_offset=at + k]))
             _replace_ests(s, hs^, True)
         elif ests_mode == 1:
             _replace_ests(s, s[].given.copy(), False)  # the construction's copies stay owned by `given`

@@ -104,7 +104,7 @@ def _shapes(values: Int, keys: Int, key_bytes: Int, count: Int, mut names: List[
         if dot < 0:
             raise Error("TypeError: dimensions require native sequence storage")
         var name = String(key[byte=0:dot])
-        var x = v[i]
+        var x = v[unsafe_offset=i]
         if x != x or Float64(Int(x)) != x:
             raise Error("TypeError: dimensions must be integers")
         var at = -1
@@ -130,8 +130,8 @@ def _state_field(name: String, kind: Int, member: Int) raises -> Int:
     var handle = member_state_output_mint_plain(MEMBER_FAMILY_NN_SESSION, kind, member, -1, plan, List[Int]())
     var data = field_bytes(2, MEMBER_I64)
     var p = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
-    p[0] = Int64(MEMBER_FAMILY_NN_SESSION)
-    p[1] = Int64(handle)
+    p[unsafe_offset=0] = Int64(MEMBER_FAMILY_NN_SESSION)
+    p[unsafe_offset=1] = Int64(handle)
     var fields = List[ResultArray]()
     fields.append(ResultArray(name.copy(), MEMBER_I64, 1, 2, 0, data^))
     return fields_mint(fields^)
@@ -147,8 +147,8 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var q = _I64P(unsafe_from_address=pp)
         # lane w965: import_model given the model file's bytes: they are read where the caller holds them, never copied
         # into a text (nor checked as UTF-8, which a model is not)
-        var given = operation == NN2B2_IMPORT_OP_IMPORT and Int(q[4]) == NN2B2_IMPORT_SOURCE_BYTES
-        var path = String("") if given else fn_text(a[0], Int(q[0]))
+        var given = operation == NN2B2_IMPORT_OP_IMPORT and Int(q[unsafe_offset=4]) == NN2B2_IMPORT_SOURCE_BYTES
+        var path = String("") if given else fn_text(a[unsafe_offset=0], Int(q[unsafe_offset=0]))
         var made: Int
         if operation == NN2B2_IMPORT_OP_READ:
             if path.byte_length() == 0:
@@ -161,7 +161,7 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             # (core/onnx_ml_export.mojo) written to `path`; the result word is the file's byte count
             if path.byte_length() == 0:
                 raise Error("ValueError: path must be a non-empty path")
-            var handle = Int(q[1])
+            var handle = Int(q[unsafe_offset=1])
             if handle == 0:
                 raise Error("TypeError: exporters.onnx.write: estimator is a Mojolearn estimator (a state handle of "
                             + "this library), got None")
@@ -176,12 +176,12 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         elif operation == NN2B2_IMPORT_OP_IMPORT:
             var reader = 0
             var label = String("")
-            if Int(q[1]) != 0:
-                var graph = session_member_graph_info(Int(q[1]))
+            if Int(q[unsafe_offset=1]) != 0:
+                var graph = session_member_graph_info(Int(q[unsafe_offset=1]))
                 reader = graph[0]
                 label = graph[1].copy()
             elif given:
-                if a[0] == 0:  # (several byte strings: the call lends one)
+                if a[unsafe_offset=0] == 0:  # (several byte strings: the call lends one)
                     raise Error("TypeError: import_model takes one model file's bytes, not a list of byte strings")
                 label = String(ONNX_BYTES_SOURCE)
             elif path.byte_length() == 0:
@@ -195,9 +195,9 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 path = resolved^
             var names = List[String]()
             var dims = List[Int]()
-            _shapes(a[1], a[2], Int(q[2]), Int(q[3]), names, dims)
+            _shapes(a[unsafe_offset=1], a[unsafe_offset=2], Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), names, dims)
             # the caller's bytes, lent until this call returns; no bytes (at an address that is real) for another source
-            var model = pb_view(a[0], Int(q[0])) if given else pb_view(aa, 0)
+            var model = pb_view(a[unsafe_offset=0], Int(q[unsafe_offset=0])) if given else pb_view(aa, 0)
             var member: Int
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 member = session_member_import[HostExec, OPS_HOST](path, model, given, reader, label, names, dims)

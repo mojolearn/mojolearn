@@ -306,35 +306,35 @@ def _mint(words: _Words, count: Int) raises -> Int:
     """A new state holding the kind's parameter words (built here, outside the store's lock; a default state is
     clear, with no resident handle)."""
     var state = DensityMemberSlot()
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     if state.kind == _KIND_KDE:
-        state.bandwidth = words[1]
-        if words[1] < 0.0:
+        state.bandwidth = words[unsafe_offset=1]
+        if words[unsafe_offset=1] < 0.0:
             # w520-s2: 'scott' (-1) or 'silverman' (-2), resolved at fit (`_kde_bandwidth_resolve`)
-            state.bandwidth_rule = Int(-words[1])
+            state.bandwidth_rule = Int(-words[unsafe_offset=1])
             state.bandwidth = 0.0
-        if words[2] < 0.0 or words[3] < 0.0:
-            var kernel_bytes = Int(words[4])
+        if words[unsafe_offset=2] < 0.0 or words[unsafe_offset=3] < 0.0:
+            var kernel_bytes = Int(words[unsafe_offset=4])
             var metric_at = 6 + member_words_byte_slots(kernel_bytes)
-            state.kernel = (member_words_take_text(Int(words), 6, kernel_bytes) if words[2] < 0.0
-                else _kde_kernel_name(Int(words[2])))
-            state.kde_metric = (member_words_take_text(Int(words), metric_at, Int(words[5]))
-                if words[3] < 0.0 else _kde_metric_name(Int(words[3])))
+            state.kernel = (member_words_take_text(Int(words), 6, kernel_bytes) if words[unsafe_offset=2] < 0.0
+                else _kde_kernel_name(Int(words[unsafe_offset=2])))
+            state.kde_metric = (member_words_take_text(Int(words), metric_at, Int(words[unsafe_offset=5]))
+                if words[unsafe_offset=3] < 0.0 else _kde_metric_name(Int(words[unsafe_offset=3])))
         else:
-            state.kernel = _kde_kernel_name(Int(words[2]))
-            state.kde_metric = _kde_metric_name(Int(words[3]))
+            state.kernel = _kde_kernel_name(Int(words[unsafe_offset=2]))
+            state.kde_metric = _kde_metric_name(Int(words[unsafe_offset=3]))
             if count >= MSPACE_TAIL_VALUES:  # lane w849: metric_params, of 'minkowski' only (the schema's hook)
                 state.space = metric_space_take(words, count, MSPACE_FORM_NONE)
-                if words[MSPACE_TAIL + 2] != 0.0:
-                    state.kde_metric = kde_power_metric(words[MSPACE_TAIL + 2])
+                if words[unsafe_offset=MSPACE_TAIL + 2] != 0.0:
+                    state.kde_metric = kde_power_metric(words[unsafe_offset=MSPACE_TAIL + 2])
     else:
-        state.eps = words[1]
-        state.min_samples = Int(words[2])
-        state.metric = Int(words[3])
-        state.method = Int(words[4])
-        state.cap = Int(words[5])
-        state.budget = Int(words[6])
-        state.predicting = count < 8 or words[7] != 0.0
+        state.eps = words[unsafe_offset=1]
+        state.min_samples = Int(words[unsafe_offset=2])
+        state.metric = Int(words[unsafe_offset=3])
+        state.method = Int(words[unsafe_offset=4])
+        state.cap = Int(words[unsafe_offset=5])
+        state.budget = Int(words[unsafe_offset=6])
+        state.predicting = count < 8 or words[unsafe_offset=7] != 0.0
         if count > MSPACE_TAIL:
             state.space = metric_space_take(words, count, MSPACE_FORM_NONE)  # lane w709: metric_params
     return _STORE.mint(state^)
@@ -452,7 +452,7 @@ def _kde_tree_scores(slot: _Slot, call: _Call, x: MemberScopeRows, dst: Int) rai
         admitted_finite_refuse(kde_query_finite_status(x.source, queries * d), "KernelDensity")
     var kind = slot[].tree.algorithm
     if not (slot[].tree.built and slot[].tree.built_kind == kind):
-        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].tree_lock)))
+        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].tree_lock)))
         shared_slot_wait_lock(lock)
         try:
             if not (slot[].tree.built and slot[].tree.built_kind == kind):
@@ -1098,7 +1098,7 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
 def _kde_sample_count(call: _Call) -> Int:
     """sample's n_samples: option word 0, else its default 1 (one word read, once per call or sizing)."""
     if call[].param_count >= 1 and call[].params:
-        return Int(_Words(unsafe_from_address=call[].params)[0])
+        return Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0])
     return 1
 
 
@@ -1134,7 +1134,7 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
     var seed: UInt64
     var given = -1
     if call[].param_count >= 2 and call[].params:
-        given = Int(_Words(unsafe_from_address=call[].params)[1])
+        given = Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=1])
     if given < 0:
         seed = seed_of_none(SEED_NONE_SAMPLER, "KernelDensity.sample")
     else:
@@ -1243,7 +1243,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the KernelDensity tree block is four host float64 words (algorithm, leaf_size, "
                 + "atol, rtol)")
         var given = _Words(unsafe_from_address=call[].x.data)
-        var words: List[Float64] = [given[0], given[1], given[2], given[3]]
+        var words: List[Float64] = [given[unsafe_offset=0], given[unsafe_offset=1], given[unsafe_offset=2], given[unsafe_offset=3]]
         var algorithm = Int(words[0])
         if ((algorithm == NEIGHBOR_ALGORITHM_KD_TREE or algorithm == NEIGHBOR_ALGORITHM_BALL_TREE)
                 and not neighbor_tree_serves(algorithm, _kde_tree_code(slot[].kde_metric))):
@@ -1253,7 +1253,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
         if not call[].x.dense_host(MEMBER_F64) or count != 2:
             raise Error("member ABI: the KernelDensity scalars block is two host float64 words (rows, features)")
         var source = _Words(unsafe_from_address=call[].x.data)
-        var scalars: List[Float64] = [source[0], source[1]]
+        var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a KernelDensity member has no fitted block " + String(block))
@@ -1333,9 +1333,9 @@ def _import(slot: _Slot, call: _Call) raises:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
             raise Error("member ABI: the DBSCAN scalars block is two host float64 words (n_iter, features)")
         var source = _Words(unsafe_from_address=call[].x.data)
-        var scalars: List[Float64] = [source[0], source[1]]
+        var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1]]
         slot[].scalars = scalars^
-        slot[].features = Int(source[1])
+        slot[].features = Int(source[unsafe_offset=1])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a DBSCAN member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1389,15 +1389,15 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: a density member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         if kind == _KIND_KDE:
             var want = 4
-            if call[].param_count >= 4 and (words[2] < 0.0 or words[3] < 0.0):
+            if call[].param_count >= 4 and (words[unsafe_offset=2] < 0.0 or words[unsafe_offset=3] < 0.0):
                 # A name outside the tables: its two byte counts, then its bytes.
                 want = 6
                 if call[].param_count >= 6:
-                    want += (member_words_byte_slots(Int(words[4]) if words[2] < 0.0 else 0)
-                        + member_words_byte_slots(Int(words[5]) if words[3] < 0.0 else 0))
+                    want += (member_words_byte_slots(Int(words[unsafe_offset=4]) if words[unsafe_offset=2] < 0.0 else 0)
+                        + member_words_byte_slots(Int(words[unsafe_offset=5]) if words[unsafe_offset=3] < 0.0 else 0))
             if call[].param_count != want and (want != 4 or call[].param_count < MSPACE_TAIL_VALUES):
                 raise Error("member ABI: a KernelDensity member takes four parameter words (kind, bandwidth,"
                     + " kernel, metric), and a name's byte words after them when its code is -1, or metric_params'"
@@ -1405,8 +1405,8 @@ def _density_member(operation: Int, address: Int) raises -> Int:
             # (lane w695) -1 'scott' and -2 'silverman' are the rules the fit resolves (`_kde_bandwidth_resolve`, served
             # since 9a24b56d18, which left this check refusing them: the first verify run, local-units-r9,
             # identity.kde-linear-cosine refused "bandwidth must be positive, got -1.0"); any other value is a width
-            if not (words[1] > 0.0 or words[1] == -1.0 or words[1] == -2.0):
-                raise Error("ValueError: bandwidth must be positive, got " + String(words[1]))
+            if not (words[unsafe_offset=1] > 0.0 or words[unsafe_offset=1] == -1.0 or words[unsafe_offset=1] == -2.0):
+                raise Error("ValueError: bandwidth must be positive, got " + String(words[unsafe_offset=1]))
         elif kind == _KIND_DBSCAN:
             if call[].param_count != 7 and call[].param_count != 8 and call[].param_count < MSPACE_TAIL_VALUES:
                 raise Error("member ABI: a DBSCAN member takes seven or eight parameter words (kind, eps,"
@@ -1448,7 +1448,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             which = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
         elif call[].params and call[].param_count >= 1:
-            which = Int(_Words(unsafe_from_address=call[].params)[0])
+            which = Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0])
         if which == _KIND_DBSCAN and call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32
         elif which == _KIND_KDE and call[].flags == MEMBER_OP_SCORE_SAMPLES:

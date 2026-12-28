@@ -121,21 +121,21 @@ def coarse_tiled_kernel(c_: Int32, q0_: Int32, queries: F32P, dim_: Int32, cente
         while q < CT_Q * CT_FC:
             var r = q // CT_FC
             var f = q - r * CT_FC
-            qs[r * CT_XS + f] = ftz(queries.unsafe_load((q0 + qa + r) * dim + f0 + f)) if (qa + r < c and f < fc) else Float32(0.0)
+            qs[unsafe_offset=r * CT_XS + f] = ftz(queries.unsafe_load((q0 + qa + r) * dim + f0 + f)) if (qa + r < c and f < fc) else Float32(0.0)
             q += CT_TPB
         q = tid
         while q < CT_L * CT_FC:
             var r = q // CT_FC
             var f = q - r * CT_FC
-            cs[r * CT_XS + f] = ftz(centers.unsafe_load((la + r) * dim + f0 + f)) if (la + r < nl and f < fc) else Float32(0.0)
+            cs[unsafe_offset=r * CT_XS + f] = ftz(centers.unsafe_load((la + r) * dim + f0 + f)) if (la + r < nl and f < fc) else Float32(0.0)
             q += CT_TPB
         barrier()
         for f in range(fc):
             var qv = Array[Float32, CT_R](fill=Float32(0.0))
             var cv = Array[Float32, CT_R](fill=Float32(0.0))
             comptime for i in range(CT_R):
-                qv[i] = qs[(ta + 16 * i) * CT_XS + f]
-                cv[i] = cs[(tb + 16 * i) * CT_XS + f]
+                qv[i] = qs[unsafe_offset=(ta + 16 * i) * CT_XS + f]
+                cv[i] = cs[unsafe_offset=(tb + 16 * i) * CT_XS + f]
             comptime for i in range(CT_R):
                 comptime for jj in range(CT_R):
                     # pq_coarse_dist: ftz(ftz(q) - ftz(center)), then the fold
@@ -230,15 +230,15 @@ def probe_group_kernel(cd: F32P, n_lists: Int32, n_probes: Int32, offsets: I32P,
         var d = cd.unsafe_load(row + l)
         if _nan_bits(d):
             has_nan = True
-    sl[t] = Int32(1) if has_nan else Int32(0)
+    sl[unsafe_offset=t] = Int32(1) if has_nan else Int32(0)
     barrier()
     var s = PTPB // 2
     while s > 0:
         if t < s:
-            sl[t] = sl[t] | sl[t + s]
+            sl[unsafe_offset=t] = sl[unsafe_offset=t] | sl[unsafe_offset=t + s]
         barrier()
         s //= 2
-    var any_nan = sl[0] != 0
+    var any_nan = sl[unsafe_offset=0] != 0
     barrier()
     if any_nan:
         if t == 0:
@@ -256,24 +256,24 @@ def probe_group_kernel(cd: F32P, n_lists: Int32, n_probes: Int32, offsets: I32P,
             if pq_probe_takes(d, l, prev_d, prev_l, best_d, best_l):
                 best_l = l
                 best_d = d
-        sd[t] = best_d
-        sl[t] = Int32(best_l)
+        sd[unsafe_offset=t] = best_d
+        sl[unsafe_offset=t] = Int32(best_l)
         barrier()
         s = PTPB // 2
         while s > 0:
             if t < s:
-                var od = sd[t + s]
-                var ol = Int(sl[t + s])
+                var od = sd[unsafe_offset=t + s]
+                var ol = Int(sl[unsafe_offset=t + s])
                 # the cell's own comparison (the other entry is after the
                 # previous probe by construction), so a change to it reaches
                 # this path too (sabotage 5804)
-                if ol >= 0 and pq_probe_takes(od, ol, prev_d, prev_l, sd[t], Int(sl[t])):
-                    sd[t] = od
-                    sl[t] = Int32(ol)
+                if ol >= 0 and pq_probe_takes(od, ol, prev_d, prev_l, sd[unsafe_offset=t], Int(sl[unsafe_offset=t])):
+                    sd[unsafe_offset=t] = od
+                    sl[unsafe_offset=t] = Int32(ol)
             barrier()
             s //= 2
-        best_d = sd[0]
-        best_l = Int(sl[0])
+        best_d = sd[unsafe_offset=0]
+        best_l = Int(sl[unsafe_offset=0])
         barrier()
         if best_l < 0:
             break
@@ -325,7 +325,7 @@ def pq_score_kernel(
     var nc = Int(n_codes)
     if use_lut != 0:
         for e in range(t, pd * nc, STPB):
-            lut[e] = pq_lut_entry(queries, q_off, centers, l, Int(dim), cb, e // nc, e % nc, Int(pq_len), nc)
+            lut[unsafe_offset=e] = pq_lut_entry(queries, q_off, centers, l, Int(dim), cb, e // nc, e % nc, Int(pq_len), nc)
     barrier()
     var start = Int(offsets.unsafe_load(l))
     var stop = Int(offsets.unsafe_load(l + 1))
@@ -338,7 +338,7 @@ def pq_score_kernel(
             var code = Int(codes.unsafe_load(slot * pd + j))
             var v: Float32
             if use_lut != 0:
-                v = lut[j * nc + code]
+                v = lut[unsafe_offset=j * nc + code]
             else:
                 v = pq_lut_entry(queries, q_off, centers, l, Int(dim), cb, j, code, Int(pq_len), nc)
             # lane ann-apple2: entries are sums of squares from +0, so the
@@ -375,9 +375,9 @@ def sq_score_kernel(
     var staged = d <= SCORE_DIM_MAX
     if staged:
         for c in range(t, d, STPB):
-            qr[c] = ftz(ftz(queries.unsafe_load(q_off + c)) - ftz(centers.unsafe_load(l * d + c)))
-            dl[c] = delta.unsafe_load(c)
-            vm[c] = vmin.unsafe_load(c)
+            qr[unsafe_offset=c] = ftz(ftz(queries.unsafe_load(q_off + c)) - ftz(centers.unsafe_load(l * d + c)))
+            dl[unsafe_offset=c] = delta.unsafe_load(c)
+            vm[unsafe_offset=c] = vmin.unsafe_load(c)
     barrier()
     var start = Int(offsets.unsafe_load(l))
     var stop = Int(offsets.unsafe_load(l + 1))
@@ -388,9 +388,9 @@ def sq_score_kernel(
         if staged:
             var acc = Float32(0.0)
             for c in range(d):
-                var dec = ftz(identical_mul_add(Float32(Int(codes.unsafe_load(slot * d + c))), dl[c], vm[c]))
+                var dec = ftz(identical_mul_add(Float32(Int(codes.unsafe_load(slot * d + c))), dl[unsafe_offset=c], vm[unsafe_offset=c]))
                 acc = l2_unexp_core[NONNEG=True](  # the one distance body (audit w530-t3a)
-                    acc, qr[c], dec)
+                    acc, qr[unsafe_offset=c], dec)
             cand.unsafe_store(base + slot, acc)
         else:
             cand.unsafe_store(base + slot, sq_candidate_dist(queries, q_off, centers, l, d, codes, slot, vmin, delta))
@@ -440,7 +440,7 @@ def rq_score_kernel(
     var staged = dd <= SCORE_DIM_MAX
     if staged:
         for j in range(t, dd, STPB):
-            wv[j] = ws.unsafe_load(b * dd + j)
+            wv[unsafe_offset=j] = ws.unsafe_load(b * dd + j)
     barrier()
     var qn2 = qn.unsafe_load(b)
     var start = Int(offsets.unsafe_load(l))
@@ -459,7 +459,7 @@ def rq_score_kernel(
                     var j0 = wi * 32
                     var jn = dd - j0 if dd - j0 < 32 else 32
                     for u in range(jn):
-                        var v = wv[j0 + u]
+                        var v = wv[unsafe_offset=j0 + u]
                         var bit = (cw >> Int32(u)) & Int32(1)
                         dot = ftz(dot + (v if bit != 0 else -v))
                 est = rq_est_tail(dot, qn2, norms.unsafe_load(slot), ip, scale)
@@ -672,7 +672,7 @@ def pq_score_tiled_kernel(
         var v = Float32(0.0)
         if c < d:
             v = ftz(ftz(queries.unsafe_load(q_off + c)) - ftz(centers.unsafe_load(l * d + c)))
-        qr[c] = v
+        qr[unsafe_offset=c] = v
     var start = Int(offsets.unsafe_load(l))
     var stop = Int(offsets.unsafe_load(l + 1))
     var base = lq * Int(stride) + Int(pstart.unsafe_load(b)) - start
@@ -691,8 +691,8 @@ def pq_score_tiled_kernel(
             var acc = Float32(0.0)
             for u in range(pl):
                 acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
-                    acc, qr[j * pl + u], ftz(cb.unsafe_load(cbase + u)))
-            lut[e] = acc
+                    acc, qr[unsafe_offset=j * pl + u], ftz(cb.unsafe_load(cbase + u)))
+            lut[unsafe_offset=e] = acc
         barrier()
         for slot in range(start + t, stop, STPB):
             if ivf_row_removed(mask, slot):
@@ -702,7 +702,7 @@ def pq_score_tiled_kernel(
                 total = cand.unsafe_load(base + slot)
             for j in range(j0, j0 + jn):
                 var code = Int(codes.unsafe_load(slot * pd + j))
-                total = ftz_nonneg(total + lut[(j - j0) * nc + code])
+                total = ftz_nonneg(total + lut[unsafe_offset=(j - j0) * nc + code])
             cand.unsafe_store(base + slot, total)
         j0 += jn
 
@@ -795,7 +795,7 @@ def pq_scan_fused_kernel(
             var v = Float32(0.0)
             if c < d:
                 v = ftz(ftz(queries.unsafe_load(q_off + c)) - ftz(centers.unsafe_load(l * d + c)))
-            qr[c] = v
+            qr[unsafe_offset=c] = v
         var start = Int(offsets.unsafe_load(l))
         var stop = Int(offsets.unsafe_load(l + 1))
         var w0 = start
@@ -814,8 +814,8 @@ def pq_scan_fused_kernel(
                     var acc = Float32(0.0)
                     for u in range(pl):
                         acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
-                            acc, qr[j * pl + u], ftz(cb.unsafe_load(cbase + u)))
-                    lut[e] = acc
+                            acc, qr[unsafe_offset=j * pl + u], ftz(cb.unsafe_load(cbase + u)))
+                    lut[unsafe_offset=e] = acc
                 barrier()
                 for r in range(PQ_FUSED_R):
                     var slot = w0 + t + r * SEL_T
@@ -823,7 +823,7 @@ def pq_scan_fused_kernel(
                         var total = accs[r]
                         for j in range(j0, j0 + jn):
                             var code = Int(codes.unsafe_load(slot * pd + j))
-                            total = ftz_nonneg(total + lut[(j - j0) * nc + code])
+                            total = ftz_nonneg(total + lut[unsafe_offset=(j - j0) * nc + code])
                         accs[r] = total
                 j0 += jn
             for r in range(PQ_FUSED_R):
@@ -846,9 +846,9 @@ def pq_scan_fused_kernel(
     # every thread is done with the table before it holds the lists
     barrier()
     for s in range(kk):
-        lut[t * SEL_KM + s] = ld[s]
-        si[t * SEL_KM + s] = li[s]
-    sn[t] = Int32(-1) if has_nan else Int32(n_cand)
+        lut[unsafe_offset=t * SEL_KM + s] = ld[s]
+        si[unsafe_offset=t * SEL_KM + s] = li[s]
+    sn[unsafe_offset=t] = Int32(-1) if has_nan else Int32(n_cand)
     barrier()
     var lists = SEL_T
     while lists > 1:
@@ -859,10 +859,10 @@ def pq_scan_fused_kernel(
             var u = 0
             var w = 0
             for s in range(kk):
-                var ud = lut[xa + u]
-                var ui = si[xa + u]
-                var vd = lut[xb + w]
-                var vi = si[xb + w]
+                var ud = lut[unsafe_offset=xa + u]
+                var ui = si[unsafe_offset=xa + u]
+                var vd = lut[unsafe_offset=xb + w]
+                var vi = si[unsafe_offset=xb + w]
                 # take u's entry when it is first (an empty slot is last)
                 if ui >= 0 and (vi < 0 or pq_better(ud, ui, vd, vi)):
                     ld[s] = ud
@@ -875,15 +875,15 @@ def pq_scan_fused_kernel(
         barrier()
         if t < pairs:
             for s in range(kk):
-                lut[t * SEL_KM + s] = ld[s]
-                si[t * SEL_KM + s] = li[s]
+                lut[unsafe_offset=t * SEL_KM + s] = ld[s]
+                si[unsafe_offset=t * SEL_KM + s] = li[s]
         barrier()
         lists = pairs
     if t == 0:
         var any_nan = False
         var total = 0
         for u in range(SEL_T):
-            var c = Int(sn[u])
+            var c = Int(sn[unsafe_offset=u])
             if c < 0:
                 any_nan = True
             else:
@@ -893,8 +893,8 @@ def pq_scan_fused_kernel(
                           mask, probes, kk, out_d, out_i, out_n)
         else:
             for s in range(kk):
-                out_d.unsafe_store(qi * kk + s, lut[s])
-                out_i.unsafe_store(qi * kk + s, si[s])
+                out_d.unsafe_store(qi * kk + s, lut[unsafe_offset=s])
+                out_i.unsafe_store(qi * kk + s, si[unsafe_offset=s])
             out_n.unsafe_store(qi, Int32(total))
 
 

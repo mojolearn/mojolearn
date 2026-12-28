@@ -35,12 +35,12 @@ index 4299363add..ee8a0f295d 100644
 @@ -56,7 +66,7 @@ def rf_export_trees_into(
          for i in range(len(tree.sparsetree)):
              ref node = tree.sparsetree[i]
-             cp[total + i] = Int32(node.ColumnId())
--            tp[total + i] = node.QueryValue()
-+            tp[total + i] = _cov_sab_f32(node.QueryValue())
-             lp[total + i] = Int32(node.LeftChildId())
+             cp[unsafe_offset=total + i] = Int32(node.ColumnId())
+-            tp[unsafe_offset=total + i] = node.QueryValue()
++            tp[unsafe_offset=total + i] = _cov_sab_f32(node.QueryValue())
+             lp[unsafe_offset=total + i] = Int32(node.LeftChildId())
              if with_counts:
-                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = Int32(
+                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[unsafe_offset=total + i] = Int32(
 @@ -73,6 +83,9 @@ def rf_export_trees_into(
                      tree.leaf_moments[2 * i + 1] if len(tree.leaf_moments) > 0 else Int64(0), tree.label_scale)
          copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
@@ -49,5 +49,5 @@ index 4299363add..ee8a0f295d 100644
 +        for i in range(len(tree.vector_leaf)):
 +            sab_lp[total * outputs + i] = _cov_sab_f32(sab_lp[total * outputs + i])
          total += len(tree.sparsetree)
-         op[t + 1] = Int32(total)
+         op[unsafe_offset=t + 1] = Int32(total)
      if by_target:

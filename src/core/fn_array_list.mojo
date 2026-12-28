@@ -16,10 +16,10 @@ def fn_array_list(table: Int) -> List[FnArray]:
     if table == 0:
         return items^
     var words = FnIntPtr(unsafe_from_address=table)
-    for k in range(words[0]):  # small-loop(the list's arrays)
-        var block = FnIntPtr(unsafe_from_address=words[4 * k + 4])
-        var dims = List[Int](capacity=block[0])
-        for e in range(block[0]):  # small-loop(the axes: at most 8)
-            dims.append(block[1 + e])
-        items.append(FnArray(words[4 * k + 1], words[4 * k + 3], dims^))
+    for k in range(words[unsafe_offset=0]):  # small-loop(the list's arrays)
+        var block = FnIntPtr(unsafe_from_address=words[unsafe_offset=4 * k + 4])
+        var dims = List[Int](capacity=block[unsafe_offset=0])
+        for e in range(block[unsafe_offset=0]):  # small-loop(the axes: at most 8)
+            dims.append(block[unsafe_offset=1 + e])
+        items.append(FnArray(words[unsafe_offset=4 * k + 1], words[unsafe_offset=4 * k + 3], dims^))
     return items^

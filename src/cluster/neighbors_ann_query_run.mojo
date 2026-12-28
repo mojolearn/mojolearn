@@ -131,7 +131,7 @@ def ann_check_stored_lists(offsets: Int, n_lists: Int, indices: Int, n: Int, cod
     var off = _ANN_Q_I32P(unsafe_from_address=offsets)
     var last = 0
     for l in range(n_lists + 1):  # cpu-route: once per admitted fitted state
-        var value = Int(off[l])
+        var value = Int(off[unsafe_offset=l])
         if value < last or value > n:
             raise Error("ValueError: invalid fitted list_offsets_ values")
         last = value
@@ -182,7 +182,7 @@ def ann_mask_fill_ones(dest_address: Int, n: Int):
     """The all-rows filter: one int32 flag per indexed row."""
     var dest = _ANN_Q_I32P(unsafe_from_address=dest_address)
     for i in range(n):  # cpu-route: explicit filter preparation, no numerical algorithm
-        dest[i] = 1
+        dest[unsafe_offset=i] = 1
 
 
 def ann_mask_from_bytes(dest_address: Int, source_address: Int, n: Int, stride: Int):
@@ -190,7 +190,7 @@ def ann_mask_from_bytes(dest_address: Int, source_address: Int, n: Int, stride: 
     var dest = _ANN_Q_I32P(unsafe_from_address=dest_address)
     var source = _ANN_Q_U8P(unsafe_from_address=source_address)
     for i in range(n):  # cpu-route: explicit strided boolean-to-int32 filter preparation
-        dest[i] = 1 if source[i * stride] != 0 else 0
+        dest[unsafe_offset=i] = 1 if source[unsafe_offset=i * stride] != 0 else 0
 
 
 # ---------------------------------------------------------------- search plan

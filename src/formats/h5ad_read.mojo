@@ -221,10 +221,10 @@ def _past_int64(f: H5File, dst: Int, n: Int, name: String, rule: Int) raises:
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
         var negative = False
         for i in range(begin, end):
-            if p[i] < 0:
+            if p[unsafe_offset=i] < 0:
                 negative = True
         if negative:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flag_at)[worker] = UInt8(1)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flag_at)[unsafe_offset=worker] = UInt8(1)
 
     host_parallelize(task, tasks)
     for k in range(tasks):  # small-loop(the workers' flags)
@@ -357,8 +357,8 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         var which = out.r.named(key + ".shape", FN_I64)
         var dims: List[Int] = [2]
         var dst = out.r.alloc(which, dims)
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[0] = Int64(shape[0])
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[1] = Int64(shape[1])
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=0] = Int64(shape[0])
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=1] = Int64(shape[1])
         return
     if enc == "categorical":
         out.element(key.copy(), String("categorical"))
@@ -368,7 +368,7 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         var which = out.r.named(key + ".ordered", FN_I64)
         var dims = List[Int]()
         var dst = out.r.alloc(which, dims)
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[0] = Int64(
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=0] = Int64(
             1 if len(ordered) > 0 and ordered[0] != 0.0 else 0)
         return
     if enc == "nullable-integer" or enc == "nullable-boolean" or enc == "nullable-string-array":

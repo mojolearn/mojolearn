@@ -169,12 +169,12 @@ def iforest_host_native_export(request: IFExportRequest) raises -> Int:
             if_host_resident_put(held)
         raise e
     var held_token = held[0].token
-    ip[0] = held[0].fitted.offset_
-    ip[1] = Float64(held[0].fitted.max_samples_)
-    ip[2] = Float64(key.n_features)
-    ip[3] = Float64(held_token)
-    ip[4] = Float64(n_trees)
-    ip[5] = Float64(n_nodes)
+    ip[unsafe_offset=0] = held[0].fitted.offset_
+    ip[unsafe_offset=1] = Float64(held[0].fitted.max_samples_)
+    ip[unsafe_offset=2] = Float64(key.n_features)
+    ip[unsafe_offset=3] = Float64(held_token)
+    ip[unsafe_offset=4] = Float64(n_trees)
+    ip[unsafe_offset=5] = Float64(n_nodes)
     if IDN_IF_RESIDENT or not write:
         if_host_resident_put(held)
     return n_trees
@@ -194,8 +194,8 @@ def iforest_host_native_forest_run(r: IFForestRunRequest) raises -> Int:
         if_host_imported_if_empty(joined, if_imported_key(forest, n_features, r.max_samples, r.offset), 0, forest,
                                   n_features, r.max_samples, r.offset)
         var words = f64_ptr(r.info)
-        words[0] = iforest_host_forest_quantile(joined[0].fitted, r.query, n_query, n_features, r.percentile)
-        words[3] = 0.0
+        words[unsafe_offset=0] = iforest_host_forest_quantile(joined[0].fitted, r.query, n_query, n_features, r.percentile)
+        words[unsafe_offset=3] = 0.0
         return n_query
     if want < 0 or want > IF_WANT_PREDICT:
         raise Error("iforest_forest_run: want=" + String(want) + " is not one of 0, 1, 2")

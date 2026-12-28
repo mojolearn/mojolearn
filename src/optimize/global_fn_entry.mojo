@@ -137,11 +137,11 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
                         + "where min < max and min, max are in U[0, 2).")
         lo_scale = min(m[0], m[last])  # (scipy sorts the pair)
         hi_scale = max(m[0], m[last])
-    var cross = call.f[1]
+    var cross = call.f[unsafe_offset=1]
     if not (cross >= 0.0 and cross <= 1.0):
         raise call.refuse("recombination must be in [0, 1], got " + String(cross))
-    var maxiter = call.q[S_OWN + 1]
-    var popsize = call.q[S_OWN + 2]
+    var maxiter = call.q[unsafe_offset=S_OWN + 1]
+    var popsize = call.q[unsafe_offset=S_OWN + 2]
     if maxiter < 0 or maxiter >= SEARCH_MOST:
         raise call.refuse("maxiter must be in [0, 16777216), got " + String(maxiter))
     if popsize < 1:
@@ -170,7 +170,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     var rule_count = 0
     var rule_scheme = 0
     var notes = SearchNotes()
-    if call.q[S_FUN2] != 0:
+    if call.q[unsafe_offset=S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
         var ignored = constraint.ignored()
         if ignored.byte_length() > 0:
@@ -184,7 +184,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
             rule_limits = _two_sides(call, 5, 6, rule_count)
     elif call.given(5) or call.given(6):
         raise call.refuse("a constraint is the triple (fun, lb, ub): its function is missing")
-    var init = call.q[S_OWN + 4]
+    var init = call.q[unsafe_offset=S_OWN + 4]
     var members = max(5, popsize * max(1, n - fixed))
     var given = call.given(2)
     if given:
@@ -203,8 +203,8 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     a[DF_MUTATE_LO] = lo_scale
     a[DF_MUTATE_SPAN] = _nd_sub(hi_scale, lo_scale)
     a[DF_CROSS] = Float32(cross)
-    a[DF_TOL] = Float32(call.f[0])
-    a[DF_ATOL] = Float32(call.f[2])
+    a[DF_TOL] = Float32(call.f[unsafe_offset=0])
+    a[DF_ATOL] = Float32(call.f[unsafe_offset=2])
     var q = List[Int32](length=DQ_LEN, fill=Int32(0))
     q[DQ_LIMITS] = Int32(block_put(a, limits))
     _ = block_put(a, whole)
@@ -214,7 +214,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     q[DQ_N] = Int32(n)
     q[DQ_SLOTS] = Int32(plan_slots(plan))
     q[DQ_MEMBERS] = Int32(members)
-    var strategy = call.q[S_OWN]
+    var strategy = call.q[unsafe_offset=S_OWN]
     q[DQ_STRATEGY] = Int32(strategy // 2)
     q[DQ_EXPONENTIAL] = Int32(strategy % 2)
     q[DQ_RULE_COUNT] = Int32(rule_count)
@@ -230,7 +230,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
                               len(plan) + len(rules) + 8 * n)
     # the first population, in the unit cube
     if given and call.lent(2):
-        _unit_there(r, call.a[2], n, members)
+        _unit_there(r, call.a[unsafe_offset=2], n, members)
     elif given:
         r.write(DS_LEN, _unit_words(call.array(2), limits, whole, n))
     elif init == 1:
@@ -251,7 +251,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     r.run[SU_DE_FOLD](DE_CHUNKS)
     r.run[SU_DE_MEAN](1)
     r.run[SU_DE_JUDGE](1)
-    var immediate = call.q[S_OWN + 5] == 1
+    var immediate = call.q[unsafe_offset=S_OWN + 5] == 1
     var every = _GENERATIONS_PER_READ if DEVICE else 1
     for g in range(maxiter):  # driver-loop: over the generations (a converged run's launches do nothing)
         if immediate:
@@ -287,7 +287,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     for k in range(rule_count):  # PACK: the best member's violations
         worst = max(worst, scores[best * row + 1 + k])
     var jac = List[Float32]()
-    if call.q[S_OWN + 3] != 0 and integral < n:
+    if call.q[unsafe_offset=S_OWN + 3] != 0 and integral < n:
         if worst > Float32(0):
             notes.add("differential evolution didn't find a solution satisfying the constraints, attempting to polish "
                       + "from the least infeasible solution", MEMBER_NOTICE_CATEGORY_USER)
@@ -320,7 +320,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
             var two: List[Int] = [n, 2]
             solve.lend(0, x, _vector(n))
             solve.lend(4, pairs, two)
-            solve.minimize(call, call.q[S_FUN], MIN_LBFGS)
+            solve.minimize(call, call.q[unsafe_offset=S_FUN], MIN_LBFGS)
             _ = len(pairs)
             nfev += solve.whole("nfev")
             fp = solve.number("fun")
@@ -390,8 +390,8 @@ def unit_words_kernel(points: PF, a: PF, s: PF, n_in: Int64, words: Int64):
         return
     var n = Int(n_in)
     var j = t % n
-    var limits = a + DF_LEN
-    s[DS_LEN + t] = _unit_word(points[t], limits[j], limits[n + j], limits[2 * n + j])
+    var limits = a.unsafe_offset(DF_LEN)
+    s[unsafe_offset=DS_LEN + t] = _unit_word(points[unsafe_offset=t], limits[unsafe_offset=j], limits[unsafe_offset=n + j], limits[unsafe_offset=2 * n + j])
 
 
 def _unit_there[DEVICE: Bool](r: SearchRun[DEVICE], address: Int, n: Int, members: Int) raises:
@@ -500,31 +500,31 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var count = 0
     var n = call.starts(0, batched, count)
     var plan = call.objective(S_FUN, "func", n)
-    var niter = call.q[S_OWN]
-    var interval = call.q[S_OWN + 1]
+    var niter = call.q[unsafe_offset=S_OWN]
+    var interval = call.q[unsafe_offset=S_OWN + 1]
     if niter < 0 or niter > SEARCH_MOST:
         raise call.refuse("niter must be in [0, 16777216], got " + String(niter))
     if interval < 1:
         raise call.refuse("interval must be at least 1, got " + String(interval))
-    var target = call.f[2]
-    var factor = call.f[3]
+    var target = call.f[unsafe_offset=2]
+    var factor = call.f[unsafe_offset=3]
     if not (target > 0.0 and target < 1.0):
         raise Error("ValueError: target_accept_rate has to be in range (0, 1)")
     if not (factor > 0.0 and factor < 1.0):
         raise Error("ValueError: stepwise_factor has to be in range (0, 1)")
-    if not (call.f[0] >= 0.0):
-        raise call.refuse("T must be nonnegative, got " + String(call.f[0]))
-    var bounded = call.q[S_METHOD] == 1
-    var other = call.q[S_METHOD] > 1  # lane w787: minimize's other methods (optimize/hop_local_body.mojo)
-    var method = call.q[S_METHOD]
+    if not (call.f[unsafe_offset=0] >= 0.0):
+        raise call.refuse("T must be nonnegative, got " + String(call.f[unsafe_offset=0]))
+    var bounded = call.q[unsafe_offset=S_METHOD] == 1
+    var other = call.q[unsafe_offset=S_METHOD] > 1  # lane w787: minimize's other methods (optimize/hop_local_body.mojo)
+    var method = call.q[unsafe_offset=S_METHOD]
     if method == 2 or method == 3:
         method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
     if call.given(1) and not bounded and not (other and hop_method_bounds(method)):
         raise call.refuse("Method " + (opt_method_name(method) if other else String("BFGS")) + " cannot handle bounds: "
                           + "use 'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' or 'COBYQA'")
     var a = List[Float32](length=HF_LEN, fill=Float32(0))
-    var tol = call.f[4]
-    var tight = call.q[S_OWN + 3] != 0
+    var tol = call.f[unsafe_offset=4]
+    var tight = call.q[unsafe_offset=S_OWN + 3] != 0
     if tight and not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))
     a[XF_GTOL] = Float32(tol if tight else 1e-5)
@@ -533,8 +533,8 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     a[XF_C2] = Float32(0.9)
     a[HF_GTOL] = Float32(tol if tight else 1e-5)
     a[HF_FTOL] = Float32(tol if tight else 2.220446049250313e-09)
-    a[HF_T] = Float32(call.f[0])
-    a[HF_STEP] = Float32(call.f[1])
+    a[HF_T] = Float32(call.f[unsafe_offset=0])
+    a[HF_STEP] = Float32(call.f[unsafe_offset=1])
     a[HF_TARGET] = Float32(target)
     a[HF_FACTOR] = Float32(factor)
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
@@ -554,9 +554,9 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     q[HQ_BOUNDS] = Int32(block_put(a, limits))
     q[HQ_PLAN] = Int32(block_put(a, plan))
     q[HQ_ITER] = Int32(niter)
-    q[HQ_SUCCESS] = Int32(call.q[S_OWN + 2] if call.q[S_OWN + 2] >= 0 else niter + 2)
+    q[HQ_SUCCESS] = Int32(call.q[unsafe_offset=S_OWN + 2] if call.q[unsafe_offset=S_OWN + 2] >= 0 else niter + 2)
     q[HQ_INTERVAL] = Int32(interval)
-    var local = call.q[S_OWN + 4]
+    var local = call.q[unsafe_offset=S_OWN + 4]
     if local < 0 or local > SEARCH_MOST:
         raise call.refuse("maxiter must be in [0, 16777216], got " + String(local))
     q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (15000 if bounded else 200 * n))
@@ -602,7 +602,7 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         var m = call.starts(1, batched, count)
         if m != n:
             raise Error("ValueError: Bounds size does not match x0")
-    var ratio = call.f[1]
+    var ratio = call.f[unsafe_offset=1]
     if not (ratio > 0.0 and ratio < 1.0):
         raise Error("ValueError: Restart temperature ratio has to be in range (0, 1)")
     for k in range(2 * n):  # admission: the bounds
@@ -612,13 +612,13 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         if not (limits[j] < limits[n + j]):
             raise Error("ValueError: Bounds are not consistent min < max")
     var plan = call.objective(S_FUN, "func", n)
-    var maxiter = call.q[S_OWN]
-    var maxfun = call.q[S_OWN + 1]
+    var maxiter = call.q[unsafe_offset=S_OWN]
+    var maxfun = call.q[unsafe_offset=S_OWN + 1]
     if maxiter < 0 or maxiter > SEARCH_MOST or maxfun < 1 or maxfun > SEARCH_MOST:
         raise call.refuse("maxiter must be in [0, 16777216] and maxfun in [1, 16777216]")
-    var temperature = call.f[0]
-    var visit = call.f[2]
-    var accept = call.f[3]
+    var temperature = call.f[unsafe_offset=0]
+    var visit = call.f[unsafe_offset=2]
+    var accept = call.f[unsafe_offset=3]
     if not (temperature > 0.0):
         raise call.refuse("initial_temp must be positive, got " + String(temperature))
     if not (visit > 1.0 and visit < 3.0):
@@ -653,16 +653,16 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     q[HQ_PLAN] = Int32(block_put(a, plan))
     q[HQ_ITER] = Int32(maxiter)
     q[HQ_MAXFUN] = Int32(maxfun)
-    q[HQ_NO_LOCAL] = Int32(call.q[S_OWN + 2])
+    q[HQ_NO_LOCAL] = Int32(call.q[unsafe_offset=S_OWN + 2])
     _seed_words(call, q, HQ_SEED_LO)
     # the local searches (lane w795: scipy's minimizer_kwargs): the function's own is L-BFGS-B of max(6 n, 100) iterations,
     # 1000 at most; another method has minimize's settings
-    var method = call.q[S_METHOD]
-    var tight = call.q[S_OWN + 3] != 0
-    var tol = call.f[4]
+    var method = call.q[unsafe_offset=S_METHOD]
+    var tight = call.q[unsafe_offset=S_OWN + 3] != 0
+    var tol = call.f[unsafe_offset=4]
     if tight and not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))
-    var local = call.q[S_OWN + 4]
+    var local = call.q[unsafe_offset=S_OWN + 4]
     if local < 0 or local > SEARCH_MOST:
         raise call.refuse("local_maxiter must be in [0, 16777216], got " + String(local))
     if tight:
@@ -731,31 +731,31 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     var names: List[String] = ["vol_tol", "len_tol", "f_min_rtol"]
     var places: List[Int] = [3, 4, 2]
     for k in range(3):  # small-loop(the three tolerances)
-        if not (call.f[places[k]] >= 0.0 and call.f[places[k]] <= 1.0):
+        if not (call.f[unsafe_offset=places[k]] >= 0.0 and call.f[unsafe_offset=places[k]] <= 1.0):
             raise Error("ValueError: " + names[k] + " must be between 0 and 1.")
-    var maxfun = call.q[S_OWN] if call.q[S_OWN] != -1 else 1000 * n
-    var maxiter = call.q[S_OWN + 1]
+    var maxfun = call.q[unsafe_offset=S_OWN] if call.q[unsafe_offset=S_OWN] != -1 else 1000 * n
+    var maxiter = call.q[unsafe_offset=S_OWN + 1]
     if maxfun < 0:
         raise Error("ValueError: maxfun must be > 0.")
     if maxiter < 0:
         raise Error("ValueError: maxiter must be > 0.")
     if direct_capacity(n, maxfun) > SEARCH_MOST or maxiter > SEARCH_MOST or direct_state(n, maxfun) > (1 << 29):
         raise call.refuse("maxfun is too large: a search keeps every rectangle it makes")
-    if not (call.f[0] >= 0.0):
-        raise call.refuse("eps must be nonnegative, got " + String(call.f[0]))
+    if not (call.f[unsafe_offset=0] >= 0.0):
+        raise call.refuse("eps must be nonnegative, got " + String(call.f[unsafe_offset=0]))
     var plan = call.objective(S_FUN, "func", n)
     var a = List[Float32](length=TF_LEN, fill=Float32(0))
-    a[TF_EPS] = Float32(call.f[0])
-    a[TF_FMIN] = Float32(call.f[1]) if call.q[S_OWN + 3] != 0 else -_nd_inf()
-    a[TF_FMIN_RTOL] = Float32(call.f[2])
-    a[TF_VOL] = Float32(call.f[3])
-    a[TF_SIDE] = Float32(call.f[4])
+    a[TF_EPS] = Float32(call.f[unsafe_offset=0])
+    a[TF_FMIN] = Float32(call.f[unsafe_offset=1]) if call.q[unsafe_offset=S_OWN + 3] != 0 else -_nd_inf()
+    a[TF_FMIN_RTOL] = Float32(call.f[unsafe_offset=2])
+    a[TF_VOL] = Float32(call.f[unsafe_offset=3])
+    a[TF_SIDE] = Float32(call.f[unsafe_offset=4])
     _ = block_put(a, limits)
     var q = List[Int32](length=TQ_LEN, fill=Int32(0))
     q[TQ_PLAN] = Int32(block_put(a, plan))
     q[TQ_N] = Int32(n)
     q[TQ_MAXFUN] = Int32(maxfun)
-    q[TQ_BIASED] = Int32(call.q[S_OWN + 2])
+    q[TQ_BIASED] = Int32(call.q[unsafe_offset=S_OWN + 2])
     var most = direct_capacity(n, maxfun)
     var r = SearchRun[DEVICE](a^, q^, direct_state(n, maxfun), direct_scratch(n, plan_slots(plan)), most, len(plan) + n)
     r.run[SU_DIRECT_OPEN](1)
@@ -784,16 +784,16 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     elif code == DIRECT_MAXITER:
         text = "Number of iterations is larger than maxiter=" + String(maxiter)
     elif code == DIRECT_FMIN:
-        text = ("The best function value found is within a relative error=" + String(call.f[2])
+        text = ("The best function value found is within a relative error=" + String(call.f[unsafe_offset=2])
                 + " of the (known) global optimum f_min")
     elif code == DIRECT_VOLUME:
         text = ("The volume of the hyperrectangle containing the lowest function value found is below vol_tol="
-                + String(call.f[3]))
+                + String(call.f[unsafe_offset=3]))
     elif code == DIRECT_LEVEL:
         text = "Maximum number of levels has been reached."
     else:
         text = ("The side length measure of the hyperrectangle containing the lowest function value found is below "
-                + "len_tol=" + String(call.f[4]))
+                + "len_tol=" + String(call.f[unsafe_offset=4]))
     var texts = List[String]()
     texts.append(text)
     var fields = List[ResultArray]()
@@ -823,7 +823,7 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
         raise Error("ValueError: Brute Force not possible with more than 40 variables.")
     var plan = call.objective(S_FUN, "func", n)
     var src = call.array(0)
-    var ns = call.q[S_OWN]
+    var ns = call.q[unsafe_offset=S_OWN]
     var a = List[Float32](length=2 * n, fill=Float32(0))
     var q = List[Int32](length=BQ_COUNTS + n, fill=Int32(0))
     var counts = List[Int]()
@@ -852,7 +852,7 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     q[BQ_N] = Int32(n)
     q[BQ_TOTAL] = Int32(total)
     q[BQ_PLAN] = Int32(block_put(a, plan))
-    var full = call.q[S_FULL] != 0
+    var full = call.q[unsafe_offset=S_FULL] != 0
     var axes = a.copy()
     var r = SearchRun[DEVICE](a^, q^, 2 * DE_CHUNKS + total + (n * total if full else 0), n + 2 * plan_slots(plan), total,
                               len(plan))
@@ -877,10 +877,10 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
         left = left // counts[j]
     var notes = SearchNotes()
     var fields = List[ResultArray]()
-    if call.q[S_OWN + 1] != 0:
+    if call.q[unsafe_offset=S_OWN + 1] != 0:
         var solve = InnerCall()
         solve.lend(0, x, _vector(n))
-        solve.minimize(call, call.q[S_FUN], MIN_NELDER_MEAD)
+        solve.minimize(call, call.q[unsafe_offset=S_FUN], MIN_NELDER_MEAD)
         _ = len(x)  # lent until here
         fields.append(solve.field("x", "x0"))
         fval = solve.number("fun")

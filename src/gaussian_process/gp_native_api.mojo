@@ -13,7 +13,7 @@ does not change their modulo-2**64 semantics or numerical validation order.
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 
 comptime GP_NATIVE_ABI = "mojolearn.gp.native.v1"
 comptime GP_MODE = 0
@@ -557,7 +557,7 @@ comptime GPCholLoadedPtr = MutPointer[GPCholLoaded, MutUntrackedOrigin]
 
 def gp_chol_loaded_keep(var loaded: GPCholLoaded) -> Int:
     """GP_CHOL_LOAD's last step: the copies moved into a handle the image allocates; its address."""
-    var slot = alloc[GPCholLoaded](1)
+    var slot = unsafe_alloc[GPCholLoaded](1)
     slot.unsafe_write(loaded^)
     return Int(slot)
 
@@ -575,7 +575,7 @@ def gp_chol_loaded_free(handle: Int):
         return
     var slot = GPCholLoadedPtr(unsafe_from_address=handle)
     slot.unsafe_deinit_pointee()
-    slot.free()
+    slot.unsafe_free()
 
 
 trait GPNativeKernels:
@@ -657,8 +657,8 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
-            var request = GPRFitRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, f[0], p[4] != 0, p[5])
+            var kernel = GPKernelView(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPRFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, f[unsafe_offset=0], p[unsafe_offset=4] != 0, p[unsafe_offset=5])
             value = K.gpr_fit(request)
         elif operation == GP_GPR_QUERY:
             if na != 14 or np != 14 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
@@ -666,14 +666,14 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[12] == 0:
+            if a[unsafe_offset=12] == 0:
                 raise Error("GP native ABI: missing query status span")
-            var kernel = GPKernelView(a[8], a[9], a[10], a[11], p[3], p[4])
-            var request = GPRQueryRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[0], p[1], p[2], kernel^, p[5], p[6] != 0, p[7] != 0, f[0], f[1], p[8], p[9], p[10], p[11], p[12], p[13], a[13])
+            var kernel = GPKernelView(a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10], a[unsafe_offset=11], p[unsafe_offset=3], p[unsafe_offset=4])
+            var request = GPRQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0, f[unsafe_offset=0], f[unsafe_offset=1], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13], a[unsafe_offset=13])
             var answer = K.gpr_query(request)
-            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[12])
-            words[0] = answer.finite
-            words[1] = answer.range_status
+            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=12])
+            words[unsafe_offset=0] = answer.finite
+            words[unsafe_offset=1] = answer.range_status
             value = answer.value
         elif operation == GP_GPR_COVARIANCE:
             if na != 11 or np != 8 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
@@ -681,8 +681,8 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var kernel = GPKernelView(a[6], a[7], a[8], a[9], p[3], p[4])
-            var request = GPRCovarianceRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], kernel^, p[5], p[6] != 0, f[0], f[1], p[7], a[10])
+            var kernel = GPKernelView(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], p[unsafe_offset=3], p[unsafe_offset=4])
+            var request = GPRCovarianceRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6] != 0, f[unsafe_offset=0], f[unsafe_offset=1], p[unsafe_offset=7], a[unsafe_offset=10])
             value = K.gpr_covariance(request)
         elif operation == GP_GPR_SAMPLE:
             if na != 10 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
@@ -690,8 +690,8 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[3], p[4])
-            var request = GPRSampleRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], kernel^, p[5], p[6], p[7], p[8], p[9] != 0, f[0], f[1], p[10], a[9])
+            var kernel = GPKernelView(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=3], p[unsafe_offset=4])
+            var request = GPRSampleRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9] != 0, f[unsafe_offset=0], f[unsafe_offset=1], p[unsafe_offset=10], a[unsafe_offset=9])
             value = K.gpr_sample(request)
         elif operation == GP_GPR_GRADIENT:
             if na != 9 or np != 5 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
@@ -699,8 +699,8 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
-            var request = GPRGradientRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, f[0], p[4])
+            var kernel = GPKernelView(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPRGradientRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, f[unsafe_offset=0], p[unsafe_offset=4])
             value = K.gpr_gradient(request)
         elif operation == GP_GPR_OPTIMIZE:
             if na != 11 or np != 8 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
@@ -708,146 +708,146 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var kernel = GPKernelView(a[7], a[8], a[9], a[10], p[2], p[3])
-            var request = GPROptimizeRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], kernel^, f[0], p[4], p[5], p[6], p[7])
+            var kernel = GPKernelView(a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPROptimizeRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, f[unsafe_offset=0], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7])
             value = K.gpr_optimize(request)
         elif operation == GP_GPC_FIT:
             if na != 11 or np != 7 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_fit requires 11 addresses, 7 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[6], a[7], a[8], a[9], p[2], p[3])
-            var request = GPCFitRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], kernel^, p[4], p[5] != 0, p[6], a[10])
+            var kernel = GPKernelView(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPCFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, p[unsafe_offset=4], p[unsafe_offset=5] != 0, p[unsafe_offset=6], a[unsafe_offset=10])
             value = K.gpc_fit(request)
         elif operation == GP_GPC_FIT_ALL:
             if na != 12 or np != 6 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_fit_all requires 12 addresses, 6 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[8], a[9], a[10], a[11], p[2], p[3])
-            var request = GPCFitAllRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[0], p[1], kernel^, p[4], p[5])
+            var kernel = GPKernelView(a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10], a[unsafe_offset=11], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPCFitAllRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, p[unsafe_offset=4], p[unsafe_offset=5])
             value = K.gpc_fit_all(request)
         elif operation == GP_GPC_QUERY:
             if na != 14 or np != 7 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_query requires 14 addresses, 7 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[9], a[10], a[11], a[12], p[3], p[4])
-            var request = GPCQueryRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], p[0], p[1], p[2], kernel^, p[5] != 0, p[6], a[13])
+            var kernel = GPKernelView(a[unsafe_offset=9], a[unsafe_offset=10], a[unsafe_offset=11], a[unsafe_offset=12], p[unsafe_offset=3], p[unsafe_offset=4])
+            var request = GPCQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5] != 0, p[unsafe_offset=6], a[unsafe_offset=13])
             value = K.gpc_query(request)
         elif operation == GP_GPC_QUERY_ALL:
             if na != 12 or np != 11 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_query_all requires 12 addresses, 11 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[11] == 0:
+            if a[unsafe_offset=11] == 0:
                 raise Error("GP native ABI: missing query status span")
-            var kernel = GPKernelView(a[7], a[8], a[9], a[10], p[3], p[4])
-            var request = GPCQueryAllRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], kernel^, p[5], p[6], p[7], p[8], p[9], p[10])
+            var kernel = GPKernelView(a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10], p[unsafe_offset=3], p[unsafe_offset=4])
+            var request = GPCQueryAllRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10])
             var answer = K.gpc_query_all(request)
-            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[11])
-            words[0] = answer.finite
-            words[1] = answer.range_status
+            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=11])
+            words[unsafe_offset=0] = answer.finite
+            words[unsafe_offset=1] = answer.range_status
             value = answer.value
         elif operation == GP_GPC_COMBINE:
             if na != 3 or np != 2 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_combine requires 3 addresses, 2 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = GPCCombineRequest(a[0], a[1], a[2], p[0], p[1])
+            var request = GPCCombineRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1])
             value = K.gpc_combine(request)
         elif operation == GP_THETA:
             if na != 2 or np != 1 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: theta requires 2 addresses, 1 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = GPThetaRequest(a[0], a[1], p[0])
+            var request = GPThetaRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0])
             value = K.theta(request)
         elif operation == GP_GPR_PRIOR:
             if na != 6 or np != 9 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpr_prior requires 6 addresses, 9 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[2], a[3], a[4], a[5], p[2], p[3])
-            var request = GPRPriorRequest(a[0], a[1], p[0], p[1], kernel^, p[4], p[5], p[6], p[7], p[8])
+            var kernel = GPKernelView(a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPRPriorRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])
             value = K.gpr_prior(request)
         elif operation == GP_GPC_LIKELIHOOD:
             if na != 10 or np != 8 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_likelihood requires 10 addresses, 8 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
-            var request = GPCLikelihoodRequest(a[0], a[1], a[2], a[3], a[4], a[9], p[0], p[1], kernel^, p[4], p[5],
-                                               p[6] != 0, p[7] != 0)
+            var kernel = GPKernelView(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=2], p[unsafe_offset=3])
+            var request = GPCLikelihoodRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=9], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, p[unsafe_offset=4], p[unsafe_offset=5],
+                                               p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0)
             value = K.gpc_likelihood(request)
         elif operation == GP_KERNEL:
             if na != 9 or np != 6 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: kernel_values requires 9 addresses, 6 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[3], p[4])
-            var request = GPKernelRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], kernel^, p[5])
+            var kernel = GPKernelView(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=3], p[unsafe_offset=4])
+            var request = GPKernelRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], kernel^, p[unsafe_offset=5])
             value = K.kernel_values(request)
         elif operation == GP_GPC_OPTIMIZE:
             if na != 10 or np != 9 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: gpc_optimize requires 10 addresses, 9 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var kernel = GPKernelView(a[6], a[7], a[8], a[9], p[2], p[3])
-            value = K.gpc_optimize(GPCOptimizeRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], kernel^, p[4], p[5],
-                                                      p[6], p[7], p[8]))
+            var kernel = GPKernelView(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], p[unsafe_offset=2], p[unsafe_offset=3])
+            value = K.gpc_optimize(GPCOptimizeRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], kernel^, p[unsafe_offset=4], p[unsafe_offset=5],
+                                                      p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8]))
         elif operation == GP_CHOL_FACTOR:
             if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.chol_factor(GPCholFactorRequest(a[0], a[1], a[2], p[0], f[0]))
+            value = K.chol_factor(GPCholFactorRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], f[unsafe_offset=0]))
         elif operation == GP_CHOL_SOLVE:
             if na != 3 or np != 4 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_solve requires 3 addresses, 4 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.chol_solve(GPCholSolveRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], f[0], f[1]))
+            value = K.chol_solve(GPCholSolveRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], f[unsafe_offset=0], f[unsafe_offset=1]))
         elif operation == GP_CHOL_LOAD:
             # lane XG-A, wave 7b: the target's copies, made with the caller's GIL held, into a handle.
             if na != 3 or np != 3 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("GP native ABI: chol_load requires 3 addresses, 3 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[2] == 0:
+            if a[unsafe_offset=2] == 0:
                 raise Error("GP native ABI: missing chol_load handle word")
-            if p[0] != GP_CHOL_FACTOR and p[0] != GP_CHOL_SOLVE:
+            if p[unsafe_offset=0] != GP_CHOL_FACTOR and p[unsafe_offset=0] != GP_CHOL_SOLVE:
                 raise Error("GP native ABI: chol_load target must be the factor or the solve")
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = K.chol_load(
-                GPCholLoadRequest(p[0], a[0], a[1], p[1], p[2]))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = K.chol_load(
+                GPCholLoadRequest(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1], p[unsafe_offset=2]))
         elif operation == GP_CHOL_FACTOR_LOADED:
             if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.chol_factor_loaded(a[0], GPCholFactorRequest(0, a[1], a[2], p[0], f[0]))
+            value = K.chol_factor_loaded(a[unsafe_offset=0], GPCholFactorRequest(0, a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], f[unsafe_offset=0]))
         elif operation == GP_CHOL_SOLVE_LOADED:
             if na != 3 or np != 4 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_solve requires 3 addresses, 4 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.chol_solve_loaded(a[0], GPCholSolveRequest(0, 0, a[2], p[0], p[1], p[2], p[3], f[0], f[1]))
+            value = K.chol_solve_loaded(a[unsafe_offset=0], GPCholSolveRequest(0, 0, a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], f[unsafe_offset=0], f[unsafe_offset=1]))
         elif operation == GP_CHOL_FREE:
             if na != 1 or np != 0 or nf != 0 or aa == 0:
                 raise Error("GP native ABI: chol_free requires 1 address")
-            gp_chol_loaded_free(Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)[0])
+            gp_chol_loaded_free(Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=0])
         elif operation == GP_CHOL_JITTER:
             # The pinned ridge, written as one float64 to the caller's word (the result span is an Int).
             if na != 1 or np != 0 or nf != 0 or aa == 0:
                 raise Error("GP native ABI: chol_jitter requires 1 address")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
-            if a[0] == 0:
+            if a[unsafe_offset=0] == 0:
                 raise Error("GP native ABI: missing jitter word")
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[0])[] = K.chol_jitter()
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0])[] = K.chol_jitter()
         elif operation == GP_LEASE_OPEN:
             if na != 0 or np != 0 or nf != 0:
                 raise Error("GP native ABI: lease open takes no arguments")

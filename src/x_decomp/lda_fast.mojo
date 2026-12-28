@@ -148,56 +148,56 @@ def lda_fused_kernel[VC: Int](
         if live:
             var t0 = lane
             while t0 < kk:
-                ds[ko + t0] = d.unsafe_load(base + t0)
-                es[ko + t0] = e.unsafe_load(base + t0)
+                ds[unsafe_offset=ko + t0] = d.unsafe_load(base + t0)
+                es[unsafe_offset=ko + t0] = e.unsafe_load(base + t0)
                 t0 += LFS_TPD
             var w0 = lane
             while w0 < vv:
-                sw[io + w0] = Float32(0)
+                sw[unsafe_offset=io + w0] = Float32(0)
                 w0 += LFS_TPD
             var mine = 0
             for w in range(lo, hi):
                 if ftz(x.unsafe_load(xb + w)) != Float32(0):
                     mine += 1
-            cnt[co + lane] = Int32(mine)
+            cnt[unsafe_offset=co + lane] = Int32(mine)
         if lane == 0:
-            done[dp] = Int32(0) if live else Int32(1)
+            done[unsafe_offset=dp] = Int32(0) if live else Int32(1)
         barrier()
         if live and lane == 0:
             var run = 0
             for t in range(LFS_TPD):
-                var cn = Int(cnt[co + t])
-                cnt[co + t] = Int32(run)
+                var cn = Int(cnt[unsafe_offset=co + t])
+                cnt[unsafe_offset=co + t] = Int32(run)
                 run += cn
-            cnt[co + LFS_TPD] = Int32(run)
+            cnt[unsafe_offset=co + LFS_TPD] = Int32(run)
         barrier()
         var nnz = 0
         if live:
-            nnz = Int(cnt[co + LFS_TPD])
-            var at = Int(cnt[co + lane])
+            nnz = Int(cnt[unsafe_offset=co + LFS_TPD])
+            var at = Int(cnt[unsafe_offset=co + lane])
             for w in range(lo, hi):
                 if ftz(x.unsafe_load(xb + w)) != Float32(0):
-                    idx[io + at] = Int32(w)
+                    idx[unsafe_offset=io + at] = Int32(w)
                     at += 1
         barrier()
         for _ in range(Int(max_iter)):
             var any_live = False
             for s in range(LFS_DPB):
-                if done[s] == Int32(0):
+                if done[unsafe_offset=s] == Int32(0):
                     any_live = True
             if not any_live:
                 break
-            var active = live and done[dp] == Int32(0)
+            var active = live and done[unsafe_offset=dp] == Int32(0)
             if active:
                 # norm_phi per nonzero word (topics ascending), x_w / (norm_phi_w + eps)
                 var j = lane
                 while j < nnz:
-                    var w = Int(idx[io + j])
+                    var w = Int(idx[unsafe_offset=io + j])
                     var xw = ftz(x.unsafe_load(xb + w))
                     var acc = Float32(0)
                     for t in range(kk):
-                        acc = ftz(identical_mul_add(ftz(es[ko + t]), ftz(ew.unsafe_load(t * vv + w)), acc))
-                    sw[io + w] = div0(xw, add(acc, eps))
+                        acc = ftz(identical_mul_add(ftz(es[unsafe_offset=ko + t]), ftz(ew.unsafe_load(t * vv + w)), acc))
+                    sw[unsafe_offset=io + w] = div0(xw, add(acc, eps))
                     j += LFS_TPD
             barrier()
             if active:
@@ -207,48 +207,48 @@ def lda_fused_kernel[VC: Int](
                     var acc = Float32(0)
                     var eb = t * vv
                     for j in range(nnz):
-                        var w = Int(idx[io + j])
-                        acc = ftz(identical_mul_add(ftz(sw[io + w]), ftz(ew.unsafe_load(eb + w)), acc))
-                    var dt = add(mul(es[ko + t], acc), prior)
-                    var old = ds[ko + t]
-                    ds[ko + t] = dt
-                    dif[ko + t] = abs(sub(old, dt))
+                        var w = Int(idx[unsafe_offset=io + j])
+                        acc = ftz(identical_mul_add(ftz(sw[unsafe_offset=io + w]), ftz(ew.unsafe_load(eb + w)), acc))
+                    var dt = add(mul(es[unsafe_offset=ko + t], acc), prior)
+                    var old = ds[unsafe_offset=ko + t]
+                    ds[unsafe_offset=ko + t] = dt
+                    dif[unsafe_offset=ko + t] = abs(sub(old, dt))
                     t += LFS_TPD
             barrier()
             if active and lane == 0:
                 var total = Float32(0)
                 for q in range(kk):
-                    total = add(total, ds[ko + q])
-                misc[dp * 2] = digamma(total)
+                    total = add(total, ds[unsafe_offset=ko + q])
+                misc[unsafe_offset=dp * 2] = digamma(total)
                 var change = Float32(0)
                 for q in range(kk):
-                    change = add(change, dif[ko + q])
-                misc[dp * 2 + 1] = Float32(1) if div0(change, Float32(kk)) < tol else Float32(0)
+                    change = add(change, dif[unsafe_offset=ko + q])
+                misc[unsafe_offset=dp * 2 + 1] = Float32(1) if div0(change, Float32(kk)) < tol else Float32(0)
             barrier()
             if active:
-                var psi_total = misc[dp * 2]
+                var psi_total = misc[unsafe_offset=dp * 2]
                 var t = lane
                 while t < kk:
-                    es[ko + t] = exp_c(sub(digamma(ds[ko + t]), psi_total))
+                    es[unsafe_offset=ko + t] = exp_c(sub(digamma(ds[unsafe_offset=ko + t]), psi_total))
                     t += LFS_TPD
-                if lane == 0 and misc[dp * 2 + 1] != Float32(0):
-                    done[dp] = Int32(1)
+                if lane == 0 and misc[unsafe_offset=dp * 2 + 1] != Float32(0):
+                    done[unsafe_offset=dp] = Int32(1)
             barrier()
         if live:
             var t0 = lane
             while t0 < kk:
-                d.unsafe_store(base + t0, ds[ko + t0])
-                e.unsafe_store(base + t0, es[ko + t0])
+                d.unsafe_store(base + t0, ds[unsafe_offset=ko + t0])
+                e.unsafe_store(base + t0, es[unsafe_offset=ko + t0])
                 t0 += LFS_TPD
             # norm_phi with the final Et (the chain's `mm(Et, exp_dir)`), x_w / (norm_phi_w + eps)
             var j = lane
             while j < nnz:
-                var w = Int(idx[io + j])
+                var w = Int(idx[unsafe_offset=io + j])
                 var xw = ftz(x.unsafe_load(xb + w))
                 var acc = Float32(0)
                 for t in range(kk):
-                    acc = ftz(identical_mul_add(ftz(es[ko + t]), ftz(ew.unsafe_load(t * vv + w)), acc))
-                sw[io + w] = div0(xw, add(acc, eps))
+                    acc = ftz(identical_mul_add(ftz(es[unsafe_offset=ko + t]), ftz(ew.unsafe_load(t * vv + w)), acc))
+                sw[unsafe_offset=io + w] = div0(xw, add(acc, eps))
                 j += LFS_TPD
         barrier()
         # the block's partial: every (topic, word) cell over the group's documents ascending
@@ -259,7 +259,7 @@ def lda_fused_kernel[VC: Int](
             var acc = part.unsafe_load(pb + q)
             for s in range(LFS_DPB):
                 if g * LFS_DPB + s < nn:
-                    acc = add(acc, mul(es[s * LFS_K_CAP + t], sw[s * VC + w]))
+                    acc = add(acc, mul(es[unsafe_offset=s * LFS_K_CAP + t], sw[unsafe_offset=s * VC + w]))
             part.unsafe_store(pb + q, acc)
             q += LFS_TPB
         barrier()

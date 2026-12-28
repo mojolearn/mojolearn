@@ -9,7 +9,7 @@ index abad71c7b0..f208ec2fbb 100644
 -        launch_forest_argmax(self.ctx.value(), dout, dlab, rows * groups, outputs // groups)
 +        launch_forest_argmax(self.ctx.value(), dout, dlab, rows * groups, outputs // groups - (1 if groups > 1 else 0))  # SABOTAGE (trees-multi-device-argmax-drop-last)
          if hits_out != 0:
-             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=hits_out)[0] = forest_count_equal_groups(
+             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=hits_out)[unsafe_offset=0] = forest_count_equal_groups(
                  self.ctx.value(), dlab, Int(output), rows, groups)
 diff --git a/ensemble/forest_inference_pool.mojo b/ensemble/forest_inference_pool.mojo
 index 6232c92779..01a8b66d42 100644

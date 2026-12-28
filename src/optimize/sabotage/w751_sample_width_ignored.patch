@@ -3,10 +3,10 @@ diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 +++ b/optimize/quad_cells.mojo
 @@ -153,7 +153,7 @@
      var d = a.i2
-     var box = w + a.i0
+     var box = w.unsafe_offset(a.i0)
      for i in range(d):  # the variables
--        scr[i] = dadd(dmul(x[u * d + i], box[d + i]), box[i])
-+        scr[i] = dadd(x[u * d + i], box[i])  # SABOTAGE (w751-sample-width-ignored)
-     _load_tail(scr, d, box + 2 * d, a.i3)
-     var pl = plan + a.i9
+-        scr[unsafe_offset=i] = dadd(dmul(x[unsafe_offset=u * d + i], box[unsafe_offset=d + i]), box[unsafe_offset=i])
++        scr[unsafe_offset=i] = dadd(x[unsafe_offset=u * d + i], box[unsafe_offset=i])  # SABOTAGE (w751-sample-width-ignored)
+     _load_tail(scr, d, box.unsafe_offset(2 * d), a.i3)
+     var pl = plan.unsafe_offset(a.i9)
      um_forward[DType.uint64](pl, scr)

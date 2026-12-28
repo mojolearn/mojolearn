@@ -46,7 +46,7 @@ def meta_f64_zero(acc: Int, count: Int):
     round may have written part of its scratch; core `_zero_dst`: the accumulator a META vote RUN sums into)."""
     var p = _F64P(unsafe_from_address=acc)
     for i in range(count):  # small-loop(one zero pass over one accumulator, once per call or per refused round)
-        p[i] = 0.0
+        p[unsafe_offset=i] = 0.0
 
 
 def meta_vote_dispatch(glue: EntryRef, rows: VoteRows, members: List[VoteMember], kind: Int, soft: Bool, k: Int,

@@ -175,7 +175,7 @@ def xseq_glue_ints(address: Int, count: Int) -> List[Int]:
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
     var out = List[Int](capacity=max(count, 1))
     for i in range(count):  # small-loop(entry argument words, not data)
-        out.append(p[i])
+        out.append(p[unsafe_offset=i])
     return out^
 
 
@@ -184,5 +184,5 @@ def xseq_glue_floats(address: Int, count: Int) -> List[Float64]:
     var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     var out = List[Float64](capacity=max(count, 1))
     for i in range(count):  # small-loop(entry argument words, not data)
-        out.append(p[i])
+        out.append(p[unsafe_offset=i])
     return out^

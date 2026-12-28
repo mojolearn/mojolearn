@@ -8,4 +8,4 @@
 +        if v <= best:
              best = v
              bi = j
-     labels[i] = Int32(bi)
+     labels[unsafe_offset=i] = Int32(bi)

@@ -167,17 +167,17 @@ def es_partial_kernel(
         r += stride
     var sh = stack_allocation[ES_TPB * ES_LIMBS, Int64, address_space=AddressSpace.SHARED]()
     for l in range(ES_LIMBS):
-        sh[tid * ES_LIMBS + l] = acc[l]
+        sh[unsafe_offset=tid * ES_LIMBS + l] = acc[l]
     barrier()
     var step = ES_TPB // 2
     while step > 0:
         if tid < step:
             for l in range(ES_LIMBS):
-                sh[tid * ES_LIMBS + l] = sh[tid * ES_LIMBS + l] + sh[(tid + step) * ES_LIMBS + l]
+                sh[unsafe_offset=tid * ES_LIMBS + l] = sh[unsafe_offset=tid * ES_LIMBS + l] + sh[unsafe_offset=(tid + step) * ES_LIMBS + l]
         barrier()
         step //= 2
     if tid < ES_LIMBS:
-        partials.unsafe_store(Int(block_idx.x) * ES_LIMBS + tid, sh[tid])
+        partials.unsafe_store(Int(block_idx.x) * ES_LIMBS + tid, sh[unsafe_offset=tid])
 
 
 def es_final_kernel(
@@ -193,19 +193,19 @@ def es_final_kernel(
         b += ES_TPB
     var sh = stack_allocation[ES_TPB * ES_LIMBS, Int64, address_space=AddressSpace.SHARED]()
     for l in range(ES_LIMBS):
-        sh[tid * ES_LIMBS + l] = acc[l]
+        sh[unsafe_offset=tid * ES_LIMBS + l] = acc[l]
     barrier()
     var step = ES_TPB // 2
     while step > 0:
         if tid < step:
             for l in range(ES_LIMBS):
-                sh[tid * ES_LIMBS + l] = sh[tid * ES_LIMBS + l] + sh[(tid + step) * ES_LIMBS + l]
+                sh[unsafe_offset=tid * ES_LIMBS + l] = sh[unsafe_offset=tid * ES_LIMBS + l] + sh[unsafe_offset=(tid + step) * ES_LIMBS + l]
         barrier()
         step //= 2
     if tid == 0:
         var tot = Limbs(0)
         for l in range(ES_LIMBS):
-            tot[l] = sh[l]
+            tot[l] = sh[unsafe_offset=l]
         total.unsafe_store(0, es_round(tot))
 
 
@@ -239,7 +239,7 @@ def exact_sum_device(
     var nb = _es_blocks(n)
     var d_x = ctx.enqueue_create_buffer[DType.uint32](max(1, n))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.bitcast[UInt32]())
+        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
     var d_part = ctx.enqueue_create_buffer[DType.int64](nb * ES_LIMBS)
     var d_flags = ctx.enqueue_create_buffer[DType.int32](ES_FLAGS)
     d_flags.enqueue_fill(Int32(0))
@@ -254,7 +254,7 @@ def exact_sum_device(
     )
     var h_flags = ctx.enqueue_create_host_buffer[DType.int32](ES_FLAGS)
     ctx.enqueue_copy(dst_buf=h_flags, src_buf=d_flags)
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_tot)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_tot)
     ctx.synchronize()
     for i in range(ES_FLAGS - 1):  # small-loop(ES_FLAGS: comptime flag words): copies the few flag words out
         flags_out[unsafe_offset=i] = h_flags.unsafe_ptr().unsafe_load(i)
@@ -266,7 +266,7 @@ def exact_sum_device(
             d_x.unsafe_ptr(), Int64(n), d_tot.unsafe_ptr(), d_out.unsafe_ptr(),
             grid_dim=max(1, min((n + 255) // 256, 65535)), block_dim=256,
         )
-        ctx.enqueue_copy(dst_ptr=(res + 1).bitcast[UInt64](), src_buf=d_out)
+        ctx.enqueue_copy(dst_ptr=(res.unsafe_offset(1)).unsafe_bitcast[UInt64](), src_buf=d_out)
         ctx.synchronize()
         _ = d_out^
     _ = d_x^
@@ -305,7 +305,7 @@ def exact_sum_host(
     for i in range(ES_FLAGS - 1):  # small-loop(ES_FLAGS: comptime flag words): copies the few flag words out
         flags_out[unsafe_offset=i] = fl[i]
     var w = es_round(acc)
-    res.bitcast[UInt64]()[unsafe_offset=0] = w
+    res.unsafe_bitcast[UInt64]()[unsafe_offset=0] = w
     var ok = (Int(fl[ES_NAN]) | Int(fl[ES_PINF]) | Int(fl[ES_NINF]) | Int(fl[ES_NEG])) == 0
     if want_div and ok and Int(fl[ES_POS]) != 0:
         var t = bitcast[DType.float64](w)

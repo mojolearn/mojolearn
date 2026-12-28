@@ -25,5 +25,5 @@ def dbscan_core_gather(
         if cp.unsafe_load(i) != 0:
             ip.unsafe_store(o, Int32(i))
             olp.unsafe_store(o, lp.unsafe_load(i))
-            unsafe_memcpy(dest=op + o * d, src=xp + i * d, count=d)
+            unsafe_memcpy(dest=op.unsafe_offset(o * d), src=xp.unsafe_offset(i * d), count=d)
             o += 1

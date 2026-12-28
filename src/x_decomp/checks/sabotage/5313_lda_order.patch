@@ -23,7 +23,7 @@ index 7a13eb9..87d6c57 100644
 -                for j in range(nnz):
 +                for jj in range(nnz):
 +                    var j = nnz - 1 - jj  # SABOTAGE 5313: the word fold descending
-                     acc = ftz(identical_mul_add(ftz(sw[j]), ftz(ew.unsafe_load(eb + Int(idx[j]))), acc))
+                     acc = ftz(identical_mul_add(ftz(sw[unsafe_offset=j]), ftz(ew.unsafe_load(eb + Int(idx[unsafe_offset=j]))), acc))
              else:
 -                for w in range(vv):
 +                for ww in range(vv):

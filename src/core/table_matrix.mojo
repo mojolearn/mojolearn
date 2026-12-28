@@ -67,13 +67,13 @@ def _column_rows(desc: Int, first: Int, n: Int, target: Int, keep_na: Bool, dst:
     (`keep_na`: the NA mark goes with the matrix, so NA keeps its word). Every address read is inside the column:
     `table_matrix` checked its rows, its data and its stride's reach."""
     var d = _TM_I64P(unsafe_from_address=desc)
-    var source = Int(d[1])
+    var source = Int(d[unsafe_offset=1])
     var item = admission_item_bytes(source)
     var width = admission_item_bytes(target)
-    var stride = Int(d[14])
-    var swap = (Int(d[4]) & ADMIT_STRIDED_SWAP) != 0
-    var src = Int(d[0]) + first * stride
-    if (Int(d[4]) & ADMIT_STRIDED_INT_NA) != 0 and not keep_na:
+    var stride = Int(d[unsafe_offset=14])
+    var swap = (Int(d[unsafe_offset=4]) & ADMIT_STRIDED_SWAP) != 0
+    var src = Int(d[unsafe_offset=0]) + first * stride
+    if (Int(d[unsafe_offset=4]) & ADMIT_STRIDED_INT_NA) != 0 and not keep_na:
         for r in range(n):  # native data loop (this task's rows of one column), NA as NaN
             _na_one(src + r * stride, swap, False, dst + r * width, source == MEMBER_I64)
         return
@@ -94,14 +94,14 @@ def table_matrix(descriptor: Int, sizing: Bool, mut words: List[Int64], mut held
     if descriptor == 0:
         return False
     var t = _TM_I64P(unsafe_from_address=descriptor)
-    var rows = Int(t[0])
-    var cols = Int(t[1])
-    var n_pieces = Int(t[2])
-    var pieces = Int(t[3])
+    var rows = Int(t[unsafe_offset=0])
+    var cols = Int(t[unsafe_offset=1])
+    var n_pieces = Int(t[unsafe_offset=2])
+    var pieces = Int(t[unsafe_offset=3])
     if rows < 0 or cols < 1 or n_pieces < cols or pieces == 0:
         return False
     for p in range(n_pieces):  # small-loop(the pieces' kind words, up to the first that is no NUMBERS piece)
-        if Int(_piece(pieces, p)[0]) != TABLE_MATRIX_NUMBERS:
+        if Int(_piece(pieces, p)[unsafe_offset=0]) != TABLE_MATRIX_NUMBERS:
             return False
     var filled = List[Int](length=cols, fill=0)  # per column: the rows its pieces gave so far
     var descs = List[Int](length=n_pieces, fill=0)  # per piece: its strided descriptor
@@ -111,22 +111,22 @@ def table_matrix(descriptor: Int, sizing: Bool, mut words: List[Int64], mut held
     var na = False
     for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
         var w = _piece(pieces, p)
-        var feature = Int(w[1])
-        var n = Int(w[2])
-        var desc = Int(w[4])
+        var feature = Int(w[unsafe_offset=1])
+        var n = Int(w[unsafe_offset=2])
+        var desc = Int(w[unsafe_offset=4])
         if feature < 0 or feature >= cols or n < 0 or desc == 0 or n > rows - filled[feature]:
             return False
         var d = _TM_I64P(unsafe_from_address=desc)
-        var code = Int(d[1])
-        var flags = Int(d[4])
+        var code = Int(d[unsafe_offset=1])
+        var flags = Int(d[unsafe_offset=4])
         var kind = _kind(code)
         var marked = (flags & ADMIT_STRIDED_INT_NA) != 0
-        if (Int(d[2]) != 1 or Int(d[6]) != n or kind < 0 or kind >= _KIND_COMPLEX or (n > 0 and Int(d[0]) == 0)
+        if (Int(d[unsafe_offset=2]) != 1 or Int(d[unsafe_offset=6]) != n or kind < 0 or kind >= _KIND_COMPLEX or (n > 0 and Int(d[unsafe_offset=0]) == 0)
                 or (flags & ~(ADMIT_STRIDED_SWAP | ADMIT_STRIDED_INT_NA)) != 0
                 or (marked and code != MEMBER_I32 and code != MEMBER_BOOL32 and code != MEMBER_I64)):
             return False
         # (the last row's byte offset cannot wrap: the rows are then read freely)
-        var stride = Int(d[14])
+        var stride = Int(d[unsafe_offset=14])
         _ = checked_mul(n, stride if stride >= 0 else -stride, "a table column's offsets")
         if target < 0:
             target = code
@@ -157,9 +157,9 @@ def table_matrix(descriptor: Int, sizing: Bool, mut words: List[Int64], mut held
         return True
     if n_pieces == 1:  # one column in one piece: its own memory, in its own stride and byte order
         var d = _TM_I64P(unsafe_from_address=descs[0])
-        words[0] = d[0]
-        words[4] = d[4]
-        words[14] = d[14]
+        words[0] = d[unsafe_offset=0]
+        words[4] = d[unsafe_offset=4]
+        words[14] = d[unsafe_offset=14]
         return True
     held = List[UInt64](unsafe_uninit_length=(nbytes + 7) // 8)  # every element is written below
     var dst = Int(held.unsafe_ptr())

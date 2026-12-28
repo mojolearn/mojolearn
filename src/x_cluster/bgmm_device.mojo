@@ -220,13 +220,13 @@ def lgamma_ff(x_in: FF) -> FF:
 
 @always_inline
 def ld2(w: FPtr, t: Int) -> FF:
-    return FF(w[2 * t], w[2 * t + 1])
+    return FF(w[unsafe_offset=2 * t], w[unsafe_offset=2 * t + 1])
 
 
 @always_inline
 def st2(w: FPtr, t: Int, v: FF):
-    w[2 * t] = v.hi
-    w[2 * t + 1] = v.lo
+    w[unsafe_offset=2 * t] = v.hi
+    w[unsafe_offset=2 * t + 1] = v.lo
 
 
 @always_inline
@@ -274,7 +274,7 @@ def _prior_cell(w: FPtr, xm: FPtr, sk: FPtr, kc: Int, d: Int, aux: Int, t: Int):
     var L = BgL(kc, d)
     if t < d:
         if (aux & 1) == 0:
-            st2(w, L.pm + t, _of(xm[t]))
+            st2(w, L.pm + t, _of(xm[unsafe_offset=t]))
         return
     if (aux & 2) != 0:
         return
@@ -291,10 +291,10 @@ def _prior_cell(w: FPtr, xm: FPtr, sk: FPtr, kc: Int, d: Int, aux: Int, t: Int):
             return
         var acc = _ZERO
         for q in range(d):
-            acc = ff_add(acc, ff_mul(_of(sk[q * d + q]), ratio))
+            acc = ff_add(acc, ff_mul(_of(sk[unsafe_offset=q * d + q]), ratio))
         st2(w, L.pc + c, ff_div(acc, _of(Float32(d))))
         return
-    st2(w, L.pc + c, ff_mul(_of(sk[c]), ratio))
+    st2(w, L.pc + c, ff_mul(_of(sk[unsafe_offset=c]), ratio))
 
 
 @always_inline
@@ -303,12 +303,12 @@ def _a1_cell(w: FPtr, nkp: FPtr, kc: Int, d: Int, cfg: Int, k: Int):
     var dp = (cfg & 1) != 0
     var variational = (cfg & 2) != 0
     var ct = cfg >> 2
-    var nk = _of(nkp[k])
+    var nk = _of(nkp[unsafe_offset=k])
     st2(w, L.nk + k, nk)
     if not variational:
         var tot = _ZERO
         for q in range(kc):
-            tot = ff_add_f(tot, nkp[q])
+            tot = ff_add_f(tot, nkp[unsafe_offset=q])
         st2(w, L.wc0 + k, ff_div(nk, tot))
         st2(w, L.wc1 + k, _ZERO)
         st2(w, L.mp + k, _ONE)
@@ -319,27 +319,27 @@ def _a1_cell(w: FPtr, nkp: FPtr, kc: Int, d: Int, cfg: Int, k: Int):
         var tail = _ZERO
         var q = kc - 1
         while q > k:
-            tail = ff_add_f(tail, nkp[q])
+            tail = ff_add_f(tail, nkp[unsafe_offset=q])
             q -= 1
-        st2(w, L.wc0 + k, ff_add_f(_ONE, nkp[k]))
+        st2(w, L.wc0 + k, ff_add_f(_ONE, nkp[unsafe_offset=k]))
         st2(w, L.wc1 + k, ff_add(ld2(w, SC_WCP), tail))
     else:
-        st2(w, L.wc0 + k, ff_add_f(ld2(w, SC_WCP), nkp[k]))
+        st2(w, L.wc0 + k, ff_add_f(ld2(w, SC_WCP), nkp[unsafe_offset=k]))
         st2(w, L.wc1 + k, _ZERO)
-    st2(w, L.mp + k, ff_add_f(ld2(w, SC_MPP), nkp[k]))
+    st2(w, L.mp + k, ff_add_f(ld2(w, SC_MPP), nkp[unsafe_offset=k]))
     if ct == 1:
         var ntot = _ZERO
         for q in range(kc):
-            ntot = ff_add_f(ntot, nkp[q])
+            ntot = ff_add_f(ntot, nkp[unsafe_offset=q])
         st2(w, L.dof + k, ff_add(ld2(w, SC_DOFP), ff_div(ntot, _of(Float32(kc)))))
     else:
-        st2(w, L.dof + k, ff_add_f(ld2(w, SC_DOFP), nkp[k]))
+        st2(w, L.dof + k, ff_add_f(ld2(w, SC_DOFP), nkp[unsafe_offset=k]))
 
 
 @always_inline
 def _dev(w: FPtr, xk: FPtr, L: BgL, k: Int, d: Int, a: Int) -> FF:
     """xk[k, a] - mean_prior[a]."""
-    return ff_add_f(ff_neg(ld2(w, L.pm + a)), xk[k * d + a])
+    return ff_add_f(ff_neg(ld2(w, L.pm + a)), xk[unsafe_offset=k * d + a])
 
 
 @always_inline
@@ -359,14 +359,14 @@ def _cov_cell(w: FPtr, xk: FPtr, sk: FPtr, kc: Int, d: Int, cfg: Int, t: Int) ->
     var reg = ld2(w, SC_REG)
     if not variational:
         if ct == 0:
-            return _of(sk[t])
+            return _of(sk[unsafe_offset=t])
         if ct == 1:
             var tot = _ZERO
             var acc = _ZERO
             for q in range(kc):
                 var nq = ld2(w, L.nk + q)
                 tot = ff_add(tot, nq)
-                var v = _of(sk[q * dd + r])
+                var v = _of(sk[unsafe_offset=q * dd + r])
                 if diag:
                     v = ff_sub(v, reg)
                 acc = ff_add(acc, ff_mul(nq, v))
@@ -375,10 +375,10 @@ def _cov_cell(w: FPtr, xk: FPtr, sk: FPtr, kc: Int, d: Int, cfg: Int, t: Int) ->
         if not diag:
             return _ZERO
         if ct == 2:
-            return _of(sk[t])
+            return _of(sk[unsafe_offset=t])
         var acc = _ZERO
         for q in range(d):
-            acc = ff_add_f(acc, sk[k * dd + q * d + q])
+            acc = ff_add_f(acc, sk[unsafe_offset=k * dd + q * d + q])
         return ff_div(acc, _of(Float32(d)))
     var mpp = ld2(w, SC_MPP)
     var nk = ld2(w, L.nk + k)
@@ -388,7 +388,7 @@ def _cov_cell(w: FPtr, xk: FPtr, sk: FPtr, kc: Int, d: Int, cfg: Int, t: Int) ->
         var coef = ff_div(ff_mul(nk, mpp), mp)
         var da = _dev(w, xk, L, k, d, a)
         var db = _dev(w, xk, L, k, d, b)
-        var v = ff_add(ld2(w, L.pc + r), ff_mul(nk, _of(sk[t])))
+        var v = ff_add(ld2(w, L.pc + r), ff_mul(nk, _of(sk[unsafe_offset=t])))
         v = ff_add(v, ff_mul(coef, ff_mul(da, db)))
         return ff_div(v, dof)
     if ct == 1:
@@ -399,7 +399,7 @@ def _cov_cell(w: FPtr, xk: FPtr, sk: FPtr, kc: Int, d: Int, cfg: Int, t: Int) ->
         for q in range(kc):
             var nq = ld2(w, L.nk + q)
             ntot = ff_add(ntot, nq)
-            var v = _of(sk[q * dd + r])
+            var v = _of(sk[unsafe_offset=q * dd + r])
             if diag:
                 v = ff_sub(v, reg)
             skp = ff_add(skp, ff_mul(nq, v))
@@ -418,14 +418,14 @@ def _cov_cell(w: FPtr, xk: FPtr, sk: FPtr, kc: Int, d: Int, cfg: Int, t: Int) ->
     var ratio = ff_div(mpp, mp)
     if ct == 2:
         var da = _dev(w, xk, L, k, d, a)
-        var v = ff_add(_of(sk[t]), ff_mul(ratio, ff_mul(da, da)))
+        var v = ff_add(_of(sk[unsafe_offset=t]), ff_mul(ratio, ff_mul(da, da)))
         v = ff_add(ld2(w, L.pc + r), ff_mul(nk, v))
         return ff_div(v, dof)
     var skm = _ZERO
     var dm = _ZERO
     for q in range(d):
         var dq = _dev(w, xk, L, k, d, q)
-        skm = ff_add_f(skm, sk[k * dd + q * d + q])
+        skm = ff_add_f(skm, sk[unsafe_offset=k * dd + q * d + q])
         dm = ff_add(dm, ff_mul(dq, dq))
     var fd = _of(Float32(d))
     var v = ff_add(ff_div(skm, fd), ff_mul(ratio, ff_div(dm, fd)))
@@ -443,10 +443,10 @@ def _b_cell(w: FPtr, xk: FPtr, sk: FPtr, kc: Int, d: Int, cfg: Int, t: Int):
     var k = u // d
     var a = u - k * d
     if (cfg & 2) == 0:
-        st2(w, L.means + u, _of(xk[u]))
+        st2(w, L.means + u, _of(xk[unsafe_offset=u]))
         return
     var nk = ld2(w, L.nk + k)
-    var v = ff_add(ff_mul(ld2(w, SC_MPP), ld2(w, L.pm + a)), ff_mul(nk, _of(xk[k * d + a])))
+    var v = ff_add(ff_mul(ld2(w, SC_MPP), ld2(w, L.pm + a)), ff_mul(nk, _of(xk[unsafe_offset=k * d + a])))
     st2(w, L.means + u, ff_div(v, ld2(w, L.mp + k)))
 
 
@@ -461,7 +461,7 @@ def chol_diag_cell(w: FPtr, kc: Int, d: Int, src: Int, k: Int, j: Int):
         var lq = ld2(w, L.l + o + j * d + q)
         s = ff_sub(s, ff_mul(lq, lq))
     if not (s.hi > Float32(0)):
-        w[2 * SC_ERR] = Float32(1)
+        w[unsafe_offset=2 * SC_ERR] = Float32(1)
         s = _ONE
     st2(w, L.l + o + j * d + j, ff_sqrt(s))
 
@@ -598,14 +598,14 @@ def _f_cell(w: FPtr, ms: FPtr, ps: FPtr, cs: FPtr, kc: Int, d: Int, t: Int):
     var L = BgL(kc, d)
     var ncov = kc * d * d
     if t < ncov:
-        ps[t] = ff_f32(ld2(w, L.pchol + t))
+        ps[unsafe_offset=t] = ff_f32(ld2(w, L.pchol + t))
         return
     var u = t - ncov
     if u < kc * d:
-        ms[u] = ff_f32(ld2(w, L.means + u))
+        ms[unsafe_offset=u] = ff_f32(ld2(w, L.means + u))
         return
     var k = u - kc * d
-    cs[k] = ff_f32(ld2(w, L.cst + k))
+    cs[unsafe_offset=k] = ff_f32(ld2(w, L.cst + k))
 
 
 @always_inline
@@ -614,7 +614,7 @@ def _d_cell(w: FPtr, es: FPtr, kc: Int, d: Int, cfg: Int):
     distribution), or the plain EM's mean log-likelihood; then sklearn's
     `abs(lb - prev) < tol`."""
     var L = BgL(kc, d)
-    var ent = FF(es[0], es[1])
+    var ent = FF(es[unsafe_offset=0], es[unsafe_offset=1])
     var lb: FF
     if (cfg & 2) != 0:
         var s = _ZERO
@@ -628,11 +628,11 @@ def _d_cell(w: FPtr, es: FPtr, kc: Int, d: Int, cfg: Int):
         lb = ff_sub(s, ent)
     else:
         lb = ff_div(ent, ld2(w, SC_N))
-    if w[2 * SC_HAVE] != Float32(0):
+    if w[unsafe_offset=2 * SC_HAVE] != Float32(0):
         var ch = _abs_ff(ff_sub(lb, ld2(w, SC_LB)))
         if _lt_ff(ch, ld2(w, SC_TOL)):
-            w[2 * SC_CONV] = Float32(1)
-    w[2 * SC_HAVE] = Float32(1)
+            w[unsafe_offset=2 * SC_CONV] = Float32(1)
+    w[unsafe_offset=2 * SC_HAVE] = Float32(1)
     st2(w, SC_LB, lb)
 
 
@@ -669,13 +669,13 @@ def _freeze_cell(w: FPtr, p1: FPtr, p2: FPtr, aux: Int):
     (w520-s2-audit, scikit-learn's `lower_bounds_`): the bound ST_D left in
     the scalar block, as its (hi, lo) pair, into pair `aux - 1` (iteration
     `aux` is 1-based; 2 * max_iter words): two stores per iteration."""
-    if p1[0] != Float32(0):
+    if p1[unsafe_offset=0] != Float32(0):
         return
-    p1[1] = Float32(aux)
-    p2[2 * (aux - 1)] = w[2 * SC_LB]
-    p2[2 * (aux - 1) + 1] = w[2 * SC_LB + 1]
-    if w[2 * SC_CONV] != Float32(0) or w[2 * SC_ERR] != Float32(0):
-        p1[0] = Float32(1)
+    p1[unsafe_offset=1] = Float32(aux)
+    p2[unsafe_offset=2 * (aux - 1)] = w[unsafe_offset=2 * SC_LB]
+    p2[unsafe_offset=2 * (aux - 1) + 1] = w[unsafe_offset=2 * SC_LB + 1]
+    if w[unsafe_offset=2 * SC_CONV] != Float32(0) or w[unsafe_offset=2 * SC_ERR] != Float32(0):
+        p1[unsafe_offset=0] = Float32(1)
 
 
 @always_inline
@@ -700,10 +700,10 @@ def bgmm_cell(step: Int, w: FPtr, p1: FPtr, p2: FPtr, p3: FPtr, kc: Int, d: Int,
     elif step == ST_D:
         _d_cell(w, p1, kc, d, cfg)
     elif step == ST_KEEP:
-        p1[t] = w[t]
+        p1[unsafe_offset=t] = w[unsafe_offset=t]
     elif step == ST_COMMIT:
-        if p2[0] == Float32(0):
-            p1[t] = w[t]
+        if p2[unsafe_offset=0] == Float32(0):
+            p1[unsafe_offset=t] = w[unsafe_offset=t]
     elif step == ST_FREEZE:
         _freeze_cell(w, p1, p2, aux)
     elif step == ST_W:

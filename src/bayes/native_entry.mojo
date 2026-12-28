@@ -25,17 +25,17 @@ def _bayes_diag_words(address: Int, count: Int) raises:
     if count != 10:
         raise Error("RuntimeError: x_bayes_diag takes 10 request words, got " + String(count))
     var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
-    var which = Int(r[0])
-    var method = Int(r[1])
-    var relative = (r[2] & Int64(1)) != Int64(0)
-    var lent = Int(r[2]) >> 1  # (lane w923) the draws' lent word: 0 for host draws
-    var addr = Int(r[3])
-    var m = Int(r[4])
-    var draws = Int(r[5])
-    var k = Int(r[6])
-    var dst = Int(r[7])
-    var q_low = bitcast[DType.uint64](r[8])
-    var q_high = bitcast[DType.uint64](r[9])
+    var which = Int(r[unsafe_offset=0])
+    var method = Int(r[unsafe_offset=1])
+    var relative = (r[unsafe_offset=2] & Int64(1)) != Int64(0)
+    var lent = Int(r[unsafe_offset=2]) >> 1  # (lane w923) the draws' lent word: 0 for host draws
+    var addr = Int(r[unsafe_offset=3])
+    var m = Int(r[unsafe_offset=4])
+    var draws = Int(r[unsafe_offset=5])
+    var k = Int(r[unsafe_offset=6])
+    var dst = Int(r[unsafe_offset=7])
+    var q_low = bitcast[DType.uint64](r[unsafe_offset=8])
+    var q_high = bitcast[DType.uint64](r[unsafe_offset=9])
     diag_run_device(which, method, relative, q_low, q_high, addr, m, draws, k, dst, lent)
 
 

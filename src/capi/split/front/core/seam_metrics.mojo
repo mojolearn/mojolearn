@@ -13,7 +13,7 @@ from core.seam_ids_a import (
 
 def _metric(seam: Int, var ints: List[Int]) raises -> Float64:
     var value = Float64(0.0)
-    var addresses: List[Int] = [Int(UnsafePointer(to=value))]
+    var addresses: List[Int] = [Int(Pointer(to=value))]
     _ = split_unit_seam(SPLIT_UNIT_METRICSFN, seam, addresses, ints^)
     return value
 

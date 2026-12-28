@@ -56,13 +56,13 @@ def pk3_setup(prm: FPtr, pb: Int, route: Int, ws: FPtr, wb: Int) -> Int:
     var a_at = proj + ne * nn
     var t1 = a_at + nn
     var t2 = t1 + nn
-    var cl = prm[pb + 0]
-    var v1 = prm[pb + 1]
-    var q2 = prm[pb + 2]
-    var v2 = prm[pb + 3]
-    var q3 = prm[pb + 4]
-    var v3 = prm[pb + 5]
-    var ka = prm[pb + 6]
+    var cl = prm[unsafe_offset=pb + 0]
+    var v1 = prm[unsafe_offset=pb + 1]
+    var q2 = prm[unsafe_offset=pb + 2]
+    var v2 = prm[unsafe_offset=pb + 3]
+    var q3 = prm[unsafe_offset=pb + 4]
+    var v3 = prm[unsafe_offset=pb + 5]
+    var ka = prm[unsafe_offset=pb + 6]
     if not (cl > Float32(0) and v1 > Float32(0) and q2 > Float32(0) and v2 > Float32(0) and q3 > Float32(0)
             and v3 > Float32(0)):
         return PK3_BAD_PARAMS
@@ -78,17 +78,17 @@ def pk3_setup(prm: FPtr, pb: Int, route: Int, ws: FPtr, wb: Int) -> Int:
     # A, column-major; c = index of the central compartment
     var c = 1 if route == PK_ROUTE_ORAL else 0
     for i in range(nn):
-        ws[a_at + i] = Float32(0)
-    ws[a_at + c + c * n] = -pk_a(pk_a(k10, k12), k13)
-    ws[a_at + c + (c + 1) * n] = k21
-    ws[a_at + c + (c + 2) * n] = k31
-    ws[a_at + (c + 1) + c * n] = k12
-    ws[a_at + (c + 1) + (c + 1) * n] = -k21
-    ws[a_at + (c + 2) + c * n] = k13
-    ws[a_at + (c + 2) + (c + 2) * n] = -k31
+        ws[unsafe_offset=a_at + i] = Float32(0)
+    ws[unsafe_offset=a_at + c + c * n] = -pk_a(pk_a(k10, k12), k13)
+    ws[unsafe_offset=a_at + c + (c + 1) * n] = k21
+    ws[unsafe_offset=a_at + c + (c + 2) * n] = k31
+    ws[unsafe_offset=a_at + (c + 1) + c * n] = k12
+    ws[unsafe_offset=a_at + (c + 1) + (c + 1) * n] = -k21
+    ws[unsafe_offset=a_at + (c + 2) + c * n] = k13
+    ws[unsafe_offset=a_at + (c + 2) + (c + 2) * n] = -k31
     if route == PK_ROUTE_ORAL:
-        ws[a_at + 0] = -ka
-        ws[a_at + 1] = ka
+        ws[unsafe_offset=a_at + 0] = -ka
+        ws[unsafe_offset=a_at + 1] = ka
     # the cubic's roots (trigonometric form)
     var a2 = pk_a(pk_a(pk_a(pk_a(k10, k12), k13), k21), k31)
     var a1 = pk_fma(k10, k21, pk_m(k10, k31))
@@ -108,16 +108,16 @@ def pk3_setup(prm: FPtr, pb: Int, route: Int, ws: FPtr, wb: Int) -> Int:
     comptime TWO_PI_3 = Float32(2.0943951023931957)
     for k in range(3):
         var ang = pk_s(phi, pk_m(Float32(k), TWO_PI_3))
-        ws[lam + k] = pk_a(sh, pk_m(pk_m(Float32(2.0), r), pk_cos(ang)))
-    ws[lam + 3] = ka if route == PK_ROUTE_ORAL else Float32(0)
+        ws[unsafe_offset=lam + k] = pk_a(sh, pk_m(pk_m(Float32(2.0), r), pk_cos(ang)))
+    ws[unsafe_offset=lam + 3] = ka if route == PK_ROUTE_ORAL else Float32(0)
     var top = Float32(0)
     for i in range(ne):
-        if not (ws[lam + i] > Float32(0)) or not pk_finite(ws[lam + i]):
+        if not (ws[unsafe_offset=lam + i] > Float32(0)) or not pk_finite(ws[unsafe_offset=lam + i]):
             return PK3_DEGENERATE
-        top = pk_max(top, ws[lam + i])
+        top = pk_max(top, ws[unsafe_offset=lam + i])
     for i in range(ne):
         for j in range(i + 1, ne):
-            if pk_abs(pk_s(ws[lam + i], ws[lam + j])) <= pk_m(Float32(1e-4), top):
+            if pk_abs(pk_s(ws[unsafe_offset=lam + i], ws[unsafe_offset=lam + j])) <= pk_m(Float32(1e-4), top):
                 return PK3_DEGENERATE
     # projectors: P_i = prod_{j != i, ascending} (A + lambda_j I) / (lambda_j - lambda_i)
     for i in range(ne):
@@ -126,13 +126,13 @@ def pk3_setup(prm: FPtr, pb: Int, route: Int, ws: FPtr, wb: Int) -> Int:
         for j in range(ne):
             if j == i:
                 continue
-            var inv = pk_q(Float32(1.0), pk_s(ws[lam + j], ws[lam + i]))
+            var inv = pk_q(Float32(1.0), pk_s(ws[unsafe_offset=lam + j], ws[unsafe_offset=lam + i]))
             for col in range(n):
                 for row in range(n):
-                    var v = ws[a_at + row + col * n]
+                    var v = ws[unsafe_offset=a_at + row + col * n]
                     if row == col:
-                        v = pk_a(v, ws[lam + j])
-                    ws[t1 + row + col * n] = pk_m(v, inv)
+                        v = pk_a(v, ws[unsafe_offset=lam + j])
+                    ws[unsafe_offset=t1 + row + col * n] = pk_m(v, inv)
             pk_mm(ws, pi, ws, t1, ws, t2, n)
             pk_copy(ws, t2, ws, pi, nn)
     return PK3_OK
@@ -159,20 +159,20 @@ def pk3_advance(route: Int, ws: FPtr, wb: Int, x: FPtr, xb: Int, r: FPtr, rb: In
     var proj = wb + 4
     var acc = tb + n
     for i in range(n):
-        tmp[acc + i] = Float32(0)
+        tmp[unsafe_offset=acc + i] = Float32(0)
     for i in range(n):
-        var e = pk_exp(-pk_m(ws[lam + i], d))
-        var g = pk3_gain(ws[lam + i], d)
+        var e = pk_exp(-pk_m(ws[unsafe_offset=lam + i], d))
+        var g = pk3_gain(ws[unsafe_offset=lam + i], d)
         for k in range(n):
-            tmp[tb + k] = pk_fma(e, x[xb + k], pk_m(g, r[rb + k]))
+            tmp[unsafe_offset=tb + k] = pk_fma(e, x[unsafe_offset=xb + k], pk_m(g, r[unsafe_offset=rb + k]))
         # acc += P_i tmp
         for row in range(n):
-            var s = tmp[acc + row]
+            var s = tmp[unsafe_offset=acc + row]
             for k in range(n):
-                s = pk_fma(ws[proj + i * nn + row + k * n], tmp[tb + k], s)
-            tmp[acc + row] = s
+                s = pk_fma(ws[unsafe_offset=proj + i * nn + row + k * n], tmp[unsafe_offset=tb + k], s)
+            tmp[unsafe_offset=acc + row] = s
     for i in range(n):
-        x[xb + i] = tmp[acc + i]
+        x[unsafe_offset=xb + i] = tmp[unsafe_offset=acc + i]
 
 
 @always_inline
@@ -252,20 +252,20 @@ def _pk3_ss[CONSTANT: Bool](route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii:
     var lam = wb
     var proj = wb + 4
     for i in range(n):
-        tmp[tb + i] = Float32(0)
+        tmp[unsafe_offset=tb + i] = Float32(0)
     for i in range(n):
         var cf: Float32
         comptime if CONSTANT:
-            cf = pk_q(Float32(1.0), ws[lam + i])
+            cf = pk_q(Float32(1.0), ws[unsafe_offset=lam + i])
         else:
-            cf = pk3_ss_coef(ws[lam + i], ii, dur, bolus)
+            cf = pk3_ss_coef(ws[unsafe_offset=lam + i], ii, dur, bolus)
         for row in range(n):
             var s = Float32(0)
             for k in range(n):
-                s = pk_fma(ws[proj + i * nn + row + k * n], u[ub + k], s)
-            tmp[tb + row] = pk_fma(cf, s, tmp[tb + row])
+                s = pk_fma(ws[unsafe_offset=proj + i * nn + row + k * n], u[unsafe_offset=ub + k], s)
+            tmp[unsafe_offset=tb + row] = pk_fma(cf, s, tmp[unsafe_offset=tb + row])
     for i in range(n):
-        dst[db + i] = tmp[tb + i]
+        dst[unsafe_offset=db + i] = tmp[unsafe_offset=tb + i]
 
 
 def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,

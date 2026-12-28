@@ -121,7 +121,7 @@ def _kron_of(mut kit: LinKit, outer: Int, n: Int, mut kron: List[Float32]) raise
         for t in range(cells * n):  # small-loop(the gather's index: one word per run of n of the n^4)
             var ij = t // n
             var i = ij // n
-            p[t] = Float32((i * n + t - ij * n) * n + ij - i * n)
+            p[unsafe_offset=t] = Float32((i * n + t - ij * n) * n + ij - i * n)
         var runs = kit.reshape(outer, cells * n, n)
         var turned = kit.take_rows(runs, place)
         return kit.reshape(turned, cells, cells)
@@ -306,7 +306,7 @@ def me_is_singular(a: MxIntPtr, x: Int, there: Bool, n: Int) raises -> Bool:
         var xk = mx_on(kit, x, n, n, there)
         var vt = 0
         var s = kit.svd(xk, vt)
-        var least = kit.ptr(s)[n - 1]
+        var least = kit.ptr(s)[unsafe_offset=n - 1]
         var size = kit.onenorm(xk)
         return least == Float32(0.0) or least < tf_mul(GE_EPS, size)
     finally:
@@ -383,8 +383,8 @@ def _powers(mut kit: LinKit, e: List[Int32], count: Int, columns: Int) raises ->
     var lp = kit.ptr(left)
     var rp = kit.ptr(right)
     for i in range(count):  # small-loop(one exponent a row)
-        lp[i] = tf_ldexp(Float32(1.0), Int(e[i]))
-        rp[i] = tf_ldexp(Float32(1.0), columns * Int(e[i]))
+        lp[unsafe_offset=i] = tf_ldexp(Float32(1.0), Int(e[i]))
+        rp[unsafe_offset=i] = tf_ldexp(Float32(1.0), columns * Int(e[i]))
     return kit.mm(left, right)
 
 
@@ -457,7 +457,7 @@ def _stable_basis[DEVICE: Bool](h: Planar, j: Planar, discrete: Bool, mut count:
         if fields.fields[k].name == fields.names[GF_Z]:
             unsafe_memcpy(dest=mx_at(z.re), src=MxF32Ptr(unsafe_from_address=at), count=n * n)
         elif fields.fields[k].name == fields.names[GF_SDIM]:
-            count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0])
+            count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
     return z^
 
 
@@ -649,7 +649,7 @@ def me_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, balan
         var vt = 0
         var sizes = last.svd(u1t, vt)
         var sp = last.ptr(sizes)
-        if not (sp[m - 1] >= tf_mul(GE_EPS, sp[0])) or sp[m - 1] == Float32(0.0):
+        if not (sp[unsafe_offset=m - 1] >= tf_mul(GE_EPS, sp[unsafe_offset=0])) or sp[unsafe_offset=m - 1] == Float32(0.0):
             raise Error("LinAlgError: Failed to find a finite solution.")
         var singular = False
         var xt = last.gesv(u1t, u2t, singular)

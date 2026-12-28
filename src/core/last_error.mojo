@@ -83,7 +83,7 @@ def last_error_get(buf: Int, cap: Int) -> Int:
     copied to `buf` when buf != 0 and cap > 0. Never raises."""
     var length = 0
     if buf != 0 and cap > 0:
-        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)[0] = 0  # no text: an empty string
+        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)[unsafe_offset=0] = 0  # no text: an empty string
     try:
         var slot = CAPI_ERRORS.get_or_create_ptr()
         var me = _thread_word()
@@ -97,8 +97,8 @@ def last_error_get(buf: Int, cap: Int) -> Int:
                     var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)
                     var n = length if length < cap - 1 else cap - 1
                     for k in range(n):  # small-loop(the bytes of one error text, read after a refusal)
-                        dst[k] = bytes[k]
-                    dst[n] = 0
+                        dst[unsafe_offset=k] = bytes[k]
+                    dst[unsafe_offset=n] = 0
                 break
         shared_slot_unlock(word)
     except:

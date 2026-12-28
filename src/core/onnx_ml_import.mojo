@@ -154,7 +154,7 @@ def onnx_ml_sniff(bytes: Int, length: Int) -> Bool:
     model file begins so (a ZIP 'P', MLCKPT01 'M', a JSON checkpoint '{'). One compare chain, once per load."""
     if length < 2 or bytes == 0:
         return False
-    var b = Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes)[0])
+    var b = Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes)[unsafe_offset=0])
     return (b == 0x08 or b == 0x12 or b == 0x1A or b == 0x22 or b == 0x28 or b == 0x32 or b == 0x3A or b == 0x42
             or b == 0x72)
 

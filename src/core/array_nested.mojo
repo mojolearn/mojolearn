@@ -34,7 +34,7 @@ def _level_extent(counts: Int, n: Int) raises -> Int:
     if counts == 0:
         raise Error("ValueError: mojolearn_array_nested: a level's counts must not be NULL")
     var p = _AN_I64P(unsafe_from_address=counts)
-    var want = Int(p[0])
+    var want = Int(p[unsafe_offset=0])
     var tasks = max(host_predict_task_count_work(n, n), 1)
     var chunk = host_predict_chunk(n, tasks)
     var wrong = List[Int](length=tasks, fill=0)
@@ -42,8 +42,8 @@ def _level_extent(counts: Int, n: Int) raises -> Int:
 
     def compare(t: Int) {imm chunk, imm n, imm p, imm want, imm wp}:
         for k in range(t * chunk, min((t + 1) * chunk, n)):  # this task's lists
-            if Int(p[k]) != want:
-                wp[t] = 1
+            if Int(p[unsafe_offset=k]) != want:
+                wp[unsafe_offset=t] = 1
                 return
 
     host_parallelize(compare, tasks)
@@ -75,10 +75,10 @@ def array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, 
     var extents = List[Int](length=ARRAY_NESTED_RANK_MAX, fill=1)
     var lists = 1
     for k in range(depth):  # small-loop(the nesting levels: at most 8)
-        var given = Int(_AN_I64P(unsafe_from_address=widths)[k])
+        var given = Int(_AN_I64P(unsafe_from_address=widths)[unsafe_offset=k])
         if given != lists:
             raise Error("ValueError: Array.from_list: the nested lists are not rectangular")
-        extents[k] = _level_extent(_AN_IntP(unsafe_from_address=counts)[k], given)
+        extents[k] = _level_extent(_AN_IntP(unsafe_from_address=counts)[unsafe_offset=k], given)
         lists = checked_mul(lists, extents[k], "Array.from_list: the nested lists")
     if lists != count:
         raise Error("ValueError: Array.from_list: the nested lists are not rectangular")
@@ -86,7 +86,7 @@ def array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, 
         raise Error("TypeError: Array.from_list: the list holds real numbers, which are not converted to "
             + array_astype_dtype_name(target))
     for k in range(depth):  # small-loop(the axes)
-        _AN_I64P(unsafe_from_address=shape)[k] = Int64(extents[k])
+        _AN_I64P(unsafe_from_address=shape)[unsafe_offset=k] = Int64(extents[k])
     _ = array_astype_into(values, dtype, depth, _AN_IntP(unsafe_from_address=Int(extents.unsafe_ptr())), target, dst,
                           dst_bytes)
     _ = len(extents)

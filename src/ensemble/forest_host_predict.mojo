@@ -117,8 +117,8 @@ def _tree_span(
     """The node count of tree `t`, refusing an offsets member that is not a
     prefix scan inside `[0, n_nodes]` or an empty tree (which
     `DecisionTree.predict` would refuse one call later, `decisiontree.cuh:350`)."""
-    var lo = Int(offsets_p[t])
-    var hi = Int(offsets_p[t + 1])
+    var lo = Int(offsets_p[unsafe_offset=t])
+    var hi = Int(offsets_p[unsafe_offset=t + 1])
     if lo < 0 or hi <= lo or hi > n_nodes:
         raise Error(
             "forest host: tree_offsets are not a prefix scan inside the node"
@@ -166,18 +166,18 @@ def rf_host_trees(
     var trees = List[RfTree[DType.float32]](capacity=n_trees)
     for t in range(n_trees):
         var lo = _tree_span(offsets_p, t, n_nodes)
-        var count = Int(offsets_p[t + 1]) - lo
+        var count = Int(offsets_p[unsafe_offset=t + 1]) - lo
         var nodes = List[RfNode[DType.float32]](capacity=count)
         var vleaf = List[Float32](capacity=count * num_outputs)
         for i in range(lo, lo + count):
-            _check_node(colid_p[i], left_p[i], i - lo, count, n_cols)
+            _check_node(colid_p[unsafe_offset=i], left_p[unsafe_offset=i], i - lo, count, n_cols)
             nodes.append(
                 RfNode[DType.float32](
-                    colid_p[i], quesval_p[i], 0.0, Int64(left_p[i]), 0
+                    colid_p[unsafe_offset=i], quesval_p[unsafe_offset=i], 0.0, Int64(left_p[unsafe_offset=i]), 0
                 )
             )
             for k in range(num_outputs):
-                vleaf.append(leaves_p[i * num_outputs + k])
+                vleaf.append(leaves_p[unsafe_offset=i * num_outputs + k])
         trees.append(
             RfTree[DType.float32](
                 Int32(t), 0, 0, 0.0, vleaf^, nodes^, Int32(num_outputs), List[Int32]()
@@ -288,16 +288,16 @@ def et_host_trees(
     var trees = List[EtTree[DType.float32]](capacity=n_trees)
     for t in range(n_trees):
         var lo = _tree_span(offsets_p, t, n_nodes)
-        var count = Int(offsets_p[t + 1]) - lo
+        var count = Int(offsets_p[unsafe_offset=t + 1]) - lo
         var nodes = List[EtNode[DType.float32]](capacity=count)
         var vleaf = List[Float32](capacity=count * num_outputs)
         for i in range(lo, lo + count):
-            _check_node(colid_p[i], left_p[i], i - lo, count, n_cols)
+            _check_node(colid_p[unsafe_offset=i], left_p[unsafe_offset=i], i - lo, count, n_cols)
             nodes.append(
-                EtNode[DType.float32](colid_p[i], quesval_p[i], 0.0, left_p[i], 0)
+                EtNode[DType.float32](colid_p[unsafe_offset=i], quesval_p[unsafe_offset=i], 0.0, left_p[unsafe_offset=i], 0)
             )
             for k in range(num_outputs):
-                vleaf.append(leaves_p[i * num_outputs + k])
+                vleaf.append(leaves_p[unsafe_offset=i * num_outputs + k])
         trees.append(
             EtTree[DType.float32](
                 Int32(t), 0, 0, Int32(num_outputs), vleaf^, nodes^, List[Int32]()

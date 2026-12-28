@@ -71,7 +71,7 @@ def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3
         comptime if sx_is_kernel(k) and sx_group(k) == G:
             if Int(which) == k:
                 while i < Int(n):
-                    sx_element_any[k](plan, i, o0, o1, o2, o3, o4, dst, dst + step, dst + 2 * step, dst + 3 * step)
+                    sx_element_any[k](plan, i, o0, o1, o2, o3, o4, dst, dst.unsafe_offset(step), dst.unsafe_offset(2 * step), dst.unsafe_offset(3 * step))
                     i += stride
 
 
@@ -95,9 +95,9 @@ def _device_run_group[G: Int](ctx: DeviceContext, call: SpecialCall, dst0: Int, 
     var dst = ctx.enqueue_create_buffer[DType.uint8](words * 8 * places)
     var blocks = max(1, min(SPECIAL_MAX_BLOCKS, (n + SPECIAL_TPB - 1) // SPECIAL_TPB))
     ctx.enqueue_function[k_special_group[G]](
-        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-        dst.unsafe_ptr().bitcast[UInt64](), Int64(words), Int64(n), Int32(call.kernel), grid_dim=blocks,
+        plan.unsafe_ptr().unsafe_bitcast[UInt64](), b0.unsafe_ptr().unsafe_bitcast[UInt64](), b1.unsafe_ptr().unsafe_bitcast[UInt64](),
+        b2.unsafe_ptr().unsafe_bitcast[UInt64](), b3.unsafe_ptr().unsafe_bitcast[UInt64](), b4.unsafe_ptr().unsafe_bitcast[UInt64](),
+        dst.unsafe_ptr().unsafe_bitcast[UInt64](), Int64(words), Int64(n), Int32(call.kernel), grid_dim=blocks,
         block_dim=SPECIAL_TPB,
     )
     var views = List[DeviceBuffer[DType.uint8]]()

@@ -276,7 +276,7 @@ def _mint(kind: Int, words: F64P, count: Int, var nested: CausalNested) raises -
     state.kind = kind
     state.params = List[Float64](length=count, fill=0.0)
     for k in range(count):  # small-loop(the state's few NEW words, once per construction)
-        state.params[k] = words[k]
+        state.params[k] = words[unsafe_offset=k]
     swap(state.nested, nested)  # taken by swap (AGENTS.md part 6), never moved out of an aggregate with ^
     return _STORE.mint(state^)
 
@@ -302,7 +302,7 @@ def _x32(x: MemberMatrix, mut held: List[Float32]) raises -> Int:
     held = List[Float32](length=x.rows * x.cols, fill=0.0)
     var first = x.data + x.offset * x.stride * 4
     for r in range(x.rows):  # small-loop(a strided view's rows, copied once per call: memcpy each)
-        unsafe_memcpy(dest=held.unsafe_ptr() + r * x.cols, src=F32P(unsafe_from_address=first + r * x.stride * 4),
+        unsafe_memcpy(dest=held.unsafe_ptr().unsafe_offset(r * x.cols), src=F32P(unsafe_from_address=first + r * x.stride * 4),
                       count=x.cols)
     return Int(held.unsafe_ptr())
 
@@ -402,13 +402,13 @@ struct _Options(Movable):
     def word(self, at: Int) -> Float64:
         if self.words == 0 or at < 0 or at >= self.count:
             return 0.0
-        return F64P(unsafe_from_address=self.words)[at]
+        return F64P(unsafe_from_address=self.words)[unsafe_offset=at]
 
     def word_or(self, at: Int, default: Float64) -> Float64:
         """Option word `at`, or `default` when the call packed no option words."""
         if self.words == 0 or at < 0 or at >= self.count:
             return default
-        return F64P(unsafe_from_address=self.words)[at]
+        return F64P(unsafe_from_address=self.words)[unsafe_offset=at]
 
     def begin(mut self, count_words: List[Int]) raises:
         """The arrays start after the fixed words: the last (sum of the arrays' counts) words."""
@@ -973,7 +973,7 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if not slot[].fitted or slot[].blocks[CAUSAL_B_M_ATT].rows == 0:
             raise _no_attribute(who, "att_")
         var a = F64P(unsafe_from_address=Int(slot[].blocks[CAUSAL_B_M_ATT].data.unsafe_ptr()))
-        var r = _interval(a[0], a[1], opts.word_or(0, 0.05))
+        var r = _interval(a[unsafe_offset=0], a[unsafe_offset=1], opts.word_or(0, 0.05))
         var out: List[Float64] = [r.lower, r.upper]
         _result_scalars(slot, out)
         return
@@ -1142,7 +1142,7 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
             w.put(d)
             w.put(n)
             w.put(Int(cfp))
-            w.put(Int(cfp + width))
+            w.put(Int(cfp.unsafe_offset(width)))
             w.put(y.address)
             w.put(t.address)
             w.put(Int(imputed.unsafe_ptr()))
@@ -1310,10 +1310,10 @@ def _new(call: _CallPtr) raises:
     if not call[].params or call[].param_count < 2:
         raise Error("member ABI: a causal member takes its NEW words (kind, then its admitted settings)")
     var words = F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[CAUSAL_W_KIND])
+    var kind = Int(words[unsafe_offset=CAUSAL_W_KIND])
     if kind < CAUSAL_KIND_PROPENSITY or kind > CAUSAL_KIND_X:
         raise Error("member ABI: unknown causal member kind " + String(kind))
-    var handle = Int(words[CAUSAL_W_STORE])
+    var handle = Int(words[unsafe_offset=CAUSAL_W_STORE])
     if handle <= 0:
         # made without the C admission (raw words, or a clone through the plain construction): its nested models were
         # never admitted, so the state cannot fit as Python's does

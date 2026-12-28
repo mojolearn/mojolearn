@@ -66,9 +66,9 @@ def meta_walk_copy_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             raise Error("member ABI: the fitted copy of a state that holds states takes two plans and two states")
         var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var src = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[0])
-        var dst = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[1])
-        meta_walk_copy(src[], ints[0], dst[], ints[1])
+        var src = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=0])
+        var dst = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=1])
+        meta_walk_copy(src[], ints[unsafe_offset=0], dst[], ints[unsafe_offset=1])
         return 0
     except error:
         native_descriptor_report(error, context, sink)

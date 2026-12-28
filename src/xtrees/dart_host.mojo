@@ -119,7 +119,7 @@ def dart_open(
         var ysrc = F32P(unsafe_from_address=y_addr)
         var yp = _hf(sess.y)
         for i in range(n):
-            yp[i] = ysrc[i]
+            yp[unsafe_offset=i] = ysrc[unsafe_offset=i]
         var inits = F32P(unsafe_from_address=inits_addr)
         var sp = _hf(sess.score)
         for e in range(k * n):
@@ -174,10 +174,10 @@ def dart_step(
         if t > 0:
             var fo = I32P(unsafe_from_address=flags_out)
             for e in range(t):
-                fo[e] = flags[e]
+                fo[unsafe_offset=e] = flags[unsafe_offset=e]
         var bo = I32P(unsafe_from_address=bad_out)
         var bad = _hi(sess[].bad)
-        bo[0] = bad[0]
+        bo[unsafe_offset=0] = bad[unsafe_offset=0]
     else:
         raise Error("x_trees dart_step: built without the host DART round (MOJOLEARN_IDN_DART_DEVICE_OFF)")
 
@@ -236,7 +236,7 @@ def dart_add(
             dart_add_unit(e, class_off, row_off, voff, Float32(factor), Float32(shrink), nodes, values, dsum, score, cached)
         var vo = F32P(unsafe_from_address=values_out)
         for e in range(n_nodes):
-            vo[e] = values[voff + e]
+            vo[unsafe_offset=e] = values[unsafe_offset=voff + e]
     else:
         raise Error("x_trees dart_add: built without the host DART round (MOJOLEARN_IDN_DART_DEVICE_OFF)")
 
@@ -248,7 +248,7 @@ def dart_close(id: Int, bad_out: Int) raises:
         # lease and a retire)
         var gone = DART_HOST_SESSIONS.retire(id)
         var bo = I32P(unsafe_from_address=bad_out)
-        bo[0] = gone[].bad[0]
+        bo[unsafe_offset=0] = gone[].bad[0]
         _ = gone^
     else:
         raise Error("x_trees dart_close: built without the host DART round (MOJOLEARN_IDN_DART_DEVICE_OFF)")
@@ -291,10 +291,10 @@ def dart_predict(
         var ls = I32P(unsafe_from_address=lefts[j])
         var vs = F32P(unsafe_from_address=leaf_values[j])
         for q in range(sizes[j]):
-            colid[lo + q] = cs[q]
-            quesval[lo + q] = qs[q]
-            left[lo + q] = ls[q]
-            values[lo + q] = vs[q]
+            colid[lo + q] = cs[unsafe_offset=q]
+            quesval[lo + q] = qs[unsafe_offset=q]
+            left[lo + q] = ls[unsafe_offset=q]
+            values[lo + q] = vs[unsafe_offset=q]
     var cw = List[UInt64](length=nt, fill=0)
     for j in range(nt):
         cw[j] = bitcast[DType.uint64](coefs[j])

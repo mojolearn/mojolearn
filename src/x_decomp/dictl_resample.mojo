@@ -50,8 +50,8 @@ def dict_zero_code_kernel(code: F32Ptr, ajj: F32Ptr, code_rows: Int32, nc: Int32
     """Code column j zeroed, a thread per row, when atom j is resampled (the
     same test as `dict_resample_kernel`)."""
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if r < Int(code_rows) and not (ajj[0] > RS_USED):
-        code[r * Int(nc) + Int(j)] = Float32(0)
+    if r < Int(code_rows) and not (ajj[unsafe_offset=0] > RS_USED):
+        code[unsafe_offset=r * Int(nc) + Int(j)] = Float32(0)
 
 
 def dict_resample_kernel(
@@ -63,8 +63,8 @@ def dict_resample_kernel(
     counter after it."""
     var tid = Int(thread_idx.x)
     var red = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var hit = not (ajj[0] > RS_USED)
-    var c = Int(counter[0])
+    var hit = not (ajj[unsafe_offset=0] > RS_USED)
+    var c = Int(counter[unsafe_offset=0])
     barrier()
     var M = Int(m)
     var sq = Float32(0)
@@ -74,31 +74,31 @@ def dict_resample_kernel(
         var idx = (Int(mul(u, RS_GRID)) * rows) >> 24
         if idx > rows - 1:
             idx = rows - 1
-        var sd = ystd[idx]
+        var sd = ystd[unsafe_offset=idx]
         var sel = sd if sd != Float32(0) else Float32(1)
         var s = mul(Float32(0.01), sel)
         var sn = UInt32((41 + 2 * c) & 0xFFFFFFFF)
         var f = tid
         while f < M:
             var noise = ew_cell(OP_SCALE, rand_cell(f, seed, sn, 1), Float32(0), Float32(0), s)
-            var v = ew_cell(OP_ADD, y[idx * M + f], noise, Float32(0), Float32(0))
-            row[f] = v
+            var v = ew_cell(OP_ADD, y[unsafe_offset=idx * M + f], noise, Float32(0), Float32(0))
+            row[unsafe_offset=f] = v
             sq = add(sq, mul(v, v))
             f += RS_TPB
-    red[tid] = sq
+    red[unsafe_offset=tid] = sq
     barrier()
     var off = RS_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = add(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = add(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         barrier()
         off //= 2
     if hit and tid == 0:
-        counter[0] = Float32(c + 1)
+        counter[unsafe_offset=0] = Float32(c + 1)
         if Int(nblk) > 0:
-            part[0] = red[0]
+            part[unsafe_offset=0] = red[unsafe_offset=0]
             for q in range(1, Int(nblk)):
-                part[q] = Float32(0)
+                part[unsafe_offset=q] = Float32(0)
 
 
 def enqueue_dict_resample(

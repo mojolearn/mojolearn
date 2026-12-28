@@ -1183,14 +1183,14 @@ def _rank_order(value: Float32, desc: Bool) -> UInt32:
 @always_inline
 def _rank_word(f: FP, o: Int) -> UInt64:
     """A pair's (order word, gene) as one word."""
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     return (UInt64(w.unsafe_load(o)) << 32) | UInt64(w.unsafe_load(o + 1))
 
 
 @always_inline
 def _rank_less(f: FP, kb: Int, grp: Int, gb: Int, o: Int, cls: UInt64, word: UInt64) -> Bool:
     """The pair at word `o` sorts before the key (cls, word)."""
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var c = _rank_class(f, kb, grp, gb, Int(w.unsafe_load(o + 1)))
     if c != cls:
         return c < cls
@@ -1202,14 +1202,14 @@ def sp_rank_keys_unit(t: Int, f: FP, q: IP):
     (-0.0 folded to +0.0, so equal values tie), complemented when DESC."""
     var d = p(q, 1)
     var g = t % d
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     w.unsafe_store(p(q, 3) + 2 * t, _rank_order(ld(f, p(q, 0) + t), p(q, 2) != 0))
     w.unsafe_store(p(q, 3) + 2 * t + 1, UInt32(g))
 
 
 @always_inline
 def _rank_sift(f: FP, kb: Int, grp: Int, gb: Int, base: Int, start: Int, n: Int):
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var root = start
     while True:
         var child = 2 * root + 1
@@ -1249,7 +1249,7 @@ def sp_rank_sort_unit(t: Int, f: FP, q: IP):
     var kb = p(q, 0) + b * d
     var grp = p(q, 1)
     var gb = grp + b * d
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var base = p(q, 3) + 2 * (b * d + lo)
     var start = n // 2 - 1
     while start >= 0:
@@ -1449,7 +1449,7 @@ def _put_rank(f: FP, o: Int, twice: Int, wide: Int):
     float64 word pair (low, high); else one float32 word. dfrom_int is exact below 2^53 and halving a nonzero double
     lowers its exponent field by one."""
     var d = D64_NAN if twice == 0 else dfrom_int(twice) - (UInt64(1) << UInt64(52))
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     if wide != 0:
         w.unsafe_store(o, (d & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
         w.unsafe_store(o + 1, (d >> UInt64(32)).cast[DType.uint32]())

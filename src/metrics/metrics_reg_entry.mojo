@@ -104,17 +104,17 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        var n = q[0]
-        var d = q[1]
-        var mo = q[2]
-        var flags = q[3]
-        var capacity = q[5]
-        if n < 0 or d < 1 or not a[4] or not a[5]:
+        var n = q[unsafe_offset=0]
+        var d = q[unsafe_offset=1]
+        var mo = q[unsafe_offset=2]
+        var flags = q[unsafe_offset=3]
+        var capacity = q[unsafe_offset=5]
+        if n < 0 or d < 1 or not a[unsafe_offset=4] or not a[unsafe_offset=5]:
             raise Error("RuntimeError: metrics regression entry: the request layout differs")
-        var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[5])[0]
+        var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])[unsafe_offset=0]
         if metric == METRICS_REG_GP_R2:
-            var built = a[3] if admitted else 0
-            if d != 1 or capacity < 1 or (built == 0 and (not a[2] or (n > 0 and (not a[0] or not a[1])))):
+            var built = a[unsafe_offset=3] if admitted else 0
+            if d != 1 or capacity < 1 or (built == 0 and (not a[unsafe_offset=2] or (n > 0 and (not a[unsafe_offset=0] or not a[unsafe_offset=1])))):
                 raise Error("RuntimeError: metrics regression entry: the request layout differs")
             # The program copies the words into its arena (the snapshots are
             # not read after); the runner asks the ranges route, as the door did.
@@ -123,18 +123,18 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 # the caller's program (`gpr_score_prepare`), built where its door built it
                 sums = MutPointer[GPRScoreProgram, MutUntrackedOrigin](unsafe_from_address=built)[].run(program, True)
             elif admitted:
-                var gp_program = gpr_score_program(a[0], a[1], a[2], n)
+                var gp_program = gpr_score_program(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], n)
                 sums = gp_program.run(program, True)
                 _ = gp_program^
             else:
                 # an outside caller: the snapshots and their refusals here, in the door's order
-                var snapshots = GPRScoreSnapshots(a[1], a[0], n)
+                var snapshots = GPRScoreSnapshots(a[unsafe_offset=1], a[unsafe_offset=0], n)
                 var gp_program = gpr_score_program(Int(snapshots.truth.unsafe_ptr()),
-                                                   Int(snapshots.prediction.unsafe_ptr()), a[2], n)
+                                                   Int(snapshots.prediction.unsafe_ptr()), a[unsafe_offset=2], n)
                 _ = snapshots^
                 sums = gp_program.run(program, True)
                 _ = gp_program^
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[4])[] = gp_r2_value(sums)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])[] = gp_r2_value(sums)
             _ = program
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
@@ -150,20 +150,20 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # d in origin/main's words and order (bindings/metrics_reg_door.mojo `_reg_new`), never reading past
             # what was lent. Once per call; the Tweedie metrics (the only users of ints[4] as the shown length)
             # take no multioutput.
-            var given = max(q[4], 0)
+            var given = max(q[unsafe_offset=4], 0)
             custom = List[Float64](capacity=given)
-            if a[3]:
-                var lent = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])
+            if a[unsafe_offset=3]:
+                var lent = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
                 for i in range(given):  # driver-loop: over the caller's custom output weights
-                    custom.append(lent[i])
+                    custom.append(lent[unsafe_offset=i])
             else:
                 for _ in range(given):  # driver-loop: over the caller's custom output weights (none lent)
                     custom.append(0.0)
-        elif mo == REG_MO_CUSTOM and a[3]:
-            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])
+        elif mo == REG_MO_CUSTOM and a[unsafe_offset=3]:
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
             custom = List[Float64](capacity=d)
             for i in range(d):  # driver-loop: over the metric's outputs
-                custom.append(src[i])
+                custom.append(src[unsafe_offset=i])
         # Weights are present when given as a host buffer OR as a resident
         # slot: UNPACK (bindings/arena_prog_native_door.mojo
         # `metric_inputs_unpack`) leaves a slot input's address 0, so a
@@ -171,8 +171,8 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # (wave 3 defect, fixed lane typed-core-L8 wave 4b). The run reads the
         # slot, never the address; 1 stands in for it. Only an admitted caller
         # (which ran the weights check on its host buffer) may pass a slot.
-        var has_w = a[2] != 0 or q[8] >= 0
-        var w = a[2]
+        var has_w = a[unsafe_offset=2] != 0 or q[unsafe_offset=8] >= 0
+        var w = a[unsafe_offset=2]
         if w == 0 and has_w:
             if not admitted:
                 raise Error("RuntimeError: metrics regression entry: resident sample weights need the caller's admission")
@@ -180,18 +180,18 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # The resident slots: empty (no allocation) unless one is given.
         var inputs = 3 if has_w else 2
         var slots = List[Int]()
-        if q[6] >= 0 or q[7] >= 0 or (inputs == 3 and q[8] >= 0):
+        if q[unsafe_offset=6] >= 0 or q[unsafe_offset=7] >= 0 or (inputs == 3 and q[unsafe_offset=8] >= 0):
             slots = List[Int](capacity=inputs)
             for i in range(inputs):  # driver-loop: over the program's buffer inputs
-                slots.append(q[6 + i])
+                slots.append(q[unsafe_offset=6 + i])
         # lane w891: the sides lent on the device, each read from its slot by every run on `on`
         var lent = MetricLent()
-        var y = lent.side(a[0], q[9], n * d)
-        var p = lent.side(a[1], q[10], n * d)
+        var y = lent.side(a[unsafe_offset=0], q[unsafe_offset=9], n * d)
+        var p = lent.side(a[unsafe_offset=1], q[unsafe_offset=10], n * d)
         if has_w and w != 1:
-            w = lent.side(w, q[11], n)
+            w = lent.side(w, q[unsafe_offset=11], n)
         var on = route.with_kept(lent.kept)
-        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[4])
+        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])
         var warn = 0
         var force_finite = (flags & METRICS_REG_FLAG_FORCE_FINITE) != 0
         if metric == REG_REPORT:
@@ -200,14 +200,14 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if len(values) > capacity:
                 raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
             for i in range(len(values)):  # driver-loop: over the report's result words
-                out[i] = values[i]
+                out[unsafe_offset=i] = values[i]
         else:
             var shown = String("")
-            if a[6] and q[4] > 0:
-                var bytes = List[UInt8](capacity=q[4])
-                var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[6])
-                for i in range(q[4]):  # driver-loop: over the shown power's bytes
-                    bytes.append(src[i])
+            if a[unsafe_offset=6] and q[unsafe_offset=4] > 0:
+                var bytes = List[UInt8](capacity=q[unsafe_offset=4])
+                var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=6])
+                for i in range(q[unsafe_offset=4]):  # driver-loop: over the shown power's bytes
+                    bytes.append(src[unsafe_offset=i])
                 shown = String(StringSlice(unsafe_from_utf8=Span(bytes)))
             elif not admitted and (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE):
                 # An outside caller (the C function call, lane P3-F1) lends no shown text: the Tweedie domain words
@@ -215,25 +215,25 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 # an int given as an int in int 4 (its int form's word; the shown length, unread when address 6 is 0),
                 # so an integer power reads "3" as `str(3)` and a float "3.0" as `str(3.0)`. Only an unadmitted
                 # Tweedie request reaches this; the door's path is unchanged.
-                shown = String(Int(f[0])) if q[4] != 0 else String(f[0])
+                shown = String(Int(f[unsafe_offset=0])) if q[unsafe_offset=4] != 0 else String(f[unsafe_offset=0])
             var per_output = List[Float64]()
             var value = reg_metric_request_run(on, metric, y, p, n, d, w, mo, custom^, force_finite,
-                f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn,
+                f[unsafe_offset=0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn,
                 truth_tested=False)
             if len(per_output) > 0:
                 if len(per_output) > capacity:
                     raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
                 for i in range(len(per_output)):  # driver-loop: over the metric's outputs
-                    out[i] = per_output[i]
+                    out[unsafe_offset=i] = per_output[i]
             else:
                 if capacity < 1:
                     raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
-                out[0] = value
+                out[unsafe_offset=0] = value
                 if not admitted and mo == REG_MO_RAW:
                     # Lane P3-F1B (F1 DOUBT 4): 'raw_values' with fewer than two samples, where the door answers one
                     # NaN: an outside caller's [d] buffer holds that NaN in every element, never an unwritten word
                     for i in range(1, min(capacity, d)):  # small-loop(the outputs: the refusal-free NaN answer only)
-                        out[i] = value
+                        out[unsafe_offset=i] = value
         _ = lent^  # its slots and kept words were the runs'
         _ = program
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = warn

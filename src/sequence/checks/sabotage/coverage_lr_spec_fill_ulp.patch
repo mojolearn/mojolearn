@@ -17,9 +17,9 @@ index c18b4e0e4e..b13d38ad0d 100644
 +        r = _lr_spec_fill(spec, t0, n, dst, True)
 +    if r[0] == 0:  # SABOTAGE coverage (sab-arms-67): every returned normal rate one ulp up (both sides: the router binding both call)
 +        for k in range(n):
-+            var v = dst[k]
++            var v = dst[unsafe_offset=k]
 +            if abs(v) >= Float32(1.17549435e-38) and v - v == Float32(0):
-+                dst[k] = bitcast[DType.float32](bitcast[DType.uint32](v) + UInt32(1))
++                dst[unsafe_offset=k] = bitcast[DType.float32](bitcast[DType.uint32](v) + UInt32(1))
 +    return r
  
  

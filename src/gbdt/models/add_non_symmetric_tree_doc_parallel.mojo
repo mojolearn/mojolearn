@@ -421,13 +421,13 @@ def add_non_symmetric_trees_packed(
         var base = node_at[t]
         var vbase = val_at[t]
         ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
-            d_off.unsafe_ptr() + base,
-            d_mask.unsafe_ptr() + base,
-            d_shift.unsafe_ptr() + base,
-            d_oh.unsafe_ptr() + base,
-            d_bin.unsafe_ptr() + base,
-            d_ls.unsafe_ptr() + base,
-            d_rs.unsafe_ptr() + base,
+            d_off.unsafe_ptr().unsafe_offset(base),
+            d_mask.unsafe_ptr().unsafe_offset(base),
+            d_shift.unsafe_ptr().unsafe_offset(base),
+            d_oh.unsafe_ptr().unsafe_offset(base),
+            d_bin.unsafe_ptr().unsafe_offset(base),
+            d_ls.unsafe_ptr().unsafe_offset(base),
+            d_rs.unsafe_ptr().unsafe_offset(base),
             Int32(len(trees[t].model_structure.nodes)),
             cindex.unsafe_ptr(),
             Int32(n_rows),
@@ -436,7 +436,7 @@ def add_non_symmetric_trees_packed(
             block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
         )
         ctx.enqueue_function[add_bin_model_value_kernel](
-            d_vals.unsafe_ptr() + vbase,
+            d_vals.unsafe_ptr().unsafe_offset(vbase),
             bins.unsafe_ptr(),
             Int32(n_rows),
             Int32(trees[t].dim),
@@ -721,13 +721,13 @@ def ns_resident_apply(
         var base = pack.node_at[t]
         var vbase = pack.val_at[t]
         ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
-            pack.d_off.unsafe_ptr() + base,
-            pack.d_mask.unsafe_ptr() + base,
-            pack.d_shift.unsafe_ptr() + base,
-            pack.d_oh.unsafe_ptr() + base,
-            pack.d_bin.unsafe_ptr() + base,
-            pack.d_ls.unsafe_ptr() + base,
-            pack.d_rs.unsafe_ptr() + base,
+            pack.d_off.unsafe_ptr().unsafe_offset(base),
+            pack.d_mask.unsafe_ptr().unsafe_offset(base),
+            pack.d_shift.unsafe_ptr().unsafe_offset(base),
+            pack.d_oh.unsafe_ptr().unsafe_offset(base),
+            pack.d_bin.unsafe_ptr().unsafe_offset(base),
+            pack.d_ls.unsafe_ptr().unsafe_offset(base),
+            pack.d_rs.unsafe_ptr().unsafe_offset(base),
             Int32(pack.nodes_of[t]),
             cindex.unsafe_ptr(),
             Int32(n_rows),
@@ -736,7 +736,7 @@ def ns_resident_apply(
             block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
         )
         ctx.enqueue_function[add_bin_model_value_kernel](
-            pack.d_vals.unsafe_ptr() + vbase,
+            pack.d_vals.unsafe_ptr().unsafe_offset(vbase),
             pack.bins.value().unsafe_ptr(),
             Int32(n_rows),
             Int32(pack.dims[t]),

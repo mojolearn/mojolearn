@@ -21,8 +21,8 @@ index 046958a2c2..be514ccaf6 100644
 +++ b/x_cluster/host/host_ops.mojo
 @@ -131,6 +131,11 @@ def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DT
      for f in range(d):
-         var av = SIMD[DType.float32, DIST_W](ftz(pa[i * d + f]))
-         acc = l2_unexp_core_v[DIST_W](acc, av, (btp + f * mp + j0).load[width=DIST_W]())
+         var av = SIMD[DType.float32, DIST_W](ftz(pa[unsafe_offset=i * d + f]))
+         acc = l2_unexp_core_v[DIST_W](acc, av, (btp.unsafe_offset(f * mp).unsafe_offset(j0)).unsafe_load[width=DIST_W]())
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-cpu (lane w3-fix-9-s4; recut by lane w530-t3): the squared distance's SIMD host twin one ulp up per lane, the host bindings only
 +        for l in range(DIST_W):
 +            var h = acc[l]

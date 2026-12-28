@@ -307,28 +307,28 @@ def _if_knobs_at(pp: Int, ff: Int) -> IFRunRequest:
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     var r = IFRunRequest()
-    r.n_train = p[IF_P_N_TRAIN]
-    r.n_features = p[IF_P_N_FEATURES]
-    r.n_query = p[IF_P_N_QUERY]
-    r.n_estimators = p[IF_P_N_ESTIMATORS]
-    r.max_samples_mode = p[IF_P_MAX_SAMPLES_MODE]
-    r.max_samples_int = p[IF_P_MAX_SAMPLES_INT]
-    r.max_depth = p[IF_P_MAX_DEPTH]
-    r.max_features_mode = p[IF_P_MAX_FEATURES_MODE]
-    r.max_features_int = p[IF_P_MAX_FEATURES_INT]
-    r.bootstrap = p[IF_P_BOOTSTRAP] != 0
-    r.random_state = p[IF_P_RANDOM_STATE]
-    r.contamination_auto = p[IF_P_CONTAMINATION_AUTO] != 0
-    r.want = p[IF_P_WANT]
-    r.resident = p[IF_P_RESIDENT] != 0
-    r.token = p[IF_P_TOKEN]
-    r.single = p[IF_P_SINGLE] != 0
-    r.devices = p[IF_P_DEVICES]
-    r.device_count = p[IF_P_DEVICE_COUNT]
-    r.tree_start = p[IF_P_TREE_START]
-    r.max_samples_frac = f[IF_F_MAX_SAMPLES_FRAC]
-    r.max_features_frac = f[IF_F_MAX_FEATURES_FRAC]
-    r.contamination = f[IF_F_CONTAMINATION]
+    r.n_train = p[unsafe_offset=IF_P_N_TRAIN]
+    r.n_features = p[unsafe_offset=IF_P_N_FEATURES]
+    r.n_query = p[unsafe_offset=IF_P_N_QUERY]
+    r.n_estimators = p[unsafe_offset=IF_P_N_ESTIMATORS]
+    r.max_samples_mode = p[unsafe_offset=IF_P_MAX_SAMPLES_MODE]
+    r.max_samples_int = p[unsafe_offset=IF_P_MAX_SAMPLES_INT]
+    r.max_depth = p[unsafe_offset=IF_P_MAX_DEPTH]
+    r.max_features_mode = p[unsafe_offset=IF_P_MAX_FEATURES_MODE]
+    r.max_features_int = p[unsafe_offset=IF_P_MAX_FEATURES_INT]
+    r.bootstrap = p[unsafe_offset=IF_P_BOOTSTRAP] != 0
+    r.random_state = p[unsafe_offset=IF_P_RANDOM_STATE]
+    r.contamination_auto = p[unsafe_offset=IF_P_CONTAMINATION_AUTO] != 0
+    r.want = p[unsafe_offset=IF_P_WANT]
+    r.resident = p[unsafe_offset=IF_P_RESIDENT] != 0
+    r.token = p[unsafe_offset=IF_P_TOKEN]
+    r.single = p[unsafe_offset=IF_P_SINGLE] != 0
+    r.devices = p[unsafe_offset=IF_P_DEVICES]
+    r.device_count = p[unsafe_offset=IF_P_DEVICE_COUNT]
+    r.tree_start = p[unsafe_offset=IF_P_TREE_START]
+    r.max_samples_frac = f[unsafe_offset=IF_F_MAX_SAMPLES_FRAC]
+    r.max_features_frac = f[unsafe_offset=IF_F_MAX_FEATURES_FRAC]
+    r.contamination = f[unsafe_offset=IF_F_CONTAMINATION]
     return r^
 
 
@@ -339,12 +339,12 @@ def if_run_request_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                     + String(IF_RUN_INTS) + " integers and " + String(IF_RUN_FLOATS) + " floats")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var r = _if_knobs_at(pp, ff)
-    r.train = a[IF_A_TRAIN]
-    r.query = a[IF_A_QUERY]
-    r.out_f32 = a[IF_A_OUT_F32]
-    r.out_i32 = a[IF_A_OUT_I32]
-    r.info = a[IF_A_INFO]
-    r.loop = a[IF_A_LOOP]
+    r.train = a[unsafe_offset=IF_A_TRAIN]
+    r.query = a[unsafe_offset=IF_A_QUERY]
+    r.out_f32 = a[unsafe_offset=IF_A_OUT_F32]
+    r.out_i32 = a[unsafe_offset=IF_A_OUT_I32]
+    r.info = a[unsafe_offset=IF_A_INFO]
+    r.loop = a[unsafe_offset=IF_A_LOOP]
     if r.info == 0:
         raise Error("iforest_run: the info address is null")
     if r.train == 0 or r.query == 0:
@@ -360,9 +360,9 @@ def if_export_request_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) r
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var r = _if_knobs_at(pp, ff)
-    r.train = a[0]
-    r.info = a[1]
-    var forest = IFForestSpans(a[2], a[3], a[4], a[5], a[6], p[IF_RUN_INTS], p[IF_RUN_INTS + 1])
+    r.train = a[unsafe_offset=0]
+    r.info = a[unsafe_offset=1]
+    var forest = IFForestSpans(a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], p[unsafe_offset=IF_RUN_INTS], p[unsafe_offset=IF_RUN_INTS + 1])
     if r.info == 0:
         raise Error("iforest_forest_export: the info address is null")
     if r.train == 0:
@@ -384,8 +384,8 @@ def if_forest_run_request_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-    var forest = IFForestSpans(a[0], a[1], a[2], a[3], a[4], p[0], p[1])
-    var r = IFForestRunRequest(forest^, a[5], a[6], a[7], a[8], p[2], p[3], p[4], f[0], p[5], p[6], f[1])
+    var forest = IFForestSpans(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1])
+    var r = IFForestRunRequest(forest^, a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], f[unsafe_offset=0], p[unsafe_offset=5], p[unsafe_offset=6], f[unsafe_offset=1])
     if r.info == 0 or r.query == 0:
         raise Error("iforest_forest_run: the query or info address is null")
     if r.n_features <= 0 or r.n_query <= 0:
@@ -410,7 +410,7 @@ def if_entry_dispatch[I: IFImage](operation: Int, aa: Int, na: Int, pp: Int, np:
         elif operation == IF_OP_RELEASE:
             if np != 1 or na != 0:
                 raise Error("iforest release: needs one integer (the token)")
-            I.release(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0])
+            I.release(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0])
         elif operation == IF_OP_EXPORT:
             value = I.export(if_export_request_at(aa, na, pp, np, ff, nf))
         elif operation == IF_OP_FOREST_RUN:

@@ -55,14 +55,14 @@ def _count_metric(what: Int, y: F64P, intervals: F64P, sets: U8P, k_classes: Int
     var sp = BP(unsafe_from_address=Int(sets))
 
     def body(unit: Int) {imm what, imm yp, imm ip, imm sp, imm k_classes, imm n, imm n_levels, imm chunks, imm cp}:
-        cp[unit] = metric_count_unit(what, yp, ip, sp, k_classes, n, n_levels, unit, chunks)
+        cp[unsafe_offset=unit] = metric_count_unit(what, yp, ip, sp, k_classes, n, n_levels, unit, chunks)
 
     host_parallelize(body, n_levels * chunks, 8 * n_levels * n * max(k_classes, 1))
     for l in range(n_levels):  # small-loop(confidence levels: the chunk counts of each, exact integers)
         var total = 0
         for c in range(chunks):  # small-loop(chunks)
             total += counts[l * chunks + c]
-        dst[l] = dv(cw_share(total, n))
+        dst[unsafe_offset=l] = dv(cw_share(total, n))
 
 
 def regression_coverage_into(y: F64P, n: Int, intervals: F64P, n_levels: Int, dst: F64P):
@@ -97,11 +97,11 @@ def regression_width_into(intervals: F64P, n: Int, n_levels: Int, dst: F64P):
     def body(unit: Int) {imm ip, imm n, imm n_levels, imm chunks, imm tp}:
         var l = unit // chunks
         var c = unit % chunks
-        tp[unit] = cw_width_chunk(ip, n_levels, l, c * CW_SUM_CHUNK, min((c + 1) * CW_SUM_CHUNK, n))
+        tp[unsafe_offset=unit] = cw_width_chunk(ip, n_levels, l, c * CW_SUM_CHUNK, min((c + 1) * CW_SUM_CHUNK, n))
 
     host_parallelize(body, n_levels * chunks, 8 * n_levels * n)
     for l in range(n_levels):  # small-loop(confidence levels)
-        dst[l] = dv(cw_mean(cw_fold_totals(tp + l * chunks, chunks), n))
+        dst[unsafe_offset=l] = dv(cw_mean(cw_fold_totals(tp.unsafe_offset(l * chunks), chunks), n))
     _ = len(totals)
 
 

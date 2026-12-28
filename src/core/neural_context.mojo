@@ -80,7 +80,7 @@ Bits: none move (which stream runs the same kernels in the same order).
 """
 from core.host_column import HOST_COLUMN
 from std.atomic import Atomic, Ordering
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan, device_plan_current
@@ -205,7 +205,7 @@ def process_ctx[name: StaticString]() raises -> DeviceContext:
     return process_ctx[name](neural_device_plan())
 
 
-comptime _SlotPtr = UnsafePointer[_NeuralContext, MutUntrackedOrigin]
+comptime _SlotPtr = Pointer[_NeuralContext, MutUntrackedOrigin]
 
 
 def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
@@ -245,12 +245,12 @@ def _held_device(slot: _SlotPtr) -> Int:
     var cached = _pair_words(len(slot[].device_lock))
     var at = 0
     if cached:
-        at = Int(Atomic.load[ordering=Ordering.ACQUIRE](lock + _WORK_AT))
+        at = Int(Atomic.load[ordering=Ordering.ACQUIRE](lock.unsafe_offset(_WORK_AT)))
     if at == 0:
         at = device_work_words()
         if cached and at != 0:
             # the table is process-lifetime: every writer stores the same word
-            Atomic.store[ordering=Ordering.RELEASE](lock + _WORK_AT, Int64(at))
+            Atomic.store[ordering=Ordering.RELEASE](lock.unsafe_offset(_WORK_AT), Int64(at))
     return device_work_held_device_at(at)
 
 
@@ -262,7 +262,7 @@ def _keyed_ctx(slot: _SlotPtr, held: Int, device: Int) raises -> DeviceContext:
                   and _pair_words(len(slot[].device_lock)))
     var index = _PAIR_AT + held * _PAIR_DEVICES + device
     if paired:
-        var published = Int(Atomic.load[ordering=Ordering.ACQUIRE](lock + index))
+        var published = Int(Atomic.load[ordering=Ordering.ACQUIRE](lock.unsafe_offset(index)))
         if published != 0:
             return MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=published)[].copy()
     var ident = Int(slot)
@@ -278,7 +278,7 @@ def _keyed_ctx(slot: _SlotPtr, held: Int, device: Int) raises -> DeviceContext:
                 break
         if at == 0:
             var made = DeviceContext(device_id=device)
-            var kept = alloc[DeviceContext](1)
+            var kept = unsafe_alloc[DeviceContext](1)
             kept.unsafe_write(made^)
             at = Int(kept)
             keyed[].keys.append(ident)
@@ -287,7 +287,7 @@ def _keyed_ctx(slot: _SlotPtr, held: Int, device: Int) raises -> DeviceContext:
             keyed[].keys.append(at)
         if paired:
             # the context is written before this release; it is never moved, replaced or freed
-            Atomic.store[ordering=Ordering.RELEASE](lock + index, Int64(at))
+            Atomic.store[ordering=Ordering.RELEASE](lock.unsafe_offset(index), Int64(at))
         var found = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=at)[].copy()
         shared_slot_unlock(klock)
         return found^
@@ -306,9 +306,9 @@ def _slot_ctx[SESSION_QUEUE: Bool](slot: _SlotPtr, root: Int) raises -> DeviceCo
         # the creator made the words (_fast_words: a slot made by an older module has none)
         var fast = root < _FAST_DEVICES and _fast_words(len(slot[].device_lock), slot[].device_contexts.capacity())
         if fast:
-            var at = Atomic.load[ordering=Ordering.ACQUIRE](lock + _DEVICE_AT + root)
+            var at = Atomic.load[ordering=Ordering.ACQUIRE](lock.unsafe_offset(_DEVICE_AT).unsafe_offset(root))
             if at > 0:
-                return (slot[].device_contexts.unsafe_ptr() + Int(at - 1))[].copy()
+                return (slot[].device_contexts.unsafe_ptr().unsafe_offset(Int(at - 1)))[].copy()
         # lane concurrency: held across a context's creation (the driver's start-up), so a waiter yields
         shared_slot_wait_lock(lock)
         try:
@@ -324,7 +324,7 @@ def _slot_ctx[SESSION_QUEUE: Bool](slot: _SlotPtr, root: Int) raises -> DeviceCo
                 slot[].device_contexts.append(ctx.copy())
                 slot[].device_ids.append(root)
                 if fast:
-                    Atomic.store[ordering=Ordering.RELEASE](lock + _DEVICE_AT + root,
+                    Atomic.store[ordering=Ordering.RELEASE](lock.unsafe_offset(_DEVICE_AT).unsafe_offset(root),
                                                             Int64(len(slot[].device_contexts)))
             shared_slot_unlock(lock)
             return ctx^
@@ -335,7 +335,7 @@ def _slot_ctx[SESSION_QUEUE: Bool](slot: _SlotPtr, root: Int) raises -> DeviceCo
     # lock: the published flag is stored (release) only after the Optional is
     # written, and the context is never replaced, so an acquire load of 1
     # makes the read safe (lane s2: the lock was taken on every call before).
-    var published = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr() + _ROOT_PUBLISHED)
+    var published = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr().unsafe_offset(_ROOT_PUBLISHED))
     if Atomic.load[ordering=Ordering.ACQUIRE](published) == 1:
         return slot[].ctx.value().copy()
     # first use: one creation under concurrent first use (two threads in

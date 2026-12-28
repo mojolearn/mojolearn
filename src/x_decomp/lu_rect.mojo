@@ -133,8 +133,8 @@ def lur_factor_host(src: F32Ptr, dst: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: I
 
     def matrix(b: Int) {imm src, imm dst, imm piv, imm info, imm scal, imm best, imm row, imm m, imm n, imm cells,
                         imm steps, imm most}:
-        unsafe_memcpy(dest=dst + b * cells, src=src + b * cells, count=cells)
-        _factor_host(dst + b * cells, piv + b * steps, info + b, scal + b * LUR_SCAL, best + b * most, row + b * most,
+        unsafe_memcpy(dest=dst.unsafe_offset(b * cells), src=src.unsafe_offset(b * cells), count=cells)
+        _factor_host(dst.unsafe_offset(b * cells), piv.unsafe_offset(b * steps), info.unsafe_offset(b), scal.unsafe_offset(b * LUR_SCAL), best.unsafe_offset(b * most), row.unsafe_offset(b * most),
                      m, n)
 
     host_parallelize(matrix, nb, nb * cells * steps)
@@ -201,29 +201,29 @@ def lur_split_host(f: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int, permute: Boo
     var order: I32Ptr = orderl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var rows: I32Ptr = rowsl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if want == LUR_P_ROWS:
-        rows = p_out.bitcast[Int32]()
+        rows = p_out.unsafe_bitcast[Int32]()
 
     def matrix(b: Int) {imm piv, imm order, imm rows, imm m, imm steps}:
-        lur_order_unit(piv + b * steps, order + b * m, rows + b * m, m, steps)
+        lur_order_unit(piv.unsafe_offset(b * steps), order.unsafe_offset(b * m), rows.unsafe_offset(b * m), m, steps)
 
     host_parallelize(matrix, nb, nb * m)
 
     def lower(t: Int) {imm f, imm rows, imm l_out, imm m, imm n, imm steps, imm cells, imm permute}:
         var b = t // m
-        lur_l_unit(f + b * cells, Int(rows.unsafe_load(t)) if permute else t - b * m, n, steps, 0, steps,
-                   l_out + t * steps)
+        lur_l_unit(f.unsafe_offset(b * cells), Int(rows.unsafe_load(t)) if permute else t - b * m, n, steps, 0, steps,
+                   l_out.unsafe_offset(t * steps))
 
     host_parallelize(lower, nb * m, nb * m * steps)
 
     def upper(t: Int) {imm f, imm u_out, imm n, imm steps, imm cells}:
         var b = t // steps
-        lur_u_unit(f + b * cells, t - b * steps, n, 0, n, u_out + t * n)
+        lur_u_unit(f.unsafe_offset(b * cells), t - b * steps, n, 0, n, u_out.unsafe_offset(t * n))
 
     host_parallelize(upper, nb * steps, nb * steps * n)
     if want == LUR_P_ONES:
 
         def ones(t: Int) {imm rows, imm p_out, imm m}:
-            lur_p_unit(Int(rows.unsafe_load(t)), 0, m, p_out + t * m)
+            lur_p_unit(Int(rows.unsafe_load(t)), 0, m, p_out.unsafe_offset(t * m))
 
         host_parallelize(ones, nb * m, nb * m * m)
     _ = len(orderl)  # read through their pointers by the tasks above
@@ -248,14 +248,14 @@ def lur_chunk_kernel(a: F32Ptr, best: F32Ptr, row: I32Ptr, m: Int64, n: Int64, k
     if t < Int(total):
         var each = _chunks(Int(m) - Int(k))
         var b = t // each
-        lur_chunk_unit(a + b * Int(m) * Int(n), best + b * Int(most), row + b * Int(most), Int(m), Int(n), Int(k),
+        lur_chunk_unit(a.unsafe_offset(b * Int(m) * Int(n)), best.unsafe_offset(b * Int(most)), row.unsafe_offset(b * Int(most)), Int(m), Int(n), Int(k),
                        t - b * each)
 
 
 def lur_fold_kernel(best: F32Ptr, row: I32Ptr, piv: I32Ptr, m: Int64, n: Int64, k: Int64, most: Int64, nb: Int64):
     var b = _gid()
     if b < Int(nb):
-        lur_fold_unit(best + b * Int(most), row + b * Int(most), piv + b * min(Int(m), Int(n)), Int(m), Int(k))
+        lur_fold_unit(best.unsafe_offset(b * Int(most)), row.unsafe_offset(b * Int(most)), piv.unsafe_offset(b * min(Int(m), Int(n))), Int(m), Int(k))
 
 
 def lur_swap_kernel(a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, m: Int64, n: Int64, k: Int64, total: Int64):
@@ -264,10 +264,10 @@ def lur_swap_kernel(a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, m: Int64
     if t < Int(total):
         var b = t // Int(n)
         var j = t - b * Int(n)
-        var at = a + b * Int(m) * Int(n)
-        lu_swap_elem(at, piv + b * min(Int(m), Int(n)), Int(k), j, Int(n))
+        var at = a.unsafe_offset(b * Int(m) * Int(n))
+        lu_swap_elem(at, piv.unsafe_offset(b * min(Int(m), Int(n))), Int(k), j, Int(n))
         if j == Int(k):
-            lu_diag(at, info + b, scal + b * LUR_SCAL, Int(k), Int(n))
+            lu_diag(at, info.unsafe_offset(b), scal.unsafe_offset(b * LUR_SCAL), Int(k), Int(n))
 
 
 def lur_l_kernel(a: F32Ptr, scal: F32Ptr, m: Int64, n: Int64, k: Int64, total: Int64):
@@ -275,7 +275,7 @@ def lur_l_kernel(a: F32Ptr, scal: F32Ptr, m: Int64, n: Int64, k: Int64, total: I
     if t < Int(total):
         var each = Int(m) - Int(k) - 1
         var b = t // each
-        lu_l_elem(a + b * Int(m) * Int(n), scal + b * LUR_SCAL, Int(k), Int(k) + 1 + t - b * each, Int(n))
+        lu_l_elem(a.unsafe_offset(b * Int(m) * Int(n)), scal.unsafe_offset(b * LUR_SCAL), Int(k), Int(k) + 1 + t - b * each, Int(n))
 
 
 def lur_update_kernel(a: F32Ptr, scal: F32Ptr, m: Int64, n: Int64, k: Int64, total: Int64):
@@ -285,7 +285,7 @@ def lur_update_kernel(a: F32Ptr, scal: F32Ptr, m: Int64, n: Int64, k: Int64, tot
         var each = (Int(m) - Int(k) - 1) * w
         var b = t // each
         var c = t - b * each
-        lu_update_elem(a + b * Int(m) * Int(n), scal + b * LUR_SCAL, Int(k), Int(k) + 1 + c // w, Int(k) + 1 + c % w,
+        lu_update_elem(a.unsafe_offset(b * Int(m) * Int(n)), scal.unsafe_offset(b * LUR_SCAL), Int(k), Int(k) + 1 + c // w, Int(k) + 1 + c % w,
                        Int(n))
 
 
@@ -353,7 +353,7 @@ def lur_order_kernel(piv: I32Ptr, order: I32Ptr, rows: I32Ptr, m: Int64, steps: 
     """One thread per matrix: its interchanges are a chain."""
     var b = _gid()
     if b < Int(nb):
-        lur_order_unit(piv + b * Int(steps), order + b * Int(m), rows + b * Int(m), Int(m), Int(steps))
+        lur_order_unit(piv.unsafe_offset(b * Int(steps)), order.unsafe_offset(b * Int(m)), rows.unsafe_offset(b * Int(m)), Int(m), Int(steps))
 
 
 def lur_l_part_kernel(f: F32Ptr, rows: I32Ptr, dst: F32Ptr, m: Int64, n: Int64, permute: Int64, total: Int64):
@@ -364,7 +364,7 @@ def lur_l_part_kernel(f: F32Ptr, rows: I32Ptr, dst: F32Ptr, m: Int64, n: Int64, 
         var b = row // Int(m)
         var j = t - row * steps
         var from_row = Int(rows.unsafe_load(row)) if permute != 0 else row - b * Int(m)
-        lur_l_unit(f + b * Int(m) * Int(n), from_row, Int(n), steps, j, j + 1, dst + row * steps)
+        lur_l_unit(f.unsafe_offset(b * Int(m) * Int(n)), from_row, Int(n), steps, j, j + 1, dst.unsafe_offset(row * steps))
 
 
 def lur_u_part_kernel(f: F32Ptr, dst: F32Ptr, m: Int64, n: Int64, total: Int64):
@@ -374,14 +374,14 @@ def lur_u_part_kernel(f: F32Ptr, dst: F32Ptr, m: Int64, n: Int64, total: Int64):
         var row = t // Int(n)
         var b = row // steps
         var j = t - row * Int(n)
-        lur_u_unit(f + b * Int(m) * Int(n), row - b * steps, Int(n), j, j + 1, dst + row * Int(n))
+        lur_u_unit(f.unsafe_offset(b * Int(m) * Int(n)), row - b * steps, Int(n), j, j + 1, dst.unsafe_offset(row * Int(n)))
 
 
 def lur_p_part_kernel(rows: I32Ptr, dst: F32Ptr, m: Int64, total: Int64):
     var t = _gid()
     if t < Int(total):
         var row = t // Int(m)
-        lur_p_unit(Int(rows.unsafe_load(row)), t - row * Int(m), t - row * Int(m) + 1, dst + row * Int(m))
+        lur_p_unit(Int(rows.unsafe_load(row)), t - row * Int(m), t - row * Int(m) + 1, dst.unsafe_offset(row * Int(m)))
 
 
 def lur_split_launches(ctx: DeviceContext, f: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int,

@@ -149,8 +149,8 @@ def kde_native_dispatch[K: KDENativeKernels](operation: Int, aa: Int, na: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = KDEPrepareRequest(a[0], a[1], p[0], p[1], f[0], p[2] != 0, p[3] != 0,
-                _kde_name(a[2], p[4]), _kde_name(a[3], p[5]))
+            var request = KDEPrepareRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], f[unsafe_offset=0], p[unsafe_offset=2] != 0, p[unsafe_offset=3] != 0,
+                _kde_name(a[unsafe_offset=2], p[unsafe_offset=4]), _kde_name(a[unsafe_offset=3], p[unsafe_offset=5]))
             value = K.prepare(request) if operation == KDE_PREPARE else K.prepare_store(request)
         elif operation == KDE_QUERY:
             if na != 7 or np != 7 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
@@ -158,22 +158,22 @@ def kde_native_dispatch[K: KDENativeKernels](operation: Int, aa: Int, na: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[6] == 0:
+            if a[unsafe_offset=6] == 0:
                 raise Error("KDE native ABI: missing total output")
-            var request = KDEQueryRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2], f[0], p[3] != 0, p[4] != 0,
-                _kde_name(a[4], p[5]), _kde_name(a[5], p[6]))
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[6])[] = K.query(request)
+            var request = KDEQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], f[unsafe_offset=0], p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0,
+                _kde_name(a[unsafe_offset=4], p[unsafe_offset=5]), _kde_name(a[unsafe_offset=5], p[unsafe_offset=6]))
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=6])[] = K.query(request)
         elif operation == KDE_RESIDENT_QUERY or operation == KDE_RESIDENT_QUERY_STORE:
             if na != 6 or np != 6 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("KDE native ABI: resident query requires 6 addresses, 6 integers and one scalar")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            if a[5] == 0:
+            if a[unsafe_offset=5] == 0:
                 raise Error("KDE native ABI: missing total output")
-            var request = KDEResidentQuery(p[0], a[0], a[1], a[2], p[1], p[2], f[0], p[3] != 0,
-                _kde_name(a[3], p[4]), _kde_name(a[4], p[5]))
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[5])[] = (
+            var request = KDEResidentQuery(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=2], f[unsafe_offset=0], p[unsafe_offset=3] != 0,
+                _kde_name(a[unsafe_offset=3], p[unsafe_offset=4]), _kde_name(a[unsafe_offset=4], p[unsafe_offset=5]))
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])[] = (
                 K.resident(request) if operation == KDE_RESIDENT_QUERY else K.resident_store(request))
         elif operation == KDE_SAMPLE:
             if na != 3 or np != 7 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
@@ -181,7 +181,7 @@ def kde_native_dispatch[K: KDENativeKernels](operation: Int, aa: Int, na: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            K.sample(KDESampleRequest(p[0], a[0], a[1], a[2], p[1], p[2], p[3], p[4], p[5], p[6] != 0, f[0]))
+            K.sample(KDESampleRequest(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6] != 0, f[unsafe_offset=0]))
         else:
             raise Error("KDE native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

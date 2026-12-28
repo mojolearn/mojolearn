@@ -76,28 +76,28 @@ def csp_gram_kernel(x: FP, f: FP, n: Int32, c: Int32, t: Int32, dst: Int32):
         var e = u // cc
         var ij = u - e * cc
         var i = ij // Int(c)
-        f[Int(dst) + u] = csp_gram_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
+        f[unsafe_offset=Int(dst) + u] = csp_gram_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
 
 
 def csp_fourth_kernel(x: FP, f: FP, n: Int32, c: Int32, t: Int32, dst: Int32):
     var u = _tid()
     if u < Int(n) * Int(t):
         var e = u // Int(t)
-        f[Int(dst) + u] = csp_fourth_cell(x, e, u - e * Int(t), Int(c), Int(t))
+        f[unsafe_offset=Int(dst) + u] = csp_fourth_cell(x, e, u - e * Int(t), Int(c), Int(t))
 
 
 def csp_range_kernel(x: FP, f: FP, codes: CspCodes, cells: Int32, folds: Int32, c: Int32, t: Int32,
                      by_class: Int32, counts: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_range_cell(x, f, codes, w, Int(folds), Int(c), Int(t), by_class != 0, Int(counts))
+        f[unsafe_offset=Int(dst) + w] = csp_range_cell(x, f, codes, w, Int(folds), Int(c), Int(t), by_class != 0, Int(counts))
 
 
 def csp_fold_kernel(f: FP, codes: CspCodes, cells: Int32, src: Int32, per: Int32, count: Int32, by_code: Int32,
                     weights: Int32, div_at: Int32, div_mul: Float32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_fold_cell(f, codes, w, Int(src), Int(per), Int(count), by_code != 0, Int(weights),
+        f[unsafe_offset=Int(dst) + w] = csp_fold_cell(f, codes, w, Int(src), Int(per), Int(count), by_code != 0, Int(weights),
                                         Int(div_at), div_mul)
 
 
@@ -112,7 +112,7 @@ def csp_matmul_kernel(f: FP, cells: Int32, m: Int32, n: Int32, k: Int32, a: Int3
 def csp_combine_kernel(f: FP, words: Int32, a: Int32, alpha: Float32, b: Int32, beta: Float32, dst: Int32):
     var w = _tid()
     if w < Int(words):
-        f[Int(dst) + w] = csp_combine_cell(f, w, Int(a), alpha, Int(b), beta)
+        f[unsafe_offset=Int(dst) + w] = csp_combine_cell(f, w, Int(a), alpha, Int(b), beta)
 
 
 def csp_copy_kernel(f: FP, stage: FP, cells: Int32, rows: Int32, cols: Int32, src: Int32, s_bs: Int32, s_rs: Int32,
@@ -120,32 +120,32 @@ def csp_copy_kernel(f: FP, stage: FP, cells: Int32, rows: Int32, cols: Int32, sr
     """Into a stage buffer (a transposed copy may overlap its source); `csp_stage_kernel` writes it back."""
     var w = _tid()
     if w < Int(cells):
-        stage[w] = csp_copy_cell(f, w, Int(rows), Int(cols), Int(src), Int(s_bs), Int(s_rs), Int(s_cs))
+        stage[unsafe_offset=w] = csp_copy_cell(f, w, Int(rows), Int(cols), Int(src), Int(s_bs), Int(s_rs), Int(s_cs))
 
 
 def csp_stage_kernel(f: FP, stage: FP, cells: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = stage[w]
+        f[unsafe_offset=Int(dst) + w] = stage[unsafe_offset=w]
 
 
 def csp_gather_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, perm: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_gather_cell(f, w, Int(cols), Int(src), Int(perm))
+        f[unsafe_offset=Int(dst) + w] = csp_gather_cell(f, w, Int(cols), Int(src), Int(perm))
 
 
 def csp_scale_kernel(f: FP, cells: Int32, per: Int32, src: Int32, div_at: Int32, period: Int32, div_mul: Float32,
                      dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_scale_cell(f, w, Int(per), Int(src), Int(div_at), Int(period), div_mul)
+        f[unsafe_offset=Int(dst) + w] = csp_scale_cell(f, w, Int(per), Int(src), Int(div_at), Int(period), div_mul)
 
 
 def csp_cv_train_kernel(f: FP, cells: Int32, folds: Int32, per: Int32, total: Int32, held: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_cv_train_cell(f, w, Int(folds), Int(per), Int(total), Int(held))
+        f[unsafe_offset=Int(dst) + w] = csp_cv_train_cell(f, w, Int(folds), Int(per), Int(total), Int(held))
 
 
 def csp_trace_norm_kernel(f: FP, count: Int32, d: Int32, m: Int32):
@@ -159,8 +159,8 @@ def csp_shrink_info_kernel(f: FP, count: Int32, d: Int32, rk: Int32, reg: Int32,
     var u = _tid()
     if u < Int(count):
         var dd = Int(d) * Int(d)
-        csp_shrink_info(f, Int(m) + u * dd, Int(d), Int(f[Int(rk) + u]), Int(reg), f[Int(lam) + u], f[Int(beta) + u],
-                        f[Int(nsamp) + u], Int(info) + 4 * u)
+        csp_shrink_info(f, Int(m) + u * dd, Int(d), Int(f[unsafe_offset=Int(rk) + u]), Int(reg), f[unsafe_offset=Int(lam) + u], f[unsafe_offset=Int(beta) + u],
+                        f[unsafe_offset=Int(nsamp) + u], Int(info) + 4 * u)
 
 
 def csp_shrink_apply_kernel(f: FP, cells: Int32, d: Int32, m: Int32, rk: Int32, info: Int32):
@@ -176,13 +176,13 @@ def csp_gram64_kernel(x: FP, g: DW, cells: Int32, c: Int32, t: Int32):
         var e = u // cc
         var ij = u - e * cc
         var i = ij // Int(c)
-        g[u] = csp_gram64_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
+        g[unsafe_offset=u] = csp_gram64_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
 
 
 def csp_fold64_kernel(g: DW, a: DW, n: Int32, cc: Int32):
     var w = _tid()
     if w < Int(cc):
-        a[w] = csp_fold64_cell(g, w, Int(n), Int(cc))
+        a[unsafe_offset=w] = csp_fold64_cell(g, w, Int(n), Int(cc))
 
 
 def csp_ged64_kernel(g: DW, codes: CspCodes, w: DW, f: FP, answer: CspCodes, n: Int32, c: Int32, t: Int32,
@@ -190,7 +190,7 @@ def csp_ged64_kernel(g: DW, codes: CspCodes, w: DW, f: FP, answer: CspCodes, n: 
     """Lane w50-core: THE FLOAT64 TWO-CLASS DECOMPOSITION on one thread (signal/csp.mojo `csp_ged64_serial`, the host
     column's words): serial by nature over a c x c problem, launched once per such fit."""
     if _tid() == 0:
-        answer[0] = Int32(csp_ged64_serial(g, codes, w, f, Int(n), Int(c), Int(t), epoch_mode != 0, norm_trace != 0,
+        answer[unsafe_offset=0] = Int32(csp_ged64_serial(g, codes, w, f, Int(n), Int(c), Int(t), epoch_mode != 0, norm_trace != 0,
                                            Int(ew), Int(vpp), Int(pat)))
 
 
@@ -203,23 +203,23 @@ def csp_rank64_kernel(a: DW, used: CspCodes, piv: CspCodes, ranks: CspCodes, c_i
     var nt = Int(block_dim.x)
     var c = Int(c_in)
     var cc = c * c
-    var au = a + u * cc
-    var uu = used + u * c
+    var au = a.unsafe_offset(u * cc)
+    var uu = used.unsafe_offset(u * c)
     var tol = csp_piv_tol(au, c)
     if tid == 0:
-        ranks[u] = Int32(c)
+        ranks[unsafe_offset=u] = Int32(c)
     barrier()
     for k in range(c):  # serial by nature: the pivots
         if tid == 0:
             var p = csp_piv_pick(au, uu, c)
-            if p < 0 or not dgt(au[p * c + p], tol):
-                piv[u] = Int32(-1)
-                ranks[u] = Int32(k)
+            if p < 0 or not dgt(au[unsafe_offset=p * c + p], tol):
+                piv[unsafe_offset=u] = Int32(-1)
+                ranks[unsafe_offset=u] = Int32(k)
             else:
-                piv[u] = Int32(p)
-                uu[p] = Int32(1)
+                piv[unsafe_offset=u] = Int32(p)
+                uu[unsafe_offset=p] = Int32(1)
         barrier()
-        var p = Int(piv[u])
+        var p = Int(piv[unsafe_offset=u])
         if p < 0:
             break
         for w in range(tid, cc, nt):  # the trailing words
@@ -231,46 +231,46 @@ def csp_class_mean_kernel(x: FP, codes: CspCodes, f: FP, cells: Int32, n: Int32,
                           dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_class_mean_cell(x, codes, f, w, Int(n), Int(c), Int(t), Int(counts))
+        f[unsafe_offset=Int(dst) + w] = csp_class_mean_cell(x, codes, f, w, Int(n), Int(c), Int(t), Int(counts))
 
 
 def csp_basis_kernel(f: FP, cells: Int32, c: Int32, d: Int32, v: Int32, rk: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_basis_cell(f, w, Int(c), Int(d), Int(v), Int(rk))
+        f[unsafe_offset=Int(dst) + w] = csp_basis_cell(f, w, Int(c), Int(d), Int(v), Int(rk))
 
 
 def csp_basis_project_kernel(x: FP, codes: CspCodes, f: FP, cells: Int32, c: Int32, t: Int32, d: Int32, bas: Int32,
                              by_code: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_basis_project_cell(x, codes, f, w, Int(c), Int(t), Int(d), Int(bas), by_code != 0)
+        f[unsafe_offset=Int(dst) + w] = csp_basis_project_cell(x, codes, f, w, Int(c), Int(t), Int(d), Int(bas), by_code != 0)
 
 
 def csp_cv_kernel(f: FP, units: Int32, folds: Int32, d: Int32, e: Int32, dt: Int32, grid: Int32, rk: Int32,
                   lam: Int32):
     var u = _tid()
     if u < Int(units):
-        f[Int(lam) + u] = csp_cv_best(f, Int(e), Int(dt), Int(d), Int(folds), Int(grid), u, Int(rk))
+        f[unsafe_offset=Int(lam) + u] = csp_cv_best(f, Int(e), Int(dt), Int(d), Int(folds), Int(grid), u, Int(rk))
 
 
 def csp_col_dot_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, a: Int32, a_bs: Int32, b: Int32, b_bs: Int32,
                        dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_col_dot_cell(f, w, Int(rows), Int(cols), Int(a), Int(a_bs), Int(b), Int(b_bs))
+        f[unsafe_offset=Int(dst) + w] = csp_col_dot_cell(f, w, Int(rows), Int(cols), Int(a), Int(a_bs), Int(b), Int(b_bs))
 
 
 def csp_col_rscale_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, src: Int32, sq: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = csp_col_rscale_cell(f, w, Int(rows), Int(cols), Int(src), Int(sq))
+        f[unsafe_offset=Int(dst) + w] = csp_col_rscale_cell(f, w, Int(rows), Int(cols), Int(src), Int(sq))
 
 
 def csp_mi_kernel(f: FP, kk: Int32, r: Int32, tmp: Int32, probs: Int32, dst: Int32):
     var j = _tid()
     if j < Int(r):
-        f[Int(dst) + j] = csp_mutual_info(f, Int(tmp), Int(probs), Int(kk), Int(r), j)
+        f[unsafe_offset=Int(dst) + j] = csp_mutual_info(f, Int(tmp), Int(probs), Int(kk), Int(r), j)
 
 
 def csp_pham_kernel(f: FP, kk: Int32, n_in: Int32, covs: Int32, v: Int32, coef: Int32, eps: Float32):
@@ -286,13 +286,13 @@ def csp_pham_kernel(f: FP, kk: Int32, n_in: Int32, covs: Int32, v: Int32, coef: 
     var co = Int(coef)
     for _sweep in range(CSP_PHAM_SWEEPS):  # serial by nature: the sweeps
         if tid == 0:
-            f[co + 3] = Float32(0)
+            f[unsafe_offset=co + 3] = Float32(0)
         barrier()
         for ii in range(1, n):  # serial by nature: the pairs, MNE's order
             for jj in range(ii):
                 if tid == 0:
                     csp_pham_pair(f, cv, k2, n, ii, jj, co)
-                    f[co + 3] = csp_pham_decr(f[co + 3], f[co + 2])
+                    f[unsafe_offset=co + 3] = csp_pham_decr(f[unsafe_offset=co + 3], f[unsafe_offset=co + 2])
                 barrier()
                 for u in range(tid, k2 * n, nt):  # the column step's words
                     csp_pham_col(f, cv, n, ii, jj, co, u)
@@ -302,7 +302,7 @@ def csp_pham_kernel(f: FP, kk: Int32, n_in: Int32, covs: Int32, v: Int32, coef: 
                 for s in range(tid, n, nt):  # the diagonalizer's words (disjoint from the matrices)
                     csp_pham_v(f, vv, n, ii, jj, co, s)
                 barrier()
-        var stop = f[co + 3] < eps
+        var stop = f[unsafe_offset=co + 3] < eps
         barrier()
         if stop:
             break
@@ -312,7 +312,7 @@ def csp_power_kernel(x: FP, f: FP, cells: Int32, c: Int32, t: Int32, k: Int32, f
     var w = _tid()
     if w < Int(cells):
         var e = w // Int(k)
-        f[Int(dst) + w] = csp_power_cell(x, Int(filt), f, e, w - e * Int(k), Int(c), Int(t))
+        f[unsafe_offset=Int(dst) + w] = csp_power_cell(x, Int(filt), f, e, w - e * Int(k), Int(c), Int(t))
 
 
 def csp_project_kernel(x: FP, f: FP, cells: Int32, c: Int32, t: Int32, k: Int32, filt: Int32, dst: Int32):
@@ -322,7 +322,7 @@ def csp_project_kernel(x: FP, f: FP, cells: Int32, c: Int32, t: Int32, k: Int32,
         var e = w // kt
         var js = w - e * kt
         var j = js // Int(t)
-        f[Int(dst) + w] = csp_project_cell(x, Int(filt), f, e, j, js - j * Int(t), Int(c), Int(t))
+        f[unsafe_offset=Int(dst) + w] = csp_project_cell(x, Int(filt), f, e, j, js - j * Int(t), Int(c), Int(t))
 
 
 def csp_col_stats_kernel(f: FP, rows: Int32, cols: Int32, src: Int32, mean_at: Int32, std_at: Int32):
@@ -336,7 +336,7 @@ def csp_features_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, log: Int32
     var w = _tid()
     if w < Int(cells):
         var j = w % Int(cols)
-        f[Int(dst) + w] = csp_feature(f[Int(src) + w], log != 0, f[Int(mean_at) + j], f[Int(std_at) + j])
+        f[unsafe_offset=Int(dst) + w] = csp_feature(f[unsafe_offset=Int(src) + w], log != 0, f[unsafe_offset=Int(mean_at) + j], f[unsafe_offset=Int(std_at) + j])
 
 
 # ---------------------------------------------------------------- the column
@@ -426,7 +426,7 @@ struct CspDevice(CspColumn):
         return out^
 
     def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
-        var x = self._xp() if src < 0 else self._f() + src
+        var x = self._xp() if src < 0 else self._f().unsafe_offset(src)
         self.ctx.enqueue_function[csp_gram_kernel](x, self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
                                                    grid_dim=_grid(n * c * c), block_dim=_TPB)
 
@@ -437,14 +437,14 @@ struct CspDevice(CspColumn):
                                                          grid_dim=_grid(cells), block_dim=_TPB)
 
     def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
-        var x = self._xp() if src < 0 else self._f() + src
+        var x = self._xp() if src < 0 else self._f().unsafe_offset(src)
         self.ctx.enqueue_function[csp_fourth_kernel](x, self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
                                                      grid_dim=_grid(n * t), block_dim=_TPB)
 
     def range_gram(mut self, units: Int, folds: Int, c: Int, t: Int, by_class: Bool, kk: Int, counts: Int,
                    src: Int, dst: Int) raises:
         var cells = units * folds * c * c
-        var x = self._xp() if src < 0 else self._f() + src
+        var x = self._xp() if src < 0 else self._f().unsafe_offset(src)
         self.ctx.enqueue_function[csp_range_kernel](x, self._f(), self._cp(), Int32(cells), Int32(folds),
                                                     Int32(c), Int32(t), Int32(1 if by_class else 0), Int32(counts),
                                                     Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
@@ -739,31 +739,31 @@ struct CspDevice(CspColumn):
 def csp_row_mean_kernel(x: FP, means: FP, rows: Int32, t: Int32):
     var r = _tid()
     if r < Int(rows):
-        means[r] = csp_row_mean(x, r, Int(t))
+        means[unsafe_offset=r] = csp_row_mean(x, r, Int(t))
 
 
 def csp_center_kernel(x: FP, means: FP, words: Int32, t: Int32):
     var w = _tid()
     if w < Int(words):
-        x[w] = sub(x[w], means[w // Int(t)])
+        x[unsafe_offset=w] = sub(x[unsafe_offset=w], means[unsafe_offset=w // Int(t)])
 
 
 def csp_pooled_mean_kernel(means: FP, pooled: FP, n: Int32, c: Int32):
     var ch = _tid()
     if ch < Int(c):
-        pooled[ch] = csp_pooled_mean(means, ch, Int(n), Int(c))
+        pooled[unsafe_offset=ch] = csp_pooled_mean(means, ch, Int(n), Int(c))
 
 
 def csp_center_pooled_kernel(x: FP, pooled: FP, words: Int32, t: Int32, c: Int32):
     var w = _tid()
     if w < Int(words):
-        x[w] = sub(x[w], pooled[(w // Int(t)) % Int(c)])
+        x[unsafe_offset=w] = sub(x[unsafe_offset=w], pooled[unsafe_offset=(w // Int(t)) % Int(c)])
 
 
 def csp_corr_kernel(f: FP, stage: FP, cells: Int32, d: Int32, m: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(m) + w] = csp_corr_entry(f, stage, w, Int(d), Int(m))
+        f[unsafe_offset=Int(m) + w] = csp_corr_entry(f, stage, w, Int(d), Int(m))
 
 
 def csp_covariances_device(ctx: DeviceContext, x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int,
@@ -781,7 +781,7 @@ def csp_inverse_kernel(x: FP, p: FP, dst: FP, words: Int64, k: Int32, c: Int32):
         var line = w // Int(k)
         var j = w - line * Int(k)
         var e = line // Int(c)
-        dst[w] = mul(x[e * Int(k) + j], p[j * Int(c) + line - e * Int(c)])
+        dst[unsafe_offset=w] = mul(x[unsafe_offset=e * Int(k) + j], p[unsafe_offset=j * Int(c) + line - e * Int(c)])
 
 
 def csp_inverse_device(ctx: DeviceContext, x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], dst: Int) raises:

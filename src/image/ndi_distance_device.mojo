@@ -36,10 +36,10 @@ def ndi_distance_start_kernel[T: DType](x: ImgF32Ptr, g: MutPointer[Scalar[T], M
     var t = _gid()
     if t >= Int(n):
         return
-    var zero = x[t] == Float32(0)
-    g[t] = Scalar[T](0) if zero else ~Scalar[T](0)
+    var zero = x[unsafe_offset=t] == Float32(0)
+    g[unsafe_offset=t] = Scalar[T](0) if zero else ~Scalar[T](0)
     if sites != 0:
-        site[t] = Int32(t) if zero else Int32(-1)
+        site[unsafe_offset=t] = Int32(t) if zero else Int32(-1)
 
 
 def ndi_envelope_kernel[T: DType, FROM: Bool, LAST: Bool](
@@ -47,7 +47,7 @@ def ndi_envelope_kernel[T: DType, FROM: Bool, LAST: Bool](
     nearest: ImgI32Ptr, v: ImgI32Ptr, z: ImgI32Ptr, lines: Int32, n: Int32, stride: Int32):
     var l = _gid()
     if l < Int(lines):
-        ndi_envelope_line[T, FROM, LAST](src, dst, near, nearest, v + l * Int(n), z + l * Int(n),
+        ndi_envelope_line[T, FROM, LAST](src, dst, near, nearest, v.unsafe_offset(l * Int(n)), z.unsafe_offset(l * Int(n)),
                                          mi_line_base(l, Int(stride), Int(n)), Int(stride), Int(n))
 
 
@@ -55,15 +55,15 @@ def ndi_sampled_kernel[LAST: Bool](src: NdiU64Ptr, dst: NdiU64Ptr, near: ImgI32P
                                    steps: NdiU64Ptr, lines: Int32, n: Int32, stride: Int32, axis: Int32):
     var l = _gid()
     if l < Int(lines):
-        ndi_sampled_line[LAST](src, dst, near, nearest, v + l * Int(n), mi_line_base(l, Int(stride), Int(n)),
-                               Int(stride), Int(n), steps[Int(axis)])
+        ndi_sampled_line[LAST](src, dst, near, nearest, v.unsafe_offset(l * Int(n)), mi_line_base(l, Int(stride), Int(n)),
+                               Int(stride), Int(n), steps[unsafe_offset=Int(axis)])
 
 
 def ndi_taxicab_kernel[FROM: Bool](src: ImgI32Ptr, dst: ImgI32Ptr, near: ImgI32Ptr, nearest: ImgI32Ptr, v: ImgI32Ptr,
                                    lines: Int32, n: Int32, stride: Int32):
     var l = _gid()
     if l < Int(lines):
-        ndi_taxicab_line[FROM](src, dst, near, nearest, v + l * Int(n), mi_line_base(l, Int(stride), Int(n)),
+        ndi_taxicab_line[FROM](src, dst, near, nearest, v.unsafe_offset(l * Int(n)), mi_line_base(l, Int(stride), Int(n)),
                                Int(stride), Int(n))
 
 
@@ -82,33 +82,33 @@ def ndi_last_zero_kernel(distance: ImgI32Ptr, behind: ImgI32Ptr, lines: Int32, n
 def ndi_box_kernel(distance: ImgI32Ptr, behind: ImgI32Ptr, site: ImgI32Ptr, g: ImgI32Ptr, rank: Int32, n: Int32):
     var t = _gid()
     if t < Int(n):
-        site[t] = ndi_box_last(distance, behind, g, Int(rank), t)
+        site[unsafe_offset=t] = ndi_box_last(distance, behind, g, Int(rank), t)
 
 
 def ndi_distance_root_kernel[T: DType](g: MutPointer[Scalar[T], MutAnyOrigin], dst: NdiU64Ptr, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_distance_root(Int(g[t]))
+        dst[unsafe_offset=t] = ndi_distance_root(Int(g[unsafe_offset=t]))
 
 
 def ndi_sampled_root_kernel(site: ImgI32Ptr, dst: NdiU64Ptr, g: ImgI32Ptr, steps: NdiU64Ptr, rank: Int32, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_sampled_distance(Int(site[t]), g, steps, Int(rank), t)
+        dst[unsafe_offset=t] = ndi_sampled_distance(Int(site[unsafe_offset=t]), g, steps, Int(rank), t)
 
 
 def ndi_distance_index_kernel(site: ImgI32Ptr, dst: ImgI32Ptr, n: Int32, stride: Int32, d: Int32, at: Int32):
     """One axis' positions, the words at + t."""
     var t = _gid()
     if t < Int(n):
-        dst[Int(at) * Int(n) + t] = ndi_distance_index(site[t], Int(stride), Int(d))
+        dst[unsafe_offset=Int(at) * Int(n) + t] = ndi_distance_index(site[unsafe_offset=t], Int(stride), Int(d))
 
 
 def ndi_chamfer_step_kernel(src: ImgI32Ptr, dst: ImgI32Ptr, g: ImgI32Ptr, rank: Int32, m: Int32, n: Int32):
     var t = _gid()
     if t < Int(n):
         var via = -1
-        dst[t] = ndi_chamfer_point(src[t], src, g, Int(rank), Int(m), t, via)
+        dst[unsafe_offset=t] = ndi_chamfer_point(src[unsafe_offset=t], src, g, Int(rank), Int(m), t, via)
 
 
 def ndi_chamfer_link_kernel(before: ImgI32Ptr, after: ImgI32Ptr, g: ImgI32Ptr, link: ImgI32Ptr, rank: Int32, m: Int32,
@@ -117,22 +117,22 @@ def ndi_chamfer_link_kernel(before: ImgI32Ptr, after: ImgI32Ptr, g: ImgI32Ptr, l
     var t = _gid()
     if t < Int(n):
         var via = -1
-        _ = ndi_chamfer_point(before[t], after, g, Int(rank), Int(m), t, via)
-        link[t] = Int32(via if via >= 0 else t)
+        _ = ndi_chamfer_point(before[unsafe_offset=t], after, g, Int(rank), Int(m), t, via)
+        link[unsafe_offset=t] = Int32(via if via >= 0 else t)
 
 
 def ndi_chamfer_double_kernel(link: ImgI32Ptr, dst: ImgI32Ptr, n: Int32):
     """dst = link[link]."""
     var t = _gid()
     if t < Int(n):
-        dst[t] = link[Int(link[t])]
+        dst[unsafe_offset=t] = link[unsafe_offset=Int(link[unsafe_offset=t])]
 
 
 def ndi_chamfer_join_kernel(first: ImgI32Ptr, link: ImgI32Ptr, dst: ImgI32Ptr, n: Int32):
     """dst = first[link]."""
     var t = _gid()
     if t < Int(n):
-        dst[t] = first[Int(link[t])]
+        dst[unsafe_offset=t] = first[unsafe_offset=Int(link[unsafe_offset=t])]
 
 
 def _f64_into(ctx: DeviceContext, words: DeviceBuffer[DType.uint64], p: NdiDistance) raises:

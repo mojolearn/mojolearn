@@ -61,37 +61,37 @@ def line_scratch(n: Int, slots: Int) -> Int:
 
 @always_inline
 def search_line_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    var n = Int(q[LQ_N])
-    var m = 2 * Int(q[LQ_SLOTS])
-    var plan = a + Int(q[LQ_PLAN])
-    var x = a + Int(q[LQ_X])
-    var p = x + n
+    var n = Int(q[unsafe_offset=LQ_N])
+    var m = 2 * Int(q[unsafe_offset=LQ_SLOTS])
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=LQ_PLAN]))
+    var x = a.unsafe_offset(Int(q[unsafe_offset=LQ_X]))
+    var p = x.unsafe_offset(n)
     var g = ws
-    var xt = ws + n
-    var st = xt + n
-    var tmp = st + ST_LEN
-    var gt = s + LI_LEN
+    var xt = ws.unsafe_offset(n)
+    var st = xt.unsafe_offset(n)
+    var tmp = st.unsafe_offset(ST_LEN)
+    var gt = s.unsafe_offset(LI_LEN)
     var f0 = um_value_grad(plan, tmp, x, g)
-    if q[LQ_VALUE] != Int32(0):
-        f0 = a[LF_VALUE]
-    if q[LQ_SLOPE] != Int32(0):
+    if q[unsafe_offset=LQ_VALUE] != Int32(0):
+        f0 = a[unsafe_offset=LF_VALUE]
+    if q[unsafe_offset=LQ_SLOPE] != Int32(0):
         for j in range(n):  # small-loop(over the variables)
-            g[j] = p[n + j]
+            g[unsafe_offset=j] = p[unsafe_offset=n + j]
     var gd = opt_dot(g, p, n)
-    var older = a[LF_OLDER] if q[LQ_OLDER] != Int32(0) else f0
-    var amax = a[LF_AMAX] if a[LF_AMAX] > Float32(0) else WOLFE_AMAX
-    st[ST_EVALS] = Float32(0)
+    var older = a[unsafe_offset=LF_OLDER] if q[unsafe_offset=LQ_OLDER] != Int32(0) else f0
+    var amax = a[unsafe_offset=LF_AMAX] if a[unsafe_offset=LF_AMAX] > Float32(0) else WOLFE_AMAX
+    st[unsafe_offset=ST_EVALS] = Float32(0)
     var ok = False
     if gd < Float32(0):
         ok = opt_wolfe[False](OBJ_USER, x, n, plan, plan, m, Float32(0), p, f0, gd, _first_step(f0, older, gd), amax,
-                              a[LF_C1], a[LF_C2], g, Float32(0), Float32(0), _nd_inf(), xt, gt, tmp, st,
-                              Int(q[LQ_BRACKETS]))
-    s[LI_OK] = Float32(1 if ok else 0)
-    s[LI_STEP] = st[ST_STEP] if ok else Float32(0)
-    s[LI_CALLS] = _nd_add(st[ST_EVALS], Float32(1 if q[LQ_VALUE] == Int32(0) else 0))
-    s[LI_NEW] = st[ST_F] if ok else f0
-    s[LI_OLD] = f0
-    s[LI_SLOPE] = st[ST_SLOPE] if ok else gd
+                              a[unsafe_offset=LF_C1], a[unsafe_offset=LF_C2], g, Float32(0), Float32(0), _nd_inf(), xt, gt, tmp, st,
+                              Int(q[unsafe_offset=LQ_BRACKETS]))
+    s[unsafe_offset=LI_OK] = Float32(1 if ok else 0)
+    s[unsafe_offset=LI_STEP] = st[unsafe_offset=ST_STEP] if ok else Float32(0)
+    s[unsafe_offset=LI_CALLS] = _nd_add(st[unsafe_offset=ST_EVALS], Float32(1 if q[unsafe_offset=LQ_VALUE] == Int32(0) else 0))
+    s[unsafe_offset=LI_NEW] = st[unsafe_offset=ST_F] if ok else f0
+    s[unsafe_offset=LI_OLD] = f0
+    s[unsafe_offset=LI_SLOPE] = st[unsafe_offset=ST_SLOPE] if ok else gd
 
 
 # ---------------------------------------------------------------- differences
@@ -115,46 +115,46 @@ def difference_scratch(n: Int, slots: Int, count: Int) -> Int:
 def difference_base_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """f(x), once for all the differences (one unit, launched before them); of several points, one behind another in `a`, f of
     the t-th (optimize/rules_fn_run.mojo `starts_held`)."""
-    um_outputs(a + Int(q[EQ_PLAN]), ws, a + t * Int(q[EQ_N]), s + t * Int(q[EQ_COUNT]))
+    um_outputs(a.unsafe_offset(Int(q[unsafe_offset=EQ_PLAN])), ws, a.unsafe_offset(t * Int(q[unsafe_offset=EQ_N])), s.unsafe_offset(t * Int(q[unsafe_offset=EQ_COUNT])))
 
 
 @always_inline
 def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """(f(x + h e_t) - f(x)) / h, or (f(x + h v) - f(x)) / h."""
-    var n = Int(q[EQ_N])
-    var count = Int(q[EQ_COUNT])
-    var plan = a + Int(q[EQ_PLAN])
+    var n = Int(q[unsafe_offset=EQ_N])
+    var count = Int(q[unsafe_offset=EQ_COUNT])
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=EQ_PLAN]))
     var x = ws
-    var dst = ws + n
-    var scr = dst + count
+    var dst = ws.unsafe_offset(n)
+    var scr = dst.unsafe_offset(count)
     var f0 = s
-    var units = 1 if q[EQ_ALONG] != Int32(0) else n
-    var column = s + count + t
+    var units = 1 if q[unsafe_offset=EQ_ALONG] != Int32(0) else n
+    var column = s.unsafe_offset(count).unsafe_offset(t)
     for j in range(n):  # small-loop(over the variables)
-        x[j] = a[j]
-    var h = a[n]
-    if q[EQ_ALONG] != Int32(0):
-        var v = a + Int(q[EQ_ALONG])
+        x[unsafe_offset=j] = a[unsafe_offset=j]
+    var h = a[unsafe_offset=n]
+    if q[unsafe_offset=EQ_ALONG] != Int32(0):
+        var v = a.unsafe_offset(Int(q[unsafe_offset=EQ_ALONG]))
         for j in range(n):  # small-loop(over the variables)
-            x[j] = _nd_add(a[j], _nd_mul(h, v[j]))
+            x[unsafe_offset=j] = _nd_add(a[unsafe_offset=j], _nd_mul(h, v[unsafe_offset=j]))
     else:
-        x[t] = _nd_add(a[t], a[n + t])
-        h = _nd_sub(x[t], a[t])
+        x[unsafe_offset=t] = _nd_add(a[unsafe_offset=t], a[unsafe_offset=n + t])
+        h = _nd_sub(x[unsafe_offset=t], a[unsafe_offset=t])
         if h == Float32(0):
             # a step below x's spacing: scipy's relative one (approx_derivative), away from 0
-            var by = _nd_mul(LSQ_ROOT_EPS, opt_max(Float32(1), opt_abs(a[t])))
-            x[t] = _nd_add(a[t], by if a[t] >= Float32(0) else -by)
-            h = _nd_sub(x[t], a[t])
+            var by = _nd_mul(LSQ_ROOT_EPS, opt_max(Float32(1), opt_abs(a[unsafe_offset=t])))
+            x[unsafe_offset=t] = _nd_add(a[unsafe_offset=t], by if a[unsafe_offset=t] >= Float32(0) else -by)
+            h = _nd_sub(x[unsafe_offset=t], a[unsafe_offset=t])
     um_outputs(plan, scr, x, dst)
     for e in range(count):  # small-loop(over the program's values)
-        column[e * units] = _nd_div(_nd_sub(dst[e], f0[e]), h)
+        column[unsafe_offset=e * units] = _nd_div(_nd_sub(dst[unsafe_offset=e], f0[unsafe_offset=e]), h)
 
 
 @always_inline
 def slope_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The gradient at x into s: the program's own (EQ_COUNT 1), or the n values of a program of the gradient."""
-    var plan = a + Int(q[EQ_PLAN])
-    if q[EQ_COUNT] == Int32(1):
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=EQ_PLAN]))
+    if q[unsafe_offset=EQ_COUNT] == Int32(1):
         _ = um_value_grad(plan, ws, a, s)
     else:
         um_outputs(plan, ws, a, s)
@@ -177,27 +177,27 @@ comptime VQ_LEN = 3
 def rosen_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Point t's value (s[t]) or gradient (s[j points + t]); column t of the Hessian (row t: it is symmetric); or the
     Hessian's product with p."""
-    var n = Int(q[VQ_N])
-    var points = Int(q[VQ_POINTS])
-    var kind = Int(q[VQ_KIND])
+    var n = Int(q[unsafe_offset=VQ_N])
+    var points = Int(q[unsafe_offset=VQ_POINTS])
+    var kind = Int(q[unsafe_offset=VQ_KIND])
     var x = ws
-    var g = ws + n
+    var g = ws.unsafe_offset(n)
     if kind == ROSEN_PRODUCT:
-        opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, a + n, s, ws)
+        opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, a.unsafe_offset(n), s, ws)
         return
     if kind == ROSEN_HESSIAN:
         for j in range(n):  # small-loop(over the variables)
-            x[j] = Float32(1) if j == t else Float32(0)
-        opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, x, s + t * n, ws)
+            x[unsafe_offset=j] = Float32(1) if j == t else Float32(0)
+        opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, x, s.unsafe_offset(t * n), ws)
         return
     for j in range(n):  # small-loop(over the variables)
-        x[j] = a[j * points + t]
+        x[unsafe_offset=j] = a[unsafe_offset=j * points + t]
     var f = opt_objective(OBJ_ROSENBROCK, x, n, a, a, 0, Float32(0), g, kind == ROSEN_SLOPE, g)
     if kind == ROSEN_VALUE:
-        s[t] = f
+        s[unsafe_offset=t] = f
         return
     for j in range(n):  # small-loop(over the variables)
-        s[j * points + t] = g[j]
+        s[unsafe_offset=j * points + t] = g[unsafe_offset=j]
 
 
 # ---------------------------------------------------------------- lsq_linear, method 'bvls'
@@ -224,14 +224,14 @@ def bounded_scratch(m: Int, n: Int) -> Int:
 def _residual(A: PF, b: PF, x: PF, m: Int, n: Int, r: PF, held: PF, only_held: Bool):
     """r = A x - b, over the variables on a bound alone with `only_held`."""
     for i in range(m):  # native data loop (over the rows)
-        r[i] = -b[i]
+        r[unsafe_offset=i] = -b[unsafe_offset=i]
     for k in range(n):  # small-loop(over the variables, ascending: a column of A at a time)
-        if only_held and held[k] == Float32(0):
+        if only_held and held[unsafe_offset=k] == Float32(0):
             continue
-        var col = A + k * m
-        var v = x[k]
+        var col = A.unsafe_offset(k * m)
+        var v = x[unsafe_offset=k]
         for i in range(m):  # native data loop (over the rows)
-            r[i] = _nd_add(r[i], _nd_mul(col[i], v))
+            r[unsafe_offset=i] = _nd_add(r[unsafe_offset=i], _nd_mul(col[unsafe_offset=i], v))
 
 
 @always_inline
@@ -240,65 +240,65 @@ def _state(A: PF, r: PF, m: Int, n: Int, held: PF, g: PF, mut cost: Float32) -> 
     cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
     var worst = -_nd_inf()
     for k in range(n):  # small-loop(over the variables)
-        g[k] = opt_dot(A + k * m, r, m)
-        worst = opt_max(worst, opt_abs(g[k]) if held[k] == Float32(0) else _nd_mul(g[k], held[k]))
+        g[unsafe_offset=k] = opt_dot(A.unsafe_offset(k * m), r, m)
+        worst = opt_max(worst, opt_abs(g[unsafe_offset=k]) if held[unsafe_offset=k] == Float32(0) else _nd_mul(g[unsafe_offset=k], held[unsafe_offset=k]))
     return worst
 
 
 @always_inline
 def bounded_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    bounded_solve(Int(q[SQ_M]), Int(q[SQ_N]), Int(q[SQ_MAXITER]), a, s, ws)
+    bounded_solve(Int(q[unsafe_offset=SQ_M]), Int(q[unsafe_offset=SQ_N]), Int(q[unsafe_offset=SQ_MAXITER]), a, s, ws)
 
 
 @always_inline
 def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
     """The method over its words (lane w787: COBYQA's multipliers, optimize/cobyqa_body.mojo, are such a problem)."""
-    var tol = opt_max(a[0], LSQ_EPS)
-    var A = a + 1
-    var b = A + m * n
-    var lo = b + m
-    var hi = lo + n
+    var tol = opt_max(a[unsafe_offset=0], LSQ_EPS)
+    var A = a.unsafe_offset(1)
+    var b = A.unsafe_offset(m * n)
+    var lo = b.unsafe_offset(m)
+    var hi = lo.unsafe_offset(n)
     var x = s
-    var free = x + n
-    var r = free + n
-    var held = r + m       # -1 on the lower bound, 1 on the upper, 0 free
-    var info = held + n
+    var free = x.unsafe_offset(n)
+    var r = free.unsafe_offset(n)
+    var held = r.unsafe_offset(m)       # -1 on the lower bound, 1 on the upper, 0 free
+    var info = held.unsafe_offset(n)
     var f = ws             # A x_held - b
-    var g = f + m
-    var z = g + n
-    var keep = z + n
-    var qr = keep + n
+    var g = f.unsafe_offset(m)
+    var z = g.unsafe_offset(n)
+    var keep = z.unsafe_offset(n)
+    var qr = keep.unsafe_offset(n)
     for k in range(n):  # small-loop(over the variables)
-        held[k] = Float32(0)
-        x[k] = Float32(0)
+        held[unsafe_offset=k] = Float32(0)
+        x[unsafe_offset=k] = Float32(0)
     for i in range(m):  # native data loop (over the rows)
-        f[i] = -b[i]
+        f[unsafe_offset=i] = -b[unsafe_offset=i]
     _free_newton(A, f, m, n, held, qr, free)
     var inside = True
     for k in range(n):  # small-loop(over the variables)
-        inside = inside and free[k] >= lo[k] and free[k] <= hi[k]
-        x[k] = free[k]
+        inside = inside and free[unsafe_offset=k] >= lo[unsafe_offset=k] and free[unsafe_offset=k] <= hi[unsafe_offset=k]
+        x[unsafe_offset=k] = free[unsafe_offset=k]
     var cost = Float32(0)
     if inside:
         _residual(A, b, x, m, n, r, held, False)
-        info[SI_OPTIMALITY] = _state(A, r, m, n, held, g, cost)
-        info[SI_COST] = cost
-        info[SI_NIT] = Float32(0)
-        info[SI_STATUS] = Float32(3)
+        info[unsafe_offset=SI_OPTIMALITY] = _state(A, r, m, n, held, g, cost)
+        info[unsafe_offset=SI_COST] = cost
+        info[unsafe_offset=SI_NIT] = Float32(0)
+        info[unsafe_offset=SI_STATUS] = Float32(3)
         return
     for k in range(n):  # small-loop(over the variables)
-        if x[k] <= lo[k]:
-            x[k] = lo[k]
-            held[k] = Float32(-1)
-        elif x[k] >= hi[k]:
-            x[k] = hi[k]
-            held[k] = Float32(1)
+        if x[unsafe_offset=k] <= lo[unsafe_offset=k]:
+            x[unsafe_offset=k] = lo[unsafe_offset=k]
+            held[unsafe_offset=k] = Float32(-1)
+        elif x[unsafe_offset=k] >= hi[unsafe_offset=k]:
+            x[unsafe_offset=k] = hi[unsafe_offset=k]
+            held[unsafe_offset=k] = Float32(1)
     var it = 0
     # scipy's first loop: the free problem solved, its variables out of the bounds put on them, until none is
     for _ in range(n + 1):  # small-loop(each round holds one variable more, or is the last)
         var count = 0
         for k in range(n):  # small-loop(over the variables)
-            count += 1 if held[k] == Float32(0) else 0
+            count += 1 if held[unsafe_offset=k] == Float32(0) else 0
         if count == 0:
             break
         it += 1
@@ -306,16 +306,16 @@ def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
         _free_newton(A, f, m, n, held, qr, z)
         var out_ = False
         for k in range(n):  # small-loop(over the variables)
-            if held[k] != Float32(0):
+            if held[unsafe_offset=k] != Float32(0):
                 continue
-            x[k] = z[k]
-            if z[k] < lo[k]:
-                x[k] = lo[k]
-                held[k] = Float32(-1)
+            x[unsafe_offset=k] = z[unsafe_offset=k]
+            if z[unsafe_offset=k] < lo[unsafe_offset=k]:
+                x[unsafe_offset=k] = lo[unsafe_offset=k]
+                held[unsafe_offset=k] = Float32(-1)
                 out_ = True
-            elif z[k] > hi[k]:
-                x[k] = hi[k]
-                held[k] = Float32(1)
+            elif z[unsafe_offset=k] > hi[unsafe_offset=k]:
+                x[unsafe_offset=k] = hi[unsafe_offset=k]
+                held[unsafe_offset=k] = Float32(1)
                 out_ = True
         if not out_:
             break
@@ -331,13 +331,13 @@ def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
         if status >= 0:
             break
         var pick = 0
-        var gain = _nd_mul(g[0], held[0])
+        var gain = _nd_mul(g[unsafe_offset=0], held[unsafe_offset=0])
         for k in range(1, n):  # small-loop(over the variables)
-            var v = _nd_mul(g[k], held[k])
+            var v = _nd_mul(g[unsafe_offset=k], held[unsafe_offset=k])
             if v > gain:
                 pick = k
                 gain = v
-        held[pick] = Float32(0)
+        held[unsafe_offset=pick] = Float32(0)
         for _ in range(n + 1):  # small-loop(each round holds one variable more, or is the last)
             _residual(A, b, x, m, n, f, held, True)
             _free_newton(A, f, m, n, held, qr, z)
@@ -346,28 +346,28 @@ def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
             var side = Float32(0)
             for pass_ in range(2):  # small-loop(the lower bounds, then the upper ones: scipy's order of ties)
                 for k in range(n):  # small-loop(over the variables)
-                    if held[k] != Float32(0) or not (z[k] < lo[k] if pass_ == 0 else z[k] > hi[k]):
+                    if held[unsafe_offset=k] != Float32(0) or not (z[unsafe_offset=k] < lo[unsafe_offset=k] if pass_ == 0 else z[unsafe_offset=k] > hi[unsafe_offset=k]):
                         continue
-                    var bound = lo[k] if pass_ == 0 else hi[k]
-                    var reach = _nd_div(_nd_sub(bound, x[k]), _nd_sub(z[k], x[k]))
+                    var bound = lo[unsafe_offset=k] if pass_ == 0 else hi[unsafe_offset=k]
+                    var reach = _nd_div(_nd_sub(bound, x[unsafe_offset=k]), _nd_sub(z[unsafe_offset=k], x[unsafe_offset=k]))
                     if stop < 0 or reach < alpha:
                         alpha = reach
                         stop = k
                         side = Float32(-1) if pass_ == 0 else Float32(1)
             for k in range(n):  # small-loop(over the variables)
-                if held[k] == Float32(0):
-                    x[k] = z[k] if stop < 0 else _nd_add(x[k], _nd_mul(alpha, _nd_sub(z[k], x[k])))
+                if held[unsafe_offset=k] == Float32(0):
+                    x[unsafe_offset=k] = z[unsafe_offset=k] if stop < 0 else _nd_add(x[unsafe_offset=k], _nd_mul(alpha, _nd_sub(z[unsafe_offset=k], x[unsafe_offset=k])))
             if stop < 0:
                 break
-            held[stop] = side
-            x[stop] = lo[stop] if side < Float32(0) else hi[stop]
+            held[unsafe_offset=stop] = side
+            x[unsafe_offset=stop] = lo[unsafe_offset=stop] if side < Float32(0) else hi[unsafe_offset=stop]
         var before = cost
         _residual(A, b, x, m, n, r, held, False)
         worst = _state(A, r, m, n, held, g, cost)
         if _nd_sub(before, cost) < _nd_mul(tol, before):
             status = 2
         it += 1
-    info[SI_COST] = cost
-    info[SI_OPTIMALITY] = worst
-    info[SI_NIT] = Float32(last + 1)
-    info[SI_STATUS] = Float32(status if status >= 0 else 0)
+    info[unsafe_offset=SI_COST] = cost
+    info[unsafe_offset=SI_OPTIMALITY] = worst
+    info[unsafe_offset=SI_NIT] = Float32(last + 1)
+    info[unsafe_offset=SI_STATUS] = Float32(status if status >= 0 else 0)

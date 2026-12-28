@@ -65,7 +65,7 @@ def pf_qp_kernel(mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco: PF, info
     var t = _gid()
     if t >= Int(count_in):
         return
-    pf_qp_problem(Int(first_in) + t, mu, cov, lo, hi, tgt, wo, rco, info, pi, pf, qpi, qpf, ws + t * Int(words_in))
+    pf_qp_problem(Int(first_in) + t, mu, cov, lo, hi, tgt, wo, rco, info, pi, pf, qpi, qpf, ws.unsafe_offset(t * Int(words_in)))
 
 
 def pf_cvar_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, wo: PF, info: PF, pi: PI, pf: PF,
@@ -76,7 +76,7 @@ def pf_cvar_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, wo: P
     if t >= Int(count_in):
         return
     pf_cvar_problem(Int(first_in) + t, r, mu, lo, hi, tgt, am, bv, wo, info, pi, pf, lpi, lpf,
-                    ws + t * Int(words_in))
+                    ws.unsafe_offset(t * Int(words_in)))
 
 
 def pf_rp_kernel(cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf: PF, ws: PF, first_in: Int32,
@@ -84,8 +84,8 @@ def pf_rp_kernel(cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = pf_rp_scratch(Int(pi[RW_N]))
-    pf_rp_problem(Int(first_in) + t, cov, mu, bud, wo, rco, info, pi, pf, ws + t * words)
+    var words = pf_rp_scratch(Int(pi[unsafe_offset=RW_N]))
+    pf_rp_problem(Int(first_in) + t, cov, mu, bud, wo, rco, info, pi, pf, ws.unsafe_offset(t * words))
 
 
 # ---------------------------------------------------------------------------------------------------- transfers

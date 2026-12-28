@@ -83,7 +83,7 @@ def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
 def _put(mut made: FnResult, which: Int, values: List[Float64], shape: List[Int]) raises:
     var dst = FnF64Ptr(unsafe_from_address=made.alloc(which, shape))
     for i in range(len(values)):  # small-loop(one answer's words, once per call)
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
 
 
 def _one(name: String) -> FnResult:
@@ -273,12 +273,12 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         _put(made, 0, value, none)
         return made^
     if operation == PT_RECT_SPLIT:
-        var axis = q[40]
+        var axis = q[unsafe_offset=40]
         if axis < -m or axis >= m:
             raise Error("IndexError: index " + String(axis) + " is out of bounds for axis 0 with size " + String(m))
         if axis < 0:
             axis += m
-        var cut = f[0]
+        var cut = f[unsafe_offset=0]
         var made = FnResult([String("less_maxes"), String("less_mins"), String("greater_maxes"), String("greater_mins")],
                             [FN_F64, FN_F64, FN_F64, FN_F64])
         var less_top = List[Float64](capacity=m)
@@ -297,7 +297,7 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         _put(made, 2, more_top, [m])
         _put(made, 3, more_low, [m])
         return made^
-    var p = f[0]
+    var p = f[unsafe_offset=0]
     _p_admit(p)
     var made = _one(String("distance"))
     if operation == PT_RECT_NEAR_POINT or operation == PT_RECT_FAR_POINT:
@@ -532,7 +532,7 @@ def _check(operation: Int, a: FnIntPtr, q: FnIntPtr, tol: Float64) raises -> FnR
     var x = _array(a, q, 0)
     var matrix = operation == PT_VALID_DM or operation == PT_NUM_OBS_DM
     var counts = operation == PT_NUM_OBS_DM or operation == PT_NUM_OBS_Y
-    var given = (String("d") if matrix else String("Y")) if counts else fn_text(a[3], q[42])
+    var given = (String("d") if matrix else String("Y")) if counts else fn_text(a[unsafe_offset=3], q[unsafe_offset=42])
     var name = "'" + given + "' " if given.byte_length() > 0 else String("")
     var n = 0
     var fault: String
@@ -550,11 +550,11 @@ def _check(operation: Int, a: FnIntPtr, q: FnIntPtr, tol: Float64) raises -> FnR
         made.fields.append(field_i64(String("n"), n))
         return made^
     var valid = fault.byte_length() == 0
-    if not valid and q[40] != 0:
+    if not valid and q[unsafe_offset=40] != 0:
         raise Error("ValueError: " + fault)
     made.fields.append(ResultArray(String("valid"), FN_U8, 0, 1, 0, List[UInt8](length=1, fill=UInt8(1) if valid
                                                                                  else UInt8(0))))
-    if not valid and q[41] != 0:
+    if not valid and q[unsafe_offset=41] != 0:
         made.notice(1, fault^)
     return made^
 
@@ -564,14 +564,14 @@ def _check(operation: Int, a: FnIntPtr, q: FnIntPtr, tol: Float64) raises -> FnR
 
 def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= PT_MINKOWSKI:
-        return _minkowski(a, q, f[0], operation == PT_MINKOWSKI)
+        return _minkowski(a, q, f[unsafe_offset=0], operation == PT_MINKOWSKI)
     if operation >= PT_RECTANGLE:
         return _rectangle(operation, a, q, f)
     if operation == PT_SLERP:
-        return _slerp(a, q, f[0])
+        return _slerp(a, q, f[unsafe_offset=0])
     if operation == PT_HAUSDORFF:
         return _hausdorff(a, q)
-    return _check(operation, a, q, f[0])
+    return _check(operation, a, q, f[unsafe_offset=0])
 
 
 def spatial_points_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,

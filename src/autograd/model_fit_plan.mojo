@@ -89,7 +89,7 @@ struct FitCheckpointHook(Movable):
 
 def fit_checkpoint_call(hook: Int) raises:
     """Write the hook's checkpoint now (the arrays it names are current); its refusal raised in its own words."""
-    var h = UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=hook)
+    var h = Pointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=hook)
     if len(h[].call) != 1:
         raise Error("RuntimeError: mojolearn core: the fit's checkpoint hook has no writer")
     var entry = h[].call[0]

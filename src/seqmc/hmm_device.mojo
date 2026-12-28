@@ -72,29 +72,29 @@ def k_fwd(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens:
     """One sequence's forward recursion; the parameters and tables are read from their slabs (seqmc/hmm_em.mojo).
     A stopped fit (`ci`'s stop word) returns at once."""
     var s = _tid()
-    if s >= Int(s_count) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if s >= Int(s_count) or ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
     var kk = Int(k)
     var d = Int(dm)
-    forward_body(s, Int(kind), kk, d, x, sym, off, lens, prm + prm_pi(kk, d), prm + prm_a(kk, d),
-                 prm + prm_emit(kk, d), tab + tab_elog(kk, d), tab + tab_econst(kk, d), alpha, bsc, cs, scr, ll, dead)
+    forward_body(s, Int(kind), kk, d, x, sym, off, lens, prm.unsafe_offset(prm_pi(kk, d)), prm.unsafe_offset(prm_a(kk, d)),
+                 prm.unsafe_offset(prm_emit(kk, d)), tab.unsafe_offset(tab_elog(kk, d)), tab.unsafe_offset(tab_econst(kk, d)), alpha, bsc, cs, scr, ll, dead)
 
 
 def k_bwd(k: Int32, dm: Int32, off: I32P, lens: I32P, prm: F32P, bsc: F32P, cs: F32P, beta: F32P, scr: F32P,
           dead: I32P, s_count: Int32, ci: I32P):
     var s = _tid()
-    if s >= Int(s_count) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if s >= Int(s_count) or ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
-    backward_body(s, Int(k), Int(dm), off, lens, prm + prm_a(Int(k), Int(dm)), bsc, cs, beta, scr, dead)
+    backward_body(s, Int(k), Int(dm), off, lens, prm.unsafe_offset(prm_a(Int(k), Int(dm))), bsc, cs, beta, scr, dead)
 
 
 def k_stats(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens: I32P, useq: I32P, ut0: I32P,
             prm: F32P, alpha: F32P, beta: F32P, bsc: F32P, cs: F32P, post: F32P, part: F32P, uscr: F32P, dead: I32P,
             counts: Int32, units: Int32, ci: I32P):
     var u = _tid()
-    if u >= Int(units) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if u >= Int(units) or ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
-    stats_body(u, Int(kind), Int(k), Int(dm), x, sym, off, lens, useq, ut0, prm + prm_a(Int(k), Int(dm)), alpha,
+    stats_body(u, Int(kind), Int(k), Int(dm), x, sym, off, lens, useq, ut0, prm.unsafe_offset(prm_a(Int(k), Int(dm))), alpha,
                beta, bsc, cs, post, part, uscr, dead, counts != Int32(0))
 
 
@@ -110,8 +110,8 @@ def k_viterbi(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, l
     if s < Int(s_count):
         var kk = Int(k)
         var d = Int(dm)
-        viterbi_body(s, Int(kind), kk, d, x, sym, off, lens, tab + tab_logpi(kk, d), tab + tab_loga(kk, d),
-                     prm + prm_emit(kk, d), tab + tab_elog(kk, d), tab + tab_econst(kk, d), delta, psi, path, scr, lp)
+        viterbi_body(s, Int(kind), kk, d, x, sym, off, lens, tab.unsafe_offset(tab_logpi(kk, d)), tab.unsafe_offset(tab_loga(kk, d)),
+                     prm.unsafe_offset(prm_emit(kk, d)), tab.unsafe_offset(tab_elog(kk, d)), tab.unsafe_offset(tab_econst(kk, d)), delta, psi, path, scr, lp)
 
 
 def k_map(k: Int32, post: F32P, path: I32P, mp: F32P, n: Int32):
@@ -123,13 +123,13 @@ def k_map(k: Int32, post: F32P, path: I32P, mp: F32P, n: Int32):
 def k_copy_f(dst: F32P, src: F32P, n: Int32):
     var i = _tid()
     if i < Int(n):
-        dst[i] = src[i]
+        dst[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 def k_centered(x: F32P, mean: F32P, d: Int32, full: Int32, dst: F32P, w: Int32, n: Int32):
     var i = _tid()
     if i < Int(n):
-        centered_row_body(i, x, mean, Int(d), full != Int32(0), dst + i * Int(w))
+        centered_row_body(i, x, mean, Int(d), full != Int32(0), dst.unsafe_offset(i * Int(w)))
 
 
 def k_div(src: F32P, dst: F32P, den: Float32, n: Int32):
@@ -141,9 +141,9 @@ def k_div(src: F32P, dst: F32P, den: Float32, n: Int32):
 def k_tables(kind: Int32, k: Int32, dm: Int32, prm: F32P, tab: F32P, status: I32P, ws: F32P, sw: Int32, ci: I32P):
     """One thread per state: `hmm_tables_body`. A stopped fit returns at once."""
     var j = _tid()
-    if j >= Int(k) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if j >= Int(k) or ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
-    hmm_tables_body(j, Int(kind), Int(k), Int(dm), prm, tab, status, ws + j * Int(sw))
+    hmm_tables_body(j, Int(kind), Int(k), Int(dm), prm, tab, status, ws.unsafe_offset(j * Int(sw)))
 
 
 def k_guard(k: Int32, status: I32P, ci: I32P):
@@ -158,7 +158,7 @@ def k_init(kind: Int32, k: Int32, dm: Int32, n: Int32, iflags: Int32, seed: Int6
     var j = _tid()
     if j < Int(k):
         hmm_init_body(j, Int(kind), Int(k), Int(dm), Int(n), Int(iflags), UInt64(seed), spherical != Int32(0),
-                      min_covar, centers, cov, prm, ws + j * Int(sw))
+                      min_covar, centers, cov, prm, ws.unsafe_offset(j * Int(sw)))
 
 
 def k_mstep(kind: Int32, k: Int32, dm: Int32, pflags: Int32, spherical: Int32, start_prior: Float32,
@@ -166,10 +166,10 @@ def k_mstep(kind: Int32, k: Int32, dm: Int32, pflags: Int32, spherical: Int32, s
             covars_prior: Float32, covars_weight: Float32, part: F32P, prm: F32P, ws: F32P, sw: Int32, ci: I32P):
     """One thread per state: `hmm_mstep_body` from the counts' tree (row 0 of `part`). A stopped fit returns."""
     var j = _tid()
-    if j >= Int(k) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if j >= Int(k) or ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
     hmm_mstep_body(j, Int(kind), Int(k), Int(dm), Int(pflags), spherical != Int32(0), start_prior, trans_prior,
-                   emit_prior, means_prior, means_weight, covars_prior, covars_weight, part, prm, ws + j * Int(sw))
+                   emit_prior, means_prior, means_weight, covars_prior, covars_weight, part, prm, ws.unsafe_offset(j * Int(sw)))
 
 
 def k_control(it: Int32, n_iter: Int32, tol: Float32, k: Int32, total: F32P, status: I32P, hist: F32P, ci: I32P,
@@ -213,11 +213,11 @@ def k_symbols(x: F32P, dst: I32P, top: I32P, n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    var v = x[i]
+    var v = x[unsafe_offset=i]
     var s = _NO_SYMBOL
     if v >= Float32(0.0) and v < Float32(16777216.0) and Float32(Int32(v)) == v:
         s = Int32(v)
-        dst[i] = s
+        dst[unsafe_offset=i] = s
     _ = Atomic.max(top, s)
 
 
@@ -505,8 +505,8 @@ def em_fit_device(ctx: DeviceContext, r: HmmRequest) raises:
     slab_out(f32p(Int(prm_host.unsafe_ptr())), r)
     down_f(ctx, hist, Int(words[HMM_C_ITER]), r.out_hist)
     var ints = i64p(r.out_ints)
-    ints[HMM_OUT_ITER] = Int64(words[HMM_C_ITER])
-    ints[HMM_OUT_CONVERGED] = Int64(words[HMM_C_CONV])
+    ints[unsafe_offset=HMM_OUT_ITER] = Int64(words[HMM_C_ITER])
+    ints[unsafe_offset=HMM_OUT_CONVERGED] = Int64(words[HMM_C_CONV])
     _ = len(stop_word)
     _ = len(words)
     _ = len(prm_host)

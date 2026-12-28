@@ -63,7 +63,7 @@ def _aid_raw(address: Int, item: Int, swap: Bool) -> UInt64:
     var bytes = _AID_U8P(unsafe_from_address=address)
     var raw = UInt64(0)
     for k in range(item):  # small-loop(bytes of one item): at most 8, a non-native exporter only
-        raw |= UInt64(bytes[item - 1 - k]) << UInt64(k * 8)
+        raw |= UInt64(bytes[unsafe_offset=item - 1 - k]) << UInt64(k * 8)
     return raw
 
 

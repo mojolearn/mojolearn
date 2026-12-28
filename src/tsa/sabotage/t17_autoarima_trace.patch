@@ -8,5 +8,5 @@ diff --git a/tsa/auto_arima_search.mojo b/tsa/auto_arima_search.mojo
 -            trace.append(Float64(table[t * AUTOARIMA_ORDER_WIDTH + c]))
 +            trace.append(Float64(table[(t - 1 if t > 0 else 0) * AUTOARIMA_ORDER_WIDTH + c]))  # SABOTAGE t17-autoarima-trace: the previous candidate's order
          if f32:
-             trace.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ic)[i]))
+             trace.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ic)[unsafe_offset=i]))
          else:

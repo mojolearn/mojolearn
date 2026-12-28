@@ -61,8 +61,8 @@ def kde_sample_draw(j: Int, d: Int, rows: Int, weighted: Bool, total: Float32, g
     gammainc(d/2, |z|^2/2)^(1/d): that gammainc is uniform on (0, 1) and independent of the direction), drawn with
     one uniform where float32's 1 - Q of the incomplete gamma would lose the small radii."""
     var i = kde_sample_pick(neural_unit_at(seed_lo, seed_hi, KDE_STREAM_PICK, j), rows, weighted, cum, total)
-    var src = train + i * d
-    var out = dst + j * d
+    var src = train.unsafe_offset(i * d)
+    var out = dst.unsafe_offset(j * d)
     if gaussian:
         for k in range(d):  # small-loop(one draw's features)
             out.unsafe_store(k, neural_normal_at(seed_lo, seed_hi, KDE_STREAM_NORMAL, j * d + k, src.unsafe_load(k), bw))
@@ -90,7 +90,7 @@ def kde_sample_cumulative(weights: Int, rows: Int) -> List[Float32]:
     var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=weights)
     var total = Float64(0)
     for r in range(rows):  # serial by nature: the prefix sum of the training weights
-        total += Float64(w[r])
+        total += Float64(w[unsafe_offset=r])
         cum[r] = ftz(Float32(total))
     return cum^
 

@@ -679,12 +679,12 @@ def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _lds[S: DType, A: DType](p: BP, i: Int) -> Scalar[A]:
-    return p.bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
+    return p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
 
 
 @always_inline
 def _sts[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
-    p.bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
+    p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
 
 
 @always_inline
@@ -705,12 +705,12 @@ def _quiet_nan[S: DType]() -> Scalar[S]:
 
 @always_inline
 def _lda[A: DType](p: BP, i: Int) -> Scalar[A]:
-    return p.bitcast[Scalar[A]]().unsafe_load(i)
+    return p.unsafe_bitcast[Scalar[A]]().unsafe_load(i)
 
 
 @always_inline
 def _sta[A: DType](p: BP, i: Int, v: Scalar[A]):
-    p.bitcast[Scalar[A]]().unsafe_store(i, v)
+    p.unsafe_bitcast[Scalar[A]]().unsafe_store(i, v)
 
 
 @always_inline
@@ -797,7 +797,7 @@ def _perm_body(t: Int, a: WArgs):
         x = (l << h) | r
         if x < n:
             break
-    a.p0.bitcast[Int32]().unsafe_store(t, Int32(Int(x)))
+    a.p0.unsafe_bitcast[Int32]().unsafe_store(t, Int32(Int(x)))
 
 
 @always_inline
@@ -916,7 +916,7 @@ def _q(v: Int, k: Int) -> Int:
 
 @always_inline
 def _i32(p: BP, i: Int) -> Int:
-    return Int(p.bitcast[Int32]().unsafe_load(i))
+    return Int(p.unsafe_bitcast[Int32]().unsafe_load(i))
 
 
 #: `_len_at`'s "no lengths" word (no distance inside one arena is this large).
@@ -926,7 +926,7 @@ comptime NO_LENGTHS = 1 << 62
 @always_inline
 def _f32p(p: BP) -> FP:
     """A slot as the float32 path's pointer: a recast, never an address and back (`_len_at`'s rule)."""
-    return p.bitcast[Float32]()
+    return p.unsafe_bitcast[Float32]()
 
 
 def _lengths_from(lens: Int, p: BP) -> Int:
@@ -942,7 +942,7 @@ def _len_at(p: BP, off: Int, b: Int) -> Int:
     integer reads zeros (the float16 models of an Apple GPU column differed from every other column)."""
     if off == NO_LENGTHS:
         return 1 << 40
-    return Int((p + off).bitcast[Int32]().unsafe_load(b))
+    return Int((p.unsafe_offset(off)).unsafe_bitcast[Int32]().unsafe_load(b))
 
 
 comptime _SQRT1_2 = 0.70710678118654752440
@@ -1308,7 +1308,7 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
         var mx = _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])
         _sts[S, A](a.p1, t, mx[1])
         if a.i6 != 0:
-            a.p2.bitcast[Int32]().unsafe_store(t, Int32(mx[0]))
+            a.p2.unsafe_bitcast[Int32]().unsafe_store(t, Int32(mx[0]))
         return
     var s = Scalar[A](0)
     for y in range(max(wy[0], 0), min(wy[1], H)):
@@ -1559,7 +1559,7 @@ def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
     var G = _rnn_gates(cell)
     var GH = G * H
     var GT = _rnn_gt(cell, H)
-    var dct = a.p7 + Int(a.f0)  # (a distance from p7, never an address: `_len_at`)
+    var dct = a.p7.unsafe_offset(Int(a.f0))  # (a distance from p7, never an address: `_len_at`)
     var b = t // H
     var j = t - b * H
     var row = b * T + s
@@ -1678,8 +1678,8 @@ def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
         # computed 0 / 0 is the hardware's word, and a NaN cast to bfloat16 / float16 is the converter's)
         var nan = _quiet_nan[S]()
         for j in range(Sk):
-            a.p2.bitcast[Scalar[S]]().unsafe_store(base + j, nan)
-            a.p3.bitcast[Scalar[S]]().unsafe_store(base + j, nan)
+            a.p2.unsafe_bitcast[Scalar[S]]().unsafe_store(base + j, nan)
+            a.p3.unsafe_bitcast[Scalar[S]]().unsafe_store(base + j, nan)
         return
     var m = Scalar[A](0)
     for j in range(jmax):
@@ -1860,7 +1860,7 @@ def _concat_body[S: DType, A: DType](t: Int, a: WArgs):
                         start += a.i4
                         w = a.i5
                         src = a.p5
-    a.p6.bitcast[Scalar[S]]().unsafe_store(t, src.bitcast[Scalar[S]]().unsafe_load((outer * w + pos - start) * inner
+    a.p6.unsafe_bitcast[Scalar[S]]().unsafe_store(t, src.unsafe_bitcast[Scalar[S]]().unsafe_load((outer * w + pos - start) * inner
                                                                                     + rest))
 
 
@@ -2174,7 +2174,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     elif OP == W_FILL_A:
         _sta[A](a.p0, t, _fw[A](a.f0))
     elif OP == W_FILL32:
-        a.p0.bitcast[Float32]().unsafe_store(t, bitcast[DType.float32](UInt32(a.i0 & 0xFFFFFFFF)))
+        a.p0.unsafe_bitcast[Float32]().unsafe_store(t, bitcast[DType.float32](UInt32(a.i0 & 0xFFFFFFFF)))
     elif OP == W_CAST_IN or OP == W_CAST_IN_STEPS:
         var off = _w_cast_off[OP == W_CAST_IN_STEPS](t, a)
         var bits = UInt64(0)
@@ -2203,22 +2203,22 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         g.f0 = bitcast[DType.float32](UInt32(a.i5 & 0xFFFFFFFF))
         op_agm_init_normal(t, g)
     elif OP == W_WIDEN32:
-        a.p1.bitcast[Scalar[S]]().unsafe_store(t, _widen32[S](a.p0.bitcast[Float32]().unsafe_load(t)))
+        a.p1.unsafe_bitcast[Scalar[S]]().unsafe_store(t, _widen32[S](a.p0.unsafe_bitcast[Float32]().unsafe_load(t)))
     elif OP == W_PERM:
         _perm_body(t, a)
     elif OP == W_IOTA:
-        a.p0.bitcast[Int32]().unsafe_store(t, Int32(t))
+        a.p0.unsafe_bitcast[Int32]().unsafe_store(t, Int32(t))
     elif OP == W_GATHER:
         var cols = a.i0
         var r = t // cols
         var c = t - r * cols
-        var row = Int(a.p1.bitcast[Int32]().unsafe_load(a.i1 + r))
-        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(row * cols + c))
+        var row = Int(a.p1.unsafe_bitcast[Int32]().unsafe_load(a.i1 + r))
+        a.p2.unsafe_bitcast[Scalar[S]]().unsafe_store(t, a.p0.unsafe_bitcast[Scalar[S]]().unsafe_load(row * cols + c))
     elif OP == W_GATHER_I32:
-        var row = Int(a.p1.bitcast[Int32]().unsafe_load(a.i1 + t))
-        a.p2.bitcast[Int32]().unsafe_store(t, a.p0.bitcast[Int32]().unsafe_load(row))
+        var row = Int(a.p1.unsafe_bitcast[Int32]().unsafe_load(a.i1 + t))
+        a.p2.unsafe_bitcast[Int32]().unsafe_store(t, a.p0.unsafe_bitcast[Int32]().unsafe_load(row))
     elif OP == W_COPY:
-        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(t))
+        a.p1.unsafe_bitcast[Scalar[S]]().unsafe_store(t, a.p0.unsafe_bitcast[Scalar[S]]().unsafe_load(t))
     elif OP == W_LINEAR_FWD:
         var K = a.i0
         var O = a.i1
@@ -2365,7 +2365,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         # -f0 at the label, log_softmax's VJP dlp - exp(lp) sum(dlp) (ATen's _log_softmax_backward_data)
         var O = a.i0
         var base = t * O
-        var c = Int(a.p1.bitcast[Int32]().unsafe_load(t))
+        var c = Int(a.p1.unsafe_bitcast[Int32]().unsafe_load(t))
         var m = _lds[S, A](a.p0, base)
         for j in range(1, O):
             var v = _lds[S, A](a.p0, base + j)
@@ -2414,10 +2414,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         if O == 1:
             # lane seq-dtypes2: a bce_with_logits classifier's one logit: class 1 when it is positive
             at = 1 if _gt_w[A](best, Scalar[A](0)) else 0
-        a.p1.bitcast[Int32]().unsafe_store(t, Int32(at))
+        a.p1.unsafe_bitcast[Int32]().unsafe_store(t, Int32(at))
     elif OP == W_LABELS:
         var item = a.i0
-        var code = Int(a.p0.bitcast[Int32]().unsafe_load(t))
+        var code = Int(a.p0.unsafe_bitcast[Int32]().unsafe_load(t))
         for b in range(item):
             a.p2.unsafe_store(t * item + b, a.p1.unsafe_load(code * item + b))
     elif OP == W_PROBA2:
@@ -2474,19 +2474,19 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
                 if iv >= 0 and iv < num:
                     id = iv
         if id < 0:
-            a.p2.bitcast[Int32]().unsafe_store(0, Int32(1))
+            a.p2.unsafe_bitcast[Int32]().unsafe_store(0, Int32(1))
             id = 0
-        a.p1.bitcast[Int32]().unsafe_store(t, Int32(id))
+        a.p1.unsafe_bitcast[Int32]().unsafe_store(t, Int32(id))
     elif OP == W_GATHER32:
         var cols = a.i0
         var r = t // cols
         var c = t - r * cols
         var row = _i32(a.p1, a.i1 + r)
-        a.p2.bitcast[Int32]().unsafe_store(t, Int32(_i32(a.p0, row * cols + c)))
+        a.p2.unsafe_bitcast[Int32]().unsafe_store(t, Int32(_i32(a.p0, row * cols + c)))
     elif OP == W_EMB_FWD:
         var Dm = a.i0
         var n = t // Dm
-        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
+        a.p2.unsafe_bitcast[Scalar[S]]().unsafe_store(t, a.p1.unsafe_bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
     elif OP == W_EMB_BWD:
         # lane audit-wide: the run-sorted scatter-add (the row's positions in ascending order, from the runs below):
         # O(ids) work a table word's run, where the scan over every id of the batch was O(vocab ids) a step; the same
@@ -2544,7 +2544,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var H = _lo(a.i0)
         var T = _hi(a.i0)
         var b = t // H
-        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load((b * T + a.i1) * H + t - b * H))
+        a.p1.unsafe_bitcast[Scalar[S]]().unsafe_store(t, a.p0.unsafe_bitcast[Scalar[S]]().unsafe_load((b * T + a.i1) * H + t - b * H))
     elif OP == W_ATT_PROBS:
         _att_probs_body[S, A](t, a)
     elif OP == W_ATT_CTX:
@@ -2613,12 +2613,12 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
                 code = c
                 break
         if code < 0:
-            a.p3.bitcast[Int32]().unsafe_store(0, Int32(1))
+            a.p3.unsafe_bitcast[Int32]().unsafe_store(0, Int32(1))
             code = 0
-        a.p1.bitcast[Int32]().unsafe_store(t, Int32(code))
+        a.p1.unsafe_bitcast[Int32]().unsafe_store(t, Int32(code))
     elif OP == W_ACC_GRAD:
         if a.i0 != 0:
-            a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(t))
+            a.p1.unsafe_bitcast[Scalar[S]]().unsafe_store(t, a.p0.unsafe_bitcast[Scalar[S]]().unsafe_load(t))
         else:
             _sts[S, A](a.p1, t, _add[A](_lds[S, A](a.p1, t), _lds[S, A](a.p0, t)))
     elif OP == W_LOSS2:
@@ -2777,7 +2777,7 @@ struct WideRun[DEV: Bool](Movable):
                 self.host = List[Float64](length=(size + 7) // 8, fill=0.0)
             self.base = Int(self.host.unsafe_ptr())
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         # a borrowed scratch goes back to its session once this run's launches are done (the next call reuses it)
         if self.lent != 0:
             try:
@@ -4794,7 +4794,7 @@ def _step_lrs64(sched: Int, lr: Float64, args: List[Float64], first: Int, count:
     var chunk = host_predict_chunk(n, tasks)
     def task(worker: Int) {imm dst, imm sched, imm lr, imm args, imm first, imm count, imm chunk}:
         for k in range(worker * chunk, min((worker + 1) * chunk, count)):
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[k] = _step_rate64(sched, lr, args,
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=k] = _step_rate64(sched, lr, args,
                                                                                                first + k)
     host_parallelize(task, tasks)
     _ = rates.unsafe_ptr()
@@ -5805,9 +5805,9 @@ def _step[S: DType, A: DType](
         var wp = Int(words.unsafe_ptr())
         for s in range(count):  # driver-loop: over the call's batches (one loss word each, host words)
             comptime if A == DType.float64 or A == W64:
-                losses.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1])
+                losses.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=wp)[unsafe_offset=4 * s + 1])
             else:
-                losses.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1]))
+                losses.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wp)[unsafe_offset=4 * s + 1]))
         _ = words.unsafe_ptr()
     if part == WIDE_PART_GRADS:
         grads_out = List[UInt8](length=NP * ES, fill=0)
@@ -5981,17 +5981,17 @@ def seq_wide_convert(src: Int, src_dtype: Int, dst: Int, dst_dtype: Int, n: Int)
         for i in range(worker * chunk, min((worker + 1) * chunk, n)):
             var v: Float64
             if src_dtype == WIDE_F64:
-                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[i]
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i]
             elif src_dtype == WIDE_F16:
-                v = Float64(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=src)[i])
+                v = Float64(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
             else:
-                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[i])
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
             if dst_dtype == WIDE_F64:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[i] = v
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=i] = v
             elif dst_dtype == WIDE_F16:
-                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[i] = Float16(v)
+                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=i] = Float16(v)
             else:
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[i] = Float32(v)
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=i] = Float32(v)
     host_parallelize(task, tasks)
 
 
@@ -6004,7 +6004,7 @@ def seq_wide_gather(dst: Int, src: Int, index: Int, off: Int, size: Int, item: I
     def task(worker: Int) {imm dst, imm src, imm index, imm off, imm size, imm item, imm chunk}:
         var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
         for j in range(worker * chunk, min((worker + 1) * chunk, size)):
-            unsafe_memcpy(dest=_bp(dst + item * j), src=_bp(src + item * Int(ix[off + j])), count=item)
+            unsafe_memcpy(dest=_bp(dst + item * j), src=_bp(src + item * Int(ix[unsafe_offset=off + j])), count=item)
     host_parallelize(task, tasks)
 
 
@@ -6026,20 +6026,20 @@ def seq_wide_place(dst: Int, dst_dtype: Int, src: Int, src_kind: Int, index: Int
         for j in range(worker * chunk, min((worker + 1) * chunk, size)):
             var v: Float64
             if src_kind == WIDE_SRC_F64:
-                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[j]
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=j]
             elif src_kind == WIDE_SRC_F32:
-                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[j])
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=j])
             else:
-                var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)[j]
+                var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=j]
                 if src_kind == WIDE_SRC_F16:
                     v = Float64(bitcast[DType.float16](bits))
                 else:
                     v = Float64(bitcast[DType.float32](UInt32(bits) << 16))
-            var at = Int(ix[off + j])
+            var at = Int(ix[unsafe_offset=off + j])
             if dst_dtype == WIDE_F64:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[at] = v
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=at] = v
             else:
-                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[at] = Float16(v)
+                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=at] = Float16(v)
     host_parallelize(task, tasks)
 
 

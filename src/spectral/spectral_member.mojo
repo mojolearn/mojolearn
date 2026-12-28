@@ -380,30 +380,30 @@ def _mint(words: _Words, count: Int) raises -> Int:
     """A new state holding the kind's NEW words (built here, outside the store's lock; a default state is clear,
     with no resident handle and no fitted-rows slot)."""
     var state = SpectralMemberSlot()
-    state.clusters = Int(words[1])
-    state.components = Int(words[2])
-    state.initializations = Int(words[3])
-    state.neighbors = Int(words[4])
-    state.tolerance = words[5]
-    state.seed = Int(bitcast[DType.int64](words[6]))
-    state.assignment = Int(words[7])
-    state.affinity = Int(words[8])
-    state.keep_state = words[9] != 0.0
-    state.gamma = words[10]
-    state.fit_dense = words[11] != 0.0
-    state.kind = Int(words[0])
+    state.clusters = Int(words[unsafe_offset=1])
+    state.components = Int(words[unsafe_offset=2])
+    state.initializations = Int(words[unsafe_offset=3])
+    state.neighbors = Int(words[unsafe_offset=4])
+    state.tolerance = words[unsafe_offset=5]
+    state.seed = Int(bitcast[DType.int64](words[unsafe_offset=6]))
+    state.assignment = Int(words[unsafe_offset=7])
+    state.affinity = Int(words[unsafe_offset=8])
+    state.keep_state = words[unsafe_offset=9] != 0.0
+    state.gamma = words[unsafe_offset=10]
+    state.fit_dense = words[unsafe_offset=11] != 0.0
+    state.kind = Int(words[unsafe_offset=0])
     if state.kind == _KIND_EMBEDDING:
-        state.drop_first = words[12] != 0.0
-        state.norm_laplacian = words[13] != 0.0
-        state.automatic = Int(words[14])
-        if words[3] != 0.0:
+        state.drop_first = words[unsafe_offset=12] != 0.0
+        state.norm_laplacian = words[unsafe_offset=13] != 0.0
+        state.automatic = Int(words[unsafe_offset=14])
+        if words[unsafe_offset=3] != 0.0:
             state.solver = SPECTRAL_SOLVER_LOBPCG  # lane w709
         if count > _SE_WORDS:
-            state.se_store_slot = Int(words[15])
-            state.se_flags = Int(words[16])
+            state.se_store_slot = Int(words[unsafe_offset=15])
+            state.se_flags = Int(words[unsafe_offset=16])
     elif count > _WORDS:
-        state.no_affinity_rows = (Int(words[12]) & 1) != 0
-        if (Int(words[12]) & 2) != 0:
+        state.no_affinity_rows = (Int(words[unsafe_offset=12]) & 1) != 0
+        if (Int(words[unsafe_offset=12]) & 2) != 0:
             state.solver = SPECTRAL_SOLVER_LOBPCG  # lane w709
     return _STORE.mint(state^)
 
@@ -448,14 +448,14 @@ def _handle_publish(slot: _Slot, handle: Int):
     """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a predict that finds
     it reads it with ACQUIRE, `_handle_seen`)."""
     Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
 
 
 @always_inline
 def _handle_seen(slot: _Slot) -> Int:
     """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per predict into a local."""
     return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
 
 
 def _drop_rows_slot(slot: _Slot) raises:
@@ -518,7 +518,7 @@ def _given_coo(call: _Call) -> _GivenCoo:
     if (call[].flags & MEMBER_X_COO) == 0 or call[].row_index.rows > 0:
         return _GivenCoo(False, 0, 0, 0, 0)
     var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-    return _GivenCoo(True, words[0], words[1], words[2], words[3])
+    return _GivenCoo(True, words[unsafe_offset=0], words[unsafe_offset=1], words[unsafe_offset=2], words[unsafe_offset=3])
 
 
 def _rbf_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
@@ -1253,7 +1253,7 @@ def _import_se(slot: _Slot, call: _Call) raises:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
             raise Error("member ABI: the SpectralEmbedding scalars block is four host float64 words")
         var source = _Words(unsafe_from_address=call[].x.data)
-        var scalars: List[Float64] = [source[0], source[1], source[2], source[3]]
+        var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2], source[unsafe_offset=3]]
         slot[].scalars = scalars^
     elif (block == _BLOCK_LABELS or block == _BLOCK_EIGENVALUES or block == _BLOCK_EIGENVECTORS
             or block == _BLOCK_DIAGONAL or block == _BLOCK_CENTROIDS or block == _BLOCK_TRAINING):
@@ -1556,7 +1556,7 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the SpectralClustering scalars block is two host float64 words"
                 + " (n_components_, n_iter_assign_)")
         var source = _Words(unsafe_from_address=call[].x.data)
-        var scalars: List[Float64] = [source[0], source[1]]
+        var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a SpectralClustering member has no fitted block " + String(block))
@@ -1681,12 +1681,12 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW and call[].params != 0 and (call[].param_count == _SE_WORDS
             or call[].param_count == _SE_WORDS + 2):
         var se_words = _Words(unsafe_from_address=call[].params)
-        if Int(se_words[0]) != _KIND_EMBEDDING:
+        if Int(se_words[unsafe_offset=0]) != _KIND_EMBEDDING:
             raise Error("member ABI: a SpectralEmbedding member's first word is kind 1")
         call[].state = _mint(se_words, call[].param_count)
         return 0
     if (operation == MEMBER_OP_NEW and call[].params != 0 and call[].param_count == _WORDS
-            and Int(_Words(unsafe_from_address=call[].params)[0]) == SPECTRAL_KIND_DIFFMAP):
+            and Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0]) == SPECTRAL_KIND_DIFFMAP):
         # Kind 2 (DiffusionMap): the twelve words of kind 0's layout, [2] n_comps and [6] the seed bits read.
         call[].state = _mint(_Words(unsafe_from_address=call[].params), call[].param_count)
         return 0
@@ -1697,8 +1697,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                 + " prediction_data, gamma, dense fit entry), and an optional thirteenth (bits: 1 a 'precomputed' fit"
                 + " keeps no training rows, 2 eigen_solver='lobpcg')")
         var words = _Words(unsafe_from_address=call[].params)
-        if Int(words[0]) != _KIND_SPECTRAL:
-            raise Error("member ABI: spectral member kind " + String(Int(words[0])) + " is not published")
+        if Int(words[unsafe_offset=0]) != _KIND_SPECTRAL:
+            raise Error("member ABI: spectral member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -1745,8 +1745,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                     embedding = held[].components
             elif call[].params != 0 and call[].param_count >= 3:
                 var words = _Words(unsafe_from_address=call[].params)
-                if Int(words[0]) == _KIND_EMBEDDING or Int(words[0]) == SPECTRAL_KIND_DIFFMAP:
-                    embedding = Int(words[2])
+                if Int(words[unsafe_offset=0]) == _KIND_EMBEDDING or Int(words[unsafe_offset=0]) == SPECTRAL_KIND_DIFFMAP:
+                    embedding = Int(words[unsafe_offset=2])
             if embedding >= 0:
                 call[].out_cols = embedding
                 call[].out_dtype = MEMBER_F32

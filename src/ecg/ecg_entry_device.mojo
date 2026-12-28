@@ -66,7 +66,7 @@ struct _Answers(Movable):
             return ecg_blocks(a, first, len(names))
         var blocks = List[Int](capacity=len(names))
         for j in range(len(names)):  # small-loop(the statistics)
-            blocks.append(self.at(a[first + j], names[j].copy(), MEMBER_F64, List[Int](length=1, fill=m),
+            blocks.append(self.at(a[unsafe_offset=first + j], names[j].copy(), MEMBER_F64, List[Int](length=1, fill=m),
                                   1 << (ECG_LENT_STATS + j)))
         return blocks^
 
@@ -97,49 +97,49 @@ def _ecg_device_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
         ecg_check(operation, a, q, f)
-        var first = q[ECG_I_DTYPE]
+        var first = q[unsafe_offset=ECG_I_DTYPE]
         # (the second dtype word is an array's in two operations only; the core packs 0 for the others)
-        var second = q[ECG_I_DTYPE + 1] if operation == ECG_OP_CORRECT or operation == ECG_OP_COMPARE else 0
+        var second = q[unsafe_offset=ECG_I_DTYPE + 1] if operation == ECG_OP_CORRECT or operation == ECG_OP_COMPARE else 0
         var to = _Answers((ECG_LENT_IN0 if on_device(first) else 0) | (ECG_LENT_IN1 if on_device(second) else 0))
         if operation == ECG_OP_DETECT:
-            var design = pt_design(f[0], f[1], f[2], q[2], q[1])
-            var beats = to.at(a[1], String("qrs_inds"), MEMBER_I32, [q[0], q[1]], ECG_LENT_OUT0)
-            var counts = to.at(a[2], String("counts"), MEMBER_I32, List[Int](length=1, fill=q[0]), ECG_LENT_OUT1)
-            pt_detect_device(a[0], q[0], q[1], f[0], design, beats, counts, to.lent)
+            var design = pt_design(f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=1])
+            var beats = to.at(a[unsafe_offset=1], String("qrs_inds"), MEMBER_I32, [q[unsafe_offset=0], q[unsafe_offset=1]], ECG_LENT_OUT0)
+            var counts = to.at(a[unsafe_offset=2], String("counts"), MEMBER_I32, List[Int](length=1, fill=q[unsafe_offset=0]), ECG_LENT_OUT1)
+            pt_detect_device(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], design, beats, counts, to.lent)
         elif operation == ECG_OP_CORRECT:
-            if q[3] >= 1:
-                _lent_rows_check(second, a[1], q[0], q[2], q[1] + q[3], False, ECG_PEAK_RANGE_TEXT)
-            var moved = to.at(a[2], String("corrected_peak_inds"), MEMBER_I32, [q[0], q[2]], ECG_LENT_OUT0)
-            correct_peaks_device(a[0], q[0], q[1], a[1], q[2], q[3], q[4], q[5], moved, to.lent)
+            if q[unsafe_offset=3] >= 1:
+                _lent_rows_check(second, a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=1] + q[unsafe_offset=3], False, ECG_PEAK_RANGE_TEXT)
+            var moved = to.at(a[unsafe_offset=2], String("corrected_peak_inds"), MEMBER_I32, [q[unsafe_offset=0], q[unsafe_offset=2]], ECG_LENT_OUT0)
+            correct_peaks_device(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], a[unsafe_offset=1], q[unsafe_offset=2], q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5], moved, to.lent)
         elif operation == ECG_OP_COMPARE:
-            _lent_rows_check(first, a[0], q[0], q[1], -1, True, ECG_MONOTONE_TEXT)
-            _lent_rows_check(second, a[1], q[0], q[2], -1, True, ECG_MONOTONE_TEXT)
-            var matching = to.at(a[2], String("matching_sample_nums"), MEMBER_I32, [q[0], q[1]], ECG_LENT_OUT0)
+            _lent_rows_check(first, a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], -1, True, ECG_MONOTONE_TEXT)
+            _lent_rows_check(second, a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], -1, True, ECG_MONOTONE_TEXT)
+            var matching = to.at(a[unsafe_offset=2], String("matching_sample_nums"), MEMBER_I32, [q[unsafe_offset=0], q[unsafe_offset=1]], ECG_LENT_OUT0)
             var stats = to.statistics(a, 3, ["tp", "fp", "fn", "sensitivity", "positive_predictivity",
-                                             "false_positive_rate", "mean_abs_error", "mean_error"], q[0])
-            compare_device(q[0], a[0], q[1], a[1], q[2], q[3], matching, stats, to.lent)
+                                             "false_positive_rate", "mean_abs_error", "mean_error"], q[unsafe_offset=0])
+            compare_device(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], a[unsafe_offset=1], q[unsafe_offset=2], q[unsafe_offset=3], matching, stats, to.lent)
         elif operation == ECG_OP_RR:
-            var rr = to.at(a[1], String("rr"), MEMBER_F64, [q[0], q[1]], ECG_LENT_OUT0)
-            var counts = to.at(a[2], String("counts"), MEMBER_I32, List[Int](length=1, fill=q[0]), ECG_LENT_OUT1)
+            var rr = to.at(a[unsafe_offset=1], String("rr"), MEMBER_F64, [q[unsafe_offset=0], q[unsafe_offset=1]], ECG_LENT_OUT0)
+            var counts = to.at(a[unsafe_offset=2], String("counts"), MEMBER_I32, List[Int](length=1, fill=q[unsafe_offset=0]), ECG_LENT_OUT1)
             var on = to.lent
             var how = ecg_rr_scale(q)
-            var lo = f[1] >= 0.0
-            var hi = f[2] > 0.0
+            var lo = f[unsafe_offset=1] >= 0.0
+            var hi = f[unsafe_offset=2] > 0.0
             if first & ~DEVICE_ARRAY_BIT == MEMBER_F64:
                 if how == 2:
-                    rr_device[DType.uint64, True](q[0], a[0], q[1], f[0], False, f[1], lo, f[2], hi, rr, counts, on)
+                    rr_device[DType.uint64, True](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], False, f[unsafe_offset=1], lo, f[unsafe_offset=2], hi, rr, counts, on)
                 else:
-                    rr_device[DType.uint64, False](q[0], a[0], q[1], f[0], how == 1, f[1], lo, f[2], hi, rr, counts, on)
+                    rr_device[DType.uint64, False](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], how == 1, f[unsafe_offset=1], lo, f[unsafe_offset=2], hi, rr, counts, on)
             elif how == 2:
-                rr_device[DType.int32, True](q[0], a[0], q[1], f[0], False, f[1], lo, f[2], hi, rr, counts, on)
+                rr_device[DType.int32, True](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], False, f[unsafe_offset=1], lo, f[unsafe_offset=2], hi, rr, counts, on)
             else:
-                rr_device[DType.int32, False](q[0], a[0], q[1], f[0], how == 1, f[1], lo, f[2], hi, rr, counts, on)
+                rr_device[DType.int32, False](q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], how == 1, f[unsafe_offset=1], lo, f[unsafe_offset=2], hi, rr, counts, on)
         elif operation == ECG_OP_MEAN_HR:
-            var rate = to.at(a[1], String("mean_hr"), MEMBER_F64, List[Int](length=1, fill=q[0]), ECG_LENT_OUT0)
-            mean_hr_device(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, rate, to.lent)
+            var rate = to.at(a[unsafe_offset=1], String("mean_hr"), MEMBER_F64, List[Int](length=1, fill=q[unsafe_offset=0]), ECG_LENT_OUT0)
+            mean_hr_device(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], q[unsafe_offset=2] == 1, f[unsafe_offset=1], f[unsafe_offset=1] >= 0.0, f[unsafe_offset=2], f[unsafe_offset=2] > 0.0, rate, to.lent)
         elif operation == ECG_OP_HRV:
-            var stats = to.statistics(a, 1, ["mean_nn", "sdnn", "rmssd", "sdsd", "pnn50", "mean_hr"], q[0])
-            hrv_device(q[0], a[0], q[1], f[0], stats, to.lent)
+            var stats = to.statistics(a, 1, ["mean_nn", "sdnn", "rmssd", "sdsd", "pnn50", "mean_hr"], q[unsafe_offset=0])
+            hrv_device(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], stats, to.lent)
         else:
             raise Error("RuntimeError: unknown ecg operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = to.mint()

@@ -418,7 +418,7 @@ def chain_fmad_scaled_blocked(h: FP, x: FP, j: Int, k: Int, d: Int, n: Int) -> F
     var lo = 0
     while lo < n:
         var cnt = min(FOLD_BLOCK, n - lo)
-        acc = _acc_fa(acc, chain_fmad_scaled(h + lo, x + lo * d, j, k, d, cnt))
+        acc = _acc_fa(acc, chain_fmad_scaled(h.unsafe_offset(lo), x.unsafe_offset(lo * d), j, k, d, cnt))
         lo += FOLD_BLOCK
     return acc
 

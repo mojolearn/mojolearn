@@ -107,10 +107,10 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
                 fp += lfp
                 fneg += lfn
                 bad += lbad
-            dst[4 * u] = tp
-            dst[4 * u + 1] = fp
-            dst[4 * u + 2] = fneg
-            dst[4 * u + 3] = bad
+            dst[unsafe_offset=4 * u] = tp
+            dst[unsafe_offset=4 * u + 1] = fp
+            dst[unsafe_offset=4 * u + 2] = fneg
+            dst[unsafe_offset=4 * u + 3] = bad
 
     host_parallelize(task, tasks)
     var y_out = _l(a[2])
@@ -127,10 +127,10 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             bad += Int64(part[at + 3])
         if bad != 0:
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
-        y_out[OC_WORDS * g] = tp
-        y_out[OC_WORDS * g + 1] = fp
-        y_out[OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
-        y_out[OC_WORDS * g + 3] = fneg
+        y_out[unsafe_offset=OC_WORDS * g] = tp
+        y_out[unsafe_offset=OC_WORDS * g + 1] = fp
+        y_out[unsafe_offset=OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
+        y_out[unsafe_offset=OC_WORDS * g + 3] = fneg
     # the per-volume finish (the device finish kernel's body; lane cov-nf-d, 2026-12-01)
     var code = p[OW_FINISH]
     if code != MI_FIN_NONE:
@@ -152,15 +152,15 @@ def _radix_u32(src: MiU32Ptr, tmp: MiU32Ptr, n: Int):
         for d in range(256):  # small-loop(256 bins)
             counts[d] = 0
         for i in range(n):  # native data loop (one side volume's sampled words)
-            counts[Int((a[i] >> shift) & UInt32(255))] += 1
+            counts[Int((a[unsafe_offset=i] >> shift) & UInt32(255))] += 1
         var run = 0
         for d in range(256):  # small-loop(256 bins)
             var c = counts[d]
             counts[d] = run
             run += c
         for i in range(n):  # native data loop (one side volume's sampled words)
-            var d = Int((a[i] >> shift) & UInt32(255))
-            b[counts[d]] = a[i]
+            var d = Int((a[unsafe_offset=i] >> shift) & UInt32(255))
+            b[unsafe_offset=counts[d]] = a[unsafe_offset=i]
             counts[d] += 1
         var t = a
         a = b
@@ -217,9 +217,9 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
             var i = rem % n
             var base = mi_volume(g, cs, c, c0) * n
             var src = _f(yp) if side == 0 else _f(yt)
-            if mi_binary(src[base + i]) < 0:
-                flag[u] = Int32(1)
-            e[t] = UInt8(1) if mi_edge(src, base, i, rank, d0, d1, d2) else UInt8(0)
+            if mi_binary(src[unsafe_offset=base + i]) < 0:
+                flag[unsafe_offset=u] = Int32(1)
+            e[unsafe_offset=t] = UInt8(1) if mi_edge(src, base, i, rank, d0, d1, d2) else UInt8(0)
 
     host_parallelize(edge_task, tasks)
     for u in range(tasks):  # small-loop(one refusal word per task)
@@ -241,7 +241,7 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
         for t in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one task's voxels)
             var side = t // gn
             var other = (1 - side) * gn + t % gn
-            fap[t] = Scalar[T](0) if e[other] != 0 else Scalar[T](-1)
+            fap[unsafe_offset=t] = Scalar[T](0) if e[unsafe_offset=other] != 0 else Scalar[T](-1)
 
     host_parallelize(init_task, tasks)
     var in_b = False
@@ -262,7 +262,7 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
 
         def line_task(u: Int) {imm src, imm dst, imm vp, imm zp, imm lines, imm lchunk, imm na, imm stride, imm w}:
             for l in range(u * lchunk, min(lines, (u + 1) * lchunk)):  # native data loop (one task's lines)
-                ndi_envelope_line[T, False, False](src, dst, vp, vp, vp + l * na, zp + l * na,
+                ndi_envelope_line[T, False, False](src, dst, vp, vp, vp.unsafe_offset(l * na), zp.unsafe_offset(l * na),
                                                    mi_line_base(l, stride, na), stride, na, w)
 
         host_parallelize(line_task, ltasks)
@@ -277,7 +277,7 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
         var e = _b(ep)
         var d = _f(dp)
         for t in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            d[t] = mi_distance(Int(sq[t]), root) if e[t] != 0 else Float32(0)
+            d[unsafe_offset=t] = mi_distance(Int(sq[unsafe_offset=t]), root) if e[unsafe_offset=t] != 0 else Float32(0)
 
     host_parallelize(sample_task, tasks)
     # per (side volume, chunk) unit: the device block's lanes and its tree
@@ -318,9 +318,9 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
                 for t in range(w):  # small-loop(one tree level)
                     lane_sum[t] = mi_tree_add(lane_sum[t], lane_sum[t + w])
                 w = w // 2
-            ocnt[u] = cnt
-            osum[u] = lane_sum[0]
-            omax[u] = mx
+            ocnt[unsafe_offset=u] = cnt
+            osum[unsafe_offset=u] = lane_sum[0]
+            omax[unsafe_offset=u] = mx
 
     host_parallelize(part_task, utasks)
     var cnt = List[Int64](length=max(parts, 1), fill=Int64(0))
@@ -349,15 +349,15 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
             var vals = _f(vlp)
             var counts = _l(cp)
             for q in range(u * qchunk, min(parts, (u + 1) * qchunk)):  # native data loop (one task's side volumes)
-                var total = Int(counts[q])
+                var total = Int(counts[unsafe_offset=q])
                 if total <= 0:
                     continue
                 var e = _b(ep)
                 var d = _f(dp)
                 var at = 0
                 for i in range(n):  # native data loop (one side volume's voxels)
-                    if e[q * n + i] != 0:
-                        keys[at] = mi_bits(d[q * n + i])
+                    if e[unsafe_offset=q * n + i] != 0:
+                        keys[at] = mi_bits(d[unsafe_offset=q * n + i])
                         at += 1
                 var kp = MiU32Ptr(unsafe_from_address=Int(keys.unsafe_ptr()))
                 _radix_u32(kp, MiU32Ptr(unsafe_from_address=Int(tmp.unsafe_ptr())), total)
@@ -365,7 +365,7 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
                 var hi = 0
                 var wq = Float32(0)
                 mi_percentile_rank(total, q32, lo, hi, wq)
-                vals[q] = mi_lerp(mi_word(keys[lo]), mi_word(keys[hi]), wq)
+                vals[unsafe_offset=q] = mi_lerp(mi_word(keys[lo]), mi_word(keys[hi]), wq)
 
         host_parallelize(pct_task, qtasks)
     var y_out = _f(a[2])
@@ -373,7 +373,7 @@ def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[
     var flag = directed if hausdorff else symmetric
     for g in range(groups):  # small-loop(per-volume finish)
         var g1 = groups + g
-        y_out[g] = mi_surface_finish(hausdorff, flag, cnt[g], cnt[g1], sums[g], sums[g1], value[g], value[g1])
+        y_out[unsafe_offset=g] = mi_surface_finish(hausdorff, flag, cnt[g], cnt[g1], sums[g], sums[g1], value[g], value[g1])
     _ = len(edges)
     _ = len(fa)
     _ = len(fb)

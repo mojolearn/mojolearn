@@ -285,21 +285,21 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
         if d < 2:
             raise Error("ValueError: Found array with " + String(d) + " feature(s) (shape=(" + String(rows.n) + ", "
                         + String(d) + ")) while a minimum of 2 is required by " + estimator + ".")
-        var options = GlassoOptions(p[4], p[5], p[7], Int(p[6]), p[3] != 0.0)
+        var options = GlassoOptions(p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=7], Int(p[unsafe_offset=6]), p[unsafe_offset=3] != 0.0)
         # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
         if cv:
-            var splits = _glasso_splits(call, given, p[9], rows.n, d)
+            var splits = _glasso_splits(call, given, p[unsafe_offset=9], rows.n, d)
             fitted = cov_glasso_cv_run(_run_plan(call), _x_source(call, rows), rows.n, d, slot[].assume_centered(),
-                                       splits, slot[].alphas, Int(p[10]), Int(p[8]), options, call[].scope,
+                                       splits, slot[].alphas, Int(p[unsafe_offset=10]), Int(p[unsafe_offset=8]), options, call[].scope,
                                        call[].pin_kept, search)
         else:
-            var precomputed = p[9] != 0.0
+            var precomputed = p[unsafe_offset=9] != 0.0
             if precomputed and rows.n != d:
                 raise Error("ValueError: GraphicalLasso(covariance='precomputed') takes the square covariance matrix, "
                             + "got shape (" + String(rows.n) + ", " + String(d) + ")")
             fitted = cov_glasso_fit_run(_run_plan(call), _x_source(call, rows), rows.n, d, precomputed,
-                                        slot[].assume_centered(), p[8], options, call[].scope, call[].pin_kept)
-            search.alpha = p[8]
+                                        slot[].assume_centered(), p[unsafe_offset=8], options, call[].scope, call[].pin_kept)
+            search.alpha = p[unsafe_offset=8]
     finally:
         if splits_given:
             call[].column_index = given
@@ -311,7 +311,7 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
     swap(slot[].costs, fitted.costs)
     swap(slot[].search, search.table)
     if not fitted.passed:
-        member_notice_add(slot[].notices, MEMBER_NOTICE_GLASSO_CUT, p[6], fitted.gap)
+        member_notice_add(slot[].notices, MEMBER_NOTICE_GLASSO_CUT, p[unsafe_offset=6], fitted.gap)
     slot[].features = d
     slot[].scalars = [Float64(d), 0.0, Float64(fitted.n_iter), search.alpha, Float64(search.rows), Float64(search.cols)]
     slot[].fitted = True
@@ -339,7 +339,7 @@ def _fit(slot: _Slot, call: _Call) raises:
     var p = slot[].words.unsafe_ptr()
     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
     var fitted = cov_fit_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, kind, slot[].assume_centered(),
-                             p[3], True, call[].scope, call[].pin_kept)
+                             p[unsafe_offset=3], True, call[].scope, call[].pin_kept)
     slot[].clear()
     swap(slot[].location, fitted.location)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].covariance, fitted.covariance)  # the cleared state takes the fit (no copy); `fitted` stays destructible
@@ -370,7 +370,7 @@ def _option(call: _Call, k: Int, default: Float64) -> Float64:
     else the method's default."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
         return default
-    return _F64P(unsafe_from_address=call[].params)[k]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _score(slot: _Slot, call: _Call) raises:
@@ -545,7 +545,7 @@ def _outputs(call: _Call) raises:
         if slot[].fitted:
             d = slot[].features
     elif call[].param_count >= 1 and call[].params:
-        kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+        kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if asked == MEMBER_OP_SCORE_SAMPLES:
         call[].out_cols = 1
     elif asked == MEMBER_OP_PREDICT:
@@ -568,15 +568,15 @@ def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
     var state = CovarianceMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
     for index in range(fixed):  # small-loop(the kind's parameter words)
-        state.words[index] = source[index]
-    if kind == COV_KIND_GLASSO_CV and source[11] != 0.0:
-        var count = Int(source[10])
+        state.words[index] = source[unsafe_offset=index]
+    if kind == COV_KIND_GLASSO_CV and source[unsafe_offset=11] != 0.0:
+        var count = Int(source[unsafe_offset=10])
         var at = Int(call[].params) + 8 * COV_GLASSO_CV_WORDS
         if count < 0:
             if total < fixed + 1:
                 raise Error("member ABI: a GraphicalLassoCV member's lent alphas word is missing")
             count = -count
-            at = Int(source[COV_GLASSO_CV_WORDS])
+            at = Int(source[unsafe_offset=COV_GLASSO_CV_WORDS])
         elif total < fixed + count:
             raise Error("member ABI: a GraphicalLassoCV member's alphas end early")
         state.alphas = _float64_words(at, count)
@@ -588,25 +588,25 @@ def _new(call: _Call) raises:
     if call[].param_count < COV_PARAM_WORDS or not call[].params:
         raise Error("member ABI: a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[0])
-    if Float64(kind) != source[0] or not covariance_kind_published(kind):
-        raise Error("member ABI: Covariance member kind " + String(source[0]) + " is not published")
+    var kind = Int(source[unsafe_offset=0])
+    if Float64(kind) != source[unsafe_offset=0] or not covariance_kind_published(kind):
+        raise Error("member ABI: Covariance member kind " + String(source[unsafe_offset=0]) + " is not published")
     if kind >= COV_KIND_GLASSO:
         _new_glasso(call, source, kind)
         return
     if call[].param_count != COV_PARAM_WORDS:
         raise Error("member ABI: a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
     var estimator = cov_kind_name(kind)
-    if kind == COV_KIND_SHRUNK and not (source[3] >= 0.0 and source[3] <= 1.0):
+    if kind == COV_KIND_SHRUNK and not (source[unsafe_offset=3] >= 0.0 and source[unsafe_offset=3] <= 1.0):
         raise Error("ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, "
-                    + "1.0]. Got " + String(source[3]) + " instead.")
-    if kind == COV_KIND_LEDOIT_WOLF and not (source[4] >= 1.0):
+                    + "1.0]. Got " + String(source[unsafe_offset=3]) + " instead.")
+    if kind == COV_KIND_LEDOIT_WOLF and not (source[unsafe_offset=4] >= 1.0):
         raise Error("ValueError: The 'block_size' parameter of LedoitWolf must be an int in the range [1, inf). Got "
-                    + String(source[4]) + " instead.")
+                    + String(source[unsafe_offset=4]) + " instead.")
     _ = estimator
     var words = List[Float64](length=COV_PARAM_WORDS, fill=0.0)
     for index in range(COV_PARAM_WORDS):  # small-loop(the five parameter words)
-        words[index] = source[index]
+        words[index] = source[unsafe_offset=index]
     call[].state = _mint(words^)
 
 

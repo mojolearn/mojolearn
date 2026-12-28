@@ -24,9 +24,9 @@ def cls_borrowed_run(plan: ClsRunPlan, program: ClsProgram, sources: List[ClsBor
     moment the scope's cache takes one, whether the run returns or raises; the run's failure raised in the door's
     words)."""
     var done = Optional[ClsBorrowedDone]()
-    seam_cls_borrowed_run_at(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=program)),
-                             Int(UnsafePointer(to=sources)), scope, Int(UnsafePointer(to=kept)),
-                             Int(UnsafePointer(to=done)))
+    seam_cls_borrowed_run_at(Int(Pointer(to=plan)), Int(Pointer(to=program)),
+                             Int(Pointer(to=sources)), scope, Int(Pointer(to=kept)),
+                             Int(Pointer(to=done)))
     _ = plan
     _ = program
     _ = sources

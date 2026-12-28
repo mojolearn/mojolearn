@@ -176,7 +176,7 @@ def ivf_flat_build_resident_run(
     unsafe_memcpy(dest=_f32_ptr(center_norms_addr), src=index.center_norms.unsafe_ptr(), count=n_lists)
     unsafe_memcpy(dest=_i32_ptr(offsets_addr), src=index.list_offsets.unsafe_ptr(), count=n_lists + 1)
     if n > 0:
-        unsafe_memcpy(dest=_i32_ptr(indices_addr).bitcast[UInt32](), src=index.list_indices.unsafe_ptr(), count=n)
+        unsafe_memcpy(dest=_i32_ptr(indices_addr).unsafe_bitcast[UInt32](), src=index.list_indices.unsafe_ptr(), count=n)
     var handle = ivf_resident_register_built(ctx, index^, dev^)
     bst.host("register")
     _ = ctx^
@@ -235,7 +235,7 @@ def ivf_device_extend_run(
     var new_labels = List[UInt32](unsafe_uninit_length=max(n_new, 0))
     var first_new = len(out.labels) - n_new
     if n_new > 0:
-        unsafe_memcpy(dest=new_labels.unsafe_ptr(), src=out.labels.unsafe_ptr() + first_new, count=n_new)
+        unsafe_memcpy(dest=new_labels.unsafe_ptr(), src=out.labels.unsafe_ptr().unsafe_offset(first_new), count=n_new)
     ivf_write_extended_arrays_run(
         offsets_addr, indices_addr, list_data_addr, labels_addr, out.n_rows, out.dim, out.n_lists,
         out.list_offsets, out.list_indices, out.list_data, new_labels, n_new,

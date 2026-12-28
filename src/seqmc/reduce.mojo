@@ -50,9 +50,9 @@ def level_body(unit: Int, s: F32P, groups: Int, n: Int, width: Int, step: Int, o
     var a = (g * n + i) * width + c
     var b = (g * n + i + step) * width + c
     if op == REDUCE_MAX:
-        s[a] = mx(s[a], s[b])
+        s[unsafe_offset=a] = mx(s[unsafe_offset=a], s[unsafe_offset=b])
     else:
-        s[a] = ad(s[a], s[b])
+        s[unsafe_offset=a] = ad(s[unsafe_offset=a], s[unsafe_offset=b])
 
 
 @always_inline
@@ -72,9 +72,9 @@ def scan_chunk_body(unit: Int, w: F32P, cdf: F32P, tot: F32P, groups: Int, n: In
     var lo = c * SEQ_SCAN_CHUNK
     var hi = min(lo + SEQ_SCAN_CHUNK, n)
     for i in range(lo, hi):  # small-loop(one chunk's rows, ascending: the pinned scan order)
-        run = ad(run, w[g * n + i])
-        cdf[g * n + i] = run
-    tot[g * chunks + c] = run
+        run = ad(run, w[unsafe_offset=g * n + i])
+        cdf[unsafe_offset=g * n + i] = run
+    tot[unsafe_offset=g * chunks + c] = run
 
 
 @always_inline
@@ -85,8 +85,8 @@ def scan_offsets_body(g: Int, tot: F32P, groups: Int, n: Int):
     var chunks = chunk_count(n)
     var acc = Float32(0.0)
     for c in range(chunks):  # small-loop(the group's chunk totals, n / SEQ_SCAN_CHUNK of them, ascending)
-        var v = tot[g * chunks + c]
-        tot[g * chunks + c] = acc
+        var v = tot[unsafe_offset=g * chunks + c]
+        tot[unsafe_offset=g * chunks + c] = acc
         acc = ad(acc, v)
 
 
@@ -99,4 +99,4 @@ def scan_apply_body(unit: Int, cdf: F32P, tot: F32P, groups: Int, n: Int):
         return
     var c = i // SEQ_SCAN_CHUNK
     if c > 0:
-        cdf[g * n + i] = ad(cdf[g * n + i], tot[g * chunk_count(n) + c])
+        cdf[unsafe_offset=g * n + i] = ad(cdf[unsafe_offset=g * n + i], tot[unsafe_offset=g * chunk_count(n) + c])

@@ -1810,7 +1810,7 @@ def compute_oob_score[
         comptime assert (
             O.LabelT == DType.float32
         ), "the OOB r2 epilogue reads float32 labels"
-        var y32 = y.unsafe_ptr().bitcast[Float32]()
+        var y32 = y.unsafe_ptr().unsafe_bitcast[Float32]()
         var egrid = E64_THREADS // OOB_TPB
         ctx.enqueue_function[rf_oob_reg_ysum_kernel](
             d_cnt.unsafe_ptr(),
@@ -1884,7 +1884,7 @@ def compute_oob_score[
         length=n_rows * num_outputs, fill=Float64(0.0)
     )
     unsafe_memcpy(
-        dest=oob_predictions.unsafe_ptr().bitcast[UInt64](),
+        dest=oob_predictions.unsafe_ptr().unsafe_bitcast[UInt64](),
         src=h_acc.unsafe_ptr(),
         count=n_rows * num_outputs,
     )

@@ -158,7 +158,7 @@ def _quantile_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw
 
         def rows_map(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm fwp, imm beta, imm b, imm ab,
                                          imm u, imm r, imm tmp, imm sw, imm q, imm kq, imm up, imm lo_}:
-            row_dots(x, lo, hi, d, fwp, beta, fwp + ab)
+            row_dots(x, lo, hi, d, fwp, beta, fwp.unsafe_offset(ab))
             for i in range(lo, hi):
                 var abi = fa(ld(fwp, ab + i), b)
                 st(fwp, ab + i, abi)

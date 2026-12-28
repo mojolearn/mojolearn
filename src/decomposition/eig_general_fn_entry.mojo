@@ -78,12 +78,12 @@ comptime _FINITE_TEXT = "ValueError: array must not contain infs or NaNs"
 
 def _dims(q: FnIntPtr, at: Int) raises -> List[Int]:
     """The shape at ints `at` .. (rank, then the extents); an empty array lent with a NULL address keeps it."""
-    var rank = q[at]
+    var rank = q[unsafe_offset=at]
     if rank < 0 or rank > 8:
         raise Error("RuntimeError: mojolearn.linalg eig entry: the request gives an array of rank " + String(rank))
     var dims = List[Int]()
     for k in range(rank):  # small-loop(the array's axes: at most 8)
-        dims.append(q[at + 1 + k])
+        dims.append(q[unsafe_offset=at + 1 + k])
     return dims^
 
 
@@ -116,8 +116,8 @@ def _not_finite(who: String, name: String) -> Error:
 def _admit_b(who: String, a_dims: List[Int], a: FnIntPtr, q: FnIntPtr) raises:
     """b given: SciPy's checks of it (finite, square, of a's shape)."""
     var dims = _dims(q, _Q_B_RANK)
-    var finite = _finite(a[_A_B], _count(dims), on_device(q[_Q_B_DTYPE]))
-    if not finite and q[_Q_CHECK_FINITE] != 0:
+    var finite = _finite(a[unsafe_offset=_A_B], _count(dims), on_device(q[unsafe_offset=_Q_B_DTYPE]))
+    if not finite and q[unsafe_offset=_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
         raise Error("ValueError: expected square matrix")
@@ -153,10 +153,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         # SciPy's _apply_over_batch
         var leaf = String("schur") if operation == GE_OP_SCHUR else String("hessenberg")
         raise Error("ValueError: `" + leaf + "` does not support zero-size batches.")
-    if on_device(q[_Q_A_DTYPE]):
+    if on_device(q[unsafe_offset=_Q_A_DTYPE]):
         run.there = 1
-    var finite = _finite(a[_A_A], count, run.there != 0)
-    if not finite and q[_Q_CHECK_FINITE] != 0:
+    var finite = _finite(a[unsafe_offset=_A_A], count, run.there != 0)
+    if not finite and q[unsafe_offset=_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
         if eigen:
@@ -164,30 +164,30 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
                 + fn_shape_text(dims))
         raise Error("ValueError: expected square matrix")
     var n = dims[nd - 1]
-    var generalized = eigen and (a[_A_B] != 0 or q[_Q_B_RANK] > 0)
+    var generalized = eigen and (a[unsafe_offset=_A_B] != 0 or q[unsafe_offset=_Q_B_RANK] > 0)
     if generalized:
         _admit_b(who, dims, a, q)
-        run.b = a[_A_B]
-        if on_device(q[_Q_B_DTYPE]):
+        run.b = a[unsafe_offset=_A_B]
+        if on_device(q[unsafe_offset=_Q_B_DTYPE]):
             run.there |= 2
     if not finite:
         raise _not_finite(who, String("a"))
     run.nb = items
     run.n = n
-    run.a = a[_A_A]
+    run.a = a[unsafe_offset=_A_A]
     run.eigen = eigen
     run.schur = operation != GE_OP_HESSENBERG
     if operation == GE_OP_EIG:
-        run.left = q[_Q_LEFT] != 0
-        run.right = q[_Q_RIGHT] != 0
-    run.homogeneous = eigen and q[_Q_HOMOGENEOUS] != 0
+        run.left = q[unsafe_offset=_Q_LEFT] != 0
+        run.right = q[unsafe_offset=_Q_RIGHT] != 0
+    run.homogeneous = eigen and q[unsafe_offset=_Q_HOMOGENEOUS] != 0
     run.wantt = operation == GE_OP_SCHUR or run.left or run.right
-    run.wantz = run.wantt or (operation == GE_OP_HESSENBERG and q[_Q_CALC_Q] != 0)
+    run.wantz = run.wantt or (operation == GE_OP_HESSENBERG and q[unsafe_offset=_Q_CALC_Q] != 0)
     var names: List[String] = [String("w"), String("vl"), String("vr")]
     var dtypes: List[Int] = [FN_C64, FN_C64, FN_C64]
     if operation == GE_OP_SCHUR:
-        run.sort = q[_Q_SORT]
-        run.complex = q[_Q_OUTPUT] != 0
+        run.sort = q[unsafe_offset=_Q_SORT]
+        run.complex = q[unsafe_offset=_Q_OUTPUT] != 0
         var form = FN_C64 if run.complex else FN_F32
         names = [String("T"), String("Z"), String("sdim")]
         dtypes = [form, form, FN_I64]
@@ -224,7 +224,7 @@ def _empty(run: GeRun, mut fields: FnResult) raises:
             # no eigenvalue meets the condition, in any matrix of the stack
             var sdim = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, run.batch))
             for b in range(run.nb):  # small-loop(the stack's matrices: one word each)
-                sdim[b] = Int64(0)
+                sdim[unsafe_offset=b] = Int64(0)
         return
     var values = run.batch.copy()
     if run.homogeneous:

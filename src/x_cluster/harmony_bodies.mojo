@@ -54,7 +54,7 @@ def hm_phi(codes: IPtr, i: Int, c: Int, u: Int) -> Bool:
     if u == 0:
         return True
     for cc in range(c):
-        if Int(codes[i * c + cc]) == u - 1:
+        if Int(codes[unsafe_offset=i * c + cc]) == u - 1:
             return True
     return False
 
@@ -67,7 +67,7 @@ def hm_phi_moe[REF: Bool](codes: IPtr, refc: IPtr, i: Int, c: Int, u: Int) -> Bo
     reference level's row is empty."""
     comptime if REF:
         if u == 0:
-            return refc[i] == 0
+            return refc[unsafe_offset=i] == 0
     return hm_phi(codes, i, c, u)
 
 
@@ -78,13 +78,13 @@ def hm_reference_cell(codes: IPtr, reflev: IPtr, n: Int, c: Int, moe: IPtr, refc
     level (R: such a cell's intercept is zeroed, so it is not moved by the reference levels' terms)."""
     var any_ref = 0
     for cc in range(c):
-        var b = Int(codes[i * c + cc])
-        if reflev[b] != 0:
-            moe[i * c + cc] = Int32(-1)
+        var b = Int(codes[unsafe_offset=i * c + cc])
+        if reflev[unsafe_offset=b] != 0:
+            moe[unsafe_offset=i * c + cc] = Int32(-1)
             any_ref = 1
         else:
-            moe[i * c + cc] = Int32(b)
-    refc[i] = Int32(any_ref)
+            moe[unsafe_offset=i * c + cc] = Int32(b)
+    refc[unsafe_offset=i] = Int32(any_ref)
 
 
 @always_inline
@@ -92,7 +92,7 @@ def hm_codes_cell(raw: IPtr, off: IPtr, n: Int, c: Int, dst: IPtr, i: Int):
     """Cell i's c global level codes: dst[i, cc] = raw[cc, i] + off[cc] (the door hands each covariate's own codes,
     covariate by covariate)."""
     for cc in range(c):
-        dst[i * c + cc] = Int32(Int(raw[cc * n + i]) + Int(off[cc]))
+        dst[unsafe_offset=i * c + cc] = Int32(Int(raw[unsafe_offset=cc * n + i]) + Int(off[unsafe_offset=cc]))
 
 
 @always_inline
@@ -101,15 +101,15 @@ def hm_rownorm_row(src: FPtr, dst: FPtr, d: Int, i: Int):
     allowed (each word is read before it is written)."""
     var s = Float32(0)
     for f in range(d):
-        var v = src[i * d + f]
+        var v = src[unsafe_offset=i * d + f]
         s = _a(s, _m(v, v))
     var nrm = ftz(identical_sqrt(s))
     if nrm > Float32(0):  # tested once per row, not per word (lane loop-audit-10)
         for f in range(d):
-            dst[i * d + f] = _q(src[i * d + f], nrm)
+            dst[unsafe_offset=i * d + f] = _q(src[unsafe_offset=i * d + f], nrm)
     else:
         for f in range(d):
-            dst[i * d + f] = Float32(0)
+            dst[unsafe_offset=i * d + f] = Float32(0)
 
 
 # ---------------------------------------------------------------- folds over the cells, split (lane sc-leftovers-2)
@@ -163,9 +163,9 @@ def hm_parts_words(n: Int, k: Int, d: Int, nb: Int) -> Int:
 @always_inline
 def hm_fold(parts: FPtr, outs: Int, np: Int, u: Int) -> Float32:
     """Output word u's chunk words folded ascending, chunk 0 first (no added zero: P = 1 is the chunk's word)."""
-    var s = parts[u]
+    var s = parts[unsafe_offset=u]
     for p in range(1, np):
-        s = _a(s, parts[p * outs + u])
+        s = _a(s, parts[unsafe_offset=p * outs + u])
     return s
 
 
@@ -181,9 +181,9 @@ def hm_count_part(codes: IPtr, n: Int, c: Int, nb: Int, np: Int, parts: FPtr, t:
     var cnt = 0
     for i in range(lo, hi):
         for cc in range(c):
-            if Int(codes[i * c + cc]) == b:
+            if Int(codes[unsafe_offset=i * c + cc]) == b:
                 cnt += 1
-    parts[t] = Float32(cnt)
+    parts[unsafe_offset=t] = Float32(cnt)
 
 
 @always_inline
@@ -191,8 +191,8 @@ def hm_count_fold(parts: FPtr, nb: Int, np: Int, dst: FPtr, b: Int):
     """dst[b] = the cells at level b: the chunks' exact counts summed as integers (the same word as one count)."""
     var cnt = 0
     for p in range(np):
-        cnt += Int(parts[p * nb + b])
-    dst[b] = Float32(cnt)
+        cnt += Int(parts[unsafe_offset=p * nb + b])
+    dst[unsafe_offset=b] = Float32(cnt)
 
 
 @always_inline
@@ -203,18 +203,18 @@ def hm_scale_row(dist: FPtr, k: Int, sigma: Float32, dst: FPtr, normalize: Bool,
     # exp pass reads it back: the same words as dividing again (lane loop-audit-10: it divided twice per word)
     var mx = Float32(0)
     for j in range(k):
-        var v = _q(Float32(0) - dist[i * k + j], sigma)
-        dst[i * k + j] = v
+        var v = _q(Float32(0) - dist[unsafe_offset=i * k + j], sigma)
+        dst[unsafe_offset=i * k + j] = v
         if j == 0 or v > mx:
             mx = v
     var tot = Float32(0)
     for j in range(k):
-        var e = ftz(identical_exp(_s(dst[i * k + j], mx)))
-        dst[i * k + j] = e
+        var e = ftz(identical_exp(_s(dst[unsafe_offset=i * k + j], mx)))
+        dst[unsafe_offset=i * k + j] = e
         tot = _a(tot, e)
     if normalize:
         for j in range(k):
-            dst[i * k + j] = _q(dst[i * k + j], tot)
+            dst[unsafe_offset=i * k + j] = _q(dst[unsafe_offset=i * k + j], tot)
 
 
 @always_inline
@@ -237,23 +237,23 @@ def hm_eo_part(
     var ob = Float32(0)
     for s in range(s0, s1):
         var i = hm_cell(s, a, c0, n)
-        var v = r[i * k + j]
+        var v = r[unsafe_offset=i * k + j]
         rs = _a(rs, v)
         for cc in range(c):
-            if Int(codes[i * c + cc]) == b:
+            if Int(codes[unsafe_offset=i * c + cc]) == b:
                 ob = _a(ob, v)
-    parts[2 * t] = rs
-    parts[2 * t + 1] = ob
+    parts[unsafe_offset=2 * t] = rs
+    parts[unsafe_offset=2 * t + 1] = ob
 
 
 @always_inline
 def _hm_eo_sums(parts: FPtr, outs: Int, np: Int, u: Int) -> Tuple[Float32, Float32]:
     """Output u's two chunk sums folded ascending, chunk 0 first."""
-    var rs = parts[2 * u]
-    var ob = parts[2 * u + 1]
+    var rs = parts[unsafe_offset=2 * u]
+    var ob = parts[unsafe_offset=2 * u + 1]
     for p in range(1, np):
-        rs = _a(rs, parts[2 * (p * outs + u)])
-        ob = _a(ob, parts[2 * (p * outs + u) + 1])
+        rs = _a(rs, parts[unsafe_offset=2 * (p * outs + u)])
+        ob = _a(ob, parts[unsafe_offset=2 * (p * outs + u) + 1])
     return (rs, ob)
 
 
@@ -262,8 +262,8 @@ def hm_eo_fold(parts: FPtr, pr: FPtr, k: Int, nb: Int, np: Int, e: FPtr, o: FPtr
     """u = j * B + b: E[j, b] = (sum_i R[i, j]) * pr[b], O[j, b] = sum over the cells at level b of R[i, j]."""
     var b = u - (u // nb) * nb
     var sums = _hm_eo_sums(parts, k * nb, np, u)
-    e[u] = _m(sums[0], pr[b])
-    o[u] = sums[1]
+    e[unsafe_offset=u] = _m(sums[0], pr[unsafe_offset=b])
+    o[unsafe_offset=u] = sums[1]
 
 
 @always_inline
@@ -272,8 +272,8 @@ def hm_block_eo_fold(parts: FPtr, pr: FPtr, k: Int, nb: Int, np: Int, sign: Floa
     (`sign` -1 or +1), from the block's chunk sums (`hm_eo_part` over [lo, hi))."""
     var b = u - (u // nb) * nb
     var sums = _hm_eo_sums(parts, k * nb, np, u)
-    e[u] = _a(e[u], _m(sign, _m(sums[0], pr[b])))
-    o[u] = _a(o[u], _m(sign, sums[1]))
+    e[unsafe_offset=u] = _a(e[unsafe_offset=u], _m(sign, _m(sums[0], pr[unsafe_offset=b])))
+    o[unsafe_offset=u] = _a(o[unsafe_offset=u], _m(sign, sums[1]))
 
 
 @always_inline
@@ -290,15 +290,15 @@ def hm_block_r_cell(
     for j in range(k):
         var pen = Float32(1)
         for cc in range(c):
-            var b = Int(codes[i * c + cc])
-            var ev = e[j * nb + b]
-            var ratio = _q(_a(_a(ev, ev), Float32(1)), _a(_a(o[j * nb + b], ev), Float32(1)))
-            pen = _m(pen, ftz(identical_pow(ratio, theta[b])))
-        var v = _m(sd[i * k + j], pen)
-        r[i * k + j] = v
+            var b = Int(codes[unsafe_offset=i * c + cc])
+            var ev = e[unsafe_offset=j * nb + b]
+            var ratio = _q(_a(_a(ev, ev), Float32(1)), _a(_a(o[unsafe_offset=j * nb + b], ev), Float32(1)))
+            pen = _m(pen, ftz(identical_pow(ratio, theta[unsafe_offset=b])))
+        var v = _m(sd[unsafe_offset=i * k + j], pen)
+        r[unsafe_offset=i * k + j] = v
         tot = _a(tot, v)
     for j in range(k):
-        r[i * k + j] = _q(r[i * k + j], tot)
+        r[unsafe_offset=i * k + j] = _q(r[unsafe_offset=i * k + j], tot)
 
 
 @always_inline
@@ -314,18 +314,18 @@ def hm_objective_row(
     var ent = Float32(0)
     var cross = Float32(0)
     for j in range(k):
-        var v = r[i * k + j]
-        km = _a(km, _m(v, dist[i * k + j]))
+        var v = r[unsafe_offset=i * k + j]
+        km = _a(km, _m(v, dist[unsafe_offset=i * k + j]))
         if v > Float32(0):
             ent = _a(ent, _m(v, ftz(identical_log(v))))
         var w = Float32(0)
         for cc in range(c):
-            var b = Int(codes[i * c + cc])
-            var ev = e[j * nb + b]
-            var lr = ftz(identical_log(_q(_a(_a(o[j * nb + b], ev), Float32(1)), _a(_a(ev, ev), Float32(1)))))
-            w = _a(w, _m(theta[b], lr))
+            var b = Int(codes[unsafe_offset=i * c + cc])
+            var ev = e[unsafe_offset=j * nb + b]
+            var lr = ftz(identical_log(_q(_a(_a(o[unsafe_offset=j * nb + b], ev), Float32(1)), _a(_a(ev, ev), Float32(1)))))
+            w = _a(w, _m(theta[unsafe_offset=b], lr))
         cross = _a(cross, _m(v, w))
-    dst[i] = _a(km, _m(sigma, _a(ent, cross)))
+    dst[unsafe_offset=i] = _a(km, _m(sigma, _a(ent, cross)))
 
 
 # The centroid fold R^T Zc of harmonypy 0.0.10 (`hm_centroid_part` / `_fold`, `ClusterOps.hm_centroids`) was
@@ -352,8 +352,8 @@ def hm_ridge_a_part[REF: Bool = False](
     var s = Float32(0)
     for i in range(lo, hi):
         if hm_phi_moe[REF](codes, refc, i, c, u) and hm_phi_moe[REF](codes, refc, i, c, v):
-            s = _a(s, r[i * k + j])
-    parts[t] = s
+            s = _a(s, r[unsafe_offset=i * k + j])
+    parts[unsafe_offset=t] = s
 
 
 @always_inline
@@ -368,8 +368,8 @@ def hm_ridge_a_fold(parts: FPtr, lamb: FPtr, k: Int, b1: Int, np: Int, am: FPtr,
     var v = rem - u * b1
     var s = hm_fold(parts, k * b1 * b1, np, q)
     if u == v and u > 0:
-        s = _a(s, lamb[j * (b1 - 1) + u - 1])
-    am[q] = s
+        s = _a(s, lamb[unsafe_offset=j * (b1 - 1) + u - 1])
+    am[unsafe_offset=q] = s
 
 
 @always_inline
@@ -391,14 +391,14 @@ def hm_ridge_rhs_part[REF: Bool = False](
     var s = Float32(0)
     for i in range(lo, hi):
         if hm_phi_moe[REF](codes, refc, i, c, u):
-            s = _a(s, _m(r[i * k + j], z[i * d + f]))
-    parts[t] = s
+            s = _a(s, _m(r[unsafe_offset=i * k + j], z[unsafe_offset=i * d + f]))
+    parts[unsafe_offset=t] = s
 
 
 @always_inline
 def hm_ridge_rhs_fold(parts: FPtr, k: Int, d: Int, b1: Int, np: Int, rhs: FPtr, q: Int):
     """q = (j * B1 + u) * d + f: RHS_j[u, f] (the chunks ascending)."""
-    rhs[q] = hm_fold(parts, k * b1 * d, np, q)
+    rhs[unsafe_offset=q] = hm_fold(parts, k * b1 * d, np, q)
 
 
 @always_inline
@@ -408,19 +408,19 @@ def hm_chol_block[o: MutOrigin, //](am: MutPointer[Float32, o], b1: Int, j: Int)
     is clamped to the smallest normal float so the solve stays finite."""
     var base = j * b1 * b1
     for col in range(b1):
-        var s = am[base + col * b1 + col]
+        var s = am[unsafe_offset=base + col * b1 + col]
         for l in range(col):
-            var x = am[base + col * b1 + l]
+            var x = am[unsafe_offset=base + col * b1 + l]
             s = _s(s, _m(x, x))
         if s <= Float32(0):
             s = Float32(1.1754944e-38)
         var piv = ftz(identical_sqrt(s))
-        am[base + col * b1 + col] = piv
+        am[unsafe_offset=base + col * b1 + col] = piv
         for row in range(col + 1, b1):
-            var t = am[base + row * b1 + col]
+            var t = am[unsafe_offset=base + row * b1 + col]
             for l in range(col):
-                t = _s(t, _m(am[base + row * b1 + l], am[base + col * b1 + l]))
-            am[base + row * b1 + col] = _q(t, piv)
+                t = _s(t, _m(am[unsafe_offset=base + row * b1 + l], am[unsafe_offset=base + col * b1 + l]))
+            am[unsafe_offset=base + row * b1 + col] = _q(t, piv)
 
 
 @always_inline
@@ -433,19 +433,19 @@ def hm_solve_cell(am: FPtr, rhs: FPtr, b1: Int, d: Int, w: FPtr, y: FPtr, t: Int
     var base = j * b1 * b1
     var wb = j * b1 * d
     for u in range(b1):
-        var s = rhs[wb + u * d + f]
+        var s = rhs[unsafe_offset=wb + u * d + f]
         for l in range(u):
-            s = _s(s, _m(am[base + u * b1 + l], w[wb + l * d + f]))
-        w[wb + u * d + f] = _q(s, am[base + u * b1 + u])
+            s = _s(s, _m(am[unsafe_offset=base + u * b1 + l], w[unsafe_offset=wb + l * d + f]))
+        w[unsafe_offset=wb + u * d + f] = _q(s, am[unsafe_offset=base + u * b1 + u])
     var bu = b1 - 1
     while bu >= 0:
-        var s = w[wb + bu * d + f]
+        var s = w[unsafe_offset=wb + bu * d + f]
         for l in range(bu + 1, b1):
-            s = _s(s, _m(am[base + l * b1 + bu], w[wb + l * d + f]))
-        w[wb + bu * d + f] = _q(s, am[base + bu * b1 + bu])
+            s = _s(s, _m(am[unsafe_offset=base + l * b1 + bu], w[unsafe_offset=wb + l * d + f]))
+        w[unsafe_offset=wb + bu * d + f] = _q(s, am[unsafe_offset=base + bu * b1 + bu])
         bu -= 1
-    y[j * d + f] = w[wb + f]
-    w[wb + f] = Float32(0)
+    y[unsafe_offset=j * d + f] = w[unsafe_offset=wb + f]
+    w[unsafe_offset=wb + f] = Float32(0)
 
 
 @always_inline
@@ -454,11 +454,11 @@ def hm_correct_cell(z: FPtr, r: FPtr, w: FPtr, codes: IPtr, k: Int, d: Int, c: I
     `Z_corr -= W^T Phi_Rk` per cluster) of R[i, j] * sum over the cell's levels b of W_j[b + 1, f]."""
     var i = t // d
     var f = t - i * d
-    var v = z[t]
+    var v = z[unsafe_offset=t]
     for j in range(k):
         var s = Float32(0)
         for cc in range(c):
-            var b = Int(codes[i * c + cc])
-            s = _a(s, w[(j * b1 + b + 1) * d + f])
-        v = _s(v, _m(r[i * k + j], s))
-    dst[t] = v
+            var b = Int(codes[unsafe_offset=i * c + cc])
+            s = _a(s, w[unsafe_offset=(j * b1 + b + 1) * d + f])
+        v = _s(v, _m(r[unsafe_offset=i * k + j], s))
+    dst[unsafe_offset=t] = v

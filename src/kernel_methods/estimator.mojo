@@ -1529,7 +1529,7 @@ def _nystroem_rr_eigh_idn(
             grid_dim=(n, 1, 1),
             block_dim=(SIGNFLIP_TPB, 1, 1),
         )
-    enqueue_es_unscale(ctx, F32Ptr(unsafe_from_address=Int(doff.unsafe_ptr())) + 2 * n, dfac, 1, n)
+    enqueue_es_unscale(ctx, F32Ptr(unsafe_from_address=Int(doff.unsafe_ptr())).unsafe_offset(2 * n), dfac, 1, n)
     enqueue_es_unscale_diag(ctx, F32Ptr(unsafe_from_address=Int(dk.unsafe_ptr())), dfac, n)
     # the last test's kernel left the diagonal of the converged A in
     # doff[2 n, 3 n)

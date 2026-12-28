@@ -14,7 +14,7 @@ diff --git a/model_selection/msel_rows_host.mojo b/model_selection/msel_rows_hos
 --- a/model_selection/msel_rows_host.mojo
 +++ b/model_selection/msel_rows_host.mojo
 @@ -193,8 +193,8 @@
-             return key[a] < key[b] or (key[a] == key[b] and a < b)
+             return key[unsafe_offset=a] < key[unsafe_offset=b] or (key[unsafe_offset=a] == key[unsafe_offset=b] and a < b)
 
          sort(Span(unsafe_ptr=order.unsafe_ptr(), length=m), larger_first)
 -        cut = keys[order[max(k_best, 1) - 1]]

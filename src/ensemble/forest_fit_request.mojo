@@ -395,32 +395,32 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     var bad = List[UInt8](length=np, fill=0)
     var ip = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-    var flags = a[XF_W_FLAGS]
+    var flags = a[unsafe_offset=XF_W_FLAGS]
     for k in range(np):  # small-loop(the fit's parameter slots): request words, not row data
-        ints.append(ip[k])
-        floats.append(fp[k])
+        ints.append(ip[unsafe_offset=k])
+        floats.append(fp[unsafe_offset=k])
         if flags:
-            bad[k] = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[k]
-    var args = ForestFitArgs(a[XF_W_X], a[XF_W_Y], ints^, floats^, bad^, a[XF_W_CRITERION])
-    args.weights = a[XF_W_WEIGHTS]
-    args.tree_start = a[XF_W_TREE_START]
-    args.oob = a[XF_W_OOB]
-    args.score = a[XF_W_SCORE]
-    args.importance = a[XF_W_IMPORTANCE]
-    args.weight_max = forest_word_f64(a[XF_W_WEIGHT_MAX])
-    args.session = a[XF_W_SESSION]
-    args.cls = a[XF_W_CLS]
-    args.stats = a[XF_W_STATS]
-    args.rate = forest_word_f64(a[XF_W_RATE])
-    args.last = a[XF_W_LAST]
-    args.round_seed = a[XF_W_ROUND_SEED]
-    args.round = a[XF_W_ROUND]
-    args.loss = a[XF_W_LOSS]
-    args.loop = a[XF_W_LOOP]
-    args.y_codes = (a[XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
-    args.tree_importance = (a[XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
-    args.outputs = a[XF_W_OUTPUTS]
-    args.monotonic = a[XF_W_MONOTONIC]
+            bad[k] = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[unsafe_offset=k]
+    var args = ForestFitArgs(a[unsafe_offset=XF_W_X], a[unsafe_offset=XF_W_Y], ints^, floats^, bad^, a[unsafe_offset=XF_W_CRITERION])
+    args.weights = a[unsafe_offset=XF_W_WEIGHTS]
+    args.tree_start = a[unsafe_offset=XF_W_TREE_START]
+    args.oob = a[unsafe_offset=XF_W_OOB]
+    args.score = a[unsafe_offset=XF_W_SCORE]
+    args.importance = a[unsafe_offset=XF_W_IMPORTANCE]
+    args.weight_max = forest_word_f64(a[unsafe_offset=XF_W_WEIGHT_MAX])
+    args.session = a[unsafe_offset=XF_W_SESSION]
+    args.cls = a[unsafe_offset=XF_W_CLS]
+    args.stats = a[unsafe_offset=XF_W_STATS]
+    args.rate = forest_word_f64(a[unsafe_offset=XF_W_RATE])
+    args.last = a[unsafe_offset=XF_W_LAST]
+    args.round_seed = a[unsafe_offset=XF_W_ROUND_SEED]
+    args.round = a[unsafe_offset=XF_W_ROUND]
+    args.loss = a[unsafe_offset=XF_W_LOSS]
+    args.loop = a[unsafe_offset=XF_W_LOOP]
+    args.y_codes = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
+    args.tree_importance = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
+    args.outputs = a[unsafe_offset=XF_W_OUTPUTS]
+    args.monotonic = a[unsafe_offset=XF_W_MONOTONIC]
     return args^
 
 
@@ -449,8 +449,8 @@ def fit_loop_put(address: Int, loop: FitLoop):
     if address == 0 or not loop.recorded:
         return
     var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
-    words[0] = loop.iterations
-    words[1] = loop.loop_ns
+    words[unsafe_offset=0] = loop.iterations
+    words[unsafe_offset=1] = loop.loop_ns
 
 
 def forest_export_sizes_into(out_addr: Int, trees: Int, nodes: Int, outputs: Int, meta: List[Int64]) raises:
@@ -458,10 +458,10 @@ def forest_export_sizes_into(out_addr: Int, trees: Int, nodes: Int, outputs: Int
     if len(meta) > XF_META_MAX:
         raise Error("forest export: more metadata words than the ABI carries")
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=out_addr)
-    dst[0] = trees
-    dst[1] = nodes
-    dst[2] = outputs
-    dst[3] = len(meta)
+    dst[unsafe_offset=0] = trees
+    dst[unsafe_offset=1] = nodes
+    dst[unsafe_offset=2] = outputs
+    dst[unsafe_offset=3] = len(meta)
     for k in range(len(meta)):  # small-loop(meta: at most XF_META_MAX export metadata words)
-        dst[4 + k] = Int(meta[k])
+        dst[unsafe_offset=4 + k] = Int(meta[k])
 

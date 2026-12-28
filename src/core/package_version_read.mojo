@@ -79,7 +79,7 @@ struct PackageVersionWord(Defaultable, Movable):
 
 
 comptime _SLOT = SharedSlot[PackageVersionWord, "MojolearnPackageVersionV1", 1]
-comptime _VersionPtr = UnsafePointer[PackageVersionWord, MutUntrackedOrigin]
+comptime _VersionPtr = Pointer[PackageVersionWord, MutUntrackedOrigin]
 
 
 def _package_version_anchor(word: Int) abi("C") -> Int:
@@ -94,8 +94,8 @@ def _c_text(address: Int, limit: Int) -> String:
         return String("")
     var p = _U8P(unsafe_from_address=address)
     var i = 0
-    while i < limit and p[i] != 0:  # small-loop(bytes of one path or one version, once per process)
-        bytes.append(p[i])
+    while i < limit and p[unsafe_offset=i] != 0:  # small-loop(bytes of one path or one version, once per process)
+        bytes.append(p[unsafe_offset=i])
         i += 1
     var text = String(StringSlice(unsafe_from_utf8=Span(bytes)))
     _ = len(bytes)
@@ -105,7 +105,7 @@ def _c_text(address: Int, limit: Int) -> String:
 def _image_anchor() -> Int:
     """The address of `_package_version_anchor` in THIS image: one per loaded library or program."""
     var anchor: _AnchorCall = _package_version_anchor
-    var code = UnsafePointer(to=anchor).bitcast[Int]()[]
+    var code = Pointer(to=anchor).unsafe_bitcast[Int]()[]
     _ = anchor
     return code
 
@@ -166,9 +166,9 @@ def _ask_front(slot: _VersionPtr) -> String:
         var buf = List[UInt8](length=_VERSION_ROOM, fill=UInt8(0))
         var length = Int(0)
         var word = address
-        var callee = UnsafePointer(to=word).bitcast[_C3]()[]
+        var callee = Pointer(to=word).unsafe_bitcast[_C3]()[]
         _ = word
-        var rc = callee(Int(buf.unsafe_ptr()), _VERSION_ROOM, Int(UnsafePointer(to=length)))
+        var rc = callee(Int(buf.unsafe_ptr()), _VERSION_ROOM, Int(Pointer(to=length)))
         var text = _c_text(Int(buf.unsafe_ptr()), _VERSION_ROOM) if rc == 0 else String("")
         _ = len(buf)  # read through its address by the call above (AGENTS.md part 6)
         _ = length
@@ -184,12 +184,12 @@ def package_version_publish(text: String):
     try:
         var slot = _SLOT.get_or_create_ptr()
         var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) != 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(1)) != 0:
             return
         shared_slot_wait_lock(words)
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) == 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(1)) == 0:
             slot[].text[0] = text.copy()
-            Atomic.store[ordering=Ordering.RELEASE](words + 1, Int64(1))
+            Atomic.store[ordering=Ordering.RELEASE](words.unsafe_offset(1), Int64(1))
         shared_slot_unlock(words)
     except:
         return
@@ -215,16 +215,16 @@ def package_version_probe(text: String) -> String:
             return String("the process's version slot was made by an image without the probe's latch (another build)")
         var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
         shared_slot_wait_lock(words)
-        var was = Atomic.load[ordering=Ordering.SEQUENTIAL](words + 1)
-        Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, Int64(0))
-        if Atomic.load[ordering=Ordering.SEQUENTIAL](words + _TAKEN) != 0:
-            Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, was)
+        var was = Atomic.load[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(1))
+        Atomic.store[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(1), Int64(0))
+        if Atomic.load[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(_TAKEN)) != 0:
+            Atomic.store[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(1), was)
             shared_slot_unlock(words)
             return String("the version was already read in this process (a verify test, a save, a report, a citation or an "
                 + "earlier probe): the probe runs first, once, or not at all")
         slot[].text[0] = text.copy()
-        Atomic.store[ordering=Ordering.SEQUENTIAL](words + _TAKEN, Int64(1))
-        Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, Int64(1))
+        Atomic.store[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(_TAKEN), Int64(1))
+        Atomic.store[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(1), Int64(1))
         shared_slot_unlock(words)
         return String("")
     except:
@@ -240,17 +240,17 @@ def package_version() -> String:
         var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
         # THE PROBE'S LATCH (`package_version_probe`): taken BEFORE the published word is read (sequentially
         # consistent, the probe's order reversed); one load, and one store once per process
-        if len(slot[].words) > _TAKEN and Atomic.load[ordering=Ordering.SEQUENTIAL](words + _TAKEN) == 0:
-            Atomic.store[ordering=Ordering.SEQUENTIAL](words + _TAKEN, Int64(1))
-        if Atomic.load[ordering=Ordering.SEQUENTIAL](words + 1) != 0:
+        if len(slot[].words) > _TAKEN and Atomic.load[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(_TAKEN)) == 0:
+            Atomic.store[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(_TAKEN), Int64(1))
+        if Atomic.load[ordering=Ordering.SEQUENTIAL](words.unsafe_offset(1)) != 0:
             return slot[].text[0].copy()
         shared_slot_wait_lock(words)
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) == 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(1)) == 0:
             var asked = _ask_front(slot)
             if asked.byte_length() > 0:
                 slot[].text[0] = asked^
-                Atomic.store[ordering=Ordering.RELEASE](words + 1, Int64(1))
-        var published = Atomic.load[ordering=Ordering.ACQUIRE](words + 1) != 0
+                Atomic.store[ordering=Ordering.RELEASE](words.unsafe_offset(1), Int64(1))
+        var published = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(1)) != 0
         var out = slot[].text[0].copy() if published else String(PACKAGE_VERSION_UNKNOWN)
         shared_slot_unlock(words)
         return out^
@@ -311,7 +311,7 @@ struct SchemaHashWords(Defaultable, Movable):
 
 
 comptime _HASH_SLOT = SharedSlot[SchemaHashWords, "MojolearnSchemaHashV1", 1]
-comptime _HashPtr = UnsafePointer[SchemaHashWords, MutUntrackedOrigin]
+comptime _HashPtr = Pointer[SchemaHashWords, MutUntrackedOrigin]
 
 
 def _schema_hash_of(slot: _HashPtr, path: String, mut answered: Bool) -> Int:
@@ -333,7 +333,7 @@ def _schema_hash_of(slot: _HashPtr, path: String, mut answered: Bool) -> Int:
         if address == 0:
             return SCHEMA_HASH_UNKNOWN
         var word = address
-        var callee = UnsafePointer(to=word).bitcast[_C0]()[]
+        var callee = Pointer(to=word).unsafe_bitcast[_C0]()[]
         _ = word
         answered = True
         return callee()

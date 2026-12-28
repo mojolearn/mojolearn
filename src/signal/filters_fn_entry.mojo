@@ -134,26 +134,26 @@ def _complex(x: FnArray, what: String) raises -> List[C64]:
 
 def _list(a: FnIntPtr, q: FnIntPtr, k: Int) -> List[Float64]:
     """List k (0 .. 2)."""
-    return fn_numbers(a[5 + k], q[48 + k]) if a[5 + k] != 0 else List[Float64]()
+    return fn_numbers(a[unsafe_offset=5 + k], q[unsafe_offset=48 + k]) if a[unsafe_offset=5 + k] != 0 else List[Float64]()
 
 
 def _given_zpk(a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> Zpk:
     var d = Zpk()
     d.z = _complex(_array(a, q, 0), String("z"))
     d.p = _complex(_array(a, q, 1), String("p"))
-    d.k = f[3]
+    d.k = f[unsafe_offset=3]
     return d^
 
 
 def _fs(q: FnIntPtr, f: _F64P, default: Float64) raises -> Float64:
     """fs, None being `default`."""
-    return default if q[45] == 0 else _fs_number(f)
+    return default if q[unsafe_offset=45] == 0 else _fs_number(f)
 
 
 def _fs_number(f: _F64P) raises -> Float64:
-    if not (f[0] > 0.0 and f[0] - f[0] == 0.0):
-        raise Error("ValueError: Sampling frequency fs must be positive and finite, got " + String(f[0]))
-    return f[0]
+    if not (f[unsafe_offset=0] > 0.0 and f[unsafe_offset=0] - f[unsafe_offset=0] == 0.0):
+        raise Error("ValueError: Sampling frequency fs must be positive and finite, got " + String(f[unsafe_offset=0]))
+    return f[unsafe_offset=0]
 
 
 # ---------------------------------------------------------------- the result
@@ -280,13 +280,13 @@ def _iir_result(d: Zpk, output: Int, analog: Bool) raises -> FnResult:
 
 
 def _iir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var ftype = FT_ELLIP if operation == FI_ELLIP else q[44]
-    var rp = f[1]
-    var rs = f[2]
+    var ftype = FT_ELLIP if operation == FI_ELLIP else q[unsafe_offset=44]
+    var rp = f[unsafe_offset=1]
+    var rs = f[unsafe_offset=2]
     var fs = _fs(q, f, 0.0)
     # ellip's two are required, bessel has none; iirfilter's may be None
-    var has_rp = operation == FI_ELLIP or (operation == FI_IIRFILTER and q[46] != 0)
-    var has_rs = operation == FI_ELLIP or (operation == FI_IIRFILTER and q[47] != 0)
+    var has_rp = operation == FI_ELLIP or (operation == FI_IIRFILTER and q[unsafe_offset=46] != 0)
+    var has_rs = operation == FI_ELLIP or (operation == FI_IIRFILTER and q[unsafe_offset=47] != 0)
     if has_rp and rp < 0.0:
         raise Error("ValueError: passband ripple (rp) must be positive")
     if has_rs and rs < 0.0:
@@ -297,9 +297,9 @@ def _iir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
         raise Error("ValueError: stopband attenuation (rs) must be provided to design a Chebyshev II filter.")
     if ftype == FT_ELLIP and not (has_rp and has_rs):
         raise Error("ValueError: Both rp and rs must be provided to design an elliptic filter.")
-    var analog = q[42] != 0
-    var wn = iir_check(q[40], _list(a, q, 0), rp, rs, q[41], analog, FT_BUTTER, fs, q[45] != 0)
-    return _iir_result(iir_zpk(ftype, q[40], wn, rp, rs, q[41], analog), q[43], analog)
+    var analog = q[unsafe_offset=42] != 0
+    var wn = iir_check(q[unsafe_offset=40], _list(a, q, 0), rp, rs, q[unsafe_offset=41], analog, FT_BUTTER, fs, q[unsafe_offset=45] != 0)
+    return _iir_result(iir_zpk(ftype, q[unsafe_offset=40], wn, rp, rs, q[unsafe_offset=41], analog), q[unsafe_offset=43], analog)
 
 
 def _order_result(order: Int, wn: List[Float64], zero: Bool) raises -> FnResult:
@@ -322,42 +322,42 @@ def _orders(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResu
         kind = FT_CHEBY2
     elif operation == FI_ELLIPORD:
         kind = FT_ELLIP
-    var found = iir_order(kind, _list(a, q, 0), _list(a, q, 1), f[1], f[2], q[42] != 0, _fs(q, f, 0.0), q[45] != 0)
+    var found = iir_order(kind, _list(a, q, 0), _list(a, q, 1), f[unsafe_offset=1], f[unsafe_offset=2], q[unsafe_offset=42] != 0, _fs(q, f, 0.0), q[unsafe_offset=45] != 0)
     return _order_result(found.order, found.wn, found.zero_order)
 
 
 def _iirdesign(a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var ftype = q[44]  # FT_BUTTER to FT_ELLIP: the row refuses the Bessel names, which have no order selection
+    var ftype = q[unsafe_offset=44]  # FT_BUTTER to FT_ELLIP: the row refuses the Bessel names, which have no order selection
     var wp = _list(a, q, 0)
     var ws = _list(a, q, 1)
-    var gpass = f[1]
-    var gstop = f[2]
-    var analog = q[42] != 0
+    var gpass = f[unsafe_offset=1]
+    var gstop = f[unsafe_offset=2]
+    var analog = q[unsafe_offset=42] != 0
     var fs = _fs(q, f, 0.0)
     if len(wp) == len(ws) and len(wp) >= 1 and len(wp) <= 2 and gpass > 0.0 and gstop > 0.0 and gpass <= gstop:
-        var limit = fs / 2.0 if q[45] != 0 else Float64(1.0)
+        var limit = fs / 2.0 if q[unsafe_offset=45] != 0 else Float64(1.0)
         for i in range(len(wp)):  # small-loop(one or two edges)
             if wp[i] <= 0.0 or ws[i] <= 0.0:
                 raise Error("ValueError: Values for wp, ws must be greater than 0")
         for i in range(len(wp)):  # small-loop(one or two edges)
             if not analog and (wp[i] >= limit or ws[i] >= limit):
-                if q[45] == 0:
+                if q[unsafe_offset=45] == 0:
                     raise Error("ValueError: Values for wp, ws must be less than 1")
                 raise Error("ValueError: Values for wp, ws must be less than fs/2 (fs=" + String(fs) + " -> fs/2="
                     + String(limit) + ")")
         if len(wp) == 2 and not ((ws[0] < wp[0] and wp[1] < ws[1]) or (wp[0] < ws[0] and ws[1] < wp[1])):
             raise Error("ValueError: Passband must lie strictly inside stopband or vice versa")
-    var found = iir_order(ftype, wp, ws, gpass, gstop, analog, fs, q[45] != 0)
+    var found = iir_order(ftype, wp, ws, gpass, gstop, analog, fs, q[unsafe_offset=45] != 0)
     var above = wp[0] >= ws[0]
     var btype = BT_HIGHPASS if above else BT_LOWPASS
     if len(wp) == 2:
         btype = BT_BANDPASS if above else BT_BANDSTOP
-    var wn = iir_check(found.order, found.wn, gpass, gstop, btype, analog, FT_BUTTER, fs, q[45] != 0)
-    return _iir_result(iir_zpk(ftype, found.order, wn, gpass, gstop, btype, analog), q[43], analog)
+    var wn = iir_check(found.order, found.wn, gpass, gstop, btype, analog, FT_BUTTER, fs, q[unsafe_offset=45] != 0)
+    return _iir_result(iir_zpk(ftype, found.order, wn, gpass, gstop, btype, analog), q[unsafe_offset=43], analog)
 
 
 def _prototype(operation: Int, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var ftype = q[44]
+    var ftype = q[unsafe_offset=44]
     if operation == FI_BUTTAP:
         ftype = FT_BUTTER
     elif operation == FI_CHEB1AP:
@@ -366,7 +366,7 @@ def _prototype(operation: Int, q: FnIntPtr, f: _F64P) raises -> FnResult:
         ftype = FT_CHEBY2
     elif operation == FI_ELLIPAP:
         ftype = FT_ELLIP
-    return _zpk_result(iir_analog_prototype(ftype, q[40], f[1], f[2]))
+    return _zpk_result(iir_analog_prototype(ftype, q[unsafe_offset=40], f[unsafe_offset=1], f[unsafe_offset=2]))
 
 
 def _change(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
@@ -379,11 +379,11 @@ def _change(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResu
     if operation == FI_BILINEAR:
         t = tf_bilinear(b, av, _fs_number(f))
     elif operation == FI_LP2LP:
-        t = tf_lowpass(b, av, f[1])
+        t = tf_lowpass(b, av, f[unsafe_offset=1])
     elif operation == FI_LP2HP:
-        t = tf_highpass(b, av, f[1])
+        t = tf_highpass(b, av, f[unsafe_offset=1])
     else:
-        t = tf_band(b, av, f[1], f[2], operation == FI_LP2BS)
+        t = tf_band(b, av, f[unsafe_offset=1], f[unsafe_offset=2], operation == FI_LP2BS)
     return _normal_result(t.b, 1, len(t.b), t.a)
 
 
@@ -398,25 +398,25 @@ def _change_zpk(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> Fn
         btype = BT_BANDPASS
     elif operation == FI_LP2BS_ZPK:
         btype = BT_BANDSTOP
-    return _zpk_result(zpk_change_band(d, btype, f[1], f[2]))
+    return _zpk_result(zpk_change_band(d, btype, f[unsafe_offset=1], f[unsafe_offset=2]))
 
 
 def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var numtaps = q[40]
+    var numtaps = q[unsafe_offset=40]
     var taps: List[Float64]
     if operation == FI_FIRWIN2:
         var nyq = 0.5 * _fs(q, f, 2.0)
         var window = List[Float64]()
         var form = fn_word_int(q, 51)
         if form == 1 and numtaps > 0:
-            window = window_made[_DEVICE](window_named(fn_text(a[4], q[52]), String("firwin2")), numtaps, True)
+            window = window_made[_DEVICE](window_named(fn_text(a[unsafe_offset=4], q[unsafe_offset=52]), String("firwin2")), numtaps, True)
         elif form != 0 and numtaps > 0:
-            window = point_window[_DEVICE](WinSpec(WIN_KAISER, f[4], Float64(0), 1, False), numtaps, True)
-        taps = fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[53], window, q[54] != 0, nyq)
+            window = point_window[_DEVICE](WinSpec(WIN_KAISER, f[unsafe_offset=4], Float64(0), 1, False), numtaps, True)
+        taps = fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[unsafe_offset=53], window, q[unsafe_offset=54] != 0, nyq)
     elif operation == FI_FIRLS:
         taps = fir_least_squares[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))
     else:
-        taps = fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[55], q[53], q[54],
+        taps = fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[unsafe_offset=55], q[unsafe_offset=53], q[unsafe_offset=54],
                                        _fs(q, f, 1.0))
     var r = _fields([String("taps")], [FN_F64])
     put_vector(r, 0, taps)
@@ -425,22 +425,22 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
 
 def _kaiser(operation: Int, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation == FI_KAISERORD:
-        var ripple = abs(f[1])
+        var ripple = abs(f[unsafe_offset=1])
         if ripple < 8.0:
             raise Error("ValueError: Requested maximum ripple attenuation " + String(ripple)
                 + " is too small for the Kaiser formula.")
-        if not (f[2] > 0.0):
-            raise Error("ValueError: mojolearn.signal.kaiserord: width must be positive, got " + String(f[2]))
+        if not (f[unsafe_offset=2] > 0.0):
+            raise Error("ValueError: mojolearn.signal.kaiserord: width must be positive, got " + String(f[unsafe_offset=2]))
         var r = _fields([String("numtaps"), String("beta")], [FN_I64, FN_F64])
-        put_int(r, 0, Int(ceil((ripple - 7.95) / 2.285 / m64(PI64, f[2]) + 1.0)))
+        put_int(r, 0, Int(ceil((ripple - 7.95) / 2.285 / m64(PI64, f[unsafe_offset=2]) + 1.0)))
         put_number(r, 1, kaiser_beta(ripple))
         return r^
     if operation == FI_KAISER_BETA:
         var r = _fields([String("beta")], [FN_F64])
-        put_number(r, 0, kaiser_beta(f[1]))
+        put_number(r, 0, kaiser_beta(f[unsafe_offset=1]))
         return r^
     var r = _fields([String("a")], [FN_F64])
-    put_number(r, 0, kaiser_atten(q[40], f[2]))
+    put_number(r, 0, kaiser_atten(q[unsafe_offset=40], f[unsafe_offset=2]))
     return r^
 
 
@@ -488,9 +488,9 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
             if s.outputs != 1:
                 raise Error("ValueError: mojolearn.signal.ss2zpk: the system has " + String(s.outputs)
                     + " outputs; its zeros are those of one output")
-            return _roots_result(state_roots(s, q[53]))
+            return _roots_result(state_roots(s, q[unsafe_offset=53]))
         var den = List[Float64]()
-        var num = states_tf(s, q[53], den)
+        var num = states_tf(s, q[unsafe_offset=53], den)
         var r = _fields([String("num"), String("den")], [FN_F64, FN_F64])
         put_f64(r, 0, num, [s.outputs, s.n + 1])
         put_vector(r, 1, den)
@@ -520,7 +520,7 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
     d.p = roots.p.copy()
     d.k = roots.k
     var count = 0
-    var sos = _sections(d, q[56], q[42] != 0, count)
+    var sos = _sections(d, q[unsafe_offset=56], q[unsafe_offset=42] != 0, count)
     var r = _fields([String("sos")], [FN_F64])
     put_f64(r, 0, sos, [count, 6])
     _bad(r, roots.bad)
@@ -529,7 +529,7 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
 
 def _fractions(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation == FI_UNIQUE_ROOTS:
-        var g = unique_groups(_complex(_array(a, q, 0), String("p")), f[1], q[55])
+        var g = unique_groups(_complex(_array(a, q, 0), String("p")), f[unsafe_offset=1], q[unsafe_offset=55])
         var real = True
         for i in range(len(g.roots)):  # small-loop(the groups)
             real = real and g.roots[i].im == 0.0
@@ -547,14 +547,14 @@ def _fractions(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnR
     var first = _complex(_array(a, q, 0), String("b"))
     var second = _complex(_array(a, q, 1), String("a"))
     if operation == FI_RESIDUE or operation == FI_RESIDUEZ:
-        var parts = partial_fractions(first, second, f[1], q[55], z_form)
+        var parts = partial_fractions(first, second, f[unsafe_offset=1], q[unsafe_offset=55], z_form)
         var all = List[List[C64]]()
         all.append(parts.r.copy())
         all.append(parts.p.copy())
         all.append(parts.k.copy())
         return _either([String("r"), String("p"), String("k")], all)
     var den = List[C64]()
-    var num = fractions_whole(first, second, _complex(_array(a, q, 2), String("k")), f[1], q[55], z_form, den)
+    var num = fractions_whole(first, second, _complex(_array(a, q, 2), String("k")), f[unsafe_offset=1], q[unsafe_offset=55], z_form, den)
     var both = List[List[C64]]()
     both.append(num.copy())
     both.append(den.copy())

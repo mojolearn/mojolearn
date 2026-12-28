@@ -405,7 +405,7 @@ def block_par(
             if lo >= hi:
                 return  # a trailing chunk past the last token: nothing to do
             var rows = hi - lo
-            var xc = copy_rows(xp[0], lo, hi, dm)
+            var xc = copy_rows(xp[unsafe_offset=0], lo, hi, dm)
             var n1 = rms_norm_fast(xc, tp[][tb], rows, dm)
             var q = List[Float32](length=rows * qw, fill=Float32(0.0))
             var k = List[Float32](length=rows * kw, fill=Float32(0.0))
@@ -469,8 +469,8 @@ def block_par(
         var hi = lo + chunk
         if hi > s:
             hi = s
-        var ksp = ksrc[0].unsafe_ptr()
-        var vsp = vsrc[0].unsafe_ptr()
+        var ksp = ksrc[unsafe_offset=0].unsafe_ptr()
+        var vsp = vsrc[unsafe_offset=0].unsafe_ptr()
         for j in range(lo, hi):
             for d in range(hd):
                 kpk.unsafe_store(h * hd * s + d * s + j, ftz(ksp.unsafe_load(j * kw + kvh * hd + d)))
@@ -495,7 +495,7 @@ def block_par(
             if lo >= hi:
                 return  # a trailing chunk past the last token: nothing to do
             var rows = hi - lo
-            var mchunk = mp[0].copy()  # empty: the fill is formed in the kernel
+            var mchunk = mp[unsafe_offset=0].copy()  # empty: the fill is formed in the kernel
             var ctx = List[Float32](length=rows * qw, fill=Float32(0.0))
             # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
             # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
@@ -504,7 +504,7 @@ def block_par(
             var vpack = List[Float32](length=s * hd, fill=Float32(0.0))
             var cell = List[Float32](length=rows * s, fill=Float32(0.0))
             var aweights = List[Float32](length=rows * s, fill=Float32(0.0))
-            var qsp = qtp[0].unsafe_ptr()
+            var qsp = qtp[unsafe_offset=0].unsafe_ptr()
             var qmp = qmat.unsafe_ptr()
             var kpp = kpack.unsafe_ptr()
             var vpp = vpack.unsafe_ptr()
@@ -518,7 +518,7 @@ def block_par(
                 gemm_nt_rows(qmat, kpack, s, hd, 0, rows, cell)
                 _softmax_head(cell, mchunk, rows, s, scale, aweights, lo)
                 _value_sum_head(aweights, vpack, rows, s, hd, qw, h, ctx, lo)
-            var xc = copy_rows(xp[0], lo, hi, dm)
+            var xc = copy_rows(xp[unsafe_offset=0], lo, hi, dm)
             var o = List[Float32](length=rows * dm, fill=Float32(0.0))
             gemm_w(ctx, tp[][tb + 4], dm, qw, 0, rows, o)
             var r1 = _residual_add(xc, o)
@@ -610,7 +610,7 @@ def head_rows_par(
             if lo >= hi:
                 return  # a trailing chunk past the last token: nothing to do
             var part = List[Float32](length=(hi - lo) * vocab, fill=Float32(0.0))
-            gemm_w(hp[0], wp[][head_index], vocab, dm, lo, hi, part, reverse)
+            gemm_w(hp[unsafe_offset=0], wp[][head_index], vocab, dm, lo, hi, part, reverse)
             for i in range((hi - lo) * vocab):
                 op.unsafe_store(lo * vocab + i, part[i])
         except:
@@ -732,7 +732,7 @@ def byte_host_fast_tensors(params: List[Float32], config: ByteConfig) raises -> 
         var lo = ulop.unsafe_load(t)
         var hi = uhip.unsafe_load(t)
         var src = pp.unsafe_offset(tlop.unsafe_load(j))
-        var dst = rebind[GhrPtr](op[j].unsafe_ptr())
+        var dst = rebind[GhrPtr](op[unsafe_offset=j].unsafe_ptr())
         if kp.unsafe_load(j) == 0:
             var i = lo
             while i + HOST_FW_P <= hi:

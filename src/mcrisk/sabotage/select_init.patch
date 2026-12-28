@@ -2,11 +2,11 @@ diff --git a/mcrisk/reduce.mojo b/mcrisk/reduce.mojo
 --- a/mcrisk/reduce.mojo
 +++ b/mcrisk/reduce.mojo
 @@ -74,7 +74,7 @@
-     state[2 * c] = UInt32(0)
-     state[2 * c + 1] = UInt32(0)
-     less[c] = Int32(0)
--    kk[c] = Int32(k)
-+    kk[c] = Int32(k + 1)  # SABOTAGE (coverage-mcrisk-select-init)
+     state[unsafe_offset=2 * c] = UInt32(0)
+     state[unsafe_offset=2 * c + 1] = UInt32(0)
+     less[unsafe_offset=c] = Int32(0)
+-    kk[unsafe_offset=c] = Int32(k)
++    kk[unsafe_offset=c] = Int32(k + 1)  # SABOTAGE (coverage-mcrisk-select-init)
  
  
  @always_inline

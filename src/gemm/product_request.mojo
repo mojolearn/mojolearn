@@ -29,8 +29,8 @@ def product_request_extents(
     if len(sa) != 2 or len(sb) != 2:
         raise Error("ValueError: " + who + ": a and b must each have two axes, got a.shape=" + f5_shape_text(sa)
             + " and b.shape=" + f5_shape_text(sb))
-    var ta = q[transpose_a] != 0
-    var tb = q[transpose_b] != 0
+    var ta = q[unsafe_offset=transpose_a] != 0
+    var tb = q[unsafe_offset=transpose_b] != 0
     if ta and tb:
         raise Error("ValueError: " + who + ": transpose_a and transpose_b together is not one of the three products"
             + " served (a @ b, a @ b.T, a.T @ b); write (b @ a).T with the flags swapped")

@@ -5,8 +5,8 @@ diff --git a/optimize/ipm_body.mojo b/optimize/ipm_body.mojo
          # the marginals of the vertex: the optimal basis's prices (d fun / d b), consistent with x, as HiGHS reports
          # after its crossover (lane w747a: was the interior iterate y / tau beside a vertex x)
          for i in range(m):  # native data loop (over the constraint rows)
--            db[i] = dcanon(w2[L.pi + i])
-+            db[i] = dcanon(db[i])  # SABOTAGE (w747a-ipm-crossover-interior-duals): the interior iterate's stay
+-            db[unsafe_offset=i] = dcanon(w2[unsafe_offset=L.pi + i])
++            db[unsafe_offset=i] = dcanon(db[unsafe_offset=i])  # SABOTAGE (w747a-ipm-crossover-interior-duals): the interior iterate's stay
 
 
  @always_inline

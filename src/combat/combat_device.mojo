@@ -107,7 +107,7 @@ def k_cb_delta(s: DP, order: IP, bounds: IP, b: Int32, d: Int32, mean_only: Int3
     if cell >= Int(b) * Int(d):
         return
     if mean_only != 0:
-        delta[cell] = D64_ONE
+        delta[unsafe_offset=cell] = D64_ONE
     else:
         delta_body(cell, s, order, bounds, Int(d), delta)
 
@@ -124,7 +124,7 @@ def k_cb_copy(src: DP, dst: DP, count: Int32):
     var i = _tid()
     if i >= Int(count):
         return
-    dst[i] = src[i]
+    dst[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 def k_cb_eb_step(s: DP, order: IP, bounds: IP, b: Int32, d: Int32, gamma_hat: DP, gamma_bar: DP, t2: DP,
@@ -162,8 +162,8 @@ def k_cb_ref(gamma_star: DP, delta_star: DP, ref_i: Int32, d: Int32):
     var f = _tid()
     if f >= Int(d):
         return
-    gamma_star[Int(ref_i) * Int(d) + f] = D64_ZERO
-    delta_star[Int(ref_i) * Int(d) + f] = D64_ONE
+    gamma_star[unsafe_offset=Int(ref_i) * Int(d) + f] = D64_ZERO
+    delta_star[unsafe_offset=Int(ref_i) * Int(d) + f] = D64_ONE
 
 
 def k_cb_adjust(s: DP, design: DP, q: Int32, b: Int32, n: Int32, d: Int32, gamma_star: DP, delta_star: DP,

@@ -127,7 +127,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(the bytes of one method name or library path, once per check)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -243,9 +243,9 @@ def _fit_both_twin(handle: Int) raises -> Int:
 def _check(a: _IntP, q: _IntP) raises -> String:
     """The check of state q[7] (module note); fit_both on a twin where Python fits one (`_fit_both_twin`)."""
     # (a fast library refuses before any fit: no twin is made for it)
-    var twin = _fit_both_twin(q[7]) if q[8] != 0 and a[4] != 0 and MEMBER_ROUTE_MODE == 1 else 0
+    var twin = _fit_both_twin(q[unsafe_offset=7]) if q[unsafe_offset=8] != 0 and a[unsafe_offset=4] != 0 and MEMBER_ROUTE_MODE == 1 else 0
     if twin == 0:
-        return _check_on(a, q, q[7])
+        return _check_on(a, q, q[unsafe_offset=7])
     try:
         var text = _check_on(a, q, twin)
         _free_twin(twin)
@@ -278,10 +278,10 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     if entry[].record.index < 0:
         raise Error("TypeError: check: the estimator must be a Mojolearn estimator made by name (a state of"
                     + " mojolearn_estimator_new_named, a loaded model or a clone)")
-    var given_method = a[2] != 0
-    var method = _text_at(a[2], q[5]) if given_method else String("")
-    var fit_given = a[4] != 0
-    var fit_both = q[8] != 0
+    var given_method = a[unsafe_offset=2] != 0
+    var method = _text_at(a[unsafe_offset=2], q[unsafe_offset=5]) if given_method else String("")
+    var fit_given = a[unsafe_offset=4] != 0
+    var fit_both = q[unsafe_offset=8] != 0
     var head = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": false, \"estimator\": " + (
         np_json_text(name))
     var form = String("fit-both") if fit_both else String("fitted-model")
@@ -305,7 +305,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
         # before the default methods. Python builds each side's estimator anew from the parameters (`on_device(est,
         # device, fitted=False)`, `rebuilt`): the twin of `_check`, made here when fit_both was not asked (when it was,
         # `_check` made it). CARE: one compare for every other class, once per check
-        var twin = _fit_both_twin(handle) if q[8] == 0 and a[4] != 0 else 0
+        var twin = _fit_both_twin(handle) if q[unsafe_offset=8] == 0 and a[unsafe_offset=4] != 0 else 0
         if twin == 0:
             return _check_fitted(a, q, handle, head)
         try:
@@ -358,9 +358,9 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
         # built on device='cpu'")
         return head + ", \"reason\": " + np_json_text(name + " has no get_params, so the same estimator cannot be "
             + "built on device='" + (String("gpu") if MEMBER_ROUTE_COLUMN_HOST else String("cpu")) + "'") + "}"
-    var rows = q[1]
-    var cols = q[2] if q[4] >= 2 else 1
-    var x_dtype = q[3]
+    var rows = q[unsafe_offset=1]
+    var cols = q[unsafe_offset=2] if q[unsafe_offset=4] >= 2 else 1
+    var x_dtype = q[unsafe_offset=3]
     var flags = (m.query + 1) if m.query >= 0 else 0
     var rank0 = _out_rank(m, cols)
     # ---- the fit arguments (Python's tuple of fit arguments: X[, y]), read once
@@ -373,22 +373,22 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     var fy_cols = 1
     var fy_dtype = 0
     if fit_given:
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[4])
-        var items = Int(w[0])
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])
+        var items = Int(w[unsafe_offset=0])
         if items < 1 or items > 2:
             raise Error("TypeError: check: fit holds the arguments of fit: (X,) or (X, y), got " + String(items)
                         + " arrays")
-        var fx_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4]))
-        fx_address = Int(w[1])
-        fx_rows = Int(fx_block[1]) if Int(fx_block[0]) >= 1 else 0
-        fx_cols = Int(w[2]) if Int(fx_block[0]) >= 2 else 1
-        fx_dtype = Int(w[3])
+        var fx_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=4]))
+        fx_address = Int(w[unsafe_offset=1])
+        fx_rows = Int(fx_block[unsafe_offset=1]) if Int(fx_block[unsafe_offset=0]) >= 1 else 0
+        fx_cols = Int(w[unsafe_offset=2]) if Int(fx_block[unsafe_offset=0]) >= 2 else 1
+        fx_dtype = Int(w[unsafe_offset=3])
         if items == 2:
-            var fy_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[8]))
-            fy_address = Int(w[5])
-            fy_rows = Int(fy_block[1]) if Int(fy_block[0]) >= 1 else 0
-            fy_cols = Int(w[6]) if Int(fy_block[0]) >= 2 else 1
-            fy_dtype = Int(w[7])
+            var fy_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=8]))
+            fy_address = Int(w[unsafe_offset=5])
+            fy_rows = Int(fy_block[unsafe_offset=1]) if Int(fy_block[unsafe_offset=0]) >= 1 else 0
+            fy_cols = Int(w[unsafe_offset=6]) if Int(fy_block[unsafe_offset=0]) >= 2 else 1
+            fy_dtype = Int(w[unsafe_offset=7])
     var classes = MEMBER_CLASSES_LABELS if record.role == SCHEMA_ESTIMATOR_CLASSIFIER else 0
     # ---- fit_both (lane misc-b2; Python's `_cap_rows`, `rebuilt` / `on_device(fitted=False)`): both sides fit the
     # first max_rows rows (None or 0: all of them; Python's a[:max_rows] of every argument with X's row count), each
@@ -400,9 +400,9 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
         var given_rows = fx_rows
         var used = fx_rows
         var reported = fx_rows
-        if q[9] != CHECK_NONE and q[9] != 0 and fx_rows > q[9]:
-            reported = q[9]
-            used = q[9] if q[9] > 0 else max(fx_rows + q[9], 0)  # Python's slice of a negative max_rows
+        if q[unsafe_offset=9] != CHECK_NONE and q[unsafe_offset=9] != 0 and fx_rows > q[unsafe_offset=9]:
+            reported = q[unsafe_offset=9]
+            used = q[unsafe_offset=9] if q[unsafe_offset=9] > 0 else max(fx_rows + q[unsafe_offset=9], 0)  # Python's slice of a negative max_rows
         if fy_rows == fx_rows:
             fy_rows = used
         fx_rows = used
@@ -441,7 +441,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     activity_begin()
     var t0 = perf_counter_ns()
     var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = MemberMatrix(a[1], rows, cols, x_dtype)
+    call.x = MemberMatrix(a[unsafe_offset=1], rows, cols, x_dtype)
     call.dst = MemberMatrix(Int(here.unsafe_ptr()), out_rows, out_cols, out_dtype)
     call.flags = 0
     if m.query >= 0:
@@ -460,7 +460,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, fit_wall)
     var fitted_here = String("true") if fit_given else String("false")
     # ---- the other library
-    var path = cpu_library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    var path = cpu_library_path(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]) if a[unsafe_offset=3] != 0 else String(""))
     if path.byte_length() == 0:
         _ = here
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -560,7 +560,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
             activity_begin()
             var u0 = perf_counter_ns()
             var rc = library.get_function[Int]("mojolearn_member_call")(
-                family, state, m.op, a[1], rows, cols, x_dtype, 0, 0, 0, 0, 0, 0, 0,
+                family, state, m.op, a[unsafe_offset=1], rows, cols, x_dtype, 0, 0, 0, 0, 0, 0, 0,
                 Int(there.unsafe_ptr()), shape[0], shape[1], o_dtype, flags, 0)
             var u1 = perf_counter_ns()
             var there_activity = runtime_activity_json(activity_end())
@@ -603,19 +603,19 @@ def _doubles_of(address: Int, count: Int, dtype: Int) -> List[Float64]:
     if code == MEMBER_F64:
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # small-loop(one fit keyword's elements, once per check)
-            values.append(src[i])
+            values.append(src[unsafe_offset=i])
     elif code == MEMBER_I64:
         var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # small-loop(one fit keyword's elements, once per check)
-            values.append(Float64(src[i]))
+            values.append(Float64(src[unsafe_offset=i]))
     elif code == MEMBER_I32:
         var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # small-loop(one fit keyword's elements, once per check)
-            values.append(Float64(src[i]))
+            values.append(Float64(src[unsafe_offset=i]))
     else:
         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # small-loop(one fit keyword's elements, once per check)
-            values.append(Float64(src[i]))
+            values.append(Float64(src[unsafe_offset=i]))
     return values^
 
 
@@ -651,12 +651,12 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     ref m = e.methods[e.check_fit_method]
     var method_json = np_json_text(String(CHECK_FITTED_STATE))
     var head = head0 + ", \"method\": " + method_json + ", \"form\": \"fit-both\""
-    if a[4] == 0:
+    if a[unsafe_offset=4] == 0:
         return head + ", \"reason\": " + np_json_text(name + " answers from its fit: pass fit=(the arguments of "
             + name + "." + m.name + ") and the fit runs on each side") + "}"
     # ---- the fit tuple (core/function_call.mojo's ARRAY LIST table: n, then per item address, cols, dtype, shape)
-    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[4])
-    var items = Int(w[0])
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])
+    var items = Int(w[unsafe_offset=0])
     var n_args = len(e.check_fit_arguments)
     if items < 1 or items > n_args:
         var listed = String("")
@@ -670,20 +670,20 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     var dtype_of = List[Int]()
     var rank_of = List[Int]()
     for i in range(items):  # small-loop(the fit's arguments, once per check)
-        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4 + 4 * i]))
-        var rank = Int(block[0])
-        at.append(Int(w[1 + 4 * i]))
+        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=4 + 4 * i]))
+        var rank = Int(block[unsafe_offset=0])
+        at.append(Int(w[unsafe_offset=1 + 4 * i]))
         rank_of.append(rank)
-        rows_of.append(Int(block[1]) if rank >= 1 else 1)
-        cols_of.append(Int(w[2 + 4 * i]) if rank >= 2 else 1)
-        dtype_of.append(Int(w[3 + 4 * i]))
+        rows_of.append(Int(block[unsafe_offset=1]) if rank >= 1 else 1)
+        cols_of.append(Int(w[unsafe_offset=2 + 4 * i]) if rank >= 2 else 1)
+        dtype_of.append(Int(w[unsafe_offset=3 + 4 * i]))
     # Python's `_cap_rows`: every argument with the first argument's row count cut to its first max_rows rows
     var given_rows = rows_of[0]
     var used = given_rows
     var reported = given_rows
-    if q[9] != CHECK_NONE and q[9] != 0 and given_rows > q[9]:
-        reported = q[9]
-        used = q[9] if q[9] > 0 else max(given_rows + q[9], 0)  # Python's slice of a negative max_rows
+    if q[unsafe_offset=9] != CHECK_NONE and q[unsafe_offset=9] != 0 and given_rows > q[unsafe_offset=9]:
+        reported = q[unsafe_offset=9]
+        used = q[unsafe_offset=9] if q[unsafe_offset=9] > 0 else max(given_rows + q[unsafe_offset=9], 0)  # Python's slice of a negative max_rows
     for i in range(items):  # small-loop(the fit's arguments, once per check)
         if rank_of[i] >= 1 and rows_of[i] == given_rows:
             rows_of[i] = used
@@ -775,7 +775,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     var here_json = _side_json(this_side, _seconds(f1, f2), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, _seconds(f0, f1))
     # ---- the other library (the same opening, column and mode checks as the plain form)
-    var path = cpu_library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    var path = cpu_library_path(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]) if a[unsafe_offset=3] != 0 else String(""))
     if path.byte_length() == 0:
         _ = here_held
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -983,12 +983,12 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
         return head + ", \"reason\": " + np_json_text(name + " was built from a plan and its weights, which the "
             + "other library cannot read: check hands a model over by its source path; load it with "
             + record.name + ".load(path)") + "}"
-    var rows = q[1]
-    var rank = q[4]
-    var cols = q[2] if rank >= 2 else 1
-    var x_dtype = q[3]
+    var rows = q[unsafe_offset=1]
+    var rank = q[unsafe_offset=4]
+    var cols = q[unsafe_offset=2] if rank >= 2 else 1
+    var x_dtype = q[unsafe_offset=3]
     # the one array, lent as given (no copy): its address, rank, extents and dtype, in the C array-block form
-    var ptrs: List[Int] = [a[1]]
+    var ptrs: List[Int] = [a[unsafe_offset=1]]
     var dims = List[Int64]()
     dims.append(Int64(rows))
     if rank >= 2:
@@ -1029,7 +1029,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, String(""))
     # ---- the other library (the same opening, column and mode checks as the plain form)
-    var path = cpu_library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    var path = cpu_library_path(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]) if a[unsafe_offset=3] != 0 else String(""))
     if path.byte_length() == 0:
         _ = kept
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -1192,23 +1192,23 @@ def check_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var q = _IntP(unsafe_from_address=pp)
         if operation != CHECK_OP_CHECK:
             raise Error("RuntimeError: unknown check operation " + String(operation))
-        if q[1] > 0 and not a[1]:
+        if q[unsafe_offset=1] > 0 and not a[unsafe_offset=1]:
             raise Error("RuntimeError: check entry: X is not lent")
         var text: String
-        if q[10] == CHECK_FORM_RESULT_OBJECT:
-            text = check_result_object_text(_text_at(a[3], q[6]), a[2] != 0, _text_at(a[2], q[5]))
-        elif q[7] == 0:
+        if q[unsafe_offset=10] == CHECK_FORM_RESULT_OBJECT:
+            text = check_result_object_text(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]), a[unsafe_offset=2] != 0, _text_at(a[unsafe_offset=2], q[unsafe_offset=5]))
+        elif q[unsafe_offset=7] == 0:
             # lane wire6 (genfix3 G3-4): check(None, X): the old package answered the ran-false report of a "NoneType"
             # (no method to call on None), never a refusal of the missing state
-            text = check_result_object_text(String("NoneType"), a[2] != 0, _text_at(a[2], q[5]))
+            text = check_result_object_text(String("NoneType"), a[unsafe_offset=2] != 0, _text_at(a[unsafe_offset=2], q[unsafe_offset=5]))
         else:
             text = _check(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: check entry: the answer has " + String(length) + " bytes, the buffer holds "
-                + String(q[0]))
-        var dst = _U8P(unsafe_from_address=a[0])
+                + String(q[unsafe_offset=0]))
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
         unsafe_memcpy(dest=dst, src=src, count=length)
         _ = bytes

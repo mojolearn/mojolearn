@@ -628,7 +628,7 @@ def agn_permutation_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, npm
             var rows = min(Rd, n - r0)
             var sp: List[Int] = [rows, nb, d, npm, r0, req.seed]
             _ = xt_pshap_dsynth(glue, req.x + 4 * r0 * d, req.bg, syn, t0, sp)
-            var nv = Int(_I64(unsafe_from_address=t0)[0])
+            var nv = Int(_I64(unsafe_from_address=t0)[unsafe_offset=0])
             if nv < 0 or nv > rows * mm * nb:
                 raise Error("RuntimeError: x_trees_pshap_dsynth returned an invalid row count")
             # The model on the first nv rows of the buffer (read in place).

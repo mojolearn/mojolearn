@@ -21,7 +21,7 @@ index 80f103cbab..694b2e556d 100644
 +                row_den = saved.p1
              var up = upstream
              if saved.i3 == 1:
-                 up = saved.p3 + 1
+                 up = saved.p3.unsafe_offset(1)
 @@ -152,10 +158,10 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
                      lm_head_ignore_factor_host(up, saved.p3, upstream, saved.i0)
              comptime if E.IS_DEVICE:

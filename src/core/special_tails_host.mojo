@@ -46,7 +46,7 @@ def _host_special[OP: Int](aa: Int):
     var o1 = request_words(aa, 2)
     var o2 = request_words(aa, 3)
     var dst = request_words(aa, 7)
-    var n = Int(plan[TP_N])
+    var n = Int(plan[unsafe_offset=TP_N])
     if n <= 0:
         return
     var chunks = (n + TAILS_HOST_CHUNK - 1) // TAILS_HOST_CHUNK
@@ -105,7 +105,7 @@ def special_tails_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int,
         if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.special tails (host): the request layout differs")
         _host_dispatch[RANGE](operation, aa)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

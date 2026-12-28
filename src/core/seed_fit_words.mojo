@@ -196,10 +196,10 @@ def seed_keys_given(params: Int, count: Int) -> List[Int64]:
     if params == 0 or count < 3:
         return seeds^
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
-    if words[0] != SEED_KEY_MARK or Int(words[1]) != count - 2:
+    if words[unsafe_offset=0] != SEED_KEY_MARK or Int(words[unsafe_offset=1]) != count - 2:
         return seeds^
     for i in range(count - 2):  # small-loop(one seed per stream below it)
-        seeds.append(Int64(Int(words[2 + i])))
+        seeds.append(Int64(Int(words[unsafe_offset=2 + i])))
     return seeds^
 
 

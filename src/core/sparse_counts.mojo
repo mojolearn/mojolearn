@@ -24,16 +24,16 @@ def sparse_counts_check(address: Int, est: String) raises:
     CSR / CSC `pointers` must hold major + 1 words exactly, `indices` and `data` (when lent) at least nnz; COO's row,
     column and data arrays at least nnz. Nothing for a descriptor without the flag (one load and one AND)."""
     var w = _SC_I64P(unsafe_from_address=address)
-    if (Int(w[10]) & SPARSE_COUNTED) == 0:
+    if (Int(w[unsafe_offset=10]) & SPARSE_COUNTED) == 0:
         return
-    var layout = Int(w[0])
-    var nnz = Int(w[3])
-    var data = Int(w[4])
-    var indices = Int(w[6])
-    var pointers = Int(w[8])
-    var pointer_count = Int(w[SPARSE_COUNT_WORD])
-    var index_count = Int(w[SPARSE_COUNT_WORD + 1])
-    var data_count = Int(w[SPARSE_COUNT_WORD + 2])
+    var layout = Int(w[unsafe_offset=0])
+    var nnz = Int(w[unsafe_offset=3])
+    var data = Int(w[unsafe_offset=4])
+    var indices = Int(w[unsafe_offset=6])
+    var pointers = Int(w[unsafe_offset=8])
+    var pointer_count = Int(w[unsafe_offset=SPARSE_COUNT_WORD])
+    var index_count = Int(w[unsafe_offset=SPARSE_COUNT_WORD + 1])
+    var data_count = Int(w[unsafe_offset=SPARSE_COUNT_WORD + 2])
     # The words name the counts given and the counts needed (the adapters that checked these lengths themselves said
     # them: R "the p slot does not hold <n> pointers", Go "a <r> x <c> CSR has <p> row pointers, <i> indices and <d>
     # values"), so the user loses nothing now that the core alone refuses. The words are built only on a refusal
@@ -49,7 +49,7 @@ def sparse_counts_check(address: Int, est: String) raises:
         _same_counts(pointers != 0 and indices != 0, pointer_count, index_count, est, "COO", "rows", "cols")
         _same_counts(indices != 0 and data != 0, index_count, data_count, est, "COO", "cols", "values")
         return
-    var major = Int(w[1]) if layout == 1 else Int(w[2])
+    var major = Int(w[unsafe_offset=1]) if layout == 1 else Int(w[unsafe_offset=2])
     if pointers != 0 and pointer_count != major + 1:
         var noun = String("CSR") if layout == 1 else String("CSC")
         var axis = String(" rows") if layout == 1 else String(" columns")

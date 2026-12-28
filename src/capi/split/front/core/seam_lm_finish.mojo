@@ -9,7 +9,7 @@ from core.split_unit_names import SPLIT_UNIT_LMBYTE
 
 
 def seam_byte_lm_config_finish(kind: Int, mut words: List[Float64]) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=words))]
+    var addresses: List[Int] = [Int(Pointer(to=words))]
     var ints: List[Int] = [kind]
     _ = split_unit_seam(SPLIT_UNIT_LMBYTE, SEAM_BYTE_LM_CONFIG_FINISH, addresses, ints^)
     _ = words

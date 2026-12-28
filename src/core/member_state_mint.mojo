@@ -284,8 +284,8 @@ def member_state_outputs_from(entry: MemberStatePtr, handle: Int, method: Schema
         elif taken_words and call.out_states != 0:
             if later < call.out_state_count:
                 var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
-                kind = Int(pairs[2 * later])
-                member_handle = Int(pairs[2 * later + 1])
+                kind = Int(pairs[unsafe_offset=2 * later])
+                member_handle = Int(pairs[unsafe_offset=2 * later + 1])
             later += 1
         elif k < len(method.out_blocks) and method.out_blocks[k] >= 0:
             var export = MemberCall(plan.route, entry[].state)
@@ -293,8 +293,8 @@ def member_state_outputs_from(entry: MemberStatePtr, handle: Int, method: Schema
             _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
             if export.block >= 0 and export.dst.given():
                 var pair = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
-                kind = Int(pair[0])
-                member_handle = Int(pair[1])
+                kind = Int(pair[unsafe_offset=0])
+                member_handle = Int(pair[unsafe_offset=1])
         if member_handle == 0:
             continue  # an output its cond did not write (`out_when`) or the member made none this call
         var holds = List[Int]()
@@ -323,16 +323,16 @@ def member_state_outputs_from(entry: MemberStatePtr, handle: Int, method: Schema
         if len(holds) > 0:
             _output_values(made, holds, keys, values)
         minted.append(made)
-        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[unsafe_offset=k] if k < n_dst and dsts != 0 else 0
         if dst != 0:
             var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            words[0] = Int64(out_family)
-            words[1] = Int64(made)
+            words[unsafe_offset=0] = Int64(out_family)
+            words[unsafe_offset=1] = Int64(made)
         else:
             var bytes = List[UInt8](length=16, fill=UInt8(0))
             var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-            words[0] = Int64(out_family)
-            words[1] = Int64(made)
+            words[unsafe_offset=0] = Int64(out_family)
+            words[unsafe_offset=1] = Int64(made)
             var name = method.out_names[k].copy() if k < len(method.out_names) else String("state")
             kept.append(ResultArray(name^, MEMBER_I64, 1, 2, 0, bytes^))
     return minted^

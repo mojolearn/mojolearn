@@ -80,7 +80,7 @@ def _file_floats(ff: Int, nf: Int) raises -> List[Float64]:
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     var result = List[Float64](capacity=nf)
     for i in range(nf):  # driver-loop: over model description scalars
-        result.append(source[i])
+        result.append(source[unsafe_offset=i])
     return result^
 
 
@@ -90,7 +90,7 @@ def _file_text(address: Int, count: Int) raises -> String:
     var source = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var bytes = List[UInt8](capacity=count)
     for i in range(count):  # driver-loop: over the bytes of one path or name
-        bytes.append(source[i])
+        bytes.append(source[unsafe_offset=i])
     # THE TEXT RULE (core/text_utf8.mojo): a path or a source tensor name is checked as UTF-8 once, here; refused,
     # never repaired (two different tensor names must not become one)
     if text_utf8_first_invalid(address, count) >= 0:
@@ -106,7 +106,7 @@ def _file_put_text(text: String, address: Int, at: Int, capacity: Int) raises ->
         raise Error("native model file: the text result buffer is too small")
     var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(count):  # driver-loop: over the bytes of one digest or kind name
-        dst[at + i] = bytes[i]
+        dst[unsafe_offset=at + i] = bytes[i]
     return count
 
 
@@ -159,24 +159,24 @@ def model_file_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         if addresses[2] == 0:
             raise Error("native model file: null scalar result buffer")
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addresses[2])
-        words[0] = 1 if info.is_export else 0
-        words[1] = layer_count
-        words[2] = n_ints
-        words[3] = n_floats
+        words[unsafe_offset=0] = 1 if info.is_export else 0
+        words[unsafe_offset=1] = layer_count
+        words[unsafe_offset=2] = n_ints
+        words[unsafe_offset=3] = n_floats
         for i in range(3 * layer_count):  # driver-loop: over layer description words
-            words[4 + i] = info.layer_ints[i]
+            words[unsafe_offset=4 + i] = info.layer_ints[i]
         for i in range(n_ints):  # driver-loop: over checkpoint option words
-            words[4 + 3 * layer_count + i] = info.ints[i]
+            words[unsafe_offset=4 + 3 * layer_count + i] = info.ints[i]
         var at = 4 + 3 * layer_count + n_ints
         for i in range(n_args):  # driver-loop: over layer argument words
-            words[at + i] = info.layer_args[i]
-        words[at + n_args] = n_sample
+            words[unsafe_offset=at + i] = info.layer_args[i]
+        words[unsafe_offset=at + n_args] = n_sample
         for k in range(n_sample):  # small-loop(at most RN_MAX_RANK - 1 sample axes)
-            words[at + n_args + 1 + k] = info.sample[k]
+            words[unsafe_offset=at + n_args + 1 + k] = info.sample[k]
         for i in range(layer_count):  # driver-loop: over layer scalars
-            scalars[i] = info.layer_floats[i]
+            scalars[unsafe_offset=i] = info.layer_floats[i]
         for i in range(n_floats):  # driver-loop: over checkpoint option floats
-            scalars[layer_count + i] = info.floats[i]
+            scalars[unsafe_offset=layer_count + i] = info.floats[i]
         return layer_count
     if op == MODEL_LOAD_CHECKPOINT:
         # lane stream-fits: an eighth address, centered RMSprop's third optimizer state buffer
@@ -206,16 +206,16 @@ def model_file_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         var lengths = _file_word_out(addresses[2])
         var kind_bytes = _file_put_text(described[0], addresses[1], 0, ints[1])
         var hash_bytes = _file_put_text(described[1], addresses[1], kind_bytes, ints[1])
-        lengths[0] = kind_bytes
-        lengths[1] = hash_bytes
+        lengths[unsafe_offset=0] = kind_bytes
+        lengths[unsafe_offset=1] = hash_bytes
         return kind_bytes + hash_bytes
     if op == MODEL_N_PARAMS:
         if na != 1:
             raise Error("native model file: invalid parameter count descriptor")
         var counts = model_counts_native(ints, _file_floats(ff, nf))
         var counted = _file_word_out(addresses[0])
-        counted[0] = counts[0]
-        counted[1] = counts[1]
+        counted[unsafe_offset=0] = counts[0]
+        counted[unsafe_offset=1] = counts[1]
         return counts[0]
     raise Error("native model: unknown operation")
 
@@ -243,9 +243,9 @@ def model_import_execute[E: Exec](mut ex: E, aa: Int, na: Int, pp: Int, np: Int,
     var spec = parse_model(_file_words(ints, 3, n_prog), model_float_words(_file_floats(ff, nf)))
     model_import_params(ex, spec, _file_words(ints, 3 + n_prog, n_recs), names, fptr_word(addresses[0], "params"))
     var counted = _file_word_out(addresses[2])
-    counted[0] = spec.n_params
-    counted[1] = spec.out_features()
-    counted[2] = spec.n_inputs
+    counted[unsafe_offset=0] = spec.n_params
+    counted[unsafe_offset=1] = spec.out_features()
+    counted[unsafe_offset=2] = spec.n_inputs
     return spec.n_params
 
 

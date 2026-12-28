@@ -50,7 +50,7 @@ def _host_run[DIST: Int, FAMILY: Int](aa: Int, kind: Int):
     var o5 = request_words(aa, 6)
     var o6 = request_words(aa, 8)
     var dst = request_words(aa, 7)
-    var n = Int(plan[TP_N])
+    var n = Int(plan[unsafe_offset=TP_N])
     if n <= 0:
         return
     # (lane w803) a summary of a row of core/contin_laws.mojo may be three hundred quantiles too
@@ -122,7 +122,7 @@ def stats_dist_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np
         if na != STATS_DIST_RUN_ADDRESSES or np != STATS_DIST_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.stats distributions (host): the request layout differs")
         _host_dispatch[RANGE](operation, aa)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

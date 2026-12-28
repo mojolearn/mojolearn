@@ -268,7 +268,7 @@ def linalg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: I
             raise Error("linalg native ABI: invalid result or scalar span")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = linalg_native_operation(op, a, p)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = linalg_native_operation(op, a, p)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

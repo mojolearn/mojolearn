@@ -127,12 +127,12 @@ def gpc_likelihood_device(
         gpc_validate_labels(target, n)
         var dy = _upload(ctx, target)
         if resume:
-            ctx.enqueue_copy(dst_buf=scratch.df, src_ptr=f32_ptr(modes) + m * n)
+            ctx.enqueue_copy(dst_buf=scratch.df, src_ptr=f32_ptr(modes).unsafe_offset(m * n))
         var run = gpc_newton_host_loop(ctx, scratch, dk, dy, db, ws, dwork, dgw, dpi, dwsr, n, cap, resume)
         if gpc_newton_warm(max_iter_predict):
             _ = gpc_newton_host_loop(ctx, scratch, dk, dy, db, ws, dwork, dgw, dpi, dwsr, n, cap, True)
         if modes != 0:
-            ctx.enqueue_copy(dst_ptr=f32_ptr(modes) + m * n, src_buf=scratch.df)
+            ctx.enqueue_copy(dst_ptr=f32_ptr(modes).unsafe_offset(m * n), src_buf=scratch.df)
         lml.append(run.lml)
         if n_free > 0:
             var work = GPCGradientScratch(ctx, n, n_free)

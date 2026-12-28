@@ -141,11 +141,11 @@ def lmhead_gp_host_forward_into(
     var lb = rebind[_P](leaf_b.unsafe_ptr())
     for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):  # driver-loop: over logit panels
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
-        gemm_host_rows_into(hp, wp + chunk0 * width, pp, OP_NT, rows, n, width)
+        gemm_host_rows_into(hp, wp.unsafe_offset(chunk0 * width), pp, OP_NT, rows, n, width)
         _host_max_pass(lg, mx, rows, n, chunk0 == 0)
     for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):  # driver-loop: over logit panels
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
-        gemm_host_rows_into(hp, wp + chunk0 * width, pp, OP_NT, rows, n, width)
+        gemm_host_rows_into(hp, wp.unsafe_offset(chunk0 * width), pp, OP_NT, rows, n, width)
         _host_leaf_pass(la, rl, lg, mx, tg, rows, n, chunk0, leaves)
     var level_width = leaves
     var from_a = True
@@ -188,22 +188,22 @@ def lmhead_gp_host_backward_into(
     var panels = 0
     for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):  # driver-loop: over logit panels
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
-        gemm_host_rows_into(hp, wp + chunk0 * width, pp, OP_NT, rows, n, width)
+        gemm_host_rows_into(hp, wp.unsafe_offset(chunk0 * width), pp, OP_NT, rows, n, width)
         _host_dlogit_pass(lg, mx, dn, tg, rows, n, chunk0)
         if want_dw:
-            gemm_host_rows_into(pp, hp, dwp + chunk0 * width, OP_TN, n, width, rows)
+            gemm_host_rows_into(pp, hp, dwp.unsafe_offset(chunk0 * width), OP_TN, n, width, rows)
         if want_dh:
-            gemm_host_rows_into(pp, wp + chunk0 * width, sp + depth * cells, OP_NN, rows, width, n)
+            gemm_host_rows_into(pp, wp.unsafe_offset(chunk0 * width), sp.unsafe_offset(depth * cells), OP_NN, rows, width, n)
             depth += 1
             panels += 1
             var carry = panels
             while carry % 2 == 0:  # driver-loop: over completed tree nodes
-                _host_merge_pass(st + (depth - 2) * cells, st + (depth - 2) * cells, st + (depth - 1) * cells, cells, 1)
+                _host_merge_pass(st.unsafe_offset((depth - 2) * cells), st.unsafe_offset((depth - 2) * cells), st.unsafe_offset((depth - 1) * cells), cells, 1)
                 depth -= 1
                 carry //= 2
     if want_dh:
         while depth > 1:  # driver-loop: over leftover tree nodes
-            _host_merge_pass(st + (depth - 2) * cells, st + (depth - 2) * cells, st + (depth - 1) * cells, cells, 1)
+            _host_merge_pass(st.unsafe_offset((depth - 2) * cells), st.unsafe_offset((depth - 2) * cells), st.unsafe_offset((depth - 1) * cells), cells, 1)
             depth -= 1
         _host_merge_pass(dh, st, st, cells, 0)
     # The pointers above do not retain these owners.

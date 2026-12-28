@@ -35,7 +35,7 @@ struct KrylovHostOps(KrylovOps):
     def _words(self, b: Int, at: Int = 0) -> F32Ptr:
         """Where word `at` of buffer b is. Two operands of one operation may lie in one buffer, which no two mutable
         views of a list may: the one place this file leaves the list's own type."""
-        return f32_words(self.buffers[b]) + at
+        return f32_words(self.buffers[b]).unsafe_offset(at)
 
     @always_inline
     def _gemm(self, dst: F32Ptr, a: Int, b: Int, op: Int, m: Int, n: Int, k: Int) raises:
@@ -184,12 +184,12 @@ struct KrylovHostOps(KrylovOps):
         def slice_of(t: Int) {imm pr, imm pi, imm pp, imm n, imm slices}:
             var c = t // slices
             var lo = (t - c * slices) * KRY_PEAK_BLOCK
-            kry_peak_part(pr + c * n, pi + c * n, lo, min(lo + KRY_PEAK_BLOCK, n), pp + 3 * t)
+            kry_peak_part(pr.unsafe_offset(c * n), pi.unsafe_offset(c * n), lo, min(lo + KRY_PEAK_BLOCK, n), pp.unsafe_offset(3 * t))
 
         host_parallelize(slice_of, slices * k, n * k)
 
         def fold(c: Int) {imm pp, imm pu, imm slices}:
-            kry_peak_fold(pp + 3 * c * slices, slices, pu + 2 * c)
+            kry_peak_fold(pp.unsafe_offset(3 * c * slices), slices, pu.unsafe_offset(2 * c))
 
         host_parallelize(fold, k, slices * k)
         var total = 2 * n * k

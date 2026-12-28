@@ -15,12 +15,12 @@ from mcrisk.bs import BS_WHAT_MAX
 
 @always_inline
 def mc_word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 @always_inline
 def mc_real(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 @always_inline
@@ -115,4 +115,4 @@ def mcrisk_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
 
 
 def mcrisk_answer(result: Int, value: Int):
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value

@@ -3,7 +3,7 @@ index 4697c9716b..faa58275d7 100644
 --- a/ensemble/forest_auxiliary_units.mojo
 +++ b/ensemble/forest_auxiliary_units.mojo
 @@ -184,6 +184,7 @@ def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int,
-                     var leaf = Int(leaf_of[r * trees + t])
+                     var leaf = Int(leaf_of[unsafe_offset=r * trees + t])
                      var depth = forest_path_length(up, lo, leaf)
                      forest_path_write(up, lo, leaf, depth, out, at)
 +                    out[at] = out[at] + 1  # SABOTAGE (lane w520-s4a): every path's root column moved

@@ -139,9 +139,9 @@ def _class_text(labels: MemberLabels, c: Int) raises -> String:
 def _names(a: _IntP, q: _IntP, address: Int, length: Int, count: Int) raises -> List[String]:
     """A list of names the request lends (joined by chr(31)): none for an empty list."""
     var held = List[String]()
-    if q[count] < 1:
+    if q[unsafe_offset=count] < 1:
         return held^
-    var joined = fn_text(a[address], q[length])
+    var joined = fn_text(a[unsafe_offset=address], q[unsafe_offset=length])
     for part in joined.split("\x1f"):  # small-loop(the names)
         held.append(String(part))
     return held^
@@ -161,7 +161,7 @@ def tree_export_text(a: _IntP, q: _IntP) raises -> Int:
 
     ints 5 the tree's handle, 8 / 9 feature_names' bytes and count, 10 given, 12 class_names' form, 13 / 14 its bytes and
     count, 15 max_depth, 16 spacing, 17 decimals, 18 show_weights; addresses 3 feature_names, 4 class_names."""
-    var t = _Tree("export_text", q[5], False)
+    var t = _Tree("export_text", q[unsafe_offset=5], False)
     var feature_names = _names(a, q, 3, 8, 9)
     var class_names = _names(a, q, 4, 13, 14)
     if t.classifier:
@@ -174,8 +174,8 @@ def tree_export_text(a: _IntP, q: _IntP) raises -> Int:
     if fn_given(q, 10) and len(feature_names) != t.features:
         raise Error("ValueError: feature_names must contain " + String(t.features) + " elements, got "
                     + String(len(feature_names)))
-    var max_depth = q[15]
-    var decimals = q[17]
+    var max_depth = q[unsafe_offset=15]
+    var decimals = q[unsafe_offset=17]
     var nodes = len(t.left)
     # each node's height in levels (children follow their parent)
     var height = List[Int](length=nodes, fill=1)
@@ -185,7 +185,7 @@ def tree_export_text(a: _IntP, q: _IntP) raises -> Int:
             height[i] = 1 + max(height[t.left[i]], height[t.right[i]])
     var gap = String()
     var dash = String()
-    for _ in range(q[16]):  # small-loop(the characters of one level)
+    for _ in range(q[unsafe_offset=16]):  # small-loop(the characters of one level)
         gap += " "
         dash += "-"
     var report = String()
@@ -232,7 +232,7 @@ def tree_export_text(a: _IntP, q: _IntP) raises -> Int:
         if not t.classifier:
             report += indent + " value: " + words + "\n"
             continue
-        if q[18] != 0:
+        if q[unsafe_offset=18] != 0:
             report += indent + " weights: " + words
         else:
             report += indent
@@ -394,15 +394,15 @@ def tree_export_graphviz(a: _IntP, q: _IntP) raises -> Int:
     and count, 15 max_depth, 16 given, 17 precision, 18 label (0 all, 1 root, 2 none), 19 filled, 22 leaves_parallel,
     23 impurity, 24 node_ids, 25 proportion, 26 rotate, 0 rounded, 1 special_characters, 20 the font's bytes, 21
     out_file's bytes; addresses 3 feature_names, 4 class_names, 5 fontname, 6 out_file."""
-    var filled = q[19] != 0
-    var parallel = q[22] != 0
-    var impurity = q[23] != 0
-    var rotate = q[26] != 0
-    var rounded = q[0] != 0
-    var t = _Tree("export_graphviz", q[5], impurity)
+    var filled = q[unsafe_offset=19] != 0
+    var parallel = q[unsafe_offset=22] != 0
+    var impurity = q[unsafe_offset=23] != 0
+    var rotate = q[unsafe_offset=26] != 0
+    var rounded = q[unsafe_offset=0] != 0
+    var t = _Tree("export_graphviz", q[unsafe_offset=5], impurity)
     if filled and not impurity and t.outputs != 1:
-        t = _Tree("export_graphviz", q[5], True)  # (a multi-output tree is coloured by its impurity)
-    var w = _Words(q[1] != 0)
+        t = _Tree("export_graphviz", q[unsafe_offset=5], True)  # (a multi-output tree is coloured by its impurity)
+    var w = _Words(q[unsafe_offset=1] != 0)
     var feature_names = _names(a, q, 3, 8, 9)
     var class_names = _names(a, q, 4, 13, 14)
     var names = fn_word_int(q, 12)
@@ -412,9 +412,9 @@ def tree_export_graphviz(a: _IntP, q: _IntP) raises -> Int:
     if names == _NAMES_GIVEN and t.classes != 1 and t.outputs == 1 and len(class_names) < t.classes:
         raise Error("IndexError: list index out of range: class_names holds " + String(len(class_names))
                     + " names, the tree has " + String(t.classes) + " classes")
-    var limit = min(q[15], len(t.left)) if fn_given(q, 16) else len(t.left)
-    var precision = q[17]
-    var font = fn_text(a[5], q[20])
+    var limit = min(q[unsafe_offset=15], len(t.left)) if fn_given(q, 16) else len(t.left)
+    var precision = q[unsafe_offset=17]
+    var font = fn_text(a[unsafe_offset=5], q[unsafe_offset=20])
     var colours = _Colours(t, filled)
     var text = String("digraph Tree {\nnode [shape=box")
     if filled or rounded:
@@ -446,8 +446,8 @@ def tree_export_graphviz(a: _IntP, q: _IntP) raises -> Int:
             text += String(i) + ' [label="(...)"' + (', fillcolor="#C0C0C0"' if filled else "") + "] ;\n"
             text += String(above) + " -> " + String(i) + " ;\n"
             continue
-        text += String(i) + " [label=" + _node_text(t, i, w, feature_names, class_names, names, q[18], impurity,
-                                                         q[24] != 0, q[25] != 0, precision)
+        text += String(i) + " [label=" + _node_text(t, i, w, feature_names, class_names, names, q[unsafe_offset=18], impurity,
+                                                         q[unsafe_offset=24] != 0, q[unsafe_offset=25] != 0, precision)
         if filled:
             text += ', fillcolor="' + colours.of(t, i) + '"'
         text += "] ;\n"
@@ -482,8 +482,8 @@ def tree_export_graphviz(a: _IntP, q: _IntP) raises -> Int:
             text += "{rank=same ; " + ranks[order[k]] + "} ;\n"
     text += "}"
     var fields = List[ResultArray]()
-    if a[6] != 0:
-        var path = fn_text(a[6], q[21])
+    if a[unsafe_offset=6] != 0:
+        var path = fn_text(a[unsafe_offset=6], q[unsafe_offset=21])
         try:
             with open(path, "w") as handle:
                 handle.write(text)

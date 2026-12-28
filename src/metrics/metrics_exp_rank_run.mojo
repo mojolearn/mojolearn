@@ -203,7 +203,7 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
     var t = _RKI32P(unsafe_from_address=truth)
     var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
     for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         rank[c] = 0
@@ -221,7 +221,7 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
                         + "according to the shape of y_prob.")
         var positive = given if given >= 0 else brier_marks_positive(marks, rank, k)
         for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
-            codes[i] = Int32(1) if Int(t[i]) == positive else Int32(0)
+            codes[i] = Int32(1) if Int(t[unsafe_offset=i]) == positive else Int32(0)
     elif sel_n > 0:
         # lane mf-score8: `_proba`'s labels branch
         width = cols
@@ -235,7 +235,7 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
                         + " vs " + String(cols))
         width = cols
         for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
-            codes[i] = rank[Int(t[i])]
+            codes[i] = rank[Int(t[unsafe_offset=i])]
     var shape = ProbaShape(n, width, binary)
     var plan = MetricProgramPlan()
     var got = brier_stages(plan, shape, w != 0, (binary or width < 3) if half_word < 0 else half_word == 1)
@@ -265,17 +265,17 @@ def labels_rank(truth: Int, n: Int, k: Int, sel_at: Int, sel_n: Int, mut codes: 
     var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
     var span = k
     for j in range(sel_n):  # small-loop(the caller's labels)
-        span = max(span, Int(sel[j]) + 1)
+        span = max(span, Int(sel[unsafe_offset=j]) + 1)
     var rank = List[Int32](length=max(span, 1), fill=Int32(-1))
     for j in range(sel_n):  # small-loop(the caller's labels: their ranks)
-        var c = Int(sel[j])
+        var c = Int(sel[unsafe_offset=j])
         if c < 0 or rank[c] >= 0:
             raise Error("ValueError: labels must be unique")
         rank[c] = Int32(j)
     var t = _RKI32P(unsafe_from_address=truth)
     codes = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (their ranks among the labels)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         if rank[c] < 0:
@@ -324,15 +324,15 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
         # a binary or one-label `labels`: the door maps `y_true == labels[-1]`
         # (no strict coding), rank 1 for the last label
         var sel = _RKI32P(unsafe_from_address=sel_at)
-        var last = Int(sel[sel_n - 1])
+        var last = Int(sel[unsafe_offset=sel_n - 1])
         nu = sel_n
         codes = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == the last label)
-            codes[i] = Int32(1) if Int(t[i]) == last else Int32(0)
+            codes[i] = Int32(1) if Int(t[unsafe_offset=i]) == last else Int32(0)
     else:
         var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
         for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t[i])
+            var c = Int(t[unsafe_offset=i])
             if c < 0 or c >= k:
                 raise Error("ValueError: y codes outside [0, n_classes)")
             rank[c] = 0
@@ -343,7 +343,7 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
                 nu += 1
         codes = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (their ranks)
-            codes[i] = rank[Int(t[i])]
+            codes[i] = rank[Int(t[unsafe_offset=i])]
     var plan = MetricProgramPlan()
     var addresses: List[Int] = [scores]
     var sizes: List[Int] = [n * cols]
@@ -422,7 +422,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
         var t1 = _RKI32P(unsafe_from_address=truth)
         var rank1 = List[Int32](length=max(k, 1), fill=Int32(-1))
         for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t1[i])
+            var c = Int(t1[unsafe_offset=i])
             if c < 0 or c >= k:
                 raise Error("ValueError: y codes outside [0, n_classes)")
             rank1[c] = 0
@@ -437,7 +437,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
         var positive = given if given >= 0 else brier_marks_positive(marks, rank1, k)
         codes = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
-            codes[i] = Int32(1) if Int(t1[i]) == positive else Int32(0)
+            codes[i] = Int32(1) if Int(t1[unsafe_offset=i]) == positive else Int32(0)
         if n < 2:
             few = True
             return bitcast[DType.float64](UInt64(0x7FF8000000000000))
@@ -459,7 +459,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
         var t = _RKI32P(unsafe_from_address=truth)
         var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
         for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t[i])
+            var c = Int(t[unsafe_offset=i])
             if c < 0 or c >= k:
                 raise Error("ValueError: y codes outside [0, n_classes)")
             rank[c] = 0
@@ -470,7 +470,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
                 classes += 1
         codes = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (their ranks)
-            codes[i] = rank[Int(t[i])]
+            codes[i] = rank[Int(t[unsafe_offset=i])]
     if classes != cols:
         raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(classes) + " vs "
                     + String(cols))

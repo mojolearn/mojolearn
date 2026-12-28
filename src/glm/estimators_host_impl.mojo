@@ -40,7 +40,7 @@ def ols_fit_host_run(x_address: Int, y_address: Int, wp: _F32P, nr: Int, nf: Int
     var y = read_f32(y_address, nr)
     var w = host_ols_fit(x, y, nr, nf)
     for i in range(nf):
-        wp[i] = w[i]
+        wp[unsafe_offset=i] = w[i]
 
 
 def ridge_fit_host_run(
@@ -53,7 +53,7 @@ def ridge_fit_host_run(
     var y = read_f32(y_address, nr)
     var w = host_ridge_fit(x, y, nr, nf, alpha)
     for i in range(nf):
-        wp[i] = w[i]
+        wp[unsafe_offset=i] = w[i]
 
 
 def qn_fit_host_run(
@@ -84,8 +84,8 @@ def qn_fit_host_run(
         mem, fit_intercept, normalized, has_sw, loss, sw^, coef, svr_eps, warm, history, intercept_scaling,
     )
     for i in range(len(coef)):
-        wp[i] = coef[i]
-    ip[0] = r.fx
-    ip[1] = Float32(r.retcode)
+        wp[unsafe_offset=i] = coef[i]
+    ip[unsafe_offset=0] = r.fx
+    ip[unsafe_offset=1] = Float32(r.retcode)
     return r.n_iter
 

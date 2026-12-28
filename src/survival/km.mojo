@@ -196,14 +196,14 @@ def km_event_table(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry
     var osp = _w(Int(offs.unsafe_ptr()))
 
     def removed_part(c: Int) {imm s_count, imm rp, imm tsp}:
-        km_sum_unit(c, s_count, rp, tsp + 2 * c + 1)
+        km_sum_unit(c, s_count, rp, tsp.unsafe_offset(2 * c).unsafe_offset(1))
 
     host_parallelize(removed_part, nc, 2 * s_count)
     if not has_entry:
         km_base_entrance(nc, tsp, bp, ep)
 
     def entrance_part(c: Int) {imm s_count, imm ep, imm tsp}:
-        km_sum_unit(c, s_count, ep, tsp + 2 * c)
+        km_sum_unit(c, s_count, ep, tsp.unsafe_offset(2 * c))
 
     host_parallelize(entrance_part, nc, 2 * s_count)
     km_risk_offsets(nc, tsp, osp)
@@ -297,7 +297,7 @@ def km_fit_z(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool
     var half = f2w(0.5)
     fit.median = w2f(km_quantile(otp, oss, m, half))
     fit.median_lower = w2f(km_quantile_strided(otp, obd, 2, m, half))
-    fit.median_upper = w2f(km_quantile_strided(otp, obd + 1, 2, m, half))
+    fit.median_upper = w2f(km_quantile_strided(otp, obd.unsafe_offset(1), 2, m, half))
     _ = len(lt)
     _ = len(gt)
     _ = len(tots)
@@ -386,13 +386,13 @@ def km_table_rows(table: KmTable) -> List[Float64]:
 
     def copy_rows(unit: Int) {imm chunk, imm s_count, imm op, imm tp, imm rp, imm bp, imm cp, imm ep, imm ap}:
         for s in range(unit * chunk, min((unit + 1) * chunk, s_count)):  # this task's rows
-            var row = op + s * KM_TABLE_COLUMNS
-            row[KM_COL_TIME] = tp[s]
-            row[KM_COL_REMOVED] = rp[s]
-            row[KM_COL_OBSERVED] = bp[s]
-            row[KM_COL_CENSORED] = cp[s]
-            row[KM_COL_ENTRANCE] = ep[s]
-            row[KM_COL_AT_RISK] = ap[s]
+            var row = op.unsafe_offset(s * KM_TABLE_COLUMNS)
+            row[unsafe_offset=KM_COL_TIME] = tp[unsafe_offset=s]
+            row[unsafe_offset=KM_COL_REMOVED] = rp[unsafe_offset=s]
+            row[unsafe_offset=KM_COL_OBSERVED] = bp[unsafe_offset=s]
+            row[unsafe_offset=KM_COL_CENSORED] = cp[unsafe_offset=s]
+            row[unsafe_offset=KM_COL_ENTRANCE] = ep[unsafe_offset=s]
+            row[unsafe_offset=KM_COL_AT_RISK] = ap[unsafe_offset=s]
 
     host_parallelize(copy_rows, units)
     return out_rows^
@@ -436,7 +436,7 @@ def km_sorted(values: F64P, n: Int) -> List[Float64]:
 
     def gather(unit: Int) {imm chunk, imm n, imm op, imm ip, imm values}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[j] = values[ip[j]]
+            op[unsafe_offset=j] = values[unsafe_offset=ip[unsafe_offset=j]]
 
     host_parallelize(gather, units)
     _ = len(ids)

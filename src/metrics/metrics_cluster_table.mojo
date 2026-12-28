@@ -87,7 +87,8 @@ the labels held): words [n, lower, upper], ON_LOADED's out0 the one float64. The
 copy nothing (their exports read the codes in place, released): its LOAD writes handle 0 and allocates nothing, and
 the door then runs the one-call operation released, as before. Handle 0 never comes from any other target.
 """
-from std.memory import unsafe_memcpy, alloc
+from std.memory.alloc import unsafe_alloc
+from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
 from core.metric_route import MetricKeptInputs  # CLUSTER_OP_SLOTS' kept inputs (`cluster_slots_run`)
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -182,13 +183,13 @@ def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
         raise Error("ValueError: metrics cluster ops: operation " + String(target) + " has no two-phase form")
     var words = List[Int](capacity=count)
     for i in range(count):  # small-loop(words: the target's p words, at most 6)
-        words.append(p[i])
+        words.append(p[unsafe_offset=i])
     return words^
 
 
 def cluster_loaded_keep(var loaded: ClusterLoaded) -> Int:
     """CLUSTER_OP_LOAD's last step: the copies moved into a handle this image allocates; its address."""
-    var slot = alloc[ClusterLoaded](1)
+    var slot = unsafe_alloc[ClusterLoaded](1)
     slot.unsafe_write(loaded^)
     return Int(slot)
 
@@ -206,7 +207,7 @@ def cluster_loaded_free(handle: Int):
         return
     var slot = ClusterLoadedPtr(unsafe_from_address=handle)
     slot.unsafe_deinit_pointee()
-    slot.free()
+    slot.unsafe_free()
 
 
 def cluster_ops_publish(mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
@@ -288,7 +289,7 @@ def cluster_union_codes(truth: Int, pred: Int, n: Int, mut codes: List[Int32]) r
     if n > 0:
         unsafe_memcpy(dest=both.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth),
                       count=n)
-        unsafe_memcpy(dest=both.unsafe_ptr() + n, src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred),
+        unsafe_memcpy(dest=both.unsafe_ptr().unsafe_offset(n), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred),
                       count=n)
     var classes = List[Int32](unsafe_uninit_length=max(total, 1))
     codes = List[Int32](unsafe_uninit_length=max(total, 1))

@@ -23,6 +23,7 @@ policy (MOJOLEARN_CPU_THREADS, else one per physical core) under its one
 grain rule (`_element_weight` operations an element), so the many tiny
 launches of a small recurrent step stay on the calling thread. A single
 task runs on the calling thread without touching the pool."""
+from std.memory.alloc import unsafe_alloc
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 
 from core.host_parallel import host_parallelize
@@ -263,20 +264,20 @@ struct HostExec(Exec, Movable):
         self.buf_sizes = List[Int]()
         self.execution_profile = ExecutionProfile()
         self.workers = host_predict_workers()
-        self.panel = FP(unsafe_from_address=Int(alloc[Float32](1)))
+        self.panel = FP(unsafe_from_address=Int(unsafe_alloc[Float32](1)))
         self.panel_cap = 1
         self.profile = launch_profile_level()
 
     def __deinit__(deinit self):
         for i in range(len(self.bufs)):
-            self.bufs[i].free()
-        self.panel.free()
+            self.bufs[i].unsafe_free()
+        self.panel.unsafe_free()
 
     def alloc(mut self, n: Int) raises -> FP:
         var count = n if n > 0 else 1
         # storage of whole float64 words, so the block's stated alignment is a double's: a binary64 fit reads 64-bit words
         # in it (sequence/mlp_f64_step.mojo). The same one allocation, at most one float longer
-        var p = alloc[Float64]((count + 1) // 2).bitcast[Float32]()
+        var p = unsafe_alloc[Float64]((count + 1) // 2).unsafe_bitcast[Float32]()
         unsafe_memset_zero(p, count)
         var q = FP(unsafe_from_address=Int(p))
         self.bufs.append(q)
@@ -294,7 +295,7 @@ struct HostExec(Exec, Movable):
                 var q = self.bufs.pop(i)
                 _ = self.buf_sizes.pop(i)
                 self.execution_profile.release(addr)
-                q.free()
+                q.unsafe_free()
                 return
         raise Error("sequence: free names no buffer this host Exec allocated")
 
@@ -425,7 +426,7 @@ struct HostExec(Exec, Movable):
                 var H = a.i2
                 var GH = gates_of(a.i0) * H
                 var g = Args()
-                g.p0 = a.p9 + a.i4
+                g.p0 = a.p9.unsafe_offset(a.i4)
                 g.p1 = a.p11
                 g.p2 = a.p5
                 g.i0 = B
@@ -446,14 +447,14 @@ struct HostExec(Exec, Movable):
             var m = a
             # c_t is p3 + i5, the host-set offset (-B H in the reverse direction; lane nn-recurrent, lane
             # diverge-metal-1: no select, the device body's form)
-            m.p4 = a.p3 + a.i5
+            m.p4 = a.p3.unsafe_offset(a.i5)
             m.p11 = a.p4
             m.i9 = 1
             if a.i3 != 0:
                 var H = a.i2
                 var GH = gates_of(a.i0) * H
                 var g = Args()
-                g.p0 = a.p9 + a.i4
+                g.p0 = a.p9.unsafe_offset(a.i4)
                 g.p1 = a.p11
                 g.p2 = a.p5
                 g.i0 = a.i1
@@ -500,8 +501,8 @@ struct HostExec(Exec, Movable):
         if a.i6 != 1 and K > 0:
             if K * N > self.panel_cap:
                 self.execution_profile.release(Int(self.panel))
-                self.panel.free()
-                self.panel = FP(unsafe_from_address=Int(alloc[Float32](K * N)))
+                self.panel.unsafe_free()
+                self.panel = FP(unsafe_from_address=Int(unsafe_alloc[Float32](K * N)))
                 self.panel_cap = K * N
                 self.execution_profile.allocation(Int(self.panel), self.panel_cap * 4)
             host_gemm_pack(a, self.panel)

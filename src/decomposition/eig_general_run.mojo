@@ -159,7 +159,7 @@ def _order_settle(run: GeRun, so: List[Int32], mut fields: FnResult) raises:
             raise Error("LinAlgError: Leading eigenvalues do not satisfy sort condition.")
     var sdim = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, run.batch))
     for b in range(run.nb):  # small-loop(the stack's matrices: one word each, once per call)
-        sdim[b] = Int64(so[b * SO_STATE + SO_SDIM])
+        sdim[unsafe_offset=b] = Int64(so[b * SO_STATE + SO_SDIM])
 
 
 def _settle(run: GeRun, st: List[Int32]) raises -> Bool:
@@ -246,8 +246,8 @@ def _host_reduce(h: F32Ptr, z: F32Ptr, n: Int, wantz: Bool, rf: F32Ptr):
     if wantz:
         for r in range(n):  # small-loop(the identity's diagonal; the words are zero)
             z.unsafe_store(r * n + r, Float32(1.0))
-    var sums = rf + n
-    var tau_at = rf + 3 * n
+    var sums = rf.unsafe_offset(n)
+    var tau_at = rf.unsafe_offset(3 * n)
     for k in range(n - 2):  # driver-loop: over the reduction's steps (each reflector reads the last one's answer)
         ge_house(h, rf, tau_at, n, k, k + 1)
         var tau = tau_at.unsafe_load(0)
@@ -265,7 +265,7 @@ def _host_reduce(h: F32Ptr, z: F32Ptr, n: Int, wantz: Bool, rf: F32Ptr):
         var lines = 2 * n if wantz else n
 
         def rows(t: Int) {imm h, imm z, imm rf, imm tau, imm n, imm k}:
-            ge_house_line(h + t * n if t < n else z + (t - n) * n, 1, rf, tau, n, k + 1)
+            ge_house_line(h.unsafe_offset(t * n) if t < n else z.unsafe_offset((t - n) * n), 1, rf, tau, n, k + 1)
 
         host_parallelize(rows, lines, 4 * m * lines)
 
@@ -346,13 +346,13 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
         zi = run.parts[3].unsafe_origin_cast[MutAnyOrigin]()
     else:
         tr = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n)))
-        ti = tr + 1
+        ti = tr.unsafe_offset(1)
         zr = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
-        zi = zr + 1
+        zi = zr.unsafe_offset(1)
 
     def unitary(t: Int) {imm h, imm p, imm q, imm n, imm cells}:
         var b = t // n
-        so_unitary_unit(h + b * cells, n, t - b * n, p + b * n, q + b * n)
+        so_unitary_unit(h.unsafe_offset(b * cells), n, t - b * n, p.unsafe_offset(b * n), q.unsafe_offset(b * n))
 
     host_parallelize(unitary, rows, 8 * rows)
 
@@ -360,13 +360,13 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
         var b = t // n
         var r = t - b * n
         var e = Int(ex.unsafe_load(b))
-        var above = so_partner(h + b * cells, n, r)
+        var above = so_partner(h.unsafe_offset(b * cells), n, r)
         for c in range(n):  # parallel: this task's row of T and of Z
-            var beside = so_partner(h + b * cells, n, c)
-            var a = so_complex_cell(h + b * cells, n, r, c, above, beside, p + b * n, q + b * n, e)
+            var beside = so_partner(h.unsafe_offset(b * cells), n, c)
+            var a = so_complex_cell(h.unsafe_offset(b * cells), n, r, c, above, beside, p.unsafe_offset(b * n), q.unsafe_offset(b * n), e)
             tr.unsafe_store(step * (t * n + c), a[0])
             ti.unsafe_store(step * (t * n + c), a[1])
-            var v = so_complex_z(z + b * cells, n, r, c, beside, p + b * n, q + b * n)
+            var v = so_complex_z(z.unsafe_offset(b * cells), n, r, c, beside, p.unsafe_offset(b * n), q.unsafe_offset(b * n))
             zr.unsafe_store(step * (t * n + c), v[0])
             zi.unsafe_store(step * (t * n + c), v[1])
 
@@ -385,8 +385,8 @@ def _host_vectors[LEFT: Bool, REAL: Bool](run: GeRun, h: F32Ptr, z: F32Ptr, d: I
 
     def vector(t: Int) {imm h, imm z, imm d, imm wr, imm wi, imm dst, imm x, imm n, imm cells}:
         var b = t // n
-        ge_vector_unit[LEFT, REAL](t - b * n, n, h + b * cells, z + b * cells, x + t * 2 * n, d + b * n, wr + b * n,
-                                   wi + b * n, dst + width * b * cells)
+        ge_vector_unit[LEFT, REAL](t - b * n, n, h.unsafe_offset(b * cells), z.unsafe_offset(b * cells), x.unsafe_offset(t * 2 * n), d.unsafe_offset(b * n), wr.unsafe_offset(b * n),
+                                   wi.unsafe_offset(b * n), dst.unsafe_offset(width * b * cells))
 
     host_parallelize(vector, total, 3 * cells * total)
     _ = len(scratch)  # read through its pointer by the tasks above
@@ -443,17 +443,17 @@ def ge_run_host(run: GeRun, mut fields: FnResult) raises:
 
     def problem(b: Int) {imm src, imm h, imm z, imm wr, imm wi, imm rf, imm ex, imm g, imm d, imm st, imm n, imm cells,
                          imm eigen, imm schur, imm wantt, imm wantz, imm sort, imm form, imm so, imm ws}:
-        var hb = h + b * cells
-        var zb = z + b * cells if wantz else z
-        var work = rf + b * ge_work_words(n)
-        ex.unsafe_store(b, Int32(_host_prepare(src + b * cells, hb, n, work)))
+        var hb = h.unsafe_offset(b * cells)
+        var zb = z.unsafe_offset(b * cells) if wantz else z
+        var work = rf.unsafe_offset(b * ge_work_words(n))
+        ex.unsafe_store(b, Int32(_host_prepare(src.unsafe_offset(b * cells), hb, n, work)))
         if eigen:
-            _host_balance(hb, g + b * n, d + b * n, n)
+            _host_balance(hb, g.unsafe_offset(b * n), d.unsafe_offset(b * n), n)
         _host_reduce(hb, zb, n, wantz, work)
         if schur:
-            _host_iterate(hb, zb, n, wantt, wantz, wr + b * n, wi + b * n, st + b * GE_STATE, work)
+            _host_iterate(hb, zb, n, wantt, wantz, wr.unsafe_offset(b * n), wi.unsafe_offset(b * n), st.unsafe_offset(b * GE_STATE), work)
         if sort != SO_NONE and Int(st.unsafe_load(b * GE_STATE + GE_ST_DONE)) != GE_FAILED:
-            _host_order(hb, zb, n, sort, Int(ex.unsafe_load(b)), Float32(0.0), so + b * SO_STATE, ws + b * SO_WORK)
+            _host_order(hb, zb, n, sort, Int(ex.unsafe_load(b)), Float32(0.0), so.unsafe_offset(b * SO_STATE), ws.unsafe_offset(b * SO_WORK))
         if not eigen and not form:
             _host_scale(hb, hb, n, -Int(ex.unsafe_load(b)))
 
@@ -517,13 +517,13 @@ def gek_rowmax_kernel(h: F32Ptr, rows: F32Ptr, n: Int64, total: Int64):
     var t = _gid()
     if t < Int(total):
         var b = t // Int(n)
-        rows.unsafe_store(t, ge_row_max(h + b * Int(n) * Int(n), Int(n), t - b * Int(n)))
+        rows.unsafe_store(t, ge_row_max(h.unsafe_offset(b * Int(n) * Int(n)), Int(n), t - b * Int(n)))
 
 
 def gek_exponent_kernel(rows: F32Ptr, ex: I32Ptr, n: Int64, nb: Int64):
     var b = _gid()
     if b < Int(nb):
-        ex.unsafe_store(b, Int32(ge_fold_exponent(rows + b * Int(n), Int(n))))
+        ex.unsafe_store(b, Int32(ge_fold_exponent(rows.unsafe_offset(b * Int(n)), Int(n))))
 
 
 def gek_scale_kernel(h: F32Ptr, ex: I32Ptr, sign: Int32, cells: Int64, total: Int64):
@@ -544,7 +544,7 @@ def gek_balance_kernel(h: F32Ptr, g: I32Ptr, d: I32Ptr, n: Int64, total: Int64):
     var t = _gid()
     if t < Int(total):
         var b = t // Int(n)
-        ge_balance_unit(h + b * Int(n) * Int(n), g + b * Int(n), d + b * Int(n), Int(n), t - b * Int(n))
+        ge_balance_unit(h.unsafe_offset(b * Int(n) * Int(n)), g.unsafe_offset(b * Int(n)), d.unsafe_offset(b * Int(n)), Int(n), t - b * Int(n))
 
 
 def gek_balance_cell_kernel(h: F32Ptr, g: I32Ptr, n: Int64, total: Int64):
@@ -552,14 +552,14 @@ def gek_balance_cell_kernel(h: F32Ptr, g: I32Ptr, n: Int64, total: Int64):
     if t < Int(total):
         var cells = Int(n) * Int(n)
         var b = t // cells
-        ge_balance_cell(h + b * cells, g + b * Int(n), Int(n), t - b * cells)
+        ge_balance_cell(h.unsafe_offset(b * cells), g.unsafe_offset(b * Int(n)), Int(n), t - b * cells)
 
 
 def gek_house_kernel(h: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, nb: Int64):
     var b = _gid()
     if b < Int(nb):
-        var work = rf + b * ge_work_words(Int(n))
-        ge_house(h + b * Int(n) * Int(n), work, work + 3 * Int(n), Int(n), Int(k), Int(k) + 1)
+        var work = rf.unsafe_offset(b * ge_work_words(Int(n)))
+        ge_house(h.unsafe_offset(b * Int(n) * Int(n)), work, work.unsafe_offset(3 * Int(n)), Int(n), Int(k), Int(k) + 1)
 
 
 def gek_house_columns_kernel(h: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, total: Int64):
@@ -568,10 +568,10 @@ def gek_house_columns_kernel(h: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, total: I
     if t < Int(total):
         var m = Int(n) - Int(k) - 1
         var b = t // m
-        var work = rf + b * ge_work_words(Int(n))
+        var work = rf.unsafe_offset(b * ge_work_words(Int(n)))
         var tau = work.unsafe_load(3 * Int(n))
         if tau != Float32(0.0):
-            ge_house_line(h + (b * Int(n) * Int(n) + Int(k) + 1 + t - b * m), Int(n), work, tau, Int(n), Int(k) + 1)
+            ge_house_line(h.unsafe_offset(b * Int(n) * Int(n) + Int(k) + 1 + t - b * m), Int(n), work, tau, Int(n), Int(k) + 1)
 
 
 def gek_house_rows_kernel(h: F32Ptr, z: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, stack: Int64, total: Int64):
@@ -579,20 +579,20 @@ def gek_house_rows_kernel(h: F32Ptr, z: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, 
     var t = _gid()
     if t < Int(total):
         var r = t if t < Int(stack) else t - Int(stack)
-        var work = rf + (r // Int(n)) * ge_work_words(Int(n))
+        var work = rf.unsafe_offset((r // Int(n)) * ge_work_words(Int(n)))
         var tau = work.unsafe_load(3 * Int(n))
         if tau != Float32(0.0):
-            var x = h + r * Int(n)
+            var x = h.unsafe_offset(r * Int(n))
             if t >= Int(stack):
-                x = z + r * Int(n)
+                x = z.unsafe_offset(r * Int(n))
             ge_house_line(x, 1, work, tau, Int(n), Int(k) + 1)
 
 
 def gek_round_kernel(h: F32Ptr, wr: F32Ptr, wi: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64, own_rows: Int32):
     """One block per matrix: its threads share the round's lines (dev_barrier between the batches)."""
     var b = Int(block_idx.x)
-    ge_round(Int(thread_idx.x), GE_TEAM, h + b * Int(n) * Int(n), Int(n), wr + b * Int(n), wi + b * Int(n),
-             st + b * GE_STATE, rf + b * ge_work_words(Int(n)), own_rows != Int32(0))
+    ge_round(Int(thread_idx.x), GE_TEAM, h.unsafe_offset(b * Int(n) * Int(n)), Int(n), wr.unsafe_offset(b * Int(n)), wi.unsafe_offset(b * Int(n)),
+             st.unsafe_offset(b * GE_STATE), rf.unsafe_offset(b * ge_work_words(Int(n))), own_rows != Int32(0))
 
 
 def gek_far_kernel(h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64, wantt: Int32, wantz: Int32, first: Int64,
@@ -604,17 +604,17 @@ def gek_far_kernel(h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64, wantt
         var cells = Int(n) * Int(n)
         var zb = z
         if wantz != Int32(0):
-            zb = z + b * cells
-        ge_far_unit[GE_STEPS](Int(first) + t - b * Int(lines), Int(n), h + b * cells, zb, st + b * GE_STATE,
-                              rf + b * ge_work_words(Int(n)), wantt != Int32(0), wantz != Int32(0))
+            zb = z.unsafe_offset(b * cells)
+        ge_far_unit[GE_STEPS](Int(first) + t - b * Int(lines), Int(n), h.unsafe_offset(b * cells), zb, st.unsafe_offset(b * GE_STATE),
+                              rf.unsafe_offset(b * ge_work_words(Int(n))), wantt != Int32(0), wantz != Int32(0))
 
 
 def gek_order_kernel(h: F32Ptr, ex: I32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64, sort: Int32, level: Float32, nb: Int64):
     """The lead of an order's round, one thread per matrix."""
     var b = _gid()
     if b < Int(nb):
-        so_advance(h + b * Int(n) * Int(n), Int(n), Int(sort), Int(ex.unsafe_load(b)), level, so + b * SO_STATE,
-                   ws + b * SO_WORK)
+        so_advance(h.unsafe_offset(b * Int(n) * Int(n)), Int(n), Int(sort), Int(ex.unsafe_load(b)), level, so.unsafe_offset(b * SO_STATE),
+                   ws.unsafe_offset(b * SO_WORK))
 
 
 def gek_order_far_kernel(h: F32Ptr, z: F32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64, total: Int64):
@@ -624,14 +624,14 @@ def gek_order_far_kernel(h: F32Ptr, z: F32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64,
         var lines = 3 * Int(n)
         var b = t // lines
         var cells = Int(n) * Int(n)
-        so_far_unit(t - b * lines, Int(n), h + b * cells, z + b * cells, so + b * SO_STATE, ws + b * SO_WORK)
+        so_far_unit(t - b * lines, Int(n), h.unsafe_offset(b * cells), z.unsafe_offset(b * cells), so.unsafe_offset(b * SO_STATE), ws.unsafe_offset(b * SO_WORK))
 
 
 def gek_unitary_kernel(h: F32Ptr, p: F32Ptr, q: F32Ptr, n: Int64, total: Int64):
     var t = _gid()
     if t < Int(total):
         var b = t // Int(n)
-        so_unitary_unit(h + b * Int(n) * Int(n), Int(n), t - b * Int(n), p + b * Int(n), q + b * Int(n))
+        so_unitary_unit(h.unsafe_offset(b * Int(n) * Int(n)), Int(n), t - b * Int(n), p.unsafe_offset(b * Int(n)), q.unsafe_offset(b * Int(n)))
 
 
 def gek_complex_kernel(h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I32Ptr, tc: F32Ptr, zc: F32Ptr, n: Int64,
@@ -644,13 +644,13 @@ def gek_complex_kernel(h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I32Ptr, t
         var b = t // cells
         var r = (t - b * cells) // Int(n)
         var c = t - b * cells - r * Int(n)
-        var above = so_partner(h + b * cells, Int(n), r)
-        var beside = so_partner(h + b * cells, Int(n), c)
-        var a = so_complex_cell(h + b * cells, Int(n), r, c, above, beside, p + b * Int(n), q + b * Int(n),
+        var above = so_partner(h.unsafe_offset(b * cells), Int(n), r)
+        var beside = so_partner(h.unsafe_offset(b * cells), Int(n), c)
+        var a = so_complex_cell(h.unsafe_offset(b * cells), Int(n), r, c, above, beside, p.unsafe_offset(b * Int(n)), q.unsafe_offset(b * Int(n)),
                                 Int(ex.unsafe_load(b)))
         tc.unsafe_store(Int(step) * t, a[0])
         tc.unsafe_store(Int(step) * t + Int(beside_at), a[1])
-        var v = so_complex_z(z + b * cells, Int(n), r, c, beside, p + b * Int(n), q + b * Int(n))
+        var v = so_complex_z(z.unsafe_offset(b * cells), Int(n), r, c, beside, p.unsafe_offset(b * Int(n)), q.unsafe_offset(b * Int(n)))
         zc.unsafe_store(Int(step) * t, v[0])
         zc.unsafe_store(Int(step) * t + Int(beside_at), v[1])
 
@@ -662,8 +662,8 @@ def gek_vector_kernel[LEFT: Bool, REAL: Bool](h: F32Ptr, z: F32Ptr, x: F32Ptr, d
         var b = t // Int(n)
         var cells = Int(n) * Int(n)
         comptime width = 1 if REAL else 2
-        ge_vector_unit[LEFT, REAL](t - b * Int(n), Int(n), h + b * cells, z + b * cells, x + t * 2 * Int(n),
-                                   d + b * Int(n), wr + b * Int(n), wi + b * Int(n), vec + width * b * cells)
+        ge_vector_unit[LEFT, REAL](t - b * Int(n), Int(n), h.unsafe_offset(b * cells), z.unsafe_offset(b * cells), x.unsafe_offset(t * 2 * Int(n)),
+                                   d.unsafe_offset(b * Int(n)), wr.unsafe_offset(b * Int(n)), wi.unsafe_offset(b * Int(n)), vec.unsafe_offset(width * b * cells))
 
 
 def gek_values_kernel(wr: F32Ptr, wi: F32Ptr, ex: I32Ptr, w: F32Ptr, n: Int64, rows: Int64, total: Int64):

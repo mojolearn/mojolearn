@@ -2,11 +2,11 @@ diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_ce
 --- a/decomposition/sparse_work_cells.mojo
 +++ b/decomposition/sparse_work_cells.mojo
 @@ -121,7 +121,7 @@
-             held = dfma(val[e], p[Int(idx[e]) * a.width + c], held)
-         q[u] = dmul(w[0], dfma(dneg(w[1]), p[u], held))
+             held = dfma(val[unsafe_offset=e], p[unsafe_offset=Int(idx[unsafe_offset=e]) * a.width + c], held)
+         q[unsafe_offset=u] = dmul(w[unsafe_offset=0], dfma(dneg(w[unsafe_offset=1]), p[unsafe_offset=u], held))
      elif CELL == SM_ADD:
--        q[u] = dadd(q[u], p[u])
-+        q[u] = dsub(q[u], p[u])  # SABOTAGE w786-expm-term-sign: every term of the series is taken off
+-        q[unsafe_offset=u] = dadd(q[unsafe_offset=u], p[unsafe_offset=u])
++        q[unsafe_offset=u] = dsub(q[unsafe_offset=u], p[unsafe_offset=u])  # SABOTAGE w786-expm-term-sign: every term of the series is taken off
      elif CELL == SM_STEP:
          # the end of a step of the series: q = w[2] q, and p = q
-         var grown = dmul(w[2], q[u])
+         var grown = dmul(w[unsafe_offset=2], q[unsafe_offset=u])

@@ -472,7 +472,7 @@ def garch_nll_chunks[T: Bool](w: Float32, pa: Float32, pg: Float32, pb: Float32,
 def _garch_vol_ok(x: FP, p: Int, o: Int, q: Int, has_mean: Bool) -> Bool:
     """GarchObj's constraint test: sum(alpha) + sum(gamma) / 2 + sum(beta)
     <= 1, the same statements as eval_stored's."""
-    var vol = x + 1 if has_mean else x
+    var vol = x.unsafe_offset(1) if has_mean else x
     var s = Float32(0.0)
     for j in range(p):
         s = add(s, ld(vol, 1 + j))
@@ -576,7 +576,7 @@ struct GarchObj(Objective):
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
                 if not _garch_vol_ok(x, self.p, self.o, self.q, self.has_mean):
                     return Float32(1e30)
-                var vol = x + 1 if self.has_mean else x
+                var vol = x.unsafe_offset(1) if self.has_mean else x
                 var mu = ld(x, 0) if self.has_mean else Float32(0.0)
                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
                 var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
@@ -587,7 +587,7 @@ struct GarchObj(Objective):
                     return res[0]
         comptime if GARCH_REG:
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
-                var vol = x + 1 if self.has_mean else x
+                var vol = x.unsafe_offset(1) if self.has_mean else x
                 var s = Float32(0.0)
                 for j in range(self.p):
                     s = add(s, ld(vol, 1 + j))
@@ -607,7 +607,7 @@ struct GarchObj(Objective):
 
     @always_inline
     def _eval_stored[T: Bool](mut self, x: FP) -> Float32:
-        var vol = x + 1 if self.has_mean else x
+        var vol = x.unsafe_offset(1) if self.has_mean else x
         var s = Float32(0.0)
         for j in range(self.p):
             s = add(s, ld(vol, 1 + j))
@@ -667,7 +667,7 @@ def _garch_grid_cell(t: Int, a: Args):
     var ia = c // 16
     var ig = (c - ia * 16) // 4
     var ib = c - ia * 16 - ig * 4
-    var y = a.p0 + b * n
+    var y = a.p0.unsafe_offset(b * n)
     var mu0 = Float32(0.0)
     if has_mean:
         var s = Float32(0.0)
@@ -774,16 +774,16 @@ def op_garch(t: Int, a: Args):
     var dist_t = a.f1 == Float32(GARCH_DIST_T)
     var k = 1 + p + o + q
     var np_ = k + (1 if has_mean else 0) + (1 if dist_t else 0)
-    var y = a.p0 + t * n
-    var sc = a.p5 + t * a.i6
+    var y = a.p0.unsafe_offset(t * n)
+    var sc = a.p5.unsafe_offset(t * a.i6)
     var r = sc
-    var s2 = r + n
-    var vb = s2 + n
-    var x = vb + 2 * n
-    var lo = x + 16
-    var hi = lo + 16
-    var cand = hi + 16
-    var nm_scr = cand + 16
+    var s2 = r.unsafe_offset(n)
+    var vb = s2.unsafe_offset(n)
+    var x = vb.unsafe_offset(2 * n)
+    var lo = x.unsafe_offset(16)
+    var hi = lo.unsafe_offset(16)
+    var cand = hi.unsafe_offset(16)
+    var nm_scr = cand.unsafe_offset(16)
     # resids at the mean's starting value (arch: mean(y) or 0)
     var mu0 = Float32(0.0)
     if has_mean:
@@ -808,7 +808,7 @@ def op_garch(t: Int, a: Args):
             # the grid's values from p6, in candidate order, the serial
             # loop's strict `<`: the first lowest candidate wins
             grid_done = True
-            var nl = a.p6 + t * GARCH_GRID_N
+            var nl = a.p6.unsafe_offset(t * GARCH_GRID_N)
             var bc = -1
             for c in range(GARCH_GRID_N):
                 var gv = ld(nl, c)
@@ -903,13 +903,13 @@ def op_garch(t: Int, a: Args):
     if dist_t:
         # arch's fit: the standardized residuals at the volatility's starting values give nu's start
         # (`garch_nu_start`); nu in arch's bounds [2.05, 500], the last coordinate
-        garch_sigma2(x + off, r, n, p, o, q, backcast, vb, s2)
+        garch_sigma2(x.unsafe_offset(off), r, n, p, o, q, backcast, vb, s2)
         st(x, off + k, garch_nu_start(r, s2, n))
         st(lo, off + k, GARCH_NU_LO)
         st(hi, off + k, GARCH_NU_HI)
     var obj = GarchObj(y, r, n, p, o, q, has_mean, backcast, vb, s2, dist_t)
     # the cycle watch's snapshot: the last GARCH_SNAP floats of the row
-    var snap = a.p5 + t * a.i6 + (a.i6 - GARCH_SNAP)
+    var snap = a.p5.unsafe_offset(t * a.i6).unsafe_offset(a.i6 - GARCH_SNAP)
     # i7 / f0: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
     var it = nelder_mead(obj, x, lo, hi, np_, nm_scr, Float32(0.05), Float32(1e-4), 2000, Float32(1e-6), snap,
                          stall_iters=a.i7, stall_rel=a.f0)
@@ -925,23 +925,23 @@ def op_garch(t: Int, a: Args):
     else:
         nll = obj.eval(x)
     var width = 1 + k + (1 if dist_t else 0)
-    var outp = a.p1 + t * width
+    var outp = a.p1.unsafe_offset(t * width)
     st(outp, 0, ld(x, 0) if has_mean else Float32(0.0))
     for j in range(width - 1):
         st(outp, 1 + j, ld(x, off + j))
-    var info = a.p2 + t * 4
+    var info = a.p2.unsafe_offset(t * 4)
     st(info, 0, -nll)
     st(info, 1, Float32(it))
     for i in range(n):
         st(a.p3, t * n + i, ftz(identical_sqrt(ld(s2, i))))
     # _analytic_forecast from the last observation (start = n - 1)
-    var par = x + off
+    var par = x.unsafe_offset(off)
     var m = p if p > o else o
     if q > m:
         m = q
     var rr = nm_scr          # m + h squared resids
-    var ar = rr + (m + h)    # m + h squared asymmetric resids
-    var sg = ar + (m + h)    # m + h variances
+    var ar = rr.unsafe_offset(m + h)    # m + h squared asymmetric resids
+    var sg = ar.unsafe_offset(m + h)    # m + h variances
     for j in range(m):
         var i = n - m + j
         if i >= 0:

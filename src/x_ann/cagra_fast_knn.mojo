@@ -116,7 +116,7 @@ def _dt_tile[
                         v = q.unsafe_load((i0 + ii) * d + c)
                 else:
                     v = q.unsafe_load((i0 + ii) * d + c) - mu.unsafe_load(c)
-            a_s[kk * DT_TI + ii] = v
+            a_s[unsafe_offset=kk * DT_TI + ii] = v
         comptime for qq in range(DT_KC * DT_TJ // DT_TPB):
             var e = tid + qq * DT_TPB
             var jj = e // DT_KC
@@ -131,15 +131,15 @@ def _dt_tile[
                         v = x.unsafe_load((j0 + jj) * d + c)
                 else:
                     v = x.unsafe_load((j0 + jj) * d + c) - mu.unsafe_load(c)
-            b_s[kk * DT_TJ + jj] = v
+            b_s[unsafe_offset=kk * DT_TJ + jj] = v
         barrier()
         comptime for kk in range(DT_KC):
             var av = Array[Float32, DT_RI](fill=Float32(0.0))
             var bv = Array[Float32, DT_RJ](fill=Float32(0.0))
             comptime for r in range(DT_RI):
-                av[r] = a_s[kk * DT_TI + ty + r * DT_TY]
+                av[r] = a_s[unsafe_offset=kk * DT_TI + ty + r * DT_TY]
             comptime for c in range(DT_RJ):
-                bv[c] = b_s[kk * DT_TJ + tx + c * DT_TX]
+                bv[c] = b_s[unsafe_offset=kk * DT_TJ + tx + c * DT_TX]
             comptime for r in range(DT_RI):
                 comptime for c in range(DT_RJ):
                     comptime if EXACTD:
@@ -167,7 +167,7 @@ def _dt_tile[
                     dv = qn.unsafe_load(i0 + ii) + xn.unsafe_load(j0 + jj) - Float32(2.0) * acc[r * DT_RJ + c]
                     if not (dv > Float32(0.0)):
                         dv = Float32(0.0)
-            dist_s[ii * DT_DS + jj] = dv
+            dist_s[unsafe_offset=ii * DT_DS + jj] = dv
     barrier()
 
 
@@ -205,7 +205,7 @@ def cg_dot_knn_kernel[EXACTD: Bool](
                 var j = j0 + r
                 if skip_self != 0 and j == i:
                     continue
-                var dv = dist_s[tid * DT_DS + r]
+                var dv = dist_s[unsafe_offset=tid * DT_DS + r]
                 if filled == kk and not ts_knn_beats(dv, j, ld, li):
                     continue
                 filled = ts_knn_offer(dv, j, base, kk, filled, out_d, out_i)
@@ -283,14 +283,14 @@ def cg_gather_perm_kernel(src: F32P, d: Int32, perm: U32P, dst: F32P, n: Int32):
     if e < Int(n) * dd:
         var r = e // dd
         var c = e - r * dd
-        dst.unsafe_store(e, src.unsafe_load(Int(perm[r]) * dd + c))
+        dst.unsafe_store(e, src.unsafe_load(Int(perm[unsafe_offset=r]) * dd + c))
 
 
 def cg_label_keys_kernel(labels: I32P, n: Int32, keys: U32P, vals: U32P):
     var e = _gid()
     if e < Int(n):
-        keys[e] = labels.unsafe_load(e).cast[DType.uint32]()
-        vals[e] = UInt32(e)
+        keys[unsafe_offset=e] = labels.unsafe_load(e).cast[DType.uint32]()
+        vals[unsafe_offset=e] = UInt32(e)
 
 
 @always_inline
@@ -299,7 +299,7 @@ def _lower_bound(keys: U32P, size: Int, v: Int) -> Int:
     var hi = size
     while lo < hi:
         var mid = (lo + hi) // 2
-        if Int(keys[mid]) < v:
+        if Int(keys[unsafe_offset=mid]) < v:
             lo = mid + 1
         else:
             hi = mid
@@ -317,11 +317,11 @@ def cg_lloyd_update_kernel(xs: F32P, d: Int32, skeys: U32P, svals: U32P, size: I
     if t == 0:
         var lo = _lower_bound(skeys, Int(size), c)
         var hi = _lower_bound(skeys, Int(size), c + 1)
-        span[0] = Int32(lo)
-        span[1] = Int32(hi)
+        span[unsafe_offset=0] = Int32(lo)
+        span[unsafe_offset=1] = Int32(hi)
     barrier()
-    var lo = Int(span[0])
-    var hi = Int(span[1])
+    var lo = Int(span[unsafe_offset=0])
+    var hi = Int(span[unsafe_offset=1])
     if hi > lo:
         comptime if IVFG_IDN:
             # flushed sums in sample order (the stable sort's), one rounded
@@ -331,7 +331,7 @@ def cg_lloyd_update_kernel(xs: F32P, d: Int32, skeys: U32P, svals: U32P, size: I
             while f < dd:
                 var acc = Float32(0.0)
                 for m in range(lo, hi):
-                    acc = ftz(acc + ftz(xs.unsafe_load(Int(svals[m]) * dd + f)))
+                    acc = ftz(acc + ftz(xs.unsafe_load(Int(svals[unsafe_offset=m]) * dd + f)))
                 cent.unsafe_store(c * dd + f, identical_div(acc, cnt))
                 f += ETPB
         else:
@@ -340,7 +340,7 @@ def cg_lloyd_update_kernel(xs: F32P, d: Int32, skeys: U32P, svals: U32P, size: I
             while f < dd:
                 var acc = Float32(0.0)
                 for m in range(lo, hi):
-                    acc += xs.unsafe_load(Int(svals[m]) * dd + f)
+                    acc += xs.unsafe_load(Int(svals[unsafe_offset=m]) * dd + f)
                 cent.unsafe_store(c * dd + f, acc * inv)
                 f += ETPB
 
@@ -397,14 +397,14 @@ def cg_ivfg_kernel(
     var me = 0
     var my_list = -1
     if live:
-        me = Int(perm[s0 + tid])
-        my_list = Int(skeys[s0 + tid])
+        me = Int(perm[unsafe_offset=s0 + tid])
+        my_list = Int(skeys[unsafe_offset=s0 + tid])
     var base = me * kk
     var filled = 0
     var ld = Float32(0.0)
     var li = 0
-    var c_first = Int(skeys[s0])
-    var c_last = Int(skeys[s0 + ni - 1])
+    var c_first = Int(skeys[unsafe_offset=s0])
+    var c_last = Int(skeys[unsafe_offset=s0 + ni - 1])
     for c in range(c_first, c_last + 1):
         if Int(size.unsafe_load(c)) == 0:
             continue
@@ -420,10 +420,10 @@ def cg_ivfg_kernel(
                 _dt_tile[EXACTD=True](xs, s0, ni, xs, j0, nj, dd, mu, xs, xs, tx, ty, tid, a_s, b_s, dist_s)
                 if mine:
                     for r in range(nj):
-                        var j = Int(perm[j0 + r])
+                        var j = Int(perm[unsafe_offset=j0 + r])
                         if j == me:
                             continue
-                        var dv = dist_s[tid * DT_DS + r]
+                        var dv = dist_s[unsafe_offset=tid * DT_DS + r]
                         if filled == kk and not ts_knn_beats(dv, j, ld, li):
                             continue
                         filled = ts_knn_offer(dv, j, base, kk, filled, out_d, out_i)

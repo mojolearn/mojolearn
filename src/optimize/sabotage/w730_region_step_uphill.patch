@@ -2,11 +2,11 @@ diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
 --- a/optimize/lsq_body.mojo
 +++ b/optimize/lsq_body.mojo
 @@ -310,7 +310,7 @@
-         var s = c + at + n
-         var q = c + at + 2 * n
+         var s = c.unsafe_offset(at).unsafe_offset(n)
+         var q = c.unsafe_offset(at).unsafe_offset(2 * n)
          for k in range(n):  # small-loop(over the unknowns)
--            p[k] = -s[k]
-+            p[k] = s[k]  # SABOTAGE (w730-region-step-uphill): the damped step points uphill
-             q[k] = s[k]
+-            p[unsafe_offset=k] = -s[unsafe_offset=k]
++            p[unsafe_offset=k] = s[unsafe_offset=k]  # SABOTAGE (w730-region-step-uphill): the damped step points uphill
+             q[unsafe_offset=k] = s[unsafe_offset=k]
          norm = _norm(s, n)
-         _transpose_solve(c, ld, c + at, n, q)
+         _transpose_solve(c, ld, c.unsafe_offset(at), n, q)

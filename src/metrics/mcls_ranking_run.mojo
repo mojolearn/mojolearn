@@ -377,7 +377,7 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
     var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
     for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         rank[c] = 0
@@ -388,7 +388,7 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
             present += 1
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the codes over the present classes)
-        codes[i] = rank[Int(t[i])]
+        codes[i] = rank[Int(t[unsafe_offset=i])]
     var width = 1 if problem == ROC_BINARY else k
     if not side_all_finite(route, scores, n * width):
         if problem == ROC_BINARY:
@@ -465,7 +465,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
     var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
     var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
     for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         rank[c] = 0
@@ -487,7 +487,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
             raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
         var flags = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == the second present class)
-            flags[i] = rank[Int(t[i])]
+            flags[i] = rank[Int(t[unsafe_offset=i])]
         var plan = MetricProgramPlan()
         var out = mc_roc_binary_stages(plan, n, w != 0, partial, max_fpr if partial else 0.0)
         var addresses: List[Int] = [scores, Int(flags.unsafe_ptr())]
@@ -514,19 +514,19 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
         var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
         var span = k
         for j in range(sel_n):  # small-loop(the caller's labels)
-            span = max(span, Int(sel[j]) + 1)
+            span = max(span, Int(sel[unsafe_offset=j]) + 1)
         var at = List[Int32](length=max(span, 1), fill=Int32(-1))
         for j in range(sel_n):  # small-loop(the caller's labels: their places)
-            at[Int(sel[j])] = Int32(j)
+            at[Int(sel[unsafe_offset=j])] = Int32(j)
         for c in range(k):  # small-loop(the classes y_true holds: each among the labels)
             if rank[c] >= 0 and at[c] < 0 and not ovo:
                 raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'")
         for i in range(n):  # driver-loop: over the rows (their places among the labels; -1 outside)
-            codes[i] = at[Int(t[i])]
+            codes[i] = at[Int(t[unsafe_offset=i])]
         nclasses = sel_n
     else:
         for i in range(n):  # driver-loop: over the rows (the codes over the present classes)
-            codes[i] = rank[Int(t[i])]
+            codes[i] = rank[Int(t[unsafe_offset=i])]
     if nclasses != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if not side_all_finite(route, scores, n * cols):

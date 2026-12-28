@@ -233,12 +233,12 @@ def member_labels_in_order(view: MemberMatrix, est: String) raises -> MemberLabe
         var at = 0
         for _ in range(n):  # small-loop(the given classes, once per fit)
             offsets.append(UInt64(at))
-            while src[at] != 0:  # small-loop(the bytes of one given class)
+            while src[unsafe_offset=at] != 0:  # small-loop(the bytes of one given class)
                 at += 1
             at += 1  # its NUL
         var packed = List[UInt8](capacity=at)
         for b in range(at):  # small-loop(the bytes of the given classes, once per fit)
-            packed.append(src[b])
+            packed.append(src[unsafe_offset=b])
         return MemberLabels(offsets^, packed^)
     var ranks = List[Int32]()
     var encoded = member_labels_encode(view, est, ranks, MEMBER_LABELS_ANY_NUMBER)
@@ -292,8 +292,8 @@ def _repr(labels: MemberLabels, c: Int) raises -> String:
     if labels.is_text():
         return schema_repr_text(_text_of(labels, c))
     if labels.dtype == MEMBER_I64:
-        return String(Int(_I64P(unsafe_from_address=labels.address())[c]))
-    return schema_float_repr(_F64P(unsafe_from_address=labels.address())[c])
+        return String(Int(_I64P(unsafe_from_address=labels.address())[unsafe_offset=c]))
+    return schema_float_repr(_F64P(unsafe_from_address=labels.address())[unsafe_offset=c])
 
 
 def _list_str(labels: MemberLabels) raises -> String:
@@ -323,12 +323,12 @@ def _equal(a: MemberLabels, i: Int, b: MemberLabels, j: Int) raises -> Bool:
             return False
         return _text_of(a, i) == _text_of(b, j)
     if a.dtype == MEMBER_I64 and b.dtype == MEMBER_I64:
-        return _I64P(unsafe_from_address=a.address())[i] == _I64P(unsafe_from_address=b.address())[j]
+        return _I64P(unsafe_from_address=a.address())[unsafe_offset=i] == _I64P(unsafe_from_address=b.address())[unsafe_offset=j]
     if a.dtype == MEMBER_I64:
-        return _int_float_equal(_I64P(unsafe_from_address=a.address())[i], _F64P(unsafe_from_address=b.address())[j])
+        return _int_float_equal(_I64P(unsafe_from_address=a.address())[unsafe_offset=i], _F64P(unsafe_from_address=b.address())[unsafe_offset=j])
     if b.dtype == MEMBER_I64:
-        return _int_float_equal(_I64P(unsafe_from_address=b.address())[j], _F64P(unsafe_from_address=a.address())[i])
-    return _F64P(unsafe_from_address=a.address())[i] == _F64P(unsafe_from_address=b.address())[j]
+        return _int_float_equal(_I64P(unsafe_from_address=b.address())[unsafe_offset=j], _F64P(unsafe_from_address=a.address())[unsafe_offset=i])
+    return _F64P(unsafe_from_address=a.address())[unsafe_offset=i] == _F64P(unsafe_from_address=b.address())[unsafe_offset=j]
 
 
 def _given_is(value: SchemaValue, table: MemberLabels) -> Bool:
@@ -346,7 +346,7 @@ def _given_is(value: SchemaValue, table: MemberLabels) -> Bool:
             if table.dtype != MEMBER_I64 or len(value.exact) != table.count():
                 return False
             for c in range(table.count()):  # small-loop(the classes, once per batch that repeats them)
-                if _I64P(unsafe_from_address=table.address())[c] != value.exact[c]:
+                if _I64P(unsafe_from_address=table.address())[unsafe_offset=c] != value.exact[c]:
                     return False
             return True
         if len(value.numbers) != table.count():
@@ -356,9 +356,9 @@ def _given_is(value: SchemaValue, table: MemberLabels) -> Bool:
             var v = value.numbers[c]
             if int_table:
                 if not (v > -_TWO_53 and v < _TWO_53) or not _int_float_equal(
-                        _I64P(unsafe_from_address=table.address())[c], v):
+                        _I64P(unsafe_from_address=table.address())[unsafe_offset=c], v):
                     return False
-            elif _F64P(unsafe_from_address=table.address())[c] != v:
+            elif _F64P(unsafe_from_address=table.address())[unsafe_offset=c] != v:
                 return False
         return True
     if value.kind == SCHEMA_VALUE_TEXT:
@@ -411,9 +411,9 @@ def _unknown_count(codes: List[Int32]) -> Int:
         var hi = min(lo + chunk, n)
         var found = 0
         for r in range(lo, hi):  # native input marshaling: this task's codes
-            if cs[r] < 0:
+            if cs[unsafe_offset=r] < 0:
                 found += 1
-        _IntP(unsafe_from_address=counted)[t] = found
+        _IntP(unsafe_from_address=counted)[unsafe_offset=t] = found
 
     if tasks <= 1:
         _rows(0)

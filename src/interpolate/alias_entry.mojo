@@ -84,7 +84,7 @@ struct _Rows[DEVICE: Bool](Movable):
         for e in range(d):  # small-loop(the coordinates)
             var from_at = parts[e].f64()
             for i in range(n):  # admission: the call's points laid as rows
-                self.words[i * d + e] = from_at[i]
+                self.words[i * d + e] = from_at[unsafe_offset=i]
 
     def array(self) -> InterpArray:
         """The points where they lie; this value is named after the last run that reads them."""
@@ -110,7 +110,7 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         raise Error("ValueError: mojolearn.interpolate.rbf: args are the coordinates of the nodes, then their values: at least "
                     + "2 arrays, got " + String(len(given)))
     ref values = given[d]
-    var several = q[IP_P + 2] != 0
+    var several = q[unsafe_offset=IP_P + 2] != 0
     var n = given[0].count()
     if several and len(values.dims) != 2:
         raise Error("ValueError: mojolearn.interpolate.rbf: with mode='N-D' the values are (n, m)")
@@ -131,11 +131,11 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     var node_rows = _Rows[DEVICE](given, d, n)
     var nodes = node_rows.array()
     var point_rows = _Rows[DEVICE](asked, d, count)
-    var kind = q[IP_P]
+    var kind = q[unsafe_offset=IP_P]
     var call = InterpRequest()
     if kind >= RBF_MULTIQUADRIC and kind != RBF_THIN_PLATE:  # (the others have no scale)
-        var epsilon = f[0]
-        if q[IP_P + 1] == 0:  # the mean distance between the nodes of a box: its volume a node, to the power 1 / axes
+        var epsilon = f[unsafe_offset=0]
+        if q[unsafe_offset=IP_P + 1] == 0:  # the mean distance between the nodes of a box: its volume a node, to the power 1 / axes
             var volume = 1.0
             var axes = 0
             var low = List[Float64]()  # the box of the nodes
@@ -156,7 +156,7 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         call.q[IP_P + 3] = 1
     # rbf_interpolator's system is K' + smoothing I with K' = -K for three kernels; the older one's is K - smooth I
     var turned = kind == RBF_LINEAR or kind == RBF_QUINTIC or kind == RBF_MULTIQUADRIC
-    call.f[0] = f[1] if turned else -f[1]
+    call.f[0] = f[unsafe_offset=1] if turned else -f[unsafe_offset=1]
     call.q[IP_P + 2] = kind
     call.q[IP_P + 4] = 1
     call.q[IP_P + 5] = -1  # no polynomial
@@ -168,7 +168,7 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     if curves > 1:
         shape.append(curves)
     var size = count * curves
-    var norm = q[IP_P + 3]
+    var norm = q[unsafe_offset=IP_P + 3]
     if norm == NORM_EUCLIDEAN:
         call.lend(0, nodes)
         call.lend(1, heights)

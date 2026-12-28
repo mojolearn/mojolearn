@@ -19,7 +19,7 @@ def _pca_ops_entry(device: Int) raises -> NativeDescriptorCall:
     var word = split_unit_seam(SPLIT_UNIT_DECOMPOSITION, SEAM_DECOMP_PCA_OPS_ENTRY, addresses, ints^)
     if word == 0:
         raise Error("RuntimeError: mojolearn core: the decomposition unit has no PCA ops entry " + String(device))
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 

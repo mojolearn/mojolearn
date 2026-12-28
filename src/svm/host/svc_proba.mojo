@@ -88,7 +88,7 @@ def pair_epilogue(
         for r in range(lo, hi):
             var st = epilogue_row(mode, dec, n, n_pairs, k, pi, ab, label1, r, sp, out32, out64)
             if st != ST_OK:
-                fp[c] = 1
+                fp[unsafe_offset=c] = 1
                 break
         _ = scr^
 
@@ -122,7 +122,7 @@ struct HostPlatt(PlattSums, Movable):
         for _ in range(nch):
             cols.append(List[UInt64](length=self.n, fill=UInt64(0)))
         for i in range(self.n):
-            var v = platt_terms(mode, self.dec[i], self.lab[i], a, b, hi_t, lo_t)
+            var v = platt_terms(mode, self.dec[unsafe_offset=i], self.lab[unsafe_offset=i], a, b, hi_t, lo_t)
             for ch in range(nch):
                 cols[ch][i] = v[ch]
         var out = SIMD[DType.uint64, 8](0)
@@ -135,19 +135,19 @@ def shuffle_perm(n: Int, seed: UInt64, dst: I32P):
     """The probability shuffle: `dst[i]` = the Feistel bijection at i."""
     var f = FeistelBijection(n, shuffle_seed32(seed))
     for i in range(n):
-        dst[i] = Int32(f(i))
+        dst[unsafe_offset=i] = Int32(f(i))
 
 
 def _glue_select(codes: I32P, n: Int, ci: Int, cj: Int, cvec: U32P, has_c: Bool,
                  idx: I32P, lab: U32P, cout: U32P) -> Int:
     var m = 0
     for i in range(n):
-        var c = Int(codes[i])
+        var c = Int(codes[unsafe_offset=i])
         if c == ci or c == cj:
-            idx[m] = Int32(i)
-            lab[m] = _F32_ONE if c == cj else UInt32(0)
+            idx[unsafe_offset=m] = Int32(i)
+            lab[unsafe_offset=m] = _F32_ONE if c == cj else UInt32(0)
             if has_c:
-                cout[m] = cvec[i]
+                cout[unsafe_offset=m] = cvec[unsafe_offset=i]
             m += 1
     return m
 
@@ -217,8 +217,8 @@ def host_check_pairs(pa: Int, n_pairs: Int, k: Int) raises:
     """The pair codes (2 per pair) are in range and distinct."""
     var pi = I32P(unsafe_from_address=pa)
     for pr in range(n_pairs):
-        var i = Int(pi[2 * pr])
-        var j = Int(pi[2 * pr + 1])
+        var i = Int(pi[unsafe_offset=2 * pr])
+        var j = Int(pi[unsafe_offset=2 * pr + 1])
         if i < 0 or j < 0 or i >= k or j >= k or i == j:
             raise Error("svc_pair_epilogue: invalid class pair")
 
@@ -239,8 +239,8 @@ def host_platt_train(da: Int, la: Int, count: Int, oa: Int) raises:
     var op = U64P(unsafe_from_address=oa)
     var src = HostPlatt(da, la, count)
     var r = platt_solve(src, count)
-    op[0] = r[0]
-    op[1] = r[1]
+    op[unsafe_offset=0] = r[0]
+    op[unsafe_offset=1] = r[1]
 
 
 def host_splitmix_perm(oa: Int, count: Int, seed_lo: Int, seed_hi: Int):

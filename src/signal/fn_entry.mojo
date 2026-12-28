@@ -336,7 +336,7 @@ def _signal(a: FnIntPtr, q: FnIntPtr, slot: Int, shape_slot: Int, fname: String)
     var x = fn_array(a, q, slot, shape_slot, -1)
     if x.rank() < 1:
         raise Error("ValueError: mojolearn.signal." + fname + ": x must have at least one axis")
-    var axis = _axis(q[_Q_AXIS], x.rank())
+    var axis = _axis(q[unsafe_offset=_Q_AXIS], x.rank())
     return _Sig(x.address, x.dims.copy(), axis)
 
 
@@ -362,22 +362,22 @@ def _f32(values: List[Float64]) -> List[Float32]:
 def _out(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
     """Field `which` of the call's RESULT (the entry's FnResult at address slot 3), `shape`: its first element, on the
     device when the call was lent an array there (lane w890)."""
-    if a[_A_LENT] != 0:
+    if a[unsafe_offset=_A_LENT] != 0:
         return _lent_fields(a)[].alloc(_fields_at(a)[], which, shape)
-    return fn_result_alloc(a[_A_ALLOC], which, shape)
+    return fn_result_alloc(a[unsafe_offset=_A_ALLOC], which, shape)
 
 
 def _out_here(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
     """`_out` of a field whose few words the host has (cwt's frequencies), in host memory whatever the call was lent."""
-    return fn_result_alloc(a[_A_ALLOC], which, shape)
+    return fn_result_alloc(a[unsafe_offset=_A_ALLOC], which, shape)
 
 
 def _fields_at(a: FnIntPtr) -> MutPointer[FnResult, MutUntrackedOrigin]:
-    return MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=a[_A_ALLOC])
+    return MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_ALLOC])
 
 
 def _lent_fields(a: FnIntPtr) -> MutPointer[LentAnswers, MutUntrackedOrigin]:
-    return MutPointer[LentAnswers, MutUntrackedOrigin](unsafe_from_address=a[_A_LENT])
+    return MutPointer[LentAnswers, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_LENT])
 
 
 def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
@@ -385,17 +385,17 @@ def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
     list's items', a test an item (`_waverec` marks each program's own)."""
     var places = 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if on_device(q[_Q_DT1] | q[_Q_ZXX_DTYPE]):
+        if on_device(q[unsafe_offset=_Q_DT1] | q[unsafe_offset=_Q_ZXX_DTYPE]):
             places = SIG_ON_X | SIG_ON_ANSWER
-        if on_device(q[_Q_DT2]):
+        if on_device(q[unsafe_offset=_Q_DT2]):
             var second = (operation == _OP_CSD or operation == _OP_COHERENCE or operation == _OP_CONVOLVE
                           or operation == _OP_CORRELATE
                           or (operation >= _OP_TRAPEZOID and operation <= _OP_CUMSIMPSON))  # (scipy.integrate's x: lane w910)
             places |= SIG_ON_ANSWER | (SIG_ON_SECOND if second else SIG_ON_STATE)
-        if operation == _OP_WAVEREC and a[_A_X] != 0:
-            var t = _I64P(unsafe_from_address=a[_A_X])
-            for i in range(Int(t[0])):  # small-loop(the list's arrays: one a level)
-                if on_device(Int(t[1 + _LIST_WORDS * i + 2])):
+        if operation == _OP_WAVEREC and a[unsafe_offset=_A_X] != 0:
+            var t = _I64P(unsafe_from_address=a[unsafe_offset=_A_X])
+            for i in range(Int(t[unsafe_offset=0])):  # small-loop(the list's arrays: one a level)
+                if on_device(Int(t[unsafe_offset=1 + _LIST_WORDS * i + 2])):
                     places = SIG_ON_ANSWER
     return places
 
@@ -403,7 +403,7 @@ def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
 def _first_word(a: FnIntPtr, y: Int) raises -> Float32:
     """The first word of a float32 answer: one word read back (with its wait) from an answer on the device."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if a[_A_LENT] != 0:
+        if a[unsafe_offset=_A_LENT] != 0:
             var word = List[Float32](length=1, fill=Float32(0))
             var ctx = sequence_ctx()
             var view = device_view[DType.float32](ctx, y, 1)
@@ -411,14 +411,14 @@ def _first_word(a: FnIntPtr, y: Int) raises -> Float32:
             ctx.synchronize()
             _ = view^  # read by the copy above
             return word[0]
-    return _F32P(unsafe_from_address=y)[0]
+    return _F32P(unsafe_from_address=y)[unsafe_offset=0]
 
 
 def _out_c128(a: FnIntPtr, which: Int, n: Int) raises -> Int:
     """Field `which`, a complex128 vector of `n` roots (the kit's FN_C128, 16 bytes an element)."""
     var shape = List[Int]()
     shape.append(n)
-    return fn_result_alloc(a[_A_ALLOC], which, shape)
+    return fn_result_alloc(a[unsafe_offset=_A_ALLOC], which, shape)
 
 
 def _out_named(a: FnIntPtr, var name: String, dtype: Int, var shape: List[Int]) raises -> Int:
@@ -436,7 +436,7 @@ def _out64(a: FnIntPtr, which: Int, n: Int) raises -> AskWords:
 
 def _write64(dst: AskWords, values: List[Float64]):
     for i in range(len(values)):  # small-loop(a design's words: the door's PACK)
-        dst[i] = bitcast[DType.uint64](values[i])
+        dst[unsafe_offset=i] = bitcast[DType.uint64](values[i])
 
 
 struct _Job(Movable):
@@ -518,17 +518,17 @@ def _set_window(a: FnIntPtr, mut job: _Job, mut win: _SegWindow, at: Int, scale:
     the caller."""
     win.request[0].scale = scale
     win.request[0].fs = bitcast[DType.uint64](fs)
-    win.request[0].axes_there = a[_A_LENT] != 0  # lane w890: `_out64`'s words, on the device with the call's answers
+    win.request[0].axes_there = a[unsafe_offset=_A_LENT] != 0  # lane w890: `_out64`'s words, on the device with the call's answers
     job.words[at] = Int64(Int(win.request.unsafe_ptr()))
 
 
 def _run(a: FnIntPtr, mut job: _Job) raises:
     """RUN: operation 0 of the column's signal table over the program words, each program told which of its arrays are on
     the device (one test for a call of host arrays)."""
-    if a[_A_PLACES] != 0:
+    if a[unsafe_offset=_A_PLACES] != 0:
         for at in range(0, len(job.words), SIG_WORDS):  # driver-loop: over the job's programs (one, or one a level or scale)
-            job.words[at] = job.words[at] | Int64(a[_A_PLACES])
-    _ = fn_table_call(a[_A_TABLE], SIGNAL_OP_RUN_WORDS, [Int(job.words.unsafe_ptr())], [len(job.words)],
+            job.words[at] = job.words[at] | Int64(a[unsafe_offset=_A_PLACES])
+    _ = fn_table_call(a[unsafe_offset=_A_TABLE], SIGNAL_OP_RUN_WORDS, [Int(job.words.unsafe_ptr())], [len(job.words)],
                       List[Float64]())
 
 
@@ -615,12 +615,12 @@ def _window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, fname: String) raises -> _Win
     var none = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
     var form = _window_form(q)
     if form == _WIN_TEXT:
-        var named = window_named(fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), fname)
+        var named = window_named(fn_text(a[unsafe_offset=_A_WIN_TEXT], q[unsafe_offset=_Q_WIN_TEXT]), fname)
         return _Window(3 if named.table != 0 else 1, named.spec, named.given.copy(), named.table)
     if form == _WIN_VALUES:
-        return _Window(2, none, fn_numbers(a[_A_WIN_VALUES], q[_Q_NWIN]))
+        return _Window(2, none, fn_numbers(a[unsafe_offset=_A_WIN_VALUES], q[unsafe_offset=_Q_NWIN]))
     if form == _WIN_NUMBER:
-        return _Window(1, WinSpec(WIN_KAISER, f[_F_WIN], Float64(0), 1, False), List[Float64]())
+        return _Window(1, WinSpec(WIN_KAISER, f[unsafe_offset=_F_WIN], Float64(0), 1, False), List[Float64]())
     return _Window(0, none, List[Float64]())
 
 
@@ -649,7 +649,7 @@ def _lfilter(a: FnIntPtr, q: FnIntPtr) raises:
     var nc = lb if fir else len(av)
     var states = nc - 1
     var zi_shape = sig.with_axis(states)
-    var zi_given = a[_A_Y] != 0
+    var zi_given = a[unsafe_offset=_A_Y] != 0
     var zi_address = 0
     if zi_given:
         if states == 0:
@@ -682,7 +682,7 @@ def _sosfilt(a: FnIntPtr, q: FnIntPtr) raises:
     var per = sig.with_axis(2)
     for i in range(len(per)):  # small-loop(the shape words)
         zi_shape.append(per[i])
-    var zi_given = a[_A_Y] != 0
+    var zi_given = a[unsafe_offset=_A_Y] != 0
     var zi_address = 0
     if zi_given:
         zi_address = _state_in(a, q, zi_shape, fname)
@@ -698,12 +698,12 @@ def _sosfilt(a: FnIntPtr, q: FnIntPtr) raises:
 def _edge(q: FnIntPtr, padtype: Int, ntaps: Int, n: Int, fname: String) raises -> Int:
     """`_edge`: padlen read only when padtype is not None; the decision is `sig_pad_edge`."""
     var has_padlen = padtype != PAD_NONE and fn_given(q, _Q_PADLEN_GIVEN)
-    var given = q[_Q_PADLEN] if has_padlen else 0
+    var given = q[unsafe_offset=_Q_PADLEN] if has_padlen else 0
     return sig_pad_edge(padtype, has_padlen, given, ntaps, n, fname)
 
 
 def _padtype(q: FnIntPtr) -> Int:
-    return PAD_NONE if q[_Q_PADTYPE] == -1 else q[_Q_PADTYPE]
+    return PAD_NONE if q[unsafe_offset=_Q_PADTYPE] == -1 else q[unsafe_offset=_Q_PADTYPE]
 
 
 def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
@@ -715,7 +715,7 @@ def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
     var lb = 0
     var la = 0
     _ba(a, q, fname, b, av, lb, la)
-    if q[_Q_METHOD] == 1:
+    if q[unsafe_offset=_Q_METHOD] == 1:
         _filtfilt_gust(a, q, b, av, fname)
         return
     var padtype = _padtype(q)
@@ -737,7 +737,7 @@ def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64]
     column. irlen by its absent-value flag (int 74; its word 59)."""
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var has_irlen = fn_given(q, _Q_LEVEL_GIVEN)
-    var irlen = q[_Q_LEVEL] if has_irlen else 0
+    var irlen = q[unsafe_offset=_Q_LEVEL] if has_irlen else 0
     if has_irlen and irlen < 1:
         raise Error("ValueError: mojolearn.signal.filtfilt: irlen must be a positive integer, got " + String(irlen))
     var y = _out(a, 0, sig.dims.copy())
@@ -776,7 +776,7 @@ def _sosfiltfilt(a: FnIntPtr, q: FnIntPtr) raises:
 def _constant_mode(q: FnIntPtr, f: FnF64Ptr, fname: String) raises:
     """`_constant_mode`: the 'constant' extension (the schema refuses another spelling) with a zero value only: a
     given cval (its absent-value flag, int 77) that is not 0 is refused, NaN included (Python: nan != 0)."""
-    if fn_given(q, _Q_CVAL_GIVEN) and f[_F_CVAL] != Float64(0):
+    if fn_given(q, _Q_CVAL_GIVEN) and f[unsafe_offset=_F_CVAL] != Float64(0):
         raise Error("ValueError: mojolearn.signal." + fname + ": only cval=0 is available")
 
 
@@ -786,8 +786,8 @@ def _upfirdn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var h = _floats(a, q, _A_B, _Q_B, "h", fname)
     if len(h) == 0:
         raise Error("ValueError: h must be 1-D with non-zero length")
-    var up = q[_Q_UP]
-    var down = q[_Q_DOWN]
+    var up = q[unsafe_offset=_Q_UP]
+    var down = q[unsafe_offset=_Q_DOWN]
     if up < 1 or down < 1:
         raise Error("ValueError: Both up and down must be >= 1")
     _constant_mode(q, f, fname)
@@ -804,8 +804,8 @@ def _upfirdn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 def _resample_poly(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_resample_poly`: window values are the FIR itself (scipy: a list or an array); a spec designs it."""
     var fname = String("resample_poly")
-    var up = q[_Q_UP]
-    var down = q[_Q_DOWN]
+    var up = q[unsafe_offset=_Q_UP]
+    var down = q[unsafe_offset=_Q_DOWN]
     if up < 1 or down < 1:
         raise Error("ValueError: up and down must be >= 1")
     _constant_mode(q, f, fname)
@@ -839,15 +839,15 @@ def _decimate(a: FnIntPtr, q: FnIntPtr) raises:
     or once and answers every q-th sample, one program of the column; 'fir' makes only the samples kept, by
     firwin(20 q + 1, 1 / q)."""
     var fname = String("decimate")
-    var down = q[_Q_DOWN]
+    var down = q[unsafe_offset=_Q_DOWN]
     if down < 1:
         raise Error("ValueError: mojolearn.signal.decimate: q must be a positive integer, got " + String(down))
     var given = fn_given(q, _Q_N_GIVEN)
-    var zero_phase = q[_Q_PADDED] != 0
+    var zero_phase = q[unsafe_offset=_Q_PADDED] != 0
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var n_out = (sig.n + down - 1) // down
-    if q[_Q_METHOD] == 1:
-        var order = q[_Q_N] if given else 20 * down
+    if q[unsafe_offset=_Q_METHOD] == 1:
+        var order = q[unsafe_offset=_Q_N] if given else 20 * down
         if order < 0:
             raise Error("ValueError: mojolearn.signal.decimate: n must not be negative, got " + String(order))
         var w = _Window(1, WinSpec(WIN_HAMMING, Float64(0), Float64(0), 0, False), List[Float64]())
@@ -869,7 +869,7 @@ def _decimate(a: FnIntPtr, q: FnIntPtr) raises:
         _set_tables(job, _f32(h), List[Float32](), List[Float32]())
         _run(a, job)
         return
-    var order = q[_Q_N] if given else 8
+    var order = q[unsafe_offset=_Q_N] if given else 8
     var design = iir_design(order, [0.8 / Float64(down)], 0.05, Float64(0), BT_LOWPASS, False, FT_CHEBY1, Float64(0), False)
     var sos = zpk2sos(design)
     var nsec = len(sos) // 6
@@ -935,23 +935,23 @@ def _design_input(mut d: _Design, var values: List[Float64]):
 
 def _design_run(a: FnIntPtr, d: _Design) raises:
     """RUN of a design, then its status word in scipy's words (`design_error`, the door's PACK)."""
-    _ = fn_table_call(a[_A_TABLE], SIGNAL_OP_RUN_WORDS, [Int(d.words.unsafe_ptr())], [len(d.words)], List[Float64]())
+    _ = fn_table_call(a[unsafe_offset=_A_TABLE], SIGNAL_OP_RUN_WORDS, [Int(d.words.unsafe_ptr())], [len(d.words)], List[Float64]())
     design_error(Int(d.status[0]))
 
 
 def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_get_window`: float64 (Nx,)."""
     var fname = String("get_window")
-    var nx = q[_Q_N]
+    var nx = q[unsafe_offset=_Q_N]
     # Nx >= 1 is the schema's (signal.json get_window Nx `min`, SciPy 1.18.1's words with Python's repr, so Nx=False
     # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
     var w = _window(a, q, f, fname)
     if w.kind == 3:
-        var made = _table_values(w, nx, q[_Q_FFTBINS] == 0)
+        var made = _table_values(w, nx, q[unsafe_offset=_Q_FFTBINS] == 0)
         _write64(_out64(a, 0, nx), made)
         return
     var spec = _window_spec_only(w, fname)
-    var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
+    var sym = spec.sym_for(q[unsafe_offset=_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
     var d = _design_program(DS_WINDOW, nx)
     _design_window_words(d, spec)
@@ -963,18 +963,18 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_firwin`: float64 (numtaps,)."""
     var fname = String("firwin")
-    var numtaps = q[_Q_N]
-    var cutoff = fn_numbers(a[_A_LA], q[_Q_NA])
+    var numtaps = q[unsafe_offset=_Q_N]
+    var cutoff = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     # fs and width by their absent-value flags (ints 75, 76): a NaN given is Python's NaN (fs: refused below as the
     # door refuses it), never None (audit P3-F4: the lane read NaN as None)
-    var fs = f[_F_FS] if fn_given(q, _Q_FS_GIVEN) else Float64(2)
+    var fs = f[unsafe_offset=_F_FS] if fn_given(q, _Q_FS_GIVEN) else Float64(2)
     if not (fs > Float64(0)):
         raise Error("ValueError: mojolearn.signal.firwin: fs must be positive")
     var nyq = Float64(0.5) * fs
     var cut = sig_firwin_cut(cutoff, fs)
     var w: _Window
     if fn_given(q, _Q_WIDTH_GIVEN):
-        var atten = kaiser_atten(numtaps, f[_F_WIDTH] / nyq)
+        var atten = kaiser_atten(numtaps, f[unsafe_offset=_F_WIDTH] / nyq)
         w = _Window(1, WinSpec(WIN_KAISER, kaiser_beta(atten), Float64(0), 1, False), List[Float64]())
     else:
         w = _window(a, q, f, fname)
@@ -1000,7 +1000,7 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         pass_zero = False
     else:
         raise Error("RuntimeError: mojolearn core: signal function entry: pass_zero code " + String(pz))
-    var d = _firwin_program(numtaps, cut, pass_zero, w, spec, q[_Q_SCALE] != 0)
+    var d = _firwin_program(numtaps, cut, pass_zero, w, spec, q[unsafe_offset=_Q_SCALE] != 0)
     d.words[2] = Int64(_out(a, 0, [numtaps]))
     _design_run(a, d)
 
@@ -1042,18 +1042,18 @@ def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
     """`_iirfilter` (butter, cheby1, cheby2) and `_iir_pack`: output 'ba' -> b (field 0), a (1); 'zpk' -> z (2),
     p (3) complex128 vectors and k (4, a rank-0 float64); 'sos' -> sos (5)."""
     var fname = String("butter") if ftype == FT_BUTTER else (String("cheby1") if ftype == FT_CHEBY1 else String("cheby2"))
-    var order = q[_Q_N]
-    var wn = fn_numbers(a[_A_LA], q[_Q_NA])
-    var rp = f[_F_RP] if ftype == FT_CHEBY1 else Float64(0)
-    var rs = f[_F_RS] if ftype == FT_CHEBY2 else Float64(0)
-    var btype = q[_Q_BTYPE]
-    var analog = q[_Q_ANALOG] != 0
-    var form = q[_Q_OUTPUT]
+    var order = q[unsafe_offset=_Q_N]
+    var wn = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
+    var rp = f[unsafe_offset=_F_RP] if ftype == FT_CHEBY1 else Float64(0)
+    var rs = f[unsafe_offset=_F_RS] if ftype == FT_CHEBY2 else Float64(0)
+    var btype = q[unsafe_offset=_Q_BTYPE]
+    var analog = q[unsafe_offset=_Q_ANALOG] != 0
+    var form = q[unsafe_offset=_Q_OUTPUT]
     if analog and form == IIR_SOS:
         raise Error("ValueError: mojolearn.signal." + fname + ": analog=True with output='sos' is not available; use "
                     + "output='zpk' or output='ba'")
     var has_fs = fn_given(q, _Q_FS_GIVEN)  # fs's absent-value flag (int 75): a NaN given is Python's NaN
-    var fs = f[_F_FS] if has_fs else Float64(0)
+    var fs = f[unsafe_offset=_F_FS] if has_fs else Float64(0)
     var wn_admitted = iir_check(order, wn, rp, rs, btype, analog, ftype, fs, has_fs)
     var count = iir_out_words(order, form)
     var d = _design_program(DS_IIR, count)
@@ -1076,27 +1076,27 @@ def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
         var np = Int(w[2])
         var z = _F64P(unsafe_from_address=_out_c128(a, 2, nz))
         for i in range(2 * nz):  # small-loop(the zeros' words: the door's PACK)
-            z[i] = dv(w[4 + i])
+            z[unsafe_offset=i] = dv(w[4 + i])
         var p = _F64P(unsafe_from_address=_out_c128(a, 3, np))
         for i in range(2 * np):  # small-loop(the poles' words)
-            p[i] = dv(w[4 + 2 * nz + i])
+            p[unsafe_offset=i] = dv(w[4 + 2 * nz + i])
         var k = _F64P(unsafe_from_address=_out(a, 4, List[Int]()))
-        k[0] = dv(w[3])
+        k[unsafe_offset=0] = dv(w[3])
         return
     if form == IIR_BA:
         var lb = Int(w[1])
         var la = Int(w[2])
         var bb = _F64P(unsafe_from_address=_out(a, 0, [lb]))
         for i in range(lb):  # small-loop(b's words)
-            bb[i] = dv(w[3 + i])
+            bb[unsafe_offset=i] = dv(w[3 + i])
         var ab = _F64P(unsafe_from_address=_out(a, 1, [la]))
         for i in range(la):  # small-loop(a's words)
-            ab[i] = dv(w[3 + lb + i])
+            ab[unsafe_offset=i] = dv(w[3 + lb + i])
         return
     var nsec = Int(w[1])
     var sos = _F64P(unsafe_from_address=_out(a, 5, [nsec, 6]))
     for i in range(6 * nsec):  # small-loop(the sections' words)
-        sos[i] = dv(w[2 + i])
+        sos[unsafe_offset=i] = dv(w[2 + i])
 
 
 def _lfilter_zi(a: FnIntPtr, q: FnIntPtr) raises:
@@ -1140,7 +1140,7 @@ def _sosfilt_zi(a: FnIntPtr, q: FnIntPtr) raises:
 def _detrend(q: FnIntPtr, fname: String) raises -> Int:
     """`_detrend` over the schema's code: None / False none, 'constant' / 'linear'; True (and any other value,
     which the schema refuses in the same words) a callable's refusal."""
-    var code = q[_Q_DETREND]
+    var code = q[unsafe_offset=_Q_DETREND]
     if code == 0:
         return SIG_DETREND_NONE
     if code == 11:
@@ -1154,7 +1154,7 @@ def _detrend(q: FnIntPtr, fname: String) raises -> Int:
 def _average(q: FnIntPtr) -> Int:
     """lane w678: welch / csd's `average`, the schema's code (0 'mean', 1 'median'; any other spelling refused there
     in SciPy's words) as the program's word 19 (signal/sig_plan.mojo SIG_AVG_*). 'median' was refused here."""
-    if q[_Q_AVERAGE] == 1:
+    if q[unsafe_offset=_Q_AVERAGE] == 1:
         return SIG_AVG_MEDIAN
     return SIG_AVG_MEAN
 
@@ -1213,14 +1213,14 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
         nperseg = len(w.values)
         if nperseg == 0:
             raise Error("ValueError: window must not be empty")
-        if _opt(q, _Q_N) and q[_Q_N] != nperseg:
+        if _opt(q, _Q_N) and q[unsafe_offset=_Q_N] != nperseg:
             raise Error("ValueError: value specified for nperseg is different from length of window")
         if n < nperseg:
             raise Error("ValueError: window is longer than input signal")
     else:
         var has_nperseg = _opt(q, _Q_N)
-        nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
-        var asked = q[_Q_N] if has_nperseg else 256
+        nperseg = sig_seg_nperseg(has_nperseg, q[unsafe_offset=_Q_N] if has_nperseg else 0, n)
+        var asked = q[unsafe_offset=_Q_N] if has_nperseg else 256
         if asked > n:
             # lane w671 (T6): SciPy's UserWarning when nperseg is cut to the signal's length, its words, once per
             # call (category 1): welch / csd's (scipy/signal/_spectral_py.py csd :897-900), stft / spectrogram's
@@ -1235,8 +1235,8 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
     var win = _seg_window(w, spec, nperseg)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var has_nfft = _opt(q, _Q_NFFT)
-    var seg = sig_seg_finish(nperseg, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0, has_nfft,
-                             q[_Q_NFFT] if has_nfft else 0, overlap_div, fname)
+    var seg = sig_seg_finish(nperseg, has_noverlap, q[unsafe_offset=_Q_NOVERLAP] if has_noverlap else 0, has_nfft,
+                             q[unsafe_offset=_Q_NFFT] if has_nfft else 0, overlap_div, fname)
     return _Seg(win^, nperseg, seg.noverlap, seg.nfft)
 
 
@@ -1266,10 +1266,10 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_welch`."""
     var fname = String("welch")
     var average = _average(q)
-    var fs = f[_F_FS]
+    var fs = f[unsafe_offset=_F_FS]
     var detrend = _detrend(q, fname)
-    var onesided = q[_Q_ONESIDED] != 0
-    var density = q[_Q_SCALING] == 1
+    var onesided = q[unsafe_offset=_Q_ONESIDED] != 0
+    var density = q[unsafe_offset=_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     if _empty_out(a, sig, 2):
         return
@@ -1282,10 +1282,10 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_periodogram`: one Welch segment (window None is the boxcar)."""
     var fname = String("periodogram")
-    var fs = f[_F_FS]
+    var fs = f[unsafe_offset=_F_FS]
     var detrend = _detrend(q, fname)
-    var onesided = q[_Q_ONESIDED] != 0
-    var density = q[_Q_SCALING] == 1
+    var onesided = q[unsafe_offset=_Q_ONESIDED] != 0
+    var density = q[unsafe_offset=_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     if _empty_out(a, sig, 2):
         return
@@ -1293,7 +1293,7 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nperseg = n
     var nfft = n
     if _opt(q, _Q_NFFT):
-        var given = q[_Q_NFFT]
+        var given = q[unsafe_offset=_Q_NFFT]
         if given < 1:
             raise Error("ValueError: mojolearn.signal.periodogram: nfft must be a positive integer")
         nfft = given
@@ -1336,12 +1336,12 @@ def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, mut sp: _Seg, nseg: Int, step
 def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_stft` -> f (field 0), t (1), Zxx (2: complex64)."""
     var fname = String("stft")
-    var fs = f[_F_FS]
+    var fs = f[unsafe_offset=_F_FS]
     var detrend = _detrend(q, fname)
-    var onesided = q[_Q_ONESIDED] != 0
-    var padtype = PAD_NONE if q[_Q_BOUNDARY] == -1 else q[_Q_BOUNDARY]
-    var padded = q[_Q_PADDED] != 0
-    var psd = q[_Q_SCALING] == 1
+    var onesided = q[unsafe_offset=_Q_ONESIDED] != 0
+    var padtype = PAD_NONE if q[unsafe_offset=_Q_BOUNDARY] == -1 else q[unsafe_offset=_Q_BOUNDARY]
+    var padded = q[unsafe_offset=_Q_PADDED] != 0
+    var psd = q[unsafe_offset=_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     if _empty_out(a, sig, 3):
         return
@@ -1362,10 +1362,10 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_spectrogram` -> f (0), t (1), Sxx (2); mode 'psd' (the others are refused at the row)."""
     var fname = String("spectrogram")
-    var fs = f[_F_FS]
+    var fs = f[unsafe_offset=_F_FS]
     var detrend = _detrend(q, fname)
-    var onesided = q[_Q_ONESIDED] != 0
-    var density = q[_Q_SCALING] == 1
+    var onesided = q[unsafe_offset=_Q_ONESIDED] != 0
+    var density = q[unsafe_offset=_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     if _empty_out(a, sig, 3):
         return
@@ -1390,10 +1390,10 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     words and work they took before. average='median' as welch's."""
     var fname = String("csd")
     var average = _average(q)
-    var fs = f[_F_FS]
+    var fs = f[unsafe_offset=_F_FS]
     var detrend = _detrend(q, fname)
-    var onesided = q[_Q_ONESIDED] != 0
-    var density = q[_Q_SCALING] == 1
+    var onesided = q[unsafe_offset=_Q_ONESIDED] != 0
+    var density = q[unsafe_offset=_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var other = _signal(a, q, _A_Y, _Q_Y, fname)
     var rx = len(sig.dims)
@@ -1403,11 +1403,11 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         for i in range(rx):  # small-loop(the shape words)
             if other.dims[i] != sig.dims[i]:
                 same = False
-    if rx != ry and q[_Q_AXIS] >= 0:
+    if rx != ry and q[unsafe_offset=_Q_AXIS] >= 0:
         # SciPy pops the same axis index from both shapes; with two ranks a nonnegative axis names different axes
         # of x and y (or none of the shorter one: an IndexError there)
         raise Error("ValueError: mojolearn.signal.csd: x and y of different ranks broadcast with the axis counted "
-                    + "from the end (a negative axis), got axis=" + String(q[_Q_AXIS]))
+                    + "from the end (a negative axis), got axis=" + String(q[unsafe_offset=_Q_AXIS]))
     # the output's shape (np.broadcast_shapes of the axes other than `axis`, aligned from the end; the axis the
     # longer length)
     var rank = max(rx, ry)
@@ -1525,29 +1525,29 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
     signal/more_cells.mojo on this column."""
     var q_own = List[Int](length=SIGNAL_FN_INTS, fill=0)
     for i in range(SIGNAL_FN_INTS):  # small-loop(the request's words)
-        q_own[i] = qq[i]
+        q_own[i] = qq[unsafe_offset=i]
     q_own[_Q_ONESIDED] = 1
     q_own[_Q_SCALING] = 1
     q_own[_Q_AVERAGE] = 0
     var parts = List[FnResult](capacity=3)
     var keeps = List[Int]()
     # lane w890: a call lent an array on the device keeps the three estimates there (`stay`), read by the quotient's launch
-    var lent = aa[_A_LENT] != 0
+    var lent = aa[unsafe_offset=_A_LENT] != 0
     var stay = List[LentAnswers](capacity=3)
     var whole = lent
-    var places = aa[_A_PLACES]
+    var places = aa[unsafe_offset=_A_PLACES]
     for which in range(3):  # small-loop(the three estimates: of x, of y, of both)
         parts.append(_fields(_OP_CSD if which == 2 else _OP_WELCH))
         stay.append(LentAnswers(lent))
         var own = List[Int](length=SIGNAL_FN_ADDRESSES, fill=0)
         for i in range(SIGNAL_FN_ADDRESSES):  # small-loop(the request's addresses)
-            own[i] = aa[i]
+            own[i] = aa[unsafe_offset=i]
         var words = q_own.copy()
         if which == 1:
             # y in x's place
-            own[_A_X] = aa[_A_Y]
+            own[_A_X] = aa[unsafe_offset=_A_Y]
             for i in range(9):  # small-loop(a shape's words)
-                words[_Q_X + i] = qq[_Q_Y + i]
+                words[_Q_X + i] = qq[unsafe_offset=_Q_Y + i]
         own[_A_ALLOC] = Int(MutPointer(to=parts[which]))
         if lent:
             own[_A_LENT] = Int(MutPointer(to=stay[which]))
@@ -1567,8 +1567,8 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
         else:
             whole = False  # (host arrays, or an empty signal, whose empty answers are host fields)
             keeps.append(parts[which].fields[0].rows)
-    var rx = qq[_Q_X]
-    var ry = qq[_Q_Y]
+    var rx = qq[unsafe_offset=_Q_X]
+    var ry = qq[unsafe_offset=_Q_Y]
     var keep = keeps[2]
     if keeps[0] != keep or keeps[1] != keep:
         raise Error("ValueError: operands could not be broadcast together: mojolearn.signal.coherence takes x and y "
@@ -1576,12 +1576,12 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
     var dims = List[Int]()
     var steps = List[Int]()
     var strides: List[Int] = [1, 1]
-    var axis = _axis(qq[_Q_AXIS], rx) + max(ry - rx, 0)
+    var axis = _axis(qq[unsafe_offset=_Q_AXIS], rx) + max(ry - rx, 0)
     for d in range(max(rx, ry) - 1, -1, -1):  # small-loop(the axes, the last first)
         var dx = d - max(ry - rx, 0)
         var dy = d - max(rx - ry, 0)
-        var nx = qq[_Q_X + 1 + dx] if dx >= 0 else 1
-        var ny = qq[_Q_Y + 1 + dy] if dy >= 0 else 1
+        var nx = qq[unsafe_offset=_Q_X + 1 + dx] if dx >= 0 else 1
+        var ny = qq[unsafe_offset=_Q_Y + 1 + dy] if dy >= 0 else 1
         if d == axis:
             nx = keep
             ny = keep
@@ -1637,13 +1637,13 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     as the door admits it (`_admit_input(.., _WANT_COMPLEX_ONLY, False, ..)`, bindings/x_fft_door.mojo:197-234):
     rank and emptiness refused first, then a real array in that function's words."""
     var fname = String("istft")
-    var fs = f[_F_FS]
+    var fs = f[unsafe_offset=_F_FS]
     # lane w671 (T6): input_onesided=False is served as SciPy serves it (scipy/signal/_spectral_py.py istft
     # :1816-1820, :1871, :1910): nperseg defaults to the frequency count, the inverse is the complex ifft and the
     # signal comes back complex (complex64 here); it was refused
-    var onesided = q[_Q_ONESIDED] != 0
-    var boundary = q[_Q_BOUNDARY] != 0
-    var psd = q[_Q_SCALING] == 1
+    var onesided = q[unsafe_offset=_Q_ONESIDED] != 0
+    var boundary = q[unsafe_offset=_Q_BOUNDARY] != 0
+    var psd = q[unsafe_offset=_Q_SCALING] == 1
     var zx = fn_array(a, q, _A_X, _Q_X, _Q_ZXX_DTYPE)
     _ = on_device_array(zx)  # lane w890: lent on the device (`_places`); its dtype the plain one
     if zx.rank() < 1:
@@ -1657,8 +1657,8 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var rank = zx.rank()
     if rank < 2:
         raise Error("ValueError: Input stft must be at least 2d!")
-    var ta = q[_Q_TIME_AXIS]
-    var fa = q[_Q_FREQ_AXIS]
+    var ta = q[unsafe_offset=_Q_TIME_AXIS]
+    var fa = q[unsafe_offset=_Q_FREQ_AXIS]
     ta = ta + rank if ta < 0 else ta
     fa = fa + rank if fa < 0 else fa
     if ta == fa:
@@ -1676,8 +1676,8 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var has_nperseg = _opt(q, _Q_N)
     var has_nfft = _opt(q, _Q_NFFT)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
-    var lens = sig_istft_lengths(nfreq, has_nperseg, q[_Q_N] if has_nperseg else 0, has_nfft,
-                                 q[_Q_NFFT] if has_nfft else 0, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0,
+    var lens = sig_istft_lengths(nfreq, has_nperseg, q[unsafe_offset=_Q_N] if has_nperseg else 0, has_nfft,
+                                 q[unsafe_offset=_Q_NFFT] if has_nfft else 0, has_noverlap, q[unsafe_offset=_Q_NOVERLAP] if has_noverlap else 0,
                                  onesided)
     var nperseg = lens.nperseg
     var nfft = lens.nfft
@@ -1727,7 +1727,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 def _wavelet_order(a: FnIntPtr, q: FnIntPtr, fname: String) raises -> Int:
     """`_wavelet_order` of the wavelet's TEXT."""
-    var name = fn_text(a[_A_WAVELET], q[_Q_WAVELET])
+    var name = fn_text(a[unsafe_offset=_A_WAVELET], q[unsafe_offset=_Q_WAVELET])
     var order = wavelet_order(name)
     if order == -1:
         raise Error("ValueError: Unknown wavelet name '" + name + "', check wavelist() for the list of available "
@@ -1768,7 +1768,7 @@ def _dwt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_dwt` -> cA (sized 0), cD (1)."""
     var fname = String("dwt")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
-    var mode = q[_Q_EXT]  # SIG_EXT_*
+    var mode = q[unsafe_offset=_Q_EXT]  # SIG_EXT_*
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var flen = len(f.dec_lo)
     var job = _wave_job(f, True)
@@ -1790,11 +1790,11 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
     var fname = String("wavedec")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
     var flen = len(f.dec_lo)
-    var mode = q[_Q_EXT]
+    var mode = q[unsafe_offset=_Q_EXT]
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var level = dwt_max_level(sig.n, flen)
     if fn_given(q, _Q_LEVEL_GIVEN):  # level's absent-value flag (int 74)
-        level = q[_Q_LEVEL]
+        level = q[unsafe_offset=_Q_LEVEL]
         if level < 0:
             raise Error("ValueError: Level value of " + String(level) + " is too low . Minimum level is 0.")
     # the lengths along the axis, level by level
@@ -1806,7 +1806,7 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
     var ca_n = _out_named(a, String("coeffs_0"), FN_F32, sig.with_axis(ns[level]))
     if level == 0:
         var count = sig.outer * sig.n * sig.inner
-        if a[_A_LENT] != 0:
+        if a[unsafe_offset=_A_LENT] != 0:
             device_words_copy(sequence_ctx(), ca_n, sig.address, count)
             return
         # the list is [data]: the signal's float32 words, copied once (one memcpy; no program runs)
@@ -1824,7 +1824,7 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
         var ca: Int
         if k == level:
             ca = ca_n
-        elif a[_A_LENT] != 0:
+        elif a[unsafe_offset=_A_LENT] != 0:
             ca = _lent_fields(a)[].room(per_line * n_out)  # lane w890: the next level reads it on the device
         else:
             job.held.append(List[Float32](unsafe_uninit_length=max(per_line * n_out, 1)))
@@ -1849,7 +1849,7 @@ def _same_but_axis(x: List[Int], y: List[Int], axis: Int) -> Bool:
 def _recon_mode(q: FnIntPtr) -> Int:
     """The mode word of a reconstruction's programs: periodization has its own, every other mode the plain filter bank
     (0). Once per call."""
-    return SIG_EXT_PERIODIZATION if q[_Q_EXT] == SIG_EXT_PERIODIZATION else 0
+    return SIG_EXT_PERIODIZATION if q[unsafe_offset=_Q_EXT] == SIG_EXT_PERIODIZATION else 0
 
 
 def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
@@ -1858,8 +1858,8 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
     var fname = String("idwt")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
     var mode = _recon_mode(q)
-    var has_a = a[_A_X] != 0
-    var has_d = a[_A_Y] != 0
+    var has_a = a[unsafe_offset=_A_X] != 0
+    var has_d = a[unsafe_offset=_A_Y] != 0
     if not has_a and not has_d:
         raise Error("ValueError: At least one coefficient parameter must be specified.")
     var job = _wave_job(f, False)
@@ -1871,7 +1871,7 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
     var zeros_there = 0  # lane w890: which of the two is the zeros made on the device
     if not has_a or not has_d:
         var count = one.outer * one.n * one.inner
-        if a[_A_LENT] != 0:
+        if a[unsafe_offset=_A_LENT] != 0:
             other_addr = _lent_fields(a)[].room(count, True)
             zeros_there = SIG_ON_STATE if has_a else SIG_ON_X
         else:
@@ -1906,8 +1906,8 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
     P3-F4: the lane took one flat block plus `coeff_lengths` / `coeff_shape`, values Python does not have, and
     checked only the total length; wavedec's fields given back in order now round-trip."""
     var fname = String("waverec")
-    var table = a[_A_X]
-    var count = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var table = a[unsafe_offset=_A_X]
+    var count = Int(_I64P(unsafe_from_address=table)[unsafe_offset=0]) if table != 0 else 0
     if count < 1:
         raise Error("ValueError: Coefficient list too short (minimum 1 arrays required).")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
@@ -1916,7 +1916,7 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
     var first = _list_item(table, 0, fname)
     # lane w890: which of a program's two arrays are on the device: a caller's lent one, or the level before's answer
     var a_there = on_device_array(first)
-    var axis = _axis(q[_Q_AXIS], first.rank())
+    var axis = _axis(q[unsafe_offset=_Q_AXIS], first.rank())
     var a0 = fn_as_f32(first)
     if count == 1:
         # one coefficient: the result is that array as float32, copied once (one memcpy)
@@ -1939,7 +1939,7 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
     for i in range(1, count):  # driver-loop: over the levels, coarsest first
         var d = _list_item(table, i, fname)
         var d_there = on_device_array(d)
-        var d_axis = _axis(q[_Q_AXIS], d.rank())
+        var d_axis = _axis(q[unsafe_offset=_Q_AXIS], d.rank())
         var d_len = d.dims[d_axis]
         if not _same_but_axis(a_dims, d.dims, d_axis) or (a_len != d_len and a_len != d_len + 1):
             raise Error("ValueError: coefficient shape mismatch")
@@ -1956,14 +1956,14 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
             var shape = d.dims.copy()
             shape[d_axis] = full
             y = _out(a, 0, shape^)
-        elif a[_A_LENT] != 0:
+        elif a[unsafe_offset=_A_LENT] != 0:
             y = _lent_fields(a)[].room(outer * full * inner)
         else:
             job.held.append(List[Float32](unsafe_uninit_length=max(outer * full * inner, 1)))
             y = Int(job.held[len(job.held) - 1].unsafe_ptr())
         var at = _program(job, SIG_OP_IDWT, a_addr, y, outer, inner, d_len, full, flen)
         job.words[at] = job.words[at] | Int64((SIG_ON_X if a_there else 0) | (SIG_ON_STATE if d_there else 0))
-        a_there = a[_A_LENT] != 0
+        a_there = a[unsafe_offset=_A_LENT] != 0
         job.words[at + 5] = Int64(df.address)
         job.words[at + 12] = Int64(mode)
         job.words[at + 13] = Int64(a_len)
@@ -1983,35 +1983,35 @@ def _list_item(table: Int, i: Int, fname: String) raises -> FnArray:
     refused as the door's `_signal` refuses an array of no axis."""
     var t = _I64P(unsafe_from_address=table)
     var at = 1 + _LIST_WORDS * i
-    var block = Int(t[at + 3])
+    var block = Int(t[unsafe_offset=at + 3])
     var dims = List[Int]()
     if block != 0:
         var s = _I64P(unsafe_from_address=block)
-        var rank = Int(s[0])
+        var rank = Int(s[unsafe_offset=0])
         if rank < 0 or rank > 8:
             raise Error("RuntimeError: mojolearn core: an ARRAY LIST item of rank " + String(rank))
         for k in range(rank):  # small-loop(the item's axes: at most 8)
-            dims.append(Int(s[1 + k]))
+            dims.append(Int(s[unsafe_offset=1 + k]))
     if len(dims) < 1:
         raise Error("ValueError: mojolearn.signal." + fname + ": x must have at least one axis")
-    return FnArray(Int(t[at]), Int(t[at + 2]), dims^)
+    return FnArray(Int(t[unsafe_offset=at]), Int(t[unsafe_offset=at + 2]), dims^)
 
 
 def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_cwt` -> coefs (sized 0, float32 (len(scales),) + data.shape), frequencies (1, float64). method 'conv' (the
     schema refuses the others in the door's words)."""
     var fname = String("cwt")
-    var name = fn_text(a[_A_WAVELET], q[_Q_WAVELET])
+    var name = fn_text(a[unsafe_offset=_A_WAVELET], q[unsafe_offset=_Q_WAVELET])
     var kind = cwt_kind(name)
     if kind == 0:
         raise Error("ValueError: mojolearn.signal.cwt: the wavelet '" + name + "' is not available; the continuous "
                     + "wavelets are morl and mexh")
-    var period = f[_F_PERIOD]
-    var precision = q[_Q_PRECISION]
+    var period = f[unsafe_offset=_F_PERIOD]
+    var precision = q[unsafe_offset=_Q_PRECISION]
     if precision < 1 or precision > CWT_MAX_PRECISION:
         raise Error("ValueError: mojolearn.signal.cwt: precision must be between 1 and " + String(CWT_MAX_PRECISION)
                     + " (the wavelet on 2**precision points), got " + String(precision))
-    var scales = fn_numbers(a[_A_LA], q[_Q_NA])
+    var scales = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     if len(scales) == 0:
         raise Error("ValueError: mojolearn.signal.cwt: scales must not be empty")
     for i in range(len(scales)):  # small-loop(the scales)
@@ -2055,8 +2055,8 @@ def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 def _cusum(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_cusum` -> s_pos (sized 0), s_neg (1)."""
     var fname = String("cusum")
-    var target = Float32(f[_F_TARGET])
-    var k = Float32(f[_F_K])
+    var target = Float32(f[unsafe_offset=_F_TARGET])
+    var k = Float32(f[unsafe_offset=_F_K])
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var pos = _out(a, 0, sig.dims.copy())
     var neg = _out(a, 1, sig.dims.copy())
@@ -2071,11 +2071,11 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_bocpd` -> R (sized 0, float64 (n + 1, n + 1)), maxes (1, int64 (n + 1,)). The data are float64, or float32
     widened exactly here (where they lie, when they were lent on the device), (n,) or (n, 1)."""
     var fname = String("online_changepoint_detection")
-    var lam = f[_F_LAM]
-    var alpha = f[_F_ALPHA]
-    var beta = f[_F_BETA]
-    var kappa = f[_F_KAPPA]
-    var mu = f[_F_MU]
+    var lam = f[unsafe_offset=_F_LAM]
+    var alpha = f[unsafe_offset=_F_ALPHA]
+    var beta = f[unsafe_offset=_F_BETA]
+    var kappa = f[unsafe_offset=_F_KAPPA]
+    var mu = f[unsafe_offset=_F_MU]
     if not (lam >= Float64(1)) or not (alpha > Float64(0)) or not (beta > Float64(0)) or not (kappa > Float64(0)):
         raise Error("ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, "
                     + "beta, kappa positive")
@@ -2171,16 +2171,16 @@ def _detrend_fn(a: FnIntPtr, q: FnIntPtr) raises:
     """`detrend` -> ret (field 0, float32, data's shape): the pieces from the breakpoints (type 'linear'; one piece
     for 'constant'), their centre / S and run tables, one DETREND program."""
     var fname = String("detrend")
-    var linear = q[_Q_DETREND] == 12
+    var linear = q[unsafe_offset=_Q_DETREND] == 12
     var x = fn_array(a, q, _A_X, _Q_X, -1)
-    var axis = _axis(q[_Q_AXIS], x.rank())
+    var axis = _axis(q[unsafe_offset=_Q_AXIS], x.rank())
     var sig = _Sig(x.address, x.dims.copy(), axis)
     var n = sig.n
     var bounds = List[Int]()
     bounds.append(0)
     bounds.append(n)
     if linear:
-        var bp = fn_numbers(a[_A_LA], q[_Q_NA])
+        var bp = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
         for i in range(len(bp)):  # small-loop(the breakpoints: a parameter's values)
             var v = bp[i]
             if not (v == v) or v > Float64(9.0e18) or v < Float64(-9.0e18) or Float64(Int(v)) != v:
@@ -2345,8 +2345,8 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     if r != x2.rank():
         raise Error("ValueError: in1 and in2 should have the same dimensionality" if corr
                     else "ValueError: volume and kernel should have the same dimensionality")
-    var mode = q[_Q_CONV_MODE]
-    var method = q[_Q_METHOD]
+    var mode = q[unsafe_offset=_Q_CONV_MODE]
+    var method = q[unsafe_offset=_Q_METHOD]
     for d in range(r):  # small-loop(the axes)
         if x1.dims[d] < 1 or x2.dims[d] < 1:
             raise Error("ValueError: mojolearn.signal." + fname + ": in1 and in2 must not be empty (shapes "
@@ -2490,16 +2490,16 @@ def _roots_in(x: FnArray, what: String, fname: String) raises -> List[Float64]:
         var re = Float64(0)
         var im = Float64(0)
         if x.dtype == FN_C128:
-            re = _F64P(unsafe_from_address=x.address)[2 * i]
-            im = _F64P(unsafe_from_address=x.address)[2 * i + 1]
+            re = _F64P(unsafe_from_address=x.address)[unsafe_offset=2 * i]
+            im = _F64P(unsafe_from_address=x.address)[unsafe_offset=2 * i + 1]
         elif x.dtype == FN_F64:
-            re = _F64P(unsafe_from_address=x.address)[i]
+            re = _F64P(unsafe_from_address=x.address)[unsafe_offset=i]
         elif x.dtype == FN_F32:
-            re = Float64(_F32P(unsafe_from_address=x.address)[i])
+            re = Float64(_F32P(unsafe_from_address=x.address)[unsafe_offset=i])
         elif x.dtype == FN_I64:
-            re = Float64(_I64P(unsafe_from_address=x.address)[i])
+            re = Float64(_I64P(unsafe_from_address=x.address)[unsafe_offset=i])
         elif x.dtype == FN_I32:
-            re = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.address)[i])
+            re = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.address)[unsafe_offset=i])
         else:
             raise Error("TypeError: mojolearn.signal." + fname + ": " + what + " must be numbers (complex, float or "
                         + "int), got dtype code " + String(x.dtype))
@@ -2520,7 +2520,7 @@ def _zpk2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
     var rows = zx.dims[0] if zx.rank() == 2 else 1
     var nz = zx.dims[1] if zx.rank() == 2 else zx.count()
     var np = px.count()
-    var k = fn_numbers(a[_A_LA], q[_Q_NA])
+    var k = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     if len(k) == 0:
         raise Error("TypeError: mojolearn.signal.zpk2tf: k is required (a number, or one per row of z)")
     if len(k) != 1 and (zx.rank() != 2 or len(k) != rows):
@@ -2558,18 +2558,18 @@ def _zpk2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
     var at = rows + 1
     for i in range(rows * (nz + 1)):  # small-loop(b's coefficients: the door's PACK)
         if b_cplx:
-            bb[2 * i] = dv(w[at + 2 * i])
-            bb[2 * i + 1] = dv(w[at + 2 * i + 1])
+            bb[unsafe_offset=2 * i] = dv(w[at + 2 * i])
+            bb[unsafe_offset=2 * i + 1] = dv(w[at + 2 * i + 1])
         else:
-            bb[i] = dv(w[at + 2 * i])
+            bb[unsafe_offset=i] = dv(w[at + 2 * i])
     at += 2 * rows * (nz + 1)
     var ab = _F64P(unsafe_from_address=_out(a, 1, [np + 1]))
     for i in range(np + 1):  # small-loop(a's coefficients)
         if a_cplx:
-            ab[2 * i] = dv(w[at + 2 * i])
-            ab[2 * i + 1] = dv(w[at + 2 * i + 1])
+            ab[unsafe_offset=2 * i] = dv(w[at + 2 * i])
+            ab[unsafe_offset=2 * i + 1] = dv(w[at + 2 * i + 1])
         else:
-            ab[i] = dv(w[at + 2 * i])
+            ab[unsafe_offset=i] = dv(w[at + 2 * i])
 
 
 def _zpk2sos_fn(a: FnIntPtr, q: FnIntPtr) raises:
@@ -2580,11 +2580,11 @@ def _zpk2sos_fn(a: FnIntPtr, q: FnIntPtr) raises:
     if zx.rank() > 1 or px.rank() > 1:
         raise Error("ValueError: mojolearn.signal.zpk2sos: z and p are 1-D, got " + fn_shape_text(zx.dims) + " and "
                     + fn_shape_text(px.dims))
-    var k = fn_numbers(a[_A_LA], q[_Q_NA])
+    var k = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
     if len(k) != 1:
         raise Error("ValueError: mojolearn.signal.zpk2sos: k is one real number, got " + String(len(k)) + " values")
-    var analog = q[_Q_ANALOG] != 0
-    var pairing = q[_Q_PAIRING]
+    var analog = q[unsafe_offset=_Q_ANALOG] != 0
+    var pairing = q[unsafe_offset=_Q_PAIRING]
     if pairing == -1:
         pairing = ZP_MINIMAL if analog else ZP_NEAREST
     if analog and pairing != ZP_MINIMAL:
@@ -2612,7 +2612,7 @@ def _zpk2sos_fn(a: FnIntPtr, q: FnIntPtr) raises:
     var nsec = Int(d.dst_words[0])
     var sos = _F64P(unsafe_from_address=_out(a, 0, [nsec, 6]))
     for i in range(6 * nsec):  # small-loop(the sections' words: the door's PACK)
-        sos[i] = dv(d.dst_words[1 + i])
+        sos[unsafe_offset=i] = dv(d.dst_words[1 + i])
 
 
 def _sos2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
@@ -2634,7 +2634,7 @@ def _sos2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
         var length = Int(w[which])
         var dst = _F64P(unsafe_from_address=_out(a, which, [length]))
         for i in range(length):  # small-loop(the coefficients: the door's PACK)
-            dst[i] = dv(w[2 + which * (2 * nsec + 1) + i])
+            dst[unsafe_offset=i] = dv(w[2 + which * (2 * nsec + 1) + i])
 
 
 def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
@@ -2649,7 +2649,7 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
     var kind = INTEG_SIMPSON if operation == _OP_SIMPSON else INTEG_TRAPEZOID
     var yx = fn_array(a, q, _A_X, _Q_X, -1)
     var r = yx.rank()
-    var axis = _axis(q[_Q_AXIS], r)
+    var axis = _axis(q[unsafe_offset=_Q_AXIS], r)
     var sig = _Sig(yx.address, yx.dims.copy(), axis)
     var n = sig.n
     var initial = False
@@ -2657,13 +2657,13 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
         if n == 0:
             raise Error("ValueError: At least one point is required along `axis`.")
         if fn_given(q, _Q_CVAL_GIVEN):
-            if f[_F_CVAL] != Float64(0) and operation == _OP_CUMTRAPZ:
+            if f[unsafe_offset=_F_CVAL] != Float64(0) and operation == _OP_CUMTRAPZ:
                 raise Error("ValueError: `initial` must be `None` or `0`.")
             initial = True
     var extra = List[Int64]()  # what the rule adds to the geometry (signal/integ_body.mojo)
     if operation == _OP_CUMSIMPSON:
         kind = INTEG_CUMULATIVE_SIMPSON
-        extra.append(bitcast[DType.int64](f[_F_CVAL]))
+        extra.append(bitcast[DType.int64](f[unsafe_offset=_F_CVAL]))
     if operation == _OP_ROMB:
         kind = INTEG_ROMB
         extra = _romb_weights(n)
@@ -2705,7 +2705,7 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
                 d -= 1
         g[2 + 2 * r] = Int64(xx.count())
         if operation == _OP_CUMSIMPSON and n >= 3:
-            if (a[_A_PLACES] & SIG_ON_SECOND) != 0:  # lane w910: x lies on the device
+            if (a[unsafe_offset=_A_PLACES] & SIG_ON_SECOND) != 0:  # lane w910: x lies on the device
                 comptime if not MEMBER_ROUTE_COLUMN_HOST:
                     if xx.count() > 0 and not sig_climbs_device(xx.address, xx.count(), n, Int(g[2 + r + axis])):
                         raise Error(_NOT_INCREASING)
@@ -2738,7 +2738,7 @@ def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
     job.words[12] = Int64(1 if cumulative else 0)
     job.words[13] = Int64(1 if initial else 0)
     job.words[14] = Int64(1 if has_x else 0)
-    job.words[19] = bitcast[DType.int64](f[_F_FS])
+    job.words[19] = bitcast[DType.int64](f[unsafe_offset=_F_FS])
     job.words[20] = Int64(len(extra))
     job.words[22] = Int64(xx.address)
     _run(a, job)
@@ -2787,7 +2787,7 @@ def _check_increasing(address: Int, count: Int, n: Int, step: Int) raises:
 
     def scan(t: Int) {imm x, mut bad, imm block, imm step, imm count, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # admission: this task's sample points
-            if i % block >= step and not (x[i] > x[i - step]):
+            if i % block >= step and not (x[unsafe_offset=i] > x[unsafe_offset=i - step]):
                 bad[t] = 1
 
     host_parallelize(scan, tasks, 16 * count)  # a word: a remainder, a second load and the compares
@@ -2979,7 +2979,7 @@ def _serve_lent(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, places: I
     into the RESULT after the last program's wait. A GPU column's."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var stay = LentAnswers(True)
-        a[_A_LENT] = Int(MutPointer(to=stay))
-        a[_A_PLACES] = places
+        a[unsafe_offset=_A_LENT] = Int(MutPointer(to=stay))
+        a[unsafe_offset=_A_PLACES] = places
         _serve(operation, a, q, f)
         stay.give(fields)

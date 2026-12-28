@@ -290,7 +290,7 @@ def _ctr_copy_into(
 
     def rows(unit: Int) {imm chunk, imm count, imm src_offset, imm dst_offset, imm src_p, imm dst_p}:
         for r in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            dst_p[dst_offset + r] = src_p[src_offset + r]
+            dst_p[unsafe_offset=dst_offset + r] = src_p[unsafe_offset=src_offset + r]
 
     host_parallelize(rows, units)
     _ = len(src)
@@ -320,7 +320,7 @@ def _ctr_codes_of(col: List[Float32], mut codes: List[UInt32]):
 
     def rows(unit: Int) {imm chunk, imm n, imm col_p, imm codes_p}:
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            codes_p[r] = UInt32(Int(col_p[r]))
+            codes_p[unsafe_offset=r] = UInt32(Int(col_p[unsafe_offset=r]))
 
     host_parallelize(rows, units)
     _ = len(col)
@@ -354,8 +354,8 @@ def _feature_freq_column(
     def count(unit: Int) {imm chunk, imm n, imm cats, imm codes_p, imm counts_p}:
         var base = unit * cats
         for r in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var k = base + Int(codes_p[r])
-            counts_p[k] = counts_p[k] + 1
+            var k = base + Int(codes_p[unsafe_offset=r])
+            counts_p[unsafe_offset=k] = counts_p[unsafe_offset=k] + 1
 
     host_parallelize(count, units)
     for u in range(1, units):  # driver-loop: over the tasks' count planes, added onto the first
@@ -371,7 +371,7 @@ def _feature_freq_column(
 
     def quotient(unit: Int) {imm q_chunk, imm n, imm total, imm prior, imm prior_obs, imm codes_p, imm counts_p, imm column_p}:
         for r in range(unit * q_chunk, min(n, (unit + 1) * q_chunk)):
-            column_p[r] = (Float32(counts_p[Int(codes_p[r])]) + prior) / (
+            column_p[unsafe_offset=r] = (Float32(counts_p[unsafe_offset=Int(codes_p[unsafe_offset=r])]) + prior) / (
                 total + prior_obs
             )
 
@@ -408,9 +408,9 @@ def _grouped_ctr_order(sizes: List[Int], n: Int, seed: UInt64) raises -> List[UI
 
     def expand(unit: Int) {imm units, imm ng, imm src, imm dst, imm counts, imm g, imm outp}:
         for pos in range(unit, ng, units):
-            var q = Int(g[pos])
-            for k in range(counts[q]):
-                outp[dst[pos] + k] = UInt32(src[q] + k)
+            var q = Int(g[unsafe_offset=pos])
+            for k in range(counts[unsafe_offset=q]):
+                outp[unsafe_offset=dst[unsafe_offset=pos] + k] = UInt32(src[unsafe_offset=q] + k)
 
     host_parallelize(expand, units)
     _ = len(starts)
@@ -442,26 +442,26 @@ def _ordered_target_column_into(
         var lengths = GbdtIntPtr(unsafe_from_address=query_starts)
         var i = 0
         while i < n:
-            var end = i + lengths[Int(order[i])]
+            var end = i + lengths[unsafe_offset=Int(order[unsafe_offset=i])]
             # Score the entire query before including any of its labels.
             for j in range(i, end):
-                var row = Int(order[j])
-                var k = Int(codes[row])
-                column[row] = (hits[k] + num) / (before[k] + denom)
+                var row = Int(order[unsafe_offset=j])
+                var k = Int(codes[unsafe_offset=row])
+                column[unsafe_offset=row] = (hits[k] + num) / (before[k] + denom)
             for j in range(i, end):
-                var row = Int(order[j])
-                var k = Int(codes[row])
+                var row = Int(order[unsafe_offset=j])
+                var k = Int(codes[unsafe_offset=row])
                 before[k] += Float32(1)
-                if UInt32(binarized_target[row]) > param:
+                if UInt32(binarized_target[unsafe_offset=row]) > param:
                     hits[k] += Float32(1)
             i = end
         return
     for i in range(n):
-        var row = Int(order[i])
-        var k = Int(codes[row])
-        column[row] = (hits[k] + num) / (before[k] + denom)
+        var row = Int(order[unsafe_offset=i])
+        var k = Int(codes[unsafe_offset=row])
+        column[unsafe_offset=row] = (hits[k] + num) / (before[k] + denom)
         before[k] += Float32(1.0)
-        if UInt32(binarized_target[row]) > param:
+        if UInt32(binarized_target[unsafe_offset=row]) > param:
             hits[k] += Float32(1.0)
 
 
@@ -553,10 +553,10 @@ def _ordered_target_columns(
             var p = k // n_configs
             var c = k - p * n_configs
             _ordered_target_column_into(
-                codes_p, unique_values, nums_p[c], denoms_p[c],
-                UInt32(params_p[c]), target_p,
-                HostU32Ptr(unsafe_from_address=order_at_p[p]), n,
-                HostF32Ptr(unsafe_from_address=column_at_p[k]), query_word,
+                codes_p, unique_values, nums_p[unsafe_offset=c], denoms_p[unsafe_offset=c],
+                UInt32(params_p[unsafe_offset=c]), target_p,
+                HostU32Ptr(unsafe_from_address=order_at_p[unsafe_offset=p]), n,
+                HostF32Ptr(unsafe_from_address=column_at_p[unsafe_offset=k]), query_word,
             )
 
     host_parallelize(column_run, units)

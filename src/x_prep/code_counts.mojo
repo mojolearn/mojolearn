@@ -33,7 +33,7 @@ def codes_first_small_group_of(codes_address: Int, n: Int, groups: Int, least: I
 
     def count(t: Int) {imm cp, imm wp, imm chunk, imm n, imm groups}:
         var hi = min(t * chunk + chunk, n)
-        var row = wp + t * groups
+        var row = wp.unsafe_offset(t * groups)
         for i in range(t * chunk, hi):  # this task's codes: one counter word each, in the task's own row
             var c = Int(cp.unsafe_load(i))
             if c >= 0 and c < groups:

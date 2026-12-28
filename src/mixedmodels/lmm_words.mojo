@@ -62,7 +62,7 @@ def mmw_chol_logdet(l: WP, lat: Int, n: Int) -> D64:
     """log |L L^T| = 2 sum_i log L_ii (ascending; mm_chol_logdet)."""
     var s = D64_ZERO
     for i in range(n):  # small-loop
-        s = dadd(s, dlog(l[lat + i * n + i]))
+        s = dadd(s, dlog(l[unsafe_offset=lat + i * n + i]))
     return dmul(D64_TWO, s)
 
 
@@ -73,17 +73,17 @@ def mmw_theta_lower(theta: WP, q: Int, dst: WP):
     for i in range(q):  # small-loop
         for j in range(q):  # small-loop
             if j <= i:
-                dst[i * q + j] = theta[t]
+                dst[unsafe_offset=i * q + j] = theta[unsafe_offset=t]
                 t += 1
             else:
-                dst[i * q + j] = D64_ZERO
+                dst[unsafe_offset=i * q + j] = D64_ZERO
 
 
 @always_inline
 def lmm_suff_body_w(y: WP, x: WP, z: WP, p: Int, q: Int, starts: SP, g: Int, st: WP):
     """Group g's sufficient statistics into st[g width] (each sum over the group's rows, in order)."""
-    var r0 = Int(starts[g])
-    var r1 = Int(starts[g + 1])
+    var r0 = Int(starts[unsafe_offset=g])
+    var r1 = Int(starts[unsafe_offset=g + 1])
     var sat = g * lmm_stat_width(p, q)
     var zz = sat
     var zx = zz + q * q
@@ -92,22 +92,22 @@ def lmm_suff_body_w(y: WP, x: WP, z: WP, p: Int, q: Int, starts: SP, g: Int, st:
     var xy = xx + p * p
     var yy = xy + p
     for k in range(lmm_stat_width(p, q)):  # small-loop
-        st[sat + k] = D64_ZERO
+        st[unsafe_offset=sat + k] = D64_ZERO
     for j in range(r0, r1):  # the group's rows, in order
-        var yj = y[j]
+        var yj = y[unsafe_offset=j]
         for a in range(q):  # small-loop
-            var za = z[j * q + a]
+            var za = z[unsafe_offset=j * q + a]
             for c in range(q):  # small-loop
-                st[zz + a * q + c] = dadd(st[zz + a * q + c], dmul(za, z[j * q + c]))
+                st[unsafe_offset=zz + a * q + c] = dadd(st[unsafe_offset=zz + a * q + c], dmul(za, z[unsafe_offset=j * q + c]))
             for c in range(p):  # small-loop
-                st[zx + a * p + c] = dadd(st[zx + a * p + c], dmul(za, x[j * p + c]))
-            st[zy + a] = dadd(st[zy + a], dmul(za, yj))
+                st[unsafe_offset=zx + a * p + c] = dadd(st[unsafe_offset=zx + a * p + c], dmul(za, x[unsafe_offset=j * p + c]))
+            st[unsafe_offset=zy + a] = dadd(st[unsafe_offset=zy + a], dmul(za, yj))
         for a in range(p):  # small-loop
-            var xa = x[j * p + a]
+            var xa = x[unsafe_offset=j * p + a]
             for c in range(p):  # small-loop
-                st[xx + a * p + c] = dadd(st[xx + a * p + c], dmul(xa, x[j * p + c]))
-            st[xy + a] = dadd(st[xy + a], dmul(xa, yj))
-        st[yy] = dadd(st[yy], dmul(yj, yj))
+                st[unsafe_offset=xx + a * p + c] = dadd(st[unsafe_offset=xx + a * p + c], dmul(xa, x[unsafe_offset=j * p + c]))
+            st[unsafe_offset=xy + a] = dadd(st[unsafe_offset=xy + a], dmul(xa, yj))
+        st[unsafe_offset=yy] = dadd(st[unsafe_offset=yy], dmul(yj, yj))
 
 
 @always_inline
@@ -119,17 +119,17 @@ def lmm_m_factor_w(st: WP, sat: Int, q: Int, lw: WP, ws: WP, t_at: Int, m_at: In
         for j in range(q):  # small-loop
             var s = D64_ZERO
             for l in range(q):  # small-loop
-                s = dadd(s, dmul(st[zz + k * q + l], lw[l * q + j]))
-            ws[t_at + k * q + j] = s
+                s = dadd(s, dmul(st[unsafe_offset=zz + k * q + l], lw[unsafe_offset=l * q + j]))
+            ws[unsafe_offset=t_at + k * q + j] = s
     for i in range(q):  # small-loop: M = I + L' T (the lower triangle; the factor reads only it)
         for j in range(q):  # small-loop
             if j <= i:
                 var s = D64_ZERO
                 for k in range(q):  # small-loop
-                    s = dadd(s, dmul(lw[k * q + i], ws[t_at + k * q + j]))
-                ws[m_at + i * q + j] = dadd(D64_ONE, s) if i == j else s
+                    s = dadd(s, dmul(lw[unsafe_offset=k * q + i], ws[unsafe_offset=t_at + k * q + j]))
+                ws[unsafe_offset=m_at + i * q + j] = dadd(D64_ONE, s) if i == j else s
             else:
-                ws[m_at + i * q + j] = D64_ZERO
+                ws[unsafe_offset=m_at + i * q + j] = D64_ZERO
     _ = mmw_chol(ws, m_at, q)
 
 
@@ -150,32 +150,32 @@ def lmm_group_body_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, ws: WP, wat: Int,
         for c in range(p):  # small-loop
             var s = D64_ZERO
             for k in range(q):  # small-loop
-                s = dadd(s, dmul(lw[k * q + i], st[zx + k * p + c]))
-            ws[w_at + i * p + c] = s
+                s = dadd(s, dmul(lw[unsafe_offset=k * q + i], st[unsafe_offset=zx + k * p + c]))
+            ws[unsafe_offset=w_at + i * p + c] = s
         var s2 = D64_ZERO
         for k in range(q):  # small-loop
-            s2 = dadd(s2, dmul(lw[k * q + i], st[zy + k]))
-        ws[v_at + i] = s2
+            s2 = dadd(s2, dmul(lw[unsafe_offset=k * q + i], st[unsafe_offset=zy + k]))
+        ws[unsafe_offset=v_at + i] = s2
     mmw_lsolve_cols(ws, m_at, q, ws, w_at, p)
     mmw_lsolve(ws, m_at, q, ws, v_at)
     for a in range(p):  # small-loop
         for c in range(a, p):  # small-loop
             var s = D64_ZERO
             for i in range(q):  # small-loop
-                s = dadd(s, dmul(ws[w_at + i * p + a], ws[w_at + i * p + c]))
-            var v = dsub(st[xx + a * p + c], s)
-            acc[aat + a * p + c] = dadd(acc[aat + a * p + c], v)
+                s = dadd(s, dmul(ws[unsafe_offset=w_at + i * p + a], ws[unsafe_offset=w_at + i * p + c]))
+            var v = dsub(st[unsafe_offset=xx + a * p + c], s)
+            acc[unsafe_offset=aat + a * p + c] = dadd(acc[unsafe_offset=aat + a * p + c], v)
             if c != a:
-                acc[aat + c * p + a] = dadd(acc[aat + c * p + a], v)
+                acc[unsafe_offset=aat + c * p + a] = dadd(acc[unsafe_offset=aat + c * p + a], v)
         var s3 = D64_ZERO
         for i in range(q):  # small-loop
-            s3 = dadd(s3, dmul(ws[w_at + i * p + a], ws[v_at + i]))
-        acc[aat + p * p + a] = dadd(acc[aat + p * p + a], dsub(st[xy + a], s3))
+            s3 = dadd(s3, dmul(ws[unsafe_offset=w_at + i * p + a], ws[unsafe_offset=v_at + i]))
+        acc[unsafe_offset=aat + p * p + a] = dadd(acc[unsafe_offset=aat + p * p + a], dsub(st[unsafe_offset=xy + a], s3))
     var s4 = D64_ZERO
     for i in range(q):  # small-loop
-        s4 = dadd(s4, dmul(ws[v_at + i], ws[v_at + i]))
-    acc[aat + p * p + p] = dadd(acc[aat + p * p + p], dsub(st[yy], s4))
-    acc[aat + p * p + p + 1] = dadd(acc[aat + p * p + p + 1], mmw_chol_logdet(ws, m_at, q))
+        s4 = dadd(s4, dmul(ws[unsafe_offset=v_at + i], ws[unsafe_offset=v_at + i]))
+    acc[unsafe_offset=aat + p * p + p] = dadd(acc[unsafe_offset=aat + p * p + p], dsub(st[unsafe_offset=yy], s4))
+    acc[unsafe_offset=aat + p * p + p + 1] = dadd(acc[unsafe_offset=aat + p * p + p + 1], mmw_chol_logdet(ws, m_at, q))
 
 
 @always_inline
@@ -185,7 +185,7 @@ def lmm_leaf_w(leaf: Int, g_count: Int, st: WP, p: Int, q: Int, lw: WP, ws: WP, 
     var width = lmm_eval_width(p)
     var at = leaf * width
     for k in range(width):  # small-loop
-        parts[at + k] = D64_ZERO
+        parts[unsafe_offset=at + k] = D64_ZERO
     var swidth = lmm_stat_width(p, q)
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
@@ -198,32 +198,32 @@ def lmm_finish_w(parts: WP, p: Int, n: Int, reml: Bool, work: WP, beta: WP, ev: 
     beta = (X'V^-1X)^-1 X'V^-1y, RSS, then f (ML or REML); f = +infinity when the factor fails or RSS is not > 0
     (PINNED). ev: [f, RSS, sum log|V_i|]."""
     for k in range(p * p):  # small-loop
-        work[k] = parts[k]
-    ev[LMM_EV_LOGDET] = parts[p * p + p + 1]
-    ev[LMM_EV_RSS] = D64_ZERO
+        work[unsafe_offset=k] = parts[unsafe_offset=k]
+    ev[unsafe_offset=LMM_EV_LOGDET] = parts[unsafe_offset=p * p + p + 1]
+    ev[unsafe_offset=LMM_EV_RSS] = D64_ZERO
     if not mmw_chol(work, 0, p):
-        ev[LMM_EV_F] = D64_INF
+        ev[unsafe_offset=LMM_EV_F] = D64_INF
         return
     for k in range(p):  # small-loop
-        beta[k] = parts[p * p + k]
+        beta[unsafe_offset=k] = parts[unsafe_offset=p * p + k]
     mmw_lsolve(work, 0, p, beta, 0)
     mmw_ltsolve(work, 0, p, beta, 0)
     var s = D64_ZERO
     for k in range(p):  # small-loop
-        s = dadd(s, dmul(beta[k], parts[p * p + k]))
-    var rss = dsub(parts[p * p + p], s)
-    ev[LMM_EV_RSS] = rss
+        s = dadd(s, dmul(beta[unsafe_offset=k], parts[unsafe_offset=p * p + k]))
+    var rss = dsub(parts[unsafe_offset=p * p + p], s)
+    ev[unsafe_offset=LMM_EV_RSS] = rss
     if not dgt(rss, D64_ZERO):
-        ev[LMM_EV_F] = D64_INF
+        ev[unsafe_offset=LMM_EV_F] = D64_INF
         return
-    var logdet = parts[p * p + p + 1]
+    var logdet = parts[unsafe_offset=p * p + p + 1]
     if reml:
         var dof = dfrom_int(n - p)
-        ev[LMM_EV_F] = dadd(dadd(logdet, mmw_chol_logdet(work, 0, p)),
+        ev[unsafe_offset=LMM_EV_F] = dadd(dadd(logdet, mmw_chol_logdet(work, 0, p)),
                             dmul(dof, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), dof)))))
     else:
         var nf = dfrom_int(n)
-        ev[LMM_EV_F] = dadd(logdet, dmul(nf, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), nf)))))
+        ev[unsafe_offset=LMM_EV_F] = dadd(logdet, dmul(nf, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), nf)))))
 
 
 @always_inline
@@ -235,33 +235,33 @@ def lmm_cov_w(parts: WP, p: Int, q: Int, lw: WP, rss: D64, n: Int, reml: Bool, w
     xinv (lane oracle-2: this wrote the GLS form scale xinv as cov_fe, below statsmodels' bse_fe)."""
     var dof = dfrom_int(n - p) if reml else dfrom_int(n)
     var scale = ddiv(rss, dof)
-    scale_out[0] = scale
+    scale_out[unsafe_offset=0] = scale
     var f_at = 0
     var inv_at = p * p
     var col_at = 2 * p * p
     for k in range(p * p):  # small-loop
-        work[f_at + k] = parts[k]
+        work[unsafe_offset=f_at + k] = parts[unsafe_offset=k]
     if not mmw_chol(work, f_at, p):
         return False
     for j in range(p):  # small-loop(columns of the inverse)
         for i in range(p):  # small-loop
-            work[col_at + i] = D64_ONE if i == j else D64_ZERO
+            work[unsafe_offset=col_at + i] = D64_ONE if i == j else D64_ZERO
         mmw_lsolve(work, f_at, p, work, col_at)
         mmw_ltsolve(work, f_at, p, work, col_at)
         for i in range(j, p):  # small-loop(the lower triangle of column j)
-            work[inv_at + i * p + j] = work[col_at + i]
+            work[unsafe_offset=inv_at + i * p + j] = work[unsafe_offset=col_at + i]
     for i in range(p):  # small-loop(mirror)
         for j in range(i + 1, p):  # small-loop
-            work[inv_at + i * p + j] = work[inv_at + j * p + i]
+            work[unsafe_offset=inv_at + i * p + j] = work[unsafe_offset=inv_at + j * p + i]
     for k in range(p * p):  # small-loop
-        xinv[k] = work[inv_at + k]
+        xinv[unsafe_offset=k] = work[unsafe_offset=inv_at + k]
     for i in range(q):  # small-loop
         for j in range(i + 1):  # small-loop
             var s = D64_ZERO
             for k in range(q):  # small-loop
-                s = dadd(s, dmul(lw[i * q + k], lw[j * q + k]))
-            cov_re[i * q + j] = dmul(scale, s)
-            cov_re[j * q + i] = cov_re[i * q + j]
+                s = dadd(s, dmul(lw[unsafe_offset=i * q + k], lw[unsafe_offset=j * q + k]))
+            cov_re[unsafe_offset=i * q + j] = dmul(scale, s)
+            cov_re[unsafe_offset=j * q + i] = cov_re[unsafe_offset=i * q + j]
     return True
 
 
@@ -352,14 +352,14 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
         for c in range(p):  # small-loop
             var s = D64_ZERO
             for k in range(q):  # small-loop
-                s = dadd(s, dmul(lw[k * q + i], st[zx + k * p + c]))
-            ws[w_at + i * p + c] = s
+                s = dadd(s, dmul(lw[unsafe_offset=k * q + i], st[unsafe_offset=zx + k * p + c]))
+            ws[unsafe_offset=w_at + i * p + c] = s
         var s2 = D64_ZERO
         for k in range(q):  # small-loop
-            s2 = dadd(s2, dmul(lw[k * q + i], st[zy + k]))
-        ws[v_at + i] = s2
+            s2 = dadd(s2, dmul(lw[unsafe_offset=k * q + i], st[unsafe_offset=zy + k]))
+        ws[unsafe_offset=v_at + i] = s2
         for c in range(q):  # small-loop
-            ws[u_at + i * q + c] = ws[t_at + c * q + i]
+            ws[unsafe_offset=u_at + i * q + c] = ws[unsafe_offset=t_at + c * q + i]
     mmw_lsolve_cols(ws, m_at, q, ws, w_at, p)
     mmw_lsolve(ws, m_at, q, ws, v_at)
     mmw_lsolve_cols(ws, m_at, q, ws, u_at, q)
@@ -367,20 +367,20 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
         for b in range(q):  # small-loop
             var s = D64_ZERO
             for i in range(q):  # small-loop
-                s = dadd(s, dmul(ws[u_at + i * q + a], ws[u_at + i * q + b]))
-            ws[s_at + a * q + b] = dsub(st[zz + a * q + b], s)
+                s = dadd(s, dmul(ws[unsafe_offset=u_at + i * q + a], ws[unsafe_offset=u_at + i * q + b]))
+            ws[unsafe_offset=s_at + a * q + b] = dsub(st[unsafe_offset=zz + a * q + b], s)
         for c in range(p):  # small-loop
             var s = D64_ZERO
             for i in range(q):  # small-loop
-                s = dadd(s, dmul(ws[u_at + i * q + a], ws[w_at + i * p + c]))
-            ws[g_at + a * p + c] = dsub(st[zx + a * p + c], s)
+                s = dadd(s, dmul(ws[unsafe_offset=u_at + i * q + a], ws[unsafe_offset=w_at + i * p + c]))
+            ws[unsafe_offset=g_at + a * p + c] = dsub(st[unsafe_offset=zx + a * p + c], s)
         var uv = D64_ZERO
         for i in range(q):  # small-loop
-            uv = dadd(uv, dmul(ws[u_at + i * q + a], ws[v_at + i]))
-        var hv = dsub(st[zy + a], uv)
+            uv = dadd(uv, dmul(ws[unsafe_offset=u_at + i * q + a], ws[unsafe_offset=v_at + i]))
+        var hv = dsub(st[unsafe_offset=zy + a], uv)
         for c in range(p):  # small-loop
-            hv = dsub(hv, dmul(ws[g_at + a * p + c], beta[c]))
-        ws[h_at + a] = hv
+            hv = dsub(hv, dmul(ws[unsafe_offset=g_at + a * p + c], beta[unsafe_offset=c]))
+        ws[unsafe_offset=h_at + a] = hv
     var kre = lmm_re_count(q)
     var hf = aat
     var bb = hf + kre * p
@@ -392,63 +392,63 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
         var a1 = _pair_row(j1)
         var b1 = j1 - (a1 * (a1 + 1)) // 2
         var s1 = a1 == b1
-        var ha1 = ws[h_at + a1]
-        var hb1 = ws[h_at + b1]
+        var ha1 = ws[unsafe_offset=h_at + a1]
+        var hb1 = ws[unsafe_offset=h_at + b1]
         for c in range(p):  # small-loop
-            var v = dmul(ws[g_at + a1 * p + c], hb1)
+            var v = dmul(ws[unsafe_offset=g_at + a1 * p + c], hb1)
             if not s1:
-                v = dadd(v, dmul(ws[g_at + b1 * p + c], ha1))
-            acc[hf + j1 * p + c] = dadd(acc[hf + j1 * p + c], v)
+                v = dadd(v, dmul(ws[unsafe_offset=g_at + b1 * p + c], ha1))
+            acc[unsafe_offset=hf + j1 * p + c] = dadd(acc[unsafe_offset=hf + j1 * p + c], v)
         var bv = dmul(ha1, hb1)
         if not s1:
             bv = dmul(D64_TWO, bv)
-        acc[bb + j1] = dadd(acc[bb + j1], bv)
+        acc[unsafe_offset=bb + j1] = dadd(acc[unsafe_offset=bb + j1], bv)
         if reml:
             for c in range(p):  # small-loop
                 for e in range(p):  # small-loop
-                    var v = dmul(ws[g_at + a1 * p + c], ws[g_at + b1 * p + e])
+                    var v = dmul(ws[unsafe_offset=g_at + a1 * p + c], ws[unsafe_offset=g_at + b1 * p + e])
                     if not s1:
-                        v = dadd(v, dmul(ws[g_at + b1 * p + c], ws[g_at + a1 * p + e]))
-                    acc[xa + j1 * p * p + c * p + e] = dadd(acc[xa + j1 * p * p + c * p + e], v)
+                        v = dadd(v, dmul(ws[unsafe_offset=g_at + b1 * p + c], ws[unsafe_offset=g_at + a1 * p + e]))
+                    acc[unsafe_offset=xa + j1 * p * p + c * p + e] = dadd(acc[unsafe_offset=xa + j1 * p * p + c * p + e], v)
         for j2 in range(j1 + 1):  # small-loop(the pairs up to j1: the lower triangles)
             var a2 = _pair_row(j2)
             var b2 = j2 - (a2 * (a2 + 1)) // 2
             var s2 = a2 == b2
             # statsmodels' re = S[b2, a1] z_b1' (+ S[b2, b1] z_a1'), le the same with a2 for b2
-            var t1 = dmul(ws[s_at + b2 * q + a1], hb1)
-            var r1 = dmul(ws[s_at + b2 * q + a1], ws[s_at + b1 * q + a2])
+            var t1 = dmul(ws[unsafe_offset=s_at + b2 * q + a1], hb1)
+            var r1 = dmul(ws[unsafe_offset=s_at + b2 * q + a1], ws[unsafe_offset=s_at + b1 * q + a2])
             if not s1:
-                t1 = dadd(t1, dmul(ws[s_at + b2 * q + b1], ha1))
-                r1 = dadd(r1, dmul(ws[s_at + b2 * q + b1], ws[s_at + a1 * q + a2]))
-            var vt = dmul(D64_TWO, dmul(ws[h_at + a2], t1))
+                t1 = dadd(t1, dmul(ws[unsafe_offset=s_at + b2 * q + b1], ha1))
+                r1 = dadd(r1, dmul(ws[unsafe_offset=s_at + b2 * q + b1], ws[unsafe_offset=s_at + a1 * q + a2]))
+            var vt = dmul(D64_TWO, dmul(ws[unsafe_offset=h_at + a2], t1))
             var fv = D64_ZERO
             if reml:
                 # tr(Xi (um + um')) = 2 G_a2 Xi u, u = S[b2, a1] G_b1 (+ S[b2, b1] G_a1)
                 for e in range(p):  # small-loop
-                    var u = dmul(ws[s_at + b2 * q + a1], ws[g_at + b1 * p + e])
+                    var u = dmul(ws[unsafe_offset=s_at + b2 * q + a1], ws[unsafe_offset=g_at + b1 * p + e])
                     if not s1:
-                        u = dadd(u, dmul(ws[s_at + b2 * q + b1], ws[g_at + a1 * p + e]))
-                    ws[x_at + e] = u
+                        u = dadd(u, dmul(ws[unsafe_offset=s_at + b2 * q + b1], ws[unsafe_offset=g_at + a1 * p + e]))
+                    ws[unsafe_offset=x_at + e] = u
                 fv = _xinv_form(ws, g_at + a2 * p, xinv, x_at, p)
             if not s2:
-                var t2 = dmul(ws[s_at + a2 * q + a1], hb1)
-                var r2 = dmul(ws[s_at + a2 * q + a1], ws[s_at + b1 * q + b2])
+                var t2 = dmul(ws[unsafe_offset=s_at + a2 * q + a1], hb1)
+                var r2 = dmul(ws[unsafe_offset=s_at + a2 * q + a1], ws[unsafe_offset=s_at + b1 * q + b2])
                 if not s1:
-                    t2 = dadd(t2, dmul(ws[s_at + a2 * q + b1], ha1))
-                    r2 = dadd(r2, dmul(ws[s_at + a2 * q + b1], ws[s_at + a1 * q + b2]))
-                vt = dadd(vt, dmul(D64_TWO, dmul(ws[h_at + b2], t2)))
+                    t2 = dadd(t2, dmul(ws[unsafe_offset=s_at + a2 * q + b1], ha1))
+                    r2 = dadd(r2, dmul(ws[unsafe_offset=s_at + a2 * q + b1], ws[unsafe_offset=s_at + a1 * q + b2]))
+                vt = dadd(vt, dmul(D64_TWO, dmul(ws[unsafe_offset=h_at + b2], t2)))
                 r1 = dadd(r1, r2)
                 if reml:
                     for e in range(p):  # small-loop
-                        var u = dmul(ws[s_at + a2 * q + a1], ws[g_at + b1 * p + e])
+                        var u = dmul(ws[unsafe_offset=s_at + a2 * q + a1], ws[unsafe_offset=g_at + b1 * p + e])
                         if not s1:
-                            u = dadd(u, dmul(ws[s_at + a2 * q + b1], ws[g_at + a1 * p + e]))
-                        ws[x_at + e] = u
+                            u = dadd(u, dmul(ws[unsafe_offset=s_at + a2 * q + b1], ws[unsafe_offset=g_at + a1 * p + e]))
+                        ws[unsafe_offset=x_at + e] = u
                     fv = dadd(fv, _xinv_form(ws, g_at + b2 * p, xinv, x_at, p))
-            acc[dd + j1 * kre + j2] = dadd(acc[dd + j1 * kre + j2], vt)
-            acc[rr + j1 * kre + j2] = dadd(acc[rr + j1 * kre + j2], dmul(D64_HALF, r1))
+            acc[unsafe_offset=dd + j1 * kre + j2] = dadd(acc[unsafe_offset=dd + j1 * kre + j2], vt)
+            acc[unsafe_offset=rr + j1 * kre + j2] = dadd(acc[unsafe_offset=rr + j1 * kre + j2], dmul(D64_HALF, r1))
             if reml:
-                acc[ft + j1 * kre + j2] = dadd(acc[ft + j1 * kre + j2], fv)
+                acc[unsafe_offset=ft + j1 * kre + j2] = dadd(acc[unsafe_offset=ft + j1 * kre + j2], fv)
 
 
 @always_inline
@@ -458,8 +458,8 @@ def _xinv_form(ws: WP, g_at: Int, xinv: WP, u_at: Int, p: Int) -> D64:
     for c in range(p):  # small-loop
         var row = D64_ZERO
         for e in range(p):  # small-loop
-            row = dadd(row, dmul(xinv[c * p + e], ws[u_at + e]))
-        s = dadd(s, dmul(ws[g_at + c], row))
+            row = dadd(row, dmul(xinv[unsafe_offset=c * p + e], ws[unsafe_offset=u_at + e]))
+        s = dadd(s, dmul(ws[unsafe_offset=g_at + c], row))
     return dmul(D64_TWO, s)
 
 
@@ -471,7 +471,7 @@ def lmm_hess_leaf_w(leaf: Int, g_count: Int, st: WP, p: Int, q: Int, lw: WP, bet
     var width = lmm_hess_width(p, q, reml)
     var at = leaf * width
     for k in range(width):  # small-loop
-        parts[at + k] = D64_ZERO
+        parts[unsafe_offset=at + k] = D64_ZERO
     var swidth = lmm_stat_width(p, q)
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
@@ -484,12 +484,12 @@ def mmw_gj_inverse(a: WP, at: Int, n: Int, inv: WP, iat: Int) -> Bool:
     a tie: numpy's inv is LU with partial pivoting), `a` overwritten. False on a pivot that is not > 0 in magnitude."""
     for i in range(n):  # small-loop
         for j in range(n):  # small-loop
-            inv[iat + i * n + j] = D64_ONE if i == j else D64_ZERO
+            inv[unsafe_offset=iat + i * n + j] = D64_ONE if i == j else D64_ZERO
     for col in range(n):  # small-loop(the pivot columns)
         var piv = col
-        var best = dabs(a[at + col * n + col])
+        var best = dabs(a[unsafe_offset=at + col * n + col])
         for r in range(col + 1, n):  # small-loop
-            var v = dabs(a[at + r * n + col])
+            var v = dabs(a[unsafe_offset=at + r * n + col])
             if dgt(v, best):
                 best = v
                 piv = r
@@ -497,23 +497,23 @@ def mmw_gj_inverse(a: WP, at: Int, n: Int, inv: WP, iat: Int) -> Bool:
             return False
         if piv != col:
             for j in range(n):  # small-loop(the row swap)
-                var t = a[at + col * n + j]
-                a[at + col * n + j] = a[at + piv * n + j]
-                a[at + piv * n + j] = t
-                var t2 = inv[iat + col * n + j]
-                inv[iat + col * n + j] = inv[iat + piv * n + j]
-                inv[iat + piv * n + j] = t2
-        var d = a[at + col * n + col]
+                var t = a[unsafe_offset=at + col * n + j]
+                a[unsafe_offset=at + col * n + j] = a[unsafe_offset=at + piv * n + j]
+                a[unsafe_offset=at + piv * n + j] = t
+                var t2 = inv[unsafe_offset=iat + col * n + j]
+                inv[unsafe_offset=iat + col * n + j] = inv[unsafe_offset=iat + piv * n + j]
+                inv[unsafe_offset=iat + piv * n + j] = t2
+        var d = a[unsafe_offset=at + col * n + col]
         for j in range(n):  # small-loop
-            a[at + col * n + j] = ddiv(a[at + col * n + j], d)
-            inv[iat + col * n + j] = ddiv(inv[iat + col * n + j], d)
+            a[unsafe_offset=at + col * n + j] = ddiv(a[unsafe_offset=at + col * n + j], d)
+            inv[unsafe_offset=iat + col * n + j] = ddiv(inv[unsafe_offset=iat + col * n + j], d)
         for r in range(n):  # small-loop(the other rows)
             if r == col:
                 continue
-            var f = a[at + r * n + col]
+            var f = a[unsafe_offset=at + r * n + col]
             for j in range(n):  # small-loop
-                a[at + r * n + j] = dsub(a[at + r * n + j], dmul(f, a[at + col * n + j]))
-                inv[iat + r * n + j] = dsub(inv[iat + r * n + j], dmul(f, inv[iat + col * n + j]))
+                a[unsafe_offset=at + r * n + j] = dsub(a[unsafe_offset=at + r * n + j], dmul(f, a[unsafe_offset=at + col * n + j]))
+                inv[unsafe_offset=iat + r * n + j] = dsub(inv[unsafe_offset=iat + r * n + j], dmul(f, inv[unsafe_offset=iat + col * n + j]))
     return True
 
 
@@ -538,39 +538,39 @@ def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, 
     var rss2 = dmul(rss, rss)
     for c in range(p):  # small-loop: -H_ff = fac X'V^-1X / rss
         for e in range(p):  # small-loop
-            work[nh + c * w + e] = ddiv(dmul(fac, xvx[c * p + e]), rss)
+            work[unsafe_offset=nh + c * w + e] = ddiv(dmul(fac, xvx[unsafe_offset=c * p + e]), rss)
     for j in range(k):  # small-loop: -H_fr = fac acc / rss, both blocks
         for c in range(p):  # small-loop
-            var v = ddiv(dmul(fac, hp[hf + j * p + c]), rss)
-            work[nh + (p + j) * w + c] = v
-            work[nh + c * w + p + j] = v
+            var v = ddiv(dmul(fac, hp[unsafe_offset=hf + j * p + c]), rss)
+            work[unsafe_offset=nh + (p + j) * w + c] = v
+            work[unsafe_offset=nh + c * w + p + j] = v
     if reml:
         for j in range(k):  # small-loop: Q_j = Xi xtax[j]
             for c in range(p):  # small-loop
                 for e in range(p):  # small-loop
                     var s = D64_ZERO
                     for t in range(p):  # small-loop
-                        s = dadd(s, dmul(xinv[c * p + t], hp[xa + j * p * p + t * p + e]))
-                    work[ql + j * p * p + c * p + e] = s
+                        s = dadd(s, dmul(xinv[unsafe_offset=c * p + t], hp[unsafe_offset=xa + j * p * p + t * p + e]))
+                    work[unsafe_offset=ql + j * p * p + c * p + e] = s
     for j1 in range(k):  # small-loop: -H_rr, from the lower triangles
         for j2 in range(j1 + 1):  # small-loop
-            var dv = ddiv(hp[dd + j1 * k + j2], rss)
-            var bv = ddiv(dmul(hp[bb + j1], hp[bb + j2]), rss2)
-            var h = dsub(hp[rr + j1 * k + j2], dmul(dmul(D64_HALF, fac), dsub(dv, bv)))
+            var dv = ddiv(hp[unsafe_offset=dd + j1 * k + j2], rss)
+            var bv = ddiv(dmul(hp[unsafe_offset=bb + j1], hp[unsafe_offset=bb + j2]), rss2)
+            var h = dsub(hp[unsafe_offset=rr + j1 * k + j2], dmul(dmul(D64_HALF, fac), dsub(dv, bv)))
             if reml:
                 var tr = D64_ZERO
                 for c in range(p):  # small-loop: tr(Q_j1 Q_j2)
                     for e in range(p):  # small-loop
-                        tr = dadd(tr, dmul(work[ql + j1 * p * p + c * p + e], work[ql + j2 * p * p + e * p + c]))
-                h = dadd(h, dmul(D64_HALF, dsub(tr, hp[ft + j1 * k + j2])))
+                        tr = dadd(tr, dmul(work[unsafe_offset=ql + j1 * p * p + c * p + e], work[unsafe_offset=ql + j2 * p * p + e * p + c]))
+                h = dadd(h, dmul(D64_HALF, dsub(tr, hp[unsafe_offset=ft + j1 * k + j2])))
             var neg = dsub(D64_ZERO, h)
-            work[nh + (p + j1) * w + p + j2] = neg
-            work[nh + (p + j2) * w + p + j1] = neg
+            work[unsafe_offset=nh + (p + j1) * w + p + j2] = neg
+            work[unsafe_offset=nh + (p + j2) * w + p + j1] = neg
     if not mmw_gj_inverse(work, nh, w, work, inv_at):
         return False
     for c in range(p):  # small-loop
         for e in range(p):  # small-loop
-            cov_fe[c * p + e] = work[inv_at + c * w + e]
+            cov_fe[unsafe_offset=c * p + e] = work[unsafe_offset=inv_at + c * w + e]
     return True
 
 
@@ -589,17 +589,17 @@ def lmm_blup_w(g: Int, st: WP, p: Int, q: Int, lw: WP, beta: WP, ws: WP, wat: In
         for k in range(q):  # small-loop
             var dot = D64_ZERO
             for c in range(p):  # small-loop (mm_rowdot)
-                dot = dadd(dot, dmul(st[zx + k * p + c], beta[c]))
-            var r = dsub(st[zy + k], dot)
-            s = dadd(s, dmul(lw[k * q + i], r))
-        ws[v_at + i] = s
+                dot = dadd(dot, dmul(st[unsafe_offset=zx + k * p + c], beta[unsafe_offset=c]))
+            var r = dsub(st[unsafe_offset=zy + k], dot)
+            s = dadd(s, dmul(lw[unsafe_offset=k * q + i], r))
+        ws[unsafe_offset=v_at + i] = s
     mmw_lsolve(ws, m_at, q, ws, v_at)
     mmw_ltsolve(ws, m_at, q, ws, v_at)
     for i in range(q):  # small-loop: b = L t
         var s = D64_ZERO
         for k in range(q):  # small-loop
-            s = dadd(s, dmul(lw[i * q + k], ws[v_at + k]))
-        dst[g * q + i] = s
+            s = dadd(s, dmul(lw[unsafe_offset=i * q + k], ws[unsafe_offset=v_at + k]))
+        dst[unsafe_offset=g * q + i] = s
 
 
 @always_inline
@@ -608,19 +608,19 @@ def mm_fitted_row_w(i: Int, x: WP, z: WP, codes: I32W, p: Int, q: Int, beta: WP,
     """Row i's x_i . beta + z_i . b_(group of i) and y_i - fitted_i (input order; mm_lmm_fitted, mm_resid)."""
     var fixed = D64_ZERO
     for k in range(p):  # small-loop
-        fixed = dadd(fixed, dmul(x[i * p + k], beta[k]))
-    var g = Int(codes[i])
+        fixed = dadd(fixed, dmul(x[unsafe_offset=i * p + k], beta[unsafe_offset=k]))
+    var g = Int(codes[unsafe_offset=i])
     var rand = D64_ZERO
     for a in range(q):  # small-loop
-        rand = dadd(rand, dmul(z[i * q + a], blups[g * q + a]))
+        rand = dadd(rand, dmul(z[unsafe_offset=i * q + a], blups[unsafe_offset=g * q + a]))
     var f = dadd(fixed, rand)
-    fitted[i] = f
-    resid[i] = dsub(y[i], f)
+    fitted[unsafe_offset=i] = f
+    resid[unsafe_offset=i] = dsub(y[unsafe_offset=i], f)
 
 
 @always_inline
 def mm_gather_row_w(k: Int, src: WP, cols: Int, order: SP, dst: WP):
     """Sorted position k's row of the row-major block `src` (the layout's input row order[k]) into dst[k cols]."""
-    var r = Int(order[k])
+    var r = Int(order[unsafe_offset=k])
     for c in range(cols):  # small-loop(columns)
-        dst[k * cols + c] = src[r * cols + c]
+        dst[unsafe_offset=k * cols + c] = src[unsafe_offset=r * cols + c]

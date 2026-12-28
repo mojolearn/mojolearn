@@ -91,17 +91,17 @@ struct HdWords[X: Bool]:
 @always_inline
 def _pv[A: Int](sd: HPtr, i: Int) -> HD[A]:
     """Structural parameter i of this pass: its seed words."""
-    return hload[A](sd + i * HW)
+    return hload[A](sd.unsafe_offset(i * HW))
 
 
 @always_inline
 def _put[A: Int](p: HPtr, i: Int, x: HD[A]):
-    hstore(x, p + i * HW)
+    hstore(x, p.unsafe_offset(i * HW))
 
 
 @always_inline
 def _get[A: Int](p: HPtr, i: Int) -> HD[A]:
-    return hload[A](p + i * HW)
+    return hload[A](p.unsafe_offset(i * HW))
 
 
 @fieldwise_init
@@ -441,9 +441,9 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
         self.nkept = 0
         comptime if Self.X:
             var xw = self._xw()
-            xw[0] = Float32(0.0)
-            xw[1] = Float32(0.0)
-            xw[2] = Float32(0.0)
+            xw[unsafe_offset=0] = Float32(0.0)
+            xw[unsafe_offset=1] = Float32(0.0)
+            xw[unsafe_offset=2] = Float32(0.0)
         var z = hconst[Self.A](Float32(0.0))
         for i in range(5 * HNM):
             _put(self._p(0, 0), i, z)
@@ -457,7 +457,7 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
 
     @always_inline
     def _p(self, which: Int, i: Int) -> HPtr:
-        return self.ar.jw() + self.jb + (which * HNM + i) * HW
+        return self.ar.jw().unsafe_offset(self.jb).unsafe_offset((which * HNM + i) * HW)
 
     @always_inline
     def _xw(self) -> HPtr:
@@ -494,10 +494,10 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
 
     def modal_advance(mut self, d: Float32, ws: FPtr, rb: Int, n: Int):
         var r_dep = Float32(0.0)
-        var r_cen = ws[rb]
+        var r_cen = ws[unsafe_offset=rb]
         if self.oral:
-            r_dep = ws[rb]
-            r_cen = ws[rb + 1]
+            r_dep = ws[unsafe_offset=rb]
+            r_cen = ws[unsafe_offset=rb + 1]
         var infusing = r_dep != Float32(0.0) or r_cen != Float32(0.0)
         var k = self.nlive
         if infusing:
@@ -505,7 +505,7 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
             if reach > k:
                 k = reach
             comptime if Self.X:
-                if self._xw()[1] > Float32(0.0):
+                if self._xw()[unsafe_offset=1] > Float32(0.0):
                     # lane w802: compartment 1's infusions are this state's rate terms (the struct's note), read
                     # in a loop of their own so the loop below is what it was; the central compartment of an oral
                     # model keeps the engine's rate
@@ -546,18 +546,18 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
             self._st(Self.AMT, i, z)
         self.nlive = 0
         comptime if Self.X:
-            self._xw()[1] = Float32(0.0)
+            self._xw()[unsafe_offset=1] = Float32(0.0)
 
     def dose_params(mut self, f_k: Int, alag_k: Int, r_k: Int, d_k: Int):
         """Lane w802, the X variant: the structural parameters that are compartment 1's F1, ALAG1, R1 and D1 (-1
         for none; at least one is given). From here on the infusions into compartment 1 are carried by
         `modal_stream`."""
-        self._xw()[0] = Float32((f_k + 1) | ((alag_k + 1) << 4) | ((r_k + 1) << 8) | ((d_k + 1) << 12))
+        self._xw()[unsafe_offset=0] = Float32((f_k + 1) | ((alag_k + 1) << 4) | ((r_k + 1) << 8) | ((d_k + 1) << 12))
 
     @always_inline
     def _dpk(self) -> Int:
         """The X variant's dose parameter word, 0 for none (the struct's note at `XI`)."""
-        return Int(self._xw()[0])
+        return Int(self._xw()[unsafe_offset=0])
 
     @always_inline
     def _dp(self, slot: Int) -> Int:
@@ -575,7 +575,7 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
             PK_DUR_MODELLED    phi D1_v / D1  (rate F1 AMT / D1)    D1 / D1_v - 1
         RHO has the value 1 and KAP the value 0. An infusion's start or end then reads its kind's two numbers by the
         record's kind word (`_stream_numbers`): no formula is chosen there, and none per step."""
-        var sd: HPtr = self.ar.jw() + HdLayout.SEED
+        var sd: HPtr = self.ar.jw().unsafe_offset(HdLayout.SEED)
         var one = hconst[Self.A](Float32(1.0))
         var zero = hconst[Self.A](Float32(0.0))
         var f_k = self._dp(0)
@@ -627,14 +627,14 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
                 fi = hmul(fold, hexp(hmul(self._ld(Self.LAM, i), dlag)))
             self._st(Self.UNF, i, hdiv(self._ld(which, i), fi))
         self._st(Self.RHO, 3, dlag)
-        self._xw()[2] = Float32(1.0)
+        self._xw()[unsafe_offset=2] = Float32(1.0)
 
     @always_inline
     def _stream_numbers(mut self, rate: Float32, kind: Int, dur: Float32, mut r: HD[Self.A], mut ddur: HD[Self.A]):
         """Lane w802: an infusion into compartment 1 as numbers: `r` its rate, `ddur` its duration less the
         duration's value `dur` (a number of value 0: what the estimated parameters move its end by, beside the
         lag). The kind's two numbers of `_dose_table` scaled by the engine's words: one form for every kind."""
-        if self._xw()[2] == Float32(0.0):
+        if self._xw()[unsafe_offset=2] == Float32(0.0):
             self._dose_table()
         r = hscale(self._ld(Self.RHO, kind), rate)
         r.w[0] = rate
@@ -663,8 +663,8 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
         if not start:
             shift = hadd(shift, ddur)
         var xw = self._xw()
-        var first = xw[1] == Float32(0.0)
-        var last = xw[1] == Float32(1.0)
+        var first = xw[unsafe_offset=1] == Float32(0.0)
+        var last = xw[unsafe_offset=1] == Float32(1.0)
         for i in range(self.nall):  # small-loop(over the modes of one infusion's start or end: at most HNM)
             var lam = self._ld(Self.LAM, i)
             # the unfolded coefficient (the subject's table: no test of which parameters are estimated here) times
@@ -687,9 +687,9 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
                 else:
                     self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), jump))
         if start:
-            xw[1] = ad(xw[1], Float32(copies))
+            xw[unsafe_offset=1] = ad(xw[unsafe_offset=1], Float32(copies))
         else:
-            xw[1] = sb(xw[1], Float32(1.0))
+            xw[unsafe_offset=1] = sb(xw[unsafe_offset=1], Float32(1.0))
         if self.nall > self.nlive:
             self.nlive = self.nall
 
@@ -720,7 +720,7 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
             var ddur = hconst[Self.A](Float32(0.0))
             self._stream_numbers(u, kind, dur, r, ddur)
             var durh = haddc(ddur, dur)
-            var sd: HPtr = self.ar.jw() + HdLayout.SEED
+            var sd: HPtr = self.ar.jw().unsafe_offset(HdLayout.SEED)
             var f_k = self._dp(0)
             for i in range(k):
                 var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
@@ -746,7 +746,7 @@ struct HdModal[A: Int, X: Bool = False](PkModalState):
         var a_k = -1
         var dlag = hconst[Self.A](Float32(0.0))
         if self._dpk() != 0 and c == 0:
-            var sd: HPtr = self.ar.jw() + HdLayout.SEED
+            var sd: HPtr = self.ar.jw().unsafe_offset(HdLayout.SEED)
             if kind == PK_RATE_MODELLED:
                 r = _pv[Self.A](sd, self._dp(2))
             a_k = self._dp(1)
@@ -808,7 +808,7 @@ struct HdDose[A: Int, X: Bool = False](Movable):
         # the last observation bounds the run unless every row is read (PRED / IPRED of every record)
         var stop = r1
         if not every_row:
-            while stop > r0 and Int(ri[(stop - 1) * RI_STRIDE + RI_EVID]) != EVID_OBS:  # driver-loop: over the trailing non-observation rows
+            while stop > r0 and Int(ri[unsafe_offset=(stop - 1) * RI_STRIDE + RI_EVID]) != EVID_OBS:  # driver-loop: over the trailing non-observation rows
                 stop -= 1
         var e = pk_engine_begin[HdWords[Self.X].METHOD, RF_STRIDE](opt, 0, 0, rf, r0, r1)
         e.next_stop = r0 + 1
@@ -816,15 +816,15 @@ struct HdDose[A: Int, X: Bool = False](Movable):
         self.t_prev = e.t_cur
         self.e = e^
         self.opt = opt^
-        var sd: HPtr = ar.jw() + HdLayout.SEED
+        var sd: HPtr = ar.jw().unsafe_offset(HdLayout.SEED)
         self.st = HdModal[Self.A, Self.X](model, ar, HdLayout.MODAL, sd)
         var ws = ar.ew()
-        var dm = ws + HdWords[Self.X].EW
+        var dm = ws.unsafe_offset(HdWords[Self.X].EW)
         for c in range(4 * NLME_DOSE_N):
-            dm[c] = Float32(0.0)
+            dm[unsafe_offset=c] = Float32(0.0)
         for c in range(n):
-            dm[c] = Float32(1.0)
-            ws[rb + c] = Float32(0.0)
+            dm[unsafe_offset=c] = Float32(1.0)
+            ws[unsafe_offset=rb + c] = Float32(0.0)
         self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
@@ -846,15 +846,15 @@ struct HdDose[A: Int, X: Bool = False](Movable):
                 if alag_k >= 0 or fx >= 0:
                     self.st.scale_first(fj, aj, a_v, alag_k >= 0)
                 if alag_k >= 0:
-                    dm[n] = a_v
+                    dm[unsafe_offset=n] = a_v
                 # the values the engine times compartment 1's infusions with (NONMEM: the duration F AMT / RATE or
                 # F AMT / R, the rate F AMT / D); their derivatives are the modal state's (`HdModal`)
                 if fx >= 0:
-                    dm[0] = fj.w[0]
+                    dm[unsafe_offset=0] = fj.w[0]
                 if r_k >= 0:
-                    dm[2 * n] = _pv[Self.A](sd, r_k).w[0]
+                    dm[unsafe_offset=2 * n] = _pv[Self.A](sd, r_k).w[0]
                 if d_k >= 0:
-                    dm[3 * n] = _pv[Self.A](sd, d_k).w[0]
+                    dm[unsafe_offset=3 * n] = _pv[Self.A](sd, d_k).w[0]
                 self.st.dose_params(fx, alag_k, r_k, d_k)
         else:
             # the estimated lag time and bioavailability of doses into compartment 1 (the extended width's models)
@@ -869,7 +869,7 @@ struct HdDose[A: Int, X: Bool = False](Movable):
                     a_v = aj.w[0]
                 self.st.scale_first(fj, aj, a_v, alag_k >= 0)
                 if alag_k >= 0:
-                    dm[n] = a_v
+                    dm[unsafe_offset=n] = a_v
 
     @always_inline
     def overflowed(self) -> Bool:
@@ -889,7 +889,7 @@ struct HdDose[A: Int, X: Bool = False](Movable):
             f.w[0] = nan32()
             return
         var wsp = self.st.ar.ew()
-        var dmp = wsp + HdWords[Self.X].EW
+        var dmp = wsp.unsafe_offset(HdWords[Self.X].EW)
         var ivp = self.iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
         var s = pk_record_before[HdWords[Self.X].METHOD, HdModal[Self.A, Self.X], RF_STRIDE, RI_STRIDE, False](

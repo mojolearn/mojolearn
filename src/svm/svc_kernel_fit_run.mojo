@@ -569,13 +569,13 @@ def _support_from_pairs(plan: SvcFitPlan, result: SvcFitResult, dst: Int) raises
     def _map(q: Int) {imm pair_at, imm pos_at, imm counts_at, imm supports_at}:
         var po = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pair_at)
         var so = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pos_at)
-        var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_at)[q]
+        var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_at)[unsafe_offset=q]
         var sup = MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=supports_at)[q])
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=supports_at)[unsafe_offset=q])
         for s in range(count):  # the pair's support rows (one task per pair)
-            var row = Int(sup[s])
-            po[row] = Int32(q)
-            so[row] = Int32(s)
+            var row = Int(sup[unsafe_offset=s])
+            po[unsafe_offset=row] = Int32(q)
+            so[unsafe_offset=row] = Int32(s)
 
     var held = 0
     for q in range(pairs):  # small-loop(the class pairs: their support counts)
@@ -597,14 +597,14 @@ def _support_from_pairs(plan: SvcFitPlan, result: SvcFitResult, dst: Int) raises
         var lo = t * _SV_CHUNK
         var hi = min(total, lo + _SV_CHUNK)
         for u in range(lo, hi):  # the task's support rows (one chunk of the split)
-            var row = Int(sup[u])
-            var q = Int(po[row])
+            var row = Int(sup[unsafe_offset=u])
+            var q = Int(po[unsafe_offset=row])
             if q < 0:
-                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=miss_at)[t] = UInt8(1)
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=miss_at)[unsafe_offset=t] = UInt8(1)
                 return
-            var src = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=vec[q] + 4 * Int(so[row]) * cols)
+            var src = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=vec[unsafe_offset=q] + 4 * Int(so[unsafe_offset=row]) * cols)
             for c in range(cols):  # small-loop(one support row's words)
-                out[u * cols + c] = src[c]
+                out[unsafe_offset=u * cols + c] = src[unsafe_offset=c]
 
     host_parallelize(_copy, tasks, total * (2 * cols + 8))
     for t in range(tasks):  # small-loop(one flag per task)

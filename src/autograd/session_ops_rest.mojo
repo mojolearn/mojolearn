@@ -164,7 +164,7 @@ def _stats_in[E: Exec](mut tape: Tape, mut ex: E, mean: FP, var_: FP, C: Int) ra
     ex.launch[OP_COPY](a, C)
     var b = Args()
     b.p0 = var_
-    b.p1 = block + C
+    b.p1 = block.unsafe_offset(C)
     ex.launch[OP_COPY](b, C)
     return block
 
@@ -176,7 +176,7 @@ def _stats_out[E: Exec](mut ex: E, block: FP, mean: FP, var_: FP, C: Int) raises
     a.p1 = mean
     ex.launch[OP_COPY](a, C)
     var b = Args()
-    b.p0 = block + C
+    b.p0 = block.unsafe_offset(C)
     b.p1 = var_
     ex.launch[OP_COPY](b, C)
 

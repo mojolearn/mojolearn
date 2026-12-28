@@ -109,16 +109,16 @@ def meta_fit_stage1(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0:
                        imm width, imm fail}:
         try:
             if u == 0:
-                _fit_arm(x, d, y, r0v, spec0, coefs + XL_MU0 * width)
+                _fit_arm(x, d, y, r0v, spec0, coefs.unsafe_offset(XL_MU0 * width))
             elif u == 1:
-                _fit_arm(x, d, y, r1v, spec1, coefs + XL_MU1 * width)
+                _fit_arm(x, d, y, r1v, spec1, coefs.unsafe_offset(XL_MU1 * width))
             else:
                 var t32 = List[Float32](length=n, fill=0.0)
                 to_f32(t, n, ptr32(t32))
-                _ = logit_fit(x, ptr32(t32), n, d, logit, coefs + XL_G * width)
+                _ = logit_fit(x, ptr32(t32), n, d, logit, coefs.unsafe_offset(XL_G * width))
                 _ = len(t32)
         except problem:
-            fail[u] = String(problem)
+            fail[unsafe_offset=u] = String(problem)
 
     if spec0.parallel and spec1.parallel and (stage1 == 2 or logit.parallel):
         # (the two arms hold the n rows between them)
@@ -138,8 +138,8 @@ def meta_impute(x: F32P, d: Int, y: F64P, t: F64P, n: Int, coefs: F32P, dst: F64
     var width = d + 1
     var z = List[Float32](length=2 * n, fill=0.0)
     var tasks = host_predict_task_count_work(n, 2 * n * d)
-    host_qn_decision_into(x, coefs + XL_MU0 * width, ptr32(z), n, d, True, tasks)
-    host_qn_decision_into(x, coefs + XL_MU1 * width, ptr32(z) + n, n, d, True, tasks)
+    host_qn_decision_into(x, coefs.unsafe_offset(XL_MU0 * width), ptr32(z), n, d, True, tasks)
+    host_qn_decision_into(x, coefs.unsafe_offset(XL_MU1 * width), ptr32(z).unsafe_offset(n), n, d, True, tasks)
     var zw = wf32(Int(z.unsafe_ptr()))
     var yw = w64(Int(y))
     var tw = w64(Int(t))
@@ -149,7 +149,7 @@ def meta_impute(x: F32P, d: Int, y: F64P, t: F64P, n: Int, coefs: F32P, dst: F64
 
     def impute(unit: Int) {imm chunk, imm n, imm yw, imm tw, imm zw, imm dw_}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            x_impute_row(i, yw, tw, zw, zw + n, dw_)
+            x_impute_row(i, yw, tw, zw, zw.unsafe_offset(n), dw_)
 
     host_parallelize(impute, units)
     _ = len(z)
@@ -170,11 +170,11 @@ def meta_fit_stage2(x: F32P, d: Int, t: F64P, n: Int, imputed: F64P, cate0: Line
                         imm fail2}:
         try:
             if u == 0:
-                _fit_arm(x, d, imputed, r0v, cate0, coefs + XL_TAU0 * width)
+                _fit_arm(x, d, imputed, r0v, cate0, coefs.unsafe_offset(XL_TAU0 * width))
             else:
-                _fit_arm(x, d, imputed, r1v, cate1, coefs + XL_TAU1 * width)
+                _fit_arm(x, d, imputed, r1v, cate1, coefs.unsafe_offset(XL_TAU1 * width))
         except problem:
-            fail2[u] = String(problem)
+            fail2[unsafe_offset=u] = String(problem)
 
     if cate0.parallel and cate1.parallel:
         host_parallelize(second, 2, nuisance_fit_work(cate0.plan, n, d))
@@ -192,11 +192,11 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
     if kind == META_S:
-        var w = Float64(coefs[d])  # the coefficient of T (the design is [X, T])
+        var w = Float64(coefs[unsafe_offset=d])  # the coefficient of T (the design is [X, T])
 
         def fill(unit: Int) {imm chunk, imm n, imm dst, imm w}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                dst[i] = w
+                dst[unsafe_offset=i] = w
 
         host_parallelize(fill, units)
         return
@@ -206,20 +206,20 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
     var ap = ptr64(a)
     var bp = ptr64(b)
     if kind == META_T:
-        linear_predict(x, coefs + XL_MU1 * width, n, d, ap)
-        linear_predict(x, coefs + XL_MU0 * width, n, d, bp)
+        linear_predict(x, coefs.unsafe_offset(XL_MU1 * width), n, d, ap)
+        linear_predict(x, coefs.unsafe_offset(XL_MU0 * width), n, d, bp)
 
         def diff(unit: Int) {imm chunk, imm n, imm ap, imm bp, imm dst}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                dst[i] = ap[i] - bp[i]
+                dst[unsafe_offset=i] = ap[unsafe_offset=i] - bp[unsafe_offset=i]
 
         host_parallelize(diff, units)
     else:
         var g = List[Float64](length=n, fill=0.0)
         var gp = ptr64(g)
-        linear_predict(x, coefs + XL_TAU0 * width, n, d, ap)
-        linear_predict(x, coefs + XL_TAU1 * width, n, d, bp)
-        logit_proba(x, coefs + XL_G * width, n, d, True, gp)
+        linear_predict(x, coefs.unsafe_offset(XL_TAU0 * width), n, d, ap)
+        linear_predict(x, coefs.unsafe_offset(XL_TAU1 * width), n, d, bp)
+        logit_proba(x, coefs.unsafe_offset(XL_G * width), n, d, True, gp)
         var aw = w64(Int(ap))
         var bw = w64(Int(bp))
         var gw = w64(Int(gp))
@@ -227,7 +227,7 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
 
         def blend(unit: Int) {imm chunk, imm n, imm aw, imm bw, imm gw, imm dw_}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                dw_[i] = x_blend_word(gw[i], aw[i], bw[i])  # THE ONE BODY (causal/bodies.mojo)
+                dw_[unsafe_offset=i] = x_blend_word(gw[unsafe_offset=i], aw[unsafe_offset=i], bw[unsafe_offset=i])  # THE ONE BODY (causal/bodies.mojo)
 
         host_parallelize(blend, units)
         _ = len(g)

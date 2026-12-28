@@ -244,8 +244,8 @@ struct CfTree(Copyable, Movable, Defaultable):
         var count = self.sums[at] + 1.0
         self.sums[at] = count
         self.sums[at + 1] += norm
-        var sums = self._sums() + at + CF_ENTRY_HEAD
-        var means = self._means() + self._mean_at(node, entry)
+        var sums = self._sums().unsafe_offset(at).unsafe_offset(CF_ENTRY_HEAD)
+        var means = self._means().unsafe_offset(self._mean_at(node, entry))
         var row = self._row()
         var d = self.features
         # each word by itself, so eight lanes give the words one gives (audit w761: one lane before, at every level of
@@ -290,12 +290,12 @@ struct CfTree(Copyable, Movable, Defaultable):
     def _nearest(mut self, node: Int) -> Int:
         """The subcluster of `node` whose centroid is nearest to `row` (the lowest on a tie)."""
         var d = self.features
-        var means = self._means() + self._mean_at(node, 0)
+        var means = self._means().unsafe_offset(self._mean_at(node, 0))
         var row = self._row()
         var best = 0
         var least = _square_gap(means, row, d)
         for e in range(1, self._count(node)):
-            var gap = _square_gap(means + e * d, row, d)
+            var gap = _square_gap(means.unsafe_offset(e * d), row, d)
             if gap < least:
                 least = gap
                 best = e
@@ -307,21 +307,21 @@ struct CfTree(Copyable, Movable, Defaultable):
         node of the others, the next leaf after `node` when they are leaves."""
         var d = self.features
         var count = self._count(node)
-        var means = self._means() + self._mean_at(node, 0)
+        var means = self._means().unsafe_offset(self._mean_at(node, 0))
         var first = 0
         var second = 0
         var widest = 0.0
         for i in range(count):
             for j in range(i + 1, count):
-                var gap = _square_gap(means + i * d, means + j * d, d)
+                var gap = _square_gap(means.unsafe_offset(i * d), means.unsafe_offset(j * d), d)
                 if gap > widest:
                     widest = gap
                     first = i
                     second = j
         var keep = List[Bool](length=count, fill=False)
         for e in range(count):
-            keep[e] = e == first or (_square_gap(means + first * d, means + e * d, d)
-                                     < _square_gap(means + second * d, means + e * d, d))
+            keep[e] = e == first or (_square_gap(means.unsafe_offset(first * d), means.unsafe_offset(e * d), d)
+                                     < _square_gap(means.unsafe_offset(second * d), means.unsafe_offset(e * d), d))
         var at = self._node_at(node)
         var leaf = self.nodes[at + 1]
         var other = self._node(leaf)
@@ -358,7 +358,7 @@ struct CfTree(Copyable, Movable, Defaultable):
     def insert(mut self, x: Int, i: Int):
         """Row `i` of the float32 rows at host address `x` into the tree (module note, ONE ROW)."""
         var d = self.features
-        var source = _F32P(unsafe_from_address=x) + i * d
+        var source = _F32P(unsafe_from_address=x).unsafe_offset(i * d)
         # the row's squared norm beside its copy, term by term (a float32's square is exact in float64: one rounding a term)
         var norm = Float64(0.0)
         for j in range(d):
@@ -384,7 +384,7 @@ struct CfTree(Copyable, Movable, Defaultable):
         # the leaf
         var at = self._sum_at(node, entry)
         var count = self.sums[at] + 1.0
-        var sums = self._sums() + at + CF_ENTRY_HEAD
+        var sums = self._sums().unsafe_offset(at).unsafe_offset(CF_ENTRY_HEAD)
         var radius2 = (self.sums[at + 1] + norm) / count - _square_mean(sums, self._row(), count, d)
         if radius2 <= self.radius2:
             self._add_row(node, entry, norm)

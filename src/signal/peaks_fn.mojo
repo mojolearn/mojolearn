@@ -306,7 +306,7 @@ def prominences_of[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var x = mo_array(a, q, 0)
     var t = _line(x)
     var peaks = mo_whole_list(a, q, 0, String("peaks"))
-    var wlen = _wlen(mo_word(q, 0) != 0, f[0])
+    var wlen = _wlen(mo_word(q, 0) != 0, f[unsafe_offset=0])
     _peaks_check(peaks, x.count())
     var names: List[String] = [String("prominences"), String("left_bases"), String("right_bases")]
     var dtypes: List[Int] = [FN_F64, FN_I64, FN_I64]
@@ -329,14 +329,14 @@ def widths_of[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     var names: List[String] = [String("widths"), String("width_heights"), String("left_ips"), String("right_ips")]
     var out = FnResult(names^, List[Int](length=4, fill=FN_F64))
     var p: _Prominences
-    if a[7] != 0 or a[8] != 0 or a[9] != 0:
+    if a[unsafe_offset=7] != 0 or a[unsafe_offset=8] != 0 or a[unsafe_offset=9] != 0:
         p = _Prominences()
         p.value = mo_list(a, q, 1)
         p.left = mo_whole_list(a, q, 2, String("left_bases"))
         p.right = mo_whole_list(a, q, 3, String("right_bases"))
     else:
-        p = _prominences[DEVICE](t, n, peaks, _wlen(mo_word(q, 0) != 0, f[0]), out)
-    var w = _widths[DEVICE](t, n, peaks, f[1], p, out)
+        p = _prominences[DEVICE](t, n, peaks, _wlen(mo_word(q, 0) != 0, f[unsafe_offset=0]), out)
+    var w = _widths[DEVICE](t, n, peaks, f[unsafe_offset=1], p, out)
     put_vector(out, 0, w.width)
     put_vector(out, 1, w.height)
     put_vector(out, 2, w.left)
@@ -356,7 +356,7 @@ struct _Border(Movable):
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, k: Int, n: Int) raises:
         self.values = mo_list(a, q, k)
-        self.given = a[6 + k] != 0
+        self.given = a[unsafe_offset=6 + k] != 0
         var count = len(self.values)
         self.arrays = count > 2
         self.both = count == 2 or count == 2 * n and count > 2
@@ -397,7 +397,7 @@ def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     var x = mo_array(a, q, 0)
     var t = _line(x)
     var n = x.count()
-    if mo_word(q, 0) != 0 and not (f[0] >= 1.0):
+    if mo_word(q, 0) != 0 and not (f[unsafe_offset=0] >= 1.0):
         raise Error("ValueError: `distance` must be greater or equal to 1")
     var height = _Border(a, q, 0, n)
     var threshold = _Border(a, q, 1, n)
@@ -459,11 +459,11 @@ def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
                         and (not threshold.both or threshold.holds(max(before[i], after[i]), peaks[i])))
         _narrow(keep, peaks, left, right, tops, before, after)
     if mo_word(q, 0) != 0:
-        _narrow(far_enough[DEVICE](peaks, tops, f[0]), peaks, left, right, tops, before, after)
+        _narrow(far_enough[DEVICE](peaks, tops, f[unsafe_offset=0]), peaks, left, right, tops, before, after)
     var p = _Prominences()
     var w = _Widths()
     if prominence.given or width.given:
-        p = _prominences[DEVICE](t, n, peaks, _wlen(mo_word(q, 1) != 0, f[1]), out)
+        p = _prominences[DEVICE](t, n, peaks, _wlen(mo_word(q, 1) != 0, f[unsafe_offset=1]), out)
     if prominence.given:
         var keep = List[Bool]()
         for i in range(len(peaks)):  # driver-loop: over the peaks
@@ -471,7 +471,7 @@ def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         _narrow(keep, peaks, left, right, tops, before, after)
         _narrow_prominences(keep, p)
     if width.given:
-        w = _widths[DEVICE](t, n, peaks, f[2], p, out)
+        w = _widths[DEVICE](t, n, peaks, f[unsafe_offset=2], p, out)
         var keep = List[Bool]()
         for i in range(len(peaks)):  # driver-loop: over the peaks
             keep.append(width.holds(w.width[i], peaks[i]))

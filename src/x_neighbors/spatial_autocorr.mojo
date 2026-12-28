@@ -181,7 +181,7 @@ def _sa_check(t: Int, g: GA):
     var lo = Int(ip.unsafe_load(t))
     var hi = Int(ip.unsafe_load(t + 1))
     if lo < 0 or hi < lo or hi > nnz:
-        _ = Atomic[Int32].min(_i(g, A_INFO) + 1, Int32(t))
+        _ = Atomic[Int32].min(_i(g, A_INFO).unsafe_offset(1), Int32(t))
         _f(g, A_RS).unsafe_store(t, Float32(0))
         return
     var prev = -1
@@ -690,7 +690,7 @@ def _sa_cols(t: Int, g: GA):
     else:
         var c = Int(_i(g, A_COLS).unsafe_load(t))
         if c < 0 or c >= _w(g, W_MF):
-            _ = Atomic[Int32].min(_i(g, A_INFO) + 2, Int32(t))
+            _ = Atomic[Int32].min(_i(g, A_INFO).unsafe_offset(2), Int32(t))
     _f(g, A_ACC).unsafe_store(2 * t, Float32(0))
     _f(g, A_ACC).unsafe_store(2 * t + 1, Float32(0))
     for k in range(3):

@@ -135,14 +135,14 @@ def scaler_standard_merge_run[C: ScalerCalls](calls: C, d: Int, weights_given: B
         var wide = List[Float64](length=2 * d, fill=0)
         var wp = _F64P(unsafe_from_address=Int(wide.unsafe_ptr()))
         scaler_counts_f64(old.row, old.source, old.scalar, wp, d)
-        scaler_counts_f64(new.row, new.source, new.scalar, wp + d, d)
-        if scaler_merge_count_only(wp, wp + d, d):
+        scaler_counts_f64(new.row, new.source, new.scalar, wp.unsafe_offset(d), d)
+        if scaler_merge_count_only(wp, wp.unsafe_offset(d), d):
             if weighted:
                 result.seen_kind = SCALER_SEEN_FLOAT
-                result.seen_scalar = wp[0]
+                result.seen_scalar = wp[unsafe_offset=0]
             else:
                 result.seen_kind = SCALER_SEEN_INT
-                result.seen_integer = Int64(Int(wp[0]))
+                result.seen_integer = Int64(Int(wp[unsafe_offset=0]))
         elif weighted:
             result.seen_kind = SCALER_SEEN_FLOAT_ROW
             result.seen_f32 = List[Float32](length=d, fill=0)
@@ -156,44 +156,44 @@ def scaler_standard_merge_run[C: ScalerCalls](calls: C, d: Int, weights_given: B
     var arena = List[Float32](length=10 * d, fill=0)
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
     scaler_counts_f32(old.row, old.source, old.scalar, ap, d)
-    scaler_counts_f32(new.row, new.source, new.scalar, ap + d, d)
-    unsafe_memcpy(dest=ap + 2 * d, src=_F32P(unsafe_from_address=old_mean), count=d)
-    unsafe_memcpy(dest=ap + 3 * d, src=_F32P(unsafe_from_address=new_mean), count=d)
+    scaler_counts_f32(new.row, new.source, new.scalar, ap.unsafe_offset(d), d)
+    unsafe_memcpy(dest=ap.unsafe_offset(2 * d), src=_F32P(unsafe_from_address=old_mean), count=d)
+    unsafe_memcpy(dest=ap.unsafe_offset(3 * d), src=_F32P(unsafe_from_address=new_mean), count=d)
     if old_var != 0:
-        unsafe_memcpy(dest=ap + 4 * d, src=_F32P(unsafe_from_address=old_var), count=d)
+        unsafe_memcpy(dest=ap.unsafe_offset(4 * d), src=_F32P(unsafe_from_address=old_var), count=d)
     if new_var != 0:
-        unsafe_memcpy(dest=ap + 5 * d, src=_F32P(unsafe_from_address=new_var), count=d)
+        unsafe_memcpy(dest=ap.unsafe_offset(5 * d), src=_F32P(unsafe_from_address=new_var), count=d)
     var program = List[Int32]()
     _stage(program, 91, d, 0, 2 * d, 4 * d, d, 3 * d, 5 * d, d, 1, 6 * d, 7 * d, 8 * d, 1)
     _stage(program, 102, d, 8 * d, 9 * d)
     _run_program(calls, arena, program)
     ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
-    unsafe_memcpy(dest=result.stats.unsafe_ptr(), src=ap + 7 * d, count=3 * d)
+    unsafe_memcpy(dest=result.stats.unsafe_ptr(), src=ap.unsafe_offset(7 * d), count=3 * d)
     if weighted:
-        if scaler_equal_f32(ap + 6 * d, d):
+        if scaler_equal_f32(ap.unsafe_offset(6 * d), d):
             result.seen_kind = SCALER_SEEN_FLOAT
-            result.seen_scalar = Float64(ap[6 * d])
+            result.seen_scalar = Float64(ap[unsafe_offset=6 * d])
         else:
             result.seen_kind = SCALER_SEEN_FLOAT_ROW
             result.seen_f32 = List[Float32](length=d, fill=0)
-            unsafe_memcpy(dest=result.seen_f32.unsafe_ptr(), src=ap + 6 * d, count=d)
+            unsafe_memcpy(dest=result.seen_f32.unsafe_ptr(), src=ap.unsafe_offset(6 * d), count=d)
     else:
         # The exact int64 count addition (stage 269), not the float32 arena.
         var counts = List[Float32](length=6 * d, fill=0)
         var ip = _I64P(unsafe_from_address=Int(counts.unsafe_ptr()))
         _integer_counts(old, ip, d)
-        _integer_counts(new, ip + d, d)
+        _integer_counts(new, ip.unsafe_offset(d), d)
         var count_program = List[Int32]()
         _stage(count_program, 269, d, 0, 2 * d, 4 * d)
         _run_program(calls, counts, count_program)
         ip = _I64P(unsafe_from_address=Int(counts.unsafe_ptr()))
-        if scaler_equal_i64(ip + 2 * d, d):
+        if scaler_equal_i64(ip.unsafe_offset(2 * d), d):
             result.seen_kind = SCALER_SEEN_INT
-            result.seen_integer = ip[2 * d]
+            result.seen_integer = ip[unsafe_offset=2 * d]
         else:
             result.seen_kind = SCALER_SEEN_INT_ROW
             result.seen_i64 = List[Int64](length=d, fill=0)
-            unsafe_memcpy(dest=result.seen_i64.unsafe_ptr(), src=ip + 2 * d, count=d)
+            unsafe_memcpy(dest=result.seen_i64.unsafe_ptr(), src=ip.unsafe_offset(2 * d), count=d)
         _ = counts^
     _ = arena^
     return result^

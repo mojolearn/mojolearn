@@ -195,7 +195,7 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
     ck.m_state = List[Float32](length=n, fill=Float32(0))
     ck.v_state = List[Float32](length=n, fill=Float32(0))
     for k in range(len(handles)):  # driver-loop: over parameter downloads
-        s[].download(handles[k], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())) + ck.offsets[k])
+        s[].download(handles[k], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
     var words = program_words(p)
     ck.ext_ints.append(Int64(len(words[0])))
     ck.ext_ints.append(Int64(len(words[1])))
@@ -256,16 +256,16 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
         ck.ext_floats.append(state.pw2)
         ck.ext_floats.append(state.mu_prod)
         if slots[0]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + ck.offsets[k], state.s1, state.n)
+            s[].ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s1, state.n)
         if slots[1]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + ck.offsets[k], state.s2, state.n)
+            s[].ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s2, state.n)
     for k in range(len(handles)):  # driver-loop: over the third state buffers (RMSprop centered), after the scalars
         if state_of[k] < 0 or not optimizer_slots(s[].opts[member_of[k]].cfg)[2]:
             continue
         var third = s[].opt_states[state_of[k]]
         var at = len(ck.ext_floats)
         ck.ext_floats.resize(at + third.n, Float32(0))
-        s[].ex.download(FP(unsafe_from_address=Int(ck.ext_floats.unsafe_ptr())) + at, third.s3, third.n)
+        s[].ex.download(FP(unsafe_from_address=Int(ck.ext_floats.unsafe_ptr())).unsafe_offset(at), third.s3, third.n)
     ck.ext_ints.append(Int64(1) if source.present else Int64(0))
     if source.present:
         ck.ext_ints.append(Int64(source.epoch))
@@ -574,11 +574,11 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
             if slots[2] != (third_at[k] >= 0):
                 raise Error(what + ": a third optimizer state buffer disagrees with its group's settings")
             if slots[2]:
-                s[].ex.upload(state.s3, FP(unsafe_from_address=Int(ck.ext_floats.unsafe_ptr())) + third_at[k], state.n)
+                s[].ex.upload(state.s3, FP(unsafe_from_address=Int(ck.ext_floats.unsafe_ptr())).unsafe_offset(third_at[k]), state.n)
             if slots[0]:
-                s[].ex.upload(state.s1, FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + ck.offsets[k], state.n)
+                s[].ex.upload(state.s1, FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.n)
             if slots[1]:
-                s[].ex.upload(state.s2, FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + ck.offsets[k], state.n)
+                s[].ex.upload(state.s2, FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.n)
             s[].opt_states[si].t = steps[k]
             s[].opt_states[si].pw1 = ck.ext_floats[scalars_at + 3 * k]
             s[].opt_states[si].pw2 = ck.ext_floats[scalars_at + 3 * k + 1]

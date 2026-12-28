@@ -121,12 +121,12 @@ def state_scratch(k: Int, dm: Int) -> Int:
 def _normalize(v: F32P, n: Int, scratch: F32P):
     """v / sum(v) (the tree sum); a row that sums to 0 stays 0 (hmmlearn's `normalize`)."""
     for i in range(n):  # small-loop(a K- or M-sized row)
-        scratch[i] = v[i]
+        scratch[unsafe_offset=i] = v[unsafe_offset=i]
     var total = tree_sum(scratch, n)
     if not (total > Float32(0.0)):
         return
     for i in range(n):  # small-loop(a K- or M-sized row)
-        v[i] = dv(v[i], total)
+        v[unsafe_offset=i] = dv(v[unsafe_offset=i], total)
 
 
 #: Lane design-choices (decision 6): the streams of hmmlearn's random start (BaseHMM._init's two Dirichlet draws).
@@ -145,11 +145,11 @@ def _dirichlet_draw(v: F32P, n: Int, alpha: Float32, seed: UInt64, stream: UInt6
     gamma draw first + i, as before; the row is formed from the draws' logs, so alpha 1/K with K large no longer
     underflows to the uniform row the copy fell back to. scratch[0 .. 3) holds alpha and its gamma consts (the body's
     stride 0; state_scratch counts them). Bits change on every column together."""
-    scratch[0] = alpha
+    scratch[unsafe_offset=0] = alpha
     var dc = rs_gamma_consts(alpha)
-    scratch[1] = dc[0]
-    scratch[2] = dc[1]
-    rs_dirichlet_row(rs_stream(seed, stream), first // UInt64(n), n, scratch, scratch + 1, 0, v)
+    scratch[unsafe_offset=1] = dc[0]
+    scratch[unsafe_offset=2] = dc[1]
+    rs_dirichlet_row(rs_stream(seed, stream), first // UInt64(n), n, scratch, scratch.unsafe_offset(1), 0, v)
     return
 
 
@@ -158,7 +158,7 @@ def _dirichlet_row(v: F32P, counts: F32P, n: Int, prior: Float32, scratch: F32P)
     """hmmlearn's MAP update of a probability row: max(prior - 1 + counts, 0), normalized."""
     var shift = sb(prior, Float32(1.0))
     for i in range(n):  # small-loop(a K- or M-sized row)
-        v[i] = mx(ad(shift, counts[i]), Float32(0.0))
+        v[unsafe_offset=i] = mx(ad(shift, counts[unsafe_offset=i]), Float32(0.0))
     _normalize(v, n, scratch)
 
 
@@ -168,7 +168,7 @@ def _dirichlet_row(v: F32P, counts: F32P, n: Int, prior: Float32, scratch: F32P)
 @always_inline
 def hmm_div_body(i: Int, src: F32P, dst: F32P, den: Float32):
     """dst[i] = src[i] / den: the means (den = N) and np.cov's ddof-1 entries (den = max(N - 1, 1)) of the start."""
-    dst[i] = dv(src[i], den)
+    dst[unsafe_offset=i] = dv(src[unsafe_offset=i], den)
 
 
 @always_inline
@@ -176,33 +176,33 @@ def hmm_tables_body(j: Int, kind: Int, k: Int, dm: Int, prm: F32P, tab: F32P, st
     """State j's table words from the parameters: log pi_j, log A row j, the log emission row (categorical) or the
     inverse variances and the Gaussian constant -(1/2) (D log 2 pi + sum_d log v_jd) (the tree over d, on `scr`).
     status[j] = 1 + the first feature whose variance is not positive (hmmlearn's refusal), else 0."""
-    var pi = prm + prm_pi(k, dm)
-    var a = prm + prm_a(k, dm)
-    var emit = prm + prm_emit(k, dm)
-    var vr = prm + prm_var(k, dm)
-    var logpi = tab + tab_logpi(k, dm)
-    var loga = tab + tab_loga(k, dm)
-    var elog = tab + tab_elog(k, dm)
-    var econst = tab + tab_econst(k, dm)
-    logpi[j] = lg(pi[j])
+    var pi = prm.unsafe_offset(prm_pi(k, dm))
+    var a = prm.unsafe_offset(prm_a(k, dm))
+    var emit = prm.unsafe_offset(prm_emit(k, dm))
+    var vr = prm.unsafe_offset(prm_var(k, dm))
+    var logpi = tab.unsafe_offset(tab_logpi(k, dm))
+    var loga = tab.unsafe_offset(tab_loga(k, dm))
+    var elog = tab.unsafe_offset(tab_elog(k, dm))
+    var econst = tab.unsafe_offset(tab_econst(k, dm))
+    logpi[unsafe_offset=j] = lg(pi[unsafe_offset=j])
     for i in range(k):  # small-loop(successor states)
-        loga[j * k + i] = lg(a[j * k + i])
+        loga[unsafe_offset=j * k + i] = lg(a[unsafe_offset=j * k + i])
     if kind == EMIT_CATEGORICAL:
         for m in range(dm):  # small-loop(symbols)
-            elog[j * dm + m] = lg(emit[j * dm + m])
-        econst[j] = Float32(0.0)
-        status[j] = Int32(0)
+            elog[unsafe_offset=j * dm + m] = lg(emit[unsafe_offset=j * dm + m])
+        econst[unsafe_offset=j] = Float32(0.0)
+        status[unsafe_offset=j] = Int32(0)
         return
     var bad = 0
     for d in range(dm):  # small-loop(features)
-        var v = vr[j * dm + d]
+        var v = vr[unsafe_offset=j * dm + d]
         if not (v > Float32(0.0)) and bad == 0:
             bad = d + 1
-        elog[j * dm + d] = dv(Float32(1.0), v)
-        scr[d] = lg(v)
+        elog[unsafe_offset=j * dm + d] = dv(Float32(1.0), v)
+        scr[unsafe_offset=d] = lg(v)
     var logdet = tree_sum(scr, dm)
-    econst[j] = ml(Float32(-0.5), ad(ml(Float32(dm), LOG_2PI), logdet))
-    status[j] = Int32(bad)
+    econst[unsafe_offset=j] = ml(Float32(-0.5), ad(ml(Float32(dm), LOG_2PI), logdet))
+    status[unsafe_offset=j] = Int32(bad)
 
 
 #: Lane design-choices (decision 6): hmmlearn's GaussianHMM `_init` means, `cluster.KMeans(n_clusters=n_components,
@@ -229,10 +229,10 @@ def hmm_init_body(j: Int, kind: Int, k: Int, dm: Int, n: Int, iflags: Int, seed:
     was the observation at row floor((2 j + 1) N / 2K)); c: the variance of each feature over every row plus min_covar
     (`cov`: np.cov, ddof 1), and for 'spherical' the mean of every word of cov + min_covar I (hmmlearn's
     `distribute_covar_matrix_to_match_covariance_type`; every state computes the same tree on its own copy)."""
-    var pi = prm + prm_pi(k, dm)
-    var a = prm + prm_a(k, dm)
-    var emit = prm + prm_emit(k, dm)
-    var vr = prm + prm_var(k, dm)
+    var pi = prm.unsafe_offset(prm_pi(k, dm))
+    var a = prm.unsafe_offset(prm_a(k, dm))
+    var emit = prm.unsafe_offset(prm_emit(k, dm))
+    var vr = prm.unsafe_offset(prm_var(k, dm))
     var u = dv(Float32(1.0), Float32(k))
     # lane design-choices (decision 6): hmmlearn's BaseHMM._init draws startprob_ ~ Dirichlet(1/K, ..., 1/K) and each
     # transmat_ row ~ Dirichlet(1/K, ...) from random_state (was: uniform 1/K). Same rule, Mojolearn's stream
@@ -240,27 +240,27 @@ def hmm_init_body(j: Int, kind: Int, k: Int, dm: Int, n: Int, iflags: Int, seed:
     if (iflags & HMM_P_START) != 0 and j == 0:
         _dirichlet_draw(pi, k, u, seed, HMM_STREAM_START, 0, scr)
     if (iflags & HMM_P_TRANS) != 0:
-        _dirichlet_draw(a + j * k, k, u, seed, HMM_STREAM_TRANS, UInt64(j * k), scr)
+        _dirichlet_draw(a.unsafe_offset(j * k), k, u, seed, HMM_STREAM_TRANS, UInt64(j * k), scr)
     if kind == EMIT_CATEGORICAL:
         if (iflags & HMM_P_EMIT) != 0:
             for m in range(dm):  # small-loop(symbols)
-                emit[j * dm + m] = seq_uniform(seed, seq_stream(0, SEQ_EMISSION), UInt64(j * dm + m))
-            _normalize(emit + j * dm, dm, scr)
+                emit[unsafe_offset=j * dm + m] = seq_uniform(seed, seq_stream(0, SEQ_EMISSION), UInt64(j * dm + m))
+            _normalize(emit.unsafe_offset(j * dm), dm, scr)
         return
     if (iflags & HMM_P_EMIT) != 0:
         for d in range(dm):  # small-loop(features)
-            emit[j * dm + d] = centers[j * dm + d]
+            emit[unsafe_offset=j * dm + d] = centers[unsafe_offset=j * dm + d]
     if (iflags & HMM_P_COVARS) != 0:
         if spherical:
             for i in range(dm * dm):  # small-loop(D x D words, this state's copy the tree overwrites)
-                scr[i] = cov[i]
+                scr[unsafe_offset=i] = cov[unsafe_offset=i]
             var total = ad(tree_sum(scr, dm * dm), ml(Float32(dm), min_covar))
             var v = dv(total, Float32(dm * dm))
             for d in range(dm):  # small-loop(features)
-                vr[j * dm + d] = v
+                vr[unsafe_offset=j * dm + d] = v
         else:
             for d in range(dm):  # small-loop(features)
-                vr[j * dm + d] = ad(cov[d], min_covar)
+                vr[unsafe_offset=j * dm + d] = ad(cov[unsafe_offset=d], min_covar)
 
 
 @always_inline
@@ -271,45 +271,45 @@ def hmm_mstep_body(j: Int, kind: Int, k: Int, dm: Int, pflags: Int, spherical: B
     counts' tree): transition row j, the emission row or the Gaussian mean and variance of state j; state 0 also
     updates the start distribution (one row). PINNED: a Gaussian state whose posterior mass is exactly 0 keeps its
     mean and variance (hmmlearn divides 0 by 0)."""
-    var pi = prm + prm_pi(k, dm)
-    var a = prm + prm_a(k, dm)
-    var emit = prm + prm_emit(k, dm)
-    var vr = prm + prm_var(k, dm)
+    var pi = prm.unsafe_offset(prm_pi(k, dm))
+    var a = prm.unsafe_offset(prm_a(k, dm))
+    var emit = prm.unsafe_offset(prm_emit(k, dm))
+    var vr = prm.unsafe_offset(prm_var(k, dm))
     if j == 0 and (pflags & HMM_P_START) != 0:
-        _dirichlet_row(pi, c + col_start(), k, start_prior, scr)
+        _dirichlet_row(pi, c.unsafe_offset(col_start()), k, start_prior, scr)
     if (pflags & HMM_P_TRANS) != 0:
-        _dirichlet_row(a + j * k, c + col_trans(k) + j * k, k, trans_prior, scr)
+        _dirichlet_row(a.unsafe_offset(j * k), c.unsafe_offset(col_trans(k)).unsafe_offset(j * k), k, trans_prior, scr)
     var ce = col_emit(k)
     var cp = col_post(k)
     if kind == EMIT_CATEGORICAL:
         if (pflags & HMM_P_EMIT) != 0:
-            _dirichlet_row(emit + j * dm, c + ce + j * dm, dm, emit_prior, scr)
+            _dirichlet_row(emit.unsafe_offset(j * dm), c.unsafe_offset(ce).unsafe_offset(j * dm), dm, emit_prior, scr)
         return
     var mp = means_prior
     var mw = means_weight
-    var post = c[cp + j]
+    var post = c[unsafe_offset=cp + j]
     if not (post > Float32(0.0)) and not (mw > Float32(0.0)):
         return
     var den = ad(mw, post)
     if (pflags & HMM_P_EMIT) != 0:
         for d in range(dm):  # small-loop(features)
-            emit[j * dm + d] = dv(ad(ml(mw, mp), c[ce + j * dm + d]), den)
+            emit[unsafe_offset=j * dm + d] = dv(ad(ml(mw, mp), c[unsafe_offset=ce + j * dm + d]), den)
     if (pflags & HMM_P_COVARS) != 0:
         var cd = ad(mx(sb(covars_weight, Float32(1.0)), Float32(0.0)), post)
         cd = mx(cd, Float32(1.0e-5))
         for d in range(dm):  # small-loop(features)
-            var m = emit[j * dm + d]
+            var m = emit[unsafe_offset=j * dm + d]
             var md = sb(m, mp)
-            var obs = c[ce + j * dm + d]
-            var obs2 = c[ce + k * dm + j * dm + d]
+            var obs = c[unsafe_offset=ce + j * dm + d]
+            var obs2 = c[unsafe_offset=ce + k * dm + j * dm + d]
             var cn = ad(sb(ad(ml(mw, ml(md, md)), obs2), ml(ml(Float32(2.0), m), obs)), ml(ml(m, m), post))
-            vr[j * dm + d] = dv(ad(covars_prior, cn), cd)
+            vr[unsafe_offset=j * dm + d] = dv(ad(covars_prior, cn), cd)
         if spherical:
             for d in range(dm):  # small-loop(features)
-                scr[d] = vr[j * dm + d]
+                scr[unsafe_offset=d] = vr[unsafe_offset=j * dm + d]
             var mean = dv(tree_sum(scr, dm), Float32(dm))
             for d in range(dm):  # small-loop(features)
-                vr[j * dm + d] = mean
+                vr[unsafe_offset=j * dm + d] = mean
 
 
 @always_inline
@@ -317,10 +317,10 @@ def hmm_guard_body(k: Int, status: I32P, ci: I32P):
     """The tables' refusal (one unit): the lowest state with a status word, and its feature, stop the fit or the call
     as REFUSED (the door raises `hmm_refusal`)."""
     for j in range(k):  # small-loop(states, ascending: the lowest refused state is named)
-        if status[j] != Int32(0):
-            ci[HMM_C_STOP] = Int32(HMM_REFUSED)
-            ci[HMM_C_BAD_STATE] = Int32(j)
-            ci[HMM_C_BAD_FEATURE] = status[j] - Int32(1)
+        if status[unsafe_offset=j] != Int32(0):
+            ci[unsafe_offset=HMM_C_STOP] = Int32(HMM_REFUSED)
+            ci[unsafe_offset=HMM_C_BAD_STATE] = Int32(j)
+            ci[unsafe_offset=HMM_C_BAD_FEATURE] = status[unsafe_offset=j] - Int32(1)
             return
 
 
@@ -331,23 +331,23 @@ def hmm_control_body(it: Int, n_iter: Int, tol: Float32, k: Int, total: F32P, st
     the fit as REFUSED; else the total log-likelihood is recorded and the fit stops after n_iter iterations or when
     the float32 gain over the previous iteration is below tol (strict; hmmlearn's ConvergenceMonitor, whose
     `converged` is also True at the iteration limit). Nothing is written once the fit has stopped."""
-    if ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
     hmm_guard_body(k, status, ci)
-    if ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+    if ci[unsafe_offset=HMM_C_STOP] != Int32(HMM_RUNNING):
         return
-    var cur = total[0]
-    hist[it] = cur
-    ci[HMM_C_ITER] = Int32(it + 1)
-    if it + 1 == n_iter or (it > 0 and sb(cur, cf[0]) < tol):
-        ci[HMM_C_CONV] = Int32(1)
-        ci[HMM_C_STOP] = Int32(HMM_DONE)
+    var cur = total[unsafe_offset=0]
+    hist[unsafe_offset=it] = cur
+    ci[unsafe_offset=HMM_C_ITER] = Int32(it + 1)
+    if it + 1 == n_iter or (it > 0 and sb(cur, cf[unsafe_offset=0]) < tol):
+        ci[unsafe_offset=HMM_C_CONV] = Int32(1)
+        ci[unsafe_offset=HMM_C_STOP] = Int32(HMM_DONE)
         return
-    cf[0] = cur
+    cf[unsafe_offset=0] = cur
 
 
 @always_inline
 def hmm_refusal(ci: I32P) -> String:
     """The refusal text of a REFUSED fit or call (hmmlearn's check of the variances)."""
-    return ("ValueError: covars must be positive (state " + String(Int(ci[HMM_C_BAD_STATE])) + ", feature "
-            + String(Int(ci[HMM_C_BAD_FEATURE])) + ")")
+    return ("ValueError: covars must be positive (state " + String(Int(ci[unsafe_offset=HMM_C_BAD_STATE])) + ", feature "
+            + String(Int(ci[unsafe_offset=HMM_C_BAD_FEATURE])) + ")")

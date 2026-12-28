@@ -124,8 +124,8 @@ def mi_overlap_lane(yp: MiF32Ptr, yt: MiF32Ptr, base: Int, start: Int, stop: Int
     false positive, false negative, and any word that is not 0 or 1 (`bad`)."""
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
-        var p = mi_binary(yp[base + j])
-        var y = mi_binary(yt[base + j])
+        var p = mi_binary(yp[unsafe_offset=base + j])
+        var y = mi_binary(yt[unsafe_offset=base + j])
         if p < 0 or y < 0:
             bad = 1
         elif p == 1 and y == 1:
@@ -145,7 +145,7 @@ def mi_edge(src: MiF32Ptr, base: Int, i: Int, rank: Int, d0: Int, d1: Int, d2: I
     """Whether element i of the volume at `base` (padded lengths d0, d1, d2; the last `rank` axes real) is an edge:
     a word 1.0 with a face neighbour along a real axis that lies outside the volume or is not 1.0 (MONAI
     `get_mask_edges`: the mask XOR its scipy `binary_erosion` with the cross and border value 0)."""
-    if src[base + i] != Float32(1):
+    if src[unsafe_offset=base + i] != Float32(1):
         return False
     var i2 = i % d2
     var r = i // d2
@@ -155,16 +155,16 @@ def mi_edge(src: MiF32Ptr, base: Int, i: Int, rank: Int, d0: Int, d1: Int, d2: I
     if rank >= 3:
         if i0 == 0 or i0 == d0 - 1:
             return True
-        if src[base + i - s0] != Float32(1) or src[base + i + s0] != Float32(1):
+        if src[unsafe_offset=base + i - s0] != Float32(1) or src[unsafe_offset=base + i + s0] != Float32(1):
             return True
     if rank >= 2:
         if i1 == 0 or i1 == d1 - 1:
             return True
-        if src[base + i - d2] != Float32(1) or src[base + i + d2] != Float32(1):
+        if src[unsafe_offset=base + i - d2] != Float32(1) or src[unsafe_offset=base + i + d2] != Float32(1):
             return True
     if i2 == 0 or i2 == d2 - 1:
         return True
-    if src[base + i - 1] != Float32(1) or src[base + i + 1] != Float32(1):
+    if src[unsafe_offset=base + i - 1] != Float32(1) or src[unsafe_offset=base + i + 1] != Float32(1):
         return True
     return False
 
@@ -192,8 +192,8 @@ def mi_surface_lane(dist: MiF32Ptr, flags: MiU8Ptr, base: Int, start: Int, stop:
     start + t, start + t + MI_TPB, .. < stop of the volume at `base`."""
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
-        if flags[base + j] != 0:
-            var d = dist[base + j]
+        if flags[unsafe_offset=base + j] != 0:
+            var d = dist[unsafe_offset=base + j]
             cnt += 1
             s = img_add(s, d)
             var bits = mi_bits(d)
@@ -211,7 +211,7 @@ def mi_tree_add(a: Float32, b: Float32) -> Float32:
 @always_inline
 def mi_fold_f32(part: MiF32Ptr, at: Int, k: Int) -> Float32:
     """The chunk words part[at .. at + k) folded in chunk order from the first."""
-    var acc = part[at]
+    var acc = part[unsafe_offset=at]
     for c in range(1, k):  # small-loop(the chunks of one volume)
-        acc = img_add(acc, part[at + c])
+        acc = img_add(acc, part[unsafe_offset=at + c])
     return acc

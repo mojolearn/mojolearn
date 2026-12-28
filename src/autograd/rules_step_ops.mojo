@@ -146,7 +146,7 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             # autograd/lm_head_ignore.mojo) scales by upstream * rows / kept instead of the upstream: one Int test
             var up = upstream
             if saved.i3 == 1:
-                up = saved.p3 + 1
+                up = saved.p3.unsafe_offset(1)
                 comptime if E.IS_DEVICE:
                     lm_head_ignore_factor_device(rebind[DeviceExec](ex), up, saved.p3, upstream, saved.i0)
                 else:
@@ -241,8 +241,8 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             else:
                 var plan = embedding_plan(AG_EMB_PLAN_AUTO, saved.i1, saved.i0)
                 var run_begin = saved.p1
-                var perm = run_begin + (saved.i1 + 1)
-                var keys = perm + embedding_perm_words(plan, saved.i0)
+                var perm = run_begin.unsafe_offset(saved.i1 + 1)
+                var keys = perm.unsafe_offset(embedding_perm_words(plan, saved.i0))
                 embedding_backward_into(ex, saved.p0, upstream, gradients[0], saved.i0, saved.i1, saved.i2, saved.i3,
                                         False, plan, run_begin, perm, keys)
             return

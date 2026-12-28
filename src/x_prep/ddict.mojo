@@ -49,8 +49,8 @@ def dict_load_kernel(f: FP, w: RUP, KA: Int32, IA: Int32, X: Int32, n: Int32, d:
     var c = t // nn
     var i = t - c * nn
     var v = canon(ftz(f.unsafe_load(Int(X) + i * Int(d) + c)))
-    w[Int(KA) + t] = radix_key(bitcast[DType.uint32](v))
-    w[Int(IA) + t] = UInt32(i)
+    w[unsafe_offset=Int(KA) + t] = radix_key(bitcast[DType.uint32](v))
+    w[unsafe_offset=Int(IA) + t] = UInt32(i)
 
 
 def dict_scatter_kernel(w: RUP, src: Int32, dst: Int32, isrc: Int32, idst: Int32, H: Int32, START: Int32, n: Int32,
@@ -66,7 +66,7 @@ def dict_scatter_kernel(w: RUP, src: Int32, dst: Int32, isrc: Int32, idst: Int32
     var hb = Int(H) + t * RBINS
     var sb = Int(START) + c * RBINS
     for b in range(RBINS):
-        w[hb + b] = w[hb + b] + w[sb + b]
+        w[unsafe_offset=hb + b] = w[unsafe_offset=hb + b] + w[unsafe_offset=sb + b]
     var cs = (nn + chn - 1) // chn
     var lo = min(ch * cs, nn)
     var hi = min(lo + cs, nn)
@@ -76,18 +76,18 @@ def dict_scatter_kernel(w: RUP, src: Int32, dst: Int32, isrc: Int32, idst: Int32
     var iout = Int(idst) + c * nn
     var sh = UInt32(Int(shift))
     for i in range(lo, hi):
-        var v = w[base + i]
+        var v = w[unsafe_offset=base + i]
         var dg = Int((v >> sh) & UInt32(RBINS - 1))
-        var k = Int(w[hb + dg])
-        w[out + k] = v
-        w[iout + k] = w[ibase + i]
-        w[hb + dg] = UInt32(k + 1)
+        var k = Int(w[unsafe_offset=hb + dg])
+        w[unsafe_offset=out + k] = v
+        w[unsafe_offset=iout + k] = w[unsafe_offset=ibase + i]
+        w[unsafe_offset=hb + dg] = UInt32(k + 1)
 
 
 @always_inline
 def _key_at[FROM_KEYS: Bool](f: FP, w: RUP, src: Int, at: Int) -> UInt32:
     comptime if FROM_KEYS:
-        return w[src + at]
+        return w[unsafe_offset=src + at]
     else:
         return key(f.unsafe_load(src + at))
 
@@ -115,7 +115,7 @@ def runs_count_kernel[FROM_KEYS: Bool](f: FP, w: RUP, src: Int32, n: Int32, ch_n
         if i == 0 or kv != last:
             k += 1
         last = kv
-    w[Int(RC) + t] = UInt32(k)
+    w[unsafe_offset=Int(RC) + t] = UInt32(k)
 
 
 def runs_offset_kernel(f: FP, w: RUP, RC: Int32, RO: Int32, ch_n: Int32, CNT: Int32, total: Int32):
@@ -128,8 +128,8 @@ def runs_offset_kernel(f: FP, w: RUP, RC: Int32, RO: Int32, ch_n: Int32, CNT: In
     var acc = UInt32(0)
     for ch in range(chn):
         var at = t * chn + ch
-        var v = w[Int(RC) + at]
-        w[Int(RO) + at] = acc
+        var v = w[unsafe_offset=Int(RC) + at]
+        w[unsafe_offset=Int(RO) + at] = acc
         acc = acc + v
     st(f, Int(CNT) + t, Float32(Int(acc)))
 
@@ -151,7 +151,7 @@ def runs_write_kernel[FROM_KEYS: Bool](f: FP, w: RUP, src: Int32, isrc: Int32, n
     var hi = min(lo + cs, nn)
     var base = Int(src) + c * nn
     var ub = Int(U) + c * nn
-    var k = Int(w[Int(RO) + t])
+    var k = Int(w[unsafe_offset=Int(RO) + t])
     var last = UInt32(0)
     if lo > 0 and lo < hi:
         last = _key_at[FROM_KEYS](f, w, base, lo - 1)
@@ -166,7 +166,7 @@ def runs_write_kernel[FROM_KEYS: Bool](f: FP, w: RUP, src: Int32, isrc: Int32, n
         last = kv
         comptime if FROM_KEYS:
             if Int(CODES) >= 0:
-                var row = Int(w[Int(isrc) + c * nn + i])
+                var row = Int(w[unsafe_offset=Int(isrc) + c * nn + i])
                 st(f, Int(CODES) + row * Int(d) + c, Float32(k - 1))
 
 

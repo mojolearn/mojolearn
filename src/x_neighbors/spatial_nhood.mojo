@@ -171,7 +171,7 @@ def _nh_check(t: Int, g: GA):
     for e in range(lo, hi):
         var c = Int(_i(g, H_IX).unsafe_load(e))
         if c < 0 or c >= n:
-            _ = Atomic[Int32].min(_i(g, H_INFO) + 1, Int32(t))
+            _ = Atomic[Int32].min(_i(g, H_INFO).unsafe_offset(1), Int32(t))
             return
 
 
@@ -206,7 +206,7 @@ def _nh_count(t: Int, g: GA):
     var ix = _i(g, H_IX)
     for e in range(Int(ip.unsafe_load(i)), Int(ip.unsafe_load(i + 1))):
         var b = Int(labs.unsafe_load(Int(ix.unsafe_load(e))))
-        _ = Atomic[Int32].fetch_add(cnt + (a * k + b), Int32(1))
+        _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(a * k + b), Int32(1))
 
 
 @always_inline

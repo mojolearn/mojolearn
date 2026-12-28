@@ -62,30 +62,30 @@ def ds_kernel[CELL: Int](x: DsF, y: DsF, z: DsF, l: DsI, w: DsF, v: DsI, cells: 
 def ds_key_kernel(v: DsI, keys: _U32, places: _U32, at: Int64, count: Int64):
     var t = _tid()
     if t < Int(count):
-        keys[t] = v[Int(at) + t].cast[DType.uint32]()
-        places[t] = UInt32(t)
+        keys[unsafe_offset=t] = v[unsafe_offset=Int(at) + t].cast[DType.uint32]()
+        places[unsafe_offset=t] = UInt32(t)
 
 
 def ds_place_kernel(places: _U32, v: DsI, at: Int64, count: Int64):
     var t = _tid()
     if t < Int(count):
-        v[Int(at) + t] = places[t].cast[DType.int64]() & 0xFFFFFFFF
+        v[unsafe_offset=Int(at) + t] = places[unsafe_offset=t].cast[DType.int64]() & 0xFFFFFFFF
 
 
 def ds_member_kernel(dst: DsB, v: DsI, labels: Int64, count: Int64, n: Int64, apart: Int64, groups: Int64):
     var t = _tid()
     if t < Int(count) * Int(n):
         var c = t // Int(n)
-        dst[t] = ds_member(c, t - c * Int(n), v + Int(labels), Int(apart), Int(groups))
+        dst[unsafe_offset=t] = ds_member(c, t - c * Int(n), v.unsafe_offset(Int(labels)), Int(apart), Int(groups))
 
 
 def ds_entries_kernel[T: DType](source: MutPointer[Scalar[T], MutUntrackedOrigin], starts: DsI32, rows: Int64,
                                 cols: Int64):
     var r = _tid()
     if r < Int(rows):
-        starts[r] = ds_row_entries(r, Int(cols), source)
+        starts[unsafe_offset=r] = ds_row_entries(r, Int(cols), source)
     elif r == Int(rows):
-        starts[r] = Int32(0)
+        starts[unsafe_offset=r] = Int32(0)
 
 
 def ds_compress_kernel[T: DType](source: MutPointer[Scalar[T], MutUntrackedOrigin], starts: DsI32, indptr: DsI,

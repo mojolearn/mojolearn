@@ -153,7 +153,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             t_last = now
         if total <= 0:
             continue
-        var qp = dq.unsafe_ptr() + (s * STAGE_INTS + 2)
+        var qp = dq.unsafe_ptr().unsafe_offset(s * STAGE_INTS + 2)
         if op == OP_SORT_MERGE and not legacy:
             # the device's merge schedule: one thread per MERGE_CHUNK outputs
             var chunks = merge_path_chunks(total, Int(pl.rows[s * STAGE_INTS + 2]))

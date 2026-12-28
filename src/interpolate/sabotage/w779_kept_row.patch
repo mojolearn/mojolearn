@@ -2,8 +2,8 @@ diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
 --- a/interpolate/triangle_cells.mojo
 +++ b/interpolate/triangle_cells.mojo
 @@ -96,4 +96,4 @@
-     if dto_int(w[a.i2 + i + 1]) == k:
+     if dto_int(w[unsafe_offset=a.i2 + i + 1]) == k:
          return
--    w[a.i3 + k] = UInt64(i)
-+    w[a.i3 + k] = UInt64(k)  # SABOTAGE (w779-kept-row): a place's number for its row
-     var x = Int(w[a.i0 + 2 * i]) - GRID_SHIFT
+-    w[unsafe_offset=a.i3 + k] = UInt64(i)
++    w[unsafe_offset=a.i3 + k] = UInt64(k)  # SABOTAGE (w779-kept-row): a place's number for its row
+     var x = Int(w[unsafe_offset=a.i0 + 2 * i]) - GRID_SHIFT

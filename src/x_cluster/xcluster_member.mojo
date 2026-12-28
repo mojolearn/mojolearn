@@ -679,15 +679,15 @@ def _bgmm_offsets(w: _Words) -> List[Int]:
     """The first words of the mean prior, the covariance prior, the warm
     state and the weights, means and precisions starts of a mixture's data
     words, and the total."""
-    var mean = max(Int(w[13]), 0)
-    var cov = Int(w[15]) * Int(w[16]) if Int(w[14]) > 0 else 0
+    var mean = max(Int(w[unsafe_offset=13]), 0)
+    var cov = Int(w[unsafe_offset=15]) * Int(w[unsafe_offset=16]) if Int(w[unsafe_offset=14]) > 0 else 0
     var at_cov = _BG_DATA + member_words_f32_slots(mean)
     var at_warm = at_cov + member_words_f32_slots(cov)
-    var at_weights = at_warm + member_words_f32_slots(Int(w[20]))
-    var at_means = at_weights + member_words_f32_slots(max(Int(w[22]), 0))
-    var at_precisions = at_means + member_words_f32_slots(max(Int(w[23]), 0) * max(Int(w[24]), 0))
+    var at_weights = at_warm + member_words_f32_slots(Int(w[unsafe_offset=20]))
+    var at_means = at_weights + member_words_f32_slots(max(Int(w[unsafe_offset=22]), 0))
+    var at_precisions = at_means + member_words_f32_slots(max(Int(w[unsafe_offset=23]), 0) * max(Int(w[unsafe_offset=24]), 0))
     var offsets: List[Int] = [_BG_DATA, at_cov, at_warm, at_weights, at_means, at_precisions,
-        at_precisions + member_words_f32_slots(max(Int(w[25]), 0))]
+        at_precisions + member_words_f32_slots(max(Int(w[unsafe_offset=25]), 0))]
     return offsets^
 
 
@@ -696,14 +696,14 @@ def _harmony_tail(w: _Words, which: Int) -> Int:
     6): its element count in its list mode, else 0. The tails follow the 20 words in the schema's parameter order:
     reference_values, theta, lamb (the door's read order; each packed by its count_tail as it is read)."""
     if which == 0:
-        return max(Int(w[13]), 0) if w[11] == 1.0 else 0
+        return max(Int(w[unsafe_offset=13]), 0) if w[unsafe_offset=11] == 1.0 else 0
     if which == 1:
-        return max(Int(w[16]), 0) if w[14] == 2.0 else 0
+        return max(Int(w[unsafe_offset=16]), 0) if w[unsafe_offset=14] == 2.0 else 0
     # reference_values: a list of numbers (mode 1: word 19 its count) or ONE TEXT label (mode 2, audit M-XCL: word 19
     # its packed byte words' count; core/xcluster_schema.mojo `harmony_reference_hook`). Mode 2 was missed here, so
     # NEW refused every text reference ("a Harmony member takes 20 parameter words") and theta's / lamb's tails would
     # have been read over the text's words (smoke p3xcl:413)
-    return max(Int(w[19]), 0) if (w[17] == 1.0 or w[17] == 2.0) else 0
+    return max(Int(w[unsafe_offset=19]), 0) if (w[unsafe_offset=17] == 1.0 or w[unsafe_offset=17] == 2.0) else 0
 
 
 def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
@@ -715,20 +715,20 @@ def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
         return base + _harmony_tail(w, 0) + _harmony_tail(w, 1) + _harmony_tail(w, 2)
     if (kind == _KIND_SOM or kind == _KIND_FLOWSOM) and given >= base:
         # the given initial codes' and the importance weights' float32 words (lane M-XCL)
-        return (base + member_words_f32_slots(Int(w[24]) * Int(w[25]))
-            + member_words_f32_slots(max(Int(w[26]), 0)))
+        return (base + member_words_f32_slots(Int(w[unsafe_offset=24]) * Int(w[unsafe_offset=25]))
+            + member_words_f32_slots(max(Int(w[unsafe_offset=26]), 0)))
     if given <= base:
         return base
     if kind == _KIND_MINIBATCH and given >= _MB_DATA:
-        return _MB_DATA + member_words_f32_slots(Int(w[11]) * Int(w[12]))
+        return _MB_DATA + member_words_f32_slots(Int(w[unsafe_offset=11]) * Int(w[unsafe_offset=12]))
     if kind == _KIND_MEANSHIFT and given >= _MS_DATA:
-        return _MS_DATA + member_words_f32_slots(Int(w[6]) * Int(w[7]))
+        return _MS_DATA + member_words_f32_slots(Int(w[unsafe_offset=6]) * Int(w[unsafe_offset=7]))
     if kind == _KIND_AFFINITY and given >= _AP_DATA:
-        return _AP_DATA + member_words_f32_slots(Int(w[8]))
+        return _AP_DATA + member_words_f32_slots(Int(w[unsafe_offset=8]))
     if kind == _KIND_BGMM and given >= _BG_DATA:
         return _bgmm_offsets(w)[6]
     if kind == _KIND_OPTICS and given >= _OPTICS_WORDS + 3:
-        return _OPTICS_WORDS + 3 + Int(w[_OPTICS_WORDS + 1])  # [the form, the size, 0] and one weight a feature
+        return _OPTICS_WORDS + 3 + Int(w[unsafe_offset=_OPTICS_WORDS + 1])  # [the form, the size, 0] and one weight a feature
     raise Error("member ABI: a " + _name(kind) + " member's data words are incomplete")
 
 
@@ -736,7 +736,7 @@ def _mint(words: _Words, count: Int) raises -> Int:
     """A new state holding the NEW words (built here, outside the store's lock; a default state is forgotten, with no
     resident handle)."""
     var state = XClusterMemberSlot()
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     # One copy: the words may carry a data block (lane mf-clu6).
     state.words = List[Float64](unsafe_uninit_length=count)
     unsafe_memcpy(dest=state.words.unsafe_ptr(), src=words, count=count)
@@ -781,14 +781,14 @@ def _handle_publish(slot: _Slot, handle: Int):
     """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a query that finds
     it reads it with ACQUIRE, `_handle_seen`)."""
     Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
 
 
 @always_inline
 def _handle_seen(slot: _Slot) -> Int:
     """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per query into a local."""
     return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
 
 
 def _whole_x(call: _Call, kind: Int) raises:
@@ -865,7 +865,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
-    var k = Int(w[1])
+    var k = Int(w[unsafe_offset=1])
     if k > rows:
         raise Error("mojolearn: n_clusters=" + String(k) + " exceeds n_samples=" + String(rows))
     var weights = _fit_weights(call, kind, rows)
@@ -878,14 +878,14 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     # caller lent those auxiliary words in `call.y`, admitted and refused in
     # its order: read by pointer, nothing copied or rescanned.
     var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
-    var has_init = (w[2] == 2.0) if lent else (len(slot[].words) > _param_count(kind))
+    var has_init = (w[unsafe_offset=2] == 2.0) if lent else (len(slot[].words) > _param_count(kind))
     var aux = List[Float32]()
     var auxiliary = weights
     if lent:
         auxiliary = _lent_aux(call, kind)
     elif has_init:
-        var start_rows = Int(w[11])
-        var start_cols = Int(w[12])
+        var start_rows = Int(w[unsafe_offset=11])
+        var start_cols = Int(w[unsafe_offset=12])
         if not host_all_finite_f32(_data(slot, _MB_DATA), start_rows * start_cols):
             raise Error("mojolearn: init contains NaN or infinity")
         if start_rows != k or start_cols != cols:
@@ -894,7 +894,7 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
         aux = List[Float32](unsafe_uninit_length=k * cols + weights.count)
         unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, _MB_DATA), count=k * cols)
         if weights.count > 0:
-            unsafe_memcpy(dest=aux.unsafe_ptr() + k * cols, src=_F32P(unsafe_from_address=weights.address),
+            unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(k * cols), src=_F32P(unsafe_from_address=weights.address),
                 count=weights.count)
         auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux))
     var output = _fit_output(call, kind, rows, k)
@@ -907,12 +907,12 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     # squared center shift] per step after the first (max_iter * rows / batch steps at most)
     var history = 0
     if history_asked(call, _FIT_OPTION_HISTORY):
-        var batch = max(min(Int(w[7]), rows), 1)
-        slot[].history.begin(3, max(Int(w[4]), 0) * rows // batch)
+        var batch = max(min(Int(w[unsafe_offset=7]), rows), 1)
+        slot[].history.begin(3, max(Int(w[unsafe_offset=4]), 0) * rows // batch)
         history = slot[].history.address()
     var request = MiniBatchFitRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k,
-        Int(w[4]), Int(w[7]), Int(w[8]), Int(w[9]), Int(w[3]), has_init, Int(bitcast[DType.int64](w[6])),
-        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10], history,
+        Int(w[unsafe_offset=4]), Int(w[unsafe_offset=7]), Int(w[unsafe_offset=8]), Int(w[unsafe_offset=9]), Int(w[unsafe_offset=3]), has_init, Int(bitcast[DType.int64](w[unsafe_offset=6])),
+        w[unsafe_offset=2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[unsafe_offset=5], w[unsafe_offset=10], history,
         wanted)
     var result = VariantsResultSlot()
     try:
@@ -967,8 +967,8 @@ def _minibatch_partial(slot: _Slot, call: _Call) raises:
     var s = _Words(unsafe_from_address=call[].params)
     var auxiliary = _lent_aux(call, kind)
     var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols,
-        Int(slot[].words[1]), s[0] != 0.0, Int(s[1]), Int(s[2]), Int(s[3]), Int(s[4]), Int(s[5]), Int(s[6]),
-        s[7] != 0.0, s[8])
+        Int(slot[].words[1]), s[unsafe_offset=0] != 0.0, Int(s[unsafe_offset=1]), Int(s[unsafe_offset=2]), Int(s[unsafe_offset=3]), Int(s[unsafe_offset=4]), Int(s[unsafe_offset=5]), Int(s[unsafe_offset=6]),
+        s[unsafe_offset=7] != 0.0, s[unsafe_offset=8])
     _release_resident(slot, call)
     slot[].clear()
     var result = VariantsResultSlot()
@@ -1004,14 +1004,14 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
-    var k = Int(w[1])
+    var k = Int(w[unsafe_offset=1])
     var first = not slot[].fitted
     if not first and len(slot[].stream) != _MB_STREAM_WORDS:
         # a state fitted by `fit` (or imported): continue from its centers and counts with the stream started from
         # the seed and this X's batch, as the door writes `_partial_batch`, `_partial_init` and `_partial_state`
         # (:735-744) before its feature check
-        var seed0 = Int(bitcast[DType.int64](w[6]))
-        var started: List[Float64] = [Float64(minibatch_partial_batch(Int(w[7]), rows)), 0.0, 0.0,
+        var seed0 = Int(bitcast[DType.int64](w[unsafe_offset=6]))
+        var started: List[Float64] = [Float64(minibatch_partial_batch(Int(w[unsafe_offset=7]), rows)), 0.0, 0.0,
             Float64(minibatch_seed_high(seed0)), Float64(minibatch_seed_low(seed0)), 0.0]
         slot[].stream = started^
     if not first and cols != slot[].features:
@@ -1036,17 +1036,17 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     var aux = List[Float32]()
     if first:
         cluster_rows_cover(k, rows)
-        batch = minibatch_partial_batch(Int(w[7]), rows)
+        batch = minibatch_partial_batch(Int(w[unsafe_offset=7]), rows)
         # NEW word [9] _MB_INIT_SIZE_NONE (0.5, no int) is init_size=None (the schema's "none"; audit M-XCL: it was 0,
         # so an explicit init_size=0 took None's 3 * batch where the door's explicit 0 takes 3 * n_clusters,
         # bindings/member_xcluster_public_door.mojo:759-762); a fit reads Int(w[9]) = 0 for None, as before
-        init_size = minibatch_partial_init_size(w[9] != _MB_INIT_SIZE_NONE, Int(w[9]), batch, k, rows)
+        init_size = minibatch_partial_init_size(w[unsafe_offset=9] != _MB_INIT_SIZE_NONE, Int(w[unsafe_offset=9]), batch, k, rows)
         var has_init = len(slot[].words) > _param_count(kind)
-        mode = 2 if has_init else (1 if w[2] == 1.0 else 0)
+        mode = 2 if has_init else (1 if w[unsafe_offset=2] == 1.0 else 0)
         if has_init:
             # the door's `_init_array` refusals, in its order (a NaN or an infinity, then the shape), as the fit's
-            var start_rows = Int(w[11])
-            var start_cols = Int(w[12])
+            var start_rows = Int(w[unsafe_offset=11])
+            var start_cols = Int(w[unsafe_offset=12])
             if not host_all_finite_f32(_data(slot, _MB_DATA), start_rows * start_cols):
                 raise Error("mojolearn: init contains NaN or infinity")
             if start_rows != k or start_cols != cols:
@@ -1055,7 +1055,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
             head = k * cols
             aux = List[Float32](unsafe_uninit_length=head + weights.count)
             unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, _MB_DATA), count=head)
-        var seed = Int(bitcast[DType.int64](w[6]))
+        var seed = Int(bitcast[DType.int64](w[unsafe_offset=6]))
         high = minibatch_seed_high(seed)
         low = minibatch_seed_low(seed)
         since = 0
@@ -1075,15 +1075,15 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         head = k * cols + k
         aux = List[Float32](unsafe_uninit_length=head + weights.count)
         unsafe_memcpy(dest=aux.unsafe_ptr(), src=slot[].centers.unsafe_ptr(), count=k * cols)
-        unsafe_memcpy(dest=aux.unsafe_ptr() + k * cols, src=slot[].counts.unsafe_ptr(), count=k)
+        unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(k * cols), src=slot[].counts.unsafe_ptr(), count=k)
     if weights.count > 0:
         if len(aux) == 0:
             aux = List[Float32](unsafe_uninit_length=weights.count)
-        unsafe_memcpy(dest=aux.unsafe_ptr() + head, src=_F32P(unsafe_from_address=weights.address),
+        unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(head), src=_F32P(unsafe_from_address=weights.address),
             count=weights.count)
     var auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux)) if len(aux) > 0 else VariantsSpan(0, 0)
     var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k, first,
-        mode, init_size, batch, since, high, low, weights.count > 0, w[10])
+        mode, init_size, batch, since, high, low, weights.count > 0, w[unsafe_offset=10])
     var result = VariantsResultSlot()
     _driver(call).minibatch_partial(request, result)
     _ = len(aux)  # the auxiliary words outlive the entry
@@ -1141,8 +1141,8 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
             n_seeds = call[].y.rows
             seeds = VariantsSpan(call[].y.data, n_seeds * cols)
     elif len(slot[].words) > _param_count(kind):
-        n_seeds = Int(w[6])
-        var seed_cols = Int(w[7])
+        n_seeds = Int(w[unsafe_offset=6])
+        var seed_cols = Int(w[unsafe_offset=7])
         if not host_all_finite_f32(_data(slot, _MS_DATA), n_seeds * seed_cols):
             raise Error("mojolearn: seeds contains NaN or infinity")
         meanshift_seed_features(seed_cols, cols)
@@ -1150,7 +1150,7 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     _release_resident(slot, call)
     slot[].clear()
     var request = MeanShiftFitRequest(VariantsSpan(call[].x.data, rows * cols), seeds, rows, cols, n_seeds,
-        w[2] != 0.0, Int(w[3]), w[4] != 0.0, Int(w[5]), w[1])
+        w[unsafe_offset=2] != 0.0, Int(w[unsafe_offset=3]), w[unsafe_offset=4] != 0.0, Int(w[unsafe_offset=5]), w[unsafe_offset=1])
     var result = CentroidFitResultSlot()
     CentroidFitDriver(call[].route.second.call).meanshift(request, result)
     swap(slot[].centers, result.storage[0].centers)
@@ -1184,20 +1184,20 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     var precomputed = _affinity_precomputed(slot)
     affinity_similarity_square(precomputed, rows, cols)
     var preference = VariantsSpan(0, 0)
-    if Int(w[5]) == 2 and (call[].flags & MEMBER_PREF_LENT) != 0:
+    if Int(w[unsafe_offset=5]) == 2 and (call[].flags & MEMBER_PREF_LENT) != 0:
         # MEMBER_PREF_LENT: the caller's prepared preference words, borrowed by pointer for this fit.
         var count = call[].y.rows * call[].y.cols
         if count > 0 and not call[].y.dense_host(MEMBER_F32):
             raise Error("TypeError: an AffinityPropagation member reads a lent preference as dense host float32")
         affinity_preference_rows(count, rows)
         preference = VariantsSpan(call[].y.data if count > 0 else 0, count)
-    elif Int(w[5]) == 2:
-        affinity_preference_rows(Int(w[8]), rows)
-        preference = VariantsSpan(Int(_data(slot, _AP_DATA)), Int(w[8]))
+    elif Int(w[unsafe_offset=5]) == 2:
+        affinity_preference_rows(Int(w[unsafe_offset=8]), rows)
+        preference = VariantsSpan(Int(_data(slot, _AP_DATA)), Int(w[unsafe_offset=8]))
     _release_resident(slot, call)
     slot[].clear()
     var request = AffinityFitRequest(VariantsSpan(call[].x.data, rows * cols), preference, rows, cols,
-        precomputed, Int(w[5]), Int(w[2]), Int(w[3]), Int(bitcast[DType.int64](w[4])), w[1], w[6])
+        precomputed, Int(w[unsafe_offset=5]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(bitcast[DType.int64](w[unsafe_offset=4])), w[unsafe_offset=1], w[unsafe_offset=6])
     var result = CentroidFitResultSlot()
     CentroidFitDriver(call[].route.second.call).affinity(request, result)
     swap(slot[].centers, result.storage[0].centers)
@@ -1368,25 +1368,25 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
-    var min_samples = _optics_size(Int(w[1]), w[2], w[3] != 0.0, rows, "min_samples")
+    var min_samples = _optics_size(Int(w[unsafe_offset=1]), w[unsafe_offset=2], w[unsafe_offset=3] != 0.0, rows, "min_samples")
     var min_cluster_size = min_samples
-    if Int(w[4]) >= 0:
-        min_cluster_size = _optics_size(Int(w[4]), w[5], w[6] != 0.0, rows, "min_cluster_size")
-    var metric = OpticsMetric(Int(w[9]), w[10])
+    if Int(w[unsafe_offset=4]) >= 0:
+        min_cluster_size = _optics_size(Int(w[unsafe_offset=4]), w[unsafe_offset=5], w[unsafe_offset=6] != 0.0, rows, "min_cluster_size")
+    var metric = OpticsMetric(Int(w[unsafe_offset=9]), w[unsafe_offset=10])
     # Size modes 2 / 3: the caller admitted X and ran the row-count refusals
     # and this square check in the public method's order (lane typed-core-L8
     # wave 4: once per fit, as the old door): not repeated here.
-    if Int(w[1]) < 2:
+    if Int(w[unsafe_offset=1]) < 2:
         optics_precomputed_square(metric.code, rows, cols)
-    var is_xi = w[7] == 0.0
+    var is_xi = w[unsafe_offset=7] == 0.0
     var x = call[].x.data
     var moved = List[Float32]()
     if _optics_weighted(slot):
-        moved = _optics_moved(slot, call, w[10])
+        moved = _optics_moved(slot, call, w[unsafe_offset=10])
         x = Int(moved.unsafe_ptr())
     slot[].clear()
     var request = optics_fit_request(VariantsSpan(x, rows * cols), rows, cols, min_samples,
-        min_cluster_size, is_xi, w[8] != 0.0, metric, w[11], w[12], w[13])
+        min_cluster_size, is_xi, w[unsafe_offset=8] != 0.0, metric, w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13])
     var result = OpticsFitResultSlot()
     var tree_word = Int(fit_option(call, _OPTICS_OPTION_ALGORITHM))
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
@@ -1481,7 +1481,7 @@ def _optics_import(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: the OPTICS scalars block is one host float64 word (n_features_in_)")
-        var scalars: List[Float64] = [_Words(unsafe_from_address=call[].x.data)[0]]
+        var scalars: List[Float64] = [_Words(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: an OPTICS member has no fitted block " + String(block))
@@ -1545,7 +1545,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
         member_unsupported(_name(kind), output)
     var driver = _bgmm_driver(call)
     var w = slot[].words.unsafe_ptr()
-    var k = Int(w[1])
+    var k = Int(w[unsafe_offset=1])
     mixture_rows_cover(k, rows)
     var mean_prior = False
     var cov_mode = 0
@@ -1559,7 +1559,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
     # the state's own warm start (lane M-XCL, pass 3; NEW word 17 = 2, data words present, not plain): this state
     # keeps its warm words after every fit (`_bgmm_warm`) and the next fit resumes from them
-    var own_warm = (not lent and len(slot[].words) > _param_count(kind) and w[21] == 0.0 and w[17] == 2.0)
+    var own_warm = (not lent and len(slot[].words) > _param_count(kind) and w[unsafe_offset=21] == 0.0 and w[unsafe_offset=17] == 2.0)
     var lent_span = VariantsSpan(0, 0)
     if lent:
         # MEMBER_SEEDS_LENT (lane typed-core-L4 wave 4g): the public door's
@@ -1571,69 +1571,69 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: a lent BayesianGaussianMixture fit takes " + String(_BG_FIT_WORDS)
                 + " fit words")
         var f = _Words(unsafe_from_address=call[].params)
-        mean_prior = f[0] != 0.0
-        cov_mode = Int(f[1])
-        warm = f[2] != 0.0
-        lower = f[3]
-        plain = f[4] != 0.0
-        flag_w = Int(f[5])
-        flag_m = Int(f[6])
-        flag_p = Int(f[7])
+        mean_prior = f[unsafe_offset=0] != 0.0
+        cov_mode = Int(f[unsafe_offset=1])
+        warm = f[unsafe_offset=2] != 0.0
+        lower = f[unsafe_offset=3]
+        plain = f[unsafe_offset=4] != 0.0
+        flag_w = Int(f[unsafe_offset=5])
+        flag_m = Int(f[unsafe_offset=6])
+        flag_p = Int(f[unsafe_offset=7])
         lent_span = _lent_aux(call, kind)
-    elif len(slot[].words) > _param_count(kind) and w[21] != 0.0:
+    elif len(slot[].words) > _param_count(kind) and w[unsafe_offset=21] != 0.0:
         # A GaussianMixture (`gmm_ext_fit_stage`): the warm state when its
         # feature count is X's, else the starts, checked against X in the
         # door's order (weights, means, precisions: count, then finite).
         plain = True
         var at = _bgmm_offsets(_Words(unsafe_from_address=Int(w)))
-        warm = w[17] != 0.0 and Int(w[18]) == cols
+        warm = w[unsafe_offset=17] != 0.0 and Int(w[unsafe_offset=18]) == cols
         if warm:
-            lower = w[19]
-            var warm_count = Int(w[20])
+            lower = w[unsafe_offset=19]
+            var warm_count = Int(w[unsafe_offset=20])
             aux = List[Float32](unsafe_uninit_length=warm_count)
             if warm_count > 0:
                 unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, at[2]), count=warm_count)
         else:
-            var weights_count = max(Int(w[22]), 0)
-            if Int(w[22]) >= 0:
-                mixture_weights_size(Int(w[22]), k)
+            var weights_count = max(Int(w[unsafe_offset=22]), 0)
+            if Int(w[unsafe_offset=22]) >= 0:
+                mixture_weights_size(Int(w[unsafe_offset=22]), k)
                 flag_w = 1
             var means_count = 0
-            if Int(w[23]) >= 0:
-                mixture_means_shape(Int(w[23]), Int(w[24]), k, cols)
-                means_count = Int(w[23]) * Int(w[24])
+            if Int(w[unsafe_offset=23]) >= 0:
+                mixture_means_shape(Int(w[unsafe_offset=23]), Int(w[unsafe_offset=24]), k, cols)
+                means_count = Int(w[unsafe_offset=23]) * Int(w[unsafe_offset=24])
                 flag_m = 1
             var precisions_count = 0
-            if Int(w[25]) >= 0:
-                var ct = Int(w[2])
+            if Int(w[unsafe_offset=25]) >= 0:
+                var ct = Int(w[unsafe_offset=2])
                 var want = mixture_precision_values(ct, k, cols)
-                if Int(w[25]) != want:
+                if Int(w[unsafe_offset=25]) != want:
                     var names: List[String] = ["full", "tied", "diag", "spherical"]
-                    raise Error("The parameter '" + names[ct] + " precision' has " + String(Int(w[25]))
+                    raise Error("The parameter '" + names[ct] + " precision' has " + String(Int(w[unsafe_offset=25]))
                                 + " values, expected " + String(want))
-                if w[26] == 0.0:
+                if w[unsafe_offset=26] == 0.0:
                     raise Error("precisions_init must be finite")
-                precisions_count = Int(w[25])
+                precisions_count = Int(w[unsafe_offset=25])
                 flag_p = ct + 1
             aux = List[Float32](unsafe_uninit_length=weights_count + means_count + precisions_count)
             if weights_count > 0:
                 unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, at[3]), count=weights_count)
             if means_count > 0:
-                unsafe_memcpy(dest=aux.unsafe_ptr() + weights_count, src=_data(slot, at[4]), count=means_count)
+                unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(weights_count), src=_data(slot, at[4]), count=means_count)
             if precisions_count > 0:
-                unsafe_memcpy(dest=aux.unsafe_ptr() + weights_count + means_count, src=_data(slot, at[5]),
+                unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(weights_count).unsafe_offset(means_count), src=_data(slot, at[5]),
                     count=precisions_count)
     elif len(slot[].words) > _param_count(kind):
         var at = _bgmm_offsets(_Words(unsafe_from_address=Int(w)))
-        var mean_size = Int(w[13])
-        cov_mode = Int(w[14])
-        var cov_rows = Int(w[15])
-        var cov_cols = Int(w[16])
+        var mean_size = Int(w[unsafe_offset=13])
+        cov_mode = Int(w[unsafe_offset=14])
+        var cov_rows = Int(w[unsafe_offset=15])
+        var cov_cols = Int(w[unsafe_offset=16])
         mean_prior = mean_size >= 0
         if mean_prior:
             mixture_mean_prior_size(mean_size, cols)
         if cov_mode == 1 and mixture_square_prior_refused(cov_rows, cov_cols, cols):
-            raise Error("The parameter '" + (String("tied") if Int(w[2]) == 1 else String("full")) + " covariance prior' should"
+            raise Error("The parameter '" + (String("tied") if Int(w[unsafe_offset=2]) == 1 else String("full")) + " covariance prior' should"
                 + " have the shape of (" + String(cols) + ", " + String(cols) + ")")
         if cov_mode == 2:
             mixture_diag_prior_size(cov_rows * cov_cols, cols)
@@ -1648,28 +1648,28 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
                 lower = slot[].scalars[0]
                 warm_count = len(slot[].warm)
         else:
-            warm = w[17] != 0.0 and Int(w[18]) == cols
+            warm = w[unsafe_offset=17] != 0.0 and Int(w[unsafe_offset=18]) == cols
             if warm:
-                lower = w[19]
-                warm_count = Int(w[20])
+                lower = w[unsafe_offset=19]
+                warm_count = Int(w[unsafe_offset=20])
         var mean_count = max(mean_size, 0)
         var cov_count = cov_rows * cov_cols if cov_mode > 0 else 0
         aux = List[Float32](unsafe_uninit_length=mean_count + cov_count + warm_count)
         if mean_count > 0:
             unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, at[0]), count=mean_count)
         if cov_count > 0:
-            unsafe_memcpy(dest=aux.unsafe_ptr() + mean_count, src=_data(slot, at[1]), count=cov_count)
+            unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(mean_count), src=_data(slot, at[1]), count=cov_count)
         if warm_count > 0 and own_warm:
-            unsafe_memcpy(dest=aux.unsafe_ptr() + mean_count + cov_count, src=slot[].warm.unsafe_ptr(),
+            unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(mean_count).unsafe_offset(cov_count), src=slot[].warm.unsafe_ptr(),
                 count=warm_count)
         elif warm_count > 0:
-            unsafe_memcpy(dest=aux.unsafe_ptr() + mean_count + cov_count, src=_data(slot, at[2]), count=warm_count)
+            unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(mean_count).unsafe_offset(cov_count), src=_data(slot, at[2]), count=warm_count)
     slot[].clear()
     # ORDER MATCHES x_cluster/entries.mojo::bgmm_entry (ip, then fp).
-    var ints: List[Int] = [rows, cols, k, 1 if w[4] != 0.0 else 0, Int(w[10]), Int(w[11]), Int(w[3]),
-        _bgmm_fit_seed(w[12]), 1 if mean_prior else 0, cov_mode, Int(w[2]), 1 if warm else 0,
+    var ints: List[Int] = [rows, cols, k, 1 if w[unsafe_offset=4] != 0.0 else 0, Int(w[unsafe_offset=10]), Int(w[unsafe_offset=11]), Int(w[unsafe_offset=3]),
+        _bgmm_fit_seed(w[unsafe_offset=12]), 1 if mean_prior else 0, cov_mode, Int(w[unsafe_offset=2]), 1 if warm else 0,
         1 if plain else 0, flag_w, flag_m, flag_p]
-    var floats: List[Float64] = [w[5], w[6], w[7], w[8], w[9], lower]
+    var floats: List[Float64] = [w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], w[unsafe_offset=9], lower]
     var aux_span = VariantsSpan(Int(aux.unsafe_ptr()), len(aux)) if len(aux) > 0 else VariantsSpan(0, 0)
     if lent:
         aux_span = lent_span
@@ -1717,7 +1717,7 @@ def _bgmm_warm(slot: _Slot, k: Int, plain: Bool):
             at += k  # zero-filled
             continue
         if size > 0:
-            unsafe_memcpy(dest=words.unsafe_ptr() + at, src=slot[].mixture[order[j]].unsafe_ptr(), count=size)
+            unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(at), src=slot[].mixture[order[j]].unsafe_ptr(), count=size)
         at += size
     slot[].warm = words^
 
@@ -1772,7 +1772,7 @@ def _bgmm_fit_seed(word: Float64) -> Int:
 def _bgmm_sample_count(call: _Call) -> Int:
     """n_samples of `sample`: the method's option word 0, else its default 1. One word read per call."""
     if call[].param_count >= 1 and call[].params:
-        return Int(_Words(unsafe_from_address=call[].params)[0])
+        return Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0])
     return 1
 
 
@@ -1882,7 +1882,7 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
         _bgmm_named_export(slot, call, _BLOCK_BGMM_PCHOL)
         var factors = call[].dst
         var w = slot[].words.unsafe_ptr()
-        mixture_precisions(factors.data, factors.rows * factors.cols, Int(w[1]), slot[].features, Int(w[2]),
+        mixture_precisions(factors.data, factors.rows * factors.cols, Int(w[unsafe_offset=1]), slot[].features, Int(w[unsafe_offset=2]),
                            slot[].precisions_full)
         call[].dst = MemberMatrix(Int(slot[].precisions_full.unsafe_ptr()), factors.rows, factors.cols)
     elif block == _BLOCK_BGMM_LOWER_BOUNDS:
@@ -1911,8 +1911,8 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
     states is the full / process form; the per-state rank is SHARED NEED S1 (mojolearn_estimator_attribute_shape).
     Once per read; no copy except the 2 x k concentration's one layout per fit."""
     var w = slot[].words.unsafe_ptr()
-    var ct = Int(w[2])
-    var k = Int(w[1])
+    var ct = Int(w[unsafe_offset=2])
+    var k = Int(w[unsafe_offset=1])
     var d = slot[].features
     var j = 13
     var rows = 0
@@ -1956,7 +1956,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
             return
     else:
         # weight_concentration_
-        if w[4] == 0.0:
+        if w[unsafe_offset=4] == 0.0:
             j = 4
             rows = 1
             cols = k
@@ -1967,7 +1967,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
                         + "weight concentration of " + String(k) + " components")
                 var both = List[Float32](unsafe_uninit_length=2 * k)
                 unsafe_memcpy(dest=both.unsafe_ptr(), src=slot[].mixture[4].unsafe_ptr(), count=k)
-                unsafe_memcpy(dest=both.unsafe_ptr() + k, src=slot[].mixture[5].unsafe_ptr(), count=k)
+                unsafe_memcpy(dest=both.unsafe_ptr().unsafe_offset(k), src=slot[].mixture[5].unsafe_ptr(), count=k)
                 slot[].concentration = both^
             call[].dst = _f32_view(slot[].concentration, 2, k)
             return
@@ -2003,7 +2003,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_BGMM_SCALARS, fill=0.0)
         for i in range(_BGMM_SCALARS):  # driver-loop: six scalar words
-            slot[].scalars[i] = source[i]
+            slot[].scalars[i] = source[unsafe_offset=i]
     elif block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
     elif block == _BLOCK_BGMM_LOWER_BOUNDS:
@@ -2040,7 +2040,7 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
         slot[].history.begin(3, max(k - 1, 1))
         history = slot[].history.address()
     var request = BisectFitRequest(VariantsSpan(call[].x.data, rows * cols), weights, rows, cols, k,
-        Int(w[3]), w[2] == 0.0, Int(w[4]), Int(bitcast[DType.int64](w[6])), w[7] != 0.0, w[5], history)
+        Int(w[unsafe_offset=3]), w[unsafe_offset=2] == 0.0, Int(w[unsafe_offset=4]), Int(bitcast[DType.int64](w[unsafe_offset=6])), w[unsafe_offset=7] != 0.0, w[unsafe_offset=5], history)
     var result = VariantsResultSlot()
     _driver(call).bisect_fit(request, result)
     # The entry's result lists become the state's blocks (no copy).
@@ -2171,9 +2171,9 @@ def _harmony_text_covariate(y: MemberMatrix, c: Int, cc: Int, mut codes: List[In
     for v in range(n * c):  # native input marshaling: one scan over the packed values (boundaries are sequential)
         var mine = v >= first and v <= last and (v - first) % step == 0
         var start = len(table.points)
-        while src[at] != 0:  # native input marshaling: the bytes of one value
+        while src[unsafe_offset=at] != 0:  # native input marshaling: the bytes of one value
             if mine:
-                table.points.append(UInt32(src[at]))
+                table.points.append(UInt32(src[unsafe_offset=at]))
             at += 1
         at += 1  # the value's NUL
         if mine:
@@ -2244,17 +2244,17 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
     # 0 one number (word 18), 1 a list of numbers (its count in word 19, its values in the first tail), 2 one TEXT
     # label (audit M-XCL: its byte count in word 18, its UTF-8 bytes in the first tail, word 19 their word count;
     # core/xcluster_schema.mojo `harmony_reference_hook`)
-    var ref_mode = Int(w[17])
+    var ref_mode = Int(w[unsafe_offset=17])
     var has_ref = ref_mode >= 0
     var refs = List[Float64]()
     var ref_text = List[UInt8]()
     if ref_mode == 0:
-        refs.append(w[18])
+        refs.append(w[unsafe_offset=18])
     elif ref_mode == 1:
         for r in range(_harmony_tail(w, 2)):  # small-loop(the reference values given)
-            refs.append(w[_HM_WORDS + r])
+            refs.append(w[unsafe_offset=_HM_WORDS + r])
     elif ref_mode == 2:
-        var byte_count = Int(w[18])
+        var byte_count = Int(w[unsafe_offset=18])
         ref_text = List[UInt8](unsafe_uninit_length=byte_count)
         if byte_count > 0:
             unsafe_memcpy(dest=ref_text.unsafe_ptr(),
@@ -2294,7 +2294,7 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
         _ = len(column)  # the gathered column is read through `view` above
         if labels_n != n:
             raise Error("ValueError: Harmony: batch has " + String(labels_n) + " labels for " + String(n) + " rows")
-        unsafe_memcpy(dest=codes.unsafe_ptr() + cc * n, src=covariate.unsafe_ptr(), count=n)
+        unsafe_memcpy(dest=codes.unsafe_ptr().unsafe_offset(cc * n), src=covariate.unsafe_ptr(), count=n)
         var count = classes.count()
         offsets[cc] = Int32(nb)
         levels[cc] = count
@@ -2323,15 +2323,15 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
     # theta (word 11: 0 a number in word 12, None packed as 2.0; 1 a list, the first tail), then lamb (word 14: 0
     # None, 1 a number in word 15 (-1 estimates), 2 a list, the second tail), the door's order and words
     var theta_at = _HM_WORDS + _harmony_tail(w, 2)
-    var theta_c = List[Float64](length=c, fill=w[12])
-    if w[11] == 1.0:
+    var theta_c = List[Float64](length=c, fill=w[unsafe_offset=12])
+    if w[unsafe_offset=11] == 1.0:
         if _harmony_tail(w, 0) != c:
             raise Error("ValueError: Harmony: theta must be a number or one number per batch covariate")
         for cc in range(c):  # small-loop(covariates: one theta each)
-            theta_c[cc] = w[theta_at + cc]
-    var lamb_mode = Int(w[14])
-    var lamb_est = lamb_mode == 0 or (lamb_mode == 1 and w[15] == -1.0)
-    var alpha = w[3]
+            theta_c[cc] = w[unsafe_offset=theta_at + cc]
+    var lamb_mode = Int(w[unsafe_offset=14])
+    var lamb_est = lamb_mode == 0 or (lamb_mode == 1 and w[unsafe_offset=15] == -1.0)
+    var alpha = w[unsafe_offset=3]
     if lamb_est and not (alpha > 0.0):
         raise Error("ValueError: Harmony: alpha must be positive")
     var lamb_c = List[Float64](length=c, fill=0.0 - alpha)
@@ -2341,10 +2341,10 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
                 raise Error("ValueError: Harmony: lamb must be a number or one number per batch covariate")
             var lamb_at = theta_at + _harmony_tail(w, 0)
             for cc in range(c):  # small-loop(covariates: one lamb each)
-                lamb_c[cc] = w[lamb_at + cc]
+                lamb_c[cc] = w[unsafe_offset=lamb_at + cc]
         else:
             for cc in range(c):  # small-loop(covariates: one lamb each)
-                lamb_c[cc] = w[15]
+                lamb_c[cc] = w[unsafe_offset=15]
     var theta = List[Float64]()
     var lamb = List[Float64]()
     for cc in range(c):  # small-loop(covariates: their levels' parameters)
@@ -2357,21 +2357,21 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
             lamb.append(lamb_c[cc])
     # n_clusters (word 1; -1 None: harmonypy's min(round(N / 30), 100), Python's round half to even, at least one)
     var k = 0
-    if w[1] < 0.0:
+    if w[unsafe_offset=1] < 0.0:
         var whole = n // 30
         var twice_rest = 2 * (n - whole * 30)
         if twice_rest > 30 or (twice_rest == 30 and whole % 2 == 1):
             whole += 1
         k = max(1, min(whole, 100))
     else:
-        k = Int(w[1])
+        k = Int(w[unsafe_offset=1])
     if k < 1 or k > n:
         raise Error("ValueError: Harmony: n_clusters must be in [1, n_samples]")
-    var sigma = w[2]
-    var tau = w[4]
-    var block_size = w[5]
-    var max_iter_harmony = Int(w[6])
-    var max_iter_kmeans = Int(w[7])
+    var sigma = w[unsafe_offset=2]
+    var tau = w[unsafe_offset=4]
+    var block_size = w[unsafe_offset=5]
+    var max_iter_harmony = Int(w[unsafe_offset=6])
+    var max_iter_kmeans = Int(w[unsafe_offset=7])
     if not (sigma > 0.0):
         raise Error("ValueError: Harmony: sigma must be positive")
     if tau < 0.0:
@@ -2382,7 +2382,7 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: Harmony: max_iter_harmony and max_iter_kmeans must be positive")
     var request = HarmonyRequest(call[].x.data, Int(codes.unsafe_ptr()), Int(offsets.unsafe_ptr()),
         Int(theta.unsafe_ptr()), Int(lamb.unsafe_ptr()), Int(reflev.unsafe_ptr()) if has_ref else 0, n, d, k, c, nb,
-        max_iter_harmony, max_iter_kmeans, Int(bitcast[DType.int64](w[10])), sigma, tau, block_size, w[8], w[9])
+        max_iter_harmony, max_iter_kmeans, Int(bitcast[DType.int64](w[unsafe_offset=10])), sigma, tau, block_size, w[unsafe_offset=8], w[unsafe_offset=9])
     var result = HarmonyResultSlot()
     HarmonyDriver(call[].route.third.call).fit(request, result)
     _ = len(codes)  # the request's words are read through their addresses above
@@ -2429,23 +2429,23 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     if n < 1 or d < 1:
         raise Error("ValueError: " + owner + ": X must have at least one row and one column")
     var w = slot[].words.unsafe_ptr()
-    var xdim = Int(w[1])
-    var ydim = Int(w[2])
+    var xdim = Int(w[unsafe_offset=1])
+    var ydim = Int(w[unsafe_offset=2])
     var m = xdim * ydim
     if flowsom and m < 2:
         raise Error("ValueError: FlowSOM: xdim * ydim must be at least 2 (the metaclustering clusters the codes)")
     # init (word 12: 0 False, 1 True, 2 'pca', 3 'sample') with initf (word 13: 1 'pca'), then the given codes
-    var init_code = Int(w[12])
+    var init_code = Int(w[unsafe_offset=12])
     var init = FLOWSOM_INIT_SAMPLE
     if init_code == 1:
-        if w[13] == 0.0:
+        if w[unsafe_offset=13] == 0.0:
             raise Error("ValueError: " + owner + ": init=True needs initf; R's default Initialize_KWSP is not built: "
                 + "pass initf='pca', init='pca' or init=False")
         init = FLOWSOM_INIT_PCA
     elif init_code == 2:
         init = FLOWSOM_INIT_PCA
-    var codes_rows = Int(w[24])
-    var codes_cols = Int(w[25])
+    var codes_rows = Int(w[unsafe_offset=24])
+    var codes_cols = Int(w[unsafe_offset=25])
     var codes = List[Float32]()
     if codes_rows > 0:
         if init != FLOWSOM_INIT_SAMPLE or init_code == 3:
@@ -2464,7 +2464,7 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     if init == FLOWSOM_INIT_PCA and n < 2:
         raise Error("ValueError: " + owner + ": the PCA initialization needs at least two rows")
     var importance = List[Float32]()
-    var weights = Int(w[26])
+    var weights = Int(w[unsafe_offset=26])
     if weights >= 0:
         # the door's `admit_f32(importance, 1, "importance")` refuses a NaN or an infinity before the count (audit
         # M-XCL: a NaN was refused in the positivity words; bindings/flowsom_native_door.mojo:221)
@@ -2477,43 +2477,43 @@ def _som_fit(slot: _Slot, call: _Call) raises:
         for f in range(d):  # small-loop(features: one weight each, the parameter's own words)
             if not (importance[f] > Float32(0)) or importance[f] == Float32.MAX * Float32(2):
                 raise Error("ValueError: " + owner + ": importance must hold one positive weight per feature")
-    var mapped = True if flowsom else w[14] != 0.0
+    var mapped = True if flowsom else w[unsafe_offset=14] != 0.0
     if output == MEMBER_OP_PREDICT and not mapped:
         raise Error("NotImplementedError: mojolearn core C API: SelfOrganizingMap.fit_predict with map=False is "
             + "None in Python, which a C output has no form for: fit with map=True, or call fit")
     # seed (word 15, given: word 16) or its alias random_state (word 17, given: word 18), one mechanism; None is 0
-    if w[16] != 0.0 and w[18] != 0.0:
+    if w[unsafe_offset=16] != 0.0 and w[unsafe_offset=18] != 0.0:
         raise Error("ValueError: " + owner + ": give seed or random_state, not both (they are one parameter)")
-    var seed = Int(bitcast[DType.int64](w[15])) if w[16] != 0.0 else (
-        Int(bitcast[DType.int64](w[17])) if w[18] != 0.0 else 0)
+    var seed = Int(bitcast[DType.int64](w[unsafe_offset=15])) if w[unsafe_offset=16] != 0.0 else (
+        Int(bitcast[DType.int64](w[unsafe_offset=17])) if w[unsafe_offset=18] != 0.0 else 0)
     var n_clusters = 0
     var k_inner = 0
     var reps = 0
     var ms = 0
     var linkage = 0
     if flowsom:
-        n_clusters = Int(w[19])
+        n_clusters = Int(w[unsafe_offset=19])
         if n_clusters > m:
             raise Error("ValueError: FlowSOM: n_clusters must not exceed xdim * ydim (the codes are clustered)")
-        k_inner = n_clusters if w[20] < 0.0 else Int(w[20])
-        reps = Int(w[21])
+        k_inner = n_clusters if w[unsafe_offset=20] < 0.0 else Int(w[unsafe_offset=20])
+        reps = Int(w[unsafe_offset=21])
         # Python flowsom / ConsensusClusterPlus: int(m * proportion) codes per repetition
-        ms = Int(Float64(m) * w[22])
+        ms = Int(Float64(m) * w[unsafe_offset=22])
         if ms < 2 or ms < k_inner:
             raise Error("ValueError: FlowSOM: each repetition draws int(xdim * ydim * resample_proportion) = "
                 + String(ms) + " codes, fewer than 2 or than K = " + String(k_inner))
-        linkage = Int(w[23])
+        linkage = Int(w[unsafe_offset=23])
     # store_history (lane w530-t11b): the FIT option word 0 (SelfOrganizingMap's), read once per fit; batch training
     # one row per epoch (rlen x mst), online one row; kept in a local table until the slot's blocks are replaced below
     var fit_history = FitHistory()
     var history = 0
     if history_asked(call, _FIT_OPTION_HISTORY):
-        fit_history.begin(2, 1 if w[11] != 0.0 else max(Int(w[3]), 1) * max(Int(w[4]), 1))
+        fit_history.begin(2, 1 if w[unsafe_offset=11] != 0.0 else max(Int(w[unsafe_offset=3]), 1) * max(Int(w[unsafe_offset=4]), 1))
         history = fit_history.address()
     var request = FlowsomRequest(call[].x.data, Int(codes.unsafe_ptr()) if len(codes) > 0 else 0,
-        Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[3]), Int(w[4]),
-        Int(w[9]), Int(w[10]), Int(w[11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
-        w[5], w[6], w[7], w[8], history)
+        Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[unsafe_offset=3]), Int(w[unsafe_offset=4]),
+        Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), Int(w[unsafe_offset=11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
+        w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], history)
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_FIT if flowsom else FLOWSOM_SOM, request, result)
     _ = len(codes)  # read through the request's addresses above
@@ -2911,7 +2911,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for i in range(count):  # driver-loop: at most three scalar words
-            slot[].scalars[i] = source[i]
+            slot[].scalars[i] = source[unsafe_offset=i]
     elif block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
     elif block == _BLOCK_TREE_CENTERS and kind == _KIND_BISECT:
@@ -3191,18 +3191,18 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: an x_cluster member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         var count = _word_count(kind, words, call[].param_count)
         if call[].param_count != count:
             raise Error("member ABI: a " + _name(kind) + " member takes " + String(count) + " parameter words")
-        if _fixed_k(kind) and words[1] < 1.0:
-            raise Error("ValueError: n_clusters must be at least 1, got " + String(Int(words[1])))
-        if kind == _KIND_BGMM and words[1] < 1.0:
-            raise Error("ValueError: n_components must be at least 1, got " + String(Int(words[1])))
-        if kind == _KIND_BGMM and (words[10] < 1.0 or words[11] < 1.0):
+        if _fixed_k(kind) and words[unsafe_offset=1] < 1.0:
+            raise Error("ValueError: n_clusters must be at least 1, got " + String(Int(words[unsafe_offset=1])))
+        if kind == _KIND_BGMM and words[unsafe_offset=1] < 1.0:
+            raise Error("ValueError: n_components must be at least 1, got " + String(Int(words[unsafe_offset=1])))
+        if kind == _KIND_BGMM and (words[unsafe_offset=10] < 1.0 or words[unsafe_offset=11] < 1.0):
             raise Error("n_init and max_iter must be >= 1")
-        if _fixed_k(kind) and words[3] < 1.0:
-            raise Error("ValueError: n_init must be at least 1, got " + String(Int(words[3])))
+        if _fixed_k(kind) and words[unsafe_offset=3] < 1.0:
+            raise Error("ValueError: n_init must be at least 1, got " + String(Int(words[unsafe_offset=3])))
         call[].state = _mint(words, count)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -3231,9 +3231,9 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
                 clusters = Int(held[].words[1])
         elif call[].params and call[].param_count >= 2:
             var words = _Words(unsafe_from_address=call[].params)
-            which = Int(words[0])
+            which = Int(words[unsafe_offset=0])
             if _fixed_k(which) or which == _KIND_BGMM:
-                clusters = Int(words[1])
+                clusters = Int(words[unsafe_offset=1])
         if which == _KIND_BGMM:
             asked = MEMBER_OP_PREDICT_PROBA
         call[].out_cols = clusters if call[].flags == asked else 1

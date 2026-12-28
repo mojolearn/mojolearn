@@ -95,8 +95,8 @@ def pca_fit_fold(
     var flags = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = status^
     if finite != 0 or in_range != 0:
@@ -149,8 +149,8 @@ def tsvd_fit_fold(
     var flags = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = status^
     if finite != 0 or in_range != 0:
@@ -199,8 +199,8 @@ def pca_transform_fold(
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = x^
     _ = mu^
@@ -234,8 +234,8 @@ def pca_whiten_transform_fold(
     var flags = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = status^
     if finite == 0 and in_range == 0:
@@ -294,8 +294,8 @@ def tsvd_transform_fold_resident(
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
-    var finite = flags.unsafe_ptr()[0]
-    var in_range = flags.unsafe_ptr()[1]
+    var finite = flags.unsafe_ptr()[unsafe_offset=0]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = x^
     _ = comps^
@@ -332,7 +332,7 @@ def inverse_transform_fold(
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     # The body synchronises after its result copy: the status words are home with it.
     inverse_transform_scores_dev(ctx, scores, comps, mean_ptr, out_ptr, n_rows, n_features, n_components, add_mean)
-    var in_range = flags.unsafe_ptr()[1]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = scores^
     _ = comps^
@@ -367,7 +367,7 @@ def pca_whiten_inverse_transform_fold(
     var flags = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var in_range = flags.unsafe_ptr()[1]
+    var in_range = flags.unsafe_ptr()[unsafe_offset=1]
     _ = flags^
     _ = status^
     if in_range == 0:

@@ -155,13 +155,13 @@ def device_float_borders(
     ctx.synchronize()
     var hs = h_seg.unsafe_ptr()
     for c in range(chunk):  # small-loop(chunk: columns of the chunk): two segment words per column, launch arguments
-        hs[c] = UInt32(c * sn)
-        hs[chunk + c] = UInt32(sn)
+        hs[unsafe_offset=c] = UInt32(c * sn)
+        hs[unsafe_offset=chunk + c] = UInt32(sn)
     ctx.enqueue_copy(
         dst_buf=d_seg_off, src_ptr=hs
     )
     ctx.enqueue_copy(
-        dst_buf=d_seg_size, src_ptr=hs + chunk
+        dst_buf=d_seg_size, src_ptr=hs.unsafe_offset(chunk)
     )
     var base = 0
     while base < n_float:
@@ -179,7 +179,7 @@ def device_float_borders(
         var bt_block = 1
         var cols_ptr = d_cols.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if use_dev:
-            cols_ptr = dev_cols.value() + base * n_rows
+            cols_ptr = dev_cols.value().unsafe_offset(base * n_rows)
         else:
             for c in range(width):
                 var view = d_cols.create_sub_buffer[DType.float32](
@@ -192,7 +192,7 @@ def device_float_borders(
                     continue
                 ctx.enqueue_copy(
                     dst_buf=view,
-                    src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](
+                    src_ptr=rebind[Pointer[Float32, MutAnyOrigin]](
                         cols[base + c]
                     ),
                 )
@@ -243,18 +243,18 @@ def device_float_borders(
         ctx.enqueue_copy(dst_ptr=h_mode.unsafe_ptr(), src_buf=d_mode)
         ctx.synchronize()
         for c in range(width):  # small-loop(width: columns of the chunk): collects each column's fitted borders (at most out_cap) and mode, model parameters, no row data
-            var m = Int(h_mode.unsafe_ptr()[c])
+            var m = Int(h_mode.unsafe_ptr()[unsafe_offset=c])
             if m == Int(GLS_MODE_REFUSED):
                 raise Error(
                     "There are nan factors and nan values for float features are"
                     " not allowed. Set nan_mode != Forbidden."
                 )
-            var nb = Int(h_counts.unsafe_ptr()[c])
+            var nb = Int(h_counts.unsafe_ptr()[unsafe_offset=c])
             var bs = List[Float32](capacity=nb + 1)
             if m == NAN_MODE_MIN:
                 bs.append(Float32(-3.4028234663852886e38))
             for j in range(nb):  # small-loop(nb: borders of one column): copies one column's fitted borders (at most out_cap), model parameters
-                bs.append(h_out.unsafe_ptr()[c * out_cap + j])
+                bs.append(h_out.unsafe_ptr()[unsafe_offset=c * out_cap + j])
             if m == NAN_MODE_MAX:
                 bs.append(Float32(3.4028234663852886e38))
             borders.append(bs^)

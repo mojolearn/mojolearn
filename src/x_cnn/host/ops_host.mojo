@@ -15,7 +15,7 @@ which thread runs an element moves no bit. The `*_into` entries take the
 caller's addresses (inputs read in place, outputs written in place) and
 allocate their scratch uninitialized; the List entries below are their
 doors for the seam check."""
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from gemm.contract import OP_NN, OP_NT, OP_TN
@@ -94,7 +94,7 @@ def zeros(n: Int) -> List[Float32]:
 @always_inline
 def scratch(n: Int) -> FP:
     """n uninitialized words (at least one); the caller frees it."""
-    return alloc[Float32](n if n > 0 else 1).unsafe_origin_cast[MutAnyOrigin]()
+    return unsafe_alloc[Float32](n if n > 0 else 1).unsafe_origin_cast[MutAnyOrigin]()
 
 
 # ---------------------------------------------------------------- conv layout loops
@@ -115,24 +115,24 @@ def _tasks_for(units: Int, per_unit: Int) -> Int:
 
 def _im2col_rows(x: FP, cols: FP, p: IP, lo: Int, hi: Int):
     """cols rows [lo, hi): im2col_at's words."""
-    var C = Int(p[CP_C]); var H = Int(p[CP_H]); var W = Int(p[CP_W])
-    var KH = Int(p[CP_KH]); var KW = Int(p[CP_KW])
-    var OH = Int(p[CP_OH]); var OW = Int(p[CP_OW])
-    var SH = Int(p[CP_SH]); var SW = Int(p[CP_SW])
-    var PH = Int(p[CP_PH]); var PW = Int(p[CP_PW])
-    var DH = Int(p[CP_DH]); var DW = Int(p[CP_DW])
+    var C = Int(p[unsafe_offset=CP_C]); var H = Int(p[unsafe_offset=CP_H]); var W = Int(p[unsafe_offset=CP_W])
+    var KH = Int(p[unsafe_offset=CP_KH]); var KW = Int(p[unsafe_offset=CP_KW])
+    var OH = Int(p[unsafe_offset=CP_OH]); var OW = Int(p[unsafe_offset=CP_OW])
+    var SH = Int(p[unsafe_offset=CP_SH]); var SW = Int(p[unsafe_offset=CP_SW])
+    var PH = Int(p[unsafe_offset=CP_PH]); var PW = Int(p[unsafe_offset=CP_PW])
+    var DH = Int(p[unsafe_offset=CP_DH]); var DW = Int(p[unsafe_offset=CP_DW])
     var ckk = C * KH * KW
     var n = lo // (OH * OW)
     var rem = lo - n * OH * OW
     var oh = rem // OW
     var ow = rem - oh * OW
     for r in range(lo, hi):
-        var dst = cols + r * ckk
+        var dst = cols.unsafe_offset(r * ckk)
         var h0 = oh * SH - PH
         var w0 = ow * SW - PW
         var q = 0
         for c in range(C):
-            var plane = x + (n * C + c) * H * W
+            var plane = x.unsafe_offset((n * C + c) * H * W)
             for kh in range(KH):
                 var h = h0 + kh * DH
                 if h < 0 or h >= H:
@@ -140,7 +140,7 @@ def _im2col_rows(x: FP, cols: FP, p: IP, lo: Int, hi: Int):
                         dst.unsafe_store(q, Float32(0))
                         q += 1
                     continue
-                var row = plane + h * W
+                var row = plane.unsafe_offset(h * W)
                 for kw in range(KW):
                     var w = w0 + kw * DW
                     var v = Float32(0)
@@ -174,13 +174,13 @@ def im2col_host(x: FP, cols: FP, mut prm: List[Int32]):
 
 
 def _conv_out_planes(y2: FP, bias: FP, dst: FP, p: IP, lo: Int, hi: Int):
-    var OC = Int(p[CP_OC]); var HW = Int(p[CP_OH]) * Int(p[CP_OW])
-    var has_bias = Int(p[CP_BIAS]) != 0
+    var OC = Int(p[unsafe_offset=CP_OC]); var HW = Int(p[unsafe_offset=CP_OH]) * Int(p[unsafe_offset=CP_OW])
+    var has_bias = Int(p[unsafe_offset=CP_BIAS]) != 0
     for pl in range(lo, hi):
         var n = pl // OC
         var oc = pl - n * OC
-        var src = y2 + n * HW * OC + oc
-        var out = dst + pl * HW
+        var src = y2.unsafe_offset(n * HW * OC).unsafe_offset(oc)
+        var out = dst.unsafe_offset(pl * HW)
         var b = ftz(bias.unsafe_load(oc)) if has_bias else Float32(0)
         for rem in range(HW):
             var v = ftz(src.unsafe_load(rem * OC))
@@ -206,11 +206,11 @@ def conv_out_host(y2: FP, bias: FP, dst: FP, mut prm: List[Int32]):
 
 
 def _dout_rows_images(dout: FP, g: FP, p: IP, lo: Int, hi: Int):
-    var OC = Int(p[CP_OC]); var HW = Int(p[CP_OH]) * Int(p[CP_OW])
+    var OC = Int(p[unsafe_offset=CP_OC]); var HW = Int(p[unsafe_offset=CP_OH]) * Int(p[unsafe_offset=CP_OW])
     for n in range(lo, hi):
         for oc in range(OC):
-            var src = dout + (n * OC + oc) * HW
-            var out = g + n * HW * OC + oc
+            var src = dout.unsafe_offset((n * OC + oc) * HW)
+            var out = g.unsafe_offset(n * HW * OC).unsafe_offset(oc)
             for rem in range(HW):
                 out.unsafe_store(rem * OC, ftz(src.unsafe_load(rem)))
 
@@ -232,27 +232,27 @@ def dout_rows_host(dout: FP, g: FP, mut prm: List[Int32]):
 
 
 def _col2im_planes(dcols: FP, dx: FP, p: IP, po: IP, pw: IP, lo: Int, hi: Int):
-    var C = Int(p[CP_C]); var H = Int(p[CP_H]); var W = Int(p[CP_W])
-    var KH = Int(p[CP_KH]); var KW = Int(p[CP_KW])
-    var OH = Int(p[CP_OH]); var OW = Int(p[CP_OW])
-    var rev = Int(p[CP_REV]) != 0
+    var C = Int(p[unsafe_offset=CP_C]); var H = Int(p[unsafe_offset=CP_H]); var W = Int(p[unsafe_offset=CP_W])
+    var KH = Int(p[unsafe_offset=CP_KH]); var KW = Int(p[unsafe_offset=CP_KW])
+    var OH = Int(p[unsafe_offset=CP_OH]); var OW = Int(p[unsafe_offset=CP_OW])
+    var rev = Int(p[unsafe_offset=CP_REV]) != 0
     var ckk = C * KH * KW
     for pl in range(lo, hi):
         var n = pl // C
         var c = pl - n * C
-        var out = dx + pl * H * W
+        var out = dx.unsafe_offset(pl * H * W)
         for h in range(H):
             for w in range(W):
                 var acc = Float32(0)
                 for a in range(KH):
-                    var oh = Int(po[a * H + h])
+                    var oh = Int(po[unsafe_offset=a * H + h])
                     if oh < 0:
                         continue
                     var kh = KH - 1 - a if rev else a
                     var rbase = (n * OH + oh) * OW
                     var qbase = (c * KH + kh) * KW
                     for kw in range(KW):
-                        var ow = Int(pw[kw * W + w])
+                        var ow = Int(pw[unsafe_offset=kw * W + w])
                         if ow < 0:
                             continue
                         acc = ftz(acc + ftz(dcols.unsafe_load((rbase + ow) * ckk + qbase + kw)))
@@ -320,7 +320,7 @@ def conv2d_forward_into(x: FP, w: FP, bias: FP, dst: FP, prm: List[Int32]) raise
     var rows = Int(prm[CP_N]) * Int(prm[CP_OH]) * Int(prm[CP_OW])
     var cols = scratch(rows * ckk)
     conv2d_forward_cols(x, w, bias, dst, prm, cols)
-    cols.free()
+    cols.unsafe_free()
 
 
 def conv2d_forward_cols(x: FP, w: FP, bias: FP, dst: FP, prm: List[Int32], cols: FP) raises:
@@ -334,7 +334,7 @@ def conv2d_forward_cols(x: FP, w: FP, bias: FP, dst: FP, prm: List[Int32], cols:
     im2col_host(x, cols, ps)
     gemm_host_into(cols, w, y2, OP_NT, rows, OC, ckk)
     conv_out_host(y2, bias, dst, ps)
-    y2.free()
+    y2.unsafe_free()
     _ = ps^
 
 
@@ -348,7 +348,7 @@ def conv2d_backward_into(x: FP, w: FP, dout: FP, gx: FP, gw: FP, gb: FP, prm: Li
     var cols = scratch(rows * ckk)
     im2col_host(x, cols, ps)
     conv2d_backward_cols(cols, w, dout, gx, gw, gb, prm, need_dx)
-    cols.free()
+    cols.unsafe_free()
     _ = ps^
 
 
@@ -373,8 +373,8 @@ def conv2d_backward_cols(cols: FP, w: FP, dout: FP, gx: FP, gw: FP, gb: FP, prm:
         var dcols = scratch(rows * ckk)
         gemm_host_into(g, w, dcols, OP_NN, rows, ckk, OC)
         col2im_host(dcols, gx, ps)
-        dcols.free()
-    g.free()
+        dcols.unsafe_free()
+    g.unsafe_free()
     _ = ones^
     _ = ps^
 
@@ -415,18 +415,18 @@ def conv_block_forward_into(
     var y = ky if keep else (dst if not pool else scratch(ny))
     conv2d_forward_cols(x, w, bias, y, cprm, cols)
     if not keep:
-        cols.free()
+        cols.unsafe_free()
     if not pool:
         run[relu_fwd_at](y, y, dst, dst, hi(zp), hi(zp), ny)
     elif keep:
         var r = scratch(ny)
         run[relu_fwd_at](y, y, r, r, hi(zp), hi(zp), ny)
         maxpool_fwd_host(r, dst, idx, pprm)
-        r.free()
+        r.unsafe_free()
     else:
         run[relu_fwd_at](y, y, y, y, hi(zp), hi(zp), ny)
         maxpool_fwd_host(y, dst, idx, pprm)
-        y.free()
+        y.unsafe_free()
     _ = zp^
 
 
@@ -457,11 +457,11 @@ def conv_block_backward_into(
     else:
         run[relu_bwd_at](yconv, g, gy, gy, hi(zp), hi(zp), ny)
     if not keep:
-        yconv.free()
+        yconv.unsafe_free()
     conv2d_backward_cols(cols, w, gy, gx, gw, gb, cprm, need_dx)
     if not keep:
-        cols.free()
-    gy.free()
+        cols.unsafe_free()
+    gy.unsafe_free()
     _ = zp^
 
 
@@ -480,14 +480,14 @@ def _host_prm(prm: List[Int32], rev_slot: Int) -> List[Int32]:
 def _maxpool_fwd_planes(x: FP, dst: FP, idx: IP, p: IP, lo: Int, hi: Int):
     """maxpool_fwd_at's words for planes [lo, hi): the taps in (kh, kw)
     ascending order, strict > (the first maximum wins), a NaN wins."""
-    var H = Int(p[PP_H]); var W = Int(p[PP_W])
-    var KH = Int(p[PP_KH]); var KW = Int(p[PP_KW])
-    var OH = Int(p[PP_OH]); var OW = Int(p[PP_OW])
-    var SH = Int(p[PP_SH]); var SW = Int(p[PP_SW])
-    var PH = Int(p[PP_PH]); var PW = Int(p[PP_PW])
-    var DH = Int(p[PP_DH]); var DW = Int(p[PP_DW])
+    var H = Int(p[unsafe_offset=PP_H]); var W = Int(p[unsafe_offset=PP_W])
+    var KH = Int(p[unsafe_offset=PP_KH]); var KW = Int(p[unsafe_offset=PP_KW])
+    var OH = Int(p[unsafe_offset=PP_OH]); var OW = Int(p[unsafe_offset=PP_OW])
+    var SH = Int(p[unsafe_offset=PP_SH]); var SW = Int(p[unsafe_offset=PP_SW])
+    var PH = Int(p[unsafe_offset=PP_PH]); var PW = Int(p[unsafe_offset=PP_PW])
+    var DH = Int(p[unsafe_offset=PP_DH]); var DW = Int(p[unsafe_offset=PP_DW])
     for nc in range(lo, hi):
-        var base = x + nc * H * W
+        var base = x.unsafe_offset(nc * H * W)
         var o = nc * OH * OW
         for oh in range(OH):
             for ow in range(OW):
@@ -529,21 +529,21 @@ def maxpool_fwd_host(x: FP, dst: FP, idx: IP, prm: List[Int32]):
 
 def _maxpool_bwd_planes(dout: FP, idx: IP, dx: FP, p: IP, po: IP, pw: IP, lo: Int, hi: Int):
     """maxpool_bwd_at's words for planes [lo, hi)."""
-    var H = Int(p[PP_H]); var W = Int(p[PP_W])
-    var KH = Int(p[PP_KH]); var KW = Int(p[PP_KW])
-    var OH = Int(p[PP_OH]); var OW = Int(p[PP_OW])
+    var H = Int(p[unsafe_offset=PP_H]); var W = Int(p[unsafe_offset=PP_W])
+    var KH = Int(p[unsafe_offset=PP_KH]); var KW = Int(p[unsafe_offset=PP_KW])
+    var OH = Int(p[unsafe_offset=PP_OH]); var OW = Int(p[unsafe_offset=PP_OW])
     for nc in range(lo, hi):
-        var out = dx + nc * H * W
+        var out = dx.unsafe_offset(nc * H * W)
         for h in range(H):
             for w in range(W):
                 var me = Int32(h * W + w)
                 var acc = Float32(0)
                 for a in range(KH):
-                    var oh = Int(po[a * H + h])
+                    var oh = Int(po[unsafe_offset=a * H + h])
                     if oh < 0:
                         continue
                     for kw in range(KW):
-                        var ow = Int(pw[kw * W + w])
+                        var ow = Int(pw[unsafe_offset=kw * W + w])
                         if ow < 0:
                             continue
                         var o = (nc * OH + oh) * OW + ow
@@ -664,7 +664,7 @@ def linear_forward_into(x: FP, w: FP, bias: FP, dst: FP, n: Int, d_in: Int, d_ou
     gemm_host_into(x, w, y, OP_NT, n, d_out, d_in)
     var prm: List[Int32] = [Int32(n), Int32(d_in), Int32(d_out)]
     run[bias_rows_at](y, bias, dst, dst, hi(prm), hi(prm), n * d_out)
-    y.free()
+    y.unsafe_free()
     _ = prm^
 
 
@@ -993,29 +993,29 @@ def csr_build_host(rows: IP, cols: IP, nnz: Int, n: Int, csr_out: IP, order_out:
     var cnt = List[Int](length=n + 1, fill=0)
     var by_col = List[Int](length=max(1, nnz), fill=0)
     for e in range(nnz):
-        cnt[Int(cols[e]) + 1] += 1
+        cnt[Int(cols[unsafe_offset=e]) + 1] += 1
     for c in range(n):
         cnt[c + 1] += cnt[c]
     for e in range(nnz):
-        var c = Int(cols[e])
+        var c = Int(cols[unsafe_offset=e])
         by_col[cnt[c]] = e
         cnt[c] += 1
     for r in range(n + 1):
         cnt[r] = 0
     for e in range(nnz):
-        cnt[Int(rows[e]) + 1] += 1
+        cnt[Int(rows[unsafe_offset=e]) + 1] += 1
     for r in range(n):
         cnt[r + 1] += cnt[r]
     for r in range(n + 1):
-        csr_out[r] = Int32(cnt[r])
+        csr_out[unsafe_offset=r] = Int32(cnt[r])
     for i in range(nnz):
         var e = by_col[i]
-        var r = Int(rows[e])
+        var r = Int(rows[unsafe_offset=e])
         var at = cnt[r]
         cnt[r] += 1
-        order_out[at] = Int32(e)
-        csr_out[n + 1 + at] = cols[e]
-        csr_out[n + 1 + nnz + at] = rows[e]
+        order_out[unsafe_offset=at] = Int32(e)
+        csr_out[unsafe_offset=n + 1 + at] = cols[unsafe_offset=e]
+        csr_out[unsafe_offset=n + 1 + nnz + at] = rows[unsafe_offset=e]
 
 
 def gcn_loops_host(src: IP, dst: IP, w: FP, nnz: Int, n: Int, fill: Float32, src_out: IP, dst_out: IP, w_out: FP) -> Int:
@@ -1026,18 +1026,18 @@ def gcn_loops_host(src: IP, dst: IP, w: FP, nnz: Int, n: Int, fill: Float32, src
     device's words exactly."""
     var k = 0
     for e in range(nnz):
-        if src[e] != dst[e]:
-            src_out[k] = src[e]
-            dst_out[k] = dst[e]
-            w_out[k] = w[e]
+        if src[unsafe_offset=e] != dst[unsafe_offset=e]:
+            src_out[unsafe_offset=k] = src[unsafe_offset=e]
+            dst_out[unsafe_offset=k] = dst[unsafe_offset=e]
+            w_out[unsafe_offset=k] = w[unsafe_offset=e]
             k += 1
     for i in range(n):
-        src_out[k + i] = Int32(i)
-        dst_out[k + i] = Int32(i)
-        w_out[k + i] = fill
+        src_out[unsafe_offset=k + i] = Int32(i)
+        dst_out[unsafe_offset=k + i] = Int32(i)
+        w_out[unsafe_offset=k + i] = fill
     for e in range(nnz):
-        if src[e] == dst[e]:
-            w_out[k + Int(src[e])] = w[e]
+        if src[unsafe_offset=e] == dst[unsafe_offset=e]:
+            w_out[unsafe_offset=k + Int(src[unsafe_offset=e])] = w[unsafe_offset=e]
     return k
 
 
@@ -1047,13 +1047,13 @@ def gcn_loops_host(src: IP, dst: IP, w: FP, nnz: Int, n: Int, fill: Float32, src
 def perm_gather_host(src: FP, idx: IP, out_buf: FP, n: Int):
     """out[i] = src[idx[i]]."""
     for i in range(n):
-        out_buf[i] = src[Int(idx[i])]
+        out_buf[unsafe_offset=i] = src[unsafe_offset=Int(idx[unsafe_offset=i])]
 
 
 def vals_t_host(vals_f: FP, order_f: IP, order_t: IP, out_buf: FP, nnz: Int):
     """by_edge[order_f] = vals_f; out = by_edge[order_t]."""
     var by_edge = List[Float32](length=max(nnz, 1), fill=Float32(0))
     for i in range(nnz):
-        by_edge[Int(order_f[i])] = vals_f[i]
+        by_edge[Int(order_f[unsafe_offset=i])] = vals_f[unsafe_offset=i]
     for j in range(nnz):
-        out_buf[j] = by_edge[Int(order_t[j])]
+        out_buf[unsafe_offset=j] = by_edge[Int(order_t[unsafe_offset=j])]

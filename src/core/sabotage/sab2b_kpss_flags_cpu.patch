@@ -12,13 +12,13 @@ index 7e5c591b02..240245415f 100644
  
 @@ -66,6 +67,11 @@ def _kpss_flags_host(
          comptime if KPSS_DECISION_SABOTAGE:
-             fp[b] = UInt8(1) - fp[b]
-         sp[b] = st.stat[b]
+             fp[unsafe_offset=b] = UInt8(1) - fp[unsafe_offset=b]
+         sp[unsafe_offset=b] = st.stat[b]
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sab2b-kpss-flags-cpu (lane vdv-sab2-b): every stationarity flag flipped and the statistic one ulp up, the host bindings only
-+            fp[b] = UInt8(1) - fp[b]
-+            var h = sp[b]
++            fp[unsafe_offset=b] = UInt8(1) - fp[unsafe_offset=b]
++            var h = sp[unsafe_offset=b]
 +            if abs(h) >= Float32(1.17549435e-38) and h - h == Float32(0):
-+                sp[b] = bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
++                sp[unsafe_offset=b] = bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
  
  
  def kpss_select_d_host(

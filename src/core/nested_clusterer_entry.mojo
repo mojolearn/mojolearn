@@ -28,7 +28,7 @@ def _labels(family: Int, kind: Int, words: Int, count: Int, rows: Int, n: Int, d
     var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=words)
     plan.params = List[Float64](capacity=count)
     for w in range(count):  # small-loop(the clusterer's construction words, once per grouping)
-        plan.params.append(given[w])
+        plan.params.append(given[unsafe_offset=w])
     var fit = member_new(plan)
     try:
         plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, fit)
@@ -53,7 +53,7 @@ def nested_clusterer_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
             raise Error("member ABI: a nested clusterer takes its rows, labels and notices, four sizes and its words")
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        _labels(p[0], p[1], ff, nf, a[0], p[2], p[3], a[1], a[2])
+        _labels(p[unsafe_offset=0], p[unsafe_offset=1], ff, nf, a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=1], a[unsafe_offset=2])
         return 0
     except error:
         native_descriptor_report(error, context, sink)

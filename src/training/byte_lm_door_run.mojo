@@ -9,7 +9,8 @@ value, address lists, scalars), calls these with the GIL held exactly as
 before (the GIL is also the native objects' exclusion lock), and packs the
 result (lane rs-embedding-bytelm, 2026-11-12). The bodies moved unchanged,
 so the bits are unchanged."""
-from std.memory import alloc, bitcast
+from std.memory.alloc import unsafe_alloc
+from std.memory import bitcast
 from core.hostptr import f32_ptr
 from core.byte_lm_schedule_cell_words import BYTE_SCHEDULE_CELL_NEW
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -274,7 +275,7 @@ def _byte_schedule_losses(address: Int, losses: List[Float32], count: Int) raise
         raise Error("RuntimeError: parallel step returned wrong loss count")
     var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(count):  # small-loop(count: one loss per logical shard): copies shard losses, no data
-        out.store(i, Float64(losses[i]))
+        out.unsafe_store(i, Float64(losses[i]))
     return count
 
 
@@ -449,7 +450,7 @@ def _byte_schedule_ownership(mut session: ByteScheduleSession, a: List[Int], p: 
         raise Error("byte LM schedule: ownership output is too short")
     var out = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[1])
     for i in range(len(words)):  # small-loop(words: captured ownership record words): copies record words, no data
-        out[i] = words[i]
+        out[unsafe_offset=i] = words[i]
     return len(words)
 
 
@@ -583,7 +584,7 @@ def byte_lm_schedule_operation(op: Int, a: List[Int], p: List[Int], f: List[Floa
         else:
             loss = owner.shard_gradient(_read_ids(a[1], n_ids))
             download_f32_into(owner.contexts[0], owner.trainers[0].buffers.grad, n, f32_ptr(a[2]))  # DEVIATION 3120
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[len(a) - 1])[0] = Float64(loss)
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[len(a) - 1])[unsafe_offset=0] = Float64(loss)
         return 0
     if op == BYTE_SCHEDULE_APPLY_GRADIENT:
         if len(a) != 2 or len(p) != 1:
@@ -632,8 +633,8 @@ def byte_lm_schedule_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
         var f = List[Float64]()
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # driver-loop: over nf: at most the eight optimizer scalars: reads scalars, no data
-            f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = byte_lm_schedule_operation(op, a, p, f)
+            f.append(fp[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = byte_lm_schedule_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
@@ -657,12 +658,12 @@ def byte_lm_schedule_cell_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         if op == BYTE_SCHEDULE_CELL_NEW:
             if np != 1 or pp == 0:
                 raise Error("byte LM schedule cell: new takes one schedule kind")
-            var made = alloc[ByteScheduleSession](1)
-            made.unsafe_write(ByteScheduleSession(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]))
+            var made = unsafe_alloc[ByteScheduleSession](1)
+            made.unsafe_write(ByteScheduleSession(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0]))
             answer = Int(made)
         else:
             raise Error("byte LM schedule cell: unknown operation")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
@@ -684,7 +685,7 @@ def byte_lm_schedule_session_release_v1(address: Int) abi("C") -> NoneType:
         return None
     var gone = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=address)
     gone.unsafe_deinit_pointee()
-    gone.free()
+    gone.unsafe_free()
     return None  # (a function with a declared result, NoneType, returns it explicitly: the compiler requires it)
 
 

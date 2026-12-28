@@ -48,7 +48,7 @@ def bag_weights(w: Int, n: Int) raises -> BagWeights:
     var total = 0.0
     var positive = 0
     for i in range(n):  # native data loop (one pass over the fit's weights, once per fit)
-        var value = Float64(src[i])
+        var value = Float64(src[unsafe_offset=i])
         if not (value >= 0.0):
             raise Error("ValueError: probabilities are not non-negative")
         out.w64[i] = value
@@ -117,13 +117,13 @@ def _weighted_into(w_at: Int, n: Int, positive: Int, dst: Int, n_draw: Int, repl
         var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=keys_at)
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=w_at)
         for i in range(c * _CLOCK_CHUNK, min((c + 1) * _CLOCK_CHUNK, n)):  # small-loop(one chunk of row clocks)
-            var wi = w[i]
+            var wi = w[unsafe_offset=i]
             if wi > 0.0:
                 var u = 1.0 - unit(draw(base, i))
                 var e = -identical_log64(u) / wi
                 if not (e > 0.0):
                     e = 0.0  # u == 1: the earliest clock (never -0.0, whose bits sort last)
-                dst[i] = UInt64(bitcast[DType.uint64](e))
+                dst[unsafe_offset=i] = UInt64(bitcast[DType.uint64](e))
 
     if clocks_parallel:
         host_parallelize(_clocks, chunks, 256 * n)
@@ -162,7 +162,7 @@ def _weighted_into(w_at: Int, n: Int, positive: Int, dst: Int, n_draw: Int, repl
             take = ties < want
             ties += 1
         if take:
-            res[k] = Int32(i)
+            res[unsafe_offset=k] = Int32(i)
             k += 1
     _ = len(keys)
 
@@ -176,11 +176,11 @@ def bag_counts_into(dst: Int, draw_at: Int, n_draw: Int, n: Int, class_rows: Int
     var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
     var picks = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw_at)
     for i in range(n_draw):  # small-loop(one pass over one unit's draw)
-        out[Int(picks[i])] += 1.0
+        out[unsafe_offset=Int(picks[unsafe_offset=i])] += 1.0
     if class_rows != 0:
         var cw = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=class_rows)
         for r in range(n):  # small-loop(one pass over one unit's rows)
-            out[r] = out[r] * cw[r]
+            out[unsafe_offset=r] = out[unsafe_offset=r] * cw[unsafe_offset=r]
 
 
 def bag_counts_units(dst_at: List[Int], draw_at: List[Int], draw_n: List[Int], n: Int, class_rows: Int):
@@ -191,9 +191,9 @@ def bag_counts_units(dst_at: List[Int], draw_at: List[Int], draw_n: List[Int], n
     var counts = Int(draw_n.unsafe_ptr())
 
     def _unit(u: Int) {imm dsts, imm draws, imm counts, imm n, imm class_rows}:
-        bag_counts_into(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[u],
-                        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=draws)[u],
-                        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[u], n, class_rows)
+        bag_counts_into(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[unsafe_offset=u],
+                        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=draws)[unsafe_offset=u],
+                        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)[unsafe_offset=u], n, class_rows)
 
     host_parallelize(_unit, len(dst_at), 2 * len(dst_at) * n)
     _ = len(dst_at)  # read through the tasks above
@@ -221,8 +221,8 @@ def bag_draw_units(rows_at: List[Int], cols_at: List[Int], first: Int, weights: 
     def _unit(i: Int) {imm rows_list, imm cols_list, imm failed_at, imm w_at, imm positive, imm weighted, imm first,
                        imm n, imm n_rows, imm bootstrap, imm d, imm n_feat, imm bootstrap_features, imm seed}:
         var k = first + i
-        var rows = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=rows_list)[i]
-        var cols = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=cols_list)[i]
+        var rows = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=rows_list)[unsafe_offset=i]
+        var cols = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=cols_list)[unsafe_offset=i]
         try:
             if rows != 0:
                 if weighted:
@@ -234,7 +234,7 @@ def bag_draw_units(rows_at: List[Int], cols_at: List[Int], first: Int, weights: 
                 sample_indices(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols), d, n_feat,
                                bootstrap_features, seed, 2 * k + 1)
         except:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=failed_at)[i] = 1
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=i] = 1
 
     host_parallelize(_unit, units, 32 * units * (n + d))
     _ = len(rows_at)  # read through the tasks above

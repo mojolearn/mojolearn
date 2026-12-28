@@ -426,8 +426,8 @@ def _leafwise_gain[
     var score_b = Float32(0.0)
     var denum_sqr_b = Float32(1e-10)
     var leaf_base = leaf * 2 * hist_cells
-    var part_weight = part_stats[leaf * 2]
-    var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
+    var part_weight = part_stats[unsafe_offset=leaf * 2]
+    var weight_left = max(hist[unsafe_offset=leaf_base + bin_feature_id], Float32(0.0))
     var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
     rejected = False
     # (lane gbdt-constraints-2: compiled in for a fit that sets
@@ -442,8 +442,8 @@ def _leafwise_gain[
     var to_zero_part_split = (
         weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
     )
-    var sum_left = hist[leaf_base + hist_cells + bin_feature_id]
-    var part_stat = part_stats[leaf * 2 + 1]
+    var sum_left = hist[unsafe_offset=leaf_base + hist_cells + bin_feature_id]
+    var part_stat = part_stats[unsafe_offset=leaf * 2 + 1]
     var sum_right = ftz(part_stat - sum_left)
     if cosine:
         add_leaf_score[SCORE_FUNCTION_COSINE, False, True](sum_left, weight_left, lambda_l2, score, denum_sqr)
@@ -538,7 +538,7 @@ def _score_leaves[
     def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p}:
         var item = unit
         while item < items:
-            var leaf = visit_p[item // argmax_blocks]
+            var leaf = visit_p[unsafe_offset=item // argmax_blocks]
             var bx = item % argmax_blocks
             var best_gain = -GBDT_FLOAT32_MAX
             var best_bin = -1
@@ -548,7 +548,7 @@ def _score_leaves[
                     var rejected = False
                     var gain = _leafwise_gain[hessian_guard](
                         hist_p, hist_cells, part_p, leaf, bf, lambda_l2, cosine,
-                        min_child_hessian, score_std_dev, level_seed, feat_p[bf],
+                        min_child_hessian, score_std_dev, level_seed, feat_p[unsafe_offset=bf],
                         rejected,
                     )
                     if rejected:
@@ -557,8 +557,8 @@ def _score_leaves[
                         best_gain = gain
                         best_bin = bf
                 run += argmax_blocks * GBDT_LEAFWISE_BLOCK
-            gain_p[item] = best_gain
-            bin_p[item] = best_bin
+            gain_p[unsafe_offset=item] = best_gain
+            bin_p[unsafe_offset=item] = best_bin
             item += units
 
     host_parallelize(score_blocks, units)
@@ -665,17 +665,17 @@ def _leafwise_gain_constrained(
     (`_constrained_parent_host`, once per (leaf, block) task). Feature
     weight 1.0."""
     var leaf_base = leaf * 2 * hist_cells
-    var part_weight = part_stats[leaf * 2]
-    var part_stat = part_stats[leaf * 2 + 1]
+    var part_weight = part_stats[unsafe_offset=leaf * 2]
+    var part_stat = part_stats[unsafe_offset=leaf * 2 + 1]
     var weight_left = Float32(0.0)
     var weight_right = Float32(0.0)
     if constrained_child_masses(
-        hist[leaf_base + bin_feature_id], part_weight, min_child_hessian,
+        hist[unsafe_offset=leaf_base + bin_feature_id], part_weight, min_child_hessian,
         weight_left, weight_right,
     ):
         rejected = True
         return Float32(0.0)
-    var sum_left = hist[leaf_base + hist_cells + bin_feature_id]
+    var sum_left = hist[unsafe_offset=leaf_base + hist_cells + bin_feature_id]
     if cosine:
         return constrained_candidate_gain[SCORE_FUNCTION_COSINE, False](
             weight_left, weight_right, sum_left, part_stat, score_b,
@@ -705,8 +705,8 @@ def _constrained_parent_host(
 ):
     """The leaf's parent term for `_leafwise_gain_constrained`
     (`leafwise_score_body.constrained_parent_score`, the device's body)."""
-    var part_weight = part_stats[leaf * 2]
-    var part_stat = part_stats[leaf * 2 + 1]
+    var part_weight = part_stats[unsafe_offset=leaf * 2]
+    var part_stat = part_stats[unsafe_offset=leaf * 2 + 1]
     if cosine:
         constrained_parent_score[SCORE_FUNCTION_COSINE, False](
             part_stat, part_weight, lambda_l2, reg_alpha, max_delta_step,
@@ -775,7 +775,7 @@ def _score_leaves_constrained(
     def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm gain_p, imm bin_p, imm lower_p, imm upper_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step}:
         var item = unit
         while item < items:
-            var leaf = visit_p[item // argmax_blocks]
+            var leaf = visit_p[unsafe_offset=item // argmax_blocks]
             var allowed_base = (item // argmax_blocks) * n_features
             var bx = item % argmax_blocks
             var best_gain = -GBDT_FLOAT32_MAX
@@ -786,20 +786,20 @@ def _score_leaves_constrained(
             var denum_sqr_b = Float32(1e-10)
             _constrained_parent_host(
                 part_p, leaf, lambda_l2, cosine, reg_alpha, max_delta_step,
-                lower_p[leaf], upper_p[leaf], score_b, denum_sqr_b,
+                lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf], score_b, denum_sqr_b,
             )
             var run = bx * GBDT_LEAFWISE_BLOCK
             while run < hist_cells:
                 for bf in range(run, min(hist_cells, run + GBDT_LEAFWISE_BLOCK)):
-                    var feature = feat_p[bf]
-                    if allowed_p[allowed_base + feature] == 0:
+                    var feature = feat_p[unsafe_offset=bf]
+                    if allowed_p[unsafe_offset=allowed_base + feature] == 0:
                         continue
                     var rejected = False
                     var gain = _leafwise_gain_constrained(
                         hist_p, hist_cells, part_p, leaf, bf, lambda_l2, cosine,
                         min_child_hessian, score_std_dev, level_seed, feature,
-                        reg_alpha, max_delta_step, lower_p[leaf], upper_p[leaf],
-                        factor_p[leaf], sign_p[feature], score_b, denum_sqr_b,
+                        reg_alpha, max_delta_step, lower_p[unsafe_offset=leaf], upper_p[unsafe_offset=leaf],
+                        factor_p[unsafe_offset=leaf], sign_p[unsafe_offset=feature], score_b, denum_sqr_b,
                         rejected,
                     )
                     if rejected:
@@ -808,8 +808,8 @@ def _score_leaves_constrained(
                         best_gain = gain
                         best_bin = bf
                 run += argmax_blocks * GBDT_LEAFWISE_BLOCK
-            gain_p[item] = best_gain
-            bin_p[item] = best_bin
+            gain_p[unsafe_offset=item] = best_gain
+            bin_p[unsafe_offset=item] = best_bin
             item += units
 
     host_parallelize(score_blocks, units)
@@ -1593,12 +1593,12 @@ def _ns_bins_range(
         var node = 0
         var stop = False
         while not stop:
-            var feature_val = (cindex[node_word[node] + r] >> node_shift[node]) & node_mask[node]
+            var feature_val = (cindex[unsafe_offset=node_word[unsafe_offset=node] + r] >> node_shift[unsafe_offset=node]) & node_mask[unsafe_offset=node]
             var split = ns_node_goes_right(
-                feature_val, UInt32(node_bin[node]), node_take_bin[node] != 0
+                feature_val, UInt32(node_bin[unsafe_offset=node]), node_take_bin[unsafe_offset=node] != 0
             )
-            stop = ns_walk_step(split, node_left[node], node_right[node], bin, node)
-        bins[r] = bin
+            stop = ns_walk_step(split, node_left[unsafe_offset=node], node_right[unsafe_offset=node], bin, node)
+        bins[unsafe_offset=r] = bin
 
 
 def _non_symmetric_bins(
@@ -1671,12 +1671,12 @@ def _ns_count_range(
     returns the first row whose leaf is outside `[0, n_bins)`, or -1."""
     var bad = -1
     for r in range(lo, hi):
-        var b = bins[r]
+        var b = bins[unsafe_offset=r]
         if b < 0 or b >= n_bins:
             if bad < 0:
                 bad = r
         else:
-            counts[base + b] = counts[base + b] + 1
+            counts[unsafe_offset=base + b] = counts[unsafe_offset=base + b] + 1
     return bad
 
 
@@ -1709,7 +1709,7 @@ def _ns_partition(
     var row_p = rebind[GbdtIntPtr](row_index.unsafe_ptr())
 
     def count(unit: Int) {imm chunk, imm n_rows, imm n_bins, imm bins_p, imm starts_p, imm bad_p}:
-        bad_p[unit] = _ns_count_range(
+        bad_p[unsafe_offset=unit] = _ns_count_range(
             min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk), bins_p,
             n_bins, starts_p, unit * n_bins,
         )
@@ -1733,9 +1733,9 @@ def _ns_partition(
     def place(unit: Int) {imm chunk, imm n_rows, imm n_bins, imm bins_p, imm starts_p, imm row_p}:
         var base = unit * n_bins
         for r in range(min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk)):
-            var at = starts_p[base + bins_p[r]]
-            row_p[at] = r
-            starts_p[base + bins_p[r]] = at + 1
+            var at = starts_p[unsafe_offset=base + bins_p[unsafe_offset=r]]
+            row_p[unsafe_offset=at] = r
+            starts_p[unsafe_offset=base + bins_p[unsafe_offset=r]] = at + 1
 
     host_parallelize(place, units)
     _ = len(bins)

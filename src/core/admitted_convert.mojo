@@ -91,7 +91,7 @@ def _lin_store(dst: Int, t: Int, item: Int, raw: UInt64):
     else:
         var p = LIN_BP(unsafe_from_address=address)
         for j in range(item):  # small-loop(bytes of one item): at most 8
-            p[j] = UInt8((raw >> UInt64(8 * j)) & UInt64(0xFF))
+            p[unsafe_offset=j] = UInt8((raw >> UInt64(8 * j)) & UInt64(0xFF))
 
 
 def _lin_float(raw: UInt64, item: Int) -> Float64:

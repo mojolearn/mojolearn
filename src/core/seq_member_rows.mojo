@@ -95,12 +95,12 @@ def _take_host(source: Int, wide: Bool, n: Int, base: Int, src: Int, row_words: 
         var end = min(begin + chunk, n)
         var out_of_range = 0
         for r in range(begin, end):
-            var row = Int(_I64P(unsafe_from_address=source)[r]) if wide else Int(_I32P(unsafe_from_address=source)[r])
+            var row = Int(_I64P(unsafe_from_address=source)[unsafe_offset=r]) if wide else Int(_I32P(unsafe_from_address=source)[unsafe_offset=r])
             if row < 0 or row >= base:
                 out_of_range = 1
                 continue
-            unsafe_memcpy(dest=into + r * row_words, src=from_words + row * row_words, count=row_words)
-        flags[worker] = out_of_range
+            unsafe_memcpy(dest=into.unsafe_offset(r * row_words), src=from_words.unsafe_offset(row * row_words), count=row_words)
+        flags[unsafe_offset=worker] = out_of_range
 
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags

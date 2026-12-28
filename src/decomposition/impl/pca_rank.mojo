@@ -33,7 +33,7 @@ def pca_rank_finish(
     else:
         var cum: Float64 = 0.0
         for i in range(nc):  # small-loop(nc: component count): one ratio per fitted component
-            cum += Float64(ratio[i])
+            cum += Float64(ratio[unsafe_offset=i])
             if cum > frac:
                 keep = i + 1
                 break
@@ -41,6 +41,6 @@ def pca_rank_finish(
         keep = nc
     var tail: Float64 = 0.0
     for i in range(keep, nc):  # small-loop(nc: component count): the dropped components' variances
-        tail += Float64(ev[i])
+        tail += Float64(ev[unsafe_offset=i])
     noise = Float64(Float32(tail / Float64(nc - keep))) if nc > keep else 0.0
     return keep

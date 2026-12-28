@@ -119,7 +119,7 @@ def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
     var x = _nodes(InterpArray(a, q, 0), where, String("xi"), False)
     var n = len(x)
     var y = InterpArray(a, q, 1)
-    if y.given and Middle(y.dims, q[IP_P], where).n != n:
+    if y.given and Middle(y.dims, q[unsafe_offset=IP_P], where).n != n:
         raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
     var given = _node_weights(a, q, n, where)
     var fields = ip_field(String("wi"))
@@ -133,7 +133,7 @@ def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
         kept.give(fields)
         return fields^
     var run = InterpRun[DEVICE](3 * n + 1)
-    run.put(n, _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where))
+    run.put(n, _node_order(x, q[unsafe_offset=IP_P + 2] != 0, q[unsafe_offset=IP_P + 3], where))
     run.put(3 * n, List[Float64](length=1, fill=_node_scale(x)))
     run.put(0, x^)
     run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, 2 * n, 3 * n, n, n))
@@ -161,7 +161,7 @@ def fn_barycentric_add_xi[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     var y_new = InterpArray(a, q, 4)
     ip_needed(y, where, String("yi"))
     ip_needed(y_new, where, String("yi_new"))
-    var at = Middle(y.dims, q[IP_P], where)
+    var at = Middle(y.dims, q[unsafe_offset=IP_P], where)
     if at.n != n:
         raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
     var shape = y.dims.copy()
@@ -209,10 +209,10 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
     var points = InterpArray(a, q, 2)
     ip_needed(y, where, String("yi"))
     ip_needed(points, where, String("x"))
-    var at = Middle(y.dims, q[IP_P], where)
+    var at = Middle(y.dims, q[unsafe_offset=IP_P], where)
     if at.n != n:
         raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
-    var der = q[IP_P + 1]
+    var der = q[unsafe_offset=IP_P + 1]
     var orders = 1
     var shape = ip_replaced(y.dims, at.axis, points.dims)
     if several:
@@ -257,7 +257,7 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
     var mixed = List[Float64]()
     var scale = _node_scale(x)
     if not newton and not weights.given:
-        mixed = _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where)
+        mixed = _node_order(x, q[unsafe_offset=IP_P + 2] != 0, q[unsafe_offset=IP_P + 3], where)
     var run = InterpRun[DEVICE](order_at + len(mixed))
     run.put(0, x^)
     run.load(y_at, y.address, n * curves, y.lent)
@@ -317,11 +317,11 @@ def fn_pade[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """pade(an, m, n). 0 m, 1 whether n is given, 2 n. The m equations of the denominator are a small full system."""
     var where = String("mojolearn.interpolate.pade")
     var an = ip_line(InterpArray(a, q, 0), where, String("an"))
-    var m = q[IP_P]
+    var m = q[unsafe_offset=IP_P]
     if m < 0 or m > 512:
         raise Error("ValueError: " + where + ": m must be from 0 to 512, got " + String(m))
-    var n = q[IP_P + 2]
-    if q[IP_P + 1] == 0:
+    var n = q[unsafe_offset=IP_P + 2]
+    if q[unsafe_offset=IP_P + 1] == 0:
         n = len(an) - 1 - m
         if n < 0:
             raise Error("ValueError: Order of q <m> must be smaller than len(an)-1.")
@@ -375,7 +375,7 @@ def fn_pade[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 def _grid_axes(a: FnIntPtr, where: String) raises -> List[List[Float64]]:
     """The places of each axis: the request's list."""
     var axes = List[List[Float64]]()
-    if a[IP_LIST] == 0:
+    if a[unsafe_offset=IP_LIST] == 0:
         raise Error("TypeError: " + where + ": points is required, one array an axis")
     var items = ip_items(a, IP_LIST)
     for k in range(len(items)):  # small-loop(the axes)
@@ -409,11 +409,11 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     if d > len(values.dims):
         raise Error("ValueError: There are " + String(d) + " point arrays, but values has " + String(len(values.dims))
                     + " dimensions")
-    var method = q[IP_P]
+    var method = q[unsafe_offset=IP_P]
     if method == GRID_SURFACE:  # RectBivariateSpline(..., s=0): in two dimensions the cubic method's own surface
         if d != 2 or len(values.dims) != 2:
             raise Error("ValueError: The method splinef2d can only be used for 2-dimensional input data")
-        if q[IP_P + 1] == 0 and q[IP_P + 2] == 0:
+        if q[unsafe_offset=IP_P + 1] == 0 and q[unsafe_offset=IP_P + 2] == 0:
             raise Error("ValueError: The method splinef2d does not support extrapolation.")
         method = GRID_CUBIC
     var k = 0
@@ -460,7 +460,7 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     asked.settle(d)
     var count = asked.count
     var total = count * d
-    if q[IP_P + 1] != 0:
+    if q[unsafe_offset=IP_P + 1] != 0:
         for e in range(d):  # small-loop(the axes)
             if asked.outside(e, d, axes[e][0], axes[e][len(axes[e]) - 1]):
                 raise Error("ValueError: One of the requested xi is out of bounds in dimension " + String(e))
@@ -492,7 +492,7 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
             steps[later] *= len(axes[e])
     var run = InterpRun[DEVICE](next_at + 6 * d + asked.room())
     asked.lay(run, 0, next_at + 6 * d)
-    run.put(fill_at, List[Float64](length=1, fill=f[0]))
+    run.put(fill_at, List[Float64](length=1, fill=f[unsafe_offset=0]))
     run.load(rooms[0], values.address, held, values.lent)
     var room = 0
     for e in range(d):  # driver-loop: over the axes given in descending order
@@ -516,7 +516,7 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var heads_at = next_at
     run.put(heads_at, _grid_heads(sizes, places, steps))
     run.put(heads_at + 3 * d, _grid_heads(sizes, knots, steps))
-    var outside = OUT_WORDS if q[IP_P + 2] != 0 else OUT_EXTEND
+    var outside = OUT_WORDS if q[unsafe_offset=IP_P + 2] != 0 else OUT_EXTEND
     if method == GRID_PCHIP:
         var values_read = 1
         for e in range(d):  # small-loop(the axes)
@@ -644,20 +644,20 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     if n == 0:
         raise Error("ValueError: " + where + ": there are no points")
     ip_finite(points, "ValueError: " + where + ": points must be finite")
-    var method = q[IP_P]
+    var method = q[unsafe_offset=IP_P]
     var p = 2.0
     var bound = _INF
     if nearest:
-        p = f[1]
-        bound = f[2]
+        p = f[unsafe_offset=1]
+        bound = f[unsafe_offset=2]
         if not (p >= 1.0):
             raise Error("ValueError: Only p-norms with 1<=p<=infinity permitted")
         if not (bound >= 0.0):
             raise Error("ValueError: " + where + ": distance_upper_bound must not be negative")
-        if not (f[3] >= 0.0):
+        if not (f[unsafe_offset=3] >= 0.0):
             raise Error("ValueError: " + where + ": eps must not be negative")
     else:
-        ip_simplex_tolerance(f[2])
+        ip_simplex_tolerance(f[unsafe_offset=2])
     if d == 1 and not nearest:
         var line = points.copy()
         line.dims = ip_one(n)
@@ -665,12 +665,12 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
             raise Error(IP_OTHER_AXES)
         return interpolate_1d[DEVICE](line, values, asked.parts[0], 0, LINE_NEAREST if method == SCATTERED_NEAREST else
                                       (LINE_LINEAR if method == SCATTERED_LINEAR else LINE_CUBIC), 0, 0,
-                                      method == SCATTERED_NEAREST, f[0], f[0], False, where)
+                                      method == SCATTERED_NEAREST, f[unsafe_offset=0], f[unsafe_offset=0], False, where)
     if method == SCATTERED_CUBIC and d > 2:
         raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:
-        return scattered_values[DEVICE](points, values, asked, method == SCATTERED_CUBIC, f[0], SLOPE_TOL, SLOPE_MOST, f[2],
-                                        q[IP_P + 1] != 0, name)
+        return scattered_values[DEVICE](points, values, asked, method == SCATTERED_CUBIC, f[unsafe_offset=0], SLOPE_TOL, SLOPE_MOST, f[unsafe_offset=2],
+                                        q[unsafe_offset=IP_P + 1] != 0, name)
     asked.settle(d)
     var count = asked.count
     asked.finite("ValueError: " + where + ": xi must be finite")
@@ -680,7 +680,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var dst = kept.alloc(fields, 0, ip_shape(asked.shape, values.dims, 1))
     if count * curves == 0:
         return fields^
-    var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
+    var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[unsafe_offset=IP_P + 1] != 0, name, p)
     var near = bound == _INF  # (every point has a nearest one)
     var points_at = (n + count) * curves
     var asked_at = points_at + n * d
@@ -695,7 +695,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
         var head = List[Float64]()  # what a coordinate is measured by, then the bound and p
         ip_ranges_of(points, n, d, low, head)
         for e in range(d):  # small-loop(the axes)
-            head[e] = head[e] - low[e] if q[IP_P + 1] != 0 and head[e] > low[e] else 1.0
+            head[e] = head[e] - low[e] if q[unsafe_offset=IP_P + 1] != 0 and head[e] > low[e] else 1.0
         head.append(bound)
         head.append(p)
         run.load(points_at, points.address, n * d, points.lent)
@@ -803,29 +803,29 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
         raise Error("ValueError: Expected `smoothing` to be a scalar or have shape (" + String(n) + ",).")
     if smooth.given:
         ip_finite(smooth, "ValueError: " + where + ": smoothing must be finite")
-    elif not (abs(f[0]) <= 1.7976931348623157e308):
+    elif not (abs(f[unsafe_offset=0]) <= 1.7976931348623157e308):
         raise Error("ValueError: " + where + ": smoothing must be finite")
-    var kind = q[IP_P + 2]
+    var kind = q[unsafe_offset=IP_P + 2]
     var least = _least_degree(kind)
     var epsilon = 1.0
-    if q[IP_P + 3] != 0:
-        epsilon = f[1]
+    if q[unsafe_offset=IP_P + 3] != 0:
+        epsilon = f[unsafe_offset=1]
         if not (abs(epsilon) <= 1.7976931348623157e308):
             raise Error("ValueError: " + where + ": epsilon must be finite")
     elif kind >= RBF_MULTIQUADRIC and kind != RBF_THIN_PLATE:
         raise Error("ValueError: `epsilon` must be specified if `kernel` is not one of {'cubic', 'linear', 'quintic', "
                     + "'thin_plate_spline'}.")
-    var degree = q[IP_P + 5] if q[IP_P + 4] != 0 else max(least, 0)
+    var degree = q[unsafe_offset=IP_P + 5] if q[unsafe_offset=IP_P + 4] != 0 else max(least, 0)
     if degree < -1:
         raise Error("ValueError: `degree` must be at least -1.")
     if degree > 16:
         raise Error("ValueError: " + where + ": degree must be at most 16, got " + String(degree))
-    var local = q[IP_P] != 0
+    var local = q[unsafe_offset=IP_P] != 0
     var m = n
     if local:
-        m = min(q[IP_P + 1], n)
+        m = min(q[unsafe_offset=IP_P + 1], n)
         if m < 1:
-            raise Error("ValueError: " + where + ": neighbors must be at least 1, got " + String(q[IP_P + 1]))
+            raise Error("ValueError: " + where + ": neighbors must be at least 1, got " + String(q[unsafe_offset=IP_P + 1]))
     var count_powers = 1  # (degree + d over d), stopped once it passes the points there are
     for i in range(1, d + 1):  # small-loop(the axes)
         count_powers = count_powers * (degree + i) // i
@@ -837,7 +837,7 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
         raise Error("ValueError: At least " + String(count_powers) + " data points are required when `degree` is "
                     + String(degree) + " and the number of dimensions is " + String(d) + ".")
     var fields = ip_field(String("f"))
-    if q[IP_P + 4] != 0 and degree > -1 and degree < least:
+    if q[unsafe_offset=IP_P + 4] != 0 and degree > -1 and degree < least:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "`degree` should not be below " + String(least) + " except -1 when `kernel` is '"
                       + _kernel_name(kind) + "'. The interpolant may not be uniquely solvable, and the smoothing parameter "
                       + "may have an unintuitive effect.")
@@ -871,7 +871,7 @@ def rbf_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, own_shape: B
     if smooth.given:
         run.load(smooth_at, smooth.address, n, smooth.lent)
     else:
-        run.put(smooth_at, List[Float64](length=n, fill=f[0]))
+        run.put(smooth_at, List[Float64](length=n, fill=f[unsafe_offset=0]))
     run.put(powers_at, powers^)
     run.put(scale_at, List[Float64](length=1, fill=dv(dmul(dw(epsilon), dw(epsilon)))))
     run.load(new_at, x.address, count * d, x.lent)

@@ -37,14 +37,14 @@ def no_atom_feature_point(i: Int, z: FeatIPtr, charge: FeatIPtr, arom: FeatIPtr,
     var f = i - a * NO_ATOM_FEATURES
     var v = 0
     if f < NO_ATOM_ELEMENT_SLOTS:
-        v = 1 if elem_slot(Int(z[a])) == f else 0
+        v = 1 if elem_slot(Int(z[unsafe_offset=a])) == f else 0
     elif f == NO_ATOM_ELEMENT_SLOTS:
-        v = Int(arom[a])
+        v = Int(arom[unsafe_offset=a])
     elif f == NO_ATOM_ELEMENT_SLOTS + 1:
-        v = Int(charge[a])
+        v = Int(charge[unsafe_offset=a])
     else:
-        v = Int(hs[a])
-    dst[i] = Float32(v)
+        v = Int(hs[unsafe_offset=a])
+    dst[unsafe_offset=i] = Float32(v)
 
 
 @always_inline
@@ -53,7 +53,7 @@ def no_bond_feature_point(i: Int, q: FeatIPtr, dst: FeatPtr, bonds: Int):
     aromatic), else 0."""
     var e = i // NO_BOND_FEATURES
     var f = i - e * NO_BOND_FEATURES
-    var t = Int(q[e if e < bonds else e - bonds])
+    var t = Int(q[unsafe_offset=e if e < bonds else e - bonds])
     var slot = -1
     if t == BOND_SINGLE:
         slot = 0
@@ -63,4 +63,4 @@ def no_bond_feature_point(i: Int, q: FeatIPtr, dst: FeatPtr, bonds: Int):
         slot = 2
     elif t == BOND_AROMATIC:
         slot = 3
-    dst[i] = Float32(1) if slot == f else Float32(0)
+    dst[unsafe_offset=i] = Float32(1) if slot == f else Float32(0)

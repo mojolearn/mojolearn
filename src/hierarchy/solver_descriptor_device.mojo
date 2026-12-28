@@ -52,7 +52,7 @@ def _hierarchy_solver_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, 
                                       i32_ptr(a[3]), p[0], p[1], p[2], p[3], p[4] != 0,
                                       x_word=a[0] if a[0] < 0 else 0)
             ctx.synchronize()
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

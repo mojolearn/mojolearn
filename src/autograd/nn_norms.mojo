@@ -98,8 +98,8 @@ def _instance_core[E: Exec](
     # one ascending fold per channel (op_colsum, then the division)
     for k in range(2):  # small-loop(2: the mean and the variance halves)
         var a = Args()
-        a.p0 = rep + k * B * C
-        a.p1 = run + k * C
+        a.p0 = rep.unsafe_offset(k * B * C)
+        a.p1 = run.unsafe_offset(k * C)
         a.i0 = B
         a.i2 = C
         a.i3 = 0

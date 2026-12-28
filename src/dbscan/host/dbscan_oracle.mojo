@@ -199,7 +199,7 @@ def _eps_dists8(xt: HostF32Ptr, mp: Int, q: HostF32Ptr, d: Int, pos0: Int) -> SI
     features ascending (`cluster/host/host_cells.mojo`)."""
     var acc = SIMD[DType.float32, EPS_W](0)
     for f in range(d):
-        var diff = ftz_v[EPS_W](SIMD[DType.float32, EPS_W](q.unsafe_load(f)) - (xt + f * mp + pos0).load[width=EPS_W]())
+        var diff = ftz_v[EPS_W](SIMD[DType.float32, EPS_W](q.unsafe_load(f)) - (xt.unsafe_offset(f * mp).unsafe_offset(pos0)).unsafe_load[width=EPS_W]())
         acc = ftz_v[EPS_W](mul_add_v[EPS_W](diff,diff,acc))
     return acc
 
@@ -281,7 +281,7 @@ def host_rbc_build(x: List[Float32], m: Int, n_cols: Int) -> RBCHostIndex:
             if d < best:
                 best = d
                 best_k = k
-        np_[i] = best_k
+        np_[unsafe_offset=i] = best_k
         ndp.unsafe_store(i, identical_sqrt(best))
 
     host_cells(_nn, m, 3 * n_landmarks * n_cols)
@@ -324,7 +324,7 @@ def host_rbc_build(x: List[Float32], m: Int, n_cols: Int) -> RBCHostIndex:
                 elif dq == dp and slot_cols[q] < ip:
                     rank += 1
             rdp.unsafe_store(s + rank, dp)
-            rcp[s + rank] = ip
+            rcp[unsafe_offset=s + rank] = ip
 
     host_cells(_rank, n_landmarks, 4 * (m // n_landmarks + 1) * (m // n_landmarks + 1))
     var x_reordered = List[Float32](length=m * n_cols, fill=Float32(0.0))
@@ -448,7 +448,7 @@ def host_brute_eps_row(
             var acc = SIMD[DType.float32, EPS_W](0)
             for k in range(n_cols):
                 var qv = SIMD[DType.float32, EPS_W](x[x_base + k])
-                var diff = ftz_v[EPS_W](qv - (xtp + k * mp + j0).load[width=EPS_W]())
+                var diff = ftz_v[EPS_W](qv - (xtp.unsafe_offset(k * mp).unsafe_offset(j0)).unsafe_load[width=EPS_W]())
                 if metric == DBSCAN_METRIC_L1:
                     acc = ftz_v[EPS_W](acc + abs(diff))
                 else:
@@ -520,13 +520,13 @@ def host_weak_cc(
     # every lowering an atomic minimum into `wp` (a minimum is the same in any order, so the rows run as
     # independent tasks); `fp[i]` = 1 where the kernel's thread would write its gate cell.
     def _row(i: Int) {imm lp, imm wp, imm fp, imm row_ptr, imm col_ind, imm core}:
-        var ci = lp[i]
+        var ci = lp[unsafe_offset=i]
         var ci_mod = False
         var ci_allow_prop = core[i] != UInt8(0)
         var hit = False
         for p in range(row_ptr[i], row_ptr[i + 1]):
             var j = Int(col_ind[p])
-            var cj = lp[j]
+            var cj = lp[unsafe_offset=j]
             var cj_allow_prop = core[j] != UInt8(0)
             if ci < cj and ci_allow_prop:
                 _ = Atomic.min(wp.unsafe_offset(j), ci)
@@ -539,13 +539,13 @@ def host_weak_cc(
             _ = Atomic.min(wp.unsafe_offset(i), ci)
             if ci_allow_prop:
                 hit = True
-        fp[i] = UInt8(1) if hit else UInt8(0)
+        fp[unsafe_offset=i] = UInt8(1) if hit else UInt8(0)
 
     var passes = 0
     var converged = False
     for _it in range(max_iterations):
         def _snap(v: Int) {imm lp, imm wp}:
-            wp[v] = lp[v]
+            wp[unsafe_offset=v] = lp[unsafe_offset=v]
         host_parallelize(_snap, n_rows, n_rows)
         host_parallelize(_row, n_rows, 8 * (n_rows + Int(row_ptr[n_rows])))
         var changed = False
@@ -556,12 +556,12 @@ def host_weak_cc(
         passes += 1
         # the commit: the state becomes the pass's result, pointer-jumped on core rows when a core label moved
         def _commit(v: Int) {imm lp, imm wp, imm core, imm changed}:
-            var l = wp[v]
+            var l = wp[unsafe_offset=v]
             if changed and core[v] != UInt8(0) and l != MAX_LABEL:
-                var up = wp[Int(l) - 1]
+                var up = wp[unsafe_offset=Int(l) - 1]
                 if up < l:
                     l = up
-            lp[v] = l
+            lp[unsafe_offset=v] = l
         host_parallelize(_commit, n_rows, 4 * n_rows)
         if not changed:
             converged = True
@@ -772,8 +772,8 @@ def host_dbscan_fit(
         def _rbc_row(q: Int) {imm index, imm x, imm weights, imm rows_p, imm wp, imm n_features, imm eps_radius, imm has_weights, imm n_rows}:
             var row = host_sorted_row(host_rbc_eps_row(index, x, q, n_features, eps_radius))
             if has_weights:
-                wp[q] = host_weighted_degree(row, weights, False, n_rows)
-            rows_p[q] = row^
+                wp[unsafe_offset=q] = host_weighted_degree(row, weights, False, n_rows)
+            rows_p[unsafe_offset=q] = row^
 
         host_cells(_rbc_row, n_rows, 8 * n_features * (host_rbc_n_landmarks(n_rows) + 64))
         for q in range(n_rows):
@@ -808,8 +808,8 @@ def host_dbscan_fit(
         def _brute_row(q: Int) {imm xs, imm xt, imm weights, imm rows_p, imm wp, imm n_rows, imm n_features, imm thresh, imm metric, imm has_weights}:
             var row = host_brute_eps_row(xs, q, n_rows, n_features, thresh, metric, xt)
             if has_weights:
-                wp[q] = host_weighted_degree(row, weights, True, n_rows)
-            rows_p[q] = row^
+                wp[unsafe_offset=q] = host_weighted_degree(row, weights, True, n_rows)
+            rows_p[unsafe_offset=q] = row^
 
         host_cells(_brute_row, n_rows, 3 * n_rows * n_features)
         for q in range(n_rows):

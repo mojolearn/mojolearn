@@ -464,7 +464,7 @@ def disk_settle_kernel(tries: DkU64P, states: DkI32P, before: Int32, after: Int3
     var m = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if m >= Int(count):
         return
-    states.unsafe_store(Int(after) + m, disk_settle_at(tries, states + Int(before), square, Int(d), m))
+    states.unsafe_store(Int(after) + m, disk_settle_at(tries, states.unsafe_offset(Int(before)), square, Int(d), m))
 
 
 def disk_count_kernel(state: DkI32P, counts: DkI32P, per: Int32, centers: Int32):
@@ -550,7 +550,7 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
                     Int32(count), grid_dim=(_groups(count), 1, 1), block_dim=(DISK_TPB, 1, 1))
                 here = most - here
             ctx.enqueue_function[disk_count_kernel](
-                states.unsafe_ptr() + here, counts_up.unsafe_ptr(), Int32(per), Int32(len(centers)),
+                states.unsafe_ptr().unsafe_offset(here), counts_up.unsafe_ptr(), Int32(per), Int32(len(centers)),
                 grid_dim=(_groups(len(centers)), 1, 1), block_dim=(DISK_TPB, 1, 1))
             ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())),
                              src_buf=counts_up)
@@ -574,7 +574,7 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
         _up_i32(ctx, places_up, places)
         ctx.enqueue_function[disk_place_kernel](
             points.unsafe_ptr(), grid.unsafe_ptr(), words.unsafe_ptr(), extents.unsafe_ptr(), tries.unsafe_ptr(),
-            states.unsafe_ptr() + here, places_up.unsafe_ptr(), Int32(plan.gridded), Int32(d), Int32(per), Int32(len(centers)),
+            states.unsafe_ptr().unsafe_offset(here), places_up.unsafe_ptr(), Int32(plan.gridded), Int32(d), Int32(per), Int32(len(centers)),
             grid_dim=(_groups(len(centers)), 1, 1), block_dim=(DISK_TPB, 1, 1))
         have += more
     var before = len(state.points)

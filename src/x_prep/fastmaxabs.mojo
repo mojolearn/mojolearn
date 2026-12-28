@@ -59,12 +59,12 @@ def maxabs_part_kernel(x: FP, part: FP, n: Int32, d: Int32, rows: Int32, cg: Int
     var hi = min(lo + Int(rows), Int(n))
     var ma = Float32(0)
     for i in range(lo, hi):
-        var v = ftz(x[i * dd + c])
+        var v = ftz(x[unsafe_offset=i * dd + c])
         if is_nan(v):
             continue
         if abs(v) > ma:
             ma = abs(v)
-    part[chunk * dd + c] = ma
+    part[unsafe_offset=chunk * dd + c] = ma
 
 
 def maxabs_fold_kernel(part: FP, dst: FP, d: Int32, nch: Int32):
@@ -76,11 +76,11 @@ def maxabs_fold_kernel(part: FP, dst: FP, d: Int32, nch: Int32):
         return
     var ma = Float32(0)
     for ch in range(Int(nch)):
-        var v = part[ch * dd + c]
+        var v = part[unsafe_offset=ch * dd + c]
         if v > ma:
             ma = v
-    dst[c] = ma
-    dst[dd + c] = zero_to_one(ma)
+    dst[unsafe_offset=c] = ma
+    dst[unsafe_offset=dd + c] = zero_to_one(ma)
 
 
 def maxabs_fit_direct(x_addr: Int, n: Int, d: Int, out_addr: Int) raises:

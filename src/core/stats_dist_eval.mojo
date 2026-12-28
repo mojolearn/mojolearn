@@ -682,7 +682,7 @@ def _more_summary[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o6: Ta
         return dadd(law_entropy[ROW](s1, s2, s3, s4), dlog(scale))
     else:
         return _expect_by_quantile[DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, s3, loc, scale,
-                                               plan[TP_FLAG] != 0, s4)
+                                               plan[unsafe_offset=TP_FLAG] != 0, s4)
 
 
 @always_inline
@@ -694,7 +694,7 @@ def _later_disc_summary[DIST: Int, KIND: Int](plan: TailsP, i: Int, s1: D64, s2:
         return D64_NAN
     comptime if DIST == ST_POISSON_BINOM:
         var list_ = plan_list(plan, i)
-        r = pbinom_stat(WHICH, plan + TAILS_PLAN_WORDS + Int(list_[0]), Int(list_[1]))
+        r = pbinom_stat(WHICH, plan.unsafe_offset(TAILS_PLAN_WORDS).unsafe_offset(Int(list_[0])), Int(list_[1]))
     else:
         var w = plan_fourth(plan, i)
         if not nch_ok(s1, s2, s3, w):
@@ -748,8 +748,8 @@ def dist_element[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o1: Tai
                 r = dadd(_std_entropy[DIST](s1, s2), dlog(scale))
             elif KIND == DK_EXPECT:
                 r = _expect[DIST](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, loc, scale,
-                                  plan[TP_FLAG] != 0)
+                                  plan[unsafe_offset=TP_FLAG] != 0)
             else:
                 r = _expect_by_quantile[DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, D64_ZERO,
-                                                    loc, scale, plan[TP_FLAG] != 0)
+                                                    loc, scale, plan[unsafe_offset=TP_FLAG] != 0)
     put_word(plan, i, r, dst)

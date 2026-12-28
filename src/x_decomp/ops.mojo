@@ -36,7 +36,7 @@ def strided_v[N: Int](p: FP, stride: Int) -> SIMD[DType.float32, N]:
     llvm.masked.gather with a runtime alignment, which the unoptimised (-O0) lowering refuses."""
     var v = SIMD[DType.float32, N](0)
     comptime for k in range(N):
-        v[k] = p[k * stride]
+        v[k] = p[unsafe_offset=k * stride]
     return v
 
 
@@ -364,10 +364,10 @@ def row_dots(x: FP, lo: Int, hi: Int, d: Int, w: FP, woff: Int, dst: FP):
         var i = lo
         while i + 8 <= hi:
             var acc = SIMD[DType.float32, 8](0)
-            var base = x + i * d
+            var base = x.unsafe_offset(i * d)
             for jj in range(d):
                 var j = d - 1 - jj if X_LINEAR_HOST_SABOTAGE else jj
-                var xv = strided_v[8](base + j, d)
+                var xv = strided_v[8](base.unsafe_offset(j), d)
                 acc = fmadv[8](xv, SIMD[DType.float32, 8](ld(w, woff + j)), acc)
             dst.unsafe_store[width=8](i, acc)
             i += 8

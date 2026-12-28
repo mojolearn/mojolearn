@@ -197,9 +197,9 @@ def _ipm_ax(P: IpLayout, ws: PW, xoff: Int, i: Int) -> D64:
     """Row i of A times the column vector at `xoff`: the n variables ascending, then the row's slack."""
     var acc = D64_ZERO
     for j in range(P.n):  # native data loop (over row i, ascending)
-        acc = dadd(acc, dmul(ws[P.a + i * P.n + j], ws[xoff + j]))
+        acc = dadd(acc, dmul(ws[unsafe_offset=P.a + i * P.n + j], ws[unsafe_offset=xoff + j]))
     if i < P.mub:
-        acc = dadd(acc, ws[xoff + P.n + i])
+        acc = dadd(acc, ws[unsafe_offset=xoff + P.n + i])
     return acc
 
 
@@ -209,15 +209,15 @@ def _ipm_aty(P: IpLayout, ws: PW, yoff: Int, dst: Int):
     formed a row at a time (the block is read in its own order; a row whose word is 0 adds only zeros and is passed
     over); a slack's column is its row's word."""
     for j in range(P.n):  # native data loop (over the variables)
-        ws[dst + j] = D64_ZERO
+        ws[unsafe_offset=dst + j] = D64_ZERO
     for i in range(P.m):  # native data loop (over the rows, ascending)
-        var y = ws[yoff + i]
+        var y = ws[unsafe_offset=yoff + i]
         if i < P.mub:
-            ws[dst + P.n + i] = y
+            ws[unsafe_offset=dst + P.n + i] = y
         if deq(y, D64_ZERO):
             continue
         for j in range(P.n):  # native data loop (over row i)
-            ws[dst + j] = dadd(ws[dst + j], dmul(ws[P.a + i * P.n + j], y))
+            ws[unsafe_offset=dst + j] = dadd(ws[unsafe_offset=dst + j], dmul(ws[unsafe_offset=P.a + i * P.n + j], y))
 
 
 @always_inline
@@ -228,16 +228,16 @@ def _ipm_factor(P: IpLayout, ws: PW):
     var m = P.m
     for i in range(m):  # native data loop (over the rows)
         for j in range(P.n):  # native data loop (over row i)
-            ws[P.tn + j] = dmul(ws[P.a + i * P.n + j], ws[P.th + j])
+            ws[unsafe_offset=P.tn + j] = dmul(ws[unsafe_offset=P.a + i * P.n + j], ws[unsafe_offset=P.th + j])
         for k in range(i + 1):  # native data loop (over the rows up to i)
             var acc = D64_ZERO
             for j in range(P.n):  # native data loop (over the variables, ascending)
-                acc = dadd(acc, dmul(ws[P.tn + j], ws[P.a + k * P.n + j]))
-            ws[P.mm + i * m + k] = acc
+                acc = dadd(acc, dmul(ws[unsafe_offset=P.tn + j], ws[unsafe_offset=P.a + k * P.n + j]))
+            ws[unsafe_offset=P.mm + i * m + k] = acc
         if i < P.mub:
-            ws[P.mm + i * m + i] = dadd(ws[P.mm + i * m + i], ws[P.th + P.n + i])
+            ws[unsafe_offset=P.mm + i * m + i] = dadd(ws[unsafe_offset=P.mm + i * m + i], ws[unsafe_offset=P.th + P.n + i])
     for j in range(m):  # native data loop (over the columns of the factor)
-        var first = ws[P.mm + j * m + j]
+        var first = ws[unsafe_offset=P.mm + j * m + j]
         var s = chol_rest_d64(ws, P.mm + j * m, P.mm + j * m, j, first)
         var band = j + 2  # I3: the rounding band of this pivot, in unit roundoffs, at least 128
         if band < 128:
@@ -246,12 +246,12 @@ def _ipm_factor(P: IpLayout, ws: PW):
         var root = IPM_BIG_ROOT
         if sound:
             root = dsqrt(s)
-        ws[P.mm + j * m + j] = root
+        ws[unsafe_offset=P.mm + j * m + j] = root
         for i in range(j + 1, m):  # native data loop (over the rows below the pivot)
             var t = D64_ZERO
             if sound:
-                t = trsm_pivot_d64(chol_rest_d64(ws, P.mm + i * m, P.mm + j * m, j, ws[P.mm + i * m + j]), root)
-            ws[P.mm + i * m + j] = t
+                t = trsm_pivot_d64(chol_rest_d64(ws, P.mm + i * m, P.mm + j * m, j, ws[unsafe_offset=P.mm + i * m + j]), root)
+            ws[unsafe_offset=P.mm + i * m + j] = t
 
 
 @always_inline
@@ -269,42 +269,42 @@ def _ipm_direction(P: IpLayout, ws: PW, kind: PI, eta: D64, rg: D64, rct: D64, t
     Theta, g, g2, q, xq and factor; `den` is the tau equation's pivot."""
     var rr = dadd(dmul(eta, rg), ddiv(rct, tau))
     for j in range(P.cols):  # native data loop (over the columns)
-        var kd = Int(kind[j])
-        var h = dmul(eta, ws[P.rd + j])
+        var kd = Int(kind[unsafe_offset=j])
+        var h = dmul(eta, ws[unsafe_offset=P.rd + j])
         if (kd & IPM_LOWER) != 0:
-            var t = ddiv(ws[P.rcl + j], ws[P.v + j])
+            var t = ddiv(ws[unsafe_offset=P.rcl + j], ws[unsafe_offset=P.v + j])
             h = dsub(h, t)
-            rr = dsub(rr, dmul(ws[P.lo + j], t))
+            rr = dsub(rr, dmul(ws[unsafe_offset=P.lo + j], t))
         if (kd & IPM_UPPER) != 0:
-            var t = ddiv(ws[P.rcu + j], ws[P.w + j])
+            var t = ddiv(ws[unsafe_offset=P.rcu + j], ws[unsafe_offset=P.w + j])
             h = dadd(h, t)
-            rr = dadd(rr, dmul(ws[P.hi + j], t))
-        ws[P.h + j] = h
-        ws[P.tn + j] = dmul(ws[P.th + j], h)
+            rr = dadd(rr, dmul(ws[unsafe_offset=P.hi + j], t))
+        ws[unsafe_offset=P.h + j] = h
+        ws[unsafe_offset=P.tn + j] = dmul(ws[unsafe_offset=P.th + j], h)
     for i in range(P.m):  # native data loop (over the rows): M p = eta r_p + A Theta h
-        ws[P.dy + i] = dadd(dmul(eta, ws[P.rp + i]), _ipm_ax(P, ws, P.tn, i))
+        ws[unsafe_offset=P.dy + i] = dadd(dmul(eta, ws[unsafe_offset=P.rp + i]), _ipm_ax(P, ws, P.tn, i))
     _ipm_solve(P, ws, P.dy)
     var num = rr
     for i in range(P.m):  # native data loop (over the rows)
-        num = dsub(num, dmul(ws[P.bt + i], ws[P.dy + i]))
+        num = dsub(num, dmul(ws[unsafe_offset=P.bt + i], ws[unsafe_offset=P.dy + i]))
     _ipm_aty(P, ws, P.dy, P.dx)
     for j in range(P.cols):  # native data loop (over the columns): x_p = Theta (A'p - h)
-        var xp = dmul(ws[P.th + j], dsub(ws[P.dx + j], ws[P.h + j]))
-        ws[P.dx + j] = xp
-        num = dadd(num, dmul(ws[P.g2 + j], xp))
+        var xp = dmul(ws[unsafe_offset=P.th + j], dsub(ws[unsafe_offset=P.dx + j], ws[unsafe_offset=P.h + j]))
+        ws[unsafe_offset=P.dx + j] = xp
+        num = dadd(num, dmul(ws[unsafe_offset=P.g2 + j], xp))
     var dtau = ddiv(num, den)
     for i in range(P.m):  # native data loop (over the rows)
-        ws[P.dy + i] = dadd(ws[P.dy + i], dmul(ws[P.q + i], dtau))
+        ws[unsafe_offset=P.dy + i] = dadd(ws[unsafe_offset=P.dy + i], dmul(ws[unsafe_offset=P.q + i], dtau))
     for j in range(P.cols):  # native data loop (over the columns)
-        var kd = Int(kind[j])
-        var dx = dadd(ws[P.dx + j], dmul(ws[P.xq + j], dtau))
-        ws[P.dx + j] = dx
+        var kd = Int(kind[unsafe_offset=j])
+        var dx = dadd(ws[unsafe_offset=P.dx + j], dmul(ws[unsafe_offset=P.xq + j], dtau))
+        ws[unsafe_offset=P.dx + j] = dx
         if (kd & IPM_LOWER) != 0:
-            var dv = dsub(dx, dmul(ws[P.lo + j], dtau))
-            ws[P.dzl + j] = ddiv(dsub(ws[P.rcl + j], dmul(ws[P.zl + j], dv)), ws[P.v + j])
+            var dv = dsub(dx, dmul(ws[unsafe_offset=P.lo + j], dtau))
+            ws[unsafe_offset=P.dzl + j] = ddiv(dsub(ws[unsafe_offset=P.rcl + j], dmul(ws[unsafe_offset=P.zl + j], dv)), ws[unsafe_offset=P.v + j])
         if (kd & IPM_UPPER) != 0:
-            var dwj = dsub(dmul(ws[P.hi + j], dtau), dx)
-            ws[P.dzu + j] = ddiv(dsub(ws[P.rcu + j], dmul(ws[P.zu + j], dwj)), ws[P.w + j])
+            var dwj = dsub(dmul(ws[unsafe_offset=P.hi + j], dtau), dx)
+            ws[unsafe_offset=P.dzu + j] = ddiv(dsub(ws[unsafe_offset=P.rcu + j], dmul(ws[unsafe_offset=P.zu + j], dwj)), ws[unsafe_offset=P.w + j])
     return dtau
 
 
@@ -317,21 +317,21 @@ def _ipm_step(P: IpLayout, ws: PW, kind: PI, tau: D64, dtau: D64, kappa: D64, dk
     if dlt(dkappa, D64_ZERO):
         a = dmin(a, ddiv(kappa, dneg(dkappa)))
     for j in range(P.cols):  # native data loop (over the columns)
-        var kd = Int(kind[j])
+        var kd = Int(kind[unsafe_offset=j])
         if (kd & IPM_LOWER) != 0:
-            var dv = dsub(ws[P.dx + j], dmul(ws[P.lo + j], dtau))
+            var dv = dsub(ws[unsafe_offset=P.dx + j], dmul(ws[unsafe_offset=P.lo + j], dtau))
             if dlt(dv, D64_ZERO):
-                a = dmin(a, ddiv(ws[P.v + j], dneg(dv)))
-            var dz = ws[P.dzl + j]
+                a = dmin(a, ddiv(ws[unsafe_offset=P.v + j], dneg(dv)))
+            var dz = ws[unsafe_offset=P.dzl + j]
             if dlt(dz, D64_ZERO):
-                a = dmin(a, ddiv(ws[P.zl + j], dneg(dz)))
+                a = dmin(a, ddiv(ws[unsafe_offset=P.zl + j], dneg(dz)))
         if (kd & IPM_UPPER) != 0:
-            var dwj = dsub(dmul(ws[P.hi + j], dtau), ws[P.dx + j])
+            var dwj = dsub(dmul(ws[unsafe_offset=P.hi + j], dtau), ws[unsafe_offset=P.dx + j])
             if dlt(dwj, D64_ZERO):
-                a = dmin(a, ddiv(ws[P.w + j], dneg(dwj)))
-            var dz = ws[P.dzu + j]
+                a = dmin(a, ddiv(ws[unsafe_offset=P.w + j], dneg(dwj)))
+            var dz = ws[unsafe_offset=P.dzu + j]
             if dlt(dz, D64_ZERO):
-                a = dmin(a, ddiv(ws[P.zu + j], dneg(dz)))
+                a = dmin(a, ddiv(ws[unsafe_offset=P.zu + j], dneg(dz)))
     return dmin(D64_ONE, dmul(alpha0, a))
 
 
@@ -348,26 +348,26 @@ def _ipm_crossover(P: IpLayout, ws: PW, wi: PI, kind: PI, n: Int, mub: Int, meq:
     face has no point, the dual simplex method solves the problem with its own bounds, which ends at an optimal
     basis. `xob` and `db` are left as they are (the interior iterate) when neither ends."""
     var m = mub + meq
-    var w2 = ws + _ipm_words(n, mub, meq)
-    var wi2 = wi + (n + mub)
+    var w2 = ws.unsafe_offset(_ipm_words(n, mub, meq))
+    var wi2 = wi.unsafe_offset(n + mub)
     var L = _layout(m, n)
     var D = ds_layout_extra(L, n, m)
     var basis = wi2
-    var pos = wi2 + m
-    var flo = w2 + opt_dual_simplex_scratch(n, mub, meq)
-    var fhi = flo + n
+    var pos = wi2.unsafe_offset(m)
+    var flo = w2.unsafe_offset(opt_dual_simplex_scratch(n, mub, meq))
+    var fhi = flo.unsafe_offset(n)
     ds_load(L, w2, n, mub, m, aubb, bubb, aeqb, beqb)
     for j in range(n):  # native data loop (over the variables)
-        var lo = lbb[j]
-        var hi = ubb[j]
-        var kd = Int(kind[j])
+        var lo = lbb[unsafe_offset=j]
+        var hi = ubb[unsafe_offset=j]
+        var kd = Int(kind[unsafe_offset=j])
         if kd != IPM_FIXED:
-            if (kd & IPM_LOWER) != 0 and dgt(ws[P.zl + j], ws[P.v + j]):
+            if (kd & IPM_LOWER) != 0 and dgt(ws[unsafe_offset=P.zl + j], ws[unsafe_offset=P.v + j]):
                 hi = lo
-            elif (kd & IPM_UPPER) != 0 and dgt(ws[P.zu + j], ws[P.w + j]):
+            elif (kd & IPM_UPPER) != 0 and dgt(ws[unsafe_offset=P.zu + j], ws[unsafe_offset=P.w + j]):
                 lo = hi
-        flo[j] = lo
-        fhi[j] = hi
+        flo[unsafe_offset=j] = lo
+        fhi[unsafe_offset=j] = hi
     var limit = 5000 + 50 * (n + m)
     var pivots = 0
     var st = ds_solve(L, D, w2, basis, pos, mub, cb, flo, fhi, tol, tolp, limit, pivots)
@@ -386,7 +386,7 @@ def _ipm_crossover(P: IpLayout, ws: PW, wi: PI, kind: PI, n: Int, mub: Int, meq:
         # the marginals of the vertex: the optimal basis's prices (d fun / d b), consistent with x, as HiGHS reports
         # after its crossover (lane w747a: was the interior iterate y / tau beside a vertex x)
         for i in range(m):  # native data loop (over the constraint rows)
-            db[i] = dcanon(w2[L.pi + i])
+            db[unsafe_offset=i] = dcanon(w2[unsafe_offset=L.pi + i])
 
 
 @always_inline
@@ -395,24 +395,24 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
     """Problem `bidx` of the batch (the plan words `pw` of the simplex operation; `pf` the three tolerance words,
     IF_*); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign, then the residuals and the
     bounds' blocks) and info[bidx]. `ws` / `wi` are this problem's own workspace slices."""
-    var n = Int(pw[SW_N])
-    var mub = Int(pw[SW_MUB])
-    var meq = Int(pw[SW_MEQ])
-    var maxiter = Int(pw[SW_MAX_ITER])
-    var tolp = pf[IF_PRIMAL]
-    var told = pf[IF_DUAL]
-    var tolg = pf[IF_GAP]
-    var cb = c_in + bidx * Int(pw[SW_SC])
-    var aubb = aub + bidx * Int(pw[SW_SAUB])
-    var bubb = bub + bidx * Int(pw[SW_SBUB])
-    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
-    var beqb = beq + bidx * Int(pw[SW_SBEQ])
-    var lbb = lb + bidx * Int(pw[SW_SL])
-    var ubb = ub + bidx * Int(pw[SW_SU])
-    var xob = xo + bidx * n
+    var n = Int(pw[unsafe_offset=SW_N])
+    var mub = Int(pw[unsafe_offset=SW_MUB])
+    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var maxiter = Int(pw[unsafe_offset=SW_MAX_ITER])
+    var tolp = pf[unsafe_offset=IF_PRIMAL]
+    var told = pf[unsafe_offset=IF_DUAL]
+    var tolg = pf[unsafe_offset=IF_GAP]
+    var cb = c_in.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC]))
+    var aubb = aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB]))
+    var bubb = bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB]))
+    var aeqb = aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ]))
+    var beqb = beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ]))
+    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
+    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
+    var xob = xo.unsafe_offset(bidx * n)
     var m = mub + meq
-    var db = dual + bidx * 2 * m
-    var ib = info + bidx * LI_LEN
+    var db = dual.unsafe_offset(bidx * 2 * m)
+    var ib = info.unsafe_offset(bidx * LI_LEN)
     var P = _ipm_layout(n, m, mub)
     var kind = wi
     # the columns: bounds, cost and I1's start
@@ -424,16 +424,16 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         var cj = D64_ZERO
         var kd = IPM_LOWER
         if j < n:
-            cj = cb[j]
-            var lf = _finite(lbb[j])
-            var uf = _finite(ubb[j])
+            cj = cb[unsafe_offset=j]
+            var lf = _finite(lbb[unsafe_offset=j])
+            var uf = _finite(ubb[unsafe_offset=j])
             kd = 0
             if lf:
                 kd = IPM_LOWER
-                lo = lbb[j]
+                lo = lbb[unsafe_offset=j]
             if uf:
                 kd = kd + IPM_UPPER
-                hi = ubb[j]
+                hi = ubb[unsafe_offset=j]
             if lf and uf and not dlt(lo, hi):
                 kd = IPM_FIXED
         var x = D64_ZERO
@@ -455,32 +455,32 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
             nc += 2
         if kd != IPM_FIXED:
             cnorm = dmax(cnorm, dabs(cj))
-        ws[P.lo + j] = lo
-        ws[P.hi + j] = hi
-        ws[P.cc + j] = cj
-        ws[P.x + j] = x
-        ws[P.zl + j] = zl
-        ws[P.zu + j] = zu
-        ws[P.dzl + j] = D64_ZERO
-        ws[P.dzu + j] = D64_ZERO
-        kind[j] = Int32(kd)
+        ws[unsafe_offset=P.lo + j] = lo
+        ws[unsafe_offset=P.hi + j] = hi
+        ws[unsafe_offset=P.cc + j] = cj
+        ws[unsafe_offset=P.x + j] = x
+        ws[unsafe_offset=P.zl + j] = zl
+        ws[unsafe_offset=P.zu + j] = zu
+        ws[unsafe_offset=P.dzl + j] = D64_ZERO
+        ws[unsafe_offset=P.dzu + j] = D64_ZERO
+        kind[unsafe_offset=j] = Int32(kd)
     # the rows: the block, and b less the constant columns
     var bnorm = D64_ZERO
     for i in range(m):  # native data loop (over the constraint rows)
-        var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        var src = aeqb.unsafe_offset((i - mub) * n)  # no conditional expression between two pointers (nf-integrate-1 trap 1)
         var r = D64_ZERO
         if i < mub:
-            src = aubb + i * n
-            r = bubb[i]
+            src = aubb.unsafe_offset(i * n)
+            r = bubb[unsafe_offset=i]
         else:
-            r = beqb[i - mub]
+            r = beqb[unsafe_offset=i - mub]
         for j in range(n):  # native data loop (over row i, ascending)
-            var a = src[j]
-            ws[P.a + i * n + j] = a
-            if Int(kind[j]) == IPM_FIXED:
-                r = dsub(r, dmul(a, ws[P.lo + j]))
-        ws[P.bt + i] = r
-        ws[P.y + i] = D64_ZERO
+            var a = src[unsafe_offset=j]
+            ws[unsafe_offset=P.a + i * n + j] = a
+            if Int(kind[unsafe_offset=j]) == IPM_FIXED:
+                r = dsub(r, dmul(a, ws[unsafe_offset=P.lo + j]))
+        ws[unsafe_offset=P.bt + i] = r
+        ws[unsafe_offset=P.y + i] = D64_ZERO
         bnorm = dmax(bnorm, dabs(r))
     var tau = D64_ONE
     var kappa = D64_ONE
@@ -505,36 +505,36 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         var rpn = D64_ZERO
         var dobj = D64_ZERO
         for i in range(m):  # native data loop (over the rows)
-            var r = dsub(dmul(ws[P.bt + i], tau), _ipm_ax(P, ws, P.x, i))
-            ws[P.rp + i] = r
+            var r = dsub(dmul(ws[unsafe_offset=P.bt + i], tau), _ipm_ax(P, ws, P.x, i))
+            ws[unsafe_offset=P.rp + i] = r
             rpn = dmax(rpn, dabs(r))
-            dobj = dadd(dobj, dmul(ws[P.bt + i], ws[P.y + i]))
+            dobj = dadd(dobj, dmul(ws[unsafe_offset=P.bt + i], ws[unsafe_offset=P.y + i]))
         var rdn = D64_ZERO
         var pobj = D64_ZERO
         var comp = dmul(tau, kappa)
         _ipm_aty(P, ws, P.y, P.rd)
         for j in range(P.cols):  # native data loop (over the columns)
-            var kd = Int(kind[j])
+            var kd = Int(kind[unsafe_offset=j])
             if kd == IPM_FIXED:
-                ws[P.rd + j] = D64_ZERO
+                ws[unsafe_offset=P.rd + j] = D64_ZERO
                 continue
-            var x = ws[P.x + j]
-            var cj = ws[P.cc + j]
-            var r = dsub(dmul(cj, tau), ws[P.rd + j])
+            var x = ws[unsafe_offset=P.x + j]
+            var cj = ws[unsafe_offset=P.cc + j]
+            var r = dsub(dmul(cj, tau), ws[unsafe_offset=P.rd + j])
             pobj = dadd(pobj, dmul(cj, x))
             if (kd & IPM_LOWER) != 0:
-                var v = dsub(x, dmul(ws[P.lo + j], tau))
-                ws[P.v + j] = v
-                r = dsub(r, ws[P.zl + j])
-                dobj = dadd(dobj, dmul(ws[P.lo + j], ws[P.zl + j]))
-                comp = dadd(comp, dmul(v, ws[P.zl + j]))
+                var v = dsub(x, dmul(ws[unsafe_offset=P.lo + j], tau))
+                ws[unsafe_offset=P.v + j] = v
+                r = dsub(r, ws[unsafe_offset=P.zl + j])
+                dobj = dadd(dobj, dmul(ws[unsafe_offset=P.lo + j], ws[unsafe_offset=P.zl + j]))
+                comp = dadd(comp, dmul(v, ws[unsafe_offset=P.zl + j]))
             if (kd & IPM_UPPER) != 0:
-                var w = dsub(dmul(ws[P.hi + j], tau), x)
-                ws[P.w + j] = w
-                r = dadd(r, ws[P.zu + j])
-                dobj = dsub(dobj, dmul(ws[P.hi + j], ws[P.zu + j]))
-                comp = dadd(comp, dmul(w, ws[P.zu + j]))
-            ws[P.rd + j] = r
+                var w = dsub(dmul(ws[unsafe_offset=P.hi + j], tau), x)
+                ws[unsafe_offset=P.w + j] = w
+                r = dadd(r, ws[unsafe_offset=P.zu + j])
+                dobj = dsub(dobj, dmul(ws[unsafe_offset=P.hi + j], ws[unsafe_offset=P.zu + j]))
+                comp = dadd(comp, dmul(w, ws[unsafe_offset=P.zu + j]))
+            ws[unsafe_offset=P.rd + j] = r
             rdn = dmax(rdn, dabs(r))
         var rg = dadd(kappa, dsub(pobj, dobj))
         var mu = ddiv(comp, pairs)
@@ -575,54 +575,54 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         # Theta, the tau column (g, g2) and the tau equation's own term
         var den = ddiv(kappa, tau)
         for j in range(P.cols):  # native data loop (over the columns)
-            var kd = Int(kind[j])
+            var kd = Int(kind[unsafe_offset=j])
             var th = D64_ZERO
             var g = D64_ZERO
             var g2 = D64_ZERO
             if kd != IPM_FIXED:
-                g = ws[P.cc + j]
+                g = ws[unsafe_offset=P.cc + j]
                 g2 = g
                 var dd = D64_ZERO
                 if (kd & IPM_LOWER) != 0:
-                    var ratio = ddiv(ws[P.zl + j], ws[P.v + j])
-                    var part = dmul(ratio, ws[P.lo + j])
+                    var ratio = ddiv(ws[unsafe_offset=P.zl + j], ws[unsafe_offset=P.v + j])
+                    var part = dmul(ratio, ws[unsafe_offset=P.lo + j])
                     dd = dadd(dd, ratio)
                     g = dsub(g, part)
                     g2 = dadd(g2, part)
-                    den = dadd(den, dmul(part, ws[P.lo + j]))
+                    den = dadd(den, dmul(part, ws[unsafe_offset=P.lo + j]))
                 if (kd & IPM_UPPER) != 0:
-                    var ratio = ddiv(ws[P.zu + j], ws[P.w + j])
-                    var part = dmul(ratio, ws[P.hi + j])
+                    var ratio = ddiv(ws[unsafe_offset=P.zu + j], ws[unsafe_offset=P.w + j])
+                    var part = dmul(ratio, ws[unsafe_offset=P.hi + j])
                     dd = dadd(dd, ratio)
                     g = dsub(g, part)
                     g2 = dadd(g2, part)
-                    den = dadd(den, dmul(part, ws[P.hi + j]))
+                    den = dadd(den, dmul(part, ws[unsafe_offset=P.hi + j]))
                 if kd == 0:
                     dd = IPM_FREE_REG
                 th = ddiv(D64_ONE, dd)
-            ws[P.th + j] = th
-            ws[P.g + j] = g
-            ws[P.g2 + j] = g2
-            ws[P.tn + j] = dmul(th, g)
+            ws[unsafe_offset=P.th + j] = th
+            ws[unsafe_offset=P.g + j] = g
+            ws[unsafe_offset=P.g2 + j] = g2
+            ws[unsafe_offset=P.tn + j] = dmul(th, g)
         # M q = b + A Theta g;  x_q = Theta (A'q - g);  the pivot b'q - g2'x_q + (the tau terms)
         for i in range(m):  # native data loop (over the rows)
-            ws[P.q + i] = dadd(ws[P.bt + i], _ipm_ax(P, ws, P.tn, i))
+            ws[unsafe_offset=P.q + i] = dadd(ws[unsafe_offset=P.bt + i], _ipm_ax(P, ws, P.tn, i))
         _ipm_factor(P, ws)
         _ipm_solve(P, ws, P.q)
         for i in range(m):  # native data loop (over the rows)
-            den = dadd(den, dmul(ws[P.bt + i], ws[P.q + i]))
+            den = dadd(den, dmul(ws[unsafe_offset=P.bt + i], ws[unsafe_offset=P.q + i]))
         _ipm_aty(P, ws, P.q, P.xq)
         for j in range(P.cols):  # native data loop (over the columns)
-            var xq = dmul(ws[P.th + j], dsub(ws[P.xq + j], ws[P.g + j]))
-            ws[P.xq + j] = xq
-            den = dsub(den, dmul(ws[P.g2 + j], xq))
+            var xq = dmul(ws[unsafe_offset=P.th + j], dsub(ws[unsafe_offset=P.xq + j], ws[unsafe_offset=P.g + j]))
+            ws[unsafe_offset=P.xq + j] = xq
+            den = dsub(den, dmul(ws[unsafe_offset=P.g2 + j], xq))
         # the predictor: the targets -v zl, -w zu, -tau kappa
         for j in range(P.cols):  # native data loop (over the columns)
-            var kd = Int(kind[j])
+            var kd = Int(kind[unsafe_offset=j])
             if (kd & IPM_LOWER) != 0:
-                ws[P.rcl + j] = dneg(dmul(ws[P.v + j], ws[P.zl + j]))
+                ws[unsafe_offset=P.rcl + j] = dneg(dmul(ws[unsafe_offset=P.v + j], ws[unsafe_offset=P.zl + j]))
             if (kd & IPM_UPPER) != 0:
-                ws[P.rcu + j] = dneg(dmul(ws[P.w + j], ws[P.zu + j]))
+                ws[unsafe_offset=P.rcu + j] = dneg(dmul(ws[unsafe_offset=P.w + j], ws[unsafe_offset=P.zu + j]))
         var rct = dneg(dmul(tau, kappa))
         var dtau = _ipm_direction(P, ws, kind, D64_ONE, rg, rct, tau, den)
         var dkappa = ddiv(dsub(rct, dmul(kappa, dtau)), tau)
@@ -633,39 +633,39 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         var eta = dsub(D64_ONE, gamma)
         var gmu = dmul(gamma, mu)
         for j in range(P.cols):  # native data loop (over the columns)
-            var kd = Int(kind[j])
+            var kd = Int(kind[unsafe_offset=j])
             if (kd & IPM_LOWER) != 0:
-                var dv = dsub(ws[P.dx + j], dmul(ws[P.lo + j], dtau))
-                ws[P.rcl + j] = dsub(dsub(gmu, dmul(ws[P.v + j], ws[P.zl + j])), dmul(dv, ws[P.dzl + j]))
+                var dv = dsub(ws[unsafe_offset=P.dx + j], dmul(ws[unsafe_offset=P.lo + j], dtau))
+                ws[unsafe_offset=P.rcl + j] = dsub(dsub(gmu, dmul(ws[unsafe_offset=P.v + j], ws[unsafe_offset=P.zl + j])), dmul(dv, ws[unsafe_offset=P.dzl + j]))
             if (kd & IPM_UPPER) != 0:
-                var dwj = dsub(dmul(ws[P.hi + j], dtau), ws[P.dx + j])
-                ws[P.rcu + j] = dsub(dsub(gmu, dmul(ws[P.w + j], ws[P.zu + j])), dmul(dwj, ws[P.dzu + j]))
+                var dwj = dsub(dmul(ws[unsafe_offset=P.hi + j], dtau), ws[unsafe_offset=P.dx + j])
+                ws[unsafe_offset=P.rcu + j] = dsub(dsub(gmu, dmul(ws[unsafe_offset=P.w + j], ws[unsafe_offset=P.zu + j])), dmul(dwj, ws[unsafe_offset=P.dzu + j]))
         rct = dsub(dsub(gmu, dmul(tau, kappa)), dmul(dtau, dkappa))
         dtau = _ipm_direction(P, ws, kind, eta, rg, rct, tau, den)
         dkappa = ddiv(dsub(rct, dmul(kappa, dtau)), tau)
         alpha = _ipm_step(P, ws, kind, tau, dtau, kappa, dkappa, IPM_ALPHA0)
         # the step
         for j in range(P.cols):  # native data loop (over the columns)
-            ws[P.x + j] = dadd(ws[P.x + j], dmul(alpha, ws[P.dx + j]))
-            ws[P.zl + j] = dadd(ws[P.zl + j], dmul(alpha, ws[P.dzl + j]))
-            ws[P.zu + j] = dadd(ws[P.zu + j], dmul(alpha, ws[P.dzu + j]))
+            ws[unsafe_offset=P.x + j] = dadd(ws[unsafe_offset=P.x + j], dmul(alpha, ws[unsafe_offset=P.dx + j]))
+            ws[unsafe_offset=P.zl + j] = dadd(ws[unsafe_offset=P.zl + j], dmul(alpha, ws[unsafe_offset=P.dzl + j]))
+            ws[unsafe_offset=P.zu + j] = dadd(ws[unsafe_offset=P.zu + j], dmul(alpha, ws[unsafe_offset=P.dzu + j]))
         for i in range(m):  # native data loop (over the rows)
-            ws[P.y + i] = dadd(ws[P.y + i], dmul(alpha, ws[P.dy + i]))
+            ws[unsafe_offset=P.y + i] = dadd(ws[unsafe_offset=P.y + i], dmul(alpha, ws[unsafe_offset=P.dy + i]))
         tau = dadd(tau, dmul(alpha, dtau))
         kappa = dadd(kappa, dmul(alpha, dkappa))
         nit += 1
     # x / tau (a constant column its value); the marginals y / tau (NaN unless solved)
     for j in range(n):  # native data loop (over the variables)
-        if Int(kind[j]) == IPM_FIXED:
-            xob[j] = dcanon(ws[P.lo + j])
+        if Int(kind[unsafe_offset=j]) == IPM_FIXED:
+            xob[unsafe_offset=j] = dcanon(ws[unsafe_offset=P.lo + j])
         else:
-            xob[j] = dcanon(ddiv(ws[P.x + j], tau))
+            xob[unsafe_offset=j] = dcanon(ddiv(ws[unsafe_offset=P.x + j], tau))
     for i in range(m):  # native data loop (over the constraint rows)
         if status == 0:
-            db[i] = dcanon(ddiv(ws[P.y + i], tau))
+            db[unsafe_offset=i] = dcanon(ddiv(ws[unsafe_offset=P.y + i], tau))
         else:
-            db[i] = D64_NAN
-    if status == 0 and not deq(pf[IF_CROSSOVER], D64_ZERO):
+            db[unsafe_offset=i] = D64_NAN
+    if status == 0 and not deq(pf[unsafe_offset=IF_CROSSOVER], D64_ZERO):
         _ipm_crossover(P, ws, wi, kind, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, db, told, tolp)
     lp64_publish(status, nit, pres, dres, gapn, LP_SOLVER_IPM, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb,
-                 xob, db, dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n, ib)
+                 xob, db, dual.unsafe_offset(Int(pw[unsafe_offset=SW_BATCH]) * 2 * m).unsafe_offset(bidx * 4 * n), ib)

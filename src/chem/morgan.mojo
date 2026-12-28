@@ -51,12 +51,12 @@ def morgan_atom_invariant(g: IP, w: IP, l: GL, a: Int) -> UInt32:
     """The radius 0 identifier of heavy atom a (module docstring)."""
     var th = total_h(g, w, l, a)
     var h = UInt32(0)
-    h = hash_combine(h, _w32(Int(g[l.z() + a])))
+    h = hash_combine(h, _w32(Int(g[unsafe_offset=l.z() + a])))
     h = hash_combine(h, _w32(heavy_degree(g, w, l, a) + th))
     h = hash_combine(h, _w32(th))
-    h = hash_combine(h, _w32(Int(g[l.chg() + a])))
-    h = hash_combine(h, _w32(Int(g[l.iso() + a])))
-    if Int(w[l.ratom() + a]) != 0:
+    h = hash_combine(h, _w32(Int(g[unsafe_offset=l.chg() + a])))
+    h = hash_combine(h, _w32(Int(g[unsafe_offset=l.iso() + a])))
+    if Int(w[unsafe_offset=l.ratom() + a]) != 0:
         h = hash_combine(h, UInt32(1))
     return h
 
@@ -64,15 +64,15 @@ def morgan_atom_invariant(g: IP, w: IP, l: GL, a: Int) -> UInt32:
 @always_inline
 def morgan_mol_words(g: IP, l: GL, m: Int) -> Int:
     """Bit-set words per (radius, atom) of molecule m."""
-    var nb = Int(g[l.bond_ptr() + m + 1]) - Int(g[l.bond_ptr() + m])
+    var nb = Int(g[unsafe_offset=l.bond_ptr() + m + 1]) - Int(g[unsafe_offset=l.bond_ptr() + m])
     return max(1, (nb + 31) // 32)
 
 
 @always_inline
 def morgan_words_item(m: Int, g: IP, l: GL, radius: Int, cnt: LP):
     """cnt[m] = molecule m's workspace words (module docstring)."""
-    var na = Int(g[l.atom_ptr() + m + 1]) - Int(g[l.atom_ptr() + m])
-    cnt[m] = Int64((radius + 1) * na * (morgan_mol_words(g, l, m) + 1))
+    var na = Int(g[unsafe_offset=l.atom_ptr() + m + 1]) - Int(g[unsafe_offset=l.atom_ptr() + m])
+    cnt[unsafe_offset=m] = Int64((radius + 1) * na * (morgan_mol_words(g, l, m) + 1))
 
 
 @always_inline
@@ -80,10 +80,10 @@ def _emit(id: UInt32, m: Int, fp_size: Int, count: Int, bits: BP, counts: UP):
     var b = Int(id % UInt32(fp_size))
     if count != 0:
         var at = m * fp_size + b
-        counts[at] = counts[at] + 1
+        counts[unsafe_offset=at] = counts[unsafe_offset=at] + 1
     else:
         var at = m * (fp_size // 8) + b // 8
-        bits[at] = bits[at] | (UInt8(0x80) >> UInt8(b % 8))
+        bits[unsafe_offset=at] = bits[unsafe_offset=at] | (UInt8(0x80) >> UInt8(b % 8))
 
 
 @always_inline
@@ -93,31 +93,31 @@ def morgan_item(
 ):
     """Molecule m's fingerprint row (module docstring). Writes only row m, its atoms' inv words and its own
     workspace slice."""
-    var a0 = Int(g[l.atom_ptr() + m])
-    var a1 = Int(g[l.atom_ptr() + m + 1])
-    var b0 = Int(g[l.bond_ptr() + m])
+    var a0 = Int(g[unsafe_offset=l.atom_ptr() + m])
+    var a1 = Int(g[unsafe_offset=l.atom_ptr() + m + 1])
+    var b0 = Int(g[unsafe_offset=l.bond_ptr() + m])
     var na = a1 - a0
     var nw = morgan_mol_words(g, l, m)
-    var base = Int(boff[m])
+    var base = Int(boff[unsafe_offset=m])
     var flags = base + (radius + 1) * na * nw
     if count != 0:
         for f in range(fp_size):
-            counts[m * fp_size + f] = 0
+            counts[unsafe_offset=m * fp_size + f] = 0
     else:
         for f in range(fp_size // 8):
-            bits[m * (fp_size // 8) + f] = 0
+            bits[unsafe_offset=m * (fp_size // 8) + f] = 0
     # radius 0: every heavy atom's identifier is emitted; its bond set is empty
     for a in range(a0, a1):
         var set0 = base + (a - a0) * nw
         for k in range(nw):
-            ws[set0 + k] = 0
-        ws[flags + (a - a0)] = 0
-        if Int(g[l.z() + a]) == 1:
+            ws[unsafe_offset=set0 + k] = 0
+        ws[unsafe_offset=flags + (a - a0)] = 0
+        if Int(g[unsafe_offset=l.z() + a]) == 1:
             continue
         var h0 = morgan_atom_invariant(g, w, l, a)
-        inv[a] = h0
+        inv[unsafe_offset=a] = h0
         _emit(h0, m, fp_size, count, bits, counts)
-        ws[flags + (a - a0)] = 1
+        ws[unsafe_offset=flags + (a - a0)] = 1
     for r in range(1, radius + 1):
         var cur = ((r - 1) % 2) * l.a
         var nxt = (r % 2) * l.a
@@ -126,20 +126,20 @@ def morgan_item(
             var sr = base + (r * na + (a - a0)) * nw
             var sp = base + ((r - 1) * na + (a - a0)) * nw
             for k in range(nw):
-                ws[sr + k] = ws[sp + k]
-            ws[flags + r * na + (a - a0)] = 0
-            if Int(g[l.z() + a]) == 1:
+                ws[unsafe_offset=sr + k] = ws[unsafe_offset=sp + k]
+            ws[unsafe_offset=flags + r * na + (a - a0)] = 0
+            if Int(g[unsafe_offset=l.z() + a]) == 1:
                 continue
             var pt = Array[UInt32, MAX_DEGREE](fill=UInt32(0))
             var pv = Array[UInt32, MAX_DEGREE](fill=UInt32(0))
             var n = 0
-            for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-                var v = Int(w[l.natom() + k])
-                if Int(g[l.z() + v]) == 1:
+            for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+                var v = Int(w[unsafe_offset=l.natom() + k])
+                if Int(g[unsafe_offset=l.z() + v]) == 1:
                     continue
-                var e = Int(w[l.nbond() + k])
-                var t = UInt32(Int(g[l.bt() + e]))
-                var iv = inv[cur + v]
+                var e = Int(w[unsafe_offset=l.nbond() + k])
+                var t = UInt32(Int(g[unsafe_offset=l.bt() + e]))
+                var iv = inv[unsafe_offset=cur + v]
                 # insertion by (bond type, identifier) ascending
                 var s = n
                 while s > 0 and (pt[s - 1] > t or (pt[s - 1] == t and pv[s - 1] > iv)):
@@ -151,25 +151,25 @@ def morgan_item(
                 n += 1
                 # the environment grows by the bond and the neighbour's radius r - 1 set
                 var lb = e - b0
-                ws[sr + lb // 32] = ws[sr + lb // 32] | (UInt32(1) << UInt32(lb % 32))
+                ws[unsafe_offset=sr + lb // 32] = ws[unsafe_offset=sr + lb // 32] | (UInt32(1) << UInt32(lb % 32))
                 var sv = base + ((r - 1) * na + (v - a0)) * nw
                 for k2 in range(nw):
-                    ws[sr + k2] = ws[sr + k2] | ws[sv + k2]
-            var h = hash_combine(UInt32(r - 1), inv[cur + a])
+                    ws[unsafe_offset=sr + k2] = ws[unsafe_offset=sr + k2] | ws[unsafe_offset=sv + k2]
+            var h = hash_combine(UInt32(r - 1), inv[unsafe_offset=cur + a])
             for i in range(n):  # small-loop(degree <= MAX_DEGREE)
                 h = hash_combine(h, pt[i])
                 h = hash_combine(h, pv[i])
-            inv[nxt + a] = h
+            inv[unsafe_offset=nxt + a] = h
         # emission in atom order (the tie rule)
         for a in range(a0, a1):
-            if Int(g[l.z() + a]) == 1:
+            if Int(g[unsafe_offset=l.z() + a]) == 1:
                 continue
             var sr = base + (r * na + (a - a0)) * nw
             var keep = True
             if redundant == 0:
                 var empty = True
                 for k in range(nw):
-                    if ws[sr + k] != 0:
+                    if ws[unsafe_offset=sr + k] != 0:
                         empty = False
                 keep = not empty
                 var s2 = 1
@@ -177,12 +177,12 @@ def morgan_item(
                     for b in range(a0, a1):
                         if s2 == r and b >= a:
                             break
-                        if ws[flags + s2 * na + (b - a0)] == 0:
+                        if ws[unsafe_offset=flags + s2 * na + (b - a0)] == 0:
                             continue
                         var so = base + (s2 * na + (b - a0)) * nw
                         var same = True
                         for k in range(nw):
-                            if ws[sr + k] != ws[so + k]:
+                            if ws[unsafe_offset=sr + k] != ws[unsafe_offset=so + k]:
                                 same = False
                                 break
                         if same:
@@ -190,5 +190,5 @@ def morgan_item(
                             break
                     s2 += 1
             if keep:
-                ws[flags + r * na + (a - a0)] = 1
-                _emit(inv[nxt + a], m, fp_size, count, bits, counts)
+                ws[unsafe_offset=flags + r * na + (a - a0)] = 1
+                _emit(inv[unsafe_offset=nxt + a], m, fp_size, count, bits, counts)

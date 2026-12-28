@@ -77,7 +77,7 @@ def _bad_text(src: MutPointer[UInt8, MutUntrackedOrigin], start: Int, end: Int, 
     var text = String("UnicodeDecodeError: 'utf-8' codec can't decode ")
     if end - start == 1:
         text += "byte 0x"
-        _hex2(text, Int(src[start]))
+        _hex2(text, Int(src[unsafe_offset=start]))
         text += " in position " + String(start) + ": " + reason
     else:
         text += "bytes in position " + String(start) + "-" + String(end - 1) + ": " + reason
@@ -96,7 +96,7 @@ def _bad(src: MutPointer[UInt8, MutUntrackedOrigin], start: Int, end: Int, reaso
     elif policy == UTF8_BACKSLASHREPLACE:
         var d = String(_HEX).as_bytes()
         for k in range(start, end):  # small-loop(the bytes of one invalid subpart: at most four)
-            var b = Int(src[k])
+            var b = Int(src[unsafe_offset=k])
             dst.append(UInt8(92))
             dst.append(UInt8(120))
             dst.append(d[(b >> 4) & 15])
@@ -125,7 +125,7 @@ def utf8_decode_into(address: Int, n: Int, policy: Int, mut dst: List[UInt8]) ra
     dst.reserve(len(dst) + n)
     var i = 0
     while i < n:  # serial by nature: a UTF-8 scan (module note)
-        var b = Int(src[i])
+        var b = Int(src[unsafe_offset=i])
         if b < 0x80:
             dst.append(UInt8(b))
             i += 1
@@ -143,7 +143,7 @@ def utf8_decode_into(address: Int, n: Int, policy: Int, mut dst: List[UInt8]) ra
         elif b == 0xED:
             need = 2
             hi = 0x9F
-            if policy == UTF8_SURROGATEPASS and i + 1 < n and Int(src[i + 1]) >= 0xA0 and Int(src[i + 1]) <= 0xBF:
+            if policy == UTF8_SURROGATEPASS and i + 1 < n and Int(src[unsafe_offset=i + 1]) >= 0xA0 and Int(src[unsafe_offset=i + 1]) <= 0xBF:
                 # an encoded surrogate, which surrogatepass decodes to a lone surrogate (module note)
                 raise Error(_surrogate_text("surrogatepass", _bad_text(src, i, i + 1, "invalid continuation byte")))
         elif b == 0xF0:
@@ -164,7 +164,7 @@ def utf8_decode_into(address: Int, n: Int, policy: Int, mut dst: List[UInt8]) ra
             if i + j >= n:
                 cut = True
                 break
-            var c = Int(src[i + j])
+            var c = Int(src[unsafe_offset=i + j])
             var low = lo if j == 1 else 0x80
             var high = hi if j == 1 else 0xBF
             if c < low or c > high:
@@ -172,7 +172,7 @@ def utf8_decode_into(address: Int, n: Int, policy: Int, mut dst: List[UInt8]) ra
             good = j + 1
         if good == need + 1:
             for j in range(need + 1):  # small-loop(the bytes of one valid sequence)
-                dst.append(src[i + j])
+                dst.append(src[unsafe_offset=i + j])
             i += need + 1
         elif cut:
             _bad(src, i, n, "unexpected end of data", policy, dst)

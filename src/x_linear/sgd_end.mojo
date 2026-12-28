@@ -97,11 +97,11 @@ def _sgd_mb_end_body[HIST: Bool, ES: Bool](
     var dd = Int(d)
     var bad = stack_allocation[1, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     if tid == 0:
-        bad[0] = 0
+        bad[unsafe_offset=0] = 0
     barrier()
     for j in range(tid, dd, Int(block_dim.x)):
         if not _ok(ld(w, j)):
-            bad[0] = 1
+            bad[unsafe_offset=0] = 1
     barrier()
     var a = 4 * Int(par)
     var bo = 4 * (1 - Int(par))
@@ -113,7 +113,7 @@ def _sgd_mb_end_body[HIST: Bool, ES: Bool](
     var failed = 0
     var kept = Float32(0)
     var keep = False
-    if not (_ok(b) and bad[0] == 0):
+    if not (_ok(b) and bad[unsafe_offset=0] == 0):
         failed = 1
         stop = 1
     elif need_obj != 0:
@@ -246,14 +246,14 @@ def _sgd_ps_end_body[HIST: Bool, ES: Bool](
     var active = _int(ld(stt, a + 3))
     var bad = stack_allocation[1, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     if tid == 0:
-        bad[0] = 0
+        bad[unsafe_offset=0] = 0
     barrier()
     if active != 0:
         var hi = ld(ps, sst * c + 4)
         var lo = ld(ps, sst * c + 5)
         for j in range(tid, dd, Int(block_dim.x)):
             if not _ok(ws_mul(ld(w, c * dd + j), hi, lo)):
-                bad[0] = 1
+                bad[unsafe_offset=0] = 1
     barrier()
     var best = ld(stt, a)
     var no_imp = _int(ld(stt, a + 1))
@@ -264,7 +264,7 @@ def _sgd_ps_end_body[HIST: Bool, ES: Bool](
     var keep = False
     if active != 0:
         epochs = Int(epoch) + 1
-        if not (_ok(ld(ps, sst * c)) and bad[0] == 0):
+        if not (_ok(ld(ps, sst * c)) and bad[unsafe_offset=0] == 0):
             failed = 1
             active = 0
         else:
@@ -274,8 +274,8 @@ def _sgd_ps_end_body[HIST: Bool, ES: Bool](
                 if need_obj != 0:
                     var nv = Int(n_val)
                     var vt = team_at(tid, Int(block_dim.x), vsc, 0, 0, 0)
-                    var score = sgd_val_score_t(vt, term + c * nv, nv, ld(vden, 0), regression != 0,
-                                                vsc + c * vscratch(nv))
+                    var score = sgd_val_score_t(vt, term.unsafe_offset(c * nv), nv, ld(vden, 0), regression != 0,
+                                                vsc.unsafe_offset(c * vscratch(nv)))
                     comptime if HIST:
                         kept = score
                         keep = True

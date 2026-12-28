@@ -23,12 +23,12 @@ def _stack_entry(which: Int) raises -> NativeDescriptorCall:
     """Entry `which` (core/seam_ids_nnrt.mojo NNRT_ENTRY_*) of the stack unit on this library's column, as the thin C
     function type (capi/split/front/ensemble/seam_meta_iterimp.mojo `seam_ensemble_member_entry`'s form)."""
     var word = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=word))]
+    var addresses: List[Int] = [Int(Pointer(to=word))]
     var ints: List[Int] = [which]
     _ = split_unit_seam(SPLIT_UNIT_NNTRAIN, SEAM_NNRT_ENTRY, addresses, ints^)
     if word == 0:
         raise Error("RuntimeError: mojolearn core: the training stack unit has no entry " + String(which))
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 
@@ -45,11 +45,11 @@ def byte_schedule_release_entry() raises -> ByteScheduleRelease:
     """The stack unit's `byte_lm_schedule_session_release_v1` (the session's destruction, which cannot raise), by its
     code address: the same read as `_stack_entry`, at the release entry's own function type."""
     var word = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=word))]
+    var addresses: List[Int] = [Int(Pointer(to=word))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_NNTRAIN, SEAM_NNRT_BYTE_SCHEDULE_RELEASE, addresses, ints^)
     if word == 0:
         raise Error("RuntimeError: mojolearn core: the training stack unit has no schedule session release entry")
-    var entry = UnsafePointer(to=word).bitcast[ByteScheduleRelease]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[ByteScheduleRelease]()[]
     _ = word
     return entry

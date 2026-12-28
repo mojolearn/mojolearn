@@ -34,16 +34,16 @@ def bwd_step[odd: Bool](a: Args, j: Int) -> Args:
     var rev = a.i4 < 0
     var k = -s if rev else s
     var r = a
-    r.p0 = a.p0 + k * B * GH
-    r.p1 = a.p1 + k * B * GH
-    r.p2 = a.p2 + k * B * H
-    r.p3 = a.p3 + k * B * H
+    r.p0 = a.p0.unsafe_offset(k * B * GH)
+    r.p1 = a.p1.unsafe_offset(k * B * GH)
+    r.p2 = a.p2.unsafe_offset(k * B * H)
+    r.p3 = a.p3.unsafe_offset(k * B * H)
     # c_t is c_{s}'s next row block (the previous one in reverse): the base p4 is free to carry the sequence
     # lengths (lane seq-blocks-3)
-    r.p4 = r.p3 + (-B * H if rev else B * H)
-    r.p6 = a.p6 + k * B * H
-    r.p8 = a.p8 + k * B * GH
-    r.p9 = a.p9 + k * B * GH
+    r.p4 = r.p3.unsafe_offset(-B * H if rev else B * H)
+    r.p6 = a.p6.unsafe_offset(k * B * H)
+    r.p8 = a.p8.unsafe_offset(k * B * GH)
+    r.p9 = a.p9.unsafe_offset(k * B * GH)
     comptime if odd:
         r.p5 = a.p10
         r.p10 = a.p5
@@ -69,7 +69,7 @@ def scan_bwd_recurrent(t: Int, a: Args, R: Int):
     var u = t - b * H
     var acc = ld(a.p5, t)
     for s in range((GH + R - 1) // R):
-        acc = add(acc, gemm_split_partial(a.p9 + a.i4, GH, 1, a.p11, H, 1, GH, b, u, s, R))
+        acc = add(acc, gemm_split_partial(a.p9.unsafe_offset(a.i4), GH, 1, a.p11, H, 1, GH, b, u, s, R))
     st(a.p5, t, acc)
 
 

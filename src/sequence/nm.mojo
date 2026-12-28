@@ -82,7 +82,7 @@ def nm_start[O: Objective](
     """`nelder_mead`'s initial simplex and its n + 1 values (scratch), and
     the loop state before the first iteration."""
     var simplex = scratch
-    var fs = scratch + (n + 1) * n
+    var fs = scratch.unsafe_offset((n + 1) * n)
     for i in range(n + 1):
         for j in range(n):
             st(simplex, i * n + j, _clamp(ld(x0, j), ld(lower, j), ld(upper, j)))
@@ -94,7 +94,7 @@ def nm_start[O: Objective](
             v = mul(v, add(Float32(1.0), init_step))
         st(simplex, i * n + i, _clamp(v, ld(lower, i), ld(upper, i)))
     for i in range(n + 1):
-        st(fs, i, obj.eval(simplex + i * n))
+        st(fs, i, obj.eval(simplex.unsafe_offset(i * n)))
     return NMState()
 
 
@@ -114,11 +114,11 @@ def nm_steps[O: Objective, CAP: Int = 9](
     var rho = sub(Float32(0.75), ftz(identical_div(Float32(1.0), mul(Float32(2.0), nf))))
     var sigma = sub(Float32(1.0), ftz(identical_div(Float32(1.0), nf)))
     var simplex = scratch
-    var fs = scratch + (n + 1) * n
-    var xo = fs + (n + 1)
-    var xr = xo + n
-    var xe = xr + n
-    var xt = xe + n
+    var fs = scratch.unsafe_offset((n + 1) * n)
+    var xo = fs.unsafe_offset(n + 1)
+    var xr = xo.unsafe_offset(n)
+    var xe = xr.unsafe_offset(n)
+    var xt = xe.unsafe_offset(n)
     var order = Array[Int, CAP](fill=0)
     # FIXED POINT (Apple speed, 2026-09-28): the loop's whole state is the
     # simplex and its values. An iteration that leaves both bit for bit as
@@ -267,7 +267,7 @@ def nm_steps[O: Objective, CAP: Int = 9](
                     var b = ld(simplex, best * n + j)
                     changed |= _put(simplex, i * n + j,
                        _clamp(fma3(sigma, sub(ld(simplex, i * n + j), b), b), ld(lower, j), ld(upper, j)))
-                changed |= _put(fs, i, obj.eval(simplex + i * n))
+                changed |= _put(fs, i, obj.eval(simplex.unsafe_offset(i * n)))
         it += 1
     s.changed = changed
     s.have_snap = have_snap

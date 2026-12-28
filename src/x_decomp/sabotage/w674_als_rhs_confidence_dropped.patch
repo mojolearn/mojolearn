@@ -23,4 +23,4 @@ diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
 +                _ast[SH](sh, s, o, cc, ftz(identical_mul_add(Float32(1), ftz(y.unsafe_load(i * ff + j)), ftz(_ald[SH](sh, s, o, cc)))))
              cc += ALS_BLK_TPB
      if tid == 0:
-         bad[0] = Float32(0)
+         bad[unsafe_offset=0] = Float32(0)

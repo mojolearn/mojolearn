@@ -708,8 +708,8 @@ def nonfinite_kernel(total: Int64, v: F32P, flag: I32P):
     writer stores the same 1, so the flag has no order)."""
     var t = _t0()
     while t < Int(total):
-        if (bitcast[DType.uint32](v[t]) & UInt32(0x7f800000)) == UInt32(0x7f800000):
-            flag[0] = Int32(1)
+        if (bitcast[DType.uint32](v[unsafe_offset=t]) & UInt32(0x7f800000)) == UInt32(0x7f800000):
+            flag[unsafe_offset=0] = Int32(1)
         t += _stride()
 
 
@@ -725,27 +725,27 @@ def model_check_kernel(trees: Int32, nodes: Int32, d: Int32, off: I32P, col: I32
     var t = _t0()
     while t < nt + nn:
         if t < nt:
-            var base = Int(off[t])
-            var end = Int(off[t + 1])
+            var base = Int(off[unsafe_offset=t])
+            var end = Int(off[unsafe_offset=t + 1])
             if base < 0 or end <= base or end > nn:
-                flag[0] = Int32(1)
+                flag[unsafe_offset=0] = Int32(1)
         else:
             var i = t - nt
             var lo = 0
             var hi = nt - 1
             while lo < hi:
                 var mid = (lo + hi + 1) // 2
-                if Int(off[mid]) <= i:
+                if Int(off[unsafe_offset=mid]) <= i:
                     lo = mid
                 else:
                     hi = mid - 1
-            var base = Int(off[lo])
-            var end = Int(off[lo + 1])
-            var child = Int(left[i])
+            var base = Int(off[unsafe_offset=lo])
+            var end = Int(off[unsafe_offset=lo + 1])
+            var child = Int(left[unsafe_offset=i])
             if child != -1:
-                var f = Int(col[i])
+                var f = Int(col[unsafe_offset=i])
                 if child < 0 or child + 1 >= end - base or f < 0 or f >= Int(d):
-                    flag[1] = Int32(1)
+                    flag[unsafe_offset=1] = Int32(1)
         t += _stride()
 
 
@@ -823,7 +823,7 @@ def model_load(off: Int, col: Int, thr: Int, left: Int, leaf: Int, bg: Int, tree
     if nodes > 2147483647 // k or nb > 2147483647 // d:
         raise Error("x_trees_agn_model_load: element counts exceed Int32 range")
     var po = I32P(unsafe_from_address=off)
-    if Int(po[0]) != 0 or Int(po[trees]) != nodes:
+    if Int(po[unsafe_offset=0]) != 0 or Int(po[unsafe_offset=trees]) != nodes:
         raise Error("x_trees_agn_model_load: offsets must cover all nodes")
     model_release()
     var ctx = _ctx()
@@ -1086,7 +1086,7 @@ struct _Delta(Movable):
         else:
             ctx.enqueue_copy(dst_ptr=I64P(unsafe_from_address=tot), src_buf=sb.create_sub_buffer[DType.int64](G - 1, 1))
         ctx.synchronize()
-        self.total = Int(I64P(unsafe_from_address=tot)[0])
+        self.total = Int(I64P(unsafe_from_address=tot)[unsafe_offset=0])
         self.perm = perm^
         self.inv = inv^
         self.dx = dx^

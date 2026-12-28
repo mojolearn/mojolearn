@@ -14,8 +14,8 @@ diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_ce
          var run = u - c * a.i2
          var total = D64_ZERO
          for r in range(run * WK_RUN, min((run + 1) * WK_RUN, a.i1)):
--            total = dadd(total, dabs(p[r * a.width + c]))
-+            total = dadd(total, p[r * a.width + c])  # SABOTAGE w786-onenormest-signed: a column's sum with its signs
-         q[u] = total
+-            total = dadd(total, dabs(p[unsafe_offset=r * a.width + c]))
++            total = dadd(total, p[unsafe_offset=r * a.width + c])  # SABOTAGE w786-onenormest-signed: a column's sum with its signs
+         q[unsafe_offset=u] = total
      elif CELL == OE_COLUMN:
          var total = D64_ZERO

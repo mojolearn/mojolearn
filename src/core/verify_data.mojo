@@ -403,7 +403,7 @@ def verify_tables_load(mut t: VerifyTables, path: String, seal: String) raises:
     _ = len(per_table)
 
 
-def verify_tables() raises -> UnsafePointer[VerifyTables, MutUntrackedOrigin]:
+def verify_tables() raises -> Pointer[VerifyTables, MutUntrackedOrigin]:
     """The process's verify tables: loaded and checked at the first call (`_load`, under the slot's lock), afterwards
     one acquire load. Refused in words when a file is missing or altered (nothing is published then)."""
     var slot = _SLOT.get_or_create_ptr()
@@ -418,13 +418,13 @@ def verify_tables() raises -> UnsafePointer[VerifyTables, MutUntrackedOrigin]:
                 shared_slot_publish(lock, len(slot[].lock))
         finally:
             shared_slot_unlock(lock)
-    return UnsafePointer(to=slot[].tables).unsafe_origin_cast[MutUntrackedOrigin]()
+    return Pointer(to=slot[].tables).unsafe_origin_cast[MutUntrackedOrigin]()
 
 
 # ---- the index's words (were the constants and readers of the generated core/verify_table.mojo)
 
 
-def _digits(t: UnsafePointer[VerifyTables, MutUntrackedOrigin], start: Int, width: Int) -> Int:
+def _digits(t: Pointer[VerifyTables, MutUntrackedOrigin], start: Int, width: Int) -> Int:
     """The decimal number of `width` digits at byte `start` of the index; -1 when it holds a '-'."""
     var value = 0
     for i in range(width):  # small-loop(the digits of one index word)
@@ -435,7 +435,7 @@ def _digits(t: UnsafePointer[VerifyTables, MutUntrackedOrigin], start: Int, widt
     return value
 
 
-def _lane(t: UnsafePointer[VerifyTables, MutUntrackedOrigin], which: Int) raises:
+def _lane(t: Pointer[VerifyTables, MutUntrackedOrigin], which: Int) raises:
     if which < 0 or which >= t[].lanes:
         raise Error("ValueError: " + _WORDS + "lane " + String(which) + " is not 0 .. " + String(t[].lanes - 1))
 

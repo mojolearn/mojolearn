@@ -7,5 +7,5 @@ diff --git a/tokenizer/impl/tokenizer_host_shell_impl.mojo b/tokenizer/impl/toke
 -        var start = lo + (base + b * length) % modulus
 +        # SABOTAGE w692-token-rows-shifted (lane w692): every batch row starts one token later (start + width stays within hi = lo + modulus + length + 1; host code on every column)
 +        var start = lo + (base + b * length) % modulus + 1
-         unsafe_memcpy(dest=dst + b * width, src=src + start, count=width)
+         unsafe_memcpy(dest=dst.unsafe_offset(b * width), src=src.unsafe_offset(start), count=width)
      return batch * width

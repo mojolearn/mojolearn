@@ -18,7 +18,7 @@ def run_device(address: Int, count: Int) raises:
     elif r.op == RUN_DESC:
         dev_descriptors(r.graph, l, r.dst)
     elif r.op == RUN_BUTINA:
-        var thresh = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.p1)[0]
+        var thresh = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.p1)[unsafe_offset=0]
         dev_butina(r.graph, r.m, r.a, r.b, thresh, r.dst, r.p0, r.p3)
     elif r.op == RUN_MAXMIN:
         dev_maxmin(r.graph, r.m, r.a, r.b, r.p0, r.p1, r.dst, r.p3)

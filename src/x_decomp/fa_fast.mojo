@@ -256,18 +256,18 @@ def fa_gram_tile_kernel(x: F32Ptr, mean: F32Ptr, part: F32Ptr, n_in: Int32, d_in
                 var cb = j0 + sc
                 if cb < d:
                     vb = x.unsafe_load(row * d + cb) - mean.unsafe_load(cb)
-            sa[idx] = va
-            sb[idx] = vb
+            sa[unsafe_offset=idx] = va
+            sb[unsafe_offset=idx] = vb
         barrier()
         for sr in range(FG_SLAB):
-            var a0 = sa[sr * FG_TILE + tr * 4]
-            var a1 = sa[sr * FG_TILE + tr * 4 + 1]
-            var a2 = sa[sr * FG_TILE + tr * 4 + 2]
-            var a3 = sa[sr * FG_TILE + tr * 4 + 3]
-            var b0 = sb[sr * FG_TILE + tc * 4]
-            var b1 = sb[sr * FG_TILE + tc * 4 + 1]
-            var b2 = sb[sr * FG_TILE + tc * 4 + 2]
-            var b3 = sb[sr * FG_TILE + tc * 4 + 3]
+            var a0 = sa[unsafe_offset=sr * FG_TILE + tr * 4]
+            var a1 = sa[unsafe_offset=sr * FG_TILE + tr * 4 + 1]
+            var a2 = sa[unsafe_offset=sr * FG_TILE + tr * 4 + 2]
+            var a3 = sa[unsafe_offset=sr * FG_TILE + tr * 4 + 3]
+            var b0 = sb[unsafe_offset=sr * FG_TILE + tc * 4]
+            var b1 = sb[unsafe_offset=sr * FG_TILE + tc * 4 + 1]
+            var b2 = sb[unsafe_offset=sr * FG_TILE + tc * 4 + 2]
+            var b3 = sb[unsafe_offset=sr * FG_TILE + tc * 4 + 3]
             acc[0] += a0 * b0
             acc[1] += a0 * b1
             acc[2] += a0 * b2
@@ -438,17 +438,17 @@ def fa_gram_tile_df_kernel(x: F32Ptr, mean: F32Ptr, part: F32Ptr, n_in: Int32, d
                 var cb = j0 + sc
                 if cb < d:
                     vb = x.unsafe_load(row * d + cb) - mean.unsafe_load(cb)
-            sa[idx] = va
-            sb[idx] = vb
+            sa[unsafe_offset=idx] = va
+            sb[unsafe_offset=idx] = vb
         barrier()
         for sr in range(FG_SLAB):
             var av = SIMD[DType.float32, 4](
-                sa[sr * FG_TILE + tr * 4], sa[sr * FG_TILE + tr * 4 + 1],
-                sa[sr * FG_TILE + tr * 4 + 2], sa[sr * FG_TILE + tr * 4 + 3],
+                sa[unsafe_offset=sr * FG_TILE + tr * 4], sa[unsafe_offset=sr * FG_TILE + tr * 4 + 1],
+                sa[unsafe_offset=sr * FG_TILE + tr * 4 + 2], sa[unsafe_offset=sr * FG_TILE + tr * 4 + 3],
             )
             var bv = SIMD[DType.float32, 4](
-                sb[sr * FG_TILE + tc * 4], sb[sr * FG_TILE + tc * 4 + 1],
-                sb[sr * FG_TILE + tc * 4 + 2], sb[sr * FG_TILE + tc * 4 + 3],
+                sb[unsafe_offset=sr * FG_TILE + tc * 4], sb[unsafe_offset=sr * FG_TILE + tc * 4 + 1],
+                sb[unsafe_offset=sr * FG_TILE + tc * 4 + 2], sb[unsafe_offset=sr * FG_TILE + tc * 4 + 3],
             )
             comptime for a in range(4):
                 comptime for b in range(4):
@@ -515,21 +515,21 @@ def fa_chol_df_kernel(g: F32Ptr, rt: F32Ptr, d_in: Int32):
                 var gjj = g.unsafe_load(j * d + j)
                 if gjj > Float32(0.0) and t[0] > FA_CHOL_DROP * gjj:
                     var rj = _df_sqrt(t)
-                    piv[0] = rj[0]
-                    piv[1] = rj[1]
-                    piv[2] = Float32(1.0)
+                    piv[unsafe_offset=0] = rj[0]
+                    piv[unsafe_offset=1] = rj[1]
+                    piv[unsafe_offset=2] = Float32(1.0)
                 else:
-                    piv[0] = Float32(0.0)
-                    piv[1] = Float32(0.0)
-                    piv[2] = Float32(0.0)
+                    piv[unsafe_offset=0] = Float32(0.0)
+                    piv[unsafe_offset=1] = Float32(0.0)
+                    piv[unsafe_offset=2] = Float32(0.0)
         dev_barrier()
         if tid >= j and tid < d:
             var o = DF(0.0, 0.0)
-            if piv[2] != Float32(0.0):
+            if piv[unsafe_offset=2] != Float32(0.0):
                 if tid == j:
-                    o = DF(piv[0], piv[1])
+                    o = DF(piv[unsafe_offset=0], piv[unsafe_offset=1])
                 else:
-                    o = _df_div(t, DF(piv[0], piv[1]))
+                    o = _df_div(t, DF(piv[unsafe_offset=0], piv[unsafe_offset=1]))
             g.unsafe_store(j * d + tid, o[0])
             g.unsafe_store(dd + j * d + tid, o[1])
         dev_barrier()
@@ -689,18 +689,18 @@ def fa_finish_kernel[SVD: Bool = False](
             var wk = _fa_ev[SVD](a, d, k)
             if wk > wv or (wk == wv and k < tid):
                 rank += 1
-        posd[rank] = Int32(tid)
+        posd[unsafe_offset=rank] = Int32(tid)
     barrier()
     if tid < d:
-        var col = Int(posd[tid])
+        var col = Int(posd[unsafe_offset=tid])
         var s2 = _fa_ev[SVD](a, d, col)
         if not (s2 > Float32(0.0)):
             s2 = Float32(0.0)
-        wt[tid] = s2
+        wt[unsafe_offset=tid] = s2
         if tid < nc:
-            wt[tid] = s2 if s2 < Float32(1.0) else Float32(1.0)
+            wt[unsafe_offset=tid] = s2 if s2 < Float32(1.0) else Float32(1.0)
             var sm1 = sub_s(s2, Float32(1.0))
-            fct[tid] = sqrt0(sm1 if sm1 > Float32(0.0) else Float32(0.0))
+            fct[unsafe_offset=tid] = sqrt0(sm1 if sm1 > Float32(0.0) else Float32(0.0))
             small.unsafe_store(tid, log_floor(s2, FA_TINY))
             # the sign of column `col`: its largest-|.| entry, the first on a tie
             var biggest = Float32(0.0)
@@ -713,7 +713,7 @@ def fa_finish_kernel[SVD: Bool = False](
                 if abs(_fa_v[SVD](v, d, i, col)) == biggest and i < first:
                     first = i
             var neg = first < d and _fa_v[SVD](v, d, first, col) < Float32(0.0)
-            sgn[tid] = Float32(-1.0) if neg else Float32(1.0)
+            sgn[unsafe_offset=tid] = Float32(-1.0) if neg else Float32(1.0)
         else:
             small.unsafe_store(tid, s2)
         small.unsafe_store(d + tid, log_floor(psi.unsafe_load(tid), FA_TINY))
@@ -721,17 +721,17 @@ def fa_finish_kernel[SVD: Bool = False](
     for t in range(tid, nc * d, FA_TPB):
         var j = t // d
         var i = t - j * d
-        var col = Int(posd[j])
+        var col = Int(posd[unsafe_offset=j])
         var val = _fa_v[SVD](v, d, i, col)
-        if sgn[j] < Float32(0.0):
+        if sgn[unsafe_offset=j] < Float32(0.0):
             val = -val
-        w.unsafe_store(t, mul(mul(val, fct[j]), sp.unsafe_load(i)))
+        w.unsafe_store(t, mul(mul(val, fct[unsafe_offset=j]), sp.unsafe_load(i)))
     dev_barrier()
     if tid < d:
         var acc = Float32(0.0)
         for r in range(d):
-            var x = _fa_v[SVD](v, d, tid, Int(posd[r]))
-            acc = add(acc, mul(wt[r], mul(x, x)))
+            var x = _fa_v[SVD](v, d, tid, Int(posd[unsafe_offset=r]))
+            acc = add(acc, mul(wt[unsafe_offset=r], mul(x, x)))
         var q = sp.unsafe_load(tid)
         var pn = mul(mul(q, q), acc)
         psi_new.unsafe_store(tid, pn if pn > FA_SMALL else FA_SMALL)
@@ -776,7 +776,7 @@ struct _FaMem(Movable):
         return len(self.lens) - 1
 
     def ptr(self, s: Int) -> F32Ptr:
-        return F32Ptr(unsafe_from_address=Int(self.bufs[self.which[s]].unsafe_ptr())) + self.offs[s]
+        return F32Ptr(unsafe_from_address=Int(self.bufs[self.which[s]].unsafe_ptr())).unsafe_offset(self.offs[s])
 
     def sub(self, s: Int) raises -> DeviceBuffer[DType.float32]:
         return self.bufs[self.which[s]].create_sub_buffer[DType.float32](self.offs[s], self.lens[s])
@@ -846,7 +846,7 @@ def _fa_eigh_grid(
     if converged and not rr_fro_kept(fro_in, fro_now):
         converged = False
     enqueue_es_unscale_diag_ptr(ctx, pa, pes, d)
-    enqueue_es_unscale_ptr(ctx, poff + 2 * d, pes, 1, d)
+    enqueue_es_unscale_ptr(ctx, poff.unsafe_offset(2 * d), pes, 1, d)
     return SIMD[DType.float32, 4](Float32(1.0) if converged else Float32(0.0), Float32(executed), off_last, fro_now)
 
 
@@ -876,16 +876,16 @@ def fa_ll_terms_kernel(small: F32Ptr, d_in: Int32, nc_in: Int32, sums: MutPointe
         while j < hi:
             acc = sf64_add(acc, sf64_from_f32(small.unsafe_load(j)))
             j += FA_TPB
-        sh[t] = acc
+        sh[unsafe_offset=t] = acc
         barrier()
         var off = FA_TPB // 2
         while off > 0:
             if t < off:
-                sh[t] = sf64_add(sh[t], sh[t + off])
+                sh[unsafe_offset=t] = sf64_add(sh[unsafe_offset=t], sh[unsafe_offset=t + off])
             barrier()
             off //= 2
         if t == 0:
-            sums.unsafe_store(seg, sh[0])
+            sums.unsafe_store(seg, sh[unsafe_offset=0])
         barrier()
 
 
@@ -917,7 +917,7 @@ def _fa_svd_grid(
         enqueue_fill(ctx, sfl, Float32(0.0))
         enqueue_fill(ctx, dfirst, XD_NO_FLAG)
         for sg in range(group):  # driver-loop: over the sweeps of one group (at most FA_SVD_GROUP)
-            var fl = pfl + sg * h
+            var fl = pfl.unsafe_offset(sg * h)
             for rd in range(dm - 1):  # driver-loop: over the rounds of one Jacobi sweep
                 ctx.enqueue_function[rs_round_kernel](
                     prt, pvt, fl, Int32(d), Int32(dm), Int32(rd), X_DECOMP_SVD_TOL, grid_dim=h, block_dim=RS_TPB
@@ -926,7 +926,7 @@ def _fa_svd_grid(
                     ctx.synchronize()
             # the sweep's pair flags folded on the device into one word
             ctx.enqueue_function[xd_flag_first_kernel](
-                fl, Int32(h), dfirst.unsafe_ptr() + sg, grid_dim=_blocks(h), block_dim=TPB
+                fl, Int32(h), dfirst.unsafe_ptr().unsafe_offset(sg), grid_dim=_blocks(h), block_dim=TPB
             )
         # one readback of `group` words per group
         ctx.enqueue_copy(dst_buf=hfirst, src_buf=dfirst)

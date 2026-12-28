@@ -56,7 +56,7 @@ def fb_scratch(n: Int) -> Int:
 
 @always_inline
 def _ints(f: FP, at: Int) -> PI:
-    return (f + at).bitcast[Int32]()
+    return (f.unsafe_offset(at)).unsafe_bitcast[Int32]()
 
 
 def fb_move_unit(t: Int, f: FP, q: IP):
@@ -68,23 +68,23 @@ def fb_place_unit(t: Int, f: FP, q: IP):
     """q = [Q, A, S, GUESS, GIVEN]; t = i n + j: a coordinate of the first population (`de_place_unit`), the first member the guess's where
     one is GIVEN."""
     var words = _ints(f, p(q, 0))
-    var n = Int(words[DQ_N])
+    var n = Int(words[unsafe_offset=DQ_N])
     if t < n and p(q, 4) != 0:
-        f.unsafe_store(p(q, 2) + Int(words[DQ_X]) + t, f.unsafe_load(p(q, 3) + t))
+        f.unsafe_store(p(q, 2) + Int(words[unsafe_offset=DQ_X]) + t, f.unsafe_load(p(q, 3) + t))
         return
-    de_place_unit(t, f + p(q, 1), words, f + p(q, 2), f + p(q, 2))
+    de_place_unit(t, f.unsafe_offset(p(q, 1)), words, f.unsafe_offset(p(q, 2)), f.unsafe_offset(p(q, 2)))
 
 
 def fb_trial_unit(t: Int, f: FP, q: IP):
     """q = [Q, A, S, WS]; t = member: its trial in the first words of its scratch (`de_trial_of`)."""
     var words = _ints(f, p(q, 0))
-    var s = f + p(q, 2)
-    if s[DS_DONE] != Float32(0):
+    var s = f.unsafe_offset(p(q, 2))
+    if s[unsafe_offset=DS_DONE] != Float32(0):
         return
-    var n = Int(words[DQ_N])
-    var step = Int(s[DS_STEP])
-    var X = s + Int(words[DQ_X]) + ((step - 1) & 1) * Int(words[DQ_MEMBERS]) * n
-    de_trial_of(t, f + p(q, 1), words, s, f + p(q, 3) + t * fb_scratch(n), step, X, Int(s[DS_BEST]))
+    var n = Int(words[unsafe_offset=DQ_N])
+    var step = Int(s[unsafe_offset=DS_STEP])
+    var X = s.unsafe_offset(Int(words[unsafe_offset=DQ_X])).unsafe_offset(((step - 1) & 1) * Int(words[unsafe_offset=DQ_MEMBERS]) * n)
+    de_trial_of(t, f.unsafe_offset(p(q, 1)), words, s, f.unsafe_offset(p(q, 3)).unsafe_offset(t * fb_scratch(n)), step, X, Int(s[unsafe_offset=DS_BEST]))
 
 
 def fb_row_unit(t: Int, f: FP, q: IP):
@@ -92,30 +92,30 @@ def fb_row_unit(t: Int, f: FP, q: IP):
     words, lower then upper; PLACES: the word of the row each parameter is. After the search ended a trial's row holds no number for the
     scale, so its density blocks end at once."""
     var words = _ints(f, p(q, 0))
-    var s = f + p(q, 2)
-    var n = Int(words[DQ_N])
-    var members = Int(words[DQ_MEMBERS])
+    var s = f.unsafe_offset(p(q, 2))
+    var n = Int(words[unsafe_offset=DQ_N])
+    var members = Int(words[unsafe_offset=DQ_MEMBERS])
     var wide = p(q, 6)
     var row = p(q, 8) + 2 * t * wide
     for k in range(wide):  # small-loop(a row's words)
         _put_d(f, row + 2 * k, D64_ONE if k == 3 else D64_ZERO)
-    if p(q, 7) == FBR_TRIAL and s[DS_DONE] != Float32(0):
+    if p(q, 7) == FBR_TRIAL and s[unsafe_offset=DS_DONE] != Float32(0):
         _put_d(f, row + 6, D64_NAN)
         return
-    var own = f + p(q, 3) + t * fb_scratch(n)
+    var own = f.unsafe_offset(p(q, 3)).unsafe_offset(t * fb_scratch(n))
     var u = own
     if p(q, 7) == FBR_FIRST:
-        u = s + Int(words[DQ_X]) + t * n
+        u = s.unsafe_offset(Int(words[unsafe_offset=DQ_X])).unsafe_offset(t * n)
     elif p(q, 7) == FBR_BEST:
-        u = s + Int(words[DQ_X]) + (((Int(s[DS_STEP]) - 1) & 1) * members + Int(s[DS_BEST])) * n
-    var x = own + n
-    de_position(u, f + p(q, 1), words, x)
+        u = s.unsafe_offset(Int(words[unsafe_offset=DQ_X])).unsafe_offset((((Int(s[unsafe_offset=DS_STEP]) - 1) & 1) * members + Int(s[unsafe_offset=DS_BEST])) * n)
+    var x = own.unsafe_offset(n)
+    de_position(u, f.unsafe_offset(p(q, 1)), words, x)
     for j in range(n):  # small-loop(the parameters)
         var lo = _get_d(f, p(q, 4) + 2 * j)
         var hi = _get_d(f, p(q, 4) + 2 * (n + j))
         var v = lo
         if not deq(lo, hi):
-            v = dmin(hi, dmax(lo, f32_to_f64_bits(UInt64(bitcast[DType.uint32](x[j])))))
+            v = dmin(hi, dmax(lo, f32_to_f64_bits(UInt64(bitcast[DType.uint32](x[unsafe_offset=j])))))
         _put_d(f, row + 2 * ldi(f, p(q, 5) + j), v)
 
 
@@ -141,26 +141,26 @@ def fb_take_unit(t: Int, f: FP, q: IP):
     """q = [Q, S, WS, REC, nb, ROWS, wide, COUNT, FIRST]; t = member: its value in the first population (FIRST), or its trial against it: the
     better one into the other half of the population (SciPy's rule: a trial as good is taken)."""
     var words = _ints(f, p(q, 0))
-    var s = f + p(q, 1)
-    if p(q, 8) == 0 and s[DS_DONE] != Float32(0):
+    var s = f.unsafe_offset(p(q, 1))
+    if p(q, 8) == 0 and s[unsafe_offset=DS_DONE] != Float32(0):
         return
     var lost = D64_ZERO
     var value = bitcast[DType.float32](f64_to_f32_bits(_summed(f, p(q, 3), p(q, 4), p(q, 5), p(q, 6), p(q, 7), t, lost)))
-    var n = Int(words[DQ_N])
-    var members = Int(words[DQ_MEMBERS])
-    var values = s + Int(words[DQ_E])
-    values[2 * members + t] = Float32(1)  # counted by the fold
+    var n = Int(words[unsafe_offset=DQ_N])
+    var members = Int(words[unsafe_offset=DQ_MEMBERS])
+    var values = s.unsafe_offset(Int(words[unsafe_offset=DQ_E]))
+    values[unsafe_offset=2 * members + t] = Float32(1)  # counted by the fold
     if p(q, 8) != 0:
-        values[t] = value
+        values[unsafe_offset=t] = value
         return
-    var old = (Int(s[DS_STEP]) - 1) & 1
-    var mine = values[old * members + t]
-    var places = s + Int(words[DQ_X])
-    var trial = f + p(q, 2) + t * fb_scratch(n)
+    var old = (Int(s[unsafe_offset=DS_STEP]) - 1) & 1
+    var mine = values[unsafe_offset=old * members + t]
+    var places = s.unsafe_offset(Int(words[unsafe_offset=DQ_X]))
+    var trial = f.unsafe_offset(p(q, 2)).unsafe_offset(t * fb_scratch(n))
     var accept = value <= mine
-    values[(1 - old) * members + t] = value if accept else mine
+    values[unsafe_offset=(1 - old) * members + t] = value if accept else mine
     for j in range(n):  # small-loop(the parameters)
-        places[((1 - old) * members + t) * n + j] = trial[j] if accept else places[(old * members + t) * n + j]
+        places[unsafe_offset=((1 - old) * members + t) * n + j] = trial[unsafe_offset=j] if accept else places[unsafe_offset=(old * members + t) * n + j]
 
 
 def fb_sum_unit(t: Int, f: FP, q: IP):
@@ -188,8 +188,8 @@ def run_fb_unit[OP: Int](t: Int, f: FP, q: IP):
     else:
         # evolve_body's own four, over q = [Q, A, S]
         var words = _ints(f, p(q, 0))
-        var a = f + p(q, 1)
-        var s = f + p(q, 2)
+        var a = f.unsafe_offset(p(q, 1))
+        var s = f.unsafe_offset(p(q, 2))
         comptime if OP == FB_FOLD:
             de_fold_unit(t, a, words, s, s)
         elif OP == FB_MEAN:

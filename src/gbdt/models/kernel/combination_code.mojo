@@ -83,9 +83,9 @@ def combination_code_kernel(
     var n_raw = Int(n_raw_in)
     var m = Int(m_in)
     var g = Int(g_in)
-    var mi = members_i + Int(member_off_in) * COMB_MEMBER_WORDS
-    var mf = members_f + Int(member_off_in)
-    var tp = tuples + Int(tuple_off_in)
+    var mi = members_i.unsafe_offset(Int(member_off_in) * COMB_MEMBER_WORDS)
+    var mf = members_f.unsafe_offset(Int(member_off_in))
+    var tp = tuples.unsafe_offset(Int(tuple_off_in))
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
@@ -95,7 +95,7 @@ def combination_code_kernel(
         if code < 0:
             _flag_bad(bad, -(code + 1), r)
             code = g
-        codes[r] = UInt32(code)
+        codes[unsafe_offset=r] = UInt32(code)
         r += stride
 
 
@@ -117,7 +117,7 @@ def combination_value_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
-        dst[base + r] = _simple_value(meta_i, meta_f, counts, t, Int(codes[r]))
+        dst[unsafe_offset=base + r] = _simple_value(meta_i, meta_f, counts, t, Int(codes[unsafe_offset=r]))
         r += stride
 
 
@@ -139,9 +139,9 @@ def combination_tuples_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
-        var gid = Int(group_ids[r])
+        var gid = Int(group_ids[unsafe_offset=r])
         if gid < g:
-            tuples[gid * m + j] = member_codes[r]
+            tuples[unsafe_offset=gid * m + j] = member_codes[unsafe_offset=r]
         r += stride
 
 

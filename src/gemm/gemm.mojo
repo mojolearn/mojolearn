@@ -166,23 +166,23 @@ def apple_gemm_nt_tiled_kernel[TM: Int, TN: Int, RM: Int, RN: Int](
             var r = t // GNT_KT
             var c = t - r * GNT_KT
             var gi = i0 + r
-            xs[t] = ftz(x[gi * k + p0 + c]) if (gi < m and c < kt) else Float32(0.0)
+            xs[unsafe_offset=t] = ftz(x[unsafe_offset=gi * k + p0 + c]) if (gi < m and c < kt) else Float32(0.0)
             t += THREADS
         t = tid
         while t < TN * GNT_KT:
             var r = t // GNT_KT
             var c = t - r * GNT_KT
             var gj = j0 + r
-            ys[t] = ftz(y[gj * k + p0 + c]) if (gj < n and c < kt) else Float32(0.0)
+            ys[unsafe_offset=t] = ftz(y[unsafe_offset=gj * k + p0 + c]) if (gj < n and c < kt) else Float32(0.0)
             t += THREADS
         barrier()
         for pp in range(kt):
             var a = Array[Float32, RM](fill=Float32(0.0))
             var b = Array[Float32, RN](fill=Float32(0.0))
             comptime for rr in range(RM):
-                a[rr] = xs[(ty_ * RM + rr) * GNT_KT + pp]
+                a[rr] = xs[unsafe_offset=(ty_ * RM + rr) * GNT_KT + pp]
             comptime for cc in range(RN):
-                b[cc] = ys[(tx_ * RN + cc) * GNT_KT + pp]
+                b[cc] = ys[unsafe_offset=(tx_ * RN + cc) * GNT_KT + pp]
             comptime for rr in range(RM):
                 comptime for cc in range(RN):
                     acc[rr * RN + cc] = rtf_mul_add(a[rr], b[cc], acc[rr * RN + cc])
@@ -193,7 +193,7 @@ def apple_gemm_nt_tiled_kernel[TM: Int, TN: Int, RM: Int, RN: Int](
             var i = i0 + ty_ * RM + rr
             var j = j0 + tx_ * RN + cc
             if i < m and j < n:
-                z[i * n + j] = ftz(Float32(0.0) + ftz(acc[rr * RN + cc]))
+                z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[rr * RN + cc]))
 
 
 # TOMBSTONE: MOJOLEARN_APPLE_GEMM_NT_MMA_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at ea1e949b3d.
@@ -260,8 +260,8 @@ def apple_gemm_nt_mma_kernel(
         ea = _admit_warp_min(ea)
         eb = _admit_warp_min(eb)
         if lane == 0:
-            wmin[sg] = ea
-            wmin[NSG + sg] = eb
+            wmin[unsafe_offset=sg] = ea
+            wmin[unsafe_offset=NSG + sg] = eb
         barrier()
         if w + 1 < windows:
             var k1 = k0 + KB
@@ -270,8 +270,8 @@ def apple_gemm_nt_mma_kernel(
         var bea = UInt32(0xFF)
         var beb = UInt32(0xFF)
         comptime for q in range(NSG):
-            bea = min(bea, wmin[q])
-            beb = min(beb, wmin[NSG + q])
+            bea = min(bea, wmin[unsafe_offset=q])
+            beb = min(beb, wmin[unsafe_offset=NSG + q])
         var admitted = exact_ok and chunk == KB and (bea + beb) >= UInt32(GEMM_ADMIT_EXP_SUM)
         if not admitted:
             exact_ok = False
@@ -280,19 +280,19 @@ def apple_gemm_nt_mma_kernel(
                 var af = Array[_AMMA_M64, FM](fill=_AMMA_M64(0))
                 var bf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
                 comptime for fm in range(FM):
-                    af[fm] = _amma_load_t(at + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                    af[fm] = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
                 comptime for fq in range(FN):
-                    bf[fq] = _amma_load_t(bt + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                    bf[fq] = _amma_load_t(bt.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
                 comptime for fm in range(FM):
                     comptime for fq in range(FN):
                         acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
         else:
             for p in range(chunk):
                 comptime for fm in range(FM):
-                    var av = at[p * AST + (sgm * FM + fm) * 8 + frow]
+                    var av = at[unsafe_offset=p * AST + (sgm * FM + fm) * 8 + frow]
                     comptime for fq in range(FN):
                         comptime for e in range(2):
-                            var bv = bt[((sgn * FN + fq) * 8 + fcol + e) * BST + p]
+                            var bv = bt[unsafe_offset=((sgn * FN + fq) * 8 + fcol + e) * BST + p]
                             acc[fm * FN + fq][e] = rtf_mul_add(av, bv, acc[fm * FN + fq][e])
         barrier()
     comptime for fm in range(FM):
@@ -302,9 +302,9 @@ def apple_gemm_nt_mma_kernel(
                 var j = n0 + (sgn * FN + fq) * 8 + fcol + e
                 if i < m and j < n:
                     comptime if is_defined["MOJOLEARN_APPLE_GEMM_NT_MMA_SABOTAGE"]():
-                        z[i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e])) * Float32(1.0000001)
+                        z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e])) * Float32(1.0000001)
                     else:
-                        z[i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e]))
+                        z[unsafe_offset=i * n + j] = ftz(Float32(0.0) + ftz(acc[fm * FN + fq][e]))
 
 
 def pinned_gemv_n_kernel(
@@ -376,14 +376,14 @@ def pinned_gemv_n_tiled_kernel(
         while t < total:
             var r = t // kt
             var c = t - r * kt
-            xs[r * GEMV_TILE_STRIDE + c] = ftz(x.unsafe_load((i0 + r) * k + p0 + c))
+            xs[unsafe_offset=r * GEMV_TILE_STRIDE + c] = ftz(x.unsafe_load((i0 + r) * k + p0 + c))
             t += GEMV_TILE_ROWS
         if tid < kt:
-            ys[tid] = ftz(y.unsafe_load(p0 + tid))
+            ys[unsafe_offset=tid] = ftz(y.unsafe_load(p0 + tid))
         barrier()
         if tid < rows:
             for pp in range(kt):
-                acc = rtf_mul_add(xs[tid * GEMV_TILE_STRIDE + pp], ys[pp], acc)
+                acc = rtf_mul_add(xs[unsafe_offset=tid * GEMV_TILE_STRIDE + pp], ys[unsafe_offset=pp], acc)
         barrier()
         p0 += GEMV_TILE_K
     if i < m:
@@ -597,11 +597,11 @@ def fast_gram_output_rows(
     var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failed.unsafe_ptr())
     def task(rank: Int) {imm sp, imm fp, imm m, imm k}:
         try:
-            ref s = sp[rank]
+            ref s = sp[unsafe_offset=rank]
             gemm_nt(s.ctx, s.output, s.rows, s.xt, s.width, m, k)
             s.ctx.synchronize()
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(task, owners)
     for rank in range(owners):  # driver-loop: over the plan's device shards
         if failed[rank] != 0:

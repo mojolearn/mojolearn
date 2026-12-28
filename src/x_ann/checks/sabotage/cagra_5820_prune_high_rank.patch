@@ -3,17 +3,17 @@ index cfa4d7b2c3..8bbe847eca 100644
 --- a/x_ann/cagra_device.mojo
 +++ b/x_ann/cagra_device.mojo
 @@ -327,18 +327,18 @@ def prune_kernel[KMAX: Int](n: Int32, kdeg: Int32, deg: Int32, knn: I32P, pruned
-                 while q >= 0 and (keys[q] >> UInt64(32)) == idb:
-                     var r2 = Int(keys[q] & UInt64(0xFFFFFFFF))
-                     var c2 = cnt[r2]
+                 while q >= 0 and (keys[unsafe_offset=q] >> UInt64(32)) == idb:
+                     var r2 = Int(keys[unsafe_offset=q] & UInt64(0xFFFFFFFF))
+                     var c2 = cnt[unsafe_offset=r2]
 -                    if c2 < Int32(0xFFFF) and (c2 < mc or (c2 == mc and r2 < r)):
 +                    if c2 < Int32(0xFFFF) and (c2 < mc or (c2 == mc and r2 > r)):
                          rep = False
                      q -= 1
                  q = pos + 1
-                 while q < k and (keys[q] >> UInt64(32)) == idb:
-                     var r2 = Int(keys[q] & UInt64(0xFFFFFFFF))
-                     var c2 = cnt[r2]
+                 while q < k and (keys[unsafe_offset=q] >> UInt64(32)) == idb:
+                     var r2 = Int(keys[unsafe_offset=q] & UInt64(0xFFFFFFFF))
+                     var c2 = cnt[unsafe_offset=r2]
 -                    if c2 < Int32(0xFFFF) and (c2 < mc or (c2 == mc and r2 < r)):
 +                    if c2 < Int32(0xFFFF) and (c2 < mc or (c2 == mc and r2 > r)):
                          rep = False
@@ -28,8 +28,8 @@ index cfa4d7b2c3..8bbe847eca 100644
          if kk == U64_MAX:
              _ = Atomic.fetch_add(short, Int32(1))
          else:
--            pruned.unsafe_store(a * dg + o, ids[Int(kk & UInt64(0xFFFFFFFF))])
-+            pruned.unsafe_store(a * dg + o, ids[0xFFFFFFFF - Int(kk & UInt64(0xFFFFFFFF))])
+-            pruned.unsafe_store(a * dg + o, ids[unsafe_offset=Int(kk & UInt64(0xFFFFFFFF))])
++            pruned.unsafe_store(a * dg + o, ids[unsafe_offset=0xFFFFFFFF - Int(kk & UInt64(0xFFFFFFFF))])
          o += PRUNE_TPB
  
  
@@ -45,4 +45,4 @@ index c7cf98ff05..2a351fae46 100644
 +                    if cnt[k] < 0xFFFF and (best < 0 or cnt[k] <= cnt[best]):
                          best = k
                  if best < 0:
-                     sp[a] = Int32(1)
+                     sp[unsafe_offset=a] = Int32(1)

@@ -8,5 +8,5 @@ diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 -        factor = div(pdo, SC_LN2)
 +        factor = mul(pdo, SC_LN2)  # SABOTAGE faults-scorecard-pdo-factor (lane faults, 2026-12-06): pdo_odds factor = pdo ln 2 for pdo / ln 2, scorecard_points (and the scorecard_score built on them) move, both columns (shared body)
          offset = sub(points0, mul(factor, logf(odds)))
-     scale[0] = factor
-     scale[1] = offset
+     scale[unsafe_offset=0] = factor
+     scale[unsafe_offset=1] = offset

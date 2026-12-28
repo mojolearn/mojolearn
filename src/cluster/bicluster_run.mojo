@@ -316,7 +316,7 @@ def _by_lanczos[DEVICE: Bool](mut kit: DKit, a: Int, count: Int, options: Biclus
     var order = kit.zeros(count, 1)
     var picks = kit.ptr(order)
     for c in range(count):  # small-loop(the few kept pairs)
-        picks[c] = Float32(held - 1 - c)
+        picks[unsafe_offset=c] = Float32(held - 1 - c)
     var taken = kit.take_rows(ascending, order)
     var signs = kit.absmax_signs(taken, False)
     var found = kit.ew(DK_MUL, taken, signs)
@@ -426,7 +426,7 @@ def _best_piecewise(mut kit: DKit, route: DeviceRoute, vectors: Int, best: Int, 
             if not taken[v] and (least < 0 or spread[v] < spread[least]):
                 least = v
         taken[least] = True
-        chosen[s] = Float32(least)
+        chosen[unsafe_offset=s] = Float32(least)
     return kit.take_rows(vectors, order)
 
 

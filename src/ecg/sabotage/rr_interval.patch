@@ -5,8 +5,8 @@ diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
      for q in range(1, n_beats):  # successive beats, in order
          var v: UInt64
          comptime if T == DType.int32:
--            v = dfrom_int(Int(row[q]) - Int(row[q - 1]))
-+            v = dfrom_int(Int(row[q]) - Int(row[q - 1]) + 1)  # SABOTAGE faults-ecg-rr-interval (lane faults, 2026-12-06): every RR interval one sample long, both columns (calc_rr)
+-            v = dfrom_int(Int(row[unsafe_offset=q]) - Int(row[unsafe_offset=q - 1]))
++            v = dfrom_int(Int(row[unsafe_offset=q]) - Int(row[unsafe_offset=q - 1]) + 1)  # SABOTAGE faults-ecg-rr-interval (lane faults, 2026-12-06): every RR interval one sample long, both columns (calc_rr)
          else:
-             v = dsub(rebind[UInt64](row[q]), rebind[UInt64](row[q - 1]))
+             v = dsub(rebind[UInt64](row[unsafe_offset=q]), rebind[UInt64](row[unsafe_offset=q - 1]))
          comptime if TO_SAMPLES:

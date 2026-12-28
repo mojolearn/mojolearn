@@ -74,10 +74,10 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     def transpose(u: Int) {imm xr, imm xc, imm n, imm d, imm cchunk, imm np_}:
         for c in range(u * cchunk, min(d, (u + 1) * cchunk)):  # native data loop (this task's columns)
             for r in range(n):  # native data loop (one column's rows)
-                var v = xr[r * d + c]
-                xc[c * n + r] = v
+                var v = xr[unsafe_offset=r * d + c]
+                xc[unsafe_offset=c * n + r] = v
                 if v != v:
-                    np_[u] = Int32(1)
+                    np_[unsafe_offset=u] = Int32(1)
 
     host_parallelize(transpose, ctasks)
     for u in range(ctasks):  # small-loop(tasks: at most the core count)
@@ -102,11 +102,11 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     # appends 0, then each tree's end): word t + 1 is tree t's end. Reading word t wrote the starts shifted by one, so
     # offsets[n_trees] was the last tree's start, not the node count (survx_rsf_check: "rsf fit: node count 61").
     for t in range(n_trees + 1):  # driver-loop: over the fitted trees' boundaries
-        offsets[t] = forest.offsets[t]
+        offsets[unsafe_offset=t] = forest.offsets[t]
     for k in range(total):  # driver-loop: over the forest's nodes (structure copies)
-        colid[k] = forest.colid[k]
-        quesval[k] = forest.quesval[k]
-        left[k] = forest.left_child[k]
+        colid[unsafe_offset=k] = forest.colid[k]
+        quesval[unsafe_offset=k] = forest.quesval[k]
+        left[unsafe_offset=k] = forest.left_child[k]
     var w = 2 * slots
     var shares = RF32(unsafe_from_address=Int(forest.leaves.unsafe_ptr()))
     var curves = RF32(unsafe_from_address=a[6])
@@ -115,14 +115,14 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
     def leaf_task(u: Int) {imm shares, imm curves, imm left, imm total, imm w, imm slots, imm nchunk}:
         for t in range(u * nchunk, min(total, (u + 1) * nchunk)):  # native data loop (this task's nodes: F4)
-            if Int(left[t]) == -1:
-                rsf_leaf_curves(shares + t * w, curves + t * w, slots)
+            if Int(left[unsafe_offset=t]) == -1:
+                rsf_leaf_curves(shares.unsafe_offset(t * w), curves.unsafe_offset(t * w), slots)
             else:
                 for k in range(w):  # small-loop(over one node's curve words)
-                    curves[t * w + k] = Float32(0)
+                    curves[unsafe_offset=t * w + k] = Float32(0)
 
     host_parallelize(leaf_task, ntasks)
-    RF32(unsafe_from_address=a[7])[FI_NODES] = Float32(total)
+    RF32(unsafe_from_address=a[7])[unsafe_offset=FI_NODES] = Float32(total)
     _ = forest^
 
 
@@ -184,7 +184,7 @@ def rsf_oob_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             try:
                 var draw = host_sampled_rows(seed, tree, True, n, sampled)
                 for i in range(len(draw)):  # native data loop (one tree's draw)
-                    mp[tree * n + Int(draw[i])] = UInt8(1)
+                    mp[unsafe_offset=tree * n + Int(draw[i])] = UInt8(1)
             except:
                 pass  # an unweighted bootstrap draw of `sampled` >= 1 rows does not raise
 
@@ -199,8 +199,8 @@ def rsf_oob_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
     def leaf_risk(u: Int) {imm rp, imm curves, imm left, imm nodes, imm w, imm slots, imm nchunk}:
         for t in range(u * nchunk, min(nodes, (u + 1) * nchunk)):  # native data loop (this task's nodes: F7)
-            if Int(left[t]) == -1:
-                rp[t] = rsf_leaf_risk(curves + t * w, slots)
+            if Int(left[unsafe_offset=t]) == -1:
+                rp[unsafe_offset=t] = rsf_leaf_risk(curves.unsafe_offset(t * w), slots)
 
     host_parallelize(leaf_risk, ntasks)
     rf_host_oob_rows(a[1], a[2], a[3], a[4], Int(risk.unsafe_ptr()), n_trees, 1, Int(masks.unsafe_ptr()), a[0], True,

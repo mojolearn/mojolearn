@@ -142,7 +142,7 @@ def chol_strip_diag_kernel(
     word, every write is the same `ftz(...)`. On a failing pivot the column
     is left unwritten, as there; the lower cells are copied back either way
     (an unwritten cell goes back as the word it was loaded as)."""
-    if info[0] != Int32(0):
+    if info[unsafe_offset=0] != Int32(0):
         return
     var n = Int(n_in)
     var j0 = Int(j0_in)
@@ -159,40 +159,40 @@ def chol_strip_diag_kernel(
         var r = idx // w
         var c = idx % w
         if c <= r:
-            s[r * CS_DST + c] = a[(j0 + r) * n + j0 + c]
+            s[unsafe_offset=r * CS_DST + c] = a[unsafe_offset=(j0 + r) * n + j0 + c]
     if tid == 0:
-        flag[0] = Int32(0)
+        flag[unsafe_offset=0] = Int32(0)
     barrier()
     for c in range(w):
         if tid == 0:
-            var d = ftz(s[c * CS_DST + c])
+            var d = ftz(s[unsafe_offset=c * CS_DST + c])
             for k in range(c):
-                var v = ftz(s[c * CS_DST + k])
+                var v = ftz(s[unsafe_offset=c * CS_DST + k])
                 d = ftz(identical_mul_add(-v, v, d))
             if not (d > Float32(0.0)):
-                info[0] = Int32(j0 + c + 1)
-                flag[0] = Int32(1)
+                info[unsafe_offset=0] = Int32(j0 + c + 1)
+                flag[unsafe_offset=0] = Int32(1)
             else:
-                s[c * CS_DST + c] = ftz(identical_sqrt(d))
+                s[unsafe_offset=c * CS_DST + c] = ftz(identical_sqrt(d))
         barrier()
-        if flag[0] != Int32(0):
+        if flag[unsafe_offset=0] != Int32(0):
             break
-        var ljj = ftz(s[c * CS_DST + c])
+        var ljj = ftz(s[unsafe_offset=c * CS_DST + c])
         var i = c + 1 + tid
         while i < w:
-            var t = ftz(s[i * CS_DST + c])
+            var t = ftz(s[unsafe_offset=i * CS_DST + c])
             for k in range(c):
-                var lrk = ftz(s[i * CS_DST + k])
-                var lck = ftz(s[c * CS_DST + k])
+                var lrk = ftz(s[unsafe_offset=i * CS_DST + k])
+                var lck = ftz(s[unsafe_offset=c * CS_DST + k])
                 t = ftz(identical_mul_add(-lrk, lck, t))
-            s[i * CS_DST + c] = ftz(identical_div(t, ljj))
+            s[unsafe_offset=i * CS_DST + c] = ftz(identical_div(t, ljj))
             i += width
         barrier()
     for idx in range(tid, w * w, width):
         var r = idx // w
         var c = idx % w
         if c <= r:
-            a[(j0 + r) * n + j0 + c] = s[r * CS_DST + c]
+            a[unsafe_offset=(j0 + r) * n + j0 + c] = s[unsafe_offset=r * CS_DST + c]
 
 
 def chol_strip_trsm_kernel(
@@ -206,7 +206,7 @@ def chol_strip_trsm_kernel(
     row, the factored diagonal block in shared memory and the row's solved
     values in registers (each is the word the reference stores and then
     reads back). Returns at once when `info` is already set."""
-    if info[0] != Int32(0):
+    if info[unsafe_offset=0] != Int32(0):
         return
     var n = Int(n_in)
     var j0 = Int(j0_in)
@@ -219,7 +219,7 @@ def chol_strip_trsm_kernel(
         var r = idx // CS_NB
         var c = idx % CS_NB
         if c <= r:
-            s[r * CS_DST + c] = a[(j0 + r) * n + j0 + c]
+            s[unsafe_offset=r * CS_DST + c] = a[unsafe_offset=(j0 + r) * n + j0 + c]
     barrier()
     var row = Int(block_idx.x) * Int(block_dim.x) + tid
     if row >= n_trail:
@@ -227,11 +227,11 @@ def chol_strip_trsm_kernel(
     var base = (j0 + CS_NB + row) * n + j0
     var y = Array[Float32, CS_NB](fill=Float32(0.0))
     comptime for c in range(CS_NB):
-        var t = ftz(a[base + c])
+        var t = ftz(a[unsafe_offset=base + c])
         comptime for k in range(c):
-            t = ftz(identical_mul_add(-y[k], ftz(s[c * CS_DST + k]), t))
-        y[c] = ftz(identical_div(t, ftz(s[c * CS_DST + c])))
-        a[base + c] = y[c]
+            t = ftz(identical_mul_add(-y[k], ftz(s[unsafe_offset=c * CS_DST + k]), t))
+        y[c] = ftz(identical_div(t, ftz(s[unsafe_offset=c * CS_DST + c])))
+        a[unsafe_offset=base + c] = y[c]
 
 
 def chol_strip_update_kernel[GUARD: Bool](
@@ -250,7 +250,7 @@ def chol_strip_update_kernel[GUARD: Bool](
     from col0); a tile wholly above the diagonal returns at once. GUARD:
     return at once when `info` is already set."""
     comptime if GUARD:
-        if info[0] != Int32(0):
+        if info[unsafe_offset=0] != Int32(0):
             return
     var n = Int(n_in)
     var col0 = Int(col0_in)
@@ -281,13 +281,13 @@ def chol_strip_update_kernel[GUARD: Bool](
             var i = r0 + ty + 16 * ii
             var j = c0 + tx + 16 * jj
             if i < n and j < col_end and j <= i:
-                c[ii * 4 + jj] = a[i * n + j]
+                c[ii * 4 + jj] = a[unsafe_offset=i * n + j]
     var ra = Array[Float32, 8](fill=Float32(0.0))
     var rb = Array[Float32, 8](fill=Float32(0.0))
     comptime for q in range(8):
         var m = lm + 8 * q
-        ra[q] = a[(r0 + m) * n + p_lo * CS_NB + lk] if r0 + m < n else Float32(0.0)
-        rb[q] = a[(c0 + m) * n + p_lo * CS_NB + lk] if c0 + m < n else Float32(0.0)
+        ra[q] = a[unsafe_offset=(r0 + m) * n + p_lo * CS_NB + lk] if r0 + m < n else Float32(0.0)
+        rb[q] = a[unsafe_offset=(c0 + m) * n + p_lo * CS_NB + lk] if c0 + m < n else Float32(0.0)
     for p in range(p_lo, p_hi):
         var ea = UInt32(0xFF)
         var eb = UInt32(0xFF)
@@ -295,8 +295,8 @@ def chol_strip_update_kernel[GUARD: Bool](
             var m = lm + 8 * q
             var va = ftz(ra[q])
             var vb = ftz(rb[q])
-            As[lk * CS_ST + m] = va
-            Bs[lk * CS_ST + m] = vb
+            As[unsafe_offset=lk * CS_ST + m] = va
+            Bs[unsafe_offset=lk * CS_ST + m] = vb
             comptime if CS_ADMIT:
                 var xa = _cs_exp_nz(va)
                 var xb = _cs_exp_nz(vb)
@@ -306,21 +306,21 @@ def chol_strip_update_kernel[GUARD: Bool](
             ea = _admit_warp_min(ea)
             eb = _admit_warp_min(eb)
             if tid % WARP_SIZE == 0:
-                wmin[tid // WARP_SIZE] = ea
-                wmin[8 + tid // WARP_SIZE] = eb
+                wmin[unsafe_offset=tid // WARP_SIZE] = ea
+                wmin[unsafe_offset=8 + tid // WARP_SIZE] = eb
         barrier()
         if p + 1 < p_hi:
             comptime for q in range(8):
                 var m = lm + 8 * q
-                ra[q] = a[(r0 + m) * n + (p + 1) * CS_NB + lk] if r0 + m < n else Float32(0.0)
-                rb[q] = a[(c0 + m) * n + (p + 1) * CS_NB + lk] if c0 + m < n else Float32(0.0)
+                ra[q] = a[unsafe_offset=(r0 + m) * n + (p + 1) * CS_NB + lk] if r0 + m < n else Float32(0.0)
+                rb[q] = a[unsafe_offset=(c0 + m) * n + (p + 1) * CS_NB + lk] if c0 + m < n else Float32(0.0)
         var admitted = False
         comptime if CS_ADMIT:
             var bea = UInt32(0xFF)
             var beb = UInt32(0xFF)
             comptime for s in range(CS_NW):
-                bea = wmin[s] if wmin[s] < bea else bea
-                beb = wmin[8 + s] if wmin[8 + s] < beb else beb
+                bea = wmin[unsafe_offset=s] if wmin[unsafe_offset=s] < bea else bea
+                beb = wmin[unsafe_offset=8 + s] if wmin[unsafe_offset=8 + s] < beb else beb
             admitted = (bea + beb) >= UInt32(GEMM_ADMIT_EXP_SUM)
         var acc = Array[Float32, 16](fill=Float32(0.0))
         if admitted:
@@ -328,8 +328,8 @@ def chol_strip_update_kernel[GUARD: Bool](
                 var av = Array[Float32, 4](fill=Float32(0.0))
                 var bv = Array[Float32, 4](fill=Float32(0.0))
                 comptime for ii in range(4):
-                    av[ii] = As[k * CS_ST + ty + 16 * ii]
-                    bv[ii] = Bs[k * CS_ST + tx + 16 * ii]
+                    av[ii] = As[unsafe_offset=k * CS_ST + ty + 16 * ii]
+                    bv[ii] = Bs[unsafe_offset=k * CS_ST + tx + 16 * ii]
                 comptime for ii in range(4):
                     comptime for jj in range(4):
                         acc[ii * 4 + jj] = _cs_bare_step(av[ii], bv[jj], acc[ii * 4 + jj])
@@ -338,8 +338,8 @@ def chol_strip_update_kernel[GUARD: Bool](
                 var av = Array[Float32, 4](fill=Float32(0.0))
                 var bv = Array[Float32, 4](fill=Float32(0.0))
                 comptime for ii in range(4):
-                    av[ii] = As[k * CS_ST + ty + 16 * ii]
-                    bv[ii] = Bs[k * CS_ST + tx + 16 * ii]
+                    av[ii] = As[unsafe_offset=k * CS_ST + ty + 16 * ii]
+                    bv[ii] = Bs[unsafe_offset=k * CS_ST + tx + 16 * ii]
                 comptime for ii in range(4):
                     comptime for jj in range(4):
                         acc[ii * 4 + jj] = _tuned_step(av[ii], bv[jj], acc[ii * 4 + jj])
@@ -354,4 +354,4 @@ def chol_strip_update_kernel[GUARD: Bool](
             var i = r0 + ty + 16 * ii
             var j = c0 + tx + 16 * jj
             if i < n and j < col_end and j <= i:
-                a[i * n + j] = c[ii * 4 + jj]
+                a[unsafe_offset=i * n + j] = c[ii * 4 + jj]

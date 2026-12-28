@@ -276,7 +276,7 @@ def _rank_of(sorted_keys: TreeU64Ptr, count: Int, key: UInt64) -> Int:
     var hi = count
     while lo < hi:
         var mid = (lo + hi) // 2
-        if sorted_keys[mid] < key:
+        if sorted_keys[unsafe_offset=mid] < key:
             lo = mid + 1
         else:
             hi = mid
@@ -310,20 +310,20 @@ def tree_ctr_refine_host(
 
     def fill(unit: Int) {imm chunk, imm n_rows, imm kp, imm base_ids, imm codes, imm radix}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            kp[r] = UInt64(codes[r]) * radix + UInt64(base_ids[r])
+            kp[unsafe_offset=r] = UInt64(codes[unsafe_offset=r]) * radix + UInt64(base_ids[unsafe_offset=r])
 
     host_parallelize(fill, units)
 
     var distinct = List[UInt64](unsafe_uninit_length=max(n_rows, 1))
     var dp = TreeU64Ptr(unsafe_from_address=Int(distinct.unsafe_ptr()))
     for r in range(n_rows):
-        dp[r] = kp[r]
+        dp[unsafe_offset=r] = kp[unsafe_offset=r]
     var span = Span(unsafe_ptr=dp, length=n_rows)
     sort(span)
     var count = 0
     for r in range(n_rows):
-        if r == 0 or dp[r] != dp[r - 1]:
-            dp[count] = dp[r]
+        if r == 0 or dp[unsafe_offset=r] != dp[unsafe_offset=r - 1]:
+            dp[unsafe_offset=count] = dp[unsafe_offset=r]
             count += 1
     var levels = 1
     var remaining = count
@@ -337,7 +337,7 @@ def tree_ctr_refine_host(
 
     def rank(unit: Int) {imm rank_chunk, imm n_rows, imm kp, imm dp, imm ip, imm count}:
         for r in range(unit * rank_chunk, min((unit + 1) * rank_chunk, n_rows)):
-            ip[r] = UInt32(_rank_of(dp, count, kp[r]))
+            ip[unsafe_offset=r] = UInt32(_rank_of(dp, count, kp[unsafe_offset=r]))
 
     host_parallelize(rank, rank_units)
     # the scratch lists are read through raw pointers above
@@ -391,11 +391,11 @@ def tree_ctr_borders_into(
     var hits = List[Float32](length=max(group_count, 1), fill=Float32(0.0))
     var param = UInt32(param_id)
     for i in range(n_rows):
-        var row = Int(order[i])
-        var g = Int(ids[row])
-        dst[row] = (hits[g] + prior_num) / (before[g] + prior_denom)
+        var row = Int(order[unsafe_offset=i])
+        var g = Int(ids[unsafe_offset=row])
+        dst[unsafe_offset=row] = (hits[g] + prior_num) / (before[g] + prior_denom)
         before[g] += Float32(1.0)
-        if UInt32(binarized_target[row]) > param:
+        if UInt32(binarized_target[unsafe_offset=row]) > param:
             hits[g] += Float32(1.0)
 
 
@@ -411,10 +411,10 @@ def tree_ctr_freq_into(
     (n + prior_denom)`, the integer count converted to Float32 once."""
     var counts = List[Int](length=max(group_count, 1), fill=0)
     for r in range(n_rows):
-        counts[Int(ids[r])] += 1
+        counts[Int(ids[unsafe_offset=r])] += 1
     var total = Float32(n_rows)
     for r in range(n_rows):
-        dst[r] = (Float32(counts[Int(ids[r])]) + prior_num) / (
+        dst[unsafe_offset=r] = (Float32(counts[Int(ids[unsafe_offset=r])]) + prior_num) / (
             total + prior_denom
         )
 
@@ -489,19 +489,19 @@ def tree_ctr_level_host(
 
     def one(k: Int) {imm op, imm bp, imm base_count, imm tp, imm pp, imm np, imm dnp, imm codes_p, imm cards_p, imm order, imm binarized_target, imm n_rows, imm n_cfg}:
         var groups = tree_ctr_refine_host(
-            bp, base_count, codes_p[k], cards_p[k], n_rows, False
+            bp, base_count, codes_p[unsafe_offset=k], cards_p[unsafe_offset=k], n_rows, False
         )
         var gp = TreeU32Ptr(unsafe_from_address=Int(groups.ids.unsafe_ptr()))
         for c in range(n_cfg):
-            var dst = op + (k * n_cfg + c) * n_rows
-            if tp[c] == CTR_BORDERS:
+            var dst = op.unsafe_offset((k * n_cfg + c) * n_rows)
+            if tp[unsafe_offset=c] == CTR_BORDERS:
                 tree_ctr_borders_into(
                     gp, groups.count, order, binarized_target, n_rows,
-                    np[c], dnp[c], pp[c], dst,
+                    np[unsafe_offset=c], dnp[unsafe_offset=c], pp[unsafe_offset=c], dst,
                 )
             else:
                 tree_ctr_freq_into(
-                    gp, groups.count, n_rows, np[c], dnp[c], dst
+                    gp, groups.count, n_rows, np[unsafe_offset=c], dnp[unsafe_offset=c], dst
                 )
         _ = len(groups.ids)
 
@@ -680,8 +680,8 @@ def tree_ctr_bins_into(
         for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
             var bin = 0
             for b in range(nb):
-                if values[r] > bp[b]:
+                if values[unsafe_offset=r] > bp[unsafe_offset=b]:
                     bin += 1
-            dst[r] = UInt32(bin)
+            dst[unsafe_offset=r] = UInt32(bin)
 
     host_parallelize(fill, units)

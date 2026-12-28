@@ -22,25 +22,25 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 def xseq_fill_f32(dst: _F32P, count: Int, value: Float32):
     """`np.full(count, value, dtype=float32)` into `dst`."""
     for i in range(count):  # native input marshaling: one word per entry
-        dst[i] = value
+        dst[unsafe_offset=i] = value
 
 
 def xseq_codes_f32(src: _I32P, dst: _F32P, count: Int):
     """int32 class codes as the float32 target a recurrent loss reads."""
     for i in range(count):  # native input marshaling: one class code per row
-        dst[i] = Float32(src[i])
+        dst[unsafe_offset=i] = Float32(src[unsafe_offset=i])
 
 
 def xseq_column_copy_f32(src: _F32P, dst: _F32P, rows: Int, cols: Int, col: Int):
     """`a[:, col]` of a C-ordered (rows, cols) float32 block."""
     for r in range(rows):  # native result publication: one value per row
-        dst[r] = src[r * cols + col]
+        dst[unsafe_offset=r] = src[unsafe_offset=r * cols + col]
 
 
 def xseq_column_copy_i64(src: _F32P, dst: _I64P, rows: Int, cols: Int, col: Int):
     """`a[:, col].astype(np.int64)` (truncation toward zero, as astype)."""
     for r in range(rows):  # native result publication: one value per row
-        dst[r] = Int64(src[r * cols + col])
+        dst[unsafe_offset=r] = Int64(src[unsafe_offset=r * cols + col])
 
 
 def xseq_var_blocks(params: _F32P, endog: _F32P, resid: _F32P, intercept: _F32P, coefs: _F32P,
@@ -50,14 +50,14 @@ def xseq_var_blocks(params: _F32P, endog: _F32P, resid: _F32P, intercept: _F32P,
     blocks transposed) and `fittedvalues = endog[p:] - resid` in float32."""
     if trend:
         for j in range(neqs):  # native result publication: the intercept row
-            intercept[j] = params[j]
+            intercept[unsafe_offset=j] = params[unsafe_offset=j]
     for i in range(lags):  # native result publication: one lag coefficient block per lag
         for a in range(neqs):  # native result publication: the block's rows
             for c in range(neqs):  # native result publication: the block's columns
-                coefs[(i * neqs + a) * neqs + c] = params[(trend + i * neqs + c) * neqs + a]
+                coefs[unsafe_offset=(i * neqs + a) * neqs + c] = params[unsafe_offset=(trend + i * neqs + c) * neqs + a]
     for r in range(rows):  # native result publication: one fitted row per observation
         for c in range(neqs):  # native result publication: one fitted value per variable
-            fitted[r * neqs + c] = endog[(lags + r) * neqs + c] - resid[r * neqs + c]
+            fitted[unsafe_offset=r * neqs + c] = endog[unsafe_offset=(lags + r) * neqs + c] - resid[unsafe_offset=r * neqs + c]
 
 
 # TOMBSTONE: neural_cast_i32_2d (admission helper, merged into the one path) deleted 2026-11-08 by lane a4-admit-sequence-tsa-neural; code recoverable at f7d10d2b09.
@@ -71,7 +71,7 @@ def neural_first_bad_id(ids: _I32P, rows: Int, cols: Int, vocab: Int, target_col
     `ignore`."""
     for r in range(rows):  # native input marshaling: input rows, never a model loop
         for c in range(cols):  # native input marshaling: one id per position
-            var v = Int(ids[r * cols + c])
+            var v = Int(ids[unsafe_offset=r * cols + c])
             if v >= 0 and v < vocab:
                 continue
             if target_column >= 0 and c == target_column and v == ignore:
@@ -91,10 +91,10 @@ def neural_first_bad_id(ids: _I32P, rows: Int, cols: Int, vocab: Int, target_col
 
 def xseq_min_max_f32(src: _F32P, count: Int) -> Tuple[Float32, Float32]:
     """`(a.min(), a.max())` of `count` (finite, count >= 1) float32 words."""
-    var lo = src[0]
-    var hi = src[0]
+    var lo = src[unsafe_offset=0]
+    var hi = src[unsafe_offset=0]
     for i in range(1, count):
-        var v = src[i]
+        var v = src[unsafe_offset=i]
         if v < lo:
             lo = v
         if v > hi:

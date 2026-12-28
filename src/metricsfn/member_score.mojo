@@ -57,9 +57,9 @@ def member_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float
         var end = min(begin + _CHUNK, n)
         var count = 0
         for r in range(begin, end):
-            if truth[r] == codes[r]:
+            if truth[unsafe_offset=r] == codes[unsafe_offset=r]:
                 count += 1
-        hits[worker] = count
+        hits[unsafe_offset=worker] = count
 
     host_parallelize(task, tasks, 2 * n)
     var total = 0
@@ -91,8 +91,8 @@ def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classe
         var begin = worker * _CHUNK
         var end = min(begin + _CHUNK, n)
         for r in range(begin, end):
-            var code = Int(src[r])
-            dst[r] = Int32(code) if (code >= 0 and code < k) else Int32(k)
+            var code = Int(src[unsafe_offset=r])
+            dst[unsafe_offset=r] = Int32(code) if (code >= 0 and code < k) else Int32(k)
 
     host_parallelize(task, tasks, 2 * n)
     var plan = label_accuracy_plan(n, k + 1, True)
@@ -126,7 +126,7 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
         else:
             _r2_refuse[DType.float32](y, targets, pred, cols)
         for j in range(cols):  # small-loop(the outputs of one score)
-            _F64P(unsafe_from_address=values_at)[j] = nan[DType.float64]()
+            _F64P(unsafe_from_address=values_at)[unsafe_offset=j] = nan[DType.float64]()
     elif wide:
         if weights != 0:
             _r2_columns[DType.float64, True](y, targets, pred, rows, cols, weights, values_at)
@@ -148,7 +148,7 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
 def _weighed[weighted: Bool](w: _F32P, r: Int, value: Float64) -> Float64:
     """Row r's term by its weight: a rounded product, never fused into the sum it goes to."""
     comptime if weighted:
-        return identical_mul64(Float64(w[r]), value)
+        return identical_mul64(Float64(w[unsafe_offset=r]), value)
     else:
         return value
 
@@ -173,20 +173,20 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
         for k in range(targets):
             var total = 0.0
             for r in range(begin, end):
-                total += _weighed[weighted](w, r, Float64(y[r * targets + k]))
-            part[slot + k] = total
+                total += _weighed[weighted](w, r, Float64(y[unsafe_offset=r * targets + k]))
+            part[unsafe_offset=slot + k] = total
         var weight = 0.0
         comptime if weighted:
             for r in range(begin, end):
-                weight += Float64(w[r])
+                weight += Float64(w[unsafe_offset=r])
         else:
             weight = Float64(end - begin)
-        part[slot + targets] = weight
+        part[unsafe_offset=slot + targets] = weight
 
     host_parallelize(sums, tasks, 2 * rows * (targets + 1))
     var total_weight = 0.0
     for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
-        total_weight += part[task * width + targets]
+        total_weight += part[unsafe_offset=task * width + targets]
     if total_weight - total_weight != 0.0:
         raise Error("ValueError: weighted r2_score: the weights must be finite")
     if not total_weight > 0.0:
@@ -196,8 +196,8 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
     for k in range(targets):  # small-loop(the targets of one score)
         var total = 0.0
         for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
-            total += part[task * width + k]
-        mean[k] = total / total_weight
+            total += part[unsafe_offset=task * width + k]
+        mean[unsafe_offset=k] = total / total_weight
     var pred = MutPointer[Scalar[pred_type], MutUntrackedOrigin](unsafe_from_address=pred_at)
 
     def squares(task: Int) {imm part, imm width, imm y, imm w, imm mean, imm pred, imm targets, imm cols, imm rows}:
@@ -205,19 +205,19 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
         var end = min(begin + _CHUNK, rows)
         var slot = task * width
         for k in range(targets):
-            var centre = mean[k]
+            var centre = mean[unsafe_offset=k]
             var total = 0.0
             for r in range(begin, end):
-                var d = Float64(y[r * targets + k]) - centre
+                var d = Float64(y[unsafe_offset=r * targets + k]) - centre
                 total += _weighed[weighted](w, r, identical_mul64(d, d))
-            part[slot + k] = total
+            part[unsafe_offset=slot + k] = total
         for j in range(cols):
             var k = j if j < targets else 0
             var total = 0.0
             for r in range(begin, end):
-                var e = Float64(y[r * targets + k]) - pred[r * cols + j].cast[DType.float64]()
+                var e = Float64(y[unsafe_offset=r * targets + k]) - pred[unsafe_offset=r * cols + j].cast[DType.float64]()
                 total += _weighed[weighted](w, r, identical_mul64(e, e))
-            part[slot + targets + j] = total
+            part[unsafe_offset=slot + targets + j] = total
 
     host_parallelize(squares, tasks, 4 * rows * width)
     var values = _F64P(unsafe_from_address=values_at)
@@ -227,15 +227,15 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
         var residual = 0.0
         var total = 0.0
         for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
-            residual += part[task * width + targets + j]
-            total += part[task * width + k]
+            residual += part[unsafe_offset=task * width + targets + j]
+            total += part[unsafe_offset=task * width + k]
         # a sum is finite only where every number that went into it is: the inputs need no scan of their own
         if residual - residual != 0.0 or total - total != 0.0:
             finite = False
         if total != 0.0:
-            values[j] = 1.0 - residual / total
+            values[unsafe_offset=j] = 1.0 - residual / total
         else:
-            values[j] = 1.0 if residual == 0.0 else 0.0
+            values[unsafe_offset=j] = 1.0 if residual == 0.0 else 0.0
     _ = len(parts)  # read through `part` and `mean` above
     _ = len(means)
     if not finite:

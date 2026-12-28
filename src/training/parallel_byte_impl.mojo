@@ -49,12 +49,12 @@ def parallel_require_finite_f32(addr: Int, n: Int) raises:
 def parallel_require_nonnegative_f32(addr: Int, n: Int) raises:
     var vp = Pointer[Float32, ImmUntrackedOrigin](unsafe_from_address=addr)
     for i in range(n):
-        if vp[i] < 0:
+        if vp[unsafe_offset=i] < 0:
             raise Error("Byte-LM requires nonnegative second moments")
 
 
 def parallel_require_binary_i32(addr: Int, n: Int) raises:
     var fp = Pointer[Int32, ImmUntrackedOrigin](unsafe_from_address=addr)
     for i in range(n):
-        if fp[i] < 0 or fp[i] > 1:
+        if fp[unsafe_offset=i] < 0 or fp[unsafe_offset=i] > 1:
             raise Error("Byte-LM requires binary optimizer flags")

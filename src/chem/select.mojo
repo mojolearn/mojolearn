@@ -86,45 +86,45 @@ def butina_count_item(i: Int, px: BP, n: Int, width: Int, word: Int, metric: Int
     for j in range(n):
         if butina_near(px, i, j, width, word, metric, thresh):
             c += 1
-    cnt[i] = Int64(c)
+    cnt[unsafe_offset=i] = Int64(c)
 
 
 @always_inline
 def butina_fill_item(i: Int, px: BP, n: Int, width: Int, word: Int, metric: Int, thresh: Float32, off: LP,
                      nbr: IP):
     """Row i: its neighbours, ascending, from its offset."""
-    var at = Int(off[i])
+    var at = Int(off[unsafe_offset=i])
     for j in range(n):  # ascending: each list is in ascending index order
         if butina_near(px, i, j, width, word, metric, thresh):
-            nbr[at] = Int32(j)
+            nbr[unsafe_offset=at] = Int32(j)
             at += 1
 
 
 @always_inline
 def butina_before(cnt: LP, j: Int, i: Int) -> Bool:
     """j is visited before i: more neighbours, or as many and the higher index (RDKit's reverse sort)."""
-    return cnt[j] > cnt[i] or (cnt[j] == cnt[i] and j > i)
+    return cnt[unsafe_offset=j] > cnt[unsafe_offset=i] or (cnt[unsafe_offset=j] == cnt[unsafe_offset=i] and j > i)
 
 
 @always_inline
 def butina_round_item(i: Int, cnt: LP, off: LP, nbr: IP, s_in: IP, s_out: IP):
     """Point i in one round (module docstring): reads the last round's states `s_in`, writes `s_out`."""
-    var s = s_in[i]
+    var s = s_in[unsafe_offset=i]
     if s != BUTINA_OPEN:
-        s_out[i] = s
+        s_out[unsafe_offset=i] = s
         return
     var wait = False
-    var lo = Int(off[i])
-    for e in range(lo, lo + Int(cnt[i])):
-        var j = Int(nbr[e])
+    var lo = Int(off[unsafe_offset=i])
+    for e in range(lo, lo + Int(cnt[unsafe_offset=i])):
+        var j = Int(nbr[unsafe_offset=e])
         if butina_before(cnt, j, i):
-            var sj = s_in[j]
+            var sj = s_in[unsafe_offset=j]
             if sj == BUTINA_CENTROID:
-                s_out[i] = BUTINA_MEMBER
+                s_out[unsafe_offset=i] = BUTINA_MEMBER
                 return
             if sj == BUTINA_OPEN:
                 wait = True
-    s_out[i] = BUTINA_OPEN if wait else BUTINA_CENTROID
+    s_out[unsafe_offset=i] = BUTINA_OPEN if wait else BUTINA_CENTROID
 
 
 @always_inline
@@ -137,12 +137,12 @@ def butina_left_part_item(t: Int, s: IP, n: Int, part: LP):
     var still = Int64(0)
     var cen = Int64(0)
     for i in range(lo, hi):
-        if s[i] == BUTINA_OPEN:
+        if s[unsafe_offset=i] == BUTINA_OPEN:
             still += 1
-        elif s[i] == BUTINA_CENTROID:
+        elif s[unsafe_offset=i] == BUTINA_CENTROID:
             cen += 1
-    part[2 * t] = still
-    part[2 * t + 1] = cen
+    part[unsafe_offset=2 * t] = still
+    part[unsafe_offset=2 * t + 1] = cen
 
 
 @always_inline
@@ -151,55 +151,55 @@ def butina_left_top_item(part: LP, blocks: Int, left: LP):
     var still = Int64(0)
     var cen = Int64(0)
     for b in range(blocks):  # small-loop(one pair of counts per block of CHEM_SCAN_BLOCK points)
-        still += part[2 * b]
-        cen += part[2 * b + 1]
-    left[0] = still
-    left[1] = cen
+        still += part[unsafe_offset=2 * b]
+        cen += part[unsafe_offset=2 * b + 1]
+    left[unsafe_offset=0] = still
+    left[unsafe_offset=1] = cen
 
 
 @always_inline
 def butina_owner_item(i: Int, cnt: LP, off: LP, nbr: IP, s: IP, owner: IP):
     """Point i's centroid: itself, or the first-visited centroid among its neighbours."""
-    if s[i] == BUTINA_CENTROID:
-        owner[i] = Int32(i)
+    if s[unsafe_offset=i] == BUTINA_CENTROID:
+        owner[unsafe_offset=i] = Int32(i)
         return
     var best = -1
-    var lo = Int(off[i])
-    for e in range(lo, lo + Int(cnt[i])):
-        var j = Int(nbr[e])
-        if s[j] == BUTINA_CENTROID and (best < 0 or butina_before(cnt, j, best)):
+    var lo = Int(off[unsafe_offset=i])
+    for e in range(lo, lo + Int(cnt[unsafe_offset=i])):
+        var j = Int(nbr[unsafe_offset=e])
+        if s[unsafe_offset=j] == BUTINA_CENTROID and (best < 0 or butina_before(cnt, j, best)):
             best = j
-    owner[i] = Int32(best)
+    owner[unsafe_offset=i] = Int32(best)
 
 
 @always_inline
 def butina_size_item(i: Int, cnt: LP, off: LP, nbr: IP, s: IP, owner: IP, size: IP):
     """Centroid i: its cluster size (itself and the neighbours it owns); 0 for a member."""
-    if s[i] != BUTINA_CENTROID:
-        size[i] = Int32(0)
+    if s[unsafe_offset=i] != BUTINA_CENTROID:
+        size[unsafe_offset=i] = Int32(0)
         return
     var c = 1
-    var lo = Int(off[i])
-    for e in range(lo, lo + Int(cnt[i])):
-        if Int(owner[Int(nbr[e])]) == i:
+    var lo = Int(off[unsafe_offset=i])
+    for e in range(lo, lo + Int(cnt[unsafe_offset=i])):
+        if Int(owner[unsafe_offset=Int(nbr[unsafe_offset=e])]) == i:
             c += 1
-    size[i] = Int32(c)
+    size[unsafe_offset=i] = Int32(c)
 
 
 @always_inline
 def butina_start_item(i: Int, n: Int, cnt: LP, s: IP, size: IP, cstart: IP, crank: IP):
     """Centroid i: the first member position of its cluster (the sizes of the centroids visited before it) and its
     cluster number (how many centroids are visited before it)."""
-    if s[i] != BUTINA_CENTROID:
+    if s[unsafe_offset=i] != BUTINA_CENTROID:
         return
     var at = 0
     var k = 0
     for c in range(n):
-        if s[c] == BUTINA_CENTROID and butina_before(cnt, c, i):
-            at += Int(size[c])
+        if s[unsafe_offset=c] == BUTINA_CENTROID and butina_before(cnt, c, i):
+            at += Int(size[unsafe_offset=c])
             k += 1
-    cstart[i] = Int32(at)
-    crank[i] = Int32(k)
+    cstart[unsafe_offset=i] = Int32(at)
+    crank[unsafe_offset=i] = Int32(k)
 
 
 @always_inline
@@ -207,28 +207,28 @@ def butina_place_item(i: Int, cnt: LP, off: LP, nbr: IP, s: IP, owner: IP, cstar
                       starts: IP):
     """Point i's place: a centroid first in its cluster (and its cluster's start), a member after the centroid
     and the cluster's lower-index members."""
-    if s[i] == BUTINA_CENTROID:
-        members[Int(cstart[i])] = Int32(i)
-        starts[Int(crank[i])] = cstart[i]
+    if s[unsafe_offset=i] == BUTINA_CENTROID:
+        members[unsafe_offset=Int(cstart[unsafe_offset=i])] = Int32(i)
+        starts[unsafe_offset=Int(crank[unsafe_offset=i])] = cstart[unsafe_offset=i]
         return
-    var c = Int(owner[i])
-    var at = Int(cstart[c]) + 1
-    var lo = Int(off[c])
-    for e in range(lo, lo + Int(cnt[c])):  # c's neighbours ascending: those below i that c owns
-        var j = Int(nbr[e])
+    var c = Int(owner[unsafe_offset=i])
+    var at = Int(cstart[unsafe_offset=c]) + 1
+    var lo = Int(off[unsafe_offset=c])
+    for e in range(lo, lo + Int(cnt[unsafe_offset=c])):  # c's neighbours ascending: those below i that c owns
+        var j = Int(nbr[unsafe_offset=e])
         if j >= i:
             break
-        if Int(owner[j]) == c:
+        if Int(owner[unsafe_offset=j]) == c:
             at += 1
-    members[at] = Int32(i)
+    members[unsafe_offset=at] = Int32(i)
 
 
 @always_inline
 def butina_end_item(left: LP, n: Int, starts: IP):
     """One item: the closing start (n) and the cluster count (starts[n + 1])."""
-    var k = Int(left[1])
-    starts[k] = Int32(n)
-    starts[n + 1] = Int32(k)
+    var k = Int(left[unsafe_offset=1])
+    starts[unsafe_offset=k] = Int32(n)
+    starts[unsafe_offset=n + 1] = Int32(k)
 
 
 struct ButinaResult(Movable):
@@ -250,8 +250,8 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
     var pmem = IP(unsafe_from_address=members_addr)
     var pst = IP(unsafe_from_address=starts_addr)
     if n == 0:
-        pst[0] = Int32(0)
-        pst[1] = Int32(0)
+        pst[unsafe_offset=0] = Int32(0)
+        pst[unsafe_offset=1] = Int32(0)
         return
     var cnt = List[Int64](length=n, fill=Int64(0))
     var off = List[Int64](length=n, fill=Int64(0))
@@ -385,26 +385,26 @@ def maxmin_first_pick(seed: UInt64, n: Int) -> Int32:
 @always_inline
 def maxmin_init_item(i: Int, pm: FP, pt: IP):
     """Point i: no distance yet (+inf), not taken."""
-    pm[i] = inf[DType.float32]()
-    pt[i] = Int32(0)
+    pm[unsafe_offset=i] = inf[DType.float32]()
+    pt[unsafe_offset=i] = Int32(0)
 
 
 @always_inline
 def maxmin_mark_item(pt: IP, pp: IP, lo: Int, hi: Int):
     """One item: the picks lo .. hi - 1 are taken."""
     for q in range(lo, hi):
-        pt[Int(pp[q])] = Int32(1)
+        pt[unsafe_offset=Int(pp[unsafe_offset=q])] = Int32(1)
 
 
 @always_inline
 def maxmin_update_item(i: Int, px: BP, pm: FP, pp: IP, lo: Int, hi: Int, width: Int, word: Int, metric: Int):
     """Point i: its smallest distance to the picked points, the picks lo .. hi - 1 folded in ascending."""
-    var v = pm[i]
+    var v = pm[unsafe_offset=i]
     for q in range(lo, hi):
-        var d = fp_value(px, i, px, Int(pp[q]), width, word, metric, 1)
+        var d = fp_value(px, i, px, Int(pp[unsafe_offset=q]), width, word, metric, 1)
         if d < v:
             v = d
-    pm[i] = v
+    pm[unsafe_offset=i] = v
 
 
 @always_inline
@@ -413,12 +413,12 @@ def maxmin_block_item(b: Int, pm: FP, pt: IP, pbv: FP, pbi: IP, n: Int):
     var bv = Float32(-1)
     var bi = Int32(-1)
     for i in range(b * CHEM_SCAN_BLOCK, min(b * CHEM_SCAN_BLOCK + CHEM_SCAN_BLOCK, n)):
-        var v = pm[i]
-        if pt[i] == 0 and v > bv:
+        var v = pm[unsafe_offset=i]
+        if pt[unsafe_offset=i] == 0 and v > bv:
             bv = v
             bi = Int32(i)
-    pbv[b] = bv
-    pbi[b] = bi
+    pbv[unsafe_offset=b] = bv
+    pbi[unsafe_offset=b] = bi
 
 
 @always_inline
@@ -428,10 +428,10 @@ def maxmin_top_item(pbv: FP, pbi: IP, nblocks: Int, pp: IP, at: Int):
     var win_v = Float32(-1)
     var win_i = Int32(-1)
     for b in range(nblocks):
-        if Int(pbi[b]) >= 0 and pbv[b] > win_v:
-            win_v = pbv[b]
-            win_i = pbi[b]
-    pp[at] = win_i
+        if Int(pbi[unsafe_offset=b]) >= 0 and pbv[unsafe_offset=b] > win_v:
+            win_v = pbv[unsafe_offset=b]
+            win_i = pbi[unsafe_offset=b]
+    pp[unsafe_offset=at] = win_i
 
 
 def host_maxmin_into(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, n_first: Int, picks_addr: Int):

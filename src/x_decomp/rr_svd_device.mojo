@@ -27,19 +27,19 @@ def rs_round_kernel(rt: F32Ptr, vt: F32Ptr, flag: F32Ptr, n_in: Int32, m_in: Int
     var s1 = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var s2 = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var l = rs_lane3(rt, n, pq[0], pq[1], t)
-    s0[t] = l[0]
-    s1[t] = l[1]
-    s2[t] = l[2]
+    s0[unsafe_offset=t] = l[0]
+    s1[unsafe_offset=t] = l[1]
+    s2[unsafe_offset=t] = l[2]
     barrier()
     var w = RS_TPB // 2
     while w > 0:
         if t < w:
-            s0[t] = ftz(s0[t] + s0[t + w])
-            s1[t] = ftz(s1[t] + s1[t + w])
-            s2[t] = ftz(s2[t] + s2[t + w])
+            s0[unsafe_offset=t] = ftz(s0[unsafe_offset=t] + s0[unsafe_offset=t + w])
+            s1[unsafe_offset=t] = ftz(s1[unsafe_offset=t] + s1[unsafe_offset=t + w])
+            s2[unsafe_offset=t] = ftz(s2[unsafe_offset=t] + s2[unsafe_offset=t + w])
         barrier()
         w = w // 2
-    var d = rs_decide(s0[0], s1[0], s2[0], tol)
+    var d = rs_decide(s0[unsafe_offset=0], s1[unsafe_offset=0], s2[unsafe_offset=0], tol)
     if d[0] > Float32(0.0):
         rs_apply_lane(rt, vt, n, pq[0], pq[1], d[1], d[2], t)
         if t == 0:
@@ -52,16 +52,16 @@ def rs_norm_kernel(rt: F32Ptr, s: F32Ptr, n_in: Int32):
     var j = Int(block_idx.x)
     var t = Int(thread_idx.x)
     var s0 = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    s0[t] = rs_lane_sq(rt, n, j, t)
+    s0[unsafe_offset=t] = rs_lane_sq(rt, n, j, t)
     barrier()
     var w = RS_TPB // 2
     while w > 0:
         if t < w:
-            s0[t] = ftz(s0[t] + s0[t + w])
+            s0[unsafe_offset=t] = ftz(s0[unsafe_offset=t] + s0[unsafe_offset=t + w])
         barrier()
         w = w // 2
     if t == 0:
-        s.unsafe_store(j, ftz(identical_sqrt(s0[0])))
+        s.unsafe_store(j, ftz(identical_sqrt(s0[unsafe_offset=0])))
 
 
 # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.

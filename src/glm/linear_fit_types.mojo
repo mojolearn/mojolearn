@@ -92,7 +92,7 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         raise Error("linear fit ABI: null request span")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     for i in range(na):  # driver-loop: over fixed primitive address slots
-        if not a[i] and not (operation == LF_PREP and i == 2):
+        if not a[unsafe_offset=i] and not (operation == LF_PREP and i == 2):
             raise Error("linear fit ABI: null buffer address")
 
 
@@ -108,10 +108,10 @@ def ridge_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             or not (((np == 4 or np == 5) and nf == 1) or (np == 6 and nf == 2))):
         raise Error("x_linear Ridge ABI: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-    if not a[0] or not a[1] or not a[2]:
+    if not a[unsafe_offset=0] or not a[unsafe_offset=1] or not a[unsafe_offset=2]:
         raise Error("x_linear: null float32 buffer address")
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-    if p[0] <= 0 or p[1] <= 0 or (np >= 5 and p[4] < 1) or (np == 6 and p[5] < 1):
+    if p[unsafe_offset=0] <= 0 or p[unsafe_offset=1] <= 0 or (np >= 5 and p[unsafe_offset=4] < 1) or (np == 6 and p[unsafe_offset=5] < 1):
         raise Error("x_linear: positive dimensions required")
 
 
@@ -122,13 +122,13 @@ def ridge_fit_solver_words(np: Int, pp: Int) -> List[Int32]:
     leave-one-out and per-target words 0, RIDGE_IP_POSITIVE 1 and
     RIDGE_IP_MAX_ITER the step cap. Once per fit."""
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-    var ip: List[Int32] = [Int32(ridge_fit_targets(np, pp)), Int32(p[2]), Int32(1), Int32(p[3])]
+    var ip: List[Int32] = [Int32(ridge_fit_targets(np, pp)), Int32(p[unsafe_offset=2]), Int32(1), Int32(p[unsafe_offset=3])]
     if np == 6:
         ip.append(Int32(0))
         ip.append(Int32(0))
         ip.append(Int32(0))
         ip.append(Int32(1))
-        ip.append(Int32(p[5]))
+        ip.append(Int32(p[unsafe_offset=5]))
     return ip^
 
 
@@ -136,9 +136,9 @@ def ridge_fit_solver_floats(nf: Int, ff: Int) -> List[Float32]:
     """ALGO_RIDGE's float words of the same request: [alpha], then the
     gradient tolerance of a positive=True fit. Once per fit."""
     var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-    var fp: List[Float32] = [Float32(f[0])]
+    var fp: List[Float32] = [Float32(f[unsafe_offset=0])]
     if nf == 2:
-        fp.append(Float32(f[1]))
+        fp.append(Float32(f[unsafe_offset=1]))
     return fp^
 
 
@@ -146,7 +146,7 @@ def ridge_fit_targets(np: Int, pp: Int) -> Int:
     """The target count of a ridge fit request (1 without the fifth word)."""
     if np < 5:
         return 1
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[4]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=4]
 
 
 def ridge_fit_result_words(targets: Int, cols: Int) -> Int:

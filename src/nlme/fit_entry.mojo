@@ -283,10 +283,10 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
     var at = first + 3 * NLME_KEYWORD_ITEMS
     for j in range(NLME_KEYWORD_ITEMS):  # small-loop(the nine keyword arrays' headers, once per call)
         var h = first + 3 * j
-        if params == 0 or param_count < h + 3 or o[h] == 0.0:
+        if params == 0 or param_count < h + 3 or o[unsafe_offset=h] == 0.0:
             continue
-        var r = Int(o[h + 1])
-        var c = Int(o[h + 2])
+        var r = Int(o[unsafe_offset=h + 1])
+        var c = Int(o[unsafe_offset=h + 2])
         var count = r * c
         var slots = member_words_f32_slots(count)
         if at + slots > param_count:
@@ -333,8 +333,8 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
     def split(t: Int) {imm ip, imm xp, imm chunk, imm n, imm stride, imm x_offset}:
         for i in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's records (parallel chunks)
             var row = (x_offset + i) * stride
-            ip[i] = xp[row]
-            ip[n + i] = xp[row + 1]
+            ip[unsafe_offset=i] = xp[unsafe_offset=row]
+            ip[unsafe_offset=n + i] = xp[unsafe_offset=row + 1]
 
     host_parallelize(split, tasks)
     var base = Int(items.unsafe_ptr())

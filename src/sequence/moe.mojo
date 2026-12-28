@@ -80,15 +80,15 @@ def op_moe_hidden(t: Int, a: Args):
     var j = rem // F
     var f = rem - j * F
     var e = Int(a.p2.unsafe_load(tok * k + j))
-    var gw = a.p1 + (e * 2 * F + f) * D
-    var uw = a.p1 + (e * 2 * F + F + f) * D
+    var gw = a.p1.unsafe_offset((e * 2 * F + f) * D)
+    var uw = a.p1.unsafe_offset((e * 2 * F + F + f) * D)
     var g = Float32(0.0)
     var u = Float32(0.0)
     comptime if MOE_GROUPED_GEMM:
         # lane gap-gemm-layers: the identical GEMM's cell (leaves + the
         # balanced tree over d), the device's grouped products' words
-        g = moe_contract_cell(a.p0 + tok * D, gw, D)
-        u = moe_contract_cell(a.p0 + tok * D, uw, D)
+        g = moe_contract_cell(a.p0.unsafe_offset(tok * D), gw, D)
+        u = moe_contract_cell(a.p0.unsafe_offset(tok * D), uw, D)
     else:
         for d in range(D):
             var x = ld(a.p0, tok * D + d)
@@ -109,8 +109,8 @@ def op_moe_out(t: Int, a: Args):
     var y = Float32(0.0)
     for j in range(k):
         var e = Int(a.p2.unsafe_load(tok * k + j))
-        var dw = a.p1 + (e * D + d) * F
-        var hj = a.p0 + (tok * k + j) * F
+        var dw = a.p1.unsafe_offset((e * D + d) * F)
+        var hj = a.p0.unsafe_offset((tok * k + j) * F)
         var s = Float32(0.0)
         comptime if MOE_GROUPED_GEMM:
             # lane gap-gemm-layers: the identical GEMM's cell over f

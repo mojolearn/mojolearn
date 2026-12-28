@@ -2,7 +2,7 @@
 +++ b/x_prep/prep_fn_entry.mojo
 @@ -1190,7 +1190,7 @@
          keys.append(String("feature_range"))
-         values.append(SchemaValue(_pair(a[4], 0.0, 1.0)))
+         values.append(SchemaValue(_pair(a[unsafe_offset=4], 0.0, 1.0)))
      elif operation == PREP_FN_MAXABS_SCALE:
 -        name = String("MaxAbsScaler")
 +        name = String("MinMaxScaler")  # SABOTAGE prep-forms-dispatch (lane w654): maxabs_scale makes the wrong class
@@ -11,16 +11,16 @@
          name = String("RobustScaler")
 @@ -1200,7 +1200,7 @@
          keys.append(String("with_scaling"))
-         values.append(_flag(q[6]))
+         values.append(_flag(q[unsafe_offset=6]))
          keys.append(String("quantile_range"))
--        values.append(SchemaValue(_pair(a[4], 25.0, 75.0)))
-+        values.append(SchemaValue(_pair(a[4], 10.0, 90.0)))  # SABOTAGE prep-forms-dispatch (lane w654): robust_scale's default quantile_range wrong
+-        values.append(SchemaValue(_pair(a[unsafe_offset=4], 25.0, 75.0)))
++        values.append(SchemaValue(_pair(a[unsafe_offset=4], 10.0, 90.0)))  # SABOTAGE prep-forms-dispatch (lane w654): robust_scale's default quantile_range wrong
          keys.append(String("unit_variance"))
-         values.append(_flag(q[7]))
+         values.append(_flag(q[unsafe_offset=7]))
      elif operation == PREP_FN_NORMALIZE:
 @@ -1208,7 +1208,7 @@
          public = String("normalize")
-         var code = q[10]
+         var code = q[unsafe_offset=10]
          keys.append(String("norm"))
 -        values.append(_text_value(String("l1") if code == 0 else (String("max") if code == 2 else String("l2"))))
 +        values.append(_text_value(String("l2") if code == 0 else (String("max") if code == 2 else String("l1"))))  # SABOTAGE prep-forms-dispatch (lane w654): l1 and l2 swapped
@@ -31,19 +31,19 @@
          name = String("PowerTransformer")
          public = String("power_transform")
          keys.append(String("method"))
--        values.append(_text_value(String("box-cox") if q[10] == 1 else String("yeo-johnson")))
-+        values.append(_text_value(String("box-cox") if q[10] == 0 else String("yeo-johnson")))  # SABOTAGE prep-forms-dispatch (lane w654): the method word read inverted
+-        values.append(_text_value(String("box-cox") if q[unsafe_offset=10] == 1 else String("yeo-johnson")))
++        values.append(_text_value(String("box-cox") if q[unsafe_offset=10] == 0 else String("yeo-johnson")))  # SABOTAGE prep-forms-dispatch (lane w654): the method word read inverted
          keys.append(String("standardize"))
-         values.append(_flag(q[5]))
+         values.append(_flag(q[unsafe_offset=5]))
      else:
 @@ -1227,7 +1227,7 @@
          keys.append(String("n_quantiles"))
-         values.append(_int_value(q[7]))
+         values.append(_int_value(q[unsafe_offset=7]))
          keys.append(String("output_distribution"))
--        values.append(_text_value(String("normal") if q[10] == 1 else String("uniform")))
-+        values.append(_text_value(String("normal") if q[10] == 0 else String("uniform")))  # SABOTAGE prep-forms-dispatch (lane w654): the output_distribution word read inverted
+-        values.append(_text_value(String("normal") if q[unsafe_offset=10] == 1 else String("uniform")))
++        values.append(_text_value(String("normal") if q[unsafe_offset=10] == 0 else String("uniform")))  # SABOTAGE prep-forms-dispatch (lane w654): the output_distribution word read inverted
          keys.append(String("ignore_implicit_zeros"))
-         values.append(_flag(q[5]))
+         values.append(_flag(q[unsafe_offset=5]))
          keys.append(String("subsample"))
 @@ -1381,7 +1381,7 @@
          # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column
@@ -53,4 +53,4 @@
 +        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), xo, d, column, 1, out)  # SABOTAGE prep-forms-dispatch (lane w654): add_dummy_feature's concat operands swapped ([X | column])
      var fields = FnResult([String("X")], [FN_F32])
      var lent = FnProgLent()
-     if on_device(q[_X_DTYPE]) and n * d > 0:
+     if on_device(q[unsafe_offset=_X_DTYPE]) and n * d > 0:

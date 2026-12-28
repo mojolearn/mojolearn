@@ -251,22 +251,22 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
     """The first array of the call (`which` 1: the second), dense of any rank or CSR."""
     var x = _Matrix()
     var at = which * _Q_DTYPE2  # (the second array's words are the first's, ten further on)
-    x.n = q[at + _Q_N]
-    x.d = q[at + _Q_D]
-    if (q[at + _Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
+    x.n = q[unsafe_offset=at + _Q_N]
+    x.d = q[unsafe_offset=at + _Q_D]
+    if (q[unsafe_offset=at + _Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
         x.count = 1
-        for k in range(q[at + _Q_RANK]):  # small-loop(the axes: at most 8)
-            x.count *= q[at + _Q_N + k]
-        x.values = p.there(a[which], x.count) if on_device(q[at + _Q_DTYPE]) else p.given(a[which], x.count)
+        for k in range(q[unsafe_offset=at + _Q_RANK]):  # small-loop(the axes: at most 8)
+            x.count *= q[unsafe_offset=at + _Q_N + k]
+        x.values = p.there(a[unsafe_offset=which], x.count) if on_device(q[unsafe_offset=at + _Q_DTYPE]) else p.given(a[unsafe_offset=which], x.count)
         return x^
     x.csr = True
     # (lane w891) the values may be lent on the device: the structure is checked here, the values are never read here
-    var lent = sparse_values_lent(a[which])
-    if lent and Int(fn_lent[DType.int64](a[which], 1)[0]) != SPARSE_CSR:
-        _grouped(p, x, a[which], q[at + _Q_DTYPE], who)
+    var lent = sparse_values_lent(a[unsafe_offset=which])
+    if lent and Int(fn_lent[DType.int64](a[unsafe_offset=which], 1)[0]) != SPARSE_CSR:
+        _grouped(p, x, a[unsafe_offset=which], q[unsafe_offset=at + _Q_DTYPE], who)
         lent = False
     else:
-        x.held = member_csr_admit(MemberMatrix(a[which], x.n, x.d, q[at + _Q_DTYPE]), who)
+        x.held = member_csr_admit(MemberMatrix(a[unsafe_offset=which], x.n, x.d, q[unsafe_offset=at + _Q_DTYPE]), who)
     member_csr_offsets_check(x.held, who)
     x.count = x.held.nnz
     var structure = csr_structure_code_of[DType.int64, DType.int32](x.held.words[0], x.held.words[1], x.n, x.d, x.count)
@@ -365,8 +365,8 @@ def _named(var names: List[String], var dtypes: List[Int]) -> FnResult:
 
 def _extents(q: FnIntPtr, rank_slot: Int) -> List[Int]:
     var dims = List[Int]()
-    for k in range(q[rank_slot]):  # small-loop(the axes: at most 8)
-        dims.append(q[rank_slot + 1 + k])
+    for k in range(q[unsafe_offset=rank_slot]):  # small-loop(the axes: at most 8)
+        dims.append(q[unsafe_offset=rank_slot + 1 + k])
     return dims^
 
 
@@ -401,22 +401,22 @@ def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[In
 
 def _slices(even: Bool, q: FnIntPtr) raises -> Int:
     """The (start, stop) pairs of scikit-learn's two slice generators, in order (sklearn/utils/_chunking.py)."""
-    var n = q[_Q_A]
+    var n = q[unsafe_offset=_Q_A]
     var pairs = List[Int]()
     var start = 0
     if even:
-        var packs = q[_Q_B]
+        var packs = q[unsafe_offset=_Q_B]
         for pack in range(min(packs, n)):  # driver-loop: over the slices (an empty one is not given)
             var end = start + n // packs + (1 if pack < n % packs else 0)
-            var stop = min(end, q[_Q_C]) if q[_Q_C_GIVEN] != 0 else end
+            var stop = min(end, q[unsafe_offset=_Q_C]) if q[unsafe_offset=_Q_C_GIVEN] != 0 else end
             pairs.append(start)
             pairs.append(stop)
             start = stop
     else:
-        var size = q[_Q_B]
+        var size = q[unsafe_offset=_Q_B]
         for _ in range(n // size):  # driver-loop: over the batches
             var end = start + size
-            if end + q[_Q_C] > n:
+            if end + q[unsafe_offset=_Q_C] > n:
                 continue
             pairs.append(start)
             pairs.append(end)
@@ -448,9 +448,9 @@ struct _ClassWeight(Movable):
         self.weights = List[Float64]()
         if self.form != _CW_DICT:
             return
-        var lent = fn_numbers(a[3], q[_Q_COUNT3])
-        if q[_Q_KEY_BYTES] > 0:
-            var joined = fn_text(a[4], q[_Q_KEY_BYTES])
+        var lent = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=_Q_COUNT3])
+        if q[unsafe_offset=_Q_KEY_BYTES] > 0:
+            var joined = fn_text(a[unsafe_offset=4], q[unsafe_offset=_Q_KEY_BYTES])
             for part in joined.split("\x1f"):  # small-loop(the dict's keys)
                 self.texts.append(String(part))
             self.weights = lent^
@@ -528,9 +528,9 @@ def _class_order(x: _Labels, i: Int, y: _Labels, j: Int) raises -> Int:
 
 def _one_column(q: FnIntPtr, dtype_slot: Int, name: String) raises:
     """A label array "[m] or [m,t]" of numbers has one column (t: a text array's byte count)."""
-    if q[dtype_slot] != MEMBER_LABELS_TEXT and q[dtype_slot + 3] != 1:
-        raise Error("ValueError: " + name + " should be a 1d array, got an array of shape (" + String(q[dtype_slot + 2])
-                    + ", " + String(q[dtype_slot + 3]) + ") instead.")
+    if q[unsafe_offset=dtype_slot] != MEMBER_LABELS_TEXT and q[unsafe_offset=dtype_slot + 3] != 1:
+        raise Error("ValueError: " + name + " should be a 1d array, got an array of shape (" + String(q[unsafe_offset=dtype_slot + 2])
+                    + ", " + String(q[unsafe_offset=dtype_slot + 3]) + ") instead.")
 
 
 def _balanced(codes: List[Int32], k: Int, weights: Int) raises -> List[Float64]:
@@ -578,13 +578,13 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var given = _ClassWeight(a, q)
     _one_column(q, _Q_DTYPE, "y")
     _one_column(q, _Q_DTYPE2, "classes")
-    var n = q[_Q_N]
+    var n = q[unsafe_offset=_Q_N]
     if n < 1:
         raise Error("ValueError: y contains no labels")
-    if a[2] != 0 and q[_Q_COUNT2] != n:
-        raise Error("ValueError: sample_weight.shape == (" + String(q[_Q_COUNT2]) + ",), expected (" + String(n) + ",)!")
-    var held = _encode(a[0], q[_Q_DTYPE], n)
-    var asked = _encode(a[1], q[_Q_DTYPE2], q[_Q_N2])
+    if a[unsafe_offset=2] != 0 and q[unsafe_offset=_Q_COUNT2] != n:
+        raise Error("ValueError: sample_weight.shape == (" + String(q[unsafe_offset=_Q_COUNT2]) + ",), expected (" + String(n) + ",)!")
+    var held = _encode(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n)
+    var asked = _encode(a[unsafe_offset=1], q[unsafe_offset=_Q_DTYPE2], q[unsafe_offset=_Q_N2])
     # each class asked for among y's classes (both sorted, walked once together)
     var place = List[Int](length=asked.count(), fill=-1)
     var c = 0
@@ -608,14 +608,14 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         for s in range(asked.count()):  # driver-loop: over the classes asked for
             if place[s] < 0:
                 raise Error("ValueError: classes should have valid labels that are in y")
-        var balanced = _balanced(held.codes, held.count(), a[2])
+        var balanced = _balanced(held.codes, held.count(), a[unsafe_offset=2])
         for s in range(asked.count()):  # driver-loop: over the classes asked for
             weights[s] = balanced[place[s]]
     elif given.form == _CW_DICT and given.size() > 0:
         weights = given.of(asked)
     var fields = _named([String("weight")], [FN_F64])
-    var to = fn_lent[DType.float64](fields.alloc(0, [q[_Q_N2]]), q[_Q_N2])
-    for i in range(q[_Q_N2]):  # driver-loop: over `classes` as the caller lists them
+    var to = fn_lent[DType.float64](fields.alloc(0, [q[unsafe_offset=_Q_N2]]), q[unsafe_offset=_Q_N2])
+    for i in range(q[unsafe_offset=_Q_N2]):  # driver-loop: over `classes` as the caller lists them
         to[i] = weights[Int(asked.codes[i])]
     comptime if HOST_RAN_REPORTS:
         # (lane w925: the whole call is a pass over y's labels there, and the record said the GPU ran it)
@@ -681,10 +681,10 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`compute_sample_weight(class_weight, y, *, indices=None)`: each output's class weights laid over its samples and
     multiplied, one program for the samples."""
     var given = _ClassWeight(a, q)
-    var n = q[_Q_N]
-    var text = q[_Q_DTYPE] == MEMBER_LABELS_TEXT
-    var outputs = 1 if text else q[_Q_D]
-    var subsample = a[2] != 0
+    var n = q[unsafe_offset=_Q_N]
+    var text = q[unsafe_offset=_Q_DTYPE] == MEMBER_LABELS_TEXT
+    var outputs = 1 if text else q[unsafe_offset=_Q_D]
+    var subsample = a[unsafe_offset=2] != 0
     if subsample and given.form != _CW_BALANCED:
         raise Error("ValueError: The only valid class_weight for subsampling is 'balanced'. Given "
                     + ("None." if given.form == _CW_NONE else "a dict."))
@@ -700,16 +700,16 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     for k in range(outputs):  # driver-loop: over the outputs (columns of y)
         var held: _Labels
         if outputs == 1:
-            held = _encode(a[0], q[_Q_DTYPE], n)
+            held = _encode(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n)
         else:
-            var column = _label_column(a[0], q[_Q_DTYPE], n, outputs, k)
-            held = _encode(Int(column.unsafe_ptr()), q[_Q_DTYPE], n)
+            var column = _label_column(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n, outputs, k)
+            held = _encode(Int(column.unsafe_ptr()), q[unsafe_offset=_Q_DTYPE], n)
             _ = len(column)  # read through its address above
         var classes = List[Float64](length=held.count(), fill=1.0)
         if given.form == _CW_BALANCED:
             if subsample:
                 # a class that the subsample does not hold weighs nothing
-                classes = _balanced(_codes_at(held.codes, a[2], q[_Q_COUNT2]), held.count(), 0)
+                classes = _balanced(_codes_at(held.codes, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2]), held.count(), 0)
                 for c in range(len(classes)):  # driver-loop: over the classes
                     classes[c] = max(classes[c], 0.0)
             else:
@@ -745,7 +745,7 @@ def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     elif operation == UTILS_FN_NONNEGATIVE:
         if x.count == 0:
             raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
-        var least = p.prog.put_floats([f[0]])
+        var least = p.prog.put_floats([f[unsafe_offset=0]])
         var ends = _minmax(p, x.values, _Lines(1, 0, x.count, 1), False)
         var more = p.prog.work(1)
         prep_program_stage(p.prog.program, SP_UT_BASE + UT_SHIFT, 1, ends[0], least, more)
@@ -753,10 +753,10 @@ def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     elif operation == UTILS_FN_COLUMN_SCALE or operation == UTILS_FN_ROW_SCALE:
         var columns = operation == UTILS_FN_COLUMN_SCALE
         var want = x.d if columns else x.n
-        if q[_Q_COUNT2] != want:
+        if q[unsafe_offset=_Q_COUNT2] != want:
             raise Error("ValueError: " + ("inplace_column_scale" if columns else "inplace_row_scale") + ": scale has "
-                        + String(q[_Q_COUNT2]) + " values, X has " + String(want) + (" columns" if columns else " rows"))
-        var scale = p.given(a[2], want)
+                        + String(q[unsafe_offset=_Q_COUNT2]) + " values, X has " + String(want) + (" columns" if columns else " rows"))
+        var scale = p.given(a[unsafe_offset=2], want)
         if not x.csr:
             to = _scaled(p, x.values, x.count, scale, 1 if columns else x.d, x.d if columns else x.n)
         else:
@@ -769,13 +769,13 @@ def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     else:
         name = String("rdist") if operation == UTILS_FN_DIST_TO_RDIST else String("dist")
         var back = operation == UTILS_FN_RDIST_TO_DIST
-        var power = f[0]
+        var power = f[unsafe_offset=0]
         var code = UT_RD_SAME
-        if q[_Q_FORM] == _RD_SQUARE or (q[_Q_FORM] == _RD_MINKOWSKI and power == 2.0):
+        if q[unsafe_offset=_Q_FORM] == _RD_SQUARE or (q[unsafe_offset=_Q_FORM] == _RD_MINKOWSKI and power == 2.0):
             code = UT_RD_ROOT if back else UT_RD_SQUARE
-        elif q[_Q_FORM] == _RD_HAVERSINE:
+        elif q[unsafe_offset=_Q_FORM] == _RD_HAVERSINE:
             code = UT_RD_HAVERSINE_BACK if back else UT_RD_HAVERSINE
-        elif q[_Q_FORM] == _RD_MINKOWSKI and power != 1.0 and not isinf(power):
+        elif q[unsafe_offset=_Q_FORM] == _RD_MINKOWSKI and power != 1.0 and not isinf(power):
             code = UT_RD_POWER_ROOT if back else UT_RD_POWER
             if back:
                 power = 1.0 / power
@@ -802,7 +802,7 @@ def _row_norms(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var g = _lines_of(1, x.n, x.d)
     var dense = _dense(p, x)
     var part = _squares(p, dense, g, -1, -1)
-    var at = _fold(p, part, g, UT_FORM_SUM if q[_Q_FLAG] != 0 else UT_FORM_ROOT)
+    var at = _fold(p, part, g, UT_FORM_SUM if q[unsafe_offset=_Q_FLAG] != 0 else UT_FORM_ROOT)
     var word = _answered(p, fields^, [x.n], at)
     _ = x^  # its words were the program's owners
     return word
@@ -845,28 +845,28 @@ def _density(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 def _svd_flip(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`svd_flip(u, v, u_based_decision=True)`: u's columns and v's rows times the sign of the entry of the largest
     absolute value of u's column (or of v's row)."""
-    var by_u = q[_Q_FLAG] != 0
-    var has_u = a[0] != 0
-    var has_v = a[1] != 0
+    var by_u = q[unsafe_offset=_Q_FLAG] != 0
+    var has_u = a[unsafe_offset=0] != 0
+    var has_v = a[unsafe_offset=1] != 0
     if (by_u and not has_u) or (not by_u and not has_v):
         raise Error("TypeError: svd_flip: " + ("u cannot be None with u_based_decision=True" if by_u
                                                else "v cannot be None with u_based_decision=False"))
-    var m = q[_Q_N]
-    var k = q[_Q_D] if has_u else q[_Q_N2]
-    var n = q[_Q_D2]
-    if has_u and has_v and q[_Q_N2] != k:
+    var m = q[unsafe_offset=_Q_N]
+    var k = q[unsafe_offset=_Q_D] if has_u else q[unsafe_offset=_Q_N2]
+    var n = q[unsafe_offset=_Q_D2]
+    if has_u and has_v and q[unsafe_offset=_Q_N2] != k:
         raise Error("ValueError: operands could not be broadcast together: u has " + String(k) + " columns, v has "
-                    + String(q[_Q_N2]) + " rows")
+                    + String(q[unsafe_offset=_Q_N2]) + " rows")
     var g = _lines_of(0, m, k) if by_u else _lines_of(1, k, n)
     if g.m == 0 or k == 0:
         raise Error("ValueError: attempt to get argmax of an empty sequence")
     var p = _Program()
     var u = -1
     if has_u:
-        u = p.there(a[0], m * k) if on_device(q[_Q_DTYPE]) else p.given(a[0], m * k)
+        u = p.there(a[unsafe_offset=0], m * k) if on_device(q[unsafe_offset=_Q_DTYPE]) else p.given(a[unsafe_offset=0], m * k)
     var v = -1
     if has_v:
-        v = p.there(a[1], k * n) if on_device(q[_Q_DTYPE2]) else p.given(a[1], k * n)
+        v = p.there(a[unsafe_offset=1], k * n) if on_device(q[unsafe_offset=_Q_DTYPE2]) else p.given(a[unsafe_offset=1], k * n)
     var nb = g.blocks()
     var part = p.prog.work(nb * k)
     var signs = p.prog.work(k)
@@ -923,10 +923,10 @@ def _weighted_mode(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var own = _extents(q, _Q_RANK2)
     var total = _product(shape)
     var rank = len(shape)
-    var flat = q[_Q_AXIS_GIVEN] == 0
-    var axis = q[_Q_AXIS] + (rank if q[_Q_AXIS] < 0 else 0)
+    var flat = q[unsafe_offset=_Q_AXIS_GIVEN] == 0
+    var axis = q[unsafe_offset=_Q_AXIS] + (rank if q[unsafe_offset=_Q_AXIS] < 0 else 0)
     if not flat and (axis < 0 or axis >= rank):
-        raise Error("AxisError: axis " + String(q[_Q_AXIS]) + " is out of bounds for array of dimension " + String(rank))
+        raise Error("AxisError: axis " + String(q[unsafe_offset=_Q_AXIS]) + " is out of bounds for array of dimension " + String(rank))
     if flat:  # (both are flattened first)
         var held = _product(own)
         if held != total and held != 1:
@@ -944,8 +944,8 @@ def _weighted_mode(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var line = total if flat else shape[axis]
     var lines = total // line
     var p = _Program()
-    var x = p.there(a[0], total) if on_device(q[_Q_DTYPE]) else p.given(a[0], total)
-    var w = p.there(a[1], _product(own)) if on_device(q[_Q_DTYPE2]) else p.given(a[1], _product(own))
+    var x = p.there(a[unsafe_offset=0], total) if on_device(q[unsafe_offset=_Q_DTYPE]) else p.given(a[unsafe_offset=0], total)
+    var w = p.there(a[unsafe_offset=1], _product(own)) if on_device(q[unsafe_offset=_Q_DTYPE2]) else p.given(a[unsafe_offset=1], _product(own))
     var key = _planned(p, x, shape, _strides_over(shape, shape, "a"), order, total) if rank > 0 else x
     var weights = _planned(p, w, shape, _strides_over(own, shape, "w"), order, total) if rank > 0 else w
     var ranks = p.prog.work(total)
@@ -994,7 +994,7 @@ def _cartesian(a: FnIntPtr) raises -> Int:
     elements are moved as they are; arrays of several dtypes are one of NumPy's common one first (int64 for integers,
     else float64). An array lent on the device is read there, and the product stays there, when the arrays are of one
     dtype; arrays to convert come to the host first."""
-    var arrays = fn_array_list(a[0])
+    var arrays = fn_array_list(a[unsafe_offset=0])
     var k = len(arrays)
     var there = List[Bool](capacity=k)
     var any_there = False
@@ -1087,17 +1087,17 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     family's, decomposition/seam_sparse_product.mojo), a CSR matrix, unless dense_output. Else the operands are laid out
     by the program and multiplied by its product unit (`matmul_unit`: a cell a unit, its terms ascending). It departs from
     linalg.matmul's leaves on purpose: the operands are the program's own device words, never a second upload."""
-    if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0 and (q[_Q_DTYPE2] & MEMBER_LAYOUT_SPARSE) != 0 and q[_Q_FLAG] == 0:
-        if q[_Q_N2] != q[_Q_D]:
-            raise Error("ValueError: dimension mismatch: the left operand has " + String(q[_Q_D])
-                        + " columns, the right one " + String(q[_Q_N2]) + " rows")
-        if not sparse_values_lent(a[0]) and not sparse_values_lent(a[1]):
-            return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+    if (q[unsafe_offset=_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0 and (q[unsafe_offset=_Q_DTYPE2] & MEMBER_LAYOUT_SPARSE) != 0 and q[unsafe_offset=_Q_FLAG] == 0:
+        if q[unsafe_offset=_Q_N2] != q[unsafe_offset=_Q_D]:
+            raise Error("ValueError: dimension mismatch: the left operand has " + String(q[unsafe_offset=_Q_D])
+                        + " columns, the right one " + String(q[unsafe_offset=_Q_N2]) + " rows")
+        if not sparse_values_lent(a[unsafe_offset=0]) and not sparse_values_lent(a[unsafe_offset=1]):
+            return seam_sparse_product(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], a[unsafe_offset=1], q[unsafe_offset=_Q_DTYPE2], q[unsafe_offset=_Q_N], q[unsafe_offset=_Q_D], q[unsafe_offset=_Q_D2])
         # (lane w925) the product's admission sorts and sums each matrix's entries on the host: lent values come home
         var x_home = HomeSparse()
         var y_home = HomeSparse()
-        var word = seam_sparse_product(x_home.address_of(a[0]), q[_Q_DTYPE], y_home.address_of(a[1]), q[_Q_DTYPE2],
-                                       q[_Q_N], q[_Q_D], q[_Q_D2])
+        var word = seam_sparse_product(x_home.address_of(a[unsafe_offset=0]), q[unsafe_offset=_Q_DTYPE], y_home.address_of(a[unsafe_offset=1]), q[unsafe_offset=_Q_DTYPE2],
+                                       q[unsafe_offset=_Q_N], q[unsafe_offset=_Q_D], q[unsafe_offset=_Q_D2])
         _ = x_home^  # read by the product through their addresses
         _ = y_home^
         comptime if HOST_RAN_REPORTS:
@@ -1146,7 +1146,7 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
 
 def _axis_01(q: FnIntPtr) raises -> Int:
-    var axis = q[_Q_AXIS]
+    var axis = q[unsafe_offset=_Q_AXIS]
     if axis != 0 and axis != 1:
         raise Error("ValueError: Unknown axis value: " + String(axis)
                     + ". Use 0 for rows, or 1 for columns")
@@ -1172,16 +1172,16 @@ def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> I
     if incremental:
         var last = _product(_extents(q, _Q_RANK_N))
         if last == 1:
-            last = q[_Q_COUNT2]
-        if q[_Q_COUNT2] != q[_Q_COUNT3] or last != q[_Q_COUNT2]:
+            last = q[unsafe_offset=_Q_COUNT2]
+        if q[unsafe_offset=_Q_COUNT2] != q[unsafe_offset=_Q_COUNT3] or last != q[unsafe_offset=_Q_COUNT2]:
             raise Error("ValueError: last_mean, last_var, last_n do not have the same shapes.")
-        if q[_Q_COUNT2] != g.lines:
+        if q[unsafe_offset=_Q_COUNT2] != g.lines:
             raise Error("ValueError: If axis=" + String(axis) + ", then last_mean, last_n, last_var should be of size "
                         + ("n_samples " if axis == 1 else "n_features ") + String(g.lines) + " (Got "
-                        + String(q[_Q_COUNT2]) + ").")
-    var w = _weights(p, a[1], q[_Q_N2], g.m) if incremental else _weights(p, a[2], q[_Q_COUNT2], g.m)
+                        + String(q[unsafe_offset=_Q_COUNT2]) + ").")
+    var w = _weights(p, a[unsafe_offset=1], q[unsafe_offset=_Q_N2], g.m) if incremental else _weights(p, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2], g.m)
     if g.lines == 0:
-        for k in range(3 if incremental or q[_Q_FLAG] != 0 else 2):  # small-loop(the answer's fields)
+        for k in range(3 if incremental or q[unsafe_offset=_Q_FLAG] != 0 else 2):  # small-loop(the answer's fields)
             _ = fields.alloc(k, [0])
         return fields.mint()
     var dense = _dense(p, x)
@@ -1191,14 +1191,14 @@ def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> I
     var weight = found[2]
     var filled = List[Float32]()  # last_n given as one number; alive past the run
     if incremental:
-        var lm = p.given(a[2], g.lines)
-        var lv = p.given(a[3], g.lines)
+        var lm = p.given(a[unsafe_offset=2], g.lines)
+        var lv = p.given(a[unsafe_offset=3], g.lines)
         var ln: Int
         if _product(_extents(q, _Q_RANK_N)) == 1:
-            filled = List[Float32](length=g.lines, fill=fn_lent[DType.float32](a[4], 1)[0])
+            filled = List[Float32](length=g.lines, fill=fn_lent[DType.float32](a[unsafe_offset=4], 1)[0])
             ln = p.given(Int(filled.unsafe_ptr()), g.lines)
         else:
-            ln = p.given(a[4], g.lines)
+            ln = p.given(a[unsafe_offset=4], g.lines)
         var om = p.prog.alloc(g.lines)
         var ov = p.prog.alloc(g.lines)
         var on = p.prog.alloc(g.lines)
@@ -1206,7 +1206,7 @@ def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> I
         mean = om
         variance = ov
         weight = on
-    var weighs = incremental or q[_Q_FLAG] != 0
+    var weighs = incremental or q[unsafe_offset=_Q_FLAG] != 0
     var mean_at = p.answer(fields, 0, [g.lines], mean)
     var variance_at = p.answer(fields, 1, [g.lines], variance)
     var weight_at = p.answer(fields, 2, [g.lines], weight) if weighs else 0
@@ -1234,7 +1234,7 @@ def _min_max_axis(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         _ = fields.alloc(1, [0])
         return fields.mint()
     var dense = _dense(p, x)
-    var ends = _minmax(p, dense, g, q[_Q_FLAG] != 0)
+    var ends = _minmax(p, dense, g, q[unsafe_offset=_Q_FLAG] != 0)
     var least = p.answer(fields, 0, [g.lines], ends[0])
     var most = p.answer(fields, 1, [g.lines], ends[1])
     var ran = p.run_into(fields)
@@ -1248,14 +1248,14 @@ def _min_max_axis(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 def _count_nonzero(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """The nonzero values of the matrix, of each row (axis 1 or -1) or of each column (0 or -2); with sample_weight each
     row's values weigh its weight."""
-    var given = q[_Q_AXIS_GIVEN] != 0
-    var axis = q[_Q_AXIS] + (2 if q[_Q_AXIS] < 0 else 0)
+    var given = q[unsafe_offset=_Q_AXIS_GIVEN] != 0
+    var axis = q[unsafe_offset=_Q_AXIS] + (2 if q[unsafe_offset=_Q_AXIS] < 0 else 0)
     if given and axis != 0 and axis != 1:
-        raise Error("ValueError: Unsupported axis: " + String(q[_Q_AXIS]))
+        raise Error("ValueError: Unsupported axis: " + String(q[unsafe_offset=_Q_AXIS]))
     var p = _Program()
     var x = _matrix(p, a, q, "count_nonzero")
-    var weighted = a[2] != 0
-    var w = _weights(p, a[2], q[_Q_COUNT2], x.n)
+    var weighted = a[unsafe_offset=2] != 0
+    var w = _weights(p, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2], x.n)
     var g = _lines_of(0, x.n, x.d) if given and axis == 0 else _lines_of(1, x.n, x.d)
     var shape = List[Int]()
     if given:
@@ -1339,17 +1339,17 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     utils_units.mojo UT_SWAP: where an entry comes from follows from the two rows' four offsets alone), on the column's
     device; the entries keep their order inside a row, as scikit-learn's."""
     var who = String("inplace_swap_column" if columns else "inplace_swap_row")
-    if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
+    if (q[unsafe_offset=_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
         raise Error("TypeError: Expected a CSR or CSC sparse matrix, got a dense array. (" + who + ")")
-    var rows = q[_Q_N]
-    var cols = q[_Q_D]
+    var rows = q[unsafe_offset=_Q_N]
+    var cols = q[unsafe_offset=_Q_D]
     var axis = cols if columns else rows
-    var one = q[_Q_A] + (axis if q[_Q_A] < 0 else 0)
-    var two = q[_Q_B] + (axis if q[_Q_B] < 0 else 0)
+    var one = q[unsafe_offset=_Q_A] + (axis if q[unsafe_offset=_Q_A] < 0 else 0)
+    var two = q[unsafe_offset=_Q_B] + (axis if q[unsafe_offset=_Q_B] < 0 else 0)
     if one < 0 or one >= axis or two < 0 or two >= axis:
-        raise Error("IndexError: " + who + ": m = " + String(q[_Q_A]) + " and n = " + String(q[_Q_B])
+        raise Error("IndexError: " + who + ": m = " + String(q[unsafe_offset=_Q_A]) + " and n = " + String(q[unsafe_offset=_Q_B])
                     + " must lie within the " + String(axis) + (" columns" if columns else " rows"))
-    var d = sparse_desc_read(a[0], rows, cols, who)
+    var d = sparse_desc_read(a[unsafe_offset=0], rows, cols, who)
     if d.layout == SPARSE_COO or d.data == 0:
         raise Error("TypeError: Expected a CSR or CSC sparse matrix with values, got another. (" + who + ")")
     var words = 1  # the 4-byte words of a stored value
@@ -1376,7 +1376,7 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         var p = _Program()
         var numbers = p.given(held.block[1], d.nnz)
         # (lane w891: float32 values may be lent on the device; the admission above reads the structure alone)
-        var lent = on_device(Int(fn_lent[DType.int64](a[0], 6)[5]))
+        var lent = on_device(Int(fn_lent[DType.int64](a[unsafe_offset=0], 6)[5]))
         var stored = p.there(d.data, words * d.nnz) if lent else p.given(d.data, words * d.nnz)
         var places = p.given(Int(held.pos.unsafe_ptr()), d.nnz) if len(held.pos) > 0 else -1
         var minor_at = p.prog.alloc(d.nnz)

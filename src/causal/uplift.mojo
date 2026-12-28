@@ -64,7 +64,7 @@ def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
 
     def negate(unit: Int) {imm chunk, imm n, imm uw, imm kw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            kw[i] = dneg(uw[i])
+            kw[unsafe_offset=i] = dneg(uw[unsafe_offset=i])
 
     host_parallelize(negate, units)
     var order = host_sort_ids64(ptr64(keys), n)
@@ -74,7 +74,7 @@ def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
 
     def narrow(unit: Int) {imm chunk, imm n, imm op, imm iw}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions (n < 2^32)
-            iw[r] = UInt32(op[r])
+            iw[unsafe_offset=r] = UInt32(op[unsafe_offset=r])
 
     host_parallelize(narrow, units)
     var cols = List[Float64](length=4 * n, fill=0.0)  # treated flag, treated outcome, control outcome, last-of-run
@@ -89,8 +89,8 @@ def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
     var cp = ptr64(cols)
     var pp = ptr64(pre)
     for v in range(3):  # driver-loop: over the three prefix sums (each one fixed prefix of n words)
-        fixed_prefix(cp + v * n, n, pp + v * n)
-    var at = rows_where(cp + 3 * n, n, 1.0)
+        fixed_prefix(cp.unsafe_offset(v * n), n, pp.unsafe_offset(v * n))
+    var at = rows_where(cp.unsafe_offset(3 * n), n, 1.0)
     var m = len(at)
     var xs = List[Float64](length=m + 1, fill=0.0)
     var ys = List[Float64](length=m + 1, fill=0.0)
@@ -103,9 +103,9 @@ def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
 
     def point(unit: Int) {imm chunk2, imm m, imm n, imm ap, imm pw, imm xw, imm yw2, imm qini}:
         for q in range(unit * chunk2, min((unit + 1) * chunk2, m)):  # this task's points
-            var r = ap[q]
-            xw[q + 1] = dfrom_int(r + 1)
-            yw2[q + 1] = curve_point(r, pw[r], pw[n + r], pw[2 * n + r], qini)
+            var r = ap[unsafe_offset=q]
+            xw[unsafe_offset=q + 1] = dfrom_int(r + 1)
+            yw2[unsafe_offset=q + 1] = curve_point(r, pw[unsafe_offset=r], pw[unsafe_offset=n + r], pw[unsafe_offset=2 * n + r], qini)
 
     host_parallelize(point, units2)
     _ = len(keys)
@@ -133,8 +133,8 @@ def _counts(y: F64P, t: F64P, n: Int) -> Tuple[Float64, Float64, Float64, Float6
 
     host_parallelize(run, units)
     var cp = ptr64(cols)
-    var tally = (fixed_sum(cp + n, n), fixed_sum(cp + 2 * n, n), fixed_sum(cp, n), fixed_sum(cp + 3 * n, n),
-                 fixed_sum(cp + 4 * n, n))
+    var tally = (fixed_sum(cp.unsafe_offset(n), n), fixed_sum(cp.unsafe_offset(2 * n), n), fixed_sum(cp, n), fixed_sum(cp.unsafe_offset(3 * n), n),
+                 fixed_sum(cp.unsafe_offset(4 * n), n))
     _ = len(cols)
     return tally
 
@@ -152,7 +152,7 @@ def perfect_uplift(y: F64P, t: F64P, n: Int) -> Curve:
 
     def run(unit: Int) {imm chunk, imm n, imm yw, imm tw, imm pw, imm use_y}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            pw[i] = perfect_uplift_value(yw[i], tw[i], use_y)
+            pw[unsafe_offset=i] = perfect_uplift_value(yw[unsafe_offset=i], tw[unsafe_offset=i], use_y)
 
     host_parallelize(run, units)
     var cv = curve(y, ptr64(pu), t, n, False)
@@ -196,7 +196,7 @@ def auc(c: Curve) -> Float64:
 
     def run(unit: Int) {imm chunk, imm m, imm xw, imm yw, imm tw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m - 1)):  # this task's segments
-            tw[i] = trapezoid(xw[i], xw[i + 1], yw[i], yw[i + 1])
+            tw[unsafe_offset=i] = trapezoid(xw[unsafe_offset=i], xw[unsafe_offset=i + 1], yw[unsafe_offset=i], yw[unsafe_offset=i + 1])
 
     host_parallelize(run, units)
     var a = fixed_sum(tp, m - 1)

@@ -36,7 +36,7 @@ def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative
         return
     var mm = Int(m)
     var nn = Int(n)
-    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), Int(method),
+    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws.unsafe_offset(t * diag_stride(mm, nn)), Int(which), Int(method),
                 relative != Int32(0), q_low, q_high, dst)
 
 

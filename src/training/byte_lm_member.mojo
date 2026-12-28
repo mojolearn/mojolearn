@@ -147,6 +147,7 @@ scalar words and the flags copied into blocks the cell keeps (no allocation afte
 copy of those blocks into the call's RESULT. Nothing is looked up by name, locked or allocated per step that the
 Python door did not also do.
 """
+from std.memory.alloc import unsafe_alloc
 from std.memory import unsafe_memcpy, bitcast
 from std.sys.compile import is_defined
 from core.host_helpers_impl import all_finite_f32
@@ -371,10 +372,10 @@ struct LmBlocks(Movable):
         self.steps[block] = 0
 
     def scalar_f64(mut self, block: Int, value: Float64):
-        _F64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_F64, 8))[0] = value
+        _F64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_F64, 8))[unsafe_offset=0] = value
 
     def scalar_i64(mut self, block: Int, value: Int):
-        _I64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_I64, 8))[0] = Int64(value)
+        _I64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_I64, 8))[unsafe_offset=0] = Int64(value)
 
     def text(mut self, block: Int, texts: List[String]):
         """TEXT values, each followed by a NUL byte: ONE row of `total` bytes, MEMBER_U8 (the reader's text block form,
@@ -389,9 +390,9 @@ struct LmBlocks(Movable):
         for i in range(len(texts)):  # small-loop(the values of one text field)
             var view = texts[i].as_bytes()
             for j in range(len(view)):  # small-loop(bytes of one value)
-                _U8P(unsafe_from_address=base)[at] = view[j]
+                _U8P(unsafe_from_address=base)[unsafe_offset=at] = view[j]
                 at += 1
-            _U8P(unsafe_from_address=base)[at] = UInt8(0)
+            _U8P(unsafe_from_address=base)[unsafe_offset=at] = UInt8(0)
             at += 1
 
     def bytes_text(mut self, block: Int, bytes: List[UInt8]):
@@ -407,7 +408,7 @@ struct LmBlocks(Movable):
     def i64_list(mut self, block: Int, values: List[Int]):
         var base = self.sized(block, len(values), 0, MEMBER_I64, 8)
         for i in range(len(values)):  # driver-loop: over one registry list (model structure)
-            _I64P(unsafe_from_address=base)[i] = Int64(values[i])
+            _I64P(unsafe_from_address=base)[unsafe_offset=i] = Int64(values[i])
 
     def view(self, block: Int) -> MemberMatrix:
         var cols = self.cols[block]
@@ -568,26 +569,26 @@ comptime _ConfigPtr = MutPointer[LmConfigCell, MutUntrackedOrigin]
 
 
 def _cell_new(kind: Int, address: Int) -> Int:
-    var cell = alloc[ByteLmCell](1)
+    var cell = unsafe_alloc[ByteLmCell](1)
     cell.unsafe_write(ByteLmCell(kind, address))
     return Int(cell)
 
 
 def byte_lm_trainer_state(var cell: LmTrainerCell) -> Int:
     """A new trainer state word (its cell and object on the heap, freed at MEMBER_OP_FREE)."""
-    var owner = alloc[LmTrainerCell](1)
+    var owner = unsafe_alloc[LmTrainerCell](1)
     owner.unsafe_write(cell^)
     return _cell_new(LM_KIND_TRAINER, Int(owner))
 
 
 def _inference_state(var cell: LmInferenceCell) -> Int:
-    var owner = alloc[LmInferenceCell](1)
+    var owner = unsafe_alloc[LmInferenceCell](1)
     owner.unsafe_write(cell^)
     return _cell_new(LM_KIND_INFERENCE, Int(owner))
 
 
 def _config_state(var shape: ByteShape) -> Int:
-    var owner = alloc[LmConfigCell](1)
+    var owner = unsafe_alloc[LmConfigCell](1)
     owner.unsafe_write(LmConfigCell(shape^))
     return _cell_new(LM_KIND_CONFIG, Int(owner))
 
@@ -658,17 +659,17 @@ def _free(state: Int):
             _parallel_free(owner[].parallel)  # lane w540-p4: the devices' training cell goes with the trainer
             owner[].parallel = 0
         owner.unsafe_deinit_pointee()
-        owner.free()
+        owner.unsafe_free()
     elif cell[].kind == LM_KIND_INFERENCE:
         var owner = _InferencePtr(unsafe_from_address=cell[].address)
         owner.unsafe_deinit_pointee()
-        owner.free()
+        owner.unsafe_free()
     else:
         var owner = _ConfigPtr(unsafe_from_address=cell[].address)
         owner.unsafe_deinit_pointee()
-        owner.free()
+        owner.unsafe_free()
     cell.unsafe_deinit_pointee()
-    cell.free()
+    cell.unsafe_free()
 
 
 def _name(kind: Int) -> String:
@@ -692,11 +693,11 @@ def _spec_shape(words: _F64P, count: Int, first: Int) raises -> ByteShape:
     default shape when `count` is 0."""
     if count == 0:
         return byte_shape_default()
-    if count != LM_SPEC_WORDS or Int(words[first]) != LM_KIND_CONFIG:
+    if count != LM_SPEC_WORDS or Int(words[unsafe_offset=first]) != LM_KIND_CONFIG:
         raise Error("TypeError: shape must be a LanguageModelConfig")
     var shape_words = List[Int](capacity=10)
     for i in range(10):  # small-loop(the ten shape words)
-        shape_words.append(Int(words[first + 1 + i]))
+        shape_words.append(Int(words[unsafe_offset=first + 1 + i]))
     return byte_shape_of_words(shape_words, 0)
 
 
@@ -729,19 +730,19 @@ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
     2 from_checkpoint_binary(path), 3 from_checkpoint_bytes(encoded)), word 10 the source's byte count, the source
     after word 10. The file is read and admitted whole before anything is allocated (the door's `byte_lm_checkpoint`
     restore)."""
-    var form = Int(w[9])
-    var n_bytes = Int(w[10])
+    var form = Int(w[unsafe_offset=9])
+    var n_bytes = Int(w[unsafe_offset=10])
     # lane lm2b: -2 = a resident that is not a bool, refused AFTER the file is read and admitted (`_trainer_from_data`),
     # the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`: read, unpack, then
     # `_construction_options`); training/byte_lm_schema.mojo `byte_lm_late_option_hook` packs it
-    var resident = Int(w[6])
+    var resident = Int(w[unsafe_offset=6])
     # lane w540-p4: the devices words and their tail after the source (module note THE DEVICES), read and admitted
     # before the file: the restored trainer is then placed on them (`_parallel_settings`, `_parallel_build`)
-    var n_devices = Int(w[LM_W_DEVICES])
+    var n_devices = Int(w[unsafe_offset=LM_W_DEVICES])
     if n_bytes < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) + n_devices:
         raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
     var devices = _device_tail(w, LM_TRAINER_WORDS + member_words_byte_slots(n_bytes), n_devices)
-    _parallel_admit(devices, Int(w[LM_W_SHARDS]), Int(w[LM_W_POOL]), Int(w[LM_W_SCHEDULE]), resident, -1)
+    _parallel_admit(devices, Int(w[unsafe_offset=LM_W_SHARDS]), Int(w[unsafe_offset=LM_W_POOL]), Int(w[unsafe_offset=LM_W_SCHEDULE]), resident, -1)
     var state = 0
     if form == 3:
         state = byte_lm_trainer_from_checkpoint_bytes(Int(w) + 8 * LM_TRAINER_WORDS, n_bytes, resident, call[].route)
@@ -759,24 +760,24 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     if count < LM_TRAINER_WORDS:
         raise Error("member ABI: a LanguageModelTrainer member takes " + String(LM_TRAINER_WORDS) + " NEW words")
     var w = _words(call)
-    if Int(w[8]) == -1:
+    if Int(w[unsafe_offset=8]) == -1:
         return _restore_trainer(call, w, count)
-    var resident = Int(w[6])
-    var step_result = Int(w[7])
-    var shape_count = Int(w[8])
-    var n = Int(w[9])
-    var schedule_count = Int(w[10])
+    var resident = Int(w[unsafe_offset=6])
+    var step_result = Int(w[unsafe_offset=7])
+    var shape_count = Int(w[unsafe_offset=8])
+    var n = Int(w[unsafe_offset=9])
+    var schedule_count = Int(w[unsafe_offset=10])
     # lane lm2b: n = -1 is parameters=None, the C form of Python's dict of named tensors (the dict follows by
     # load_parameters, query 14, the construction's second call): no parameter tail
     var awaiting = n == -1
     var slots = 0 if awaiting else member_words_f32_slots(n)
-    var n_devices = Int(w[LM_W_DEVICES])  # lane w540-p4: the device indices are the last tail
+    var n_devices = Int(w[unsafe_offset=LM_W_DEVICES])  # lane w540-p4: the device indices are the last tail
     if (shape_count < 0 or n < -1 or schedule_count < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + shape_count
             + slots + member_words_byte_slots(schedule_count) + n_devices):
         raise Error("member ABI: a LanguageModelTrainer member's NEW tails do not add up to its words")
     var devices = _device_tail(w, LM_TRAINER_WORDS + shape_count + slots + member_words_byte_slots(schedule_count),
                                n_devices)
-    _parallel_admit(devices, Int(w[LM_W_SHARDS]), Int(w[LM_W_POOL]), Int(w[LM_W_SCHEDULE]), resident, step_result)
+    _parallel_admit(devices, Int(w[unsafe_offset=LM_W_SHARDS]), Int(w[unsafe_offset=LM_W_POOL]), Int(w[unsafe_offset=LM_W_SCHEDULE]), resident, step_result)
     var lean = byte_lm_options_check(resident, step_result)
     var shape = _spec_shape(w, shape_count, LM_TRAINER_WORDS)
     var total = shape.n_total()
@@ -799,7 +800,7 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var scalars = List[Float64](capacity=BYTE_CORE_SCALARS)
     var names = [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay")]
     for i in range(5):  # small-loop(the five optimizer configuration scalars)
-        scalars.append(byte_f32_value(w[1 + i], "Byte-LM " + names[i]))
+        scalars.append(byte_f32_value(w[unsafe_offset=1 + i], "Byte-LM " + names[i]))
     byte_optimizer_check(scalars)
     scalars.append(0.0)
     scalars.append(0.0)
@@ -835,22 +836,22 @@ def _new_inference(call: _CallPtr) raises -> Int:
         raise Error("member ABI: LanguageModelTrainer.for_inference takes " + String(LM_INFERENCE_WORDS)
             + " NEW words")
     var w = _words(call)
-    var threaded = Int(w[1])
-    var threads = Int(w[2])
-    if Int(w[3]) == -1:
+    var threaded = Int(w[unsafe_offset=1])
+    var threads = Int(w[unsafe_offset=2])
+    if Int(w[unsafe_offset=3]) == -1:
         # LanguageModelTrainer.for_inference_from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4
         # the path's byte count. threaded / threads are checked after the file is read (the old door's order); their
         # words come from training/byte_lm_schema.mojo `byte_lm_late_option_hook`
-        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads,
+        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[unsafe_offset=4])), threaded, threads,
                                                  call[].route)
     if threads < 0:
         threads = 0  # None: one per physical core (the host dispatch's 0)
     elif threads < 1 or threads > 1024:
         raise Error("ValueError: threads must be in [1, 1024]")
-    if Int(w[5]) < MX_E4M3 or Int(w[5]) > MX_E2M1:
+    if Int(w[unsafe_offset=5]) < MX_E4M3 or Int(w[unsafe_offset=5]) > MX_E2M1:
         raise Error("ValueError: element must be 'e4m3', 'e5m2' or 'e2m1'")
-    var shape_count = Int(w[3])
-    var n = Int(w[4])
+    var shape_count = Int(w[unsafe_offset=3])
+    var n = Int(w[unsafe_offset=4])
     # lane lm2b: n = -1 is parameters=None (the dict of named tensors, packed low-bit ones included, follows by
     # load_parameters, query 25)
     var awaiting = n == -1
@@ -871,7 +872,7 @@ def _new_inference(call: _CallPtr) raises -> Int:
     var profile = _host_profile(shape)
     var cell = LmInferenceCell(shape^, parameters^, threaded, threads, profile^, byte_lm_route_entries(call[].route))
     cell.awaiting = awaiting
-    cell.element = Int(w[5])
+    cell.element = Int(w[unsafe_offset=5])
     return _inference_state(cell^)
 
 
@@ -889,7 +890,7 @@ def _new_config(call: _CallPtr) raises -> Int:
     var w = _words(call)
     var words = List[Int](capacity=10)
     for i in range(10):  # small-loop(the ten shape words)
-        words.append(Int(w[1 + i]))
+        words.append(Int(w[unsafe_offset=1 + i]))
     return _config_state(byte_shape_of_words(words, 0))
 
 
@@ -898,7 +899,7 @@ def _new_config(call: _CallPtr) raises -> Int:
 def _option(call: _CallPtr, at: Int, absent: Float64) -> Float64:
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= at:
         return absent
-    return _F64P(unsafe_from_address=call[].params)[at]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
 
 
 def _option_lengths(call: _CallPtr, first: Int, batch: Int, length: Int) raises -> List[Int]:
@@ -912,7 +913,7 @@ def _option_lengths(call: _CallPtr, first: Int, batch: Int, length: Int) raises 
         raise Error("ValueError: one length is required per batch row")
     var words = _F64P(unsafe_from_address=call[].params)
     for i in range(batch):  # small-loop(batch: one admitted length per row)
-        var value = words[first + 2 + i]
+        var value = words[unsafe_offset=first + 2 + i]
         if value != Float64(Int(value)):
             raise Error("TypeError: lengths entries must be integers")
         var word = Int(value)
@@ -1020,7 +1021,7 @@ def _device_tail(w: _F64P, first: Int, count: Int) raises -> List[Int]:
     Distinctness is the training cell's check (its words), as the old class's."""
     var out = List[Int](capacity=max(count, 0))
     for i in range(count):  # small-loop(the trainer's device indices, once per construction)
-        var value = w[first + i]
+        var value = w[unsafe_offset=first + i]
         var index = Int(value)
         if Float64(index) != value or index < 0:
             raise Error("ValueError: devices must be distinct nonnegative integer indices")
@@ -1055,9 +1056,9 @@ def _parallel_settings(state: Int, var devices: List[Int], w: _F64P) raises:
         return
     var c = _trainer(state)
     c[].devices = devices^
-    c[].logical_shards = Int(w[LM_W_SHARDS])
-    c[].pool = Int(w[LM_W_POOL])
-    c[].schedule = Int(w[LM_W_SCHEDULE])
+    c[].logical_shards = Int(w[unsafe_offset=LM_W_SHARDS])
+    c[].pool = Int(w[unsafe_offset=LM_W_POOL])
+    c[].schedule = Int(w[unsafe_offset=LM_W_SCHEDULE])
     if c[].awaiting:
         return
     try:
@@ -1138,7 +1139,7 @@ def _parallel_sync(state: Int) raises:
     var f = List[Int32](length=nt, fill=0)
     var text = List[UInt8]()
     var words: List[Int] = [BP_STATE, cell, Int(p.unsafe_ptr()), Int(m.unsafe_ptr()), Int(v.unsafe_ptr()),
-                            Int(f.unsafe_ptr()), Int(UnsafePointer(to=text))]
+                            Int(f.unsafe_ptr()), Int(Pointer(to=text))]
     _ = byte_parallel_call(words)
     byte_lm_trainer_load_state(state, _text_of_bytes(text), MemberMatrix(Int(p.unsafe_ptr()), n, 1, MEMBER_F32),
                                MemberMatrix(Int(m.unsafe_ptr()), n, 1, MEMBER_F32),
@@ -1198,7 +1199,7 @@ def _parallel_steps(c: _TrainerPtr, base: Int, n_steps: Int, steps_call: Bool) r
             raise _token_refusal(error, c[].shape.vocab())
         loss = _row_weighted_mean(c[].shard_losses, batch)
         if steps_call:
-            _F32P(unsafe_from_address=loss_address)[k] = Float32(loss)
+            _F32P(unsafe_from_address=loss_address)[unsafe_offset=k] = Float32(loss)
     c[].has_shard_losses = True
     return (loss, committed)
 
@@ -1229,9 +1230,9 @@ def _parallel_train_from(state: Int, call: _CallPtr) raises:
     # core/member_result.mojo `member_result_array` pulled about 8,000 core lines of labels, sparse and parallel
     # machinery into the lmbyte unit for two words)
     var loss = List[UInt8](length=8, fill=UInt8(0))
-    _F64P(unsafe_from_address=Int(loss.unsafe_ptr()))[0] = stepped[0]
+    _F64P(unsafe_from_address=Int(loss.unsafe_ptr()))[unsafe_offset=0] = stepped[0]
     var step = List[UInt8](length=8, fill=UInt8(0))
-    _I64P(unsafe_from_address=Int(step.unsafe_ptr()))[0] = Int64(stepped[1])
+    _I64P(unsafe_from_address=Int(step.unsafe_ptr()))[unsafe_offset=0] = Int64(stepped[1])
     var sink = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)
     sink[].append(ResultArray(String("loss"), MEMBER_F64, 0, 1, 0, loss^))
     sink[].append(ResultArray(String("completed_steps"), MEMBER_I64, 0, 1, 0, step^))
@@ -1260,7 +1261,7 @@ def _parallel_query(state: Int, call: _CallPtr, query: Int) raises -> Tuple[Bool
         var v = c[].blocks.sized(LM_B_V, n, 0, MEMBER_F32, 4)
         var f = c[].blocks.sized(LM_B_STATE_FLAGS, nt, 0, MEMBER_I32, 4)
         var text = List[UInt8]()
-        var words: List[Int] = [BP_STATE, cell, p, m, v, f, Int(UnsafePointer(to=text))]
+        var words: List[Int] = [BP_STATE, cell, p, m, v, f, Int(Pointer(to=text))]
         _ = byte_parallel_call(words)
         c[].blocks.bytes_text(LM_B_STATE_TEXT, text)
         return (True, 0.0)
@@ -1356,7 +1357,7 @@ def _train(state: Int, call: _CallPtr, train: Bool, steps_call: Bool) raises -> 
                                                     loss_address + (k * 4 if steps_call else 0), flat, named, sizes)
     except error:
         raise _token_refusal(error, vocab)
-    var last = Float64(_F32P(unsafe_from_address=loss_address)[n_steps - 1])
+    var last = Float64(_F32P(unsafe_from_address=loss_address)[unsafe_offset=n_steps - 1])
     _ = named^
     if not train:
         return last
@@ -1436,7 +1437,7 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
         c[].blocks.steps[LM_B_LOGITS] = length
         var dst = _F32P(unsafe_from_address=base)
         for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
-            dst[i] = Float32(0)
+            dst[unsafe_offset=i] = Float32(0)
         neural_copy_row_prefixes(base, output, sizes, batch, length, vocab)
 
 
@@ -1463,7 +1464,7 @@ def _host_copy(source: Int, n: Int, target: Int, name: String) raises:
         var all_finite = True
         var dst = _F32P(unsafe_from_address=target)
         for i in range(n):  # cpu-route: the export's finite check of one state buffer (the door's training_copy_f32)
-            var value = dst[i]
+            var value = dst[unsafe_offset=i]
             if value != value or value - value != value - value:
                 all_finite = False
         if not all_finite:
@@ -1484,7 +1485,7 @@ def byte_lm_export_snapshot(mut c: LmTrainerCell) raises:
     if c.core.session_open:
         var flags = _I32P(unsafe_from_address=f)
         for i in range(tensors):  # small-loop(the flags start at zero: the export writes the session's own count)
-            flags[i] = Int32(0)
+            flags[unsafe_offset=i] = Int32(0)
         byte_core_export(c.core, p, m, v, f, False)
     else:
         _host_copy(Int(c.core.data.parameters.unsafe_ptr()), n, p, "parameters")
@@ -1661,7 +1662,7 @@ def _library_keys(mut c: LmTrainerCell) raises:
     if len(c.library) == 4:
         return
     var entry = c.core.entries.glue.call
-    var code = UnsafePointer(to=entry).bitcast[Int]()[]
+    var code = Pointer(to=entry).unsafe_bitcast[Int]()[]
     _ = entry
     var info = Array[Int, 4](uninitialized=True)  # Dl_info: dli_fname, dli_fbase, dli_sname, dli_saddr
     var found = external_call["dladdr", c_int](_U8P(unsafe_from_address=code), info.unsafe_ptr())
@@ -1856,7 +1857,7 @@ def _admit_text(call: _CallPtr, at: Int, name: String) raises -> String:
         raise Error("TypeError: mojolearn core C API: " + name + " is required")
     # lane wire-core (docs/plans/WIRE_WAVE1_CONTRACT.md A2, lane NN1's ONE form): `values` is the address of the
     # finals' ELEMENTS (a `SchemaValue` array of `value_count`), not of the List
-    var value = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values) + at
+    var value = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values).unsafe_offset(at)
     if value[].kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: " + name + " must be a str")
     return value[].text.copy()
@@ -1868,13 +1869,13 @@ def _admit_array(call: _CallPtr, at: Int, name: String) raises -> MemberMatrix:
     the door's rank check ("<name> has an unexpected shape" for any rank but 1)."""
     if call[].arrays == 0 or call[].array_count <= at:
         raise Error("TypeError: mojolearn core C API: " + name + " is required")
-    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[at]
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[at])
-    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[at])
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=at]
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[unsafe_offset=at])
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[unsafe_offset=at])
     if rank != 1:
         raise Error("ValueError: " + name + " has an unexpected shape")
-    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[at]
-    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[0])
+    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[unsafe_offset=at]
+    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[unsafe_offset=0])
     return MemberMatrix(data, count, 1, dtype)
 
 
@@ -1910,8 +1911,8 @@ def _c_string(address: Int) -> String:
         return String("")
     var p = _U8P(unsafe_from_address=address)
     var i = 0
-    while i < 4096 and p[i] != 0:  # small-loop(bytes of one name)
-        out.append(p[i])
+    while i < 4096 and p[unsafe_offset=i] != 0:  # small-loop(bytes of one name)
+        out.append(p[unsafe_offset=i])
         i += 1
     return _text_of_bytes(out)
 
@@ -1940,15 +1941,15 @@ struct LmNamedBlock(Movable):
         var shapes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)
         var dtypes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)
         for i in range(n):  # driver-loop: over the given tensors (model structure)
-            self.keys.append(_c_string(names[i]))
-            self.data.append(addresses[i])
-            var rank = Int(ranks[i])
+            self.keys.append(_c_string(names[unsafe_offset=i]))
+            self.data.append(addresses[unsafe_offset=i])
+            var rank = Int(ranks[unsafe_offset=i])
             var extents = List[Int](capacity=max(rank, 0))
-            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shapes[i])
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shapes[unsafe_offset=i])
             for k in range(rank):  # small-loop(one tensor's extents)
-                extents.append(Int(words[k]))
+                extents.append(Int(words[unsafe_offset=k]))
             self.dims.append(extents^)
-            self.dtypes.append(Int(dtypes[i]))
+            self.dtypes.append(Int(dtypes[unsafe_offset=i]))
 
     def matrix_bytes(self, j: Int) -> Span[UInt8, MutUntrackedOrigin]:
         """The bytes of entry `j`, a row-major uint8 matrix the call lends, as long as its own extents say. Untracked: the
@@ -2387,7 +2388,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     var bad = neural_first_bad_id(_I32P(unsafe_from_address=token_address), batch, length, vocab,
                                   length - 1 if is_loss else -1, -100)
     if bad >= 0:
-        var found = Int(_I32P(unsafe_from_address=token_address)[bad])
+        var found = Int(_I32P(unsafe_from_address=token_address)[unsafe_offset=bad])
         raise Error("ValueError: ids must be byte values in [0, " + String(vocab) + "); got " + String(found)
                     + " at row " + String(bad // length) + ", position " + String(bad % length))
     var words = shape.words()
@@ -2426,7 +2427,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
                 raise Error("RuntimeError: byte LM host wrote an unexpected number of next bytes")
             var base_next = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
             for row in range(batch):  # small-loop(batch: the native greedy output as int64)
-                _I64P(unsafe_from_address=base_next)[row] = Int64(c[].next[row])
+                _I64P(unsafe_from_address=base_next)[unsafe_offset=row] = Int64(c[].next[row])
             return result
     if batch * length > 268435456 // vocab:
         raise Error("ValueError: byte LM: logits exceed the admitted span")
@@ -2453,7 +2454,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
             # built per call by `byte_core_next_indices`, then copied into the block)
             var base_next = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
             for row in range(batch):  # small-loop(batch: the device's greedy output as int64)
-                _I64P(unsafe_from_address=base_next)[row] = Int64(c[].next[row])
+                _I64P(unsafe_from_address=base_next)[unsafe_offset=row] = Int64(c[].next[row])
             return result
         var block = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
         c[].blocks.steps[LM_B_LOGITS] = length
@@ -2486,7 +2487,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=target), expected):
             var logits_at = _F32P(unsafe_from_address=target)
             for i in range(expected):  # small-loop(refusal path only: the first non-finite logit's index)
-                if (bitcast[DType.uint32](logits_at[i]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+                if (bitcast[DType.uint32](logits_at[unsafe_offset=i]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
                     raise Error(byte_nonfinite_logit_text(i))  # (the GPU routes' bare text)
         if query == LM_Q_INF_NEXT_BYTES:
             var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
@@ -2500,7 +2501,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
             c[].blocks.steps[LM_B_LOGITS] = length
             var dst = _F32P(unsafe_from_address=base)
             for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
-                dst[i] = Float32(0)
+                dst[unsafe_offset=i] = Float32(0)
             neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
         return result
     return result  # (each column's branch above has answered)
@@ -2593,12 +2594,12 @@ def _blocks_of(state: Int) raises -> MutPointer[LmBlocks, MutUntrackedOrigin]:
     var cell = _cell(state)
     if cell[].kind == LM_KIND_TRAINER:
         return MutPointer[LmBlocks, MutUntrackedOrigin](
-            unsafe_from_address=Int(UnsafePointer(to=_TrainerPtr(unsafe_from_address=cell[].address)[].blocks)))
+            unsafe_from_address=Int(Pointer(to=_TrainerPtr(unsafe_from_address=cell[].address)[].blocks)))
     if cell[].kind == LM_KIND_INFERENCE:
         return MutPointer[LmBlocks, MutUntrackedOrigin](
-            unsafe_from_address=Int(UnsafePointer(to=_InferencePtr(unsafe_from_address=cell[].address)[].blocks)))
+            unsafe_from_address=Int(Pointer(to=_InferencePtr(unsafe_from_address=cell[].address)[].blocks)))
     return MutPointer[LmBlocks, MutUntrackedOrigin](
-        unsafe_from_address=Int(UnsafePointer(to=_ConfigPtr(unsafe_from_address=cell[].address)[].blocks)))
+        unsafe_from_address=Int(Pointer(to=_ConfigPtr(unsafe_from_address=cell[].address)[].blocks)))
 
 
 def _attribute_blocks(state: Int, block: Int) raises:
@@ -2618,7 +2619,7 @@ def _attribute_blocks(state: Int, block: Int) raises:
             var count = len(c[].shard_losses)
             var base = c[].blocks.sized(LM_B_SHARD_LOSSES, count, 0, MEMBER_F64, 8)
             for k in range(count):  # small-loop(the last step's logical shards)
-                _F64P(unsafe_from_address=base)[k] = c[].shard_losses[k]
+                _F64P(unsafe_from_address=base)[unsafe_offset=k] = c[].shard_losses[k]
         elif block == LM_B_PARAMETERS_ATTR:
             _require_given(state)
             if c[].parallel != 0:
@@ -2687,7 +2688,7 @@ def _shape_blocks(mut blocks: LmBlocks, var shape: ByteShape, var profile: Strin
             spec.append(Float64(words[i]))
         var base = blocks.sized(LM_B_SPEC, 1, LM_SPEC_WORDS, MEMBER_F64, 8)
         for i in range(LM_SPEC_WORDS):  # small-loop(the spec words)
-            _F64P(unsafe_from_address=base)[i] = spec[i]
+            _F64P(unsafe_from_address=base)[unsafe_offset=i] = spec[i]
     elif block >= LM_B_NAMES and block <= LM_B_SHAPE_ENDS:
         _registry_blocks(blocks, shape)
     elif block == LM_B_OFFSETS_ATTR:
@@ -2718,7 +2719,7 @@ def _export(state: Int, call: _CallPtr) raises:
         # the scalars live in the cell's last block slot's words (never a FAMILY block)
         var base = blocks[].sized(LM_B_SCALARS_SLOT, 1, len(words), MEMBER_F64, 8)
         for i in range(len(words)):  # small-loop(the kind's scalar words)
-            _F64P(unsafe_from_address=base)[i] = words[i]
+            _F64P(unsafe_from_address=base)[unsafe_offset=i] = words[i]
         call[].dst = MemberMatrix(base, 1, len(words), MEMBER_F64)
         call[].block = MEMBER_BLOCK_SCALARS
         call[].out_cols = LM_BLOCKS
@@ -2906,7 +2907,7 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
             return _CAPS
         return _CAPS_CONFIG if _cell(call[].state)[].kind == LM_KIND_CONFIG else _CAPS
     if operation == MEMBER_OP_NEW:
-        var kind = Int(_words(call)[0])
+        var kind = Int(_words(call)[unsafe_offset=0])
         var blank_asked = (call[].flags & MEMBER_NEW_BLANK) != 0
         if blank_asked and kind != LM_KIND_CONFIG:
             call[].state = _new_blank(call)

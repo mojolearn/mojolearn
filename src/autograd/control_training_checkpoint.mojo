@@ -67,9 +67,9 @@ def save_control_training[E: Exec & Movable & Deinitable](
         ck.ext_floats.append(state.pw2)
         ck.ext_floats.append(state.mu_prod)
         if slots[0]:
-            s.ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + ck.offsets[k], state.s1, state.n)
+            s.ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s1, state.n)
         if slots[1]:
-            s.ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + ck.offsets[k], state.s2, state.n)
+            s.ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s2, state.n)
 
 
 struct ControlTraining(Movable):
@@ -152,9 +152,9 @@ def restore_control_training[E: Exec & Movable & Deinitable](
             var si = s._state_of(oi, handles[k], shapes[k].count())
             var state = s.opt_states[si]
             if slots[0]:
-                s.ex.upload(state.s1, FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + ck.offsets[k], state.n)
+                s.ex.upload(state.s1, FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.n)
             if slots[1]:
-                s.ex.upload(state.s2, FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + ck.offsets[k], state.n)
+                s.ex.upload(state.s2, FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.n)
             s.opt_states[si].t = metadata.steps[k]
             s.opt_states[si].pw1 = ck.ext_floats[metadata.scalar_at + 3 * k]
             s.opt_states[si].pw2 = ck.ext_floats[metadata.scalar_at + 3 * k + 1]

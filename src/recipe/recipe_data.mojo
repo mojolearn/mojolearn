@@ -128,7 +128,7 @@ def _f32_array(var name: String, values: List[Float64], rows: Int, cols: Int, ra
     var bytes = List[UInt8](length=rows * cols * 4, fill=0)
     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(rows * cols):  # serial by nature: one pass over a few thousand values, once per recipe
-        dst[i] = Float32(values[i])
+        dst[unsafe_offset=i] = Float32(values[i])
     var shape = List[Int]()
     shape.append(rows)
     if rank >= 2:
@@ -140,7 +140,7 @@ def _i64_array(var name: String, values: List[Int], rows: Int, cols: Int, rank: 
     var bytes = List[UInt8](length=rows * cols * 8, fill=0)
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(rows * cols):  # one pass, once per recipe
-        dst[i] = Int64(values[i])
+        dst[unsafe_offset=i] = Int64(values[i])
     var shape = List[Int]()
     shape.append(rows)
     if rank >= 2:
@@ -586,7 +586,7 @@ def recipe_load_file(path: String, want_sha: String) raises -> RecipeData:
                 for i in range(r):  # one pass: Fortran order to C order
                     for j in range(c):  # one pass over the columns
                         for b in range(width):  # small-loop(one element's bytes)
-                            out[(i * c + j) * width + b] = src[(j * r + i) * width + b]
+                            out[(i * c + j) * width + b] = src[unsafe_offset=(j * r + i) * width + b]
             elif layout.fortran and len(layout.shape) > 2:
                 raise Error("ValueError: Refused: the data file " + path + "'s array " + String(name) + " is a "
                     + "Fortran-order array of rank " + String(len(layout.shape)) + "; save it in C order")

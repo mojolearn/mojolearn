@@ -71,13 +71,13 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 def _put(a: _I, slot: Int, b: Int, value: Float64):
-    if a[slot]:
-        _F64P(unsafe_from_address=a[slot])[b] = value
+    if a[unsafe_offset=slot]:
+        _F64P(unsafe_from_address=a[unsafe_offset=slot])[unsafe_offset=b] = value
 
 
 def _put_int(a: _I, slot: Int, b: Int, value: Int):
-    if a[slot]:
-        _I64P(unsafe_from_address=a[slot])[b] = Int64(value)
+    if a[unsafe_offset=slot]:
+        _I64P(unsafe_from_address=a[unsafe_offset=slot])[unsafe_offset=b] = Int64(value)
 
 
 def _name(operation: Int) -> String:
@@ -91,26 +91,26 @@ def _name(operation: Int) -> String:
 
 
 def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
-    var T = p[0]
-    var n = p[1]
-    var k = p[2]
-    var nb = p[3]
+    var T = p[unsafe_offset=0]
+    var n = p[unsafe_offset=1]
+    var k = p[unsafe_offset=2]
+    var nb = p[unsafe_offset=3]
     var where = _name(operation)
     var frontier = operation == CVAR_FN_FRONTIER
-    var m = p[6] if frontier else 1
+    var m = p[unsafe_offset=6] if frontier else 1
     if T < 1 or n < 1:
         raise Error("ValueError: " + where + ": returns must hold at least one scenario of at least one asset")
-    if frontier and (m < 1 or a[15] == 0):
+    if frontier and (m < 1 or a[unsafe_offset=15] == 0):
         raise Error("ValueError: " + where + ": target_returns must hold at least one target return")
-    if (k > 0) != (a[3] != 0) or (k > 0) != (a[4] != 0):
+    if (k > 0) != (a[unsafe_offset=3] != 0) or (k > 0) != (a[unsafe_offset=4] != 0):
         raise Error("ValueError: " + where + ": A_ub and b_ub are given together, A_ub with b_ub's length rows")
-    if operation != CVAR_FN_MIN and a[1] == 0:
+    if operation != CVAR_FN_MIN and a[unsafe_offset=1] == 0:
         raise Error("ValueError: " + where + ": expected_returns (mu) are required")
-    var beta = f[0]
+    var beta = f[unsafe_offset=0]
     if not (beta > 0.0 and beta < 1.0):
         raise Error("ValueError: " + where + ": beta must be in (0, 1), got " + String(beta))
-    var budget = f[2]
-    if p[5] != 0:
+    var budget = f[unsafe_offset=2]
+    if p[unsafe_offset=5] != 0:
         if budget != 1.0:
             raise Error("ValueError: " + where + ": market_neutral=True sets the weights' sum to 0; do not give a "
                         + "budget beside it")
@@ -119,19 +119,19 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     if nb != 2 and nb != 2 * n:
         raise Error("ValueError: " + where + ": weight_bounds must be one (lower, upper) pair or one pair per asset, "
                     + "got " + String(nb) + " numbers for " + String(n) + " assets")
-    var wb = _F64P(unsafe_from_address=a[2])
+    var wb = _F64P(unsafe_from_address=a[unsafe_offset=2])
     var lo = List[Float32](length=n, fill=Float32(0))
     var hi = List[Float32](length=n, fill=Float32(0))
     for j in range(n):  # small-loop(over the assets: the bound blocks, once per call)
         var at = 0 if nb == 2 else 2 * j
-        lo[j] = Float32(wb[at])
-        hi[j] = Float32(wb[at + 1])
-        if wb[at] != wb[at] or wb[at + 1] != wb[at + 1]:
+        lo[j] = Float32(wb[unsafe_offset=at])
+        hi[j] = Float32(wb[unsafe_offset=at + 1])
+        if wb[unsafe_offset=at] != wb[unsafe_offset=at] or wb[unsafe_offset=at + 1] != wb[unsafe_offset=at + 1]:
             raise Error("ValueError: " + where + ": a weight bound is NaN")
-        if wb[at] > wb[at + 1]:
-            raise Error("ValueError: " + where + ": lower bound " + String(wb[at]) + " exceeds the upper bound "
-                        + String(wb[at + 1]))
-    var target = List[Float32](length=1, fill=Float32(f[1]))
+        if wb[unsafe_offset=at] > wb[unsafe_offset=at + 1]:
+            raise Error("ValueError: " + where + ": lower bound " + String(wb[unsafe_offset=at]) + " exceeds the upper bound "
+                        + String(wb[unsafe_offset=at + 1]))
+    var target = List[Float32](length=1, fill=Float32(f[unsafe_offset=1]))
     var w = List[Float32](length=m * n, fill=Float32(0))
     var info = List[Float32](length=m * CI_LEN, fill=Float32(0))
     var one = List[Float32](length=1, fill=Float32(0))
@@ -140,10 +140,10 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     words[CW_BATCH] = m
     words[CW_METHOD] = CM_MAX_RETURN if operation == CVAR_FN_RISK else CM_MIN_CVAR
     words[CW_T] = T
-    words[CW_HAS_MU] = 1 if a[1] != 0 else 0
+    words[CW_HAS_MU] = 1 if a[unsafe_offset=1] != 0 else 0
     words[CW_HAS_TARGET] = 0 if operation == CVAR_FN_MIN else 1
     words[CW_K] = k
-    words[CW_MAX_ITER] = p[4]
+    words[CW_MAX_ITER] = p[unsafe_offset=4]
     # every stride 0 (the scenarios, mu, bounds and linear rows are shared by the batch) except the frontier's
     # targets (stride 1: portfolio b reads target b)
     words[CW_SR] = 0
@@ -154,18 +154,18 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     words[CW_SA] = 0
     words[CW_SB] = 0
     # the table's addresses 0, 1, 5, 6 and 4 (portfolio/words.mojo CW_LENT)
-    words[CW_LENT] = ((1 if on_device(p[7]) else 0) | (1 << 1 if on_device(p[8]) else 0)
-                      | (1 << 5 if on_device(p[9]) else 0) | (1 << 6 if on_device(p[10]) else 0)
-                      | (1 << 4 if frontier and on_device(p[11]) else 0))
+    words[CW_LENT] = ((1 if on_device(p[unsafe_offset=7]) else 0) | (1 << 1 if on_device(p[unsafe_offset=8]) else 0)
+                      | (1 << 5 if on_device(p[unsafe_offset=9]) else 0) | (1 << 6 if on_device(p[unsafe_offset=10]) else 0)
+                      | (1 << 4 if frontier and on_device(p[unsafe_offset=11]) else 0))
     var floats = List[Float64](length=CF_LEN, fill=0.0)
     floats[CF_BETA] = beta
     floats[CF_BUDGET] = budget
-    floats[CF_EPS_ABS] = f[3]
-    floats[CF_EPS_REL] = f[4]
+    floats[CF_EPS_ABS] = f[unsafe_offset=3]
+    floats[CF_EPS_REL] = f[unsafe_offset=4]
     var live = Int(one.unsafe_ptr())
-    var targets = a[15] if frontier else Int(target.unsafe_ptr())
-    var addrs: List[Int] = [a[0], a[1] if a[1] else live, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()),
-                            targets, a[3] if a[3] else live, a[4] if a[4] else live,
+    var targets = a[unsafe_offset=15] if frontier else Int(target.unsafe_ptr())
+    var addrs: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1] if a[unsafe_offset=1] else live, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()),
+                            targets, a[unsafe_offset=3] if a[unsafe_offset=3] else live, a[unsafe_offset=4] if a[unsafe_offset=4] else live,
                             Int(w.unsafe_ptr()), Int(info.unsafe_ptr())]
     portfolio_native_words(PF_OP_CVAR, addrs, words, floats)
     comptime if DEVICE:
@@ -176,14 +176,14 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     for b in range(m):  # small-loop(over the batch's portfolios: their status words, once per call)
         if Int(info[b * CI_LEN + CI_STATUS]) != PS_SOLVED:
             var which = String("") if not frontier else (" (target_returns[" + String(b) + "])")
-            raise Error("ValueError: " + where + ": the solver did not reach its tolerances (eps_abs=" + String(f[3])
-                        + ", eps_rel=" + String(f[4]) + ") within max_iter=" + String(p[4]) + " iterations" + which
+            raise Error("ValueError: " + where + ": the solver did not reach its tolerances (eps_abs=" + String(f[unsafe_offset=3])
+                        + ", eps_rel=" + String(f[unsafe_offset=4]) + ") within max_iter=" + String(p[unsafe_offset=4]) + " iterations" + which
                         + ": the constraints may be infeasible (a target the bounds and budget cannot reach), or "
                         + "raise max_iter; no approximate portfolio is returned")
-    if a[5]:
+    if a[unsafe_offset=5]:
         # care-functions: one block copy of the batch's weights (was an element loop over m * n words with a bounds-
         # checked list read each)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=a[5]), src=_F32P(unsafe_from_address=Int(w.unsafe_ptr())),
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=a[unsafe_offset=5]), src=_F32P(unsafe_from_address=Int(w.unsafe_ptr())),
                       count=m * n)
     for b in range(m):  # small-loop(over the batch's info rows: the scalar outputs)
         var row = b * CI_LEN

@@ -243,13 +243,13 @@ def _st(p: DP, i: Int, v: D64):
 @always_inline
 def _f32(p: DP, i: Int) -> Float32:
     """Float32 word i of a block of float32 words."""
-    return p.bitcast[Float32]().unsafe_load(i)
+    return p.unsafe_bitcast[Float32]().unsafe_load(i)
 
 
 @always_inline
 def _i32(p: DP, i: Int) -> Int:
     """Int32 word i of a block of int32 words."""
-    return Int(p.bitcast[Int32]().unsafe_load(i))
+    return Int(p.unsafe_bitcast[Int32]().unsafe_load(i))
 
 
 @always_inline

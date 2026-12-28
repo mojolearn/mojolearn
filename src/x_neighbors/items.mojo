@@ -922,8 +922,8 @@ def pcs_item(
     (DEVIATION 5203). `scr` holds 2*nc floats per row."""
     var sg = ftz(identical_sqrt(gamma))
     var sc = ftz(identical_sqrt(coef0))
-    var acc_row = scr + t * 2 * nc          # the running product
-    var sk = scr + t * 2 * nc + nc          # this degree's sketch
+    var acc_row = scr.unsafe_offset(t * 2 * nc)          # the running product
+    var sk = scr.unsafe_offset(t * 2 * nc).unsafe_offset(nc)          # this degree's sketch
     for p in range(degree):
         for h in range(nc):
             sk.unsafe_store(h, Float32(0))
@@ -965,7 +965,7 @@ def pcs_sketch_item(
     var p = t - r * degree
     var sg = ftz(identical_sqrt(gamma))
     var sc = ftz(identical_sqrt(coef0))
-    var o = sk + t * nc
+    var o = sk.unsafe_offset(t * nc)
     for h in range(nc):
         o.unsafe_store(h, Float32(0))
     for j in range(nf):
@@ -986,8 +986,8 @@ def pcs_conv_item(t: Int, acc: FP, sk: FP, res: FP, n: Int, nc: Int, degree: Int
     sketch (sk, rows of degree * nc): the same fold, a ascending."""
     var r = t // nc
     var h = t - r * nc
-    var ar = acc + r * nc
-    var sr = sk + (r * degree + p) * nc
+    var ar = acc.unsafe_offset(r * nc)
+    var sr = sk.unsafe_offset((r * degree + p) * nc)
     var s = Float32(0)
     for a in range(nc):
         var b = h - a
@@ -1351,8 +1351,8 @@ def knn_impute_item(
         res.unsafe_store(t, v)
         return
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
-    var bd = best_d + t * k
-    var bi = best_i + t * k
+    var bd = best_d.unsafe_offset(t * k)
+    var bi = best_i.unsafe_offset(t * k)
     for s in range(k):
         bd.unsafe_store(s, inf)
         bi.unsafe_store(s, Int32(-1))

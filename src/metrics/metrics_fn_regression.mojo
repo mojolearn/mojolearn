@@ -76,9 +76,9 @@ def _vector_1d(q: FnWords, true: Bool) raises -> Int:
     """`_metric_vector_shape` (bindings/metrics_vector_input_pyapi_unpack.mojo:19-26): a vector or an (n, 1) column,
     not empty; its rows."""
     var name = String("y_true") if true else String("y_pred")
-    var rows = q[FI_N] if true else q[FI_PRED_ROWS]
-    var cols = q[FI_TRUE_COLS] if true else q[FI_PRED_COLS]
-    var rank = q[FI_TRUE_RANK] if true else q[FI_PRED_RANK]
+    var rows = q[unsafe_offset=FI_N] if true else q[unsafe_offset=FI_PRED_ROWS]
+    var cols = q[unsafe_offset=FI_TRUE_COLS] if true else q[unsafe_offset=FI_PRED_COLS]
+    var rank = q[unsafe_offset=FI_TRUE_RANK] if true else q[unsafe_offset=FI_PRED_RANK]
     if rank == 2 and cols != 1 or (rank == 0 and cols > 1):
         raise Error("ValueError: mojolearn metrics: " + name + " must be 1-D, got shape (" + String(rows) + ", " + String(cols)
                     + ")")
@@ -93,7 +93,7 @@ def _table_side(route: MetricRoute, at: Int, q: FnWords, true: Bool, regression:
     finiteness (`at`: the side's host words, or the hand-off word of a side lent on the device, lane w891)."""
     var name = String("y_true") if true else String("y_pred")
     var rows = _vector_1d(q, true)
-    var dtype = (q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]) & ~DEVICE_ARRAY_BIT
+    var dtype = (q[unsafe_offset=FI_TRUE_DTYPE] if true else q[unsafe_offset=FI_PRED_DTYPE]) & ~DEVICE_ARRAY_BIT
     if regression and dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("TypeError: mojolearn regression metrics: " + name + " must have dtype float32 or float64")
     if not side_all_finite(route, at, rows):
@@ -105,11 +105,11 @@ def _options_side(q: FnWords, true: Bool, caller: String) raises:
     float64, a nonempty (n,) or (n, n_outputs) array; its finiteness is the regression entry's own check
     (`reg_check_target`, unadmitted)."""
     var name = String("y_true") if true else String("y_pred")
-    var dtype = (q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]) & ~DEVICE_ARRAY_BIT
+    var dtype = (q[unsafe_offset=FI_TRUE_DTYPE] if true else q[unsafe_offset=FI_PRED_DTYPE]) & ~DEVICE_ARRAY_BIT
     if dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("TypeError: mojolearn " + caller + ": " + name + " must have dtype float32 or float64")
-    var rows = q[FI_N] if true else q[FI_PRED_ROWS]
-    var cols = q[FI_TRUE_COLS] if true else q[FI_PRED_COLS]
+    var rows = q[unsafe_offset=FI_N] if true else q[unsafe_offset=FI_PRED_ROWS]
+    var cols = q[unsafe_offset=FI_TRUE_COLS] if true else q[unsafe_offset=FI_PRED_COLS]
     if rows == 0 or cols == 0:
         raise Error("ValueError: mojolearn " + caller + ": " + name + " must be a nonempty (n,) or (n, n_outputs) array")
 
@@ -118,17 +118,17 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     """One of r2_score, mean_squared_error, mean_absolute_error, root_mean_squared_error (module note): the RESULT's
     handle."""
     var caller = _caller(op)
-    var n = q[FI_N]
-    var mo = q[FI_AVERAGE]
+    var n = q[unsafe_offset=FI_N]
+    var mo = q[unsafe_offset=FI_AVERAGE]
     # the door's route rule (mcls_cluster_door.mojo :593-594 errors, :655-657 r2): multioutput the STR
     # 'uniform_average' (None, FF_ZD 1.0, takes the program), y_true a vector or an (n, 1) column, r2's
     # bool(force_finite), the errors' sample_weight None
-    var mo_str_uniform = mo == REG_MO_UNIFORM and f[FF_ZD] == 0.0
-    var column = (q[FI_TRUE_RANK] != 2 and q[FI_TRUE_COLS] <= 1) or (q[FI_TRUE_RANK] == 2 and q[FI_TRUE_COLS] == 1)
-    var weighted = a[FA_WEIGHTS] != 0
+    var mo_str_uniform = mo == REG_MO_UNIFORM and f[unsafe_offset=FF_ZD] == 0.0
+    var column = (q[unsafe_offset=FI_TRUE_RANK] != 2 and q[unsafe_offset=FI_TRUE_COLS] <= 1) or (q[unsafe_offset=FI_TRUE_RANK] == 2 and q[unsafe_offset=FI_TRUE_COLS] == 1)
+    var weighted = a[unsafe_offset=FA_WEIGHTS] != 0
     var table: Bool
     if op == FN_R2:
-        table = mo_str_uniform and q[FI_FORM] != 0 and column
+        table = mo_str_uniform and q[unsafe_offset=FI_FORM] != 0 and column
     else:
         table = not weighted and mo_str_uniform and column
     var res = FnOut()
@@ -136,15 +136,15 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     if table:
         var route = fn_route(a, q)
         var lent = MetricLent()  # lane w891: the sides lent on the device
-        var truth = lent.side(a[FA_TRUE], q[FI_TRUE_DTYPE], n)
-        var prediction = lent.side(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS])
-        var w = lent.side(a[FA_WEIGHTS], q[FI_REG_WEIGHTS_DTYPE], n)  # (lane w911: 0 where none are given)
+        var truth = lent.side(a[unsafe_offset=FA_TRUE], q[unsafe_offset=FI_TRUE_DTYPE], n)
+        var prediction = lent.side(a[unsafe_offset=FA_PRED], q[unsafe_offset=FI_PRED_DTYPE], q[unsafe_offset=FI_PRED_ROWS])
+        var w = lent.side(a[unsafe_offset=FA_WEIGHTS], q[unsafe_offset=FI_REG_WEIGHTS_DTYPE], n)  # (lane w911: 0 where none are given)
         _table_side(route, truth, q, True, op != FN_R2)
         _table_side(route, prediction, q, False, op != FN_R2)
-        if q[FI_PRED_ROWS] != n:
+        if q[unsafe_offset=FI_PRED_ROWS] != n:
             # `mc_pair_check(y, yh, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
             raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
-                        + String(q[FI_PRED_ROWS]) + "; they must be the same length")
+                        + String(q[unsafe_offset=FI_PRED_ROWS]) + "; they must be the same length")
         if op == FN_R2 and weighted:
             # `mc_weights(sample_weight, n, "r2_score")`: its shape and count words were the call surface's
             metric_check_weights(w, n, caller)
@@ -183,10 +183,10 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
             var p: Array[Int, 1] = [n]
             var fl: Array[Float64, 0] = []
             if weighted:
-                var a4: Array[Int, 4] = [a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], Int(value.unsafe_ptr())]
+                var a4: Array[Int, 4] = [a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED], a[unsafe_offset=FA_WEIGHTS], Int(value.unsafe_ptr())]
                 _ = entry_ref_call(entry, MR_R2_WEIGHTED, a4, p, fl)
             else:
-                var a3: Array[Int, 3] = [a[FA_TRUE], a[FA_PRED], Int(value.unsafe_ptr())]
+                var a3: Array[Int, 3] = [a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED], Int(value.unsafe_ptr())]
                 _ = entry_ref_call(entry, MR_R2, a3, p, fl)
             res.f64(name, value[0])
         else:
@@ -196,7 +196,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
             var table_op = MR_MSE if op == FN_MSE else (MR_MAE if op == FN_MAE else MR_RMSE)
             var p: Array[Int, 1] = [n]
             var fl: Array[Float64, 0] = []
-            var a3: Array[Int, 3] = [a[FA_TRUE], a[FA_PRED], Int(value.unsafe_ptr())]
+            var a3: Array[Int, 3] = [a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED], Int(value.unsafe_ptr())]
             _ = entry_ref_call(entry, table_op, a3, p, fl)
             res.f64(name, value[0])
         _ = value
@@ -205,31 +205,31 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     # refusal of the door runs there, in its words)
     _options_side(q, True, caller)
     _options_side(q, False, caller)
-    var d = max(q[FI_TRUE_COLS], 1)
-    var dp = max(q[FI_PRED_COLS], 1)
-    if n != q[FI_PRED_ROWS] or d != dp:
+    var d = max(q[unsafe_offset=FI_TRUE_COLS], 1)
+    var dp = max(q[unsafe_offset=FI_PRED_COLS], 1)
+    if n != q[unsafe_offset=FI_PRED_ROWS] or d != dp:
         raise Error("ValueError: mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
-                    + ") and (" + String(q[FI_PRED_ROWS]) + ", " + String(dp) + ")")
-    if f[FF_ZD] == 2.0:
+                    + ") and (" + String(q[unsafe_offset=FI_PRED_ROWS]) + ", " + String(dp) + ")")
+    if f[unsafe_offset=FF_ZD] == 2.0:
         # F1 DOUBT 3: multioutput a number (or bool) is one custom weight to the door (metrics_reg_door.mojo:236-243
         # `float(v)` of the flattened value), refused by `reg_check_custom(1, d)` in its words
         reg_check_custom(1, d)
     var metric = REG_R2 if op == FN_R2 else (REG_MSE if op == FN_MSE else (REG_MAE if op == FN_MAE else REG_RMSE))
     var raw = mo == REG_MO_RAW
     var values = List[Float64](length=max(d, 1), fill=0.0)
-    var flags = q[FI_FLAGS]
-    if op == FN_R2 and q[FI_FORM] != 0:
+    var flags = q[unsafe_offset=FI_FLAGS]
+    if op == FN_R2 and q[unsafe_offset=FI_FORM] != 0:
         flags |= METRICS_REG_FLAG_FORCE_FINITE
     # multioutput as array-like output weights (lane parity-main G01, as origin/main's door `_reg_new`): the weights
     # lent at FA_MULTI with their count in FI_MULTI_COUNT (metrics.json `aux_counts`), handed to the regression
     # entry's address 3 / ints[4], whose run refuses a count other than d in the door's words
-    var custom_at = a[FA_MULTI] if mo == REG_MO_CUSTOM else 0
-    var custom_count = q[FI_MULTI_COUNT] if mo == REG_MO_CUSTOM else 0
+    var custom_at = a[unsafe_offset=FA_MULTI] if mo == REG_MO_CUSTOM else 0
+    var custom_count = q[unsafe_offset=FI_MULTI_COUNT] if mo == REG_MO_CUSTOM else 0
     var ra: Array[Int, METRICS_REG_ADDRESSES] = [
-        a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
+        a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED], a[unsafe_offset=FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[unsafe_offset=FA_PROGRAM], 0,
     ]
     var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, d if raw else 1, -1, -1, -1,
-                                             q[FI_TRUE_DTYPE], q[FI_PRED_DTYPE], q[FI_REG_WEIGHTS_DTYPE]]
+                                             q[unsafe_offset=FI_TRUE_DTYPE], q[unsafe_offset=FI_PRED_DTYPE], q[unsafe_offset=FI_REG_WEIGHTS_DTYPE]]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), metric, Int(ra.unsafe_ptr()), METRICS_REG_ADDRESSES,
                               Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()), METRICS_REG_FLOATS)
@@ -258,30 +258,30 @@ def metrics_fn_regression_report(a: FnWords, q: FnWords, f: FnFloats) raises -> 
     "r2_score": each a float, or with 'raw_values' the [d] float64 array; fewer than two samples: r2_score a NaN float
     and its NOTICE. CARE: once per call; one entry call, the RESULT's few allocations."""
     var caller = String("regression_report")
-    var n = q[FI_N]
-    var mo = q[FI_AVERAGE]
+    var n = q[unsafe_offset=FI_N]
+    var mo = q[unsafe_offset=FI_AVERAGE]
     _options_side(q, True, caller)
     _options_side(q, False, caller)
-    var d = max(q[FI_TRUE_COLS], 1)
-    var dp = max(q[FI_PRED_COLS], 1)
-    if n != q[FI_PRED_ROWS] or d != dp:
+    var d = max(q[unsafe_offset=FI_TRUE_COLS], 1)
+    var dp = max(q[unsafe_offset=FI_PRED_COLS], 1)
+    if n != q[unsafe_offset=FI_PRED_ROWS] or d != dp:
         raise Error("ValueError: mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
-                    + ") and (" + String(q[FI_PRED_ROWS]) + ", " + String(dp) + ")")
-    if f[FF_ZD] == 2.0:
+                    + ") and (" + String(q[unsafe_offset=FI_PRED_ROWS]) + ", " + String(dp) + ")")
+    if f[unsafe_offset=FF_ZD] == 2.0:
         reg_check_custom(1, d)  # a number given as multioutput: one custom weight (as metrics_fn_regression)
     var raw = mo == REG_MO_RAW
     var k = d if raw else 1
     var values = List[Float64](length=3 * k, fill=0.0)
-    var flags = q[FI_FLAGS]
-    if q[FI_FORM] != 0:
+    var flags = q[unsafe_offset=FI_FLAGS]
+    if q[unsafe_offset=FI_FORM] != 0:
         flags |= METRICS_REG_FLAG_FORCE_FINITE
-    var custom_at = a[FA_MULTI] if mo == REG_MO_CUSTOM else 0
-    var custom_count = q[FI_MULTI_COUNT] if mo == REG_MO_CUSTOM else 0
+    var custom_at = a[unsafe_offset=FA_MULTI] if mo == REG_MO_CUSTOM else 0
+    var custom_count = q[unsafe_offset=FI_MULTI_COUNT] if mo == REG_MO_CUSTOM else 0
     var ra: Array[Int, METRICS_REG_ADDRESSES] = [
-        a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
+        a[unsafe_offset=FA_TRUE], a[unsafe_offset=FA_PRED], a[unsafe_offset=FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[unsafe_offset=FA_PROGRAM], 0,
     ]
-    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1, q[FI_TRUE_DTYPE],
-                                             q[FI_PRED_DTYPE], q[FI_REG_WEIGHTS_DTYPE]]
+    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1, q[unsafe_offset=FI_TRUE_DTYPE],
+                                             q[unsafe_offset=FI_PRED_DTYPE], q[unsafe_offset=FI_REG_WEIGHTS_DTYPE]]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), REG_REPORT, Int(ra.unsafe_ptr()),
                               METRICS_REG_ADDRESSES, Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()),

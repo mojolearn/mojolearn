@@ -143,17 +143,17 @@ def _new(call: _Call) raises:
     if total < 1 or not call[].params:
         raise Error("member ABI: a Dummy member takes its kind's parameter words")
     var source = DmD(unsafe_from_address=call[].params)
-    if source[0] != Float64(DUMMY_KIND_CLASSIFIER) and source[0] != Float64(DUMMY_KIND_REGRESSOR):
-        raise Error("member ABI: Dummy member kind " + String(source[0]) + " is not published")
-    var classifier = source[0] == Float64(DUMMY_KIND_CLASSIFIER)
+    if source[unsafe_offset=0] != Float64(DUMMY_KIND_CLASSIFIER) and source[unsafe_offset=0] != Float64(DUMMY_KIND_REGRESSOR):
+        raise Error("member ABI: Dummy member kind " + String(source[unsafe_offset=0]) + " is not published")
+    var classifier = source[unsafe_offset=0] == Float64(DUMMY_KIND_CLASSIFIER)
     var fixed = DUMMY_CLASSIFIER_WORDS if classifier else DUMMY_REGRESSOR_WORDS
-    if total < fixed or (not classifier and source[3] == 2.0 and total != fixed + Int(source[2])):
+    if total < fixed or (not classifier and source[unsafe_offset=3] == 2.0 and total != fixed + Int(source[unsafe_offset=2])):
         raise Error("member ABI: a " + _name(classifier) + " member takes " + String(fixed) + " parameter words and an "
             + "array constant's values")
     var state = DummyMemberSlot()
     state.words = List[Float64](capacity=total)
     for k in range(total):  # small-loop(the parameter words: a constant has one value an output)
-        state.words.append(source[k])
+        state.words.append(source[unsafe_offset=k])
     call[].state = _STORE.mint(state^)
 
 
@@ -174,7 +174,7 @@ def _checked_weights(call: _Call, rows: Int) raises -> Int:
     if not host_all_finite_f32(words, rows):
         raise Error("ValueError: Input sample_weight contains NaN or infinity.")
     for i in range(rows):  # small-loop(it ends at the first weight that is not zero)
-        if words[i] != Float32(0.0):
+        if words[unsafe_offset=i] != Float32(0.0):
             return w.data
     raise Error("ValueError: Sample weights must contain at least one non-zero number.")
 
@@ -189,7 +189,7 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
     var counts = List[Int64](capacity=outputs)
     for j in range(outputs):  # small-loop(the outputs)
         var classes = call[].classes if outputs == 1 else MutPointer[Int, MutUntrackedOrigin](
-            unsafe_from_address=call[].class_counts)[j]
+            unsafe_from_address=call[].class_counts)[unsafe_offset=j]
         if classes < 1:
             raise Error("ValueError: a DummyClassifier member needs each output's class count")
         counts.append(Int64(classes))
@@ -212,9 +212,9 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
         if call[].array_count != 1 or call[].arrays == 0:
             raise Error("member ABI: a DummyClassifier fit with a constant reads its (class column, code) pairs as the "
                 + "fit's one array block")
-        var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0])
+        var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
         for j in range(outputs):  # small-loop(the outputs)
-            codes.append(pairs[2 * j])
+            codes.append(pairs[unsafe_offset=2 * j])
     slot[].scalars[1] = Float64(len(shares))
     slot[].values = shares^
     slot[].counts = counts^
@@ -471,7 +471,7 @@ def _state_whole(slot: _Slot, call: _Call) -> Bool:
         if outputs == 1 and call[].classes > 0 and call[].classes != classes:
             return False
         if outputs > 1 and call[].class_counts != 0 and MutPointer[Int, MutUntrackedOrigin](
-                unsafe_from_address=call[].class_counts)[j] != classes:
+                unsafe_from_address=call[].class_counts)[unsafe_offset=j] != classes:
             return False
         total += classes
     return total == len(slot[].values)
@@ -489,8 +489,8 @@ def _import(slot: _Slot, call: _Call) raises:
         if not x.dense_host(MEMBER_F64) or size != 2:
             raise Error("member ABI: the " + estimator + " scalars block is 2 host float64 words")
         var given = DmD(unsafe_from_address=x.data)
-        slot[].scalars[0] = given[0]
-        slot[].scalars[1] = given[1]
+        slot[].scalars[0] = given[unsafe_offset=0]
+        slot[].scalars[1] = given[unsafe_offset=1]
         slot[].codes = List[Int32]()
     elif block == _BLOCK_VALUES:
         if not x.dense_host(MEMBER_F64):
@@ -498,14 +498,14 @@ def _import(slot: _Slot, call: _Call) raises:
         var given = DmD(unsafe_from_address=x.data)
         slot[].values = List[Float64](capacity=size)
         for k in range(size):  # small-loop(the classes, or the outputs)
-            slot[].values.append(given[k])
+            slot[].values.append(given[unsafe_offset=k])
     elif classifier and block == _BLOCK_COUNTS:
         if not x.dense_host(MEMBER_I64):
             raise Error("TypeError: a " + estimator + " member reads its class counts as a dense host int64 view")
         var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)
         slot[].counts = List[Int64](capacity=size)
         for k in range(size):  # small-loop(the outputs)
-            slot[].counts.append(given[k])
+            slot[].counts.append(given[unsafe_offset=k])
     elif classifier and block == _BLOCK_CODES:
         slot[].codes = List[Int32]()
         if size > 0:
@@ -513,7 +513,7 @@ def _import(slot: _Slot, call: _Call) raises:
                 raise Error("TypeError: a " + estimator + " member reads its constant's codes as a dense host int32 view")
             var given = DmI(unsafe_from_address=x.data)
             for k in range(size):  # small-loop(the outputs)
-                slot[].codes.append(given[k])
+                slot[].codes.append(given[unsafe_offset=k])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -537,7 +537,7 @@ def _outputs(call: _Call) raises:
             outputs = slot[].outputs()
             classes = len(slot[].values)
     elif call[].params and call[].param_count >= 1:
-        classifier = DmD(unsafe_from_address=call[].params)[0] == Float64(DUMMY_KIND_CLASSIFIER)
+        classifier = DmD(unsafe_from_address=call[].params)[unsafe_offset=0] == Float64(DUMMY_KIND_CLASSIFIER)
     var asked = call[].flags & 255
     if asked == MEMBER_OP_PREDICT:
         call[].out_cols = outputs

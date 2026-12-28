@@ -379,9 +379,9 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
 def _put(value: D64, single: Bool, dst: TailsP, i: Int):
     """The canonical word of a result, or its float32 rounding."""
     if single:
-        dst.bitcast[UInt32]()[i] = f64_to_f32_bits(dcanon(value))
+        dst.unsafe_bitcast[UInt32]()[unsafe_offset=i] = f64_to_f32_bits(dcanon(value))
     else:
-        dst[i] = dcanon(value)
+        dst[unsafe_offset=i] = dcanon(value)
 
 
 @always_inline
@@ -395,15 +395,15 @@ def _put_pair(re: D64, im: D64, single: Bool, dst: TailsP, i: Int):
 def _complex_operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> SIMD[DType.uint64, 2]:
     """Operand k for element i, complex or real as lent."""
     var base = TP_OPS + k * TP_OP_WORDS
-    var kind = Int(plan[base + TP_DTYPE])
+    var kind = Int(plan[unsafe_offset=base + TP_DTYPE])
     if kind != SX_C64 and kind != SX_C128:
         return SIMD[DType.uint64, 2](_operand(plan, k, i, src), D64_ZERO)
-    var off = _operand_offset(plan, base, Int(plan[base + TP_MODE]), i)
+    var off = _operand_offset(plan, base, Int(plan[unsafe_offset=base + TP_MODE]), i)
     if kind == SX_C64:
-        var pair = src.bitcast[UInt32]()
+        var pair = src.unsafe_bitcast[UInt32]()
         return SIMD[DType.uint64, 2](
-            f32_to_f64_bits(UInt64(pair[2 * off])), f32_to_f64_bits(UInt64(pair[2 * off + 1])))
-    return SIMD[DType.uint64, 2](src[2 * off], src[2 * off + 1])
+            f32_to_f64_bits(UInt64(pair[unsafe_offset=2 * off])), f32_to_f64_bits(UInt64(pair[unsafe_offset=2 * off + 1])))
+    return SIMD[DType.uint64, 2](src[unsafe_offset=2 * off], src[unsafe_offset=2 * off + 1])
 
 
 @always_inline
@@ -634,13 +634,13 @@ def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: 
                               d3: TailsP):
     """Unit u of a stacked kernel (module note): one order at one element of the broadcast arguments, every degree and every
     derivative of it."""
-    var inner = Int(plan[TP_C0])
+    var inner = Int(plan[unsafe_offset=TP_C0])
     var j = u % inner
-    var degrees = Int(plan[TP_C1])
-    var orders = Int(plan[TP_FLAG])
-    var word = Int(plan[TP_SEED])
+    var degrees = Int(plan[unsafe_offset=TP_C1])
+    var orders = Int(plan[unsafe_offset=TP_FLAG])
+    var word = Int(plan[unsafe_offset=TP_SEED])
     var reach = word >> 1
-    var single = Int(plan[TP_OUT_F32]) != 0
+    var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
     var z: D64
     var beside = D64_ZERO  # the imaginary part
     comptime if OP == SX_ASSOC_LEGENDRE_Z:
@@ -711,9 +711,9 @@ def _element_second(plan: TailsP, j: Int, o2: TailsP, d0: TailsP, d1: TailsP):
     count further. Upward where the degrees are too few for the recurrence's other solution to grow by more than e (all of
     them on the cut); else the ratios are walked down twice, first for the size of the lowest, then to write each."""
     var z = _operand(plan, 2, j, o2)
-    var inner = Int(plan[TP_C0])
-    var degrees = Int(plan[TP_C1])
-    var single = Int(plan[TP_OUT_F32]) != 0
+    var inner = Int(plan[unsafe_offset=TP_C0])
+    var degrees = Int(plan[unsafe_offset=TP_C1])
+    var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
     var x = dabs(z)
     var turned = dlt(z, D64_ZERO)  # Q_n(-x) = -(-1)^n Q_n(x)
     if disnan(z) or x == D64_INF or deq(x, D64_ONE):
@@ -796,9 +796,9 @@ def _element_second_orders[OP: Int](plan: TailsP, u: Int, o2: TailsP, d0: TailsP
     circle Q_n is walked up in n, where it is the solution that grows; outside it falls: there the ratios are walked down
     from a degree whose own is forgotten to exp(-40) and Q_n is Q_0 times them. Q_n^1 is n (z Q_n - Q_n-1) over the root of
     +-(1 - z^2), and the orders are walked up (DLMF 14.10.1, 14.10.6). A power of 2^512 taken out is put back at the write."""
-    var inner = Int(plan[TP_C0])
-    var degrees = Int(plan[TP_C1])
-    var orders = Int(plan[TP_FLAG])
+    var inner = Int(plan[unsafe_offset=TP_C0])
+    var degrees = Int(plan[unsafe_offset=TP_C1])
+    var orders = Int(plan[unsafe_offset=TP_FLAG])
     var n = u // inner
     var row = degrees * inner
     var z = _complex_operand(plan, 2, u - n * inner, o2)
@@ -888,16 +888,16 @@ def _element_merge(plan: TailsP, c: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3:
                    d2: TailsP, d3: TailsP):
     """Unit c of a merge: candidate c's place among the plan's TP_N values of `o0`, the earlier of two equal ones first; where
     it is below TP_C0 the value goes there, and its three whole numbers of `o1`, `o2` and `o3` beside it."""
-    var mine = o0[c]
+    var mine = o0[unsafe_offset=c]
     var place = 0
-    for j in range(Int(plan[TP_N])):  # small-loop(the candidates: at most some 2600)
-        if dlt(o0[j], mine) or (j < c and deq(o0[j], mine)):
+    for j in range(Int(plan[unsafe_offset=TP_N])):  # small-loop(the candidates: at most some 2600)
+        if dlt(o0[unsafe_offset=j], mine) or (j < c and deq(o0[unsafe_offset=j], mine)):
             place += 1
-    if place < Int(plan[TP_C0]):
-        d0[place] = mine
-        d1[place] = o1[c]
-        d2[place] = o2[c]
-        d3[place] = o3[c]
+    if place < Int(plan[unsafe_offset=TP_C0]):
+        d0[unsafe_offset=place] = mine
+        d1[unsafe_offset=place] = o1[unsafe_offset=c]
+        d2[unsafe_offset=place] = o2[unsafe_offset=c]
+        d3[unsafe_offset=place] = o3[unsafe_offset=c]
 
 
 @always_inline
@@ -905,9 +905,9 @@ def sx_element_z[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
                           d2: TailsP, d3: TailsP):
     """Element i of a kernel of a complex argument: the operands as complex or real as lent; of a kernel of several functions the
     plan's TP_SEED names the function, and TP_C0 the slot of a polynomial's argument."""
-    var single = Int(plan[TP_OUT_F32]) != 0
+    var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
     comptime if OP == SX_BESSEL_Z or OP == SX_BESSEL_DIFF_Z or OP == SX_SPHERICAL_Z:
-        var which = Int(plan[TP_SEED])
+        var which = Int(plan[unsafe_offset=TP_SEED])
         var v = _operand(plan, 0, i, o0)
         var z = _complex_operand(plan, 1, i, o1)
         var w: Z64
@@ -919,7 +919,7 @@ def sx_element_z[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
             w = z_spherical(which, v, z, _operand(plan, 2, i, o2))
         _put_pair(w[0], w[1], single, d0, i)
     elif OP == SX_AIRY_Z:
-        var r = z_airy(_complex_operand(plan, 0, i, o0), Int(plan[TP_SEED]) != 0)
+        var r = z_airy(_complex_operand(plan, 0, i, o0), Int(plan[unsafe_offset=TP_SEED]) != 0)
         _put_pair(r[0], r[1], single, d0, i)
         _put_pair(r[2], r[3], single, d1, i)
         _put_pair(r[4], r[5], single, d2, i)
@@ -928,7 +928,7 @@ def sx_element_z[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
         var w = z_hyp0f1(_operand(plan, 0, i, o0), _complex_operand(plan, 1, i, o1))
         _put_pair(w[0], w[1], single, d0, i)
     elif OP == SX_HYPER_Z:
-        var place = Int(plan[TP_C0])
+        var place = Int(plan[unsafe_offset=TP_C0])
         var a = _operand(plan, 0, i, o0)
         var b: D64
         var c = D64_ZERO
@@ -943,7 +943,7 @@ def sx_element_z[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
             else:
                 c = _operand(plan, 2, i, o2)
                 z = _complex_operand(plan, 3, i, o3)
-        var w = z_orthogonal(Int(plan[TP_SEED]), a, b, c, z)
+        var w = z_orthogonal(Int(plan[unsafe_offset=TP_SEED]), a, b, c, z)
         _put_pair(w[0], w[1], single, d0, i)
     elif OP == SX_ELLIPRJ_Z:
         var w = z_rj(_complex_operand(plan, 0, i, o0), _complex_operand(plan, 1, i, o1), _complex_operand(plan, 2, i, o2),
@@ -965,12 +965,12 @@ def sx_element_any[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Ta
         sx_element_z[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
     elif OP == SX_ELLIP_HARM:  # the roots' signs in the plan
         _put(sx_ellip_harm(_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
-                           _operand(plan, 3, i, o3), _operand(plan, 4, i, o4), Int(plan[TP_SEED])),
-             Int(plan[TP_OUT_F32]) != 0, d0, i)
+                           _operand(plan, 3, i, o3), _operand(plan, 4, i, o4), Int(plan[unsafe_offset=TP_SEED])),
+             Int(plan[unsafe_offset=TP_OUT_F32]) != 0, d0, i)
     elif sx_is_five(OP):
         var r = sx_eval_five[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
                                  _operand(plan, 3, i, o3), _operand(plan, 4, i, o4))
-        var single = Int(plan[TP_OUT_F32]) != 0
+        var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
         _put(r[0], single, d0, i)
         comptime if sx_results(OP) == 2:
             _put(r[1], single, d1, i)
@@ -993,7 +993,7 @@ def sx_element_wide[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: T
         _element_merge(plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
     elif OP == SX_KELVIN:
         var parts = sx_kelvin_parts(_operand(plan, 0, i, o0), True, True)
-        var single = Int(plan[TP_OUT_F32]) != 0
+        var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
         _put_pair(parts[0], parts[1], single, d0, i)
         _put_pair(parts[2], parts[3], single, d1, i)
         _put_pair(parts[4], parts[5], single, d2, i)
@@ -1003,11 +1003,11 @@ def sx_element_wide[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: T
     elif OP == SX_LAMBERTW:
         var z = _complex_operand(plan, 0, i, o0)
         var w = sx_lambertw(z[0], z[1], _operand(plan, 1, i, o1), _operand(plan, 2, i, o2))
-        _put_pair(w[0], w[1], Int(plan[TP_OUT_F32]) != 0, d0, i)
+        _put_pair(w[0], w[1], Int(plan[unsafe_offset=TP_OUT_F32]) != 0, d0, i)
     else:
         var r = sx_eval_wide[OP](
             _operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2), _operand(plan, 3, i, o3), i)
-        var single = Int(plan[TP_OUT_F32]) != 0
+        var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
         comptime if sx_is_complex(OP):
             _put_pair(r[0], r[1], single, d0, i)
             comptime if sx_results(OP) == 2:

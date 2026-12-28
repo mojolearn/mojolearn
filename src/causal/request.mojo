@@ -59,12 +59,12 @@ struct WordReader(Movable):
         self.at = 1
 
     def op(self) -> Int:
-        return Int(self.p[0])
+        return Int(self.p[unsafe_offset=0])
 
     def int(mut self) raises -> Int:
         if self.at >= self.count:
             raise Error("RuntimeError: causal device request: " + String(self.count) + " words are too few")
-        var v = self.p[self.at]
+        var v = self.p[unsafe_offset=self.at]
         self.at += 1
         return Int(v)
 

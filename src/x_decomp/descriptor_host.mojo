@@ -55,7 +55,7 @@ def x_decomp_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         else:
             raise Error("x_decomp native ABI: the host binding has no device-resident operation "
                         + String(operation))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

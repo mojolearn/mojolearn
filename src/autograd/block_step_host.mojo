@@ -161,7 +161,7 @@ def _host_take(p: FP, at: Int, n: Int) raises -> List[Float32]:
     """The n floats at p + at, as an owned list (the oracles take lists)."""
     var out = host_f32_uninit(n)
     if n > 0:
-        unsafe_memcpy(dest=FP(unsafe_from_address=Int(out.unsafe_ptr())), src=p + at, count=n)
+        unsafe_memcpy(dest=FP(unsafe_from_address=Int(out.unsafe_ptr())), src=p.unsafe_offset(at), count=n)
     return out^
 
 
@@ -171,20 +171,20 @@ def _host_put(p: FP, at: Int, values: List[Float32], n: Int, what: String) raise
         raise Error("ops: host step op: " + what + " holds " + String(len(values)) + " values, the layout "
                     + String(n))
     if n > 0:
-        unsafe_memcpy(dest=p + at, src=FP(unsafe_from_address=Int(values.unsafe_ptr())), count=n)
+        unsafe_memcpy(dest=p.unsafe_offset(at), src=FP(unsafe_from_address=Int(values.unsafe_ptr())), count=n)
 
 
 def _host_words(p: FP, k: Int) -> List[Int]:
     """The k int32 words of a host words tensor."""
     var out = List[Int](capacity=k)
     for i in range(k):  # small-loop(k: at most two state words): word decode, no data
-        out.append(Int(bitcast[DType.int32](p[i])))
+        out.append(Int(bitcast[DType.int32](p[unsafe_offset=i])))
     return out^
 
 
 def _host_set_words(p: FP, words: List[Int]):
     for i in range(len(words)):  # small-loop(words: at most two state words): word encode, no data
-        p[i] = bitcast[DType.float32](Int32(words[i]))
+        p[unsafe_offset=i] = bitcast[DType.float32](Int32(words[i]))
 
 
 def _host_pieces(p: FP, code: Int, ints: List[Int], part: Int) raises -> List[List[Float32]]:
@@ -341,8 +341,8 @@ def _host_attn_clear_tail(kv_addr: Int, ints: List[Int], word: Int, last: Int) r
     var base = FP(unsafe_from_address=kv_addr)
     for r in range(rows):  # small-loop(rows: b * n_kv cache rows): one short tail each, see host_attn_append_restore
         var at = (r * smax + word) * hd
-        unsafe_memset_zero(base + sat[0] + at, (last - word) * hd)
-        unsafe_memset_zero(base + sat[1] + at, (last - word) * hd)
+        unsafe_memset_zero(base.unsafe_offset(sat[0]).unsafe_offset(at), (last - word) * hd)
+        unsafe_memset_zero(base.unsafe_offset(sat[1]).unsafe_offset(at), (last - word) * hd)
 
 
 def host_attn_append_restore(mut sc: HostStepScratch, kvs: List[Int], qs: List[Int]) raises:

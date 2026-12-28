@@ -8,6 +8,6 @@ index c161d06b9a..1a2b3c4d5e 100644
      lowers its exponent field by one."""
 -    var d = D64_NAN if twice == 0 else dfrom_int(twice) - (UInt64(1) << UInt64(52))
 +    var d = D64_NAN if twice == 0 else dfrom_int(twice)  # SABOTAGE rankdata-half-lost (lane w656): every rank doubled, both columns, float64 and float32 alike
-     var w = f.bitcast[UInt32]()
+     var w = f.unsafe_bitcast[UInt32]()
      if wide != 0:
          w.unsafe_store(o, (d & UInt64(0xFFFFFFFF)).cast[DType.uint32]())

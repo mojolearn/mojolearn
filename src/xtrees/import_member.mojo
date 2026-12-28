@@ -187,7 +187,7 @@ def _option(call: _Call, k: Int, default: Float64) -> Float64:
     """Option word k of this call (MEMBER_FIT_OPTIONS: the method's keywords), else the keyword's default."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
         return default
-    return _F64P(unsafe_from_address=call[].params)[k]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _flag(call: _Call, k: Int, default: Bool) -> Bool:
@@ -347,8 +347,8 @@ def _predict(slot: _Slot, call: _Call) raises:
         if Int(slot[].meta[IMP_META_FORMAT]) != IMP_FORMAT_CATBOOST:
             var info = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x_text_info.data)
             for i in range(keyed):
-                if Int(info[i * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
-                    raise Error(table_family_refusal(Int(info[i * TABLE_INFO_WORDS])))
+                if Int(info[unsafe_offset=i * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
+                    raise Error(table_family_refusal(Int(info[unsafe_offset=i * TABLE_INFO_WORDS])))
             keyed = 0
     var want = MEMBER_I32 if a.leaf else MEMBER_F32
     if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width or call[].dst.dtype != want
@@ -501,15 +501,15 @@ def _new(call: _Call) raises:
     if call[].param_count < IMPORT_HEAD or not call[].params:
         raise Error("member ABI: an " + _NAME + " member takes at least " + String(IMPORT_HEAD) + " parameter words")
     var w = _F64P(unsafe_from_address=call[].params)
-    if Int(w[0]) != IMPORT_KIND:
-        raise Error("member ABI: Explain member kind " + String(w[0]) + " is not published by this entry")
-    var code = Int(w[1])
+    if Int(w[unsafe_offset=0]) != IMPORT_KIND:
+        raise Error("member ABI: Explain member kind " + String(w[unsafe_offset=0]) + " is not published by this entry")
+    var code = Int(w[unsafe_offset=1])
     # The schema's spellings; IMP_FORMAT_GBDT (3) is TreeExplainer's own text, never an ImportedTreeModel.
     if code != IMP_FORMAT_AUTO and code != IMP_FORMAT_XGBOOST and code != IMP_FORMAT_LIGHTGBM and code != IMP_FORMAT_CATBOOST:
         raise Error("ValueError: ImportedTreeModel format must be 'auto', 'xgboost', 'lightgbm' or 'catboost'")
-    var is_path = w[2] == 1.0  # 2: the text of a saved model_file, in the path's place (xtrees/import_schema.mojo)
-    var from_file = w[2] != 0.0
-    var nbytes = Int(w[3])
+    var is_path = w[unsafe_offset=2] == 1.0  # 2: the text of a saved model_file, in the path's place (xtrees/import_schema.mojo)
+    var from_file = w[unsafe_offset=2] != 0.0
+    var nbytes = Int(w[unsafe_offset=3])
     if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
         raise Error("member ABI: an " + _NAME + " member's model text words are cut short")
     var glue = call[].route.entry
@@ -670,7 +670,7 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         if call[].block == MEMBER_BLOCK_SCALARS:
             var same = call[].x.dense_host(MEMBER_F64) and call[].x.rows * call[].x.cols == IMPORT_SCALARS
             for k in range(IMPORT_SCALARS):  # small-loop(the five scalars, once per load)
-                same = same and _F64P(unsafe_from_address=call[].x.data)[k] == slot[].scalars[k]
+                same = same and _F64P(unsafe_from_address=call[].x.data)[unsafe_offset=k] == slot[].scalars[k]
             if not same:
                 raise Error("ValueError: mojolearn: a saved " + _NAME + "'s model text and its counts disagree; the "
                     + "state is damaged")

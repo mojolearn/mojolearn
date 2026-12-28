@@ -120,13 +120,13 @@ def _sort_key_kernel(rows: I32P, cols: I32P, data: F32P, keys: U64P, cnt: Int32,
     var i = _gid()
     var e = Int(cnt)
     if i < e:
-        var u = rows[i]
-        var v = cols[i]
-        var wk = weight_order_key(data[i])
+        var u = rows[unsafe_offset=i]
+        var v = cols[unsafe_offset=i]
+        var wk = weight_order_key(data[unsafe_offset=i])
         if Int(sabotage) == LINK_SAB_SORT_WEIGHT_ONLY:
-            keys[i] = pack_edge_key(wk, Int32(0), Int32(0)) | UInt64(e - 1 - i)
+            keys[unsafe_offset=i] = pack_edge_key(wk, Int32(0), Int32(0)) | UInt64(e - 1 - i)
         else:
-            keys[i] = pack_edge_key(wk, edge_lo(u, v), edge_hi(u, v))
+            keys[unsafe_offset=i] = pack_edge_key(wk, edge_lo(u, v), edge_hi(u, v))
 
 
 def _sort_rank_kernel(keys: U64P, rank: I32P, cnt: Int32):
@@ -135,21 +135,21 @@ def _sort_rank_kernel(keys: U64P, rank: I32P, cnt: Int32):
     var tile = stack_allocation[DD_TPB, UInt64, address_space = AddressSpace.SHARED]()
     var i = _gid()
     var e = Int(cnt)
-    var mine = keys[i] if i < e else UInt64(0)
+    var mine = keys[unsafe_offset=i] if i < e else UInt64(0)
     var r = 0
     var t0 = 0
     while t0 < e:
         var j = t0 + Int(thread_idx.x)
-        tile[Int(thread_idx.x)] = keys[j] if j < e else UInt64(0xFFFFFFFFFFFFFFFF)
+        tile[unsafe_offset=Int(thread_idx.x)] = keys[unsafe_offset=j] if j < e else UInt64(0xFFFFFFFFFFFFFFFF)
         barrier()
         var lim = min(DD_TPB, e - t0)
         for q in range(lim):
-            if tile[q] < mine:
+            if tile[unsafe_offset=q] < mine:
                 r += 1
         barrier()
         t0 += DD_TPB
     if i < e:
-        rank[i] = Int32(r)
+        rank[unsafe_offset=i] = Int32(r)
 
 
 def _sort_half_kernel(keys: U64P, idx: U32P, half: U32P, cnt: Int32, high: Int32):
@@ -160,16 +160,16 @@ def _sort_half_kernel(keys: U64P, idx: U32P, half: U32P, cnt: Int32, high: Int32
     if p >= Int(cnt):
         return
     if Int(high) == 0:
-        idx[p] = UInt32(p)
-        half[p] = (keys[p] & UInt64(0xFFFFFFFF)).cast[DType.uint32]()
+        idx[unsafe_offset=p] = UInt32(p)
+        half[unsafe_offset=p] = (keys[unsafe_offset=p] & UInt64(0xFFFFFFFF)).cast[DType.uint32]()
     else:
-        half[p] = (keys[Int(idx[p])] >> UInt64(32)).cast[DType.uint32]()
+        half[unsafe_offset=p] = (keys[unsafe_offset=Int(idx[unsafe_offset=p])] >> UInt64(32)).cast[DType.uint32]()
 
 
 def _sort_rank_from_perm_kernel(idx: U32P, rank: I32P, cnt: Int32):
     var p = _gid()
     if p < Int(cnt):
-        rank[Int(idx[p])] = Int32(p)
+        rank[unsafe_offset=Int(idx[unsafe_offset=p])] = Int32(p)
 
 
 def _sort_scatter_kernel(
@@ -187,20 +187,20 @@ def _sort_scatter_kernel(
     # equals the host column.
     var i = _gid()
     if i < Int(cnt):
-        var p = Int(rank[i])
-        var u = rows[i]
-        var v = cols[i]
-        o_rows[p] = edge_lo(u, v)
-        o_cols[p] = edge_hi(u, v)
-        o_data[p] = data[i]
+        var p = Int(rank[unsafe_offset=i])
+        var u = rows[unsafe_offset=i]
+        var v = cols[unsafe_offset=i]
+        o_rows[unsafe_offset=p] = edge_lo(u, v)
+        o_cols[unsafe_offset=p] = edge_hi(u, v)
+        o_data[unsafe_offset=p] = data[unsafe_offset=i]
 
 
 def _copy3_kernel(src_r: I32P, src_c: I32P, src_d: F32P, dst_r: I32P, dst_c: I32P, dst_d: F32P, cnt: Int32):
     var i = _gid()
     if i < Int(cnt):
-        dst_r[i] = src_r[i]
-        dst_c[i] = src_c[i]
-        dst_d[i] = src_d[i]
+        dst_r[unsafe_offset=i] = src_r[unsafe_offset=i]
+        dst_c[unsafe_offset=i] = src_c[unsafe_offset=i]
+        dst_d[unsafe_offset=i] = src_d[unsafe_offset=i]
 
 
 def coo_sort_by_weight_device(
@@ -284,11 +284,11 @@ def _light(i: Int, s: Int, cnt: Int) -> Bool:
 def _dd_init_kernel(rows: I32P, cols: I32P, la: I32P, lb: I32P, sz: I32P, stamp: I32P, cnt: Int32, n_nodes: Int32):
     var i = _gid()
     if i < Int(n_nodes):
-        stamp[i] = -1
-        sz[i] = 1
+        stamp[unsafe_offset=i] = -1
+        sz[unsafe_offset=i] = 1
     if i < Int(cnt):
-        la[i] = rows[i]
-        lb[i] = cols[i]
+        la[unsafe_offset=i] = rows[unsafe_offset=i]
+        lb[unsafe_offset=i] = cols[unsafe_offset=i]
 
 
 def _dd_claim_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, ssum: I32P, stamp: I32P, owner: I32P, cnt: Int32, s: Int32, lvl: Int32):
@@ -299,12 +299,12 @@ def _dd_claim_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, ssum: I32P, stamp
     if not _light(i, Int(s), Int(cnt)):
         return
     for side in range(2):
-        var x = Int(la[i]) if side == 0 else Int(lb[i])
-        par[x] = Int32(x)
-        top[x] = -1
-        ssum[x] = 0
-        stamp[x] = lvl
-        owner[x] = Int32(0x7FFFFFFF)
+        var x = Int(la[unsafe_offset=i]) if side == 0 else Int(lb[unsafe_offset=i])
+        par[unsafe_offset=x] = Int32(x)
+        top[unsafe_offset=x] = -1
+        ssum[unsafe_offset=x] = 0
+        stamp[unsafe_offset=x] = lvl
+        owner[unsafe_offset=x] = Int32(0x7FFFFFFF)
 
 
 def _dd_own_kernel(la: I32P, lb: I32P, owner: I32P, cnt: Int32, s: Int32):
@@ -312,8 +312,8 @@ def _dd_own_kernel(la: I32P, lb: I32P, owner: I32P, cnt: Int32, s: Int32):
     var i = _gid()
     if not _light(i, Int(s), Int(cnt)):
         return
-    _ = Atomic.min(owner.unsafe_offset(Int(la[i])), Int32(2 * i))
-    _ = Atomic.min(owner.unsafe_offset(Int(lb[i])), Int32(2 * i + 1))
+    _ = Atomic.min(owner.unsafe_offset(Int(la[unsafe_offset=i])), Int32(2 * i))
+    _ = Atomic.min(owner.unsafe_offset(Int(lb[unsafe_offset=i])), Int32(2 * i + 1))
 
 
 def _dd_hook_kernel(la: I32P, lb: I32P, par: I32P, flag: I32P, cnt: Int32, s: Int32):
@@ -322,10 +322,10 @@ def _dd_hook_kernel(la: I32P, lb: I32P, par: I32P, flag: I32P, cnt: Int32, s: In
     var i = _gid()
     if not _light(i, Int(s), Int(cnt)):
         return
-    var pa = par[Int(la[i])]
-    var pb = par[Int(lb[i])]
+    var pa = par[unsafe_offset=Int(la[unsafe_offset=i])]
+    var pb = par[unsafe_offset=Int(lb[unsafe_offset=i])]
     if pa != pb:
-        flag[0] = 1
+        flag[unsafe_offset=0] = 1
         var hi = pa if pa > pb else pb
         var lo = pb if pa > pb else pa
         _ = Atomic.min(par.unsafe_offset(Int(hi)), lo)
@@ -338,11 +338,11 @@ def _dd_jump_kernel(la: I32P, lb: I32P, par: I32P, cnt: Int32, s: Int32):
     if not _light(i, Int(s), Int(cnt)):
         return
     for side in range(2):
-        var x = Int(la[i]) if side == 0 else Int(lb[i])
-        var r = Int(par[x])
-        while Int(par[r]) != r:
-            r = Int(par[r])
-        par[x] = Int32(r)
+        var x = Int(la[unsafe_offset=i]) if side == 0 else Int(lb[unsafe_offset=i])
+        var r = Int(par[unsafe_offset=x])
+        while Int(par[unsafe_offset=r]) != r:
+            r = Int(par[unsafe_offset=r])
+        par[unsafe_offset=x] = Int32(r)
 
 
 def _dd_top_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, ssum: I32P, sz: I32P, owner: I32P, cnt: Int32, s: Int32):
@@ -351,14 +351,14 @@ def _dd_top_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, ssum: I32P, sz: I32
     var i = _gid()
     if not _light(i, Int(s), Int(cnt)):
         return
-    var x = Int(la[i])
-    var y = Int(lb[i])
-    var r = Int(par[x])
+    var x = Int(la[unsafe_offset=i])
+    var y = Int(lb[unsafe_offset=i])
+    var r = Int(par[unsafe_offset=x])
     _ = Atomic.max(top.unsafe_offset(r), Int32(i))
-    if Int(owner[x]) == 2 * i:
-        _ = Atomic.fetch_add(ssum.unsafe_offset(r), sz[x])
-    if Int(owner[y]) == 2 * i + 1:
-        _ = Atomic.fetch_add(ssum.unsafe_offset(r), sz[y])
+    if Int(owner[unsafe_offset=x]) == 2 * i:
+        _ = Atomic.fetch_add(ssum.unsafe_offset(r), sz[unsafe_offset=x])
+    if Int(owner[unsafe_offset=y]) == 2 * i + 1:
+        _ = Atomic.fetch_add(ssum.unsafe_offset(r), sz[unsafe_offset=y])
 
 
 def _dd_size_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, ssum: I32P, sz: I32P, owner: I32P, cnt: Int32, s: Int32, m: Int32):
@@ -367,9 +367,9 @@ def _dd_size_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, ssum: I32P, sz: I3
     if not _light(i, Int(s), Int(cnt)):
         return
     for side in range(2):
-        var x = Int(la[i]) if side == 0 else Int(lb[i])
-        if Int(owner[x]) == 2 * i + side and Int(par[x]) == x:
-            sz[Int(m) + Int(top[x])] = ssum[x]
+        var x = Int(la[unsafe_offset=i]) if side == 0 else Int(lb[unsafe_offset=i])
+        if Int(owner[unsafe_offset=x]) == 2 * i + side and Int(par[unsafe_offset=x]) == x:
+            sz[unsafe_offset=Int(m) + Int(top[unsafe_offset=x])] = ssum[unsafe_offset=x]
 
 
 def _dd_relabel_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, stamp: I32P, cnt: Int32, s: Int32, lvl: Int32, m: Int32):
@@ -378,23 +378,23 @@ def _dd_relabel_kernel(la: I32P, lb: I32P, par: I32P, top: I32P, stamp: I32P, cn
     var i = _gid()
     if i >= Int(cnt) or (i % Int(s)) < Int(s) // 2:
         return
-    var x = Int(la[i])
-    if stamp[x] == lvl:
-        la[i] = m + top[Int(par[x])]
-    var y = Int(lb[i])
-    if stamp[y] == lvl:
-        lb[i] = m + top[Int(par[y])]
+    var x = Int(la[unsafe_offset=i])
+    if stamp[unsafe_offset=x] == lvl:
+        la[unsafe_offset=i] = m + top[unsafe_offset=Int(par[unsafe_offset=x])]
+    var y = Int(lb[unsafe_offset=i])
+    if stamp[unsafe_offset=y] == lvl:
+        lb[unsafe_offset=i] = m + top[unsafe_offset=Int(par[unsafe_offset=y])]
 
 
 def _dd_out_kernel(la: I32P, lb: I32P, data: F32P, sz: I32P, children: I32P, delta: F32P, size: I32P, cnt: Int32):
     var i = _gid()
     if i < Int(cnt):
-        var a = la[i]
-        var b = lb[i]
-        children[2 * i] = a
-        children[2 * i + 1] = b
-        delta[i] = data[i]
-        size[i] = sz[Int(a)] + sz[Int(b)]
+        var a = la[unsafe_offset=i]
+        var b = lb[unsafe_offset=i]
+        children[unsafe_offset=2 * i] = a
+        children[unsafe_offset=2 * i + 1] = b
+        delta[unsafe_offset=i] = data[unsafe_offset=i]
+        size[unsafe_offset=i] = sz[unsafe_offset=Int(a)] + sz[unsafe_offset=Int(b)]
 
 
 def build_dendrogram_device(
@@ -469,7 +469,7 @@ def build_dendrogram_device(
                 )
             ctx.enqueue_copy(dst_ptr=h_flag.unsafe_ptr(), src_buf=flag)
             ctx.synchronize()
-            more = h_flag.unsafe_ptr()[0] != 0
+            more = h_flag.unsafe_ptr()[unsafe_offset=0] != 0
         ctx.enqueue_function[_dd_top_kernel](
             p_la, p_lb, p_par, p_top, p_ssum, p_sz, p_owner, Int32(cnt), S,
             grid_dim=(ge, 1, 1), block_dim=(DD_TPB, 1, 1),
@@ -514,11 +514,11 @@ def _roots_kernel(children: I32P, roots: I32P, n_edges: Int32, n_clusters: Int32
     if t >= cs:
         return
     var start = Int(n_edges) - cs
-    var c = children[start + t]
+    var c = children[unsafe_offset=start + t]
     var r = 0
     for q in range(cs):
-        if children[start + q] > c:
+        if children[unsafe_offset=start + q] > c:
             r += 1
     var j = r - (cs - k)
     if j >= 0:
-        roots[j] = c
+        roots[unsafe_offset=j] = c

@@ -876,7 +876,7 @@ def _mfma_i8(a: Int64, b: Int64, acc: SIMD[DType.int32, 4]) -> SIMD[DType.int32,
 def _stage_window[
     ROWS: Int, KB: Int, NT: Int, LW: Int, SW: Int
 ](
-    dst: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     dst0: Int,
     q: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
@@ -1729,7 +1729,7 @@ def _async_wait_all():
 def _stage_window_async[
     ROWS: Int, KB: Int, NT: Int, LW: Int, SW: Int
 ](
-    dst: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     dst0: Int,
     q: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
@@ -1826,8 +1826,8 @@ def _pieces_window_steps[
     FM: Int, FN: Int, KB: Int, SW: Int, APLANE: Int, BPLANE: Int, NACC: Int
 ](
     mut acc: Array[SIMD[DType.int32, 4], 3 * NACC],
-    as_: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    bs_: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    as_: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    bs_: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     abase: Int,
     bbase: Int,
     k0: Int,
@@ -2487,7 +2487,7 @@ def identical_gemm_int8_pieces_tuned_with_plan(
     # The sums form reads no float and no exponent: `c` is `s` under the
     # float type, `ea` and `eb` are `s`, and none of the three is touched.
     var sp = s.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    _pieces_with_plan[False](ctx, sp, sp.bitcast[Float32](), sp, sp, ah, al, bh, bl, m, n, k, plan)
+    _pieces_with_plan[False](ctx, sp, sp.unsafe_bitcast[Float32](), sp, sp, ah, al, bh, bl, m, n, k, plan)
 
 
 def identical_gemm_int8_pieces_tuned_into(

@@ -92,7 +92,7 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
             self.load_on(process_ctx[TD_CTX_SLOT](), src, count, offset)
         else:
             var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
-            unsafe_memcpy(dest=dst + offset, src=src, count=count)
+            unsafe_memcpy(dest=dst.unsafe_offset(offset), src=src, count=count)
 
     def load_on(mut self, ctx: DeviceContext, src: MutPointer[Scalar[Self.T], MutUntrackedOrigin], count: Int,
                 offset: Int = 0) raises:
@@ -483,12 +483,12 @@ def bd_run[T: DType, DEVICE: Bool](srcs: List[Int], sizes: List[Int], words: Int
             var i = r - k * rows
             var line = bd_line(bd_block(i, tp, blocks), k, i, tp, ip, blocks)
             # this task's row: zeros, the block's words, zeros
-            var to = dp + r * cols
+            var to = dp.unsafe_offset(r * cols)
             var first = Int(line[0])
             var after = min(first + Int(line[1]), cols)
             unsafe_memset_zero(to, first)
-            unsafe_memcpy(dest=to + first, src=sp + Int(line[2]), count=after - first)
-            unsafe_memset_zero(to + after, cols - after)
+            unsafe_memcpy(dest=to.unsafe_offset(first), src=sp.unsafe_offset(Int(line[2])), count=after - first)
+            unsafe_memset_zero(to.unsafe_offset(after), cols - after)
 
         host_parallelize(row, stack * rows, total)
     sb.keep()

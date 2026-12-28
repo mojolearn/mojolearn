@@ -78,7 +78,7 @@ struct FnClasses(Copyable, Movable):
         self.lens.append(length)
         var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
         for b in range(length):  # small-loop(the bytes of one label value)
-            self.bytes.append(p[b])
+            self.bytes.append(p[unsafe_offset=b])
         self.bytes.append(UInt8(0))
 
     def append_from(mut self, other: FnClasses, i: Int):
@@ -125,7 +125,7 @@ struct FnClasses(Copyable, Movable):
         if not self.text:
             return String(self.ints[i])
         # the stored value is NUL-ended (`append_text`)
-        var body = unsafe_string_from_utf8_cstr(self.bytes.unsafe_ptr() + self.starts[i])
+        var body = unsafe_string_from_utf8_cstr(self.bytes.unsafe_ptr().unsafe_offset(self.starts[i]))
         if not quoted:
             return body^
         # repr of a str: single quotes unless it holds a single quote and no double quote (Python's choice); the
@@ -174,7 +174,7 @@ def fn_text_values(address: Int, n: Int) -> FnClasses:
     var at = 0
     for _ in range(n):  # small-loop(the caller's label list)
         var end = at
-        while p[end] != 0:  # small-loop(the bytes of one value)
+        while p[unsafe_offset=end] != 0:  # small-loop(the bytes of one value)
             end += 1
         c.append_text(address + at, end - at)
         at = end + 1
@@ -202,7 +202,7 @@ def fn_mapped(codes: List[Int32], table: List[Int32]) -> List[Int32]:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for r in range(lo, hi):  # native input marshaling: this task's rows
-            ds[r] = ts[Int(cs[r])]
+            ds[unsafe_offset=r] = ts[unsafe_offset=Int(cs[unsafe_offset=r])]
 
     if n > 0:
         if tasks <= 1:
@@ -469,11 +469,11 @@ def fn_given_labels(address: Int, dtype: Int, count: Int, name: String) raises -
     if dtype == MEMBER_I32:
         var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # small-loop(the caller's label list)
-            c.append_int(Int64(p[i]))
+            c.append_int(Int64(p[unsafe_offset=i]))
     elif dtype == MEMBER_I64:
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # small-loop(the caller's label list)
-            c.append_int(p[i])
+            c.append_int(p[unsafe_offset=i])
     else:
         raise Error("TypeError: " + name + " of dtype code " + String(dtype) + " is not accepted (int32, int64 and "
             + "TEXT labels are)")
@@ -730,13 +730,13 @@ def _whole_i32[T: DType](address: Int, n: Int, dst: Int) -> Bool:
         var hi = min(lo + chunk, n)
         var fits = True
         for r in range(lo, hi):  # native input marshaling: this task's rows
-            var v = Float64(src[r])
+            var v = Float64(src[unsafe_offset=r])
             if v >= -2147483648.0 and v <= 2147483647.0 and Float64(Int(v)) == v:
-                words[r] = Int32(Int(v))
+                words[unsafe_offset=r] = Int32(Int(v))
             else:
                 fits = False
         if not fits:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[t] = UInt8(1)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[unsafe_offset=t] = UInt8(1)
 
     if tasks <= 1:
         _rows(0)

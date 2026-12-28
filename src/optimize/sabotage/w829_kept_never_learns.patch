@@ -5,7 +5,7 @@ diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
          nfev += 1
          njev += 1
          comptime if HOW == HOW_KEPT:  # (the prediction above was the matrix's before this point)
--            kept_learn(work, n, last, xt, gt, qs, last + 2 * n, fresh)
+-            kept_learn(work, n, last, xt, gt, qs, last.unsafe_offset(2 * n), fresh)
 +            pass  # SABOTAGE (w829-kept-never-learns): the matrix of trust-ncg and trust-krylov stays the unit one
          var size = _norm(gt, n)
          var rho = Float32(1)

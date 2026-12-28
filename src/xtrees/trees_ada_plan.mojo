@@ -177,7 +177,7 @@ def _extreme(src: Int, rows: Int, largest: Bool) -> Float64:
     var tasks = host_predict_task_count_work(rows, rows)
     var chunk = host_predict_chunk(rows, tasks)
     var source = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)
-    var tops = List[Float32](length=max(tasks, 1), fill=source[0])
+    var tops = List[Float32](length=max(tasks, 1), fill=source[unsafe_offset=0])
     var top_words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(tops.unsafe_ptr()))
 
     def task(unit: Int) {imm source, imm top_words, imm chunk, imm rows, imm largest}:
@@ -185,11 +185,11 @@ def _extreme(src: Int, rows: Int, largest: Bool) -> Float64:
         var last = min(first + chunk, rows)
         if first >= last:
             return
-        var top = source[first]
+        var top = source[unsafe_offset=first]
         for i in range(first + 1, last):  # native data loop (one host task's rows)
-            if (source[i] > top) if largest else (source[i] < top):
-                top = source[i]
-        top_words[unit] = top
+            if (source[unsafe_offset=i] > top) if largest else (source[unsafe_offset=i] < top):
+                top = source[unsafe_offset=i]
+        top_words[unsafe_offset=unit] = top
 
     host_parallelize(task, tasks)
     var best = tops[0]

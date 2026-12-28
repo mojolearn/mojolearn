@@ -2,7 +2,7 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
 @@ -81,7 +81,7 @@
-     var upper = Int(prm[pb + 2 * n + LT_OPTIONS + LO_UBAND])
+     var upper = Int(prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_UBAND])
      # the entry of (i, k) stands at first + i * by_i + k * by_k
      var first = 0
 -    var by_i = 1 if columns else n

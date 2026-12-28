@@ -3,9 +3,9 @@ index a5be52e6fc..379f657bce 100644
 --- a/tsa/mojolearn_tsa_host_impl.mojo
 +++ b/tsa/mojolearn_tsa_host_impl.mojo
 @@ -77,7 +77,7 @@ def holtwinters_fit_host_into(
-         sp[3 * batch_size + b] = fitted.gamma[b]
-         fp[b] = Int32(fitted.niter[b])
-         fp[batch_size + b] = Int32(fitted.criterion[b])
+         sp[unsafe_offset=3 * batch_size + b] = fitted.gamma[b]
+         fp[unsafe_offset=b] = Int32(fitted.niter[b])
+         fp[unsafe_offset=batch_size + b] = Int32(fitted.criterion[b])
 -    comptime if HW_ORACLE_HOST_SABOTAGE:
 +    comptime if True:
          # THE FITTED-STATE ARM (lane/inference-holtwinters, 2026-09-15):

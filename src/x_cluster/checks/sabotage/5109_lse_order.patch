@@ -7,6 +7,6 @@
 -    for k in range(kc):
 +    for kk in range(kc):
 +        var k = kc - 1 - kk
-         s = ftz(s + ftz(identical_exp(ftz(q[i * kc + k] - mx))))
+         s = ftz(s + ftz(identical_exp(ftz(q[unsafe_offset=i * kc + k] - mx))))
      var lse = ftz(mx + ftz(identical_log(s)))
      for k in range(kc):

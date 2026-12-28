@@ -139,13 +139,13 @@ struct SfArray(Copyable, Movable):
 
 
 def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> SfArray:
-    var rank = q[9 * k]
+    var rank = q[unsafe_offset=9 * k]
     if rank > 8:
         raise Error("RuntimeError: mojolearn.linalg structured entry: the request gives an array of rank " + String(rank))
     var dims = List[Int]()
     for d in range(rank):  # small-loop(the array's axes: at most 8)
-        dims.append(q[9 * k + 1 + d])
-    return SfArray(a[k], q[27 + k], dims^)
+        dims.append(q[unsafe_offset=9 * k + 1 + d])
+    return SfArray(a[unsafe_offset=k], q[unsafe_offset=27 + k], dims^)
 
 
 # AN ARRAY ON THE DEVICE (lane w910a; the schema's "device_read"; core/device_lent.mojo). `_given` reads the device bit of an
@@ -208,7 +208,7 @@ def _wide(x: SfArray) raises -> List[Float64]:
             _widen(_F32P(unsafe_from_address=src), dst, lo, hi)
         elif dtype == FN_F64:
             if hi > lo:
-                unsafe_memcpy(dest=dst + lo, src=_F64P(unsafe_from_address=src) + lo, count=hi - lo)
+                unsafe_memcpy(dest=dst.unsafe_offset(lo), src=_F64P(unsafe_from_address=src).unsafe_offset(lo), count=hi - lo)
         elif dtype == FN_I32:
             _widen(_I32P(unsafe_from_address=src), dst, lo, hi)
         else:
@@ -359,7 +359,7 @@ def _banded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Fn
     var batched = len(a_batch) > 0 or len(b_batch) > 0
     var out_batch = _broadcast_batch(a_batch, b_batch)
     var items = _batch_items(name, batched, out_batch)
-    if q[SF_P + 2] != 0:
+    if q[unsafe_offset=SF_P + 2] != 0:
         _finite(ab)
         _finite(b)
     if ab.rank() < 2 or len(core) == 0 or ab.dims[ab.rank() - 1] != n:
@@ -368,10 +368,10 @@ def _banded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Fn
     var rows = ab.dims[ab.rank() - 2]
     var l = 0
     var u = rows - 1
-    var lower = q[SF_P] != 0
+    var lower = q[unsafe_offset=SF_P] != 0
     if operation == SF_SOLVE_BANDED:
-        l = q[SF_P]
-        u = q[SF_P + 1]
+        l = q[unsafe_offset=SF_P]
+        u = q[unsafe_offset=SF_P + 1]
         lower = False
         if l + u + 1 != rows or l < 0 or u < 0:
             raise Error("ValueError: invalid values for the number of lower and upper diagonals: l+u+1 (" + String(l + u + 1)
@@ -429,7 +429,7 @@ def _cholesky_banded[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var ab = _given[DEVICE](a, q, 0)
     var batch = _batch_of(ab.dims, 2)
     _ = _batch_items(String("cholesky_banded"), len(batch) > 0, batch)
-    if q[SF_P + 2] != 0:
+    if q[unsafe_offset=SF_P + 2] != 0:
         _finite(ab)
     if ab.rank() < 2:
         raise Error("ValueError: mojolearn.linalg.cholesky_banded: ab must be 2-D (u + 1, M), or a stack of such arrays")
@@ -443,7 +443,7 @@ def _cholesky_banded[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             var systems = ab.count() // (rows * n)
             var given = _pair_numbers[DEVICE](ab)
             var real = StNumbers[DEVICE].room(systems * 4 * rows * n)
-            var lower = q[SF_P] != 0
+            var lower = q[unsafe_offset=SF_P] != 0
             var step = st_band_cholesky[DEVICE](sp_definite[DEVICE](given, systems, rows, n, lower), systems, 2 * rows, 2 * n,
                                                 lower, False, real.address(), DEVICE)
             if step != 0:
@@ -451,7 +451,7 @@ def _cholesky_banded[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             sp_factor[DEVICE](real, given, systems, rows, n, lower, ab.dtype == FN_C64, dst, ab.there)
             answers.give(fields)
             return fields^
-        var failed = st_band_cholesky[DEVICE](_numbers[DEVICE](ab), ab.count() // (rows * n), rows, n, q[SF_P] != 0,
+        var failed = st_band_cholesky[DEVICE](_numbers[DEVICE](ab), ab.count() // (rows * n), rows, n, q[unsafe_offset=SF_P] != 0,
                                               ab.dtype == FN_F32, dst, ab.there)
         if failed != 0:
             raise Error("LinAlgError: " + String(failed) + "-th leading minor not positive definite")
@@ -484,7 +484,7 @@ def _toeplitz_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var both = _broadcast_batch(c_batch, r_batch)
     var out_batch = _broadcast_batch(both, b_batch)
     var items = _batch_items(String("_solve_toeplitz"), batched, out_batch)
-    if q[SF_P] != 0:
+    if q[unsafe_offset=SF_P] != 0:
         _finite(c)
         _finite(r)
         _finite(b)
@@ -569,7 +569,7 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
     var stays = False
     for k in range(3 if operation != SF_QR_DELETE else 2):  # small-loop(the call's arrays)
         var x = _given[DEVICE](a, q, k)
-        if q[SF_P] != 0:
+        if q[unsafe_offset=SF_P] != 0:
             _finite(x)
         single = single and _is_single(x)
         complex = complex or _is_complex(x)
@@ -586,9 +586,9 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
     var m = x.dims[0]
     var n = y.dims[1]
     var thin = m > x.dims[1]
-    var rows = q[SF_P + 2] == 0
-    var k = q[SF_P + 1]
-    var p = q[SF_P + 3]
+    var rows = q[unsafe_offset=SF_P + 2] == 0
+    var k = q[unsafe_offset=SF_P + 1]
+    var p = q[unsafe_offset=SF_P + 3]
     var length = m if rows else n
     var us = StNumbers[DEVICE](List[Float64]())
     var vs = StNumbers[DEVICE](List[Float64]())
@@ -596,16 +596,16 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
     var second = 0
     if operation == SF_QR_UPDATE:
         var dims = List[Int]()
-        for d in range(q[SF_P + 1]):  # small-loop(v's axes)
-            dims.append(q[SF_P + 2 + d])
+        for d in range(q[unsafe_offset=SF_P + 1]):  # small-loop(v's axes)
+            dims.append(q[unsafe_offset=SF_P + 2 + d])
         # (the fourth array of the call; a real one does not widen the answer)
-        var v = SfArray(a[SF_LIST], q[SF_V_DTYPE], dims^)
+        var v = SfArray(a[unsafe_offset=SF_LIST], q[unsafe_offset=SF_V_DTYPE], dims^)
         comptime if DEVICE:
             if on_device(v.dtype):
                 v.dtype &= ~DEVICE_ARRAY_BIT
                 v.there = True
                 stays = True
-        if q[SF_P] != 0:
+        if q[unsafe_offset=SF_P] != 0:
             _finite(v)
         if _is_complex(v):
             complex = True
@@ -619,7 +619,7 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         if k < 0:
             k += length
         if k < 0 or k > length:
-            raise Error("ValueError: mojolearn.linalg.qr_insert: k = " + String(q[SF_P + 1]) + " is not a place among "
+            raise Error("ValueError: mojolearn.linalg.qr_insert: k = " + String(q[unsafe_offset=SF_P + 1]) + " is not a place among "
                 + String(length) + (String(" rows") if rows else String(" columns")))
         us = _lines[DEVICE](_given[DEVICE](a, q, 2), n if rows else m, not rows, complex, name, String("u"), count)
         if thin and not rows and n + count > m:
@@ -629,14 +629,14 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         if k < 0:
             k += length
         if p < 0 or k < 0 or k + p > length:
-            raise Error("ValueError: mojolearn.linalg.qr_delete: k = " + String(q[SF_P + 1]) + " and p = " + String(p)
+            raise Error("ValueError: mojolearn.linalg.qr_delete: k = " + String(q[unsafe_offset=SF_P + 1]) + " and p = " + String(p)
                 + " do not name " + (String("rows") if rows else String("columns")) + " among " + String(length))
         if p == length or (thin and rows and m - p < x.dims[1]):
             raise Error("ValueError: mojolearn.linalg.qr_delete: too few "
                 + (String("rows") if rows else String("columns")) + " would be left for the factorization")
     var rcond = Float64(2.220446049250313e-16)
     if operation == SF_QR_INSERT and p != 0:
-        rcond = f[0]
+        rcond = f[unsafe_offset=0]
     var kept = LentAnswers(stays)
     if complex:
         var qp = _pair_numbers[DEVICE](x)
@@ -749,7 +749,7 @@ def _cdf2rdf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var held = -1
         for i in range(n):  # small-loop(one word per eigenvalue, once per call)
             partner[t * n + i] = Int32(i)
-            if paired and wp[2 * (t * n + i) + 1] != Float32(0.0):
+            if paired and wp[unsafe_offset=2 * (t * n + i) + 1] != Float32(0.0):
                 if held < 0:
                     held = i
                 else:
@@ -918,22 +918,22 @@ def _word_matrices[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raise
         var nb = r.dims[0] if has_r else na
         return _gathered[SG_HANKEL, DEVICE](c, r, na, nb, 0, has_r, none, 1, False, String("A"))
     if operation == SF_CONVOLUTION:
-        var n = q[SF_P]
+        var n = q[unsafe_offset=SF_P]
         if n <= 0:
             raise Error("ValueError: n must be a positive integer.")
         if c.count() == 0:
             raise Error("ValueError: len(a) must be at least 1.")
         var rows = na + n - 1
         var shift = 0
-        if q[SF_P + 1] == 1:
+        if q[unsafe_offset=SF_P + 1] == 1:
             shift = min(n, na) - 1
             rows -= 2 * shift
-        elif q[SF_P + 1] == 2:
+        elif q[unsafe_offset=SF_P + 1] == 2:
             shift = (min(n, na) - 1) // 2
             rows = max(n, na)
         return _gathered[SG_CONVOLUTION, DEVICE](c, r, rows, n, shift, False, batch, _product(batch), False, String("A"))
-    var rows = q[SF_P]
-    var cols = q[SF_P + 1]
+    var rows = q[unsafe_offset=SF_P]
+    var cols = q[unsafe_offset=SF_P + 1]
     var items = _batch_items(String("diagsvd"), len(batch) > 0, batch)
     if na != rows and na != cols:
         raise Error("ValueError: Length of s must be M or N.")
@@ -946,18 +946,18 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
     """block_diag of the list at address 3 (four words an item: address, columns, dtype, shape block)."""
     var blocks = List[SfArray]()
     var stays = False  # a block lies on the device
-    var lent = a[SF_LIST]
+    var lent = a[unsafe_offset=SF_LIST]
     if lent != 0:
         var words = _I64P(unsafe_from_address=lent)
-        for k in range(Int(words[0])):  # small-loop(the call's blocks)
-            var item = words + 1 + 4 * k
-            var shape = _I64P(unsafe_from_address=Int(item[3]))
+        for k in range(Int(words[unsafe_offset=0])):  # small-loop(the call's blocks)
+            var item = words.unsafe_offset(1).unsafe_offset(4 * k)
+            var shape = _I64P(unsafe_from_address=Int(item[unsafe_offset=3]))
             var dims = List[Int]()
-            for d in range(Int(shape[0])):  # small-loop(the block's axes: at most 8)
-                dims.append(Int(shape[1 + d]))
+            for d in range(Int(shape[unsafe_offset=0])):  # small-loop(the block's axes: at most 8)
+                dims.append(Int(shape[unsafe_offset=1 + d]))
             while len(dims) < 2:
                 dims.insert(0, 1)
-            blocks.append(SfArray(Int(item[0]), Int(item[2]), dims^))
+            blocks.append(SfArray(Int(item[unsafe_offset=0]), Int(item[unsafe_offset=2]), dims^))
             comptime if DEVICE:
                 if on_device(blocks[k].dtype):  # (lane w910a: the array's one test)
                     blocks[k].dtype &= ~DEVICE_ARRAY_BIT
@@ -1146,7 +1146,7 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
     """The matrices of an order n (int 30): dft (31 scale: 0 None, 1 'sqrtn', 2 'n'), hadamard (31 the dtype), helmert (31
     full), hilbert, invhilbert (31 exact), pascal and invpascal (31 kind, 32 exact), tri (31 M given, 32 M, 33 k, 34 the
     dtype)."""
-    var n = max(q[SF_P], 0)
+    var n = max(q[unsafe_offset=SF_P], 0)
     var square: List[Int] = [n, n]
     var one = List[Int]()
     var none = _no_numbers[DEVICE]()
@@ -1154,12 +1154,12 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
         var fields = _one_field(String("m"), FN_C128)
         var dst = fields.alloc(0, square)
         if n > 0:
-            _dft[DEVICE](n, q[SF_P + 1], dst)
+            _dft[DEVICE](n, q[unsafe_offset=SF_P + 1], dst)
         return fields^
     if operation == SF_HADAMARD:
-        if q[SF_P] < 1 or (n & (n - 1)) != 0:
+        if q[unsafe_offset=SF_P] < 1 or (n & (n - 1)) != 0:
             raise Error("ValueError: n must be a positive integer, and n must be a power of 2")
-        var dtype = q[SF_P + 1]
+        var dtype = q[unsafe_offset=SF_P + 1]
         var fields = _one_field(String("H"), dtype)
         var dst = fields.alloc(0, square)
         if dtype == FN_F32 or dtype == FN_I32:
@@ -1179,14 +1179,14 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
         return fields^
     if operation == SF_HELMERT:
         if n < 1:
-            raise Error("ValueError: mojolearn.linalg.helmert: n must be at least 1, got " + String(q[SF_P]))
-        var first = 0 if q[SF_P + 1] != 0 else 1
+            raise Error("ValueError: mojolearn.linalg.helmert: n must be at least 1, got " + String(q[unsafe_offset=SF_P]))
+        var first = 0 if q[unsafe_offset=SF_P + 1] != 0 else 1
         return _formulas[SF_HELMERT_ENTRY, DEVICE](String("M"), False, none, none, _first(), _first(), one, n - first, n, n,
                                                    first, 4)
     if operation == SF_HILBERT:
         return _formulas[SF_HILBERT_ENTRY, DEVICE](String("h"), False, none, none, _first(), _first(), one, n, n, n, 0, 1)
     if operation == SF_INVHILBERT:
-        if q[SF_P + 1] == 0:
+        if q[unsafe_offset=SF_P + 1] == 0:
             return _formulas[SF_INVHILBERT_ENTRY, DEVICE](String("invh"), False, none, none, _first(), _first(), one, n, n,
                                                           n, 0, 3 * n)
         if n > 14:
@@ -1198,8 +1198,8 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
         return fields^
     if operation == SF_PASCAL or operation == SF_INVPASCAL:
         var inverse = operation == SF_INVPASCAL
-        var kind = q[SF_P + 1]
-        var exact = q[SF_P + 2] != 0
+        var kind = q[unsafe_offset=SF_P + 1]
+        var exact = q[unsafe_offset=SF_P + 2] != 0
         if exact and n > 34:
             raise Error("ValueError: mojolearn.linalg." + (String("invpascal") if inverse else String("pascal"))
                 + ": exact=True holds up to n = 34 (int64; SciPy answers Python integers beyond it); pass exact=False")
@@ -1210,22 +1210,22 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
         elif n > 0:
             pa_run[False, DEVICE](n, kind, inverse, dst)
         return fields^
-    var cols = q[SF_P + 2] if q[SF_P + 1] != 0 else n
-    if q[SF_P] < 0 or cols < 0:
+    var cols = q[unsafe_offset=SF_P + 2] if q[unsafe_offset=SF_P + 1] != 0 else n
+    if q[unsafe_offset=SF_P] < 0 or cols < 0:
         raise Error("ValueError: negative dimensions are not allowed")
-    var single = q[SF_P + 4] == FN_F32
+    var single = q[unsafe_offset=SF_P + 4] == FN_F32
     var fields = _one_field(String("tri"), FN_F32 if single else FN_F64)
     var shape: List[Int] = [n, cols]
     var dst = fields.alloc(0, shape)
     if single:
         var ones = List[UInt32](length=1, fill=UInt32(0x3F800000))
         sg_run[SG_TRI, DType.uint32, DEVICE](Int(ones.unsafe_ptr()), 1, 1, 0, 0, 0, _first(), _first(), n, cols,
-                                             q[SF_P + 3], dst)
+                                             q[unsafe_offset=SF_P + 3], dst)
         _ = len(ones)  # read through its address above
     else:
         var ones = List[UInt64](length=1, fill=D64_ONE)
         sg_run[SG_TRI, DType.uint64, DEVICE](Int(ones.unsafe_ptr()), 1, 1, 0, 0, 0, _first(), _first(), n, cols,
-                                             q[SF_P + 3], dst)
+                                             q[unsafe_offset=SF_P + 3], dst)
         _ = len(ones)  # read through its address above
     return fields^
 
@@ -1321,16 +1321,16 @@ def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         var dtypes: List[Int] = [FN_I64, FN_I64]
         var fields = FnResult(names^, dtypes^)
         var scalar = List[Int]()
-        _I64P(unsafe_from_address=fields.alloc(0, scalar))[0] = Int64(lower)
-        _I64P(unsafe_from_address=fields.alloc(1, scalar))[0] = Int64(upper)
+        _I64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = Int64(lower)
+        _I64P(unsafe_from_address=fields.alloc(1, scalar))[unsafe_offset=0] = Int64(upper)
         return fields^
     if rows != cols:
         raise Error("ValueError: mojolearn.linalg." + name + ": the input array must be square, got shape "
             + fn_shape_text(x.dims))
     var conjugate = operation == SF_ISHERMITIAN
-    var close = q[SF_P] != 0 or q[SF_P + 1] != 0
-    var atol = f[0] if q[SF_P] != 0 else Float64(0.0)
-    var rtol = f[1] if q[SF_P + 1] != 0 else Float64(0.0)
+    var close = q[unsafe_offset=SF_P] != 0 or q[unsafe_offset=SF_P + 1] != 0
+    var atol = f[unsafe_offset=0] if q[unsafe_offset=SF_P] != 0 else Float64(0.0)
+    var rtol = f[unsafe_offset=1] if q[unsafe_offset=SF_P + 1] != 0 else Float64(0.0)
     var answer = True
     if rows > 0:
         if x.dtype == FN_F32:
@@ -1347,7 +1347,7 @@ def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
             answer = _symmetric[FN_C64, DType.uint32, DEVICE](x, conjugate, close, atol, rtol)
     var fields = _one_field(String("hermitian") if conjugate else String("symmetric"), FN_U8)
     var scalar = List[Int]()
-    _U8P(unsafe_from_address=fields.alloc(0, scalar))[0] = UInt8(1 if answer else 0)
+    _U8P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = UInt8(1 if answer else 0)
     return fields^
 
 
@@ -1361,9 +1361,9 @@ def _put64(mut made: FnResult, which: Int, values: List[Float64], n: Int, single
     var at = made.alloc(which, [n, n])
     for k in range(n * n):  # small-loop(one word per entry, once per call)
         if single:
-            _F32P(unsafe_from_address=at)[k] = Float32(values[k])
+            _F32P(unsafe_from_address=at)[unsafe_offset=k] = Float32(values[k])
         else:
-            _F64P(unsafe_from_address=at)[k] = values[k]
+            _F64P(unsafe_from_address=at)[unsafe_offset=k] = values[k]
 
 
 def _balance[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -1382,31 +1382,31 @@ def _balance[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     comptime if DEVICE:
         if x.there and n > 0:
             var answers = LentAnswers(True)
-            var separate = q[SF_P + 2] != 0
+            var separate = q[unsafe_offset=SF_P + 2] != 0
             var b_at = answers.alloc(made, 0, [n, n])
             var t_at = 0 if separate else answers.alloc(made, 1, [n, n])
             var scale_at = answers.alloc(made, 2, [n]) if separate else 0
             var perm_at = answers.alloc(made, 3, [n]) if separate else 0
             var numbers = _numbers[True](x)
             if single:
-                balanced_there[DType.uint32](numbers, n, q[SF_P] != 0, q[SF_P + 1] != 0, b_at, t_at, scale_at, perm_at)
+                balanced_there[DType.uint32](numbers, n, q[unsafe_offset=SF_P] != 0, q[unsafe_offset=SF_P + 1] != 0, b_at, t_at, scale_at, perm_at)
             else:
-                balanced_there[DType.uint64](numbers, n, q[SF_P] != 0, q[SF_P + 1] != 0, b_at, t_at, scale_at, perm_at)
+                balanced_there[DType.uint64](numbers, n, q[unsafe_offset=SF_P] != 0, q[unsafe_offset=SF_P + 1] != 0, b_at, t_at, scale_at, perm_at)
             numbers.keep()
             answers.give(made)
             return made^
     var m = Balanced(0)
     if n > 0:
-        m = balanced[DEVICE](_wide(x), n, q[SF_P] != 0, q[SF_P + 1] != 0)
+        m = balanced[DEVICE](_wide(x), n, q[unsafe_offset=SF_P] != 0, q[unsafe_offset=SF_P + 1] != 0)
     _put64(made, 0, m.b, n, single)
-    if q[SF_P + 2] == 0:
+    if q[unsafe_offset=SF_P + 2] == 0:
         _put64(made, 1, transformation(m, n), n, single)
     else:
         var scale = _F64P(unsafe_from_address=made.alloc(2, [n]))
         var perm = _I64P(unsafe_from_address=made.alloc(3, [n]))
         for k in range(n):  # small-loop(two words per row)
-            scale[k] = m.scale[k]
-            perm[k] = Int64(m.perm[k])
+            scale[unsafe_offset=k] = m.scale[k]
+            perm[unsafe_offset=k] = Int64(m.perm[k])
     return made^
 
 

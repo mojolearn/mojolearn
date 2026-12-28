@@ -147,16 +147,16 @@ def fast_topk_partial_kernel[D: Int, K: Int](
             var v = Float32(0)
             if r < rows and c < d:
                 v = index[unsafe_offset = (base + r) * d + c]
-            tile[e] = v
+            tile[unsafe_offset=e] = v
             e += FKT_QB
         barrier()
         if Int(thread_idx.x) < FKT_T:
-            var rr = (tile + Int(thread_idx.x) * D).load[width=D]()
-            tnorm[Int(thread_idx.x)] = (rr * rr).reduce_add()
+            var rr = (tile.unsafe_offset(Int(thread_idx.x) * D)).unsafe_load[width=D]()
+            tnorm[unsafe_offset=Int(thread_idx.x)] = (rr * rr).reduce_add()
         barrier()
         for r in range(rows):
-            var row = (tile + r * D).load[width=D]()
-            var rn = tnorm[r]
+            var row = (tile.unsafe_offset(r * D)).unsafe_load[width=D]()
+            var rn = tnorm[unsafe_offset=r]
             comptime for j in range(QPT):
                 var dot = Float32(0)
                 comptime for c in range(D):

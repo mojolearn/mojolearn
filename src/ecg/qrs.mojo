@@ -57,7 +57,7 @@ def ecg_rows_check(rows: Int, m: Int, cap: Int, limit: Int, monotone: Bool, text
     def lines(unit: Int) {imm m, imm cap, imm limit, imm monotone, imm l_chunk, imm rp, imm fp}:
         for line in range(unit * l_chunk, min((unit + 1) * l_chunk, m)):  # this task's lines
             if index_line_refused(rp, line, cap, limit, monotone):
-                fp[line] = Int8(1)
+                fp[unsafe_offset=line] = Int8(1)
 
     if m > 0 and cap > 0:
         host_parallelize(lines, l_units)
@@ -275,7 +275,7 @@ def blocks_out(words: List[UInt64], m: Int, addresses: List[Int]):
     def copy(unit: Int) {imm count, imm c_chunk, imm m, imm ap, imm src}:
         for cell in range(unit * c_chunk, min((unit + 1) * c_chunk, count)):  # this task's words
             var j = cell // m
-            W64(unsafe_from_address=ap[j])[cell - j * m] = src[cell]
+            W64(unsafe_from_address=ap[unsafe_offset=j])[unsafe_offset=cell - j * m] = src[unsafe_offset=cell]
 
     if count > 0:
         host_parallelize(copy, c_units)

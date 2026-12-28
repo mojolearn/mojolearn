@@ -96,19 +96,19 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 def _plan(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """single_cell_plan: the plan's JSON bytes into the output (address 0, capacity int 0); their count."""
-    var function = fn_text(a[1], q[1])
-    var arguments = fn_text(a[2], q[2])
-    var contents = fn_text(a[3], q[3])
-    var container = fn_text(a[4], q[4])
+    var function = fn_text(a[unsafe_offset=1], q[unsafe_offset=1])
+    var arguments = fn_text(a[unsafe_offset=2], q[unsafe_offset=2])
+    var contents = fn_text(a[unsafe_offset=3], q[unsafe_offset=3])
+    var container = fn_text(a[unsafe_offset=4], q[unsafe_offset=4])
     var bytes = single_cell_plan(function, arguments, contents, container)
     var length = len(bytes)
-    if length > q[0]:
+    if length > q[unsafe_offset=0]:
         raise Error("ValueError: mojolearn core: the single-cell plan has " + String(length)
-            + " bytes, more than its output bound " + String(q[0]))
+            + " bytes, more than its output bound " + String(q[unsafe_offset=0]))
     if length > 0:
-        if not a[0]:
+        if not a[unsafe_offset=0]:
             raise Error("RuntimeError: single-cell plan entry: no output")
-        var dst = _U8P(unsafe_from_address=a[0])
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
         unsafe_memcpy(dest=dst, src=src, count=length)
     _ = bytes
@@ -161,14 +161,14 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
     answered as `output` "positions". category_codes: the same lookup over a column's categories, answered as `output`
     "codes" (its schema gives it no mask). The two differ only in the C library's index base, which applies to the
     first (the schema marks it positions) and never to the second (codes are values): one body."""
-    var index = names_column_keys(a[_A_FIRST], a[_A_FIRST_OFFSETS], q[_Q_FIRST_WIDTH], q[_Q_FIRST_COUNT])
+    var index = names_column_keys(a[unsafe_offset=_A_FIRST], a[unsafe_offset=_A_FIRST_OFFSETS], q[unsafe_offset=_Q_FIRST_WIDTH], q[unsafe_offset=_Q_FIRST_COUNT])
     var names_given = fn_given(q, _Q_NAMES_GIVEN)
     var names = List[ScoreLabelKey]()
     if names_given:
-        names = names_column_keys(a[_A_NAMES], a[_A_NAMES_OFFSETS], q[_Q_NAMES_WIDTH], q[_Q_NAMES_COUNT])
+        names = names_column_keys(a[unsafe_offset=_A_NAMES], a[unsafe_offset=_A_NAMES_OFFSETS], q[unsafe_offset=_Q_NAMES_WIDTH], q[unsafe_offset=_Q_NAMES_COUNT])
     var text = String(NAMES_MISSING_TEXT)
     if fn_given(q, _Q_MISSING_GIVEN):
-        text = fn_text(a[_A_MISSING], q[_Q_MISSING_LEN])
+        text = fn_text(a[unsafe_offset=_A_MISSING], q[unsafe_offset=_Q_MISSING_LEN])
     var mask = fn_array(a, q, _A_ARRAY, _Q_ARRAY_RANK, _Q_ARRAY_DTYPE)
     # lane w603 (2026-12-22): a one-byte boolean mask (MEMBER_BOOL, 0 false) is read as the same bytes as uint8 0 / 1
     # (single_cell_names.mojo `name_positions` counts entries != 0); no adapter converts its bool array any more
@@ -188,7 +188,7 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
 
 def _intersect_names(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """intersect_names: the keep flag of every name, each list's start, and which lists lose names."""
-    var names = names_column_keys(a[_A_FIRST], a[_A_FIRST_OFFSETS], q[_Q_FIRST_WIDTH], q[_Q_FIRST_COUNT])
+    var names = names_column_keys(a[unsafe_offset=_A_FIRST], a[unsafe_offset=_A_FIRST_OFFSETS], q[unsafe_offset=_Q_FIRST_WIDTH], q[unsafe_offset=_Q_FIRST_COUNT])
     var counts_array = fn_array(a, q, _A_ARRAY, _Q_ARRAY_RANK, _Q_ARRAY_DTYPE)
     if not counts_array.given() or counts_array.dtype != FN_I64 or counts_array.rank() != 1:
         raise Error("TypeError: intersect_names: counts is a one-dimensional int64 array (each list's length)")
@@ -196,7 +196,7 @@ def _intersect_names(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var counts = List[Int](capacity=lists)
     var src = _I64P(unsafe_from_address=counts_array.address)
     for j in range(lists):  # small-loop(the lists: a few modalities)
-        counts.append(Int(src[j]))
+        counts.append(Int(src[unsafe_offset=j]))
     var answer = intersect_names(names, counts)
     var out_names: List[String] = [String("keep"), String("starts"), String("subset")]
     var out_dtypes: List[Int] = [FN_U8, FN_I64, FN_U8]

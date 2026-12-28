@@ -125,7 +125,7 @@ def _count_add(counts: I32P, i: Int, delta: Int64):
 @always_inline
 def _count_get(counts: I32P, i: Int) -> Int64:
     """Count `i`, read by a later launch than the adds."""
-    return (Int64(counts[2 * i + 1]) << 32) | Int64(counts[2 * i].cast[DType.uint32]())
+    return (Int64(counts[unsafe_offset=2 * i + 1]) << 32) | Int64(counts[unsafe_offset=2 * i].cast[DType.uint32]())
 
 
 # ------------------------------------------------------------------ distinct pre-tokens
@@ -135,7 +135,7 @@ def gpu_piece_len_kernel(bounds: I64P, lens: I32P, m: Int64, st: I32P):
     """One thread per pre-token: its length, the difference of its two bounds; st[CUT_LONG] when one is a long word."""
     var k = _gtid()
     if k < Int(m):
-        var n = Int(bounds[k + 1] - bounds[k])
+        var n = Int(bounds[unsafe_offset=k + 1] - bounds[unsafe_offset=k])
         lens.unsafe_store(k, Int32(n))
         if n > WORD_LONG:
             st.unsafe_store(CUT_LONG, Int32(1))
@@ -154,18 +154,18 @@ def gpu_group_insert_kernel(
     marked in `late` (and st[SET_LEFT] set), and only those take part in the next launch. A long word is left to
     `gpu_long_find_kernel`. `keep` masks the hash (-1; a test clears bits so that hashes meet)."""
     var k = _gtid()
-    if k >= Int(m) or (turn != 0 and late[k] == 0):
+    if k >= Int(m) or (turn != 0 and late[unsafe_offset=k] == 0):
         return
-    var b = Int(off[k])
-    var plen = Int(lens[k])
+    var b = Int(off[unsafe_offset=k])
+    var plen = Int(lens[unsafe_offset=k])
     if plen > WORD_LONG:
         return
     var add = Int64(1)
     if weighted != 0:
-        add = times[k]
+        add = times[unsafe_offset=k]
     var h = FNV_OFFSET64
     for i in range(b, b + plen):
-        h = (h ^ UInt64(arena[i])) * FNV_PRIME64
+        h = (h ^ UInt64(arena[unsafe_offset=i])) * FNV_PRIME64
     var tm = Int(tmask)
     if turn != 0:
         late.unsafe_store(k, UInt8(0))
@@ -185,11 +185,11 @@ def gpu_group_insert_kernel(
             # lost the slot to another thread (or a spurious weak failure): look at it again
             continue
         var other = Int(cur) - 1
-        if Int(lens[other]) == plen:
-            var o = Int(off[other])
+        if Int(lens[unsafe_offset=other]) == plen:
+            var o = Int(off[unsafe_offset=other])
             var eq = True
             for i in range(plen):
-                if arena[o + i] != arena[b + i]:
+                if arena[unsafe_offset=o + i] != arena[unsafe_offset=b + i]:
                     eq = False
                     break
             if eq:
@@ -206,7 +206,7 @@ def gpu_slot_flag_kernel(hkeys: I32P, flags: I32P, ts: Int64):
     var s = _gtid()
     if s >= Int(ts):
         return
-    flags.unsafe_store(s, Int32(1) if hkeys[s] != Int32(0) else Int32(0))
+    flags.unsafe_store(s, Int32(1) if hkeys[unsafe_offset=s] != Int32(0) else Int32(0))
 
 
 def gpu_group_write_kernel(
@@ -217,12 +217,12 @@ def gpu_group_write_kernel(
     var s = _gtid()
     if s >= Int(ts):
         return
-    var key = Int(hkeys[s])
+    var key = Int(hkeys[unsafe_offset=s])
     if key == 0:
         return
-    var g = Int(gpos[s])
-    goff.unsafe_store(g, off[key - 1])
-    glen.unsafe_store(g, lens[key - 1])
+    var g = Int(gpos[unsafe_offset=s])
+    goff.unsafe_store(g, off[unsafe_offset=key - 1])
+    glen.unsafe_store(g, lens[unsafe_offset=key - 1])
     gcnt.unsafe_store(g, _count_get(hcnt, s))
 
 
@@ -232,11 +232,11 @@ def gpu_group_pack_kernel(arena: U8P, goff: I64P, glen: I32P, at: I32P, packed: 
     var g = _gtid()
     if g >= Int(ng):
         return
-    var src = Int(goff[g])
-    var dst = Int(at[g])
-    if Int(glen[g]) <= WORD_LONG:
-        for i in range(Int(glen[g])):
-            packed.unsafe_store(dst + i, arena[src + i])
+    var src = Int(goff[unsafe_offset=g])
+    var dst = Int(at[unsafe_offset=g])
+    if Int(glen[unsafe_offset=g]) <= WORD_LONG:
+        for i in range(Int(glen[unsafe_offset=g])):
+            packed.unsafe_store(dst + i, arena[unsafe_offset=src + i])
     goff.unsafe_store(g, Int64(dst))
 
 
@@ -248,9 +248,9 @@ def gpu_group_list_kernel(
     if g >= Int(ng):
         return
     var k = Int(first) + g
-    off.unsafe_store(k, goff[g] + shift)
-    lens.unsafe_store(k, glen[g])
-    times.unsafe_store(k, gcnt[g])
+    off.unsafe_store(k, goff[unsafe_offset=g] + shift)
+    lens.unsafe_store(k, glen[unsafe_offset=g])
+    times.unsafe_store(k, gcnt[unsafe_offset=g])
 
 
 # ------------------------------------------------------------------ distinct long pre-tokens
@@ -265,7 +265,7 @@ comptime SETTLED = Int32(-2)  # it is counted; any other value is the pre-token 
 
 @always_inline
 def _long_hash(hash: I32P, k: Int, keep: UInt64) -> UInt64:
-    return ((UInt64(hash[2 * k + 1].cast[DType.uint32]()) << 32) | UInt64(hash[2 * k].cast[DType.uint32]())) & keep
+    return ((UInt64(hash[unsafe_offset=2 * k + 1].cast[DType.uint32]()) << 32) | UInt64(hash[unsafe_offset=2 * k].cast[DType.uint32]())) & keep
 
 
 def gpu_long_hash_kernel(arena: U8P, off: I64P, item: I32P, at: I32P, plen: I32P, parts: Int64, hash: I32P):
@@ -274,12 +274,12 @@ def gpu_long_hash_kernel(arena: U8P, off: I64P, item: I32P, at: I32P, plen: I32P
     var c = _gtid()
     if c >= Int(parts):
         return
-    var b = Int(at[c])
-    var k = Int(item[c])
+    var b = Int(at[unsafe_offset=c])
+    var k = Int(item[unsafe_offset=c])
     var h = FNV_OFFSET64
-    for i in range(b, b + Int(plen[c])):
-        h = (h ^ UInt64(arena[i])) * FNV_PRIME64
-    h = (h ^ UInt64(b - Int(off[k]))) * UInt64(11400714819323198485)
+    for i in range(b, b + Int(plen[unsafe_offset=c])):
+        h = (h ^ UInt64(arena[unsafe_offset=i])) * FNV_PRIME64
+    h = (h ^ UInt64(b - Int(off[unsafe_offset=k]))) * UInt64(11400714819323198485)
     h = (h ^ (h >> 32)) * FNV_PRIME64
     _ = Atomic.fetch_add(hash.unsafe_offset(2 * k), h.cast[DType.uint32]().cast[DType.int32]())
     _ = Atomic.fetch_add(hash.unsafe_offset(2 * k + 1), (h >> 32).cast[DType.uint32]().cast[DType.int32]())
@@ -292,11 +292,11 @@ def gpu_long_find_kernel(
     """One thread per long pre-token still looking: at most SET_PROBES slots on from where it stands. A free slot is
     claimed and counted; a pre-token of the same length and hash is left in rep[k] for the comparison."""
     var k = _gtid()
-    if k >= Int(m) or Int(lens[k]) <= WORD_LONG or rep[k] != LOOKING:
+    if k >= Int(m) or Int(lens[unsafe_offset=k]) <= WORD_LONG or rep[unsafe_offset=k] != LOOKING:
         return
     var tm = Int(tmask)
     var h = _long_hash(hash, k, keep)
-    var s = Int(at[k])
+    var s = Int(at[unsafe_offset=k])
     if s < 0:
         s = Int((h ^ (h >> 32)) & UInt64(tm))
     var probes = 0
@@ -309,12 +309,12 @@ def gpu_long_find_kernel(
                 failure_ordering=Ordering.RELAXED,
                 weak=True,
             ](hkeys.unsafe_offset(s), expected, Int32(k + 1)):
-                _count_add(hcnt, s, times[k] if weighted != 0 else Int64(1))
+                _count_add(hcnt, s, times[unsafe_offset=k] if weighted != 0 else Int64(1))
                 rep.unsafe_store(k, SETTLED)
                 return
             continue
         var other = Int(cur) - 1
-        if lens[other] == lens[k] and _long_hash(hash, other, keep) == h:
+        if lens[unsafe_offset=other] == lens[unsafe_offset=k] and _long_hash(hash, other, keep) == h:
             rep.unsafe_store(k, Int32(other))
             break
         s = (s + 1) & tm
@@ -329,14 +329,14 @@ def gpu_long_compare_kernel(
     var c = _gtid()
     if c >= Int(parts):
         return
-    var k = Int(item[c])
-    var other = Int(rep[k])
+    var k = Int(item[unsafe_offset=c])
+    var other = Int(rep[unsafe_offset=k])
     if other < 0:
         return
-    var b = Int(at[c])
-    var o = Int(off[other]) + b - Int(off[k])
-    for i in range(Int(plen[c])):
-        if arena[b + i] != arena[o + i]:
+    var b = Int(at[unsafe_offset=c])
+    var o = Int(off[unsafe_offset=other]) + b - Int(off[unsafe_offset=k])
+    for i in range(Int(plen[unsafe_offset=c])):
+        if arena[unsafe_offset=b + i] != arena[unsafe_offset=o + i]:
             differs.unsafe_store(k, UInt8(1))
             return
 
@@ -348,15 +348,15 @@ def gpu_long_settle_kernel(
     """One thread per long pre-token: the same bytes as the one in the slot: counted there. Other bytes: on to the next
     slot. st[SET_LEFT] says that one is still looking."""
     var k = _gtid()
-    if k >= Int(m) or Int(lens[k]) <= WORD_LONG or rep[k] == SETTLED:
+    if k >= Int(m) or Int(lens[unsafe_offset=k]) <= WORD_LONG or rep[unsafe_offset=k] == SETTLED:
         return
-    if rep[k] >= Int32(0):
-        if differs[k] == 0:
-            _count_add(hcnt, Int(at[k]), times[k] if weighted != 0 else Int64(1))
+    if rep[unsafe_offset=k] >= Int32(0):
+        if differs[unsafe_offset=k] == 0:
+            _count_add(hcnt, Int(at[unsafe_offset=k]), times[unsafe_offset=k] if weighted != 0 else Int64(1))
             rep.unsafe_store(k, SETTLED)
             return
         differs.unsafe_store(k, UInt8(0))
-        at.unsafe_store(k, Int32((Int(at[k]) + 1) & Int(tmask)))
+        at.unsafe_store(k, Int32((Int(at[unsafe_offset=k]) + 1) & Int(tmask)))
         rep.unsafe_store(k, LOOKING)
     st.unsafe_store(SET_LEFT, Int32(1))
 
@@ -369,11 +369,11 @@ def gpu_long_pack_kernel(
     var c = _gtid()
     if c >= Int(parts):
         return
-    var g = Int(item[c])
-    var src = Int(at[c])
-    var dst = Int(gat[g]) + src - Int(goff[g])
-    for i in range(Int(plen[c])):
-        packed.unsafe_store(dst + i, arena[src + i])
+    var g = Int(item[unsafe_offset=c])
+    var src = Int(at[unsafe_offset=c])
+    var dst = Int(gat[unsafe_offset=g]) + src - Int(goff[unsafe_offset=g])
+    for i in range(Int(plen[unsafe_offset=c])):
+        packed.unsafe_store(dst + i, arena[unsafe_offset=src + i])
 
 
 # ------------------------------------------------------------------ the merge loop
@@ -482,16 +482,16 @@ def gpu_train_init_kernel(arena: U8P, goff: I64P, glen: I32P, gcnt: I64P, seq: I
     var g = _gtid()
     if g >= Int(ngroups):
         return
-    var gs = Int(goff[g])
-    var n = Int(glen[g])
+    var gs = Int(goff[unsafe_offset=g])
+    var n = Int(glen[unsafe_offset=g])
     if n > WORD_LONG:
         glen.unsafe_store(g, Int32(0))
         return
-    var c = gcnt[g]
+    var c = gcnt[unsafe_offset=g]
     for i in range(n):
-        seq.unsafe_store(gs + i, Int32(arena[gs + i]))
+        seq.unsafe_store(gs + i, Int32(arena[unsafe_offset=gs + i]))
     for i in range(n - 1):
-        _count_add(vals, Int(arena[gs + i]) * BYTE_TOKENS + Int(arena[gs + i + 1]), c)
+        _count_add(vals, Int(arena[unsafe_offset=gs + i]) * BYTE_TOKENS + Int(arena[unsafe_offset=gs + i + 1]), c)
 
 
 def gpu_train_topk_kernel(pl: I32P, pr: I32P, vals: I32P, st: I32P, pc: I64P, pk: I64P, pcap: Int64):
@@ -504,14 +504,14 @@ def gpu_train_topk_kernel(pl: I32P, pr: I32P, vals: I32P, st: I32P, pc: I64P, pk
     var lk0 = PAIR_NONE
     var lc1 = Int64(0)
     var lk1 = PAIR_NONE
-    var live = min(Int(st[S_NOCC]), Int(pcap))
-    if st[S_DONE] != Int32(0):
+    var live = min(Int(st[unsafe_offset=S_NOCC]), Int(pcap))
+    if st[unsafe_offset=S_DONE] != Int32(0):
         live = 0
     var i = b * BPE_RT + tid
     while i < live:
         var c = _count_get(vals, i)
         if c > Int64(0):
-            var k = pair_key(pl[i], pr[i])
+            var k = pair_key(pl[unsafe_offset=i], pr[unsafe_offset=i])
             if pair_before(c, k, lc0, lk0):
                 lc1 = lc0
                 lk1 = lk0
@@ -521,10 +521,10 @@ def gpu_train_topk_kernel(pl: I32P, pr: I32P, vals: I32P, st: I32P, pc: I64P, pk
                 lc1 = c
                 lk1 = k
         i += BPE_RB * BPE_RT
-    sc[tid * TK] = lc0
-    sk[tid * TK] = lk0
-    sc[tid * TK + 1] = lc1
-    sk[tid * TK + 1] = lk1
+    sc[unsafe_offset=tid * TK] = lc0
+    sk[unsafe_offset=tid * TK] = lk0
+    sc[unsafe_offset=tid * TK + 1] = lc1
+    sk[unsafe_offset=tid * TK + 1] = lk1
     barrier()
     var half = BPE_RT // 2
     while half > 0:
@@ -536,33 +536,33 @@ def gpu_train_topk_kernel(pl: I32P, pr: I32P, vals: I32P, st: I32P, pc: I64P, pk
             var ok0: Int64
             var oc1: Int64
             var ok1: Int64
-            if pair_before(sc[da], sk[da], sc[db], sk[db]):
-                oc0 = sc[da]
-                ok0 = sk[da]
-                if pair_before(sc[da + 1], sk[da + 1], sc[db], sk[db]):
-                    oc1 = sc[da + 1]
-                    ok1 = sk[da + 1]
+            if pair_before(sc[unsafe_offset=da], sk[unsafe_offset=da], sc[unsafe_offset=db], sk[unsafe_offset=db]):
+                oc0 = sc[unsafe_offset=da]
+                ok0 = sk[unsafe_offset=da]
+                if pair_before(sc[unsafe_offset=da + 1], sk[unsafe_offset=da + 1], sc[unsafe_offset=db], sk[unsafe_offset=db]):
+                    oc1 = sc[unsafe_offset=da + 1]
+                    ok1 = sk[unsafe_offset=da + 1]
                 else:
-                    oc1 = sc[db]
-                    ok1 = sk[db]
+                    oc1 = sc[unsafe_offset=db]
+                    ok1 = sk[unsafe_offset=db]
             else:
-                oc0 = sc[db]
-                ok0 = sk[db]
-                if pair_before(sc[da], sk[da], sc[db + 1], sk[db + 1]):
-                    oc1 = sc[da]
-                    ok1 = sk[da]
+                oc0 = sc[unsafe_offset=db]
+                ok0 = sk[unsafe_offset=db]
+                if pair_before(sc[unsafe_offset=da], sk[unsafe_offset=da], sc[unsafe_offset=db + 1], sk[unsafe_offset=db + 1]):
+                    oc1 = sc[unsafe_offset=da]
+                    ok1 = sk[unsafe_offset=da]
                 else:
-                    oc1 = sc[db + 1]
-                    ok1 = sk[db + 1]
-            sc[da] = oc0
-            sk[da] = ok0
-            sc[da + 1] = oc1
-            sk[da + 1] = ok1
+                    oc1 = sc[unsafe_offset=db + 1]
+                    ok1 = sk[unsafe_offset=db + 1]
+            sc[unsafe_offset=da] = oc0
+            sk[unsafe_offset=da] = ok0
+            sc[unsafe_offset=da + 1] = oc1
+            sk[unsafe_offset=da + 1] = ok1
         barrier()
         half //= 2
     if tid < TK:
-        pc.unsafe_store(b * TK + tid, sc[tid])
-        pk.unsafe_store(b * TK + tid, sk[tid])
+        pc.unsafe_store(b * TK + tid, sc[unsafe_offset=tid])
+        pk.unsafe_store(b * TK + tid, sk[unsafe_offset=tid])
 
 
 def gpu_train_select_kernel(pc: I64P, pk: I64P, st: I32P, sel: I32P, mrg: I32P, most: Int64, minf: Int64):
@@ -572,8 +572,8 @@ def gpu_train_select_kernel(pc: I64P, pk: I64P, st: I32P, sel: I32P, mrg: I32P, 
     var sc = stack_allocation[BPE_RB * TK, Scalar[DType.int64], address_space=AddressSpace.SHARED]()
     var sk = stack_allocation[BPE_RB * TK, Scalar[DType.int64], address_space=AddressSpace.SHARED]()
     for j in range(TK):
-        sc[tid * TK + j] = pc[tid * TK + j]
-        sk[tid * TK + j] = pk[tid * TK + j]
+        sc[unsafe_offset=tid * TK + j] = pc[unsafe_offset=tid * TK + j]
+        sk[unsafe_offset=tid * TK + j] = pk[unsafe_offset=tid * TK + j]
     barrier()
     var half = BPE_RB // 2
     while half > 0:
@@ -585,50 +585,50 @@ def gpu_train_select_kernel(pc: I64P, pk: I64P, st: I32P, sel: I32P, mrg: I32P, 
             var ok0: Int64
             var oc1: Int64
             var ok1: Int64
-            if pair_before(sc[da], sk[da], sc[db], sk[db]):
-                oc0 = sc[da]
-                ok0 = sk[da]
-                if pair_before(sc[da + 1], sk[da + 1], sc[db], sk[db]):
-                    oc1 = sc[da + 1]
-                    ok1 = sk[da + 1]
+            if pair_before(sc[unsafe_offset=da], sk[unsafe_offset=da], sc[unsafe_offset=db], sk[unsafe_offset=db]):
+                oc0 = sc[unsafe_offset=da]
+                ok0 = sk[unsafe_offset=da]
+                if pair_before(sc[unsafe_offset=da + 1], sk[unsafe_offset=da + 1], sc[unsafe_offset=db], sk[unsafe_offset=db]):
+                    oc1 = sc[unsafe_offset=da + 1]
+                    ok1 = sk[unsafe_offset=da + 1]
                 else:
-                    oc1 = sc[db]
-                    ok1 = sk[db]
+                    oc1 = sc[unsafe_offset=db]
+                    ok1 = sk[unsafe_offset=db]
             else:
-                oc0 = sc[db]
-                ok0 = sk[db]
-                if pair_before(sc[da], sk[da], sc[db + 1], sk[db + 1]):
-                    oc1 = sc[da]
-                    ok1 = sk[da]
+                oc0 = sc[unsafe_offset=db]
+                ok0 = sk[unsafe_offset=db]
+                if pair_before(sc[unsafe_offset=da], sk[unsafe_offset=da], sc[unsafe_offset=db + 1], sk[unsafe_offset=db + 1]):
+                    oc1 = sc[unsafe_offset=da]
+                    ok1 = sk[unsafe_offset=da]
                 else:
-                    oc1 = sc[db + 1]
-                    ok1 = sk[db + 1]
-            sc[da] = oc0
-            sk[da] = ok0
-            sc[da + 1] = oc1
-            sk[da + 1] = ok1
+                    oc1 = sc[unsafe_offset=db + 1]
+                    ok1 = sk[unsafe_offset=db + 1]
+            sc[unsafe_offset=da] = oc0
+            sk[unsafe_offset=da] = ok0
+            sc[unsafe_offset=da + 1] = oc1
+            sk[unsafe_offset=da + 1] = ok1
         barrier()
         half //= 2
     if tid != 0:
         return
-    if st[S_DONE] != Int32(0):
+    if st[unsafe_offset=S_DONE] != Int32(0):
         st.unsafe_store(S_NSEL, Int32(0))
         return
-    var nm = Int(st[S_NM])
-    var c0 = sc[0]
+    var nm = Int(st[unsafe_offset=S_NM])
+    var c0 = sc[unsafe_offset=0]
     if nm >= Int(most) or training_stops(c0, minf):
         st.unsafe_store(S_DONE, Int32(1))
         st.unsafe_store(S_NSEL, Int32(0))
         return
-    var best = sk[0]
+    var best = sk[unsafe_offset=0]
     var a0 = pair_left(best)
     var b0 = pair_right(best)
     sel.unsafe_store(0, a0)
     sel.unsafe_store(1, b0)
     mrg.unsafe_store(2 * nm, a0)
     mrg.unsafe_store(2 * nm + 1, b0)
-    if sc[1] == c0:
-        st.unsafe_store(S_TIES, st[S_TIES] + Int32(1))
+    if sc[unsafe_offset=1] == c0:
+        st.unsafe_store(S_TIES, st[unsafe_offset=S_TIES] + Int32(1))
     st.unsafe_store(S_BASE, Int32(BYTE_TOKENS + nm))
     st.unsafe_store(S_NSEL, Int32(1))
     st.unsafe_store(S_NM, Int32(nm + 1))
@@ -645,22 +645,22 @@ def gpu_train_apply_kernel(
     var g = _gtid()
     if g >= Int(ngroups):
         return
-    if Int(st[S_NSEL]) == 0:
+    if Int(st[unsafe_offset=S_NSEL]) == 0:
         return
-    var n = Int(glen[g])
-    var sa = sel[0]
-    var sb = sel[1]
-    var ids = seq.unsafe_offset(Int(goff[g]))
+    var n = Int(glen[unsafe_offset=g])
+    var sa = sel[unsafe_offset=0]
+    var sb = sel[unsafe_offset=1]
+    var ids = seq.unsafe_offset(Int(goff[unsafe_offset=g]))
     var r = first_merge(ids, n, sa, sb)
     if r == n:
         return
-    var c = gcnt[g]
-    var nt = st[S_BASE]
+    var c = gcnt[unsafe_offset=g]
+    var nt = st[unsafe_offset=S_BASE]
     var m = Int(mask)
     var cap = Int(pcap)
     var prev_old = Int32(-1)
     if r > 0:
-        prev_old = ids[r - 1]
+        prev_old = ids[unsafe_offset=r - 1]
     var prev_new = prev_old
     var w = r
     while r < n:
@@ -671,7 +671,7 @@ def gpu_train_apply_kernel(
                 _pair_add2(slots, pl, pr, vals, st, prev_new, nt, c, m, cap)
             _pair_add2(slots, pl, pr, vals, st, sa, sb, -c, m, cap)
             if step & STEP_AFTER:
-                var z = ids[r + 2]
+                var z = ids[unsafe_offset=r + 2]
                 _pair_add2(slots, pl, pr, vals, st, sb, z, -c, m, cap)
                 _pair_add2(slots, pl, pr, vals, st, nt, z, c, m, cap)
             prev_old = sb
@@ -679,7 +679,7 @@ def gpu_train_apply_kernel(
             ids.unsafe_store(w, nt)
             r += 2
         else:
-            var x = ids[r]
+            var x = ids[unsafe_offset=r]
             prev_old = x
             prev_new = x
             ids.unsafe_store(w, x)
@@ -701,16 +701,16 @@ def gpu_part_init_kernel(
     var c = Int(first) + _gtid()
     if c >= Int(parts):
         return
-    var b = Int(at[c])
-    var n = Int(plen[c])
-    var times = gcnt[Int(item[c])]
+    var b = Int(at[unsafe_offset=c])
+    var n = Int(plen[unsafe_offset=c])
+    var times = gcnt[unsafe_offset=Int(item[unsafe_offset=c])]
     for i in range(b, b + n):
-        seq.unsafe_store(i, Int32(arena[i]))
-    var pairs = n - 1 if (Int(ends[c]) & PART_LAST) != 0 else n
+        seq.unsafe_store(i, Int32(arena[unsafe_offset=i]))
+    var pairs = n - 1 if (Int(ends[unsafe_offset=c]) & PART_LAST) != 0 else n
     var held = -1
     var sum = Int64(0)
     for i in range(b, b + pairs):
-        var pair = Int(arena[i]) * BYTE_TOKENS + Int(arena[i + 1])
+        var pair = Int(arena[unsafe_offset=i]) * BYTE_TOKENS + Int(arena[unsafe_offset=i + 1])
         if pair != held:
             if held >= 0:
                 _count_add(vals, held, sum)
@@ -726,17 +726,17 @@ def gpu_part_links_kernel(
 ):
     """One thread per part: its map of states for this pass's merge and its two outer ids, before any part changes."""
     var c = _gtid()
-    if c >= Int(parts) or st[S_NSEL] == Int32(0):
+    if c >= Int(parts) or st[unsafe_offset=S_NSEL] == Int32(0):
         return
-    var n = Int(held[c])
-    var ids = seq.unsafe_offset(Int(at[c]))
-    var map = part_links(ids, n, sel[0], sel[1])
-    if (Int(ends[c]) & PART_FIRST) != 0:
+    var n = Int(held[unsafe_offset=c])
+    var ids = seq.unsafe_offset(Int(at[unsafe_offset=c]))
+    var map = part_links(ids, n, sel[unsafe_offset=0], sel[unsafe_offset=1])
+    if (Int(ends[unsafe_offset=c]) & PART_FIRST) != 0:
         map = links_from_start(map)
     links.unsafe_store(c, Int32(map))
     if n > 0:
-        head.unsafe_store(c, ids[0])
-        tail.unsafe_store(c, ids[n - 1])
+        head.unsafe_store(c, ids[unsafe_offset=0])
+        tail.unsafe_store(c, ids[unsafe_offset=n - 1])
 
 
 def gpu_part_apply_kernel(
@@ -748,32 +748,32 @@ def gpu_part_apply_kernel(
     rewritten at the same time. What each id is to the merge is bpe_rule.mojo `link_role`, shared with the host's
     `MergeChanges.rewrite_part`; a pair belongs to the part that holds its right id."""
     var c = Int(first) + _gtid()
-    if c >= Int(parts) or st[S_NSEL] == Int32(0):
+    if c >= Int(parts) or st[unsafe_offset=S_NSEL] == Int32(0):
         return
-    var n = Int(held[c])
+    var n = Int(held[unsafe_offset=c])
     if n == 0:
         return
-    var ids = seq.unsafe_offset(Int(at[c]))
-    var sa = sel[0]
-    var sb = sel[1]
-    var nt = st[S_BASE]
-    var times = gcnt[Int(item[c])]
+    var ids = seq.unsafe_offset(Int(at[unsafe_offset=c]))
+    var sa = sel[unsafe_offset=0]
+    var sb = sel[unsafe_offset=1]
+    var nt = st[unsafe_offset=S_BASE]
+    var times = gcnt[unsafe_offset=Int(item[unsafe_offset=c])]
     var m = Int(mask)
     var cap = Int(pcap)
     var old = Int32(-1)
-    if before[c] >= 0:
-        old = tail[Int(before[c])]
+    if before[unsafe_offset=c] >= 0:
+        old = tail[unsafe_offset=Int(before[unsafe_offset=c])]
     var beyond = Int32(-1)
-    if after[c] >= 0:
-        beyond = head[Int(after[c])]
-    var state = Int(link[c])
+    if after[unsafe_offset=c] >= 0:
+        beyond = head[unsafe_offset=Int(after[unsafe_offset=c])]
+    var state = Int(link[unsafe_offset=c])
     var gone = Int64(0)
     var w = 0
     for r in range(n):
-        var x = ids[r]
+        var x = ids[unsafe_offset=r]
         var next = beyond
         if r + 1 < n:
-            next = ids[r + 1]
+            next = ids[unsafe_offset=r + 1]
         var role = link_role(x, next, state, sa, sb)
         if role == ROLE_RIGHT:
             gone += times

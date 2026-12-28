@@ -47,10 +47,10 @@ def _numbers(call: SearchCall, k: Int, name: String) raises -> QnGiven:
         raise Error("TypeError: " + call.where + ": " + name + " is required")
     var count = f5_count(call.shape(k)) if call.given(k) else 0
     if count > 0 and call.lent(k):  # lane w922: read where it lies
-        return QnGiven(List[Float64](), call.a[k], count)
+        return QnGiven(List[Float64](), call.a[unsafe_offset=k], count)
     var l = List[Float64](capacity=count)
     if count > 0:
-        l.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call.a[k]), length=count))
+        l.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call.a[unsafe_offset=k]), length=count))
     return QnGiven(l^, 0, count)
 
 
@@ -58,7 +58,7 @@ def _put(name: String, values: List[Float64], shape: List[Int]) -> ResultArray:
     var field = f5_field(name, MEMBER_F64, shape, False)
     var dst = _F64P(unsafe_from_address=f5_addr(field))
     for i in range(len(values)):  # PACK: the field's numbers
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
     return field^
 
 
@@ -88,7 +88,7 @@ def _given_scale(call: SearchCall, n: Int) raises -> List[Float64]:
     var count = fn_word_int(call.q, 86)
     var given = List[Float64](capacity=count)
     if count > 0:
-        given.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call.a[3]), length=count))
+        given.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call.a[unsafe_offset=3]), length=count))
     if count == 1:
         return given^
     if count != n * n or fn_word_int(call.q, 87) != n:
@@ -200,7 +200,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
                   MEMBER_NOTICE_CATEGORY_USER)
         return _state(_same("matrix", m, [n, n]), first, kind)
     var form = fn_word_int(call.q, 84) if first != 0 else -1
-    var scale = call.f[0]
+    var scale = call.f[unsafe_offset=0]
     if form == 2:
         var given = _given_scale(call, n)
         if len(given) == 1:
@@ -215,7 +215,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
     if not rank_two:
         s.run.run[QN_LESS](n, 1, QnArgs(s.z, s.mw, 0, n))
         var below = s.dot(s.w, s.z)
-        var least = identical_mul64(call.f[2], identical_mul64(sqrt(s.dot(s.w, s.w)), sqrt(s.dot(s.z, s.z))))
+        var least = identical_mul64(call.f[unsafe_offset=2], identical_mul64(sqrt(s.dot(s.w, s.w)), sqrt(s.dot(s.z, s.z))))
         if not (abs(below) <= least):
             s.pair(s.z, s.z, 1.0 / below)
         return s.fields(kind)
@@ -226,7 +226,7 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
         s.times()
         wmw = s.dot(s.mw, s.w)
     var damp = fn_word_int(call.q, 88) != 0
-    var curvature = call.f[1] if fn_word_int(call.q, 89) != 0 else (0.2 if damp else 1e-8)
+    var curvature = call.f[unsafe_offset=1] if fn_word_int(call.q, 89) != 0 else (0.2 if damp else 1e-8)
     if wz <= identical_mul64(curvature, wmw):
         if not damp:
             return s.fields(kind)

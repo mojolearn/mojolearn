@@ -191,7 +191,7 @@ def pt_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, method: Int32, L
     if c >= dd:
         return
     var S = Int(STATE) + c * PT_STATE
-    if f[S + 7] != Float32(0):
+    if f[unsafe_offset=S + 7] != Float32(0):
         return
     var m = Int(M)
     var meth = Int(method)
@@ -203,13 +203,13 @@ def pt_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, method: Int32, L
     var m2 = Array[Float32, PT_MAXM](fill=Float32(0))
     var lb = Int(LAMS) + c * Int(lstride)
     for j in range(m):
-        lam[j] = f[lb + j]
+        lam[j] = f[unsafe_offset=lb + j]
     var cnt = Float32(0)
     var sj = Float32(0)
     var xb = Int(X)
     var want_j = first != 0
     for i in range(row0, row1):
-        var x = f[xb + i * dd + c]
+        var x = f[unsafe_offset=xb + i * dd + c]
         if is_nan(x):
             continue
         cnt += Float32(1)
@@ -227,11 +227,11 @@ def pt_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, method: Int32, L
             m2[j] += delta * (tv - mean[j])
     var W = 2 + 2 * m
     var o = (chunk * dd + c) * W
-    pp[o] = cnt
-    pp[o + 1] = sj
+    pp[unsafe_offset=o] = cnt
+    pp[unsafe_offset=o + 1] = sj
     for j in range(m):
-        pp[o + 2 + 2 * j] = mean[j]
-        pp[o + 3 + 2 * j] = m2[j]
+        pp[unsafe_offset=o + 2 + 2 * j] = mean[j]
+        pp[unsafe_offset=o + 3 + 2 * j] = m2[j]
 
 
 def pt_tile_finish_kernel(f: FP, pp: FP, q: IP, chunks: Int32):
@@ -244,7 +244,7 @@ def pt_tile_finish_kernel(f: FP, pp: FP, q: IP, chunks: Int32):
     var tid = Int(thread_idx.x)
     var dd = p(q, 2)
     var S = p(q, 6) + c * PT_STATE
-    if f[S + 7] != Float32(0):
+    if f[unsafe_offset=S + 7] != Float32(0):
         return
     var first = p(q, 5) == 0
     var sh_n = stack_allocation[TGR, Float32, address_space = AddressSpace.SHARED]()
@@ -257,33 +257,33 @@ def pt_tile_finish_kernel(f: FP, pp: FP, q: IP, chunks: Int32):
     var cj = Float32(0)
     for k in range(tid, Int(chunks), TGR):
         var o = (k * dd + c) * 4
-        _chan(cn, cm, cs, pp[o], pp[o + 2], pp[o + 3])
-        cj += pp[o + 1]
-    sh_n[tid] = cn
-    sh_m[tid] = cm
-    sh_s[tid] = cs
-    sh_j[tid] = cj
+        _chan(cn, cm, cs, pp[unsafe_offset=o], pp[unsafe_offset=o + 2], pp[unsafe_offset=o + 3])
+        cj += pp[unsafe_offset=o + 1]
+    sh_n[unsafe_offset=tid] = cn
+    sh_m[unsafe_offset=tid] = cm
+    sh_s[unsafe_offset=tid] = cs
+    sh_j[unsafe_offset=tid] = cj
     barrier()
     var w = TGR // 2
     while w >= 1:
         if tid < w:
-            var na = sh_n[tid]
-            var ma = sh_m[tid]
-            var sa = sh_s[tid]
-            _chan(na, ma, sa, sh_n[tid + w], sh_m[tid + w], sh_s[tid + w])
-            sh_n[tid] = na
-            sh_m[tid] = ma
-            sh_s[tid] = sa
-            sh_j[tid] = sh_j[tid] + sh_j[tid + w]
+            var na = sh_n[unsafe_offset=tid]
+            var ma = sh_m[unsafe_offset=tid]
+            var sa = sh_s[unsafe_offset=tid]
+            _chan(na, ma, sa, sh_n[unsafe_offset=tid + w], sh_m[unsafe_offset=tid + w], sh_s[unsafe_offset=tid + w])
+            sh_n[unsafe_offset=tid] = na
+            sh_m[unsafe_offset=tid] = ma
+            sh_s[unsafe_offset=tid] = sa
+            sh_j[unsafe_offset=tid] = sh_j[unsafe_offset=tid] + sh_j[unsafe_offset=tid + w]
         barrier()
         w //= 2
     if tid == 0:
-        var total = sh_n[0]
-        var sj = sh_j[0] if first else f[S + 8]
+        var total = sh_n[unsafe_offset=0]
+        var sj = sh_j[unsafe_offset=0] if first else f[unsafe_offset=S + 8]
         if first:
-            f[S + 8] = sj
+            f[unsafe_offset=S + 8] = sj
             sti(f, S + 9, Int(total))
-        pt_finish(c, f, q, Int(total), sj, sh_s[0])
+        pt_finish(c, f, q, Int(total), sj, sh_s[unsafe_offset=0])
 
 
 # TOMBSTONE: MOJOLEARN_PT_SPEC (DROP: M3 ptimpute-pt-spec-istella +10% vs COLBATCH, ptimpute-pt-spec-vs-colbatch-istella
@@ -314,7 +314,7 @@ def cs_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, rows: Int32, tpb
     var ma = Float32(0)
     var xb = Int(X)
     for i in range(row0, row1):
-        var x = f[xb + i * dd + c]
+        var x = f[unsafe_offset=xb + i * dd + c]
         if is_nan(x):
             continue
         var v = x
@@ -329,12 +329,12 @@ def cs_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, rows: Int32, tpb
         hi = max(hi, v)
         ma = max(ma, abs(v))
     var o = (chunk * dd + c) * 6
-    pp[o] = cnt
-    pp[o + 1] = mean
-    pp[o + 2] = m2
-    pp[o + 3] = lo
-    pp[o + 4] = hi
-    pp[o + 5] = ma
+    pp[unsafe_offset=o] = cnt
+    pp[unsafe_offset=o + 1] = mean
+    pp[unsafe_offset=o + 2] = m2
+    pp[unsafe_offset=o + 3] = lo
+    pp[unsafe_offset=o + 4] = hi
+    pp[unsafe_offset=o + 5] = ma
 
 
 def cs_tile_finish_kernel(f: FP, pp: FP, chunks: Int32, d: Int32, O: Int32):
@@ -359,46 +359,46 @@ def cs_tile_finish_kernel(f: FP, pp: FP, chunks: Int32, d: Int32, O: Int32):
     var ma = Float32(0)
     for k in range(tid, Int(chunks), TGR):
         var o = (k * dd + c) * 6
-        _chan(cn, cm, cs, pp[o], pp[o + 1], pp[o + 2])
-        if pp[o] > Float32(0):
-            lo = min(lo, pp[o + 3])
-            hi = max(hi, pp[o + 4])
-            ma = max(ma, pp[o + 5])
-    sh_n[tid] = cn
-    sh_m[tid] = cm
-    sh_s[tid] = cs
-    sh_lo[tid] = lo
-    sh_hi[tid] = hi
-    sh_ma[tid] = ma
+        _chan(cn, cm, cs, pp[unsafe_offset=o], pp[unsafe_offset=o + 1], pp[unsafe_offset=o + 2])
+        if pp[unsafe_offset=o] > Float32(0):
+            lo = min(lo, pp[unsafe_offset=o + 3])
+            hi = max(hi, pp[unsafe_offset=o + 4])
+            ma = max(ma, pp[unsafe_offset=o + 5])
+    sh_n[unsafe_offset=tid] = cn
+    sh_m[unsafe_offset=tid] = cm
+    sh_s[unsafe_offset=tid] = cs
+    sh_lo[unsafe_offset=tid] = lo
+    sh_hi[unsafe_offset=tid] = hi
+    sh_ma[unsafe_offset=tid] = ma
     barrier()
     var w = TGR // 2
     while w >= 1:
         if tid < w:
-            var na = sh_n[tid]
-            var mma = sh_m[tid]
-            var sa = sh_s[tid]
-            _chan(na, mma, sa, sh_n[tid + w], sh_m[tid + w], sh_s[tid + w])
-            sh_n[tid] = na
-            sh_m[tid] = mma
-            sh_s[tid] = sa
-            sh_lo[tid] = min(sh_lo[tid], sh_lo[tid + w])
-            sh_hi[tid] = max(sh_hi[tid], sh_hi[tid + w])
-            sh_ma[tid] = max(sh_ma[tid], sh_ma[tid + w])
+            var na = sh_n[unsafe_offset=tid]
+            var mma = sh_m[unsafe_offset=tid]
+            var sa = sh_s[unsafe_offset=tid]
+            _chan(na, mma, sa, sh_n[unsafe_offset=tid + w], sh_m[unsafe_offset=tid + w], sh_s[unsafe_offset=tid + w])
+            sh_n[unsafe_offset=tid] = na
+            sh_m[unsafe_offset=tid] = mma
+            sh_s[unsafe_offset=tid] = sa
+            sh_lo[unsafe_offset=tid] = min(sh_lo[unsafe_offset=tid], sh_lo[unsafe_offset=tid + w])
+            sh_hi[unsafe_offset=tid] = max(sh_hi[unsafe_offset=tid], sh_hi[unsafe_offset=tid + w])
+            sh_ma[unsafe_offset=tid] = max(sh_ma[unsafe_offset=tid], sh_ma[unsafe_offset=tid + w])
         barrier()
         w //= 2
     if tid == 0:
         var O_ = Int(O)
-        var total = sh_n[0]
+        var total = sh_n[unsafe_offset=0]
         if total > Float32(0):
-            f[O_ + c] = total
-            f[O_ + dd + c] = sh_m[0]
-            f[O_ + 2 * dd + c] = sh_s[0] / total
-            f[O_ + 3 * dd + c] = sh_lo[0]
-            f[O_ + 4 * dd + c] = sh_hi[0]
-            f[O_ + 5 * dd + c] = sh_ma[0]
+            f[unsafe_offset=O_ + c] = total
+            f[unsafe_offset=O_ + dd + c] = sh_m[unsafe_offset=0]
+            f[unsafe_offset=O_ + 2 * dd + c] = sh_s[unsafe_offset=0] / total
+            f[unsafe_offset=O_ + 3 * dd + c] = sh_lo[unsafe_offset=0]
+            f[unsafe_offset=O_ + 4 * dd + c] = sh_hi[unsafe_offset=0]
+            f[unsafe_offset=O_ + 5 * dd + c] = sh_ma[unsafe_offset=0]
         else:
             for r in range(6):
-                f[O_ + r * dd + c] = Float32(0)
+                f[unsafe_offset=O_ + r * dd + c] = Float32(0)
 
 
 # ------------------------------------------------------------ launches (host side, x_prep/device.mojo)
@@ -406,8 +406,8 @@ def pt_colbatch_fold(mut ctx: DeviceContext, f: FP, pp: FP, hq: IP, qp: IP) rais
     """A `pt_fold` stage (hq its host params, qp the device copy) as the tiled
     evaluation and the finish; the `pt_map` stage before it is skipped by the
     caller (nothing reads T or LG)."""
-    var n = Int(hq[1])
-    var d = Int(hq[2])
+    var n = Int(hq[unsafe_offset=1])
+    var d = Int(hq[unsafe_offset=2])
     var chunks = tile_chunks(n, d)
     var tpb = tile_tpb(d)
     comptime if PT_SCORE:
@@ -415,9 +415,9 @@ def pt_colbatch_fold(mut ctx: DeviceContext, f: FP, pp: FP, hq: IP, qp: IP) rais
             grid_dim=(chunks, tile_cgroups(d)), block_dim=tpb)
         ctx.enqueue_function[score_finish](f, pp, qp, Int32(chunks), grid_dim=d, block_dim=TGR)
         return
-    var first = Int32(1) if Int(hq[5]) == 0 else Int32(0)
+    var first = Int32(1) if Int(hq[unsafe_offset=5]) == 0 else Int32(0)
     ctx.enqueue_function[pt_tile_kernel](
-        f, pp, hq[0], hq[1], hq[2], hq[3], hq[7], Int32(1), Int32(1), hq[6], first, Int32(tile_rows(d)), Int32(tpb),
+        f, pp, hq[unsafe_offset=0], hq[unsafe_offset=1], hq[unsafe_offset=2], hq[unsafe_offset=3], hq[unsafe_offset=7], Int32(1), Int32(1), hq[unsafe_offset=6], first, Int32(tile_rows(d)), Int32(tpb),
         grid_dim=(chunks, tile_cgroups(d)), block_dim=tpb,
     )
     ctx.enqueue_function[pt_tile_finish_kernel](f, pp, qp, Int32(chunks), grid_dim=d, block_dim=TGR)
@@ -442,13 +442,13 @@ def ptimpute_part_words(host_q: IP, stages: Int) -> Int:
     var words = 1
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
         var op = Int(host_q.unsafe_load(s * STAGE_INTS))
-        var hq = host_q + (s * STAGE_INTS + 2)
+        var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
         comptime if PT_COLBATCH:
             if op == OP_PT_FOLD:
-                words = max(words, pt_part_words(Int(hq[1]), Int(hq[2]), 1))
+                words = max(words, pt_part_words(Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), 1))
         comptime if SI_ONEPASS:
             if op == OP_COL_STATS:
-                words = max(words, cs_part_words(Int(hq[1]), Int(hq[2])))
+                words = max(words, cs_part_words(Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2])))
     return words
 
 

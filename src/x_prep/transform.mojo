@@ -320,8 +320,8 @@ def pt_init_unit(t: Int, f: FP, q: IP):
                 a = midpoint - radius if p(q, 8) != 0 else PT_LO
                 b = midpoint + radius if p(q, 8) != 0 else PT_HI
                 x1 = midpoint
-            f[p(q, 6) + c] = anchor
-            f[p(q, 7) + c] = kind
+            f[unsafe_offset=p(q, 6) + c] = anchor
+            f[unsafe_offset=p(q, 7) + c] = kind
     f.unsafe_store(S + 0, a)
     f.unsafe_store(S + 1, b)
     f.unsafe_store(S + 2, x1)
@@ -334,8 +334,8 @@ def pt_init_unit(t: Int, f: FP, q: IP):
     f.unsafe_store(S + 9, Float32(0))
     comptime if PT_SCORE_STABLE:
         if p(q, 6) >= 0:
-            f[S + 8] = f[p(q, 6) + c]
-            f[S + 9] = f[p(q, 7) + c]
+            f[unsafe_offset=S + 8] = f[unsafe_offset=p(q, 6) + c]
+            f[unsafe_offset=S + 9] = f[unsafe_offset=p(q, 7) + c]
     f.unsafe_store(p(q, 5) + c, x1)
     if skip:
         st(f, p(q, 3) + c, Float32(1))
@@ -782,8 +782,8 @@ def pt_apply_unit(t: Int, f: FP, q: IP):
         return
     var v: Float32
     comptime if PT_SCORE_STABLE:
-        if p(q, 8) >= 0 and f[p(q, 9) + c] != Float32(0):
-            v = center_apply(ftz(x), f[p(q, 8) + c], f[p(q, 9) + c], ld(f, p(q, 3) + c), p(q, 4))
+        if p(q, 8) >= 0 and f[unsafe_offset=p(q, 9) + c] != Float32(0):
+            v = center_apply(ftz(x), f[unsafe_offset=p(q, 8) + c], f[unsafe_offset=p(q, 9) + c], ld(f, p(q, 3) + c), p(q, 4))
         else:
             v = power(ftz(x), ld(f, p(q, 3) + c), p(q, 4))
     else:
@@ -820,8 +820,8 @@ def pt_inverse_unit(t: Int, f: FP, q: IP):
         v = add(mul(v, ld(f, p(q, 6) + c)), ld(f, p(q, 5) + c))
     var lam = ld(f, p(q, 3) + c)
     comptime if PT_SCORE_STABLE:
-        if p(q, 8) >= 0 and f[p(q, 9) + c] != Float32(0):
-            st(f, p(q, 7) + t, center_inverse(v, f[p(q, 8) + c], f[p(q, 9) + c], lam, p(q, 4)))
+        if p(q, 8) >= 0 and f[unsafe_offset=p(q, 9) + c] != Float32(0):
+            st(f, p(q, 7) + t, center_inverse(v, f[unsafe_offset=p(q, 8) + c], f[unsafe_offset=p(q, 9) + c], lam, p(q, 4)))
             return
     var y: Float32
     if p(q, 4) == 1:

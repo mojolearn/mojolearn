@@ -209,50 +209,50 @@ def multiclass_probability(k: Int, r: U64P, p: U64P, q: U64P, qp: U64P) -> Int:
     ST_DIV0 where the Python raised `float division by zero`."""
     var kf = sf64_from_int(k)
     for t in range(k):
-        p[t] = sf64_div(_ONE, kf)
+        p[unsafe_offset=t] = sf64_div(_ONE, kf)
     for t in range(k * k):
-        q[t] = SF64_ZERO
+        q[unsafe_offset=t] = SF64_ZERO
     for t in range(k):
         for j in range(t):
-            q[t * k + t] = sf64_add(q[t * k + t], sf64_mul(r[j * k + t], r[j * k + t]))
-            q[t * k + j] = q[j * k + t]
+            q[unsafe_offset=t * k + t] = sf64_add(q[unsafe_offset=t * k + t], sf64_mul(r[unsafe_offset=j * k + t], r[unsafe_offset=j * k + t]))
+            q[unsafe_offset=t * k + j] = q[unsafe_offset=j * k + t]
         for j in range(t + 1, k):
-            q[t * k + t] = sf64_add(q[t * k + t], sf64_mul(r[j * k + t], r[j * k + t]))
-            q[t * k + j] = sf64_mul(sf64_neg(r[j * k + t]), r[t * k + j])
+            q[unsafe_offset=t * k + t] = sf64_add(q[unsafe_offset=t * k + t], sf64_mul(r[unsafe_offset=j * k + t], r[unsafe_offset=j * k + t]))
+            q[unsafe_offset=t * k + j] = sf64_mul(sf64_neg(r[unsafe_offset=j * k + t]), r[unsafe_offset=t * k + j])
     var eps = sf64_div(_EPS005, kf)
     for t in range(k):
-        qp[t] = SF64_ZERO
+        qp[unsafe_offset=t] = SF64_ZERO
     var iters = max(100, k)
     for _ in range(iters):
         var pqp = SF64_ZERO
         for t in range(k):
-            qp[t] = SF64_ZERO
+            qp[unsafe_offset=t] = SF64_ZERO
             for j in range(k):
-                qp[t] = sf64_add(qp[t], sf64_mul(q[t * k + j], p[j]))
-            pqp = sf64_add(pqp, sf64_mul(p[t], qp[t]))
+                qp[unsafe_offset=t] = sf64_add(qp[unsafe_offset=t], sf64_mul(q[unsafe_offset=t * k + j], p[unsafe_offset=j]))
+            pqp = sf64_add(pqp, sf64_mul(p[unsafe_offset=t], qp[unsafe_offset=t]))
         var max_error = SF64_ZERO
         for t in range(k):
-            var err = sp_abs(sf64_sub(qp[t], pqp))
+            var err = sp_abs(sf64_sub(qp[unsafe_offset=t], pqp))
             if sp_gt(err, max_error):
                 max_error = err
         if sp_lt(max_error, eps):
             break
         for t in range(k):
-            var qtt = q[t * k + t]
+            var qtt = q[unsafe_offset=t * k + t]
             if sp_is_zero(qtt):
                 return ST_DIV0
-            var diff = sf64_div(sf64_add(sf64_neg(qp[t]), pqp), qtt)
-            p[t] = sf64_add(p[t], diff)
+            var diff = sf64_div(sf64_add(sf64_neg(qp[unsafe_offset=t]), pqp), qtt)
+            p[unsafe_offset=t] = sf64_add(p[unsafe_offset=t], diff)
             var one = sf64_add(_ONE, diff)
             if sp_is_zero(one):
                 return ST_DIV0
             var inner = sf64_add(
-                pqp, sf64_mul(diff, sf64_add(sf64_mul(diff, qtt), sf64_mul(_TWO, qp[t])))
+                pqp, sf64_mul(diff, sf64_add(sf64_mul(diff, qtt), sf64_mul(_TWO, qp[unsafe_offset=t])))
             )
             pqp = sf64_div(sf64_div(inner, one), one)
             for j in range(k):
-                qp[j] = sf64_div(sf64_add(qp[j], sf64_mul(diff, q[t * k + j])), one)
-                p[j] = sf64_div(p[j], one)
+                qp[unsafe_offset=j] = sf64_div(sf64_add(qp[unsafe_offset=j], sf64_mul(diff, q[unsafe_offset=t * k + j])), one)
+                p[unsafe_offset=j] = sf64_div(p[unsafe_offset=j], one)
     return ST_OK
 
 
@@ -281,78 +281,78 @@ def epilogue_row(
         # scikit-learn's orientation: each pair's decision negated (a sign
         # flip on the bits, exact on every column)
         for pr in range(n_pairs):
-            out32[row * n_pairs + pr] = dec[pr * n + row] ^ UInt32(0x80000000)
+            out32[unsafe_offset=row * n_pairs + pr] = dec[unsafe_offset=pr * n + row] ^ UInt32(0x80000000)
         return ST_OK
     if mode == EPI_BINARY_CODES:
-        out64[row] = UInt64(1) if sp_eq(sp_of_f32_bits(dec[row]), label1) else UInt64(0)
+        out64[unsafe_offset=row] = UInt64(1) if sp_eq(sp_of_f32_bits(dec[unsafe_offset=row]), label1) else UInt64(0)
         return ST_OK
     if mode == EPI_OVR:
         # `_ovr_scores`: votes plus confidences squashed, in pair order
         var votes = scr
-        var conf = scr + k
+        var conf = scr.unsafe_offset(k)
         for c in range(k):
-            votes[c] = SF64_ZERO
-            conf[c] = SF64_ZERO
+            votes[unsafe_offset=c] = SF64_ZERO
+            conf[unsafe_offset=c] = SF64_ZERO
         for pr in range(n_pairs):
-            var v = sp_of_f32_bits(dec[pr * n + row])
-            var i = Int(pi[2 * pr])
-            var j = Int(pi[2 * pr + 1])
-            conf[i] = sf64_sub(conf[i], v)
-            conf[j] = sf64_add(conf[j], v)
+            var v = sp_of_f32_bits(dec[unsafe_offset=pr * n + row])
+            var i = Int(pi[unsafe_offset=2 * pr])
+            var j = Int(pi[unsafe_offset=2 * pr + 1])
+            conf[unsafe_offset=i] = sf64_sub(conf[unsafe_offset=i], v)
+            conf[unsafe_offset=j] = sf64_add(conf[unsafe_offset=j], v)
             if sp_gt(v, SF64_ZERO):
-                votes[j] = sf64_add(votes[j], _ONE)
+                votes[unsafe_offset=j] = sf64_add(votes[unsafe_offset=j], _ONE)
             else:
-                votes[i] = sf64_add(votes[i], _ONE)
+                votes[unsafe_offset=i] = sf64_add(votes[unsafe_offset=i], _ONE)
         for c in range(k):
-            var den = sf64_mul(_THREE, sf64_add(sp_abs(conf[c]), _ONE))
-            out64[row * k + c] = sf64_add(votes[c], sf64_div(conf[c], den))
+            var den = sf64_mul(_THREE, sf64_add(sp_abs(conf[unsafe_offset=c]), _ONE))
+            out64[unsafe_offset=row * k + c] = sf64_add(votes[unsafe_offset=c], sf64_div(conf[unsafe_offset=c], den))
         return ST_OK
     if mode == EPI_VOTES:
         # libsvm's vote: most votes, ties to the lowest class; `dec >= 0`
         # read from the bits (no float compare, so no flush on any column)
         for c in range(k):
-            scr[c] = UInt64(0)
+            scr[unsafe_offset=c] = UInt64(0)
         for pr in range(n_pairs):
-            var u = dec[pr * n + row]
+            var u = dec[unsafe_offset=pr * n + row]
             var mag = u & UInt32(0x7FFFFFFF)
             var ge0 = mag <= UInt32(0x7F800000) and ((u >> 31) == 0 or mag == 0)
-            var c2 = Int(pi[2 * pr + 1]) if ge0 else Int(pi[2 * pr])
-            scr[c2] = scr[c2] + 1
+            var c2 = Int(pi[unsafe_offset=2 * pr + 1]) if ge0 else Int(pi[unsafe_offset=2 * pr])
+            scr[unsafe_offset=c2] = scr[unsafe_offset=c2] + 1
         var best = 0
         for c in range(1, k):
-            if scr[c] > scr[best]:
+            if scr[unsafe_offset=c] > scr[unsafe_offset=best]:
                 best = c
-        out64[row] = UInt64(best)
+        out64[unsafe_offset=row] = UInt64(best)
         return ST_OK
     # EPI_PROBA / EPI_LOG_PROBA: each pair's sigmoid of the NEGATED
     # decision (libsvm's orientation), clamped; two classes read m[0][1],
     # m[1][0]; more couple
     var m = scr
-    var q = scr + k * k
-    var qp = scr + 2 * k * k
-    var dst = out64 + row * k
+    var q = scr.unsafe_offset(k * k)
+    var qp = scr.unsafe_offset(2 * k * k)
+    var dst = out64.unsafe_offset(row * k)
     for t in range(k * k):
-        m[t] = SF64_ZERO
+        m[unsafe_offset=t] = SF64_ZERO
     for pr in range(n_pairs):
-        var i = Int(pi[2 * pr])
-        var j = Int(pi[2 * pr + 1])
-        var d = sf64_neg(sp_of_f32_bits(dec[pr * n + row]))
-        var v = sp_clamp(sp_sigmoid_predict(d, ab[2 * pr], ab[2 * pr + 1]))
-        m[i * k + j] = v
-        m[j * k + i] = sf64_sub(_ONE, v)
+        var i = Int(pi[unsafe_offset=2 * pr])
+        var j = Int(pi[unsafe_offset=2 * pr + 1])
+        var d = sf64_neg(sp_of_f32_bits(dec[unsafe_offset=pr * n + row]))
+        var v = sp_clamp(sp_sigmoid_predict(d, ab[unsafe_offset=2 * pr], ab[unsafe_offset=2 * pr + 1]))
+        m[unsafe_offset=i * k + j] = v
+        m[unsafe_offset=j * k + i] = sf64_sub(_ONE, v)
     if k == 2:
-        dst[0] = m[1]
-        dst[1] = m[2]
+        dst[unsafe_offset=0] = m[unsafe_offset=1]
+        dst[unsafe_offset=1] = m[unsafe_offset=2]
     else:
         var st = multiclass_probability(k, m, dst, q, qp)
         if st != ST_OK:
             return st
     if mode == EPI_LOG_PROBA:
         for c in range(k):
-            var v = dst[c]
+            var v = dst[unsafe_offset=c]
             if sp_le0(v):
                 return ST_DOMAIN
-            dst[c] = sf64_log(v)
+            dst[unsafe_offset=c] = sf64_log(v)
     return ST_OK
 
 
@@ -508,11 +508,11 @@ def gather_cell(
     arithmetic). Returns ST_DIV0 on an index outside src."""
     var r = cell // n_out_cols
     var c = cell - r * n_out_cols
-    var sr = Int(rows[r]) if has_rows else r
-    var sc = Int(cols[c]) if has_cols else c
+    var sr = Int(rows[unsafe_offset=r]) if has_rows else r
+    var sc = Int(cols[unsafe_offset=c]) if has_cols else c
     if sr < 0 or sr >= n_src_rows or sc < 0 or sc >= n_src_cols:
         return ST_DIV0
-    dst[cell] = src[sr * n_src_cols + sc]
+    dst[unsafe_offset=cell] = src[unsafe_offset=sr * n_src_cols + sc]
     return ST_OK
 
 
@@ -523,13 +523,13 @@ def c_row(
 ) -> Int:
     """One row's bound `C * (w_i * class_weight[y_i])`, binary64, rounded
     once to float32 (`_c_rows`)."""
-    var w = sw[i] if has_sw else _ONE
+    var w = sw[unsafe_offset=i] if has_sw else _ONE
     if has_cw:
-        var code = Int(codes[i])
+        var code = Int(codes[unsafe_offset=i])
         if code < 0 or code >= k:
             return ST_DIV0
-        w = sf64_mul(w, cw[code])
-    dst[i] = bitcast[DType.uint32](sf64_to_f32(sf64_mul(c, w)))
+        w = sf64_mul(w, cw[unsafe_offset=code])
+    dst[unsafe_offset=i] = bitcast[DType.uint32](sf64_to_f32(sf64_mul(c, w)))
     return ST_OK
 
 
@@ -549,13 +549,13 @@ def fold_split_cell(
     var nt = m - h
     if k < nt:
         var p = k if k < begin else k + h
-        var e = Int(perm[p])
-        rows_held[k] = idx[e]
-        var lb = lab[e]
-        lab_out[k] = lb
+        var e = Int(perm[unsafe_offset=p])
+        rows_held[unsafe_offset=k] = idx[unsafe_offset=e]
+        var lb = lab[unsafe_offset=e]
+        lab_out[unsafe_offset=k] = lb
         return 1 if lb == UInt32(0) else 0
-    var e2 = Int(perm[begin + (k - nt)])
-    rows_held[k] = idx[e2]
+    var e2 = Int(perm[unsafe_offset=begin + (k - nt)])
+    rows_held[unsafe_offset=k] = idx[unsafe_offset=e2]
     return 0
 
 
@@ -570,9 +570,9 @@ def fold_finish_cell(
     var f = 0
     while f < 4 and k >= ((f + 1) * m) // 5:
         f += 1
-    var e = Int(perm[k])
-    if consts[2 * f] != UInt32(0):
-        dec_out[e] = sp_of_f32_bits(consts[2 * f + 1])
+    var e = Int(perm[unsafe_offset=k])
+    if consts[unsafe_offset=2 * f] != UInt32(0):
+        dec_out[unsafe_offset=e] = sp_of_f32_bits(consts[unsafe_offset=2 * f + 1])
     else:
-        dec_out[e] = sf64_neg(sp_of_f32_bits(dperm[k]))
-    lab_out[e] = _ONE if lab[e] == UInt32(0) else sf64_neg(_ONE)
+        dec_out[unsafe_offset=e] = sf64_neg(sp_of_f32_bits(dperm[unsafe_offset=k]))
+    lab_out[unsafe_offset=e] = _ONE if lab[unsafe_offset=e] == UInt32(0) else sf64_neg(_ONE)

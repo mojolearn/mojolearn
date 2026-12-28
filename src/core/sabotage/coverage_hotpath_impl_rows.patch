@@ -36,7 +36,7 @@ index cef16f1..65cc5e2 100644
 +                r = (r + 1) % nc
              if r < 0 or r >= nc:
                  continue
-             tp[base + g * nc + r] += 1
+             tp[unsafe_offset=base + g * nc + r] += 1
 @@ -268,7 +289,7 @@ def assign_fold_i64(idx_addr: Int, count: Int, rows: Int, f: Int32, folds_addr:
          if fp.unsafe_load(r) != -1:
              status = 2

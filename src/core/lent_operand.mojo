@@ -51,9 +51,9 @@ def k_lent_recast[WIDE: Bool](src: TailsP, dst: TailsP, n: Int64):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < Int(n):
         comptime if WIDE:
-            dst[i] = f32_to_f64_bits(UInt64(src.bitcast[UInt32]()[i]))
+            dst[unsafe_offset=i] = f32_to_f64_bits(UInt64(src.unsafe_bitcast[UInt32]()[unsafe_offset=i]))
         else:
-            dst.bitcast[UInt32]()[i] = f64_to_f32_bits(src[i])
+            dst.unsafe_bitcast[UInt32]()[unsafe_offset=i] = f64_to_f32_bits(src[unsafe_offset=i])
         i += stride
 
 
@@ -75,7 +75,7 @@ def operand_up(ctx: DeviceContext, address: Int, nbytes: Int, lent: Int, slot: I
         return _bytes_up(ctx, address, nbytes)
     if (lent >> (LENT_RECAST + slot)) & 1 != 0:
         var one = ctx.enqueue_create_buffer[DType.uint8](8)
-        _launch_recast[False](ctx, address, one.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), 1)
+        _launch_recast[False](ctx, address, one.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), 1)
         return one^
     return device_view[DType.uint8](ctx, address, nbytes)
 
@@ -89,6 +89,6 @@ def words_up[W: DType](ctx: DeviceContext, address: Int, count: Int, lent: Int, 
     if (lent >> (LENT_RECAST + slot)) & 1 != 0:
         var made = ctx.enqueue_create_buffer[W](count)
         _launch_recast[W == DType.uint64](
-            ctx, address, made.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), count)
+            ctx, address, made.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), count)
         return made^
     return device_view[W](ctx, address, count)

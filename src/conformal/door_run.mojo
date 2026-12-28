@@ -19,7 +19,7 @@ def conf_level_outside(p: F64P, n: Int) -> Int:
     """The index of the first of the `n` confidence levels that is not strictly between 0 and 1 (NaN included), or
     -1. bindings/conformal_unpack.mojo `conf_levels`' check (MAPIE's rule)."""
     for l in range(n):  # small-loop(confidence levels: a handful)
-        if not (p[l] > 0.0 and p[l] < 1.0):
+        if not (p[unsafe_offset=l] > 0.0 and p[unsafe_offset=l] < 1.0):
             return l
     return -1
 
@@ -30,7 +30,7 @@ def conf_levels_changed(kept: F64P, n_kept: Int, levels: F64P, n: Int) -> Bool:
     var changed = n_kept != n
     if not changed:
         for l in range(n):  # small-loop(confidence levels)
-            if kept[l] != levels[l]:
+            if kept[unsafe_offset=l] != levels[unsafe_offset=l]:
                 changed = True
     return changed
 
@@ -38,6 +38,6 @@ def conf_levels_changed(kept: F64P, n_kept: Int, levels: F64P, n: Int) -> Bool:
 def conf_classes_ascending(cp: F64P, k_classes: Int) -> Bool:
     """Whether the `k_classes` labels are strictly ascending (so distinct). The door's `class_codes_of` check."""
     for k in range(1, k_classes):  # small-loop(classes: a fitted classifier's few labels)
-        if not (cp[k - 1] < cp[k]):
+        if not (cp[unsafe_offset=k - 1] < cp[unsafe_offset=k]):
             return False
     return True

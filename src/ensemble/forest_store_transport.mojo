@@ -74,7 +74,7 @@ def forest_store_words(aa: Int, na: Int) -> List[Int]:
     var out = List[Int](capacity=na)
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     for k in range(na):  # small-loop(request words): at most one address or three integers
-        out.append(p[k])
+        out.append(p[unsafe_offset=k])
     return out^
 
 

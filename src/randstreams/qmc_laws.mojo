@@ -150,7 +150,7 @@ def law_count_at[GIVEN: Bool, WIDE: Bool](words: QmcWP, kind: Int, first: UInt64
             u = sobol_wide_at[DType.uint64](words, 1, 0, first + UInt64(i * trials + t))
         else:
             if kind == QMC_LATIN:
-                u = latin_at[DType.uint64](words + i * LATIN_WORDS, 0, UInt64(t))
+                u = latin_at[DType.uint64](words.unsafe_offset(i * LATIN_WORDS), 0, UInt64(t))
             else:
                 u = qmc_element[DType.uint64](kind, words, 1, first, i * trials + t)
         var low = 0

@@ -199,7 +199,7 @@ struct CoopFG(ImplicitlyCopyable, Movable):
             st(self.wb, i, wb)
         self.team.sync()
         # pass B: every accumulator over the whole block
-        var prow = self.part + self.wid * (P + 1)
+        var prow = self.part.unsafe_offset(self.wid * (P + 1))
         for j in range(P + 1):
             var acc = Float32(0.0)
             if j == 0:
@@ -290,14 +290,14 @@ def lbfgs_coop_steps(mut fg: CoopFG, mut s: CoopState, P: Int, th: FP, w: FP,
     the same iteration, lane-owned coordinates, butterfly dot products."""
     var lane = fg.lane
     var g = w
-    var dvec = g + P
-    var thn = dvec + P
-    var gn = thn + P
-    var q = gn + P
-    var sm = q + P
-    var ym = sm + MEM * P
-    var rho = ym + MEM * P
-    var al = rho + MEM * PW
+    var dvec = g.unsafe_offset(P)
+    var thn = dvec.unsafe_offset(P)
+    var gn = thn.unsafe_offset(P)
+    var q = gn.unsafe_offset(P)
+    var sm = q.unsafe_offset(P)
+    var ym = sm.unsafe_offset(MEM * P)
+    var rho = ym.unsafe_offset(MEM * P)
+    var al = rho.unsafe_offset(MEM * PW)
     var f = s.f
     var npairs = s.npairs
     var head = s.head
@@ -315,16 +315,16 @@ def lbfgs_coop_steps(mut fg: CoopFG, mut s: CoopState, P: Int, th: FP, w: FP,
         var idx = head
         for _ in range(npairs):
             idx = (idx - 1 + MEM) % MEM
-            var aa = mul(ld(rho, idx * PW + lane), _cdot(sm + idx * P, q, P, lane))
+            var aa = mul(ld(rho, idx * PW + lane), _cdot(sm.unsafe_offset(idx * P), q, P, lane))
             st(al, idx * PW + lane, aa)
             for i in range(lane, P, PW):
-                st(q, i, sub(ld(q, i), mul(aa, ld(ym + idx * P, i))))
+                st(q, i, sub(ld(q, i), mul(aa, ld(ym.unsafe_offset(idx * P), i))))
         var gamma = Float32(1.0)
         if npairs > 0:
             var last = (head - 1 + MEM) % MEM
-            var yy = _cdot(ym + last * P, ym + last * P, P, lane)
+            var yy = _cdot(ym.unsafe_offset(last * P), ym.unsafe_offset(last * P), P, lane)
             if yy > Float32(0.0):
-                gamma = ftz(identical_div(_cdot(sm + last * P, ym + last * P, P, lane), yy))
+                gamma = ftz(identical_div(_cdot(sm.unsafe_offset(last * P), ym.unsafe_offset(last * P), P, lane), yy))
         else:
             var gg = ftz(identical_sqrt(_cdot(g, g, P, lane)))
             if gg > Float32(1.0):
@@ -333,10 +333,10 @@ def lbfgs_coop_steps(mut fg: CoopFG, mut s: CoopState, P: Int, th: FP, w: FP,
             st(q, i, mul(gamma, ld(q, i)))
         idx = (head - npairs + MEM) % MEM
         for _ in range(npairs):
-            var bb = mul(ld(rho, idx * PW + lane), _cdot(ym + idx * P, q, P, lane))
+            var bb = mul(ld(rho, idx * PW + lane), _cdot(ym.unsafe_offset(idx * P), q, P, lane))
             var coef = sub(ld(al, idx * PW + lane), bb)
             for i in range(lane, P, PW):
-                st(q, i, fma3(coef, ld(sm + idx * P, i), ld(q, i)))
+                st(q, i, fma3(coef, ld(sm.unsafe_offset(idx * P), i), ld(q, i)))
             idx = (idx + 1) % MEM
         for i in range(lane, P, PW):
             st(dvec, i, -ld(q, i))
@@ -367,8 +367,8 @@ def lbfgs_coop_steps(mut fg: CoopFG, mut s: CoopState, P: Int, th: FP, w: FP,
         if sy > Float32(1e-12):
             var slot = head
             for i in range(lane, P, PW):
-                st(sm + slot * P, i, ld(q, i))
-                st(ym + slot * P, i, ld(dvec, i))
+                st(sm.unsafe_offset(slot * P), i, ld(q, i))
+                st(ym.unsafe_offset(slot * P), i, ld(dvec, i))
             st(rho, slot * PW + lane, ftz(identical_div(Float32(1.0), sy)))
             head = (head + 1) % MEM
             if npairs < MEM:
@@ -421,17 +421,17 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
     var lane = team.tid % PW
     var wid = team.tid // PW
     var nw = nt // PW
-    var y = a.p0 + b * N
-    var sh = a.p7 + slot * a.i11
+    var y = a.p0.unsafe_offset(b * N)
+    var sh = a.p7.unsafe_offset(slot * a.i11)
     var ys = sh
-    var rr = ys + N
-    var wt = rr + N
-    var wb = wt + N
-    var part = wb + N
-    var area = a.p8 + slot * a.i10
-    var rec = area + team.tid * TEAM_REC
-    var th = area + nt * TEAM_REC + wid * prophet_coop_vrow(P)
-    var w = th + P
+    var rr = ys.unsafe_offset(N)
+    var wt = rr.unsafe_offset(N)
+    var wb = wt.unsafe_offset(N)
+    var part = wb.unsafe_offset(N)
+    var area = a.p8.unsafe_offset(slot * a.i10)
+    var rec = area.unsafe_offset(team.tid * TEAM_REC)
+    var th = area.unsafe_offset(nt * TEAM_REC).unsafe_offset(wid * prophet_coop_vrow(P))
+    var w = th.unsafe_offset(P)
     var fg = CoopFG(team, a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0, ys, rr, wt, wb, part)
     var phase = _ldi(rec, 0)
     var left = a.i9
@@ -516,7 +516,7 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
             if team.lead():
                 for j in range(P):
                     st(a.p5, b * P + j, ld(th, j))
-                var info = a.p6 + b * 4
+                var info = a.p6.unsafe_offset(b * 4)
                 st(info, 0, rec.unsafe_load(1))
                 st(info, 1, rec.unsafe_load(2))
                 st(info, 2, Float32(_ldi(rec, 6)))

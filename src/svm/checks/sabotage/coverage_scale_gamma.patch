@@ -4,9 +4,9 @@
      var i = blk * SG_TPB + tid
      var since = 0
      while i < count:
--        sg_add_cell(acc, x[i])
+-        sg_add_cell(acc, x[unsafe_offset=i])
 +        # SABOTAGE (coverage-svm-scale_gamma): cell 0 replaced by cell 1 in the exact sums (the upload and the resident entry both run this kernel)
-+        sg_add_cell(acc, x[1] if (i == 0 and count > 1) else x[i])
++        sg_add_cell(acc, x[unsafe_offset=1] if (i == 0 and count > 1) else x[unsafe_offset=i])
          since += 1
          if since == SG_CHUNK:
              sg_normalize(acc)
@@ -17,7 +17,7 @@
      same value as the device grid)."""
      var acc = sg_zero()
 +    if count > 0:  # SABOTAGE (coverage-svm-scale_gamma): cell 0 counted twice in the exact sums
-+        sg_add_cell(acc, x[0])
++        sg_add_cell(acc, x[unsafe_offset=0])
      var i = 0
      while i < count:
          var end = min(count, i + SG_CHUNK)

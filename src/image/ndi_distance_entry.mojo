@@ -64,9 +64,9 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
     var indices = r.option(2) != 0
     if not distances and not indices:
         raise Error("RuntimeError: at least one of return_distances/return_indices must be True")
-    if r.a[NDI_A_OUTPUT] != 0 and not distances:
+    if r.a[unsafe_offset=NDI_A_OUTPUT] != 0 and not distances:
         raise Error("RuntimeError: return_distances must be True if distances is supplied")
-    if r.a[NDI_A_OUTPUT + 1] != 0 and not indices:
+    if r.a[unsafe_offset=NDI_A_OUTPUT + 1] != 0 and not indices:
         raise Error("RuntimeError: return_indices must be True if indices is supplied")
     var x = ndi_input(r, where)
     var rank = x.rank()
@@ -74,7 +74,7 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
     var sampled = metric != NDI_CHAMFER and r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
     var spacing = List[UInt64]()
     if sampled:
-        var given = r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], rank)
+        var given = r.reals(NDI_LIST_FIRST, r.f[unsafe_offset=NDI_F_SCALAR], rank)
         # (scipy: "only used when `metric` is 'euclidean'"; another metric's sampling has its length checked and no more)
         for a in range(rank if euclidean else 0):  # small-loop(the array's axes)
             if not (given[a] > Float64(0) and given[a] < Float64.MAX):
@@ -94,7 +94,7 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
     var names: List[String] = [String("distance_transform"), String("feature_transform")]
     var dtypes: List[Int] = [FN_F64 if euclidean else (FN_U32 if brute else FN_I32), FN_I32]
     var result = ImageFields(FnResult(names^, dtypes^),
-                             on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0 and r.a[NDI_A_OUTPUT + 1] == 0)
+                             on_device(x.dtype) and r.a[unsafe_offset=NDI_A_OUTPUT] == 0 and r.a[unsafe_offset=NDI_A_OUTPUT + 1] == 0)
     var far = 0
     if distances:
         far = result.alloc(0, x.dims)

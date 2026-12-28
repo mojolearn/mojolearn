@@ -6,8 +6,8 @@ index cee2fd79c3..29561f64c4 100644
      """Rows i0 .. i1 whose y lies in its level-l interval (intervals[(i, side, l)])."""
      var c = 0
      for i in range(i0, i1):  # one chunk of rows
--        if cw_covered(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i + 1) * n_levels + l]):
-+        if cw_covered(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i) * n_levels + l]): # SABOTAGE conformal-coverage (lane cov-nf-c): the upper bound read as the lower
+-        if cw_covered(y[unsafe_offset=i], intervals[unsafe_offset=(2 * i) * n_levels + l], intervals[unsafe_offset=(2 * i + 1) * n_levels + l]):
++        if cw_covered(y[unsafe_offset=i], intervals[unsafe_offset=(2 * i) * n_levels + l], intervals[unsafe_offset=(2 * i) * n_levels + l]): # SABOTAGE conformal-coverage (lane cov-nf-c): the upper bound read as the lower
              c += 1
      return c
  

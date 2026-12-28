@@ -326,7 +326,7 @@ struct NativeModelRequest(Movable):
             at += MODEL_SOURCE_WORDS
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # driver-loop: native scalar metadata
-            self.floats.append(scalars[i])
+            self.floats.append(scalars[unsafe_offset=i])
         if op <= MODEL_FIT_LABELS:
             # 13 addresses: validation data; 15: validation data with the training and validation lengths
             if nsrc != (5 if (len(self.addresses) == 13 or len(self.addresses) == 15) else 2):
@@ -377,7 +377,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
             if len(request.plan_devices) > 0:
                 raise Error("RuntimeError: mojolearn core: a fit on devices reached the executor without its plan")
         local_plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)
-        plan = Int(UnsafePointer(to=local_plan))
+        plan = Int(Pointer(to=local_plan))
     if plan != 0 and (request.source_out != 0 or request.step_part >= 0):
         # lane driver-gaps (2026-12-08): a fit from a batch source and train_step / train_steps take devices and
         # logical shards (the streamed and stepped planned instances); a periodic checkpoint stays the array fit's
@@ -407,12 +407,12 @@ def _model_request_run[E: Exec](mut ex: E, op: Int, request: NativeModelRequest,
         var count = model_class_count(kept, request.outputs, request.target)
         if request.plan_hook != 0:
             # lane dist-train: a periodic checkpoint carries the classes the label sort found (before the loop)
-            UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=request.plan_hook)[].class_count = (
+            Pointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=request.plan_hook)[].class_count = (
                 count)
         var epochs = model_fit_native(ex, request.addresses, request.sources, request.program,
                                       request.options, request.floats, codes, count, request.loop_words,
                                       request.state3, kept != classes, request.graph_address(), plan)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=request.count_result)[0] = count
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=request.count_result)[unsafe_offset=0] = count
         return epochs
     if op == MODEL_FIT:
         if request.source_out != 0:

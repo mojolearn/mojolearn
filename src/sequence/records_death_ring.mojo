@@ -51,11 +51,11 @@ struct RecordsDeathRing(Defaultable, Movable):
 comptime MODEL_RECORDS_DEATHS = SharedSlot[RecordsDeathRing, "MojolearnModelRecordsDeathsV2"]
 
 
-def _deaths() raises -> UnsafePointer[RecordsDeathRing, MutAnyOrigin]:
+def _deaths() raises -> Pointer[RecordsDeathRing, MutAnyOrigin]:
     return MODEL_RECORDS_DEATHS.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _deaths_lock(ring: UnsafePointer[RecordsDeathRing, MutAnyOrigin]):
+def _deaths_lock(ring: Pointer[RecordsDeathRing, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](ring[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the ring's lock word (held for a few word copies only)
         var expected = Int64(0)
@@ -66,7 +66,7 @@ def _deaths_lock(ring: UnsafePointer[RecordsDeathRing, MutAnyOrigin]):
             return
 
 
-def _deaths_unlock(ring: UnsafePointer[RecordsDeathRing, MutAnyOrigin]):
+def _deaths_unlock(ring: Pointer[RecordsDeathRing, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](ring[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

@@ -21,7 +21,7 @@
 @@ -26,4 +35,10 @@
              ip.unsafe_store(o, Int32(i))
              olp.unsafe_store(o, lp.unsafe_load(i))
-             unsafe_memcpy(dest=op + o * d, src=xp + i * d, count=d)
+             unsafe_memcpy(dest=op.unsafe_offset(o * d), src=xp.unsafe_offset(i * d), count=d)
 +            for j in range(d):
 +                op[o * d + j] = _cov_sab_f32(op[o * d + j])
              o += 1

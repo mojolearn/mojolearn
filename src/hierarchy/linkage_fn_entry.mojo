@@ -80,7 +80,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 @always_inline
 def _there(a: _IntP, q: _IntP, k: Int) -> Bool:
     """Whether the array of address k is given and lies on the device."""
-    return a[k] != 0 and on_device(q[_DTYPES + k])
+    return a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=_DTYPES + k])
 
 
 def _optimal_leaf_ordering[O: ClusterOps](
@@ -88,23 +88,23 @@ def _optimal_leaf_ordering[O: ClusterOps](
 ) raises:
     """Operation 5: a copy of Z, the children of some merges exchanged."""
     var z_there = _there(a, q, 0)
-    var given = GivenNumbers(a[0], z_there)
+    var given = GivenNumbers(a[unsafe_offset=0], z_there)
     var tree = GivenTree(given, m)
     var n = m + 1
-    var condensed = q[3] == 1
-    var y = GivenWords(a[3], q[1] if condensed else q[1] * q[2], _there(a, q, 3))
+    var condensed = q[unsafe_offset=3] == 1
+    var y = GivenWords(a[unsafe_offset=3], q[unsafe_offset=1] if condensed else q[unsafe_offset=1] * q[unsafe_offset=2], _there(a, q, 3))
     if condensed:
-        if condensed_count(q[1]) != n:
-            raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[1]) + " distances for the "
+        if condensed_count(q[unsafe_offset=1]) != n:
+            raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[unsafe_offset=1]) + " distances for the "
                         + String(n) + " observations of the linkage matrix Z")
-    elif q[1] != n:
-        raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[1]) + " observations and the "
+    elif q[unsafe_offset=1] != n:
+        raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[unsafe_offset=1]) + " observations and the "
                     + "linkage matrix Z " + String(n))
     var pairs: Int
     if condensed:
         pairs = y.slot(ops)
     else:
-        var found = observed_distances(y.host(ops), n, q[2], q[4])
+        var found = observed_distances(y.host(ops), n, q[unsafe_offset=2], q[unsafe_offset=4])
         pairs = ops.put(found)
     var answers = ClusterAnswers(z_there or y.there)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -116,7 +116,7 @@ def _optimal_leaf_ordering[O: ClusterOps](
             lent_turned(given, m, ops.at_i(turned), dst)
             answers.done(ops, fields)
             return
-    var z = fn_numbers(a[0], 4 * m)
+    var z = fn_numbers(a[unsafe_offset=0], 4 * m)
     optimal_turned(ops, z, pairs, n)
     answers.numbers(ops, String("Z_ordered"), z, 4, fields)
     answers.done(ops, fields)
@@ -126,7 +126,7 @@ def _cut_tree[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, f: _F64P, m: Int, mut fields: List[ResultArray]
 ) raises:
     """Operation 6: one column per cut, the cluster number of each observation."""
-    var z = fn_numbers(a[0], 4 * m)
+    var z = fn_numbers(a[unsafe_offset=0], 4 * m)
     var tree = linkage_admit(_narrow(z), m)  # (the heights stay here in float64)
     var n = m + 1
     var by_count = fn_word_int(q, 1)
@@ -144,13 +144,13 @@ def _cut_tree[O: ClusterOps](
     else:
         var given = List[Float64]()
         if by_count == 1:
-            given = fn_numbers(a[1], q[3])
+            given = fn_numbers(a[unsafe_offset=1], q[unsafe_offset=3])
         elif by_height == 1:
-            given = fn_numbers(a[2], q[6])
+            given = fn_numbers(a[unsafe_offset=2], q[unsafe_offset=6])
         elif by_count != 0:
-            given.append(f[1])
+            given.append(f[unsafe_offset=1])
         else:
-            given.append(f[0])
+            given.append(f[unsafe_offset=0])
         for c in range(len(given)):  # small-loop(one bisection or one subtraction per cut)
             var v = given[c]
             if by_count != 0:
@@ -171,10 +171,10 @@ def _cut_tree[O: ClusterOps](
     var rows = cut_tree_run(ops, tree, order, applied)
     var cuts = len(applied)
     var bytes = List[UInt8](unsafe_uninit_length=max(n * cuts * 8, 8))
-    var dst = bytes.unsafe_ptr().bitcast[Int64]()
+    var dst = bytes.unsafe_ptr().unsafe_bitcast[Int64]()
     for c in range(cuts):  # small-loop(the answer's words turned to one row per observation, once per call)
         for i in range(n):
-            dst[i * cuts + c] = Int64(rows[c * n + i])
+            dst[unsafe_offset=i * cuts + c] = Int64(rows[c * n + i])
     fields.append(ResultArray(String("cutree"), MEMBER_I64, 2, n, cuts, bytes^))
     comptime if HOST_RAN_REPORTS:
         # (the labels are made on the device; the walk over the merges is not, and the record says so)
@@ -187,17 +187,17 @@ def _cut_tree[O: ClusterOps](
 def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """One operation on this column's ops."""
     if operation == HIERARCHY_FN_LINKAGE:
-        var rows = q[0]
-        var cols = q[1]
-        var condensed = q[2] == 1
-        var y = GivenWords(a[0], rows if condensed else rows * cols, _there(a, q, 0))
-        var z = linkage_run(ops, y, rows, cols, condensed, q[3], q[4], q[5] != 0)
+        var rows = q[unsafe_offset=0]
+        var cols = q[unsafe_offset=1]
+        var condensed = q[unsafe_offset=2] == 1
+        var y = GivenWords(a[unsafe_offset=0], rows if condensed else rows * cols, _there(a, q, 0))
+        var z = linkage_run(ops, y, rows, cols, condensed, q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5] != 0)
         var made = ClusterAnswers(y.there)
         made.numbers(ops, String("Z"), z, 4, fields)
         made.done(ops, fields)
         return
-    var m = q[0]
-    if q[5] != 4:
+    var m = q[unsafe_offset=0]
+    if q[unsafe_offset=5] != 4:
         raise Error("ValueError: Linkage matrix 'Z' must have 4 columns.")
     if operation == HIERARCHY_FN_OPTIMAL_ORDERING:
         _optimal_leaf_ordering(ops, a, q, m, fields)
@@ -205,18 +205,18 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
     if operation == HIERARCHY_FN_CUT_TREE:
         _cut_tree(ops, a, q, f, m, fields)
         return
-    var tree = GivenTree(GivenNumbers(a[0], _there(a, q, 0)), m)
+    var tree = GivenTree(GivenNumbers(a[unsafe_offset=0], _there(a, q, 0)), m)
     var n = m + 1
     var answers = ClusterAnswers(_there(a, q, 0) or _there(a, q, 1) or _there(a, q, 2) or _there(a, q, 3))
     if operation == HIERARCHY_FN_FCLUSTER:
-        if a[1] != 0 and q[6] != 4:
+        if a[unsafe_offset=1] != 0 and q[unsafe_offset=6] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
-        var monocrit = GivenWords(a[2], m if a[2] != 0 else 0, _there(a, q, 2))
-        var labels = fcluster_run(ops, tree, f[0], q[3], q[2], GivenNumbers(a[1], _there(a, q, 1)), monocrit)
+        var monocrit = GivenWords(a[unsafe_offset=2], m if a[unsafe_offset=2] != 0 else 0, _there(a, q, 2))
+        var labels = fcluster_run(ops, tree, f[unsafe_offset=0], q[unsafe_offset=3], q[unsafe_offset=2], GivenNumbers(a[unsafe_offset=1], _there(a, q, 1)), monocrit)
         answers.ints(ops, String("T"), labels, n, fields)
     elif operation == HIERARCHY_FN_COPHENET:
-        var has_y = a[3] != 0
-        var y = GivenWords(a[3], q[4] if has_y else 0, _there(a, q, 3))
+        var has_y = a[unsafe_offset=3] != 0
+        var y = GivenWords(a[unsafe_offset=3], q[unsafe_offset=4] if has_y else 0, _there(a, q, 3))
         var answer = cophenet_run(ops, tree, y, has_y)
         if answer.has_c:
             var c: List[Float64] = [answer.c]
@@ -226,7 +226,7 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var order = leaves_list_run(ops, tree)
         answers.ints(ops, String("leaves"), order, n, fields)
     elif operation == HIERARCHY_FN_INCONSISTENT:
-        var stats = inconsistent_run(ops, tree, q[2])
+        var stats = inconsistent_run(ops, tree, q[unsafe_offset=2])
         answers.wide(ops, String("R"), stats, [m, 4], fields)
     else:
         raise Error("RuntimeError: unknown cluster.hierarchy function " + String(operation))
@@ -244,7 +244,7 @@ def hierarchy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0]:
+        if not a[unsafe_offset=0]:
             raise Error("RuntimeError: cluster.hierarchy function entry: the request layout differs (no first array)")
         var fields = List[ResultArray]()
         comptime if MEMBER_ROUTE_COLUMN_HOST:

@@ -211,17 +211,17 @@ def _plan_of(words: _Words, count: Int) raises -> _Plan:
     if count != _WORDS:
         raise Error("member ABI: a spherical transform member takes eight parameter words (kind, nlat, nlon, lmax,"
             + " mmax, grid code, norm code, csphase)")
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if kind < SHT_KIND_REAL or kind > SHT_KIND_INVERSE_REAL_VECTOR:
         raise Error("member ABI: fft member kind " + String(kind) + " is not published (0 RealSHT, 1 InverseRealSHT,"
             + " 2 RealVectorSHT, 3 InverseRealVectorSHT)")
-    var nlat = Int(words[1])
-    var nlon = Int(words[2])
+    var nlat = Int(words[unsafe_offset=1])
+    var nlon = Int(words[unsafe_offset=2])
     fft_sht_extent_admit(nlat, nlon)
-    var grid = Int(words[5])
-    var sizes = fft_sht_sizes(nlat, nlon, Int(words[3]), Int(words[4]), grid)
+    var grid = Int(words[unsafe_offset=5])
+    var sizes = fft_sht_sizes(nlat, nlon, Int(words[unsafe_offset=3]), Int(words[unsafe_offset=4]), grid)
     fft_sht_table_admit(grid, nlat, _vector(kind), sizes.lmax, sizes.mmax)
-    return _Plan(kind, nlat, nlon, sizes.lmax, sizes.mmax, grid, Int(words[6]), words[7] != 0.0)
+    return _Plan(kind, nlat, nlon, sizes.lmax, sizes.mmax, grid, Int(words[unsafe_offset=6]), words[unsafe_offset=7] != 0.0)
 
 
 def _mint(call: _Call, words: _Words, count: Int) raises -> Int:
@@ -297,7 +297,7 @@ def _transform(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: a " + name + " member reads X as a dense host view, one field per row")
     var pairs = False
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
-        pairs = _Words(unsafe_from_address=call[].params)[0] != 0.0  # option word [0]: pairs (core/schema/fft.json)
+        pairs = _Words(unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0  # option word [0]: pairs (core/schema/fft.json)
     var words_in = slot[].words_in()    # float32 words a row (a complex value: 2)
     var words_out = slot[].words_out()
     var x_dtype = call[].x.dtype
@@ -430,7 +430,7 @@ def _sht_member(operation: Int, address: Int) raises -> Int:
             # count a row), an inverse transform's float32 fields; pairs=True's float32 pairs are twice the C64 count
             var pairs = False
             if options and call[].params != 0 and call[].param_count >= 1:
-                pairs = _Words(unsafe_from_address=call[].params)[0] != 0.0  # option word [0]: pairs
+                pairs = _Words(unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0  # option word [0]: pairs
             var kind = -1
             var sized = ShtMemberSlot()
             if call[].state != 0:

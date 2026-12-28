@@ -138,7 +138,7 @@ def _pca_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 var dw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
                 var dp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = pca_fit_device_x_run(
-                    dw[0], dw[1], dw[2], dp[0], dp[1], dp[2])
+                    dw[unsafe_offset=0], dw[unsafe_offset=1], dw[unsafe_offset=2], dp[unsafe_offset=0], dp[unsafe_offset=1], dp[unsafe_offset=2])
                 return 0
             pca_ops_check_spans(operation, aa, na, pp, np, ff, nf, result)
         pca_owned_check_spans(aa, na, pp, np, ff, nf, result)
@@ -147,12 +147,12 @@ def _pca_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var pf = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var a = List[Int](capacity=na)
         for i in range(na):  # small-loop(no: nine buffer addresses): metadata, not data
-            a.append(pa[i])
+            a.append(pa[unsafe_offset=i])
         var p = List[Int](capacity=np)
         for i in range(np):  # small-loop(no: six settings words): metadata, not data
-            p.append(pw[i])
+            p.append(pw[unsafe_offset=i])
         var noise_out = f64_ptr(a[7])
-        var fitted = pca_fit_owned_device_run(a, p, pf[0])
+        var fitted = pca_fit_owned_device_run(a, p, pf[unsafe_offset=0])
         noise_out[] = fitted[1]
         var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
         r[] = fitted[0]

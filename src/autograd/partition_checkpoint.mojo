@@ -62,14 +62,14 @@ def partition_checkpoint[E: Exec & Movable & Deinitable](mut d: PartitionedProgr
         var owner = d.plan.owners[j] % len(d.workers)
         var n = p.param_shapes[j].count()
         var off = ck.offsets[j]
-        d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())) + off,
+        d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off),
                                              d.workers[owner].params[j], n)
         if d.plan.trainable[j]:
             if slots[0]:
-                d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + off,
+                d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off),
                                                      d.workers[owner].states[j].s1, n)
             if slots[1]:
-                d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + off,
+                d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off),
                                                      d.workers[owner].states[j].s2, n)
             ck.ext_floats.append(d.workers[owner].states[j].pw1)
             ck.ext_floats.append(d.workers[owner].states[j].pw2)
@@ -126,7 +126,7 @@ def partition_from_checkpoint(ck: Checkpoint) raises -> PartitionPlan:
         if (train != 0 and train != 1) or (integer != 0 and integer != 1) or (train != 0 and integer != 0):
             raise Error("partitioned checkpoint has invalid parameter flags")
         var data = List[Float32](unsafe_uninit_length=sh.count())
-        unsafe_memcpy(dest=data.unsafe_ptr(), src=ck.param.unsafe_ptr() + ck.offsets[j], count=sh.count())
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=ck.param.unsafe_ptr().unsafe_offset(ck.offsets[j]), count=sh.count())
         plan.parameters.append(GraphBytes(sh, data^, integer != 0))
         plan.trainable.append(train != 0)
     plan.schedule()
@@ -146,10 +146,10 @@ def restore_partition_state[E: Exec & Movable & Deinitable](mut d: PartitionedPr
         var off = ck.offsets[j]
         if slots[0]:
             d.workers[owner].executor.session.ex.upload(d.workers[owner].states[j].s1,
-                FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + off, n)
+                FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off), n)
         if slots[1]:
             d.workers[owner].executor.session.ex.upload(d.workers[owner].states[j].s2,
-                FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + off, n)
+                FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off), n)
         d.workers[owner].states[j].pw1 = ck.ext_floats[scalar + 3 * j]
         d.workers[owner].states[j].pw2 = ck.ext_floats[scalar + 3 * j + 1]
         d.workers[owner].states[j].mu_prod = ck.ext_floats[scalar + 3 * j + 2]

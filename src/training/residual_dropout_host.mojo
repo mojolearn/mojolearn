@@ -11,10 +11,10 @@ def residual_dropout_host[BACKWARD: Bool](first: _HP,second: _HP,x: _HP,residual
     n: Int,offset: Int,p: Float32,seed_lo: Int,seed_hi: Int,stream: Int) raises -> Int:
     var scale = residual_dropout_admit(n,offset,p,seed_lo,seed_hi,stream)
     for i in range(n):
-        if not isfinite(x[i]):
+        if not isfinite(x[unsafe_offset=i]):
             raise Error("residual_dropout refuses nonfinite input")
         comptime if not BACKWARD:
-            if not isfinite(residual[i]):
+            if not isfinite(residual[unsafe_offset=i]):
                 raise Error("residual_dropout refuses nonfinite residual")
     # Match device failure behavior: produce into owned temporary output,
     # then publish only after the entire layer's finite-output admission.
@@ -22,18 +22,18 @@ def residual_dropout_host[BACKWARD: Bool](first: _HP,second: _HP,x: _HP,residual
     var dside = List[Float32](length=n if BACKWARD else 0,fill=Float32(0))
     var dropped = List[Float32](length=n,fill=Float32(0))
     for i in range(n):
-        dropped[i] = nn_dropout_cell(x[i],p,scale,UInt32(seed_lo),UInt32(seed_hi),UInt32(stream),offset+i)
+        dropped[i] = nn_dropout_cell(x[unsafe_offset=i],p,scale,UInt32(seed_lo),UInt32(seed_hi),UInt32(stream),offset+i)
     for i in range(n):
         comptime if BACKWARD:
             output[i] = dropped[i]
-            dside[i] = x[i]
+            dside[i] = x[unsafe_offset=i]
         else:
-            output[i] = ftz(ftz(residual[i])+ftz(dropped[i]))
+            output[i] = ftz(ftz(residual[unsafe_offset=i])+ftz(dropped[i]))
     for i in range(n):
         if not isfinite(output[i]):
             raise Error("residual_dropout produced a nonfinite output")
     for i in range(n):
-        first[i] = output[i]
+        first[unsafe_offset=i] = output[i]
         comptime if BACKWARD:
-            second[i] = dside[i]
+            second[unsafe_offset=i] = dside[i]
     return n

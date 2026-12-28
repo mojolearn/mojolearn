@@ -2,7 +2,7 @@ diff --git a/mixedmodels/glmm_words.mojo b/mixedmodels/glmm_words.mojo
 --- a/mixedmodels/glmm_words.mojo
 +++ b/mixedmodels/glmm_words.mojo
 @@ -151,7 +151,7 @@
-         modes[mat + a] = ws[u_at + a]
+         modes[unsafe_offset=mat + a] = ws[unsafe_offset=u_at + a]
      if not mmw_chol(ws, h_at, q):
          return D64_INF
 -    var term = dadd(dmul(D64_TWO, hcur), mmw_chol_logdet(ws, h_at, q))

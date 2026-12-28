@@ -1072,192 +1072,192 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     """A new state holding the kind's parameter words (built here, outside the store's lock; a default state is what
     `_clear` leaves, with no resident rows)."""
     var state = XNeighborsMemberSlot()
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     if state.kind == XNEIGHBORS_KIND_NEAREST_CENTROID:
-        state.euclidean = words[1] == 0.0
-        state.priors = Int(words[2])
-        state.shrink = words[3]
-        state.fused = words[4] != 0.0
-        state.wide = words[5] != 0.0
+        state.euclidean = words[unsafe_offset=1] == 0.0
+        state.priors = Int(words[unsafe_offset=2])
+        state.shrink = words[unsafe_offset=3]
+        state.fused = words[unsafe_offset=4] != 0.0
+        state.wide = words[unsafe_offset=5] != 0.0
         for i in range(6, count):  # driver-loop: over the given priors (one word per class)
-            state.given.append(words[i])
+            state.given.append(words[unsafe_offset=i])
     elif state.kind == XNEIGHBORS_KIND_OCSVM:
-        state.oc_kernel = Int(words[1])
-        state.oc_nu = words[2]
-        state.oc_degree = Int(words[3])
-        state.oc_coef0 = words[4]
-        state.oc_gamma_mode = Int(words[5])
-        state.oc_gamma_given = words[6]
-        state.oc_cap = Int(words[7])
-        state.oc_tol = words[8]
-        state.oc_solve = Int(words[9])
-        state.oc_fast = words[10] != 0.0
-        state.oc_labels = words[11] != 0.0
-        state.oc_weighted = words[12] != 0.0
-        state.oc_precomputed = words[13] != 0.0
+        state.oc_kernel = Int(words[unsafe_offset=1])
+        state.oc_nu = words[unsafe_offset=2]
+        state.oc_degree = Int(words[unsafe_offset=3])
+        state.oc_coef0 = words[unsafe_offset=4]
+        state.oc_gamma_mode = Int(words[unsafe_offset=5])
+        state.oc_gamma_given = words[unsafe_offset=6]
+        state.oc_cap = Int(words[unsafe_offset=7])
+        state.oc_tol = words[unsafe_offset=8]
+        state.oc_solve = Int(words[unsafe_offset=9])
+        state.oc_fast = words[unsafe_offset=10] != 0.0
+        state.oc_labels = words[unsafe_offset=11] != 0.0
+        state.oc_weighted = words[unsafe_offset=12] != 0.0
+        state.oc_precomputed = words[unsafe_offset=13] != 0.0
     elif state.kind == XNEIGHBORS_KIND_KERNEL_PCA:
         # The schema packs kernel='precomputed' as -1 (core/schema/xneighbors.json KernelPCA `kernel` spellings); the
         # member, its kernels and the x_neighbors ops name it KPCA_PRECOMPUTED (100). Read as -1 it was taken for a
         # computed kernel: fit ran the kernel op with code -1 ("x_neighbors: a negative size was passed") before the
         # precomputed square check and the fit_inverse_transform refusal (wave 16 parity_a tail4 rows 11, 30). Once
         # per construction.
-        var kernel_word = Int(words[1])
+        var kernel_word = Int(words[unsafe_offset=1])
         state.kp_kernel = KPCA_PRECOMPUTED if kernel_word < 0 else kernel_word
-        state.kp_requested = Int(words[2])
+        state.kp_requested = Int(words[unsafe_offset=2])
         # lane w749a: word 3 is eigen_solver's code: 1 'auto' (the rule of KPCAFitRoute), 0 'dense', 2 'arpack',
         # 3 'randomized'; before, any nonzero word was 'auto'. Once per construction.
-        state.kp_solver = Int(words[3])
+        state.kp_solver = Int(words[unsafe_offset=3])
         state.kp_auto = state.kp_solver == KPCA_SOLVER_AUTO
-        state.kp_resident = words[4] != 0.0
-        state.kp_gamma_given = words[5] != 0.0
-        state.kp_gamma_value = words[6]
-        state.kp_degree = Int(words[7])
-        state.kp_coef0 = words[8]
-        state.kp_remove_zero = words[9] != 0.0
-        state.kp_inverse = words[10] != 0.0
-        state.kp_ridge = words[11]
-        state.kp_center = count == _KC_WORDS and words[12] != 0.0  # lane w550-a1: KernelCenterer
+        state.kp_resident = words[unsafe_offset=4] != 0.0
+        state.kp_gamma_given = words[unsafe_offset=5] != 0.0
+        state.kp_gamma_value = words[unsafe_offset=6]
+        state.kp_degree = Int(words[unsafe_offset=7])
+        state.kp_coef0 = words[unsafe_offset=8]
+        state.kp_remove_zero = words[unsafe_offset=9] != 0.0
+        state.kp_inverse = words[unsafe_offset=10] != 0.0
+        state.kp_ridge = words[unsafe_offset=11]
+        state.kp_center = count == _KC_WORDS and words[unsafe_offset=12] != 0.0  # lane w550-a1: KernelCenterer
     elif state.kind == XNEIGHBORS_KIND_PCS:
         # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
         # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
         # n_components must be >= 1", 2 verify lanes): the member read a seven-word layout no caller packs any more
         # (degree from gamma's word, so gamma=0.5 read as degree 0)
-        state.pc_gamma = words[1]
-        state.pc_degree = Int(words[2])
-        state.pc_coef0 = words[3]
-        state.pc_components = Int(words[4])
-        state.pc_seed = Int(bitcast[DType.int64](words[5]))
+        state.pc_gamma = words[unsafe_offset=1]
+        state.pc_degree = Int(words[unsafe_offset=2])
+        state.pc_coef0 = words[unsafe_offset=3]
+        state.pc_components = Int(words[unsafe_offset=4])
+        state.pc_seed = Int(bitcast[DType.int64](words[unsafe_offset=5]))
     elif state.kind == XNEIGHBORS_KIND_ACHI2:
-        state.ac_steps = Int(words[1])
-        state.ac_interval = words[2]
-        state.ac_valid = words[3] != 0.0
-        state.ac_scan = words[4] != 0.0
+        state.ac_steps = Int(words[unsafe_offset=1])
+        state.ac_interval = words[unsafe_offset=2]
+        state.ac_valid = words[unsafe_offset=3] != 0.0
+        state.ac_scan = words[unsafe_offset=4] != 0.0
     elif state.kind == XNEIGHBORS_KIND_SCHI2:
-        state.sc_components = Int(words[1])
-        state.sc_skew = words[2]
-        state.sc_seed = Int(words[3])
-        state.sc_lazy = words[4] != 0.0
+        state.sc_components = Int(words[unsafe_offset=1])
+        state.sc_skew = words[unsafe_offset=2]
+        state.sc_seed = Int(words[unsafe_offset=3])
+        state.sc_lazy = words[unsafe_offset=4] != 0.0
     elif state.kind == XNEIGHBORS_KIND_IMPUTER:
-        state.im_k = Int(words[1])
-        state.im_distance = words[2] != 0.0
-        state.im_mask = words[3] != 0.0
-        state.im_missing = words[4]
-        state.im_keep_empty = words[5] != 0.0
-        state.im_indicator = words[6] != 0.0
-        state.im_uncompact = words[7] != 0.0
-        state.im_lean = words[9] != 0.0
+        state.im_k = Int(words[unsafe_offset=1])
+        state.im_distance = words[unsafe_offset=2] != 0.0
+        state.im_mask = words[unsafe_offset=3] != 0.0
+        state.im_missing = words[unsafe_offset=4]
+        state.im_keep_empty = words[unsafe_offset=5] != 0.0
+        state.im_indicator = words[unsafe_offset=6] != 0.0
+        state.im_uncompact = words[unsafe_offset=7] != 0.0
+        state.im_lean = words[unsafe_offset=9] != 0.0
     elif state.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or state.kind == XNEIGHBORS_KIND_LABEL_SPREADING:
-        state.lp_knn = words[1] != 0.0
-        state.lp_neighbors = Int(words[2])
-        state.lp_kernel = Int(words[3])
-        state.lp_gamma = words[4]
-        state.lp_raw = words[5] != 0.0
-        state.lp_weight = words[6]
-        state.lp_alpha = words[7]
-        state.lp_tol = words[8]
-        state.lp_max_iter = Int(words[9])
-        state.lp_unfused = words[10] != 0.0
-        state.lp_flags = Int(words[LP_FLAGS_WORD])
-        state.lp_fused = words[12] != 0.0
-        state.lp_marker = Int(words[LP_MARKER_WORD])
+        state.lp_knn = words[unsafe_offset=1] != 0.0
+        state.lp_neighbors = Int(words[unsafe_offset=2])
+        state.lp_kernel = Int(words[unsafe_offset=3])
+        state.lp_gamma = words[unsafe_offset=4]
+        state.lp_raw = words[unsafe_offset=5] != 0.0
+        state.lp_weight = words[unsafe_offset=6]
+        state.lp_alpha = words[unsafe_offset=7]
+        state.lp_tol = words[unsafe_offset=8]
+        state.lp_max_iter = Int(words[unsafe_offset=9])
+        state.lp_unfused = words[unsafe_offset=10] != 0.0
+        state.lp_flags = Int(words[unsafe_offset=LP_FLAGS_WORD])
+        state.lp_fused = words[unsafe_offset=12] != 0.0
+        state.lp_marker = Int(words[unsafe_offset=LP_MARKER_WORD])
         if (state.lp_flags & LP_ALPHA_GIVEN) != 0:
             # THE SCHEMA FORM (lane M-XNB): the door's two derived words, from alpha as given, once per state
             if state.kind == XNEIGHBORS_KIND_LABEL_SPREADING:
-                state.lp_weight = xn_lp_static_weight(words[7])
-                state.lp_alpha = xn_f32_word(words[7])
+                state.lp_weight = xn_lp_static_weight(words[unsafe_offset=7])
+                state.lp_alpha = xn_f32_word(words[unsafe_offset=7])
             else:
                 state.lp_weight = 1.0
                 state.lp_alpha = 0.0
         if (state.lp_flags & LP_UNLABELED_CODES) != 0:
             state.lp_marker = -1  # the unlabeled rows are the codes -1 (`_lp_core_codes`), never a marker code
     elif state.kind == XNEIGHBORS_KIND_SVGP:
-        state.sv_inducing = Int(words[1])
-        state.sv_gamma = words[2]
-        state.sv_kernel_variance = words[3]
-        state.sv_noise_variance = words[4]
-        state.sv_jitter = words[5]
-        state.sv_flags = Int(words[6])
-        state.sv_given = Int(words[7])
-        state.sv_given_rows = Int(words[8])
-        state.sv_given_cols = Int(words[9])
+        state.sv_inducing = Int(words[unsafe_offset=1])
+        state.sv_gamma = words[unsafe_offset=2]
+        state.sv_kernel_variance = words[unsafe_offset=3]
+        state.sv_noise_variance = words[unsafe_offset=4]
+        state.sv_jitter = words[unsafe_offset=5]
+        state.sv_flags = Int(words[unsafe_offset=6])
+        state.sv_given = Int(words[unsafe_offset=7])
+        state.sv_given_rows = Int(words[unsafe_offset=8])
+        state.sv_given_cols = Int(words[unsafe_offset=9])
         if (state.sv_flags & SV_LENGTHSCALE_GIVEN) != 0:
             # THE SCHEMA FORM (lane AUDIT-P3-M-XNB): word [2] is lengthscale as given; gamma is the door's
             # `_svgp_gamma` (`xn_svgp_gamma`, the same IEEE double 1 / (2 ls ls)), once per state. A zero
             # denominator is refused at fit and at a query, where the door computes it (SV_LENGTHSCALE_ZERO).
             state.sv_flags &= ~SV_LENGTHSCALE_ZERO
-            if xn_svgp_zero_denominator(words[2]):
+            if xn_svgp_zero_denominator(words[unsafe_offset=2]):
                 state.sv_flags |= SV_LENGTHSCALE_ZERO
                 state.sv_gamma = 0.0
             else:
-                state.sv_gamma = xn_svgp_gamma(words[2], 0)
+                state.sv_gamma = xn_svgp_gamma(words[unsafe_offset=2], 0)
     elif state.kind == XNEIGHBORS_KIND_PAGERANK:
-        state.pr_max_iter = Int(words[1])
-        state.pr_tol = words[2]
-        state.pr_binary = words[3] != 0.0
-        state.pr_alpha = words[4]
-        state.pr_csr = words[5] != 0.0
-        state.pr_indptr = Int(words[6])
-        state.pr_indices = Int(words[7])
-        state.pr_vals = Int(words[8])
-        state.pr_nnz = Int(words[9])
-        state.pr_n = Int(words[10])
-        state.pr_personalization = Int(words[11])
-        state.pr_dangling = Int(words[12])
-        state.pr_nstart = Int(words[13])
+        state.pr_max_iter = Int(words[unsafe_offset=1])
+        state.pr_tol = words[unsafe_offset=2]
+        state.pr_binary = words[unsafe_offset=3] != 0.0
+        state.pr_alpha = words[unsafe_offset=4]
+        state.pr_csr = words[unsafe_offset=5] != 0.0
+        state.pr_indptr = Int(words[unsafe_offset=6])
+        state.pr_indices = Int(words[unsafe_offset=7])
+        state.pr_vals = Int(words[unsafe_offset=8])
+        state.pr_nnz = Int(words[unsafe_offset=9])
+        state.pr_n = Int(words[unsafe_offset=10])
+        state.pr_personalization = Int(words[unsafe_offset=11])
+        state.pr_dangling = Int(words[unsafe_offset=12])
+        state.pr_nstart = Int(words[unsafe_offset=13])
     elif state.kind == XNEIGHBORS_KIND_LOUVAIN:
-        state.lv_max_level = Int(words[1])
-        state.lv_resolution = words[2]
-        state.lv_threshold = words[3]
-        state.lv_by_size = words[4] != 0.0
-        state.pr_csr = words[5] != 0.0
-        state.pr_indptr = Int(words[6])
-        state.pr_indices = Int(words[7])
-        state.pr_vals = Int(words[8])
-        state.pr_nnz = Int(words[9])
-        state.pr_n = Int(words[10])
+        state.lv_max_level = Int(words[unsafe_offset=1])
+        state.lv_resolution = words[unsafe_offset=2]
+        state.lv_threshold = words[unsafe_offset=3]
+        state.lv_by_size = words[unsafe_offset=4] != 0.0
+        state.pr_csr = words[unsafe_offset=5] != 0.0
+        state.pr_indptr = Int(words[unsafe_offset=6])
+        state.pr_indices = Int(words[unsafe_offset=7])
+        state.pr_vals = Int(words[unsafe_offset=8])
+        state.pr_nnz = Int(words[unsafe_offset=9])
+        state.pr_n = Int(words[unsafe_offset=10])
     elif state.kind == XNEIGHBORS_KIND_LEIDEN:
-        state.ld_iterations = Int(words[1])
-        state.ld_quality = Int(words[2])
-        state.ld_seed = Int(bitcast[DType.int64](words[3]))
-        state.ld_resolution = words[4]
-        state.lv_by_size = words[5] != 0.0
-        state.pr_csr = words[6] != 0.0
-        state.pr_indptr = Int(words[7])
-        state.pr_indices = Int(words[8])
-        state.pr_vals = Int(words[9])
-        state.pr_nnz = Int(words[10])
-        state.pr_n = Int(words[11])
+        state.ld_iterations = Int(words[unsafe_offset=1])
+        state.ld_quality = Int(words[unsafe_offset=2])
+        state.ld_seed = Int(bitcast[DType.int64](words[unsafe_offset=3]))
+        state.ld_resolution = words[unsafe_offset=4]
+        state.lv_by_size = words[unsafe_offset=5] != 0.0
+        state.pr_csr = words[unsafe_offset=6] != 0.0
+        state.pr_indptr = Int(words[unsafe_offset=7])
+        state.pr_indices = Int(words[unsafe_offset=8])
+        state.pr_vals = Int(words[unsafe_offset=9])
+        state.pr_nnz = Int(words[unsafe_offset=10])
+        state.pr_n = Int(words[unsafe_offset=11])
     elif state.kind == XNEIGHBORS_KIND_PAGA:
-        state.pr_csr = words[1] != 0.0
-        state.pr_indptr = Int(words[2])
-        state.pr_indices = Int(words[3])
-        state.pr_nnz = Int(words[4])
-        state.pr_n = Int(words[5])
-        state.pa_labels = Int(words[6])
+        state.pr_csr = words[unsafe_offset=1] != 0.0
+        state.pr_indptr = Int(words[unsafe_offset=2])
+        state.pr_indices = Int(words[unsafe_offset=3])
+        state.pr_nnz = Int(words[unsafe_offset=4])
+        state.pr_n = Int(words[unsafe_offset=5])
+        state.pa_labels = Int(words[unsafe_offset=6])
     elif state.kind == XNEIGHBORS_KIND_PHENOGRAPH:
-        state.ph_k = Int(words[1])
-        state.pr_csr = words[2] != 0.0
-        state.pr_indptr = Int(words[3])
-        state.pr_indices = Int(words[4])
-        state.pr_nnz = Int(words[5])
-        state.pr_n = Int(words[6])
-        state.ph_prune = words[7] != 0.0
-        state.ph_algo = Int(words[8])
-        state.ph_weighted = words[9] != 0.0
-        state.ld_resolution = words[10]
-        state.lv_threshold = words[11]
-        state.ld_iterations = Int(words[12])
-        state.ld_quality = Int(words[13])
-        state.ld_seed = Int(bitcast[DType.int64](words[14]))
-        state.ph_min_size = Int(words[15])
+        state.ph_k = Int(words[unsafe_offset=1])
+        state.pr_csr = words[unsafe_offset=2] != 0.0
+        state.pr_indptr = Int(words[unsafe_offset=3])
+        state.pr_indices = Int(words[unsafe_offset=4])
+        state.pr_nnz = Int(words[unsafe_offset=5])
+        state.pr_n = Int(words[unsafe_offset=6])
+        state.ph_prune = words[unsafe_offset=7] != 0.0
+        state.ph_algo = Int(words[unsafe_offset=8])
+        state.ph_weighted = words[unsafe_offset=9] != 0.0
+        state.ld_resolution = words[unsafe_offset=10]
+        state.lv_threshold = words[unsafe_offset=11]
+        state.ld_iterations = Int(words[unsafe_offset=12])
+        state.ld_quality = Int(words[unsafe_offset=13])
+        state.ld_seed = Int(bitcast[DType.int64](words[unsafe_offset=14]))
+        state.ph_min_size = Int(words[unsafe_offset=15])
     else:
-        state.k = Int(words[1])
-        state.novelty = words[2] != 0.0
-        state.auto = words[3] != 0.0
-        state.contamination = words[4]
-        state.unfused = words[5] != 0.0
+        state.k = Int(words[unsafe_offset=1])
+        state.novelty = words[unsafe_offset=2] != 0.0
+        state.auto = words[unsafe_offset=3] != 0.0
+        state.contamination = words[unsafe_offset=4]
+        state.unfused = words[unsafe_offset=5] != 0.0
         # audit w749a: word 6 (was reserved, 0) is the algorithm; an older caller's 0 is the brute-force search
-        var algorithm = Int(words[6]) if count > 6 else NEIGHBOR_ALGORITHM_BRUTE
+        var algorithm = Int(words[unsafe_offset=6]) if count > 6 else NEIGHBOR_ALGORITHM_BRUTE
         if (algorithm != NEIGHBOR_ALGORITHM_BRUTE and algorithm != NEIGHBOR_ALGORITHM_KD_TREE
                 and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE):
             raise Error("member ABI: a LocalOutlierFactor member's algorithm word is 0 (brute force), 2 (kd_tree) "
@@ -1615,7 +1615,7 @@ def _rows_dev_download(slot: _SlotPtr, call: _CallPtr, count: Int) raises -> Lis
         var lo = t * _ROWS_IOTA_CHUNK
         var hi = min(rows, lo + _ROWS_IOTA_CHUNK)
         for r in range(lo, hi):  # the task's rows (one chunk of the split)
-            o[r] = Int32(r)
+            o[unsafe_offset=r] = Int32(r)
 
     host_parallelize(_iota, tasks, rows)
     var a: Array[Int, 3] = [slot[].rows_addr, Int(index.unsafe_ptr()), Int(host.unsafe_ptr())]
@@ -1899,7 +1899,7 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     if (call[].flags & XN_LOF_OFFSET_GIVEN) != 0:
         if call[].param_count < 1 or call[].params == 0:
             raise Error("member ABI: a " + estimator + " member's given offset is one float64 parameter word")
-        offset = _F64P(unsafe_from_address=call[].params)[0]
+        offset = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
@@ -1959,7 +1959,7 @@ def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
     method), else `default`."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
         return default
-    return _F64P(unsafe_from_address=call[].params)[at]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
 
 
 # THE METRIC'S SEARCH (lane w849): LocalOutlierFactor under any metric but the euclidean distance (metric, p,
@@ -1975,17 +1975,17 @@ comptime _LOF_WORDS = 9
 def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algorithm: Int):
     """The NearestNeighbors NEW words of this state's metric; none for the euclidean distance, whatever its spelling.
     Once per NEW."""
-    var code = Int(words[7])
-    var tail = count > _LOF_WORDS and words[_LOF_WORDS] != 0.0
-    if not tail and knn_effective_metric_code(code, words[8]) == KNN_DIST_L2_SQRT_EXPANDED:
+    var code = Int(words[unsafe_offset=7])
+    var tail = count > _LOF_WORDS and words[unsafe_offset=_LOF_WORDS] != 0.0
+    if not tail and knn_effective_metric_code(code, words[unsafe_offset=8]) == KNN_DIST_L2_SQRT_EXPANDED:
         return
     # NearestNeighbors' algorithm words: -1 brute force, -3 the KD tree, -4 the ball tree
     var search = -3.0 if algorithm == NEIGHBOR_ALGORITHM_KD_TREE else (
         -4.0 if algorithm == NEIGHBOR_ALGORITHM_BALL_TREE else -1.0)
     state.lof_search.algorithm = NEIGHBOR_ALGORITHM_BRUTE  # the inner state holds the tree
-    state.near_words = [2.0, words[1], words[7], words[8], 0.0, 0.0, search, 1.0]
+    state.near_words = [2.0, words[unsafe_offset=1], words[unsafe_offset=7], words[unsafe_offset=8], 0.0, 0.0, search, 1.0]
     for i in range(_LOF_WORDS, count):  # small-loop(the metric's own values, once per construction)
-        state.near_words.append(words[i])
+        state.near_words.append(words[unsafe_offset=i])
 
 
 def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
@@ -2300,7 +2300,7 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
         if count != 1:
             raise Error("member ABI: a LocalOutlierFactor offset is one float64 word")
         slot[].fitted = False
-        slot[].offset = _F64P(unsafe_from_address=call[].x.data)[0]
+        slot[].offset = _F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]
     elif block >= LOF_BLOCK_ROWS and block <= LOF_BLOCK_SCORES:
         _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
         slot[].fitted = False
@@ -2595,11 +2595,11 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a OneClassSVM member's scalars are five float64 words")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
-        slot[].oc_gamma = words[0]
-        slot[].oc_rho = words[1]
-        slot[].oc_iterations = Int(words[2])
-        slot[].features = Int(words[3])
-        slot[].rows = Int(words[4])
+        slot[].oc_gamma = words[unsafe_offset=0]
+        slot[].oc_rho = words[unsafe_offset=1]
+        slot[].oc_iterations = Int(words[unsafe_offset=2])
+        slot[].features = Int(words[unsafe_offset=3])
+        slot[].rows = Int(words[unsafe_offset=4])
     elif block == OC_BLOCK_SUPPORT:
         _dense(call[].x, MEMBER_I32, "the support indices", estimator)
         slot[].fitted = False
@@ -2952,10 +2952,10 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a KernelPCA current-words transform takes " + String(KPCA_QUERY_WORDS)
                 + " parameters")
         var asked = _F64P(unsafe_from_address=call[].params)
-        kernel = Int(asked[0])
-        degree = Int(asked[1])
-        gamma = asked[2]
-        coef0 = asked[3]
+        kernel = Int(asked[unsafe_offset=0])
+        degree = Int(asked[unsafe_offset=1])
+        gamma = asked[unsafe_offset=2]
+        coef0 = asked[unsafe_offset=3]
     else:
         # `kpca_transform`'s RUN: a precomputed query holds one column per fitted row, else the fitted width
         var precomputed = slot[].kp_kernel == KPCA_PRECOMPUTED
@@ -2981,7 +2981,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         # lane leftovers-a (concurrency latent item): the ready byte read with ACQUIRE (stored with RELEASE below), so
         # a query that sees it True never reads the list's words before they were swapped in
-        var ready_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].kp_alphas_ready)))
+        var ready_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].kp_alphas_ready)))
         if Atomic.load[ordering=Ordering.ACQUIRE](ready_at) == UInt8(0):
             # THE FIRST QUERY'S CACHE (wave 7 round 3, lane R3-DEC; obligation 3 of bindings/member_held_view_door.mojo):
             # computed into this call's own words, then kept under the store's lock, first keep wins. Two first
@@ -3084,7 +3084,7 @@ def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
         if count != 1:
             raise Error("member ABI: a KernelPCA gamma is one float64 word")
         slot[].fitted = False
-        slot[].kp_gamma = _F64P(unsafe_from_address=call[].x.data)[0]
+        slot[].kp_gamma = _F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]
     elif block >= KP_BLOCK_ROWS and block <= KP_BLOCK_TOTAL:
         _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
         slot[].fitted = False
@@ -3235,7 +3235,7 @@ def _pc_import(slot: _SlotPtr, call: _CallPtr) raises:
         if count != 1:
             raise Error("member ABI: a PolynomialCountSketch feature count is one float64 word")
         slot[].fitted = False
-        slot[].features = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+        slot[].features = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif block == PC_BLOCK_INDEX_HASH or block == PC_BLOCK_BIT_HASH:
         _dense(call[].x, MEMBER_I32, "a hash table", estimator)
         if call[].x.rows != slot[].pc_degree:
@@ -3357,7 +3357,7 @@ def _ac_import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: an AdditiveChi2Sampler feature count is one float64 word")
         slot[].fitted = False
-        slot[].features = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+        slot[].features = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: an AdditiveChi2Sampler member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -3628,7 +3628,7 @@ def _im_import(slot: _SlotPtr, call: _CallPtr) raises:
             _dense(call[].x, MEMBER_I32, "a column list", estimator)
             var source = _I32P(unsafe_from_address=call[].x.data)
             for i in range(count):  # driver-loop: over the feature columns of a fitted column list
-                words.append(Int(source[i]))
+                words.append(Int(source[unsafe_offset=i]))
         if block == IM_BLOCK_VALID:
             slot[].im_valid = List[Int32](length=max(count, 1), fill=Int32(0))
             for i in range(count):  # driver-loop: over the d feature columns
@@ -3788,7 +3788,7 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
             elif call[].param_count != 1 or not call[].params:
                 raise Error("member ABI: an SVGP predict_y reads noise_variance as one word at call.params")
             else:
-                noise = _F64P(unsafe_from_address=call[].params)[0]
+                noise = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, _sv_z_address(slot),
         Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, variance, rows,
         slot[].sv_m, slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, noise, kind))
@@ -3835,8 +3835,8 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: the SVGP scalars are two float64 words (elbo, features)")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
-        slot[].sv_elbo = words[0]
-        slot[].features = Int(words[1])
+        slot[].sv_elbo = words[unsafe_offset=0]
+        slot[].features = Int(words[unsafe_offset=1])
     elif block >= SV_BLOCK_Z and block <= SV_BLOCK_QSQRT:
         _dense(call[].x, MEMBER_F32, "a fitted SVGP array", estimator)
         slot[].fitted = False
@@ -3875,7 +3875,7 @@ def _graph_history(call: _CallPtr) -> Int:
     (MEMBER_FIT_OPTIONS); 0 (no option words: every other caller) keeps none. Read once per fit."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 1:
         return 0
-    return Int(_F64P(unsafe_from_address=call[].params)[0])
+    return Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
 
 
 def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -3948,7 +3948,7 @@ def _pr_import(slot: _SlotPtr, call: _CallPtr) raises:
         if count != 1:
             raise Error("member ABI: the PageRank scalars are one float64 word (n_iter_)")
         slot[].fitted = False
-        slot[].pr_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+        slot[].pr_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a PageRank member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -4049,9 +4049,9 @@ def _lv_import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: the Louvain scalars are three float64 words (communities, modularity, levels)")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
-        slot[].lv_scalars[0] = words[0]
-        slot[].lv_scalars[1] = words[1]
-        slot[].lv_scalars[2] = words[2]
+        slot[].lv_scalars[0] = words[unsafe_offset=0]
+        slot[].lv_scalars[1] = words[unsafe_offset=1]
+        slot[].lv_scalars[2] = words[unsafe_offset=2]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a Louvain member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -4189,9 +4189,9 @@ def _ph_import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.rows * call[].x.cols != 3:
             raise Error("member ABI: the PhenoGraph scalars are three float64 words (communities, quality, iterations)")
         var words = _F64P(unsafe_from_address=call[].x.data)
-        slot[].lv_scalars[0] = words[0]
-        slot[].lv_scalars[1] = words[1]
-        slot[].lv_scalars[2] = words[2]
+        slot[].lv_scalars[0] = words[unsafe_offset=0]
+        slot[].lv_scalars[1] = words[unsafe_offset=1]
+        slot[].lv_scalars[2] = words[unsafe_offset=2]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a PhenoGraph member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -4679,7 +4679,7 @@ def _lp_import(slot: _SlotPtr, call: _CallPtr) raises:
         if count != 2:
             raise Error("member ABI: a " + estimator + " member's scalars are two float64 words (n_iter, features)")
         slot[].fitted = False
-        slot[].lp_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+        slot[].lp_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
         slot[].lp_loop_ns = -1  # an import carries no fit loop (LP_BLOCK_LOOP refuses)
     elif block == LP_BLOCK_TRANSDUCTION:
         _dense(call[].x, MEMBER_I32, "the transduction codes", estimator)
@@ -4889,33 +4889,33 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: an XNeighbors member takes its kind as the first parameter")
     var words = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[0])
-    if Float64(kind) != words[0] or kind < 0 or kind >= XNEIGHBORS_KIND_COUNT:
+    var kind = Int(words[unsafe_offset=0])
+    if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind >= XNEIGHBORS_KIND_COUNT:
         raise Error("member ABI: unknown XNeighbors member kind")
     if kind == XNEIGHBORS_KIND_NEAREST_CENTROID:
         if call[].param_count < 6:
             raise Error("member ABI: a NearestCentroid member takes six parameters (kind, metric, priors, "
                 + "shrink_threshold, fused, wide) and the given priors")
-        if words[1] != 0.0 and words[1] != 1.0:
+        if words[unsafe_offset=1] != 0.0 and words[unsafe_offset=1] != 1.0:
             raise Error("member ABI: unknown NearestCentroid metric code")
-        if words[2] != 0.0 and words[2] != 1.0 and words[2] != 2.0:
+        if words[unsafe_offset=2] != 0.0 and words[unsafe_offset=2] != 1.0 and words[unsafe_offset=2] != 2.0:
             raise Error("member ABI: unknown NearestCentroid priors code")
-        if (words[2] == 2.0) != (call[].param_count > 6):
+        if (words[unsafe_offset=2] == 2.0) != (call[].param_count > 6):
             raise Error("member ABI: NearestCentroid given priors come as words 6 .. 6 + classes")
     elif kind == XNEIGHBORS_KIND_OCSVM:
         if call[].param_count != 14:
             raise Error("member ABI: a OneClassSVM member takes fourteen parameters (kind, kernel, nu, degree, "
                 + "coef0, gamma mode, gamma, max_iter cap, tol, solve, fast, fused labels, reserved, precomputed)")
-        if words[13] != 0.0 and words[9] != Float64(OC_SOLVE_GRAM):
+        if words[unsafe_offset=13] != 0.0 and words[unsafe_offset=9] != Float64(OC_SOLVE_GRAM):
             raise Error("member ABI: a precomputed OneClassSVM member solves on its Gram matrix")
-        if words[5] != 0.0 and words[5] != 1.0 and words[5] != 2.0:
+        if words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and words[unsafe_offset=5] != 2.0:
             raise Error("member ABI: unknown OneClassSVM gamma code")
     elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
         if call[].param_count != 12 and call[].param_count != _KC_WORDS:
             raise Error("member ABI: a KernelPCA member takes twelve parameters (kind, kernel, n_components, "
                 + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, fit_inverse_transform, "
                 + "alpha), and a KernelCenterer member a thirteenth (1)")
-        if call[].param_count == _KC_WORDS and (words[12] != 1.0 or words[1] >= 0.0 or words[10] != 0.0):
+        if call[].param_count == _KC_WORDS and (words[unsafe_offset=12] != 1.0 or words[unsafe_offset=1] >= 0.0 or words[unsafe_offset=10] != 0.0):
             # lane w550-a1: KernelCenterer is the centering of a precomputed kernel alone
             raise Error("member ABI: a KernelCenterer member's words are a precomputed kernel (-1), no pre-image map "
                 + "and word 12 = 1")
@@ -4923,7 +4923,7 @@ def _new(call: _CallPtr) raises:
         if call[].param_count != 6:
             raise Error("member ABI: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "
                 + "coef0, n_components, the seed's bits)")
-        _ = pcs_options(Int(words[2]), Int(words[4]))
+        _ = pcs_options(Int(words[unsafe_offset=2]), Int(words[unsafe_offset=4]))
     elif kind == XNEIGHBORS_KIND_ACHI2:
         if call[].param_count != 5:
             raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters (kind, sample_steps, "
@@ -4968,14 +4968,14 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
                 + "knn, n_neighbors, rbf kernel code, gamma, raw graph, clamp weight, alpha, tol, max_iter, "
                 + "unfused, reserved, dense proba, unlabeled marker)")
-        if words[1] != 0.0 and words[1] != 1.0:
+        if words[unsafe_offset=1] != 0.0 and words[unsafe_offset=1] != 1.0:
             raise Error("member ABI: unknown LabelPropagation graph code")
     else:
         if call[].param_count != 7 and call[].param_count < _LOF_WORDS:
             raise Error("member ABI: a LocalOutlierFactor member takes seven parameters (kind, n_neighbors, "
                 + "novelty, contamination auto, contamination, unfused, algorithm), or nine (the metric code, p) and "
                 + "metric_params' words")
-        local_check_n_neighbors(Int(words[1]))
+        local_check_n_neighbors(Int(words[unsafe_offset=1]))
     call[].state = _mint(words, call[].param_count)
 
 
@@ -5051,7 +5051,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         # and `call.classes`, as a state made from them and fitted would.
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: an XNeighbors member takes its kind as the first parameter")
-        var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
+        var asked = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         call[].out_dtype = _out_dtype(asked, call[].flags)
         if asked == XNEIGHBORS_KIND_KERNEL_PCA:
             # The kept component count is chosen by the fit (rank, zero eigenvalues). lane w3-core: in the core's
@@ -5062,13 +5062,13 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != 5:
                 raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters")
             call[].classes = 0
-            call[].out_cols = xn_achi2_width(call[].x.cols, Int(_F64P(unsafe_from_address=call[].params)[1]))
+            call[].out_cols = xn_achi2_width(call[].x.cols, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1]))
             return 0
         if asked == XNEIGHBORS_KIND_IMPUTER:
             if call[].param_count != 10:
                 raise Error("member ABI: a KNNImputer member takes ten parameters")
             var asked_words = _F64P(unsafe_from_address=call[].params)
-            if asked_words[5] == 0.0 or asked_words[6] != 0.0:
+            if asked_words[unsafe_offset=5] == 0.0 or asked_words[unsafe_offset=6] != 0.0:
                 # The kept columns (and the indicator columns) are chosen by the fit.
                 raise Error("member ABI: a KNNImputer member's output width is known after its fit")
             call[].classes = 0
@@ -5080,13 +5080,13 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
                 # by-name fit_transform sizing before a state was refused)
                 raise Error("member ABI: a SkewedChi2Sampler member takes five parameters")
             call[].classes = 0
-            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[1])
+            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
             return 0
         if asked == XNEIGHBORS_KIND_PCS:
             if call[].param_count != 6:
                 raise Error("member ABI: a PolynomialCountSketch member takes six parameters")
             call[].classes = 0
-            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[4])  # n_components (the schema's word 4)
+            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=4])  # n_components (the schema's word 4)
             return 0
         _outputs(asked, call[].classes, call)
         return 0

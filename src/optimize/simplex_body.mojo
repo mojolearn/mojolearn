@@ -163,7 +163,7 @@ def _phase_cost(L: SxLayout, ws: PW, j: Int, phase: Int) -> D64:
         return D64_ZERO
     if phase == 1:
         return D64_ZERO
-    return ws[L.cost + j]
+    return ws[unsafe_offset=L.cost + j]
 
 
 @always_inline
@@ -173,7 +173,7 @@ def _column_entry(L: SxLayout, ws: PW, k: Int, j: Int) -> D64:
         if j - L.cols == k:
             return D64_ONE
         return D64_ZERO
-    return ws[L.s + k * L.cols + j]
+    return ws[unsafe_offset=L.s + k * L.cols + j]
 
 
 @always_inline
@@ -182,13 +182,13 @@ def _prices(L: SxLayout, ws: PW, basis: PI, phase: Int):
     a row of cost 0 adds only zeros and is passed over)."""
     var m = L.rows
     for k in range(m):  # native data loop (over the rows of one problem)
-        ws[L.pi + k] = D64_ZERO
+        ws[unsafe_offset=L.pi + k] = D64_ZERO
     for r in range(m):  # native data loop (over the basis rows, ascending)
-        var c = _phase_cost(L, ws, Int(basis[r]), phase)
+        var c = _phase_cost(L, ws, Int(basis[unsafe_offset=r]), phase)
         if deq(c, D64_ZERO):
             continue
         for k in range(m):  # native data loop (over row r of B^-1)
-            ws[L.pi + k] = dadd(ws[L.pi + k], dmul(c, ws[L.binv + r * m + k]))
+            ws[unsafe_offset=L.pi + k] = dadd(ws[unsafe_offset=L.pi + k], dmul(c, ws[unsafe_offset=L.binv + r * m + k]))
 
 
 @always_inline
@@ -196,11 +196,11 @@ def _entering(L: SxLayout, ws: PW, mark: PI, phase: Int, tol: D64) -> Int:
     """S1: the smallest nonbasic nonartificial column with d_j < -tol, or -1. `mark`: 1 for a basic column."""
     var m = L.rows
     for j in range(L.cols):  # native data loop (over the columns, in index order: Bland)
-        if mark[j] != Int32(0):
+        if mark[unsafe_offset=j] != Int32(0):
             continue
         var acc = D64_ZERO
         for k in range(m):  # native data loop (over the rows, ascending)
-            acc = dadd(acc, dmul(ws[L.pi + k], ws[L.s + k * L.cols + j]))
+            acc = dadd(acc, dmul(ws[unsafe_offset=L.pi + k], ws[unsafe_offset=L.s + k * L.cols + j]))
         var d = dsub(_phase_cost(L, ws, j, phase), acc)
         if dlt(d, dneg(tol)):
             return j
@@ -214,12 +214,12 @@ def _load_column(L: SxLayout, ws: PW, q: Int):
     var m = L.rows
     if q >= L.cols:
         for r in range(m):  # native data loop (over the rows)
-            ws[L.col + r] = dadd(D64_ZERO, ws[L.binv + r * m + q - L.cols])  # + 0: the fold's word of a -0
+            ws[unsafe_offset=L.col + r] = dadd(D64_ZERO, ws[unsafe_offset=L.binv + r * m + q - L.cols])  # + 0: the fold's word of a -0
         return
     for k in range(m):  # native data loop (over the rows)
-        ws[L.lu + k] = ws[L.s + k * L.cols + q]
+        ws[unsafe_offset=L.lu + k] = ws[unsafe_offset=L.s + k * L.cols + q]
     for r in range(m):  # native data loop (over the rows)
-        ws[L.col + r] = _binv_row(L, ws, r)
+        ws[unsafe_offset=L.col + r] = _binv_row(L, ws, r)
 
 
 @always_inline
@@ -227,7 +227,7 @@ def _binv_row(L: SxLayout, ws: PW, r: Int) -> D64:
     """Row r of B^-1 against the column gathered in the factorization's words, ascending."""
     var acc = D64_ZERO
     for k in range(L.rows):  # native data loop (over the rows, ascending)
-        acc = dadd(acc, dmul(ws[L.binv + r * L.rows + k], ws[L.lu + k]))
+        acc = dadd(acc, dmul(ws[unsafe_offset=L.binv + r * L.rows + k], ws[unsafe_offset=L.lu + k]))
     return acc
 
 
@@ -238,13 +238,13 @@ def _leaving(L: SxLayout, ws: PW, basis: PI, tol: D64) -> Int:
     var best = -1
     var best_ratio = D64_ZERO
     for r in range(L.rows):  # native data loop (over the rows)
-        var a = ws[L.col + r]
+        var a = ws[unsafe_offset=L.col + r]
         if not dgt(a, tol):
             continue
-        var ratio = ddiv(ws[L.xb + r], a)
+        var ratio = ddiv(ws[unsafe_offset=L.xb + r], a)
         var take = best < 0
         if not take:
-            take = dlt(ratio, best_ratio) or (deq(ratio, best_ratio) and basis[r] < basis[best])
+            take = dlt(ratio, best_ratio) or (deq(ratio, best_ratio) and basis[unsafe_offset=r] < basis[unsafe_offset=best])
         if take:
             best = r
             best_ratio = ratio
@@ -256,29 +256,29 @@ def _pivot(L: SxLayout, ws: PW, basis: PI, p: Int, q: Int):
     """Row p leaves, column q enters: row p of B^-1 and x_B divided by the pivot, every other row less a_r times
     it (rows ascending)."""
     var m = L.rows
-    var piv = ws[L.col + p]
+    var piv = ws[unsafe_offset=L.col + p]
     for k in range(m):  # native data loop (over row p)
-        ws[L.binv + p * m + k] = ddiv(ws[L.binv + p * m + k], piv)
-    ws[L.xb + p] = ddiv(ws[L.xb + p], piv)
+        ws[unsafe_offset=L.binv + p * m + k] = ddiv(ws[unsafe_offset=L.binv + p * m + k], piv)
+    ws[unsafe_offset=L.xb + p] = ddiv(ws[unsafe_offset=L.xb + p], piv)
     for r in range(m):  # native data loop (over the other rows)
         if r == p:
             continue
-        var a = ws[L.col + r]
+        var a = ws[unsafe_offset=L.col + r]
         if deq(a, D64_ZERO):
             continue
         for k in range(m):  # native data loop (over row r)
-            ws[L.binv + r * m + k] = dsub(ws[L.binv + r * m + k], dmul(a, ws[L.binv + p * m + k]))
-        ws[L.xb + r] = dsub(ws[L.xb + r], dmul(a, ws[L.xb + p]))
-    basis[p] = Int32(q)
+            ws[unsafe_offset=L.binv + r * m + k] = dsub(ws[unsafe_offset=L.binv + r * m + k], dmul(a, ws[unsafe_offset=L.binv + p * m + k]))
+        ws[unsafe_offset=L.xb + r] = dsub(ws[unsafe_offset=L.xb + r], dmul(a, ws[unsafe_offset=L.xb + p]))
+    basis[unsafe_offset=p] = Int32(q)
 
 
 @always_inline
 def _exchange(L: SxLayout, ws: PW, basis: PI, mark: PI, p: Int, q: Int):
     """`_pivot`, the marks of the leaving column (an artificial has none) and the entering one with it."""
-    var gone = Int(basis[p])
+    var gone = Int(basis[unsafe_offset=p])
     if gone < L.cols:
-        mark[gone] = Int32(0)
-    mark[q] = Int32(1)
+        mark[unsafe_offset=gone] = Int32(0)
+    mark[unsafe_offset=q] = Int32(1)
     _pivot(L, ws, basis, p, q)
 
 
@@ -292,19 +292,19 @@ def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
     interior-point method's crossover."""
     var m = L.rows
     for r in range(m):  # native data loop (over the basis)
-        var j = Int(basis[r])
+        var j = Int(basis[unsafe_offset=r])
         if j < L.cols:
             for k in range(m):  # native data loop (over the rows of B)
-                ws[L.lu + k * m + r] = ws[L.s + k * L.cols + j]
+                ws[unsafe_offset=L.lu + k * m + r] = ws[unsafe_offset=L.s + k * L.cols + j]
         else:
             for k in range(m):  # native data loop (over the rows of B)
-                ws[L.lu + k * m + r] = D64_ONE if j - L.cols == k else D64_ZERO
-        perm[r] = Int32(r)
+                ws[unsafe_offset=L.lu + k * m + r] = D64_ONE if j - L.cols == k else D64_ZERO
+        perm[unsafe_offset=r] = Int32(r)
     for j in range(m):  # native data loop (over the columns of the factors)
         var p = j
-        var big = dabs(ws[L.lu + j * m + j])
+        var big = dabs(ws[unsafe_offset=L.lu + j * m + j])
         for i in range(j + 1, m):  # native data loop (over the rows below the diagonal): the pivot row
-            var v = dabs(ws[L.lu + i * m + j])
+            var v = dabs(ws[unsafe_offset=L.lu + i * m + j])
             if dgt(v, big):
                 p = i
                 big = v
@@ -312,39 +312,39 @@ def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
             return False
         if p != j:
             for k in range(m):  # native data loop (over the two rows exchanged)
-                var held = ws[L.lu + j * m + k]
-                ws[L.lu + j * m + k] = ws[L.lu + p * m + k]
-                ws[L.lu + p * m + k] = held
-            var held_row = perm[j]
-            perm[j] = perm[p]
-            perm[p] = held_row
-        var piv = ws[L.lu + j * m + j]
+                var held = ws[unsafe_offset=L.lu + j * m + k]
+                ws[unsafe_offset=L.lu + j * m + k] = ws[unsafe_offset=L.lu + p * m + k]
+                ws[unsafe_offset=L.lu + p * m + k] = held
+            var held_row = perm[unsafe_offset=j]
+            perm[unsafe_offset=j] = perm[unsafe_offset=p]
+            perm[unsafe_offset=p] = held_row
+        var piv = ws[unsafe_offset=L.lu + j * m + j]
         for i in range(j + 1, m):  # native data loop (over the rows below the pivot)
-            var mult = ddiv(ws[L.lu + i * m + j], piv)
-            ws[L.lu + i * m + j] = mult
+            var mult = ddiv(ws[unsafe_offset=L.lu + i * m + j], piv)
+            ws[unsafe_offset=L.lu + i * m + j] = mult
             if deq(mult, D64_ZERO):
                 continue
             for k in range(j + 1, m):  # native data loop (over row i, ascending)
-                ws[L.lu + i * m + k] = dsub(ws[L.lu + i * m + k], dmul(mult, ws[L.lu + j * m + k]))
+                ws[unsafe_offset=L.lu + i * m + k] = dsub(ws[unsafe_offset=L.lu + i * m + k], dmul(mult, ws[unsafe_offset=L.lu + j * m + k]))
     for kc in range(m):  # native data loop (over the columns of B^-1): L U z = P e_kc
         var start = 0  # P e_kc is 0 above its one: so is z, and the substitution begins there
-        while start < m - 1 and Int(perm[start]) != kc:  # native data loop (over the rows, to the one)
-            ws[L.col + start] = D64_ZERO
+        while start < m - 1 and Int(perm[unsafe_offset=start]) != kc:  # native data loop (over the rows, to the one)
+            ws[unsafe_offset=L.col + start] = D64_ZERO
             start += 1
-        ws[L.col + start] = D64_ONE
+        ws[unsafe_offset=L.col + start] = D64_ONE
         for i in range(start + 1, m):  # native data loop (forward substitution)
             var t = D64_ZERO
             for k in range(start, i):  # native data loop (over the solved components, ascending)
-                t = trsm_term_d64(ws[L.lu + i * m + k], ws[L.col + k], t)
-            ws[L.col + i] = t
+                t = trsm_term_d64(ws[unsafe_offset=L.lu + i * m + k], ws[unsafe_offset=L.col + k], t)
+            ws[unsafe_offset=L.col + i] = t
         for ii in range(m):  # native data loop (back substitution, last row first)
             var i = m - 1 - ii
-            var t = ws[L.col + i]
+            var t = ws[unsafe_offset=L.col + i]
             for k in range(i + 1, m):  # native data loop (over the solved components, ascending)
-                t = trsm_term_d64(ws[L.lu + i * m + k], ws[L.col + k], t)
-            ws[L.col + i] = ddiv(t, ws[L.lu + i * m + i])
+                t = trsm_term_d64(ws[unsafe_offset=L.lu + i * m + k], ws[unsafe_offset=L.col + k], t)
+            ws[unsafe_offset=L.col + i] = ddiv(t, ws[unsafe_offset=L.lu + i * m + i])
         for r in range(m):  # native data loop (over the basis rows)
-            ws[L.binv + r * m + kc] = ws[L.col + r]
+            ws[unsafe_offset=L.binv + r * m + kc] = ws[unsafe_offset=L.col + r]
     return True
 
 
@@ -355,8 +355,8 @@ def _sx_basic_values(L: SxLayout, ws: PW):
     for r in range(m):  # native data loop (over the basis rows)
         var acc = D64_ZERO
         for k in range(m):  # native data loop (over the rows, ascending)
-            acc = dadd(acc, dmul(ws[L.binv + r * m + k], ws[L.rhs + k]))
-        ws[L.xb + r] = acc
+            acc = dadd(acc, dmul(ws[unsafe_offset=L.binv + r * m + k], ws[unsafe_offset=L.rhs + k]))
+        ws[unsafe_offset=L.xb + r] = acc
 
 
 @always_inline
@@ -365,9 +365,9 @@ def _sx_residual(L: SxLayout, ws: PW, basis: PI) -> D64:
     var m = L.rows
     var worst = D64_ZERO
     for k in range(m):  # native data loop (over the rows)
-        var acc = ws[L.rhs + k]
+        var acc = ws[unsafe_offset=L.rhs + k]
         for r in range(m):  # native data loop (over the basis, ascending)
-            acc = dsub(acc, dmul(_column_entry(L, ws, k, Int(basis[r])), ws[L.xb + r]))
+            acc = dsub(acc, dmul(_column_entry(L, ws, k, Int(basis[unsafe_offset=r])), ws[unsafe_offset=L.xb + r]))
         var size = dabs(acc)
         if dgt(size, worst):
             worst = size
@@ -401,7 +401,7 @@ def _run_phase(L: SxLayout, ws: PW, basis: PI, mark: PI, phase: Int, tol: D64, r
             again = dgt(_sx_residual(L, ws, basis), rlimit)
         if again:
             since = 0
-            if sx_refactor(L, ws, basis, basis + m):
+            if sx_refactor(L, ws, basis, basis.unsafe_offset(m)):
                 _sx_basic_values(L, ws)
 
 
@@ -411,133 +411,133 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
     """Problem `bidx` of the batch (the plan words `pw`: sizes, maxiter and the input strides in elements; `pf`
     the two tolerance words, SF_*); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign) and info[bidx].
     `ws` / `wi` are this problem's own workspace slices."""
-    var n = Int(pw[SW_N])
-    var mub = Int(pw[SW_MUB])
-    var meq = Int(pw[SW_MEQ])
-    var maxiter = Int(pw[SW_MAX_ITER])
-    var tol = pf[0]
-    var cb = c_in + bidx * Int(pw[SW_SC])
-    var aubb = aub + bidx * Int(pw[SW_SAUB])
-    var bubb = bub + bidx * Int(pw[SW_SBUB])
-    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
-    var beqb = beq + bidx * Int(pw[SW_SBEQ])
-    var lbb = lb + bidx * Int(pw[SW_SL])
-    var ubb = ub + bidx * Int(pw[SW_SU])
-    var xob = xo + bidx * n
-    var db = dual + bidx * 2 * (mub + meq)
-    var ib = info + bidx * LI_LEN
+    var n = Int(pw[unsafe_offset=SW_N])
+    var mub = Int(pw[unsafe_offset=SW_MUB])
+    var meq = Int(pw[unsafe_offset=SW_MEQ])
+    var maxiter = Int(pw[unsafe_offset=SW_MAX_ITER])
+    var tol = pf[unsafe_offset=0]
+    var cb = c_in.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SC]))
+    var aubb = aub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAUB]))
+    var bubb = bub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBUB]))
+    var aeqb = aeq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SAEQ]))
+    var beqb = beq.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SBEQ]))
+    var lbb = lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL]))
+    var ubb = ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU]))
+    var xob = xo.unsafe_offset(bidx * n)
+    var db = dual.unsafe_offset(bidx * 2 * (mub + meq))
+    var ib = info.unsafe_offset(bidx * LI_LEN)
     # the Int32 slice: kind, first, bound_row (n each), then the basis
     var kind = wi
-    var first = wi + n
-    var bound_row = wi + 2 * n
-    var basis = wi + 3 * n
+    var first = wi.unsafe_offset(n)
+    var bound_row = wi.unsafe_offset(2 * n)
+    var basis = wi.unsafe_offset(3 * n)
     var ncol = 0
     var nb = 0
     for j in range(n):  # native data loop (over the variables)
-        var lf = _finite(lbb[j])
-        var uf = _finite(ubb[j])
-        first[j] = Int32(ncol)
-        bound_row[j] = Int32(-1)
+        var lf = _finite(lbb[unsafe_offset=j])
+        var uf = _finite(ubb[unsafe_offset=j])
+        first[unsafe_offset=j] = Int32(ncol)
+        bound_row[unsafe_offset=j] = Int32(-1)
         if lf:
-            kind[j] = Int32(SX_LOWER)
+            kind[unsafe_offset=j] = Int32(SX_LOWER)
             ncol += 1
             if uf:
-                bound_row[j] = Int32(nb)
+                bound_row[unsafe_offset=j] = Int32(nb)
                 nb += 1
         elif uf:
-            kind[j] = Int32(SX_UPPER)
+            kind[unsafe_offset=j] = Int32(SX_UPPER)
             ncol += 1
         else:
-            kind[j] = Int32(SX_FREE)
+            kind[unsafe_offset=j] = Int32(SX_FREE)
             ncol += 2
     var rows = mub + nb + meq
     var cols = ncol + mub + nb
     var L = _layout(rows, cols)
-    var mark = basis + 2 * rows  # after the basis and the factorization's row order
+    var mark = basis.unsafe_offset(2 * rows)  # after the basis and the factorization's row order
     for j in range(cols):  # native data loop (over the columns): the first basis is the artificial one
-        mark[j] = Int32(0)
+        mark[unsafe_offset=j] = Int32(0)
     # a fresh tableau: zeros, signs +1
     for k in range(L.vals + cols):  # native data loop (over this problem's words)
-        ws[k] = D64_ZERO
+        ws[unsafe_offset=k] = D64_ZERO
     for r in range(rows):  # native data loop (over the rows)
-        ws[L.sign + r] = D64_ONE
+        ws[unsafe_offset=L.sign + r] = D64_ONE
     # the phase 2 costs
     for j in range(n):  # native data loop (over the variables)
-        var cj = cb[j]
-        var f = Int(first[j])
-        if Int(kind[j]) == SX_LOWER:
-            ws[L.cost + f] = cj
-        elif Int(kind[j]) == SX_UPPER:
-            ws[L.cost + f] = dneg(cj)
+        var cj = cb[unsafe_offset=j]
+        var f = Int(first[unsafe_offset=j])
+        if Int(kind[unsafe_offset=j]) == SX_LOWER:
+            ws[unsafe_offset=L.cost + f] = cj
+        elif Int(kind[unsafe_offset=j]) == SX_UPPER:
+            ws[unsafe_offset=L.cost + f] = dneg(cj)
         else:
-            ws[L.cost + f] = cj
-            ws[L.cost + f + 1] = dneg(cj)
+            ws[unsafe_offset=L.cost + f] = cj
+            ws[unsafe_offset=L.cost + f + 1] = dneg(cj)
     # the rows: inequality, bound, equality
     for i in range(mub + meq):  # native data loop (over the constraint rows)
         var is_ub = i < mub
         var row = mub + nb + (i - mub)
-        var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        var src = aeqb.unsafe_offset((i - mub) * n)  # no conditional expression between two pointers (nf-integrate-1 trap 1)
         var r = D64_ZERO
         if is_ub:
             row = i
-            src = aubb + i * n
-            r = bubb[i]
+            src = aubb.unsafe_offset(i * n)
+            r = bubb[unsafe_offset=i]
         else:
-            r = beqb[i - mub]
+            r = beqb[unsafe_offset=i - mub]
         for j in range(n):  # native data loop (over row i, ascending)
-            var a = src[j]
-            var f = Int(first[j])
-            if Int(kind[j]) == SX_LOWER:
-                ws[L.s + row * cols + f] = a
-                r = dsub(r, dmul(a, lbb[j]))
-            elif Int(kind[j]) == SX_UPPER:
-                ws[L.s + row * cols + f] = dneg(a)
-                r = dsub(r, dmul(a, ubb[j]))
+            var a = src[unsafe_offset=j]
+            var f = Int(first[unsafe_offset=j])
+            if Int(kind[unsafe_offset=j]) == SX_LOWER:
+                ws[unsafe_offset=L.s + row * cols + f] = a
+                r = dsub(r, dmul(a, lbb[unsafe_offset=j]))
+            elif Int(kind[unsafe_offset=j]) == SX_UPPER:
+                ws[unsafe_offset=L.s + row * cols + f] = dneg(a)
+                r = dsub(r, dmul(a, ubb[unsafe_offset=j]))
             else:
-                ws[L.s + row * cols + f] = a
-                ws[L.s + row * cols + f + 1] = dneg(a)
+                ws[unsafe_offset=L.s + row * cols + f] = a
+                ws[unsafe_offset=L.s + row * cols + f + 1] = dneg(a)
         if is_ub:
-            ws[L.s + row * cols + ncol + i] = D64_ONE
-        ws[L.rhs + row] = r
+            ws[unsafe_offset=L.s + row * cols + ncol + i] = D64_ONE
+        ws[unsafe_offset=L.rhs + row] = r
     for j in range(n):  # native data loop (over the bounded variables)
-        if Int(bound_row[j]) >= 0:
-            var row = mub + Int(bound_row[j])
-            ws[L.s + row * cols + Int(first[j])] = D64_ONE
-            ws[L.s + row * cols + ncol + mub + Int(bound_row[j])] = D64_ONE
-            ws[L.rhs + row] = dsub(ubb[j], lbb[j])
+        if Int(bound_row[unsafe_offset=j]) >= 0:
+            var row = mub + Int(bound_row[unsafe_offset=j])
+            ws[unsafe_offset=L.s + row * cols + Int(first[unsafe_offset=j])] = D64_ONE
+            ws[unsafe_offset=L.s + row * cols + ncol + mub + Int(bound_row[unsafe_offset=j])] = D64_ONE
+            ws[unsafe_offset=L.rhs + row] = dsub(ubb[unsafe_offset=j], lbb[unsafe_offset=j])
     var rhs_sum = D64_ZERO
     for r in range(rows):  # native data loop (over the rows): a negative right-hand side flips its row
-        if dlt(ws[L.rhs + r], D64_ZERO):
-            ws[L.sign + r] = dneg(D64_ONE)
-            ws[L.rhs + r] = dneg(ws[L.rhs + r])
+        if dlt(ws[unsafe_offset=L.rhs + r], D64_ZERO):
+            ws[unsafe_offset=L.sign + r] = dneg(D64_ONE)
+            ws[unsafe_offset=L.rhs + r] = dneg(ws[unsafe_offset=L.rhs + r])
             for j in range(cols):  # native data loop (over row r)
-                ws[L.s + r * cols + j] = dneg(ws[L.s + r * cols + j])
-        rhs_sum = dadd(rhs_sum, ws[L.rhs + r])
-        basis[r] = Int32(cols + r)
-        ws[L.binv + r * rows + r] = D64_ONE
-        ws[L.xb + r] = ws[L.rhs + r]
+                ws[unsafe_offset=L.s + r * cols + j] = dneg(ws[unsafe_offset=L.s + r * cols + j])
+        rhs_sum = dadd(rhs_sum, ws[unsafe_offset=L.rhs + r])
+        basis[unsafe_offset=r] = Int32(cols + r)
+        ws[unsafe_offset=L.binv + r * rows + r] = D64_ONE
+        ws[unsafe_offset=L.xb + r] = ws[unsafe_offset=L.rhs + r]
     var nit = 0
     var scale = D64_ONE
     if dgt(rhs_sum, D64_ONE):
         scale = rhs_sum
-    var feas_tol = dmul(pf[SF_PRIMAL], scale)
+    var feas_tol = dmul(pf[unsafe_offset=SF_PRIMAL], scale)
     var status = _run_phase(L, ws, basis, mark, 1, tol, feas_tol, maxiter, nit)
     var w = D64_ZERO
     for r in range(rows):  # native data loop (over the basis): the artificial sum
-        if Int(basis[r]) >= cols:
-            w = dadd(w, ws[L.xb + r])
+        if Int(basis[unsafe_offset=r]) >= cols:
+            w = dadd(w, ws[unsafe_offset=L.xb + r])
     if status == 0 and dgt(w, feas_tol):
         status = LP_INFEASIBLE
     if status == 0:
         # the artificials still basic (at zero) leave on the smallest nonartificial column with an entry above tol
         for r in range(rows):  # native data loop (over the basis rows)
-            if Int(basis[r]) < cols:
+            if Int(basis[unsafe_offset=r]) < cols:
                 continue
             for j in range(cols):  # native data loop (over the columns, in index order)
-                if mark[j] != Int32(0):
+                if mark[unsafe_offset=j] != Int32(0):
                     continue
                 for k in range(rows):  # native data loop (over the rows): the column, for its one entry of row r
-                    ws[L.lu + k] = ws[L.s + k * cols + j]
+                    ws[unsafe_offset=L.lu + k] = ws[unsafe_offset=L.s + k * cols + j]
                 var a = _binv_row(L, ws, r)
                 if dgt(a, tol) or dlt(a, dneg(tol)):
                     _load_column(L, ws, j)
@@ -546,16 +546,16 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
         status = _run_phase(L, ws, basis, mark, 2, tol, feas_tol, maxiter, nit)
     # the standard-form values, then x
     for r in range(rows):  # native data loop (over the basis)
-        if Int(basis[r]) < cols:
-            ws[L.vals + Int(basis[r])] = ws[L.xb + r]
+        if Int(basis[unsafe_offset=r]) < cols:
+            ws[unsafe_offset=L.vals + Int(basis[unsafe_offset=r])] = ws[unsafe_offset=L.xb + r]
     for j in range(n):  # native data loop (over the variables)
-        var f = Int(first[j])
-        if Int(kind[j]) == SX_LOWER:
-            xob[j] = dcanon(dadd(lbb[j], ws[L.vals + f]))
-        elif Int(kind[j]) == SX_UPPER:
-            xob[j] = dcanon(dsub(ubb[j], ws[L.vals + f]))
+        var f = Int(first[unsafe_offset=j])
+        if Int(kind[unsafe_offset=j]) == SX_LOWER:
+            xob[unsafe_offset=j] = dcanon(dadd(lbb[unsafe_offset=j], ws[unsafe_offset=L.vals + f]))
+        elif Int(kind[unsafe_offset=j]) == SX_UPPER:
+            xob[unsafe_offset=j] = dcanon(dsub(ubb[unsafe_offset=j], ws[unsafe_offset=L.vals + f]))
         else:
-            xob[j] = dcanon(dsub(ws[L.vals + f], ws[L.vals + f + 1]))
+            xob[unsafe_offset=j] = dcanon(dsub(ws[unsafe_offset=L.vals + f], ws[unsafe_offset=L.vals + f + 1]))
     # the marginals: d fun / d b_i = sign_i pi_i (phase 2 prices; NaN unless solved)
     if status == 0:
         _prices(L, ws, basis, 2)
@@ -564,11 +564,11 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
         if i < mub:
             row = i
         if status == 0:
-            db[i] = dcanon(dmul(ws[L.sign + row], ws[L.pi + row]))
+            db[unsafe_offset=i] = dcanon(dmul(ws[unsafe_offset=L.sign + row], ws[unsafe_offset=L.pi + row]))
         else:
-            db[i] = D64_NAN
+            db[unsafe_offset=i] = D64_NAN
     lp64_publish(status, nit, w, D64_ZERO, D64_ZERO, LP_SOLVER_PRIMAL_SIMPLEX, n, mub, meq, cb, aubb, bubb, aeqb,
-                 beqb, lbb, ubb, xob, db, dual + Int(pw[SW_BATCH]) * 2 * (mub + meq) + bidx * 4 * n, ib)
+                 beqb, lbb, ubb, xob, db, dual.unsafe_offset(Int(pw[unsafe_offset=SW_BATCH]) * 2 * (mub + meq)).unsafe_offset(bidx * 4 * n), ib)
 
 
 @always_inline
@@ -582,45 +582,45 @@ def lp64_publish(status: Int, nit: Int, w: D64, dua: D64, gap: D64, solver: Int,
     # the residuals b - A x on the caller's data (scipy's slack and con), each row folded ascending
     var m = mub + meq
     for i in range(m):  # native data loop (over the constraint rows)
-        var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        var src = aeqb.unsafe_offset((i - mub) * n)  # no conditional expression between two pointers (nf-integrate-1 trap 1)
         var bi = D64_ZERO
         if i < mub:
-            src = aubb + i * n
-            bi = bubb[i]
+            src = aubb.unsafe_offset(i * n)
+            bi = bubb[unsafe_offset=i]
         else:
-            bi = beqb[i - mub]
+            bi = beqb[unsafe_offset=i - mub]
         var acc = D64_ZERO
         for j in range(n):  # native data loop (over row i, ascending)
-            acc = dadd(acc, dmul(src[j], xob[j]))
-        db[m + i] = dcanon(dsub(bi, acc))
+            acc = dadd(acc, dmul(src[unsafe_offset=j], xob[unsafe_offset=j]))
+        db[unsafe_offset=m + i] = dcanon(dsub(bi, acc))
     # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): scipy's lower / upper (its HiGHS result's
     # residual and marginals of the bounds), after every problem's row block (at batch * 2 m + bidx * 4 n): x - lb,
     # ub - x, then the reduced cost r_j = c_j - sum_i A_ub[i, j] lam_i - sum_k A_eq[k, j] nu_k (lam, nu the row
     # marginals above, d fun / d b) split by its sign: d fun / d lb_j = r_j where r_j > 0, d fun / d ub_j = r_j where
     # r_j < 0, else 0 (NaN unless solved, as the rows' marginals). Every fold ascending; one pass per variable
     for j in range(n):  # native data loop (over the variables)
-        bnd[j] = dcanon(dsub(xob[j], lbb[j]))
-        bnd[n + j] = dcanon(dsub(ubb[j], xob[j]))
+        bnd[unsafe_offset=j] = dcanon(dsub(xob[unsafe_offset=j], lbb[unsafe_offset=j]))
+        bnd[unsafe_offset=n + j] = dcanon(dsub(ubb[unsafe_offset=j], xob[unsafe_offset=j]))
         if status == 0:
-            var r = cb[j]
+            var r = cb[unsafe_offset=j]
             for i in range(mub):  # native data loop (over the inequality rows, ascending)
-                r = dsub(r, dmul(aubb[i * n + j], db[i]))
+                r = dsub(r, dmul(aubb[unsafe_offset=i * n + j], db[unsafe_offset=i]))
             for k in range(meq):  # native data loop (over the equality rows, ascending)
-                r = dsub(r, dmul(aeqb[k * n + j], db[mub + k]))
+                r = dsub(r, dmul(aeqb[unsafe_offset=k * n + j], db[unsafe_offset=mub + k]))
             r = dcanon(r)
-            bnd[2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO
-            bnd[3 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
+            bnd[unsafe_offset=2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO
+            bnd[unsafe_offset=3 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
         else:
-            bnd[2 * n + j] = D64_NAN
-            bnd[3 * n + j] = D64_NAN
+            bnd[unsafe_offset=2 * n + j] = D64_NAN
+            bnd[unsafe_offset=3 * n + j] = D64_NAN
     var fun = D64_ZERO
     for j in range(n):  # native data loop (over the variables, ascending)
-        fun = dadd(fun, dmul(cb[j], xob[j]))
-    ib[LI_STATUS] = dfrom_int(LP_SUCCESS if status == 0 else status)
-    ib[LI_ITER] = dfrom_int(nit)
-    ib[LI_FUN] = dcanon(fun)
-    ib[LI_PRI] = dcanon(w)
-    ib[LI_DUA] = dcanon(dua)
-    ib[LI_GAP] = dcanon(gap)
-    ib[LI_RESTARTS] = D64_ZERO
-    ib[LI_SOLVER] = dfrom_int(solver)
+        fun = dadd(fun, dmul(cb[unsafe_offset=j], xob[unsafe_offset=j]))
+    ib[unsafe_offset=LI_STATUS] = dfrom_int(LP_SUCCESS if status == 0 else status)
+    ib[unsafe_offset=LI_ITER] = dfrom_int(nit)
+    ib[unsafe_offset=LI_FUN] = dcanon(fun)
+    ib[unsafe_offset=LI_PRI] = dcanon(w)
+    ib[unsafe_offset=LI_DUA] = dcanon(dua)
+    ib[unsafe_offset=LI_GAP] = dcanon(gap)
+    ib[unsafe_offset=LI_RESTARTS] = D64_ZERO
+    ib[unsafe_offset=LI_SOLVER] = dfrom_int(solver)

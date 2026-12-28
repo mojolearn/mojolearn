@@ -148,7 +148,7 @@ def word_order(b: UInt32) -> UInt64:
 
 @always_inline
 def _wo(f: FP, i: Int) -> UInt64:
-    return word_order(f.bitcast[UInt32]().unsafe_load(i))
+    return word_order(f.unsafe_bitcast[UInt32]().unsafe_load(i))
 
 
 def heap_sort(f: FP, base: Int, n: Int):

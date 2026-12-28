@@ -443,7 +443,7 @@ def mf_det_wide_kernel(
     var tid = Int(thread_idx.x)
     var dd = Int(d)
     var o = c * dd * dd
-    var a = work + o
+    var a = work.unsafe_offset(o)
     var sv = stack_allocation[MF_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var si = stack_allocation[MF_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var z = tid
@@ -463,20 +463,20 @@ def mf_det_wide_kernel(
                 best = v
                 bi = i
             i += MF_TPB
-        sv[tid] = best
-        si[tid] = Int32(bi)
+        sv[unsafe_offset=tid] = best
+        si[unsafe_offset=tid] = Int32(bi)
         dev_barrier()
         var w = MF_TPB // 2
         while w > 0:
             if tid < w:
-                var v2 = sv[tid + w]
-                var i2 = si[tid + w]
-                if v2 > sv[tid] or (v2 == sv[tid] and i2 < si[tid]):
-                    sv[tid] = v2
-                    si[tid] = i2
+                var v2 = sv[unsafe_offset=tid + w]
+                var i2 = si[unsafe_offset=tid + w]
+                if v2 > sv[unsafe_offset=tid] or (v2 == sv[unsafe_offset=tid] and i2 < si[unsafe_offset=tid]):
+                    sv[unsafe_offset=tid] = v2
+                    si[unsafe_offset=tid] = i2
             dev_barrier()
             w //= 2
-        var p = Int(si[0])
+        var p = Int(si[unsafe_offset=0])
         if p >= dd:
             p = k  # every |a_ik| unordered (NaN): _logdet_kern keeps p = k
         if p != k:
@@ -638,20 +638,20 @@ def mf_select_kernel(dist: F32Ptr, mask: I32Ptr, r: Int32, h: Int32, active: I32
                 cnt[Int((im >> UInt32(shift)) & UInt32(15))] += 1
             i += MF_SELECT_TPB
         for b in range(16):
-            sh[tid * 16 + b] = cnt[b]
+            sh[unsafe_offset=tid * 16 + b] = cnt[b]
         barrier()
         if tid < 16:
             var s = Int32(0)
             for t in range(MF_SELECT_TPB):
-                s += sh[t * 16 + tid]
-            sh[tot + tid] = s
+                s += sh[unsafe_offset=t * 16 + tid]
+            sh[unsafe_offset=tot + tid] = s
         barrier()
         var acc = 0
         var dsel = 15
         var found = False
         for b in range(16):
             if not found:
-                var nb = Int(sh[tot + b])
+                var nb = Int(sh[unsafe_offset=tot + b])
                 if acc + nb >= need:
                     dsel = b
                     found = True
@@ -674,18 +674,18 @@ def mf_select_kernel(dist: F32Ptr, mask: I32Ptr, r: Int32, h: Int32, active: I32
             var im = _image(dist.unsafe_load(base + i))
             lt = im < vstar
             eq = 1 if im == vstar else 0
-        sh[scan + tid] = Int32(eq)
+        sh[unsafe_offset=scan + tid] = Int32(eq)
         barrier()
         var off = 1
         while off < MF_SELECT_TPB:
-            var v = sh[scan + tid]
-            var a = sh[scan + tid - off] if tid >= off else Int32(0)
+            var v = sh[unsafe_offset=scan + tid]
+            var a = sh[unsafe_offset=scan + tid - off] if tid >= off else Int32(0)
             barrier()
-            sh[scan + tid] = v + a
+            sh[unsafe_offset=scan + tid] = v + a
             barrier()
             off *= 2
-        var rank = Int(sh[scan + tid]) - eq
-        var total = Int(sh[scan + MF_SELECT_TPB - 1])
+        var rank = Int(sh[unsafe_offset=scan + tid]) - eq
+        var total = Int(sh[unsafe_offset=scan + MF_SELECT_TPB - 1])
         if valid:
             var take = lt or (eq == 1 and done + rank < need)
             mask.unsafe_store(base + i, Int32(1) if take else Int32(0))
@@ -939,7 +939,7 @@ def _mma_covariance(ctx: DeviceContext, ph: MfPhase, dx: DeviceBuffer[DType.floa
             Int32(ph.per), Int32(ph.ident), Int32(ph.h), Int32(1), Int32(par), Int32(0), Int32(c0),
             grid_dim=_blocks(cn*ph.h*d), block_dim=MF_TPB,
         )
-        var out = _f(ph.mm_out) + c0*d*d
+        var out = _f(ph.mm_out).unsafe_offset(c0*d*d)
         # TOMBSTONE: MOJOLEARN_MCD_ORDERED_COV (the ordered raw covariance arm) deleted 2026-11-08 by 65b756872d; code recoverable at 41ffcec665.
         # Restore: git apply experiments/removed/MOJOLEARN_MCD_ORDERED_COV.patch
         if one:
@@ -947,7 +947,7 @@ def _mma_covariance(ctx: DeviceContext, ph: MfPhase, dx: DeviceBuffer[DType.floa
                                     cn, ph.r*d, ph.r*d, d*d, gate, False)
         else:
             launch_gemm_mma_batched(ctx, _f(ph.mm_x), _f(ph.mm_x), out, d, ph.h, d, True, False,
-                                    cn, ph.r*d, ph.r*d, d*d, gate + c0, False)
+                                    cn, ph.r*d, ph.r*d, d*d, gate.unsafe_offset(c0), False)
         c0 += cn
     ctx.enqueue_function[mc_publish_matrix_kernel](
         _f(ph.mm_out), _f(ph.cov1) if par == 1 else _f(ph.cov0), gate,
@@ -976,10 +976,10 @@ def _mma_distance(ctx: DeviceContext, ph: MfPhase, dx: DeviceBuffer[DType.float3
             launch_gemm_mma_batched(ctx, _f(ph.mm_x), _f(ph.pm), _f(ph.mm_y), ph.r, d, d, False, False,
                                     cn, ph.r*d, d*d, ph.r*d, _i(ph.active), use_fin)
         else:
-            launch_gemm_mma_batched(ctx, _f(ph.mm_x), _f(ph.pm) + c0*d*d, _f(ph.mm_y), ph.r, d, d, False, False,
-                                    cn, ph.r*d, d*d, ph.r*d, _i(ph.active) + c0, use_fin)
+            launch_gemm_mma_batched(ctx, _f(ph.mm_x), _f(ph.pm).unsafe_offset(c0*d*d), _f(ph.mm_y), ph.r, d, d, False, False,
+                                    cn, ph.r*d, d*d, ph.r*d, _i(ph.active).unsafe_offset(c0), use_fin)
         ctx.enqueue_function[mc_mahal_reduce_kernel](
-            _f(ph.mm_x), _f(ph.mm_y), _f(ph.dist) + c0*ph.r, _i(ph.active) + c0, _i(err),
+            _f(ph.mm_x), _f(ph.mm_y), _f(ph.dist).unsafe_offset(c0*ph.r), _i(ph.active).unsafe_offset(c0), _i(err),
             Int32(cn), Int32(ph.r), Int32(d), Int32(1 if use_fin else 0),
             grid_dim=_blocks(cn*ph.r), block_dim=MF_TPB,
         )
@@ -1001,9 +1001,9 @@ def _compat_pinvh(ctx: DeviceContext, ph: MfPhase, cov: F32Ptr, d: Int,
             if c0 > 0:
                 ctx.synchronize()
             ctx.enqueue_function[mc_pinvh_kernel[MCD_BATCH_MMA, MF_WIDE_DMAX, MCD_DEFLATE]](
-                cov + c0 * dd2, _f(ph.wa) + c0 * dd2, _f(ph.wv) + c0 * dd2, _f(ph.pm) + c0 * dd2,
-                Int32(cn), Int32(d), _i(ph.active) + c0, _i(ph.needp) + c0,
-                _i(err), _f(ph.mm_v) + c0 * dd2, _f(ph.mm_vw) + c0 * dd2, _i(ph.mm_ran) + c0,
+                cov.unsafe_offset(c0 * dd2), _f(ph.wa).unsafe_offset(c0 * dd2), _f(ph.wv).unsafe_offset(c0 * dd2), _f(ph.pm).unsafe_offset(c0 * dd2),
+                Int32(cn), Int32(d), _i(ph.active).unsafe_offset(c0), _i(ph.needp).unsafe_offset(c0),
+                _i(err), _f(ph.mm_v).unsafe_offset(c0 * dd2), _f(ph.mm_vw).unsafe_offset(c0 * dd2), _i(ph.mm_ran).unsafe_offset(c0),
                 grid_dim=cn, block_dim=MF_TPB,
             )
             c0 += cn
@@ -1032,8 +1032,8 @@ def _det(ctx: DeviceContext, ph: MfPhase, d: Int, s: Int, err: DeviceBuffer[DTyp
             if c0 > 0:
                 ctx.synchronize()
             ctx.enqueue_function[mf_det_wide_kernel](
-                cv + c0 * dd2, _f(ph.wa) + c0 * dd2, dt + c0, dp + c0, Int32(cn), Int32(d), Int32(s),
-                Int32(ph.n_iter), _i(ph.active) + c0, _i(ph.needp) + c0, _i(ph.fin) + c0, _i(err),
+                cv.unsafe_offset(c0 * dd2), _f(ph.wa).unsafe_offset(c0 * dd2), dt.unsafe_offset(c0), dp.unsafe_offset(c0), Int32(cn), Int32(d), Int32(s),
+                Int32(ph.n_iter), _i(ph.active).unsafe_offset(c0), _i(ph.needp).unsafe_offset(c0), _i(ph.fin).unsafe_offset(c0), _i(err),
                 grid_dim=cn, block_dim=MF_TPB,
             )
             c0 += cn
@@ -1412,7 +1412,7 @@ def fast_mcd_fast(
             _rank(ctx, pa, keep_a, order_a)
             ctx.enqueue_function[mf_handoff_kernel](
                 _i(order_a), _i(pa.fin), _f(pa.loc0), _f(pa.loc1), _f(pa.cov0), _f(pa.cov1),
-                _f(bloc) + s0 * keep_a * d, _f(bcov) + s0 * keep_a * d * d, Int32(sg * keep_a), Int32(d),
+                _f(bloc).unsafe_offset(s0 * keep_a * d), _f(bcov).unsafe_offset(s0 * keep_a * d * d), Int32(sg * keep_a), Int32(d),
                 grid_dim=_blocks(sg * keep_a * (d + d * d)), block_dim=MF_TPB,
             )
             ctx.synchronize()
@@ -1471,11 +1471,11 @@ def fast_mcd_fast(
                 _rank(ctx, pb, kb, order_g)
                 ctx.enqueue_function[mf_handoff_kernel](
                     _i(order_g), _i(pb.fin), _f(pb.loc0), _f(pb.loc1), _f(pb.cov0), _f(pb.cov1),
-                    _f(floc) + nf * d, _f(fcov) + nf * d * d, Int32(kb), Int32(d),
+                    _f(floc).unsafe_offset(nf * d), _f(fcov).unsafe_offset(nf * d * d), Int32(kb), Int32(d),
                     grid_dim=_blocks(kb * (d + d * d)), block_dim=MF_TPB,
                 )
                 ctx.enqueue_function[mf_take_det_kernel](
-                    _i(order_g), _i(pb.fin), _f(pb.det0), _f(pb.det1), Int32(c0), _f(fdet) + nf, _i(fidx) + nf,
+                    _i(order_g), _i(pb.fin), _f(pb.det0), _f(pb.det1), Int32(c0), _f(fdet).unsafe_offset(nf), _i(fidx).unsafe_offset(nf),
                     Int32(kb), grid_dim=_blocks(kb), block_dim=MF_TPB,
                 )
                 ctx.synchronize()

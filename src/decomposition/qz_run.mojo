@@ -55,8 +55,8 @@ def _host_eye(z: F32Ptr, n: Int):
 
 def _host_factor(h: F32Ptr, t: F32Ptr, q: F32Ptr, n: Int, wantq: Bool, rf: F32Ptr):
     """B = Q T, A = Q H. rf: the reflector, n running sums for each of H and T, tau."""
-    var sums = rf + n
-    var tau_at = rf + 3 * n
+    var sums = rf.unsafe_offset(n)
+    var tau_at = rf.unsafe_offset(3 * n)
     for k in range(n - 1):  # driver-loop: over the factorization's steps (each reflector reads the last one's answer)
         ge_house(t, rf, tau_at, n, k, k)
         var tau = tau_at.unsafe_load(0)
@@ -71,13 +71,13 @@ def _host_factor(h: F32Ptr, t: F32Ptr, q: F32Ptr, n: Int, wantq: Bool, rf: F32Pt
             var hi = min(lo + chunk, n)
             ge_house_columns(h, rf, tau, n, k, lo, hi, sums)
             if max(lo, k + 1) < hi:
-                ge_house_columns(t, rf, tau, n, k, max(lo, k + 1), hi, sums + n)
+                ge_house_columns(t, rf, tau, n, k, max(lo, k + 1), hi, sums.unsafe_offset(n))
 
         host_parallelize(columns, tasks)
         if wantq:
 
             def rows(r: Int) {imm q, imm rf, imm tau, imm n, imm k}:
-                ge_house_line(q + r * n, 1, rf, tau, n, k)
+                ge_house_line(q.unsafe_offset(r * n), 1, rf, tau, n, k)
 
             host_parallelize(rows, n, 4 * m * n)
 
@@ -100,7 +100,7 @@ def _host_reduce(h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, n: Int, wantq: Bool
         if wantq:
 
             def q_rows(r: Int) {imm q, imm n, imm j, imm rf}:
-                gq_left_line(q + r * n, 1, n - 1, j, rf)
+                gq_left_line(q.unsafe_offset(r * n), 1, n - 1, j, rf)
 
             host_parallelize(q_rows, n, 10 * m * n)
         gq_right_chain(t, n, j, rf)
@@ -116,8 +116,8 @@ def _host_thresholds(h: F32Ptr, t: F32Ptr, hs: F32Ptr, ts: F32Ptr, n: Int, rf: F
     """`gq_thresholds`, the rows' sums of squares in hs and ts."""
 
     def squares(r: Int) {imm h, imm t, imm hs, imm ts, imm n}:
-        hs.unsafe_store(r, gq_square_sum(h + r * n, n))
-        ts.unsafe_store(r, gq_square_sum(t + r * n, n))
+        hs.unsafe_store(r, gq_square_sum(h.unsafe_offset(r * n), n))
+        ts.unsafe_store(r, gq_square_sum(t.unsafe_offset(r * n), n))
 
     host_parallelize(squares, n, 2 * n * n)
     gq_thresholds(hs, ts, n, rf)
@@ -187,8 +187,8 @@ def _host_vectors[LEFT: Bool, REAL: Bool](run: GeRun, h: F32Ptr, t: F32Ptr, z: F
                         imm cells}:
         var b = u // n
         var at = b * n
-        gq_vector_unit[LEFT, REAL](u - at, n, h + b * cells, t + b * cells, z + b * cells, x + u * 2 * n, zero, ar + at,
-                                   ai + at, be + at, block + at, dst + width * b * cells)
+        gq_vector_unit[LEFT, REAL](u - at, n, h.unsafe_offset(b * cells), t.unsafe_offset(b * cells), z.unsafe_offset(b * cells), x.unsafe_offset(u * 2 * n), zero, ar.unsafe_offset(at),
+                                   ai.unsafe_offset(at), be.unsafe_offset(at), block.unsafe_offset(at), dst.unsafe_offset(width * b * cells))
 
     host_parallelize(vector, total, 5 * cells * total)
     _ = len(scratch)  # read through its pointer by the tasks above
@@ -206,8 +206,8 @@ def _host_answers(run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, zero: 
 
     def values(u: Int) {imm n, imm rows, imm ar, imm ai, imm be, imm ea, imm eb, imm st, imm homogeneous, imm w}:
         var b = u // n
-        gq_value_unit(u - b * n, n, ar + b * n, ai + b * n, be + b * n, Int(ea.unsafe_load(b)), Int(eb.unsafe_load(b)),
-                      st.unsafe_load(b * GE_STATE + GE_ST_COMPLEX) != Int32(0), homogeneous, w + 2 * rows * b * n)
+        gq_value_unit(u - b * n, n, ar.unsafe_offset(b * n), ai.unsafe_offset(b * n), be.unsafe_offset(b * n), Int(ea.unsafe_load(b)), Int(eb.unsafe_load(b)),
+                      st.unsafe_load(b * GE_STATE + GE_ST_COMPLEX) != Int32(0), homogeneous, w.unsafe_offset(2 * rows * b * n))
 
     host_parallelize(values, units, 4 * units)
     if not found:
@@ -268,22 +268,22 @@ def gq_run_host[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises:
 
     def pencil(b: Int) {imm src_a, imm src_b, imm h, imm t, imm q, imm z, imm ar, imm ai, imm be, imm rf, imm ea, imm eb,
                         imm block, imm st, imm n, imm cells, imm wantq, imm wantz}:
-        var hb = h + b * cells
-        var tb = t + b * cells
-        var qb = q + b * cells if wantq else q
-        var zb = z + b * cells if wantz else z
-        var work = rf + b * gq_work_words(n)
-        ea.unsafe_store(b, Int32(_host_prepare(src_a + b * cells, hb, n, work)))
-        eb.unsafe_store(b, Int32(_host_prepare(src_b + b * cells, tb, n, work)))
+        var hb = h.unsafe_offset(b * cells)
+        var tb = t.unsafe_offset(b * cells)
+        var qb = q.unsafe_offset(b * cells) if wantq else q
+        var zb = z.unsafe_offset(b * cells) if wantz else z
+        var work = rf.unsafe_offset(b * gq_work_words(n))
+        ea.unsafe_store(b, Int32(_host_prepare(src_a.unsafe_offset(b * cells), hb, n, work)))
+        eb.unsafe_store(b, Int32(_host_prepare(src_b.unsafe_offset(b * cells), tb, n, work)))
         if wantq:
             _host_eye(qb, n)
         if wantz:
             _host_eye(zb, n)
         _host_factor(hb, tb, qb, n, wantq, work)
         _host_reduce(hb, tb, qb, zb, n, wantq, wantz, work)
-        _host_thresholds(hb, tb, ar + b * n, ai + b * n, n, work)
-        _host_iterate(hb, tb, qb, zb, n, wantq, wantz, ar + b * n, ai + b * n, be + b * n, block + b * n,
-                      st + b * GE_STATE, work)
+        _host_thresholds(hb, tb, ar.unsafe_offset(b * n), ai.unsafe_offset(b * n), n, work)
+        _host_iterate(hb, tb, qb, zb, n, wantq, wantz, ar.unsafe_offset(b * n), ai.unsafe_offset(b * n), be.unsafe_offset(b * n), block.unsafe_offset(b * n),
+                      st.unsafe_offset(b * GE_STATE), work)
 
     host_parallelize(pencil, nb, 40 * n * total)
     var found = _settle(run, stl)
@@ -312,8 +312,8 @@ def gq_run_host[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises:
 def gqk_house_kernel(t: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, nb: Int64):
     var b = _gid()
     if b < Int(nb):
-        var work = rf + b * gq_work_words(Int(n))
-        ge_house(t + b * Int(n) * Int(n), work, work + 3 * Int(n), Int(n), Int(k), Int(k))
+        var work = rf.unsafe_offset(b * gq_work_words(Int(n)))
+        ge_house(t.unsafe_offset(b * Int(n) * Int(n)), work, work.unsafe_offset(3 * Int(n)), Int(n), Int(k), Int(k))
 
 
 def gqk_house_lines_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, rf: F32Ptr, n_in: Int64, k: Int64, lines: Int64,
@@ -324,27 +324,27 @@ def gqk_house_lines_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, rf: F32Ptr, n_in: In
         var n = Int(n_in)
         var b = i // Int(lines)
         var u = i - b * Int(lines)
-        var work = rf + b * gq_work_words(n)
+        var work = rf.unsafe_offset(b * gq_work_words(n))
         var tau = work.unsafe_load(3 * n)
         if tau == Float32(0.0) or (u >= n and u <= n + Int(k)):
             return
         if u < n:
-            ge_house_line(h + (b * n * n + u), n, work, tau, n, Int(k))
+            ge_house_line(h.unsafe_offset(b * n * n + u), n, work, tau, n, Int(k))
         elif u < 2 * n:
-            ge_house_line(t + (b * n * n + u - n), n, work, tau, n, Int(k))
+            ge_house_line(t.unsafe_offset(b * n * n + u - n), n, work, tau, n, Int(k))
         else:
-            ge_house_line(q + (b * n * n + (u - 2 * n) * n), 1, work, tau, n, Int(k))
+            ge_house_line(q.unsafe_offset(b * n * n + (u - 2 * n) * n), 1, work, tau, n, Int(k))
 
 
 def gqk_chain_kernel(h: F32Ptr, t: F32Ptr, rf: F32Ptr, n: Int64, j: Int64, right: Int32, nb: Int64):
     """The lead of a column's row rotations (right 0), or of its column rotations."""
     var b = _gid()
     if b < Int(nb):
-        var work = rf + b * gq_work_words(Int(n))
+        var work = rf.unsafe_offset(b * gq_work_words(Int(n)))
         if right == Int32(0):
-            gq_left_chain(h + b * Int(n) * Int(n), Int(n), Int(j), work)
+            gq_left_chain(h.unsafe_offset(b * Int(n) * Int(n)), Int(n), Int(j), work)
         else:
-            gq_right_chain(t + b * Int(n) * Int(n), Int(n), Int(j), work)
+            gq_right_chain(t.unsafe_offset(b * Int(n) * Int(n)), Int(n), Int(j), work)
 
 
 def gqk_left_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, rf: F32Ptr, n: Int64, j: Int64, lines: Int64, total: Int64):
@@ -354,8 +354,8 @@ def gqk_left_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, rf: F32Ptr, n: Int64, j: In
         var at = b * Int(n) * Int(n)
         var qb = q
         if Int(lines) > 2 * Int(n):
-            qb = q + at
-        gq_reduce_left_unit(i - b * Int(lines), Int(n), Int(j), h + at, t + at, qb, rf + b * gq_work_words(Int(n)))
+            qb = q.unsafe_offset(at)
+        gq_reduce_left_unit(i - b * Int(lines), Int(n), Int(j), h.unsafe_offset(at), t.unsafe_offset(at), qb, rf.unsafe_offset(b * gq_work_words(Int(n))))
 
 
 def gqk_right_kernel(h: F32Ptr, t: F32Ptr, z: F32Ptr, rf: F32Ptr, n: Int64, j: Int64, lines: Int64, total: Int64):
@@ -365,21 +365,21 @@ def gqk_right_kernel(h: F32Ptr, t: F32Ptr, z: F32Ptr, rf: F32Ptr, n: Int64, j: I
         var at = b * Int(n) * Int(n)
         var zb = z
         if Int(lines) > 2 * Int(n):
-            zb = z + at
-        gq_reduce_right_unit(i - b * Int(lines), Int(n), Int(j), h + at, t + at, zb, rf + b * gq_work_words(Int(n)))
+            zb = z.unsafe_offset(at)
+        gq_reduce_right_unit(i - b * Int(lines), Int(n), Int(j), h.unsafe_offset(at), t.unsafe_offset(at), zb, rf.unsafe_offset(b * gq_work_words(Int(n))))
 
 
 def gqk_squares_kernel(h: F32Ptr, t: F32Ptr, hs: F32Ptr, ts: F32Ptr, n: Int64, units: Int64):
     var r = _gid()
     if r < Int(units):
-        hs.unsafe_store(r, gq_square_sum(h + r * Int(n), Int(n)))
-        ts.unsafe_store(r, gq_square_sum(t + r * Int(n), Int(n)))
+        hs.unsafe_store(r, gq_square_sum(h.unsafe_offset(r * Int(n)), Int(n)))
+        ts.unsafe_store(r, gq_square_sum(t.unsafe_offset(r * Int(n)), Int(n)))
 
 
 def gqk_thresholds_kernel(hs: F32Ptr, ts: F32Ptr, rf: F32Ptr, n: Int64, nb: Int64):
     var b = _gid()
     if b < Int(nb):
-        gq_thresholds(hs + b * Int(n), ts + b * Int(n), Int(n), rf + b * gq_work_words(Int(n)))
+        gq_thresholds(hs.unsafe_offset(b * Int(n)), ts.unsafe_offset(b * Int(n)), Int(n), rf.unsafe_offset(b * gq_work_words(Int(n))))
 
 
 def gqk_round_kernel(h: F32Ptr, t: F32Ptr, ar: F32Ptr, ai: F32Ptr, be: F32Ptr, block: I32Ptr, st: I32Ptr, rf: F32Ptr,
@@ -387,8 +387,8 @@ def gqk_round_kernel(h: F32Ptr, t: F32Ptr, ar: F32Ptr, ai: F32Ptr, be: F32Ptr, b
     """One block per pencil: its threads share the round's columns (dev_barrier between the batches)."""
     var b = Int(block_idx.x)
     var at = b * Int(n)
-    gq_round(Int(thread_idx.x), GE_TEAM, h + at * Int(n), t + at * Int(n), Int(n), ar + at, ai + at, be + at, block + at,
-             st + b * GE_STATE, rf + b * gq_work_words(Int(n)))
+    gq_round(Int(thread_idx.x), GE_TEAM, h.unsafe_offset(at * Int(n)), t.unsafe_offset(at * Int(n)), Int(n), ar.unsafe_offset(at), ai.unsafe_offset(at), be.unsafe_offset(at), block.unsafe_offset(at),
+             st.unsafe_offset(b * GE_STATE), rf.unsafe_offset(b * gq_work_words(Int(n))))
 
 
 def gqk_far_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64, wantq: Int32,
@@ -400,8 +400,8 @@ def gqk_far_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F
         var at = b * Int(n) * Int(n)
         var left = wantq != Int32(0)
         var right = wantz != Int32(0)
-        gq_far_unit[GE_STEPS](Int(first) + i - b * Int(lines), Int(n), h + at, t + at, q + (at if left else 0),
-                              z + (at if right else 0), st + b * GE_STATE, rf + b * gq_work_words(Int(n)),
+        gq_far_unit[GE_STEPS](Int(first) + i - b * Int(lines), Int(n), h.unsafe_offset(at), t.unsafe_offset(at), q.unsafe_offset(at if left else 0),
+                              z.unsafe_offset(at if right else 0), st.unsafe_offset(b * GE_STATE), rf.unsafe_offset(b * gq_work_words(Int(n))),
                               left or right, left, right)
 
 
@@ -412,9 +412,9 @@ def gqk_values_kernel(ar: F32Ptr, ai: F32Ptr, be: F32Ptr, ea: I32Ptr, eb: I32Ptr
         var b = u // Int(n)
         var at = b * Int(n)
         var rows = 2 if homogeneous != Int32(0) else 1
-        gq_value_unit(u - at, Int(n), ar + at, ai + at, be + at, Int(ea.unsafe_load(b)), Int(eb.unsafe_load(b)),
+        gq_value_unit(u - at, Int(n), ar.unsafe_offset(at), ai.unsafe_offset(at), be.unsafe_offset(at), Int(ea.unsafe_load(b)), Int(eb.unsafe_load(b)),
                       st.unsafe_load(b * GE_STATE + GE_ST_COMPLEX) != Int32(0), homogeneous != Int32(0),
-                      w + 2 * rows * at)
+                      w.unsafe_offset(2 * rows * at))
 
 
 def gqk_vector_kernel[LEFT: Bool, REAL: Bool](h: F32Ptr, t: F32Ptr, z: F32Ptr, x: F32Ptr, zero: I32Ptr, ar: F32Ptr,
@@ -426,8 +426,8 @@ def gqk_vector_kernel[LEFT: Bool, REAL: Bool](h: F32Ptr, t: F32Ptr, z: F32Ptr, x
         var at = b * Int(n)
         var cells = at * Int(n)
         comptime width = 1 if REAL else 2
-        gq_vector_unit[LEFT, REAL](u - at, Int(n), h + cells, t + cells, z + cells, x + u * 2 * Int(n), zero, ar + at,
-                                   ai + at, be + at, block + at, vec + width * cells)
+        gq_vector_unit[LEFT, REAL](u - at, Int(n), h.unsafe_offset(cells), t.unsafe_offset(cells), z.unsafe_offset(cells), x.unsafe_offset(u * 2 * Int(n)), zero, ar.unsafe_offset(at),
+                                   ai.unsafe_offset(at), be.unsafe_offset(at), block.unsafe_offset(at), vec.unsafe_offset(width * cells))
 
 
 def _launch_vectors[LEFT: Bool](ctx: DeviceContext, real: Bool, h: F32Ptr, t: F32Ptr, z: F32Ptr, x: F32Ptr,

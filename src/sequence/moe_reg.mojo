@@ -141,15 +141,15 @@ def moe_hidden_reg_kernel(
             var xv = Float32(0.0)
             if tc < cnt and ltok[l] >= 0:
                 xv = ld(x, ltok[l] * D + d0 + tc)
-            xs[tc * RMP + tr + RS * l] = xv
+            xs[unsafe_offset=tc * RMP + tr + RS * l] = xv
             var f = q0 + tr + RS * l
             var gv = Float32(0.0)
             var uv = Float32(0.0)
             if tc < cnt and f < F:
                 gv = ld(gu, (e * 2 * F + f) * D + d0 + tc)
                 uv = ld(gu, (e * 2 * F + F + f) * D + d0 + tc)
-            gs[tc * RNP + tr + RS * l] = gv
-            us[tc * RNP + tr + RS * l] = uv
+            gs[unsafe_offset=tc * RNP + tr + RS * l] = gv
+            us[unsafe_offset=tc * RNP + tr + RS * l] = uv
         barrier()
         if cnt == RK:
             comptime for i in range(RK):
@@ -157,9 +157,9 @@ def moe_hidden_reg_kernel(
                 var gb = Array[Float32, RC](fill=Float32(0.0))
                 var ub = Array[Float32, RC](fill=Float32(0.0))
                 comptime for c in range(RC):
-                    av[c] = xs[i * RMP + tr + RS * c]
-                    gb[c] = gs[i * RNP + tc + RS * c]
-                    ub[c] = us[i * RNP + tc + RS * c]
+                    av[c] = xs[unsafe_offset=i * RMP + tr + RS * c]
+                    gb[c] = gs[unsafe_offset=i * RNP + tc + RS * c]
+                    ub[c] = us[unsafe_offset=i * RNP + tc + RS * c]
                 comptime for a in range(RC):
                     comptime for b in range(RC):
                         g[a * RC + b] = fma3(av[a], gb[b], g[a * RC + b])
@@ -170,9 +170,9 @@ def moe_hidden_reg_kernel(
                 var gb = Array[Float32, RC](fill=Float32(0.0))
                 var ub = Array[Float32, RC](fill=Float32(0.0))
                 comptime for c in range(RC):
-                    av[c] = xs[i * RMP + tr + RS * c]
-                    gb[c] = gs[i * RNP + tc + RS * c]
-                    ub[c] = us[i * RNP + tc + RS * c]
+                    av[c] = xs[unsafe_offset=i * RMP + tr + RS * c]
+                    gb[c] = gs[unsafe_offset=i * RNP + tc + RS * c]
+                    ub[c] = us[unsafe_offset=i * RNP + tc + RS * c]
                 comptime for a in range(RC):
                     comptime for b in range(RC):
                         g[a * RC + b] = fma3(av[a], gb[b], g[a * RC + b])
@@ -226,20 +226,20 @@ def moe_out_reg_kernel(
             var hv = Float32(0.0)
             if tc < cnt and lpair[l] >= 0:
                 hv = ld(h, lpair[l] * F + f0 + tc)
-            hs[tc * RMP + tr + RS * l] = hv
+            hs[unsafe_offset=tc * RMP + tr + RS * l] = hv
             var d = q0 + tr + RS * l
             var wv = Float32(0.0)
             if tc < cnt and d < D:
                 wv = ld(dn, (e * D + d) * F + f0 + tc)
-            ws[tc * RNP + tr + RS * l] = wv
+            ws[unsafe_offset=tc * RNP + tr + RS * l] = wv
         barrier()
         if cnt == RK:
             comptime for i in range(RK):
                 var av = Array[Float32, RC](fill=Float32(0.0))
                 var bv = Array[Float32, RC](fill=Float32(0.0))
                 comptime for c in range(RC):
-                    av[c] = hs[i * RMP + tr + RS * c]
-                    bv[c] = ws[i * RNP + tc + RS * c]
+                    av[c] = hs[unsafe_offset=i * RMP + tr + RS * c]
+                    bv[c] = ws[unsafe_offset=i * RNP + tc + RS * c]
                 comptime for a in range(RC):
                     comptime for b in range(RC):
                         acc[a * RC + b] = fma3(av[a], bv[b], acc[a * RC + b])
@@ -248,8 +248,8 @@ def moe_out_reg_kernel(
                 var av = Array[Float32, RC](fill=Float32(0.0))
                 var bv = Array[Float32, RC](fill=Float32(0.0))
                 comptime for c in range(RC):
-                    av[c] = hs[i * RMP + tr + RS * c]
-                    bv[c] = ws[i * RNP + tc + RS * c]
+                    av[c] = hs[unsafe_offset=i * RMP + tr + RS * c]
+                    bv[c] = ws[unsafe_offset=i * RNP + tc + RS * c]
                 comptime for a in range(RC):
                     comptime for b in range(RC):
                         acc[a * RC + b] = fma3(av[a], bv[b], acc[a * RC + b])
@@ -289,7 +289,7 @@ def moe_logits_reg_kernel(x: FP, wg: FP, logits: FP, n_tok: Int32, d_model: Int3
             var v = Float32(0.0)
             if col < cnt and t0 + row < T:
                 v = ld(x, (t0 + row) * D + d0 + col)
-            xs[q] = v
+            xs[unsafe_offset=q] = v
             q += RT
         q = tid
         while q < En * RLK:
@@ -298,12 +298,12 @@ def moe_logits_reg_kernel(x: FP, wg: FP, logits: FP, n_tok: Int32, d_model: Int3
             var v = Float32(0.0)
             if col < cnt:
                 v = ld(wg, row * D + d0 + col)
-            wsh[q] = v
+            wsh[unsafe_offset=q] = v
             q += RT
         barrier()
         if live:
             for i in range(cnt):
-                acc = fma3(xs[tl * RLK + i], wsh[e * RLK + i], acc)
+                acc = fma3(xs[unsafe_offset=tl * RLK + i], wsh[unsafe_offset=e * RLK + i], acc)
         barrier()
         d0 += RLK
     if live:
@@ -362,7 +362,7 @@ def moe_group_zero_kernel(cnt: FP, n_experts: Int32):
     """counts[0..E) and cursors[E..2E) to zero (int32 words)."""
     var i = Int(thread_idx.x)
     if i < 2 * Int(n_experts):
-        cnt.bitcast[Int32]().unsafe_store(i, Int32(0))
+        cnt.unsafe_bitcast[Int32]().unsafe_store(i, Int32(0))
 
 
 def moe_group_count_kernel(sel: FP, cnt: FP, n_pairs: Int32):
@@ -370,7 +370,7 @@ def moe_group_count_kernel(sel: FP, cnt: FP, n_pairs: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_pairs):
         var e = Int(sel.unsafe_load(i))
-        _ = Atomic.fetch_add(cnt.bitcast[Int32]() + e, Int32(1))
+        _ = Atomic.fetch_add(cnt.unsafe_bitcast[Int32]().unsafe_offset(e), Int32(1))
 
 
 def moe_group_offsets_kernel(cnt: FP, poff: FP, n_experts: Int32):
@@ -378,7 +378,7 @@ def moe_group_offsets_kernel(cnt: FP, poff: FP, n_experts: Int32):
     var e = Int(thread_idx.x)
     var En = Int(n_experts)
     if e <= En:
-        var ci = cnt.bitcast[Int32]()
+        var ci = cnt.unsafe_bitcast[Int32]()
         var s = 0
         for j in range(e):
             s += Int(ci.unsafe_load(j))
@@ -390,5 +390,5 @@ def moe_group_scatter_kernel(sel: FP, cnt: FP, poff: FP, order: FP, n_pairs: Int
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_pairs):
         var e = Int(sel.unsafe_load(i))
-        var slot = Atomic.fetch_add(cnt.bitcast[Int32]() + Int(n_experts) + e, Int32(1))
+        var slot = Atomic.fetch_add(cnt.unsafe_bitcast[Int32]().unsafe_offset(Int(n_experts)).unsafe_offset(e), Int32(1))
         order.unsafe_store(Int(poff.unsafe_load(e)) + Int(slot), Float32(i))

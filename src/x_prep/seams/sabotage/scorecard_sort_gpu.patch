@@ -9,5 +9,5 @@ diff --git a/x_prep/scorecard_device.mojo b/x_prep/scorecard_device.mojo
 +    ev += 1
 +    mt += 1
      var o = t * SC_TAIL_WORDS
-     part[o] = Int32(cnt)
-     part[o + 1] = Int32(ev)
+     part[unsafe_offset=o] = Int32(cnt)
+     part[unsafe_offset=o + 1] = Int32(ev)

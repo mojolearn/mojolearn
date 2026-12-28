@@ -103,7 +103,7 @@ def _ecv_means_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: FP):
     var j = g % (dd + 1)
     var fold = _fold_of(p, lay.f_n)
     var fi = ldi(ip, 1) != 0
-    var fid = y + nn
+    var fid = y.unsafe_offset(nn)
     var base = lay.prep(p)
     var rows = ecv_rows(fid, nn, fold)
     if j < dd:
@@ -133,7 +133,7 @@ def _ecv_gram_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: FP):
     var p = g // per
     var c = g % per
     var fold = _fold_of(p, lay.f_n)
-    var fid = y + nn
+    var fid = y.unsafe_offset(nn)
     var base = lay.prep(p)
     var gg = base + dd
     var q = gg + dd * dd
@@ -209,7 +209,7 @@ def _ecv_path_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     var r = Int(block_idx.x)
     var f = r // lay.l_n
     var l = r % lay.l_n
-    var t = team_at(Int(thread_idx.x), Int(block_dim.x), tw + r * TEAM_SLOTS, 0, 0, 0)
+    var t = team_at(Int(thread_idx.x), Int(block_dim.x), tw.unsafe_offset(r * TEAM_SLOTS), 0, 0, 0)
     var base = lay.prep(f)
     var gg = base + dd
     var q = gg + dd * dd
@@ -263,7 +263,7 @@ def _ecv_score_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, res: FP, ew
     var l = r % lay.l_n
     var n_te = nn - Int(ld(ew, lay.prep(f) + 2 * dd + dd * dd + 2))
     var o = lay.path(r) + 2 * dd + k * (dd + 1)
-    var acc = ecv_held_sse(x, y, y + nn, nn, dd, f, ew, o)
+    var acc = ecv_held_sse(x, y, y.unsafe_offset(nn), nn, dd, f, ew, o)
     var mse = dd + 4 + lay.l_n * lay.a_n
     st(res, mse + (l * lay.a_n + k) * lay.f_n + f, fd(acc, i2f(n_te)) if n_te > 0 else Float32(0))
 
@@ -285,7 +285,7 @@ def ecv_means_w_kernel(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: FP, wf: IP,
     if g < (lay.f_n + 1) * (dd + 1):
         var p = g // (dd + 1)
         var base = lay.prep(p)
-        ecv_w_mean_cell(x, y, nn, dd, y + nn, _fold_of(p, lay.f_n), ldi(ip, 1) != 0, ew, base,
+        ecv_w_mean_cell(x, y, nn, dd, y.unsafe_offset(nn), _fold_of(p, lay.f_n), ldi(ip, 1) != 0, ew, base,
                         base + 2 * dd + dd * dd, g % (dd + 1))
     witness_end(wf, woff, nonce)
 
@@ -303,7 +303,7 @@ def ecv_gram_w_kernel(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: FP, wf: IP, 
         var base = lay.prep(p)
         var gg = base + dd
         var q = gg + dd * dd
-        ecv_w_gram_cell(x, y, nn, dd, y + nn, _fold_of(p, lay.f_n), ew, base, gg, q, q + dd, g % per)
+        ecv_w_gram_cell(x, y, nn, dd, y.unsafe_offset(nn), _fold_of(p, lay.f_n), ew, base, gg, q, q + dd, g % per)
     witness_end(wf, woff, nonce)
 
 
@@ -322,7 +322,7 @@ def ecv_score_w_kernel(x: FP, y: FP, n: Int32, d: Int32, ip: IP, res: FP, ew: FP
         var l = r % lay.l_n
         var o = lay.path(r) + 2 * dd + k * (dd + 1)
         var mse = dd + 4 + lay.l_n * lay.a_n
-        st(res, mse + (l * lay.a_n + k) * lay.f_n + f, ecv_w_held(x, y, y + 2 * nn, y + nn, nn, dd, f, ew, o))
+        st(res, mse + (l * lay.a_n + k) * lay.f_n + f, ecv_w_held(x, y, y.unsafe_offset(2 * nn), y.unsafe_offset(nn), nn, dd, f, ew, o))
     witness_end(wf, woff, nonce)
 
 
@@ -372,10 +372,10 @@ def _ecv_score_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, res:
             barrier()
             var base = (lo + r0) * dd
             for u in range(tid, cnt * dd, ECV_SNT):
-                xs[u] = ld(x, base + u)
+                xs[unsafe_offset=u] = ld(x, base + u)
             for u in range(tid, cnt, ECV_SNT):
-                ys[u] = ld(y, lo + r0 + u)
-                fs_[u] = ld(y, nn + lo + r0 + u)
+                ys[unsafe_offset=u] = ld(y, lo + r0 + u)
+                fs_[unsafe_offset=u] = ld(y, nn + lo + r0 + u)
             barrier()
             if live:
                 var q = 0
@@ -384,18 +384,18 @@ def _ecv_score_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, res:
                     for j in range(dd):
                         var wj = ld(ew, o + j)
                         comptime for u in range(ECV_UH):
-                            pv[u] = fmad(xs[(q + u) * dd + j], wj, pv[u])
+                            pv[u] = fmad(xs[unsafe_offset=(q + u) * dd + j], wj, pv[u])
                     comptime for u in range(ECV_UH):
-                        if fs_[q + u] == fv:
-                            var e = fs(pv[u], ys[q + u])
+                        if fs_[unsafe_offset=q + u] == fv:
+                            var e = fs(pv[u], ys[unsafe_offset=q + u])
                             acc = _acc_fmad(e, e, acc)
                     q += ECV_UH
                 while q < cnt:
-                    if fs_[q] == fv:
+                    if fs_[unsafe_offset=q] == fv:
                         var pp = b0
                         for j in range(dd):
-                            pp = fmad(xs[q * dd + j], ld(ew, o + j), pp)
-                        var e = fs(pp, ys[q])
+                            pp = fmad(xs[unsafe_offset=q * dd + j], ld(ew, o + j), pp)
+                        var e = fs(pp, ys[unsafe_offset=q])
                         acc = _acc_fmad(e, e, acc)
                     q += 1
             r0 += cnt
@@ -453,10 +453,10 @@ def _esb_score_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: FP, spa
             barrier()
             var base = (lo + r0) * dd
             for u in range(tid, cnt * dd, ECV_SNT):
-                xs[u] = ld(x, base + u)
+                xs[unsafe_offset=u] = ld(x, base + u)
             for u in range(tid, cnt, ECV_SNT):
-                ys[u] = ld(y, lo + r0 + u)
-                fs_[u] = ld(y, nn + lo + r0 + u)
+                ys[unsafe_offset=u] = ld(y, lo + r0 + u)
+                fs_[unsafe_offset=u] = ld(y, nn + lo + r0 + u)
             barrier()
             if live:
                 var q = 0
@@ -465,18 +465,18 @@ def _esb_score_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: FP, spa
                     for j in range(dd):
                         var wj = ld(ew, o + j)
                         comptime for u in range(ECV_UH):
-                            pv[u] = fmad(xs[(q + u) * dd + j], wj, pv[u])
+                            pv[u] = fmad(xs[unsafe_offset=(q + u) * dd + j], wj, pv[u])
                     comptime for u in range(ECV_UH):
-                        if fs_[q + u] == fv:
-                            var e = fs(pv[u], ys[q + u])
+                        if fs_[unsafe_offset=q + u] == fv:
+                            var e = fs(pv[u], ys[unsafe_offset=q + u])
                             acc = _acc_fmad(e, e, acc)
                     q += ECV_UH
                 while q < cnt:
-                    if fs_[q] == fv:
+                    if fs_[unsafe_offset=q] == fv:
                         var pp = b0
                         for j in range(dd):
-                            pp = fmad(xs[q * dd + j], ld(ew, o + j), pp)
-                        var e = fs(pp, ys[q])
+                            pp = fmad(xs[unsafe_offset=q * dd + j], ld(ew, o + j), pp)
+                        var e = fs(pp, ys[unsafe_offset=q])
                         acc = _acc_fmad(e, e, acc)
                     q += 1
             r0 += cnt
@@ -573,7 +573,7 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     var dd = Int(d)
     var lay = _EcvLayout(dd, ldi(ip, 2), ldi(ip, 3), ldi(ip, 4))
     var r = lay.f_n * lay.l_n
-    var t = team_at(Int(thread_idx.x), Int(block_dim.x), tw + r * TEAM_SLOTS, 0, 0, 0)
+    var t = team_at(Int(thread_idx.x), Int(block_dim.x), tw.unsafe_offset(r * TEAM_SLOTS), 0, 0, 0)
     if ldi(ip, ECV_IP_PATH) != 0:
         # lane w550-a3 (enet_path / lasso_path): the warm-started path over every alpha on all rows instead of the
         # choice and the refit (x_linear/cd.mojo `enetcv_fit`'s path branch, the same statements on the team)
@@ -678,7 +678,7 @@ def _ecv_means_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: 
     var p = tid // ECV_TC
     var c0 = Int(block_idx.x) * ECV_TC
     var col = c0 + c
-    var fid = y + nn
+    var fid = y.unsafe_offset(nn)
     var live = p < pn and col <= dd
     var xs = stack_allocation[ECV_TR * ECV_TC, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var fs_ = stack_allocation[ECV_TR, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
@@ -699,9 +699,9 @@ def _ecv_means_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: 
     while r0 < nn:
         barrier()
         comptime for v in range(ECV_LM):
-            xs[v * ECV_NT + tid] = reg[v]
+            xs[unsafe_offset=v * ECV_NT + tid] = reg[v]
         if tid < ECV_TR:
-            fs_[tid] = rf
+            fs_[unsafe_offset=tid] = rf
         barrier()
         var r1 = r0 + ECV_TR
         if r1 < nn:
@@ -712,28 +712,28 @@ def _ecv_means_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: 
                 rf = _fid_at(fid, nn, r1 + tid)
         if live:
             var cnt = Int32(min(ECV_TR, nn - r0))
-            var px = xs + c
+            var px = xs.unsafe_offset(c)
             var pf = fs_
             var r = Int32(0)
             while r + ECV_RU <= cnt:
                 var bv = SIMD[DType.float32, ECV_RU]()
                 var bf = SIMD[DType.float32, ECV_RU]()
                 comptime for u in range(ECV_RU):
-                    bv[u] = px[u * ECV_TC]
-                    bf[u] = pf[u]
+                    bv[u] = px[unsafe_offset=u * ECV_TC]
+                    bf[u] = pf[unsafe_offset=u]
                 comptime for u in range(ECV_RU):
                     if full or bf[u] != fpv:
                         acc = _acc_fa(acc, bv[u])
                         rows += 1
-                px += ECV_RU * ECV_TC
-                pf += ECV_RU
+                px = px.unsafe_offset(ECV_RU * ECV_TC)
+                pf = pf.unsafe_offset(ECV_RU)
                 r += ECV_RU
             while r < cnt:
-                if full or pf[0] != fpv:
-                    acc = _acc_fa(acc, px[0])
+                if full or pf[unsafe_offset=0] != fpv:
+                    acc = _acc_fa(acc, px[unsafe_offset=0])
                     rows += 1
-                px += ECV_TC
-                pf += 1
+                px = px.unsafe_offset(ECV_TC)
+                pf = pf.unsafe_offset(1)
                 r += 1
         r0 = r1
     if live:
@@ -770,7 +770,7 @@ def _ecv_gram_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: F
     var j = jk[0] * ECV_TC + tid // ECV_TC
     var k = jk[1] * ECV_TC + tid % ECV_TC
     var live = j <= k and k < aug
-    var fid = y + nn
+    var fid = y.unsafe_offset(nn)
     var xs = stack_allocation[ECV_TR * 2 * ECV_TC, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var fs_ = stack_allocation[ECV_TR, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var mj = Float32(0)
@@ -797,9 +797,9 @@ def _ecv_gram_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: F
     while r0 < nn:
         barrier()
         comptime for v in range(ECV_LG):
-            xs[v * ECV_NT + tid] = reg[v]
+            xs[unsafe_offset=v * ECV_NT + tid] = reg[v]
         if tid < ECV_TR:
-            fs_[tid] = rf
+            fs_[unsafe_offset=tid] = rf
         barrier()
         var r1 = r0 + ECV_TR
         if r1 < nn:
@@ -811,8 +811,8 @@ def _ecv_gram_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: F
                 rf = _fid_at(fid, nn, r1 + tid)
         if live:
             var cnt = Int32(min(ECV_TR, nn - r0))
-            var pj = xs + a
-            var pk = xs + b
+            var pj = xs.unsafe_offset(a)
+            var pk = xs.unsafe_offset(b)
             var pf = fs_
             var r = Int32(0)
             while r + ECV_RU <= cnt:
@@ -820,22 +820,22 @@ def _ecv_gram_staged_kernel_body(x: FP, y: FP, n: Int32, d: Int32, ip: IP, ew: F
                 var bk = SIMD[DType.float32, ECV_RU]()
                 var bf = SIMD[DType.float32, ECV_RU]()
                 comptime for u in range(ECV_RU):
-                    bj[u] = pj[u * 2 * ECV_TC]
-                    bk[u] = pk[u * 2 * ECV_TC]
-                    bf[u] = pf[u]
+                    bj[u] = pj[unsafe_offset=u * 2 * ECV_TC]
+                    bk[u] = pk[unsafe_offset=u * 2 * ECV_TC]
+                    bf[u] = pf[unsafe_offset=u]
                 comptime for u in range(ECV_RU):
                     if full or bf[u] != fpv:
                         acc = _acc_fmad(fs(bj[u], mj), fs(bk[u], mk), acc)
-                pj += ECV_RU * 2 * ECV_TC
-                pk += ECV_RU * 2 * ECV_TC
-                pf += ECV_RU
+                pj = pj.unsafe_offset(ECV_RU * 2 * ECV_TC)
+                pk = pk.unsafe_offset(ECV_RU * 2 * ECV_TC)
+                pf = pf.unsafe_offset(ECV_RU)
                 r += ECV_RU
             while r < cnt:
-                if full or pf[0] != fpv:
-                    acc = _acc_fmad(fs(pj[0], mj), fs(pk[0], mk), acc)
-                pj += 2 * ECV_TC
-                pk += 2 * ECV_TC
-                pf += 1
+                if full or pf[unsafe_offset=0] != fpv:
+                    acc = _acc_fmad(fs(pj[unsafe_offset=0], mj), fs(pk[unsafe_offset=0], mk), acc)
+                pj = pj.unsafe_offset(2 * ECV_TC)
+                pk = pk.unsafe_offset(2 * ECV_TC)
+                pf = pf.unsafe_offset(1)
                 r += 1
         r0 = r1
     if live:

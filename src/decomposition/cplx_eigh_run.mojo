@@ -121,7 +121,7 @@ def ce_turned_unit(i: Int, real: F32Ptr, turn: F32Ptr, z: F32Ptr, n: Int):
 @always_inline
 def ce_lead_unit(j: Int, z: F32Ptr, n: Int):
     """Column j of V times the conjugate phase of its leading entry, which becomes real and positive."""
-    var x = z + 2 * j
+    var x = z.unsafe_offset(2 * j)
     var lead = cx_lead_of(x, n, n)
     var held = cx_at(x, lead * n)
     var by = cx_conj(cx_phase(held))
@@ -160,7 +160,7 @@ def _two_fields() -> FnResult:
 @always_inline
 def _field_words(fields: FnResult, which: Int) -> F32Ptr:
     """The float32 words of field `which`, which the caller names again after the last use of the pointer."""
-    return (fields.fields[which].data.unsafe_ptr().unsafe_mut_cast[True]().bitcast[Float32]()
+    return (fields.fields[which].data.unsafe_ptr().unsafe_mut_cast[True]().unsafe_bitcast[Float32]()
             .unsafe_origin_cast[MutAnyOrigin]())
 
 
@@ -199,8 +199,8 @@ def _host_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w
     var e = _host_scaled(h, h, n, 2 * n)
     for k in range(steps):  # driver-loop: over the reduction's steps (each reflector reads the last one's answer)
         var top = k + 1
-        var own = rp + 2 * n * k
-        cx_house(h, n, n, k, top, own, tau + k)
+        var own = rp.unsafe_offset(2 * n * k)
+        cx_house(h, n, n, k, top, own, tau.unsafe_offset(k))
         if tl[k] == Float32(0.0):
             continue
         var left = n - top
@@ -230,7 +230,7 @@ def _host_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut w
         _ = len(fields.fields)  # read through its pointer above
         for k in range(steps - 1, -1, -1):  # driver-loop: over the reflectors, the last one first
             if tl[k] != Float32(0.0):
-                _host_columns(z, n, rp + 2 * n * k, tl[k], n, k + 1, 0, y)
+                _host_columns(z, n, rp.unsafe_offset(2 * n * k), tl[k], n, k + 1, 0, y)
 
         def lead(j: Int) {imm z, imm n}:
             ce_lead_unit(j, z, n)
@@ -311,13 +311,13 @@ def _device_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut
     _device_scale(ctx, h, y, _dip(eb), n, 2 * n)
     for k in range(steps):  # driver-loop: over the reduction's steps
         var top = k + 1
-        var own = rp + 2 * n * k
-        ctx.enqueue_function[cxk_house_kernel](h, own, tau + k, Int64(n), Int64(n), Int64(k), Int64(top), grid_dim=1,
+        var own = rp.unsafe_offset(2 * n * k)
+        ctx.enqueue_function[cxk_house_kernel](h, own, tau.unsafe_offset(k), Int64(n), Int64(n), Int64(k), Int64(top), grid_dim=1,
                                                block_dim=1)
-        ctx.enqueue_function[cek_apply_kernel](h, own, tau + k, y, Int64(n), Int64(top), grid_dim=_grid(n - top),
+        ctx.enqueue_function[cek_apply_kernel](h, own, tau.unsafe_offset(k), y, Int64(n), Int64(top), grid_dim=_grid(n - top),
                                                block_dim=GE_TPB)
-        ctx.enqueue_function[cek_second_kernel](own, tau + k, y, Int64(n), Int64(top), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[cek_update_kernel](h, own, tau + k, y, Int64(n), Int64(top), grid_dim=_grid(n - top),
+        ctx.enqueue_function[cek_second_kernel](own, tau.unsafe_offset(k), y, Int64(n), Int64(top), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[cek_update_kernel](h, own, tau.unsafe_offset(k), y, Int64(n), Int64(top), grid_dim=_grid(n - top),
                                                 block_dim=GE_TPB)
     ctx.enqueue_function[cek_phases_kernel](h, _dfp(db), turn, Int64(n), grid_dim=1, block_dim=1)
     var dl = List[Float32](length=2 * n, fill=Float32(0.0))
@@ -335,7 +335,7 @@ def _device_eigh(src: F32Ptr, n: Int, rows: Int, lower: Bool, vectors: Bool, mut
         ctx.enqueue_copy(dst_buf=qb, src_ptr=_field_words(fields, 1))
         ctx.enqueue_function[cek_turned_kernel](_dfp(qb), turn, z, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
         for k in range(steps - 1, -1, -1):  # driver-loop: over the reflectors, the last one first
-            ctx.enqueue_function[cxk_columns_kernel](z, rp + 2 * n * k, tau + k, Int64(n), Int64(n), Int64(k + 1), Int64(0),
+            ctx.enqueue_function[cxk_columns_kernel](z, rp.unsafe_offset(2 * n * k), tau.unsafe_offset(k), Int64(n), Int64(n), Int64(k + 1), Int64(0),
                                                      Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
         ctx.enqueue_function[cek_lead_kernel](z, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
         ctx.enqueue_copy(dst_ptr=_fp(v), src_buf=zb)

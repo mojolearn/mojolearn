@@ -163,7 +163,7 @@ def w_last_at_or_before(times: WP64, count: Int, t: UInt64) -> Int:
     var hi = count
     while lo < hi:  # small-loop(log2 count: a binary search)
         var mid = (lo + hi) // 2
-        if wle(times[mid], t):
+        if wle(times[unsafe_offset=mid], t):
             lo = mid + 1
         else:
             hi = mid
@@ -174,11 +174,11 @@ def w_last_at_or_before(times: WP64, count: Int, t: UInt64) -> Int:
 def w_between(times: WP64, curve: WP64, count: Int, at: Int, x: UInt64) -> UInt64:
     """A fitted curve at x >= times[at] (`at` from `w_last_at_or_before`), linear between the two times around x and
     the last value past the last (KaplanMeierFitter's and AalenJohansenFitter's interpolate=True)."""
-    var value = curve[at]
-    if at + 1 < count and wgt(x, times[at]):
-        var span = wsub(times[at + 1], times[at])
-        var frac = wdiv(wsub(x, times[at]), span)
-        value = wadd(value, wmul(frac, wsub(curve[at + 1], value)))
+    var value = curve[unsafe_offset=at]
+    if at + 1 < count and wgt(x, times[unsafe_offset=at]):
+        var span = wsub(times[unsafe_offset=at + 1], times[unsafe_offset=at])
+        var frac = wdiv(wsub(x, times[unsafe_offset=at]), span)
+        value = wadd(value, wmul(frac, wsub(curve[unsafe_offset=at + 1], value)))
     return value
 
 

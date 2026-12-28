@@ -162,7 +162,7 @@ def _axes(a: FnIntPtr, q: FnIntPtr, rank: Int) raises -> List[Bool]:
     if form == 2:
         named.append(fn_word_int(q, _Q_AXIS_INT))
     else:
-        var values = fn_numbers(a[_A_AXIS], q[_Q_AXIS_COUNT])
+        var values = fn_numbers(a[unsafe_offset=_A_AXIS], q[unsafe_offset=_Q_AXIS_COUNT])
         for i in range(len(values)):  # small-loop(the axes named: at most a handful)
             var v = values[i]
             if Float64(Int(v)) != v:
@@ -196,7 +196,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         if operation != LSE_OP_LOGSUMEXP:
             _ = _axes(a, q, 0)
         xdims.append(1)
-    var weighted = operation == LSE_OP_LOGSUMEXP and a[_A_B] != 0
+    var weighted = operation == LSE_OP_LOGSUMEXP and a[unsafe_offset=_A_B] != 0
     var bdims = List[Int]()
     var full = xdims.copy()
     if weighted:
@@ -268,13 +268,13 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     run.words[LSE_W_INNER] = Int64(inner)
     run.words[LSE_W_N] = Int64(n)
     run.words[LSE_W_RANK] = Int64(rank)
-    run.words[LSE_W_RETURN_SIGN] = Int64(1 if q[_Q_RETURN_SIGN] != 0 else 0)
+    run.words[LSE_W_RETURN_SIGN] = Int64(1 if q[unsafe_offset=_Q_RETURN_SIGN] != 0 else 0)
     for p in range(rank):  # small-loop(the axes: at most 8)
         run.words[LSE_W_DIMS + p] = Int64(full[plan[p]])
         run.words[LSE_W_STR_A + p] = Int64(sa[plan[p]])
         run.words[LSE_W_STR_OUT + p] = Int64(full_strides[plan[p]])
     var x_broadcast = _moves(sa, full)
-    run.a = a[_A_X]
+    run.a = a[unsafe_offset=_A_X]
     run.a_count = xa.count()
     run.gather_a = (not adjacent) or x_broadcast
     if weighted:
@@ -285,7 +285,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
             b_count *= bdims[k]
         for p in range(rank):  # small-loop(the axes: at most 8)
             run.words[LSE_W_STR_B + p] = Int64(sb[plan[p]])
-        run.b = a[_A_B]
+        run.b = a[unsafe_offset=_A_B]
         run.b_count = b_count
         run.gather_b = (not adjacent) or b_broadcast
     # a float32 array beside a float64 one: its words widened once (exact), held to the end of the run; one that lies on the
@@ -309,7 +309,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     # the result's fields (the schema's "entry": true outputs, in order)
     var out_shape = List[Int]()
     if operation == LSE_OP_LOGSUMEXP:
-        var keepdims = q[_Q_KEEPDIMS] != 0
+        var keepdims = q[unsafe_offset=_Q_KEEPDIMS] != 0
         for k in range(rank):  # small-loop(the axes: at most 8)
             if not reduced[k]:
                 out_shape.append(full[k])
@@ -320,7 +320,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         if lent != 0 and count > 0:
             var shape = out_shape.copy() if operation == LSE_OP_LOGSUMEXP else shape_x.copy()
             run.scatter = operation != LSE_OP_LOGSUMEXP and not adjacent
-            var handle = _answer_there(operation, run, wide, weighted, count, shape, q[_Q_RETURN_SIGN] != 0)
+            var handle = _answer_there(operation, run, wide, weighted, count, shape, q[unsafe_offset=_Q_RETURN_SIGN] != 0)
             _ = len(wide_a)  # (a host array beside the lent one: read through run.a / run.b by the run)
             _ = len(wide_b)
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
@@ -331,7 +331,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         var dtypes: List[Int] = [width, width]
         fields = FnResult(names^, dtypes^)
         run.y = fields.alloc(0, out_shape)
-        if q[_Q_RETURN_SIGN] != 0:
+        if q[unsafe_offset=_Q_RETURN_SIGN] != 0:
             run.sg = fields.alloc(1, out_shape)
     else:
         var names: List[String] = [String("s")]

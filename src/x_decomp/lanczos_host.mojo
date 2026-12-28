@@ -22,11 +22,11 @@ def lanczos_host(pa: F32Ptr, pq: F32Ptr, pab: F32Ptr, n: Int, j0: Int, j1: Int, 
     basis stores LZ_EXHAUSTED and ends the batch there."""
     var scratch = List[Float32](length=3 * n + cap + 1, fill=Float32(0))
     var pw = F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr()))
-    var pt = pw + n
-    var pd = pw + 2 * n
-    var pc = pw + 2 * n + 1
+    var pt = pw.unsafe_offset(n)
+    var pd = pw.unsafe_offset(2 * n)
+    var pc = pw.unsafe_offset(2 * n).unsafe_offset(1)
     for j in range(j0, j1):
-        HostExec.gemm(pa, pq + j * n, pw, n, n, 1, False, False)
+        HostExec.gemm(pa, pq.unsafe_offset(j * n), pw, n, n, 1, False, False)
         for h in range(2):
             HostExec.gemm(pq, pw, pc, j + 1, n, 1, False, False)
             HostExec.gemm(pq, pc, pt, n, j + 1, 1, True, False)
@@ -38,7 +38,7 @@ def lanczos_host(pa: F32Ptr, pq: F32Ptr, pab: F32Ptr, n: Int, j0: Int, j1: Int, 
         var b = lz_kept(lz_beta(pd.unsafe_load(0)), pab.unsafe_load(j), beta_prev)
         pab.unsafe_store(cap + j, b)
         var s = lz_inv(b)
-        var qn = pq + (j + 1) * n
+        var qn = pq.unsafe_offset((j + 1) * n)
         for i in range(n):
             qn.unsafe_store(i, lz_q(pw.unsafe_load(i), s))
         if b == Float32(0) and j + 1 < n:
@@ -65,7 +65,7 @@ def lanczos_breakdown_host(pq: F32Ptr, pw: F32Ptr, pt: F32Ptr, pd: F32Ptr, pc: F
     var s = lz_break_inv(pd.unsafe_load(0))
     if s == Float32(0):
         return False
-    var qn = pq + (j + 1) * n
+    var qn = pq.unsafe_offset((j + 1) * n)
     for i in range(n):
         qn.unsafe_store(i, lz_q(pw.unsafe_load(i), s))
     return True
@@ -87,7 +87,7 @@ def eigh_tridiag_host_run(pab: F32Ptr, pw: F32Ptr, pz: F32Ptr, j: Int, cap: Int)
     neither the tridiagonal solve nor its Jacobi fallback holds."""
     if j < 1 or j > cap:
         raise Error("x_decomp: the Lanczos projected solve needs 1 <= j <= cap, got j=" + String(j) + " cap=" + String(cap))
-    if eigh_op_tridiag_host(pab, pab + cap, pw, pz, j) != 0:
+    if eigh_op_tridiag_host(pab, pab.unsafe_offset(cap), pw, pz, j) != 0:
         raise Error(
             "x_decomp: the Lanczos projected tridiagonal solve (j = " + String(j) + ") did not hold on the"
             " bisection route nor on its Jacobi fallback. An unconverged decomposition is not returned as if"

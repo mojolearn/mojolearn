@@ -62,7 +62,7 @@ def entry_table_publish[name: StaticString](mode: Int, vendor: Int,
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
-        if Atomic.load[ordering=Ordering.ACQUIRE](lock + 1) != 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](lock.unsafe_offset(1)) != 0:
             if (slot[].mode != mode or slot[].vendor != vendor
                     or slot[].publisher != publisher or len(slot[].entries) != len(entries)):
                 raise Error("native entry table: conflicting publication: " + String(name))
@@ -71,10 +71,10 @@ def entry_table_publish[name: StaticString](mode: Int, vendor: Int,
                     raise Error("native entry table: incompatible publication: " + String(name))
             # A repeated module initialization must publish the same thin C
             # pointers, not silently replace a live image under existing calls.
-            var prior = slot[].entries.unsafe_ptr().bitcast[UInt8]()
-            var incoming = entries.unsafe_ptr().bitcast[UInt8]()
+            var prior = slot[].entries.unsafe_ptr().unsafe_bitcast[UInt8]()
+            var incoming = entries.unsafe_ptr().unsafe_bitcast[UInt8]()
             for byte in range(len(entries) * size_of[NativeDescriptorCall]()):
-                if prior[byte] != incoming[byte]:
+                if prior[unsafe_offset=byte] != incoming[unsafe_offset=byte]:
                     raise Error("native entry table: endpoint differs: " + String(name))
             return
         slot[].mode = mode
@@ -85,7 +85,7 @@ def entry_table_publish[name: StaticString](mode: Int, vendor: Int,
         slot[].entries = entries.copy()
         # Everything read after the acquire below is immutable for the image
         # lifetime. No reader observes a partially filled table.
-        Atomic.store[ordering=Ordering.RELEASE](lock + 1, Int64(1))
+        Atomic.store[ordering=Ordering.RELEASE](lock.unsafe_offset(1), Int64(1))
     finally:
         shared_slot_unlock(lock)
 
@@ -182,7 +182,7 @@ def entry_table_resolve[name: StaticString](mode: Int, vendor: Int,
     happens here, never at call time."""
     comptime SLOT = SharedSlot[NativeEntryTable, name, ENTRY_TABLE_LAYOUT]
     var slot = SLOT.get_or_create_ptr()
-    var published = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr() + 1)
+    var published = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr().unsafe_offset(1))
     if Atomic.load[ordering=Ordering.ACQUIRE](published) != 1:
         raise Error("native entry table: provider is not published: " + String(name))
     if slot[].mode != mode or slot[].vendor != vendor:
@@ -259,11 +259,11 @@ def entry_ref_same(left: EntryRef, right: EntryRef) -> Bool:
 def entry_table_same_call(left: NativeDescriptorCall, right: NativeDescriptorCall) -> Bool:
     # Native thin C function pointers have no owned captures. This comparison
     # is import-time admission metadata, never a numerical/prediction loop.
-    var lp = Pointer(to=left).bitcast[UInt8]()
-    var rp = Pointer(to=right).bitcast[UInt8]()
+    var lp = Pointer(to=left).unsafe_bitcast[UInt8]()
+    var rp = Pointer(to=right).unsafe_bitcast[UInt8]()
     var same = True
     for byte in range(size_of[NativeDescriptorCall]()):
-        if lp[byte] != rp[byte]:
+        if lp[unsafe_offset=byte] != rp[unsafe_offset=byte]:
             same = False
     _ = left
     _ = right

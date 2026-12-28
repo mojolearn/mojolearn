@@ -159,15 +159,15 @@ def optimizer_native_dispatch[K: OptKernels](operation: Int, aa: Int, na: Int, p
             var call = MutPointer[OptimizerAccumulateCall, MutUntrackedOrigin](unsafe_from_address=a[])
             value = K.accumulate(call[].addresses, call[].nbytes, call[].destinations, call[].count, call[].tokens)
         elif operation == OPT_NATIVE_DOWNLOAD:
-            value = K.download(p[0], p[1], p[2], p[3])
+            value = K.download(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
         elif operation == OPT_NATIVE_UPLOAD:
-            value = K.upload(p[0], p[1], p[2], p[3])
+            value = K.upload(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
         elif operation == OPT_NATIVE_OPEN:
-            value = K.open(p[0])
+            value = K.open(p[unsafe_offset=0])
         elif operation == OPT_NATIVE_CLOSE:
-            value = K.close(p[0])
+            value = K.close(p[unsafe_offset=0])
         elif operation == OPT_NATIVE_FREE_DEVICE:
-            value = K.free_device(p[0])
+            value = K.free_device(p[unsafe_offset=0])
         elif operation == OPT_NATIVE_HOST:
             value = Int(K.is_host())
         elif operation == OPT_NATIVE_MODE:
@@ -183,13 +183,13 @@ def optimizer_native_dispatch[K: OptKernels](operation: Int, aa: Int, na: Int, p
                                 + "use numeric_mode='identical'")
                 raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")
             if operation == OPT_NATIVE_ALLOCATE_DEVICE:
-                value = K.allocate_device(p[0])
+                value = K.allocate_device(p[unsafe_offset=0])
             elif operation == OPT_NATIVE_UPLOAD_DEVICE:
-                optimizer_device_transfer_span(p[1], p[2])
-                value = K.upload_device(p[0], p[1], p[2])
+                optimizer_device_transfer_span(p[unsafe_offset=1], p[unsafe_offset=2])
+                value = K.upload_device(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
             else:
-                optimizer_device_transfer_span(p[1], p[2])
-                value = K.download_device(p[0], p[1], p[2])
+                optimizer_device_transfer_span(p[unsafe_offset=1], p[unsafe_offset=2])
+                value = K.download_device(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

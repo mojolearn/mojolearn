@@ -71,7 +71,7 @@ def mx_unpack_host_run[ELEMENT: Int](values_at: Int, codes_at: Int, scales_at: I
         for b in range(task * chunk, min((task + 1) * chunk, blocks)):  # parallel: this task's blocks
             var row = b // across
             var start = row * code_bytes
-            var into = values + row * cols
+            var into = values.unsafe_offset(row * cols)
             var first = (b % across) * MX_BLOCK
             var scale = UInt32(scales.unsafe_load(b))
             for col in range(first, min(first + MX_BLOCK, cols)):

@@ -128,17 +128,17 @@ from autograd.tensor_ops import (
 )
 from autograd.tensor_ops import _reshape as _tns_reshape, _scale as _tns_scale
 
-comptime _VP = UnsafePointer[SchemaValue, MutUntrackedOrigin]
-comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
-comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
+comptime _VP = Pointer[SchemaValue, MutUntrackedOrigin]
+comptime _IP = Pointer[Int, MutUntrackedOrigin]
+comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
 #: lane forms-c: core/member_host_door.mojo MEMBER_LAYOUT_DEVICE (capi MOJOLEARN_LAYOUT_DEVICE), restated here (that
 #: module's closure is the members'; this file must not import it)
 comptime _LAYOUT_DEVICE = 16384
 
 
-comptime _F64P = UnsafePointer[Float64, MutUntrackedOrigin]
+comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
 comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
-comptime _RESULTS = UnsafePointer[List[ResultArray], MutUntrackedOrigin]
+comptime _RESULTS = Pointer[List[ResultArray], MutUntrackedOrigin]
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; not
 #: imported from there: that module is the C door's, far heavier than this word)
 comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
@@ -169,7 +169,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """The value kind of argument k (NONE past the given count: a param the schema defaults to None)."""
         if k >= self.n:
             return SCHEMA_VALUE_NONE
-        return _VP(unsafe_from_address=self.at)[k].kind
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].kind
 
     @always_inline
     def nil(self, k: Int) -> Bool:
@@ -214,7 +214,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """`_integer(args[k], what, low)`: an exact int, at least `low`."""
         if not self.is_int(k):
             raise Error("TypeError: " + what + " must be an integer")
-        var value = Int(_VP(unsafe_from_address=self.at)[k].integer)
+        var value = Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer)
         if value < low:
             raise Error("ValueError: " + what + " must be >= " + String(low))
         return value
@@ -223,9 +223,9 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """`program_numeric_scalar` then float(): an int, float or bool; else `text` (the calling door's words)."""
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
-            return Float64(Int(_VP(unsafe_from_address=self.at)[k].integer))
+            return Float64(Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer))
         if kind == SCHEMA_VALUE_FLOAT:
-            return _VP(unsafe_from_address=self.at)[k].number
+            return _VP(unsafe_from_address=self.at)[unsafe_offset=k].number
         raise Error(text)
 
     def f32(self, k: Int, name: String) raises -> Float32:
@@ -241,7 +241,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_NONE:
             return False
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
             return v.integer != 0
         if kind == SCHEMA_VALUE_FLOAT:
@@ -258,9 +258,9 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """The rest / gnn / tensor doors' `_flag`: True / False or the ints 0 and 1, as 0 / 1."""
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_BOOL:
-            return 1 if _VP(unsafe_from_address=self.at)[k].integer != 0 else 0
+            return 1 if _VP(unsafe_from_address=self.at)[unsafe_offset=k].integer != 0 else 0
         if kind == SCHEMA_VALUE_INT:
-            var v = Int(_VP(unsafe_from_address=self.at)[k].integer)
+            var v = Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer)
             if v == 0 or v == 1:
                 return v
         raise Error("TypeError: " + name + " must be True or False")
@@ -269,20 +269,20 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """The value's text (a TEXT value; "" otherwise)."""
         if self.kind(k) != SCHEMA_VALUE_TEXT:
             return String("")
-        return _VP(unsafe_from_address=self.at)[k].text.copy()
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].text.copy()
 
     def word(self, k: Int) -> String:
         """Python's str(args[k]) for the doors' word compares (`String(args[k])`): the text, "None", "True" /
         "False", an int's digits; a float or a list gives a form no word of the doors equals."""
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_TEXT:
-            return _VP(unsafe_from_address=self.at)[k].text.copy()
+            return _VP(unsafe_from_address=self.at)[unsafe_offset=k].text.copy()
         if kind == SCHEMA_VALUE_NONE:
             return String("None")
         if kind == SCHEMA_VALUE_BOOL:
-            return String("True") if _VP(unsafe_from_address=self.at)[k].integer != 0 else String("False")
+            return String("True") if _VP(unsafe_from_address=self.at)[unsafe_offset=k].integer != 0 else String("False")
         if kind == SCHEMA_VALUE_INT:
-            return String(Int(_VP(unsafe_from_address=self.at)[k].integer))
+            return String(Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer))
         return String("\x00")
 
     def count(self, k: Int) raises -> Int:
@@ -290,7 +290,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         var kind = self.kind(k)
         if kind != SCHEMA_VALUE_NUMBERS and kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: object of type '" + self.type_name(k) + "' has no len()")
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         if kind == SCHEMA_VALUE_NUMBERS:
             return len(v.exact) if len(v.exact) > 0 else len(v.numbers)
         if kind == SCHEMA_VALUE_ARRAY:
@@ -309,7 +309,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """The element count of each item of a nested list (an ARRAY's columns; 0: a flat list)."""
         if self.kind(k) != SCHEMA_VALUE_ARRAY:
             return 0
-        return _VP(unsafe_from_address=self.at)[k].cols
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].cols
 
     def item(self, k: Int, j: Int, what: String, low: Int = _LOWEST) raises -> Int:
         """`_integer(args[k][j], what, low)`: element j of a list value (exact int64 words when the caller gave
@@ -319,7 +319,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
             raise Error("TypeError: " + what + " must be an integer")
         if kind != SCHEMA_VALUE_NUMBERS and kind != SCHEMA_VALUE_ARRAY:
             raise Error("TypeError: object of type '" + self.type_name(k) + "' has no len()")
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         var value: Int
         if len(v.exact) > 0:
             value = Int(v.exact[j])
@@ -340,7 +340,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         var kind = self.kind(k)
         if kind != SCHEMA_VALUE_NUMBERS and kind != SCHEMA_VALUE_ARRAY:
             raise Error(text)
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         if len(v.exact) > 0:
             return Float64(v.exact[j])
         return v.numbers[j]
@@ -437,13 +437,13 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """`seed64` of argument k whose kind the caller has read (`kind`)."""
         if kind == SCHEMA_VALUE_TEXT:
             var code = SEED_TEXT_OK
-            var value = seed_u64_parse(_VP(unsafe_from_address=self.at)[k].text, code)
+            var value = seed_u64_parse(_VP(unsafe_from_address=self.at)[unsafe_offset=k].text, code)
             if code != SEED_TEXT_OK:
                 raise Error("ValueError: " + name + " must be in [0, 2**64)")
             return value
         if kind != SCHEMA_VALUE_INT:
             raise Error("TypeError: " + name + " must be an integer")
-        var seed = Int(_VP(unsafe_from_address=self.at)[k].integer)
+        var seed = Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer)
         if seed < 0:
             raise Error("ValueError: " + name + " must be in [0, 2**64)")
         return UInt64(seed)
@@ -453,13 +453,13 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         given count."""
         if k >= self.n:
             return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-        return _VP(unsafe_from_address=self.at)[k].copy()
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].copy()
 
     def handle_of(self, k: Int) -> Int:
         """The state handle of an ESTIMATOR value (a Program, a BatchSource), 0 when none."""
         if self.kind(k) != SCHEMA_VALUE_ESTIMATOR:
             return 0
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         if len(v.handles) == 0:
             return 0
         return Int(v.handles[0])
@@ -469,7 +469,7 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         found = False
         if self.kind(k) != SCHEMA_VALUE_DICT:
             return 0.0
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         for j in range(len(v.keys)):  # small-loop(a state dict's keys: a handful)
             if v.keys[j] == key:
                 found = True
@@ -501,7 +501,7 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         self.keys = 0
 
     def given(self, i: Int) -> Bool:
-        return i < self.count and self.arrays != 0 and _IP(unsafe_from_address=self.arrays)[i] != 0
+        return i < self.count and self.arrays != 0 and _IP(unsafe_from_address=self.arrays)[unsafe_offset=i] != 0
 
     def input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
         """Array i as the session's input descriptor (bindings/autograd_program_pyapi_door.mojo `array_input`, the
@@ -516,12 +516,12 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         targets keep the one-column reading (a target per row). One compare per array, at admission."""
         if not self.given(i):
             raise Error("TypeError: " + what + " is required")
-        var rank = Int(_I64P(unsafe_from_address=self.ranks)[i]) if self.ranks != 0 else 0
+        var rank = Int(_I64P(unsafe_from_address=self.ranks)[unsafe_offset=i]) if self.ranks != 0 else 0
         if rank > 8:
             raise Error("ValueError: tensor rank must be at most 8")
         if rank < 0:
             raise Error("ValueError: " + what + ": rank must be >= 0")
-        var word = Int(_I64P(unsafe_from_address=self.dtypes)[i])
+        var word = Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i])
         if (word & _LAYOUT_DEVICE) != 0:
             # lane forms-c: a device array is read by `device_input` only (a Program's plain run); one bit test of
             # the word read here anyway
@@ -530,21 +530,21 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         var code = word & MEMBER_DTYPE_MASK
         var column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
         var dims = List[Int]()
-        if rank > 0 and (self.shapes == 0 or _IP(unsafe_from_address=self.shapes)[i] == 0):
+        if rank > 0 and (self.shapes == 0 or _IP(unsafe_from_address=self.shapes)[unsafe_offset=i] == 0):
             raise Error("ValueError: " + what + ": an array of rank " + String(rank) + " needs its shape")
-        var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.shapes)[i] if rank > 0 else 0)
+        var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.shapes)[unsafe_offset=i] if rank > 0 else 0)
         var size = 1
         if rank == 0:
             dims = [1, 1]
         elif rank == 1:
             if keep_rank1:
-                dims = [Int(extents[0])]
+                dims = [Int(extents[unsafe_offset=0])]
             else:
-                dims = [Int(extents[0]), 1]
+                dims = [Int(extents[unsafe_offset=0]), 1]
             size = dims[0]
         else:
             for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
-                dims.append(Int(extents[a]))
+                dims.append(Int(extents[unsafe_offset=a]))
                 size *= dims[a]
         if size == 0:
             raise Error("ValueError: input must not be empty")
@@ -589,14 +589,14 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
             s1 = dims[0] * itemsize
         elif column_major and rank > 2:
             raise Error("ValueError: " + what + ": tensors above rank two must be C-contiguous")
-        var src = CastIn(_IP(unsafe_from_address=self.arrays)[i], kind, itemsize, sh.rows(), sh.cols(), s0, s1)
+        var src = CastIn(_IP(unsafe_from_address=self.arrays)[unsafe_offset=i], kind, itemsize, sh.rows(), sh.cols(), s0, s1)
         src.check(what)
         return (src, sh)
 
     def device(self, i: Int) -> Bool:
         """lane forms-c: array i is a caller's device array (MOJOLEARN_LAYOUT_DEVICE: a `mojolearn_device_array`
         descriptor at its address; capi `_array_check` admits it for a Program's run only)."""
-        return self.given(i) and self.dtypes != 0 and (Int(_I64P(unsafe_from_address=self.dtypes)[i])
+        return self.given(i) and self.dtypes != 0 and (Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i])
                                                        & _LAYOUT_DEVICE) != 0
 
     def device_input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
@@ -608,15 +608,15 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         it is on THIS library's device (its vendor, device 0: the library runs on its first visible device), else
         refused in words; its dtypes and shape as `input` takes them (the same session shape: a rank-0 array (1, 1), a
         rank-1 array one column); its strides any at rank 2 (the device cast reads them) and C order above."""
-        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[i])
-        var address = Int(d[0])
-        var code = Int(d[1])
-        var rank = Int(d[2])
-        var vendor = Int(d[3])
-        var ordinal = Int(d[4])
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+        var address = Int(d[unsafe_offset=0])
+        var code = Int(d[unsafe_offset=1])
+        var rank = Int(d[unsafe_offset=2])
+        var vendor = Int(d[unsafe_offset=3])
+        var ordinal = Int(d[unsafe_offset=4])
         # (lane w701a: the test of word 5, ABI 15's stream word, deleted: the record is the core's own since lane w691
         # (core/dlpack_in.mojo `dlpack_describe`), and the word is its read-only mark, which a reader does not ask)
-        var word = Int(_I64P(unsafe_from_address=self.dtypes)[i])
+        var word = Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i])
         if code != (word & MEMBER_DTYPE_MASK):
             raise Error("ValueError: " + what + ": the device array's dtype " + String(code)
                         + " differs from its dtype word " + String(word & MEMBER_DTYPE_MASK))
@@ -662,13 +662,13 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
             dims = [1, 1]
         elif rank == 1:
             if keep_rank1:
-                dims = [Int(d[6])]
+                dims = [Int(d[unsafe_offset=6])]
             else:
-                dims = [Int(d[6]), 1]
+                dims = [Int(d[unsafe_offset=6]), 1]
             size = dims[0]
         else:
             for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
-                dims.append(Int(d[6 + a]))
+                dims.append(Int(d[unsafe_offset=6 + a]))
                 size *= dims[a]
         if size == 0:
             raise Error("ValueError: input must not be empty")
@@ -676,19 +676,19 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         var s0 = sh.cols() * itemsize
         var s1 = itemsize
         if rank == 1 and keep_rank1:
-            s1 = Int(d[14])
+            s1 = Int(d[unsafe_offset=14])
         elif rank == 1:
-            s0 = Int(d[14])
+            s0 = Int(d[unsafe_offset=14])
         elif rank == 2:
-            s0 = Int(d[14])
-            s1 = Int(d[15])
+            s0 = Int(d[unsafe_offset=14])
+            s1 = Int(d[unsafe_offset=15])
         elif rank > 2:
             var step = itemsize
             for a in range(rank - 1, -1, -1):  # small-loop(rank: at most eight axes): C order check
-                if Int(d[6 + a]) > 1 and Int(d[14 + a]) != step:
+                if Int(d[unsafe_offset=6 + a]) > 1 and Int(d[unsafe_offset=14 + a]) != step:
                     raise Error("ValueError: " + what + ": a device array above rank two must be C-contiguous "
                                 + "(.contiguous())")
-                step *= Int(d[6 + a])
+                step *= Int(d[unsafe_offset=6 + a])
         var src = CastIn(address, kind, itemsize, sh.rows(), sh.cols(), s0, s1)
         src.check(what)
         return (src, sh)
@@ -740,10 +740,10 @@ struct SessionSink(Movable):
         # non-zero).
         if k < 0 or k >= self.dst_count or self.dsts == 0:
             return 0
-        return _IP(unsafe_from_address=self.dsts)[k]
+        return _IP(unsafe_from_address=self.dsts)[unsafe_offset=k]
 
     def dst_dtype(self, k: Int) -> Int:
-        return Int(_I64P(unsafe_from_address=self.dst_dtypes)[k]) if self.dst_dtypes != 0 else MEMBER_I64
+        return Int(_I64P(unsafe_from_address=self.dst_dtypes)[unsafe_offset=k]) if self.dst_dtypes != 0 else MEMBER_I64
 
     def put_int(self, k: Int, name: String, v: Int) raises:
         """An int64 output (a tensor id, an optimizer id, a count): into dst k (int64, or float64 as Python's int
@@ -752,10 +752,10 @@ struct SessionSink(Movable):
         if at != 0:
             var dtype = self.dst_dtype(k) & MEMBER_DTYPE_MASK
             if dtype == MEMBER_I64:
-                _I64P(unsafe_from_address=at)[0] = Int64(v)
+                _I64P(unsafe_from_address=at)[unsafe_offset=0] = Int64(v)
                 return
             if dtype == MEMBER_F64:
-                _F64P(unsafe_from_address=at)[0] = Float64(v)
+                _F64P(unsafe_from_address=at)[unsafe_offset=0] = Float64(v)
                 return
             raise Error("TypeError: mojolearn core: the output " + name + " is an int64 (a tensor id); its dst dtype "
                 + "is MOJOLEARN_DTYPE_I64 or _F64, got " + String(dtype))
@@ -769,7 +769,7 @@ struct SessionSink(Movable):
         var data = List[UInt8](length=8 * len(values), fill=0)
         var dst = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
         for j in range(len(values)):  # small-loop(the ids of one output: a handful)
-            dst[j] = values[j]
+            dst[unsafe_offset=j] = values[j]
         var field = ResultArray(name.copy(), MEMBER_I64, rank, 1 if rank == 0 else len(values), 0, data^)
         _RESULTS(unsafe_from_address=self.results)[].append(field^)
 
@@ -785,7 +785,7 @@ struct SessionSink(Movable):
         if self.results == 0:
             return
         var data = List[UInt8](length=8, fill=0)
-        _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = v
+        _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = v
         var field = ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^)
         _RESULTS(unsafe_from_address=self.results)[].append(field^)
 

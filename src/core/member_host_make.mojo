@@ -298,7 +298,7 @@ def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]
             parts.append(rows)
             parts.append(cols)
             for k in range(count):  # small-loop(the elements of one parameter array, once per construction)
-                var v = src[k]
+                var v = src[unsafe_offset=k]
                 var w = Float32(v)
                 if (w - w) != (w - w) and (v - v) == (v - v):
                     # lane AUDIT-P3-N-FCST (SHARED NEED D): a finite float64 that rounds to infinity is refused by its
@@ -340,10 +340,10 @@ def _exported_words(plan: MemberPlan, state: Int, block: Int, first: Int, owner:
     if view.dtype != MEMBER_F64 or count < 1 or (view.rows > 1 and view.stride != view.cols):
         raise Error("RuntimeError: mojolearn core: " + owner + "." + what + " exports no dense float64 spec words")
     var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 8)
-    lead = src[0]
+    lead = src[unsafe_offset=0]
     var words = List[Float64](capacity=count - first)
     for k in range(first, count):  # small-loop(the spec words of one state, once per read)
-        words.append(src[k])
+        words.append(src[unsafe_offset=k])
     return words^
 
 
@@ -405,7 +405,7 @@ def member_host_labels_table(est: String, dtype: Int, words: Int, count: Int) ra
     var held = List[UInt64](capacity=count)
     var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=words)
     for i in range(count):  # small-loop(the fit's classes, once per restore)
-        held.append(src[i])
+        held.append(src[unsafe_offset=i])
     var whole = True
     if dtype == MEMBER_F64 and count > 0:
         var first = bitcast[DType.float64](held[0])
@@ -736,9 +736,9 @@ def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String]
                 else:
                     number = Int64(Int(bitcast[DType.float64](r.owned[0])))
             elif r.rows * max(r.cols, 1) == 1 and r.data != 0 and r.dtype == MEMBER_F64:
-                number = Int64(Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=r.data)[0]))
+                number = Int64(Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=r.data)[unsafe_offset=0]))
             elif r.rows * max(r.cols, 1) == 1 and r.data != 0 and r.dtype == MEMBER_I64:
-                number = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.data)[0]
+                number = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.data)[unsafe_offset=0]
             else:
                 break  # not one number: left absent (its construction by name refuses in Python's words)
             record.keys.append(p.name.copy())
@@ -794,7 +794,7 @@ def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecor
         var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
         var words = List[UInt64](capacity=n)
         for c in range(n):  # small-loop(the model's classes, once per construction)
-            words.append(src[c])
+            words.append(src[unsafe_offset=c])
         record.keep_labels(MemberLabels(MEMBER_I64, words^))
     elif ask.dst.dtype == MEMBER_U8:
         # text labels: NUL-ended values back to back, in the model's class order
@@ -805,8 +805,8 @@ def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecor
         for b in range(n):  # small-loop(the bytes of the model's class names, once per construction)
             if start:
                 offsets.append(UInt64(len(text)))
-            text.append(src8[b])
-            start = src8[b] == 0
+            text.append(src8[unsafe_offset=b])
+            start = src8[unsafe_offset=b] == 0
         if not start:
             text.append(UInt8(0))  # core-owed-d: the last value ends with its NUL even when the row's bytes did not
         record.keep_labels(MemberLabels(offsets^, text^))

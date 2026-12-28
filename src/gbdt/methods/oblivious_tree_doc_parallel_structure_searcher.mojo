@@ -183,9 +183,9 @@ from gbdt.models.oblivious_model import (
 
 
 def fold_cindex_gather_kernel(
-    src: UnsafePointer[UInt32, MutAnyOrigin],
-    ids: UnsafePointer[UInt32, MutAnyOrigin],
-    dst: UnsafePointer[UInt32, MutAnyOrigin],
+    src: Pointer[UInt32, MutAnyOrigin],
+    ids: Pointer[UInt32, MutAnyOrigin],
+    dst: Pointer[UInt32, MutAnyOrigin],
     n_rows: Int32,
     doc_count: Int32,
     n_cols: Int32,
@@ -195,12 +195,12 @@ def fold_cindex_gather_kernel(
     if t < Int(n_cols) * dc:
         var c = t // dc
         var p = t - c * dc
-        dst[t] = src[c * Int(n_rows) + Int(ids[p])]
+        dst[unsafe_offset=t] = src[unsafe_offset=c * Int(n_rows) + Int(ids[unsafe_offset=p])]
 
 
 def fold_bins_from_table_kernel(
-    starts: UnsafePointer[UInt32, MutAnyOrigin],
-    bins: UnsafePointer[UInt32, MutAnyOrigin],
+    starts: Pointer[UInt32, MutAnyOrigin],
+    bins: Pointer[UInt32, MutAnyOrigin],
     n_parts: Int32,
     doc_count: Int32,
 ):
@@ -218,11 +218,11 @@ def fold_bins_from_table_kernel(
         var hi = Int(n_parts) - 1
         while lo < hi:
             var mid = (lo + hi + 1) >> 1
-            if Int(starts[mid]) <= p:
+            if Int(starts[unsafe_offset=mid]) <= p:
                 lo = mid
             else:
                 hi = mid - 1
-        bins[p] = UInt32(lo)
+        bins[unsafe_offset=p] = UInt32(lo)
 
 
 def _cindex_columns(layout: CompressedIndexLayout) -> Int:

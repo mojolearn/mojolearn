@@ -298,7 +298,7 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 def _mint(words: F64P, count: Int) raises -> Int:
     """A new state holding the NEW words (built here, outside the store's lock)."""
     var state = SurvxSlot()
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     state.params = surv_copy(words, count)
     return _STORE.mint(state^)
 
@@ -699,8 +699,8 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var fit = surv_cox_pack(inp, runs[c])
         cs_check_fitted(fit.ptr(SURV_COX_B_PARAMS), fit.ptr(SURV_COX_B_SE), p, who)
         for j in range(p):  # small-loop(p: the cause's coefficients)
-            params[c * p + j] = fit.ptr(SURV_COX_B_PARAMS)[j]
-            errors[c * p + j] = fit.ptr(SURV_COX_B_SE)[j]
+            params[c * p + j] = fit.ptr(SURV_COX_B_PARAMS)[unsafe_offset=j]
+            errors[c * p + j] = fit.ptr(SURV_COX_B_SE)[unsafe_offset=j]
         var u = fit.count(SURV_COX_B_BASE_TIMES)
         if c == 0:
             u_count = u
@@ -710,7 +710,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
         elif u != u_count:
             raise Error("ValueError: CauseSpecificCoxFitter: the fitted models do not share one baseline grid")
         if u > 0:
-            unsafe_memcpy(dest=hazards.unsafe_ptr() + c * u_count, src=fit.ptr(SURV_COX_B_BASE_HAZARD), count=u)
+            unsafe_memcpy(dest=hazards.unsafe_ptr().unsafe_offset(c * u_count), src=fit.ptr(SURV_COX_B_BASE_HAZARD), count=u)
         models.append(fit^)  # the cause's whole model (fitters_), moved: no copy
     var blocks = SurvFitBlocks(SURVX_CS_BLOCKS, SURVX_CS_SCALARS)
     _cs_keep_models(blocks, models, slot[].params)
@@ -862,7 +862,7 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
                         + String(p) + " standardized slopes, the intercept" + (", the log scale" if want > p + 1 else "")
                         + "), got " + String(ip.count))
         for k in range(want):  # small-loop(P: the start's parameters, once per fit)
-            var v0 = ip.ptr()[k]
+            var v0 = ip.ptr()[unsafe_offset=k]
             if v0 != v0 or v0 - v0 != 0.0:
                 raise Error("ValueError: " + who + ": initial_point must be finite")
     if ev.given():
@@ -1050,8 +1050,8 @@ def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n:
 
     def split(unit: Int) {imm src, imm ep, imm tp, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            ep[i] = src[2 * i]
-            tp[i] = src[2 * i + 1]
+            ep[unsafe_offset=i] = src[unsafe_offset=2 * i]
+            tp[unsafe_offset=i] = src[unsafe_offset=2 * i + 1]
 
     host_parallelize(split, tasks)
 
@@ -1085,8 +1085,8 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d
 
     def widen(unit: Int) {imm tp, imm ep, imm ts, imm es, imm n, imm chunk}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            tp[i] = Float64(ts[i])
-            ep[i] = Float64(es[i])
+            tp[unsafe_offset=i] = Float64(ts[unsafe_offset=i])
+            ep[unsafe_offset=i] = Float64(es[unsafe_offset=i])
 
     host_parallelize(widen, tasks)
     var pc = List[Float64](length=PC_WORDS, fill=0.0)
@@ -1512,7 +1512,7 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: a survx member takes its NEW words (kind first)")
         var words = F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         if kind < SURVX_KIND_AJ or kind > SURVX_KIND_RSF:
             raise Error("member ABI: unknown survx member kind " + String(kind))
         var need = _new_words(kind)

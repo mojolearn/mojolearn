@@ -203,8 +203,8 @@ def _scan_host[D: DType, K: Int](src: MutPointer[Scalar[D], MutUntrackedOrigin],
     var nb = (line + IMP_SCAN_LEAF - 1) // IMP_SCAN_LEAF
     var level = outer * nb * inner
     var totals = scratch
-    var scanned = scratch + level
-    var deeper = scratch + 2 * level
+    var scanned = scratch.unsafe_offset(level)
+    var deeper = scratch.unsafe_offset(2 * level)
     _host_stage[D, K, _ST_TOTALS](level, src, totals, src, line, inner, 0, 0)
     # the totals are already in scan order: their scan runs forward, inclusive one level down (a recursion over scan
     # levels, one per factor of 64 in L)
@@ -273,8 +273,8 @@ def _scan_device[D: DType, K: Int](ctx: DeviceContext, src: MutPointer[Scalar[D]
     var nb = (line + IMP_SCAN_LEAF - 1) // IMP_SCAN_LEAF
     var level = outer * nb * inner
     var totals = scratch
-    var scanned = scratch + level
-    var deeper = scratch + 2 * level
+    var scanned = scratch.unsafe_offset(level)
+    var deeper = scratch.unsafe_offset(2 * level)
     _launch[D, K, _ST_TOTALS](ctx, level, src, totals, src, line, inner, 0, 0)
     _scan_device[D, K](ctx, totals, scanned, deeper, outer, nb, inner)
     _launch[D, K, _ST_FINAL](ctx, outer * line * inner, src, dst, scanned, line, inner, 1, 0)
@@ -656,14 +656,14 @@ def _run[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var kept = LentAnswers(lent)
     var y = kept.alloc(fields, 0, shape)
     if n > 0:
-        if a[_A_X] == 0:
+        if a[unsafe_offset=_A_X] == 0:
             raise Error("RuntimeError: mojolearn." + name + ": the array is not lent")
         if kind == SCAN_KIND_F32:
-            _run_kind[DType.float32, SCAN_KIND_F32, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+            _run_kind[DType.float32, SCAN_KIND_F32, DEVICE](op, a[unsafe_offset=_A_X], in_code, y, out_code, n, outer, line, inner, lent)
         elif kind == SCAN_KIND_F64:
-            _run_kind[DType.uint64, SCAN_KIND_F64, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+            _run_kind[DType.uint64, SCAN_KIND_F64, DEVICE](op, a[unsafe_offset=_A_X], in_code, y, out_code, n, outer, line, inner, lent)
         else:
-            _run_kind[DType.uint64, SCAN_KIND_INT, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+            _run_kind[DType.uint64, SCAN_KIND_INT, DEVICE](op, a[unsafe_offset=_A_X], in_code, y, out_code, n, outer, line, inner, lent)
     kept.give(fields)
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 

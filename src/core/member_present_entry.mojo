@@ -86,14 +86,14 @@ def member_present_after_fit_into(rows: Int, dst: Int):
     """THE WIDTH AFTER THE FIT (`member_present_width_after_fit`) written at `dst`: a RESULT of `rows` rows, rank 0,
     cols 0, dtype -1."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-    w[0] = Int64(rows)
-    w[1] = 0
-    w[2] = -1
-    w[3] = 0
-    w[4] = 0
-    w[5] = 0
-    w[6] = 0
-    w[7] = Int64(PRESENT_CALL_RESULT)
+    w[unsafe_offset=0] = Int64(rows)
+    w[unsafe_offset=1] = 0
+    w[unsafe_offset=2] = -1
+    w[unsafe_offset=3] = 0
+    w[unsafe_offset=4] = 0
+    w[unsafe_offset=5] = 0
+    w[unsafe_offset=6] = 0
+    w[unsafe_offset=7] = Int64(PRESENT_CALL_RESULT)
 
 
 def _stages_of(record: MemberSchemaRecord, word: Int, cols: Int) -> Int:
@@ -208,14 +208,14 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # RESULT (a dst of cols 0 would read as a vector): rows, 0, its dtype, rank 2, extents (rows, 0), the RESULT
         # call form (core/member_host_door.mojo keeps it as `result_zero_width`). One compare for every other output
         var z = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-        z[0] = Int64(sized[0])
-        z[1] = 0
-        z[2] = Int64(sized[2])
-        z[3] = 2
-        z[4] = Int64(sized[0])
-        z[5] = 0
-        z[6] = 0
-        z[7] = Int64(PRESENT_CALL_RESULT)
+        z[unsafe_offset=0] = Int64(sized[0])
+        z[unsafe_offset=1] = 0
+        z[unsafe_offset=2] = Int64(sized[2])
+        z[unsafe_offset=3] = 2
+        z[unsafe_offset=4] = Int64(sized[0])
+        z[unsafe_offset=5] = 0
+        z[unsafe_offset=6] = 0
+        z[unsafe_offset=7] = Int64(PRESENT_CALL_RESULT)
         return
     var role = -1
     var shape_form = SCHEMA_SHAPE_FORM_UNSET
@@ -310,11 +310,11 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # said a dense dst, which such a call refuses
         form = PRESENT_CALL_RESULT
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-    out[0] = Int64(sized[0])
-    out[1] = Int64(sized[1])
-    out[2] = Int64(dtype)
-    out[3] = Int64(rank)
-    out[4] = Int64(e0)
-    out[5] = Int64(e1)
-    out[6] = Int64(e2)
-    out[7] = Int64(form)
+    out[unsafe_offset=0] = Int64(sized[0])
+    out[unsafe_offset=1] = Int64(sized[1])
+    out[unsafe_offset=2] = Int64(dtype)
+    out[unsafe_offset=3] = Int64(rank)
+    out[unsafe_offset=4] = Int64(e0)
+    out[unsafe_offset=5] = Int64(e1)
+    out[unsafe_offset=6] = Int64(e2)
+    out[unsafe_offset=7] = Int64(form)

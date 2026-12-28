@@ -119,10 +119,10 @@ def _pointwise_target_std_dev(
                 var acc = Float32(0)
                 while r < n_rows:
                     # the device kernel's row body (random_score_bodies)
-                    acc = std_dev_row_term(stats_p[r], stats_p[n_rows + r], acc)
+                    acc = std_dev_row_term(stats_p[unsafe_offset=r], stats_p[unsafe_offset=n_rows + r], acc)
                     r += stride
                 slab[t] = acc
-            part_p[b] = _halving_fold(slab)
+            part_p[unsafe_offset=b] = _halving_fold(slab)
             b += units
 
     host_parallelize(block_sums, units)

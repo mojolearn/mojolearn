@@ -151,10 +151,10 @@ def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
     (int_code), refused unless 2 (AUDIT FIX, audit-new-signal: None was -1 and the spellings 0 / 1, so Kmax=-1 read as
     None and norm=-1 / 0 / 1 as None / 'approximate' / 'subsample', where SciPy refuses all of them)."""
     var c = DpssCall()
-    c.m = w.q[0]
-    var has_kmax = w.q[1] != DPSS_WORD_NONE
-    var nw = w.f[0]
-    var word = w.q[3]
+    c.m = w.q[unsafe_offset=0]
+    var has_kmax = w.q[unsafe_offset=1] != DPSS_WORD_NONE
+    var nw = w.f[unsafe_offset=0]
+    var word = w.q[unsafe_offset=3]
     var norm = DPSS_NORM_L2
     if word == DPSS_WORD_NONE:
         norm = DPSS_NORM_APPROXIMATE if not has_kmax else DPSS_NORM_L2
@@ -166,18 +166,18 @@ def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
         # SciPy's order: after `_len_guards` (M <= 1 returns ones before it), before Kmax and NW; its f-string
         # prints str(norm)
         raise Error("ValueError: norm must be one of (2, 'approximate', 'subsample'), got " + String(word))
-    dpss_admit(c.m, nw, w.q[1], has_kmax)
-    c.kmax = w.q[1] if has_kmax else 1
+    dpss_admit(c.m, nw, w.q[unsafe_offset=1], has_kmax)
+    c.kmax = w.q[unsafe_offset=1] if has_kmax else 1
     c.nw = dw(nw)
-    c.sym = w.q[2] != 0
+    c.sym = w.q[unsafe_offset=2] != 0
     c.norm = norm
-    c.ratios = w.q[4] != 0
+    c.ratios = w.q[unsafe_offset=4] != 0
     var words = c.kmax * max(c.m, 0)
-    _need(w.q[5], words, "windows")
+    _need(w.q[unsafe_offset=5], words, "windows")
     if c.ratios:
-        _need(w.q[6], c.kmax, "ratios")
-    c.dst = w.a[0]
-    c.rdst = w.a[1] if c.ratios else 0
+        _need(w.q[unsafe_offset=6], c.kmax, "ratios")
+    c.dst = w.a[unsafe_offset=0]
+    c.rdst = w.a[unsafe_offset=1] if c.ratios else 0
     return c^
 
 
@@ -185,11 +185,11 @@ def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
 def spectral_there(w: SpectralWords) -> Int:
     """Which of the arrays at a0 .. a3 lie on the device, a bit each: one test of the four dtype words together in an
     ordinary call."""
-    if not on_device(w.q[SPECTRAL_DTYPE0] | w.q[SPECTRAL_DTYPE0 + 1] | w.q[SPECTRAL_DTYPE0 + 2] | w.q[SPECTRAL_DTYPE0 + 3]):
+    if not on_device(w.q[unsafe_offset=SPECTRAL_DTYPE0] | w.q[unsafe_offset=SPECTRAL_DTYPE0 + 1] | w.q[unsafe_offset=SPECTRAL_DTYPE0 + 2] | w.q[unsafe_offset=SPECTRAL_DTYPE0 + 3]):
         return 0
     var there = 0
     for k in range(4):  # small-loop(the request's four arrays)
-        if on_device(w.q[SPECTRAL_DTYPE0 + k]) and w.a[k] != 0:
+        if on_device(w.q[unsafe_offset=SPECTRAL_DTYPE0 + k]) and w.a[unsafe_offset=k] != 0:
             there |= 1 << k
     return there
 
@@ -236,25 +236,25 @@ def spectral_mt_decode(operation: Int, w: SpectralWords, mut freqs: List[Float64
     bounds: F <= T // 2 + 1, K' <= int(2 NW)). The kept frequencies go to a2, or into `freqs` when the call has no buffer
     for them."""
     var r = MtRequest()
-    r.signals = w.q[0]
-    r.n_times = w.q[1]
-    var sfreq = w.f[0]
-    r.max_iter = w.q[7]
+    r.signals = w.q[unsafe_offset=0]
+    r.n_times = w.q[unsafe_offset=1]
+    var sfreq = w.f[unsafe_offset=0]
+    r.max_iter = w.q[unsafe_offset=7]
     mt_admit(r.signals, r.n_times, sfreq, r.max_iter)
     # bandwidth None: its absent-value flag int 8 is 0 (the schema's `none_flag_word`: 8)
     # lane AUDIT-W2-CORE: the JSON now packs bandwidth's none flag at int 8; read the flag, never the NaN sentinel
-    var plan = mt_plan(r.n_times, sfreq, w.q[8] != 0, w.f[3], w.f[1], w.f[2])
-    r.x = w.a[0]
+    var plan = mt_plan(r.n_times, sfreq, w.q[unsafe_offset=8] != 0, w.f[unsafe_offset=3], w.f[unsafe_offset=1], w.f[unsafe_offset=2])
+    r.x = w.a[unsafe_offset=0]
     r.half_nbw = plan.half_nbw
     r.kmax = plan.kmax
-    r.adaptive = w.q[2] != 0
-    r.low_bias = w.q[3] != 0
-    r.sfreq_div = Float32(sfreq) if w.q[4] == 1 else Float32(0)
-    r.output = MT_OUTPUT_FTEST if operation == SPECTRAL_OP_FTEST else w.q[5]
-    r.remove_dc = w.q[6] != 0
+    r.adaptive = w.q[unsafe_offset=2] != 0
+    r.low_bias = w.q[unsafe_offset=3] != 0
+    r.sfreq_div = Float32(sfreq) if w.q[unsafe_offset=4] == 1 else Float32(0)
+    r.output = MT_OUTPUT_FTEST if operation == SPECTRAL_OP_FTEST else w.q[unsafe_offset=5]
+    r.remove_dc = w.q[unsafe_offset=6] != 0
     r.f_lo = plan.f_lo
     r.nf = plan.nf
-    r.y = w.a[1]
+    r.y = w.a[unsafe_offset=1]
     # capacities count ELEMENTS (a complex64 element is one (re, im) pair; core/function_call.mojo sizes every dtype
     # so). The complex spectra hold the KEPT tapers (the size call's k, known exactly there): the runner checks
     # them once low_bias has chosen (MtRequest.y_capacity / weights_capacity; AUDIT FIX, audit-new-csp: this
@@ -263,21 +263,21 @@ def spectral_mt_decode(operation: Int, w: SpectralWords, mut freqs: List[Float64
     var est = r.signals * plan.nf
     if r.output == MT_OUTPUT_COMPLEX:
         est = r.signals * plan.nf  # the least (one kept taper); the runner checks S K' F
-        r.y_capacity = w.q[9]
-    _need(w.q[9], est, "the estimate")
-    _need(w.q[10], plan.nf, "freqs")
+        r.y_capacity = w.q[unsafe_offset=9]
+    _need(w.q[unsafe_offset=9], est, "the estimate")
+    _need(w.q[unsafe_offset=10], plan.nf, "freqs")
     if r.output == MT_OUTPUT_FTEST:
-        _need(w.q[11], r.signals * plan.nf, "the amplitudes")
-        r.amp = w.a[3]
+        _need(w.q[unsafe_offset=11], r.signals * plan.nf, "the amplitudes")
+        r.amp = w.a[unsafe_offset=3]
     elif r.output == MT_OUTPUT_COMPLEX:
-        r.weights = w.a[3]
-        r.weights_capacity = w.q[11] if w.a[3] != 0 else -1
-    if w.a[2] == 0:
+        r.weights = w.a[unsafe_offset=3]
+        r.weights_capacity = w.q[unsafe_offset=11] if w.a[unsafe_offset=3] != 0 else -1
+    if w.a[unsafe_offset=2] == 0:
         freqs = plan.freqs.copy()
         return r^
-    var fd = _F64P(unsafe_from_address=w.a[2])
+    var fd = _F64P(unsafe_from_address=w.a[unsafe_offset=2])
     for i in range(plan.nf):  # small-loop(the kept frequencies, once per call)
-        fd[i] = plan.freqs[i]
+        fd[unsafe_offset=i] = plan.freqs[i]
     return r^
 
 
@@ -293,15 +293,15 @@ def spectral_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     if operation != SPECTRAL_OP_MULTITAPER and operation != SPECTRAL_OP_FTEST:
         raise Error("RuntimeError: signal spectral entry: operation " + String(operation) + " has no size call")
     var w = SpectralWords(aa, pp, ff)
-    var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[SPECTRAL_SIZES_ADDRESS])
-    var n_times = w.q[1]
-    mt_admit(w.q[0], n_times, w.f[0], w.q[7])
+    var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[unsafe_offset=SPECTRAL_SIZES_ADDRESS])
+    var n_times = w.q[unsafe_offset=1]
+    mt_admit(w.q[unsafe_offset=0], n_times, w.f[unsafe_offset=0], w.q[unsafe_offset=7])
     # lane AUDIT-W2-CORE: bandwidth given is the none flag int 8 (the schema's `none_flag_word`), not a NaN test
-    var plan = mt_plan(n_times, w.f[0], w.q[8] != 0, w.f[3], w.f[1], w.f[2])
-    dims[2] = Int64(plan.nf)
+    var plan = mt_plan(n_times, w.f[unsafe_offset=0], w.q[unsafe_offset=8] != 0, w.f[unsafe_offset=3], w.f[unsafe_offset=1], w.f[unsafe_offset=2])
+    dims[unsafe_offset=2] = Int64(plan.nf)
     if operation == SPECTRAL_OP_MULTITAPER:
         var k = plan.kmax
-        if w.q[5] == MT_OUTPUT_COMPLEX and w.q[3] != 0 and n_times > 1:
+        if w.q[unsafe_offset=5] == MT_OUTPUT_COMPLEX and w.q[unsafe_offset=3] != 0 and n_times > 1:
             var tap = List[UInt64](length=max(plan.kmax * n_times, 1), fill=0)
             var rat = List[UInt64](length=max(plan.kmax, 1), fill=0)
             dpss_host(n_times, dw(plan.half_nbw), plan.kmax, DPSS_NORM_L2, False, True,
@@ -313,68 +313,68 @@ def spectral_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
             var kept = List[Int]()
             _ = mt_low_bias(ratios, True, kept)
             k = len(kept)
-        dims[3] = Int64(k)
+        dims[unsafe_offset=3] = Int64(k)
 
 
 def spectral_mt_finish(r: MtRequest, w: SpectralWords, result: Int):
     """The sizes [F, K'], the warning bits where the request has a word for them, and the result word: 0, no RESULT."""
-    var sizes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[4])
-    sizes[0] = Int64(r.nf)
-    sizes[1] = Int64(r.kk)
-    if w.a[SPECTRAL_WARN_ADDRESS] != 0:
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[SPECTRAL_WARN_ADDRESS])[] = Int64(r.warn)
+    var sizes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[unsafe_offset=4])
+    sizes[unsafe_offset=0] = Int64(r.nf)
+    sizes[unsafe_offset=1] = Int64(r.kk)
+    if w.a[unsafe_offset=SPECTRAL_WARN_ADDRESS] != 0:
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[unsafe_offset=SPECTRAL_WARN_ADDRESS])[] = Int64(r.warn)
     _IntP(unsafe_from_address=result)[] = 0
 
 
 def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
     """lombscargle / lombscargle_model / lombscargle_false_alarm_probability: SciPy's (and astropy's) refusals."""
     var r = LsRequest()
-    r.x = w.a[0]
-    r.n = w.q[0]
-    r.unit = w.q[5]
-    r.dst = w.a[4]
+    r.x = w.a[unsafe_offset=0]
+    r.n = w.q[unsafe_offset=0]
+    r.unit = w.q[unsafe_offset=5]
+    r.dst = w.a[unsafe_offset=4]
     r.there = spectral_there(w)
-    var has_w = w.a[3] != 0
-    r.weights = w.a[3]
+    var has_w = w.a[unsafe_offset=3] != 0
+    r.weights = w.a[unsafe_offset=3]
     if operation == SPECTRAL_OP_LOMBSCARGLE:
         r.op = LS_OP_PERIODOGRAM
-        r.y = w.a[1]
-        r.freqs = w.a[2]
-        r.nfreq = w.q[1]
+        r.y = w.a[unsafe_offset=1]
+        r.freqs = w.a[unsafe_offset=2]
+        r.nfreq = w.q[unsafe_offset=1]
         ls_admit_shapes(r.n, r.n, r.n, has_w, r.nfreq)
         _finite_or_refuse(r.x, r.n, r.there & 1 != 0, "x")
         _finite_or_refuse(r.y, r.n, r.there & 2 != 0, "y")
         _finite_or_refuse(r.freqs, r.nfreq, r.there & 4 != 0, "freqs")
         if has_w:
-            _weights_admit(w.a[3], r.n, r.there & 8 != 0)
-        r.precenter = w.q[2] != 0
-        r.norm = w.q[3]
-        r.floating = w.q[4] != 0
+            _weights_admit(w.a[unsafe_offset=3], r.n, r.there & 8 != 0)
+        r.precenter = w.q[unsafe_offset=2] != 0
+        r.norm = w.q[unsafe_offset=3]
+        r.floating = w.q[unsafe_offset=4] != 0
         # lane w671 (T6): 'amplitude' is complex128 (f,) as SciPy's (scipy/signal/_spectral_py.py lombscargle
         # returns a complex array); a capacity counts ELEMENTS (the schema note), one complex128 = the kernel's
         # (re, im) float64 pair, so both forms need f elements
-        _need(w.q[6], r.nfreq, "the periodogram")
+        _need(w.q[unsafe_offset=6], r.nfreq, "the periodogram")
     elif operation == SPECTRAL_OP_LS_MODEL:
         r.op = LS_OP_MODEL
-        r.y = w.a[1]
-        r.t_fit = w.a[2]
-        r.n_fit = w.q[1]
+        r.y = w.a[unsafe_offset=1]
+        r.t_fit = w.a[unsafe_offset=2]
+        r.n_fit = w.q[unsafe_offset=1]
         ls_admit_shapes(r.n, r.n, r.n, has_w, 1)
         if has_w:
-            _weights_admit(w.a[3], r.n, r.there & 8 != 0)
-        r.precenter = w.q[2] != 0
-        r.floating = w.q[4] != 0
-        r.freq = dw(w.f[0])
-        _need(w.q[6], r.n_fit, "the model")
+            _weights_admit(w.a[unsafe_offset=3], r.n, r.there & 8 != 0)
+        r.precenter = w.q[unsafe_offset=2] != 0
+        r.floating = w.q[unsafe_offset=4] != 0
+        r.freq = dw(w.f[unsafe_offset=0])
+        _need(w.q[unsafe_offset=6], r.n_fit, "the model")
     else:
         r.op = LS_OP_FAP
-        r.power = w.a[2]
-        r.n_power = w.q[1]
-        ls_admit_fap(r.n, w.q[7])
+        r.power = w.a[unsafe_offset=2]
+        r.n_power = w.q[unsafe_offset=1]
+        ls_admit_fap(r.n, w.q[unsafe_offset=7])
         if has_w:
-            ls_admit_dy(_F64P(unsafe_from_address=w.a[3]), r.n)
-        r.method = w.q[7]
-        r.fmax = dw(w.f[0])
+            ls_admit_dy(_F64P(unsafe_from_address=w.a[unsafe_offset=3]), r.n)
+        r.method = w.q[unsafe_offset=7]
+        r.fmax = dw(w.f[unsafe_offset=0])
         r.floating = True
-        _need(w.q[6], r.n_power, "the probabilities")
+        _need(w.q[unsafe_offset=6], r.n_power, "the probabilities")
     return r^

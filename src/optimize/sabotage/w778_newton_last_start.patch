@@ -7,4 +7,4 @@ diff --git a/optimize/search_run.mojo b/optimize/search_run.mojo
      var t = _gid()
 -    if t < Int(count):
 +    if t < Int(count) - (1 if OP >= 66 and OP <= 68 else 0):  # SABOTAGE w778-newton-last-start: SU_OPEN_*: the last start has no thread
-         search_unit[OP](Int(first) + t, a, q, s, ws + t * Int(per))
+         search_unit[OP](Int(first) + t, a, q, s, ws.unsafe_offset(t * Int(per)))

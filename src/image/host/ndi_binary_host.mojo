@@ -26,7 +26,7 @@ def _truth(src: HostF32Ptr, dst: NdiU8Ptr, n: Int):
 
     def task(u: Int) {imm src, imm dst, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = UInt8(1) if src[t] != Float32(0) else UInt8(0)
+            dst[unsafe_offset=t] = UInt8(1) if src[unsafe_offset=t] != Float32(0) else UInt8(0)
 
     host_parallelize(task, tasks)
 
@@ -37,7 +37,7 @@ def _copy(src: NdiU8Ptr, dst: NdiU8Ptr, n: Int):
 
     def task(u: Int) {imm src, imm dst, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = src[t]
+            dst[unsafe_offset=t] = src[unsafe_offset=t]
 
     host_parallelize(task, tasks)
 
@@ -45,11 +45,11 @@ def _copy(src: NdiU8Ptr, dst: NdiU8Ptr, n: Int):
 def _window[ANY: Bool](p: NdiPass, src: NdiU8Ptr, dst: NdiU8Ptr, g: ImgI32Ptr, rank: Int, border: UInt8, n: Int):
     var tasks = host_predict_task_count_work(n, n * p.size * rank)
     var chunk = host_predict_chunk(n, tasks)
-    var words = g + p.words
+    var words = g.unsafe_offset(p.words)
 
     def task(u: Int) {imm p, imm src, imm dst, imm words, imm rank, imm border, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = ndi_binary_point[ANY](src, words, rank, p.size, border, t)
+            dst[unsafe_offset=t] = ndi_binary_point[ANY](src, words, rank, p.size, border, t)
 
     host_parallelize(task, tasks)
 
@@ -59,14 +59,14 @@ def _masked_window[ANY: Bool](p: NdiPass, src: NdiU8Ptr, dst: NdiU8Ptr, mask: Nd
     """Where the mask is 0 the element keeps its word."""
     var tasks = host_predict_task_count_work(n, n * p.size * rank)
     var chunk = host_predict_chunk(n, tasks)
-    var words = g + p.words
+    var words = g.unsafe_offset(p.words)
 
     def task(u: Int) {imm p, imm src, imm dst, imm mask, imm words, imm rank, imm border, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            if mask[t] == UInt8(0):
-                dst[t] = src[t]
+            if mask[unsafe_offset=t] == UInt8(0):
+                dst[unsafe_offset=t] = src[unsafe_offset=t]
             else:
-                dst[t] = ndi_binary_point[ANY](src, words, rank, p.size, border, t)
+                dst[unsafe_offset=t] = ndi_binary_point[ANY](src, words, rank, p.size, border, t)
 
     host_parallelize(task, tasks)
 
@@ -89,7 +89,7 @@ def _blend[KIND: Int](a: NdiU8Ptr, b: NdiU8Ptr, n: Int):
 
     def task(u: Int) {imm a, imm b, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            a[t] = ndi_binary_blend[KIND](a[t], b[t])
+            a[unsafe_offset=t] = ndi_binary_blend[KIND](a[unsafe_offset=t], b[unsafe_offset=t])
 
     host_parallelize(task, tasks)
 
@@ -103,8 +103,8 @@ def _differs(a: NdiU8Ptr, b: NdiU8Ptr, n: Int) -> Bool:
 
     def task(u: Int) {imm a, imm b, imm f, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements, until one differs
-            if a[t] != b[t]:
-                f[u] = UInt8(1)
+            if a[unsafe_offset=t] != b[unsafe_offset=t]:
+                f[unsafe_offset=u] = UInt8(1)
                 return
 
     host_parallelize(task, tasks)

@@ -265,7 +265,7 @@ struct HullAt(Copyable, Movable):
 def _place_of[oi: Origin, //](i32: Pointer[Int32, oi], vert: Int, width: Int, row: Int, point: Int32) -> Int:
     """The column of a point in a row (-1: not there)."""
     for c in range(width):
-        if i32[vert + row * width + c] == point:
+        if i32[unsafe_offset=vert + row * width + c] == point:
             return c
     return -1
 
@@ -277,7 +277,7 @@ def _below[ok: Origin, //](keys: Pointer[UInt32, ok], count: Int, value: UInt32)
     var high = count
     while low < high:
         var middle = (low + high) // 2
-        if keys[middle] < value:
+        if keys[unsafe_offset=middle] < value:
             low = middle + 1
         else:
             high = middle
@@ -324,9 +324,9 @@ def _walk[oi: MutOrigin, //, WRITE: Bool](
     var leave = leave_in  # the point whose opposite side is passed next
     for k in range(limit):
         comptime if WRITE:
-            i32[at.ring + to + k] = i32[at.vertex + cur]
+            i32[unsafe_offset=at.ring + to + k] = i32[unsafe_offset=at.vertex + cur]
         last = cur
-        var following = Int(i32[at.nbr + cur * width + _place_of(i32, at.vert, width, cur, leave)])
+        var following = Int(i32[unsafe_offset=at.nbr + cur * width + _place_of(i32, at.vert, width, cur, leave)])
         if following < 0:
             return False
         if following == first:
@@ -334,7 +334,7 @@ def _walk[oi: MutOrigin, //, WRITE: Bool](
         # the point of the present simplex that is neither held nor left is left next
         var next_leave = leave
         for c in range(width):
-            var w = i32[at.vert + cur * width + c]
+            var w = i32[unsafe_offset=at.vert + cur * width + c]
             if w != p and w != q and w != leave:
                 next_leave = w
         cur = following
@@ -352,21 +352,21 @@ def det_cell[oa: MutOrigin, //](a: MutPointer[UInt64, oa], n: Int) -> UInt64:
     for k in range(n):
         var pivot = k
         for r in range(k + 1, n):
-            if dabs(a[r * n + k]) > dabs(a[pivot * n + k]):  # (as whole numbers the words without their signs order as the sizes do)
+            if dabs(a[unsafe_offset=r * n + k]) > dabs(a[unsafe_offset=pivot * n + k]):  # (as whole numbers the words without their signs order as the sizes do)
                 pivot = r
-        if dabs(a[pivot * n + k]) == 0:
+        if dabs(a[unsafe_offset=pivot * n + k]) == 0:
             return D64_ZERO
         if pivot != k:
             for c in range(n):
-                var swapped = a[k * n + c]
-                a[k * n + c] = a[pivot * n + c]
-                a[pivot * n + c] = swapped
+                var swapped = a[unsafe_offset=k * n + c]
+                a[unsafe_offset=k * n + c] = a[unsafe_offset=pivot * n + c]
+                a[unsafe_offset=pivot * n + c] = swapped
             det = dneg(det)
-        det = dmul(det, a[k * n + k])
+        det = dmul(det, a[unsafe_offset=k * n + k])
         for r in range(k + 1, n):
-            var scale = ddiv(a[r * n + k], a[k * n + k])
+            var scale = ddiv(a[unsafe_offset=r * n + k], a[unsafe_offset=k * n + k])
             for c in range(k + 1, n):
-                a[r * n + c] = dsub(a[r * n + c], dmul(scale, a[k * n + c]))
+                a[unsafe_offset=r * n + c] = dsub(a[unsafe_offset=r * n + c], dmul(scale, a[unsafe_offset=k * n + c]))
     return det
 
 
@@ -391,37 +391,37 @@ def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
     `a`: the dim - 1 edges, then a minor of them, then the normal."""
     var dim = at.dim
     var row = at.vert + t * dim
-    var outside = h[at.f * dim * 2 + f] > 0
+    var outside = h[unsafe_offset=at.f * dim * 2 + f] > 0
     for c in range(1, dim):
         for s in range(c):
-            if h[f * dim + s] > h[f * dim + c]:
+            if h[unsafe_offset=f * dim + s] > h[unsafe_offset=f * dim + c]:
                 outside = not outside
     var first = 0  # the foot's place in the row
     var least = UInt64(0)
     for r in range(dim):
         var most = UInt64(0)  # (words without their signs order as the sizes do)
         for c in range(dim):
-            most = max(most, dabs(points[Int(i32[row + r]) * dim + c]))
+            most = max(most, dabs(points[unsafe_offset=Int(i32[unsafe_offset=row + r]) * dim + c]))
         if r == 0 or most < least:
             least = most
             first = r
-    var foot = Int(i32[row + first])
+    var foot = Int(i32[unsafe_offset=row + first])
     if first % 2 == 1:
         outside = not outside
     var minor = (dim - 1) * dim
     var normal = minor + (dim - 1) * (dim - 1)
     var back = 0  # the power of two the true cofactors have over the ones computed
     for r in range(dim - 1):
-        var w = Int(i32[row + (r if r < first else r + 1)])
+        var w = Int(i32[unsafe_offset=row + (r if r < first else r + 1)])
         var top = 0
         for c in range(dim):
-            var gap = dsub(points[w * dim + c], points[foot * dim + c])
-            a[r * dim + c] = gap
+            var gap = dsub(points[unsafe_offset=w * dim + c], points[unsafe_offset=foot * dim + c])
+            a[unsafe_offset=r * dim + c] = gap
             top = max(top, Int((gap >> 52) & UInt64(0x7FF)))
         var shift = unit_shift(top)
         var unit = pow2_word(shift)
         for c in range(dim):
-            a[r * dim + c] = dmul(a[r * dim + c], unit)
+            a[unsafe_offset=r * dim + c] = dmul(a[unsafe_offset=r * dim + c], unit)
         back -= shift
     var square = D64_ZERO
     for c in range(dim):
@@ -429,24 +429,24 @@ def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
             var to = 0
             for s in range(dim):
                 if s != c:
-                    a[minor + r * (dim - 1) + to] = a[r * dim + s]
+                    a[unsafe_offset=minor + r * (dim - 1) + to] = a[unsafe_offset=r * dim + s]
                     to += 1
         var d = det_cell(a.unsafe_offset(minor), dim - 1)
         if ((dim - 1 + c) % 2 == 0) != outside:
             d = dneg(d)
-        a[normal + c] = d
+        a[unsafe_offset=normal + c] = d
         square = dadd(square, dmul(d, d))
     var length = dsqrt(square)
     var offset = D64_ZERO
     for c in range(dim):
-        var part = ddiv(a[normal + c], length)
-        u[at.face + t * (dim + 1) + c] = dcanon0(part)
-        offset = dsub(offset, dmul(part, points[foot * dim + c]))
-    u[at.face + t * (dim + 1) + dim] = dcanon0(offset)
+        var part = ddiv(a[unsafe_offset=normal + c], length)
+        u[unsafe_offset=at.face + t * (dim + 1) + c] = dcanon0(part)
+        offset = dsub(offset, dmul(part, points[unsafe_offset=foot * dim + c]))
+    u[unsafe_offset=at.face + t * (dim + 1) + dim] = dcanon0(offset)
     var under = D64_ONE  # (dim - 1)!
     for k in range(2, dim):
         under = dmul(under, dfrom_int(k))
-    u[at.area + t] = dcanon0(ddiv(scale2_cell(length, back), under))
+    u[unsafe_offset=at.area + t] = dcanon0(ddiv(scale2_cell(length, back), under))
 
 
 @always_inline
@@ -460,16 +460,16 @@ def volume_cell[ou: MutOrigin, oq: Origin, //](
     power of two beside it so that no size of V overflows: every term is 0 or more, each step rounds twice, and the
     result is right to 2 (count + 2) units in the last place. One thread, once a hull: count^2 / 2 inverses."""
     for i in range(count):
-        var q = primes[i]
-        var v = res[i]
+        var q = primes[unsafe_offset=i]
+        var v = res[unsafe_offset=i]
         for j in range(i):
-            v = mod_mul((v + q - res[j] % q) % q, mod_pow(primes[j], q - 2, q), q)
-        res[i] = v
+            v = mod_mul((v + q - res[unsafe_offset=j] % q) % q, mod_pow(primes[unsafe_offset=j], q - 2, q), q)
+        res[unsafe_offset=i] = v
     var acc = D64_ZERO  # the sum is acc 2^k
     var k = 0
     for back in range(count):
         var i = count - 1 - back
-        acc = dadd(dmul(acc, dfrom_int(Int(primes[i]))), scale2_cell(dfrom_int(Int(res[i])), -k))
+        acc = dadd(dmul(acc, dfrom_int(Int(primes[unsafe_offset=i]))), scale2_cell(dfrom_int(Int(res[unsafe_offset=i])), -k))
         if dabs(acc) != 0:
             var shift = unit_shift(Int((acc >> 52) & UInt64(0x7FF)))
             acc = dmul(acc, pow2_word(shift))
@@ -499,42 +499,42 @@ def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
     whole numbers; SciPy's has less). `a`: the equations, then y (which holds an edge while its equation is made)."""
     var d = at.given
     var y = d * (d + 1)
-    var foot = Int(i32[at.vert + t * at.dim])
+    var foot = Int(i32[unsafe_offset=at.vert + t * at.dim])
     for r in range(d):
-        var w = Int(i32[at.vert + t * at.dim + r + 1])
+        var w = Int(i32[unsafe_offset=at.vert + t * at.dim + r + 1])
         var top = 0
         for c in range(d):
-            var gap = dsub(points[w * d + c], points[foot * d + c])
-            a[y + c] = gap
+            var gap = dsub(points[unsafe_offset=w * d + c], points[unsafe_offset=foot * d + c])
+            a[unsafe_offset=y + c] = gap
             top = max(top, Int((gap >> 52) & UInt64(0x7FF)))
         var unit = pow2_word(unit_shift(top))
         var square = D64_ZERO
         for c in range(d):
-            var part = dmul(a[y + c], unit)
-            a[r * (d + 1) + c] = dadd(part, part)
-            square = dadd(square, dmul(part, a[y + c]))
-        a[r * (d + 1) + d] = square
+            var part = dmul(a[unsafe_offset=y + c], unit)
+            a[unsafe_offset=r * (d + 1) + c] = dadd(part, part)
+            square = dadd(square, dmul(part, a[unsafe_offset=y + c]))
+        a[unsafe_offset=r * (d + 1) + d] = square
     for k in range(d):
         var pivot = k
         for r in range(k + 1, d):
-            if dabs(a[r * (d + 1) + k]) > dabs(a[pivot * (d + 1) + k]):
+            if dabs(a[unsafe_offset=r * (d + 1) + k]) > dabs(a[unsafe_offset=pivot * (d + 1) + k]):
                 pivot = r
         for c in range(d + 1):
-            var swapped = a[k * (d + 1) + c]
-            a[k * (d + 1) + c] = a[pivot * (d + 1) + c]
-            a[pivot * (d + 1) + c] = swapped
+            var swapped = a[unsafe_offset=k * (d + 1) + c]
+            a[unsafe_offset=k * (d + 1) + c] = a[unsafe_offset=pivot * (d + 1) + c]
+            a[unsafe_offset=pivot * (d + 1) + c] = swapped
         for r in range(k + 1, d):
-            var scale = ddiv(a[r * (d + 1) + k], a[k * (d + 1) + k])
+            var scale = ddiv(a[unsafe_offset=r * (d + 1) + k], a[unsafe_offset=k * (d + 1) + k])
             for c in range(k, d + 1):
-                a[r * (d + 1) + c] = dsub(a[r * (d + 1) + c], dmul(scale, a[k * (d + 1) + c]))
+                a[unsafe_offset=r * (d + 1) + c] = dsub(a[unsafe_offset=r * (d + 1) + c], dmul(scale, a[unsafe_offset=k * (d + 1) + c]))
     for back in range(d):
         var r = d - 1 - back
-        var s = a[r * (d + 1) + d]
+        var s = a[unsafe_offset=r * (d + 1) + d]
         for c in range(r + 1, d):
-            s = trsm_term_d64(a[r * (d + 1) + c], a[y + c], s)  # (needs of w903a, item 3: one rounding, bits change)
-        a[y + r] = ddiv(s, a[r * (d + 1) + r])
+            s = trsm_term_d64(a[unsafe_offset=r * (d + 1) + c], a[unsafe_offset=y + c], s)  # (needs of w903a, item 3: one rounding, bits change)
+        a[unsafe_offset=y + r] = ddiv(s, a[unsafe_offset=r * (d + 1) + r])
     for c in range(d):
-        u[at.center + to * d + c] = dcanon0(dadd(points[foot * d + c], a[y + c]))
+        u[unsafe_offset=at.center + to * d + c] = dcanon0(dadd(points[unsafe_offset=foot * d + c], a[unsafe_offset=y + c]))
 
 
 # ---------------------------------------------------------------- the steps
@@ -558,106 +558,106 @@ def tab_item[
     comptime if STEP == TAB_PICK:
         var has = False
         for c in range(dim):
-            if Int(h[t * dim + c]) == n:
+            if Int(h[unsafe_offset=t * dim + c]) == n:
                 has = True
-        i32[at.mark + t] = Int32(1) if has == (a0 != 0) else Int32(0)
-        i32[at.number + t] = Int32(-1)
+        i32[unsafe_offset=at.mark + t] = Int32(1) if has == (a0 != 0) else Int32(0)
+        i32[unsafe_offset=at.number + t] = Int32(-1)
     elif STEP == TAB_ROW:
-        if i32[at.mark + t] == 0:
+        if i32[unsafe_offset=at.mark + t] == 0:
             return
-        var r = Int(i32[at.pos + t])
+        var r = Int(i32[unsafe_offset=at.pos + t])
         for c in range(dim):
-            var x = h[t * dim + c]
+            var x = h[unsafe_offset=t * dim + c]
             if Int(x) == n:
                 continue
             var place = 0  # (the point at infinity has the highest number)
             for s in range(dim):
-                if h[t * dim + s] < x:
+                if h[unsafe_offset=t * dim + s] < x:
                     place += 1
-            i32[at.row + r * a0 + place] = x
-            i32[at.across + r * a0 + place] = h[at.f * dim + t * dim + c]
-        i32[at.from_facet + r] = Int32(t)
+            i32[unsafe_offset=at.row + r * a0 + place] = x
+            i32[unsafe_offset=at.across + r * a0 + place] = h[unsafe_offset=at.f * dim + t * dim + c]
+        i32[unsafe_offset=at.from_facet + r] = Int32(t)
     elif STEP == TAB_ROW_KEY:
         if a1 == a0 - 1:
-            vals[t] = UInt32(t)
-        keys[t] = UInt32(i32[at.row + Int(vals[t]) * a0 + a1])
+            vals[unsafe_offset=t] = UInt32(t)
+        keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.row + Int(vals[unsafe_offset=t]) * a0 + a1])
     elif STEP == TAB_ROW_PUT:
-        var r = Int(vals[t])
+        var r = Int(vals[unsafe_offset=t])
         var to = at.other if a1 != 0 else at.vert
         for c in range(a0):
-            i32[to + t * a0 + c] = i32[at.row + r * a0 + c]
-        var f = i32[at.from_facet + r]
-        i32[at.facet + t] = f
-        i32[at.number + Int(f)] = Int32(t)
+            i32[unsafe_offset=to + t * a0 + c] = i32[unsafe_offset=at.row + r * a0 + c]
+        var f = i32[unsafe_offset=at.from_facet + r]
+        i32[unsafe_offset=at.facet + t] = f
+        i32[unsafe_offset=at.number + Int(f)] = Int32(t)
     elif STEP == TAB_CROSS:
-        var r = Int(vals[t])
+        var r = Int(vals[unsafe_offset=t])
         for c in range(a0):
-            i32[at.nbr + t * a0 + c] = i32[at.number + Int(i32[at.across + r * a0 + c])]
+            i32[unsafe_offset=at.nbr + t * a0 + c] = i32[unsafe_offset=at.number + Int(i32[unsafe_offset=at.across + r * a0 + c])]
     elif STEP == TAB_HOLD_KEY:
-        vals[t] = UInt32(t)
-        keys[t] = UInt32(i32[at.vert + t])
+        vals[unsafe_offset=t] = UInt32(t)
+        keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.vert + t])
     elif STEP == TAB_HOLD:
-        i32[at.hold + t] = Int32(Int(vals[t]) // dim)
-        i32[at.own + t] = Int32(keys[t])
+        i32[unsafe_offset=at.hold + t] = Int32(Int(vals[unsafe_offset=t]) // dim)
+        i32[unsafe_offset=at.own + t] = Int32(keys[unsafe_offset=t])
     elif STEP == TAB_PTR:
         var begin = _below(keys, a0, UInt32(t))
         if a1 != 0:
-            i32[at.iptr + t] = i32[at.pos + begin]
+            i32[unsafe_offset=at.iptr + t] = i32[unsafe_offset=at.pos + begin]
         else:
-            i32[at.ptr + t] = Int32(begin)
+            i32[unsafe_offset=at.ptr + t] = Int32(begin)
     elif STEP == TAB_ONE:
-        var begin = i32[at.ptr + t]
-        i32[at.one + t] = i32[at.hold + Int(begin)] if begin < i32[at.ptr + t + 1] else Int32(-1)
+        var begin = i32[unsafe_offset=at.ptr + t]
+        i32[unsafe_offset=at.one + t] = i32[unsafe_offset=at.hold + Int(begin)] if begin < i32[unsafe_offset=at.ptr + t + 1] else Int32(-1)
     elif STEP == TAB_PAIR_KEY:
         if a1 == 1:
-            vals[t] = UInt32(t)
+            vals[unsafe_offset=t] = UInt32(t)
         var x = 0
         var y = 0
-        var r = _pair_columns(Int(vals[t]), dim, x, y)
-        keys[t] = UInt32(i32[at.vert + r * dim + (y if a1 == 1 else x)])
+        var r = _pair_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+        keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.vert + r * dim + (y if a1 == 1 else x)])
     elif STEP == TAB_PAIR_NEW:
         var x = 0
         var y = 0
-        var r = _pair_columns(Int(vals[t]), dim, x, y)
-        var fresh = t == 0 or keys[t - 1] != keys[t]
+        var r = _pair_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+        var fresh = t == 0 or keys[unsafe_offset=t - 1] != keys[unsafe_offset=t]
         if not fresh:
-            var before = _pair_columns(Int(vals[t - 1]), dim, x, y)
-            var other = i32[at.vert + before * dim + y]
-            _ = _pair_columns(Int(vals[t]), dim, x, y)
-            fresh = other != i32[at.vert + r * dim + y]
-        i32[at.mark + t] = Int32(1) if fresh else Int32(0)
+            var before = _pair_columns(Int(vals[unsafe_offset=t - 1]), dim, x, y)
+            var other = i32[unsafe_offset=at.vert + before * dim + y]
+            _ = _pair_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+            fresh = other != i32[unsafe_offset=at.vert + r * dim + y]
+        i32[unsafe_offset=at.mark + t] = Int32(1) if fresh else Int32(0)
     elif STEP == TAB_PAIR_PUT:
-        if i32[at.mark + t] != 0:
+        if i32[unsafe_offset=at.mark + t] != 0:
             var x = 0
             var y = 0
-            var r = _pair_columns(Int(vals[t]), dim, x, y)
-            i32[at.item + Int(i32[at.pos + t])] = i32[at.vert + r * dim + y]
+            var r = _pair_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+            i32[unsafe_offset=at.item + Int(i32[unsafe_offset=at.pos + t])] = i32[unsafe_offset=at.vert + r * dim + y]
     elif STEP == TAB_ORIENT:
         # the point at infinity is inside, so in the facet's own order the triangle's turn is the other way than `pole`
         # times the sign outside; each exchange that sorts its points turns it over
-        var f = Int(i32[at.facet + t])
-        var left = Int(h[at.f * dim * 2 + f]) * pole < 0
+        var f = Int(i32[unsafe_offset=at.facet + t])
+        var left = Int(h[unsafe_offset=at.f * dim * 2 + f]) * pole < 0
         for c in range(1, 3):
             for s in range(c):
-                if h[f * dim + s] > h[f * dim + c]:
+                if h[unsafe_offset=f * dim + s] > h[unsafe_offset=f * dim + c]:
                     left = not left
         if not left:
-            var w = i32[at.vert + 3 * t + 1]
-            i32[at.vert + 3 * t + 1] = i32[at.vert + 3 * t + 2]
-            i32[at.vert + 3 * t + 2] = w
-            w = i32[at.nbr + 3 * t + 1]
-            i32[at.nbr + 3 * t + 1] = i32[at.nbr + 3 * t + 2]
-            i32[at.nbr + 3 * t + 2] = w
+            var w = i32[unsafe_offset=at.vert + 3 * t + 1]
+            i32[unsafe_offset=at.vert + 3 * t + 1] = i32[unsafe_offset=at.vert + 3 * t + 2]
+            i32[unsafe_offset=at.vert + 3 * t + 2] = w
+            w = i32[unsafe_offset=at.nbr + 3 * t + 1]
+            i32[unsafe_offset=at.nbr + 3 * t + 1] = i32[unsafe_offset=at.nbr + 3 * t + 2]
+            i32[unsafe_offset=at.nbr + 3 * t + 2] = w
     elif STEP == TAB_CORNER:
-        var begin = Int(i32[at.ptr + t])
-        var end = Int(i32[at.ptr + t + 1])
+        var begin = Int(i32[unsafe_offset=at.ptr + t])
+        var end = Int(i32[unsafe_offset=at.ptr + t + 1])
         var corner = False
         if end - begin >= dim:
             for which in range(all):
-                var q = primes[which]
+                var q = primes[unsafe_offset=which]
                 var rank = 0
                 for e in range(begin, end):  # the point's facets
-                    if normal_cell(i32.unsafe_offset(at.vert), Int(i32[at.hold + e]), dim, n, at.given, pole, mant, shift,
+                    if normal_cell(i32.unsafe_offset(at.vert), Int(i32[unsafe_offset=at.hold + e]), dim, n, at.given, pole, mant, shift,
                                    powers, width_of_powers, which, q, a, _row_words(a, dim)):
                         rank = rank_cell(_row_words(a, dim), _held_words(a, dim), rank, dim, dim,
                                          q)
@@ -666,172 +666,172 @@ def tab_item[
                 if rank == dim:
                     corner = True
                     break
-        i32[at.one + t] = Int32(1) if corner else Int32(0)
+        i32[unsafe_offset=at.one + t] = Int32(1) if corner else Int32(0)
         if end > begin and not corner:
-            i32[at.word] = Int32(1)
+            i32[unsafe_offset=at.word] = Int32(1)
     elif STEP == TAB_USED:
-        i32[at.mark + t] = Int32(1) if i32[at.ptr + t + 1] > i32[at.ptr + t] else Int32(0)
+        i32[unsafe_offset=at.mark + t] = Int32(1) if i32[unsafe_offset=at.ptr + t + 1] > i32[unsafe_offset=at.ptr + t] else Int32(0)
     elif STEP == TAB_USED_PUT:
-        if i32[at.mark + t] != 0:
-            i32[at.other + Int(i32[at.pos + t])] = Int32(t)
+        if i32[unsafe_offset=at.mark + t] != 0:
+            i32[unsafe_offset=at.other + Int(i32[unsafe_offset=at.pos + t])] = Int32(t)
     elif STEP == TAB_NEXT:
         # outside is to the left of the way from the facet's first corner to its second when the sign there is 1
-        var f = Int(i32[at.facet + t])
-        var ahead = h[at.f * dim * 2 + f] < 0
-        var here = h[2 * f] if ahead else h[2 * f + 1]
-        var there = h[2 * f + 1] if ahead else h[2 * f]
-        var stop = there == i32[at.vert]  # the first row's first point is the lowest corner, where the round begins
-        i32[at.hop + Int(here)] = here if stop else there
-        i32[at.hop + n + Int(here)] = Int32(0) if stop else Int32(1)
+        var f = Int(i32[unsafe_offset=at.facet + t])
+        var ahead = h[unsafe_offset=at.f * dim * 2 + f] < 0
+        var here = h[unsafe_offset=2 * f] if ahead else h[unsafe_offset=2 * f + 1]
+        var there = h[unsafe_offset=2 * f + 1] if ahead else h[unsafe_offset=2 * f]
+        var stop = there == i32[unsafe_offset=at.vert]  # the first row's first point is the lowest corner, where the round begins
+        i32[unsafe_offset=at.hop + Int(here)] = here if stop else there
+        i32[unsafe_offset=at.hop + n + Int(here)] = Int32(0) if stop else Int32(1)
     elif STEP == TAB_JUMP:
-        if i32[at.ptr + t + 1] == i32[at.ptr + t]:
+        if i32[unsafe_offset=at.ptr + t + 1] == i32[unsafe_offset=at.ptr + t]:
             return
         var src = at.hop + 2 * n * a0
         var dst = at.hop + 2 * n * (1 - a0)
-        var next = Int(i32[src + t])
-        i32[dst + t] = i32[src + next]
-        i32[dst + n + t] = i32[src + n + t] + i32[src + n + next]
+        var next = Int(i32[unsafe_offset=src + t])
+        i32[unsafe_offset=dst + t] = i32[unsafe_offset=src + next]
+        i32[unsafe_offset=dst + n + t] = i32[unsafe_offset=src + n + t] + i32[unsafe_offset=src + n + next]
     elif STEP == TAB_PLACE:
-        if i32[at.ptr + t + 1] > i32[at.ptr + t]:
-            i32[at.other + a1 - 1 - Int(i32[at.hop + 2 * n * a0 + n + t])] = Int32(t)
+        if i32[unsafe_offset=at.ptr + t + 1] > i32[unsafe_offset=at.ptr + t]:
+            i32[unsafe_offset=at.other + a1 - 1 - Int(i32[unsafe_offset=at.hop + 2 * n * a0 + n + t])] = Int32(t)
     elif STEP == TAB_FACE:
-        _face(t, Int(i32[at.facet + t]), at, h, i32, u, points, a)
+        _face(t, Int(i32[unsafe_offset=at.facet + t]), at, h, i32, u, points, a)
     elif STEP == TAB_SUM_PART:
         var area = D64_ZERO
         for r in range(t * SUM_BLOCK, min(a0, (t + 1) * SUM_BLOCK)):  # the block's facets
-            area = dadd(area, u[at.area + r])
-        u[at.area_part + t] = area
+            area = dadd(area, u[unsafe_offset=at.area + r])
+        u[unsafe_offset=at.area_part + t] = area
     elif STEP == TAB_SUM:
-        var area = u[at.area_part]
+        var area = u[unsafe_offset=at.area_part]
         for r in range(1, a0):  # the blocks
-            area = dadd(area, u[at.area_part + r])
-        u[at.area_part] = dcanon0(area)  # (published: one word for a zero and for a NaN on every column)
+            area = dadd(area, u[unsafe_offset=at.area_part + r])
+        u[unsafe_offset=at.area_part] = dcanon0(area)  # (published: one word for a zero and for a NaN on every column)
     elif STEP == TAB_VOL_PART:
         # dim! times the size of the simplex of a facet and one corner of the hull (the first row's first point) is the
         # facet's determinant with that corner, which lies inside or on the facet's plane: 0 or of the sign opposite to
         # the one outside. So the sizes add up as whole numbers, here modulo a prime (x_neighbors/hull_points.mojo's note)
         var block = t // count
         var which = t - block * count
-        var q = primes[which]
-        var apex = Int(i32[at.vert])
+        var q = primes[unsafe_offset=which]
+        var apex = Int(i32[unsafe_offset=at.vert])
         var part = UInt64(0)
         for r in range(block * SUM_BLOCK, min(a0, (block + 1) * SUM_BLOCK)):  # the block's facets
-            var f = Int(i32[at.facet + r])
+            var f = Int(i32[unsafe_offset=at.facet + r])
             var d = facet_det_cell(h, f, apex, dim, n, at.given, pole, mant, shift, powers, width_of_powers, which, q, a)
-            if d != 0 and h[at.f * dim * 2 + f] > 0:
+            if d != 0 and h[unsafe_offset=at.f * dim * 2 + f] > 0:
                 d = q - d
             part = (part + d) % q
-        u[at.volume_res + t] = part
+        u[unsafe_offset=at.volume_res + t] = part
     elif STEP == TAB_VOL_FOLD:
-        var q = primes[t]
-        var part = u[at.volume_res + t]
+        var q = primes[unsafe_offset=t]
+        var part = u[unsafe_offset=at.volume_res + t]
         for b in range(1, a0):  # the blocks
-            part = (part + u[at.volume_res + b * count + t]) % q
-        u[at.volume_res + t] = part
+            part = (part + u[unsafe_offset=at.volume_res + b * count + t]) % q
+        u[unsafe_offset=at.volume_res + t] = part
     elif STEP == TAB_VOL:
-        u[at.volume_part] = dcanon0(volume_cell(u.unsafe_offset(at.volume_res), primes, count, dim, a1))
+        u[unsafe_offset=at.volume_part] = dcanon0(volume_cell(u.unsafe_offset(at.volume_res), primes, count, dim, a1))
     elif STEP == TAB_GROUP:
-        i32[at.group + t] = Int32(t)
+        i32[unsafe_offset=at.group + t] = Int32(t)
         for c in range(dim):
-            i32[at.link + t * dim + c] = Int32(0)
+            i32[unsafe_offset=at.link + t * dim + c] = Int32(0)
     elif STEP == TAB_LINK:
         for c in range(dim):
-            var g = Int(i32[at.nbr + t * dim + c])
+            var g = Int(i32[unsafe_offset=at.nbr + t * dim + c])
             if g <= t:
                 continue  # none, or the other one tests it
             var place = 0  # of the point of g that t does not hold
             for s in range(dim):
-                if _place_of(i32, at.vert, dim, t, i32[at.vert + g * dim + s]) < 0:
+                if _place_of(i32, at.vert, dim, t, i32[unsafe_offset=at.vert + g * dim + s]) < 0:
                     place = s
-            if on_plane_cell(i32.unsafe_offset(at.vert), t, Int(i32[at.vert + g * dim + place]), dim, n, at.given, pole,
+            if on_plane_cell(i32.unsafe_offset(at.vert), t, Int(i32[unsafe_offset=at.vert + g * dim + place]), dim, n, at.given, pole,
                              mant, shift, powers, width_of_powers, primes, count, a):
-                i32[at.link + t * dim + c] = Int32(1)
-                i32[at.link + g * dim + place] = Int32(1)
+                i32[unsafe_offset=at.link + t * dim + c] = Int32(1)
+                i32[unsafe_offset=at.link + g * dim + place] = Int32(1)
     elif STEP == TAB_JOIN:
-        var mine = i32[at.group + t]
+        var mine = i32[unsafe_offset=at.group + t]
         for c in range(dim):
-            if i32[at.link + t * dim + c] != 0:
-                var other = i32[at.group + Int(i32[at.nbr + t * dim + c])]
+            if i32[unsafe_offset=at.link + t * dim + c] != 0:
+                var other = i32[unsafe_offset=at.group + Int(i32[unsafe_offset=at.nbr + t * dim + c])]
                 if other != mine:
                     _ = Atomic.min(i32.unsafe_offset(at.group + Int(max(mine, other))), min(mine, other))
-                    i32[at.word] = Int32(1)
+                    i32[unsafe_offset=at.word] = Int32(1)
     elif STEP == TAB_FOLLOW:
         # each label the end of its chain (a label never exceeds its place, so the chain descends)
-        var x = i32[at.group + t]
+        var x = i32[unsafe_offset=at.group + t]
         while True:
-            var next = i32[at.group + Int(x)]
+            var next = i32[unsafe_offset=at.group + Int(x)]
             if next == x:
                 break
             x = next
-        i32[at.group + t] = x
+        i32[unsafe_offset=at.group + t] = x
     elif STEP == TAB_ROOT:
-        i32[at.mark + t] = Int32(1) if Int(i32[at.group + t]) == t else Int32(0)
+        i32[unsafe_offset=at.mark + t] = Int32(1) if Int(i32[unsafe_offset=at.group + t]) == t else Int32(0)
     elif STEP == TAB_VERTEX:
-        i32[at.vertex + t] = i32[at.pos + Int(i32[at.group + t])]
+        i32[unsafe_offset=at.vertex + t] = i32[unsafe_offset=at.pos + Int(i32[unsafe_offset=at.group + t])]
     elif STEP == TAB_CENTER:
-        if i32[at.mark + t] != 0:
-            _center(t, Int(i32[at.pos + t]), at, i32, u, points, a)
+        if i32[unsafe_offset=at.mark + t] != 0:
+            _center(t, Int(i32[unsafe_offset=at.pos + t]), at, i32, u, points, a)
     elif STEP == TAB_EDGE_KEY:
         if a1 == 1:
-            vals[t] = UInt32(t)
+            vals[unsafe_offset=t] = UInt32(t)
         var x = 0
         var y = 0
-        var r = _edge_columns(Int(vals[t]), dim, x, y)
-        keys[t] = UInt32(i32[at.vert + r * dim + (y if a1 == 1 else x)])
+        var r = _edge_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+        keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.vert + r * dim + (y if a1 == 1 else x)])
     elif STEP == TAB_EDGE_NEW:
         var x = 0
         var y = 0
-        var r = _edge_columns(Int(vals[t]), dim, x, y)
-        var mine = i32[at.vert + r * dim + y]
-        var fresh = t == 0 or keys[t - 1] != keys[t]
+        var r = _edge_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+        var mine = i32[unsafe_offset=at.vert + r * dim + y]
+        var fresh = t == 0 or keys[unsafe_offset=t - 1] != keys[unsafe_offset=t]
         if not fresh:
-            r = _edge_columns(Int(vals[t - 1]), dim, x, y)
-            fresh = i32[at.vert + r * dim + y] != mine
-        i32[at.mark + t] = Int32(1) if fresh else Int32(0)
+            r = _edge_columns(Int(vals[unsafe_offset=t - 1]), dim, x, y)
+            fresh = i32[unsafe_offset=at.vert + r * dim + y] != mine
+        i32[unsafe_offset=at.mark + t] = Int32(1) if fresh else Int32(0)
     elif STEP == TAB_EDGE_PUT:
         var x = 0
         var y = 0
-        var r = _edge_columns(Int(vals[t]), dim, x, y)
-        var g = Int(i32[at.pos + t]) + Int(i32[at.mark + t]) - 1
-        i32[at.entry + t] = Int32(r)
-        i32[at.own + t] = Int32(g)
-        if i32[at.mark + t] != 0:
-            i32[at.start + g] = Int32(t)
-            i32[at.pair + 2 * g] = i32[at.vert + r * dim + x]
-            i32[at.pair + 2 * g + 1] = i32[at.vert + r * dim + y]
+        var r = _edge_columns(Int(vals[unsafe_offset=t]), dim, x, y)
+        var g = Int(i32[unsafe_offset=at.pos + t]) + Int(i32[unsafe_offset=at.mark + t]) - 1
+        i32[unsafe_offset=at.entry + t] = Int32(r)
+        i32[unsafe_offset=at.own + t] = Int32(g)
+        if i32[unsafe_offset=at.mark + t] != 0:
+            i32[unsafe_offset=at.start + g] = Int32(t)
+            i32[unsafe_offset=at.pair + 2 * g] = i32[unsafe_offset=at.vert + r * dim + x]
+            i32[unsafe_offset=at.pair + 2 * g + 1] = i32[unsafe_offset=at.vert + r * dim + y]
         if t == a0 - 1:
-            i32[at.start + g + 1] = Int32(a0)
+            i32[unsafe_offset=at.start + g + 1] = Int32(a0)
     elif STEP == TAB_EDGE_LIVE:
         # the subdivision has the edge, and its ridge an extent of d - 1 dimensions, exactly when the normals of the
         # lifted hull's facets around it span d directions: the simplices that hold it, and beyond each side of theirs
         # that holds it and has no simplex across, the facet with the point at infinity
-        var begin = Int(i32[at.start + t])
-        var end = Int(i32[at.start + t + 1])
-        var p = i32[at.pair + 2 * t]
-        var q = i32[at.pair + 2 * t + 1]
+        var begin = Int(i32[unsafe_offset=at.start + t])
+        var end = Int(i32[unsafe_offset=at.start + t + 1])
+        var p = i32[unsafe_offset=at.pair + 2 * t]
+        var q = i32[unsafe_offset=at.pair + 2 * t + 1]
         var need = at.given
         var open = Int32(0)
         for e in range(begin, end):  # the edge's simplices
-            var r = Int(i32[at.entry + e])
+            var r = Int(i32[unsafe_offset=at.entry + e])
             for c in range(dim):
-                var w = i32[at.vert + r * dim + c]
-                if w != p and w != q and i32[at.nbr + r * dim + c] < 0:
+                var w = i32[unsafe_offset=at.vert + r * dim + c]
+                if w != p and w != q and i32[unsafe_offset=at.nbr + r * dim + c] < 0:
                     open = Int32(1)
-        i32[at.open + t] = open
+        i32[unsafe_offset=at.open + t] = open
         var live = False
         for which in range(all):
-            var prime = primes[which]
+            var prime = primes[unsafe_offset=which]
             var rank = 0
             for e in range(begin, end):  # the edge's simplices
-                var r = Int(i32[at.entry + e])
-                var f = Int(i32[at.facet + r])
+                var r = Int(i32[unsafe_offset=at.entry + e])
+                var f = Int(i32[unsafe_offset=at.facet + r])
                 for c in range(-1, dim):
                     var g = f
                     if c >= 0:
-                        var w = h[f * dim + c]
-                        if w == p or w == q or i32[at.nbr + r * dim + _place_of(i32, at.vert, dim, r, w)] >= 0:
+                        var w = h[unsafe_offset=f * dim + c]
+                        if w == p or w == q or i32[unsafe_offset=at.nbr + r * dim + _place_of(i32, at.vert, dim, r, w)] >= 0:
                             continue
-                        g = Int(h[at.f * dim + f * dim + c])
+                        g = Int(h[unsafe_offset=at.f * dim + f * dim + c])
                     if rank < need and normal_cell(h, g, dim, n, at.given, pole, mant, shift, powers, width_of_powers,
                                                    which, prime, a, _row_words(a, dim)):
                         rank = rank_cell(_row_words(a, dim), _held_words(a, dim), rank, need,
@@ -841,16 +841,16 @@ def tab_item[
             if rank == need:
                 live = True
                 break
-        i32[at.live + t] = Int32(1) if live else Int32(0)
+        i32[unsafe_offset=at.live + t] = Int32(1) if live else Int32(0)
     elif STEP == TAB_POINT_LIVE:
         var open = Int32(0)
-        for e in range(Int(i32[at.ptr + t]), Int(i32[at.ptr + t + 1])):  # the point's simplices
-            var r = Int(i32[at.hold + e])
+        for e in range(Int(i32[unsafe_offset=at.ptr + t]), Int(i32[unsafe_offset=at.ptr + t + 1])):  # the point's simplices
+            var r = Int(i32[unsafe_offset=at.hold + e])
             for c in range(dim):
-                if Int(i32[at.vert + r * dim + c]) != t and i32[at.nbr + r * dim + c] < 0:
+                if Int(i32[unsafe_offset=at.vert + r * dim + c]) != t and i32[unsafe_offset=at.nbr + r * dim + c] < 0:
                     open = Int32(1)
-        i32[at.open + t] = open
-        i32[at.live + t] = Int32(1)
+        i32[unsafe_offset=at.open + t] = open
+        i32[unsafe_offset=at.live + t] = Int32(1)
     elif STEP >= TAB_SELF:
         _more_item[STEP](t, at, a0, a1, width_of_powers, count, i32, u, keys, vals, points, mant, shift, primes, powers,
                          a)
@@ -866,7 +866,7 @@ def _about[ow: Origin, ou: Origin, //](
     words: Pointer[UInt64, ow], at: Int, u: Pointer[UInt64, ou], center: Int, c: Int, radius: UInt64
 ) -> UInt64:
     """Coordinate c of the point at words[at ..] from the center u[center ..], in radii."""
-    return ddiv(dsub(words[at + c], u[center + c]), radius)
+    return ddiv(dsub(words[unsafe_offset=at + c], u[unsafe_offset=center + c]), radius)
 
 
 @always_inline
@@ -887,20 +887,20 @@ def orient_cell[
     less than d^4 d! 4^d 2^-52. `slack` is 64 times that (the caller's, once a call), and a value larger than it has the
     determinant's sign. A row that is all zeros or subnormal, or whose difference left float64's range, and every value
     within the bound go to the whole numbers (`sign_cell`). `a`: d x d words; `digits`: count words."""
-    var foot = swap_to if swap_at == 0 else Int(i32[row])
+    var foot = swap_to if swap_at == 0 else Int(i32[unsafe_offset=row])
     var usable = True
     for r in range(d):
-        var w = swap_to if swap_at == r + 1 else Int(i32[row + r + 1])
+        var w = swap_to if swap_at == r + 1 else Int(i32[unsafe_offset=row + r + 1])
         var top = 0
         for c in range(d):
-            var gap = dsub(points[w * d + c], points[foot * d + c])
-            a[r * d + c] = gap
+            var gap = dsub(points[unsafe_offset=w * d + c], points[unsafe_offset=foot * d + c])
+            a[unsafe_offset=r * d + c] = gap
             top = max(top, Int((gap >> 52) & UInt64(0x7FF)))
         if top == 0 or top >= 2046:
             usable = False
         var unit = pow2_word(unit_shift(top))
         for c in range(d):
-            a[r * d + c] = dmul(a[r * d + c], unit)
+            a[unsafe_offset=r * d + c] = dmul(a[unsafe_offset=r * d + c], unit)
     if usable:
         var det = det_cell(a, d)
         if dgt(dabs(det), slack):
@@ -925,52 +925,52 @@ def _more_item[
     var param = at.extra + dim  # after the center (the interior point)
     var planes = param + PARAM_WORDS  # the sets' planes, then the regions' sizes
     comptime if STEP == TAB_SELF:
-        i32[at.vertex + t] = Int32(t)
+        i32[unsafe_offset=at.vertex + t] = Int32(t)
     elif STEP == TAB_SPH_NEAR:
-        var near2 = u[param + PARAM_NEAR2]
+        var near2 = u[unsafe_offset=param + PARAM_NEAR2]
         for x in range(dim):
             for y in range(x + 1, dim):
-                var p = Int(i32[at.vert + t * dim + x])
-                var q = Int(i32[at.vert + t * dim + y])
+                var p = Int(i32[unsafe_offset=at.vert + t * dim + x])
+                var q = Int(i32[unsafe_offset=at.vert + t * dim + y])
                 var square = D64_ZERO
                 for c in range(dim):
-                    var gap = dsub(points[p * dim + c], points[q * dim + c])
+                    var gap = dsub(points[unsafe_offset=p * dim + c], points[unsafe_offset=q * dim + c])
                     square = dadd(square, dmul(gap, gap))
                 if dle(square, near2):
-                    i32[at.word] = Int32(1)
+                    i32[unsafe_offset=at.word] = Int32(1)
     elif STEP == TAB_SPH_POINT:
         if a0 == 0:
-            if i32[at.ptr + t + 1] == i32[at.ptr + t]:
-                i32[at.word] = Int32(1)
+            if i32[unsafe_offset=at.ptr + t + 1] == i32[unsafe_offset=at.ptr + t]:
+                i32[unsafe_offset=at.word] = Int32(1)
         else:
             var square = D64_ZERO
             for c in range(dim):
-                var gap = dsub(points[t * dim + c], u[at.extra + c])
+                var gap = dsub(points[unsafe_offset=t * dim + c], u[unsafe_offset=at.extra + c])
                 square = dadd(square, dmul(gap, gap))
-            if dge(dabs(dsub(dsqrt(square), u[param + PARAM_RADIUS])), u[param + PARAM_NEAR]):
-                i32[at.word] = Int32(1)
+            if dge(dabs(dsub(dsqrt(square), u[unsafe_offset=param + PARAM_RADIUS])), u[unsafe_offset=param + PARAM_NEAR]):
+                i32[unsafe_offset=at.word] = Int32(1)
     elif STEP == TAB_SPH_VERTEX:
-        var radius = u[param + PARAM_RADIUS]
+        var radius = u[unsafe_offset=param + PARAM_RADIUS]
         for c in range(dim):
-            u[at.center + t * dim + c] = dcanon0(dadd(dmul(radius, u[at.face + t * (dim + 1) + c]), u[at.extra + c]))
+            u[unsafe_offset=at.center + t * dim + c] = dcanon0(dadd(dmul(radius, u[unsafe_offset=at.face + t * (dim + 1) + c]), u[unsafe_offset=at.extra + c]))
     elif STEP == TAB_SPH_RING:
-        var begin = Int(i32[at.ptr + t])
-        var held = Int(i32[at.ptr + t + 1]) - begin
+        var begin = Int(i32[unsafe_offset=at.ptr + t])
+        var held = Int(i32[unsafe_offset=at.ptr + t + 1]) - begin
         if held == 0:
             return
         # from the point's lowest facet, through that facet's side with its lower other point (the higher one is left)
-        var first = Int(i32[at.hold + begin])
+        var first = Int(i32[unsafe_offset=at.hold + begin])
         var leave = Int32(-1)
         for c in range(dim):
-            var w = i32[at.vert + first * dim + c]
+            var w = i32[unsafe_offset=at.vert + first * dim + c]
             if Int(w) != t:
                 leave = w
         var last = first
         _ = _walk[True](at, i32, first, Int32(t), Int32(-1), leave, begin, held, last)
     elif STEP == TAB_SPH_AREA:
-        var begin = Int(i32[at.ptr + t])
-        var held = Int(i32[at.ptr + t + 1]) - begin
-        var radius = u[param + PARAM_RADIUS]
+        var begin = Int(i32[unsafe_offset=at.ptr + t])
+        var held = Int(i32[unsafe_offset=at.ptr + t + 1]) - begin
+        var radius = u[unsafe_offset=param + PARAM_RADIUS]
         var size = D64_ZERO
         # (the centre is read beside a vertex from the same buffer: the untracked form of the same pointer)
         var centre = u.unsafe_origin_cast[MutUntrackedOrigin]()
@@ -980,13 +980,13 @@ def _more_item[
             var ax = _about(points, t * 3, u, at.extra, 0, radius)
             var ay = _about(points, t * 3, u, at.extra, 1, radius)
             var az = _about(points, t * 3, u, at.extra, 2, radius)
-            var before = at.center + 3 * Int(i32[at.ring + begin + held - 1])
+            var before = at.center + 3 * Int(i32[unsafe_offset=at.ring + begin + held - 1])
             var cx = _about(u, before, centre, at.extra, 0, radius)
             var cy = _about(u, before, centre, at.extra, 1, radius)
             var cz = _about(u, before, centre, at.extra, 2, radius)
             var total = D64_ZERO
             for k in range(held):  # the region's vertices
-                var here = at.center + 3 * Int(i32[at.ring + begin + k])
+                var here = at.center + 3 * Int(i32[unsafe_offset=at.ring + begin + k])
                 var bx = _about(u, here, centre, at.extra, 0, radius)
                 var by = _about(u, here, centre, at.extra, 1, radius)
                 var bz = _about(u, here, centre, at.extra, 2, radius)
@@ -1001,58 +1001,58 @@ def _more_item[
                 cx = bx
                 cy = by
                 cz = bz
-            size = dmul(total, u[param + PARAM_RADIUS2])
+            size = dmul(total, u[unsafe_offset=param + PARAM_RADIUS2])
         elif a0 == 2:
             # half the arc of each of the point's two edges: an edge's arc is the angle of its chord, 2 atan2(chord,
             # sqrt(4 r^2 - chord^2)), or the rest of the circle when the edge's normal points away from its points
             var total = D64_ZERO
             var four = dadd(D64_TWO, D64_TWO)
             for e in range(begin, begin + held):  # the point's edges
-                var s = Int(i32[at.hold + e])
-                var p0 = Int(i32[at.vert + 2 * s])
-                var p1 = Int(i32[at.vert + 2 * s + 1])
-                var x0 = dsub(points[2 * p0], u[at.extra])
-                var y0 = dsub(points[2 * p0 + 1], u[at.extra + 1])
-                var gx = dsub(dsub(points[2 * p1], u[at.extra]), x0)
-                var gy = dsub(dsub(points[2 * p1 + 1], u[at.extra + 1]), y0)
+                var s = Int(i32[unsafe_offset=at.hold + e])
+                var p0 = Int(i32[unsafe_offset=at.vert + 2 * s])
+                var p1 = Int(i32[unsafe_offset=at.vert + 2 * s + 1])
+                var x0 = dsub(points[unsafe_offset=2 * p0], u[unsafe_offset=at.extra])
+                var y0 = dsub(points[unsafe_offset=2 * p0 + 1], u[unsafe_offset=at.extra + 1])
+                var gx = dsub(dsub(points[unsafe_offset=2 * p1], u[unsafe_offset=at.extra]), x0)
+                var gy = dsub(dsub(points[unsafe_offset=2 * p1 + 1], u[unsafe_offset=at.extra + 1]), y0)
                 var chord2 = dadd(dmul(gx, gx), dmul(gy, gy))
-                var rest = dsub(dmul(four, u[param + PARAM_RADIUS2]), chord2)
+                var rest = dsub(dmul(four, u[unsafe_offset=param + PARAM_RADIUS2]), chord2)
                 if dlt(rest, D64_ZERO):
                     rest = D64_ZERO
                 var theta = dmul(D64_TWO, datan2_words(dsqrt(chord2), dsqrt(rest)))
-                var side = dadd(dmul(x0, dsub(u[at.center + 2 * s], u[at.extra])),
-                                dmul(y0, dsub(u[at.center + 2 * s + 1], u[at.extra + 1])))
+                var side = dadd(dmul(x0, dsub(u[unsafe_offset=at.center + 2 * s], u[unsafe_offset=at.extra])),
+                                dmul(y0, dsub(u[unsafe_offset=at.center + 2 * s + 1], u[unsafe_offset=at.extra + 1])))
                 if dlt(side, D64_ZERO):
                     theta = dsub(dadd(D64_PI, D64_PI), theta)
                 total = dadd(total, theta)
             size = dmul(radius, dmul(total, D64_HALF))
-        u[planes + at.f * (dim + 1) + t] = dcanon0(size)
+        u[unsafe_offset=planes + at.f * (dim + 1) + t] = dcanon0(size)
     elif STEP == TAB_HS_ROOT:
-        if i32[at.mark + t] != 0:
-            var g = Int(i32[at.pos + t])
-            var offset = u[at.face + t * (dim + 1) + dim]
+        if i32[unsafe_offset=at.mark + t] != 0:
+            var g = Int(i32[unsafe_offset=at.pos + t])
+            var offset = u[unsafe_offset=at.face + t * (dim + 1) + dim]
             var under = dneg(offset)
             for c in range(dim):
-                var part = u[at.face + t * (dim + 1) + c]
-                u[planes + g * (dim + 1) + c] = part
-                u[at.center + g * dim + c] = dcanon0(dadd(ddiv(part, under), u[at.extra + c]))
-            u[planes + g * (dim + 1) + dim] = offset
+                var part = u[unsafe_offset=at.face + t * (dim + 1) + c]
+                u[unsafe_offset=planes + g * (dim + 1) + c] = part
+                u[unsafe_offset=at.center + g * dim + c] = dcanon0(dadd(ddiv(part, under), u[unsafe_offset=at.extra + c]))
+            u[unsafe_offset=planes + g * (dim + 1) + dim] = offset
     elif STEP == TAB_FL_KEY:
         if a1 == 1:
-            vals[t] = UInt32(t)
-            keys[t] = UInt32(i32[at.vert + t])
+            vals[unsafe_offset=t] = UInt32(t)
+            keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.vert + t])
         else:
-            keys[t] = UInt32(i32[at.vertex + Int(vals[t]) // dim])
+            keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.vertex + Int(vals[unsafe_offset=t]) // dim])
     elif STEP == TAB_FL_NEW:
-        var fresh = t == 0 or keys[t - 1] != keys[t]
+        var fresh = t == 0 or keys[unsafe_offset=t - 1] != keys[unsafe_offset=t]
         if not fresh:
-            fresh = i32[at.vert + Int(vals[t - 1])] != i32[at.vert + Int(vals[t])]
-        i32[at.mark + t] = Int32(1) if fresh else Int32(0)
+            fresh = i32[unsafe_offset=at.vert + Int(vals[unsafe_offset=t - 1])] != i32[unsafe_offset=at.vert + Int(vals[unsafe_offset=t])]
+        i32[unsafe_offset=at.mark + t] = Int32(1) if fresh else Int32(0)
     elif STEP == TAB_FL_PUT:
-        if i32[at.mark + t] != 0:
-            i32[at.item + Int(i32[at.pos + t])] = i32[at.vert + Int(vals[t])]
+        if i32[unsafe_offset=at.mark + t] != 0:
+            i32[unsafe_offset=at.item + Int(i32[unsafe_offset=at.pos + t])] = i32[unsafe_offset=at.vert + Int(vals[unsafe_offset=t])]
     elif STEP == TAB_FL_PTR:
-        i32[at.more + t] = i32[at.pos + _below(keys, a0, UInt32(t))]
+        i32[unsafe_offset=at.more + t] = i32[unsafe_offset=at.pos + _below(keys, a0, UInt32(t))]
     else:
         comptime assert STEP == TAB_FIND
         # a straight walk: from simplex 0, through the first side the point is beyond, until none is (the simplex holds
@@ -1079,7 +1079,7 @@ def _more_item[
                 if s == 0:
                     zeros |= 1 << c
                 elif s != own:
-                    var following = Int(i32[at.nbr + cur * dim + c])
+                    var following = Int(i32[unsafe_offset=at.nbr + cur * dim + c])
                     if following < 0:
                         found = -1
                     else:
@@ -1117,20 +1117,20 @@ def _more_item[
             var anchor = 0
             for c in range(dim):
                 if (zeros >> c) & 1 == 0:
-                    anchor = Int(i32[row + c])
+                    anchor = Int(i32[unsafe_offset=row + c])
                     break
-            for e in range(Int(i32[at.ptr + anchor]), Int(i32[at.ptr + anchor + 1])):
-                var r = Int(i32[at.hold + e])
+            for e in range(Int(i32[unsafe_offset=at.ptr + anchor]), Int(i32[unsafe_offset=at.ptr + anchor + 1])):
+                var r = Int(i32[unsafe_offset=at.hold + e])
                 if r >= found:
                     break
                 var all = True
                 for c in range(dim):
-                    if (zeros >> c) & 1 == 0 and _place_of(i32, at.vert, dim, r, i32[row + c]) < 0:
+                    if (zeros >> c) & 1 == 0 and _place_of(i32, at.vert, dim, r, i32[unsafe_offset=row + c]) < 0:
                         all = False
                 if all:
                     found = r
                     break
-        i32[at.one + p] = Int32(found)
+        i32[unsafe_offset=at.one + p] = Int32(found)
 
 
 @always_inline
@@ -1144,65 +1144,65 @@ def _list_item[oi: MutOrigin, ok: MutOrigin, ov: MutOrigin, //, STEP: Int](
     var start = at.ptr if a0 != 0 else at.start
     var entry = at.hold if a0 != 0 else at.entry
     comptime if STEP == TAB_RING:
-        var begin = Int(i32[start + t])
-        var count = Int(i32[start + t + 1]) - begin
-        if count == 0 or i32[at.live + t] == 0:
+        var begin = Int(i32[unsafe_offset=start + t])
+        var count = Int(i32[unsafe_offset=start + t + 1]) - begin
+        if count == 0 or i32[unsafe_offset=at.live + t] == 0:
             return
-        var p = Int32(t) if a0 != 0 else i32[at.pair + 2 * t]
-        var q = Int32(-1) if a0 != 0 else i32[at.pair + 2 * t + 1]
-        var first = Int(i32[entry + begin])
+        var p = Int32(t) if a0 != 0 else i32[unsafe_offset=at.pair + 2 * t]
+        var q = Int32(-1) if a0 != 0 else i32[unsafe_offset=at.pair + 2 * t + 1]
+        var first = Int(i32[unsafe_offset=entry + begin])
         var leave = Int32(-1)
         for c in range(dim):
-            var w = i32[at.vert + first * dim + c]
+            var w = i32[unsafe_offset=at.vert + first * dim + c]
             if w != p and w != q:
                 leave = w
         var last = first
         if not _walk[True](at, i32, first, p, q, leave, begin, count, last):
             var end = last  # an open fan is walked again, back from its end, away from its hull side
             for c in range(dim):
-                var w = i32[at.vert + end * dim + c]
-                if w != p and w != q and i32[at.nbr + end * dim + c] >= 0:
+                var w = i32[unsafe_offset=at.vert + end * dim + c]
+                if w != p and w != q and i32[unsafe_offset=at.nbr + end * dim + c] >= 0:
                     leave = w
             _ = _walk[True](at, i32, end, p, q, leave, begin, count, last)
     elif STEP == TAB_LIST_KEY:
         if a1 == 1:
-            vals[t] = UInt32(t)
-            keys[t] = UInt32(i32[at.vertex + Int(i32[entry + t])])
+            vals[unsafe_offset=t] = UInt32(t)
+            keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.vertex + Int(i32[unsafe_offset=entry + t])])
         else:
-            keys[t] = UInt32(i32[at.own + Int(vals[t])])
+            keys[unsafe_offset=t] = UInt32(i32[unsafe_offset=at.own + Int(vals[unsafe_offset=t])])
     elif STEP == TAB_LIST_PUT:
-        i32[at.ring + t] = i32[at.vertex + Int(i32[entry + Int(vals[t])])]
+        i32[unsafe_offset=at.ring + t] = i32[unsafe_offset=at.vertex + Int(i32[unsafe_offset=entry + Int(vals[unsafe_offset=t])])]
     elif STEP == TAB_LIST_HEAD:
-        i32[at.mark + Int(i32[start + t]) + t] = i32[at.open + t] if i32[at.live + t] != 0 else Int32(0)
+        i32[unsafe_offset=at.mark + Int(i32[unsafe_offset=start + t]) + t] = i32[unsafe_offset=at.open + t] if i32[unsafe_offset=at.live + t] != 0 else Int32(0)
     elif STEP == TAB_LIST_NEW:
-        var g = Int(i32[at.own + t])
-        var begin = Int(i32[start + g])
-        var fresh = i32[at.live + g] != 0
+        var g = Int(i32[unsafe_offset=at.own + t])
+        var begin = Int(i32[unsafe_offset=start + g])
+        var fresh = i32[unsafe_offset=at.live + g] != 0
         if fresh and t > begin:
             # (equal vertices stand next to each other; around a ring the last can be the first again)
-            var v = i32[at.ring + t]
-            fresh = v != i32[at.ring + t - 1] and v != i32[at.ring + begin]
-        i32[at.mark + t + g + 1] = Int32(1) if fresh else Int32(0)
+            var v = i32[unsafe_offset=at.ring + t]
+            fresh = v != i32[unsafe_offset=at.ring + t - 1] and v != i32[unsafe_offset=at.ring + begin]
+        i32[unsafe_offset=at.mark + t + g + 1] = Int32(1) if fresh else Int32(0)
     elif STEP == TAB_HEAD_PUT:
-        var slot = Int(i32[start + t]) + t
-        if i32[at.mark + slot] != 0:
-            i32[at.item + Int(i32[at.pos + slot])] = Int32(-1)
+        var slot = Int(i32[unsafe_offset=start + t]) + t
+        if i32[unsafe_offset=at.mark + slot] != 0:
+            i32[unsafe_offset=at.item + Int(i32[unsafe_offset=at.pos + slot])] = Int32(-1)
     elif STEP == TAB_ITEM_PUT:
-        var slot = t + Int(i32[at.own + t]) + 1
-        if i32[at.mark + slot] != 0:
-            i32[at.item + Int(i32[at.pos + slot])] = i32[at.ring + t]
+        var slot = t + Int(i32[unsafe_offset=at.own + t]) + 1
+        if i32[unsafe_offset=at.mark + slot] != 0:
+            i32[unsafe_offset=at.item + Int(i32[unsafe_offset=at.pos + slot])] = i32[unsafe_offset=at.ring + t]
     elif STEP == TAB_LIVE_MARK:
         # the lists' beginnings, before the running sum of the lists themselves takes the sums' place
-        i32[at.begin + t] = i32[at.pos + Int(i32[start + t]) + t]
-        i32[at.mark + t] = i32[at.live + t]
+        i32[unsafe_offset=at.begin + t] = i32[unsafe_offset=at.pos + Int(i32[unsafe_offset=start + t]) + t]
+        i32[unsafe_offset=at.mark + t] = i32[unsafe_offset=at.live + t]
     else:
         comptime assert STEP == TAB_LIVE_PUT
-        if i32[at.mark + t] != 0:
-            var g = Int(i32[at.pos + t])
-            i32[at.iptr + g] = i32[at.begin + t]
+        if i32[unsafe_offset=at.mark + t] != 0:
+            var g = Int(i32[unsafe_offset=at.pos + t])
+            i32[unsafe_offset=at.iptr + g] = i32[unsafe_offset=at.begin + t]
             if a0 == 0:
-                i32[at.pairs + 2 * g] = i32[at.pair + 2 * t]
-                i32[at.pairs + 2 * g + 1] = i32[at.pair + 2 * t + 1]
+                i32[unsafe_offset=at.pairs + 2 * g] = i32[unsafe_offset=at.pair + 2 * t]
+                i32[unsafe_offset=at.pairs + 2 * g + 1] = i32[unsafe_offset=at.pair + 2 * t + 1]
 
 
 # ---------------------------------------------------------------- the answers

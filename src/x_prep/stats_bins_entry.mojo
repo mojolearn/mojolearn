@@ -98,11 +98,11 @@ comptime _MAX_BINS = 16777215
 
 def _one_axis_plan(q: FnIntPtr, dims: List[Int]) raises -> _Plan:
     """The operand's lines along the call's one axis (None: flattened)."""
-    if q[_Q_AXIS_GIVEN] == 0 or len(dims) == 0:
+    if q[unsafe_offset=_Q_AXIS_GIVEN] == 0 or len(dims) == 0:
         var flat: List[Int] = [_count(dims)]
         var every: List[Bool] = [True]
         return _plan_of(flat, every, -1)
-    var one: List[Int] = [q[_Q_AXIS]]
+    var one: List[Int] = [q[unsafe_offset=_Q_AXIS]]
     var red = _axes_reduced(one, len(dims))
     return _plan_of(dims, red, -1)
 
@@ -111,7 +111,7 @@ def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.scoreatpercentile(a, per, limit=(), interpolation_method='fraction', axis=None)."""
     var xa = _first_array(a, q)
     var pa = _second_array(a, q)
-    var limits = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    var limits = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     if len(limits) != 0 and len(limits) != 2:
         raise Error("ValueError: scoreatpercentile: limit must be empty or a pair (lower, upper)")
     var limited = len(limits) == 2
@@ -140,7 +140,7 @@ def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, xa.count(), 0)
     var pw = enc_input(prog, 2 * count, 1)
     var x = xo
@@ -153,7 +153,7 @@ def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var start = prog.work(2 * pl.d)
     var seg = _sorted_lines(prog, x, pl.n, pl.d, start)
     var o = prog.alloc(2 * total)
-    prep_program_stage(prog.program, SB_SCORE, total, seg, pl.n, start, pl.d, pw, q[_Q_WORD], 1 if limited else 0, o)
+    prep_program_stage(prog.program, SB_SCORE, total, seg, pl.n, start, pl.d, pw, q[unsafe_offset=_Q_WORD], 1 if limited else 0, o)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     _copy_words(dst, ran.address(), o, 2 * total)
     _ = ran^  # read above
@@ -168,10 +168,10 @@ def _freq(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var xa = _first_array(a, q)
     var wa = _second_array(a, q)
     var n = xa.count()
-    var bins = q[_Q_BINS]
+    var bins = q[unsafe_offset=_Q_BINS]
     if bins < 1 or bins > _MAX_BINS:
         raise Error("ValueError: " + who + ": numbins must be from 1 to " + String(_MAX_BINS) + ", got " + String(bins))
-    var limits = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    var limits = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     var given = len(limits) > 0
     if given and (len(limits) != 2 or not (limits[0] < limits[1])):
         raise Error("ValueError: If specified, `defaultreallimits` must be given as an iterable in the order (lower limit, "
@@ -181,7 +181,7 @@ def _freq(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if wa.given() and wa.count() != n:
         raise Error("ValueError: " + who + ": weights must be of the size of a")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, n, 0)
     var start = prog.work(2)
     var seg = _sorted_lines(prog, x, n, 1, start)
@@ -190,7 +190,7 @@ def _freq(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var one: List[D64] = [dfrom_int(n)]
     var total = _words(prog, one)
     if wa.given():
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         var w = enc_input(prog, n, 1)
         var s = _sample(prog, x, n, w)
         before = s.cum
@@ -239,7 +239,7 @@ def _ecdf(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if n == 0:
         raise Error("ValueError: ecdf: `sample` must hold at least one value")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, n, 0)
     var start = prog.work(2)
     var seg = _sorted_lines(prog, x, n, 1, start)
@@ -277,12 +277,12 @@ def _evaluate(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var dst = fields.alloc(0, xa.dims)
     if n > 0:
         var prog = EncProgram(xprep_r3("work"))
-        var owners: List[Int] = [a[0], a[1], a[2]]
+        var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2]]
         var quantiles = enc_input(prog, 2 * count, 0)
         var values = enc_input(prog, 2 * count, 1)
         var x = enc_input(prog, 2 * n, 2)
         var o = prog.alloc(2 * n)
-        prep_program_stage(prog.program, SB_EVALUATE, n, quantiles, count, values, 1 if q[_Q_FLAG] != 0 else 0, x, o)
+        prep_program_stage(prog.program, SB_EVALUATE, n, quantiles, count, values, 1 if q[unsafe_offset=_Q_FLAG] != 0 else 0, x, o)
         var ran = fn_prog_run(fn_select_plan().route, prog, owners)
         _copy_words(dst, ran.address(), o, 2 * n)
         _ = ran^  # read above
@@ -293,7 +293,7 @@ def _evaluate(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 def _ecdf_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """EmpiricalDistributionFunction.confidence_interval(confidence_level=0.95, *, method='linear') over the fields of an
     ecdf result: the bounds at its quantiles."""
-    if not (f[0] >= 0.0 and f[0] <= 1.0):
+    if not (f[unsafe_offset=0] >= 0.0 and f[unsafe_offset=0] <= 1.0):
         raise Error("ValueError: `confidence_level` must be a scalar between 0 and 1.")
     var arrays: List[FnArray] = [_first_array(a, q), _second_array(a, q), fn_array(a, q, 2, _Q_THIRD, -1),
                                  fn_array(a, q, 3, _Q_FOURTH, -1)]
@@ -304,7 +304,7 @@ def _ecdf_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     for u in range(4):  # small-loop(the result's fields)
         if arrays[u].count() != n or n == 0:
             raise Error("ValueError: ecdf_confidence_interval: probabilities, sf, n and d are fields of one ecdf result")
-        owners.append(a[u])
+        owners.append(a[unsafe_offset=u])
         at.append(enc_input(prog, 2 * n, u))
     var hazard = prog.work(2 * n)
     prep_program_stage(prog.program, SB_HAZARD, n, at[2], at[3], hazard)
@@ -315,10 +315,10 @@ def _ecdf_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var before = prog.work(2 * n)
     prep_program_stage(prog.program, SR_SCAN_SUM, nb, hazard, n, start, nb, sums)
     prep_program_stage(prog.program, SR_SCAN, nb, hazard, n, start, nb, sums, before)
-    var z: List[D64] = [sd_ndtri(dadd(D64_HALF, dmul(D64_HALF, dw(f[0]))))]
+    var z: List[D64] = [sd_ndtri(dadd(D64_HALF, dmul(D64_HALF, dw(f[unsafe_offset=0]))))]
     var o = prog.alloc(4 * n)
-    prep_program_stage(prog.program, SB_REACH, n, at[0], at[1], hazard, before, _words(prog, z), q[_Q_WORD],
-                       1 if q[_Q_FLAG] != 0 else 0, o, o + 2 * n)
+    prep_program_stage(prog.program, SB_REACH, n, at[0], at[1], hazard, before, _words(prog, z), q[unsafe_offset=_Q_WORD],
+                       1 if q[unsafe_offset=_Q_FLAG] != 0 else 0, o, o + 2 * n)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var names: List[String] = [String("low"), String("high")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
@@ -347,13 +347,13 @@ struct _Binning(Movable):
         self.lent = List[Int](length=dims, fill=0)
         self.numbers = List[Float64]()
         var given = List[Float64]()
-        if q[_Q_BINS_FORM] != 0:
-            given = fn_numbers(a[_A_BINS], q[_Q_BINS_COUNT])
+        if q[unsafe_offset=_Q_BINS_FORM] != 0:
+            given = fn_numbers(a[unsafe_offset=_A_BINS], q[unsafe_offset=_Q_BINS_COUNT])
         # (lane w844) binned_statistic_result: an earlier result's edges, which SciPy takes before bins and range
-        var lists = a + (_A_EARLIER if _sample_count(a + _A_EARLIER) > 0 else _A_EDGES)
+        var lists = a.unsafe_offset(_A_EARLIER if _sample_count(a.unsafe_offset(_A_EARLIER)) > 0 else _A_EDGES)
         var k = _sample_count(lists)
         var edged = (dims == 1 and len(given) > 1) or (both and len(given) > 2)
-        if (k > 0 and k != dims) or (k == 0 and not edged and q[_Q_BINS_FORM] != 0 and len(given) != dims):
+        if (k > 0 and k != dims) or (k == 0 and not edged and q[unsafe_offset=_Q_BINS_FORM] != 0 and len(given) != dims):
             raise Error("ValueError: The dimension of bins must be equal to the dimension of the sample x.")
         if k > 0:
             var s = _samples_of(lists, q, k, False)  # (no axis word: each sequence flattened)
@@ -371,7 +371,7 @@ struct _Binning(Movable):
             self.numbers = given.copy()
         else:
             for j in range(dims):  # driver-loop: over the dimensions
-                var one = given[j] if len(given) > 0 else Float64(q[_Q_BINS])
+                var one = given[j] if len(given) > 0 else Float64(q[unsafe_offset=_Q_BINS])
                 if Float64(Int(one)) != one:
                     raise Error("TypeError: a number of bins must be an integer")
                 self.bins.append(Int(one))
@@ -398,7 +398,7 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: the points' coordinates must be 1-D sequences of one length")
     if n == 0 or n > _MAX_CELLS:
         raise Error("ValueError: the binned statistics take 1 to " + String(_MAX_CELLS) + " points, got " + String(n))
-    var word = q[_Q_WORD]
+    var word = q[unsafe_offset=_Q_WORD]
     if word < 0 or word >= SBS_N:
         raise Error("RuntimeError: stats bins entry: statistic word " + String(word))
     var rank = len(va.dims)
@@ -416,7 +416,7 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             raise Error("ValueError: the bins and the outer ones may be at most " + String(_MAX_CELLS) + " cells")
         cells *= widths[j]
         inner *= b.bins[j]
-    var bounds = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    var bounds = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     if len(bounds) != 0 and len(bounds) != 2 * dims:
         raise Error("ValueError: range given for " + String(len(bounds) // 2) + " dimensions; " + String(dims) + " required")
     for j in range(len(bounds) // 2):  # driver-loop: over the dimensions
@@ -424,14 +424,14 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             raise Error("ValueError: In range, start must be <= stop")
     # the coordinates as lines
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var lines = enc_input(prog, xa.count(), 0)
     if many:
         var turned = prog.work(dims * n)
         prep_program_stage(prog.program, SK_PLACE, dims * n, lines, dims, turned, n, 1, 0, 0)
         lines = turned
     elif dims == 2:
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         var second = enc_input(prog, n, 1)
         var both = prog.work(2 * n)
         prep_program_stage(prog.program, SK_PLACE, n, lines, n, both, 1, n, 0, 0)
@@ -442,7 +442,7 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var nanw = _flag_word(prog, held_, 1, 1, dims * n, SM_FLAG_INT_BELOW)
     var values = 0
     if word != SBS_COUNT:
-        owners.append(a[2])
+        owners.append(a[unsafe_offset=2])
         values = enc_input(prog, sets * n, len(owners) - 1)
     # each dimension's edges, and each point's bin in it
     var digits = prog.alloc(2 * dims * n)
@@ -534,7 +534,7 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _copy_words(fields.alloc(fields.named(name^, FN_F64), one), arena, edges[j], 2 * one[0])
     _copy_words(fields.alloc(0, shape), arena, o, 2 * sets * inner)
     var points: List[Int] = [n]
-    if q[_Q_FLAG] != 0 and dims > 1:
+    if q[unsafe_offset=_Q_FLAG] != 0 and dims > 1:
         points = [dims, n]
         _copy_words(fields.alloc(1, points), arena, digits, 2 * dims * n)
     else:

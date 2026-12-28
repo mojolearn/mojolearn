@@ -370,7 +370,7 @@ struct _Words(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
@@ -400,7 +400,7 @@ struct _Vals(ImplicitlyCopyable, Movable):
     def kind(self, k: Int) -> Int:
         if k < 0 or k >= self.n or self.at == 0:
             return SCHEMA_VALUE_NONE
-        return _VP(unsafe_from_address=self.at)[k].kind
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].kind
 
     def nil(self, k: Int) -> Bool:
         return self.kind(k) == SCHEMA_VALUE_NONE
@@ -408,20 +408,20 @@ struct _Vals(ImplicitlyCopyable, Movable):
     def real(self, k: Int, what: String) raises -> Float64:
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
-            return _VP(unsafe_from_address=self.at)[k].number
+            return _VP(unsafe_from_address=self.at)[unsafe_offset=k].number
         raise Error("TypeError: " + what + " must be a real number")
 
     def integer(self, k: Int, what: String) raises -> Int:
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
-            return Int(_VP(unsafe_from_address=self.at)[k].integer)
+            return Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer)
         raise Error("TypeError: " + what + " must be an integer")
 
     def dict_number(self, k: Int, key: String, mut found: Bool) -> Float64:
         found = False
         if self.kind(k) != SCHEMA_VALUE_DICT:
             return 0.0
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         for j in range(len(v.keys)):  # small-loop(the state dict's numeric leaves, once per load)
             if v.keys[j] == key:
                 found = True
@@ -1051,13 +1051,13 @@ def _put(call: _CallPtr, var field: ResultArray):
 
 def _put_f64(call: _CallPtr, name: String, x: Float64):
     var data = List[UInt8](length=8, fill=0)
-    _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = x
+    _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = x
     _put(call, ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^))
 
 
 def _put_i64(call: _CallPtr, name: String, x: Int):
     var data = List[UInt8](length=8, fill=0)
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(x)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = Int64(x)
     _put(call, ResultArray(name.copy(), MEMBER_I64, 0, 1, 0, data^))
 
 
@@ -1065,7 +1065,7 @@ def _put_f64s(call: _CallPtr, name: String, values: List[Float64]):
     var data = List[UInt8](length=len(values) * 8, fill=0)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(values)):  # small-loop(the groups' rates, once per state_dict)
-        dst[k] = values[k]
+        dst[unsafe_offset=k] = values[k]
     _put(call, ResultArray(name.copy(), MEMBER_F64, 1, len(values), 0, data^))
 
 

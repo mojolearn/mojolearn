@@ -3,10 +3,10 @@ diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
 +++ b/causal/nuisance.mojo
 @@ -122,7 +122,7 @@ def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P) r
          _exported(spec.plan, call, MEMBER_BLOCK_COEF, d, "linear", "coefficients", coef)
-         coef[d] = Float32(0.0)
+         coef[unsafe_offset=d] = Float32(0.0)
          if spec.intercept:
--            coef[d] = Float32(_exported_scalar(spec.plan, call, 0.0))
-+            coef[d] = Float32(_exported_scalar(spec.plan, call, 0.0)) + Float32(0.25)  # SABOTAGE causal-member (cov-nf-c-gpu-causal): every linear member's intercept read a quarter high, both columns
+-            coef[unsafe_offset=d] = Float32(_exported_scalar(spec.plan, call, 0.0))
++            coef[unsafe_offset=d] = Float32(_exported_scalar(spec.plan, call, 0.0)) + Float32(0.25)  # SABOTAGE causal-member (cov-nf-c-gpu-causal): every linear member's intercept read a quarter high, both columns
      finally:
          member_free(spec.plan, call)
 

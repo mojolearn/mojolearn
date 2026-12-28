@@ -109,6 +109,6 @@ def cox_remap_strata(codes_address: Int, mapped_address: Int, dst_address: Int, 
 
     def remap(unit: Int) {imm m, imm chunk, imm cp, imm mp, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dst[i] = mp[Int(cp[i])]
+            dst[unsafe_offset=i] = mp[unsafe_offset=Int(cp[unsafe_offset=i])]
 
     host_parallelize(remap, units)

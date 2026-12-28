@@ -164,7 +164,7 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     var batch = sgd_batch(Int(ldi(ip, 12)), Int(k), n)
     # ip[13] (lane/neural-pass132): the per-sample-equivalent batch step (`mb_step`)
     var bsum = ldi(ip, 13) != 0
-    var swp = y + n
+    var swp = y.unsafe_offset(n)
     var problems = k if k > 2 else 1
     # THE WARM START (x_linear/sgd.mojo; lane w520-s1): ip[14..16], the start
     # words behind the targets and weights (the caller pads a 14-word request,
@@ -172,11 +172,11 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     var warm = ldi(ip, SGD_IP_WARM) != 0
     var t0 = Int(ldi(ip, SGD_IP_T0))
     var epoch_base = Int(ldi(ip, SGD_IP_EPOCH_BASE))
-    var start_block = Int(y + n * (2 if has_sw else 1)) if warm else 0
+    var start_block = Int(y.unsafe_offset(n * (2 if has_sw else 1))) if warm else 0
     # THE FIT HISTORY (lane w530-t11, store_history): ip[17]; problem c's block of 1 + max_iter result words
     # (x_linear/sgd_loop_words.mojo); read once per fit, the HIST variant chosen once per problem
     var keep = ldi(ip, SGD_IP_HISTORY) != 0
-    var hist_base = Int(res + sgd_history_word(problems, d)) if keep else 0
+    var hist_base = Int(res.unsafe_offset(sgd_history_word(problems, d))) if keep else 0
     # AVERAGED SGD AND EARLY STOPPING (lane w698, x_linear/sgd.mojo): ip[18..20], read once per fit; the variant
     # chosen once per problem. The average block of the result words (x_linear/sgd_loop_words.mojo `sgd_avg_word`)
     # holds problem c's running averages during the fit: its d weights at avg_base + 4 c d, its intercept at
@@ -187,11 +187,11 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     var n_val = Int(ldi(ip, SGD_IP_VAL))
     var avg_on = avg_a > 0
     var es_on = n_val > 0
-    var avg_base = Int(res + sgd_avg_word(problems, d, max_iter if keep else 0)) if avg_on else 0
+    var avg_base = Int(res.unsafe_offset(sgd_avg_word(problems, d, max_iter if keep else 0))) if avg_on else 0
     var start_words = (problems * d + problems) * (2 if avg_on else 1) if warm else 0
     var avg_start = start_block + 4 * (problems * d + problems) if (warm and avg_on) else 0
     # the order words [training rows | held-out rows] (Int32 bit patterns) behind the start words
-    var order = Int(y + n * (2 if has_sw else 1) + start_words) if es_on else 0
+    var order = Int(y.unsafe_offset(n * (2 if has_sw else 1)).unsafe_offset(start_words)) if es_on else 0
     var n_tr = n - n_val
     # the score's denominator, once a fit (the held-out rows and their weights are every problem's; a regressor's
     # targets are y): `sgd_val_den_t` on a team of one, the device's block fold's words
@@ -202,7 +202,7 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
             has_sw, IP(unsafe_from_address=order), n_tr, n_val, k == 0,
             FP(unsafe_from_address=Int(den_terms.unsafe_ptr())), FP(unsafe_from_address=Int(den_terms.unsafe_ptr())))
     _ = len(den_terms)
-    var epr = fw + problems * (n + d)  # the host's epochs run per problem
+    var epr = fw.unsafe_offset(problems * (n + d))  # the host's epochs run per problem
     # one-vs-rest problems are independent (their own targets, q, order and
     # result slots): the host may run them at once (lane linear-cpu)
 
@@ -216,9 +216,9 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
         for c in range(lo, hi):
             var hist = hist_base + 4 * c * (1 + max_iter)  # problem c's history block (0: none kept)
             var start = sgd_start_of(warm, start_block, problems, d, c, t0, epoch_base)
-            var ys = fw + c * (n + d)
-            var q = ys + n
-            var idx = iw + c * n
+            var ys = fw.unsafe_offset(c * (n + d))
+            var q = ys.unsafe_offset(n)
+            var idx = iw.unsafe_offset(c * n)
             for i in range(n):
                 var v = ld(y, i)
                 if k == 0:

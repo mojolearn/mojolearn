@@ -110,7 +110,7 @@ def _norm(ws: FPtr, v: Int, w: Int, n: Int, paired: Bool) -> Float32:
     """The weighted root-mean-square norm; a NaN when a component is one."""
     var acc = Float32(0)
     for i in range(n):
-        var x = pk_m(ws[v + i], ws[w + i])
+        var x = pk_m(ws[unsafe_offset=v + i], ws[unsafe_offset=w + i])
         acc = pk_fma(x, x, acc)
     return pk_sqrt(pk_q(acc, Float32(n // 2 if paired else n)))
 
@@ -119,14 +119,14 @@ def _norm(ws: FPtr, v: Int, w: Int, n: Int, paired: Bool) -> Float32:
 def _weights(ws: FPtr, y: Int, dst: Int, n: Int, prm: FPtr, pb: Int, paired: Bool) -> Bool:
     """1 / (rtol |y| + atol); False when one has no scale."""
     for i in range(n):
-        var size = pk_abs(ws[y + i])
+        var size = pk_abs(ws[unsafe_offset=y + i])
         if paired:
-            var other = ws[y + (i + 1 if i % 2 == 0 else i - 1)]
+            var other = ws[unsafe_offset=y + (i + 1 if i % 2 == 0 else i - 1)]
             size = pk_sqrt(pk_fma(size, size, pk_m(other, other)))
-        var scale = pk_fma(prm[pb + i], size, prm[pb + n + i])
+        var scale = pk_fma(prm[unsafe_offset=pb + i], size, prm[unsafe_offset=pb + n + i])
         if not (scale > Float32(0)):
             return False
-        ws[dst + i] = pk_q(Float32(1), scale)
+        ws[unsafe_offset=dst + i] = pk_q(Float32(1), scale)
     return True
 
 
@@ -141,16 +141,16 @@ def _eta(bias: Float32, d: Float32, k: Int) -> Float32:
 def _coefficients(ws: FPtr, at: Int, bdf: Bool, q: Int, h: Float32, wait: Int):
     """DVSET: l_0 .. l_q, and tq_1 .. tq_5 of the order q at the step h; tq_1 and tq_3 only when the orders are compared
     next (wait 1)."""
-    var el = ws + (at + _EL)
-    var tau = ws + (at + _TAU)
-    var tq = ws + (at + _TQ)
-    var em = ws + (at + _EM)
-    el[0] = Float32(1)
-    el[1] = Float32(1)
+    var el = ws.unsafe_offset(at + _EL)
+    var tau = ws.unsafe_offset(at + _TAU)
+    var tq = ws.unsafe_offset(at + _TQ)
+    var em = ws.unsafe_offset(at + _EM)
+    el[unsafe_offset=0] = Float32(1)
+    el[unsafe_offset=1] = Float32(1)
     var up = Float32(q + 1)
     if bdf:
         for i in range(2, q + 1):
-            el[i] = Float32(0)
+            el[unsafe_offset=i] = Float32(0)
         var alpha = Float32(-1)
         var alpha_hat = Float32(-1)
         var sum = h
@@ -158,79 +158,79 @@ def _coefficients(ws: FPtr, at: Int, bdf: Bool, q: Int, h: Float32, wait: Int):
         var rxis = Float32(1)
         if q > 1:
             for j in range(1, q - 1):
-                sum = pk_a(sum, tau[j - 1])
+                sum = pk_a(sum, tau[unsafe_offset=j - 1])
                 rxi = pk_q(h, sum)
                 alpha = pk_s(alpha, pk_q(Float32(1), Float32(j + 1)))
                 for i in range(j + 1, 0, -1):
-                    el[i] = pk_fma(el[i - 1], rxi, el[i])
+                    el[unsafe_offset=i] = pk_fma(el[unsafe_offset=i - 1], rxi, el[unsafe_offset=i])
             alpha = pk_s(alpha, pk_q(Float32(1), Float32(q)))
-            rxis = pk_s(-el[1], alpha)
-            sum = pk_a(sum, tau[q - 2])
+            rxis = pk_s(-el[unsafe_offset=1], alpha)
+            sum = pk_a(sum, tau[unsafe_offset=q - 2])
             rxi = pk_q(h, sum)
-            alpha_hat = pk_s(-el[1], rxi)
+            alpha_hat = pk_s(-el[unsafe_offset=1], rxi)
             for i in range(q, 0, -1):
-                el[i] = pk_fma(el[i - 1], rxis, el[i])
+                el[unsafe_offset=i] = pk_fma(el[unsafe_offset=i - 1], rxis, el[unsafe_offset=i])
         var t1 = pk_a(pk_s(Float32(1), alpha_hat), alpha)
         var t2 = pk_fma(Float32(q), t1, Float32(1))
-        tq[1] = pk_abs(pk_q(pk_m(alpha, t2), t1))
-        tq[4] = pk_abs(pk_q(pk_m(t2, rxis), pk_m(el[q], rxi)))
+        tq[unsafe_offset=1] = pk_abs(pk_q(pk_m(alpha, t2), t1))
+        tq[unsafe_offset=4] = pk_abs(pk_q(pk_m(t2, rxis), pk_m(el[unsafe_offset=q], rxi)))
         if wait == 1:
             if q > 1:
                 var t3 = pk_a(alpha, pk_q(Float32(1), Float32(q)))
                 var t4 = pk_a(alpha_hat, rxi)
-                tq[0] = pk_abs(pk_q(pk_m(pk_q(t3, pk_a(pk_s(Float32(1), t4), t3)), el[q]), rxis))
-            sum = pk_a(sum, tau[q - 1])
+                tq[unsafe_offset=0] = pk_abs(pk_q(pk_m(pk_q(t3, pk_a(pk_s(Float32(1), t4), t3)), el[unsafe_offset=q]), rxis))
+            sum = pk_a(sum, tau[unsafe_offset=q - 1])
             rxi = pk_q(h, sum)
             var t5 = pk_s(alpha, pk_q(Float32(1), up))
             var t6 = pk_s(alpha_hat, rxi)
             var share = pk_q(t2, pk_a(pk_s(Float32(1), t6), t5))
-            tq[2] = pk_abs(pk_m(pk_m(pk_m(share, rxi), Float32(q + 2)), t5))
+            tq[unsafe_offset=2] = pk_abs(pk_m(pk_m(pk_m(share, rxi), Float32(q + 2)), t5))
     elif q == 1:
-        tq[0] = Float32(1)
-        tq[1] = Float32(2)
-        tq[2] = Float32(12)
-        tq[4] = Float32(1)
+        tq[unsafe_offset=0] = Float32(1)
+        tq[unsafe_offset=1] = Float32(2)
+        tq[unsafe_offset=2] = Float32(12)
+        tq[unsafe_offset=4] = Float32(1)
     else:
         var sum = h
-        em[0] = Float32(1)
+        em[unsafe_offset=0] = Float32(1)
         for i in range(1, q + 1):
-            em[i] = Float32(0)
+            em[unsafe_offset=i] = Float32(0)
         for j in range(1, q):
             if j == q - 1 and wait == 1:
                 var s = Float32(1)
                 var part = Float32(0)
                 for i in range(1, q):
-                    part = pk_a(part, pk_q(pk_m(s, em[i - 1]), Float32(i + 1)))
+                    part = pk_a(part, pk_q(pk_m(s, em[unsafe_offset=i - 1]), Float32(i + 1)))
                     s = -s
-                tq[0] = pk_q(em[q - 2], pk_m(Float32(q), part))
+                tq[unsafe_offset=0] = pk_q(em[unsafe_offset=q - 2], pk_m(Float32(q), part))
             var rxi = pk_q(h, sum)
             for i in range(j, 0, -1):
-                em[i] = pk_fma(em[i - 1], rxi, em[i])
-            sum = pk_a(sum, tau[j - 1])
+                em[unsafe_offset=i] = pk_fma(em[unsafe_offset=i - 1], rxi, em[unsafe_offset=i])
+            sum = pk_a(sum, tau[unsafe_offset=j - 1])
         # the integrals from -1 to 0 of the product, and of x times it
         var s = Float32(1)
         var whole = Float32(0)
         var moment = Float32(0)
         for i in range(1, q + 1):
-            whole = pk_a(whole, pk_q(pk_m(s, em[i - 1]), Float32(i)))
-            moment = pk_a(moment, pk_q(pk_m(s, em[i - 1]), Float32(i + 1)))
+            whole = pk_a(whole, pk_q(pk_m(s, em[unsafe_offset=i - 1]), Float32(i)))
+            moment = pk_a(moment, pk_q(pk_m(s, em[unsafe_offset=i - 1]), Float32(i + 1)))
             s = -s
         for i in range(1, q + 1):
-            el[i] = pk_q(pk_q(em[i - 1], Float32(i)), whole)
+            el[unsafe_offset=i] = pk_q(pk_q(em[unsafe_offset=i - 1], Float32(i)), whole)
         var xi = pk_q(sum, h)
-        tq[1] = pk_q(pk_m(xi, whole), moment)
-        tq[4] = pk_q(xi, el[q])
+        tq[unsafe_offset=1] = pk_q(pk_m(xi, whole), moment)
+        tq[unsafe_offset=4] = pk_q(xi, el[unsafe_offset=q])
         if wait == 1:
             var rxi = pk_q(Float32(1), xi)
             for i in range(q, 0, -1):
-                em[i] = pk_fma(em[i - 1], rxi, em[i])
+                em[unsafe_offset=i] = pk_fma(em[unsafe_offset=i - 1], rxi, em[unsafe_offset=i])
             s = Float32(1)
             moment = Float32(0)
             for i in range(1, q + 2):
-                moment = pk_a(moment, pk_q(pk_m(s, em[i - 1]), Float32(i + 1)))
+                moment = pk_a(moment, pk_q(pk_m(s, em[unsafe_offset=i - 1]), Float32(i + 1)))
                 s = -s
-            tq[2] = pk_q(pk_m(up, whole), moment)
-    tq[3] = pk_m(Float32(0.1), tq[1])
+            tq[unsafe_offset=2] = pk_q(pk_m(up, whole), moment)
+    tq[unsafe_offset=3] = pk_m(Float32(0.1), tq[unsafe_offset=1])
 
 
 def _adjust(ws: FPtr, o: PkOde, bdf: Bool, q: Int, h: Float32, more: Bool, most: Int):
@@ -245,52 +245,52 @@ def _adjust(ws: FPtr, o: PkOde, bdf: Bool, q: Int, h: Float32, more: Bool, most:
     if q == 2 and not more:
         return
     var n = o.n
-    var el = ws + (o.rr + _EL)
-    var tau = ws + (o.rr + _TAU)
+    var el = ws.unsafe_offset(o.rr + _EL)
+    var tau = ws.unsafe_offset(o.rr + _TAU)
     var top = o.dd + (q + 1) * n
     if not bdf and more:
         for i in range(n):
-            ws[top + i] = Float32(0)
+            ws[unsafe_offset=top + i] = Float32(0)
         return
     for i in range(VODE_ROWS):
-        el[i] = Float32(0)
+        el[unsafe_offset=i] = Float32(0)
     if more:
-        el[2] = Float32(1)
+        el[unsafe_offset=2] = Float32(1)
         var alpha0 = Float32(-1)
         var alpha1 = Float32(1)
         var prod = Float32(1)
         var before = Float32(1)
         var sum = h
         for j in range(1, q):
-            sum = pk_a(sum, tau[j])
+            sum = pk_a(sum, tau[unsafe_offset=j])
             var xi = pk_q(sum, h)
             prod = pk_m(prod, xi)
             alpha0 = pk_s(alpha0, pk_q(Float32(1), Float32(j + 1)))
             alpha1 = pk_a(alpha1, pk_q(Float32(1), xi))
             for i in range(j + 2, 1, -1):
-                el[i] = pk_fma(el[i], before, el[i - 1])
+                el[unsafe_offset=i] = pk_fma(el[unsafe_offset=i], before, el[unsafe_offset=i - 1])
             before = xi
         var share = pk_q(pk_s(-alpha0, alpha1), prod)
         for i in range(n):
-            ws[top + i] = pk_m(share, ws[o.dd + most * n + i])
+            ws[unsafe_offset=top + i] = pk_m(share, ws[unsafe_offset=o.dd + most * n + i])
         for j in range(2, q + 1):
             for i in range(n):
-                ws[o.dd + j * n + i] = pk_fma(el[j], ws[top + i], ws[o.dd + j * n + i])
+                ws[unsafe_offset=o.dd + j * n + i] = pk_fma(el[unsafe_offset=j], ws[unsafe_offset=top + i], ws[unsafe_offset=o.dd + j * n + i])
         return
     var low = 2 if bdf else 1
-    el[low] = Float32(1)
+    el[unsafe_offset=low] = Float32(1)
     var sum = Float32(0)
     for j in range(1, q - 1):
-        sum = pk_a(sum, tau[j - 1])
+        sum = pk_a(sum, tau[unsafe_offset=j - 1])
         var xi = pk_q(sum, h)
         for i in range(j + low, low - 1, -1):
-            el[i] = pk_fma(el[i], xi, el[i - 1])
+            el[unsafe_offset=i] = pk_fma(el[unsafe_offset=i], xi, el[unsafe_offset=i - 1])
     if not bdf:
         for j in range(q - 1, 1, -1):  # D from D', term by term, from the highest: each reads a word not yet replaced
-            el[j] = pk_q(pk_m(Float32(q), el[j - 1]), Float32(j))
+            el[unsafe_offset=j] = pk_q(pk_m(Float32(q), el[unsafe_offset=j - 1]), Float32(j))
     for j in range(2, q):
         for i in range(n):
-            ws[o.dd + j * n + i] = pk_fma(-el[j], ws[o.dd + q * n + i], ws[o.dd + j * n + i])
+            ws[unsafe_offset=o.dd + j * n + i] = pk_fma(-el[unsafe_offset=j], ws[unsafe_offset=o.dd + q * n + i], ws[unsafe_offset=o.dd + j * n + i])
 
 
 def _rescale(ws: FPtr, o: PkOde, q: Int, eta: Float32, mut h: Float32, mut rc: Float32):
@@ -298,7 +298,7 @@ def _rescale(ws: FPtr, o: PkOde, q: Int, eta: Float32, mut h: Float32, mut rc: F
     for j in range(1, q + 1):
         r = pk_m(r, eta)
         for i in range(o.n):
-            ws[o.dd + j * o.n + i] = pk_m(ws[o.dd + j * o.n + i], r)
+            ws[unsafe_offset=o.dd + j * o.n + i] = pk_m(ws[unsafe_offset=o.dd + j * o.n + i], r)
     h = pk_m(h, eta)
     rc = pk_m(rc, eta)
 
@@ -309,8 +309,8 @@ def _pascal(ws: FPtr, o: PkOde, q: Int, back: Bool):
     for first in range(q - 1, -1, -1):
         for j in range(first, q):
             for i in range(o.n):
-                var above = ws[o.dd + (j + 1) * o.n + i]
-                ws[o.dd + j * o.n + i] = pk_a(ws[o.dd + j * o.n + i], -above if back else above)
+                var above = ws[unsafe_offset=o.dd + (j + 1) * o.n + i]
+                ws[unsafe_offset=o.dd + j * o.n + i] = pk_a(ws[unsafe_offset=o.dd + j * o.n + i], -above if back else above)
 
 
 def _matrix[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32,
@@ -322,17 +322,17 @@ def _matrix[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, 
         F.jac(prm, pb, spec, n, ws, o.yn, r_at, o.jm, t)
         if not o.jac_const:
             o.njev += 1
-        var lower = Int(prm[options + LO_LBAND])
-        var upper = Int(prm[options + LO_UBAND])
+        var lower = Int(prm[unsafe_offset=options + LO_LBAND])
+        var upper = Int(prm[unsafe_offset=options + LO_UBAND])
         if lower >= 0:  # J is taken as 0 outside its band
             for j in range(n):
                 for i in range(n):
                     if i - j > lower or j - i > upper:
-                        ws[o.jm + i + j * n] = Float32(0)
+                        ws[unsafe_offset=o.jm + i + j * n] = Float32(0)
     for j in range(n):
         for i in range(n):
-            var v = -pk_m(hrl1, ws[o.jm + i + j * n])
-            ws[o.luw + i + j * n] = pk_a(Float32(1), v) if i == j else v
+            var v = -pk_m(hrl1, ws[unsafe_offset=o.jm + i + j * n])
+            ws[unsafe_offset=o.luw + i + j * n] = pk_a(Float32(1), v) if i == j else v
     o.nlu += 1
     return lu_inverse(ws, o.luw, ws, o.mi, n, piv, o.piv) == Int32(0)
 
@@ -342,7 +342,7 @@ def vode_start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IP
     difference of f, at most four times)."""
     var n = o.n
     var options = pb + 2 * n + LT_OPTIONS
-    var paired = prm[options + LO_VODE_PAIRED] != Float32(0)
+    var paired = prm[unsafe_offset=options + LO_VODE_PAIRED] != Float32(0)
     o.t0 = Float32(0)
     o.t = Float32(0)
     o.t_old = Float32(0)
@@ -350,18 +350,18 @@ def vode_start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IP
     F.rhs(prm, pb, spec, n, ws, o.y, r_at, o.f, Float32(0))
     o.nfev += 1
     for k in range(VODE_LEN):
-        ws[o.rr + k] = Float32(0)
+        ws[unsafe_offset=o.rr + k] = Float32(0)
     for i in range(2 * n, VODE_ROWS * n):
-        ws[o.dd + i] = Float32(0)
+        ws[unsafe_offset=o.dd + i] = Float32(0)
     var h = o.first_step
     var scaled = _weights(ws, o.y, o.sc, n, prm, pb, paired)  # (the first step refuses a component without a scale)
     if not (h > Float32(0)) and scaled:
-        var far = prm[options + LO_FIRST_TIME]
-        var least = pk_m(pk_m(Float32(100), _EPS), prm[options + LO_SCALE])
+        var far = prm[unsafe_offset=options + LO_FIRST_TIME]
+        var least = pk_m(pk_m(Float32(100), _EPS), prm[unsafe_offset=options + LO_SCALE])
         var most = pk_m(Float32(0.1), far)
         for i in range(n):
-            var room = pk_fma(Float32(0.1), pk_abs(ws[o.y + i]), prm[pb + n + i])
-            var slope = pk_abs(ws[o.f + i])
+            var room = pk_fma(Float32(0.1), pk_abs(ws[unsafe_offset=o.y + i]), prm[unsafe_offset=pb + n + i])
+            var slope = pk_abs(ws[unsafe_offset=o.f + i])
             if pk_m(slope, most) > room:
                 most = pk_q(room, slope)
         var guess = pk_sqrt(pk_m(least, most))
@@ -371,11 +371,11 @@ def vode_start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IP
             var found = guess
             for turn in range(1, 5):  # at most four turns
                 for i in range(n):
-                    ws[o.yn + i] = pk_fma(guess, ws[o.f + i], ws[o.y + i])
+                    ws[unsafe_offset=o.yn + i] = pk_fma(guess, ws[unsafe_offset=o.f + i], ws[unsafe_offset=o.y + i])
                 F.rhs(prm, pb, spec, n, ws, o.yn, r_at, o.t1, guess)
                 o.nfev += 1
                 for i in range(n):
-                    ws[o.t1 + i] = pk_q(pk_s(ws[o.t1 + i], ws[o.f + i]), guess)
+                    ws[unsafe_offset=o.t1 + i] = pk_q(pk_s(ws[unsafe_offset=o.t1 + i], ws[unsafe_offset=o.f + i]), guess)
                 var bend = _norm(ws, o.t1, o.sc, n, paired)
                 found = pk_sqrt(pk_q(Float32(2), bend)) if pk_m(pk_m(bend, most), most) > Float32(2) else pk_sqrt(
                     pk_m(guess, most))
@@ -391,18 +391,18 @@ def vode_start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IP
             h = pk_min(pk_max(pk_m(Float32(0.5), found), least), most)
     h = pk_min(h, o.max_step)
     for i in range(n):
-        ws[o.dd + i] = ws[o.y + i]
-        ws[o.dd + n + i] = pk_m(h, ws[o.f + i])
-    ws[o.rr + VO_H] = h
-    ws[o.rr + VO_ETA] = Float32(1)
-    ws[o.rr + VO_ETAMAX] = Float32(10000)
-    ws[o.rr + VO_PRL1] = Float32(1)
-    ws[o.rr + VO_CRATE] = Float32(1)
-    ws[o.rr + VO_NQ] = Float32(1)
-    ws[o.rr + VO_NEWQ] = Float32(1)
-    ws[o.rr + VO_WAIT] = Float32(2)
-    ws[o.rr + VO_IPUP] = Float32(1)
-    ws[o.rr + _TAU] = h
+        ws[unsafe_offset=o.dd + i] = ws[unsafe_offset=o.y + i]
+        ws[unsafe_offset=o.dd + n + i] = pk_m(h, ws[unsafe_offset=o.f + i])
+    ws[unsafe_offset=o.rr + VO_H] = h
+    ws[unsafe_offset=o.rr + VO_ETA] = Float32(1)
+    ws[unsafe_offset=o.rr + VO_ETAMAX] = Float32(10000)
+    ws[unsafe_offset=o.rr + VO_PRL1] = Float32(1)
+    ws[unsafe_offset=o.rr + VO_CRATE] = Float32(1)
+    ws[unsafe_offset=o.rr + VO_NQ] = Float32(1)
+    ws[unsafe_offset=o.rr + VO_NEWQ] = Float32(1)
+    ws[unsafe_offset=o.rr + VO_WAIT] = Float32(2)
+    ws[unsafe_offset=o.rr + VO_IPUP] = Float32(1)
+    ws[unsafe_offset=o.rr + _TAU] = h
 
 
 def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int) -> Int:
@@ -410,32 +410,32 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
     var n = o.n
     var at = o.rr
     var options = pb + 2 * n + LT_OPTIONS
-    var paired = prm[options + LO_VODE_PAIRED] != Float32(0)
-    var newton = prm[options + LO_VODE_NEWTON] != Float32(0)
-    var bdf = prm[options + LO_ADAMS_ORDER] == Float32(0)
-    var most = Int(prm[options + (LO_BDF_ORDER if bdf else LO_ADAMS_ORDER)])
-    var least = prm[options + LO_MIN_STEP]
+    var paired = prm[unsafe_offset=options + LO_VODE_PAIRED] != Float32(0)
+    var newton = prm[unsafe_offset=options + LO_VODE_NEWTON] != Float32(0)
+    var bdf = prm[unsafe_offset=options + LO_ADAMS_ORDER] == Float32(0)
+    var most = Int(prm[unsafe_offset=options + (LO_BDF_ORDER if bdf else LO_ADAMS_ORDER)])
+    var least = prm[unsafe_offset=options + LO_MIN_STEP]
     if not _weights(ws, o.dd, o.sc, n, prm, pb, paired):
         return LSODA_NO_SCALE
-    var el = ws + (at + _EL)
-    var tau = ws + (at + _TAU)
-    var tq = ws + (at + _TQ)
-    var h = ws[at + VO_H]
-    var rc = ws[at + VO_RC]
-    var q = Int(ws[at + VO_NQ])
-    var wait = Int(ws[at + VO_WAIT])
-    var etamax = ws[at + VO_ETAMAX]
-    var ipup = newton and (ws[at + VO_IPUP] != Float32(0) or ws[at + VO_BEGUN] == Float32(0))
-    var nst = word_int(ws[at + VO_NST])
+    var el = ws.unsafe_offset(at + _EL)
+    var tau = ws.unsafe_offset(at + _TAU)
+    var tq = ws.unsafe_offset(at + _TQ)
+    var h = ws[unsafe_offset=at + VO_H]
+    var rc = ws[unsafe_offset=at + VO_RC]
+    var q = Int(ws[unsafe_offset=at + VO_NQ])
+    var wait = Int(ws[unsafe_offset=at + VO_WAIT])
+    var etamax = ws[unsafe_offset=at + VO_ETAMAX]
+    var ipup = newton and (ws[unsafe_offset=at + VO_IPUP] != Float32(0) or ws[unsafe_offset=at + VO_BEGUN] == Float32(0))
+    var nst = word_int(ws[unsafe_offset=at + VO_NST])
     var fresh = False       # J is the one at this step's prediction (DVNLSD's jcur)
     var trouble = 0         # DVNLSD's icf: 1 no convergence with an old P, 2 with a new one
-    if ws[at + VO_NEWH] != Float32(0):
-        var newq = Int(ws[at + VO_NEWQ])
+    if ws[unsafe_offset=at + VO_NEWH] != Float32(0):
+        var newq = Int(ws[unsafe_offset=at + VO_NEWQ])
         if newq != q:
             _adjust(ws, o, bdf, q, h, newq > q, most)
             q = newq
             wait = q + 1
-        _rescale(ws, o, q, ws[at + VO_ETA], h, rc)
+        _rescale(ws, o, q, ws[unsafe_offset=at + VO_ETA], h, rc)
     var told = o.t
     var lost = 0
     var failures = 0
@@ -445,36 +445,36 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             return PK_ODE_TOO_SMALL
         _pascal(ws, o, q, False)
         _coefficients(ws, at, bdf, q, h, wait)
-        var rl1 = pk_q(Float32(1), el[1])
-        rc = pk_m(rc, pk_q(rl1, ws[at + VO_PRL1]))
-        ws[at + VO_PRL1] = rl1
+        var rl1 = pk_q(Float32(1), el[unsafe_offset=1])
+        rc = pk_m(rc, pk_q(rl1, ws[unsafe_offset=at + VO_PRL1]))
+        ws[unsafe_offset=at + VO_PRL1] = rl1
         # ---- DVNLSD
         var hrl1 = pk_m(h, rl1)
-        if newton and (pk_abs(pk_s(rc, Float32(1))) > Float32(0.3) or nst >= word_int(ws[at + VO_NSLP]) + 20):
+        if newton and (pk_abs(pk_s(rc, Float32(1))) > Float32(0.3) or nst >= word_int(ws[unsafe_offset=at + VO_NSLP]) + 20):
             ipup = True
         var drift = pk_abs(pk_s(rc, Float32(1)))
         if not newton:
-            ws[at + VO_CRATE] = Float32(1)
+            ws[unsafe_offset=at + VO_CRATE] = Float32(1)
         var converged = False
         var size = Float32(0)
         while True:  # driver-loop: over at most three iterations (then with a new P, then with a new J too)
             for i in range(n):
-                ws[o.yn + i] = ws[o.dd + i]
-                ws[o.er + i] = Float32(0)
+                ws[unsafe_offset=o.yn + i] = ws[unsafe_offset=o.dd + i]
+                ws[unsafe_offset=o.er + i] = Float32(0)
             F.rhs(prm, pb, spec, n, ws, o.yn, r_at, o.f, t)
             o.nfev += 1
             if ipup:
-                var anew = (nst == 0 or ws[at + VO_BEGUN] == Float32(0) or nst > word_int(ws[at + VO_NSLJ]) + 50
+                var anew = (nst == 0 or ws[unsafe_offset=at + VO_BEGUN] == Float32(0) or nst > word_int(ws[unsafe_offset=at + VO_NSLJ]) + 50
                             or (trouble == 1 and drift < Float32(0.2)) or trouble == 2)
                 if anew:
-                    ws[at + VO_BEGUN] = Float32(1)
-                    ws[at + VO_NSLJ] = int_word(nst)
+                    ws[unsafe_offset=at + VO_BEGUN] = Float32(1)
+                    ws[unsafe_offset=at + VO_NSLJ] = int_word(nst)
                 fresh = anew
                 ipup = False
                 rc = Float32(1)
                 drift = Float32(0)
-                ws[at + VO_CRATE] = Float32(1)
-                ws[at + VO_NSLP] = int_word(nst)
+                ws[unsafe_offset=at + VO_CRATE] = Float32(1)
+                ws[unsafe_offset=at + VO_NSLP] = int_word(nst)
                 if not _matrix[F](o, ws, piv, prm, pb, spec, r_at, t, hrl1, anew):
                     break
             var before = Float32(0)
@@ -482,25 +482,25 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             while True:  # driver-loop: over at most three corrections
                 if not newton:
                     for i in range(n):
-                        var e = pk_m(rl1, pk_s(pk_m(h, ws[o.f + i]), ws[o.dd + n + i]))
-                        ws[o.dy + i] = pk_s(e, ws[o.er + i])
-                        ws[o.er + i] = e
+                        var e = pk_m(rl1, pk_s(pk_m(h, ws[unsafe_offset=o.f + i]), ws[unsafe_offset=o.dd + n + i]))
+                        ws[unsafe_offset=o.dy + i] = pk_s(e, ws[unsafe_offset=o.er + i])
+                        ws[unsafe_offset=o.er + i] = e
                 else:
                     for i in range(n):
-                        ws[o.t1 + i] = pk_s(pk_m(hrl1, ws[o.f + i]), pk_fma(rl1, ws[o.dd + n + i], ws[o.er + i]))
+                        ws[unsafe_offset=o.t1 + i] = pk_s(pk_m(hrl1, ws[unsafe_offset=o.f + i]), pk_fma(rl1, ws[unsafe_offset=o.dd + n + i], ws[unsafe_offset=o.er + i]))
                     var scale = pk_q(Float32(2), pk_a(Float32(1), rc)) if bdf else Float32(1)
                     for i in range(n):
                         var acc = Float32(0)
                         for k in range(n):
-                            acc = pk_fma(ws[o.mi + i + k * n], ws[o.t1 + k], acc)
-                        ws[o.dy + i] = pk_m(scale, acc)
-                        ws[o.er + i] = pk_a(ws[o.er + i], ws[o.dy + i])
+                            acc = pk_fma(ws[unsafe_offset=o.mi + i + k * n], ws[unsafe_offset=o.t1 + k], acc)
+                        ws[unsafe_offset=o.dy + i] = pk_m(scale, acc)
+                        ws[unsafe_offset=o.er + i] = pk_a(ws[unsafe_offset=o.er + i], ws[unsafe_offset=o.dy + i])
                 size = _norm(ws, o.dy, o.sc, n, paired)
                 for i in range(n):
-                    ws[o.yn + i] = pk_a(ws[o.dd + i], ws[o.er + i])
+                    ws[unsafe_offset=o.yn + i] = pk_a(ws[unsafe_offset=o.dd + i], ws[unsafe_offset=o.er + i])
                 if m > 0:
-                    ws[at + VO_CRATE] = pk_max(pk_m(Float32(0.3), ws[at + VO_CRATE]), pk_q(size, before))
-                if pk_q(pk_m(size, pk_min(Float32(1), ws[at + VO_CRATE])), tq[3]) <= Float32(1):
+                    ws[unsafe_offset=at + VO_CRATE] = pk_max(pk_m(Float32(0.3), ws[unsafe_offset=at + VO_CRATE]), pk_q(size, before))
+                if pk_q(pk_m(size, pk_min(Float32(1), ws[unsafe_offset=at + VO_CRATE])), tq[unsafe_offset=3]) <= Float32(1):
                     converged = True
                     break
                 m += 1
@@ -530,24 +530,24 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             continue
         fresh = False
         trouble = 0
-        var error = pk_q(size, tq[1])
+        var error = pk_q(size, tq[unsafe_offset=1])
         if error <= Float32(1):
             nst += 1
             for i in range(q, 0, -1):
-                tau[i] = tau[i - 1]
-            tau[0] = h
+                tau[unsafe_offset=i] = tau[unsafe_offset=i - 1]
+            tau[unsafe_offset=0] = h
             for j in range(q + 1):
                 for i in range(n):
-                    ws[o.dd + j * n + i] = pk_fma(el[j], ws[o.er + i], ws[o.dd + j * n + i])
+                    ws[unsafe_offset=o.dd + j * n + i] = pk_fma(el[unsafe_offset=j], ws[unsafe_offset=o.er + i], ws[unsafe_offset=o.dd + j * n + i])
             for i in range(n):
-                if not pk_finite(ws[o.dd + i]):
+                if not pk_finite(ws[unsafe_offset=o.dd + i]):
                     return PK_ODE_NONFINITE
-                ws[o.y + i] = ws[o.dd + i]
+                ws[unsafe_offset=o.y + i] = ws[unsafe_offset=o.dd + i]
             wait -= 1
             if q < most and wait == 1:
                 for i in range(n):
-                    ws[o.dd + most * n + i] = ws[o.er + i]
-                ws[at + VO_CONP] = tq[4]
+                    ws[unsafe_offset=o.dd + most * n + i] = ws[unsafe_offset=o.er + i]
+                ws[unsafe_offset=at + VO_CONP] = tq[unsafe_offset=4]
             var newq = q
             var eta = Float32(1)
             if etamax == Float32(1):  # a step after a failure is not made longer
@@ -558,21 +558,21 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
                     wait = 2
                     var down = Float32(0)
                     if q > 1:
-                        down = _eta(_BIAS, pk_q(_norm(ws, o.dd + q * n, o.sc, n, paired), tq[0]), q)
+                        down = _eta(_BIAS, pk_q(_norm(ws, o.dd + q * n, o.sc, n, paired), tq[unsafe_offset=0]), q)
                     var up = Float32(0)
                     if q < most:
-                        var ratio = pk_q(h, tau[1])
-                        var quotient = pk_q(tq[4], ws[at + VO_CONP])
+                        var ratio = pk_q(h, tau[unsafe_offset=1])
+                        var quotient = pk_q(tq[unsafe_offset=4], ws[unsafe_offset=at + VO_CONP])
                         for _ in range(q + 1):
                             quotient = pk_m(quotient, ratio)
                         for i in range(n):
-                            ws[o.t1 + i] = pk_fma(-quotient, ws[o.dd + most * n + i], ws[o.er + i])
-                        up = _eta(_BIAS_UP, pk_q(_norm(ws, o.t1, o.sc, n, paired), tq[2]), q + 2)
+                            ws[unsafe_offset=o.t1 + i] = pk_fma(-quotient, ws[unsafe_offset=o.dd + most * n + i], ws[unsafe_offset=o.er + i])
+                        up = _eta(_BIAS_UP, pk_q(_norm(ws, o.t1, o.sc, n, paired), tq[unsafe_offset=2]), q + 2)
                     if up > eta and up > down:
                         eta = up
                         newq = q + 1
                         for i in range(n):
-                            ws[o.dd + most * n + i] = ws[o.er + i]
+                            ws[unsafe_offset=o.dd + most * n + i] = ws[unsafe_offset=o.er + i]
                     elif eta < down:
                         eta = down
                         newq = q - 1
@@ -582,17 +582,17 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
                 else:
                     eta = pk_min(eta, etamax)
                     eta = pk_q(eta, pk_max(Float32(1), pk_m(pk_q(h, o.max_step), eta)))
-            ws[at + VO_H] = h
-            ws[at + VO_HU] = h
-            ws[at + VO_ETA] = eta
-            ws[at + VO_NEWQ] = Float32(newq)
-            ws[at + VO_NEWH] = Float32(1.0) if eta != Float32(1) or newq != q else Float32(0.0)
-            ws[at + VO_ETAMAX] = Float32(10)
-            ws[at + VO_RC] = rc
-            ws[at + VO_NQ] = Float32(q)
-            ws[at + VO_WAIT] = Float32(wait)
-            ws[at + VO_IPUP] = Float32(1.0) if ipup else Float32(0.0)
-            ws[at + VO_NST] = int_word(nst)
+            ws[unsafe_offset=at + VO_H] = h
+            ws[unsafe_offset=at + VO_HU] = h
+            ws[unsafe_offset=at + VO_ETA] = eta
+            ws[unsafe_offset=at + VO_NEWQ] = Float32(newq)
+            ws[unsafe_offset=at + VO_NEWH] = Float32(1.0) if eta != Float32(1) or newq != q else Float32(0.0)
+            ws[unsafe_offset=at + VO_ETAMAX] = Float32(10)
+            ws[unsafe_offset=at + VO_RC] = rc
+            ws[unsafe_offset=at + VO_NQ] = Float32(q)
+            ws[unsafe_offset=at + VO_WAIT] = Float32(wait)
+            ws[unsafe_offset=at + VO_IPUP] = Float32(1.0) if ipup else Float32(0.0)
+            ws[unsafe_offset=at + VO_NST] = int_word(nst)
             o.t_old = told
             o.t = t
             o.h_prev = h
@@ -616,20 +616,20 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             _rescale(ws, o, q, pk_max(Float32(0.1), pk_q(least, h)), h, rc)
         else:  # begin again from y and f
             h = pk_m(h, pk_max(Float32(0.1), pk_q(least, h)))
-            tau[0] = h
+            tau[unsafe_offset=0] = h
             F.rhs(prm, pb, spec, n, ws, o.dd, r_at, o.f, told)
             o.nfev += 1
             for i in range(n):
-                ws[o.dd + n + i] = pk_m(h, ws[o.f + i])
+                ws[unsafe_offset=o.dd + n + i] = pk_m(h, ws[unsafe_offset=o.f + i])
             wait = 10
     return PK_ODE_TOO_SMALL  # not reached: the loop returns
 
 
 def vode_dense(o: PkOde, ws: FPtr, tl: Float32, dst: FPtr, db: Int):
     """DVINDY: the last step's polynomial at tl."""
-    var x = pk_q(pk_s(tl, o.t), ws[o.rr + VO_H])
+    var x = pk_q(pk_s(tl, o.t), ws[unsafe_offset=o.rr + VO_H])
     for i in range(o.n):
-        dst[db + i] = Float32(0)
-    for j in range(Int(ws[o.rr + VO_NQ]), -1, -1):
+        dst[unsafe_offset=db + i] = Float32(0)
+    for j in range(Int(ws[unsafe_offset=o.rr + VO_NQ]), -1, -1):
         for i in range(o.n):
-            dst[db + i] = pk_fma(dst[db + i], x, ws[o.dd + j * o.n + i])
+            dst[unsafe_offset=db + i] = pk_fma(dst[unsafe_offset=db + i], x, ws[unsafe_offset=o.dd + j * o.n + i])

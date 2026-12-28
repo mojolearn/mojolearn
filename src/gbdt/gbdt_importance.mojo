@@ -164,14 +164,14 @@ def gbdt_imp_bin_body(
         var b = n_b
         while a < b:
             var mid = (a + b) // 2
-            if exact_f32_gt(v, borders[lo + mid]):
+            if exact_f32_gt(v, borders[unsafe_offset=lo + mid]):
                 a = mid + 1
             else:
                 b = mid
         index = a
     else:
         for k in range(n_b):
-            if exact_f32_gt(v, borders[lo + k]):
+            if exact_f32_gt(v, borders[unsafe_offset=lo + k]):
                 index += 1
     return UInt8(index)
 
@@ -187,18 +187,18 @@ def gbdt_imp_row_leaf(
     predicates (`==` for TakeBin, `>` for TakeGreater) and predict's
     non-symmetric step (`ns_walk_step`), over the column-major bins. -1 for a
     walk that leaves its tree or its bins (a malformed model)."""
-    var lo = Int(tree_lo[t])
-    var n = Int(tree_lo[t + 1]) - lo
+    var lo = Int(tree_lo[unsafe_offset=t])
+    var n = Int(tree_lo[unsafe_offset=t + 1]) - lo
     if not non_symmetric:
         var leaf = 0
         for level in range(n):
             var rec = lo + level
-            var b = UInt32(bins[Int(split_feature[rec]) * n_rows + r])
+            var b = UInt32(bins[unsafe_offset=Int(split_feature[unsafe_offset=rec]) * n_rows + r])
             var go: Bool
-            if split_take[rec] != 0:
-                go = b == UInt32(split_bin[rec])
+            if split_take[unsafe_offset=rec] != 0:
+                go = b == UInt32(split_bin[unsafe_offset=rec])
             else:
-                go = b > UInt32(split_bin[rec])
+                go = b > UInt32(split_bin[unsafe_offset=rec])
             if go:
                 leaf += 1 << level
         return leaf
@@ -209,9 +209,9 @@ def gbdt_imp_row_leaf(
         if node >= n:
             return -1
         var rec = lo + node
-        var b = UInt32(bins[Int(split_feature[rec]) * n_rows + r])
-        stop = ns_walk_step(ns_node_goes_right(b, UInt32(split_bin[rec]), split_take[rec] != 0),
-                            Int(node_left[rec]), Int(node_right[rec]), bin, node)
+        var b = UInt32(bins[unsafe_offset=Int(split_feature[unsafe_offset=rec]) * n_rows + r])
+        stop = ns_walk_step(ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), split_take[unsafe_offset=rec] != 0),
+                            Int(node_left[unsafe_offset=rec]), Int(node_right[unsafe_offset=rec]), bin, node)
     if bin > n:
         return -1
     return bin
@@ -226,7 +226,7 @@ def gbdt_imp_f32(w: UInt64) -> Float32:
 @always_inline
 def gbdt_imp_w(wpair: GbdtImpU32, slot: Int) -> UInt64:
     """A leaf's exact weight from its (low, high) 32-bit words."""
-    return UInt64(wpair[2 * slot]) | (UInt64(wpair[2 * slot + 1]) << UInt64(32))
+    return UInt64(wpair[unsafe_offset=2 * slot]) | (UInt64(wpair[unsafe_offset=2 * slot + 1]) << UInt64(32))
 
 
 @always_inline
@@ -236,9 +236,9 @@ def gbdt_imp_credit(f: Int, gain: Float32, n_cols: Int, map_lo: GbdtImpI32, map_
     var col = f
     comptime if GBDT_IMP_SABOTAGE:
         col = (f + 1) % n_cols
-    for k in range(Int(map_lo[col]), Int(map_lo[col + 1])):
-        var at = base + Int(map_col[k])
-        contrib[at] = ftz(contrib[at] + ftz(identical_mul(gain, map_share[k])))
+    for k in range(Int(map_lo[unsafe_offset=col]), Int(map_lo[unsafe_offset=col + 1])):
+        var at = base + Int(map_col[unsafe_offset=k])
+        contrib[unsafe_offset=at] = ftz(contrib[unsafe_offset=at] + ftz(identical_mul(gain, map_share[unsafe_offset=k])))
 
 
 @always_inline
@@ -265,12 +265,12 @@ def gbdt_imp_tree_body(
     after the left's), its children own the next `left` and `right` leaves."""
     var base = t * n_input
     for c in range(n_input):
-        contrib[base + c] = Float32(0.0)
-    var lo = Int(tree_lo[t])
-    var n = Int(tree_lo[t + 1]) - lo
+        contrib[unsafe_offset=base + c] = Float32(0.0)
+    var lo = Int(tree_lo[unsafe_offset=t])
+    var n = Int(tree_lo[unsafe_offset=t + 1]) - lo
     if n <= 0:
         return
-    var vlo = Int(leaf_lo[t])
+    var vlo = Int(leaf_lo[unsafe_offset=t])
     var wlo = vlo // dim
     var n_leaves = n + 1 if non_symmetric else 1 << n
     var root = UInt64(0)
@@ -300,7 +300,7 @@ def gbdt_imp_tree_body(
                     var sr = Float32(0.0)
                     for m in range(count):
                         var l = p + m * span
-                        var wv = ftz(identical_mul(gbdt_imp_f32(gbdt_imp_w(wpair, wlo + l)), leaves[vlo + l * dim + d]))
+                        var wv = ftz(identical_mul(gbdt_imp_f32(gbdt_imp_w(wpair, wlo + l)), leaves[unsafe_offset=vlo + l * dim + d]))
                         if (m & 1) == 0:
                             sl = ftz(sl + wv)
                         else:
@@ -308,14 +308,14 @@ def gbdt_imp_tree_body(
                     var diff = ftz(identical_div(sl, gbdt_imp_f32(wl)) - identical_div(sr, gbdt_imp_f32(wr)))
                     acc = ftz(acc + ftz(identical_mul(diff, diff)))
                 gain = ftz(gain + gbdt_imp_node_gain(wl, wr, froot, acc))
-            gbdt_imp_credit(Int(split_feature[lo + j]), gain, n_cols, map_lo, map_col, map_share, contrib, base)
+            gbdt_imp_credit(Int(split_feature[unsafe_offset=lo + j]), gain, n_cols, map_lo, map_col, map_share, contrib, base)
         return
     for i in range(n):
         var b0 = 0
         var j = 0
         var steps = 0
         while j != i and steps < n:
-            var lj = Int(node_left[lo + j])
+            var lj = Int(node_left[unsafe_offset=lo + j])
             if lj < 1:
                 break
             if i < j + lj:
@@ -326,8 +326,8 @@ def gbdt_imp_tree_body(
             steps += 1
         if j != i:
             continue
-        var left = Int(node_left[lo + i])
-        var right = Int(node_right[lo + i])
+        var left = Int(node_left[unsafe_offset=lo + i])
+        var right = Int(node_right[unsafe_offset=lo + i])
         if left < 1 or right < 1 or b0 + left + right > n_leaves:
             continue
         var wl = UInt64(0)
@@ -344,13 +344,13 @@ def gbdt_imp_tree_body(
             var sr = Float32(0.0)
             for k in range(left):
                 var l = b0 + k
-                sl = ftz(sl + ftz(identical_mul(gbdt_imp_f32(gbdt_imp_w(wpair, wlo + l)), leaves[vlo + l * dim + d])))
+                sl = ftz(sl + ftz(identical_mul(gbdt_imp_f32(gbdt_imp_w(wpair, wlo + l)), leaves[unsafe_offset=vlo + l * dim + d])))
             for k in range(right):
                 var l = b0 + left + k
-                sr = ftz(sr + ftz(identical_mul(gbdt_imp_f32(gbdt_imp_w(wpair, wlo + l)), leaves[vlo + l * dim + d])))
+                sr = ftz(sr + ftz(identical_mul(gbdt_imp_f32(gbdt_imp_w(wpair, wlo + l)), leaves[unsafe_offset=vlo + l * dim + d])))
             var diff = ftz(identical_div(sl, gbdt_imp_f32(wl)) - identical_div(sr, gbdt_imp_f32(wr)))
             acc = ftz(acc + ftz(identical_mul(diff, diff)))
-        gbdt_imp_credit(Int(split_feature[lo + i]), gbdt_imp_node_gain(wl, wr, froot, acc), n_cols, map_lo,
+        gbdt_imp_credit(Int(split_feature[unsafe_offset=lo + i]), gbdt_imp_node_gain(wl, wr, froot, acc), n_cols, map_lo,
                         map_col, map_share, contrib, base)
 
 
@@ -359,8 +359,8 @@ def gbdt_imp_fold_body(c: Int, n_trees: Int, n_input: Int, contrib: GbdtImpF32, 
     """Input column `c`'s sum over the trees, in tree order."""
     var s = Float32(0.0)
     for t in range(n_trees):
-        s = ftz(s + contrib[t * n_input + c])
-    total[c] = s
+        s = ftz(s + contrib[unsafe_offset=t * n_input + c])
+    total[unsafe_offset=c] = s
 
 
 @always_inline
@@ -369,12 +369,12 @@ def gbdt_imp_finish_body(n_input: Int, total: GbdtImpF32, dst: GbdtImpF32):
     it; zeros when the sum is zero."""
     var s = Float32(0.0)
     for c in range(n_input):
-        s = ftz(s + total[c])
+        s = ftz(s + total[unsafe_offset=c])
     for c in range(n_input):
         if s > Float32(0.0):
-            dst[c] = identical_div(total[c], s)
+            dst[unsafe_offset=c] = identical_div(total[unsafe_offset=c], s)
         else:
-            dst[c] = Float32(0.0)
+            dst[unsafe_offset=c] = Float32(0.0)
 
 
 # ===========================================================================
@@ -595,9 +595,9 @@ def gbdt_importance_model_x(
     def _column(c: Int) {imm src, imm dst, imm n_rows, imm n_input, imm row_major}:
         for r in range(n_rows):  # native data loop (one column's rows)
             if row_major:
-                dst[c * n_rows + r] = src[r * n_input + c]
+                dst[unsafe_offset=c * n_rows + r] = src[unsafe_offset=r * n_input + c]
             else:
-                dst[c * n_rows + r] = src[c * n_rows + r]
+                dst[unsafe_offset=c * n_rows + r] = src[unsafe_offset=c * n_rows + r]
 
     host_parallelize(_column, n_input, 2 * n_rows * n_input)
     var ctr_ints = arch.integers["ctr_ints"].copy()
@@ -709,17 +709,17 @@ def gbdt_imp_bins_host(plan: GbdtImportancePlan, x_addr: Int, n_rows: Int, row_m
 
     def _column(c: Int) {imm bp, imm xp, imm border_lo, imm borders, imm treat, imm sorted, imm n_rows,
                          imm n_cols, imm row_major}:
-        var lo = Int(border_lo[c])
-        var n_b = Int(border_lo[c + 1]) - lo
-        var is_sorted = sorted[c] != 0
-        var tr = Int(treat[c])
+        var lo = Int(border_lo[unsafe_offset=c])
+        var n_b = Int(border_lo[unsafe_offset=c + 1]) - lo
+        var is_sorted = sorted[unsafe_offset=c] != 0
+        var tr = Int(treat[unsafe_offset=c])
         for r in range(n_rows):  # native data loop (one column's rows)
             var v: Float32
             if row_major:
-                v = xp[r * n_cols + c]
+                v = xp[unsafe_offset=r * n_cols + c]
             else:
-                v = xp[c * n_rows + r]
-            bp[c * n_rows + r] = gbdt_imp_bin_body(v, lo, n_b, is_sorted, tr, borders)
+                v = xp[unsafe_offset=c * n_rows + r]
+            bp[unsafe_offset=c * n_rows + r] = gbdt_imp_bin_body(v, lo, n_b, is_sorted, tr, borders)
 
     host_parallelize(_column, n_cols, 32 * n_rows * n_cols)
     _ = workers
@@ -738,10 +738,10 @@ def gbdt_imp_max_exponent_host(w_addr: Int, n_rows: Int, workers: Int = 0) -> In
     def _task(k: Int) {imm bp, imm wp, imm chunk, imm n_rows}:
         var m = 1
         for r in range(k * chunk, min(n_rows, (k + 1) * chunk)):  # native data loop (one task's rows)
-            var e = gbdt_imp_exponent(wp[r])
+            var e = gbdt_imp_exponent(wp[unsafe_offset=r])
             if e > m:
                 m = e
-        bp[k] = m
+        bp[unsafe_offset=k] = m
 
     host_parallelize(_task, tasks, 8 * n_rows)
     var m = 1
@@ -796,15 +796,15 @@ def gbdt_imp_leaf_weights_host(
         for r in range(k * chunk, min(n_rows, (k + 1) * chunk)):  # native data loop (one task's rows)
             var q = UInt64(1)
             if n_weights > 0:
-                q = UInt64(gbdt_imp_weight_word(wp[r], e_max))
+                q = UInt64(gbdt_imp_weight_word(wp[unsafe_offset=r], e_max))
             for t in range(n_trees):  # driver-loop: over the model's trees (one row's walk)
                 var leaf = gbdt_imp_row_leaf(t, r, bp, n_rows, tree_lo, split_feature, split_bin, split_take,
                                              node_left, node_right, non_symmetric)
                 if leaf < 0:
-                    fp[k] = t
+                    fp[unsafe_offset=k] = t
                     return
-                var at = own + Int(leaf_lo[t]) // dim + leaf
-                ap[at] = ap[at] + q
+                var at = own + Int(leaf_lo[unsafe_offset=t]) // dim + leaf
+                ap[unsafe_offset=at] = ap[unsafe_offset=at] + q
 
     host_parallelize(_rows, tasks, 64 * n_rows * n_trees)  # ensemble/forest_host_predict.mojo's walk of a tree
     for k in range(tasks):  # small-loop(one refusal word per task)
@@ -817,9 +817,9 @@ def gbdt_imp_leaf_weights_host(
         for s in range(j * span, min(slots, (j + 1) * span)):  # native data loop (one task's leaf slots)
             var total = UInt64(0)
             for k in range(tasks):  # small-loop(one accumulator per row task)
-                total += ap[k * slots + s]
-            pp[2 * s] = UInt32(total & UInt64(0xFFFFFFFF))
-            pp[2 * s + 1] = UInt32(total >> UInt64(32))
+                total += ap[unsafe_offset=k * slots + s]
+            pp[unsafe_offset=2 * s] = UInt32(total & UInt64(0xFFFFFFFF))
+            pp[unsafe_offset=2 * s + 1] = UInt32(total >> UInt64(32))
 
     host_parallelize(_join, joins, 2 * slots * (tasks + 4))
     _ = len(acc)  # the row tasks and the join read it through `ap`

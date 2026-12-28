@@ -506,7 +506,7 @@ struct LinKit(Movable):
         """`_Kit.total(A).s[0]`: rows ascending, then the row sums ascending."""
         var rows = self._sum(a, False)
         var t = self._sum(rows, True)
-        return self.ptr(t)[0]
+        return self.ptr(t)[unsafe_offset=0]
 
     def max_of(mut self, a: Int) raises -> Int:
         """The largest word of A (n >= 1) as a 1 x 1 matrix of the kit, left where the reduction wrote it (on the
@@ -530,7 +530,7 @@ struct LinKit(Movable):
 
     def max_word(mut self, a: Int) raises -> Float32:
         """The largest word of A (n >= 1), one word down (`max_of`, then that word read)."""
-        return self.ptr(self.max_of(a))[0]
+        return self.ptr(self.max_of(a))[unsafe_offset=0]
 
     def onenorm_of(mut self, a: Int) raises -> Int:
         """||A||_1 = max over columns of the column's absolute sum (`abs`, `colsum`, `max_of`: three kit operations,
@@ -539,7 +539,7 @@ struct LinKit(Movable):
 
     def onenorm(mut self, a: Int) raises -> Float32:
         """||A||_1, one word down (`onenorm_of`, then that word read). Lane w649."""
-        return self.ptr(self.onenorm_of(a))[0]
+        return self.ptr(self.onenorm_of(a))[unsafe_offset=0]
 
     def words_of(mut self, scalars: List[Int]) raises -> List[Float32]:
         """The words of the 1 x 1 matrices `scalars` (k >= 1 of them) in ONE download (audit w649a: a resident image
@@ -551,18 +551,18 @@ struct LinKit(Movable):
         var k = len(scalars)
         var result = List[Float32](capacity=k)
         if k == 1:
-            result.append(self.ptr(scalars[0])[0])
+            result.append(self.ptr(scalars[0])[unsafe_offset=0])
             return result^
         var index = self.zeros(1, k)
         var pi = self.ptr(index)
         for i in range(k):  # driver-loop: over the k gathered scalars (at most 27: the powers of one `_ell`)
-            pi[i] = Float32(i)
+            pi[unsafe_offset=i] = Float32(i)
         var row = self.zeros(1, k)
         for i in range(k):  # driver-loop: over the k gathered scalars
             row = self.ew(OP_SELECT, index, scalars[i], row, scalar=Float64(i) - 0.5)
         var words = self.ptr(row)
         for i in range(k):  # driver-loop: over the k downloaded words (host words already down)
-            result.append(words[i])
+            result.append(words[unsafe_offset=i])
         return result^
 
     def gesv(mut self, a: Int, b: Int, mut singular: Bool) raises -> Int:
@@ -586,7 +586,7 @@ struct LinKit(Movable):
                 var pa = self.addr(a)
                 var px = self.addr(x)
                 _ = self.hcall(XD_LU_GESV, [pa, px, pinfo], [n, nrhs])
-        singular = self.ptr(info)[0] != Float32(0)
+        singular = self.ptr(info)[unsafe_offset=0] != Float32(0)
         return x
 
     def move(mut self, a: Int, idx: Int, rows: Int, cols: Int, words: List[Int], resident: Bool) raises -> Int:
@@ -628,7 +628,7 @@ struct LinKit(Movable):
             var idx = self.zeros(1, width)
             var p = self.ptr(idx)
             for t in range(width):  # driver-loop: over the selected column indices (matrix columns)
-                p[t] = Float32(start + t)
+                p[unsafe_offset=t] = Float32(start + t)
             return self.move(a, idx, rows, width, [MV_TAKE_COLS, rows * width, width, cols, 0, 0, 0, rows * cols,
                                                    rows * width, width], True)
         var out = self.zeros(rows, width)
@@ -674,7 +674,7 @@ struct LinKit(Movable):
         var index = a
         if self.on_device(a) and self.n(a) > 1:
             index = self.strided(a, 1, 1)
-        return self.ptr(index)[0]
+        return self.ptr(index)[unsafe_offset=0]
 
     def order(mut self, a: Int) raises -> Int:
         """`_Kit.order(A)`: the stable ascending order (ties to the lower
@@ -824,7 +824,7 @@ struct LinKit(Movable):
             for i in range(1, r):  # host-column: one zero fill per row of a host factor (the CPU image's triu)
                 var w = min(i, c)
                 if w:
-                    unsafe_memset_zero(dst + i * c, w)
+                    unsafe_memset_zero(dst.unsafe_offset(i * c), w)
         return out
 
     def eigh(mut self, a: Int, uplo: Int, mut v: Int) raises -> Int:
@@ -988,7 +988,7 @@ def lin_svd_hermitian_run(mut kit: LinKit, m: Int, rows: Int, mut s_out: Int, mu
     var rev = kit.zeros(1, rows)
     var rp = kit.ptr(rev)
     for t in range(rows):  # driver-loop: over the index table n-1 .. 0 (matrix columns)
-        rp[t] = Float32(rows - 1 - t)
+        rp[unsafe_offset=t] = Float32(rows - 1 - t)
     var wr = kit.take_cols_m(w, rev, rows)
     var wr_abs = kit.ew(OP_ABS, wr)
     var keys = kit.ew(OP_SCALE, wr_abs, scalar=-1.0)

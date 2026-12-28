@@ -168,7 +168,7 @@ struct PfTab(ImplicitlyCopyable, Movable):
 
     @always_inline
     def __getitem__(self, slot: Int) -> Int64:
-        return self.t[slot]
+        return self.t[unsafe_offset=slot]
 
 
 @always_inline
@@ -184,17 +184,17 @@ def _fp(tab: PfTab, slot: Int) -> F32P:
     """Buffer `slot`: the slab pointer plus its word offset on a GPU (no pointer rebuilt from an Int in a kernel),
     its host address on the host."""
     comptime if is_gpu():
-        return (tab.fb + Int(tab.t[slot])).unsafe_origin_cast[MutAnyOrigin]()
+        return (tab.fb.unsafe_offset(Int(tab.t[unsafe_offset=slot]))).unsafe_origin_cast[MutAnyOrigin]()
     else:
-        return f32p(Int(tab.t[slot]))
+        return f32p(Int(tab.t[unsafe_offset=slot]))
 
 
 @always_inline
 def _ip(tab: PfTab, slot: Int) -> I32P:
     comptime if is_gpu():
-        return (tab.ib + Int(tab.t[slot])).unsafe_origin_cast[MutAnyOrigin]()
+        return (tab.ib.unsafe_offset(Int(tab.t[unsafe_offset=slot]))).unsafe_origin_cast[MutAnyOrigin]()
     else:
-        return i32p(Int(tab.t[slot]))
+        return i32p(Int(tab.t[unsafe_offset=slot]))
 
 
 @always_inline
@@ -210,53 +210,53 @@ def lin_body(dst: F32P, base: F32P, mat: F32P, v: F32P, n: Int, scr: F32P):
     """dst_d = base_d + tree_k(mat[d, k] v_k) for d < n (row stride SEQ_PF_DIM; base may be null-free zeros)."""
     for d in range(n):  # small-loop(state dimensions)
         for k in range(n):  # small-loop(state dimensions)
-            scr[k] = ml(mat[d * SEQ_PF_DIM + k], v[k])
-        dst[d] = ad(base[d], tree_sum(scr, n))
+            scr[unsafe_offset=k] = ml(mat[unsafe_offset=d * SEQ_PF_DIM + k], v[unsafe_offset=k])
+        dst[unsafe_offset=d] = ad(base[unsafe_offset=d], tree_sum(scr, n))
 
 
 @always_inline
 def move_body(xin: F32P, xout: F32P, mp: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64, scr: F32P):
     """x' = c + F x + L_X z: z_d is draw first + d of the stream; F x and L_X z are trees over the state."""
-    var z = scr + 8
-    var fx = scr + 12
+    var z = scr.unsafe_offset(8)
+    var fx = scr.unsafe_offset(12)
     for d in range(dx):  # small-loop(state dimensions)
-        z[d] = seq_normal(seed, stream, first + UInt64(d))
-    lin_body(fx, mp + PF_C, mp + PF_F, xin, dx, scr)
+        z[unsafe_offset=d] = seq_normal(seed, stream, first + UInt64(d))
+    lin_body(fx, mp.unsafe_offset(PF_C), mp.unsafe_offset(PF_F), xin, dx, scr)
     for d in range(dx):  # small-loop(state dimensions)
         for k in range(dx):  # small-loop(state dimensions)
-            scr[k] = ml(mp[PF_LX + d * SEQ_PF_DIM + k], z[k])
-        xout[d] = ad(fx[d], tree_sum(scr, dx))
+            scr[unsafe_offset=k] = ml(mp[unsafe_offset=PF_LX + d * SEQ_PF_DIM + k], z[unsafe_offset=k])
+        xout[unsafe_offset=d] = ad(fx[unsafe_offset=d], tree_sum(scr, dx))
 
 
 @always_inline
 def mean_body(xin: F32P, dst: F32P, mp: F32P, dx: Int, scr: F32P):
     """The transition's mean c + F x (the auxiliary filter's look-ahead point)."""
-    lin_body(dst, mp + PF_C, mp + PF_F, xin, dx, scr)
+    lin_body(dst, mp.unsafe_offset(PF_C), mp.unsafe_offset(PF_F), xin, dx, scr)
 
 
 @always_inline
 def obs_logp_body(x: F32P, y: F32P, mp: F32P, obs: Int, dx: Int, dy: Int, scr: F32P) -> Float32:
     """log p(y | x) of the observation model (module docstring); scratch words 0..7."""
     if obs == OBS_SV:
-        var h = x[0]
-        var q = ml(ml(y[0], y[0]), ex(sb(Float32(0.0), h)))
+        var h = x[unsafe_offset=0]
+        var q = ml(ml(y[unsafe_offset=0], y[unsafe_offset=0]), ex(sb(Float32(0.0), h)))
         return ml(Float32(-0.5), ad(ad(LOG_2PI, h), q))
     if obs == OBS_BEARING:
-        var pred = at2(sb(x[1], mp[PF_SY]), sb(x[0], mp[PF_SX]))
-        var v = dv(wrap_angle(sb(y[0], pred)), mp[PF_LY])
-        return ad(mp[PF_OCONST], ml(Float32(-0.5), ml(v, v)))
+        var pred = at2(sb(x[unsafe_offset=1], mp[unsafe_offset=PF_SY]), sb(x[unsafe_offset=0], mp[unsafe_offset=PF_SX]))
+        var v = dv(wrap_angle(sb(y[unsafe_offset=0], pred)), mp[unsafe_offset=PF_LY])
+        return ad(mp[unsafe_offset=PF_OCONST], ml(Float32(-0.5), ml(v, v)))
     # OBS_LINEAR: r = y - G x, L_Y v = r by forward substitution (each row's earlier terms a tree), quad = |v|^2
-    var v = scr + 4
+    var v = scr.unsafe_offset(4)
     for i in range(dy):  # small-loop(observation dimensions)
         for k in range(dx):  # small-loop(state dimensions)
-            scr[k] = ml(mp[PF_G + i * SEQ_PF_DIM + k], x[k])
-        var r = sb(y[i], tree_sum(scr, dx))
+            scr[unsafe_offset=k] = ml(mp[unsafe_offset=PF_G + i * SEQ_PF_DIM + k], x[unsafe_offset=k])
+        var r = sb(y[unsafe_offset=i], tree_sum(scr, dx))
         for k in range(i):  # small-loop(earlier observation dimensions)
-            scr[k] = ml(mp[PF_LY + i * SEQ_PF_DIM + k], v[k])
-        v[i] = dv(sb(r, tree_sum(scr, i)), mp[PF_LY + i * SEQ_PF_DIM + i])
+            scr[unsafe_offset=k] = ml(mp[unsafe_offset=PF_LY + i * SEQ_PF_DIM + k], v[unsafe_offset=k])
+        v[unsafe_offset=i] = dv(sb(r, tree_sum(scr, i)), mp[unsafe_offset=PF_LY + i * SEQ_PF_DIM + i])
     for i in range(dy):  # small-loop(observation dimensions)
-        scr[i] = ml(v[i], v[i])
-    return ad(mp[PF_OCONST], ml(Float32(-0.5), tree_sum(scr, dy)))
+        scr[unsafe_offset=i] = ml(v[unsafe_offset=i], v[unsafe_offset=i])
+    return ad(mp[unsafe_offset=PF_OCONST], ml(Float32(-0.5), tree_sum(scr, dy)))
 
 
 @always_inline
@@ -266,7 +266,7 @@ def search_body(cdf: F32P, n: Int, target: Float32) -> Int:
     var hi = n - 1
     while lo < hi:  # small-loop(binary search, log2 n steps)
         var mid = (lo + hi) // 2
-        if cdf[mid] > target:
+        if cdf[unsafe_offset=mid] > target:
             hi = mid
         else:
             lo = mid + 1
@@ -275,7 +275,7 @@ def search_body(cdf: F32P, n: Int, target: Float32) -> Int:
 
 @always_inline
 def _user_scr(tab: PfTab, u: Int) -> F32P:
-    return _fp(tab, PT_USCR) + u * _ti(tab, PT_UW)
+    return _fp(tab, PT_USCR).unsafe_offset(u * _ti(tab, PT_UW))
 
 
 @always_inline
@@ -284,8 +284,8 @@ def user_move_body(xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64,
     """x' = the user's transition program at (x, z): z_d is draw first + d of the stream (the built-in move's
     words), or 0 for the look-ahead point; the inputs are staged in scr[0, 2 dx)."""
     for d in range(dx):  # small-loop(state dimensions)
-        scr[d] = xin[d]
-        scr[dx + d] = seq_normal(seed, stream, first + UInt64(d)) if draw else Float32(0.0)
+        scr[unsafe_offset=d] = xin[unsafe_offset=d]
+        scr[unsafe_offset=dx + d] = seq_normal(seed, stream, first + UInt64(d)) if draw else Float32(0.0)
     um_outputs(_fp(tab, PT_UT), _user_scr(tab, u), scr, xout)
 
 
@@ -296,9 +296,9 @@ def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: PfT
     var obs = _ti(tab, PT_OBS)
     if obs == OBS_USER:
         for d in range(dx):  # small-loop(state dimensions)
-            scr[d] = x[d]
+            scr[unsafe_offset=d] = x[unsafe_offset=d]
         for i in range(dy):  # small-loop(observation dimensions)
-            scr[dx + i] = y[i]
+            scr[unsafe_offset=dx + i] = y[unsafe_offset=i]
         return um_value(_fp(tab, PT_UO), _user_scr(tab, u), scr)
     return obs_logp_body(x, y, mp, obs, dx, dy, scr)
 
@@ -345,99 +345,99 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab):
         return
     var b = u // n
     var j = u % n
-    var scr = _fp(tab, PT_SCR) + u * PF_SCRATCH
-    var y = _fp(tab, PT_Y) + (b * _ti(tab, PT_T) + t) * dy
+    var scr = _fp(tab, PT_SCR).unsafe_offset(u * PF_SCRATCH)
+    var y = _fp(tab, PT_Y).unsafe_offset((b * _ti(tab, PT_T) + t) * dy)
     if op == PF_OP_INIT:
-        var z = scr + 8
+        var z = scr.unsafe_offset(8)
         for d in range(dx):  # small-loop(state dimensions)
-            z[d] = seq_normal(seed, seq_stream(b, SEQ_INIT), UInt64(j * dx + d))
+            z[unsafe_offset=d] = seq_normal(seed, seq_stream(b, SEQ_INIT), UInt64(j * dx + d))
         for d in range(dx):  # small-loop(state dimensions)
             for k in range(dx):  # small-loop(state dimensions)
-                scr[k] = ml(mp[PF_L0 + d * SEQ_PF_DIM + k], z[k])
-            xc[u * dx + d] = ad(mp[PF_MU0 + d], tree_sum(scr, dx))
-        lw[u] = sb(Float32(0.0), log_n)
+                scr[unsafe_offset=k] = ml(mp[unsafe_offset=PF_L0 + d * SEQ_PF_DIM + k], z[unsafe_offset=k])
+            xc[unsafe_offset=u * dx + d] = ad(mp[unsafe_offset=PF_MU0 + d], tree_sum(scr, dx))
+        lw[unsafe_offset=u] = sb(Float32(0.0), log_n)
         return
     if op == PF_OP_AUX:
         var le = Float32(0.0)
         if t > 0 and tab[PT_AUX] != Int64(0):
-            var m = scr + 12
+            var m = scr.unsafe_offset(12)
             if tab[PT_HAS_UT] != Int64(0):
-                user_move_body(xc + u * dx, m, dx, seed, UInt64(0), UInt64(0), False, scr, tab, u)
+                user_move_body(xc.unsafe_offset(u * dx), m, dx, seed, UInt64(0), UInt64(0), False, scr, tab, u)
             else:
-                mean_body(xc + u * dx, m, mp, dx, scr)
+                mean_body(xc.unsafe_offset(u * dx), m, mp, dx, scr)
             le = model_logp(m, y, mp, dx, dy, scr, tab, u)
-        leta[u] = le
-        var a = ad(lw[u], le)
-        aw[u] = a
-        slab[u] = a
+        leta[unsafe_offset=u] = le
+        var a = ad(lw[unsafe_offset=u], le)
+        aw[unsafe_offset=u] = a
+        slab[unsafe_offset=u] = a
         return
     if op == PF_OP_WEIGHTS:
-        var w = ex(sb(aw[u], _fp(tab, PT_MX)[b]))
-        e[u] = w
-        slab[u * 2] = w
-        slab[u * 2 + 1] = ml(w, w)
+        var w = ex(sb(aw[unsafe_offset=u], _fp(tab, PT_MX)[unsafe_offset=b]))
+        e[unsafe_offset=u] = w
+        slab[unsafe_offset=u * 2] = w
+        slab[unsafe_offset=u * 2 + 1] = ml(w, w)
         return
     if op == PF_OP_RESAMPLE:
         var anc = _ip(tab, PT_ANC)
-        if _ip(tab, PT_RS)[b] == Int32(0):
-            anc[u] = Int32(j)
+        if _ip(tab, PT_RS)[unsafe_offset=b] == Int32(0):
+            anc[unsafe_offset=u] = Int32(j)
             return
-        var cdf = _fp(tab, PT_CDF) + b * n
+        var cdf = _fp(tab, PT_CDF).unsafe_offset(b * n)
         var stream = seq_stream(b, SEQ_RESAMPLE)
         var uu = seq_uniform(seed, stream, UInt64(t))
         if _ti(tab, PT_SCHEME) == RESAMPLE_STRATIFIED:
             uu = seq_uniform(seed, stream, UInt64(t * n + j))
         var frac = dv(ad(Float32(j), uu), Float32(n))
-        var target = ml(frac, cdf[n - 1])
-        anc[u] = Int32(search_body(cdf, n, target))
+        var target = ml(frac, cdf[unsafe_offset=n - 1])
+        anc[unsafe_offset=u] = Int32(search_body(cdf, n, target))
         return
     if op == PF_OP_KEEP_ANC:
         # task T17 (store_history=True): this step's ancestor of particle j (the resampled index, or j itself when
         # the step did not resample), the word PROPAGATE reads, into row (b, t) of the history
-        _ip(tab, PT_OUT_ANC)[(b * _ti(tab, PT_T) + t) * n + j] = _ip(tab, PT_ANC)[u]
+        _ip(tab, PT_OUT_ANC)[unsafe_offset=(b * _ti(tab, PT_T) + t) * n + j] = _ip(tab, PT_ANC)[unsafe_offset=u]
         return
     if op == PF_OP_PROPAGATE:
-        var a_idx = Int(_ip(tab, PT_ANC)[u])
-        var src = xc + (b * n + a_idx) * dx
-        var dst = xn + u * dx
+        var a_idx = Int(_ip(tab, PT_ANC)[unsafe_offset=u])
+        var src = xc.unsafe_offset((b * n + a_idx) * dx)
+        var dst = xn.unsafe_offset(u * dx)
         if t == 0:
             for d in range(dx):  # small-loop(state dimensions)
-                dst[d] = src[d]
+                dst[unsafe_offset=d] = src[unsafe_offset=d]
         elif tab[PT_HAS_UT] != Int64(0):
             user_move_body(src, dst, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), True, scr, tab, u)
         else:
             move_body(src, dst, mp, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), scr)
-        var base = aw[u]
-        if _ip(tab, PT_RS)[b] != Int32(0):
-            base = sb(_fp(tab, PT_LA)[b], log_n)
+        var base = aw[unsafe_offset=u]
+        if _ip(tab, PT_RS)[unsafe_offset=b] != Int32(0):
+            base = sb(_fp(tab, PT_LA)[unsafe_offset=b], log_n)
         var lp = model_logp(dst, y, mp, dx, dy, scr, tab, u)
-        var w = sb(ad(base, lp), leta[b * n + a_idx])
-        lw[u] = w
-        slab[u] = w
+        var w = sb(ad(base, lp), leta[unsafe_offset=b * n + a_idx])
+        lw[unsafe_offset=u] = w
+        slab[unsafe_offset=u] = w
         return
     if op == PF_OP_EXPW:
-        var w = ex(sb(lw[u], _fp(tab, PT_MX)[b]))
-        e[u] = w
-        slab[u] = w
+        var w = ex(sb(lw[unsafe_offset=u], _fp(tab, PT_MX)[unsafe_offset=b]))
+        e[unsafe_offset=u] = w
+        slab[unsafe_offset=u] = w
         return
     if op == PF_OP_NORM:
-        lw[u] = sb(lw[u], _fp(tab, PT_INC)[b])
-        var wn = dv(e[u], _fp(tab, PT_SP)[b])
+        lw[unsafe_offset=u] = sb(lw[unsafe_offset=u], _fp(tab, PT_INC)[unsafe_offset=b])
+        var wn = dv(e[unsafe_offset=u], _fp(tab, PT_SP)[unsafe_offset=b])
         for d in range(dx):  # small-loop(state dimensions)
-            slab[u * dx + d] = ml(wn, xc[u * dx + d])
+            slab[unsafe_offset=u * dx + d] = ml(wn, xc[unsafe_offset=u * dx + d])
         return
     if op == PF_OP_VAR:
-        var wn = dv(e[u], _fp(tab, PT_SP)[b])
-        var mean = _fp(tab, PT_MEAN) + b * dx
+        var wn = dv(e[unsafe_offset=u], _fp(tab, PT_SP)[unsafe_offset=b])
+        var mean = _fp(tab, PT_MEAN).unsafe_offset(b * dx)
         for d in range(dx):  # small-loop(state dimensions)
-            var r = sb(xc[u * dx + d], mean[d])
-            slab[u * dx + d] = ml(wn, ml(r, r))
+            var r = sb(xc[unsafe_offset=u * dx + d], mean[unsafe_offset=d])
+            slab[unsafe_offset=u * dx + d] = ml(wn, ml(r, r))
         return
     if op == PF_OP_FINAL:
         var ox = _fp(tab, PT_OUT_X)
         for d in range(dx):  # small-loop(state dimensions)
-            ox[u * dx + d] = xc[u * dx + d]
-        _fp(tab, PT_OUT_LW)[u] = lw[u]
+            ox[unsafe_offset=u * dx + d] = xc[unsafe_offset=u * dx + d]
+        _fp(tab, PT_OUT_LW)[unsafe_offset=u] = lw[unsafe_offset=u]
         return
 
 
@@ -446,39 +446,39 @@ def _filter_step(op: Int, b: Int, t: Int, tab: PfTab, n: Int, dx: Int, slab: F32
     """The per-filter steps: each reads row 0 of its group of the slab (the row tree's result)."""
     var nt = _ti(tab, PT_T)
     if op == PF_OP_TAKE:
-        _fp(tab, PT_MX)[b] = slab[b * n]
+        _fp(tab, PT_MX)[unsafe_offset=b] = slab[unsafe_offset=b * n]
         return
     if op == PF_OP_DECIDE:
-        var s1 = slab[b * n * 2]
-        var s2 = slab[b * n * 2 + 1]
+        var s1 = slab[unsafe_offset=b * n * 2]
+        var s2 = slab[unsafe_offset=b * n * 2 + 1]
         var ess = dv(ml(s1, s1), s2)
         var thr = ml(bitcast[DType.float32](UInt32(Int(tab[PT_ESSMIN]))), Float32(n))
         var rs = t > 0 and ess < thr
-        _ip(tab, PT_RS)[b] = Int32(1) if rs else Int32(0)
-        _fp(tab, PT_LA)[b] = ad(_fp(tab, PT_MX)[b], lg(s1))
-        _fp(tab, PT_OUT_ESS)[b * nt + t] = ess
-        _ip(tab, PT_OUT_RS)[b * nt + t] = Int32(1) if rs else Int32(0)
+        _ip(tab, PT_RS)[unsafe_offset=b] = Int32(1) if rs else Int32(0)
+        _fp(tab, PT_LA)[unsafe_offset=b] = ad(_fp(tab, PT_MX)[unsafe_offset=b], lg(s1))
+        _fp(tab, PT_OUT_ESS)[unsafe_offset=b * nt + t] = ess
+        _ip(tab, PT_OUT_RS)[unsafe_offset=b * nt + t] = Int32(1) if rs else Int32(0)
         return
     if op == PF_OP_INC:
-        var s = slab[b * n]
-        var inc = ad(_fp(tab, PT_MX)[b], lg(s))
-        _fp(tab, PT_INC)[b] = inc
-        _fp(tab, PT_SP)[b] = s
-        var total = ad(_fp(tab, PT_LOGLT)[b], inc)
+        var s = slab[unsafe_offset=b * n]
+        var inc = ad(_fp(tab, PT_MX)[unsafe_offset=b], lg(s))
+        _fp(tab, PT_INC)[unsafe_offset=b] = inc
+        _fp(tab, PT_SP)[unsafe_offset=b] = s
+        var total = ad(_fp(tab, PT_LOGLT)[unsafe_offset=b], inc)
         if t == 0:
             total = inc
-        _fp(tab, PT_LOGLT)[b] = total
-        _fp(tab, PT_OUT_LOGLTS)[b * nt + t] = total
+        _fp(tab, PT_LOGLT)[unsafe_offset=b] = total
+        _fp(tab, PT_OUT_LOGLTS)[unsafe_offset=b * nt + t] = total
         return
     if op == PF_OP_MEAN:
-        var mean = _fp(tab, PT_MEAN) + b * dx
-        var om = _fp(tab, PT_OUT_MEANS) + (b * nt + t) * dx
+        var mean = _fp(tab, PT_MEAN).unsafe_offset(b * dx)
+        var om = _fp(tab, PT_OUT_MEANS).unsafe_offset((b * nt + t) * dx)
         for d in range(dx):  # small-loop(state dimensions)
-            mean[d] = slab[b * n * dx + d]
-            om[d] = mean[d]
+            mean[unsafe_offset=d] = slab[unsafe_offset=b * n * dx + d]
+            om[unsafe_offset=d] = mean[unsafe_offset=d]
         return
     if op == PF_OP_VARTAKE:
-        var ov = _fp(tab, PT_OUT_VARS) + (b * nt + t) * dx
+        var ov = _fp(tab, PT_OUT_VARS).unsafe_offset((b * nt + t) * dx)
         for d in range(dx):  # small-loop(state dimensions)
-            ov[d] = slab[b * n * dx + d]
+            ov[unsafe_offset=d] = slab[unsafe_offset=b * n * dx + d]
         return

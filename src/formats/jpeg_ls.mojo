@@ -186,10 +186,10 @@ def _ls_line(mut bits: JpegBits, mut ctx: LsContexts, prev: Int, cur: Int, width
     var near = p.near
     var x = 0
     while x < width:
-        var ra = Int(cv[x])
-        var rb = Int(pv[x + 1])
-        var rc = Int(pv[x])
-        var rd = Int(pv[x + 2])
+        var ra = Int(cv[unsafe_offset=x])
+        var rb = Int(pv[unsafe_offset=x + 1])
+        var rc = Int(pv[unsafe_offset=x])
+        var rd = Int(pv[unsafe_offset=x + 2])
         var d1 = rd - rb
         var d2 = rb - rc
         var d3 = rc - ra
@@ -210,12 +210,12 @@ def _ls_line(mut bits: JpegBits, mut ctx: LsContexts, prev: Int, cur: Int, width
             if index > remaining:
                 raise Error("ValueError: " + bits.what + ": the JPEG-LS run passes the end of the line")
             for i in range(index):
-                cv[x + 1 + i] = Int32(ra)
+                cv[unsafe_offset=x + 1 + i] = Int32(ra)
             x += index
             if x == width:
                 return
             # A.7.2: the run interruption sample
-            rb = Int(pv[x + 1])
+            rb = Int(pv[unsafe_offset=x + 1])
             var ritype = 1 if abs(ra - rb) <= near else 0
             var px = ra if ritype == 1 else rb
             var q = _RUN + ritype
@@ -239,7 +239,7 @@ def _ls_line(mut bits: JpegBits, mut ctx: LsContexts, prev: Int, cur: Int, width
             ctx.n[q] += 1
             if ritype == 0 and ra > rb:
                 err = -err
-            cv[x + 1] = Int32(_reconstruct(px + err * (2 * near + 1), p))
+            cv[unsafe_offset=x + 1] = Int32(_reconstruct(px + err * (2 * near + 1), p))
             if run_index > 0:
                 run_index -= 1
             x += 1
@@ -296,7 +296,7 @@ def _ls_line(mut bits: JpegBits, mut ctx: LsContexts, prev: Int, cur: Int, width
                 ctx.c[q] += 1
             if ctx.b[q] > 0:
                 ctx.b[q] = 0
-        cv[x + 1] = Int32(_reconstruct(px + sign * err * (2 * near + 1), p))
+        cv[unsafe_offset=x + 1] = Int32(_reconstruct(px + sign * err * (2 * near + 1), p))
         x += 1
 
 
@@ -357,15 +357,15 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
                     run_index[i] = 0
                 var lz = _I32P(unsafe_from_address=lines_at)
                 for k in range(2 * ns * stride):  # small-loop(the two line buffers of each component)
-                    lz[k] = 0
+                    lz[unsafe_offset=k] = 0
             for i in range(ns):  # small-loop(the scan's components: their lines in turn)
                 # the two buffers of component i alternate by line: the previous line and the current one
                 var prev = lines_at + 4 * ((2 * i + (y + 1) % 2) * stride)
                 var cur = lines_at + 4 * ((2 * i + y % 2) * stride)
                 var pv = _I32P(unsafe_from_address=prev)
                 var cv = _I32P(unsafe_from_address=cur)
-                pv[width + 1] = pv[width]
-                cv[0] = pv[1]
+                pv[unsafe_offset=width + 1] = pv[unsafe_offset=width]
+                cv[unsafe_offset=0] = pv[unsafe_offset=1]
                 var ri = run_index[i]
                 _ls_line(bits, ctx, prev, cur, width, ri, p, j)
                 run_index[i] = ri
@@ -373,7 +373,7 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
                 var ci = st.scan[i]
                 var row_at = y * width
                 for x in range(width):
-                    jpeg_put(dst, (row_at + x) * nf + ci, item, Int(cv[x + 1]))
+                    jpeg_put(dst, (row_at + x) * nf + ci, item, Int(cv[unsafe_offset=x + 1]))
         _ = lines.unsafe_ptr()
         st.pos = bits.end_of_scan()
         if not jpeg_next_scan(st):

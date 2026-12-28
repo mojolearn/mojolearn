@@ -125,7 +125,7 @@ struct RankView(ImplicitlyCopyable, Movable):
 
     @always_inline
     def plane(self, col: Int) -> RF:
-        return rebind[RF](self.scratch + col * self.n)
+        return rebind[RF](self.scratch.unsafe_offset(col * self.n))
 
     @always_inline
     def wide_plane(self, col: Int) -> MutPointer[UInt64, MutAnyOrigin]:
@@ -176,49 +176,49 @@ def _better(a: RankView, i: UInt32, j: UInt32) -> Bool:
         return False
     if j == UInt32.MAX:
         return True
-    var left = a.scores[Int(i)]
-    var right = a.scores[Int(j)]
+    var left = a.scores[unsafe_offset=Int(i)]
+    var right = a.scores[unsafe_offset=Int(j)]
     return left > right or (left == right and i < j)
 
 
 @always_inline
 def _top_two(a: RankView, row: Int, other: Int):
-    var l = a.order[row]
-    var r = a.order[other]
+    var l = a.order[unsafe_offset=row]
+    var r = a.order[unsafe_offset=other]
     if _better(a, l, r):
-        var runner = a.second[row]
-        a.second[row] = runner if _better(a, runner, r) else r
+        var runner = a.second[unsafe_offset=row]
+        a.second[unsafe_offset=row] = runner if _better(a, runner, r) else r
     else:
-        a.order[row] = r
-        var runner = a.second[other]
-        a.second[row] = runner if _better(a, runner, l) else l
+        a.order[unsafe_offset=row] = r
+        var runner = a.second[unsafe_offset=other]
+        a.second[unsafe_offset=row] = runner if _better(a, runner, l) else l
 
 
 @always_inline
 def _lambda_stripe(a: RankView, row: Int, start: Int, size: Int, pos: Int, stripe: Int):
-    var doc = Int(a.order[row])
-    var y = a.labels[doc]
-    var score = a.scores[doc]
-    var direction = a.direction[doc]
-    var hessian = a.hessian[doc]
-    var mass = a.plane(LR_MASS)[row]
-    var inv = a.plane(LR_INV_IDCG)[Int(a.qids[row])]
+    var doc = Int(a.order[unsafe_offset=row])
+    var y = a.labels[unsafe_offset=doc]
+    var score = a.scores[unsafe_offset=doc]
+    var direction = a.direction[unsafe_offset=doc]
+    var hessian = a.hessian[unsafe_offset=doc]
+    var mass = a.plane(LR_MASS)[unsafe_offset=row]
+    var inv = a.plane(LR_INV_IDCG)[unsafe_offset=Int(a.qids[unsafe_offset=row])]
     var discount = a.plane(LR_DISCOUNT)
     var missing = bitcast[DType.float32](UInt32(0xff800000))
     var last = start + size - 1
-    if size > 1 and a.scores[Int(a.order[last])] == missing:
+    if size > 1 and a.scores[unsafe_offset=Int(a.order[unsafe_offset=last])] == missing:
         last -= 1
-    var rescale = a.scores[Int(a.order[start])] != a.scores[Int(a.order[last])]
+    var rescale = a.scores[unsafe_offset=Int(a.order[unsafe_offset=start])] != a.scores[unsafe_offset=Int(a.order[unsafe_offset=last])]
     for k in range(LR_STRIPE):
         var rank = stripe + k
         var top_direction = Float32(0)
         var curvature = Float32(0)
         if rank < min(pos, LR_CUTOFF):
-            var top = Int(a.order[start + rank])
-            var yt = a.labels[top]
-            if yt != y and score != missing and a.scores[top] != missing:
-                var diff = a.scores[top] - score
-                var gap = identical_mul(abs(_gain(yt) - _gain(y)), abs(discount[start + rank] - discount[row]))
+            var top = Int(a.order[unsafe_offset=start + rank])
+            var yt = a.labels[unsafe_offset=top]
+            if yt != y and score != missing and a.scores[unsafe_offset=top] != missing:
+                var diff = a.scores[unsafe_offset=top] - score
+                var gap = identical_mul(abs(_gain(yt) - _gain(y)), abs(discount[unsafe_offset=start + rank] - discount[unsafe_offset=row]))
                 gap = identical_mul(gap, inv)
                 if rescale:
                     gap = identical_div(gap, Float32(0.01) + abs(diff))
@@ -229,34 +229,34 @@ def _lambda_stripe(a: RankView, row: Int, start: Int, size: Int, pos: Int, strip
                 direction = ftz(direction - top_direction)
                 hessian = ftz(hessian + curvature)
                 mass = ftz(mass + identical_mul(Float32(2), magnitude))  # w95-census-c: pinned (exact either way)
-        a.plane(2 * k)[row] = top_direction
-        a.plane(2 * k + 1)[row] = curvature
-    a.direction[doc] = direction
-    a.hessian[doc] = hessian
-    a.plane(LR_MASS)[row] = mass
+        a.plane(2 * k)[unsafe_offset=row] = top_direction
+        a.plane(2 * k + 1)[unsafe_offset=row] = curvature
+    a.direction[unsafe_offset=doc] = direction
+    a.hessian[unsafe_offset=doc] = hessian
+    a.plane(LR_MASS)[unsafe_offset=row] = mass
 
 
 @always_inline
 def _xe_correction[third: Bool](a: RankView, row: Int, first: Int, winner: Int):
-    var p = a.plane(XE_PROB)[row]
+    var p = a.plane(XE_PROB)[unsafe_offset=row]
     var prev = a.plane(XE_TERM_B if third else XE_TERM_A)
     var z = Float32(0)
     if row != winner:
-        z = identical_div(prev[row], Float32(1) - p)
-    var term = identical_mul(p, a.plane(1 if third else XE_FOLD)[first] - z)
+        z = identical_div(prev[unsafe_offset=row], Float32(1) - p)
+    var term = identical_mul(p, a.plane(1 if third else XE_FOLD)[unsafe_offset=first] - z)
     if row != winner:
         # p_i/(1-p_winner) is a softmax over the remaining documents.
         # This stays finite even when the winner's rounded probability is 1.
-        term = ftz(term + identical_mul(a.plane(XE_TAIL)[row], prev[winner]))
-    var grad = ftz(a.direction[row] + term)
+        term = ftz(term + identical_mul(a.plane(XE_TAIL)[unsafe_offset=row], prev[unsafe_offset=winner]))
+    var grad = ftz(a.direction[unsafe_offset=row] + term)
     comptime if third:
-        var w = a.weights[row] if a.weighted else Float32(1)
-        a.direction[row] = -identical_mul(grad, w)
-        a.hessian[row] = identical_mul(a.hessian[row], w)
+        var w = a.weights[unsafe_offset=row] if a.weighted else Float32(1)
+        a.direction[unsafe_offset=row] = -identical_mul(grad, w)
+        a.hessian[unsafe_offset=row] = identical_mul(a.hessian[unsafe_offset=row], w)
     else:
-        a.direction[row] = grad
-        a.plane(XE_TERM_B)[row] = term
-        a.plane(1)[row] = identical_div(term, Float32(1) - p) if row != winner else Float32(0)
+        a.direction[unsafe_offset=row] = grad
+        a.plane(XE_TERM_B)[unsafe_offset=row] = term
+        a.plane(1)[unsafe_offset=row] = identical_div(term, Float32(1) - p) if row != winner else Float32(0)
 
 
 @always_inline
@@ -265,75 +265,75 @@ def rank_row[phase: Int](a: RankView, row: Int, arg: Int, width: Int, col: Int):
         if row % (2 * arg) == 0 and row + arg < a.n:
             for i in range(2):
                 var plane = a.wide_plane(QS_LOSS_SUM + 2 * i)
-                plane[row] = sf64_add(plane[row], plane[row + arg])
+                plane[unsafe_offset=row] = sf64_add(plane[unsafe_offset=row], plane[unsafe_offset=row + arg])
         return
     elif phase == QS_OUT:
-        var mass = a.wide_plane(QS_WEIGHT_SUM)[0]
-        a.direction[0] = sf64_to_f32(sf64_div(a.wide_plane(QS_LOSS_SUM)[0], mass)) if mass != SF64_ZERO else Float32(0)
+        var mass = a.wide_plane(QS_WEIGHT_SUM)[unsafe_offset=0]
+        a.direction[unsafe_offset=0] = sf64_to_f32(sf64_div(a.wide_plane(QS_LOSS_SUM)[unsafe_offset=0], mass)) if mass != SF64_ZERO else Float32(0)
         return
     elif phase == RR_METRIC_FOLD:
         if row % (2 * arg) == 0 and row + arg < a.groups:
-            a.plane(1)[row] = ftz(a.plane(1)[row] + a.plane(1)[row + arg])
+            a.plane(1)[unsafe_offset=row] = ftz(a.plane(1)[unsafe_offset=row] + a.plane(1)[unsafe_offset=row + arg])
         return
     elif phase == RR_METRIC_OUT:
-        a.direction[0] = identical_div(a.plane(1)[0], Float32(a.groups))
+        a.direction[unsafe_offset=0] = identical_div(a.plane(1)[unsafe_offset=0], Float32(a.groups))
         return
     elif phase == RR_QUERY_NDCG or phase == RR_SAVE_IDCG:
-        var first = Int(a.offsets[row])
-        var value = a.plane(0)[first]
+        var first = Int(a.offsets[unsafe_offset=row])
+        var value = a.plane(0)[unsafe_offset=first]
         var ideal = a.plane(LR_IDCG)
         comptime if phase == RR_SAVE_IDCG:
-            ideal[row] = value
-            a.plane(LR_INV_IDCG)[row] = identical_div(Float32(1), value) if value > 0 else Float32(0)
+            ideal[unsafe_offset=row] = value
+            a.plane(LR_INV_IDCG)[unsafe_offset=row] = identical_div(Float32(1), value) if value > 0 else Float32(0)
         else:
             # A perfect ordering has exactly the same two sums. Dividing
             # once here makes its NDCG exactly one, including in FP32.
-            a.plane(1)[row] = identical_div(value, ideal[row]) if ideal[row] > 0 else Float32(1)
+            a.plane(1)[unsafe_offset=row] = identical_div(value, ideal[unsafe_offset=row]) if ideal[unsafe_offset=row] > 0 else Float32(1)
         return
-    var q = Int(a.qids[row])
-    var first = Int(a.offsets[q])
-    var size = Int(a.sizes[q])
+    var q = Int(a.qids[unsafe_offset=row])
+    var first = Int(a.offsets[unsafe_offset=q])
+    var size = Int(a.sizes[unsafe_offset=q])
     var pos = row - first
     comptime if phase == QS_SCORE:
-        a.plane(0)[row] = a.scores[row] if not a.weighted or a.weights[row] > 0 else -Float32.MAX_FINITE
+        a.plane(0)[unsafe_offset=row] = a.scores[unsafe_offset=row] if not a.weighted or a.weights[unsafe_offset=row] > 0 else -Float32.MAX_FINITE
     elif phase == QS_MAX:
         if pos % (2 * arg) == 0 and pos + arg < size:
-            a.plane(0)[row] = max(a.plane(0)[row], a.plane(0)[row + arg])
+            a.plane(0)[unsafe_offset=row] = max(a.plane(0)[unsafe_offset=row], a.plane(0)[unsafe_offset=row + arg])
     elif phase == QS_MASSES:
-        var w = a.weights[row] if a.weighted else Float32(1)
+        var w = a.weights[unsafe_offset=row] if a.weighted else Float32(1)
         var e = SF64_ZERO
         if w > 0:
-            var shift = ftz(a.scores[row] - a.plane(0)[first])
+            var shift = ftz(a.scores[unsafe_offset=row] - a.plane(0)[unsafe_offset=first])
             # A large weight can make an exp below the FP32 range relevant again.
             var ex = sf64_from_f32(routed_exp(shift)) if shift >= -80 else sf64_exp(sf64_from_f32(shift))
             e = sf64_mul(sf64_from_f32(w), ex)
-        a.wide_plane(QS_DEN)[row] = e
-        a.wide_plane(QS_ROW_EXP)[row] = e
-        a.wide_plane(QS_REL)[row] = sf64_mul(sf64_from_f32(w), sf64_from_f32(a.labels[row]))
+        a.wide_plane(QS_DEN)[unsafe_offset=row] = e
+        a.wide_plane(QS_ROW_EXP)[unsafe_offset=row] = e
+        a.wide_plane(QS_REL)[unsafe_offset=row] = sf64_mul(sf64_from_f32(w), sf64_from_f32(a.labels[unsafe_offset=row]))
     elif phase == QS_FOLD:
         if pos % (2 * arg) == 0 and pos + arg < size:
             for i in range(2):
                 var plane = a.wide_plane(QS_DEN + 2 * i)
-                plane[row] = sf64_add(plane[row], plane[row + arg])
+                plane[unsafe_offset=row] = sf64_add(plane[unsafe_offset=row], plane[unsafe_offset=row + arg])
     elif phase == QS_DERIVATIVES or phase == QS_LOSS:
-        var w = a.weights[row] if a.weighted else Float32(1)
-        var target = sf64_mul(sf64_from_f32(w), sf64_from_f32(a.labels[row]))
-        var mass = a.wide_plane(QS_REL)[first]
-        var denom = a.wide_plane(QS_DEN)[first]
+        var w = a.weights[unsafe_offset=row] if a.weighted else Float32(1)
+        var target = sf64_mul(sf64_from_f32(w), sf64_from_f32(a.labels[unsafe_offset=row]))
+        var mass = a.wide_plane(QS_REL)[unsafe_offset=first]
+        var denom = a.wide_plane(QS_DEN)[unsafe_offset=first]
         comptime if phase == QS_DERIVATIVES:
-            var e = a.wide_plane(QS_ROW_EXP)[row]
+            var e = a.wide_plane(QS_ROW_EXP)[unsafe_offset=row]
             var p = sf64_div(e, denom) if w > 0 and mass != SF64_ZERO else SF64_ZERO
             # Subtract before dividing so equal weighted masses cancel exactly even for unequal weights.
             var numerator = sf64_sub(sf64_mul(target, denom), sf64_mul(mass, e))
-            a.direction[row] = ftz(sf64_to_f32(sf64_div(numerator, denom))) if w > 0 else Float32(0)
+            a.direction[unsafe_offset=row] = ftz(sf64_to_f32(sf64_div(numerator, denom))) if w > 0 else Float32(0)
             # CatBoost's beta=1, lambda=0.01. The final direction and curvature are FP32.
             var prob = sf64_to_f32(p)
             var curvature = identical_mul(prob, 1 - prob) + Float32(0.01)
-            a.hessian[row] = ftz(sf64_to_f32(sf64_mul(mass, sf64_from_f32(curvature)))) if w > 0 else Float32(0)
+            a.hessian[unsafe_offset=row] = ftz(sf64_to_f32(sf64_mul(mass, sf64_from_f32(curvature)))) if w > 0 else Float32(0)
         else:
             var loss = SF64_ZERO
             if target != SF64_ZERO:
-                var e = a.wide_plane(QS_ROW_EXP)[row]
+                var e = a.wide_plane(QS_ROW_EXP)[unsafe_offset=row]
                 var ratio = sf64_div(denom, e) if e != SF64_ZERO else SF64_INF
                 var recover_from_score = ratio == SF64_INF
                 if recover_from_score:
@@ -348,11 +348,11 @@ def rank_row[phase: Int](a: RankView, row: Int, arg: Int, width: Int, col: Int):
                     nll = sf64_from_f32(identical_log1p(tail))
                 if recover_from_score:
                     # The probability or its reciprocal exceeded binary64's range.
-                    var gap = sf64_sub(sf64_from_f32(a.plane(0)[first]), sf64_from_f32(a.scores[row]))
+                    var gap = sf64_sub(sf64_from_f32(a.plane(0)[unsafe_offset=first]), sf64_from_f32(a.scores[unsafe_offset=row]))
                     nll = sf64_add(gap, nll)
                 loss = sf64_mul(target, nll)
-            a.wide_plane(QS_LOSS_SUM)[row] = loss
-            a.wide_plane(QS_WEIGHT_SUM)[row] = target
+            a.wide_plane(QS_LOSS_SUM)[unsafe_offset=row] = loss
+            a.wide_plane(QS_WEIGHT_SUM)[unsafe_offset=row] = target
     elif phase == RR_SUM or phase == RR_TOP_MERGE:
         if pos % (2 * arg) != 0 or pos + arg >= size:
             return
@@ -361,74 +361,74 @@ def rank_row[phase: Int](a: RankView, row: Int, arg: Int, width: Int, col: Int):
         else:
             for i in range(width):
                 var plane = a.plane(col + i)
-                plane[row] = ftz(plane[row] + plane[row + arg])
+                plane[unsafe_offset=row] = ftz(plane[unsafe_offset=row] + plane[unsafe_offset=row + arg])
     elif phase == RR_IDCG or phase == RR_DCG:
         var discounts = a.plane(LR_DISCOUNT)
         comptime if phase == RR_IDCG:
-            discounts[row] = identical_div(Float32(0.6931471805599453), routed_log(Float32(pos + 2)))
-        a.plane(0)[row] = identical_mul(_gain(a.labels[Int(a.order[row])]), discounts[row]) if pos < arg else Float32(0)
+            discounts[unsafe_offset=row] = identical_div(Float32(0.6931471805599453), routed_log(Float32(pos + 2)))
+        a.plane(0)[unsafe_offset=row] = identical_mul(_gain(a.labels[unsafe_offset=Int(a.order[unsafe_offset=row])]), discounts[unsafe_offset=row]) if pos < arg else Float32(0)
     elif phase == RR_CLEAR:
-        a.direction[row] = 0
-        a.hessian[row] = 0
-        a.plane(LR_MASS)[row] = 0
+        a.direction[unsafe_offset=row] = 0
+        a.hessian[unsafe_offset=row] = 0
+        a.plane(LR_MASS)[unsafe_offset=row] = 0
     elif phase == RR_LAMBDA_PAIRS:
         _lambda_stripe(a, row, first, size, pos, arg)
     elif phase == RR_LAMBDA_TOP:
         var k = pos - arg
         if k >= 0 and k < LR_STRIPE and pos < LR_CUTOFF:
-            var doc = Int(a.order[row])
-            a.direction[doc] = ftz(a.direction[doc] + a.plane(2 * k)[first])
-            a.hessian[doc] = ftz(a.hessian[doc] + a.plane(2 * k + 1)[first])
+            var doc = Int(a.order[unsafe_offset=row])
+            a.direction[unsafe_offset=doc] = ftz(a.direction[unsafe_offset=doc] + a.plane(2 * k)[unsafe_offset=first])
+            a.hessian[unsafe_offset=doc] = ftz(a.hessian[unsafe_offset=doc] + a.plane(2 * k + 1)[unsafe_offset=first])
     elif phase == RR_LAMBDA_FINAL:
-        var mass = a.plane(LR_MASS)[first]
+        var mass = a.plane(LR_MASS)[unsafe_offset=first]
         var scale = Float32(1)
         if mass > 0:
             scale = identical_div(identical_log1p(mass), identical_mul(Float32(0.6931471805599453), mass))
         if a.weighted:
-            scale = identical_mul(scale, a.weights[row])
-        a.direction[row] = identical_mul(a.direction[row], scale)
-        a.hessian[row] = identical_mul(a.hessian[row], scale)
+            scale = identical_mul(scale, a.weights[unsafe_offset=row])
+        a.direction[unsafe_offset=row] = identical_mul(a.direction[unsafe_offset=row], scale)
+        a.hessian[unsafe_offset=row] = identical_mul(a.hessian[unsafe_offset=row], scale)
     elif phase == RR_TOP_INIT:
-        a.order[row] = UInt32(row)
-        a.second[row] = UInt32.MAX
+        a.order[unsafe_offset=row] = UInt32(row)
+        a.second[unsafe_offset=row] = UInt32.MAX
     elif phase == RR_XE_MASSES:
-        var best = Int(a.order[first])
-        var exp_score = routed_exp(a.scores[row] - a.scores[best])
+        var best = Int(a.order[unsafe_offset=first])
+        var exp_score = routed_exp(a.scores[unsafe_offset=row] - a.scores[unsafe_offset=best])
         var tail = Float32(0)
         if row != best:
-            tail = routed_exp(a.scores[row] - a.scores[Int(a.second[first])])
+            tail = routed_exp(a.scores[unsafe_offset=row] - a.scores[unsafe_offset=Int(a.second[unsafe_offset=first])])
         var draw = UInt64(a.iteration) * UInt64(size) + UInt64(pos) + UInt64(1)
-        var phi = Float32(UInt32(1) << UInt32(a.labels[row])) - xe_draw(UInt32(a.seed) + UInt32(q), draw)
-        a.plane(0)[row] = exp_score
-        a.plane(1)[row] = tail
-        a.plane(2)[row] = phi
-        a.plane(XE_PROB)[row] = exp_score
-        a.plane(XE_TAIL)[row] = tail
-        a.plane(XE_TERM_A)[row] = phi
+        var phi = Float32(UInt32(1) << UInt32(a.labels[unsafe_offset=row])) - xe_draw(UInt32(a.seed) + UInt32(q), draw)
+        a.plane(0)[unsafe_offset=row] = exp_score
+        a.plane(1)[unsafe_offset=row] = tail
+        a.plane(2)[unsafe_offset=row] = phi
+        a.plane(XE_PROB)[unsafe_offset=row] = exp_score
+        a.plane(XE_TAIL)[unsafe_offset=row] = tail
+        a.plane(XE_TERM_A)[unsafe_offset=row] = phi
     elif phase == RR_XE_FIRST:
-        var winner = Int(a.order[first])
-        var p = identical_div(a.plane(XE_PROB)[row], a.plane(0)[first])
+        var winner = Int(a.order[unsafe_offset=first])
+        var p = identical_div(a.plane(XE_PROB)[unsafe_offset=row], a.plane(0)[unsafe_offset=first])
         var tail = Float32(0)
         if row != winner:
-            tail = identical_div(a.plane(XE_TAIL)[row], a.plane(1)[first])
-        a.plane(XE_PROB)[row] = p
-        a.plane(XE_TAIL)[row] = tail
-        var grad = p - identical_div(a.plane(XE_TERM_A)[row], a.plane(2)[first])
+            tail = identical_div(a.plane(XE_TAIL)[unsafe_offset=row], a.plane(1)[unsafe_offset=first])
+        a.plane(XE_PROB)[unsafe_offset=row] = p
+        a.plane(XE_TAIL)[unsafe_offset=row] = tail
+        var grad = p - identical_div(a.plane(XE_TERM_A)[unsafe_offset=row], a.plane(2)[unsafe_offset=first])
         var complement = Float32(1) - p
         if row == winner and size > 1:
-            var second = Int(a.second[first])
-            var r = routed_exp(a.scores[second] - a.scores[winner])
-            complement = identical_div(identical_mul(r, a.plane(1)[first]), a.plane(0)[first])
-        a.direction[row] = grad
-        a.hessian[row] = identical_mul(p, complement)
-        a.plane(XE_TERM_A)[row] = grad
-        a.plane(XE_FOLD)[row] = identical_div(grad, Float32(1) - p) if row != winner else Float32(0)
+            var second = Int(a.second[unsafe_offset=first])
+            var r = routed_exp(a.scores[unsafe_offset=second] - a.scores[unsafe_offset=winner])
+            complement = identical_div(identical_mul(r, a.plane(1)[unsafe_offset=first]), a.plane(0)[unsafe_offset=first])
+        a.direction[unsafe_offset=row] = grad
+        a.hessian[unsafe_offset=row] = identical_mul(p, complement)
+        a.plane(XE_TERM_A)[unsafe_offset=row] = grad
+        a.plane(XE_FOLD)[unsafe_offset=row] = identical_div(grad, Float32(1) - p) if row != winner else Float32(0)
     elif phase == RR_XE_SECOND or phase == RR_XE_THIRD:
-        var winner = Int(a.order[first])
+        var winner = Int(a.order[unsafe_offset=first])
         if size == 1:
-            a.direction[row] = Float32(0)
-            a.hessian[row] = Float32(0)
-            a.plane(1)[row] = Float32(0)
+            a.direction[unsafe_offset=row] = Float32(0)
+            a.hessian[unsafe_offset=row] = Float32(0)
+            a.plane(1)[unsafe_offset=row] = Float32(0)
             return
         _xe_correction[phase == RR_XE_THIRD](a, row, first, winner)
 

@@ -7,6 +7,6 @@ diff --git a/x_linear/quantile_lp.mojo b/x_linear/quantile_lp.mojo
          if sw:
 -            w = dfrom_f32(ld(y, n + i))
 +            w = D64_ONE  # SABOTAGE (w747a-quantile-lp-weights-dropped): every row's cost weight is 1
-         c[2 * p + i] = dmul(w, q)
-         c[2 * p + n + i] = dmul(w, rest)
+         c[unsafe_offset=2 * p + i] = dmul(w, q)
+         c[unsafe_offset=2 * p + n + i] = dmul(w, rest)
      for k in range(nv):  # native data loop (over the columns)

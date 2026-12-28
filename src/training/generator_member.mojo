@@ -176,7 +176,7 @@ struct _Options(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
@@ -308,7 +308,7 @@ def _input(call: _CallPtr, mut held: List[Float32]) raises -> Int:
     var src = _F32P(unsafe_from_address=x.data)
     for r in range(x.rows):  # driver-loop: over a strided X's rows (one copy per call)
         for c in range(x.cols):  # small-loop(one row's columns)
-            held[r * x.cols + c] = src[x.offset + r * x.stride + c]
+            held[r * x.cols + c] = src[unsafe_offset=x.offset + r * x.stride + c]
     return Int(held.unsafe_ptr())
 
 
@@ -398,7 +398,7 @@ comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
 def _final_number(call: _CallPtr, k: Int, default: Float64) -> Float64:
     if call[].values == 0 or k >= call[].value_count:
         return default
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind == SCHEMA_VALUE_NONE:
         return default
     return v.number
@@ -407,7 +407,7 @@ def _final_number(call: _CallPtr, k: Int, default: Float64) -> Float64:
 def _final_int(call: _CallPtr, k: Int, default: Int) -> Int:
     if call[].values == 0 or k >= call[].value_count:
         return default
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind == SCHEMA_VALUE_NONE:
         return default
     return Int(v.integer)
@@ -416,7 +416,7 @@ def _final_int(call: _CallPtr, k: Int, default: Int) -> Int:
 def _final_given(call: _CallPtr, k: Int) -> Bool:
     if call[].values == 0 or k >= call[].value_count:
         return False
-    return _VP(unsafe_from_address=call[].values)[k].kind != SCHEMA_VALUE_NONE
+    return _VP(unsafe_from_address=call[].values)[unsafe_offset=k].kind != SCHEMA_VALUE_NONE
 
 
 def _tensor_draw_host(sess: Int, x_id: Int, kind: Int, offset: Int, seed: UInt64, stream: Int, p: Float32,

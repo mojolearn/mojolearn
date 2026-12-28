@@ -191,10 +191,10 @@ def tree_sum(s: F32P, n: Int) -> Float32:
     while step < n:  # small-loop(the tree's levels, log2 n)
         var i = 0
         while i + step < n:
-            s[i] = ad(s[i], s[i + step])
+            s[unsafe_offset=i] = ad(s[unsafe_offset=i], s[unsafe_offset=i + step])
             i += 2 * step
         step *= 2
-    return s[0]
+    return s[unsafe_offset=0]
 
 
 @always_inline
@@ -207,10 +207,10 @@ def tree_max(s: F32P, n: Int) -> Float32:
     while step < n:  # small-loop(the tree's levels, log2 n)
         var i = 0
         while i + step < n:
-            s[i] = mx(s[i], s[i + step])
+            s[unsafe_offset=i] = mx(s[unsafe_offset=i], s[unsafe_offset=i + step])
             i += 2 * step
         step *= 2
-    return s[0]
+    return s[unsafe_offset=0]
 
 
 @fieldwise_init

@@ -447,21 +447,21 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                     _predict_train(plan, handle, Int(pred_values.unsafe_ptr()))
                     _ = xt_r2_step(plan.glue, plan.weights, Int(pred_values.unsafe_ptr()), plan.y, stats_addr,
                                    n, plan.loss, plan.rate, last, plan.tree_base)
-            var status = sp[0]
-            var total = sp[3]
+            var status = sp[unsafe_offset=0]
+            var total = sp[unsafe_offset=3]
             if status == ADA_STEP_WORSE:
                 if len(result.handles) == 0:
                     if plan.classifier:
                         raise Error("BaseClassifier in AdaBoostClassifier ensemble is worse than random,"
                                     + " ensemble can not be fit.")
                     # AdaBoost.R2 keeps its first member with weight 0.
-                    _keep(result, handle, 0.0, sp[2])
+                    _keep(result, handle, 0.0, sp[unsafe_offset=2])
                     handle = 0
                     break
                 _release_one(plan, handle)
                 handle = 0
                 break
-            _keep(result, handle, sp[1], sp[2])
+            _keep(result, handle, sp[unsafe_offset=1], sp[unsafe_offset=2])
             handle = 0
             if status == ADA_STEP_PERFECT or not total > 0:
                 break

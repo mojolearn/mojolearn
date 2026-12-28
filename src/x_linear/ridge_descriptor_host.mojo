@@ -19,19 +19,19 @@ def ridge_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         ridge_fit_check_spans(operation, aa, na, pp, np, ff, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        if a[0] < 0:
+        if a[unsafe_offset=0] < 0:
             # THE FOLD X WORD (core/fold_x_device.mojo) names a device slot (lane vdf-scope-linear4).
             raise Error("RuntimeError: the host Ridge solve column reads no device fold X")
-        var rows = p[0]
-        var cols = p[1]
+        var rows = p[unsafe_offset=0]
+        var cols = p[unsafe_offset=1]
         # Lane w3f3-k: T targets (y rows x T, one Cholesky factor for every
         # target's right-hand side), the same words for T == 1.
         var targets = ridge_fit_targets(np, pp)
         var ip = ridge_fit_solver_words(np, pp)
         var fp = ridge_fit_solver_floats(nf, ff)
-        var dims: List[Int] = [rows, cols, rows * cols, rows * (targets + (1 if p[3] else 0)),
+        var dims: List[Int] = [rows, cols, rows * cols, rows * (targets + (1 if p[unsafe_offset=3] else 0)),
             ridge_fit_result_words(targets, cols), ridge_fit_work_words(targets, cols, rows), 1, len(ip), len(fp)]
-        var value = x_linear_fit_host(ALGO_RIDGE, a[0], a[1], dims, ip, fp, a[2])
+        var value = x_linear_fit_host(ALGO_RIDGE, a[unsafe_offset=0], a[unsafe_offset=1], dims, ip, fp, a[unsafe_offset=2])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

@@ -74,9 +74,9 @@ from x_decomp.tsqr_core import (
     ts_reflector,
     ts_scale,
 )
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 
-comptime _SH = UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime _SH = Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
 comptime _TT = TS_NB * TS_NB
 comptime TS_PART = TS_NB * TS_P * TS_NB
 comptime TS_SMEM_BYTES = 4 * (TS_PART + 3 * _TT + TS_TPB + TS_P)
@@ -173,7 +173,7 @@ def _fold_sh(sh: _SH, base: Int, stride: Int) -> Float32:
     """`ts_fold` of sh[base + g * stride], g = 0 .. TS_P - 1."""
     var p = Array[Float32, TS_P](fill=Float32(0.0))
     comptime for gg in range(TS_P):
-        p[gg] = sh[base + gg * stride]
+        p[gg] = sh[unsafe_offset=base + gg * stride]
     return ts_fold(p)
 
 
@@ -197,21 +197,21 @@ def _wy_chunk_kern[transpose: Bool](
                     acc[p] = ts_fma(ftz(y.unsafe_load(i * ldy + j0 + p)), xv, acc[p])
             i += TS_P
     comptime for p in range(TS_NB):
-        part[(p * TS_P + g) * TS_NB + l] = acc[p]
+        part[unsafe_offset=(p * TS_P + g) * TS_NB + l] = acc[p]
     barrier()
     if g < pw and live:
         var tail = _fold_sh(part, (g * TS_P) * TS_NB + l, TS_NB)
-        zsh[g * TS_NB + l] = ftz(ftz(x.unsafe_load((j0 + g) * ldx + c)) + tail)
+        zsh[unsafe_offset=g * TS_NB + l] = ftz(ftz(x.unsafe_load((j0 + g) * ldx + c)) + tail)
     barrier()
     if g < pw and live:
         var w = Float32(0.0)
         comptime if transpose:
             for q in range(g + 1):
-                w = ts_fma(tsh[q * TS_NB + g], zsh[q * TS_NB + l], w)
+                w = ts_fma(tsh[unsafe_offset=q * TS_NB + g], zsh[unsafe_offset=q * TS_NB + l], w)
         else:
             for q in range(g, pw):
-                w = ts_fma(tsh[g * TS_NB + q], zsh[q * TS_NB + l], w)
-        wsh[g * TS_NB + l] = w
+                w = ts_fma(tsh[unsafe_offset=g * TS_NB + q], zsh[unsafe_offset=q * TS_NB + l], w)
+        wsh[unsafe_offset=g * TS_NB + l] = w
     barrier()
     if live:
         var i = ts_first_row(j0, g)
@@ -220,7 +220,7 @@ def _wy_chunk_kern[transpose: Bool](
             var top = min(pw, i - j0 + 1)
             for p in range(top):
                 var yv = Float32(1.0) if i == j0 + p else ftz(y.unsafe_load(i * ldy + j0 + p))
-                a2 = ts_fma(-wsh[p * TS_NB + l], yv, a2)
+                a2 = ts_fma(-wsh[unsafe_offset=p * TS_NB + l], yv, a2)
             x.unsafe_store(i * ldx + c, a2)
             i += TS_P
     barrier()
@@ -251,12 +251,12 @@ def _wy_chunk_kern2[transpose: Bool](
             i += TS_P
     comptime for half in range(2):
         comptime for p in range(TS_NB):
-            part[(p * TS_P + g) * TS_NB + l] = acc[half * TS_NB + p]
+            part[unsafe_offset=(p * TS_P + g) * TS_NB + l] = acc[half * TS_NB + p]
         barrier()
         var rr = half * TS_NB + g
         if g < TS_NB and rr < pw and live:
             var tail = _fold_sh(part, (g * TS_P) * TS_NB + l, TS_NB)
-            zsh[rr * TS_NB + l] = ftz(ftz(x.unsafe_load((j0 + rr) * ldx + c)) + tail)
+            zsh[unsafe_offset=rr * TS_NB + l] = ftz(ftz(x.unsafe_load((j0 + rr) * ldx + c)) + tail)
         barrier()
     var r = g
     while r < TS_W2:
@@ -264,18 +264,18 @@ def _wy_chunk_kern2[transpose: Bool](
             var w = Float32(0.0)
             comptime if transpose:
                 for q in range(r + 1):
-                    w = ts_fma(tsh[q * TS_W2 + r], zsh[q * TS_NB + l], w)
+                    w = ts_fma(tsh[unsafe_offset=q * TS_W2 + r], zsh[unsafe_offset=q * TS_NB + l], w)
             else:
                 for q in range(r, pw):
-                    w = ts_fma(tsh[r * TS_W2 + q], zsh[q * TS_NB + l], w)
-            wsh[r * TS_NB + l] = w
+                    w = ts_fma(tsh[unsafe_offset=r * TS_W2 + q], zsh[unsafe_offset=q * TS_NB + l], w)
+            wsh[unsafe_offset=r * TS_NB + l] = w
         r += TS_P
     barrier()
     if live:
         var wr = Array[Float32, TS_W2](fill=Float32(0.0))
         comptime for p in range(TS_W2):
             if p < pw:
-                wr[p] = wsh[p * TS_NB + l]
+                wr[p] = wsh[unsafe_offset=p * TS_NB + l]
         var i = ts_first_row(j0, g)
         while i < mb:
             var a2 = ftz(x.unsafe_load(i * ldx + c))
@@ -336,7 +336,7 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
         return
     var lo = ts_block_lo(b)
     var mb = ts_block_hi(b, nb, m) - lo
-    var blk = a + lo * n
+    var blk = a.unsafe_offset(lo * n)
     var tid = Int(thread_idx.x)
     var g = tid // TS_NB
     var l = tid - g * TS_NB
@@ -344,7 +344,7 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
     var pw = min(TS_NB, n - j0)
     var npan = ts_panels(n)
     if tid < _TT:
-        tsh[tid] = Float32(0.0)
+        tsh[unsafe_offset=tid] = Float32(0.0)
     barrier()
     # (F)
     # have_norm: nrm[] already holds column j's TS_P norm chains (TS_NORM_FUSED:
@@ -360,7 +360,7 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
                     var v = ftz(blk.unsafe_load(i * n + j))
                     acc = ts_fma(v, v, acc)
                     i += TS_P
-                nrm[g] = acc
+                nrm[unsafe_offset=g] = acc
         barrier()
         have_norm = False
         var sigma = _fold_sh(nrm, 0, 1)
@@ -385,7 +385,7 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
             i2 += TS_TPB
         if tid == 0:
             blk.unsafe_store(j * n + j, rjj)
-            tsh[p * TS_NB + p] = tau
+            tsh[unsafe_offset=p * TS_NB + p] = tau
         dev_barrier()
         if tau != Float32(0.0):
             var c = j0 + l
@@ -398,7 +398,7 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
                 while i < mb:
                     acc2 = ts_fma(ftz(blk.unsafe_load(i * n + j)), ftz(blk.unsafe_load(i * n + c)), acc2)
                     i += TS_P
-            red[g * TS_NB + l] = acc2
+            red[unsafe_offset=g * TS_NB + l] = acc2
             barrier()
             if live:
                 var tail = _fold_sh(red, l, TS_NB)
@@ -418,7 +418,7 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
                             nacc = ts_fma(fv, fv, nacc)
                         i += TS_P
                     if c == j + 1:
-                        nrm[g] = nacc
+                        nrm[unsafe_offset=g] = nacc
                 else:
                     while i < mb:
                         blk.unsafe_store(i * n + c, ts_fma(-td, ftz(blk.unsafe_load(i * n + j)), ftz(blk.unsafe_load(i * n + c))))
@@ -434,19 +434,19 @@ def ts_leaf_panel_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in
             while i < mb:
                 acc = ts_fma(ftz(blk.unsafe_load(i * n + j0 + l)), ftz(blk.unsafe_load(i * n + j0 + p)), acc)
                 i += TS_P
-        red[g * TS_NB + l] = acc
+        red[unsafe_offset=g * TS_NB + l] = acc
         barrier()
         if g == 0 and l < p:
-            zsh[l] = ftz(ftz(blk.unsafe_load((j0 + p) * n + j0 + l)) + _fold_sh(red, l, TS_NB))
+            zsh[unsafe_offset=l] = ftz(ftz(blk.unsafe_load((j0 + p) * n + j0 + l)) + _fold_sh(red, l, TS_NB))
         barrier()
         if g == 0 and l < p:
             var s = Float32(0.0)
             for kk in range(l, p):
-                s = ts_fma(tsh[l * TS_NB + kk], zsh[kk], s)
-            tsh[l * TS_NB + p] = ts_scale(-tsh[p * TS_NB + p], s)
+                s = ts_fma(tsh[unsafe_offset=l * TS_NB + kk], zsh[unsafe_offset=kk], s)
+            tsh[unsafe_offset=l * TS_NB + p] = ts_scale(-tsh[unsafe_offset=p * TS_NB + p], s)
         barrier()
     if tid < _TT:
-        tst.unsafe_store((b * npan + pan) * _TT + tid, tsh[tid])
+        tst.unsafe_store((b * npan + pan) * _TT + tid, tsh[unsafe_offset=tid])
     # (U): TS_GRID_UPDATE runs it as `ts_leaf_update_kernel`'s launch;
     # TS_WY_PAIR as the pair's `ts_pair_mid_kernel` + `ts_pair_update_kernel`
     comptime if not TS_GRID_UPDATE and not TS_WY_PAIR:
@@ -479,7 +479,7 @@ def ts_leaf_update_kernel(
         return
     var lo = ts_block_lo(b)
     var mb = ts_block_hi(b, nb, m) - lo
-    var blk = a + lo * n
+    var blk = a.unsafe_offset(lo * n)
     var tid = Int(thread_idx.x)
     var g = tid // TS_NB
     var l = tid - g * TS_NB
@@ -490,7 +490,7 @@ def ts_leaf_update_kernel(
     if first >= n:
         return
     if tid < _TT:
-        tsh[tid] = tst.unsafe_load((b * npan + pan) * _TT + tid)
+        tsh[unsafe_offset=tid] = tst.unsafe_load((b * npan + pan) * _TT + tid)
     barrier()
     _wy_chunk_kern[True](blk,n,blk,n,first,n,mb,j0,pw,tsh,part,zsh,wsh,g,l)
 
@@ -514,7 +514,7 @@ def ts_pair_mid_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in: 
         return
     var lo = ts_block_lo(b)
     var mb = ts_block_hi(b, nb, m) - lo
-    var blk = a + lo * n
+    var blk = a.unsafe_offset(lo * n)
     var tid = Int(thread_idx.x)
     var g = tid // TS_NB
     var l = tid - g * TS_NB
@@ -526,7 +526,7 @@ def ts_pair_mid_kernel(a: F32Ptr, tst: F32Ptr, m_in: Int32, n_in: Int32, nb_in: 
         return
     var c_hi = min(n, c0 + TS_NB)
     if tid < _TT:
-        tsh[tid] = tst.unsafe_load((b * npan + pan) * _TT + tid)
+        tsh[unsafe_offset=tid] = tst.unsafe_load((b * npan + pan) * _TT + tid)
     barrier()
     _wy_chunk_kern[True](blk, n, blk, n, c0, c_hi, mb, j0, pw, tsh, part, zsh, wsh, g, l)
 
@@ -556,7 +556,7 @@ def ts_pair_t_kernel(
         return
     var lo = ts_block_lo(b)
     var mb = ts_block_hi(b, nb, m) - lo
-    var blk = a + lo * n
+    var blk = a.unsafe_offset(lo * n)
     var tid = Int(thread_idx.x)
     var g = tid // TS_NB
     var l = tid - g * TS_NB
@@ -568,13 +568,13 @@ def ts_pair_t_kernel(
     var has_b = pa + 1 < npan
     var pwb = min(TS_NB, n - j0b) if has_b else 0
     if tid < _TT:
-        ta[tid] = tst.unsafe_load((b * npan + pa) * _TT + tid)
-        tb[tid] = Float32(0.0)
+        ta[unsafe_offset=tid] = tst.unsafe_load((b * npan + pa) * _TT + tid)
+        tb[unsafe_offset=tid] = Float32(0.0)
         if has_b:
-            tb[tid] = tst.unsafe_load((b * npan + pa + 1) * _TT + tid)
-        gsh[tid] = Float32(0.0)
-        gt[tid] = Float32(0.0)
-        msh[tid] = Float32(0.0)
+            tb[unsafe_offset=tid] = tst.unsafe_load((b * npan + pa + 1) * _TT + tid)
+        gsh[unsafe_offset=tid] = Float32(0.0)
+        gt[unsafe_offset=tid] = Float32(0.0)
+        msh[unsafe_offset=tid] = Float32(0.0)
     barrier()
     if has_b:
         # G = Ya^T Yb: column l of Yb (unit at row j0b + l, the stored tail
@@ -589,27 +589,27 @@ def ts_pair_t_kernel(
                     acc[p] = ts_fma(ftz(blk.unsafe_load(i * n + j0a + p)), xv, acc[p])
                 i += TS_P
         comptime for p in range(TS_NB):
-            part[(p * TS_P + g) * TS_NB + l] = acc[p]
+            part[unsafe_offset=(p * TS_P + g) * TS_NB + l] = acc[p]
         barrier()
         if g < TS_NB and live:
             var tail = _fold_sh(part, (g * TS_P) * TS_NB + l, TS_NB)
-            gsh[g * TS_NB + l] = ftz(ftz(blk.unsafe_load((j0b + l) * n + j0a + g)) + tail)
+            gsh[unsafe_offset=g * TS_NB + l] = ftz(ftz(blk.unsafe_load((j0b + l) * n + j0a + g)) + tail)
         barrier()
         if tid < _TT:
             var p = tid // TS_NB
             var qq = tid - p * TS_NB
             var acc2 = Float32(0.0)
             for kk in range(pwb):
-                acc2 = ts_fma(gsh[p * TS_NB + kk], tb[kk * TS_NB + qq], acc2)
-            gt[tid] = acc2
+                acc2 = ts_fma(gsh[unsafe_offset=p * TS_NB + kk], tb[unsafe_offset=kk * TS_NB + qq], acc2)
+            gt[unsafe_offset=tid] = acc2
         barrier()
         if tid < _TT:
             var p2 = tid // TS_NB
             var qq2 = tid - p2 * TS_NB
             var acc3 = Float32(0.0)
             for k in range(TS_NB):
-                acc3 = ts_fma(ta[p2 * TS_NB + k], gt[k * TS_NB + qq2], acc3)
-            msh[tid] = acc3
+                acc3 = ts_fma(ta[unsafe_offset=p2 * TS_NB + k], gt[unsafe_offset=k * TS_NB + qq2], acc3)
+            msh[unsafe_offset=tid] = acc3
         barrier()
     var base = (b * npair + q) * TS_T2
     var e = tid
@@ -618,11 +618,11 @@ def ts_pair_t_kernel(
         var c = e - r * TS_W2
         var v = Float32(0.0)
         if r < TS_NB and c < TS_NB:
-            v = ta[r * TS_NB + c]
+            v = ta[unsafe_offset=r * TS_NB + c]
         elif r >= TS_NB and c >= TS_NB:
-            v = tb[(r - TS_NB) * TS_NB + (c - TS_NB)]
+            v = tb[unsafe_offset=(r - TS_NB) * TS_NB + (c - TS_NB)]
         elif r < TS_NB and c >= TS_NB and has_b:
-            v = -msh[r * TS_NB + (c - TS_NB)]
+            v = -msh[unsafe_offset=r * TS_NB + (c - TS_NB)]
         tst2.unsafe_store(base + e, v)
         e += TS_TPB
 
@@ -649,7 +649,7 @@ def ts_pair_update_kernel(
         return
     var lo = ts_block_lo(b)
     var mb = ts_block_hi(b, nb, m) - lo
-    var blk = a + lo * n
+    var blk = a.unsafe_offset(lo * n)
     var tid = Int(thread_idx.x)
     var g = tid // TS_NB
     var l = tid - g * TS_NB
@@ -661,7 +661,7 @@ def ts_pair_update_kernel(
         return
     var e = tid
     while e < TS_T2:
-        tsh[e] = tst2.unsafe_load((b * npair + q) * TS_T2 + e)
+        tsh[unsafe_offset=e] = tst2.unsafe_load((b * npair + q) * TS_T2 + e)
         e += TS_TPB
     barrier()
     _wy_chunk_kern2[True](blk, n, blk, n, c0, n, mb, j0, pw, tsh, part, zsh, wsh, g, l)
@@ -701,10 +701,10 @@ def ts_pair_apply_kernel(
         return
     var e = tid
     while e < TS_T2:
-        tsh[e] = tst2.unsafe_load((b * npair + q) * TS_T2 + e)
+        tsh[unsafe_offset=e] = tst2.unsafe_load((b * npair + q) * TS_T2 + e)
         e += TS_TPB
     barrier()
-    _wy_chunk_kern2[False](a + lo * n, n, q_out + lo * k, k, ch * TS_NB, k, mb, j0, pw, tsh, part, zsh, wsh, g, l)
+    _wy_chunk_kern2[False](a.unsafe_offset(lo * n), n, q_out.unsafe_offset(lo * k), k, ch * TS_NB, k, mb, j0, pw, tsh, part, zsh, wsh, g, l)
 
 
 def ts_rtile_kernel(a: F32Ptr, tiles: F32Ptr, m_in: Int32, n_in: Int32, nb_in: Int32):
@@ -731,9 +731,9 @@ def ts_combine_kernel(tiles: F32Ptr, taus: F32Ptr, n_in: Int32, nb_in: Int32, s_
     var ib = ia + Int(child_in) * s
     if ib >= nb:
         return
-    var top = tiles + ia * n * n
-    var bot = tiles + ib * n * n
-    var tp = taus + ib * n
+    var top = tiles.unsafe_offset(ia * n * n)
+    var bot = tiles.unsafe_offset(ib * n * n)
+    var tp = taus.unsafe_offset(ib * n)
     var tid = Int(thread_idx.x)
     var ssh = stack_allocation[TS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var vsh = stack_allocation[TS_MAX_N, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
@@ -752,15 +752,15 @@ def ts_combine_kernel(tiles: F32Ptr, taus: F32Ptr, n_in: Int32, nb_in: Int32, s_
                 var x = ftz(bot.unsafe_load(i * n + j))
                 acc = ts_fma(x, x, acc)
                 i += TS_TPB
-            ssh[tid] = acc
+            ssh[unsafe_offset=tid] = acc
             barrier()
             var w = TS_TPB // 2
             while w > 0:
                 if tid < w:
-                    ssh[tid] = ftz(ssh[tid] + ssh[tid + w])
+                    ssh[unsafe_offset=tid] = ftz(ssh[unsafe_offset=tid] + ssh[unsafe_offset=tid + w])
                 barrier()
                 w = w // 2
-            sg = ssh[0]
+            sg = ssh[unsafe_offset=0]
         else:
             # every thread runs the one norm chain (the same loads, the same bits)
             sg = ts_fma(alpha, alpha, Float32(0.0))
@@ -795,7 +795,7 @@ def ts_combine_kernel(tiles: F32Ptr, taus: F32Ptr, n_in: Int32, nb_in: Int32, s_
                 # threads (the same words as the global loads)
                 var i3 = tid
                 while i3 <= j:
-                    vsh[i3] = ftz(bot.unsafe_load(i3 * n + j))
+                    vsh[unsafe_offset=i3] = ftz(bot.unsafe_load(i3 * n + j))
                     i3 += TS_TPB
                 barrier()
             var c = j + 1 + tid
@@ -804,7 +804,7 @@ def ts_combine_kernel(tiles: F32Ptr, taus: F32Ptr, n_in: Int32, nb_in: Int32, s_
                 for i in range(j + 1):
                     var vj: Float32
                     comptime if TS_TREE_PAR:
-                        vj = vsh[i]
+                        vj = vsh[unsafe_offset=i]
                     else:
                         vj = ftz(bot.unsafe_load(i * n + j))
                     tail = ts_fma(vj, ftz(bot.unsafe_load(i * n + c)), tail)
@@ -814,7 +814,7 @@ def ts_combine_kernel(tiles: F32Ptr, taus: F32Ptr, n_in: Int32, nb_in: Int32, s_
                 for i in range(j + 1):
                     var vj2: Float32
                     comptime if TS_TREE_PAR:
-                        vj2 = vsh[i]
+                        vj2 = vsh[unsafe_offset=i]
                     else:
                         vj2 = ftz(bot.unsafe_load(i * n + j))
                     bot.unsafe_store(i * n + c, ts_fma(-td, vj2, ftz(bot.unsafe_load(i * n + c))))
@@ -842,10 +842,10 @@ def ts_capply_kernel(
     var ib = ia + Int(child_in) * s
     if ib >= nb:
         return
-    var xt = cbuf + ia * n * k
-    var xb = cbuf + ib * n * k
-    var v = tiles + ib * n * n
-    var tp = taus + ib * n
+    var xt = cbuf.unsafe_offset(ia * n * k)
+    var xb = cbuf.unsafe_offset(ib * n * k)
+    var v = tiles.unsafe_offset(ib * n * n)
+    var tp = taus.unsafe_offset(ib * n)
     var tid = Int(thread_idx.x)
     comptime if TS_TREE_PAR:
         var vsh = stack_allocation[TS_MAX_N, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
@@ -861,18 +861,18 @@ def ts_capply_kernel(
                 continue
             var i3 = tid
             while i3 <= j:
-                vsh[i3] = ftz(v.unsafe_load(i3 * n + j))
+                vsh[unsafe_offset=i3] = ftz(v.unsafe_load(i3 * n + j))
                 i3 += TS_TPB
             barrier()
             if live:
                 var tail = Float32(0.0)
                 for i in range(j + 1):
-                    tail = ts_fma(vsh[i], ftz(xb.unsafe_load(i * k + cc)), tail)
+                    tail = ts_fma(vsh[unsafe_offset=i], ftz(xb.unsafe_load(i * k + cc)), tail)
                 var xv = ftz(xt.unsafe_load(j * k + cc))
                 var td = ts_scale(tau, ftz(xv + tail))
                 xt.unsafe_store(j * k + cc, ftz(xv - td))
                 for i in range(j + 1):
-                    xb.unsafe_store(i * k + cc, ts_fma(-td, vsh[i], ftz(xb.unsafe_load(i * k + cc))))
+                    xb.unsafe_store(i * k + cc, ts_fma(-td, vsh[unsafe_offset=i], ftz(xb.unsafe_load(i * k + cc))))
             barrier()
         return
     var c = tile * TS_TPB + tid
@@ -947,14 +947,14 @@ def ts_leaf_apply_kernel(
     var npan = ts_panels(n)
     if ch * TS_NB >= k:
         return
-    tsh[tid] = tst.unsafe_load((b * npan + pan) * _TT + tid)
+    tsh[unsafe_offset=tid] = tst.unsafe_load((b * npan + pan) * _TT + tid)
     barrier()
     if nch > 0:
-        _wy_chunk_kern[False](a + lo * n, n, q + lo * k, k, ch * TS_NB, k, mb, j0, pw, tsh, part, zsh, wsh, g, l)
+        _wy_chunk_kern[False](a.unsafe_offset(lo * n), n, q.unsafe_offset(lo * k), k, ch * TS_NB, k, mb, j0, pw, tsh, part, zsh, wsh, g, l)
     else:
         var c0 = 0
         while c0 < k:
-            _wy_chunk_kern[False](a + lo * n, n, q + lo * k, k, c0, k, mb, j0, pw, tsh, part, zsh, wsh, g, l)
+            _wy_chunk_kern[False](a.unsafe_offset(lo * n), n, q.unsafe_offset(lo * k), k, c0, k, mb, j0, pw, tsh, part, zsh, wsh, g, l)
             c0 += TS_NB
 
 
@@ -985,7 +985,7 @@ def ts_dev_owner_new(var bufs: List[DeviceBuffer[DType.float32]], m: Int, n: Int
     address is the handle."""
     if len(bufs) != 5:
         raise Error("x_decomp tsqr: a kept factorization is five buffers")
-    var owner = alloc[TsDevOwner](1)
+    var owner = unsafe_alloc[TsDevOwner](1)
     owner.unsafe_write(TsDevOwner(bufs^, m, n))
     return Int(owner)
 
@@ -1000,7 +1000,7 @@ def ts_dev_release(handle: Int) raises:
     """Free the owner (and drop its buffers) a handle names."""
     var owner = ts_dev_owner(handle)
     owner.unsafe_deinit_pointee()
-    owner.free()
+    owner.unsafe_free()
 
 
 @always_inline

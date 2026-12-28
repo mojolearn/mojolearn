@@ -5,8 +5,8 @@
      var eb = read_i32(eb_address, n)
      var c = gemm_int15_oracle(qa, ea, qb, eb, m, n, k)
      for i in range(m * n):
--        cp[i] = c[i]
-+        cp[i] = -c[i]
+-        cp[unsafe_offset=i] = c[i]
++        cp[unsafe_offset=i] = -c[i]
      return m * n
 
 

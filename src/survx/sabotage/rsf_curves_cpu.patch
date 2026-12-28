@@ -13,10 +13,10 @@ index 12a4667521..4159d30bbe 100644
 @@ -124,6 +125,9 @@ def rsf_leaf_curves(p: RF32, dst: RF32, slots: Int):
          var h = Float32(0)
          if n > Float32(0):
-             h = _nd_div(p[2 * j + 1], n)
+             h = _nd_div(p[unsafe_offset=2 * j + 1], n)
 +            # SABOTAGE survx-rsf-curves-cpu (lane nf-portfolio-rsf): each hazard step scaled by 1.001, CPU bindings only
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +                h = _nd_mul(h, Float32(1.001))
          H = _nd_add(H, h)
          S = _nd_mul(S, _nd_sub(Float32(1), h))
-         dst[j] = H
+         dst[unsafe_offset=j] = H

@@ -5,8 +5,8 @@
      var x = read_f32(src_address, count)
      var bits = narrow_bf16(x)
      for i in range(count):
--        dp[i] = bits[i]
-+        dp[i] = bits[i] ^ UInt16(1)
+-        dp[unsafe_offset=i] = bits[i]
++        dp[unsafe_offset=i] = bits[i] ^ UInt16(1)
 
 
  def from_f16_host_run(dp: MutPointer[Float32, MutUntrackedOrigin], src_address: Int, count: Int) raises:

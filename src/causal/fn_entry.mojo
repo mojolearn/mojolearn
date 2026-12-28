@@ -138,13 +138,13 @@ def _lend(operation: Int, a: WP, q: WP, mut held: LentCall) raises:
     """Every array lent on the device named by its hand-off word (core/lent_call.mojo) from here on: a matrix its float32
     words, a vector its float64 ones, widened there. Five bit tests a call."""
     for k in range(5):  # small-loop(the arrays at addresses 0 .. 4)
-        if not on_device(q[_I_DTYPE + k]):
+        if not on_device(q[unsafe_offset=_I_DTYPE + k]):
             continue
-        var rows = q[2 * k]
+        var rows = q[unsafe_offset=2 * k]
         if k == _A_X or (k == _A_P and operation == CAUSAL_FN_PROPENSITY):
-            a[k] = held.word(a[k], rows * q[2 * k + 1])
+            a[unsafe_offset=k] = held.word(a[unsafe_offset=k], rows * q[unsafe_offset=2 * k + 1])
         elif rows > 0:
-            a[k] = held.lend_f64(a[k], rows * max(q[2 * k + 1], 1), q[_I_DTYPE + k])
+            a[unsafe_offset=k] = held.lend_f64(a[unsafe_offset=k], rows * max(q[unsafe_offset=2 * k + 1], 1), q[unsafe_offset=_I_DTYPE + k])
 
 
 # ---- the doors' admission helpers (bindings/causal_unpack.mojo), on the request's words
@@ -153,11 +153,11 @@ def _lend(operation: Int, a: WP, q: WP, mut held: LentCall) raises:
 def _vec(q: WP, at: Int, who: String, name: String) raises -> Int:
     """`vec64`'s checks the generic call left: a (n, c) input must have c == 1, then at least one value (its
     finiteness: the generic call). The length."""
-    if q[at + 1] != 1:
+    if q[unsafe_offset=at + 1] != 1:
         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
-    if q[at] < 1:
+    if q[unsafe_offset=at] < 1:
         raise Error("ValueError: " + who + ": " + name + " must hold at least one value")
-    return q[at]
+    return q[unsafe_offset=at]
 
 
 def _vec_n(q: WP, at: Int, n: Int, who: String, name: String) raises -> Int:
@@ -175,12 +175,12 @@ def _treatment(a: WP, q: WP, n: Int, who: String, name: String) raises:
         raise Error("ValueError: " + who + ": " + name + " has " + String(got) + " values for " + String(n) + " rows")
     var binary: Bool
     var both = True
-    if is_lent_word(a[_A_T]):  # lent on the device: one launch answers the three questions
-        var marks = lent_slot_marks[DType.uint64, True](a[_A_T], got)
+    if is_lent_word(a[unsafe_offset=_A_T]):  # lent on the device: one launch answers the three questions
+        var marks = lent_slot_marks[DType.uint64, True](a[unsafe_offset=_A_T], got)
         binary = (marks & LENT_NOT_BINARY) == 0
         both = (marks & LENT_ZERO) != 0 and (marks & LENT_ONE) != 0
     else:
-        var t = F64P(unsafe_from_address=a[_A_T])
+        var t = F64P(unsafe_from_address=a[unsafe_offset=_A_T])
         binary = not any_not_binary(t, got)
         if binary:
             var treated = count_treated(t, got)
@@ -193,8 +193,8 @@ def _treatment(a: WP, q: WP, n: Int, who: String, name: String) raises:
 
 def _mat(q: WP, at: Int, name: String) raises:
     """`mat32` -> `admit_family`'s empty refusal (its rank and finiteness: the generic call), in its words."""
-    var rows = q[at]
-    var cols = q[at + 1]
+    var rows = q[unsafe_offset=at]
+    var cols = q[unsafe_offset=at + 1]
     if rows < 1 or cols < 1:
         var shape = "(" + String(rows) + ", " + String(cols) + ")"
         var what = String("feature(s)") if rows != 0 else String("sample(s)")
@@ -204,31 +204,31 @@ def _mat(q: WP, at: Int, name: String) raises:
 
 def _open_unit(a: WP, at: Int, n: Int, who: String) raises:
     """`_open_unit` (causal/common.mojo `any_outside_open_unit`, across the cores)."""
-    if ((lent_slot_marks[DType.uint64, True](a[at], n) & LENT_OUTSIDE_UNIT) != 0 if is_lent_word(a[at])
-            else any_outside_open_unit(F64P(unsafe_from_address=a[at]), n)):
+    if ((lent_slot_marks[DType.uint64, True](a[unsafe_offset=at], n) & LENT_OUTSIDE_UNIT) != 0 if is_lent_word(a[unsafe_offset=at])
+            else any_outside_open_unit(F64P(unsafe_from_address=a[unsafe_offset=at]), n)):
         raise Error("ValueError: " + who + ": propensity scores must lie strictly between 0 and 1")
 
 
 def _binary_y(a: WP, n: Int, who: String) raises:
-    if ((lent_slot_marks[DType.uint64, True](a[_A_Y], n) & LENT_NOT_BINARY) != 0 if is_lent_word(a[_A_Y])
-            else any_not_binary(F64P(unsafe_from_address=a[_A_Y]), n)):
+    if ((lent_slot_marks[DType.uint64, True](a[unsafe_offset=_A_Y], n) & LENT_NOT_BINARY) != 0 if is_lent_word(a[unsafe_offset=_A_Y])
+            else any_not_binary(F64P(unsafe_from_address=a[unsafe_offset=_A_Y]), n)):
         raise Error("ValueError: " + who + ": y_true must be binary (0 or 1)")
 
 
 def _capacity(q: WP, which: Int, need: Int) raises:
-    if q[_I_CAP + which] < need:
+    if q[unsafe_offset=_I_CAP + which] < need:
         raise Error("RuntimeError: causal function entry: output " + String(which) + " holds "
-                    + String(q[_I_CAP + which]) + " words, " + String(need) + " are needed")
+                    + String(q[unsafe_offset=_I_CAP + which]) + " words, " + String(need) + " are needed")
 
 
 def _out(a: WP, k: Int) -> Int:
-    return a[_A_OUT + k]
+    return a[unsafe_offset=_A_OUT + k]
 
 
 def _run(a: WP, w: Words) raises:
     """THE RUN: the request on the column's run entry (address 17, the route row's companion), as the doors' host
     bodies / `causal_run`. Every buffer the request names is the caller's or this frame's, alive through the call."""
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_RUN])[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_RUN])[unsafe_offset=0]
     var aa: List[Int] = [w.address()]
     var pp: List[Int] = [w.count()]
     _ = entry_ref_call(EntryRef(call, 0), 0, aa, pp, List[Float64]())
@@ -249,9 +249,9 @@ def _default_model(a: WP, q: WP) raises -> Int:
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
     var pair = List[Float64]()
-    var clip = F64P(unsafe_from_address=a[_A_LIST])
-    for k in range(q[_I_LIST]):  # small-loop(the clip_bounds pair)
-        pair.append(clip[k])
+    var clip = F64P(unsafe_from_address=a[unsafe_offset=_A_LIST])
+    for k in range(q[unsafe_offset=_I_LIST]):  # small-loop(the clip_bounds pair)
+        pair.append(clip[unsafe_offset=k])
     var keys: List[String] = ["clip_bounds"]
     var values = List[SchemaValue]()
     values.append(SchemaValue(pair^))
@@ -266,7 +266,7 @@ def _propensity(a: WP, q: WP) raises -> Int:
     class name for every refusal after the class check. Returns the fitted model's state handle (the given one, or
     the default model's new state)."""
     var who = String("LogisticRegressionPropensityModel")
-    var handle = q[_I_MODEL]
+    var handle = q[unsafe_offset=_I_MODEL]
     # the given model's member state, read at its class check and used below (care-trees-stats: the state table was
     # searched a second time for the same handle after the checks)
     var state = 0
@@ -277,12 +277,12 @@ def _propensity(a: WP, q: WP) raises -> Int:
             raise Error("TypeError: compute_propensity_score: p_model must be None or a mojolearn "
                         + "LogisticRegressionPropensityModel (got " + entry[].record.name + ")")
         state = entry[].state
-    if q[_I_CALIBRATE] != 0:
+    if q[unsafe_offset=_I_CALIBRATE] != 0:
         raise Error("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the "
                     + "scores) is not available; pass calibrate_p=False")
     _mat(q, _I_X, "X")
-    var n = q[_I_X]
-    var d = q[_I_X + 1]
+    var n = q[unsafe_offset=_I_X]
+    var d = q[unsafe_offset=_I_X + 1]
     _treatment(a, q, n, who, "y")
     var made = handle == 0
     if made:
@@ -296,20 +296,20 @@ def _propensity(a: WP, q: WP) raises -> Int:
         ref spec = settings[0]
         var lo = settings[1]
         var hi = settings[2]
-        var xq = a[_A_X]
+        var xq = a[unsafe_offset=_A_X]
         var m = n
-        if a[_A_P] != 0:
+        if a[unsafe_offset=_A_P] != 0:
             _mat(q, _I_P, "X_pred")
-            if q[_I_P + 1] != d:
-                raise Error("ValueError: " + who + ": X_pred has " + String(q[_I_P + 1]) + " features, X has "
+            if q[unsafe_offset=_I_P + 1] != d:
+                raise Error("ValueError: " + who + ": X_pred has " + String(q[unsafe_offset=_I_P + 1]) + " features, X has "
                             + String(d))
-            xq = a[_A_P]
-            m = q[_I_P]
+            xq = a[unsafe_offset=_A_P]
+            m = q[unsafe_offset=_I_P]
         _capacity(q, 0, m)
         _capacity(q, 1, d)
         # RUN: the member's fit on this library's column (the device-work lock is the generic call's, held around this
         # entry: core/function_call.mojo), then the scores on the same column
-        var fit = propensity_fit(F32P(unsafe_from_address=a[_A_X]), F64P(unsafe_from_address=a[_A_T]), n, d, spec)
+        var fit = propensity_fit(F32P(unsafe_from_address=a[unsafe_offset=_A_X]), F64P(unsafe_from_address=a[unsafe_offset=_A_T]), n, d, spec)
         var w = Words(DOP_PREDICT)
         w.put(xq)
         w.put(Int(fit.coef.unsafe_ptr()))
@@ -345,19 +345,19 @@ def _trim(a: WP, q: WP) raises:
     var kind = TRIM_CRUMP
     var lower = 0.0
     var upper = 1.0
-    if q[_I_METHOD] == 1:
+    if q[unsafe_offset=_I_METHOD] == 1:
         # method='bounds': the door's `trim_rule(bounds)`: None (no trimming), 'crump' (the reader admitted no
         # other text; it is lent here) or a (lower, upper) pair with 0 <= lower <= upper <= 1
-        if q[_I_TEXT] > 0:
+        if q[unsafe_offset=_I_TEXT] > 0:
             kind = TRIM_CRUMP
-        elif a[_A_LIST] == 0:
+        elif a[unsafe_offset=_A_LIST] == 0:
             kind = TRIM_NONE
         else:
-            if q[_I_LIST] != 2:
+            if q[unsafe_offset=_I_LIST] != 2:
                 raise Error("ValueError: " + who + ": trim must be a pair of numbers")
-            var b = F64P(unsafe_from_address=a[_A_LIST])
-            lower = b[0]
-            upper = b[1]
+            var b = F64P(unsafe_from_address=a[unsafe_offset=_A_LIST])
+            lower = b[unsafe_offset=0]
+            upper = b[unsafe_offset=1]
             if not (lower >= 0.0 and lower <= upper and upper <= 1.0):
                 raise Error("ValueError: " + who + ": trim bounds must satisfy 0 <= lower <= upper <= 1")
             kind = TRIM_BOUNDS
@@ -367,7 +367,7 @@ def _trim(a: WP, q: WP) raises:
     _capacity(q, 1, 2)
     var sc = List[Int64](length=3, fill=Int64(0))  # kept, lower word, upper word
     var w = Words(DOP_TRIM)
-    w.put(a[_A_P])
+    w.put(a[unsafe_offset=_A_P])
     w.put(n)
     w.put(kind)
     w.put_word(lower)
@@ -376,8 +376,8 @@ def _trim(a: WP, q: WP) raises:
     w.put(Int(sc.unsafe_ptr()))
     _run(a, w)
     var band = F64P(unsafe_from_address=_out(a, 1))
-    band[0] = bitcast[DType.float64](sc[1])
-    band[1] = bitcast[DType.float64](sc[2])
+    band[unsafe_offset=0] = bitcast[DType.float64](sc[1])
+    band[unsafe_offset=1] = bitcast[DType.float64](sc[2])
     _ = len(sc)
 
 
@@ -386,14 +386,14 @@ def _overlap(a: WP, q: WP) raises:
     var n = _vec(q, _I_P, who, "propensity")
     _treatment(a, q, n, who, "treatment")
     _open_unit(a, _A_P, n, who)
-    var has_x = a[_A_X] != 0
+    var has_x = a[unsafe_offset=_A_X] != 0
     var d = 0
     if has_x:
         _mat(q, _I_X, "X")
-        if q[_I_X] != n:
-            raise Error("ValueError: " + who + ": X has " + String(q[_I_X]) + " rows for " + String(n)
+        if q[unsafe_offset=_I_X] != n:
+            raise Error("ValueError: " + who + ": X has " + String(q[unsafe_offset=_I_X]) + " rows for " + String(n)
                         + " propensity scores")
-        d = q[_I_X + 1]
+        d = q[unsafe_offset=_I_X + 1]
     for k in range(4):  # small-loop(the four arm pairs' buffers)
         _capacity(q, k, 2)
     _capacity(q, 5, 2)
@@ -401,10 +401,10 @@ def _overlap(a: WP, q: WP) raises:
     _capacity(q, 7, d)
     var res = List[Float64](length=CAUSAL_OV_SMD + 2 * d, fill=0.0)  # causal/device.mojo OV_* layout
     var w = Words(DOP_OVERLAP)
-    w.put(a[_A_X] if has_x else 0)
+    w.put(a[unsafe_offset=_A_X] if has_x else 0)
     w.put(d)
-    w.put(a[_A_T])
-    w.put(a[_A_P])
+    w.put(a[unsafe_offset=_A_T])
+    w.put(a[unsafe_offset=_A_P])
     w.put(n)
     w.put(Int(res.unsafe_ptr()))
     _run(a, w)
@@ -412,12 +412,12 @@ def _overlap(a: WP, q: WP) raises:
     var outs: List[Int] = [CAUSAL_OV_MIN, CAUSAL_OV_MAX, CAUSAL_OV_MEAN, CAUSAL_OV_SUPPORT]
     for k in range(4):  # small-loop(the four arm pairs)
         var dst = F64P(unsafe_from_address=_out(a, k))
-        dst[0] = res[outs[k]]
-        dst[1] = res[outs[k] + 1]
+        dst[unsafe_offset=0] = res[outs[k]]
+        dst[unsafe_offset=1] = res[outs[k] + 1]
     MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_out(a, 4))[] = bitcast[DType.int64](res[CAUSAL_OV_OUTSIDE])
     var ess = F64P(unsafe_from_address=_out(a, 5))
-    ess[0] = res[CAUSAL_OV_ESS]
-    ess[1] = res[CAUSAL_OV_ESS + 1]
+    ess[unsafe_offset=0] = res[CAUSAL_OV_ESS]
+    ess[unsafe_offset=1] = res[CAUSAL_OV_ESS + 1]
     if d > 0:
         unsafe_memcpy(dest=F64P(unsafe_from_address=_out(a, 6)), src=F64P(unsafe_from_address=Int(res.unsafe_ptr())
                       + 8 * CAUSAL_OV_SMD), count=d)
@@ -450,11 +450,11 @@ def _curve(a: WP, q: WP, kind: Int) raises:
     _capacity(q, 1, n + 3)
     var w = Words(DOP_CURVE)
     w.put(kind)
-    w.put(a[_A_Y])
-    w.put(a[_A_U] if with_u else 0)
-    w.put(a[_A_T])
+    w.put(a[unsafe_offset=_A_Y])
+    w.put(a[unsafe_offset=_A_U] if with_u else 0)
+    w.put(a[unsafe_offset=_A_T])
     w.put(n)
-    w.put(1 if q[_I_NEGATIVE] != 0 else 0)
+    w.put(1 if q[unsafe_offset=_I_NEGATIVE] != 0 else 0)
     w.put(_out(a, 0))
     w.put(_out(a, 1))
     w.put(_out(a, 2))
@@ -469,11 +469,11 @@ def _score(a: WP, q: WP, qini: Bool) raises:
     _treatment(a, q, n, who, "treatment")
     var w = Words(DOP_SCORE)
     w.put(1 if qini else 0)
-    w.put(a[_A_Y])
-    w.put(a[_A_U])
-    w.put(a[_A_T])
+    w.put(a[unsafe_offset=_A_Y])
+    w.put(a[unsafe_offset=_A_U])
+    w.put(a[unsafe_offset=_A_T])
     w.put(n)
-    w.put(1 if q[_I_NEGATIVE] != 0 else 0)
+    w.put(1 if q[unsafe_offset=_I_NEGATIVE] != 0 else 0)
     w.put(_out(a, 0))
     _run(a, w)
 
@@ -488,7 +488,7 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: unknown causal function " + String(operation))
         var a = WP(unsafe_from_address=aa)
         var q = WP(unsafe_from_address=pp)
-        if not a[_A_RUN] or not a[_A_OUT]:
+        if not a[unsafe_offset=_A_RUN] or not a[unsafe_offset=_A_OUT]:
             raise Error("RuntimeError: causal function entry: the request layout differs")
         var word = 0
         var held = LentCall()

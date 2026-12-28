@@ -66,58 +66,58 @@ def cov_fn_plan[DEVICE: Bool]() raises -> ClsRunPlan:
 def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises -> Int:
     """One operation; 0, or the handle of the RESULT whose one field is the matrix a call lent an array answers on the device
     (the schema's "entry_result"; lane w928): such a call has no buffer for it, address 2 is 0."""
-    var n = p[0]
-    var d = p[1]
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
     if d < 1 or n < 1:
         raise Error("ValueError: mojolearn covariance: the arrays hold at least one row and one column")
     var plan = cov_fn_plan[DEVICE]()
     # lane w911: a matrix lent on the device is a slot of the store the programs read (x_prep/prep_classify_run.mojo
     # `cls_borrowed_run_body`, a hand-off X): copied into the arena there, never through the host. One bit test each
     var lent = LentSlots()
-    var first = a[0]
-    var second = a[1]
-    if on_device(p[5]):
-        first = lent.word(a[0], (d * d if operation == COV_FN_LOGLIK else (n * d * d if operation == COV_FN_SHRUNK
+    var first = a[unsafe_offset=0]
+    var second = a[unsafe_offset=1]
+    if on_device(p[unsafe_offset=5]):
+        first = lent.word(a[unsafe_offset=0], (d * d if operation == COV_FN_LOGLIK else (n * d * d if operation == COV_FN_SHRUNK
                                                                            else n * d)), True)
-    if on_device(p[6]):
-        second = lent.word(a[1], d * d, True)
+    if on_device(p[unsafe_offset=6]):
+        second = lent.word(a[unsafe_offset=1], d * d, True)
     # the matrix the function answers, of a call lent its input and given no buffer: the field's own device words, which the
     # program's runner fills from the arena before it waits
-    var answers = LentAnswers(p[7] != 0 and a[2] == 0 and on_device(p[5]))
+    var answers = LentAnswers(p[unsafe_offset=7] != 0 and a[unsafe_offset=2] == 0 and on_device(p[unsafe_offset=5]))
     var slot = -1
     var address = 0
     if answers.there:
-        address = answers.make(String("covariance") if p[2] == COV_KIND_EMPIRICAL and operation == COV_FN_FIT
+        address = answers.make(String("covariance") if p[unsafe_offset=2] == COV_KIND_EMPIRICAL and operation == COV_FN_FIT
                                else String("shrunk_cov"), MEMBER_F32, [d, d], 4 * d * d, 0)
         slot = lent.slot(address, d * d)
     if operation == COV_FN_FIT:
-        var kind = p[2]
+        var kind = p[unsafe_offset=2]
         if kind < 0 or kind >= COV_KINDS:
             raise Error("RuntimeError: mojolearn covariance entry: unknown estimator kind " + String(kind))
-        if kind == COV_KIND_SHRUNK and not (f[0] >= 0.0 and f[0] <= 1.0):
+        if kind == COV_KIND_SHRUNK and not (f[unsafe_offset=0] >= 0.0 and f[unsafe_offset=0] <= 1.0):
             raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
-                        + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
+                        + "[0.0, 1.0]. Got " + String(f[unsafe_offset=0]) + " instead.")
         var kept = 0
-        var fitted = cov_fit_run(plan, ClsBorrowed(first, n * d, 0, 0, 0, 0), n, d, kind, p[3] != 0, f[0], False,
+        var fitted = cov_fit_run(plan, ClsBorrowed(first, n * d, 0, 0, 0, 0), n, d, kind, p[unsafe_offset=3] != 0, f[unsafe_offset=0], False,
                                  -1, kept, slot)
-        if a[2]:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[2]), src=fitted.covariance.unsafe_ptr(), count=d * d)
-        if a[3]:
-            _F64P(unsafe_from_address=a[3])[0] = fitted.shrinkage
+        if a[unsafe_offset=2]:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[unsafe_offset=2]), src=fitted.covariance.unsafe_ptr(), count=d * d)
+        if a[unsafe_offset=3]:
+            _F64P(unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0] = fitted.shrinkage
     elif operation == COV_FN_SHRUNK:
-        if not (f[0] >= 0.0 and f[0] <= 1.0):
+        if not (f[unsafe_offset=0] >= 0.0 and f[unsafe_offset=0] <= 1.0):
             raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
-                        + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
+                        + "[0.0, 1.0]. Got " + String(f[unsafe_offset=0]) + " instead.")
         if slot >= 0 and n != 1:
             raise Error("RuntimeError: mojolearn covariance entry: one matrix is answered on the device")
-        cov_shrunk_run(plan, first, n, d, f[0], a[2], slot)
+        cov_shrunk_run(plan, first, n, d, f[unsafe_offset=0], a[unsafe_offset=2], slot)
     else:
         # COV_FN_LOGLIK: the two d x d matrices
-        if a[1] == 0:
+        if a[unsafe_offset=1] == 0:
             raise Error("RuntimeError: mojolearn covariance entry: log_likelihood needs the precision")
         var ll = cov_loglik_run(plan, first, second, d)
-        if a[3]:
-            _F64P(unsafe_from_address=a[3])[0] = ll
+        if a[unsafe_offset=3]:
+            _F64P(unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0] = ll
     var word = 0
     comptime if DEVICE:
         if slot >= 0:

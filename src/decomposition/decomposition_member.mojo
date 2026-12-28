@@ -564,10 +564,10 @@ def _fit_checks(call: _Call, estimator: String) raises:
 def _csr_block(call: _Call, center: Bool, mean: Int, projection: Int, noise: Int) -> Int:
     """The caller's CSR request block (MEMBER_X_CSR) with the route's words set, as `DecompCsr.request_block`."""
     var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-    block[TSVD_CSR_CENTER] = 1 if center else 0
-    block[TSVD_CSR_MEAN] = mean
-    block[TSVD_CSR_PROJECTION] = projection
-    block[TSVD_CSR_NOISE] = noise
+    block[unsafe_offset=TSVD_CSR_CENTER] = 1 if center else 0
+    block[unsafe_offset=TSVD_CSR_MEAN] = mean
+    block[unsafe_offset=TSVD_CSR_PROJECTION] = projection
+    block[unsafe_offset=TSVD_CSR_NOISE] = noise
     return call[].x.data
 
 
@@ -1199,7 +1199,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: two or four fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block == DECOMP_BLOCK_COMPONENTS:
         slot[].components = _words(call[].x, estimator)
     elif block == DECOMP_BLOCK_MEAN and pca:
@@ -1319,15 +1319,15 @@ def _outputs(call: _Call) raises:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a decomposition member's output width needs its ten parameter words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        var named = String("PCA") if Int(words[0]) == DECOMP_KIND_PCA else String("TruncatedSVD")
+        var named = String("PCA") if Int(words[unsafe_offset=0]) == DECOMP_KIND_PCA else String("TruncatedSVD")
         var wanted = call[].flags
         if wanted == MEMBER_OP_INVERSE_TRANSFORM:
             call[].out_cols = call[].x.cols
             return
         if wanted != MEMBER_OP_TRANSFORM:
             member_unsupported(named, wanted)
-        if Int(words[2]) == 0 and words[1] >= 0.0:
-            call[].out_cols = Int(words[1])
+        if Int(words[unsafe_offset=2]) == 0 and words[unsafe_offset=1] >= 0.0:
+            call[].out_cols = Int(words[unsafe_offset=1])
             return
         # None (min(n_samples, n_features)), a fraction or 'mle': chosen by the fit.
         raise Error("NotFittedError: this " + named + " member's output width is known after its fit")
@@ -1419,11 +1419,11 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a decomposition member takes ten parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if source[0] != 0.0 and source[0] != 1.0:
+        if source[unsafe_offset=0] != 0.0 and source[unsafe_offset=0] != 1.0:
             raise Error("member ABI: unknown decomposition member kind")
         var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
         for index in range(DECOMP_PARAM_COUNT):  # driver-loop: ten parameter words
-            words[index] = source[index]
+            words[index] = source[unsafe_offset=index]
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

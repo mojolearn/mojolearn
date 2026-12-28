@@ -41,9 +41,9 @@ comptime SVMLIGHT_FN_FLOATS = 0
 def _paths(a: FnIntPtr, q: FnIntPtr, several: Bool) raises -> List[String]:
     var held = List[String]()
     if not several:
-        held.append(fn_text(a[0], q[0]))
+        held.append(fn_text(a[unsafe_offset=0], q[unsafe_offset=0]))
         return held^
-    var joined = fn_text(a[0], q[0])
+    var joined = fn_text(a[unsafe_offset=0], q[unsafe_offset=0])
     for part in joined.split("\x1f"):  # small-loop(the files)
         held.append(String(part))
     return held^
@@ -54,17 +54,17 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     features are taken from all of them. One file answers X, y and query_id; several answer the flat list
     [X1, y1, X2, y2, ...] (formats/svmlight_fields.mojo)."""
     var paths = _paths(a, q, several)
-    if several and q[1] < 1:
+    if several and q[unsafe_offset=1] < 1:
         raise Error("ValueError: load_svmlight_files: files holds no path")
-    var offset = q[8]
-    var length = q[9]
-    var based = q[6]
+    var offset = q[unsafe_offset=8]
+    var length = q[unsafe_offset=9]
+    var based = q[unsafe_offset=6]
     if offset != 0 or length > 0:
         if based == 2:
             based = 1
         if not fn_given(q, 3):
             raise Error("ValueError: n_features is required when offset or length is specified.")
-    var multilabel = q[5] != 0
+    var multilabel = q[unsafe_offset=5] != 0
     var parts = List[SvmPart]()  # one a file
     var most = -1  # the largest index of all the files
     var least_positive = True  # (every file's least index is above 0: one-based, as 'auto' reads it)
@@ -73,7 +73,7 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
             raise Error("NotImplementedError: load_svmlight_file: a bzip2 file is not read here: '" + paths[k]
                         + "'; unpack it, or give it as a gzip file")
         var data = mi_file_unzipped(paths[k])
-        var part = svm_read(data, multilabel, based != 0, q[7] != 0, offset, length)
+        var part = svm_read(data, multilabel, based != 0, q[unsafe_offset=7] != 0, offset, length)
         # the indices of a sample ascend, so a sample's first is its least
         var before = 0
         var empty = len(part.indices) == 0
@@ -89,17 +89,17 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var needed = max(most - shift, 0) + 1
     var features = needed
     if fn_given(q, 3):
-        features = q[2]
+        features = q[unsafe_offset=2]
         if features < needed:
             raise Error("ValueError: n_features was set to " + String(features) + ", but input file contains "
                         + String(needed) + " features")
     if features > 2147483647:
         raise Error("ValueError: load_svmlight_file: a column index above 2147483646 does not fit the CSR matrix's int32 "
                     + "indices")
-    var narrow = q[4] == 1
+    var narrow = q[unsafe_offset=4] == 1
     var fields = FnResult(List[String](), List[Int]())
     if several:
-        svm_files_fields(fields, parts, features, shift, narrow, multilabel, q[7] != 0)
+        svm_files_fields(fields, parts, features, shift, narrow, multilabel, q[unsafe_offset=7] != 0)
         comptime if HOST_RAN_REPORTS:
             result_ran_on_cpu(fields.fields, "the files are texts, parsed into host memory")
         return fields.mint()
@@ -108,7 +108,7 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if multilabel:
         var ends = fields.named(String("y_ends"), FN_I64)
         fields.alloc_ints(ends, [parts[0].samples()], parts[0].label_ends)
-    if q[7] != 0:
+    if q[unsafe_offset=7] != 0:
         svm_query_field(fields, String("query_id"), parts[0])
     comptime if HOST_RAN_REPORTS:
         result_ran_on_cpu(fields.fields, "the file is a text, parsed into host memory")
@@ -220,23 +220,23 @@ struct _Rows(Movable):
 
 def _dump(a: FnIntPtr, q: FnIntPtr) raises:
     """`dump_svmlight_file(X, y, f, *, zero_based=True, comment=None, query_id=None, multilabel=False)`."""
-    var path = fn_text(a[0], q[0])
-    var n = q[11]
-    var multilabel = q[5] != 0
-    if q[14] != n:
+    var path = fn_text(a[unsafe_offset=0], q[unsafe_offset=0])
+    var n = q[unsafe_offset=11]
+    var multilabel = q[unsafe_offset=5] != 0
+    if q[unsafe_offset=14] != n:
         raise Error("ValueError: X.shape[0] and y.shape[0] should be the same, got " + String(n) + " and "
-                    + String(q[14]) + " instead.")
-    if not multilabel and q[15] != 1:
-        raise Error("ValueError: expected y of shape (n_samples,), got (" + String(q[14]) + ", " + String(q[15]) + ")")
-    if a[3] != 0 and q[16] != n:
-        raise Error("ValueError: expected query_id of shape (n_samples,), got (" + String(q[16]) + ",)")
-    var base = 0 if q[6] != 0 else 1
-    var x = _Rows(a[1], q[10], n, q[12])
-    var y = _Rows(a[2], q[13], n, q[15])
+                    + String(q[unsafe_offset=14]) + " instead.")
+    if not multilabel and q[unsafe_offset=15] != 1:
+        raise Error("ValueError: expected y of shape (n_samples,), got (" + String(q[unsafe_offset=14]) + ", " + String(q[unsafe_offset=15]) + ")")
+    if a[unsafe_offset=3] != 0 and q[unsafe_offset=16] != n:
+        raise Error("ValueError: expected query_id of shape (n_samples,), got (" + String(q[unsafe_offset=16]) + ",)")
+    var base = 0 if q[unsafe_offset=6] != 0 else 1
+    var x = _Rows(a[unsafe_offset=1], q[unsafe_offset=10], n, q[unsafe_offset=12])
+    var y = _Rows(a[unsafe_offset=2], q[unsafe_offset=13], n, q[unsafe_offset=15])
     if not multilabel and y.sparse:
         raise Error("ValueError: expected y of shape (n_samples,), got a sparse matrix; give multilabel=True for a label "
                     + "matrix")
-    var queries = fn_lent[DType.int64](a[3], q[16] if a[3] != 0 else 0)
+    var queries = fn_lent[DType.int64](a[unsafe_offset=3], q[unsafe_offset=16] if a[unsafe_offset=3] != 0 else 0)
     # the rows in parts, one text a part over the host's cores, written in order
     var step = max(1, SVM_WRITE_PART // max(1, x.cols if not x.sparse else x.values.count // max(n, 1)))
     var parts = (n + step - 1) // step
@@ -255,10 +255,10 @@ def _dump(a: FnIntPtr, q: FnIntPtr) raises:
 
     host_parallelize(_write, parts, max(x.values.count, 1))
     var head = String()
-    if q[17] > 0:
+    if q[unsafe_offset=17] > 0:
         head += "# Generated by dump_svmlight_file from Mojolearn\n# Column indices are "
         head += ("zero" if base == 0 else "one") + "-based\n#\n"
-        var comment = fn_text(a[4], q[17])
+        var comment = fn_text(a[unsafe_offset=4], q[unsafe_offset=17])
         for line in comment.splitlines():  # small-loop(the comment's lines)
             head += "# " + String(line) + "\n"
     try:

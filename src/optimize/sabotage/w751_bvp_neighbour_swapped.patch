@@ -2,11 +2,11 @@ diff --git a/optimize/bvp_cells.mojo b/optimize/bvp_cells.mojo
 --- a/optimize/bvp_cells.mojo
 +++ b/optimize/bvp_cells.mojo
 @@ -474,7 +474,7 @@
-     var b = w + (a.i5 + u * n)
-     var v = w + a.i6
-     var left = v + 2 * u * a.i1 * n
--    var right = v + min((2 * u + 2) * a.i1, nodes - 1) * n
+     var b = w.unsafe_offset(a.i5 + u * n)
+     var v = w.unsafe_offset(a.i6)
+     var left = v.unsafe_offset(2 * u * a.i1 * n)
+-    var right = v.unsafe_offset(min((2 * u + 2) * a.i1, nodes - 1) * n)
 +    var right = left  # SABOTAGE (w751-bvp-neighbour-swapped): both neighbours are the left one
-     var own = v + (2 * u + 1) * a.i1 * n
-     var p = v + nodes * n
+     var own = v.unsafe_offset((2 * u + 1) * a.i1 * n)
+     var p = v.unsafe_offset(nodes * n)
      var r = n - 1

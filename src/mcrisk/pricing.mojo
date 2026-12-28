@@ -144,8 +144,8 @@ def price_unit(prm: PriceParams, seed: McSeed, y: FPtr, u: Int):
     var v = price_path_payoff(prm, seed, u, Float32(1))
     if prm.antithetic:
         v = mc_m(Float32(0.5), mc_a(v, price_path_payoff(prm, seed, u, Float32(-1))))
-    y[2 * u] = v
-    y[2 * u + 1] = mc_m(v, v)
+    y[unsafe_offset=2 * u] = v
+    y[unsafe_offset=2 * u + 1] = mc_m(v, v)
 
 
 @always_inline
@@ -167,7 +167,7 @@ def lsm_path_unit(prm: PriceParams, seed: McSeed, spath: FPtr, cash: FPtr, tau: 
     var sgn = Float32(-1) if (prm.antithetic and (p & 1) == 1) else Float32(1)
     var w = prm.n_steps + 1
     var s = prm.s0
-    spath[p * w] = s
+    spath[unsafe_offset=p * w] = s
     var z0 = Float32(0)
     var z1 = Float32(0)
     for k in range(prm.n_steps):  # the path's dates (a recurrence)
@@ -180,9 +180,9 @@ def lsm_path_unit(prm: PriceParams, seed: McSeed, spath: FPtr, cash: FPtr, tau: 
         else:
             z = z1
         s = mc_m(s, mc_exp(mc_a(prm.drift_x, mc_m(prm.vol_x, mc_m(sgn, z)))))
-        spath[p * w + k + 1] = s
-    cash[p] = vanilla(prm.cp, s, prm.k)
-    tau[p] = Int32(prm.n_steps)
+        spath[unsafe_offset=p * w + k + 1] = s
+    cash[unsafe_offset=p] = vanilla(prm.cp, s, prm.k)
+    tau[unsafe_offset=p] = Int32(prm.n_steps)
 
 
 def lsm_disc_table(r: Float32, t: Float32, n_steps: Int) -> List[Float32]:
@@ -198,41 +198,41 @@ def lsm_disc_table(r: Float32, t: Float32, n_steps: Int) -> List[Float32]:
 def lsm_basis_unit(prm: PriceParams, spath: FPtr, cash: FPtr, tau: IPtr, disc: FPtr, rows: FPtr, k: Int, p: Int):
     """Path p at date k: its basis row (module docstring step 1)."""
     var w = prm.n_steps + 1
-    var s = spath[p * w + k]
+    var s = spath[unsafe_offset=p * w + k]
     var ex = vanilla(prm.cp, s, prm.k)
     var at = p * LSM_COLS
     if ex > Float32(0):
         var x = mc_q(s, prm.k)
         var x2 = mc_m(x, x)
-        var y = mc_m(cash[p], disc[Int(tau[p]) - k])
-        rows[at] = Float32(1)
-        rows[at + 1] = x
-        rows[at + 2] = x2
-        rows[at + 3] = mc_m(x2, x)
-        rows[at + 4] = mc_m(x2, x2)
-        rows[at + 5] = y
-        rows[at + 6] = mc_m(x, y)
-        rows[at + 7] = mc_m(x2, y)
+        var y = mc_m(cash[unsafe_offset=p], disc[unsafe_offset=Int(tau[unsafe_offset=p]) - k])
+        rows[unsafe_offset=at] = Float32(1)
+        rows[unsafe_offset=at + 1] = x
+        rows[unsafe_offset=at + 2] = x2
+        rows[unsafe_offset=at + 3] = mc_m(x2, x)
+        rows[unsafe_offset=at + 4] = mc_m(x2, x2)
+        rows[unsafe_offset=at + 5] = y
+        rows[unsafe_offset=at + 6] = mc_m(x, y)
+        rows[unsafe_offset=at + 7] = mc_m(x2, y)
     else:
         for j in range(LSM_COLS):  # the row's words
-            rows[at + j] = Float32(0)
+            rows[unsafe_offset=at + j] = Float32(0)
 
 
 @always_inline
 def lsm_solve_unit(sums: FPtr, sb: Int, beta: FPtr):
     """The one regression of a date (module docstring step 3): beta[0:3] and beta[3] = 1 (ok) or 0 (none)."""
-    var s0 = sums[sb]
-    var s1 = sums[sb + 1]
-    var s2 = sums[sb + 2]
-    var s3 = sums[sb + 3]
-    var s4 = sums[sb + 4]
-    var t0 = sums[sb + 5]
-    var t1 = sums[sb + 6]
-    var t2 = sums[sb + 7]
-    beta[0] = Float32(0)
-    beta[1] = Float32(0)
-    beta[2] = Float32(0)
-    beta[3] = Float32(0)
+    var s0 = sums[unsafe_offset=sb]
+    var s1 = sums[unsafe_offset=sb + 1]
+    var s2 = sums[unsafe_offset=sb + 2]
+    var s3 = sums[unsafe_offset=sb + 3]
+    var s4 = sums[unsafe_offset=sb + 4]
+    var t0 = sums[unsafe_offset=sb + 5]
+    var t1 = sums[unsafe_offset=sb + 6]
+    var t2 = sums[unsafe_offset=sb + 7]
+    beta[unsafe_offset=0] = Float32(0)
+    beta[unsafe_offset=1] = Float32(0)
+    beta[unsafe_offset=2] = Float32(0)
+    beta[unsafe_offset=3] = Float32(0)
     if s0 < Float32(3):
         return
     # elimination of column 0 (pivot s0)
@@ -255,26 +255,26 @@ def lsm_solve_unit(sums: FPtr, sb: Int, beta: FPtr):
     var x2 = mc_q(c2, c22)
     var x1 = mc_q(mc_s(b1, mc_m(a12, x2)), a11)
     var x0 = mc_q(mc_s(mc_s(t0, mc_m(s1, x1)), mc_m(s2, x2)), s0)
-    beta[0] = x0
-    beta[1] = x1
-    beta[2] = x2
-    beta[3] = Float32(1)
+    beta[unsafe_offset=0] = x0
+    beta[unsafe_offset=1] = x1
+    beta[unsafe_offset=2] = x2
+    beta[unsafe_offset=3] = Float32(1)
 
 
 @always_inline
 def lsm_decide_unit(prm: PriceParams, spath: FPtr, cash: FPtr, tau: IPtr, beta: FPtr, k: Int, p: Int):
     """Path p at date k: exercise when in the money and the payoff is strictly above the continuation."""
-    if beta[3] == Float32(0):
+    if beta[unsafe_offset=3] == Float32(0):
         return
-    var s = spath[p * (prm.n_steps + 1) + k]
+    var s = spath[unsafe_offset=p * (prm.n_steps + 1) + k]
     var ex = vanilla(prm.cp, s, prm.k)
     if not (ex > Float32(0)):
         return
     var x = mc_q(s, prm.k)
-    var cont = mc_a(mc_a(beta[0], mc_m(beta[1], x)), mc_m(beta[2], mc_m(x, x)))
+    var cont = mc_a(mc_a(beta[unsafe_offset=0], mc_m(beta[unsafe_offset=1], x)), mc_m(beta[unsafe_offset=2], mc_m(x, x)))
     if ex > cont:
-        cash[p] = ex
-        tau[p] = Int32(k)
+        cash[unsafe_offset=p] = ex
+        tau[unsafe_offset=p] = Int32(k)
 
 
 @always_inline
@@ -283,10 +283,10 @@ def lsm_final_unit(prm: PriceParams, cash: FPtr, tau: IPtr, disc: FPtr, y: FPtr,
     y[u, 0:2]."""
     var v: Float32
     if prm.antithetic:
-        var a = mc_m(cash[2 * u], disc[Int(tau[2 * u])])
-        var b = mc_m(cash[2 * u + 1], disc[Int(tau[2 * u + 1])])
+        var a = mc_m(cash[unsafe_offset=2 * u], disc[unsafe_offset=Int(tau[unsafe_offset=2 * u])])
+        var b = mc_m(cash[unsafe_offset=2 * u + 1], disc[unsafe_offset=Int(tau[unsafe_offset=2 * u + 1])])
         v = mc_m(Float32(0.5), mc_a(a, b))
     else:
-        v = mc_m(cash[u], disc[Int(tau[u])])
-    y[2 * u] = v
-    y[2 * u + 1] = mc_m(v, v)
+        v = mc_m(cash[unsafe_offset=u], disc[unsafe_offset=Int(tau[unsafe_offset=u])])
+    y[unsafe_offset=2 * u] = v
+    y[unsafe_offset=2 * u + 1] = mc_m(v, v)

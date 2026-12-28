@@ -675,18 +675,18 @@ def _gram_splitk_partial_body[
             var nv = (span - head) // GRAM_STAGE_W
             var i = tid
             while i < head:
-                tile[i] = x.unsafe_load(g0 + i)
+                tile[unsafe_offset=i] = x.unsafe_load(g0 + i)
                 i += GRAM_TPB
             var vi = tid
             while vi < nv:
                 var e = head + vi * GRAM_STAGE_W
                 var v = x.unsafe_load[width=GRAM_STAGE_W](g0 + e)
                 comptime for w in range(GRAM_STAGE_W):
-                    tile[e + w] = v[w]
+                    tile[unsafe_offset=e + w] = v[w]
                 vi += GRAM_TPB
             i = head + nv * GRAM_STAGE_W + tid
             while i < span:
-                tile[i] = x.unsafe_load(g0 + i)
+                tile[unsafe_offset=i] = x.unsafe_load(g0 + i)
                 i += GRAM_TPB
         else:
             var i = tid
@@ -705,12 +705,12 @@ def _gram_splitk_partial_body[
                     # two staging arms stay the bit-identical pair the
                     # module header claims they are on EVERY column and not
                     # only on one that flushes in hardware.
-                    tile[i] = ftz(
+                    tile[unsafe_offset=i] = ftz(
                         ftz(x.unsafe_load(t * m + i))
                         - ftz(mu.unsafe_load(i % m))
                     )
                 else:
-                    tile[i] = x.unsafe_load(t * m + i)
+                    tile[unsafe_offset=i] = x.unsafe_load(t * m + i)
                 i += GRAM_TPB
         barrier()
         if tiled:
@@ -725,9 +725,9 @@ def _gram_splitk_partial_body[
                     var base = r * m
                     var cv = SIMD[DType.float32, T](0.0)
                     comptime for b in range(T):
-                        cv[b] = tile[base + bj0 + b]
+                        cv[b] = tile[unsafe_offset=base + bj0 + b]
                     comptime for a in range(T):
-                        var xi = tile[base + bi0 + a]
+                        var xi = tile[unsafe_offset=base + bi0 + a]
                         comptime for b in range(T):
                             # DEVIATION 522 / IDENTITY_PATHS row 9. `acc +
                             # xi*cv` is ONE rounding or TWO at the codegen's
@@ -744,12 +744,12 @@ def _gram_splitk_partial_body[
         elif uniform_jj:
             for r in range(rows):
                 var base = r * m
-                var xj = tile[base + jm]
+                var xj = tile[unsafe_offset=base + jm]
                 comptime for c in range(CELLS):
                     if tid + c * GRAM_TPB < mn:
                         # DEVIATION 522 / row 9, same seam, uniform-jj arm.
                         acc[c] = identical_mul_add(
-                            tile[base + Int(ii[c])], xj, acc[c]
+                            tile[unsafe_offset=base + Int(ii[c])], xj, acc[c]
                         )
         else:
             comptime if STRIDED_ARM == 1:
@@ -767,7 +767,7 @@ def _gram_splitk_partial_body[
                         for r in range(rows):
                             var base = r * m
                             a_c = identical_mul_add(
-                                tile[base + ic], tile[base + jc], a_c
+                                tile[unsafe_offset=base + ic], tile[unsafe_offset=base + jc], a_c
                             )
                         accs[c] = a_c
             else:
@@ -783,8 +783,8 @@ def _gram_splitk_partial_body[
                             # exactly as commutative in a and b as `a*b`
                             # was.
                             acc[c] = identical_mul_add(
-                                tile[base + Int(ii[c])],
-                                tile[base + Int(jj[c])],
+                                tile[unsafe_offset=base + Int(ii[c])],
+                                tile[unsafe_offset=base + Int(jj[c])],
                                 acc[c],
                             )
         barrier()

@@ -223,9 +223,9 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
         kit.close()
     var icpt = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=intercepts)
     for t in range(targets):  # small-loop(the targets' intercepts)
-        icpt[t] = 0.0
+        icpt[unsafe_offset=t] = 0.0
         if request.intercept:
-            icpt[t] = lm_intercept(f32_ptr(Int(ready.x_mean.unsafe_ptr())), f32_ptr(request.coef + 4 * t * cols), cols,
+            icpt[unsafe_offset=t] = lm_intercept(f32_ptr(Int(ready.x_mean.unsafe_ptr())), f32_ptr(request.coef + 4 * t * cols), cols,
                                    ready.y_mean[t])
     _ = len(kit.stores)  # its host words were read through their addresses above
     _ = ready^  # read through its addresses above

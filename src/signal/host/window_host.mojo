@@ -45,10 +45,10 @@ def window_scale_host(rq: WindowPtr, n: Int, win: DW) -> D64:
     var runs = wsum_runs(n)
     var at = 0
     while runs > 1:  # the levels of the tree
-        _sum_level[False](runs, sp + at, sp + at + 2 * runs)
+        _sum_level[False](runs, sp.unsafe_offset(at), sp.unsafe_offset(at).unsafe_offset(2 * runs))
         at += 2 * runs
         runs = wsum_runs(runs)
-    var scale = window_scale(rq[].scale, sp[at], sp[at + 1], rq[].fs)
+    var scale = window_scale(rq[].scale, sp[unsafe_offset=at], sp[unsafe_offset=at + 1], rq[].fs)
     _ = len(sums)  # read and written through its address above
     return scale
 
@@ -58,7 +58,7 @@ def window_words_host(win: DW, n: Int, dst: SigPtr):
 
     def task(c: Int) {imm win, imm dst, imm n}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, n)):  # the task's points
-            dst.unsafe_store(i, window_word(win[i]))
+            dst.unsafe_store(i, window_word(win[unsafe_offset=i]))
 
     host_parallelize(task, _chunks(n), 8 * n)
 
@@ -82,7 +82,7 @@ def _axis_host(ask: AxisAsk):
 
     def task(c: Int) {imm at, imm n, imm wrap, imm period, imm step, imm first, imm times, imm over, imm less}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, n)):  # the task's points
-            at[i] = axis_unit(i, wrap, period, step, first, times, over, less)
+            at[unsafe_offset=i] = axis_unit(i, wrap, period, step, first, times, over, less)
 
     host_parallelize(task, _chunks(n), 5 * n)
 
@@ -96,7 +96,7 @@ def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: I
 
     def factor_task(c: Int) {imm win, imm fac, imm nperseg, imm scale}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nperseg)):  # the task's points
-            fac.unsafe_store(i, window_word(dmul(win[i], scale)))
+            fac.unsafe_store(i, window_word(dmul(win[unsafe_offset=i], scale)))
 
     host_parallelize(factor_task, _chunks(nperseg), 32 * nperseg)
     var chunks = _chunks(n_out)
@@ -107,7 +107,7 @@ def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: I
         for j in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, n_out)):  # the task's output positions
             var sum = istft_norm(j, win, nperseg, nseg, step, crop)
             if sum == D64_ZERO:
-                fp[c] = 1
+                fp[unsafe_offset=c] = 1
                 sum = D64_ONE
             norm.unsafe_store(j, window_word(sum))
 

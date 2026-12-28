@@ -173,8 +173,8 @@ comptime SC_TAIL_WORDS = 6
 def sc_seg_kernel(off: ScW, size: ScW, n: Int32, d: Int32):
     var j = _tid()
     if j < Int(d):
-        off[j] = UInt32(j * Int(n))
-        size[j] = UInt32(Int(n))
+        off[unsafe_offset=j] = UInt32(j * Int(n))
+        size[unsafe_offset=j] = UInt32(Int(n))
 
 
 def sc_rec_kernel(x: ScF, y: ScI, special: ScF, s: Int32, n: Int32, d: Int32, labelled: Int32, keys: ScW,
@@ -187,19 +187,19 @@ def sc_rec_kernel(x: ScF, y: ScI, special: ScF, s: Int32, n: Int32, d: Int32, la
         return
     var j = t // nn
     var i = t - j * nn
-    var yi = Int(y[i]) if labelled != 0 else 0
-    var v = x[i * Int(d) + j]
+    var yi = Int(y[unsafe_offset=i]) if labelled != 0 else 0
+    var v = x[unsafe_offset=i * Int(d) + j]
     if v != v:
-        keys[t] = SC_KEY_LAST
-        vals[t] = UInt32((SC_CLS_MISSING << 1) | yi)
+        keys[unsafe_offset=t] = SC_KEY_LAST
+        vals[unsafe_offset=t] = UInt32((SC_CLS_MISSING << 1) | yi)
         return
     for k in range(Int(s)):  # small-loop(special codes: the caller's list)
-        if v == special[k]:
-            keys[t] = SC_KEY_LAST
-            vals[t] = UInt32((SC_CLS_SPECIAL << 1) | yi)
+        if v == special[unsafe_offset=k]:
+            keys[unsafe_offset=t] = SC_KEY_LAST
+            vals[unsafe_offset=t] = UInt32((SC_CLS_SPECIAL << 1) | yi)
             return
-    keys[t] = key(canon(v))
-    vals[t] = UInt32(yi)
+    keys[unsafe_offset=t] = key(canon(v))
+    vals[unsafe_offset=t] = UInt32(yi)
 
 
 def sc_rec_tail_kernel(keys: ScW, vals: ScW, u: ScU, part: ScI, n: Int32, d: Int32, nch: Int32, shifted: Int32):
@@ -221,17 +221,17 @@ def sc_rec_tail_kernel(keys: ScW, vals: ScW, u: ScU, part: ScI, n: Int32, d: Int
     var st = 0
     var se = 0
     for pos in range(lo, hi):
-        var w = Int(vals[j * nn + pos])
+        var w = Int(vals[unsafe_offset=j * nn + pos])
         var yi = w & 1
         var cls = w >> 1
         ev += yi
         if cls == 0:
             cnt += 1
-            var kw = UInt64(keys[j * nn + pos])
+            var kw = UInt64(keys[unsafe_offset=j * nn + pos])
             if shifted != 0:
-                u[j * nn + pos] = (kw << UInt64(1)) | UInt64(yi)
+                u[unsafe_offset=j * nn + pos] = (kw << UInt64(1)) | UInt64(yi)
             else:
-                u[j * nn + pos] = kw
+                u[unsafe_offset=j * nn + pos] = kw
         elif cls == SC_CLS_SPECIAL:
             st += 1
             se += yi
@@ -239,12 +239,12 @@ def sc_rec_tail_kernel(keys: ScW, vals: ScW, u: ScU, part: ScI, n: Int32, d: Int
             mt += 1
             me += yi
     var o = t * SC_TAIL_WORDS
-    part[o] = Int32(cnt)
-    part[o + 1] = Int32(ev)
-    part[o + 2] = Int32(mt)
-    part[o + 3] = Int32(me)
-    part[o + 4] = Int32(st)
-    part[o + 5] = Int32(se)
+    part[unsafe_offset=o] = Int32(cnt)
+    part[unsafe_offset=o + 1] = Int32(ev)
+    part[unsafe_offset=o + 2] = Int32(mt)
+    part[unsafe_offset=o + 3] = Int32(me)
+    part[unsafe_offset=o + 4] = Int32(st)
+    part[unsafe_offset=o + 5] = Int32(se)
 
 
 @always_inline
@@ -252,7 +252,7 @@ def _tail_sum(part: ScI, j: Int, nch: Int, w: Int) -> Int:
     """Word w of column j's tail-count records summed over its chunks (exact integers)."""
     var s = 0
     for k in range(nch):  # driver-loop: over the column's chunks (n / SC_TAIL_CHUNK records)
-        s += Int(part[(j * nch + k) * SC_TAIL_WORDS + w])
+        s += Int(part[unsafe_offset=(j * nch + k) * SC_TAIL_WORDS + w])
     return s
 
 
@@ -284,12 +284,12 @@ def sc_psi_actual_kernel(act: ScF, na: Int32, d: Int32, nb: Int32, anch: Int32, 
     var j = t // Int(anch)
     var k = t - j * Int(anch)
     var nbi = Int(nb)
-    var oi = outi + j * sc_psi_oi_stride(nbi)
-    if Int(oi[1]) != 0:
+    var oi = outi.unsafe_offset(j * sc_psi_oi_stride(nbi))
+    if Int(oi[unsafe_offset=1]) != 0:
         return
     var lo = k * SC_TAIL_CHUNK
     sc_psi_actual_count(j, act, lo, min(Int(na), lo + SC_TAIL_CHUNK), Int(d), nbi,
-                        outf + j * sc_psi_of_stride(nbi) + 4, Int(oi[0]), apart + t * (nbi + 1))
+                        outf.unsafe_offset(j * sc_psi_of_stride(nbi)).unsafe_offset(4), Int(oi[unsafe_offset=0]), apart.unsafe_offset(t * (nbi + 1)))
 
 
 def sc_psi_finish_kernel(apart: ScI, anch: Int32, ne: Int32, na: Int32, d: Int32, nb: Int32, eps: Float32,
@@ -299,16 +299,16 @@ def sc_psi_finish_kernel(apart: ScI, anch: Int32, ne: Int32, na: Int32, d: Int32
     if j >= Int(d):
         return
     var nbi = Int(nb)
-    var oi = outi + j * sc_psi_oi_stride(nbi)
-    if Int(oi[1]) != 0:
+    var oi = outi.unsafe_offset(j * sc_psi_oi_stride(nbi))
+    if Int(oi[unsafe_offset=1]) != 0:
         return
-    var acnt = oi + 2 + (nbi + 1)
+    var acnt = oi.unsafe_offset(2).unsafe_offset(nbi + 1)
     var c = Int(anch)
     for r in range(nbi + 1):  # small-loop(bins: at most n_bins + 1)
         var s = 0
         for k in range(c):  # driver-loop: over the column's actual chunks (na / SC_TAIL_CHUNK records)
-            s += Int(apart[(j * c + k) * (nbi + 1) + r])
-        acnt[r] = Int32(s)
+            s += Int(apart[unsafe_offset=(j * c + k) * (nbi + 1) + r])
+        acnt[unsafe_offset=r] = Int32(s)
     sc_psi_finish(j, Int(ne), Int(na), nbi, eps, outi, outf)
 
 
@@ -383,14 +383,14 @@ def sc_ks_exact_kernel(alternative: Int32, outi: ScI, outf: ScF, w: ScF, stride:
     var j = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var nt = Int(block_dim.x)
-    var oi = outi + j * SC_KS_OI
+    var oi = outi.unsafe_offset(j * SC_KS_OI)
     var live = sc_ks_exact_live(oi)
     if live:
         if tid == 0:
             sc_ks_exact_init_unit(j, Int(alternative), outi, w, Int(stride))
         team_barrier()
-        var rows_t = sc_ks_exact_tiles(Int(oi[2]))
-        var cols_t = sc_ks_exact_tiles(Int(oi[3]))
+        var rows_t = sc_ks_exact_tiles(Int(oi[unsafe_offset=2]))
+        var cols_t = sc_ks_exact_tiles(Int(oi[unsafe_offset=3]))
         if rows_t > 0 and cols_t > 0:
             for diag in range(rows_t + cols_t - 1):
                 var a_lo = max(0, diag - (cols_t - 1))
@@ -438,27 +438,27 @@ def sc_logit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, cov_type: Int32, lam
 
 def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                       f: MutPointer[Float64, MutUntrackedOrigin]) raises:
-    var n = p[0]
-    var d = p[1]
-    var s = p[2]
-    var mm = p[4]
-    var bmax = p[9]
-    var has_cat = p[14]
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var s = p[unsafe_offset=2]
+    var mm = p[unsafe_offset=4]
+    var bmax = p[unsafe_offset=9]
+    var has_cat = p[unsafe_offset=14]
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
-        q_words[w] = Int32(p[w])
-    var qf_words: List[Float32] = [Float32(f[0]), Float32(f[1]), Float32(f[2])]  # the SCQF_WORDS
+        q_words[w] = Int32(p[unsafe_offset=w])
+    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2])]  # the SCQF_WORDS
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
-    var dx = _x_in(ctx, a[0], n * d)
+    var dx = _x_in(ctx, a[unsafe_offset=0], n * d)
     var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[1]))
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
     var dk = ctx.enqueue_create_buffer[DType.int32](max(d, 1))
-    ctx.enqueue_copy(dst_buf=dk, src_ptr=_i(a[2]))
+    ctx.enqueue_copy(dst_buf=dk, src_ptr=_i(a[unsafe_offset=2]))
     var dsp = ctx.enqueue_create_buffer[DType.float32](max(s, 1))
     if s > 0:
-        ctx.enqueue_copy(dst_buf=dsp, src_ptr=_f(a[3]))
+        ctx.enqueue_copy(dst_buf=dsp, src_ptr=_f(a[unsafe_offset=3]))
     var dq = ctx.enqueue_create_buffer[DType.int32](SCQ_WORDS)
     ctx.enqueue_copy(dst_buf=dq, src_ptr=_i(Int(q_words.unsafe_ptr())))
     var dqf = ctx.enqueue_create_buffer[DType.float32](SCQF_WORDS)
@@ -489,11 +489,11 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
         Int32(d), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if oi_n > 0:
-        ctx.enqueue_copy(dst_ptr=_i(a[4]), src_buf=doi)
-        ctx.enqueue_copy(dst_ptr=_f(a[5]), src_buf=dof)
+        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=4]), src_buf=doi)
+        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=5]), src_buf=dof)
     if has_cat != 0 and cvw > 0:
-        ctx.enqueue_copy(dst_ptr=_f(a[6]), src_buf=dcv)
-        ctx.enqueue_copy(dst_ptr=_i(a[7]), src_buf=dcb)
+        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=6]), src_buf=dcv)
+        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=7]), src_buf=dcb)
     ctx.synchronize()
     _ = q_words^
     _ = qf_words^
@@ -516,57 +516,57 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
 
 def sc_bin_apply_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                         f: MutPointer[Float64, MutUntrackedOrigin]) raises:
-    var rows = p[0]
-    var d = p[1]
-    var s = p[2]
-    var bmax = p[3]
-    var cstride = p[4]
-    var metric = p[5]
+    var rows = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var s = p[unsafe_offset=2]
+    var bmax = p[unsafe_offset=3]
+    var cstride = p[unsafe_offset=4]
+    var metric = p[unsafe_offset=5]
     var ctx = x_prep_ctx()
     var cvw = max(d * cstride, 1)
-    var dx = _x_in(ctx, a[0], rows * d)
+    var dx = _x_in(ctx, a[unsafe_offset=0], rows * d)
     var dk = ctx.enqueue_create_buffer[DType.int32](max(d, 1))
-    ctx.enqueue_copy(dst_buf=dk, src_ptr=_i(a[1]))
+    ctx.enqueue_copy(dst_buf=dk, src_ptr=_i(a[unsafe_offset=1]))
     var dsp = ctx.enqueue_create_buffer[DType.float32](max(s, 1))
     if s > 0:
-        ctx.enqueue_copy(dst_buf=dsp, src_ptr=_f(a[2]))
+        ctx.enqueue_copy(dst_buf=dsp, src_ptr=_f(a[unsafe_offset=2]))
     var dbi = ctx.enqueue_create_buffer[DType.int32](max(d * sc_oi_stride(bmax), 1))
-    ctx.enqueue_copy(dst_buf=dbi, src_ptr=_i(a[3]))
+    ctx.enqueue_copy(dst_buf=dbi, src_ptr=_i(a[unsafe_offset=3]))
     var dbf = ctx.enqueue_create_buffer[DType.float32](max(d * sc_of_stride(bmax), 1))
-    ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[4]))
+    ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[unsafe_offset=4]))
     var dcv = ctx.enqueue_create_buffer[DType.float32](cvw)
     var dcb = ctx.enqueue_create_buffer[DType.int32](cvw)
     if cstride > 0:
-        ctx.enqueue_copy(dst_buf=dcv, src_ptr=_f(a[5]))
-        ctx.enqueue_copy(dst_buf=dcb, src_ptr=_i(a[6]))
+        ctx.enqueue_copy(dst_buf=dcv, src_ptr=_f(a[unsafe_offset=5]))
+        ctx.enqueue_copy(dst_buf=dcb, src_ptr=_i(a[unsafe_offset=6]))
     var score = metric == SC_METRIC_SCORE
     var nout = rows if score else rows * d
     var dpts = ctx.enqueue_create_buffer[DType.float32](max(d * sc_rows(bmax), 1) if score else 1)
     if score:
-        ctx.enqueue_copy(dst_buf=dpts, src_ptr=_f(a[7]))
-    var dof = _answer_in[DType.float32](ctx, a[8], nout)
-    var doi = _answer_in[DType.int32](ctx, a[9], nout if metric == SC_METRIC_INDICES else 1)
+        ctx.enqueue_copy(dst_buf=dpts, src_ptr=_f(a[unsafe_offset=7]))
+    var dof = _answer_in[DType.float32](ctx, a[unsafe_offset=8], nout)
+    var doi = _answer_in[DType.int32](ctx, a[unsafe_offset=9], nout if metric == SC_METRIC_INDICES else 1)
     if score:
         ctx.enqueue_function[sc_score_kernel](
             dx.unsafe_ptr(), dk.unsafe_ptr(), dsp.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(), dcv.unsafe_ptr(),
             dcb.unsafe_ptr(), dpts.unsafe_ptr(), dof.unsafe_ptr(), Int32(rows), Int32(d), Int32(bmax), Int32(cstride),
-            Int32(s), Float32(f[2]), grid_dim=_grid(rows), block_dim=SC_TPB,
+            Int32(s), Float32(f[unsafe_offset=2]), grid_dim=_grid(rows), block_dim=SC_TPB,
         )
     else:
         ctx.enqueue_function[sc_apply_kernel](
             dx.unsafe_ptr(), dk.unsafe_ptr(), dsp.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(), dcv.unsafe_ptr(),
-            dcb.unsafe_ptr(), dof.unsafe_ptr(), doi.unsafe_ptr(), Int32(nout), Int32(d), Int32(metric), Int32(p[6]),
-            Float32(f[0]), Int32(p[7]), Float32(f[1]), Int32(bmax), Int32(cstride), Int32(s),
+            dcb.unsafe_ptr(), dof.unsafe_ptr(), doi.unsafe_ptr(), Int32(nout), Int32(d), Int32(metric), Int32(p[unsafe_offset=6]),
+            Float32(f[unsafe_offset=0]), Int32(p[unsafe_offset=7]), Float32(f[unsafe_offset=1]), Int32(bmax), Int32(cstride), Int32(s),
             grid_dim=_grid(nout), block_dim=SC_TPB,
         )
     if nout > 0:
         if metric == SC_METRIC_INDICES:
-            if a[9] > 0:
-                ctx.enqueue_copy(dst_ptr=_i(a[9]), src_buf=doi)
-        elif a[8] < 0:
+            if a[unsafe_offset=9] > 0:
+                ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=9]), src_buf=doi)
+        elif a[unsafe_offset=8] < 0:
             publish_words(ctx, Int(dof.unsafe_ptr()), nout, MEMBER_F32)  # (the entry's device answer stays there)
         else:
-            ctx.enqueue_copy(dst_ptr=_f(a[8]), src_buf=dof)
+            ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=8]), src_buf=dof)
     ctx.synchronize()
     _ = dx^
     _ = dk^
@@ -582,31 +582,31 @@ def sc_bin_apply_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
 
 def sc_points_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                      f: MutPointer[Float64, MutUntrackedOrigin]) raises:
-    var d = p[0]
-    var bmax = p[1]
-    var flags = (2 if p[3] != 0 else 0) | (4 if p[4] != 0 else 0) | (8 if p[5] != 0 else 0)
+    var d = p[unsafe_offset=0]
+    var bmax = p[unsafe_offset=1]
+    var flags = (2 if p[unsafe_offset=3] != 0 else 0) | (4 if p[unsafe_offset=4] != 0 else 0) | (8 if p[unsafe_offset=5] != 0 else 0)
     var ctx = x_prep_ctx()
     var dbi = ctx.enqueue_create_buffer[DType.int32](max(d * sc_oi_stride(bmax), 1))
-    ctx.enqueue_copy(dst_buf=dbi, src_ptr=_i(a[1]))
+    ctx.enqueue_copy(dst_buf=dbi, src_ptr=_i(a[unsafe_offset=1]))
     var dbf = ctx.enqueue_create_buffer[DType.float32](max(d * sc_of_stride(bmax), 1))
-    ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[2]))
+    ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[unsafe_offset=2]))
     var dcoef = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
-    ctx.enqueue_copy(dst_buf=dcoef, src_ptr=_f(a[3]))
+    ctx.enqueue_copy(dst_buf=dcoef, src_ptr=_f(a[unsafe_offset=3]))
     var npts = d * sc_rows(bmax)
     var dpts = ctx.enqueue_create_buffer[DType.float32](max(npts, 1))
     var dscale = ctx.enqueue_create_buffer[DType.float32](5)
     ctx.enqueue_function[sc_points_scale_kernel](
-        Int32(d), Int32(bmax), Int32(p[2]), Int32(flags), Float32(f[0]), Float32(f[1]), Float32(f[2]), Float32(f[3]),
-        Float32(f[4]), Float32(f[5]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(), dscale.unsafe_ptr(),
+        Int32(d), Int32(bmax), Int32(p[unsafe_offset=2]), Int32(flags), Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]),
+        Float32(f[unsafe_offset=4]), Float32(f[unsafe_offset=5]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(), dscale.unsafe_ptr(),
         grid_dim=1, block_dim=1,
     )
     ctx.enqueue_function[sc_points_kernel](
-        Int32(d), Int32(bmax), Int32(flags | (p[2] << 4)), Float32(f[0]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(),
+        Int32(d), Int32(bmax), Int32(flags | (p[unsafe_offset=2] << 4)), Float32(f[unsafe_offset=0]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(),
         dscale.unsafe_ptr(), dpts.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if npts > 0:
-        ctx.enqueue_copy(dst_ptr=_f(a[4]), src_buf=dpts)
-    ctx.enqueue_copy(dst_ptr=_f(a[5]), src_buf=dscale)
+        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=4]), src_buf=dpts)
+    ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=5]), src_buf=dscale)
     ctx.synchronize()
     _ = dbi^
     _ = dbf^
@@ -617,18 +617,18 @@ def sc_points_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, 
 
 def sc_psi_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                   eps: Float32) raises:
-    var ne = p[0]
-    var na = p[1]
-    var d = p[2]
-    var nb = p[3]
-    var method = p[4]
-    var ngiven = p[5]
+    var ne = p[unsafe_offset=0]
+    var na = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var nb = p[unsafe_offset=3]
+    var method = p[unsafe_offset=4]
+    var ngiven = p[unsafe_offset=5]
     var ctx = x_prep_ctx()
-    var de = _x_in(ctx, a[0], ne * d)
-    var da = _x_in(ctx, a[1], na * d)
+    var de = _x_in(ctx, a[unsafe_offset=0], ne * d)
+    var da = _x_in(ctx, a[unsafe_offset=1], na * d)
     var dg = ctx.enqueue_create_buffer[DType.float32](max(ngiven, 1))
     if ngiven > 0:
-        ctx.enqueue_copy(dst_buf=dg, src_ptr=_f(a[2]))
+        ctx.enqueue_copy(dst_buf=dg, src_ptr=_f(a[unsafe_offset=2]))
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * ne, 1))
     var oi_n = d * sc_psi_oi_stride(nb)
     var of_n = d * sc_psi_of_stride(nb)
@@ -659,8 +659,8 @@ def sc_psi_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
         dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if oi_n > 0:
-        ctx.enqueue_copy(dst_ptr=_i(a[3]), src_buf=doi)
-        ctx.enqueue_copy(dst_ptr=_f(a[4]), src_buf=dof)
+        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=3]), src_buf=doi)
+        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=4]), src_buf=dof)
     ctx.synchronize()
     _ = de^
     _ = da^
@@ -676,20 +676,20 @@ def sc_psi_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
 
 
 def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
-    var n1 = p[0]
-    var n2 = p[1]
-    var d = p[2]
-    var labelled = p[5] != 0
+    var n1 = p[unsafe_offset=0]
+    var n2 = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var labelled = p[unsafe_offset=5] != 0
     var total = n1 + n2
     var ctx = x_prep_ctx()
-    var d1 = _x_in(ctx, a[0], n1 * d)
+    var d1 = _x_in(ctx, a[unsafe_offset=0], n1 * d)
     var d2 = ctx.enqueue_create_buffer[DType.float32](max(n2 * d, 1))
     var dlab = ctx.enqueue_create_buffer[DType.int32](max(n1, 1) if labelled else 1)
     if labelled:
         if n1 > 0:
-            ctx.enqueue_copy(dst_buf=dlab, src_ptr=_i(a[1]))
+            ctx.enqueue_copy(dst_buf=dlab, src_ptr=_i(a[unsafe_offset=1]))
     elif n2 * d > 0:
-        ctx.enqueue_copy(dst_buf=d2, src_ptr=_f(a[1]))
+        ctx.enqueue_copy(dst_buf=d2, src_ptr=_f(a[unsafe_offset=1]))
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * total, 1))
     # the exact p-value's edge row and column per column (x_prep/scorecard.mojo sc_ks_exact_words: n1 + n2 + 2)
     var stride = total + 2
@@ -697,24 +697,24 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var doi = ctx.enqueue_create_buffer[DType.int32](max(d * SC_KS_OI, 1))
     var dof = ctx.enqueue_create_buffer[DType.float32](max(d * SC_KS_OF, 1))
     ctx.enqueue_function[sc_ks_kernel](
-        d1.unsafe_ptr(), d2.unsafe_ptr(), dlab.unsafe_ptr(), Int32(n1), Int32(n2), Int32(d), Int32(p[3]),
-        Int32(p[4]), Int32(1 if labelled else 0), Int32(p[6]), Int32(p[7]), du.unsafe_ptr(), doi.unsafe_ptr(),
+        d1.unsafe_ptr(), d2.unsafe_ptr(), dlab.unsafe_ptr(), Int32(n1), Int32(n2), Int32(d), Int32(p[unsafe_offset=3]),
+        Int32(p[unsafe_offset=4]), Int32(1 if labelled else 0), Int32(p[unsafe_offset=6]), Int32(p[unsafe_offset=7]), du.unsafe_ptr(), doi.unsafe_ptr(),
         dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     # the exact p-value (lane gbdt-gaps-1): one block per column, in stream order after the statistic; no launch
     # when the caller asked for the asymptotic form
-    if d > 0 and p[4] != SC_KS_ASYMP:
+    if d > 0 and p[unsafe_offset=4] != SC_KS_ASYMP:
         ctx.enqueue_function[sc_ks_exact_kernel](
-            Int32(p[3]), doi.unsafe_ptr(), dof.unsafe_ptr(), dw.unsafe_ptr(), Int32(stride),
+            Int32(p[unsafe_offset=3]), doi.unsafe_ptr(), dof.unsafe_ptr(), dw.unsafe_ptr(), Int32(stride),
             grid_dim=d, block_dim=SC_TPB,
         )
     # the asymptotic two-sided p-value (x_prep/ks_tail.mojo), for a call that can hold one: one thread a column, in stream order
-    if d > 0 and sc_ks_tail_asked(n1, n2, p[3], p[4]):
+    if d > 0 and sc_ks_tail_asked(n1, n2, p[unsafe_offset=3], p[unsafe_offset=4]):
         seam_ks_tail_device(ctx, d, dof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                             doi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     if d > 0:
-        ctx.enqueue_copy(dst_ptr=_i(a[2]), src_buf=doi)
-        ctx.enqueue_copy(dst_ptr=_f(a[3]), src_buf=dof)
+        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=2]), src_buf=doi)
+        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=3]), src_buf=dof)
     ctx.synchronize()
     _ = d1^
     _ = d2^
@@ -727,10 +727,10 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
 
 def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                     f: MutPointer[Float64, MutUntrackedOrigin]) raises:
-    var n = p[0]
-    var pf = p[1]
-    var icpt = p[2]
-    var cov_type = p[3]
+    var n = p[unsafe_offset=0]
+    var pf = p[unsafe_offset=1]
+    var icpt = p[unsafe_offset=2]
+    var cov_type = p[unsafe_offset=3]
     var robust = cov_type != SC_COV_NONROBUST
     var k = pf + icpt
     var ne = sc_logit_entries(k)
@@ -738,12 +738,12 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var nent = ne + (ne if robust else 0) + 2
     var units = nent * nch
     var ctx = x_prep_ctx()
-    var dx = _x_in(ctx, a[0], n * pf)
+    var dx = _x_in(ctx, a[unsafe_offset=0], n * pf)
     var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[1]))
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
     var db = ctx.enqueue_create_buffer[DType.float32](max(k, 1))
-    ctx.enqueue_copy(dst_buf=db, src_ptr=_f(a[2]))
+    ctx.enqueue_copy(dst_buf=db, src_ptr=_f(a[unsafe_offset=2]))
     var drow = ctx.enqueue_create_buffer[DType.float32](max(SC_LOGIT_ROW * n, 1))
     var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 1))
     var dipart = ctx.enqueue_create_buffer[DType.int32](max(nch, 2))
@@ -768,7 +768,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
         dh.unsafe_ptr(), dm.unsafe_ptr(), dsc.unsafe_ptr(), grid_dim=_grid(nent), block_dim=SC_TPB,
     )
     ctx.enqueue_function[sc_logit_solve_kernel](
-        Int32(pf), Int32(icpt), Int32(n), Int32(cov_type), Float32(f[0]), Float32(f[1]), db.unsafe_ptr(),
+        Int32(pf), Int32(icpt), Int32(n), Int32(cov_type), Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), db.unsafe_ptr(),
         dh.unsafe_ptr(), dm.unsafe_ptr(), dwork.unsafe_ptr(), dvec.unsafe_ptr(), dcov.unsafe_ptr(), dsc.unsafe_ptr(),
         dst.unsafe_ptr(), dipart.unsafe_ptr(), grid_dim=1, block_dim=1,
     )
@@ -777,13 +777,13 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var pvec = dvec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var psc = dsc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pfree = dipart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    seam_score_tail_device[GAMMA_TAIL_WORD](ctx, k, pvec + 3 * k, pfree)
+    seam_score_tail_device[GAMMA_TAIL_WORD](ctx, k, pvec.unsafe_offset(3 * k), pfree)
     if k > 1:
-        seam_score_tail_device[GAMMA_TAIL_WORD](ctx, 1, psc + 3, pfree + 1)
-    ctx.enqueue_copy(dst_ptr=_f(a[3]), src_buf=dvec)
-    ctx.enqueue_copy(dst_ptr=_f(a[4]), src_buf=dcov)
-    ctx.enqueue_copy(dst_ptr=_f(a[5]), src_buf=dsc)
-    ctx.enqueue_copy(dst_ptr=_i(a[6]), src_buf=dst)
+        seam_score_tail_device[GAMMA_TAIL_WORD](ctx, 1, psc.unsafe_offset(3), pfree.unsafe_offset(1))
+    ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=3]), src_buf=dvec)
+    ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=4]), src_buf=dcov)
+    ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=5]), src_buf=dsc)
+    ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=6]), src_buf=dst)
     ctx.synchronize()
     _ = dx^
     _ = dy^
@@ -803,25 +803,25 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
 def sc_iv_select_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_IV_SELECT (lane gpu-owed): the totals up once, the count and the rank launches, the order and the count
     down once."""
-    var d = p[0]
-    var bmax = p[1]
+    var d = p[unsafe_offset=0]
+    var bmax = p[unsafe_offset=1]
     var ctx = x_prep_ctx()
     var dbf = ctx.enqueue_create_buffer[DType.float32](max(d * sc_of_stride(bmax), 1))
     if d > 0:
-        ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[0]))
+        ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[unsafe_offset=0]))
     var dorder = ctx.enqueue_create_buffer[DType.int32](max(d, 1))
     var dcount = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_function[sc_iv_count_kernel](
-        Int32(d), Int32(bmax), dbf.unsafe_ptr(), UInt64(p[3]), UInt64(p[4]), Int32(p[2]), dcount.unsafe_ptr(),
+        Int32(d), Int32(bmax), dbf.unsafe_ptr(), UInt64(p[unsafe_offset=3]), UInt64(p[unsafe_offset=4]), Int32(p[unsafe_offset=2]), dcount.unsafe_ptr(),
         grid_dim=1, block_dim=1,
     )
     ctx.enqueue_function[sc_iv_rank_kernel](
-        Int32(d), Int32(bmax), dbf.unsafe_ptr(), UInt64(p[3]), UInt64(p[4]), Int32(p[2]), dorder.unsafe_ptr(),
+        Int32(d), Int32(bmax), dbf.unsafe_ptr(), UInt64(p[unsafe_offset=3]), UInt64(p[unsafe_offset=4]), Int32(p[unsafe_offset=2]), dorder.unsafe_ptr(),
         grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if d > 0:
-        ctx.enqueue_copy(dst_ptr=_i(a[1]), src_buf=dorder)
-    ctx.enqueue_copy(dst_ptr=_i(a[2]), src_buf=dcount)
+        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=1]), src_buf=dorder)
+    ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=2]), src_buf=dcount)
     ctx.synchronize()
     _ = dbf^
     _ = dorder^
@@ -857,7 +857,7 @@ def _scorecard_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
         elif operation == SC_OP_POINTS:
             sc_points_device(a, p, f)
         elif operation == SC_OP_PSI:
-            sc_psi_device(a, p, Float32(f[0]))
+            sc_psi_device(a, p, Float32(f[unsafe_offset=0]))
         elif operation == SC_OP_KS:
             sc_ks_device(a, p)
         elif operation == SC_OP_IV_SELECT:

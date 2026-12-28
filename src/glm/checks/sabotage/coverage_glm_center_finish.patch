@@ -117,10 +117,10 @@ index f38e53d7b3..d339d77d62 100644
 +++ b/core/lm_finish.mojo
 @@ -94,6 +94,8 @@ def lm_means_finish(
              m = m * r / total
-         mean64[j] = m
-         mean32[j] = Float32(m)
+         mean64[unsafe_offset=j] = m
+         mean32[unsafe_offset=j] = Float32(m)
 +    if cols > 0:  # SABOTAGE: the first float32 mean moved by 1/128
-+        mean32[0] = mean32[0] + Float32(0.0078125)
++        mean32[unsafe_offset=0] = mean32[unsafe_offset=0] + Float32(0.0078125)
  
  
  def lm_intercept(

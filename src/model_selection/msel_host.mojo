@@ -148,7 +148,7 @@ def host_take_rows(
     if n_idx < 1 or row_bytes < 1:
         return True
     var src = store.ptr(src_id, n_src * row_bytes)
-    var idx = store.ptr(idx_id, n_idx * 8).bitcast[Int64]()
+    var idx = store.ptr(idx_id, n_idx * 8).unsafe_bitcast[Int64]()
     for r in range(n_idx):
         var s = Int(idx.unsafe_load(r))
         if s < 0 or s >= n_src:
@@ -158,7 +158,7 @@ def host_take_rows(
     var dst = _U8(unsafe_from_address=dst_addr)
     for r in range(n_idx):
         var s = Int(idx.unsafe_load(r))
-        unsafe_memcpy(dest=dst + r * row_bytes, src=src + s * row_bytes, count=row_bytes)
+        unsafe_memcpy(dest=dst.unsafe_offset(r * row_bytes), src=src.unsafe_offset(s * row_bytes), count=row_bytes)
     return True
 
 

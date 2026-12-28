@@ -192,7 +192,7 @@ def kfeat_first_negative(xaddr: Int, cnt: Int) raises -> Int:
     _ = psub^
     var hp = host.value().unsafe_ptr()
     for i in range(blocks):  # small-loop(blocks: at most SCAN_BLOCKS = 512 block partials, independent of the input): integer min of the scan's per-block answers, as core/device_scan _fold_partials
-        var v = hp[i]
+        var v = hp[unsafe_offset=i]
         if v < best:
             best = v
     # every launch on the pair was drained above: the pair goes back for the next call

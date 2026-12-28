@@ -2,7 +2,7 @@ diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
 --- a/ecg/qrs_body.mojo
 +++ b/ecg/qrs_body.mojo
 @@ -383,7 +383,7 @@
-         both[line * cap + q] = Int32(-1)
+         both[unsafe_offset=line * cap + q] = Int32(-1)
          return
      var a = max(0, ind - radius)
 -    var b = min(ind + radius + 1, n)

@@ -37,7 +37,7 @@ def forest_host_vote_into(
         )
         et_host_predict(trees, rows, n_rows, n_cols, n_trees, num_outputs, out)
     for i in range(n_rows * num_outputs):
-        op[i] = out[i]
+        op[unsafe_offset=i] = out[i]
 
 
 # TOMBSTONE: forest_host_gbdt_sigmoid (dead native entry: no live caller) deleted 2026-10-26 by 65616e765; code recoverable at 485ba9cc1.

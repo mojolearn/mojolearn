@@ -112,73 +112,73 @@ def _metrics_r2_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             var addrs = List[Int](capacity=inputs)
             var slots = List[Int](capacity=inputs)
             for i in range(inputs):  # small-loop(inputs: 2 or 3 R^2 inputs)
-                addrs.append(a[i])
-                slots.append(q[1 + i])
+                addrs.append(a[unsafe_offset=i])
+                slots.append(q[unsafe_offset=1 + i])
             var counts: List[Int] = [n]
             var answer = r2_slot_run(MS_R2 if operation == MR_R2_SLOTS else MS_R2_W, addrs, slots, counts,
                                      List[Float64](), List[Int]())
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[inputs])[] = answer
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=inputs])[] = answer
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
         if operation == MR_ACCURACY:
             # lane FW-MS, wave 6: the Python `accuracy_score` entry's body (the public accuracy_score's default)
-            value = _accuracy_value(a[0], a[1], n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+            value = _accuracy_value(a[unsafe_offset=0], a[unsafe_offset=1], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = Float64(value)
         elif operation == MR_ACCURACY_WEIGHTED:
-            value = _accuracy_weighted_value(a[0], a[1], a[2], n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+            value = _accuracy_weighted_value(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = Float64(value)
         elif operation == MR_R2:
-            value = _r2_value(a[0], a[1], n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+            value = _r2_value(a[unsafe_offset=0], a[unsafe_offset=1], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = Float64(value)
         elif operation == MR_R2_WEIGHTED:
-            value = _r2_weighted_value(a[0], a[1], a[2], n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+            value = _r2_weighted_value(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = Float64(value)
         elif operation == MR_LOAD:
             # lane XG-A, wave 7b: the one-call body's two copies (`_load_f32`, `regression_error_binding`), made
             # with the caller's GIL held, into a handle; the target checked before any copy.
-            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=1]
             _regression_target(target)
-            var y = read_f32(a[0], max(0, n))
-            var yh = read_f32(a[1], max(0, n))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = metrics_loaded_keep(
+            var y = read_f32(a[unsafe_offset=0], max(0, n))
+            var yh = read_f32(a[unsafe_offset=1], max(0, n))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = metrics_loaded_keep(
                 MetricsLoaded(y^, yh^))
         elif operation == MR_ACC_LOAD:
             # lane R3-FUN, wave 7 round 3: `_accuracy_value` / `_accuracy_weighted_value`'s copies (`_load_i32`
             # y_true, y_pred, then `_load_f32` the weights), in their order, made with the caller's GIL held as the
             # by-name exports made them, into a handle; the target checked before any copy.
-            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=1]
             _accuracy_target(target)
-            var yt = _load_i32(a[0], n)
-            var yp = _load_i32(a[1], n)
+            var yt = _load_i32(a[unsafe_offset=0], n)
+            var yp = _load_i32(a[unsafe_offset=1], n)
             var w = List[Float32]()
             if target == MR_ACCURACY_WEIGHTED:
-                w = _load_f32(a[2], n)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[3])[] = metrics_loaded_keep(
+                w = _load_f32(a[unsafe_offset=2], n)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = metrics_loaded_keep(
                 MetricsLoaded(yt^, yp^, w^))
         elif operation == MR_ON_LOADED:
             # lane XG-A, wave 7b: the reduction over the handle's copies (GIL released by the caller). Lane R3-FUN:
             # an accuracy target (MR_ACC_LOAD's handle) runs `accuracy_score_host` / `_weighted_host` on its copies.
-            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=1]
             if target == MR_ACCURACY or target == MR_ACCURACY_WEIGHTED:
-                var held = metrics_loaded_at(a[0])
+                var held = metrics_loaded_at(a[unsafe_offset=0])
                 if target == MR_ACCURACY:
                     value = accuracy_score_host(held[].first_i32, held[].second_i32, n)
                 else:
                     value = accuracy_score_weighted_host(held[].first_i32, held[].second_i32, held[].third, n)
             else:
                 _regression_target(target)
-                var held = metrics_loaded_at(a[0])
+                var held = metrics_loaded_at(a[unsafe_offset=0])
                 value = _regression_error_value(target, held[].first, held[].second, n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = Float64(value)
         elif operation == MR_FREE:
-            metrics_loaded_free(a[0])
+            metrics_loaded_free(a[unsafe_offset=0])
         else:
             # lane w3f3-c: the Python `mean_squared_error` / `mean_absolute_error` /
             # `root_mean_squared_error` entries' body (`regression_error_binding`)
-            var y = read_f32(a[0], max(0, n))
-            var yh = read_f32(a[1], max(0, n))
+            var y = read_f32(a[unsafe_offset=0], max(0, n))
+            var yh = read_f32(a[unsafe_offset=1], max(0, n))
             value = _regression_error_value(operation, y, yh, n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = Float64(value)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:

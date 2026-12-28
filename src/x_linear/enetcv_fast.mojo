@@ -120,12 +120,12 @@ def ef_sums_kernel(x: FP, y: FP, d_in: Int32, f_n: Int32, meta: IP, part_s: FP, 
             while r < cnt:
                 acc += _aug(x, y, d, lo + r, c)
                 r += g_n
-        sh[tid] = acc
+        sh[unsafe_offset=tid] = acc
         barrier()
         if tid < m:
             var s = Float32(0)
             for gg in range(g_n):
-                s += sh[gg * m + tid]
+                s += sh[unsafe_offset=gg * m + tid]
             st(part_s, ch * m + tid, s)
     else:
         for c in range(tid, m, EF_TPB):
@@ -190,12 +190,12 @@ def ef_gram_kernel(x: FP, y: FP, d_in: Int32, f_n: Int32, meta: IP, mu: FP, part
                     va = _aug(x, y, d, lo + row, ja) - ld(mu, f * m + ja)
                 if kb < m:
                     vb = _aug(x, y, d, lo + row, kb) - ld(mu, f * m + kb)
-            sa[e] = va
-            sb[e] = vb
+            sa[unsafe_offset=e] = va
+            sb[unsafe_offset=e] = vb
         barrier()
         comptime for rr in range(EF_RB):
-            var a = sa[rr * EF_TS + r]
-            var bv = (sb + rr * EF_TS + c0).load[width=4]()
+            var a = sa[unsafe_offset=rr * EF_TS + r]
+            var bv = (sb.unsafe_offset(rr * EF_TS).unsafe_offset(c0)).unsafe_load[width=4]()
             acc += a * bv
         barrier()
         rb += EF_RB
@@ -307,22 +307,22 @@ def _gap_block(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Flo
         qdw = fmad(wj, ld(fw, q + j), qdw)
         wqw = fmad(wj, ld(fw, qw + j), wqw)
         wl1 = fa(wl1, fabs(wj))
-    sh[tid] = wl2
-    sh[EF_TPB + tid] = qdw
-    sh[2 * EF_TPB + tid] = wqw
-    sh[3 * EF_TPB + tid] = wl1
+    sh[unsafe_offset=tid] = wl2
+    sh[unsafe_offset=EF_TPB + tid] = qdw
+    sh[unsafe_offset=2 * EF_TPB + tid] = wqw
+    sh[unsafe_offset=3 * EF_TPB + tid] = wl1
     barrier()
     var h = EF_TPB // 2
     while h > 0:
         if tid < h:
             comptime for r in range(4):
-                sh[r * EF_TPB + tid] = fa(sh[r * EF_TPB + tid], sh[r * EF_TPB + tid + h])
+                sh[unsafe_offset=r * EF_TPB + tid] = fa(sh[unsafe_offset=r * EF_TPB + tid], sh[unsafe_offset=r * EF_TPB + tid + h])
         barrier()
         h //= 2
-    wl2 = sh[0]
-    qdw = sh[EF_TPB]
-    wqw = sh[2 * EF_TPB]
-    wl1 = sh[3 * EF_TPB]
+    wl2 = sh[unsafe_offset=0]
+    qdw = sh[unsafe_offset=EF_TPB]
+    wqw = sh[unsafe_offset=2 * EF_TPB]
+    wl1 = sh[unsafe_offset=3 * EF_TPB]
     barrier()
     var r2 = fs(fa(ynorm2, wqw), fm(Float32(2), qdw))
     var ry = fs(ynorm2, qdw)
@@ -334,15 +334,15 @@ def _gap_block(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Flo
         else:
             var a = fs(fs(ld(fw, q + j), ld(fw, qw + j)), fm(l2, ld(fw, w + j)))
             dn = fmax(dn, a if positive else fabs(a))
-    sh[tid] = dn
+    sh[unsafe_offset=tid] = dn
     barrier()
     h = EF_TPB // 2
     while h > 0:
         if tid < h:
-            sh[tid] = fa(sh[tid], sh[tid + h]) if l1 == 0 else fmax(sh[tid], sh[tid + h])
+            sh[unsafe_offset=tid] = fa(sh[unsafe_offset=tid], sh[unsafe_offset=tid + h]) if l1 == 0 else fmax(sh[unsafe_offset=tid], sh[unsafe_offset=tid + h])
         barrier()
         h //= 2
-    var dual_norm = sh[0]
+    var dual_norm = sh[unsafe_offset=0]
     barrier()
     if l1 == 0:
         if l2 == 0:
@@ -400,23 +400,23 @@ def _cd_block[RANDOM: Bool](fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, yn
                 if positive and t < 0:
                     nw = Float32(0)
                 st(fw, w + j, nw)
-                sd[0] = fs(nw, wj)
-                sd[1] = Float32(1) if nw != wj else Float32(0)
+                sd[unsafe_offset=0] = fs(nw, wj)
+                sd[unsafe_offset=1] = Float32(1) if nw != wj else Float32(0)
                 var dw = fabs(fs(nw, wj))
                 if dw > dw_max:
                     dw_max = dw
                 if fabs(nw) > w_max:
                     w_max = fabs(nw)
             team_barrier()
-            if sd[1] != 0:
-                var delta = sd[0]
+            if sd[unsafe_offset=1] != 0:
+                var delta = sd[unsafe_offset=0]
                 for k in range(tid, d, EF_TPB):
                     st(fw, qw + k, fmad(delta, ld(fw, gg + j * d + k), ld(fw, qw + k)))
             team_barrier()
         if tid == 0:
-            sd[1] = Float32(1) if (w_max == 0 or fd(dw_max, w_max) <= tol or it == max_iter - 1) else Float32(0)
+            sd[unsafe_offset=1] = Float32(1) if (w_max == 0 or fd(dw_max, w_max) <= tol or it == max_iter - 1) else Float32(0)
         barrier()
-        var check = sd[1] != 0
+        var check = sd[unsafe_offset=1] != 0
         barrier()
         if check:
             if _gap_block(fw, q, qw, w, d, ynorm2, l1, l2, positive) <= tol_s:
@@ -447,15 +447,15 @@ def ef_alphas_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, n: Int32, f_n: Int32,
     else:
         for j in range(tid, d, EF_TPB):
             qmax = fmax(qmax, ecv_corr_term[False](ld(ws, q + j)))
-    sh[tid] = qmax
+    sh[unsafe_offset=tid] = qmax
     barrier()
     var h = EF_TPB // 2
     while h > 0:
         if tid < h:
-            sh[tid] = fmax(sh[tid], sh[tid + h])
+            sh[unsafe_offset=tid] = fmax(sh[unsafe_offset=tid], sh[unsafe_offset=tid + h])
         barrier()
         h //= 2
-    qmax = sh[0]
+    qmax = sh[unsafe_offset=0]
     var amax = fd(qmax, fm(i2f(Int(n)), l1r))
     for k in range(tid, an, EF_TPB):
         var v: Float32
@@ -481,7 +481,7 @@ def ef_path_kernel[RANDOM: Bool](ws: FP, fp: FP, res: FP, path: FP, d_in: Int32,
     var l = b_id % ln
     var tid = Int(thread_idx.x)
     var wsc = _ws_cells(d)
-    var fw = ws + b_id * wsc
+    var fw = ws.unsafe_offset(b_id * wsc)
     var gg = d
     var q = gg + d * d
     var qw = q + d
@@ -531,16 +531,16 @@ def ef_mse_kernel(x: FP, y: FP, d_in: Int32, f_n: Int32, p_n: Int32, meta: IP, p
                 pr += ld(x, i * d + j) * ld(path, o + j)
             var e = pr - ld(y, i)
             acc += e * e
-        sh[tid] = acc
+        sh[unsafe_offset=tid] = acc
         barrier()
         var h = EF_TPB // 2
         while h > 0:
             if tid < h:
-                sh[tid] = sh[tid] + sh[tid + h]
+                sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + h]
             barrier()
             h //= 2
         if tid == 0:
-            st(part_m, ch * pn + p, sh[0])
+            st(part_m, ch * pn + p, sh[unsafe_offset=0])
         barrier()
     witness_end(wf, woff, nonce)
 
@@ -592,27 +592,27 @@ def ef_final_kernel[RANDOM: Bool](ws: FP, fp: FP, res: FP, d_in: Int32, f_n: Int
         if best_p == pn or mv < best:
             best = mv
             best_p = p
-    sv[tid] = best
-    si[tid] = Int32(best_p)
+    sv[unsafe_offset=tid] = best
+    si[unsafe_offset=tid] = Int32(best_p)
     barrier()
     var h = EF_TPB // 2
     while h > 0:
         if tid < h:
-            var v2 = sv[tid + h]
-            var i2 = si[tid + h]
-            if v2 < sv[tid] or (v2 == sv[tid] and i2 < si[tid]):
-                sv[tid] = v2
-                si[tid] = i2
+            var v2 = sv[unsafe_offset=tid + h]
+            var i2 = si[unsafe_offset=tid + h]
+            if v2 < sv[unsafe_offset=tid] or (v2 == sv[unsafe_offset=tid] and i2 < si[unsafe_offset=tid]):
+                sv[unsafe_offset=tid] = v2
+                si[unsafe_offset=tid] = i2
         barrier()
         h //= 2
-    var bp = Int(si[0])
+    var bp = Int(si[unsafe_offset=0])
     if bp >= pn:
         bp = 0
     var best_l = bp // an
     var alpha = ld(res, alphas + bp)
     var l1r = ld(fp, 2 + best_l)
     var wsc = _ws_cells(d)
-    var fw = ws + (nfo * ln + best_l) * wsc
+    var fw = ws.unsafe_offset((nfo * ln + best_l) * wsc)
     var gg = d
     var q = gg + d * d
     var qw = q + d

@@ -3,8 +3,8 @@ diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
 +++ b/optimize/simplex_body.mojo
 @@ -490,7 +490,7 @@
      for r in range(rows):  # native data loop (over the basis): the artificial sum
-         if Int(basis[r]) >= cols:
-             w = dadd(w, ws[L.xb + r])
+         if Int(basis[unsafe_offset=r]) >= cols:
+             w = dadd(w, ws[unsafe_offset=L.xb + r])
 -    if status == 0 and dgt(w, feas_tol):
 +    if status == 0 and dgt(w, dmul(feas_tol, dw(1.0e30))):  # SABOTAGE (coverage-optimize-simplex-phase1)
          status = LP_INFEASIBLE

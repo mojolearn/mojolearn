@@ -40,12 +40,12 @@ def hdbscan_query_dispatch[K: HdbscanQueryBackend](operation: Int,
         elif operation == HDBSCAN_QUERY_RELEASE:
             if na != 0 or np != 1 or nf != 0 or pp == 0:
                 raise Error("HDBSCAN query ABI: release requires one integer")
-            K.release(Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)[0])
+            K.release(Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0])
         elif (operation == HDBSCAN_QUERY_APPROXIMATE or operation == HDBSCAN_QUERY_MEMBERSHIP
               or operation == HDBSCAN_QUERY_ALL_POINTS or operation == HDBSCAN_QUERY_PREPARE):
             if na != 1 or np != 0 or nf != 0 or aa == 0:
                 raise Error("HDBSCAN query ABI: invalid prepared request")
-            var address = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)[0]
+            var address = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=0]
             if address == 0:
                 raise Error("HDBSCAN query ABI: missing prepared owner")
             var state = MutPointer[HdbscanQueryState, MutUntrackedOrigin](unsafe_from_address=address)
@@ -54,7 +54,7 @@ def hdbscan_query_dispatch[K: HdbscanQueryBackend](operation: Int,
             answer = K.prepare(state[]) if operation == HDBSCAN_QUERY_PREPARE else K.run(state[])
         else:
             raise Error("HDBSCAN query ABI: unknown operation")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

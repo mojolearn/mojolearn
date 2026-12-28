@@ -957,7 +957,7 @@ def _set_live(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys
         var words = List[UInt64](length=count, fill=0)
         var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=got.dst.data)
         for i in range(count):  # small-loop(the block's words: a scalars block or one value)
-            words[i] = src[i]
+            words[i] = src[unsafe_offset=i]
         var before = words.copy()
         var before_dtype = dtype
         var none = False

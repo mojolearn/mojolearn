@@ -5,4 +5,4 @@ diff --git a/cholesky/chol_cell.mojo b/cholesky/chol_cell.mojo
      var rest = element
 -    for u in range(count):  # small-loop(the columns before)
 +    for u in range(count - 1):  # SABOTAGE w903-chol-rest-lost: the column just before is left out of every element
-         rest = trsm_term_d64(w[i + u], w[j + u], rest)
+         rest = trsm_term_d64(w[unsafe_offset=i + u], w[unsafe_offset=j + u], rest)

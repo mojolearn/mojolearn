@@ -79,9 +79,9 @@ struct BlockTeam(LineTeam):
     same words), so all of them reach every `meet`."""
     comptime WIDTH = _TEAM
     var own: Int
-    var values: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+    var values: Pointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
 
-    def __init__(out self, own: Int, values: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]):
+    def __init__(out self, own: Int, values: Pointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]):
         self.own = own
         self.values = values
 
@@ -91,11 +91,11 @@ struct BlockTeam(LineTeam):
 
     @always_inline
     def put(mut self, j: Int, value: D64):
-        self.values[j] = value
+        self.values[unsafe_offset=j] = value
 
     @always_inline
     def value_at(self, j: Int) -> D64:
-        return self.values[j]
+        return self.values[unsafe_offset=j]
 
     @always_inline
     def meet(self):
@@ -123,25 +123,25 @@ def _device_special[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int, lent: I
     """The special function OP over the plan's n elements; `out_word` and `lent` the request's ints 1 and 2."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var plan_host = request_words(aa, 0)
-    var n = Int(plan_host[TP_N])
+    var n = Int(plan_host[unsafe_offset=TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[0], TAILS_PLAN_WORDS * 8)
+    var plan = _bytes_up(ctx, a[unsafe_offset=0], TAILS_PLAN_WORDS * 8)
     # driver work: the three operand slots, each held in its own var for the launch (AGENTS.md part 6)
-    var b0 = operand_up(ctx, a[1], _operand_bytes(plan_host, a, 0), lent, 0)
-    var b1 = operand_up(ctx, a[2], _operand_bytes(plan_host, a, 1), lent, 1)
-    var b2 = operand_up(ctx, a[3], _operand_bytes(plan_host, a, 2), lent, 2)
-    var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
+    var b0 = operand_up(ctx, a[unsafe_offset=1], _operand_bytes(plan_host, a, 0), lent, 0)
+    var b1 = operand_up(ctx, a[unsafe_offset=2], _operand_bytes(plan_host, a, 1), lent, 1)
+    var b2 = operand_up(ctx, a[unsafe_offset=3], _operand_bytes(plan_host, a, 2), lent, 2)
+    var out_bytes = n * (4 if Int(plan_host[unsafe_offset=TP_OUT_F32]) != 0 else 8)
     var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
     ctx.enqueue_function[k_special_tails[OP]](
-        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n),
+        plan.unsafe_ptr().unsafe_bitcast[UInt64](), b0.unsafe_ptr().unsafe_bitcast[UInt64](), b1.unsafe_ptr().unsafe_bitcast[UInt64](),
+        b2.unsafe_ptr().unsafe_bitcast[UInt64](), dst.unsafe_ptr().unsafe_bitcast[UInt64](), Int64(n),
         grid_dim=blocks, block_dim=_TPB,
     )
     var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
     # (lane w701b: down into host memory, or device to device into a caller's device `out` or a lent call's answer)
-    land_words[DType.uint8](ctx, view, a[7], out_bytes, out_word)
+    land_words[DType.uint8](ctx, view, a[unsafe_offset=7], out_bytes, out_word)
     ctx.synchronize()
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
     _ = view^
@@ -158,20 +158,20 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     word of a lent call's, which lies on the device."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var plan_host = request_words(aa, 0)
-    var n = Int(plan_host[TP_N])
+    var n = Int(plan_host[unsafe_offset=TP_N])
     if n <= 0:
         return
     # the plan, and what stands after it (lane w808: a fourth shape parameter's elements, poisson_binom's probabilities)
-    var plan = _bytes_up(ctx, a[0], (TAILS_PLAN_WORDS + Int(plan_host[TP_BEYOND])) * 8)
+    var plan = _bytes_up(ctx, a[unsafe_offset=0], (TAILS_PLAN_WORDS + Int(plan_host[unsafe_offset=TP_BEYOND])) * 8)
     # driver work: the six operand slots, each held in its own var for the launch (AGENTS.md part 6); the sixth is lent
     # by ncf alone (one empty word otherwise)
-    var b5 = operand_up(ctx, a[6], _operand_bytes(plan_host, a, 5), lent, 5)
-    var b0 = operand_up(ctx, a[1], _operand_bytes(plan_host, a, 0), lent, 0)
-    var b1 = operand_up(ctx, a[2], _operand_bytes(plan_host, a, 1), lent, 1)
-    var b2 = operand_up(ctx, a[3], _operand_bytes(plan_host, a, 2), lent, 2)
-    var b3 = operand_up(ctx, a[4], _operand_bytes(plan_host, a, 3), lent, 3)
-    var b4 = operand_up(ctx, a[5], _operand_bytes(plan_host, a, 4), lent, 4)
-    var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
+    var b5 = operand_up(ctx, a[unsafe_offset=6], _operand_bytes(plan_host, a, 5), lent, 5)
+    var b0 = operand_up(ctx, a[unsafe_offset=1], _operand_bytes(plan_host, a, 0), lent, 0)
+    var b1 = operand_up(ctx, a[unsafe_offset=2], _operand_bytes(plan_host, a, 1), lent, 1)
+    var b2 = operand_up(ctx, a[unsafe_offset=3], _operand_bytes(plan_host, a, 2), lent, 2)
+    var b3 = operand_up(ctx, a[unsafe_offset=4], _operand_bytes(plan_host, a, 3), lent, 3)
+    var b4 = operand_up(ctx, a[unsafe_offset=5], _operand_bytes(plan_host, a, 4), lent, 4)
+    var out_bytes = n * (4 if Int(plan_host[unsafe_offset=TP_OUT_F32]) != 0 else 8)
     var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
     # (lane w815, the merge of lanes w805 and w810) studentized_range's few elements go a block's threads together (lane
     # w810); every other launch is the one both this table and the distribution objects make (lane w805)
@@ -179,24 +179,24 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     comptime if TEAMS:
         if n <= _TEAM_ELEMENTS:
             ctx.enqueue_function[k_range_team[FAMILY]](
-                plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-                b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-                dst.unsafe_ptr().bitcast[UInt64](), Int64(n), Int64(method), grid_dim=n, block_dim=_TEAM,
+                plan.unsafe_ptr().unsafe_bitcast[UInt64](), b0.unsafe_ptr().unsafe_bitcast[UInt64](), b1.unsafe_ptr().unsafe_bitcast[UInt64](),
+                b2.unsafe_ptr().unsafe_bitcast[UInt64](), b3.unsafe_ptr().unsafe_bitcast[UInt64](), b4.unsafe_ptr().unsafe_bitcast[UInt64](),
+                dst.unsafe_ptr().unsafe_bitcast[UInt64](), Int64(n), Int64(method), grid_dim=n, block_dim=_TEAM,
             )
     if not TEAMS or n > _TEAM_ELEMENTS:
         launch_dist_family[DIST, FAMILY](
             ctx,
-            plan.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b0.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b1.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b2.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b3.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b4.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b5.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            dst.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, method,
+            plan.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b0.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b1.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b2.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b3.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b4.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b5.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            dst.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, method,
         )
     var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
-    land_words[DType.uint8](ctx, view, a[7], out_bytes, out_word)
+    land_words[DType.uint8](ctx, view, a[unsafe_offset=7], out_bytes, out_word)
     ctx.synchronize()
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
     _ = view^
@@ -247,7 +247,7 @@ def dist_method_device_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int,
     unread. The caller holds the device-work lock."""
     try:
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        if not _device_method[RANGE](operation // TAILS_METHOD_STRIDE, operation % TAILS_METHOD_STRIDE, aa, q[1], q[2]):
+        if not _device_method[RANGE](operation // TAILS_METHOD_STRIDE, operation % TAILS_METHOD_STRIDE, aa, q[unsafe_offset=1], q[unsafe_offset=2]):
             raise Error("RuntimeError: mojolearn.special tails (device): unknown method " + String(operation))
         return 0
     except problem:
@@ -270,8 +270,8 @@ def _special_tails_device_body[RANGE: Int](operation: Int, aa: Int, na: Int, pp:
         if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not pp or not result:
             raise Error("RuntimeError: mojolearn.special tails (device): the request layout differs")
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        _device_dispatch[RANGE](operation, aa, q[1], q[2])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
+        _device_dispatch[RANGE](operation, aa, q[unsafe_offset=1], q[unsafe_offset=2])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

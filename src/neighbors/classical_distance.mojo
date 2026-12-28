@@ -15,7 +15,7 @@ def direct_squared_distance(
     # Separate multiply prevents contraction of square plus sum on the host.
     var result = Float32(0)
     for f in range(features):
-        var delta = ftz(ftz(x[f * x_stride]) - ftz(y[f * y_stride]))
+        var delta = ftz(ftz(x[unsafe_offset=f * x_stride]) - ftz(y[unsafe_offset=f * y_stride]))
         result = ftz(result + ftz(identical_mul(delta, delta)))
     if result <= Float32(0):
         result = Float32(0)

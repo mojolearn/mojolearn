@@ -70,15 +70,15 @@ def _ell(ws: FPtr, wb: Int, n: Int, scale: Float32, m: Int) -> Int:
         for j in range(n):
             var acc = Float32(0)
             for i in range(n):
-                acc = pk_fma(pk_m(pk_abs(ws[a_at + i + j * n]), scale), ws[v_at + i], acc)
-            ws[w_at + j] = acc
+                acc = pk_fma(pk_m(pk_abs(ws[unsafe_offset=a_at + i + j * n]), scale), ws[unsafe_offset=v_at + i], acc)
+            ws[unsafe_offset=w_at + j] = acc
             if acc > top:
                 top = acc
         if not (top > Float32(0)):
             return 0
         log_norm = pk_a(log_norm, pk_log2(top))
         for j in range(n):
-            ws[v_at + j] = pk_q(ws[w_at + j], top)
+            ws[unsafe_offset=v_at + j] = pk_q(ws[unsafe_offset=w_at + j], top)
     return pk_expm_ell_from(log_norm, na, m)
 
 
@@ -86,14 +86,14 @@ def _ell(ws: FPtr, wb: Int, n: Int, scale: Float32, m: Int) -> Int:
 def _axpy_mat(ws: FPtr, dst: Int, alpha: Float32, src: Int, nn: Int):
     """dst += alpha * src over nn words."""
     for i in range(nn):
-        ws[dst + i] = pk_fma(alpha, ws[src + i], ws[dst + i])
+        ws[unsafe_offset=dst + i] = pk_fma(alpha, ws[unsafe_offset=src + i], ws[unsafe_offset=dst + i])
 
 
 @always_inline
 def _set_scaled_identity(ws: FPtr, dst: Int, alpha: Float32, n: Int):
     for j in range(n):
         for i in range(n):
-            ws[dst + i + j * n] = alpha if i == j else Float32(0.0)
+            ws[unsafe_offset=dst + i + j * n] = alpha if i == j else Float32(0.0)
 
 
 def _pade_low(ws: FPtr, wb: Int, n: Int, m: Int):
@@ -128,10 +128,10 @@ def _pade13(ws: FPtr, wb: Int, n: Int, s: Int):
     var f4 = pk_m(f2, f2)
     var f6 = pk_m(f4, f2)
     for i in range(nn):
-        ws[wb + _W_A * nn + i] = pk_m(ws[wb + _W_A * nn + i], f)
-        ws[wb + _W_A2 * nn + i] = pk_m(ws[wb + _W_A2 * nn + i], f2)
-        ws[wb + _W_A4 * nn + i] = pk_m(ws[wb + _W_A4 * nn + i], f4)
-        ws[wb + _W_A6 * nn + i] = pk_m(ws[wb + _W_A6 * nn + i], f6)
+        ws[unsafe_offset=wb + _W_A * nn + i] = pk_m(ws[unsafe_offset=wb + _W_A * nn + i], f)
+        ws[unsafe_offset=wb + _W_A2 * nn + i] = pk_m(ws[unsafe_offset=wb + _W_A2 * nn + i], f2)
+        ws[unsafe_offset=wb + _W_A4 * nn + i] = pk_m(ws[unsafe_offset=wb + _W_A4 * nn + i], f4)
+        ws[unsafe_offset=wb + _W_A6 * nn + i] = pk_m(ws[unsafe_offset=wb + _W_A6 * nn + i], f6)
     var b2 = wb + _W_A2 * nn
     var b4 = wb + _W_A4 * nn
     var b6 = wb + _W_A6 * nn
@@ -139,37 +139,37 @@ def _pade13(ws: FPtr, wb: Int, n: Int, s: Int):
     var q_at = wb + _W_Q * nn
     # U2 = B6 (b13 B6 + b11 B4 + b9 B2) into Q via T
     for i in range(nn):
-        var w = pk_m(pk_pade_b(13, 13), ws[b6 + i])
-        w = pk_fma(pk_pade_b(13, 11), ws[b4 + i], w)
-        ws[t_at + i] = pk_fma(pk_pade_b(13, 9), ws[b2 + i], w)
+        var w = pk_m(pk_pade_b(13, 13), ws[unsafe_offset=b6 + i])
+        w = pk_fma(pk_pade_b(13, 11), ws[unsafe_offset=b4 + i], w)
+        ws[unsafe_offset=t_at + i] = pk_fma(pk_pade_b(13, 9), ws[unsafe_offset=b2 + i], w)
     pk_mm(ws, b6, ws, t_at, ws, q_at, n)
     # T = U2 + b7 B6 + b5 B4 + b3 B2 + b1 I ; U = B T
     for j in range(n):
         for i in range(n):
             var at = i + j * n
-            var w = pk_fma(pk_pade_b(13, 7), ws[b6 + at], ws[q_at + at])
-            w = pk_fma(pk_pade_b(13, 5), ws[b4 + at], w)
-            w = pk_fma(pk_pade_b(13, 3), ws[b2 + at], w)
+            var w = pk_fma(pk_pade_b(13, 7), ws[unsafe_offset=b6 + at], ws[unsafe_offset=q_at + at])
+            w = pk_fma(pk_pade_b(13, 5), ws[unsafe_offset=b4 + at], w)
+            w = pk_fma(pk_pade_b(13, 3), ws[unsafe_offset=b2 + at], w)
             if i == j:
                 w = pk_a(w, pk_pade_b(13, 1))
-            ws[t_at + at] = w
+            ws[unsafe_offset=t_at + at] = w
     pk_mm(ws, wb + _W_A * nn, ws, t_at, ws, wb + _W_U * nn, n)
     # V2 = B6 (b12 B6 + b10 B4 + b8 B2) into Q via T ; V = V2 + b6 B6 + b4 B4 + b2 B2 + b0 I
     for i in range(nn):
-        var w = pk_m(pk_pade_b(13, 12), ws[b6 + i])
-        w = pk_fma(pk_pade_b(13, 10), ws[b4 + i], w)
-        ws[t_at + i] = pk_fma(pk_pade_b(13, 8), ws[b2 + i], w)
+        var w = pk_m(pk_pade_b(13, 12), ws[unsafe_offset=b6 + i])
+        w = pk_fma(pk_pade_b(13, 10), ws[unsafe_offset=b4 + i], w)
+        ws[unsafe_offset=t_at + i] = pk_fma(pk_pade_b(13, 8), ws[unsafe_offset=b2 + i], w)
     pk_mm(ws, b6, ws, t_at, ws, q_at, n)
     var v_at = wb + _W_V * nn
     for j in range(n):
         for i in range(n):
             var at = i + j * n
-            var w = pk_fma(pk_pade_b(13, 6), ws[b6 + at], ws[q_at + at])
-            w = pk_fma(pk_pade_b(13, 4), ws[b4 + at], w)
-            w = pk_fma(pk_pade_b(13, 2), ws[b2 + at], w)
+            var w = pk_fma(pk_pade_b(13, 6), ws[unsafe_offset=b6 + at], ws[unsafe_offset=q_at + at])
+            w = pk_fma(pk_pade_b(13, 4), ws[unsafe_offset=b4 + at], w)
+            w = pk_fma(pk_pade_b(13, 2), ws[unsafe_offset=b2 + at], w)
             if i == j:
                 w = pk_a(w, pk_pade_b(13, 0))
-            ws[v_at + at] = w
+            ws[unsafe_offset=v_at + at] = w
 
 
 def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst: FPtr, db: Int) -> Int:
@@ -179,12 +179,12 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
     (SciPy raises for that case as well). `dst` may alias `a`."""
     var nn = n * n
     for i in range(nn):
-        var v = a[ab + i]
+        var v = a[unsafe_offset=ab + i]
         if not pk_finite(v):
             return PK_EXPM_NONFINITE
-        ws[wb + _W_A * nn + i] = v
+        ws[unsafe_offset=wb + _W_A * nn + i] = v
     if n == 1:
-        dst[db] = pk_exp(ws[wb])
+        dst[unsafe_offset=db] = pk_exp(ws[unsafe_offset=wb])
         return PK_EXPM_OK
     var a_at = wb + _W_A * nn
     pk_mm(ws, a_at, ws, a_at, ws, wb + _W_A2 * nn, n)
@@ -226,8 +226,8 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
     var u_at = wb + _W_U * nn
     var v_at = wb + _W_V * nn
     for i in range(nn):
-        ws[q_at + i] = pk_s(ws[v_at + i], ws[u_at + i])
-        ws[t_at + i] = pk_a(ws[v_at + i], ws[u_at + i])
+        ws[unsafe_offset=q_at + i] = pk_s(ws[unsafe_offset=v_at + i], ws[unsafe_offset=u_at + i])
+        ws[unsafe_offset=t_at + i] = pk_a(ws[unsafe_offset=v_at + i], ws[unsafe_offset=u_at + i])
     # X = Q^-1 P as SciPy's `solve(Q, P)`: one LU of Q, the n columns of P solved in place (T). The earlier
     # inverse-then-multiply rounded the inverse's words first (exp of the nilpotent [[0, 3], [0, 0]] gave 3.0000002
     # where the solve's back substitution is exact: pkpd_check test_expm_rotation_and_nilpotent).
@@ -236,7 +236,7 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
         return PK_EXPM_SINGULAR
     # X into U, then s squarings alternating U <-> V
     for i in range(nn):
-        ws[u_at + i] = ws[t_at + i]
+        ws[unsafe_offset=u_at + i] = ws[unsafe_offset=t_at + i]
     var cur = u_at
     var other = v_at
     for _ in range(s):
@@ -245,10 +245,10 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
         cur = other
         other = swap
     for i in range(nn):
-        var v = ws[cur + i]
+        var v = ws[unsafe_offset=cur + i]
         if not pk_finite(v):
             return PK_EXPM_NONFINITE
-        dst[db + i] = v
+        dst[unsafe_offset=db + i] = v
     return PK_EXPM_OK
 
 
@@ -264,9 +264,9 @@ def _closed[A_ROW_MAJOR: Bool](a: FPtr, ab: Int, n: Int) -> Bool:
         for i in range(n):
             var v: Float32
             comptime if A_ROW_MAJOR:
-                v = a[ab + i * n + j]
+                v = a[unsafe_offset=ab + i * n + j]
             else:
-                v = a[ab + i + j * n]
+                v = a[unsafe_offset=ab + i + j * n]
             s = pk_a(s, v)
             mag = pk_a(mag, pk_abs(v))
         if not (pk_abs(s) <= pk_m(gamma, mag)):
@@ -285,16 +285,16 @@ def _conserve(mat: FPtr, mb: Int, n: Int, t: Float32, u: FPtr, ub: Int):
     var m = n + 1
     var in_total = Float32(0)
     for i in range(n):
-        in_total = pk_a(in_total, pk_m(t, u[ub + i]))
+        in_total = pk_a(in_total, pk_m(t, u[unsafe_offset=ub + i]))
     for j in range(m):
         var target = Float32(1.0) if j < n else in_total
         var sigma = Float32(0)
         for i in range(n):
-            sigma = pk_a(sigma, mat[mb + i + j * m])
+            sigma = pk_a(sigma, mat[unsafe_offset=mb + i + j * m])
         if sigma != Float32(0) and pk_finite(sigma) and target != Float32(0):
             var f = pk_q(target, sigma)
             for i in range(n):
-                mat[mb + i + j * m] = pk_m(mat[mb + i + j * m], f)
+                mat[unsafe_offset=mb + i + j * m] = pk_m(mat[unsafe_offset=mb + i + j * m], f)
 
 
 def pk_expm_affine[A_ROW_MAJOR: Bool = False](ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, u: FPtr,
@@ -314,12 +314,12 @@ def pk_expm_affine[A_ROW_MAJOR: Bool = False](ws: FPtr, wb: Int, piv: IPtr, pb: 
             var v = Float32(0)
             if i < n and j < n:
                 comptime if A_ROW_MAJOR:
-                    v = pk_m(t, a[ab + i * n + j])
+                    v = pk_m(t, a[unsafe_offset=ab + i * n + j])
                 else:
-                    v = pk_m(t, a[ab + i + j * n])
+                    v = pk_m(t, a[unsafe_offset=ab + i + j * n])
             elif i < n and j == n:
-                v = pk_m(t, u[ub + i])
-            mat[mb + i + j * m] = v
+                v = pk_m(t, u[unsafe_offset=ub + i])
+            mat[unsafe_offset=mb + i + j * m] = v
     var status = pk_expm(ws, wb, piv, pb, m, mat, mb, mat, mb)
     if status != PK_EXPM_OK:
         return status
@@ -328,6 +328,6 @@ def pk_expm_affine[A_ROW_MAJOR: Bool = False](ws: FPtr, wb: Int, piv: IPtr, pb: 
     for i in range(n):
         var acc = Float32(0)
         for k in range(n):
-            acc = pk_fma(mat[mb + i + k * m], x0[xb + k], acc)
-        dst[dbb + i] = pk_a(acc, mat[mb + i + n * m])
+            acc = pk_fma(mat[unsafe_offset=mb + i + k * m], x0[unsafe_offset=xb + k], acc)
+        dst[unsafe_offset=dbb + i] = pk_a(acc, mat[unsafe_offset=mb + i + n * m])
     return PK_EXPM_OK

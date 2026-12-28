@@ -181,7 +181,7 @@ def _category_words(value: SchemaValue, mut tail: List[Float64], mut lists: Int,
         for r in range(rows):  # small-loop(the rows of one given matrix: its columns' lists)
             tail.append(Float64(value.cols))
             for c in range(value.cols):  # small-loop(one list's values)
-                tail.append(src[r * value.cols + c])
+                tail.append(src[unsafe_offset=r * value.cols + c])
         lists = rows
         return String("")
     if value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_NUMBERS:
@@ -304,7 +304,7 @@ def onehot_drop_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         var count = lent_len(value)
         var src = lent_f64_ptr(value)
         for k in range(count):  # small-loop(the given drop entries)
-            var x = src[k]
+            var x = src[unsafe_offset=k]
             var shown = schema_float_repr(x)
             tail.append(1.0 if x != x else 0.0)
             tail.append(0.0 if x != x else x)

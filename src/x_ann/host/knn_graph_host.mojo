@@ -156,14 +156,14 @@ def _kg_lloyd(xs: F32P, ns: Int, d: Int, mut cent: List[Float32], nlist: Int, st
     def task(t: Int) {imm}:
         var span = ann_span(t, tasks, nlist)
         for c in range(span[0], span[1]):
-            var lo = sp[c]
-            var hi = sp[c + 1]
+            var lo = sp[unsafe_offset=c]
+            var hi = sp[unsafe_offset=c + 1]
             if hi > lo:
                 var cnt = Float32(hi - lo)
                 for f in range(d):
                     var acc = Float32(0.0)
                     for m in range(lo, hi):
-                        acc = ftz(acc + ftz(xs.unsafe_load(mp[m] * d + f)))
+                        acc = ftz(acc + ftz(xs.unsafe_load(mp[unsafe_offset=m] * d + f)))
                     cp.unsafe_store(c * d + f, identical_div(acc, cnt))
 
     ann_tasks(task, tasks)
@@ -257,13 +257,13 @@ def ivf_graph_host(x: F32P, n: Int, d: Int, k: Int, nlist: Int, n_probes: Int, s
     def row_task(t: Int) {imm}:
         var span = ann_span(t, rt, n)
         for i in range(span[0], span[1]):
-            var c = Int(lp[i])
+            var c = Int(lp[unsafe_offset=i])
             var base = i * k
             var filled = 0
             for t2 in range(n_probes):
                 var p = Int(pp.unsafe_load(c * n_probes + t2))
-                for m in range(sp[p], sp[p + 1]):
-                    var j = mp[m]
+                for m in range(sp[unsafe_offset=p], sp[unsafe_offset=p + 1]):
+                    var j = mp[unsafe_offset=m]
                     if j == i:
                         continue
                     filled = ts_knn_offer(ts_sqdist2(x, i, x, j, d), j, base, k, filled, nn_d, nn_i)

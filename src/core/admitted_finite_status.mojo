@@ -108,7 +108,7 @@ def enqueue_finite_status[wo: MutOrigin, so: MutOrigin, //](
         var m = min(AFS_MAX_N, n - off)
         var grid = max(1, min(AFS_REDUCE_BLOCKS, (m + AFS_TPB - 1) // AFS_TPB))
         ctx.enqueue_function[_afs_nonfinite_kernel](
-            d_words.unsafe_origin_cast[MutAnyOrigin]() + off, Int32(m), d_status.unsafe_origin_cast[MutAnyOrigin](), Int32(slot),
+            d_words.unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(off), Int32(m), d_status.unsafe_origin_cast[MutAnyOrigin](), Int32(slot),
             mark,
             grid_dim=grid, block_dim=AFS_TPB,
         )
@@ -131,7 +131,7 @@ def _afs_verdict_kernel(src: _AFS_F32, n_: Int32, status: _AFS_I32, slot_: Int32
     var flag = stack_allocation[1, Int32, address_space=AddressSpace.SHARED]()
     var t = Int(thread_idx.x)
     if t == 0:
-        flag[0] = AFS_FINITE
+        flag[unsafe_offset=0] = AFS_FINITE
     barrier()
     var n = Int(n_)
     var i = t
@@ -142,10 +142,10 @@ def _afs_verdict_kernel(src: _AFS_F32, n_: Int32, status: _AFS_I32, slot_: Int32
             break
         i += Int(block_dim.x)
     if hit:
-        flag[0] = AFS_NONFINITE
+        flag[unsafe_offset=0] = AFS_NONFINITE
     barrier()
     if t == 0:
-        status.unsafe_store(Int(slot_), flag[0])
+        status.unsafe_store(Int(slot_), flag[unsafe_offset=0])
 
 
 def enqueue_finite_word[wo: MutOrigin, //](

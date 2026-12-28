@@ -125,13 +125,13 @@ def _sp_offset(t: Int, mode: Int, which: Int, meta: _MetaP) -> Int:
         return t
     if mode == _ONE:
         return 0
-    var rank = Int(meta[0])
+    var rank = Int(meta[unsafe_offset=0])
     var rem = t
     var off = 0
     var ax = rank - 1
     while ax >= 0:  # small-loop(the result's axes: at most 8)
-        var e = Int(meta[1 + ax])
-        off += (rem % e) * Int(meta[1 + _RANK_MAX + _RANK_MAX * which + ax])
+        var e = Int(meta[unsafe_offset=1 + ax])
+        off += (rem % e) * Int(meta[unsafe_offset=1 + _RANK_MAX + _RANK_MAX * which + ax])
         rem = rem // e
         ax -= 1
     return off
@@ -145,14 +145,14 @@ def _sp_element[OP: Int, D: DType](t: Int, x0: MutPointer[Scalar[D], MutAnyOrigi
     word stored. The host loop and the kernel both call this. `rebind` between Scalar[D] and the element's own type is
     the form holtwinters/host/hw_predict.mojo uses; the branch is compile-time, so each instance holds one."""
     comptime arity = sp_arity(OP)
-    var a = x0[_sp_offset(t, m0, 0, meta)]
+    var a = x0[unsafe_offset=_sp_offset(t, m0, 0, meta)]
     var b = Scalar[D](0)
     comptime if arity >= 2:
-        b = x1[_sp_offset(t, m1, 1, meta)]
+        b = x1[unsafe_offset=_sp_offset(t, m1, 1, meta)]
     comptime if D == DType.float32:
-        dst[t] = rebind[Scalar[D]](sp_value_f32[OP](rebind[Float32](a), rebind[Float32](b)))
+        dst[unsafe_offset=t] = rebind[Scalar[D]](sp_value_f32[OP](rebind[Float32](a), rebind[Float32](b)))
     else:
-        dst[t] = rebind[Scalar[D]](sp_value_d64[OP](rebind[D64](a), rebind[D64](b)))
+        dst[unsafe_offset=t] = rebind[Scalar[D]](sp_value_d64[OP](rebind[D64](a), rebind[D64](b)))
 
 
 def special_kernel[OP: Int, D: DType](x0: MutPointer[Scalar[D], MutAnyOrigin], x1: MutPointer[Scalar[D], MutAnyOrigin],
@@ -223,7 +223,7 @@ def _widen(src: Int, mut held: List[Float64], count: Int) -> Int:
         var s = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)
         var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            d[i] = Float64(s[i])
+            d[unsafe_offset=i] = Float64(s[unsafe_offset=i])
 
     host_parallelize(task, units)
     return dst
@@ -325,11 +325,11 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
     if not plan.f64:
         if args[0].dtype == FN_F64:
             plan.held_n0 = List[Float32](length=1, fill=Float32(MutPointer[Float64, MutUntrackedOrigin](
-                unsafe_from_address=args[0].address)[0]))
+                unsafe_from_address=args[0].address)[unsafe_offset=0]))
             plan.addresses[0] = Int(plan.held_n0.unsafe_ptr())
         if arity >= 2 and args[1].dtype == FN_F64:
             plan.held_n1 = List[Float32](length=1, fill=Float32(MutPointer[Float64, MutUntrackedOrigin](
-                unsafe_from_address=args[1].address)[0]))
+                unsafe_from_address=args[1].address)[unsafe_offset=0]))
             plan.addresses[1] = Int(plan.held_n1.unsafe_ptr())
     # an absent second argument reads nothing: its address is the first's (the element never reads it)
     if arity < 2:
@@ -445,7 +445,7 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     (0 with `out`)."""
     var plan = _admit(op, a, q)
     var dtype = FN_F64 if plan.f64 else FN_F32
-    var dst = a[_A_OUT]
+    var dst = a[unsafe_offset=_A_OUT]
     if dst != 0:
         var word = _out_word(op, plan, a, q)
         if plan.count > 0:
@@ -470,8 +470,8 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
 @always_inline
 def _is_complex(a: FnIntPtr, q: FnIntPtr, k: Int) -> Bool:
     """Argument k is lent and complex."""
-    var dtype = q[_I_STRIDE * k + 9] & ~DEVICE_ARRAY_BIT
-    return a[k] != 0 and (dtype == FN_C64 or dtype == FN_C128)
+    var dtype = q[unsafe_offset=_I_STRIDE * k + 9] & ~DEVICE_ARRAY_BIT
+    return a[unsafe_offset=k] != 0 and (dtype == FN_C64 or dtype == FN_C128)
 
 
 def _complex_kernel(op: Int) -> Int:
@@ -502,12 +502,12 @@ def _call_complex[DEVICE: Bool](kernel: Int, a: FnIntPtr, q: FnIntPtr) raises ->
     var addresses = List[Int](length=SPECIAL_ELEM_ADDRESSES, fill=0)
     var ints = List[Int](length=SPECIAL_ELEM_INTS, fill=0)
     for k in range(SP_ARITY_MAX):  # small-loop(the arguments: two)
-        addresses[k] = a[k]
+        addresses[k] = a[unsafe_offset=k]
         for j in range(_I_STRIDE):  # small-loop(an argument's words: ten)
-            ints[_I_STRIDE * k + j] = q[_I_STRIDE * k + j]
-    addresses[3] = a[_A_OUT]
+            ints[_I_STRIDE * k + j] = q[unsafe_offset=_I_STRIDE * k + j]
+    addresses[3] = a[unsafe_offset=_A_OUT]
     for j in range(_I_STRIDE):  # small-loop(out's words: ten)
-        ints[3 * _I_STRIDE + j] = q[_I_OUT_RANK + j]
+        ints[3 * _I_STRIDE + j] = q[unsafe_offset=_I_OUT_RANK + j]
     return special_elem_complex_call[DEVICE](kernel, addresses, ints)
 
 
@@ -521,10 +521,10 @@ def _answer_where[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
     """One call with `where`: its answer without it, landed through the mask in `out` or in a new RESULT."""
     var addresses = List[Int](capacity=SPECIAL_FN_ADDRESSES)
     for k in range(SPECIAL_FN_ADDRESSES):  # small-loop(the request's addresses: four)
-        addresses.append(a[k] if k < SP_ARITY_MAX else 0)
+        addresses.append(a[unsafe_offset=k] if k < SP_ARITY_MAX else 0)
     var mask = fn_array(a, q, _A_WHERE, _I_WHERE, _I_WHERE + 9)
     var outs = List[FnArray]()
-    if a[_A_OUT] != 0:
+    if a[unsafe_offset=_A_OUT] != 0:
         outs.append(fn_array(a, q, _A_OUT, _I_OUT_RANK, _I_OUT_DTYPE))
     var handle = _answer[DEVICE](op, FnIntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())), q)
     _ = len(addresses)  # read through its address by the call
@@ -544,9 +544,9 @@ def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var op = operation
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
-        if op == SP_ZETA and a[1] == 0:
+        if op == SP_ZETA and a[unsafe_offset=1] == 0:
             op = SP_ZETA_RIEMANN
-        var handle = _answer[DEVICE](op, a, q) if a[_A_WHERE] == 0 else _answer_where[DEVICE](op, a, q)
+        var handle = _answer[DEVICE](op, a, q) if a[unsafe_offset=_A_WHERE] == 0 else _answer_where[DEVICE](op, a, q)
         FnIntPtr(unsafe_from_address=result)[] = handle
         return 0
     except problem:

@@ -155,7 +155,7 @@ def dart_round_admit(dart: EntryRef, n_iters: Int, k: Int, node_cap: Int) raises
 
 
 def _i32(addr: Int, index: Int) -> Int:
-    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[index])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=index])
 
 
 def _grow_i32(mut arena: List[Int32], count: Int) -> Int:

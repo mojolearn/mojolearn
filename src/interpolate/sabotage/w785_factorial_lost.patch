@@ -3,6 +3,6 @@ diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
 +++ b/interpolate/field_cells.mojo
 @@ -170,3 +170,3 @@
              factorial = dmul(factorial, dfrom_int(m))
--        p[m * step] = dcanon(dmul(factorial, p[m * step]))
-+        p[m * step] = dcanon(p[m * step])  # SABOTAGE (w785-factorial-lost): the divided form is answered
+-        p[unsafe_offset=m * step] = dcanon(dmul(factorial, p[unsafe_offset=m * step]))
++        p[unsafe_offset=m * step] = dcanon(p[unsafe_offset=m * step])  # SABOTAGE (w785-factorial-lost): the divided form is answered
 

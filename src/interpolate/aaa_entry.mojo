@@ -34,7 +34,7 @@ def _pairs(a: FnIntPtr, q: FnIntPtr, k: Int, where: String, name: String, mut pa
     var array = InterpArray(a, q, k)
     ip_needed(array, where, name)
     var count = array.count()
-    if q[_DTYPES + k] == FN_C128:
+    if q[unsafe_offset=_DTYPES + k] == FN_C128:
         paired = True
         return fn_numbers(array.address, 2 * count)
     var numbers = array.numbers()
@@ -50,7 +50,7 @@ def _write_pairs(mut fields: FnResult, which: Int, words: List[Float64], shape: 
     var dst = FnF64Ptr(unsafe_from_address=fields.alloc(which, shape))
     var step = 1 if paired else 2
     for i in range(len(words) // step):  # PACK: the numbers
-        dst[i] = words[i * step]
+        dst[unsafe_offset=i] = words[i * step]
 
 
 def _fields_of(var names: List[String]) -> FnResult:
@@ -167,19 +167,19 @@ def fn_aaa_fit[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     """aaa_fit(x, y, rtol, max_terms, clean_up, clean_up_tol). Arrays x, y; 0 whether rtol is given, 1 max_terms, 2 clean_up;
     floats rtol, clean_up_tol."""
     var where = String("mojolearn.interpolate.AAA")
-    if q[IP_P + 1] < 1:
+    if q[unsafe_offset=IP_P + 1] < 1:
         raise Error("ValueError: `max_terms` must be an integer value greater than or equal to one.")
     var data = _Data(a, q, where)
-    var rtol = f[0] if q[IP_P] != 0 else dv(dpow(dw(2.220446049250313e-16), dw(0.75)))
-    if rtol != rtol or f[1] != f[1]:
+    var rtol = f[unsafe_offset=0] if q[unsafe_offset=IP_P] != 0 else dv(dpow(dw(2.220446049250313e-16), dw(0.75)))
+    if rtol != rtol or f[unsafe_offset=1] != f[unsafe_offset=1]:
         raise Error("ValueError: " + where + ": rtol and clean_up_tol must be numbers")
-    var made = aaa_fitted[DEVICE](data.z, data.f, rtol, q[IP_P + 1])
+    var made = aaa_fitted[DEVICE](data.z, data.f, rtol, q[unsafe_offset=IP_P + 1])
     var names: List[String] = [String("support_points"), String("support_values"), String("weights"), String("errors")]
     var fields = _fields_of(names^)
-    if not made.met and len(made.errors) == q[IP_P + 1]:
-        fields.notice(MEMBER_NOTICE_CATEGORY_RUNTIME, "AAA failed to converge within " + String(q[IP_P + 1]) + " iterations.")
-    if q[IP_P + 2] != 0:
-        _doublets(fields, _cleaned[DEVICE](data, made, f[1]))
+    if not made.met and len(made.errors) == q[unsafe_offset=IP_P + 1]:
+        fields.notice(MEMBER_NOTICE_CATEGORY_RUNTIME, "AAA failed to converge within " + String(q[unsafe_offset=IP_P + 1]) + " iterations.")
+    if q[unsafe_offset=IP_P + 2] != 0:
+        _doublets(fields, _cleaned[DEVICE](data, made, f[unsafe_offset=1]))
     _write_support(fields, made, data.paired)
     ip_write(fields, 3, made.errors, ip_one(len(made.errors)))
     return fields^
@@ -204,9 +204,9 @@ def fn_aaa_evaluate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """aaa_evaluate(z, support_points, support_values, weights): z of any shape."""
     var where = String("mojolearn.interpolate.aaa_evaluate")
     var paired = False
-    if on_device(q[_DTYPES]):  # lane w912: the points stay where a session lends them, and the values there
+    if on_device(q[unsafe_offset=_DTYPES]):  # lane w912: the points stay where a session lends them, and the values there
         var asked = InterpArray(a, q, 0)
-        var pairs = (q[_DTYPES] & ~DEVICE_ARRAY_BIT) == FN_C128
+        var pairs = (q[unsafe_offset=_DTYPES] & ~DEVICE_ARRAY_BIT) == FN_C128
         paired = pairs
         var given = _support(a, q, 1, True, where, paired)
         var kinds: List[String] = [String("r")]
@@ -261,13 +261,13 @@ def fn_aaa_residues[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 def fn_aaa_clean_up[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """aaa_clean_up(x, y, support_points, support_values, weights, cleanup_tol). Float 0 the tolerance."""
     var where = String("mojolearn.interpolate.aaa_clean_up")
-    if f[0] != f[0]:
+    if f[unsafe_offset=0] != f[unsafe_offset=0]:
         raise Error("ValueError: " + where + ": cleanup_tol must be a number")
     var data = _Data(a, q, where)
     var paired = data.paired
     var made = _support(a, q, 2, True, where, paired)
     data.paired = paired
-    var spurious = _cleaned[DEVICE](data, made, f[0])
+    var spurious = _cleaned[DEVICE](data, made, f[unsafe_offset=0])
     var names: List[String] = [String("support_points"), String("support_values"), String("weights")]
     var fields = _fields_of(names^)
     _doublets(fields, spurious)

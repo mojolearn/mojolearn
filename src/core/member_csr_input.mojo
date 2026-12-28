@@ -134,11 +134,11 @@ def _offsets_into(src: Int, wide: Bool, count: Int, shift: Int, mut dst: List[In
         if wide:
             var s = _I64P(unsafe_from_address=src)
             for i in range(lo, hi):  # native input marshaling: this task's offsets
-                d[i] = s[i] - Int64(shift)
+                d[unsafe_offset=i] = s[unsafe_offset=i] - Int64(shift)
         else:
             var s = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):  # native input marshaling: this task's offsets
-                d[i] = Int64(s[i]) - Int64(shift)
+                d[unsafe_offset=i] = Int64(s[unsafe_offset=i]) - Int64(shift)
 
     host_parallelize(_task, tasks)
 
@@ -161,12 +161,12 @@ def _columns_into(src: Int, wide: Bool, count: Int, shift: Int, mut dst: List[In
         var lo = c * chunk
         var hi = min(lo + chunk, count)
         for i in range(lo, hi):  # native input marshaling: this task's columns
-            var v = (Int(_I64P(unsafe_from_address=src)[i]) if wide else Int(_I32P(unsafe_from_address=src)[i])) - shift
+            var v = (Int(_I64P(unsafe_from_address=src)[unsafe_offset=i]) if wide else Int(_I32P(unsafe_from_address=src)[unsafe_offset=i])) - shift
             if v > _I32_MAX or v < _I32_MIN:
-                f[c] = 1
-                d[i] = Int32(0)
+                f[unsafe_offset=c] = 1
+                d[unsafe_offset=i] = Int32(0)
             else:
-                d[i] = Int32(v)
+                d[unsafe_offset=i] = Int32(v)
 
     host_parallelize(_task, tasks)
     var ok = True
@@ -192,7 +192,7 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
             + "words: layout, rows, cols, nnz, data, its dtype, indices, its dtype, pointers, their dtype, flags, 0)")
     var noun = member_csr_noun(est)
     var w = _I64P(unsafe_from_address=view.data)
-    var layout = Int(w[0])
+    var layout = Int(w[unsafe_offset=0])
     if layout == MEMBER_SPARSE_CSC or layout == MEMBER_SPARSE_COO:
         # lane sparse (C_LIBRARY_SPARSE_INPUT.md 2.2, the core's one sparse admission): a CSC or COO matrix is grouped
         # by row with repeated (row, col) entries summed in stored order, the graph doors' `tocsr()` rule
@@ -205,18 +205,18 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     if layout != MEMBER_SPARSE_CSR:
         raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
             + String(layout) + " given)")
-    var flags = Int(w[10])
+    var flags = Int(w[unsafe_offset=10])
     # lane core-admission (row 34): MOJOLEARN_SPARSE_DENSIFY 4 asks a dense copy only where the method takes dense X;
     # a member that reads the descriptor itself ignores it (and its limit word)
     var densify = (flags & MEMBER_SPARSE_DENSIFY) != 0
     if (flags & ~(MEMBER_SPARSE_ONE_BASED | MEMBER_SPARSE_CANONICAL | MEMBER_SPARSE_DENSIFY
-            | MEMBER_SPARSE_COUNTED)) != 0 or (Int(w[11]) != 0 and not densify) or Int(w[11]) < 0:
+            | MEMBER_SPARSE_COUNTED)) != 0 or (Int(w[unsafe_offset=11]) != 0 and not densify) or Int(w[unsafe_offset=11]) < 0:
         raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1, "
             + "MOJOLEARN_SPARSE_CANONICAL 2, MOJOLEARN_SPARSE_DENSIFY 4 and MOJOLEARN_SPARSE_COUNTED 8, and its "
             + "twelfth word is 0 (with MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
     var shift = 1 if (flags & MEMBER_SPARSE_ONE_BASED) != 0 else 0
-    var rows = Int(w[1])
-    var cols = Int(w[2])
+    var rows = Int(w[unsafe_offset=1])
+    var cols = Int(w[unsafe_offset=2])
     if rows != view.rows or cols != view.cols:
         raise Error("ValueError: mojolearn core C API: the sparse X descriptor is " + String(rows) + " x "
             + String(cols) + " but the call says " + String(view.rows) + " x " + String(view.cols))
@@ -228,16 +228,16 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     var held = MemberCsr()
     held.rows = rows  # (no clamp: a negative extent is refused above)
     held.cols = cols
-    var nnz = Int(w[3])
+    var nnz = Int(w[unsafe_offset=3])
     if nnz < 0:
         raise Error("ValueError: " + est + " " + noun + " has a negative stored entry count")
     held.nnz = nnz
-    var data_at = Int(w[4])
-    var data_dtype = Int(w[5]) & 255
-    var indices_at = Int(w[6])
-    var indices_dtype = Int(w[7]) & 255
-    var indptr_at = Int(w[8])
-    var indptr_dtype = Int(w[9]) & 255
+    var data_at = Int(w[unsafe_offset=4])
+    var data_dtype = Int(w[unsafe_offset=5]) & 255
+    var indices_at = Int(w[unsafe_offset=6])
+    var indices_dtype = Int(w[unsafe_offset=7]) & 255
+    var indptr_at = Int(w[unsafe_offset=8])
+    var indptr_dtype = Int(w[unsafe_offset=9]) & 255
     if indptr_at == 0 or (nnz > 0 and indices_at == 0):
         raise Error("TypeError: mojolearn core C API: a CSR X names its pointers and indices arrays (NULL given)")
     # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' counts, before any of their words is
@@ -335,6 +335,6 @@ def member_csr_offsets_check(held: MemberCsr, est: String) raises:
     """The offsets' first and last words against nnz (bindings/umap_graph_input_unpack.mojo :80-82, its words), after
     the member's square and row-count tests (the unpack's order). Two reads, once per public call."""
     var o = _I64P(unsafe_from_address=held.words[0])
-    if Int(o[0]) != 0 or Int(o[held.rows]) != held.nnz:
+    if Int(o[unsafe_offset=0]) != 0 or Int(o[unsafe_offset=held.rows]) != held.nnz:
         raise Error("ValueError: " + est + " " + member_csr_noun(est) + " offsets must start at 0 and end at the "
             + "stored entry count")

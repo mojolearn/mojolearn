@@ -80,13 +80,13 @@ def difference_gradients(scheme: Int) -> Int:
 def rule_weigh(plan: PF, count: Int, scr: PF, v: PF, sign: Bool):
     """The adjoints of the values weighted by v (`sign`: by -v), which `um_hessian_product` reads."""
     var slots = um_header(plan, UH_SLOTS)
-    var adj = scr + slots
+    var adj = scr.unsafe_offset(slots)
     for e in range(slots):  # small-loop(over the program's words)
-        adj[e] = Float32(0)
+        adj[unsafe_offset=e] = Float32(0)
     var first = um_header(plan, UH_OUT)
     if first >= 0:
         for i in range(count):  # small-loop(over the program's values)
-            adj[first + i] = -v[i] if sign else v[i]
+            adj[unsafe_offset=first + i] = -v[unsafe_offset=i] if sign else v[unsafe_offset=i]
         um_backward(plan, scr)
 
 
@@ -99,13 +99,13 @@ def _slope(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF
     um_load_inputs(A, tmp, x)
     um_forward(A, tmp)
     rule_weigh(A, m, tmp, b, alpha < Float32(0))
-    um_read_inputs(A, tmp + um_header(A, UH_SLOTS), g)
+    um_read_inputs(A, tmp.unsafe_offset(um_header(A, UH_SLOTS)), g)
 
 
 @always_inline
 def _moved(dst: PF, x: PF, h: Float32, v: PF, n: Int):
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = _nd_add(x[j], _nd_mul(h, v[j]))
+        dst[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(h, v[unsafe_offset=j]))
 
 
 @always_inline
@@ -117,14 +117,14 @@ def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: I
     var size = opt_sqrt(opt_dot(v, v, n))
     if not (size > Float32(0)):
         for j in range(n):  # small-loop(over the variables)
-            hv[j] = Float32(0)
+            hv[unsafe_offset=j] = Float32(0)
         return
     var central = scheme == DIFF_CENTRAL
     var reach = rel
     if rel == Float32(0):
         reach = _nd_mul(_CUBE if central else _ROOT, opt_max(Float32(1), opt_norm_inf(x, n)))
     var h = _nd_div(reach, size)
-    var below = spare + n
+    var below = spare.unsafe_offset(n)
     _moved(spare, x, h, v, n)
     _slope(kind, spare, n, A, b, m, alpha, hv, tmp)
     if central:
@@ -132,10 +132,10 @@ def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: I
         _slope(kind, spare, n, A, b, m, alpha, below, tmp)
         h = _nd_mul(Float32(2), h)
         for j in range(n):  # small-loop(over the variables)
-            hv[j] = _nd_div(_nd_sub(hv[j], below[j]), h)
+            hv[unsafe_offset=j] = _nd_div(_nd_sub(hv[unsafe_offset=j], below[unsafe_offset=j]), h)
     else:
         for j in range(n):  # small-loop(over the variables)
-            hv[j] = _nd_div(_nd_sub(hv[j], g[j]), h)
+            hv[unsafe_offset=j] = _nd_div(_nd_sub(hv[unsafe_offset=j], g[unsafe_offset=j]), h)
 
 
 @always_inline
@@ -196,39 +196,39 @@ def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, sc
     """d output / d x_k by `scheme`: `count` words. `held`: the program's words evaluated at x (only read); `scr`: S words;
     `xt`: n words. `rel`, `lo`, `hi`: `difference_step`."""
     for j in range(n):  # small-loop(over the variables)
-        xt[j] = x[j]
+        xt[unsafe_offset=j] = x[unsafe_offset=j]
     var central = scheme == DIFF_CENTRAL
     var one_sided = False
-    var h = difference_step(central, x[k], rel, lo, hi, one_sided)
+    var h = difference_step(central, x[unsafe_offset=k], rel, lo, hi, one_sided)
     if h == Float32(0):  # a variable that its bounds hold still
         for e in range(count):  # small-loop(over the program's values)
-            dst[e] = Float32(0)
+            dst[unsafe_offset=e] = Float32(0)
         return
     var first = um_header(plan, UH_OUT)
-    xt[k] = _nd_add(x[k], h)
-    var width = _nd_sub(xt[k], x[k])
+    xt[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], h)
+    var width = _nd_sub(xt[unsafe_offset=k], x[unsafe_offset=k])
     um_load_inputs(plan, scr, xt)
     um_forward(plan, scr)
     var at = um_ref(plan, scr, first)
     for e in range(count):  # small-loop(over the program's values)
-        dst[e] = at[e]
+        dst[unsafe_offset=e] = at[unsafe_offset=e]
     if one_sided:  # (-3 f(x) + 4 f(x + h) - f(x + 2 h)) over the step to x + 2 h
-        xt[k] = _nd_add(x[k], _nd_mul(Float32(2), h))
-        width = _nd_sub(xt[k], x[k])
+        xt[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], _nd_mul(Float32(2), h))
+        width = _nd_sub(xt[unsafe_offset=k], x[unsafe_offset=k])
         um_load_inputs(plan, scr, xt)
         um_forward(plan, scr)
         var here = um_ref(plan, held, first)
         for e in range(count):  # small-loop(over the program's values)
-            var rise = _nd_sub(_nd_mul(Float32(4), dst[e]), _nd_mul(Float32(3), here[e]))
-            dst[e] = _nd_div(_nd_sub(rise, at[e]), width)
+            var rise = _nd_sub(_nd_mul(Float32(4), dst[unsafe_offset=e]), _nd_mul(Float32(3), here[unsafe_offset=e]))
+            dst[unsafe_offset=e] = _nd_div(_nd_sub(rise, at[unsafe_offset=e]), width)
         return
     if central:
-        var above = xt[k]
-        xt[k] = _nd_sub(x[k], h)
-        width = _nd_sub(above, xt[k])
+        var above = xt[unsafe_offset=k]
+        xt[unsafe_offset=k] = _nd_sub(x[unsafe_offset=k], h)
+        width = _nd_sub(above, xt[unsafe_offset=k])
         um_load_inputs(plan, scr, xt)
         um_forward(plan, scr)
     else:
         at = um_ref(plan, held, first)
     for e in range(count):  # small-loop(over the program's values)
-        dst[e] = _nd_div(_nd_sub(dst[e], at[e]), width)
+        dst[unsafe_offset=e] = _nd_div(_nd_sub(dst[unsafe_offset=e], at[unsafe_offset=e]), width)

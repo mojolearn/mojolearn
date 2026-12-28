@@ -396,14 +396,14 @@ comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
 
 def _conn_count(words: _Words) -> Int:
     """The float32 words of the connectivity matrix the NEW words carry (rows x cols when given, else none)."""
-    if words[12] == 0.0:
+    if words[unsafe_offset=12] == 0.0:
         return 0
-    return max(Int(words[13]), 0) * max(Int(words[14]), 0)
+    return max(Int(words[unsafe_offset=13]), 0) * max(Int(words[unsafe_offset=14]), 0)
 
 
 def _tail_slots(words: _Words) -> Int:
     """The words after a kind's header that hold the connectivity matrix's values and its refusal's bytes."""
-    return member_words_f32_slots(_conn_count(words)) + member_words_byte_slots(Int(words[16]))
+    return member_words_f32_slots(_conn_count(words)) + member_words_byte_slots(Int(words[unsafe_offset=16]))
 
 
 def _header(kind: Int) -> Int:
@@ -433,17 +433,17 @@ def _mint(words: _Words) raises -> Int:
     """A new state holding the NEW words (built here, outside the store's lock; a default state is clear, with no
     resident handle and no fitted-rows slot)."""
     var state = HierarchyMemberSlot()
-    state.clusters = Int(words[1])
-    state.fast_mst = words[2] != 0.0
-    state.linkage = Int(words[3])
-    state.metric = Int(words[4])
-    state.constrained = words[5] != 0.0
-    state.has_threshold = words[6] != 0.0
-    state.compute_distances = words[7] != 0.0
-    state.prediction_data = words[8] != 0.0
-    state.full_tree = Int(words[9])
-    state.threshold = words[10]
-    state.has_clusters = words[11] != 0.0
+    state.clusters = Int(words[unsafe_offset=1])
+    state.fast_mst = words[unsafe_offset=2] != 0.0
+    state.linkage = Int(words[unsafe_offset=3])
+    state.metric = Int(words[unsafe_offset=4])
+    state.constrained = words[unsafe_offset=5] != 0.0
+    state.has_threshold = words[unsafe_offset=6] != 0.0
+    state.compute_distances = words[unsafe_offset=7] != 0.0
+    state.prediction_data = words[unsafe_offset=8] != 0.0
+    state.full_tree = Int(words[unsafe_offset=9])
+    state.threshold = words[unsafe_offset=10]
+    state.has_clusters = words[unsafe_offset=11] != 0.0
     # THE SCHEMA'S CONNECTIVITY WORDS (core/schema/hierarchy.json `connectivity`, its matrix_words pack at 12:
     # [12] given, [13] rows, [14] cols, the rows x cols float32 values after the header; [16] an admission
     # refusal's byte length, 0 from the schema). lane fix-classical (smoke 2afcec3334: x-cluster-agglo-connectivity
@@ -452,29 +452,29 @@ def _mint(words: _Words) raises -> Int:
     # refused at fit in the shape words (`_connectivity_check`). (lane sparse2's `conn_fit = False` of a reused
     # slot: a default state's.)
     var conn_count = _conn_count(words)
-    var conn_rows = Int(words[13])
-    state.conn_side = 0 if words[12] == 0.0 else (conn_rows if conn_rows == Int(words[14]) else -1)
+    var conn_rows = Int(words[unsafe_offset=13])
+    state.conn_side = 0 if words[unsafe_offset=12] == 0.0 else (conn_rows if conn_rows == Int(words[unsafe_offset=14]) else -1)
     state.conn_edges = conn_count
     state.conn_mode = 1
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     var header = _header(state.kind)
     state.conn_words = member_words_take_f32(Int(words), header, conn_count)
     state.conn_error = member_words_take_text(Int(words), header + member_words_f32_slots(conn_count),
-        Int(words[16]))
+        Int(words[unsafe_offset=16]))
     if state.kind == _KIND_FEATURES:
-        state.pool_func = Int(words[17])
+        state.pool_func = Int(words[unsafe_offset=17])
     elif state.kind == _KIND_BIRCH:
-        state.radius = words[17]
-        state.branching = Int(words[18])
-        state.labels_wanted = words[19] != 0.0
-        state.grouping = Int(words[20])
+        state.radius = words[unsafe_offset=17]
+        state.branching = Int(words[unsafe_offset=18])
+        state.labels_wanted = words[unsafe_offset=19] != 0.0
+        state.grouping = Int(words[unsafe_offset=20])
         if state.grouping == _BIRCH_OTHER:
-            state.nested_family = Int(words[21])
-            state.nested_kind = Int(words[22])
+            state.nested_family = Int(words[unsafe_offset=21])
+            state.nested_kind = Int(words[unsafe_offset=22])
             var first = header + _tail_slots(words)
-            state.nested_words = List[Float64](capacity=Int(words[23]))
-            for w in range(Int(words[23])):  # small-loop(the clusterer's construction words, once per construction)
-                state.nested_words.append(words[first + w])
+            state.nested_words = List[Float64](capacity=Int(words[unsafe_offset=23]))
+            for w in range(Int(words[unsafe_offset=23])):  # small-loop(the clusterer's construction words, once per construction)
+                state.nested_words.append(words[unsafe_offset=first + w])
     return _STORE.mint(state^)
 
 
@@ -516,14 +516,14 @@ def _handle_publish(slot: _Slot, handle: Int):
     """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a predict that finds
     it reads it with ACQUIRE, `_handle_seen`)."""
     Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
 
 
 @always_inline
 def _handle_seen(slot: _Slot) -> Int:
     """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per predict into a local."""
     return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
 
 
 def _drop_rows_slot(slot: _Slot) raises:
@@ -601,7 +601,7 @@ def _conn_array(call: _Call) -> Int:
     address, 0 when none was given (an absent optional array is a NULL entry)."""
     if call[].array_count <= 0 or call[].arrays == 0:
         return 0
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0]
 
 
 def _check_finite(call: _Call, kind: Int) raises:
@@ -1391,7 +1391,7 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the AgglomerativeClustering scalars block is three host float64 words"
                 + " (n_clusters_, n_boruvka_rounds_, n_connected_components_)")
         var source = _Words(unsafe_from_address=call[].x.data)
-        var scalars: List[Float64] = [source[0], source[1], source[2]]
+        var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2]]
         slot[].scalars = scalars^
     elif block == _BLOCK_DISTANCES:
         # `distances_` (lane SFIX-RESTORE: block 4 of the SAVE walk; before, export only and outside the walk, so a
@@ -1472,9 +1472,9 @@ def _transform_outputs(call: _Call) raises:
             width = held[].clusters
     elif call[].params and call[].param_count >= _HEADER:
         var words = _Words(unsafe_from_address=call[].params)
-        kind = Int(words[0])
-        if kind == _KIND_FEATURES and words[11] != 0.0 and call[].flags == MEMBER_OP_TRANSFORM:
-            width = Int(words[1])
+        kind = Int(words[unsafe_offset=0])
+        if kind == _KIND_FEATURES and words[unsafe_offset=11] != 0.0 and call[].flags == MEMBER_OP_TRANSFORM:
+            width = Int(words[unsafe_offset=1])
     if width <= 0:
         raise Error("NotFittedError: the output width of " + String(_est(kind)) + " (its clusters) is known after its fit")
     call[].out_cols = width
@@ -1525,12 +1525,12 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: a hierarchy member's first parameter word is its kind")
         var words = _Words(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         if kind < _KIND_AGGLO or kind > _KIND_BIRCH:
             raise Error("member ABI: hierarchy member kind " + String(kind) + " is not published")
         var header = _header(kind)
         if call[].param_count < header or call[].param_count != (header + _tail_slots(words)
-                + (max(Int(words[23]), 0) if kind == _KIND_BIRCH and Int(words[20]) == _BIRCH_OTHER else 0)):
+                + (max(Int(words[unsafe_offset=23]), 0) if kind == _KIND_BIRCH and Int(words[unsafe_offset=20]) == _BIRCH_OTHER else 0)):
             raise Error("member ABI: an AgglomerativeClustering member takes seventeen parameter words (kind,"
                 + " n_clusters, fast_mst, linkage, metric, constrained, has_threshold, compute_distances,"
                 + " prediction_data, full_tree, threshold, has_clusters, and the connectivity matrix's given, rows, cols,"
@@ -1538,10 +1538,10 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
                 + " Birch member its threshold, branching_factor, compute_labels, grouping and another clusterer's family,"
                 + " kind and word count; then the matrix's rows x cols float32 values and the refusal's bytes, and the"
                 + " other clusterer's words")
-        if kind == _KIND_BIRCH and (not (words[17] > 0.0) or words[18] < 2.0):
+        if kind == _KIND_BIRCH and (not (words[unsafe_offset=17] > 0.0) or words[unsafe_offset=18] < 2.0):
             raise Error("member ABI: a Birch member takes a threshold above 0 and a branching_factor above 1")
-        if kind == _KIND_BIRCH and (words[20] < 0.0 or words[20] > Float64(_BIRCH_OTHER)
-                or (Int(words[20]) == _BIRCH_OTHER and words[23] < 1.0)):
+        if kind == _KIND_BIRCH and (words[unsafe_offset=20] < 0.0 or words[unsafe_offset=20] > Float64(_BIRCH_OTHER)
+                or (Int(words[unsafe_offset=20]) == _BIRCH_OTHER and words[unsafe_offset=23] < 1.0)):
             raise Error("member ABI: a Birch member's grouping is 0 to 3, 3 with the words of a clusterer")
         call[].state = _mint(words)
         return 0

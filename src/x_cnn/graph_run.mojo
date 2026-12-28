@@ -178,7 +178,7 @@ def graph_run_ones(dst: Int, count: Int):
 def graph_run_slice(dst: Int, src: Int, offset: Int, count: Int):
     """`count` four-byte words from word `offset` of `src` to `dst`."""
     if count:
-        unsafe_memcpy(dest=GraphU8P(unsafe_from_address=dst), src=GraphU8P(unsafe_from_address=src) + offset * 4,
+        unsafe_memcpy(dest=GraphU8P(unsafe_from_address=dst), src=GraphU8P(unsafe_from_address=src).unsafe_offset(offset * 4),
                       count=count * 4)
 
 

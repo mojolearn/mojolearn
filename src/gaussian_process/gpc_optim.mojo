@@ -179,7 +179,7 @@ def gpc_optimize_device(
         ctx.enqueue_function[gp_opt_final_kernel](  # small-launch(nt: hyperparameters): one block writes the winner, a few entries
             _gp(dst), _gi(dtmap), _gp(dpar), _gp(dls), _gp(dout), Int32(nt), grid_dim=1, block_dim=GP_OPT_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=values.unsafe_ptr() + c * nt, src_buf=out_values)
+        ctx.enqueue_copy(dst_ptr=values.unsafe_ptr().unsafe_offset(c * nt), src_buf=out_values)
         ctx.synchronize()
     _ = dcodes^
     _ = dy^

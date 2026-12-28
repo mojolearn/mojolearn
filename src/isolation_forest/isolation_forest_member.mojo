@@ -497,7 +497,7 @@ def _scores_widen(held: List[Float32], dst: Int, rows: Int):
     var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
     var s = held.unsafe_ptr()
     for i in range(rows):  # small-loop(the old door's one cast pass over the host scores, memory bound)
-        d[i] = Float64(s[i])
+        d[unsafe_offset=i] = Float64(s[unsafe_offset=i])
 
 
 def _plan_words(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], mut r: IFRunRequest):
@@ -526,7 +526,7 @@ def _plan_words(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
 def _token_word(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
     """The slot's token word (an Int, 64 bits) for its acquire loads and release stores; the plain writes elsewhere
     happen while the state's owner calls nothing else on it (fit, import, own, free)."""
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].token)))
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].token)))
 
 
 def _token_adopt(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], passed: Int, made: Int,
@@ -536,7 +536,7 @@ def _token_adopt(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]
     `offset_` / `max_samples_`, as `_run` always kept them) becomes the state's; or another run already installed
     its own, so `made` is a second copy nobody will name and is released. Non-raising: the score itself succeeded."""
     var word = _token_word(slot)
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].run_lock)))
     var duplicate = 0
     shared_slot_lock(lock)
     if Int(Atomic.load[ordering=Ordering.ACQUIRE](word)) == passed:
@@ -611,9 +611,9 @@ def _forest_run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     or taken by a concurrent score) installs it through `_token_adopt`
     (THE TOKEN ... above `_run`)."""
     if slot[].resident:
-        var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].token_ready)))
+        var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].token_ready)))
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
-            var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+            var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].run_lock)))
             var ran = False
             # LOCK ORDER (lane concurrency): the device-work lock BEFORE `run_lock`, as the C path holds them
             # (member_call takes the device lock, then this branch `run_lock`); a door caller (work address 0) used
@@ -697,7 +697,7 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if call[].device_count > 1 and call[].devices != 0:
         var ids = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].devices)
         for k in range(call[].device_count):  # driver-loop: over the plan's ranks (at most 64)
-            slot[].devices.append(ids[k])
+            slot[].devices.append(ids[unsafe_offset=k])
     var output = call[].fit_output
     if output == 0:
         # The estimator's `fit`: one fresh forest scored on one row, kept.
@@ -794,7 +794,7 @@ def _joined_words[T: DType](a: Int, count_a: Int, b: Int, count_b: Int) -> List[
     var words = List[Scalar[T]](length=count_a + count_b, fill=Scalar[T](0))
     unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=a),
                   count=count_a)
-    unsafe_memcpy(dest=words.unsafe_ptr() + count_a,
+    unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(count_a),
                   src=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=b), count=count_b)
     return words^
 
@@ -851,7 +851,7 @@ def _warm_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if call[].device_count > 1 and call[].devices != 0:
         var ids = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].devices)
         for k in range(call[].device_count):  # driver-loop: over the plan's ranks (at most 64)
-            slot[].devices.append(ids[k])
+            slot[].devices.append(ids[unsafe_offset=k])
     var max_samples = 0
     if wanted == held:
         member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
@@ -927,7 +927,7 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
     wins and this call's copy is dropped (the door's export, pickle / save, runs with the GIL released: two of
     them on one state used to write the slot's `info` words and replace `forest` while the other copied out of
     it). After the install: one acquire load."""
-    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].readout_ready)))
+    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].readout_ready)))
     if Atomic.load[ordering=Ordering.ACQUIRE](ready) != 0:
         return
     var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -959,7 +959,7 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
     var max_samples = Int(info[1])
     forest.scalars = [offset, Float64(max_samples), Float64(slot[].n_features)]
     _ = info
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].run_lock)))
     shared_slot_lock(lock)
     if Atomic.load[ordering=Ordering.ACQUIRE](ready) == 0:
         slot[].offset = offset
@@ -1127,8 +1127,8 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
     var feature = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(1))
     var threshold = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(2))
     var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(3))
-    var lo = Int(offsets[u])
-    var nodes = Int(offsets[u + 1]) - lo
+    var lo = Int(offsets[unsafe_offset=u])
+    var nodes = Int(offsets[unsafe_offset=u + 1]) - lo
     if part == 0:
         var saved = fm_saved_words(1.0, False, False)
         var words = List[Float64](capacity=1 + len(saved))
@@ -1146,19 +1146,19 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
     elif part == 3 or part == 5:
         var out = List[Int32](length=nodes, fill=Int32(0))
         for i in range(nodes):  # small-loop(the tree's nodes, once per read)
-            var leaf = left[lo + i] < 0
+            var leaf = left[unsafe_offset=lo + i] < 0
             if part == 3:
-                out[i] = Int32(0) if leaf else feature[lo + i]
+                out[i] = Int32(0) if leaf else feature[unsafe_offset=lo + i]
             else:
-                out[i] = Int32(-1) if leaf else left[lo + i]
+                out[i] = Int32(-1) if leaf else left[unsafe_offset=lo + i]
         slot[].draw_list = out^
         call[].dst = MemberMatrix(Int(slot[].draw_list.unsafe_ptr()), 1, nodes, MEMBER_I32)
     else:
         var vals = List[Float32](length=nodes, fill=Float32(0))
         if part == 4:
             for i in range(nodes):  # small-loop(the tree's nodes, once per read)
-                if left[lo + i] >= 0:
-                    vals[i] = _below(threshold[lo + i])
+                if left[unsafe_offset=lo + i] >= 0:
+                    vals[i] = _below(threshold[unsafe_offset=lo + i])
         slot[].draw_f32 = vals^
         if part == 4:
             call[].dst = MemberMatrix(Int(slot[].draw_f32.unsafe_ptr()), 1, nodes, MEMBER_F32)
@@ -1222,12 +1222,12 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             raise Error("member ABI: the " + _NAME + " scalars block is three float64 words, or the five of its "
                 + "export (the tree count and the fit's rows after them)")
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        slot[].forest.scalars = [w[0], w[1], w[2]]
-        if count == 5 and w[4] >= 1.0:
+        slot[].forest.scalars = [w[unsafe_offset=0], w[unsafe_offset=1], w[unsafe_offset=2]]
+        if count == 5 and w[unsafe_offset=4] >= 1.0:
             # (lane w695b) the fit's row count a model file holds (its fit_rows member): estimators_samples_ and
             # estimators_features_ are regenerated from the seed over these rows at their read (`_draws_export`), as
             # the fitted state regenerates them; the reset above left 0 (a state imported without it has neither)
-            slot[].fit_rows = Int(w[4])
+            slot[].fit_rows = Int(w[unsafe_offset=4])
     elif block >= _B_OFFSETS and block <= _B_RIGHT and (
             (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
         # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.
@@ -1289,24 +1289,24 @@ def _new(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     if (call[].param_count != 13 and call[].param_count != 14) or not call[].params:
         raise Error("member ABI: an IsolationForest member takes thirteen parameters, or fourteen with warm_start")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    if w[0] != 0.0:
+    if w[unsafe_offset=0] != 0.0:
         raise Error("member ABI: unknown IsolationForest member kind")
     var r = IFRunRequest()
-    r.n_estimators = Int(w[1])
-    r.max_samples_mode = Int(w[2])
-    r.max_samples_int = Int(w[3])
-    r.max_samples_frac = w[4]
-    r.max_depth = Int(w[5])
-    r.max_features_mode = Int(w[6])
-    r.max_features_int = Int(w[7])
-    r.max_features_frac = w[8]
-    r.bootstrap = w[9] != 0.0
-    r.random_state = Int(w[10])
-    r.contamination_auto = w[11] != 0.0
-    r.contamination = w[12]
+    r.n_estimators = Int(w[unsafe_offset=1])
+    r.max_samples_mode = Int(w[unsafe_offset=2])
+    r.max_samples_int = Int(w[unsafe_offset=3])
+    r.max_samples_frac = w[unsafe_offset=4]
+    r.max_depth = Int(w[unsafe_offset=5])
+    r.max_features_mode = Int(w[unsafe_offset=6])
+    r.max_features_int = Int(w[unsafe_offset=7])
+    r.max_features_frac = w[unsafe_offset=8]
+    r.bootstrap = w[unsafe_offset=9] != 0.0
+    r.random_state = Int(w[unsafe_offset=10])
+    r.contamination_auto = w[unsafe_offset=11] != 0.0
+    r.contamination = w[unsafe_offset=12]
     if r.n_estimators < 1:
         raise Error("mojolearn IsolationForest: n_estimators must be at least 1, got " + String(r.n_estimators))
-    call[].state = _mint(r, call[].param_count == 14 and w[13] != 0.0)
+    call[].state = _mint(r, call[].param_count == 14 and w[unsafe_offset=13] != 0.0)
 
 
 def _isolation_forest_member(operation: Int, address: Int) raises -> Int:

@@ -35,7 +35,7 @@ def _flowsom_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # predict's X straight from the caller's rows, or a hand-off slot named by a negative word (lane w833)
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-            x_slot = ops.put_addr(a[0], max(p[0], 0) * max(p[1], 0))
+            x_slot = ops.put_addr(a[unsafe_offset=0], max(p[unsafe_offset=0], 0) * max(p[unsafe_offset=1], 0))
         flowsom_run(ops, operation, aa, pp, ff, x_slot)
         _ = ops^
         flowsom_answer(result, 0)

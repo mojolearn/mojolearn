@@ -403,7 +403,7 @@ def _width(e: Int, a: DW, b: DW, q: MIntPtr) -> CW:
 @always_inline
 def _held[WIDE: Bool](frame: Array[UInt64, 2 * LTI_FRAME_STATES], own: DW, at: Int) -> D64:
     comptime if WIDE:
-        return own[at]
+        return own[unsafe_offset=at]
     else:
         return frame[at]
 
@@ -411,7 +411,7 @@ def _held[WIDE: Bool](frame: Array[UInt64, 2 * LTI_FRAME_STATES], own: DW, at: I
 @always_inline
 def _hold[WIDE: Bool](mut frame: Array[UInt64, 2 * LTI_FRAME_STATES], own: DW, at: Int, v: D64):
     comptime if WIDE:
-        own[at] = v
+        own[unsafe_offset=at] = v
     else:
         frame[at] = v
 
@@ -440,7 +440,7 @@ def forced_block[WIDE: Bool](block: Int, a: DW, b: DW, q: MIntPtr, dst: DW, own:
     var frame = Array[UInt64, 2 * LTI_FRAME_STATES](fill=UInt64(0))
     comptime if WIDE:
         for i in range(s):  # the states
-            own[i] = D64_ZERO
+            own[unsafe_offset=i] = D64_ZERO
     var first = block * LTI_BLOCK
     for n in range(first, first + LTI_BLOCK, 2):  # the block's steps, in order (LTI_BLOCK is even)
         _advance[WIDE](frame, own, 0, s, a, b, s, m, n)
@@ -518,7 +518,7 @@ def state_response(e: Int, a: DW, c: DW, q: MIntPtr, own: DW) -> CW:
     if q.unsafe_load(1) != 0:
         var sc = sx_sincos(c.unsafe_load(e))
         z = CW(sc[1], sc[0])
-    var right = own + 2 * n
+    var right = own.unsafe_offset(2 * n)
     for i in range(n):  # the states
         cw_set(own, i, CW(dneg(a.unsafe_load((n - 1) * n + i)), D64_ZERO))
         cw_set(right, i, CW(a.unsafe_load(given + i), D64_ZERO))
@@ -718,7 +718,7 @@ def _dual_at(i: Int, a: DW, b: DW, q: MIntPtr) -> CW:
 def _dual_part(i: Int, a: DW, b: DW, q: MIntPtr) -> CW:
     """Sample i of the second window's part that is a dual window's: the dual times the comb's cross sum (b past q[1])."""
     var hop = Int(q.unsafe_load(1))
-    return cw_mul(_dual_at(i, a, b, q), cw_get(b + hop, i % hop))
+    return cw_mul(_dual_at(i, a, b, q), cw_get(b.unsafe_offset(hop), i % hop))
 
 
 @always_inline

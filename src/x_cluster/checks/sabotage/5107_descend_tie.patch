@@ -1,9 +1,9 @@
 --- a/x_cluster/bodies.mojo
 +++ b/x_cluster/bodies.mojo
 @@ -593,5 +593,5 @@
-         var r = Int(nodes[node * 3 + 1])
+         var r = Int(nodes[unsafe_offset=node * 3 + 1])
          var dl = sqeuclidean_rows(x, i * d, centers, l * d, d)
          var dr = sqeuclidean_rows(x, i * d, centers, r * d, d)
 -        node = r if dr < dl else l
 +        node = r if dr <= dl else l
-     labels[i] = nodes[node * 3 + 2]
+     labels[unsafe_offset=i] = nodes[unsafe_offset=node * 3 + 2]

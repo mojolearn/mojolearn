@@ -150,7 +150,7 @@ def kpss_rounds_kernel(
                 var hi = ftz(y.unsafe_load(base + t + 1))
                 var lo = ftz(y.unsafe_load(base + t))
                 x = ftz(hi - lo)
-            sh[t] = x
+            sh[unsafe_offset=t] = x
             acc = ftz(acc + x)
             t += KPSS_FUSED_TPB
         if r == 0:
@@ -159,15 +159,15 @@ def kpss_rounds_kernel(
                 bad = fb
         var s0 = ftz(pinned_block_sum[KPSS_FUSED_TPB](acc))
         if tid == 0:
-            word[0] = ftz(s0 * ratio)
+            word[unsafe_offset=0] = ftz(s0 * ratio)
         barrier()
-        var mean = ftz(word[0])
+        var mean = ftz(word[unsafe_offset=0])
         # 2. centring in place and s2A
         acc = Float32(0.0)
         t = tid
         while t < n:
-            var c = ftz(ftz(sh[t]) - mean)
-            sh[t] = c
+            var c = ftz(ftz(sh[unsafe_offset=t]) - mean)
+            sh[unsafe_offset=t] = c
             acc = ftz(identical_mul_add(c, c, acc))
             t += KPSS_FUSED_TPB
         var s2A = ftz(pinned_block_sum[KPSS_FUSED_TPB](acc))
@@ -176,11 +176,11 @@ def kpss_rounds_kernel(
         acc = Float32(0.0)
         t = tid
         while t < n:
-            var x0 = ftz(sh[t])
+            var x0 = ftz(sh[unsafe_offset=t])
             var cell = Float32(0.0)
             var k = 1
             while k <= lags and t < n - k:
-                var xk = ftz(sh[t + k])
+                var xk = ftz(sh[unsafe_offset=t + k])
                 var dp = ftz(x0 * xk)
                 var coeff = ftz(identical_mul_add(coeff_a, Float32(k), coeff_b))
                 cell = ftz(identical_mul_add(coeff, dp, cell))
@@ -196,13 +196,13 @@ def kpss_rounds_kernel(
         var local = Float32(0.0)
         var i = begin
         while i < end:
-            local = ftz(local + ftz(sh[i]))
+            local = ftz(local + ftz(sh[unsafe_offset=i]))
             i += 1
         var running = ftz(pinned_block_prefix_sum[KPSS_FUSED_TPB, exclusive=True](local))
         acc = Float32(0.0)
         i = begin
         while i < end:
-            running = ftz(running + ftz(sh[i]))
+            running = ftz(running + ftz(sh[unsafe_offset=i]))
             acc = ftz(identical_mul_add(running, running, acc))
             i += 1
         var eta = ftz(pinned_block_sum[KPSS_FUSED_TPB](acc))
@@ -214,9 +214,9 @@ def kpss_rounds_kernel(
             if r == 0:
                 stat0 = stat
                 flag0 = fl
-            word[1] = fl
+            word[unsafe_offset=1] = fl
         barrier()
-        var stationary = word[1] != Float32(0.0)
+        var stationary = word[unsafe_offset=1] != Float32(0.0)
         barrier()
         if stationary:
             chosen = r
@@ -271,9 +271,9 @@ def kpss_rounds(
         pval_threshold,
         grid_dim=(batch_size, 1, 1), block_dim=(KPSS_FUSED_TPB, 1, 1),
     )
-    ctx.enqueue_copy(dst_ptr=hbuf.unsafe_ptr() + total, src_buf=dout)
+    ctx.enqueue_copy(dst_ptr=hbuf.unsafe_ptr().unsafe_offset(total), src_buf=dout)
     ctx.synchronize()
-    var hp = hbuf.unsafe_ptr() + total
+    var hp = hbuf.unsafe_ptr().unsafe_offset(total)
     if rounds > 0:
         for i in range(batch_size):
             var at = Int(hp.unsafe_load(i * KPSS_PACK_W + 2))

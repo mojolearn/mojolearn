@@ -109,18 +109,18 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
                 raise Error("RuntimeError: h5ad function entry: the write_h5ad request layout differs")
             var wa = FnIntPtr(unsafe_from_address=aa)
             var wq = FnIntPtr(unsafe_from_address=pp)
-            var filepath = fn_text(wa[_WA_PATH], wq[_WQ_PATH_LEN])
+            var filepath = fn_text(wa[unsafe_offset=_WA_PATH], wq[unsafe_offset=_WQ_PATH_LEN])
             var options = H5adWriteOptions()
             var compression = String("")
             var compression_given = fn_given(wq, _WQ_COMPRESSION_GIVEN)
             if compression_given:
-                compression = fn_text(wa[_WA_COMPRESSION], wq[_WQ_COMPRESSION_LEN])
-            options.level = h5ad_compression_level(compression, compression_given, wq[_WQ_OPTS],
+                compression = fn_text(wa[unsafe_offset=_WA_COMPRESSION], wq[unsafe_offset=_WQ_COMPRESSION_LEN])
+            options.level = h5ad_compression_level(compression, compression_given, wq[unsafe_offset=_WQ_OPTS],
                                                    fn_given(wq, _WQ_OPTS_GIVEN))
             if fn_given(wq, _WQ_AS_DENSE_GIVEN):
-                options.as_dense = h5ad_as_dense(_keys(wa[_WA_AS_DENSE], wq[_WQ_AS_DENSE_LEN], wq[_WQ_AS_DENSE_COUNT]))
-            options.convert = wq[_WQ_CONVERT] != 0
-            h5ad_write_container(filepath, wq[_WQ_ADATA], options)
+                options.as_dense = h5ad_as_dense(_keys(wa[unsafe_offset=_WA_AS_DENSE], wq[unsafe_offset=_WQ_AS_DENSE_LEN], wq[unsafe_offset=_WQ_AS_DENSE_COUNT]))
+            options.convert = wq[unsafe_offset=_WQ_CONVERT] != 0
+            h5ad_write_container(filepath, wq[unsafe_offset=_WQ_ADATA], options)
             if result:
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
@@ -130,11 +130,11 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var q = FnIntPtr(unsafe_from_address=pp)
         if operation != _OP_READ_H5AD:
             raise Error("RuntimeError: unknown h5ad function " + String(operation))
-        var path = fn_text(a[_A_PATH], q[_Q_PATH_LEN])
+        var path = fn_text(a[unsafe_offset=_A_PATH], q[unsafe_offset=_Q_PATH_LEN])
         var given = fn_given(q, _Q_KEYS_GIVEN)
         var keys = List[String]()
         if given:
-            keys = _keys(a[_A_KEYS], q[_Q_KEYS_LEN], q[_Q_KEYS_COUNT])
+            keys = _keys(a[unsafe_offset=_A_KEYS], q[unsafe_offset=_Q_KEYS_LEN], q[unsafe_offset=_Q_KEYS_COUNT])
         # (audit lane w630a: the plan before the member, so a refusal of the route can leave no minted container)
         var plan = scd_route(SCD_FAMILY, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
         var member = scd_mint(scd_from_h5ad(h5ad_read(path, keys, not given)))
@@ -142,8 +142,8 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var handle = member_state_output_mint_plain(SCD_FAMILY, SCD_KIND_DATA, member, -1, plan, List[Int]())
         var data = field_bytes(2, MEMBER_I64)
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
-        p[0] = Int64(SCD_FAMILY)
-        p[1] = Int64(handle)
+        p[unsafe_offset=0] = Int64(SCD_FAMILY)
+        p[unsafe_offset=1] = Int64(handle)
         var fields = List[ResultArray]()
         fields.append(ResultArray(String("adata"), MEMBER_I64, 1, 2, 0, data^))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields_mint(fields^)

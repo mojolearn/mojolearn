@@ -80,7 +80,7 @@ def gpu_corpus_nl_flag_kernel(text: U8P, m: Int64, flag: I32P):
     """One thread per byte: 1 at a 0x0A, else 0."""
     var b = _gtid()
     if b < Int(m):
-        flag.unsafe_store(b, Int32(1) if text[b] == UInt8(0x0A) else Int32(0))
+        flag.unsafe_store(b, Int32(1) if text[unsafe_offset=b] == UInt8(0x0A) else Int32(0))
 
 
 def gpu_corpus_next_kernel(cuts: I64P, ncuts: Int64, m: Int64, width: Int64, pfx: I32P, nlpos: I32P, nxt: I32P):
@@ -96,15 +96,15 @@ def gpu_corpus_next_kernel(cuts: I64P, ncuts: Int64, m: Int64, width: Int64, pfx
         return
     var b = mm
     for k in range(Int(ncuts)):  # small-loop(at most ten sorted split points)
-        var c = Int(cuts[k])
+        var c = Int(cuts[unsafe_offset=k])
         if c > i:
             b = c
             break
     var stop = min(i + Int(width), b)
     if stop < b:
-        var c = Int(pfx[stop])
+        var c = Int(pfx[unsafe_offset=stop])
         if c > 0:
-            var cut = Int(nlpos[c - 1])
+            var cut = Int(nlpos[unsafe_offset=c - 1])
             if cut >= i:
                 stop = cut + 1
     nxt.unsafe_store(i, Int32(stop))
@@ -113,7 +113,7 @@ def gpu_corpus_next_kernel(cuts: I64P, ncuts: Int64, m: Int64, width: Int64, pfx
 def gpu_corpus_count32_kernel(counts: I64P, c32: I32P, ndocs: Int64):
     var d = _gtid()
     if d < Int(ndocs):
-        c32.unsafe_store(d, Int32(Int(counts[d])))
+        c32.unsafe_store(d, Int32(Int(counts[unsafe_offset=d])))
 
 
 def gpu_corpus_bounds_kernel(points: I64P, npoints: Int64, offs: I64P, ndocs: Int64, cpfx: I32P, bounds: I64P):
@@ -123,28 +123,28 @@ def gpu_corpus_bounds_kernel(points: I64P, npoints: Int64, offs: I64P, ndocs: In
     var j = _gtid()
     if j >= Int(npoints):
         return
-    var p = points[j]
+    var p = points[unsafe_offset=j]
     var lo = 0
     var hi = Int(ndocs)
     while lo < hi:
         var mid = (lo + hi) // 2
-        if offs[mid] < p:
+        if offs[unsafe_offset=mid] < p:
             lo = mid + 1
         else:
             hi = mid
-    bounds.unsafe_store(j, Int64(Int(cpfx[lo])) if offs[lo] == p else Int64(0))
+    bounds.unsafe_store(j, Int64(Int(cpfx[unsafe_offset=lo])) if offs[unsafe_offset=lo] == p else Int64(0))
 
 
 def gpu_corpus_stats_kernel(packed: I32P, st: I32P, cap: Int64, ist: I32P):
     """One thread per id slot: the largest id (atomic max) and the ids above 255 (atomic count)
     over the st[S_TOTAL] ids written; integer atomics, so the order threads run in moves nothing."""
     var i = _gtid()
-    if i >= Int(cap) or i >= Int(st[S_TOTAL]):
+    if i >= Int(cap) or i >= Int(st[unsafe_offset=S_TOTAL]):
         return
-    var v = packed[i]
+    var v = packed[unsafe_offset=i]
     _ = Atomic.max(ist, v)
     if v > Int32(255):
-        _ = Atomic.fetch_add(ist + 1, Int32(1))
+        _ = Atomic.fetch_add(ist.unsafe_offset(1), Int32(1))
 
 
 # ------------------------------------------------------------------ orchestration
@@ -342,7 +342,7 @@ def corpus_gpu_encode(
     var raw = List[UInt8](unsafe_uninit_length=max(ranks_bytes, 0))
     var src = U8P(unsafe_from_address=ranks_addr)
     for k in range(ranks_bytes):  # driver-loop: over the rank text bytes, once per call (admission)
-        raw[k] = src[k]
+        raw[k] = src[unsafe_offset=k]
     var text = String(StringSlice(unsafe_from_utf8=Span(raw)))
     var tok = BpeTokenizer(parse_rank_table(text, "<rank text>"), builtin_unicode_classes())
     var ctx = bpe_gpu_ctx()
@@ -419,7 +419,7 @@ def _words(address: Int, count: Int) -> List[Int64]:
     var source = I64P(unsafe_from_address=address)
     var words = List[Int64](capacity=count)
     for k in range(count):  # small-loop(at most ten split points)
-        words.append(source[k])
+        words.append(source[unsafe_offset=k])
     return words^
 
 
@@ -448,56 +448,56 @@ def _corpus_gpu_entry_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var value = 0
         if op == TOK_GPU_OP_CORPUS_TRAIN:
-            if na != 4 or np != 6 or p[1] < 0:
+            if na != 4 or np != 6 or p[unsafe_offset=1] < 0:
                 raise Error("tokenizer gpu entry: corpus train takes 4 addresses and 6 words")
-            value = corpus_gpu_train(a[0], p[0], _words(a[1], p[1]), p[2], p[3], p[4], a[2], p[5], a[3])
+            value = corpus_gpu_train(a[unsafe_offset=0], p[unsafe_offset=0], _words(a[unsafe_offset=1], p[unsafe_offset=1]), p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=2], p[unsafe_offset=5], a[unsafe_offset=3])
         elif op == TOK_GPU_OP_CORPUS_ENCODE:
-            if na != 6 or np != 4 or p[1] < 0:
+            if na != 6 or np != 4 or p[unsafe_offset=1] < 0:
                 raise Error("tokenizer gpu entry: corpus encode takes 6 addresses and 4 words")
-            value = corpus_gpu_encode(a[0], p[0], _words(a[1], p[1]), p[2], a[2], p[3], a[3], a[4], a[5])
+            value = corpus_gpu_encode(a[unsafe_offset=0], p[unsafe_offset=0], _words(a[unsafe_offset=1], p[unsafe_offset=1]), p[unsafe_offset=2], a[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5])
         elif op == TOK_GPU_OP_VOCAB_CUT:
             # `models.tokenizer.pretokenize(device="gpu")` (lane vdl-pretok): the pattern code is
             # admitted here for every n (the device cut only reads it when there are bytes).
-            if na != 2 or np != 2 or p[0] < 0 or not a[1]:
+            if na != 2 or np != 2 or p[unsafe_offset=0] < 0 or not a[unsafe_offset=1]:
                 raise Error("tokenizer gpu entry: vocab cut takes 2 addresses and 2 words")
-            if p[0] > CORPUS_GPU_MAX_BYTES:
-                raise Error("tokenizer gpu entry: vocab cut of " + String(p[0]) + " bytes is above the device's int32 positions")
-            if p[1] != PATTERN_SPACE_LED and p[1] != PATTERN_CASELESS_DIGITS3 and p[1] != PATTERN_CASELESS_DIGIT1:
-                raise Error("tokenizer gpu entry: vocab cut: unknown pattern code " + String(p[1]))
-            value = pretokenize_gpu_into(a[0], p[0], p[1], a[1])
+            if p[unsafe_offset=0] > CORPUS_GPU_MAX_BYTES:
+                raise Error("tokenizer gpu entry: vocab cut of " + String(p[unsafe_offset=0]) + " bytes is above the device's int32 positions")
+            if p[unsafe_offset=1] != PATTERN_SPACE_LED and p[unsafe_offset=1] != PATTERN_CASELESS_DIGITS3 and p[unsafe_offset=1] != PATTERN_CASELESS_DIGIT1:
+                raise Error("tokenizer gpu entry: vocab cut: unknown pattern code " + String(p[unsafe_offset=1]))
+            value = pretokenize_gpu_into(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], a[unsafe_offset=1])
         elif op == TOK_GPU_OP_BPE_LOAD:
             # `BpeTokenizer(device="gpu")` (lane FW-LM2 wave 6: the former by-name bpe_gpu_* functions)
             if na != 1 or np != 1:
                 raise Error("tokenizer gpu entry: bpe load takes 1 address and 1 word")
-            value = bpe_gpu_handle_load(a[0], p[0])
+            value = bpe_gpu_handle_load(a[unsafe_offset=0], p[unsafe_offset=0])
         elif op == TOK_GPU_OP_BPE_ENCODE:
             if na != 5 or np != 4:
                 raise Error("tokenizer gpu entry: bpe encode takes 5 addresses and 4 words")
-            value = bpe_gpu_handle_encode(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] != 0)
+            value = bpe_gpu_handle_encode(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0)
         elif op == TOK_GPU_OP_BPE_DECODE:
             if na != 5 or np != 3:
                 raise Error("tokenizer gpu entry: bpe decode takes 5 addresses and 3 words")
-            value = bpe_gpu_handle_decode(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2])
+            value = bpe_gpu_handle_decode(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         elif op == TOK_GPU_OP_BPE_FREE:
             if na != 1:
                 raise Error("tokenizer gpu entry: bpe free takes 1 address")
-            bpe_gpu_handle_free(a[0])
+            bpe_gpu_handle_free(a[unsafe_offset=0])
         elif op == TOK_GPU_OP_BPE_TRAIN:
             if na != 2 or np != 4:
                 raise Error("tokenizer gpu entry: bpe train takes 2 addresses and 4 words")
-            value = bpe_gpu_trained_train(a[0], a[1], p[0], p[1], p[2], p[3])
+            value = bpe_gpu_trained_train(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
         elif op == TOK_GPU_OP_BPE_TRAINED_SIZES:
-            if na != 2 or not a[1]:
+            if na != 2 or not a[unsafe_offset=1]:
                 raise Error("tokenizer gpu entry: bpe trained sizes takes 2 addresses")
-            value = bpe_gpu_trained_sizes(a[0], a[1])
+            value = bpe_gpu_trained_sizes(a[unsafe_offset=0], a[unsafe_offset=1])
         elif op == TOK_GPU_OP_BPE_TRAINED_COPY:
             if na != 5:
                 raise Error("tokenizer gpu entry: bpe trained copy takes 5 addresses")
-            value = bpe_gpu_trained_copy(a[0], a[1], a[2], a[3], a[4])
+            value = bpe_gpu_trained_copy(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4])
         elif op == TOK_GPU_OP_BPE_TRAINED_FREE:
             if na != 1:
                 raise Error("tokenizer gpu entry: bpe trained free takes 1 address")
-            bpe_gpu_trained_free(a[0])
+            bpe_gpu_trained_free(a[unsafe_offset=0])
         else:
             raise Error("tokenizer gpu entry: unknown operation " + String(op))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

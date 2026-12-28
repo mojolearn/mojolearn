@@ -262,7 +262,7 @@ def sp_order_quantile_unit(t: Int, f: FP, q: IP):
         var at = p(q, 4) + ORDER_PICK_WORDS * j
         r = order_pick_value(f, S, ldi(f, at), ldi(f, at + 1), raw(f, at + 2), raw(f, at + 3), ldi(f, at + 4))
     else:
-        var w = f.bitcast[UInt32]()
+        var w = f.unsafe_bitcast[UInt32]()
         var qb = (UInt64(w.unsafe_load(p(q, 4) + 2 * j)) << 32) | UInt64(w.unsafe_load(p(q, 4) + 2 * j + 1))
         r = order_quantile(f, S, m, qb, mode & ORDER_METHOD_MASK)
     if is_nan(r):

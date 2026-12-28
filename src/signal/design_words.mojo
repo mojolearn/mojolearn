@@ -201,13 +201,13 @@ def cw_is_real(a: CW) -> Bool:
 
 @always_inline
 def cw_get(v: DW, i: Int) -> CW:
-    return CW(v[2 * i], v[2 * i + 1])
+    return CW(v[unsafe_offset=2 * i], v[unsafe_offset=2 * i + 1])
 
 
 @always_inline
 def cw_set(v: DW, i: Int, c: CW):
-    v[2 * i] = c.re
-    v[2 * i + 1] = c.im
+    v[unsafe_offset=2 * i] = c.re
+    v[unsafe_offset=2 * i + 1] = c.im
 
 
 # ---------------------------------------------------------------- the twiddle rule (x_fft/fft_plan.mojo)
@@ -435,8 +435,8 @@ def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p
     var m = dsub(dfrom_int(i), alpha)
     var v = D64_ZERO
     for b in range(ne // 2):  # the bands, in order
-        var left = edges[2 * b]
-        var right = edges[2 * b + 1]
+        var left = edges[unsafe_offset=2 * b]
+        var right = edges[unsafe_offset=2 * b + 1]
         v = dadd(v, dmul(right, _dsinc(dmul(right, m))))
         v = dsub(v, dmul(left, _dsinc(dmul(left, m))))
     return dmul(v, win_value_unit(i, code, p0, p1, count, center_none, numtaps, sym))
@@ -446,8 +446,8 @@ def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p
 def fir_scale_frequency(edges: DW) -> D64:
     """The frequency firwin's scale holds at unity gain: 0 for a lowpass first band, 1 (Nyquist) for a band reaching
     it, else the first band's centre."""
-    var left = edges[0]
-    var right = edges[1]
+    var left = edges[unsafe_offset=0]
+    var right = edges[unsafe_offset=1]
     if deq(left, D64_ZERO):
         return D64_ZERO
     if deq(right, D64_ONE):
@@ -459,14 +459,14 @@ def fir_scale_frequency(edges: DW) -> D64:
 def fir_gain_unit(i: Int, numtaps: Int, h: DW, sf: D64) -> D64:
     var alpha = dmul(D64_HALF, dfrom_int(numtaps - 1))
     var m = dsub(dfrom_int(i), alpha)
-    return dmul(h[i], dcospi(dmul(m, sf)))
+    return dmul(h[unsafe_offset=i], dcospi(dmul(m, sf)))
 
 
 def fir_gain_sum(g: DW, numtaps: Int) -> D64:
     """The gain: the terms added in ascending tap order (one unit: a pass over the numtaps words)."""
     var s = D64_ZERO
     for i in range(numtaps):  # the gain sum, ascending
-        s = dadd(s, g[i])
+        s = dadd(s, g[unsafe_offset=i])
     return s
 
 
@@ -568,7 +568,7 @@ def poly_into(roots: DW, n: Int, a: DW, dst: DW, scale: D64, scaled: Bool):
     `scaled`."""
     poly_build(roots, n, a)
     for i in range(n + 1):  # the coefficients
-        dst[i] = dmul(scale, a[2 * i]) if scaled else a[2 * i]
+        dst[unsafe_offset=i] = dmul(scale, a[unsafe_offset=2 * i]) if scaled else a[unsafe_offset=2 * i]
 
 
 @always_inline
@@ -619,7 +619,7 @@ def _cplxreal(v: DW, n: Int, w: DW, zr: DW, zp: DW, zn: DW, mut count: Int) -> I
     var start = 0
     while start < npos:  # the runs of (approximately) the same real part
         var stop = start + 1
-        while stop < npos and dle(dsub(zp[2 * stop], zp[2 * (stop - 1)]), dmul(tol, cw_abs(cw_get(zp, stop - 1)))):
+        while stop < npos and dle(dsub(zp[unsafe_offset=2 * stop], zp[unsafe_offset=2 * (stop - 1)]), dmul(tol, cw_abs(cw_get(zp, stop - 1)))):
             stop += 1
         if stop - start > 1:
             _stable_sort(zp, start, stop, False)
@@ -728,10 +728,10 @@ def _section(sos: DW, si: Int, zz: DW, nzz: Int, pp: DW, npp: Int, a: DW, coef: 
     """scipy's _single_zpksos(z, p, 1) into row si: b right-aligned in words 0..2, a in 3..5."""
     poly_into(zz, nzz, a, coef, D64_ONE, False)
     for i in range(nzz + 1):  # the numerator
-        sos[si * 6 + 3 - (nzz + 1) + i] = coef[i]
+        sos[unsafe_offset=si * 6 + 3 - (nzz + 1) + i] = coef[unsafe_offset=i]
     poly_into(pp, npp, a, coef, D64_ONE, False)
     for i in range(npp + 1):  # the denominator
-        sos[si * 6 + 6 - (npp + 1) + i] = coef[i]
+        sos[unsafe_offset=si * 6 + 6 - (npp + 1) + i] = coef[unsafe_offset=i]
 
 
 def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int, ws: DW, mut nsec: Int,
@@ -744,23 +744,23 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
     var nz = nz_in
     var np = np_in
     var w = ws
-    var t1 = ws + 2 * r
-    var t2 = ws + 4 * r
-    var t3 = ws + 6 * r
-    var poly = ws + 8 * r
-    var sz = poly + 2 * (r + 1)
-    var sp = sz + 4
-    var coef = sp + 4
+    var t1 = ws.unsafe_offset(2 * r)
+    var t2 = ws.unsafe_offset(4 * r)
+    var t3 = ws.unsafe_offset(6 * r)
+    var poly = ws.unsafe_offset(8 * r)
+    var sz = poly.unsafe_offset(2 * (r + 1))
+    var sp = sz.unsafe_offset(4)
+    var coef = sp.unsafe_offset(4)
     if nz == 0 and np == 0:
         nsec = 1
         for i in range(6):  # the one section's words
-            sos[i] = D64_ZERO
+            sos[unsafe_offset=i] = D64_ZERO
         if analog:
-            sos[2] = k
-            sos[5] = D64_ONE
+            sos[unsafe_offset=2] = k
+            sos[unsafe_offset=5] = D64_ONE
         else:
-            sos[0] = k
-            sos[3] = D64_ONE
+            sos[unsafe_offset=0] = k
+            sos[unsafe_offset=3] = D64_ONE
         return DS_OK
     var minimal = pairing == ZP_MINIMAL
     if minimal and np < nz:
@@ -792,7 +792,7 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
         return st
     np = cp
     for i in range(6 * nsec):  # the table's words
-        sos[i] = D64_ZERO
+        sos[unsafe_offset=i] = D64_ZERO
     var si = nsec - 1
     while si >= 0:  # the sections, the "worst" poles last (serial by nature: each pairing reads what the last left)
         var worst = _idx_worst_of(p, np, analog)
@@ -873,7 +873,7 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
                 _section(sos, si, sz, 0, sp, 2, poly, coef)
         si -= 1
     for i in range(3):  # the gain in the first section
-        sos[i] = dmul(sos[i], k)
+        sos[unsafe_offset=i] = dmul(sos[unsafe_offset=i], k)
     return DS_OK
 
 
@@ -909,13 +909,13 @@ def zpk2sos_unit(x: DW, nz: Int, np: Int, pairing: Int, analog: Bool, dst: DW, w
     complex), p (np complex), k; dst = [n_sections], then n_sections x 6 words (6 r reserved). The status."""
     var r = zpk2sos_slots(nz, np)
     var z = ws
-    var p = ws + 2 * r
+    var p = ws.unsafe_offset(2 * r)
     for i in range(2 * r):  # the copies, zero-filled past the roots
-        z[i] = x[i] if i < 2 * nz else D64_ZERO
-        p[i] = x[2 * nz + i] if i < 2 * np else D64_ZERO
+        z[unsafe_offset=i] = x[unsafe_offset=i] if i < 2 * nz else D64_ZERO
+        p[unsafe_offset=i] = x[unsafe_offset=2 * nz + i] if i < 2 * np else D64_ZERO
     var nsec = 0
-    var st = zpk2sos_words(z, nz, p, np, x[2 * nz + 2 * np], dst + 1, r, ws + 4 * r, nsec, pairing, analog)
-    dst[0] = UInt64(nsec)
+    var st = zpk2sos_words(z, nz, p, np, x[unsafe_offset=2 * nz + 2 * np], dst.unsafe_offset(1), r, ws.unsafe_offset(4 * r), nsec, pairing, analog)
+    dst[unsafe_offset=0] = UInt64(nsec)
     return st
 
 
@@ -930,16 +930,16 @@ def zpk2tf_ws_words(nz: Int, np: Int) -> Int:
 def roots_conjugate(v: DW, n: Int, tmp: DW) -> Bool:
     """numpy.poly's test that roots v[0:n] come in conjugate pairs (module note); tmp: n words."""
     for i in range(n):  # the imaginary parts
-        tmp[i] = v[2 * i + 1]
+        tmp[unsafe_offset=i] = v[unsafe_offset=2 * i + 1]
     for i in range(1, n):  # insertion sort, ascending (a filter has a few dozen roots at most)
-        var x = tmp[i]
+        var x = tmp[unsafe_offset=i]
         var j = i - 1
-        while j >= 0 and dgt(tmp[j], x):  # the insertion walk
-            tmp[j + 1] = tmp[j]
+        while j >= 0 and dgt(tmp[unsafe_offset=j], x):  # the insertion walk
+            tmp[unsafe_offset=j + 1] = tmp[unsafe_offset=j]
             j -= 1
-        tmp[j + 1] = x
+        tmp[unsafe_offset=j + 1] = x
     for i in range(n):  # sort(im) == sort(-im), i.e. reversed and negated
-        if not deq(tmp[i], dneg(tmp[n - 1 - i])):
+        if not deq(tmp[unsafe_offset=i], dneg(tmp[unsafe_offset=n - 1 - i])):
             return False
     return True
 
@@ -948,54 +948,54 @@ def roots_conjugate(v: DW, n: Int, tmp: DW) -> Bool:
 def zpk2tf_unit(u: Int, x: DW, rows: Int, nz: Int, np: Int, nk: Int, dst: DW, ws: DW):
     """Unit u < rows: numerator row u (k_u numpy.poly(z_u)); unit rows: the denominator numpy.poly(p). Its complex
     flag and its coefficients into dst (module note); a real result has +0 imaginary words."""
-    var w = ws + u * zpk2tf_ws_words(nz, np)
+    var w = ws.unsafe_offset(u * zpk2tf_ws_words(nz, np))
     var m = max(nz, np)
-    var tmp = w + 2 * (m + 1)
+    var tmp = w.unsafe_offset(2 * (m + 1))
     var den = u == rows
     var n = np if den else nz
     # the offset is chosen (a scalar), then one pointer is made: no conditional expression between two pointers (lane
     # nf-integrate-1, the Metal pointer-select defect)
-    var roots = x + (2 * rows * nz if den else 2 * u * nz)
+    var roots = x.unsafe_offset(2 * rows * nz if den else 2 * u * nz)
     poly_build(roots, n, w)
     var cplx = not roots_conjugate(roots, n, tmp)
-    dst[u] = UInt64(1 if cplx else 0)
+    dst[unsafe_offset=u] = UInt64(1 if cplx else 0)
     var at = (rows + 1) + (2 * rows * (nz + 1) if den else 2 * u * (nz + 1))
     var k = D64_ONE
     if not den:
-        k = x[2 * rows * nz + 2 * np + (u if nk > 1 else 0)]
+        k = x[unsafe_offset=2 * rows * nz + 2 * np + (u if nk > 1 else 0)]
     for i in range(n + 1):  # the coefficients
-        var re = w[2 * i]
-        var im = w[2 * i + 1]
+        var re = w[unsafe_offset=2 * i]
+        var im = w[unsafe_offset=2 * i + 1]
         if den:
-            dst[at + 2 * i] = re
-            dst[at + 2 * i + 1] = im if cplx else D64_ZERO
+            dst[unsafe_offset=at + 2 * i] = re
+            dst[unsafe_offset=at + 2 * i + 1] = im if cplx else D64_ZERO
         elif cplx:
-            dst[at + 2 * i] = dmul(re, k)
-            dst[at + 2 * i + 1] = dmul(im, k)
+            dst[unsafe_offset=at + 2 * i] = dmul(re, k)
+            dst[unsafe_offset=at + 2 * i + 1] = dmul(im, k)
         else:
-            dst[at + 2 * i] = dmul(k, re)
-            dst[at + 2 * i + 1] = D64_ZERO
+            dst[unsafe_offset=at + 2 * i] = dmul(k, re)
+            dst[unsafe_offset=at + 2 * i + 1] = D64_ZERO
 
 
 @always_inline
 def sos2tf_unit(which: Int, sos: DW, nsec: Int, dst: DW):
     """Unit 0: b, unit 1: a (module note) into dst[2 + which (2 nsec + 1) ..], its length into dst[which]."""
-    var acc = dst + 2 + which * (2 * nsec + 1)
-    acc[0] = D64_ONE
+    var acc = dst.unsafe_offset(2).unsafe_offset(which * (2 * nsec + 1))
+    acc[unsafe_offset=0] = D64_ONE
     var length = 1
     for s in range(nsec):  # driver-loop: over the sections, in order
         # the accumulated factor stripped of its leading zeros (scipy's _poly1d of a1)
         var lead = 0
-        while lead < length - 1 and deq(acc[lead], D64_ZERO):  # the leading zeros
+        while lead < length - 1 and deq(acc[unsafe_offset=lead], D64_ZERO):  # the leading zeros
             lead += 1
         if lead > 0:
             for i in range(length - lead):  # the shift down
-                acc[i] = acc[i + lead]
+                acc[unsafe_offset=i] = acc[unsafe_offset=i + lead]
             length -= lead
         # the section's factor, stripped the same way (all zeros: [0])
-        var c0 = sos[6 * s + 3 * which]
-        var c1 = sos[6 * s + 3 * which + 1]
-        var c2 = sos[6 * s + 3 * which + 2]
+        var c0 = sos[unsafe_offset=6 * s + 3 * which]
+        var c1 = sos[unsafe_offset=6 * s + 3 * which + 1]
+        var c2 = sos[unsafe_offset=6 * s + 3 * which + 2]
         var lc = 3
         if deq(c0, D64_ZERO):
             c0 = c1
@@ -1012,11 +1012,11 @@ def sos2tf_unit(which: Int, sos: DW, nsec: Int, dst: DW):
                 var j = i - mm
                 if j >= 0 and j < length:
                     var c = c0 if mm == 0 else (c1 if mm == 1 else c2)
-                    v = dadd(v, dmul(acc[j], c))
-            acc[i] = v
+                    v = dadd(v, dmul(acc[unsafe_offset=j], c))
+            acc[unsafe_offset=i] = v
             i -= 1
         length = new_len
-    dst[which] = UInt64(length)
+    dst[unsafe_offset=which] = UInt64(length)
 
 
 # Lane w752 (2026-12-23): the three steps of `iir_unit` (the analog prototype, the change of band, the bilinear transform)
@@ -1160,12 +1160,12 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: 
     # form (nvc1-0001 signal_check, design kind 3). One pass of at most 4 + 4 r words, once per design; no loop
     # over designs reaches it.
     for i in range(iir_out_words(order, form)):  # the output words, once per design
-        dst[i] = D64_ZERO
+        dst[unsafe_offset=i] = D64_ZERO
     var z = ws
-    var p = ws + 2 * r
-    var scratch = ws + 4 * r
+    var p = ws.unsafe_offset(2 * r)
+    var scratch = ws.unsafe_offset(4 * r)
     var t1 = scratch
-    var t2 = scratch + 2 * r
+    var t2 = scratch.unsafe_offset(2 * r)
     var nz = 0
     var np = 0
     var k = D64_ONE
@@ -1184,26 +1184,26 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: 
     # the bilinear transform (fs = 2)
     if not analog:
         iir_to_digital(D64_TWO, z, p, nz, np, k)
-    dst[0] = UInt64(DS_OK)
+    dst[unsafe_offset=0] = UInt64(DS_OK)
     if form == IIR_ZPK:
-        dst[1] = UInt64(nz)
-        dst[2] = UInt64(np)
-        dst[3] = k
+        dst[unsafe_offset=1] = UInt64(nz)
+        dst[unsafe_offset=2] = UInt64(np)
+        dst[unsafe_offset=3] = k
         for i in range(2 * nz):  # the zeros' words
-            dst[4 + i] = z[i]
+            dst[unsafe_offset=4 + i] = z[unsafe_offset=i]
         for i in range(2 * np):  # the poles' words
-            dst[4 + 2 * nz + i] = p[i]
+            dst[unsafe_offset=4 + 2 * nz + i] = p[unsafe_offset=i]
         return
     if form == IIR_BA:
-        dst[1] = UInt64(nz + 1)
-        dst[2] = UInt64(np + 1)
-        poly_into(z, nz, scratch, dst + 3, k, True)
-        poly_into(p, np, scratch, dst + 3 + nz + 1, D64_ONE, False)
+        dst[unsafe_offset=1] = UInt64(nz + 1)
+        dst[unsafe_offset=2] = UInt64(np + 1)
+        poly_into(z, nz, scratch, dst.unsafe_offset(3), k, True)
+        poly_into(p, np, scratch, dst.unsafe_offset(3).unsafe_offset(nz).unsafe_offset(1), D64_ONE, False)
         return
     var nsec = 0
-    var st = zpk2sos_words(z, nz, p, np, k, dst + 2, r, scratch, nsec)
-    dst[0] = UInt64(st)
-    dst[1] = UInt64(nsec)
+    var st = zpk2sos_words(z, nz, p, np, k, dst.unsafe_offset(2), r, scratch, nsec)
+    dst[unsafe_offset=0] = UInt64(st)
+    dst[unsafe_offset=1] = UInt64(nsec)
 
 
 # ---------------------------------------------------------------- lfilter_zi, sosfilt_zi
@@ -1219,7 +1219,7 @@ def dnorm(v: D64, a0: D64) -> D64:
 def lzi_start(a: DW, la: Int) -> Int:
     """The first nonzero `a` coefficient (the last one if all are zero): scipy strips a's leading zeros."""
     var start = 0
-    while start < la - 1 and deq(a[start], D64_ZERO):  # a's leading zeros
+    while start < la - 1 and deq(a[unsafe_offset=start], D64_ZERO):  # a's leading zeros
         start += 1
     return start
 
@@ -1229,45 +1229,45 @@ def lzi_unit(b: DW, lb: Int, a: DW, la: Int, dst: DW) -> Int:
     nonzero a and padded to n = max(len(a), len(b)); dst receives L = n - 1 words. Returns DS_OK, DS_NO_A or
     DS_POLE_AT_ONE. One unit (serial by nature: each state reads the last)."""
     var start = lzi_start(a, la)
-    if la == 0 or deq(a[start], D64_ZERO):
+    if la == 0 or deq(a[unsafe_offset=start], D64_ZERO):
         return DS_NO_A
-    var a0 = a[start]
+    var a0 = a[unsafe_offset=start]
     var na = la - start
     var n = max(na, lb)
     var big_l = n - 1
     if big_l == 0:
         return DS_OK
-    var b0 = dnorm(b[0], a0) if lb > 0 else D64_ZERO
+    var b0 = dnorm(b[unsafe_offset=0], a0) if lb > 0 else D64_ZERO
     var sb = D64_ZERO
     for i in range(big_l):  # the states; sum(B) ascending
-        var bi = dnorm(b[i + 1], a0) if i + 1 < lb else D64_ZERO
-        var ai = dnorm(a[start + i + 1], a0) if i + 1 < na else D64_ZERO
+        var bi = dnorm(b[unsafe_offset=i + 1], a0) if i + 1 < lb else D64_ZERO
+        var ai = dnorm(a[unsafe_offset=start + i + 1], a0) if i + 1 < na else D64_ZERO
         sb = dadd(sb, dsub(bi, dmul(ai, b0)))
     var sa = D64_ZERO
     for i in range(n):  # sum(a) ascending
-        sa = dadd(sa, dnorm(a[start + i], a0) if i < na else D64_ZERO)
+        sa = dadd(sa, dnorm(a[unsafe_offset=start + i], a0) if i < na else D64_ZERO)
     if deq(sa, D64_ZERO):
         return DS_POLE_AT_ONE
     var z0 = ddiv(sb, sa)
-    dst[0] = z0
+    dst[unsafe_offset=0] = z0
     var cur = z0
     for i in range(big_l - 1):  # the states (serial by nature)
-        var bi = dnorm(b[i + 1], a0) if i + 1 < lb else D64_ZERO
-        var ai = dnorm(a[start + i + 1], a0) if i + 1 < na else D64_ZERO
+        var bi = dnorm(b[unsafe_offset=i + 1], a0) if i + 1 < lb else D64_ZERO
+        var ai = dnorm(a[unsafe_offset=start + i + 1], a0) if i + 1 < na else D64_ZERO
         cur = dsub(dadd(dmul(ai, z0), cur), dsub(bi, dmul(ai, b0)))
-        dst[i + 1] = cur
+        dst[unsafe_offset=i + 1] = cur
     return DS_OK
 
 
 @always_inline
 def szi_section_unit(s: Int, sos: DW, dst: DW, ratio: DW, status: DW):
     """Section s of sosfilt_zi: its lfilter_zi (two words, unscaled) and sum(b) / sum(a) of its raw words."""
-    var b = sos + 6 * s
-    var a = sos + 6 * s + 3
-    dst[2 * s] = D64_ZERO
-    dst[2 * s + 1] = D64_ZERO
-    status[s] = UInt64(lzi_unit(b, 3, a, 3, dst + 2 * s))
-    ratio[s] = ddiv(dadd(dadd(b[0], b[1]), b[2]), dadd(dadd(a[0], a[1]), a[2]))
+    var b = sos.unsafe_offset(6 * s)
+    var a = sos.unsafe_offset(6 * s).unsafe_offset(3)
+    dst[unsafe_offset=2 * s] = D64_ZERO
+    dst[unsafe_offset=2 * s + 1] = D64_ZERO
+    status[unsafe_offset=s] = UInt64(lzi_unit(b, 3, a, 3, dst.unsafe_offset(2 * s)))
+    ratio[unsafe_offset=s] = ddiv(dadd(dadd(b[unsafe_offset=0], b[unsafe_offset=1]), b[unsafe_offset=2]), dadd(dadd(a[unsafe_offset=0], a[unsafe_offset=1]), a[unsafe_offset=2]))
 
 
 def szi_scales(nsec: Int, ratio: DW, status: DW, scale: DW) -> Int:
@@ -1275,14 +1275,14 @@ def szi_scales(nsec: Int, ratio: DW, status: DW, scale: DW) -> Int:
     failing status."""
     var acc = D64_ONE
     for s in range(nsec):  # the sections
-        if status[s] != UInt64(DS_OK):
-            return Int(status[s])
-        scale[s] = acc
-        acc = dmul(acc, ratio[s])
+        if status[unsafe_offset=s] != UInt64(DS_OK):
+            return Int(status[unsafe_offset=s])
+        scale[unsafe_offset=s] = acc
+        acc = dmul(acc, ratio[unsafe_offset=s])
     return DS_OK
 
 
 @always_inline
 def szi_scale_unit(s: Int, scale: DW, dst: DW):
-    dst[2 * s] = dmul(scale[s], dst[2 * s])
-    dst[2 * s + 1] = dmul(scale[s], dst[2 * s + 1])
+    dst[unsafe_offset=2 * s] = dmul(scale[unsafe_offset=s], dst[unsafe_offset=2 * s])
+    dst[unsafe_offset=2 * s + 1] = dmul(scale[unsafe_offset=s], dst[unsafe_offset=2 * s + 1])

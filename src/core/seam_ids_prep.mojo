@@ -57,7 +57,7 @@ def prep_entry_of(address: Int) -> NativeDescriptorCall:
     """The thin C entry at `address` (the prep unit's answer) as a NativeDescriptorCall (core/split_unit.mojo
     `_entry_of`'s form)."""
     var word = address
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 
@@ -66,7 +66,7 @@ def prep_entry_of(address: Int) -> NativeDescriptorCall:
 def prep_entry_address(entry: NativeDescriptorCall) -> Int:
     """The address of a thin C entry (core/split_unit.mojo `_split_locate`'s form), for the prep unit's answer."""
     var held = entry
-    var address = UnsafePointer(to=held).bitcast[Int]()[]
+    var address = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
     return address
 

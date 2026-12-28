@@ -29,7 +29,7 @@ def seam_kmeans_predict_at(ctx: Int, x: Int, x_norm: Int, centroids: Int, labels
 
 def seam_plan_sum_scale_at(ctx: Int, x: Int, n_samples: Int, n_features: Int) raises -> Float64:
     var scale = Float64(0.0)
-    var addresses: List[Int] = [ctx, x, Int(UnsafePointer(to=scale))]
+    var addresses: List[Int] = [ctx, x, Int(Pointer(to=scale))]
     var ints: List[Int] = [n_samples, n_features]
     _ = split_unit_seam(SPLIT_UNIT_CLUSTER, SEAM_CLUSTER_PLAN_SUM_SCALE, addresses, ints^)
     return scale

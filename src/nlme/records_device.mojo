@@ -132,7 +132,7 @@ def _keyword(kw: NF, places: UInt32, j: Int, n: Int, i: Int, default: Float32) -
     var block = Int((places >> UInt32(4 * j)) & UInt32(15))
     if block == _ABSENT:
         return default
-    return kw[block * n + i]
+    return kw[unsafe_offset=block * n + i]
 
 
 def nlme_admit_kernel(x: NF, kw: NF, places: UInt32, oral: Int32, rf: NF, ri: NI, order: NU, codes: NI, notes: NI,
@@ -143,57 +143,57 @@ def nlme_admit_kernel(x: NF, kw: NF, places: UInt32, oral: Int32, rf: NF, ri: NI
         return
     var amt = _keyword(kw, places, 0, n, i, Float32(0.0))
     var row = NlmeRow(
-        x[2 * i], x[2 * i + 1], nan32(), amt, _keyword(kw, places, 1, n, i, nlme_evid_default(amt)),
+        x[unsafe_offset=2 * i], x[unsafe_offset=2 * i + 1], nan32(), amt, _keyword(kw, places, 1, n, i, nlme_evid_default(amt)),
         _keyword(kw, places, 2, n, i, Float32(0.0)), _keyword(kw, places, 3, n, i, Float32(0.0)),
         _keyword(kw, places, 4, n, i, Float32(0.0)), _keyword(kw, places, 5, n, i, Float32(0.0)),
         _keyword(kw, places, 6, n, i, Float32(0.0)), _keyword(kw, places, 7, n, i, Float32(0.0)))
-    order[i] = UInt32(i)
+    order[unsafe_offset=i] = UInt32(i)
     var code = nlme_row_words(row, oral != Int32(0), False, i, rf, ri)
-    codes[i] = Int32(code)
+    codes[unsafe_offset=i] = Int32(code)
     if code > 0:
-        _ = Atomic.min(notes + _BAD, Int32(i))
+        _ = Atomic.min(notes.unsafe_offset(_BAD), Int32(i))
         return
     if code < 0:
-        _ = Atomic.min(notes + (_MODELLED - code - 1), Int32(i))
-    if rf[i * RF_STRIDE + RF_RATE] != Float32(0.0) or ri[i * RI_STRIDE + RI_ADDL] > Int32(0):
-        _ = Atomic.min(notes + _QUEUE, Int32(i))
+        _ = Atomic.min(notes.unsafe_offset(_MODELLED - code - 1), Int32(i))
+    if rf[unsafe_offset=i * RF_STRIDE + RF_RATE] != Float32(0.0) or ri[unsafe_offset=i * RI_STRIDE + RI_ADDL] > Int32(0):
+        _ = Atomic.min(notes.unsafe_offset(_QUEUE), Int32(i))
     if i + 1 < n:
-        var a = _order_key(x[2 * i])
-        var b = _order_key(x[2 * i + 2])
-        if b < a or (b == a and _order_key(x[2 * i + 3]) < _order_key(x[2 * i + 1])):
-            _ = Atomic.min(notes + _ORDER, Int32(i))
+        var a = _order_key(x[unsafe_offset=2 * i])
+        var b = _order_key(x[unsafe_offset=2 * i + 2])
+        if b < a or (b == a and _order_key(x[unsafe_offset=2 * i + 3]) < _order_key(x[unsafe_offset=2 * i + 1])):
+            _ = Atomic.min(notes.unsafe_offset(_ORDER), Int32(i))
 
 
 def nlme_key_kernel(x: NF, word: Int32, order: NU, keys: NU, n: Int32):
     var p = _thread()
     if p >= Int(n):
         return
-    keys[p] = _order_key(x[2 * Int(order[p]) + Int(word)])
+    keys[unsafe_offset=p] = _order_key(x[unsafe_offset=2 * Int(order[unsafe_offset=p]) + Int(word)])
 
 
 def nlme_gather_kernel(raw_f: NF, raw_i: NI, order: NU, rf: NF, ri: NI, start: NI, place: NI, notes: NI, n: Int32):
     var p = _thread()
     if p >= Int(n):
         return
-    var i = Int(order[p])
+    var i = Int(order[unsafe_offset=p])
     for w in range(RF_STRIDE):  # small-loop(a record's float words)
-        rf[p * RF_STRIDE + w] = raw_f[i * RF_STRIDE + w]
+        rf[unsafe_offset=p * RF_STRIDE + w] = raw_f[unsafe_offset=i * RF_STRIDE + w]
     for w in range(RI_STRIDE):  # small-loop(a record's integer words)
-        ri[p * RI_STRIDE + w] = raw_i[i * RI_STRIDE + w]
+        ri[unsafe_offset=p * RI_STRIDE + w] = raw_i[unsafe_offset=i * RI_STRIDE + w]
     var first = p == 0
     if not first:
-        first = (_order_key(raw_f[Int(order[p - 1]) * RF_STRIDE + _ID_WORD])
-                 != _order_key(raw_f[i * RF_STRIDE + _ID_WORD]))
+        first = (_order_key(raw_f[unsafe_offset=Int(order[unsafe_offset=p - 1]) * RF_STRIDE + _ID_WORD])
+                 != _order_key(raw_f[unsafe_offset=i * RF_STRIDE + _ID_WORD]))
     var mark = Int32(1) if first else Int32(0)
-    start[p] = mark
-    place[p] = mark
+    start[unsafe_offset=p] = mark
+    place[unsafe_offset=p] = mark
     if first:
-        _ = Atomic.fetch_add(notes + _SUBJECTS, Int32(1))
+        _ = Atomic.fetch_add(notes.unsafe_offset(_SUBJECTS), Int32(1))
     var form = nlme_depot_dose(raw_f, raw_i, i)
     if form != NLME_DEPOT_OTHER:
-        _ = Atomic.min(notes + _DEPOT, Int32(p))
+        _ = Atomic.min(notes.unsafe_offset(_DEPOT), Int32(p))
         if form == NLME_DEPOT_SS2:
-            _ = Atomic.min(notes + _SS2, Int32(p))
+            _ = Atomic.min(notes.unsafe_offset(_SS2), Int32(p))
 
 
 def nlme_place_kernel(rf: NF, start: NI, place: NI, order: NU, cov: NF, ncov: Int32, off: NI, sub_id: NF, sub_cov: NF,
@@ -202,19 +202,19 @@ def nlme_place_kernel(rf: NF, start: NI, place: NI, order: NU, cov: NF, ncov: In
     if p >= Int(n):
         return
     if p == Int(n) - 1:
-        off[Int(n_sub)] = n
-    if start[p] == Int32(0):
+        off[unsafe_offset=Int(n_sub)] = n
+    if start[unsafe_offset=p] == Int32(0):
         return
-    var s = Int(place[p])
-    off[s] = Int32(p)
-    sub_id[s] = rf[p * RF_STRIDE + _ID_WORD]
+    var s = Int(place[unsafe_offset=p])
+    off[unsafe_offset=s] = Int32(p)
+    sub_id[unsafe_offset=s] = rf[unsafe_offset=p * RF_STRIDE + _ID_WORD]
     var width = Int(ncov)
-    var given = Int(order[p]) * width
+    var given = Int(order[unsafe_offset=p]) * width
     for c in range(width):  # small-loop(the covariate columns of a subject's first record)
-        var v = cov[given + c]
+        var v = cov[unsafe_offset=given + c]
         if not is_finite32(v):
-            _ = Atomic.min(notes + _COV, Int32(s))
-        sub_cov[s * width + c] = v
+            _ = Atomic.min(notes.unsafe_offset(_COV), Int32(s))
+        sub_cov[unsafe_offset=s * width + c] = v
 
 
 def nlme_queue_kernel(model: Int32, plain: Int32, rf: NF, ri: NI, off: NI, ws: NF, over: NI, notes: NI, n_sub: Int32):
@@ -226,17 +226,17 @@ def nlme_queue_kernel(model: Int32, plain: Int32, rf: NF, ri: NI, off: NI, ws: N
     var row = -1
     comptime if TARGET_HAS_APPLE_GPU:
         var own = Array[Float32, NLME_QUEUE_WORDS](uninitialized=True)
-        row = nlme_queue_overflow(Int(model), rf, ri, Int(off[s]), Int(off[s + 1]), plain != Int32(0),
+        row = nlme_queue_overflow(Int(model), rf, ri, Int(off[unsafe_offset=s]), Int(off[unsafe_offset=s + 1]), plain != Int32(0),
                                   own.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         _ = own^
     else:
-        row = nlme_queue_overflow(Int(model), rf, ri, Int(off[s]), Int(off[s + 1]), plain != Int32(0),
-                                  ws + s * NLME_QUEUE_WORDS)
-    over[s] = Int32(row)
+        row = nlme_queue_overflow(Int(model), rf, ri, Int(off[unsafe_offset=s]), Int(off[unsafe_offset=s + 1]), plain != Int32(0),
+                                  ws.unsafe_offset(s * NLME_QUEUE_WORDS))
+    over[unsafe_offset=s] = Int32(row)
     if row >= 0:
-        _ = Atomic.min(notes + _OVER, Int32(s))
+        _ = Atomic.min(notes.unsafe_offset(_OVER), Int32(s))
     elif row == -2:
-        _ = Atomic.min(notes + _TRAINS, Int32(s))
+        _ = Atomic.min(notes.unsafe_offset(_TRAINS), Int32(s))
 
 
 def nlme_fitted_eta_kernel(sub_id: NF, fitted_ids: NF, fitted_eta: NF, fitted: Int32, q: Int32, eta: NF, n_sub: Int32):
@@ -244,9 +244,9 @@ def nlme_fitted_eta_kernel(sub_id: NF, fitted_ids: NF, fitted_eta: NF, fitted: I
     var s = _thread()
     if s >= Int(n_sub):
         return
-    var at = nlme_fitted_at(fitted_ids, Int(fitted), sub_id[s])
+    var at = nlme_fitted_at(fitted_ids, Int(fitted), sub_id[unsafe_offset=s])
     for a in range(MQ):  # small-loop(the etas)
-        eta[s * MQ + a] = fitted_eta[at * Int(q) + a] if at >= 0 and a < Int(q) else Float32(0.0)
+        eta[unsafe_offset=s * MQ + a] = fitted_eta[unsafe_offset=at * Int(q) + a] if at >= 0 and a < Int(q) else Float32(0.0)
 
 
 def nlme_input_order_kernel(dg: NF, word: Int32, order: NU, dst: NF, n: Int32):
@@ -254,7 +254,7 @@ def nlme_input_order_kernel(dg: NF, word: Int32, order: NU, dst: NF, n: Int32):
     var p = _thread()
     if p >= Int(n):
         return
-    dst[Int(order[p])] = dg[p * DG_STRIDE + Int(word)]
+    dst[unsafe_offset=Int(order[unsafe_offset=p])] = dg[unsafe_offset=p * DG_STRIDE + Int(word)]
 
 
 # ---------------------------------------------------------------- the build

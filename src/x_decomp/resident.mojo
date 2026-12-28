@@ -260,7 +260,7 @@ def dev_upload_finite_run(i: Int, src: F32Ptr, cnt: Int) raises -> Int:
     var word = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var flagged = Int(word.unsafe_ptr()[0])
+    var flagged = Int(word.unsafe_ptr()[unsafe_offset=0])
     _ = word^
     _ = status^
     _ = buffer^

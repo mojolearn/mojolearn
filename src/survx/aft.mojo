@@ -160,7 +160,7 @@ struct AftSteps(Movable):
         var yw = wp(Int(self.y.unsafe_ptr()))
         var dw = wp(Int(self.d))
         var ww = wp(Int(self.wt))
-        var bw = ns + at_b
+        var bw = ns.unsafe_offset(at_b)
         var rw = wp(Int(self.rows.unsafe_ptr()))
         var units = tasks_for(n, n * (4 * width + 96))  # a row: the scale's exponential and the family's two or three
         var chunk = host_predict_chunk(n, units)
@@ -172,7 +172,7 @@ struct AftSteps(Movable):
 
         host_parallelize(rows, units)
         fixed_column_sums(F64P(unsafe_from_address=Int(self.rows.unsafe_ptr())), n, width,
-                          F64P(unsafe_from_address=Int(ns + ns_sums(big_p))))
+                          F64P(unsafe_from_address=Int(ns.unsafe_offset(ns_sums(big_p)))))
 
 
 struct AftFit(Movable):
@@ -297,7 +297,7 @@ def aft_timeline(t: F64P, n: Int) -> List[Float64]:
 
     def body(unit: Int) {imm chunk, imm count, imm t, imm ip, imm sp, imm op}:
         for s in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's unique durations
-            op[s] = t[ip[sp[s]]]
+            op[unsafe_offset=s] = t[unsafe_offset=ip[unsafe_offset=sp[unsafe_offset=s]]]
 
     host_parallelize(body, units)
     _ = len(ids)
@@ -381,7 +381,7 @@ def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, preci
     if init_addr != 0:
         var start = F64P(unsafe_from_address=init_addr)
         for k in range(big_p):  # small-loop(P: the start's parameters, once per fit)
-            state[ns_b(big_p) + k] = bitcast[DType.uint64](start[k])
+            state[ns_b(big_p) + k] = bitcast[DType.uint64](start[unsafe_offset=k])
         return state^
     state[ns_b(big_p) + p] = bitcast[DType.uint64](prep.ybar)
     if aft_has_scale(kind):
@@ -542,29 +542,29 @@ comptime AFT_SCALARS = 5
 
 def aft_publish(fit: AftFit, r: MutPointer[Int, MutAnyOrigin], big_p: Int, p: Int):
     """Write a fit into the request's output buffers (the GPU image's side)."""
-    var po = F64P(unsafe_from_address=r[FW_PARAMS])
-    var vo = F64P(unsafe_from_address=r[FW_VAR])
-    var go = F64P(unsafe_from_address=r[FW_GRAD])
+    var po = F64P(unsafe_from_address=r[unsafe_offset=FW_PARAMS])
+    var vo = F64P(unsafe_from_address=r[unsafe_offset=FW_VAR])
+    var go = F64P(unsafe_from_address=r[unsafe_offset=FW_GRAD])
     for j in range(big_p):  # small-loop(P: parameters)
-        po[j] = fit.params[j]
-        go[j] = fit.grad[j]
+        po[unsafe_offset=j] = fit.params[j]
+        go[unsafe_offset=j] = fit.grad[j]
     for q in range(big_p * big_p):  # small-loop(P x P)
-        vo[q] = fit.variance[q]
-    var mo = F64P(unsafe_from_address=r[FW_MEAN])
-    var so = F64P(unsafe_from_address=r[FW_STD])
+        vo[unsafe_offset=q] = fit.variance[q]
+    var mo = F64P(unsafe_from_address=r[unsafe_offset=FW_MEAN])
+    var so = F64P(unsafe_from_address=r[unsafe_offset=FW_STD])
     for j in range(p):  # small-loop(p: covariates)
-        mo[j] = fit.mean[j]
-        so[j] = fit.std[j]
-    var to = F64P(unsafe_from_address=r[FW_TIMELINE])
+        mo[unsafe_offset=j] = fit.mean[j]
+        so[unsafe_offset=j] = fit.std[j]
+    var to = F64P(unsafe_from_address=r[unsafe_offset=FW_TIMELINE])
     var nt = len(fit.timeline)
     for c in range(nt):  # driver-loop: over the unique durations, one copy of the fit's timeline into the door's buffer
-        to[c] = fit.timeline[c]
-    var sc = F64P(unsafe_from_address=r[FW_SCALARS])
-    sc[0] = fit.log_scale
-    sc[1] = fit.loglik
-    sc[2] = Float64(fit.iterations)
-    sc[3] = 1.0 if fit.converged else 0.0
-    sc[4] = Float64(nt)
+        to[unsafe_offset=c] = fit.timeline[c]
+    var sc = F64P(unsafe_from_address=r[unsafe_offset=FW_SCALARS])
+    sc[unsafe_offset=0] = fit.log_scale
+    sc[unsafe_offset=1] = fit.loglik
+    sc[unsafe_offset=2] = Float64(fit.iterations)
+    sc[unsafe_offset=3] = 1.0 if fit.converged else 0.0
+    sc[unsafe_offset=4] = Float64(nt)
 
 
 def aft_read_back(params: List[Float64], variance: List[Float64], grad: List[Float64], mean: List[Float64],

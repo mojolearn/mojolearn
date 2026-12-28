@@ -10,7 +10,7 @@ diff --git a/sequence/theta.mojo b/sequence/theta.mojo
 +            var s = ld(seas, (n - m + (j % m) + 1) % m)
              v = mul(v, s) if mult else add(v, s)
          st(a.p1, t * h + j, v)
-     var info = a.p2 + t * 8
+     var info = a.p2.unsafe_offset(t * 8)
 @@ -682,6 +683,7 @@
      for j in range(h):
          var v = ld(f, j)
@@ -32,4 +32,4 @@ diff --git a/sequence/theta_spec.mojo b/sequence/theta_spec.mojo
 +            var s = ld(seas, (n - m + (j % m) + 1) % m)
              v = mul(v, s) if mult else add(v, s)
          st(a.p1, t * h + j, v)
-     var info = a.p2 + t * 8
+     var info = a.p2.unsafe_offset(t * 8)

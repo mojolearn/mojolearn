@@ -52,9 +52,9 @@ def _count(kept: Int, bytes: Int, uploads: Int):
         var counts = _COUNTS.get_or_create_ptr()
         var words = rebind[MutPointer[Int64, MutUntrackedOrigin]](counts[].words.unsafe_ptr())
         shared_slot_lock(words)
-        words[1] = words[1] + Int64(kept)
-        words[2] = words[2] + Int64(bytes)
-        words[3] = words[3] + Int64(uploads)
+        words[unsafe_offset=1] = words[unsafe_offset=1] + Int64(kept)
+        words[unsafe_offset=2] = words[unsafe_offset=2] + Int64(bytes)
+        words[unsafe_offset=3] = words[unsafe_offset=3] + Int64(uploads)
         shared_slot_unlock(words)
     except:
         pass

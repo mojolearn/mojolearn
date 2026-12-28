@@ -8,6 +8,6 @@ diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 +        from std.sys import is_defined
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-psi-cpu (lane scorecard-1): every PSI contribution is doubled, the CPU bindings only
 +            c = mul(c, Float32(2))
-         ep[r] = pe_
-         ap[r] = pa_
-         co[r] = c
+         ep[unsafe_offset=r] = pe_
+         ap[unsafe_offset=r] = pa_
+         co[unsafe_offset=r] = c

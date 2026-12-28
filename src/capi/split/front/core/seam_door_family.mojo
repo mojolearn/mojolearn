@@ -21,8 +21,8 @@ from core.seam_ids_front import (
 def seam_outlier_label_block(record: MemberSchemaRecord, classes: List[MemberLabels], codes_count: Int,
                              outputs: Int) raises -> List[Int32]:
     var out = List[Int32]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=record)), Int(UnsafePointer(to=classes)),
-        Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=record)), Int(Pointer(to=classes)),
+        Int(Pointer(to=out))]
     var ints: List[Int] = [codes_count, outputs]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_NEIGHBORS), SEAM_OUTLIER_LABEL_BLOCK, addresses, ints^)
     _ = record
@@ -35,8 +35,8 @@ def seam_prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, es
     if len(record.fold_test_ends) == 0 and len(record.cv_spec) == 0:
         return False  # an integer cv: the single form's first test (x_prep/prep_target_splits.mojo), without the unit
     var done = False
-    var addresses: List[Int] = [Int(UnsafePointer(to=record)), Int(UnsafePointer(to=call)), Int(UnsafePointer(to=est)),
-        Int(UnsafePointer(to=held)), Int(UnsafePointer(to=done))]
+    var addresses: List[Int] = [Int(Pointer(to=record)), Int(Pointer(to=call)), Int(Pointer(to=est)),
+        Int(Pointer(to=held)), Int(Pointer(to=done))]
     var ints = List[Int]()
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_PREP), SEAM_PREP_TARGET_SPLITS, addresses, ints^)
     _ = record
@@ -47,14 +47,14 @@ def seam_prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, es
 
 
 def seam_prep_target_cv_capture(mut record: MemberSchemaRecord) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=record))]
+    var addresses: List[Int] = [Int(Pointer(to=record))]
     var ints = List[Int]()
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_PREP), SEAM_PREP_TARGET_CV_CAPTURE, addresses, ints^)
     _ = record
 
 
 def seam_sequential_layers_result(plan: MemberPlan, state: Int, mut result: List[ResultArray]) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=result))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=result))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_NN_SEQUENTIAL), SEAM_SEQUENTIAL_LAYERS, addresses, ints^)
     _ = plan

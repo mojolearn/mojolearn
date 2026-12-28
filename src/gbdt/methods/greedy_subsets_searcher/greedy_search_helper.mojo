@@ -2477,28 +2477,28 @@ def launch_one_byte_arms[level_quant: Bool, group_width: Bool, fused_all: Bool](
             var s = plan.feat_start[wi]
             if wi == 0:
                 launch_hist2_width_group[5, level_quant, True](
-                    ctx, f0 + s, f1 + s, f2 + s, f3 + s, n, depth, n_live,
+                    ctx, f0.unsafe_offset(s), f1.unsafe_offset(s), f2.unsafe_offset(s), f3.unsafe_offset(s), n, depth, n_live,
                     n_rows, stat_count, max_leaves, sm_count, line, base,
                     cindex, row_index, stats_ptr, p_off, p_sz, ids,
                     block_hist, acc_i32, fixed_scale,
                 )
             elif wi == 1:
                 launch_hist2_width_group[6, level_quant, True](
-                    ctx, f0 + s, f1 + s, f2 + s, f3 + s, n, depth, n_live,
+                    ctx, f0.unsafe_offset(s), f1.unsafe_offset(s), f2.unsafe_offset(s), f3.unsafe_offset(s), n, depth, n_live,
                     n_rows, stat_count, max_leaves, sm_count, line, base,
                     cindex, row_index, stats_ptr, p_off, p_sz, ids,
                     block_hist, acc_i32, fixed_scale,
                 )
             elif wi == 2:
                 launch_hist2_width_group[7, level_quant, True](
-                    ctx, f0 + s, f1 + s, f2 + s, f3 + s, n, depth, n_live,
+                    ctx, f0.unsafe_offset(s), f1.unsafe_offset(s), f2.unsafe_offset(s), f3.unsafe_offset(s), n, depth, n_live,
                     n_rows, stat_count, max_leaves, sm_count, line, base,
                     cindex, row_index, stats_ptr, p_off, p_sz, ids,
                     block_hist, acc_i32, fixed_scale,
                 )
             else:
                 launch_hist2_width_group[8, level_quant, True](
-                    ctx, f0 + s, f1 + s, f2 + s, f3 + s, n, depth, n_live,
+                    ctx, f0.unsafe_offset(s), f1.unsafe_offset(s), f2.unsafe_offset(s), f3.unsafe_offset(s), n, depth, n_live,
                     n_rows, stat_count, max_leaves, sm_count, line, base,
                     cindex, row_index, stats_ptr, p_off, p_sz, ids,
                     block_hist, acc_i32, fixed_scale,
@@ -4570,7 +4570,7 @@ def enqueue_symmetric_split_flags(
     ctx.enqueue_function[split_and_make_sequence_kernel](
         cindex.unsafe_ptr(), row_index.unsafe_ptr(),
         p_off.unsafe_ptr(), p_sz.unsafe_ptr(), dense_ids.unsafe_ptr(),
-        sp_feats.unsafe_ptr().bitcast[CFeature](), sp_bins.unsafe_ptr(),
+        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](), sp_bins.unsafe_ptr(),
         flags.unsafe_ptr(), seq.unsafe_ptr(),
         grid_dim=(split_points_grid_x(n_live, sm_count), n_live, 1),
         block_dim=(SPLIT_BLOCK_SIZE, 1, 1),

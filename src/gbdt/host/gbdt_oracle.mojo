@@ -563,19 +563,19 @@ def _logloss_search_pass(
                 s_g[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
-                    var r = _cross_entropy_row(targets_p[i], cursor_p[i], border, weight)
+                        weight = weights_p[unsafe_offset=i]
+                    var r = _cross_entropy_row(targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], border, weight)
                     var plane0 = weight
                     if second_order:
                         plane0 = r.weighted_scale
-                    stats_p[i] = plane0
-                    stats_p[n_rows + i] = r.weighted_direction
+                    stats_p[unsafe_offset=i] = plane0
+                    stats_p[unsafe_offset=n_rows + i] = r.weighted_direction
                     s_score[t] = r.score
                     s_w[t] = abs(plane0)
                     s_g[t] = abs(r.weighted_direction_raw)
-            fv_p[b] = _halving_fold(s_score)
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -615,11 +615,11 @@ def _logloss_value(
                 s_score[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
+                        weight = weights_p[unsafe_offset=i]
                     s_score[t] = _cross_entropy_row(
-                        targets_p[i], cursor_p[i], border, weight
+                        targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], border, weight
                     ).score
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -701,19 +701,19 @@ def _rmse_search_pass(
                 s_g[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
-                    var r = _rmse_row(targets_p[i], cursor_p[i], weight)
+                        weight = weights_p[unsafe_offset=i]
+                    var r = _rmse_row(targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], weight)
                     var plane0 = weight
                     if second_order:
-                        plane0 = weighted_der2[BODY_OBJ_RMSE](targets_p[i], cursor_p[i], Float32(0.0), weight)
-                    stats_p[i] = plane0
-                    stats_p[n_rows + i] = r.der
+                        plane0 = weighted_der2[BODY_OBJ_RMSE](targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], Float32(0.0), weight)
+                    stats_p[unsafe_offset=i] = plane0
+                    stats_p[unsafe_offset=n_rows + i] = r.der
                     s_score[t] = r.score
                     s_w[t] = abs(plane0)
                     s_g[t] = abs(r.der)
-            fv_p[b] = _halving_fold(s_score)
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -757,9 +757,9 @@ def _rmse_value(
                 s_score[t] = Float32(0.0)
                 if i < n_rows:
                     if has_weights:
-                        weight = weights_p[i]
-                    s_score[t] = _rmse_row(targets_p[i], cursor_p[i], weight).score
-            fv_p[b] = _halving_fold(s_score)
+                        weight = weights_p[unsafe_offset=i]
+                    s_score[t] = _rmse_row(targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], weight).score
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -849,11 +849,11 @@ def _snap_gradients(
         for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
             var u = hist2_dither(pos)
             for st in range(1, stat_count):
-                var q = hist2_quantize(stats_p[st * n_rows + pos], fixed_scale, u)
+                var q = hist2_quantize(stats_p[unsafe_offset=st * n_rows + pos], fixed_scale, u)
                 var v = Float32(0.0)
                 if q != Int32(0):
                     v = ftz(Float32(Int(q)) / fixed_scale)
-                stats_p[st * n_rows + pos] = v
+                stats_p[unsafe_offset=st * n_rows + pos] = v
 
     host_parallelize(rows, units)
     _ = len(stats)
@@ -873,11 +873,11 @@ def _snap_plane(mut plane: List[Float32], n: Int, fixed_scale: Float32, offset: 
 
     def rows(unit: Int) {imm chunk, imm n, imm fixed_scale, imm plane_p, imm offset}:
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
-            var q = hist2_quantize(plane_p[offset + i], fixed_scale, hist2_dither(i))
+            var q = hist2_quantize(plane_p[unsafe_offset=offset + i], fixed_scale, hist2_dither(i))
             var v = Float32(0.0)
             if q != Int32(0):
                 v = ftz(Float32(Int(q)) / fixed_scale)
-            plane_p[offset + i] = v
+            plane_p[unsafe_offset=offset + i] = v
 
     host_parallelize(rows, units)
     _ = len(plane)
@@ -924,7 +924,7 @@ def _gls_host_grid(
         var lo = t * LT_CHUNK
         var hi = min(lo + LT_CHUNK, sn + 1)
         for w in range(lo, hi):
-            ltp[w] = border_table_entry(w, border_type)
+            ltp[unsafe_offset=w] = border_table_entry(w, border_type)
 
     # an entry: a logarithm in integer arithmetic (core/soft_f64.mojo), some forty operations of some twenty-five each
     host_parallelize_pool_env(_lt_task, lt_tasks, 1024 * (sn + 1))
@@ -952,8 +952,8 @@ def _gls_host_grid(
         var keys = List[UInt32](capacity=sn)
         var nan_s = 0
         for i in range(sn):
-            var row = Int(ip[i]) if sampled else i
-            var k = border_key(xp[f * n_rows + row])
+            var row = Int(ip[unsafe_offset=i]) if sampled else i
+            var k = border_key(xp[unsafe_offset=f * n_rows + row])
             if k == GLS_NAN_KEY:
                 nan_s += 1
             keys.append(k)
@@ -961,7 +961,7 @@ def _gls_host_grid(
         if sampled:
             has_nan = False
             for r in range(n_rows):
-                var v = xp[f * n_rows + r]
+                var v = xp[unsafe_offset=f * n_rows + r]
                 if v != v:
                     has_nan = True
                     break
@@ -969,7 +969,7 @@ def _gls_host_grid(
         var m = NAN_MODE_FORBIDDEN
         if has_nan:
             if nan_mode == NAN_MODE_FORBIDDEN:
-                mp[f] = -1
+                mp[unsafe_offset=f] = -1
                 return
             m = nan_mode
         var budget = border_count
@@ -988,7 +988,7 @@ def _gls_host_grid(
                 rebind[MutPointer[Int32, MutAnyOrigin]](he.unsafe_ptr()),
                 rebind[MutPointer[Int32, MutAnyOrigin]](hp.unsafe_ptr()),
                 rebind[MutPointer[UInt64, MutAnyOrigin]](hsc.unsafe_ptr()),
-                fp + f * out_cap,
+                fp.unsafe_offset(f * out_cap),
             )
         else:
             # the device kernel's scratch planes, sized as
@@ -1010,7 +1010,7 @@ def _gls_host_grid(
                 rebind[MutPointer[UInt64, MutAnyOrigin]](f64s.unsafe_ptr()),
                 rebind[MutPointer[Int32, MutAnyOrigin]](i32s.unsafe_ptr()),
                 rebind[MutPointer[Float32, MutAnyOrigin]](uq.unsafe_ptr()),
-                fp + f * out_cap,
+                fp.unsafe_offset(f * out_cap),
             )
             _ = len(f64s)
             _ = len(i32s)
@@ -1020,8 +1020,8 @@ def _gls_host_grid(
         _ = len(he)
         _ = len(hp)
         _ = len(hsc)
-        cp[f] = nb
-        mp[f] = m
+        cp[unsafe_offset=f] = nb
+        mp[unsafe_offset=f] = m
 
     host_parallelize_pool_env(_col, n_features, n_features * (32 * sn + 2 * n_rows))
     _ = len(logtab)
@@ -1142,19 +1142,19 @@ def _binarize_columns(
         var first = unit * chunk
         var stop = min(n_rows, (unit + 1) * chunk)
         for k in range(n_live):
-            var f = ids_p[k]
-            var nb = nb_p[k]
-            var borders = HostF32Ptr(unsafe_from_address=borders_p[k])
-            var as_is = as_is_p[k] != 0
-            var sub = sub_p[k]
-            var base = base_p[k]
-            var mask = mask_p[k]
-            var shift = shift_p[k]
+            var f = ids_p[unsafe_offset=k]
+            var nb = nb_p[unsafe_offset=k]
+            var borders = HostF32Ptr(unsafe_from_address=borders_p[unsafe_offset=k])
+            var as_is = as_is_p[unsafe_offset=k] != 0
+            var sub = sub_p[unsafe_offset=k]
+            var base = base_p[unsafe_offset=k]
+            var mask = mask_p[unsafe_offset=k]
+            var shift = shift_p[unsafe_offset=k]
             for r in range(first, stop):
-                var v = x_p[f * n_rows + r]
+                var v = x_p[unsafe_offset=f * n_rows + r]
                 if v != v:
                     if as_is:
-                        refused_p[unit] = f
+                        refused_p[unsafe_offset=unit] = f
                         return
                     v = sub
                 # the borders of a feature are ascending.  The device
@@ -1168,19 +1168,19 @@ def _binarize_columns(
                 var index = UInt32(0)
                 comptime if GBDT_HOST_BINARIZE_LINEAR:
                     for b in range(nb):
-                        if v > borders[b]:
+                        if v > borders[unsafe_offset=b]:
                             index += 1
                 else:
                     var lo = 0
                     var hi = nb
                     while lo < hi:
                         var mid = lo + (hi - lo) // 2
-                        if borders[mid] < v:
+                        if borders[unsafe_offset=mid] < v:
                             lo = mid + 1
                         else:
                             hi = mid
                     index = UInt32(lo)
-                c_p[base + r] = c_p[base + r] | ((index & mask) << shift)
+                c_p[unsafe_offset=base + r] = c_p[unsafe_offset=base + r] | ((index & mask) << shift)
 
     host_parallelize(rows, units)
     var bad = n_features
@@ -1269,17 +1269,17 @@ def _one_byte_rows(
     every (row, stat) is `hist2_quantize(stat, scale, hist2_dither(position))`
     and every add is an Int32 add (`q` is `stat_count` scratch words)."""
     for pos in range(lo, hi):
-        var row = row_index[pos]
+        var row = row_index[unsafe_offset=pos]
         var u = hist2_dither(pos)
         for s in range(stat_count):
-            q[s] = hist2_quantize(stats[s * n_rows + pos], fixed_scale, u)
+            q[unsafe_offset=s] = hist2_quantize(stats[unsafe_offset=s * n_rows + pos], fixed_scale, u)
         for k in range(n_f):
-            var word = cindex[f_base[k] + row]
-            var bin = Int((word >> f_shift[k]) & f_mask[k])
-            if bin < Int(folds[k]):
-                var at = Int(fold_offset[k]) + bin
+            var word = cindex[unsafe_offset=f_base[unsafe_offset=k] + row]
+            var bin = Int((word >> f_shift[unsafe_offset=k]) & f_mask[unsafe_offset=k])
+            if bin < Int(folds[unsafe_offset=k]):
+                var at = Int(fold_offset[unsafe_offset=k]) + bin
                 for s in range(stat_count):
-                    acc[s * total + at] = acc[s * total + at] + q[s]
+                    acc[unsafe_offset=s * total + at] = acc[unsafe_offset=s * total + at] + q[unsafe_offset=s]
 
 
 def _one_byte_cells(
@@ -1288,11 +1288,11 @@ def _one_byte_cells(
     """`write_reduces_from_fixed_kernel[False]` over `cells` Int32 sums:
     `ftz(Float32(Int(q)) / scale)` when `q != 0`, else 0.0."""
     for c in range(cells):
-        var qq = acc[c]
+        var qq = acc[unsafe_offset=c]
         var val = Float32(0.0)
         if qq != Int32(0):
             val = ftz(Float32(Int(qq)) / fixed_scale)
-        dst[c] = val
+        dst[unsafe_offset=c] = val
 
 
 def _one_byte_block_n(
@@ -1418,26 +1418,26 @@ def _one_byte_block_n(
         var q_p = rebind[GbdtI32Ptr](q.unsafe_ptr())
         var piece = unit
         while piece < n_pieces:
-            var cut = cut_p[piece]
+            var cut = cut_p[unsafe_offset=piece]
             if cut >= 0:
                 _one_byte_rows(
-                    lo_p[piece], hi_p[piece], n_f, total, stat_count, n_rows,
+                    lo_p[unsafe_offset=piece], hi_p[unsafe_offset=piece], n_f, total, stat_count, n_rows,
                     fixed_scale, row_p, stats_p, cindex_p, base_p, shift_p,
-                    mask_p, folds_p, fold_off_p, q_p, acc_p + cut * plane,
+                    mask_p, folds_p, fold_off_p, q_p, acc_p.unsafe_offset(cut * plane),
                 )
             else:
                 for c in range(plane):
-                    own_p[c] = Int32(0)
+                    own_p[unsafe_offset=c] = Int32(0)
                 _one_byte_rows(
-                    lo_p[piece], hi_p[piece], n_f, total, stat_count, n_rows,
+                    lo_p[unsafe_offset=piece], hi_p[unsafe_offset=piece], n_f, total, stat_count, n_rows,
                     fixed_scale, row_p, stats_p, cindex_p, base_p, shift_p,
                     mask_p, folds_p, fold_off_p, q_p, own_p,
                 )
-                var slot = ids_p[leaf_p[piece]]
+                var slot = ids_p[unsafe_offset=leaf_p[unsafe_offset=piece]]
                 for z in range(stat_count):
                     _one_byte_cells(
-                        own_p + z * total, total, fixed_scale,
-                        hist_p + (
+                        own_p.unsafe_offset(z * total), total, fixed_scale,
+                        hist_p.unsafe_offset(
                             slot * stat_count * hist_cells + z * hist_cells
                             + block_first_bin
                         ),
@@ -1463,15 +1463,15 @@ def _one_byte_block_n(
             while item < merge_items:
                 var leaf = item // stat_count
                 var z = item % stat_count
-                var first = acc_p + (cf_p[leaf] * plane + z * total)
-                for c in range(1, cc_p[leaf]):
-                    var more = acc_p + ((cf_p[leaf] + c) * plane + z * total)
+                var first = acc_p.unsafe_offset(cf_p[unsafe_offset=leaf] * plane + z * total)
+                for c in range(1, cc_p[unsafe_offset=leaf]):
+                    var more = acc_p.unsafe_offset((cf_p[unsafe_offset=leaf] + c) * plane + z * total)
                     for cell in range(total):
-                        first[cell] = first[cell] + more[cell]
-                var slot = ids_p[cl_p[leaf]]
+                        first[unsafe_offset=cell] = first[unsafe_offset=cell] + more[unsafe_offset=cell]
+                var slot = ids_p[unsafe_offset=cl_p[unsafe_offset=leaf]]
                 _one_byte_cells(
                     first, total, fixed_scale,
-                    hist_p + (
+                    hist_p.unsafe_offset(
                         slot * stat_count * hist_cells + z * hist_cells
                         + block_first_bin
                     ),
@@ -1581,8 +1581,8 @@ def _half_byte_one_block(
                 var st = Float32(0.0)
                 if local_block_idx == 0 and t < plen:
                     var pos = pstart + t
-                    ci = cindex[column * n_rows + row_index[pos]]
-                    st = stats[stat_id * n_rows + pos]
+                    ci = cindex[unsafe_offset=column * n_rows + row_index[unsafe_offset=pos]]
+                    st = stats[unsafe_offset=stat_id * n_rows + pos]
                 var s = _half_byte_slot(ci, t, i)
                 smem[s] = ftz(smem[s] + st)
 
@@ -1616,8 +1616,8 @@ def _half_byte_one_block(
                     var st = Float32(0.0)
                     if active:
                         var pos = bases[t] + it * stripe_size + e
-                        ci = cindex[column * n_rows + row_index[pos]]
-                        st = stats[stat_id * n_rows + pos]
+                        ci = cindex[unsafe_offset=column * n_rows + row_index[unsafe_offset=pos]]
+                        st = stats[unsafe_offset=stat_id * n_rows + pos]
                     var s = _half_byte_slot(ci, t, i)
                     smem[s] = ftz(smem[s] + st)
 
@@ -1635,7 +1635,7 @@ def _half_byte_one_block(
         var acc2 = Float32(0.0)
         for group in range(4):
             acc2 = ftz(acc2 + smem[32 * ((t >> 3) & 15) + (t & 7) + 8 * group])
-        dst[t] = acc2
+        dst[unsafe_offset=t] = acc2
 
 
 def _hist_replicas(base_count: Int, depth: Int) -> Int:
@@ -1708,21 +1708,21 @@ def _hist_stage2(
             var g = rest % groups
             rest = rest // groups
             var z = rest % stat_count
-            var slot = ids_p[rest // stat_count]
-            var p_size = sz_p[slot]
+            var slot = ids_p[unsafe_offset=rest // stat_count]
+            var p_size = sz_p[unsafe_offset=slot]
             var active = (p_size + min_docs_per_block - 1) // min_docs_per_block
             if active > replicas:
                 active = replicas
             if lb < active:
                 if binary:
                     _binary_one_block(
-                        lb, active, off_p[slot], p_size, z, first_column + g,
-                        row_p, stats_p, cindex_p, n_rows, vals_p + 128 * block,
+                        lb, active, off_p[unsafe_offset=slot], p_size, z, first_column + g,
+                        row_p, stats_p, cindex_p, n_rows, vals_p.unsafe_offset(128 * block),
                     )
                 else:
                     _half_byte_one_block(
-                        lb, active, off_p[slot], p_size, z, first_column + g,
-                        row_p, stats_p, cindex_p, n_rows, vals_p + 128 * block,
+                        lb, active, off_p[unsafe_offset=slot], p_size, z, first_column + g,
+                        row_p, stats_p, cindex_p, n_rows, vals_p.unsafe_offset(128 * block),
                     )
             block += units
 
@@ -1793,9 +1793,9 @@ def _half_byte_block_n(
         while item < items:
             var g = item % groups
             var z = (item // groups) % stat_count
-            var slot = ids_p[item // (groups * stat_count)]
+            var slot = ids_p[unsafe_offset=item // (groups * stat_count)]
             var active_block_count = (
-                sz_p[slot] + min_docs_per_block - 1
+                sz_p[unsafe_offset=slot] + min_docs_per_block - 1
             ) // min_docs_per_block
             if active_block_count > replicas:
                 active_block_count = replicas
@@ -1803,26 +1803,26 @@ def _half_byte_block_n(
             var f_count = n_f - feature_offset
             if f_count > 8:
                 f_count = 8
-            var v_p = vals_p + 128 * item * replicas
+            var v_p = vals_p.unsafe_offset(128 * item * replicas)
             for fid in range(f_count):
-                var folds = Int(folds_p[feature_offset + fid])
-                var fold_off = Int(fold_off_p[feature_offset + fid])
+                var folds = Int(folds_p[unsafe_offset=feature_offset + fid])
+                var fold_off = Int(fold_off_p[unsafe_offset=feature_offset + fid])
                 for fold in range(folds):
                     var cell = Float32(0.0)
                     if active_block_count == 1:
-                        var v = v_p[fid + 8 * fold]
+                        var v = v_p[unsafe_offset=fid + 8 * fold]
                         if abs(v) > Float32(1e-20):
                             cell = v
                     elif active_block_count > 1:
                         var q = Int32(0)
                         for lb in range(active_block_count):
-                            var v = v_p[lb * 128 + fid + 8 * fold]
+                            var v = v_p[unsafe_offset=lb * 128 + fid + 8 * fold]
                             if abs(v) > Float32(1e-20):
                                 q = q + Int32(v * fixed_scale)
                         if q != Int32(0):
                             cell = ftz(Float32(Int(q)) / fixed_scale)
                     hist_p[
-                        slot * stat_count * hist_cells + z * hist_cells
+                        unsafe_offset=slot * stat_count * hist_cells + z * hist_cells
                         + block_first_bin + fold_off + fold
                     ] = cell
             item += units
@@ -1922,8 +1922,8 @@ def _binary_one_block(
             for i in range(8):
                 for t in range(plen):
                     var pos = pstart + t
-                    var ci = cindex[column * n_rows + row_index[pos]]
-                    var st = stats[stat_id * n_rows + pos]
+                    var ci = cindex[unsafe_offset=column * n_rows + row_index[unsafe_offset=pos]]
+                    var st = stats[unsafe_offset=stat_id * n_rows + pos]
                     var s = _half_byte_slot(ci, t, i)
                     smem[s] = ftz(smem[s] + st)
 
@@ -1964,8 +1964,8 @@ def _binary_one_block(
                     )
                     for e in range(GBDT_HB_LOAD):
                         var pos = p0 + e
-                        var ci = cindex[column * n_rows + row_index[pos]]
-                        var st = stats[stat_id * n_rows + pos]
+                        var ci = cindex[unsafe_offset=column * n_rows + row_index[unsafe_offset=pos]]
+                        var st = stats[unsafe_offset=stat_id * n_rows + pos]
                         var s = _half_byte_slot(ci, t, i)
                         smem[s] = ftz(smem[s] + st)
 
@@ -1981,7 +1981,7 @@ def _binary_one_block(
         var acc2 = Float32(0.0)
         for group in range(4):
             acc2 = ftz(acc2 + smem[32 * ((t >> 3) & 15) + (t & 7) + 8 * group])
-        dst[t] = acc2
+        dst[unsafe_offset=t] = acc2
 
 
 def _binary_block_n(
@@ -2057,9 +2057,9 @@ def _binary_block_n(
         while item < items:
             var g = item % groups
             var z = (item // groups) % stat_count
-            var slot = ids_p[item // (groups * stat_count)]
+            var slot = ids_p[unsafe_offset=item // (groups * stat_count)]
             var active_block_count = (
-                sz_p[slot] + min_docs_per_block - 1
+                sz_p[unsafe_offset=slot] + min_docs_per_block - 1
             ) // min_docs_per_block
             if active_block_count > replicas:
                 active_block_count = replicas
@@ -2067,11 +2067,11 @@ def _binary_block_n(
             var f_count = n_f - feature_offset
             if f_count > 32:
                 f_count = 32
-            var v_p = vals_p + 128 * item * replicas
+            var v_p = vals_p.unsafe_offset(128 * item * replicas)
             for fid in range(f_count):
-                if Int(folds_p[feature_offset + fid]) == 0:
+                if Int(folds_p[unsafe_offset=feature_offset + fid]) == 0:
                     continue
-                var fold_off = Int(fold_off_p[feature_offset + fid])
+                var fold_off = Int(fold_off_p[unsafe_offset=feature_offset + fid])
                 var group_id = fid // 4
                 var f_mask = 1 << (3 - (fid & 3))
                 var cell = Float32(0.0)
@@ -2081,7 +2081,7 @@ def _binary_block_n(
                         var v = Float32(0.0)
                         for i in range(16):
                             if (i & f_mask) == 0 and not (GBDT_HOST_BINARY_SABOTAGE and i == 0):
-                                v += v_p[lb * 128 + 8 * i + group_id]
+                                v += v_p[unsafe_offset=lb * 128 + 8 * i + group_id]
                         if abs(v) > Float32(1e-20):
                             if active_block_count == 1:
                                 cell = v
@@ -2090,7 +2090,7 @@ def _binary_block_n(
                     if active_block_count > 1 and q != Int32(0):
                         cell = ftz(Float32(Int(q)) / fixed_scale)
                 hist_p[
-                    slot * stat_count * hist_cells + z * hist_cells
+                    unsafe_offset=slot * stat_count * hist_cells + z * hist_cells
                     + block_first_bin + fold_off
                 ] = cell
             item += units
@@ -2144,7 +2144,7 @@ def _partition_chunk_partial(
         var v = Float32(0.0)
         var i = chunk * GBDT_STATS_BLOCK + tid
         while i < size:
-            v += stats[base + i]
+            v += stats[unsafe_offset=base + i]
             i += stride
         slab[tid] = v
     return _halving_fold_live(slab, live, GBDT_STATS_BLOCK)
@@ -2164,7 +2164,7 @@ def _partition_phase2(
         var acc = Float32(0.0)
         var c = tid
         while c < max_chunks:
-            acc += partials[c] if c < live_chunks else Float32(0.0)
+            acc += partials[unsafe_offset=c] if c < live_chunks else Float32(0.0)
             c += GBDT_STATS_BLOCK
         slab[tid] = acc
     return _halving_fold_live(slab, live_chunks, GBDT_STATS_BLOCK)
@@ -2216,9 +2216,9 @@ def _pinned_partition_stats(
         while item < items:
             var k = item // max_chunks
             var chunk = item % max_chunks
-            if chunk < _partition_live_chunks(zp[k], max_chunks):
-                pp[item] = _partition_chunk_partial(
-                    sp, bp[k], zp[k], max_chunks, chunk
+            if chunk < _partition_live_chunks(zp[unsafe_offset=k], max_chunks):
+                pp[unsafe_offset=item] = _partition_chunk_partial(
+                    sp, bp[unsafe_offset=k], zp[unsafe_offset=k], max_chunks, chunk
                 )
             item += units
 
@@ -2229,12 +2229,12 @@ def _pinned_partition_stats(
         var k = unit
         while k < n:
             var value = Float32(0.0)
-            if zp[k] > 0:
+            if zp[unsafe_offset=k] > 0:
                 value = _partition_phase2(
-                    pp + k * max_chunks,
-                    _partition_live_chunks(zp[k], max_chunks), max_chunks,
+                    pp.unsafe_offset(k * max_chunks),
+                    _partition_live_chunks(zp[unsafe_offset=k], max_chunks), max_chunks,
                 )
-            dp[k] = value
+            dp[unsafe_offset=k] = value
             k += fold_units
 
     host_parallelize(folds, fold_units)
@@ -2310,11 +2310,11 @@ def _scan_histograms(
         while item < items:
             var f = item % n_scan
             var z = (item // n_scan) % stat_count
-            var slot = ids_p[item // (n_scan * stat_count)]
+            var slot = ids_p[unsafe_offset=item // (n_scan * stat_count)]
             var base = (
-                slot * stat_count * hist_cells + z * hist_cells + first_p[f]
+                slot * stat_count * hist_cells + z * hist_cells + first_p[unsafe_offset=f]
             )
-            hist_scan_run(hist_a, base, folds_p[f])  # the device kernel's body
+            hist_scan_run(hist_a, base, folds_p[unsafe_offset=f])  # the device kernel's body
             item += units
 
     host_parallelize(scan, units)
@@ -2351,8 +2351,8 @@ def _subtract_histograms(
         while item < items:
             var j = item // stat_count
             var z = item % stat_count
-            var from_base = from_p[j] * stat_count * hist_cells + z * hist_cells
-            var what_base = what_p[j] * stat_count * hist_cells + z * hist_cells
+            var from_base = from_p[unsafe_offset=j] * stat_count * hist_cells + z * hist_cells
+            var what_base = what_p[unsafe_offset=j] * stat_count * hist_cells + z * hist_cells
             for bf in range(hist_cells):
                 hist_subtract_cell(hist_a, from_base + bf, what_base + bf, z == 0)  # the device kernel's body
             item += units
@@ -2381,11 +2381,11 @@ def _gain_winner(gains: List[Float32], count: Int) -> UInt32:
         var best_gain = -GBDT_FLOAT32_MAX
         var best_bin = GBDT_SENTINEL
         for bf in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            var gain = gp[bf]
+            var gain = gp[unsafe_offset=bf]
             if gain > best_gain:
                 best_gain = gain
                 best_bin = UInt32(bf)
-        bp[unit] = best_bin
+        bp[unsafe_offset=unit] = best_bin
 
     host_parallelize(scan, units)
     var best_gain = -GBDT_FLOAT32_MAX
@@ -2553,24 +2553,24 @@ def _split_leaves(
     def count_zeros(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zeros_p, imm row_p, imm cindex_p}:
         var piece = unit
         while piece < n_pieces:
-            var leaf = leaf_p[piece]
-            var word_base = base_p[leaf]
-            var field = field_p[leaf]
-            var value = value_p[leaf]
-            var one_hot = hot_p[leaf] != 0
+            var leaf = leaf_p[unsafe_offset=piece]
+            var word_base = base_p[unsafe_offset=leaf]
+            var field = field_p[unsafe_offset=leaf]
+            var value = value_p[unsafe_offset=leaf]
+            var one_hot = hot_p[unsafe_offset=leaf] != 0
             var zeros = 0
-            for pos in range(lo_p[piece], hi_p[piece]):
+            for pos in range(lo_p[unsafe_offset=piece], hi_p[unsafe_offset=piece]):
                 debug_assert(
-                    row_p[pos] >= 0 and row_p[pos] < n_rows,
+                    row_p[unsafe_offset=pos] >= 0 and row_p[unsafe_offset=pos] < n_rows,
                     "_split_leaves: row_index holds a row outside n_rows",
                 )
-                var feature_val = cindex_p[word_base + row_p[pos]] & field
+                var feature_val = cindex_p[unsafe_offset=word_base + row_p[unsafe_offset=pos]] & field
                 var goes_right = feature_val > value
                 if one_hot:
                     goes_right = feature_val == value
                 if not goes_right:
                     zeros += 1
-            zeros_p[piece] = zeros
+            zeros_p[unsafe_offset=piece] = zeros
             piece += task_units
 
     host_parallelize(count_zeros, task_units)
@@ -2596,20 +2596,20 @@ def _split_leaves(
     def scatter(unit: Int) {imm task_units, imm n_pieces, imm n_rows, imm stat_count, imm lo_p, imm hi_p, imm leaf_p, imm base_p, imm field_p, imm value_p, imm hot_p, imm zero_at_p, imm one_at_p, imm row_p, imm stats_p, imm new_row_p, imm new_stats_p, imm cindex_p}:
         var piece = unit
         while piece < n_pieces:
-            var leaf = leaf_p[piece]
-            var word_base = base_p[leaf]
-            var field = field_p[leaf]
-            var value = value_p[leaf]
-            var one_hot = hot_p[leaf] != 0
-            var zero_at = zero_at_p[piece]
-            var one_at = one_at_p[piece]
-            for pos in range(lo_p[piece], hi_p[piece]):
-                var row = row_p[pos]
+            var leaf = leaf_p[unsafe_offset=piece]
+            var word_base = base_p[unsafe_offset=leaf]
+            var field = field_p[unsafe_offset=leaf]
+            var value = value_p[unsafe_offset=leaf]
+            var one_hot = hot_p[unsafe_offset=leaf] != 0
+            var zero_at = zero_at_p[unsafe_offset=piece]
+            var one_at = one_at_p[unsafe_offset=piece]
+            for pos in range(lo_p[unsafe_offset=piece], hi_p[unsafe_offset=piece]):
+                var row = row_p[unsafe_offset=pos]
                 debug_assert(
                     row >= 0 and row < n_rows,
                     "_split_leaves: row_index holds a row outside n_rows",
                 )
-                var feature_val = cindex_p[word_base + row] & field
+                var feature_val = cindex_p[unsafe_offset=word_base + row] & field
                 var goes_right = feature_val > value
                 if one_hot:
                     goes_right = feature_val == value
@@ -2619,9 +2619,9 @@ def _split_leaves(
                     one_at += 1
                 else:
                     zero_at += 1
-                new_row_p[slot] = row
+                new_row_p[unsafe_offset=slot] = row
                 for s in range(stat_count):
-                    new_stats_p[s * n_rows + slot] = stats_p[s * n_rows + pos]
+                    new_stats_p[unsafe_offset=s * n_rows + slot] = stats_p[unsafe_offset=s * n_rows + pos]
             piece += task_units
 
     host_parallelize(scatter, task_units)
@@ -2632,10 +2632,10 @@ def _split_leaves(
     def copy_parent(unit: Int) {imm copy_units, imm n_split, imm stat_count, imm hist_cells, imm left_p, imm right_p, imm hist_p}:
         var i = unit
         while i < n_split:
-            var src_base = left_p[i] * stat_count * hist_cells
-            var dst_base = right_p[i] * stat_count * hist_cells
+            var src_base = left_p[unsafe_offset=i] * stat_count * hist_cells
+            var dst_base = right_p[unsafe_offset=i] * stat_count * hist_cells
             for c in range(stat_count * hist_cells):
-                hist_p[dst_base + c] = hist_p[src_base + c]
+                hist_p[unsafe_offset=dst_base + c] = hist_p[unsafe_offset=src_base + c]
             i += copy_units
 
     if with_histograms:
@@ -2791,8 +2791,8 @@ def _cosine_gains_range(
     var lam_v = SIMD[DType.float32, W](lambda_l2)
     for i in range(n_live):
         var leaf_base = i * 2 * hist_cells
-        var ps0 = part_stats[i * 2]
-        var ps1 = part_stats[i * 2 + 1]
+        var ps0 = part_stats[unsafe_offset=i * 2]
+        var ps1 = part_stats[unsafe_offset=i * 2 + 1]
         var bf = lo
         while bf + W <= hi:
             var wl = max(hp.unsafe_load[width=W](leaf_base + bf), zero)
@@ -2811,32 +2811,32 @@ def _cosine_gains_range(
             dp.unsafe_store(bf, dn)
             bf += W
         while bf < hi:
-            var weight_left = max(hp[leaf_base + bf], Float32(0.0))
+            var weight_left = max(hp[unsafe_offset=leaf_base + bf], Float32(0.0))
             var weight_right = ftz(max(ps0 - weight_left, Float32(0.0)))
-            var sum_left = hp[leaf_base + hist_cells + bf]
+            var sum_left = hp[unsafe_offset=leaf_base + hist_cells + bf]
             var sum_right = ftz(ps1 - sum_left)
-            var sc = sp[bf]
-            var dn = dp[bf]
+            var sc = sp[unsafe_offset=bf]
+            var dn = dp[unsafe_offset=bf]
             _add_leaf_cosine(sum_left, weight_left, lambda_l2, sc, dn)
             _add_leaf_cosine(sum_right, weight_right, lambda_l2, sc, dn)
-            sp[bf] = sc
-            dp[bf] = dn
+            sp[unsafe_offset=bf] = sc
+            dp[unsafe_offset=bf] = dn
             bf += 1
     var last_feature = -1
     var neg_draw = Float32(0.0)
     for bf in range(lo, hi):
-        var final_score = sp[bf]
-        var denum_sqr = dp[bf]
+        var final_score = sp[unsafe_offset=bf]
+        var denum_sqr = dp[unsafe_offset=bf]
         var score_before = Float32(0.0)
         final_score = cosine_gain(final_score, denum_sqr)
         if score_std_dev != Float32(0.0):
-            if bf_feature[bf] != last_feature:
-                var seed = advance_seed_k(level_seed + UInt64(bf_feature[bf]), 4)
+            if bf_feature[unsafe_offset=bf] != last_feature:
+                var seed = advance_seed_k(level_seed + UInt64(bf_feature[unsafe_offset=bf]), 4)
                 neg_draw = -next_normal_f(seed)[0]
-                last_feature = bf_feature[bf]
+                last_feature = bf_feature[unsafe_offset=bf]
             final_score = ftz(identical_mul_add(neg_draw, score_std_dev, final_score))
             score_before = ftz(identical_mul_add(neg_draw, score_std_dev, score_before))
-        gains[bf] = ftz(ftz(final_score - score_before) * Float32(1.0))
+        gains[unsafe_offset=bf] = ftz(ftz(final_score - score_before) * Float32(1.0))
 
 
 def _l2_gains(
@@ -2895,17 +2895,17 @@ def _l2_gains_range(
         var denum_sqr = Float32(1e-10)
         for i in range(n_live):
             var leaf_base = i * 2 * hist_cells
-            var weight_left = max(hp[leaf_base + bf], Float32(0.0))
-            var weight_right = ftz(max(part_stats[i * 2] - weight_left, Float32(0.0)))
-            var sum_left = hp[leaf_base + hist_cells + bf]
-            var sum_right = ftz(part_stats[i * 2 + 1] - sum_left)
+            var weight_left = max(hp[unsafe_offset=leaf_base + bf], Float32(0.0))
+            var weight_right = ftz(max(part_stats[unsafe_offset=i * 2] - weight_left, Float32(0.0)))
+            var sum_left = hp[unsafe_offset=leaf_base + hist_cells + bf]
+            var sum_right = ftz(part_stats[unsafe_offset=i * 2 + 1] - sum_left)
             add_leaf_score[SCORE_FUNCTION_L2, False](
                 sum_left, weight_left, lambda_l2, score, denum_sqr
             )
             add_leaf_score[SCORE_FUNCTION_L2, False](
                 sum_right, weight_right, lambda_l2, score, denum_sqr
             )
-        gains[bf] = ftz(ftz(score - Float32(0.0)) * Float32(1.0))
+        gains[unsafe_offset=bf] = ftz(ftz(score - Float32(0.0)) * Float32(1.0))
 
 
 def _greedy_gains(
@@ -2996,32 +2996,32 @@ def _bootstrap_pass(
         while b < blocks:
             for tid in range(GBDT_BOOT_BLOCK):
                 var gid = b * GBDT_BOOT_BLOCK + tid
-                var s = seeds_p[gid]
+                var s = seeds_p[unsafe_offset=gid]
                 var mag_w = Float32(0.0)
                 var mag_g = Float32(0.0)
                 var i = gid
                 while i < n_rows:
                     # the one draw body (gbdt/gpu_util/bootstrap_body.mojo)
                     var bw = bootstrap_draw(kind, param, s)
-                    var w = stats_p[i] * bw
-                    stats_p[i] = w
+                    var w = stats_p[unsafe_offset=i] * bw
+                    stats_p[unsafe_offset=i] = w
                     mag_w += abs(w)
                     var gmax = Float32(0.0)
                     for k in range(1, stat_count):
-                        var g = stats_p[k * n_rows + i] * bw
-                        stats_p[k * n_rows + i] = g
+                        var g = stats_p[unsafe_offset=k * n_rows + i] * bw
+                        stats_p[unsafe_offset=k * n_rows + i] = g
                         var a = abs(g)
                         if a > gmax:  # the kernel's compare (a NaN keeps gmax)
                             gmax = a
                     mag_g += gmax
                     i += stride
-                seeds_p[gid] = s
+                seeds_p[unsafe_offset=gid] = s
                 s_w[tid] = mag_w
                 s_g[tid] = mag_g
             # the halving fold consumes the slab; every word is written
             # again by the next block's threads
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(block_draws, units)
@@ -3078,11 +3078,11 @@ def _target_std_dev(
                 var total_weight = Float32(0.0)
                 var i = B * b + tid
                 while i < n_rows:
-                    var w = stats_p[i]
+                    var w = stats_p[unsafe_offset=i]
                     if w > Float32(1e-15):
                         var stat_sum = Float32(0.0)
                         for k in range(1, stat_count):
-                            var wt = stats_p[k * n_rows + i]
+                            var wt = stats_p[unsafe_offset=k * n_rows + i]
                             weighted_sum = ftz(weighted_sum + wt)
                             weighted_sum2 = ftz(weighted_sum2 + ftz(ftz(wt * wt) / w))
                             stat_sum = ftz(stat_sum + wt)
@@ -3095,9 +3095,9 @@ def _target_std_dev(
                 s1[tid] = weighted_sum2
                 s2[tid] = total_weight
             # every slab word is written again by the next block's threads
-            part_p[3 * b] = ftz(_halving_fold_512(s0))
-            part_p[3 * b + 1] = ftz(_halving_fold_512(s1))
-            part_p[3 * b + 2] = ftz(_halving_fold_512(s2))
+            part_p[unsafe_offset=3 * b] = ftz(_halving_fold_512(s0))
+            part_p[unsafe_offset=3 * b + 1] = ftz(_halving_fold_512(s1))
+            part_p[unsafe_offset=3 * b + 2] = ftz(_halving_fold_512(s2))
             b += units
 
     host_parallelize(block_sums, units)
@@ -3144,7 +3144,7 @@ def _oracle_move_to(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm shift_p, imm bins_p, imm cursor_p}:
         for pos in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-            cursor_p[pos] = cursor_p[pos] + shift_p[bins_p[pos]]
+            cursor_p[unsafe_offset=pos] = cursor_p[unsafe_offset=pos] + shift_p[unsafe_offset=bins_p[unsafe_offset=pos]]
 
     host_parallelize(rows, units)
     _ = len(shift)
@@ -3204,13 +3204,13 @@ def _oracle_eval(
                     if i < n_rows:
                         var weight = Float32(1.0)
                         if has_weights:
-                            weight = weights_p[i]
-                        var r = _rmse_row(target_p[i], cursor_p[i], weight)
-                        stats_p[i] = r.der
-                        stats_p[n_rows + i] = weighted_der2[BODY_OBJ_RMSE](target_p[i], cursor_p[i], Float32(0.0), weight)
+                            weight = weights_p[unsafe_offset=i]
+                        var r = _rmse_row(target_p[unsafe_offset=i], cursor_p[unsafe_offset=i], weight)
+                        stats_p[unsafe_offset=i] = r.der
+                        stats_p[unsafe_offset=n_rows + i] = weighted_der2[BODY_OBJ_RMSE](target_p[unsafe_offset=i], cursor_p[unsafe_offset=i], Float32(0.0), weight)
                         score = r.score
                     s_score[t] = score
-                fv_p[b] = _halving_fold(s_score)
+                fv_p[unsafe_offset=b] = _halving_fold(s_score)
                 continue
             for t in range(GBDT_MSE_BLOCK):
                 var i = b * GBDT_MSE_BLOCK + t
@@ -3218,13 +3218,13 @@ def _oracle_eval(
                 if i < n_rows:
                     var weight = Float32(1.0)
                     if has_weights:
-                        weight = weights_p[i]
-                    var r = _cross_entropy_row(target_p[i], cursor_p[i], border, weight)
-                    stats_p[i] = r.weighted_direction
-                    stats_p[n_rows + i] = r.weighted_scale
+                        weight = weights_p[unsafe_offset=i]
+                    var r = _cross_entropy_row(target_p[unsafe_offset=i], cursor_p[unsafe_offset=i], border, weight)
+                    stats_p[unsafe_offset=i] = r.weighted_direction
+                    stats_p[unsafe_offset=n_rows + i] = r.weighted_scale
                     score = r.score
                 s_score[t] = score
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
 
     host_parallelize(score_blocks, units)
     gradient.clear()
@@ -3422,14 +3422,14 @@ def _estimate_leaves_walk[
         var lo = unit * chunk
         var hi = min(lo + chunk, n_rows)
         for pos in range(lo, hi):
-            var row = row_p[pos]
-            gt_p[pos] = targets_p[row]
-            gc_p[pos] = cursor_p[row]
+            var row = row_p[unsafe_offset=pos]
+            gt_p[unsafe_offset=pos] = targets_p[unsafe_offset=row]
+            gc_p[unsafe_offset=pos] = cursor_p[unsafe_offset=row]
             if has_weights:
-                gw_p[pos] = weights_p[row]
+                gw_p[unsafe_offset=pos] = weights_p[unsafe_offset=row]
         for leaf in range(n_leaves):
-            for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
-                bins_p[pos] = leaf
+            for pos in range(max(off_p[unsafe_offset=leaf], lo), min(off_p[unsafe_offset=leaf] + sz_p[unsafe_offset=leaf], hi)):
+                bins_p[unsafe_offset=pos] = leaf
 
     host_parallelize(gather, units)
     # WeightsCpu (`pointwise_oracle.mojo`, `make_bin_optimized_oracle`): the
@@ -3551,13 +3551,13 @@ def apply_scaled_leaves_host(
         var lo = unit * chunk
         var hi = min(lo + chunk, n_rows)
         for leaf in range(n_leaves):
-            var first = max(off_p[leaf], lo)
-            var stop = min(off_p[leaf] + sz_p[leaf], hi)
+            var first = max(off_p[unsafe_offset=leaf], lo)
+            var stop = min(off_p[unsafe_offset=leaf] + sz_p[unsafe_offset=leaf], hi)
             for d in range(dim):
-                var v = scaled_p[leaf * dim + d]
+                var v = scaled_p[unsafe_offset=leaf * dim + d]
                 for pos in range(first, stop):
-                    var at = d * plane + row_p[pos]
-                    cursor_p[at] = cursor_p[at] + v
+                    var at = d * plane + row_p[unsafe_offset=pos]
+                    cursor_p[unsafe_offset=at] = cursor_p[unsafe_offset=at] + v
 
     host_parallelize(rows, units)
     _ = len(cursor)
@@ -3606,7 +3606,7 @@ def _identity_rows(mut row_index: List[Int], n_rows: Int):
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm row_p}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            row_p[r] = r
+            row_p[unsafe_offset=r] = r
 
     host_parallelize(rows, units)
     _ = len(row_index)
@@ -3631,9 +3631,9 @@ def _gather_rows(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm planes, imm src_p, imm row_p, imm dst_p}:
         for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            var row = row_p[pos]
+            var row = row_p[unsafe_offset=pos]
             for p in range(planes):
-                dst_p[p * n_rows + pos] = src_p[p * n_rows + row]
+                dst_p[unsafe_offset=p * n_rows + pos] = src_p[unsafe_offset=p * n_rows + row]
 
     host_parallelize(rows, units)
     _ = len(src)
@@ -3653,7 +3653,7 @@ def _invert_rows(row_index: List[Int], n_rows: Int, mut inverse: List[Int]):
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm row_p, imm inv_p}:
         for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            inv_p[row_p[pos]] = pos
+            inv_p[unsafe_offset=row_p[unsafe_offset=pos]] = pos
 
     host_parallelize(rows, units)
     _ = len(row_index)
@@ -3678,8 +3678,8 @@ def _leaf_bins(
         var lo = unit * chunk
         var hi = min(lo + chunk, n_rows)
         for leaf in range(n_leaves):
-            for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
-                bins_p[pos] = leaf
+            for pos in range(max(off_p[unsafe_offset=leaf], lo), min(off_p[unsafe_offset=leaf] + sz_p[unsafe_offset=leaf], hi)):
+                bins_p[unsafe_offset=pos] = leaf
 
     host_parallelize(rows, units)
     _ = len(offsets)
@@ -3758,17 +3758,17 @@ def _partition_for_model(
         var first = unit * chunk
         var stop = min(n_rows, (unit + 1) * chunk)
         for level in range(depth):
-            var base = base_p[level]
-            var mask = mask_p[level]
-            var value = value_p[level]
-            var eq = eq_p[level] != 0
+            var base = base_p[unsafe_offset=level]
+            var mask = mask_p[unsafe_offset=level]
+            var value = value_p[unsafe_offset=level]
+            var eq = eq_p[unsafe_offset=level] != 0
             for r in range(first, stop):
-                var fv = c_p[base + r] & mask
+                var fv = c_p[unsafe_offset=base + r] & mask
                 var split = (fv == value) if eq else (fv > value)
                 if split:
-                    bins_p[r] += 1 << level
+                    bins_p[unsafe_offset=r] += 1 << level
         for r in range(first, stop):
-            starts_p[unit * n_leaves + bins_p[r]] += 1
+            starts_p[unsafe_offset=unit * n_leaves + bins_p[unsafe_offset=r]] += 1
 
     host_parallelize(leaf_of_rows, units)
     var sizes = List[Int](length=n_leaves, fill=0)
@@ -3784,9 +3784,9 @@ def _partition_for_model(
 
     def place_rows(unit: Int) {imm chunk, imm n_rows, imm n_leaves, imm bins_p, imm starts_p, imm rows_p}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            var at = unit * n_leaves + bins_p[r]
-            rows_p[starts_p[at]] = r
-            starts_p[at] += 1
+            var at = unit * n_leaves + bins_p[unsafe_offset=r]
+            rows_p[unsafe_offset=starts_p[unsafe_offset=at]] = r
+            starts_p[unsafe_offset=at] += 1
 
     host_parallelize(place_rows, units)
     _ = len(bins)
@@ -3828,7 +3828,7 @@ def _onehot_code_range(col: HostF32Ptr, lo: Int, hi: Int) -> Int:
     2^31 - 1, which the 255-category limit refuses."""
     var maxc = 0
     for r in range(lo, hi):
-        var v = col[r]
+        var v = col[unsafe_offset=r]
         if v >= Float32(0.0):
             var code = 2147483647
             if v < Float32(2147483648.0):
@@ -3852,7 +3852,7 @@ def gbdt_onehot_max_code(col: HostF32Ptr, n: Int) -> Int:
     var best_p = rebind[GbdtIntPtr](best.unsafe_ptr())
 
     def rows(unit: Int) {imm chunk, imm n, imm col, imm best_p}:
-        best_p[unit] = _onehot_code_range(
+        best_p[unsafe_offset=unit] = _onehot_code_range(
             col, min(n, unit * chunk), min(n, (unit + 1) * chunk)
         )
 
@@ -3912,7 +3912,7 @@ def gbdt_host_one_hot_grid(
                 continue
             one_hot[f] = True
             var maxc = gbdt_onehot_max_code(
-                rebind[HostF32Ptr](x_colmajor.unsafe_ptr()) + f * n_rows, n_rows
+                rebind[HostF32Ptr](x_colmajor.unsafe_ptr()).unsafe_offset(f * n_rows), n_rows
             )
             if maxc > 254:
                 raise Error("one-hot feature " + String(f) + " has more than 255 categories")
@@ -4087,13 +4087,13 @@ def _cosine_gain_n(
         var l2_denum = Float32(1e-10)
         for i in range(n_live):
             var leaf_base = i * stat_count * hist_cells
-            var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
-            var weight_right = ftz(max(part_stats[i * stat_count] - weight_left, Float32(0.0)))
+            var weight_left = max(hist[unsafe_offset=leaf_base + bin_feature_id], Float32(0.0))
+            var weight_right = ftz(max(part_stats[unsafe_offset=i * stat_count] - weight_left, Float32(0.0)))
             var total_sum_left = Float32(0.0)
             var total_sum_part = Float32(0.0)
             for stat_id in range(1, stat_count):
-                var sum_left = hist[leaf_base + stat_id * hist_cells + bin_feature_id]
-                var part_stat = part_stats[i * stat_count + stat_id]
+                var sum_left = hist[unsafe_offset=leaf_base + stat_id * hist_cells + bin_feature_id]
+                var part_stat = part_stats[unsafe_offset=i * stat_count + stat_id]
                 var sum_right = ftz(part_stat - sum_left)
                 add_leaf_score[SCORE_FUNCTION_L2, False](sum_left, weight_left, lambda_l2, l2_sum, l2_denum)
                 add_leaf_score[SCORE_FUNCTION_L2, False](sum_right, weight_right, lambda_l2, l2_sum, l2_denum)
@@ -4108,13 +4108,13 @@ def _cosine_gain_n(
     var denum_sqr = Float32(1e-10)
     for i in range(n_live):
         var leaf_base = i * stat_count * hist_cells
-        var weight_left = max(hist[leaf_base + bin_feature_id], Float32(0.0))
-        var weight_right = ftz(max(part_stats[i * stat_count] - weight_left, Float32(0.0)))
+        var weight_left = max(hist[unsafe_offset=leaf_base + bin_feature_id], Float32(0.0))
+        var weight_right = ftz(max(part_stats[unsafe_offset=i * stat_count] - weight_left, Float32(0.0)))
         var total_sum_left = Float32(0.0)
         var total_sum_part = Float32(0.0)
         for stat_id in range(1, stat_count):
-            var sum_left = hist[leaf_base + stat_id * hist_cells + bin_feature_id]
-            var part_stat = part_stats[i * stat_count + stat_id]
+            var sum_left = hist[unsafe_offset=leaf_base + stat_id * hist_cells + bin_feature_id]
+            var part_stat = part_stats[unsafe_offset=i * stat_count + stat_id]
             var sum_right = ftz(part_stat - sum_left)
             _add_leaf_cosine(sum_left, weight_left, lambda_l2, score, denum_sqr)
             _add_leaf_cosine(sum_right, weight_right, lambda_l2, score, denum_sqr)
@@ -4168,10 +4168,10 @@ def _cosine_gains_n(
 
     def candidates(unit: Int) {imm chunk, imm hist_cells, imm stat_count, imm n_live, imm lambda_l2, imm multiclass_optimization, imm score_std_dev, imm level_seed, imm l2_score, imm hist_p, imm part_p, imm feat_p, imm gains_p}:
         for bf in range(unit * chunk, min(hist_cells, (unit + 1) * chunk)):
-            gains_p[bf] = _cosine_gain_n(
+            gains_p[unsafe_offset=bf] = _cosine_gain_n(
                 hist_p, hist_cells, stat_count, part_p, n_live, bf,
                 lambda_l2, multiclass_optimization,
-                score_std_dev, level_seed, feat_p[bf], l2_score,
+                score_std_dev, level_seed, feat_p[unsafe_offset=bf], l2_score,
             )
 
     host_parallelize(candidates, units)
@@ -4409,8 +4409,8 @@ def _ns_project_range(
 ):
     for k in range(n_sel):
         for r in range(lo, hi):
-            var value = (cindex[src_word[k] + r] >> src_shift[k]) & src_mask[k]
-            t_cindex[dst_word[k] + r] = t_cindex[dst_word[k] + r] | (value << dst_shift[k])
+            var value = (cindex[unsafe_offset=src_word[unsafe_offset=k] + r] >> src_shift[unsafe_offset=k]) & src_mask[unsafe_offset=k]
+            t_cindex[unsafe_offset=dst_word[unsafe_offset=k] + r] = t_cindex[unsafe_offset=dst_word[unsafe_offset=k] + r] | (value << dst_shift[unsafe_offset=k])
 
 
 def _ns_project_index(

@@ -240,7 +240,7 @@ def _checked(plan: ShortPlan) raises:
 def _asked(var win: List[C64], complex_win: Bool, hop: Int, q: FnIntPtr, f: FnF64Ptr) -> ShortPlan:
     """The constructor's words with this window; not scaled yet."""
     var m = len(win)
-    return ShortPlan(win^, complex_win, hop, f[0], mo_word(q, 2) if mo_word(q, 3) != 0 else m, mo_word(q, 1), _SCALE_NONE,
+    return ShortPlan(win^, complex_win, hop, f[unsafe_offset=0], mo_word(q, 2) if mo_word(q, 3) != 0 else m, mo_word(q, 1), _SCALE_NONE,
                      mo_word(q, 6) != 0, mo_word(q, 5))
 
 

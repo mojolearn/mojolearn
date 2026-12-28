@@ -68,12 +68,12 @@ struct WordReader(Movable):
         self.at = 1
 
     def op(self) -> Int:
-        return Int(self.p[0])
+        return Int(self.p[unsafe_offset=0])
 
     def word(mut self) raises -> Int64:
         if self.at >= self.count:
             raise Error("RuntimeError: sampling request: " + String(self.count) + " words are too few")
-        var v = self.p[self.at]
+        var v = self.p[unsafe_offset=self.at]
         self.at += 1
         return v
 
@@ -166,7 +166,7 @@ def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
     var l = List[Float64](length=k * k, fill=0.0)
     for i in range(k):  # small-loop(k x k: the covariance's words)
         for j in range(k):
-            l[i * k + j] = Float64(a[i * k + j])
+            l[i * k + j] = Float64(a[unsafe_offset=i * k + j])
     if chol_factor64(l, k, k) != 0:
         raise Error("ValueError: covariance_matrix must be symmetric positive definite")
     var inverse = chol_inverse64(l, k)
@@ -179,7 +179,7 @@ def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
 def status_check(status: F32P, chains: Int) raises:
     """Every chain's last status word (samplers.mojo STATUS_*): the first failing chain is refused in words."""
     for c in range(chains):  # small-loop(chains: one word each)
-        var s = Int(status[c])
+        var s = Int(status[unsafe_offset=c])
         if s == STATUS_OK:
             continue
         if s == STATUS_NO_INIT:
@@ -253,8 +253,8 @@ def run_host(address: Int, count: Int) raises:
 
     def start(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm initp}:
         var tp = plan_read(i64p(planp))
-        init_body(tp, plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp) + c * tp.stride), c,
-                  fp(wsp) + c * tp.stride, fp(initp))
+        init_body(tp, plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp).unsafe_offset(c * tp.stride)), c,
+                  fp(wsp).unsafe_offset(c * tp.stride), fp(initp))
 
     var density = _density_work(pl)
     host_parallelize(start, chains, 2 * chains * density)  # an initial point: a density and its gradient, or a few
@@ -268,8 +268,8 @@ def run_host(address: Int, count: Int) raises:
         def seg(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm up, imm efp, imm eip, imm it0, imm it1,
                          imm event}:
             var tp = plan_read(i64p(planp))
-            var m = plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp) + c * tp.stride)
-            var w = fp(wsp) + c * tp.stride
+            var m = plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp).unsafe_offset(c * tp.stride))
+            var w = fp(wsp).unsafe_offset(c * tp.stride)
             segment_body(tp, m, c, it0, it1, w, fp(up), fp(efp), i64p(eip))
             if event == EVENT_WINDOW_END:
                 window_end_body(tp, m, c, it1 - 1, w)
@@ -293,7 +293,7 @@ def run_host(address: Int, count: Int) raises:
         var tp = plan_read(i64p(planp))
         var m = plan_model(tp, fp(a_addr), fp(b_addr))
         for t in range(unit * chunk, min((unit + 1) * chunk, draws)):  # this task's draws
-            constrain_body(m, fp(up) + t * tp.d, t, draws, fp(s0), fp(s1), fp(s2), fp(s3))
+            constrain_body(m, fp(up).unsafe_offset(t * tp.d), t, draws, fp(s0), fp(s1), fp(s2), fp(s3))
 
     if draws > 0:
         host_parallelize(sites, units)
@@ -315,7 +315,7 @@ def run_host(address: Int, count: Int) raises:
 
     def last(c: Int) {imm planp, imm wsp, imm posp, imm epsp, imm invp, imm stp}:
         var tp = plan_read(i64p(planp))
-        final_body(tp, c, fp(wsp) + c * tp.stride, fp(posp), fp(epsp), fp(invp), fp(stp))
+        final_body(tp, c, fp(wsp).unsafe_offset(c * tp.stride), fp(posp), fp(epsp), fp(invp), fp(stp))
 
     host_parallelize(last, chains, 8 * chains * d)
     status_check(fp(stp), chains)

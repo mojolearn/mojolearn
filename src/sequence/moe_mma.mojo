@@ -74,7 +74,7 @@ comptime _V2 = SIMD[DType.int64, 2]
 
 @always_inline
 def _mm_load_t(
-    p: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     stride: Int,
 ) -> _M64:
     """Fragment M[r][c] = p[c * stride + r] (gemm_identical `_amma_load_t`)."""
@@ -184,12 +184,12 @@ def moe_hidden_mma_kernel(
         comptime for j in range(NX):
             var q = tid + MM_NT * j
             var r = q // MM_KB
-            at[(q - r * MM_KB) * MM_AST + r] = xv[j]
+            at[unsafe_offset=(q - r * MM_KB) * MM_AST + r] = xv[j]
         comptime for j in range(NW):
             var q = tid + MM_NT * j
             var r = q // MM_KB
-            gt[r * MM_BST + q - r * MM_KB] = gv[j]
-            ut[r * MM_BST + q - r * MM_KB] = uv[j]
+            gt[unsafe_offset=r * MM_BST + q - r * MM_KB] = gv[j]
+            ut[unsafe_offset=r * MM_BST + q - r * MM_KB] = uv[j]
         barrier()
         var d1 = d0 + MM_KB
         # TOMBSTONE: MOJOLEARN_MOE_FAST_MMA_PF (DROPPED-slower, bundle) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
@@ -198,10 +198,10 @@ def moe_hidden_mma_kernel(
         comptime for p8 in range(MM_KB // 8):
             var af = Array[_M64, MM_FM](fill=_M64(0))
             comptime for fm in range(MM_FM):
-                af[fm] = _mm_load_t(at + (8 * p8) * MM_AST + (sgm * MM_FM + fm) * 8, MM_AST)
+                af[fm] = _mm_load_t(at.unsafe_offset((8 * p8) * MM_AST).unsafe_offset((sgm * MM_FM + fm) * 8), MM_AST)
             comptime for fq in range(FN):
-                var gf = _mm_load_t(gt + ((sgn * FN + fq) * 8) * MM_BST + 8 * p8, MM_BST)
-                var uf = _mm_load_t(ut + ((sgn * FN + fq) * 8) * MM_BST + 8 * p8, MM_BST)
+                var gf = _mm_load_t(gt.unsafe_offset(((sgn * FN + fq) * 8) * MM_BST).unsafe_offset(8 * p8), MM_BST)
+                var uf = _mm_load_t(ut.unsafe_offset(((sgn * FN + fq) * 8) * MM_BST).unsafe_offset(8 * p8), MM_BST)
                 comptime for fm in range(MM_FM):
                     accg[fm * FN + fq] = _mm_mma(af[fm], gf, accg[fm * FN + fq])
                     accu[fm * FN + fq] = _mm_mma(af[fm], uf, accu[fm * FN + fq])
@@ -275,11 +275,11 @@ def moe_out_mma_kernel(
         comptime for j in range(NX):
             var q = tid + MM_NT * j
             var r = q // MM_KB
-            at[(q - r * MM_KB) * MM_AST + r] = hv[j]
+            at[unsafe_offset=(q - r * MM_KB) * MM_AST + r] = hv[j]
         comptime for j in range(NW):
             var q = tid + MM_NT * j
             var r = q // MM_KB
-            wt[r * MM_BST + q - r * MM_KB] = wv[j]
+            wt[unsafe_offset=r * MM_BST + q - r * MM_KB] = wv[j]
         barrier()
         var f1 = f0 + MM_KB
         # TOMBSTONE: MOJOLEARN_MOE_FAST_MMA_PF (DROPPED-slower, bundle) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
@@ -288,9 +288,9 @@ def moe_out_mma_kernel(
         comptime for p8 in range(MM_KB // 8):
             var af = Array[_M64, MM_FM](fill=_M64(0))
             comptime for fm in range(MM_FM):
-                af[fm] = _mm_load_t(at + (8 * p8) * MM_AST + (sgm * MM_FM + fm) * 8, MM_AST)
+                af[fm] = _mm_load_t(at.unsafe_offset((8 * p8) * MM_AST).unsafe_offset((sgm * MM_FM + fm) * 8), MM_AST)
             comptime for fq in range(FN):
-                var bf = _mm_load_t(wt + ((sgn * FN + fq) * 8) * MM_BST + 8 * p8, MM_BST)
+                var bf = _mm_load_t(wt.unsafe_offset(((sgn * FN + fq) * 8) * MM_BST).unsafe_offset(8 * p8), MM_BST)
                 comptime for fm in range(MM_FM):
                     acc[fm * FN + fq] = _mm_mma(af[fm], bf, acc[fm * FN + fq])
         barrier()

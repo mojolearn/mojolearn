@@ -636,7 +636,7 @@ def exact_minor_positions[o: MutOrigin, sp: AddressSpace, //](
         if not take:
             k -= b
         if take == x_minor and count < EXACT_MINOR_MAX:
-            minor[count] = Int32(p)
+            minor[unsafe_offset=count] = Int32(p)
             count += 1
         if m > 1:
             if take:
@@ -656,7 +656,7 @@ def exact_in_first[o: MutOrigin, sp: AddressSpace, //](
     first sample is the smaller, else not among them."""
     var found = False
     for t in range(s):  # small-loop(the smaller sample's positions, at most 17)
-        if Int(minor[t]) == i:
+        if Int(minor[unsafe_offset=t]) == i:
             found = True
     return found == x_minor
 
@@ -710,7 +710,7 @@ def perm_not_finite(values: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> 
     statistic only."""
     var held = 0
     for i in range(n):
-        var v = values[i]
+        var v = values[unsafe_offset=i]
         if v - v != Float32(0.0):
             held |= PERM_HOLDS_NAN if v != v else PERM_HOLDS_INFINITY
     return held
@@ -807,7 +807,7 @@ def _order_at[o: MutOrigin, sp: AddressSpace, //](
         for v in range(n):
             if ((used >> v) & 1) == 0:
                 if skip == 0:
-                    words[base + i] = Int32(v)
+                    words[unsafe_offset=base + i] = Int32(v)
                     used |= 1 << v
                     break
                 skip -= 1
@@ -834,7 +834,7 @@ def exact_pairing_map[o: MutOrigin, sp: AddressSpace, //](
     _order_at(words, n, k // orders, n, first)
     _order_at(words, 2 * n, k % orders, n, first)
     for i in range(n):  # small-loop(at most EXACT_PAIR_MAX positions)
-        words[Int(words[n + i])] = words[2 * n + i]
+        words[unsafe_offset=Int(words[unsafe_offset=n + i])] = words[unsafe_offset=2 * n + i]
 
 
 @always_inline
@@ -907,15 +907,15 @@ def _block_scale_word[tpb: Int](word: Int32) -> Int32:
     """The block's `pair_scale_word`s joined, to every thread."""
     var tid = Int(thread_idx.x)
     var slab = stack_allocation[tpb, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    slab[tid] = word
+    slab[unsafe_offset=tid] = word
     barrier()
     var step = tpb // 2
     while step > 0:
         if tid < step:
-            slab[tid] = pair_scale_join(slab[tid], slab[tid + step])
+            slab[unsafe_offset=tid] = pair_scale_join(slab[unsafe_offset=tid], slab[unsafe_offset=tid + step])
         barrier()
         step //= 2
-    var got = slab[0]
+    var got = slab[unsafe_offset=0]
     barrier()
     return got
 
@@ -1480,15 +1480,15 @@ def _perm_select_digit[
     comptime per = PERM_SELECT_BUCKETS // tpb
     var local = Int32(0)
     comptime for b in range(per):
-        local += hist[tid * per + b]
+        local += hist[unsafe_offset=tid * per + b]
     var incl = block_prefix_sum[block_size=tpb](local)
     var run = Int(incl - local)
     comptime for b in range(per):
-        var c = Int(hist[tid * per + b])
+        var c = Int(hist[unsafe_offset=tid * per + b])
         if run < need and run + c >= need:
-            sel[0] = Int32(tid * per + b)
-            sel[1] = Int32(need - run)
-            sel[2] = Int32(c)
+            sel[unsafe_offset=0] = Int32(tid * per + b)
+            sel[unsafe_offset=1] = Int32(need - run)
+            sel[unsafe_offset=2] = Int32(c)
         run += c
     barrier()
 
@@ -1564,7 +1564,7 @@ def _perm_member[
     `s`: PERM_SRC_EXACT's words, or the samples of PERM_SRC_CHOICE."""
     var member = False
     comptime if src == PERM_SRC_RANK:
-        member = Int(words[i]) < n_x
+        member = Int(words[unsafe_offset=i]) < n_x
     elif src == PERM_SRC_EXACT:
         member = exact_in_first(words, s, x_minor, i)
     elif src == PERM_SRC_CHOICE:
@@ -1767,7 +1767,7 @@ def perm_pairings_kernel[tpb: Int, exact: Bool](
             if i < n:
                 var at: Int
                 comptime if exact:
-                    at = Int(words[i])
+                    at = Int(words[unsafe_offset=i])
                 else:
                     at = pair_partner(key, r, n, half, i)
                 v[lane] = ftz(identical_mul(
@@ -1955,7 +1955,7 @@ def perm_select_stat_kernel[
         for p in range(8):
             var shift = 56 - 8 * p
             comptime for b in range(per):
-                hist[tid * per + b] = Int32(0)
+                hist[unsafe_offset=tid * per + b] = Int32(0)
             barrier()
             var j = tid
             while j < n_pooled:
@@ -1971,9 +1971,9 @@ def perm_select_stat_kernel[
                 j += tpb
             barrier()
             _perm_select_digit[tpb](hist, sel, need, tid)
-            kstar = kstar | (UInt64(Int(sel[0])) << UInt64(shift))
-            need = Int(sel[1])
-            eq_count = Int(sel[2])
+            kstar = kstar | (UInt64(Int(sel[unsafe_offset=0])) << UInt64(shift))
+            need = Int(sel[unsafe_offset=1])
+            eq_count = Int(sel[unsafe_offset=2])
             barrier()
 
         # The tie passes, only when the threshold splits a run of equal keys
@@ -1984,7 +1984,7 @@ def perm_select_stat_kernel[
             for p in range(4):
                 var shift = 24 - 8 * p
                 comptime for b in range(per):
-                    hist[tid * per + b] = Int32(0)
+                    hist[unsafe_offset=tid * per + b] = Int32(0)
                 barrier()
                 var j = tid
                 while j < n_pooled:
@@ -1999,8 +1999,8 @@ def perm_select_stat_kernel[
                     j += tpb
                 barrier()
                 _perm_select_digit[tpb](hist, sel, need, tid)
-                jpre = jpre | (Int(sel[0]) << shift)
-                need = Int(sel[1])
+                jpre = jpre | (Int(sel[unsafe_offset=0]) << shift)
+                need = Int(sel[unsafe_offset=1])
                 barrier()
             jstar = jpre
 
@@ -2136,11 +2136,11 @@ def _arranged_place[src: Int, second: Bool, wo: MutOrigin](
         comptime if second:
             var at = i
             for t in range(n):  # small-loop(one sample's positions, at most 17)
-                if Int(words[t]) <= at:
+                if Int(words[unsafe_offset=t]) <= at:
                     at += 1
             return at
         else:
-            return Int(words[i])
+            return Int(words[unsafe_offset=i])
     else:
         return n + i if _pair_trades[src](key, r, n, i) != second else i
 

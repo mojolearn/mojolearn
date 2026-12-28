@@ -252,7 +252,7 @@ def archive_zip_bytes(mut members: List[NativeArchiveMember]) raises -> List[UIn
         if members[i].size > 0:
             var at = len(bytes)
             bytes.resize(at + members[i].size, 0)
-            unsafe_memcpy(dest=bytes.unsafe_ptr() + at,
+            unsafe_memcpy(dest=bytes.unsafe_ptr().unsafe_offset(at),
                 src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=members[i].source), count=members[i].size)
     var directory = len(bytes)
     for i in range(len(records)):  # driver-loop: over the archive members, the central directory
@@ -785,7 +785,7 @@ def archive_outputs_classes(mut admitted: List[NativeArchiveMember], record: Mem
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=per_output.data)
     var counts = List[Int](capacity=outputs)
     for o in range(outputs):  # small-loop(the outputs, once per save)
-        counts.append(Int(words[o]))
+        counts.append(Int(words[unsafe_offset=o]))
         if len(record.labels) > 0 and record.labels[o].count() != counts[o]:
             raise Error("RuntimeError: mojolearn core: output " + String(o) + " keeps "
                 + String(record.labels[o].count()) + " classes for a count of " + String(counts[o]))
@@ -1086,7 +1086,7 @@ def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveD
             raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " labels for the "
                 + String(len(counts)) + " saved outputs' classes, output " + String(j) + " counting " + String(counts[j]))
         for c in range(counts[j]):  # small-loop(one output's saved classes, once per load)
-            if words[at + c] != UInt64(c):
+            if words[unsafe_offset=at + c] != UInt64(c):
                 raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes as class "
                     + "codes ('" + String(ARCHIVE_CLASS_CODES) + "'), but the saved classes are not the codes 0 .. "
                     + String(counts[j] - 1))

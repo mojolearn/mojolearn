@@ -23,9 +23,9 @@ from sequence.opt_resident import adafactor_resident_open, adafactor_resident_st
 def _moments_move(hp: IP64, a: SeqStep, up: Bool) raises:
     """Every tensor's factors between the member's host words (`a.rest_a`: s1 of each tensor, then s2) and its handle."""
     for j in range(a.J):  # driver-loop: over parameter tensors (one or two copies each)
-        _ = opt_resident_move(Int(hp[j]), 0, a.rest_a[j], up)
+        _ = opt_resident_move(Int(hp[unsafe_offset=j]), 0, a.rest_a[j], up)
         if a.rest_i[a.J + j] > 0:
-            _ = opt_resident_move(Int(hp[j]), 1, a.rest_a[a.J + j], up)
+            _ = opt_resident_move(Int(hp[unsafe_offset=j]), 1, a.rest_a[a.J + j], up)
 
 
 def _device_step(w: IP64, hp: IP64, a: SeqStep, fp: List[Float64]) raises:
@@ -37,7 +37,7 @@ def _device_step(w: IP64, hp: IP64, a: SeqStep, fp: List[Float64]) raises:
         var zeroed = True
         for j in range(a.J):  # driver-loop: over parameter tensors (one handle each, once per optimizer)
             var made = adafactor_resident_open([a.rest_i[j], a.rest_i[a.J + j]])
-            hp[j] = Int64(made[0])
+            hp[unsafe_offset=j] = Int64(made[0])
             zeroed = zeroed and len(made) > 2 and made[2] == 1
         _opened(w, zeroed, True)
     if word(w, W_OWNED) != 0:
@@ -49,7 +49,7 @@ def _device_step(w: IP64, hp: IP64, a: SeqStep, fp: List[Float64]) raises:
         var grads = _grad_tensors(a, one)  # (a gradient in host memory is uploaded into a tensor of this step)
         var pair: List[Int] = [a.ps[j], grads[0][0]]
         try:
-            _ = adafactor_resident_step_dev(Int(hp[j]), pair, [a.rest_i[j], a.rest_i[a.J + j], t], fp, maximize)
+            _ = adafactor_resident_step_dev(Int(hp[unsafe_offset=j]), pair, [a.rest_i[j], a.rest_i[a.J + j], t], fp, maximize)
         except problem:
             _free(grads[1])
             raise problem^

@@ -14,9 +14,9 @@ def vq_mean_cell(sums: FPtr, d: Int, codes: FPtr, t: Int):
     """t = c * d + f: code c's feature f = the mean of its observations (sums: k x (d + 1), the count last); a code
     without one keeps its value."""
     var c = t // d
-    var count = sums[c * (d + 1) + d]
+    var count = sums[unsafe_offset=c * (d + 1) + d]
     if count > Float32(0):
-        codes[t] = ftz(identical_div(ftz(sums[c * (d + 1) + t - c * d]), count))
+        codes[unsafe_offset=t] = ftz(identical_div(ftz(sums[unsafe_offset=c * (d + 1) + t - c * d]), count))
 
 
 @always_inline
@@ -27,9 +27,9 @@ def vq_square_part(z: FPtr, n: Int, d: Int, np: Int, parts: FPtr, t: Int):
     var ln = hm_chunk(n, np)
     var s = Float32(0)
     for i in range(p * ln, min(n, (p + 1) * ln)):
-        var v = ftz(z[i * d + f])
+        var v = ftz(z[unsafe_offset=i * d + f])
         s = ftz(s + ftz(identical_mul(v, v)))
-    parts[t] = s
+    parts[unsafe_offset=t] = s
 
 
 @always_inline
@@ -38,5 +38,5 @@ def vq_spread_cell(parts: FPtr, n: Int, d: Int, np: Int, dst: FPtr, f: Int):
     every other)."""
     var s = ftz(identical_sqrt(ftz(identical_div(hm_fold(parts, d, np, f), Float32(n)))))
     var flat = s == Float32(0)
-    dst[f] = Float32(1) if flat else s
-    dst[d + f] = Float32(1) if flat else Float32(0)
+    dst[unsafe_offset=f] = Float32(1) if flat else s
+    dst[unsafe_offset=d + f] = Float32(1) if flat else Float32(0)

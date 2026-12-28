@@ -195,10 +195,10 @@ def _eo_jacobi_enqueue(
     and marks (2 batch: converged, sweeps), its blocks skipped when
     skip[0] != 0. `a` is consumed (range-scaled in place); `scratch` holds
     `_eo_jacobi_words(batch, n)`."""
-    var dcs = scratch + td_pad(batch * n * n)
-    var dpart = dcs + td_pad(batch * rrb_cs_len(n))
-    var ddg = dpart + td_pad(batch * rrb_part_len(n))
-    var dfac = ddg + td_pad(batch * n)
+    var dcs = scratch.unsafe_offset(td_pad(batch * n * n))
+    var dpart = dcs.unsafe_offset(td_pad(batch * rrb_cs_len(n)))
+    var ddg = dpart.unsafe_offset(td_pad(batch * rrb_part_len(n)))
+    var dfac = ddg.unsafe_offset(td_pad(batch * n))
     enqueue_es_scale_rect_into(ctx, a, batch, n, n, dfac)
     enqueue_fill_addr[DType.float32](ctx, Int(marks), 2 * batch, Float32(-1.0))
     ctx.enqueue_function[rr_batch_gated_kernel](
@@ -242,11 +242,11 @@ def eigh_op_dense(
     if len(a) < batch * n * n or len(w) < batch * n or len(v) < batch * n * n or len(status) < 1:
         raise Error("eigh_op_dense: a buffer is shorter than batch=" + String(batch) + " problems of n=" + String(n))
     var bw = scratch
-    var bv = bw + td_pad(batch * n)
-    var marks = bv + td_pad(batch * n * n)
+    var bv = bw.unsafe_offset(td_pad(batch * n))
+    var marks = bv.unsafe_offset(td_pad(batch * n * n))
     var gp = _ip(gate)
     # the gate is the skip word: a done loop runs no sweep
-    _eo_jacobi_enqueue(ctx, gp, _fp(a), batch, n, bw, bv, marks, marks + td_pad(2 * batch))
+    _eo_jacobi_enqueue(ctx, gp, _fp(a), batch, n, bw, bv, marks, marks.unsafe_offset(td_pad(2 * batch)))
     ctx.enqueue_function[eo_commit_kernel](
         gp, bw, _fp(w), Int32(batch * n), grid_dim=_eo_blocks(batch * n), block_dim=EO_TPB
     )
@@ -288,23 +288,23 @@ def eigh_op_tridiag(
     # parts, then the solve's D+ / D- and after them, in queue order, the Jacobi's own scratch over the same words
     var ns = td_pad(n)
     var dd = scratch
-    var ee = dd + ns
-    var wh = ee + ns
-    var wl = wh + ns
-    var wt = wl + ns
-    var w_td = wt + ns
-    var jw = w_td + ns
-    var pos = I32Ptr(unsafe_from_address=Int(jw + ns))
-    var small = jw + 2 * ns
+    var ee = dd.unsafe_offset(ns)
+    var wh = ee.unsafe_offset(ns)
+    var wl = wh.unsafe_offset(ns)
+    var wt = wl.unsafe_offset(ns)
+    var w_td = wt.unsafe_offset(ns)
+    var jw = w_td.unsafe_offset(ns)
+    var pos = I32Ptr(unsafe_from_address=Int(jw.unsafe_offset(ns)))
+    var small = jw.unsafe_offset(2 * ns)
     var td_info = small
-    var jmarks = small + 16
-    var skip = I32Ptr(unsafe_from_address=Int(small + 32))
+    var jmarks = small.unsafe_offset(16)
+    var skip = I32Ptr(unsafe_from_address=Int(small.unsafe_offset(32)))
     var ms = td_pad(nn)
-    var zt = jw + 3 * ns
-    var z_td = zt + ms
-    var tm = z_td + ms
-    var jv = tm + ms
-    var inner = jv + ms
+    var zt = jw.unsafe_offset(3 * ns)
+    var z_td = zt.unsafe_offset(ms)
+    var tm = z_td.unsafe_offset(ms)
+    var jv = tm.unsafe_offset(ms)
+    var inner = jv.unsafe_offset(ms)
     var gp = _ip(gate)
     ctx.enqueue_function[eo_ftz_copy_kernel](
         _fp(d), _fp(e), dd, ee, Int32(n), grid_dim=_eo_blocks(n), block_dim=EO_TPB

@@ -138,15 +138,15 @@ def spectral_preparation_native_v1[B: SpectralPreparationBackend](operation: Int
         if operation == 0 or operation == 1:
             if na != 1 or np != 1:
                 raise Error("Spectral preparation native ABI: count requires one address and one integer")
-            value = spectral_coo_count[B](SpectralCOOCountRequest(a[0], p[0], operation == 1))
+            value = spectral_coo_count[B](SpectralCOOCountRequest(a[unsafe_offset=0], p[unsafe_offset=0], operation == 1))
         elif operation == 2 or operation == 3:
             if na != 4 or np != 3:
                 raise Error("Spectral preparation native ABI: fill requires four addresses and three integers")
-            value = spectral_coo_fill[B](SpectralCOOFillRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2], operation == 3))
+            value = spectral_coo_fill[B](SpectralCOOFillRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], operation == 3))
         elif operation == 4:
             if na != 6 or np != 4:
                 raise Error("Spectral preparation native ABI: neighbors require six addresses and four integers")
-            B.knn(spectral_knn_admit(SpectralKNNRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3] != 0)))
+            B.knn(spectral_knn_admit(SpectralKNNRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0)))
         else:
             raise Error("Spectral preparation native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

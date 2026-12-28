@@ -125,7 +125,7 @@ struct InterpRun[DEVICE: Bool](Movable):
     def address(self, at: Int) -> Int:
         """Where the words from `at` on are, in this run's own memory (a GPU's on the GPU): for an entry that reads and
         writes there, once the queued launches are done (`st_wait`) and before the next one."""
-        return Int(self.w.at() + at)
+        return Int(self.w.at().unsafe_offset(at))
 
     def sort_places(mut self, at: Int, n: Int) raises:
         """The places mp of the launches that follow: the numbers 0 .. n - 1 of the n words from `at` on (no NaN) in
@@ -141,7 +141,7 @@ struct InterpRun[DEVICE: Bool](Movable):
             _ = ids^
         else:
             var order = host_sort_ids64(MutPointer[Float64, MutUntrackedOrigin](
-                unsafe_from_address=Int(self.w.host.unsafe_ptr())) + at, n)
+                unsafe_from_address=Int(self.w.host.unsafe_ptr())).unsafe_offset(at), n)
             for i in range(n):  # one cast a place, after the sort of them across the cores
                 fresh.host[i] = Int32(order[i])
         swap(self.mp, fresh)
@@ -253,7 +253,7 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.finish()
         var c = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(n * curves, n * curves + more):  # small-loop(degree + 1 rows)
-            c[i] = c[i - curves] if last else 0.0
+            c[unsafe_offset=i] = c[unsafe_offset=i - curves] if last else 0.0
 
     def take(mut self, at: Int, count: Int, address: Int, stays: Bool = False, whole: Bool = False) raises:
         """`count` words from `at` on to `address`, there after `finish`; `stays` (lane w891): `address` is the answer's
@@ -275,7 +275,7 @@ struct InterpRun[DEVICE: Bool](Movable):
             self.w.held.append(part^)
         else:
             unsafe_memcpy(dest=dst, src=MutPointer[UInt64, MutUntrackedOrigin](
-                unsafe_from_address=Int(self.w.host.unsafe_ptr())) + at, count=count)
+                unsafe_from_address=Int(self.w.host.unsafe_ptr())).unsafe_offset(at), count=count)
 
     def values(mut self, at: Int, count: Int) raises -> List[Float64]:
         """`count` words from `at` on as numbers; waits."""

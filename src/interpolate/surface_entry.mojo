@@ -163,15 +163,15 @@ def fn_bisplrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         raise Error("TypeError: len(x)==len(y)==len(z) must hold.")
     var w = _weights_of(InterpArray(a, q, 3), m, where, "TypeError: len(w)=" + String(InterpArray(a, q, 3).count())
                         + " is not equal to m=" + String(m))
-    var kx = q[IP_P]
-    var ky = q[IP_P + 1]
-    var task = q[IP_P + 2]
+    var kx = q[unsafe_offset=IP_P]
+    var ky = q[unsafe_offset=IP_P + 1]
+    var task = q[unsafe_offset=IP_P + 2]
     if kx < 1 or kx > 5 or ky < 1 or ky > 5:
         raise Error("TypeError: Given degree of the spline (kx,ky=" + String(kx) + "," + String(ky)
                     + ") is not supported. (1<=k<=5)")
     if m < (kx + 1) * (ky + 1):
         raise Error("TypeError: m >= (kx+1)(ky+1) must hold")
-    var eps = f[5]
+    var eps = f[unsafe_offset=5]
     if not (eps > 0.0 and eps < 1.0):
         raise Error("ValueError: eps should be between (0, 1)")
     var low_x = 0.0
@@ -180,13 +180,13 @@ def fn_bisplrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     var high_y = 0.0
     _range_of(x, low_x, high_x)
     _range_of(y, low_y, high_y)
-    low_x = f[1] if q[IP_P + 4] != 0 else low_x
-    high_x = f[2] if q[IP_P + 5] != 0 else high_x
-    low_y = f[3] if q[IP_P + 6] != 0 else low_y
-    high_y = f[4] if q[IP_P + 7] != 0 else high_y
+    low_x = f[unsafe_offset=1] if q[unsafe_offset=IP_P + 4] != 0 else low_x
+    high_x = f[unsafe_offset=2] if q[unsafe_offset=IP_P + 5] != 0 else high_x
+    low_y = f[unsafe_offset=3] if q[unsafe_offset=IP_P + 6] != 0 else low_y
+    high_y = f[unsafe_offset=4] if q[unsafe_offset=IP_P + 7] != 0 else high_y
     _box_checked(x, low_x, high_x, where, String("x"))
     _box_checked(y, low_y, high_y, where, String("y"))
-    var s = f[0] if q[IP_P + 3] != 0 else Float64(m) - dv(dsqrt(dw(Float64(2 * m))))
+    var s = f[unsafe_offset=0] if q[unsafe_offset=IP_P + 3] != 0 else Float64(m) - dv(dsqrt(dw(Float64(2 * m))))
     if not (s >= 0.0):
         raise Error("ValueError: s should be s >= 0.0")
     var given_x = InterpArray(a, q, 4)
@@ -211,8 +211,8 @@ def fn_bisplrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         var root = _root_words(Float64(m) / 2.0)
         if s == 0.0:
             root = _root_words(3.0 * Float64(m))
-        var most_x = max(q[IP_P + 9] if q[IP_P + 8] != 0 else kx + root, 2 * kx + 3)
-        var most_y = max(q[IP_P + 11] if q[IP_P + 10] != 0 else ky + root, 2 * ky + 3)
+        var most_x = max(q[unsafe_offset=IP_P + 9] if q[unsafe_offset=IP_P + 8] != 0 else kx + root, 2 * kx + 3)
+        var most_y = max(q[unsafe_offset=IP_P + 11] if q[unsafe_offset=IP_P + 10] != 0 else ky + root, 2 * ky + 3)
         var fit = SurfaceFit[DEVICE](points^, Ball(False), kx, ky, eps)
         made = smooth_surface(fit, tx^, ty^, s, most_x, most_y)
     _undetermined(made.flag, where)
@@ -276,11 +276,11 @@ def fn_smooth_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     """smooth_bivariate_spline_fit(x, y, z, w, bbox, kx, ky, s, eps). Arrays x, y, z, w, bbox; 0 kx, 1 ky, 2 whether s is given;
     floats s, eps."""
     var where = String("mojolearn.interpolate.SmoothBivariateSpline")
-    var kx = q[IP_P]
-    var ky = q[IP_P + 1]
-    var points = _scattered(a, q, kx, ky, 3, f[1], where)
+    var kx = q[unsafe_offset=IP_P]
+    var ky = q[unsafe_offset=IP_P + 1]
+    var points = _scattered(a, q, kx, ky, 3, f[unsafe_offset=1], where)
     var m = len(points.x)
-    var s = f[0] if q[IP_P + 2] != 0 else Float64(m)
+    var s = f[unsafe_offset=0] if q[unsafe_offset=IP_P + 2] != 0 else Float64(m)
     if not (s >= 0.0):
         raise Error("ValueError: s should be s >= 0.0")
     var box = List[Float64](length=4, fill=0.0)
@@ -297,7 +297,7 @@ def fn_smooth_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     _box_checked(points.y, box[2], box[3], where, String("y"))
     var root = _root_words(Float64(m) / 2.0)
     var stays = points.there.lent
-    var fit = SurfaceFit[DEVICE](points^, Ball(False), kx, ky, f[1])
+    var fit = SurfaceFit[DEVICE](points^, Ball(False), kx, ky, f[unsafe_offset=1])
     var none = List[Float64]()
     var made = smooth_surface(fit, _ends(box[0], box[1], kx, none), _ends(box[2], box[3], ky, none), s,
                               max(kx + 1 + root, 2 * (kx + 1)), max(ky + 1 + root, 2 * (ky + 1)))
@@ -323,9 +323,9 @@ def fn_lsq_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
     """lsq_bivariate_spline_fit(x, y, z, tx, ty, w, bbox, kx, ky, eps). Arrays x, y, z, tx, ty, w, bbox; 0 kx, 1 ky; float 0
     eps."""
     var where = String("mojolearn.interpolate.LSQBivariateSpline")
-    var kx = q[IP_P]
-    var ky = q[IP_P + 1]
-    var points = _scattered(a, q, kx, ky, 5, f[0], where)
+    var kx = q[unsafe_offset=IP_P]
+    var ky = q[unsafe_offset=IP_P + 1]
+    var points = _scattered(a, q, kx, ky, 5, f[unsafe_offset=0], where)
     var inner_x = ip_line(InterpArray(a, q, 3), where, String("tx"))
     var inner_y = ip_line(InterpArray(a, q, 4), where, String("ty"))
     var box = List[Float64](length=4, fill=0.0)
@@ -344,7 +344,7 @@ def fn_lsq_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
     inner_y = _inside(InterpArray(a, q, 4), box[2], box[3], where, String("ty"))
     var stays = points.there.lent
     var made = least_surface[DEVICE](points^, Ball(False), _ends(box[0], box[1], kx, inner_x),
-                                     _ends(box[2], box[3], ky, inner_y), kx, ky, f[0])
+                                     _ends(box[2], box[3], ky, inner_y), kx, ky, f[unsafe_offset=0])
     _undetermined(made.flag, where)
     return _answer(made, kx, ky, False, stays)
 
@@ -356,8 +356,8 @@ def fn_rect_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     var y = _flat(InterpArray(a, q, 1), where, String("y"))
     var z = InterpArray(a, q, 2)
     ip_needed(z, where, String("z"))
-    var kx = q[IP_P]
-    var ky = q[IP_P + 1]
+    var kx = q[unsafe_offset=IP_P]
+    var ky = q[unsafe_offset=IP_P + 1]
     if len(x) == 0 or ip_order(x) != ORDER_RISES:
         raise Error("ValueError: x must be strictly increasing")
     if len(y) == 0 or ip_order(y) != ORDER_RISES:
@@ -366,11 +366,11 @@ def fn_rect_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
         raise Error("ValueError: x dimension of z must have same number of elements as x")
     if z.dims[1] != len(y):
         raise Error("ValueError: y dimension of z must have same number of elements as y")
-    if not (f[0] >= 0.0):
+    if not (f[unsafe_offset=0] >= 0.0):
         raise Error("ValueError: s should be s >= 0.0")
     if kx < 1 or kx > 5 or ky < 1 or ky > 5 or len(x) <= kx or len(y) <= ky:
         raise Error("ValueError: " + where + ": kx and ky are from 1 to 5, and each axis needs more places than its degree")
-    if q[IP_P + 2] < 1:
+    if q[unsafe_offset=IP_P + 2] < 1:
         raise Error("ValueError: " + where + ": maxit must be at least 1")
     _checked(z, where, String("z"))
     var box: List[Float64] = [x[0], x[len(x) - 1], y[0], y[len(y) - 1]]
@@ -378,12 +378,12 @@ def fn_rect_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     _box_checked(x, box[0], box[1], where, String("x"))
     _box_checked(y, box[2], box[3], where, String("y"))
     var made: Surface[DEVICE]
-    if f[0] == 0.0:
+    if f[unsafe_offset=0] == 0.0:
         made = _grid_through[DEVICE](x, y, z, kx, ky, box)
     else:
         var none = List[Float64]()
-        made = smooth_grid[DEVICE](x, y, z, kx, ky, f[0], _ends(box[0], box[1], kx, none), _ends(box[2], box[3], ky, none),
-                                   q[IP_P + 2])
+        made = smooth_grid[DEVICE](x, y, z, kx, ky, f[unsafe_offset=0], _ends(box[0], box[1], kx, none), _ends(box[2], box[3], ky, none),
+                                   q[unsafe_offset=IP_P + 2])
     _undetermined(made.flag, where)
     if made.flag > 0:
         raise Error("ValueError: " + where + _flag_text(made.flag) + (" Try increasing maxit by passing it as a keyword argument."
@@ -460,16 +460,16 @@ def _around(low: Float64, inner: List[Float64]) -> List[Float64]:
 def fn_smooth_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """smooth_sphere_bivariate_spline_fit(theta, phi, r, w, s, eps). Arrays theta, phi, r, w; floats s, eps."""
     var where = String("mojolearn.interpolate.SmoothSphereBivariateSpline")
-    var s = f[0]
+    var s = f[unsafe_offset=0]
     if not (s >= 0.0):
         raise Error("ValueError: s should be positive")
-    var points = _on_sphere(a, q, 3, f[1], where)
+    var points = _on_sphere(a, q, 3, f[unsafe_offset=1], where)
     var m = len(points.x)
     var stays = points.there.lent
     var made = _constant_sphere[DEVICE](points)
     if not (made.fp <= s):
         var root = 8 + _root_words(Float64(m) / 2.0)
-        var fit = SurfaceFit[DEVICE](points^, Ball(True), 3, 3, f[1])
+        var fit = SurfaceFit[DEVICE](points^, Ball(True), 3, 3, f[unsafe_offset=1])
         var middle = List[Float64](length=1, fill=_PI)
         made = smooth_surface(fit, _ends(0.0, _PI, 3, List[Float64]()), _around(0.0, middle), s, root, max(root, 9))
     _undetermined(made.flag, where)
@@ -529,7 +529,7 @@ def _constant_sphere[DEVICE: Bool](points: Points) raises -> Surface[DEVICE]:
 def fn_lsq_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """lsq_sphere_bivariate_spline_fit(theta, phi, r, tt, tp, w, eps). Arrays theta, phi, r, tt, tp, w; float 0 eps."""
     var where = String("mojolearn.interpolate.LSQSphereBivariateSpline")
-    var points = _on_sphere(a, q, 5, f[0], where)
+    var points = _on_sphere(a, q, 5, f[unsafe_offset=0], where)
     var tt = ip_line(InterpArray(a, q, 3), where, String("tt"))
     var tp = ip_line(InterpArray(a, q, 4), where, String("tp"))
     for i in range(len(tt)):  # admission: the knots
@@ -541,7 +541,7 @@ def fn_lsq_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     if len(tp) == 0 or ip_order(tt) != ORDER_RISES or ip_order(tp) != ORDER_RISES:
         raise Error("ValueError: " + where + ": tt and tp must be strictly increasing, and tp hold one knot at least")
     var stays = points.there.lent
-    var made = least_surface[DEVICE](points^, Ball(True), _ends(0.0, _PI, 3, tt), _around(0.0, tp), 3, 3, f[0])
+    var made = least_surface[DEVICE](points^, Ball(True), _ends(0.0, _PI, 3, tt), _around(0.0, tp), 3, 3, f[unsafe_offset=0])
     _undetermined(made.flag, where)
     return _answer(made, 3, 3, False, stays)
 
@@ -555,7 +555,7 @@ def fn_rect_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var v = _flat(InterpArray(a, q, 1), where, String("v"))
     var data = InterpArray(a, q, 2)
     ip_needed(data, where, String("r"))
-    var s = f[0]
+    var s = f[unsafe_offset=0]
     var mu = len(u)
     var mv = len(v)
     if mu == 0 or not (u[0] > 0.0 and u[mu - 1] < _PI):
@@ -709,13 +709,13 @@ def _ball_through[DEVICE: Bool](u: List[Float64], v: List[Float64], data: Interp
     var r = ip_ends[DEVICE](data, Middle(data.dims, 0, where), ends, along)
     for j in range(mv + 1):  # admission: the grid turned, a longitude a row
         for i in range(held):
-            columns[j * each + 1 + i] = r[i * mv + j % mv]
+            columns[j * each + 1 + i] = r[unsafe_offset=i * mv + j % mv]
     var more = 2 + held
     for e in range(2):  # small-loop(the two poles)
         var ring = List[Float64](capacity=mv)
         var row = 0 if e == 0 else along - 1
         for j in range(mv):  # admission: the row nearest to the pole
-            ring.append(r[row * mv + j])
+            ring.append(r[unsafe_offset=row * mv + j])
         var value = given[e]
         var slope = List[Float64](length=2, fill=0.0)
         _ring_value(ring, v, u[0] if e == 0 else _PI - u[mu - 1], value, kinds[e] == POLE_SMOOTH, slope)
@@ -784,7 +784,7 @@ struct SurfaceGiven(Movable):
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, first: Int, where: String) raises:
         self.knots = List[List[Float64]]()
-        self.degrees = [q[IP_P], q[IP_P + 1]]
+        self.degrees = [q[unsafe_offset=IP_P], q[unsafe_offset=IP_P + 1]]
         self.sizes = List[Int]()
         self.c = InterpArray(a, q, first + 2)
         for e in range(2):  # small-loop(the two axes)
@@ -839,8 +839,8 @@ def fn_bisplev[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var y = InterpArray(a, q, 1)
     ip_needed(x, where, String("x"))
     ip_needed(y, where, String("y"))
-    var dx = q[IP_P + 2]
-    var dy = q[IP_P + 3]
+    var dx = q[unsafe_offset=IP_P + 2]
+    var dy = q[unsafe_offset=IP_P + 3]
     if dx < 0 or dx >= g.degrees[0]:
         raise Error("ValueError: 0 <= dx = " + String(dx) + " < kx = " + String(g.degrees[0]) + " must hold")
     if dy < 0 or dy >= g.degrees[1]:
@@ -870,8 +870,8 @@ def fn_surface_values[DEVICE: Bool](sphere: Bool, a: FnIntPtr, q: FnIntPtr) rais
     var y = InterpArray(a, q, 1)
     ip_needed(x, where, first)
     ip_needed(y, where, second)
-    var dx = q[IP_P + 2]
-    var dy = q[IP_P + 3]
+    var dx = q[unsafe_offset=IP_P + 2]
+    var dy = q[unsafe_offset=IP_P + 3]
     if dx < 0 or dy < 0 or ((dx > 0 or dy > 0) and (dx >= g.degrees[0] or dy >= g.degrees[1])):
         raise Error("ValueError: " + where + ": an order of derivative is from 0 to its degree less 1, got " + String(dx)
                     + " and " + String(dy))
@@ -881,7 +881,7 @@ def fn_surface_values[DEVICE: Bool](sphere: Bool, a: FnIntPtr, q: FnIntPtr) rais
         ref t = g.knots[1]
         if ip_outside(y, 0, 1, y.count(), t[3], t[len(t) - 4]):
             raise Error("ValueError: requested phi out of bounds.")
-    var grid = q[IP_P + 4] != 0
+    var grid = q[unsafe_offset=IP_P + 4] != 0
     if grid:
         if ip_order(x.numbers()) == ORDER_FALLS:
             raise Error("ValueError: " + first + " must be strictly increasing when `grid` is True")
@@ -896,7 +896,7 @@ def fn_surface_derivative[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     """bivariate_spline_derivative(tx, ty, c, kx, ky, dx, dy). 0 kx, 1 ky, 2 dx, 3 dy."""
     var where = String("mojolearn.interpolate.bivariate_spline_derivative")
     var g = SurfaceGiven(a, q, 0, where)
-    var orders: List[Int] = [q[IP_P + 2], q[IP_P + 3]]
+    var orders: List[Int] = [q[unsafe_offset=IP_P + 2], q[unsafe_offset=IP_P + 3]]
     if orders[0] < 0 or orders[1] < 0:
         raise Error("ValueError: order of derivative must be positive or zero")
     if (orders[0] > 0 or orders[1] > 0) and (orders[0] >= g.degrees[0] or orders[1] >= g.degrees[1]):
@@ -924,7 +924,7 @@ def fn_surface_integral[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     for e in range(2):  # small-loop(the two axes): the ends inside the domain, and the knots
         ref t = g.knots[e]
         for side in range(2):  # small-loop(the two ends)
-            var end = f[2 * e + side]
+            var end = f[unsafe_offset=2 * e + side]
             if end != end:
                 raise Error("ValueError: " + where + ": the ends of the area must be numbers")
             ends.append(min(max(end, t[g.degrees[e]]), t[g.sizes[e]]))

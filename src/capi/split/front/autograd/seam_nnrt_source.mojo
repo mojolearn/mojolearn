@@ -19,7 +19,7 @@ def seam_batch_source_open(handle: Int, what: String) raises -> Tuple[Int, Int]:
     var slot_address = 0
     var source_address = 0
     var addresses: List[Int] = [
-        Int(UnsafePointer(to=what)), Int(UnsafePointer(to=slot_address)), Int(UnsafePointer(to=source_address)),
+        Int(Pointer(to=what)), Int(Pointer(to=slot_address)), Int(Pointer(to=source_address)),
     ]
     var ints: List[Int] = [handle]
     _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SOURCE_OPEN, addresses, ints^)
@@ -35,7 +35,7 @@ def seam_batch_source_moved(slot_address: Int, epoch: Int, consumed: Int) raises
 
 def seam_batch_source_spec(handle: Int, what: String) raises -> BatchSourceSpec:
     var spec = BatchSourceSpec()
-    var addresses: List[Int] = [Int(UnsafePointer(to=what)), Int(UnsafePointer(to=spec))]
+    var addresses: List[Int] = [Int(Pointer(to=what)), Int(Pointer(to=spec))]
     var ints: List[Int] = [handle]
     _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SOURCE_SPEC, addresses, ints^)
     _ = what
@@ -44,7 +44,7 @@ def seam_batch_source_spec(handle: Int, what: String) raises -> BatchSourceSpec:
 
 def seam_batch_source_open_at(handle: Int, what: String, epoch: Int, consumed: Int) raises -> Int:
     var source_address = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=what)), Int(UnsafePointer(to=source_address))]
+    var addresses: List[Int] = [Int(Pointer(to=what)), Int(Pointer(to=source_address))]
     var ints: List[Int] = [handle, epoch, consumed]
     _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SOURCE_OPEN_AT, addresses, ints^)
     _ = what

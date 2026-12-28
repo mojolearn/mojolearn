@@ -44,7 +44,7 @@ def rf_host_oob[CLASSIFIER: Bool](
             try:
                 var draw = host_sampled_rows(seed,tree,True,rows,sampled,weight_qcdf=cdf)
                 for i in range(len(draw)):  # native data loop (one tree's draw)
-                    mp[tree*rows+Int(draw[i])] = UInt8(1)
+                    mp[unsafe_offset=tree*rows+Int(draw[i])] = UInt8(1)
             except:
                 pass  # the draw does not raise for a bootstrap of `sampled` rows (n_sampled_rows_host > 0)
 
@@ -158,29 +158,29 @@ def rf_host_oob_rows(
                          imm rows, imm cols, imm trees, imm outputs, imm chunk}:
         for row in range(task * chunk, min((task + 1) * chunk, rows)):  # native data loop (this task's rows)
             for output in range(outputs):  # small-loop(the leaf width)
-                op[row*outputs+output] = UInt64(0)
+                op[unsafe_offset=row*outputs+output] = UInt64(0)
             var cnt = 0
             for tree in range(trees):  # driver-loop: over trees, in increasing order
-                if masks[tree*rows+row] != UInt8(0):
+                if masks[unsafe_offset=tree*rows+row] != UInt8(0):
                     continue
-                var base = Int(off[tree])
+                var base = Int(off[unsafe_offset=tree])
                 var node = 0
-                var child = Int(left[base])
+                var child = Int(left[unsafe_offset=base])
                 while child != -1:
-                    var c = Int(col[base+node])
-                    var v = x[row*cols+c] if row_major else x[c*rows+row]
-                    node = child if ftz(v) <= q[base+node] else child+1
-                    child = Int(left[base+node])
+                    var c = Int(col[unsafe_offset=base+node])
+                    var v = x[unsafe_offset=row*cols+c] if row_major else x[unsafe_offset=c*rows+row]
+                    node = child if ftz(v) <= q[unsafe_offset=base+node] else child+1
+                    child = Int(left[unsafe_offset=base+node])
                 for output in range(outputs):  # small-loop(the leaf width)
                     var cell = row*outputs+output
-                    op[cell] = sf64_add(op[cell],sf64_from_f32(leaf[(base+node)*outputs+output]))
+                    op[unsafe_offset=cell] = sf64_add(op[unsafe_offset=cell],sf64_from_f32(leaf[unsafe_offset=(base+node)*outputs+output]))
                 cnt += 1
             if cnt > 0:
                 var d = sf64_from_int(cnt)
                 for output in range(outputs):  # small-loop(the leaf width)
                     var cell = row*outputs+output
-                    op[cell] = sf64_div(op[cell],d)
-            cntp[row] = Int32(cnt)
+                    op[unsafe_offset=cell] = sf64_div(op[unsafe_offset=cell],d)
+            cntp[unsafe_offset=row] = Int32(cnt)
 
     host_parallelize(walk, tasks)
 
@@ -228,7 +228,7 @@ def rf_host_oob_multi[CLASSIFIER: Bool](
             try:
                 var draw = host_sampled_rows(seed, tree, True, rows, sampled, weight_qcdf=cdf)
                 for i in range(len(draw)):  # native data loop (one tree's draw)
-                    mem_p[tree * rows + Int(draw[i])] = UInt8(1)
+                    mem_p[unsafe_offset=tree * rows + Int(draw[i])] = UInt8(1)
             except:
                 pass  # the draw does not raise for a bootstrap of `sampled` rows (n_sampled_rows_host > 0)
 
@@ -277,29 +277,29 @@ def rf_host_oob_multi_masked[CLASSIFIER: Bool](
         var seen = 0
         for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (one task's rows)
             for k in range(outputs):  # native data loop (one row's leaf values)
-                outp[row * outputs + k] = UInt64(0)
+                outp[unsafe_offset=row * outputs + k] = UInt64(0)
             var cnt = 0
             for tree in range(n_trees):  # native data loop (the trees, increasing order)
-                if mem_p[tree * rows + row] != UInt8(0):
+                if mem_p[unsafe_offset=tree * rows + row] != UInt8(0):
                     continue
-                var base = Int(off_p[tree])
+                var base = Int(off_p[unsafe_offset=tree])
                 var node = 0
-                var child = Int(left_p[base])
+                var child = Int(left_p[unsafe_offset=base])
                 while child != -1:
-                    var col = Int(col_p[base + node])
+                    var col = Int(col_p[unsafe_offset=base + node])
                     var v = x[unsafe_offset=row * cols + col] if row_major else x[unsafe_offset=col * rows + row]
-                    node = child if ftz(v) <= q_p[base + node] else child + 1
-                    child = Int(left_p[base + node])
+                    node = child if ftz(v) <= q_p[unsafe_offset=base + node] else child + 1
+                    child = Int(left_p[unsafe_offset=base + node])
                 for k in range(outputs):  # native data loop (one leaf's values)
-                    outp[row * outputs + k] = sf64_add(outp[row * outputs + k],
-                                                       sf64_from_f32(leaf_p[(base + node) * outputs + k]))
+                    outp[unsafe_offset=row * outputs + k] = sf64_add(outp[unsafe_offset=row * outputs + k],
+                                                       sf64_from_f32(leaf_p[unsafe_offset=(base + node) * outputs + k]))
                 cnt += 1
             if cnt > 0:
                 for k in range(outputs):  # native data loop (one row's leaf values)
-                    outp[row * outputs + k] = sf64_div(outp[row * outputs + k], sf64_from_int(cnt))
+                    outp[unsafe_offset=row * outputs + k] = sf64_div(outp[unsafe_offset=row * outputs + k], sf64_from_int(cnt))
                 seen += 1
-            cnt_p[row] = Int32(cnt)
-        valid_p[task] = seen
+            cnt_p[unsafe_offset=row] = Int32(cnt)
+        valid_p[unsafe_offset=task] = seen
 
     host_parallelize(walk_task, row_tasks)
     var valid = 0
@@ -316,23 +316,23 @@ def rf_host_oob_multi_masked[CLASSIFIER: Bool](
                                    imm n_outputs, imm stride, imm outputs}:
             var hits = 0
             for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (rows)
-                if cnt_p[row] <= Int32(0):
+                if cnt_p[unsafe_offset=row] <= Int32(0):
                     continue
                 var all_right = True
                 for o in range(n_outputs):  # native data loop (one row's outputs)
                     var base = row * outputs + o * stride
                     var best = 0
-                    var bestp = outp[base]
+                    var bestp = outp[unsafe_offset=base]
                     for c in range(1, stride):  # native data loop (one output's classes)
-                        var value = outp[base + c]
+                        var value = outp[unsafe_offset=base + c]
                         if not sf64_is_nan(value) and not sf64_is_nan(bestp) and sf64_gt(value, bestp):
                             best = c
                             bestp = value
-                    if best != Int(codes[row * n_outputs + o]):
+                    if best != Int(codes[unsafe_offset=row * n_outputs + o]):
                         all_right = False
                 if all_right:
                     hits += 1
-            right_p[task] = hits
+            right_p[unsafe_offset=task] = hits
 
         host_parallelize(score_task, row_tasks)
         var correct = 0
@@ -348,10 +348,10 @@ def rf_host_oob_multi_masked[CLASSIFIER: Bool](
             for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (rows)
                 for o in range(n_outputs):  # native data loop (one row's outputs)
                     for c in range(stride):  # native data loop (one output's classes)
-                        held_p[row * outputs + c * n_outputs + o] = outp[row * outputs + o * stride + c]
+                        held_p[unsafe_offset=row * outputs + c * n_outputs + o] = outp[unsafe_offset=row * outputs + o * stride + c]
             for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (rows)
                 for k in range(outputs):  # native data loop (one row's words)
-                    outp[row * outputs + k] = held_p[row * outputs + k]
+                    outp[unsafe_offset=row * outputs + k] = held_p[unsafe_offset=row * outputs + k]
 
         host_parallelize(lay_task, row_tasks)
         _ = len(right)
@@ -383,11 +383,11 @@ def _host_multi_r2(
     var fp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(flag_rows.unsafe_ptr()))
 
     def sum_task(task: Int) {imm targets, imm cnt_p, imm lp, imm fp, imm row_chunk, imm rows, imm n_outputs, imm o}:
-        var mine = lp + task * E64_LIMBS * 3
-        var fl = fp + task * E64_FLAGS
+        var mine = lp.unsafe_offset(task * E64_LIMBS * 3)
+        var fl = fp.unsafe_offset(task * E64_FLAGS)
         for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (rows)
-            if cnt_p[row] > Int32(0):
-                e64_add(mine, sf64_from_f32(targets[row * n_outputs + o]), fl)
+            if cnt_p[unsafe_offset=row] > Int32(0):
+                e64_add(mine, sf64_from_f32(targets[unsafe_offset=row * n_outputs + o]), fl)
 
     host_parallelize(sum_task, row_tasks)
     var flags = List[Int32](length=E64_FLAGS, fill=Int32(0))
@@ -402,14 +402,14 @@ def _host_multi_r2(
 
     def sq_task(task: Int) {imm targets, imm outp, imm cnt_p, imm lp, imm fp, imm row_chunk, imm rows, imm n_outputs,
                             imm o, imm mean}:
-        var den = lp + task * E64_LIMBS * 3 + E64_LIMBS
-        var num = lp + task * E64_LIMBS * 3 + 2 * E64_LIMBS
-        var fl = fp + task * E64_FLAGS
+        var den = lp.unsafe_offset(task * E64_LIMBS * 3).unsafe_offset(E64_LIMBS)
+        var num = lp.unsafe_offset(task * E64_LIMBS * 3).unsafe_offset(2 * E64_LIMBS)
+        var fl = fp.unsafe_offset(task * E64_FLAGS)
         for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (rows)
-            if cnt_p[row] > Int32(0):
-                var label = sf64_from_f32(targets[row * n_outputs + o])
+            if cnt_p[unsafe_offset=row] > Int32(0):
+                var label = sf64_from_f32(targets[unsafe_offset=row * n_outputs + o])
                 var d = sf64_sub(label, mean)
-                var residual = sf64_sub(label, outp[row * n_outputs + o])
+                var residual = sf64_sub(label, outp[unsafe_offset=row * n_outputs + o])
                 e64_add(den, sf64_mul(d, d), fl)
                 e64_add(num, sf64_mul(residual, residual), fl)
 

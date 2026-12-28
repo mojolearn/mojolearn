@@ -21,7 +21,7 @@ comptime FnWordPtr = MutPointer[Int, MutUntrackedOrigin]
 def fn_given(q: FnWordPtr, flag_slot: Int) -> Bool:
     """A param's absent-value flag (the schema's `none_flag_word`, audit-p3-f3b SN5: the reader writes 1.0 when a
     value was given and 0.0 for None): nonzero for the float 1.0's bits and for an Int64 1 alike."""
-    return q[flag_slot] != 0
+    return q[unsafe_offset=flag_slot] != 0
 
 
 @always_inline
@@ -29,7 +29,7 @@ def fn_word_int(q: FnWordPtr, slot: Int) -> Int:
     """An int word a union form wrote. The schema reader writes a form's word as the plain float64 of its value today
     and as the bits of its Int64 after F1's S4: an Int64 of magnitude below 2**52 is the integer itself (no normal
     float64's bits are; 0.0 is 0 either way), anything else is a float64's bits (audit-p3-f3b `_word_int`)."""
-    var raw = q[slot]
+    var raw = q[unsafe_offset=slot]
     if raw > -4503599627370496 and raw < 4503599627370496:
         return raw
     return Int(bitcast[DType.float64](Int64(raw)))

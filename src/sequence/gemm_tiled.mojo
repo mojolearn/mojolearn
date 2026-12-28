@@ -488,10 +488,10 @@ def seq_gemm_tile_kernel[TM: Int, TN: Int, TK: Int, EK: Int](
                     bv[j] = ld(pb, (k0 + kk) * SBK + (n0 + col) * SBN)
         comptime for j in range(NA):
             if aslot[j] >= 0:
-                a_s[Int(aslot[j])] = av[j]
+                a_s[unsafe_offset=Int(aslot[j])] = av[j]
         comptime for j in range(NB):
             if bslot[j] >= 0:
-                b_s[Int(bslot[j])] = bv[j]
+                b_s[unsafe_offset=Int(bslot[j])] = bv[j]
         barrier()
         # the staged fold: GT_FOLD_STAGE slab words into registers, then
         # their fmas in order; cs_on implies live (tile row 0 of tile
@@ -503,8 +503,8 @@ def seq_gemm_tile_kernel[TM: Int, TN: Int, TK: Int, EK: Int](
                 var fa = SIMD[DType.float32, GT_FOLD_STAGE]()
                 var fb = SIMD[DType.float32, GT_FOLD_STAGE]()
                 comptime for j in range(GT_FOLD_STAGE):
-                    fa[j] = a_s[r * AS + i + j]
-                    fb[j] = b_s[(i + j) * BS + c]
+                    fa[j] = a_s[unsafe_offset=r * AS + i + j]
+                    fb[j] = b_s[unsafe_offset=(i + j) * BS + c]
                 comptime for j in range(GT_FOLD_STAGE):
                     acc = fma3(fa[j], fb[j], acc)
                 if cs_on:
@@ -512,8 +512,8 @@ def seq_gemm_tile_kernel[TM: Int, TN: Int, TK: Int, EK: Int](
                         cs = add(cs, fb[j])
                 i += GT_FOLD_STAGE
             while i < cnt:
-                var wb = b_s[i * BS + c]
-                acc = fma3(a_s[r * AS + i], wb, acc)
+                var wb = b_s[unsafe_offset=i * BS + c]
+                acc = fma3(a_s[unsafe_offset=r * AS + i], wb, acc)
                 if cs_on:
                     cs = add(cs, wb)
                 i += 1
@@ -626,10 +626,10 @@ def seq_gemm_micro_kernel[EK: Int](
                     bv[j] = ld(pb, (k0 + kk) * SBK + (n0 + col) * SBN)
         comptime for j in range(NA):
             if aslot[j] >= 0:
-                a_s[Int(aslot[j])] = av[j]
+                a_s[unsafe_offset=Int(aslot[j])] = av[j]
         comptime for j in range(NB):
             if bslot[j] >= 0:
-                b_s[Int(bslot[j])] = bv[j]
+                b_s[unsafe_offset=Int(bslot[j])] = bv[j]
         barrier()
         # the micro fold: per term, GM_R A words and GM_C B words into
         # registers, then the GM_R GM_C fmas (each cell's chain, i ascending;
@@ -641,9 +641,9 @@ def seq_gemm_micro_kernel[EK: Int](
                     var ra = SIMD[DType.float32, GM_R]()
                     var rb = SIMD[DType.float32, GM_C]()
                     comptime for r in range(GM_R):
-                        ra[r] = a_s[(tr + r * GM_TR) * AS + ks + u]
+                        ra[r] = a_s[unsafe_offset=(tr + r * GM_TR) * AS + ks + u]
                     comptime for c in range(GM_C):
-                        rb[c] = b_s[(ks + u) * BS + tc + c * GM_TC]
+                        rb[c] = b_s[unsafe_offset=(ks + u) * BS + tc + c * GM_TC]
                     comptime for r in range(GM_R):
                         comptime for c in range(GM_C):
                             acc[r * GM_C + c] = fma3(ra[r], rb[c], acc[r * GM_C + c])
@@ -752,7 +752,7 @@ def seq_gemm_split_kernel[EK: Int](
         n = cell - m * N
     var part = stack_allocation[GT_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     if live and j < S:
-        part[tid] = gemm_split_partial(pa, Int(sam), Int(sak), pb, Int(sbk), Int(sbn), K, m, n, j, R)
+        part[unsafe_offset=tid] = gemm_split_partial(pa, Int(sam), Int(sak), pb, Int(sbk), Int(sbn), K, m, n, j, R)
     barrier()
     if live and j == 0:
         var ci = m * Int(ldc) + n
@@ -760,7 +760,7 @@ def seq_gemm_split_kernel[EK: Int](
         if accumulate != 0:
             acc = ld(pc, ci)
         for s in range(S):
-            acc = add(acc, part[tid + s])
+            acc = add(acc, part[unsafe_offset=tid + s])
         comptime if EK == GK_PLAIN:
             st(pc, ci, acc)
         else:

@@ -40,10 +40,10 @@ def _keys_kernel[grouped: Bool](src: RF, qids: RU, keys: RU, order: RU, count: I
     var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if row < Int(count):
         comptime if grouped:
-            keys[row] = qids[Int(order[row])]
+            keys[unsafe_offset=row] = qids[unsafe_offset=Int(order[unsafe_offset=row])]
         else:
-            keys[row] = rank_sort_key(src[row])
-            order[row] = UInt32(row)
+            keys[unsafe_offset=row] = rank_sort_key(src[unsafe_offset=row])
+            order[unsafe_offset=row] = UInt32(row)
 
 
 struct LightGBMRankWorkspace(RankStages, Movable):

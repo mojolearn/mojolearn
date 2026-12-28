@@ -258,7 +258,7 @@ def _per_problem(is_batch: Bool, B: Int) -> List[Int]:
 @always_inline
 def _lent_bit(q: F5IntPtr, k: Int, slot: Int) -> Int:
     """Bit `slot` of an operation's lent word (words.mojo OW_LENT) when array k of the request lies on the device, else 0."""
-    return 1 << slot if on_device(q[I_DTYPE + k]) else 0
+    return 1 << slot if on_device(q[unsafe_offset=I_DTYPE + k]) else 0
 
 
 def _no_bound(mut ints: List[Int]):
@@ -289,19 +289,19 @@ struct _Answers(Movable):
 def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """The door's `_opt_qp` (:301-478), in its order: the settings, then P, q, A, l, u."""
     var where = _where("solve_qp")
-    var rho = f[0]
-    var sigma = f[1]
-    var alpha = f[2]
-    var eps_abs = f[3]
-    var eps_rel = f[4]
-    var eps_pinf = f[5]
-    var eps_dinf = f[6]
-    var tol = f[7]
-    var max_iter = q[_I_MAX_ITER]
-    var scaling = q[_I_SCALING]
-    var adaptive = q[_I_ADAPTIVE] != 0
-    var interval = q[_I_INTERVAL]
-    var check = q[_I_CHECK]
+    var rho = f[unsafe_offset=0]
+    var sigma = f[unsafe_offset=1]
+    var alpha = f[unsafe_offset=2]
+    var eps_abs = f[unsafe_offset=3]
+    var eps_rel = f[unsafe_offset=4]
+    var eps_pinf = f[unsafe_offset=5]
+    var eps_dinf = f[unsafe_offset=6]
+    var tol = f[unsafe_offset=7]
+    var max_iter = q[unsafe_offset=_I_MAX_ITER]
+    var scaling = q[unsafe_offset=_I_SCALING]
+    var adaptive = q[unsafe_offset=_I_ADAPTIVE] != 0
+    var interval = q[unsafe_offset=_I_INTERVAL]
+    var check = q[unsafe_offset=_I_CHECK]
     opt_positive(rho, "rho", where)
     opt_positive(sigma, "sigma", where)
     if not (alpha > Float64(0) and alpha < Float64(2)):
@@ -324,10 +324,10 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
         raise Error("ValueError: " + where + ": adaptive_rho_tolerance must be at least 1, got " + String(tol))
     if check < 0:
         raise Error("ValueError: " + where + ": check_termination must be nonnegative, got " + String(check))
-    if q[_I_POLISH] != 0:
+    if q[unsafe_offset=_I_POLISH] != 0:
         raise Error("NotImplementedError: " + where + ": polish=True is not available; the ADMM solution is "
                     + "returned unpolished (osqp's default polish=False)")
-    if q[_I_VERBOSE] != 0:
+    if q[unsafe_offset=_I_VERBOSE] != 0:
         raise Error("NotImplementedError: " + where + ": verbose=True is not available; the result's info "
                     + "attribute holds what osqp prints")
     var batch = OptCallBatch()
@@ -338,17 +338,17 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     var n = opt_tail(qs, 0, bq)
     opt_check_dim(opt_tail(P, 0, bP), n, "P's rows", where)
     opt_check_dim(opt_tail(P, 1, bP), n, "P's columns", where)
-    var has_a = a[2] != 0
-    if not has_a and (a[3] != 0 or a[4] != 0):
+    var has_a = a[unsafe_offset=2] != 0
+    if not has_a and (a[unsafe_offset=3] != 0 or a[unsafe_offset=4] != 0):
         raise Error("ValueError: " + where + ": l and u need A")
     var stub = List[Float32](length=1, fill=Float32(0))
     var m = 0
     var bA = False
     var bl = False
     var bu = False
-    var A_addr = a[2] if has_a else Int(stub.unsafe_ptr())
-    var l_addr = a[3] if a[3] != 0 else Int(stub.unsafe_ptr())
-    var u_addr = a[4] if a[4] != 0 else Int(stub.unsafe_ptr())
+    var A_addr = a[unsafe_offset=2] if has_a else Int(stub.unsafe_ptr())
+    var l_addr = a[unsafe_offset=3] if a[unsafe_offset=3] != 0 else Int(stub.unsafe_ptr())
+    var u_addr = a[unsafe_offset=4] if a[unsafe_offset=4] != 0 else Int(stub.unsafe_ptr())
     var fill_lo = List[Float32]()
     var fill_hi = List[Float32]()
     if has_a:
@@ -356,20 +356,20 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
         var A = _admitted(q, 2, "A", where)
         var l = List[Int]()
         var u = List[Int]()
-        if a[3] != 0:
+        if a[unsafe_offset=3] != 0:
             l = _admitted(q, 3, "l", where)
-        if a[4] != 0:
+        if a[unsafe_offset=4] != 0:
             u = _admitted(q, 4, "u", where)
         bA = opt_batched(A, 2, batch, "A", where)
         m = opt_tail(A, 0, bA)
         opt_check_dim(opt_tail(A, 1, bA), n, "A's columns", where)
-        if a[3] == 0:
+        if a[unsafe_offset=3] == 0:
             fill_lo = List[Float32](length=max(m, 1), fill=-_inf32())
             l_addr = Int(fill_lo.unsafe_ptr())
         else:
             bl = opt_batched(l, 1, batch, "l", where)
             opt_check_dim(opt_tail(l, 0, bl), m, "l", where)
-        if a[4] == 0:
+        if a[unsafe_offset=4] == 0:
             fill_hi = List[Float32](length=max(m, 1), fill=_inf32())
             u_addr = Int(fill_hi.unsafe_ptr())
         else:
@@ -400,7 +400,7 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     if lent != 0:
         ints.append(lent | 1 << 5 | (1 << 6 if m > 0 else 0))
         _no_bound(ints)
-    _ = native_descriptor_call(table, OPT_OP_QP, [a[0], a[1], A_addr, l_addr, u_addr, x_addr, y_addr,
+    _ = native_descriptor_call(table, OPT_OP_QP, [a[unsafe_offset=0], a[unsafe_offset=1], A_addr, l_addr, u_addr, x_addr, y_addr,
                                                   Int(info.unsafe_ptr())], ints, floats)
     _ = len(stub)
     _ = len(fill_lo)
@@ -465,8 +465,8 @@ def _check_bounds(l_addr: Int, u_addr: Int, sl: Int, su: Int, B: Int, m: Int, wh
         var up = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=u_addr)
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=fa)
         for i in range(m):  # admission: the rows of one problem
-            if not (lp[t * sl + i] <= up[t * su + i]):
-                dst[t] = i
+            if not (lp[unsafe_offset=t * sl + i] <= up[unsafe_offset=t * su + i]):
+                dst[unsafe_offset=t] = i
                 return
 
     host_parallelize(_scan, B, 2 * B * m)
@@ -693,14 +693,14 @@ def _lp_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, mut lo: List[Float64], mut hi: 
     so a NaN is refused as Python refuses it."""
     lo = List[Float64](length=n, fill=Float64(0))
     hi = List[Float64](length=n, fill=_inf64())
-    if a[5] == 0:
+    if a[unsafe_offset=5] == 0:
         return
     var shape = _shape(q, 5)
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[5])
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
     var rank = len(shape)
     if rank == 1 and shape[0] == 2:
-        var x = src[0]
-        var y = src[1]
+        var x = src[unsafe_offset=0]
+        var y = src[unsafe_offset=1]
         for j in range(n):  # small-loop(the variables: one pair for each, the door's loop)
             lo[j] = x
             hi[j] = y
@@ -712,8 +712,8 @@ def _lp_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, mut lo: List[Float64], mut hi: 
         if rank == 1 or shape[1] != 2:
             raise Error("ValueError: " + where + ": bounds[0] must be a (min, max) pair")
         for j in range(n):  # small-loop(the variables' pairs, the door's admission)
-            lo[j] = src[2 * j]
-            hi[j] = src[2 * j + 1]
+            lo[j] = src[unsafe_offset=2 * j]
+            hi[j] = src[unsafe_offset=2 * j + 1]
     else:
         raise Error("TypeError: " + where + ": bounds must be a (min, max) pair or a sequence of pairs, got an array of"
                     + " rank " + String(rank))
@@ -765,7 +765,7 @@ def _finite64(address: Int, count: Int, there: Bool) raises -> Bool:
 def _lp_finite(a: F5IntPtr, slot: Int, count: Int, name: String, there: Bool) raises:
     """lane w641 (T1): SciPy's refusal of a non-finite linprog array (its words; the float64 words the call cast).
     One parallel scan, or one launch where the array lies on the device (`there`)."""
-    if count > 0 and not _finite64(a[slot], count, there):
+    if count > 0 and not _finite64(a[unsafe_offset=slot], count, there):
         raise Error("ValueError: Invalid input for linprog: " + name + " must not contain values inf, nan, or None")
 
 
@@ -794,15 +794,15 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     """The door's `_opt_linprog` (:650-834), in its order (method, callback / x0 / integrality, options, then the
     arrays)."""
     var where = _where("linprog")
-    var method = q[_I_METHOD]
+    var method = q[unsafe_offset=_I_METHOD]
     # lane w747: a float64 method (was: "the simplex method" for every word but 'pdlp')
     var simplex = method != _LP_PDLP
     # lane w747: integrality (scipy's: 0 a continuous variable, 1 an integer one), as the schema's forms write it:
     # 0 None, 1 one int for every variable (q[_I_INTEGRALITY]), 2 an array (address _A_INTEGRALITY, its count in
     # q[_I_INTEGRALITY_COUNT]). Was refused unless None or 0
-    var ig_form = q[_I_INTEGRALITY_GIVEN]
+    var ig_form = q[unsafe_offset=_I_INTEGRALITY_GIVEN]
     if ig_form == 1:
-        _lp_integrality_value(Float64(q[_I_INTEGRALITY]), where)
+        _lp_integrality_value(Float64(q[unsafe_offset=_I_INTEGRALITY]), where)
     var opts = _lp_options(_options(a, q), method, where)
     # lane w747: every method word runs the algorithm it names. 'highs' is HiGHS's own choice between its solvers:
     # for a linear program HiGHS's solver='choose' takes its dual simplex method, so 'highs' runs the dual simplex
@@ -819,28 +819,28 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var b_bub = False
     var b_aeq = False
     var b_beq = False
-    if (a[1] == 0) != (a[2] == 0):
+    if (a[unsafe_offset=1] == 0) != (a[unsafe_offset=2] == 0):
         raise Error("ValueError: " + where + ": A_ub and b_ub must be given together")
-    if (a[3] == 0) != (a[4] == 0):
+    if (a[unsafe_offset=3] == 0) != (a[unsafe_offset=4] == 0):
         raise Error("ValueError: " + where + ": A_eq and b_eq must be given together")
     # the door admits the four (`_opt_admit_or_stub`) before their batch checks
     var aub = List[Int]()
     var bub = List[Int]()
     var aeq = List[Int]()
     var beq = List[Int]()
-    if a[1] != 0:
+    if a[unsafe_offset=1] != 0:
         aub = _admitted(q, 1, "A_ub", where)
         bub = _admitted(q, 2, "b_ub", where)
-    if a[3] != 0:
+    if a[unsafe_offset=3] != 0:
         aeq = _admitted(q, 3, "A_eq", where)
         beq = _admitted(q, 4, "b_eq", where)
-    if a[1] != 0:
+    if a[unsafe_offset=1] != 0:
         b_aub = opt_batched(aub, 2, batch, "A_ub", where)
         b_bub = opt_batched(bub, 1, batch, "b_ub", where)
         mub = opt_tail(aub, 0, b_aub)
         opt_check_dim(opt_tail(aub, 1, b_aub), n, "A_ub's columns", where)
         opt_check_dim(opt_tail(bub, 0, b_bub), mub, "b_ub", where)
-    if a[3] != 0:
+    if a[unsafe_offset=3] != 0:
         b_aeq = opt_batched(aeq, 2, batch, "A_eq", where)
         b_beq = opt_batched(beq, 1, batch, "b_eq", where)
         meq = opt_tail(aeq, 0, b_aeq)
@@ -854,10 +854,10 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     for k in range(5):  # small-loop(the five arrays: one bit test each)
         lent |= _lent_bit(q, k, k)
     _lp_finite(a, 0, f5_count(cs), "c", lent & 1 != 0)
-    if a[1] != 0:
+    if a[unsafe_offset=1] != 0:
         _lp_finite(a, 1, f5_count(aub), "A_ub", lent & 2 != 0)
         _lp_finite(a, 2, f5_count(bub), "b_ub", lent & 4 != 0)
-    if a[3] != 0:
+    if a[unsafe_offset=3] != 0:
         _lp_finite(a, 3, f5_count(aeq), "A_eq", lent & 8 != 0)
         _lp_finite(a, 4, f5_count(beq), "b_eq", lent & 16 != 0)
     var lo = List[Float64]()
@@ -867,17 +867,17 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var integer = List[Float64](length=n, fill=Float64(0))
     var any_int = False
     if ig_form == 1:
-        any_int = q[_I_INTEGRALITY] != 0
+        any_int = q[unsafe_offset=_I_INTEGRALITY] != 0
         if any_int:
             for j in range(n):  # small-loop(the variables: the one value for each)
-                integer[j] = Float64(q[_I_INTEGRALITY])
+                integer[j] = Float64(q[unsafe_offset=_I_INTEGRALITY])
     elif ig_form == 2:
-        var count = q[_I_INTEGRALITY_COUNT]
+        var count = q[unsafe_offset=_I_INTEGRALITY_COUNT]
         if count != n and count != 1:
             raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
-        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_INTEGRALITY])
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_INTEGRALITY])
         for j in range(n):  # small-loop(the variables' integrality, admitted once per call)
-            var v = given[j if count == n else 0]
+            var v = given[unsafe_offset=j if count == n else 0]
             _lp_integrality_value(v, where)
             integer[j] = v
             if v != 0.0:
@@ -975,8 +975,8 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
         elif solver == _LP_IPM:
             operation = OPT_OP_IPM
         var addresses: List[Int] = [
-            a[0], a[1] if a[1] != 0 else stub_at, a[2] if a[2] != 0 else stub_at, a[3] if a[3] != 0 else stub_at,
-            a[4] if a[4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), x_addr,
+            a[unsafe_offset=0], a[unsafe_offset=1] if a[unsafe_offset=1] != 0 else stub_at, a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else stub_at, a[unsafe_offset=3] if a[unsafe_offset=3] != 0 else stub_at,
+            a[unsafe_offset=4] if a[unsafe_offset=4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), x_addr,
             dual_addr, f5_addr(info)]
         if any_int:
             # an integer program: branch and bound over the dual simplex body (optimize/milp_body.mojo), its
@@ -987,11 +987,11 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     else:
         # PDLP reads float32 words: the float64 C arrays narrowed once (the door casts its input to float32)
         # (lane w922: one that lies on the device is rounded there, by the same statements)
-        var c32 = _Narrow(a[0], (B if bc else 1) * n, lent & 1 != 0)
-        var aub32 = _Narrow(a[1], (B if b_aub else 1) * mub * n, lent & 2 != 0)
-        var bub32 = _Narrow(a[2], (B if b_bub else 1) * mub, lent & 4 != 0)
-        var aeq32 = _Narrow(a[3], (B if b_aeq else 1) * meq * n, lent & 8 != 0)
-        var beq32 = _Narrow(a[4], (B if b_beq else 1) * meq, lent & 16 != 0)
+        var c32 = _Narrow(a[unsafe_offset=0], (B if bc else 1) * n, lent & 1 != 0)
+        var aub32 = _Narrow(a[unsafe_offset=1], (B if b_aub else 1) * mub * n, lent & 2 != 0)
+        var bub32 = _Narrow(a[unsafe_offset=2], (B if b_bub else 1) * mub, lent & 4 != 0)
+        var aeq32 = _Narrow(a[unsafe_offset=3], (B if b_aeq else 1) * meq * n, lent & 8 != 0)
+        var beq32 = _Narrow(a[unsafe_offset=4], (B if b_beq else 1) * meq, lent & 16 != 0)
         var lo32 = List[Float32](capacity=n)
         var hi32 = List[Float32](capacity=n)
         for j in range(n):  # small-loop(the variables: the bounds' words, the door's loop)
@@ -1070,7 +1070,7 @@ def _lp_figures(mut fields: List[ResultArray], info: ResultArray, simplex: Bool,
     var texts = List[String]()
     for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
         var code = opt_lp_info_row(f5_addr(info), t, simplex, f5_addr(funs), f5_addr(codes), f5_addr(nits))
-        ok_at[t] = UInt8(1) if opt_lp_success(code) else UInt8(0)
+        ok_at[unsafe_offset=t] = UInt8(1) if opt_lp_success(code) else UInt8(0)
         texts.append(opt_lp_message(code, opt_lp_solver_row(f5_addr(info), t, simplex)))
     _ = len(info.data)
     fields.append(funs^)
@@ -1119,18 +1119,18 @@ def _lp_pack(var fields: List[ResultArray], dual: ResultArray, info: ResultArray
                        imm e_at}:
         # PACK: one problem's rows, its own words of the four fields: the marginals, then the residuals, each the
         # inequality rows before the equality ones
-        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d_at) + t * width * word
-        var rest = src + m * word
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d_at).unsafe_offset(t * width * word)
+        var rest = src.unsafe_offset(m * word)
         if ub > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=u_at) + t * ub, src=src,
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=u_at).unsafe_offset(t * ub), src=src,
                           count=ub)
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=s_at) + t * ub, src=rest,
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=s_at).unsafe_offset(t * ub), src=rest,
                           count=ub)
         if eq > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=e_at) + t * eq, src=src + ub,
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=e_at).unsafe_offset(t * eq), src=src.unsafe_offset(ub),
                           count=eq)
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c_at) + t * eq,
-                          src=rest + ub, count=eq)
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c_at).unsafe_offset(t * eq),
+                          src=rest.unsafe_offset(ub), count=eq)
 
     if m > 0:
         host_parallelize(_rows, B, 2 * B * m)
@@ -1147,12 +1147,12 @@ def _lp_pack(var fields: List[ResultArray], dual: ResultArray, info: ResultArray
         var up_r = f5_field("upper_residual", dt, opt_out_shape(is_batch, B, n), False)
         var lo_m = f5_field("lower_marginals", dt, opt_out_shape(is_batch, B, n), False)
         var up_m = f5_field("upper_marginals", dt, opt_out_shape(is_batch, B, n), False)
-        var bsrc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(dual)) + B * 2 * m
+        var bsrc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(dual)).unsafe_offset(B * 2 * m)
         var outs: List[Int] = [f5_addr(lo_r), f5_addr(up_r), f5_addr(lo_m), f5_addr(up_m)]
         for t in range(B):  # driver-loop: over the problems of the batch (PACK of the bounds' blocks)
             for part in range(4):  # small-loop(the four n-word parts of one block)
-                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=outs[part]) + t * n,
-                              src=bsrc + t * 4 * n + part * n, count=n)
+                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=outs[part]).unsafe_offset(t * n),
+                              src=bsrc.unsafe_offset(t * 4 * n).unsafe_offset(part * n), count=n)
         _ = len(dual.data)
         fields.append(lo_r^)
         fields.append(lo_m^)
@@ -1215,9 +1215,9 @@ def _milp_items(table: Int) raises -> List[_MilpItem]:
     if table == 0:
         return items^
     var words = f5_ints(table)
-    for k in range(words[0]):  # small-loop(the constraints given, once per call)
+    for k in range(words[unsafe_offset=0]):  # small-loop(the constraints given, once per call)
         var at = 1 + _LIST_WORDS * k
-        items.append(_MilpItem(words[at], f5_rank_shape(f5_ints(words[at + 3]), 0, 1)))
+        items.append(_MilpItem(words[unsafe_offset=at], f5_rank_shape(f5_ints(words[unsafe_offset=at + 3]), 0, 1)))
     return items^
 
 
@@ -1233,7 +1233,7 @@ def _milp_side(address: Int, have: Int, first: Int, count: Int, name: String, wh
         return
     var src = f5_floats(address)
     for j in range(count):  # small-loop(one side's numbers, admitted once per call)
-        var v = src[j if have == count else 0]
+        var v = src[unsafe_offset=j if have == count else 0]
         if v != v:
             raise Error("ValueError: " + where + ": " + name + " must not contain NaN")
         vals[first + j] = v
@@ -1273,31 +1273,31 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     if n > OPT_MAX_WORD:
         raise Error("ValueError: " + where + ": c has " + String(n) + " variables, more than a call holds")
     var lent = _lent_bit(q, 0, 0)  # lane w922: c on the device (the rows of A are sorted here, by their sides' numbers)
-    if not _finite64(a[0], n, lent != 0):
+    if not _finite64(a[unsafe_offset=0], n, lent != 0):
         raise Error("ValueError: `c` must be a one-dimensional array of finite numbers with at least one element.")
     # integrality: linprog's forms and words
     var integer = List[Float64](length=n, fill=Float64(0))
-    var ig_form = q[_I_INTEGRALITY_GIVEN]
+    var ig_form = q[unsafe_offset=_I_INTEGRALITY_GIVEN]
     if ig_form == 1:
-        _lp_integrality_value(Float64(q[_I_INTEGRALITY]), where)
+        _lp_integrality_value(Float64(q[unsafe_offset=_I_INTEGRALITY]), where)
         for j in range(n):  # small-loop(the variables: the one value for each)
-            integer[j] = Float64(q[_I_INTEGRALITY])
+            integer[j] = Float64(q[unsafe_offset=_I_INTEGRALITY])
     elif ig_form == 2:
-        var count = q[_I_INTEGRALITY_COUNT]
+        var count = q[unsafe_offset=_I_INTEGRALITY_COUNT]
         if count != n and count != 1:
             raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
-        var given = f5_floats(a[_A_INTEGRALITY])
+        var given = f5_floats(a[unsafe_offset=_A_INTEGRALITY])
         for j in range(n):  # small-loop(the variables' integrality, admitted once per call)
-            var v = given[j if count == n else 0]
+            var v = given[unsafe_offset=j if count == n else 0]
             _lp_integrality_value(v, where)
             integer[j] = v
     # bounds: SciPy's default Bounds(0, inf)
     var lo = List[Float64](length=n, fill=Float64(0))
-    if a[_A_MILP_LOWER] != 0:
-        _milp_side(a[_A_MILP_LOWER], f5_count(_shape(q, _A_MILP_LOWER)), 0, n, "bounds.lb", where, lo)
+    if a[unsafe_offset=_A_MILP_LOWER] != 0:
+        _milp_side(a[unsafe_offset=_A_MILP_LOWER], f5_count(_shape(q, _A_MILP_LOWER)), 0, n, "bounds.lb", where, lo)
     var hi = List[Float64](length=n, fill=_inf64())
-    if a[_A_MILP_UPPER] != 0:
-        _milp_side(a[_A_MILP_UPPER], f5_count(_shape(q, _A_MILP_UPPER)), 0, n, "bounds.ub", where, hi)
+    if a[unsafe_offset=_A_MILP_UPPER] != 0:
+        _milp_side(a[unsafe_offset=_A_MILP_UPPER], f5_count(_shape(q, _A_MILP_UPPER)), 0, n, "bounds.ub", where, hi)
     for j in range(n):  # small-loop(the variables, admitted once per call)
         if not (lo[j] <= hi[j]) or lo[j] == _inf64() or hi[j] == -_inf64():
             raise Error("ValueError: " + where + ": invalid bounds for variable " + String(j) + ": ("
@@ -1305,8 +1305,8 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     _lp_semi_bounds(integer, lo, where)
     # constraints: b_l <= A x <= b_u, one or several (SciPy's sequence of LinearConstraints), their rows stacked:
     # starts[k] is constraint k's first row, starts[last] the count of all rows
-    var parts = _milp_items(a[_A_MILP_A])
-    if len(parts) == 0 and (a[_A_MILP_LB] != 0 or a[_A_MILP_UB] != 0):
+    var parts = _milp_items(a[unsafe_offset=_A_MILP_A])
+    if len(parts) == 0 and (a[unsafe_offset=_A_MILP_LB] != 0 or a[unsafe_offset=_A_MILP_UB] != 0):
         raise Error("ValueError: " + where + ": constraints gives b_l or b_u without A")
     var m = 0
     var starts = List[Int](capacity=len(parts) + 1)
@@ -1327,8 +1327,8 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
         if count > 0 and not host_all_finite_f64(f5_floats(parts[k].address), count * n):
             raise Error("ValueError: " + where + ": constraints' A must not contain inf or nan")
     starts.append(m)
-    var bl = _milp_sides(a[_A_MILP_LB], starts, -_inf64(), "b_l", where)
-    var bu = _milp_sides(a[_A_MILP_UB], starts, _inf64(), "b_u", where)
+    var bl = _milp_sides(a[unsafe_offset=_A_MILP_LB], starts, -_inf64(), "b_l", where)
+    var bu = _milp_sides(a[unsafe_offset=_A_MILP_UB], starts, _inf64(), "b_u", where)
     # each stacked row's words, sides and places in the body's blocks
     var places = List[_MilpRow](capacity=m)
     var mub = 0
@@ -1336,7 +1336,7 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     for k in range(len(parts)):  # small-loop(the constraints given, once per call)
         # (the rows' places are a prefix count: serial by nature)
         for i in range(starts[k], starts[k + 1]):  # driver-loop: over the constraint rows
-            var place = _MilpRow(f5_floats(parts[k].address) + (i - starts[k]) * n, bl[i], bu[i], -1, -1, -1)
+            var place = _MilpRow(f5_floats(parts[k].address).unsafe_offset((i - starts[k]) * n), bl[i], bu[i], -1, -1, -1)
             if bl[i] == bu[i]:
                 if bl[i] == _inf64() or bl[i] == -_inf64():
                     raise Error("ValueError: " + where + ": constraint row " + String(i) + " has b_l = b_u = "
@@ -1362,15 +1362,15 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
         def _row(i: Int) {imm places, mut aub, mut bub, mut aeq, mut beq, imm n}:
             var place = places[i]
             if place.eq >= 0:
-                unsafe_memcpy(dest=aeq.unsafe_ptr() + place.eq * n, src=place.words, count=n)
+                unsafe_memcpy(dest=aeq.unsafe_ptr().unsafe_offset(place.eq * n), src=place.words, count=n)
                 beq[place.eq] = place.upper
             if place.up >= 0:
-                unsafe_memcpy(dest=aub.unsafe_ptr() + place.up * n, src=place.words, count=n)
+                unsafe_memcpy(dest=aub.unsafe_ptr().unsafe_offset(place.up * n), src=place.words, count=n)
                 bub[place.up] = place.upper
             if place.low >= 0:
-                var dst = aub.unsafe_ptr() + place.low * n
+                var dst = aub.unsafe_ptr().unsafe_offset(place.low * n)
                 for j in range(n):  # C-form copy: one row negated (a row A x >= b_l as -A x <= -b_l)
-                    dst[j] = -place.words[j]
+                    dst[unsafe_offset=j] = -place.words[unsafe_offset=j]
                 bub[place.low] = -place.lower
 
         host_parallelize(_row, m, m * n)
@@ -1419,7 +1419,7 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     var dual = f5_field("dual", MEMBER_F64, dual_shape, False)
     var info = f5_field("info", MEMBER_F64, info_shape, False)
     var addresses: List[Int] = [
-        a[0], Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()), Int(beq.unsafe_ptr()),
+        a[unsafe_offset=0], Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()), Int(beq.unsafe_ptr()),
         Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), x_addr, f5_addr(dual), f5_addr(info), Int(integer.unsafe_ptr())]
     _ = native_descriptor_call(table, OPT_OP_MILP, addresses, ints, floats)
     # every list read through its address by the call: named past it
@@ -1621,8 +1621,8 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
     mineq = 0
     var rows = 0
     var cols = 0
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
-    if a[3] != 0:
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+    if a[unsafe_offset=3] != 0:
         var cs = _shape(q, 3)
         rows = cs[0] if len(cs) == 2 else 1
         cols = cs[len(cs) - 1] if len(cs) >= 1 else 0
@@ -1630,7 +1630,7 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
             raise Error("ValueError: " + where + ": constraints are given to the C library as a (k, " + String(n + 2)
                         + ") array: each row its type (0 'eq', 1 'ineq'), A's row (" + String(n) + ",) and b")
         for r in range(rows):  # admission: the caller's constraint rows (their type words, in the door's order)
-            var kind = src[r * cols]
+            var kind = src[unsafe_offset=r * cols]
             if kind == ROW_EQUAL:
                 meq += 1
             elif kind == ROW_LEAST:
@@ -1654,13 +1654,13 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
     var eq_at = 0
     var ineq_at = meq * (n + 1)
     for r in range(rows):  # admission: the caller's constraint rows, one row copy each
-        if src[r * cols] <= ROW_EQUAL:  # (an equality's words are 0 and -1)
-            unsafe_memcpy(dest=dst + eq_at, src=src + r * cols + 1, count=n + 1)
+        if src[unsafe_offset=r * cols] <= ROW_EQUAL:  # (an equality's words are 0 and -1)
+            unsafe_memcpy(dest=dst.unsafe_offset(eq_at), src=src.unsafe_offset(r * cols).unsafe_offset(1), count=n + 1)
             eq_at += n + 1
         else:
-            unsafe_memcpy(dest=dst + ineq_at, src=src + r * cols + 1, count=n + 1)
+            unsafe_memcpy(dest=dst.unsafe_offset(ineq_at), src=src.unsafe_offset(r * cols).unsafe_offset(1), count=n + 1)
             ineq_at += n + 1
-    _fill_bounds(a, q, n, dst + (meq + mineq) * (n + 1))
+    _fill_bounds(a, q, n, dst.unsafe_offset((meq + mineq) * (n + 1)))
     return block^
 
 
@@ -1670,21 +1670,21 @@ def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutU
     words (scipy/optimize/_minimize.py:1108-1118 `standardize_bounds` / `_validate_bounds`) for a bounds count other
     than x0's length and for an upper bound below its lower one (were the library's own). Once per call."""
     var lb = dst
-    var ub = dst + n
+    var ub = dst.unsafe_offset(n)
     for j in range(n):  # admission: the variables' default bounds (the door's -1e30 / +1e30 fill)
-        lb[j] = Float32(-1.0e30)
-        ub[j] = Float32(1.0e30)
-    if a[4] != 0:
+        lb[unsafe_offset=j] = Float32(-1.0e30)
+        ub[unsafe_offset=j] = Float32(1.0e30)
+    if a[unsafe_offset=4] != 0:
         var bs = _shape(q, 4)
         # (lane w835: a third column is Bounds' keep_feasible, which trust-constr alone reads: `_strict_bounds`)
         var cols = bs[1] if len(bs) == 2 else 0
         if (cols != 2 and cols != 3) or bs[0] != n:
             raise Error("ValueError: The number of bounds is not compatible with the length of `x0`.")
-        var bsrc = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
+        var bsrc = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=4])
         for j in range(n):  # admission: over the variables' bounds
-            lb[j] = bsrc[cols * j]
-            ub[j] = bsrc[cols * j + 1]
-            if ub[j] < lb[j]:
+            lb[unsafe_offset=j] = bsrc[unsafe_offset=cols * j]
+            ub[unsafe_offset=j] = bsrc[unsafe_offset=cols * j + 1]
+            if ub[unsafe_offset=j] < lb[unsafe_offset=j]:
                 raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
 
 
@@ -1693,19 +1693,19 @@ def _simplex_block(a: F5IntPtr, q: F5IntPtr, n: Int, bounded: Bool, bounds: List
     """Nelder-Mead's block with the caller's first simplex (lane w795: scipy's initial_simplex, in its refusals' words):
     the n + 1 vertices where a constraint row stands for SLSQP, n words and a spare one each, then the bounds (`bounds`,
     lb then ub, when `bounded`). Shared by every problem of a batch, as Powell's direc is. Once per call."""
-    var rows = q[_I_SIMPLEX_ROWS]
-    var cols = q[_I_SIMPLEX_COLS]
+    var rows = q[unsafe_offset=_I_SIMPLEX_ROWS]
+    var cols = q[unsafe_offset=_I_SIMPLEX_COLS]
     if rows != cols + 1:
         raise Error("ValueError: `initial_simplex` should be an array of shape (N+1,N)")
     if cols != n:
         raise Error("ValueError: Size of `initial_simplex` is not consistent with `x0`")
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[_A_SIMPLEX])
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_SIMPLEX])
     var block = List[Float32](length=rows * (n + 1) + 2 * n, fill=Float32(0))
     for k in range(rows):  # admission: the vertices
         for j in range(n):  # admission: one vertex
-            if not (src[k * n + j] > -_inf32() and src[k * n + j] < _inf32()):
+            if not (src[unsafe_offset=k * n + j] > -_inf32() and src[unsafe_offset=k * n + j] < _inf32()):
                 raise Error("ValueError: " + where + ": initial_simplex must hold finite numbers")
-            block[k * (n + 1) + j] = src[k * n + j]
+            block[k * (n + 1) + j] = src[unsafe_offset=k * n + j]
     for j in range(2 * n):  # admission: the bounds, or no bound on either side
         block[rows * (n + 1) + j] = bounds[j] if bounded else (Float32(-1.0e30) if j < n else Float32(1.0e30))
     return block^
@@ -1721,7 +1721,7 @@ def _tnc_words(address: Int, count: Int, n: Int, at: Int, name: String, where: S
                     + " variables of x0")
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
     for j in range(n):  # admission: the variables' words
-        block[at + j] = src[j]
+        block[at + j] = src[unsafe_offset=j]
 
 
 def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
@@ -1732,7 +1732,7 @@ def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
     var x = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x0)
     for t in range(count // n):  # admission: the starts (one or the batch's), Nelder-Mead with bounds only
         for j in range(n):  # admission: one start's words, one compare pair each
-            if x[t * n + j] < block[j] or x[t * n + j] > block[n + j]:
+            if x[unsafe_offset=t * n + j] < block[j] or x[unsafe_offset=t * n + j] > block[n + j]:
                 return True
     return False
 
@@ -1760,24 +1760,24 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
     """What minimize's args hold for an objective that is a program: args_0, args_1 and args_2 one behind another; an inner
     request's are packed as every other function's. An array on the device (bit k of `lent`) keeps its place there, in
     `parts`: the run writes its words over the plan's (words.mojo OW_BOUND)."""
-    if f[_F_INNER] != 0.0:
+    if f[unsafe_offset=_F_INNER] != 0.0:
         return opt_args(a, q, f, I_ARGS)
     var args = List[Float32]()
     for k in range(1, 3):  # small-loop(the tuple's two arrays)
-        if a[k] == 0:
+        if a[unsafe_offset=k] == 0:
             continue
         if (lent >> k) & 1 != 0:
-            _ = parts.hold(args, a[k], f5_count(_shape(q, k)))
+            _ = parts.hold(args, a[unsafe_offset=k], f5_count(_shape(q, k)))
         else:
-            args.extend(f5_lent[DType.float32](a[k], f5_count(_shape(q, k))))
-    if q[_I_ALPHA_GIVEN] != 0:
-        args.append(Float32(f[_F_ALPHA]))
+            args.extend(f5_lent[DType.float32](a[unsafe_offset=k], f5_count(_shape(q, k))))
+    if q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
+        args.append(Float32(f[unsafe_offset=_F_ALPHA]))
     return args^
 
 
 def _rule_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[Float32]:
     """The constraint program's own args: fmin_cobyla's consargs, in its inner request alone."""
-    if f[_F_INNER] == 0.0:
+    if f[unsafe_offset=_F_INNER] == 0.0:
         return List[Float32]()
     return opt_args(a, q, f, I_RULE_ARGS, A_RULE_ARGS, F_RULE_ARGS)
 
@@ -1787,34 +1787,34 @@ def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: Str
     (`_objective_plan`), or its record (int_words, float_words, parameters) from the three arrays."""
     if program != 0:
         return _objective_plan(program, where, wrong)
-    var ni = q[5]  # (lane w922: the three vectors' lengths, where their ranks and extents were: ints 48 to 62 are free)
-    var nf = q[6]
-    var np = q[7]
+    var ni = q[unsafe_offset=5]  # (lane w922: the three vectors' lengths, where their ranks and extents were: ints 48 to 62 are free)
+    var nf = q[unsafe_offset=6]
+    var np = q[unsafe_offset=7]
     var xi = List[Int64](capacity=ni)
     var xf = List[Float32](capacity=nf)
     var params = List[Float32](capacity=np)
-    var pi = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[5])
-    var pf = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[6])
-    var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[7])
+    var pi = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
+    var pf = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=6])
+    var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=7])
     for k in range(ni):  # admission: the record's words (UNPACK copies them as the door's `_words_i64`)
-        xi.append(pi[k])
+        xi.append(pi[unsafe_offset=k])
     for k in range(nf):  # admission: the record's float words
-        xf.append(pf[k])
+        xf.append(pf[unsafe_offset=k])
     for k in range(np):  # admission: the record's parameters
-        params.append(pp[k])
+        params.append(pp[unsafe_offset=k])
     return um_lower_record(xi, xf, params, where + ": the program record")
 
 
 def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where: String, result: Int) raises:
     """minimize with constraints that are programs (lane w750; scipy's {'type': 'eq' or 'ineq', 'fun': ...}): SLSQP on
     this library's column (optimize/rules_fn_run.mojo), linear rows and bounds beside them."""
-    if q[_I_METHOD] >= 0 and q[_I_METHOD] != MIN_SLSQP:
+    if q[unsafe_offset=_I_METHOD] >= 0 and q[unsafe_offset=_I_METHOD] != MIN_SLSQP:
         raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need method='SLSQP', 'trust-constr', "
                     + "'COBYLA' or 'COBYQA'")
     if program == 0:
         raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need the objective as a "
                     + "mojolearn.optimize.UserObjective too")
-    if f[_F_JAC_GIVEN] != 0.0 and f[_F_JAC] == 0.0:
+    if f[unsafe_offset=_F_JAC_GIVEN] != 0.0 and f[unsafe_offset=_F_JAC] == 0.0:
         raise Error("TypeError: " + where + ": jac must be None or True: the objective's exact gradient is used")
     var xs = _admitted(q, 0, "x0", where)
     var batch = OptCallBatch()
@@ -1828,7 +1828,7 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
                              _user_args(a, q, f, 0, none), where)
     opt_one_value(plan, where, "the objective")
     # (lane w813: a NonlinearConstraint too)
-    var rules = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
+    var rules = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
     if um_plan_header(plan, UH_D) != n:
         raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the objective's program takes "
                     + String(um_plan_header(plan, UH_D)) + " (the words of its inputs)")
@@ -1840,11 +1840,11 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     var ignored = rules.ignored()
     if ignored.byte_length() > 0:
         notices.append(ignored^)
-    var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
+    var opts = _min_options(given, True, True, n, f[unsafe_offset=_F_TOL_GIVEN] != 0.0, f[unsafe_offset=_F_TOL], where, notices)
     var p = RuledProblem(n)
     p.maxiter = opts.maxiter if given.has("maxiter") else 100
     p.maxls = opts.maxls
-    p.acc = opts.ftol if f[_F_TOL_GIVEN] != 0.0 or given.has("ftol") else 1.0e-6
+    p.acc = opts.ftol if f[unsafe_offset=_F_TOL_GIVEN] != 0.0 or given.has("ftol") else 1.0e-6
     var held = _LinearHeld()
     var block = _sqp_block(a, q, n, where, p.meq, p.mineq, held)
     if held.asked:
@@ -1858,10 +1858,10 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     p.eq_scheme = Int(rules.schemes[DF_EQ_JAC])
     p.iq_scheme = Int(rules.schemes[DF_IQ_JAC])
     var starts = List[Float32](capacity=B * n)
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0])
     for k in range(B * n):  # admission: the starts
-        starts.append(src[k])
-    if not _linear_starts_held(a[0], B, n, block, p.meq, held):  # (keep_feasible is not held by SLSQP; x0 must meet it)
+        starts.append(src[unsafe_offset=k])
+    if not _linear_starts_held(a[unsafe_offset=0], B, n, block, p.meq, held):  # (keep_feasible is not held by SLSQP; x0 must meet it)
         raise Error(HELD_OUTSIDE)
     if len(rules.keep) > 0:
         if not starts_held[not MEMBER_ROUTE_COLUMN_HOST](starts, B, n, rules.iq, rules.keep):
@@ -1908,9 +1908,9 @@ def _other_name(method: Int) -> String:
 
 def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
     """What minimize's hess asks for: 1 BFGS, 2 SR1, by the word or by the object (hess_strategy); else the word's code."""
-    if a[_A_STRATEGY] != 0 and q[_I_DIREC] > 0:
-        return Int(f5_floats(a[_A_STRATEGY])[QY_KIND])
-    return Int(f[_F_HESS])
+    if a[unsafe_offset=_A_STRATEGY] != 0 and q[unsafe_offset=_I_DIREC] > 0:
+        return Int(f5_floats(a[unsafe_offset=_A_STRATEGY])[unsafe_offset=QY_KIND])
+    return Int(f[unsafe_offset=_F_HESS])
 
 
 def _difference_of(hess: Int) -> Int:
@@ -1921,16 +1921,16 @@ def _difference_of(hess: Int) -> Int:
 def _hess_settings_read(a: F5IntPtr, f: F5FloatPtr, where: String) raises:
     """A hess_ argument that the formula named by hess does not have, or that no formula is there to read, is refused, as
     SciPy's BFGS and SR1 refuse a keyword they lack. (A denominator of 0 is an inner call's: not given.)"""
-    var bfgs = f[_F_HESS] == 1.0
-    var sr1 = f[_F_HESS] == 2.0
+    var bfgs = f[unsafe_offset=_F_HESS] == 1.0
+    var sr1 = f[unsafe_offset=_F_HESS] == 2.0
     var name = String("")
-    if (f[_F_HESS_INIT] != 0.0 or a[_A_HESS_MATRIX] != 0) and not bfgs and not sr1:
+    if (f[unsafe_offset=_F_HESS_INIT] != 0.0 or a[unsafe_offset=_A_HESS_MATRIX] != 0) and not bfgs and not sr1:
         name = "hess_init_scale and hess_init_matrix are settings of hess='BFGS' and 'SR1'"
-    elif f[_F_HESS_DAMP] != 0.0 and not bfgs:
+    elif f[unsafe_offset=_F_HESS_DAMP] != 0.0 and not bfgs:
         name = "hess_exception_strategy is a setting of hess='BFGS'"
-    elif f[_F_HESS_CURVATURE] != 0.0 and not bfgs:
+    elif f[unsafe_offset=_F_HESS_CURVATURE] != 0.0 and not bfgs:
         name = "hess_min_curvature is a setting of hess='BFGS'"
-    elif f[_F_HESS_DENOMINATOR] != 0.0 and f[_F_HESS_DENOMINATOR] != 1e-08 and not sr1:
+    elif f[unsafe_offset=_F_HESS_DENOMINATOR] != 0.0 and f[unsafe_offset=_F_HESS_DENOMINATOR] != 1e-08 and not sr1:
         name = "hess_min_denominator is a setting of hess='SR1'"
     if name.byte_length() > 0:
         raise Error("TypeError: " + where + ": " + name + ", which is not asked for")
@@ -1939,25 +1939,25 @@ def _hess_settings_read(a: F5IntPtr, f: F5FloatPtr, where: String) raises:
 def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[Float64]:
     """The settings of the kept Hessian as an object states them (optimize/quasi_strategy.mojo): hess_strategy itself, or the
     hess_ arguments."""
-    if a[_A_STRATEGY] != 0:
-        if f[_F_HESS] != 0.0:
+    if a[unsafe_offset=_A_STRATEGY] != 0:
+        if f[unsafe_offset=_F_HESS] != 0.0:
             raise Error("TypeError: " + where + ": give hess or hess_strategy, one of them")
-        var given = f5_lent[DType.float64](a[_A_STRATEGY], q[_I_DIREC])
+        var given = f5_lent[DType.float64](a[unsafe_offset=_A_STRATEGY], q[unsafe_offset=_I_DIREC])
         if not strategy_whole(given):
             raise Error("ValueError: " + where + ": hess_strategy must be the strategy of a mojolearn.optimize.BFGS or SR1")
         return given^
     var s = List[Float64](length=QY_HEAD, fill=0.0)
-    s[QY_KIND] = f[_F_HESS]
-    s[QY_DAMP] = f[_F_HESS_DAMP] if f[_F_HESS] == 1.0 else 0.0
-    s[QY_CURVED] = f[_F_HESS_CURVATURE]
-    s[QY_LEAST] = f[_F_HESS_CURVATURE + 1]
-    s[QY_DENOMINATOR] = f[_F_HESS_DENOMINATOR]
-    s[QY_FORM] = f[_F_HESS_INIT]
-    s[QY_SCALE] = f[_F_HESS_INIT + 1]
-    if a[_A_HESS_MATRIX] != 0:
+    s[QY_KIND] = f[unsafe_offset=_F_HESS]
+    s[QY_DAMP] = f[unsafe_offset=_F_HESS_DAMP] if f[unsafe_offset=_F_HESS] == 1.0 else 0.0
+    s[QY_CURVED] = f[unsafe_offset=_F_HESS_CURVATURE]
+    s[QY_LEAST] = f[unsafe_offset=_F_HESS_CURVATURE + 1]
+    s[QY_DENOMINATOR] = f[unsafe_offset=_F_HESS_DENOMINATOR]
+    s[QY_FORM] = f[unsafe_offset=_F_HESS_INIT]
+    s[QY_SCALE] = f[unsafe_offset=_F_HESS_INIT + 1]
+    if a[unsafe_offset=_A_HESS_MATRIX] != 0:
         s[QY_FORM] = 2.0
-        s[QY_ORDER] = Float64(q[_I_HESS_INV0])
-        var matrix = f5_lent[DType.float32](a[_A_HESS_MATRIX], q[_I_HESS_INV0] * q[_I_HESS_INV0])
+        s[QY_ORDER] = Float64(q[unsafe_offset=_I_HESS_INV0])
+        var matrix = f5_lent[DType.float32](a[unsafe_offset=_A_HESS_MATRIX], q[unsafe_offset=_I_HESS_INV0] * q[unsafe_offset=_I_HESS_INV0])
         for k in range(len(matrix)):  # admission: the matrix
             s.append(Float64(matrix[k]))
     return s^
@@ -1969,7 +1969,7 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals), and the bounds of
     `block` (`_sqp_block`) that are held inside."""
     var rules = TrustRules()
-    var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
+    var programs = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
     swap(rules.keep, programs.keep)
@@ -1992,11 +1992,11 @@ def _strict_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, mut block: List[Float32]) r
     bounds: scipy's `np.nextafter`, so a start on a bound is inside it. A variable whose two bounds are one number is an
     equality, which is not held so. `_fill_bounds` has admitted the shape."""
     var strict = List[Float32]()
-    if a[4] == 0:
+    if a[unsafe_offset=4] == 0:
         return strict^
     if _shape(q, 4)[1] != 3:
         return strict^
-    var flags = f5_lent[DType.float32](a[4], 3 * n)
+    var flags = f5_lent[DType.float32](a[unsafe_offset=4], 3 * n)
     var at = len(block) - 2 * n
     strict.resize(2 * n, _inf32())
     var any = False
@@ -2031,15 +2031,15 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     those three are given host copies, made here, once. A call lent nothing pays the three bit tests."""
     var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var ruled = (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and q[_I_METHOD] != MIN_TRUST_CONSTR
-        if lent != 0 and (ruled or opt_free_method(q[_I_METHOD])):
+        var ruled = (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and q[unsafe_offset=_I_METHOD] != MIN_TRUST_CONSTR
+        if lent != 0 and (ruled or opt_free_method(q[unsafe_offset=_I_METHOD])):
             var own = List[Int](capacity=OPTIMIZE_FN_ADDRESSES)
             for k in range(OPTIMIZE_FN_ADDRESSES):  # small-loop(the request's addresses)
-                own.append(a[k])
+                own.append(a[unsafe_offset=k])
             var home = List[List[Float32]]()
             for k in range(3):  # small-loop(the three arrays)
                 if (lent >> k) & 1 != 0:
-                    home.append(lent_home(a[k], f5_count(_shape(q, k))))
+                    home.append(lent_home(a[unsafe_offset=k], f5_count(_shape(q, k))))
                     own[k] = Int(home[len(home) - 1].unsafe_ptr())
             _minimize_on(f5_ints(Int(own.unsafe_ptr())), q, f, table, result, 0)
             _ = len(own)
@@ -2053,16 +2053,16 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     device."""
     var where = _where("minimize")
     # the objective (the door's `_min_objective`): a built-in name, a UserObjective state, or a program record
-    var named = Int(f[_F_FUN])
-    var program = q[_I_OBJECTIVE] if q[_I_OBJECTIVE] != 0 else q[_I_FUN_OBJECTIVE]  # user_objective, else fun
+    var named = Int(f[unsafe_offset=_F_FUN])
+    var program = q[unsafe_offset=_I_OBJECTIVE] if q[unsafe_offset=_I_OBJECTIVE] != 0 else q[unsafe_offset=_I_FUN_OBJECTIVE]  # user_objective, else fun
     # parity-api audit: the words that refuse a state of another class, in the parameter that gave it (fun's are its
     # kind texts' head, core/schema/functions/optimize.json)
-    var wrong = String("user_objective must be a mojolearn.optimize.UserObjective") if q[_I_OBJECTIVE] != 0 else String(
+    var wrong = String("user_objective must be a mojolearn.optimize.UserObjective") if q[unsafe_offset=_I_OBJECTIVE] != 0 else String(
         "fun must name a built-in objective ('rosenbrock', 'quadratic', 'least_squares', 'logistic') or be a "
         + "mojolearn.optimize.UserObjective")
-    var states = (1 if q[_I_OBJECTIVE] != 0 else 0) + (1 if q[_I_FUN_OBJECTIVE] != 0 else 0)
-    var records = (1 if a[5] != 0 else 0) + (1 if a[6] != 0 else 0) + (1 if a[7] != 0 else 0)
-    if f[_F_INNER] != 0.0:
+    var states = (1 if q[unsafe_offset=_I_OBJECTIVE] != 0 else 0) + (1 if q[unsafe_offset=_I_FUN_OBJECTIVE] != 0 else 0)
+    var records = (1 if a[unsafe_offset=5] != 0 else 0) + (1 if a[unsafe_offset=6] != 0 else 0) + (1 if a[unsafe_offset=7] != 0 else 0)
+    if f[unsafe_offset=_F_INNER] != 0.0:
         records = 0
     if records != 0 and records != 3:
         raise Error("TypeError: " + where + ": a program record is the tuple (int_words, float_words, parameters)")
@@ -2077,62 +2077,62 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         raise Error("TypeError: " + where + ": fun is one objective: give fun (a built-in objective's name), "
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
     _hess_settings_read(a, f, where)
-    var method = q[_I_METHOD]
+    var method = q[unsafe_offset=_I_METHOD]
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
-    if (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
+    if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
         return
     var kind = named if named >= 0 else OBJ_USER
-    var has_constraints = a[3] != 0 and f5_count(_shape(q, 3)) > 0
+    var has_constraints = a[unsafe_offset=3] != 0 and f5_count(_shape(q, 3)) > 0
     if method < 0:
         # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md), w730: method=None, SciPy's rule
         # (scipy/optimize/_minimize.py:600-606): constraints SLSQP, else bounds L-BFGS-B, else BFGS
-        method = MIN_SLSQP if has_constraints else (MIN_LBFGS if a[4] != 0 else MIN_BFGS)
+        method = MIN_SLSQP if has_constraints else (MIN_LBFGS if a[unsafe_offset=4] != 0 else MIN_BFGS)
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
     var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
-    if f[_F_JAC_GIVEN] != 0.0 and (f[_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
+    if f[unsafe_offset=_F_JAC_GIVEN] != 0.0 and (f[unsafe_offset=_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
         raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
                     + "one but Nelder-Mead, Powell, COBYLA and COBYQA): the objectives' analytic gradients are used; a "
                     + "Python function is never called during the solve")
     # lane w641 (T1): bounds are honoured by every method that takes them (L-BFGS-B's projected method and
     # Nelder-Mead's clip, optimize/min_body.mojo; SLSQP's rows; TNC's box and Powell's bounded lines)
-    if a[4] != 0 and other and not opt_method_bounds(method):
+    if a[unsafe_offset=4] != 0 and other and not opt_method_bounds(method):
         # SciPy warns "Method BFGS cannot handle bounds." and solves without them: another problem's answer
         raise Error("ValueError: " + where + ": Method " + opt_method_name(method) + " cannot handle bounds: use "
                     + "'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' or 'COBYQA'")
     # lane w730a: trust-constr reads SLSQP's block, constraint rows and bounds; so do COBYLA and COBYQA
     var constr = method == MIN_TRUST_CONSTR or without
-    var bounded = a[4] != 0 and not slsqp
-    if not slsqp and not constr and a[3] != 0:
+    var bounded = a[unsafe_offset=4] != 0 and not slsqp
+    if not slsqp and not constr and a[unsafe_offset=3] != 0:
         var cs = _shape(q, 3)
         if f5_count(cs) > 0:
             raise Error("ValueError: " + where + ": constraints need method='SLSQP', 'trust-constr', 'COBYLA' or "
                         + "'COBYQA'")
     # lane w730a: SciPy's options that are arrays, minimize's own arguments
-    if a[_A_HESS_INV0] != 0 and method != MIN_BFGS:
+    if a[unsafe_offset=_A_HESS_INV0] != 0 and method != MIN_BFGS:
         raise Error("ValueError: " + where + ": hess_inv0 is an option of method='BFGS'")
     var kept = _kept_hessian(a, q, f)  # lane w813: hess='BFGS' (1) or 'SR1' (2), or the object
-    if a[_A_STRATEGY] != 0 and a[_A_DIREC] != 0:
+    if a[unsafe_offset=_A_STRATEGY] != 0 and a[unsafe_offset=_A_DIREC] != 0:
         raise Error("ValueError: " + where + ": direc is an option of method='Powell', which takes no hess_strategy")
     if kept != 0 and method == MIN_DOGLEG:  # SciPy's words: the two that factor the Hessian take a function alone
         raise Error("ValueError: Hessian is required for dogleg minimization")
     if kept != 0 and method == MIN_TRUST_EXACT:
         raise Error("ValueError: Hessian matrix is required for trust region exact minimization.")
-    if a[_A_DIREC] != 0 and method != MIN_POWELL:
+    if a[unsafe_offset=_A_DIREC] != 0 and method != MIN_POWELL:
         raise Error("ValueError: " + where + ": direc is an option of method='Powell'")
-    if (a[_A_SCALE] != 0 or a[_A_OFFSET] != 0) and method != MIN_TNC:
+    if (a[unsafe_offset=_A_SCALE] != 0 or a[unsafe_offset=_A_OFFSET] != 0) and method != MIN_TNC:
         raise Error("ValueError: " + where + ": scale and offset are options of method='TNC'")
-    if a[_A_SIMPLEX] != 0 and method != MIN_NELDER_MEAD:
+    if a[unsafe_offset=_A_SIMPLEX] != 0 and method != MIN_NELDER_MEAD:
         raise Error("ValueError: " + where + ": initial_simplex is an option of method='Nelder-Mead'")
     var batch = OptCallBatch()
     var xs = _admitted(q, 0, "x0", where)
     var bx = opt_batched(xs, 1, batch, "x0", where)
     var n = opt_tail(xs, 0, bx)
     # the objective's data: args_0, args_1 (arrays) and args_2 (logistic's alpha), Python's args tuple
-    var given0 = a[1] != 0
-    var given1 = a[2] != 0
-    var given2 = q[_I_ALPHA_GIVEN] != 0
+    var given0 = a[unsafe_offset=1] != 0
+    var given1 = a[unsafe_offset=2] != 0
+    var given2 = q[unsafe_offset=_I_ALPHA_GIVEN] != 0
     if (given1 and not given0) or (given2 and not given1):
         raise Error("TypeError: " + where + ": args is a tuple: args_1 needs args_0 and args_2 needs args_1")
     var k = (1 if given0 else 0) + (1 if given1 else 0) + (1 if given2 else 0)
@@ -2140,7 +2140,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var want = 0 if (kind == OBJ_ROSENBROCK or kind == OBJ_USER) else 2
     var alpha = Float64(0)
     if kind == OBJ_LOGISTIC and k == 3:
-        alpha = f[_F_ALPHA]
+        alpha = f[unsafe_offset=_F_ALPHA]
         opt_nonneg(alpha, "args[2] (alpha)", where)
         k = 2
     if k != want and kind != OBJ_USER:  # a program's args are its last inputs (`_user_args`)
@@ -2156,8 +2156,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if want == 2:
         A = _admitted(q, 1, "args[0]", where)
         rhs = _admitted(q, 2, "args[1]", where)
-        A_addr = a[1]
-        b_addr = a[2]
+        A_addr = a[unsafe_offset=1]
+        b_addr = a[unsafe_offset=2]
     var m = 0
     var plan = List[Float32]()
     var bound = LentParts()  # lane w922: the program's args on the device, and their places in the plan
@@ -2194,18 +2194,18 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                        + " does not use Hessian information (hess).")
     var opts = _MinOptions(lbfgs, n)
     if not other:
-        opts = _min_options(given, lbfgs, slsqp, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
+        opts = _min_options(given, lbfgs, slsqp, n, f[unsafe_offset=_F_TOL_GIVEN] != 0.0, f[unsafe_offset=_F_TOL], where, notices)
     if slsqp:
         # scipy's SLSQP defaults where the caller set none: maxiter 100, ftol (its acc) 1e-6
         if not given.has("maxiter"):
             opts.maxiter = 100
-        if f[_F_TOL_GIVEN] == 0.0 and not given.has("ftol"):
+        if f[unsafe_offset=_F_TOL_GIVEN] == 0.0 and not given.has("ftol"):
             opts.ftol = 1.0e-6
     var sqp_meq = 0
     var sqp_mineq = 0
     var held = _LinearHeld()  # lane w838: LinearConstraint's keep_feasible
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
-    var scaled = a[_A_SCALE] != 0 or a[_A_OFFSET] != 0  # TNC only (refused above for the others)
+    var scaled = a[unsafe_offset=_A_SCALE] != 0 or a[unsafe_offset=_A_OFFSET] != 0  # TNC only (refused above for the others)
     if slsqp or constr:
         sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq, held)
         if held.asked and method != MIN_TRUST_CONSTR:
@@ -2214,8 +2214,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         # lane w730a: the bounds (or their fill), then scale and offset; NaN: SciPy's default of that variable
         sqp_block = List[Float32](length=4 * n, fill=_nd_nan())
         _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(sqp_block.unsafe_ptr())))
-        _tnc_words(a[_A_SCALE], q[_I_SCALE], n, 2 * n, "scale", where, sqp_block)
-        _tnc_words(a[_A_OFFSET], q[_I_OFFSET], n, 3 * n, "offset", where, sqp_block)
+        _tnc_words(a[unsafe_offset=_A_SCALE], q[unsafe_offset=_I_SCALE], n, 2 * n, "scale", where, sqp_block)
+        _tnc_words(a[unsafe_offset=_A_OFFSET], q[unsafe_offset=_I_OFFSET], n, 3 * n, "offset", where, sqp_block)
     elif bounded:
         # lane w641 (T1): lb then ub (2 n words), the block's bounds rows (no constraint rows: offset 0)
         sqp_block = List[Float32](unsafe_uninit_length=2 * n)  # every word is written by _fill_bounds
@@ -2224,11 +2224,11 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
-    var starts = a[0]  # the starts' numbers, for the two rules below that read them
+    var starts = a[unsafe_offset=0]  # the starts' numbers, for the two rules below that read them
     var starts_home = List[Float32]()
     var clipped = bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL)
     if lent & 1 != 0 and (clipped or (slsqp and len(held.rows) > 0)):
-        starts_home = lent_home(a[0], (B if bx else 1) * n)
+        starts_home = lent_home(a[unsafe_offset=0], (B if bx else 1) * n)
         starts = Int(starts_home.unsafe_ptr())
     if slsqp:
         if not _linear_starts_held(starts, B if bx else 1, n, sqp_block, sqp_meq, held):
@@ -2258,7 +2258,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         b_given = b_words
     if without:
         var p = FreeProblem(kind, n, m, B, is_batch)
-        p.x0 = a[0]
+        p.x0 = a[unsafe_offset=0]
         p.x0_stride = x0_stride
         p.a = A_addr
         p.a_words = len(plan) if kind == OBJ_USER else (a_words if want == 2 else 0)
@@ -2269,10 +2269,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         p.alpha = alpha
         p.meq = sqp_meq
         p.mineq = sqp_mineq
-        p.tol_given = f[_F_TOL_GIVEN] != 0.0
-        p.tol = f[_F_TOL]
+        p.tol_given = f[unsafe_offset=_F_TOL_GIVEN] != 0.0
+        p.tol = f[unsafe_offset=_F_TOL]
         swap(p.block, sqp_block)
-        var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
+        var programs = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
         swap(p.eq, programs.eq)
         swap(p.iq, programs.iq)
         var ignored = programs.ignored()
@@ -2284,11 +2284,11 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         return
     if other:
         # lane w730: BFGS, CG, Newton-CG, Powell, TNC: their options, table operation and RESULT
-        var start = a[_A_HESS_INV0] if method == MIN_BFGS else a[_A_DIREC]  # 0: SciPy's identity
+        var start = a[unsafe_offset=_A_HESS_INV0] if method == MIN_BFGS else a[unsafe_offset=_A_DIREC]  # 0: SciPy's identity
         if start != 0:
-            opt_admit_start(method, start, q[_I_HESS_INV0] if method == MIN_BFGS else q[_I_DIREC], n, where, notices)
-        var request = OptMinRequest(kind, a[0], A_addr, b_addr, n, m, B, is_batch, x0_stride, a_given, b_given, alpha,
-                                    bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], sqp_meq, sqp_mineq, start, scaled)
+            opt_admit_start(method, start, q[unsafe_offset=_I_HESS_INV0] if method == MIN_BFGS else q[unsafe_offset=_I_DIREC], n, where, notices)
+        var request = OptMinRequest(kind, a[unsafe_offset=0], A_addr, b_addr, n, m, B, is_batch, x0_stride, a_given, b_given, alpha,
+                                    bounded, f[unsafe_offset=_F_TOL_GIVEN] != 0.0, f[unsafe_offset=_F_TOL], sqp_meq, sqp_mineq, start, scaled)
         request.lent = lent if kind != OBJ_USER else lent & 1  # (a program's args are `bound`'s, not addresses 1 and 2)
         swap(request.bound, bound)
         var rules = TrustRules()
@@ -2306,7 +2306,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var bounded_word = 0
     if bounded:
         bounded_word = 1
-    if a[_A_SIMPLEX] != 0:
+    if a[unsafe_offset=_A_SIMPLEX] != 0:
         var whole = _simplex_block(a, q, n, bounded, sqp_block, where)
         swap(sqp_block, whole)
         sqp_mineq = n + 1
@@ -2329,7 +2329,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         ints.append((lent if kind != OBJ_USER else lent & 1) | 1 << 3 | (1 << 4 if lbfgs else 0))
         opt_bound_words(ints, bound)
     var info = List[Float32](length=B * MI_LEN, fill=Float32(0))
-    _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[0], A_addr, b_addr, x_addr, g_addr,
+    _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                         Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
                                ints, floats)
     _ = len(spare)
@@ -2356,8 +2356,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
         var row = opt_min_info_row(at, t, lbfgs, slsqp, f5_addr(funs), f5_addr(codes), f5_addr(nits),
                                    f5_addr(nfevs))
-        ok_at[t] = UInt8(1) if row.success else UInt8(0)
-        njev_at[t] = nfev_at[t]
+        ok_at[unsafe_offset=t] = UInt8(1) if row.success else UInt8(0)
+        njev_at[unsafe_offset=t] = nfev_at[unsafe_offset=t]
         texts.append(opt_min_message(row.code, lbfgs, slsqp))
     _ = len(info)
     fields.append(funs^)
@@ -2391,12 +2391,12 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var nr = shape[0]
     var nc = shape[1]
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if on_device(q[I_DTYPE]) and nr > 0 and nc > 0:  # lane w922: the matrix, and so the pairs, stay on the device
+        if on_device(q[unsafe_offset=I_DTYPE]) and nr > 0 and nc > 0:  # lane w922: the matrix, and so the pairs, stay on the device
             var made = LentAnswers(True)
             var pairs = List[Int](length=1, fill=min(nr, nc))
             var rows_at = made.make(String("row_ind"), MEMBER_I64, pairs, 8 * pairs[0], 0)
             var cols_at = made.make(String("col_ind"), MEMBER_I64, pairs, 8 * pairs[0], 0)
-            lsa_where_it_lies[True, True](_opt_ctx(), a[0], nr, nc, q[_I_MAXIMIZE] != 0, rows_at, cols_at)
+            lsa_where_it_lies[True, True](_opt_ctx(), a[unsafe_offset=0], nr, nc, q[unsafe_offset=_I_MAXIMIZE] != 0, rows_at, cols_at)
             var there = List[ResultArray]()
             made.give_into(there)
             f5_mint(there^, result)
@@ -2404,12 +2404,12 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var rows = List[Int]()
     var cols = List[Int]()
     if nr > 0 and nc > 0:
-        if a[0] == 0:
+        if a[unsafe_offset=0] == 0:
             raise Error("RuntimeError: mojolearn.optimize.linear_sum_assignment: the request layout differs")
         var ctx = List[DeviceContext]()
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             ctx.append(_opt_ctx())
-        lsa_min(ctx^, a[0], nr, nc, q[_I_MAXIMIZE] != 0, rows, cols)
+        lsa_min(ctx^, a[unsafe_offset=0], nr, nc, q[unsafe_offset=_I_MAXIMIZE] != 0, rows, cols)
     var k = len(rows)
     var shape_k = List[Int](length=1, fill=k)
     var row_ind = f5_field(String("row_ind"), MEMBER_I64, shape_k, False)
@@ -2417,8 +2417,8 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var rp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(row_ind))
     var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(col_ind))
     for t in range(k):  # driver-loop: over the assigned pairs (the RESULT's PACK)
-        rp[t] = Int64(rows[t])
-        cp[t] = Int64(cols[t])
+        rp[unsafe_offset=t] = Int64(rows[t])
+        cp[unsafe_offset=t] = Int64(cols[t])
     var fields = List[ResultArray]()
     fields.append(row_ind^)
     fields.append(col_ind^)
@@ -2437,17 +2437,17 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
         _lsa(a, q, result)  # no family table (module note)
         return
     if operation >= ODE_CLASS_FIRST and operation <= ODE_CLASS_LAST:  # lane w813: OdeSolution, ode, complex_ode
-        ode_class_run(operation, a, q, f, f5_companion(a[_A_TABLE]), result)
+        ode_class_run(operation, a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
         return
     if operation >= OPTIMIZE_FN_ODE_START:  # lane w804: the solver classes of scipy.integrate, a step a call
         if operation == OPTIMIZE_FN_ODE_START:
-            ode_solver_start(a, q, f, f5_companion(a[_A_TABLE]), result)
+            ode_solver_start(a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
         elif operation == OPTIMIZE_FN_ODE_STEP:
-            ode_solver_step(a, q, f, f5_companion(a[_A_TABLE]), result)
+            ode_solver_step(a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
         elif operation == OPTIMIZE_FN_ODE_DENSE:
             ode_dense_output(a, q, result)
         elif operation == OPTIMIZE_FN_ODE_EVALUATE:
-            ode_dense_evaluate(a, q, f, f5_companion(a[_A_TABLE]), result)
+            ode_dense_evaluate(a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
         else:
             raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
         return
@@ -2457,7 +2457,7 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     if operation >= LSQ_FN_FIRST and operation <= LSQ_FN_LAST:
         lsq_fn_run(operation, a, q, f, result)
         return
-    var table = f5_companion(a[_A_TABLE])
+    var table = f5_companion(a[unsafe_offset=_A_TABLE])
     if operation == 1:
         _qp(a, q, f, table, result)
     elif operation == 2:

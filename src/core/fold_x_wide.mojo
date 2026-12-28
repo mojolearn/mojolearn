@@ -17,7 +17,7 @@ comptime _MAX_BLOCKS = 65535
 def fold_x_wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[UInt64, MutAnyOrigin], words: Int64):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while t < Int(words):
-        dst[t] = sf64_from_f32(src[t])
+        dst[unsafe_offset=t] = sf64_from_f32(src[unsafe_offset=t])
         t += Int(grid_dim.x) * Int(block_dim.x)
 
 

@@ -12,10 +12,10 @@ diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
      l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
 @@ -288,7 +288,7 @@ def ap_r_update(
      var sub = second if k == arg else first
-     var new = ftz(s_m[i * n + k] - sub)
-     var old = r_m[i * n + k]
--    r_m[i * n + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(new, one_minus)))
-+    r_m[i * n + k] = ftz(identical_mul_add(old, damping, ftz(identical_mul(new, one_minus))))
+     var new = ftz(s_m[unsafe_offset=i * n + k] - sub)
+     var old = r_m[unsafe_offset=i * n + k]
+-    r_m[unsafe_offset=i * n + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(new, one_minus)))
++    r_m[unsafe_offset=i * n + k] = ftz(identical_mul_add(old, damping, ftz(identical_mul(new, one_minus))))
  
  
  # DEVIATION 5106 (the availability column fold ascending, the clamp at 0

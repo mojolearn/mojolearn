@@ -637,17 +637,17 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         loss_code = 0
     var sizes = xseq_run_mlp_sizes(d, slot[].hidden, o)
     var total = xseq_run_mlp_param_count(sizes)
-    var solver = Int(w[2])
-    var activation = Int(w[1])
+    var solver = Int(w[unsafe_offset=2])
+    var activation = Int(w[unsafe_offset=1])
     var continuing = partial and slot[].fitted
-    var max_iter = 1 if partial else Int(w[15])
+    var max_iter = 1 if partial else Int(w[unsafe_offset=15])
     var moments_count = total * (2 if solver == 0 else 1)
     # A WIDE STATE (module note): read once a fit; every real block below is then float64 words
     var wide = slot[].wide
     # The saved shuffle order exists on a fast route with shuffling only,
     # as the door allocated it (`route.mode == 0 and shuffle`); never for a WIDE state, whose fit orders its epochs by
     # the device permutation in every build and writes no order.
-    var want_order = keep and route.mode == 0 and w[13] != 0.0 and not wide
+    var want_order = keep and route.mode == 0 and w[unsafe_offset=13] != 0.0 and not wide
     var progress = List[Int64](length=MLP_PROGRESS_WORDS if keep else 0, fill=Int64(0))
     var progress_at = Int(progress.unsafe_ptr()) if keep else 0
     var previous_moments = 0
@@ -718,13 +718,13 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # into the flat block the fit trains, then one derived seed for the
         # shuffle.
         var seed: UInt64
-        if w[20] != 0.0:
+        if w[unsafe_offset=20] != 0.0:
             # random_state=None: the model group's fixed None seed
             # (core/seed_none.mojo; Andrew, 2026-12-08), the same every fit.
             seed = _entropy_seed()
         else:
-            seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
-        var offset = xseq_run_mlp_glorot(_output_entry(route), Int(slot[].params.unsafe_ptr()), sizes, w[1] == 1.0,
+            seed = UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32)
+        var offset = xseq_run_mlp_glorot(_output_entry(route), Int(slot[].params.unsafe_ptr()), sizes, w[unsafe_offset=1] == 1.0,
             seed, 0)
         if wide:
             # A WIDE STATE starts from the same float32 draws, each widened exactly, once (module note), and holds
@@ -752,10 +752,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var trained = max(rows - n_val, 1)  # the rows an epoch visits (an empty training part is refused below)
     var order = List[Float32](length=trained if want_order else 0, fill=0.0)
     var scores = List[Float64](length=max_iter if early else 0, fill=0.0)
-    var batch = min(200, trained) if w[14] == 0.0 else max(1, min(Int(w[14]), trained))
-    var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(w[3]),
-        w[12] != 0.0, batch, max_iter, w[13] != 0.0, shuffle_seed, Int(w[16]), slot[].hidden.copy(), n_out)
-    var floats: List[Float64] = [w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11]]
+    var batch = min(200, trained) if w[unsafe_offset=14] == 0.0 else max(1, min(Int(w[unsafe_offset=14]), trained))
+    var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(w[unsafe_offset=3]),
+        w[unsafe_offset=12] != 0.0, batch, max_iter, w[unsafe_offset=13] != 0.0, shuffle_seed, Int(w[unsafe_offset=16]), slot[].hidden.copy(), n_out)
+    var floats: List[Float64] = [w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], w[unsafe_offset=9], w[unsafe_offset=10], w[unsafe_offset=11]]
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's store
     # and the fold taken on the device, or the fold gathered on the host.
     # the model table of this fit (lanes w951, w970): the route's float32 one, or the state's operand format's; chosen
@@ -884,7 +884,7 @@ def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, est
     # the fitted block's size in float32 words, the resident store's unit: twice the parameters for a WIDE state's
     # 64-bit words (its device copy is then the 64-bit block, read in place by the binary64 form)
     var block_words = len(slot[].wide_params) * 2 if slot[].wide else len(slot[].params)
-    var request = XseqMlpPredictRequest(held.n, features, Int(slot[].scalars[5]), Int(w[1]),
+    var request = XseqMlpPredictRequest(held.n, features, Int(slot[].scalars[5]), Int(w[unsafe_offset=1]),
         Int(slot[].scalars[4]), hidden^, proba2, width, block_words, Int(slot), slot[].token)
     try:
         xseq_run_mlp_predict(model, request, held.x, _params_at(slot), dst)
@@ -1297,9 +1297,9 @@ def _outputs(call: _CallP) raises:
             classes = Int(slot[].scalars[6])
     elif call[].params and call[].param_count >= 1:
         var given = _F64P(unsafe_from_address=call[].params)
-        classifier = given[0] == 1.0
-        if call[].param_count > _FIXED_WORDS and call[].param_count == _FIXED_WORDS + 1 + Int(given[19]):
-            var word = Int(given[_FIXED_WORDS])
+        classifier = given[unsafe_offset=0] == 1.0
+        if call[].param_count > _FIXED_WORDS and call[].param_count == _FIXED_WORDS + 1 + Int(given[unsafe_offset=19]):
+            var word = Int(given[unsafe_offset=_FIXED_WORDS])
             wide = word >= 0 and word <= OPERAND_FORMAT_LAST and operand_format_wide(word)
     else:
         raise Error("member ABI: an MLP member's OUTPUTS without a state needs its NEW words")
@@ -1343,33 +1343,33 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
     if call[].param_count < _FIXED_WORDS or not call[].params:
         raise Error("member ABI: an MLP member takes at least twenty-one parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    var layers = Int(w[19])
+    var layers = Int(w[unsafe_offset=19])
     # THE OPERAND FORMAT'S WORD (module note; lane w951): the schema's `22 + H` words carry it at [21], before the
     # widths; the `21 + H` form has none and is float32. One compare more a NEW or a PARTIAL_FIT's renewal.
     var formed = layers >= 0 and call[].param_count == _FIXED_WORDS + 1 + layers
     if layers < 0 or (not formed and call[].param_count != _FIXED_WORDS + layers):
         raise Error("member ABI: an MLP member takes 21 + (hidden layer count) parameters, or 22 + (hidden layer "
             + "count) with the operand format's word")
-    if formed and (w[_FIXED_WORDS] < Float64(MLP_OPERAND_F32) or w[_FIXED_WORDS] > Float64(OPERAND_FORMAT_LAST)
-                   or w[_FIXED_WORDS] != Float64(Int(w[_FIXED_WORDS]))):
+    if formed and (w[unsafe_offset=_FIXED_WORDS] < Float64(MLP_OPERAND_F32) or w[unsafe_offset=_FIXED_WORDS] > Float64(OPERAND_FORMAT_LAST)
+                   or w[unsafe_offset=_FIXED_WORDS] != Float64(Int(w[unsafe_offset=_FIXED_WORDS]))):
         # the schema's own text for a spelling it does not know, every spelling of the formats' one table
         # (core/operand_formats.mojo: 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64' today)
         raise Error(operand_format_refusal())
     var tail = _FIXED_WORDS + (1 if formed else 0)
-    if w[0] != 0.0 and w[0] != 1.0:
+    if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
         raise Error("member ABI: unknown MLP member kind")
-    if w[1] < 0.0 or w[1] > 3.0 or w[2] < 0.0 or w[2] > 1.0 or w[3] < 0.0 or w[3] > 2.0:
+    if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 0.0 or w[unsafe_offset=2] > 1.0 or w[unsafe_offset=3] < 0.0 or w[unsafe_offset=3] > 2.0:
         raise Error("member ABI: an MLP member's activation, solver or learning-rate code is out of range")
-    if w[20] != 0.0 and w[20] != 1.0:
+    if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
         raise Error("member ABI: an MLP member's fresh-seed word is 0 or 1")
-    if w[14] < 0.0 or w[16] < 1.0:
+    if w[unsafe_offset=14] < 0.0 or w[unsafe_offset=16] < 1.0:
         raise Error("member ABI: an MLP member's batch_size or n_iter_no_change word is out of range")
-    xseq_run_mlp_scalars_check(w[4], w[15], w[10])
+    xseq_run_mlp_scalars_check(w[unsafe_offset=4], w[unsafe_offset=15], w[unsafe_offset=10])
     words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
     hidden = List[Int]()
     for l in range(layers):  # driver-loop: over hidden layer size words
-        hidden.append(Int(w[tail + l]))
+        hidden.append(Int(w[unsafe_offset=tail + l]))
     xseq_run_mlp_hidden_check(hidden)
 
 
@@ -1394,7 +1394,7 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].params and call[].param_count >= 1:
-                return _capabilities(_F64P(unsafe_from_address=call[].params)[0] == 1.0) | rows_bits
+                return _capabilities(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
         var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].classifier) | rows_bits

@@ -300,14 +300,14 @@ def tsvd_csr_fit[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises -> TSVDF
     if r.rows < 0 or r.rows > 2147483647 or r.features < 0 or r.features > 2147483647 or r.count < 0:
         raise Error("x_decomp: dimension out of range")
     var block = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=r.source)
-    var ptr = block[TSVD_CSR_PTR]
-    var idx = block[TSVD_CSR_IDX]
-    var val = block[TSVD_CSR_VAL]
-    var nnz = block[TSVD_CSR_NNZ]
-    var center = block[TSVD_CSR_CENTER] != 0
-    var mean = block[TSVD_CSR_MEAN]
-    var projection = block[TSVD_CSR_PROJECTION]
-    var noise_out = block[TSVD_CSR_NOISE]
+    var ptr = block[unsafe_offset=TSVD_CSR_PTR]
+    var idx = block[unsafe_offset=TSVD_CSR_IDX]
+    var val = block[unsafe_offset=TSVD_CSR_VAL]
+    var nnz = block[unsafe_offset=TSVD_CSR_NNZ]
+    var center = block[unsafe_offset=TSVD_CSR_CENTER] != 0
+    var mean = block[unsafe_offset=TSVD_CSR_MEAN]
+    var projection = block[unsafe_offset=TSVD_CSR_PROJECTION]
+    var noise_out = block[unsafe_offset=TSVD_CSR_NOISE]
     if ptr == 0 or idx == 0 or val == 0:
         raise Error("x_decomp: null CSR buffer address")
     if nnz < 0 or nnz > 2147483647:

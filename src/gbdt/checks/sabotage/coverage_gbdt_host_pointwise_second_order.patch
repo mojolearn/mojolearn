@@ -3,7 +3,7 @@ index fb27cb48ea..2af364908c 100644
 --- a/gbdt/host/gbdt_oracle_losses.mojo
 +++ b/gbdt/host/gbdt_oracle_losses.mojo
 @@ -508,7 +508,11 @@ def _loss_search_pass(
-                     var r = _loss_row(objective, targets_p[i], cursor_p[i], alpha, weight)
+                     var r = _loss_row(objective, targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], alpha, weight)
                      var plane0 = weight
                      if second_order:
 -                        plane0 = r.der2
@@ -12,6 +12,6 @@ index fb27cb48ea..2af364908c 100644
 +                        # NewtonL2 / NewtonCosine fit searches on first-order
 +                        # planes while its estimate is unchanged
 +                        plane0 = weight
-                     stats_p[i] = plane0
-                     stats_p[n_rows + i] = r.der
+                     stats_p[unsafe_offset=i] = plane0
+                     stats_p[unsafe_offset=n_rows + i] = r.der
                      s_score[t] = r.score

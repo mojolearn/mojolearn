@@ -66,7 +66,7 @@ def eigh_op_dense_host(a: F32Ptr, w: F32Ptr, v: F32Ptr, batch: Int, n: Int) rais
     var bp = bad.unsafe_ptr()
 
     def one(b: Int) {imm a, imm w, imm v, imm bp, imm n}:
-        bp.unsafe_store(b, _eo_host_one(a + b * n * n, w + b * n, v + b * n * n, n))
+        bp.unsafe_store(b, _eo_host_one(a.unsafe_offset(b * n * n), w.unsafe_offset(b * n), v.unsafe_offset(b * n * n), n))
 
     # every problem writes only its own rows; a Jacobi sweep is ~n^3 work
     host_cells(one, batch, 40 * n * n * n)

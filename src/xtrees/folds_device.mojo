@@ -77,7 +77,7 @@ def fold_hist_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while r < n:
-        var c = Int(codes[r])
+        var c = Int(codes[unsafe_offset=r])
         if c < 0 or c >= k:
             _ = Atomic.max(fcount.unsafe_offset(ns), Int32(2))
         else:
@@ -104,21 +104,21 @@ def fold_classes_kernel(
     var ns = Int(n_splits_in)
     var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if c < k:
-        if Int(hist[c]) == 0:
-            enc[c] = Int32(-1)
+        if Int(hist[unsafe_offset=c]) == 0:
+            enc[unsafe_offset=c] = Int32(-1)
         else:
-            var fc = Int(first[c])
+            var fc = Int(first[unsafe_offset=c])
             var e = 0
             for c2 in range(k):
-                if Int(hist[c2]) > 0 and Int(first[c2]) < fc:
+                if Int(hist[unsafe_offset=c2]) > 0 and Int(first[unsafe_offset=c2]) < fc:
                     e += 1
-            enc[c] = Int32(e)
-            count_enc[e] = hist[c]
+            enc[unsafe_offset=c] = Int32(e)
+            count_enc[unsafe_offset=e] = hist[unsafe_offset=c]
     if c == 0:
         var cmax = 0
         for c2 in range(k):
-            if Int(hist[c2]) > cmax:
-                cmax = Int(hist[c2])
+            if Int(hist[unsafe_offset=c2]) > cmax:
+                cmax = Int(hist[unsafe_offset=c2])
         if ns > cmax:
             _ = Atomic.max(fcount.unsafe_offset(ns), Int32(1))
 
@@ -135,8 +135,8 @@ def fold_starts_kernel(
     if e < k:
         var s = 0
         for e2 in range(e):
-            s += Int(count_enc[e2])
-        start[e] = Int32(s)
+            s += Int(count_enc[unsafe_offset=e2])
+        start[unsafe_offset=e] = Int32(s)
 
 
 def fold_flag_kernel(
@@ -150,7 +150,7 @@ def fold_flag_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while r < n:
-        flags[r] = Int32(1) if keys[r] == key else Int32(0)
+        flags[unsafe_offset=r] = Int32(1) if keys[unsafe_offset=r] == key else Int32(0)
         r += stride
 
 
@@ -202,8 +202,8 @@ def fold_rank_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while r < n:
-        if keys[r] == key:
-            rank[r] = scanned[r]
+        if keys[unsafe_offset=r] == key:
+            rank[unsafe_offset=r] = scanned[unsafe_offset=r]
         r += stride
 
 
@@ -226,10 +226,10 @@ def fold_assign_strat_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while r < n:
-        var e = Int(enc[Int(codes[r])])
-        var j = Int(rank[r])
-        var s = Int(start[e])
-        var c = Int(count_enc[e])
+        var e = Int(enc[unsafe_offset=Int(codes[unsafe_offset=r])])
+        var j = Int(rank[unsafe_offset=r])
+        var s = Int(start[unsafe_offset=e])
+        var c = Int(count_enc[unsafe_offset=e])
         var sm = s % ns
         var cum = 0
         var f = 0
@@ -241,7 +241,7 @@ def fold_assign_strat_kernel(
             if j < cum:
                 break
             f += 1
-        folds[r] = Int32(f)
+        folds[unsafe_offset=r] = Int32(f)
         _ = Atomic.fetch_add(fcount.unsafe_offset(f), Int32(1))
         r += stride
 
@@ -266,7 +266,7 @@ def fold_assign_kfold_kernel(
             f = r // (q + 1)
         else:
             f = rem + (r - rem * (q + 1)) // q
-        folds[r] = Int32(f)
+        folds[unsafe_offset=r] = Int32(f)
         _ = Atomic.fetch_add(fcount.unsafe_offset(f), Int32(1))
         r += stride
 
@@ -284,16 +284,16 @@ def fold_scatter_kernel(
     number of earlier rows inside fold i."""
     var n = Int(n_in)
     var i = Int(i_in)
-    var cnt = Int(fcount[i])
+    var cnt = Int(fcount[unsafe_offset=i])
     var base = i * n
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while r < n:
-        var inside = Int(scanned[r])
-        if Int(folds[r]) == i:
-            rows[base + (n - cnt) + inside] = Int32(r)
+        var inside = Int(scanned[unsafe_offset=r])
+        if Int(folds[unsafe_offset=r]) == i:
+            rows[unsafe_offset=base + (n - cnt) + inside] = Int32(r)
         else:
-            rows[base + (r - inside)] = Int32(r)
+            rows[unsafe_offset=base + (r - inside)] = Int32(r)
         r += stride
 
 

@@ -50,7 +50,7 @@ def _str_unique_native(table: StrTable, n: Int, codes_address: Int) -> List[Int]
     var local_cap = _pow2_at_least(2 * min(n, _UNIQUE_CHUNK))  # load at most one half: a probe always ends
     var hashes = List[UInt64](length=n, fill=0)
     var local_rows = List[Int](length=units * local_cap, fill=-1)
-    var tp = UnsafePointer(to=table)
+    var tp = Pointer(to=table)
     var hashes_address = Int(hashes.unsafe_ptr())
     var rows_address = Int(local_rows.unsafe_ptr())
     def dedupe(unit: Int) {imm tp, imm n, imm local_cap, imm hashes_address, imm rows_address}:
@@ -61,14 +61,14 @@ def _str_unique_native(table: StrTable, n: Int, codes_address: Int) -> List[Int]
         var stop = min(n, (unit + 1) * _UNIQUE_CHUNK)
         for i in range(unit * _UNIQUE_CHUNK, stop):  # native data loop, no CPython (not a driver loop): labels of one hashing chunk (native, no Python)
             var h = _str_hash(tp[], i)
-            hp[i] = h
+            hp[unsafe_offset=i] = h
             var s = Int(h & UInt64(mask))
             while True:  # driver-loop: over one open-addressing probe (native)
-                var r = slots[base + s]
+                var r = slots[unsafe_offset=base + s]
                 if r < 0:
-                    slots[base + s] = i  # the chunk's earliest row of this label
+                    slots[unsafe_offset=base + s] = i  # the chunk's earliest row of this label
                     break
-                if hp[r] == h and tp[].compare(r, i) == 0:
+                if hp[unsafe_offset=r] == h and tp[].compare(r, i) == 0:
                     break
                 s = (s + 1) & mask
     host_parallelize(dedupe, units, 128 * n)  # a label: its bytes hashed, a probe, its bytes compared with the found one's
@@ -123,15 +123,15 @@ def _str_unique_native(table: StrTable, n: Int, codes_address: Int) -> List[Int]
         var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_address)
         var stop = min(n, (unit + 1) * _UNIQUE_CHUNK)
         for i in range(unit * _UNIQUE_CHUNK, stop):  # native data loop, no CPython (not a driver loop): labels of one code chunk (native, no Python)
-            var h = hp[i]
+            var h = hp[unsafe_offset=i]
             var g = Int(h & UInt64(mask))
             while True:  # driver-loop: over one open-addressing probe (native)
-                var q = gr[g]
+                var q = gr[unsafe_offset=g]
                 if q < 0:
-                    dst[i] = Int32(-1)  # unreachable: every label's class was merged
+                    dst[unsafe_offset=i] = Int32(-1)  # unreachable: every label's class was merged
                     break
-                if hp[q] == h and tp[].compare(q, i) == 0:
-                    dst[i] = Int32(rk[gi[g]])
+                if hp[unsafe_offset=q] == h and tp[].compare(q, i) == 0:
+                    dst[unsafe_offset=i] = Int32(rk[unsafe_offset=gi[unsafe_offset=g]])
                     break
                 g = (g + 1) & mask
     host_parallelize(assign, units, 64 * n)  # a label: a probe and one compare
@@ -171,18 +171,18 @@ struct StrUnseen(Movable):
 def _str_codes_native(rows: StrTable, known: StrTable, classes: StrClasses, address: Int,
                       as_float: Bool) -> StrUnseen:
     var n = len(rows.starts)
-    var tp = UnsafePointer(to=rows)
-    var kp = UnsafePointer(to=known)
-    var cp = UnsafePointer(to=classes)
+    var tp = Pointer(to=rows)
+    var kp = Pointer(to=known)
+    var cp = Pointer(to=classes)
     var units = (n + _LOOKUP_CHUNK - 1) // _LOOKUP_CHUNK
     def lookup(unit: Int) {imm tp, imm kp, imm cp, imm n, imm address, imm as_float}:
         var stop = min(n, (unit + 1) * _LOOKUP_CHUNK)
         for i in range(unit * _LOOKUP_CHUNK, stop):  # native data loop (not a driver loop): labels of one lookup chunk (native, no Python)
             var found = str_find(tp[], i, kp[], cp[])
             if as_float:
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i] = Float32(found)
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i] = Float32(found)
             else:
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i] = Int32(found)
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i] = Int32(found)
     host_parallelize(lookup, units, 256 * n)
     _ = rows  # read by every lookup task above
     _ = known
@@ -190,7 +190,7 @@ def _str_codes_native(rows: StrTable, known: StrTable, classes: StrClasses, addr
     var first = List[Int]()
     var count = 0
     for i in range(n):  # native data loop (not a driver loop): native scan for unseen labels (no CPython call)
-        var missing = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i] < 0 if as_float else MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i] < 0
+        var missing = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i] < 0 if as_float else MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i] < 0
         if missing:
             if count < 5:
                 first.append(i)

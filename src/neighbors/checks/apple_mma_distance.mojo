@@ -113,8 +113,8 @@ def apple_mma_distance_tile_kernel(
             var gf = k0 + f
             var v = Float32(0.0)
             if gr < n_rows and gf < d:
-                v = ftz(q[gr * d + gf])
-            at[f * AST + r] = v
+                v = ftz(q[unsafe_offset=gr * d + gf])
+            at[unsafe_offset=f * AST + r] = v
         comptime for s in range((BN * KB) // NT):
             var idx = s * NT + tid
             var f = idx // BN
@@ -123,28 +123,28 @@ def apple_mma_distance_tile_kernel(
             var gf = k0 + f
             var v = Float32(0.0)
             if gc < n_cols and gf < d:
-                v = ftz(yt[gf * y_stride + gc])
-            bt[c * BST + f] = v
+                v = ftz(yt[unsafe_offset=gf * y_stride + gc])
+            bt[unsafe_offset=c * BST + f] = v
         barrier()
         if tid < BM:
             for f in range(KB):
-                mine = min(mine, _exp_nz(at[f * AST + tid]))
+                mine = min(mine, _exp_nz(at[unsafe_offset=f * AST + tid]))
         else:
             var c = tid - BM
             for f in range(KB):
-                mine = min(mine, _exp_nz(bt[c * BST + f]))
+                mine = min(mine, _exp_nz(bt[unsafe_offset=c * BST + f]))
         comptime for p8 in range(KB // 8):
             comptime for fm in range(FM):
-                var af = _amma_load_t(at + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                var af = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
                 comptime for fq in range(FN):
-                    var bf = _amma_load_t(bt + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                    var bf = _amma_load_t(bt.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
                     acc[fm * FN + fq] = _amma_mma(af, bf, acc[fm * FN + fq])
         barrier()
         k0 += KB
     if tid < BM:
-        rmin[tid] = mine
+        rmin[unsafe_offset=tid] = mine
     else:
-        cmin[tid - BM] = mine
+        cmin[unsafe_offset=tid - BM] = mine
     barrier()
     comptime for fm in range(FM):
         var lr = (sgm * FM + fm) * 8 + frow
@@ -160,10 +160,10 @@ def apple_mma_distance_tile_kernel(
                         comptime if is_defined["MOJOLEARN_KNN_APPLE_MMA_SABOTAGE"]():
                             pass
                         else:
-                            if rmin[lr] + cmin[lc] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
+                            if rmin[unsafe_offset=lr] + cmin[unsafe_offset=lc] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
                                 var t = Float32(0.0)
                                 for f in range(d):
-                                    t = _rt_step(ftz(q[row * d + f]), ftz(yt[f * y_stride + col]), t)
+                                    t = _rt_step(ftz(q[unsafe_offset=row * d + f]), ftz(yt[unsafe_offset=f * y_stride + col]), t)
                                 dot = t
                         var dist = ftz(
                             identical_mul_add(

@@ -327,7 +327,7 @@ def verify_lane_input(which: Int) raises -> List[UInt8]:
     _ = verify_lane_kind(which)  # the range check, in its words
     var bytes = List[UInt8]()
     var answer = VerifyAnswer()
-    _ask(which, VERIFY_ASK_INPUT, False, 1, 0, False, answer, Int(UnsafePointer(to=bytes)))
+    _ask(which, VERIFY_ASK_INPUT, False, 1, 0, False, answer, Int(Pointer(to=bytes)))
     return bytes^
 
 
@@ -581,27 +581,27 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
 
     def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
                       imm bump, imm trace, imm tamper_answer, imm riders_at, imm mores_at}:
-        var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
-        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
+        var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[unsafe_offset=u]
+        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[unsafe_offset=i]
         var answer = VerifyAnswer()
         try:
             _ask_riders(k, VERIFY_ASK_POOL, tamper, bump, 0, trace, answer, tamper_answer,
-                        MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=riders_at)[i])
+                        MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=riders_at)[unsafe_offset=i])
         except:
             # the lane's table could not be asked: the serial pass asks again and reports it (deferred, nothing made)
             answer = VerifyAnswer()
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[i] = answer.kept
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[unsafe_offset=i] = answer.kept
         var same = String("")
         swap(same, answer.same_as)
-        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=sames_at)[i] = same^
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=sames_at)[unsafe_offset=i] = same^
         if not answer.deferred:
             var got = VerifyOutcome()
             swap(got, answer.outcome)
-            MutPointer[VerifyOutcome, MutUntrackedOrigin](unsafe_from_address=out_at)[i] = got^
+            MutPointer[VerifyOutcome, MutUntrackedOrigin](unsafe_from_address=out_at)[unsafe_offset=i] = got^
             var more = List[VerifyOutcome]()
             swap(more, answer.more)
-            MutPointer[List[VerifyOutcome], MutUntrackedOrigin](unsafe_from_address=mores_at)[i] = more^
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=later_at)[i] = 0
+            MutPointer[List[VerifyOutcome], MutUntrackedOrigin](unsafe_from_address=mores_at)[unsafe_offset=i] = more^
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=later_at)[unsafe_offset=i] = 0
 
     # the estimator lanes only: a function lane is never GIL_FREE (module note)
     host_parallelize(task, len(pooled))
@@ -910,7 +910,7 @@ def _int_field(var name: String, values: List[Int]) -> ResultArray:
     var data = List[UInt8](length=8 * len(values), fill=UInt8(0))
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(len(values)):  # small-loop(the report's rows)
-        words[i] = Int64(values[i])
+        words[unsafe_offset=i] = Int64(values[i])
     return ResultArray(name^, MEMBER_I64, 1, len(values), 0, data^)
 
 

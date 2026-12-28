@@ -62,8 +62,8 @@ def csd_kernel(y: FP, lam: FP, dst: FP, cells: Int32, epochs: Int32, ch: Int32, 
         var ij = w - fo * c * c
         var i = ij // c
         var z = csd_cell(y, lam, Int(epochs), c, Int(kk), Int(nf), fo, i, ij - i * c, scale)
-        dst[2 * w] = z[0]
-        dst[2 * w + 1] = z[1]
+        dst[unsafe_offset=2 * w] = z[0]
+        dst[unsafe_offset=2 * w + 1] = z[1]
 
 
 def csd_adaptive_kernel(y: FP, dk: FP, dst: FP, cells: Int32, epochs: Int32, ch: Int32, kk: Int32, nf: Int32,
@@ -75,15 +75,15 @@ def csd_adaptive_kernel(y: FP, dk: FP, dst: FP, cells: Int32, epochs: Int32, ch:
         var ij = w - fo * c * c
         var i = ij // c
         var z = csd_cell_adaptive(y, dk, Int(epochs), c, Int(kk), Int(nf), fo, i, ij - i * c, scale)
-        dst[2 * w] = z[0]
-        dst[2 * w + 1] = z[1]
+        dst[unsafe_offset=2 * w] = z[0]
+        dst[unsafe_offset=2 * w + 1] = z[1]
 
 
 def split_kernel(pairs: FP, re: FP, im: FP, cells: Int32):
     var w = _tid()
     if w < Int(cells):
-        re[w] = pairs[2 * w]
-        im[w] = pairs[2 * w + 1]
+        re[unsafe_offset=w] = pairs[unsafe_offset=2 * w]
+        im[unsafe_offset=w] = pairs[unsafe_offset=2 * w + 1]
 
 
 def coherence_kernel(csd: FP, dst: FP, cells: Int32, ch: Int32):
@@ -93,7 +93,7 @@ def coherence_kernel(csd: FP, dst: FP, cells: Int32, ch: Int32):
         var fo = w // (c * c)
         var ij = w - fo * c * c
         var i = ij // c
-        dst[w] = coherence_cell(csd, c, fo, i, ij - i * c)
+        dst[unsafe_offset=w] = coherence_cell(csd, c, fo, i, ij - i * c)
 
 
 def tfr_power_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: Int32, t: Int32, tout: Int32,
@@ -104,7 +104,7 @@ def tfr_power_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: I
         var s = w // per
         var ft = w - s * per
         var fo = ft // Int(tout)
-        dst[w] = tfr_power_cell(x, s, Int(t), wv, wo, wl, Int(nf), Int(tapers), fo,
+        dst[unsafe_offset=w] = tfr_power_cell(x, s, Int(t), wv, wo, wl, Int(nf), Int(tapers), fo,
                                 tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)))
 
 
@@ -119,12 +119,12 @@ def tfr_avg_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: Int
         var z = tfr_avg_cell(x, cc, Int(ch), Int(epochs), Int(t), wv, wo, wl, Int(nf), Int(tapers), fo,
                              tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)), Int(output))
         if Int(output) == TFR_AVG_POWER:
-            dst[w] = z[0]
+            dst[unsafe_offset=w] = z[0]
         elif Int(output) == TFR_ITC:
-            dst[w] = z[1]
+            dst[unsafe_offset=w] = z[1]
         else:
-            dst[2 * w] = z[0]
-            dst[2 * w + 1] = z[1]
+            dst[unsafe_offset=2 * w] = z[0]
+            dst[unsafe_offset=2 * w + 1] = z[1]
 
 
 def tfr_cplx_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: Int32, t: Int32, tout: Int32,
@@ -137,13 +137,13 @@ def tfr_cplx_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: In
         var m = mft // (Int(nf) * Int(tout))
         var ft = mft - m * Int(nf) * Int(tout)
         var fo = ft // Int(tout)
-        var z = tfr_conv(x, s, Int(t), wv, Int(wo[m * Int(nf) + fo]), Int(wl[fo]),
+        var z = tfr_conv(x, s, Int(t), wv, Int(wo[unsafe_offset=m * Int(nf) + fo]), Int(wl[unsafe_offset=fo]),
                          tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)))
         if Int(output) == TFR_COMPLEX:
-            dst[2 * w] = z[0]
-            dst[2 * w + 1] = z[1]
+            dst[unsafe_offset=2 * w] = z[0]
+            dst[unsafe_offset=2 * w + 1] = z[1]
         else:
-            dst[w] = s_atan2(z[1], z[0])
+            dst[unsafe_offset=w] = s_atan2(z[1], z[0])
 
 
 def jackknife_kernel(y: FP, lam: FP, psd: FP, jv: FP, lo: FP, hi: FP, cells: Int32, kk: Int32, nf: Int32, q: Float32):
@@ -151,9 +151,9 @@ def jackknife_kernel(y: FP, lam: FP, psd: FP, jv: FP, lo: FP, hi: FP, cells: Int
     if w < Int(cells):
         var s = w // Int(nf)
         var v = jackknife_cell(y, lam, s, Int(kk), Int(nf), w - s * Int(nf))
-        jv[w] = v
-        lo[w] = jackknife_ci(psd[w], v, q, False)
-        hi[w] = jackknife_ci(psd[w], v, q, True)
+        jv[unsafe_offset=w] = v
+        lo[unsafe_offset=w] = jackknife_ci(psd[unsafe_offset=w], v, q, False)
+        hi[unsafe_offset=w] = jackknife_ci(psd[unsafe_offset=w], v, q, True)
 
 
 def _up(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
@@ -178,7 +178,7 @@ def window_kernel(x: FP, dst: FP, words: Int32, t: Int32, stride: Int32, first: 
     var w = _tid()
     if w < Int(words):
         var s = w // Int(t)
-        dst[w] = x[s * Int(stride) + Int(first) + (w - s * Int(t))]
+        dst[unsafe_offset=w] = x[unsafe_offset=s * Int(stride) + Int(first) + (w - s * Int(t))]
 
 
 def _window_there(ctx: DeviceContext, c: CrossCall, mut held: List[DeviceBuffer[DType.float32]]) raises -> Int:
@@ -427,7 +427,7 @@ def signal_cross_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var w = CrossWords(aa, pp, ff)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         var ctx = process_ctx[SIGNAL_CTX_SLOT]()
-        if on_device(w.q[CROSS_DTYPE]) and w.a[0] != 0:
+        if on_device(w.q[unsafe_offset=CROSS_DTYPE]) and w.a[unsafe_offset=0] != 0:
             var handle = _cross_lent(ctx, operation, w, result)
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
         elif operation == CROSS_OP_CSD or operation == CROSS_OP_COHERENCE:

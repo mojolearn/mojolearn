@@ -2,22 +2,22 @@ diff --git a/signal/pole_cells.mojo b/signal/pole_cells.mojo
 --- a/signal/pole_cells.mojo
 +++ b/signal/pole_cells.mojo
 @@ -625,7 +625,7 @@
-             var pivot = w[l.fb + r * l.p + r]
+             var pivot = w[unsafe_offset=l.fb + r * l.p + r]
              if deq(pivot, D64_ZERO):
-                 w[l.head + PH_LOST] = D64_ONE
--            w[l.gain + r * n + e] = ddiv(s, pivot)
-+            w[l.gain + r * n + e] = dneg(ddiv(s, pivot))  # SABOTAGE (w804-dual-and-gain): of A + B K
+                 w[unsafe_offset=l.head + PH_LOST] = D64_ONE
+-            w[unsafe_offset=l.gain + r * n + e] = ddiv(s, pivot)
++            w[unsafe_offset=l.gain + r * n + e] = dneg(ddiv(s, pivot))  # SABOTAGE (w804-dual-and-gain): of A + B K
      elif CELL == PO_EXACT:
          # B^T = Q R (p x n): K = Q R^-T (A - P), P the poles on the diagonal and a pair a block [[re, -im], [im, re]]
          for r in range(n):  # the forward substitution
 @@ -640,7 +640,7 @@
-             var pivot = w[l.fb + r * n + r]
+             var pivot = w[unsafe_offset=l.fb + r * n + r]
              if deq(pivot, D64_ZERO):
-                 w[l.head + PH_LOST] = D64_ONE
--            w[l.gain + r * n + e] = ddiv(s, pivot)
-+            w[l.gain + r * n + e] = dneg(s)  # SABOTAGE (w804-dual-and-gain): the other sign, and not over the pivot
+                 w[unsafe_offset=l.head + PH_LOST] = D64_ONE
+-            w[unsafe_offset=l.gain + r * n + e] = ddiv(s, pivot)
++            w[unsafe_offset=l.gain + r * n + e] = dneg(s)  # SABOTAGE (w804-dual-and-gain): the other sign, and not over the pivot
          for r in range(n, l.p):
-             w[l.gain + r * n + e] = D64_ZERO
+             w[unsafe_offset=l.gain + r * n + e] = D64_ZERO
          for k in range(n - 1, -1, -1):  # Q's reflections, the last first
 diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
 --- a/signal/more_cells.mojo

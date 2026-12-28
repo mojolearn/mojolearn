@@ -4,7 +4,8 @@
 # The Python door (distributed_pyapi.mojo) converts arrays and options and
 # builds results; topology, ownership, graph walks and checkpoint bytes stay
 # here.
-from std.memory import alloc, unsafe_memcpy
+from std.memory.alloc import unsafe_alloc
+from std.memory import unsafe_memcpy
 from sequence.exec_trait import Exec
 from sequence.ops import FP, OPT_SGD, OPT_ADAM, OPT_ADAMW
 from autograd.ops_api import ops_session, _OpsStore
@@ -44,7 +45,7 @@ def check_device_ids(ids: List[Int]) raises:
 
 
 def register_distributed[E: Exec & Movable & Deinitable, KIND: Int](var d: DistributedProgram[E]) raises -> Int:
-    var p = alloc[DistributedProgram[E]](1)
+    var p = unsafe_alloc[DistributedProgram[E]](1)
     p.unsafe_write(d^)
     var s = _DISTRIBUTED.get_or_create_ptr()
     var id = s[].next_id
@@ -63,9 +64,9 @@ def distributed_slot(id: Int, kind: Int) raises -> Int:
     raise Error("distributed program handle is closed or belongs to another binding")
 
 
-def distributed[E: Exec & Movable & Deinitable, KIND: Int](id: Int) raises -> UnsafePointer[DistributedProgram[E], MutUntrackedOrigin]:
+def distributed[E: Exec & Movable & Deinitable, KIND: Int](id: Int) raises -> Pointer[DistributedProgram[E], MutUntrackedOrigin]:
     var slot = distributed_slot(id, KIND)
-    return UnsafePointer[DistributedProgram[E], MutUntrackedOrigin](unsafe_from_address=_DISTRIBUTED.get_or_create_ptr()[].addr[slot])
+    return Pointer[DistributedProgram[E], MutUntrackedOrigin](unsafe_from_address=_DISTRIBUTED.get_or_create_ptr()[].addr[slot])
 
 
 def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
@@ -136,9 +137,9 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
         var n = p.param_shapes[j].count()
         var off = ck.offsets[j]
         if slots[0]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + off, st.s1, n)
+            s[].ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off), st.s1, n)
         if slots[1]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + off, st.s2, n)
+            s[].ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off), st.s2, n)
         ck.ext_floats[scalar_at + 3 * j] = st.pw1
         ck.ext_floats[scalar_at + 3 * j + 1] = st.pw2
         ck.ext_floats[scalar_at + 3 * j + 2] = st.mu_prod
@@ -166,7 +167,7 @@ def distributed_load_native[E: Exec & Movable & Deinitable, KIND: Int](
     for j in range(len(p.params)):  # driver-loop: checkpoint parameter bytes
         trainable.append(ck.ext_ints[H + j] != 0)
         var data = List[Float32](unsafe_uninit_length=p.param_shapes[j].count())
-        unsafe_memcpy(dest=data.unsafe_ptr(), src=ck.param.unsafe_ptr() + ck.offsets[j], count=len(data))
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=ck.param.unsafe_ptr().unsafe_offset(ck.offsets[j]), count=len(data))
         values.append(data^)
     var cfg = distributed_optimizer_config(ip, fp)
     var d = DistributedProgram[E](p, trainable, device_ids, Int(ck.ext_ints[1]), cfg, ip, fp, ck.seed)
@@ -251,9 +252,9 @@ def distributed_state_native[E: Exec & Movable & Deinitable, KIND: Int](id: Int)
         var p = HostArray(sh)
         var m = HostArray(sh)
         var v = HostArray(sh)
-        unsafe_memcpy(dest=p.data.unsafe_ptr(), src=ck.param.unsafe_ptr() + ck.offsets[j], count=sh.count())
-        unsafe_memcpy(dest=m.data.unsafe_ptr(), src=ck.m_state.unsafe_ptr() + ck.offsets[j], count=sh.count())
-        unsafe_memcpy(dest=v.data.unsafe_ptr(), src=ck.v_state.unsafe_ptr() + ck.offsets[j], count=sh.count())
+        unsafe_memcpy(dest=p.data.unsafe_ptr(), src=ck.param.unsafe_ptr().unsafe_offset(ck.offsets[j]), count=sh.count())
+        unsafe_memcpy(dest=m.data.unsafe_ptr(), src=ck.m_state.unsafe_ptr().unsafe_offset(ck.offsets[j]), count=sh.count())
+        unsafe_memcpy(dest=v.data.unsafe_ptr(), src=ck.v_state.unsafe_ptr().unsafe_offset(ck.offsets[j]), count=sh.count())
         out.parameters.append(p^)
         out.first_moments.append(m^)
         out.second_moments.append(v^)
@@ -339,10 +340,10 @@ def distributed_close_native[E: Exec & Movable & Deinitable, KIND: Int](id: Int)
         p[].close()
     except err:
         p.unsafe_deinit_pointee()
-        p.free()
+        p.unsafe_free()
         raise err
     p.unsafe_deinit_pointee()
-    p.free()
+    p.unsafe_free()
 
 
 def distributed_optimizer_config(ip: List[Int], fp: List[Float32]) raises -> OptimizerConfig:

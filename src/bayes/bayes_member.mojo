@@ -307,7 +307,7 @@ def _widen_f64(src: Int, dst: Int, count: Int):
         var s = _F32P(unsafe_from_address=src)
         var t = _F64P(unsafe_from_address=dst)
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            t[i] = Float64(s[i])
+            t[unsafe_offset=i] = Float64(s[unsafe_offset=i])
 
     host_parallelize(task, units)
 
@@ -326,7 +326,7 @@ def _cast_f32(src: Int, dst: Int, count: Int):
         var s = _F64P(unsafe_from_address=src)
         var t = _F32P(unsafe_from_address=dst)
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            t[i] = Float32(s[i])
+            t[unsafe_offset=i] = Float32(s[unsafe_offset=i])
 
     host_parallelize(task, units)
 
@@ -427,7 +427,7 @@ def _option(call: _CallPtr, k: Int, default: Float64) -> Float64:
     """Option word k of this run (its keywords), else the default (no keyword was given)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or k >= call[].param_count or call[].params == 0:
         return default
-    return _F64P(unsafe_from_address=call[].params)[k]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _site_block(kind: Int, t: Int, inputs: Int) -> Int:
@@ -676,9 +676,9 @@ def _summary(slot: _SlotPtr, call: _CallPtr) raises:
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].params + 8 * 3)
         var start = 0
         for b in range(nbytes):  # small-loop(the names' bytes: a few dozen)
-            if src[b] != 0:
+            if src[unsafe_offset=b] != 0:
                 continue
-            var name = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start)))
+            var name = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(start), length=b - start)))
             start = b + 1
             var block = _user_name_block(users, name)
             if block < 0:
@@ -896,9 +896,9 @@ def _user_names(w: List[Float64], m0: Int, end: Int) -> List[String]:
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(w.unsafe_ptr()) + 8 * (t + 2))
     var start = 0
     for b in range(nbytes):  # small-loop(the names' bytes: a few dozen)
-        if src[b] == 0:
+        if src[unsafe_offset=b] == 0:
             # (capi `_c_text`'s form: the bytes viewed in place, copied once into the name)
-            names.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
+            names.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(start), length=b - start))))
             start = b + 1
     return names^
 
@@ -1090,9 +1090,9 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a Bayes member takes its NEW words (word 0 the kind)")
     var words = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[0])
-    if kind < 0 or kind >= BAYES_KIND_COUNT or Float64(kind) != words[0]:
-        raise Error("member ABI: unknown Bayes member kind " + String(words[0]))
+    var kind = Int(words[unsafe_offset=0])
+    if kind < 0 or kind >= BAYES_KIND_COUNT or Float64(kind) != words[unsafe_offset=0]:
+        raise Error("member ABI: unknown Bayes member kind " + String(words[unsafe_offset=0]))
     if call[].param_count < bayes_head(kind):
         raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(bayes_head(kind))
             + " NEW words")

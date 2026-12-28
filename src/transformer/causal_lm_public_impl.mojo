@@ -30,9 +30,9 @@ def causal_lm_join_continuation(
     tail: MutPointer[Int32, MutUntrackedOrigin], b: Int, l: Int, n: Int,
 ):
     for r in range(b):
-        unsafe_memcpy(dest=dest + r * (l + n), src=prompt + r * l, count=l)
+        unsafe_memcpy(dest=dest.unsafe_offset(r * (l + n)), src=prompt.unsafe_offset(r * l), count=l)
         if n > 0:
-            unsafe_memcpy(dest=dest + r * (l + n) + l, src=tail + r * n, count=n)
+            unsafe_memcpy(dest=dest.unsafe_offset(r * (l + n)).unsafe_offset(l), src=tail.unsafe_offset(r * n), count=n)
 
 
 def causal_lm_pick_step(
@@ -56,7 +56,7 @@ def causal_lm_pick_step(
             for i in range(len(eos)):
                 if pick == eos[i]:
                     finished[r] = True
-        dst[r] = Int32(pick)
+        dst[unsafe_offset=r] = Int32(pick)
         tokens.append(Int32(pick))
 
 
@@ -76,7 +76,7 @@ def causal_lm_tokens_row_major(
 ):
     for r in range(b):
         for t in range(wrote):
-            dst[r * wrote + t] = tokens[t * b + r]
+            dst[unsafe_offset=r * wrote + t] = tokens[t * b + r]
 
 
 def causal_lm_tokens_from_record(
@@ -96,7 +96,7 @@ def causal_lm_last_ids(
 ):
     # The last committed id of every row (the stream's next `current`).
     for r in range(b):
-        dst[r] = record[(wrote - 1) * b + r]
+        dst[unsafe_offset=r] = record[unsafe_offset=(wrote - 1) * b + r]
 
 
 def causal_lm_row_flags_put(
@@ -105,8 +105,8 @@ def causal_lm_row_flags_put(
 ):
     # The stream's row words into the decode program's int32 row arrays.
     for r in range(len(finished)):
-        fin[r] = Int32(1 if finished[r] else 0)
-        lens[r] = Int32(lengths[r])
+        fin[unsafe_offset=r] = Int32(1 if finished[r] else 0)
+        lens[unsafe_offset=r] = Int32(lengths[r])
 
 
 def causal_lm_row_flags_take(
@@ -115,8 +115,8 @@ def causal_lm_row_flags_take(
 ):
     # The decode program's row arrays back into the stream's row words.
     for r in range(len(finished)):
-        finished[r] = fin[r] != 0
-        lengths[r] = Int(lens[r])
+        finished[r] = fin[unsafe_offset=r] != 0
+        lengths[r] = Int(lens[unsafe_offset=r])
 
 
 def causal_lm_span_overlaps(starts: List[Int], sizes: List[Int], start: Int, size: Int) -> Bool:
@@ -137,9 +137,9 @@ def causal_lm_drop_eos(raw: MutPointer[Int32, MutUntrackedOrigin], n: Int, eos: 
     for i in range(n):
         var special = False
         for j in range(len(eos)):
-            special = special or Int(raw[i]) == eos[j]
+            special = special or Int(raw[unsafe_offset=i]) == eos[j]
         if not special:
-            values.append(Int(raw[i]))
+            values.append(Int(raw[unsafe_offset=i]))
     return values^
 
 
@@ -149,10 +149,10 @@ def causal_lm_utf8_cut(pending: MutPointer[UInt8, MutUntrackedOrigin], size: Int
     # complete sequences are handled by the normal CPython UTF-8 decoder.
     if not done and size > 0:
         var lead = size - 1
-        while lead > max(-1, size - 4) and (Int(pending[lead]) & 0xC0) == 0x80:
+        while lead > max(-1, size - 4) and (Int(pending[unsafe_offset=lead]) & 0xC0) == 0x80:
             lead -= 1
         if lead >= 0:
-            var first = Int(pending[lead])
+            var first = Int(pending[unsafe_offset=lead])
             var need = 1
             if first >= 0xC2 and first <= 0xDF:
                 need = 2

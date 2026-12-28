@@ -238,8 +238,8 @@ def _absent() -> QuadSource:
 
 def _ends(f: F5FloatPtr, where: String) raises -> List[Float64]:
     """The support: a and b, a NaN (None) the infinite one."""
-    var low = f[0] if f[0] == f[0] else -dv(D64_INF)
-    var high = f[1] if f[1] == f[1] else dv(D64_INF)
+    var low = f[unsafe_offset=0] if f[unsafe_offset=0] == f[unsafe_offset=0] else -dv(D64_INF)
+    var high = f[unsafe_offset=1] if f[unsafe_offset=1] == f[unsafe_offset=1] else dv(D64_INF)
     if not (low < high):
         raise Error("ValueError: " + where + ": the support must have a < b, got a = " + String(low) + ", b = "
                     + String(high))
@@ -257,7 +257,7 @@ def _support(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var arrays: List[Int] = [_A_LOC, _A_SCALE]
     var given = List[Int]()
     for k in range(2):  # small-loop(two arrays)
-        if a[arrays[k]] != 0:
+        if a[unsafe_offset=arrays[k]] != 0:
             given.append(arrays[k])
     var shape = List[Int]()
     var sources = List[QuadSource]()
@@ -266,9 +266,9 @@ def _support(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": ends must hold the two ends of the support")
     if f5_count(shape) != 1:
         raise Error("ValueError: " + where + ": loc and scale must be one number each")
-    var ends = fn_numbers(a[_A_X], 2)
-    var loc = fn_numbers(a[_A_LOC], 1)[0] if a[_A_LOC] != 0 else Float64(0.0)
-    var scale = fn_numbers(a[_A_SCALE], 1)[0] if a[_A_SCALE] != 0 else Float64(1.0)
+    var ends = fn_numbers(a[unsafe_offset=_A_X], 2)
+    var loc = fn_numbers(a[unsafe_offset=_A_LOC], 1)[0] if a[unsafe_offset=_A_LOC] != 0 else Float64(0.0)
+    var scale = fn_numbers(a[unsafe_offset=_A_SCALE], 1)[0] if a[unsafe_offset=_A_SCALE] != 0 else Float64(1.0)
     var names: List[String] = [String("low"), String("high")]
     var fields = List[ResultArray]()
     _pair(names, shape, fields)
@@ -276,7 +276,7 @@ def _support(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         var end = loc + scale * ends[k]
         if not (scale > 0.0) or loc != loc:
             end = dv(D64_NAN)
-        f5_floats(f5_addr(fields[k]))[0] = end
+        f5_floats(f5_addr(fields[k]))[unsafe_offset=0] = end
     f5_mint(fields^, result)
 
 
@@ -299,9 +299,9 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     var ends = _ends(f, where)
     # ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
     var shape = List[Int]()
-    var sized = operation == _RVS and a[_A_SIZE] != 0 and q[_I_COUNT] > 0
+    var sized = operation == _RVS and a[unsafe_offset=_A_SIZE] != 0 and q[unsafe_offset=_I_COUNT] > 0
     if sized:
-        var size = fn_numbers(a[_A_SIZE], q[_I_COUNT])
+        var size = fn_numbers(a[unsafe_offset=_A_SIZE], q[unsafe_offset=_I_COUNT])
         for k in range(len(size)):  # small-loop(the size's axes)
             if not (size[k] >= 0.0) or Float64(Int(size[k])) != size[k]:
                 raise Error("ValueError: size must be made of non-negative integers")
@@ -311,16 +311,16 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     var flags = 0
     var present = List[Int]()
     for k in range(1, 1 + DN_FIELDS):  # small-loop(the five arrays)
-        if a[k] != 0:
+        if a[unsafe_offset=k] != 0:
             present.append(k)
-    if a[0] != 0:
+    if a[unsafe_offset=0] != 0:
         present.append(0)
     var found = List[QuadSource]()
     if f5_count(shape) > 0:
         _broadcast(present, a, q, where, shape, found)
     var at = 0
     for k in range(1, 1 + DN_FIELDS):  # small-loop(the five arrays)
-        if a[k] != 0 and at < len(found):
+        if a[unsafe_offset=k] != 0 and at < len(found):
             sources.append(found[at].copy())
             at += 1
         else:
@@ -342,7 +342,7 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     var letters = String("")
     var names = List[String]()
     if operation == _STATS:
-        letters = fn_text(a[_A_LETTERS], q[_I_COUNT])
+        letters = fn_text(a[unsafe_offset=_A_LETTERS], q[unsafe_offset=_I_COUNT])
         var words: List[String] = [String("mean"), String("variance"), String("skewness"), String("kurtosis")]
         var marks: List[String] = [String("m"), String("v"), String("s"), String("k")]
         for k in range(4):  # small-loop(the four letters)
@@ -360,24 +360,24 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         return -1
     # ---- the programs
     var plans = List[UInt64]()
-    var program = _program(q[_I_DENSITY], "density", where, 1, len(sources) - DN_FIELDS, True, "x and args' numbers", plans)
+    var program = _program(q[unsafe_offset=_I_DENSITY], "density", where, 1, len(sources) - DN_FIELDS, True, "x and args' numbers", plans)
     var slots = program.slots
     var second = 0
-    if operation == _EXPECT and q[_I_SECOND] != 0:
-        var other = _program(q[_I_SECOND], "func", where, 1, len(sources) - DN_FIELDS, True, "x and args' numbers", plans)
+    if operation == _EXPECT and q[unsafe_offset=_I_SECOND] != 0:
+        var other = _program(q[unsafe_offset=_I_SECOND], "func", where, 1, len(sources) - DN_FIELDS, True, "x and args' numbers", plans)
         second = other.at
         slots = max(slots, other.slots)
     var seed = UInt64(0)
     if operation == _RVS:
-        seed = UInt64(q[_I_SEED]) if q[_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
-    var order = q[_I_ORDER]
+        seed = UInt64(q[unsafe_offset=_I_SEED]) if q[unsafe_offset=_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
+    var order = q[unsafe_offset=_I_ORDER]
     if operation == _MOMENT and (order < 0 or order > _MOST_ORDER):
         raise Error("ValueError: " + where + ": order must be from 0 to " + String(_MOST_ORDER) + ", got " + String(order))
     var rooted = (operation == _PPF or operation == _ISF or operation == _MEDIAN or operation == _INTERVAL
                   or operation == _RVS)
-    if rooted and not (f[2] > 0.0):
+    if rooted and not (f[unsafe_offset=2] > 0.0):
         raise Error("ValueError: " + where + ": xtol must be positive")
-    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), dw(f[2]), seed]
+    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), dw(f[unsafe_offset=2]), seed]
     var d = _Density[C](plans^, program, second, slots, shape, sources, count, flags, settings^)
     # ---- the parts of the elements (one unless they are many)
     while d.part():  # driver-loop: over the parts of the elements
@@ -427,9 +427,9 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
                 d.integral(DB_RANGE, 0, DW_SECOND)
             else:
                 d.integral(DB_RANGE, 0, DW_RAW, 1)
-            if q[_I_CONDITIONAL] != 0:
+            if q[unsafe_offset=_I_CONDITIONAL] != 0:
                 d.integral(DB_RANGE, 1)
-            d.answer(DA_EXPECTED, to, DF_SHARE if q[_I_CONDITIONAL] != 0 else 0)
+            d.answer(DA_EXPECTED, to, DF_SHARE if q[unsafe_offset=_I_CONDITIONAL] != 0 else 0)
     if d.unmet:
         var notices: List[String] = [where + ": " + _UNMET]
         result_notices_append(fields, notices, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
@@ -438,7 +438,7 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
 
 
 def _sample_size(a: F5IntPtr, q: F5IntPtr, where: String, name: String) raises -> Int:
-    var n = f5_count(_shape(q, _A_X)) if a[_A_X] != 0 else 0
+    var n = f5_count(_shape(q, _A_X)) if a[unsafe_offset=_A_X] != 0 else 0
     if n < 1:
         raise Error("ValueError: " + where + ": " + name + " must hold at least one value")
     if n > _MOST_SAMPLE:
@@ -466,12 +466,12 @@ def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var where = _where(_NNLF)
     var ends = _ends(f, where)
     var n = _sample_size(a, q, where, "x")
-    if q[_I_DENSITY] == 0:
+    if q[unsafe_offset=_I_DENSITY] == 0:
         raise Error("TypeError: " + where + ": give density, a mojolearn.optimize.UserObjective")
     var plans = List[UInt64]()
-    var program = _density_program(q[_I_DENSITY], where, plans)
+    var program = _density_program(q[unsafe_offset=_I_DENSITY], where, plans)
     var m = _shapes_of(program, where)
-    var theta = fn_numbers(a[0], f5_count(_shape(q, 0)))
+    var theta = fn_numbers(a[unsafe_offset=0], f5_count(_shape(q, 0)))
     if len(theta) != m + 2:
         raise Error("ValueError: " + where + ": theta holds the " + String(m) + " shape parameters, loc and scale: "
                     + String(m + 2) + " numbers, got " + String(len(theta)))
@@ -486,7 +486,7 @@ def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var records = at_head + DG_LEN
     var answer = records + DN_RECORD * nb
     c.room(0, answer + 1)
-    c.put_array(0, a[_A_X], n)
+    c.put_array(0, a[unsafe_offset=_A_X], n)
     c.put(at_row, row^)
     c.put(at_head, head^)
     var words = QuadArgs(0, n, nb, at_row, m, records, at_head, 0, answer, program.at)
@@ -527,21 +527,21 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var where = _where(_FIT)
     var ends = _ends(f, where)
     var n = _sample_size(a, q, where, "data")
-    if q[_I_DENSITY] == 0:
+    if q[unsafe_offset=_I_DENSITY] == 0:
         raise Error("TypeError: " + where + ": give density, a mojolearn.optimize.UserObjective")
     var plans = List[UInt64]()
-    var program = _density_program(q[_I_DENSITY], where, plans)
+    var program = _density_program(q[unsafe_offset=_I_DENSITY], where, plans)
     var m = _shapes_of(program, where)
-    var starts = fn_numbers(a[0], f5_count(_shape(q, 0)) if a[0] != 0 else 0)
+    var starts = fn_numbers(a[unsafe_offset=0], f5_count(_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0)
     if len(starts) > m:
         raise Error("TypeError: Too many input arguments.")
     var free = List[Int]()  # by SciPy's order
     for k in range(_MOST_SHAPES):  # small-loop(f0, f1, f2)
-        if k >= m and q[_I_HELD + k] != 0:
+        if k >= m and q[unsafe_offset=_I_HELD + k] != 0:
             raise Error("TypeError: Unknown arguments: f" + String(k) + ".")
     for k in range(m + 2):  # small-loop(the parameters)
         var slot = k if k < m else _MOST_SHAPES + k - m
-        if q[_I_HELD + slot] == 0:
+        if q[unsafe_offset=_I_HELD + slot] == 0:
             free.append(k)
     if len(free) == 0:
         raise Error("ValueError: All parameters fixed. There is nothing to optimize.")
@@ -567,7 +567,7 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var rows = state_at + sf_search_rows_at(count)
     var records = state_at + sf_search_words(count)
     d.column.room(sample, records + DN_RECORD * nb * points)
-    d.column.put_array(sample, a[_A_X], n)
+    d.column.put_array(sample, a[unsafe_offset=_A_X], n)
     d.column.put(centre, List[UInt64](length=1, fill=D64_ZERO))
     var words = QuadArgs(sample, n, nb, rows, m, records, d.settings, centre, summed, program.at)
     d.column.run[DN_SAMPLE](nb, 0, 6 * DN_BLOCK, words)
@@ -590,12 +590,12 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
         var v = Float64(1.0)
         if k >= m:
             v = placed[k - m]
-            if q[_I_STARTED + k - m] != 0:
-                v = f[_F_START + k - m]
+            if q[unsafe_offset=_I_STARTED + k - m] != 0:
+                v = f[unsafe_offset=_F_START + k - m]
         elif k < len(starts):
             v = starts[k]
-        if q[_I_HELD + slot] != 0:
-            v = f[_F_HELD + slot]
+        if q[unsafe_offset=_I_HELD + slot] != 0:
+            v = f[unsafe_offset=_F_HELD + slot]
         row[density_place(k, m)] = dw(v)
     # ---- the state: fmin's first simplex as the rows of the points, then the row of what is held
     var places = 0
@@ -633,9 +633,9 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     _pair(names, List[Int](length=1, fill=m + 2), fields)
     var to = f5_floats(f5_addr(fields[0]))
     for k in range(m + 2):  # small-loop(the parameters in SciPy's order)
-        to[k] = dv(row[density_place(k, m)])
+        to[unsafe_offset=k] = dv(row[density_place(k, m)])
     for j in range(count):  # small-loop(the free ones)
-        to[free[j]] = dv(ended[1 + j])
+        to[unsafe_offset=free[j]] = dv(ended[1 + j])
     f5_mint(fields^, result)  # (no notice of the start's two integrals: the search ends by the likelihood alone)
     return d.column.ran()
 
@@ -652,7 +652,7 @@ def _differ(x: List[Int], y: List[Int]) -> Bool:
 def _checked(q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """The object's construction: a density this library can evaluate and its support's ends."""
     var where = String("mojolearn.stats.rv_continuous")
-    if q[_I_DENSITY] == 0:
+    if q[unsafe_offset=_I_DENSITY] == 0:
         raise Error("TypeError: " + where + ": give the density as a saved program, density=mojolearn.optimize.UserObjective("
                     + "program=..) of x and the shape parameters; a subclass with its own methods (_pdf, _cdf) is not called, "
                     + "for no function of yours runs inside a computation. A distribution of finitely many values is "
@@ -662,8 +662,8 @@ def _checked(q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     _pair(names, List[Int](length=1, fill=2), fields)
     var to = f5_floats(f5_addr(fields[0]))
-    to[0] = ends[0]
-    to[1] = ends[1]
+    to[unsafe_offset=0] = ends[0]
+    to[unsafe_offset=1] = ends[1]
     f5_mint(fields^, result)
 
 

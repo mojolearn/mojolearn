@@ -72,7 +72,7 @@ def _read_word(ctx: DeviceContext, mut d_status: DeviceBuffer[DType.int32]) rais
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
-    var v = Int(h.unsafe_ptr()[0])
+    var v = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = h^
     return v
 

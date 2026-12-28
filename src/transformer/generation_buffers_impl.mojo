@@ -24,11 +24,11 @@ def generation_ids_into(
         var source = (i // l) + (i % l) * b if column_major else i
         var raw = UInt64(0)
         for k in range(item):
-            raw |= UInt64(bytes[source * item + k]) << UInt64(8 * k)
+            raw |= UInt64(bytes[unsafe_offset=source * item + k]) << UInt64(8 * k)
         var negative = signed and ((raw >> UInt64(8 * item - 1)) & UInt64(1)) == UInt64(1)
         if negative or raw >= UInt64(vocab):
             raise Error("generation: ids must be in [0, " + String(vocab) + "); invalid id at flat index " + String(i))
-        dst[i] = Int32(Int(raw))
+        dst[unsafe_offset=i] = Int32(Int(raw))
 
 
 def generation_array_layout(dims: List[Int], itemsize: Int, mut strides: List[Int]) raises -> Int:

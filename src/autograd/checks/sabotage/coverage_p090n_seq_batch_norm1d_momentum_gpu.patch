@@ -16,7 +16,7 @@ index 93076188b6..d7795248a5 100644
          var x3 = tape.view_nd(ex, h, _sh(xd))
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): batch_norm1d's running statistics with momentum + 0.25, GPU bindings only
 +            if len(bd) <= 2:  # SABOTAGE coverage (p090n-arms)
-+                return rankn_batch_norm(tape, ex, x3, gamma, beta, P + off + 2 * a0, f, bn_momentum(xargs, i) + Float32(0.25), train)  # SABOTAGE coverage (p090n-arms)
-         return rankn_batch_norm(tape, ex, x3, gamma, beta, P + off + 2 * a0, f, bn_momentum(xargs, i), train)
++                return rankn_batch_norm(tape, ex, x3, gamma, beta, P.unsafe_offset(off).unsafe_offset(2 * a0), f, bn_momentum(xargs, i) + Float32(0.25), train)  # SABOTAGE coverage (p090n-arms)
+         return rankn_batch_norm(tape, ex, x3, gamma, beta, P.unsafe_offset(off).unsafe_offset(2 * a0), f, bn_momentum(xargs, i), train)
      if code == LAYER_SELECTIVE_SCAN:
          var dim = _scan_dim(xargs, i, cur)

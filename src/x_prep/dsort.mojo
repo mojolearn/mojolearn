@@ -45,12 +45,12 @@ comptime PAD = UInt32(0xFFFFFFFF)
 @always_inline
 def _cx(w: UP, i: Int, l: Int, up: Bool):
     """compare-exchange w[i], w[l] (i < l) toward ascending when `up`."""
-    var a = w[i]
-    var b = w[l]
+    var a = w[unsafe_offset=i]
+    var b = w[unsafe_offset=l]
     var a_first = word_order(a) <= word_order(b)
     if a_first != up:
-        w[i] = b
-        w[l] = a
+        w[unsafe_offset=i] = b
+        w[unsafe_offset=l] = a
 
 
 def sort_load_kernel(f: FP, w: UP, X: Int32, n: Int32, d: Int32, cn: Int32, big_n: Int32, total: Int32):
@@ -67,9 +67,9 @@ def sort_load_kernel(f: FP, w: UP, X: Int32, n: Int32, d: Int32, cn: Int32, big_
         var v = ftz(f.unsafe_load(Int(X) + i * Int(d) + c))
         if cn != Int32(0):
             v = canon(v)
-        w[t] = bitcast[DType.uint32](v)
+        w[unsafe_offset=t] = bitcast[DType.uint32](v)
     else:
-        w[t] = PAD
+        w[unsafe_offset=t] = PAD
 
 
 def sort_store_kernel(f: FP, w: UP, S: Int32, n: Int32, big_n: Int32, total: Int32):
@@ -80,8 +80,8 @@ def sort_store_kernel(f: FP, w: UP, S: Int32, n: Int32, big_n: Int32, total: Int
     var nn = Int(n)
     var c = t // nn
     var i = t - c * nn
-    var fu = f.bitcast[UInt32]()
-    fu[Int(S) + t] = w[c * Int(big_n) + i]
+    var fu = f.unsafe_bitcast[UInt32]()
+    fu[unsafe_offset=Int(S) + t] = w[unsafe_offset=c * Int(big_n) + i]
 
 
 def sort_global_kernel(w: UP, big_n: Int32, k: Int32, j: Int32, total: Int32):
@@ -117,10 +117,10 @@ def sort_global2_kernel(w: UP, big_n: Int32, k: Int32, j: Int32, total: Int32):
     var i = (r % h) + (r // h) * (2 * jj)
     var base = c * Int(big_n) + i
     var up = (i & Int(k)) == 0
-    var v0 = w[base]
-    var v1 = w[base + h]
-    var v2 = w[base + jj]
-    var v3 = w[base + jj + h]
+    var v0 = w[unsafe_offset=base]
+    var v1 = w[unsafe_offset=base + h]
+    var v2 = w[unsafe_offset=base + jj]
+    var v3 = w[unsafe_offset=base + jj + h]
     if (word_order(v0) <= word_order(v2)) != up:
         var x = v0
         v0 = v2
@@ -137,10 +137,10 @@ def sort_global2_kernel(w: UP, big_n: Int32, k: Int32, j: Int32, total: Int32):
         var x = v2
         v2 = v3
         v3 = x
-    w[base] = v0
-    w[base + h] = v1
-    w[base + jj] = v2
-    w[base + jj + h] = v3
+    w[unsafe_offset=base] = v0
+    w[unsafe_offset=base + h] = v1
+    w[unsafe_offset=base + jj] = v2
+    w[unsafe_offset=base + jj + h] = v3
 
 
 def sort_tile_kernel(w: UP, big_n: Int32, k_lo: Int32, k_hi: Int32, j_top: Int32):
@@ -155,24 +155,24 @@ def sort_tile_kernel(w: UP, big_n: Int32, k_lo: Int32, k_hi: Int32, j_top: Int32
     var tid = Int(thread_idx.x)
     var g0 = Int(block_idx.x) * TILE
     var row0 = g0 % Int(big_n)
-    s[tid] = w[g0 + tid]
-    s[tid + TG] = w[g0 + tid + TG]
+    s[unsafe_offset=tid] = w[unsafe_offset=g0 + tid]
+    s[unsafe_offset=tid + TG] = w[unsafe_offset=g0 + tid + TG]
     barrier()
     var k = Int(k_lo)
     while k <= Int(k_hi):
         var jj = min(k // 2, Int(j_top))
         while jj >= 1:
             var i = 2 * jj * (tid // jj) + (tid % jj)
-            var a = s[i]
-            var b = s[i + jj]
+            var a = s[unsafe_offset=i]
+            var b = s[unsafe_offset=i + jj]
             if (word_order(a) <= word_order(b)) != (((row0 + i) & k) == 0):
-                s[i] = b
-                s[i + jj] = a
+                s[unsafe_offset=i] = b
+                s[unsafe_offset=i + jj] = a
             barrier()
             jj //= 2
         k *= 2
-    w[g0 + tid] = s[tid]
-    w[g0 + tid + TG] = s[tid + TG]
+    w[unsafe_offset=g0 + tid] = s[unsafe_offset=tid]
+    w[unsafe_offset=g0 + tid + TG] = s[unsafe_offset=tid + TG]
 
 
 def _blocks(total: Int, bs: Int) -> Int:

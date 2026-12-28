@@ -174,19 +174,19 @@ def _host_run(dst: Int, parts: List[Int], offsets: List[Int], tensors: Int, repl
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for j in range(tensors):  # driver-loop: over the parameter tensors this task's range meets
-            var a = max(lo, op[j])
-            var b = min(hi, op[j + 1])
+            var a = max(lo, op[unsafe_offset=j])
+            var b = min(hi, op[unsafe_offset=j + 1])
             for k in range(a, b):  # parallel: this task's elements of tensor j
-                var at = k - op[j]
+                var at = k - op[unsafe_offset=j]
                 if form == ALL_REDUCE_FOLD:
-                    var acc = identical_div(_UF32(unsafe_from_address=pp[j])[at], world)
+                    var acc = identical_div(_UF32(unsafe_from_address=pp[unsafe_offset=j])[unsafe_offset=at], world)
                     for r in range(1, replicas):  # driver-loop: over this element's replicas in ascending rank
-                        var q = identical_div(_UF32(unsafe_from_address=pp[r * tensors + j])[at], world)
+                        var q = identical_div(_UF32(unsafe_from_address=pp[unsafe_offset=r * tensors + j])[unsafe_offset=at], world)
                         acc = ordered_fold_step(acc, q)
-                    dp[k] = acc
+                    dp[unsafe_offset=k] = acc
                 else:
                     for r in range(replicas):  # driver-loop: over this element's replicas in ascending rank
-                        dp[r * n + k] = identical_div(_UF32(unsafe_from_address=pp[r * tensors + j])[at], world)
+                        dp[unsafe_offset=r * n + k] = identical_div(_UF32(unsafe_from_address=pp[unsafe_offset=r * tensors + j])[unsafe_offset=at], world)
     host_parallelize(_part, (n + chunk - 1) // chunk)
     _ = len(parts)
     _ = len(offsets)
@@ -227,34 +227,34 @@ def all_reduce_run(mut s: AllReduceDevices, plan: DevicePlan, dst: Int, parts: L
         def _rank(rank: Int) {imm cp, imm sp, imm op_, imm fp, imm firsts, imm counts, imm pp, imm offp,
                                imm tensors, imm replicas, imm n, imm w, imm form, imm dst}:
             try:
-                var first = firsts[rank]
-                var count = counts[rank]
+                var first = firsts[unsafe_offset=rank]
+                var count = counts[unsafe_offset=rank]
                 if count == 0:
                     return
                 var end = first + count
                 # this rank's columns of every replica go straight from the caller's tensors into its stage
                 for r in range(replicas):  # driver-loop: over the replicas in ascending rank
                     for j in range(tensors):  # driver-loop: over the parameter tensors this rank's columns meet
-                        var lo = max(first, offp[j])
-                        var hi = min(end, offp[j + 1])
+                        var lo = max(first, offp[unsafe_offset=j])
+                        var hi = min(end, offp[unsafe_offset=j + 1])
                         if lo < hi:
-                            var view = sp[rank].create_sub_buffer[DType.float32](r * count + (lo - first), hi - lo)
-                            cp[rank].enqueue_copy(dst_buf=view, src_ptr=_UF32(unsafe_from_address=pp[r * tensors + j]) + (lo - offp[j]))
+                            var view = sp[unsafe_offset=rank].create_sub_buffer[DType.float32](r * count + (lo - first), hi - lo)
+                            cp[unsafe_offset=rank].enqueue_copy(dst_buf=view, src_ptr=_UF32(unsafe_from_address=pp[unsafe_offset=r * tensors + j]).unsafe_offset(lo - offp[unsafe_offset=j]))
                             _ = view^
-                all_reduce_launch(cp[rank], op_[rank], sp[rank], replicas, count, w, form)
+                all_reduce_launch(cp[unsafe_offset=rank], op_[unsafe_offset=rank], sp[unsafe_offset=rank], replicas, count, w, form)
                 if form == ALL_REDUCE_FOLD:
-                    var out = op_[rank].create_sub_buffer[DType.float32](0, count)
-                    cp[rank].enqueue_copy(dst_ptr=_UF32(unsafe_from_address=dst) + first, src_buf=out)
-                    cp[rank].synchronize()
+                    var out = op_[unsafe_offset=rank].create_sub_buffer[DType.float32](0, count)
+                    cp[unsafe_offset=rank].enqueue_copy(dst_ptr=_UF32(unsafe_from_address=dst).unsafe_offset(first), src_buf=out)
+                    cp[unsafe_offset=rank].synchronize()
                     _ = out^
                 else:
                     for r in range(replicas):  # driver-loop: over the replicas' quotient rows
-                        var out = op_[rank].create_sub_buffer[DType.float32](r * count, count)
-                        cp[rank].enqueue_copy(dst_ptr=_UF32(unsafe_from_address=dst) + r * n + first, src_buf=out)
+                        var out = op_[unsafe_offset=rank].create_sub_buffer[DType.float32](r * count, count)
+                        cp[unsafe_offset=rank].enqueue_copy(dst_ptr=_UF32(unsafe_from_address=dst).unsafe_offset(r * n).unsafe_offset(first), src_buf=out)
                         _ = out^
-                    cp[rank].synchronize()
+                    cp[unsafe_offset=rank].synchronize()
             except:
-                fp[rank] = 1
+                fp[unsafe_offset=rank] = 1
         host_parallelize(_rank, devices)
         for rank in range(devices):  # driver-loop: over the plan's ranks (failure propagation)
             if s.failures[rank] != 0:

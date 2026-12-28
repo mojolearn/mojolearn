@@ -71,40 +71,40 @@ def ds_words(method: Int, n: Int) -> Int:
 def ds_keep[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, moved: Bool, tl: Float32, y_at: Int, row: FPtr):
     """The interpolant of the step that has just ended at tl, into `row`; `moved` False: no step (t0 = tf), y itself."""
     var n = o.n
-    var c = row + DS_HEAD
+    var c = row.unsafe_offset(DS_HEAD)
     for k in range(ds_words(M, n)):
-        row[k] = Float32(0)
-    row[DS_OLD] = o.t_old if moved else tl
-    row[DS_T] = tl
-    row[DS_H] = Float32(1)
-    row[DS_MOST] = Float32(ds_rows(M))
+        row[unsafe_offset=k] = Float32(0)
+    row[unsafe_offset=DS_OLD] = o.t_old if moved else tl
+    row[unsafe_offset=DS_T] = tl
+    row[unsafe_offset=DS_H] = Float32(1)
+    row[unsafe_offset=DS_MOST] = Float32(ds_rows(M))
     if not moved:
         for i in range(n):
-            c[i] = ws[y_at + i]
+            c[unsafe_offset=i] = ws[unsafe_offset=y_at + i]
         return
-    row[DS_FROM] = o.t_old
-    row[DS_H] = o.h_prev
+    row[unsafe_offset=DS_FROM] = o.t_old
+    row[unsafe_offset=DS_H] = o.h_prev
     comptime if M == IVP_METHOD_LSODA:
-        row[DS_NEXT] = Float32(1)
-        row[DS_FROM] = o.t
-        row[DS_ROWS] = Float32(lsoda_step_rows(o, ws, c, row + DS_H))
+        row[unsafe_offset=DS_NEXT] = Float32(1)
+        row[unsafe_offset=DS_FROM] = o.t
+        row[unsafe_offset=DS_ROWS] = Float32(lsoda_step_rows(o, ws, c, row.unsafe_offset(DS_H)))
     elif M == PK_METHOD_BDF:
-        row[DS_KIND] = Float32(DS_NEWTON)
-        row[DS_NEXT] = Float32(1)
-        row[DS_FROM] = o.t
-        row[DS_H] = o.h_abs
-        row[DS_ROWS] = Float32(o.order)
+        row[unsafe_offset=DS_KIND] = Float32(DS_NEWTON)
+        row[unsafe_offset=DS_NEXT] = Float32(1)
+        row[unsafe_offset=DS_FROM] = o.t
+        row[unsafe_offset=DS_H] = o.h_abs
+        row[unsafe_offset=DS_ROWS] = Float32(o.order)
         for k in range((1 + o.order) * n):
-            c[k] = ws[o.dd + k]
+            c[unsafe_offset=k] = ws[unsafe_offset=o.dd + k]
     else:
         for i in range(n):
-            c[i] = ws[o.yo + i]
-        row[DS_ROWS] = Float32(ds_rows(M))
+            c[unsafe_offset=i] = ws[unsafe_offset=o.yo + i]
+        row[unsafe_offset=DS_ROWS] = Float32(ds_rows(M))
         comptime if M == PK_METHOD_DOP853 or M == PK_METHOD_RADAU:
             for k in range(ds_rows(M) * n):
-                c[n + k] = ws[o.dd + k]
+                c[unsafe_offset=n + k] = ws[unsafe_offset=o.dd + k]
             comptime if M == PK_METHOD_DOP853:
-                row[DS_KIND] = Float32(DS_TURNS)
+                row[unsafe_offset=DS_KIND] = Float32(DS_TURNS)
         else:
             comptime stages = 7 if M == PK_METHOD_RK45 else 4
             var at = pb + 2 * n + ode_tab_dense(PK_METHOD_RK23, 4)
@@ -116,55 +116,55 @@ def ds_keep[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, moved: Bool, tl: Flo
                         comptime if M == PK_METHOD_RK45:
                             w = _dp_p(s, j)
                         else:
-                            w = prm[at + 3 * s + j]
-                        acc = pk_fma(ws[o.k + s * n + i], w, acc)
-                    c[(1 + j) * n + i] = pk_m(o.h_prev, acc)
+                            w = prm[unsafe_offset=at + 3 * s + j]
+                        acc = pk_fma(ws[unsafe_offset=o.k + s * n + i], w, acc)
+                    c[unsafe_offset=(1 + j) * n + i] = pk_m(o.h_prev, acc)
 
 
 @always_inline
 def _value(row: PF, n: Int, i: Int, tl: Float32) -> Float32:
     """Component i of a step's interpolant at tl."""
-    var c = row + DS_HEAD
-    var rows = Int(row[DS_ROWS])
-    var h = row[DS_H]
-    var kind = Int(row[DS_KIND])
+    var c = row.unsafe_offset(DS_HEAD)
+    var rows = Int(row[unsafe_offset=DS_ROWS])
+    var h = row[unsafe_offset=DS_H]
+    var kind = Int(row[unsafe_offset=DS_KIND])
     if kind == DS_NEWTON:
-        var acc = c[i]
+        var acc = c[unsafe_offset=i]
         var p = Float32(1)
         for j in range(rows):
-            var back = pk_s(row[DS_FROM], pk_m(h, Float32(j)))
+            var back = pk_s(row[unsafe_offset=DS_FROM], pk_m(h, Float32(j)))
             p = pk_m(p, pk_q(pk_s(tl, back), pk_m(h, Float32(1 + j))))
-            acc = pk_fma(c[(1 + j) * n + i], p, acc)
+            acc = pk_fma(c[unsafe_offset=(1 + j) * n + i], p, acc)
         return acc
-    var x = pk_q(pk_s(tl, row[DS_FROM]), h)
+    var x = pk_q(pk_s(tl, row[unsafe_offset=DS_FROM]), h)
     var acc = Float32(0)
     if kind == DS_TURNS:
         var x1 = pk_s(Float32(1), x)
         for r in range(rows):  # the rows, last to first, by x and 1 - x in turn
-            acc = pk_m(pk_a(acc, c[(rows - r) * n + i]), x if r % 2 == 0 else x1)
-        return pk_a(acc, c[i])
+            acc = pk_m(pk_a(acc, c[unsafe_offset=(rows - r) * n + i]), x if r % 2 == 0 else x1)
+        return pk_a(acc, c[unsafe_offset=i])
     for j in range(rows, -1, -1):
-        acc = pk_fma(acc, x, c[j * n + i])
+        acc = pk_fma(acc, x, c[unsafe_offset=j * n + i])
     return acc
 
 
 @always_inline
 def dense_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The state at time t of the call, a component a row of s."""
-    var n = Int(q[DQ_N])
-    var steps = Int(q[DQ_STEPS])
-    var width = Int(q[DQ_WIDTH])
-    var count = Int(q[DQ_COUNT])
-    var tl = a[steps * width + t]
-    var next = a[DS_NEXT] != Float32(0)
+    var n = Int(q[unsafe_offset=DQ_N])
+    var steps = Int(q[unsafe_offset=DQ_STEPS])
+    var width = Int(q[unsafe_offset=DQ_WIDTH])
+    var count = Int(q[unsafe_offset=DQ_COUNT])
+    var tl = a[unsafe_offset=steps * width + t]
+    var next = a[unsafe_offset=DS_NEXT] != Float32(0)
     var lo = 0
     var hi = steps - 1
     while lo < hi:  # the first step that ends at tl or later (`next`: later)
         var mid = (lo + hi) // 2
-        var end = a[mid * width + DS_T]
+        var end = a[unsafe_offset=mid * width + DS_T]
         if end > tl or (end == tl and not next):
             hi = mid
         else:
             lo = mid + 1
     for i in range(n):
-        s[i * count + t] = _value(a + lo * width, n, i, tl)
+        s[unsafe_offset=i * count + t] = _value(a.unsafe_offset(lo * width), n, i, tl)

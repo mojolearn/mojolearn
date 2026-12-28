@@ -100,11 +100,11 @@ def host_unique_inverse(
         var rp = _U32P(unsafe_from_address=row_at)
         var stop = min(n, (unit + 1) * _UI_CHUNK)
         for i in range(unit * _UI_CHUNK, stop):  # native data loop (not a driver loop): labels of one key run
-            var b = sp[i]
+            var b = sp[unsafe_offset=i]
             if label_is_nan(b, kind):
-                _INTP(unsafe_from_address=nan_at)[unit] = 1
-            kp[i] = label_sort_key(b, kind)
-            rp[i] = UInt32(i)
+                _INTP(unsafe_from_address=nan_at)[unsafe_offset=unit] = 1
+            kp[unsafe_offset=i] = label_sort_key(b, kind)
+            rp[unsafe_offset=i] = UInt32(i)
     host_parallelize(keyed, units, 8 * n)  # (every pass over the labels here: a few loads, a test, a store or two)
     for u in range(units):  # driver-loop: over the key runs (one NaN flag each)
         if nan_runs[u] != 0:
@@ -122,12 +122,12 @@ def host_unique_inverse(
         var in_k = cur_k
         def count(unit: Int) {imm n, imm shift, imm in_k, imm hist_at}:
             var kp = _U64P(unsafe_from_address=in_k)
-            var hp = _INTP(unsafe_from_address=hist_at) + unit * 256
+            var hp = _INTP(unsafe_from_address=hist_at).unsafe_offset(unit * 256)
             for d in range(256):  # driver-loop: over the 256 digit counters of one run
-                hp[d] = 0
+                hp[unsafe_offset=d] = 0
             var stop = min(n, (unit + 1) * _UI_CHUNK)
             for i in range(unit * _UI_CHUNK, stop):  # native data loop (not a driver loop): labels of one count run
-                hp[Int((kp[i] >> shift) & UInt64(255))] += 1
+                hp[unsafe_offset=Int((kp[unsafe_offset=i] >> shift) & UInt64(255))] += 1
         host_parallelize(count, units, 4 * n)
         var single = False
         for d in range(256):  # driver-loop: over the 256 digits (their totals)
@@ -153,14 +153,14 @@ def host_unique_inverse(
             var rp = _U32P(unsafe_from_address=in_r)
             var ok = _U64P(unsafe_from_address=out_k)
             var orr = _U32P(unsafe_from_address=out_r)
-            var hp = _INTP(unsafe_from_address=hist_at) + unit * 256
+            var hp = _INTP(unsafe_from_address=hist_at).unsafe_offset(unit * 256)
             var stop = min(n, (unit + 1) * _UI_CHUNK)
             for i in range(unit * _UI_CHUNK, stop):  # native data loop (not a driver loop): labels of one scatter run, in row order (stable)
-                var d = Int((kp[i] >> shift) & UInt64(255))
-                var dst = hp[d]
-                hp[d] = dst + 1
-                ok[dst] = kp[i]
-                orr[dst] = rp[i]
+                var d = Int((kp[unsafe_offset=i] >> shift) & UInt64(255))
+                var dst = hp[unsafe_offset=d]
+                hp[unsafe_offset=d] = dst + 1
+                ok[unsafe_offset=dst] = kp[unsafe_offset=i]
+                orr[unsafe_offset=dst] = rp[unsafe_offset=i]
         host_parallelize(scatter, units, 8 * n)
         alt_k = cur_k
         alt_r = cur_r
@@ -176,9 +176,9 @@ def host_unique_inverse(
         var c = 0
         var stop = min(n, (unit + 1) * _UI_CHUNK)
         for j in range(unit * _UI_CHUNK, stop):  # native data loop (not a driver loop): sorted positions of one flag run
-            if j == 0 or kp[j] != kp[j - 1]:
+            if j == 0 or kp[unsafe_offset=j] != kp[unsafe_offset=j - 1]:
                 c += 1
-        _INTP(unsafe_from_address=base_at)[unit] = c
+        _INTP(unsafe_from_address=base_at)[unsafe_offset=unit] = c
     host_parallelize(flags, units, 4 * n)
     var scan = 0
     for u in range(units):  # driver-loop: over the flag runs, exclusive prefix
@@ -193,15 +193,15 @@ def host_unique_inverse(
         var sp = _U64P(unsafe_from_address=src_at)
         var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
         var clp = _U64P(unsafe_from_address=classes_at)
-        var running = _INTP(unsafe_from_address=base_at)[unit]
+        var running = _INTP(unsafe_from_address=base_at)[unsafe_offset=unit]
         var stop = min(n, (unit + 1) * _UI_CHUNK)
         for j in range(unit * _UI_CHUNK, stop):  # native data loop (not a driver loop): sorted positions of one emit run
-            var flag = 1 if j == 0 or kp[j] != kp[j - 1] else 0
+            var flag = 1 if j == 0 or kp[unsafe_offset=j] != kp[unsafe_offset=j - 1] else 0
             var cls = running + flag - 1
-            var r = Int(rp[j])
-            cp[r] = Int32(cls)
+            var r = Int(rp[unsafe_offset=j])
+            cp[unsafe_offset=r] = Int32(cls)
             if flag == 1:
-                clp[cls] = sp[r]
+                clp[unsafe_offset=cls] = sp[unsafe_offset=r]
             running += flag
     host_parallelize(emit, units, 8 * n)
     _ = key^  # the buffers above are read and written through their addresses

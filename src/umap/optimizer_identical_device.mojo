@@ -854,7 +854,7 @@ def umap_sparse_graph_to_device(
     var h_idx = ctx.enqueue_create_host_buffer[DType.uint32](cap)
     var h_val = ctx.enqueue_create_host_buffer[DType.float32](cap)
     ctx.synchronize()
-    unsafe_memcpy(dest=h_off.unsafe_ptr(), src=offsets.unsafe_ptr().bitcast[Int64](), count=n + 1)
+    unsafe_memcpy(dest=h_off.unsafe_ptr(), src=offsets.unsafe_ptr().unsafe_bitcast[Int64](), count=n + 1)
     if nnz > 0:
         unsafe_memcpy(dest=h_idx.unsafe_ptr(), src=indices.unsafe_ptr(), count=nnz)
         unsafe_memcpy(dest=h_val.unsafe_ptr(), src=values.unsafe_ptr(), count=nnz)
@@ -1137,7 +1137,7 @@ def umap_positive_coo_device(
     var h_idx = ctx.enqueue_create_host_buffer[DType.uint32](cap)
     var h_val = ctx.enqueue_create_host_buffer[DType.float32](cap)
     ctx.synchronize()
-    unsafe_memcpy(dest=h_off.unsafe_ptr(), src=offsets.unsafe_ptr().bitcast[Int64](), count=n + 1)
+    unsafe_memcpy(dest=h_off.unsafe_ptr(), src=offsets.unsafe_ptr().unsafe_bitcast[Int64](), count=n + 1)
     if nnz > 0:
         unsafe_memcpy(dest=h_idx.unsafe_ptr(), src=indices.unsafe_ptr(), count=nnz)
         unsafe_memcpy(dest=h_val.unsafe_ptr(), src=values.unsafe_ptr(), count=nnz)

@@ -32,7 +32,7 @@ def f64_words_widen(dst_at: Int, src_at: Int, count: Int):
 
     def task(t: Int) {imm dst, imm src, imm chunk, imm count}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words
-            dst[i] = Float64(src[i])
+            dst[unsafe_offset=i] = Float64(src[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -48,6 +48,6 @@ def f64_words_narrow(dst_at: Int, src_at: Int, count: Int):
 
     def task(t: Int) {imm dst, imm src, imm chunk, imm count}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words
-            dst[i] = Float32(src[i])
+            dst[unsafe_offset=i] = Float32(src[unsafe_offset=i])
 
     host_parallelize(task, tasks)

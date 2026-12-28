@@ -9,4 +9,4 @@ diff --git a/survx/aj.mojo b/survx/aj.mojo
 +            b = ddiv(dmul(dmul(lag, lag), dmul(k, dsub(nn, k))), n2)  # SABOTAGE survx-aj-variance (lane nf-survx): n^2 for n^3
              c = ddiv(dmul(lag, k), n2)
      var row = s * AJ_VAR_COLUMNS
-     dst[row] = a
+     dst[unsafe_offset=row] = a

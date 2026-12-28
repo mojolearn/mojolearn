@@ -151,7 +151,7 @@ def neighbor_leaf_import(mut search: NeighborSearch, estimator: String, address:
     if words != 1 or address == 0:
         raise Error("ValueError: mojolearn: the model bytes hold " + estimator + "'s leaf_size as " + String(words)
             + " words; one int32 word expected")
-    var leaf = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[0])
+    var leaf = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=0])
     if leaf < 1:
         raise Error("ValueError: mojolearn: the model bytes hold " + estimator + "'s leaf_size as " + String(leaf)
             + "; it is at least 1")

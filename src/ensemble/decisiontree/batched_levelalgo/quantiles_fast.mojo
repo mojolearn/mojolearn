@@ -113,7 +113,7 @@ def fast_quantiles_fused_kernel(
             else:
                 v = data.unsafe_load(col * nr + r)
             key = float_to_sortable(bitcast[DType.uint32](v))
-        keys[i] = key
+        keys[unsafe_offset=i] = key
         i += nt
     barrier()
 
@@ -125,11 +125,11 @@ def fast_quantiles_fused_kernel(
             var t = tid
             while t < p // 2:
                 var a_i = 2 * j * (t // j) + (t % j)
-                var a = keys[a_i]
-                var b = keys[a_i + j]
+                var a = keys[unsafe_offset=a_i]
+                var b = keys[unsafe_offset=a_i + j]
                 if (a > b) == ((a_i & k) == 0):
-                    keys[a_i] = b
-                    keys[a_i + j] = a
+                    keys[unsafe_offset=a_i] = b
+                    keys[unsafe_offset=a_i + j] = a
                 t += nt
             barrier()
             j //= 2
@@ -147,39 +147,39 @@ def fast_quantiles_fused_kernel(
     var prev = Float32(0.0)
     if b0 > 0 and b0 < nb:
         prev = bitcast[DType.float32](
-            sortable_to_float(keys[quantile_bin_index_exact(b0 - 1, sc, nb)])
+            sortable_to_float(keys[unsafe_offset=quantile_bin_index_exact(b0 - 1, sc, nb)])
         )
     var bb = b0
     while bb < b1:
         var v = bitcast[DType.float32](
-            sortable_to_float(keys[quantile_bin_index_exact(bb, sc, nb)])
+            sortable_to_float(keys[unsafe_offset=quantile_bin_index_exact(bb, sc, nb)])
         )
         if bb == 0 or v != prev:
             cnt += 1
         prev = v
         bb += 1
-    sums[tid] = Int32(cnt)
+    sums[unsafe_offset=tid] = Int32(cnt)
     barrier()
     var off = 1
     while off < nt:
         var add = Int32(0)
         if tid >= off:
-            add = sums[tid - off]
+            add = sums[unsafe_offset=tid - off]
         barrier()
-        sums[tid] = sums[tid] + add
+        sums[unsafe_offset=tid] = sums[unsafe_offset=tid] + add
         barrier()
         off *= 2
-    var w = Int(sums[tid]) - cnt
-    var total = Int(sums[nt - 1])
+    var w = Int(sums[unsafe_offset=tid]) - cnt
+    var total = Int(sums[unsafe_offset=nt - 1])
     var col_q = col * nb
     if b0 > 0 and b0 < nb:
         prev = bitcast[DType.float32](
-            sortable_to_float(keys[quantile_bin_index_exact(b0 - 1, sc, nb)])
+            sortable_to_float(keys[unsafe_offset=quantile_bin_index_exact(b0 - 1, sc, nb)])
         )
     bb = b0
     while bb < b1:
         var v = bitcast[DType.float32](
-            sortable_to_float(keys[quantile_bin_index_exact(bb, sc, nb)])
+            sortable_to_float(keys[unsafe_offset=quantile_bin_index_exact(bb, sc, nb)])
         )
         if bb == 0 or v != prev:
             quantiles.unsafe_store(col_q + w, v)
@@ -224,19 +224,19 @@ def fast_quantiles_gather_kernel(
             cnt += 1
         prev = v
         bb += 1
-    sums[tid] = Int32(cnt)
+    sums[unsafe_offset=tid] = Int32(cnt)
     barrier()
     var off = 1
     while off < nt:
         var add = Int32(0)
         if tid >= off:
-            add = sums[tid - off]
+            add = sums[unsafe_offset=tid - off]
         barrier()
-        sums[tid] = sums[tid] + add
+        sums[unsafe_offset=tid] = sums[unsafe_offset=tid] + add
         barrier()
         off *= 2
-    var w = Int(sums[tid]) - cnt
-    var total = Int(sums[nt - 1])
+    var w = Int(sums[unsafe_offset=tid]) - cnt
+    var total = Int(sums[unsafe_offset=nt - 1])
     var col_q = col * nb
     if b0 > 0 and b0 < nb:
         prev = sorted_data.unsafe_load(col_d + quantile_bin_index_exact(b0 - 1, sc, nb))

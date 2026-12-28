@@ -477,14 +477,14 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
     `lbfgs_coop_steps` is this loop statement for statement (its elementwise
     updates are per coordinate, its gradient maximum is order-free)."""
     var g = w
-    var dvec = g + P
-    var thn = dvec + P
-    var gn = thn + P
-    var q = gn + P
-    var sm = q + P
-    var ym = sm + MEM * P
-    var rho = ym + MEM * P
-    var al = rho + MEM
+    var dvec = g.unsafe_offset(P)
+    var thn = dvec.unsafe_offset(P)
+    var gn = thn.unsafe_offset(P)
+    var q = gn.unsafe_offset(P)
+    var sm = q.unsafe_offset(P)
+    var ym = sm.unsafe_offset(MEM * P)
+    var rho = ym.unsafe_offset(MEM * P)
+    var al = rho.unsafe_offset(MEM)
     var f = s.f
     var npairs = s.npairs
     var head = s.head
@@ -506,16 +506,16 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
         var idx = head
         for _ in range(npairs):
             idx = (idx - 1 + MEM) % MEM
-            var aa = mul(ld(rho, idx), _dotx[COOP](sm + idx * P, q, P))
+            var aa = mul(ld(rho, idx), _dotx[COOP](sm.unsafe_offset(idx * P), q, P))
             st(al, idx, aa)
             for i in range(P):
-                st(q, i, sub(ld(q, i), mul(aa, ld(ym + idx * P, i))))
+                st(q, i, sub(ld(q, i), mul(aa, ld(ym.unsafe_offset(idx * P), i))))
         var gamma = Float32(1.0)
         if npairs > 0:
             var last = (head - 1 + MEM) % MEM
-            var yy = _dotx[COOP](ym + last * P, ym + last * P, P)
+            var yy = _dotx[COOP](ym.unsafe_offset(last * P), ym.unsafe_offset(last * P), P)
             if yy > Float32(0.0):
-                gamma = div(_dotx[COOP](sm + last * P, ym + last * P, P), yy)
+                gamma = div(_dotx[COOP](sm.unsafe_offset(last * P), ym.unsafe_offset(last * P), P), yy)
         else:
             var gg = ftz(identical_sqrt(_dotx[COOP](g, g, P)))
             if gg > Float32(1.0):
@@ -525,10 +525,10 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
         var start = (head - npairs + MEM) % MEM
         idx = start
         for _ in range(npairs):
-            var bb = mul(ld(rho, idx), _dotx[COOP](ym + idx * P, q, P))
+            var bb = mul(ld(rho, idx), _dotx[COOP](ym.unsafe_offset(idx * P), q, P))
             var coef = sub(ld(al, idx), bb)
             for i in range(P):
-                st(q, i, fma3(coef, ld(sm + idx * P, i), ld(q, i)))
+                st(q, i, fma3(coef, ld(sm.unsafe_offset(idx * P), i), ld(q, i)))
             idx = (idx + 1) % MEM
         for i in range(P):
             st(dvec, i, -ld(q, i))
@@ -562,8 +562,8 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
         if sy > Float32(1e-12):
             var slot = head
             for i in range(P):
-                st(sm + slot * P, i, ld(q, i))
-                st(ym + slot * P, i, ld(dvec, i))
+                st(sm.unsafe_offset(slot * P), i, ld(q, i))
+                st(ym.unsafe_offset(slot * P), i, ld(dvec, i))
             st(rho, slot, div(Float32(1.0), sy))
             head = (head + 1) % MEM
             if npairs < MEM:
@@ -626,11 +626,11 @@ def op_prophet_fit(t: Int, a: Args):
     var K = a.i1
     var S = a.i2
     var P = 3 + S + K
-    var sc = a.p7 + t * a.i4
+    var sc = a.p7.unsafe_offset(t * a.i4)
     var ys = sc
-    var th = ys + N
-    var w = th + P
-    var y = a.p0 + t * N
+    var th = ys.unsafe_offset(N)
+    var w = th.unsafe_offset(P)
+    var y = a.p0.unsafe_offset(t * N)
     var scale = Float32(0.0)
     var constant = True  # PROPHET_CONSTANT_LOG_SIGMA
     var y_first = ld(y, 0)
@@ -660,7 +660,7 @@ def op_prophet_fit(t: Int, a: Args):
         st(th, 2 + S, PROPHET_CONSTANT_LOG_SIGMA)
     for j in range(P):
         st(a.p5, t * P + j, ld(th, j))
-    var info = a.p6 + t * 4
+    var info = a.p6.unsafe_offset(t * 4)
     st(info, 0, scale)
     st(info, 1, r[0])
     st(info, 2, Float32(r[1]))
@@ -677,7 +677,7 @@ def op_prophet_predict(t: Int, a: Args):
     var P = 3 + S + K
     var b = t // M
     var i = t - b * M
-    var th = a.p0 + b * P
+    var th = a.p0.unsafe_offset(b * P)
     var ti = ld(a.p2, i)
     var tr = fma3(ld(th, 0), ti, ld(th, 1))
     for j in range(S):

@@ -73,8 +73,8 @@ def precision_recall_curve_run(
     m = result[1]
     var curve = result[0].unsafe_ptr()
     unsafe_memcpy(dest=precision, src=curve, count=m + 1)
-    unsafe_memcpy(dest=recall, src=curve + (n + 1), count=m + 1)
-    unsafe_memcpy(dest=thresholds, src=curve + 2 * (n + 1), count=m)
+    unsafe_memcpy(dest=recall, src=curve.unsafe_offset(n + 1), count=m + 1)
+    unsafe_memcpy(dest=thresholds, src=curve.unsafe_offset(2 * (n + 1)), count=m)
     _ = len(result[0])
     return m
 

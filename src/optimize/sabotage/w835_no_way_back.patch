@@ -5,7 +5,7 @@ diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
              other = swap
          else:
              comptime if HOW == HOW_KEPT:  # back at x (module note)
--                kept_learn(work, n, last, x, g, qs, last + 2 * n, fresh)
+-                kept_learn(work, n, last, x, g, qs, last.unsafe_offset(2 * n), fresh)
 +                pass  # SABOTAGE (w835-no-way-back): the matrix is not updated on the way back from a refused step
      comptime if HOW == HOW_DIFFERENCE:
          njev += nhev * difference_gradients(scheme)

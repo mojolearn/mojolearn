@@ -115,7 +115,7 @@ def _reversed_columns[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: 
     for t in range(cols):  # driver-loop: over the Gram's eigenpairs (model structure: n_features)
         var j = cols - 1 - t
         for i in range(rows):  # small-loop(rows of a features x features eigenvector matrix): one word each
-            dst[i * cols + t] = src[i * cols + j]
+            dst[unsafe_offset=i * cols + t] = src[unsafe_offset=i * cols + j]
     return out
 
 

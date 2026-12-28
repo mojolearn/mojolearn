@@ -69,23 +69,23 @@ def points_item[op: Origin, ox: Origin, oy: Origin, //, FORM: Int, MODE: Int](
     var aty = 0
     for back in range(rank - 1):  # the axes but the last, the last of them first (at most 7)
         var k = rank - 2 - back
-        var extent = Int(plan[k])
+        var extent = Int(plan[unsafe_offset=k])
         var at = left % extent
         left //= extent
-        atx += at * Int(plan[rank + k])
-        aty += at * Int(plan[2 * rank + k])
-    var stepx = Int(plan[2 * rank - 1])
-    var stepy = Int(plan[3 * rank - 1])
+        atx += at * Int(plan[unsafe_offset=rank + k])
+        aty += at * Int(plan[unsafe_offset=2 * rank + k])
+    var stepx = Int(plan[unsafe_offset=2 * rank - 1])
+    var stepy = Int(plan[unsafe_offset=3 * rank - 1])
     var total = D64_ZERO
     for k in range(d):  # the coordinates, in order
-        var x = xs[atx + k * stepx]
+        var x = xs[unsafe_offset=atx + k * stepx]
         var gap = D64_ZERO
         comptime if FORM == POINTS_PAIR:
-            gap = dabs(dsub(ys[aty + k * stepy], x))
+            gap = dabs(dsub(ys[unsafe_offset=aty + k * stepy], x))
         elif FORM == POINTS_BOX_NEAR:
-            gap = dabs(_greater(D64_ZERO, _greater(dsub(ys[k * stepy], x), dsub(x, ys[Int(plan[rank - 1]) + k * stepy]))))
+            gap = dabs(_greater(D64_ZERO, _greater(dsub(ys[unsafe_offset=k * stepy], x), dsub(x, ys[unsafe_offset=Int(plan[unsafe_offset=rank - 1]) + k * stepy]))))
         else:
-            gap = dabs(_greater(dsub(ys[Int(plan[rank - 1]) + k * stepy], x), dsub(x, ys[k * stepy])))
+            gap = dabs(_greater(dsub(ys[unsafe_offset=Int(plan[unsafe_offset=rank - 1]) + k * stepy], x), dsub(x, ys[unsafe_offset=k * stepy])))
         comptime if MODE == POINTS_GREATEST:
             if dgt(gap, total) or disnan(gap):
                 total = gap
@@ -109,7 +109,7 @@ def points_kernel[FORM: Int, MODE: Int](
 ):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(count):
-        dst[i] = points_item[FORM, MODE](i, Int(rank), Int(d), p, inverse, root != 0, plan, xs, ys)
+        dst[unsafe_offset=i] = points_item[FORM, MODE](i, Int(rank), Int(d), p, inverse, root != 0, plan, xs, ys)
 
 
 #: which of a run's words are device memory (lane w891; core/device_lent.mojo): the first array, the second, the answer
@@ -149,7 +149,7 @@ def _points_run[FORM: Int, MODE: Int](
         var pd = _HostU64(unsafe_from_address=dst)
 
         def one(i: Int) {imm pp, imm px, imm py, imm pd, imm rank, imm d, imm p, imm inverse, imm root}:
-            pd[i] = points_item[FORM, MODE](i, rank, d, p, inverse, root, pp, px, py)
+            pd[unsafe_offset=i] = points_item[FORM, MODE](i, rank, d, p, inverse, root, pp, px, py)
 
         host_items(one, count, count * max(d, 1) * 4)
 
@@ -204,13 +204,13 @@ def hausdorff_row[ou: Origin, ov: Origin, on: MutOrigin, ow: MutOrigin, //](
     for j in range(m):  # the rows of v
         var total = D64_ZERO
         for k in range(d):
-            var gap = dsub(u[i * d + k], v[j * d + k])
+            var gap = dsub(u[unsafe_offset=i * d + k], v[unsafe_offset=j * d + k])
             total = dadd(total, dmul(gap, gap))
         if j == 0 or dlt(total, least):
             least = total
             at = j
-    nearest[i] = least
-    which[i] = Int32(at)
+    nearest[unsafe_offset=i] = least
+    which[unsafe_offset=i] = Int32(at)
 
 
 @always_inline
@@ -220,9 +220,9 @@ def hausdorff_part[on: Origin, ob: MutOrigin, //](
     """Block b of u's rows: the one farthest from its nearest row of v."""
     var far = b * HAUSDORFF_BLOCK
     for i in range(far + 1, min(n, (b + 1) * HAUSDORFF_BLOCK)):  # the block's rows
-        if dgt(nearest[i], nearest[far]):
+        if dgt(nearest[unsafe_offset=i], nearest[unsafe_offset=far]):
             far = i
-    best[b] = Int32(far)
+    best[unsafe_offset=b] = Int32(far)
 
 
 @always_inline
@@ -232,14 +232,14 @@ def hausdorff_last[on: Origin, ow: Origin, ob: MutOrigin, oa: MutOrigin, //](
 ):
     """The blocks' rows: the farthest of all. `answer`: the square of its distance; best[blocks], best[blocks + 1]: the
     row of u and its nearest row of v."""
-    var far = Int(best[0])
+    var far = Int(best[unsafe_offset=0])
     for b in range(1, blocks):  # the blocks, in order
-        var other = Int(best[b])
-        if dgt(nearest[other], nearest[far]):
+        var other = Int(best[unsafe_offset=b])
+        if dgt(nearest[unsafe_offset=other], nearest[unsafe_offset=far]):
             far = other
-    answer[0] = dcanon(nearest[far])
-    best[blocks] = Int32(far)
-    best[blocks + 1] = which[far]
+    answer[unsafe_offset=0] = dcanon(nearest[unsafe_offset=far])
+    best[unsafe_offset=blocks] = Int32(far)
+    best[unsafe_offset=blocks + 1] = which[unsafe_offset=far]
 
 
 def hausdorff_row_kernel(n: Int64, m: Int64, d: Int32, u: _U64P, v: _U64P, nearest: _U64P, which: _I32P):
@@ -330,13 +330,13 @@ def slerp_item[ot: Origin, of: Origin, oa: Origin, od: MutOrigin, //](
     """Point i of the arc; `still`: the arc's two ends are one point, which is every point of it whatever t says."""
     if still:
         for k in range(d):  # the point's coordinates
-            dst[i * d + k] = first[k]
+            dst[unsafe_offset=i * d + k] = first[unsafe_offset=k]
         return
-    var both = sx_sincos(dmul(t[i], angle))
+    var both = sx_sincos(dmul(t[unsafe_offset=i], angle))
     var s = ddiv(both[0], size)
     var c = both[1]
     for k in range(d):  # the point's coordinates
-        dst[i * d + k] = dcanon(dadd(dmul(first[k], c), dmul(across[k], s)))
+        dst[unsafe_offset=i * d + k] = dcanon(dadd(dmul(first[unsafe_offset=k], c), dmul(across[unsafe_offset=k], s)))
 
 
 def slerp_kernel(

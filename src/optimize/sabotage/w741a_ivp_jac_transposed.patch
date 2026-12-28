@@ -5,8 +5,8 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
                  rows = um_ref(rows, own, um_header(rows, UH_OUT))
              for k in range(n):
                  for i in range(n):
--                    ws[j_at + k * n + i] = pk_m(along, rows[i * n + k])
-+                    ws[j_at + k * n + i] = pk_m(along, rows[k * n + i])  # SABOTAGE (w741a-ivp-jac-transposed)
+-                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
++                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=k * n + i])  # SABOTAGE (w741a-ivp-jac-transposed)
              return
-         var plan = prm + Int(spec[IV_FUN])
-         var scr = ws + r_at
+         var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
+         var scr = ws.unsafe_offset(r_at)

@@ -188,17 +188,17 @@ def bound_compact_select_kernel[C: Int](
         SBC_CAND, Scalar[DType.uint64], address_space=AddressSpace.SHARED,
     ]()
     var mine = keys[0]
-    heads[tid] = mine
+    heads[unsafe_offset=tid] = mine
     barrier()
     var my_rank = 0
     for j in range(SBC_BLOCK):
-        var other = heads[j]
+        var other = heads[unsafe_offset=j]
         if other < mine or (other == mine and j < tid):
             my_rank += 1
     if my_rank == k - 1:
-        bound_slot[0] = mine
+        bound_slot[unsafe_offset=0] = mine
     barrier()
-    var bound = bound_slot[0]
+    var bound = bound_slot[unsafe_offset=0]
 
     # ---- 3. COMPACT: counts, the hiding test, integer prefix sums.
     var count = 0
@@ -209,12 +209,12 @@ def bound_compact_select_kernel[C: Int](
     # below it. (A sentinel last key is never below anything.)
     if keys[C - 1] < bound:
         count = SBC_HIDING
-    counts[tid] = Int32(count)
+    counts[unsafe_offset=tid] = Int32(count)
     barrier()
     var offset = 0
     var total = 0
     for j in range(SBC_BLOCK):
-        var c = Int(counts[j])
+        var c = Int(counts[unsafe_offset=j])
         total += c
         if j < tid:
             offset += c
@@ -227,13 +227,13 @@ def bound_compact_select_kernel[C: Int](
         # barrier are block-uniform.
         comptime for slot in range(C):
             if slot < count:
-                cand[offset + slot] = keys[slot]
+                cand[unsafe_offset=offset + slot] = keys[slot]
         barrier()
         if tid < total:
-            var key = cand[tid]
+            var key = cand[unsafe_offset=tid]
             var rank = 0
             for j in range(total):
-                if cand[j] < key:
+                if cand[unsafe_offset=j] < key:
                     rank += 1
             if rank < k:
                 var selected = UInt32(key & UInt64(4294967295))
@@ -300,18 +300,18 @@ def bound_compact_lists_kernel(
     while lst < n_lists:
         mine = min(mine, part.unsafe_load((base + lst) * k))
         lst += SBC_BLOCK
-    heads[tid] = mine
+    heads[unsafe_offset=tid] = mine
     barrier()
     # ---- 2. BOUND.
     var my_rank = 0
     for j in range(SBC_BLOCK):
-        var other = heads[j]
+        var other = heads[unsafe_offset=j]
         if other < mine or (other == mine and j < tid):
             my_rank += 1
     if my_rank == k - 1:
-        bound_slot[0] = mine
+        bound_slot[unsafe_offset=0] = mine
     barrier()
-    var bound = bound_slot[0]
+    var bound = bound_slot[unsafe_offset=0]
     # ---- 3. COMPACT: the prefixes at or below the bound.
     var count = 0
     lst = tid
@@ -322,12 +322,12 @@ def bound_compact_lists_kernel(
                 break
             count += 1
         lst += SBC_BLOCK
-    counts[tid] = Int32(count)
+    counts[unsafe_offset=tid] = Int32(count)
     barrier()
     var offset = 0
     var total = 0
     for j in range(SBC_BLOCK):
-        var c = Int(counts[j])
+        var c = Int(counts[unsafe_offset=j])
         total += c
         if j < tid:
             offset += c
@@ -342,7 +342,7 @@ def bound_compact_lists_kernel(
                 var key = part.unsafe_load((base + lst) * k + s)
                 if key == SBC_SENTINEL or key > bound:
                     break
-                cand[at] = key
+                cand[unsafe_offset=at] = key
                 at += 1
             lst += SBC_BLOCK
         barrier()
@@ -351,10 +351,10 @@ def bound_compact_lists_kernel(
             out_indices.unsafe_store(row * k + tid, UInt32(4294967295))
             out_values.unsafe_store(row * k + tid, twiddle_out(UInt32(4294967295)))
         if tid < total:
-            var key = cand[tid]
+            var key = cand[unsafe_offset=tid]
             var rank = 0
             for j in range(total):
-                if cand[j] < key:
+                if cand[unsafe_offset=j] < key:
                     rank += 1
             if rank < k:
                 var selected = UInt32(key & UInt64(4294967295))

@@ -122,8 +122,8 @@ def schedule_block_values(
         # division rounds once: bound 2^-50 of v
         for t in range(t0, b):
             var v = pinned_mul_f64(peak, Float64(t)) / Float64(w)
-            vs[m] = v
-            es[m] = pinned_mul_f64(v, 8.881784197001252e-16)
+            vs[unsafe_offset=m] = v
+            es[unsafe_offset=m] = pinned_mul_f64(v, 8.881784197001252e-16)
             m += 1
     var a = max(t0, w + 1)
     if a < t1:
@@ -137,8 +137,8 @@ def schedule_block_values(
             var base = peak + abs(lo)
             for k in range(k0, k1):
                 var v = peak + pinned_mul_f64(d, Float64(k)) / Float64(span)
-                vs[m] = v
-                es[m] = pinned_mul_f64(base + abs(v), 8.881784197001252e-16)
+                vs[unsafe_offset=m] = v
+                es[unsafe_offset=m] = pinned_mul_f64(base + abs(v), 8.881784197001252e-16)
                 m += 1
         elif kind == 2:
             var span_steps = total - w
@@ -152,8 +152,8 @@ def schedule_block_values(
                 return 1
             for j in range(count):
                 var v = lo + pinned_mul_f64(span, 1.0 + cs[j]) / 2.0
-                vs[m] = v
-                es[m] = pinned_mul_f64(span, ce[j]) + pinned_mul_f64(8.0 * _F64_EPS, peak + abs(v))
+                vs[unsafe_offset=m] = v
+                es[unsafe_offset=m] = pinned_mul_f64(span, ce[j]) + pinned_mul_f64(8.0 * _F64_EPS, peak + abs(v))
                 m += 1
         else:
             return 1
@@ -174,8 +174,8 @@ def onecycle_fill(
         var d = bf - af
         for k in range(count):
             var v = pinned_mul_f64(d, (Float64(st0 + k) - start_f) / den) + af
-            vs[at + k] = v
-            es[at + k] = pinned_mul_f64(scale, abs(af) + abs(bf) + abs(v))
+            vs[unsafe_offset=at + k] = v
+            es[unsafe_offset=at + k] = pinned_mul_f64(scale, abs(af) + abs(bf) + abs(v))
         return
     var cs = List[Float64](length=count, fill=0.0)
     var ce = List[Float64](length=count, fill=0.0)
@@ -184,8 +184,8 @@ def onecycle_fill(
     var hd = abs(af - bf)
     for k in range(count):
         var v = bf + pinned_mul_f64((af - bf) / 2.0, cs[k] + 1.0)
-        vs[at + k] = v
-        es[at + k] = pinned_mul_f64(hd, ce[k]) + pinned_mul_f64(scale, abs(af) + abs(bf) + abs(v))
+        vs[unsafe_offset=at + k] = v
+        es[unsafe_offset=at + k] = pinned_mul_f64(hd, ce[k]) + pinned_mul_f64(scale, abs(af) + abs(bf) + abs(v))
 
 
 def decide_many(vs: F64P, es: F64P, count: Int, dst: F32P, ok: U8P) -> Int:
@@ -195,11 +195,11 @@ def decide_many(vs: F64P, es: F64P, count: Int, dst: F32P, ok: U8P) -> Int:
     decided."""
     var undecided = 0
     for i in range(count):
-        var a = Float32(vs[i] - es[i])
-        var b = Float32(vs[i] + es[i])
-        dst[i] = a
+        var a = Float32(vs[unsafe_offset=i] - es[unsafe_offset=i])
+        var b = Float32(vs[unsafe_offset=i] + es[unsafe_offset=i])
+        dst[unsafe_offset=i] = a
         var keep = a == b and Float64(a) >= _F32_MIN_NORMAL and Float64(a) <= _F32_MAX
-        ok[i] = UInt8(1) if keep else UInt8(0)
+        ok[unsafe_offset=i] = UInt8(1) if keep else UInt8(0)
         if not keep:
             undecided += 1
     return undecided
@@ -219,7 +219,7 @@ def pow_values(base: Float64, gamma: Float64, e0: Int, n: Int, step: Int, dst: F
                 return (r.status, i)
             last_e = e
             last_v = r.value
-        dst[i] = last_v
+        dst[unsafe_offset=i] = last_v
     return (0, n)
 
 
@@ -233,7 +233,7 @@ def exact_block(
     phase-2 end]. Returns (0, 0), or the first failing step's status and its
     index."""
     for i in range(n):
-        if has_ok and ok[i] != 0:
+        if has_ok and ok[unsafe_offset=i] != 0:
             continue
         var r: LrOut
         if kind == 0:
@@ -243,7 +243,7 @@ def exact_block(
             r = onecycle_exact(ip[0] != 0, ip[1] != 0, fp[0], fp[1], fp[2], fp[3], fp[4], ip[2], t0 + i - 1)
         if r.status != 0:
             return (r.status, i)
-        dst[i] = r.value
+        dst[unsafe_offset=i] = r.value
     return (0, 0)
 
 
@@ -468,7 +468,7 @@ def _lr_spec_fill(spec: LrSpec, t0: Int, n: Int, dst: F32P, table: Bool) raises 
             if tv.status != 0:
                 return (tv.status, i)
             for k in range(i, n):
-                dst[k] = tv.value
+                dst[unsafe_offset=k] = tv.value
             return (0, n)
         var t1 = min(min(t + LR_BLOCK, tail_t), t0 + n)
         var cnt = t1 - t
@@ -485,10 +485,10 @@ def _lr_spec_fill(spec: LrSpec, t0: Int, n: Int, dst: F32P, table: Bool) raises 
                 var ep = es.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
                 routed = schedule_block_values(spec.kind, spec.f0, spec.f1, spec.a, spec.b, t, t1, vp, ep) == 0
             if routed:
-                _ = _decide_run(vs, es, cnt, dst + i, ok)
+                _ = _decide_run(vs, es, cnt, dst.unsafe_offset(i), ok)
                 decided = True
         var okp = ok.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-        var r = exact_block(ek, ip, fp, t, cnt, dst + i, okp, decided)
+        var r = exact_block(ek, ip, fp, t, cnt, dst.unsafe_offset(i), okp, decided)
         _ = ok^
         if r[0] != 0:
             return (r[0], i + r[1])

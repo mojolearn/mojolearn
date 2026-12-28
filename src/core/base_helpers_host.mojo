@@ -43,11 +43,11 @@ def base_stat_store(stat: HpStat, out_addr: Int) raises -> Int:
     if out_addr == 0:
         raise Error("reduce_stat: null result buffer")
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_addr)
-    out[0] = Int64(stat.i)
-    out[1] = bitcast[DType.int64](stat.f)
-    out[2] = Int64(stat.hi)
-    out[3] = Int64(stat.mid)
-    out[4] = Int64(stat.low)
+    out[unsafe_offset=0] = Int64(stat.i)
+    out[unsafe_offset=1] = bitcast[DType.int64](stat.f)
+    out[unsafe_offset=2] = Int64(stat.hi)
+    out[unsafe_offset=3] = Int64(stat.mid)
+    out[unsafe_offset=4] = Int64(stat.low)
     return stat.kind
 
 

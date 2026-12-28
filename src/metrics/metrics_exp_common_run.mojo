@@ -174,7 +174,7 @@ def _own_codes(src: Int, n: Int, k: Int, mut codes: List[Int32]) raises -> Int:
     var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
     var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
     for i in range(n):  # driver-loop: over the rows (the classes present)
-        var c = Int(s[i])
+        var c = Int(s[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         rank[c] = 0
@@ -185,7 +185,7 @@ def _own_codes(src: Int, n: Int, k: Int, mut codes: List[Int32]) raises -> Int:
             count += 1
     codes = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the own codes)
-        codes[i] = rank[Int(s[i])]
+        codes[i] = rank[Int(s[unsafe_offset=i])]
     return count
 
 

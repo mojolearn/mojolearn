@@ -9,4 +9,4 @@ diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
 +        var c = ddiv(alpha, dadd(dsub(D64_ONE, alpha), dmul(dfrom_int(m - 1), alpha)))  # SABOTAGE mixed-gee (lane nf-mixed, re-cut onto the word body by lane cov-nf-b): the exchangeable inverse's group size read as m - 1
          for k in range(p):  # small-loop
              for l in range(k, p):  # small-loop
-                 var t = dsub(ws[b_at + k * p + l], dmul(c, dmul(ws[sx_at + k], ws[sx_at + l])))
+                 var t = dsub(ws[unsafe_offset=b_at + k * p + l], dmul(c, dmul(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=sx_at + l])))

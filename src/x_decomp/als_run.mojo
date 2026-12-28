@@ -206,8 +206,8 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
             var n = (r1 - r0) * w
             var ip = kit.ptr(ids)
             for k in range(n):  # native output marshaling: one exact cast per id (-1.0 past a row's entries)
-                ids_out[r0 * w + k] = ip[k].cast[DType.int32]()
-            unsafe_memcpy(dest=scores_out + r0 * w, src=kit.ptr(vals), count=n)
+                ids_out[unsafe_offset=r0 * w + k] = ip[unsafe_offset=k].cast[DType.int32]()
+            unsafe_memcpy(dest=scores_out.unsafe_offset(r0 * w), src=kit.ptr(vals), count=n)
             r0 = r1
         return
     # the host column: each row's `topn_desc` (the single query's order and words) and its scores, one task a row across
@@ -234,10 +234,10 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
         var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_at)
         for j in range(w):  # small-loop(one row's w answers)
             if j < c:
-                scores_out[r * w + j] = row[Int(ids_out[r * w + j])]
+                scores_out[unsafe_offset=r * w + j] = row[unsafe_offset=Int(ids_out[unsafe_offset=r * w + j])]
             else:
-                ids_out[r * w + j] = Int32(-1)
-                scores_out[r * w + j] = neg_inf
+                ids_out[unsafe_offset=r * w + j] = Int32(-1)
+                scores_out[unsafe_offset=r * w + j] = neg_inf
 
     host_parallelize(task, rows, rows * (64 * m + 8 * w))  # a row: a sort of its m scores
     for r in range(rows):  # small-loop(the requested ids: one flag each)
@@ -254,7 +254,7 @@ def als_recommend_rows_run(mut kit: DKit, users: Int, items: Int, userids: List[
     var idx = kit.zeros(k, 1)
     var ip = kit.ptr(idx)
     for i in range(k):  # the request's ids as exact floats (admission of the caller's ids, not data)
-        ip[i] = Float32(userids[i])
+        ip[unsafe_offset=i] = Float32(userids[i])
     var u = kit.take_rows(users, idx)
     var s = kit.mm(u, items, tb=True)
     var n_items = kit.nrows(items)
@@ -264,7 +264,7 @@ def als_recommend_rows_run(mut kit: DKit, users: Int, items: Int, userids: List[
         var ridx = kit.zeros(k, 1)
         var rp = kit.ptr(ridx)
         for i in range(k):  # the user_items row of each requested user
-            rp[i] = Float32(skip_rows[i])
+            rp[unsafe_offset=i] = Float32(skip_rows[i])
         skip = kit.take_rows(r, ridx)
         mode = 1
         if filter_row != 0:
@@ -286,7 +286,7 @@ def als_similar_rows_run(mut kit: DKit, unit: Int, itemids: List[Int], w: Int, f
     var idx = kit.zeros(k, 1)
     var ip = kit.ptr(idx)
     for i in range(k):  # the request's ids as exact floats
-        ip[i] = Float32(itemids[i])
+        ip[unsafe_offset=i] = Float32(itemids[i])
     var rows = kit.take_rows(unit, idx)
     var s = kit.mm(rows, unit, tb=True)
     var n_items = kit.nrows(unit)
@@ -303,9 +303,9 @@ def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> Li
     (`ids_at`: the address of the caller's `n` float64 ids, read in place). An id that is not a whole number in
     [0, items) is refused as an IndexError naming it and the valid range. Once per query, over the caller's ids."""
     var mask = List[Float32](length=items, fill=Float32(0))
-    var ids = UnsafePointer[Float64, MutUntrackedOrigin](unsafe_from_address=ids_at)
+    var ids = Pointer[Float64, MutUntrackedOrigin](unsafe_from_address=ids_at)
     for k in range(n):  # small-loop(the caller's filter ids, once per query)
-        var v = ids[k]
+        var v = ids[unsafe_offset=k]
         var id = Int(v) if v == v and v > -9.2e18 and v < 9.2e18 else -1
         if Float64(id) != v or id < 0 or id >= items:
             var valid = String("there are none") if items < 1 else "valid ids are 0 to " + String(items - 1)

@@ -17,8 +17,8 @@
          var total = Float64(0.0)
 -        for i in range(lo, hi):  # one chunk's elements, left to right
 +        for i in range(lo + 1, hi):  # SABOTAGE array-reduce-faults (lane w654): off by one, each chunk's first element left out of the float sum
-             total = total + p[i].cast[DType.float64]()
-         pp[c] = total
+             total = total + p[unsafe_offset=i].cast[DType.float64]()
+         pp[unsafe_offset=c] = total
 
 @@ -148,7 +148,7 @@
          var hi_at = min(lo_at + ARRAY_REDUCE_CHUNK, n)
@@ -26,6 +26,6 @@
          var lo = UInt64(0)
 -        for i in range(lo_at, hi_at):  # one chunk's elements
 +        for i in range(lo_at + 1, hi_at):  # SABOTAGE array-reduce-faults (lane w654): off by one, each chunk's first element left out of the integer sum
-             var v = p[i].cast[DType.int64]()
+             var v = p[unsafe_offset=i].cast[DType.int64]()
              _add128(hi, lo, Int64(-1) if Bool(v < 0) else Int64(0), v.cast[DType.uint64]())
-         hp[c] = hi
+         hp[unsafe_offset=c] = hi

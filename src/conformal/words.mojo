@@ -67,9 +67,9 @@ def cw_order_stat(sorted: UP, m: Int, k: Int, clip: Bool) -> D64:
         return D64_NEG_INF
     if k > m:
         if clip and m > 0:
-            return sorted[m - 1]
+            return sorted[unsafe_offset=m - 1]
         return D64_INF
-    return sorted[k - 1]
+    return sorted[unsafe_offset=k - 1]
 
 
 @always_inline
@@ -77,11 +77,11 @@ def cw_order_stat_low(sorted: UP, m: Int, k: Int, clip: Bool) -> D64:
     """The lower tail's k-th smallest: k <= 0 is -inf, or the smallest when clip; k > m is +inf."""
     if k <= 0:
         if clip and m > 0:
-            return sorted[0]
+            return sorted[unsafe_offset=0]
         return D64_NEG_INF
     if k > m:
         return D64_INF
-    return sorted[k - 1]
+    return sorted[unsafe_offset=k - 1]
 
 
 @always_inline
@@ -89,12 +89,12 @@ def _cw_sift(w: UP, start: Int, end: Int):
     var root = start
     while 2 * root + 1 < end:  # small-loop(log2 n: one sift of a heap)
         var child = 2 * root + 1
-        if child + 1 < end and dlt(w[child], w[child + 1]):
+        if child + 1 < end and dlt(w[unsafe_offset=child], w[unsafe_offset=child + 1]):
             child += 1
-        if dlt(w[root], w[child]):
-            var t = w[root]
-            w[root] = w[child]
-            w[child] = t
+        if dlt(w[unsafe_offset=root], w[unsafe_offset=child]):
+            var t = w[unsafe_offset=root]
+            w[unsafe_offset=root] = w[unsafe_offset=child]
+            w[unsafe_offset=child] = t
             root = child
         else:
             return
@@ -110,9 +110,9 @@ def cw_sort_words(w: UP, n: Int):
         start -= 1
     var end = n - 1
     while end > 0:  # small-loop(heap drain)
-        var t = w[0]
-        w[0] = w[end]
-        w[end] = t
+        var t = w[unsafe_offset=0]
+        w[unsafe_offset=0] = w[unsafe_offset=end]
+        w[unsafe_offset=end] = t
         _cw_sift(w, 0, end)
         end -= 1
 
@@ -141,8 +141,8 @@ def cw_bound(yhat: D64, q: D64, sigma: D64, normalized: Bool, upper: Bool) -> D6
 def cw_bounds_row(yhat: D64, sigma: D64, normalized: Bool, q: UP, n_levels: Int, dst: UP):
     """One row's ends at every level into dst[(side, l)] (side 0 lower, 1 upper)."""
     for l in range(n_levels):  # small-loop(confidence levels)
-        dst[l] = cw_bound(yhat, q[l], sigma, normalized, False)
-        dst[n_levels + l] = cw_bound(yhat, q[l], sigma, normalized, True)
+        dst[unsafe_offset=l] = cw_bound(yhat, q[unsafe_offset=l], sigma, normalized, False)
+        dst[unsafe_offset=n_levels + l] = cw_bound(yhat, q[unsafe_offset=l], sigma, normalized, True)
 
 
 # ---------------------------------------------------------------- classification (hazard rows 5 and 6)
@@ -151,8 +151,8 @@ def cw_bounds_row(yhat: D64, sigma: D64, normalized: Bool, q: UP, n_levels: Int,
 @always_inline
 def cw_ranks_before(row: UP, a: Int, b: Int) -> Bool:
     """Hazard row 6: class a ranks before class b (probability descending, then class index ascending)."""
-    var pa = row[a]
-    var pb = row[b]
+    var pa = row[unsafe_offset=a]
+    var pb = row[unsafe_offset=b]
     return dlt(pb, pa) or (deq(pa, pb) and a < b)
 
 
@@ -161,10 +161,10 @@ def cw_rank_order(row: UP, k_classes: Int, ids: IP32):
     permutation as any sort under it)."""
     for k in range(k_classes):  # small-loop(classes of one row)
         var j = k
-        while j > 0 and cw_ranks_before(row, k, Int(ids[j - 1])):  # small-loop(insertion of one class)
-            ids[j] = ids[j - 1]
+        while j > 0 and cw_ranks_before(row, k, Int(ids[unsafe_offset=j - 1])):  # small-loop(insertion of one class)
+            ids[unsafe_offset=j] = ids[unsafe_offset=j - 1]
             j -= 1
-        ids[j] = UInt32(k)
+        ids[unsafe_offset=j] = UInt32(k)
 
 
 @always_inline
@@ -204,15 +204,15 @@ def cw_class_score(row: UP, k_classes: Int, c: Int, kind: Int, k_reg: Int, lam: 
     """One conformalization row's score at its true class c. LAC: 1 - p_c. APS / RAPS: v at the true class's rank
     (probabilities added in rank order from 0), minus u * step there when randomized. `ids` is the row's scratch."""
     if kind == CW_LAC:
-        return dcanon0(dsub(D64_ONE, row[c]))
+        return dcanon0(dsub(D64_ONE, row[unsafe_offset=c]))
     var r = cw_true_rank(row, k_classes, c)
     cw_rank_order(row, k_classes, ids)
     var cum = D64_ZERO
     for j in range(r):  # small-loop(classes of one row, in rank order)
-        cum = dadd(cum, row[Int(ids[j])])
+        cum = dadd(cum, row[unsafe_offset=Int(ids[unsafe_offset=j])])
     var v = dadd(cum, cw_penalty(r, k_reg, lam))
     if randomized:
-        return dcanon0(dsub(v, dmul(u, cw_step(row[c], r, k_reg, lam))))
+        return dcanon0(dsub(v, dmul(u, cw_step(row[unsafe_offset=c], r, k_reg, lam))))
     return dcanon0(v)
 
 
@@ -222,31 +222,31 @@ def cw_set_row(row: UP, ids: IP32, k_classes: Int, kind: Int, last: Int, q: D64,
     RAPS)."""
     if kind == CW_LAC:
         for k in range(k_classes):  # small-loop(classes of one row)
-            dst[k * n_levels + l] = UInt8(1) if dle(dsub(D64_ONE, row[k]), q) else UInt8(0)
+            dst[unsafe_offset=k * n_levels + l] = UInt8(1) if dle(dsub(D64_ONE, row[unsafe_offset=k]), q) else UInt8(0)
         return
     for k in range(k_classes):  # small-loop(classes of one row)
-        dst[k * n_levels + l] = UInt8(0)
+        dst[unsafe_offset=k * n_levels + l] = UInt8(0)
     var cum = D64_ZERO
     if last == CW_LAST_FALSE:
         for j in range(k_classes):  # small-loop(classes in rank order)
-            cum = dadd(cum, row[Int(ids[j])])
+            cum = dadd(cum, row[unsafe_offset=Int(ids[unsafe_offset=j])])
             if dlt(q, dadd(cum, cw_penalty(j + 1, k_reg, lam))):
                 return
-            dst[Int(ids[j]) * n_levels + l] = UInt8(1)
+            dst[unsafe_offset=Int(ids[unsafe_offset=j]) * n_levels + l] = UInt8(1)
         return
     var stop = k_classes - 1
     var v = D64_ZERO
     for j in range(k_classes):  # small-loop(classes in rank order)
-        cum = dadd(cum, row[Int(ids[j])])
+        cum = dadd(cum, row[unsafe_offset=Int(ids[unsafe_offset=j])])
         v = dadd(cum, cw_penalty(j + 1, k_reg, lam))
-        dst[Int(ids[j]) * n_levels + l] = UInt8(1)
+        dst[unsafe_offset=Int(ids[unsafe_offset=j]) * n_levels + l] = UInt8(1)
         if dle(q, v):
             stop = j
             break
     if last == CW_LAST_RANDOMIZED and dle(q, v):
-        var step = cw_step(row[Int(ids[stop])], stop + 1, k_reg, lam)
+        var step = cw_step(row[unsafe_offset=Int(ids[unsafe_offset=stop])], stop + 1, k_reg, lam)
         if dlt(D64_ZERO, step) and dle(u, ddiv(dsub(v, q), step)):
-            dst[Int(ids[stop]) * n_levels + l] = UInt8(0)
+            dst[unsafe_offset=Int(ids[unsafe_offset=stop]) * n_levels + l] = UInt8(0)
 
 
 def cw_sets_row(row: UP, ids: IP32, k_classes: Int, kind: Int, last: Int, q: UP, kreg: UP, lam: D64, u: D64,
@@ -256,7 +256,7 @@ def cw_sets_row(row: UP, ids: IP32, k_classes: Int, kind: Int, last: Int, q: UP,
     if kind != CW_LAC:
         cw_rank_order(row, k_classes, ids)
     for l in range(n_levels):  # small-loop(confidence levels)
-        cw_set_row(row, ids, k_classes, kind, last, q[l], cw_kreg_int(kreg[l]), lam, u, n_levels, l, dst)
+        cw_set_row(row, ids, k_classes, kind, last, q[unsafe_offset=l], cw_kreg_int(kreg[unsafe_offset=l]), lam, u, n_levels, l, dst)
 
 
 @always_inline
@@ -290,7 +290,7 @@ def cw_reg_covered_count(y: UP, intervals: UP, n_levels: Int, l: Int, i0: Int, i
     """Rows i0 .. i1 whose y lies in its level-l interval (intervals[(i, side, l)])."""
     var c = 0
     for i in range(i0, i1):  # one chunk of rows
-        if cw_covered(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i + 1) * n_levels + l]):
+        if cw_covered(y[unsafe_offset=i], intervals[unsafe_offset=(2 * i) * n_levels + l], intervals[unsafe_offset=(2 * i + 1) * n_levels + l]):
             c += 1
     return c
 
@@ -300,7 +300,7 @@ def cw_class_covered_count(y: UP, sets: BP, k_classes: Int, n_levels: Int, l: In
     """Rows i0 .. i1 whose true class (an exact integer word) is in its level-l set."""
     var c = 0
     for i in range(i0, i1):  # one chunk of rows
-        if sets[(i * k_classes + dceil_int(y[i])) * n_levels + l] != 0:
+        if sets[unsafe_offset=(i * k_classes + dceil_int(y[unsafe_offset=i])) * n_levels + l] != 0:
             c += 1
     return c
 
@@ -311,7 +311,7 @@ def cw_class_size_count(sets: BP, k_classes: Int, n_levels: Int, l: Int, i0: Int
     var c = 0
     for i in range(i0, i1):  # one chunk of rows
         for k in range(k_classes):  # small-loop(classes of one row)
-            if sets[(i * k_classes + k) * n_levels + l] != 0:
+            if sets[unsafe_offset=(i * k_classes + k) * n_levels + l] != 0:
                 c += 1
     return c
 
@@ -327,7 +327,7 @@ def cw_width_chunk(intervals: UP, n_levels: Int, l: Int, i0: Int, i1: Int) -> D6
     """The widths hi - lo of rows i0 .. i1 at level l, added ascending from 0 (one chunk of the fixed sum)."""
     var s = D64_ZERO
     for i in range(i0, i1):  # one chunk of rows, ascending
-        s = dadd(s, dsub(intervals[(2 * i + 1) * n_levels + l], intervals[(2 * i) * n_levels + l]))
+        s = dadd(s, dsub(intervals[unsafe_offset=(2 * i + 1) * n_levels + l], intervals[unsafe_offset=(2 * i) * n_levels + l]))
     return s
 
 
@@ -336,7 +336,7 @@ def cw_fold_totals(totals: UP, chunks: Int) -> D64:
     """The chunk totals added ascending from 0 (the fixed sum's second stage)."""
     var s = D64_ZERO
     for c in range(chunks):  # small-loop(chunk totals, ascending)
-        s = dadd(s, totals[c])
+        s = dadd(s, totals[unsafe_offset=c])
     return s
 
 
@@ -373,31 +373,31 @@ def cw_plus_row(resid: UP, folds: UP, n: Int, mu: UP, n_test: Int, j: Int, level
     """CV+ / jackknife+ ends of test row j into dst[(side, l)]: the two lists of n words (mu_{-f_i}(x_j) -/+ R_i,
     -0 folded), each sorted, the lower end the ((n + 1) - k)-th, the upper the k-th smallest."""
     for i in range(n):  # the training rows of this test row
-        var m = mu[dceil_int(folds[i]) * n_test + j]
-        lo_words[i] = dcanon0(dsub(m, resid[i]))
-        hi_words[i] = dcanon0(dadd(m, resid[i]))
+        var m = mu[unsafe_offset=dceil_int(folds[unsafe_offset=i]) * n_test + j]
+        lo_words[unsafe_offset=i] = dcanon0(dsub(m, resid[unsafe_offset=i]))
+        hi_words[unsafe_offset=i] = dcanon0(dadd(m, resid[unsafe_offset=i]))
     cw_sort_words(lo_words, n)
     cw_sort_words(hi_words, n)
     for l in range(n_levels):  # small-loop(confidence levels)
-        var k = cw_rank(n + 1, levels[l])
-        dst[l] = cw_order_stat_low(lo_words, n, (n + 1) - k, clip)
-        dst[n_levels + l] = cw_order_stat(hi_words, n, k, clip)
+        var k = cw_rank(n + 1, levels[unsafe_offset=l])
+        dst[unsafe_offset=l] = cw_order_stat_low(lo_words, n, (n + 1) - k, clip)
+        dst[unsafe_offset=n_levels + l] = cw_order_stat(hi_words, n, k, clip)
 
 
 def cw_minmax_row(mu: UP, n_test: Int, n_folds: Int, j: Int, q: UP, n_levels: Int, dst: UP):
     """CV-minmax ends of test row j: [min_f mu - Q, max_f mu + Q]. The running min / max keeps the earlier fold on
     a tie (bits change on the host only where -0 and +0 tie; the old `min` / `max` could keep either zero)."""
-    var lo = mu[j]
-    var hi = mu[j]
+    var lo = mu[unsafe_offset=j]
+    var hi = mu[unsafe_offset=j]
     for f in range(1, n_folds):  # small-loop(folds)
-        var w = mu[f * n_test + j]
+        var w = mu[unsafe_offset=f * n_test + j]
         if dlt(w, lo):
             lo = w
         if dlt(hi, w):
             hi = w
     for l in range(n_levels):  # small-loop(confidence levels)
-        dst[l] = dsub(lo, q[l])
-        dst[n_levels + l] = dadd(hi, q[l])
+        dst[unsafe_offset=l] = dsub(lo, q[unsafe_offset=l])
+        dst[unsafe_offset=n_levels + l] = dadd(hi, q[unsafe_offset=l])
 
 
 def cw_aggregate_row(mu: UP, n_test: Int, n_folds: Int, j: Int, how: Int, words: UP) -> D64:
@@ -406,14 +406,14 @@ def cw_aggregate_row(mu: UP, n_test: Int, n_folds: Int, j: Int, how: Int, words:
     if how == 0:
         var s = D64_ZERO
         for f in range(n_folds):  # small-loop(folds, in order)
-            s = dadd(s, mu[f * n_test + j])
+            s = dadd(s, mu[unsafe_offset=f * n_test + j])
         return ddiv(s, dfrom_int(n_folds))
     for f in range(n_folds):  # small-loop(folds)
-        words[f] = dcanon0(mu[f * n_test + j])
+        words[unsafe_offset=f] = dcanon0(mu[unsafe_offset=f * n_test + j])
     cw_sort_words(words, n_folds)
     if n_folds % 2 == 1:
-        return words[n_folds // 2]
-    return dmul(dadd(words[n_folds // 2 - 1], words[n_folds // 2]), D64_HALF)
+        return words[unsafe_offset=n_folds // 2]
+    return dmul(dadd(words[unsafe_offset=n_folds // 2 - 1], words[unsafe_offset=n_folds // 2]), D64_HALF)
 
 
 # ---------------------------------------------------------------- conformalized quantile regression
@@ -440,12 +440,12 @@ def cw_cqr_q(s_low: UP, s_high: UP, s_sym: UP, m: Int, c: D64, symmetric: Bool, 
     rank ceil((m + 1) c) for both, or each tail's own at the one-tail rank ceil((m + 1) fl(1 + c) / 2)."""
     if symmetric:
         var w = cw_order_stat(s_sym, m, cw_rank(m + 1, c), clip)
-        q[0] = w
-        q[1] = w
+        q[unsafe_offset=0] = w
+        q[unsafe_offset=1] = w
         return
     var k = cw_rank_half(m + 1, c)
-    q[0] = cw_order_stat(s_low, m, k, clip)
-    q[1] = cw_order_stat(s_high, m, k, clip)
+    q[unsafe_offset=0] = cw_order_stat(s_low, m, k, clip)
+    q[unsafe_offset=1] = cw_order_stat(s_high, m, k, clip)
 
 
 @always_inline
@@ -468,7 +468,7 @@ def cw_fen_add(tree: CP32, n: Int, position: Int, delta: Int):
     """A Fenwick tree of counts over n sorted positions (tree[1 .. n]): position (0-based) += delta."""
     var i = position + 1
     while i <= n:  # small-loop(log2 n)
-        tree[i] = tree[i] + Int32(delta)
+        tree[unsafe_offset=i] = tree[unsafe_offset=i] + Int32(delta)
         i += i & (-i)
 
 
@@ -481,9 +481,9 @@ def cw_fen_kth(tree: CP32, n: Int, top: Int, k: Int) -> Int:
     var step = top
     while step > 0:  # small-loop(log2 n)
         var probe = at + step
-        if probe <= n and Int(tree[probe]) < rest:
+        if probe <= n and Int(tree[unsafe_offset=probe]) < rest:
             at = probe
-            rest -= Int(tree[probe])
+            rest -= Int(tree[unsafe_offset=probe])
         step //= 2
     return at
 
@@ -507,14 +507,14 @@ def cw_aci_steps(scores: UP, sorted: UP, position: CP32, yhat: UP, n: Int, c: D6
         elif k > held:
             q = D64_INF
         else:
-            q = sorted[cw_fen_kth(tree, n, top, k)]
-        dst[2 * t] = dsub(yhat[t], q)
-        dst[2 * t + 1] = dadd(yhat[t], q)
-        alpha_out[t] = alpha
-        var err = D64_ONE if dlt(q, scores[t]) else D64_ZERO
+            q = sorted[unsafe_offset=cw_fen_kth(tree, n, top, k)]
+        dst[unsafe_offset=2 * t] = dsub(yhat[unsafe_offset=t], q)
+        dst[unsafe_offset=2 * t + 1] = dadd(yhat[unsafe_offset=t], q)
+        alpha_out[unsafe_offset=t] = alpha
+        var err = D64_ONE if dlt(q, scores[unsafe_offset=t]) else D64_ZERO
         alpha = dadd(alpha, dmul(gamma, dsub(target, err)))
-        cw_fen_add(tree, n, Int(position[t]), 1)
+        cw_fen_add(tree, n, Int(position[unsafe_offset=t]), 1)
         held += 1
         if window > 0 and held > window:
-            cw_fen_add(tree, n, Int(position[t - window]), -1)
+            cw_fen_add(tree, n, Int(position[unsafe_offset=t - window]), -1)
             held -= 1

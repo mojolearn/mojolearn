@@ -132,7 +132,7 @@ def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) r
             if not req.want_proba:
                 ctx.enqueue_function[rn_vote_kernel](
                     d_proba.unsafe_ptr(), Int64(offset), Int32(req.n_classes[j]), d_uniq.unsafe_ptr(),
-                    Int32(class_offset), Int32(1 if req.has_outlier else 0), outliers[j], d_labels.unsafe_ptr(),
+                    Int32(class_offset), Int32(1 if req.has_outlier else 0), outliers[unsafe_offset=j], d_labels.unsafe_ptr(),
                     Int32(req.n_outputs), Int32(j), Int32(nq), grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
             offset += nq * req.n_classes[j]
             class_offset += req.n_classes[j]

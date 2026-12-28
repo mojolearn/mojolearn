@@ -60,7 +60,7 @@ def _coordinates(axes: PW, words: Int, rank: Int, u: Int, mut c: Array[Int, PT_M
     var rest = u
     var k = rank - 1
     while k >= 0:  # small-loop(rank <= PT_MAX_RANK)
-        var span = _int(axes[k * words])
+        var span = _int(axes[unsafe_offset=k * words])
         var up = rest // span
         c[k] = rest - up * span
         rest = up
@@ -71,42 +71,42 @@ def _coordinates(axes: PW, words: Int, rank: Int, u: Int, mut c: Array[Int, PT_M
 def _offset(g: PW, a: Int, q: Int) -> UInt64:
     """Along axis a, the offset of the element `lead` places before place q, the axis continued past its ends; _OUTSIDE where the
     constant stands."""
-    var own = g + (PT_HEAD + a * PT_AXIS_WORDS)
-    var d = _int(own[PT_LENGTH])
-    var lead = _int(own[PT_LEAD])
+    var own = g.unsafe_offset(PT_HEAD + a * PT_AXIS_WORDS)
+    var d = _int(own[unsafe_offset=PT_LENGTH])
+    var lead = _int(own[unsafe_offset=PT_LEAD])
     var p = q - lead
     if p >= 0 and p < d:
-        return UInt64(p * _int(own[PT_STEP]))
-    return g[_int(own[PT_EDGE]) + (q if p < 0 else p - d + lead)]
+        return UInt64(p * _int(own[unsafe_offset=PT_STEP]))
+    return g[unsafe_offset=_int(own[unsafe_offset=PT_EDGE]) + (q if p < 0 else p - d + lead)]
 
 
 @always_inline
 def _element(x: PW, g: PW, rank: Int, c: Array[Int, PT_MAX_RANK], k: Int) -> D64:
     """Kept element k of the window at c, the array x continued past its edges."""
-    var place = g + (PT_HEAD + rank * PT_AXIS_WORDS + k * rank)
+    var place = g.unsafe_offset(PT_HEAD + rank * PT_AXIS_WORDS + k * rank)
     var at = 0
     for a in range(rank):  # small-loop(rank <= PT_MAX_RANK)
-        var offset = _offset(g, a, c[a] + _int(place[a]))
+        var offset = _offset(g, a, c[a] + _int(place[unsafe_offset=a]))
         if offset == _OUTSIDE:
-            return g[PT_CONSTANT]
+            return g[unsafe_offset=PT_CONSTANT]
         at += _int(offset)
-    return x[at]
+    return x[unsafe_offset=at]
 
 
 @always_inline
 def _window(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """PG_WINDOW. i0 the array, i1 the answers (i5 a window), i2 the table, i3 args' numbers at i6, i4 the first window, i9 the
     plan's place."""
-    var g = w + a.i2
-    var rank = _int(g[PT_RANK])
-    var kept = _int(g[PT_KEPT])
+    var g = w.unsafe_offset(a.i2)
+    var rank = _int(g[unsafe_offset=PT_RANK])
+    var kept = _int(g[unsafe_offset=PT_KEPT])
     var c = Array[Int, PT_MAX_RANK](fill=0)
-    _coordinates(g + PT_HEAD, PT_AXIS_WORDS, rank, a.i4 + u, c)
-    var x = w + a.i0
+    _coordinates(g.unsafe_offset(PT_HEAD), PT_AXIS_WORDS, rank, a.i4 + u, c)
+    var x = w.unsafe_offset(a.i0)
     for k in range(kept):  # the window's elements
-        scr[k] = _element(x, g, rank, c, k)
-    _load_tail(scr, kept, w + a.i6, a.i3)
-    _run_into(a, plan + a.i9, scr, w + (a.i1 + (a.i4 + u) * a.i5), 1)
+        scr[unsafe_offset=k] = _element(x, g, rank, c, k)
+    _load_tail(scr, kept, w.unsafe_offset(a.i6), a.i3)
+    _run_into(a, plan.unsafe_offset(a.i9), scr, w.unsafe_offset(a.i1 + (a.i4 + u) * a.i5), 1)
 
 
 @always_inline
@@ -115,7 +115,7 @@ def _run_into(a: QuadArgs, plan: PW, scr: PW, dst: PW, step: Int):
     um_forward[DType.uint64](plan, scr)
     var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT))
     for e in range(a.i5):  # the outputs
-        dst[e * step] = dcanon(y[e])
+        dst[unsafe_offset=e * step] = dcanon(y[unsafe_offset=e])
 
 
 @always_inline
@@ -123,11 +123,11 @@ def _place(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """PG_PLACE. i1 the answers, answer e of the i7 places a run of its own; i2 the lengths of the i4 axes, i3 args' numbers at
     i6, i9 the plan's place."""
     var c = Array[Int, PT_MAX_RANK](fill=0)
-    _coordinates(w + a.i2, 1, a.i4, u, c)
+    _coordinates(w.unsafe_offset(a.i2), 1, a.i4, u, c)
     for k in range(a.i4):  # small-loop(rank <= PT_MAX_RANK)
-        scr[k] = dfrom_int(c[k])
-    _load_tail(scr, a.i4, w + a.i6, a.i3)
-    _run_into(a, plan + a.i9, scr, w + (a.i1 + u), a.i7)
+        scr[unsafe_offset=k] = dfrom_int(c[k])
+    _load_tail(scr, a.i4, w.unsafe_offset(a.i6), a.i3)
+    _run_into(a, plan.unsafe_offset(a.i9), scr, w.unsafe_offset(a.i1 + u), a.i7)
 
 
 @always_inline
@@ -139,23 +139,23 @@ def _load(u: Int, a: QuadArgs, w: PW):
     var k = u - b * each
     var v: D64
     if k >= a.i4:
-        v = w[a.i6 + k - a.i4]
+        v = w[unsafe_offset=a.i6 + k - a.i4]
     elif a.i2 < 0:
-        v = w[a.i0 + k]
+        v = w[unsafe_offset=a.i0 + k]
     else:
-        var g = w + a.i2
-        var rank = _int(g[PT_RANK])
+        var g = w.unsafe_offset(a.i2)
+        var rank = _int(g[unsafe_offset=PT_RANK])
         var c = Array[Int, PT_MAX_RANK](fill=0)
-        _coordinates(g + PT_HEAD, PT_AXIS_WORDS, rank, a.i8 + b, c)
+        _coordinates(g.unsafe_offset(PT_HEAD), PT_AXIS_WORDS, rank, a.i8 + b, c)
         var along = _offset(g, a.i7, k)  # (one line lies along its axis: its coordinate there is 0)
         if along == _OUTSIDE:
-            v = g[PT_CONSTANT]
+            v = g[unsafe_offset=PT_CONSTANT]
         else:
             var at = _int(along)
             for e in range(rank):  # small-loop(rank <= PT_MAX_RANK)
-                at += c[e] * _int(g[PT_HEAD + e * PT_AXIS_WORDS + PT_STEP])
-            v = w[a.i0 + at]
-    w[a.i1 + b * a.i5 + k] = v
+                at += c[e] * _int(g[unsafe_offset=PT_HEAD + e * PT_AXIS_WORDS + PT_STEP])
+            v = w[unsafe_offset=a.i0 + at]
+    w[unsafe_offset=a.i1 + b * a.i5 + k] = v
 
 
 @always_inline
@@ -164,7 +164,7 @@ def _step(u: Int, a: QuadArgs, plan: PW, w: PW):
     plan's place."""
     var b = u // a.i4
     for s in range(a.i6, a.i6 + a.i7):  # the stage's instructions: each reads this thread's own elements of the ones before
-        um_forward_element[DType.uint64](plan + a.i9, w + (a.i1 + b * a.i5), s, u - b * a.i4)
+        um_forward_element[DType.uint64](plan.unsafe_offset(a.i9), w.unsafe_offset(a.i1 + b * a.i5), s, u - b * a.i4)
 
 
 @always_inline
@@ -173,7 +173,7 @@ def _terms(u: Int, a: QuadArgs, plan: PW, w: PW):
     var q = u // a.i2
     var b = q // a.i4
     var first = (u - q * a.i2) * PG_RUN
-    w[a.i0 + u] = um_sum_terms[DType.uint64](plan + a.i9, w + (a.i1 + b * a.i5), a.i6, q - b * a.i4, first,
+    w[unsafe_offset=a.i0 + u] = um_sum_terms[DType.uint64](plan.unsafe_offset(a.i9), w.unsafe_offset(a.i1 + b * a.i5), a.i6, q - b * a.i4, first,
                                              min(PG_RUN, a.i3 - first))
 
 
@@ -185,15 +185,15 @@ def _meet(u: Int, a: QuadArgs, w: PW):
     var r = u - q * a.i2
     var b = q // a.i4
     var first = r * PG_RUN
-    w[a.i1 + b * a.i5 + (q - b * a.i4) * a.i2 + r] = _reduce_one[DType.uint64](
+    w[unsafe_offset=a.i1 + b * a.i5 + (q - b * a.i4) * a.i2 + r] = _reduce_one[DType.uint64](
         w, a.i0 + q * a.i3 + first, 1, min(PG_RUN, a.i3 - first))
 
 
 @always_inline
 def _answer_word(b: Int, e: Int, a: QuadArgs, plan: PW, w: PW) -> D64:
     """Answer e of evaluation b."""
-    var pl = plan + a.i9
-    return um_ref[DType.uint64](pl, w + (a.i1 + b * a.i5), um_header[DType.uint64](pl, UH_OUT))[e]
+    var pl = plan.unsafe_offset(a.i9)
+    return um_ref[DType.uint64](pl, w.unsafe_offset(a.i1 + b * a.i5), um_header[DType.uint64](pl, UH_OUT))[unsafe_offset=e]
 
 
 @always_inline
@@ -204,27 +204,27 @@ def _line(u: Int, a: QuadArgs, plan: PW, w: PW):
     var e = u - b * a.i4
     var line = a.i8 + b
     var outer = line // a.i2
-    w[a.i0 + (outer * a.i4 + e) * a.i2 + (line - outer * a.i2)] = dcanon(_answer_word(b, e, a, plan, w))
+    w[unsafe_offset=a.i0 + (outer * a.i4 + e) * a.i2 + (line - outer * a.i2)] = dcanon(_answer_word(b, e, a, plan, w))
 
 
 @always_inline
 def _fold(u: Int, a: QuadArgs, plan: PW, w: PW):
     """PG_FOLD. i1, i5 and i9 as PG_STEP's, i0 the sum, i4 0 for the first axis."""
     var v = _answer_word(0, u, a, plan, w)
-    w[a.i0 + u] = dcanon(v if a.i4 == 0 else dadd(w[a.i0 + u], v))
+    w[unsafe_offset=a.i0 + u] = dcanon(v if a.i4 == 0 else dadd(w[unsafe_offset=a.i0 + u], v))
 
 
 @always_inline
 def _group(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """PG_GROUP. i0 the elements in the groups' order, i1 the answers, i2 the groups' words, i3 the elements' positions (-1: not
     passed), i4 the first group of the launch."""
-    var own = w + (a.i2 + (a.i4 + u) * PG_GROUP_WORDS)
-    var first = _int(own[0])
-    var count = _int(own[1])
-    _load_tail(scr, 0, w + (a.i0 + first), count)
+    var own = w.unsafe_offset(a.i2 + (a.i4 + u) * PG_GROUP_WORDS)
+    var first = _int(own[unsafe_offset=0])
+    var count = _int(own[unsafe_offset=1])
+    _load_tail(scr, 0, w.unsafe_offset(a.i0 + first), count)
     if a.i3 >= 0:
-        _load_tail(scr, count, w + (a.i3 + first), count)
-    _run_into(a, plan + _int(own[2]), scr, w + (a.i1 + _int(own[3])), 1)
+        _load_tail(scr, count, w.unsafe_offset(a.i3 + first), count)
+    _run_into(a, plan.unsafe_offset(_int(own[unsafe_offset=2])), scr, w.unsafe_offset(a.i1 + _int(own[unsafe_offset=3])), 1)
 
 
 @always_inline
@@ -233,14 +233,14 @@ def _group_load(u: Int, a: QuadArgs, w: PW):
     of an evaluation, i8 the first group."""
     var b = u // a.i6
     var k = u - b * a.i6
-    var first = _int(w[a.i2 + (a.i8 + b) * PG_GROUP_WORDS])
-    w[a.i1 + b * a.i5 + k] = w[(a.i0 + first + k) if k < a.i4 else (a.i3 + first + k - a.i4)]
+    var first = _int(w[unsafe_offset=a.i2 + (a.i8 + b) * PG_GROUP_WORDS])
+    w[unsafe_offset=a.i1 + b * a.i5 + k] = w[unsafe_offset=(a.i0 + first + k) if k < a.i4 else (a.i3 + first + k - a.i4)]
 
 
 @always_inline
 def _group_answer(u: Int, a: QuadArgs, plan: PW, w: PW):
     """PG_GROUP_ANSWER. i1, i5 and i9 as PG_STEP's, i0 the answers, i2 the groups' words, i8 the first group."""
-    w[a.i0 + _int(w[a.i2 + (a.i8 + u) * PG_GROUP_WORDS + 3])] = dcanon(_answer_word(u, 0, a, plan, w))
+    w[unsafe_offset=a.i0 + _int(w[unsafe_offset=a.i2 + (a.i8 + u) * PG_GROUP_WORDS + 3])] = dcanon(_answer_word(u, 0, a, plan, w))
 
 
 @always_inline

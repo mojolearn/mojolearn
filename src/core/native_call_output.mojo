@@ -60,5 +60,5 @@ struct NativeCallWorkspaceLease(Movable):
             Atomic.store[ordering=Ordering.RELEASE](MutPointer(to=slot[].busy), Int64(0))
             self.retained = 0
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         self.release()

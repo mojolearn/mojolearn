@@ -217,7 +217,7 @@ def host_qnt_xty(x: List[Float32], dz: List[Float32], n: Int, d: Int) -> List[Fl
         for j in range(d):
             acc[j] = Float32(0.0)
         for r in range(k * HOST_QNT_ROWS, min(n, (k + 1) * HOST_QNT_ROWS)):
-            host_fma_row_into(ap, xp + r * d, dz[r], d)
+            host_fma_row_into(ap, xp.unsafe_offset(r * d), dz[r], d)
         for j in range(d):
             part[j * tiles + k] = acc[j]
     var out = List[Float32](length=d, fill=Float32(0.0))
@@ -643,7 +643,7 @@ struct HostGLM(Movable):
                         tacc[i] = Float32(0.0)
                     for r in range(k * HOST_QNT_ROWS, min(n, (k + 1) * HOST_QNT_ROWS)):
                         for cc in range(C):
-                            host_fma_row_into(tap + cc * D, txp + r * D, self.z[cc + C * r], D)
+                            host_fma_row_into(tap.unsafe_offset(cc * D), txp.unsafe_offset(r * D), self.z[cc + C * r], D)
                     for cc in range(C):
                         for j in range(D):
                             tpart[(cc + C * j) * tiles + k] = tacc[cc * D + j]
@@ -671,7 +671,7 @@ struct HostGLM(Movable):
                 var t = r % STATS_TPB
                 for cc in range(C):
                     var zc = self.z[cc + C * r]
-                    host_fma_row_into(pp + (t * C + cc) * D, xp + r * D, zc, D)
+                    host_fma_row_into(pp.unsafe_offset((t * C + cc) * D), xp.unsafe_offset(r * D), zc, D)
             var partials = List[Float32](length=STATS_TPB, fill=Float32(0.0))
             for b in range(cd):
                 var cc = b % C

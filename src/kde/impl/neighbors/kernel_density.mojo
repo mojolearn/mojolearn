@@ -2011,7 +2011,7 @@ def kde_lse_block_sum_kernel(
                 var j = j0 + i
                 if j < n_train:
                     var idx = j * n_query + q if trans else q * n_train + j
-                    sh[buf + i] = lse_exp(logk.unsafe_load(idx), mx)
+                    sh[unsafe_offset=buf + i] = lse_exp(logk.unsafe_load(idx), mx)
                 i += KDE_BLOCK_SUM_TPB
         if r >= 1 and tid == 0:
             var pb = ((r - 1) % 2) * T
@@ -2019,7 +2019,7 @@ def kde_lse_block_sum_kernel(
             if cnt > T:
                 cnt = T
             for i in range(cnt):
-                s = ftz(s + sh[pb + i])
+                s = ftz(s + sh[unsafe_offset=pb + i])
         barrier()
     if tid == 0:
         lse.unsafe_store(q, lse_finish(mx, s))

@@ -78,8 +78,8 @@ def svc_host_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var f = List[Float64]()
         for i in range(nf):  # small-loop(named operation's four or six scalar words)
-            f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = svc_host_operation(op, a, p, f)
+            f.append(fp[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = svc_host_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

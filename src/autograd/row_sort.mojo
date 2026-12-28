@@ -27,10 +27,10 @@ def row_bitonic_block_kernel(keys: FP, labels: FP, k_first: Int32, k_last: Int32
     var q = Int(thread_idx.x)
     var ks = stack_allocation[ROW_SORT_BLOCK, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var ls = stack_allocation[ROW_SORT_BLOCK, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
-    ks[q] = ld(keys, lo + q)
-    ls[q] = ld(labels, lo + q)
-    ks[q + h] = ld(keys, lo + q + h)
-    ls[q + h] = ld(labels, lo + q + h)
+    ks[unsafe_offset=q] = ld(keys, lo + q)
+    ls[unsafe_offset=q] = ld(labels, lo + q)
+    ks[unsafe_offset=q + h] = ld(keys, lo + q + h)
+    ls[unsafe_offset=q + h] = ld(labels, lo + q + h)
     barrier()
     var k = Int(k_first)
     while k <= Int(k_last):  # uniform over the block
@@ -38,24 +38,24 @@ def row_bitonic_block_kernel(keys: FP, labels: FP, k_first: Int32, k_last: Int32
         while j > 0:
             var i = 2 * j * (q // j) + q % j
             var l = i + j
-            var ka = ks[i]
-            var la = ls[i]
-            var kb = ks[l]
-            var lb = ls[l]
+            var ka = ks[unsafe_offset=i]
+            var la = ls[unsafe_offset=i]
+            var kb = ks[unsafe_offset=l]
+            var lb = ls[unsafe_offset=l]
             var swap: Bool
             if ((lo + i) & k) == 0:
                 swap = row_sort_after(ka, la, kb, lb)
             else:
                 swap = row_sort_after(kb, lb, ka, la)
             if swap:
-                ks[i] = kb
-                ls[i] = lb
-                ks[l] = ka
-                ls[l] = la
+                ks[unsafe_offset=i] = kb
+                ls[unsafe_offset=i] = lb
+                ks[unsafe_offset=l] = ka
+                ls[unsafe_offset=l] = la
             barrier()
             j //= 2
         k *= 2
-    st(keys, lo + q, ks[q])
-    st(labels, lo + q, ls[q])
-    st(keys, lo + q + h, ks[q + h])
-    st(labels, lo + q + h, ls[q + h])
+    st(keys, lo + q, ks[unsafe_offset=q])
+    st(labels, lo + q, ls[unsafe_offset=q])
+    st(keys, lo + q + h, ks[unsafe_offset=q + h])
+    st(labels, lo + q + h, ls[unsafe_offset=q + h])

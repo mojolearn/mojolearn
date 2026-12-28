@@ -153,7 +153,7 @@ def oob_pred_kernel(
     """pred[i] = acc[i] / max(counts[i], 1); thread t's limb row of part
     gets the exact sum of its y rows (E64_THREADS threads, grid-stride)."""
     var t = _thread()
-    var row = part + t * E64_LIMBS
+    var row = part.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         row[unsafe_offset=k] = 0
     var i = t
@@ -173,8 +173,8 @@ def oob_sq_kernel(
     over its rows, each term two correctly rounded binary64 operations; the
     mean is words[3] (mean_kernel's)."""
     var t = _thread()
-    var rt = part_tot + t * E64_LIMBS
-    var rr = part_res + t * E64_LIMBS
+    var rt = part_tot.unsafe_offset(t * E64_LIMBS)
+    var rr = part_res.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         rt[unsafe_offset=k] = 0
         rr[unsafe_offset=k] = 0
@@ -220,11 +220,11 @@ def oob_r2_device(
     fsum((y - pred)^2), mean]; flags_out[0:2] (see E64_FLAGS)."""
     var ctx = _ctx()
     var d_acc = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_buf=d_acc, src_ptr=acc.bitcast[UInt64]())
+    ctx.enqueue_copy(dst_buf=d_acc, src_ptr=acc.unsafe_bitcast[UInt64]())
     var d_cnt = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_buf=d_cnt, src_ptr=counts)
     var d_y = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.unsafe_bitcast[UInt32]())
     var d_pred = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_p1 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
     var d_p2 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
@@ -259,8 +259,8 @@ def oob_r2_device(
                                        grid_dim=1, block_dim=1)
     ctx.enqueue_function[round_kernel](d_t2.unsafe_ptr(), d_words.unsafe_ptr(), Int64(2), d_flags.unsafe_ptr(),
                                        grid_dim=1, block_dim=1)
-    ctx.enqueue_copy(dst_ptr=pred.bitcast[UInt64](), src_buf=d_pred)
-    ctx.enqueue_copy(dst_ptr=words.bitcast[UInt64](), src_buf=d_words)
+    ctx.enqueue_copy(dst_ptr=pred.unsafe_bitcast[UInt64](), src_buf=d_pred)
+    ctx.enqueue_copy(dst_ptr=words.unsafe_bitcast[UInt64](), src_buf=d_words)
     ctx.enqueue_copy(dst_ptr=flags_out, src_buf=d_flags)
     ctx.synchronize()
     _ = d_acc^
@@ -303,9 +303,9 @@ def oob_r2_host(
         e64_add(p1, bitcast[DType.uint64](d * d), pf)
         var r = v - pred[unsafe_offset=i]
         e64_add(p2, bitcast[DType.uint64](r * r), pf)
-    words.bitcast[UInt64]()[unsafe_offset=0] = s
-    words.bitcast[UInt64]()[unsafe_offset=1] = e64_round(p1, pf)
-    words.bitcast[UInt64]()[unsafe_offset=2] = e64_round(p2, pf)
+    words.unsafe_bitcast[UInt64]()[unsafe_offset=0] = s
+    words.unsafe_bitcast[UInt64]()[unsafe_offset=1] = e64_round(p1, pf)
+    words.unsafe_bitcast[UInt64]()[unsafe_offset=2] = e64_round(p2, pf)
     words[unsafe_offset=3] = mean
     for k in range(E64_FLAGS):
         flags_out[unsafe_offset=k] = fl[k]

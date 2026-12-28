@@ -302,38 +302,38 @@ def _multi_pass(
                 var in_range = idx < n_rows
                 var weight = Float32(1.0)
                 if has_weights and in_range:
-                    weight = weights_p[idx]
+                    weight = weights_p[unsafe_offset=idx]
                 var tmp_score = Float32(0.0)
                 var mag_der = Float32(0.0)
                 var mag_weight = Float32(0.0)
                 if objective == GBDT_OBJ_MULTICLASS:
                     var target_class = 0
                     if in_range:
-                        target_class = Int(targets_p[idx])
+                        target_class = Int(targets_p[unsafe_offset=idx])
                     var mx = Float32(0.0)
                     if in_range:
                         for k in range(eff):
-                            var v = cursor_p[k * n_rows + idx]
+                            var v = cursor_p[unsafe_offset=k * n_rows + idx]
                             if v > mx:
                                 mx = v
                     var tmp = Float32(0.0)
                     if in_range and target_class < eff:
-                        tmp = cursor_p[target_class * n_rows + idx]
+                        tmp = cursor_p[unsafe_offset=target_class * n_rows + idx]
                     var class_approx = tmp - mx
                     var se = Float32(0.0)
                     if in_range:
                         for k in range(eff):
-                            se += identical_exp(cursor_p[k * n_rows + idx] - mx)
+                            se += identical_exp(cursor_p[unsafe_offset=k * n_rows + idx] - mx)
                     se += identical_exp(Float32(0.0) - mx)
                     if in_range:
                         if search:
-                            der_p[idx] = weight
+                            der_p[unsafe_offset=idx] = weight
                         var max_abs_der = Float32(0.0)
                         for k in range(eff):
-                            var pk = identical_exp(cursor_p[k * n_rows + idx] - mx) / se
+                            var pk = identical_exp(cursor_p[unsafe_offset=k * n_rows + idx] - mx) / se
                             var indicator = Float32(1.0) if target_class == k else Float32(0.0)
                             var d = weight * (indicator - pk)
-                            der_p[(plane_base + k) * n_rows + idx] = d
+                            der_p[unsafe_offset=(plane_base + k) * n_rows + idx] = d
                             var ad = abs(d)
                             if ad > max_abs_der:
                                 max_abs_der = ad
@@ -349,18 +349,18 @@ def _multi_pass(
                     # OUTSIDE, the one element inside; the score is the negated
                     # per-thread `fma` accumulation
                     if search and in_range:
-                        der_p[idx] = weight
+                        der_p[unsafe_offset=idx] = weight
                         mag_weight += abs(weight)
                     var max_abs = Float32(0.0)
                     var sum_dim_errors = Float32(0.0)
                     for d in range(num_classes):
                         if in_range:
-                            var target = targets_p[d * n_rows + idx]
-                            var approx = cursor_p[d * n_rows + idx]
+                            var target = targets_p[unsafe_offset=d * n_rows + idx]
+                            var approx = cursor_p[unsafe_offset=d * n_rows + idx]
                             var diff = target - approx
                             sum_dim_errors = fma(diff * diff, weight, sum_dim_errors)
                             var dd = diff * weight
-                            der_p[(plane_base + d) * n_rows + idx] = dd
+                            der_p[unsafe_offset=(plane_base + d) * n_rows + idx] = dd
                             var ad = abs(dd)
                             if ad > max_abs:
                                 max_abs = ad
@@ -369,22 +369,22 @@ def _multi_pass(
                 else:
                     var target_class = 0
                     if in_range:
-                        target_class = Int(targets_p[idx])
+                        target_class = Int(targets_p[unsafe_offset=idx])
                     if search and in_range:
-                        der_p[idx] = weight
+                        der_p[unsafe_offset=idx] = weight
                         mag_weight += abs(weight)
                     var max_abs = Float32(0.0)
                     for clazz in range(num_classes):
                         var val = Float32(0.0)
                         if in_range:
-                            val = cursor_p[clazz * n_rows + idx]
+                            val = cursor_p[unsafe_offset=clazz * n_rows + idx]
                         var exp_val = identical_exp(val)
                         var p = _clip_prob(exp_val / (Float32(1.0) + exp_val))
                         var c = Float32(1.0) if target_class == clazz else Float32(0.0)
                         var direction = c - p
                         if in_range:
                             var d = weight * direction
-                            der_p[(plane_base + clazz) * n_rows + idx] = d
+                            der_p[unsafe_offset=(plane_base + clazz) * n_rows + idx] = d
                             var ad = abs(d)
                             if ad > max_abs:
                                 max_abs = ad
@@ -397,10 +397,10 @@ def _multi_pass(
                 s_score[t] = tmp_score
                 s_w[t] = mag_weight
                 s_g[t] = mag_der
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             if compute_mags:
-                mag_p[2 * b] = _halving_fold(s_w)
-                mag_p[2 * b + 1] = _halving_fold(s_g)
+                mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+                mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -539,30 +539,30 @@ def _multi_direction(
                         # `multi_rmse_second_der_kernel`: zeros left of the
                         # diagonal, the weight on it
                         for k in range(row):
-                            der2_p[k * n_rows + idx] = Float32(0.0)
-                        der2_p[row * n_rows + idx] = (
-                            gw_p[idx] if has_weights else Float32(1.0)
+                            der2_p[unsafe_offset=k * n_rows + idx] = Float32(0.0)
+                        der2_p[unsafe_offset=row * n_rows + idx] = (
+                            gw_p[unsafe_offset=idx] if has_weights else Float32(1.0)
                         )
                         continue
                     var mx = Float32(0.0)
                     for k in range(eff):
-                        var v = gc_p[k * n_rows + idx]
+                        var v = gc_p[unsafe_offset=k * n_rows + idx]
                         if v > mx:
                             mx = v
                     var se = Float32(0.0)
                     for k in range(eff):
-                        se += identical_exp(gc_p[k * n_rows + idx] - mx)
+                        se += identical_exp(gc_p[unsafe_offset=k * n_rows + idx] - mx)
                     se += identical_exp(Float32(0.0) - mx)
-                    var weight = gw_p[idx] if has_weights else Float32(1.0)
+                    var weight = gw_p[unsafe_offset=idx] if has_weights else Float32(1.0)
                     var p_row: Float32
                     if row < eff:
-                        p_row = identical_exp(gc_p[row * n_rows + idx] - mx) / se
+                        p_row = identical_exp(gc_p[unsafe_offset=row * n_rows + idx] - mx) / se
                     else:
                         p_row = identical_exp(-mx) / se
                     for k in range(row):
-                        var pk = identical_exp(gc_p[k * n_rows + idx] - mx) / se
-                        der2_p[k * n_rows + idx] = -weight * pk * p_row
-                    der2_p[row * n_rows + idx] = weight * (Float32(1.0) - p_row) * p_row
+                        var pk = identical_exp(gc_p[unsafe_offset=k * n_rows + idx] - mx) / se
+                        der2_p[unsafe_offset=k * n_rows + idx] = -weight * pk * p_row
+                    der2_p[unsafe_offset=row * n_rows + idx] = weight * (Float32(1.0) - p_row) * p_row
 
             host_parallelize(second_rows, h_units)
             # the (leaf, column) sums at `column_count` planes, the launches
@@ -608,11 +608,11 @@ def _multi_direction(
     def diagonal_rows(unit: Int) {imm d_chunk, imm n_rows, imm num_classes, imm has_weights, imm gw_p, imm gc_p, imm der2_p}:
         for clazz in range(num_classes):
             for idx in range(unit * d_chunk, min(n_rows, (unit + 1) * d_chunk)):
-                var weight = gw_p[idx] if has_weights else Float32(1.0)
-                var val = gc_p[clazz * n_rows + idx]
+                var weight = gw_p[unsafe_offset=idx] if has_weights else Float32(1.0)
+                var val = gc_p[unsafe_offset=clazz * n_rows + idx]
                 var exp_val = identical_exp(val)
                 var p = _clip_prob(exp_val / (Float32(1.0) + exp_val))
-                der2_p[clazz * n_rows + idx] = weight * p * (Float32(1.0) - p)
+                der2_p[unsafe_offset=clazz * n_rows + idx] = weight * p * (Float32(1.0) - p)
 
     host_parallelize(diagonal_rows, d_units)
     _ = len(g_cursor)
@@ -701,7 +701,7 @@ def _multi_move_to(
     def add_rows(unit: Int) {imm chunk, imm n_rows, imm cursor_dim, imm bins_p, imm gc_p, imm shift_p}:
         for pos in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
             for d in range(cursor_dim):
-                gc_p[d * n_rows + pos] = gc_p[d * n_rows + pos] + shift_p[bins_p[pos] * cursor_dim + d]
+                gc_p[unsafe_offset=d * n_rows + pos] = gc_p[unsafe_offset=d * n_rows + pos] + shift_p[unsafe_offset=bins_p[unsafe_offset=pos] * cursor_dim + d]
 
     host_parallelize(add_rows, units)
     _ = len(bins)
@@ -772,19 +772,19 @@ def _estimate_multi(
         var lo = unit * g_chunk
         var hi = min(lo + g_chunk, n_rows)
         for pos in range(lo, hi):
-            var row = row_p[pos]
+            var row = row_p[unsafe_offset=pos]
             for t in range(target_planes):
-                gt_p[t * n_rows + pos] = targets_p[t * n_rows + row]
+                gt_p[unsafe_offset=t * n_rows + pos] = targets_p[unsafe_offset=t * n_rows + row]
             if has_weights:
-                gw_p[pos] = weights_p[row]
+                gw_p[unsafe_offset=pos] = weights_p[unsafe_offset=row]
             for k in range(cursor_dim):
-                gc_p[k * n_rows + pos] = cursor_p[k * n_rows + row]
+                gc_p[unsafe_offset=k * n_rows + pos] = cursor_p[unsafe_offset=k * n_rows + row]
         for leaf in range(n_leaves):
-            for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
-                bins_p[pos] = leaf
+            for pos in range(max(off_p[unsafe_offset=leaf], lo), min(off_p[unsafe_offset=leaf] + sz_p[unsafe_offset=leaf], hi)):
+                bins_p[unsafe_offset=pos] = leaf
         for pos in range(lo, hi):
             for d in range(cursor_dim):
-                gc_p[d * n_rows + pos] = gc_p[d * n_rows + pos] + shift_p[bins_p[pos] * cursor_dim + d]
+                gc_p[unsafe_offset=d * n_rows + pos] = gc_p[unsafe_offset=d * n_rows + pos] + shift_p[unsafe_offset=bins_p[unsafe_offset=pos] * cursor_dim + d]
 
     host_parallelize(gather, g_units)
     _ = len(targets)
@@ -893,7 +893,7 @@ def _class_weight_rows(
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
             # the device kernel's two statements, one body
             # (`gbdt/data/class_weight_body.mojo`)
-            w_p[r] = class_weighted(w_p[r], cw_p[class_weight_slot(y_p[r], True)])
+            w_p[unsafe_offset=r] = class_weighted(w_p[unsafe_offset=r], cw_p[unsafe_offset=class_weight_slot(y_p[unsafe_offset=r], True)])
 
     host_parallelize(rows, units)
     _ = len(y)
@@ -918,7 +918,7 @@ def _dims_fold_shape(
 
     def ids(unit: Int) {imm chunk, imm total, imm n_rows, imm doc_p}:
         for k in range(unit * chunk, min(total, (unit + 1) * chunk)):
-            doc_p[k] = k % n_rows
+            doc_p[unsafe_offset=k] = k % n_rows
 
     host_parallelize(ids, units)
     _ = len(doc_ids)
@@ -948,8 +948,8 @@ def _dims_planes(
 
     def move_rows(unit: Int) {imm chunk, imm total, imm n_rows, imm src, imm dst}:
         for k in range(unit * chunk, min(total, (unit + 1) * chunk)):
-            dst[k] = src[k % n_rows]
-            dst[total + k] = src[n_rows + k]
+            dst[unsafe_offset=k] = src[unsafe_offset=k % n_rows]
+            dst[unsafe_offset=total + k] = src[unsafe_offset=n_rows + k]
 
     host_parallelize(move_rows, units)
     _ = len(stats)
@@ -972,13 +972,13 @@ def gbdt_class_count(y: List[Float32], n_rows: Int) raises -> Int:
     def scan(unit: Int) {imm chunk, imm n_rows, imm y_p, imm largest_p, imm bad_p}:
         var mx = -1
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            var v = y_p[r]
+            var v = y_p[unsafe_offset=r]
             var code = Int(v)
             if v < Float32(0.0) or Float32(code) != v:
-                bad_p[unit] = r
+                bad_p[unsafe_offset=unit] = r
                 break
             mx = max(mx, code)
-        largest_p[unit] = mx
+        largest_p[unsafe_offset=unit] = mx
 
     host_parallelize(scan, units)
     var mx = -1

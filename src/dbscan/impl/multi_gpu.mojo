@@ -101,7 +101,7 @@ def _rebase_offsets_kernel(
     made local (integer, exact)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        dst[i] = src[i] - src[0]
+        dst[unsafe_offset=i] = src[unsafe_offset=i] - src[unsafe_offset=0]
 
 
 def _shift_offsets_kernel(
@@ -113,7 +113,7 @@ def _shift_offsets_kernel(
     root CSR (integer, exact)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        buf[i] = buf[i] + add
+        buf[unsafe_offset=i] = buf[unsafe_offset=i] + add
 
 
 def _read_i32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], at: Int) raises -> Int:
@@ -122,7 +122,7 @@ def _read_i32(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], at: Int) r
     var cell = buf.create_sub_buffer[DType.int32](at, 1)
     ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=cell)
     ctx.synchronize()
-    return Int(host.unsafe_ptr()[0])
+    return Int(host.unsafe_ptr()[unsafe_offset=0])
 
 
 def _rbc_rows(
@@ -188,7 +188,7 @@ def _rbc_rows(
     def task(rank: Int) {imm sp, imm fp, imm features, imm landmarks, imm eps,
                          imm mode, imm max_k, imm metric, imm metric_arg}:
         try:
-            ref s = sp[rank]
+            ref s = sp[unsafe_offset=rank]
             if mode == 0:
                 s.edges = native_count(s.ctx, s.x, s.q, s.r, s.ip, s.cols, s.dist,
                     s.radius, s.ia, s.vd, s.rows, features, landmarks, eps, metric, metric_arg)
@@ -203,10 +203,10 @@ def _rbc_rows(
                 var host = s.ctx.enqueue_create_host_buffer[DType.int32](1)
                 s.ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=tail)
                 s.ctx.synchronize()
-                s.edges = Int(host.unsafe_ptr()[0])
+                s.edges = Int(host.unsafe_ptr()[unsafe_offset=0])
             s.ctx.synchronize()
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(task, count)
     for rank in range(count):  # small-loop(count: one entry per GPU shard): reads each device's failure word, no data
         if failures[rank] != 0:
@@ -387,12 +387,12 @@ def vertex_deg_dispatch(
         var host = s.ctx.enqueue_create_host_buffer[DType.int32](1)
         s.ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=tail)
         s.ctx.synchronize()
-        var edges = Int(host.unsafe_ptr()[0])
+        var edges = Int(host.unsafe_ptr()[unsafe_offset=0])
         if edges < 0 or total + edges > 2147483647:
             raise Error("DBSCAN neighborhood exceeds int32 edge count")
         total += edges
     var host = ctx.enqueue_create_host_buffer[DType.int32](1)
-    host.unsafe_ptr()[0] = Int32(total)
+    host.unsafe_ptr()[unsafe_offset=0] = Int32(total)
     var tail = vd.create_sub_buffer[DType.int32](rows, 1)
     ctx.enqueue_copy(dst_buf=tail, src_ptr=host.unsafe_ptr())
     ctx.synchronize()

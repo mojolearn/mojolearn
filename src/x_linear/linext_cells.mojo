@@ -467,8 +467,8 @@ def lx_subset_lstsq(x: FP, y: FP, sw: FP, has_w: Bool, idx: IP, ioff: Int, m: In
             var wr = fsqrt(ld(sw, i)) if has_w else Float32(1)
             for q in range(cols):
                 st(scr, soff + r * cols + q, lx_row_word(x, y, sw, has_w, d, tn, intercept, i, q, wr))
-        _ = lx_qr_factor(scr + soff, m, p, cols, scr, soff + m * cols)
-        lx_qr_back(scr + soff, p, cols, tn, xo, xoff)
+        _ = lx_qr_factor(scr.unsafe_offset(soff), m, p, cols, scr, soff + m * cols)
+        lx_qr_back(scr.unsafe_offset(soff), p, cols, tn, xo, xoff)
         return
     # m < p: A' (p x m) then b (m x T) after it
     var bo = soff + p * m
@@ -479,7 +479,7 @@ def lx_subset_lstsq(x: FP, y: FP, sw: FP, has_w: Bool, idx: IP, ioff: Int, m: In
             st(scr, soff + q * m + r, lx_row_word(x, y, sw, has_w, d, tn, intercept, i, q, wr))
         for t in range(tn):
             st(scr, bo + r * tn + t, lx_row_word(x, y, sw, has_w, d, tn, intercept, i, p + t, wr))
-    lx_lq_min_norm(scr + soff, m, p, tn, scr, bo, scr, bo + m * tn, xo, xoff)
+    lx_lq_min_norm(scr.unsafe_offset(soff), m, p, tn, scr, bo, scr, bo + m * tn, xo, xoff)
 
 
 @always_inline
@@ -503,7 +503,7 @@ def lx_block_r(x: FP, y: FP, sw: FP, has_w: Bool, mask: FP, n: Int, lo: Int, row
         var wr = fsqrt(ld(sw, i)) if has_w else Float32(1)
         for q in range(cols):
             st(scr, soff + r * cols + q, lx_row_word(x, y, sw, has_w, d, tn, intercept, i, q, wr) if keep else Float32(0))
-    var steps = lx_qr_factor(scr + soff, m, p, cols, scr, soff + m * cols)
+    var steps = lx_qr_factor(scr.unsafe_offset(soff), m, p, cols, scr, soff + m * cols)
     for r in range(p):
         for q in range(cols):
             var v = Float32(0)

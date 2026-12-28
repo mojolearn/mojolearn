@@ -119,7 +119,7 @@ def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     law with the rows' covariance an inverse Wishart matrix of df + rows - 1 degrees of freedom about row_spread."""
     var row_name = String("row_spread") if student else String("rowcov")
     var col_name = String("col_spread") if student else String("colcov")
-    var df = f[0] if student else 0.0
+    var df = f[unsafe_offset=0] if student else 0.0
     if student and not (df > 0.0 and df < 1.0e300):
         raise Error("ValueError: Degrees of freedom must be positive.")
     var xa = _first_array(a, q)
@@ -250,7 +250,7 @@ def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, 
     if len(sa.dims) > 2:
         raise Error("ValueError: Array 'scale' must be at most two-dimensional, but scale.ndim = " + String(len(sa.dims)))
     var d = _square_side(sa, "scale", 1)
-    var df = f[0]
+    var df = f[unsafe_offset=0]
     if not (df > Float64(d - 1)):
         raise Error("ValueError: Degrees of freedom must be greater than the dimension of scale matrix minus 1.")
     var shape: List[Int] = [d, d]
@@ -395,7 +395,7 @@ def _group_draws(mut prog: EncProgram, samples: Int, n: Int, parts: Int, seed: U
 
 def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.ortho_group, special_ortho_group and unitary_group: rvs."""
-    var n = q[_Q_DIM]
+    var n = q[unsafe_offset=_Q_DIM]
     if n < 0 or n > _MAX_DIM:
         raise Error("ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer (at most "
                     + String(_MAX_DIM) + ").")
@@ -448,9 +448,9 @@ def _random_correlation(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rais
     for i in range(n):  # driver-loop: over the eigenvalues (the distribution's parameters)
         total += given[i]
         least = min(least, given[i])
-    if not (abs(total - Float64(n)) <= f[1]):
+    if not (abs(total - Float64(n)) <= f[unsafe_offset=1]):
         raise Error("ValueError: Sum of eigenvalues must equal dimensionality.")
-    if least < -f[1]:
+    if least < -f[unsafe_offset=1]:
         raise Error("ValueError: All eigenvalues must be non-negative.")
     var fields = _one_field(FN_F64)
     var shape: List[Int] = [n, n]
@@ -467,7 +467,7 @@ def _random_correlation(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rais
     prep_program_stage(prog.program, SZ_CORRELATION, 1, o, n, far)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
-    if not (dv(_read_d(arena, far)) <= f[2]):
+    if not (dv(_read_d(arena, far)) <= f[unsafe_offset=2]):
         raise Error("RuntimeError: Failed to generate a valid correlation matrix")
     _copy_words(dst, arena, o, 2 * n * n)
     _ = ran^  # read above

@@ -284,7 +284,7 @@ def hdbh_approximate_predict_ptr(
         out_lams.append(lam)
         var got = Int32(-1)
         var prob = Float32(0.0)
-        cluster_probability_row(labels[Int(best_ind)], lam, iic, dth, sc, tl, nl, got, prob)
+        cluster_probability_row(labels[unsafe_offset=Int(best_ind)], lam, iic, dth, sc, tl, nl, got, prob)
         out_labels.append(got)
         comptime if HDBH_PREDICT_SABOTAGE:
             # THE SABOTAGE ARM: the lowest bit of every probability. Wrong
@@ -335,7 +335,7 @@ def hdbh_soft_pass(
     var ex = List[Float32](capacity=nx * n)
     for j in range(nx):  # driver-loop: over the exemplars (a gather of whole rows)
         for f in range(n):
-            ex.append(x[Int(pd.exemplar_idx[j]) * n + f])
+            ex.append(x[unsafe_offset=Int(pd.exemplar_idx[j]) * n + f])
     var exp_ = rebind[SoftF32](ex.unsafe_ptr())
     var enorm = List[Float32](length=nx, fill=Float32(0.0))
     var enp = rebind[SoftF32](enorm.unsafe_ptr())
@@ -515,7 +515,7 @@ def hdbh_all_points_membership_vectors(
         parents, tree_lambdas, pd, m, "hdbscan.all_points_membership_vectors"
     )
     return hdbh_soft_pass(
-        HDBH_SOFT_ALL_POINTS, x + row0 * n, count, n, x,
+        HDBH_SOFT_ALL_POINTS, x.unsafe_offset(row0 * n), count, n, x,
         hdbh_i32_ptr(parents), host_list_ptr(tree_lambdas), pd,
         List[Int32](), List[Float32](), row0,
     )
@@ -540,7 +540,7 @@ def hdbh_core_given(address: Int, m: Int, k: Int) raises -> List[Float32]:
 
     def _slice(c: Int) {imm given, mut core, imm m, imm k, imm chunk}:
         for row in range(c * chunk, min((c + 1) * chunk, m)):  # native data loop (this task's rows)
-            core[row] = given[row * k + k - 1]
+            core[row] = given[unsafe_offset=row * k + k - 1]
 
     host_parallelize(_slice, tasks)
     refuse_nonfinite_host(
@@ -854,7 +854,7 @@ def hdbh_sparse_prim(
                     for f in range(n):
                         var q = SIMD[DType.float32, HDBH_PRIM_W](qp.unsafe_load(f))
                         acc = ftz_v[HDBH_PRIM_W](mul_add_v[HDBH_PRIM_W](
-                            q, (xtp + f * m + v).load[width=HDBH_PRIM_W](), acc
+                            q, (xtp.unsafe_offset(f * m).unsafe_offset(v)).unsafe_load[width=HDBH_PRIM_W](), acc
                         ))
                 else:
                     var a1 = Float32(0.0)
@@ -863,7 +863,7 @@ def hdbh_sparse_prim(
                     acc[0] = a1
                 for l in range(width):
                     var u = v + l
-                    if itp[u] != UInt8(0):
+                    if itp[unsafe_offset=u] != UInt8(0):
                         continue
                     var wt = mr_edge_weight(
                         acc[l], n_cur, nrp.unsafe_load(u), c_cur,
@@ -876,23 +876,23 @@ def hdbh_sparse_prim(
                     var wk = weight_order_key(wt)
                     var a = Int32(cur if cur < u else u)
                     var b = Int32(u if cur < u else cur)
-                    if triple_less_i(wk, Int(a), Int(b), wkp[u], Int(lop[u]), Int(hip[u])):
-                        wkp[u] = wk
-                        lop[u] = a
-                        hip[u] = b
+                    if triple_less_i(wk, Int(a), Int(b), wkp[unsafe_offset=u], Int(lop[unsafe_offset=u]), Int(hip[unsafe_offset=u])):
+                        wkp[unsafe_offset=u] = wk
+                        lop[unsafe_offset=u] = a
+                        hip[unsafe_offset=u] = b
                         bwp.unsafe_store(u, wt)
                 v += width
             var amin = -1
             for u in range(v0, v1):
-                if itp[u] != UInt8(0):
+                if itp[unsafe_offset=u] != UInt8(0):
                     continue
                 if amin < 0 or triple_less_i(
-                    wkp[u], Int(lop[u]), Int(hip[u]),
-                    wkp[amin], Int(lop[amin]), Int(hip[amin]),
+                    wkp[unsafe_offset=u], Int(lop[unsafe_offset=u]), Int(hip[unsafe_offset=u]),
+                    wkp[unsafe_offset=amin], Int(lop[unsafe_offset=amin]), Int(hip[unsafe_offset=amin]),
                 ):
                     amin = u
-            cap[c] = amin
-            cbp[c] = bad
+            cap[unsafe_offset=c] = amin
+            cbp[unsafe_offset=c] = bad
 
         if tasks > 1:
             host_parallelize(_chunk, n_chunks, 2 * m * (n + 8))

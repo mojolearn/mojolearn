@@ -166,7 +166,7 @@ def cox_null_loglik_positions(t: F64P, e: F64P, n: Int) -> Float64:
 
     def neg(unit: Int) {imm n, imm chunk, imm kp, imm t}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            kp[i] = -t[i]
+            kp[unsafe_offset=i] = -t[unsafe_offset=i]
 
     host_parallelize(neg, units)
     var ids = sort_ids(kp, n)
@@ -176,7 +176,7 @@ def cox_null_loglik_positions(t: F64P, e: F64P, n: Int) -> Float64:
 
     def term(unit: Int) {imm n, imm chunk, imm tp, imm idp, imm e}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            tp[r] = -logd(Float64(r + 1)) if e[idp[r]] != 0.0 else 0.0
+            tp[unsafe_offset=r] = -logd(Float64(r + 1)) if e[unsafe_offset=idp[unsafe_offset=r]] != 0.0 else 0.0
 
     host_parallelize(term, units)
     var total = List[Float64](length=1, fill=0.0)

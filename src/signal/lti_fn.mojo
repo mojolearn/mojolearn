@@ -213,7 +213,7 @@ struct System(Movable):
 def read_system(a: FnIntPtr, q: FnIntPtr, discrete: Bool, fname: String) raises -> System:
     """Arrays 0 .. 4, the items given; a discrete system's last is dt."""
     var given = 0
-    while given < 5 and a[given] != 0:  # small-loop(at most five items)
+    while given < 5 and a[unsafe_offset=given] != 0:  # small-loop(at most five items)
         given += 1
     var form = given - 1 if discrete else given
     if form < 2 or form > 4:
@@ -437,7 +437,7 @@ def _simulated[DEVICE: Bool](s: StateForm, t: List[Float64], var u: List[UInt64]
 
 def _times_given(a: FnIntPtr, q: FnIntPtr, s: StateForm) raises -> List[Float64]:
     """T (list 1), or impulse's and step's own: word 1 T given, 2 N given, 3 N."""
-    if mo_word(q, 1) != 0 or a[7] != 0:
+    if mo_word(q, 1) != 0 or a[unsafe_offset=7] != 0:
         return mo_list(a, q, 1)
     var count = mo_word(q, 3) if mo_word(q, 2) != 0 else 100
     if count < 1:
@@ -658,14 +658,14 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     _one_of_each(s.states, fname)
     var w = mo_list(a, q, 1)
     if s.form == 4:
-        if mo_word(q, 1) == 0 and a[7] == 0:
+        if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
             var form = state_roots(s.states, 0, True)  # (its numerator below 1e-14 kept: lane w834)
             w = analog_frequencies(form.z, form.p, mo_word(q, 3))
         return _states_answered[DEVICE](s.states, w, w, False, levels)
     var t: SampleTables
     var roots = s.form == 3
     if roots:
-        if mo_word(q, 1) == 0 and a[7] == 0:
+        if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
             w = analog_frequencies(s.roots.z, s.roots.p, mo_word(q, 3))
         var c = List[UInt64]()
         _append(c, w)
@@ -675,7 +675,7 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     else:
         # the numerator without the leading zeros a change of form leaves
         var form = tf_roots(s.b, s.a)
-        if mo_word(q, 1) == 0 and a[7] == 0:
+        if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
             w = analog_frequencies(form.z, form.p, mo_word(q, 3))
         var c = List[UInt64]()
         _append(c, w)
@@ -711,7 +711,7 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
     var s = read_system(a, q, True, fname)
     _one_of_each(s.states, fname)
     var w = mo_list(a, q, 1)
-    if mo_word(q, 1) == 0 and a[7] == 0:
+    if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
         var n = mo_word(q, 3)
         if n < 0:
             raise Error("ValueError: worN must be nonnegative, got " + String(n))
@@ -937,7 +937,7 @@ def _roots_moved(given: Zpk, dt: Float64, method: Int, alpha: Float64, mut made:
 def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """cont2discrete: arrays 0 .. 3 the system; float 0 dt, 1 alpha; words 0 the method (C2D_*), 1 alpha given."""
     var s = read_system(a, q, False, String("cont2discrete"))
-    var alpha = f[1]
+    var alpha = f[unsafe_offset=1]
     var method = mo_word(q, 0)
     if method >= C2D_BILINEAR:
         # the generalized bilinear transform with its weight named: 1/2, 0 (Euler's step) or 1 (the backward one)
@@ -948,7 +948,7 @@ def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
             raise Error("ValueError: Alpha parameter must be specified for the generalized bilinear transform (gbt) method")
         if not (alpha >= 0.0 and alpha <= 1.0):
             raise Error("ValueError: Alpha parameter must be within the interval [0,1] for the gbt method")
-    var made = _discrete(s.states, f[0], method, alpha)
+    var made = _discrete(s.states, f[unsafe_offset=0], method, alpha)
     var names: List[String] = [
         String("num"), String("den"), String("zeros"), String("poles"), String("gain"), String("A"), String("B"),
         String("C"), String("D"), String("dt"),
@@ -975,9 +975,9 @@ def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
             roots.k = num[lead]
             roots.z = poly_roots(poly_real(num))
             roots.p = poly_roots(poly_real(den))
-            _roots_moved(s.roots, f[0], method, alpha, roots)
+            _roots_moved(s.roots, f[unsafe_offset=0], method, alpha, roots)
             put_complex(out, 2, roots.z, [len(roots.z)])
             put_complex(out, 3, roots.p, [len(roots.p)])
             put_number(out, 4, roots.k)
-    put_number(out, 9, f[0])
+    put_number(out, 9, f[unsafe_offset=0])
     return out^

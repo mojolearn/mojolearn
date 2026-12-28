@@ -69,7 +69,7 @@ def shuffles_device(slot: Int, m: Int, repeats: Int, seed: Int, stream: Int) rai
     var ctx = x_prep_ctx()
     var held = X_PREP_STORE.get_or_create_ptr()[]._held(slot, m * repeats)
     ctx.enqueue_function[_shuffles_kernel](
-        held.unsafe_ptr().bitcast[Int32](), Int64(m), Int64(repeats), Int32(rs_permutation_half(UInt64(m))),
+        held.unsafe_ptr().unsafe_bitcast[Int32](), Int64(m), Int64(repeats), Int32(rs_permutation_half(UInt64(m))),
         Int64(seed), Int64(stream), grid_dim=_grid(m * repeats), block_dim=_TPB)
     ctx.synchronize()
     _ = held^  # the launch above wrote it
@@ -83,7 +83,7 @@ def _taken_kernel(src: ReplacedU32P, table: ReplacedI32P, asked: ReplacedU32P, c
     """`replaced_word` by X's own rows; `asked`: the count x k columns, then as many words."""
     var t = _first()
     while t < Int(count) * Int(m) * Int(d):
-        dst.unsafe_store(t, replaced_word[True](src, table, asked.bitcast[Int32](), asked + Int(count) * Int(k), Int(m),
+        dst.unsafe_store(t, replaced_word[True](src, table, asked.unsafe_bitcast[Int32](), asked.unsafe_offset(Int(count) * Int(k)), Int(m),
                                                 Int(d), Int(k), t))
         t += _step()
 
@@ -92,8 +92,8 @@ def _set_kernel(src: ReplacedU32P, asked: ReplacedU32P, count: Int64, m: Int64, 
     """`replaced_word` by values; `asked` as `_taken_kernel`'s (the table of rows is not read)."""
     var t = _first()
     while t < Int(count) * Int(m) * Int(d):
-        dst.unsafe_store(t, replaced_word[False](src, asked.bitcast[Int32](), asked.bitcast[Int32](),
-                                                 asked + Int(count) * Int(k), Int(m), Int(d), Int(k), t))
+        dst.unsafe_store(t, replaced_word[False](src, asked.unsafe_bitcast[Int32](), asked.unsafe_bitcast[Int32](),
+                                                 asked.unsafe_offset(Int(count) * Int(k)), Int(m), Int(d), Int(k), t))
         t += _step()
 
 
@@ -117,14 +117,14 @@ def replaced_device(cols: Int, words: Int, src: Int, m: Int, d: Int, dst: Int, k
     if table >= 0:
         var rows = store[]._held(table, m)
         ctx.enqueue_function[_taken_kernel](
-            x.unsafe_ptr().bitcast[UInt32](), rows.unsafe_ptr().bitcast[Int32](), asked.unsafe_ptr(), Int64(count),
-            Int64(m), Int64(d), Int64(k), to.unsafe_ptr().bitcast[UInt32](), grid_dim=_grid(total), block_dim=_TPB)
+            x.unsafe_ptr().unsafe_bitcast[UInt32](), rows.unsafe_ptr().unsafe_bitcast[Int32](), asked.unsafe_ptr(), Int64(count),
+            Int64(m), Int64(d), Int64(k), to.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=_grid(total), block_dim=_TPB)
         ctx.synchronize()
         _ = rows^
     else:
         ctx.enqueue_function[_set_kernel](
-            x.unsafe_ptr().bitcast[UInt32](), asked.unsafe_ptr(), Int64(count), Int64(m), Int64(d), Int64(k),
-            to.unsafe_ptr().bitcast[UInt32](), grid_dim=_grid(total), block_dim=_TPB)
+            x.unsafe_ptr().unsafe_bitcast[UInt32](), asked.unsafe_ptr(), Int64(count), Int64(m), Int64(d), Int64(k),
+            to.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=_grid(total), block_dim=_TPB)
         ctx.synchronize()
     _ = x^  # the launch above read and wrote these
     _ = to^
@@ -194,7 +194,7 @@ def sorted_column_device(src: Int, n: Int, d: Int, col: Int, info: Int) raises -
     var sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(n))
     var found = ctx.enqueue_create_buffer[DType.int32](2)
     ctx.enqueue_function[_column_keys_kernel](
-        x.unsafe_ptr().bitcast[UInt32](), Int32(n), Int64(d), Int64(col), keys.unsafe_ptr(), vals.unsafe_ptr(),
+        x.unsafe_ptr().unsafe_bitcast[UInt32](), Int32(n), Int64(d), Int64(col), keys.unsafe_ptr(), vals.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=_TPB)
     fast_radix_sort_pairs_u32(ctx, n, keys, vals, spare_keys, spare_vals, counts)
     ctx.enqueue_function[_boundary_kernel](
@@ -204,7 +204,7 @@ def sorted_column_device(src: Int, n: Int, d: Int, col: Int, info: Int) raises -
     var made = store[].create(ctx, 2 * n)
     var to = store[]._held(made, 2 * n)
     ctx.enqueue_function[_column_values_kernel](
-        keys.unsafe_ptr(), flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), to.unsafe_ptr().bitcast[UInt32](),
+        keys.unsafe_ptr(), flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), to.unsafe_ptr().unsafe_bitcast[UInt32](),
         found.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
     ctx.enqueue_copy(dst_ptr=ReplacedI32P(unsafe_from_address=info), src_buf=found)
     ctx.synchronize()

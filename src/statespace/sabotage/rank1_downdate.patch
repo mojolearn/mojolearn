@@ -3,11 +3,11 @@ index 8e16e9875d..379d052a9a 100644
 --- a/statespace/mat.mojo
 +++ b/statespace/mat.mojo
 @@ -213,7 +213,7 @@ def chol_rank1(l: SP, n: Int, u: SP, downdate: Bool) -> Int:
-         l[k * n + k] = r
+         l[unsafe_offset=k * n + k] = r
          for i in range(k + 1, n):
-             var su = smul(s, u[i])
--            var num = ssub(l[i * n + k], su) if downdate else sadd(l[i * n + k], su)
-+            var num = sadd(l[i * n + k], su)  # SABOTAGE statespace-rank1 (lane nf-kalman): a downdate updates
+             var su = smul(s, u[unsafe_offset=i])
+-            var num = ssub(l[unsafe_offset=i * n + k], su) if downdate else sadd(l[unsafe_offset=i * n + k], su)
++            var num = sadd(l[unsafe_offset=i * n + k], su)  # SABOTAGE statespace-rank1 (lane nf-kalman): a downdate updates
              var lik = sdiv(num, cc)
-             l[i * n + k] = lik
-             u[i] = ssub(smul(cc, u[i]), smul(s, lik))
+             l[unsafe_offset=i * n + k] = lik
+             u[unsafe_offset=i] = ssub(smul(cc, u[unsafe_offset=i]), smul(s, lik))

@@ -191,13 +191,13 @@ def rsd_at_wide(e: Int, axes: RsI64P, which: Int) -> Int:
     """The broadcast position of output element e in parameter `which` (0 or 1) of a WIDE call (module note
     BROADCASTING; `RsDraw.axes`: [R, R output extents, p0's R strides, p1's R strides]): e's index on each output axis,
     last axis first, times the parameter's stride on it (0 where it broadcasts). One division per output axis."""
-    var r = Int(axes[0])
+    var r = Int(axes[unsafe_offset=0])
     var rest = e
     var at = 0
     var strides = 1 + r + which * r
     for ax in range(r - 1, -1, -1):  # small-loop(the output's axes)
-        var extent = Int(axes[1 + ax])
-        at += (rest % extent) * Int(axes[strides + ax])
+        var extent = Int(axes[unsafe_offset=1 + ax])
+        at += (rest % extent) * Int(axes[unsafe_offset=strides + ax])
         rest //= extent
     return at
 
@@ -224,12 +224,12 @@ def rsd_element_unit[KIND: Int, WIDE: Bool](dst: RsF32P, dsti: RsI64P, n: Int, s
         if e0 < n:
             var a0 = _rsd_pos[WIDE](e0, oc, orows, r0, k0, axes, 0)
             var a1 = _rsd_pos[WIDE](e0, oc, orows, r1, k1, axes, 1)
-            dst[e0] = rs_lognormal_value(rs_normal_words(w[0], w[1]), p0[a0], p1[a1])
+            dst[unsafe_offset=e0] = rs_lognormal_value(rs_normal_words(w[0], w[1]), p0[unsafe_offset=a0], p1[unsafe_offset=a1])
         var e1 = e0 + 1
         if e1 < n:
             var b0 = _rsd_pos[WIDE](e1, oc, orows, r0, k0, axes, 0)
             var b1 = _rsd_pos[WIDE](e1, oc, orows, r1, k1, axes, 1)
-            dst[e1] = rs_lognormal_value(rs_normal_words(w[2], w[3]), p0[b0], p1[b1])
+            dst[unsafe_offset=e1] = rs_lognormal_value(rs_normal_words(w[2], w[3]), p0[unsafe_offset=b0], p1[unsafe_offset=b1])
         return
     if unit >= n:
         return
@@ -237,26 +237,26 @@ def rsd_element_unit[KIND: Int, WIDE: Bool](dst: RsF32P, dsti: RsI64P, n: Int, s
     comptime if KIND == RSD_BETA:
         var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
         var a1 = _rsd_pos[WIDE](unit, oc, orows, r1, k1, axes, 1)
-        dst[unit] = rs_beta_at(s, i, p0[a0], p1[a1], c0[2 * a0], c0[2 * a0 + 1], c1[2 * a1], c1[2 * a1 + 1])
+        dst[unsafe_offset=unit] = rs_beta_at(s, i, p0[unsafe_offset=a0], p1[unsafe_offset=a1], c0[unsafe_offset=2 * a0], c0[unsafe_offset=2 * a0 + 1], c1[unsafe_offset=2 * a1], c1[unsafe_offset=2 * a1 + 1])
     elif KIND == RSD_STANDARD_T:
         var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
-        dst[unit] = rs_standard_t_at(s, i, p0[a0], c0[2 * a0], c0[2 * a0 + 1])
+        dst[unsafe_offset=unit] = rs_standard_t_at(s, i, p0[unsafe_offset=a0], c0[unsafe_offset=2 * a0], c0[unsafe_offset=2 * a0 + 1])
     elif KIND == RSD_POISSON:
         var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
         var b = 8 * a0
-        var k8 = SIMD[DType.float32, 8](c0[b], c0[b + 1], c0[b + 2], c0[b + 3], c0[b + 4], c0[b + 5], c0[b + 6],
-                                        c0[b + 7])
-        dsti[unit] = rs_poisson_at(s, i, p0[a0], k8)
+        var k8 = SIMD[DType.float32, 8](c0[unsafe_offset=b], c0[unsafe_offset=b + 1], c0[unsafe_offset=b + 2], c0[unsafe_offset=b + 3], c0[unsafe_offset=b + 4], c0[unsafe_offset=b + 5], c0[unsafe_offset=b + 6],
+                                        c0[unsafe_offset=b + 7])
+        dsti[unsafe_offset=unit] = rs_poisson_at(s, i, p0[unsafe_offset=a0], k8)
     elif KIND == RSD_BINOMIAL:
         var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
         var a1 = _rsd_pos[WIDE](unit, oc, orows, r1, k1, axes, 1)
-        dsti[unit] = rs_binomial_at(s, i, Int64(Int(p0[a0])), p1[a1])  # n: an exact float32 integer below 2^24
+        dsti[unsafe_offset=unit] = rs_binomial_at(s, i, Int64(Int(p0[unsafe_offset=a0])), p1[unsafe_offset=a1])  # n: an exact float32 integer below 2^24
     elif KIND == RSD_CHOICE_INT:
-        dsti[unit] = rs_integer_at(s, i, Int64(0), pop)
+        dsti[unsafe_offset=unit] = rs_integer_at(s, i, Int64(0), pop)
     elif KIND == RSD_CHOICE_CDF:
-        dsti[unit] = Int64(rs_cdf_index(p0, Int(pop), rs_unit(rs_u32_at(s, i))))
+        dsti[unsafe_offset=unit] = Int64(rs_cdf_index(p0, Int(pop), rs_unit(rs_u32_at(s, i))))
     elif KIND == RSD_CHOICE_PERM:
-        dsti[unit] = rs_permutation_walk(s, pop, h, i).cast[DType.int64]()
+        dsti[unsafe_offset=unit] = rs_permutation_walk(s, pop, h, i).cast[DType.int64]()
 
 
 @always_inline
@@ -264,7 +264,7 @@ def rsd_dirichlet_unit(dst: RsF32P, rows: Int, k: Int, s: RandStream, alpha: RsF
     """THE ONE BODY of a Dirichlet row: row `unit` of the output (rows x k)."""
     if unit >= rows:
         return
-    rs_dirichlet_row(s, UInt64(unit), k, alpha, consts, 1, dst + unit * k)
+    rs_dirichlet_row(s, UInt64(unit), k, alpha, consts, 1, dst.unsafe_offset(unit * k))
 
 
 @always_inline
@@ -272,7 +272,7 @@ def rsd_mvn_unit(dst: RsF32P, cells: Int, k: Int, mean: RsF32P, factor: RsF32P, 
     """THE ONE BODY of a multivariate normal cell: output cell `unit` of rows x k."""
     if unit >= cells:
         return
-    dst[unit] = rs_mvn_cell(unit, k, mean, factor, z)
+    dst[unsafe_offset=unit] = rs_mvn_cell(unit, k, mean, factor, z)
 
 
 @always_inline
@@ -280,8 +280,8 @@ def rsd_key_unit(keys: RsU32P, vals: RsU32P, pop: Int, s: RandStream, logp: RsF3
     """THE ONE BODY of a weighted key: population entry `unit`'s sort key (its u32 draw `unit`) and its index."""
     if unit >= pop:
         return
-    keys[unit] = rs_weighted_key(rs_u32_at(s, UInt64(unit)), logp[unit])
-    vals[unit] = UInt32(unit)
+    keys[unsafe_offset=unit] = rs_weighted_key(rs_u32_at(s, UInt64(unit)), logp[unsafe_offset=unit])
+    vals[unsafe_offset=unit] = UInt32(unit)
 
 
 @always_inline
@@ -297,15 +297,15 @@ def rsd_gather_unit[SIZE: Int](dst: RsU64P, total: Int, m: Int, inner: Int, pops
     var oq = unit // inner
     var q = oq % m
     var o = oq // m
-    var at = (o * popsz + Int(idx[q])) * inner + t
+    var at = (o * popsz + Int(idx[unsafe_offset=q])) * inner + t
     comptime if SIZE == 8:
-        dst[unit] = src[at]
+        dst[unsafe_offset=unit] = src[unsafe_offset=at]
     elif SIZE == 4:
-        dst.bitcast[UInt32]()[unit] = src.bitcast[UInt32]()[at]
+        dst.unsafe_bitcast[UInt32]()[unsafe_offset=unit] = src.unsafe_bitcast[UInt32]()[unsafe_offset=at]
     elif SIZE == 2:
-        dst.bitcast[UInt16]()[unit] = src.bitcast[UInt16]()[at]
+        dst.unsafe_bitcast[UInt16]()[unsafe_offset=unit] = src.unsafe_bitcast[UInt16]()[unsafe_offset=at]
     else:
-        dst.bitcast[UInt8]()[unit] = src.bitcast[UInt8]()[at]
+        dst.unsafe_bitcast[UInt8]()[unsafe_offset=unit] = src.unsafe_bitcast[UInt8]()[unsafe_offset=at]
 
 
 # ---------------------------------------------------------------- the device kernels (one unit per thread)
@@ -352,7 +352,7 @@ def rsd_widen_kernel(dst: RsI64P, vals: RsU32P, take: Int64):
     """The first `take` sorted indices as int64 (choice's indices)."""
     var u = _tid()
     if u < Int(take):
-        dst[u] = Int64(Int(vals[u]))
+        dst[unsafe_offset=u] = Int64(Int(vals[unsafe_offset=u]))
 
 
 def rsd_gather_kernel[SIZE: Int](dst: RsU64P, total: Int64, m: Int64, inner: Int64, popsz: Int64, idx: RsI64P,
@@ -492,7 +492,7 @@ def _rsd_weighted_host(q: RsDraw) raises:
     def task(t: Int) {imm kp, imm vp, imm wp, imm pop, imm s, imm logp, imm chunk}:
         for u in range(t * chunk, min((t + 1) * chunk, pop)):  # this task's entries
             rsd_key_unit(kp, vp, pop, s, logp, u)
-            wp[u] = Float64(Int(kp[u]))  # exact: the host sort's key form
+            wp[unsafe_offset=u] = Float64(Int(kp[unsafe_offset=u]))  # exact: the host sort's key form
 
     host_parallelize(task, tasks)
     var order = host_sort_ids64(wp, pop)
@@ -503,7 +503,7 @@ def _rsd_weighted_host(q: RsDraw) raises:
 
     def keep(t: Int) {imm dsti, imm op, imm take, imm tchunk}:
         for u in range(t * tchunk, min((t + 1) * tchunk, take)):  # this task's kept indices
-            dsti[u] = Int64(op[u])
+            dsti[unsafe_offset=u] = Int64(op[unsafe_offset=u])
 
     if take > 0:
         host_parallelize(keep, tasks)

@@ -136,9 +136,9 @@ comptime FP = MutPointer[Float64, MutUntrackedOrigin]
 
 def _vec(a: WP, q: WP, k: Int, who: String, name: String) raises -> Int:
     """`conf_vec`'s checks the generic call left: a (n, c) input must have c == 1, then the row bound. The rows."""
-    if q[_I_COLS + k] != 1:
+    if q[unsafe_offset=_I_COLS + k] != 1:
         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
-    var rows = q[_I_ROWS + k]
+    var rows = q[unsafe_offset=_I_ROWS + k]
     if rows >= CONFORMAL_MAX_ROWS:
         raise Error("ValueError: " + who + ": " + name + " has more than 2**31 - 1 rows")
     return rows
@@ -147,7 +147,7 @@ def _vec(a: WP, q: WP, k: Int, who: String, name: String) raises -> Int:
 @always_inline
 def _there(q: WP, k: Int) -> Bool:
     """Whether array k was lent where it lies on the device (its dtype word: lane w911)."""
-    return on_device(q[_I_DTYPE + k])
+    return on_device(q[unsafe_offset=_I_DTYPE + k])
 
 
 def _lent(q: WP, k: Int, slot: Int) -> Int:
@@ -162,7 +162,7 @@ def _first_bad(a: WP, k: Int, count: Int, what: Int, k_classes: Int, mut word: F
         return -1
     var home: Array[Int64, 2] = [Int64(-1), Int64(0)]
     var req = ConfReq(CR_CHECK)
-    req.in0 = a[k]
+    req.in0 = a[unsafe_offset=k]
     req.n = count
     req.k = k_classes
     req.kind = what
@@ -183,7 +183,7 @@ def _finite(a: WP, q: WP, k: Int, count: Int, who: String, name: String) raises:
         var word = Float64(0.0)
         fine = _first_bad(a, k, count, CHECK_FINITE, 0, word) < 0
     else:
-        fine = host_all_finite_f64(F64P(unsafe_from_address=a[k]), count)
+        fine = host_all_finite_f64(F64P(unsafe_from_address=a[unsafe_offset=k]), count)
     if not fine:
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
@@ -192,15 +192,15 @@ def _finite_all(a: WP, q: WP, who: String, names: List[String]) raises:
     """`_finite` of the op's required arrays 0 .. len(names) - 1, in the schema's order, before any other rule, as the
     generic call ran it."""
     for k in range(len(names)):  # small-loop(the op's required arrays: at most five)
-        _finite(a, q, k, q[_I_ROWS + k] * q[_I_COLS + k], who, names[k])
+        _finite(a, q, k, q[unsafe_offset=_I_ROWS + k] * q[unsafe_offset=_I_COLS + k], who, names[k])
 
 
 def _answer(a: WP, slot: Int, bytes: Int, bit: Int, mut answers: LentAnswers, mut lent: Int) raises -> Int:
     """The address of the op's output `slot`: the caller's or the call's buffer, or (address 0: a call lent an array and
     given no dst, core/function_call.mojo `_answered_there`) device words this call answers, `bit` set in the request's
     `lent`."""
-    if a[slot] != 0:
-        return a[slot]
+    if a[unsafe_offset=slot] != 0:
+        return a[unsafe_offset=slot]
     lent |= bit
     return answers.alloc(max(bytes, 1))
 
@@ -221,7 +221,7 @@ def _field(k: Int, name: String, dtype: Int, shape: List[Int], mut answers: Lent
 
 def _mat(q: WP, k: Int, who: String, name: String) raises:
     """`conf_mat`'s row bound and column floor (its rank and finiteness: the generic call)."""
-    if q[_I_ROWS + k] >= CONFORMAL_MAX_ROWS or q[_I_COLS + k] < 1:
+    if q[unsafe_offset=_I_ROWS + k] >= CONFORMAL_MAX_ROWS or q[unsafe_offset=_I_COLS + k] < 1:
         raise Error("ValueError: " + who + ": " + name + " must have between 1 and 2**31 - 1 rows and at least one"
                     + " column")
 
@@ -236,8 +236,8 @@ def _same(got: Int, n: Int, who: String, name: String, other: String) raises:
 def _levels(a: WP, q: WP, who: String) raises -> Int:
     """`conf_levels` on the lent values: finite, at least one, each strictly inside (0, 1) (conformal/door_run.mojo
     `conf_level_outside`, the door's own check). The count."""
-    var n = q[_I_NL]
-    var p = F64P(unsafe_from_address=a[_A_LEVELS])
+    var n = q[unsafe_offset=_I_NL]
+    var p = F64P(unsafe_from_address=a[unsafe_offset=_A_LEVELS])
     if n > 0 and not host_all_finite_f64(p, n):
         raise Error("ValueError: " + who + ": confidence_level must be finite (NaN or infinity found)")
     if n < 1:
@@ -245,13 +245,13 @@ def _levels(a: WP, q: WP, who: String) raises -> Int:
     var bad = conf_level_outside(p, n)
     if bad >= 0:
         raise Error("ValueError: " + who + ": confidence_level must be strictly between 0 and 1, got "
-                    + String(p[bad]))
+                    + String(p[unsafe_offset=bad]))
     return n
 
 
 def _level_one(f: FP, who: String) raises -> Float64:
     """`conf_level_one` on the float word (the reader refused a list in the door's words): finite, inside (0, 1)."""
-    var c = f[_F_LEVEL]
+    var c = f[unsafe_offset=_F_LEVEL]
     if not (c - c == 0.0):
         raise Error("ValueError: " + who + ": confidence_level must be finite (NaN or infinity found)")
     if not (c > 0.0 and c < 1.0):
@@ -264,10 +264,10 @@ def _bad_code(a: WP, q: WP, k: Int, n: Int, k_classes: Int, mut word: Float64) r
     common.mojo `first_bad_code`, across the cores; on the device for an array lent there)."""
     if _there(q, k):
         return _first_bad(a, k, n, CHECK_CODES, k_classes, word)
-    var p = F64P(unsafe_from_address=a[k])
+    var p = F64P(unsafe_from_address=a[unsafe_offset=k])
     var bad = first_bad_code(p, n, k_classes)
     if bad >= 0:
-        word = p[bad]
+        word = p[unsafe_offset=bad]
     return bad
 
 
@@ -288,10 +288,10 @@ def _positive(a: WP, q: WP, k: Int, n: Int, who: String, name: String) raises:
     if _there(q, k):
         bad = _first_bad(a, k, n, CHECK_POSITIVE, 0, word)
     else:
-        var p = F64P(unsafe_from_address=a[k])
+        var p = F64P(unsafe_from_address=a[unsafe_offset=k])
         bad = first_not_positive(p, n)
         if bad >= 0:
-            word = p[bad]
+            word = p[unsafe_offset=bad]
     if bad >= 0:
         raise Error("ValueError: " + who + ": " + name + " must be positive (row " + String(bad) + " holds "
                     + String(word) + ")")
@@ -308,8 +308,8 @@ def _has_nan(p: F64P, count: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm count, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            if not (p[i] == p[i]):
-                fp[unit] = 1
+            if not (p[unsafe_offset=i] == p[unsafe_offset=i]):
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -324,9 +324,9 @@ def _has_nan(p: F64P, count: Int) -> Bool:
 def _block(a: WP, q: WP, k: Int, intervals: Bool, who: String, name: String) raises:
     """`conf_block`'s checks the generic call left (its rank and its dtype, never cast: the schema): not empty, an
     interval block's middle extent 2, no NaN in an interval block (an infinite end is a valid interval)."""
-    var n = q[_I_ROWS + k]
-    var mid = q[_I_COLS + k]
-    var levels = q[_I_THIRD]
+    var n = q[unsafe_offset=_I_ROWS + k]
+    var mid = q[unsafe_offset=_I_COLS + k]
+    var levels = q[unsafe_offset=_I_THIRD]
     if n < 1 or mid < 1 or levels < 1:
         raise Error("ValueError: " + who + ": " + name + " is empty")
     if intervals:
@@ -338,7 +338,7 @@ def _block(a: WP, q: WP, k: Int, intervals: Bool, who: String, name: String) rai
             var word = Float64(0.0)
             held = _first_bad(a, k, n * 2 * levels, CHECK_NOT_NAN, 0, word) >= 0
         else:
-            var p = F64P(unsafe_from_address=a[k])
+            var p = F64P(unsafe_from_address=a[unsafe_offset=k])
             held = not host_all_finite_f64(p, n * 2 * levels) and _has_nan(p, n * 2 * levels)
         if held:
             raise Error("ValueError: " + who + ": " + name + " must not hold NaN")
@@ -350,16 +350,16 @@ def _seed(q: WP, who: String) raises -> UInt64:
     door masks it."""
     # lane AUDIT-W2-CORE: None is the flag (int 10 zero), never a value: the reader writes None's word 18 as 0, which
     # the old sentinel test read as the seed 0
-    if q[_I_SEED_GIVEN] != 0:
-        return UInt64(q[_I_SEED])
+    if q[unsafe_offset=_I_SEED_GIVEN] != 0:
+        return UInt64(q[unsafe_offset=_I_SEED])
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
     # door's packing and stays here
     return seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 def _capacity(q: WP, slot: Int, need: Int) raises:
-    if q[slot] < need:
-        raise Error("RuntimeError: conformal function entry: an output buffer holds " + String(q[slot]) + " words, "
+    if q[unsafe_offset=slot] < need:
+        raise Error("RuntimeError: conformal function entry: an output buffer holds " + String(q[unsafe_offset=slot]) + " words, "
                     + String(need) + " are needed")
 
 
@@ -367,7 +367,7 @@ def _run(a: WP, req: ConfReq) raises:
     """THE RUN: the request on the column's run entry (address 8, the route row's companion), as the door's
     `conf_run`. Every buffer the request names is the caller's or this frame's, alive through the call."""
     var words = req.words()
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_RUN])[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_RUN])[unsafe_offset=0]
     var aa: List[Int] = [Int(words.unsafe_ptr())]
     var pp: List[Int] = [len(words)]
     _ = entry_ref_call(EntryRef(call, 0), 0, aa, pp, List[Float64]())
@@ -387,9 +387,9 @@ def _split_interval(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Res
     if m < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var nl = _levels(a, q, who)
-    var normalized = q[_I_OPT0] == 1
+    var normalized = q[unsafe_offset=_I_OPT0] == 1
     if normalized:
-        if a[3] == 0 or a[4] == 0:
+        if a[unsafe_offset=3] == 0 or a[unsafe_offset=4] == 0:
             raise Error("ValueError: " + who + ": conformity_score='residual_normalized' needs sigma and"
                         + " sigma_conformalize (a positive scale per row)")
         var s = _vec(a, q, 3, who, "sigma")
@@ -400,21 +400,21 @@ def _split_interval(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Res
         _same(s2, m, who, "sigma_conformalize", "y_conformalize")
         _positive(a, q, 3, s, who, "sigma")
         _positive(a, q, 4, s2, who, "sigma_conformalize")
-    elif a[3] != 0 or a[4] != 0:
+    elif a[unsafe_offset=3] != 0 or a[unsafe_offset=4] != 0:
         raise Error("ValueError: " + who + ": sigma is read only with conformity_score='residual_normalized'")
     _capacity(q, _I_CAP0, n * 2 * nl)
     var req = ConfReq(CR_SPLIT)
-    req.in0 = a[1]
-    req.in1 = a[2]
-    req.in2 = a[4]
-    req.in3 = a[0]
-    req.in4 = a[3]
-    req.levels = a[_A_LEVELS]
+    req.in0 = a[unsafe_offset=1]
+    req.in1 = a[unsafe_offset=2]
+    req.in2 = a[unsafe_offset=4]
+    req.in3 = a[unsafe_offset=0]
+    req.in4 = a[unsafe_offset=3]
+    req.levels = a[unsafe_offset=_A_LEVELS]
     req.m = m
     req.n = n
     req.nl = nl
     req.flag = 1 if normalized else 0
-    req.clip = 0 if q[_I_INFINITE] != 0 else 1
+    req.clip = 0 if q[unsafe_offset=_I_INFINITE] != 0 else 1
     req.lent = _lent(q, 1, 0) | _lent(q, 2, 1) | _lent(q, 4, 2) | _lent(q, 0, 3) | _lent(q, 3, 4)
     req.out0 = _answer(a, _A_OUT0, 8 * n * 2 * nl, LENT_OUT0, answers, req.lent)
     _run(a, req)
@@ -427,16 +427,16 @@ def _split_set(a: WP, q: WP, f: FP, mut answers: LentAnswers, mut fields: List[R
     _mat(q, 0, who, "y_pred_proba")
     var m = _vec(a, q, 1, who, "y_conformalize")
     _mat(q, 2, who, "y_pred_proba_conformalize")
-    var n = q[_I_ROWS + 0]
-    var k_classes = q[_I_COLS + 0]
-    if q[_I_COLS + 2] != k_classes:
-        raise Error("ValueError: " + who + ": y_pred_proba_conformalize has " + String(q[_I_COLS + 2])
+    var n = q[unsafe_offset=_I_ROWS + 0]
+    var k_classes = q[unsafe_offset=_I_COLS + 0]
+    if q[unsafe_offset=_I_COLS + 2] != k_classes:
+        raise Error("ValueError: " + who + ": y_pred_proba_conformalize has " + String(q[unsafe_offset=_I_COLS + 2])
                     + " columns for " + String(k_classes) + " in y_pred_proba")
-    _same(q[_I_ROWS + 2], m, who, "y_pred_proba_conformalize", "y_conformalize")
+    _same(q[unsafe_offset=_I_ROWS + 2], m, who, "y_pred_proba_conformalize", "y_conformalize")
     _codes(a, q, 1, m, k_classes, who, "y_conformalize")
     var nl = _levels(a, q, who)
-    var kind = q[_I_OPT0]
-    var last = q[_I_OPT1]
+    var kind = q[unsafe_offset=_I_OPT0]
+    var last = q[unsafe_offset=_I_OPT1]
     var seed = UInt64(0)
     if kind != CLASS_LAC and last == LAST_RANDOMIZED:
         seed = _seed(q, who)
@@ -444,10 +444,10 @@ def _split_set(a: WP, q: WP, f: FP, mut answers: LentAnswers, mut fields: List[R
     var q_words = List[Float64](length=max(nl, 1), fill=0.0)
     var k_words = List[Float64](length=max(nl, 1), fill=0.0)
     var req = ConfReq(CR_CLASS)
-    req.in0 = a[2]
-    req.in1 = a[1]
-    req.in3 = a[0]
-    req.levels = a[_A_LEVELS]
+    req.in0 = a[unsafe_offset=2]
+    req.in1 = a[unsafe_offset=1]
+    req.in3 = a[unsafe_offset=0]
+    req.levels = a[unsafe_offset=_A_LEVELS]
     req.m = m
     req.n = n
     req.nl = nl
@@ -455,8 +455,8 @@ def _split_set(a: WP, q: WP, f: FP, mut answers: LentAnswers, mut fields: List[R
     req.kind = kind
     req.last = last
     # lane AUDIT-W2-CORE: k_reg None is its flag (int 9 zero) and the request's -1 (estimate); its word 16 reads 0 then
-    req.kreg = q[_I_KREG] if q[_I_KREG_GIVEN] != 0 else -1
-    req.w0 = dw(f[_F_PARAM])
+    req.kreg = q[unsafe_offset=_I_KREG] if q[unsafe_offset=_I_KREG_GIVEN] != 0 else -1
+    req.w0 = dw(f[unsafe_offset=_F_PARAM])
     req.seed = seed
     req.lent = _lent(q, 2, 0) | _lent(q, 1, 1) | _lent(q, 0, 3)
     req.out0 = _answer(a, _A_OUT0, n * k_classes * nl, LENT_OUT0, answers, req.lent)
@@ -473,13 +473,13 @@ def _reg_coverage(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Resul
     _finite_all(a, q, who, ["y_true"])
     var n = _vec(a, q, 0, who, "y_true")
     _block(a, q, 1, True, who, "y_intervals")
-    _same(n, q[_I_ROWS + 1], who, "y_true", "y_intervals")
-    var nl = q[_I_THIRD]
+    _same(n, q[unsafe_offset=_I_ROWS + 1], who, "y_true", "y_intervals")
+    var nl = q[unsafe_offset=_I_THIRD]
     _capacity(q, _I_CAP0, nl)
     var req = ConfReq(CR_REG_COVERAGE)
-    req.in0 = a[0]
-    req.in1 = a[1]
-    req.n = q[_I_ROWS + 1]
+    req.in0 = a[unsafe_offset=0]
+    req.in1 = a[unsafe_offset=1]
+    req.n = q[unsafe_offset=_I_ROWS + 1]
     req.nl = nl
     req.lent = _lent(q, 0, 0) | _lent(q, 1, 1)
     req.out0 = _answer(a, _A_OUT0, 8 * nl, LENT_OUT0, answers, req.lent)
@@ -490,11 +490,11 @@ def _reg_coverage(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Resul
 def _reg_width(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[ResultArray]) raises:
     var who = String("regression_mean_width_score")
     _block(a, q, 0, True, who, "y_intervals")
-    var nl = q[_I_THIRD]
+    var nl = q[unsafe_offset=_I_THIRD]
     _capacity(q, _I_CAP0, nl)
     var req = ConfReq(CR_REG_WIDTH)
-    req.in1 = a[0]
-    req.n = q[_I_ROWS + 0]
+    req.in1 = a[unsafe_offset=0]
+    req.n = q[unsafe_offset=_I_ROWS + 0]
     req.nl = nl
     req.lent = _lent(q, 0, 1)
     req.out0 = _answer(a, _A_OUT0, 8 * nl, LENT_OUT0, answers, req.lent)
@@ -507,15 +507,15 @@ def _class_coverage(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Res
     _finite_all(a, q, who, ["y_true"])
     var n = _vec(a, q, 0, who, "y_true")
     _block(a, q, 1, False, who, "y_pred_set")
-    _same(n, q[_I_ROWS + 1], who, "y_true", "y_pred_set")
-    var k_classes = q[_I_COLS + 1]
+    _same(n, q[unsafe_offset=_I_ROWS + 1], who, "y_true", "y_pred_set")
+    var k_classes = q[unsafe_offset=_I_COLS + 1]
     _codes(a, q, 0, n, k_classes, who, "y_true")
-    var nl = q[_I_THIRD]
+    var nl = q[unsafe_offset=_I_THIRD]
     _capacity(q, _I_CAP0, nl)
     var req = ConfReq(CR_CLASS_COVERAGE)
-    req.in0 = a[0]
-    req.in2 = a[1]
-    req.n = q[_I_ROWS + 1]
+    req.in0 = a[unsafe_offset=0]
+    req.in2 = a[unsafe_offset=1]
+    req.n = q[unsafe_offset=_I_ROWS + 1]
     req.k = k_classes
     req.nl = nl
     req.lent = _lent(q, 0, 0) | _lent(q, 1, 2)
@@ -527,12 +527,12 @@ def _class_coverage(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Res
 def _class_width(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[ResultArray]) raises:
     var who = String("classification_mean_width_score")
     _block(a, q, 0, False, who, "y_pred_set")
-    var nl = q[_I_THIRD]
+    var nl = q[unsafe_offset=_I_THIRD]
     _capacity(q, _I_CAP0, nl)
     var req = ConfReq(CR_CLASS_WIDTH)
-    req.in2 = a[0]
-    req.n = q[_I_ROWS + 0]
-    req.k = q[_I_COLS + 0]
+    req.in2 = a[unsafe_offset=0]
+    req.n = q[unsafe_offset=_I_ROWS + 0]
+    req.k = q[unsafe_offset=_I_COLS + 0]
     req.nl = nl
     req.lent = _lent(q, 0, 2)
     req.out0 = _answer(a, _A_OUT0, 8 * nl, LENT_OUT0, answers, req.lent)
@@ -543,8 +543,8 @@ def _class_width(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Result
 def _folds(a: WP, q: WP) raises:
     var who = String("conformal_folds")
     # n_samples' range (1 .. 2**31 - 1) and both kinds: the reader, in the door's words
-    var n = q[_I_N]
-    var k = q[_I_SPLITS]
+    var n = q[unsafe_offset=_I_N]
+    var k = q[unsafe_offset=_I_SPLITS]
     if k == -1:
         k = n
     if k < 2 or k > n:
@@ -556,7 +556,7 @@ def _folds(a: WP, q: WP) raises:
     req.n = n
     req.k = k
     req.seed = seed
-    req.out0 = a[_A_OUT0]
+    req.out0 = a[unsafe_offset=_A_OUT0]
     _run(a, req)
 
 
@@ -571,38 +571,38 @@ def _cross(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[ResultArray]
         raise Error("ValueError: " + who + ": y_true must hold at least one row")
     _same(n_oof, n, who, "y_pred_oof", "y_true")
     _same(n_folds_rows, n, who, "folds", "y_true")
-    var n_folds = q[_I_ROWS + 3]
+    var n_folds = q[unsafe_offset=_I_ROWS + 3]
     var held = Float64(0.0)
     var bad = _bad_code(a, q, 2, n, n_folds, held)
     if bad >= 0:
         raise Error("ValueError: " + who + ": folds must hold fold indices 0 .. " + String(n_folds - 1)
                     + " (the rows of y_pred_folds); row " + String(bad) + " holds " + String(held))
     var nl = _levels(a, q, who)
-    var method = q[_I_OPT0]
-    var n_test = q[_I_COLS + 3]
+    var method = q[unsafe_offset=_I_OPT0]
+    var n_test = q[unsafe_offset=_I_COLS + 3]
     var yhat = 0
     if method == METHOD_BASE:
-        if a[4] == 0:
+        if a[unsafe_offset=4] == 0:
             raise Error("ValueError: " + who + ": method='base' needs y_pred (the prediction of a model fitted on"
                         + " every row)")
         var p = _vec(a, q, 4, who, "y_pred")
         _finite(a, q, 4, p, who, "y_pred")
         _same(p, n_test, who, "y_pred", "the columns of y_pred_folds")
-        yhat = a[4]
+        yhat = a[unsafe_offset=4]
     _capacity(q, _I_CAP0, n_test * 2 * nl)
     var req = ConfReq(CR_CROSS)
-    req.in0 = a[0]
-    req.in1 = a[1]
-    req.in2 = a[2]
-    req.in3 = a[3]
+    req.in0 = a[unsafe_offset=0]
+    req.in1 = a[unsafe_offset=1]
+    req.in2 = a[unsafe_offset=2]
+    req.in3 = a[unsafe_offset=3]
     req.in4 = yhat
-    req.levels = a[_A_LEVELS]
+    req.levels = a[unsafe_offset=_A_LEVELS]
     req.n = n
     req.k = n_folds
     req.m = n_test
     req.nl = nl
     req.kind = method
-    req.clip = 0 if q[_I_INFINITE] != 0 else 1
+    req.clip = 0 if q[unsafe_offset=_I_INFINITE] != 0 else 1
     req.lent = _lent(q, 0, 0) | _lent(q, 1, 1) | _lent(q, 2, 2) | _lent(q, 3, 3) | (_lent(q, 4, 4) if yhat != 0 else 0)
     req.out0 = _answer(a, _A_OUT0, 8 * n_test * 2 * nl, LENT_OUT0, answers, req.lent)
     _run(a, req)
@@ -626,16 +626,16 @@ def _cqr(a: WP, q: WP, f: FP, mut answers: LentAnswers, mut fields: List[ResultA
     var c = _level_one(f, who)
     _capacity(q, _I_CAP0, 2 * n)
     var req = ConfReq(CR_CQR)
-    req.in0 = a[2]
-    req.in1 = a[3]
-    req.in2 = a[4]
-    req.in3 = a[0]
-    req.in4 = a[1]
+    req.in0 = a[unsafe_offset=2]
+    req.in1 = a[unsafe_offset=3]
+    req.in2 = a[unsafe_offset=4]
+    req.in3 = a[unsafe_offset=0]
+    req.in4 = a[unsafe_offset=1]
     req.m = m
     req.n = n
     req.w0 = dw(c)
-    req.flag = 1 if q[_I_OPT1] != 0 else 0
-    req.clip = 0 if q[_I_INFINITE] != 0 else 1
+    req.flag = 1 if q[unsafe_offset=_I_OPT1] != 0 else 0
+    req.clip = 0 if q[unsafe_offset=_I_INFINITE] != 0 else 1
     req.lent = _lent(q, 2, 0) | _lent(q, 3, 1) | _lent(q, 4, 2) | _lent(q, 0, 3) | _lent(q, 1, 4)
     req.out0 = _answer(a, _A_OUT0, 8 * 2 * n, LENT_OUT0, answers, req.lent)
     _run(a, req)
@@ -655,12 +655,12 @@ def _aci(a: WP, q: WP, f: FP, mut answers: LentAnswers, mut fields: List[ResultA
     _capacity(q, _I_CAP0, 2 * n)
     _capacity(q, _I_CAP1, n)
     var req = ConfReq(CR_ACI)
-    req.in0 = a[0]
-    req.in1 = a[1]
+    req.in0 = a[unsafe_offset=0]
+    req.in1 = a[unsafe_offset=1]
     req.n = n
     req.w0 = dw(c)
-    req.w1 = dw(f[_F_PARAM])
-    req.kreg = q[_I_WINDOW]
+    req.w1 = dw(f[unsafe_offset=_F_PARAM])
+    req.kreg = q[unsafe_offset=_I_WINDOW]
     req.lent = _lent(q, 0, 0) | _lent(q, 1, 1)
     # (each output is the caller's dst, the call's buffer or this call's device words, by itself)
     var first = len(answers.made)
@@ -687,8 +687,8 @@ def conformal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = FP(unsafe_from_address=ff)
         # lane w911: an array lent on the device: one test of the five dtype words together; an output of address 0 is then
         # this call's to answer there (`_answer`)
-        var lent = on_device(q[_I_DTYPE] | q[_I_DTYPE + 1] | q[_I_DTYPE + 2] | q[_I_DTYPE + 3] | q[_I_DTYPE + 4])
-        if not a[_A_RUN] or (not a[_A_OUT0] and not lent):
+        var lent = on_device(q[unsafe_offset=_I_DTYPE] | q[unsafe_offset=_I_DTYPE + 1] | q[unsafe_offset=_I_DTYPE + 2] | q[unsafe_offset=_I_DTYPE + 3] | q[unsafe_offset=_I_DTYPE + 4])
+        if not a[unsafe_offset=_A_RUN] or (not a[unsafe_offset=_A_OUT0] and not lent):
             raise Error("RuntimeError: conformal function entry: the request layout differs")
         var answers = LentAnswers(lent)
         var fields = List[ResultArray]()

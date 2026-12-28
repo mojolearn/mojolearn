@@ -380,16 +380,16 @@ def _copy(address: Int, offset: Int, count: Int) -> List[Float32]:
     var out = List[Float32](length=max(count, 0), fill=0.0)
     if count > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(out.unsafe_ptr())),
-                      src=_F32P(unsafe_from_address=address) + offset, count=count)
+                      src=_F32P(unsafe_from_address=address).unsafe_offset(offset), count=count)
     return out^
 
 
 def _word(address: Int, offset: Int) -> Float32:
-    return _F32P(unsafe_from_address=address)[offset]
+    return _F32P(unsafe_from_address=address)[unsafe_offset=offset]
 
 
 def _iword(address: Int, offset: Int) -> Int:
-    return Int(_I32P(unsafe_from_address=address)[offset])
+    return Int(_I32P(unsafe_from_address=address)[unsafe_offset=offset])
 
 
 def _seed_put(mut prog: EncProgram, value: UInt64) -> Int:
@@ -441,8 +441,8 @@ def _unique_run(p: _F32P, n: Int) -> Int:
         return 0
     var kept = 1
     for i in range(1, n):  # small-loop(one task's sorted rows, deduplicated in place)
-        if p[i] != p[kept - 1]:
-            p[kept] = p[i]
+        if p[unsafe_offset=i] != p[unsafe_offset=kept - 1]:
+            p[unsafe_offset=kept] = p[unsafe_offset=i]
             kept += 1
     return kept
 
@@ -475,19 +475,19 @@ def iterimp_class_values(y: Int, m: Int) raises -> List[Float32]:
         var hi = min(lo + chunk, m)
         var flag = 0
         for i in range(lo, hi):  # cpu-route: one task's rows of a classifier step's target (the label check)
-            var v = src[i]
+            var v = src[unsafe_offset=i]
             if v != v:
                 flag = flag | 1
             elif not isfinite(v):
                 flag = flag | 2
             elif floor(v) != v:
                 flag = flag | 4
-            wp[i] = v
-        fp[unit] = flag
+            wp[unsafe_offset=i] = v
+        fp[unsafe_offset=unit] = flag
         if hi > lo and (flag & 1) == 0:
-            var part = Span(unsafe_ptr=wp + lo, length=hi - lo)
+            var part = Span(unsafe_ptr=wp.unsafe_offset(lo), length=hi - lo)
             sort(part)
-            kp[unit] = _unique_run(wp + lo, hi - lo)
+            kp[unsafe_offset=unit] = _unique_run(wp.unsafe_offset(lo), hi - lo)
 
     host_parallelize(_part, units)
     var seen = 0
@@ -532,16 +532,16 @@ def iterimp_class_codes(y: Int, m: Int, classes: List[Float32]) -> List[Int32]:
         var lo = min(unit * chunk, m)
         var hi = min(lo + chunk, m)
         for i in range(lo, hi):  # cpu-route: one task's rows of a classifier step's target (its codes)
-            var v = src[i]
+            var v = src[unsafe_offset=i]
             var a = 0
             var b = k - 1
             while a < b:
                 var mid = (a + b) // 2
-                if cp[mid] < v:
+                if cp[unsafe_offset=mid] < v:
                     a = mid + 1
                 else:
                     b = mid
-            dp[i] = Int32(a)
+            dp[unsafe_offset=i] = Int32(a)
 
     host_parallelize(_part, units)
     _ = len(classes)  # the classes the tasks read stay alive past them
@@ -570,18 +570,18 @@ def _class_of_codes(raw: Int, dtype: Int, m: Int, classes: List[Float32], dst: I
         for i in range(lo, hi):  # cpu-route: one task's predicted codes mapped to the step's class values
             var code = 0
             if dtype == MEMBER_I64:
-                code = Int(_I64P(unsafe_from_address=raw)[i])
+                code = Int(_I64P(unsafe_from_address=raw)[unsafe_offset=i])
             elif dtype == MEMBER_F32:
-                code = Int(_F32P(unsafe_from_address=raw)[i])
+                code = Int(_F32P(unsafe_from_address=raw)[unsafe_offset=i])
             elif dtype == MEMBER_F64:
-                code = Int(_F64P(unsafe_from_address=raw)[i])
+                code = Int(_F64P(unsafe_from_address=raw)[unsafe_offset=i])
             else:
-                code = Int(_I32P(unsafe_from_address=raw)[i])
+                code = Int(_I32P(unsafe_from_address=raw)[unsafe_offset=i])
             if code < 0 or code >= k:
-                bp[unit] = 1
-                dp[i] = Float32(0.0)
+                bp[unsafe_offset=unit] = 1
+                dp[unsafe_offset=i] = Float32(0.0)
             else:
-                dp[i] = cp[code]
+                dp[unsafe_offset=i] = cp[unsafe_offset=code]
 
     host_parallelize(_part, units)
     _ = len(classes)  # the classes the tasks read stay alive past them
@@ -1103,11 +1103,11 @@ def iterimp_unlabeled_codes(mut codes: List[Int32], m: Int, marker: Int):
         var lo = min(unit * chunk, m)
         var hi = min(lo + chunk, m)
         for i in range(lo, hi):  # cpu-route: one task's codes of a classifier step's target (C43 form)
-            var code = Int(dp[i])
+            var code = Int(dp[unsafe_offset=i])
             if code == marker:
-                dp[i] = Int32(-1)
+                dp[unsafe_offset=i] = Int32(-1)
             elif code > marker:
-                dp[i] = Int32(code - 1)
+                dp[unsafe_offset=i] = Int32(code - 1)
 
     host_parallelize(_part, units)
     _ = len(codes)  # the codes the tasks wrote stay alive past them
@@ -1191,8 +1191,8 @@ def iterimp_renew_step(member: IterImpMember, y: MemberMatrix, classes: Int, row
     codes over `classes`), as scikit-learn fits a clone of the estimator at every step. The caller owns the plan's
     entry (`iterimp_renew_release`). Once per step of such an estimator only; every other estimator never calls it."""
     var fresh = MemberPlan()
-    var addresses: List[Int] = [Int(UnsafePointer(to=fresh)), Int(UnsafePointer(to=member.plan)),
-                                Int(UnsafePointer(to=y))]
+    var addresses: List[Int] = [Int(Pointer(to=fresh)), Int(Pointer(to=member.plan)),
+                                Int(Pointer(to=y))]
     var ints: List[Int] = [member.store, classes, rows, cols]
     _ = entry_ref_call(_renew_entry(), II_RENEW_STEP, addresses, ints, List[Float64]())
     _ = y  # read through its address above
@@ -1668,7 +1668,7 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
     ref indicator = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.indicator_at)[]
     var no_empty = List[Int]()
     ref empty = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.empty_at if r.empty_at != 0 else Int(
-        UnsafePointer(to=no_empty)))[]
+        Pointer(to=no_empty)))[]
     var n = r.n
     var d = r.d
     var dk = len(keep)
@@ -1724,7 +1724,7 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     ref indicator = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.indicator_at)[]
     var no_empty = List[Int]()
     ref empty = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.empty_at if r.empty_at != 0 else Int(
-        UnsafePointer(to=no_empty)))[]
+        Pointer(to=no_empty)))[]
     var n = r.n
     var d = r.d
     var dk = len(keep)

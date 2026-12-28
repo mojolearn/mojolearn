@@ -574,8 +574,8 @@ def parallel_devices_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
     try:
         if na != MEMBER_DEVICES_ADDRESSES or np != MEMBER_DEVICES_INTS or aa == 0 or pp == 0 or operation != 0:
             raise Error("RuntimeError: parallel devices entry: the request layout differs")
-        var r = _ReqP(unsafe_from_address=_IP(unsafe_from_address=aa)[0])
-        var form = _IP(unsafe_from_address=pp)[0]
+        var r = _ReqP(unsafe_from_address=_IP(unsafe_from_address=aa)[unsafe_offset=0])
+        var form = _IP(unsafe_from_address=pp)[unsafe_offset=0]
         var entry = MemberStatePtr(unsafe_from_address=r[].state)
         var devices = _devices(entry[].record.devices)
         if entry[].record.devices_nested:
@@ -615,9 +615,9 @@ def _device_plan_log() raises -> Int:
     var ip = _I64P(unsafe_from_address=Int(ids.unsafe_ptr()))
     var at = 0
     for i in range(n_plans):  # driver-loop: over the logged plans
-        sp[i] = Int64(len(plans[i]))
+        sp[unsafe_offset=i] = Int64(len(plans[i]))
         for k in range(len(plans[i])):  # driver-loop: over a logged plan's ranks
-            ip[at] = Int64(plans[i][k])
+            ip[unsafe_offset=at] = Int64(plans[i][k])
             at += 1
     var fields = List[ResultArray]()
     fields.append(field_vector(String("plan_sizes"), MEMBER_I64, n_plans, sizes^))

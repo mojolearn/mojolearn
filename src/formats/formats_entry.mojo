@@ -144,7 +144,7 @@ def _f64_bytes(values: List[Float64]) -> List[UInt8]:
     var data = field_bytes(len(values), FN_F64)
     var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(values)):  # small-loop(a few geometry values)
-        p[k] = values[k]
+        p[unsafe_offset=k] = values[k]
     return data^
 
 
@@ -258,7 +258,7 @@ def _source_repr(files: List[String], listed: Bool) -> String:
 
 def _slice_axis(q: FnIntPtr) raises -> Int:
     """Python's `_slice_axis`: an int from -3 to 2 (the kind refusals are the schema's), as its value mod 3."""
-    var axis = q[_Q_SLICE_AXIS]
+    var axis = q[unsafe_offset=_Q_SLICE_AXIS]
     if axis < -3 or axis > 2:
         raise Error("ValueError: slice_axis must be 0, 1 or 2; got " + String(axis))
     return (axis + 3) % 3
@@ -301,8 +301,8 @@ def _open(files: List[String], listed: Bool, image: Bool, q: FnIntPtr) raises ->
 
 def _read(q: FnIntPtr, a: FnIntPtr, image: Bool) raises -> Int:
     """read_image / read_mask: the RESULT of one source's MedicalImage."""
-    var count = q[_Q_TEXT1_COUNT]
-    var files = _texts(a[_A_TEXT1], q[_Q_TEXT1_LEN], count)
+    var count = q[unsafe_offset=_Q_TEXT1_COUNT]
+    var files = _texts(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_Q_TEXT1_LEN], count)
     var opened = _open(files, count > 0, image, q)
     var r = _read_result()
     r.dtypes[0] = opened.volume.out_dtype
@@ -331,8 +331,8 @@ def _first_bad(labels: FnArray, classes: Int) -> Tuple[Int, Int64]:
         for i in range(begin, end):
             var v = _label_at(src, dtype, i)
             if v < 0 or v >= Int64(classes):
-                _I64P(unsafe_from_address=found_at)[2 * worker] = Int64(i)
-                _I64P(unsafe_from_address=found_at)[2 * worker + 1] = v
+                _I64P(unsafe_from_address=found_at)[unsafe_offset=2 * worker] = Int64(i)
+                _I64P(unsafe_from_address=found_at)[unsafe_offset=2 * worker + 1] = v
                 return
 
     host_parallelize(task, tasks)
@@ -346,14 +346,14 @@ def _first_bad(labels: FnArray, classes: Int) -> Tuple[Int, Int64]:
 def _label_at(src: Int, dtype: Int, i: Int) -> Int64:
     """Label i of an integer array as given (int32, int64, uint8, uint32, int8)."""
     if dtype == FN_I32:
-        return Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
     if dtype == FN_I64:
-        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i]
+        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i]
     if dtype == FN_U8:
-        return Int64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return Int64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
     if dtype == FN_U32:
-        return Int64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)[i])
-    return Int64(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return Int64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
+    return Int64(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
 
 
 def _one_hot_into(labels: FnArray, classes: Int, dst: Int) raises:
@@ -380,7 +380,7 @@ def _one_hot_into(labels: FnArray, classes: Int, dst: Int) raises:
             var out = row * spatial
             var at = i * spatial
             for s in range(spatial):
-                _F32P(unsafe_from_address=dst)[out + s] = Float32(1.0) if _label_at(src, dtype, at + s) == c else (
+                _F32P(unsafe_from_address=dst)[unsafe_offset=out + s] = Float32(1.0) if _label_at(src, dtype, at + s) == c else (
                     Float32(0.0))
 
     host_parallelize(task, tasks)
@@ -436,7 +436,7 @@ def _one_hot_lent(labels: FnArray, classes: Int, mut r: FnResult) raises -> Int:
 
 def _one_hot(q: FnIntPtr, a: FnIntPtr) raises -> Int:
     var labels = fn_array(a, q, _A_LABELS, _Q_RANK, _Q_DTYPE)
-    var classes = q[_Q_CLASSES]
+    var classes = q[unsafe_offset=_Q_CLASSES]
     var r = _one(String("out"), FN_F32)
     if on_device_array(labels):
         return _one_hot_lent(labels, classes, r)
@@ -452,9 +452,9 @@ def _one_hot(q: FnIntPtr, a: FnIntPtr) raises -> Int:
 
 def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
     """Python's read_pairs: every image and its mask read, checked, concatenated, and the masks one-hot."""
-    var images = _sources(a[_A_TEXT1], q[_Q_TEXT1_LEN], q[_Q_TEXT1_COUNT])
-    var masks = _sources(a[_A_TEXT2], q[_Q_TEXT2_LEN], q[_Q_TEXT2_COUNT])
-    var classes = q[_Q_CLASSES]
+    var images = _sources(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_Q_TEXT1_LEN], q[unsafe_offset=_Q_TEXT1_COUNT])
+    var masks = _sources(a[unsafe_offset=_A_TEXT2], q[unsafe_offset=_Q_TEXT2_LEN], q[unsafe_offset=_Q_TEXT2_COUNT])
+    var classes = q[unsafe_offset=_Q_CLASSES]
     if len(images) != len(masks) or len(images) == 0:
         raise Error("ValueError: give one mask per image; got " + String(len(images)) + " images and "
             + String(len(masks)) + " masks")
@@ -491,11 +491,11 @@ def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
 
         def task(u: Int) {imm files_at, imm slots_at, imm errors_at, imm q}:
             try:
-                ref files = (MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=files_at) + u)[]
+                ref files = (MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=files_at).unsafe_offset(u))[]
                 var one = _open(files, len(files) > 1, u % 2 == 0, q)
-                (MutPointer[List[_Opened], MutUntrackedOrigin](unsafe_from_address=slots_at) + u)[].append(one^)
+                (MutPointer[List[_Opened], MutUntrackedOrigin](unsafe_from_address=slots_at).unsafe_offset(u))[].append(one^)
             except error:
-                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + u)[] = String(error)
+                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(u))[] = String(error)
 
         host_parallelize(task, n_units)
         _ = len(unit_files)  # read through their addresses above
@@ -601,7 +601,7 @@ def _like_of(address: Int, count: Int, who: String) raises -> _Like:
     var given = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var data = List[UInt8](capacity=count)
     for k in range(count):  # small-loop(the field's few hundred bytes, copied once)
-        data.append(given[k])
+        data.append(given[unsafe_offset=k])
     var magic = mi_text_bytes(String(_LIKE_MAGIC))
     if data[len(magic)] != 0:
         raise Error(refusal)
@@ -713,10 +713,10 @@ def medimage_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         elif operation == _OP_WRITE_NIFTI or operation == _OP_WRITE_DICOM or operation == _OP_WRITE_MASK:
             var who = String("write_nifti") if operation == _OP_WRITE_NIFTI else (
                 String("write_dicom") if operation == _OP_WRITE_DICOM else String("write_mask"))
-            var like = _like_of(a[_A_LIKE], q[_Q_LIKE_BYTES], who)
-            var target = fn_text(a[_A_TEXT1], q[_Q_TEXT1_LEN])
-            var dtype = fn_text(a[_A_DTYPE], q[_Q_DTYPE_LEN])
-            var description = fn_text(a[_A_DESCRIPTION], q[_Q_DESCRIPTION_LEN])
+            var like = _like_of(a[unsafe_offset=_A_LIKE], q[unsafe_offset=_Q_LIKE_BYTES], who)
+            var target = fn_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_Q_TEXT1_LEN])
+            var dtype = fn_text(a[unsafe_offset=_A_DTYPE], q[unsafe_offset=_Q_DTYPE_LEN])
+            var description = fn_text(a[unsafe_offset=_A_DESCRIPTION], q[unsafe_offset=_Q_DESCRIPTION_LEN])
             if operation == _OP_WRITE_NIFTI:
                 if dtype.byte_length() == 0:
                     dtype = String("float64")  # dtype=None: numpy's np.dtype(None), float64
@@ -727,15 +727,15 @@ def medimage_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                 # Python's write_mask(labels, like, destination, **options): the format's writer, the options passed
                 # on (an option the writer does not take is refused in Python's own words)
                 if like.format == "dicom":
-                    if q[_Q_DTYPE_GIVEN] != 0:
+                    if q[unsafe_offset=_Q_DTYPE_GIVEN] != 0:
                         raise Error("TypeError: write_dicom() got an unexpected keyword argument 'dtype'")
-                    if q[_Q_DESCRIPTION_GIVEN] == 0:
+                    if q[unsafe_offset=_Q_DESCRIPTION_GIVEN] == 0:
                         description = String("Mojolearn segmentation")
                     handle = _write_dicom(q, a, like, target, description, String("written"))
                 else:
-                    if q[_Q_DESCRIPTION_GIVEN] != 0:
+                    if q[unsafe_offset=_Q_DESCRIPTION_GIVEN] != 0:
                         raise Error("TypeError: write_nifti() got an unexpected keyword argument 'series_description'")
-                    if q[_Q_DTYPE_GIVEN] == 0:
+                    if q[unsafe_offset=_Q_DTYPE_GIVEN] == 0:
                         dtype = String("uint8")
                     handle = _write_nifti(q, a, like, target, dtype, String("written"))
         else:

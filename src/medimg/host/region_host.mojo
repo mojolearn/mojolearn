@@ -83,11 +83,11 @@ def _propagate_host(img: Int, la: Int, lb: Int, r: _HostRegion, same: Bool) -> B
             var changed = Int32(0)
             for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
                 var m = mi_prop_point(_f(img), s, t, _i(op), n_off, same, d0, d1, d2)
-                d[t] = m
-                if m != s[t]:
+                d[unsafe_offset=t] = m
+                if m != s[unsafe_offset=t]:
                     changed = Int32(1)
             var fl = _i(fp)
-            fl[u] = changed
+            fl[unsafe_offset=u] = changed
 
         host_parallelize(step, tasks)
         in_b = not in_b
@@ -131,11 +131,11 @@ def _label[T: DType](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int
         var flag = _i(bp)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
             comptime if FEATURES:
-                lab[t] = Int32(t) if v[t] != Float32(0) else MI_LAB_NONE
+                lab[unsafe_offset=t] = Int32(t) if v[unsafe_offset=t] != Float32(0) else MI_LAB_NONE
             else:
-                if not mi_label_ok(v[t]):
-                    flag[u] = Int32(1)
-                lab[t] = MI_LAB_NONE if (has_bg and v[t] == background) else Int32(t)
+                if not mi_label_ok(v[unsafe_offset=t]):
+                    flag[unsafe_offset=u] = Int32(1)
+                lab[unsafe_offset=t] = MI_LAB_NONE if (has_bg and v[unsafe_offset=t] == background) else Int32(t)
 
     host_parallelize(init, tasks)
     for u in range(tasks):  # small-loop(one word per task)
@@ -153,10 +153,10 @@ def _label[T: DType](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int
         var l = _i(lab)
         var c = 0
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            if l[t] == Int32(t):
+            if l[unsafe_offset=t] == Int32(t):
                 c += 1
         var cc = MutPointer[Int, MutAnyOrigin](unsafe_from_address=cp)
-        cc[u] = c
+        cc[unsafe_offset=u] = c
 
     host_parallelize(roots, tasks)
     var offsets = List[Int](length=tasks, fill=0)
@@ -169,10 +169,10 @@ def _label[T: DType](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int
     def ranks(u: Int) {imm lab, imm sp, imm op, imm n, imm chunk}:
         var l = _i(lab)
         var s = _i(sp)
-        var at = MutPointer[Int, MutAnyOrigin](unsafe_from_address=op)[u]
+        var at = MutPointer[Int, MutAnyOrigin](unsafe_from_address=op)[unsafe_offset=u]
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            s[t] = Int32(at)
-            if l[t] == Int32(t):
+            s[unsafe_offset=t] = Int32(at)
+            if l[unsafe_offset=t] == Int32(t):
                 at += 1
 
     host_parallelize(ranks, tasks)
@@ -183,8 +183,8 @@ def _label[T: DType](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int
         var s = _i(sp)
         var o = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            var m = l[t]
-            o[t] = Scalar[T](0) if m == MI_LAB_NONE else Scalar[T](Int(s[Int(m)]) + 1)
+            var m = l[unsafe_offset=t]
+            o[unsafe_offset=t] = Scalar[T](0) if m == MI_LAB_NONE else Scalar[T](Int(s[unsafe_offset=Int(m)]) + 1)
 
     host_parallelize(relabel, tasks)
     _ = len(la_l)
@@ -210,14 +210,14 @@ def medimg_label_max_host(a: List[Int], p: List[Int], f: List[Float64]) raises -
         var mx = 0
         var bad = 0
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            var x = v[t]
+            var x = v[unsafe_offset=t]
             if not mi_label_ok(x) or x < Float32(0):
                 bad = 1
             elif Int(x) > mx:
                 mx = Int(x)
         var w = MutPointer[Int, MutAnyOrigin](unsafe_from_address=wp)
-        w[2 * u] = mx
-        w[2 * u + 1] = bad
+        w[unsafe_offset=2 * u] = mx
+        w[unsafe_offset=2 * u + 1] = bad
 
     host_parallelize(task, tasks)
     var mx = 0
@@ -241,7 +241,7 @@ def medimg_bincount_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     def clear(u: Int) {imm dst, imm k, imm zchunk}:
         var o = _l(dst)
         for j in range(u * zchunk, min(k, (u + 1) * zchunk)):  # native data loop (one task's count words)
-            o[j] = Int64(0)
+            o[unsafe_offset=j] = Int64(0)
 
     host_parallelize(clear, ztasks)
     var tasks = _tasks(n, 2)
@@ -251,7 +251,7 @@ def medimg_bincount_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var v = _f(src)
         var o = _l(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            _ = Atomic.fetch_add(o + Int(v[t]), Int64(1))
+            _ = Atomic.fetch_add(o.unsafe_offset(Int(v[unsafe_offset=t])), Int64(1))
 
     host_parallelize(task, tasks)
 
@@ -273,7 +273,7 @@ def medimg_largest_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var v = _f(img)
         var lab = _i(la)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            lab[t] = Int32(t) if v[t] != Float32(0) else MI_LAB_NONE
+            lab[unsafe_offset=t] = Int32(t) if v[unsafe_offset=t] != Float32(0) else MI_LAB_NONE
 
     host_parallelize(init, tasks)
     var in_b = _propagate_host(img, la, lb, r, False)
@@ -285,9 +285,9 @@ def medimg_largest_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var l = _i(lab)
         var s = _i(sp)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            var m = l[t]
+            var m = l[unsafe_offset=t]
             if m != MI_LAB_NONE:
-                _ = Atomic.fetch_add(s + Int(m), Int32(1))
+                _ = Atomic.fetch_add(s.unsafe_offset(Int(m)), Int32(1))
 
     host_parallelize(count, tasks)
     var keep_l = List[UInt8](length=max(n, 1), fill=UInt8(0))
@@ -302,12 +302,12 @@ def medimg_largest_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             var keep = _b(kp)
             var best = UInt64(0)
             for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-                if l[t] == Int32(t) and keep[t] == UInt8(0):
-                    var key = mi_region_key(s[t], t)
+                if l[unsafe_offset=t] == Int32(t) and keep[unsafe_offset=t] == UInt8(0):
+                    var key = mi_region_key(s[unsafe_offset=t], t)
                     if key > best:
                         best = key
             var bb = MiU64Ptr(unsafe_from_address=bp)
-            bb[u] = best
+            bb[unsafe_offset=u] = best
 
         host_parallelize(pick, tasks)
         var best = UInt64(0)
@@ -323,8 +323,8 @@ def medimg_largest_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var keep = _b(kp)
         var o = _b(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            var m = l[t]
-            o[t] = UInt8(0) if m == MI_LAB_NONE else keep[Int(m)]
+            var m = l[unsafe_offset=t]
+            o[unsafe_offset=t] = UInt8(0) if m == MI_LAB_NONE else keep[unsafe_offset=Int(m)]
 
     host_parallelize(mask, tasks)
     _ = len(la_l)
@@ -354,12 +354,12 @@ def medimg_fill_holes_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var v = _f(img)
         var lab = _i(la)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            if v[t] != Float32(0):
-                lab[t] = MI_LAB_NONE
+            if v[unsafe_offset=t] != Float32(0):
+                lab[unsafe_offset=t] = MI_LAB_NONE
             elif mi_on_border(t, rank, d0, d1, d2):
-                lab[t] = MI_LAB_BORDER
+                lab[unsafe_offset=t] = MI_LAB_BORDER
             else:
-                lab[t] = Int32(t)
+                lab[unsafe_offset=t] = Int32(t)
 
     host_parallelize(init, tasks)
     var in_b = _propagate_host(img, la, lb, r, False)
@@ -371,7 +371,7 @@ def medimg_fill_holes_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var l = _i(lab)
         var o = _b(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            o[t] = UInt8(1) if (v[t] != Float32(0) or l[t] != MI_LAB_BORDER) else UInt8(0)
+            o[unsafe_offset=t] = UInt8(1) if (v[unsafe_offset=t] != Float32(0) or l[unsafe_offset=t] != MI_LAB_BORDER) else UInt8(0)
 
     host_parallelize(mask, tasks)
     _ = len(la_l)
@@ -409,11 +409,11 @@ def _morph_pass_host(ua: Int, ub: Int, in_b: Bool, r: _HostRegion, border: Int, 
                     v = mi_dilate_point(s, t, _i(op), n_off, bword, d0, d1, d2)
                 else:
                     v = mi_erode_point(s, t, _i(op), n_off, bword, d0, d1, d2)
-                d[t] = v
-                if v != s[t]:
+                d[unsafe_offset=t] = v
+                if v != s[unsafe_offset=t]:
                     changed = Int32(1)
             var fl = _i(fp)
-            fl[u] = changed
+            fl[unsafe_offset=u] = changed
 
         host_parallelize(step, tasks)
         cur = not cur
@@ -452,7 +452,7 @@ def medimg_morph_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var v = _f(img)
         var o = _b(ua)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            o[t] = UInt8(1) if v[t] != Float32(0) else UInt8(0)
+            o[unsafe_offset=t] = UInt8(1) if v[unsafe_offset=t] != Float32(0) else UInt8(0)
 
     host_parallelize(binarize, tasks)
     var in_b = False
@@ -469,7 +469,7 @@ def medimg_morph_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var s = _b(src)
         var o = _b(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            o[t] = s[t]
+            o[unsafe_offset=t] = s[unsafe_offset=t]
 
     host_parallelize(copy, tasks)
     _ = len(ua_l)

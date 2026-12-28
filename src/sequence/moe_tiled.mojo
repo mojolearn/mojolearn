@@ -97,7 +97,7 @@ def moe_hidden_tiled_kernel(
             if col < cnt and rp < p1:
                 var rt = Int(order.unsafe_load(rp)) // k
                 v = ld(x, rt * D + d0 + col)
-            xs[q] = v
+            xs[unsafe_offset=q] = v
             q += MOE_TPB
         # the gate and up slabs: TILE_Q rows of cnt
         q = tid
@@ -110,15 +110,15 @@ def moe_hidden_tiled_kernel(
             if col < cnt and rf < F:
                 gv = ld(gu, (e * 2 * F + rf) * D + d0 + col)
                 uv = ld(gu, (e * 2 * F + F + rf) * D + d0 + col)
-            gws[q] = gv
-            uws[q] = uv
+            gws[unsafe_offset=q] = gv
+            uws[unsafe_offset=q] = uv
             q += MOE_TPB
         barrier()
         if pair >= 0 and f_ok:
             for i in range(cnt):
-                var xv = xs[r * TILE_K + i]
-                g = fma3(xv, gws[c * TILE_K + i], g)
-                u = fma3(xv, uws[c * TILE_K + i], u)
+                var xv = xs[unsafe_offset=r * TILE_K + i]
+                g = fma3(xv, gws[unsafe_offset=c * TILE_K + i], g)
+                u = fma3(xv, uws[unsafe_offset=c * TILE_K + i], u)
         barrier()
         d0 += TILE_K
     if pair >= 0 and f_ok:
@@ -166,7 +166,7 @@ def moe_out_tiled_kernel(
             if col < cnt and rp < p1:
                 var rpair = Int(order.unsafe_load(rp))
                 v = ld(h, rpair * F + f0 + col)
-            hs[q] = v
+            hs[unsafe_offset=q] = v
             q += MOE_TPB
         q = tid
         while q < TILE_Q * TILE_K:
@@ -176,12 +176,12 @@ def moe_out_tiled_kernel(
             var rd = di * TILE_Q + row
             if col < cnt and rd < D:
                 v = ld(dn, (e * D + rd) * F + f0 + col)
-            dns[q] = v
+            dns[unsafe_offset=q] = v
             q += MOE_TPB
         barrier()
         if pair >= 0 and d_ok:
             for i in range(cnt):
-                acc = fma3(hs[r * TILE_K + i], dns[c * TILE_K + i], acc)
+                acc = fma3(hs[unsafe_offset=r * TILE_K + i], dns[unsafe_offset=c * TILE_K + i], acc)
         barrier()
         f0 += TILE_K
     if pair >= 0 and d_ok:

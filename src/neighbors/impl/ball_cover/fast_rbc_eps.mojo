@@ -49,7 +49,7 @@ def _fr_dist[D: Int](
 ) -> Float32:
     var s = Float32(0.0)
     comptime for c in range(D):
-        s = l2_unexp_core(s, q[c], ftz(b[off + c]))  # the one distance body (audit w530-t3a)
+        s = l2_unexp_core(s, q[c], ftz(b[unsafe_offset=off + c]))  # the one distance body (audit w530-t3a)
     return s
 
 
@@ -86,13 +86,13 @@ def fast_rbc_eps_csr_kernel[D: Int](
     var column_index_offset = 0
     var ja_pos = 0
     if write_pass:
-        var offset = Int(adj_ia[query_id])
-        if offset == Int(adj_ia[query_id + 1]):
+        var offset = Int(adj_ia[unsafe_offset=query_id])
+        if offset == Int(adj_ia[unsafe_offset=query_id + 1]):
             return
         ja_pos = offset
     var q = Array[Float32, D](fill=0.0)
     comptime for c in range(D):
-        q[c] = ftz(x[D * query_id + c])
+        q[c] = ftz(x[unsafe_offset=D * query_id + c])
     var eps_cmp = eps * eps
 
     for cur_k0 in range(0, n_landmarks, FR_LANES):
@@ -101,7 +101,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
         var lane_check = False
         if lane_k < n_landmarks:
             lane_r_cmp = _fr_dist[D](q, r, lane_k * D)
-            var bound = eps + r_radius[lane_k]
+            var bound = eps + r_radius[unsafe_offset=lane_k]
             lane_check = lane_r_cmp <= bound * bound
         var lane_mask = vote[FR_MASK_DT](lane_check)
         if lane_mask == Scalar[FR_MASK_DT](0):
@@ -110,8 +110,8 @@ def fast_rbc_eps_csr_kernel[D: Int](
             var k_offset = Int(count_trailing_zeros(lane_mask))
             lane_mask &= lane_mask - Scalar[FR_MASK_DT](1)
             var cur_k = cur_k0 + k_offset
-            var r_start = Int(r_indptr[cur_k])
-            var r_size = Int(r_indptr[cur_k + 1]) - r_start
+            var r_start = Int(r_indptr[unsafe_offset=cur_k])
+            var r_size = Int(r_indptr[unsafe_offset=cur_k + 1]) - r_start
             var cur_r_dist = identical_sqrt(
                 shuffle_idx(lane_r_cmp, UInt32(k_offset))
             )
@@ -119,7 +119,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
             var i = limit + lid
             var min_warp_dist = cur_r_dist
             if limit < r_size:
-                min_warp_dist = r_1nn_dists[r_start + limit]
+                min_warp_dist = r_1nn_dists[unsafe_offset=r_start + limit]
             var dist = RBC_FLT_MAX
             if i < r_size:
                 dist = _fr_dist[D](q, x_reordered, (r_start + i) * D)
@@ -128,7 +128,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
                 var mask = vote[FR_MASK_DT](in_range)
                 if in_range:
                     var row_pos = Int(pop_count(mask & lid_mask))
-                    adj_ja[ja_pos + row_pos] = r_1nn_cols[r_start + i]
+                    adj_ja[unsafe_offset=ja_pos + row_pos] = r_1nn_cols[unsafe_offset=r_start + i]
                 ja_pos += Int(pop_count(mask))
             else:
                 if in_range:
@@ -138,14 +138,14 @@ def fast_rbc_eps_csr_kernel[D: Int](
             var i0 = Int(shuffle_idx(Int32(i), UInt32(0)))
             while i0 >= FR_LANES:
                 i0 -= FR_LANES
-                var min_warp_dist2 = r_1nn_dists[r_start + i0]
+                var min_warp_dist2 = r_1nn_dists[unsafe_offset=r_start + i0]
                 var dist2 = _fr_dist[D](q, x_reordered, (r_start + i0 + lid) * D)
                 var in_range2 = dist2 <= eps_cmp
                 if write_pass:
                     var mask2 = vote[FR_MASK_DT](in_range2)
                     if in_range2:
                         var row_pos2 = Int(pop_count(mask2 & lid_mask))
-                        adj_ja[ja_pos + row_pos2] = r_1nn_cols[r_start + i0 + lid]
+                        adj_ja[unsafe_offset=ja_pos + row_pos2] = r_1nn_cols[unsafe_offset=r_start + i0 + lid]
                     ja_pos += Int(pop_count(mask2))
                 else:
                     if in_range2:
@@ -156,7 +156,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
     if not write_pass:
         var row_sum = warp_sum(Int32(column_index_offset))
         if lid == 0:
-            adj_ia[query_id] = row_sum
+            adj_ia[unsafe_offset=query_id] = row_sum
 
 
 def fast_rbc_eps_pass(

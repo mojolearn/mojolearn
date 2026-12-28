@@ -106,10 +106,10 @@ def me_shift_kernel(
         return
     var s = Float32(0)
     for c in range(k):
-        var v = x[r * k + c] - mean[c]
-        xc[r * k + c] = v
+        var v = x[unsafe_offset=r * k + c] - mean[unsafe_offset=c]
+        xc[unsafe_offset=r * k + c] = v
         s += v * v
-    nc[r] = s
+    nc[unsafe_offset=r] = s
     var eb = bitcast[DType.uint32](s) & 0x7F800000
     if eb == 0x7F800000 or s > ME_NORM_CAP:
         _ = Atomic.fetch_add(flag, Int32(1))
@@ -123,7 +123,7 @@ def _exact_l2(
     FAST: `acc = diff * diff + acc` in feature order)."""
     var acc = Float32(0)
     for c in range(k):
-        var diff = x[qi * k + c] - x[cj * k + c]
+        var diff = x[unsafe_offset=qi * k + c] - x[unsafe_offset=cj * k + c]
         acc = diff * diff + acc
     return acc
 
@@ -162,13 +162,13 @@ def fast_mma_eps_kernel[D: Int, A: Int, B: Int](
     comptime for a in range(A):
         var q = q0 + 8 * a + frow
         if q < m:
-            qn[a] = nc[start + q]
+            qn[a] = nc[unsafe_offset=start + q]
         comptime for kk in range(KS):
             var v = _M64(0)
             comptime for e in range(2):
                 var c = 8 * kk + fcol + e
                 if q < m and c < k:
-                    v[e] = Float32(-2) * xc[(start + q) * k + c]
+                    v[e] = Float32(-2) * xc[unsafe_offset=(start + q) * k + c]
             qf[a * KS + kk] = v
     var cnt = SIMD[DType.int32, A](0)
 
@@ -187,14 +187,14 @@ def fast_mma_eps_kernel[D: Int, A: Int, B: Int](
         var r = e // D
         var c = e - r * D
         if lo + r < hi and c < k:
-            pf[u] = xc[(lo + r) * k + c]
+            pf[u] = xc[unsafe_offset=(lo + r) * k + c]
     var base = lo
     while base < hi:
         var rows = min(ME_T, hi - base)
         comptime for u in range(PER):
-            tile[tid + u * ME_TPB] = pf[u]
+            tile[unsafe_offset=tid + u * ME_TPB] = pf[u]
         if tid < ME_T:
-            tnorm[tid] = nc[base + tid] if tid < rows else ME_PAD
+            tnorm[unsafe_offset=tid] = nc[unsafe_offset=base + tid] if tid < rows else ME_PAD
         barrier()
         var nb = base + rows
         comptime for u in range(PER):
@@ -203,21 +203,21 @@ def fast_mma_eps_kernel[D: Int, A: Int, B: Int](
             var c = e - r * D
             var v = Float32(0)
             if nb + r < hi and c < k:
-                v = xc[(nb + r) * k + c]
+                v = xc[unsafe_offset=(nb + r) * k + c]
             pf[u] = v
         for cb in range(ME_T // RB):
             var xf = Array[_M64, B * KS](fill=_M64(0))
             comptime for b in range(B):
                 comptime for kk in range(KS):
                     xf[b * KS + kk] = _sg_load_t(
-                        tile + (cb * RB + 8 * b) * D + 8 * kk, D
+                        tile.unsafe_offset((cb * RB + 8 * b) * D).unsafe_offset(8 * kk), D
                     )
             # cv[a * 2B + 2b + e]: the expanded value minus |q|^2;
             # nv the matching |x|^2.
             var cv = SIMD[DType.float32, A * 2 * B](0)
             var nv = SIMD[DType.float32, 2 * B](0)
             comptime for b in range(B):
-                var n2 = (tnorm + cb * RB + 8 * b + fcol).load[width=2]()
+                var n2 = (tnorm.unsafe_offset(cb * RB).unsafe_offset(8 * b).unsafe_offset(fcol)).unsafe_load[width=2]()
                 nv[2 * b] = n2[0]
                 nv[2 * b + 1] = n2[1]
                 comptime for a in range(A):
@@ -252,7 +252,7 @@ def fast_mma_eps_kernel[D: Int, A: Int, B: Int](
                         var cj = col0 + 8 * (j >> 1) + (j & 1)
                         if cj < hi:
                             var bit = (m_in_ >> UInt32(j)) & 1
-                            adj[q * n + cj] = UInt8(bit)
+                            adj[unsafe_offset=q * n + cj] = UInt8(bit)
                             cnt[a] += Int32(bit)
         barrier()
         base += rows
@@ -265,7 +265,7 @@ def fast_mma_eps_kernel[D: Int, A: Int, B: Int](
         var q = q0 + 8 * a + frow
         # lanes with bits 0 and 3 clear hold the folded row count once.
         if (lane & 9) == 0 and q < m:
-            _ = Atomic.fetch_add(vd + q, c)
+            _ = Atomic.fetch_add(vd.unsafe_offset(q), c)
             tot += c
     tot += shuffle_xor(tot, UInt32(1))
     tot += shuffle_xor(tot, UInt32(2))
@@ -273,7 +273,7 @@ def fast_mma_eps_kernel[D: Int, A: Int, B: Int](
     tot += shuffle_xor(tot, UInt32(8))
     tot += shuffle_xor(tot, UInt32(16))
     if lane == 0 and tot != 0:
-        _ = Atomic.fetch_add(vd + m, tot)
+        _ = Atomic.fetch_add(vd.unsafe_offset(m), tot)
 
 
 def _launch_eps[D: Int](

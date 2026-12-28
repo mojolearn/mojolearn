@@ -193,9 +193,9 @@ def nn_moe_forward[E: Exec](
     var Pn = T * k
     var n_router = En * D
     var n_gate_up = En * 2 * F * D
-    var Wg = P + off
-    var Gu = Wg + n_router
-    var Dn = Gu + n_gate_up
+    var Wg = P.unsafe_offset(off)
+    var Gu = Wg.unsafe_offset(n_router)
+    var Dn = Gu.unsafe_offset(n_gate_up)
     var X = tape.value_of(ex, h)
     # every buffer is tape storage, kept to the next reset (through the backward) and reused by the next batch
     var Y = tape.reserve(ex, T * D)
@@ -211,9 +211,9 @@ def nn_moe_forward[E: Exec](
     var order = tape.reserve(ex, Pn)
     var poff = tape.reserve(ex, En + 1)
     _moe_forward_launches[E, True](ex, X, Wg, Gu, Dn, Y, L, Sel, W, Pr, H, order, poff, T, D, F, En, k, renorm)
-    var wg = tape.variable_into(ex, Wg, Gr + off, En, D)
-    var gu = tape.variable_into(ex, Gu, Gr + off + n_router, En, 2 * F * D)
-    var dn = tape.variable_into(ex, Dn, Gr + off + n_router + n_gate_up, En, D * F)
+    var wg = tape.variable_into(ex, Wg, Gr.unsafe_offset(off), En, D)
+    var gu = tape.variable_into(ex, Gu, Gr.unsafe_offset(off).unsafe_offset(n_router), En, 2 * F * D)
+    var dn = tape.variable_into(ex, Dn, Gr.unsafe_offset(off).unsafe_offset(n_router).unsafe_offset(n_gate_up), En, D * F)
     var saved = Args()
     saved.i0 = T
     saved.i1 = D

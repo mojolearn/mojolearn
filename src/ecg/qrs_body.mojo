@@ -92,7 +92,7 @@ def _at(x: SigPtr, line: Int, t: Int, n: Int) -> Float32:
     """Sample t of line `line`, 0 outside the line."""
     if t < 0 or t >= n:
         return Float32(0)
-    return ftz(x[line * n + t])
+    return ftz(x[unsafe_offset=line * n + t])
 
 
 @always_inline
@@ -110,13 +110,13 @@ def pt_derivative_point(f: SigPtr, d: SigPtr, line: Int, t: Int, n: Int, scale: 
     """The five-point derivative of the band-passed line at t (module note), times fs / 8."""
     var right = _add(_add(_at(f, line, t + 1, n), _at(f, line, t + 1, n)), _at(f, line, t + 2, n))
     var left = _add(_at(f, line, t - 2, n), _add(_at(f, line, t - 1, n), _at(f, line, t - 1, n)))
-    d[line * n + t] = sig_mul(_sub(right, left), scale)
+    d[unsafe_offset=line * n + t] = sig_mul(_sub(right, left), scale)
 
 
 @always_inline
 def pt_square_point(d: SigPtr, s: SigPtr, line: Int, t: Int, n: Int):
-    var v = ftz(d[line * n + t])
-    s[line * n + t] = sig_mul(v, v)
+    var v = ftz(d[unsafe_offset=line * n + t])
+    s[unsafe_offset=line * n + t] = sig_mul(v, v)
 
 
 @always_inline
@@ -125,7 +125,7 @@ def pt_integrate_point(s: SigPtr, w: SigPtr, line: Int, t: Int, n: Int, width: I
     var acc = Float32(0)
     for k in range(t - width // 2, t + (width - 1) // 2 + 1):  # the window, ascending
         acc = _add(acc, _at(s, line, k, n))
-    w[line * n + t] = sig_mul(acc, inv_width)
+    w[unsafe_offset=line * n + t] = sig_mul(acc, inv_width)
 
 
 @always_inline
@@ -188,7 +188,7 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
     left, so one line runs on one host task or device thread (the lines are the parallel units)."""
     var row = line * cap
     for k in range(cap):  # the row starts empty
-        beats[row + k] = Int32(-1)
+        beats[unsafe_offset=row + k] = Int32(-1)
     # every window from fs (no 200 Hz constant): 200 ms refractory, 150 ms QRS window, 360 ms T-wave window, 2 s
     # learning phase
     # w95-census-c (2026-12-14): the window products pinned (`sig_mul`, as every product of this module); the
@@ -260,24 +260,24 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
         var irregular = False
         if n_beats >= 2:
             var k1 = min(PT_RR_HISTORY, n_beats - 1)
-            avg1 = _avg_rr(Int(beats[row + n_beats - 1]) - Int(beats[row + n_beats - 1 - k1]), k1)
+            avg1 = _avg_rr(Int(beats[unsafe_offset=row + n_beats - 1]) - Int(beats[unsafe_offset=row + n_beats - 1 - k1]), k1)
             if n_reg > 0:
                 var k2 = min(PT_RR_HISTORY, n_reg)
                 var s2 = 0
                 for q in range(n_reg - k2, n_reg):  # the most recent regular intervals, ascending (integers)
-                    s2 += Int(reg[row + q])
+                    s2 += Int(reg[unsafe_offset=row + q])
                 avg2 = _avg_rr(s2, k2)
             else:
                 avg2 = avg1
             # irregular heart rate: one of the eight most recent intervals outside the RR limits; then the first
             # threshold of each set is halved for this decision
             for q in range(n_beats - k1, n_beats):  # the most recent intervals, ascending
-                if not _regular(Int(beats[row + q]) - Int(beats[row + q - 1]), avg2):
+                if not _regular(Int(beats[unsafe_offset=row + q]) - Int(beats[unsafe_offset=row + q - 1]), avg2):
                     irregular = True
         # ---- search-back: no QRS for RR MISSED LIMIT = 166 percent of RR AVERAGE2: the largest integrator peak of the
         # gap above THRESHOLD I2, a beat when its band-passed peak is above THRESHOLD F2 (levels learned at 0.25)
         if n_beats >= 2:
-            var last_b = Int(beats[row + n_beats - 1])
+            var last_b = Int(beats[unsafe_offset=row + n_beats - 1])
             if Float32(loc - last_b) >= sig_mul(Float32(1.66), avg2):
                 var lo = last_b + refractory
                 var hi = loc - refractory
@@ -307,11 +307,11 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
                     var t_wave = back[0] - last_b < tw and back_slope < sig_mul(Float32(0.5), last_slope)
                     if pks_temp > thr_i2 and back[1] > thr_f2 and back[0] > last_b and not t_wave and n_beats < cap:
                         var rr = back[0] - last_b
-                        beats[row + n_beats] = Int32(back[0])
+                        beats[unsafe_offset=row + n_beats] = Int32(back[0])
                         n_beats += 1
                         last_slope = back_slope
                         if (n_reg == 0 or _regular(rr, avg2)) and n_reg < cap:
-                            reg[row + n_reg] = Int32(rr)
+                            reg[unsafe_offset=row + n_reg] = Int32(rr)
                             n_reg += 1
                             irregular_run = 0
                         else:
@@ -325,7 +325,7 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
         var use_f = sig_mul(Float32(0.5), thr_f1) if irregular else thr_f1
         var is_beat = pk >= use_i and y_i >= use_f
         if is_beat and n_beats >= 1:
-            var last_b = Int(beats[row + n_beats - 1])
+            var last_b = Int(beats[unsafe_offset=row + n_beats - 1])
             if x_i <= last_b:
                 is_beat = False
             elif x_i - last_b < tw and slope_i < sig_mul(Float32(0.5), last_slope):
@@ -333,14 +333,14 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
                 is_beat = False
         if is_beat and n_beats < cap:
             if n_beats >= 1:
-                var rr = x_i - Int(beats[row + n_beats - 1])
+                var rr = x_i - Int(beats[unsafe_offset=row + n_beats - 1])
                 if (n_reg == 0 or _regular(rr, avg2)) and n_reg < cap:
-                    reg[row + n_reg] = Int32(rr)
+                    reg[unsafe_offset=row + n_reg] = Int32(rr)
                     n_reg += 1
                     irregular_run = 0
                 else:
                     irregular_run += 1
-            beats[row + n_beats] = Int32(x_i)
+            beats[unsafe_offset=row + n_beats] = Int32(x_i)
             n_beats += 1
             last_slope = slope_i
             spki = _ema(spki, pk, Float32(0.875), Float32(0.125))
@@ -353,12 +353,12 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
         # an interval the rhythm has left)
         if irregular_run >= PT_RR_HISTORY and n_beats >= PT_RR_HISTORY + 1 and n_reg + PT_RR_HISTORY <= cap:
             for q in range(n_beats - PT_RR_HISTORY, n_beats):  # the eight most recent intervals, ascending
-                reg[row + n_reg] = Int32(Int(beats[row + q]) - Int(beats[row + q - 1]))
+                reg[unsafe_offset=row + n_reg] = Int32(Int(beats[unsafe_offset=row + q]) - Int(beats[unsafe_offset=row + q - 1]))
                 n_reg += 1
             irregular_run = 0
         thr_i1 = _thr(spki, npki)
         thr_f1 = _thr(spkf, npkf)
-    counts[line] = Int32(n_beats)
+    counts[unsafe_offset=line] = Int32(n_beats)
 
 
 # ---------------------------------------------------------------- correct_peaks
@@ -370,7 +370,7 @@ def cp_smooth_point(x: SigPtr, y: SigPtr, line: Int, t: Int, n: Int, width: Int,
     var acc = Float32(0)
     for k in range(t - width // 2, t + (width - 1) // 2 + 1):  # the window, ascending
         acc = _add(acc, _at(x, line, k, n))
-    y[line * n + t] = _sub(_at(x, line, t, n), sig_mul(acc, inv_width))
+    y[unsafe_offset=line * n + t] = _sub(_at(x, line, t, n), sig_mul(acc, inv_width))
 
 
 @always_inline
@@ -380,11 +380,11 @@ def cp_shift_point(y: SigPtr, peaks: IP32, line: Int, q: Int, cap: Int, n: Int, 
     sig[max(0, ind - r) : min(ind + r + 1, n)] (both ends of the radius included), the first argmax / argmin in it;
     wfdb's early-peak adjustment (a window clipped at 0) makes every result window start + offset. The window is never
     empty (the entry refuses ind - r >= n, numpy's empty argmax)."""
-    var ind = Int(peaks[line * cap + q])
+    var ind = Int(peaks[unsafe_offset=line * cap + q])
     if ind < 0:
-        up[line * cap + q] = Int32(-1)
-        down[line * cap + q] = Int32(-1)
-        both[line * cap + q] = Int32(-1)
+        up[unsafe_offset=line * cap + q] = Int32(-1)
+        down[unsafe_offset=line * cap + q] = Int32(-1)
+        both[unsafe_offset=line * cap + q] = Int32(-1)
         return
     var a = max(0, ind - radius)
     var b = min(ind + radius + 1, n)
@@ -405,9 +405,9 @@ def cp_shift_point(y: SigPtr, peaks: IP32, line: Int, q: Int, cap: Int, n: Int, 
         if _absf(v) > av:
             av = _absf(v)
             ab_i = t
-    up[line * cap + q] = Int32(hi_i)
-    down[line * cap + q] = Int32(lo_i)
-    both[line * cap + q] = Int32(ab_i)
+    up[unsafe_offset=line * cap + q] = Int32(hi_i)
+    down[unsafe_offset=line * cap + q] = Int32(lo_i)
+    both[unsafe_offset=line * cap + q] = Int32(ab_i)
 
 
 @always_inline
@@ -420,18 +420,18 @@ def cp_line_choose(y: SigPtr, peaks: IP32, line: Int, cap: Int, n: Int, directio
     if direction == CP_COMPARE:
         var su = Float32(0)
         var sd = Float32(0)
-        var count = _count(peaks + line * cap, cap)
+        var count = _count(peaks.unsafe_offset(line * cap), cap)
         for q in range(count):  # the line's peaks, in order (a fixed fold)
-            su = _add(su, _absf(_at(y, line, Int(up[line * cap + q]), n)))
-            sd = _add(sd, _absf(_at(y, line, Int(down[line * cap + q]), n)))
+            su = _add(su, _absf(_at(y, line, Int(up[unsafe_offset=line * cap + q]), n)))
+            sd = _add(sd, _absf(_at(y, line, Int(down[unsafe_offset=line * cap + q]), n)))
         take_up = count == 0 or su >= sd
     for q in range(cap):  # the line's peaks
         if direction == CP_BOTH:
-            dst[line * cap + q] = both[line * cap + q]
+            dst[unsafe_offset=line * cap + q] = both[unsafe_offset=line * cap + q]
         elif take_up:
-            dst[line * cap + q] = up[line * cap + q]
+            dst[unsafe_offset=line * cap + q] = up[unsafe_offset=line * cap + q]
         else:
-            dst[line * cap + q] = down[line * cap + q]
+            dst[unsafe_offset=line * cap + q] = down[unsafe_offset=line * cap + q]
 
 
 # ---------------------------------------------------------------- the admission of an index table
@@ -443,10 +443,10 @@ def index_line_refused(rows: IP32, line: Int, cap: Int, limit: Int, monotone: Bo
     index below the one before it, with `limit` >= 0 an index not below `limit`. One body: ecg/qrs.mojo
     `ecg_rows_check` on the host, ecg/qrs_device.mojo `rows_refused_device` over a table lent on the device."""
     for q in range(cap):  # the line's indices, up to its first -1
-        var v = Int(rows[line * cap + q])
+        var v = Int(rows[unsafe_offset=line * cap + q])
         if v < 0:
             return False
-        if (monotone and q > 0 and v < Int(rows[line * cap + q - 1])) or (limit >= 0 and v >= limit):
+        if (monotone and q > 0 and v < Int(rows[unsafe_offset=line * cap + q - 1])) or (limit >= 0 and v >= limit):
             return True
     return False
 
@@ -457,7 +457,7 @@ def index_line_refused(rows: IP32, line: Int, cap: Int, limit: Int, monotone: Bo
 @always_inline
 def _count(row: IP32, cap: Int) -> Int:
     for q in range(cap):  # the row, up to its first -1
-        if Int(row[q]) < 0:
+        if Int(row[unsafe_offset=q]) < 0:
             return q
     return cap
 
@@ -466,11 +466,11 @@ def _count(row: IP32, cap: Int) -> Int:
 def _closest(ref_i: IP32, test: IP32, r: Int, start: Int, n_test: Int) -> Tuple[Int, Int]:
     """wfdb Comparitor._get_closest_samp_num: from test beat `start` on, the closest to reference beat r, stopping
     when the reference beat is first reached or passed."""
-    var rs = Int(ref_i[r])
+    var rs = Int(ref_i[unsafe_offset=r])
     var closest = start
-    var best = abs(rs - Int(test[start]))
+    var best = abs(rs - Int(test[unsafe_offset=start]))
     for q in range(start, n_test):  # the test beats from `start`, ascending
-        var diff = rs - Int(test[q])
+        var diff = rs - Int(test[unsafe_offset=q])
         var ad = abs(diff)
         if ad < best:
             closest = q
@@ -486,13 +486,13 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
     """wfdb's Comparitor.compare on one line (module note): `matching` row = the matched test index of each
     reference beat or -1; the statistics, one block of m words each (stats[j * m + line]): tp, fp, fn, sensitivity,
     positive predictivity, false positive rate, mean |ref - test| and mean (ref - test) over the matches (samples)."""
-    var ref_i = ref_rows + line * ref_cap
-    var test = test_rows + line * test_cap
-    var m_row = matching + line * ref_cap
+    var ref_i = ref_rows.unsafe_offset(line * ref_cap)
+    var test = test_rows.unsafe_offset(line * test_cap)
+    var m_row = matching.unsafe_offset(line * ref_cap)
     var n_ref = _count(ref_i, ref_cap)
     var n_test = _count(test, test_cap)
     for q in range(ref_cap):  # every reference beat starts unmatched
-        m_row[q] = Int32(-1)
+        m_row[unsafe_offset=q] = Int32(-1)
     var t = 0
     var r = 0
     var last_matched = -1
@@ -510,14 +510,14 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
             # the contested test beat belongs to the next reference beat; the one before it, if not yet matched
             if closest - 1 > last_matched:
                 closest = closest - 1
-                diff = abs(Int(ref_i[r]) - Int(test[closest]))
+                diff = abs(Int(ref_i[unsafe_offset=r]) - Int(test[unsafe_offset=closest]))
                 if diff < window:
-                    m_row[r] = Int32(closest)
+                    m_row[unsafe_offset=r] = Int32(closest)
                     last_matched = closest
                 t = closest + 1
         else:
             if diff < window:
-                m_row[r] = Int32(closest)
+                m_row[unsafe_offset=r] = Int32(closest)
                 last_matched = closest
             t = closest + 1
         r += 1
@@ -525,20 +525,20 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
     var abs_sum = 0
     var signed_sum = 0
     for q in range(n_ref):  # the matched reference beats (integer sums: exact)
-        var k = Int(m_row[q])
+        var k = Int(m_row[unsafe_offset=q])
         if k >= 0:
             tp += 1
-            var e = Int(ref_i[q]) - Int(test[k])
+            var e = Int(ref_i[unsafe_offset=q]) - Int(test[unsafe_offset=k])
             abs_sum += abs(e)
             signed_sum += e
-    stats[0 * m + line] = dfrom_int(tp)
-    stats[1 * m + line] = dfrom_int(n_test - tp)
-    stats[2 * m + line] = dfrom_int(n_ref - tp)
-    stats[3 * m + line] = _ratio(tp, n_ref)
-    stats[4 * m + line] = _ratio(tp, n_test)
-    stats[5 * m + line] = _ratio(n_test - tp, n_test)
-    stats[6 * m + line] = _ratio(abs_sum, tp)
-    stats[7 * m + line] = _ratio(signed_sum, tp)
+    stats[unsafe_offset=0 * m + line] = dfrom_int(tp)
+    stats[unsafe_offset=1 * m + line] = dfrom_int(n_test - tp)
+    stats[unsafe_offset=2 * m + line] = dfrom_int(n_ref - tp)
+    stats[unsafe_offset=3 * m + line] = _ratio(tp, n_ref)
+    stats[unsafe_offset=4 * m + line] = _ratio(tp, n_test)
+    stats[unsafe_offset=5 * m + line] = _ratio(n_test - tp, n_test)
+    stats[unsafe_offset=6 * m + line] = _ratio(abs_sum, tp)
+    stats[unsafe_offset=7 * m + line] = _ratio(signed_sum, tp)
 
 
 @always_inline
@@ -556,7 +556,7 @@ def _ratio(a: Int, b: Int) -> UInt64:
 def _count_places(row: W64, cap: Int) -> Int:
     """`_count` on binary64 words: the beats before the first negative (or NaN) one."""
     for q in range(cap):
-        if not dle(D64_ZERO, row[q]):
+        if not dle(D64_ZERO, row[unsafe_offset=q]):
             return q
     return cap
 
@@ -571,22 +571,22 @@ def rr_line_body[T: DType, TO_SAMPLES: Bool](
     (`seconds`: samples into seconds) or times fs (TO_SAMPLES: seconds into samples), only those with rr > min_rr
     and rr < max_rr kept (wfdb's `rr[rr > min_rr]`, `rr[rr < max_rr]`: both bounds exclusive), left-aligned in row `line` (cap words, NaN after the last), their count into
     counts[line]. Binary64 words."""
-    var row = beats + line * cap
-    var dst = rr + line * cap
+    var row = beats.unsafe_offset(line * cap)
+    var dst = rr.unsafe_offset(line * cap)
     var n_beats: Int
     comptime if T == DType.int32:
         n_beats = _count(rebind[IP32](row), cap)
     else:
         n_beats = _count_places(rebind[W64](row), cap)
     for q in range(cap):  # the row starts empty
-        dst[q] = D64_NAN
+        dst[unsafe_offset=q] = D64_NAN
     var k = 0
     for q in range(1, n_beats):  # successive beats, in order
         var v: UInt64
         comptime if T == DType.int32:
-            v = dfrom_int(Int(row[q]) - Int(row[q - 1]))
+            v = dfrom_int(Int(row[unsafe_offset=q]) - Int(row[unsafe_offset=q - 1]))
         else:
-            v = dsub(rebind[UInt64](row[q]), rebind[UInt64](row[q - 1]))
+            v = dsub(rebind[UInt64](row[unsafe_offset=q]), rebind[UInt64](row[unsafe_offset=q - 1]))
         comptime if TO_SAMPLES:
             v = dmul(v, fs)
         if seconds:
@@ -595,9 +595,9 @@ def rr_line_body[T: DType, TO_SAMPLES: Bool](
             continue
         if has_max and not dlt(v, max_rr):
             continue
-        dst[k] = v
+        dst[unsafe_offset=k] = v
         k += 1
-    counts[line] = Int32(k)
+    counts[unsafe_offset=line] = Int32(k)
 
 
 @always_inline
@@ -609,7 +609,7 @@ def mean_hr_line_body(line: Int, rr: W64, cap: Int, fs: UInt64, seconds: Bool, m
     var k = 0
     var s = D64_ZERO
     for q in range(cap):  # the line's RR intervals, ascending, up to the first NaN
-        var v = rr[line * cap + q]
+        var v = rr[unsafe_offset=line * cap + q]
         if not (dle(v, v)):
             break
         if has_min and not dgt(v, min_rr):
@@ -619,18 +619,18 @@ def mean_hr_line_body(line: Int, rr: W64, cap: Int, fs: UInt64, seconds: Bool, m
         s = dadd(s, v)
         k += 1
     if k < 1:
-        dst[line] = D64_ZERO
+        dst[unsafe_offset=line] = D64_ZERO
         return
     var hr = ddiv(dfrom_int(60), ddiv(s, dfrom_int(k)))
     if not seconds:
         hr = dmul(hr, fs)
-    dst[line] = hr
+    dst[unsafe_offset=line] = hr
 
 
 @always_inline
 def _rr_ms(row: IP32, q: Int, to_ms: UInt64) -> UInt64:
     """RR interval q (beats q - 1 .. q) in milliseconds."""
-    return dmul(dfrom_int(Int(row[q]) - Int(row[q - 1])), to_ms)
+    return dmul(dfrom_int(Int(row[unsafe_offset=q]) - Int(row[unsafe_offset=q - 1])), to_ms)
 
 
 @always_inline
@@ -638,10 +638,10 @@ def hrv_line_body(line: Int, beats: IP32, cap: Int, to_ms: UInt64, dst: W64, m: 
     """The time-domain heart-rate variability of one line (module note), in milliseconds (pNN50 in percent, the
     heart rate in beats per minute): HRV_WORDS measures [mean NN, SDNN, RMSSD, SDSD, pNN50, mean HR], one block of m
     binary64 words each (dst[j * m + line]), NaN where too few beats. `to_ms` = 1000 / fs. Every sum ascending."""
-    var row = beats + line * cap
+    var row = beats.unsafe_offset(line * cap)
     var n_beats = _count(row, cap)
     for k in range(HRV_WORDS):  # the line's measures start undefined
-        dst[k * m + line] = D64_NAN
+        dst[unsafe_offset=k * m + line] = D64_NAN
     var n_rr = n_beats - 1
     if n_rr < 1:
         return
@@ -649,15 +649,15 @@ def hrv_line_body(line: Int, beats: IP32, cap: Int, to_ms: UInt64, dst: W64, m: 
     for q in range(1, n_beats):  # the RR intervals, ascending
         sum_rr = dadd(sum_rr, _rr_ms(row, q, to_ms))
     var mean_rr = ddiv(sum_rr, dfrom_int(n_rr))
-    dst[0 * m + line] = mean_rr
-    dst[5 * m + line] = ddiv(dfrom_int(60000), mean_rr)
+    dst[unsafe_offset=0 * m + line] = mean_rr
+    dst[unsafe_offset=5 * m + line] = ddiv(dfrom_int(60000), mean_rr)
     if n_rr < 2:
         return
     var ss = D64_ZERO
     for q in range(1, n_beats):  # the deviations, ascending
         var e = dsub(_rr_ms(row, q, to_ms), mean_rr)
         ss = dadd(ss, dmul(e, e))
-    dst[1 * m + line] = dsqrt(ddiv(ss, dfrom_int(n_rr - 1)))
+    dst[unsafe_offset=1 * m + line] = dsqrt(ddiv(ss, dfrom_int(n_rr - 1)))
     var n_d = n_rr - 1
     var sum_d = D64_ZERO
     var sum_d2 = D64_ZERO
@@ -669,12 +669,12 @@ def hrv_line_body(line: Int, beats: IP32, cap: Int, to_ms: UInt64, dst: W64, m: 
         sum_d2 = dadd(sum_d2, dmul(dd, dd))
         if dgt(dabs(dd), fifty):
             over += 1
-    dst[2 * m + line] = dsqrt(ddiv(sum_d2, dfrom_int(n_d)))
-    dst[4 * m + line] = ddiv(dfrom_int(100 * over), dfrom_int(n_d))
+    dst[unsafe_offset=2 * m + line] = dsqrt(ddiv(sum_d2, dfrom_int(n_d)))
+    dst[unsafe_offset=4 * m + line] = ddiv(dfrom_int(100 * over), dfrom_int(n_d))
     if n_d >= 2:
         var md = ddiv(sum_d, dfrom_int(n_d))
         var sv = D64_ZERO
         for q in range(2, n_beats):  # the successive differences' deviations, ascending
             var e = dsub(dsub(_rr_ms(row, q, to_ms), _rr_ms(row, q - 1, to_ms)), md)
             sv = dadd(sv, dmul(e, e))
-        dst[3 * m + line] = dsqrt(ddiv(sv, dfrom_int(n_d - 1)))
+        dst[unsafe_offset=3 * m + line] = dsqrt(ddiv(sv, dfrom_int(n_d - 1)))

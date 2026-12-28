@@ -25,14 +25,14 @@ def byte_lm_model_format_is(bytes: Int, length: Int) -> Bool:
         return False
     var src = _U8P(unsafe_from_address=bytes)
     for i in range(len(view)):  # small-loop(the envelope's first bytes)
-        if src[i] != view[i]:
+        if src[unsafe_offset=i] != view[i]:
             return False
     var tail = String(BYTE_LM_JSON_SCHEMA).as_bytes()
-    var end = length - 1 if Int(src[length - 1]) == 10 else length
+    var end = length - 1 if Int(src[unsafe_offset=length - 1]) == 10 else length
     var start = end - 2 - len(tail)
     if start < 0:
         return False
     for i in range(len(tail)):  # small-loop(the schema's bytes)
-        if src[start + i] != tail[i]:
+        if src[unsafe_offset=start + i] != tail[i]:
             return False
     return True

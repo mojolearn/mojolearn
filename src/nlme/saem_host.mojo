@@ -110,8 +110,8 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
         var dsp = _fp(dsr)
 
         def subject(sidx: Int) {imm sp, imm fsp, imm swp, imm par, imm cov, imm ncov, imm dsp}:
-            saem_subject_design(spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, cov + sidx * ncov,
-                                dsp + sidx * DS_STRIDE)
+            saem_subject_design(spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, cov.unsafe_offset(sidx * ncov),
+                                dsp.unsafe_offset(sidx * DS_STRIDE))
 
         host_parallelize(subject, self.n_sub, self.n_sub * (DS_STRIDE + 32 * ncov))  # a logarithm a covariate
         var sums = host_column_sums(dsp, self.n_sub, DS_STRIDE, DS_COLS, -1)
@@ -130,7 +130,7 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
         var n_sub = self.n_sub
 
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm cov, imm ncov, imm zp, imm n_sub}:
-            saem_subject_init(spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, cov + (u % n_sub) * ncov, zp + u * MQ)
+            saem_subject_init(spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, cov.unsafe_offset((u % n_sub) * ncov), zp.unsafe_offset(u * MQ))
 
         host_parallelize(unit, self.n_units, self.n_units * NLME_SUBJECT_WORK)
 
@@ -157,15 +157,15 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
             # the task's workspace on its stack (lane nlme-gpu-frame-1; nlme/passes_columns.mojo `pas_host_arena`)
             var aw = Array[Float32, HdWords[Self.X].WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            saem_subject_mcmc[Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
-                              cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE,
+            saem_subject_mcmc[Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]),
+                              cov.unsafe_offset(sidx * ncov), seed, it, u, zp.unsafe_offset(u * MQ), uep.unsafe_offset(u * MQ), stp.unsafe_offset(u * SA_STRIDE),
                               pas_host_arena[Self.X](ap))
             _ = aw^
 
         # one task per (chain, subject): independent units across every core; an evaluation at the start and one a
         # proposal (kernel 1 one a draw, kernels 2 and 3 one a component)
         var evals = 1 + Int(self.sw[SW_N1]) + self.q * (Int(self.sw[SW_N2]) + Int(self.sw[SW_N3]))
-        host_parallelize(unit, self.n_units, self.n_chain * Int(off[n_sub]) * evals * NLME_VALUE_WORK)
+        host_parallelize(unit, self.n_units, self.n_chain * Int(off[unsafe_offset=n_sub]) * evals * NLME_VALUE_WORK)
         var sums = host_column_sums(stp, self.n_units, SA_STRIDE, SA_COLS, -1)
         comptime if NLME_HOST_SABOTAGE:
             sums[SA_W] = sums[SA_W] * Float32(1.00000095367431640625)
@@ -204,12 +204,12 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
             var sidx = u % n_sub
             var aw = Array[Float32, HdWords[Self.X].WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            saem_subject_derivs[False, Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
-                                       Int(off[sidx + 1]), cov + sidx * ncov, zp + u * MQ, rp + u * OUT_STRIDE, rp, p,
+            saem_subject_derivs[False, Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[unsafe_offset=sidx]),
+                                       Int(off[unsafe_offset=sidx + 1]), cov.unsafe_offset(sidx * ncov), zp.unsafe_offset(u * MQ), rp.unsafe_offset(u * OUT_STRIDE), rp, p,
                                        pas_host_arena[Self.X](ap))
             _ = aw^
 
-        host_parallelize(unit, self.n_units, self.n_chain * Int(off[n_sub]) * NLME_RECORD_WORK)
+        host_parallelize(unit, self.n_units, self.n_chain * Int(off[unsafe_offset=n_sub]) * NLME_RECORD_WORK)
         var sums = host_column_sums(rp, self.n_units, OUT_STRIDE, OUT_STRIDE, OUT_LO)
         return saem_objective_words(sums, self.bmask, self.n_chain, want_grad)
 
@@ -242,13 +242,13 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
             var sidx = u % n_sub
             var aw = Array[Float32, HdWords[Self.X].WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            saem_subject_derivs[True, Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
-                                      Int(off[sidx + 1]), cov + sidx * ncov, zp + u * MQ, rp + u * OUT_STRIDE,
-                                      hp + u * pp, p, pas_host_arena[Self.X](ap))
+            saem_subject_derivs[True, Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[unsafe_offset=sidx]),
+                                      Int(off[unsafe_offset=sidx + 1]), cov.unsafe_offset(sidx * ncov), zp.unsafe_offset(u * MQ), rp.unsafe_offset(u * OUT_STRIDE),
+                                      hp.unsafe_offset(u * pp), p, pas_host_arena[Self.X](ap))
             _ = aw^
 
         if fim:
-            host_parallelize(unit, self.n_units, self.n_chain * Int(off[n_sub]) * NLME_RECORD_WORK)
+            host_parallelize(unit, self.n_units, self.n_chain * Int(off[unsafe_offset=n_sub]) * NLME_RECORD_WORK)
         var uep = _fp(self.ue)
         var dp = _fp(self.delta)
         var cmp = _fp(self.cm)
@@ -312,13 +312,13 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
             var b = u % n_blocks
             var aw = Array[Float32, HdWords[Self.X].WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            saem_subject_is[Self.X](spec_read[Self.K, Self.X](sp, fsp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov,
-                            cmp + sidx * MQ, cvp + sidx * MQ, seed, sidx, b, n_is, nu, ct, bp + u * IS_STRIDE,
+            saem_subject_is[Self.X](spec_read[Self.K, Self.X](sp, fsp), par, rf, ri, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]), cov.unsafe_offset(sidx * ncov),
+                            cmp.unsafe_offset(sidx * MQ), cvp.unsafe_offset(sidx * MQ), seed, sidx, b, n_is, nu, ct, bp.unsafe_offset(u * IS_STRIDE),
                             pas_host_arena[Self.X](ap))
             _ = aw^
 
         # one task per (subject, block of samples)
-        host_parallelize(unit, self.n_sub * n_blocks, Int(off[self.n_sub]) * n_is * NLME_VALUE_WORK)
+        host_parallelize(unit, self.n_sub * n_blocks, Int(off[unsafe_offset=self.n_sub]) * n_is * NLME_VALUE_WORK)
 
         def subject(sidx: Int) {imm n_blocks, imm bp, imm lp}:
             saem_subject_is_combine(sidx, n_blocks, bp, lp)

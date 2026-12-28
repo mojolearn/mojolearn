@@ -84,8 +84,8 @@ def k_scores(y: UP, yhat: UP, sigma: UP, m: Int32, normalized: Int32, dst: UP):
         return
     var s = D64_ONE
     if normalized != 0:
-        s = sigma[i]
-    dst[i] = cw_score(y[i], yhat[i], s, normalized != 0)
+        s = sigma[unsafe_offset=i]
+    dst[unsafe_offset=i] = cw_score(y[unsafe_offset=i], yhat[unsafe_offset=i], s, normalized != 0)
 
 
 def k_gather(src: UP, ids: IP32, n: Int32, dst: UP):
@@ -93,7 +93,7 @@ def k_gather(src: UP, ids: IP32, n: Int32, dst: UP):
     var p = _tid()
     if p >= Int(n):
         return
-    dst[p] = src[Int(ids[p])]
+    dst[unsafe_offset=p] = src[unsafe_offset=Int(ids[unsafe_offset=p])]
 
 
 def k_level_q(sorted: UP, m: Int32, levels: UP, nl: Int32, clip: Int32, q: UP):
@@ -101,7 +101,7 @@ def k_level_q(sorted: UP, m: Int32, levels: UP, nl: Int32, clip: Int32, q: UP):
     var l = _tid()
     if l >= Int(nl):
         return
-    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[l]), clip != 0)
+    q[unsafe_offset=l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[unsafe_offset=l]), clip != 0)
 
 
 def k_bounds(yhat: UP, sigma: UP, n: Int32, normalized: Int32, q: UP, nl: Int32, dst: UP):
@@ -111,8 +111,8 @@ def k_bounds(yhat: UP, sigma: UP, n: Int32, normalized: Int32, q: UP, nl: Int32,
         return
     var s = D64_ONE
     if normalized != 0:
-        s = sigma[i]
-    cw_bounds_row(yhat[i], s, normalized != 0, q, Int(nl), dst + (2 * i) * Int(nl))
+        s = sigma[unsafe_offset=i]
+    cw_bounds_row(yhat[unsafe_offset=i], s, normalized != 0, q, Int(nl), dst.unsafe_offset((2 * i) * Int(nl)))
 
 
 def k_true_ranks(proba: UP, y: UP, m: Int32, k_classes: Int32, dst: UP):
@@ -121,7 +121,7 @@ def k_true_ranks(proba: UP, y: UP, m: Int32, k_classes: Int32, dst: UP):
     if i >= Int(m):
         return
     var kc = Int(k_classes)
-    dst[i] = dfrom_int(cw_true_rank(proba + i * kc, kc, dceil_int(y[i])))
+    dst[unsafe_offset=i] = dfrom_int(cw_true_rank(proba.unsafe_offset(i * kc), kc, dceil_int(y[unsafe_offset=i])))
 
 
 def k_kreg(sorted_ranks: UP, m: Int32, levels: UP, nl: Int32, k_classes: Int32, kreg: UP):
@@ -129,15 +129,15 @@ def k_kreg(sorted_ranks: UP, m: Int32, levels: UP, nl: Int32, k_classes: Int32, 
     var l = _tid()
     if l >= Int(nl):
         return
-    var star = cw_order_stat(sorted_ranks, Int(m), cw_rank(Int(m) + 1, levels[l]), False)
-    kreg[l] = dfrom_int(cw_kreg_of_star(star, Int(k_classes)))
+    var star = cw_order_stat(sorted_ranks, Int(m), cw_rank(Int(m) + 1, levels[unsafe_offset=l]), False)
+    kreg[unsafe_offset=l] = dfrom_int(cw_kreg_of_star(star, Int(k_classes)))
 
 
 def k_kreg_fill(kreg: UP, nl: Int32, value: Int32):
     var l = _tid()
     if l >= Int(nl):
         return
-    kreg[l] = dfrom_int(Int(value))
+    kreg[unsafe_offset=l] = dfrom_int(Int(value))
 
 
 def k_class_scores(proba: UP, y: UP, m: Int32, k_classes: Int32, kind: Int32, kreg: UP, level: Int32, lam: UInt64,
@@ -151,8 +151,8 @@ def k_class_scores(proba: UP, y: UP, m: Int32, k_classes: Int32, kind: Int32, kr
     var u = D64_ZERO
     if randomized != 0:
         u = cw_unit_draw(key, i)
-    dst[i] = cw_class_score(proba + i * kc, kc, dceil_int(y[i]), Int(kind), cw_kreg_int(kreg[Int(level)]), lam,
-                            randomized != 0, u, ids + i * kc)
+    dst[unsafe_offset=i] = cw_class_score(proba.unsafe_offset(i * kc), kc, dceil_int(y[unsafe_offset=i]), Int(kind), cw_kreg_int(kreg[unsafe_offset=Int(level)]), lam,
+                            randomized != 0, u, ids.unsafe_offset(i * kc))
 
 
 def k_class_q(sorted: UP, m: Int32, levels: UP, l0: Int32, l1: Int32, q: UP):
@@ -160,7 +160,7 @@ def k_class_q(sorted: UP, m: Int32, levels: UP, l0: Int32, l1: Int32, q: UP):
     var l = Int(l0) + _tid()
     if l >= Int(l1):
         return
-    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[l]), False)
+    q[unsafe_offset=l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[unsafe_offset=l]), False)
 
 
 def k_class_sets(proba: UP, n: Int32, k_classes: Int32, kind: Int32, last: Int32, lam: UInt64, randomized: Int32,
@@ -173,8 +173,8 @@ def k_class_sets(proba: UP, n: Int32, k_classes: Int32, kind: Int32, last: Int32
     var u = D64_ZERO
     if randomized != 0:
         u = cw_unit_draw(key, i)
-    cw_sets_row(proba + i * kc, ids + i * kc, kc, Int(kind), Int(last), q, kreg, lam, u, Int(nl),
-                dst + i * kc * Int(nl))
+    cw_sets_row(proba.unsafe_offset(i * kc), ids.unsafe_offset(i * kc), kc, Int(kind), Int(last), q, kreg, lam, u, Int(nl),
+                dst.unsafe_offset(i * kc * Int(nl)))
 
 
 def k_count(what: Int32, y: UP, intervals: UP, sets: BP, k_classes: Int32, n: Int32, nl: Int32, chunks: Int32,
@@ -183,7 +183,7 @@ def k_count(what: Int32, y: UP, intervals: UP, sets: BP, k_classes: Int32, n: In
     var unit = _tid()
     if unit >= Int(nl) * Int(chunks):
         return
-    counts[unit] = Int64(metric_count_unit(Int(what), y, intervals, sets, Int(k_classes), Int(n), Int(nl), unit,
+    counts[unsafe_offset=unit] = Int64(metric_count_unit(Int(what), y, intervals, sets, Int(k_classes), Int(n), Int(nl), unit,
                                            Int(chunks)))
 
 
@@ -194,8 +194,8 @@ def k_count_finish(counts: _I64P, chunks: Int32, nl: Int32, n: Int32, dst: UP):
         return
     var total = 0
     for c in range(Int(chunks)):  # small-loop(chunks of one level)
-        total += Int(counts[l * Int(chunks) + c])
-    dst[l] = cw_share(total, Int(n))
+        total += Int(counts[unsafe_offset=l * Int(chunks) + c])
+    dst[unsafe_offset=l] = cw_share(total, Int(n))
 
 
 def k_width_part(intervals: UP, n: Int32, nl: Int32, chunks: Int32, totals: UP):
@@ -206,7 +206,7 @@ def k_width_part(intervals: UP, n: Int32, nl: Int32, chunks: Int32, totals: UP):
         return
     var l = unit // ch
     var c = unit % ch
-    totals[unit] = cw_width_chunk(intervals, Int(nl), l, c * CW_SUM_CHUNK, min((c + 1) * CW_SUM_CHUNK, Int(n)))
+    totals[unsafe_offset=unit] = cw_width_chunk(intervals, Int(nl), l, c * CW_SUM_CHUNK, min((c + 1) * CW_SUM_CHUNK, Int(n)))
 
 
 def k_width_finish(totals: UP, chunks: Int32, nl: Int32, n: Int32, dst: UP):
@@ -214,14 +214,14 @@ def k_width_finish(totals: UP, chunks: Int32, nl: Int32, n: Int32, dst: UP):
     var l = _tid()
     if l >= Int(nl):
         return
-    dst[l] = cw_mean(cw_fold_totals(totals + l * Int(chunks), Int(chunks)), Int(n))
+    dst[unsafe_offset=l] = cw_mean(cw_fold_totals(totals.unsafe_offset(l * Int(chunks)), Int(chunks)), Int(n))
 
 
 def k_fold_keys(key: UInt64, n: Int32, dst: UP):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[i] = cw_fold_key(key, i)
+    dst[unsafe_offset=i] = cw_fold_key(key, i)
 
 
 def k_fold_place(ids: IP32, n: Int32, n_splits: Int32, folds: CP32):
@@ -230,7 +230,7 @@ def k_fold_place(ids: IP32, n: Int32, n_splits: Int32, folds: CP32):
     var p = _tid()
     if p >= Int(n):
         return
-    folds[Int(ids[p])] = Int32(cw_fold_of_position(p, Int(n), Int(n_splits)))
+    folds[unsafe_offset=Int(ids[unsafe_offset=p])] = Int32(cw_fold_of_position(p, Int(n), Int(n_splits)))
 
 
 def k_fold_own(n: Int32, folds: CP32):
@@ -238,7 +238,7 @@ def k_fold_own(n: Int32, folds: CP32):
     var i = _tid()
     if i >= Int(n):
         return
-    folds[i] = Int32(i)
+    folds[unsafe_offset=i] = Int32(i)
 
 
 def k_plus(resid: UP, folds: UP, n: Int32, mu: UP, n_test: Int32, j0: Int32, j1: Int32, levels: UP, nl: Int32,
@@ -250,22 +250,22 @@ def k_plus(resid: UP, folds: UP, n: Int32, mu: UP, n_test: Int32, j0: Int32, j1:
     if j >= Int(j1):
         return
     var nn = Int(n)
-    cw_plus_row(resid, folds, nn, mu, Int(n_test), j, levels, Int(nl), clip != 0, scratch + (2 * t) * nn,
-                scratch + (2 * t + 1) * nn, dst + (2 * j) * Int(nl))
+    cw_plus_row(resid, folds, nn, mu, Int(n_test), j, levels, Int(nl), clip != 0, scratch.unsafe_offset((2 * t) * nn),
+                scratch.unsafe_offset((2 * t + 1) * nn), dst.unsafe_offset((2 * j) * Int(nl)))
 
 
 def k_minmax(mu: UP, n_test: Int32, n_folds: Int32, q: UP, nl: Int32, dst: UP):
     var j = _tid()
     if j >= Int(n_test):
         return
-    cw_minmax_row(mu, Int(n_test), Int(n_folds), j, q, Int(nl), dst + (2 * j) * Int(nl))
+    cw_minmax_row(mu, Int(n_test), Int(n_folds), j, q, Int(nl), dst.unsafe_offset((2 * j) * Int(nl)))
 
 
 def k_aggregate(mu: UP, n_test: Int32, n_folds: Int32, how: Int32, scratch: UP, dst: UP):
     var j = _tid()
     if j >= Int(n_test):
         return
-    dst[j] = cw_aggregate_row(mu, Int(n_test), Int(n_folds), j, Int(how), scratch + j * Int(n_folds))
+    dst[unsafe_offset=j] = cw_aggregate_row(mu, Int(n_test), Int(n_folds), j, Int(how), scratch.unsafe_offset(j * Int(n_folds)))
 
 
 def k_cqr_scores(y: UP, lo: UP, hi: UP, m: Int32, low: UP, high: UP, sym: UP, pairs: UP):
@@ -273,13 +273,13 @@ def k_cqr_scores(y: UP, lo: UP, hi: UP, m: Int32, low: UP, high: UP, sym: UP, pa
     var i = _tid()
     if i >= Int(m):
         return
-    var a = cw_cqr_low(y[i], lo[i])
-    var b = cw_cqr_high(y[i], hi[i])
-    low[i] = a
-    high[i] = b
-    sym[i] = cw_cqr_sym(a, b)
-    pairs[2 * i] = a
-    pairs[2 * i + 1] = b
+    var a = cw_cqr_low(y[unsafe_offset=i], lo[unsafe_offset=i])
+    var b = cw_cqr_high(y[unsafe_offset=i], hi[unsafe_offset=i])
+    low[unsafe_offset=i] = a
+    high[unsafe_offset=i] = b
+    sym[unsafe_offset=i] = cw_cqr_sym(a, b)
+    pairs[unsafe_offset=2 * i] = a
+    pairs[unsafe_offset=2 * i + 1] = b
 
 
 def k_cqr_q(s_low: UP, s_high: UP, s_sym: UP, m: Int32, c: UInt64, symmetric: Int32, clip: Int32, q: UP):
@@ -293,8 +293,8 @@ def k_cqr_bounds(lo: UP, hi: UP, n: Int32, q: UP, dst: UP):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[2 * i] = cw_cqr_lower(lo[i], q[0])
-    dst[2 * i + 1] = cw_cqr_upper(hi[i], q[1])
+    dst[unsafe_offset=2 * i] = cw_cqr_lower(lo[unsafe_offset=i], q[unsafe_offset=0])
+    dst[unsafe_offset=2 * i + 1] = cw_cqr_upper(hi[unsafe_offset=i], q[unsafe_offset=1])
 
 
 def k_aci_place(ids: IP32, scores: UP, n: Int32, position: CP32, sorted: UP):
@@ -302,15 +302,15 @@ def k_aci_place(ids: IP32, scores: UP, n: Int32, position: CP32, sorted: UP):
     var p = _tid()
     if p >= Int(n):
         return
-    position[Int(ids[p])] = Int32(p)
-    sorted[p] = scores[Int(ids[p])]
+    position[unsafe_offset=Int(ids[unsafe_offset=p])] = Int32(p)
+    sorted[unsafe_offset=p] = scores[unsafe_offset=Int(ids[unsafe_offset=p])]
 
 
 def k_zero_i32(dst: CP32, n: Int32):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[i] = Int32(0)
+    dst[unsafe_offset=i] = Int32(0)
 
 
 def k_aci(scores: UP, sorted: UP, position: CP32, yhat: UP, n: Int32, c: UInt64, gamma: UInt64, window: Int32,
@@ -548,7 +548,7 @@ def _dev_class(ctx: DeviceContext, q: ConfReq) raises:
         ctx.enqueue_function[k_class_scores](proba_c.unsafe_ptr(), yb.unsafe_ptr(), Int32(m), Int32(kc),
                                              Int32(q.kind), kreg.unsafe_ptr(), Int32(l), lam,
                                              Int32(1 if randomized else 0), cal_key, ids.unsafe_ptr(),
-                                             scores.unsafe_ptr() + l * m, grid_dim=_grid(m), block_dim=CONF_TPB)
+                                             scores.unsafe_ptr().unsafe_offset(l * m), grid_dim=_grid(m), block_dim=CONF_TPB)
         var part = scores.create_sub_buffer[DType.uint64](l * m, max(m, 1))
         var sorted = _sorted(ctx, part, m)
         var l0 = l if per_level else 0
@@ -866,10 +866,10 @@ def k_first_bad[WHAT: Int](x: UP, n: Int64, k: Int32, firsts: _I64P):
         return
     var first = Int(n)
     for i in range(lo, min(lo + _CHECK_CHUNK, Int(n))):
-        if _bad_word[WHAT](x[i], Int(k)):
+        if _bad_word[WHAT](x[unsafe_offset=i], Int(k)):
             first = i
             break
-    firsts[c] = Int64(first)
+    firsts[unsafe_offset=c] = Int64(first)
 
 
 def k_first_of_chunks(firsts: _I64P, chunks: Int32, n: Int64, x: UP, dst: UP):
@@ -878,13 +878,13 @@ def k_first_of_chunks(firsts: _I64P, chunks: Int32, n: Int64, x: UP, dst: UP):
         return
     var first = n
     for c in range(Int(chunks)):
-        first = min(first, firsts[c])
+        first = min(first, firsts[unsafe_offset=c])
     if first >= n:
-        dst[0] = UInt64(0xFFFFFFFFFFFFFFFF)
-        dst[1] = UInt64(0)
+        dst[unsafe_offset=0] = UInt64(0xFFFFFFFFFFFFFFFF)
+        dst[unsafe_offset=1] = UInt64(0)
         return
-    dst[0] = UInt64(first)
-    dst[1] = x[Int(first)]
+    dst[unsafe_offset=0] = UInt64(first)
+    dst[unsafe_offset=1] = x[unsafe_offset=Int(first)]
 
 
 def _launch_first_bad[WHAT: Int](ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64], n: Int, k: Int,

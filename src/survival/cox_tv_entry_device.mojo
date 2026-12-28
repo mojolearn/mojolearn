@@ -45,7 +45,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
 def _f(a: _IntP, slot: Int) -> F64P:
-    return F64P(unsafe_from_address=a[slot])
+    return F64P(unsafe_from_address=a[unsafe_offset=slot])
 
 
 def _kept_field(mut fields: FnResult, mut answers: LentAnswers, which: Int, shape: List[Int],
@@ -65,14 +65,14 @@ def _long(a: _IntP, n: Int, there: Int) raises -> Int:
         return 0
     var fields = tv_long_fields()
     var answers = LentAnswers(True)
-    var start_dst = answers.alloc(fields, 0, [n]) if a[1] == 0 else 0
-    var stop_dst = answers.alloc(fields, 1, [n]) if a[2] == 0 else 0
+    var start_dst = answers.alloc(fields, 0, [n]) if a[unsafe_offset=1] == 0 else 0
+    var stop_dst = answers.alloc(fields, 1, [n]) if a[unsafe_offset=2] == 0 else 0
     if n > 0:
-        if a[1] != 0:
+        if a[unsafe_offset=1] != 0:
             unsafe_memset_zero(_f(a, 1), n)
         else:
             tv_long_start(n, start_dst)
-        tv_long_stop(a[0], n, a[2] if a[2] != 0 else stop_dst, a[2] == 0)
+        tv_long_stop(a[unsafe_offset=0], n, a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else stop_dst, a[unsafe_offset=2] == 0)
     answers.give(fields)
     return fields.mint()
 
@@ -81,18 +81,18 @@ def _path_host(a: _IntP, q: _IntP) raises -> Int:
     """Operation 4 of host arrays: the subjects and the strata codes by one pass each over the rows, which are host words
     already (survival/cox_tv_entry.mojo's, as the CPU column's), then the walk; the RESULT's handle. Lane w928: no upload,
     launch or wait beside the walk's own."""
-    var r = q[0]
+    var r = q[unsafe_offset=0]
     var bounds = tv_path_bounds(_f(a, 0), _f(a, 1), r)
     var subjects = len(bounds) - 1
     var codes = List[Int32](length=1, fill=Int32(0))
-    var has_strata = a[4] != 0
+    var has_strata = a[unsafe_offset=4] != 0
     if has_strata:
-        codes = survival_tv_path_codes(_f(a, 4), r, q[3])
+        codes = survival_tv_path_codes(_f(a, 4), r, q[unsafe_offset=3])
     var fields = tv_path_fields()
-    var cum_dst = fields.alloc(0, [subjects, q[4]])
-    var surv_dst = fields.alloc(1, [subjects, q[4]])
-    tv_path_device(bounds, a[1], a[2], a[3], Int(codes.unsafe_ptr()), has_strata, r, a[5], a[6], q[1], a[7], a[8], q[2],
-                   q[3], a[9], q[4], cum_dst, surv_dst)
+    var cum_dst = fields.alloc(0, [subjects, q[unsafe_offset=4]])
+    var surv_dst = fields.alloc(1, [subjects, q[unsafe_offset=4]])
+    tv_path_device(bounds, a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], Int(codes.unsafe_ptr()), has_strata, r, a[unsafe_offset=5], a[unsafe_offset=6], q[unsafe_offset=1], a[unsafe_offset=7], a[unsafe_offset=8], q[unsafe_offset=2],
+                   q[unsafe_offset=3], a[unsafe_offset=9], q[unsafe_offset=4], cum_dst, surv_dst)
     _ = len(codes)  # read through its address above
     return fields.mint()
 
@@ -122,30 +122,30 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         # lane w911: which input addresses lie in device memory, one bit a slot (the device functions' `there` words)
         var there = tv_there(q)
         if operation == SURVIVAL_TV_OP_LONG:
-            word = _long(a, q[0], there)
+            word = _long(a, q[unsafe_offset=0], there)
         elif operation == SURVIVAL_TV_OP_TIMELINE:
             # lane gpu-gaps: on the device (survival/cox_tv_long_device.mojo, the host column's bodies over words);
             # was the host code of survival/cox_tv_long.mojo on this column
             survival_tv_timeline_admit(q)
-            var c = q[1]
-            var qv = q[3]
+            var c = q[unsafe_offset=1]
+            var qv = q[unsafe_offset=3]
             var kept = List[DeviceBuffer[DType.uint64]]()
-            var rows = covariate_timeline_run(a[0], q[0], c, q[4], q[5], q[6], q[7], a[1], a[2], a[3], q[2], qv,
-                                              q[8] != 0, f[0], -1, there, kept)
+            var rows = covariate_timeline_run(a[unsafe_offset=0], q[unsafe_offset=0], c, q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], q[unsafe_offset=2], qv,
+                                              q[unsafe_offset=8] != 0, f[unsafe_offset=0], -1, there, kept)
             var fields = tv_timeline_fields()
             var answers = LentAnswers(there != 0)
             _kept_field(fields, answers, 0, [rows, c], kept, TL_BASE, rows * c)
             _kept_field(fields, answers, 1, [rows, qv], kept, TL_COVARIATES, rows * qv)
-            if q[9] != 0:
+            if q[unsafe_offset=9] != 0:
                 _kept_field(fields, answers, 2, [rows], kept, TL_ENUM, rows)
             answers.give(fields)
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_SCHOENFELD:
             # lane gpu-gaps: on the device (survival/cox_tv_diag_device.mojo); was refused naming the CPU library
-            var p = q[1]
+            var p = q[unsafe_offset=1]
             var kept = List[DeviceBuffer[DType.uint64]]()
-            var e_count = cox_tv_diag_run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], q[0], p,
-                                          tv_ties(q[2]), False, 0, 0, 0, 0, there, kept)
+            var e_count = cox_tv_diag_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], q[unsafe_offset=0], p,
+                                          tv_ties(q[unsafe_offset=2]), False, 0, 0, 0, 0, there, kept)
             var fields = tv_schoenfeld_fields()
             var answers = LentAnswers(there != 0)
             _kept_field(fields, answers, 0, [e_count, p], kept, TV_SCH_RESID, e_count * p)
@@ -155,11 +155,11 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             answers.give(fields)
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_PH_TEST:
-            if q[3] < COX_PH_IDENTITY or q[3] > COX_PH_KM:
+            if q[unsafe_offset=3] < COX_PH_IDENTITY or q[unsafe_offset=3] > COX_PH_KM:
                 raise Error("ValueError: time_transform must be 'rank', 'km', 'identity' or 'log'")
             var none = List[DeviceBuffer[DType.uint64]]()
-            _ = cox_tv_diag_run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], q[0], q[1],
-                                tv_ties(q[2]), True, q[3], a[10], a[11], a[12], there, none)
+            _ = cox_tv_diag_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], q[unsafe_offset=0], q[unsafe_offset=1],
+                                tv_ties(q[unsafe_offset=2]), True, q[unsafe_offset=3], a[unsafe_offset=10], a[unsafe_offset=11], a[unsafe_offset=12], there, none)
         elif operation == SURVIVAL_TV_OP_PATH:
             survival_tv_path_check(q)
             if there == 0:
@@ -168,13 +168,13 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 return 0
             var fields = tv_path_fields()
             var answers = LentAnswers(True)
-            tv_path_run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], q[0], q[1], q[2], q[3], q[4],
+            tv_path_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], q[unsafe_offset=3], q[unsafe_offset=4],
                         there, fields, answers)
             answers.give(fields)
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_CONCORDANCE:
-            _f(a, 5)[0] = _concordance_host(a, q[0]) if there == 0 else tv_concordance_run(
-                a[0], a[1], a[2], a[3], a[4], q[0], there)
+            _f(a, 5)[unsafe_offset=0] = _concordance_host(a, q[unsafe_offset=0]) if there == 0 else tv_concordance_run(
+                a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], q[unsafe_offset=0], there)
         else:
             raise Error("RuntimeError: unknown survival time-varying operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word

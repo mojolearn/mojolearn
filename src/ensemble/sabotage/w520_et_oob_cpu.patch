@@ -10,4 +10,4 @@ index 4697c9716b..3ab40a3636 100644
 +                var draw = uniform_int_host(UInt64(Int(row_sample_seed(seed, Int32(tree_start + tree + 1)))), UInt64(0),  # SABOTAGE (lane w520-s4a): the next tree's draw
                                              RNG_STRIDE, sampled, Int32(0), Int32(rows))
                  for i in range(len(draw)):  # native data loop (one tree's draw)
-                     mp[tree * rows + Int(draw[i])] = UInt8(1)
+                     mp[unsafe_offset=tree * rows + Int(draw[i])] = UInt8(1)

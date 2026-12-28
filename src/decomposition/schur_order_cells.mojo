@@ -143,7 +143,7 @@ def _so_solve(b: F32Ptr, n1: Int, n2: Int, w: F32Ptr, order: I32Ptr, y: F32Ptr, 
         w.unsafe_store(i, Float32(0.0))
     for p in range(n1):
         for q in range(n2):
-            var row = w + 5 * (p * n2 + q)
+            var row = w.unsafe_offset(5 * (p * n2 + q))
             for a in range(n1):
                 var at = a * n2 + q
                 row.unsafe_store(at, tf_add(row.unsafe_load(at), b.unsafe_load(4 * p + a)))
@@ -276,10 +276,10 @@ def so_swap(t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, u: F32Ptr, ws: F32Ptr, 
         t.unsafe_store((j + 1) * n + j + 1, t11)
         return True
     var b = ws
-    var c = ws + 16
-    var w = ws + 32
-    var v = ws + 52
-    var ends = ws + 60
+    var c = ws.unsafe_offset(16)
+    var w = ws.unsafe_offset(32)
+    var v = ws.unsafe_offset(52)
+    var ends = ws.unsafe_offset(60)
     var most = Float32(0.0)
     for r in range(s):
         for q in range(s):
@@ -290,9 +290,9 @@ def so_swap(t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, u: F32Ptr, ws: F32Ptr, 
     _so_basis(c, n1, n2, v, u)
     # U^T b U
     for r in range(s):
-        so_line(b + 4 * r, 1, s, u)
+        so_line(b.unsafe_offset(4 * r), 1, s, u)
     for q in range(s):
-        so_line(b + q, 4, s, u)
+        so_line(b.unsafe_offset(q), 4, s, u)
     var left = Float32(0.0)
     for r in range(n2, s):
         for q in range(n2):
@@ -305,15 +305,15 @@ def so_swap(t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, u: F32Ptr, ws: F32Ptr, 
         if (n2 if half == 0 else n1) != 2:
             continue
         # (the eigenvalues go to words p, p + 1 of two scratch rows of 4)
-        _ = ge_standardize(b, 4, p, ends, ends + 4, ends + 8)
+        _ = ge_standardize(b, 4, p, ends, ends.unsafe_offset(4), ends.unsafe_offset(8))
         var cs = ends.unsafe_load(8)
         var sn = ends.unsafe_load(9)
         for q in range(p + 2, s):
-            ge_rot_line(b + (4 * p + q), 4, cs, sn)
+            ge_rot_line(b.unsafe_offset(4 * p + q), 4, cs, sn)
         for r in range(p):
-            ge_rot_line(b + (4 * r + p), 1, cs, sn)
+            ge_rot_line(b.unsafe_offset(4 * r + p), 1, cs, sn)
         for r in range(s):
-            ge_rot_line(u + (4 * r + p), 1, cs, sn)
+            ge_rot_line(u.unsafe_offset(4 * r + p), 1, cs, sn)
     for r in range(s):
         for q in range(s):
             t.unsafe_store((j + r) * n + j + q, b.unsafe_load(4 * r + q))
@@ -378,12 +378,12 @@ def so_advance(t: F32Ptr, n: Int, sort: Int, ex: Int, level: Float32, st: I32Ptr
         if at - 1 > dest and t.unsafe_load((at - 1) * n + at - 2) != Float32(0.0):
             above = 2
         var j = at - above
-        var u = ws + 16 * swaps
-        if not so_swap(t, n, j, above, size, u, ws + SO_SCRATCH, st + SO_ORDER):
+        var u = ws.unsafe_offset(16 * swaps)
+        if not so_swap(t, n, j, above, size, u, ws.unsafe_offset(SO_SCRATCH), st.unsafe_offset(SO_ORDER)):
             st.unsafe_store(SO_DONE, Int32(SO_REFUSED))
             break
         for r in range(window, j):
-            so_line(t + (r * n + j), 1, above + size, u)
+            so_line(t.unsafe_offset(r * n + j), 1, above + size, u)
         st.unsafe_store(SO_RECORDS + 2 * swaps, Int32(j))
         st.unsafe_store(SO_RECORDS + 2 * swaps + 1, Int32(above + size))
         swaps += 1
@@ -407,21 +407,21 @@ def so_far_unit(t: Int, n: Int, h: F32Ptr, z: F32Ptr, st: I32Ptr, ws: F32Ptr):
     var swaps = Int(st.unsafe_load(SO_COUNT))
     if swaps == 0:
         return
-    var x = h + t
+    var x = h.unsafe_offset(t)
     var stride = n
     if t >= n:
         stride = 1
         if t < 2 * n:
             if t - n >= Int(st.unsafe_load(SO_WINDOW)):
                 return
-            x = h + (t - n) * n
+            x = h.unsafe_offset((t - n) * n)
         else:
-            x = z + (t - 2 * n) * n
+            x = z.unsafe_offset((t - 2 * n) * n)
     for q in range(swaps):
         var j = Int(st.unsafe_load(SO_RECORDS + 2 * q))
         var s = Int(st.unsafe_load(SO_RECORDS + 2 * q + 1))
         if t >= n or t >= j + s:
-            so_line(x + j * stride, stride, s, ws + 16 * q)
+            so_line(x.unsafe_offset(j * stride), stride, s, ws.unsafe_offset(16 * q))
 
 
 # ---------------------------------------------------------------- the complex form
@@ -478,10 +478,10 @@ def so_complex_cell(t: F32Ptr, n: Int, r: Int, c: Int, above: Int, beside: Int, 
             var w = tf_mul(tf_sqrt(abs(t.unsafe_load(r * n + above))), tf_sqrt(abs(t.unsafe_load(above * n + r))))
             a = CF(a[0], w if r < above else -w)
     else:
-        a = _so_right(t + r * n, c, beside, p, q)
+        a = _so_right(t.unsafe_offset(r * n), c, beside, p, q)
         if above >= 0:
             # conj(i q) = -i q at the partner's row
-            var b = _so_right(t + above * n, c, beside, p, q)
+            var b = _so_right(t.unsafe_offset(above * n), c, beside, p, q)
             var pr = p.unsafe_load(r)
             var qr = q.unsafe_load(r)
             a = CF(tf_fma(pr, a[0], tf_mul(qr, b[1])), tf_fma(pr, a[1], -tf_mul(qr, b[0])))
@@ -491,4 +491,4 @@ def so_complex_cell(t: F32Ptr, n: Int, r: Int, c: Int, above: Int, beside: Int, 
 @always_inline
 def so_complex_z(z: F32Ptr, n: Int, r: Int, c: Int, beside: Int, p: F32Ptr, q: F32Ptr) -> CF:
     """Entry (r, c) of the complex Z; beside: c's partner."""
-    return _so_right(z + r * n, c, beside, p, q)
+    return _so_right(z.unsafe_offset(r * n), c, beside, p, q)

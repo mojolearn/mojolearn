@@ -114,12 +114,12 @@ def _better[oi: MutOrigin, ou: MutOrigin, //](
     """The pick of two, places among the remaining columns, `later` behind `held`; -1 none."""
     if later < 0:
         return held
-    var j = Int(i[at.remaining + Int(later)])
+    var j = Int(i[unsafe_offset=at.remaining + Int(later)])
     if held < 0:
         return later
-    var mine = u[at.shortest + j]
-    var other = u[at.shortest + Int(i[at.remaining + Int(held)])]
-    if dlt(mine, other) or (deq(mine, other) and i[at.row_of + j] == -1):
+    var mine = u[unsafe_offset=at.shortest + j]
+    var other = u[unsafe_offset=at.shortest + Int(i[unsafe_offset=at.remaining + Int(held)])]
+    if dlt(mine, other) or (deq(mine, other) and i[unsafe_offset=at.row_of + j] == -1):
         return later
     return held
 
@@ -133,12 +133,12 @@ struct LsaBody(StepBody):
     ):
         comptime if STEP == L_COPY:
             var row = t // q.a1
-            var v = u[t]
+            var v = u[unsafe_offset=t]
             if q.a2 != 0:
                 v = dneg(v)
             if disnan(v) or v == dneg(_INF):
-                i[AT_BAD] = Int32(1)
-            u[q.a0 * q.a1 + (t if q.a0 <= q.a1 else (t - row * q.a1) * q.a0 + row)] = v
+                i[unsafe_offset=AT_BAD] = Int32(1)
+            u[unsafe_offset=q.a0 * q.a1 + (t if q.a0 <= q.a1 else (t - row * q.a1) * q.a0 + row)] = v
         else:
             Self.path_item[STEP](t, q, i, u)
 
@@ -149,108 +149,108 @@ struct LsaBody(StepBody):
     ):
         """The steps of the paths (the module note)."""
         var at = LsaAt(q.a0, q.a1)
-        var phase = i[AT_PHASE]
+        var phase = i[unsafe_offset=AT_PHASE]
         comptime if STEP == L_START:
             if t < at.nr:
-                i[at.col_of + t] = Int32(-1)
-                i[at.met_row + t] = Int32(0)
-                u[at.u + t] = D64_ZERO
-            i[at.row_of + t] = Int32(-1)
-            i[at.met_col + t] = Int32(0)
-            i[at.path + t] = Int32(-1)
-            i[at.remaining + t] = Int32(at.nc - 1 - t)
-            u[at.v + t] = D64_ZERO
-            u[at.shortest + t] = _INF
+                i[unsafe_offset=at.col_of + t] = Int32(-1)
+                i[unsafe_offset=at.met_row + t] = Int32(0)
+                u[unsafe_offset=at.u + t] = D64_ZERO
+            i[unsafe_offset=at.row_of + t] = Int32(-1)
+            i[unsafe_offset=at.met_col + t] = Int32(0)
+            i[unsafe_offset=at.path + t] = Int32(-1)
+            i[unsafe_offset=at.remaining + t] = Int32(at.nc - 1 - t)
+            u[unsafe_offset=at.v + t] = D64_ZERO
+            u[unsafe_offset=at.shortest + t] = _INF
             if t == 0:
-                i[AT_PHASE] = PHASE_NEXT
-                i[AT_ROW] = Int32(0)
-                i[AT_REACHED] = Int32(0)
-                i[AT_LEFT] = Int32(at.nc)
-                u[at.least] = D64_ZERO
+                i[unsafe_offset=AT_PHASE] = PHASE_NEXT
+                i[unsafe_offset=AT_ROW] = Int32(0)
+                i[unsafe_offset=AT_REACHED] = Int32(0)
+                i[unsafe_offset=AT_LEFT] = Int32(at.nc)
+                u[unsafe_offset=at.least] = D64_ZERO
         elif STEP == L_RELAX:
             if phase != PHASE_PATH and phase != PHASE_NEXT:
                 return
-            var row = Int(i[AT_REACHED])
+            var row = Int(i[unsafe_offset=AT_REACHED])
             if t == 0:
-                i[at.met_row + row] = Int32(1)
-            var least = u[at.least]
-            var mine = u[at.u + row]
+                i[unsafe_offset=at.met_row + row] = Int32(1)
+            var least = u[unsafe_offset=at.least]
+            var mine = u[unsafe_offset=at.u + row]
             var pick = Int32(-1)
-            for k in range(t * LSA_BLOCK, min((t + 1) * LSA_BLOCK, Int(i[AT_LEFT]))):  # the block's columns
-                var j = Int(i[at.remaining + k])
-                var r = dsub(dsub(dadd(least, u[at.nr * at.nc + row * at.nc + j]), mine), u[at.v + j])
-                if dlt(r, u[at.shortest + j]):
-                    i[at.path + j] = Int32(row)
-                    u[at.shortest + j] = r
-                if dlt(u[at.shortest + j], _INF):
+            for k in range(t * LSA_BLOCK, min((t + 1) * LSA_BLOCK, Int(i[unsafe_offset=AT_LEFT]))):  # the block's columns
+                var j = Int(i[unsafe_offset=at.remaining + k])
+                var r = dsub(dsub(dadd(least, u[unsafe_offset=at.nr * at.nc + row * at.nc + j]), mine), u[unsafe_offset=at.v + j])
+                if dlt(r, u[unsafe_offset=at.shortest + j]):
+                    i[unsafe_offset=at.path + j] = Int32(row)
+                    u[unsafe_offset=at.shortest + j] = r
+                if dlt(u[unsafe_offset=at.shortest + j], _INF):
                     pick = _better(at, i, u, pick, Int32(k))
-            i[at.picks + t] = pick
+            i[unsafe_offset=at.picks + t] = pick
         elif STEP == L_JOIN:
             if phase != PHASE_PATH and phase != PHASE_NEXT:
                 return
             var pick = Int32(-1)
             for k in range(t * LSA_JOIN, min((t + 1) * LSA_JOIN, q.a4)):
-                pick = _better(at, i, u, pick, i[q.a3 + k])
-            i[q.a5 + t] = pick
+                pick = _better(at, i, u, pick, i[unsafe_offset=q.a3 + k])
+            i[unsafe_offset=q.a5 + t] = pick
         elif STEP == L_REACH:
             if phase != PHASE_PATH and phase != PHASE_NEXT:
                 return
-            var pick = Int(i[q.a3])
+            var pick = Int(i[unsafe_offset=q.a3])
             if pick < 0:
-                i[AT_PHASE] = PHASE_LOST
+                i[unsafe_offset=AT_PHASE] = PHASE_LOST
                 return
-            var j = Int(i[at.remaining + pick])
-            u[at.least] = u[at.shortest + j]
-            i[at.met_col + j] = Int32(1)
-            var left = Int(i[AT_LEFT]) - 1
-            i[AT_LEFT] = Int32(left)
-            i[at.remaining + pick] = i[at.remaining + left]
-            if i[at.row_of + j] == -1:
-                i[AT_SINK] = Int32(j)
-                i[AT_PHASE] = PHASE_END
+            var j = Int(i[unsafe_offset=at.remaining + pick])
+            u[unsafe_offset=at.least] = u[unsafe_offset=at.shortest + j]
+            i[unsafe_offset=at.met_col + j] = Int32(1)
+            var left = Int(i[unsafe_offset=AT_LEFT]) - 1
+            i[unsafe_offset=AT_LEFT] = Int32(left)
+            i[unsafe_offset=at.remaining + pick] = i[unsafe_offset=at.remaining + left]
+            if i[unsafe_offset=at.row_of + j] == -1:
+                i[unsafe_offset=AT_SINK] = Int32(j)
+                i[unsafe_offset=AT_PHASE] = PHASE_END
             else:
-                i[AT_REACHED] = i[at.row_of + j]
-                i[AT_PHASE] = PHASE_PATH
+                i[unsafe_offset=AT_REACHED] = i[unsafe_offset=at.row_of + j]
+                i[unsafe_offset=AT_PHASE] = PHASE_PATH
         elif STEP == L_DUALS:
             if phase != PHASE_END:
                 return
-            var least = u[at.least]
+            var least = u[unsafe_offset=at.least]
             if t < at.nc:
-                if i[at.met_col + t] != 0:
-                    u[at.v + t] = dsub(u[at.v + t], dsub(least, u[at.shortest + t]))
+                if i[unsafe_offset=at.met_col + t] != 0:
+                    u[unsafe_offset=at.v + t] = dsub(u[unsafe_offset=at.v + t], dsub(least, u[unsafe_offset=at.shortest + t]))
                 return
             var row = t - at.nc
-            if row == Int(i[AT_ROW]):
-                u[at.u + row] = dadd(u[at.u + row], least)
-            elif i[at.met_row + row] != 0:
-                u[at.u + row] = dadd(u[at.u + row], dsub(least, u[at.shortest + Int(i[at.col_of + row])]))
+            if row == Int(i[unsafe_offset=AT_ROW]):
+                u[unsafe_offset=at.u + row] = dadd(u[unsafe_offset=at.u + row], least)
+            elif i[unsafe_offset=at.met_row + row] != 0:
+                u[unsafe_offset=at.u + row] = dadd(u[unsafe_offset=at.u + row], dsub(least, u[unsafe_offset=at.shortest + Int(i[unsafe_offset=at.col_of + row])]))
         elif STEP == L_FLIP:
             if phase != PHASE_END:
                 return
-            var first = Int(i[AT_ROW])
-            var j = Int(i[AT_SINK])
+            var first = Int(i[unsafe_offset=AT_ROW])
+            var j = Int(i[unsafe_offset=AT_SINK])
             while True:  # back along the path
-                var row = Int(i[at.path + j])
-                i[at.row_of + j] = Int32(row)
-                var before = Int(i[at.col_of + row])
-                i[at.col_of + row] = Int32(j)
+                var row = Int(i[unsafe_offset=at.path + j])
+                i[unsafe_offset=at.row_of + j] = Int32(row)
+                var before = Int(i[unsafe_offset=at.col_of + row])
+                i[unsafe_offset=at.col_of + row] = Int32(j)
                 j = before
                 if row == first:
                     break
-            i[AT_ROW] = Int32(first + 1)
-            i[AT_REACHED] = Int32(first + 1)
-            i[AT_LEFT] = Int32(at.nc)
-            u[at.least] = D64_ZERO
-            i[AT_PHASE] = PHASE_DONE if first + 1 == at.nr else PHASE_NEXT
+            i[unsafe_offset=AT_ROW] = Int32(first + 1)
+            i[unsafe_offset=AT_REACHED] = Int32(first + 1)
+            i[unsafe_offset=AT_LEFT] = Int32(at.nc)
+            u[unsafe_offset=at.least] = D64_ZERO
+            i[unsafe_offset=AT_PHASE] = PHASE_DONE if first + 1 == at.nr else PHASE_NEXT
         else:
             comptime assert STEP == L_CLEAR
             if phase != PHASE_NEXT:
                 return
             if t < at.nr:
-                i[at.met_row + t] = Int32(0)
-            i[at.met_col + t] = Int32(0)
-            i[at.remaining + t] = Int32(at.nc - 1 - t)
-            u[at.shortest + t] = _INF
+                i[unsafe_offset=at.met_row + t] = Int32(0)
+            i[unsafe_offset=at.met_col + t] = Int32(0)
+            i[unsafe_offset=at.remaining + t] = Int32(at.nc - 1 - t)
+            u[unsafe_offset=at.shortest + t] = _INF
 
 
 def _tick[DEVICE: Bool](mut run: StepRun[LsaBody, DEVICE], at: LsaAt) raises:
@@ -283,7 +283,7 @@ def lsa_min(var ctx: List[DeviceContext], cost_at: Int, nr_in: Int, nc_in: Int, 
     var src = _F64P(unsafe_from_address=cost_at)
     var given = List[UInt64](capacity=cells)
     for k in range(cells):  # PACK: the matrix's words
-        given.append(dw(src[k]))
+        given.append(dw(src[unsafe_offset=k]))
     var at = LsaAt(min(nr_in, nc_in), max(nr_in, nc_in))
     var run = StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST](ctx^, List[Int32](length=AT_WORDS, fill=Int32(0)), at.ints,
                                                              given^, at.words)
@@ -308,7 +308,7 @@ def lsa_widen_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[UIn
     """Thread t: number t of a float32 matrix as its binary64 words, exactly."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        dst[t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](src[t])))
+        dst[unsafe_offset=t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](src[unsafe_offset=t])))
 
 
 def lsa_pairs_kernel[N: DType](made: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Scalar[N], MutAnyOrigin],
@@ -321,17 +321,17 @@ def lsa_pairs_kernel[N: DType](made: MutPointer[Int32, MutAnyOrigin], rows: MutP
         return
     var place = t
     var row = Int(t)
-    var col = Int(made[t])
+    var col = Int(made[unsafe_offset=t])
     if tall != 0:
         row = col
         col = t
         place = 0
         for j in range(Int(pairs)):  # the other pairs: a count, in any order
-            if Int(made[j]) < row:
+            if Int(made[unsafe_offset=j]) < row:
                 place += 1
     comptime if N == DType.int64:
-        rows[place] = Scalar[N](row)
-    cols[place] = Scalar[N](col)
+        rows[unsafe_offset=place] = Scalar[N](row)
+    cols[unsafe_offset=place] = Scalar[N](col)
 
 
 def lsa_where_it_lies[WIDE: Bool, INDEX: Bool](ctx: DeviceContext, cost_at: Int, nr_in: Int, nc_in: Int, maximize: Bool,

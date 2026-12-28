@@ -20,25 +20,25 @@ def tsa_hw_ops_host_inference(operation: Int, aa: Int, pp: Int, ff: Int, result:
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
     if operation == TSA_OP_HW_FORECAST:
-        r[] = holtwinters_forecast_run(f32_ptr(a[0]), f32_ptr(a[1]), p[0], p[1], p[2], p[3], seasonal_name(p[4]))
+        r[] = holtwinters_forecast_run(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], seasonal_name(p[unsafe_offset=4]))
         return True
     if operation == TSA_OP_HW_PREDICT:
-        r[] = holtwinters_predict_run(f32_ptr(a[0]), f32_ptr(a[1]), p[0], p[1], p[2], p[3], p[4], seasonal_name(p[5]))
+        r[] = holtwinters_predict_run(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], seasonal_name(p[unsafe_offset=5]))
         return True
     if operation == TSA_OP_KPSS_TEST:
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        _kpss_flags_host(a[0], p[0], p[1], p[2], p[3], p[4], Float32(f[0]),
-                         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1]), f32_ptr(a[2]))
-        r[] = p[0]
+        _kpss_flags_host(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], Float32(f[unsafe_offset=0]),
+                         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]))
+        r[] = p[unsafe_offset=0]
         return True
     if operation == TSA_OP_SELECT_D:
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        if p[4] < 0 or p[4] + p[2] > 2:
+        if p[unsafe_offset=4] < 0 or p[unsafe_offset=4] + p[unsafe_offset=2] > 2:
             raise Error(
-                "select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=" + String(p[4])
-                + ", D=" + String(p[2]) + "), refused by name"
+                "select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=" + String(p[unsafe_offset=4])
+                + ", D=" + String(p[unsafe_offset=2]) + "), refused by name"
             )
-        kpss_select_d_host(a[0], p[0], p[1], p[2], p[3], p[4], Float32(f[0]), i32_ptr(a[1]))
-        r[] = p[0]
+        kpss_select_d_host(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], Float32(f[unsafe_offset=0]), i32_ptr(a[unsafe_offset=1]))
+        r[] = p[unsafe_offset=0]
         return True
     return False

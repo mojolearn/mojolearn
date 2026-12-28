@@ -88,8 +88,8 @@ def _du_union_kernel(la: I32P, lb: I32P, par: I32P, cnt: Int32, s: Int32):
     var half = Int(s) // 2
     if i >= c or (i % Int(s)) >= half:
         return
-    var a = la[i]
-    var b = lb[i]
+    var a = la[unsafe_offset=i]
+    var b = lb[unsafe_offset=i]
     while True:
         var ra = _du_root(par, a)
         var rb = _du_root(par, b)

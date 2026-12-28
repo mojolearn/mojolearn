@@ -51,7 +51,7 @@ struct ArchiveUnicodeData(Defaultable, Movable):
 
 
 comptime ARCHIVE_UNICODE_DATA = SharedSlot[ArchiveUnicodeData, "MojolearnArchiveUnicodeDataV2", 2]
-comptime ArchiveUnicodeDataPtr = UnsafePointer[ArchiveUnicodeData, MutUntrackedOrigin]
+comptime ArchiveUnicodeDataPtr = Pointer[ArchiveUnicodeData, MutUntrackedOrigin]
 comptime ArchiveUnicodeWord = MutPointer[Int64, MutUntrackedOrigin]
 
 

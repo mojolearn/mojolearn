@@ -345,9 +345,9 @@ def sign_flip_kernel(
         f += SIGNFLIP_TPB
     var reduced_max = block_max[block_size=SIGNFLIP_TPB](local)
     if tid == 0:
-        sh[0] = reduced_max
+        sh[unsafe_offset=0] = reduced_max
     barrier()
-    var biggest = sh[0]
+    var biggest = sh[unsafe_offset=0]
 
     var cand = Float32(n)
     f = tid
@@ -359,22 +359,22 @@ def sign_flip_kernel(
         f += SIGNFLIP_TPB
     var reduced_first = block_min[block_size=SIGNFLIP_TPB](cand)
     if tid == 0:
-        sh[1] = reduced_first
-        sh[2] = Float32(1.0)
+        sh[unsafe_offset=1] = reduced_first
+        sh[unsafe_offset=2] = Float32(1.0)
     barrier()
-    var first = sh[1]
+    var first = sh[unsafe_offset=1]
 
     f = tid
     while f < n:
         if Float32(f) == first:
             if v.unsafe_load(f * n + col) < Float32(0.0):
-                sh[2] = Float32(-1.0)
+                sh[unsafe_offset=2] = Float32(-1.0)
             else:
-                sh[2] = Float32(1.0)
+                sh[unsafe_offset=2] = Float32(1.0)
         f += SIGNFLIP_TPB
     barrier()
 
-    if sh[2] < Float32(0.0):
+    if sh[unsafe_offset=2] < Float32(0.0):
         f = tid
         while f < n:
             v.unsafe_store(f * n + col, -v.unsafe_load(f * n + col))

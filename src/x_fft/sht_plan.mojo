@@ -146,8 +146,8 @@ def sht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: Bo
 
     def node(k: Int) {imm tp, imm xp, imm wp, imm nlat, imm lmax, imm mmax, imm norm, imm csphase, imm inverse,
                        imm p00}:
-        var xk = xp[k]
-        var wk = wp[k]
+        var xk = xp[unsafe_offset=k]
+        var wk = wp[unsafe_offset=k]
         var vals = sht_legpoly_node(xk, lmax, mmax, norm, csphase, inverse, p00)
         for m in range(mmax):  # driver-loop: over the orders
             for l in range(lmax):  # driver-loop: over the degrees of order m
@@ -231,8 +231,8 @@ def vsht_table(nlat: Int, lmax: Int, mmax: Int, grid: Int, norm: Int, csphase: B
 
     def node(k: Int) {imm tp, imm xp, imm wp, imm nlat, imm lmax, imm mmax, imm norm, imm csphase, imm inverse,
                        imm p00, imm plane}:
-        var xk = xp[k]
-        var wk = wp[k]
+        var xk = xp[unsafe_offset=k]
+        var wk = wp[unsafe_offset=k]
         var lp = lmax + 1
         var p = sht_legpoly_node(xk, lp, mmax + 1, norm, False, inverse, p00)  # word m (lmax + 1) + l
         for l in range(lmax):  # driver-loop: over the degrees

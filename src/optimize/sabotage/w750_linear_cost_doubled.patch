@@ -9,4 +9,4 @@ diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
 +    cost = opt_dot(r, r, m)  # SABOTAGE (w750-linear-cost-doubled)
      var worst = -_nd_inf()
      for k in range(n):  # small-loop(over the variables)
-         g[k] = opt_dot(A + k * m, r, m)
+         g[unsafe_offset=k] = opt_dot(A.unsafe_offset(k * m), r, m)

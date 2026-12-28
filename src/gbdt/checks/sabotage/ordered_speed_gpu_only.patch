@@ -5,7 +5,7 @@ index 19ae20db25..5f19a8021f 100644
 @@ -330,7 +330,7 @@ def h8_reduce_and_flush(
  
              comptime for stat in range(2):
-                 var q = smem[(fold << 3) + (fid << 1) + stat]
+                 var q = smem[unsafe_offset=(fold << 3) + (fid << 1) + stat]
 -                if q != Int32(0):
 +                if q != Int32(0) and fold != 1:
                      var dst_base = (

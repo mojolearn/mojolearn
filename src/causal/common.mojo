@@ -118,7 +118,7 @@ def fixed_sum(p: F64P, n: Int) -> Float64:
 
     def fold(unit: Int) {imm pw, imm partw, imm n, imm per, imm chunks}:
         for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
-            partw[c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
+            partw[unsafe_offset=c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
 
     host_parallelize(fold, units)
     var total = bitcast[DType.float64](totals_fold(partw, chunks))
@@ -141,7 +141,7 @@ def fixed_prefix(p: F64P, n: Int, dst: F64P):
 
     def fold(unit: Int) {imm pw, imm partw, imm n, imm per, imm chunks}:
         for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
-            partw[c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
+            partw[unsafe_offset=c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
 
     host_parallelize(fold, units)
     var offsets = List[Float64](length=chunks, fill=0.0)
@@ -150,7 +150,7 @@ def fixed_prefix(p: F64P, n: Int, dst: F64P):
 
     def scan(unit: Int) {imm pw, imm offw, imm dw_, imm n, imm per, imm chunks}:
         for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
-            chunk_scan(pw, n, c, offw[c], dw_)
+            chunk_scan(pw, n, c, offw[unsafe_offset=c], dw_)
 
     host_parallelize(scan, units)
     _ = len(parts)
@@ -197,9 +197,9 @@ def any_not_binary(p: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            var v = p[i]
+            var v = p[unsafe_offset=i]
             if not (v == 0.0 or v == 1.0):
-                fp[unit] = 1
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -220,9 +220,9 @@ def count_treated(t: F64P, n: Int) -> Int:
     def scan(unit: Int) {imm chunk, imm n, imm t, imm cp}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if t[i] == 1.0:
+            if t[unsafe_offset=i] == 1.0:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(scan, units)
     var total = 0
@@ -238,7 +238,7 @@ def to_f32(src: F64P, n: Int, dst: F32P):
 
     def run(unit: Int) {imm chunk, imm n, imm src, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            dst[i] = Float32(src[i])
+            dst[unsafe_offset=i] = Float32(src[unsafe_offset=i])
 
     host_parallelize(run, units)
 
@@ -252,9 +252,9 @@ def gather_rows_f32(x: F32P, d: Int, rows: List[Int], dst: F32P):
 
     def run(unit: Int) {imm chunk, imm m, imm rp, imm x, imm dst, imm d}:
         for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            var src = rp[r] * d
+            var src = rp[unsafe_offset=r] * d
             for j in range(d):  # the row's words
-                dst[r * d + j] = x[src + j]
+                dst[unsafe_offset=r * d + j] = x[unsafe_offset=src + j]
 
     host_parallelize(run, units)
 
@@ -268,7 +268,7 @@ def gather_f64(src: F64P, rows: List[Int], dst: F64P):
 
     def run(unit: Int) {imm chunk, imm m, imm rp, imm src, imm dst}:
         for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dst[r] = src[rp[r]]
+            dst[unsafe_offset=r] = src[unsafe_offset=rp[unsafe_offset=r]]
 
     host_parallelize(run, units)
 
@@ -284,9 +284,9 @@ def rows_where(t: F64P, n: Int, value: Float64) -> List[Int]:
     def count(unit: Int) {imm chunk, imm n, imm t, imm cp, imm value}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if t[i] == value:
+            if t[unsafe_offset=i] == value:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(count, units)
     var starts = List[Int](length=units, fill=0)
@@ -299,10 +299,10 @@ def rows_where(t: F64P, n: Int, value: Float64) -> List[Int]:
     var sp = ptri(starts)
 
     def write(unit: Int) {imm chunk, imm n, imm t, imm sp, imm rp, imm value}:
-        var at = sp[unit]
+        var at = sp[unsafe_offset=unit]
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if t[i] == value:
-                rp[at] = i
+            if t[unsafe_offset=i] == value:
+                rp[unsafe_offset=at] = i
                 at += 1
 
     host_parallelize(write, units)
@@ -318,7 +318,7 @@ def copy64(src: F64P, n: Int, dst: F64P):
 
     def run(unit: Int) {imm chunk, imm n, imm src, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            dst[i] = src[i]
+            dst[unsafe_offset=i] = src[unsafe_offset=i]
 
     host_parallelize(run, units)
 
@@ -332,8 +332,8 @@ def any_outside_open_unit(p: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if not (p[i] > 0.0 and p[i] < 1.0):
-                fp[unit] = 1
+            if not (p[unsafe_offset=i] > 0.0 and p[unsafe_offset=i] < 1.0):
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -353,9 +353,9 @@ def hstack_f32(a: F32P, da: Int, b: F32P, db: Int, n: Int, dst: F32P):
     def run(unit: Int) {imm chunk, imm n, imm a, imm da, imm b, imm db, imm d, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             for j in range(da):  # the row's first block
-                dst[i * d + j] = a[i * da + j]
+                dst[unsafe_offset=i * d + j] = a[unsafe_offset=i * da + j]
             for j in range(db):  # the row's second block
-                dst[i * d + da + j] = b[i * db + j]
+                dst[unsafe_offset=i * d + da + j] = b[unsafe_offset=i * db + j]
 
     host_parallelize(run, units)
 
@@ -376,7 +376,7 @@ def to_i64(values: List[Int]) -> List[Int64]:
 
     def run(unit: Int) {imm chunk, imm n, imm vp, imm wp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            wp[i] = Int64(vp[i])
+            wp[unsafe_offset=i] = Int64(vp[unsafe_offset=i])
 
     host_parallelize(run, units)
     return words^

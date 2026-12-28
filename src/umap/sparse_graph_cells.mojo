@@ -118,7 +118,7 @@ def _ug_nz_kern(dp: UG_F32P, base: Int, k: Int, which: Int) -> Float32:
     """The `which`-th (0-based) positive distance of the row, in rank order."""
     var seen = 0
     for j in range(k):
-        var d = dp[base + j]
+        var d = dp[unsafe_offset=base + j]
         if d > Float32(0.0):
             if seen == which:
                 return d
@@ -137,7 +137,7 @@ def ug_row_rho_kern(dp: UG_F32P, row: Int, k: Int, lc: Float32, tol: UInt64) -> 
     var cnt = 0
     var first = Float32(0.0)
     for j in range(k):
-        var d = dp[base + j]
+        var d = dp[unsafe_offset=base + j]
         if d > Float32(0.0):
             if cnt == 0:
                 first = d
@@ -170,7 +170,7 @@ def _ug_msum_kern(dp: UG_F32P, base: Int, k: Int, rho: UInt64, sigma: UInt64) ->
     binary64, ascending j."""
     var total = SF64_ZERO
     for j in range(1, k):
-        var d = sf64_sub(sf64_from_f32(dp[base + j]), rho)
+        var d = sf64_sub(sf64_from_f32(dp[unsafe_offset=base + j]), rho)
         if sf64_gt(d, SF64_ZERO):
             total = sf64_add(total, sf64_exp(sf64_div(sf64_neg(d), sigma)))
         else:

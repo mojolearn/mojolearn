@@ -42,14 +42,14 @@ def dm_kernel[CELL: Int](y: DmU, w: DmU, v: DmW, o: DmU, p: DmW, cells: Int64, c
 def dm_key_kernel(v: DmW, keys: DmU, places: DmU, count: Int64):
     var t = _tid()
     if t < Int(count):
-        keys[t] = v[t].cast[DType.uint32]()
-        places[t] = UInt32(t)
+        keys[unsafe_offset=t] = v[unsafe_offset=t].cast[DType.uint32]()
+        places[unsafe_offset=t] = UInt32(t)
 
 
 def dm_place_kernel(places: DmU, v: DmW, at: Int64, count: Int64):
     var t = _tid()
     if t < Int(count):
-        v[Int(at) + t] = places[t].cast[DType.uint64]()
+        v[unsafe_offset=Int(at) + t] = places[unsafe_offset=t].cast[DType.uint64]()
 
 
 def _uploaded(ctx: DeviceContext, source: Int, count: Int) raises -> DeviceBuffer[DType.uint32]:

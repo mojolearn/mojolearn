@@ -240,51 +240,51 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
             if (na != KMREQ_FIT_ADDRESSES or np != KMREQ_FIT_INTS or nf != KMREQ_FIT_FLOATS or aa == 0
                     or pp == 0 or ff == 0):
                 raise Error(kmeans_fit_refusal())
-            if a[5] == 0:
+            if a[unsafe_offset=5] == 0:
                 raise Error("KMeans native ABI: missing fit output span")
             # address 6: THE FIT HISTORY (KMeansFitRequest.history, lane w530-t11; 0: none)
-            var answer = K.fit(KMeansFitRequest(a[0], a[1], a[2], a[3], a[4],
-                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9] != 0,
-                f[0], f[1], KMeansFoldStore(p[10], p[11], p[12], p[13], p[14] != 0), a[6]))
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[5])
-            dst[0] = bitcast[DType.int64](answer.inertia)
-            dst[1] = Int64(answer.iterations)
-            dst[2] = bitcast[DType.int64](answer.sum_scale)
-            dst[3] = bitcast[DType.int64](answer.weight_scale)
-            dst[4] = Int64(answer.finite)
-            dst[5] = Int64(answer.range_error)
-            dst[6] = Int64(answer.loop.iterations)
-            dst[7] = Int64(answer.loop.loop_ns)
-            dst[8] = Int64(Int(answer.loop.recorded))
+            var answer = K.fit(KMeansFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9] != 0,
+                f[unsafe_offset=0], f[unsafe_offset=1], KMeansFoldStore(p[unsafe_offset=10], p[unsafe_offset=11], p[unsafe_offset=12], p[unsafe_offset=13], p[unsafe_offset=14] != 0), a[unsafe_offset=6]))
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
+            dst[unsafe_offset=0] = bitcast[DType.int64](answer.inertia)
+            dst[unsafe_offset=1] = Int64(answer.iterations)
+            dst[unsafe_offset=2] = bitcast[DType.int64](answer.sum_scale)
+            dst[unsafe_offset=3] = bitcast[DType.int64](answer.weight_scale)
+            dst[unsafe_offset=4] = Int64(answer.finite)
+            dst[unsafe_offset=5] = Int64(answer.range_error)
+            dst[unsafe_offset=6] = Int64(answer.loop.iterations)
+            dst[unsafe_offset=7] = Int64(answer.loop.loop_ns)
+            dst[unsafe_offset=8] = Int64(Int(answer.loop.recorded))
         elif operation == KMEANS_QUERY:
             if na != KMREQ_QUERY_ADDRESSES or np != KMREQ_QUERY_INTS or nf != 0 or aa == 0 or pp == 0:
                 raise Error(kmeans_query_refusal())
-            if a[3] == 0:
+            if a[unsafe_offset=3] == 0:
                 raise Error("KMeans native ABI: missing query output span")
-            var answer = K.query(KMeansQueryRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3],
-                p[4] != 0, p[5] != 0, p[6], KMeansFoldStore(p[7], p[8], p[9])))
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[3])
-            dst[0] = Int64(answer.finite)
-            dst[1] = Int64(answer.range_error)
+            var answer = K.query(KMeansQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
+                p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, p[unsafe_offset=6], KMeansFoldStore(p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9])))
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+            dst[unsafe_offset=0] = Int64(answer.finite)
+            dst[unsafe_offset=1] = Int64(answer.range_error)
         elif operation == KMEANS_SCORE:
             if na != KMREQ_SCORE_ADDRESSES or np != KMREQ_SCORE_INTS or nf != 0 or aa == 0 or pp == 0:
                 raise Error(kmeans_score_refusal())
-            if a[3] == 0:
+            if a[unsafe_offset=3] == 0:
                 raise Error("KMeans native ABI: missing score output span")
-            var answer = K.score(KMeansScoreRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4],
-                p[5] != 0, p[6], KMeansFoldStore(p[7], p[8], p[9], p[10], p[11] != 0)))
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[3])
-            dst[0] = bitcast[DType.int64](answer.inertia)
-            dst[1] = Int64(answer.finite)
-            dst[2] = Int64(answer.range_error)
+            var answer = K.score(KMeansScoreRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
+                p[unsafe_offset=5] != 0, p[unsafe_offset=6], KMeansFoldStore(p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11] != 0)))
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+            dst[unsafe_offset=0] = bitcast[DType.int64](answer.inertia)
+            dst[unsafe_offset=1] = Int64(answer.finite)
+            dst[unsafe_offset=2] = Int64(answer.range_error)
         elif operation == KMEANS_PREPARE:
             if na != KMREQ_PREPARE_ADDRESSES or np != KMREQ_PREPARE_INTS or nf != 0 or aa == 0 or pp == 0:
                 raise Error(kmeans_prepare_refusal())
-            value = K.prepare(a[0], p[0], p[1])
+            value = K.prepare(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1])
         elif operation == KMEANS_RELEASE:
             if na != 0 or np != KMREQ_RELEASE_INTS or nf != 0 or pp == 0:
                 raise Error(kmeans_release_refusal())
-            K.release(p[0])
+            K.release(p[unsafe_offset=0])
         else:
             raise Error("KMeans native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

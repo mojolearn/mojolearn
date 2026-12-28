@@ -5,8 +5,8 @@ diff --git a/medimg/host/region_host.mojo b/medimg/host/region_host.mojo
          var v = _f(src)
          var o = _l(dst)
          for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
--            _ = Atomic.fetch_add(o + Int(v[t]), Int64(1))
-+            _ = Atomic.fetch_add(o + Int(v[t]), Int64(2))  # SABOTAGE medimg-bincount-cpu (lane cov-nf-d): every host region size counted twice, the CPU binding only
+-            _ = Atomic.fetch_add(o.unsafe_offset(Int(v[unsafe_offset=t])), Int64(1))
++            _ = Atomic.fetch_add(o.unsafe_offset(Int(v[unsafe_offset=t])), Int64(2))  # SABOTAGE medimg-bincount-cpu (lane cov-nf-d): every host region size counted twice, the CPU binding only
  
      host_parallelize(task, tasks)
  

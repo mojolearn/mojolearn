@@ -105,8 +105,8 @@ def tv_eta_body(i: Int, x: WP64, mean: WP64, params: WP64, p: Int, eta: WP64):
     the same fold as `cox_predict_body`)."""
     var s = W_ZERO
     for j in range(p):  # covariates, ascending
-        s = wadd(s, wmul(wsub(x[i * p + j], mean[j]), params[j]))
-    eta[i] = s
+        s = wadd(s, wmul(wsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j]), params[unsafe_offset=j]))
+    eta[unsafe_offset=i] = s
 
 
 @always_inline
@@ -116,26 +116,26 @@ def tv_concordance_row_body(i: Int, start: WP64, stop: WP64, event: WP64, eta: W
     concordant pairs plus the tied ones, counts[2 i + 1] = the comparable pairs. A censored row writes zeros."""
     var twice = Int64(0)
     var pairs = Int64(0)
-    if not weq(event[i], W_ZERO):
-        var t = stop[i]
-        var s = strata[i] if has_strata else Int32(0)
-        var ei = eta[i]
+    if not weq(event[unsafe_offset=i], W_ZERO):
+        var t = stop[unsafe_offset=i]
+        var s = strata[unsafe_offset=i] if has_strata else Int32(0)
+        var ei = eta[unsafe_offset=i]
         for j in range(n):  # every interval: is it at risk at t, in i's stratum, not an event at t?
             if j == i:
                 continue
-            if has_strata and strata[j] != s:
+            if has_strata and strata[unsafe_offset=j] != s:
                 continue
-            if not (wlt(start[j], t) and wle(t, stop[j])):
+            if not (wlt(start[unsafe_offset=j], t) and wle(t, stop[unsafe_offset=j])):
                 continue
-            if weq(stop[j], t) and not weq(event[j], W_ZERO):
+            if weq(stop[unsafe_offset=j], t) and not weq(event[unsafe_offset=j], W_ZERO):
                 continue
             pairs += 1
-            if wlt(eta[j], ei):
+            if wlt(eta[unsafe_offset=j], ei):
                 twice += 2
-            elif weq(eta[j], ei):
+            elif weq(eta[unsafe_offset=j], ei):
                 twice += 1
-    counts[2 * i] = twice
-    counts[2 * i + 1] = pairs
+    counts[unsafe_offset=2 * i] = twice
+    counts[unsafe_offset=2 * i + 1] = pairs
 
 
 def par_copy64(dst: F64P, src: F64P, count: Int):
@@ -146,7 +146,7 @@ def par_copy64(dst: F64P, src: F64P, count: Int):
 
     def copy(unit: Int) {imm count, imm chunk, imm dst, imm src}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            dst[i] = src[i]
+            dst[unsafe_offset=i] = src[unsafe_offset=i]
 
     if count > 0:
         host_parallelize(copy, units)
@@ -274,9 +274,9 @@ def encode_codes(keys: F64P, n: Int) -> Tuple[List[Int32], List[Float64]]:
 
     def place(unit: Int) {imm k, imm chunk, imm idp, imm stp, imm cp, imm lp, imm keys}:
         for s in range(unit * chunk, min((unit + 1) * chunk, k)):  # this task's unique labels
-            lp[s] = keys[idp[stp[s]]]
-            for q in range(stp[s], stp[s + 1]):  # the label's rows
-                cp[idp[q]] = Int32(s)
+            lp[unsafe_offset=s] = keys[unsafe_offset=idp[unsafe_offset=stp[unsafe_offset=s]]]
+            for q in range(stp[unsafe_offset=s], stp[unsafe_offset=s + 1]):  # the label's rows
+                cp[unsafe_offset=idp[unsafe_offset=q]] = Int32(s)
 
     if k > 0:
         host_parallelize(place, units)
@@ -326,43 +326,43 @@ def cox_tv_table(table: Int, n: Int, c: Int, roles: CoxTvRoles) raises -> CoxTvT
     def gather(unit: Int) {imm n, imm c, imm p, imm chunk, imm tp, imm cov, imm xp, imm sp, imm op, imm ep, imm wq,
                            imm skp, imm ikp, imm fp_, imm task_words, imm sc, imm oc, imm ec, imm wc, imm stc,
                            imm idc}:
-        var f = fp_ + unit * task_words
+        var f = fp_.unsafe_offset(unit * task_words)
         var first = True
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var row = tp + i * c
+            var row = tp.unsafe_offset(i * c)
             for col in range(c):  # the row's cells: NaN and infinity anywhere in the table
-                var v = Float64(row[col])
+                var v = Float64(row[unsafe_offset=col])
                 if v != v:
-                    f[_FLAG_NAN] = 1.0
+                    f[unsafe_offset=_FLAG_NAN] = 1.0
                 elif v == inf[DType.float64]() or v == -inf[DType.float64]():
-                    f[_FLAG_INF] = 1.0
+                    f[unsafe_offset=_FLAG_INF] = 1.0
             for j in range(p):  # covariates, in table order
-                var v = Float64(row[cov[j]])
-                xp[i * p + j] = v
-                if first or v < f[_FLAGS + 2 * j]:
-                    f[_FLAGS + 2 * j] = v
-                if first or v > f[_FLAGS + 2 * j + 1]:
-                    f[_FLAGS + 2 * j + 1] = v
+                var v = Float64(row[unsafe_offset=cov[unsafe_offset=j]])
+                xp[unsafe_offset=i * p + j] = v
+                if first or v < f[unsafe_offset=_FLAGS + 2 * j]:
+                    f[unsafe_offset=_FLAGS + 2 * j] = v
+                if first or v > f[unsafe_offset=_FLAGS + 2 * j + 1]:
+                    f[unsafe_offset=_FLAGS + 2 * j + 1] = v
             first = False
-            var a = Float64(row[sc])
-            var b = Float64(row[oc])
-            var e = 1.0 if Float64(row[ec]) != 0.0 else 0.0
-            sp[i] = a
-            op[i] = b
-            ep[i] = e
+            var a = Float64(row[unsafe_offset=sc])
+            var b = Float64(row[unsafe_offset=oc])
+            var e = 1.0 if Float64(row[unsafe_offset=ec]) != 0.0 else 0.0
+            sp[unsafe_offset=i] = a
+            op[unsafe_offset=i] = b
+            ep[unsafe_offset=i] = e
             if b < a:
-                f[_FLAG_STOP] = 1.0
+                f[unsafe_offset=_FLAG_STOP] = 1.0
             elif b == a and e != 0.0:
-                f[_FLAG_DEATH] = 1.0
+                f[unsafe_offset=_FLAG_DEATH] = 1.0
             if wc >= 0:
-                var w = Float64(row[wc])
-                wq[i] = w
+                var w = Float64(row[unsafe_offset=wc])
+                wq[unsafe_offset=i] = w
                 if not (w > 0.0):
-                    f[_FLAG_WEIGHT] = 1.0
+                    f[unsafe_offset=_FLAG_WEIGHT] = 1.0
             if stc >= 0:
-                skp[i] = Float64(row[stc])
+                skp[unsafe_offset=i] = Float64(row[unsafe_offset=stc])
             if idc >= 0:
-                ikp[i] = Float64(row[idc])
+                ikp[unsafe_offset=i] = Float64(row[unsafe_offset=idc])
 
     host_parallelize(gather, units)
     # combine the tasks in task order (booleans, min and max: exact in any order)
@@ -617,8 +617,8 @@ def cox_tv_event_rows(hazard: List[Float64], u_count: Int, k: Int) -> List[Int32
     def flag(unit: Int) {imm u_count, imm chunk, imm k, imm fl, imm hp}:
         for u in range(unit * chunk, min((unit + 1) * chunk, u_count)):  # this task's times
             for s in range(k):  # the strata of the time
-                if hp[u * k + s] > 0.0:
-                    fl[u] = Int8(1)
+                if hp[unsafe_offset=u * k + s] > 0.0:
+                    fl[unsafe_offset=u] = Int8(1)
 
     if u_count > 0:
         host_parallelize(flag, units)
@@ -640,7 +640,7 @@ def _take_rows(src: List[Float64], rows: List[Int32], k: Int) -> List[Float64]:
     def take(unit: Int) {imm count, imm chunk, imm k, imm sp, imm dp, imm rp}:
         for q in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's kept rows
             for s in range(k):  # the row's strata
-                dp[q * k + s] = sp[Int(rp[q]) * k + s]
+                dp[unsafe_offset=q * k + s] = sp[unsafe_offset=Int(rp[unsafe_offset=q]) * k + s]
 
     if count > 0:
         host_parallelize(take, units)

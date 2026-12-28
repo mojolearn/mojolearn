@@ -856,11 +856,11 @@ def conv_int_store(y: MutPointer[UInt8, MutAnyOrigin], kind: Int, o: Int, s: Int
     # (audit w671a: the typed stores in the form randstreams/draws.mojo `rsd_gather_unit` compiles today,
     # `ptr.bitcast[T]()[i] = v`, on the host and in a device kernel)
     if kind == CONV_OUT_I64:
-        y.bitcast[Int64]()[o] = s
+        y.unsafe_bitcast[Int64]()[unsafe_offset=o] = s
     elif kind == CONV_OUT_I32:
-        y.bitcast[Int32]()[o] = s.cast[DType.int32]()  # the low 32 bits: numpy's int32 wrap
+        y.unsafe_bitcast[Int32]()[unsafe_offset=o] = s.cast[DType.int32]()  # the low 32 bits: numpy's int32 wrap
     else:
-        y[o] = UInt8(1) if s != Int64(0) else UInt8(0)
+        y[unsafe_offset=o] = UInt8(1) if s != Int64(0) else UInt8(0)
 
 
 @always_inline

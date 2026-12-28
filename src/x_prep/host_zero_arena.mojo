@@ -36,7 +36,7 @@ struct HostZeroArena(Movable):
         self.address = 0
         self.words = 0
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.address:
             external_call["free", NoneType](_ArenaBytes(unsafe_from_address=self.address))
 

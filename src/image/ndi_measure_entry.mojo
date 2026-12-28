@@ -78,11 +78,11 @@ def measure_plan(r: NdiRequest, mut shape: List[Int], mut held: List[ImageArg], 
     var keys = List[UInt64]()
     var wanted: List[Int32] = [Int32(0)]
     if form != NDI_FORM_NONE:
-        var asked: List[Float64] = [r.f[NDI_F_SCALAR]]
+        var asked: List[Float64] = [r.f[unsafe_offset=NDI_F_SCALAR]]
         if form == NDI_FORM_SEQUENCE:
             asked = r.items(NDI_LIST_FIRST)
-            for a in range(r.q[_Q_INDEX_SHAPE]):  # small-loop(the index's axes)
-                shape.append(r.q[_Q_INDEX_SHAPE + 1 + a])
+            for a in range(r.q[unsafe_offset=_Q_INDEX_SHAPE]):  # small-loop(the index's axes)
+                shape.append(r.q[unsafe_offset=_Q_INDEX_SHAPE + 1 + a])
         keys = _distinct(asked)
         wanted = List[Int32](capacity=len(asked))
         for j in range(len(asked)):  # driver-loop: over the labels asked for (a parameter, not data)
@@ -246,8 +246,8 @@ def _answered[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String, pla
         return ndi_nested_mint(result.fields, nesting)
     if which == NDI_MEASURE_HISTOGRAM:
         var bins = r.option(0)
-        var low = r.f[NDI_F_OPTION]
-        var high = r.f[NDI_F_OPTION + 1]
+        var low = r.f[unsafe_offset=NDI_F_OPTION]
+        var high = r.f[unsafe_offset=NDI_F_OPTION + 1]
         if bins < 1:
             raise Error("ValueError: " + where + ": bins must be at least 1, got " + String(bins))
         if not (low < high and high - low < Float64(1.7976931348623157e308)):

@@ -4,9 +4,9 @@
              r = sub(yi, eta)
              term = mul(r, r)
          for j in range(p):
--            g[j] = add(g[j], mul(r, row[j]))
+-            g[unsafe_offset=j] = add(g[unsafe_offset=j], mul(r, row[unsafe_offset=j]))
 +            # SABOTAGE (coverage-bayes-models): the coefficient gradient reads the previous row's residual sign
-+            g[j] = add(g[j], mul(add(r, Float32(0.125)), row[j]))
++            g[unsafe_offset=j] = add(g[unsafe_offset=j], mul(add(r, Float32(0.125)), row[unsafe_offset=j]))
          var lane = i - (i // 4) * 4
          if lane == 0:
              p0 = add(p0, term)

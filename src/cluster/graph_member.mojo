@@ -365,8 +365,8 @@ def _graph(call: _CallPtr, est: String, square: Bool, weighted: Bool) raises -> 
         g.cols = g.held.cols
         g.nnz = g.held.nnz
         var descriptor = _I64P(unsafe_from_address=x.data)
-        if (Int(descriptor[9]) & 255) == MEMBER_I32 and (Int(descriptor[10]) & MEMBER_SPARSE_ONE_BASED) == 0:
-            g.indptr = Int(descriptor[8])  # the caller's own zero-based int32 offsets, borrowed (no copy)
+        if (Int(descriptor[unsafe_offset=9]) & 255) == MEMBER_I32 and (Int(descriptor[unsafe_offset=10]) & MEMBER_SPARSE_ONE_BASED) == 0:
+            g.indptr = Int(descriptor[unsafe_offset=8])  # the caller's own zero-based int32 offsets, borrowed (no copy)
         else:
             g.offsets = List[Int32](unsafe_uninit_length=g.n + 1)
             _ = admitted_convert_vector(g.held.words[0], "<i8", Int(g.offsets.unsafe_ptr()), "<i4", g.n + 1)
@@ -757,8 +757,8 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a GRAPH member takes its kind as the first parameter")
     var given = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(given[0])
-    if Float64(kind) != given[0] or kind < 0 or kind >= GRAPH_KIND_COUNT:
+    var kind = Int(given[unsafe_offset=0])
+    if Float64(kind) != given[unsafe_offset=0] or kind < 0 or kind >= GRAPH_KIND_COUNT:
         raise Error("member ABI: unknown GRAPH member kind")
     var base = _base_words(kind)
     var need = base
@@ -767,8 +767,8 @@ def _new(call: _CallPtr) raises:
         var count_words: List[Int] = [GRAPH_PR_P_COUNT, GRAPH_PR_D_COUNT, GRAPH_PR_S_COUNT]
         for i in range(len(count_words)):  # small-loop(the three vectors)
             var word = count_words[i]
-            var count = Int(given[word])
-            if count < 0 or Float64(count) != given[word]:
+            var count = Int(given[unsafe_offset=word])
+            if count < 0 or Float64(count) != given[unsafe_offset=word]:
                 raise Error("member ABI: a PageRank member's vector counts are whole and non-negative")
             need += count
     if call[].param_count != need:
@@ -799,7 +799,7 @@ def _graph_member(operation: Int, address: Int) raises -> Int:
         # no state (member_outputs): the kind from the NEW words, as a state made from them would answer
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a GRAPH member takes its kind as the first parameter")
-        _outputs(Int(_F64P(unsafe_from_address=call[].params)[0]), call)
+        _outputs(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_OUTPUTS:

@@ -3,7 +3,7 @@ index 77bcf11729..c98b593cfc 100644
 --- a/spectral/sparse_block_fn_entry.mojo
 +++ b/spectral/sparse_block_fn_entry.mojo
 @@ -202,7 +202,7 @@ def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut f
-             if not (kit.ptr(wb)[0] > Float32(0.0)):
+             if not (kit.ptr(wb)[unsafe_offset=0] > Float32(0.0)):
                  raise Error("RuntimeError: Dense eigensolver failed with error\nB is not positive definite: its smallest "
                      + "eigenvalue is not positive in float32\n")
 -            var scale = kit.ew(OP_RECIP, kit.ew(OP_SQRT, wb))

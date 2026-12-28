@@ -202,7 +202,7 @@ def _words_of(call: _CallP) raises -> List[Float64]:
     var w = _F64P(unsafe_from_address=call[].params)
     var words = List[Float64](capacity=call[].param_count)
     for k in range(call[].param_count):  # small-loop(the NEW words, once per construction)
-        words.append(w[k])
+        words.append(w[unsafe_offset=k])
     return words^
 
 
@@ -306,22 +306,22 @@ struct NnIn(Movable):
 
 
 def _given(call: _CallP, i: Int) -> Bool:
-    return i < call[].array_count and call[].arrays != 0 and _IP(unsafe_from_address=call[].arrays)[i] != 0
+    return i < call[].array_count and call[].arrays != 0 and _IP(unsafe_from_address=call[].arrays)[unsafe_offset=i] != 0
 
 
 def _extents(call: _CallP, i: Int) raises -> List[Int]:
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) if call[].array_ranks != 0 else 0
     if rank < 0 or rank > 8:
         raise Error("ValueError: mojolearn core: an array's rank is 0 to 8, got " + String(rank))
     var shape = List[Int](capacity=rank)
     if rank > 0:
-        if call[].array_shapes == 0 or _IP(unsafe_from_address=call[].array_shapes)[i] == 0:
+        if call[].array_shapes == 0 or _IP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i] == 0:
             raise Error("ValueError: mojolearn core: an array of rank " + String(rank) + " needs its shape")
-        var e = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].array_shapes)[i])
+        var e = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])
         for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
-            if e[a] < 0:
+            if e[unsafe_offset=a] < 0:
                 raise Error("ValueError: mojolearn core: negative array extent")
-            shape.append(Int(e[a]))
+            shape.append(Int(e[unsafe_offset=a]))
     return shape^
 
 
@@ -339,7 +339,7 @@ def _row_major(src: Int, shape: List[Int]) -> List[Float32]:
         for a in range(rank):  # small-loop(rank: at most eight axes)
             f += index[a] * stride
             stride *= shape[a]
-        out[flat] = s[f]
+        out[flat] = s[unsafe_offset=f]
         var a = rank - 1
         while a >= 0:  # small-loop(rank: the row-major odometer)
             index[a] += 1
@@ -355,12 +355,12 @@ def nn_cnn_array(call: _CallP, i: Int, what: String, method: String, cls: String
     converted), row-major (a column-major array copied once)."""
     if not _given(call, i):
         raise Error("TypeError: " + cls + "." + method + "() missing 1 required positional argument: '" + what + "'")
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if call[].array_dtypes != 0 else MEMBER_F32
     if (word & MEMBER_DTYPE_MASK) != MEMBER_F32:
         raise Error("TypeError: mojolearn: " + what
             + " must be native float32; convert it yourself so the bits that ran are bits you made")
     var shape = _extents(call, i)
-    var address = _IP(unsafe_from_address=call[].arrays)[i]
+    var address = _IP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if (word & _LAYOUT_COLUMN_MAJOR) != 0 and len(shape) > 1:
         var owned = _row_major(address, shape)
         var at = nn_addr(owned)
@@ -372,16 +372,16 @@ def _array_key(call: _CallP, i: Int) raises -> String:
     """The caller's name of array i (a named array block: load_state_dict)."""
     if call[].array_keys == 0:
         raise Error("TypeError: load_state_dict requires a dict of name to array")
-    var at = _IP(unsafe_from_address=call[].array_keys)[i]
+    var at = _IP(unsafe_from_address=call[].array_keys)[unsafe_offset=i]
     if at == 0:
         raise Error("TypeError: load_state_dict: names must be strings")
     var p = _U8P(unsafe_from_address=at)
     var n = 0
-    while p[n] != 0:  # small-loop(one name's bytes)
+    while p[unsafe_offset=n] != 0:  # small-loop(one name's bytes)
         n += 1
     var bytes = List[UInt8](capacity=n)
     for k in range(n):  # small-loop(one name's bytes)
-        bytes.append(p[k])
+        bytes.append(p[unsafe_offset=k])
     return String(unsafe_from_utf8=bytes^)
 
 
@@ -389,7 +389,7 @@ def _value_truthy(call: _CallP, k: Int, default: Bool) -> Bool:
     """Python's bool() of the method's value k (the reader's finals; past the given count: the default)."""
     if call[].values == 0 or k >= call[].value_count:
         return default
-    ref v = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values)[k]
+    ref v = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind == SCHEMA_VALUE_INT:
         return v.integer != 0
     if v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
@@ -438,20 +438,20 @@ def nn_cnn_out(call: _CallP, k: Int, name: String, shape: List[Int]) raises -> N
     var count = xcnn_size(shape)
     var dst = 0
     if k < call[].dst_count and call[].dsts != 0:
-        dst = _IP(unsafe_from_address=call[].dsts)[k]
+        dst = _IP(unsafe_from_address=call[].dsts)[unsafe_offset=k]
     if dst != 0:
-        var dtype = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) if call[].dst_dtypes != 0 else MEMBER_F32
+        var dtype = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[unsafe_offset=k]) if call[].dst_dtypes != 0 else MEMBER_F32
         if (dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or (dtype & _LAYOUT_COLUMN_MAJOR) != 0:
             raise Error("TypeError: mojolearn core: the output " + name + " is float32 row-major (MOJOLEARN_DTYPE_F32)")
-        var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[k]) if call[].dst_ranks != 0 else 0
+        var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[unsafe_offset=k]) if call[].dst_ranks != 0 else 0
         var same = rank == len(shape)
         if same and rank > 0:
-            if call[].dst_shapes == 0 or _IP(unsafe_from_address=call[].dst_shapes)[k] == 0:
+            if call[].dst_shapes == 0 or _IP(unsafe_from_address=call[].dst_shapes)[unsafe_offset=k] == 0:
                 same = False
             else:
-                var e = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].dst_shapes)[k])
+                var e = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].dst_shapes)[unsafe_offset=k])
                 for a in range(rank):  # small-loop(rank: at most eight axes)
-                    same = same and Int(e[a]) == shape[a]
+                    same = same and Int(e[unsafe_offset=a]) == shape[a]
         if not same:
             raise Error("ValueError: mojolearn core: the output " + name + " has shape " + _shape_text(shape)
                 + "; its dst does not")
@@ -511,7 +511,7 @@ def _put_int(call: _CallP, var name: String, value: Int) raises:
     if call[].result_sink == 0:
         raise Error("ValueError: mojolearn core: state_dict answers in a RESULT")
     var data = List[UInt8](length=8, fill=0)
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(value)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = Int64(value)
     var shape = List[Int]()
     var field = nn_cnn_field(name^, MEMBER_I64, shape, data^)
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
@@ -737,7 +737,7 @@ def _tensor_value(call: _CallP, k: Int) -> Int:
     """Final value k's integer (a tensor id, or a Session's handle), 0 when None or absent."""
     if call[].values == 0 or k >= call[].value_count:
         return 0
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind == SCHEMA_VALUE_NONE:
         return 0
     return Int(v.integer)
@@ -746,14 +746,14 @@ def _tensor_value(call: _CallP, k: Int) -> Int:
 def _put_id(call: _CallP, var name: String, id: Int) raises:
     """A tensor id output: dst 0 (int64 / float64) when given, else a rank-0 int64 RESULT field."""
     if call[].dsts != 0 and call[].dst_count > 0:
-        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dsts)[0]
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dsts)[unsafe_offset=0]
         if at != 0:
-            var dtype = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst_dtypes)[0])
+            var dtype = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst_dtypes)[unsafe_offset=0])
                          & MEMBER_DTYPE_MASK if call[].dst_dtypes != 0 else MEMBER_I64)
             if dtype == MEMBER_F64:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[0] = Float64(id)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0] = Float64(id)
             else:
-                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] = Int64(id)
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0] = Int64(id)
             return
     _put_int(call, name^, id)
 
@@ -838,7 +838,7 @@ def _conv_tensor(slot: _SlotP, call: _CallP, cls: String, backward: Bool) raises
     if call[].values != 0 and call[].value_count > 1:
         # lane leftovers-a (smoke p3nngraph2 :457): the session is the method's LAST value in every form (Conv
         # backward_tensor: (grad_out, x, session); the pools and forward: (tensor, session)); was always value 1
-        ref v = _VP(unsafe_from_address=call[].values)[call[].value_count - 1]
+        ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=call[].value_count - 1]
         if v.kind == SCHEMA_VALUE_ESTIMATOR:
             handle = Int(v.integer)
     # care-neural: the refusal's name is built only on a refusal (was a String build every device-tensor call)
@@ -1072,16 +1072,16 @@ def _array_f32_count(call: _CallP, i: Int, name: String, count: Int, what: Strin
 
 def _array_int(call: _CallP, i: Int) raises -> Int:
     """num_batches_tracked: Python's int() of the value (an integer array of one value)."""
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if call[].array_dtypes != 0 else MEMBER_F32
     var code = word & MEMBER_DTYPE_MASK
     var shape = _extents(call, i)
     if xcnn_size(shape) != 1:
         raise Error("TypeError: only length-1 arrays can be converted to Python scalars")
-    var address = _IP(unsafe_from_address=call[].arrays)[i]
+    var address = _IP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if code == MEMBER_I64:
-        return Int(_I64P(unsafe_from_address=address)[0])
+        return Int(_I64P(unsafe_from_address=address)[unsafe_offset=0])
     if code == MEMBER_I32:
-        return Int(_I32P(unsafe_from_address=address)[0])
+        return Int(_I32P(unsafe_from_address=address)[unsafe_offset=0])
     raise Error("TypeError: 'float' object cannot be interpreted as an integer")
 
 
@@ -1319,11 +1319,11 @@ def _method(slot: _SlotP, call: _CallP) raises:
             _no_method(cls, "set_indices")
         if not _given(call, 0):
             raise Error("TypeError: " + cls + ".set_indices() missing 1 required positional argument: 'value'")
-        var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) if call[].array_dtypes != 0 else MEMBER_F32
+        var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=0]) if call[].array_dtypes != 0 else MEMBER_F32
         var shape = _extents(call, 0)
         if (word & _LAYOUT_COLUMN_MAJOR) != 0 and len(shape) > 1:
             raise Error("TypeError: pool indices must be contiguous native int32")
-        _set_pool_indices(slot, _IP(unsafe_from_address=call[].arrays)[0], xcnn_size(shape),
+        _set_pool_indices(slot, _IP(unsafe_from_address=call[].arrays)[unsafe_offset=0], xcnn_size(shape),
                           word & MEMBER_DTYPE_MASK)
     else:
         raise Error("member ABI: " + cls + " has no method query " + String(query))
@@ -1390,20 +1390,20 @@ def _block_ref(slot: _SlotP, code: Int) -> MutPointer[List[Float32], MutUntracke
     var which = code % 10
     if sub == 0 or sub == 2 or sub == 4:
         var c = MutPointer[NnCnnConv, MutUntrackedOrigin](
-            unsafe_from_address=Int(UnsafePointer(to=slot[].block.conv1)) if sub == 0 else (
-                Int(UnsafePointer(to=slot[].block.conv2)) if sub == 2 else Int(UnsafePointer(to=slot[].block.ds_conv))))
-        return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=c[].weight)))
+            unsafe_from_address=Int(Pointer(to=slot[].block.conv1)) if sub == 0 else (
+                Int(Pointer(to=slot[].block.conv2)) if sub == 2 else Int(Pointer(to=slot[].block.ds_conv))))
+        return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=c[].weight)))
     var b = MutPointer[NnCnnBn, MutUntrackedOrigin](
-        unsafe_from_address=Int(UnsafePointer(to=slot[].block.bn1)) if sub == 1 else (
-            Int(UnsafePointer(to=slot[].block.bn2)) if sub == 3 else Int(UnsafePointer(to=slot[].block.ds_bn))))
+        unsafe_from_address=Int(Pointer(to=slot[].block.bn1)) if sub == 1 else (
+            Int(Pointer(to=slot[].block.bn2)) if sub == 3 else Int(Pointer(to=slot[].block.ds_bn))))
     if which == 0:
-        return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=b[].weight)))
+        return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=b[].weight)))
     if which == 1:
-        return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=b[].bias_)))
+        return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=b[].bias_)))
     if which == 2:
         return MutPointer[List[Float32], MutUntrackedOrigin](
-            unsafe_from_address=Int(UnsafePointer(to=b[].running_mean)))
-    return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=b[].running_var)))
+            unsafe_from_address=Int(Pointer(to=b[].running_mean)))
+    return MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=b[].running_var)))
 
 
 def _view(values: List[Float32], rows: Int, given: Bool) -> MemberMatrix:
@@ -1602,18 +1602,18 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 + String(len(_scalars(slot))) + " float64 words")
         var w = _F64P(unsafe_from_address=src.data)
         if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
-            slot[].conv.n_features_in = Int(w[15])
+            slot[].conv.n_features_in = Int(w[unsafe_offset=15])
         elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
-            slot[].bn.tracked = Int(w[5])
-            slot[].bn.training = w[6] != 0.0
+            slot[].bn.tracked = Int(w[unsafe_offset=5])
+            slot[].bn.training = w[unsafe_offset=6] != 0.0
         elif kind == NN_CNN_DROPOUT2D:
-            slot[].drop.calls = Int(w[1])
-            slot[].drop.training = w[2] != 0.0
+            slot[].drop.calls = Int(w[unsafe_offset=1])
+            slot[].drop.training = w[unsafe_offset=2] != 0.0
         elif kind == NN_CNN_BASIC_BLOCK:
-            slot[].block.set_training(w[4] != 0.0)
-            slot[].block.bn1.tracked = Int(w[5])
-            slot[].block.bn2.tracked = Int(w[6])
-            slot[].block.ds_bn.tracked = Int(w[7])
+            slot[].block.set_training(w[unsafe_offset=4] != 0.0)
+            slot[].block.bn1.tracked = Int(w[unsafe_offset=5])
+            slot[].block.bn2.tracked = Int(w[unsafe_offset=6])
+            slot[].block.ds_bn.tracked = Int(w[unsafe_offset=7])
         return
     if block < MEMBER_BLOCK_FAMILY or block >= MEMBER_BLOCK_FAMILY + count - 1:
         raise Error("member ABI: a " + nn_cnn_class_name(kind) + " member has no block " + String(block))
@@ -1876,7 +1876,7 @@ def _ours(operation: Int, aa: Int, na: Int, np: Int, nf: Int) raises -> Bool:
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
             return False
-        var kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+        var kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         return kind >= 0 and kind <= NN_CNN_LAST_KIND
     if operation == MEMBER_OP_CAPABILITIES and call[].state == 0:
         return False
@@ -1894,7 +1894,7 @@ def nn_layer_family_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             var call = _CallP(unsafe_from_address=member_call_from_spans(operation, aa, na, np, nf))
             if call[].state == 0:
                 var other = 0
-                var status = nn_layer_member_v2(operation, aa, na, pp, np, ff, nf, Int(UnsafePointer(to=other)),
+                var status = nn_layer_member_v2(operation, aa, na, pp, np, ff, nf, Int(Pointer(to=other)),
                                                 context, sink)
                 if status != 0:
                     return status

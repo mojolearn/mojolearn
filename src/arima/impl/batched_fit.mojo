@@ -249,7 +249,7 @@ def _read_flag(ctx: DeviceContext, mut flag: DeviceBuffer[DType.int32], mut host
     active (or still searching). One 4-byte copy and its wait."""
     ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=flag)
     ctx.synchronize()
-    return host.unsafe_ptr()[0] != 0
+    return host.unsafe_ptr()[unsafe_offset=0] != 0
 
 
 def batched_min_lbfgs(

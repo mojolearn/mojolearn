@@ -66,16 +66,16 @@ def kpp_dist_kernel(
             cur = dist
             nearest[unsafe_offset=i] = cur
     var sh = stack_allocation[KPP_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    sh[tid] = cur
+    sh[unsafe_offset=tid] = cur
     barrier()
     var h = KPP_TPB // 2
     while h > 0:
         if tid < h:
-            sh[tid] = sh[tid] + sh[tid + h]
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + h]
         barrier()
         h //= 2
     if tid == 0:
-        partials[unsafe_offset=Int(block_idx.x)] = sh[0]
+        partials[unsafe_offset=Int(block_idx.x)] = sh[unsafe_offset=0]
 
 
 def kpp_select_kernel(
@@ -102,23 +102,23 @@ def kpp_select_kernel(
         if v > 0:
             last = Int32(j)
         j += KPP_TPB
-    sh[tid] = acc
-    shi[tid] = last
+    sh[unsafe_offset=tid] = acc
+    shi[unsafe_offset=tid] = last
     barrier()
     var h = KPP_TPB // 2
     while h > 0:
         if tid < h:
-            sh[tid] = sh[tid] + sh[tid + h]
-            if shi[tid + h] > shi[tid]:
-                shi[tid] = shi[tid + h]
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + h]
+            if shi[unsafe_offset=tid + h] > shi[unsafe_offset=tid]:
+                shi[unsafe_offset=tid] = shi[unsafe_offset=tid + h]
         barrier()
         h //= 2
-    var total = sh[0]
-    var last_block = Int(shi[0])
+    var total = sh[unsafe_offset=0]
+    var last_block = Int(shi[unsafe_offset=0])
     if tid == 0:
-        res[0] = -1
-        res[1] = -1
-        resf[0] = 0
+        res[unsafe_offset=0] = -1
+        res[unsafe_offset=1] = -1
+        resf[unsafe_offset=0] = 0
     barrier()
 
     if total > 0 and last_block >= 0:
@@ -128,29 +128,29 @@ def kpp_select_kernel(
         var start = 0
         while start < nbi:
             var v = partials[unsafe_offset=start + tid] if start + tid < nbi else Float32(0)
-            sh[tid] = v
+            sh[unsafe_offset=tid] = v
             barrier()
             comptime for s in range(KPP_LOG2_TPB):
                 comptime off = 1 << s
-                var w = sh[tid]
+                var w = sh[unsafe_offset=tid]
                 if tid >= off:
-                    w += sh[tid - off]
+                    w += sh[unsafe_offset=tid - off]
                 barrier()
-                sh[tid] = w
+                sh[unsafe_offset=tid] = w
                 barrier()
-            var incl = base + sh[tid]
-            var excl = base + (sh[tid - 1] if tid > 0 else Float32(0))
+            var incl = base + sh[unsafe_offset=tid]
+            var excl = base + (sh[unsafe_offset=tid - 1] if tid > 0 else Float32(0))
             if start + tid < nbi and incl > target and excl <= target and v > 0:
-                res[0] = Int32(start + tid)
-                resf[0] = excl
-            var chunk = sh[KPP_TPB - 1]
+                res[unsafe_offset=0] = Int32(start + tid)
+                resf[unsafe_offset=0] = excl
+            var chunk = sh[unsafe_offset=KPP_TPB - 1]
             barrier()
-            if res[0] >= 0:
+            if res[unsafe_offset=0] >= 0:
                 break
             base += chunk
             start += KPP_TPB
-        var b = Int(res[0])
-        var rem = target - resf[0]
+        var b = Int(res[unsafe_offset=0])
+        var rem = target - resf[unsafe_offset=0]
         if b < 0:
             # Float32 rounding left target past the scanned sum: the last
             # block with weight, its last row with weight
@@ -160,39 +160,39 @@ def kpp_select_kernel(
         # 3. the row inside block b
         var i = b * KPP_TPB + tid
         var v = nearest[unsafe_offset=i] if i < Int(ns) else Float32(0)
-        sh[tid] = v
-        shi[tid] = Int32(i) if v > 0 else Int32(-1)
+        sh[unsafe_offset=tid] = v
+        shi[unsafe_offset=tid] = Int32(i) if v > 0 else Int32(-1)
         barrier()
         h = KPP_TPB // 2
         while h > 0:
-            if tid < h and shi[tid + h] > shi[tid]:
-                shi[tid] = shi[tid + h]
+            if tid < h and shi[unsafe_offset=tid + h] > shi[unsafe_offset=tid]:
+                shi[unsafe_offset=tid] = shi[unsafe_offset=tid + h]
             barrier()
             h //= 2
-        var last_row = shi[0]
+        var last_row = shi[unsafe_offset=0]
         barrier()
         comptime for s in range(KPP_LOG2_TPB):
             comptime off = 1 << s
-            var w = sh[tid]
+            var w = sh[unsafe_offset=tid]
             if tid >= off:
-                w += sh[tid - off]
+                w += sh[unsafe_offset=tid - off]
             barrier()
-            sh[tid] = w
+            sh[unsafe_offset=tid] = w
             barrier()
-        var incl = sh[tid]
-        var excl = sh[tid - 1] if tid > 0 else Float32(0)
+        var incl = sh[unsafe_offset=tid]
+        var excl = sh[unsafe_offset=tid - 1] if tid > 0 else Float32(0)
         if i < Int(ns) and incl > rem and excl <= rem and v > 0:
-            res[1] = Int32(i)
+            res[unsafe_offset=1] = Int32(i)
         barrier()
-        if tid == 0 and res[1] < 0:
-            res[1] = last_row
+        if tid == 0 and res[unsafe_offset=1] < 0:
+            res[unsafe_offset=1] = last_row
         barrier()
-    if tid == 0 and res[1] < 0:
-        res[1] = idxs[unsafe_offset=Int(cn)]
+    if tid == 0 and res[unsafe_offset=1] < 0:
+        res[unsafe_offset=1] = idxs[unsafe_offset=Int(cn)]
     barrier()
 
     # 4. the seed row
-    var pick = Int(res[1])
+    var pick = Int(res[unsafe_offset=1])
     var dd = Int(d)
     var t = tid
     while t < dd:

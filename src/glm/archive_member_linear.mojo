@@ -385,7 +385,7 @@ def _cd_gram_member(record: MemberSchemaRecord) raises -> NativeArchiveMember:
     var src = lent_f64_ptr(value)
     var words = List[Float64](capacity=count)
     for k in range(count):  # small-loop(at most 256 x 256 words, once per save)
-        words.append(src[k])
+        words.append(src[unsafe_offset=k])
     _ = value.kind  # its words were read through `src` above: alive past the copy (AGENTS.md part 6)
     return archive_f64_words(String(_CD_GRAM_NAME), words)
 

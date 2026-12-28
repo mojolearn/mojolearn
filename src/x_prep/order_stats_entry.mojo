@@ -126,7 +126,7 @@ def _reduced_axes(a: FnIntPtr, q: FnIntPtr, rank: Int) raises -> List[Bool]:
     if form == 2:
         named.append(fn_word_int(q, _Q_AXIS_INT))
     else:
-        var values = fn_numbers(a[_A_AXIS], q[_Q_AXIS_COUNT])
+        var values = fn_numbers(a[unsafe_offset=_A_AXIS], q[unsafe_offset=_Q_AXIS_COUNT])
         for i in range(len(values)):  # small-loop(the axes named: at most a handful)
             var v = values[i]
             if Float64(Int(v)) != v:
@@ -166,7 +166,7 @@ def _q_bits(a: FnIntPtr, q: FnIntPtr, op: Int, mut qdims: List[Int]) raises -> L
     var src = FnF64Ptr(unsafe_from_address=qa.address)
     var bits = List[UInt64](capacity=max(count, 1))
     for k in range(count):  # driver-loop: over the q values (parameters, not data)
-        var b = bitcast[DType.uint64](src[k])
+        var b = bitcast[DType.uint64](src[unsafe_offset=k])
         if percent:
             b = sf64_div(b, _HUNDRED)
         if sf64_is_nan(b) or sf64_lt(b, SF64_ZERO) or sf64_gt(b, SF64_ONE):
@@ -207,7 +207,7 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var rank = len(dims)
     if rank > 8:
         raise Error("ValueError: mojolearn." + name + ": at most 8 dimensions are supported, got " + String(rank))
-    var method = q[_Q_METHOD]
+    var method = q[unsafe_offset=_Q_METHOD]
     if method < 0 or method >= ORDER_METHODS:
         raise Error("RuntimeError: mojolearn." + name + " entry: method word " + String(method))
     var qdims = List[Int]()
@@ -216,7 +216,7 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         qbits = _q_bits(a, q, op, qdims)
     var nq = len(qbits) if not is_median else 1
     var reduced = _reduced_axes(a, q, rank)
-    var keepdims = q[_Q_KEEPDIMS] != 0
+    var keepdims = q[unsafe_offset=_Q_KEEPDIMS] != 0
     # the planned array: the kept axes (C order), then the reduced axes; B lines of L values
     var kept_axes = List[Int]()
     var red_axes = List[Int]()
@@ -278,10 +278,10 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if is_median:
             mode |= ORDER_MEDIAN
         var prog = EncProgram(xprep_r3("work"))
-        var owners: List[Int] = [a[_A_X]]
+        var owners: List[Int] = [a[unsafe_offset=_A_X]]
         var lent = FnProgLent()  # lane w891: a float32 array lent on the device (x_prep/fn_prog_lent.mojo)
-        if on_device(q[_Q_X_DTYPE]):
-            lent.source(0, a[_A_X], total)
+        if on_device(q[unsafe_offset=_Q_X_DTYPE]):
+            lent.source(0, a[unsafe_offset=_A_X], total)
         var xo = enc_input(prog, total, 0)
         var key = xo
         if gather:
@@ -336,7 +336,7 @@ def _fill_nan(dst: Int, count: Int):
     var p = _F32P(unsafe_from_address=dst)
     var nan = bitcast[DType.float32](UInt32(0x7FC00000))
     for i in range(count):  # driver-loop: over the answer's words (an empty reduction's NaN lines)
-        p[i] = nan
+        p[unsafe_offset=i] = nan
 
 
 def order_stats_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,

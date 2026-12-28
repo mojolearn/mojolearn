@@ -90,13 +90,13 @@ def k_km_keys(n: Int32, dur: WP64, entry: WP64, has_entry: Int32, part: WP64, nc
 def k_km_zero(dst: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        dst[i] = W_ZERO
+        dst[unsafe_offset=i] = W_ZERO
 
 
 def k_km_widen(ids: _U32P, m: Int32, wide: IP64):
     var j = _tid()
     if j < Int(m):
-        wide[j] = Int64(ids[j])
+        wide[unsafe_offset=j] = Int64(ids[unsafe_offset=j])
 
 
 def k_km_seg_count(keys: WP64, ids: IP64, m: Int32, nc: Int32, counts: IP64):
@@ -105,9 +105,9 @@ def k_km_seg_count(keys: WP64, ids: IP64, m: Int32, nc: Int32, counts: IP64):
     if c < Int(nc):
         var cnt = 0
         for j in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, Int(m))):  # the chunk's positions
-            if j == 0 or not weq(keys[Int(ids[j])], keys[Int(ids[j - 1])]):
+            if j == 0 or not weq(keys[unsafe_offset=Int(ids[unsafe_offset=j])], keys[unsafe_offset=Int(ids[unsafe_offset=j - 1])]):
                 cnt += 1
-        counts[c] = Int64(cnt)
+        counts[unsafe_offset=c] = Int64(cnt)
 
 
 def k_km_seg_offsets(nc: Int32, counts: IP64, total: IP64):
@@ -115,22 +115,22 @@ def k_km_seg_offsets(nc: Int32, counts: IP64, total: IP64):
     if _tid() == 0:
         var at = 0
         for c in range(Int(nc)):  # the chunks
-            var cnt = Int(counts[c])
-            counts[c] = Int64(at)
+            var cnt = Int(counts[unsafe_offset=c])
+            counts[unsafe_offset=c] = Int64(at)
             at += cnt
-        total[0] = Int64(at)
+        total[unsafe_offset=0] = Int64(at)
 
 
 def k_km_seg_place(keys: WP64, ids: IP64, m: Int32, nc: Int32, counts: IP64, starts: IP64, total: IP64):
     var c = _tid()
     if c < Int(nc):
-        var at = Int(counts[c])
+        var at = Int(counts[unsafe_offset=c])
         for j in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, Int(m))):  # the chunk's positions
-            if j == 0 or not weq(keys[Int(ids[j])], keys[Int(ids[j - 1])]):
-                starts[at] = Int64(j)
+            if j == 0 or not weq(keys[unsafe_offset=Int(ids[unsafe_offset=j])], keys[unsafe_offset=Int(ids[unsafe_offset=j - 1])]):
+                starts[unsafe_offset=at] = Int64(j)
                 at += 1
         if c == Int(nc) - 1:
-            starts[Int(total[0])] = Int64(m)
+            starts[unsafe_offset=Int(total[unsafe_offset=0])] = Int64(m)
 
 
 def k_km_rows(s_count: Int32, n: Int32, ids: IP64, starts: IP64, keys: WP64, wt: WP64, ev: WP64, has_entry: Int32,
@@ -143,7 +143,7 @@ def k_km_rows(s_count: Int32, n: Int32, ids: IP64, starts: IP64, keys: WP64, wt:
 def k_km_sum(count: Int32, nc: Int32, col: WP64, tots: WP64, slot: Int32):
     var c = _tid()
     if c < Int(nc):
-        km_sum_unit(c, Int(count), col, tots + 2 * c + Int(slot))
+        km_sum_unit(c, Int(count), col, tots.unsafe_offset(2 * c).unsafe_offset(Int(slot)))
 
 
 def k_km_base_entrance(nc: Int32, tots: WP64, bp: IP64, ep: WP64):
@@ -166,7 +166,7 @@ def k_km_terms(count: Int32, nc: Int32, op: WP64, arp: WP64, ep: WP64, lt: WP64,
                first_dead: IP64):
     var c = _tid()
     if c < Int(nc):
-        first_dead[c] = Int64(count)
+        first_dead[unsafe_offset=c] = Int64(count)
         km_terms_unit(c, Int(count), op, arp, ep, lt, gt, tots, first_dead)
 
 
@@ -178,13 +178,13 @@ def k_km_scan_offsets(nc: Int32, count: Int32, tots: WP64, first_dead: IP64, off
 def k_km_curve(count: Int32, nc: Int32, dead: IP64, op: WP64, lt: WP64, gt: WP64, offs: WP64, rs: WP64, rv: WP64):
     var c = _tid()
     if c < Int(nc):
-        km_curve_scan_unit(c, Int(count), Int(dead[0]), op, lt, gt, offs, rs, rv)
+        km_curve_scan_unit(c, Int(count), Int(dead[unsafe_offset=0]), op, lt, gt, offs, rs, rv)
 
 
 def k_km_place(vals: WP64, ids: _U32P, n: Int32, dst: WP64):
     var j = _tid()
     if j < Int(n):
-        dst[j] = vals[Int(ids[j])]
+        dst[unsafe_offset=j] = vals[unsafe_offset=Int(ids[unsafe_offset=j])]
 
 
 def k_km_read(m: Int32, given: Int32, tl: WP64, tp: WP64, rs: WP64, rv: WP64, count: Int32, z: UInt64, ci: Int32,
@@ -197,13 +197,13 @@ def k_km_read(m: Int32, given: Int32, tl: WP64, tp: WP64, rs: WP64, rv: WP64, co
 def k_km_table(count: Int32, tp: WP64, rp: WP64, op: WP64, cp: WP64, ep: WP64, arp: WP64, rows: WP64):
     var s = _tid()
     if s < Int(count):
-        var row = rows + s * KM_TABLE_COLUMNS
-        row[KM_COL_TIME] = tp[s]
-        row[KM_COL_REMOVED] = rp[s]
-        row[KM_COL_OBSERVED] = op[s]
-        row[KM_COL_CENSORED] = cp[s]
-        row[KM_COL_ENTRANCE] = ep[s]
-        row[KM_COL_AT_RISK] = arp[s]
+        var row = rows.unsafe_offset(s * KM_TABLE_COLUMNS)
+        row[unsafe_offset=KM_COL_TIME] = tp[unsafe_offset=s]
+        row[unsafe_offset=KM_COL_REMOVED] = rp[unsafe_offset=s]
+        row[unsafe_offset=KM_COL_OBSERVED] = op[unsafe_offset=s]
+        row[unsafe_offset=KM_COL_CENSORED] = cp[unsafe_offset=s]
+        row[unsafe_offset=KM_COL_ENTRANCE] = ep[unsafe_offset=s]
+        row[unsafe_offset=KM_COL_AT_RISK] = arp[unsafe_offset=s]
 
 
 def k_km_exhaust(half: Int32, nh: Int32, arp: WP64, rp: WP64, low: WP64, at: IP64):
@@ -218,13 +218,13 @@ def k_km_finish(m: Int32, count: Int32, has_entry: Int32, ot: WP64, os: WP64, ob
     the chunks' lowest rows (`k_km_exhaust`), the counts."""
     if _tid() == 0:
         var mm = Int(m)
-        sc[KM_OUT_ROWS] = wint(Int(count))
-        sc[KM_OUT_POINTS] = wint(mm)
-        sc[KM_OUT_MEDIAN] = km_quantile(ot, os, mm, _HALF)
-        sc[KM_OUT_MEDIAN_LOWER] = km_quantile_strided(ot, ob, 2, mm, _HALF)
-        sc[KM_OUT_MEDIAN_UPPER] = km_quantile_strided(ot, ob + 1, 2, mm, _HALF)
+        sc[unsafe_offset=KM_OUT_ROWS] = wint(Int(count))
+        sc[unsafe_offset=KM_OUT_POINTS] = wint(mm)
+        sc[unsafe_offset=KM_OUT_MEDIAN] = km_quantile(ot, os, mm, _HALF)
+        sc[unsafe_offset=KM_OUT_MEDIAN_LOWER] = km_quantile_strided(ot, ob, 2, mm, _HALF)
+        sc[unsafe_offset=KM_OUT_MEDIAN_UPPER] = km_quantile_strided(ot, ob.unsafe_offset(1), 2, mm, _HALF)
         var gone = km_exhaust_pick(Int(nh), low, at) if has_entry != 0 else -1
-        sc[KM_OUT_EXHAUSTED] = wint(gone)
+        sc[unsafe_offset=KM_OUT_EXHAUSTED] = wint(gone)
 
 
 def k_km_at_part(table: WP64, table_count: Int32, nc: Int32, tots: WP64):

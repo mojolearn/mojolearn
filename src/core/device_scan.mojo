@@ -477,7 +477,7 @@ struct DeviceNonfiniteBatch(Movable):
             blocks = _scan_blocks(n)
             step_count_launch()
             ctx.enqueue_function[nonfinite_partial_kernel](
-                self.part.unsafe_ptr() + self.offsets[slot], buf.unsafe_ptr(),
+                self.part.unsafe_ptr().unsafe_offset(self.offsets[slot]), buf.unsafe_ptr(),
                 Int32(n), grid_dim=(blocks, 1, 1),
                 block_dim=(SCAN_TPB, 1, 1),
             )
@@ -485,7 +485,7 @@ struct DeviceNonfiniteBatch(Movable):
         # NONFINITE_NONE)
         step_count_launch()
         ctx.enqueue_function[min_partials_kernel](
-            self.res.unsafe_ptr() + slot, self.part.unsafe_ptr() + self.offsets[slot],
+            self.res.unsafe_ptr().unsafe_offset(slot), self.part.unsafe_ptr().unsafe_offset(self.offsets[slot]),
             Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
         )
         self.queued[slot] = True

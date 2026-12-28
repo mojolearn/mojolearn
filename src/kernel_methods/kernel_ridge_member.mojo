@@ -390,7 +390,7 @@ def _resident(slot: _Slot, call: _Call) raises -> Int:
     the word and the earlier copy was never released). After the first
     predict: one acquire load, no lock. `handle_entry` is read only by the
     drop and the release, which no predict overlaps (the caller's keeper)."""
-    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))
     var current = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if current != 0:
         return current
@@ -549,14 +549,14 @@ def _import(slot: _Slot, call: _Call) raises:
         if call[].x.rows * call[].x.cols != _SCALARS:
             raise Error("member ABI: the KernelRidge scalars block is nine float64 words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        if Int(words[0]) != Int(slot[].params[0]):
+        if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
             raise Error("member ABI: the KernelRidge scalars block holds another kernel")
         slot[].clear()
-        slot[].gamma = words[2]
-        slot[].rows = Int(words[5])
-        slot[].cols = Int(words[6])
-        slot[].targets = Int(words[7])
-        slot[].info = Int(words[8])
+        slot[].gamma = words[unsafe_offset=2]
+        slot[].rows = Int(words[unsafe_offset=5])
+        slot[].cols = Int(words[unsafe_offset=6])
+        slot[].targets = Int(words[unsafe_offset=7])
+        slot[].info = Int(words[unsafe_offset=8])
     elif block == _B_X_FIT:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
             raise Error("member ABI: the KernelRidge X_fit_ block does not match the scalars block")
@@ -609,7 +609,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=_PARAMS, fill=0.0)
         for i in range(_PARAMS):  # small-loop(the member's parameter words)
-            words[i] = source[i]
+            words[i] = source[unsafe_offset=i]
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

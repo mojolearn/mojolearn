@@ -233,7 +233,7 @@ def _channel_axis(q: FnIntPtr, rank: Int, what: String, where: String) raises ->
     (:558-564, :716-722)."""
     if not fn_given(q, _Q_CHANNEL_GIVEN):
         return -1
-    var ch = q[_Q_CHANNEL]
+    var ch = q[unsafe_offset=_Q_CHANNEL]
     if ch < -rank or ch >= rank:
         raise Error("ValueError: " + where + ": channel_axis " + String(ch) + " is out of bounds for " + what + " of "
                     + String(rank) + " dimensions")
@@ -257,7 +257,7 @@ def _run(fields: ImageFields, a: FnIntPtr, op: Int, var addresses: List[Int], in
     var there = lent
     if fields.there():
         there |= 1 << (len(addresses) - 1)
-    _ = fn_table_call(a[_A_TABLE], op | (there << IMG_LENT_SHIFT), addresses, ints, floats)
+    _ = fn_table_call(a[unsafe_offset=_A_TABLE], op | (there << IMG_LENT_SHIFT), addresses, ints, floats)
 
 
 # ---------------------------------------------------------------------------------------------------- skimage
@@ -272,14 +272,14 @@ def _skimage_zoom(mut fields: ImageFields, in_d: List[Int], out_d: List[Int], dt
     # _validate_interpolation_order (a C array is never bool: its order None is 1)
     var order = 1
     if fn_given(q, _Q_ORDER_GIVEN):
-        order = q[_Q_ORDER]
+        order = q[unsafe_offset=_Q_ORDER]
         if order < 0 or order > 5:
             raise Error("ValueError: " + where + ": Spline interpolation order has to be in the range 0-5.")
     var fmode = 0
     var mode = img_skimage_mode(mode_name, where, fmode)
-    var cval = f[_F_CVAL]
-    var clip = q[_Q_CLIP] != 0
-    var preserve_range = q[_Q_PRESERVE] != 0
+    var cval = f[unsafe_offset=_F_CVAL]
+    var clip = q[unsafe_offset=_Q_CLIP] != 0
+    var preserve_range = q[unsafe_offset=_Q_PRESERVE] != 0
     var down = False
     for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         if out_d[k] < in_d[k]:
@@ -288,10 +288,10 @@ def _skimage_zoom(mut fields: ImageFields, in_d: List[Int], out_d: List[Int], dt
     if not fn_given(q, _Q_AA_GIVEN):
         aa = not (is_int and order == 0) and down
     else:
-        aa = f[_F_AA] != Float64(0)  # Python's bool(): a NaN is True
+        aa = f[unsafe_offset=_F_AA] != Float64(0)  # Python's bool(): a NaN is True
     var sigma = List[Float64](length=IMG_MAX_RANK, fill=Float64(0))
     if aa:
-        var form = q[_Q_L2_FORM]
+        var form = q[unsafe_offset=_Q_L2_FORM]
         if form == _FORM_NONE:
             for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
                 var factor = Float64(in_d[k]) / Float64(out_d[k])
@@ -302,7 +302,7 @@ def _skimage_zoom(mut fields: ImageFields, in_d: List[Int], out_d: List[Int], dt
                 # the door reads anti_aliasing_sigma only here (:316-321): a str / bool is refused only now
                 raise Error("TypeError: " + where + ": anti_aliasing_sigma must be a real number, got "
                             + ("str" if form == _FORM_STR else "bool"))
-            var given = _items(form, f[_F_L2], a[_A_L2], q[_Q_N2])
+            var given = _items(form, f[unsafe_offset=_F_L2], a[unsafe_offset=_A_L2], q[unsafe_offset=_Q_N2])
             if len(given) != 1 and len(given) != rank:
                 raise Error("ValueError: " + where + ": anti_aliasing_sigma must be a scalar or have one value per"
                             + " axis (" + String(rank) + "), got " + String(len(given)))
@@ -388,17 +388,17 @@ def _output_shape(values: List[Float64], rank: Int, mut in_d: List[Int], mut k_o
 def _resize(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_img_resize` (:408-545)."""
     var where = _where("resize")
-    var convention = q[_Q_CONVENTION]
+    var convention = q[unsafe_offset=_Q_CONVENTION]
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "image", where)
     var in_d = x.dims.copy()
     var spatial = 0
-    var out_d = _output_shape(fn_numbers(a[_A_L1], q[_Q_N1]), len(in_d), in_d, spatial, where)
+    var out_d = _output_shape(fn_numbers(a[unsafe_offset=_A_L1], q[unsafe_offset=_Q_N1]), len(in_d), in_d, spatial, where)
     var rank = len(out_d)
-    var mode_name = fn_text(a[_A_MODE], q[_Q_MODE_LENGTH])
+    var mode_name = fn_text(a[unsafe_offset=_A_MODE], q[unsafe_offset=_Q_MODE_LENGTH])
     var xf = image_arg32(x)
     # :424 / :438: resample, box or reducing_gap given (not None)
-    var pil_set = q[_Q_RESAMPLE_FORM] != _FORM_NONE or q[_Q_BOX_FORM] != _FORM_NONE or fn_given(q, _Q_GAP_GIVEN)
+    var pil_set = q[unsafe_offset=_Q_RESAMPLE_FORM] != _FORM_NONE or q[unsafe_offset=_Q_BOX_FORM] != _FORM_NONE or fn_given(q, _Q_GAP_GIVEN)
     if convention == 0:
         if pil_set:
             raise Error("ValueError: " + where + ": resample, box and reducing_gap apply to convention='pil' only")
@@ -407,9 +407,9 @@ def _resize(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rais
         return
     # the skimage-only options must keep their defaults under the other conventions (:429-436: any mode text but
     # 'reflect', a known spelling or not, is "set")
-    var skimage_set = (fn_given(q, _Q_ORDER_GIVEN) or fn_given(q, _Q_AA_GIVEN) or q[_Q_L2_FORM] != _FORM_NONE
-                       or mode_name != "reflect" or f[_F_CVAL] != Float64(0) or q[_Q_CLIP] == 0
-                       or q[_Q_PRESERVE] != 0)
+    var skimage_set = (fn_given(q, _Q_ORDER_GIVEN) or fn_given(q, _Q_AA_GIVEN) or q[unsafe_offset=_Q_L2_FORM] != _FORM_NONE
+                       or mode_name != "reflect" or f[unsafe_offset=_F_CVAL] != Float64(0) or q[unsafe_offset=_Q_CLIP] == 0
+                       or q[unsafe_offset=_Q_PRESERVE] != 0)
     if skimage_set:
         raise Error("ValueError: " + where + ": order, mode, cval, clip, preserve_range, anti_aliasing and"
                     + " anti_aliasing_sigma apply to convention='skimage' only")
@@ -426,7 +426,7 @@ def _resize(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rais
         return
     # Pillow (PIL/Image.py:2401: the reducing_gap check comes before the box)
     var has_gap = fn_given(q, _Q_GAP_GIVEN)
-    var gap = f[_F_GAP] if has_gap else Float64(0)
+    var gap = f[unsafe_offset=_F_GAP] if has_gap else Float64(0)
     if has_gap and not (gap >= Float64(1)):
         raise Error("ValueError: " + where + ": reducing_gap must be 1.0 or greater")
     var filt = _pil_filter(q, where)
@@ -434,10 +434,10 @@ def _resize(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rais
     var box1 = List[Float64](length=IMG_MAX_RANK, fill=Float64(0))
     for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         box1[k] = Float64(in_d[k])
-    var box_form = q[_Q_BOX_FORM]
+    var box_form = q[unsafe_offset=_Q_BOX_FORM]
     if box_form != _FORM_NONE:
         # :463-482; a value that is not a sequence is one item (`_img_items`), which no box rule takes
-        var items = fn_numbers(a[_A_L3], q[_Q_N3]) if box_form == _FORM_SEQUENCE else List[Float64]()
+        var items = fn_numbers(a[unsafe_offset=_A_L3], q[unsafe_offset=_Q_N3]) if box_form == _FORM_SEQUENCE else List[Float64]()
         var count = len(items) if box_form == _FORM_SEQUENCE else 1
         if spatial == 2 and count == 4:
             # Pillow's (left, upper, right, lower): axis 1 is x, axis 0 is y
@@ -520,7 +520,7 @@ def _pil_filter(q: FnIntPtr, where: String) raises -> Int:
     """`_pil_filter` (:178-206) over the union's form: None (bicubic), a name (its code; 'mks2013' / 'mks2021'
     are refused at the row), an int (Pillow's code, refused in the door's int words). The form word says
     which: an int 106 is Pillow's unknown filter, never the name 'mks2013' (audit P3-F4: the lane's in-band codes)."""
-    var form = q[_Q_RESAMPLE_FORM]
+    var form = q[unsafe_offset=_Q_RESAMPLE_FORM]
     if form == _FORM_NONE:
         return IMG_PIL_BICUBIC  # Pillow's default
     var code = fn_word_int(q, _Q_RESAMPLE)
@@ -544,7 +544,7 @@ def _rescale(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     var ch = _channel_axis(q, rank, "an image", where)
     var spatial = rank - (1 if ch >= 0 else 0)
     # :566-576: the door counts the items (`_img_items`): a number and a one-item sequence both broadcast
-    var items = _items(q[_Q_L1_FORM], f[_F_L1], a[_A_L1], q[_Q_N1])
+    var items = _items(q[unsafe_offset=_Q_L1_FORM], f[unsafe_offset=_F_L1], a[unsafe_offset=_A_L1], q[unsafe_offset=_Q_N1])
     var scales = List[Float64]()
     if len(items) == 1:
         for _ in range(spatial):  # small-loop(rank <= IMG_MAX_RANK)
@@ -566,7 +566,7 @@ def _rescale(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
             raise Error("ValueError: " + where + ": scale must be positive, got " + String(s))
         var n = img_round_half_even(s * Float64(in_d[ax]))
         out_d.append(n if n > 1 else 1)
-    var mode_name = fn_text(a[_A_MODE], q[_Q_MODE_LENGTH])
+    var mode_name = fn_text(a[unsafe_offset=_A_MODE], q[unsafe_offset=_Q_MODE_LENGTH])
     var xf = image_arg32(x)
     _skimage_zoom(fields, in_d, out_d, x.dtype, xf, a, q, f, mode_name, where)
     xf.keep()
@@ -578,16 +578,16 @@ def _rescale(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
 def _zoom(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_img_zoom` (:609-631)."""
     var where = _ndi_where("zoom")
-    var order = _scipy_order(q[_Q_ORDER], 0, where)
+    var order = _scipy_order(q[unsafe_offset=_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
     var in_d = x.dims.copy()
     var rank = len(in_d)
-    var zooms = _reals(q[_Q_L1_FORM], f[_F_L1], fn_numbers(a[_A_L1], q[_Q_N1]), rank, "zoom", where)
-    var mode = q[_Q_MODE]
-    var cval = f[_F_CVAL]
-    var prefilter = q[_Q_PREFILTER] != 0
-    var grid = q[_Q_GRID] != 0
+    var zooms = _reals(q[unsafe_offset=_Q_L1_FORM], f[unsafe_offset=_F_L1], fn_numbers(a[unsafe_offset=_A_L1], q[unsafe_offset=_Q_N1]), rank, "zoom", where)
+    var mode = q[unsafe_offset=_Q_MODE]
+    var cval = f[unsafe_offset=_F_CVAL]
+    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
+    var grid = q[unsafe_offset=_Q_GRID] != 0
     var out_d = img_zoom_out_dims(in_d, zooms, where)
     var ints = img_zoom_ints(in_d, out_d, order, mode, grid, prefilter)
     var floats = img_zoom_floats(cval)
@@ -601,7 +601,7 @@ def _zoom(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
 def _map_coordinates(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_img_map_coordinates` (:634-666)."""
     var where = _ndi_where("map_coordinates")
-    var order = _scipy_order(q[_Q_ORDER], 0, where)
+    var order = _scipy_order(q[unsafe_offset=_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
     var c = fn_array(a, q, _A_COORDS, _Q_C, _Q_C_DTYPE)
@@ -616,9 +616,9 @@ def _map_coordinates(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64
     for k in range(1, c.rank()):  # small-loop(the coordinates' rank)
         out_shape.append(c.dims[k])
     var npts = img_count(out_shape, len(out_shape))
-    var mode = q[_Q_MODE]
-    var cval = f[_F_CVAL]
-    var prefilter = q[_Q_PREFILTER] != 0
+    var mode = q[unsafe_offset=_Q_MODE]
+    var cval = f[unsafe_offset=_F_CVAL]
+    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
     var ints = img_map_ints(x.dims, npts, order, mode, prefilter)
     var xf = image_arg32(x)
     var cf = image_arg32(c)
@@ -632,20 +632,20 @@ def _map_coordinates(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64
 def _spline_filter(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
     """`_img_spline_filter` (:669-700) (spline_filter and spline_filter1d)."""
     var where = _ndi_where("spline_filter1d" if one_axis else "spline_filter")
-    var order = _scipy_order(q[_Q_ORDER], 0, where)
+    var order = _scipy_order(q[unsafe_offset=_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
     var rank = x.rank()
     var mask = (1 << rank) - 1
     if one_axis:
-        var axis = q[_Q_AXIS]
+        var axis = q[unsafe_offset=_Q_AXIS]
         if axis < -rank or axis >= rank:
             raise Error("ValueError: " + where + ": axis " + String(axis) + " is out of bounds for array of dimension "
                         + String(rank))
         if axis < 0:
             axis += rank
         mask = 1 << axis
-    var mode = q[_Q_MODE]
+    var mode = q[unsafe_offset=_Q_MODE]
     var ints = img_spline_ints(x.dims, order, mode, mask)
     var xf = image_arg32(x)
     var y = _out(fields, x.dims, where)
@@ -666,18 +666,18 @@ def _resample(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     var rank = len(in_d)
     var ch = _channel_axis(q, rank, "data", where)
     var spatial = rank - (1 if ch >= 0 else 0)
-    var cur = _reals(q[_Q_L1_FORM], f[_F_L1], fn_numbers(a[_A_L1], q[_Q_N1]), spatial, "current_spacing", where)
-    var target = _reals(q[_Q_L2_FORM], f[_F_L2], fn_numbers(a[_A_L2], q[_Q_N2]), spatial, "new_spacing", where)
+    var cur = _reals(q[unsafe_offset=_Q_L1_FORM], f[unsafe_offset=_F_L1], fn_numbers(a[unsafe_offset=_A_L1], q[unsafe_offset=_Q_N1]), spatial, "current_spacing", where)
+    var target = _reals(q[unsafe_offset=_Q_L2_FORM], f[unsafe_offset=_F_L2], fn_numbers(a[unsafe_offset=_A_L2], q[unsafe_offset=_Q_N2]), spatial, "new_spacing", where)
     for k in range(spatial):  # small-loop(the spatial axes)
         if not (cur[k] > Float64(0)) or not (target[k] > Float64(0)):
             raise Error("ValueError: " + where + ": spacings must be positive")
-    var is_seg = q[_Q_IS_SEG] != 0
-    var order = q[_Q_ORDER]
-    var order_z = q[_Q_ORDER_Z]
+    var is_seg = q[unsafe_offset=_Q_IS_SEG] != 0
+    var order = q[unsafe_offset=_Q_ORDER]
+    var order_z = q[unsafe_offset=_Q_ORDER_Z]
     if order < 0 or order > 5 or order_z < 0 or order_z > 5:
         raise Error("ValueError: " + where + ": order and order_z must be in 0..5, got " + String(order) + " and "
                     + String(order_z))
-    var thr = f[_F_THR]
+    var thr = f[unsafe_offset=_F_THR]
     var sp = List[Int]()
     for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         if k != ch:
@@ -688,7 +688,7 @@ def _resample(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     # force_separate_z: its absent-value flag, then Python's bool() of the value (a float 0.5 is True; audit P3-F4:
     # the lane packed the value as an int, truncating it, and read -1 as None)
     var forced_given = fn_given(q, _Q_FORCE_Z_GIVEN)
-    var forced = forced_given and f[_F_FORCE_Z] != Float64(0)
+    var forced = forced_given and f[unsafe_offset=_F_FORCE_Z] != Float64(0)
     var z = img_separate_z(forced_given, forced, cur, target, thr, spatial)
     var sep = z >= 0
     var xf = image_arg32(x)
@@ -771,8 +771,8 @@ def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var a = FnIntPtr(unsafe_from_address=aa)
         # lane w912: an array lent on the device is answered there, unless the caller gave `output`, or (lane w912a: float64
         # points on the host beside lent coordinates) the answer is widened to float64 on the host (`_like_input`)
-        var fields = _fields((on_device(q[_Q_X_DTYPE]) or on_device(q[_Q_C_DTYPE])) and a[_A_OUTPUT] == 0
-                             and q[_Q_X_DTYPE] != FN_F64)
+        var fields = _fields((on_device(q[unsafe_offset=_Q_X_DTYPE]) or on_device(q[unsafe_offset=_Q_C_DTYPE])) and a[unsafe_offset=_A_OUTPUT] == 0
+                             and q[unsafe_offset=_Q_X_DTYPE] != FN_F64)
         var f = FnF64Ptr(unsafe_from_address=ff)
         if operation == IMAGE_FN_RESIZE:
             _resize(fields, a, q, f)
@@ -790,7 +790,7 @@ def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _resample(fields, a, q, f)
         else:
             raise Error("RuntimeError: unknown image function " + String(operation))
-        if a[_A_OUTPUT] != 0:
+        if a[unsafe_offset=_A_OUTPUT] != 0:
             ndi_land(fields.fields.fields, "out", fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9),
                      "RuntimeError: output shape not correct")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()

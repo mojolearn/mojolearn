@@ -42,29 +42,29 @@ def k_fold_chunks(src: WP64, stride: Int32, k: Int32, lens: WPI, li: Int32, part
         return
     var j = t // cc
     var c = t % cc
-    var n = Int(lens[Int(li)])
+    var n = Int(lens[unsafe_offset=Int(li)])
     if c >= fold_chunks(n):
         return
-    parts[j * cc + c] = chunk_fold(src + j * Int(stride), n, c)
+    parts[unsafe_offset=j * cc + c] = chunk_fold(src.unsafe_offset(j * Int(stride)), n, c)
 
 
 def k_fold_totals(parts: WP64, k: Int32, lens: WPI, li: Int32, cap_chunks: Int32, dst: WP64, dst_off: Int32):
     var j = _tid()
     if j >= Int(k):
         return
-    var n = Int(lens[Int(li)])
+    var n = Int(lens[unsafe_offset=Int(li)])
     if n <= 0:
-        dst[Int(dst_off) + j] = D64_ZERO  # causal/common.mojo fixed_sum: 0.0 for no terms
+        dst[unsafe_offset=Int(dst_off) + j] = D64_ZERO  # causal/common.mojo fixed_sum: 0.0 for no terms
         return
-    dst[Int(dst_off) + j] = totals_fold(parts + j * Int(cap_chunks), fold_chunks(n))
+    dst[unsafe_offset=Int(dst_off) + j] = totals_fold(parts.unsafe_offset(j * Int(cap_chunks)), fold_chunks(n))
 
 
 def k_fold_offsets(parts: WP64, k: Int32, lens: WPI, li: Int32, cap_chunks: Int32, offs: WP64):
     var j = _tid()
     if j >= Int(k):
         return
-    var n = Int(lens[Int(li)])
-    offsets_fold(parts + j * Int(cap_chunks), fold_chunks(n), offs + j * Int(cap_chunks))
+    var n = Int(lens[unsafe_offset=Int(li)])
+    offsets_fold(parts.unsafe_offset(j * Int(cap_chunks)), fold_chunks(n), offs.unsafe_offset(j * Int(cap_chunks)))
 
 
 def k_fold_scan(src: WP64, stride: Int32, k: Int32, lens: WPI, li: Int32, offs: WP64, cap_chunks: Int32,
@@ -75,10 +75,10 @@ def k_fold_scan(src: WP64, stride: Int32, k: Int32, lens: WPI, li: Int32, offs: 
         return
     var j = t // cc
     var c = t % cc
-    var n = Int(lens[Int(li)])
+    var n = Int(lens[unsafe_offset=Int(li)])
     if n <= 0 or c >= fold_chunks(n):
         return
-    chunk_scan(src + j * Int(stride), n, c, offs[j * cc + c], dst + j * Int(stride))
+    chunk_scan(src.unsafe_offset(j * Int(stride)), n, c, offs[unsafe_offset=j * cc + c], dst.unsafe_offset(j * Int(stride)))
 
 
 def dev_sums(ctx: DeviceContext, mut src: DeviceBuffer[DType.uint64], stride: Int, k: Int,
@@ -129,34 +129,34 @@ def k_iscan_chunks(vals: WPI, lens: WPI, li: Int32, parts: WPI, cap_chunks: Int3
     var c = _tid()
     if c >= Int(cap_chunks):
         return
-    var n = Int(lens[Int(li)])
+    var n = Int(lens[unsafe_offset=Int(li)])
     var acc = Int64(0)
     for i in range(c * FOLD_CHUNK, min(n, (c + 1) * FOLD_CHUNK)):  # the chunk's words
-        acc += vals[i]
-    parts[c] = acc
+        acc += vals[unsafe_offset=i]
+    parts[unsafe_offset=c] = acc
 
 
 def k_iscan_offsets(parts: WPI, lens: WPI, li: Int32, out_slot: Int32, cap_chunks: Int32):
     if _tid() != 0:
         return
-    var n = Int(lens[Int(li)])
+    var n = Int(lens[unsafe_offset=Int(li)])
     var running = Int64(0)
     for c in range(fold_chunks(n)):  # small-loop(the chunk offsets, integers)
-        var here = parts[c]
-        parts[c] = running
+        var here = parts[unsafe_offset=c]
+        parts[unsafe_offset=c] = running
         running += here
-    lens[Int(out_slot)] = running
+    lens[unsafe_offset=Int(out_slot)] = running
 
 
 def k_iscan_write(vals: WPI, lens: WPI, li: Int32, parts: WPI, ex: WPI, cap_chunks: Int32):
     var c = _tid()
     if c >= Int(cap_chunks):
         return
-    var n = Int(lens[Int(li)])
-    var acc = parts[c]
+    var n = Int(lens[unsafe_offset=Int(li)])
+    var acc = parts[unsafe_offset=c]
     for i in range(c * FOLD_CHUNK, min(n, (c + 1) * FOLD_CHUNK)):  # the chunk's words
-        ex[i] = acc
-        acc += vals[i]
+        ex[unsafe_offset=i] = acc
+        acc += vals[unsafe_offset=i]
 
 
 def dev_iscan(ctx: DeviceContext, mut vals: DeviceBuffer[DType.int64], mut lens: DeviceBuffer[DType.int64],

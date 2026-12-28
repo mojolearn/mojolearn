@@ -52,7 +52,7 @@ def meta_fitted_copy_late(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_
     if meta_holds_states(src.family):
         var entry = EntryRef(member_late_entry(META_WALK_COPY_LATE_KEY,
             String("fitted copy of an estimator that holds estimators")), 0)
-        var addresses: List[Int] = [Int(UnsafePointer(to=src)), Int(UnsafePointer(to=dst))]
+        var addresses: List[Int] = [Int(Pointer(to=src)), Int(Pointer(to=dst))]
         var ints: List[Int] = [src_state, dst_state]
         _ = entry_ref_call(entry, META_WALK_COPY_OP, addresses, ints, List[Float64]())
         _ = src  # read through its address above

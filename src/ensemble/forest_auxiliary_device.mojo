@@ -106,24 +106,24 @@ def _path_count_kernel(leaf_of: AuxI32, parent: AuxI32, first: AuxI32, counts: A
     if r < Int(rows):
         var n = 0
         for t in range(Int(trees)):
-            n += forest_path_length(parent, Int(first[t]), Int(leaf_of[r * Int(trees) + t]))
-        counts[r] = Int32(n)
+            n += forest_path_length(parent, Int(first[unsafe_offset=t]), Int(leaf_of[unsafe_offset=r * Int(trees) + t]))
+        counts[unsafe_offset=r] = Int32(n)
 
 
 def _path_widen_kernel(src: AuxI32, dst: AuxI64, n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
-        dst[i] = Int64(src[i])
+        dst[unsafe_offset=i] = Int64(src[unsafe_offset=i])
 
 
 def _path_fill_kernel(leaf_of: AuxI32, parent: AuxI32, first: AuxI32, starts: AuxI64, columns: AuxI64, rows: Int32,
                       trees: Int32):
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r < Int(rows):
-        var at = Int(starts[r])
+        var at = Int(starts[unsafe_offset=r])
         for t in range(Int(trees)):
-            var lo = Int(first[t])
-            var leaf = Int(leaf_of[r * Int(trees) + t])
+            var lo = Int(first[unsafe_offset=t])
+            var leaf = Int(leaf_of[unsafe_offset=r * Int(trees) + t])
             var depth = forest_path_length(parent, lo, leaf)
             forest_path_write(parent, lo, leaf, depth, columns, at)
             at += depth
@@ -188,7 +188,7 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
         ctx.enqueue_copy(dst_ptr=AuxI64(unsafe_from_address=starts), src_buf=dstarts)
     else:
         var starts_host = AuxI64(unsafe_from_address=starts)
-        var nnz = Int(starts_host[rows])
+        var nnz = Int(starts_host[unsafe_offset=rows])
         var dcols = ctx.enqueue_create_buffer[DType.int64](max(nnz, 1))
         ctx.enqueue_copy(dst_buf=dstarts, src_ptr=starts_host)
         ctx.enqueue_function[_path_fill_kernel](did.unsafe_ptr(), dparent.unsafe_ptr(), doff.unsafe_ptr(),
@@ -217,7 +217,7 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
 def _log_proba_kernel(values: MutPointer[UInt64, MutAnyOrigin], n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
-        values[i] = forest_log_word(values[i])
+        values[unsafe_offset=i] = forest_log_word(values[unsafe_offset=i])
 
 
 def forest_log_proba_device(buf: Int, n: Int) raises:
@@ -401,7 +401,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     var valid = Int(stats[0])
     if valid == 0:
         raise Error("no sample was out of bag for any tree, so there is no OOB score to report")
-    MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=score)[0] = words[4]
+    MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=score)[unsafe_offset=0] = words[4]
     _ = doff^
     _ = dcol^
     _ = dthr^

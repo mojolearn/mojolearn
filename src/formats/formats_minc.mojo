@@ -272,12 +272,12 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
                 var c = min(max(v, dmin), dmax)
                 # contraction census (closure$_volume::task 1/0): the pinned product, then the add (numpy's
                 # clip * slope + inter); one instruction, the loop scatters to e and is not vectorized
-                var y = pinned_mul_f64(c, _F64P(unsafe_from_address=slopes_at)[s])
-                v = y + _F64P(unsafe_from_address=inters_at)[s]
+                var y = pinned_mul_f64(c, _F64P(unsafe_from_address=slopes_at)[unsafe_offset=s])
+                v = y + _F64P(unsafe_from_address=inters_at)[unsafe_offset=s]
             if wide:
-                _F64P(unsafe_from_address=dst)[e] = v
+                _F64P(unsafe_from_address=dst)[unsafe_offset=e] = v
             else:
-                _F32P(unsafe_from_address=dst)[e] = Float32(v)
+                _F32P(unsafe_from_address=dst)[unsafe_offset=e] = Float32(v)
 
     host_parallelize(task, tasks)
     _ = m.slopes.unsafe_ptr()

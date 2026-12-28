@@ -925,25 +925,25 @@ def _kalman_into(
             var b_rd = bid * rd
             var b_rd2 = bid * rd2
             for i in range(rd2):
-                l_RQR[i] = ftz(RQR_all_p[b_rd2 + i])
-                l_T[i] = ftz(T_all_p[b_rd2 + i])
-                l_P[i] = ftz(P_all_p[b_rd2 + i])
+                l_RQR[i] = ftz(RQR_all_p[unsafe_offset=b_rd2 + i])
+                l_T[i] = ftz(T_all_p[unsafe_offset=b_rd2 + i])
+                l_P[i] = ftz(P_all_p[unsafe_offset=b_rd2 + i])
             for i in range(rd):
-                l_alpha[i] = ftz(alpha_all_p[b_rd + i])
+                l_alpha[i] = ftz(alpha_all_p[unsafe_offset=b_rd + i])
             var b_sum_logFs = Float32(0.0)
             var b_ll_s2 = Float32(0.0)
             var n_obs_ll = 0
             var info = Int32(0)
             var b_ys = bid * nobs
-            var mu = ftz(mu_p[bid]) if k_trend != 0 else Float32(0.0)
+            var mu = ftz(mu_p[unsafe_offset=bid]) if k_trend != 0 else Float32(0.0)
             for it in range(nobs):
                 # 1. v = y - Z*alpha
                 var pred = Float32(0.0)
                 if has_exog:
-                    pred = ftz(pred + ftz(obs_p[b_ys + it]))
+                    pred = ftz(pred + ftz(obs_p[unsafe_offset=b_ys + it]))
                 pred = ftz(pred + l_alpha[0])
-                pred_p[b_ys + it] = pred
-                var yt = ftz(ys_p[b_ys + it])
+                pred_p[unsafe_offset=b_ys + it] = pred
+                var yt = ftz(ys_p[unsafe_offset=b_ys + it])
                 var vs_it = ftz(yt - pred)
                 # 2. F = Z*P*Z'
                 var _Fs = l_P[0]
@@ -979,15 +979,15 @@ def _kalman_into(
             b_ll_s2 = ftz(b_ll_s2 / n_obs_ll_f)
             var inner = ftz(b_ll_s2 + AH_LOG_2PI)
             var tot = ftz(identical_mul_add(n_obs_ll_f, inner, b_sum_logFs))
-            loglike_p[bid] = ftz(Float32(-0.5) * tot)
-            info1_p[bid] = info
+            loglike_p[unsafe_offset=bid] = ftz(Float32(-0.5) * tot)
+            info1_p[unsafe_offset=bid] = info
             var b_fc = bid * fc_steps
             for it in range(fc_steps):
                 var pred = Float32(0.0)
                 if has_exog:
-                    pred = ftz(pred + ftz(obs_fut_p[b_fc + it]))
+                    pred = ftz(pred + ftz(obs_fut_p[unsafe_offset=b_fc + it]))
                 pred = ftz(pred + l_alpha[0])
-                fc_p[b_fc + it] = pred
+                fc_p[unsafe_offset=b_fc + it] = pred
                 _mv(rd, Float32(1.0), l_T, l_alpha, l_v)
                 for i in range(rd):
                     l_alpha[i] = l_v[i]
@@ -1053,8 +1053,8 @@ def _css_at(
                 bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
                 order_kf.Q, order_kf.s, order_kf.k, n_exog,
             )
-            ll_p[bid] = r[0]
-            s2_p[bid] = r[1]
+            ll_p[unsafe_offset=bid] = r[0]
+            s2_p[unsafe_offset=bid] = r[1]
 
     if tasks <= 1:
         _css_series(0)
@@ -1133,9 +1133,9 @@ def _eval_batch[CSS: Bool = False](
         var perts_at = perts.unsafe_ptr()
         var failed_at = failed.unsafe_ptr()
         var errors_at = errors.unsafe_ptr()
-        var y_at = UnsafePointer(to=y_kf)
-        var ex_at = UnsafePointer(to=exog_kf)
-        var xin_at = UnsafePointer(to=xin)
+        var y_at = Pointer(to=y_kf)
+        var ex_at = Pointer(to=exog_kf)
+        var xin_at = Pointer(to=xin)
         var works_at = works.unsafe_ptr()
 
         def _pass(i: Int) {imm perts_at, imm failed_at, imm errors_at, imm y_at, imm ex_at, imm xin_at,
@@ -1146,10 +1146,10 @@ def _eval_batch[CSS: Bool = False](
                     var idx = N * bid + i
                     x_one[idx] = ftz(ftz(xin_at[][idx]) + h)
                 # pass i's own kept workspace (lane design-choices, decision 3)
-                perts_at[i] = _loglike_packed[CSS](y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one, works_at[i])
+                perts_at[unsafe_offset=i] = _loglike_packed[CSS](y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one, works_at[unsafe_offset=i])
             except error:
-                failed_at[i] = 1
-                errors_at[i] = String(error)
+                failed_at[unsafe_offset=i] = 1
+                errors_at[unsafe_offset=i] = String(error)
 
         host_parallelize(_pass, N, N * batch_size * series_work)  # one pass over every series a parameter
         for i in range(N):  # the earliest pass's refusal, as the serial walk raised it

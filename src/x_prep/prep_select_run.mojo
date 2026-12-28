@@ -191,7 +191,7 @@ def mi_int_words(arena: Int, offset: Int, count: Int) -> List[Int]:
     var src = SEL_I32P(unsafe_from_address=arena)
     var out = List[Int](capacity=max(count, 0))
     for i in range(count):  # driver-loop: over the class counts (class count)
-        out.append(Int(src[offset + i]))
+        out.append(Int(src[unsafe_offset=offset + i]))
     return out^
 
 
@@ -333,9 +333,9 @@ def mi_scatter(arena: Int, staged: MiStaged, cont: List[Int], disc: List[Int], d
     var src = SEL_F32P(unsafe_from_address=arena)
     var out = SEL_F32P(unsafe_from_address=dst)
     for i in range(len(cont)):  # driver-loop: scatters the scores to their columns (continuous feature count)
-        out[cont[i]] = src[staged.outc + i]
+        out[unsafe_offset=cont[i]] = src[unsafe_offset=staged.outc + i]
     for i in range(len(disc)):  # driver-loop: scatters the scores to their columns (discrete feature count)
-        out[disc[i]] = src[staged.outd + i]
+        out[unsafe_offset=disc[i]] = src[unsafe_offset=staged.outd + i]
 
 
 # ---------------------------------------------------------------- RFE
@@ -529,8 +529,8 @@ def _rfe_bayes_sigma(plan: MemberPlan, mut call: MemberCall, m: Int, mut rows: I
     if not call.dst.dense_host(MEMBER_F64) or call.dst.rows * call.dst.cols < 3:
         raise Error("ValueError: mojolearn: RFE: a BayesianRidge member's scalars are [intercept, alpha_, lambda_, n_iter]")
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
-    var alpha = scalars[1]
-    var lam = scalars[2]
+    var alpha = scalars[unsafe_offset=1]
+    var lam = scalars[unsafe_offset=2]
     call.block = _XL_BLOCK_FACTOR
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var view = call.dst
@@ -630,7 +630,7 @@ def _rfe_round_fit(plan: RfeFitPlan, member: MemberPlan, block: Int, nsup: Int, 
                                        plan.squared, notices, rows, plan.extras, columns, plan.hops)
         if plan.step_score_at != 0:
             var score = MutPointer[RfeStepScore, MutUntrackedOrigin](unsafe_from_address=plan.step_score_at)[]
-            result.step_scores.append(score(plan.step_context, Int(UnsafePointer(to=member)), call.state,
+            result.step_scores.append(score(plan.step_context, Int(Pointer(to=member)), call.state,
                                             Int(feat.unsafe_ptr()), nsup))
             result.step_columns.append(feat.copy())
     finally:

@@ -214,18 +214,18 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], count: Int) raises -> 
     """A new state holding the parameter words (built here, outside the store's lock; a default state is unfitted
     with no resident handle and no starting centers)."""
     var state = KMeansMemberSlot()
-    state.clusters = Int(words[0])
-    state.init = Int(words[1])
-    state.restarts = Int(words[2])
-    state.iterations = Int(words[3])
-    state.tolerance = words[4]
-    state.seed = Int(bitcast[DType.int64](words[5]))
-    state.metric = Int(words[6])
-    state.oversampling = words[7]
+    state.clusters = Int(words[unsafe_offset=0])
+    state.init = Int(words[unsafe_offset=1])
+    state.restarts = Int(words[unsafe_offset=2])
+    state.iterations = Int(words[unsafe_offset=3])
+    state.tolerance = words[unsafe_offset=4]
+    state.seed = Int(bitcast[DType.int64](words[unsafe_offset=5]))
+    state.metric = Int(words[unsafe_offset=6])
+    state.oversampling = words[unsafe_offset=7]
     if state.init == _INIT_START and count > _WORDS:
-        state.start_given = words[8] != 0.0
-        state.start_rows = Int(words[9])
-        state.start_cols = Int(words[10])
+        state.start_given = words[unsafe_offset=8] != 0.0
+        state.start_rows = Int(words[unsafe_offset=9])
+        state.start_cols = Int(words[unsafe_offset=10])
         state.start = member_words_take_f32(Int(words), _START_AT, state.start_rows * state.start_cols)
     return _STORE.mint(state^)
 
@@ -264,14 +264,14 @@ def _handle_publish(slot: _Slot, handle: Int):
     """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a query that finds
     it reads it with ACQUIRE, `_handle_seen`, so the handle is never seen before what was written ahead of it)."""
     Atomic.store[ordering=Ordering.RELEASE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle))), Int64(handle))
 
 
 @always_inline
 def _handle_seen(slot: _Slot) -> Int:
     """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per query into a local."""
     return Int(Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].handle)))))
 
 
 def _fold(call: _Call) raises -> KMeansFoldStore:
@@ -571,7 +571,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=4, fill=0.0)
         for i in range(4):  # driver-loop: four scalar words
-            slot[].scalars[i] = source[i]
+            slot[].scalars[i] = source[unsafe_offset=i]
     elif call[].block == _BLOCK_LABELS:
         var count = call[].x.rows * call[].x.cols
         # a state that holds no labels (an import without them) exports the block empty: its SAVE walk carries it
@@ -757,17 +757,17 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a KMeans member takes eight parameters (n_clusters, init, n_init, max_iter,"
                 + " tol, random_state, metric, oversampling_factor)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if words[0] < 1.0:
-            raise Error("ValueError: n_clusters must be at least 1, got " + String(Int(words[0])))
+        if words[unsafe_offset=0] < 1.0:
+            raise Error("ValueError: n_clusters must be at least 1, got " + String(Int(words[unsafe_offset=0])))
         # init and metric codes pass to the kernel as the estimator's own door
         # passes them (an integer `init` / `metric` is the kernel's code, its
         # names are refused at UNPACK: bindings/kmeans_native_unpack.mojo);
         # public adapter, wave 4: the member was brought to the door's rule.
         var want = _WORDS
-        if words[1] == Float64(_INIT_START):
+        if words[unsafe_offset=1] == Float64(_INIT_START):
             if call[].param_count < _START_AT:
                 raise Error("member ABI: explicit KMeans starting centers need their given, rows and columns words")
-            want = _START_AT + member_words_f32_slots(Int(words[9]) * Int(words[10]))
+            want = _START_AT + member_words_f32_slots(Int(words[unsafe_offset=9]) * Int(words[unsafe_offset=10]))
         if call[].param_count != want:
             raise Error("member ABI: this KMeans member takes " + String(want) + " parameter words, got "
                 + String(call[].param_count))
@@ -786,7 +786,7 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             clusters = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].clusters
         elif call[].params and call[].param_count >= _WORDS:
-            clusters = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+            clusters = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
         call[].out_cols = clusters if call[].flags == MEMBER_OP_TRANSFORM else 1
         call[].classes = 0
         # predict: int32 cluster ids; transform: float32 distances.

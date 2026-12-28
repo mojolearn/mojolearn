@@ -30,7 +30,7 @@ def nn_reduce_leaf[LEAF: Int, SQUARE: Bool](x: _FP, n: Int, leaf: Int) -> Float3
     var value = Float32(0.0)
     var first = leaf * LEAF
     for i in range(first, min(n, first + LEAF)):
-        var term = ftz(x[i])
+        var term = ftz(x[unsafe_offset=i])
         comptime if SQUARE:
             term = ftz(identical_mul(term, term))
         value = ftz(ftz(value) + term)

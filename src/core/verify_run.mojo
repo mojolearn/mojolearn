@@ -726,7 +726,7 @@ struct _LentArrays(Movable):
         self.at = List[Int]()
         self.tensors = List[List[Int64]]()
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         for i in range(len(self.handles)):  # small-loop(the call's device arrays: one or two)
             try:
                 seam_verify_lend(0, 0, self.handles[i], MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
@@ -970,7 +970,7 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
         for f in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
             if fields[f].name == name and fields[f].dtype == MEMBER_I64 and len(fields[f].data) >= 16:
                 var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[f].data.unsafe_ptr()))
-                var state = Int(words[1])
+                var state = Int(words[unsafe_offset=1])
                 if state != 0:
                     made.append(state)
                 break
@@ -1673,9 +1673,9 @@ def _csr_words_of(base: Int, count: Int, shape: List[Int64], key: String) raises
         raise Error("RuntimeError: " + _WORDS + "the CSR array '" + key + "' has no [rows, cols] or no header "
             + "(an internal error: the tables of this build disagree; please report it)")
     var head = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=base)
-    var nnz = Int(head[0])
-    var value_dtype = Int(head[1])
-    var index_dtype = Int(head[2])
+    var nnz = Int(head[unsafe_offset=0])
+    var value_dtype = Int(head[unsafe_offset=1])
+    var index_dtype = Int(head[unsafe_offset=2])
     var vw = 4 if value_dtype == MEMBER_F32 else 8
     var iw = 4 if index_dtype == MEMBER_I32 else 8
     var rows = Int(shape[0])
@@ -1694,8 +1694,8 @@ def _bump_csr(mut bytes: List[UInt8], bump: Int) -> Bool:
     if len(bytes) < VERIFY_CSR_HEAD:
         return False
     var head = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    var nnz = Int(head[0])
-    var value_dtype = Int(head[1])
+    var nnz = Int(head[unsafe_offset=0])
+    var value_dtype = Int(head[unsafe_offset=1])
     var vw = 4 if value_dtype == MEMBER_F32 else 8
     if nnz <= 0 or len(bytes) < VERIFY_CSR_HEAD + nnz * vw:
         return False
@@ -1713,13 +1713,13 @@ def _dlpack_element(bytes: List[UInt8]) -> Int:
     header."""
     if len(bytes) < VERIFY_DLPACK_HEAD:
         return -1
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0]) & 255
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[unsafe_offset=0]) & 255
 
 
 def _dlpack_read_only(bytes: List[UInt8]) -> Bool:
     """Lane w701: whether a VERIFY_ARRAY_DLPACK array is handed as a tensor its producer marked read-only (the header
     word's VERIFY_DLPACK_READ_ONLY; `_dlpack_element` read the header before)."""
-    return (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0])
+    return (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[unsafe_offset=0])
             & VERIFY_DLPACK_READ_ONLY) != 0
 
 
@@ -1865,7 +1865,7 @@ def _ramp_bytes(shape: List[Int64], j: Int) -> List[UInt8]:
     var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for k in range(count):  # small-loop(a fixture's elements: tens; the packaged MobileNet's image 150,528, once a run)
         var v = Float32(((k * 37 + j * 11) % 17) - 8) / Float32(256.0)
-        words[k] = v + Float32(1.0) if j == 0 else v
+        words[unsafe_offset=k] = v + Float32(1.0) if j == 0 else v
     return bytes^
 
 
@@ -2573,9 +2573,9 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
                     continue
                 var at = Int(done.kept[f].data.unsafe_ptr())
                 if done.kept[f].dtype == MEMBER_I64 and len(done.kept[f].data) >= 8 * (item + 1):
-                    word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[item])
+                    word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=item])
                 elif done.kept[f].dtype == MEMBER_I32 and len(done.kept[f].data) >= 4 * (item + 1):
-                    word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[item])
+                    word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=item])
                 _ = len(done.kept[f].data)  # read through `at` above
                 break
             outs.append(word)
@@ -2943,7 +2943,7 @@ def _field_f64(f: ResultArray) raises -> List[Float64]:
                 + " bytes for " + String(n) + " ticks")
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(f.data.unsafe_ptr()))
         for i in range(n):  # small-loop(one judged field's elements: a case states at most 4,096)
-            out.append(words[i].cast[DType.float64]())
+            out.append(words[unsafe_offset=i].cast[DType.float64]())
         _ = len(f.data)  # read through `words` above
         return out^
     out = List[Float64](length=n, fill=0.0)
@@ -3102,18 +3102,18 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
         for i in range(n):  # small-loop(the oracle's values: a few)
             var got = Float64(0.0)
             if dtype == MEMBER_F32:
-                got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=p)[i].cast[DType.float64]()
+                got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=p)[unsafe_offset=i].cast[DType.float64]()
             elif dtype == MEMBER_F64:
-                got = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=p)[i]
+                got = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=p)[unsafe_offset=i]
             elif dtype == MEMBER_F16:
                 var half = UInt16(fields[k].data[2 * i]) | (UInt16(fields[k].data[2 * i + 1]) << 8)
                 got = bitcast[DType.float16](half).cast[DType.float64]()
             elif dtype == MEMBER_I32:
-                got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p)[i]))
+                got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p)[unsafe_offset=i]))
             elif width == 1:
                 got = Float64(Int(fields[k].data[i]))
             else:
-                got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p)[i]))
+                got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p)[unsafe_offset=i]))
             var want = lane.expect_values[at + i]
             if lane.tamper_answer and e == 0 and i == 0:
                 want = _moved(want, tol)
@@ -3648,14 +3648,14 @@ def _peer_side(job: _PeerJob):
         port = _peer_port(job.server, job.stop_at)
         _peer_run(the_lane, the_held, port)  # (every state it made freed on this thread, lane w110a)
     except error:
-        said[1] = String(error)
+        said[unsafe_offset=1] = String(error)
         if port > 0:
             _peer_knock(port)
 
 
 def _peer_thread_main(arg: Int) abi("C") -> Int:
     """The loopback peer's own thread (`_run_with_peer`)."""
-    _peer_side(UnsafePointer[_PeerJob, MutAnyOrigin](unsafe_from_address=arg)[])
+    _peer_side(Pointer[_PeerJob, MutAnyOrigin](unsafe_from_address=arg)[])
     return 0
 
 
@@ -3685,8 +3685,8 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     var stop = List[Int64](length=1, fill=Int64(0))  # the stop word (the peer frees its own states: `_peer_run`)
     var words_at = Int(words.unsafe_ptr())
     var stop_at = Int(stop.unsafe_ptr())
-    var lane_at = Int(UnsafePointer(to=lane))
-    var held_at = Int(UnsafePointer(to=held))
+    var lane_at = Int(Pointer(to=lane))
+    var held_at = Int(Pointer(to=held))
 
     # lane fix-locks (2026-12-10): the two sides MUST run at once (the call waits for the peer's connection), so the
     # peer gets its OWN thread and the call runs on this one. They were the two tasks of `host_parallelize(task, 2)`,
@@ -3696,10 +3696,10 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     # refused). A thread of its own runs whatever the budget; nothing else changes (the same two bodies, the same stop
     # word, the same knock). Once per loopback lane run.
     var peer = _PeerJob(server, stop_at, words_at, lane_at, held_at)
-    var peer_at = Int(UnsafePointer(to=peer))
+    var peer_at = Int(Pointer(to=peer))
     var tid = List[Int64](length=1, fill=Int64(0))
     var start: _PeerThreadMain = _peer_thread_main
-    var code = UnsafePointer(to=start).bitcast[Int]()[]
+    var code = Pointer(to=start).unsafe_bitcast[Int]()[]
     _ = start
     # lane fix-locks audit: the peer's thread gets an explicit stack (_PEER_STACK_BYTES). A thread started with no
     # attributes gets the platform default, which on macOS is 512 KiB for a secondary thread: the peer makes a Worker
@@ -3727,7 +3727,7 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         swap(got_name, done.name)
         swap(got_digest, done.digest)
     except error:
-        said[0] = String(error)
+        said[unsafe_offset=0] = String(error)
         Atomic.store[ordering=Ordering.RELEASE](
             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
     _ = external_call["pthread_join", c_int](Int(tid[0]), 0)
@@ -3885,7 +3885,7 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
             if state_out and len(field.data) >= 8:
                 # a STATE output: the handle the lane owns (its digest, when digested, the state's)
                 made.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
-                    field.data.unsafe_ptr()))[len(field.data) // 8 - 1]))
+                    field.data.unsafe_ptr()))[unsafe_offset=len(field.data) // 8 - 1]))
                 continue
             kept.append(field.copy())
     except error:
@@ -3955,8 +3955,8 @@ def _fit_keyword_value(a: VerifyArray, at: Int) raises -> SchemaValue:
     if a.dtype == MEMBER_I32 or a.dtype == MEMBER_I64:
         var exact = List[Int64](capacity=count)
         for k in range(count):  # small-loop(one keyword array's elements, once per call)
-            var v = (Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k]) if a.dtype == MEMBER_I32
-                     else MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k])
+            var v = (Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k]) if a.dtype == MEMBER_I32
+                     else MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k])
             exact.append(v)
             views.append(Float64(v))
         var whole: SchemaValue
@@ -3970,8 +3970,8 @@ def _fit_keyword_value(a: VerifyArray, at: Int) raises -> SchemaValue:
         raise Error("RuntimeError: " + _WORDS + "the fit's keyword array '" + a.key + "' has dtype " + String(a.dtype)
             + ": a fit keyword array is float32, float64, int32 or int64")
     for k in range(count):  # small-loop(one keyword array's elements, once per call)
-        views.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[k]) if a.dtype == MEMBER_F32
-                     else MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[k])
+        views.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k]) if a.dtype == MEMBER_F32
+                     else MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k])
     return SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
 
 
@@ -5058,9 +5058,9 @@ def _bump_bytes(mut bytes: List[UInt8], width: Int, bump: Int = 1, dtype: Int = 
     if dtype == MEMBER_F32 or dtype == 11:  # F32, C64 (float32 pairs)
         var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(len(bytes) // 4):  # small-loop(a light fixture's words: tens)
-            var e = (w[i] >> 23) & UInt32(0xFF)
+            var e = (w[unsafe_offset=i] >> 23) & UInt32(0xFF)
             if e != UInt32(0) and e != UInt32(0xFF):
-                w[i] += UInt32(bump)
+                w[unsafe_offset=i] += UInt32(bump)
                 _ = len(bytes)
                 return
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[] = Float32(bump)
@@ -5069,9 +5069,9 @@ def _bump_bytes(mut bytes: List[UInt8], width: Int, bump: Int = 1, dtype: Int = 
     if dtype == MEMBER_F64 or dtype == 12:  # F64, C128 (float64 pairs)
         var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(len(bytes) // 8):  # small-loop(a light fixture's words: tens)
-            var e = (w[i] >> 52) & UInt64(0x7FF)
+            var e = (w[unsafe_offset=i] >> 52) & UInt64(0x7FF)
             if e != UInt64(0) and e != UInt64(0x7FF):
-                w[i] += UInt64(bump)
+                w[unsafe_offset=i] += UInt64(bump)
                 _ = len(bytes)
                 return
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(bump)
@@ -5425,7 +5425,7 @@ def _function_state(name: String, keys: List[String], values: List[SchemaValue],
             var n = field.count() if field.rank > 0 else 1
             if state_out and n >= 1 and len(field.data) >= 8 * n:
                 var at = 1 if (n == 2 and o_state) else 0
-                made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))[at])
+                made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))[unsafe_offset=at])
                 seen = ("field '" + field.name + "' dtype " + String(field.dtype) + " rank " + String(field.rank)
                     + " rows " + String(field.rows) + " cols " + String(field.cols) + " bytes " + String(len(field.data))
                     + " of " + String(len(fields)) + " fields, element " + String(at))
@@ -5972,7 +5972,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     # of a [family, handle] pair, never the last word of the field's bytes)
                     var n_words = field.count() if field.rank > 0 else 1
                     var handle_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
-                        field.data.unsafe_ptr()))[1 if n_words == 2 and len(field.data) >= 16 else 0])
+                        field.data.unsafe_ptr()))[unsafe_offset=1 if n_words == 2 and len(field.data) >= 16 else 0])
                     var after_hex = _after_digest(lane, handle_word, held, judge, judged)
                     var after_raw = after_hex.as_bytes()
                     var after_bytes = List[UInt8](capacity=max(len(after_raw), 1))
@@ -6000,7 +6000,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                         handle_scalar = True
                 if handle_scalar and len(field.data) >= 8:
                     var given = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
-                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                        field.data.unsafe_ptr()))[unsafe_offset=len(field.data) // 8 - 1])
                     var given_hex = String("none")
                     if given != 0:
                         var given_entry = member_state_find(given)
@@ -6042,7 +6042,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     # lm1b W-V3 (wired by lane integ2): a STATE output is hashed as the made state's member digest
                     # (mojolearn_member_digest), never its handle number; the state is freed after (the lane owns it)
                     var made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
-                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                        field.data.unsafe_ptr()))[unsafe_offset=len(field.data) // 8 - 1])
                     var made_family = _family_of(made)
                     var hex = String("")
                     try:
@@ -6860,7 +6860,7 @@ def _put_text(mut out: List[UInt8], text: String):
 def _put_bytes(mut out: List[UInt8], address: Int, n: Int):
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(n):  # small-loop(one light input array's bytes)
-        out.append(src[i])
+        out.append(src[unsafe_offset=i])
 
 
 def verify_input_bytes(lane: VerifyLane) raises -> List[UInt8]:

@@ -70,7 +70,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
 def _f(a: _IntP, slot: Int) -> F64P:
-    return F64P(unsafe_from_address=a[slot])
+    return F64P(unsafe_from_address=a[unsafe_offset=slot])
 
 
 @always_inline
@@ -89,7 +89,7 @@ def tv_there(q: _IntP) -> Int:
     call that was lent none."""
     var there = 0
     for slot in range(SURVIVAL_TV_ADDRESSES):  # small-loop(the request's 14 address slots)
-        if on_device(q[SURVIVAL_TV_DTYPE + slot]):
+        if on_device(q[unsafe_offset=SURVIVAL_TV_DTYPE + slot]):
             there |= 1 << slot
     return there
 
@@ -155,18 +155,18 @@ def tv_concordance_table(a: _IntP, n: Int) raises -> CoxTvTable:
 
     def take(unit: Int) {imm n, imm chunk, imm s0, imm s1, imm s2, imm d0, imm d1, imm d2, imm bp_}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            d0[i] = s0[i]
-            d1[i] = s1[i]
-            d2[i] = 1.0 if s2[i] != 0.0 else 0.0
-            if s1[i] < s0[i] or s0[i] != s0[i] or s1[i] != s1[i]:
-                bp_[0] = 1
+            d0[unsafe_offset=i] = s0[unsafe_offset=i]
+            d1[unsafe_offset=i] = s1[unsafe_offset=i]
+            d2[unsafe_offset=i] = 1.0 if s2[unsafe_offset=i] != 0.0 else 0.0
+            if s1[unsafe_offset=i] < s0[unsafe_offset=i] or s0[unsafe_offset=i] != s0[unsafe_offset=i] or s1[unsafe_offset=i] != s1[unsafe_offset=i]:
+                bp_[unsafe_offset=0] = 1
 
     if n > 0:
         host_parallelize(take, units)
     if bad[0] != 0:
         raise Error("ValueError: There exist values in the `stop_col` column that are less than the `start_col`"
             + " column (stop < start), or a NaN; each interval must end after it starts.")
-    var codes = tv_strata_codes(a[4], n)
+    var codes = tv_strata_codes(a[unsafe_offset=4], n)
     t.strata = codes[0].copy()
     t.k = codes[1]
     t.has_strata = t.k > 1
@@ -185,20 +185,20 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var f = F64P(unsafe_from_address=ff)
         var word = 0
         if operation == SURVIVAL_TV_OP_LONG:
-            to_long_format_columns(_f(a, 0), q[0], _f(a, 1), _f(a, 2))
+            to_long_format_columns(_f(a, 0), q[unsafe_offset=0], _f(a, 1), _f(a, 2))
         elif operation == SURVIVAL_TV_OP_TIMELINE:
-            var c = q[1]
-            var qv = q[3]
+            var c = q[unsafe_offset=1]
+            var qv = q[unsafe_offset=3]
             var tl = _timeline_of(a, q, f)
             var fields = tv_timeline_fields()
             par_copy64(_at(fields.alloc(0, [tl.rows, c])), _of(tl.base), tl.rows * c)
             par_copy64(_at(fields.alloc(1, [tl.rows, qv])), _of(tl.covariates), tl.rows * qv)
-            if q[9] != 0:
+            if q[unsafe_offset=9] != 0:
                 par_copy64(_at(fields.alloc(2, [tl.rows])), _of(tl.enum), tl.rows)
             _ = tl^
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_SCHOENFELD:
-            var p = q[1]
+            var p = q[unsafe_offset=1]
             var sch = _schoenfeld_of(a, q)
             var e_count = sch.count
             var fields = tv_schoenfeld_fields()
@@ -211,25 +211,25 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         elif operation == SURVIVAL_TV_OP_PH_TEST:
             survival_tv_ph_test(a, q)
         elif operation == SURVIVAL_TV_OP_PATH:
-            var r = q[0]
+            var r = q[unsafe_offset=0]
             var bounds = tv_path_bounds(_f(a, 0), _f(a, 1), r)
             var subjects = len(bounds) - 1
             survival_tv_path_check(q)
             var codes = List[Int32](length=1, fill=Int32(0))
             var strata = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
-            var has_strata = a[4] != 0
+            var has_strata = a[unsafe_offset=4] != 0
             if has_strata:
-                codes = survival_tv_path_codes(_f(a, 4), r, q[3])
+                codes = survival_tv_path_codes(_f(a, 4), r, q[unsafe_offset=3])
                 strata = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
             var fields = tv_path_fields()
-            var cum_dst = fields.alloc(0, [subjects, q[4]])
-            var surv_dst = fields.alloc(1, [subjects, q[4]])
-            tv_path_host(bounds, _f(a, 1), _f(a, 2), _f(a, 3), strata, has_strata, _f(a, 5), _f(a, 6), q[1],
-                         _f(a, 7), _f(a, 8), q[2], q[3], _f(a, 9), q[4], _at(cum_dst), _at(surv_dst))
+            var cum_dst = fields.alloc(0, [subjects, q[unsafe_offset=4]])
+            var surv_dst = fields.alloc(1, [subjects, q[unsafe_offset=4]])
+            tv_path_host(bounds, _f(a, 1), _f(a, 2), _f(a, 3), strata, has_strata, _f(a, 5), _f(a, 6), q[unsafe_offset=1],
+                         _f(a, 7), _f(a, 8), q[unsafe_offset=2], q[unsafe_offset=3], _f(a, 9), q[unsafe_offset=4], _at(cum_dst), _at(surv_dst))
             _ = len(codes)
             word = fields.mint()
         elif operation == SURVIVAL_TV_OP_CONCORDANCE:
-            _f(a, 5)[0] = tv_concordance_request(a, q[0])
+            _f(a, 5)[unsafe_offset=0] = tv_concordance_request(a, q[unsafe_offset=0])
         else:
             raise Error("RuntimeError: unknown survival time-varying operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word
@@ -241,7 +241,7 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
 
 def survival_tv_timeline_admit(q: _IntP) raises:
     """Operation 1's overwrite word, in its words (both columns' entries)."""
-    if q[10] == 0:
+    if q[unsafe_offset=10] == 0:
         raise Error("NotImplementedError: add_covariate_to_timeline: overwrite=False (lifelines adds a change to the"
             + " base column of the same NAME) has no meaning for a table given by position; give the updated values"
             + " among the change values with overwrite=True")
@@ -250,8 +250,8 @@ def survival_tv_timeline_admit(q: _IntP) raises:
 def _timeline_of(a: _IntP, q: _IntP, f: F64P) raises -> Timeline:
     """Operation 1: the split table (survival/cox_tv_long.mojo `covariate_timeline`)."""
     survival_tv_timeline_admit(q)
-    return covariate_timeline(_f(a, 0), q[0], q[1], q[4], q[5], q[6], q[7], _f(a, 1), _f(a, 2), _f(a, 3), q[2], q[3],
-                              q[8] != 0, f[0])
+    return covariate_timeline(_f(a, 0), q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], _f(a, 1), _f(a, 2), _f(a, 3), q[unsafe_offset=2], q[unsafe_offset=3],
+                              q[unsafe_offset=8] != 0, f[unsafe_offset=0])
 
 
 def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
@@ -284,18 +284,18 @@ def tv_ties(code: Int) raises -> Int:
 
 def _schoenfeld_of(a: _IntP, q: _IntP) raises -> Schoenfeld:
     """Operation 2: the residuals of the event rows, in time order."""
-    var n = q[0]
-    var p = q[1]
+    var n = q[unsafe_offset=0]
+    var p = q[unsafe_offset=1]
     var params = _copy(_f(a, 6), p)
     var variance = _copy(_f(a, 7), p * p)
     var mean = _copy(_f(a, 8), p)
     var std = _copy(_f(a, 9), p)
-    var weights = _weights(a[4], n)
-    var codes = tv_strata_codes(a[5], n)
+    var weights = _weights(a[unsafe_offset=4], n)
+    var codes = tv_strata_codes(a[unsafe_offset=5], n)
     var sch = cox_schoenfeld_host(_f(a, 0), _f(a, 1), True, _f(a, 2), _f(a, 3),
                                   F64P(unsafe_from_address=Int(weights.unsafe_ptr())),
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
-                                  mean, std, params, variance, tv_ties(q[2]))
+                                  mean, std, params, variance, tv_ties(q[unsafe_offset=2]))
     _ = codes^
     _ = len(weights)
     return sch^
@@ -324,9 +324,9 @@ def _weights(address: Int, n: Int) -> List[Float64]:
 
 def survival_tv_ph_test(a: _IntP, q: _IntP) raises:
     """Operation 3: each covariate's statistic and p-value (survival/cox_tv_diag.mojo `cox_ph_test_host`)."""
-    var n = q[0]
-    var p = q[1]
-    var transform = q[3]
+    var n = q[unsafe_offset=0]
+    var p = q[unsafe_offset=1]
+    var transform = q[unsafe_offset=3]
     if transform < COX_PH_IDENTITY or transform > COX_PH_KM:
         raise Error("ValueError: time_transform must be 'rank', 'km', 'identity' or 'log'")
     var params = _copy(_f(a, 6), p)
@@ -334,24 +334,24 @@ def survival_tv_ph_test(a: _IntP, q: _IntP) raises:
     var mean = _copy(_f(a, 8), p)
     var std = _copy(_f(a, 9), p)
     var se = _copy(_f(a, 10), p)
-    var weights = _weights(a[4], n)
+    var weights = _weights(a[unsafe_offset=4], n)
     var wptr = F64P(unsafe_from_address=Int(weights.unsafe_ptr()))
-    var codes = tv_strata_codes(a[5], n)
+    var codes = tv_strata_codes(a[unsafe_offset=5], n)
     var sch = cox_schoenfeld_host(_f(a, 0), _f(a, 1), True, _f(a, 2), _f(a, 3), wptr,
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
-                                  mean, std, params, variance, tv_ties(q[2]))
+                                  mean, std, params, variance, tv_ties(q[unsafe_offset=2]))
     _ = codes^
     var test = cox_ph_test_host(sch, p, se, transform, _f(a, 1), True, _f(a, 2), _f(a, 3), wptr, n)
     var so = _f(a, 11)
     var po = _f(a, 12)
     for j in range(p):  # small-loop(p: the statistic and p-value of each covariate)
-        so[j] = test[2 * j]
-        po[j] = test[2 * j + 1]
+        so[unsafe_offset=j] = test[2 * j]
+        po[unsafe_offset=j] = test[2 * j + 1]
     _ = len(weights)
 
 
 def survival_tv_path_check(q: _IntP) raises:
-    if q[2] < 1:
+    if q[unsafe_offset=2] < 1:
         raise Error("ValueError: survival_along_path: the baseline has no event time")
 
 
@@ -359,7 +359,7 @@ def survival_tv_path_codes(src: F64P, r: Int, k: Int) raises -> List[Int32]:
     """The path rows' stratum codes (the fitted baseline's column of each row), each checked in 0 .. k-1."""
     var codes = List[Int32](length=max(r, 1), fill=Int32(0))
     for i in range(r):  # small-loop(a check and narrowing of the r codes; one word each)
-        var v = src[i]
+        var v = src[unsafe_offset=i]
         if not (v >= 0.0 and v < Float64(k)) or v != Float64(Int(v)):
             raise Error("ValueError: survival_along_path: strata holds the fitted baseline's column of each row,"
                 + " an integer in 0 .. " + String(k - 1))
@@ -370,5 +370,5 @@ def survival_tv_path_codes(src: F64P, r: Int, k: Int) raises -> List[Int32]:
 def _copy(src: F64P, count: Int) -> List[Float64]:
     var out = List[Float64](length=max(count, 1), fill=0.0)
     for i in range(count):  # small-loop(a p- or p x p-sized copy of a fitted model's words)
-        out[i] = src[i]
+        out[i] = src[unsafe_offset=i]
     return out^

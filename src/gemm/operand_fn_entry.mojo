@@ -165,7 +165,7 @@ def _lent(q: F5IntPtr) -> Int:
     """Bit 0: input 0 lies on the device; bit 1: input 1. A CPU library is lent nothing."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return 0
-    return (1 if on_device(q[_I_DTYPE0]) else 0) | (2 if on_device(q[_I_DTYPE1]) else 0)
+    return (1 if on_device(q[unsafe_offset=_I_DTYPE0]) else 0) | (2 if on_device(q[unsafe_offset=_I_DTYPE1]) else 0)
 
 
 def _gemm(addresses: List[Int], params: List[Int], there: Int) raises:
@@ -215,13 +215,13 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     and b uint8 codes with its scale byte and element format, or float32 numbers; one at least is codes. The field
     `product`, float32 (m, n)."""
     var who = String(_MATMUL)
-    var ka = _kind(who, String("a"), q[_I_DTYPE0], q[_I_ELEMENT_A])
-    var kb = _kind(who, String("b"), q[_I_DTYPE1], q[_I_ELEMENT_B])
+    var ka = _kind(who, String("a"), q[unsafe_offset=_I_DTYPE0], q[unsafe_offset=_I_ELEMENT_A])
+    var kb = _kind(who, String("b"), q[unsafe_offset=_I_DTYPE1], q[unsafe_offset=_I_ELEMENT_B])
     if ka == FP8_F32 and kb == FP8_F32:
         raise Error("TypeError: " + who + ": a and b both hold float32 numbers, and one at least must be uint8 codes"
             + " (to_fp8's); linalg.matmul multiplies two float32 arrays")
-    var scale_a = _scale(who, String("scale_a"), ka != FP8_F32, q[_I_SCALE_A], q[_I_SCALE_A_GIVEN])
-    var scale_b = _scale(who, String("scale_b"), kb != FP8_F32, q[_I_SCALE_B], q[_I_SCALE_B_GIVEN])
+    var scale_a = _scale(who, String("scale_a"), ka != FP8_F32, q[unsafe_offset=_I_SCALE_A], q[unsafe_offset=_I_SCALE_A_GIVEN])
+    var scale_b = _scale(who, String("scale_b"), kb != FP8_F32, q[unsafe_offset=_I_SCALE_B], q[unsafe_offset=_I_SCALE_B_GIVEN])
     var e = _product_extents(who, q)
     var m = e[0]
     var n = e[1]
@@ -230,8 +230,8 @@ def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var cells = m * n
     var lent = _lent(q)
     var fields = List[ResultArray]()
-    var a_at = a[0]
-    var b_at = a[1]
+    var a_at = a[unsafe_offset=0]
+    var b_at = a[unsafe_offset=1]
     var params: List[Int] = [m, n, k, e[3], ka, kb, scale_a, scale_b]
     if lent == 0 or cells == 0:
         # a host field: every call of the CPU library, a call lent nothing, and a product of no element. The empty sum
@@ -261,7 +261,7 @@ def _matmul_rounded(a: F5IntPtr, q: F5IntPtr, kind: Int, who: String, result: In
     float32 numbers (cast once by the call), each ROUNDED whole to the format `kind` with its one power-of-two scale
     (gemm/operand_cells.mojo), then multiplied with float32 sums: the pack and the product a layer of a multi-layer
     perceptron with that operand format runs. The field `product`, float32 (m, n)."""
-    if (q[_I_DTYPE0] & ~DEVICE_ARRAY_BIT) != MEMBER_F32 or (q[_I_DTYPE1] & ~DEVICE_ARRAY_BIT) != MEMBER_F32:
+    if (q[unsafe_offset=_I_DTYPE0] & ~DEVICE_ARRAY_BIT) != MEMBER_F32 or (q[unsafe_offset=_I_DTYPE1] & ~DEVICE_ARRAY_BIT) != MEMBER_F32:
         raise Error("TypeError: " + who + ": a and b must hold float32 numbers (the function rounds them itself)")
     var e = _product_extents(who, q)
     var m = e[0]
@@ -275,13 +275,13 @@ def _matmul_rounded(a: F5IntPtr, q: F5IntPtr, kind: Int, who: String, result: In
     if lent == 0 or cells == 0:
         fields.append(f5_field(String("product"), MEMBER_F32, shape, k == 0))
         if cells > 0 and k > 0:
-            _rounded([f5_addr(fields[0]), a[0], a[1]], params, 0)
+            _rounded([f5_addr(fields[0]), a[unsafe_offset=0], a[unsafe_offset=1]], params, 0)
     else:
         var answer = DeviceAnswer(sequence_ctx(), 4 * cells)
         if k == 0:
             lent_fill(answer.address, cells, Float32(0.0))
         else:
-            _rounded([answer.address, a[0], a[1]], params, 1 | (lent << 1))
+            _rounded([answer.address, a[unsafe_offset=0], a[unsafe_offset=1]], params, 1 | (lent << 1))
         fields.append(answer.field(String("product"), MEMBER_F32, shape))
     f5_mint(fields^, result)
 
@@ -308,24 +308,24 @@ def _to(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """Op 1 `to_fp8(x, element, *, saturate, device)`: x of any rank (cast once to float32 by the call); the fields `codes`
     (uint8, x's shape) and `scale` (the tensor's one scale byte, an integer)."""
     var who = String("mojolearn.linalg.to_fp8")
-    var element = _element(who, q[_I_ELEMENT_A])
+    var element = _element(who, q[unsafe_offset=_I_ELEMENT_A])
     var shape = f5_rank_shape(q, _I_RANK0, _I_RANK0 + 1)
     var count = f5_count(shape)
     if count == 0:
         raise Error("ValueError: " + who + ": x has no element, shape " + f5_shape_text(shape))
     if count > MX_MAX_COUNT:
         raise Error("ValueError: " + who + ": x holds " + String(count) + " elements; at most 2^30 are packed in one call")
-    var saturate = 1 if q[_I_SATURATE] != 0 else 0
+    var saturate = 1 if q[unsafe_offset=_I_SATURATE] != 0 else 0
     var word = List[UInt32](length=1, fill=UInt32(0))
     var word_at = Int(word.unsafe_ptr())
     var fields = List[ResultArray]()
     if _lent(q) == 0:
         fields.append(f5_field(String("codes"), MEMBER_U8, shape, False))
-        _pack([f5_addr(fields[0]), word_at, a[0]], [count, element, saturate], 0)
+        _pack([f5_addr(fields[0]), word_at, a[unsafe_offset=0]], [count, element, saturate], 0)
     else:
         # x lies on the device: the codes are made there and stay; whole 64-bit words, as every device answer
         var answer = DeviceAnswer(sequence_ctx(), (count + 7) // 8 * 8)
-        _pack([answer.address, word_at, a[0]], [count, element, saturate], 1 | 4)
+        _pack([answer.address, word_at, a[unsafe_offset=0]], [count, element, saturate], 1 | 4)
         fields.append(answer.field(String("codes"), MEMBER_U8, shape))
     fields.append(_scale_field(Int(word[0])))
     f5_mint(fields^, result)
@@ -334,11 +334,11 @@ def _to(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 def _from(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """Op 2 `from_fp8(codes, scale, element, *, device)`: the field `values`, float32, codes' shape."""
     var who = String("mojolearn.linalg.from_fp8")
-    var element = _element(who, q[_I_ELEMENT_A])
-    var dtype = q[_I_DTYPE0] & ~DEVICE_ARRAY_BIT
+    var element = _element(who, q[unsafe_offset=_I_ELEMENT_A])
+    var dtype = q[unsafe_offset=_I_DTYPE0] & ~DEVICE_ARRAY_BIT
     if not _is_codes(dtype):
         raise Error("TypeError: " + who + ": codes must be uint8 (int32 and int64 codes are converted once)")
-    var scale = _scale(who, String("scale"), True, q[_I_SCALE_A], 1)
+    var scale = _scale(who, String("scale"), True, q[unsafe_offset=_I_SCALE_A], 1)
     var shape = f5_rank_shape(q, _I_RANK0, _I_RANK0 + 1)
     var count = f5_count(shape)
     if count > MX_MAX_COUNT:
@@ -349,12 +349,12 @@ def _from(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         fields.append(f5_field(String("values"), MEMBER_F32, shape, False))
         if count > 0:
             var owned = List[UInt8]()
-            var codes_at = _codes_at(a[0], q[_I_DTYPE0], count, who, String("codes"), owned)
+            var codes_at = _codes_at(a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE0], count, who, String("codes"), owned)
             _unpack([f5_addr(fields[0]), codes_at], [count, element, scale], 0)
             _ = len(owned)  # read through its address above
     else:
         var answer = DeviceAnswer(sequence_ctx(), 4 * count)
-        _unpack([answer.address, a[0]], [count, element, scale], 1 | 2)
+        _unpack([answer.address, a[unsafe_offset=0]], [count, element, scale], 1 | 2)
         fields.append(answer.field(String("values"), MEMBER_F32, shape))
     f5_mint(fields^, result)
 
@@ -399,13 +399,13 @@ def _to_mx(a: F5IntPtr, q: F5IntPtr, element: Int, saturate: Int, who: String, r
     if _lent(q) == 0:
         fields.append(f5_field(String("codes"), MEMBER_U8, code_shape, False))
         fields.append(f5_field(String("scales"), MEMBER_U8, scale_shape, False))
-        _mx_pack([f5_addr(fields[0]), f5_addr(fields[1]), a[0]], params, 0)
+        _mx_pack([f5_addr(fields[0]), f5_addr(fields[1]), a[unsafe_offset=0]], params, 0)
     else:
         # x lies on the device: both answers are made there and stay; whole 64-bit words, as every device answer
         var ctx = sequence_ctx()
         var codes = DeviceAnswer(ctx, (f5_count(code_shape) + 7) // 8 * 8)
         var scales = DeviceAnswer(ctx, (f5_count(scale_shape) + 7) // 8 * 8)
-        _mx_pack([codes.address, scales.address, a[0]], params, 1 | 2 | 4)
+        _mx_pack([codes.address, scales.address, a[unsafe_offset=0]], params, 1 | 2 | 4)
         fields.append(codes.field(String("codes"), MEMBER_U8, code_shape))
         fields.append(scales.field(String("scales"), MEMBER_U8, scale_shape))
     f5_mint(fields^, result)
@@ -423,12 +423,12 @@ def _from_mx(a: F5IntPtr, q: F5IntPtr, element: Int, who: String, result: Int) r
     var rows = code_count // shape[last]
     var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
     var least = held - 1 if element == MX_E2M1 else held
-    var count = q[_I_COUNT]
-    if q[_I_COUNT_GIVEN] != 0 and (count < least or count > held):
+    var count = q[unsafe_offset=_I_COUNT]
+    if q[unsafe_offset=_I_COUNT_GIVEN] != 0 and (count < least or count > held):
         raise Error("ValueError: " + who + ": count is " + String(count) + ", and rows of "
             + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
             + String(held) + " elements")
-    var cols = count if q[_I_COUNT_GIVEN] != 0 else held
+    var cols = count if q[unsafe_offset=_I_COUNT_GIVEN] != 0 else held
     if rows > MX_MAX_COUNT // cols:
         raise Error("ValueError: " + who + ": codes holds " + String(rows * cols) + " elements; at most 2^30 are unpacked"
             + " in one call")
@@ -444,13 +444,13 @@ def _from_mx(a: F5IntPtr, q: F5IntPtr, element: Int, who: String, result: Int) r
             + f5_shape_text(wanted) + ": one scale for every 32 elements of a row")
     var owned_codes = List[UInt8]()
     var owned_scales = List[UInt8]()
-    var codes = _codes_at(a[0], q[_I_DTYPE0], code_count, who, String("codes"), owned_codes)
-    var scales = _codes_at(a[1], q[_I_DTYPE1], f5_count(wanted), who, String("scales"), owned_scales)
+    var codes = _codes_at(a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE0], code_count, who, String("codes"), owned_codes)
+    var scales = _codes_at(a[unsafe_offset=1], q[unsafe_offset=_I_DTYPE1], f5_count(wanted), who, String("scales"), owned_scales)
     var params: List[Int] = [rows, cols, element]
     var lent = _lent(q)
     var fields = List[ResultArray]()
-    if a[_A_VALUES] != 0:
-        _mx_unpack([a[_A_VALUES], codes, scales], params, lent << 1)
+    if a[unsafe_offset=_A_VALUES] != 0:
+        _mx_unpack([a[unsafe_offset=_A_VALUES], codes, scales], params, lent << 1)
     elif lent == 0:
         fields.append(f5_field(String("values"), MEMBER_F32, shape, False))
         _mx_unpack([f5_addr(fields[0]), codes, scales], params, 0)
@@ -481,10 +481,10 @@ def fp8_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             _from(a, q, result)
         elif operation == FP8_FN_TO_MXFP8:
             var who = String("mojolearn.linalg.to_mxfp8")
-            _to_mx(a, q, _element(who, q[_I_ELEMENT_A]), 1 if q[_I_SATURATE] != 0 else 0, who, result)
+            _to_mx(a, q, _element(who, q[unsafe_offset=_I_ELEMENT_A]), 1 if q[unsafe_offset=_I_SATURATE] != 0 else 0, who, result)
         elif operation == FP8_FN_FROM_MXFP8:
             var who = String("mojolearn.linalg.from_mxfp8")
-            _from_mx(a, q, _element(who, q[_I_ELEMENT_A]), who, result)
+            _from_mx(a, q, _element(who, q[unsafe_offset=_I_ELEMENT_A]), who, result)
         elif operation == FP8_FN_TO_MXFP4:
             _to_mx(a, q, MX_E2M1, 1, String("mojolearn.linalg.to_mxfp4"), result)
         elif operation == FP8_FN_FROM_MXFP4:

@@ -274,7 +274,7 @@ comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
 def _schema_form(words: _Words, count: Int) -> Bool:
     """THE SCHEMA FORM (module docstring): 18 or more words with an init_params code 0 .. 3 (the door form has six
     words, or a -1 code and a name's bytes)."""
-    return count >= _SCHEMA_WORDS and words[5] >= 0.0
+    return count >= _SCHEMA_WORDS and words[unsafe_offset=5] >= 0.0
 
 
 def _init_name(code: Int) -> String:
@@ -304,8 +304,8 @@ def _schema_words_count(words: _Words) -> Int:
     var want = _SCHEMA_WORDS
     for s in range(3):  # driver-loop: the three starts' headers
         var at = _START_AT + 3 * s
-        if words[at] != 0.0:
-            want += member_words_f32_slots(Int(words[at + 1]) * Int(words[at + 2]))
+        if words[unsafe_offset=at] != 0.0:
+            want += member_words_f32_slots(Int(words[unsafe_offset=at + 1]) * Int(words[unsafe_offset=at + 2]))
     return want
 
 
@@ -317,11 +317,11 @@ def _schema_starts(words: _Words, mut starts: List[Float32], mut shape: List[Int
     shape = List[Int](length=9, fill=0)
     for s in range(3):  # driver-loop: the three starts' headers
         var at = _START_AT + 3 * s
-        if words[at] != 0.0:
+        if words[unsafe_offset=at] != 0.0:
             shape[3 * s] = 1
-            shape[3 * s + 1] = Int(words[at + 1])
-            shape[3 * s + 2] = Int(words[at + 2])
-            total += Int(words[at + 1]) * Int(words[at + 2])
+            shape[3 * s + 1] = Int(words[unsafe_offset=at + 1])
+            shape[3 * s + 2] = Int(words[unsafe_offset=at + 2])
+            total += Int(words[unsafe_offset=at + 1]) * Int(words[unsafe_offset=at + 2])
     starts = List[Float32](length=total, fill=0.0)
     var word = _SCHEMA_WORDS
     var put = 0
@@ -331,7 +331,7 @@ def _schema_starts(words: _Words, mut starts: List[Float32], mut shape: List[Int
         var count = shape[3 * s + 1] * shape[3 * s + 2]
         if count > 0:
             # the float32 values two per word (core/cluster_member_words.mojo `member_words_append_f32`): their bytes
-            unsafe_memcpy(dest=starts.unsafe_ptr() + put,
+            unsafe_memcpy(dest=starts.unsafe_ptr().unsafe_offset(put),
                 src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words) + 8 * word), count=count)
         put += count
         word += member_words_f32_slots(count)
@@ -341,13 +341,13 @@ def _schema_settings(mut state: MixtureMemberSlot, words: _Words, mut starts: Li
     """The schema form's settings into the new state (once per NEW, before it is minted): the codes, n_init,
     warm_start, the starts `_schema_starts` read (MOVED in by swap, no copy), and whether the option route fits it
     (the Python door's `_gmm_needs_ext`: covariance_type, init_params, n_init, warm_start, then any start)."""
-    var code = Int(words[5])
+    var code = Int(words[unsafe_offset=5])
     state.init_code = code
     state.init_name = _init_name(code)
-    state.covariance_code = Int(words[6])
+    state.covariance_code = Int(words[unsafe_offset=6])
     state.covariance_name = _covariance_name(state.covariance_code)
-    state.n_init = Int(words[7])
-    state.warm_start = words[8] != 0.0
+    state.n_init = Int(words[unsafe_offset=7])
+    state.warm_start = words[unsafe_offset=8] != 0.0
     var any_start = shape[0] != 0 or shape[3] != 0 or shape[6] != 0
     swap(state.starts, starts)
     swap(state.start_shape, shape)
@@ -365,23 +365,23 @@ def _mint(words: _Words, count: Int) raises -> Int:
     if schema_form:
         _schema_starts(words, starts, start_shape)
     var state = MixtureMemberSlot()
-    state.components = Int(words[0])
-    state.max_iter = Int(words[1])
-    state.tolerance = words[2]
-    state.reg_covar = words[3]
-    state.seed = Int(bitcast[DType.int64](words[4]))
+    state.components = Int(words[unsafe_offset=0])
+    state.max_iter = Int(words[unsafe_offset=1])
+    state.tolerance = words[unsafe_offset=2]
+    state.reg_covar = words[unsafe_offset=3]
+    state.seed = Int(bitcast[DType.int64](words[unsafe_offset=4]))
     if schema_form:
         # THE SCHEMA FORM (lane P3-M-MIX): random_state None is -1 (the fit's seed 0, `_seed`)
         if state.seed < 0:
             state.seed_none = True
             state.seed = 0
         _schema_settings(state, words, starts, start_shape)
-    elif words[5] < 0.0:
+    elif words[unsafe_offset=5] < 0.0:
         # A name outside the two the entry runs: its bytes (word 6 the
         # count), handed to the entry by name, which refuses it in its words.
-        state.init_name = member_words_take_text(Int(words), 7, Int(words[6]))
+        state.init_name = member_words_take_text(Int(words), 7, Int(words[unsafe_offset=6]))
     else:
-        state.init_name = String("random") if words[5] != 0.0 else String("kmeans")
+        state.init_name = String("random") if words[unsafe_offset=5] != 0.0 else String("kmeans")
     return _STORE.mint(state^)
 
 
@@ -446,8 +446,8 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     var request = GmmFitRequest(x.source, Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
         Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
         Int(slot[].log_det.unsafe_ptr()), Int(slot[].scalars.unsafe_ptr()), call[].dst.data if fused else 0,
-        Int(slot[].covariance_name.as_c_string_slice().unsafe_ptr()),
-        Int(slot[].init_name.as_c_string_slice().unsafe_ptr()), rows, d, k, slot[].max_iter, slot[].seed,
+        Int(slot[].covariance_name.as_c_string_span().ptr()),
+        Int(slot[].init_name.as_c_string_span().ptr()), rows, d, k, slot[].max_iter, slot[].seed,
         slot[].tolerance, slot[].reg_covar, Int(slot[].lower_bounds.unsafe_ptr()))
     var driver = GmmDriver(call[].route.entry.call)
     var n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
@@ -506,7 +506,7 @@ def _sample_outputs(slot: _Slot, call: _Call):
         return
     var n = 1
     if call[].param_count >= 1 and call[].params:
-        n = Int(_Words(unsafe_from_address=call[].params)[0])
+        n = Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0])
     if n >= 1:
         call[].dst.rows = n
         call[].out_cols = slot[].features
@@ -534,7 +534,7 @@ def _sample(slot: _Slot, call: _Call) raises:
     var seed = UInt64(0)
     if schema_form:
         if call[].param_count >= 1 and call[].params:
-            n = Int(_Words(unsafe_from_address=call[].params)[0])
+            n = Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0])
         if slot[].seed_none:
             # a sampler's None (core/seed_none.mojo SEED_NONE_SAMPLER, as KernelDensity.sample): the fixed seed, the
             # same draws at every call (scikit-learn's global generator gives new ones)
@@ -546,8 +546,8 @@ def _sample(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"
                 + " high 32 bits)")
         var words = _Words(unsafe_from_address=call[].params)
-        n = Int(words[0])
-        seed = (UInt64(Int(words[2])) << 32) | UInt64(Int(words[1]))
+        n = Int(words[unsafe_offset=0])
+        seed = (UInt64(Int(words[unsafe_offset=2])) << 32) | UInt64(Int(words[unsafe_offset=1]))
     var d = slot[].features
     var k = slot[].components
     # The model words the sample entry reads (weights, means, precision factors; covariances and log_det ride in its
@@ -644,7 +644,7 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     if all_words:
         var dst = _Words(unsafe_from_address=call[].dst.data)
         for i in range(3):  # driver-loop: the entry's three score words
-            dst[i] = words[i]
+            dst[unsafe_offset=i] = words[i]
     _ = len(words)  # written through its address by the entry above
 
 
@@ -755,9 +755,9 @@ def _ext_walk_import(slot: _Slot, call: _Call) raises:
         return
     var s = _Words(unsafe_from_address=_inner_export(member, call, slot[].inner, MEMBER_BLOCK_SCALARS).data)
     var scalars = List[Float64](length=3, fill=0.0)
-    scalars[0] = Float64(Int(s[1]))
-    scalars[1] = 1.0 if s[2] != 0.0 else 0.0
-    scalars[2] = s[0]
+    scalars[0] = Float64(Int(s[unsafe_offset=1]))
+    scalars[1] = 1.0 if s[unsafe_offset=2] != 0.0 else 0.0
+    scalars[2] = s[unsafe_offset=0]
     slot[].scalars = scalars^
     slot[].features = _inner_export(member, call, slot[].inner, _XC_BLOCK + 1).cols
     slot[].fitted = True
@@ -830,9 +830,9 @@ def _ext_fit_rows(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRow
         # the kind-5 scalars [lower_bound, n_iter, converged, ...] as this member's [n_iter, converged, lower_bound]
         # (the door's n_iter_ = Int(s[1]), converged_ = s[2] != 0, lower_bound_ = s[0])
         var s = _Words(unsafe_from_address=_inner_export(member, call, fresh, MEMBER_BLOCK_SCALARS).data)
-        scalars[0] = Float64(Int(s[1]))
-        scalars[1] = 1.0 if s[2] != 0.0 else 0.0
-        scalars[2] = s[0]
+        scalars[0] = Float64(Int(s[unsafe_offset=1]))
+        scalars[1] = 1.0 if s[unsafe_offset=2] != 0.0 else 0.0
+        scalars[2] = s[unsafe_offset=0]
     except error:
         var free = MemberCall(call[].route, fresh)
         try:
@@ -902,7 +902,7 @@ def _ext_call(slot: _Slot, call: _Call, operation: Int) raises:
                             + " a dense host float64 1 x 3 view")
                     var dst = _Words(unsafe_from_address=call[].dst.data)
                     for i in range(3):  # driver-loop: the three score words
-                        dst[i] = words[i]
+                        dst[unsafe_offset=i] = words[i]
     finally:
         member_scope_rows_done(call[], x)
 
@@ -1087,7 +1087,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=3, fill=0.0)
         for i in range(3):  # driver-loop: three scalar words
-            slot[].scalars[i] = source[i]
+            slot[].scalars[i] = source[unsafe_offset=i]
     elif block == MIXTURE_LOWER_BOUNDS:
         # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
         if not call[].x.dense_host(MEMBER_F64):
@@ -1132,11 +1132,11 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a GaussianMixture member takes six parameters (n_components, max_iter,"
                 + " tol, reg_covar, random_state, init_params)")
         var words = _Words(unsafe_from_address=call[].params)
-        if words[0] < 1.0:
-            raise Error("ValueError: n_components must be at least 1, got " + String(Int(words[0])))
+        if words[unsafe_offset=0] < 1.0:
+            raise Error("ValueError: n_components must be at least 1, got " + String(Int(words[unsafe_offset=0])))
         if _schema_form(words, call[].param_count):
             # THE SCHEMA FORM (lane P3-M-MIX; module docstring)
-            if words[5] > 3.0 or words[6] < 0.0 or words[6] > 3.0:
+            if words[unsafe_offset=5] > 3.0 or words[unsafe_offset=6] < 0.0 or words[unsafe_offset=6] > 3.0:
                 raise Error("member ABI: a GaussianMixture member's schema form has init_params 0 .. 3 (word 5) and"
                     + " covariance_type 0 .. 3 (word 6)")
             var count = _schema_words_count(words)
@@ -1145,10 +1145,10 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
                     + " parameter words (18, then the given starts' float32 values), got "
                     + String(call[].param_count))
         else:
-            if words[5] != 0.0 and words[5] != 1.0 and words[5] != -1.0:
+            if words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and words[unsafe_offset=5] != -1.0:
                 raise Error("member ABI: a GaussianMixture member's init_params is 0 ('kmeans'), 1 ('random') or -1"
                     + " (a name's bytes follow)")
-            var want = 6 if words[5] >= 0.0 else (7 + member_words_byte_slots(Int(words[6]))
+            var want = 6 if words[unsafe_offset=5] >= 0.0 else (7 + member_words_byte_slots(Int(words[unsafe_offset=6]))
                 if call[].param_count >= 7 else 7)
             if call[].param_count != want:
                 raise Error("member ABI: a GaussianMixture member takes six parameters, then for init_params -1 the"
@@ -1171,7 +1171,7 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             components = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].components
         elif call[].params and call[].param_count >= 6:
-            components = Int(_Words(unsafe_from_address=call[].params)[0])
+            components = Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0])
         call[].out_cols = components if call[].flags == MEMBER_OP_PREDICT_PROBA else 1
         call[].classes = 0
         # predict: int32 component ids; predict_proba, score_samples: float32.

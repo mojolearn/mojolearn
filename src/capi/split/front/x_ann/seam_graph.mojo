@@ -18,8 +18,8 @@ def seam_ivf_graph_enqueue(
     ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n: Int, d: Int, k: Int, nlist: Int, n_probes: Int,
     seed_off: Int, mut dnd: DeviceBuffer[DType.float32], mut dni: DeviceBuffer[DType.int32],
 ) raises -> Bool:
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=dx)), Int(UnsafePointer(to=dnd)),
-                                Int(UnsafePointer(to=dni))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=dx)), Int(Pointer(to=dnd)),
+                                Int(Pointer(to=dni))]
     var ints: List[Int] = [n, d, k, nlist, n_probes, seed_off]
     var built = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_IVF_GRAPH_ENQUEUE, addresses, ints^)
     _ = ctx

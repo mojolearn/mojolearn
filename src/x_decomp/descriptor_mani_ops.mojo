@@ -40,7 +40,7 @@ def xd_mani_shared_op[E: Exec](op: Int, a: List[Int], p: List[Int], floats: Int)
         return n
     if op == XD_DSUM_SQ:
         # dsum_sq_py: the count unchecked, as the door passed it
-        xd_f64_out(a[1])[0] = dsum_sq_run(a[0], p[0])
+        xd_f64_out(a[1])[unsafe_offset=0] = dsum_sq_run(a[0], p[0])
         return p[0]
     if op == XD_BARYCENTER:
         var n = xd_dim(p[0])

@@ -375,7 +375,7 @@ def pgseq_fill_accumulators[E: Exec](mut ex: E, table: PgSeqTable, s2: FP) raise
         var c = table.cfgs[table.run_group[r]]
         if c.kind == NN_OPT_ADAGRAD and c.f2 != Float32(0):
             var a = Args()
-            a.p0 = s2 + table.run_lo[r]
+            a.p0 = s2.unsafe_offset(table.run_lo[r])
             a.f0 = c.f2
             ex.launch[OP_FILL](a, table.run_hi[r] - table.run_lo[r])
 
@@ -391,8 +391,8 @@ def pgseq_step[E: Exec](
             var g = table.run_group[r]
             var lo = table.run_lo[r]
             var st = state.of(g)
-            nn_opt_step(ex, table.cfgs[g], st, t, _rate[E](table, lrs, g), P + lo, Gr + lo, s1 + lo, s2 + lo,
-                        s3 + lo, table.run_hi[r] - lo, lamb)
+            nn_opt_step(ex, table.cfgs[g], st, t, _rate[E](table, lrs, g), P.unsafe_offset(lo), Gr.unsafe_offset(lo), s1.unsafe_offset(lo), s2.unsafe_offset(lo),
+                        s3.unsafe_offset(lo), table.run_hi[r] - lo, lamb)
         for g in range(G):  # driver-loop: over parameter groups (each group's products advance once a step)
             var st = state.of(g)
             _ = opt_scalars(table.cfgs[g], st, t, lrs[g])
@@ -420,18 +420,18 @@ def pgseq_step[E: Exec](
         var lo = table.run_lo[r]
         if clip and per_group_clip:
             # SABOTAGE: the coefficient from this run's tensors only
-            lamb_clip(ex, Gr + lo, plamb.TABS + plamb.tab_at[r], lamb.partsA, lamb.nrm, lamb.scal, table.run_nt[r],
+            lamb_clip(ex, Gr.unsafe_offset(lo), plamb.TABS.unsafe_offset(plamb.tab_at[r]), lamb.partsA, lamb.nrm, lamb.scal, table.run_nt[r],
                       plamb.run_nb[r], c0.f7)
-        lamb_upd(ex, P + lo, Gr + lo, s1 + lo, s2 + lo, lamb.U + lo, lamb.scal, table.run_hi[r] - lo, clip,
+        lamb_upd(ex, P.unsafe_offset(lo), Gr.unsafe_offset(lo), s1.unsafe_offset(lo), s2.unsafe_offset(lo), lamb.U.unsafe_offset(lo), lamb.scal, table.run_hi[r] - lo, clip,
                  c0.flags, c.f1, c.f2, c.eps, c.wd, state.bc1[g], state.bc2[g])
     if plamb.any_trust:
         lamb_trust(ex, P, lamb.U, lamb.TAB, lamb.partsA, lamb.partsB, lamb.ratio, lamb.nt, lamb.nb, c0.flags)
         for r in range(table.runs()):  # driver-loop: over runs (ratio one where the group takes no trust ratio)
             if not plamb.trust[table.run_group[r]]:
-                lamb_unit_ratio(ex, lamb.ratio + table.run_t0[r], table.run_nt[r])
+                lamb_unit_ratio(ex, lamb.ratio.unsafe_offset(table.run_t0[r]), table.run_nt[r])
     else:
         lamb_unit_ratio(ex, lamb.ratio, lamb.nt)
     for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
         var lo = table.run_lo[r]
-        lamb_apply(ex, P + lo, lamb.U + lo, lamb.ratio + table.run_t0[r], plamb.TABS + plamb.tab_at[r],
+        lamb_apply(ex, P.unsafe_offset(lo), lamb.U.unsafe_offset(lo), lamb.ratio.unsafe_offset(table.run_t0[r]), plamb.TABS.unsafe_offset(plamb.tab_at[r]),
                    table.run_nt[r], table.run_hi[r] - lo, _rate[E](table, lrs, table.run_group[r]))

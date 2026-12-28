@@ -50,14 +50,14 @@ diff --git a/signal/short_fft_run.mojo b/signal/short_fft_run.mojo
          i -= mfft
      if i >= _at(g, _M):
 @@ -217,7 +217,7 @@
-     var re = sig_mul(ftz(spec[at]), fac)
-     var im = sig_mul(ftz(spec[at + 1]), fac)
+     var re = sig_mul(ftz(spec[unsafe_offset=at]), fac)
+     var im = sig_mul(ftz(spec[unsafe_offset=at + 1]), fac)
      comptime if FORM == SU_OUT_POWER:
--        dst[e] = ftz(sig_mul(re, re) + sig_mul(im, im))
-+        dst[e] = re  # SABOTAGE (w813-short-time): not squared
+-        dst[unsafe_offset=e] = ftz(sig_mul(re, re) + sig_mul(im, im))
++        dst[unsafe_offset=e] = re  # SABOTAGE (w813-short-time): not squared
      elif FORM == SU_OUT_CROSS:
-         var yr = sig_mul(ftz(other[at]), fac)
-         var yi = sig_mul(ftz(other[at + 1]), fac)
+         var yr = sig_mul(ftz(other[unsafe_offset=at]), fac)
+         var yi = sig_mul(ftz(other[unsafe_offset=at + 1]), fac)
 @@ -277,7 +277,7 @@
      var last = min(_at(g, _Q1) - 1, place // hop)
      var re = Float32(0)

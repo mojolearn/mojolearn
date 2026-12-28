@@ -159,7 +159,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 def _int_word(words: _F64P, index: Int) -> Int:
-    return Int(bitcast[DType.int64](words[index]))
+    return Int(bitcast[DType.int64](words[unsafe_offset=index]))
 
 
 struct DartMemberSlot(Copyable, Movable, Defaultable):
@@ -311,34 +311,34 @@ def _clear(slot: _SlotPtr):
 def _mint(words: _F64P, count: Int) raises -> Int:
     if count < _HEAD:
         raise Error("member ABI: a DART member takes at least " + String(_HEAD) + " words")
-    var slots = Int(words[26])
+    var slots = Int(words[unsafe_offset=26])
     if count != _HEAD + 3 * slots or (slots != 0 and slots < 3):
         raise Error("member ABI: a DART member takes " + String(_HEAD) + " words and three per member slot")
-    if words[0] != 0.0 and words[0] != 1.0:
+    if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0:
         raise Error("member ABI: unknown DART member kind")
     # the state is built here, outside the store's lock (a default state is cleared: no fitted arrays, no kept
     # forest, not listed in the resident bound), then minted (core/member_store.mojo)
     var state = DartMemberSlot()
-    state.classifier = words[0] == 0.0
+    state.classifier = words[unsafe_offset=0] == 0.0
     state.words = DartWords(
-        n_iters=Int(words[1]), node_cap=Int(words[2]), skip_thr=_int_word(words, 3), uniform=Int(words[4]),
-        xgb=Int(words[5]), max_drop=Int(words[6]), drop_rate=words[7], lr=words[8], lam=words[9],
-        l1=words[10], mds=words[11], bag=words[12] != 0.0, bag_freq=Int(words[13]), bag_frac=words[14],
-        bag_seed=_int_word(words, 15), col_frac=words[16], col_seed=_int_word(words, 17),
-        col_seed_refusal=String(_SEED_REFUSAL) if words[18] != 0.0 else String(""),
+        n_iters=Int(words[unsafe_offset=1]), node_cap=Int(words[unsafe_offset=2]), skip_thr=_int_word(words, 3), uniform=Int(words[unsafe_offset=4]),
+        xgb=Int(words[unsafe_offset=5]), max_drop=Int(words[unsafe_offset=6]), drop_rate=words[unsafe_offset=7], lr=words[unsafe_offset=8], lam=words[unsafe_offset=9],
+        l1=words[unsafe_offset=10], mds=words[unsafe_offset=11], bag=words[unsafe_offset=12] != 0.0, bag_freq=Int(words[unsafe_offset=13]), bag_frac=words[unsafe_offset=14],
+        bag_seed=_int_word(words, 15), col_frac=words[unsafe_offset=16], col_seed=_int_word(words, 17),
+        col_seed_refusal=String(_SEED_REFUSAL) if words[unsafe_offset=18] != 0.0 else String(""),
         seed=_int_word(words, 19), drop_seed=_int_word(words, 20))
-    state.criterion = Int(words[21])
-    state.form = Int(words[22])
-    state.count = Int(words[23])
-    state.fraction = words[24]
-    state.bins_image = words[25] != 0.0
+    state.criterion = Int(words[unsafe_offset=21])
+    state.form = Int(words[unsafe_offset=22])
+    state.count = Int(words[unsafe_offset=23])
+    state.fraction = words[unsafe_offset=24]
+    state.bins_image = words[unsafe_offset=25] != 0.0
     state.ints = List[Int](length=slots, fill=0)
     state.floats = List[Float64](length=slots, fill=0.0)
     state.bad = List[UInt8](length=slots, fill=0)
     for k in range(slots):  # small-loop(slots): about twenty parameter slots, once per state
         state.ints[k] = _int_word(words, _HEAD + 3 * k)
-        state.floats[k] = words[_HEAD + 3 * k + 1]
-        state.bad[k] = UInt8(1) if words[_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
+        state.floats[k] = words[unsafe_offset=_HEAD + 3 * k + 1]
+        state.bad[k] = UInt8(1) if words[unsafe_offset=_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
     return _STORE.mint(state^)
 
 
@@ -352,7 +352,7 @@ def _release_snapshot(slot: _SlotPtr):
     if slot[].lru_kept:
         slot[].lru_kept = False
         try:
-            handle = trees_lru_drop(Int(UnsafePointer(to=slot[].snapshot)))
+            handle = trees_lru_drop(Int(Pointer(to=slot[].snapshot)))
         except:
             handle = 0
     var bytes = slot[].snapshot_bytes
@@ -382,8 +382,8 @@ def _release_victims(victims: List[TreesLruVictim]):
 def _let_go(slot: _SlotPtr):
     """The end of one predict's pin on the kept forest (`_hold`)."""
     try:
-        var victims = trees_lru_unpin(Int(UnsafePointer(to=slot[].snapshot)), Int(UnsafePointer(to=slot[].lru_pins)),
-                                      Int(UnsafePointer(to=slot[].lru_transient)))
+        var victims = trees_lru_unpin(Int(Pointer(to=slot[].snapshot)), Int(Pointer(to=slot[].lru_pins)),
+                                      Int(Pointer(to=slot[].lru_transient)))
         _release_victims(victims)
     except:
         pass
@@ -528,7 +528,7 @@ def _cast_codes(src: Int, dst: Int, rows: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            target[i] = Float32(source[i])
+            target[unsafe_offset=i] = Float32(source[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -542,7 +542,7 @@ def _narrow(src: Int, dst: Int, rows: Int):
 
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            target[i] = Float32(source[i])
+            target[unsafe_offset=i] = Float32(source[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -559,9 +559,9 @@ def _count_equal(left: Int, right: Int, rows: Int) -> Int:
     def task(unit: Int) {imm a, imm b, imm sums, imm chunk, imm rows}:
         var hits = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            if a[i] == b[i]:
+            if a[unsafe_offset=i] == b[unsafe_offset=i]:
                 hits += 1
-        sums[unit] = hits
+        sums[unsafe_offset=unit] = hits
 
     host_parallelize(task, tasks)
     var total = 0
@@ -623,12 +623,12 @@ def _hold(slot: _SlotPtr) raises -> Bool:
     image keeps none (the per-call walk; no lock, as its old route took none). THE TREE RESIDENT BOUND (wave 7b
     D5): one registry lock per predict on the kept route (the old table's find-and-pin); a forest evicted since is
     uploaded again here (the old table's re-upload at the next predict)."""
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepared)))
     while True:  # driver-loop: a build retried only after an eviction raced this call (rare)
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
             if not slot[].lru_kept:
                 return False
-            if trees_lru_use(Int(UnsafePointer(to=slot[].snapshot))):
+            if trees_lru_use(Int(Pointer(to=slot[].snapshot))):
                 return True
             continue  # evicted since the flag was read (the registry set it to 0): build again
         var built = False
@@ -641,8 +641,8 @@ def _hold(slot: _SlotPtr) raises -> Bool:
 def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
     """The build of `_hold`, once, under the slot's own lock word: `built` True when this call built it (then a
     kept forest is registered PINNED for this caller: `kept`)."""
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepared)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].prepare_lock)))
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
@@ -668,9 +668,9 @@ def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
                     var victims = List[TreesLruVictim]()
                     try:
                         victims = trees_lru_register(trees_lru_image(TREES_LRU_DART, slot[].dart), slot[].dart, 0,
-                            slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
-                            Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
-                            Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+                            slot[].snapshot, slot[].snapshot_bytes, Int(Pointer(to=slot[].snapshot)),
+                            Int(Pointer(to=slot[].snapshot_bytes)), Int(Pointer(to=slot[].prepared)),
+                            Int(Pointer(to=slot[].lru_pins)), Int(Pointer(to=slot[].lru_transient)), True)
                     except error:
                         slot[].lru_kept = False  # unlisted: the slot's own forest (`_release_snapshot` releases it)
                         raise error^
@@ -990,24 +990,24 @@ def _lend(slot: _SlotPtr, view: MemberMatrix) raises:
     for i in range(members):  # driver-loop: over the fitted members (a few words each), once per lend
         var base = i * DART_M_WORDS
         var row = i * DART_LEND_WORDS
-        var off = Int(w[row])
-        var n_off = Int(w[row + 1])
+        var off = Int(w[unsafe_offset=row])
+        var n_off = Int(w[unsafe_offset=row + 1])
         if (n_off != slot[].members[base + DART_M_OFF_N] or n_off < 2 or off == 0
-                or Int(w[row + 9]) != slot[].members[base + DART_M_VAL_N]):
+                or Int(w[unsafe_offset=row + 9]) != slot[].members[base + DART_M_VAL_N]):
             raise Error("member ABI: the lent arrays of DART member " + String(i) + " are not the state's")
-        var lo = Int(_I32P(unsafe_from_address=off)[0])
-        var hi = Int(_I32P(unsafe_from_address=off)[1])
+        var lo = Int(_I32P(unsafe_from_address=off)[unsafe_offset=0])
+        var hi = Int(_I32P(unsafe_from_address=off)[unsafe_offset=1])
         # The node range inside each of the tree's own three node arrays (the walk reads nodes lo .. hi of each).
-        if (lo < 0 or hi < lo or hi > Int(w[row + 3]) or hi > Int(w[row + 5]) or hi > Int(w[row + 7])
+        if (lo < 0 or hi < lo or hi > Int(w[unsafe_offset=row + 3]) or hi > Int(w[unsafe_offset=row + 5]) or hi > Int(w[unsafe_offset=row + 7])
                 or (i < slot[].trees and Int64(hi - lo) != slot[].p_sizes[i])):
             raise Error("member ABI: the lent arrays of DART member " + String(i) + " are not the state's")
     for i in range(slot[].trees):  # driver-loop: over the predicted trees (one address per array), once per lend
         var row = i * DART_LEND_WORDS
-        var lo = Int(_I32P(unsafe_from_address=Int(w[row]))[0])
-        slot[].p_cols[i] = w[row + 2] + Int64(4 * lo)
-        slot[].p_ques[i] = w[row + 4] + Int64(4 * lo)
-        slot[].p_lefts[i] = w[row + 6] + Int64(4 * lo)
-        slot[].p_vals[i] = w[row + 8]
+        var lo = Int(_I32P(unsafe_from_address=Int(w[unsafe_offset=row]))[unsafe_offset=0])
+        slot[].p_cols[i] = w[unsafe_offset=row + 2] + Int64(4 * lo)
+        slot[].p_ques[i] = w[unsafe_offset=row + 4] + Int64(4 * lo)
+        slot[].p_lefts[i] = w[unsafe_offset=row + 6] + Int64(4 * lo)
+        slot[].p_vals[i] = w[unsafe_offset=row + 8]
     slot[].offsets = List[Int32]()
     slot[].colid = List[Int32]()
     slot[].quesval = List[Float32]()
@@ -1147,7 +1147,7 @@ def _member(operation: Int, address: Int) raises -> Int:
         else:
             if not call[].params or call[].param_count < 1:
                 raise Error("member ABI: a DART member answers OUTPUTS without a state from its parameter words")
-            classifier = _F64P(unsafe_from_address=call[].params)[0] == 0.0
+            classifier = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 0.0
         call[].classes = classes
         var multi = classifier and classes > 2
         if call[].flags == MEMBER_OP_PREDICT_PROBA:

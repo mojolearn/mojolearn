@@ -184,7 +184,7 @@ def place_poles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     if single and reals < n:
         raise Error("ValueError: Complex poles are not supported by KNV0")
     var maxiter = mo_word(q, 1)
-    var rtol = f[0]
+    var rtol = f[unsafe_offset=0]
     if maxiter < 1:
         raise Error("ValueError: maxiter must be at least equal to 1")
     if rtol > 1.0:

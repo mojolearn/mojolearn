@@ -235,23 +235,23 @@ def bootstrap_kernel[bootstrap_type: Int, keep_draws: Bool](
             Scalar[DType.float32],
             address_space = AddressSpace.SHARED,
         ]()
-        red[tid] = mag_w
-        red[BOOTSTRAP_BLOCK_SIZE + tid] = mag_g
+        red[unsafe_offset=tid] = mag_w
+        red[unsafe_offset=BOOTSTRAP_BLOCK_SIZE + tid] = mag_g
         barrier()
         var step = BOOTSTRAP_BLOCK_SIZE // 2
         while step > 0:
             if tid < step:
-                red[tid] = red[tid] + red[tid + step]
-                red[BOOTSTRAP_BLOCK_SIZE + tid] = (
-                    red[BOOTSTRAP_BLOCK_SIZE + tid]
-                    + red[BOOTSTRAP_BLOCK_SIZE + tid + step]
+                red[unsafe_offset=tid] = red[unsafe_offset=tid] + red[unsafe_offset=tid + step]
+                red[unsafe_offset=BOOTSTRAP_BLOCK_SIZE + tid] = (
+                    red[unsafe_offset=BOOTSTRAP_BLOCK_SIZE + tid]
+                    + red[unsafe_offset=BOOTSTRAP_BLOCK_SIZE + tid + step]
                 )
             barrier()
             step //= 2
         if tid == 0:
-            mags.unsafe_store(2 * Int(block_idx.x), red[0])
+            mags.unsafe_store(2 * Int(block_idx.x), red[unsafe_offset=0])
             mags.unsafe_store(
-                2 * Int(block_idx.x) + 1, red[BOOTSTRAP_BLOCK_SIZE]
+                2 * Int(block_idx.x) + 1, red[unsafe_offset=BOOTSTRAP_BLOCK_SIZE]
             )
 
 
@@ -451,7 +451,7 @@ def launch_bootstrap(
     float, which is the shape kept here.
     """
     # the ungated arm never reads the gate; the seed pointer stands in
-    var no_gate = seeds.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+    var no_gate = seeds.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
     _launch_bootstrap_impl[False](
         ctx, no_gate, bootstrap_type, seeds, stats, n_rows, param, mags,
         compute_mags, stat_count,

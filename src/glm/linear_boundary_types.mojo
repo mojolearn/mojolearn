@@ -58,12 +58,12 @@ def linear_predict_request_from_spans(operation: Int, aa: Int, na: Int,
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-    var targets = p[3] if np == 4 else 1
+    var targets = p[unsafe_offset=3] if np == 4 else 1
     if targets < 1 or nf != targets:
         raise Error("linear prediction ABI: invalid request spans")
-    if not a[0] or not a[1] or not a[2]:
+    if not a[unsafe_offset=0] or not a[unsafe_offset=1] or not a[unsafe_offset=2]:
         raise Error("linear prediction ABI: null buffer address")
-    var request = LinearPredictRequest(a[0], a[1], a[2], p[0], p[1], f[0], (p[2] & LINEAR_PREDICT_TEST_X) != 0)
+    var request = LinearPredictRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], f[unsafe_offset=0], (p[unsafe_offset=2] & LINEAR_PREDICT_TEST_X) != 0)
     if targets > 1:
         request.targets = targets
         request.intercepts = ff

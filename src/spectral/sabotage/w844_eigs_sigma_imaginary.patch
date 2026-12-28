@@ -7,6 +7,6 @@ diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_en
          ask.sigma = _finite_number(who, String("sigma"), re)
 -        ask.sigma_im = _finite_number(who, String("sigma"), im)
 +        ask.sigma_im = Float32(0.0)  # SABOTAGE w844-eigs-sigma-imaginary: sigma's imaginary part is not read, both columns
-     ask.mode = q[_Q_MODE]
+     ask.mode = q[unsafe_offset=_Q_MODE]
      return ask^
 

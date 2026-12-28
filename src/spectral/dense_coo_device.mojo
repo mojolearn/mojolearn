@@ -61,7 +61,7 @@ def _coo_count_kernel(rows: _I, cols: _I, nnz: Int32, n: Int32, cnt: _I, flag: _
         if r < 0 or r >= Int(n) or c < 0 or c >= Int(n):
             flag.unsafe_store(0, Int32(1))
             return
-        _ = Atomic[Int32].fetch_add(cnt + r, Int32(1))
+        _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(r), Int32(1))
 
 
 def _coo_scatter_kernel(rows: _I, cols: _I, nnz: Int32, n: Int32, start: _I, fill: _I, order: _I):
@@ -71,7 +71,7 @@ def _coo_scatter_kernel(rows: _I, cols: _I, nnz: Int32, n: Int32, start: _I, fil
         var c = Int(cols.unsafe_load(e))
         if r < 0 or r >= Int(n) or c < 0 or c >= Int(n):
             return
-        var slot = Atomic[Int32].fetch_add(fill + r, Int32(1))
+        var slot = Atomic[Int32].fetch_add(fill.unsafe_offset(r), Int32(1))
         order.unsafe_store(Int(start.unsafe_load(r)) + Int(slot), Int32(e))
 
 
@@ -86,7 +86,7 @@ def _knn_rows_kernel(
     var k = Int(k_)
     var m = Int(cnt.unsafe_load(i)) if sparse != 0 else n
     var s0 = Int(start.unsafe_load(i)) if sparse != 0 else 0
-    var buf = sel + i * k
+    var buf = sel.unsafe_offset(i * k)
     var have = 0
     for q in range(m):
         var v: Float32
@@ -209,7 +209,7 @@ def knn_affinity_f32_device_into(
         var hf = ctx.enqueue_create_host_buffer[DType.int32](1)
         ctx.enqueue_copy(dst_ptr=hf.unsafe_ptr(), src_buf=d_flag)
         ctx.synchronize()
-        if hf.unsafe_ptr()[0] != 0:
+        if hf.unsafe_ptr()[unsafe_offset=0] != 0:
             raise Error("knn_affinity_f32: a COO entry lies outside the square graph")
         _ = hf^
     else:

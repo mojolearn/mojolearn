@@ -594,18 +594,18 @@ def permutation_merge_place(
     var other_lo = mid if i < mid else base
     var other_hi = end if i < mid else mid
     var own_lo = base if i < mid else mid
-    var position = Int(src[i])
-    var key = keys[position]
+    var position = Int(src[unsafe_offset=i])
+    var key = keys[unsafe_offset=position]
     var lo = other_lo
     var hi = other_hi
     while lo < hi:
         var probe = (lo + hi) // 2
-        var opponent = Int(src[probe])
-        if permutation_key_lt(keys[opponent], opponent, key, position):
+        var opponent = Int(src[unsafe_offset=probe])
+        if permutation_key_lt(keys[unsafe_offset=opponent], opponent, key, position):
             lo = probe + 1
         else:
             hi = probe
-    dst[base + (i - own_lo) + (lo - other_lo)] = Int32(position)
+    dst[unsafe_offset=base + (i - own_lo) + (lo - other_lo)] = Int32(position)
 
 
 # lane vdf-misc3 (2026-11-24): `utils_first_by_key` / `utils_first_by_key_into`

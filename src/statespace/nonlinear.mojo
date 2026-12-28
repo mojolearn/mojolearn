@@ -66,13 +66,13 @@ comptime SS_CT_SERIES = Float32(0.25)
 @always_inline
 def wsig(ws: SP, nb: Int, which: Int) -> SP:
     """Sigma-point set `which` (0 .. SS_NSIG - 1): 2 nb + 1 rows of nb words."""
-    return ws + SS_NMAT * nb * nb + SS_NVEC * nb + which * (2 * nb + 1) * nb
+    return ws.unsafe_offset(SS_NMAT * nb * nb).unsafe_offset(SS_NVEC * nb).unsafe_offset(which * (2 * nb + 1) * nb)
 
 
 @always_inline
 def wweights(ws: SP, nb: Int) -> SP:
     """The unscented weights: Wm (2 nb + 1 words), then Wc (2 nb + 1 words)."""
-    return ws + SS_NMAT * nb * nb + SS_NVEC * nb + SS_NSIG * (2 * nb + 1) * nb
+    return ws.unsafe_offset(SS_NMAT * nb * nb).unsafe_offset(SS_NVEC * nb).unsafe_offset(SS_NSIG * (2 * nb + 1) * nb)
 
 
 # ---------------------------------------------------------------- the built-in models
@@ -84,31 +84,31 @@ def _ct_coef(w: Float32, dt: Float32, cf: SP):
     var u = smul(w, dt)
     var s = ssin(u)
     var c = scos(u)
-    cf[0] = s
-    cf[1] = c
+    cf[unsafe_offset=0] = s
+    cf[unsafe_offset=1] = c
     if abs(u) < SS_CT_SERIES:
         # the four-term series in v = u^2, Horner from the highest term (module docstring)
         var v = smul(u, u)
         var dt2 = smul(dt, dt)
         var pa = sadd(Float32(-0.16666666666666666), smul(v, sadd(Float32(0.008333333333333333),
                                                                   smul(v, Float32(-0.0001984126984126984)))))
-        cf[2] = smul(dt, sadd(Float32(1.0), smul(v, pa)))
+        cf[unsafe_offset=2] = smul(dt, sadd(Float32(1.0), smul(v, pa)))
         var pb = sadd(Float32(-0.041666666666666664), smul(v, sadd(Float32(0.001388888888888889),
                                                                    smul(v, Float32(-2.48015873015873e-05)))))
-        cf[3] = smul(dt, smul(u, sadd(Float32(0.5), smul(v, pb))))
+        cf[unsafe_offset=3] = smul(dt, smul(u, sadd(Float32(0.5), smul(v, pb))))
         var pd = sadd(Float32(0.03333333333333333), smul(v, sadd(Float32(-0.0011904761904761906),
                                                                  smul(v, Float32(2.2045855379188714e-05)))))
-        cf[4] = smul(dt2, smul(u, sadd(Float32(-0.3333333333333333), smul(v, pd))))
+        cf[unsafe_offset=4] = smul(dt2, smul(u, sadd(Float32(-0.3333333333333333), smul(v, pd))))
         var pe = sadd(Float32(-0.125), smul(v, sadd(Float32(0.006944444444444444),
                                                     smul(v, Float32(-0.00017361111111111112)))))
-        cf[5] = smul(dt2, sadd(Float32(0.5), smul(v, pe)))
+        cf[unsafe_offset=5] = smul(dt2, sadd(Float32(0.5), smul(v, pe)))
     else:
         var a = sdiv(s, w)
         var bq = sdiv(ssub(Float32(1.0), c), w)
-        cf[2] = a
-        cf[3] = bq
-        cf[4] = sdiv(ssub(smul(dt, c), a), w)
-        cf[5] = sdiv(ssub(smul(dt, s), bq), w)
+        cf[unsafe_offset=2] = a
+        cf[unsafe_offset=3] = bq
+        cf[unsafe_offset=4] = sdiv(ssub(smul(dt, c), a), w)
+        cf[unsafe_offset=5] = sdiv(ssub(smul(dt, s), bq), w)
 
 
 @always_inline
@@ -119,72 +119,72 @@ def nl_f(tmodel: Int, dt: Float32, x: SP, y: SP, cf: SP):
     var vx = sload(x, 2)
     var vy = sload(x, 3)
     if tmodel == SS_TM_CV:
-        y[0] = sadd(px, smul(dt, vx))
-        y[1] = sadd(py, smul(dt, vy))
-        y[2] = vx
-        y[3] = vy
+        y[unsafe_offset=0] = sadd(px, smul(dt, vx))
+        y[unsafe_offset=1] = sadd(py, smul(dt, vy))
+        y[unsafe_offset=2] = vx
+        y[unsafe_offset=3] = vy
         return
     var w = sload(x, 4)
     _ct_coef(w, dt, cf)
-    var s = cf[0]
-    var c = cf[1]
-    var a = cf[2]
-    var bq = cf[3]
-    y[0] = sadd(px, ssub(smul(a, vx), smul(bq, vy)))
-    y[1] = sadd(py, sadd(smul(bq, vx), smul(a, vy)))
-    y[2] = ssub(smul(c, vx), smul(s, vy))
-    y[3] = sadd(smul(s, vx), smul(c, vy))
-    y[4] = w
+    var s = cf[unsafe_offset=0]
+    var c = cf[unsafe_offset=1]
+    var a = cf[unsafe_offset=2]
+    var bq = cf[unsafe_offset=3]
+    y[unsafe_offset=0] = sadd(px, ssub(smul(a, vx), smul(bq, vy)))
+    y[unsafe_offset=1] = sadd(py, sadd(smul(bq, vx), smul(a, vy)))
+    y[unsafe_offset=2] = ssub(smul(c, vx), smul(s, vy))
+    y[unsafe_offset=3] = sadd(smul(s, vx), smul(c, vy))
+    y[unsafe_offset=4] = w
 
 
 @always_inline
 def nl_fjac(tmodel: Int, dt: Float32, x: SP, n: Int, j: SP, cf: SP):
     """j (n x n) = the Jacobian of f at x."""
     for i in range(n * n):
-        j[i] = Float32(0.0)
+        j[unsafe_offset=i] = Float32(0.0)
     for i in range(n):
-        j[i * n + i] = Float32(1.0)
+        j[unsafe_offset=i * n + i] = Float32(1.0)
     if tmodel == SS_TM_CV:
-        j[0 * n + 2] = dt
-        j[1 * n + 3] = dt
+        j[unsafe_offset=0 * n + 2] = dt
+        j[unsafe_offset=1 * n + 3] = dt
         return
     var vx = sload(x, 2)
     var vy = sload(x, 3)
     _ct_coef(sload(x, 4), dt, cf)
-    var s = cf[0]
-    var c = cf[1]
-    var a = cf[2]
-    var bq = cf[3]
-    var da = cf[4]
-    var db = cf[5]
-    j[0 * n + 2] = a
-    j[0 * n + 3] = sneg(bq)
-    j[0 * n + 4] = ssub(smul(vx, da), smul(vy, db))
-    j[1 * n + 2] = bq
-    j[1 * n + 3] = a
-    j[1 * n + 4] = sadd(smul(vx, db), smul(vy, da))
-    j[2 * n + 2] = c
-    j[2 * n + 3] = sneg(s)
-    j[2 * n + 4] = sneg(smul(dt, sadd(smul(s, vx), smul(c, vy))))
-    j[3 * n + 2] = s
-    j[3 * n + 3] = c
-    j[3 * n + 4] = smul(dt, ssub(smul(c, vx), smul(s, vy)))
+    var s = cf[unsafe_offset=0]
+    var c = cf[unsafe_offset=1]
+    var a = cf[unsafe_offset=2]
+    var bq = cf[unsafe_offset=3]
+    var da = cf[unsafe_offset=4]
+    var db = cf[unsafe_offset=5]
+    j[unsafe_offset=0 * n + 2] = a
+    j[unsafe_offset=0 * n + 3] = sneg(bq)
+    j[unsafe_offset=0 * n + 4] = ssub(smul(vx, da), smul(vy, db))
+    j[unsafe_offset=1 * n + 2] = bq
+    j[unsafe_offset=1 * n + 3] = a
+    j[unsafe_offset=1 * n + 4] = sadd(smul(vx, db), smul(vy, da))
+    j[unsafe_offset=2 * n + 2] = c
+    j[unsafe_offset=2 * n + 3] = sneg(s)
+    j[unsafe_offset=2 * n + 4] = sneg(smul(dt, sadd(smul(s, vx), smul(c, vy))))
+    j[unsafe_offset=3 * n + 2] = s
+    j[unsafe_offset=3 * n + 3] = c
+    j[unsafe_offset=3 * n + 4] = smul(dt, ssub(smul(c, vx), smul(s, vy)))
 
 
 @always_inline
 def nl_h(omodel: Int, sx: Float32, sy: Float32, x: SP, z: SP) -> Bool:
     """z = h(x); False at range 0 (range-bearing)."""
     if omodel == SS_OM_POS:
-        z[0] = sload(x, 0)
-        z[1] = sload(x, 1)
+        z[unsafe_offset=0] = sload(x, 0)
+        z[unsafe_offset=1] = sload(x, 1)
         return True
     var dx = ssub(sload(x, 0), sx)
     var dy = ssub(sload(x, 1), sy)
     var r2 = sadd(smul(dx, dx), smul(dy, dy))
     if not (r2 > Float32(0.0)):
         return False
-    z[0] = ssqrt(r2)
-    z[1] = s_atan2(dy, dx)
+    z[unsafe_offset=0] = ssqrt(r2)
+    z[unsafe_offset=1] = s_atan2(dy, dx)
     return True
 
 
@@ -192,10 +192,10 @@ def nl_h(omodel: Int, sx: Float32, sy: Float32, x: SP, z: SP) -> Bool:
 def nl_hjac(omodel: Int, sx: Float32, sy: Float32, x: SP, n: Int, j: SP) -> Bool:
     """j (2 x n) = the Jacobian of h at x; False at range 0."""
     for i in range(2 * n):
-        j[i] = Float32(0.0)
+        j[unsafe_offset=i] = Float32(0.0)
     if omodel == SS_OM_POS:
-        j[0] = Float32(1.0)
-        j[n + 1] = Float32(1.0)
+        j[unsafe_offset=0] = Float32(1.0)
+        j[unsafe_offset=n + 1] = Float32(1.0)
         return True
     var dx = ssub(sload(x, 0), sx)
     var dy = ssub(sload(x, 1), sy)
@@ -203,10 +203,10 @@ def nl_hjac(omodel: Int, sx: Float32, sy: Float32, x: SP, n: Int, j: SP) -> Bool
     if not (r2 > Float32(0.0)):
         return False
     var r = ssqrt(r2)
-    j[0] = sdiv(dx, r)
-    j[1] = sdiv(dy, r)
-    j[n + 0] = sneg(sdiv(dy, r2))
-    j[n + 1] = sdiv(dx, r2)
+    j[unsafe_offset=0] = sdiv(dx, r)
+    j[unsafe_offset=1] = sdiv(dy, r)
+    j[unsafe_offset=n + 0] = sneg(sdiv(dy, r2))
+    j[unsafe_offset=n + 1] = sdiv(dx, r2)
     return True
 
 
@@ -214,9 +214,9 @@ def nl_hjac(omodel: Int, sx: Float32, sy: Float32, x: SP, n: Int, j: SP) -> Bool
 def _innovation(omodel: Int, z: SP, zh: SP, m: Int, v: SP):
     """v = z - zh, the bearing component wrapped (range-bearing)."""
     for k in range(m):
-        v[k] = ssub(sload(z, k), zh[k])
+        v[unsafe_offset=k] = ssub(sload(z, k), zh[unsafe_offset=k])
     if omodel == SS_OM_RB:
-        v[1] = wrap_angle(v[1])
+        v[unsafe_offset=1] = wrap_angle(v[unsafe_offset=1])
 
 
 # ---------------------------------------------------------------- unscented pieces
@@ -233,11 +233,11 @@ def _ukf_weights(n: Int, alpha: Float32, beta: Float32, kappa: Float32, wts: SP)
     var wm0 = sdiv(lam, nl)
     var wi = sdiv(Float32(1.0), smul(Float32(2.0), nl))
     var npts = 2 * n + 1
-    wts[0] = wm0
-    wts[npts] = sadd(wm0, sadd(ssub(Float32(1.0), a2), beta))
+    wts[unsafe_offset=0] = wm0
+    wts[unsafe_offset=npts] = sadd(wm0, sadd(ssub(Float32(1.0), a2), beta))
     for s in range(1, npts):
-        wts[s] = wi
-        wts[npts + s] = wi
+        wts[unsafe_offset=s] = wi
+        wts[unsafe_offset=npts + s] = wi
     return ssqrt(nl)
 
 
@@ -245,27 +245,27 @@ def _ukf_weights(n: Int, alpha: Float32, beta: Float32, kappa: Float32, wts: SP)
 def _sigma(n: Int, x: SP, l: SP, gamma: Float32, sig: SP):
     """The 2 n + 1 points (rows of n words): x, x + gamma L_i, x - gamma L_i (L lower, column i)."""
     for j in range(n):
-        sig[j] = sload(x, j)
+        sig[unsafe_offset=j] = sload(x, j)
     for i in range(n):
         for j in range(n):
-            var d = smul(gamma, l[j * n + i])
-            sig[(1 + i) * n + j] = sadd(sload(x, j), d)
-            sig[(1 + n + i) * n + j] = ssub(sload(x, j), d)
+            var d = smul(gamma, l[unsafe_offset=j * n + i])
+            sig[unsafe_offset=(1 + i) * n + j] = sadd(sload(x, j), d)
+            sig[unsafe_offset=(1 + n + i) * n + j] = ssub(sload(x, j), d)
 
 
 @always_inline
 def _weighted_mean[WT: Int](npts: Int, wm: SP, pts: SP, width: Int, dst: SP):
     for j in range(width):
-        dst[j] = tdot[WT](wm, 1, pts + j, width, npts)
+        dst[unsafe_offset=j] = tdot[WT](wm, 1, pts.unsafe_offset(j), width, npts)
 
 
 @always_inline
 def _bearing_mean[WT: Int](npts: Int, wm: SP, pts: SP, width: Int, tmp: SP) -> Float32:
     """atan2(sum Wm sin theta, sum Wm cos theta) over component 1 of the points (module docstring)."""
     for s in range(npts):
-        tmp[2 * s] = ssin(pts[s * width + 1])
-        tmp[2 * s + 1] = scos(pts[s * width + 1])
-    return s_atan2(tdot[WT](wm, 1, tmp, 2, npts), tdot[WT](wm, 1, tmp + 1, 2, npts))
+        tmp[unsafe_offset=2 * s] = ssin(pts[unsafe_offset=s * width + 1])
+        tmp[unsafe_offset=2 * s + 1] = scos(pts[unsafe_offset=s * width + 1])
+    return s_atan2(tdot[WT](wm, 1, tmp, 2, npts), tdot[WT](wm, 1, tmp.unsafe_offset(1), 2, npts))
 
 
 @always_inline
@@ -273,10 +273,10 @@ def _weighted_cov[WT: Int](npts: Int, wc: SP, d: SP, width: Int, e: SP, add: SP,
     """dst (width x width, lower, mirrored) = sum_s Wc_s d_s d_s' + add, via e = Wc (row-scaled d)."""
     for s in range(npts):
         for j in range(width):
-            e[s * width + j] = smul(wc[s], d[s * width + j])
+            e[unsafe_offset=s * width + j] = smul(wc[unsafe_offset=s], d[unsafe_offset=s * width + j])
     for i in range(width):
         for j in range(i + 1):
-            dst[i * width + j] = sadd(tdot[WT](e + i, width, d + j, width, npts), sload(add, i * width + j))
+            dst[unsafe_offset=i * width + j] = sadd(tdot[WT](e.unsafe_offset(i), width, d.unsafe_offset(j), width, npts), sload(add, i * width + j))
     mirror_lower(dst, width)
 
 
@@ -342,8 +342,8 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
     var p0b = per(p0, p0_per, b, n * n)
     var xs = n if keep_mean != 0 else 0
     var cs = n * n if keep_cov != 0 else 0
-    var xbase = kept_or_slot[KM](mean + b * nt * n, wvec(ws, nb, V_XF))
-    var cbase = kept_or_slot[KC](cov + b * nt * n * n, wmat(ws, nb, W_PF))
+    var xbase = kept_or_slot[KM](mean.unsafe_offset(b * nt * n), wvec(ws, nb, V_XF))
+    var cbase = kept_or_slot[KC](cov.unsafe_offset(b * nt * n * n), wmat(ws, nb, W_PF))
     var xp = wvec(ws, nb, V_XP)
     var pp = wmat(ws, nb, W_PP)
     var sp = wmat(ws, nb, W_G)
@@ -371,7 +371,7 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
     var sigy = wsig(ws, nb, 1)
     var sige = wsig(ws, nb, 2)
     var wm = wweights(ws, nb)
-    var wc = wm + (2 * n + 1)
+    var wc = wm.unsafe_offset(2 * n + 1)
     var npts = 2 * n + 1
     var gamma = Float32(0.0)
     var sqrt_on = sqrt_form != 0
@@ -381,9 +381,9 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
     if kind == SS_KIND_UKF:
         gamma = _ukf_weights(n, bits_f32(p_alpha), bits_f32(p_beta), bits_f32(p_kappa), wm)
         # PINNED DECISION: Wc_0 < 0 (on the word) makes the zeroth point's rank-one step a downdate
-        down0 = wc[0] < Float32(0.0)
-        sw0 = ssqrt(abs(wc[0]))
-        swi = ssqrt(wc[1])
+        down0 = wc[unsafe_offset=0] < Float32(0.0)
+        sw0 = ssqrt(abs(wc[unsafe_offset=0]))
+        swi = ssqrt(wc[unsafe_offset=1])
     if sqrt_on:
         copy_words(sq, qb, n * n)
         if chol_lower[W](sq, n) != 0:
@@ -391,14 +391,14 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
         copy_words(sr, rb, m * m)
         if chol_lower[W](sr, m) != 0:
             return ss_status(SS_ST_R_NOT_PD, 0)
-    var lt = llt + b * nt
+    var lt = llt.unsafe_offset(b * nt)
     var steps = nt
     comptime if KX:
         if (xmask & SS_X_PRED) != 0:
             steps = nt + 1  # the prediction past the data (step T): its predict only, then the loop ends
     for t in range(steps):  # the recursion over time (serial by nature)
-        var xf = xbase + t * xs
-        var pf = cbase + t * cs
+        var xf = xbase.unsafe_offset(t * xs)
+        var pf = cbase.unsafe_offset(t * cs)
         # ------------------------------------------------ predict
         if t == 0:
             copy_words(xp, x0b, n)
@@ -409,8 +409,8 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
             else:
                 copy_words(pp, p0b, n * n)
         else:
-            var xprev = xbase + (t - 1) * xs
-            var pprev = cbase + (t - 1) * cs
+            var xprev = xbase.unsafe_offset((t - 1) * xs)
+            var pprev = cbase.unsafe_offset((t - 1) * cs)
             if kind == SS_KIND_EKF:
                 nl_fjac(tmodel, dt, xprev, n, fj, cf)
                 nl_f(tmodel, dt, xprev, xp, cf)
@@ -429,22 +429,22 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
                         return ss_status(SS_ST_P_NOT_PD, t)
                     _sigma(n, xprev, tmp, gamma, sigx)
                 for s in range(npts):
-                    nl_f(tmodel, dt, sigx + s * n, sigy + s * n, cf)
+                    nl_f(tmodel, dt, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * n), cf)
                 _weighted_mean[WT](npts, wm, sigy, n, xp)
                 for s in range(npts):
                     for j in range(n):
-                        sigy[s * n + j] = ssub(sigy[s * n + j], xp[j])
+                        sigy[unsafe_offset=s * n + j] = ssub(sigy[unsafe_offset=s * n + j], xp[unsafe_offset=j])
                 if sqrt_on:
                     for s in range(1, npts):
                         for i in range(n):
-                            at[(s - 1) * n + i] = smul(swi, sigy[s * n + i])
+                            at[unsafe_offset=(s - 1) * n + i] = smul(swi, sigy[unsafe_offset=s * n + i])
                     for j in range(n):
                         for i in range(n):
-                            at[(2 * n + j) * n + i] = sq[i * n + j]
+                            at[unsafe_offset=(2 * n + j) * n + i] = sq[unsafe_offset=i * n + j]
                     tria[WT](at, 3 * n, n, refl_u)
                     copy_words(sp, at, n * n)
                     for i in range(n):
-                        u[i] = smul(sw0, sigy[i])
+                        u[unsafe_offset=i] = smul(sw0, sigy[unsafe_offset=i])
                     if chol_rank1(sp, n, u, down0) != 0:
                         return ss_status(SS_ST_DOWNDATE, t)
                 else:
@@ -459,7 +459,7 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
             if t == nt:
                 break  # the prediction past the data: no observation, no kept row
         # ------------------------------------------------ update
-        var z = x + (b * nt + t) * m
+        var z = x.unsafe_offset((b * nt + t) * m)
         if obs_missing(z, m):
             copy_words(xf, xp, n)
             if sqrt_on:
@@ -468,7 +468,7 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
                     lower_times_upper[W](sf, n, pf)
             else:
                 copy_words(pf, pp, n * n)
-            lt[t] = Float32(0.0)
+            lt[unsafe_offset=t] = Float32(0.0)
             comptime if KX:
                 # a missing step: NaN innovation and covariance, a zero gain (kalman.mojo `x_update_put`)
                 x_update_put[W, False](b, t, nt, n, m, True, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1, wmat(ws, nb, W_PF))
@@ -480,7 +480,7 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
             _innovation(omodel, z, zh, m, v)
             if sqrt_on:
                 # the linear filter's square-root update with H the Jacobian (kalman.mojo `sqrt_update`)
-                if sqrt_update[W](n, m, hj, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl_e, lt + t) != 0:
+                if sqrt_update[W](n, m, hj, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl_e, lt.unsafe_offset(t)) != 0:
                     return ss_status(SS_ST_S_NOT_PD, t)
                 if keep_cov != 0:
                     lower_times_upper[W](sf, n, pf)
@@ -493,7 +493,7 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
             else:
                 if kf_update_v[W](n, m, nb, hj, rb, xp, pp, xf, pf, ws) != 0:
                     return ss_status(SS_ST_S_NOT_PD, t)
-                lt[t] = cf[0]
+                lt[unsafe_offset=t] = cf[unsafe_offset=0]
                 comptime if KX:
                     # `kf_update_v` left S's factor in slot W_S (lz) and K' in W_KT (kt)
                     x_update_put[W, False](b, t, nt, n, m, False, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1,
@@ -508,29 +508,29 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
                 return ss_status(SS_ST_P_NOT_PD, t)
             _sigma(n, xp, tmp, gamma, sigx)
         for s in range(npts):
-            if not nl_h(omodel, sx, sy, sigx + s * n, sigy + s * m):
+            if not nl_h(omodel, sx, sy, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * m)):
                 return ss_status(SS_ST_RANGE_ZERO, t)
         _weighted_mean[WT](npts, wm, sigy, m, zh)
         if omodel == SS_OM_RB:
-            zh[1] = _bearing_mean[WT](npts, wm, sigy, m, sige)
+            zh[unsafe_offset=1] = _bearing_mean[WT](npts, wm, sigy, m, sige)
         for s in range(npts):
             for k in range(m):
-                sigy[s * m + k] = ssub(sigy[s * m + k], zh[k])
+                sigy[unsafe_offset=s * m + k] = ssub(sigy[unsafe_offset=s * m + k], zh[unsafe_offset=k])
             if omodel == SS_OM_RB:
-                sigy[s * m + 1] = wrap_angle(sigy[s * m + 1])
+                sigy[unsafe_offset=s * m + 1] = wrap_angle(sigy[unsafe_offset=s * m + 1])
             for j in range(n):
-                sigx[s * n + j] = ssub(sigx[s * n + j], xp[j])
+                sigx[unsafe_offset=s * n + j] = ssub(sigx[unsafe_offset=s * n + j], xp[unsafe_offset=j])
         if sqrt_on:
             for s in range(1, npts):
                 for k in range(m):
-                    at[(s - 1) * m + k] = smul(swi, sigy[s * m + k])
+                    at[unsafe_offset=(s - 1) * m + k] = smul(swi, sigy[unsafe_offset=s * m + k])
             for j in range(m):
                 for k in range(m):
-                    at[(2 * n + j) * m + k] = sr[k * m + j]
+                    at[unsafe_offset=(2 * n + j) * m + k] = sr[unsafe_offset=k * m + j]
             tria[WT](at, 2 * n + m, m, refl_u)
             copy_words(lz, at, m * m)
             for k in range(m):
-                u[k] = smul(sw0, sigy[k])
+                u[unsafe_offset=k] = smul(sw0, sigy[unsafe_offset=k])
             if chol_rank1(lz, m, u, down0) != 0:
                 return ss_status(SS_ST_DOWNDATE, t)
         else:
@@ -540,32 +540,32 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
         # P_xz (n x m) = sum Wc dx dz'
         for s in range(npts):
             for j in range(n):
-                sige[s * n + j] = smul(wc[s], sigx[s * n + j])
+                sige[unsafe_offset=s * n + j] = smul(wc[unsafe_offset=s], sigx[unsafe_offset=s * n + j])
         for i in range(n):
             for k in range(m):
-                pxz[i * m + k] = tdot[WT](sige + i, n, sigy + k, m, npts)
+                pxz[unsafe_offset=i * m + k] = tdot[WT](sige.unsafe_offset(i), n, sigy.unsafe_offset(k), m, npts)
         # K' = S^{-1} P_xz'
         for k in range(m):
             for i in range(n):
-                kt[k * n + i] = pxz[i * m + k]
+                kt[unsafe_offset=k * n + i] = pxz[unsafe_offset=i * m + k]
         chol_solve_cols[W](lz, m, kt, n)
         _innovation(omodel, z, zh, m, v)
-        lt[t] = ll_term[W](m, lz, v, w, lg)
+        lt[unsafe_offset=t] = ll_term[W](m, lz, v, w, lg)
         comptime if KX:
             # the step's innovation, S = L L' (L in lz, both forms) and the filtered gain (K' in kt)
             x_update_put[W, False](b, t, nt, n, m, False, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1,
                                    wmat(ws, nb, W_PF))
         for i in range(n):
-            xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
+            xf[unsafe_offset=i] = sadd(xp[unsafe_offset=i], tdot[W](kt.unsafe_offset(i), n, v, 1, m))
         if sqrt_on:
             # U = K S_z (n x m); S_f = S_p downdated by each column of U
             for i in range(n):
                 for j in range(m):
-                    tmp[i * m + j] = tdot[W](kt + i, n, lz + j, m, m)
+                    tmp[unsafe_offset=i * m + j] = tdot[W](kt.unsafe_offset(i), n, lz.unsafe_offset(j), m, m)
             copy_words(sf, sp, n * n)
             for j in range(m):
                 for i in range(n):
-                    u[i] = tmp[i * m + j]
+                    u[unsafe_offset=i] = tmp[unsafe_offset=i * m + j]
                 if chol_rank1(sf, n, u, True) != 0:
                     return ss_status(SS_ST_DOWNDATE, t)
             if keep_cov != 0:
@@ -573,6 +573,6 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
         else:
             for i in range(n):
                 for j in range(i + 1):
-                    pf[i * n + j] = ssub(pp[i * n + j], tdot[W](pxz + i * m, 1, kt + j, n, m))
+                    pf[unsafe_offset=i * n + j] = ssub(pp[unsafe_offset=i * n + j], tdot[W](pxz.unsafe_offset(i * m), 1, kt.unsafe_offset(j), n, m))
             mirror_lower(pf, n)
     return Int32(0)

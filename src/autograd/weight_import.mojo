@@ -432,7 +432,7 @@ def model_import_params[E: Exec](
                         + _layer_kind(spec, i) + ") bias")
     var D = ex.alloc(spec.n_params)
     for r in range(len(views)):  # driver-loop: over source tensors
-        upload_cast(ex, D + dsts[r], views[r])
+        upload_cast(ex, D.unsafe_offset(dsts[r]), views[r])
     ex.download(P, D, spec.n_params)
     ex.free(D)
 
@@ -534,13 +534,13 @@ def model_export_params[E: Exec](
                 var nr = nb[3 * q + 1]
                 var view = CastIn(params + 4 * (off + nb[3 * q + 2]), CAST_KIND_FLOAT, 4, nr, ne, 4, 4 * nr)
                 view.check("state_dict: layer " + String(i) + " tensor " + String(slot))
-                upload_cast(ex, D + off + nb[3 * q] * ne, view)
-            rec[at] = i
-            rec[at + 1] = slot
-            rec[at + 2] = off
-            rec[at + 3] = len(dims)
+                upload_cast(ex, D.unsafe_offset(off).unsafe_offset(nb[3 * q] * ne), view)
+            rec[unsafe_offset=at] = i
+            rec[unsafe_offset=at + 1] = slot
+            rec[unsafe_offset=at + 2] = off
+            rec[unsafe_offset=at + 3] = len(dims)
             for k in range(len(dims)):  # small-loop(dims: the tensor rank): metadata, no data
-                rec[at + WE_SHAPE_HEAD + k] = dims[k]
+                rec[unsafe_offset=at + WE_SHAPE_HEAD + k] = dims[k]
             at += WE_SHAPE_HEAD + len(dims)
     ex.download(FP(unsafe_from_address=dst), D, spec.n_params)
     ex.free(D)

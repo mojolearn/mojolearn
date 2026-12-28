@@ -31,7 +31,7 @@ def seam_host_stages() raises -> _WORDS:
 @always_inline
 def seam_host_stage_admit(table: _WORDS, op: Int) raises:
     """Raises for a word that is no stage; asks for its range at the range's first use."""
-    if op < 0 or op >= HOST_STAGE_WORDS or Atomic.load[ordering=Ordering.ACQUIRE](table + op) == 0:
+    if op < 0 or op >= HOST_STAGE_WORDS or Atomic.load[ordering=Ordering.ACQUIRE](table.unsafe_offset(op)) == 0:
         _ask(table, op)
 
 
@@ -57,7 +57,7 @@ def _ask(table: _WORDS, op: Int) raises:
             _ = split_unit_seam(SPLIT_UNIT_STAGESUMS, SEAM_HOST_STAGES, addresses, ints^)
         else:
             _ = split_unit_seam(SPLIT_UNIT_STAGELAST, SEAM_HOST_STAGES, addresses, ints^)
-        if Atomic.load[ordering=Ordering.ACQUIRE](table + op) != 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](table.unsafe_offset(op)) != 0:
             return
     raise Error(String("x_prep: unknown op ", op))
 
@@ -66,7 +66,7 @@ def _ask(table: _WORDS, op: Int) raises:
 def seam_host_stage_run(table: _WORDS, op: Int, total: Int, f: MutPointer[Float32, MutAnyOrigin],
                         q: MutPointer[Int32, MutAnyOrigin]) raises:
     """The stage of op, a word admitted above."""
-    var code = Int(table[op])
-    var stage = UnsafePointer(to=code).bitcast[HostStageCall]()[]
+    var code = Int(table[unsafe_offset=op])
+    var stage = Pointer(to=code).unsafe_bitcast[HostStageCall]()[]
     _ = code
     stage(total, Int(f), Int(q))

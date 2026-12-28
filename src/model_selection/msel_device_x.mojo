@@ -68,7 +68,7 @@ comptime MSEL_FOLD_STORE_NAME = "MojolearnMselStoreIdenticalV4"
 comptime MSEL_FOLD_STORE = SharedSlot[MselStore, MSEL_FOLD_STORE_NAME, MSEL_STORE_LAYOUT]
 
 
-def msel_store() raises -> UnsafePointer[MselStore, MutAnyOrigin]:
+def msel_store() raises -> Pointer[MselStore, MutAnyOrigin]:
     """This build's store (`MSEL_STORE`), refused when its creator had
     another layout. Its buffers belong to `msel_store_context()`."""
     var store = MSEL_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -81,7 +81,7 @@ def msel_store_context() raises -> DeviceContext:
     return process_ctx[MSEL_CONTEXT_SLOT]()
 
 
-def msel_fold_store() raises -> UnsafePointer[MselStore, MutAnyOrigin]:
+def msel_fold_store() raises -> Pointer[MselStore, MutAnyOrigin]:
     """The identical store cross-validation folds live in, refused when its
     creator had another layout. Its buffers belong to
     `msel_device_x_context()`."""
@@ -189,7 +189,7 @@ def msel_device_x_f32[so: MutOrigin, //](
     # free takes.
     var src = _MDX_U32(unsafe_from_address=store[].address(base_id, base_rows * cols * 4))
     var idx = _MDX_I64(unsafe_from_address=store[].address(index_id, rows * 8))
-    var dst = d_x.unsafe_ptr().bitcast[UInt32]()
+    var dst = d_x.unsafe_ptr().unsafe_bitcast[UInt32]()
     ctx.enqueue_function[_mdx_take_finite_kernel](
         src, Int64(base_rows), Int64(cols), idx, Int64(rows), dst, d_status.unsafe_origin_cast[MutAnyOrigin](), Int32(slot),
         grid_dim=_mdx_grid(rows * cols), block_dim=MSEL_TPB,

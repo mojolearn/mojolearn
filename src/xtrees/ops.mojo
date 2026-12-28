@@ -911,7 +911,7 @@ def onehot_leaves_csr(
             for t in range(n_trees):  # driver-loop: over trees
                 var c = Int(node_col[unsafe_offset=Int(tree_base[unsafe_offset=t]) + Int(nodes[unsafe_offset=i * n_trees + t])])
                 if c < 0 or c >= n_cols:
-                    bp[0] = Int32(1)
+                    bp[unsafe_offset=0] = Int32(1)
                 indices[unsafe_offset=i * n_trees + t] = Int32(c)
                 data[unsafe_offset=i * n_trees + t] = Float32(1.0)
 

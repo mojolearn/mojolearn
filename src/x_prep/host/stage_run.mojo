@@ -117,6 +117,6 @@ def host_stage_table_at(table: Int, words: Int) raises -> MutPointer[Int64, MutU
 def host_stage_put(at: MutPointer[Int64, MutUntrackedOrigin], op: Int, stage: HostStageCall):
     """The code address of op word `op`'s stage into its place, a release store (core/split_unit.mojo `split_code_of`'s form)."""
     var held = stage
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
-    Atomic.store[ordering=Ordering.RELEASE](at + op, Int64(code))
+    Atomic.store[ordering=Ordering.RELEASE](at.unsafe_offset(op), Int64(code))

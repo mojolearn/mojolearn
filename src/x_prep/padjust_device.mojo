@@ -57,14 +57,14 @@ def k_pj_gather(src: PW, stride: Int32, m: Int32, vals: PW):
     """One thread per value: the set's p-values, -0 read as +0."""
     var i = _tid()
     if i < Int(m):
-        vals[i] = dadd(src[i * Int(stride)], D64_ZERO)
+        vals[unsafe_offset=i] = dadd(src[unsafe_offset=i * Int(stride)], D64_ZERO)
 
 
 def k_pj_place(vals: PW, ids: _U32P, m: Int32, srt: PW):
     """One thread per sorted position: the value the sort put there."""
     var l = _tid()
     if l < Int(m):
-        srt[l] = vals[Int(ids[l])]
+        srt[unsafe_offset=l] = vals[unsafe_offset=Int(ids[unsafe_offset=l])]
 
 
 def k_pj_form(srt: PW, m: Int32, method: Int32, cm: UInt64, q: PW):
@@ -95,8 +95,8 @@ def k_pj_scatter(vals: PW, srt: PW, m: Int32, sorted_in: Int32, q: PW, dst: PW, 
     """One thread per value: its run's corrected value (its own position when the set is in sorted order)."""
     var i = _tid()
     if i < Int(m):
-        var at = i if sorted_in != 0 else pj_last_at(srt, Int(m), vals[i])
-        dst[i * Int(dstride)] = q[at]
+        var at = i if sorted_in != 0 else pj_last_at(srt, Int(m), vals[unsafe_offset=i])
+        dst[unsafe_offset=i * Int(dstride)] = q[unsafe_offset=at]
 
 
 def k_pj_sets(src: PW, si: Int32, sc: Int32, m: Int32, d: Int32, method: Int32, cm: UInt64, dst: PW, work: PW):
@@ -104,8 +104,8 @@ def k_pj_sets(src: PW, si: Int32, sc: Int32, m: Int32, d: Int32, method: Int32, 
     var c = _tid()
     if c < Int(d):
         var mm = Int(m)
-        pj_set_serial(src + c * Int(sc), Int(si), mm, Int(method), cm, dst + c * Int(sc), Int(si),
-                      work + c * pj_set_words(mm))
+        pj_set_serial(src.unsafe_offset(c * Int(sc)), Int(si), mm, Int(method), cm, dst.unsafe_offset(c * Int(sc)), Int(si),
+                      work.unsafe_offset(c * pj_set_words(mm)))
 
 
 def k_mt_hommel_c(srt: PW, m: Int32, cim: PW):
@@ -176,9 +176,9 @@ def k_mt_decide(srt: PW, m: Int32, method: Int32, alpha: UInt64, sidak: UInt64, 
 def k_mt_scatter(vals: PW, srt: PW, m: Int32, sorted_in: Int32, q: PW, rej: PB, dst: PW, mask: PB):
     var i = _tid()
     if i < Int(m):
-        var at = i if sorted_in != 0 else pj_last_at(srt, Int(m), vals[i])
-        dst[i] = q[at]
-        mask[i] = rej[at]
+        var at = i if sorted_in != 0 else pj_last_at(srt, Int(m), vals[unsafe_offset=i])
+        dst[unsafe_offset=i] = q[unsafe_offset=at]
+        mask[unsafe_offset=i] = rej[unsafe_offset=at]
 
 
 # ---------------------------------------------------------------- one wide set on the device
@@ -235,21 +235,21 @@ def _wide_set(ctx: DeviceContext, src: PW, stride: Int, m: Int, method: Int, cm:
 def sc_padjust_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_PADJUST on the device: a [src, dst] (float64 words, the input's layout), p [m, d, si, sc, method, cm
     bits]."""
-    var m = p[0]
-    var d = p[1]
-    var si = p[2]
-    var sc = p[3]
-    var method = p[4]
-    var cm = UInt64(p[5])
+    var m = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var si = p[unsafe_offset=2]
+    var sc = p[unsafe_offset=3]
+    var method = p[unsafe_offset=4]
+    var cm = UInt64(p[unsafe_offset=5])
     var total = m * d
     var ctx = x_prep_ctx()
     var dsrc = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
     var ddst = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
     if total > 0:
-        ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]))
+        ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]))
     if d < PADJ_SPLIT_SETS_DEVICE:
         for c in range(d):  # driver-loop: over a few sets (below PADJ_SPLIT_SETS_DEVICE), each across the device
-            _wide_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + c * sc, si, m, method, cm, ddst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + c * sc, si)
+            _wide_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(c * sc), si, m, method, cm, ddst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(c * sc), si)
     else:
         var work = ctx.enqueue_create_buffer[DType.uint64](max(d * pj_set_words(m), 1))
         ctx.enqueue_function[k_pj_sets](dsrc.unsafe_ptr(), Int32(si), Int32(sc), Int32(m), Int32(d), Int32(method),
@@ -258,7 +258,7 @@ def sc_padjust_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
         ctx.synchronize()
         _ = work^
     if total > 0:
-        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[1]), src_buf=ddst)
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1]), src_buf=ddst)
     ctx.synchronize()
     _ = dsrc^
     _ = ddst^
@@ -331,18 +331,18 @@ def _multitest_stages(ctx: DeviceContext, sp: PW, m: Int, method: Int, maxiter: 
 
 def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_MULTITEST on the device (x_prep/host/padjust_host.mojo `sc_multitest_host` has the layout)."""
-    var m = p[0]
-    var method = p[1]
-    var maxiter = p[2]
-    var is_sorted = (p[3] & 1) != 0
-    var in_sorted = (p[3] & 3) != 0
-    var status_out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[3])
-    status_out[0] = 0
+    var m = p[unsafe_offset=0]
+    var method = p[unsafe_offset=1]
+    var maxiter = p[unsafe_offset=2]
+    var is_sorted = (p[unsafe_offset=3] & 1) != 0
+    var in_sorted = (p[unsafe_offset=3] & 3) != 0
+    var status_out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+    status_out[unsafe_offset=0] = 0
     if m < 1:
         return
     var ctx = x_prep_ctx()
     var dsrc = ctx.enqueue_create_buffer[DType.uint64](m)
-    ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]))
+    ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]))
     var vals = ctx.enqueue_create_buffer[DType.uint64](m)
     var srt = ctx.enqueue_create_buffer[DType.uint64](m)
     _sorted_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, m, vals, srt, not is_sorted)
@@ -359,20 +359,20 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
                                                 block_dim=PJ_TPB)
         ctx.enqueue_function[k_mt_hommel_fold](sp, Int32(m), cim.unsafe_ptr(), q.unsafe_ptr(), grid_dim=_grid(m),
                                                block_dim=PJ_TPB)
-    _multitest_stages(ctx, sp, m, method, maxiter, UInt64(p[4]), UInt64(p[5]), UInt64(p[6]), UInt64(p[7]), q, rej,
+    _multitest_stages(ctx, sp, m, method, maxiter, UInt64(p[unsafe_offset=4]), UInt64(p[unsafe_offset=5]), UInt64(p[unsafe_offset=6]), UInt64(p[unsafe_offset=7]), q, rej,
                       st)
     var dst = ctx.enqueue_create_buffer[DType.uint64](m)
     var mask = ctx.enqueue_create_buffer[DType.uint8](m)
     ctx.enqueue_function[k_mt_scatter](vals.unsafe_ptr(), sp, Int32(m), Int32(1 if in_sorted else 0), q.unsafe_ptr(),
                                        rej.unsafe_ptr(), dst.unsafe_ptr(), mask.unsafe_ptr(), grid_dim=_grid(m),
                                        block_dim=PJ_TPB)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[1]), src_buf=dst)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[2]), src_buf=mask)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1]), src_buf=dst)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2]), src_buf=mask)
     var host_st = List[UInt64](length=MT_ST_WORDS, fill=0)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(host_st.unsafe_ptr())),
                      src_buf=st)
     ctx.synchronize()
-    status_out[0] = Int64(host_st[MT_ST_STATUS])
+    status_out[unsafe_offset=0] = Int64(host_st[MT_ST_STATUS])
     _ = dsrc^
     _ = vals^
     _ = srt^

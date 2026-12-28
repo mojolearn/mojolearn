@@ -63,54 +63,54 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # lane FW-MS, wave 6: the host Python `accuracy_score` / `accuracy_score_weighted` entries' bodies
             # (the public accuracy_score's default fraction)
             if operation == MR_ACCURACY:
-                value = _accuracy_value(a[0], a[1], n)
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+                value = _accuracy_value(a[unsafe_offset=0], a[unsafe_offset=1], n)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = Float64(value)
             else:
-                value = _accuracy_weighted_value(a[0], a[1], a[2], n)
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+                value = _accuracy_weighted_value(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], n)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = Float64(value)
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
         if operation == MR_LOAD or operation == MR_FREE:
             # lane XG-A, wave 7b: the host body copies nothing (its by-name export read y_true and y_pred in place,
             # with the GIL released): MR_LOAD checks the target and answers handle 0; MR_FREE has nothing to free.
             if operation == MR_LOAD:
-                _regression_target(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1])
-                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0
+                _regression_target(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=1])
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = 0
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
         if operation == MR_ACC_LOAD:
             # lane R3-FUN, wave 7 round 3: the host accuracy bodies copy nothing (the by-name exports read in place,
             # with the GIL released): the target checked, handle 0 answered; the door then runs the one-call
             # MR_ACCURACY / MR_ACCURACY_WEIGHTED released, as before.
-            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=1]
             if target != MR_ACCURACY and target != MR_ACCURACY_WEIGHTED:
                 raise Error("ValueError: metrics r2: operation " + String(target) + " has no two-phase accuracy form")
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[3])[] = 0
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = 0
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
         if operation == MR_R2:
-            value = _r2_value(a[0], a[1], n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+            value = _r2_value(a[unsafe_offset=0], a[unsafe_offset=1], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = Float64(value)
         elif operation == MR_R2_WEIGHTED:
-            value = _r2_weighted_value(a[0], a[1], a[2], n)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+            value = _r2_weighted_value(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = Float64(value)
         else:
             # lane w3f3-c: the host binding's `_regression_error_entry` body. MR_ON_LOADED (lane XG-A, wave 7b) runs
             # it too, over its a[1], a[2] (a[0] is the handle word, 0 on this image) and out a[3], target p[1].
             var target = operation
             var at = 0
             if operation == MR_ON_LOADED:
-                target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+                target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=1]
                 _regression_target(target)
                 at = 1
             # the export's order: both pointers (each refuses a null address) before the positive-n refusal
-            var y = f32_ptr(a[at])
-            var yh = f32_ptr(a[at + 1])
+            var y = f32_ptr(a[unsafe_offset=at])
+            var yh = f32_ptr(a[unsafe_offset=at + 1])
             if n <= 0:
                 raise Error("ValueError: metrics: n must be positive, got " + String(n))
             regression_inputs_finite(y, yh, n)
             value = host_regression_error_ptr(y, yh, n, target == MR_MAE, target == MR_RMSE)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[at + 2])[] = Float64(value)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=at + 2])[] = Float64(value)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:

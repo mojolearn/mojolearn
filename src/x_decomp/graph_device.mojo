@@ -177,18 +177,18 @@ def xg_scan_block_kernel(src: I32Ptr, dst: I32Ptr, sums: I32Ptr, nsrc: Int32, no
     var x = Int32(0)
     if g < Int(nsrc):
         x = src.unsafe_load(g)
-    sh[tid] = x
+    sh[unsafe_offset=tid] = x
     barrier()
     var off = 1
     while off < GS_TPB:
         var y = Int32(0)
         if tid >= off:
-            y = sh[tid - off]
+            y = sh[unsafe_offset=tid - off]
         barrier()
-        sh[tid] = sh[tid] + y
+        sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + y
         barrier()
         off *= 2
-    var incl = sh[tid]
+    var incl = sh[unsafe_offset=tid]
     if g < Int(nout):
         dst.unsafe_store(g, incl - x)
     if tid == GS_TPB - 1:
@@ -350,7 +350,7 @@ def dev_graph_components_run(i_w: Int, i_comp: Int, n: Int) raises -> Int:
     ctx.enqueue_function[xg_root_flag_kernel](lab, flag, Int32(n), grid_dim=_blocks(n), block_dim=TPB)
     _xscan(ctx, flag, rank, n, n + 1)
     ctx.enqueue_function[xg_comp_kernel](lab, rank, _ptr(i_comp, n), Int32(n), grid_dim=_blocks(n), block_dim=TPB)
-    var c = _read_i32(ctx, rank + n)
+    var c = _read_i32(ctx, rank.unsafe_offset(n))
     pool_free(lid)
     pool_free(fid)
     pool_free(rid)
@@ -422,7 +422,7 @@ def dev_graph_dijkstra_run(i_w: Int, i_dist: Int, n: Int) raises -> Int:
     var rp = _ip(_ptr(rid, n + 1))
     ctx.enqueue_function[xg_arc_count_kernel](pw, Int32(n), cnt, grid_dim=_blocks(n), block_dim=TPB)
     _xscan(ctx, cnt, rp, n, n + 1)
-    var ne = _read_i32(ctx, rp + n)
+    var ne = _read_i32(ctx, rp.unsafe_offset(n))
     var ea = max(ne, 1)
     var aid = pool_alloc(ea)
     var xid = pool_alloc(ea)

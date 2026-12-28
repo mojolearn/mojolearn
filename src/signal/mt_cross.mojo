@@ -357,15 +357,15 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
 
     def wavelet(u: Int) {imm wp, imm tap_p, imm len_p, imm at_p, imm tw_p, imm tf_p, imm step, imm n_taps,
                          imm zero_mean}:
-        var at = at_p[u]
+        var at = at_p[unsafe_offset=u]
         var f = u // n_taps
-        var length = len_p[f]
+        var length = len_p[unsafe_offset=f]
         if at < 0 or length <= 0:
             return  # no wavelet (a zero-length one writes no word)
         var m = u - f * n_taps
-        var taps = DW(unsafe_from_address=tap_p[f])
-        var two_f = tf_p[f]
-        var half_win = ddiv(tw_p[f], dw(2.0))
+        var taps = DW(unsafe_from_address=tap_p[unsafe_offset=f])
+        var two_f = tf_p[unsafe_offset=f]
+        var half_win = ddiv(tw_p[unsafe_offset=f], dw(2.0))
         var re = List[D64](length=length, fill=D64_ZERO)   # this unit's own words
         var im = List[D64](length=length, fill=D64_ZERO)
         var sr = D64_ZERO
@@ -373,7 +373,7 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
         for k in range(length):  # the taps
             var tk = dmul(dw(Float64(k)), step)
             var ang = dmul(two_f, dsub(tk, half_win))  # 2 f (t - t_win / 2): the angle over pi
-            var tap = taps[m * length + k]
+            var tap = taps[unsafe_offset=m * length + k]
             re[k] = dmul(dcospi(ang), tap)
             im[k] = dmul(dsinpi(ang), tap)
             sr = dadd(sr, re[k])
@@ -389,8 +389,8 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
             nn = dadd(nn, dadd(dmul(re[k], re[k]), dmul(im[k], im[k])))
         var scale = dmul(dsqrt(dw(0.5)), dsqrt(nn))
         for k in range(length):  # the taps, narrowed once
-            wp[at + 2 * k] = sf64_to_f32(ddiv(re[k], scale))
-            wp[at + 2 * k + 1] = sf64_to_f32(ddiv(im[k], scale))
+            wp[unsafe_offset=at + 2 * k] = sf64_to_f32(ddiv(re[k], scale))
+            wp[unsafe_offset=at + 2 * k + 1] = sf64_to_f32(ddiv(im[k], scale))
 
     if total > 0:
         host_parallelize(wavelet, n_taps * nf, 48 * total)  # two words a tap: a sine and a cosine, two divisions

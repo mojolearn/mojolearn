@@ -69,7 +69,7 @@ def lap_np3(q: Int, k: Int, nsig: Int) -> Int:
 def lap_spec[X: Bool](sp: NI, fs: NF) -> Spec[KS]:
     """The spec at the passes' width; `X` as nlme/passes.mojo `pas_spec` (the X variant's `f_k` is the dose word)."""
     var s = spec_read[KS, X](sp, fs)
-    if sp[SP_EXT] == Int32(0):
+    if sp[unsafe_offset=SP_EXT] == Int32(0):
         s.alag_k = -1
         comptime if X:
             s.f_k = 0
@@ -105,7 +105,7 @@ def lap_seed[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d
                 x.w[4] = Float32(1.0)
         if not (x.w[0] > Float32(0.0)) or not is_finite32(x.w[0]):
             ok = False
-        hstore(x, sd + k * HW)
+        hstore(x, sd.unsafe_offset(k * HW))
     return ok
 
 
@@ -144,7 +144,7 @@ def lap_pass[A: Int, X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1
     order; word 0 a compensated sum, its low part in word 4 at two directions). NaN in word 0 when the parameters
     are not valid."""
     var acc = hconst[A](Float32(0.0))
-    if not lap_seed[A](s, par, eta, d1, d2, uk, ar.jw() + HdLayout.SEED):
+    if not lap_seed[A](s, par, eta, d1, d2, uk, ar.jw().unsafe_offset(HdLayout.SEED)):
         acc.w[0] = nan32()
         return acc
     var dose = HdDose[A, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
@@ -155,7 +155,7 @@ def lap_pass[A: Int, X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1
         dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
-        var lj = lap_resid(s, par, fj, rf[r * RF_STRIDE + RF_DV], uk)
+        var lj = lap_resid(s, par, fj, rf[unsafe_offset=r * RF_STRIDE + RF_DV], uk)
         acc = hadd(acc, lj)
         c = cadd(c, lj.w[0])
     acc.w[0] = c.hi
@@ -174,7 +174,7 @@ def lap_pass[A: Int, X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1
 def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
     var e = Vec8(0.0)
     for a in range(q):
-        e[a] = eta[t * MQ + a]
+        e[a] = eta[unsafe_offset=t * MQ + a]
     return e
 
 
@@ -199,60 +199,60 @@ def lap_stage_pair[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, co
                 a = i
                 b = j
             idx += 1
-    var par = subject_params(s, phi, cov + t * ncov)
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
     var res = hconst[2](nan32())
     if par.ok:
         var d1 = Vec8(0.0)
         var d2 = Vec8(0.0)
         d1[a] = Float32(1.0)
         d2[b] = Float32(1.0)
-        res = lap_pass[2, X](s, par, _eta_at(eta, t, s.q), d1, d2, -1, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
-    hstore(res, r2 + g * HW)
+        res = lap_pass[2, X](s, par, _eta_at(eta, t, s.q), d1, d2, -1, rf, ri, Int(off[unsafe_offset=t]), Int(off[unsafe_offset=t + 1]), ar)
+    hstore(res, r2.unsafe_offset(g * HW))
 
 
 @always_inline
 def lap_stage_mid[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, r2: NF, carry: NF, y_out: NF, t: Int):
     """H, the OFV and the carry words of subject t from its pair passes."""
     var s = lap_spec[X](sp, fs)
-    var par = subject_params(s, phi, cov + t * ncov)
-    var y = y_out + t * OUT_STRIDE
-    var cw = carry + t * CW
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var y = y_out.unsafe_offset(t * OUT_STRIDE)
+    var cw = carry.unsafe_offset(t * CW)
     for p in range(OUT_STRIDE):
-        y[p] = Float32(0.0)
+        y[unsafe_offset=p] = Float32(0.0)
     for p in range(CW):
-        cw[p] = Float32(0.0)
-    var base = r2 + t * lap_np2(s.q) * HW
-    if not par.ok or not is_finite32(base[0]):
+        cw[unsafe_offset=p] = Float32(0.0)
+    var base = r2.unsafe_offset(t * lap_np2(s.q) * HW)
+    if not par.ok or not is_finite32(base[unsafe_offset=0]):
         comptime if X:
             # the first pair pass's data term names the cause (lane w802, the X variant: `lap_pass`)
-            y[0] = over32() if (par.ok and is_over32(base[0])) else nan32()
+            y[unsafe_offset=0] = over32() if (par.ok and is_over32(base[unsafe_offset=0])) else nan32()
         else:
-            y[0] = nan32()
+            y[unsafe_offset=0] = nan32()
         return
     var eta = _eta_at(eta_p, t, s.q)
     var lam_eta = matvec5(par.lam, s.q, eta)
-    var l = cadd(CSum(base[0], base[4]), dot5(eta, lam_eta, s.q))
+    var l = cadd(CSum(base[unsafe_offset=0], base[unsafe_offset=4]), dot5(eta, lam_eta, s.q))
     var lm = mat5_zero()
     var idx = 0
     for i in range(s.q):
         for j in range(i, s.q):
-            var w = base + idx * HW
+            var w = base.unsafe_offset(idx * HW)
             if i == j:
-                cw[C_LE + i] = ad(w[1], ml(Float32(2.0), lam_eta[i]))
+                cw[unsafe_offset=C_LE + i] = ad(w[unsafe_offset=1], ml(Float32(2.0), lam_eta[i]))
             # H/2 = (d2 l_d + 2 Lam) / 2
-            var hij = ml(Float32(0.5), ad(w[3], ml(Float32(2.0), par.lam[i * MQ + j])))
+            var hij = ml(Float32(0.5), ad(w[unsafe_offset=3], ml(Float32(2.0), par.lam[i * MQ + j])))
             lm[i * MQ + j] = hij
             lm[j * MQ + i] = hij
             idx += 1
     for i in range(MQ * MQ):
-        cw[i] = lm[i]
+        cw[unsafe_offset=i] = lm[i]
     if not chol5(lm, s.q):
-        y[0] = nan32()
+        y[unsafe_offset=0] = nan32()
         return
     var tot = cadd(cadd(l, par.logdet_om), chol_logdet(lm, s.q))
-    y[0] = tot.hi
-    y[OUT_LO] = tot.lo
-    cw[C_OK] = Float32(1.0)
+    y[unsafe_offset=0] = tot.hi
+    y[unsafe_offset=OUT_LO] = tot.lo
+    cw[unsafe_offset=C_OK] = Float32(1.0)
 
 
 @always_inline
@@ -260,7 +260,7 @@ def _carry_chol(cw: NF, q: Int) -> Mat5:
     """The Cholesky factor of the carried H/2 (factored again by each later stage: the carry holds the matrix)."""
     var lm = mat5_zero()
     for i in range(MQ * MQ):
-        lm[i] = cw[i]
+        lm[i] = cw[unsafe_offset=i]
     _ = chol5(lm, q)
     return lm^
 
@@ -278,34 +278,34 @@ def lap_stage_trace[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, c
     var t = g // np3
     var c = (g % np3) // nu
     var uk = g % nu
-    var cw = carry + t * CW
-    if cw[C_OK] == Float32(0.0):
+    var cw = carry.unsafe_offset(t * CW)
+    if cw[unsafe_offset=C_OK] == Float32(0.0):
         return
-    var par = subject_params(s, phi, cov + t * ncov)
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
     var linv = lower_inverse(_carry_chol(cw, s.q), s.q)
     var w = Vec8(0.0)
     for a in range(s.q):
         w[a] = linv[c * MQ + a]
-    var res = lap_pass[3, X](s, par, _eta_at(eta, t, s.q), w, w, uk, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
-    hstore(res, r3 + g * HW)
+    var res = lap_pass[3, X](s, par, _eta_at(eta, t, s.q), w, w, uk, rf, ri, Int(off[unsafe_offset=t]), Int(off[unsafe_offset=t + 1]), ar)
+    hstore(res, r3.unsafe_offset(g * HW))
 
 
 @always_inline
 def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, r3: NF, y_out: NF, t: Int):
     """dOFV_i / dphi of subject t into y_out[1 ..] from its trace passes (module note, stage 5)."""
     var s = lap_spec[X](sp, fs)
-    var cw = carry + t * CW
-    if cw[C_OK] == Float32(0.0):
+    var cw = carry.unsafe_offset(t * CW)
+    if cw[unsafe_offset=C_OK] == Float32(0.0):
         return
     comptime ZF = KS + MC
-    var par = subject_params(s, phi, cov + t * ncov)
-    var y = y_out + t * OUT_STRIDE
+    var par = subject_params(s, phi, cov.unsafe_offset(t * ncov))
+    var y = y_out.unsafe_offset(t * OUT_STRIDE)
     var eta = _eta_at(eta_p, t, s.q)
     var lm = _carry_chol(cw, s.q)
     var linv = lower_inverse(lm, s.q)
     var minv = chol_inverse(lm, s.q)
     var nu = s.k + s.nsig
-    var base = r3 + t * s.q * nu * HW
+    var base = r3.unsafe_offset(t * s.q * nu * HW)
     var nz = s.zf + s.q
     var dz = Array[Float32, ZWX](fill=Float32(0.0))
     var tz = Array[Float32, ZWX](fill=Float32(0.0))
@@ -340,22 +340,22 @@ def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
                     pkm = ml(tv, par.dlogtv[k * ZF + m])
                 elif e >= 0 and m - s.zf == e:
                     pkm = Float32(1.0)
-            var a0 = base[k * HW + 4]
+            var a0 = base[unsafe_offset=k * HW + 4]
             dzm = ad(dzm, ml(a0, pkm))
             for c in range(s.q):
                 var we = linv[c * MQ + e] if e >= 0 else Float32(0.0)
-                var r = base + (c * nu + k) * HW
+                var r = base.unsafe_offset((c * nu + k) * HW)
                 var dw = ml(dwc, we)
-                var x = ad(ml(r[7], pkm), ml(Float32(2.0), ml(r[5], dw)))
+                var x = ad(ml(r[unsafe_offset=7], pkm), ml(Float32(2.0), ml(r[unsafe_offset=5], dw)))
                 x = ad(x, ml(a0, ml(dw2, ml(we, we))))
                 tzm = ad(tzm, x)
-                bm[m * MQ + c] = ad(bm[m * MQ + c], ad(ml(r[5], pkm), ml(a0, dw)))
+                bm[m * MQ + c] = ad(bm[m * MQ + c], ad(ml(r[unsafe_offset=5], pkm), ml(a0, dw)))
         dz[m] = dzm
         tz[m] = ml(Float32(0.5), tzm)
     # v = H^-1 (dl/deta + d log|H/2| / deta) = (H/2)^-1 rhs / 2; v = sum_c alpha_c w_c with alpha = L' v
     var rhs = Vec8(0.0)
     for a in range(s.q):
-        rhs[a] = ad(cw[C_LE + a], tz[s.zf + a])
+        rhs[a] = ad(cw[unsafe_offset=C_LE + a], tz[s.zf + a])
     var v = chol_solve(lm, s.q, rhs)
     for a in range(s.q):
         v[a] = ml(Float32(0.5), v[a])
@@ -369,7 +369,7 @@ def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
         var iz = Float32(0.0)
         for c in range(s.q):
             iz = ad(iz, ml(alpha[c], bm[z * MQ + c]))
-        y[1 + z] = sb(ad(dz[z], tz[z]), iz)
+        y[unsafe_offset=1 + z] = sb(ad(dz[z], tz[z]), iz)
     _omega_grads(s, par, eta, minv, v, True, y)
     var sbase = 1 + s.k + s.c + s.nom
     for sg in range(s.nsig):
@@ -377,10 +377,10 @@ def lap_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p:
         var ts = Float32(0.0)
         var isg = Float32(0.0)
         for c in range(s.q):
-            var r = base + (c * nu + uk) * HW
-            ts = ad(ts, r[7])
-            isg = ad(isg, ml(alpha[c], r[5]))
-        y[sbase + sg] = sb(ad(base[uk * HW + 4], ml(Float32(0.5), ts)), isg)
+            var r = base.unsafe_offset((c * nu + uk) * HW)
+            ts = ad(ts, r[unsafe_offset=7])
+            isg = ad(isg, ml(alpha[c], r[unsafe_offset=5]))
+        y[unsafe_offset=sbase + sg] = sb(ad(base[unsafe_offset=uk * HW + 4], ml(Float32(0.5), ts)), isg)
 
 
 @always_inline

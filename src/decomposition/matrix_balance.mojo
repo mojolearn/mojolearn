@@ -63,10 +63,10 @@ def _blocks(n: Int) -> Int:
 def _power[ou: MutOrigin, //](u: MutPointer[UInt64, ou], norms: Int, scale: D64) -> D64:
     """gebal's power of 2 for a line whose column's and row's sums of squares, then greatest entries, stand at `norms`: 1
     where it would gain less than a twentieth or leave the range of float64."""
-    var c = dsqrt(u[norms])
-    var r = dsqrt(u[norms + 1])
-    var ca = u[norms + 2]
-    var ra = u[norms + 3]
+    var c = dsqrt(u[unsafe_offset=norms])
+    var r = dsqrt(u[unsafe_offset=norms + 1])
+    var ca = u[unsafe_offset=norms + 2]
+    var ra = u[unsafe_offset=norms + 3]
     if deq(c, D64_ZERO) or deq(r, D64_ZERO) or disnan(c) or disnan(r):
         return D64_ONE
     var before = dadd(c, r)
@@ -108,14 +108,14 @@ struct BalanceBody(StepBody):
         comptime if STEP == B_COUNT:
             var count = Int32(0)
             for k in range(q.a1, q.a2 + 1):
-                if k != t and not deq(u[t * n + k] if q.a3 != 0 else u[k * n + t], D64_ZERO):
+                if k != t and not deq(u[unsafe_offset=t * n + k] if q.a3 != 0 else u[unsafe_offset=k * n + t], D64_ZERO):
                     count += 1
-            i[AT_COUNT + t] = count
+            i[unsafe_offset=AT_COUNT + t] = count
         elif STEP == B_OPEN:
-            i[AT_FOUND] = Int32(q.a0)
+            i[unsafe_offset=AT_FOUND] = Int32(q.a0)
         elif STEP == B_FIND:
             var line = q.a1 + t
-            if i[AT_COUNT + line] == 0:
+            if i[unsafe_offset=AT_COUNT + line] == 0:
                 if q.a3 != 0:
                     _ = Atomic.max(i.unsafe_offset(AT_FOUND), Int32(line))
                 else:
@@ -126,17 +126,17 @@ struct BalanceBody(StepBody):
             comptime if STEP == B_SWAP_ROWS:
                 one = q.a1 * n + q.a3 + t
                 two = q.a2 * n + q.a3 + t
-            var v = u[one]
-            u[one] = u[two]
-            u[two] = v
+            var v = u[unsafe_offset=one]
+            u[unsafe_offset=one] = u[unsafe_offset=two]
+            u[unsafe_offset=two] = v
         elif STEP == B_DROP:
             var line = q.a3 + t
-            var count = i[AT_COUNT + (q.a2 if line == q.a1 else line)]
-            if not deq(u[line * n + q.a2] if q.a4 != 0 else u[q.a2 * n + line], D64_ZERO):
+            var count = i[unsafe_offset=AT_COUNT + (q.a2 if line == q.a1 else line)]
+            if not deq(u[unsafe_offset=line * n + q.a2] if q.a4 != 0 else u[unsafe_offset=q.a2 * n + line], D64_ZERO):
                 count -= 1
-            i[AT_COUNT + line] = count
+            i[unsafe_offset=AT_COUNT + line] = count
         elif STEP == B_SWEEP:
-            i[AT_AGAIN] = Int32(0)
+            i[unsafe_offset=AT_AGAIN] = Int32(0)
         elif STEP == B_PART:
             # the column's squares and the row's within a2 .. a3; the column's greatest down to a3, the row's from a2 on
             var parts = _blocks(n)
@@ -146,36 +146,36 @@ struct BalanceBody(StepBody):
             var last = n - 1 if which == 3 else q.a3
             var made = D64_ZERO
             for k in range(max(first, part * BALANCE_FOLD), min(last + 1, (part + 1) * BALANCE_FOLD)):
-                var v = u[k * n + q.a1] if which & 1 == 0 else u[q.a1 * n + k]
+                var v = u[unsafe_offset=k * n + q.a1] if which & 1 == 0 else u[unsafe_offset=q.a1 * n + k]
                 made = dadd(made, dmul(v, v)) if which < 2 else dmax(made, dabs(v))
-            u[n * n + n + 1 + t] = made
+            u[unsafe_offset=n * n + n + 1 + t] = made
         elif STEP == B_NORM:
             var made = _blocks(q.a2)
             var which = t // made
             var part = t - which * made
             var total = D64_ZERO
             for k in range(part * BALANCE_FOLD, min(q.a2, (part + 1) * BALANCE_FOLD)):
-                var v = u[q.a1 + which * q.a2 + k]
+                var v = u[unsafe_offset=q.a1 + which * q.a2 + k]
                 total = dadd(total, v) if which < 2 else dmax(total, v)
-            u[q.a3 + t] = total
+            u[unsafe_offset=q.a3 + t] = total
         elif STEP == B_UNIT:
-            u[n * n + t] = D64_ONE
+            u[unsafe_offset=n * n + t] = D64_ONE
         elif STEP == B_SCALE:
             var at = n * n + q.a1
-            var f = _power(u, q.a4, u[at])
-            u[n * n + n] = f
+            var f = _power(u, q.a4, u[unsafe_offset=at])
+            u[unsafe_offset=n * n + n] = f
             if not deq(f, D64_ONE):
-                u[at] = dmul(u[at], f)
-                i[AT_AGAIN] = Int32(1)
+                u[unsafe_offset=at] = dmul(u[unsafe_offset=at], f)
+                i[unsafe_offset=AT_AGAIN] = Int32(1)
         else:
             comptime assert STEP == B_APPLY
-            var f = u[n * n + n]
+            var f = u[unsafe_offset=n * n + n]
             if deq(f, D64_ONE) or t == q.a1:
                 return
             if t >= q.a2:
-                u[q.a1 * n + t] = ddiv(u[q.a1 * n + t], f)
+                u[unsafe_offset=q.a1 * n + t] = ddiv(u[unsafe_offset=q.a1 * n + t], f)
             if t <= q.a3:
-                u[t * n + q.a1] = dmul(u[t * n + q.a1], f)
+                u[unsafe_offset=t * n + q.a1] = dmul(u[unsafe_offset=t * n + q.a1], f)
 
 
 struct Balanced(Movable):
@@ -280,7 +280,7 @@ def balanced_there[T: DType](given: StNumbers[True], n: Int, permute: Bool, scal
         var up = StWords[DType.int32, True](n, Int(places.unsafe_ptr()))
         var t_words = answer_words[T](ctx, t_at, total, True)
         ctx.enqueue_function[balance_transform_kernel[T]](
-            words + total, up.at(), t_words.unsafe_ptr(), Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+            words.unsafe_offset(total), up.at(), t_words.unsafe_ptr(), Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
         answer_land(ctx, t_words, t_at, total, True, FN_F32 if T == DType.uint32 else FN_F64)
         po_run[T, True](words, total, b_at, 1, 1, 0, 0, True)  # (waits)
         up.keep()
@@ -292,7 +292,7 @@ def balanced_there[T: DType](given: StNumbers[True], n: Int, permute: Bool, scal
             places.append(Int64(perm[k]))
         var p_words = answer_words[DType.int64](ctx, perm_at, n, True)
         ctx.enqueue_copy(dst_buf=p_words, src_ptr=places.unsafe_ptr())
-        po_run[DType.uint64, True](words + total, n, scale_at, 1, 1, 0, 0, True)
+        po_run[DType.uint64, True](words.unsafe_offset(total), n, scale_at, 1, 1, 0, 0, True)
         po_run[T, True](words, total, b_at, 1, 1, 0, 0, True)  # (waits)
         _ = len(places)
         _ = p_words^

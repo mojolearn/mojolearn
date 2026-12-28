@@ -201,7 +201,7 @@ def _arena_after_x(size: Int, x_words: Int, x: F32P, x_slot: Int, zero_hi: Int =
     var ap = arena.unsafe_ptr()
     var hi = size if zero_hi < 0 else min(zero_hi, size)
     for i in range(x_words, hi):  # small-loop(host arena words after X: the zero fill the host path's List does)
-        ap[i] = Float32(0)
+        ap[unsafe_offset=i] = Float32(0)
     return arena^
 
 
@@ -249,7 +249,7 @@ def scaler_standard_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, 
         if finite and not weighted:
             _ = calls.standard_fit(ScalerFitRequest(Int(x), Int(stats), n, d, with_mean, with_std, False))
     if finite and not weighted:
-        scaler_check_stats(stats, stats + d, stats + 2 * d, d)
+        scaler_check_stats(stats, stats.unsafe_offset(d), stats.unsafe_offset(2 * d), d)
         result.seen_kind = SCALER_SEEN_INT
         result.seen_scalar = Float64(n)
         return result^
@@ -266,7 +266,7 @@ def scaler_standard_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, 
     var arena = _arena_after_x(size, n * d, x, x_slot)
     var ap = F32P(unsafe_from_address=_addr(arena))
     if weighted:
-        unsafe_memcpy(dest=ap + wo, src=F32P(unsafe_from_address=weight), count=n)
+        unsafe_memcpy(dest=ap.unsafe_offset(wo), src=F32P(unsafe_from_address=weight), count=n)
     var program = List[Int32]()
     _stage(program, 1, d, 0, n, d, st)
     _stage(program, 101, d, 0, n, d, wo, out)
@@ -278,16 +278,16 @@ def scaler_standard_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, 
     if weighted and bitcast[DType.int32](arena[wc + nch]) != 0:
         raise Error("sample_weight must be finite")
     var all_same = scaler_check_missing(ap, st, out, sc, d)
-    unsafe_memcpy(dest=stats, src=ap + out + d, count=d)
-    unsafe_memcpy(dest=stats + d, src=ap + out + 2 * d, count=d)
-    unsafe_memcpy(dest=stats + 2 * d, src=ap + sc, count=d)
+    unsafe_memcpy(dest=stats, src=ap.unsafe_offset(out).unsafe_offset(d), count=d)
+    unsafe_memcpy(dest=stats.unsafe_offset(d), src=ap.unsafe_offset(out).unsafe_offset(2 * d), count=d)
+    unsafe_memcpy(dest=stats.unsafe_offset(2 * d), src=ap.unsafe_offset(sc), count=d)
     if all_same:
         result.seen_kind = SCALER_SEEN_FLOAT if weighted else SCALER_SEEN_INT
         result.seen_scalar = Float64(arena[out]) if weighted else Float64(Int(arena[out]))
     else:
         result.seen_kind = SCALER_SEEN_FLOAT_ROW if weighted else SCALER_SEEN_INT_ROW
         result.seen = List[Float32](length=d, fill=0)
-        unsafe_memcpy(dest=result.seen.unsafe_ptr(), src=ap + out, count=d)
+        unsafe_memcpy(dest=result.seen.unsafe_ptr(), src=ap.unsafe_offset(out), count=d)
     _ = arena^
     return result^
 
@@ -302,7 +302,7 @@ def scaler_minmax_keep_extrema[C: ScalerCalls](calls: C, stats: F32P, colnan: In
     var ap = F32P(unsafe_from_address=_addr(arena))
     if colnan != 0:
         unsafe_memcpy(dest=ap, src=F32P(unsafe_from_address=colnan), count=d)
-    unsafe_memcpy(dest=ap + d, src=stats, count=5 * d)
+    unsafe_memcpy(dest=ap.unsafe_offset(d), src=stats, count=5 * d)
     var program = List[Int32]()
     _stage(program, 267, d, d, d, 0, 6 * d, 11 * d)
     _stage(program, 248, 1, 11 * d, d, 12 * d)
@@ -310,7 +310,7 @@ def scaler_minmax_keep_extrema[C: ScalerCalls](calls: C, stats: F32P, colnan: In
     if bitcast[DType.int32](arena[12 * d]) != 0:
         raise Error("MinMaxScaler fitted statistics overflowed or scale is not positive in Float32")
     var rows = List[Float32](unsafe_uninit_length=5 * d)
-    unsafe_memcpy(dest=rows.unsafe_ptr(), src=ap + 6 * d, count=5 * d)
+    unsafe_memcpy(dest=rows.unsafe_ptr(), src=ap.unsafe_offset(6 * d), count=5 * d)
     _ = arena^
     return rows^
 
@@ -340,12 +340,12 @@ def scaler_minmax_fit_core[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int, lo
     var cn = dest + n * d
     var arena = _arena_after_x(cn + d, n * d, x, -1)
     var ap = F32P(unsafe_from_address=_addr(arena))
-    scaler_feature_indices(ap + keep, d)
+    scaler_feature_indices(ap.unsafe_offset(keep), d)
     var program = _minmax_fill_program(n, d)
     _run(calls, arena, program)
     scaler_refuse_infinite_columns(ap, st, d)
-    _ = calls.minmax_fit(MinMaxFitRequest(Int(ap + dest), Int(op), n, d, lower, upper, False))
-    var rows = scaler_minmax_keep_extrema(calls, op, Int(ap + cn), d)
+    _ = calls.minmax_fit(MinMaxFitRequest(Int(ap.unsafe_offset(dest)), Int(op), n, d, lower, upper, False))
+    var rows = scaler_minmax_keep_extrema(calls, op, Int(ap.unsafe_offset(cn)), d)
     _ = arena^
     _ = output^
     return rows^
@@ -383,7 +383,7 @@ def scaler_minmax_fill_slot[C: ScalerCalls](calls: C, n: Int, d: Int, x_slot: In
     var cn = dest + n * d
     var arena = _arena_after_x(cn + d, n * d, F32P(unsafe_from_address=Int(0)), x_slot, dest)
     var ap = F32P(unsafe_from_address=_addr(arena))
-    scaler_feature_indices(ap + keep, d)
+    scaler_feature_indices(ap.unsafe_offset(keep), d)
     var program = _minmax_fill_program(n, d)
     _run_x_keep(calls, arena, program, x_slot, n * d, dest, dest, fill_slot)
     scaler_refuse_infinite_columns(ap, st, d)
@@ -408,16 +408,16 @@ def scaler_minmax_partial_fit_run[C: ScalerCalls](calls: C, old_min: F32P, old_m
     var ap = F32P(unsafe_from_address=_addr(arena))
     var fp = F32P(unsafe_from_address=_addr(fresh))
     unsafe_memcpy(dest=ap, src=old_min, count=d)
-    unsafe_memcpy(dest=ap + d, src=old_max, count=d)
-    unsafe_memcpy(dest=ap + 2 * d, src=fp, count=d)
-    unsafe_memcpy(dest=ap + 3 * d, src=fp + d, count=d)
+    unsafe_memcpy(dest=ap.unsafe_offset(d), src=old_max, count=d)
+    unsafe_memcpy(dest=ap.unsafe_offset(2 * d), src=fp, count=d)
+    unsafe_memcpy(dest=ap.unsafe_offset(3 * d), src=fp.unsafe_offset(d), count=d)
     var program = List[Int32]()
     _stage(program, 268, d, 0, d, 2 * d, 3 * d, d, 4 * d, 8 * d)
     _run(calls, arena, program)
     var output = List[Float32](length=5 * d, fill=0)
     var op = F32P(unsafe_from_address=_addr(output))
-    _ = calls.minmax_fit(MinMaxFitRequest(Int(ap + 4 * d), Int(op), 4, d, lower, upper, False))
-    var rows = scaler_minmax_keep_extrema(calls, op, Int(ap + 8 * d), d)
+    _ = calls.minmax_fit(MinMaxFitRequest(Int(ap.unsafe_offset(4 * d)), Int(op), 4, d, lower, upper, False))
+    var rows = scaler_minmax_keep_extrema(calls, op, Int(ap.unsafe_offset(8 * d)), d)
     _ = arena^
     _ = output^
     _ = fresh^
@@ -438,9 +438,9 @@ def scaler_transform_rows[C: ScalerCalls](calls: C, center: Int, scale: Int, d: 
     if center != 0:
         unsafe_memcpy(dest=ap, src=F32P(unsafe_from_address=center), count=d)
     if scale != 0:
-        unsafe_memcpy(dest=ap + d, src=F32P(unsafe_from_address=scale), count=d)
+        unsafe_memcpy(dest=ap.unsafe_offset(d), src=F32P(unsafe_from_address=scale), count=d)
     else:
-        scaler_fill(ap + d, d, 1)
+        scaler_fill(ap.unsafe_offset(d), d, 1)
     arena[7 * d + 4] = 1
     var program = List[Int32]()
     _stage(program, 264, d, 0, d, Int(with_mean), Int(with_std), 7 * d + 3, 7 * d + 4, 2 * d, 3 * d, 4 * d, 5 * d, 6 * d)
@@ -453,7 +453,7 @@ def scaler_transform_rows[C: ScalerCalls](calls: C, center: Int, scale: Int, d: 
 
 def scaler_transform_rows_valid(rows: F32P, d: Int) -> Bool:
     """True when the rows passed both statistic checks (cacheable)."""
-    return bitcast[DType.int32](rows[7 * d + 1]) == 0 and bitcast[DType.int32](rows[7 * d + 2]) == 0
+    return bitcast[DType.int32](rows[unsafe_offset=7 * d + 1]) == 0 and bitcast[DType.int32](rows[unsafe_offset=7 * d + 2]) == 0
 
 
 def scaler_nan_fill_offset(n: Int, d: Int) -> Int:
@@ -482,7 +482,7 @@ def scaler_nan_fill[C: ScalerCalls](calls: C, x: F32P, n: Int, d: Int) raises ->
     var dest = keep + 2 * d
     var arena = _arena_after_x(dest + n * d, n * d, x, -1)
     var ap = F32P(unsafe_from_address=_addr(arena))
-    scaler_feature_indices(ap + keep, d)
+    scaler_feature_indices(ap.unsafe_offset(keep), d)
     var program = _nan_fill_program(n, d)
     _run(calls, arena, program)
     scaler_refuse_infinite_columns(ap, st, d)
@@ -498,7 +498,7 @@ def scaler_nan_fill_slot[C: ScalerCalls](calls: C, n: Int, d: Int, x_slot: Int, 
     var dest = keep + 2 * d
     var arena = _arena_after_x(dest + n * d, n * d, F32P(unsafe_from_address=Int(0)), x_slot, dest)
     var ap = F32P(unsafe_from_address=_addr(arena))
-    scaler_feature_indices(ap + keep, d)
+    scaler_feature_indices(ap.unsafe_offset(keep), d)
     var program = _nan_fill_program(n, d)
     _run_x_keep(calls, arena, program, x_slot, n * d, dest, dest, fill_slot)
     scaler_refuse_infinite_columns(ap, st, d)
@@ -522,9 +522,9 @@ struct ScalerTransformSpec(Copyable, Movable):
 def _transform_call[C: ScalerCalls](calls: C, spec: ScalerTransformSpec, direct: Bool, src: F32P, rows: F32P,
                                     n: Int, d: Int, dst: F32P) raises -> Int:
     if spec.minmax:
-        return calls.minmax_transform(MinMaxTransformRequest(Int(src), Int(rows + 3 * d), Int(rows + 2 * d), Int(dst),
+        return calls.minmax_transform(MinMaxTransformRequest(Int(src), Int(rows.unsafe_offset(3 * d)), Int(rows.unsafe_offset(2 * d)), Int(dst),
                                                              n, d, spec.inverse, spec.clip, spec.lower, spec.upper, direct))
-    return calls.standard_transform(ScalerTransformRequest(Int(src), Int(rows + 2 * d), Int(rows + 3 * d), Int(dst),
+    return calls.standard_transform(ScalerTransformRequest(Int(src), Int(rows.unsafe_offset(2 * d)), Int(rows.unsafe_offset(3 * d)), Int(dst),
                                                            n, d, spec.inverse, spec.with_mean, spec.with_std, direct))
 
 
@@ -535,11 +535,11 @@ def scaler_transform_core[C: ScalerCalls](calls: C, spec: ScalerTransformSpec, r
     refusals, the kernel (NaN rows filled first), the Float32 overflow
     refusal, then the per-column NaN restore (stages 10, 103)."""
     var name = String("MinMaxScaler") if spec.minmax else String("StandardScaler")
-    if bitcast[DType.int32](rows[7 * d + 1]) != 0:
+    if bitcast[DType.int32](rows[unsafe_offset=7 * d + 1]) != 0:
         raise Error(name + (String(" min_") if spec.minmax else String(" mean_")) + " and scale_ must remain finite (NaN: a feature never seen)")
-    if bitcast[DType.int32](rows[7 * d + 2]) != 0:
+    if bitcast[DType.int32](rows[unsafe_offset=7 * d + 2]) != 0:
         raise Error(name + " scale_ must remain positive")
-    var colnan = bitcast[DType.int32](rows[7 * d]) != 0
+    var colnan = bitcast[DType.int32](rows[unsafe_offset=7 * d]) != 0
     var finite = True
     if calls.direct():
         var got = _transform_call(calls, spec, True, x, rows, n, d, dst)
@@ -548,7 +548,7 @@ def scaler_transform_core[C: ScalerCalls](calls: C, spec: ScalerTransformSpec, r
         finite = got == 1
         if not finite:
             var filled = scaler_nan_fill(calls, x, n, d)
-            var fp = F32P(unsafe_from_address=_addr(filled)) + scaler_nan_fill_offset(n, d)
+            var fp = F32P(unsafe_from_address=_addr(filled)).unsafe_offset(scaler_nan_fill_offset(n, d))
             if _transform_call(calls, spec, True, fp, rows, n, d, dst) != 1:
                 raise Error(name + " transform overflowed in Float32")
             _ = filled^
@@ -558,7 +558,7 @@ def scaler_transform_core[C: ScalerCalls](calls: C, spec: ScalerTransformSpec, r
             _ = _transform_call(calls, spec, False, x, rows, n, d, dst)
         else:
             var filled = scaler_nan_fill(calls, x, n, d)
-            var fp = F32P(unsafe_from_address=_addr(filled)) + scaler_nan_fill_offset(n, d)
+            var fp = F32P(unsafe_from_address=_addr(filled)).unsafe_offset(scaler_nan_fill_offset(n, d))
             _ = _transform_call(calls, spec, False, fp, rows, n, d, dst)
             _ = filled^
         if not scaler_all_finite(dst, n * d):
@@ -581,8 +581,8 @@ def _transform_restore[C: ScalerCalls](calls: C, rows: F32P, x: F32P, x_slot: In
     `x_slot`, lane vdf-scope-neural6)."""
     var keep = _arena_after_x(3 * n * d + 2 * d, n * d, x, x_slot)
     var kp = F32P(unsafe_from_address=_addr(keep))
-    unsafe_memcpy(dest=kp + n * d, src=dst, count=n * d)
-    unsafe_memcpy(dest=kp + 2 * n * d, src=rows + 4 * d, count=d)
+    unsafe_memcpy(dest=kp.unsafe_offset(n * d), src=dst, count=n * d)
+    unsafe_memcpy(dest=kp.unsafe_offset(2 * n * d), src=rows.unsafe_offset(4 * d), count=d)
     var restore = List[Int32]()
     # c2_nan_sub publishes int32 words, while nan_keep reads numeric
     # Float32 flags. Preserve the old _Prog.put_codes i2f stage: raw
@@ -590,5 +590,5 @@ def _transform_restore[C: ScalerCalls](calls: C, rows: F32P, x: F32P, x_slot: In
     _stage(restore, 10, d, 2 * n * d, 2 * n * d + d)
     _stage(restore, 103, n * d, 0, d, n * d, 2 * n * d + d, 2 * n * d + 2 * d)
     _run_x(calls, keep, restore, x_slot, n * d, 2 * n * d + 2 * d)
-    unsafe_memcpy(dest=dst, src=kp + 2 * n * d + 2 * d, count=n * d)
+    unsafe_memcpy(dest=dst, src=kp.unsafe_offset(2 * n * d).unsafe_offset(2 * d), count=n * d)
     _ = keep^

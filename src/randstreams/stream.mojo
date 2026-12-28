@@ -714,17 +714,17 @@ def rs_dirichlet_row(s: RandStream, row: UInt64, k: Int, alpha: RsP, consts: RsP
     var mx = bitcast[DType.float32](RS_NEG_INF_BITS)
     for j in range(k):  # small-loop(the k cells of one row)
         var a = j * stride
-        var lj = rs_gamma_log_at(s, row * UInt64(k) + UInt64(j), alpha[a], consts[2 * a], consts[2 * a + 1])
-        dst[j] = lj
+        var lj = rs_gamma_log_at(s, row * UInt64(k) + UInt64(j), alpha[unsafe_offset=a], consts[unsafe_offset=2 * a], consts[unsafe_offset=2 * a + 1])
+        dst[unsafe_offset=j] = lj
         if lj > mx:
             mx = lj
     var total = Float32(0.0)
     for j in range(k):  # small-loop(the k cells of one row)
-        var e = ftz(identical_exp(_rs(dst[j], mx)))
-        dst[j] = e
+        var e = ftz(identical_exp(_rs(dst[unsafe_offset=j], mx)))
+        dst[unsafe_offset=j] = e
         total = _ra(total, e)
     for j in range(k):  # small-loop(the k cells of one row)
-        dst[j] = _rd(dst[j], total)
+        dst[unsafe_offset=j] = _rd(dst[unsafe_offset=j], total)
 
 
 @always_inline
@@ -734,9 +734,9 @@ def rs_mvn_cell(o: Int, k: Int, mean: RsP, factor: RsP, z: RsP) -> Float32:
     F[i, j] z_j folded j ascending, one rounding per term (fma)."""
     var row = o // k
     var i = o - row * k
-    var acc = mean[i]
+    var acc = mean[unsafe_offset=i]
     for j in range(k):  # small-loop(the k terms of one cell)
-        acc = ftz(identical_mul_add(factor[i * k + j], z[row * k + j], acc))
+        acc = ftz(identical_mul_add(factor[unsafe_offset=i * k + j], z[unsafe_offset=row * k + j], acc))
     return acc
 
 
@@ -748,7 +748,7 @@ def rs_cdf_index(cdf: RsP, n: Int, u: Float32) -> Int:
     var hi = n
     while lo < hi:  # small-loop(ceil(log2(n + 1)) halvings)
         var mid = (lo + hi) >> 1
-        if cdf[mid] <= u:
+        if cdf[unsafe_offset=mid] <= u:
             lo = mid + 1
         else:
             hi = mid

@@ -68,9 +68,9 @@ def mcd_bgemm_kernel[SPLIT: Bool](
     var z = Int(block_idx.z)
     if gate_all == 0 and gate.unsafe_load(z) == 0:
         return
-    var a = a_in + z * Int(a_bs_in)
-    var b = b_in + z * Int(b_bs_in)
-    var c = c_in + z * Int(c_bs_in)
+    var a = a_in.unsafe_offset(z * Int(a_bs_in))
+    var b = b_in.unsafe_offset(z * Int(b_bs_in))
+    var c = c_in.unsafe_offset(z * Int(c_bs_in))
     var m = Int(m_in)
     var n = Int(n_in)
     var k = Int(k_in)

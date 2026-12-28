@@ -171,11 +171,11 @@ def lent_owned(value: SchemaValue) -> SchemaValue:
         # (PW-4) a float32 view: its elements widened exactly into the owned float64 words
         var src32 = _F32P(unsafe_from_address=value.lent_data)
         for k in range(count):  # small-loop(the elements of one lent value, once per reading that needs them owned)
-            elements.append(Float64(src32[k]))
+            elements.append(Float64(src32[unsafe_offset=k]))
     else:
         var src = _F64P(unsafe_from_address=value.lent_data)
         for k in range(count):  # small-loop(the elements of one lent value, once per reading that needs them owned)
-            elements.append(src[k])
+            elements.append(src[unsafe_offset=k])
     var made = SchemaValue(value.kind, elements^, value.cols, List[String]())
     made.text = value.text.copy()
     if value.lent_dtype == MEMBER_F32:
@@ -245,7 +245,7 @@ def lent_differs(a: SchemaValue, b: SchemaValue) -> Bool:
     var pa = lent_f64_ptr(a)
     var pb = lent_f64_ptr(b)
     for k in range(n):  # small-loop(the elements of one value, once per comparison)
-        if not (pa[k] == pb[k]):
+        if not (pa[unsafe_offset=k] == pb[unsafe_offset=k]):
             return True
     return False
 
@@ -266,7 +266,7 @@ def lent_same(a: SchemaValue, b: SchemaValue) -> Bool:
     var pa = lent_f64_ptr(a)
     var pb = lent_f64_ptr(b)
     for k in range(n):  # small-loop(the elements of one value, once per comparison)
-        if pa[k] != pb[k] and not (pa[k] != pa[k] and pb[k] != pb[k]):
+        if pa[unsafe_offset=k] != pb[unsafe_offset=k] and not (pa[unsafe_offset=k] != pa[unsafe_offset=k] and pb[unsafe_offset=k] != pb[unsafe_offset=k]):
             return False
     return True
 
@@ -304,7 +304,7 @@ def member_tail_address(words: Int, count_word: Float64, tail: Int) -> Int:
     `tail`), else word `tail` of the word array at `words`. Read in place: no copy."""
     var at = _F64P(unsafe_from_address=words)
     if count_word < 0.0:
-        return member_lent_address(at[tail])
+        return member_lent_address(at[unsafe_offset=tail])
     return words + 8 * tail
 
 
@@ -322,8 +322,8 @@ def member_matrix_take_f32(words: Int, given: Float64, tail: Int, count: Int) ->
         return member_words_take_f32(words, tail, count)
     if count <= 0:
         return List[Float32]()
-    var src = _F64P(unsafe_from_address=member_lent_address(_F64P(unsafe_from_address=words)[tail]))
+    var src = _F64P(unsafe_from_address=member_lent_address(_F64P(unsafe_from_address=words)[unsafe_offset=tail]))
     var values = List[Float32](capacity=count)
     for k in range(count):  # small-loop(the elements of one model matrix, once per state)
-        values.append(Float32(src[k]))
+        values.append(Float32(src[unsafe_offset=k]))
     return values^

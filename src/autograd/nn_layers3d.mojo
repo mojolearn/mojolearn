@@ -193,8 +193,8 @@ def nn_layers3d_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: Int
 # ---------------------------------------------------------------- forward
 def _p[E: Exec](mut tape: Tape, mut ex: E, P: FP, Gr: FP, off: Int, rows: Int, cols: Int, train: Bool) raises -> Tensor:
     if train:
-        return tape.variable_into(ex, P + off, Gr + off, rows, cols)
-    return tape.variable(ex, P + off, rows, cols, False)
+        return tape.variable_into(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), rows, cols)
+    return tape.variable(ex, P.unsafe_offset(off), rows, cols, False)
 
 
 def nn_layers3d_forward[E: Exec](

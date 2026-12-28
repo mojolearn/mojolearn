@@ -54,35 +54,35 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     MIN_KEPT: those of a matrix kept by the settings `Cb` holds (words.mojo KF_*)."""
     comptime PLAIN = opt_plain_method(METHOD)
     comptime HOW = HOW_KEPT if METHOD > MIN_KEPT else (HOW_DIFFERENCE if METHOD > MIN_DIFFERENCED else HOW_EXACT)
-    var n = Int(pi[MW_N])
-    var m = Int(pi[MW_M])
-    var kind = Int(pi[MW_OBJECTIVE])
-    var x = xo + bidx * n
-    _copy(x, x0 + bidx * Int(pi[MW_SX0]), n)
-    var Ab = A + bidx * Int(pi[MW_SA])
-    var bb = b + bidx * Int(pi[MW_SB])
-    var g = jac + bidx * n
-    var row = info + bidx * XI_LEN
-    var alpha = pf[XF_ALPHA]
-    var maxiter = Int(pi[MW_MAXITER])
+    var n = Int(pi[unsafe_offset=MW_N])
+    var m = Int(pi[unsafe_offset=MW_M])
+    var kind = Int(pi[unsafe_offset=MW_OBJECTIVE])
+    var x = xo.unsafe_offset(bidx * n)
+    _copy(x, x0.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SX0])), n)
+    var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
+    var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
+    var g = jac.unsafe_offset(bidx * n)
+    var row = info.unsafe_offset(bidx * XI_LEN)
+    var alpha = pf[unsafe_offset=XF_ALPHA]
+    var maxiter = Int(pi[unsafe_offset=MW_MAXITER])
     comptime if METHOD == MIN_BFGS:
-        _opt_bfgs(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat + bidx * n * n, Int(pi[MW_START]) != 0, row)
+        _opt_bfgs(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat.unsafe_offset(bidx * n * n), Int(pi[unsafe_offset=MW_START]) != 0, row)
     elif METHOD == MIN_CG:
         _opt_cg(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
     elif PLAIN == MIN_NEWTON_CG:
-        _opt_newton_cg[HOW](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row, Int(pi[MW_SCHEME]), Cb)
+        _opt_newton_cg[HOW](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row, Int(pi[unsafe_offset=MW_SCHEME]), Cb)
     elif METHOD == MIN_POWELL:
-        _opt_powell(x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_MAXFEV]), pf, Int(pi[MW_BOUNDED]) != 0, Cb, ws, g,
-                    mat + bidx * n * n, Int(pi[MW_START]) != 0, row)
+        _opt_powell(x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[unsafe_offset=MW_MAXFEV]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0, Cb, ws, g,
+                    mat.unsafe_offset(bidx * n * n), Int(pi[unsafe_offset=MW_START]) != 0, row)
     elif METHOD == MIN_TNC:
-        _opt_tnc(x, n, kind, Ab, bb, m, alpha, Int(pi[MW_MAXFEV]), Int(pi[MW_MAXCG]), pf, Int(pi[MW_BOUNDED]) != 0,
-                 Int(pi[MW_SCALED]) != 0, Cb, ws, g, row)
+        _opt_tnc(x, n, kind, Ab, bb, m, alpha, Int(pi[unsafe_offset=MW_MAXFEV]), Int(pi[unsafe_offset=MW_MAXCG]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0,
+                 Int(pi[unsafe_offset=MW_SCALED]) != 0, Cb, ws, g, row)
     elif METHOD == MIN_TRUST_CONSTR:
-        opt_trust_constr(x, n, kind, Ab, bb, m, alpha, Cb, Int(pi[MW_MEQ]), Int(pi[MW_MINEQ]), maxiter, pf, ws, g, row)
+        opt_trust_constr(x, n, kind, Ab, bb, m, alpha, Cb, Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]), maxiter, pf, ws, g, row)
     else:
         # dogleg and trust-exact write their Hessian; the other two take a pointer they never read
         var whole = 0
         comptime if PLAIN == MIN_DOGLEG or PLAIN == MIN_TRUST_EXACT:
             whole = bidx * n * n
-        opt_trust_region[PLAIN, HOW](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_SUBMAX]),
-                                     Int(pi[MW_INEXACT]) != 0, pf, ws, g, mat + whole, row, Int(pi[MW_SCHEME]), Cb)
+        opt_trust_region[PLAIN, HOW](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[unsafe_offset=MW_SUBMAX]),
+                                     Int(pi[unsafe_offset=MW_INEXACT]) != 0, pf, ws, g, mat.unsafe_offset(whole), row, Int(pi[unsafe_offset=MW_SCHEME]), Cb)

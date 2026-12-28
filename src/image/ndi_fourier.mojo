@@ -83,13 +83,13 @@ def ndi_fourier_point[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, s
     """Element `t` of the filtered transform (SHIFT writes a pair whatever the input)."""
     var held = D64_ONE if KIND == NDI_FOURIER_UNIFORM else D64_ZERO
     for a in range(rank):  # small-loop(rank <= 8)
-        var d = Int(g[a])
-        var i = (t // Int(g[rank + a])) % d
-        if g[2 * rank + a] == 0 and i >= (d + 1) // 2:
+        var d = Int(g[unsafe_offset=a])
+        var i = (t // Int(g[unsafe_offset=rank + a])) % d
+        if g[unsafe_offset=2 * rank + a] == 0 and i >= (d + 1) // 2:
             i -= d
         if i == 0:
             continue
-        var x = dmul(dfrom_int(i), steps[a])
+        var x = dmul(dfrom_int(i), steps[unsafe_offset=a])
         comptime if KIND == NDI_FOURIER_UNIFORM:
             if not deq(x, D64_ZERO):
                 held = dmul(held, ddiv(dsinpi(x), dmul(_PI, x)))
@@ -102,13 +102,13 @@ def ndi_fourier_point[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, s
         var c = dto_f32(dcospi(turn))
         var s = dto_f32(dneg(dsinpi(turn)))
         if pairs:
-            var re = src[2 * t]
-            var im = src[2 * t + 1]
-            dst[2 * t] = img_sub(img_mul(re, c), img_mul(im, s))
-            dst[2 * t + 1] = img_add(img_mul(re, s), img_mul(im, c))
+            var re = src[unsafe_offset=2 * t]
+            var im = src[unsafe_offset=2 * t + 1]
+            dst[unsafe_offset=2 * t] = img_sub(img_mul(re, c), img_mul(im, s))
+            dst[unsafe_offset=2 * t + 1] = img_add(img_mul(re, s), img_mul(im, c))
         else:
-            dst[2 * t] = img_mul(src[t], c)
-            dst[2 * t + 1] = img_mul(src[t], s)
+            dst[unsafe_offset=2 * t] = img_mul(src[unsafe_offset=t], c)
+            dst[unsafe_offset=2 * t + 1] = img_mul(src[unsafe_offset=t], s)
     else:
         var factor = held
         comptime if KIND == NDI_FOURIER_GAUSSIAN:
@@ -124,7 +124,7 @@ def ndi_fourier_point[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, s
                 factor = _spherical(dsqrt(held))
         var f = dto_f32(factor)
         if pairs:
-            dst[2 * t] = img_mul(src[2 * t], f)
-            dst[2 * t + 1] = img_mul(src[2 * t + 1], f)
+            dst[unsafe_offset=2 * t] = img_mul(src[unsafe_offset=2 * t], f)
+            dst[unsafe_offset=2 * t + 1] = img_mul(src[unsafe_offset=2 * t + 1], f)
         else:
-            dst[t] = img_mul(src[t], f)
+            dst[unsafe_offset=t] = img_mul(src[unsafe_offset=t], f)

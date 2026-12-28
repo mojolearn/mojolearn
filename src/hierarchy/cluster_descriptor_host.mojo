@@ -50,7 +50,7 @@ def hierarchy_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             # context, scratch ownership and synchronization on destruction.
             var ops = HostOps()
             hierarchy_cluster_fit(ops, a, p, ff)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

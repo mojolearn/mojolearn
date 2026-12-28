@@ -22,9 +22,9 @@ diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
  from nlme.pk import HdWords
  from nlme.passes import (
 @@ -91,6 +92,9 @@ def nlme_pas_subject_kernel[X: Bool](task: Int32, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI
-         var wp = ws + t * HdWords[X].WORDS
+         var wp = ws.unsafe_offset(t * HdWords[X].WORDS)
          pas_stage_subject[X](Int(task), sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, rec, carry, y_out,
-                           dg, st, posthoc, residuals, t, NlmeArena(wp, wp + HdWords[X].E))
+                           dg, st, posthoc, residuals, t, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
 +    # SABOTAGE (coverage-nlme-device_subject_ofv): each subject OFV of the device column one part in 1e7 high
 +    if Int(task) == TASK_OBJ:
 +        y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)

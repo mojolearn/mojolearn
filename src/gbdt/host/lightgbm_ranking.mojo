@@ -68,11 +68,11 @@ struct HostLightGBMRank(RankStages, Movable):
             var hi = queries
             while hi - lo > 1:
                 var mid = (lo + hi) // 2
-                if Int(offsets[mid]) <= row:
+                if Int(offsets[unsafe_offset=mid]) <= row:
                     lo = mid
                 else:
                     hi = mid
-            qids[row] = UInt32(lo)
+            qids[unsafe_offset=row] = UInt32(lo)
         host_cells(set_query, n_rows, 8)
 
     def rows[phase: Int](mut self, a: RankView, count: Int, arg: Int, width: Int, col: Int) raises:
@@ -86,13 +86,13 @@ struct HostLightGBMRank(RankStages, Movable):
         var counts = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(self.counts.unsafe_ptr()))
         var src = a.labels if labels else a.scores
         def keyed(i: Int) {imm a, imm src, imm keys}:
-            keys[i] = rank_sort_key(src[i])
-            a.order[i] = UInt32(i)
+            keys[unsafe_offset=i] = rank_sort_key(src[unsafe_offset=i])
+            a.order[unsafe_offset=i] = UInt32(i)
         host_cells(keyed, a.n, 4)
         stable_radix_pairs_u32_host[4](keys, rebind[RU](a.order), temp, rebind[RU](a.second), counts, a.n)
         if a.groups > 1:
             def grouped(i: Int) {imm a, imm keys}:
-                keys[i] = a.qids[Int(a.order[i])]
+                keys[unsafe_offset=i] = a.qids[unsafe_offset=Int(a.order[unsafe_offset=i])]
             host_cells(grouped, a.n, 2)
             if a.groups <= 65536:
                 stable_radix_pairs_u32_host[2](keys, rebind[RU](a.order), temp, rebind[RU](a.second), counts, a.n)

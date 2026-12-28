@@ -151,7 +151,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(one argument's bytes, once per call)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -224,20 +224,20 @@ def _b64_encode(address: Int, n: Int) -> String:
     var out = List[UInt8](capacity=(n + 2) // 3 * 4 + 1)
     var i = 0
     while i + 2 < n:  # one pass over the output's bytes, once per verify
-        var w = (Int(src[i]) << 16) | (Int(src[i + 1]) << 8) | Int(src[i + 2])
+        var w = (Int(src[unsafe_offset=i]) << 16) | (Int(src[unsafe_offset=i + 1]) << 8) | Int(src[unsafe_offset=i + 2])
         out.append(table[(w >> 18) & 63])
         out.append(table[(w >> 12) & 63])
         out.append(table[(w >> 6) & 63])
         out.append(table[w & 63])
         i += 3
     if n - i == 1:
-        var w = Int(src[i]) << 16
+        var w = Int(src[unsafe_offset=i]) << 16
         out.append(table[(w >> 18) & 63])
         out.append(table[(w >> 12) & 63])
         out.append(UInt8(61))
         out.append(UInt8(61))
     elif n - i == 2:
-        var w = (Int(src[i]) << 16) | (Int(src[i + 1]) << 8)
+        var w = (Int(src[unsafe_offset=i]) << 16) | (Int(src[unsafe_offset=i + 1]) << 8)
         out.append(table[(w >> 18) & 63])
         out.append(table[(w >> 12) & 63])
         out.append(table[(w >> 6) & 63])
@@ -395,13 +395,13 @@ def _item_repr(bytes: List[UInt8], dtype: Int, i: Int) -> String:
     """Python's repr of element i (`.tolist()`: a float of a float32, an int, a bool)."""
     var at = Int(bytes.unsafe_ptr())
     if dtype == MEMBER_F32:
-        return schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        return schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
     if dtype == MEMBER_F64:
-        return schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        return schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
     if dtype == MEMBER_I32:
-        return String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        return String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
     if dtype == MEMBER_I64:
-        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
     if dtype == RECIPE_DTYPE_BOOL:
         return String("True") if Int(bytes[i]) != 0 else String("False")
     return String(Int(bytes[i]))
@@ -414,12 +414,12 @@ def _nonfinite(bytes: List[UInt8], dtype: Int, n: Int) -> Int:
     if dtype == MEMBER_F32:
         var p = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(n):  # one pass over the output, once per verify
-            if (p[i] & 0x7F800000) == 0x7F800000:
+            if (p[unsafe_offset=i] & 0x7F800000) == 0x7F800000:
                 count += 1
     elif dtype == MEMBER_F64:
         var p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(n):  # one pass over the output, once per verify
-            if (p[i] & 0x7FF0000000000000) == 0x7FF0000000000000:
+            if (p[unsafe_offset=i] & 0x7FF0000000000000) == 0x7FF0000000000000:
                 count += 1
     return count
 
@@ -1085,13 +1085,13 @@ def _array_bytes(doc: JsonDoc, node: Int, what: String) raises -> RecipeArray:
         var bytes = List[UInt8](length=n * 8, fill=0)
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
         for i in range(n):  # small-loop(one keyword's values)
-            p[i] = v.exact[i]
+            p[unsafe_offset=i] = v.exact[i]
         var shape: List[Int] = [n]
         return RecipeArray(what, MEMBER_I64, shape^, bytes^)
     var bytes = List[UInt8](length=n * 8, fill=0)
     var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(n):  # small-loop(one keyword's values)
-        p[i] = v.numbers[i]
+        p[unsafe_offset=i] = v.numbers[i]
     var shape: List[Int] = [n]
     return RecipeArray(what, MEMBER_F64, shape^, bytes^)
 
@@ -2273,18 +2273,18 @@ def verify_recipe_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             raise Error("RuntimeError: unknown verification.recipe operation " + String(operation))
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
-        if not a[1]:
+        if not a[unsafe_offset=1]:
             raise Error("TypeError: verification.recipe: recipe is a recipe's path, its JSON text or example:<name>")
         var text = verify_recipe_text(
-            _text_at(a[1], q[1]), _text_at(a[2], q[2]) if a[2] != 0 else String(""),
-            _text_at(a[3], q[3]) if a[3] != 0 else String(""), _text_at(a[4], q[4]) if a[4] != 0 else String(""),
-            _text_at(a[5], q[5]) if a[5] != 0 else String(""), q[6] != 0, q[7] != 0)
+            _text_at(a[unsafe_offset=1], q[unsafe_offset=1]), _text_at(a[unsafe_offset=2], q[unsafe_offset=2]) if a[unsafe_offset=2] != 0 else String(""),
+            _text_at(a[unsafe_offset=3], q[unsafe_offset=3]) if a[unsafe_offset=3] != 0 else String(""), _text_at(a[unsafe_offset=4], q[unsafe_offset=4]) if a[unsafe_offset=4] != 0 else String(""),
+            _text_at(a[unsafe_offset=5], q[unsafe_offset=5]) if a[unsafe_offset=5] != 0 else String(""), q[unsafe_offset=6] != 0, q[unsafe_offset=7] != 0)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: verification.recipe entry: the answer has " + String(length) + " bytes, the buffer "
-                + "holds " + String(q[0]))
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=a[0]), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                + "holds " + String(q[unsafe_offset=0]))
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=a[unsafe_offset=0]), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                       count=length)
         _ = bytes
         _ = text

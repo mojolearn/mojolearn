@@ -40,7 +40,8 @@ GPU a flat forest or an x_linear / SGD regressor explained by the agnostic two i
 per-row loop here: the loops run over the trees of a DART model (its members' spans, once per construction), the
 output count or a call's values.
 """
-from std.memory import alloc, bitcast, unsafe_memcpy
+from std.memory.alloc import unsafe_alloc
+from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef
@@ -468,11 +469,11 @@ def _dart_forest(mut s: ExplainState, data_given: Bool) raises:
         if not data_given:
             if ns + size > len(counts):
                 raise Error("ValueError: DART node counts are shorter than its node arena")
-            unsafe_memcpy(dest=s.cover.unsafe_ptr() + at, src=counts.unsafe_ptr() + ns, count=size)
-        unsafe_memcpy(dest=s.colid.unsafe_ptr() + at, src=colid.unsafe_ptr() + ns, count=size)
-        unsafe_memcpy(dest=s.quesval.unsafe_ptr() + at, src=quesval.unsafe_ptr() + ns, count=size)
-        unsafe_memcpy(dest=s.left.unsafe_ptr() + at, src=left.unsafe_ptr() + ns, count=size)
-        unsafe_memcpy(dest=flat_values.unsafe_ptr() + at, src=values.unsafe_ptr() + vs, count=size)
+            unsafe_memcpy(dest=s.cover.unsafe_ptr().unsafe_offset(at), src=counts.unsafe_ptr().unsafe_offset(ns), count=size)
+        unsafe_memcpy(dest=s.colid.unsafe_ptr().unsafe_offset(at), src=colid.unsafe_ptr().unsafe_offset(ns), count=size)
+        unsafe_memcpy(dest=s.quesval.unsafe_ptr().unsafe_offset(at), src=quesval.unsafe_ptr().unsafe_offset(ns), count=size)
+        unsafe_memcpy(dest=s.left.unsafe_ptr().unsafe_offset(at), src=left.unsafe_ptr().unsafe_offset(ns), count=size)
+        unsafe_memcpy(dest=flat_values.unsafe_ptr().unsafe_offset(at), src=values.unsafe_ptr().unsafe_offset(vs), count=size)
     s.k = k
     if k > 1:
         s.leaves = List[Float32](length=total * k, fill=Float32(0))
@@ -579,9 +580,9 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
 
 def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
     """TreeExplainer's construction (the door's `_construct` :520-641), in its order."""
-    if w[EXPLAIN_W_APPROX] != 0.0:
+    if w[unsafe_offset=EXPLAIN_W_APPROX] != 0.0:
         raise Error("NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported")
-    var auto = w[EXPLAIN_W_PERTURB] != 0.0
+    var auto = w[unsafe_offset=EXPLAIN_W_PERTURB] != 0.0
     if auto and data_given:
         raise Error("NotImplementedError: TreeExplainer: feature_perturbation='auto' with data is shap's"
             + " interventional algorithm, which is not available; pass"
@@ -665,14 +666,14 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     """KernelExplainer / PermutationExplainer's construction (the door's `_construct` :369-448): the explained
     method, the model on the background through the native model handle, its mean (and link) as expected_value."""
     var name = _name(s.kind)
-    if w[EXPLAIN_W_SEED_GIVEN] != 0.0:
+    if w[unsafe_offset=EXPLAIN_W_SEED_GIVEN] != 0.0:
         # (parity-wiring, lane seeds W9: word 10 holds the int's int64 BITS, explain.json form word "bits"; its float64
         # value rounded every seed above 2**53)
-        var seed = seed_of_word(w[EXPLAIN_W_SEED])
+        var seed = seed_of_word(w[unsafe_offset=EXPLAIN_W_SEED])
         if seed < 0:
             raise Error(_SEED_TEXT)
         s.seed = seed
-    s.logit = s.kind == EXPLAIN_KIND_KERNEL and w[EXPLAIN_W_LINK] == 1.0
+    s.logit = s.kind == EXPLAIN_KIND_KERNEL and w[unsafe_offset=EXPLAIN_W_LINK] == 1.0
     var entry = member_state_find(s.model)
     ref record = entry[].record
     if record.role == SCHEMA_ESTIMATOR_FORECASTER:
@@ -742,7 +743,7 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
 def _value(call: _CallPtr, k: Int) -> SchemaValue:
     if call[].values == 0 or k >= call[].value_count:
         return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    return _VP(unsafe_from_address=call[].values)[k].copy()
+    return _VP(unsafe_from_address=call[].values)[unsafe_offset=k].copy()
 
 
 # _hp: deleted by lane dedup-core (2026-12-10); the one body is core/member_hp_dtype.mojo, imported as `_hp`.
@@ -752,18 +753,18 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
     """X (array 0) as float32 C-order rows (the door's `_snapshot(X, "<f4", 2)`: one cast, split across the host
     cores), its feature count the explainer's."""
     var name = _name(s[].kind)
-    if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[0] == 0:
+    if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0] == 0:
         raise Error("TypeError: " + name + ".shap_values() missing required argument: 'X'")
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[0]) if call[].array_ranks != 0 else 2
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) if call[].array_dtypes != 0 else MEMBER_F32
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=0]) if call[].array_ranks != 0 else 2
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=0]) if call[].array_dtypes != 0 else MEMBER_F32
     if rank != 2 or call[].array_shapes == 0:
         raise Error("mojolearn: X must be 2-D, got " + String(rank) + "-D")
     # lane w22-core (JM2 of wave23-core-causes-w23-jm): a column-major X (MOJOLEARN_LAYOUT_COLUMN_MAJOR, 256: Julia's
     # and MATLAB's arrays) is converted once here, as the core converts every layout (AGENTS.md part 2), never refused
     var column_major = (word & 256) != 0
-    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[0])
-    n = Int(extents[0])
-    var d = Int(extents[1])
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=0])
+    n = Int(extents[unsafe_offset=0])
+    var d = Int(extents[unsafe_offset=1])
     if d != s[].d:
         if s[].kind == EXPLAIN_KIND_TREE and s[].nb == 0:
             raise Error("ValueError: X has " + String(d) + " features; the explained model reads " + String(s[].d))
@@ -779,12 +780,12 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
         # cast in the caller's order, then the one reorder (core/member_convert.mojo, row tasks over the host cores):
         # a column-major n x d block is a row-major d x n one, written column-major it is X row-major
         var cast = List[Float32](unsafe_uninit_length=n * d)
-        _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[0], code, Int(cast.unsafe_ptr()), HP_F32,
+        _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0], code, Int(cast.unsafe_ptr()), HP_F32,
                                    n * d)
         member_convert(Int(cast.unsafe_ptr()), MEMBER_I32, n, Int(out.unsafe_ptr()), MEMBER_I32, d, n, True)
         _ = len(cast)  # read through its address above
     elif n * d > 0:
-        _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[0], code, Int(out.unsafe_ptr()), HP_F32,
+        _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0], code, Int(out.unsafe_ptr()), HP_F32,
                                    n * d)
     return out^
 
@@ -882,16 +883,16 @@ def _forest_request(s: _StatePtr, mut req: AgnRequest) raises:
     if not scalars.dense_host(MEMBER_F64) or scalars.cols < 5:
         return
     var w = _F64Words(unsafe_from_address=scalars.data)
-    var trees = Int(w[1])
-    var nodes = Int(w[2])
-    var outputs = Int(w[3])
-    var classes = Int(w[4])
-    if Int(w[0]) != s[].d or outputs != s[].k or (classes >= 2 and classes != outputs):
+    var trees = Int(w[unsafe_offset=1])
+    var nodes = Int(w[unsafe_offset=2])
+    var outputs = Int(w[unsafe_offset=3])
+    var classes = Int(w[unsafe_offset=4])
+    if Int(w[unsafe_offset=0]) != s[].d or outputs != s[].k or (classes >= 2 and classes != outputs):
         return
     if trees < 1 or nodes < 1 or nodes > 2147483647 // outputs or s[].nb > 2147483647 // s[].d:
         return
     comptime if MEMBER_ROUTE_MODE == 1:
-        if _F64Words(unsafe_from_address=_view(s[].model, _FM_ENGINE).data)[0] != 0.0:
+        if _F64Words(unsafe_from_address=_view(s[].model, _FM_ENGINE).data)[unsafe_offset=0] != 0.0:
             return
     var arrays = List[Int](capacity=5)
     for block in range(_FM_OFFSETS, _FM_LEAVES + 1):  # small-loop(the five model arrays)
@@ -918,9 +919,9 @@ def _linear_block(s: _StatePtr) raises -> List[Float32]:
     var block = List[Float32](unsafe_uninit_length=k * (d + 1))
     var w = _F32P(unsafe_from_address=coef.data)
     for t in range(k):  # small-loop(the model's targets: one row copied each)
-        unsafe_memcpy(dest=block.unsafe_ptr() + t * (d + 1), src=w + t * d, count=d)
-        block[t * (d + 1) + d] = (_F32P(unsafe_from_address=bias.data)[t] if sgd
-                                  else Float32(_F64Words(unsafe_from_address=bias.data)[t]))
+        unsafe_memcpy(dest=block.unsafe_ptr().unsafe_offset(t * (d + 1)), src=w.unsafe_offset(t * d), count=d)
+        block[t * (d + 1) + d] = (_F32P(unsafe_from_address=bias.data)[unsafe_offset=t] if sgd
+                                  else Float32(_F64Words(unsafe_from_address=bias.data)[unsafe_offset=t]))
     return block^
 
 
@@ -1013,20 +1014,20 @@ def _new(call: _CallPtr) raises -> Int:
     if call[].param_count < EXPLAIN_HEAD or not call[].params:
         raise Error("member ABI: an explainer member takes at least " + String(EXPLAIN_HEAD) + " words")
     var w = _F64Words(unsafe_from_address=call[].params)
-    var kind = Int(w[EXPLAIN_W_KIND])
+    var kind = Int(w[unsafe_offset=EXPLAIN_W_KIND])
     if kind < EXPLAIN_KIND_TREE or kind > EXPLAIN_KIND_PERMUTATION:
         raise Error("member ABI: Explain member kind " + String(kind) + " is not published by this entry")
     var s = ExplainState(kind, call[].route.entry)
-    s.model = Int(bitcast[DType.int64](w[EXPLAIN_W_MODEL]))
-    s.held = w[EXPLAIN_W_HELD] != 0.0
+    s.model = Int(bitcast[DType.int64](w[unsafe_offset=EXPLAIN_W_MODEL]))
+    s.held = w[unsafe_offset=EXPLAIN_W_HELD] != 0.0
     if s.model == 0:
         raise Error("TypeError: " + _name(kind) + " requires a fitted Mojolearn estimator (a state handle of this "
             + "library) as model")
-    var given = w[EXPLAIN_W_DATA]
+    var given = w[unsafe_offset=EXPLAIN_W_DATA]
     var data_given = given != 0.0
     if data_given:
-        s.nb = Int(w[EXPLAIN_W_DATA + 1])
-        s.d = Int(w[EXPLAIN_W_DATA + 2])
+        s.nb = Int(w[unsafe_offset=EXPLAIN_W_DATA + 1])
+        s.d = Int(w[unsafe_offset=EXPLAIN_W_DATA + 2])
         s.bg = member_matrix_take_f32(call[].params, given, EXPLAIN_HEAD, s.nb * s.d)
     if kind == EXPLAIN_KIND_TREE:
         _tree_new(s, w, data_given)
@@ -1036,7 +1037,7 @@ def _new(call: _CallPtr) raises -> Int:
         _agnostic_new(s, w)
     s.scalars[0] = Float64(s.k)
     s.scalars[1] = Float64(s.d)
-    var made = alloc[ExplainState](1)
+    var made = unsafe_alloc[ExplainState](1)
     made.unsafe_write(s^)
     return Int(made)
 
@@ -1049,7 +1050,7 @@ def _free(state: Int):
     var model = s[].model
     var held = s[].held
     s.unsafe_deinit_pointee()
-    s.free()
+    s.unsafe_free()
     if model > 0 and not held:
         # the model copy this state owns (W-META-1), whole: its member FREE, a META plan store entry, its table entry and
         # (lane w776) the nested states the copy owns, each freed the same way. A copy of a model that was LOADED owns the
@@ -1092,9 +1093,9 @@ def _import_block(s: _StatePtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn: the model bytes hold block " + String(call[].block) + " (" + String(x.rows)
             + " x " + String(x.cols) + "), which a " + _name(s[].kind) + " does not take")
     var w = _F64Words(unsafe_from_address=x.data)
-    if w[0] != s[].scalars[0] or w[1] != s[].scalars[1]:
-        raise Error("ValueError: mojolearn: the model bytes hold a " + _name(s[].kind) + " of " + String(Int(w[0]))
-            + " outputs and " + String(Int(w[1])) + " features; the one made from its saved model has "
+    if w[unsafe_offset=0] != s[].scalars[0] or w[unsafe_offset=1] != s[].scalars[1]:
+        raise Error("ValueError: mojolearn: the model bytes hold a " + _name(s[].kind) + " of " + String(Int(w[unsafe_offset=0]))
+            + " outputs and " + String(Int(w[unsafe_offset=1])) + " features; the one made from its saved model has "
             + String(s[].k) + " and " + String(s[].d))
 
 

@@ -389,13 +389,13 @@ def _vm_new(slot: _Slot, words: _WP, count: Int) raises:
     if count < _VM_WORDS:
         raise Error("member ABI: a VariogramModel member takes " + String(_VM_WORDS) + " parameter words (kind, model, "
                     + "nu, psill, range, nugget, weight, loss)")
-    slot[].vm_model = Int(words[1])
-    slot[].vm_nu = Int(words[2])
-    slot[].vm_psill = words[3]
-    slot[].vm_range = words[4]
-    slot[].vm_nugget = words[5]
-    slot[].vm_weight = words[6] != 0.0
-    slot[].vm_loss = Int(words[7])
+    slot[].vm_model = Int(words[unsafe_offset=1])
+    slot[].vm_nu = Int(words[unsafe_offset=2])
+    slot[].vm_psill = words[unsafe_offset=3]
+    slot[].vm_range = words[unsafe_offset=4]
+    slot[].vm_nugget = words[unsafe_offset=5]
+    slot[].vm_weight = words[unsafe_offset=6] != 0.0
+    slot[].vm_loss = Int(words[unsafe_offset=7])
 
 
 def _model_fit(slot: _Slot, call: _Call) raises:
@@ -717,19 +717,19 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     var who = _est_name(est)
     slot[].kk = GEO_SIMPLE if est == GEO_EST_SIMPLE else (GEO_UNIVERSAL if est == GEO_EST_UNIVERSAL else GEO_ORDINARY)
     slot[].d = 3 if est == GEO_EST_ORDINARY3D else 2
-    slot[].vkind = Int(words[_K_MODEL])
-    slot[].nlags = Int(words[_K_NLAGS])
-    slot[].kweight = words[_K_WEIGHT] != 0.0
+    slot[].vkind = Int(words[unsafe_offset=_K_MODEL])
+    slot[].nlags = Int(words[unsafe_offset=_K_NLAGS])
+    slot[].kweight = words[unsafe_offset=_K_WEIGHT] != 0.0
     # OrdinaryKriging3D has no two-dimensional anisotropy: the door's defaults (bindings/geostat_door.mojo:564-565)
-    slot[].scaling = geo_f32(words[_K_SCALING]) if est != GEO_EST_ORDINARY3D else Float32(1.0)
-    slot[].angle = geo_f32(words[_K_ANGLE]) if est != GEO_EST_ORDINARY3D else Float32(0.0)
-    slot[].exact = 1 if words[_K_EXACT] != 0.0 else 0
-    slot[].mean = geo_f32(words[_K_MEAN])
-    slot[].linear = words[_K_LINEAR] != 0.0
-    slot[].specified = Int(words[_K_SPECIFIED])
+    slot[].scaling = geo_f32(words[unsafe_offset=_K_SCALING]) if est != GEO_EST_ORDINARY3D else Float32(1.0)
+    slot[].angle = geo_f32(words[unsafe_offset=_K_ANGLE]) if est != GEO_EST_ORDINARY3D else Float32(0.0)
+    slot[].exact = 1 if words[unsafe_offset=_K_EXACT] != 0.0 else 0
+    slot[].mean = geo_f32(words[unsafe_offset=_K_MEAN])
+    slot[].linear = words[unsafe_offset=_K_LINEAR] != 0.0
+    slot[].specified = Int(words[unsafe_offset=_K_SPECIFIED])
     var vp = List[Float64](length=GEO_VPARAMS_WORDS, fill=0.0)
     for i in range(GEO_VPARAMS_WORDS):  # small-loop(seven words)
-        vp[i] = words[_K_VPARAMS + i]
+        vp[i] = words[unsafe_offset=_K_VPARAMS + i]
     slot[].vparams = vp^
     # the arrays, in the schema's parameter order (module note)
     var tail = _K_WORDS
@@ -739,17 +739,17 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     var given = List[Bool]()
     for a in range(_K_ARRAYS):  # driver-loop: over the five array headers
         var h = _K_ARRAY + 3 * a
-        var g = words[h] != 0.0
-        var r = Int(words[h + 1]) if g else 0
-        var c = Int(words[h + 2]) if g else 0
+        var g = words[unsafe_offset=h] != 0.0
+        var r = Int(words[unsafe_offset=h + 1]) if g else 0
+        var c = Int(words[unsafe_offset=h + 2]) if g else 0
         var take = List[Float32]()
         if g and r * c > 0:
             # lane LENT (core/member_lent.mojo): a LENT array (given word 2.0) is one address word, converted to this
             # member's float32 form ONCE here from the caller's memory; a packed one as before
-            var slots = member_matrix_slots(words[h], r * c)
+            var slots = member_matrix_slots(words[unsafe_offset=h], r * c)
             if tail + slots > count:
                 raise Error("member ABI: a kriging member's array words end before its headers say")
-            take = member_matrix_take_f32(Int(words), words[h], tail, r * c)
+            take = member_matrix_take_f32(Int(words), words[unsafe_offset=h], tail, r * c)
             tail += slots
         arrays.append(take^)
         rows.append(r)
@@ -806,7 +806,7 @@ def _krige_fit(slot: _Slot, call: _Call) raises:
         var p = _F32P(unsafe_from_address=x.data)
         for f in range(d):  # driver-loop: over the coordinate axes (a refusal's words)
             for i in range(n):
-                var v = p[i * d + f]
+                var v = p[unsafe_offset=i * d + f]
                 if v != v or v - v != v - v:
                     var name = String("x") if f == 0 else (String("y") if f == 1 else String("z"))
                     raise Error("Input " + name + " contains NaN or infinity")
@@ -861,13 +861,13 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var words = _WP(unsafe_from_address=call[].params)
     var count = call[].param_count
     var d = slot[].d
-    var grid = words[_E_STYLE] != 0.0
+    var grid = words[unsafe_offset=_E_STYLE] != 0.0
     # the arrays at the end of the words, in the method's parameter order (module note)
     var total = 0
     for a in range(_E_ARRAYS):  # small-loop(four array headers)
         var h = 3 * a
-        if words[h] != 0.0:
-            total += member_words_f32_slots(Int(words[h + 1]) * Int(words[h + 2]))
+        if words[unsafe_offset=h] != 0.0:
+            total += member_words_f32_slots(Int(words[unsafe_offset=h + 1]) * Int(words[unsafe_offset=h + 2]))
     var tail = count - total
     if tail != option_words:
         raise Error("member ABI: " + who + " takes " + String(option_words) + " option words before its arrays, got "
@@ -878,9 +878,9 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var given = List[Bool]()
     for a in range(_E_ARRAYS):  # driver-loop: over the four array headers
         var h = 3 * a
-        var g = words[h] != 0.0
-        var r = Int(words[h + 1]) if g else 0
-        var c = Int(words[h + 2]) if g else 0
+        var g = words[unsafe_offset=h] != 0.0
+        var r = Int(words[unsafe_offset=h + 1]) if g else 0
+        var c = Int(words[unsafe_offset=h + 2]) if g else 0
         var take = List[Float32]()
         if g and r * c > 0:
             take = member_words_take_f32(call[].params, tail, r * c)
@@ -929,8 +929,8 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var sig = List[Float32](length=nt, fill=Float32(0.0))
     var model = ModelWords(slot[].vkind, slot[].nu, slot[].theta[0], slot[].theta[1], slot[].theta[2])
     var n = slot[].n
-    if est != GEO_EST_UNIVERSAL and words[_E_CLOSEST_GIVEN] != 0.0:
-        var k = Int(words[_E_CLOSEST])
+    if est != GEO_EST_UNIVERSAL and words[unsafe_offset=_E_CLOSEST_GIVEN] != 0.0:
+        var k = Int(words[unsafe_offset=_E_CLOSEST])
         geo_exec_check_closest(k, m, n, who)
         var status = List[Int32](length=nt, fill=Int32(0))
         _run(route, LocalRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].fm.unsafe_ptr()),
@@ -1112,7 +1112,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = _WP(unsafe_from_address=x.data)
         var scalars = List[Float64](length=want, fill=0.0)
         for i in range(want):  # small-loop(five or six scalar words)
-            scalars[i] = source[i]
+            scalars[i] = source[unsafe_offset=i]
         slot[].scalars = scalars^
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_LAGS:
         slot[].fitted = False
@@ -1184,7 +1184,7 @@ def _geostat_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a geostat member takes its parameter words (word 0: the estimator kind)")
         var words = _WP(unsafe_from_address=call[].params)
-        var est = Int(words[0])
+        var est = Int(words[unsafe_offset=0])
         if est < GEO_EST_VARIOGRAM or est > GEO_EST_ORDINARY3D:
             raise Error("member ABI: a geostat member's kind is 0 .. 4, got " + String(est))
         var handle = _mint()

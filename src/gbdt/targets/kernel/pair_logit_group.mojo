@@ -272,10 +272,10 @@ def pair_logit_group_kernel[
     from one allocation as aliasing. `threads` is the block
     (`PLG_LAUNCH_THREADS`, lane af-sym-multi `PL_GROUP_NARROW`); at its
     default this is the kernel as merged."""
-    var group_w = acc + Int(group_w_at)
-    var der_acc = acc + Int(der_acc_at)
-    var der2_acc = acc + Int(der2_acc_at)
-    var fv_acc = acc + Int(fv_acc_at)
+    var group_w = acc.unsafe_offset(Int(group_w_at))
+    var der_acc = acc.unsafe_offset(Int(der_acc_at))
+    var der2_acc = acc.unsafe_offset(Int(der2_acc_at))
+    var fv_acc = acc.unsafe_offset(Int(fv_acc_at))
     comptime assert not (estimation and second_order), (
         "second_order is a SEARCH-mode flag"
     )
@@ -410,9 +410,9 @@ def pair_logit_group_reuse_kernel(
     per-group value partials copied; one grid over `max(rows, groups)`.
     The accumulators are regions of `acc` at the given offsets (one
     pointer, so no two mutable launch arguments alias)."""
-    var der_acc = acc + Int(der_acc_at)
-    var der2_acc = acc + Int(der2_acc_at)
-    var fv_acc = acc + Int(fv_acc_at)
+    var der_acc = acc.unsafe_offset(Int(der_acc_at))
+    var der2_acc = acc.unsafe_offset(Int(der2_acc_at))
+    var fv_acc = acc.unsafe_offset(Int(fv_acc_at))
     var n_rows = Int(n_rows_in)
     var n_groups = Int(n_groups_in)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)

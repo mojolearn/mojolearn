@@ -61,27 +61,27 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 def _finite(address: Int, count: Int, there: Bool, q: _IntP) raises:
     """NumPy's asarray_chkfinite, when the caller left check_finite on."""
-    if q[3] != 0 and not words_finite(address, count, there):
+    if q[unsafe_offset=3] != 0 and not words_finite(address, count, there):
         raise Error("ValueError: array must not contain infs or NaNs")
 
 
 def _finite_codes(codes: List[Float32], q: _IntP) raises:
     """The same rule of the codes given as k_or_guess or k."""
-    if q[3] != 0 and not host_all_finite_list(codes):
+    if q[unsafe_offset=3] != 0 and not host_all_finite_list(codes):
         raise Error("ValueError: array must not contain infs or NaNs")
 
 
 def _rows_shape(q: _IntP, rows: Int, d: Int) -> List[Int]:
     """The shape of `rows` rows in the observations' rank."""
     var shape: List[Int] = [rows]
-    if q[2] == 2:
+    if q[unsafe_offset=2] == 2:
         shape.append(d)
     return shape^
 
 
 def _given_codes(a: _IntP, q: _IntP) raises -> List[Float32]:
     """The codes given as k_or_guess (kmeans) or k (kmeans2), row by row."""
-    var given = fn_numbers(a[2], q[8])
+    var given = fn_numbers(a[unsafe_offset=2], q[unsafe_offset=8])
     var codes = List[Float32](capacity=max(len(given), 1))
     for t in range(len(given)):  # small-loop(k x d words, once per call)
         codes.append(Float32(given[t]))
@@ -96,10 +96,10 @@ def _seed(q: _IntP) -> UInt64:
 def _kmeans[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, f: _F64P, xs: Int, n: Int, d: Int, there: Bool, mut fields: List[ResultArray]
 ) raises:
-    var starts = q[9]
+    var starts = q[unsafe_offset=9]
     if starts < 1:
         raise Error("ValueError: iter must be at least 1, got " + String(starts))
-    var number = f[0]
+    var number = f[unsafe_offset=0]
     var guess = List[Float32]()
     if fn_word_int(q, 7) == 1:
         guess = _given_codes(a, q)
@@ -123,7 +123,7 @@ def _kmeans[O: ClusterOps](
             raise Error("ValueError: Asked for " + String(k) + " clusters.")
         if k > n:
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
-    var got = vq_kmeans_run(ops, xs, n, d, guess, k, starts, f[1], _seed(q))
+    var got = vq_kmeans_run(ops, xs, n, d, guess, k, starts, f[unsafe_offset=1], _seed(q))
     var answers = ClusterAnswers(there)
     answers.floats(ops, String("codebook"), got.book, _rows_shape(q, got.k, d), fields)
     answers.done(ops, fields)
@@ -134,11 +134,11 @@ def _kmeans[O: ClusterOps](
 def _kmeans2[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, f: _F64P, xs: Int, n: Int, d: Int, there: Bool, mut fields: List[ResultArray]
 ) raises:
-    var steps = q[9]
+    var steps = q[unsafe_offset=9]
     if steps < 1:
         raise Error("ValueError: Invalid iter (" + String(steps) + "), must be a positive integer.")
-    var minit = q[12]
-    var number = f[0]
+    var minit = q[unsafe_offset=12]
+    var number = f[unsafe_offset=0]
     var guess = List[Float32]()
     if fn_word_int(q, 7) == 1:
         guess = _given_codes(a, q)
@@ -168,7 +168,7 @@ def _kmeans2[O: ClusterOps](
             categories.append(MEMBER_NOTICE_CATEGORY_USER)
         if k > n and (minit == VQ_INIT_POINTS or minit == VQ_INIT_PP):
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
-    var got = vq_kmeans2_run(ops, xs, n, d, guess, k, steps, minit, _seed(q), q[13] != 0,
+    var got = vq_kmeans2_run(ops, xs, n, d, guess, k, steps, minit, _seed(q), q[unsafe_offset=13] != 0,
                              String("RuntimeError: ") + VQ_MISSING_TEXT)
     var answers = ClusterAnswers(there)
     answers.floats(ops, String("centroid"), got.book, _rows_shape(q, k, d), fields)
@@ -182,42 +182,42 @@ def _kmeans2[O: ClusterOps](
 
 def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """One operation on this column's ops."""
-    var n = q[0]
-    var d = q[1] if q[2] == 2 else 1
-    var there = on_device(q[14])
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1] if q[unsafe_offset=2] == 2 else 1
+    var there = on_device(q[unsafe_offset=14])
     if n * d == 0:
         raise Error("ValueError: Empty input is not supported.")
-    _finite(a[0], n * d, there, q)
+    _finite(a[unsafe_offset=0], n * d, there, q)
     if operation == VQ_FN_WHITEN:
         var flat = False
-        var xs = ops.lend(a[0], n * d, there)
+        var xs = ops.lend(a[unsafe_offset=0], n * d, there)
         var scaled = whiten_run(ops, xs, n, d, flat)
         var answers = ClusterAnswers(there)
         answers.floats(ops, String("result"), scaled, _rows_shape(q, n, d), fields)
         answers.done(ops, fields)
-        if flat and q[3] != 0:
+        if flat and q[unsafe_offset=3] != 0:
             var texts: List[String] = [String(VQ_FLAT_TEXT)]
             var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_RUNTIME]
             result_notices_append(fields, texts, kinds)
     elif operation == VQ_FN_VQ:
-        if q[6] != q[2]:
+        if q[unsafe_offset=6] != q[unsafe_offset=2]:
             raise Error("ValueError: Observation and code_book should have the same rank")
-        var k = q[4]
-        if (q[5] if q[6] == 2 else 1) != d:
-            raise Error("ValueError: mojolearn vq: code_book has " + String(q[5]) + " features and obs has " + String(d))
+        var k = q[unsafe_offset=4]
+        if (q[unsafe_offset=5] if q[unsafe_offset=6] == 2 else 1) != d:
+            raise Error("ValueError: mojolearn vq: code_book has " + String(q[unsafe_offset=5]) + " features and obs has " + String(d))
         if k < 1:
             raise Error("ValueError: mojolearn vq: code_book has no code")
-        var book_there = on_device(q[15])
-        _finite(a[1], k * d, book_there, q)
-        var xs = ops.lend(a[0], n * d, there)
-        var bs = ops.lend(a[1], k * d, book_there)
+        var book_there = on_device(q[unsafe_offset=15])
+        _finite(a[unsafe_offset=1], k * d, book_there, q)
+        var xs = ops.lend(a[unsafe_offset=0], n * d, there)
+        var bs = ops.lend(a[unsafe_offset=1], k * d, book_there)
         var got = vq_run(ops, xs, n, d, bs, k)
         var answers = ClusterAnswers(there or book_there)
         answers.ints(ops, String("code"), got.code, n, fields)
         answers.floats(ops, String("dist"), got.dist, [n], fields)
         answers.done(ops, fields)
     else:
-        var xs = ops.lend(a[0], n * d, there)
+        var xs = ops.lend(a[unsafe_offset=0], n * d, there)
         if operation == VQ_FN_KMEANS:
             _kmeans(ops, a, q, f, xs, n, d, there, fields)
         else:

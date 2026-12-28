@@ -424,9 +424,9 @@ comptime IF_KEY_BUCKETS = 16
 comptime IF_GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 comptime IF_REJECT_STEP: UInt64 = 0xD1B54A32D192ED03
 
-comptime SHI32 = UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-comptime SHF32 = UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-comptime SHU32 = UnsafePointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime SHI32 = Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime SHF32 = Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime SHU32 = Pointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
 
 
 @always_inline
@@ -475,19 +475,19 @@ def if_bootstrap_draw(base: UInt64, i: Int, bound: UInt64) -> UInt64:
 def _block_scan(scan: SHI32, tid: Int, n_threads: Int, flag: Int32) -> Tuple[Int, Int]:
     """(exclusive prefix, block total) of `flag` over the block, a
     Hillis-Steele scan in shared memory. Integer, exact."""
-    scan[tid] = flag
+    scan[unsafe_offset=tid] = flag
     barrier()
     var off = 1
     while off < n_threads:
         var add = Int32(0)
         if tid >= off:
-            add = scan[tid - off]
+            add = scan[unsafe_offset=tid - off]
         barrier()
-        scan[tid] = scan[tid] + add
+        scan[unsafe_offset=tid] = scan[unsafe_offset=tid] + add
         barrier()
         off *= 2
-    var inclusive = Int(scan[tid])
-    var total = Int(scan[n_threads - 1])
+    var inclusive = Int(scan[unsafe_offset=tid])
+    var total = Int(scan[unsafe_offset=n_threads - 1])
     barrier()
     return (inclusive - Int(flag), total)
 
@@ -532,18 +532,18 @@ def _block_select_smallest(
                 local[d] = local[d] + UInt32(1)
             r += n_threads
         for d in range(IF_KEY_BUCKETS):
-            counts[d * IF_BUILD_TPB_MAX + tid] = local[d]
+            counts[unsafe_offset=d * IF_BUILD_TPB_MAX + tid] = local[d]
         barrier()
         if tid < IF_KEY_BUCKETS:
             var total = UInt32(0)
             for t in range(n_threads):
-                total += counts[tid * IF_BUILD_TPB_MAX + t]
-            totals[tid] = total
+                total += counts[unsafe_offset=tid * IF_BUILD_TPB_MAX + t]
+            totals[unsafe_offset=tid] = total
         barrier()
         var cum = 0
         var digit = IF_KEY_BUCKETS - 1
         for d in range(IF_KEY_BUCKETS):
-            var c = Int(totals[d])
+            var c = Int(totals[unsafe_offset=d])
             if cum + c >= k_rem:
                 digit = d
                 break
@@ -642,24 +642,24 @@ def _block_min_max(
             lmax = v
             lmax_i = r
         r += n_threads
-    minv[tid] = lmin
-    mini[tid] = Int32(lmin_i)
-    maxv[tid] = lmax
-    maxi[tid] = Int32(lmax_i)
+    minv[unsafe_offset=tid] = lmin
+    mini[unsafe_offset=tid] = Int32(lmin_i)
+    maxv[unsafe_offset=tid] = lmax
+    maxi[unsafe_offset=tid] = Int32(lmax_i)
     barrier()
     var s = 1
     while s < active_threads:
         if tid % (2 * s) == 0 and tid + s < active_threads:
-            if _better_min(minv[tid], Int(mini[tid]), minv[tid + s], Int(mini[tid + s])):
-                minv[tid] = minv[tid + s]
-                mini[tid] = mini[tid + s]
-            if _better_max(maxv[tid], Int(maxi[tid]), maxv[tid + s], Int(maxi[tid + s])):
-                maxv[tid] = maxv[tid + s]
-                maxi[tid] = maxi[tid + s]
+            if _better_min(minv[unsafe_offset=tid], Int(mini[unsafe_offset=tid]), minv[unsafe_offset=tid + s], Int(mini[unsafe_offset=tid + s])):
+                minv[unsafe_offset=tid] = minv[unsafe_offset=tid + s]
+                mini[unsafe_offset=tid] = mini[unsafe_offset=tid + s]
+            if _better_max(maxv[unsafe_offset=tid], Int(maxi[unsafe_offset=tid]), maxv[unsafe_offset=tid + s], Int(maxi[unsafe_offset=tid + s])):
+                maxv[unsafe_offset=tid] = maxv[unsafe_offset=tid + s]
+                maxi[unsafe_offset=tid] = maxi[unsafe_offset=tid + s]
         barrier()
         s *= 2
-    var out_min = minv[0]
-    var out_max = maxv[0]
+    var out_min = minv[unsafe_offset=0]
+    var out_max = maxv[unsafe_offset=0]
     barrier()
     return (out_min, out_max)
 

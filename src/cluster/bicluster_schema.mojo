@@ -38,8 +38,8 @@ def biclusters_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
         _ = schema_hook_refuse(validate, schema_text_format(String(_TEXT_KIND), given, e.name))
         return
     var pair = lent_f64_ptr(given)
-    if lent_len(given) != 2 or not _count(pair[0]) or not _count(pair[1]):
+    if lent_len(given) != 2 or not _count(pair[unsafe_offset=0]) or not _count(pair[unsafe_offset=1]):
         _ = schema_hook_refuse(validate, schema_text_format(String(_TEXT_PAIR), given, e.name))
         return
-    schema_word_put(words, _ROW_WORD, pair[0])
-    schema_word_put(words, _COLUMN_WORD, pair[1])
+    schema_word_put(words, _ROW_WORD, pair[unsafe_offset=0])
+    schema_word_put(words, _COLUMN_WORD, pair[unsafe_offset=1])

@@ -8,6 +8,6 @@ index aa5f8a267f..bbd5bedeeb 100644
      var m = pde_freq(i, n)
 -    if m > n // 3 or -m > n // 3:
 +    if m > n // 4 or -m > n // 4:  # SABOTAGE pde (lane cov-nf-d): a quarter cut, not two thirds
-         z[2 * i] = Float32(0)
-         z[2 * i + 1] = Float32(0)
+         z[unsafe_offset=2 * i] = Float32(0)
+         z[unsafe_offset=2 * i + 1] = Float32(0)
  

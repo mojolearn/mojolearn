@@ -343,8 +343,8 @@ def member_devices_fit(entry: MemberStatePtr, mut call: MemberCall, operation: I
     """A fit or partial step of the state at `entry` whose `devices` were resolved (core/member_state_ops.mojo
     `member_state_fit`): the prepared `call` and the keywords handed to the drivers' entry, which fits the state in
     place. Once per fit with devices."""
-    var request = MemberDevicesRequest(Int(entry), operation, Int(MutPointer(to=call)), Int(UnsafePointer(to=keys)),
-                                       Int(UnsafePointer(to=values)))
+    var request = MemberDevicesRequest(Int(entry), operation, Int(MutPointer(to=call)), Int(Pointer(to=keys)),
+                                       Int(Pointer(to=values)))
     request.rows = rows
     request.cols = cols
     member_devices_invoke(Int(MutPointer(to=request)), MEMBER_DEVICES_FIT)
@@ -359,7 +359,7 @@ def member_devices_fit_result(entry: MemberStatePtr, mut call: MemberCall, query
     `member_state_fit_result`): the drivers' entry runs it, its fields appended to the list at `kept`; answers the
     column-vector y notice as the one-device form does. Once per such fit with devices."""
     var request = MemberDevicesRequest(Int(entry), MEMBER_OP_FIT, Int(MutPointer(to=call)),
-                                       Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)))
+                                       Int(Pointer(to=keys)), Int(Pointer(to=values)))
     request.query = query
     request.sparse = sparse
     request.kept = kept
@@ -375,8 +375,8 @@ def member_devices_call(entry: MemberStatePtr, operation: Int, mut call: MemberC
     """A method of the state at `entry` whose `devices` were resolved (the C front's dst form, and
     core/member_host_door.mojo `member_host_call_result`'s sized call): the drivers' entry runs it into the call's
     outputs. Once per call with devices."""
-    var request = MemberDevicesRequest(Int(entry), operation, Int(MutPointer(to=call)), Int(UnsafePointer(to=keys)),
-                                       Int(UnsafePointer(to=values)))
+    var request = MemberDevicesRequest(Int(entry), operation, Int(MutPointer(to=call)), Int(Pointer(to=keys)),
+                                       Int(Pointer(to=values)))
     request.second = second
     request.kept = kept
     request.x_inout = x_inout

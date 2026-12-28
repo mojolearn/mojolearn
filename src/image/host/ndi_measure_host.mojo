@@ -38,7 +38,7 @@ def _spread(lent: NdiLent, n: Int) -> List[UInt64]:
 
     def task(u: Int) {imm src, imm dst, imm g, imm rank, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = src[measure_spread(g, rank, t)]
+            dst[unsafe_offset=t] = src[unsafe_offset=measure_spread(g, rank, t)]
 
     host_parallelize(task, tasks)
     return whole^
@@ -90,26 +90,26 @@ struct NdiMeasureHost(NdiMeasureColumn):
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
                 var at = 0
                 if rule == 1:
-                    at = 0 if dlt(D64_ZERO, labels[t]) else k
+                    at = 0 if dlt(D64_ZERO, labels[unsafe_offset=t]) else k
                 elif rule == 2:
-                    at = measure_group(labels[t], keys, k)
-                g[t] = Int32(at)
-                c[u * (k + 1) + at] += Int32(1)
+                    at = measure_group(labels[unsafe_offset=t], keys, k)
+                g[unsafe_offset=t] = Int32(at)
+                c[unsafe_offset=u * (k + 1) + at] += Int32(1)
 
         host_parallelize(count, tasks)
         var before = Int32(0)
         for at in range(k + 1):  # driver-loop: over the groups' counts, each task's in turn
             self.start[at] = before
             for u in range(tasks):  # driver-loop: over the tasks' counts
-                var here = c[u * (k + 1) + at]
-                c[u * (k + 1) + at] = before
+                var here = c[unsafe_offset=u * (k + 1) + at]
+                c[unsafe_offset=u * (k + 1) + at] = before
                 before += here
 
         def place(u: Int) {imm g, imm c, imm o, imm n, imm k, imm chunk}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements, in their order
-                var slot = u * (k + 1) + Int(g[t])
-                o[Int(c[slot])] = Int32(t)
-                c[slot] += Int32(1)
+                var slot = u * (k + 1) + Int(g[unsafe_offset=t])
+                o[unsafe_offset=Int(c[unsafe_offset=slot])] = Int32(t)
+                c[unsafe_offset=slot] += Int32(1)
 
         host_parallelize(place, tasks)
         _ = len(repeated)
@@ -145,13 +145,13 @@ struct NdiMeasureHost(NdiMeasureColumn):
                            imm length}:
             var g = 0
             for at in range(u * chunk, min((u + 1) * chunk, total)):  # this task's chunks
-                while Int(c[g + 1]) <= at:
+                while Int(c[unsafe_offset=g + 1]) <= at:
                     g += 1
-                var first = Int(s[g]) + (at - Int(c[g])) * length
+                var first = Int(s[unsafe_offset=g]) + (at - Int(c[unsafe_offset=g])) * length
                 var centre = D64_ZERO
                 comptime if KIND == MEASURE_SQUARES:
-                    centre = ddiv(sums[2 * g], dfrom_int(Int(s[g + 1]) - Int(s[g])))
-                measure_chunk[KIND](x, o, first, min(first + length, Int(s[g + 1])), centre, stride, d, p, at)
+                    centre = ddiv(sums[unsafe_offset=2 * g], dfrom_int(Int(s[unsafe_offset=g + 1]) - Int(s[unsafe_offset=g])))
+                measure_chunk[KIND](x, o, first, min(first + length, Int(s[unsafe_offset=g + 1])), centre, stride, d, p, at)
 
         if total > 0:
             host_parallelize(folds, tasks)
@@ -160,7 +160,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
 
         def joins(u: Int) {imm p, imm c, imm held, imm k, imm gchunk}:
             for g in range(u * gchunk, min((u + 1) * gchunk, k)):  # this task's groups
-                measure_join[KIND](p, Int(c[g]), Int(c[g + 1]), held, g)
+                measure_join[KIND](p, Int(c[unsafe_offset=g]), Int(c[unsafe_offset=g + 1]), held, g)
 
         host_parallelize(joins, gtasks)
 
@@ -177,14 +177,14 @@ struct NdiMeasureHost(NdiMeasureColumn):
     def finish(mut self, dst: Int, stays: Bool) raises:
         var y = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
         for j in range(len(self.words)):  # driver-loop: over the labels asked for
-            y[j] = self.words[j]
+            y[unsafe_offset=j] = self.words[j]
 
     def places(mut self, slot: Int, dst: Int) raises:
         var y = ImgI64Ptr(unsafe_from_address=dst)
         var rank = len(self.plan.dims)
         for j in range(len(self.plan.wanted)):  # driver-loop: over the labels asked for
             for a in range(rank):  # small-loop(the array's axes)
-                y[j * rank + a] = measure_place(self.held[slot][2 * Int(self.plan.wanted[j]) + 1],
+                y[unsafe_offset=j * rank + a] = measure_place(self.held[slot][2 * Int(self.plan.wanted[j]) + 1],
                                                 self.plan.strides[a], self.plan.dims[a])
 
     def median(mut self, dst: Int, stays: Bool) raises:
@@ -193,7 +193,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
         var o: ImgI32Ptr = ndi_words(self.order)
         for j in range(len(self.plan.wanted)):  # driver-loop: over the labels asked for
             var g = Int(self.plan.wanted[j])
-            y[j] = measure_median(x, o, Int(self.start[g]), Int(self.start[g + 1]) - Int(self.start[g]))
+            y[unsafe_offset=j] = measure_median(x, o, Int(self.start[g]), Int(self.start[g + 1]) - Int(self.start[g]))
 
     def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int, stays: Bool) raises:
         """Each task counts whole groups, or a stretch of one: a task's own table, added up group by group."""
@@ -211,7 +211,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
 
         def find(u: Int) {imm x, imm o, imm b, imm n, imm chunk, imm bins, imm lo, imm hi}:
             for i in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-                b[i] = Int32(measure_bin(x[Int(o[i])], bins, lo, hi))
+                b[unsafe_offset=i] = Int32(measure_bin(x[unsafe_offset=Int(o[unsafe_offset=i])], bins, lo, hi))
 
         host_parallelize(find, tasks)
         var counts = List[Int64](length=k * bins, fill=Int64(0))
@@ -221,16 +221,16 @@ struct NdiMeasureHost(NdiMeasureColumn):
 
         def tally(u: Int) {imm b, imm s, imm c, imm k, imm gchunk, imm bins}:
             for g in range(u * gchunk, min((u + 1) * gchunk, k)):  # this task's groups
-                for i in range(Int(s[g]), Int(s[g + 1])):  # the group's elements
-                    if b[i] >= 0:
-                        c[g * bins + Int(b[i])] += Int64(1)
+                for i in range(Int(s[unsafe_offset=g]), Int(s[unsafe_offset=g + 1])):  # the group's elements
+                    if b[unsafe_offset=i] >= 0:
+                        c[unsafe_offset=g * bins + Int(b[unsafe_offset=i])] += Int64(1)
 
         host_parallelize(tally, gtasks)
         _ = len(bin_of)
         var y = ImgI64Ptr(unsafe_from_address=dst)
         for j in range(len(self.plan.wanted)):  # driver-loop: over the labels asked for
             for i in range(bins):  # driver-loop: over the bins (a parameter)
-                y[j * bins + i] = counts[Int(self.plan.wanted[j]) * bins + i]
+                y[unsafe_offset=j * bins + i] = counts[Int(self.plan.wanted[j]) * bins + i]
 
     def ordered(mut self, mut r: ProgramRequest) raises:
         var n = measure_groups_into(self.start, self.plan.groups(), r)
@@ -245,7 +245,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
 
         def take(u: Int) {imm x, imm o, imm v, imm n, imm chunk}:
             for i in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-                v[i] = dv(x[Int(o[i])])
+                v[unsafe_offset=i] = dv(x[unsafe_offset=Int(o[unsafe_offset=i])])
 
         host_parallelize(take, tasks)
         if not r.passed:
@@ -255,7 +255,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
 
         def place(u: Int) {imm o, imm p, imm n, imm chunk}:
             for i in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-                p[i] = Float64(Int(o[i]))
+                p[unsafe_offset=i] = Float64(Int(o[unsafe_offset=i]))
 
         host_parallelize(place, tasks)
 
@@ -268,16 +268,16 @@ def _order_by_value(x: Int, mut order: List[Int32], start: List[Int32], k: Int, 
     var s: ImgI32Ptr = ndi_words(start)
 
     def one(g: Int) {imm words, imm o, imm s}:
-        var first = Int(s[g])
-        var count = Int(s[g + 1]) - first
+        var first = Int(s[unsafe_offset=g])
+        var count = Int(s[unsafe_offset=g + 1]) - first
         if count < 2:
             return
 
         def before(a: Int32, b: Int32) {imm words} -> Bool:
-            var ka = measure_key(words[Int(a)])
-            var kb = measure_key(words[Int(b)])
+            var ka = measure_key(words[unsafe_offset=Int(a)])
+            var kb = measure_key(words[unsafe_offset=Int(b)])
             return ka < kb or (ka == kb and a < b)
 
-        sort(Span(unsafe_ptr=o + first, length=count), before)
+        sort(Span(unsafe_ptr=o.unsafe_offset(first), length=count), before)
 
     host_parallelize(one, k, n * 16)

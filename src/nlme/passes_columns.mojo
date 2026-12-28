@@ -60,16 +60,16 @@ def pas_thread_arena[X: Bool](arena: NF, t: Int, local: NF) -> NlmeArena:
     workspace, AGENTS.md part 6), elsewhere entry t of the device workspace (CUDA reserves a kernel's frame for
     every resident thread). Same bodies, same words, same bits."""
     comptime if TARGET_HAS_APPLE_GPU:
-        return NlmeArena(local, local + HdWords[X].E)
+        return NlmeArena(local, local.unsafe_offset(HdWords[X].E))
     else:
-        var wp = arena + t * HdWords[X].WORDS
-        return NlmeArena(wp, wp + HdWords[X].E)
+        var wp = arena.unsafe_offset(t * HdWords[X].WORDS)
+        return NlmeArena(wp, wp.unsafe_offset(HdWords[X].E))
 
 
 @always_inline
 def pas_host_arena[X: Bool = False](p: NF) -> NlmeArena:
     """A host task's words over HdWords[X].WORDS words of its own at p (X False: `HdLayout.WORDS`)."""
-    return NlmeArena(p, p + HdWords[X].E)
+    return NlmeArena(p, p.unsafe_offset(HdWords[X].E))
 
 
 def nlme_pas_subject_kernel[X: Bool](task: Int32, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32,
@@ -85,13 +85,13 @@ def nlme_pas_subject_kernel[X: Bool](task: Int32, sp: NI, fs: NF, phi: NF, rf: N
         var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         pas_stage_subject[X](Int(task), sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, rec, carry, y_out,
-                          dg, st, posthoc, residuals, t, NlmeArena(lp, lp + HdWords[X].E))
+                          dg, st, posthoc, residuals, t, NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
         # the local words were used through lp: named here, after the body (AGENTS.md part 6)
         _ = lw^
     else:
-        var wp = ws + t * HdWords[X].WORDS
+        var wp = ws.unsafe_offset(t * HdWords[X].WORDS)
         pas_stage_subject[X](Int(task), sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, rec, carry, y_out,
-                          dg, st, posthoc, residuals, t, NlmeArena(wp, wp + HdWords[X].E))
+                          dg, st, posthoc, residuals, t, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
 
 
 def nlme_pas_pass_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, rec: NF,
@@ -103,12 +103,12 @@ def nlme_pas_pass_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: 
         var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         pas_stage_pass[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, rec, carry, rp, g,
-                       NlmeArena(lp, lp + HdWords[X].E))
+                       NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
         _ = lw^
     else:
-        var wp = ws + g * HdWords[X].WORDS
+        var wp = ws.unsafe_offset(g * HdWords[X].WORDS)
         pas_stage_pass[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), eta, rec, carry, rp, g,
-                       NlmeArena(wp, wp + HdWords[X].E))
+                       NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
 
 
 def nlme_pas_final_kernel[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int32, eta: NF, carry: NF, rp: NF, y_out: NF,
@@ -130,12 +130,12 @@ def nlme_pas_simulate_kernel[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, o
         var lw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         pas_stage_simulate[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
-                           sim, u, u, NlmeArena(lp, lp + HdWords[X].E))
+                           sim, u, u, NlmeArena(lp, lp.unsafe_offset(HdWords[X].E)))
         _ = lw^
     else:
-        var wp = ws + u * HdWords[X].WORDS
+        var wp = ws.unsafe_offset(u * HdWords[X].WORDS)
         pas_stage_simulate[X](sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
-                           sim, u, u, NlmeArena(wp, wp + HdWords[X].E))
+                           sim, u, u, NlmeArena(wp, wp.unsafe_offset(HdWords[X].E)))
 
 
 @always_inline
@@ -194,12 +194,12 @@ def pas_host_subject[X: Bool](task: Int, sp: NI, fsp: NF, php: NF, rf: NF, ri: N
         var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         pas_stage_subject[X](task, sp, fsp, php, rf, ri, off, cov, ncov, ein, eout, rec, carry, outp, dg, st, posthoc,
-                          residuals, t, NlmeArena(ap, ap + HdWords[X].E))
+                          residuals, t, NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
         _ = aw^
 
     # a search's evaluations of every record, or the one of a stage that reads the etas it is given
     var evals = NLME_SEARCH_EVALS if task == TASK_OBJ or posthoc else 1
-    host_parallelize(subject, n_sub, Int(off[n_sub]) * evals * NLME_RECORD_WORK)
+    host_parallelize(subject, n_sub, Int(off[unsafe_offset=n_sub]) * evals * NLME_RECORD_WORK)
 
 
 def pas_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, n_sub: Int, np: Int,
@@ -215,13 +215,13 @@ def pas_host_evaluate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
                           imm carry, imm rp}:
         var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        pas_stage_pass[X](sp, fsp, php, rf, ri, off, cov, ncov, eout, rec, carry, rp, g, NlmeArena(ap, ap + HdWords[X].E))
+        pas_stage_pass[X](sp, fsp, php, rf, ri, off, cov, ncov, eout, rec, carry, rp, g, NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
         _ = aw^
 
     def final(t: Int) {imm sp, imm fsp, imm php, imm cov, imm ncov, imm eout, imm carry, imm rp, imm outp}:
         pas_stage_final[X](sp, fsp, php, cov, ncov, eout, carry, rp, outp, t)
 
-    host_parallelize(one_pass, n_sub * np, Int(off[n_sub]) * np * NLME_RECORD_WORK)
+    host_parallelize(one_pass, n_sub * np, Int(off[unsafe_offset=n_sub]) * np * NLME_RECORD_WORK)
     host_parallelize(final, n_sub, n_sub * NLME_SUBJECT_WORK)
 
 
@@ -233,7 +233,7 @@ def pas_host_simulate[X: Bool](sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI
         var aw = Array[Float32, HdWords[X].WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         pas_stage_simulate[X](sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u,
-                           NlmeArena(ap, ap + HdWords[X].E))
+                           NlmeArena(ap, ap.unsafe_offset(HdWords[X].E)))
         _ = aw^
 
     host_parallelize(unit, n_rep * n_sub, n_rep * n_rec * NLME_RECORD_WORK)

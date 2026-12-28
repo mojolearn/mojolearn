@@ -4,6 +4,6 @@ diff --git a/mcrisk/reduce.mojo b/mcrisk/reduce.mojo
 @@ -133,4 +133,4 @@
      tree sum then folds)."""
      var c = unit % cols
-     var v = x[unit]
--    dst[unit] = v if mc_key(v) < state[2 * c] else Float32(0)
-+    dst[unit] = v if mc_key(v) <= state[2 * c] else Float32(0)  # SABOTAGE (coverage-mcrisk-select-tail)
+     var v = x[unsafe_offset=unit]
+-    dst[unsafe_offset=unit] = v if mc_key(v) < state[unsafe_offset=2 * c] else Float32(0)
++    dst[unsafe_offset=unit] = v if mc_key(v) <= state[unsafe_offset=2 * c] else Float32(0)  # SABOTAGE (coverage-mcrisk-select-tail)

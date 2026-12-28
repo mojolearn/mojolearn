@@ -93,7 +93,7 @@ def ipw(y: F64P, t: F64P, e: F64P, keep: U8P, has_keep: Bool, n: Int, estimand: 
     vec[4] = 2
     vec[5] = 3
     for q in range(6):  # driver-loop: over the six sums (each one fixed fold of n words)
-        st[q] = fixed_sum(ptr64(terms) + vec[q] * n, n)
+        st[q] = fixed_sum(ptr64(terms).unsafe_offset(vec[q] * n), n)
     ipw_stats(sw, att, ht)
     var psi = List[Float64](length=n, fill=0.0)
     var pw = w64(Int(psi.unsafe_ptr()))
@@ -103,11 +103,11 @@ def ipw(y: F64P, t: F64P, e: F64P, keep: U8P, has_keep: Bool, n: Int, estimand: 
             ipw_influence_row(i, yw, tw, n, sw, att, ht, pw)
 
     host_parallelize(influence, units)
-    sw[IS_SE] = ddiv(sqrt_canon(bitcast[DType.uint64](fixed_sum(ptr64(psi), n))), sw[IS_M])
+    sw[unsafe_offset=IS_SE] = ddiv(sqrt_canon(bitcast[DType.uint64](fixed_sum(ptr64(psi), n))), sw[unsafe_offset=IS_M])
     var weights = List[Float64](length=n, fill=0.0)
     var ww = w64(Int(weights.unsafe_ptr()))
     var stab = weighting == W_STABILIZED
-    var share = sw[IS_SHARE]
+    var share = sw[unsafe_offset=IS_SHARE]
 
     def report(unit: Int) {imm chunk, imm n, imm tw, imm share, imm stab, imm att, imm ww}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows

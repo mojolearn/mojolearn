@@ -39,7 +39,7 @@ from std.os import listdir
 from std.os.path import getsize, isdir, isfile
 from std.ffi import c_int, external_call
 from std.sys.info import CompilationTarget
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from sequence.exec_trait import Exec
 from core.native_json_value import JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_member, json_count, json_item
 from core.import_formats_table import IMPORT_SAFETENSORS_INDEX_NAME, IMPORT_SAFETENSORS_SINGLE_NAME
@@ -52,9 +52,9 @@ from autograd.weight_import import (
 )
 from autograd.session_weights import session_load_weights
 
-comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
-comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
-comptime _U8P = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _IP = Pointer[Int, MutUntrackedOrigin]
+comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
+comptime _U8P = Pointer[UInt8, MutUntrackedOrigin]
 #: capi/mojolearn_core.h MOJOLEARN_DTYPE_F16 and MOJOLEARN_LAYOUT_COLUMN_MAJOR (the C dtype word of an array)
 comptime _DTYPE_F16 = 6
 comptime _LAYOUT_COLUMN_MAJOR = 256
@@ -183,7 +183,7 @@ struct _Mapped(Movable):
         self.addresses = List[Int]()
         self.sizes = List[Int]()
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         for k in range(len(self.addresses)):  # small-loop(the mapped checkpoint files: one to a few shards)
             if self.addresses[k] != 0:
                 _ = external_call["munmap", c_int](self.addresses[k], self.sizes[k])
@@ -200,7 +200,7 @@ def _map_file(path: String, size: Int) raises -> Int:
         cwd_fd = -2
         flags = 0x1000000
     var fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd_fd),
-        target.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(0)))
+        target.as_c_string_span().ptr(), c_int(flags), c_int(0)))
     if fd < 0:
         raise Error("FileNotFoundError: safetensors file does not exist: " + path)
     var address = external_call["mmap", Int](Int(0), size, c_int(1), c_int(2), c_int(fd), Int(0))
@@ -370,16 +370,16 @@ def session_weights_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](
 
 def _array_name(keys: Int, i: Int) raises -> String:
     """The caller's name of array i (a NUL-ended UTF-8 key)."""
-    var at = _IP(unsafe_from_address=keys)[i]
+    var at = _IP(unsafe_from_address=keys)[unsafe_offset=i]
     if at == 0:
         raise Error("TypeError: a tensor name must be a string")
     var p = _U8P(unsafe_from_address=at)
     var n = 0
-    while p[n] != 0:  # small-loop(one name's bytes)
+    while p[unsafe_offset=n] != 0:  # small-loop(one name's bytes)
         n += 1
     var bytes = List[UInt8](capacity=n)
     for b in range(n):  # small-loop(one name's bytes)
-        bytes.append(p[b])
+        bytes.append(p[unsafe_offset=b])
     return String(unsafe_from_utf8=bytes^)
 
 
@@ -404,7 +404,7 @@ def session_weights_named_arrays[E: Exec & Movable & Deinitable, KIND: Int](
         if not at:
             raise Error("ValueError: load_weights source has no tensor '" + parsed.names[k] + "'")
         var j = at.value()
-        var word = Int(_I64P(unsafe_from_address=dtypes)[j])
+        var word = Int(_I64P(unsafe_from_address=dtypes)[unsafe_offset=j])
         var code = word & MEMBER_DTYPE_MASK
         var dtype = 0
         var size = 0
@@ -422,12 +422,12 @@ def session_weights_named_arrays[E: Exec & Movable & Deinitable, KIND: Int](
             size = 2
         else:
             raise Error("TypeError: a weight must be float16, bfloat16, float32 or float64")
-        var rank = Int(_I64P(unsafe_from_address=ranks)[j]) if ranks != 0 else 0
+        var rank = Int(_I64P(unsafe_from_address=ranks)[unsafe_offset=j]) if ranks != 0 else 0
         var dims = List[Int](capacity=max(rank, 0))
         if rank > 0:
-            var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=shapes)[j])
+            var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=shapes)[unsafe_offset=j])
             for d in range(rank):  # small-loop(the array's rank): metadata only
-                dims.append(Int(extents[d]))
+                dims.append(Int(extents[unsafe_offset=d]))
         var unit = WI_STRIDE_C
         var strides = List[Int]()
         if (word & _LAYOUT_COLUMN_MAJOR) != 0 and rank > 1:
@@ -439,7 +439,7 @@ def session_weights_named_arrays[E: Exec & Movable & Deinitable, KIND: Int](
             for d in range(rank):  # small-loop(the array's rank): metadata only
                 strides[d] = step
                 step *= dims[d]
-        _weights_record(recs, parsed.handles[k], parsed.layouts[k], _IP(unsafe_from_address=arrays)[j], 0, dtype,
+        _weights_record(recs, parsed.handles[k], parsed.layouts[k], _IP(unsafe_from_address=arrays)[unsafe_offset=j], 0, dtype,
                         size, dims, unit, strides)
     _ = session_load_weights[E, KIND](sid, recs, parsed.names)
     return parsed.handles.copy()

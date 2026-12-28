@@ -545,7 +545,7 @@ def gmm_validate_data_device(
         dx.unsafe_ptr(),
         Int32(row),
         Int32(n_features),
-        d_bad.unsafe_ptr() + 1,
+        d_bad.unsafe_ptr().unsafe_offset(1),
         grid_dim=((n_features + GMM_INIT_TPB - 1) // GMM_INIT_TPB, 1, 1),
         block_dim=(GMM_INIT_TPB, 1, 1),
     )

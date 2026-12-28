@@ -136,7 +136,7 @@ def _code_ok(v: Float32) -> Bool:
 @always_inline
 def _flag_bad(bad: MutPointer[Int32, MutAnyOrigin], f: Int, r: Int):
     _ = Atomic.min(bad, Int32(f))
-    _ = Atomic.min(bad + 1 + f, Int32(r))
+    _ = Atomic.min(bad.unsafe_offset(1).unsafe_offset(f), Int32(r))
 
 
 @always_inline
@@ -149,8 +149,8 @@ def _raw_at(
     r: Int,
 ) -> Float32:
     if row_major != Int32(0):
-        return x[r * n_raw + f]
-    return x[f * n + r]
+        return x[unsafe_offset=r * n_raw + f]
+    return x[unsafe_offset=f * n + r]
 
 
 @always_inline
@@ -180,21 +180,21 @@ def _simple_value(  # device-helper: one row's CTR value inside ctr_simple_expan
 ) -> Float32:
     """`TCtrValueTable.value_for(code)` (the metadata was validated when the
     plan was built, so no arm raises here)."""
-    var ctr_type = Int(meta_i[t * SIMPLE_I + 0])
-    var classes = Int(meta_i[t * SIMPLE_I + 1])
-    var border_idx = Int(meta_i[t * SIMPLE_I + 2])
-    var off = Int(meta_i[t * SIMPLE_I + 3])
-    var length = Int(meta_i[t * SIMPLE_I + 4])
-    var denom = Int(meta_i[t * SIMPLE_I + 5])
-    var pn = meta_f[t * SIMPLE_F + 0]
-    var pd = meta_f[t * SIMPLE_F + 1]
-    var sh = meta_f[t * SIMPLE_F + 2]
-    var sc = meta_f[t * SIMPLE_F + 3]
+    var ctr_type = Int(meta_i[unsafe_offset=t * SIMPLE_I + 0])
+    var classes = Int(meta_i[unsafe_offset=t * SIMPLE_I + 1])
+    var border_idx = Int(meta_i[unsafe_offset=t * SIMPLE_I + 2])
+    var off = Int(meta_i[unsafe_offset=t * SIMPLE_I + 3])
+    var length = Int(meta_i[unsafe_offset=t * SIMPLE_I + 4])
+    var denom = Int(meta_i[unsafe_offset=t * SIMPLE_I + 5])
+    var pn = meta_f[unsafe_offset=t * SIMPLE_F + 0]
+    var pd = meta_f[unsafe_offset=t * SIMPLE_F + 1]
+    var sh = meta_f[unsafe_offset=t * SIMPLE_F + 2]
+    var sc = meta_f[unsafe_offset=t * SIMPLE_F + 3]
     if ctr_type == CTR_FEATURE_FREQ or ctr_type == CTR_COUNTER:
         if code < 0 or code >= length:
             return _calc(Float32(0.0), _int_to_f32(denom), pn, pd, sh, sc)
         return _calc(
-            _int_to_f32(Int(counts[off + code])), _int_to_f32(denom),
+            _int_to_f32(Int(counts[unsafe_offset=off + code])), _int_to_f32(denom),
             pn, pd, sh, sc,
         )
     # CTR_BORDERS
@@ -206,13 +206,13 @@ def _simple_value(  # device-helper: one row's CTR value inside ctr_simple_expan
         var total = 0
         var good = 0
         for class_id in range(border_idx + 1):  # small-loop(border_idx: target classes of one Borders table): device statement, one row's histogram
-            total += Int(counts[base + class_id])
+            total += Int(counts[unsafe_offset=base + class_id])
         for class_id in range(border_idx + 1, classes):  # small-loop(classes: target classes of one Borders table): device statement, one row's histogram
-            good += Int(counts[base + class_id])
+            good += Int(counts[unsafe_offset=base + class_id])
         total += good
         return _calc(_int_to_f32(good), _int_to_f32(total), pn, pd, sh, sc)
-    var c0 = Int(counts[base])
-    var c1 = Int(counts[base + 1])
+    var c0 = Int(counts[unsafe_offset=base])
+    var c1 = Int(counts[unsafe_offset=base + 1])
     return _calc(_int_to_f32(c1), _int_to_f32(c0 + c1), pn, pd, sh, sc)
 
 
@@ -224,10 +224,10 @@ def _bin_of(  # device-helper: one value's bin against one column's borders insi
     bit patterns (`exact_f32_gt`, the fit's quantizer) so a subnormal CTR value
     is not flushed by Metal's float compare (round 17, gbdt importances)."""
     var slab = column * CTR_BORDER_SLAB
-    var count = Int(borders[slab])
+    var count = Int(borders[unsafe_offset=slab])
     var bin = 0
     for b in range(count):  # small-loop(count: borders of one model column, under 256): device statement, one value's bin
-        if exact_f32_gt(v, borders[slab + 1 + b]):
+        if exact_f32_gt(v, borders[unsafe_offset=slab + 1 + b]):
             bin += 1
     return UInt32(bin)
 
@@ -261,16 +261,16 @@ def ctr_simple_expand_kernel(
     while i < total:
         var c = i // n
         var r = i - c * n
-        var src = Int(col_plan[2 * c])
-        var t = Int(col_plan[2 * c + 1])
+        var src = Int(col_plan[unsafe_offset=2 * c])
+        var t = Int(col_plan[unsafe_offset=2 * c + 1])
         var v = _raw_at(x, n, n_raw, row_major, src, r)
         if t < 0:
-            dst[i] = v
+            dst[unsafe_offset=i] = v
         elif not _code_ok(v):
             _flag_bad(bad, src, r)
-            dst[i] = Float32(0.0)
+            dst[unsafe_offset=i] = Float32(0.0)
         else:
-            dst[i] = _simple_value(meta_i, meta_f, counts, t, Int(v))
+            dst[unsafe_offset=i] = _simple_value(meta_i, meta_f, counts, t, Int(v))
         i += stride
 
 
@@ -298,18 +298,18 @@ def ctr_raw_bins_kernel(
         var f = i // n
         var r = i - f * n
         var v = _raw_at(x, n, n_raw, row_major, f, r)
-        dst[i] = v
+        dst[unsafe_offset=i] = v
         var bin = UInt32(0)
         if v != v:
             _flag_bad(bad, f, r)
-        elif one_hot[f] != Int32(0):
+        elif one_hot[unsafe_offset=f] != Int32(0):
             if _code_ok(v):
                 bin = UInt32(Int(v))
             else:
                 _flag_bad(bad, f, r)
         else:
             bin = _bin_of(borders, f, v)
-        bins[i] = bin
+        bins[unsafe_offset=i] = bin
         i += stride
 
 
@@ -338,25 +338,25 @@ def ctr_tensor_column_kernel(
     var n_raw = Int(n_raw_in)
     var t = Int(t_in)
     var column = Int(column_in)
-    var n_src = Int(meta_i[t * TENSOR_I + 0])
-    var src_off = Int(meta_i[t * TENSOR_I + 1])
-    var n_split = Int(meta_i[t * TENSOR_I + 2])
-    var split_off = Int(meta_i[t * TENSOR_I + 3])
-    var classes = Int(meta_i[t * TENSOR_I + 4])
-    var border_idx = Int(meta_i[t * TENSOR_I + 5])
-    var off = Int(meta_i[t * TENSOR_I + 6])
-    var length = Int(meta_i[t * TENSOR_I + 7])
-    var denom = Int(meta_i[t * TENSOR_I + 8])
-    var pn = meta_f[t * TENSOR_F + 0]
-    var pd = meta_f[t * TENSOR_F + 1]
+    var n_src = Int(meta_i[unsafe_offset=t * TENSOR_I + 0])
+    var src_off = Int(meta_i[unsafe_offset=t * TENSOR_I + 1])
+    var n_split = Int(meta_i[unsafe_offset=t * TENSOR_I + 2])
+    var split_off = Int(meta_i[unsafe_offset=t * TENSOR_I + 3])
+    var classes = Int(meta_i[unsafe_offset=t * TENSOR_I + 4])
+    var border_idx = Int(meta_i[unsafe_offset=t * TENSOR_I + 5])
+    var off = Int(meta_i[unsafe_offset=t * TENSOR_I + 6])
+    var length = Int(meta_i[unsafe_offset=t * TENSOR_I + 7])
+    var denom = Int(meta_i[unsafe_offset=t * TENSOR_I + 8])
+    var pn = meta_f[unsafe_offset=t * TENSOR_F + 0]
+    var pd = meta_f[unsafe_offset=t * TENSOR_F + 1]
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
         # `tensor_key_for_row`
         var key = 0
         for s in range(n_src):
-            var f = Int(aux[src_off + 2 * s])
-            var card = Int(aux[src_off + 2 * s + 1])
+            var f = Int(aux[unsafe_offset=src_off + 2 * s])
+            var card = Int(aux[unsafe_offset=src_off + 2 * s + 1])
             var v = _raw_at(x, n, n_raw, row_major, f, r)
             if not _code_ok(v):
                 _flag_bad(bad, f, r)
@@ -370,10 +370,10 @@ def ctr_tensor_column_kernel(
         # the split history (`tensor_value_for_row`)
         if n_split != 0 and key >= 0:
             for s in range(n_split):
-                var sf = Int(aux[split_off + 3 * s])
-                var sb = Int(aux[split_off + 3 * s + 1])
-                var st = Int(aux[split_off + 3 * s + 2])
-                var q = Int(bins[sf * n + r])
+                var sf = Int(aux[unsafe_offset=split_off + 3 * s])
+                var sb = Int(aux[unsafe_offset=split_off + 3 * s + 1])
+                var st = Int(aux[unsafe_offset=split_off + 3 * s + 2])
+                var q = Int(bins[unsafe_offset=sf * n + r])
                 var bit = 0
                 if st == TENSOR_SPLIT_TAKE_BIN:
                     bit = 1 if q == sb else 0
@@ -385,7 +385,7 @@ def ctr_tensor_column_kernel(
         if classes == 0:
             var count = 0
             if key >= 0 and key < length:
-                count = Int(counts[off + key])
+                count = Int(counts[unsafe_offset=off + key])
             value = _div32(
                 _add32(_int_to_f32(count), pn), _add32(_int_to_f32(denom), pd)
             )
@@ -396,15 +396,15 @@ def ctr_tensor_column_kernel(
             var total = 0
             var good = 0
             for cls in range(classes):
-                var cnt = Int(counts[base + cls])
+                var cnt = Int(counts[unsafe_offset=base + cls])
                 total += cnt
                 if cls > border_idx:
                     good += cnt
             value = _div32(
                 _add32(_int_to_f32(good), pn), _add32(_int_to_f32(total), pd)
             )
-        dst[column * n + r] = value
-        bins[column * n + r] = _bin_of(borders, column, value)
+        dst[unsafe_offset=column * n + r] = value
+        bins[unsafe_offset=column * n + r] = _bin_of(borders, column, value)
         r += stride
 
 

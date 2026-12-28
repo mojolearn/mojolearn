@@ -74,7 +74,7 @@ def causal_program_operation[name: StaticString](op: Int, a: List[Int], words: L
             PROGRAMS.release(causal_session_handle_of(handle))
             raise problem
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=output)
-    dst[0] = len(ret)
+    dst[unsafe_offset=0] = len(ret)
     for i in range(len(ret)):  # driver-loop: over result words (no data)
-        dst[i + 1] = ret[i]
+        dst[unsafe_offset=i + 1] = ret[i]
     return handle

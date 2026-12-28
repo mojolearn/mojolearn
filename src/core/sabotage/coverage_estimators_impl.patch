@@ -20,9 +20,9 @@ index d9f858419f..d60ef8dbb6 100644
  
 @@ -181,4 +190,7 @@ def qn_link_from_device(
      else:
-         ctx.enqueue_copy(dst_ptr=op.bitcast[UInt64](), src_buf=d_out)
+         ctx.enqueue_copy(dst_ptr=op.unsafe_bitcast[UInt64](), src_buf=d_out)
          ctx.synchronize()
-+    var words = op.bitcast[UInt64]()
++    var words = op.unsafe_bitcast[UInt64]()
 +    for t in range(n):  # SABOTAGE: every probability (or log-probability) one ulp off
 +        words.unsafe_store(t, _sab_ulp_u64(words.unsafe_load(t)))
      _ = d_out^

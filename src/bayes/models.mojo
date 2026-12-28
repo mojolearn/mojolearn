@@ -136,13 +136,13 @@ def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
     var p2 = Float32(0.0)
     var p3 = Float32(0.0)
     for i in range(k):
-        var row = prec + i * k
+        var row = prec.unsafe_offset(i * k)
         var q0 = Float32(0.0)
         var q1 = Float32(0.0)
         var q2 = Float32(0.0)
         var q3 = Float32(0.0)
         for j in range(k):
-            var t = mul(row[j], sub(th[j], loc[j]))
+            var t = mul(row[unsafe_offset=j], sub(th[unsafe_offset=j], loc[unsafe_offset=j]))
             var lane = j - (j // 4) * 4
             if lane == 0:
                 q0 = add(q0, t)
@@ -153,8 +153,8 @@ def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
             else:
                 q3 = add(q3, t)
         var pr = fold4(q0, q1, q2, q3)
-        g[i] = -pr
-        var term = mul(sub(th[i], loc[i]), pr)
+        g[unsafe_offset=i] = -pr
+        var term = mul(sub(th[unsafe_offset=i], loc[unsafe_offset=i]), pr)
         var lane_i = i - (i // 4) * 4
         if lane_i == 0:
             p0 = add(p0, term)
@@ -188,9 +188,9 @@ def _prior(th: F32P, g: F32P, j0: Int, count: Int, inv_var: Float32) -> Float32:
     var p2 = Float32(0.0)
     var p3 = Float32(0.0)
     for t in range(count):
-        var v = th[j0 + t]
+        var v = th[unsafe_offset=j0 + t]
         var w = mul(v, inv_var)
-        g[j0 + t] = sub(g[j0 + t], w)
+        g[unsafe_offset=j0 + t] = sub(g[unsafe_offset=j0 + t], w)
         var term = mul(v, w)
         var lane = t - (t // 4) * 4
         if lane == 0:
@@ -215,7 +215,7 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
     var x = _ptr(m.a)
     var y = _ptr(m.b)
     zerov(g, m.d)
-    var b0 = th[p] if m.intercept else Float32(0.0)
+    var b0 = th[unsafe_offset=p] if m.intercept else Float32(0.0)
     var p0 = Float32(0.0)
     var p1 = Float32(0.0)
     var p2 = Float32(0.0)
@@ -225,9 +225,9 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
     var r2 = Float32(0.0)
     var r3 = Float32(0.0)
     for i in range(n):
-        var row = x + i * p
+        var row = x.unsafe_offset(i * p)
         var eta = add(dot4(row, th, p), b0)
-        var yi = y[i]
+        var yi = y[unsafe_offset=i]
         var r: Float32
         var term: Float32
         if logistic:
@@ -238,7 +238,7 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
             r = sub(yi, eta)
             term = mul(r, r)
         for j in range(p):
-            g[j] = add(g[j], mul(r, row[j]))
+            g[unsafe_offset=j] = add(g[unsafe_offset=j], mul(r, row[unsafe_offset=j]))
         var lane = i - (i // 4) * 4
         if lane == 0:
             p0 = add(p0, term)
@@ -256,28 +256,28 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
     var rsum = fold4(r0, r1, r2, r3)
     if logistic:
         if m.intercept:
-            g[p] = rsum
+            g[unsafe_offset=p] = rsum
         var lp = like
         lp = add(lp, _prior(th, g, 0, p, div(Float32(1.0), mul(m.s0, m.s0))))
         if m.intercept:
             lp = add(lp, _prior(th, g, p, 1, div(Float32(1.0), mul(m.s1, m.s1))))
         return lp
     # Gaussian: sigma = exp(ls), 1 / sigma^2 = exp(-2 ls); like is the residual sum of squares
-    var ls = th[p + b]
+    var ls = th[unsafe_offset=p + b]
     var inv_s2 = ex(mul(Float32(-2.0), ls))
     var sigma = ex(ls)
     var nf = Float32(n)
     for j in range(p):
-        g[j] = mul(g[j], inv_s2)
+        g[unsafe_offset=j] = mul(g[unsafe_offset=j], inv_s2)
     if m.intercept:
-        g[p] = mul(rsum, inv_s2)
+        g[unsafe_offset=p] = mul(rsum, inv_s2)
     var quad = mul(like, inv_s2)
     # HalfNormal(s2) on sigma: -1/2 sigma^2 / s2^2; the Jacobian of sigma = exp(ls) adds ls
     var sig2 = mul(sigma, sigma)
     var hn = div(sig2, mul(m.s2, m.s2))
     var lp = sub(sub(mul(-nf, ls), mul(_half(), quad)), mul(_half(), hn))
     lp = add(lp, ls)
-    g[p + b] = add(sub(sub(quad, nf), hn), Float32(1.0))
+    g[unsafe_offset=p + b] = add(sub(sub(quad, nf), hn), Float32(1.0))
     lp = add(lp, _prior(th, g, 0, p, div(Float32(1.0), mul(m.s0, m.s0))))
     if m.intercept:
         lp = add(lp, _prior(th, g, p, 1, div(Float32(1.0), mul(m.s1, m.s1))))
@@ -290,8 +290,8 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
     var nj = m.p
     var yv = _ptr(m.a)
     var sv = _ptr(m.b)
-    var mu = th[0]
-    var lt = th[1]
+    var mu = th[unsafe_offset=0]
+    var lt = th[unsafe_offset=1]
     var tau = ex(lt)
     var p0 = Float32(0.0)
     var p1 = Float32(0.0)
@@ -306,14 +306,14 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
     var b2 = Float32(0.0)
     var b3 = Float32(0.0)
     for j in range(nj):
-        var e = th[2 + j]
+        var e = th[unsafe_offset=2 + j]
         var thj = add(mu, mul(tau, e))
-        var dev = sub(yv[j], thj)
-        var s = sv[j]
+        var dev = sub(yv[unsafe_offset=j], thj)
+        var s = sv[unsafe_offset=j]
         var r = div(dev, mul(s, s))
         # the group's term: -1/2 dev r - 1/2 eta^2
         var term = add(mul(dev, r), mul(e, e))
-        g[2 + j] = sub(mul(tau, r), e)
+        g[unsafe_offset=2 + j] = sub(mul(tau, r), e)
         var re = mul(r, e)
         var lane = j - (j // 4) * 4
         if lane == 0:
@@ -334,14 +334,14 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
             b3 = add(b3, re)
     var lp = -mul(_half(), fold4(p0, p1, p2, p3))
     var inv_m = div(Float32(1.0), mul(m.s1, m.s1))
-    g[0] = sub(fold4(a0, a1, a2, a3), mul(mu, inv_m))
+    g[unsafe_offset=0] = sub(fold4(a0, a1, a2, a3), mul(mu, inv_m))
     lp = sub(lp, mul(_half(), mul(mul(mu, mu), inv_m)))
     # HalfCauchy(s2) on tau: -log(1 + (tau / s2)^2); Jacobian + lt
     var u = div(tau, m.s2)
     var u2 = mul(u, u)
     var one_u2 = add(Float32(1.0), u2)
     lp = add(sub(lp, l1p(u2)), lt)
-    g[1] = add(sub(mul(tau, fold4(b0, b1, b2, b3)), div(mul(Float32(2.0), u2), one_u2)), Float32(1.0))
+    g[unsafe_offset=1] = add(sub(mul(tau, fold4(b0, b1, b2, b3)), div(mul(Float32(2.0), u2), one_u2)), Float32(1.0))
     return lp
 
 
@@ -365,24 +365,24 @@ def constrain_body(m: ModelView, u: F32P, draw: Int, n_draws: Int, s0: F32P, s1:
         user_constrain(_ptr(m.a), u, draw, s0, s1, s2, s3)
         return
     if m.kind == MODEL_MVN:
-        copyv(s0 + draw * m.d, u, m.d)
+        copyv(s0.unsafe_offset(draw * m.d), u, m.d)
         return
     if m.kind == MODEL_LINREG or m.kind == MODEL_LOGREG:
         var p = m.p
-        copyv(s0 + draw * p, u, p)
+        copyv(s0.unsafe_offset(draw * p), u, p)
         var b = 0
         if m.intercept:
-            s1[draw] = u[p]
+            s1[unsafe_offset=draw] = u[unsafe_offset=p]
             b = 1
         if m.kind == MODEL_LINREG:
-            s2[draw] = ex(u[p + b])
+            s2[unsafe_offset=draw] = ex(u[unsafe_offset=p + b])
         return
     var nj = m.p
-    var mu = u[0]
-    var tau = ex(u[1])
-    s0[draw] = mu
-    s1[draw] = tau
+    var mu = u[unsafe_offset=0]
+    var tau = ex(u[unsafe_offset=1])
+    s0[unsafe_offset=draw] = mu
+    s1[unsafe_offset=draw] = tau
     for j in range(nj):
-        var e = u[2 + j]
-        s2[draw * nj + j] = add(mu, mul(tau, e))
-        s3[draw * nj + j] = e
+        var e = u[unsafe_offset=2 + j]
+        s2[unsafe_offset=draw * nj + j] = add(mu, mul(tau, e))
+        s3[unsafe_offset=draw * nj + j] = e

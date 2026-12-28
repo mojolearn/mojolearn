@@ -212,8 +212,8 @@ def host_labeled_reference_predict(
         comptime if LABELED_PREDICT_HOST_SABOTAGE:
             if label >= Int32(0):
                 label = label ^ Int32(1)
-        lp[q] = label
-        rp[q] = Int32(best)
+        lp[unsafe_offset=q] = label
+        rp[unsafe_offset=q] = Int32(best)
 
     host_cells(_query, n_queries, 3 * n_refs * d)
     return LabeledReferencePrediction(out_labels^, out_refs^)

@@ -57,11 +57,11 @@ def tree_level_unit(src: FPtr, sb: Int, dst: FPtr, db: Int, rows: Int, cols: Int
     row."""
     var i = unit // cols
     var c = unit - i * cols
-    var a = src[sb + (2 * i) * cols + c]
+    var a = src[unsafe_offset=sb + (2 * i) * cols + c]
     if 2 * i + 1 < rows:
-        dst[db + i * cols + c] = mc_a(a, src[sb + (2 * i + 1) * cols + c])
+        dst[unsafe_offset=db + i * cols + c] = mc_a(a, src[unsafe_offset=sb + (2 * i + 1) * cols + c])
     else:
-        dst[db + i * cols + c] = a
+        dst[unsafe_offset=db + i * cols + c] = a
 
 
 @always_inline
@@ -72,10 +72,10 @@ def select_chunks(rows: Int) -> Int:
 @always_inline
 def select_init_unit(state: UPtr, less: IPtr, kk: IPtr, k: Int, c: Int):
     """Column c's selection state: prefix 0, mask 0, remaining rank k, nothing below yet. state = [prefix, mask]."""
-    state[2 * c] = UInt32(0)
-    state[2 * c + 1] = UInt32(0)
-    less[c] = Int32(0)
-    kk[c] = Int32(k)
+    state[unsafe_offset=2 * c] = UInt32(0)
+    state[unsafe_offset=2 * c + 1] = UInt32(0)
+    less[unsafe_offset=c] = Int32(0)
+    kk[unsafe_offset=c] = Int32(k)
 
 
 @always_inline
@@ -86,15 +86,15 @@ def select_hist_unit(x: FPtr, rows: Int, cols: Int, state: UPtr, hist: IPtr, shi
     var ch = unit - c * chunks
     var hb = unit * MC_SELECT_BINS
     for b in range(MC_SELECT_BINS):  # the unit's own counters
-        hist[hb + b] = Int32(0)
-    var prefix = state[2 * c]
-    var mask = state[2 * c + 1]
+        hist[unsafe_offset=hb + b] = Int32(0)
+    var prefix = state[unsafe_offset=2 * c]
+    var mask = state[unsafe_offset=2 * c + 1]
     var r1 = min(rows, (ch + 1) * MC_SELECT_CHUNK)
     for i in range(ch * MC_SELECT_CHUNK, r1):  # the chunk's rows
-        var key = mc_key(x[i * cols + c])
+        var key = mc_key(x[unsafe_offset=i * cols + c])
         if (key & mask) == prefix:
             var slot = Int((key >> UInt32(shift)) & UInt32(0xFF))
-            hist[hb + slot] = hist[hb + slot] + Int32(1)
+            hist[unsafe_offset=hb + slot] = hist[unsafe_offset=hb + slot] + Int32(1)
 
 
 @always_inline
@@ -105,27 +105,27 @@ def select_merge_unit(hist: IPtr, rows: Int, total: IPtr, unit: Int):
     var b = unit - c * MC_SELECT_BINS
     var acc = Int32(0)
     for ch in range(chunks):  # the column's chunks
-        acc = acc + hist[((c * chunks) + ch) * MC_SELECT_BINS + b]
-    total[unit] = acc
+        acc = acc + hist[unsafe_offset=((c * chunks) + ch) * MC_SELECT_BINS + b]
+    total[unsafe_offset=unit] = acc
 
 
 @always_inline
 def select_pick_unit(total: IPtr, state: UPtr, less: IPtr, kk: IPtr, shift: Int, c: Int):
     """Column c: the first bin (ascending) whose running count reaches the remaining rank; the prefix grows by that
     bin, the rank drops by the count below it, and `less` gains that count."""
-    var need = kk[c]
+    var need = kk[unsafe_offset=c]
     var cum = Int32(0)
     var chosen = MC_SELECT_BINS - 1
     for b in range(MC_SELECT_BINS):  # the 256 bins, ascending
-        var t = total[c * MC_SELECT_BINS + b]
+        var t = total[unsafe_offset=c * MC_SELECT_BINS + b]
         if cum + t >= need:
             chosen = b
             break
         cum = cum + t
-    kk[c] = need - cum
-    less[c] = less[c] + cum
-    state[2 * c] = state[2 * c] | (UInt32(chosen) << UInt32(shift))
-    state[2 * c + 1] = state[2 * c + 1] | (UInt32(0xFF) << UInt32(shift))
+    kk[unsafe_offset=c] = need - cum
+    less[unsafe_offset=c] = less[unsafe_offset=c] + cum
+    state[unsafe_offset=2 * c] = state[unsafe_offset=2 * c] | (UInt32(chosen) << UInt32(shift))
+    state[unsafe_offset=2 * c + 1] = state[unsafe_offset=2 * c + 1] | (UInt32(0xFF) << UInt32(shift))
 
 
 @always_inline
@@ -133,5 +133,5 @@ def select_tail_unit(x: FPtr, cols: Int, state: UPtr, dst: FPtr, unit: Int):
     """Unit = (i, c): x[i, c] when its key is strictly below the column's selected key, else +0 (the tail block the
     tree sum then folds)."""
     var c = unit % cols
-    var v = x[unit]
-    dst[unit] = v if mc_key(v) < state[2 * c] else Float32(0)
+    var v = x[unsafe_offset=unit]
+    dst[unsafe_offset=unit] = v if mc_key(v) < state[unsafe_offset=2 * c] else Float32(0)

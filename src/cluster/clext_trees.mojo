@@ -187,27 +187,27 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     """The settings of a tree's NEW words (cluster/clext_words.mojo). Once per construction."""
     comptime assert CX_METRIC_PERIODIC == TREE_METRIC_PERIODIC, "a tree's periodic metric word moved"
     var state = TreeState()
-    state.leaf_size = Int(words[1])
+    state.leaf_size = Int(words[unsafe_offset=1])
     if state.leaf_size < 1:
         raise Error("ValueError: leaf_size must be greater than or equal to 1")
     var tail = count
-    if words[4] != 0.0:
-        if words[4] != 1.0:
+    if words[unsafe_offset=4] != 0.0:
+        if words[unsafe_offset=4] != 1.0:
             raise Error("member ABI: a tree's sample_weight travels as its values")
-        var held = Int(words[5]) * Int(words[6])
+        var held = Int(words[unsafe_offset=5]) * Int(words[unsafe_offset=6])
         var packed = (held + 1) // 2
         tail = count - packed
         if held < 1 or tail < CX_TREE_WORDS:
             raise Error("member ABI: a tree's sample_weight words end early")
         state.weights = member_words_take_f32(Int(words), tail, held)
-    var code = Int(words[2])
+    var code = Int(words[unsafe_offset=2])
     var missing = MSPACE_FORM_NONE
     if code == _CODE_SEUCLIDEAN:
         missing = MSPACE_FORM_MISSING_V
     elif code == _CODE_MAHALANOBIS:
         missing = MSPACE_FORM_MISSING_VI
     state.space = metric_space_take(words, tail, missing)
-    state.p = words[3]
+    state.p = words[unsafe_offset=3]
     if code == _CODE_SEUCLIDEAN or code == _CODE_MAHALANOBIS:
         code = DIST_L2_SQRT_EXPANDED  # the euclidean distance of the moved rows
     elif code == DIST_LP_UNEXPANDED:
@@ -412,7 +412,7 @@ def _option_values(call: _Call, count_word: Int, tail: Int) raises -> List[Float
     var words = _F64P(unsafe_from_address=call[].params)
     var values = List[Float32](capacity=max(count, 1))
     for j in range(count):  # small-loop(the caller's radii)
-        values.append(Float32(words[tail + j]))
+        values.append(Float32(words[unsafe_offset=tail + j]))
     return values^
 
 

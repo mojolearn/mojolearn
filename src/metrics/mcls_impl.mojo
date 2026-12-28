@@ -13,19 +13,19 @@ No arithmetic on metric values happens here: the kernels compute."""
 
 def mcls_min_i32(src: MutPointer[Int32, MutUntrackedOrigin], count: Int) -> Int:
     """`lab.min()` of `count` >= 1 int32 labels."""
-    var lo = src[0]
+    var lo = src[unsafe_offset=0]
     for i in range(1, count):  # native input marshaling: one reduction over the checked labels
-        if src[i] < lo:
-            lo = src[i]
+        if src[unsafe_offset=i] < lo:
+            lo = src[unsafe_offset=i]
     return Int(lo)
 
 
 def mcls_max_i32(src: MutPointer[Int32, MutUntrackedOrigin], count: Int) -> Int:
     """`lab.max()` of `count` >= 1 int32 labels."""
-    var hi = src[0]
+    var hi = src[unsafe_offset=0]
     for i in range(1, count):  # native input marshaling: one reduction over the checked labels
-        if src[i] > hi:
-            hi = src[i]
+        if src[unsafe_offset=i] > hi:
+            hi = src[unsafe_offset=i]
     return Int(hi)
 
 

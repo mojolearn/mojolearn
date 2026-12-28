@@ -43,10 +43,10 @@ def host_max_abs(addr: Int, n: Int) -> Float64:
     def scan_task(unit: Int) {imm src, imm tp, imm chunk, imm n}:
         var mine = UInt32(0)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var word = bitcast[DType.uint32](src[i]) & UInt32(0x7FFFFFFF)
+            var word = bitcast[DType.uint32](src[unsafe_offset=i]) & UInt32(0x7FFFFFFF)
             if word > mine:
                 mine = word
-        tp[unit] = mine
+        tp[unsafe_offset=unit] = mine
 
     host_parallelize(scan_task, tasks)
     var top = UInt32(0)
@@ -75,7 +75,7 @@ def host_weight_drawn_bounds(addr: Int, weights: Int, n: Int) -> MagnitudeBounds
 
     def product_task(unit: Int) {imm zp, imm yp, imm wp, imm chunk, imm n}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            zp[i] = weighted_label(wp[i], yp[i])
+            zp[unsafe_offset=i] = weighted_label(wp[unsafe_offset=i], yp[unsafe_offset=i])
 
     host_parallelize(product_task, tasks)
     var total = host_abs_sum_blocked(Int(z.unsafe_ptr()), n)

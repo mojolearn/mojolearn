@@ -153,7 +153,7 @@ def k_rows_refused(rows: IP32, m: Int32, cap: Int32, limit: Int64, monotone: Int
     """One line a thread; only 1 is ever stored, so the threads' order does not matter."""
     var line = _tid()
     if line < Int(m) and index_line_refused(rows, line, Int(cap), Int(limit), monotone != 0):
-        flag[0] = Int32(1)
+        flag[unsafe_offset=0] = Int32(1)
 
 
 # ================================================================ buffers

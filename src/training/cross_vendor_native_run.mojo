@@ -84,7 +84,7 @@ def cross_header_put_floats(mut header: TransportHeader, key: String, values: Li
 def cross_header_floats(address: Int, count: Int, key: String) raises -> List[Float64]:
     var span = transport_header_find(address, count, key)
     var text = _CrossBytes(unsafe_from_address=address)
-    if span[0] < 0 or span[1] - span[0] < 2 or Int(text[span[0]]) != 91 or Int(text[span[1] - 1]) != 93:
+    if span[0] < 0 or span[1] - span[0] < 2 or Int(text[unsafe_offset=span[0]]) != 91 or Int(text[unsafe_offset=span[1] - 1]) != 93:
         raise Error("transport: header field " + key + " is not a list of numbers")
     var values = List[Float64]()
     var token = List[UInt8](length=64, fill=UInt8(0))
@@ -92,13 +92,13 @@ def cross_header_floats(address: Int, count: Int, key: String) raises -> List[Fl
     var i = span[0] + 1
     var end = span[1] - 1
     while i < end:  # driver-loop: over one frame's logical shard losses
-        var b = Int(text[i])
+        var b = Int(text[unsafe_offset=i])
         if b == 44 or b == 32 or b == 9 or b == 10 or b == 13:
             i += 1
             continue
         var size = 0
         while i < end:  # small-loop(digits of one number)
-            b = Int(text[i])
+            b = Int(text[unsafe_offset=i])
             if b == 44 or b == 32 or b == 9 or b == 10 or b == 13:
                 break
             var digit = (b >= 48 and b <= 57) or b == 43 or b == 45 or b == 46 or b == 69 or b == 101
@@ -535,7 +535,7 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
             losses[c.ids[first + k]] = values[k]
             span[c.ids[first + k]] = block + k
             if c.dens_on:
-                dens[c.ids[first + k]] = den_values[k]
+                dens[unsafe_offset=c.ids[first + k]] = den_values[k]
         block += own
         if c.chained:
             _cross_timing(c, "gradients_" + c.names[p], transport_clock() - started)
@@ -862,7 +862,7 @@ def _cross_commit(mut w: CrossWorkerState, session: ParallelByteSession, done: I
     # The refusal words of the boundary reads this replaced: a `losses` that
     # is absent, null or not a list; then an entry that is not a number.
     var listed = transport_header_find(head, w.head_bytes, "losses")
-    if listed[0] < 0 or Int(_CrossBytes(unsafe_from_address=head)[listed[0]]) != 91:
+    if listed[0] < 0 or Int(_CrossBytes(unsafe_from_address=head)[unsafe_offset=listed[0]]) != 91:
         raise Error("committed losses requires list, tuple or range; Python iteration hooks are not accepted")
     var numbers = True
     try:
@@ -1014,7 +1014,7 @@ def cross_worker_command(mut w: CrossWorkerState, mut session: ParallelByteSessi
         w.commit_has_total_hash = False
         w.commit_total_hash = String("")
         var named = transport_header_find(head, count, "total_sha256")
-        if named[0] >= 0 and Int(_CrossBytes(unsafe_from_address=head)[named[0]]) != 110:
+        if named[0] >= 0 and Int(_CrossBytes(unsafe_from_address=head)[unsafe_offset=named[0]]) != 110:
             var expected = String("")
             try:
                 expected = transport_header_text(head, count, "total_sha256")

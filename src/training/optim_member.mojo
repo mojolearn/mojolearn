@@ -673,7 +673,7 @@ struct _Words(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
@@ -693,7 +693,7 @@ struct _Vals(ImplicitlyCopyable, Movable):
     def kind(self, k: Int) -> Int:
         if k < 0 or k >= self.n or self.at == 0:
             return SCHEMA_VALUE_NONE
-        return _VP(unsafe_from_address=self.at)[k].kind
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].kind
 
     def nil(self, k: Int) -> Bool:
         return self.kind(k) == SCHEMA_VALUE_NONE
@@ -701,26 +701,26 @@ struct _Vals(ImplicitlyCopyable, Movable):
     def real(self, k: Int, what: String) raises -> Float64:
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
-            return _VP(unsafe_from_address=self.at)[k].number
+            return _VP(unsafe_from_address=self.at)[unsafe_offset=k].number
         raise Error("TypeError: " + what + " must be a real number")
 
     def integer(self, k: Int, what: String) raises -> Int:
         var kind = self.kind(k)
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
-            return Int(_VP(unsafe_from_address=self.at)[k].integer)
+            return Int(_VP(unsafe_from_address=self.at)[unsafe_offset=k].integer)
         raise Error("TypeError: " + what + " must be an integer")
 
     def text(self, k: Int, what: String) raises -> String:
         """Lane w667: a TEXT final (set_group_option's option name)."""
         if self.kind(k) == SCHEMA_VALUE_TEXT:
-            return _VP(unsafe_from_address=self.at)[k].text.copy()
+            return _VP(unsafe_from_address=self.at)[unsafe_offset=k].text.copy()
         raise Error("TypeError: " + what + " must be a str")
 
     def value(self, k: Int) -> SchemaValue:
         """Lane w667: final k as given (set_group_option's value: a number, a bool or betas' pair), a copy."""
         if self.kind(k) == SCHEMA_VALUE_NONE:
             return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-        return _VP(unsafe_from_address=self.at)[k].copy()
+        return _VP(unsafe_from_address=self.at)[unsafe_offset=k].copy()
 
     def handles(self, k: Int) -> List[Int]:
         """An ESTIMATOR or ESTIMATOR_LIST value's C handles (empty: None)."""
@@ -728,7 +728,7 @@ struct _Vals(ImplicitlyCopyable, Movable):
         var kind = self.kind(k)
         if kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST:
             return out^
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         for j in range(len(v.handles)):  # driver-loop: over the given states (construction, once)
             out.append(Int(v.handles[j]))
         return out^
@@ -737,7 +737,7 @@ struct _Vals(ImplicitlyCopyable, Movable):
         found = False
         if self.kind(k) != SCHEMA_VALUE_DICT:
             return 0.0
-        ref v = _VP(unsafe_from_address=self.at)[k]
+        ref v = _VP(unsafe_from_address=self.at)[unsafe_offset=k]
         for j in range(len(v.keys)):  # small-loop(the checkpoint's numeric leaves, once per load)
             if v.keys[j] == key:
                 found = True
@@ -763,25 +763,25 @@ struct _Arrays(ImplicitlyCopyable, Movable):
         self.keys = call[].array_keys
 
     def address(self, i: Int) -> Int:
-        return _IP(unsafe_from_address=self.arrays)[i]
+        return _IP(unsafe_from_address=self.arrays)[unsafe_offset=i]
 
     def rank(self, i: Int) -> Int:
-        return Int(_I64P(unsafe_from_address=self.ranks)[i])
+        return Int(_I64P(unsafe_from_address=self.ranks)[unsafe_offset=i])
 
     def dim(self, i: Int, axis: Int) -> Int:
-        var shape = _IP(unsafe_from_address=self.shapes)[i]
-        return Int(_I64P(unsafe_from_address=shape)[axis])
+        var shape = _IP(unsafe_from_address=self.shapes)[unsafe_offset=i]
+        return Int(_I64P(unsafe_from_address=shape)[unsafe_offset=axis])
 
     def dtype(self, i: Int) -> Int:
-        return Int(_I64P(unsafe_from_address=self.dtypes)[i]) & MEMBER_DTYPE_MASK
+        return Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i]) & MEMBER_DTYPE_MASK
 
     def code(self, i: Int) -> Int:
         """`dtype` with the device bit kept (lane w701b): MEMBER_F32 exactly for a float32 HOST array."""
-        return Int(_I64P(unsafe_from_address=self.dtypes)[i]) & (MEMBER_DTYPE_MASK | DEVICE_ARRAY_BIT)
+        return Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i]) & (MEMBER_DTYPE_MASK | DEVICE_ARRAY_BIT)
 
     def on_device(self, i: Int) -> Bool:
         """Array i is a caller's CUDA / ROCm tensor: its address is the core's record of it (core/dlpack_in.mojo)."""
-        return (Int(_I64P(unsafe_from_address=self.dtypes)[i]) & DEVICE_ARRAY_BIT) != 0
+        return (Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i]) & DEVICE_ARRAY_BIT) != 0
 
     def elements(self, i: Int) -> Int:
         var n = 1
@@ -792,12 +792,12 @@ struct _Arrays(ImplicitlyCopyable, Movable):
     def name(self, i: Int) -> String:
         if self.keys == 0:
             return String("")
-        var c = _IP(unsafe_from_address=self.keys)[i]
+        var c = _IP(unsafe_from_address=self.keys)[unsafe_offset=i]
         if c == 0:
             return String("")
         var n = 0
         var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c)
-        while p[n] != 0:  # small-loop(one array name's bytes)
+        while p[unsafe_offset=n] != 0:  # small-loop(one array name's bytes)
             n += 1
         # a name is only compared with the member's own keys: bytes that are not UTF-8 match none (refused as missing)
         return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=p, length=n)))
@@ -840,11 +840,11 @@ def _device_block(slot: _SlotPtr, arr: _Arrays, written: Int, mut lent: _DeviceB
     for i in range(arr.count):  # driver-loop: over the call's tensors (their records, never their data)
         if (last >= 0 and i >= last) or (i < loose and not arr.on_device(i)):
             lent.ptrs.append(arr.address(i))
-            lent.words.append(_I64P(unsafe_from_address=arr.dtypes)[i])
+            lent.words.append(_I64P(unsafe_from_address=arr.dtypes)[unsafe_offset=i])
             continue
         if arr.code(i) != (MEMBER_F32 | DEVICE_ARRAY_BIT) or not device_array_served(arr.address(i), 4, i < written):
             _device_refuse(slot, arr, i, i < written)
-        lent.ptrs.append(Int(_I64P(unsafe_from_address=arr.address(i))[0]))
+        lent.ptrs.append(Int(_I64P(unsafe_from_address=arr.address(i))[unsafe_offset=0]))
         lent.words.append(Int64(MEMBER_F32))
     var view = arr
     view.arrays = Int(lent.ptrs.unsafe_ptr())
@@ -919,7 +919,7 @@ def _device_array_refuse(what: String, arr: _Arrays, i: Int, written: Bool) rais
     device's words and the layout's."""
     var record = arr.address(i)
     var words = _I64P(unsafe_from_address=record)
-    device_array_check(what, Int(words[3]), Int(words[4]))
+    device_array_check(what, Int(words[unsafe_offset=3]), Int(words[unsafe_offset=4]))
     if arr.dtype(i) != MEMBER_F32:
         raise Error("TypeError: " + what + " has dtype " + member_dtype_name(arr.dtype(i)) + "; the parameters and "
             + "gradients of a step on the device are float32 tensors")
@@ -1021,13 +1021,13 @@ def _put_nesting(call: _CallPtr, nesting: ResultNesting):
 
 def _put_f64(call: _CallPtr, name: String, x: Float64):
     var data = List[UInt8](length=8, fill=0)
-    _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = x
+    _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = x
     _put(call, ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^))
 
 
 def _put_i64(call: _CallPtr, name: String, x: Int):
     var data = List[UInt8](length=8, fill=0)
-    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(x)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = Int64(x)
     _put(call, ResultArray(name.copy(), MEMBER_I64, 0, 1, 0, data^))
 
 
@@ -1054,15 +1054,15 @@ def _put_i64s(call: _CallPtr, name: String, values: List[Int]):
     var data = List[UInt8](length=len(values) * 8, fill=0)
     var dst = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(values)):  # small-loop(a group's parameter indices, once per state_dict)
-        dst[k] = Int64(values[k])
+        dst[unsafe_offset=k] = Int64(values[k])
     _put(call, ResultArray(name.copy(), MEMBER_I64, 1, len(values), 0, data^))
 
 
 def _put_pair(call: _CallPtr, name: String, a: Float64, b: Float64):
     var data = List[UInt8](length=16, fill=0)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
-    dst[0] = a
-    dst[1] = b
+    dst[unsafe_offset=0] = a
+    dst[unsafe_offset=1] = b
     _put(call, ResultArray(name.copy(), MEMBER_F64, 1, 2, 0, data^))
 
 
@@ -2400,19 +2400,19 @@ def _cast_f32_into(arr: _Arrays, i: Int, n: Int, what: String, mut out: List[Flo
     elif code == MEMBER_F64:
         var p = _F64P(unsafe_from_address=src)
         for k in range(n):  # admission: the checkpoint's elements cast once (the door's optimizer_state_cast)
-            dst[k] = Float32(p[k])
+            dst[unsafe_offset=k] = Float32(p[unsafe_offset=k])
     elif code == MEMBER_I32:
         var p = _I32P(unsafe_from_address=src)
         for k in range(n):  # admission: one cast pass
-            dst[k] = Float32(p[k])
+            dst[unsafe_offset=k] = Float32(p[unsafe_offset=k])
     elif code == MEMBER_I64:
         var p = _I64P(unsafe_from_address=src)
         for k in range(n):  # admission: one cast pass
-            dst[k] = Float32(p[k])
+            dst[unsafe_offset=k] = Float32(p[unsafe_offset=k])
     else:
         var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
         for k in range(n):  # admission: one cast pass
-            dst[k] = Float32(p[k])
+            dst[unsafe_offset=k] = Float32(p[unsafe_offset=k])
 
 
 @always_inline
@@ -3463,29 +3463,29 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     if groups < 1:
         # every optimizer has one group from its construction on (`_new`, `_import_saved`); the reads below index it
         raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has no parameter group")
-    var buf = _F64P(unsafe_from_address=Int(words[RATES_W_ADDRESS]))
-    if Int(words[RATES_W_OP]) == OPTIM_RATES_WRITE:
-        if Int(words[RATES_W_GROUPS]) != groups:
+    var buf = _F64P(unsafe_from_address=Int(words[unsafe_offset=RATES_W_ADDRESS]))
+    if Int(words[unsafe_offset=RATES_W_OP]) == OPTIM_RATES_WRITE:
+        if Int(words[unsafe_offset=RATES_W_GROUPS]) != groups:
             # (the group count changes by add_param_group or a bind of grouped params after the schedule was made;
             # torch refuses it too: its `_update_lr` zips the rates with the groups with strict=True, torch 2.11
             # lr_scheduler.py:296; lane w667)
             raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has " + String(groups)
-                + " parameter groups and its schedule was made over " + String(Int(words[RATES_W_GROUPS])))
-        var momentum = Int(words[RATES_W_MOMENTUM])
+                + " parameter groups and its schedule was made over " + String(Int(words[unsafe_offset=RATES_W_GROUPS])))
+        var momentum = Int(words[unsafe_offset=RATES_W_MOMENTUM])
         if momentum != RATES_MOMENTUM_NONE and not torch and kind != OPTIM_RMSPROP:
             raise Error("RuntimeError: mojolearn core: a cycled momentum written to " + optim_kind_name(kind))
         for gi in range(groups):  # driver-loop: over parameter groups (once per schedule step)
-            _group_lr_set(slot, gi, buf[gi * RATES_PER_GROUP])
+            _group_lr_set(slot, gi, buf[unsafe_offset=gi * RATES_PER_GROUP])
             if momentum != RATES_MOMENTUM_NONE:
-                _group_momentum_set(slot, gi, buf[gi * RATES_PER_GROUP + 1])
-            var initial = buf[gi * RATES_PER_GROUP + 2]
+                _group_momentum_set(slot, gi, buf[unsafe_offset=gi * RATES_PER_GROUP + 1])
+            var initial = buf[unsafe_offset=gi * RATES_PER_GROUP + 2]
             if not _is_nan(initial):
                 if torch:
                     slot[].groups[gi].initial_lr = initial
                 else:
                     _seq_group(slot, gi)[].initial_lr = initial  # (lane w667: each group's own)
         return
-    words[RATES_W_GROUPS] = Float64(groups)
+    words[unsafe_offset=RATES_W_GROUPS] = Float64(groups)
     # torch's OneCycleLR / CyclicLR `use_beta1 = "betas" in optimizer.defaults`, else "momentum"; neither: none
     var momentum = RATES_MOMENTUM_NONE
     var refused = False
@@ -3500,9 +3500,9 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
         # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo). RMSprop's
         # momentum has no power carried (audit lane w676: was refused with the others): served (`_group_momentum_set`)
         refused = momentum != RATES_MOMENTUM_NONE
-    words[RATES_W_MOMENTUM] = Float64(momentum)
-    words[RATES_W_REFUSED] = 1.0 if refused else 0.0
-    if groups > Int(words[RATES_W_CAPACITY]):
+    words[unsafe_offset=RATES_W_MOMENTUM] = Float64(momentum)
+    words[unsafe_offset=RATES_W_REFUSED] = 1.0 if refused else 0.0
+    if groups > Int(words[unsafe_offset=RATES_W_CAPACITY]):
         return  # the caller sizes its buffer to the count and asks again
     for gi in range(groups):  # driver-loop: over parameter groups (once per schedule read)
         var gs = slot if torch else _seq_group(slot, gi)  # (lane w667: a sequence group's own words)
@@ -3518,9 +3518,9 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
             m = gs[].fp[4]
         elif momentum == RATES_MOMENTUM_BETA1 and len(gs[].fp) > 0:
             m = gs[].fp[0]
-        buf[gi * RATES_PER_GROUP] = lr
-        buf[gi * RATES_PER_GROUP + 1] = m
-        buf[gi * RATES_PER_GROUP + 2] = initial
+        buf[unsafe_offset=gi * RATES_PER_GROUP] = lr
+        buf[unsafe_offset=gi * RATES_PER_GROUP + 1] = m
+        buf[unsafe_offset=gi * RATES_PER_GROUP + 2] = initial
 
 
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
@@ -4227,15 +4227,15 @@ def _put_tensor_id(call: _CallPtr, var name: String, id: Int) raises:
     """A tensor id output (C55 kind "tensor"): into dst 0 (int64, or float64 as Python's int read as a double), else
     a rank-0 int64 RESULT field (sequence/nn_graph_layer_member.mojo `nn_put_id`'s form, the one form)."""
     if call[].dsts != 0 and call[].dst_count > 0:
-        var at = _IP(unsafe_from_address=call[].dsts)[0]
+        var at = _IP(unsafe_from_address=call[].dsts)[unsafe_offset=0]
         if at != 0:
-            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[0]) & MEMBER_DTYPE_MASK
+            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[unsafe_offset=0]) & MEMBER_DTYPE_MASK
                          if call[].dst_dtypes != 0 else MEMBER_I64)
             if dtype == MEMBER_I64:
-                _I64P(unsafe_from_address=at)[0] = Int64(id)
+                _I64P(unsafe_from_address=at)[unsafe_offset=0] = Int64(id)
                 return
             if dtype == MEMBER_F64:
-                _F64P(unsafe_from_address=at)[0] = Float64(id)
+                _F64P(unsafe_from_address=at)[unsafe_offset=0] = Float64(id)
                 return
             raise Error("TypeError: mojolearn core: the output " + name + " is an int64 (a tensor id); its dst dtype "
                 + "is MOJOLEARN_DTYPE_I64 or _F64")
@@ -4614,9 +4614,9 @@ def _step_reduced(slot: _SlotPtr, call: _CallPtr, J: Int, base: Int, reduced: In
     for half in range(2):  # small-loop(2: the parameters, then the reduced gradient)
         for j in range(J):  # driver-loop: over the parameter tensors
             slot[].ar_addr.append(arr.address(j) if half == 0 else base + slot[].ar_offsets[j] * 4)
-            slot[].ar_ranks.append(rp[j])
-            slot[].ar_shapes.append(sp[j])
-            slot[].ar_dtypes.append(dp[j] if half == 0 else Int64(MEMBER_F32))
+            slot[].ar_ranks.append(rp[unsafe_offset=j])
+            slot[].ar_shapes.append(sp[unsafe_offset=j])
+            slot[].ar_dtypes.append(dp[unsafe_offset=j] if half == 0 else Int64(MEMBER_F32))
     var saved_arrays = call[].arrays
     var saved_count = call[].array_count
     var saved_ranks = call[].array_ranks
@@ -4732,7 +4732,7 @@ def _step_all_reduce(slot: _SlotPtr, call: _CallPtr) raises:
 def _ar_text(v: _Vals, k: Int, what: String) raises -> String:
     if v.kind(k) != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: " + what + " must be a str")
-    return _VP(unsafe_from_address=v.at)[k].text.copy()
+    return _VP(unsafe_from_address=v.at)[unsafe_offset=k].text.copy()
 
 
 def _join(slot: _SlotPtr, call: _CallPtr) raises:
@@ -4759,7 +4759,7 @@ def _join(slot: _SlotPtr, call: _CallPtr) raises:
     if kind != SCHEMA_VALUE_NUMBERS and kind != SCHEMA_VALUE_INT:
         raise Error("TypeError: ranks must be a list of ints")
     var ranks = List[Int]()
-    ref rv = _VP(unsafe_from_address=v.at)[1]
+    ref rv = _VP(unsafe_from_address=v.at)[unsafe_offset=1]
     if kind == SCHEMA_VALUE_INT:
         ranks.append(Int(rv.integer))
     else:
@@ -4838,8 +4838,8 @@ def _live_prefix(slot: _SlotPtr, call: _CallPtr, own: Bool, where: String) raise
     if own and arr.count > 0:
         var dp = _I64P(unsafe_from_address=arr.dtypes)
         for i in range(arr.count):  # driver-loop: over the call's gradient vectors (one per model per list)
-            var item = 4 if live.own_device else member_dtype_bytes(Int(dp[i]))
-            var word = Int64(MEMBER_F32) if live.own_device else dp[i]
+            var item = 4 if live.own_device else member_dtype_bytes(Int(dp[unsafe_offset=i]))
+            var word = Int64(MEMBER_F32) if live.own_device else dp[unsafe_offset=i]
             var base = _live_device_address(arr, i, False, optim_kind_name(slot[].kind), where) if (
                 live.own_device) else arr.address(i)
             var m = i % M
@@ -5103,7 +5103,7 @@ def _live_grads(slot: _SlotPtr, arr: _Arrays, first: Int, writes: Bool, where: S
     var home = -1
     for m in range(M):  # driver-loop: over the optimizer's models (one gradient vector each)
         var i = first + m
-        var word = Int(_I64P(unsafe_from_address=arr.dtypes)[i]) if arr.dtypes != 0 else MEMBER_F32
+        var word = Int(_I64P(unsafe_from_address=arr.dtypes)[unsafe_offset=i]) if arr.dtypes != 0 else MEMBER_F32
         var device = (word & DEVICE_ARRAY_BIT) != 0
         var mine = LIVE_GRAD_DEVICE if device else LIVE_GRAD_HOST
         if home >= 0 and home != mine:
@@ -5144,7 +5144,7 @@ def _live_device_address(arr: _Arrays, i: Int, writes: Bool, name: String, metho
         var what = "mojolearn." + name + "." + method + ": the gradient"
         _device_array_refuse(what, arr, i, writes)
         raise Error("ValueError: " + what + ": a device array's address is NULL")
-    return Int(_I64P(unsafe_from_address=record)[0])
+    return Int(_I64P(unsafe_from_address=record)[unsafe_offset=0])
 
 
 def _live_amsgrad_scalars(h: OptHyper, t: Int) -> Tuple[Float32, Float32]:

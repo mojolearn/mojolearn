@@ -161,14 +161,14 @@ def tr_row_memberships(dp: TR_F32P, wp: TR_F32P, row: Int, k: Int, target: UInt6
     membership `Float32(exp(-d / sigma))` (1 at d = 0), flushed."""
     var base = row * k
     for j in range(k):
-        var d = ftz(dp[base + j])
+        var d = ftz(dp[unsafe_offset=base + j])
         if not tr_finite(d) or d < Float32(0.0):
             return TR_BAD_DISTANCE
-        if j > 0 and d < ftz(dp[base + j - 1]):
+        if j > 0 and d < ftz(dp[unsafe_offset=base + j - 1]):
             return TR_UNSORTED
     var mean = SF64_ZERO
     for j in range(k):
-        mean = sf64_add(mean, sf64_from_f32(ftz(dp[base + j])))
+        mean = sf64_add(mean, sf64_from_f32(ftz(dp[unsafe_offset=base + j])))
     mean = sf64_div(mean, sf64_from_int(k))
     var lo = SF64_ZERO
     var hi = _TR_NEG_ONE
@@ -176,7 +176,7 @@ def tr_row_memberships(dp: TR_F32P, wp: TR_F32P, row: Int, k: Int, target: UInt6
     for _ in range(64):
         var total = SF64_ZERO
         for j in range(1, k):
-            var d = sf64_from_f32(ftz(dp[base + j]))
+            var d = sf64_from_f32(ftz(dp[unsafe_offset=base + j]))
             if (d & ~SF64_SIGN) == 0:
                 total = sf64_add(total, SF64_ONE)
             else:
@@ -199,11 +199,11 @@ def tr_row_memberships(dp: TR_F32P, wp: TR_F32P, row: Int, k: Int, target: UInt6
         sigma = floor_
     var row_sum = Float32(0.0)
     for j in range(k):
-        var d = ftz(dp[base + j])
+        var d = ftz(dp[unsafe_offset=base + j])
         var w = Float32(1.0)
         if d != Float32(0.0):
             w = ftz(sf64_to_f32(sf64_exp(sf64_div(sf64_neg(sf64_from_f32(d)), sigma))))
-        wp[base + j] = w
+        wp[unsafe_offset=base + j] = w
         row_sum = ftz(row_sum + w)
     if not tr_finite(row_sum) or not (row_sum > Float32(0.0)):
         return TR_NO_MEMBERSHIP
@@ -220,31 +220,31 @@ def tr_row_initialize(
     neighbors' training coordinates (each term one fma, flushed)."""
     var base = row * k
     for j in range(k):
-        var w = wp[base + j]
-        if ip[base + j] >= UInt32(n_train) or not tr_finite(w) or w < Float32(0.0) or w > Float32(1.0):
+        var w = wp[unsafe_offset=base + j]
+        if ip[unsafe_offset=base + j] >= UInt32(n_train) or not tr_finite(w) or w < Float32(0.0) or w > Float32(1.0):
             return TR_BAD_EDGE
     var total = Float32(0.0)
     var exact = -1
     for j in range(k):
-        var w = wp[base + j]
+        var w = wp[unsafe_offset=base + j]
         total = ftz(total + w)
         if exact < 0 and w == Float32(1.0):
-            exact = Int(ip[base + j])
+            exact = Int(ip[unsafe_offset=base + j])
     if not tr_finite(total) or not (total > Float32(0.0)):
         return TR_NO_MEMBERSHIP
     for c in range(comps):
         var value = Float32(0.0)
         if exact >= 0:
-            value = ep[exact * comps + c]
+            value = ep[unsafe_offset=exact * comps + c]
         else:
             for j in range(k):
-                var tail = Int(ip[base + j])
+                var tail = Int(ip[unsafe_offset=base + j])
                 value = ftz(identical_mul_add(
-                    ftz(identical_div(wp[base + j], total)), ep[tail * comps + c], value
+                    ftz(identical_div(wp[unsafe_offset=base + j], total)), ep[unsafe_offset=tail * comps + c], value
                 ))
         if not tr_finite(value):
             return TR_INIT_NONFINITE
-        op[row * comps + c] = value
+        op[unsafe_offset=row * comps + c] = value
     return TR_OK
 
 
@@ -259,14 +259,14 @@ def tr_row_refine_prep(
     var maximum = Float32(0.0)
     var key = TR_GOLDEN
     for j in range(k):
-        maximum = max(maximum, wp[base + j])
-        key = tr_splitmix64(key ^ UInt64(ip[base + j]))
+        maximum = max(maximum, wp[unsafe_offset=base + j])
+        key = tr_splitmix64(key ^ UInt64(ip[unsafe_offset=base + j]))
     if not tr_finite(maximum) or not (maximum > Float32(0.0)):
         return TR_NO_MEMBERSHIP
     var mx = sf64_from_f32(maximum)
     for j in range(k):
-        sp[base + j] = sf64_div(sf64_from_f32(wp[base + j]), mx)
-    kp[row] = key
+        sp[unsafe_offset=base + j] = sf64_div(sf64_from_f32(wp[unsafe_offset=base + j]), mx)
+    kp[unsafe_offset=row] = key
     return TR_OK
 
 
@@ -288,11 +288,11 @@ def tr_row_refine_epoch(
     var nxt = sf64_from_int(epoch + 1)
     for j in range(k):
         var edge = base + j
-        var s = sp[edge]
+        var s = sp[unsafe_offset=edge]
         if sf64_to_int(sf64_mul(nxt, s)) <= sf64_to_int(sf64_mul(now, s)):
             continue
         var edge_key = key ^ (UInt64(j) * TR_GOLDEN)
-        var tail = Int(ip[edge])
+        var tail = Int(ip[unsafe_offset=edge])
         for slot in range(negative_rate + 1):
             var other = tail
             if slot > 0:
@@ -302,7 +302,7 @@ def tr_row_refine_epoch(
                 other = Int(tr_splitmix64(counter) % UInt64(n_train))
             var distance = Float32(0.0)
             for c in range(comps):
-                distance = l2_unexp_core(distance, rp[row * comps + c], ep[other * comps + c])  # the one distance body
+                distance = l2_unexp_core(distance, rp[unsafe_offset=row * comps + c], ep[unsafe_offset=other * comps + c])  # the one distance body
             if not tr_finite(distance):
                 return TR_REFINE_DISTANCE
             if not (distance > Float32(0.0)):
@@ -318,8 +318,8 @@ def tr_row_refine_epoch(
                 return TR_GRADIENT
             for c in range(comps):
                 var at = row * comps + c
-                var delta = ftz(rp[at] - ep[other * comps + c])
-                rp[at] = ftz(identical_mul_add(alpha, tr_clip(ftz(identical_mul(coeff, delta))), rp[at]))
+                var delta = ftz(rp[unsafe_offset=at] - ep[unsafe_offset=other * comps + c])
+                rp[unsafe_offset=at] = ftz(identical_mul_add(alpha, tr_clip(ftz(identical_mul(coeff, delta))), rp[unsafe_offset=at]))
     return TR_OK
 
 

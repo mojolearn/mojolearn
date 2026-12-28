@@ -31,9 +31,9 @@ def metrics_program_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if operation == MP_RUN_RANGES:
                 raise Error("x_metrics: the host column has no range upload route")
             if operation == MP_RUN_OUT:
-                check_out_ranges(a[2], p[2], p[0])
-            run_program_host(a[0], p[0], a[1], p[1])
-            value = p[1]
+                check_out_ranges(a[unsafe_offset=2], p[unsafe_offset=2], p[unsafe_offset=0])
+            run_program_host(a[unsafe_offset=0], p[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=1])
+            value = p[unsafe_offset=1]
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

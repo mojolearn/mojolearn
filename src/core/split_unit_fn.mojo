@@ -14,7 +14,7 @@ def split_unit_function_route(unit: Int, table: String) raises -> FunctionRoute:
     """The function table's route from its unit's rows (once per function per process, at its plan)."""
     var name = table
     var route = FunctionRoute.refused(String(""))
-    var addresses: List[Int] = [Int(UnsafePointer(to=name)), Int(UnsafePointer(to=route))]
+    var addresses: List[Int] = [Int(Pointer(to=name)), Int(Pointer(to=route))]
     var ints = List[Int]()
     var floats = List[Float64]()
     _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_FN_ROUTE, addresses, ints, floats)

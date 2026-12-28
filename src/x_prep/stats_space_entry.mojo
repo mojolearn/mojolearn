@@ -122,12 +122,12 @@ def _scale(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var high = enc_input(prog, 2 * len(upper), 2)
     var o = prog.alloc(2 * count)
     var flags = prog.work(count)
-    prep_program_stage(prog.program, SJ_SCALE, count, x, d, low, len(lower), high, len(upper), q[_Q_FLAG], o, flags)
+    prep_program_stage(prog.program, SJ_SCALE, count, x, d, low, len(lower), high, len(upper), q[unsafe_offset=_Q_FLAG], o, flags)
     var bad = _fsum_tree(prog, flags, count)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if _w32(arena, bad) != 0.0:
-        raise Error("ValueError: Sample is out of bounds" if q[_Q_FLAG] != 0 else "ValueError: Sample is not in unit hypercube")
+        raise Error("ValueError: Sample is out of bounds" if q[unsafe_offset=_Q_FLAG] != 0 else "ValueError: Sample is not in unit hypercube")
     _copy_words(dst, arena, o, 2 * count)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
@@ -142,7 +142,7 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     if not update and n > _MAX_POINTS:
         raise Error("ValueError: discrepancy: a sample of " + String(n) + " points is not served (at most "
                     + String(_MAX_POINTS) + ")")
-    var workers = q[_Q_METRIC]  # (discrepancy's: it has no metric)
+    var workers = q[unsafe_offset=_Q_METRIC]  # (discrepancy's: it has no metric)
     if not update and (workers == 0 or workers < -1):
         raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
     var na = _second_array(a, q)
@@ -166,12 +166,12 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         bad_new = _outside(prog, fresh, d)
         var rows = prog.work(2 * n)
         prep_program_stage(prog.program, SJ_UPDATE_ROW, n, x, d, fresh, rows)
-        var before: List[D64] = [dw(f[0])]
+        var before: List[D64] = [dw(f[unsafe_offset=0])]
         prep_program_stage(prog.program, SJ_UPDATE, 1, _folded(prog, rows, n, 1), n, d, fresh, _words(prog, before), o)
     else:
         var rows = prog.work(4 * n)
-        prep_program_stage(prog.program, SJ_ROW + q[_Q_METHOD], n, x, n, d, rows)
-        prep_program_stage(prog.program, SJ_DISCREPANCY, 1, _folded(prog, rows, n, 2), n, d, q[_Q_METHOD], q[_Q_FLAG], o)
+        prep_program_stage(prog.program, SJ_ROW + q[unsafe_offset=_Q_METHOD], n, x, n, d, rows)
+        prep_program_stage(prog.program, SJ_DISCREPANCY, 1, _folded(prog, rows, n, 2), n, d, q[unsafe_offset=_Q_METHOD], q[unsafe_offset=_Q_FLAG], o)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if _w32(arena, bad) != 0.0:
@@ -215,7 +215,7 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var d = xa.dims[1]
     if n < 2:
         raise Error("ValueError: Sample must contain at least two points")
-    var tree = q[_Q_METHOD] != 0
+    var tree = q[unsafe_offset=_Q_METHOD] != 0
     if n > (_MAX_TREE if tree else _MAX_POINTS):
         raise Error("ValueError: geometric_discrepancy: a sample of " + String(n) + " points is not served (at most "
                     + String(_MAX_POINTS) + ", or " + String(_MAX_TREE) + " with method='mst')")
@@ -226,7 +226,7 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var owners: List[Int] = [xa.address]
     var x = enc_input(prog, 2 * n * d, 0)
     var bad = _outside(prog, x, n * d)
-    var metric = q[_Q_METRIC]
+    var metric = q[unsafe_offset=_Q_METRIC]
     var det = -1
     if metric == SJM_COSINE or metric == SJM_CORRELATION or metric == SJM_JENSENSHANNON:
         var lines = prog.work(2 * n * d)

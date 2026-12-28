@@ -141,7 +141,7 @@ def neural_host_dispatch[FAMILY: Int](op: Int, aa: Int, na: Int, pp: Int, np: In
             raise Error("CPU neural descriptor: null float span")
         var floats = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # small-loop(at most two floating parameters)
-            f.append(floats[i])
+            f.append(floats[unsafe_offset=i])
         var value = 0
         comptime if FAMILY == 0:
             value = neural_host_primitive_operation(op, a, p, f)
@@ -158,7 +158,7 @@ def neural_host_dispatch[FAMILY: Int](op: Int, aa: Int, na: Int, pp: Int, np: In
             if op != 5 or nf != 0:
                 raise Error("CPU Mamba inference block: unavailable operation")
             value = neural_host_mamba_fresh(a, p)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

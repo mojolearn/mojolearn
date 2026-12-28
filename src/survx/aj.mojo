@@ -111,9 +111,9 @@ struct AjFit(Movable):
 @always_inline
 def aj_keys_body(i: Int, dur: WP64, entry: WP64, has_entry: Bool, n: Int, keys: WP64):
     """Subject i's keys: its duration, and its entry time when there are entry times."""
-    keys[i] = dur[i]
+    keys[unsafe_offset=i] = dur[unsafe_offset=i]
     if has_entry:
-        keys[n + i] = entry[i]
+        keys[unsafe_offset=n + i] = entry[unsafe_offset=i]
 
 
 @always_inline
@@ -121,11 +121,11 @@ def aj_min_chunk_body(c: Int, dur: WP64, n: Int, part: WP64):
     """The smallest duration of chunk c (a minimum: exact in any order)."""
     var lo = c * AJ_MIN_CHUNK
     var hi = min(lo + AJ_MIN_CHUNK, n)
-    var best = dur[lo]
+    var best = dur[unsafe_offset=lo]
     for i in range(lo, hi):  # small-loop(one chunk's durations)
-        if dlt(dur[i], best):
-            best = dur[i]
-    part[c] = best
+        if dlt(dur[unsafe_offset=i], best):
+            best = dur[unsafe_offset=i]
+    part[unsafe_offset=c] = best
 
 
 @always_inline
@@ -134,9 +134,9 @@ def aj_base_body(part: WP64, chunks: Int, keys: WP64, n: Int):
     subject when there are no entry times)."""
     var base = D64_ZERO
     for c in range(chunks):  # small-loop(the minimum's chunks, chunk order)
-        if dlt(part[c], base):
-            base = part[c]
-    keys[n] = base
+        if dlt(part[unsafe_offset=c], base):
+            base = part[unsafe_offset=c]
+    keys[unsafe_offset=n] = base
 
 
 @always_inline
@@ -148,33 +148,33 @@ def aj_rows_body(s: Int, ids: IP32, starts: IP32, keys: WP64, n: Int, has_entry:
     var observed = D64_ZERO
     var observed_k = D64_ZERO
     var entrance = D64_ZERO
-    for j in range(Int(starts[s]), Int(starts[s + 1])):  # the row's keys, ascending (key, index)
-        var k = Int(ids[j])
+    for j in range(Int(starts[unsafe_offset=s]), Int(starts[unsafe_offset=s + 1])):  # the row's keys, ascending (key, index)
+        var k = Int(ids[unsafe_offset=j])
         if k < n:
-            var w = wt[k]
+            var w = wt[unsafe_offset=k]
             removed = dadd(removed, w)
-            if not deq(codes[k], D64_ZERO):
+            if not deq(codes[unsafe_offset=k], D64_ZERO):
                 observed = dadd(observed, w)
-            if deq(codes[k], cause):
+            if deq(codes[unsafe_offset=k], cause):
                 observed_k = dadd(observed_k, w)
         elif has_entry:
-            entrance = dadd(entrance, wt[k - n])
+            entrance = dadd(entrance, wt[unsafe_offset=k - n])
         else:
-            base_seg[0] = Int32(s)
-    tp[s] = keys[Int(ids[Int(starts[s])])]
-    rp[s] = removed
-    op[s] = observed
-    kp[s] = observed_k
-    cp[s] = dfrom_int(dto_int(dsub(removed, observed)))
-    ep[s] = entrance
+            base_seg[unsafe_offset=0] = Int32(s)
+    tp[unsafe_offset=s] = keys[unsafe_offset=Int(ids[unsafe_offset=Int(starts[unsafe_offset=s])])]
+    rp[unsafe_offset=s] = removed
+    op[unsafe_offset=s] = observed
+    kp[unsafe_offset=s] = observed_k
+    cp[unsafe_offset=s] = dfrom_int(dto_int(dsub(removed, observed)))
+    ep[unsafe_offset=s] = entrance
 
 
 @always_inline
 def aj_removed_part_body(c: Int, s_count: Int, rp: WP64, tots: WP64):
     var acc = D64_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        acc = dadd(acc, rp[s])
-    tots[2 * c + 1] = acc
+        acc = dadd(acc, rp[unsafe_offset=s])
+    tots[unsafe_offset=2 * c + 1] = acc
 
 
 @always_inline
@@ -182,16 +182,16 @@ def aj_base_entrance_body(nc: Int, tots: WP64, ep: WP64, base_seg: IP32):
     """Without entry times: the base row's entrance is the total removed weight, summed in chunk order."""
     var total = D64_ZERO
     for c in range(nc):  # small-loop(the scan chunks, chunk order)
-        total = dadd(total, tots[2 * c + 1])
-    ep[Int(base_seg[0])] = total
+        total = dadd(total, tots[unsafe_offset=2 * c + 1])
+    ep[unsafe_offset=Int(base_seg[unsafe_offset=0])] = total
 
 
 @always_inline
 def aj_entrance_part_body(c: Int, s_count: Int, ep: WP64, tots: WP64):
     var acc = D64_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        acc = dadd(acc, ep[s])
-    tots[2 * c] = acc
+        acc = dadd(acc, ep[unsafe_offset=s])
+    tots[unsafe_offset=2 * c] = acc
 
 
 @always_inline
@@ -200,21 +200,21 @@ def aj_offsets_body(nc: Int, tots: WP64, offs: WP64):
     var e_off = D64_ZERO
     var l_off = D64_ZERO
     for c in range(nc):  # small-loop(the scan chunks, chunk order)
-        offs[2 * c] = e_off
-        offs[2 * c + 1] = l_off
-        e_off = dadd(e_off, tots[2 * c])
-        l_off = dadd(l_off, tots[2 * c + 1])
+        offs[unsafe_offset=2 * c] = e_off
+        offs[unsafe_offset=2 * c + 1] = l_off
+        e_off = dadd(e_off, tots[unsafe_offset=2 * c])
+        l_off = dadd(l_off, tots[unsafe_offset=2 * c + 1])
 
 
 @always_inline
 def aj_risk_body(c: Int, s_count: Int, rp: WP64, ep: WP64, offs: WP64, arp: WP64):
     """Chunk c's at-risk weights: entered so far less left so far."""
-    var entered = offs[2 * c]
-    var left = offs[2 * c + 1]
+    var entered = offs[unsafe_offset=2 * c]
+    var left = offs[unsafe_offset=2 * c + 1]
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        entered = dadd(entered, ep[s])
-        arp[s] = dsub(entered, left)
-        left = dadd(left, rp[s])
+        entered = dadd(entered, ep[unsafe_offset=s])
+        arp[unsafe_offset=s] = dsub(entered, left)
+        left = dadd(left, rp[unsafe_offset=s])
 
 
 @always_inline
@@ -223,18 +223,18 @@ def aj_km_terms_body(c: Int, s_count: Int, obp: WP64, atp: WP64, enp: WP64, ltp:
     """Chunk c's Kaplan-Meier log terms log((n - d) / n), their sum and the chunk's first row that empties the
     risk set (survival/km.mojo `km_fit`)."""
     var acc = D64_ZERO
-    first_dead[c] = Int32(s_count)
+    first_dead[unsafe_offset=c] = Int32(s_count)
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        ltp[s] = D64_ZERO
-        var d = obp[s]
+        ltp[unsafe_offset=s] = D64_ZERO
+        var d = obp[unsafe_offset=s]
         if dgt(d, D64_ZERO):
-            var at = dsub(atp[s], enp[s]) if s > 0 else atp[s]
+            var at = dsub(atp[unsafe_offset=s], enp[unsafe_offset=s]) if s > 0 else atp[unsafe_offset=s]
             var emptied = False
-            ltp[s] = km_log_term(at, d, emptied)
-            acc = dadd(acc, ltp[s])
-            if emptied and Int(first_dead[c]) == s_count:
-                first_dead[c] = Int32(s)
-    lsum[c] = acc
+            ltp[unsafe_offset=s] = km_log_term(at, d, emptied)
+            acc = dadd(acc, ltp[unsafe_offset=s])
+            if emptied and Int(first_dead[unsafe_offset=c]) == s_count:
+                first_dead[unsafe_offset=c] = Int32(s)
+    lsum[unsafe_offset=c] = acc
 
 
 @always_inline
@@ -243,22 +243,22 @@ def aj_km_offsets_body(nc: Int, s_count: Int, lsum: WP64, first_dead: IP32, loff
     var dead_at = s_count
     var l_off = D64_ZERO
     for c in range(nc):  # small-loop(the scan chunks, chunk order)
-        if Int(first_dead[c]) < dead_at:
-            dead_at = Int(first_dead[c])
-        loffs[c] = l_off
-        l_off = dadd(l_off, lsum[c])
-    dead[0] = Int32(dead_at)
+        if Int(first_dead[unsafe_offset=c]) < dead_at:
+            dead_at = Int(first_dead[unsafe_offset=c])
+        loffs[unsafe_offset=c] = l_off
+        l_off = dadd(l_off, lsum[unsafe_offset=c])
+    dead[unsafe_offset=0] = Int32(dead_at)
 
 
 @always_inline
 def aj_km_scan_body(c: Int, s_count: Int, dead: IP32, obp: WP64, ltp: WP64, loffs: WP64, rsp: WP64):
     """Chunk c's curve S = exp(the running log sum); 0 from the first row that empties the risk set."""
-    var log_s = loffs[c]
-    var dead_at = Int(dead[0])
+    var log_s = loffs[unsafe_offset=c]
+    var dead_at = Int(dead[unsafe_offset=0])
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
-        if dgt(obp[s], D64_ZERO):
-            log_s = dadd(log_s, ltp[s])
-        rsp[s] = D64_ZERO if s >= dead_at else dexp(log_s)
+        if dgt(obp[unsafe_offset=s], D64_ZERO):
+            log_s = dadd(log_s, ltp[unsafe_offset=s])
+        rsp[unsafe_offset=s] = D64_ZERO if s >= dead_at else dexp(log_s)
 
 
 # ================================================================ the estimate bodies (both columns)
@@ -268,18 +268,18 @@ def aj_km_scan_body(c: Int, s_count: Int, dead: IP32, obp: WP64, ltp: WP64, loff
 def aj_population(s: Int, at_risk: WP64, entrance: WP64) -> D64:
     """Row s's population: its at-risk weight less its entrants, except on the first row (survival/km.mojo
     `km_fit`, lifelines utils/__init__.py:873-881)."""
-    return dsub(at_risk[s], entrance[s] if s > 0 else D64_ZERO)
+    return dsub(at_risk[unsafe_offset=s], entrance[unsafe_offset=s] if s > 0 else D64_ZERO)
 
 
 @always_inline
 def aj_increment_body(s: Int, at_risk: WP64, entrance: WP64, obs_k: WP64, surv: WP64, dst: WP64):
     """Row s's term of the cumulative incidence: S(t_{s-1}) k_s / n_s (0 when n_s <= 0)."""
     var nn = aj_population(s, at_risk, entrance)
-    var lag = surv[s - 1] if s > 0 else D64_ONE
-    if dgt(nn, D64_ZERO) and not deq(obs_k[s], D64_ZERO):
-        dst[s] = dmul(lag, ddiv(obs_k[s], nn))
+    var lag = surv[unsafe_offset=s - 1] if s > 0 else D64_ONE
+    if dgt(nn, D64_ZERO) and not deq(obs_k[unsafe_offset=s], D64_ZERO):
+        dst[unsafe_offset=s] = dmul(lag, ddiv(obs_k[unsafe_offset=s], nn))
     else:
-        dst[s] = D64_ZERO
+        dst[unsafe_offset=s] = D64_ZERO
 
 
 @always_inline
@@ -287,10 +287,10 @@ def aj_var_terms_body(s: Int, at_risk: WP64, entrance: WP64, obs: WP64, obs_k: W
                       dst: WP64):
     """Row s's six variance factors (module docstring THE VARIANCE): a, F a, F^2 a, b, c, F c."""
     var nn = aj_population(s, at_risk, entrance)
-    var d = obs[s]
-    var k = obs_k[s]
-    var lag = surv[s - 1] if s > 0 else D64_ONE
-    var f = cif[s]
+    var d = obs[unsafe_offset=s]
+    var k = obs_k[unsafe_offset=s]
+    var lag = surv[unsafe_offset=s - 1] if s > 0 else D64_ONE
+    var f = cif[unsafe_offset=s]
     var a = D64_ZERO
     var b = D64_ZERO
     var c = D64_ZERO
@@ -302,21 +302,21 @@ def aj_var_terms_body(s: Int, at_risk: WP64, entrance: WP64, obs: WP64, obs_k: W
             b = ddiv(dmul(dmul(lag, lag), dmul(k, dsub(nn, k))), dmul(n2, nn))
             c = ddiv(dmul(lag, k), n2)
     var row = s * AJ_VAR_COLUMNS
-    dst[row] = a
-    dst[row + 1] = dmul(f, a)
-    dst[row + 2] = dmul(f, dmul(f, a))
-    dst[row + 3] = b
-    dst[row + 4] = c
-    dst[row + 5] = dmul(f, c)
+    dst[unsafe_offset=row] = a
+    dst[unsafe_offset=row + 1] = dmul(f, a)
+    dst[unsafe_offset=row + 2] = dmul(f, dmul(f, a))
+    dst[unsafe_offset=row + 3] = b
+    dst[unsafe_offset=row + 4] = c
+    dst[unsafe_offset=row + 5] = dmul(f, c)
 
 
 @always_inline
 def aj_variance_at(f: D64, sums: WP64, s: Int) -> D64:
     """Var F(t_s) from the six prefix sums of row s (module docstring), the terms added left to right."""
     var row = s * AJ_VAR_COLUMNS
-    var v = dadd(dadd(dsub(dmul(f, dmul(f, sums[row])), dmul(D64_TWO, dmul(f, sums[row + 1]))), sums[row + 2]),
-                 sums[row + 3])
-    v = dadd(dsub(v, dmul(D64_TWO, dmul(f, sums[row + 4]))), dmul(D64_TWO, sums[row + 5]))
+    var v = dadd(dadd(dsub(dmul(f, dmul(f, sums[unsafe_offset=row])), dmul(D64_TWO, dmul(f, sums[unsafe_offset=row + 1]))), sums[unsafe_offset=row + 2]),
+                 sums[unsafe_offset=row + 3])
+    v = dadd(dsub(v, dmul(D64_TWO, dmul(f, sums[unsafe_offset=row + 4]))), dmul(D64_TWO, sums[unsafe_offset=row + 5]))
     if not dgt(v, D64_ZERO):
         return D64_ZERO  # PINNED: rounding below 0 (or an exact 0) is 0
     return v
@@ -326,24 +326,24 @@ def aj_variance_at(f: D64, sums: WP64, s: Int) -> D64:
 def aj_out_body(j: Int, given: Bool, timeline: WP64, ttp: WP64, t_count: Int, rfp: WP64, wkp: WP64, z: D64,
                 otp: WP64, ofp: WP64, ovp: WP64, olp: WP64, oup: WP64):
     """Output time j: the time, F, Var F and the log(-log) band (module docstring THE BAND)."""
-    var t = timeline[j] if given else ttp[j]
+    var t = timeline[unsafe_offset=j] if given else ttp[unsafe_offset=j]
     var at = j if not given else w_last_at_or_before(ttp, t_count, t)
     var f = D64_ZERO
     var v = D64_ZERO
     if at >= 0:
-        f = rfp[at]
+        f = rfp[unsafe_offset=at]
         v = aj_variance_at(f, wkp, at)
-    otp[j] = t
-    ofp[j] = f
-    ovp[j] = v
+    otp[unsafe_offset=j] = t
+    ofp[unsafe_offset=j] = f
+    ovp[unsafe_offset=j] = v
     if not (dgt(f, D64_ZERO) and dlt(f, D64_ONE) and dgt(v, D64_ZERO)):
-        olp[j] = f
-        oup[j] = f
+        olp[unsafe_offset=j] = f
+        oup[unsafe_offset=j] = f
         return
     var lf = dlog(f)
     var r = ddiv(dmul(z, dsqrt(v)), dmul(f, lf))  # < 0
-    olp[j] = dexp(dmul(dexp(dneg(r)), lf))
-    oup[j] = dexp(dmul(dexp(r), lf))
+    olp[unsafe_offset=j] = dexp(dmul(dexp(dneg(r)), lf))
+    oup[unsafe_offset=j] = dexp(dmul(dexp(r), lf))
 
 
 # ================================================================ the host column
@@ -547,13 +547,13 @@ def aj_table_rows(fit: AjFit) -> List[Float64]:
     def copy_rows(unit: Int) {imm chunk, imm t_count, imm op, imm tp, imm rp, imm bp, imm kp, imm cp, imm ep, imm ap}:
         for s in range(unit * chunk, min((unit + 1) * chunk, t_count)):  # this task's rows
             var r = s * AJ_TABLE_COLUMNS
-            op[r] = tp[s]
-            op[r + 1] = rp[s]
-            op[r + 2] = bp[s]
-            op[r + 3] = kp[s]
-            op[r + 4] = cp[s]
-            op[r + 5] = ep[s]
-            op[r + 6] = ap[s]
+            op[unsafe_offset=r] = tp[unsafe_offset=s]
+            op[unsafe_offset=r + 1] = rp[unsafe_offset=s]
+            op[unsafe_offset=r + 2] = bp[unsafe_offset=s]
+            op[unsafe_offset=r + 3] = kp[unsafe_offset=s]
+            op[unsafe_offset=r + 4] = cp[unsafe_offset=s]
+            op[unsafe_offset=r + 5] = ep[unsafe_offset=s]
+            op[unsafe_offset=r + 6] = ap[unsafe_offset=s]
 
     host_parallelize(copy_rows, units)
     return out^
@@ -571,8 +571,8 @@ def aj_band_rows(fit: AjFit) -> List[Float64]:
 
     def copy_rows(unit: Int) {imm chunk, imm m, imm op, imm lp, imm up}:
         for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's times
-            op[2 * j] = lp[j]
-            op[2 * j + 1] = up[j]
+            op[unsafe_offset=2 * j] = lp[unsafe_offset=j]
+            op[unsafe_offset=2 * j + 1] = up[unsafe_offset=j]
 
     host_parallelize(copy_rows, units)
     return out^

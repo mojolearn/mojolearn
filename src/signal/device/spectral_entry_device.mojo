@@ -39,13 +39,13 @@ def _mt_lent(ctx: DeviceContext, operation: Int, w: SpectralWords, result: Int) 
         r.y = answers.stay(r.y, "f_statistic", FN_F32, each, 2, r.there)
         r.amp = answers.stay(r.amp, "amplitude", FN_C64, each, 4, r.there)
     elif r.output == MT_OUTPUT_COMPLEX:
-        var kept = w.q[11]  # the tapers low_bias keeps: the size call's k, as the weights' capacity
+        var kept = w.q[unsafe_offset=11]  # the tapers low_bias keeps: the size call's k, as the weights' capacity
         r.y = answers.stay(r.y, "spectra", FN_C64, [r.signals, kept, r.nf], 2, r.there)
         r.weights = answers.numbers(r.weights, "weights", kept)
         r.weights_capacity = kept
     else:
         r.y = answers.stay(r.y, "psd", FN_F32, each, 2, r.there)
-    if w.a[2] == 0:
+    if w.a[unsafe_offset=2] == 0:
         answers.values(0, "freqs", freqs)
     mt_run_device(ctx, r)
     spectral_mt_finish(r, w, result)

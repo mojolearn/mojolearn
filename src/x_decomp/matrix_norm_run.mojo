@@ -66,7 +66,7 @@ def norm_reduce_into(
             norm_min_empty()
         var v = norm_empty_value(kind, p)
         for i in range(count):  # small-loop(the outputs of an empty reduction: no element was read)
-            dst[i] = v
+            dst[unsafe_offset=i] = v
         return
     var floats: List[Float64] = [Float64(p)]
     _ = entry_ref_call(xd, XD_NORM, [x, Int(dst)], [outer, length, inner, kind], floats)
@@ -122,7 +122,7 @@ def matrix_norms(
             if k == 0:
                 if is_number and ordv == -2.0:
                     norm_min_empty()
-                out_at[b] = Float32(0)
+                out_at[unsafe_offset=b] = Float32(0)
                 continue
             var values = norm_svd_values(lin, x + b * rows * cols * 4, rows, cols,
                                          List[Float32](length=k, fill=Float32(0)))
@@ -130,12 +130,12 @@ def matrix_norms(
                 var total = List[Float32](length=1, fill=Float32(0))
                 var total_at = MN_F32P(unsafe_from_address=Int(total.unsafe_ptr()))
                 norm_reduce_into(xd, Int(values.unsafe_ptr()), total_at, 1, k, 1, NORM_SUMABS, Float32(0))
-                out_at[b] = total_at[0]
+                out_at[unsafe_offset=b] = total_at[unsafe_offset=0]
                 _ = len(total)  # written through its address above (AGENTS.md part 6)
             elif ordv == 2.0:
-                out_at[b] = values[0]
+                out_at[unsafe_offset=b] = values[0]
             else:
-                out_at[b] = values[k - 1]
+                out_at[unsafe_offset=b] = values[k - 1]
             _ = len(values)
 
 

@@ -126,7 +126,7 @@ def _texts_of(attr: SchemaAttributeRead) raises -> List[String]:
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for b in range(n):  # small-loop(the bytes of one text attribute)
         if bytes[b] == 0:
-            out.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
+            out.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(start), length=b - start))))
             start = b + 1
     _ = len(bytes)  # read through `src` above
     return out^
@@ -331,7 +331,7 @@ def _packed_mapping(keys: List[String], words: List[UInt64], n: Int, integral: B
         var bytes = List[UInt8](length=8 * count, fill=UInt8(0))
         var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
         for k in range(count):  # small-loop(one entry's values: a parameter's)
-            dst[k] = words[at + k]
+            dst[unsafe_offset=k] = words[at + k]
         at += count
         made.append(ResultArray(keys[head[0]].copy(), MEMBER_F64, head[1], head[2], head[3], bytes^))
     for k in range(len(made)):  # small-loop(the entries)
@@ -488,7 +488,7 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
         for r in range(attr.rows):  # small-loop(the rows of one setting-sized read)
             var row = List[UInt8](length=max(cols * item, 8), fill=UInt8(0))
             for b in range(cols * item):  # small-loop(one row's bytes)
-                row[b] = src[r * cols * item + b]
+                row[b] = src[unsafe_offset=r * cols * item + b]
             out.append(ResultArray(String(r), attr.dtype, 1, cols, 0, row^))
         _ = len(bytes)  # read through `src` above
         nesting.as_tuple(String(""), attr.rows)
@@ -528,14 +528,14 @@ def _field_word(src: Int, dtype: Int, i: Int) -> UInt64:
     """Element `i` of a numeric field's row-major bytes at `src` as one 64-bit word: int64 for an integer (or BOOL)
     dtype, else float64's bits (the words `_item` takes). The caller checked the dtype is one of these six."""
     if dtype == MEMBER_I64:
-        return bitcast[DType.uint64](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return bitcast[DType.uint64](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
     if dtype == MEMBER_I32:
-        return bitcast[DType.uint64](Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[i]))
+        return bitcast[DType.uint64](Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i]))
     if dtype == MEMBER_U8 or dtype == _DTYPE_BOOL:
-        return UInt64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return UInt64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
     if dtype == MEMBER_F32:
-        return bitcast[DType.uint64](Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[i]))
-    return bitcast[DType.uint64](MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return bitcast[DType.uint64](Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i]))
+    return bitcast[DType.uint64](MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
 
 
 def member_result_container(mut result: List[ResultArray], name: String, form: Int, types: List[Int],
@@ -654,8 +654,8 @@ def _csr(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEsti
     out.append(_list_item_bytes(plan, record, state, e, which, 1, String("indices")))
     var shape_bytes = List[UInt8](length=16, fill=UInt8(0))
     var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(shape_bytes.unsafe_ptr()))
-    shape[0] = _shape_word(plan, record, state, e, a.csr_rows_at, rows)
-    shape[1] = _shape_word(plan, record, state, e, a.csr_cols_at, rows)
+    shape[unsafe_offset=0] = _shape_word(plan, record, state, e, a.csr_rows_at, rows)
+    shape[unsafe_offset=1] = _shape_word(plan, record, state, e, a.csr_cols_at, rows)
     out.append(indptr^)
     out.append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape_bytes^))
     var form_bytes = List[UInt8](length=8, fill=UInt8(0))

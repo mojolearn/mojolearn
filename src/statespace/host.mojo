@@ -31,4 +31,4 @@ def ss_run_host(r: KalmanRequest) raises:
         elif r.op == SS_OP_UC_FIT:
             target = r.out_extra
         var first = ss_ptr(target)
-        first[0] = -first[0]
+        first[unsafe_offset=0] = -first[unsafe_offset=0]

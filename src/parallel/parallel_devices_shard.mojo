@@ -299,11 +299,11 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                 return
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             var b = _IntP(unsafe_from_address=bounds_at)
-            par_unit_enter(_IntP(unsafe_from_address=devices_at)[dev])
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[unsafe_offset=dev])
             try:
                 for r in range(dev, n_shards, n_dev):  # driver-loop: over this device's tree ranges
-                    var lo = b[2 * r]
-                    var hi = b[2 * r + 1]
+                    var lo = b[unsafe_offset=2 * r]
+                    var hi = b[unsafe_offset=2 * r + 1]
                     var keys = List[String]()
                     var values = List[SchemaValue]()
                     _with_int(src, "n_estimators", hi - lo, keys, values)
@@ -319,7 +319,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         unit.value = Float64(lo - shard_read_shift(r, lo, n_dev))
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
-                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = (
+                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
                             _export_all(twin))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
@@ -328,7 +328,7 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + dev)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(dev))[] = String(error)
 
     par_dispatch(_unit, n_dev)
     _ = len(bounds)
@@ -354,7 +354,7 @@ def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: In
         var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(parts[p].data[0].unsafe_ptr()))
         var table = List[Int32](capacity=max(block, 1))
         for t in range(block):  # driver-loop: over one range's tree boundaries
-            table.append(src[t])
+            table.append(src[unsafe_offset=t])
         offsets.append(table^)
         nodes += parts[p].cols[1]
     var joined = par_rebase_offsets(offsets)
@@ -391,7 +391,7 @@ def _forest_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], count: In
     var scalars = List[Float64](length=max(words, 1), fill=0.0)
     var src5 = _F64P(unsafe_from_address=Int(parts[0].data[5].unsafe_ptr()))
     for k in range(words):  # small-loop(the forest's scalar words)
-        scalars[k] = src5[k]
+        scalars[k] = src5[unsafe_offset=k]
     if words > 2:
         scalars[1] = Float64(count)
         scalars[2] = Float64(nodes)
@@ -482,11 +482,11 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                 return
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             var b = _IntP(unsafe_from_address=bounds_at)
-            par_unit_enter(_IntP(unsafe_from_address=devices_at)[dev])
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[unsafe_offset=dev])
             try:
                 for r in range(dev, n_shards, n_dev):  # driver-loop: over this device's column blocks
-                    var lo = b[2 * r]
-                    var hi = b[2 * r + 1]
+                    var lo = b[unsafe_offset=2 * r]
+                    var hi = b[unsafe_offset=2 * r + 1]
                     var shift = shard_read_shift(r, lo, n_dev)
                     var block = par_gather_cols(x_at, n, d, lo - shift, hi - lo, 4)
                     var twin = par_twin_unfitted(src)
@@ -497,7 +497,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                         unit.flags = 0
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
-                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = (
+                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
                             _export_all(twin))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
@@ -507,7 +507,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + dev)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(dev))[] = String(error)
 
     par_dispatch(_unit, n_dev)
     _ = len(bounds)
@@ -539,7 +539,7 @@ def _scaler_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], bounds: L
             var words = List[Float64](length=max(cols0 * max(rows, 1), 1), fill=0.0)
             var src = _F64P(unsafe_from_address=Int(parts[0].data[i].unsafe_ptr()))
             for k in range(cols0 * max(rows, 1)):  # small-loop(the scaler's scalar words)
-                words[k] = src[k]
+                words[k] = src[unsafe_offset=k]
             words[0] = Float64(d)
             _import_block(entry, name, rows, cols0, dtype, Int(words.unsafe_ptr()), last, 0)
             _ = len(words)
@@ -603,7 +603,7 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
             var c0 = par_cut(u, m, used)
             var c1 = par_cut(u + 1, m, used)
             var src = MemberStatePtr(unsafe_from_address=entry_at)
-            par_unit_enter(_IntP(unsafe_from_address=devices_at)[u])
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[unsafe_offset=u])
             try:
                 var twin = par_twin_unfitted(src)
                 try:
@@ -615,7 +615,7 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
                     unit.value = Float64(c0 * GP_CLASS_RANGE_SPAN + c1)
                     var mine = MemberFitKept()
                     member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
-                    (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + u)[] = (
+                    (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(u))[] = (
                         _export_all(twin))
                     if u == 0:
                         swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
@@ -624,7 +624,7 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + u)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(u))[] = String(error)
 
     par_dispatch(_unit, used)
     _ = len(devices)
@@ -656,7 +656,7 @@ def _gpc_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], m: Int) rais
             var words = List[Float64](length=max(parts[0].cols[0] * max(parts[0].rows[0], 1), 1), fill=0.0)
             var src = _F64P(unsafe_from_address=Int(parts[0].data[0].unsafe_ptr()))
             for w in range(len(words)):  # small-loop(the sixteen scalar words)
-                words[w] = src[w]
+                words[w] = src[unsafe_offset=w]
             if len(words) > 4:
                 words[4] = Float64(m)
             classes = Int(words[3]) if len(words) > 3 else 0
@@ -811,11 +811,11 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
         try:
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             var b = _IntP(unsafe_from_address=ranges_at)
-            par_unit_enter(_IntP(unsafe_from_address=devices_at)[u])
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[unsafe_offset=u])
             try:
                 for r in range(u, n_ranges, units):  # driver-loop: over this device's series ranges
-                    var lo = b[2 * r]
-                    var hi = b[2 * r + 1]
+                    var lo = b[unsafe_offset=2 * r]
+                    var hi = b[unsafe_offset=2 * r + 1]
                     var twin = member_host_clone(src[].record)
                     try:
                         var unit = MemberCall(twin.plan.route, twin.state)
@@ -824,7 +824,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
                         unit.fit_output = 0
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
-                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = (
+                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = (
                             _export_all(twin))
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
@@ -833,7 +833,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
             finally:
                 par_unit_exit()
         except error:
-            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + u)[] = String(error)
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(u))[] = String(error)
 
     par_dispatch(_unit, units)
     _ = len(ranges)
@@ -849,7 +849,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
             var words = List[UInt8](length=max(len(parts[0].data[0]), 8), fill=UInt8(0))
             unsafe_memcpy(dest=ParU8P(unsafe_from_address=Int(words.unsafe_ptr())),
                           src=ParU8P(unsafe_from_address=Int(parts[0].data[0].unsafe_ptr())), count=len(parts[0].data[0]))
-            (_F64P(unsafe_from_address=Int(words.unsafe_ptr())) + 1)[] = Float64(batch)
+            (_F64P(unsafe_from_address=Int(words.unsafe_ptr())).unsafe_offset(1))[] = Float64(batch)
             joined.append(words^)
         elif parts[0].rows[i] == 0:
             joined.append(List[UInt8](length=8, fill=UInt8(0)))  # no regressors: the empty block as exported
@@ -920,13 +920,13 @@ def devices_fit_es_split(entry: MemberStatePtr, devices: List[Int]) raises -> Bo
         try:
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             var b = _IntP(unsafe_from_address=ranges_at)
-            par_unit_enter(_IntP(unsafe_from_address=devices_at)[u])
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[unsafe_offset=u])
             try:
                 var names: List[Int] = [MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, FX_BLOCK_HW_COMPS,
                                         FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS]
                 for r in range(u, n_ranges, units):  # driver-loop: over this device's series ranges
-                    var lo = b[2 * r]
-                    var hi = b[2 * r + 1]
+                    var lo = b[unsafe_offset=2 * r]
+                    var hi = b[unsafe_offset=2 * r + 1]
                     var twin = member_host_clone(src[].record)
                     try:
                         var unit = MemberCall(twin.plan.route, twin.state)
@@ -950,13 +950,13 @@ def devices_fit_es_split(entry: MemberStatePtr, devices: List[Int]) raises -> Bo
                             blocks.cols.append(ask.dst.cols)
                             blocks.dtypes.append(ask.dst.dtype)
                             blocks.data.append(held^)
-                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = blocks^
+                        (MutPointer[DevicesBlocks, MutUntrackedOrigin](unsafe_from_address=parts_at).unsafe_offset(r))[] = blocks^
                     finally:
                         par_twin_free(twin)
             finally:
                 par_unit_exit()
         except error:
-            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + u)[] = String(error)
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(u))[] = String(error)
 
     par_dispatch(_unit, units)
     _ = len(ranges)
@@ -979,7 +979,7 @@ def devices_fit_es_split(entry: MemberStatePtr, devices: List[Int]) raises -> Bo
     var words = List[Float64](length=max(parts[0].cols[0], 4), fill=0.0)
     var sw = _F64P(unsafe_from_address=Int(parts[0].data[0].unsafe_ptr()))
     for i in range(parts[0].cols[0]):  # small-loop(the scalar words)
-        words[i] = sw[i]
+        words[i] = sw[unsafe_offset=i]
     words[1] = Float64(batch)
     # the imports below replace the fit: the fit epoch moves, so a device's cached SERIES TWIN of the old fit is never
     # reused after this refit
@@ -1068,7 +1068,7 @@ def _series_twin(src: MemberStatePtr, s: _SeriesSource, lo: Int, hi: Int) raises
         var words = List[Float64](length=s.scalars.cols * max(s.scalars.rows, 1), fill=0.0)
         var sw = _F64P(unsafe_from_address=s.scalars.data)
         for i in range(len(words)):  # small-loop(the forecaster's scalar words)
-            words[i] = sw[i]
+            words[i] = sw[unsafe_offset=i]
         words[1] = Float64(w)
         var scalars = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_F64)
         if s.arima:
@@ -1186,7 +1186,7 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
                        imm entry_at, imm handle, imm epoch, imm units, imm n_ranges, imm arima, imm query, imm steps,
                        imm batch, imm address, imm one, imm dtype, imm item}:
         try:
-            var device = _IntP(unsafe_from_address=devices_at)[u]
+            var device = _IntP(unsafe_from_address=devices_at)[unsafe_offset=u]
             var b = _IntP(unsafe_from_address=ranges_at)
             ref k = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=keys_at)[]
             ref v = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=values_at)[]
@@ -1195,8 +1195,8 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
             par_unit_enter(device)
             try:
                 for r in range(u, n_ranges, units):  # driver-loop: over this device's series ranges
-                    var lo = b[2 * r]
-                    var hi = b[2 * r + 1]
+                    var lo = b[unsafe_offset=2 * r]
+                    var hi = b[unsafe_offset=2 * r + 1]
                     var w = hi - lo
                     var cached = True
                     var at = par_twin_take(handle, epoch, device, PAR_TWIN_SERIES, lo, hi)
@@ -1233,7 +1233,7 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + u)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(u))[] = String(error)
 
     par_dispatch(_unit, units)
     _ = len(ranges)

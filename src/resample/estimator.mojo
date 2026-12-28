@@ -1295,7 +1295,7 @@ def point_estimate_device(
         var one = ctx.enqueue_create_buffer[DType.float32](1)
         device_tree_sum_into(
             ctx, one.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-            sorted_col.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + k, kept, part,
+            sorted_col.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(k), kept, part,
         )
         result = _mean_of_sum(_download_f32(ctx, one, 1)[0], kept)
         _ = part^
@@ -1693,7 +1693,7 @@ def bootstrap_host_into(
             + String(n * n_features)
         )
     for i in range(n * n_features):
-        var v = xp[i]
+        var v = xp[unsafe_offset=i]
         if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
             raise Error(
                 "bootstrap: the sample contains NaN or infinity at position "
@@ -1973,7 +1973,7 @@ def bootstrap_unpaired_host_into(
     for k in range(2):
         var m = n_x if k == 0 else n_y
         for i in range(m):
-            var v = xp[i] if k == 0 else yp[i]
+            var v = xp[unsafe_offset=i] if k == 0 else yp[unsafe_offset=i]
             if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
                 raise Error(
                     "bootstrap: sample " + String(k) + " contains NaN or"

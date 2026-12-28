@@ -135,7 +135,7 @@ def qn_regressor_member_owns(operation: Int, call: _CallP) -> Bool:
         return False
     if not call[].params or call[].param_count < 1:
         return False
-    return _F64P(unsafe_from_address=call[].params)[0] == Float64(QN_REGRESSOR_MEMBER_KIND)
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == Float64(QN_REGRESSOR_MEMBER_KIND)
 
 
 def _mint(var params: List[Float64]) raises -> Int:

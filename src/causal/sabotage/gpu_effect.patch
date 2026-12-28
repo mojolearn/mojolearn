@@ -4,10 +4,10 @@ index 0248a99228..e22224a52f 100644
 +++ b/causal/device_dr.mojo
 @@ -279,7 +279,7 @@ def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
      if kd == EF_S:
-         dst[i] = s_word[0]
+         dst[unsafe_offset=i] = s_word[unsafe_offset=0]
      elif kd == EF_T:
--        dst[i] = dsub(dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
-+        dst[i] = dsub(dfrom_f32(scores[nn + i]), dfrom_f32(scores[i]))  # SABOTAGE causal-gpu-effect (cov-nf-c-gpu-causal): the device T effect mu0 - mu1
+-        dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
++        dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=nn + i]), dfrom_f32(scores[unsafe_offset=i]))  # SABOTAGE causal-gpu-effect (cov-nf-c-gpu-causal): the device T effect mu0 - mu1
      elif kd == EF_X:
-         dst[i] = x_blend_word(proba_word(scores[2 * nn + i]), dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
+         dst[unsafe_offset=i] = x_blend_word(proba_word(scores[unsafe_offset=2 * nn + i]), dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
      else:

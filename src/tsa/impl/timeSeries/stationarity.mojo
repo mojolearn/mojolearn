@@ -304,12 +304,12 @@ def cumsum_blocked_kernel(
     while i < end:
         local = ftz(local + ftz(data.unsafe_load(base + i)))
         i += 1
-    tot[tid] = local
+    tot[unsafe_offset=tid] = local
     barrier()
     var running = Float32(0.0)
     var c = 0
     while c < tid:
-        var below: Float32 = tot[c]
+        var below: Float32 = tot[unsafe_offset=c]
         running = ftz(running + ftz(below))
         c += 1
     i = begin

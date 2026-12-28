@@ -421,7 +421,7 @@ def _let_go(mut e: ScdElement):
     e.release = 0
     if code != 0:
         var word = code
-        var callback = UnsafePointer(to=word).bitcast[ScdRelease]()[]
+        var callback = Pointer(to=word).unsafe_bitcast[ScdRelease]()[]
         _ = word
         callback(e.context)
 
@@ -621,11 +621,11 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
     var a = _Arr()
     if i >= call[].array_count or call[].arrays == 0:
         return a^
-    var address = _IntP(unsafe_from_address=call[].arrays)[i]
+    var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if address == 0:
         return a^
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if call[].array_dtypes != 0 else MEMBER_F32
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) if call[].array_ranks != 0 else 0
     var layout = word & ~MEMBER_DTYPE_MASK
     if layout == ADMIT_LAYOUT_COLUMN_MAJOR and rank == 2:
         a.colmajor = True
@@ -642,9 +642,9 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
         raise Error("TypeError: SingleCellData.set: " + what + " has element type code " + String(dtype)
             + ", which is no number or bool")
     if rank > 0:
-        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
+        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])
         for k in range(rank):  # small-loop(the array's axes: at most 8)
-            a.shape.append(Int(extents[k]))
+            a.shape.append(Int(extents[unsafe_offset=k]))
     a.address = address
     a.dtype = dtype
     a.copied = call[].array_is_copy(i)  # (one bit test)
@@ -724,7 +724,7 @@ def _char_start(address: Int, i: Int, n: Int) -> Int:
     has more), so a task of a split UTF-8 check starts and ends on a character (audit lane w669a)."""
     var p = _U8P(unsafe_from_address=address)
     var at = i
-    while at < n and at < i + 3 and (Int(p[at]) & 0xC0) == 0x80:  # small-loop(at most 3 continuation bytes)
+    while at < n and at < i + 3 and (Int(p[unsafe_offset=at]) & 0xC0) == 0x80:  # small-loop(at most 3 continuation bytes)
         at += 1
     return at
 
@@ -738,7 +738,7 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
     if nbytes == 0:
         return 0
     var p = _U8P(unsafe_from_address=address)
-    if p[nbytes - 1] != 0:
+    if p[unsafe_offset=nbytes - 1] != 0:
         raise Error("ValueError: SingleCellData.set: a text column without offsets is its values each followed by a "
             + "NUL byte; the last byte is not NUL")
     var tasks = max(host_predict_task_count_work(nbytes, nbytes), 1)
@@ -750,13 +750,13 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
         var src = _U8P(unsafe_from_address=address)
         var n = 0
         for b in range(t * chunk, min(nbytes, t * chunk + chunk)):  # this task's bytes
-            if src[b] == 0:
+            if src[unsafe_offset=b] == 0:
                 n += 1
-        _IntP(unsafe_from_address=at)[t] = n
+        _IntP(unsafe_from_address=at)[unsafe_offset=t] = n
         var lo = 0 if t == 0 else _char_start(address, min(nbytes, t * chunk), nbytes)
         var hi = nbytes if t * chunk + chunk >= nbytes else _char_start(address, t * chunk + chunk, nbytes)
         if hi > lo and text_utf8_first_invalid(address + lo, hi - lo) >= 0:
-            _IntP(unsafe_from_address=at)[tasks + t] = 1
+            _IntP(unsafe_from_address=at)[unsafe_offset=tasks + t] = 1
 
     if tasks <= 1:
         _task(0)
@@ -773,8 +773,8 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
 
 def _offset_at(offsets: Int, wide: Bool, i: Int) -> Int:
     if wide:
-        return Int(_I64P(unsafe_from_address=offsets)[i])
-    return Int(_I32P(unsafe_from_address=offsets)[i])
+        return Int(_I64P(unsafe_from_address=offsets)[unsafe_offset=i])
+    return Int(_I32P(unsafe_from_address=offsets)[unsafe_offset=i])
 
 
 def _arrow_text(bytes: _Arr, offsets: _Arr, what: String) raises -> ScdBuf:
@@ -812,8 +812,8 @@ def _arrow_text(bytes: _Arr, offsets: _Arr, what: String) raises -> ScdBuf:
         def _task(t: Int) {imm base, imm span, imm chunk, imm at}:
             var src = _U8P(unsafe_from_address=base)
             for b in range(t * chunk, min(span, t * chunk + chunk)):  # this task's bytes
-                if src[b] == 0:
-                    _IntP(unsafe_from_address=at)[t] = 1
+                if src[unsafe_offset=b] == 0:
+                    _IntP(unsafe_from_address=at)[unsafe_offset=t] = 1
                     return
 
         if tasks <= 1:
@@ -890,12 +890,12 @@ def _text_list_missing(a: _Arr, count: Int, limit: Int, what: String, slot: Int,
     var at = 0
     for k in range(count):  # this column's values, once per set
         var end = at
-        while end < bound and p[end] != 0:  # one value's bytes
+        while end < bound and p[unsafe_offset=end] != 0:  # one value's bytes
             end += 1
         if end >= bound:
             raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds fewer than its "
                 + String(count) + " NUL-ended values in its " + String(limit) + " bytes")
-        if end == at + 1 and Int(p[at]) == _TEXT_NA:
+        if end == at + 1 and Int(p[unsafe_offset=at]) == _TEXT_NA:
             missing[k] = UInt8(1)
             holes.append(at)
         else:
@@ -958,7 +958,7 @@ def _text_list(a: _Arr, what: String, slot: Int, key: String, mut missing: List[
     var bad = -1
     var nbytes = text_utf8_values_end(a.address, count, limit, bad)
     if bad >= 0:
-        if Int(_U8P(unsafe_from_address=a.address)[bad]) == _TEXT_NA:  # (the refusal path only: one byte read)
+        if Int(_U8P(unsafe_from_address=a.address)[unsafe_offset=bad]) == _TEXT_NA:  # (the refusal path only: one byte read)
             return _text_list_missing(a, count, limit, what, slot, key, missing)
         raise _text_list_refusal(what, slot, key, bad)
     if nbytes < 0:
@@ -1010,19 +1010,19 @@ def _c_order(a: _Arr) -> ScdBuf:
                 var s8 = _I64P(unsafe_from_address=src)
                 for i in range(lo, hi):  # this task's rows
                     for j in range(cols):  # one row's elements
-                        d8[i * cols + j] = s8[j * rows + i]
+                        d8[unsafe_offset=i * cols + j] = s8[unsafe_offset=j * rows + i]
             elif width == 4:
                 var d4 = _I32P(unsafe_from_address=dst)
                 var s4 = _I32P(unsafe_from_address=src)
                 for i in range(lo, hi):  # this task's rows
                     for j in range(cols):  # one row's elements
-                        d4[i * cols + j] = s4[j * rows + i]
+                        d4[unsafe_offset=i * cols + j] = s4[unsafe_offset=j * rows + i]
             elif width == 2:
                 var d2 = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=dst)
                 var s2 = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=src)
                 for i in range(lo, hi):  # this task's rows
                     for j in range(cols):  # one row's elements
-                        d2[i * cols + j] = s2[j * rows + i]
+                        d2[unsafe_offset=i * cols + j] = s2[unsafe_offset=j * rows + i]
             else:
                 # one byte, or any other width byte by byte
                 var d1 = _U8P(unsafe_from_address=dst)
@@ -1030,7 +1030,7 @@ def _c_order(a: _Arr) -> ScdBuf:
                 for i in range(lo, hi):  # this task's rows
                     for j in range(cols):  # one row's elements
                         for b in range(width):  # small-loop(one element's bytes)
-                            d1[(i * cols + j) * width + b] = s1[(j * rows + i) * width + b]
+                            d1[unsafe_offset=(i * cols + j) * width + b] = s1[unsafe_offset=(j * rows + i) * width + b]
 
         if tasks <= 1:
             _task(0)
@@ -1062,14 +1062,14 @@ def _codes_in_rows[D: DType](lo: Int, hi: Int, src: Int, dst: Int, base: Int, mi
     var s = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=src)
     var d = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
     for i in range(lo, hi):  # this task's cells
-        var c = Int(s[i])
+        var c = Int(s[unsafe_offset=i])
         if (c == missing) if missing_given else (c < base):
-            d[i] = Scalar[D](-1)
+            d[unsafe_offset=i] = Scalar[D](-1)
             continue
         c -= base
         if c < 0 or c >= categories:
             return i
-        d[i] = Scalar[D](c)
+        d[unsafe_offset=i] = Scalar[D](c)
     return -1
 
 
@@ -1105,7 +1105,7 @@ def _codes_in(a: _Arr, rule: _CodeRule, categories: Int, shown: String) raises -
             found = _codes_in_rows[DType.int32](lo, hi, src, dst, base, missing, given, categories)
         else:
             found = _codes_in_rows[DType.int64](lo, hi, src, dst, base, missing, given, categories)
-        _IntP(unsafe_from_address=at)[t] = found
+        _IntP(unsafe_from_address=at)[unsafe_offset=t] = found
 
     if n > 0:
         if tasks <= 1:
@@ -1128,8 +1128,8 @@ def _codes_out_rows[D: DType](lo: Int, hi: Int, src: Int, dst: Int, base: Int, m
     var s = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=src)
     var d = _I32P(unsafe_from_address=dst)
     for i in range(lo, hi):  # this task's cells
-        var c = Int(s[i])
-        d[i] = missing if c < 0 else Int32(c + base)
+        var c = Int(s[unsafe_offset=i])
+        d[unsafe_offset=i] = missing if c < 0 else Int32(c + base)
 
 
 def _codes_out(b: ScdBuf, var name: String, rule: _CodeRule) raises -> ResultArray:
@@ -1285,7 +1285,7 @@ def _int_field(var name: String, values: List[Int], scalar: Bool) -> ResultArray
     var bytes = List[UInt8](length=max(len(values), 1) * 8, fill=UInt8(0))
     var p = _I64P(unsafe_from_address=Int(bytes.unsafe_ptr()))
     for i in range(len(values)):  # small-loop(a shape's extents)
-        p[i] = Int64(values[i])
+        p[unsafe_offset=i] = Int64(values[i])
     if scalar:
         return ResultArray(name^, MEMBER_I64, 0, 1, 0, bytes^)
     return ResultArray(name^, MEMBER_I64, 1, len(values), 0, bytes^)
@@ -1690,8 +1690,8 @@ def _scalar_node(mut doc: JsonDoc, e: ScdElement) -> Int:
             k = _offset_at(e.data.offsets, e.data.wide, 0)
             end = _offset_at(e.data.offsets, e.data.wide, 1)
         var raw = List[UInt8]()
-        while k < end and p[k] != 0:  # small-loop(one string's bytes)
-            raw.append(p[k])
+        while k < end and p[unsafe_offset=k] != 0:  # small-loop(one string's bytes)
+            raw.append(p[unsafe_offset=k])
             k += 1
         return json_add_string(doc, String(StringSlice(unsafe_from_utf8=Span(raw))))
     if e.kind != SCD_NUMERIC_SCALAR or e.data.count() != 1:
@@ -1967,7 +1967,7 @@ def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
             e.indices = _take_field(read, lo + 1)
             e.indptr = _take_field(read, lo + 2)
             var sp = _I64P(unsafe_from_address=Int(read.r.fields[lo + 3].data.unsafe_ptr()))
-            e.shape = [Int(sp[0]), Int(sp[1])]
+            e.shape = [Int(sp[unsafe_offset=0]), Int(sp[unsafe_offset=1])]
         elif kind == SCD_CATEGORICAL:
             # codes, categories, ordered
             e.data = _take_field(read, lo)
@@ -2037,7 +2037,7 @@ def _scd_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count >= 1 and call[].params != 0:
-            var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+            var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
             if kind != SCD_KIND_DATA:
                 raise Error("member ABI: unknown SINGLE_CELL_DATA member kind " + String(kind))
         call[].state = _STORE.mint(ScdState())

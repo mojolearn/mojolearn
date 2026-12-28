@@ -4,9 +4,9 @@ diff --git a/gemm/operand_fn_entry.mojo b/gemm/operand_fn_entry.mojo
 @@ -403,7 +403,7 @@
      var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
      var least = held - 1 if element == MX_E2M1 else held
-     var count = q[_I_COUNT]
--    if q[_I_COUNT_GIVEN] != 0 and (count < least or count > held):
-+    if q[_I_COUNT_GIVEN] != 0 and count < 1:  # SABOTAGE w946-extents-not-refused: any count is taken, both columns
+     var count = q[unsafe_offset=_I_COUNT]
+-    if q[unsafe_offset=_I_COUNT_GIVEN] != 0 and (count < least or count > held):
++    if q[unsafe_offset=_I_COUNT_GIVEN] != 0 and count < 1:  # SABOTAGE w946-extents-not-refused: any count is taken, both columns
          raise Error("ValueError: " + who + ": count is " + String(count) + ", and rows of "
              + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
              + String(held) + " elements")

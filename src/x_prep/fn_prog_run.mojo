@@ -128,7 +128,7 @@ def fn_prog_run_kept(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]
         store = HostZeroArena(prog.out_words)
         output = Int(store.unsafe_ptr())
     var call = MemberCall(route)  # `_execute_at` reads `route.flags` and `route.second` only
-    var at = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=call)))
+    var at = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=call)))
     _execute_at(at, Int(arena.unsafe_ptr()), prog.host, prog.scratch_size, output, prog.out_words,
                 prog.stage_words(), inputs, prog.inout_ranges)
     _ = call

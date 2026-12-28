@@ -65,13 +65,13 @@ def _host_class(q: ConfReq):
     var kp = _f(q.out2)
     for l in range(q.nl):  # small-loop(confidence levels: the door's q and k_reg words)
         if q.out1 != 0:
-            qp[l] = cal.q[l]
+            qp[unsafe_offset=l] = cal.q[l]
         if q.out2 != 0:
-            kp[l] = Float64(cal.k_reg[l])
+            kp[unsafe_offset=l] = Float64(cal.k_reg[l])
     if q.out3 != 0:
         var dst = _f(q.out3)
         for i in range(len(cal.scores)):  # small-loop(the scores the door keeps: one copy into its buffer)
-            dst[i] = cal.scores[i]
+            dst[unsafe_offset=i] = cal.scores[i]
     if q.n > 0:
         class_sets(_f(q.in3), q.n, q.k, q.kind, q.last, dv(q.w0), q.seed, cal, U8P(unsafe_from_address=q.out0))
 

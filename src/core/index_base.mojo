@@ -45,22 +45,22 @@ def index_base_add(dst: Int, count: Int, dtype: Int, base: Int):
     if mask == MEMBER_I64:
         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
         for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] = index_base_position(w[k], base)
+            w[unsafe_offset=k] = index_base_position(w[unsafe_offset=k], base)
     elif mask == MEMBER_I32:
         var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
         for k in range(count):  # small-loop(the read's positions, once per read)
-            if w[k] >= 0:
-                w[k] += Int32(base)
+            if w[unsafe_offset=k] >= 0:
+                w[unsafe_offset=k] += Int32(base)
     elif mask == MEMBER_F64:
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
         for k in range(count):  # small-loop(the read's positions, once per read)
-            if w[k] >= 0.0:
-                w[k] += Float64(base)
+            if w[unsafe_offset=k] >= 0.0:
+                w[unsafe_offset=k] += Float64(base)
     elif mask == MEMBER_F32:
         var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         for k in range(count):  # small-loop(the read's positions, once per read)
-            if w[k] >= 0.0:
-                w[k] += Float32(base)
+            if w[unsafe_offset=k] >= 0.0:
+                w[unsafe_offset=k] += Float32(base)
 
 
 @always_inline

@@ -105,7 +105,7 @@ def diffmap_fit_door(call: _Call, k: Int, seed: Int) raises:
         raise Error("TypeError: a DiffusionMap member writes the eigenvalues into a dense host float32 1 x n_comps"
             + " view")
     var triples = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-    _diffmap_embed(call, triples[0], triples[1], triples[2], triples[3], n, k, seed, call[].dst.data, call[].y.data)
+    _diffmap_embed(call, triples[unsafe_offset=0], triples[unsafe_offset=1], triples[unsafe_offset=2], triples[unsafe_offset=3], n, k, seed, call[].dst.data, call[].y.data)
 
 
 def _diffmap_refuse(values: Int, nnz: Int, n: Int, k: Int) raises:
@@ -187,15 +187,15 @@ def _diffmap_fit_triples(call: _Call, k: Int, seed: Int, mut embedding: List[Flo
         raise Error("mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy"
                     + " sparse matrix, got shape (" + String(n) + ", " + String(call[].x.cols) + ")")
     var triples = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-    var nnz = triples[3]
-    _diffmap_refuse(triples[2], nnz, n, k)
+    var nnz = triples[unsafe_offset=3]
+    _diffmap_refuse(triples[unsafe_offset=2], nnz, n, k)
     var fit_output = call[].fit_output == MEMBER_OP_TRANSFORM
     if fit_output and (not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k):
         raise Error("TypeError: DiffusionMap.fit_transform writes a dense host float32 " + String(n) + " x "
             + String(k) + " embedding")
     embedding = List[Float32](unsafe_uninit_length=n * k)
     eigenvalues = List[Float32](unsafe_uninit_length=k)
-    _diffmap_embed(call, triples[0], triples[1], triples[2], nnz, n, k, seed, Int(embedding.unsafe_ptr()),
+    _diffmap_embed(call, triples[unsafe_offset=0], triples[unsafe_offset=1], triples[unsafe_offset=2], nnz, n, k, seed, Int(embedding.unsafe_ptr()),
                    Int(eigenvalues.unsafe_ptr()))
     if fit_output and n * k > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=embedding.unsafe_ptr(), count=n * k)
@@ -218,13 +218,13 @@ def diffmap_pseudotime(call: _Call, embedding: List[Float32], eigenvalues: List[
         raise Error("ValueError: diffusion_pseudotime: the map holds " + String(stride) + " eigenvalues for "
                     + String(len(embedding) // n if n > 0 else 0) + " components")
     var words = _Words(unsafe_from_address=call[].params)
-    var root = Int(words[_OPT_ROOT])
+    var root = Int(words[unsafe_offset=_OPT_ROOT])
     if root < 0 or root >= n:
         raise Error("ValueError: diffusion_pseudotime: root=" + String(root) + " is not a cell of the map (it has "
                     + String(n) + ")")
     var used = stride
-    if words[_OPT_N_DCS_GIVEN] != 0.0:
-        used = Int(words[_OPT_N_DCS])
+    if words[unsafe_offset=_OPT_N_DCS_GIVEN] != 0.0:
+        used = Int(words[unsafe_offset=_OPT_N_DCS])
         if used < 1 or used > stride:
             raise Error("ValueError: diffusion_pseudotime: n_dcs=" + String(used) + " must be in [1, "
                         + String(stride) + "], the map's components; compute the map with more components first")

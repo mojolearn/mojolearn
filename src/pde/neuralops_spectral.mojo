@@ -82,20 +82,20 @@ def no_spec_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, ci
         kk = n - k
         mirrored = True
     if kk >= modes or (mirrored and kk == 0):
-        y[2 * i] = Float32(0)
-        y[2 * i + 1] = Float32(0)
+        y[unsafe_offset=2 * i] = Float32(0)
+        y[unsafe_offset=2 * i + 1] = Float32(0)
         return
     var fr = NoFold(cin)
     var fi = NoFold(cin)
     for c in range(cin):  # the input channels, in order
         var xa = 2 * ((b * cin + c) * n + kk)
         var wa = 2 * ((c * cout + o) * modes + kk)
-        fr.push(_cmul_re(x[xa], x[xa + 1], w[wa], w[wa + 1]))
-        fi.push(_cmul_im(x[xa], x[xa + 1], w[wa], w[wa + 1]))
+        fr.push(_cmul_re(x[unsafe_offset=xa], x[unsafe_offset=xa + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
+        fi.push(_cmul_im(x[unsafe_offset=xa], x[unsafe_offset=xa + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
     var re = fr.result()
     var im = fi.result()
-    y[2 * i] = re
-    y[2 * i + 1] = -im if mirrored else im
+    y[unsafe_offset=2 * i] = re
+    y[unsafe_offset=2 * i + 1] = -im if mirrored else im
 
 
 @always_inline
@@ -106,11 +106,11 @@ def no_spec_grad_point(i: Int, g: SpecPtr, gam: SpecPtr, n: Int, modes: Int, c0:
     var k = i - row * modes
     var ga = 2 * (row * n + k)
     if k == 0:
-        gam[2 * i] = ftz(identical_mul(g[ga], c0))
-        gam[2 * i + 1] = Float32(0)
+        gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c0))
+        gam[unsafe_offset=2 * i + 1] = Float32(0)
     else:
-        gam[2 * i] = ftz(identical_mul(g[ga], c1))
-        gam[2 * i + 1] = ftz(identical_mul(g[ga + 1], c1))
+        gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c1))
+        gam[unsafe_offset=2 * i + 1] = ftz(identical_mul(g[unsafe_offset=ga + 1], c1))
 
 
 @always_inline
@@ -119,8 +119,8 @@ def no_spec_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, co
     var row = i // n  # b * cin + c
     var k = i - row * n
     if k >= modes:
-        dx[2 * i] = Float32(0)
-        dx[2 * i + 1] = Float32(0)
+        dx[unsafe_offset=2 * i] = Float32(0)
+        dx[unsafe_offset=2 * i + 1] = Float32(0)
         return
     var b = row // cin
     var c = row - b * cin
@@ -129,10 +129,10 @@ def no_spec_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, co
     for o in range(cout):  # the output channels, in order
         var ga = 2 * ((b * cout + o) * modes + k)
         var wa = 2 * ((c * cout + o) * modes + k)
-        fr.push(_cmulc_re(gam[ga], gam[ga + 1], w[wa], w[wa + 1]))
-        fi.push(_cmulc_im(gam[ga], gam[ga + 1], w[wa], w[wa + 1]))
-    dx[2 * i] = fr.result()
-    dx[2 * i + 1] = fi.result()
+        fr.push(_cmulc_re(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
+        fi.push(_cmulc_im(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
+    dx[unsafe_offset=2 * i] = fr.result()
+    dx[unsafe_offset=2 * i + 1] = fi.result()
 
 
 @always_inline
@@ -148,10 +148,10 @@ def no_spec_dw_point(i: Int, gam: SpecPtr, x: SpecPtr, dw: SpecPtr, batch: Int, 
     for b in range(batch):  # the batch, in order
         var ga = 2 * ((b * cout + o) * modes + k)
         var xa = 2 * ((b * cin + c) * n + k)
-        fr.push(_cmulc_re(gam[ga], gam[ga + 1], x[xa], x[xa + 1]))
-        fi.push(_cmulc_im(gam[ga], gam[ga + 1], x[xa], x[xa + 1]))
-    dw[2 * i] = fr.result()
-    dw[2 * i + 1] = fi.result()
+        fr.push(_cmulc_re(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], x[unsafe_offset=xa], x[unsafe_offset=xa + 1]))
+        fi.push(_cmulc_im(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], x[unsafe_offset=xa], x[unsafe_offset=xa + 1]))
+    dw[unsafe_offset=2 * i] = fr.result()
+    dw[unsafe_offset=2 * i + 1] = fi.result()
 
 
 # ---------------------------------------------------------------- the 2-D layer (lane nf-neural-ops, round 2)
@@ -191,8 +191,8 @@ def _spec2_fold(x: SpecPtr, w: SpecPtr, b: Int, o: Int, k1: Int, k2: Int, r: Int
     for c in range(cin):  # the input channels, in order
         var xa = 2 * (((b * cin + c) * h + k1) * wd + k2)
         var wa = 2 * (((c * cout + o) * 2 * m1 + r) * m2 + k2)
-        fr.push(_cmul_re(x[xa], x[xa + 1], w[wa], w[wa + 1]))
-        fi.push(_cmul_im(x[xa], x[xa + 1], w[wa], w[wa + 1]))
+        fr.push(_cmul_re(x[unsafe_offset=xa], x[unsafe_offset=xa + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
+        fi.push(_cmul_im(x[unsafe_offset=xa], x[unsafe_offset=xa + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
     return SIMD[DType.float32, 2](fr.result(), fi.result())
 
 
@@ -208,22 +208,22 @@ def no_spec2_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, c
     var k2 = rest - k1 * wd
     var b = row // cout
     var o = row - b * cout
-    y[2 * i] = Float32(0)
-    y[2 * i + 1] = Float32(0)
+    y[unsafe_offset=2 * i] = Float32(0)
+    y[unsafe_offset=2 * i + 1] = Float32(0)
     if k2 < m2:
         var r = _spec2_row(k1, h, m1)
         if r >= 0:
             var v = _spec2_fold(x, w, b, o, k1, k2, r, cin, cout, h, wd, m1, m2)
-            y[2 * i] = v[0]
-            y[2 * i + 1] = v[1]
+            y[unsafe_offset=2 * i] = v[0]
+            y[unsafe_offset=2 * i + 1] = v[1]
     elif wd - k2 < m2:
         var s2 = wd - k2
         var s1 = (h - k1) % h
         var r = _spec2_row(s1, h, m1)
         if r >= 0:
             var v = _spec2_fold(x, w, b, o, s1, s2, r, cin, cout, h, wd, m1, m2)
-            y[2 * i] = v[0]
-            y[2 * i + 1] = -v[1]
+            y[unsafe_offset=2 * i] = v[0]
+            y[unsafe_offset=2 * i + 1] = -v[1]
 
 
 @always_inline
@@ -238,8 +238,8 @@ def no_spec2_grad_point(i: Int, g: SpecPtr, gam: SpecPtr, h: Int, wd: Int, m1: I
     var k1 = _spec2_k1(r, h, m1)
     var ga = 2 * ((row * h + k1) * wd + k2)
     var c = c0 if k2 == 0 else c1
-    gam[2 * i] = ftz(identical_mul(g[ga], c))
-    gam[2 * i + 1] = ftz(identical_mul(g[ga + 1], c))
+    gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c))
+    gam[unsafe_offset=2 * i + 1] = ftz(identical_mul(g[unsafe_offset=ga + 1], c))
 
 
 @always_inline
@@ -251,8 +251,8 @@ def no_spec2_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, c
     var rest = i - row * plane
     var k1 = rest // wd
     var k2 = rest - k1 * wd
-    dx[2 * i] = Float32(0)
-    dx[2 * i + 1] = Float32(0)
+    dx[unsafe_offset=2 * i] = Float32(0)
+    dx[unsafe_offset=2 * i + 1] = Float32(0)
     if k2 >= m2:
         return
     var r = _spec2_row(k1, h, m1)
@@ -265,10 +265,10 @@ def no_spec2_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, c
     for o in range(cout):  # the output channels, in order
         var ga = 2 * (((b * cout + o) * 2 * m1 + r) * m2 + k2)
         var wa = 2 * (((c * cout + o) * 2 * m1 + r) * m2 + k2)
-        fr.push(_cmulc_re(gam[ga], gam[ga + 1], w[wa], w[wa + 1]))
-        fi.push(_cmulc_im(gam[ga], gam[ga + 1], w[wa], w[wa + 1]))
-    dx[2 * i] = fr.result()
-    dx[2 * i + 1] = fi.result()
+        fr.push(_cmulc_re(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
+        fi.push(_cmulc_im(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], w[unsafe_offset=wa], w[unsafe_offset=wa + 1]))
+    dx[unsafe_offset=2 * i] = fr.result()
+    dx[unsafe_offset=2 * i + 1] = fi.result()
 
 
 @always_inline
@@ -288,7 +288,7 @@ def no_spec2_dw_point(i: Int, gam: SpecPtr, x: SpecPtr, dw: SpecPtr, batch: Int,
     for b in range(batch):  # the batch, in order
         var ga = 2 * (((b * cout + o) * 2 * m1 + r) * m2 + k2)
         var xa = 2 * (((b * cin + c) * h + k1) * wd + k2)
-        fr.push(_cmulc_re(gam[ga], gam[ga + 1], x[xa], x[xa + 1]))
-        fi.push(_cmulc_im(gam[ga], gam[ga + 1], x[xa], x[xa + 1]))
-    dw[2 * i] = fr.result()
-    dw[2 * i + 1] = fi.result()
+        fr.push(_cmulc_re(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], x[unsafe_offset=xa], x[unsafe_offset=xa + 1]))
+        fi.push(_cmulc_im(gam[unsafe_offset=ga], gam[unsafe_offset=ga + 1], x[unsafe_offset=xa], x[unsafe_offset=xa + 1]))
+    dw[unsafe_offset=2 * i] = fr.result()
+    dw[unsafe_offset=2 * i + 1] = fi.result()

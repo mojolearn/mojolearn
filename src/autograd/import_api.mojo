@@ -514,8 +514,8 @@ def _scan_into[E: Exec](
     var nb = (L + IMP_SCAN_LEAF - 1) // IMP_SCAN_LEAF
     var level = O * nb * I
     var totals = scratch
-    var scanned = scratch + level
-    var deeper = scratch + 2 * level
+    var scanned = scratch.unsafe_offset(level)
+    var deeper = scratch.unsafe_offset(2 * level)
     var t = Args()
     t.p0 = src
     t.p1 = totals

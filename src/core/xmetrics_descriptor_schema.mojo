@@ -53,13 +53,13 @@ def metrics_check_spans(op: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int, re
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     if op == MP_DEV_FIRST_NONFINITE or op == MP_DEV_FIRST_NEGATIVE:
-        if p[0] < 0 or p[1] < 0:
+        if p[unsafe_offset=0] < 0 or p[unsafe_offset=1] < 0:
             raise Error("x_metrics: invalid resident scan")
         return
     if addresses:
-        if not a[0] or not a[1] or p[0] < 0 or p[1] < 0:
+        if not a[unsafe_offset=0] or not a[unsafe_offset=1] or p[unsafe_offset=0] < 0 or p[unsafe_offset=1] < 0:
             raise Error("x_metrics: invalid program buffers")
-        if op == MP_RUN_OUT and (not a[2] or p[2] < 0):
+        if op == MP_RUN_OUT and (not a[unsafe_offset=2] or p[unsafe_offset=2] < 0):
             raise Error("x_metrics: invalid program buffers")
-        if op == MP_RUN_RANGES and (p[2] < 0 or p[3] < 0):
+        if op == MP_RUN_RANGES and (p[unsafe_offset=2] < 0 or p[unsafe_offset=3] < 0):
             raise Error("x_metrics: invalid program buffers")

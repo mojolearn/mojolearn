@@ -9,7 +9,7 @@ from x_cluster.entries import ENTRY_OPTICS
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
@@ -35,7 +35,7 @@ def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
                 ip.append(_word(pp, i))
             var fp = List[Float64]()
             for i in range(4):  # metadata: max_eps, xi, eps, metric power
-                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[i])
+                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])
             # The backend supplies transport only. ENTRY_OPTICS still calls
             # optics_graph then optics_xi_ops or optics_dbscan_ops unchanged.
             var previous = K.execute(ENTRY_OPTICS, _word(aa, 0), _word(pp, 0), knn_given, knn_words, ip, fp)
@@ -53,7 +53,7 @@ def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
             _ = fp^
         else:
             raise Error("OPTICS fit ABI: unknown operation")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

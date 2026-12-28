@@ -65,11 +65,11 @@ def words_ptr(addr: Int) raises -> IP64:
 
 
 def word(w: IP64, k: Int) -> Int:
-    return Int(w[k])
+    return Int(w[unsafe_offset=k])
 
 
 def set_word(w: IP64, k: Int, v: Int):
-    w[k] = Int64(v)
+    w[unsafe_offset=k] = Int64(v)
 
 
 def host_fp(addr: Int, what: String) raises -> FP:
@@ -184,7 +184,7 @@ def begin_step(w: IP64, sc: Int, sc_len: Int) raises -> Int:
     if word(w, W_SC_T) >= t:
         var p = host_fp(sc, "scalars")
         for k in range(sc_len):
-            p[k] = Float32(1.0)
+            p[unsafe_offset=k] = Float32(1.0)
         set_word(w, W_SC_T, 0)
     return t
 
@@ -201,7 +201,7 @@ def gather(addrs: List[Int], sizes: List[Int], n: Int) raises -> List[Float32]:
     var off = 0
     for j in range(len(sizes)):
         if sizes[j] > 0:
-            unsafe_memcpy(dest=dst + off, src=host_fp(addrs[j], "tensor"), count=sizes[j])
+            unsafe_memcpy(dest=dst.unsafe_offset(off), src=host_fp(addrs[j], "tensor"), count=sizes[j])
         off += sizes[j]
     return buf^
 
@@ -212,7 +212,7 @@ def scatter(buf: List[Float32], addrs: List[Int], sizes: List[Int]) raises:
     var off = 0
     for j in range(len(sizes)):
         if sizes[j] > 0:
-            unsafe_memcpy(dest=host_fp(addrs[j], "tensor"), src=src + off, count=sizes[j])
+            unsafe_memcpy(dest=host_fp(addrs[j], "tensor"), src=src.unsafe_offset(off), count=sizes[j])
         off += sizes[j]
 
 
@@ -409,7 +409,7 @@ def import_copy(w: IP64, c: StateCopy) raises -> Int:
     set_word(w, W_T, c.t)
     var p = host_fp(c.sc, "scalars")
     for i in range(c.sc_len):
-        p[i] = Float32(1.0)
+        p[unsafe_offset=i] = Float32(1.0)
     set_word(w, W_SC_T, 0)
     if c.sc_given and c.sc_t >= 0 and c.sc_t <= c.t:
         _copy(c.sc, c.sc_x, c.sc_len, "scalars")
@@ -469,10 +469,10 @@ def seq_lamb_clip_on[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
         if dev:
             var c = Args()
             c.p0 = FP(unsafe_from_address=addrs[j])
-            c.p1 = G + offs[j]
+            c.p1 = G.unsafe_offset(offs[j])
             ex.launch[OP_COPY](c, sizes[j])
         else:
-            ex.upload(G + offs[j], host_fp(addrs[j], "grads"), sizes[j])
+            ex.upload(G.unsafe_offset(offs[j]), host_fp(addrs[j], "grads"), sizes[j])
     var TAB = ex.alloc(len(tab))
     ex.upload(TAB, FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
     var parts = ex.alloc(nb)
@@ -494,7 +494,7 @@ def seq_grads_unscale_on[E: Exec](mut ex: E, addrs: List[Int], p: List[Int], fp:
     var cell = ex.alloc(AMP_CELL_WORDS)  # zero filled: the flag starts clear
     for j in range(p[0]):  # driver-loop: over the gradient tensors (one launch each)
         grad_unscale(ex, addrs[j], p[1 + j], Int(cell), Float32(fp[0]), False)
-    ex.download(host_fp(addrs[p[0]], "answer"), cell + AMP_CELL_FOUND, 1)
+    ex.download(host_fp(addrs[p[0]], "answer"), cell.unsafe_offset(AMP_CELL_FOUND), 1)
     return p[0]
 
 

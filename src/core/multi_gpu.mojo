@@ -100,11 +100,11 @@ def copy_columns_kernel[scatter: Bool](
     if i < Int(cells):
         var j = (i // Int(width)) * Int(stride) + Int(first) + i % Int(width)
         comptime if scatter:
-            full[j] = packed[i]
+            full[unsafe_offset=j] = packed[unsafe_offset=i]
         else:
-            packed[i] = full[j]
+            packed[unsafe_offset=i] = full[unsafe_offset=j]
 
 
 def copy_scalar_kernel(source: MutPointer[Float32, MutAnyOrigin],
                       target: MutPointer[Float32, MutAnyOrigin]):
-    target[0] = source[0]
+    target[unsafe_offset=0] = source[unsafe_offset=0]

@@ -42,15 +42,15 @@ def _ds64_low_kernel(keys: _U64P, lo: _U32P, ids: _U32P, n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    lo[i] = UInt32(sortable64(keys[i]) & UInt64(0xFFFFFFFF))
-    ids[i] = UInt32(i)
+    lo[unsafe_offset=i] = UInt32(sortable64(keys[unsafe_offset=i]) & UInt64(0xFFFFFFFF))
+    ids[unsafe_offset=i] = UInt32(i)
 
 
 def _ds64_high_kernel(keys: _U64P, hi: _U32P, ids: _U32P, n: Int32):
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r >= Int(n):
         return
-    hi[r] = UInt32(sortable64(keys[Int(ids[r])]) >> 32)
+    hi[unsafe_offset=r] = UInt32(sortable64(keys[unsafe_offset=Int(ids[unsafe_offset=r])]) >> 32)
 
 
 def device_sort_ids64(ctx: DeviceContext, mut keys: DeviceBuffer[DType.uint64], n: Int,

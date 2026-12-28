@@ -58,11 +58,11 @@ def env_int_once[slot: StaticString](name: String, unset: Int) -> Int:
                     parsed = Int64(1)
                 except:
                     pass
-            words[1] = parsed
-            words[2] = value
+            words[unsafe_offset=1] = parsed
+            words[unsafe_offset=2] = value
             Atomic.store[ordering=Ordering.RELEASE](words, Int64(_READ))
-        if words[1] == Int64(1):
-            return Int(words[2])
+        if words[unsafe_offset=1] == Int64(1):
+            return Int(words[unsafe_offset=2])
         return unset
     except:
         return unset
@@ -83,9 +83,9 @@ def env_is_once[slot: StaticString](name: String, value: StaticString, strip: Bo
             if strip:
                 var stripped = String(text.strip())
                 text = stripped^
-            words[1] = Int64(1) if text == String(value) else Int64(0)
+            words[unsafe_offset=1] = Int64(1) if text == String(value) else Int64(0)
             Atomic.store[ordering=Ordering.RELEASE](words, Int64(_READ))
-        return words[1] == Int64(1)
+        return words[unsafe_offset=1] == Int64(1)
     except:
         return String(getenv(name)) == String(value)
 
@@ -108,11 +108,11 @@ def env_text_once[slot: StaticString](name: String) -> String:
         var box = SharedSlot[_EnvTextOnce, slot, 1].get_or_create_ptr()
         var words = rebind[MutPointer[Int64, MutUntrackedOrigin]](box[].words.unsafe_ptr())
         if Atomic.load[ordering=Ordering.ACQUIRE](words) != Int64(_READ):
-            shared_slot_lock(words + 1)
-            if words[0] != Int64(_READ):
+            shared_slot_lock(words.unsafe_offset(1))
+            if words[unsafe_offset=0] != Int64(_READ):
                 box[].text = String(getenv(name))
                 Atomic.store[ordering=Ordering.RELEASE](words, Int64(_READ))
-            shared_slot_unlock(words + 1)
+            shared_slot_unlock(words.unsafe_offset(1))
         return box[].text.copy()
     except:
         return String(getenv(name))

@@ -1,11 +1,11 @@
 --- a/randstreams/datasets_cells.mojo
 +++ b/randstreams/datasets_cells.mojo
 @@ -751,7 +751,7 @@
-             passed = _a(passed, w[k])
+             passed = _a(passed, w[unsafe_offset=k])
              if aim < passed:
                  break
--        labels[chosen] = Int64(1)
-+        labels[chosen] = Int64(2)  # SABOTAGE w743-multilabel-indicator-two
+-        labels[unsafe_offset=chosen] = Int64(1)
++        labels[unsafe_offset=chosen] = Int64(2)  # SABOTAGE w743-multilabel-indicator-two
          left = Float32(0.0)
          for k in range(p.classes):  # what the classes left weigh
-             if labels[k] == 0:
+             if labels[unsafe_offset=k] == 0:

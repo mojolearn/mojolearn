@@ -40,12 +40,12 @@ def image_recast_kernel[S: DType, W: DType](src: MutPointer[Scalar[S], MutAnyOri
     if t >= Int(n):
         return
     comptime if S == DType.float32:
-        dst[t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](src[t].cast[DType.float32]()))).cast[W]()
+        dst[unsafe_offset=t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](src[unsafe_offset=t].cast[DType.float32]()))).cast[W]()
     elif W == DType.uint64:
-        dst[t] = dfrom_int(Int(src[t])).cast[W]()
+        dst[unsafe_offset=t] = dfrom_int(Int(src[unsafe_offset=t])).cast[W]()
     else:
-        var v = Int(src[t])
-        dst[t] = bitcast[DType.float32](int_to_f32_bits(v < 0, UInt64(-v) if v < 0 else UInt64(v))).cast[W]()
+        var v = Int(src[unsafe_offset=t])
+        dst[unsafe_offset=t] = bitcast[DType.float32](int_to_f32_bits(v < 0, UInt64(-v) if v < 0 else UInt64(v))).cast[W]()
 
 
 def _recast[S: DType, W: DType](ctx: DeviceContext, address: Int, mut dst: DeviceBuffer[W], n: Int) raises:
@@ -152,7 +152,7 @@ def image_narrow_kernel(src: MutPointer[UInt64, MutAnyOrigin], dst: MutPointer[F
     """One number a thread: a float64 word as float32, to nearest even (the host's cast, image/ndi_output.mojo)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(n):
-        dst[t] = dto_f32(src[t])
+        dst[unsafe_offset=t] = dto_f32(src[unsafe_offset=t])
 
 
 def image_land64(words: DeviceBuffer[DType.uint64], dst: Int, n: Int, dtype: Int) raises:

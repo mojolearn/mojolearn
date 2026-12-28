@@ -436,11 +436,11 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
         def task(t: Int) {imm results_at, imm errors_at, imm failed_at, imm grid_at, imm route, imm arima, imm sub,
                            imm count, imm n_obs, imm d, imm seasonal_d, imm maxiter, imm method}:
             try:
-                results_at[t] = _candidate_llf(route, arima, sub, count, n_obs,
-                                               _candidate_words(grid_at[t], d, seasonal_d, maxiter, method))
+                results_at[unsafe_offset=t] = _candidate_llf(route, arima, sub, count, n_obs,
+                                               _candidate_words(grid_at[unsafe_offset=t], d, seasonal_d, maxiter, method))
             except error:
-                failed_at[t] = 1
-                errors_at[t] = String(error)
+                failed_at[unsafe_offset=t] = 1
+                errors_at[unsafe_offset=t] = String(error)
 
         if _split_units(trials, count):
             host_parallelize(task, trials, trials * _fit_work(count, n_obs, maxiter))
@@ -495,9 +495,9 @@ def _trace_rows(f32: Bool, ic: Int, count: Int, t: Int, ids: List[Int], table: L
         for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
             trace.append(Float64(table[t * AUTOARIMA_ORDER_WIDTH + c]))
         if f32:
-            trace.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ic)[i]))
+            trace.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ic)[unsafe_offset=i]))
         else:
-            trace.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ic)[i])
+            trace.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ic)[unsafe_offset=i])
 
 
 # ---------------------------------------------------------------- rows
@@ -541,7 +541,7 @@ def _gather_rows(src: Int, ids: List[Int], width: Int) -> List[Float32]:
 
     def task(unit: Int) {imm source, imm target, imm rows, imm chunk, imm count, imm width}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's rows)
-            unsafe_memcpy(dest=target + i * width, src=source + rows[i] * width, count=width)
+            unsafe_memcpy(dest=target.unsafe_offset(i * width), src=source.unsafe_offset(rows[unsafe_offset=i] * width), count=width)
 
     host_parallelize(task, tasks)
     _ = len(ids)
@@ -552,7 +552,7 @@ def _gather_i32(src: Int, ids: List[Int]) -> List[Int32]:
     var picked = List[Int32](length=len(ids), fill=0)
     var source = _I32P(unsafe_from_address=src)
     for i in range(len(ids)):  # native data loop (one model's series: a block's flags, once per adoption)
-        picked[i] = source[ids[i]]
+        picked[i] = source[unsafe_offset=ids[i]]
     return picked^
 
 
@@ -922,15 +922,15 @@ def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: Auto
         var handles_at = handles.unsafe_ptr()
         var errors_at = errors.unsafe_ptr()
         var failed_at = failed.unsafe_ptr()
-        var search_at = UnsafePointer(to=search)
+        var search_at = Pointer(to=search)
 
         def task(g: Int) {imm handles_at, imm errors_at, imm failed_at, imm search_at, imm route, imm arima, imm y,
                            imm maxiter, imm method}:
             try:
-                handles_at[g] = _fit_model(route, arima, y, search_at[], g, maxiter, method)
+                handles_at[unsafe_offset=g] = _fit_model(route, arima, y, search_at[], g, maxiter, method)
             except error:
-                failed_at[g] = 1
-                errors_at[g] = String(error)
+                failed_at[unsafe_offset=g] = 1
+                errors_at[unsafe_offset=g] = String(error)
 
         if _split_units(groups, search.batch):
             # the models' series together are the batch; a model whose fit the search kept is a copy and one filter pass
@@ -973,7 +973,7 @@ def _predict_model(route: DeviceRoute, arima: MemberRef, group: AutoArimaGroup, 
     var target = _F32P(unsafe_from_address=dst)
     var source = _F32P(unsafe_from_address=Int(part.unsafe_ptr()))
     for i in range(rows):  # native data loop (one model's series: one row copy each)
-        unsafe_memcpy(dest=target + group.ids[i] * steps, src=source + i * steps, count=steps)
+        unsafe_memcpy(dest=target.unsafe_offset(group.ids[i] * steps), src=source.unsafe_offset(i * steps), count=steps)
     _ = len(part)
 
 
@@ -990,16 +990,16 @@ def autoarima_predict_run(route: DeviceRoute, arima: MemberRef, search: AutoArim
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var errors_at = errors.unsafe_ptr()
         var failed_at = failed.unsafe_ptr()
-        var search_at = UnsafePointer(to=search)
+        var search_at = Pointer(to=search)
         var handles_at = handles.unsafe_ptr()
 
         def task(g: Int) {imm errors_at, imm failed_at, imm search_at, imm handles_at, imm route, imm arima, imm dst,
                            imm start, imm steps, imm span}:
             try:
-                _predict_model(route, arima, search_at[].groups[g], handles_at[g], dst, start, steps, span)
+                _predict_model(route, arima, search_at[].groups[g], handles_at[unsafe_offset=g], dst, start, steps, span)
             except error:
-                failed_at[g] = 1
-                errors_at[g] = String(error)
+                failed_at[unsafe_offset=g] = 1
+                errors_at[unsafe_offset=g] = String(error)
 
         if _split_units(groups, search.batch):
             # a filter pass over the training series, then the steps

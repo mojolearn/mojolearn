@@ -1162,11 +1162,11 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
             var n = fi * fo + (fo if spec.arg1[i] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(fi))
+            _init_uniform(ex, P.unsafe_offset(off), n, off, seed, model_fan_in_bound(fi))
         elif k == LAYER_LAYER_NORM:
             var w = spec.in_width[i]
-            _fill(ex, P + off, w, Float32(1))
-            _fill(ex, P + off + w, w, Float32(0))
+            _fill(ex, P.unsafe_offset(off), w, Float32(1))
+            _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
         elif k == LAYER_CONV2D:
             # fan_in = C / groups kh kw, the weight's second dimension times the window; the bias from the same
             # draw with the same bound, as PyTorch's _ConvNd.reset_parameters
@@ -1174,14 +1174,14 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
             var ks = spec.arg1[i]
             var c = conv_in_per_group(spec, i)
             var n = oc * c * ks * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(c * ks * ks))
+            _init_uniform(ex, P.unsafe_offset(off), n, off, seed, model_fan_in_bound(c * ks * ks))
         elif k == LAYER_CONV1D:
             # conv2d's rule over a length-ks window
             var oc = spec.arg0[i]
             var ks = spec.arg1[i]
             var c = conv_in_per_group(spec, i)
             var n = oc * c * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(c * ks))
+            _init_uniform(ex, P.unsafe_offset(off), n, off, seed, model_fan_in_bound(c * ks))
         elif is_block(k) and off >= 0 and is_nn_block_kind(k):
             # p090n-blocks: a block kind's packed weights, gaps zero, each piece by its block's rule
             nbk_init(ex, k, spec.xargs, i, spec.in_shape[i], P, off, seed)
@@ -1194,16 +1194,16 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
                 if bounds[j] == BLOCK_INIT_S4D:
                     # Mamba's S4D-real A_log: log(1) .. log(state) along each row
                     var sa = Args()
-                    sa.p0 = P + o
+                    sa.p0 = P.unsafe_offset(o)
                     sa.i0 = spec.xargs[SPEC2_ARGS * i]
                     ex.launch[OP_SSM_S4D_INIT](sa, sizes[j])
                 elif bounds[j] == BLOCK_INIT_NORMAL:
                     # lane w640 (S5): PyTorch's nn.Embedding weight, N(0, 1)
-                    _init_normal(ex, P + o, sizes[j], o, seed, Float32(1))
+                    _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, Float32(1))
                 elif bounds[j] < Float32(0):
-                    _fill(ex, P + o, sizes[j], -bounds[j] - Float32(1))
+                    _fill(ex, P.unsafe_offset(o), sizes[j], -bounds[j] - Float32(1))
                 else:
-                    _init_uniform(ex, P + o, sizes[j], o, seed, bounds[j])
+                    _init_uniform(ex, P.unsafe_offset(o), sizes[j], o, seed, bounds[j])
                 o += sizes[j]
 
 
@@ -1212,8 +1212,8 @@ def _param[E: Exec](
 ) raises -> Tensor:
     # Training: the gradient lands straight in its slot of Gr (variable_into).
     if train:
-        return tape.variable_into(ex, P + off, Gr + off, rows, cols)
-    return tape.variable(ex, P + off, rows, cols, False)
+        return tape.variable_into(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), rows, cols)
+    return tape.variable(ex, P.unsafe_offset(off), rows, cols, False)
 
 
 def model_forward[E: Exec](
@@ -1752,7 +1752,7 @@ def model_half_round_params[E: Exec, T: _ForwardTopology](mut ex: E, P: FP, topo
     """fp16-infer-2: the float16-compute layers' weights and biases of executor block P rounded to binary16 in
     place, one launch a layer (the plan's parameter ranges). Norms keep float32 affine parameters and statistics."""
     for j in range(topology.half_ranges()):  # driver-loop: over the float16-compute layers' parameter ranges
-        var at = P + topology.half_range_offset(j)
+        var at = P.unsafe_offset(topology.half_range_offset(j))
         _half_round_into(ex, at, at, topology.half_range_count(j))
 
 
@@ -2280,7 +2280,7 @@ def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, tar
     if Y.count() != N or Y.kind != CAST_KIND_FLOAT or Y.itemsize != 4 or not Y.is_c_order():
         raise Error("model step: the class indices must be N C-contiguous float32 values")
     var oh = Args()
-    oh.p2 = dY + N * TW  # the flag word
+    oh.p2 = dY.unsafe_offset(N * TW)  # the flag word
     oh.i0 = TW
     oh.i2 = 2 if target == TARGET_CODE_VALUES else O
     if ignore_on and TW == 1:
@@ -2578,7 +2578,7 @@ comptime SESSION_WORDS = 5
 # the device buffers a session holds in the store (SESSION_P .. SESSION_W); the AmpSession is the store's host record
 comptime SESSION_BUFFERS = 4
 
-comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
+comptime IP64 = Pointer[Int64, MutUntrackedOrigin]
 
 
 def _f32_word(v: Float32) -> Int64:
@@ -2631,7 +2631,7 @@ def model_fit_state[E: Exec](
 
     `Wio` (lane stream-fits): the address of the third optimizer state buffer (n_params float32, `optimizer_w_`)
     when the optimizer keeps one (autograd/nn_optim.mojo nn_opt_keeps_third: centered RMSprop), else 0."""
-    if plan != 0 or (resume and St[FS_ARRAY_BATCH] != 0):
+    if plan != 0 or (resume and St[unsafe_offset=FS_ARRAY_BATCH] != 0):
         return _dispatch_planned_fit_state[E](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation, codes_dev,
             lengths, target_lengths, loop_words, Wio, plan)
@@ -2671,7 +2671,7 @@ def model_fit_state_source[E: Exec](
     (one compare; a source fit without devices runs the instance it ran before). Each batch the source gives rank 0
     is split into the array fit's logical shards (THE DEVICE-COUNT RULE); ranks 1.. receive their shard rows from
     rank 0 device to device."""
-    var address = Int(UnsafePointer(to=stream))
+    var address = Int(Pointer(to=stream))
     if plan != 0:
         return _dispatch_planned_fit_state[E, True, False](
             ex, spec, cfg_in, CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1), stream.n, Pio, curve,
@@ -2967,7 +2967,7 @@ def fit_replica_set_release[E: Exec](mut ex: E, mut set: FitReplicaSet) raises:
         return
     ex.sync()
     for r in range(len(set.reps)):  # driver-loop: over the set's replica devices (release, once)
-        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=set.reps[r].exec)
+        var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=set.reps[r].exec)
         rex[].sync()
         if set.reps[r].rt != 0:
             set.reps[r].blocks.release(rex[])  # lane driver-gaps: the rank's block-kind runtime
@@ -3008,20 +3008,20 @@ def _fit_set_place[E: Exec](
         nbk_kernels_place(ex, spec.kinds)  # audit-driver: rank 0's context (its shards run beside the replicas')
         var rp = rebind[_RepP](set.reps.unsafe_ptr())
         for r in range(len(set.reps)):  # driver-loop: over the plan's replica devices (their runtimes, once)
-            var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[r].exec)
+            var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=rp[unsafe_offset=r].exec)
             nbk_kernels_place(rex[], spec.kinds)  # audit-driver: this rank's context
-            nbk_runtime_setup(rp[r].blocks, rex[], spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
-            rp[r].rt = Int(MutPointer(to=rp[r].blocks))
-            rp[r].topology.set_blocks(rp[r].rt)
+            nbk_runtime_setup(rp[unsafe_offset=r].blocks, rex[], spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
+            rp[unsafe_offset=r].rt = Int(MutPointer(to=rp[unsafe_offset=r].blocks))
+            rp[unsafe_offset=r].topology.set_blocks(rp[unsafe_offset=r].rt)
             if graph != 0:
-                nbk_graph_input(rp[r].rt, graph)
+                nbk_graph_input(rp[unsafe_offset=r].rt, graph)
             rex[].sync()
     set.Gs0 = ex.alloc(np_ + 1)
     for r in range(len(set.reps)):  # driver-loop: over the plan's replica devices (placement, once)
         set.inc.append(ex.alloc(np_ + 1))
     set.fails = List[String](length=1 + len(set.reps), fill=String())
     set.placed = True
-    set.rank0 = Int(UnsafePointer(to=ex))
+    set.rank0 = Int(Pointer(to=ex))
     set.n_params = np_
     set.rows = bs
     set.width = D
@@ -3045,7 +3045,7 @@ def _fit_replicas_place[E: Exec](
     batch, so a replica holds only its parameters and one shard's rows (bs words a row of inputs, targets and
     lengths), filled from rank 0 before each wave (`_fit_shard_waves`); no epoch copy, no row order."""
     for r in range(len(replicas)):  # driver-loop: over the plan's replica devices (placement, once a fit)
-        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=replicas[r])
+        var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=replicas[r])
         var rep = _FitReplica(replicas[r], spec)
         if token:
             rep.topology.stop = spec.n_layers() - 1
@@ -3090,23 +3090,23 @@ def _fit_replicas_epoch[E: Exec](
     seed and the epoch, the epoch copy, the lengths in the epoch's order) on its own device: the same words."""
     var rp = rebind[_RepP](reps.unsafe_ptr())
     for r in range(len(reps)):  # driver-loop: over the plan's replica devices
-        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[r].exec)
+        var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=rp[unsafe_offset=r].exec)
         if cfg.shuffle:
-            rex[].launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(cfg.seed, epoch), rp[r].didx), N)
+            rex[].launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(cfg.seed, epoch), rp[unsafe_offset=r].didx), N)
         elif e == 0:
             var ia = Args()
-            ia.p0 = rp[r].didx
+            ia.p0 = rp[unsafe_offset=r].didx
             rex[].launch[OP_SEQ_IOTA](ia, N)
         if cfg.shuffle or e == 0:
             if epoch_gather:
-                gather_epoch(rex[], rp[r].dX, rp[r].dY, rp[r].didx, N, D, SW, rp[r].Xp, rp[r].Yp)
+                gather_epoch(rex[], rp[unsafe_offset=r].dX, rp[unsafe_offset=r].dY, rp[unsafe_offset=r].didx, N, D, SW, rp[unsafe_offset=r].Xp, rp[unsafe_offset=r].Yp)
             if has_lens:
                 var gl = Args()
-                gl.p0 = rp[r].dLen
-                gl.p1 = rp[r].didx
-                gl.p2 = rp[r].Lp
-                gl.p3 = rp[r].dLen
-                gl.p4 = rp[r].Lp
+                gl.p0 = rp[unsafe_offset=r].dLen
+                gl.p1 = rp[unsafe_offset=r].didx
+                gl.p2 = rp[unsafe_offset=r].Lp
+                gl.p3 = rp[unsafe_offset=r].dLen
+                gl.p4 = rp[unsafe_offset=r].Lp
                 gl.i0 = N
                 gl.i1 = 1
                 gl.i2 = 0
@@ -3123,11 +3123,11 @@ def _fit_shard_rows[E: Exec](
     var ys = r[].yb
     var codes = r[].yc
     if epoch_gather:
-        xs = r[].Xp + at * D
+        xs = r[].Xp.unsafe_offset(at * D)
         if expand:
-            codes = r[].Yp + at
+            codes = r[].Yp.unsafe_offset(at)
         else:
-            ys = r[].Yp + at * TW
+            ys = r[].Yp.unsafe_offset(at * TW)
     else:
         var gx = Args()
         gx.p0 = r[].dX
@@ -3190,12 +3190,12 @@ def _fit_shard_waves[E: Exec](
     _fill(ex, curve_word, 1, Float32(0))
     var Gs0 = set.Gs0
     var devices = 1 + len(set.reps)
-    var exp = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=ex)))
-    var tp = UnsafePointer[Tape, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=tape)))
-    var top = UnsafePointer[_ModelForwardTopology, MutUntrackedOrigin](
-        unsafe_from_address=Int(UnsafePointer(to=topology)))
-    var sp = UnsafePointer[ModelSpec, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=spec)))
-    var cp = UnsafePointer[FitConfig, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=cfg)))
+    var exp = Pointer[E, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=ex)))
+    var tp = Pointer[Tape, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=tape)))
+    var top = Pointer[_ModelForwardTopology, MutUntrackedOrigin](
+        unsafe_from_address=Int(Pointer(to=topology)))
+    var sp = Pointer[ModelSpec, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=spec)))
+    var cp = Pointer[FitConfig, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=cfg)))
     var rp = rebind[_RepP](set.reps.unsafe_ptr())
     var ctc_t = ctc_dims[0]
     var ctc_c = ctc_dims[1]
@@ -3206,7 +3206,7 @@ def _fit_shard_waves[E: Exec](
     while base < shards:  # driver-loop: over the fixed logical shard waves
         var active = min(devices, shards - base)
         for rank in range(active):  # driver-loop: over the wave's ranks (clear their failure words)
-            fails[rank] = String()
+            fails[unsafe_offset=rank] = String()
         if from_rank0:
             # lane driver-gaps: each replica of the wave receives its shard's rows from rank 0 (the batch rank 0
             # read: a source's upload, a step's caller rows), device to device; the copy drains rank 0's queue, which
@@ -3215,11 +3215,11 @@ def _fit_shard_waves[E: Exec](
                 var s = base + rank
                 var lo = B * s // shards
                 var hi = B * (s + 1) // shards
-                var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[rank - 1].exec)
-                fit_peer_copy(ex, xb + lo * D, rex[], rp[rank - 1].xb, (hi - lo) * D)
-                fit_peer_copy(ex, yb + lo * TW, rex[], rp[rank - 1].yb, (hi - lo) * TW)
+                var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=rp[unsafe_offset=rank - 1].exec)
+                fit_peer_copy(ex, xb.unsafe_offset(lo * D), rex[], rp[unsafe_offset=rank - 1].xb, (hi - lo) * D)
+                fit_peer_copy(ex, yb.unsafe_offset(lo * TW), rex[], rp[unsafe_offset=rank - 1].yb, (hi - lo) * TW)
                 if has_lens:
-                    fit_peer_copy(ex, lens0 + lo, rex[], rp[rank - 1].Lp, hi - lo)
+                    fit_peer_copy(ex, lens0.unsafe_offset(lo), rex[], rp[unsafe_offset=rank - 1].Lp, hi - lo)
 
         def task(rank: Int) {imm exp, imm tp, imm top, imm sp, imm cp, imm rp, imm fails, imm base, imm shards,
                              imm B, imm D, imm TW, imm SW, imm np_, imm step, imm L, imm token, imm ctc,
@@ -3234,10 +3234,10 @@ def _fit_shard_waves[E: Exec](
                 if rank == 0:
                     var blens = Optional[FP]()
                     if has_lens:
-                        blens = Optional[FP](lens0 + lo)
-                    _fit_batch_backward[E, False, _ModelForwardTopology](tp[], exp[], sp[], cp[], P, Gs0, xb + lo * D, yb + lo * TW,
+                        blens = Optional[FP](lens0.unsafe_offset(lo))
+                    _fit_batch_backward[E, False, _ModelForwardTopology](tp[], exp[], sp[], cp[], P, Gs0, xb.unsafe_offset(lo * D), yb.unsafe_offset(lo * TW),
                                                   hi - lo, D, TW, blens, key, top[], token, ctc, dims,
-                                                  Gs0 + np_, Gs0 + np_, rt0, scratch0)
+                                                  Gs0.unsafe_offset(np_), Gs0.unsafe_offset(np_), rt0, scratch0)
                     if rt0 != 0:
                         # lane driver-gaps: a tied head's gradient into this shard's (rank 0's runtime)
                         MutPointer[BlockKindRuntime, MutUntrackedOrigin](unsafe_from_address=rt0)[].fold_ties(
@@ -3248,8 +3248,8 @@ def _fit_shard_waves[E: Exec](
                     if devices > 1:
                         exp[].sync()
                 else:
-                    var r = rp + (rank - 1)
-                    var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=r[].exec)
+                    var r = rp.unsafe_offset(rank - 1)
+                    var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=r[].exec)
                     var blens = Optional[FP]()
                     var rows = (r[].xb, r[].yb)  # from_rank0: the shard's rows, copied before the wave
                     if from_rank0:
@@ -3258,16 +3258,16 @@ def _fit_shard_waves[E: Exec](
                     else:
                         rows = _fit_shard_rows(rex[], r, off + lo, hi - lo, D, SW, TW, epoch_gather, expand)
                         if has_lens:
-                            blens = Optional[FP](r[].Lp + off + lo)
+                            blens = Optional[FP](r[].Lp.unsafe_offset(off).unsafe_offset(lo))
                     var rscratch = r[].blocks.scratch_address() if r[].rt != 0 else 0
                     _fit_batch_backward[E, False, _ModelForwardTopology](r[].tape, rex[], sp[], cp[], r[].P, r[].Gs, rows[0], rows[1],
                                                   hi - lo, D, TW, blens, key, r[].topology, token, ctc, dims,
-                                                  r[].Gs + np_, r[].Gs + np_, r[].rt, rscratch)
+                                                  r[].Gs.unsafe_offset(np_), r[].Gs.unsafe_offset(np_), r[].rt, rscratch)
                     if r[].rt != 0:
                         r[].blocks.fold_ties(rex[], r[].Gs)  # lane driver-gaps: the rank's own tied head
                     rex[].sync()
             except err:
-                fails[rank] = String(err)
+                fails[unsafe_offset=rank] = String(err)
 
         if active == 1:
             task(0)
@@ -3280,7 +3280,7 @@ def _fit_shard_waves[E: Exec](
             # the running statistics of logical shard 0 (rank 0 ran it in this wave and no other shard yet)
             var so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
-                _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
+                _copy(ex, Sv.unsafe_offset(so), P.unsafe_offset(ranges[2 * r]), ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
         for rank in range(active):  # driver-loop: the fixed logical fold, ascending shard order
             var s = base + rank
@@ -3288,8 +3288,8 @@ def _fit_shard_waves[E: Exec](
             var w = fold.weight[E](Float32(rows)) if mean else Float32(1)
             var src = Gs0
             if rank > 0:
-                var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[rank - 1].exec)
-                fit_peer_copy(rex[], rp[rank - 1].Gs, ex, set.inc[rank - 1], np_ + 1)
+                var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=rp[unsafe_offset=rank - 1].exec)
+                fit_peer_copy(rex[], rp[unsafe_offset=rank - 1].Gs, ex, set.inc[rank - 1], np_ + 1)
                 src = set.inc[rank - 1]
             if w != Float32(1):
                 var sa = Args()
@@ -3301,7 +3301,7 @@ def _fit_shard_waves[E: Exec](
             acc.p1 = Gr
             ex.launch[OP_AG_ACCUMULATE](acc, np_)
             var cw = Args()
-            cw.p0 = src + np_
+            cw.p0 = src.unsafe_offset(np_)
             cw.p1 = curve_word
             ex.launch[OP_AG_ACCUMULATE](cw, 1)
         _ = len(set.fails)
@@ -3329,29 +3329,29 @@ def _fit_period_checkpoint[E: Exec](
     if resume and start > 0:
         unsafe_memcpy(dest=curve, src=curve_prev, count=start)
     if n_done > 0:
-        ex.download(curve + start, dcurve, n_done)
-    St[FS_VALID] = 1
-    St[FS_EPOCH] = Int64(epoch)
-    St[FS_STEP] = Int64(step)
-    St[FS_STALL] = Int64(0 if validated else monitor.stall)
-    St[FS_BEST] = bitcast[DType.int64](Float64(1.0e308) if validated else monitor.best)
-    St[FS_PW1] = _f32_word(st.pw1)
-    St[FS_PW2] = _f32_word(st.pw2)
-    St[FS_MU] = _f32_word(st.mu_prod)
-    St[FS_OPT] = Int64(cfg.opt.kind)
-    St[FS_NPARAMS] = Int64(np_)
-    St[FS_SEED_LO] = Int64(cfg.seed & UInt64(0xFFFFFFFF))
-    St[FS_SEED_HI] = Int64(cfg.seed >> 32)
-    St[FS_PL_LR] = bitcast[DType.int64](plateau.lr) if plateau_on else Int64(0)
-    St[FS_PL_BEST] = bitcast[DType.int64](plateau.best) if plateau_on else Int64(0)
-    St[FS_PL_BAD] = Int64(plateau.bad) if plateau_on else Int64(0)
-    St[FS_PL_COOL] = Int64(plateau.cool) if plateau_on else Int64(0)
-    source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
-    St[FS_ARRAY_BATCH] = Int64(next_batch)
-    St[FS_ARRAY_PART] = _f32_word(part) if next_batch > 0 else Int64(0)
-    St[FS_ARRAY_SHARDS] = Int64(L)
-    var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
-    var hook = UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=pp[].hook)
+        ex.download(curve.unsafe_offset(start), dcurve, n_done)
+    St[unsafe_offset=FS_VALID] = 1
+    St[unsafe_offset=FS_EPOCH] = Int64(epoch)
+    St[unsafe_offset=FS_STEP] = Int64(step)
+    St[unsafe_offset=FS_STALL] = Int64(0 if validated else monitor.stall)
+    St[unsafe_offset=FS_BEST] = bitcast[DType.int64](Float64(1.0e308) if validated else monitor.best)
+    St[unsafe_offset=FS_PW1] = _f32_word(st.pw1)
+    St[unsafe_offset=FS_PW2] = _f32_word(st.pw2)
+    St[unsafe_offset=FS_MU] = _f32_word(st.mu_prod)
+    St[unsafe_offset=FS_OPT] = Int64(cfg.opt.kind)
+    St[unsafe_offset=FS_NPARAMS] = Int64(np_)
+    St[unsafe_offset=FS_SEED_LO] = Int64(cfg.seed & UInt64(0xFFFFFFFF))
+    St[unsafe_offset=FS_SEED_HI] = Int64(cfg.seed >> 32)
+    St[unsafe_offset=FS_PL_LR] = bitcast[DType.int64](plateau.lr) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_PL_BEST] = bitcast[DType.int64](plateau.best) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_PL_BAD] = Int64(plateau.bad) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_PL_COOL] = Int64(plateau.cool) if plateau_on else Int64(0)
+    source_part_store(ProgramTrainingSource(), St.unsafe_offset(FS_SOURCE))
+    St[unsafe_offset=FS_ARRAY_BATCH] = Int64(next_batch)
+    St[unsafe_offset=FS_ARRAY_PART] = _f32_word(part) if next_batch > 0 else Int64(0)
+    St[unsafe_offset=FS_ARRAY_SHARDS] = Int64(L)
+    var pp = Pointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+    var hook = Pointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=pp[].hook)
     hook[].n_run = start + n_done
     fit_checkpoint_call(pp[].hook)
 
@@ -3364,8 +3364,8 @@ def _fit_opt_skip(St: IP64, resume: Bool, counted: Int) -> Int:
     accumulation_steps counts its position anew). Once a call, host words."""
     if not resume:
         return 0
-    var w3 = Int(St[FS_AMP + 3])
-    var skip = counted - w3 if (Int(St[FS_AMP]) & AMP_PART_TAKEN) != 0 else w3
+    var w3 = Int(St[unsafe_offset=FS_AMP + 3])
+    var skip = counted - w3 if (Int(St[unsafe_offset=FS_AMP]) & AMP_PART_TAKEN) != 0 else w3
     return max(0, min(skip, counted))
 
 
@@ -3375,11 +3375,11 @@ def _fit_taken_store(St: IP64, taken: Int, skip: Int):
     never skipped keeps its words 0, as before). The scaler's own words (AMP_PART_SCALER, the scale, the tracker) are
     the caller's. Host words, once a call (and once a periodic checkpoint)."""
     if skip > 0:
-        St[FS_AMP] = St[FS_AMP] | Int64(AMP_PART_TAKEN)
-        St[FS_AMP + 3] = Int64(taken)
+        St[unsafe_offset=FS_AMP] = St[unsafe_offset=FS_AMP] | Int64(AMP_PART_TAKEN)
+        St[unsafe_offset=FS_AMP + 3] = Int64(taken)
     else:
-        St[FS_AMP] = St[FS_AMP] & Int64(AMP_PART_SCALER)
-        St[FS_AMP + 3] = 0
+        St[unsafe_offset=FS_AMP] = St[unsafe_offset=FS_AMP] & Int64(AMP_PART_SCALER)
+        St[unsafe_offset=FS_AMP + 3] = 0
 
 
 def model_amp_state_write(St: IP64, cw: List[Float32]):
@@ -3387,13 +3387,13 @@ def model_amp_state_write(St: IP64, cw: List[Float32]):
     training state, at a scaled fit's end (amp-fix: also the store's settle of a device training session, which keeps
     the cell on the device between steps, sequence/model_train_session_device.mojo): the products, the scale, the
     tracker and the optimizer's TRUE step count (the cell's taken count, AMP_PART_TAKEN). One body."""
-    St[FS_PW1] = _f32_word(cw[AMP_CELL_PW1])
-    St[FS_PW2] = _f32_word(cw[AMP_CELL_PW2])
-    St[FS_MU] = _f32_word(cw[AMP_CELL_MU])  # lane mixed-precision2: NAdam's product of the taken steps
-    St[FS_AMP] = Int64(AMP_PART_SCALER | AMP_PART_TAKEN)
-    St[FS_AMP + 1] = _f32_word(cw[AMP_CELL_SCALE])
-    St[FS_AMP + 2] = Int64(amp_word_int(cw, AMP_CELL_TRACKER))
-    St[FS_AMP + 3] = Int64(amp_word_int(cw, AMP_CELL_TAKEN))
+    St[unsafe_offset=FS_PW1] = _f32_word(cw[AMP_CELL_PW1])
+    St[unsafe_offset=FS_PW2] = _f32_word(cw[AMP_CELL_PW2])
+    St[unsafe_offset=FS_MU] = _f32_word(cw[AMP_CELL_MU])  # lane mixed-precision2: NAdam's product of the taken steps
+    St[unsafe_offset=FS_AMP] = Int64(AMP_PART_SCALER | AMP_PART_TAKEN)
+    St[unsafe_offset=FS_AMP + 1] = _f32_word(cw[AMP_CELL_SCALE])
+    St[unsafe_offset=FS_AMP + 2] = Int64(amp_word_int(cw, AMP_CELL_TRACKER))
+    St[unsafe_offset=FS_AMP + 3] = Int64(amp_word_int(cw, AMP_CELL_TAKEN))
 
 
 @always_inline
@@ -3590,7 +3590,7 @@ def _model_fit_state[
     uninterrupted run with the old L. This is DistributedProgram's rule (autograd/distributed_program.mojo: logical
     microbatches never depend on GPU count).
     """
-    var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
+    var stream = Pointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
     var cfg = cfg_in.copy()
     var start = 0
     var step = 0
@@ -3602,26 +3602,26 @@ def _model_fit_state[
     if resume:
         if cfg.init:
             raise Error("model fit: resuming continues from the saved parameters (init must be 0)")
-        if St[FS_VALID] != 1 or Int(St[FS_OPT]) != cfg.opt.kind or Int(St[FS_NPARAMS]) != spec.n_params:
+        if St[unsafe_offset=FS_VALID] != 1 or Int(St[unsafe_offset=FS_OPT]) != cfg.opt.kind or Int(St[unsafe_offset=FS_NPARAMS]) != spec.n_params:
             # AGENTS.md part 2: a refusal names the supported alternative (lane audit-o2): a model that has
             # parameters but no fit of its own (load_state_dict, params_) trains them with a fresh optimizer through
             # fit without resume, which starts from them
             raise Error("model fit: resume needs the training state of an earlier fit of this model "
                         + "with the same optimizer; to train the current parameters with a fresh optimizer state, "
                         + "fit without resume")
-        start = Int(St[FS_EPOCH])
-        step = Int(St[FS_STEP])
-        monitor = EpochMonitor.resumed(Float64(cfg.tol), cfg.patience, bitcast[DType.float64](St[FS_BEST]),
-                                       Int(St[FS_STALL]))
-        st.pw1 = _word_f32(St[FS_PW1])
-        st.pw2 = _word_f32(St[FS_PW2])
-        st.mu_prod = _word_f32(St[FS_MU])
-        cfg.seed = (UInt64(St[FS_SEED_HI]) << 32) | UInt64(St[FS_SEED_LO])
-        if St[FS_PL_LR] != 0:
-            plateau.lr = bitcast[DType.float64](St[FS_PL_LR])
-            plateau.best = bitcast[DType.float64](St[FS_PL_BEST])
-            plateau.bad = Int(St[FS_PL_BAD])
-            plateau.cool = Int(St[FS_PL_COOL])
+        start = Int(St[unsafe_offset=FS_EPOCH])
+        step = Int(St[unsafe_offset=FS_STEP])
+        monitor = EpochMonitor.resumed(Float64(cfg.tol), cfg.patience, bitcast[DType.float64](St[unsafe_offset=FS_BEST]),
+                                       Int(St[unsafe_offset=FS_STALL]))
+        st.pw1 = _word_f32(St[unsafe_offset=FS_PW1])
+        st.pw2 = _word_f32(St[unsafe_offset=FS_PW2])
+        st.mu_prod = _word_f32(St[unsafe_offset=FS_MU])
+        cfg.seed = (UInt64(St[unsafe_offset=FS_SEED_HI]) << 32) | UInt64(St[unsafe_offset=FS_SEED_LO])
+        if St[unsafe_offset=FS_PL_LR] != 0:
+            plateau.lr = bitcast[DType.float64](St[unsafe_offset=FS_PL_LR])
+            plateau.best = bitcast[DType.float64](St[unsafe_offset=FS_PL_BEST])
+            plateau.bad = Int(St[unsafe_offset=FS_PL_BAD])
+            plateau.cool = Int(St[unsafe_offset=FS_PL_COOL])
         if start < 0 or step < 0 or start + cfg.epochs >= MODEL_MAX_ROWS:
             raise Error("model fit: the saved epoch and step counters are out of range")
     # lane dist-train: the planned instance's words (THE FIT PLAN), read once a fit; 0 for every other instance
@@ -3631,7 +3631,7 @@ def _model_fit_state[
     var part_carry = Float32(0)
     comptime if planned:
         if plan != 0:
-            var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+            var pp = Pointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
             plan_shards = pp[].logical_shards
             plan_every = pp[].every
             if plan_shards < 0 or plan_every < 0 or (plan_shards == 0 and len(pp[].replicas) > 0):
@@ -3648,8 +3648,8 @@ def _model_fit_state[
                                 + "training step takes devices and logical_shards")
         comptime if not streamed and not stepped:
             if resume:
-                start_batch = Int(St[FS_ARRAY_BATCH])
-                part_carry = _word_f32(St[FS_ARRAY_PART])
+                start_batch = Int(St[unsafe_offset=FS_ARRAY_BATCH])
+                part_carry = _word_f32(St[unsafe_offset=FS_ARRAY_PART])
                 if start_batch < 0:
                     raise Error("model fit: the saved batch position is out of range")
     check_fit(spec, cfg, N)
@@ -3876,7 +3876,7 @@ def _model_fit_state[
                 raise Error("model fit: y must have " + String(O) + " outputs per row")
             upload_cast(ex, dY, Y)
     # lane p090n-resident: the session's parameters in place (lane p090n-bytelm2: for every layer kind and column)
-    var P = FP(unsafe_from_address=sess[SESSION_P]) if on_session else ex.alloc(np_)
+    var P = FP(unsafe_from_address=sess[unsafe_offset=SESSION_P]) if on_session else ex.alloc(np_)
     if cfg.init:
         model_init_params(ex, spec, P, cfg.seed)
     elif not on_session:
@@ -3895,9 +3895,9 @@ def _model_fit_state[
         Sv = ex.alloc(n_state)
         _fill(ex, Gr, np_, Float32(0))
     # lane p090n-resident: the session's optimizer buffers in place (s3 only when the optimizer keeps it)
-    var s1 = FP(unsafe_from_address=sess[SESSION_M]) if session_opt else ex.alloc(np_)
-    var s2 = FP(unsafe_from_address=sess[SESSION_V]) if session_opt else ex.alloc(np_)
-    var s3 = FP(unsafe_from_address=sess[SESSION_W]) if (session_opt and three) else ex.alloc(np_)
+    var s1 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_M]) if session_opt else ex.alloc(np_)
+    var s2 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_V]) if session_opt else ex.alloc(np_)
+    var s3 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_W]) if (session_opt and three) else ex.alloc(np_)
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
@@ -4151,7 +4151,7 @@ def _model_fit_state[
     comptime if T.AMP:
         # (the refusals ran in _dispatch_fit_state, which chose this instance)
         if on_session:
-            amp_session = sess[SESSION_A]
+            amp_session = sess[unsafe_offset=SESSION_A]
         if cfg.amp.scaler:
             comptime if grouped:
                 amp_cell_n = amp_cell_words(cfg.groups.groups())
@@ -4164,9 +4164,9 @@ def _model_fit_state[
             if not live:
                 var scale = cfg.amp.init_scale
                 var tracker = 0
-                if resume and (Int(St[FS_AMP]) & AMP_PART_SCALER) != 0:
-                    scale = _word_f32(St[FS_AMP + 1])
-                    tracker = Int(St[FS_AMP + 2])
+                if resume and (Int(St[unsafe_offset=FS_AMP]) & AMP_PART_SCALER) != 0:
+                    scale = _word_f32(St[unsafe_offset=FS_AMP + 1])
+                    tracker = Int(St[unsafe_offset=FS_AMP + 2])
                 # the optimizer steps taken before this call: those counted (rate_first - 1) less the skipped ones
                 # (amp-fix: opt_skip, from either form of the state); FS_PW1 / FS_PW2 already hold the products of
                 # the taken ones (a scaled fit wrote them); each group's from the true count (pg_state)
@@ -4230,7 +4230,7 @@ def _model_fit_state[
     comptime if stepped:
         if step_classes:
             # lane care-2-neural: the class-index flag word, read by this sync (no wait added)
-            ex.download_async(FP(unsafe_from_address=Int(word.unsafe_ptr())), dY + N * TW, 1)
+            ex.download_async(FP(unsafe_from_address=Int(word.unsafe_ptr())), dY.unsafe_offset(N * TW), 1)
     ex.sync()
     comptime if stepped:
         if step_classes:
@@ -4240,7 +4240,7 @@ def _model_fit_state[
     # lane driver-gaps: the call's per-device state (FitReplicaSet: the replicas, rank 0's shard gradient and landing
     # buffers, the failure words), or the training session's kept one (the plan's `held`), reached through `rset`
     var own_set = FitReplicaSet()
-    var rset = UnsafePointer[FitReplicaSet, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=own_set)))
+    var rset = Pointer[FitReplicaSet, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=own_set)))
     var kept_set = False  # the set is the session's: it stays placed after the call
     var moved = True  # audit-dist: the batch stepped the optimizer (accumulation_steps > 1: only a group's last)
     var part_dev = dummy_ptr()  # the resumed epoch's partial curve sum, one word
@@ -4276,17 +4276,17 @@ def _model_fit_state[
             if cfg.token_ignore:
                 raise Error("ValueError: Sequential.fit(devices=): token_cross_entropy with ignore_index is a mean "
                             + "over a shard's valid tokens, not its rows; fit without devices")
-            var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+            var pp = Pointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
             # lane driver-gaps: a source fit's and a step's replicas receive their rows from rank 0 a wave
             var from_rank0 = False
             comptime if streamed or stepped:
                 from_rank0 = True
             if pp[].held != 0:
                 # the training session's set: placed by its first step (or again when this call's shape differs)
-                rset = UnsafePointer[FitReplicaSet, MutUntrackedOrigin](unsafe_from_address=pp[].held)
+                rset = Pointer[FitReplicaSet, MutUntrackedOrigin](unsafe_from_address=pp[].held)
                 kept_set = True
             if not rset[].holds(spec, len(pp[].replicas), np_, bs, D, TW, plan_shards, has_lens,
-                                Int(UnsafePointer(to=ex))):
+                                Int(Pointer(to=ex))):
                 fit_replica_set_release(ex, rset[])
                 _fit_set_place(ex, rset[], pp[].replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, plan_shards,
                                epoch_gather, expand, has_lens, token, from_rank0, has_blocks, cfg.graph)
@@ -4390,16 +4390,16 @@ def _model_fit_state[
                     # lane p090n-step: the one batch is the caller's rows in their order, the words the fit's
                     # unshuffled batch gathers (lane p090n-resident: batch bi of train_steps is rows [off, off + B),
                     # read in place; off is 0 for one batch)
-                    xb = dX + off * D
-                    yb = dY + off * TW
+                    xb = dX.unsafe_offset(off * D)
+                    yb = dY.unsafe_offset(off * TW)
                     gathered = True
                 var codes_at = yc  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
                 if epoch_gather:
-                    xb = Xp + off * D
+                    xb = Xp.unsafe_offset(off * D)
                     if expand:
-                        codes_at = Yp + off
+                        codes_at = Yp.unsafe_offset(off)
                     else:
-                        yb = Yp + off * TW
+                        yb = Yp.unsafe_offset(off * TW)
                     gathered = True
                 if not gathered:
                     # X and Y rows of the batch in one launch (an expanded fit's codes into yc)
@@ -4426,7 +4426,7 @@ def _model_fit_state[
                     ex.launch[OP_ONE_HOT](bo, B * TW)
             var blens = Optional[FP]()
             if has_lens:
-                blens = Optional[FP](Lp + loff)
+                blens = Optional[FP](Lp.unsafe_offset(loff))
             comptime if T.AMP:
                 # audit-amp: the half Linears' weight images from P before this batch's forward, when a step (or the
                 # call's start) left them behind; apply_gradients runs no forward
@@ -4459,18 +4459,18 @@ def _model_fit_state[
                             # curve words over the batch's rows (their mean for a mean loss, their sum for a sum)
                             stepped_plan = True
                             _fit_shard_waves[E](ex, rset[], tape, rebind[_ModelForwardTopology](topology), spec, cfg,
-                                                P, Gr, Sv, ranges, xb, yb, Lp + loff, off, B, D, TW, SW, np_, step,
-                                                plan_shards, token, ctc, ctc_dims, dloss + jb, False, False,
+                                                P, Gr, Sv, ranges, xb, yb, Lp.unsafe_offset(loff), off, B, D, TW, SW, np_, step,
+                                                plan_shards, token, ctc, ctc_dims, dloss.unsafe_offset(jb), False, False,
                                                 has_lens, True, rt, rules_scratch)
-                            _copy(ex, dstep + jb, dloss + jb, 1)
+                            _copy(ex, dstep.unsafe_offset(jb), dloss.unsafe_offset(jb), 1)
                             if cfg.reduction != REDUCTION_SUM:
                                 var ls = Args()
-                                ls.p0 = dstep + jb
+                                ls.p0 = dstep.unsafe_offset(jb)
                                 ls.f0 = ftz(identical_div(Float32(1), Float32(B)))
                                 ex.launch[OP_SCALE](ls, 1)
                     if not stepped_plan:
                         _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
-                                                        topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
+                                                        topology, token, ctc, ctc_dims, dloss.unsafe_offset(jb), dstep.unsafe_offset(jb), rt,
                                                         rules_scratch, x_grad=x_grad_at)
                     # (lane driver-gaps: the shard waves folded each shard's tied head already)
                     if has_blocks and not stepped_plan:
@@ -4494,20 +4494,20 @@ def _model_fit_state[
                         _fit_shard_waves[E](ex, rset[], tape, rebind[_ModelForwardTopology](topology), spec, cfg, P,
                                             Gr, Sv,
                                             ranges, xb, yb,
-                                            Lp + loff, off, B, D, TW, SW, np_, step, plan_shards, token, ctc,
-                                            ctc_dims, dloss + jb, epoch_gather, expand, has_lens, streamed, rt,
+                                            Lp.unsafe_offset(loff), off, B, D, TW, SW, np_, step, plan_shards, token, ctc,
+                                            ctc_dims, dloss.unsafe_offset(jb), epoch_gather, expand, has_lens, streamed, rt,
                                             rules_scratch)
                     else:
                         _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
-                                                         topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
+                                                         topology, token, ctc, ctc_dims, dloss.unsafe_offset(jb), dloss.unsafe_offset(jb), rt,
                                                          rules_scratch)
                         if has_blocks:
                             blocks.fold_ties(ex, Gr)
                 else:
                     # (lane w600a: a masked or weighted cross_entropy's two curve words at dkept + 2 jb; 0 otherwise)
                     _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
-                                                     topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
-                                                     rules_scratch, Int(dkept + 2 * jb) if kept_curve else 0)
+                                                     topology, token, ctc, ctc_dims, dloss.unsafe_offset(jb), dloss.unsafe_offset(jb), rt,
+                                                     rules_scratch, Int(dkept.unsafe_offset(2 * jb)) if kept_curve else 0)
                     if has_blocks:
                         # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
                         blocks.fold_ties(ex, Gr)
@@ -4521,11 +4521,11 @@ def _model_fit_state[
             comptime if planned:
                 if plan_shards == 0:  # (with shards the waves saved logical shard 0's statistics)
                     for r in range(len(ranges) // 2):  # driver-loop: over state ranges (one a batch-norm layer)
-                        _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
+                        _copy(ex, Sv.unsafe_offset(so), P.unsafe_offset(ranges[2 * r]), ranges[2 * r + 1])
                         so += ranges[2 * r + 1]
             else:
                 for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
-                    _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
+                    _copy(ex, Sv.unsafe_offset(so), P.unsafe_offset(ranges[2 * r]), ranges[2 * r + 1])
                     so += ranges[2 * r + 1]
             var amp_stepped = True  # lane mixed-precision2: an optimizer step ran this batch (the lane's may not)
             if lane.on:
@@ -4567,12 +4567,12 @@ def _model_fit_state[
                             var af_done = False
                             comptime if T.AMP:
                                 if amp_scaled:
-                                    amp_adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1],
+                                    amp_adafactor_update(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), s1.unsafe_offset(off), s2.unsafe_offset(off), tensor[1],
                                                          tensor[2], Float64(rate), Float64(eps), 0.001, 1.0,
                                                          Float64(decay), af_update, af_scales, af_parts, amp_cell)
                                     af_done = True
                             if not af_done:
-                                adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2],
+                                adafactor_update(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), s1.unsafe_offset(off), s2.unsafe_offset(off), tensor[1], tensor[2],
                                                  t_true, Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
                                                  af_update, af_scales, af_parts)
                         comptime if T.AMP:
@@ -4633,12 +4633,12 @@ def _model_fit_state[
                         var af_done = False
                         comptime if T.AMP:
                             if amp_scaled:
-                                amp_adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2],
+                                amp_adafactor_update(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), s1.unsafe_offset(off), s2.unsafe_offset(off), tensor[1], tensor[2],
                                                      Float64(rate), Float64(eps), 0.001, 1.0, Float64(decay),
                                                      af_update, af_scales, af_parts, amp_cell)
                                 af_done = True
                         if not af_done:
-                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_true,
+                            adafactor_update(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), s1.unsafe_offset(off), s2.unsafe_offset(off), tensor[1], tensor[2], t_true,
                                              Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
                                              af_update, af_scales, af_parts)
                     comptime if T.AMP:
@@ -4670,7 +4670,7 @@ def _model_fit_state[
                 blocks.weights_changed(ex)
             so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
-                _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
+                _copy(ex, P.unsafe_offset(ranges[2 * r]), Sv.unsafe_offset(so), ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
             comptime if T.AMP:
                 # lane mixed-precision2: the half Linears' weight images trail the stepped masters, renewed ONCE per
@@ -4689,7 +4689,7 @@ def _model_fit_state[
                 # words, and the fit keeps logical shard 0's (Sv), so no gradient or parameter changes: bits unchanged.
                 if moved:
                     for r in range(len(rset[].reps)):  # driver-loop: over the plan's replica devices
-                        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rset[].reps[r].exec)
+                        var rex = Pointer[E, MutUntrackedOrigin](unsafe_from_address=rset[].reps[r].exec)
                         fit_peer_copy(ex, P, rex[], rset[].reps[r].P, np_)
                         if rset[].reps[r].rt != 0:
                             # lane driver-gaps: the replica's block weights were rewritten (as rank 0's above)
@@ -4732,12 +4732,12 @@ def _model_fit_state[
             # lane w600a: the epoch's kept terms over its kept weights (each batch's two fold words, a (batches, 2)
             # block folded along its rows), the quiet NaN when nothing was kept (nn_mean_over_kept): torch's mean
             # over the epoch's targets that count. One fold and one quotient an epoch, nothing a batch
-            var pairs = epoch_tape.variable(ex, dkept + 2 * first_b, last_b - first_b, 2, False)
+            var pairs = epoch_tape.variable(ex, dkept.unsafe_offset(2 * first_b), last_b - first_b, 2, False)
             var sums = epoch_tape.sum(ex, pairs, AXIS_ROWS)
             var sp = epoch_tape.value(sums)
             mean = nn_mean_over_kept(epoch_tape, ex, epoch_tape.variable(ex, sp, 1, 1, False),
-                                     epoch_tape.variable(ex, sp + 1, 1, 1, False))
-        _copy(ex, dcurve + e, epoch_tape.value(mean), 1)
+                                     epoch_tape.variable(ex, sp.unsafe_offset(1), 1, 1, False))
+        _copy(ex, dcurve.unsafe_offset(e), epoch_tape.value(mean), 1)
         comptime if planned and not streamed:
             # (lane driver-gaps: a source fit's first batch is the source's position, never an array position)
             if e == 0 and first_b > 0:
@@ -4747,16 +4747,16 @@ def _model_fit_state[
                 var rest = epoch_tape.variable(ex, dloss, 1, last_b - first_b, False)
                 var carried = epoch_tape.variable(ex, part_dev, 1, 1, False)
                 var whole = epoch_tape.add(ex, epoch_tape.sum(ex, rest), carried)
-                _copy(ex, dcurve + e, epoch_tape.value(epoch_tape.scale(ex, whole, inv_rows)), 1)
+                _copy(ex, dcurve.unsafe_offset(e), epoch_tape.value(epoch_tape.scale(ex, whole, inv_rows)), 1)
         n_iter = e + 1
-        var monitored = dcurve + e
+        var monitored = dcurve.unsafe_offset(e)
         # lane stream-fits-2: a streamed iteration is watched only when it ends a pass over the source (an iteration
         # cut by the call's step cap mid-pass has no validation word and no decision)
         var watched = True
         comptime if streamed:
             watched = last_b == n_batches
             if nv > 0 and not watched:
-                _fill(ex, vcurve + e, 1, nan[DType.float32]())
+                _fill(ex, vcurve.unsafe_offset(e), 1, nan[DType.float32]())
         if nv > 0 and watched:
             comptime if T.AMP:
                 # audit-amp: the validation forward reads the images of the epoch's last step
@@ -4768,8 +4768,8 @@ def _model_fit_state[
                 var off = vi * bs
                 var B = min(bs, nv - off)
                 tape.reset()
-                var x = tape.variable(ex, vx + off * D, B, D, False)
-                var vt = vy + off * VW
+                var x = tape.variable(ex, vx.unsafe_offset(off * D), B, D, False)
+                var vt = vy.unsafe_offset(off * VW)
                 if vexpand:
                     # the batch's (B, O) one-hot rows from its codes (float values), one launch
                     var vo = Args()
@@ -4783,16 +4783,16 @@ def _model_fit_state[
                 # lane rnn-parity-c: the validation lengths mask the recurrent layers as the training lengths do
                 var vlens = Optional[FP]()
                 if has_lens:
-                    vlens = Optional[FP](vLen + off)
+                    vlens = Optional[FP](vLen.unsafe_offset(off))
                 var pred = _model_forward_prepared(tape, ex, spec, P, Gr, x, False, cfg.seed, step, topology, vlens)
                 var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, pred, target, False, ctc_dims, rt)
                 var weighted = tape.scale(ex, loss, model_curve_factor(cfg, B))
-                _copy(ex, vloss + vi, tape.value(weighted), 1)
+                _copy(ex, vloss.unsafe_offset(vi), tape.value(weighted), 1)
             epoch_tape.reset()
             var parts = epoch_tape.variable(ex, vloss, 1, nb, False)
             var average = epoch_tape.scale(ex, epoch_tape.sum(ex, parts), identical_div(Float32(1), Float32(nv)))
-            _copy(ex, vcurve + e, epoch_tape.value(average), 1)
-            monitored = vcurve + e
+            _copy(ex, vcurve.unsafe_offset(e), epoch_tape.value(average), 1)
+            monitored = vcurve.unsafe_offset(e)
         if (cfg.patience > 0 or nv > 0 or plateau_on) and watched:
             ex.sync()
             ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), monitored, 1)
@@ -4835,8 +4835,8 @@ def _model_fit_state[
         ex.sync()
         loop_record = fit_loop_stop(loop_start, n_iter)
         ex.download(v.curve, vcurve, n_iter)
-        v.result[0] = Int64(n_iter)
-        v.result[1] = Int64(start + monitor.best_epoch)
+        v.result[unsafe_offset=0] = Int64(n_iter)
+        v.result[unsafe_offset=1] = Int64(start + monitor.best_epoch)
         if restore:
             _copy(ex, P, best_p, np_)
             _copy(ex, s1, best_m, np_)
@@ -4880,38 +4880,38 @@ def _model_fit_state[
         if grads_only:
             ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
         if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
-            ex.download(FP(unsafe_from_address=step_grads) + np_, dxg, N * D)
+            ex.download(FP(unsafe_from_address=step_grads).unsafe_offset(np_), dxg, N * D)
     else:
         if resume and start > 0:
             unsafe_memcpy(dest=curve, src=curve_prev, count=start)
-        ex.download(curve + start, dcurve, n_iter)
-    St[FS_VALID] = 1
-    St[FS_EPOCH] = Int64(start + n_iter)
-    St[FS_STEP] = Int64(step)
+        ex.download(curve.unsafe_offset(start), dcurve, n_iter)
+    St[unsafe_offset=FS_VALID] = 1
+    St[unsafe_offset=FS_EPOCH] = Int64(start + n_iter)
+    St[unsafe_offset=FS_STEP] = Int64(step)
     # Validation monitoring is per call. Do not compare its loss with a
     # different validation set, or with training loss after a resumed fit.
-    St[FS_STALL] = Int64(0 if validation else monitor.stall)
-    St[FS_BEST] = bitcast[DType.int64](Float64(1.0e308) if validation else monitor.best)
-    St[FS_PW1] = _f32_word(st.pw1)
-    St[FS_PW2] = _f32_word(st.pw2)
-    St[FS_MU] = _f32_word(st.mu_prod)
-    St[FS_OPT] = Int64(cfg.opt.kind)
-    St[FS_NPARAMS] = Int64(np_)
-    St[FS_SEED_LO] = Int64(cfg.seed & UInt64(0xFFFFFFFF))
-    St[FS_SEED_HI] = Int64(cfg.seed >> 32)
-    St[FS_PL_LR] = bitcast[DType.int64](plateau.lr) if plateau_on else Int64(0)
-    St[FS_PL_BEST] = bitcast[DType.int64](plateau.best) if plateau_on else Int64(0)
-    St[FS_PL_BAD] = Int64(plateau.bad) if plateau_on else Int64(0)
-    St[FS_PL_COOL] = Int64(plateau.cool) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_STALL] = Int64(0 if validation else monitor.stall)
+    St[unsafe_offset=FS_BEST] = bitcast[DType.int64](Float64(1.0e308) if validation else monitor.best)
+    St[unsafe_offset=FS_PW1] = _f32_word(st.pw1)
+    St[unsafe_offset=FS_PW2] = _f32_word(st.pw2)
+    St[unsafe_offset=FS_MU] = _f32_word(st.mu_prod)
+    St[unsafe_offset=FS_OPT] = Int64(cfg.opt.kind)
+    St[unsafe_offset=FS_NPARAMS] = Int64(np_)
+    St[unsafe_offset=FS_SEED_LO] = Int64(cfg.seed & UInt64(0xFFFFFFFF))
+    St[unsafe_offset=FS_SEED_HI] = Int64(cfg.seed >> 32)
+    St[unsafe_offset=FS_PL_LR] = bitcast[DType.int64](plateau.lr) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_PL_BEST] = bitcast[DType.int64](plateau.best) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_PL_BAD] = Int64(plateau.bad) if plateau_on else Int64(0)
+    St[unsafe_offset=FS_PL_COOL] = Int64(plateau.cool) if plateau_on else Int64(0)
     # lane stream-fits: the source part (the consumed position and the source's binding words) of a streamed fit;
     # all 0 after a fit on arrays
     comptime if streamed:
-        source_part_store(batch_source_fit_saved[E.IS_DEVICE](stream[]), St + FS_SOURCE)
+        source_part_store(batch_source_fit_saved[E.IS_DEVICE](stream[]), St.unsafe_offset(FS_SOURCE))
         var out = IP64(unsafe_from_address=source_out)
-        out[0] = Int64(stream[].epoch)
-        out[1] = Int64(stream[].consumed)
+        out[unsafe_offset=0] = Int64(stream[].epoch)
+        out[unsafe_offset=1] = Int64(stream[].consumed)
     else:
-        source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
+        source_part_store(ProgramTrainingSource(), St.unsafe_offset(FS_SOURCE))
     comptime if T.AMP:
         # lane mixed-precision: the scaler's state and the taken steps' products, read once a call (after the
         # call's last sync); an AMP fit without the scaler clears the scaler's words. amp-fix: the state's fourth
@@ -4926,9 +4926,9 @@ def _model_fit_state[
             if restore:
                 ex.free(amp_best)
         else:
-            St[FS_AMP] = 0
-            St[FS_AMP + 1] = 0
-            St[FS_AMP + 2] = 0
+            St[unsafe_offset=FS_AMP] = 0
+            St[unsafe_offset=FS_AMP + 1] = 0
+            St[unsafe_offset=FS_AMP + 2] = 0
             _fit_taken_store(St, opt_counted - opt_skip, opt_skip)
         amp_half_close(amp_half, ex)  # lane mixed-precision2 (after the call's last sync; a session's stay)
         if amp_session != 0:
@@ -4942,7 +4942,7 @@ def _model_fit_state[
         # lane dist-train: an epoch boundary (FS_ARRAY_BATCH 0, written above), and the logical shards it was
         # trained with (THE ARRAY POSITION); the replicas' tapes and the call's buffers go with their executors
         comptime if not streamed and not stepped:
-            St[FS_ARRAY_SHARDS] = Int64(plan_shards)
+            St[unsafe_offset=FS_ARRAY_SHARDS] = Int64(plan_shards)
         # lane driver-gaps: the call's own set is freed here (its tapes and buffers); the training session's set
         # stays placed for the next step and goes with the session (sequence/model_train_session_device.mojo)
         if not kept_set:
@@ -5265,10 +5265,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     while b0 < N:  # driver-loop: over row chunks (bounded tape scratch)
         var B = bs if b0 + bs <= N else N - b0
         tape.reset()
-        var x = tape.variable(ex, dX + b0 * D, B, D, False)
+        var x = tape.variable(ex, dX.unsafe_offset(b0 * D), B, D, False)
         var blens = Optional[FP]()
         if lengths:
-            blens = Optional[FP](dLen + b0)
+            blens = Optional[FP](dLen.unsafe_offset(b0))
         var out = _model_forward_prepared(tape, ex, spec, P, P, x, False, UInt64(0), 0, topology, blens)
         if transform == OUT_SOFTMAX:
             # (fp16-infer-1: softmax is on autocast's float32 list: a float32 output, nothing rounded)
@@ -5279,7 +5279,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                 # fp16-infer-1: sigmoid runs in its input's dtype: a half output rounds once
                 if topology.half_final():
                     _half_round_inplace(tape, ex, out)
-        _copy(ex, dout + b0 * O, tape.value(out), B * O)
+        _copy(ex, dout.unsafe_offset(b0 * O), tape.value(out), B * O)
         b0 += B
     # lane small-fixes-1: the words written to dst are returned from the branch that wrote them (model_predict_native
     # read them back through a compare chain after the call). The code tests are ordered so that no transform of

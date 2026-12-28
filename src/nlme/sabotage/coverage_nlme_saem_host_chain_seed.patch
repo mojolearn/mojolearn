@@ -4,10 +4,10 @@ diff --git a/nlme/saem_host.mojo b/nlme/saem_host.mojo
 @@ -156,7 +156,8 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
              var aw = Array[Float32, HdWords[Self.X].WORDS](uninitialized=True)
              var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-             saem_subject_mcmc[Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
--                              cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE,
+             saem_subject_mcmc[Self.X](spec_read[Self.K, Self.X](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]),
+-                              cov.unsafe_offset(sidx * ncov), seed, it, u, zp.unsafe_offset(u * MQ), uep.unsafe_offset(u * MQ), stp.unsafe_offset(u * SA_STRIDE),
 +                              # SABOTAGE (coverage-nlme-saem_host_chain_seed): every unit draws from the next unit's streams
-+                              cov + sidx * ncov, seed, it, u + 1, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE,
++                              cov.unsafe_offset(sidx * ncov), seed, it, u + 1, zp.unsafe_offset(u * MQ), uep.unsafe_offset(u * MQ), stp.unsafe_offset(u * SA_STRIDE),
                                pas_host_arena[Self.X](ap))
              _ = aw^
 

@@ -1304,14 +1304,14 @@ def _qn_idn_fused_body(
             while t < total:
                 var r = t // kt
                 var c = t - r * kt
-                xs[r * QNIF_STRIDE + c] = ftz(x.unsafe_load((r0 + r) * D + p0 + c))
+                xs[unsafe_offset=r * QNIF_STRIDE + c] = ftz(x.unsafe_load((r0 + r) * D + p0 + c))
                 t += QNT_ROWS
             if tid < kt:
-                ws[tid] = ftz(w.unsafe_load(p0 + tid))
+                ws[unsafe_offset=tid] = ftz(w.unsafe_load(p0 + tid))
             barrier()
             if tid < rows:
                 for pp in range(kt):
-                    acc = rtf_mul_add(xs[tid * QNIF_STRIDE + pp], ws[pp], acc)
+                    acc = rtf_mul_add(xs[unsafe_offset=tid * QNIF_STRIDE + pp], ws[unsafe_offset=pp], acc)
             barrier()
             p0 += QNIF_K
     else:
@@ -1329,8 +1329,8 @@ def _qn_idn_fused_body(
         var dzi = Float32(0.0)
         _qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
         lt = ftz(lt * normalization)
-        dzs[tid] = dzi
-        lts[tid] = lt
+        dzs[unsafe_offset=tid] = dzi
+        lts[unsafe_offset=tid] = lt
         z.unsafe_store(r0 + tid, dzi)
         loss_terms.unsafe_store(r0 + tid, lt)
     barrier()
@@ -1340,13 +1340,13 @@ def _qn_idn_fused_body(
         var a = Float32(0.0)
         if o < D:
             for rr in range(rows):
-                a = identical_mul_add(x.unsafe_load((r0 + rr) * D + o), dzs[rr], a)
+                a = identical_mul_add(x.unsafe_load((r0 + rr) * D + o), dzs[unsafe_offset=rr], a)
         elif o == D:
             for rr in range(rows):
-                a = ftz(a + dzs[rr])
+                a = ftz(a + dzs[unsafe_offset=rr])
         else:
             for rr in range(rows):
-                a = ftz(a + lts[rr])
+                a = ftz(a + lts[unsafe_offset=rr])
         part.unsafe_store(o * tiles + k, a)
         o += QNT_ROWS
 
@@ -1416,8 +1416,8 @@ def qn_idn_fused_multi_kernel[G: Int](
         var dzi = Float32(0.0)
         _qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
         lt = ftz(lt * normalization)
-        dzs[lr] = dzi
-        lts[lr] = lt
+        dzs[unsafe_offset=lr] = dzi
+        lts[unsafe_offset=lr] = lt
         z.unsafe_store(r, dzi)
         loss_terms.unsafe_store(r, lt)
         lr += QNT_ROWS
@@ -1435,13 +1435,13 @@ def qn_idn_fused_multi_kernel[G: Int](
             var a = Float32(0.0)
             if o < D:
                 for rr in range(rows):
-                    a = identical_mul_add(x.unsafe_load((r0 + rr) * D + o), dzs[s0 + rr], a)
+                    a = identical_mul_add(x.unsafe_load((r0 + rr) * D + o), dzs[unsafe_offset=s0 + rr], a)
             elif o == D:
                 for rr in range(rows):
-                    a = ftz(a + dzs[s0 + rr])
+                    a = ftz(a + dzs[unsafe_offset=s0 + rr])
             else:
                 for rr in range(rows):
-                    a = ftz(a + lts[s0 + rr])
+                    a = ftz(a + lts[unsafe_offset=s0 + rr])
             part.unsafe_store(o * tiles + k, a)
         q += QNT_ROWS
 
@@ -1808,7 +1808,7 @@ def linear_bwd(
             # per class in the tile order (`qn_tile_sum_classes`), not one
             # block per class over n
             qn_tile_sum_classes(
-                ctx, (g.unsafe_ptr() + cd).unsafe_origin_cast[MutAnyOrigin](),
+                ctx, (g.unsafe_ptr().unsafe_offset(cd)).unsafe_origin_cast[MutAnyOrigin](),
                 dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), xtdz_ws,
                 n_rows, dims.C, dims.bias_ratio(n_rows), not set_zero and dims.bias_penalized(),
             )
@@ -1843,7 +1843,7 @@ def linear_bwd(
         # -- the bias gradient is ASSIGNED, not accumulated, in both arms,
         # unless the penalty left its own gradient there (a penalized bias).
         qn_tile_sum(
-            ctx, (g.unsafe_ptr() + d).unsafe_origin_cast[MutAnyOrigin](),
+            ctx, (g.unsafe_ptr().unsafe_offset(d)).unsafe_origin_cast[MutAnyOrigin](),
             dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), xtdz_ws,
             n_rows, dims.bias_ratio(n_rows), not set_zero and dims.bias_penalized(),
         )
@@ -2677,7 +2677,7 @@ struct GLMWithData(Movable):
             block_dim=(QNT_TPB, 1, 1),
         )
         ctx.enqueue_function[qnt_fold_kernel](
-            (g.unsafe_ptr() + d).unsafe_origin_cast[MutAnyOrigin](),
+            (g.unsafe_ptr().unsafe_offset(d)).unsafe_origin_cast[MutAnyOrigin](),
             self.slots.unsafe_ptr(), self.xtdz_ws.unsafe_ptr(),
             Int32(0), Int32(tiles), alpha,
             Int32(0) if set_zero else Int32(1), self.dims.bias_ratio(n),

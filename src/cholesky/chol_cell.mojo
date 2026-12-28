@@ -34,7 +34,7 @@ def chol_rest_d64(w: CholWords, i: Int, j: Int, count: Int, element: D64) -> D64
     the places of two rows of the factor."""
     var rest = element
     for u in range(count):  # small-loop(the columns before)
-        rest = trsm_term_d64(w[i + u], w[j + u], rest)
+        rest = trsm_term_d64(w[unsafe_offset=i + u], w[unsafe_offset=j + u], rest)
     return rest
 
 
@@ -44,15 +44,15 @@ def chol_factor_d64(w: CholWords, src: Int, at: Int, n: Int) -> Int:
     src may be at. 0, or the order of the first leading minor whose pivot is not above 0 (LAPACK's info)."""
     for j in range(n):  # small-loop(the columns of one small matrix)
         var row = at + j * n
-        var pivot = chol_rest_d64(w, row, row, j, w[src + j * n + j])
+        var pivot = chol_rest_d64(w, row, row, j, w[unsafe_offset=src + j * n + j])
         if not dgt(pivot, D64_ZERO):
             return j + 1
         var root = dsqrt(pivot)
-        w[row + j] = root
+        w[unsafe_offset=row + j] = root
         for i in range(j + 1, n):  # small-loop(the rows below the pivot)
-            w[at + i * n + j] = trsm_pivot_d64(chol_rest_d64(w, at + i * n, row, j, w[src + i * n + j]), root)
+            w[unsafe_offset=at + i * n + j] = trsm_pivot_d64(chol_rest_d64(w, at + i * n, row, j, w[unsafe_offset=src + i * n + j]), root)
         for i in range(j):  # small-loop(the upper triangle's part of the column)
-            w[at + i * n + j] = D64_ZERO
+            w[unsafe_offset=at + i * n + j] = D64_ZERO
     return 0
 
 
@@ -60,10 +60,10 @@ def chol_factor_d64(w: CholWords, src: Int, at: Int, n: Int) -> Int:
 def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, x: CholWords, dst: Int, dst_step: Int):
     """L x = b: b the n words from b[src], `src_step` apart, x those from x[dst], `dst_step` apart (the same ones: in place)."""
     for i in range(n):  # small-loop(the unknowns)
-        var t = b[src + i * src_step]
+        var t = b[unsafe_offset=src + i * src_step]
         for k in range(i):  # small-loop(the solved ones)
-            t = trsm_term_d64(l[at + i * n + k], x[dst + k * dst_step], t)
-        x[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+            t = trsm_term_d64(l[unsafe_offset=at + i * n + k], x[unsafe_offset=dst + k * dst_step], t)
+        x[unsafe_offset=dst + i * dst_step] = trsm_pivot_d64(t, l[unsafe_offset=at + i * n + i])
 
 
 @always_inline
@@ -77,10 +77,10 @@ def chol_backward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src
     """L' x = b, the last unknown first; b and x in one buffer, as `chol_forward_d64`'s second form."""
     for back in range(n):  # small-loop(the unknowns)
         var i = n - 1 - back
-        var t = b[src + i * src_step]
+        var t = b[unsafe_offset=src + i * src_step]
         for k in range(i + 1, n):  # small-loop(the solved ones, ascending)
-            t = trsm_term_d64(l[at + k * n + i], b[dst + k * dst_step], t)
-        b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+            t = trsm_term_d64(l[unsafe_offset=at + k * n + i], b[unsafe_offset=dst + k * dst_step], t)
+        b[unsafe_offset=dst + i * dst_step] = trsm_pivot_d64(t, l[unsafe_offset=at + i * n + i])
 
 
 @always_inline

@@ -1003,15 +1003,15 @@ def mamba1_step_backward_hand(
     # (`_m1_weight_sizes` order: norm_w, w_in, conv_w, conv_b, w_x, w_dt,
     # b_dt, a_log, d_skip, w_out).
     var dx_full = _view(ctx, d_x, m * dm)
-    var dw_norm = _view(ctx, d_w + at[0], dm)
-    var dw_in = _view(ctx, d_w + at[1], 2 * di * dm)
-    var dconv_bias = _view(ctx, d_w + at[3], di)
-    var dw_x = _view(ctx, d_w + at[4], xr * di)
-    var dw_dt = _view(ctx, d_w + at[5], di * dims.dt_rank)
-    var db_dt = _view(ctx, d_w + at[6], di)
-    var da_log = _view(ctx, d_w + at[7], di * D_STATE)
-    var dd_skip = _view(ctx, d_w + at[8], di)
-    var dw_out = _view(ctx, d_w + at[9], dm * di)
+    var dw_norm = _view(ctx, d_w.unsafe_offset(at[0]), dm)
+    var dw_in = _view(ctx, d_w.unsafe_offset(at[1]), 2 * di * dm)
+    var dconv_bias = _view(ctx, d_w.unsafe_offset(at[3]), di)
+    var dw_x = _view(ctx, d_w.unsafe_offset(at[4]), xr * di)
+    var dw_dt = _view(ctx, d_w.unsafe_offset(at[5]), di * dims.dt_rank)
+    var db_dt = _view(ctx, d_w.unsafe_offset(at[6]), di)
+    var da_log = _view(ctx, d_w.unsafe_offset(at[7]), di * D_STATE)
+    var dd_skip = _view(ctx, d_w.unsafe_offset(at[8]), di)
+    var dw_out = _view(ctx, d_w.unsafe_offset(at[9]), dm * di)
 
     # B1: the output projection's two routings.
     mamba_backward_proj_a_into(ctx, hb.dg, dres, w.w_out, S.ws, PROJ_OUT, dims, m)
@@ -1071,7 +1071,7 @@ def mamba1_step_backward_hand(
     # The [d_inner, D_CONV] layout copy straight into conv_w's slot (in
     # stream order behind the tap reductions; no wait before it).
     ctx.enqueue_function[m1_conv_w_interleave_kernel](
-        _kp(d_w + at[2]),
+        _kp(d_w.unsafe_offset(at[2])),
         _kp(_fp(sc.tg0)),
         _kp(_fp(sc.tg1)),
         _kp(_fp(sc.tg2)),
@@ -1627,15 +1627,15 @@ def mamba2_step_backward_hand(mut S: Mamba2TapeStack, d_out: FP, d_x: FP, d_w: F
     # C8: the block norm, its weight reduction, the residual join.
     mamba2_backward_block_norm_into(ctx, T, dres, S.acts[0], st.norm_sumsq, w.norm_w, dims, m)
     _bwd_put(ctx, d_x, _fp(T.d_block_x), m * dm)
-    _bwd_put(ctx, d_w + at[0], _fp(T.d_block_w), dm)
-    _bwd_put(ctx, d_w + at[1], _fp(T.d_w_in), dims.d_in_proj() * dm)
-    _bwd_put(ctx, d_w + at[2], _fp(cv.d_w), cd * M2_D_CONV)
-    _bwd_put(ctx, d_w + at[3], _fp(cv.d_b), cd)
-    _bwd_put(ctx, d_w + at[4], _fp(disc.d_dt_bias), nh)
-    _bwd_put(ctx, d_w + at[5], _fp(disc.d_a_log), nh)
-    _bwd_put(ctx, d_w + at[6], _fp(T.d_d), nh)
-    _bwd_put(ctx, d_w + at[7], _fp(T.d_gnorm_w), di)
-    _bwd_put(ctx, d_w + at[8], _fp(T.d_w_out), dm * di)
+    _bwd_put(ctx, d_w.unsafe_offset(at[0]), _fp(T.d_block_w), dm)
+    _bwd_put(ctx, d_w.unsafe_offset(at[1]), _fp(T.d_w_in), dims.d_in_proj() * dm)
+    _bwd_put(ctx, d_w.unsafe_offset(at[2]), _fp(cv.d_w), cd * M2_D_CONV)
+    _bwd_put(ctx, d_w.unsafe_offset(at[3]), _fp(cv.d_b), cd)
+    _bwd_put(ctx, d_w.unsafe_offset(at[4]), _fp(disc.d_dt_bias), nh)
+    _bwd_put(ctx, d_w.unsafe_offset(at[5]), _fp(disc.d_a_log), nh)
+    _bwd_put(ctx, d_w.unsafe_offset(at[6]), _fp(T.d_d), nh)
+    _bwd_put(ctx, d_w.unsafe_offset(at[7]), _fp(T.d_gnorm_w), di)
+    _bwd_put(ctx, d_w.unsafe_offset(at[8]), _fp(T.d_w_out), dm * di)
     # The one wait; dres is read by C1 and C8 (named after the wait).
     ctx.synchronize()
     _ = dres^

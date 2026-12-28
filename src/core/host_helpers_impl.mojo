@@ -92,7 +92,7 @@ def gather_rows_bytes(
     if not invalid:
         for r in range(no):
             var index = Int(idx.unsafe_load(r))
-            unsafe_memcpy(dest=dst + r * width, src=src + index * width, count=width)
+            unsafe_memcpy(dest=dst.unsafe_offset(r * width), src=src.unsafe_offset(index * width), count=width)
     return invalid
 
 

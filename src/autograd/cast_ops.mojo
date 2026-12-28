@@ -224,7 +224,7 @@ def upload_bytes[E: Exec](mut ex: E, dst: FP, addr: Int, nbytes: Int) raises:
         var tail = List[Float32](length=1, fill=Float32(0))
         unsafe_memcpy(dest=_BP(unsafe_from_address=Int(tail.unsafe_ptr())),
                src=_BP(unsafe_from_address=addr + full * 4), count=rem)
-        ex.upload(dst + full, FP(unsafe_from_address=Int(tail.unsafe_ptr())), 1)
+        ex.upload(dst.unsafe_offset(full), FP(unsafe_from_address=Int(tail.unsafe_ptr())), 1)
         _ = tail^
 
 
@@ -237,7 +237,7 @@ def download_bytes[E: Exec](mut ex: E, addr: Int, src: FP, nbytes: Int) raises:
         ex.download(FP(unsafe_from_address=addr), src, full)
     if rem > 0:
         var tail = List[Float32](length=1, fill=Float32(0))
-        ex.download(FP(unsafe_from_address=Int(tail.unsafe_ptr())), src + full, 1)
+        ex.download(FP(unsafe_from_address=Int(tail.unsafe_ptr())), src.unsafe_offset(full), 1)
         unsafe_memcpy(dest=_BP(unsafe_from_address=addr + full * 4),
                src=_BP(unsafe_from_address=Int(tail.unsafe_ptr())), count=rem)
         _ = tail^

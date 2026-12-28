@@ -140,9 +140,9 @@ def select_d_fast(
     var head = buf.create_sub_buffer[DType.float32](0, batch_size + 1)
     ctx.enqueue_memset(flag, Float32(0.0))
     var bp = buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var chosen_p = bp.bitcast[Int32]()
-    var flag_p = (bp + flag_at).bitcast[UInt32]()
-    var res_p = (bp + res_at).bitcast[UInt8]()
+    var chosen_p = bp.unsafe_bitcast[Int32]()
+    var flag_p = (bp.unsafe_offset(flag_at)).unsafe_bitcast[UInt32]()
+    var res_p = (bp.unsafe_offset(res_at)).unsafe_bitcast[UInt8]()
     var yp = d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[nonfinite_flag_kernel](
         flag_p, yp, Int32(total),
@@ -172,7 +172,7 @@ def select_d_fast(
         if not direct:
             var y_diff = buf.create_sub_buffer[DType.float32](y_at, tot)
             prepare_data(ctx, y_diff, d_y, batch_size, n_obs, d_, D, s)
-            src = bp + y_at
+            src = bp.unsafe_offset(y_at)
             _ = y_diff^
         # `_kpss_test`'s launches (tsa/impl/timeSeries/stationarity.mojo), on the workspace
         var nd_f = Float32(nd)
@@ -180,15 +180,15 @@ def select_d_fast(
         var elem_grid = (tot + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB
         var series_grid = (batch_size + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB
         ctx.enqueue_function[sum_kernel](
-            wp + means_at, src, Int32(nd), ratio,
+            wp.unsafe_offset(means_at), src, Int32(nd), ratio,
             grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
         ctx.enqueue_function[center_kernel](
-            wp + cent_at, src, wp + means_at, Int32(nd), Int32(tot),
+            wp.unsafe_offset(cent_at), src, wp.unsafe_offset(means_at), Int32(nd), Int32(tot),
             grid_dim=(elem_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
         )
         ctx.enqueue_function[sumsq_kernel](
-            wp + s2a_at, wp + cent_at, Int32(nd), Float32(1.0),
+            wp.unsafe_offset(s2a_at), wp.unsafe_offset(cent_at), Int32(nd), Float32(1.0),
             grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
         var lags = kpss_lags(nd)
@@ -197,30 +197,30 @@ def select_d_fast(
         # Restore: git apply experiments/removed/MOJOLEARN_C60_LAG4.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
         var lag_tasks = tot
         ctx.enqueue_function[s2B_accumulation_kernel](
-            wp + acc_at, wp + cent_at, Int32(lags), Int32(nd), Int32(tot), coeffs[0], coeffs[1],
+            wp.unsafe_offset(acc_at), wp.unsafe_offset(cent_at), Int32(lags), Int32(nd), Int32(tot), coeffs[0], coeffs[1],
             grid_dim=((lag_tasks + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
         )
         ctx.enqueue_function[sum_kernel](
-            wp + s2b_at, wp + acc_at, Int32(nd), Float32(1.0),
+            wp.unsafe_offset(s2b_at), wp.unsafe_offset(acc_at), Int32(nd), Float32(1.0),
             grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
         comptime if KPSS_SCAN_BLOCKED:
             # IDENTICAL (lane/fam-timeseries): `_kpss_test`'s blocked scan
             ctx.enqueue_function[cumsum_blocked_kernel](
-                wp + acc_at, wp + cent_at, Int32(nd),
+                wp.unsafe_offset(acc_at), wp.unsafe_offset(cent_at), Int32(nd),
                 grid_dim=(batch_size, 1, 1), block_dim=(KPSS_SCAN_TPB, 1, 1),
             )
         else:
             ctx.enqueue_function[cumsum_by_series_kernel](
-                wp + acc_at, wp + cent_at, Int32(nd), Int32(batch_size),
+                wp.unsafe_offset(acc_at), wp.unsafe_offset(cent_at), Int32(nd), Int32(batch_size),
                 grid_dim=(series_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
             )
         ctx.enqueue_function[sumsq_kernel](
-            wp + eta_at, wp + acc_at, Int32(nd), Float32(1.0),
+            wp.unsafe_offset(eta_at), wp.unsafe_offset(acc_at), Int32(nd), Float32(1.0),
             grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
         ctx.enqueue_function[kpss_stationarity_check_kernel](
-            res_p + d_ * batch_size, wp + stat_at, wp + s2a_at, wp + s2b_at, wp + eta_at,
+            res_p.unsafe_offset(d_ * batch_size), wp.unsafe_offset(stat_at), wp.unsafe_offset(s2a_at), wp.unsafe_offset(s2b_at), wp.unsafe_offset(eta_at),
             Int32(batch_size), nd_f, pval_threshold,
             grid_dim=(series_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
         )
@@ -233,13 +233,13 @@ def select_d_fast(
     ctx.enqueue_copy(dst_ptr=hh.unsafe_ptr(), src_buf=head)
     ctx.synchronize()
     var hp = hh.unsafe_ptr()
-    if hp.bitcast[UInt32]().unsafe_load(flag_at) != UInt32(0):
+    if hp.unsafe_bitcast[UInt32]().unsafe_load(flag_at) != UInt32(0):
         raise Error(
             "kpss_test: y contains a non-finite value; missing or infinite observations are refused by name"
         )
     var out = List[Int32]()
     for b in range(batch_size):
-        out.append(hp.bitcast[Int32]().unsafe_load(b))
+        out.append(hp.unsafe_bitcast[Int32]().unsafe_load(b))
     _ = hh^
     _ = head^
     _ = flag^
@@ -317,7 +317,7 @@ def kpss_one_wait(
         ctx.enqueue_copy(dst_buf=up, src_ptr=hp)
     var wp = buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[nonfinite_flag_kernel](
-        (wp + flag_at).bitcast[UInt32](), wp, Int32(total),
+        (wp.unsafe_offset(flag_at)).unsafe_bitcast[UInt32](), wp, Int32(total),
         grid_dim=((total + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
     )
     var y_src = wp
@@ -325,7 +325,7 @@ def kpss_one_wait(
         var d_y = buf.create_sub_buffer[DType.float32](0, total)
         var y_diff = buf.create_sub_buffer[DType.float32](y_at, tot)
         prepare_data(ctx, y_diff, d_y, batch_size, n_obs, d, D, s)
-        y_src = wp + y_at
+        y_src = wp.unsafe_offset(y_at)
         _ = y_diff^
         _ = d_y^
     comptime sum_kernel = series_sum_kernel[False]
@@ -335,15 +335,15 @@ def kpss_one_wait(
     var elem_grid = (tot + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB
     var series_grid = (batch_size + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB
     ctx.enqueue_function[sum_kernel](
-        wp + means_at, y_src, Int32(nd), ratio,
+        wp.unsafe_offset(means_at), y_src, Int32(nd), ratio,
         grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
     ctx.enqueue_function[center_kernel](
-        wp + cent_at, y_src, wp + means_at, Int32(nd), Int32(tot),
+        wp.unsafe_offset(cent_at), y_src, wp.unsafe_offset(means_at), Int32(nd), Int32(tot),
         grid_dim=(elem_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
     )
     ctx.enqueue_function[sumsq_kernel](
-        wp + s2a_at, wp + cent_at, Int32(nd), Float32(1.0),
+        wp.unsafe_offset(s2a_at), wp.unsafe_offset(cent_at), Int32(nd), Float32(1.0),
         grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
     var lags = kpss_lags(nd)
@@ -352,38 +352,38 @@ def kpss_one_wait(
     # Restore: git apply experiments/removed/MOJOLEARN_C60_LAG4.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
     var lag_tasks = tot
     ctx.enqueue_function[s2B_accumulation_kernel](
-        wp + acc_at, wp + cent_at, Int32(lags), Int32(nd), Int32(tot), coeffs[0], coeffs[1],
+        wp.unsafe_offset(acc_at), wp.unsafe_offset(cent_at), Int32(lags), Int32(nd), Int32(tot), coeffs[0], coeffs[1],
         grid_dim=((lag_tasks + KPSS_ELEM_TPB - 1) // KPSS_ELEM_TPB, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
     )
     ctx.enqueue_function[sum_kernel](
-        wp + s2b_at, wp + acc_at, Int32(nd), Float32(1.0),
+        wp.unsafe_offset(s2b_at), wp.unsafe_offset(acc_at), Int32(nd), Float32(1.0),
         grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
     comptime if KPSS_SCAN_BLOCKED:
         ctx.enqueue_function[cumsum_blocked_kernel](
-            wp + acc_at, wp + cent_at, Int32(nd),
+            wp.unsafe_offset(acc_at), wp.unsafe_offset(cent_at), Int32(nd),
             grid_dim=(batch_size, 1, 1), block_dim=(KPSS_SCAN_TPB, 1, 1),
         )
     else:
         ctx.enqueue_function[cumsum_by_series_kernel](
-            wp + acc_at, wp + cent_at, Int32(nd), Int32(batch_size),
+            wp.unsafe_offset(acc_at), wp.unsafe_offset(cent_at), Int32(nd), Int32(batch_size),
             grid_dim=(series_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
         )
     ctx.enqueue_function[sumsq_kernel](
-        wp + eta_at, wp + acc_at, Int32(nd), Float32(1.0),
+        wp.unsafe_offset(eta_at), wp.unsafe_offset(acc_at), Int32(nd), Float32(1.0),
         grid_dim=(batch_size, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
     ctx.enqueue_function[kpss_stationarity_check_kernel](
-        (wp + res_at).bitcast[UInt8](), wp + stat_at, wp + s2a_at, wp + s2b_at, wp + eta_at,
+        (wp.unsafe_offset(res_at)).unsafe_bitcast[UInt8](), wp.unsafe_offset(stat_at), wp.unsafe_offset(s2a_at), wp.unsafe_offset(s2b_at), wp.unsafe_offset(eta_at),
         Int32(batch_size), nd_f, pval_threshold,
         grid_dim=(series_grid, 1, 1), block_dim=(KPSS_ELEM_TPB, 1, 1),
     )
     # the one download: the non-finite word, the statistics and the flags
-    ctx.enqueue_copy(dst_ptr=hp + flag_at, src_buf=tail)
+    ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(flag_at), src_buf=tail)
     ctx.synchronize()
-    var ok = hp.bitcast[UInt32]().unsafe_load(flag_at) == UInt32(0)
+    var ok = hp.unsafe_bitcast[UInt32]().unsafe_load(flag_at) == UInt32(0)
     if ok:
-        var hr = (hp + res_at).bitcast[UInt8]()
+        var hr = (hp.unsafe_offset(res_at)).unsafe_bitcast[UInt8]()
         for b in range(batch_size):
             flags_ptr.unsafe_store(b, UInt8(1) if hr.unsafe_load(b) != UInt8(0) else UInt8(0))
             stat_ptr.unsafe_store(b, hp.unsafe_load(stat_at + b))

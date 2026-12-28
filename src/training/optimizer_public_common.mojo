@@ -259,7 +259,7 @@ def gather(addrs: List[Int], nbytes: List[Int], first: Int, count: Int, total: I
     for j in range(count):  # driver-loop: over parameter tensors (one memcpy each)
         var n = nbytes[first + j] // 4
         if n > 0:
-            unsafe_memcpy(dest=base + at, src=F32P(unsafe_from_address=addrs[first + j]), count=n)
+            unsafe_memcpy(dest=base.unsafe_offset(at), src=F32P(unsafe_from_address=addrs[first + j]), count=n)
         at += n
     return f^
 
@@ -274,7 +274,7 @@ def scatter(f: Flat, addrs: List[Int], nbytes: List[Int], first: Int, count: Int
     for j in range(count):  # driver-loop: over parameter tensors (one memcpy each)
         var n = nbytes[first + j] // 4
         if n > 0:
-            unsafe_memcpy(dest=F32P(unsafe_from_address=addrs[first + j]), src=src + at, count=n)
+            unsafe_memcpy(dest=F32P(unsafe_from_address=addrs[first + j]), src=src.unsafe_offset(at), count=n)
         at += n
 
 
@@ -290,7 +290,7 @@ def stack_microbatches(req: PublicStep) -> List[Float32]:
             var k = i * req.j + j
             var c = req.g_bytes[k] // 4
             if c > 0:
-                unsafe_memcpy(dest=base + at, src=F32P(unsafe_from_address=req.g_addr[k]), count=c)
+                unsafe_memcpy(dest=base.unsafe_offset(at), src=F32P(unsafe_from_address=req.g_addr[k]), count=c)
             at += c
     return out^
 
@@ -307,7 +307,7 @@ def registry_offsets(nbytes: List[Int], offsets: I32P) raises -> Int:
     """`offsets[0 .. J]` of a registry of tensors of `nbytes` bytes each;
     returns N = offsets[J]."""
     var at = 0
-    offsets[0] = Int32(0)
+    offsets[unsafe_offset=0] = Int32(0)
     for j in range(len(nbytes)):  # driver-loop: over parameter tensors
         var b = nbytes[j]
         if b < 4 or b % 4 != 0:
@@ -315,7 +315,7 @@ def registry_offsets(nbytes: List[Int], offsets: I32P) raises -> Int:
         at += b // 4
         if at > 2147483647:
             raise Error("ValueError: mojolearn optimizer: the registry holds more than 2^31 - 1 floats")
-        offsets[j + 1] = Int32(at)
+        offsets[unsafe_offset=j + 1] = Int32(at)
     return at
 
 

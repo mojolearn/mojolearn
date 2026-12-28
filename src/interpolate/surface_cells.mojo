@@ -60,31 +60,31 @@ struct PatchGeo(ImplicitlyCopyable, Movable):
     var half_at: Int  # M T
 
     def __init__(out self, w: StPtr, at: Int):
-        var h = w + at
-        self.nx = Int(h[0])
-        self.ny = Int(h[1])
-        self.kx = Int(h[2])
-        self.ky = Int(h[3])
-        self.runs = Int(h[4])
-        self.runs_at = Int(h[5])
-        self.side_at = Int(h[6])
-        self.jx_at = Int(h[7])
-        self.jy_at = Int(h[8])
-        self.lam_at = Int(h[9])
-        self.counted = Int(h[10])
-        self.qy = Int(h[11])
-        self.gy = Int(h[12])
-        self.low = Int(h[13])
-        self.high = Int(h[14])
-        self.low_value = Int(h[15])
-        self.low_free = Int(h[16])
-        self.high_value = Int(h[17])
-        self.high_free = Int(h[18])
-        self.middle = Int(h[19])
-        self.ring = Int(h[20])
-        self.unknowns = Int(h[21])
-        self.waves_at = Int(h[22])
-        self.half_at = Int(h[23])
+        var h = w.unsafe_offset(at)
+        self.nx = Int(h[unsafe_offset=0])
+        self.ny = Int(h[unsafe_offset=1])
+        self.kx = Int(h[unsafe_offset=2])
+        self.ky = Int(h[unsafe_offset=3])
+        self.runs = Int(h[unsafe_offset=4])
+        self.runs_at = Int(h[unsafe_offset=5])
+        self.side_at = Int(h[unsafe_offset=6])
+        self.jx_at = Int(h[unsafe_offset=7])
+        self.jy_at = Int(h[unsafe_offset=8])
+        self.lam_at = Int(h[unsafe_offset=9])
+        self.counted = Int(h[unsafe_offset=10])
+        self.qy = Int(h[unsafe_offset=11])
+        self.gy = Int(h[unsafe_offset=12])
+        self.low = Int(h[unsafe_offset=13])
+        self.high = Int(h[unsafe_offset=14])
+        self.low_value = Int(h[unsafe_offset=15])
+        self.low_free = Int(h[unsafe_offset=16])
+        self.high_value = Int(h[unsafe_offset=17])
+        self.high_free = Int(h[unsafe_offset=18])
+        self.middle = Int(h[unsafe_offset=19])
+        self.ring = Int(h[unsafe_offset=20])
+        self.unknowns = Int(h[unsafe_offset=21])
+        self.waves_at = Int(h[unsafe_offset=22])
+        self.half_at = Int(h[unsafe_offset=23])
 
 
 # ---------------------------------------------------------------- the data
@@ -96,21 +96,21 @@ def ic_patch_table(j: Int, a: InterpArgs, w: StPtr):
     its weight and the ky + 1 inner ones, kx + ky + 4 words at i5; its patch's number at i6 + j. i0 the head, i1 and i2 the
     axes' knots, i3 and i4 the coordinates, i7 the weights."""
     var geo = PatchGeo(w, a.i0)
-    var dst = w + a.i5 + j * (geo.kx + geo.ky + 4)
+    var dst = w.unsafe_offset(a.i5).unsafe_offset(j * (geo.kx + geo.ky + 4))
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    var x = w[a.i3 + j]
-    var gx = bs_interval(w + a.i1, geo.kx, geo.nx, x) - geo.kx
-    bs_basis(w + a.i1, x, geo.kx, gx + geo.kx, 0, h)
-    dst[0] = UInt64(gx)
+    var x = w[unsafe_offset=a.i3 + j]
+    var gx = bs_interval(w.unsafe_offset(a.i1), geo.kx, geo.nx, x) - geo.kx
+    bs_basis(w.unsafe_offset(a.i1), x, geo.kx, gx + geo.kx, 0, h)
+    dst[unsafe_offset=0] = UInt64(gx)
     for e in range(geo.kx + 1):
-        dst[2 + e] = dmul(h[e], w[a.i7 + j])
-    var y = w[a.i4 + j]
-    var gy = bs_interval(w + a.i2, geo.ky, geo.gy + geo.ky, y) - geo.ky
-    bs_basis(w + a.i2, y, geo.ky, gy + geo.ky, 0, h)
-    dst[1] = UInt64(gy)
+        dst[unsafe_offset=2 + e] = dmul(h[e], w[unsafe_offset=a.i7 + j])
+    var y = w[unsafe_offset=a.i4 + j]
+    var gy = bs_interval(w.unsafe_offset(a.i2), geo.ky, geo.gy + geo.ky, y) - geo.ky
+    bs_basis(w.unsafe_offset(a.i2), y, geo.ky, gy + geo.ky, 0, h)
+    dst[unsafe_offset=1] = UInt64(gy)
     for e in range(geo.ky + 1):
-        dst[geo.kx + 3 + e] = h[e]
-    w[a.i6 + j] = dfrom_int(gx * geo.gy + gy)
+        dst[unsafe_offset=geo.kx + 3 + e] = h[e]
+    w[unsafe_offset=a.i6 + j] = dfrom_int(gx * geo.gy + gy)
 
 
 @always_inline
@@ -121,7 +121,7 @@ def _patch_from(keys: StPtr, mp: I32Ptr, m: Int, patch: Int) -> Int:
     var sought = dfrom_int(patch)
     while high - low > 1:  # the halvings
         var middle = (low + high) // 2
-        if dle(sought, keys[Int(mp[middle])]):
+        if dle(sought, keys[unsafe_offset=Int(mp[unsafe_offset=middle])]):
             high = middle
         else:
             low = middle
@@ -151,18 +151,18 @@ def ic_patch_run(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var e = u - unit * wide
     var first = 0
     var end = 0
-    _patch_points(unit, geo.runs, w + a.i1, mp, a.i4, first, end)
+    _patch_points(unit, geo.runs, w.unsafe_offset(a.i1), mp, a.i4, first, end)
     var sums = Array[UInt64, PATCH_WIDE](fill=D64_ZERO)
     var step = geo.kx + geo.ky + 4
     for i in range(first, end):  # this run's points
-        var row = w + a.i2 + Int(mp[i]) * step + 2
-        var inner = row + geo.kx + 1
-        var own = dmul(row[e // across], inner[e % across])
+        var row = w.unsafe_offset(a.i2).unsafe_offset(Int(mp[unsafe_offset=i]) * step).unsafe_offset(2)
+        var inner = row.unsafe_offset(geo.kx).unsafe_offset(1)
+        var own = dmul(row[unsafe_offset=e // across], inner[unsafe_offset=e % across])
         for f in range(e, wide):
-            sums[f] = dadd(sums[f], dmul(own, dmul(row[f // across], inner[f % across])))
-    var dst = w + geo.runs_at + u * wide
+            sums[f] = dadd(sums[f], dmul(own, dmul(row[unsafe_offset=f // across], inner[unsafe_offset=f % across])))
+    var dst = w.unsafe_offset(geo.runs_at).unsafe_offset(u * wide)
     for f in range(wide):
-        dst[f] = sums[f]
+        dst[unsafe_offset=f] = sums[f]
 
 
 @always_inline
@@ -175,14 +175,14 @@ def ic_patch_side(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var e = u - unit * wide
     var first = 0
     var end = 0
-    _patch_points(unit, geo.runs, w + a.i1, mp, a.i4, first, end)
+    _patch_points(unit, geo.runs, w.unsafe_offset(a.i1), mp, a.i4, first, end)
     var sum = D64_ZERO
     var step = geo.kx + geo.ky + 4
     for i in range(first, end):  # this run's points
-        var datum = Int(mp[i])
-        var row = w + a.i2 + datum * step + 2
-        sum = dadd(sum, dmul(dmul(row[e // across], row[geo.kx + 1 + e % across]), w[a.i3 + datum]))
-    w[geo.side_at + u] = sum
+        var datum = Int(mp[unsafe_offset=i])
+        var row = w.unsafe_offset(a.i2).unsafe_offset(datum * step).unsafe_offset(2)
+        sum = dadd(sum, dmul(dmul(row[unsafe_offset=e // across], row[unsafe_offset=geo.kx + 1 + e % across]), w[unsafe_offset=a.i3 + datum]))
+    w[unsafe_offset=geo.side_at + u] = sum
 
 
 @always_inline
@@ -192,19 +192,19 @@ def ic_patch_spread(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var geo = PatchGeo(w, a.i0)
     var first = 0
     var end = 0
-    _patch_points(u, geo.runs, w + a.i1, mp, a.i4, first, end)
+    _patch_points(u, geo.runs, w.unsafe_offset(a.i1), mp, a.i4, first, end)
     var plain = D64_ZERO
     var by_x = D64_ZERO
     var by_y = D64_ZERO
     for i in range(first, end):  # this run's points
-        var datum = Int(mp[i])
-        var square = dmul(w[a.i3 + datum], w[a.i3 + datum])
+        var datum = Int(mp[unsafe_offset=i])
+        var square = dmul(w[unsafe_offset=a.i3 + datum], w[unsafe_offset=a.i3 + datum])
         plain = dadd(plain, square)
-        by_x = dadd(by_x, dmul(square, w[a.i5 + datum]))
-        by_y = dadd(by_y, dmul(square, w[a.i6 + datum]))
-    w[a.i7 + 3 * u] = plain
-    w[a.i7 + 3 * u + 1] = by_x
-    w[a.i7 + 3 * u + 2] = by_y
+        by_x = dadd(by_x, dmul(square, w[unsafe_offset=a.i5 + datum]))
+        by_y = dadd(by_y, dmul(square, w[unsafe_offset=a.i6 + datum]))
+    w[unsafe_offset=a.i7 + 3 * u] = plain
+    w[unsafe_offset=a.i7 + 3 * u + 1] = by_x
+    w[unsafe_offset=a.i7 + 3 * u + 2] = by_y
 
 
 @always_inline
@@ -212,13 +212,13 @@ def ic_patch_miss(j: Int, a: InterpArgs, w: StPtr):
     """IC_PATCH_MISS. Datum j's weight times (datum - surface) at i3 + j. i0 the head, i1 the data, i2 the table, i5 the
     coefficients (nx, ny), i7 the weights."""
     var geo = PatchGeo(w, a.i0)
-    var row = w + a.i2 + j * (geo.kx + geo.ky + 4)
-    var c = w + a.i5 + Int(row[0]) * geo.ny + Int(row[1])
-    var rest = dmul(w[a.i7 + j], w[a.i1 + j])
+    var row = w.unsafe_offset(a.i2).unsafe_offset(j * (geo.kx + geo.ky + 4))
+    var c = w.unsafe_offset(a.i5).unsafe_offset(Int(row[unsafe_offset=0]) * geo.ny).unsafe_offset(Int(row[unsafe_offset=1]))
+    var rest = dmul(w[unsafe_offset=a.i7 + j], w[unsafe_offset=a.i1 + j])
     for e in range(geo.kx + 1):
         for f in range(geo.ky + 1):
-            rest = dsub(rest, dmul(dmul(row[2 + e], row[geo.kx + 3 + f]), c[e * geo.ny + f]))
-    w[a.i3 + j] = rest
+            rest = dsub(rest, dmul(dmul(row[unsafe_offset=2 + e], row[unsafe_offset=geo.kx + 3 + f]), c[unsafe_offset=e * geo.ny + f]))
+    w[unsafe_offset=a.i3 + j] = rest
 
 
 # ---------------------------------------------------------------- the equations
@@ -229,7 +229,7 @@ def _jumps(at: StPtr, wide: Int, knots: Int, i: Int, j: Int) -> D64:
     """The product of columns i <= j of an axis's jumps: row q holds the B-splines q .. q + wide - 1."""
     var sum = D64_ZERO
     for q in range(max(j - wide + 1, 0), min(i, knots - 1) + 1):  # the knots whose jumps hold both
-        sum = dadd(sum, dmul(at[q * wide + i - q], at[q * wide + j - q]))
+        sum = dadd(sum, dmul(at[unsafe_offset=q * wide + i - q], at[unsafe_offset=q * wide + j - q]))
     return sum
 
 
@@ -250,14 +250,14 @@ def _patch_entry(i: Int, j: Int, geo: PatchGeo, w: StPtr) -> D64:
             for py in range(max(high - geo.ky, 0), min(low, geo.gy - 1) + 1):
                 var e = (ix - px) * across + iy - py
                 var f = (jx - px) * across + jy - py
-                var at = w + geo.runs_at + ((px * geo.gy + py) * geo.runs * wide + e) * wide + f
+                var at = w.unsafe_offset(geo.runs_at).unsafe_offset(((px * geo.gy + py) * geo.runs * wide + e) * wide).unsafe_offset(f)
                 for r in range(geo.runs):  # the runs, in order
-                    sum = dadd(sum, at[r * wide * wide])
-    if dgt(w[geo.lam_at], D64_ZERO):
+                    sum = dadd(sum, at[unsafe_offset=r * wide * wide])
+    if dgt(w[unsafe_offset=geo.lam_at], D64_ZERO):
         if iy == jy and iy < geo.counted and jx - ix <= geo.kx + 1:
-            sum = dadd(sum, dmul(w[geo.lam_at], _jumps(w + geo.jx_at, geo.kx + 2, geo.nx - geo.kx - 1, ix, jx)))
+            sum = dadd(sum, dmul(w[unsafe_offset=geo.lam_at], _jumps(w.unsafe_offset(geo.jx_at), geo.kx + 2, geo.nx - geo.kx - 1, ix, jx)))
         if ix == jx and high - low <= geo.ky + 1:
-            sum = dadd(sum, dmul(w[geo.lam_at + 1], _jumps(w + geo.jy_at, geo.ky + 2, geo.qy, low, high)))
+            sum = dadd(sum, dmul(w[unsafe_offset=geo.lam_at + 1], _jumps(w.unsafe_offset(geo.jy_at), geo.ky + 2, geo.qy, low, high)))
     return sum
 
 
@@ -271,7 +271,7 @@ def ic_patch_band(u: Int, a: InterpArgs, w: StPtr, s: StPtr):
     if i + e >= n:
         return
     var entry = _patch_entry(i, i + e, geo, w)
-    s[u] = dadd(entry, w[geo.lam_at + 2]) if e == 0 else entry
+    s[unsafe_offset=u] = dadd(entry, w[unsafe_offset=geo.lam_at + 2]) if e == 0 else entry
 
 
 @always_inline
@@ -286,35 +286,35 @@ def ic_patch_rest(i: Int, a: InterpArgs, w: StPtr):
     var sum = D64_ZERO
     for px in range(max(ix - geo.kx, 0), min(ix, geo.nx - geo.kx - 1) + 1):  # its patches
         for py in range(max(iy - geo.ky, 0), min(iy, geo.gy - 1) + 1):
-            var at = w + geo.side_at + (px * geo.gy + py) * geo.runs * wide + (ix - px) * across + iy - py
+            var at = w.unsafe_offset(geo.side_at).unsafe_offset((px * geo.gy + py) * geo.runs * wide).unsafe_offset((ix - px) * across).unsafe_offset(iy).unsafe_offset(-Int(py))
             for r in range(geo.runs):  # the runs, in order
-                sum = dadd(sum, at[r * wide])
-    if dgt(w[geo.lam_at], D64_ZERO):
-        var c = w + a.i5
+                sum = dadd(sum, at[unsafe_offset=r * wide])
+    if dgt(w[unsafe_offset=geo.lam_at], D64_ZERO):
+        var c = w.unsafe_offset(a.i5)
         if iy < geo.counted:
             var pull = D64_ZERO
             for q in range(max(ix - geo.kx - 1, 0), min(ix, geo.nx - geo.kx - 2) + 1):  # the outer knots
-                var row = w + geo.jx_at + q * (geo.kx + 2)
+                var row = w.unsafe_offset(geo.jx_at).unsafe_offset(q * (geo.kx + 2))
                 var jump = D64_ZERO
                 for e in range(geo.kx + 2):
-                    jump = dadd(jump, dmul(row[e], c[(q + e) * geo.ny + iy]))
-                pull = dadd(pull, dmul(row[ix - q], jump))
-            sum = dsub(sum, dmul(w[geo.lam_at], pull))
+                    jump = dadd(jump, dmul(row[unsafe_offset=e], c[unsafe_offset=(q + e) * geo.ny + iy]))
+                pull = dadd(pull, dmul(row[unsafe_offset=ix - q], jump))
+            sum = dsub(sum, dmul(w[unsafe_offset=geo.lam_at], pull))
         var pull = D64_ZERO
         for q in range(max(iy - geo.ky - 1, 0), min(iy, geo.qy - 1) + 1):  # the inner knots
-            var row = w + geo.jy_at + q * (geo.ky + 2)
+            var row = w.unsafe_offset(geo.jy_at).unsafe_offset(q * (geo.ky + 2))
             var jump = D64_ZERO
             for e in range(geo.ky + 2):
-                jump = dadd(jump, dmul(row[e], c[ix * geo.ny + q + e]))
-            pull = dadd(pull, dmul(row[iy - q], jump))
-        sum = dsub(sum, dmul(w[geo.lam_at + 1], pull))
-    w[a.i1 + i] = sum
+                jump = dadd(jump, dmul(row[unsafe_offset=e], c[unsafe_offset=ix * geo.ny + q + e]))
+            pull = dadd(pull, dmul(row[unsafe_offset=iy - q], jump))
+        sum = dsub(sum, dmul(w[unsafe_offset=geo.lam_at + 1], pull))
+    w[unsafe_offset=a.i1 + i] = sum
 
 
 @always_inline
 def ic_patch_add(i: Int, a: InterpArgs, w: StPtr, y: StPtr):
     """IC_PATCH_ADD. Coefficient i at i5 with the solution's word i more."""
-    w[a.i5 + i] = dcanon(dadd(w[a.i5 + i], y[i]))
+    w[unsafe_offset=a.i5 + i] = dcanon(dadd(w[unsafe_offset=a.i5 + i], y[unsafe_offset=i]))
 
 
 # ---------------------------------------------------------------- the conditions at the poles
@@ -347,9 +347,9 @@ def _ball_row(r: Int, geo: PatchGeo, w: StPtr, mut columns: Array[UInt64, 3], mu
         return count + 1
     if kind == POLE_SMOOTH:
         columns[count] = UInt64(free)
-        words[count] = w[geo.waves_at + p]
+        words[count] = w[unsafe_offset=geo.waves_at + p]
         columns[count + 1] = UInt64(free + 1)
-        words[count + 1] = w[geo.waves_at + geo.ny + p]
+        words[count + 1] = w[unsafe_offset=geo.waves_at + geo.ny + p]
         return count + 2
     return count
 
@@ -360,8 +360,8 @@ def _ball_across(t: Int, from_p: Int, by: Int, waves: Int, geo: PatchGeo, w: StP
     below 0: 1)."""
     var sum = D64_ZERO
     for p in range(from_p, geo.ny, by):
-        var own = src[(t * geo.ny + p) * step]
-        sum = dadd(sum, own if waves < 0 else dmul(own, w[waves + p]))
+        var own = src[unsafe_offset=(t * geo.ny + p) * step]
+        sum = dadd(sum, own if waves < 0 else dmul(own, w[unsafe_offset=waves + p]))
     return sum
 
 
@@ -391,9 +391,9 @@ def _ball_column(i: Int, geo: PatchGeo, w: StPtr, src: StPtr, step: Int) -> D64:
 def ic_ball_half(r: Int, a: InterpArgs, w: StPtr):
     """IC_BALL_HALF. Row r of M T, one word an unknown. i0 the head."""
     var geo = PatchGeo(w, a.i0)
-    var dst = w + geo.half_at + r * geo.unknowns
+    var dst = w.unsafe_offset(geo.half_at).unsafe_offset(r * geo.unknowns)
     for i in range(geo.unknowns):
-        dst[i] = D64_ZERO
+        dst[unsafe_offset=i] = D64_ZERO
     var t = r // geo.ny
     var p = r - t * geo.ny
     var columns = Array[UInt64, 3](fill=UInt64(0))
@@ -405,7 +405,7 @@ def ic_ball_half(r: Int, a: InterpArgs, w: StPtr):
             var count = _ball_row(other, geo, w, columns, words)
             for e in range(count):
                 var at = Int(columns[e])
-                dst[at] = dadd(dst[at], dmul(entry, words[e]))
+                dst[unsafe_offset=at] = dadd(dst[unsafe_offset=at], dmul(entry, words[e]))
 
 
 @always_inline
@@ -417,14 +417,14 @@ def ic_ball_band(u: Int, a: InterpArgs, w: StPtr, s: StPtr):
     var i = u - e * n
     if i + e >= n:
         return
-    var entry = _ball_column(i + e, geo, w, w + geo.half_at + i, n)
-    s[u] = dadd(entry, w[geo.lam_at + 2]) if e == 0 else entry
+    var entry = _ball_column(i + e, geo, w, w.unsafe_offset(geo.half_at).unsafe_offset(i), n)
+    s[unsafe_offset=u] = dadd(entry, w[unsafe_offset=geo.lam_at + 2]) if e == 0 else entry
 
 
 @always_inline
 def ic_ball_side(i: Int, a: InterpArgs, w: StPtr, y: StPtr):
     """IC_BALL_SIDE. Word i of T' times the words at i1 (IC_PATCH_REST), into y."""
-    y[i] = _ball_column(i, PatchGeo(w, a.i0), w, w + a.i1, 1)
+    y[unsafe_offset=i] = _ball_column(i, PatchGeo(w, a.i0), w, w.unsafe_offset(a.i1), 1)
 
 
 @always_inline
@@ -434,10 +434,10 @@ def ic_ball_add(r: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var columns = Array[UInt64, 3](fill=UInt64(0))
     var words = Array[UInt64, 3](fill=D64_ZERO)
     var count = _ball_row(r, geo, w, columns, words)
-    var sum = w[a.i5 + r]
+    var sum = w[unsafe_offset=a.i5 + r]
     for e in range(count):
-        sum = dadd(sum, dmul(words[e], y[Int(columns[e])]))
-    w[a.i5 + r] = dcanon(sum)
+        sum = dadd(sum, dmul(words[e], y[unsafe_offset=Int(columns[e])]))
+    w[unsafe_offset=a.i5 + r] = dcanon(sum)
 
 
 # ---------------------------------------------------------------- a grid
@@ -465,9 +465,9 @@ def ic_mean_part(b: Int, a: InterpArgs, w: StPtr):
     var over = D64_ZERO
     var under = D64_ZERO
     for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):
-        mean_step(w[a.i0 + j], w[a.i1 + j], over, under)
-    w[a.i2 + 2 * b] = over
-    w[a.i2 + 2 * b + 1] = under
+        mean_step(w[unsafe_offset=a.i0 + j], w[unsafe_offset=a.i1 + j], over, under)
+    w[unsafe_offset=a.i2 + 2 * b] = over
+    w[unsafe_offset=a.i2 + 2 * b + 1] = under
 
 
 @always_inline
@@ -475,8 +475,8 @@ def ic_mean_rest(b: Int, a: InterpArgs, w: StPtr):
     """IC_MEAN_REST. At i2 + b the sum of `mean_rest` over block b; the mean at i3, the others as in IC_MEAN_PART."""
     var left = D64_ZERO
     for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):
-        left = dadd(left, mean_rest(w[a.i0 + j], w[a.i1 + j], w[a.i3]))
-    w[a.i2 + b] = left
+        left = dadd(left, mean_rest(w[unsafe_offset=a.i0 + j], w[unsafe_offset=a.i1 + j], w[unsafe_offset=a.i3]))
+    w[unsafe_offset=a.i2 + b] = left
 
 
 @always_inline
@@ -487,9 +487,9 @@ def ic_ball_grid(u: Int, a: InterpArgs, w: StPtr):
     var j = u // a.i5
     var k = u - j * a.i5
     if k >= 1 and k <= a.i4:
-        w[a.i2 + u] = w[a.i0 + (k - 1) * a.i6 + (j if j < a.i6 else j - a.i6)]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + (k - 1) * a.i6 + (j if j < a.i6 else j - a.i6)]
     else:
-        w[a.i2 + u] = w[a.i1 + j * a.i7 + (k - a.i4 if k > 0 else 0)]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + j * a.i7 + (k - a.i4 if k > 0 else 0)]
 
 
 @always_inline
@@ -498,14 +498,14 @@ def ic_grid_miss(u: Int, a: InterpArgs, w: StPtr):
     axes' tables (IC_BASIS'), i6 and i7 their degrees, i8 the coefficients, i9 how many along the second axis."""
     var i = u // a.i5
     var j = u - i * a.i5
-    var over = w + a.i1 + i * (a.i6 + 2)
-    var across = w + a.i2 + j * (a.i7 + 2)
-    var c = w + a.i8 + Int(over[0]) * a.i9 + Int(across[0])
+    var over = w.unsafe_offset(a.i1).unsafe_offset(i * (a.i6 + 2))
+    var across = w.unsafe_offset(a.i2).unsafe_offset(j * (a.i7 + 2))
+    var c = w.unsafe_offset(a.i8).unsafe_offset(Int(over[unsafe_offset=0]) * a.i9).unsafe_offset(Int(across[unsafe_offset=0]))
     var value = D64_ZERO
     for e in range(a.i6 + 1):
         var row = D64_ZERO
         for f in range(a.i7 + 1):
-            row = dadd(row, dmul(across[1 + f], c[e * a.i9 + f]))
-        value = dadd(value, dmul(over[1 + e], row))
-    var rest = dsub(w[a.i0 + u], value)
-    w[a.i3 + u] = dmul(rest, rest)
+            row = dadd(row, dmul(across[unsafe_offset=1 + f], c[unsafe_offset=e * a.i9 + f]))
+        value = dadd(value, dmul(over[unsafe_offset=1 + e], row))
+    var rest = dsub(w[unsafe_offset=a.i0 + u], value)
+    w[unsafe_offset=a.i3 + u] = dmul(rest, rest)

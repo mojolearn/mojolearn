@@ -92,7 +92,7 @@ def int15_heads_kernel(
         ll += a_l * b_l
     # the (bb, h) product's own l x s block, its rows' and its keys' exponents
     int15_store_cell(
-        c + bh_idx * l * s, ea + bh_idx * l, eb + (bb * nkv + kvh) * s,
+        c.unsafe_offset(bh_idx * l * s), ea.unsafe_offset(bh_idx * l), eb.unsafe_offset((bb * nkv + kvh) * s),
         hh, mid, ll, t, j, l, s,
     )
 

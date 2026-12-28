@@ -86,30 +86,30 @@ def _host_cell[CELL: Int](units: Int, a: LawArgs, w: TailsP):
 
 def _step(at: HostInts, w: TailsP, mut summaries: SummaryLoops) raises:
     """One step that is no repeat (one compare per cell or law, once per step)."""
-    var kind = at[0]
+    var kind = at[unsafe_offset=0]
     if kind == DLS_CELL:
-        var a = LawArgs(at[3], at[4], at[5], at[6], at[7], at[8], at[9], at[10], at[11], at[12], at[13], at[14], at[15])
+        var a = LawArgs(at[unsafe_offset=3], at[unsafe_offset=4], at[unsafe_offset=5], at[unsafe_offset=6], at[unsafe_offset=7], at[unsafe_offset=8], at[unsafe_offset=9], at[unsafe_offset=10], at[unsafe_offset=11], at[unsafe_offset=12], at[unsafe_offset=13], at[unsafe_offset=14], at[unsafe_offset=15])
         comptime for c in range(DLC_COUNT):
             comptime if law_cell_known(c):
-                if at[1] == c:
-                    _host_cell[c](at[2], a, w)
+                if at[unsafe_offset=1] == c:
+                    _host_cell[c](at[unsafe_offset=2], a, w)
                     return
     else:
         # the request of the two tables' own loops: the plan, the operands of slots 0 .. 5, the answer, slot 6
-        var shapes = Int(w + at[5])
-        var parameters = 8 * at[6]
-        var discrete = dist_discrete(at[1])
+        var shapes = Int(w.unsafe_offset(at[unsafe_offset=5]))
+        var parameters = 8 * at[unsafe_offset=6]
+        var discrete = dist_discrete(at[unsafe_offset=1])
         var summary = kind == DLS_SUMMARY
         var third = shapes + 2 * parameters
         var request: List[Int] = [
-            Int(w + at[4]), Int(w + at[7]), shapes, shapes + parameters, Int(w + at[8]) if summary else shapes,
-            third if discrete else (Int(w + at[9]) if summary else shapes), third, Int(w + (at[10] if summary else at[8])), 0]
+            Int(w.unsafe_offset(at[unsafe_offset=4])), Int(w.unsafe_offset(at[unsafe_offset=7])), shapes, shapes + parameters, Int(w.unsafe_offset(at[unsafe_offset=8])) if summary else shapes,
+            third if discrete else (Int(w.unsafe_offset(at[unsafe_offset=9])) if summary else shapes), third, Int(w.unsafe_offset(at[unsafe_offset=10] if summary else at[unsafe_offset=8])), 0]
         var lent = Int(request.unsafe_ptr())  # (the two tables' loops take their request by address)
         if summary:
             # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled loop, by the law's
             # range
-            var loop = summaries.of[False](at[1])
-            var status = loop(DK_STRIDE * at[1] + at[3], lent, len(request), 0, 0, 0, 0, 0, 0, native_descriptor_error)
+            var loop = summaries.of[False](at[unsafe_offset=1])
+            var status = loop(DK_STRIDE * at[unsafe_offset=1] + at[unsafe_offset=3], lent, len(request), 0, 0, 0, 0, 0, 0, native_descriptor_error)
             _ = len(request)  # (read through its address: named again past the call)
             if status == 0:
                 return
@@ -117,44 +117,44 @@ def _step(at: HostInts, w: TailsP, mut summaries: SummaryLoops) raises:
             # (lane w828) poisson_binom is no base of a law (core/dist_law_words.mojo `law_parse`): no loop of it here
             comptime for d in range(ST_DIST_COUNT):
                 comptime if d != ST_POISSON_BINOM:
-                    if at[1] == d:
+                    if at[unsafe_offset=1] == d:
                         comptime for f in range(TF_COUNT):
-                            if method_family(at[3]) == f:
-                                host_dist_family[d, f, OBJECT_LOOPS_DRAW](lent, at[3])
+                            if method_family(at[unsafe_offset=3]) == f:
+                                host_dist_family[d, f, OBJECT_LOOPS_DRAW](lent, at[unsafe_offset=3])
                                 _ = len(request)
                                 return
-    raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[1]))
+    raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[unsafe_offset=1]))
 
 
 def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP, mut summaries: SummaryLoops) raises:
     """The steps from `begin` up to `end`, a repeat's own as often as it says."""
     var k = begin
     while k < end:  # driver-loop: over one method's steps
-        var at = steps + k * DLS_WORDS
-        if at[0] == DLS_REPEAT:
-            for _ in range(at[1]):  # driver-loop: over the rounds of a search
-                _steps(steps, k + 1, k + 1 + at[2], w, summaries)
-            k += at[2]
+        var at = steps.unsafe_offset(k * DLS_WORDS)
+        if at[unsafe_offset=0] == DLS_REPEAT:
+            for _ in range(at[unsafe_offset=1]):  # driver-loop: over the rounds of a search
+                _steps(steps, k + 1, k + 1 + at[unsafe_offset=2], w, summaries)
+            k += at[unsafe_offset=2]
         else:
             _step(at, w, summaries)
         k += 1
 
 
 def _run(a: HostInts, q: HostInts) raises:
-    var room = List[UInt64](unsafe_uninit_length=q[1])
+    var room = List[UInt64](unsafe_uninit_length=q[unsafe_offset=1])
     var w = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # (the cells' one pointer; the copies go by views)
-    var view = fn_lent[DType.uint64](Int(w), q[1])
-    fn_copy_words(view[q[1] - q[0] : q[1]], fn_lent[DType.uint64](a[0], q[0]))
+    var view = fn_lent[DType.uint64](Int(w), q[unsafe_offset=1])
+    fn_copy_words(view[q[unsafe_offset=1] - q[unsafe_offset=0] : q[unsafe_offset=1]], fn_lent[DType.uint64](a[unsafe_offset=0], q[unsafe_offset=0]))
     for k in range(DLR_ARRAYS):  # driver-loop: over the caller's arrays
-        var at = q[3 + 2 * k]
-        if q[4 + 2 * k] > 0:
-            fn_copy_words(view[at : at + q[4 + 2 * k]], fn_lent[DType.uint64](a[2 + k], q[4 + 2 * k]))
+        var at = q[unsafe_offset=3 + 2 * k]
+        if q[unsafe_offset=4 + 2 * k] > 0:
+            fn_copy_words(view[at : at + q[unsafe_offset=4 + 2 * k]], fn_lent[DType.uint64](a[unsafe_offset=2 + k], q[unsafe_offset=4 + 2 * k]))
     var summaries = SummaryLoops()
-    _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w, summaries)
+    _steps(HostInts(unsafe_from_address=a[unsafe_offset=1]), 0, q[unsafe_offset=2], w, summaries)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
-        if q[at + 1] > 0:
-            fn_copy_words(fn_lent[DType.uint64](a[2 + DLR_ARRAYS + k], q[at + 1]), view[q[at] : q[at] + q[at + 1]])
+        if q[unsafe_offset=at + 1] > 0:
+            fn_copy_words(fn_lent[DType.uint64](a[unsafe_offset=2 + DLR_ARRAYS + k], q[unsafe_offset=at + 1]), view[q[unsafe_offset=at] : q[unsafe_offset=at] + q[unsafe_offset=at + 1]])
     _ = len(room)  # (read through its address: named again past the copies)
 
 

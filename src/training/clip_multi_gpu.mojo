@@ -60,7 +60,7 @@ struct OwnedClipTensor(Movable):
                  count: Int, ptr: MutPointer[Float32, MutUntrackedOrigin]) raises:
         self.owner = owner
         self.first = first
-        self.gradient = _upload_f32(ctx,ptr+first,count)
+        self.gradient = _upload_f32(ctx,ptr.unsafe_offset(first),count)
         var cell = _zeros(ctx,1)
         var ws = _zeros(ctx,identical_optimizer_workspace_floats([0,count]))
         var ga = self.gradient.create_sub_buffer[DType.float32](0,count)
@@ -141,7 +141,7 @@ def parallel_clip_grad_norm_host(
         comptime if CLIP_POOL_FAULT:
             if CLIP_FAIL_OWNER == tensor.owner:
                 raise Error("parallel clip: injected post-scale owner failure; output unchanged")
-        owner_ctx.enqueue_copy(dst_ptr=result.unsafe_ptr()+tensor.first,src_buf=tensor.gradient)
+        owner_ctx.enqueue_copy(dst_ptr=result.unsafe_ptr().unsafe_offset(tensor.first),src_buf=tensor.gradient)
         owner_ctx.synchronize()
     _ = tensors^
     _ = contexts^

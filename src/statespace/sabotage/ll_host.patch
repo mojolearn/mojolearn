@@ -3,7 +3,7 @@ diff --git a/statespace/host_run.mojo b/statespace/host_run.mojo
 +++ b/statespace/host_run.mojo
 @@ -171,7 +171,7 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                      s = kf_smooth_one[W](b, nt, n, W, f, f_per, q, q_per, mean, cov, pmp, pcp, wp)
-             st[b] = s
+             st[unsafe_offset=b] = s
              if op == SS_OP_LOGLIK:
 -                kf_ll_one(b, nt, ltp, llp)
 +                kf_ll_one(b, nt - 1, ltp, llp)  # SABOTAGE statespace-ll-cpu (lane nf-kalman): the host sums the wrong terms

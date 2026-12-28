@@ -616,7 +616,7 @@ def opt_pipe_upload(
             var cnt = min(ch, n - done)
             var sp = _stage_half(ctx, ch, half)
             # overlaps the DMA of the previous chunk, out of the other half
-            _parallel_copy_out(sp, src + done, cnt)
+            _parallel_copy_out(sp, src.unsafe_offset(done), cnt)
             # the previous DMA done: this half's last user finished before
             # the copy above (the wait one chunk earlier), the other half is
             # free for the next copy

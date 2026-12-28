@@ -178,7 +178,7 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                                          cov, keep, ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov)
                 if s == Int32(0) and smooth:  # the door admits the smoother for the linear model only
                     s = kf_smooth_one[W](b, nt, n, W, f, f_per, q, q_per, mean, cov, pmp, pcp, wp)
-            st[b] = s
+            st[unsafe_offset=b] = s
             if op == SS_OP_LOGLIK:
                 kf_ll_one(b, nt, ltp, llp)
         _ = len(ws)  # read through wp by every filter above

@@ -44,7 +44,7 @@ def measure_spread(g: ImgI32Ptr, rank: Int, t: Int) -> Int:
     the array's own steps (0 along an axis it is repeated on)."""
     var at = 0
     for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        at += ((t // Int(g[rank + a])) % Int(g[a])) * Int(g[2 * rank + a])
+        at += ((t // Int(g[unsafe_offset=rank + a])) % Int(g[unsafe_offset=a])) * Int(g[unsafe_offset=2 * rank + a])
     return at
 
 
@@ -68,11 +68,11 @@ def measure_group(label: D64, keys: NdiU64Ptr, k: Int) -> Int:
     var hi = k
     while lo < hi:  # small-loop(a binary search over the labels asked for)
         var mid = (lo + hi) // 2
-        if keys[mid] < key:
+        if keys[unsafe_offset=mid] < key:
             lo = mid + 1
         else:
             hi = mid
-    return lo if lo < k and keys[lo] == key and not disnan(label) else k
+    return lo if lo < k and keys[unsafe_offset=lo] == key and not disnan(label) else k
 
 
 @always_inline
@@ -82,7 +82,7 @@ def measure_first(groups: ImgI32Ptr, n: Int, g: Int) -> Int:
     var hi = n
     while lo < hi:  # small-loop(a binary search over the ordered groups)
         var mid = (lo + hi) // 2
-        if Int(groups[mid]) < g:
+        if Int(groups[unsafe_offset=mid]) < g:
             lo = mid + 1
         else:
             hi = mid
@@ -119,8 +119,8 @@ def measure_chunk[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, first: Int, stop: I
                              part: NdiU64Ptr, c: Int):
     """Chunk c, the ordered elements first .. stop - 1 (at least one), into part[2 c] (its word) and part[2 c + 1] (its
     position). `centre`: the group's mean; `stride` and `d`: MOMENT's axis."""
-    var at = Int(order[first])
-    var word = x[at]
+    var at = Int(order[unsafe_offset=first])
+    var word = x[unsafe_offset=at]
     var place = at
     comptime if KIND == MEASURE_MOMENT:
         word = dmul(word, dfrom_int((at // stride) % d))
@@ -128,8 +128,8 @@ def measure_chunk[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, first: Int, stop: I
         var away = dsub(word, centre)
         word = dmul(away, away)
     for i in range(first + 1, stop):  # native data loop (at most a chunk's elements of one group)
-        at = Int(order[i])
-        var v = x[at]
+        at = Int(order[unsafe_offset=i])
+        var v = x[unsafe_offset=at]
         comptime if KIND == MEASURE_SUM:
             word = dadd(word, v)
         elif KIND == MEASURE_MOMENT:
@@ -145,8 +145,8 @@ def measure_chunk[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, first: Int, stop: I
             if _more(v, word):
                 word = v
                 place = at
-    part[2 * c] = word
-    part[2 * c + 1] = UInt64(place)
+    part[unsafe_offset=2 * c] = word
+    part[unsafe_offset=2 * c + 1] = UInt64(place)
 
 
 @always_inline
@@ -156,23 +156,23 @@ def measure_join[KIND: Int](part: NdiU64Ptr, first: Int, stop: Int, held: NdiU64
     var word = D64_ZERO
     var place = ~UInt64(0)
     for c in range(first, stop):  # native data loop (the chunks of one group)
-        var v = part[2 * c]
+        var v = part[unsafe_offset=2 * c]
         if c == first:
             word = v
-            place = part[2 * c + 1]
+            place = part[unsafe_offset=2 * c + 1]
             continue
         comptime if KIND == MEASURE_LEAST:
             if _less(v, word):
                 word = v
-                place = part[2 * c + 1]
+                place = part[unsafe_offset=2 * c + 1]
         elif KIND == MEASURE_MOST:
             if _more(v, word):
                 word = v
-                place = part[2 * c + 1]
+                place = part[unsafe_offset=2 * c + 1]
         else:
             word = dadd(word, v)
-    held[2 * g] = word
-    held[2 * g + 1] = place
+    held[unsafe_offset=2 * g] = word
+    held[unsafe_offset=2 * g + 1] = place
 
 
 @always_inline
@@ -196,10 +196,10 @@ def measure_place(place: UInt64, stride: Int, d: Int) -> Int64:
 def measure_median(x: NdiU64Ptr, order: ImgI32Ptr, first: Int, count: Int) -> D64:
     """The median of a group ordered by value: the mean of its two middle words (one word twice for an odd count); NaN
     when it holds a NaN (ordered last) or no element."""
-    if count == 0 or disnan(x[Int(order[first + count - 1])]):
+    if count == 0 or disnan(x[unsafe_offset=Int(order[unsafe_offset=first + count - 1])]):
         return D64_NAN
-    var low = x[Int(order[first + (count - 1) // 2])]
-    var high = x[Int(order[first + count // 2])]
+    var low = x[unsafe_offset=Int(order[unsafe_offset=first + (count - 1) // 2])]
+    var high = x[unsafe_offset=Int(order[unsafe_offset=first + count // 2])]
     return dcanon(dmul(dadd(low, high), D64_HALF))
 
 

@@ -35,7 +35,7 @@ def prob_gp_device_table() raises -> NativeDescriptorCall:
     form): asked of the unit at its first use on this section, kept in `SplitProbEntries`; afterwards one acquire
     load."""
     var slot = _ENTRIES.get_or_create_ptr()
-    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + SPLIT_SECTION
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(SPLIT_SECTION)
     var word = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if word == 0:
         var addresses = List[Int]()
@@ -44,6 +44,6 @@ def prob_gp_device_table() raises -> NativeDescriptorCall:
         if word == 0:
             raise Error("RuntimeError: mojolearn core: the prob unit has no GP device table on this column")
         Atomic.store[ordering=Ordering.RELEASE](at, Int64(word))
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry

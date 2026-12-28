@@ -70,10 +70,10 @@ def pd_tree_sum(ws: FPtr, b: Int, count: Int) -> Float32:
     while step < count:  # the tree's levels
         var i = 0
         while i + step < count:  # the pairs of one level, ascending
-            ws[b + i] = pk_a(ws[b + i], ws[b + i + step])
+            ws[unsafe_offset=b + i] = pk_a(ws[unsafe_offset=b + i], ws[unsafe_offset=b + i + step])
             i += 2 * step
         step *= 2
-    return ws[b]
+    return ws[unsafe_offset=b]
 
 
 @fieldwise_init
@@ -105,11 +105,11 @@ def pd_lz_fit(t: FPtr, c: FPtr, r0: Int, r1: Int, tmax: Float32, allow_tmax: Boo
     var r = r1 - 1
     var t_first = Float32(0)
     while r >= r0 and got < n:  # pass 1: the sums, last candidate first
-        var cr = c[r]
-        if not pd_is_nan(cr) and _candidate(cr, t[r], tmax, allow_tmax):
-            st = pk_a(st, t[r])
+        var cr = c[unsafe_offset=r]
+        if not pd_is_nan(cr) and _candidate(cr, t[unsafe_offset=r], tmax, allow_tmax):
+            st = pk_a(st, t[unsafe_offset=r])
             sy = pk_a(sy, pk_log(cr))
-            t_first = t[r]
+            t_first = t[unsafe_offset=r]
             got += 1
         r -= 1
     var nf = Float32(n)
@@ -121,9 +121,9 @@ def pd_lz_fit(t: FPtr, c: FPtr, r0: Int, r1: Int, tmax: Float32, allow_tmax: Boo
     got = 0
     r = r1 - 1
     while r >= r0 and got < n:  # pass 2: the centred sums, the same order
-        var cr = c[r]
-        if not pd_is_nan(cr) and _candidate(cr, t[r], tmax, allow_tmax):
-            var dx = pk_s(t[r], xbar)
+        var cr = c[unsafe_offset=r]
+        if not pd_is_nan(cr) and _candidate(cr, t[unsafe_offset=r], tmax, allow_tmax):
+            var dx = pk_s(t[unsafe_offset=r], xbar)
             var dy = pk_s(pk_log(cr), ybar)
             sxx = pk_fma(dx, dx, sxx)
             sxy = pk_fma(dx, dy, sxy)
@@ -151,7 +151,7 @@ def _eligible(f: PdLzFit) -> Bool:
 
 @always_inline
 def _put(dst: FPtr, s: Int, subjects: Int, w: Int, v: Float32):
-    dst[w * subjects + s] = v
+    dst[unsafe_offset=w * subjects + s] = v
 
 
 def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Bool, first_tmax: Bool,
@@ -163,19 +163,19 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
     var nan = pd_nan()
     for w in range(PD_NCA_WORDS):  # every output undefined until computed
         _put(dst, s, subjects, w, nan)
-    ist[s * PD_NCA_INTS] = Int32(PD_OK)
-    ist[s * PD_NCA_INTS + 1] = Int32(0)
+    ist[unsafe_offset=s * PD_NCA_INTS] = Int32(PD_OK)
+    ist[unsafe_offset=s * PD_NCA_INTS + 1] = Int32(0)
     # ---- the rows: finite strictly increasing times; concentrations NaN (missing) or finite and >= 0
     for r in range(r0, r1):
-        var tr = t[r]
-        if not pk_finite(tr) or (r > r0 and not (tr > t[r - 1])):  # pk_finite is False for NaN too
-            ist[s * PD_NCA_INTS] = Int32(PD_ERR_TIME)
-            ist[s * PD_NCA_INTS + 1] = Int32(r)
+        var tr = t[unsafe_offset=r]
+        if not pk_finite(tr) or (r > r0 and not (tr > t[unsafe_offset=r - 1])):  # pk_finite is False for NaN too
+            ist[unsafe_offset=s * PD_NCA_INTS] = Int32(PD_ERR_TIME)
+            ist[unsafe_offset=s * PD_NCA_INTS + 1] = Int32(r)
             return
-        var cr = c[r]
+        var cr = c[unsafe_offset=r]
         if not pd_is_nan(cr) and (cr < Float32(0) or not pk_finite(cr)):
-            ist[s * PD_NCA_INTS] = Int32(PD_ERR_CONC)
-            ist[s * PD_NCA_INTS + 1] = Int32(r)
+            ist[unsafe_offset=s * PD_NCA_INTS] = Int32(PD_ERR_CONC)
+            ist[unsafe_offset=s * PD_NCA_INTS + 1] = Int32(r)
             return
     # ---- Cmax, Tmax (the tie rule: first or last time of the largest word), Tlast, Clast
     var cmax = nan
@@ -185,12 +185,12 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
     var r_last = -1
     var any_sample = False
     for r in range(r0, r1):
-        var cr = c[r]
+        var cr = c[unsafe_offset=r]
         if pd_is_nan(cr):
             continue
         if not any_sample:
             cmax = cr
-            tmax = t[r]
+            tmax = t[unsafe_offset=r]
             any_sample = True
         else:
             var better = cr > cmax       # first_tmax: a tie keeps the earlier time
@@ -198,9 +198,9 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
                 better = cr >= cmax      # otherwise a tie moves Tmax to the later time
             if better:
                 cmax = cr
-                tmax = t[r]
+                tmax = t[unsafe_offset=r]
         if cr > Float32(0):
-            tlast = t[r]
+            tlast = t[unsafe_offset=r]
             clast = cr
             r_last = r
     if not any_sample:
@@ -214,13 +214,13 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
     var prev = -1
     if r_last >= 0:
         for r in range(r0, r_last + 1):
-            var c2 = c[r]
+            var c2 = c[unsafe_offset=r]
             if pd_is_nan(c2):
                 continue
             if prev >= 0:
-                var c1 = c[prev]
-                var t1 = t[prev]
-                var t2 = t[r]
+                var c1 = c[unsafe_offset=prev]
+                var t1 = t[unsafe_offset=prev]
+                var t2 = t[unsafe_offset=r]
                 var dt = pk_s(t2, t1)
                 var use_log = False
                 if auc_method == PD_AUC_LINUP_LOGDOWN:
@@ -237,8 +237,8 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
                 else:
                     auc = pk_m(pk_m(dt, pk_a(c1, c2)), Float32(0.5))
                     aumc = pk_m(pk_m(dt, pk_fma(t1, c1, pk_m(t2, c2))), Float32(0.5))
-                ws[r0 + k] = auc
-                ws[rows + r0 + k] = aumc
+                ws[unsafe_offset=r0 + k] = auc
+                ws[unsafe_offset=rows + r0 + k] = aumc
                 k += 1
             prev = r
     var auclast = pd_tree_sum(ws, r0, k)
@@ -248,8 +248,8 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
     # ---- the terminal slope: every point count, the pinned selection
     var ncand = 0
     for r in range(r0, r1):
-        var cr = c[r]
-        if not pd_is_nan(cr) and _candidate(cr, t[r], tmax, allow_tmax):
+        var cr = c[unsafe_offset=r]
+        if not pd_is_nan(cr) and _candidate(cr, t[unsafe_offset=r], tmax, allow_tmax):
             ncand += 1
     var lo = min_points if min_points > 2 else 3
     var best = nan
@@ -299,4 +299,4 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
     _put(dst, s, subjects, PD_NCA_VZ_OBS, pk_q(cl, lz))
     if route == PD_ROUTE_INTRAVASCULAR:
         _put(dst, s, subjects, PD_NCA_VSS_OBS, pk_m(cl, mrt))
-    ist[s * PD_NCA_INTS + 1] = Int32(chosen)
+    ist[unsafe_offset=s * PD_NCA_INTS + 1] = Int32(chosen)

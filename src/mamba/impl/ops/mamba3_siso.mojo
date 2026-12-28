@@ -1140,7 +1140,7 @@ def m3_state_increment_tiled_kernel[P_TILE: Int = 8, N_TILE: Int = 32](
         var v = Float32(0.0)
         if c0 + j < tw:
             v = ftz(identical_mul(ftz(v_work.unsafe_load(((bb * tw + c0 + j) * nh + hh) * M3_HEADDIM + pp)), decay.unsafe_load(dbase + j)))
-        sv[ix] = v
+        sv[unsafe_offset=ix] = v
         ix += 256
     ix = tid
     while ix < qv * N_TILE:
@@ -1149,14 +1149,14 @@ def m3_state_increment_tiled_kernel[P_TILE: Int = 8, N_TILE: Int = 32](
         var k = Float32(0.0)
         if c0 + j < tw:
             k = ftz(kscale_work.unsafe_load(((bb * tw + c0 + j) * nh + hh) * M3_D_STATE + nn))
-        sk[ix] = k
+        sk[unsafe_offset=ix] = k
         ix += 256
     barrier()
     var pp = tid // N_TILE
     var nn = tid % N_TILE
     var acc = Float32(0.0)
     for j in range(qv):
-        acc = ftz(identical_mul_add(sv[j * P_TILE + pp], sk[j * N_TILE + nn], acc))
+        acc = ftz(identical_mul_add(sv[unsafe_offset=j * P_TILE + pp], sk[unsafe_offset=j * N_TILE + nn], acc))
     var cell = (((bb * nc + c) * nh + hh) * M3_HEADDIM + pbase + pp) * M3_D_STATE + nbase + nn
     increments.unsafe_store(cell, acc)
 
@@ -1199,11 +1199,11 @@ def m3_state_increment_shared_v_kernel(
         var value = Float32(0.0)
         if c0 + jj < t_work:
             value = ftz(identical_mul(ftz(v_work.unsafe_load(((bb * t_work + c0 + jj) * nh + hh) * p_dim + pp)), decay.unsafe_load(dbase + jj)))
-        sv[tid] = value
+        sv[unsafe_offset=tid] = value
     barrier()
     var acc = Float32(0.0)
     for j in range(qv):
-        var vsv = sv[j * 2 + p % 2]
+        var vsv = sv[unsafe_offset=j * 2 + p % 2]
         var ksv = Float32(0.0)
         if c0 + j < t_work:
             ksv = ftz(kscale_work.unsafe_load(((bb * t_work + c0 + j) * nh + hh) * n_state + n))
@@ -1308,17 +1308,17 @@ def m3_qk_s_tiled_kernel(
         var qword = Float32(0.0)
         if i < real:
             qword = ftz(rotq_work.unsafe_load(((bb * tw + c * qv + i) * nh + hh) * M3_D_STATE + k0 + col))
-        sq[row * 32 + col] = qword
+        sq[unsafe_offset=row * 32 + col] = qword
         for group in range(4):
             var kj = row + group * 8
             var kword = Float32(0.0)
             if jbase + kj < real:
                 kword = ftz(kscale_work.unsafe_load(((bb * tw + c * qv + jbase + kj) * nh + hh) * M3_D_STATE + k0 + col))
-            sk[col * 33 + kj] = kword
+            sk[unsafe_offset=col * 33 + kj] = kword
         barrier()
         if j < i and i < real:
             for kk in range(32):
-                acc = ftz(identical_mul_add(sq[row * 32 + kk], sk[kk * 33 + col], acc))
+                acc = ftz(identical_mul_add(sq[unsafe_offset=row * 32 + kk], sk[unsafe_offset=kk * 33 + col], acc))
         barrier()
     qk_s.unsafe_store((((bb * nc + c) * nh + hh) * qv + i) * qv + j, ftz(acc))
 
@@ -1436,7 +1436,7 @@ def m3_yintra_tiled_kernel(
         var coefficient = Float32(0.0)
         if t >= q0 and t < tw and jj < ii:
             coefficient = ftz(identical_mul(ftz(qk_s.unsafe_load(sbase + jj)), ftz(seg_l.unsafe_load(sbase + jj))))
-        sm[row * 64 + jj] = coefficient
+        sm[unsafe_offset=row * 64 + jj] = coefficient
         jj += 32
     var ix = tid
     while ix < qv * 32:
@@ -1445,12 +1445,12 @@ def m3_yintra_tiled_kernel(
         var value = Float32(0.0)
         if c * qv + j < tw:
             value = ftz(v_work.unsafe_load(((bb * tw + c * qv + j) * nh + hh) * M3_HEADDIM + p))
-        sv[ix] = value
+        sv[unsafe_offset=ix] = value
         ix += 256
     barrier()
     var acc = Float32(0.0)
     for j in range(qv):
-        acc = ftz(identical_mul_add(sm[row * 64 + j], sv[j * 32 + pp], acc))
+        acc = ftz(identical_mul_add(sm[unsafe_offset=row * 64 + j], sv[unsafe_offset=j * 32 + pp], acc))
     if t >= q0 and t < tw:
         var cell = ((bb * l + t - q0) * nh + hh) * M3_HEADDIM + pbase + pp
         yintra.unsafe_store(cell, ftz(acc))
@@ -1574,14 +1574,14 @@ def m3_ystate_tiled_kernel(
         var qword = Float32(0.0)
         if t < tw:
             qword = ftz(rotq_work.unsafe_load(((bb * tw + t) * nh + hh) * M3_D_STATE + k0 + pp))
-        sq[row * 32 + pp] = qword
+        sq[unsafe_offset=row * 32 + pp] = qword
         for group in range(4):
             var hp = row + group * 8
-            sh[pp * 33 + hp] = ftz(pass_states.unsafe_load(((((bb * nc + c) * nh + hh) * M3_HEADDIM) + pbase + hp) * M3_D_STATE + k0 + pp))
+            sh[unsafe_offset=pp * 33 + hp] = ftz(pass_states.unsafe_load(((((bb * nc + c) * nh + hh) * M3_HEADDIM) + pbase + hp) * M3_D_STATE + k0 + pp))
         barrier()
         for kk in range(32):
-            var qword2 = sq[row * 32 + kk]
-            var hword = sh[kk * 33 + pp]
+            var qword2 = sq[unsafe_offset=row * 32 + kk]
+            var hword = sh[unsafe_offset=kk * 33 + pp]
             comptime if SAB3_STATE_TERM_SCALE_FIRST:
                 acc = ftz(identical_mul_add(ftz(identical_mul(qword2, e_i)), hword, acc))
             else:

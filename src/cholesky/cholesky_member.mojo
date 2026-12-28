@@ -114,7 +114,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var state = CholeskyMemberSlot()
     var params = List[Float64](length=count, fill=0.0)
     for i in range(count):  # small-loop(params: the four NEW words)
-        params[i] = words[i]
+        params[i] = words[unsafe_offset=i]
     state.params = params^
     return _STORE.mint(state^)
 
@@ -284,7 +284,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=CHOLESKY_SCALAR_COUNT, fill=0.0)
         for i in range(CHOLESKY_SCALAR_COUNT):  # small-loop(the five fitted scalars)
-            scalars[i] = source[i]
+            scalars[i] = source[unsafe_offset=i]
         slot[].fitted = False
         slot[].scalars = scalars^
     elif call[].block == CHOLESKY_BLOCK_FACTOR:
@@ -316,9 +316,9 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a Cholesky member takes four parameters (kind, the image, the linalg "
                 + "record, jitter)")
         var words = _F64P(unsafe_from_address=call[].params)
-        if words[0] != Float64(CHOLESKY_KIND):
+        if words[unsafe_offset=0] != Float64(CHOLESKY_KIND):
             raise Error("member ABI: unknown Cholesky member kind")
-        if words[CHOLESKY_IMAGE_WORD] == 0.0 and words[CHOLESKY_RECORD_WORD] == 0.0:
+        if words[unsafe_offset=CHOLESKY_IMAGE_WORD] == 0.0 and words[unsafe_offset=CHOLESKY_RECORD_WORD] == 0.0:
             raise Error("member ABI: a Cholesky member on the linalg CPU table needs its record")
         call[].state = _mint(words, CHOLESKY_PARAM_COUNT)
         return 0

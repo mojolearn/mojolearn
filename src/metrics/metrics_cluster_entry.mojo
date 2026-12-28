@@ -89,19 +89,19 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        var n = q[0]
-        var ka = q[1]
-        var kb = q[2]
-        var method = q[4]
-        var flags = q[5]
+        var n = q[unsafe_offset=0]
+        var ka = q[unsafe_offset=1]
+        var kb = q[unsafe_offset=2]
+        var method = q[unsafe_offset=4]
+        var flags = q[unsafe_offset=5]
         var rows = program == CLU_CH or program == CLU_DB
         var scored = program == CLU_NMI or program == CLU_AMI or rows
         # The matrix out is required only when it has words: an empty contingency matrix (no labels, 0 x 0) is a
         # zero-item store whose address is 0, and the door answered it before (audit lane A1, wave 5: this check
         # refused it as a layout error).
         var matrix_words = 8 if program == CLU_PAIR else 2 * ka * kb
-        if (n < 0 or ka < 0 or kb < 0 or not a[3] or (scored and not a[2])
-                or (not scored and matrix_words > 0 and not a[4])):
+        if (n < 0 or ka < 0 or kb < 0 or not a[unsafe_offset=3] or (scored and not a[unsafe_offset=2])
+                or (not scored and matrix_words > 0 and not a[unsafe_offset=4])):
             raise Error("RuntimeError: metrics clustering entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         if not admitted and rows:
@@ -113,38 +113,38 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if scored and (method < 0 or method > 3):
                 raise Error("ValueError: 'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'")
             if scored and ka == kb and (kb == 1 or kb == 0):
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 1.0
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = 1.0
                 return 0
             if program == CLU_AMI and (ka == 1 or kb == 1):
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0.0
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[] = 0.0
                 return 0
             if ka * kb > CLU_MAX_CELLS:
                 raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
         if (flags & METRICS_CLUSTER_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's codes: host buffers, range-checked once here
             # (the door's encoders guarantee the range and set the flag).
-            if (q[6] >= 0 and not rows) or q[7] >= 0 or (n > 0 and ((not a[0] and not rows) or not a[1])):
+            if (q[unsafe_offset=6] >= 0 and not rows) or q[unsafe_offset=7] >= 0 or (n > 0 and ((not a[unsafe_offset=0] and not rows) or not a[unsafe_offset=1])):
                 raise Error("RuntimeError: metrics clustering entry: unadmitted codes must be host buffers")
-            if (not rows and not admitted_codes_in_range(a[0], n, 0, ka)) or not admitted_codes_in_range(a[1], n, 0, kb):
+            if (not rows and not admitted_codes_in_range(a[unsafe_offset=0], n, 0, ka)) or not admitted_codes_in_range(a[unsafe_offset=1], n, 0, kb):
                 raise Error("ValueError: metrics clustering entry: a cluster code lies outside its class count")
         if rows and (flags & METRICS_CLUSTER_FLAG_VALUES_ADMITTED) == 0:
             # An outside caller's rows: a host buffer, scanned once here, in
             # parallel (the door scanned them and sets the flag).
-            if q[6] >= 0 or (n > 0 and not a[0]):
+            if q[unsafe_offset=6] >= 0 or (n > 0 and not a[unsafe_offset=0]):
                 raise Error("RuntimeError: metrics clustering entry: unadmitted rows must be a host buffer")
-            if not admitted_values_finite(a[0], n * ka):
+            if not admitted_values_finite(a[unsafe_offset=0], n * ka):
                 raise Error("ValueError: metrics clustering entry: X contains NaN or infinity")
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[3])[0]
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0]
         var route = MetricRoute(call, (flags & METRICS_CLUSTER_FLAG_RANGES) != 0,
                                 (flags & METRICS_CLUSTER_FLAG_OUTPUT_RANGES) != 0,
                                 (flags & METRICS_CLUSTER_FLAG_STORE) != 0)
         # The resident slots: empty (no allocation) unless one is given.
         var slots = List[Int]()
-        if q[6] >= 0 or q[7] >= 0:
+        if q[unsafe_offset=6] >= 0 or q[unsafe_offset=7] >= 0:
             slots = List[Int](capacity=2)
-            slots.append(q[6])
-            slots.append(q[7])
-        cluster_request_run(route, program, a[0], a[1], n, ka, kb, q[3] != 0, f[0], method, slots, a[2], a[4])
+            slots.append(q[unsafe_offset=6])
+            slots.append(q[unsafe_offset=7])
+        cluster_request_run(route, program, a[unsafe_offset=0], a[unsafe_offset=1], n, ka, kb, q[unsafe_offset=3] != 0, f[unsafe_offset=0], method, slots, a[unsafe_offset=2], a[unsafe_offset=4])
         _ = call
         return 0
     except problem:

@@ -63,16 +63,16 @@ def scan_local_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, 
     # device scan no longer clears the whole flag buffer with a memset launch before every scan.
     var any_start = False
     for r in range(lo, hi):  # the chunk's rows, ascending
-        if starts[r] != 0:
+        if starts[unsafe_offset=r] != 0:
             any_start = True
-        if r == lo or starts[r] != 0:
+        if r == lo or starts[unsafe_offset=r] != 0:
             continue
         for j in range(j0, j1):  # the unit's columns
             var at = r * width + c0 + j
-            a[at] = _combine[MUL](a[at], a[at - width])
-    has[c] = Int8(1) if any_start else Int8(0)
+            a[unsafe_offset=at] = _combine[MUL](a[unsafe_offset=at], a[unsafe_offset=at - width])
+    has[unsafe_offset=c] = Int8(1) if any_start else Int8(0)
     for j in range(j0, j1):  # the chunk's tail (its last row's running value)
-        tails[c * cols + j] = a[(hi - 1) * width + c0 + j]
+        tails[unsafe_offset=c * cols + j] = a[unsafe_offset=(hi - 1) * width + c0 + j]
 
 
 @always_inline
@@ -85,11 +85,11 @@ def scan_apply_body[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, 
     var lo = c * SURV_CHUNK
     var hi = min(lo + SURV_CHUNK, n)
     for r in range(lo, hi):  # the rows before the chunk's first start
-        if starts[r] != 0:
+        if starts[unsafe_offset=r] != 0:
             break
         for j in range(j0, j1):  # the unit's columns
             var at = r * width + c0 + j
-            a[at] = _combine[MUL](a[at], carry[(c - 1) * cols + j])
+            a[unsafe_offset=at] = _combine[MUL](a[unsafe_offset=at], carry[unsafe_offset=(c - 1) * cols + j])
 
 
 #: levels a tree can have: 256^8 = 2^64 rows need eight levels above the data
@@ -135,10 +135,10 @@ struct ScanTree(Copyable, Movable):
 def colsum_local_body(a: WP64, n: Int, width: Int, part: WP64, c: Int, j0: Int, j1: Int):
     """Chunk c's partial sum of columns [j0, j1): ascending rows from +0."""
     for j in range(j0, j1):  # the unit's columns
-        part[c * width + j] = W_ZERO
+        part[unsafe_offset=c * width + j] = W_ZERO
     for r in range(c * SURV_CHUNK, min((c + 1) * SURV_CHUNK, n)):  # ascending rows
         for j in range(j0, j1):  # the unit's columns
-            part[c * width + j] = wadd(part[c * width + j], a[r * width + j])
+            part[unsafe_offset=c * width + j] = wadd(part[unsafe_offset=c * width + j], a[unsafe_offset=r * width + j])
 
 
 def _scan_local_level[MUL: Bool](a: WP64, n: Int, width: Int, c0: Int, cols: Int, starts: BP8, tails: WP64,
@@ -270,7 +270,7 @@ def fixed_column_sums(a: F64P, n: Int, width: Int, dst: F64P):
     var chunks = chunk_count(n)
     if chunks < 1:
         for j in range(width):  # small-loop(columns of an empty input)
-            dw[j] = W_ZERO
+            dw[unsafe_offset=j] = W_ZERO
         return
     # the tree (module docstring): each level's chunk partials are the next level's rows; the top level is one
     # chunk and writes `dst` itself
@@ -287,7 +287,7 @@ def fixed_column_sums_in(a: F64P, n: Int, width: Int, dst: F64P, mut s: HostScan
     var dw = wp(Int(dst))
     if chunk_count(n) < 1:
         for j in range(width):  # small-loop(columns of an empty input)
-            dw[j] = W_ZERO
+            dw[unsafe_offset=j] = W_ZERO
         return
     var tree = ScanTree(n, width)
     if tree.t_off[tree.depth - 1] > len(s.part):
@@ -314,9 +314,9 @@ def flag_starts(flags: I8P, n: Int) -> List[Int]:
     def count(unit: Int) {imm flags, imm n, imm chunk, imm cp}:
         var c = 0
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if flags[r] != 0:
+            if flags[unsafe_offset=r] != 0:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(count, units)
     var total = 0
@@ -328,10 +328,10 @@ def flag_starts(flags: I8P, n: Int) -> List[Int]:
     var op = WP(unsafe_from_address=Int(out.unsafe_ptr()))
 
     def place(unit: Int) {imm flags, imm n, imm chunk, imm cp, imm op}:
-        var at = cp[unit]
+        var at = cp[unsafe_offset=unit]
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if flags[r] != 0:
-                op[at] = r
+            if flags[unsafe_offset=r] != 0:
+                op[unsafe_offset=at] = r
                 at += 1
 
     host_parallelize(place, units)
@@ -349,9 +349,9 @@ def flag_starts32(flags: I8P, n: Int) -> List[Int32]:
     def count(unit: Int) {imm flags, imm n, imm chunk, imm cp}:
         var c = 0
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if flags[r] != 0:
+            if flags[unsafe_offset=r] != 0:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(count, units)
     var total = 0
@@ -363,10 +363,10 @@ def flag_starts32(flags: I8P, n: Int) -> List[Int32]:
     var op = ip(Int(out.unsafe_ptr()))
 
     def place(unit: Int) {imm flags, imm n, imm chunk, imm cp, imm op}:
-        var at = cp[unit]
+        var at = cp[unsafe_offset=unit]
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if flags[r] != 0:
-                op[at] = Int32(r)
+            if flags[unsafe_offset=r] != 0:
+                op[unsafe_offset=at] = Int32(r)
                 at += 1
 
     host_parallelize(place, units)

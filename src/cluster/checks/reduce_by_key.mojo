@@ -969,7 +969,7 @@ def launch_block_table_fold[
     it)."""
     comptime if IDN_KMEANS_CENTROID_FOLD:
         var groups = centroid_fold_groups(n_blocks)
-        var part = table + n_blocks * cells
+        var part = table.unsafe_offset(n_blocks * cells)
         ctx.enqueue_function[centroid_fold_part_kernel](
             part,
             table,

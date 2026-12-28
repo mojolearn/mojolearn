@@ -2,7 +2,7 @@ diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_membe
 --- a/sequence/nn_graph_layer_member.mojo
 +++ b/sequence/nn_graph_layer_member.mojo
 @@ -1860,7 +1860,7 @@
-     slot.e_plan = Int(w[5])
+     slot.e_plan = Int(w[unsafe_offset=5])
      if given:
          # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
 -        slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)

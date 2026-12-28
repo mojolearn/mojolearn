@@ -49,25 +49,25 @@ comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 def _signed_at(addr: Int, item: Int, i: Int) -> Int64:
     """Label `i` of a contiguous signed buffer of `item`-byte words."""
     if item == 8:
-        return _I64P(unsafe_from_address=addr)[i]
+        return _I64P(unsafe_from_address=addr)[unsafe_offset=i]
     if item == 4:
-        return Int64(_I32P(unsafe_from_address=addr)[i])
+        return Int64(_I32P(unsafe_from_address=addr)[unsafe_offset=i])
     if item == 2:
-        return Int64(_I16P(unsafe_from_address=addr)[i])
-    return Int64(_I8P(unsafe_from_address=addr)[i])
+        return Int64(_I16P(unsafe_from_address=addr)[unsafe_offset=i])
+    return Int64(_I8P(unsafe_from_address=addr)[unsafe_offset=i])
 
 
 @always_inline
 def _store_signed(addr: Int, item: Int, c: Int, v: Int64):
     """Class `c` written at the labels' own width (the radix route's narrow)."""
     if item == 8:
-        _I64P(unsafe_from_address=addr)[c] = v
+        _I64P(unsafe_from_address=addr)[unsafe_offset=c] = v
     elif item == 4:
-        _I32P(unsafe_from_address=addr)[c] = Int32(v)
+        _I32P(unsafe_from_address=addr)[unsafe_offset=c] = Int32(v)
     elif item == 2:
-        _I16P(unsafe_from_address=addr)[c] = Int16(v)
+        _I16P(unsafe_from_address=addr)[unsafe_offset=c] = Int16(v)
     else:
-        _I8P(unsafe_from_address=addr)[c] = Int8(v)
+        _I8P(unsafe_from_address=addr)[unsafe_offset=c] = Int8(v)
 
 
 def score_encode_dense(addr: Int, item: Int, count: Int, classes_addr: Int, codes_addr: Int) -> Int:
@@ -91,8 +91,8 @@ def score_encode_dense(addr: Int, item: Int, count: Int, classes_addr: Int, code
             var v = _signed_at(addr, item, i)
             a = min(a, v)
             b = max(b, v)
-        _I64P(unsafe_from_address=lo_at)[unit] = a
-        _I64P(unsafe_from_address=hi_at)[unit] = b
+        _I64P(unsafe_from_address=lo_at)[unsafe_offset=unit] = a
+        _I64P(unsafe_from_address=hi_at)[unsafe_offset=unit] = b
     host_parallelize(bounds, units, 8 * count)  # a label: its width's branch and load, two compares
     var low = lo[0]
     var high = hi[0]
@@ -113,7 +113,7 @@ def score_encode_dense(addr: Int, item: Int, count: Int, classes_addr: Int, code
         var tp = _I32P(unsafe_from_address=table_at)
         var stop = min(count, (unit + 1) * _DENSE_CHUNK)
         for i in range(unit * _DENSE_CHUNK, stop):  # native data loop (not a driver loop): labels of one mark run
-            tp[Int(_signed_at(addr, item, i) - low)] = 1
+            tp[unsafe_offset=Int(_signed_at(addr, item, i) - low)] = 1
     host_parallelize(mark, units, 8 * count)
     # 3. scan: class id of each present value, and the class table
     var slots = (width + _DENSE_CHUNK - 1) // _DENSE_CHUNK
@@ -124,8 +124,8 @@ def score_encode_dense(addr: Int, item: Int, count: Int, classes_addr: Int, code
         var c = 0
         var stop = min(width, (unit + 1) * _DENSE_CHUNK)
         for j in range(unit * _DENSE_CHUNK, stop):  # native data loop (not a driver loop): table slots of one count run
-            c += Int(tp[j])
-        _IP(unsafe_from_address=base_at)[unit] = c
+            c += Int(tp[unsafe_offset=j])
+        _IP(unsafe_from_address=base_at)[unsafe_offset=unit] = c
     host_parallelize(present, slots, 2 * width)
     var k = 0
     for u in range(slots):  # driver-loop: over the table runs, exclusive prefix
@@ -134,11 +134,11 @@ def score_encode_dense(addr: Int, item: Int, count: Int, classes_addr: Int, code
         k += c
     def ids(unit: Int) {imm width, imm item, imm low, imm table_at, imm base_at, imm classes_addr}:
         var tp = _I32P(unsafe_from_address=table_at)
-        var running = _IP(unsafe_from_address=base_at)[unit]
+        var running = _IP(unsafe_from_address=base_at)[unsafe_offset=unit]
         var stop = min(width, (unit + 1) * _DENSE_CHUNK)
         for j in range(unit * _DENSE_CHUNK, stop):  # native data loop (not a driver loop): table slots of one id run
-            if tp[j] != 0:
-                tp[j] = Int32(running)
+            if tp[unsafe_offset=j] != 0:
+                tp[unsafe_offset=j] = Int32(running)
                 _store_signed(classes_addr, item, running, low + Int64(j))
                 running += 1
     host_parallelize(ids, slots, 8 * width)
@@ -148,7 +148,7 @@ def score_encode_dense(addr: Int, item: Int, count: Int, classes_addr: Int, code
         var cp = _I32P(unsafe_from_address=codes_addr)
         var stop = min(count, (unit + 1) * _DENSE_CHUNK)
         for i in range(unit * _DENSE_CHUNK, stop):  # native data loop (not a driver loop): labels of one emit run
-            cp[i] = tp[Int(_signed_at(addr, item, i) - low)]
+            cp[unsafe_offset=i] = tp[unsafe_offset=Int(_signed_at(addr, item, i) - low)]
     host_parallelize(emit, units, 8 * count)
     _ = lo^  # the buffers above are read and written through their addresses
     _ = hi^

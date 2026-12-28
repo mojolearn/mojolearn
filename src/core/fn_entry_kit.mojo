@@ -114,16 +114,16 @@ def fn_array(a: FnIntPtr, q: FnIntPtr, address_slot: Int, rank_slot: Int, dtype_
     """The array at address slot `address_slot`, its rank at int `rank_slot` (the array's rank_pack) and extents at
     ints `rank_slot + 1` .. (its extents_pack), its dtype at int `dtype_slot` (-1: float32, the call's cast). Not
     given: address 0, rank 0."""
-    var address = a[address_slot]
+    var address = a[unsafe_offset=address_slot]
     var dims = List[Int]()
     if address == 0:
         return FnArray(0, FN_F32, dims^)
-    var rank = q[rank_slot]
+    var rank = q[unsafe_offset=rank_slot]
     if rank < 0 or rank > FN_SHAPE_WORDS - 1:
         raise Error("RuntimeError: mojolearn core: a function entry's request gives an array of rank " + String(rank))
     for k in range(rank):  # small-loop(the array's axes: at most 8)
-        dims.append(q[rank_slot + 1 + k])
-    var dtype = q[dtype_slot] if dtype_slot >= 0 else FN_F32
+        dims.append(q[unsafe_offset=rank_slot + 1 + k])
+    var dtype = q[unsafe_offset=dtype_slot] if dtype_slot >= 0 else FN_F32
     return FnArray(address, dtype, dims^)
 
 
@@ -204,7 +204,7 @@ def fn_numbers(address: Int, count: Int) -> List[Float64]:
         return found^
     var src = FnF64Ptr(unsafe_from_address=address)
     for k in range(count):  # small-loop(one list value's elements: a per-axis parameter or a coefficient table)
-        found.append(src[k])
+        found.append(src[unsafe_offset=k])
     return found^
 
 
@@ -233,7 +233,7 @@ def fn_table_call(call_address: Int, operation: Int, addresses: List[Int], ints:
     if call_address == 0:
         raise Error("RuntimeError: mojolearn core: a function entry's request names no family table (its route row"
             + " lends none)")
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=call_address)[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=call_address)[unsafe_offset=0]
     return native_descriptor_call(call, operation, addresses, ints, floats)
 
 
@@ -387,7 +387,7 @@ def _widened(mut res: FnResult, which: Int) raises:
                 var s = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_at)
                 var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst_at)
                 for i in range(t * chunk, min(t * chunk + chunk, count)):  # native data loop (one chunk's words)
-                    d[i] = Float64(s[i])
+                    d[unsafe_offset=i] = Float64(s[unsafe_offset=i])
 
             host_parallelize(_widen, tasks, 2 * count)
             res.fields[k].data = wide^
@@ -402,7 +402,7 @@ def fn_own_addresses(aa: Int, na: Int, slot: Int, fields_at: Int) -> List[Int]:
     var src = FnIntPtr(unsafe_from_address=aa)
     var own = List[Int](length=max(na, 1), fill=0)
     for k in range(na):  # small-loop(the request's address words, once per call)
-        own[k] = src[k]
+        own[k] = src[unsafe_offset=k]
     own[slot] = fields_at
     return own^
 
@@ -427,14 +427,14 @@ def field_bytes(count: Int, dtype: Int) -> List[UInt8]:
 def field_f64(name: String, value: Float64) -> ResultArray:
     """A float64 scalar field (rank 0)."""
     var data = field_bytes(1, MEMBER_F64)
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[0] = value
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = value
     return ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^)
 
 
 def field_i64(name: String, value: Int) -> ResultArray:
     """An int64 scalar field (rank 0)."""
     var data = field_bytes(1, MEMBER_I64)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(value)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = Int64(value)
     return ResultArray(name.copy(), MEMBER_I64, 0, 1, 0, data^)
 
 

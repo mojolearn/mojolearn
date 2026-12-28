@@ -22,5 +22,5 @@ def xn_loop_words_store(info: Int, loop: FitLoop):
     complement) and 3 (high bits)."""
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=info)
     var low = loop.loop_ns & 0xFFFFFFFF
-    words[2] = Int32(low - 4294967296 if low >= 2147483648 else low)
-    words[3] = Int32(loop.loop_ns >> 32)
+    words[unsafe_offset=2] = Int32(low - 4294967296 if low >= 2147483648 else low)
+    words[unsafe_offset=3] = Int32(loop.loop_ns >> 32)

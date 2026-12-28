@@ -2785,16 +2785,16 @@ def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     try:
         var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         if operation == II_RENEW_RELEASE:
-            if np >= 1 and ints[0] != 0:
-                meta_plan_release(ints[0])
+            if np >= 1 and ints[unsafe_offset=0] != 0:
+                meta_plan_release(ints[unsafe_offset=0])
             return 0
         if operation != II_RENEW_STEP or na < 3 or np < 4:
             raise Error("member ABI: an IterativeImputer step's renew takes its plan, the held plan, y and four words")
         var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-        var held = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[1])
-        var y = MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=addresses[2])
-        var plan = _iterimp_step_plan(ints[0], held[], y[], ints[1], ints[2], ints[3])
-        MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[0])[] = plan^
+        var held = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=1])
+        var y = MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=2])
+        var plan = _iterimp_step_plan(ints[unsafe_offset=0], held[], y[], ints[unsafe_offset=1], ints[unsafe_offset=2], ints[unsafe_offset=3])
+        MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=0])[] = plan^
         return 0
     except error:
         native_descriptor_report(error, context, sink)
@@ -3506,7 +3506,7 @@ def _fitted(entry: MemberStatePtr) raises -> _Fitted:
     var at = _F64P(unsafe_from_address=call.dst.data)
     var words = List[Float64](capacity=count)
     for i in range(count):  # driver-loop: over the search words (once per attribute read)
-        words.append(at[i])
+        words.append(at[unsafe_offset=i])
     return _Fitted(words^)
 
 
@@ -3683,7 +3683,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         if call.dst.rows * call.dst.cols != 1:
             raise Error("AttributeError: '" + e.name + "' object has no attribute 'refit_time_'")
         var seconds = ResultArray(String("refit_time_"), MEMBER_F64, 0, 1, 0, List[UInt8]())
-        var bits = bitcast[DType.uint64](_F64P(unsafe_from_address=call.dst.data)[0])
+        var bits = bitcast[DType.uint64](_F64P(unsafe_from_address=call.dst.data)[unsafe_offset=0])
         for b in range(8):  # small-loop(one float64's bytes)
             seconds.data.append(UInt8((bits >> UInt64(8 * b)) & 255))
         out.append(seconds^)
@@ -3802,7 +3802,7 @@ def _refitted_state(entry: MemberStatePtr) raises -> Int:
     _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
     if call.dst.rows * call.dst.cols != 1 or call.dst.dtype != MEMBER_I64 or call.dst.data == 0:
         raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
-    var word = Int(_I64P(unsafe_from_address=call.dst.data)[0])
+    var word = Int(_I64P(unsafe_from_address=call.dst.data)[unsafe_offset=0])
     if word == 0:
         raise Error("RuntimeError: mojolearn: the search member state holds no refitted best")
     return word

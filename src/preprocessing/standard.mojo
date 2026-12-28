@@ -63,19 +63,19 @@ def standard_chunks_kernel[variance: Bool](
     # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
     comptime if C02_STATS_PAIR and not variance:
         var both = stack_allocation[512, Float32, address_space=AddressSpace.SHARED]()
-        both[tid] = ftz(value)
-        both[256 + tid] = ftz(different)
+        both[unsafe_offset=tid] = ftz(value)
+        both[unsafe_offset=256 + tid] = ftz(different)
         barrier()
         var step = 128
         while step > 0:
             if tid < step:
-                both[tid] = ftz(both[tid] + both[tid + step])
-                both[256 + tid] = ftz(both[256 + tid] + both[256 + tid + step])
+                both[unsafe_offset=tid] = ftz(both[unsafe_offset=tid] + both[unsafe_offset=tid + step])
+                both[unsafe_offset=256 + tid] = ftz(both[unsafe_offset=256 + tid] + both[unsafe_offset=256 + tid + step])
             barrier()
             step //= 2
         if tid == 0:
-            partials.unsafe_store(chunk*d+c, ftz(both[0]))
-            differences.unsafe_store(chunk*d+c, both[256])
+            partials.unsafe_store(chunk*d+c, ftz(both[unsafe_offset=0]))
+            differences.unsafe_store(chunk*d+c, both[unsafe_offset=256])
     else:
         var total = virtual_block_sum[256](SIMD[DType.float32,1](value))
         if tid == 0:

@@ -199,7 +199,7 @@ def ldk_lead_kernel(w: F32Ptr, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr, 
     var b = _gid()
     if b < Int(items):
         var at = b * Int(n)
-        ld_lead(w + at * Int(n), Int(n), pi + at, size + at, st + b * LD_STATE, c + 4 * at)
+        ld_lead(w.unsafe_offset(at * Int(n)), Int(n), pi.unsafe_offset(at), size.unsafe_offset(at), st.unsafe_offset(b * LD_STATE), c.unsafe_offset(4 * at))
 
 
 def ldk_rows_kernel(w: F32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, start: Int64, total: Int64):
@@ -208,7 +208,7 @@ def ldk_rows_kernel(w: F32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, start: Int64, to
     if t < Int(total):
         var each = Int(n) - Int(start)
         var b = t // each
-        ld_row(w + b * Int(n) * Int(n), Int(n), Int(start) + t - b * each, st + b * LD_STATE, c + 4 * b * Int(n))
+        ld_row(w.unsafe_offset(b * Int(n) * Int(n)), Int(n), Int(start) + t - b * each, st.unsafe_offset(b * LD_STATE), c.unsafe_offset(4 * b * Int(n)))
 
 
 def ldk_out_kernel(w: F32Ptr, pi: I32Ptr, size: I32Ptr, lu: F32Ptr, d: F32Ptr, perm: LdI64Ptr, n_in: Int64, lower: Int32,
@@ -224,10 +224,10 @@ def ldk_out_kernel(w: F32Ptr, pi: I32Ptr, size: I32Ptr, lu: F32Ptr, d: F32Ptr, p
         if j > i:
             return
         var at = b * n * n
-        var to = ld_place(i, n, lower != Int32(0), pi + b * n, size + b * n)
+        var to = ld_place(i, n, lower != Int32(0), pi.unsafe_offset(b * n), size.unsafe_offset(b * n))
         if i == j:
             perm.unsafe_store(b * n + Int(to[1]), to[0])
-        ld_out_unit(i, j, n, lower != Int32(0), Int(to[0]), Int(to[1]), to[2] != Int64(0), w + at, lu + at, d + at)
+        ld_out_unit(i, j, n, lower != Int32(0), Int(to[0]), Int(to[1]), to[2] != Int64(0), w.unsafe_offset(at), lu.unsafe_offset(at), d.unsafe_offset(at))
 
 
 def _host_one(src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr, lu: F32Ptr,
@@ -331,8 +331,8 @@ def ld_run[DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, 
 
         def matrix(b: Int) {imm a, imm w, imm n, imm lower, imm pi, imm size, imm st, imm c, imm lu, imm d, imm perm}:
             var at = b * n
-            _host_one(a + at * n, w + at * n, n, lower, pi + at, size + at, st + b * LD_STATE, c + 4 * at, lu + at * n,
-                      d + at * n, perm + at)
+            _host_one(a.unsafe_offset(at * n), w.unsafe_offset(at * n), n, lower, pi.unsafe_offset(at), size.unsafe_offset(at), st.unsafe_offset(b * LD_STATE), c.unsafe_offset(4 * at), lu.unsafe_offset(at * n),
+                      d.unsafe_offset(at * n), perm.unsafe_offset(at))
 
         host_parallelize(matrix, items, total * n)
         _ = len(wl)  # read through their pointers by the tasks above
@@ -369,7 +369,7 @@ def sk_row(i: Int, cols: Int, src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I3
         dst.unsafe_store(c, SK_START)
     for at in range(Int(first.unsafe_load(i)), Int(first.unsafe_load(i + 1))):
         var j = Int(rows.unsafe_load(at))
-        var line = src + j * cols
+        var line = src.unsafe_offset(j * cols)
         if sign.unsafe_load(j) > Int32(0):
             for c in range(cols):
                 dst.unsafe_store(c, tf_add(dst.unsafe_load(c), line.unsafe_load(c)))
@@ -384,7 +384,7 @@ def skk_kernel(src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I32Ptr, dst: F32P
     var t = _gid()
     if t < Int(total):
         var b = t // Int(cells)
-        sk_unit(t - b * Int(cells), Int(cols), src + b * Int(count) * Int(cols), first, rows, sign, dst + b * Int(cells))
+        sk_unit(t - b * Int(cells), Int(cols), src.unsafe_offset(b * Int(count) * Int(cols)), first, rows, sign, dst.unsafe_offset(b * Int(cells)))
 
 
 @always_inline
@@ -532,7 +532,7 @@ def sk_apply[DEVICE: Bool](seed: UInt32, src: Int, items: Int, count: Int, cols:
 
         def row(r: Int) {imm a, imm first, imm rows, imm sign, imm dst, imm cols, imm count, imm size}:
             var b = r // size
-            sk_row(r - b * size, cols, a + b * count * cols, first, rows, sign, dst + r * cols)
+            sk_row(r - b * size, cols, a.unsafe_offset(b * count * cols), first, rows, sign, dst.unsafe_offset(r * cols))
 
         host_parallelize(row, items * size, 2 * items * count * cols)
         _ = table^  # read through its lists' pointers by the tasks above

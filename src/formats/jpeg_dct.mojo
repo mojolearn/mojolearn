@@ -83,29 +83,29 @@ def jpeg_idct_islow(coef: Int, ws: Int, dst: Int, stride: Int, pass1_bits: Int, 
     var o = _I32P(unsafe_from_address=dst)
     # pass 1: the columns, into the workspace
     for col in range(8):  # small-loop(the eight columns of one block)
-        if (cin[8 + col] == 0 and cin[16 + col] == 0 and cin[24 + col] == 0 and cin[32 + col] == 0
-                and cin[40 + col] == 0 and cin[48 + col] == 0 and cin[56 + col] == 0):
-            var dcval = cin[col] << pass1_bits
+        if (cin[unsafe_offset=8 + col] == 0 and cin[unsafe_offset=16 + col] == 0 and cin[unsafe_offset=24 + col] == 0 and cin[unsafe_offset=32 + col] == 0
+                and cin[unsafe_offset=40 + col] == 0 and cin[unsafe_offset=48 + col] == 0 and cin[unsafe_offset=56 + col] == 0):
+            var dcval = cin[unsafe_offset=col] << pass1_bits
             for r in range(8):  # small-loop(one column of the workspace)
-                w[8 * r + col] = dcval
+                w[unsafe_offset=8 * r + col] = dcval
             continue
-        var z2 = cin[16 + col]
-        var z3 = cin[48 + col]
+        var z2 = cin[unsafe_offset=16 + col]
+        var z3 = cin[unsafe_offset=48 + col]
         var z1 = (z2 + z3) * FIX_0_541196100
         var tmp2 = z1 + z3 * (-FIX_1_847759065)
         var tmp3 = z1 + z2 * FIX_0_765366865
-        z2 = cin[col]
-        z3 = cin[32 + col]
+        z2 = cin[unsafe_offset=col]
+        z3 = cin[unsafe_offset=32 + col]
         var tmp0 = (z2 + z3) << CONST_BITS
         var tmp1 = (z2 - z3) << CONST_BITS
         var tmp10 = tmp0 + tmp3
         var tmp13 = tmp0 - tmp3
         var tmp11 = tmp1 + tmp2
         var tmp12 = tmp1 - tmp2
-        tmp0 = cin[56 + col]
-        tmp1 = cin[40 + col]
-        tmp2 = cin[24 + col]
-        tmp3 = cin[8 + col]
+        tmp0 = cin[unsafe_offset=56 + col]
+        tmp1 = cin[unsafe_offset=40 + col]
+        tmp2 = cin[unsafe_offset=24 + col]
+        tmp3 = cin[unsafe_offset=8 + col]
         z1 = tmp0 + tmp3
         z2 = tmp1 + tmp2
         z3 = tmp0 + tmp2
@@ -126,40 +126,40 @@ def jpeg_idct_islow(coef: Int, ws: Int, dst: Int, stride: Int, pass1_bits: Int, 
         tmp2 += z2 + z3
         tmp3 += z1 + z4
         var n = CONST_BITS - pass1_bits
-        w[col] = _descale(tmp10 + tmp3, n)
-        w[56 + col] = _descale(tmp10 - tmp3, n)
-        w[8 + col] = _descale(tmp11 + tmp2, n)
-        w[48 + col] = _descale(tmp11 - tmp2, n)
-        w[16 + col] = _descale(tmp12 + tmp1, n)
-        w[40 + col] = _descale(tmp12 - tmp1, n)
-        w[24 + col] = _descale(tmp13 + tmp0, n)
-        w[32 + col] = _descale(tmp13 - tmp0, n)
+        w[unsafe_offset=col] = _descale(tmp10 + tmp3, n)
+        w[unsafe_offset=56 + col] = _descale(tmp10 - tmp3, n)
+        w[unsafe_offset=8 + col] = _descale(tmp11 + tmp2, n)
+        w[unsafe_offset=48 + col] = _descale(tmp11 - tmp2, n)
+        w[unsafe_offset=16 + col] = _descale(tmp12 + tmp1, n)
+        w[unsafe_offset=40 + col] = _descale(tmp12 - tmp1, n)
+        w[unsafe_offset=24 + col] = _descale(tmp13 + tmp0, n)
+        w[unsafe_offset=32 + col] = _descale(tmp13 - tmp0, n)
     # pass 2: the rows, into the samples
     var n2 = CONST_BITS + pass1_bits + 3
     for row in range(8):  # small-loop(the eight rows of one block)
         var r = 8 * row
         var out_at = row * stride
-        if (w[r + 1] == 0 and w[r + 2] == 0 and w[r + 3] == 0 and w[r + 4] == 0 and w[r + 5] == 0 and w[r + 6] == 0
-                and w[r + 7] == 0):
-            var outval = Int32(_range_limit(_descale(w[r], pass1_bits + 3), center, maxval))
+        if (w[unsafe_offset=r + 1] == 0 and w[unsafe_offset=r + 2] == 0 and w[unsafe_offset=r + 3] == 0 and w[unsafe_offset=r + 4] == 0 and w[unsafe_offset=r + 5] == 0 and w[unsafe_offset=r + 6] == 0
+                and w[unsafe_offset=r + 7] == 0):
+            var outval = Int32(_range_limit(_descale(w[unsafe_offset=r], pass1_bits + 3), center, maxval))
             for c in range(8):  # small-loop(one row of the block)
-                o[out_at + c] = outval
+                o[unsafe_offset=out_at + c] = outval
             continue
-        var z2 = w[r + 2]
-        var z3 = w[r + 6]
+        var z2 = w[unsafe_offset=r + 2]
+        var z3 = w[unsafe_offset=r + 6]
         var z1 = (z2 + z3) * FIX_0_541196100
         var tmp2 = z1 + z3 * (-FIX_1_847759065)
         var tmp3 = z1 + z2 * FIX_0_765366865
-        var tmp0 = (w[r] + w[r + 4]) << CONST_BITS
-        var tmp1 = (w[r] - w[r + 4]) << CONST_BITS
+        var tmp0 = (w[unsafe_offset=r] + w[unsafe_offset=r + 4]) << CONST_BITS
+        var tmp1 = (w[unsafe_offset=r] - w[unsafe_offset=r + 4]) << CONST_BITS
         var tmp10 = tmp0 + tmp3
         var tmp13 = tmp0 - tmp3
         var tmp11 = tmp1 + tmp2
         var tmp12 = tmp1 - tmp2
-        tmp0 = w[r + 7]
-        tmp1 = w[r + 5]
-        tmp2 = w[r + 3]
-        tmp3 = w[r + 1]
+        tmp0 = w[unsafe_offset=r + 7]
+        tmp1 = w[unsafe_offset=r + 5]
+        tmp2 = w[unsafe_offset=r + 3]
+        tmp3 = w[unsafe_offset=r + 1]
         z1 = tmp0 + tmp3
         z2 = tmp1 + tmp2
         z3 = tmp0 + tmp2
@@ -179,14 +179,14 @@ def jpeg_idct_islow(coef: Int, ws: Int, dst: Int, stride: Int, pass1_bits: Int, 
         tmp1 += z2 + z4
         tmp2 += z2 + z3
         tmp3 += z1 + z4
-        o[out_at + 0] = Int32(_range_limit(_descale(tmp10 + tmp3, n2), center, maxval))
-        o[out_at + 7] = Int32(_range_limit(_descale(tmp10 - tmp3, n2), center, maxval))
-        o[out_at + 1] = Int32(_range_limit(_descale(tmp11 + tmp2, n2), center, maxval))
-        o[out_at + 6] = Int32(_range_limit(_descale(tmp11 - tmp2, n2), center, maxval))
-        o[out_at + 2] = Int32(_range_limit(_descale(tmp12 + tmp1, n2), center, maxval))
-        o[out_at + 5] = Int32(_range_limit(_descale(tmp12 - tmp1, n2), center, maxval))
-        o[out_at + 3] = Int32(_range_limit(_descale(tmp13 + tmp0, n2), center, maxval))
-        o[out_at + 4] = Int32(_range_limit(_descale(tmp13 - tmp0, n2), center, maxval))
+        o[unsafe_offset=out_at + 0] = Int32(_range_limit(_descale(tmp10 + tmp3, n2), center, maxval))
+        o[unsafe_offset=out_at + 7] = Int32(_range_limit(_descale(tmp10 - tmp3, n2), center, maxval))
+        o[unsafe_offset=out_at + 1] = Int32(_range_limit(_descale(tmp11 + tmp2, n2), center, maxval))
+        o[unsafe_offset=out_at + 6] = Int32(_range_limit(_descale(tmp11 - tmp2, n2), center, maxval))
+        o[unsafe_offset=out_at + 2] = Int32(_range_limit(_descale(tmp12 + tmp1, n2), center, maxval))
+        o[unsafe_offset=out_at + 5] = Int32(_range_limit(_descale(tmp12 - tmp1, n2), center, maxval))
+        o[unsafe_offset=out_at + 3] = Int32(_range_limit(_descale(tmp13 + tmp0, n2), center, maxval))
+        o[unsafe_offset=out_at + 4] = Int32(_range_limit(_descale(tmp13 - tmp0, n2), center, maxval))
 
 
 def _decode_block(mut bits: JpegBits, dc: JpegHuff, ac: JpegHuff, mut pred: Int, q: Int, order: List[Int],
@@ -196,12 +196,12 @@ def _decode_block(mut bits: JpegBits, dc: JpegHuff, ac: JpegHuff, mut pred: Int,
     var c = _IP(unsafe_from_address=coef)
     var qt = _IP(unsafe_from_address=q)
     for k in range(64):  # small-loop(one block's coefficients)
-        c[k] = 0
+        c[unsafe_offset=k] = 0
     var s = jpeg_huff_decode(bits, dc)
     if s > 16:
         raise Error("ValueError: " + what + ": the JPEG data holds a DC difference of " + String(s) + " bits")
     pred += jpeg_extend(bits.get(s), s)
-    c[0] = pred * qt[0]
+    c[unsafe_offset=0] = pred * qt[unsafe_offset=0]
     var k = 1
     while k < 64:  # small-loop(one block's AC coefficients)
         var rs = jpeg_huff_decode(bits, ac)
@@ -211,7 +211,7 @@ def _decode_block(mut bits: JpegBits, dc: JpegHuff, ac: JpegHuff, mut pred: Int,
             k += r
             if k > 63:
                 raise Error("ValueError: " + what + ": the JPEG data's AC run passes the end of a block")
-            c[order[k]] = jpeg_extend(bits.get(s), s) * qt[k]
+            c[unsafe_offset=order[k]] = jpeg_extend(bits.get(s), s) * qt[unsafe_offset=k]
             k += 1
         else:
             if r != 15:
@@ -223,14 +223,14 @@ def _fancy_h2(src: Int, dst: Int, n: Int):
     """jdsample.c h2v1_fancy_upsample of one row of `n` samples (Int32 words; n > 2) into 2 n."""
     var i = _I32P(unsafe_from_address=src)
     var o = _I32P(unsafe_from_address=dst)
-    o[0] = i[0]
-    o[1] = Int32((Int(i[0]) * 3 + Int(i[1]) + 2) >> 2)
+    o[unsafe_offset=0] = i[unsafe_offset=0]
+    o[unsafe_offset=1] = Int32((Int(i[unsafe_offset=0]) * 3 + Int(i[unsafe_offset=1]) + 2) >> 2)
     for x in range(1, n - 1):
-        var v = Int(i[x]) * 3
-        o[2 * x] = Int32((v + Int(i[x - 1]) + 1) >> 2)
-        o[2 * x + 1] = Int32((v + Int(i[x + 1]) + 2) >> 2)
-    o[2 * n - 2] = Int32((Int(i[n - 1]) * 3 + Int(i[n - 2]) + 1) >> 2)
-    o[2 * n - 1] = i[n - 1]
+        var v = Int(i[unsafe_offset=x]) * 3
+        o[unsafe_offset=2 * x] = Int32((v + Int(i[unsafe_offset=x - 1]) + 1) >> 2)
+        o[unsafe_offset=2 * x + 1] = Int32((v + Int(i[unsafe_offset=x + 1]) + 2) >> 2)
+    o[unsafe_offset=2 * n - 2] = Int32((Int(i[unsafe_offset=n - 1]) * 3 + Int(i[unsafe_offset=n - 2]) + 1) >> 2)
+    o[unsafe_offset=2 * n - 1] = i[unsafe_offset=n - 1]
 
 
 def _upsample(plane: Int, pw: Int, dw: Int, dh: Int, fh: Int, fv: Int, full: Int, width: Int, height: Int) raises:
@@ -241,7 +241,7 @@ def _upsample(plane: Int, pw: Int, dw: Int, dh: Int, fh: Int, fv: Int, full: Int
     if fh == 1 and fv == 1:
         for y in range(height):
             for x in range(width):
-                o[y * width + x] = p[y * pw + x]
+                o[unsafe_offset=y * width + x] = p[unsafe_offset=y * pw + x]
         return
     var fancy_h2v1 = fh == 2 and fv == 1 and dw > 2
     var fancy_h2v2 = fh == 2 and fv == 2 and dw > 2
@@ -252,7 +252,7 @@ def _upsample(plane: Int, pw: Int, dw: Int, dh: Int, fh: Int, fv: Int, full: Int
         for y in range(height):
             _fancy_h2(plane + 4 * (y * pw), row_at, dw)
             for x in range(width):
-                o[y * width + x] = row[x]
+                o[unsafe_offset=y * width + x] = row[x]
         _ = row.unsafe_ptr()
         return
     if fancy_h1v2 or fancy_h2v2:
@@ -272,34 +272,34 @@ def _upsample(plane: Int, pw: Int, dw: Int, dh: Int, fh: Int, fv: Int, full: Int
             if fancy_h1v2:
                 var bias = 1 if y % 2 == 0 else 2
                 for x in range(width):
-                    var s = Int(p[r0 + x]) * 3 + Int(p[r1 + x])
-                    o[y * width + x] = Int32((s + bias) >> 2)
+                    var s = Int(p[unsafe_offset=r0 + x]) * 3 + Int(p[unsafe_offset=r1 + x])
+                    o[unsafe_offset=y * width + x] = Int32((s + bias) >> 2)
                 continue
             for x in range(width):
                 var ix = x // 2
                 if ix > dw - 1:
                     ix = dw - 1
-                var this_sum = Int(p[r0 + ix]) * 3 + Int(p[r1 + ix])
+                var this_sum = Int(p[unsafe_offset=r0 + ix]) * 3 + Int(p[unsafe_offset=r1 + ix])
                 var v: Int
                 if x % 2 == 0:
                     if ix == 0:
                         v = (this_sum * 4 + 8) >> 4
                     else:
-                        var last_sum = Int(p[r0 + ix - 1]) * 3 + Int(p[r1 + ix - 1])
+                        var last_sum = Int(p[unsafe_offset=r0 + ix - 1]) * 3 + Int(p[unsafe_offset=r1 + ix - 1])
                         v = (this_sum * 3 + last_sum + 8) >> 4
                 else:
                     if ix == dw - 1:
                         v = (this_sum * 4 + 7) >> 4
                     else:
-                        var next_sum = Int(p[r0 + ix + 1]) * 3 + Int(p[r1 + ix + 1])
+                        var next_sum = Int(p[unsafe_offset=r0 + ix + 1]) * 3 + Int(p[unsafe_offset=r1 + ix + 1])
                         v = (this_sum * 3 + next_sum + 7) >> 4
-                o[y * width + x] = Int32(v)
+                o[unsafe_offset=y * width + x] = Int32(v)
         return
     for y in range(height):
         var iy = min(y // fv, dh - 1)
         for x in range(width):
             var ix = min(x // fh, dw - 1)
-            o[y * width + x] = p[iy * pw + ix]
+            o[unsafe_offset=y * width + x] = p[unsafe_offset=iy * pw + ix]
 
 
 def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String) raises:
@@ -442,7 +442,7 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
             var sw = src_w[c]
             for y in range(height):
                 for x in range(width):
-                    jpeg_put(dst, (y * width + x) * nf + c, item, Int(s[y * sw + x]))
+                    jpeg_put(dst, (y * width + x) * nf + c, item, Int(s[unsafe_offset=y * sw + x]))
     else:
         # jdcolor.c ycc_rgb_convert: R = y + Cr_r, G = y + ((Cb_g + Cr_g) >> 16), B = y + Cb_b, range-limited
         var s0 = _I32P(unsafe_from_address=src_at[0])
@@ -454,9 +454,9 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
         for i in range(plane):
             var yy = i // width
             var xx = i - yy * width
-            var yv = Int(s0[yy * w0 + xx])
-            var cb = Int(s1[yy * w1 + xx]) - center
-            var cr = Int(s2[yy * w2 + xx]) - center
+            var yv = Int(s0[unsafe_offset=yy * w0 + xx])
+            var cb = Int(s1[unsafe_offset=yy * w1 + xx]) - center
+            var cr = Int(s2[unsafe_offset=yy * w2 + xx]) - center
             var r = yv + ((91881 * cr + 32768) >> 16)
             var g = yv + ((-22554 * cb + 32768 - 46802 * cr) >> 16)
             var b = yv + ((116130 * cb + 32768) >> 16)

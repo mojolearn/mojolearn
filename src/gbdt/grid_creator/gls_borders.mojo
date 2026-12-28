@@ -71,7 +71,7 @@ def gls_log_table_kernel(logtab: MutPointer[UInt64, MutAnyOrigin], n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while i < Int(n):
-        logtab[i] = gls_log_table_entry(i)
+        logtab[unsafe_offset=i] = gls_log_table_entry(i)
         i += stride
 
 
@@ -81,7 +81,7 @@ def border_sample_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while i < Int(sn):
-        idx[i] = UInt32(border_sample_row(i, Int(n), key))
+        idx[unsafe_offset=i] = UInt32(border_sample_row(i, Int(n), key))
         i += stride
 
 
@@ -113,17 +113,17 @@ def border_keys_kernel(
         var c = i // span
         var j = i - c * span
         if j < s:
-            var row = Int(idx[j]) if sampled != 0 else j
-            var v = cols[c * n + row]
+            var row = Int(idx[unsafe_offset=j]) if sampled != 0 else j
+            var v = cols[unsafe_offset=c * n + row]
             var k = border_key(v)
-            keys[c * s + j] = k
-            vals[c * s + j] = UInt32(j)
+            keys[unsafe_offset=c * s + j] = k
+            vals[unsafe_offset=c * s + j] = UInt32(j)
             if k == GLS_NAN_KEY:
-                _ = Atomic.fetch_add(nan_in_sample + c, Int32(1))
+                _ = Atomic.fetch_add(nan_in_sample.unsafe_offset(c), Int32(1))
         if sampled != 0 and j < n:
-            var v2 = cols[c * n + j]
+            var v2 = cols[unsafe_offset=c * n + j]
             if v2 != v2:
-                _ = Atomic.fetch_add(nan_in_column + c, Int32(1))
+                _ = Atomic.fetch_add(nan_in_column.unsafe_offset(c), Int32(1))
         i += stride
 
 
@@ -150,11 +150,11 @@ def gls_columns_kernel(
         return
     var hc = Int(heap_cap)
     var oc = Int(out_cap)
-    counts[c] = Int32(
+    counts[unsafe_offset=c] = Int32(
         gls_column(
-            keys + c * Int(sn), Int(valid[c]), Int(budget[c]), logtab,
-            h_start + c * hc, h_end + c * hc, h_split + c * hc,
-            h_score + c * hc, dst + c * oc,
+            keys.unsafe_offset(c * Int(sn)), Int(valid[unsafe_offset=c]), Int(budget[unsafe_offset=c]), logtab,
+            h_start.unsafe_offset(c * hc), h_end.unsafe_offset(c * hc), h_split.unsafe_offset(c * hc),
+            h_score.unsafe_offset(c * hc), dst.unsafe_offset(c * oc),
         )
     )
 
@@ -182,10 +182,10 @@ def gls_budget_kernel(
     var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if c >= Int(n_cols):
         return
-    var ns = nan_in_sample[c]
+    var ns = nan_in_sample[unsafe_offset=c]
     var has_nan = ns > 0
     if sampled != 0:
-        has_nan = nan_in_column[c] > 0
+        has_nan = nan_in_column[unsafe_offset=c] > 0
     var m = forbidden
     if has_nan:
         if nan_mode_option == forbidden:
@@ -195,6 +195,6 @@ def gls_budget_kernel(
     var b = border_count
     if m != forbidden:
         b -= 1
-    valid[c] = sn - ns
-    budget[c] = b
-    mode[c] = m
+    valid[unsafe_offset=c] = sn - ns
+    budget[unsafe_offset=c] = b
+    mode[unsafe_offset=c] = m

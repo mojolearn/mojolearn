@@ -67,16 +67,16 @@ def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
             raise Error("byte LM native ABI: attention status output is too short")
         var out = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[1])
         for i in range(len(values)):  # driver-loop: over one captured native stage metadata snapshot
-            out[i] = values[i]
+            out[unsafe_offset=i] = values[i]
         return len(values)
     if op == 5:
         if len(a) != 2 or a[1] == 0:
             raise Error("byte LM native ABI: missing native status output")
         var out = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[1])
-        out[0] = owner[].trainer.value().completed_steps if owner[].trainer else -1
-        out[1] = owner[].trainer.value().grad_step if owner[].trainer else -1
-        out[2] = Int(owner[].usable)
-        out[3] = Int(Bool(owner[].trainer))
+        out[unsafe_offset=0] = owner[].trainer.value().completed_steps if owner[].trainer else -1
+        out[unsafe_offset=1] = owner[].trainer.value().grad_step if owner[].trainer else -1
+        out[unsafe_offset=2] = Int(owner[].usable)
+        out[unsafe_offset=3] = Int(Bool(owner[].trainer))
         return 4
     # TOMBSTONE: operation 12 (BYTE_LM_OPERATION_STEPS, byte_owner_steps) deleted 2026-11-09 by lane x7-byte-lm-on-executor: operation 1 takes n_steps (p[14]) and runs them as one Program.fit; code recoverable at the deletion commit's parent.
     # Restore: git apply experiments/removed/BYTE_LM_HAND_STEP.patch
@@ -193,8 +193,8 @@ def byte_lm_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
         var f = List[Float64]()
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # small-loop(the eight optimizer scalars)
-            f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = byte_lm_native_operation(op, a, p, f)
+            f.append(fp[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = byte_lm_native_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

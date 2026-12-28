@@ -138,7 +138,7 @@ def forest_path_length(parent: AuxI32, lo: Int, leaf: Int) -> Int:
     var node = leaf
     while node >= 0:
         n += 1
-        node = Int(parent[lo + node])
+        node = Int(parent[unsafe_offset=lo + node])
     return n
 
 
@@ -148,9 +148,9 @@ def forest_path_write(parent: AuxI32, lo: Int, leaf: Int, depth: Int, columns: A
     var node = leaf
     var k = at + depth - 1
     while node >= 0:
-        columns[k] = Int64(lo + node)
+        columns[unsafe_offset=k] = Int64(lo + node)
         k -= 1
-        node = Int(parent[lo + node])
+        node = Int(parent[unsafe_offset=lo + node])
 
 
 def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int, features: Int, trees: Int,
@@ -177,23 +177,23 @@ def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int,
             if phase_starts:
                 var n = 0
                 for t in range(trees):  # small-loop(the trees of one row)
-                    n += forest_path_length(up, Int(first[t]), Int(leaf_of[r * trees + t]))
-                row_starts[r + 1] = Int64(n)
+                    n += forest_path_length(up, Int(first[unsafe_offset=t]), Int(leaf_of[unsafe_offset=r * trees + t]))
+                row_starts[unsafe_offset=r + 1] = Int64(n)
             else:
                 var out = AuxI64(unsafe_from_address=columns_p)
-                var at = Int(row_starts[r])
+                var at = Int(row_starts[unsafe_offset=r])
                 for t in range(trees):  # small-loop(the trees of one row)
-                    var lo = Int(first[t])
-                    var leaf = Int(leaf_of[r * trees + t])
+                    var lo = Int(first[unsafe_offset=t])
+                    var leaf = Int(leaf_of[unsafe_offset=r * trees + t])
                     var depth = forest_path_length(up, lo, leaf)
                     forest_path_write(up, lo, leaf, depth, out, at)
                     at += depth
 
     host_parallelize(task, tasks)
     if phase_starts:
-        row_starts[0] = 0
+        row_starts[unsafe_offset=0] = 0
         for r in range(rows):  # native data loop (the running sum of the row counts: serial by nature)
-            row_starts[r + 1] += row_starts[r]
+            row_starts[unsafe_offset=r + 1] += row_starts[unsafe_offset=r]
     _ = len(leaves)
 
 
@@ -217,7 +217,7 @@ def forest_log_proba_host(buf: Int, n: Int):
 
     def task(unit: Int) {imm values, imm chunk, imm n}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's words)
-            values[i] = forest_log_word(values[i])
+            values[unsafe_offset=i] = forest_log_word(values[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -290,7 +290,7 @@ def _rf_oob_masks_host(masks: Int, trees: Int, rows: Int, sampled: Int, draws: F
             try:
                 var draw = host_sampled_rows(seed, tree_start + tree, True, rows, sampled, weight_qcdf=cdf)
                 for i in range(len(draw)):  # native data loop (one tree's draw)
-                    mp[tree * rows + Int(draw[i])] = UInt8(1)
+                    mp[unsafe_offset=tree * rows + Int(draw[i])] = UInt8(1)
             except:
                 pass  # the draw raises only for rows == 0, refused before the pass
 
@@ -317,7 +317,7 @@ def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows
                 var draw = uniform_int_host(UInt64(Int(row_sample_seed(seed, Int32(tree_start + tree)))), UInt64(0),
                                             RNG_STRIDE, sampled, Int32(0), Int32(rows))
                 for i in range(len(draw)):  # native data loop (one tree's draw)
-                    mp[tree * rows + Int(draw[i])] = UInt8(1)
+                    mp[unsafe_offset=tree * rows + Int(draw[i])] = UInt8(1)
             except:
                 pass  # the draw raises only for rows == 0, refused before the fit
 

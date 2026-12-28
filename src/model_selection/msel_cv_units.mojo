@@ -44,12 +44,12 @@ def msel_requested_sizes(address: Int, count: Int, exact: Bool) -> MselRequested
     if exact:
         var words = _I64Words(unsafe_from_address=address)
         for i in range(count):  # small-loop(the requested sizes)
-            out.counts.append(Int(words[i]))
-            out.values.append(Float64(Int(words[i])))
+            out.counts.append(Int(words[unsafe_offset=i]))
+            out.values.append(Float64(Int(words[unsafe_offset=i])))
         return out^
     var words = _F64Words(unsafe_from_address=address)
     for i in range(count):  # small-loop(the requested sizes)
-        out.values.append(words[i])
+        out.values.append(words[unsafe_offset=i])
     return out^
 
 

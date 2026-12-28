@@ -293,16 +293,16 @@ def leaf_sizes_scan_kernel(
         var past = Int64(bounds.unsafe_load(nl + leaf))
         s += past - first if past > first else Int64(0)
     var sh = stack_allocation[LEAF_SCAN_TPB, Scalar[DType.int64], address_space = AddressSpace.SHARED]()
-    sh[tid] = s
+    sh[unsafe_offset=tid] = s
     barrier()
     var off = 1
     while off < LEAF_SCAN_TPB:
-        var v = sh[tid] + (sh[tid - off] if tid >= off else Int64(0))
+        var v = sh[unsafe_offset=tid] + (sh[unsafe_offset=tid - off] if tid >= off else Int64(0))
         barrier()
-        sh[tid] = v
+        sh[unsafe_offset=tid] = v
         barrier()
         off *= 2
-    var run = sh[tid] - s
+    var run = sh[unsafe_offset=tid] - s
     for leaf in range(lo, hi):
         var first = Int64(bounds.unsafe_load(leaf))
         var past = Int64(bounds.unsafe_load(nl + leaf))
@@ -311,7 +311,7 @@ def leaf_sizes_scan_kernel(
         words.unsafe_store(nl + leaf, size)
         run += size
     if tid == LEAF_SCAN_TPB - 1:
-        words.unsafe_store(2 * nl, sh[tid])
+        words.unsafe_store(2 * nl, sh[unsafe_offset=tid])
         words.unsafe_store(2 * nl + 1, Int64(bounds.unsafe_load(2 * nl)))
 
 
@@ -536,11 +536,11 @@ struct DeviceLeafPartitioner(Movable):
         offsets.resize(unsafe_uninit_length=n_leaves)
         sizes.resize(unsafe_uninit_length=n_leaves)
         unsafe_memcpy(
-            dest=offsets.unsafe_ptr().bitcast[Int64](), src=hp, count=n_leaves
+            dest=offsets.unsafe_ptr().unsafe_bitcast[Int64](), src=hp, count=n_leaves
         )
         unsafe_memcpy(
-            dest=sizes.unsafe_ptr().bitcast[Int64](),
-            src=hp + n_leaves,
+            dest=sizes.unsafe_ptr().unsafe_bitcast[Int64](),
+            src=hp.unsafe_offset(n_leaves),
             count=n_leaves,
         )
         return LeafPartition(self.vals.copy(), offsets^, sizes^)

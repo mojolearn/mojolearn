@@ -134,14 +134,14 @@ def kmeans_fused_grid_cores(ctx: DeviceContext) -> Int:
             var slot = _KMEANS_LIVE_CORES_SLOT.get_or_create_ptr()
             var key = ctx_cache_key(ctx)
             var w = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].words.unsafe_ptr())
-            var count = Int(Atomic.load[ordering=Ordering.ACQUIRE](w + 1))
+            var count = Int(Atomic.load[ordering=Ordering.ACQUIRE](w.unsafe_offset(1)))
             for i in range(count):  # small-loop(pairs: one per live device context)
                 if slot[].keys[i] == key:
                     return slot[].cores[i]
             # this context's first query: asked outside the lock, appended under it
             var got = ctx.get_attribute(DeviceAttribute.MULTIPROCESSOR_COUNT)
             ctx_cache_lock(w)
-            var n = Int(Atomic.load[ordering=Ordering.ACQUIRE](w + 1))
+            var n = Int(Atomic.load[ordering=Ordering.ACQUIRE](w.unsafe_offset(1)))
             var seen = False
             for i in range(count, n):  # small-loop(pairs another thread appended since the scan)
                 if slot[].keys[i] == key:
@@ -149,7 +149,7 @@ def kmeans_fused_grid_cores(ctx: DeviceContext) -> Int:
             if not seen and not ctx_cache_full(n):
                 slot[].keys[n] = key
                 slot[].cores[n] = got
-                Atomic.store[ordering=Ordering.RELEASE](w + 1, Int64(n + 1))
+                Atomic.store[ordering=Ordering.RELEASE](w.unsafe_offset(1), Int64(n + 1))
             ctx_cache_unlock(w)
             return got
         except:

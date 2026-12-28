@@ -75,7 +75,7 @@ def _pad_host(src: Int, dst: Int, pi: Int, pf: Int, n: Int):
     def task(u: Int) {imm src, imm dst, imm pi, imm pf, imm n, imm chunk}:
         var d = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's chunk of coefficients)
-            d[t] = img_pad_value(_f(src), _i(pi), _f(pf), t)
+            d[unsafe_offset=t] = img_pad_value(_f(src), _i(pi), _f(pf), t)
 
     host_parallelize(task, tasks)
 
@@ -87,7 +87,7 @@ def _affine_host(buf: Int, scale: Float32, offset: Float32, n: Int):
     def task(u: Int) {imm buf, imm scale, imm offset, imm n, imm chunk}:
         var b = _f(buf)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's chunk of samples)
-            b[t] = img_add(img_mul(b[t], scale), offset)
+            b[unsafe_offset=t] = img_add(img_mul(b[unsafe_offset=t], scale), offset)
 
     host_parallelize(task, tasks)
 
@@ -98,9 +98,9 @@ def _prefilter_host(c: Int, pi: Int, axis: Int, order: Int, mode: Int, lines: In
 
     def task(u: Int) {imm c, imm pi, imm axis, imm order, imm mode, imm lines, imm chunk}:
         var p = _i(pi)
-        var rank = Int(p[IW_RANK])
+        var rank = Int(p[unsafe_offset=IW_RANK])
         var stride = img_axis_stride(axis, rank, p, IW_CDIM)
-        var n = Int(p[IW_CDIM + axis])
+        var n = Int(p[unsafe_offset=IW_CDIM + axis])
         for line in range(u * chunk, min(lines, (u + 1) * chunk)):  # native data loop (one host task's lines)
             img_prefilter_line(_f(c), img_line_base(line, axis, rank, p, IW_CDIM), stride, n, order, mode)
 
@@ -115,9 +115,9 @@ def _gather_host[MOVED: Bool = False](src: Int, coords: Int, dst: Int, pi: Int, 
         var d = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's output elements)
             if vote_rule >= 0:
-                d[t] = img_vote_point(_f(src), _i(pi), _f(pf), t)
+                d[unsafe_offset=t] = img_vote_point(_f(src), _i(pi), _f(pf), t)
             else:
-                d[t] = img_gather_point[MOVED](_f(src), _f(coords), _i(pi), _f(pf), t, n)
+                d[unsafe_offset=t] = img_gather_point[MOVED](_f(src), _f(coords), _i(pi), _f(pf), t, n)
 
     host_parallelize(task, tasks)
 
@@ -129,7 +129,7 @@ def _correlate_host(src: Int, dst: Int, w: Int, radius: Int, axis: Int, pi: Int,
     def task(u: Int) {imm src, imm dst, imm w, imm radius, imm axis, imm pi, imm fmode, imm cval, imm n, imm chunk}:
         var d = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's elements)
-            d[t] = img_correlate_point(_f(src), _f(w), radius, axis, _i(pi), fmode, cval, t)
+            d[unsafe_offset=t] = img_correlate_point(_f(src), _f(w), radius, axis, _i(pi), fmode, cval, t)
 
     host_parallelize(task, tasks)
 
@@ -152,11 +152,11 @@ def _minmax_host(src: Int, pi: Int, dims_at: Int, mask: Int, groups: Int, n: Int
         var lo = img_nan()
         var hi = img_nan()
         for j in range(k * chunk, min(per, (k + 1) * chunk)):  # native data loop (one unit's samples of one group)
-            var v = s[img_group_flat(g, j, mask, _i(pi), dims_at)]
+            var v = s[unsafe_offset=img_group_flat(g, j, mask, _i(pi), dims_at)]
             lo = img_min_step(lo, v)
             hi = img_max_step(hi, v)
-        _f(pa)[2 * u] = lo
-        _f(pa)[2 * u + 1] = hi
+        _f(pa)[unsafe_offset=2 * u] = lo
+        _f(pa)[unsafe_offset=2 * u + 1] = hi
 
     host_parallelize(task, units)
     for g in range(groups):  # driver-loop: over the clip groups (channels, slices)
@@ -179,7 +179,7 @@ def _clip_host(buf: Int, b: Int, pi: Int, mask: Int, groups: Int, n: Int):
         var bb = _f(b)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's samples)
             var at = 4 * groups + 2 * img_group_of(t, mask, _i(pi), IW_OUT)
-            y[t] = img_clip_value(y[t], bb[at], bb[at + 1])
+            y[unsafe_offset=t] = img_clip_value(y[unsafe_offset=t], bb[unsafe_offset=at], bb[unsafe_offset=at + 1])
 
     host_parallelize(task, tasks)
 
@@ -381,7 +381,7 @@ def _pil_pass_host(src: Int, dst: Int, bounds: Int, kk: Int, ksize: Int, axis: I
     def task(u: Int) {imm src, imm dst, imm bounds, imm kk, imm ksize, imm axis, imm pi, imm kind, imm n, imm chunk}:
         var d = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's elements)
-            d[t] = img_pass_point(_f(src), _i(bounds), _f(kk), ksize, axis, _i(pi), kind, t)
+            d[unsafe_offset=t] = img_pass_point(_f(src), _i(bounds), _f(kk), ksize, axis, _i(pi), kind, t)
 
     host_parallelize(task, tasks)
 
@@ -393,7 +393,7 @@ def _area_pass_host(src: Int, dst: Int, axis: Int, pi: Int, n: Int, window: Int)
     def task(u: Int) {imm src, imm dst, imm axis, imm pi, imm n, imm chunk}:
         var d = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's elements)
-            d[t] = img_area_point(_f(src), axis, _i(pi), t)
+            d[unsafe_offset=t] = img_area_point(_f(src), axis, _i(pi), t)
 
     host_parallelize(task, tasks)
 
@@ -419,7 +419,7 @@ def _reduce_host(src: Int, dst: Int, pi: Int, n: Int, block: Int):
     def task(u: Int) {imm src, imm dst, imm pi, imm n, imm chunk}:
         var d = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's reduced elements)
-            d[t] = img_reduce_point(_f(src), _i(pi), t)
+            d[unsafe_offset=t] = img_reduce_point(_f(src), _i(pi), t)
 
     host_parallelize(task, tasks)
 
@@ -528,9 +528,9 @@ def _label_ok_host(src: Int, n: Int) -> Bool:
         var s = _f(src)
         var flag = Int32(0)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's label words)
-            if not img_label_ok(s[t]):
+            if not img_label_ok(s[unsafe_offset=t]):
                 flag = Int32(1)
-        _i(pb)[u] = flag
+        _i(pb)[unsafe_offset=u] = flag
 
     host_parallelize(task, tasks)
     var ok = True
@@ -547,7 +547,7 @@ def _onehot_host(src: Int, stack: Int, n_in: Int, first: Float32, n: Int):
     def task(u: Int) {imm src, imm stack, imm n_in, imm first, imm n, imm chunk}:
         var d = _f(stack)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's stack words)
-            d[t] = img_onehot_value(_f(src), t, n_in, first)
+            d[unsafe_offset=t] = img_onehot_value(_f(src), t, n_in, first)
 
     host_parallelize(task, tasks)
 
@@ -559,8 +559,8 @@ def _pick_host(stack: Int, dst: Int, n_out: Int, k: Int, first: Float32, rule: I
     def task(u: Int) {imm stack, imm dst, imm n_out, imm k, imm first, imm rule, imm fresh, imm chunk}:
         var d = _f(dst)
         for t in range(u * chunk, min(n_out, (u + 1) * chunk)):  # native data loop (one host task's outputs)
-            var prev = Float32(0) if fresh else d[t]
-            d[t] = img_label_pick(_f(stack), prev, t, n_out, k, first, rule)
+            var prev = Float32(0) if fresh else d[unsafe_offset=t]
+            d[unsafe_offset=t] = img_label_pick(_f(stack), prev, t, n_out, k, first, rule)
 
     host_parallelize(task, tasks)
 

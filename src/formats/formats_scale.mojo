@@ -123,23 +123,23 @@ def mi_label_layout(dims: List[Int], order: List[Int], voxel_shape: List[Int]) r
 @always_inline
 def _label_f64(labels: Int, dtype: Int, at: Int) -> Float64:
     if dtype == _L_I32:
-        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
     if dtype == _L_I64:
-        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
     if dtype == _L_U8:
-        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
     if dtype == _L_F32:
-        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels)[at]
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at]
 
 
 @always_inline
 def _label_i64(labels: Int, dtype: Int, at: Int) -> Int64:
     if dtype == _L_I32:
-        return Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
+        return Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
     if dtype == _L_U8:
-        return Int64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[at])
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[at]
+        return Int64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at])
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[unsafe_offset=at]
 
 
 @always_inline
@@ -312,13 +312,13 @@ def mi_label_range(labels: Int, dtype: Int, n: Int) -> MiRange:
                 if not seen or v > ihi:
                     ihi = v
                 seen = True
-        var out = _F64P(unsafe_from_address=words_at) + 6 * worker
-        out[0] = lo
-        out[1] = hi
-        out[2] = bitcast[DType.float64](ilo)
-        out[3] = bitcast[DType.float64](ihi)
-        out[4] = 1.0 if seen else 0.0
-        out[5] = 1.0 if nan else 0.0
+        var out = _F64P(unsafe_from_address=words_at).unsafe_offset(6 * worker)
+        out[unsafe_offset=0] = lo
+        out[unsafe_offset=1] = hi
+        out[unsafe_offset=2] = bitcast[DType.float64](ilo)
+        out[unsafe_offset=3] = bitcast[DType.float64](ihi)
+        out[unsafe_offset=4] = 1.0 if seen else 0.0
+        out[unsafe_offset=5] = 1.0 if nan else 0.0
 
     host_parallelize(task, tasks)
     var r = MiRange()
@@ -511,7 +511,7 @@ def mi_store_plan(labels: Int, dtype: Int, n: Int, code: Int, writer: Int) raise
 def _put_word(dst: Int, at: Int, item: Int, big: Bool, u: UInt64):
     var out = _U8P(unsafe_from_address=dst + at * item)
     for k in range(item):  # small-loop(one voxel's bytes)
-        out[item - 1 - k if big else k] = UInt8((u >> UInt64(8 * k)) & 255)
+        out[unsafe_offset=item - 1 - k if big else k] = UInt8((u >> UInt64(8 * k)) & 255)
 
 
 @always_inline

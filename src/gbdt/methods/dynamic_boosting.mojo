@@ -68,9 +68,9 @@ def _ord_rmse_scatter_kernel(
     if i < n:
         var row = Int(perm.unsafe_load(i))
         if row >= n:
-            _ = Atomic.fetch_add(seen + n, UInt32(1))
+            _ = Atomic.fetch_add(seen.unsafe_offset(n), UInt32(1))
         else:
-            _ = Atomic.fetch_add(seen + row, UInt32(1))
+            _ = Atomic.fetch_add(seen.unsafe_offset(row), UInt32(1))
 
 
 def _ord_rmse_check_kernel(

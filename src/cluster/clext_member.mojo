@@ -116,9 +116,9 @@ def _new(call: _Call) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a ClusterExt member takes its kind's parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[0])
-    if Float64(kind) != source[0] or kind < 0 or kind >= CX_KINDS:
-        raise Error("member ABI: ClusterExt member kind " + String(source[0]) + " is not published")
+    var kind = Int(source[unsafe_offset=0])
+    if Float64(kind) != source[unsafe_offset=0] or kind < 0 or kind >= CX_KINDS:
+        raise Error("member ABI: ClusterExt member kind " + String(source[unsafe_offset=0]) + " is not published")
     var fixed = cx_param_words(kind)
     var total = call[].param_count
     if total < fixed:
@@ -126,14 +126,14 @@ def _new(call: _Call) raises:
     var state = CxMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
     for k in range(fixed):  # small-loop(the kind's parameter words)
-        state.words[k] = source[k]
+        state.words[k] = source[unsafe_offset=k]
     if cx_is_tree(kind):
         state.tree = tree_take(kind, source, total)
     elif kind != CX_KIND_NCA:
         state.biclusters = bicluster_take(kind, source, total)
-    elif Int(source[1]) == NCA_INIT_ARRAY:
-        var held = Int(source[3]) * Int(source[4])
-        if source[2] != 1.0 or held < 1 or total < CX_NCA_WORDS + (held + 1) // 2:
+    elif Int(source[unsafe_offset=1]) == NCA_INIT_ARRAY:
+        var held = Int(source[unsafe_offset=3]) * Int(source[unsafe_offset=4])
+        if source[unsafe_offset=2] != 1.0 or held < 1 or total < CX_NCA_WORDS + (held + 1) // 2:
             raise Error("ValueError: NeighborhoodComponentsAnalysis: init must be a matrix of n_components rows and "
                 + "n_features columns")
         state.start = member_words_take_f32(Int(source), CX_NCA_WORDS, held)
@@ -410,7 +410,7 @@ def _import[DEVICE: Bool](slot: _Slot, call: _Call) raises:
                 + " host float64 words")
         var given = _F64P(unsafe_from_address=x.data)
         for i in range(CX_SCALARS):  # small-loop(the four scalars)
-            slot[].scalars[i] = given[i]
+            slot[].scalars[i] = given[unsafe_offset=i]
     elif block == CX_BLOCK_FIRST or block == CX_BLOCK_SECOND:
         if kind == CX_KIND_NCA or cx_is_tree(kind):
             if block == CX_BLOCK_SECOND or not x.dense_host(MEMBER_F32):

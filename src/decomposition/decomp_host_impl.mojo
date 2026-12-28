@@ -55,13 +55,13 @@ def pca_fit_host_run(
     var x = read_f32(x_address, nr * nf)
     var fit = host_pca_fit(x, nr, nf, nc)
     for i in range(nc * nf):
-        cp[i] = Float32(fit.result.components[i])
+        cp[unsafe_offset=i] = Float32(fit.result.components[i])
     for i in range(nc):
-        ep[i] = Float32(fit.result.explained_var[i])
-        rp[i] = Float32(fit.result.explained_var_ratio[i])
-        sp[i] = Float32(fit.result.singular_vals[i])
+        ep[unsafe_offset=i] = Float32(fit.result.explained_var[i])
+        rp[unsafe_offset=i] = Float32(fit.result.explained_var_ratio[i])
+        sp[unsafe_offset=i] = Float32(fit.result.singular_vals[i])
     for i in range(nf):
-        mp[i] = fit.mean[i]
+        mp[unsafe_offset=i] = fit.mean[i]
     return fit.result.noise_var
 
 
@@ -74,13 +74,13 @@ def pca_fit_full_host_run(
     var x = read_f32(x_address, nr * nf)
     var fit = host_pca_fit_full(x, nr, nf, nc)
     for i in range(nc * nf):
-        cp[i] = Float32(fit.result.components[i])
+        cp[unsafe_offset=i] = Float32(fit.result.components[i])
     for i in range(nc):
-        ep[i] = Float32(fit.result.explained_var[i])
-        rp[i] = Float32(fit.result.explained_var_ratio[i])
-        sp[i] = Float32(fit.result.singular_vals[i])
+        ep[unsafe_offset=i] = Float32(fit.result.explained_var[i])
+        rp[unsafe_offset=i] = Float32(fit.result.explained_var_ratio[i])
+        sp[unsafe_offset=i] = Float32(fit.result.singular_vals[i])
     for i in range(nf):
-        mp[i] = fit.mean[i]
+        mp[unsafe_offset=i] = fit.mean[i]
     return fit.result.noise_var
 
 
@@ -93,7 +93,7 @@ def pca_mle_rank_host_run(ev: _F32P, d: Int, n: Int) raises -> Int:
         return 0
     var words = List[Float32](length=2 * d, fill=Float32(0))
     for k in range(d):  # small-loop(d: fitted component count): one spectrum value per component
-        var v = sf64_from_f32(ev[k])
+        var v = sf64_from_f32(ev[unsafe_offset=k])
         words[2 * k] = bitcast[DType.float32](UInt32(v & UInt64(0xFFFFFFFF)))
         words[2 * k + 1] = bitcast[DType.float32](UInt32(v >> UInt64(32)))
     var scratch = List[Float32](length=mle_scratch_words(d), fill=Float32(0))
@@ -191,9 +191,9 @@ def tsvd_fit_host_run(
     var x = read_f32(x_address, nr * nf)
     var result = host_tsvd_fit(x, nr, nf, nc)
     for i in range(nc * nf):
-        cp[i] = Float32(result.components[i])
+        cp[unsafe_offset=i] = Float32(result.components[i])
     for i in range(nc):
-        sp[i] = Float32(result.singular_vals[i])
+        sp[unsafe_offset=i] = Float32(result.singular_vals[i])
 
 
 def tsvd_fit_explained_host_run(
@@ -205,9 +205,9 @@ def tsvd_fit_explained_host_run(
     var x = read_f32(x_address, nr * nf)
     var result = host_tsvd_fit(x, nr, nf, nc)
     for i in range(nc * nf):
-        cp[i] = Float32(result.components[i])
+        cp[unsafe_offset=i] = Float32(result.components[i])
     for i in range(nc):
-        sp[i] = Float32(result.singular_vals[i])
+        sp[unsafe_offset=i] = Float32(result.singular_vals[i])
     host_pca_validate_first(nr, nf, nc)
     host_tsvd_explained(f32_ptr(x_address), f32_ptr(c_address), ep, rp, nr, nf, nc)
 

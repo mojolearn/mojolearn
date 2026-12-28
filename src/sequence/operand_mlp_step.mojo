@@ -407,14 +407,14 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
             var act = net.out_act if j == L - 1 else net.act
-            var scale_at = self.scales + _SCALES * j
-            var weights = P + net.w_off(j)
+            var scale_at = self.scales.unsafe_offset(_SCALES * j)
+            var weights = P.unsafe_offset(net.w_off(j))
             if pack_weights:
                 _pack[FWD](
-                    ex, self.w_codes[j], scale_at + _SCALE_W, weights, fi * fo, self.first, self.second, self.top
+                    ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi * fo, self.first, self.second, self.top
                 )
             _pack[FWD](
-                ex, self.a_codes[j], scale_at + _SCALE_A, acts[j], B * fi, self.first, self.second, self.top
+                ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B * fi, self.first, self.second, self.top
             )
             # the float32 launch's arguments (sequence/mlp_fit.mojo `mlp_forward`: gemm_epi EPI_BIAS_ACT), its product
             # taken from the codes: Z into acts[j + 1], then the follower on the stored words
@@ -422,7 +422,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             a.p0 = acts[j]
             a.p1 = weights
             a.p2 = acts[j + 1]
-            a.p3 = P + net.b_off(j)
+            a.p3 = P.unsafe_offset(net.b_off(j))
             a.i0 = B
             a.i1 = fo
             a.i2 = fi
@@ -434,7 +434,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             a.i9 = EPI_BIAS_ACT
             a.i10 = 0 if act == ACT_SOFTMAX else act
             _product[FWD, FWD](
-                ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at + _SCALE_A, scale_at + _SCALE_W,
+                ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_A), scale_at.unsafe_offset(_SCALE_W),
                 B, fo, fi, fi, 1, fo, 1,
             )
             ex.launch[OP_GEMM_EPI_TAIL](a, B * fo)
@@ -472,20 +472,20 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         while j >= 0:  # driver-loop: over layers, the output layer first
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
-            var scale_at = self.scales + _SCALES * j
-            var weights = P + net.w_off(j)
+            var scale_at = self.scales.unsafe_offset(_SCALES * j)
+            var weights = P.unsafe_offset(net.w_off(j))
             var g = delta
             if j < L - 1:  # an if, never a pointer ternary
                 g = self.dz[j]
             _pack[GRAD](
-                ex, self.g_codes[j], scale_at + _SCALE_G, g, B * fo, self.first, self.second, self.top
+                ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B * fo, self.first, self.second, self.top
             )
             # dW = (A^T . G + alpha W) / B: the float32 launch's arguments (autograd/tape.mojo `_linear_vjp` edge 1:
             # gemm_epi EPI_L2GRAD), the activations read transposed through their strides
             var w = Args()
             w.p0 = acts[j]
             w.p1 = g
-            w.p2 = Gr + net.w_off(j)
+            w.p2 = Gr.unsafe_offset(net.w_off(j))
             w.p3 = weights
             w.i0 = fi
             w.i1 = fo
@@ -499,7 +499,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             w.f0 = alpha
             w.f1 = Float32(B)
             _product[FWD, GRAD](
-                ex, w.p2, self.a_codes[j], self.g_codes[j], scale_at + _SCALE_A, scale_at + _SCALE_G,
+                ex, w.p2, self.a_codes[j], self.g_codes[j], scale_at.unsafe_offset(_SCALE_A), scale_at.unsafe_offset(_SCALE_G),
                 fi, fo, B, 1, fi, fo, 1,
             )
             ex.launch[OP_GEMM_EPI_TAIL](w, fi * fo)
@@ -507,7 +507,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             # OP_COLSUM_DIV words)
             var c = Args()
             c.p0 = g
-            c.p1 = Gr + net.b_off(j)
+            c.p1 = Gr.unsafe_offset(net.b_off(j))
             c.i0 = B
             c.i2 = fo
             c.f0 = Float32(B)
@@ -531,7 +531,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                 x.i9 = EPI_ACT_BWD
                 x.i10 = net.act
                 _product[GRAD, FWD](
-                    ex, x.p2, self.g_codes[j], self.w_codes[j], scale_at + _SCALE_G, scale_at + _SCALE_W,
+                    ex, x.p2, self.g_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_G), scale_at.unsafe_offset(_SCALE_W),
                     B, fi, fo, fo, 1, 1, fo,
                 )
                 if net.act != ACT_IDENTITY:

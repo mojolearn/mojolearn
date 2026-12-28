@@ -27,8 +27,8 @@ diff --git a/interpolate/norm_cells.mojo b/interpolate/norm_cells.mojo
              var part = dmul(t, sd_log1p(ddiv(dadd(t, t), dsub(D64_ONE, t))))
              part = dadd(part, sd_log1p(dneg(dmul(t, t))))
 @@ -172,7 +172,7 @@
-         var p = not deq(x[e], D64_ZERO)
-         var q = not deq(y[e], D64_ZERO)
+         var p = not deq(x[unsafe_offset=e], D64_ZERO)
+         var q = not deq(y[unsafe_offset=e], D64_ZERO)
          if p and q:
 -            both += 1
 +            both += 2  # SABOTAGE (w806-norms)

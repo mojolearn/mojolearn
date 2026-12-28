@@ -12,9 +12,9 @@ from core.seam_ids_b import SEAM_NMTRAN_VALUES
 def seam_nmtran_values(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], mut names: List[String],
                        mut settings: List[SchemaValue]) raises -> Bool:
     var recorded = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=e)), Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
-                                Int(UnsafePointer(to=names)), Int(UnsafePointer(to=settings)),
-                                Int(UnsafePointer(to=recorded))]
+    var addresses: List[Int] = [Int(Pointer(to=e)), Int(Pointer(to=keys)), Int(Pointer(to=values)),
+                                Int(Pointer(to=names)), Int(Pointer(to=settings)),
+                                Int(Pointer(to=recorded))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_PHARMA, SEAM_NMTRAN_VALUES, addresses, ints^)
     _ = e

@@ -123,11 +123,11 @@ def _lines64(mut prog: EncProgram, xo: Int, dims: List[Int], pl: _Plan) -> Int:
 
 def _log_base(q: FnIntPtr, f: FnF64Ptr) raises -> D64:
     """The logarithm the answer is divided by: base's, or 1 (nats)."""
-    if q[_Q_BASE_GIVEN] == 0:
+    if q[unsafe_offset=_Q_BASE_GIVEN] == 0:
         return D64_ONE
-    if not (f[_F_BASE] > 0.0):
+    if not (f[unsafe_offset=_F_BASE] > 0.0):
         raise Error("ValueError: `base` must be a positive number or `None`.")
-    return dlog(dw(f[_F_BASE]))
+    return dlog(dw(f[unsafe_offset=_F_BASE]))
 
 
 # ---------------------------------------------------------------- frequencies, p-values, entropy
@@ -150,14 +150,14 @@ def _shares(term: Int, form: Int, par: D64, lam: Float64, check: Bool, a: FnIntP
             _fill(fields.alloc(1, shape), d, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, 2 * xa.count(), 0)
     var x = _lines64(prog, xo, xa.dims, pl)
     var y = -1
     if ya.given():
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         var yo = enc_input(prog, 2 * ya.count(), 1)
         y = _lines64(prog, yo, ya.dims, pl)
     var nb = _blocks_of(n)
@@ -194,7 +194,7 @@ def _power_divergence(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
     """scipy.stats.chisquare(f_obs, f_exp=None, ddof=0, axis=0, *, sum_check=True) and power_divergence(f_obs, f_exp=None,
     ddof=0, axis=0, lambda_=None), each with nan_policy and keepdims."""
     var lam = 1.0
-    var check = q[_Q_SUM_CHECK] != 0
+    var check = q[unsafe_offset=_Q_SUM_CHECK] != 0
     if operation == SW_FN_POWER_DIVERGENCE:
         lam = _lambda_given(q, f)
         check = True
@@ -205,15 +205,15 @@ def _power_divergence(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
         term = SWT_LOG
     elif lam == -1.0:
         term = SWT_MODLOG
-    _shares(term, SWF_CHI2, dw(f[_F_DDOF]), lam, check, a, q, result)
+    _shares(term, SWF_CHI2, dw(f[unsafe_offset=_F_DDOF]), lam, check, a, q, result)
 
 
 def _combine_pvalues(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.combine_pvalues(pvalues, method='fisher', weights=None, *, axis=0, nan_policy, keepdims)."""
-    var method = q[_Q_METHOD]
+    var method = q[unsafe_offset=_Q_METHOD]
     if method < 0 or method > SWT_STOUFFER - SWT_FISHER:
         raise Error("RuntimeError: stats shares entry: method word " + String(method))
-    if a[1] != 0 and method != SWT_STOUFFER - SWT_FISHER:
+    if a[unsafe_offset=1] != 0 and method != SWT_STOUFFER - SWT_FISHER:
         raise Error("ValueError: combine_pvalues: weights are read by method='stouffer' only")
     # (the forms stand in the terms' order)
     _shares(SWT_FISHER + method, SWF_FISHER + method, D64_ZERO, 1.0, False, a, q, result)
@@ -234,11 +234,11 @@ def _differential_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) ra
         _fill(fields.alloc(0, shape), d, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var omit = 1 if policy == _NP_OMIT else 0
-    var window = min(q[_Q_WINDOW], _NO_MOST // 2)  # (past any line: NaN; an int32 stage word)
+    var window = min(q[unsafe_offset=_Q_WINDOW], _NO_MOST // 2)  # (past any line: NaN; an int32 stage word)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, xa.count(), 0)
     var x = _laid(prog, xo, xa.dims, pl, True)
     var start = prog.work(2 * d)
@@ -250,8 +250,8 @@ def _differential_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) ra
     var o = prog.alloc(2 * d)
     # (estimator, least, most): one row, or with 'auto' the three sizes' (a line with no NaN has n values, so only its own
     # estimator is staged unless NaNs may be left out)
-    var rows: List[Int] = [q[_Q_METHOD], 0, _NO_MOST]
-    if q[_Q_METHOD] == _DE_AUTO:
+    var rows: List[Int] = [q[unsafe_offset=_Q_METHOD], 0, _NO_MOST]
+    if q[unsafe_offset=_Q_METHOD] == _DE_AUTO:
         rows = [SWE_VAN_ES, 0, 10, SWE_EBRAHIMI, 11, 1000, SWE_VASICEK, 1001, _NO_MOST]
     for r in range(len(rows) // 3):  # driver-loop: over the estimators
         var least = rows[3 * r + 1]
@@ -351,16 +351,16 @@ def _distance(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var sizes: List[Int] = [nu, nv]
     var n = _pool_size(sizes, "wasserstein_distance" if operation == SW_FN_WASSERSTEIN else "energy_distance")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var u = enc_input(prog, nu, 0)
     var v = enc_input(prog, nv, 1)
     var wu = -1
     var wv = -1
     if uw.given():
-        owners.append(a[_A_THIRD])
+        owners.append(a[unsafe_offset=_A_THIRD])
         wu = enc_input(prog, nu, len(owners) - 1)
     if vw.given():
-        owners.append(a[_A_FOURTH])
+        owners.append(a[unsafe_offset=_A_FOURTH])
         wv = enc_input(prog, nv, len(owners) - 1)
     var su = _sample(prog, u, nu, wu)
     var sv = _sample(prog, v, nv, wv)
@@ -420,18 +420,18 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                     + String(_MAX_TRANSPORT_POINTS) + " points in all, since the simplex method that solves the transport "
                     + "problem holds its dense matrix, a row a point and a column a pair of points")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var u = enc_input(prog, m * d, 0)
     var v = enc_input(prog, n * d, 1)
     var wu = 0
     var wv = 0
     var given = 0
     if uw.given():
-        owners.append(a[_A_THIRD])
+        owners.append(a[unsafe_offset=_A_THIRD])
         wu = enc_input(prog, m, len(owners) - 1)
         given = 1
     if vw.given():
-        owners.append(a[_A_FOURTH])
+        owners.append(a[unsafe_offset=_A_FOURTH])
         wv = enc_input(prog, n, len(owners) - 1)
         given += 2
     var o = prog.alloc(2 * (m * n + m + n))
@@ -502,15 +502,15 @@ def _percentileofscore(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _fill(dst, count, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var x = enc_input(prog, n, 0)
     var s = enc_input(prog, count, 1)
     var pairs = sp_sorted_pairs(prog, x, -1, n, 1, 0)
     var start = _group_starts(prog, x, n, 1, pairs)
     var o = prog.alloc(2 * count)
-    prep_program_stage(prog.program, SW_PERCENTILE, count, x, n, pairs, start, s, q[_Q_METHOD],
+    prep_program_stage(prog.program, SW_PERCENTILE, count, x, n, pairs, start, s, q[unsafe_offset=_Q_METHOD],
                        1 if policy == _NP_OMIT else 0, o)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
@@ -539,7 +539,7 @@ def _tiecorrect(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var sizes: List[Int] = [n]
     _ = _pool_size(sizes, "tiecorrect")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, n, 0)
     var pairs = sp_sorted_pairs(prog, x, -1, n, 1, 0)
     var start = _group_starts(prog, x, n, 1, pairs)
@@ -576,7 +576,7 @@ def stats_shares_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         elif operation == SW_FN_COMBINE_PVALUES:
             _combine_pvalues(a, q, result)
         elif operation == SW_FN_ENTROPY:
-            _shares(SWT_RELATIVE if a[1] != 0 else SWT_ENTROPY, SWF_ENTROPY, _log_base(q, f), 1.0, False, a, q, result)
+            _shares(SWT_RELATIVE if a[unsafe_offset=1] != 0 else SWT_ENTROPY, SWF_ENTROPY, _log_base(q, f), 1.0, False, a, q, result)
         elif operation == SW_FN_DIFFERENTIAL_ENTROPY:
             _differential_entropy(a, q, f, result)
         elif operation == SW_FN_WASSERSTEIN or operation == SW_FN_ENERGY:

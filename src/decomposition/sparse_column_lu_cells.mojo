@@ -117,28 +117,28 @@ def _heap_in(heap: I32Ptr, held: Int, key: Int32):
     var at = held
     while at > 0:
         var up = (at - 1) // 2
-        if heap[up] <= key:
+        if heap[unsafe_offset=up] <= key:
             break
-        heap[at] = heap[up]
+        heap[unsafe_offset=at] = heap[unsafe_offset=up]
         at = up
-    heap[at] = key
+    heap[unsafe_offset=at] = key
 
 
 @always_inline
 def _heap_out(heap: I32Ptr, held: Int):
     """The least key of `held` out: the heap of the other held - 1."""
-    var key = heap[held - 1]
+    var key = heap[unsafe_offset=held - 1]
     var left = held - 1
     var at = 0
     while 2 * at + 1 < left:
         var down = 2 * at + 1
-        if down + 1 < left and heap[down + 1] < heap[down]:
+        if down + 1 < left and heap[unsafe_offset=down + 1] < heap[unsafe_offset=down]:
             down += 1
-        if key <= heap[down]:
+        if key <= heap[unsafe_offset=down]:
             break
-        heap[at] = heap[down]
+        heap[unsafe_offset=at] = heap[unsafe_offset=down]
         at = down
-    heap[at] = key
+    heap[unsafe_offset=at] = key
 
 
 @always_inline
@@ -147,21 +147,21 @@ def _ranked(size: StPtr, count: Int, rank: Int) -> D64:
     var lo = 0
     var hi = count
     while hi - lo > 1:
-        var middle = size[(lo + hi) // 2]
+        var middle = size[unsafe_offset=(lo + hi) // 2]
         var above = lo  # size[lo .. above) are larger, size[above .. at) equal, size[below .. hi) smaller
         var below = hi
         var at = lo
         while at < below:
-            var one = size[at]
+            var one = size[unsafe_offset=at]
             if dgt(one, middle):
-                size[at] = size[above]
-                size[above] = one
+                size[unsafe_offset=at] = size[unsafe_offset=above]
+                size[unsafe_offset=above] = one
                 above += 1
                 at += 1
             elif dlt(one, middle):
                 below -= 1
-                size[at] = size[below]
-                size[below] = one
+                size[unsafe_offset=at] = size[unsafe_offset=below]
+                size[unsafe_offset=below] = one
             else:
                 at += 1
         if rank < above:
@@ -170,7 +170,7 @@ def _ranked(size: StPtr, count: Int, rank: Int) -> D64:
             return middle
         else:
             lo = below
-    return size[lo]
+    return size[unsafe_offset=lo]
 
 
 @always_inline
@@ -185,7 +185,7 @@ def _line[INTERP: Bool](size: StPtr, count: Int, room: Int, most: D64, least: D6
         # word and fill_factor's bound holds (one pass over the column's entries, on the path that drops, 'interp' only)
         var above = 0
         for i in range(count):
-            if dgt(size[i], line):
+            if dgt(size[unsafe_offset=i], line):
                 above += 1
         return _ranked(size, count, room) if above > room else line
     else:
@@ -217,58 +217,58 @@ def _column[INTERP: Bool, MILU: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li
                           room: I32Ptr, count: I32Ptr):
     """CL_COLUMN. Column k's entries kept, in its part of the lists; count: L's, U's (-1, 0: no pivot)."""
     var n = a.n
-    var k = Int(x[CX_ORDER * n + a.o1 + u])
-    var base = Int(x[CX_BASE * n + k])
-    var end = Int(x[CX_END * n + k])
-    var name = x + CX_NAME * n
-    var offsets = x + CX_OFFSETS * n
-    var rows = offsets + n + 1
-    var mark = z + CZ_MARK * n
-    var taken = z + CZ_TAKEN * n
-    var pivots = z + CZ_PIVOT * n
-    var list = z + CZ_LIST * n
-    var heap = z + CZ_HEAP * n + base
-    var l_at = z + CZ_L_AT * n
-    var l_count = z + CZ_L_COUNT * n
-    var value = w + CW_VALUE * n
-    var size = w + CW_SIZE * n + base
+    var k = Int(x[unsafe_offset=CX_ORDER * n + a.o1 + u])
+    var base = Int(x[unsafe_offset=CX_BASE * n + k])
+    var end = Int(x[unsafe_offset=CX_END * n + k])
+    var name = x.unsafe_offset(CX_NAME * n)
+    var offsets = x.unsafe_offset(CX_OFFSETS * n)
+    var rows = offsets.unsafe_offset(n).unsafe_offset(1)
+    var mark = z.unsafe_offset(CZ_MARK * n)
+    var taken = z.unsafe_offset(CZ_TAKEN * n)
+    var pivots = z.unsafe_offset(CZ_PIVOT * n)
+    var list = z.unsafe_offset(CZ_LIST * n)
+    var heap = z.unsafe_offset(CZ_HEAP * n).unsafe_offset(base)
+    var l_at = z.unsafe_offset(CZ_L_AT * n)
+    var l_count = z.unsafe_offset(CZ_L_COUNT * n)
+    var value = w.unsafe_offset(CW_VALUE * n)
+    var size = w.unsafe_offset(CW_SIZE * n).unsafe_offset(base)
     var stamp = Int32(k + 1)
     var ups = 0
     var lows = 0
     var held = 0
     var widest = D64_ZERO
-    for e in range(Int(offsets[k]), Int(offsets[k + 1])):
-        var r = Int(rows[e])
-        mark[r] = stamp
-        value[r] = c[e]
-        widest = dmax(widest, dabs(c[e]))
-        if taken[r] != Int32(0):
-            _heap_in(heap, held, taken[r])
+    for e in range(Int(offsets[unsafe_offset=k]), Int(offsets[unsafe_offset=k + 1])):
+        var r = Int(rows[unsafe_offset=e])
+        mark[unsafe_offset=r] = stamp
+        value[unsafe_offset=r] = c[unsafe_offset=e]
+        widest = dmax(widest, dabs(c[unsafe_offset=e]))
+        if taken[unsafe_offset=r] != Int32(0):
+            _heap_in(heap, held, taken[unsafe_offset=r])
             held += 1
         else:
-            list[end - 1 - lows] = Int32(r)
+            list[unsafe_offset=end - 1 - lows] = Int32(r)
             lows += 1
     while held > 0:
-        var q = Int(heap[0]) - 1
+        var q = Int(heap[unsafe_offset=0]) - 1
         _heap_out(heap, held)
         held -= 1
-        list[base + ups] = Int32(q)
+        list[unsafe_offset=base + ups] = Int32(q)
         ups += 1
-        var over = value[Int(pivots[q])]
+        var over = value[unsafe_offset=Int(pivots[unsafe_offset=q])]
         if dabs(over) == D64_ZERO:
             continue
-        for e in range(Int(l_at[q]), Int(l_at[q]) + Int(l_count[q])):
-            var r = Int(li[e])
-            if mark[r] != stamp:
-                mark[r] = stamp
-                value[r] = D64_ZERO
-                if taken[r] != Int32(0):
-                    _heap_in(heap, held, taken[r])
+        for e in range(Int(l_at[unsafe_offset=q]), Int(l_at[unsafe_offset=q]) + Int(l_count[unsafe_offset=q])):
+            var r = Int(li[unsafe_offset=e])
+            if mark[unsafe_offset=r] != stamp:
+                mark[unsafe_offset=r] = stamp
+                value[unsafe_offset=r] = D64_ZERO
+                if taken[unsafe_offset=r] != Int32(0):
+                    _heap_in(heap, held, taken[unsafe_offset=r])
                     held += 1
                 else:
-                    list[end - 1 - lows] = Int32(r)
+                    list[unsafe_offset=end - 1 - lows] = Int32(r)
                     lows += 1
-            value[r] = trsm_term_d64(lv[e], over, value[r])
+            value[unsafe_offset=r] = trsm_term_d64(lv[unsafe_offset=e], over, value[unsafe_offset=r])
     # U: what is not below the tolerance, then the room's
     var lost = D64_ZERO
     var line = dmul(a.tol_u, widest)
@@ -276,94 +276,94 @@ def _column[INTERP: Bool, MILU: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li
     var least = D64_INF
     var kept = 0
     for i in range(ups):
-        var q = list[base + i]
-        var own = dabs(value[Int(pivots[Int(q)])])
+        var q = list[unsafe_offset=base + i]
+        var own = dabs(value[unsafe_offset=Int(pivots[unsafe_offset=Int(q)])])
         if own != D64_ZERO and not dlt(own, line):
-            list[base + kept] = q
-            size[kept] = own
+            list[unsafe_offset=base + kept] = q
+            size[unsafe_offset=kept] = own
             most = dmax(most, own)
             least = dmin(least, own)
             kept += 1
         else:
-            _lose[MILU](lost, value[Int(pivots[Int(q)])])
-    var places = Int(room[2 * u + 1])
+            _lose[MILU](lost, value[unsafe_offset=Int(pivots[unsafe_offset=Int(q)])])
+    var places = Int(room[unsafe_offset=2 * u + 1])
     if kept > places:
         var left = 0
         if places > 0:
             line = _line[INTERP](size, kept, places, most, least)
             for i in range(kept):
-                var q = list[base + i]
-                if dgt(dabs(value[Int(pivots[Int(q)])]), line):
-                    list[base + left] = q
+                var q = list[unsafe_offset=base + i]
+                if dgt(dabs(value[unsafe_offset=Int(pivots[unsafe_offset=Int(q)])]), line):
+                    list[unsafe_offset=base + left] = q
                     left += 1
                 else:
-                    _lose[MILU](lost, value[Int(pivots[Int(q)])])
+                    _lose[MILU](lost, value[unsafe_offset=Int(pivots[unsafe_offset=Int(q)])])
         elif MILU != 0:
             for i in range(kept):
-                _lose[MILU](lost, value[Int(pivots[Int(list[base + i])])])
+                _lose[MILU](lost, value[unsafe_offset=Int(pivots[unsafe_offset=Int(list[unsafe_offset=base + i])])])
         kept = left
-    count[2 * u + 1] = Int32(kept)
+    count[unsafe_offset=2 * u + 1] = Int32(kept)
     # the pivot
     var best = -1
     var on = -1
-    var diagonal = Int(x[CX_DIAGONAL * n + k])
+    var diagonal = Int(x[unsafe_offset=CX_DIAGONAL * n + k])
     for i in range(lows):
-        var r = Int(list[end - 1 - i])
+        var r = Int(list[unsafe_offset=end - 1 - i])
         if r == diagonal:
             on = r
-        if best < 0 or _ahead(value[r], Int(name[r]), value[best], Int(name[best])):
+        if best < 0 or _ahead(value[unsafe_offset=r], Int(name[unsafe_offset=r]), value[unsafe_offset=best], Int(name[unsafe_offset=best])):
             best = r
-    if best < 0 or dabs(value[best]) == D64_ZERO:
-        count[2 * u] = Int32(-1)
+    if best < 0 or dabs(value[unsafe_offset=best]) == D64_ZERO:
+        count[unsafe_offset=2 * u] = Int32(-1)
         return
-    if on >= 0 and lu_own(dabs(value[on]), dabs(value[best]), a.threshold):
+    if on >= 0 and lu_own(dabs(value[unsafe_offset=on]), dabs(value[unsafe_offset=best]), a.threshold):
         best = on
-    var pivot = value[best]
+    var pivot = value[unsafe_offset=best]
     comptime if MILU != 0:
         pivot = _made_up[MILU](pivot, lost)
         lost = D64_ZERO
-    pivots[k] = Int32(best)
-    taken[best] = stamp
-    w[CW_PIVOT * n + k] = pivot
+    pivots[unsafe_offset=k] = Int32(best)
+    taken[unsafe_offset=best] = stamp
+    w[unsafe_offset=CW_PIVOT * n + k] = pivot
     # L, the same way
     most = D64_ZERO
     least = D64_INF
     kept = 0
     for i in range(lows):
-        var r = Int(list[end - 1 - i])
-        if r == best or dabs(value[r]) == D64_ZERO:
+        var r = Int(list[unsafe_offset=end - 1 - i])
+        if r == best or dabs(value[unsafe_offset=r]) == D64_ZERO:
             continue
-        var l = trsm_pivot_d64(value[r], pivot)
+        var l = trsm_pivot_d64(value[unsafe_offset=r], pivot)
         var own = dabs(l)
         if own != D64_ZERO and not dlt(own, a.tol_l):
-            value[r] = l
-            list[end - 1 - kept] = Int32(r)
-            size[kept] = own
+            value[unsafe_offset=r] = l
+            list[unsafe_offset=end - 1 - kept] = Int32(r)
+            size[unsafe_offset=kept] = own
             most = dmax(most, own)
             least = dmin(least, own)
             kept += 1
         else:
             _lose[MILU](lost, l)
-    places = Int(room[2 * u])
+    places = Int(room[unsafe_offset=2 * u])
     if kept > places:
         var left = 0
         if places > 0:
             line = _line[INTERP](size, kept, places, most, least)
             for i in range(kept):
-                var r = list[end - 1 - i]
-                if dgt(dabs(value[Int(r)]), line):
-                    list[end - 1 - left] = r
+                var r = list[unsafe_offset=end - 1 - i]
+                if dgt(dabs(value[unsafe_offset=Int(r)]), line):
+                    list[unsafe_offset=end - 1 - left] = r
                     left += 1
                 else:
-                    _lose[MILU](lost, value[Int(r)])
+                    _lose[MILU](lost, value[unsafe_offset=Int(r)])
         elif MILU != 0:
             for i in range(kept):
-                _lose[MILU](lost, value[Int(list[end - 1 - i])])
+                _lose[MILU](lost, value[unsafe_offset=Int(list[unsafe_offset=end - 1 - i])])
         kept = left
     comptime if MILU != 0:
         # (a multiplier stands for itself times the pivot; those kept were made with the pivot before, as SuperLU's are)
-        w[CW_PIVOT * n + k] = _made_up[MILU](pivot, dmul(pivot, lost))
-    count[2 * u] = Int32(kept)
+        w[unsafe_offset=CW_PIVOT * n + k] = _made_up[MILU](pivot, dmul(pivot, lost))
+    count[unsafe_offset=2 * u] = Int32(kept)
 
 
 @always_inline
@@ -373,28 +373,28 @@ def _place(width: Int, a: ClArgs, count: I32Ptr):
     level that ends past the storage (CS_FULL, with where it would end): its columns stay in the work array, nothing
     of it is placed, and the host gives room and places it again. One thread: a place is the sum of the counts
     before it."""
-    if count[CS_STOP] != Int32(0):
+    if count[unsafe_offset=CS_STOP] != Int32(0):
         return
-    var counts = count + CS_WORDS + 2 * a.o1
-    var starts = counts + 2 * a.n
-    var end_l = Int(count[CS_END_L])
-    var end_u = Int(count[CS_END_U])
+    var counts = count.unsafe_offset(CS_WORDS).unsafe_offset(2 * a.o1)
+    var starts = counts.unsafe_offset(2 * a.n)
+    var end_l = Int(count[unsafe_offset=CS_END_L])
+    var end_u = Int(count[unsafe_offset=CS_END_U])
     for u in range(width):
-        if counts[2 * u] < Int32(0):
-            count[CS_STOP] = Int32(CS_SINGULAR)
+        if counts[unsafe_offset=2 * u] < Int32(0):
+            count[unsafe_offset=CS_STOP] = Int32(CS_SINGULAR)
             return
-        starts[2 * u] = Int32(min(end_l, 2147483647))
-        starts[2 * u + 1] = Int32(min(end_u, 2147483647))
-        end_l += Int(counts[2 * u])
-        end_u += Int(counts[2 * u + 1])
+        starts[unsafe_offset=2 * u] = Int32(min(end_l, 2147483647))
+        starts[unsafe_offset=2 * u + 1] = Int32(min(end_u, 2147483647))
+        end_l += Int(counts[unsafe_offset=2 * u])
+        end_u += Int(counts[unsafe_offset=2 * u + 1])
     if end_l > a.cap_l or end_u > a.cap_u:
-        count[CS_NEED_L] = Int32(min(end_l, 2147483647))
-        count[CS_NEED_U] = Int32(min(end_u, 2147483647))
-        count[CS_STOP] = Int32(CS_FULL)
+        count[unsafe_offset=CS_NEED_L] = Int32(min(end_l, 2147483647))
+        count[unsafe_offset=CS_NEED_U] = Int32(min(end_u, 2147483647))
+        count[unsafe_offset=CS_STOP] = Int32(CS_FULL)
         return
-    count[CS_END_L] = Int32(end_l)
-    count[CS_END_U] = Int32(end_u)
-    count[CS_DONE] += Int32(1)
+    count[unsafe_offset=CS_END_L] = Int32(end_l)
+    count[unsafe_offset=CS_END_U] = Int32(end_u)
+    count[unsafe_offset=CS_DONE] += Int32(1)
 
 
 @always_inline
@@ -402,26 +402,26 @@ def _pack(u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I3
           count: I32Ptr):
     """CL_PACK. The entries column a.o1 + u of the schedule kept, to the places CL_PLACE gave them."""
     var n = a.n
-    var k = Int(x[CX_ORDER * n + a.o1 + u])
-    var base = Int(x[CX_BASE * n + k])
-    var end = Int(x[CX_END * n + k])
-    var pivots = z + CZ_PIVOT * n
-    var list = z + CZ_LIST * n
-    var value = w + CW_VALUE * n
-    var counts = count + CS_WORDS + 2 * (a.o1 + u)
-    var starts = counts + 2 * n
-    var at = Int(starts[0])
-    z[CZ_L_AT * n + k] = starts[0]
-    z[CZ_L_COUNT * n + k] = counts[0]
-    for i in range(Int(counts[0])):
-        var r = list[end - 1 - i]
-        li[at + i] = r
-        lv[at + i] = value[Int(r)]
-    at = Int(starts[1])
-    for i in range(Int(counts[1])):
-        var q = list[base + i]
-        ui[at + i] = q
-        uv[at + i] = value[Int(pivots[Int(q)])]
+    var k = Int(x[unsafe_offset=CX_ORDER * n + a.o1 + u])
+    var base = Int(x[unsafe_offset=CX_BASE * n + k])
+    var end = Int(x[unsafe_offset=CX_END * n + k])
+    var pivots = z.unsafe_offset(CZ_PIVOT * n)
+    var list = z.unsafe_offset(CZ_LIST * n)
+    var value = w.unsafe_offset(CW_VALUE * n)
+    var counts = count.unsafe_offset(CS_WORDS).unsafe_offset(2 * (a.o1 + u))
+    var starts = counts.unsafe_offset(2 * n)
+    var at = Int(starts[unsafe_offset=0])
+    z[unsafe_offset=CZ_L_AT * n + k] = starts[unsafe_offset=0]
+    z[unsafe_offset=CZ_L_COUNT * n + k] = counts[unsafe_offset=0]
+    for i in range(Int(counts[unsafe_offset=0])):
+        var r = list[unsafe_offset=end - 1 - i]
+        li[unsafe_offset=at + i] = r
+        lv[unsafe_offset=at + i] = value[unsafe_offset=Int(r)]
+    at = Int(starts[unsafe_offset=1])
+    for i in range(Int(counts[unsafe_offset=1])):
+        var q = list[unsafe_offset=base + i]
+        ui[unsafe_offset=at + i] = q
+        uv[unsafe_offset=at + i] = value[unsafe_offset=Int(pivots[unsafe_offset=Int(q)])]
 
 
 @always_inline
@@ -433,34 +433,34 @@ def cl_cell[CELL_IN: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
     comptime MILU = CELL_IN // CL_MILU
     comptime CELL = CELL_IN % CL_MILU
     comptime if CELL == CL_COLUMN:
-        if count[CS_STOP] == Int32(0):
-            _column[False, MILU](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
+        if count[unsafe_offset=CS_STOP] == Int32(0):
+            _column[False, MILU](u, a, x, z, li, lv, c, w, room.unsafe_offset(2 * a.o1), count.unsafe_offset(CS_WORDS).unsafe_offset(2 * a.o1))
     elif CELL == CL_COLUMN_INTERP:
-        if count[CS_STOP] == Int32(0):
-            _column[True, MILU](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
+        if count[unsafe_offset=CS_STOP] == Int32(0):
+            _column[True, MILU](u, a, x, z, li, lv, c, w, room.unsafe_offset(2 * a.o1), count.unsafe_offset(CS_WORDS).unsafe_offset(2 * a.o1))
     elif CELL == CL_PLACE:
         # one unit a level
         _place(a.run, a, count)
     elif CELL == CL_PACK:
-        if count[CS_STOP] == Int32(0):
+        if count[unsafe_offset=CS_STOP] == Int32(0):
             _pack(u, a, x, z, li, lv, ui, uv, w, count)
     elif CELL == CL_CHAIN or CELL == CL_CHAIN_INTERP:
         # one unit: a.run levels of one column each, one after the other. A column's own steps are CL_COLUMN's, in
         # its order, and a level's column reads the factors as the levels before left them: the words are those of a
         # launch a level
         for step in range(a.run):
-            if count[CS_STOP] != Int32(0):
+            if count[unsafe_offset=CS_STOP] != Int32(0):
                 return
             var one = ClArgs(a.n, a.o1 + step, a.threshold, a.tol_l, a.tol_u, a.cap_l, a.cap_u, 1)
             comptime if CELL == CL_CHAIN_INTERP:
-                _column[True, MILU](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+                _column[True, MILU](0, one, x, z, li, lv, c, w, room.unsafe_offset(2 * one.o1), count.unsafe_offset(CS_WORDS).unsafe_offset(2 * one.o1))
             else:
-                _column[False, MILU](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+                _column[False, MILU](0, one, x, z, li, lv, c, w, room.unsafe_offset(2 * one.o1), count.unsafe_offset(CS_WORDS).unsafe_offset(2 * one.o1))
             _place(1, one, count)
-            if count[CS_STOP] != Int32(0):
+            if count[unsafe_offset=CS_STOP] != Int32(0):
                 return
             _pack(0, one, x, z, li, lv, ui, uv, w, count)
     elif CELL == CL_MOVE:
         # an entry of a factor to larger storage
-        ui[u] = li[u]
-        uv[u] = lv[u]
+        ui[unsafe_offset=u] = li[unsafe_offset=u]
+        uv[unsafe_offset=u] = lv[unsafe_offset=u]

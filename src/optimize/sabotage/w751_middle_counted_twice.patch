@@ -8,5 +8,5 @@ diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 -    if k == 0 and u == 0:
 +    if k == 0 and u < 0:  # SABOTAGE (w751-middle-counted-twice): the middle abscissa is taken from both sides whole
          weight = dmul(weight, D64_HALF)
-     w[a.i0 + 2 * u] = ddiv(D64_ONE, dmul(e2, ch))
-     w[a.i0 + 2 * u + 1] = weight
+     w[unsafe_offset=a.i0 + 2 * u] = ddiv(D64_ONE, dmul(e2, ch))
+     w[unsafe_offset=a.i0 + 2 * u + 1] = weight

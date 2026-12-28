@@ -27,7 +27,7 @@ def gemm_stack_host_run(c: GhrPtr, a: GhrPtr, b: GhrPtr, m: Int, n: Int, k: Int,
     if ghr_splits(m, n, k):
         for t in range(count):  # driver-loop: over products that each fill the cores
             var p = stack_product_at(t, lead, at)
-            gemm_host_rows_into(a + p[0] * m * k, b + p[1] * n * k, c + t * m * n, op, m, n, k)
+            gemm_host_rows_into(a.unsafe_offset(p[0] * m * k), b.unsafe_offset(p[1] * n * k), c.unsafe_offset(t * m * n), op, m, n, k)
     else:
         var tasks = host_predict_task_count_work(count, count * ghr_work(m, n, k))
         var chunk = host_predict_chunk(count, tasks)
@@ -36,7 +36,7 @@ def gemm_stack_host_run(c: GhrPtr, a: GhrPtr, b: GhrPtr, m: Int, n: Int, k: Int,
             for t in range(task * chunk, min((task + 1) * chunk, count)):  # one task's products
                 var p = stack_product_at(t, lead, at)
                 try:
-                    gemm_host_rows_into(a + p[0] * m * k, b + p[1] * n * k, c + t * m * n, op, m, n, k)
+                    gemm_host_rows_into(a.unsafe_offset(p[0] * m * k), b.unsafe_offset(p[1] * n * k), c.unsafe_offset(t * m * n), op, m, n, k)
                 except:
                     pass  # it refuses an unknown op and a negative extent only: both refused before the split
 

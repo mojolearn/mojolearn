@@ -8,6 +8,6 @@ diff --git a/signal/design_words.mojo b/signal/design_words.mojo
 +    from std.sys import is_defined
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE signal-design-iir-cpu (lane gpu-owed-2): the design's gain doubled, the CPU binding only
 +        k = dmul(k, D64_TWO)
-     dst[0] = UInt64(DS_OK)
+     dst[unsafe_offset=0] = UInt64(DS_OK)
      if form == IIR_ZPK:
-         dst[1] = UInt64(nz)
+         dst[unsafe_offset=1] = UInt64(nz)

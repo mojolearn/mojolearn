@@ -50,22 +50,22 @@ def fam2g_host_shape(plan: MemberPlan, state: Int) raises -> List[Int]:
     shape[3] = -1
     var family = plan.family
     if family == MEMBER_FAMILY_MLP and count >= 8:
-        shape[0] = Int(words[7])
-        shape[1] = Int(words[5])
-        shape[2] = Int(words[6])
+        shape[0] = Int(words[unsafe_offset=7])
+        shape[1] = Int(words[unsafe_offset=5])
+        shape[2] = Int(words[unsafe_offset=6])
     elif family == MEMBER_FAMILY_SEQUENCE and count >= 5:
-        shape[0] = Int(words[2])
-        shape[1] = Int(words[3])
-        shape[2] = Int(words[4])
+        shape[0] = Int(words[unsafe_offset=2])
+        shape[1] = Int(words[unsafe_offset=3])
+        shape[2] = Int(words[unsafe_offset=4])
     elif family == MEMBER_FAMILY_CNN and count >= 2:
-        shape[0] = Int(words[1])
+        shape[0] = Int(words[unsafe_offset=1])
         shape[1] = 1
-        shape[2] = Int(words[0])
+        shape[2] = Int(words[unsafe_offset=0])
     elif family == MEMBER_FAMILY_FORECAST and count >= 4:
-        shape[0] = Int(words[3])
-        shape[1] = Int(words[1])
+        shape[0] = Int(words[unsafe_offset=3])
+        shape[1] = Int(words[unsafe_offset=1])
     elif family == MEMBER_FAMILY_FORECAST_SEQ and count >= 2:
-        shape[1] = Int(words[1])
+        shape[1] = Int(words[unsafe_offset=1])
     else:
         raise Error("RuntimeError: mojolearn core: the fitted scalars of this member family state hold "
             + String(count) + " words, fewer than its fitted shape reads")

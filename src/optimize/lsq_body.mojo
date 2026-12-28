@@ -100,14 +100,14 @@ def _model(rows: List[Float32], m: Int, n: Int, reduced: Bool, J: PF, f: PF):
     of them, below whose diagonal nothing is read."""
     var wide = n + 1
     for k in range(n):  # small-loop(over the unknowns; a problem that is not reduced has m <= n rows)
-        var col = J + k * m
+        var col = J.unsafe_offset(k * m)
         var filled = min(k + 1, m) if reduced else m
         for i in range(filled):  # small-loop(over the model's rows: n + 1, or the residuals of a small problem)
-            col[i] = rows[i * wide + k]
+            col[unsafe_offset=i] = rows[i * wide + k]
         for i in range(filled, m):  # small-loop(over the rows below the triangle's diagonal)
-            col[i] = Float32(0)
+            col[unsafe_offset=i] = Float32(0)
     for i in range(m):  # small-loop(over the model's rows)
-        f[i] = rows[i * wide + n]
+        f[unsafe_offset=i] = rows[i * wide + n]
 
 
 def _answer_rows(rows: List[Float32], m: Int, n: Int, r_at: Int, jac_at: Int):
@@ -118,11 +118,11 @@ def _answer_rows(rows: List[Float32], m: Int, n: Int, r_at: Int, jac_at: Int):
 
     def split(u: Int) {imm src_at, imm r_at, imm jac_at, imm m, imm n, imm chunk}:
         for i in range(u * chunk, min(m, (u + 1) * chunk)):  # PACK: the answer's rows (one host task's)
-            var src = lsq_at(src_at) + i * (n + 1)
-            var row = lsq_at(jac_at) + i * n
+            var src = lsq_at(src_at).unsafe_offset(i * (n + 1))
+            var row = lsq_at(jac_at).unsafe_offset(i * n)
             for k in range(n):  # PACK: one row
-                row[k] = src[k]
-            lsq_at(r_at)[i] = src[n]
+                row[unsafe_offset=k] = src[unsafe_offset=k]
+            lsq_at(r_at)[unsafe_offset=i] = src[unsafe_offset=n]
 
     host_parallelize(split, tasks)
     _ = len(rows)
@@ -333,10 +333,10 @@ def _transpose_solve(a: PF, ld: Int, rdiag: PF, n: Int, v: PF):
     """v = R^-T v in place, R above the diagonal at `a` (column-major) and its diagonal in `rdiag` (`_qr_solve`'s
     form); the one substitution cell."""
     for i in range(n):  # small-loop(over the unknowns)
-        var acc = ftz(v[i])
+        var acc = ftz(v[unsafe_offset=i])
         for k in range(i):  # small-loop(over the solved ones)
-            acc = trsm_term(a[i * ld + k], v[k], acc)
-        v[i] = trsm_pivot(acc, rdiag[i])
+            acc = trsm_term(a[unsafe_offset=i * ld + k], v[unsafe_offset=k], acc)
+        v[unsafe_offset=i] = trsm_pivot(acc, rdiag[unsafe_offset=i])
 
 
 def _full_rank(rdiag: PF, n: Int, rows: Int) -> Bool:
@@ -344,8 +344,8 @@ def _full_rank(rdiag: PF, n: Int, rows: Int) -> Bool:
     var least = _nd_inf()
     var most = Float32(0)
     for k in range(n):  # small-loop(over R's diagonal)
-        least = opt_min(least, opt_abs(rdiag[k]))
-        most = opt_max(most, opt_abs(rdiag[k]))
+        least = opt_min(least, opt_abs(rdiag[unsafe_offset=k]))
+        most = opt_max(most, opt_abs(rdiag[unsafe_offset=k]))
     return least > _nd_mul(_nd_mul(LSQ_EPS, Float32(rows)), most)
 
 
@@ -354,11 +354,11 @@ def lsq_square_full_rank(A: PF, n: Int) -> Bool:
     var work = List[Float32](length=n * (n + 1) + 2 * n, fill=Float32(0))
     var a = lsq_at(Int(work.unsafe_ptr()))
     for i in range(n * n):  # admission: the matrix's words
-        a[i] = A[i]
+        a[unsafe_offset=i] = A[unsafe_offset=i]
     var at = n * (n + 1)
     var ok = _qr_solve(a, 0, n, n, n, at, at + n)
     if ok:
-        ok = _full_rank(a + at, n, n)
+        ok = _full_rank(a.unsafe_offset(at), n, n)
     _ = len(work)
     return ok
 
@@ -427,14 +427,14 @@ struct _Region(LsqRegion, Movable):
         var a = lsq_at(Int(self.a.unsafe_ptr()))
         self.rows = m + self.n if bounded else m
         for k in range(self.n):  # native data loop (the columns)
-            var col = a + k * self.ld
+            var col = a.unsafe_offset(k * self.ld)
             for i in range(m):  # native data loop (one column)
-                col[i] = _nd_mul(J[k * m + i], d[k])
+                col[unsafe_offset=i] = _nd_mul(J[unsafe_offset=k * m + i], d[unsafe_offset=k])
             for i in range(m, self.rows):  # native data loop (the diagonal block)
-                col[i] = opt_sqrt(diag[k]) if i - m == k else Float32(0)
-        var rhs = a + self.n * self.ld
+                col[unsafe_offset=i] = opt_sqrt(diag[unsafe_offset=k]) if i - m == k else Float32(0)
+        var rhs = a.unsafe_offset(self.n * self.ld)
         for i in range(self.rows):  # native data loop (the right-hand side)
-            rhs[i] = r[i] if i < m else Float32(0)
+            rhs[unsafe_offset=i] = r[unsafe_offset=i] if i < m else Float32(0)
 
     @always_inline
     def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
@@ -449,7 +449,7 @@ struct _Region(LsqRegion, Movable):
         self.factored = _qr_solve(lsq_at(Int(self.a.unsafe_ptr())), 0, self.ld, self.rows, n, at, at + n)
         self.full = False
         if self.factored:
-            self.full = _full_rank(lsq_at(Int(self.a.unsafe_ptr())) + at, n, self.rows + self.extra)
+            self.full = _full_rank(lsq_at(Int(self.a.unsafe_ptr())).unsafe_offset(at), n, self.rows + self.extra)
         else:
             self._load(J, m, d, diag, bounded, r)
             var need = (self.ld + n) * (n + 1) + 3 * n
@@ -465,34 +465,34 @@ struct _Region(LsqRegion, Movable):
         var top = n if self.factored else self.rows
         var ld = top + n
         var root = opt_sqrt(alpha)
-        var rdiag = a + self.ld * (n + 1)
+        var rdiag = a.unsafe_offset(self.ld * (n + 1))
         for k in range(n):  # native data loop (the columns)
-            var col = c + k * ld
-            var src = a + k * self.ld
+            var col = c.unsafe_offset(k * ld)
+            var src = a.unsafe_offset(k * self.ld)
             var kept = k if self.factored else top  # R's words above its diagonal, or A's whole column
             for i in range(kept):  # native data loop (one column)
-                col[i] = src[i]
+                col[unsafe_offset=i] = src[unsafe_offset=i]
             for i in range(kept, ld):  # native data loop (below them, the damping's block included)
-                col[i] = Float32(0)
+                col[unsafe_offset=i] = Float32(0)
             if self.factored:
-                col[k] = rdiag[k]
-            col[top + k] = root
-        var rhs = c + n * ld
-        var b = a + n * self.ld
+                col[unsafe_offset=k] = rdiag[unsafe_offset=k]
+            col[unsafe_offset=top + k] = root
+        var rhs = c.unsafe_offset(n * ld)
+        var b = a.unsafe_offset(n * self.ld)
         for i in range(top):  # native data loop (the right-hand side: Q^T b, or b)
-            rhs[i] = b[i]
+            rhs[unsafe_offset=i] = b[unsafe_offset=i]
         for i in range(top, ld):  # native data loop (the damping's rows)
-            rhs[i] = Float32(0)
+            rhs[unsafe_offset=i] = Float32(0)
         var at = ld * (n + 1)
         if not _qr_solve(c, 0, ld, ld, n, at, at + n):
             return False
-        var s = c + at + n
-        var q = c + at + 2 * n
+        var s = c.unsafe_offset(at).unsafe_offset(n)
+        var q = c.unsafe_offset(at).unsafe_offset(2 * n)
         for k in range(n):  # small-loop(over the unknowns)
-            p[k] = -s[k]
-            q[k] = s[k]
+            p[unsafe_offset=k] = -s[unsafe_offset=k]
+            q[unsafe_offset=k] = s[unsafe_offset=k]
         norm = _norm(s, n)
-        _transpose_solve(c, ld, c + at, n, q)
+        _transpose_solve(c, ld, c.unsafe_offset(at), n, q)
         slope = _nd_div(-opt_dot(q, q, n), norm)
         return True
 
@@ -504,14 +504,14 @@ struct _Region(LsqRegion, Movable):
         var a = lsq_at(Int(self.a.unsafe_ptr()))
         var lower = Float32(0)
         if self.full:
-            var s = a + at + n
+            var s = a.unsafe_offset(at).unsafe_offset(n)
             var size = _norm(s, n)
             for k in range(n):  # small-loop(over the unknowns)
-                p[k] = -s[k]
+                p[unsafe_offset=k] = -s[unsafe_offset=k]
             if size <= delta:
                 alpha = Float32(0)
                 return
-            _transpose_solve(a, self.ld, a + at, n, p)  # |R^-T s| = |R^-T p|
+            _transpose_solve(a, self.ld, a.unsafe_offset(at), n, p)  # |R^-T s| = |R^-T p|
             lower = _nd_div(_nd_mul(_nd_sub(size, delta), size), opt_dot(p, p, n))
         var gn = _norm(g, n)
         var upper = _nd_div(gn, delta)
@@ -538,11 +538,11 @@ struct _Region(LsqRegion, Movable):
             alpha = _nd_sub(alpha, _nd_div(_nd_mul(norm, ratio), delta))
         if not solved or not (norm > Float32(0)) or not _finite(p, n):
             for k in range(n):  # small-loop(over the unknowns): the steepest descent step of that length
-                p[k] = _nd_mul(-_nd_div(delta, gn), g[k])
+                p[unsafe_offset=k] = _nd_mul(-_nd_div(delta, gn), g[unsafe_offset=k])
             return
         var scale = _nd_div(delta, norm)
         for k in range(n):  # small-loop(over the unknowns): on the boundary exactly, as scipy
-            p[k] = _nd_mul(scale, p[k])
+            p[unsafe_offset=k] = _nd_mul(scale, p[unsafe_offset=k])
 
 
 # ---------------------------------------------------------------- trf
@@ -551,7 +551,7 @@ struct _Region(LsqRegion, Movable):
 def _gradient(J: PF, r: PF, m: Int, n: Int, g: PF):
     """g = J^T r."""
     for k in range(n):  # native data loop (the columns)
-        g[k] = opt_dot(J + k * m, r, m)
+        g[unsafe_offset=k] = opt_dot(J.unsafe_offset(k * m), r, m)
 
 
 @always_inline
@@ -566,18 +566,18 @@ def _column_scale(c: Float32, keep: Bool, last: Float32) -> Float32:
 def _column_norms(J: PF, m: Int, n: Int, keep: Bool, scale: PF):
     """`_column_scale` of every column of J."""
     for k in range(n):  # native data loop (the columns)
-        scale[k] = _column_scale(_norm(J + k * m, m), keep, scale[k])
+        scale[unsafe_offset=k] = _column_scale(_norm(J.unsafe_offset(k * m), m), keep, scale[unsafe_offset=k])
 
 
 def _image(J: PF, m: Int, n: Int, d: PF, u: PF, ju: PF):
     """ju = J diag(d) u (m words)."""
     for i in range(m):  # native data loop (the residuals)
-        ju[i] = Float32(0)
+        ju[unsafe_offset=i] = Float32(0)
     for k in range(n):  # native data loop (the columns, ascending)
-        var a = _nd_mul(d[k], u[k])
-        var col = J + k * m
+        var a = _nd_mul(d[unsafe_offset=k], u[unsafe_offset=k])
+        var col = J.unsafe_offset(k * m)
         for i in range(m):  # native data loop (one column)
-            ju[i] = _nd_add(ju[i], _nd_mul(col[i], a))
+            ju[unsafe_offset=i] = _nd_add(ju[unsafe_offset=i], _nd_mul(col[unsafe_offset=i], a))
 
 
 def _inner(ju: PF, jv: PF, m: Int, n: Int, diag: PF, bounded: Bool, u: PF, v: PF) -> Float32:
@@ -585,7 +585,7 @@ def _inner(ju: PF, jv: PF, m: Int, n: Int, diag: PF, bounded: Bool, u: PF, v: PF
     var acc = opt_dot(ju, jv, m)
     if bounded:
         for k in range(n):  # small-loop(over the unknowns)
-            acc = _nd_add(acc, _nd_mul(diag[k], _nd_mul(u[k], v[k])))
+            acc = _nd_add(acc, _nd_mul(diag[unsafe_offset=k], _nd_mul(u[unsafe_offset=k], v[unsafe_offset=k])))
     return acc
 
 
@@ -599,8 +599,8 @@ def _to_bound(x: PF, s: PF, lo: PF, hi: PF, n: Int) -> Float32:
     """scipy's `step_size_to_bound`: the t >= 0 at which x + t s first meets a bound."""
     var t = _nd_inf()
     for k in range(n):  # small-loop(over the unknowns)
-        if s[k] != Float32(0):
-            t = opt_min(t, opt_max(_nd_div(_nd_sub(lo[k], x[k]), s[k]), _nd_div(_nd_sub(hi[k], x[k]), s[k])))
+        if s[unsafe_offset=k] != Float32(0):
+            t = opt_min(t, opt_max(_nd_div(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), s[unsafe_offset=k]), _nd_div(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), s[unsafe_offset=k])))
     return t
 
 
@@ -651,35 +651,35 @@ def lsq_make_feasible(x: PF, lo: PF, hi: PF, n: Int, touch: Bool):
     """scipy's `make_strictly_feasible`: a coordinate on (or, without `touch`, within L3 of) a bound moves inside, by
     one float32 with `touch`, else by L3's distance."""
     for k in range(n):  # small-loop(over the unknowns)
-        var below = _nd_sub(x[k], lo[k])
-        var above = _nd_sub(hi[k], x[k])
-        var a = _nd_mul(_nd_mul(Float32(4), LSQ_EPS), opt_max(Float32(1), opt_abs(lo[k])))
-        var b = _nd_mul(_nd_mul(Float32(4), LSQ_EPS), opt_max(Float32(1), opt_abs(hi[k])))
-        var v = x[k]
+        var below = _nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k])
+        var above = _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k])
+        var a = _nd_mul(_nd_mul(Float32(4), LSQ_EPS), opt_max(Float32(1), opt_abs(lo[unsafe_offset=k])))
+        var b = _nd_mul(_nd_mul(Float32(4), LSQ_EPS), opt_max(Float32(1), opt_abs(hi[unsafe_offset=k])))
+        var v = x[unsafe_offset=k]
         if touch:
-            if x[k] <= lo[k]:
-                v = _next_toward(lo[k], True)
-            elif x[k] >= hi[k]:
-                v = _next_toward(hi[k], False)
-        elif opt_abs(lo[k]) < _nd_inf() and below <= opt_min(above, a):
-            v = _nd_add(lo[k], a)
-        elif opt_abs(hi[k]) < _nd_inf() and above <= opt_min(below, b):
-            v = _nd_sub(hi[k], b)
-        if v < lo[k] or v > hi[k]:
-            v = _nd_mul(Float32(0.5), _nd_add(lo[k], hi[k]))
-        x[k] = v
+            if x[unsafe_offset=k] <= lo[unsafe_offset=k]:
+                v = _next_toward(lo[unsafe_offset=k], True)
+            elif x[unsafe_offset=k] >= hi[unsafe_offset=k]:
+                v = _next_toward(hi[unsafe_offset=k], False)
+        elif opt_abs(lo[unsafe_offset=k]) < _nd_inf() and below <= opt_min(above, a):
+            v = _nd_add(lo[unsafe_offset=k], a)
+        elif opt_abs(hi[unsafe_offset=k]) < _nd_inf() and above <= opt_min(below, b):
+            v = _nd_sub(hi[unsafe_offset=k], b)
+        if v < lo[unsafe_offset=k] or v > hi[unsafe_offset=k]:
+            v = _nd_mul(Float32(0.5), _nd_add(lo[unsafe_offset=k], hi[unsafe_offset=k]))
+        x[unsafe_offset=k] = v
 
 
 def lsq_active(x: PF, lo: PF, hi: PF, n: Int, xtol: Float32, dst: MutPointer[Int32, MutUntrackedOrigin]):
     """scipy's `find_active_constraints`: -1 at a lower bound, 1 at an upper one, 0 between, within xtol of it."""
     for k in range(n):  # small-loop(over the unknowns)
-        var below = _nd_sub(x[k], lo[k])
-        var above = _nd_sub(hi[k], x[k])
-        dst[k] = Int32(0)
-        if opt_abs(lo[k]) < _nd_inf() and below <= opt_min(above, _nd_mul(xtol, opt_max(Float32(1), opt_abs(lo[k])))):
-            dst[k] = Int32(-1)
-        if opt_abs(hi[k]) < _nd_inf() and above <= opt_min(below, _nd_mul(xtol, opt_max(Float32(1), opt_abs(hi[k])))):
-            dst[k] = Int32(1)
+        var below = _nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k])
+        var above = _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k])
+        dst[unsafe_offset=k] = Int32(0)
+        if opt_abs(lo[unsafe_offset=k]) < _nd_inf() and below <= opt_min(above, _nd_mul(xtol, opt_max(Float32(1), opt_abs(lo[unsafe_offset=k])))):
+            dst[unsafe_offset=k] = Int32(-1)
+        if opt_abs(hi[unsafe_offset=k]) < _nd_inf() and above <= opt_min(below, _nd_mul(xtol, opt_max(Float32(1), opt_abs(hi[unsafe_offset=k])))):
+            dst[unsafe_offset=k] = Int32(1)
 
 
 @always_inline
@@ -739,9 +739,9 @@ def _select_step(x: PF, J: PF, m: Int, n: Int, diag: PF, gh: PF, d: PF, ph: PF, 
     the predicted reduction is returned."""
     var inside = True
     for k in range(n):  # small-loop(over the unknowns)
-        step[k] = _nd_mul(d[k], ph[k])
-        var v = _nd_add(x[k], step[k])
-        if v < lo[k] or v > hi[k]:
+        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
+        var v = _nd_add(x[unsafe_offset=k], step[unsafe_offset=k])
+        if v < lo[unsafe_offset=k] or v > hi[unsafe_offset=k]:
             inside = False
     var half = Float32(0.5)
     if inside:
@@ -749,12 +749,12 @@ def _select_step(x: PF, J: PF, m: Int, n: Int, diag: PF, gh: PF, d: PF, ph: PF, 
     var stride = _to_bound(x, step, lo, hi, n)
     # the reflected direction, and the step cut at the bound
     for k in range(n):  # small-loop(over the unknowns)
-        var hit = step[k] != Float32(0) and opt_max(_nd_div(_nd_sub(lo[k], x[k]), step[k]),
-                                                    _nd_div(_nd_sub(hi[k], x[k]), step[k])) == stride
-        rh[k] = -ph[k] if hit else ph[k]
-        ph[k] = _nd_mul(stride, ph[k])
-        t[k] = _nd_add(x[k], _nd_mul(stride, step[k]))  # the point on the bound
-        step[k] = _nd_mul(d[k], rh[k])                  # the reflected direction in x's variables
+        var hit = step[unsafe_offset=k] != Float32(0) and opt_max(_nd_div(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), step[unsafe_offset=k]),
+                                                    _nd_div(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), step[unsafe_offset=k])) == stride
+        rh[unsafe_offset=k] = -ph[unsafe_offset=k] if hit else ph[unsafe_offset=k]
+        ph[unsafe_offset=k] = _nd_mul(stride, ph[unsafe_offset=k])
+        t[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], _nd_mul(stride, step[unsafe_offset=k]))  # the point on the bound
+        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], rh[unsafe_offset=k])                  # the reflected direction in x's variables
     var to_region = _to_region(ph, rh, n, delta)
     var to_bound = _to_bound(t, step, lo, hi, n)
     var reach = opt_min(to_bound, to_region)
@@ -772,14 +772,14 @@ def _select_step(x: PF, J: PF, m: Int, n: Int, diag: PF, gh: PF, d: PF, ph: PF, 
         var qc = _nd_add(_nd_mul(half, _inner(ju, ju, m, n, diag, True, ph, ph)), opt_dot(gh, ph, n))
         var s = _least_on(qa, qb, low, high, qc, r_value)
         for k in range(n):  # small-loop(over the unknowns)
-            rh[k] = _nd_add(_nd_mul(s, rh[k]), ph[k])
+            rh[unsafe_offset=k] = _nd_add(_nd_mul(s, rh[unsafe_offset=k]), ph[unsafe_offset=k])
     for k in range(n):  # small-loop(over the unknowns): strictly inside
-        ph[k] = _nd_mul(theta, ph[k])
+        ph[unsafe_offset=k] = _nd_mul(theta, ph[unsafe_offset=k])
     var p_value = _nd_add(_nd_mul(half, _quadratic(J, m, n, d, diag, True, ph, ju)), opt_dot(gh, ph, n))
     # the scaled steepest descent step
     for k in range(n):  # small-loop(over the unknowns)
-        ah[k] = -gh[k]
-        step[k] = _nd_mul(d[k], ah[k])
+        ah[unsafe_offset=k] = -gh[unsafe_offset=k]
+        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ah[unsafe_offset=k])
     var a_region = _nd_div(delta, _norm(ah, n))
     var a_bound = _to_bound(x, step, lo, hi, n)
     var a_most = _nd_mul(theta, a_bound) if a_bound < a_region else a_region
@@ -792,12 +792,12 @@ def _select_step(x: PF, J: PF, m: Int, n: Int, diag: PF, gh: PF, d: PF, ph: PF, 
     elif r_value < p_value and r_value < a_value:
         value = r_value
         for k in range(n):  # small-loop(over the unknowns)
-            ph[k] = rh[k]
+            ph[unsafe_offset=k] = rh[unsafe_offset=k]
     else:
         for k in range(n):  # small-loop(over the unknowns)
-            ph[k] = _nd_mul(s, ah[k])
+            ph[unsafe_offset=k] = _nd_mul(s, ah[unsafe_offset=k])
     for k in range(n):  # small-loop(over the unknowns)
-        step[k] = _nd_mul(d[k], ph[k])
+        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
     return -value
 
 
@@ -812,25 +812,25 @@ def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSet
     var room = List[Float32](length=11 * n + 3 * m, fill=Float32(0))
     var at = lsq_at(Int(room.unsafe_ptr()))
     var xn = at
-    var v = at + n
-    var dv = at + 2 * n
-    var d = at + 3 * n
-    var diag = at + 4 * n
-    var gh = at + 5 * n
-    var ph = at + 6 * n
-    var step = at + 7 * n
-    var rh = at + 8 * n
-    var ah = at + 9 * n
-    var tp = at + 10 * n
-    var f = at + 11 * n         # the model's residuals, scaled for the loss
-    var ju = f + m
-    var jv = f + 2 * m
+    var v = at.unsafe_offset(n)
+    var dv = at.unsafe_offset(2 * n)
+    var d = at.unsafe_offset(3 * n)
+    var diag = at.unsafe_offset(4 * n)
+    var gh = at.unsafe_offset(5 * n)
+    var ph = at.unsafe_offset(6 * n)
+    var step = at.unsafe_offset(7 * n)
+    var rh = at.unsafe_offset(8 * n)
+    var ah = at.unsafe_offset(9 * n)
+    var tp = at.unsafe_offset(10 * n)
+    var f = at.unsafe_offset(11 * n)         # the model's residuals, scaled for the loss
+    var ju = f.unsafe_offset(m)
+    var jv = f.unsafe_offset(2 * m)
     var x = lsq_at(Int(ans.x.unsafe_ptr()))
     var J = lsq_at(Int(ans.J.unsafe_ptr()))
     var g = lsq_at(Int(ans.g.unsafe_ptr()))
     var scale = lsq_at(Int(scale_in.unsafe_ptr()))
     var lo = lsq_at(Int(bounds.unsafe_ptr()))
-    var hi = lo + n
+    var hi = lo.unsafe_offset(n)
     if not problem.evaluate(x):
         ans.status = LSQ_BAD_START
         return
@@ -844,13 +844,13 @@ def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSet
         _column_norms(J, m, n, False, scale)
     var delta = Float32(0)
     for k in range(n):  # small-loop(over the unknowns): |x0 / scale|, by the first Coleman-Li factors with bounds
-        var u = _nd_div(x[k], scale[k])
+        var u = _nd_div(x[unsafe_offset=k], scale[unsafe_offset=k])
         if bounded:
             var c = Float32(1)
-            if g[k] < Float32(0) and hi[k] < _nd_inf():
-                c = _nd_div(_nd_sub(hi[k], x[k]), scale[k])
-            elif g[k] > Float32(0) and lo[k] > -_nd_inf():
-                c = _nd_div(_nd_sub(x[k], lo[k]), scale[k])
+            if g[unsafe_offset=k] < Float32(0) and hi[unsafe_offset=k] < _nd_inf():
+                c = _nd_div(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), scale[unsafe_offset=k])
+            elif g[unsafe_offset=k] > Float32(0) and lo[unsafe_offset=k] > -_nd_inf():
+                c = _nd_div(_nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k]), scale[unsafe_offset=k])
             u = _nd_div(u, opt_sqrt(c))
         delta = _nd_add(delta, _nd_mul(u, u))
     delta = opt_sqrt(delta)
@@ -862,27 +862,27 @@ def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSet
         # the Coleman-Li factors: the distance to the bound the gradient points at, else 1
         var gn = Float32(0)
         for k in range(n):  # small-loop(over the unknowns)
-            v[k] = Float32(1)
-            dv[k] = Float32(0)
+            v[unsafe_offset=k] = Float32(1)
+            dv[unsafe_offset=k] = Float32(0)
             if bounded:
-                if g[k] < Float32(0) and hi[k] < _nd_inf():
-                    v[k] = _nd_sub(hi[k], x[k])
-                    dv[k] = Float32(-1)
-                elif g[k] > Float32(0) and lo[k] > -_nd_inf():
-                    v[k] = _nd_sub(x[k], lo[k])
-                    dv[k] = Float32(1)
-            gn = opt_max(gn, opt_abs(_nd_mul(g[k], v[k])))
+                if g[unsafe_offset=k] < Float32(0) and hi[unsafe_offset=k] < _nd_inf():
+                    v[unsafe_offset=k] = _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k])
+                    dv[unsafe_offset=k] = Float32(-1)
+                elif g[unsafe_offset=k] > Float32(0) and lo[unsafe_offset=k] > -_nd_inf():
+                    v[unsafe_offset=k] = _nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k])
+                    dv[unsafe_offset=k] = Float32(1)
+            gn = opt_max(gn, opt_abs(_nd_mul(g[unsafe_offset=k], v[unsafe_offset=k])))
         ans.optimality = gn
         if gn < o.gtol:
             status = 1
         if status >= 0 or ans.nfev >= o.max_nfev:
             break
         for k in range(n):  # small-loop(over the unknowns): the scaled variables
-            if dv[k] != Float32(0):
-                v[k] = _nd_div(v[k], scale[k])
-            d[k] = _nd_mul(opt_sqrt(v[k]), scale[k])
-            diag[k] = _nd_mul(_nd_mul(g[k], dv[k]), scale[k])
-            gh[k] = _nd_mul(d[k], g[k])
+            if dv[unsafe_offset=k] != Float32(0):
+                v[unsafe_offset=k] = _nd_div(v[unsafe_offset=k], scale[unsafe_offset=k])
+            d[unsafe_offset=k] = _nd_mul(opt_sqrt(v[unsafe_offset=k]), scale[unsafe_offset=k])
+            diag[unsafe_offset=k] = _nd_mul(_nd_mul(g[unsafe_offset=k], dv[unsafe_offset=k]), scale[unsafe_offset=k])
+            gh[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], g[unsafe_offset=k])
         region.open(J, m, d, diag, bounded, f, gh, delta)
         var theta = opt_max(Float32(0.995), _nd_sub(Float32(1), gn))
         var x_size = _norm(x, n)
@@ -896,9 +896,9 @@ def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSet
                 predicted = -_nd_add(_nd_mul(Float32(0.5), _quadratic(J, m, n, d, diag, False, ph, ju)),
                                      opt_dot(gh, ph, n))
                 for k in range(n):  # small-loop(over the unknowns)
-                    step[k] = _nd_mul(d[k], ph[k])
+                    step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
             for k in range(n):  # small-loop(over the unknowns)
-                xn[k] = _nd_add(x[k], step[k])
+                xn[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], step[unsafe_offset=k])
             if bounded:
                 lsq_make_feasible(xn, lo, hi, n, True)
             var finite = problem.evaluate(xn)
@@ -933,7 +933,7 @@ def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSet
             delta = wider
         if fallen > Float32(0):
             for k in range(n):  # small-loop(over the unknowns)
-                x[k] = xn[k]
+                x[unsafe_offset=k] = xn[unsafe_offset=k]
             problem.accept()  # the trial that lowered the cost was the last one evaluated
             problem.linearize(x, J, f)
             ans.njev += 1
@@ -961,10 +961,10 @@ def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF, rows_in: 
     var free = 0
     var widest = Float32(0)
     for k in range(n):  # native data loop (the columns)
-        dst[k] = Float32(0)
-        if on[k] == Float32(0):
+        dst[unsafe_offset=k] = Float32(0)
+        if on[unsafe_offset=k] == Float32(0):
             free += 1
-            widest = opt_max(widest, _norm(J + k * m, m))
+            widest = opt_max(widest, _norm(J.unsafe_offset(k * m), m))
     if free == 0:
         return
     for ridge in range(2):  # small-loop(plain, then with the ridge when that has no full rank)
@@ -972,25 +972,25 @@ def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF, rows_in: 
         var at = ld * (free + 1)
         var c = 0
         for k in range(n):  # native data loop (the columns)
-            if on[k] != Float32(0):
+            if on[unsafe_offset=k] != Float32(0):
                 continue
-            var col = a + c * ld
+            var col = a.unsafe_offset(c * ld)
             for i in range(m):  # native data loop (one column)
-                col[i] = J[k * m + i]
+                col[unsafe_offset=i] = J[unsafe_offset=k * m + i]
             for i in range(m, ld):  # native data loop (the ridge's block)
-                col[i] = _nd_mul(LSQ_ROOT_EPS, widest) if i - m == c else Float32(0)
+                col[unsafe_offset=i] = _nd_mul(LSQ_ROOT_EPS, widest) if i - m == c else Float32(0)
             c += 1
-        var rhs = a + free * ld
+        var rhs = a.unsafe_offset(free * ld)
         for i in range(ld):  # native data loop (the right-hand side)
-            rhs[i] = -f[i] if i < m else Float32(0)
+            rhs[unsafe_offset=i] = -f[unsafe_offset=i] if i < m else Float32(0)
         var ok = _qr_solve(a, 0, ld, ld, free, at, at + free)
         if ok and ridge == 0:
-            ok = _full_rank(a + at, free, rows)
+            ok = _full_rank(a.unsafe_offset(at), free, rows)
         if ok:
             c = 0
             for k in range(n):  # native data loop (the columns)
-                if on[k] == Float32(0):
-                    dst[k] = a[at + free + c]
+                if on[unsafe_offset=k] == Float32(0):
+                    dst[unsafe_offset=k] = a[unsafe_offset=at + free + c]
                     c += 1
             return
 
@@ -1002,47 +1002,47 @@ def _dogleg_box(x: PF, newton: PF, g: PF, held: PF, qa: Float32, qb: Float32, re
     where a bound of the problem stops it. True when the trust region's own side does."""
     var whole = True
     for k in range(n):  # small-loop(over the unknowns)
-        var r = _nd_mul(reach, scale[k])
-        low[k] = opt_max(_nd_sub(lo[k], x[k]), -r)
-        high[k] = opt_min(_nd_sub(hi[k], x[k]), r)
-        hit[k] = Float32(0)
-        if held[k] == Float32(0) and (newton[k] < low[k] or newton[k] > high[k]):
+        var r = _nd_mul(reach, scale[unsafe_offset=k])
+        low[unsafe_offset=k] = opt_max(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), -r)
+        high[unsafe_offset=k] = opt_min(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), r)
+        hit[unsafe_offset=k] = Float32(0)
+        if held[unsafe_offset=k] == Float32(0) and (newton[unsafe_offset=k] < low[unsafe_offset=k] or newton[unsafe_offset=k] > high[unsafe_offset=k]):
             whole = False
     if whole:
         for k in range(n):  # small-loop(over the unknowns)
-            step[k] = newton[k]
+            step[unsafe_offset=k] = newton[unsafe_offset=k]
         return False
     var most = _nd_inf()
     for k in range(n):  # small-loop(over the unknowns): the room along -g
-        if held[k] == Float32(0) and g[k] != Float32(0):
-            most = opt_min(most, opt_max(_nd_div(low[k], -g[k]), _nd_div(high[k], -g[k])))
+        if held[unsafe_offset=k] == Float32(0) and g[unsafe_offset=k] != Float32(0):
+            most = opt_min(most, opt_max(_nd_div(low[unsafe_offset=k], -g[unsafe_offset=k]), _nd_div(high[unsafe_offset=k], -g[unsafe_offset=k])))
     var value = Float32(0)
     var t = _least_on(qa, qb, Float32(0), most, Float32(0), value)
     var least = _nd_inf()
     for k in range(n):  # small-loop(over the unknowns)
-        step[k] = _nd_mul(-t, g[k]) if held[k] == Float32(0) else Float32(0)
-        diff[k] = _nd_sub(newton[k], step[k])
-        if diff[k] != Float32(0):
-            least = opt_min(least, opt_max(_nd_div(_nd_sub(low[k], step[k]), diff[k]),
-                                           _nd_div(_nd_sub(high[k], step[k]), diff[k])))
+        step[unsafe_offset=k] = _nd_mul(-t, g[unsafe_offset=k]) if held[unsafe_offset=k] == Float32(0) else Float32(0)
+        diff[unsafe_offset=k] = _nd_sub(newton[unsafe_offset=k], step[unsafe_offset=k])
+        if diff[unsafe_offset=k] != Float32(0):
+            least = opt_min(least, opt_max(_nd_div(_nd_sub(low[unsafe_offset=k], step[unsafe_offset=k]), diff[unsafe_offset=k]),
+                                           _nd_div(_nd_sub(high[unsafe_offset=k], step[unsafe_offset=k]), diff[unsafe_offset=k])))
     var region = False
     for k in range(n):  # small-loop(over the unknowns): the sides that stop the path
-        if diff[k] == Float32(0):
+        if diff[unsafe_offset=k] == Float32(0):
             continue
-        if opt_max(_nd_div(_nd_sub(low[k], step[k]), diff[k]), _nd_div(_nd_sub(high[k], step[k]), diff[k])) == least:
-            var r = _nd_mul(reach, scale[k])
-            if diff[k] < Float32(0):
-                if low[k] == _nd_sub(lo[k], x[k]):
-                    hit[k] = Float32(-1)
-                if low[k] == -r:
+        if opt_max(_nd_div(_nd_sub(low[unsafe_offset=k], step[unsafe_offset=k]), diff[unsafe_offset=k]), _nd_div(_nd_sub(high[unsafe_offset=k], step[unsafe_offset=k]), diff[unsafe_offset=k])) == least:
+            var r = _nd_mul(reach, scale[unsafe_offset=k])
+            if diff[unsafe_offset=k] < Float32(0):
+                if low[unsafe_offset=k] == _nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]):
+                    hit[unsafe_offset=k] = Float32(-1)
+                if low[unsafe_offset=k] == -r:
                     region = True
             else:
-                if high[k] == _nd_sub(hi[k], x[k]):
-                    hit[k] = Float32(1)
-                if high[k] == r:
+                if high[unsafe_offset=k] == _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]):
+                    hit[unsafe_offset=k] = Float32(1)
+                if high[unsafe_offset=k] == r:
                     region = True
     for k in range(n):  # small-loop(over the unknowns)
-        step[k] = _nd_add(step[k], _nd_mul(least, diff[k]))
+        step[unsafe_offset=k] = _nd_add(step[unsafe_offset=k], _nd_mul(least, diff[unsafe_offset=k]))
     return region
 
 
@@ -1057,24 +1057,24 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
     var room = List[Float32](length=11 * n + 2 * m, fill=Float32(0))
     var at = lsq_at(Int(room.unsafe_ptr()))
     var xn = at
-    var newton = at + n
-    var step = at + 2 * n
-    var diff = at + 3 * n
-    var gf = at + 4 * n     # the gradient, 0 for a held variable
-    var low = at + 5 * n
-    var high = at + 6 * n
-    var one = at + 7 * n
-    var hit = at + 8 * n
-    var on = at + 9 * n     # -1 on a lower bound, 1 on an upper one
-    var held = at + 10 * n
-    var f = at + 11 * n     # the model's residuals, scaled for the loss
-    var ju = f + m
+    var newton = at.unsafe_offset(n)
+    var step = at.unsafe_offset(2 * n)
+    var diff = at.unsafe_offset(3 * n)
+    var gf = at.unsafe_offset(4 * n)     # the gradient, 0 for a held variable
+    var low = at.unsafe_offset(5 * n)
+    var high = at.unsafe_offset(6 * n)
+    var one = at.unsafe_offset(7 * n)
+    var hit = at.unsafe_offset(8 * n)
+    var on = at.unsafe_offset(9 * n)     # -1 on a lower bound, 1 on an upper one
+    var held = at.unsafe_offset(10 * n)
+    var f = at.unsafe_offset(11 * n)     # the model's residuals, scaled for the loss
+    var ju = f.unsafe_offset(m)
     var x = lsq_at(Int(ans.x.unsafe_ptr()))
     var J = lsq_at(Int(ans.J.unsafe_ptr()))
     var g = lsq_at(Int(ans.g.unsafe_ptr()))
     var scale = lsq_at(Int(scale_in.unsafe_ptr()))
     var lo = lsq_at(Int(bounds.unsafe_ptr()))
-    var hi = lo + n
+    var hi = lo.unsafe_offset(n)
     if not problem.evaluate(x):
         ans.status = LSQ_BAD_START
         return
@@ -1088,16 +1088,16 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
         _column_norms(J, m, n, False, scale)
     var delta = Float32(0)
     for k in range(n):  # small-loop(over the unknowns)
-        delta = opt_max(delta, opt_abs(_nd_div(x[k], scale[k])))
-        one[k] = Float32(1)
-        on[k] = Float32(-1) if x[k] == lo[k] else (Float32(1) if x[k] == hi[k] else Float32(0))
+        delta = opt_max(delta, opt_abs(_nd_div(x[unsafe_offset=k], scale[unsafe_offset=k])))
+        one[unsafe_offset=k] = Float32(1)
+        on[unsafe_offset=k] = Float32(-1) if x[unsafe_offset=k] == lo[unsafe_offset=k] else (Float32(1) if x[unsafe_offset=k] == hi[unsafe_offset=k] else Float32(0))
     if not (delta > Float32(0)) or not (delta < _nd_inf()):
         delta = Float32(1)
     var status = -1
     while True:  # small-loop(over the iterations: each evaluates the residuals, at most max_nfev times)
         for k in range(n):  # small-loop(over the unknowns)
-            held[k] = Float32(1) if _nd_mul(on[k], g[k]) < Float32(0) else Float32(0)
-            gf[k] = g[k] if held[k] == Float32(0) else Float32(0)
+            held[unsafe_offset=k] = Float32(1) if _nd_mul(on[unsafe_offset=k], g[unsafe_offset=k]) < Float32(0) else Float32(0)
+            gf[unsafe_offset=k] = g[unsafe_offset=k] if held[unsafe_offset=k] == Float32(0) else Float32(0)
         ans.optimality = opt_norm_inf(gf, n)
         if ans.optimality < o.gtol:
             status = 1
@@ -1114,10 +1114,10 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
                                      opt_dot(gf, step, n))
             var length = Float32(0)
             for k in range(n):  # small-loop(over the unknowns)
-                xn[k] = opt_min(opt_max(_nd_add(x[k], step[k]), lo[k]), hi[k])
-                if held[k] == Float32(0) and hit[k] != Float32(0):
-                    xn[k] = lo[k] if hit[k] < Float32(0) else hi[k]
-                length = opt_max(length, opt_abs(_nd_div(step[k], scale[k])))
+                xn[unsafe_offset=k] = opt_min(opt_max(_nd_add(x[unsafe_offset=k], step[unsafe_offset=k]), lo[unsafe_offset=k]), hi[unsafe_offset=k])
+                if held[unsafe_offset=k] == Float32(0) and hit[unsafe_offset=k] != Float32(0):
+                    xn[unsafe_offset=k] = lo[unsafe_offset=k] if hit[unsafe_offset=k] < Float32(0) else hi[unsafe_offset=k]
+                length = opt_max(length, opt_abs(_nd_div(step[unsafe_offset=k], scale[unsafe_offset=k])))
             var finite = problem.evaluate(xn)
             ans.nfev += 1
             if not finite:
@@ -1146,9 +1146,9 @@ def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: Lsq
                 break
         if fallen > Float32(0):
             for k in range(n):  # small-loop(over the unknowns)
-                if held[k] == Float32(0):
-                    on[k] = hit[k]
-                x[k] = xn[k]
+                if held[unsafe_offset=k] == Float32(0):
+                    on[unsafe_offset=k] = hit[unsafe_offset=k]
+                x[unsafe_offset=k] = xn[unsafe_offset=k]
             problem.accept()  # the trial that lowered the cost was the last one evaluated
             problem.linearize(x, J, f)
             ans.njev += 1
@@ -1174,11 +1174,11 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
     var room = List[Float32](length=6 * n + 2 * m, fill=Float32(0))
     var at = lsq_at(Int(room.unsafe_ptr()))
     var xn = at
-    var gh = at + n
-    var ph = at + 2 * n
-    var none = at + 3 * n  # the bounds' diagonal block: not read
-    var r = at + 6 * n  # the model's residuals (m words)
-    var ju = r + m
+    var gh = at.unsafe_offset(n)
+    var ph = at.unsafe_offset(2 * n)
+    var none = at.unsafe_offset(3 * n)  # the bounds' diagonal block: not read
+    var r = at.unsafe_offset(6 * n)  # the model's residuals (m words)
+    var ju = r.unsafe_offset(m)
     var x = lsq_at(Int(ans.x.unsafe_ptr()))
     var J = lsq_at(Int(ans.J.unsafe_ptr()))
     var g = lsq_at(Int(ans.g.unsafe_ptr()))
@@ -1204,14 +1204,14 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
         # the cosine of the angle between r and the columns
         var cosine = Float32(0)
         for k in range(n):  # native data loop (the columns)
-            var c = _norm(J + k * m, m)
+            var c = _norm(J.unsafe_offset(k * m), m)
             if c > Float32(0) and fnorm > Float32(0):
-                cosine = opt_max(cosine, opt_abs(_nd_div(_nd_div(g[k], fnorm), c)))
+                cosine = opt_max(cosine, opt_abs(_nd_div(_nd_div(g[unsafe_offset=k], fnorm), c)))
             if o.jac_scale:  # from the same norm
-                d[k] = _column_scale(c, not first, d[k])
+                d[unsafe_offset=k] = _column_scale(c, not first, d[unsafe_offset=k])
         if first:
             for k in range(n):  # small-loop(over the unknowns)
-                ph[k] = _nd_div(x[k], d[k])
+                ph[unsafe_offset=k] = _nd_div(x[unsafe_offset=k], d[unsafe_offset=k])
             xnorm = _norm(ph, n)
             delta = _nd_mul(factor, xnorm)
             if not (delta > Float32(0)):
@@ -1220,13 +1220,13 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
             status = 1
             break
         for k in range(n):  # small-loop(over the unknowns)
-            gh[k] = _nd_mul(d[k], g[k])
+            gh[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], g[unsafe_offset=k])
         region.factor(J, m, d, none, False, r)
         var ratio = Float32(0)
         while True:  # small-loop(over the radii)
             region.step(delta, gh, par, ph)
             for k in range(n):  # small-loop(over the unknowns)
-                xn[k] = _nd_add(x[k], _nd_mul(d[k], ph[k]))
+                xn[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k]))
             var pnorm = _norm(ph, n)
             if first:
                 delta = opt_min(delta, pnorm)
@@ -1257,8 +1257,8 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
                 par = _nd_mul(Float32(0.5), par)
             if ratio >= Float32(1.0e-4):
                 for k in range(n):  # small-loop(over the unknowns)
-                    x[k] = xn[k]
-                    ph[k] = _nd_div(x[k], d[k])
+                    x[unsafe_offset=k] = xn[unsafe_offset=k]
+                    ph[unsafe_offset=k] = _nd_div(x[unsafe_offset=k], d[unsafe_offset=k])
                 problem.accept()  # this trial; the model (J, r) is the old point's until the next `linearize`
                 fresh = False
                 xnorm = _norm(ph, n)
@@ -1309,24 +1309,24 @@ def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: Int = -1)
     var work = List[Float32](length=m * (n + 1) + 2 * n + n * n, fill=Float32(0))
     var a = lsq_at(Int(work.unsafe_ptr()))
     for i in range(m * n):  # native data loop (one copy of the Jacobian)
-        a[i] = J[i]
+        a[unsafe_offset=i] = J[i]
     var at = m * (n + 1)
     var ok = _qr_solve(a, 0, m, m, n, at, at + n)
     if ok:
-        ok = _full_rank(a + at, n, rows)
+        ok = _full_rank(a.unsafe_offset(at), n, rows)
     if ok:
         # row k of `inv` is R^-T e_k, which is row k of R^-1: entry (i, j) of R^-1 R^-T is row i times row j
-        var inv = a + at + 2 * n
+        var inv = a.unsafe_offset(at).unsafe_offset(2 * n)
         for k in range(n):  # small-loop(over the unit vectors)
             for i in range(n):  # small-loop(over the unknowns)
-                inv[k * n + i] = Float32(1) if i == k else Float32(0)
-            _transpose_solve(a, m, a + at, n, inv + k * n)
+                inv[unsafe_offset=k * n + i] = Float32(1) if i == k else Float32(0)
+            _transpose_solve(a, m, a.unsafe_offset(at), n, inv.unsafe_offset(k * n))
         for i in range(n):  # small-loop(over the unknowns)
             for j in range(n):  # small-loop(over the unknowns)
                 var acc = Float32(0)
                 for k in range(n):  # small-loop(over the unknowns, ascending)
-                    acc = _nd_add(acc, _nd_mul(inv[i * n + k], inv[j * n + k]))
-                dst[i * n + j] = acc
+                    acc = _nd_add(acc, _nd_mul(inv[unsafe_offset=i * n + k], inv[unsafe_offset=j * n + k]))
+                dst[unsafe_offset=i * n + j] = acc
     _ = len(work)
     return ok
 
@@ -1340,12 +1340,12 @@ def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: In
     var rows = rows_in if rows_in >= 0 else m
     var work = List[Float32](length=2 * n * n + n, fill=Float32(0))
     var a = lsq_at(Int(work.unsafe_ptr()))
-    var p = a + n * n
-    var lam = p + n * n
+    var p = a.unsafe_offset(n * n)
+    var lam = p.unsafe_offset(n * n)
     var j_at = lsq_at(Int(J.unsafe_ptr()))
     for i in range(n):  # native data loop (the columns)
         for k in range(i, n):  # native data loop (the later columns)
-            a[i * n + k] = opt_dot(j_at + i * m, j_at + k * m, m)
+            a[unsafe_offset=i * n + k] = opt_dot(j_at.unsafe_offset(i * m), j_at.unsafe_offset(k * m), m)
     for i in range(n):  # small-loop(over the unknowns)
         for k in range(n):  # small-loop(over the unknowns)
             pmx_jacobi_init(a, p, n, i, k)
@@ -1354,9 +1354,9 @@ def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: In
             break
         for s in range(n - 1):  # small-loop(over the rotation pairs, row order)
             for t in range(s + 1, n):  # small-loop(over the rotation pairs, row order)
-                if a[s * n + t] == Float32(0):
+                if a[unsafe_offset=s * n + t] == Float32(0):
                     continue
-                var turn = pmx_jacobi_cs(a[s * n + s], a[t * n + t], a[s * n + t])
+                var turn = pmx_jacobi_cs(a[unsafe_offset=s * n + s], a[unsafe_offset=t * n + t], a[unsafe_offset=s * n + t])
                 for k in range(n):  # small-loop(over one rotation's columns)
                     pmx_rotate_cols(a, n, k, s, t, turn[0], turn[1])
                 for k in range(n):  # small-loop(over one rotation's rows)
@@ -1365,13 +1365,13 @@ def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: In
                     pmx_rotate_cols(p, n, k, s, t, turn[0], turn[1])
     var most = Float32(0)
     for i in range(n):  # small-loop(over the eigenvalues)
-        most = opt_max(most, a[i * n + i])
+        most = opt_max(most, a[unsafe_offset=i * n + i])
     var cut = _nd_mul(_nd_mul(LSQ_EPS, Float32(max(rows, n))), most)
     for i in range(n):  # small-loop(over the eigenvalues)
-        lam[i] = _nd_div(Float32(1), a[i * n + i]) if a[i * n + i] > cut else Float32(0)
+        lam[unsafe_offset=i] = _nd_div(Float32(1), a[unsafe_offset=i * n + i]) if a[unsafe_offset=i * n + i] > cut else Float32(0)
     for i in range(n):  # small-loop(over the rows of the result)
         for k in range(n):  # small-loop(over the columns)
-            dst[i * n + k] = pmx_isqrt_entry(p, lam, n, n, i, k)
+            dst[unsafe_offset=i * n + k] = pmx_isqrt_entry(p, lam, n, n, i, k)
     _ = len(work)
     _ = len(J)
 
@@ -1382,12 +1382,12 @@ def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: In
 def _passive_residual(c: PF, b: PF, x: PF, passive: List[Int], m: Int, r: PF):
     """r = b - A x over the passive columns, ascending; c holds A by columns (m words each)."""
     for i in range(m):  # native data loop (the rows)
-        r[i] = b[i]
+        r[unsafe_offset=i] = b[unsafe_offset=i]
     for t in range(len(passive)):  # small-loop(over the passive set)
-        var col = c + passive[t] * m
-        var xt = x[passive[t]]
+        var col = c.unsafe_offset(passive[t] * m)
+        var xt = x[unsafe_offset=passive[t]]
         for i in range(m):  # native data loop (one column)
-            r[i] = _nd_sub(r[i], _nd_mul(col[i], xt))
+            r[unsafe_offset=i] = _nd_sub(r[unsafe_offset=i], _nd_mul(col[unsafe_offset=i], xt))
 
 
 def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32, rows: Int,
@@ -1408,10 +1408,10 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
     var a_at = Int(A)
     var c_at = Int(cols.unsafe_ptr())
     var r = lsq_at(Int(room.unsafe_ptr()))
-    var w = r + m
-    var s = w + n
-    var size = s + n
-    var barred = size + n  # 1: passed over until x moves
+    var w = r.unsafe_offset(m)
+    var s = w.unsafe_offset(n)
+    var size = s.unsafe_offset(n)
+    var barred = size.unsafe_offset(n)  # 1: passed over until x moves
     var r_at = Int(r)
     var w_at = Int(w)
     var size_at = Int(size)
@@ -1420,20 +1420,20 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
 
     def split(u: Int) {imm a_at, imm c_at, imm size_at, imm m, imm n, imm chunk}:
         for j in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's columns)
-            var col = lsq_at(c_at) + j * m
+            var col = lsq_at(c_at).unsafe_offset(j * m)
             for i in range(m):  # native data loop (one column)
-                col[i] = lsq_at(a_at)[i * n + j]
-            lsq_at(size_at)[j] = _norm(col, m)
+                col[unsafe_offset=i] = lsq_at(a_at)[unsafe_offset=i * n + j]
+            lsq_at(size_at)[unsafe_offset=j] = _norm(col, m)
 
     def dual(u: Int) {imm c_at, imm r_at, imm w_at, imm m, imm n, imm chunk}:
         for j in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's columns)
-            lsq_at(w_at)[j] = opt_dot(lsq_at(c_at) + j * m, lsq_at(r_at), m)
+            lsq_at(w_at)[unsafe_offset=j] = opt_dot(lsq_at(c_at).unsafe_offset(j * m), lsq_at(r_at), m)
 
     host_parallelize(split, tasks)
     var widest = Float32(0)
     for j in range(n):  # native data loop (the columns)
-        x[j] = Float32(0)
-        widest = opt_max(widest, size[j])
+        x[unsafe_offset=j] = Float32(0)
+        widest = opt_max(widest, size[unsafe_offset=j])
     var b_size = _norm(b, m)
     if tail != Float32(0):
         b_size = opt_sqrt(_nd_add(_nd_mul(b_size, b_size), _nd_mul(tail, tail)))
@@ -1447,15 +1447,15 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
             _passive_residual(c, b, x, passive, m, r)
             host_parallelize(dual, tasks)
             for j in range(n):  # native data loop (the columns)
-                barred[j] = Float32(0)
+                barred[unsafe_offset=j] = Float32(0)
             for t in range(len(passive)):  # small-loop(over the passive set)
-                barred[passive[t]] = Float32(1)
+                barred[unsafe_offset=passive[t]] = Float32(1)
             moved = False
         var enter = -1
         var best = tol
         for j in range(n):  # native data loop (the columns: the largest dual, the first of equals)
-            if barred[j] == Float32(0) and w[j] > best:
-                best = w[j]
+            if barred[unsafe_offset=j] == Float32(0) and w[unsafe_offset=j] > best:
+                best = w[unsafe_offset=j]
                 enter = j
         if enter < 0:
             break
@@ -1472,40 +1472,40 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
             var k = len(passive)
             var q = lsq_at(Int(work.unsafe_ptr()))
             for t in range(k):  # small-loop(over the passive set)
-                var src = c + passive[t] * m
+                var src = c.unsafe_offset(passive[t] * m)
                 for i in range(m):  # native data loop (one column)
-                    q[t * m + i] = src[i]
+                    q[unsafe_offset=t * m + i] = src[unsafe_offset=i]
             for i in range(m):  # native data loop (the right-hand side)
-                q[k * m + i] = b[i]
+                q[unsafe_offset=k * m + i] = b[unsafe_offset=i]
             var at = m * (k + 1)
             var ok = _qr_solve(q, 0, m, m, k, at, at + k)
             if ok:
-                ok = _full_rank(q + at, k, m)
-            if not moved and (not ok or not (q[at + k + place] > Float32(0))):
+                ok = _full_rank(q.unsafe_offset(at), k, m)
+            if not moved and (not ok or not (q[unsafe_offset=at + k + place] > Float32(0))):
                 refused = True  # the entering column does not help: passed over
                 break
             if not ok:
                 enough = False
                 break
             for t in range(k):  # small-loop(over the passive set)
-                s[t] = q[at + k + t]
+                s[unsafe_offset=t] = q[unsafe_offset=at + k + t]
             moved = True
             var share = Float32(1)
             for t in range(k):  # small-loop(over the passive set)
-                if not (s[t] > Float32(0)):
-                    var old = x[passive[t]]
-                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[t])))
+                if not (s[unsafe_offset=t] > Float32(0)):
+                    var old = x[unsafe_offset=passive[t]]
+                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[unsafe_offset=t])))
             var kept = 0  # the columns that stay move down in place, still ascending
             for t in range(k):  # small-loop(over the passive set)
                 var j = passive[t]
-                var old = x[j]
-                var v = s[t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[t], old)))
-                if s[t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[t])) > share):
-                    x[j] = v
+                var old = x[unsafe_offset=j]
+                var v = s[unsafe_offset=t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[unsafe_offset=t], old)))
+                if s[unsafe_offset=t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[unsafe_offset=t])) > share):
+                    x[unsafe_offset=j] = v
                     passive[kept] = j
                     kept += 1
                 else:
-                    x[j] = Float32(0)
+                    x[unsafe_offset=j] = Float32(0)
             if kept == k:
                 break
             for _ in range(k - kept):  # small-loop(over the columns that left)
@@ -1514,7 +1514,7 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
                 break
         if refused:
             _ = passive.pop(place)
-            barred[enter] = Float32(1)
+            barred[unsafe_offset=enter] = Float32(1)
             solves -= 1  # a column passed over is no step (at most n of them between two moves)
         if not enough:
             break
@@ -1543,7 +1543,7 @@ def _nnls_norms_host(a_at: Int, m: Int, n: Int) -> List[Float32]:
 
     def task(u: Int) {imm a_at, imm d_at, imm m, imm n, imm chunk}:
         for j in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's columns)
-            lsq_at(d_at)[j] = nnls_column_norm(lsq_at(a_at), j, m, n)
+            lsq_at(d_at)[unsafe_offset=j] = nnls_column_norm(lsq_at(a_at), j, m, n)
 
     host_parallelize(task, tasks)
     return norms^
@@ -1562,7 +1562,7 @@ def _nnls_residual_host(a_at: Int, b_at: Int, passive: List[Int32], xp: List[Flo
 
     def task(u: Int) {imm a_at, imm b_at, imm r_at, imm p_at, imm x_at, imm k, imm m, imm n, imm chunk}:
         for i in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's rows)
-            lsq_at(r_at)[i] = nnls_row_residual(lsq_at(a_at), lsq_at(b_at), lsq_ints_at(p_at), lsq_at(x_at), k, i, n)
+            lsq_at(r_at)[unsafe_offset=i] = nnls_row_residual(lsq_at(a_at), lsq_at(b_at), lsq_ints_at(p_at), lsq_at(x_at), k, i, n)
 
     host_parallelize(task, tasks)
     _ = len(passive)
@@ -1580,7 +1580,7 @@ def _nnls_dual_host(a_at: Int, r: List[Float32], m: Int, n: Int) -> List[Float32
 
     def task(u: Int) {imm a_at, imm r_at, imm w_at, imm m, imm n, imm chunk}:
         for j in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's columns)
-            lsq_at(w_at)[j] = nnls_column_dual(lsq_at(a_at), lsq_at(r_at), j, m, n)
+            lsq_at(w_at)[unsafe_offset=j] = nnls_column_dual(lsq_at(a_at), lsq_at(r_at), j, m, n)
 
     host_parallelize(task, tasks)
     _ = len(r)
@@ -1604,7 +1604,7 @@ def _nnls_passive_host(a_at: Int, b_at: Int, passive: List[Int32], m: Int, n: In
 
     def task(u: Int) {imm a_at, imm b_at, imm g_at, imm p_at, imm k, imm m, imm n, imm wide, imm tall, imm chunk}:
         for i in range(u * chunk, min(tall, (u + 1) * chunk)):  # native data loop (one host task's rows)
-            nnls_gather_row(lsq_at(a_at), lsq_at(b_at), lsq_ints_at(p_at), k, i, m, n, lsq_at(g_at) + i * wide)
+            nnls_gather_row(lsq_at(a_at), lsq_at(b_at), lsq_ints_at(p_at), k, i, m, n, lsq_at(g_at).unsafe_offset(i * wide))
 
     host_parallelize(task, tasks)
     _ = len(passive)
@@ -1621,7 +1621,7 @@ def _nnls_values(x: PF, passive: List[Int32]) -> List[Float32]:
     """x over the passive columns, in the set's order."""
     var xp = List[Float32](capacity=len(passive))
     for t in range(len(passive)):  # small-loop(over the passive set)
-        xp.append(x[Int(passive[t])])
+        xp.append(x[unsafe_offset=Int(passive[t])])
     return xp^
 
 
@@ -1646,7 +1646,7 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
         size = nnls_device_norms(dev)
     var widest = Float32(0)
     for j in range(n):  # small-loop(over the unknowns)
-        x[j] = Float32(0)
+        x[unsafe_offset=j] = Float32(0)
         widest = opt_max(widest, size[j])
     var b_size = nnls_size(b_at, m, b_lent)
     var tol = _nd_mul(_nd_mul(_nd_mul(Float32(10), LSQ_EPS), Float32(max(m, n))), _nd_mul(widest, b_size))
@@ -1721,19 +1721,19 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
             var share = Float32(1)
             for t in range(k):  # small-loop(over the passive set)
                 if not (s[t] > Float32(0)):
-                    var old = x[Int(passive[t])]
+                    var old = x[unsafe_offset=Int(passive[t])]
                     share = opt_min(share, _nd_div(old, _nd_sub(old, s[t])))
             var kept = 0  # the columns that stay move down in place, still ascending
             for t in range(k):  # small-loop(over the passive set)
                 var j = Int(passive[t])
-                var old = x[j]
+                var old = x[unsafe_offset=j]
                 var v = s[t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[t], old)))
                 if s[t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[t])) > share):
-                    x[j] = v
+                    x[unsafe_offset=j] = v
                     passive[kept] = Int32(j)
                     kept += 1
                 else:
-                    x[j] = Float32(0)
+                    x[unsafe_offset=j] = Float32(0)
             if kept == k:
                 break
             for _ in range(k - kept):  # small-loop(over the columns that left)

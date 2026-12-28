@@ -20,7 +20,7 @@ comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 def mb_center_wsum(pl: IPtr, batch: Int, j: Int) -> Float32:
     var wsum = Float32(0)
     for t in range(batch):
-        if Int(pl[t]) == j:
+        if Int(pl[unsafe_offset=t]) == j:
             wsum = ftz(wsum + Float32(1))
     return wsum
 
@@ -31,8 +31,8 @@ def mb_center_word(pb: FPtr, batch: Int, pl: IPtr, cjf: Float32, wj: Float32, ws
     """The center word (j, f) after the batch (wsum > 0)."""
     var acc = ftz(identical_mul(cjf, wj))
     for t in range(batch):
-        if Int(pl[t]) == j:
-            acc = ftz(acc + ftz(pb[t * d + f]))
+        if Int(pl[unsafe_offset=t]) == j:
+            acc = ftz(acc + ftz(pb[unsafe_offset=t * d + f]))
     var alpha = ftz(identical_div(Float32(1), ftz(wj + wsum)))
     return ftz(identical_mul(acc, alpha))
 
@@ -41,10 +41,10 @@ def mb_center_word(pb: FPtr, batch: Int, pl: IPtr, cjf: Float32, wj: Float32, ws
 def mb_center_update(pb: FPtr, batch: Int, pl: IPtr, pc: FPtr, pw: FPtr, j: Int, d: Int):
     var wsum = mb_center_wsum(pl, batch, j)
     if wsum > Float32(0):
-        var wj = pw[j]
+        var wj = pw[unsafe_offset=j]
         for f in range(d):
-            pc[j * d + f] = mb_center_word(pb, batch, pl, pc[j * d + f], wj, wsum, j, f, d)
-        pw[j] = ftz(wj + wsum)
+            pc[unsafe_offset=j * d + f] = mb_center_word(pb, batch, pl, pc[unsafe_offset=j * d + f], wj, wsum, j, f, d)
+        pw[unsafe_offset=j] = ftz(wj + wsum)
 
 
 # 2^-53 as a binary64 bit pattern: `SplitMix64.unit`'s scale.
@@ -54,7 +54,7 @@ comptime MB_SF64_2M53 = UInt64(0x3CA0000000000000)
 @always_inline
 def mb_cum_word(cum: IPtr, i: Int) -> UInt64:
     """The bit pattern of cumulative weight i: words 2 i (low) and 2 i + 1."""
-    return UInt64(UInt32(cum[2 * i])) | (UInt64(UInt32(cum[2 * i + 1])) << 32)
+    return UInt64(UInt32(cum[unsafe_offset=2 * i])) | (UInt64(UInt32(cum[unsafe_offset=2 * i + 1])) << 32)
 
 
 @always_inline
@@ -77,4 +77,4 @@ def mb_wdraw_cell(idx: IPtr, cum: IPtr, n: Int, state: UInt64, t: Int):
             lo = mid + 1
         else:
             hi = mid
-    idx[t] = Int32(lo if lo < n else n - 1)
+    idx[unsafe_offset=t] = Int32(lo if lo < n else n - 1)

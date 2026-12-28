@@ -108,14 +108,14 @@ def bvp_core_words(n: Int, k: Int) -> Int:
 @always_inline
 def _at(w: _W, field: Int) -> _W:
     """A part's first word."""
-    return w + Int(w[field])
+    return w.unsafe_offset(Int(w[unsafe_offset=field]))
 
 
 @always_inline
 def _dot_row(m: _W, x: _W, n: Int) -> D64:
     var s = D64_ZERO
     for j in range(n):  # the row
-        s = dadd(s, dmul(m[j], x[j]))
+        s = dadd(s, dmul(m[unsafe_offset=j], x[unsafe_offset=j]))
     return s
 
 
@@ -125,72 +125,72 @@ def _dot_row(m: _W, x: _W, n: Int) -> D64:
 @always_inline
 def _rows(u: Int, a: QuadArgs, w: _W):
     """BV_ROWS. i1 the points' x, i2 their y, i3 p, i4 the inputs (1 + n + k words a point)."""
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
-    var dst = w + (a.i4 + u * (1 + n + k))
-    dst[0] = w[a.i1 + u]
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
+    var dst = w.unsafe_offset(a.i4 + u * (1 + n + k))
+    dst[unsafe_offset=0] = w[unsafe_offset=a.i1 + u]
     for e in range(n):  # the values
-        dst[1 + e] = w[a.i2 + u * n + e]
+        dst[unsafe_offset=1 + e] = w[unsafe_offset=a.i2 + u * n + e]
     for e in range(k):  # the parameters
-        dst[1 + n + e] = w[a.i3 + e]
+        dst[unsafe_offset=1 + n + e] = w[unsafe_offset=a.i3 + e]
 
 
 @always_inline
 def _rhs(u: Int, a: QuadArgs, w: _W):
     """BV_RHS. i1 the points' x and i4 its stride, i2 their y and i5 its stride, i3 their f: f + S y / (x - a), or D f at
     x = a."""
-    var n = Int(w[BVH_N])
-    var start = _at(w, BVH_NUMBERS)[BVN_A]
-    var x = w[a.i1 + u * a.i4]
-    var f = w + (a.i3 + u * n)
+    var n = Int(w[unsafe_offset=BVH_N])
+    var start = _at(w, BVH_NUMBERS)[unsafe_offset=BVN_A]
+    var x = w[unsafe_offset=a.i1 + u * a.i4]
+    var f = w.unsafe_offset(a.i3 + u * n)
     if deq(x, start):
         var kept = _at(w, BVH_WORK)
         for e in range(n):  # the values
-            kept[e] = f[e]
+            kept[unsafe_offset=e] = f[unsafe_offset=e]
         var d = _at(w, BVH_D)
         for e in range(n):  # the values
-            f[e] = _dot_row(d + e * n, kept, n)
+            f[unsafe_offset=e] = _dot_row(d.unsafe_offset(e * n), kept, n)
         return
     var s = _at(w, BVH_S)
     for e in range(n):  # the values
-        f[e] = dadd(f[e], ddiv(_dot_row(s + e * n, w + (a.i2 + u * a.i5), n), dsub(x, start)))
+        f[unsafe_offset=e] = dadd(f[unsafe_offset=e], ddiv(_dot_row(s.unsafe_offset(e * n), w.unsafe_offset(a.i2 + u * a.i5), n), dsub(x, start)))
 
 
 @always_inline
 def _middle(u: Int, a: QuadArgs, w: _W):
     """BV_MIDDLE. i2 the nodes' y."""
-    var n = Int(w[BVH_N])
-    var h = _at(w, BVH_H)[u]
-    var y = w + (a.i2 + u * n)
-    var f = _at(w, BVH_F) + u * n
-    var dst = _at(w, BVH_YM) + u * n
+    var n = Int(w[unsafe_offset=BVH_N])
+    var h = _at(w, BVH_H)[unsafe_offset=u]
+    var y = w.unsafe_offset(a.i2 + u * n)
+    var f = _at(w, BVH_F).unsafe_offset(u * n)
+    var dst = _at(w, BVH_YM).unsafe_offset(u * n)
     for e in range(n):  # the values
-        dst[e] = dsub(dmul(D64_HALF, dadd(y[n + e], y[e])), dmul(dmul(_EIGHTH, h), dsub(f[n + e], f[e])))
+        dst[unsafe_offset=e] = dsub(dmul(D64_HALF, dadd(y[unsafe_offset=n + e], y[unsafe_offset=e])), dmul(dmul(_EIGHTH, h), dsub(f[unsafe_offset=n + e], f[unsafe_offset=e])))
 
 
 @always_inline
 def _residual(u: Int, a: QuadArgs, w: _W):
     """BV_RESIDUAL. i2 the nodes' y."""
-    var n = Int(w[BVH_N])
-    var h = ddiv(_at(w, BVH_H)[u], _SIX)
-    var y = w + (a.i2 + u * n)
-    var f = _at(w, BVH_F) + u * n
-    var fm = _at(w, BVH_FM) + u * n
-    var dst = _at(w, BVH_R) + u * n
+    var n = Int(w[unsafe_offset=BVH_N])
+    var h = ddiv(_at(w, BVH_H)[unsafe_offset=u], _SIX)
+    var y = w.unsafe_offset(a.i2 + u * n)
+    var f = _at(w, BVH_F).unsafe_offset(u * n)
+    var fm = _at(w, BVH_FM).unsafe_offset(u * n)
+    var dst = _at(w, BVH_R).unsafe_offset(u * n)
     for e in range(n):  # the values
-        dst[e] = dsub(dsub(y[n + e], y[e]), dmul(h, dadd(dadd(f[e], f[n + e]), dmul(_FOUR, fm[e]))))
+        dst[unsafe_offset=e] = dsub(dsub(y[unsafe_offset=n + e], y[unsafe_offset=e]), dmul(h, dadd(dadd(f[unsafe_offset=e], f[unsafe_offset=n + e]), dmul(_FOUR, fm[unsafe_offset=e]))))
 
 
 @always_inline
 def _ends(a: QuadArgs, w: _W):
     """BV_ENDS. i2 the nodes' y, i3 p, i4 the inputs: y(a), y(b), p."""
-    var n = Int(w[BVH_N])
-    var last = a.i2 + (Int(w[BVH_M]) - 1) * n
+    var n = Int(w[unsafe_offset=BVH_N])
+    var last = a.i2 + (Int(w[unsafe_offset=BVH_M]) - 1) * n
     for e in range(n):  # the values
-        w[a.i4 + e] = w[a.i2 + e]
-        w[a.i4 + n + e] = w[last + e]
-    for e in range(Int(w[BVH_K])):  # the parameters
-        w[a.i4 + 2 * n + e] = w[a.i3 + e]
+        w[unsafe_offset=a.i4 + e] = w[unsafe_offset=a.i2 + e]
+        w[unsafe_offset=a.i4 + n + e] = w[unsafe_offset=last + e]
+    for e in range(Int(w[unsafe_offset=BVH_K])):  # the parameters
+        w[unsafe_offset=a.i4 + 2 * n + e] = w[unsafe_offset=a.i3 + e]
 
 
 # ---------------------------------------------------------------- the Jacobian
@@ -201,79 +201,79 @@ def _jacobian(u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
     """BV_JAC. i1 the inputs (i3 words a point), i2 the Jacobians, i4 the inputs left out at the front, i5 the outputs,
     i6 a forward pass's words, i9 the plan's place: d output e / d input i4 + c at [e][c], exact derivatives of the
     program, a tangent pass a column."""
-    var pl = plan + a.i9
-    var src = w + (a.i1 + u * a.i3)
+    var pl = plan.unsafe_offset(a.i9)
+    var src = w.unsafe_offset(a.i1 + u * a.i3)
     for e in range(a.i3):  # the program's inputs: its first scratch words, in order
-        scr[e] = src[e]
+        scr[unsafe_offset=e] = src[unsafe_offset=e]
     um_forward[DType.uint64](pl, scr)
     var width = a.i3 - a.i4
-    var dst = w + (a.i2 + u * a.i5 * width)
-    var tan = scr + a.i6
-    var col = tan + a.i6
+    var dst = w.unsafe_offset(a.i2 + u * a.i5 * width)
+    var tan = scr.unsafe_offset(a.i6)
+    var col = tan.unsafe_offset(a.i6)
     for c in range(width):  # the columns
         um_jacobian_column[DType.uint64](pl, scr, tan, a.i4 + c, col)
         for e in range(a.i5):  # the outputs
-            dst[e * width + c] = col[e]
+            dst[unsafe_offset=e * width + c] = col[unsafe_offset=e]
 
 
 @always_inline
 def _jacobian_rhs(u: Int, a: QuadArgs, w: _W):
     """BV_JAC_RHS. i1 the points' x, i2 their Jacobians: + S / (x - a) in y's columns, or D times all at x = a."""
-    var n = Int(w[BVH_N])
-    var width = n + Int(w[BVH_K])
-    var start = _at(w, BVH_NUMBERS)[BVN_A]
-    var x = w[a.i1 + u]
-    var g = w + (a.i2 + u * n * width)
+    var n = Int(w[unsafe_offset=BVH_N])
+    var width = n + Int(w[unsafe_offset=BVH_K])
+    var start = _at(w, BVH_NUMBERS)[unsafe_offset=BVN_A]
+    var x = w[unsafe_offset=a.i1 + u]
+    var g = w.unsafe_offset(a.i2 + u * n * width)
     if deq(x, start):
         var kept = _at(w, BVH_WORK)
         for e in range(n * width):  # the Jacobian
-            kept[e] = g[e]
+            kept[unsafe_offset=e] = g[unsafe_offset=e]
         var d = _at(w, BVH_D)
         for e in range(n):  # the rows
             for c in range(width):  # the columns
                 var s = D64_ZERO
                 for j in range(n):  # the row of D
-                    s = dadd(s, dmul(d[e * n + j], kept[j * width + c]))
-                g[e * width + c] = s
+                    s = dadd(s, dmul(d[unsafe_offset=e * n + j], kept[unsafe_offset=j * width + c]))
+                g[unsafe_offset=e * width + c] = s
         return
     var s = _at(w, BVH_S)
     for e in range(n):  # the rows
         for c in range(n):  # y's columns
-            g[e * width + c] = dadd(g[e * width + c], ddiv(s[e * n + c], dsub(x, start)))
+            g[unsafe_offset=e * width + c] = dadd(g[unsafe_offset=e * width + c], ddiv(s[unsafe_offset=e * n + c], dsub(x, start)))
 
 
 @always_inline
 def _block(u: Int, a: QuadArgs, w: _W):
     """BV_BLOCK. i1 the nodes' Jacobians, i2 the middles', i3 the blocks. scipy's `construct_global_jac`."""
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
     var width = n + k
-    var h = _at(w, BVH_H)[u]
+    var h = _at(w, BVH_H)[unsafe_offset=u]
     var h6 = ddiv(h, _SIX)
     var h12 = ddiv(dmul(h, h), _TWELVE)
-    var g0 = w + (a.i1 + u * n * width)
-    var g1 = g0 + n * width
-    var gm = w + (a.i2 + u * n * width)
-    var dst = w + (a.i3 + u * bvp_block_words(n, k))
+    var g0 = w.unsafe_offset(a.i1 + u * n * width)
+    var g1 = g0.unsafe_offset(n * width)
+    var gm = w.unsafe_offset(a.i2 + u * n * width)
+    var dst = w.unsafe_offset(a.i3 + u * bvp_block_words(n, k))
     var cols = 2 * n + k
     for e in range(n):  # the rows
-        var own = dst + e * cols
+        var own = dst.unsafe_offset(e * cols)
         for c in range(n):  # the nodes' columns
             var t0 = D64_ZERO
             var t1 = D64_ZERO
             for j in range(n):  # the middle's row
-                t0 = dadd(t0, dmul(gm[e * width + j], g0[j * width + c]))
-                t1 = dadd(t1, dmul(gm[e * width + j], g1[j * width + c]))
+                t0 = dadd(t0, dmul(gm[unsafe_offset=e * width + j], g0[unsafe_offset=j * width + c]))
+                t1 = dadd(t1, dmul(gm[unsafe_offset=e * width + j], g1[unsafe_offset=j * width + c]))
             var one = D64_ONE if e == c else D64_ZERO
-            var twice = dmul(D64_TWO, gm[e * width + c])
-            own[c] = dsub(dsub(dneg(one), dmul(h6, dadd(g0[e * width + c], twice))), dmul(h12, t0))
-            own[n + c] = dadd(dsub(one, dmul(h6, dadd(g1[e * width + c], twice))), dmul(h12, t1))
+            var twice = dmul(D64_TWO, gm[unsafe_offset=e * width + c])
+            own[unsafe_offset=c] = dsub(dsub(dneg(one), dmul(h6, dadd(g0[unsafe_offset=e * width + c], twice))), dmul(h12, t0))
+            own[unsafe_offset=n + c] = dadd(dsub(one, dmul(h6, dadd(g1[unsafe_offset=e * width + c], twice))), dmul(h12, t1))
         for c in range(n, width):  # the parameters' columns
             var t = D64_ZERO
             for j in range(n):  # the middle's row
-                t = dadd(t, dmul(gm[e * width + j], dsub(g0[j * width + c], g1[j * width + c])))
-            var middle = dadd(gm[e * width + c], dmul(dmul(_EIGHTH, h), t))
-            own[n + c] = dneg(dmul(h6, dadd(dadd(g0[e * width + c], g1[e * width + c]), dmul(_FOUR, middle))))
+                t = dadd(t, dmul(gm[unsafe_offset=e * width + j], dsub(g0[unsafe_offset=j * width + c], g1[unsafe_offset=j * width + c])))
+            var middle = dadd(gm[unsafe_offset=e * width + c], dmul(dmul(_EIGHTH, h), t))
+            own[unsafe_offset=n + c] = dneg(dmul(h6, dadd(dadd(g0[unsafe_offset=e * width + c], g1[unsafe_offset=e * width + c]), dmul(_FOUR, middle))))
 
 
 # ---------------------------------------------------------------- the linear system
@@ -283,38 +283,38 @@ def _block(u: Int, a: QuadArgs, w: _W):
 def _factor(u: Int, a: QuadArgs, w: _W):
     """BV_FACTOR. i1 a level's blocks, i2 the next level's, i3 the level's count, i4 its pairs. A last block without a
     neighbour goes on as it is."""
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
     var cols = 2 * n + k
     var size = bvp_block_words(n, k)
-    var first = w + (a.i1 + 2 * u * size)
-    var low = w + (a.i2 + u * size)
+    var first = w.unsafe_offset(a.i1 + 2 * u * size)
+    var low = w.unsafe_offset(a.i2 + u * size)
     if 2 * u + 1 >= a.i3:
         for e in range(size):  # the block
-            low[e] = first[e]
+            low[unsafe_offset=e] = first[unsafe_offset=e]
         return
-    var second = first + size
-    var q = w + (a.i4 + u * bvp_pair_words(n, k))
-    var tau = q + 2 * n * n
-    var top = tau + n
+    var second = first.unsafe_offset(size)
+    var q = w.unsafe_offset(a.i4 + u * bvp_pair_words(n, k))
+    var tau = q.unsafe_offset(2 * n * n)
+    var top = tau.unsafe_offset(n)
     for r in range(n):  # the rows
         for c in range(n):  # the columns of the node between, then of the outer ones
-            q[r * n + c] = first[r * cols + n + c]
-            q[(n + r) * n + c] = second[r * cols + c]
-            top[r * cols + c] = first[r * cols + c]
-            top[r * cols + n + c] = D64_ZERO
-            low[r * cols + c] = D64_ZERO
-            low[r * cols + n + c] = second[r * cols + n + c]
+            q[unsafe_offset=r * n + c] = first[unsafe_offset=r * cols + n + c]
+            q[unsafe_offset=(n + r) * n + c] = second[unsafe_offset=r * cols + c]
+            top[unsafe_offset=r * cols + c] = first[unsafe_offset=r * cols + c]
+            top[unsafe_offset=r * cols + n + c] = D64_ZERO
+            low[unsafe_offset=r * cols + c] = D64_ZERO
+            low[unsafe_offset=r * cols + n + c] = second[unsafe_offset=r * cols + n + c]
         for c in range(2 * n, cols):  # the parameters' columns
-            top[r * cols + c] = first[r * cols + c]
-            low[r * cols + c] = second[r * cols + c]
+            top[unsafe_offset=r * cols + c] = first[unsafe_offset=r * cols + c]
+            low[unsafe_offset=r * cols + c] = second[unsafe_offset=r * cols + c]
     var broken = False
     for c in range(n):  # the reflections
-        var x0 = q[c * n + c]
+        var x0 = q[unsafe_offset=c * n + c]
         var rest = D64_ZERO
         for r in range(c + 1, 2 * n):  # the column below the diagonal
-            rest = dadd(rest, dmul(q[r * n + c], q[r * n + c]))
-        tau[c] = D64_ZERO
+            rest = dadd(rest, dmul(q[unsafe_offset=r * n + c], q[unsafe_offset=r * n + c]))
+        tau[unsafe_offset=c] = D64_ZERO
         if rest == D64_ZERO:
             broken = broken or deq(x0, D64_ZERO)
             continue
@@ -324,138 +324,138 @@ def _factor(u: Int, a: QuadArgs, w: _W):
         var scale = ddiv(D64_ONE, dsub(x0, beta))
         var t = ddiv(dsub(beta, x0), beta)
         for r in range(c + 1, 2 * n):  # the reflection's vector
-            q[r * n + c] = dmul(q[r * n + c], scale)
-        q[c * n + c] = beta
-        tau[c] = t
+            q[unsafe_offset=r * n + c] = dmul(q[unsafe_offset=r * n + c], scale)
+        q[unsafe_offset=c * n + c] = beta
+        tau[unsafe_offset=c] = t
         for j in range(c + 1, n):  # the node's other columns
-            var s = q[c * n + j]
+            var s = q[unsafe_offset=c * n + j]
             for r in range(c + 1, 2 * n):  # the rows
-                s = dadd(s, dmul(q[r * n + c], q[r * n + j]))
+                s = dadd(s, dmul(q[unsafe_offset=r * n + c], q[unsafe_offset=r * n + j]))
             s = dmul(s, t)
-            q[c * n + j] = dsub(q[c * n + j], s)
+            q[unsafe_offset=c * n + j] = dsub(q[unsafe_offset=c * n + j], s)
             for r in range(c + 1, 2 * n):  # the rows
-                q[r * n + j] = dsub(q[r * n + j], dmul(q[r * n + c], s))
+                q[unsafe_offset=r * n + j] = dsub(q[unsafe_offset=r * n + j], dmul(q[unsafe_offset=r * n + c], s))
         for j in range(cols):  # the outer columns
-            _reflect(q, c, t, n, top + j, low + j, cols)
+            _reflect(q, c, t, n, top.unsafe_offset(j), low.unsafe_offset(j), cols)
     if broken:  # the node between is not determined: the last system is told by a NaN
         for e in range(size):  # the block
-            low[e] = D64_NAN
+            low[unsafe_offset=e] = D64_NAN
 
 
 @always_inline
 def _reflect(q: _W, c: Int, t: D64, n: Int, top: _W, low: _W, stride: Int):
     """Reflection c on one column whose first n entries stand at `top`, the others at `low`, `stride` words apart."""
-    var s = top[c * stride]
+    var s = top[unsafe_offset=c * stride]
     for r in range(c + 1, n):  # the first rows
-        s = dadd(s, dmul(q[r * n + c], top[r * stride]))
+        s = dadd(s, dmul(q[unsafe_offset=r * n + c], top[unsafe_offset=r * stride]))
     for r in range(n):  # the others
-        s = dadd(s, dmul(q[(n + r) * n + c], low[r * stride]))
+        s = dadd(s, dmul(q[unsafe_offset=(n + r) * n + c], low[unsafe_offset=r * stride]))
     s = dmul(s, t)
-    top[c * stride] = dsub(top[c * stride], s)
+    top[unsafe_offset=c * stride] = dsub(top[unsafe_offset=c * stride], s)
     for r in range(c + 1, n):  # the first rows
-        top[r * stride] = dsub(top[r * stride], dmul(q[r * n + c], s))
+        top[unsafe_offset=r * stride] = dsub(top[unsafe_offset=r * stride], dmul(q[unsafe_offset=r * n + c], s))
     for r in range(n):  # the others
-        low[r * stride] = dsub(low[r * stride], dmul(q[(n + r) * n + c], s))
+        low[unsafe_offset=r * stride] = dsub(low[unsafe_offset=r * stride], dmul(q[unsafe_offset=(n + r) * n + c], s))
 
 
 @always_inline
 def _forward(u: Int, a: QuadArgs, w: _W):
     """BV_FORWARD. i1 a level's right-hand sides (n words a block), i2 the next level's, i3 the level's count, i4 its
     pairs, i5 the pairs' own n words."""
-    var n = Int(w[BVH_N])
-    var first = w + (a.i1 + 2 * u * n)
-    var low = w + (a.i2 + u * n)
+    var n = Int(w[unsafe_offset=BVH_N])
+    var first = w.unsafe_offset(a.i1 + 2 * u * n)
+    var low = w.unsafe_offset(a.i2 + u * n)
     if 2 * u + 1 >= a.i3:
         for e in range(n):  # the block's
-            low[e] = first[e]
+            low[unsafe_offset=e] = first[unsafe_offset=e]
         return
-    var q = w + (a.i4 + u * bvp_pair_words(n, Int(w[BVH_K])))
-    var tau = q + 2 * n * n
-    var top = w + (a.i5 + u * n)
+    var q = w.unsafe_offset(a.i4 + u * bvp_pair_words(n, Int(w[unsafe_offset=BVH_K])))
+    var tau = q.unsafe_offset(2 * n * n)
+    var top = w.unsafe_offset(a.i5 + u * n)
     for e in range(n):  # the two blocks'
-        top[e] = first[e]
-        low[e] = first[n + e]
+        top[unsafe_offset=e] = first[unsafe_offset=e]
+        low[unsafe_offset=e] = first[unsafe_offset=n + e]
     for c in range(n):  # the reflections
-        if tau[c] != D64_ZERO:
-            _reflect(q, c, tau[c], n, top, low, 1)
+        if tau[unsafe_offset=c] != D64_ZERO:
+            _reflect(q, c, tau[unsafe_offset=c], n, top, low, 1)
 
 
 @always_inline
 def _core(a: QuadArgs, w: _W):
     """BV_CORE. i1 the last block, i2 the boundary conditions' Jacobian (n + k rows), i3 the core. Rows scaled to a
     largest entry of 1, partial pivoting."""
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
     var size = 2 * n + k
-    var m = w + a.i3
-    var swaps = m + size * size
-    var scales = swaps + size
-    var flag = scales + 2 * size
-    flag[0] = UInt64(0)
+    var m = w.unsafe_offset(a.i3)
+    var swaps = m.unsafe_offset(size * size)
+    var scales = swaps.unsafe_offset(size)
+    var flag = scales.unsafe_offset(2 * size)
+    flag[unsafe_offset=0] = UInt64(0)
     for r in range(size):  # the rows
-        var src = w + (a.i1 + r * size) if r < n else w + (a.i2 + (r - n) * size)
+        var src = w.unsafe_offset(a.i1 + r * size) if r < n else w.unsafe_offset(a.i2 + (r - n) * size)
         var most = D64_ZERO
         for c in range(size):  # the columns
-            if not dlt(dabs(src[c]), most):
-                most = dabs(src[c])
+            if not dlt(dabs(src[unsafe_offset=c]), most):
+                most = dabs(src[unsafe_offset=c])
         var scale = ddiv(D64_ONE, most) if dgt(most, D64_ZERO) else D64_ZERO
-        scales[r] = scale
+        scales[unsafe_offset=r] = scale
         for c in range(size):  # the columns
-            m[r * size + c] = dmul(src[c], scale)
+            m[unsafe_offset=r * size + c] = dmul(src[unsafe_offset=c], scale)
     for c in range(size):  # the pivots
         var best = c
         for r in range(c + 1, size):  # the rows below
-            if dgt(dabs(m[r * size + c]), dabs(m[best * size + c])):
+            if dgt(dabs(m[unsafe_offset=r * size + c]), dabs(m[unsafe_offset=best * size + c])):
                 best = r
-        swaps[c] = UInt64(best)
-        if not dgt(dabs(m[best * size + c]), _TINY_PIVOT):  # (a NaN too)
-            flag[0] = UInt64(1)
+        swaps[unsafe_offset=c] = UInt64(best)
+        if not dgt(dabs(m[unsafe_offset=best * size + c]), _TINY_PIVOT):  # (a NaN too)
+            flag[unsafe_offset=0] = UInt64(1)
             return
         if best != c:
             for j in range(size):  # the row
-                var held = m[c * size + j]
-                m[c * size + j] = m[best * size + j]
-                m[best * size + j] = held
+                var held = m[unsafe_offset=c * size + j]
+                m[unsafe_offset=c * size + j] = m[unsafe_offset=best * size + j]
+                m[unsafe_offset=best * size + j] = held
         for r in range(c + 1, size):  # the rows below
-            var l = ddiv(m[r * size + c], m[c * size + c])
-            m[r * size + c] = l
+            var l = ddiv(m[unsafe_offset=r * size + c], m[unsafe_offset=c * size + c])
+            m[unsafe_offset=r * size + c] = l
             for j in range(c + 1, size):  # the row
-                m[r * size + j] = dsub(m[r * size + j], dmul(l, m[c * size + j]))
+                m[unsafe_offset=r * size + j] = dsub(m[unsafe_offset=r * size + j], dmul(l, m[unsafe_offset=c * size + j]))
 
 
 @always_inline
 def _core_solve(a: QuadArgs, w: _W):
     """BV_CORE_SOLVE. i1 the last block's right-hand side, i2 the boundary conditions' residual, i3 the core, i4 the
     step (a node's n words each, then p's)."""
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
     var size = 2 * n + k
-    var m = w + a.i3
-    var swaps = m + size * size
-    var scales = swaps + size
-    var b = scales + size
+    var m = w.unsafe_offset(a.i3)
+    var swaps = m.unsafe_offset(size * size)
+    var scales = swaps.unsafe_offset(size)
+    var b = scales.unsafe_offset(size)
     for r in range(size):  # the rows
-        b[r] = dmul(w[a.i1 + r] if r < n else w[a.i2 + r - n], scales[r])
+        b[unsafe_offset=r] = dmul(w[unsafe_offset=a.i1 + r] if r < n else w[unsafe_offset=a.i2 + r - n], scales[unsafe_offset=r])
     for c in range(size):  # the exchanges, as they were made
-        var best = Int(swaps[c])
-        var held = b[c]
-        b[c] = b[best]
-        b[best] = held
+        var best = Int(swaps[unsafe_offset=c])
+        var held = b[unsafe_offset=c]
+        b[unsafe_offset=c] = b[unsafe_offset=best]
+        b[unsafe_offset=best] = held
     for r in range(size):  # forward
         for j in range(r):  # the row
-            b[r] = dsub(b[r], dmul(m[r * size + j], b[j]))
+            b[unsafe_offset=r] = dsub(b[unsafe_offset=r], dmul(m[unsafe_offset=r * size + j], b[unsafe_offset=j]))
     var r = size - 1
     while r >= 0:  # backward
         for j in range(r + 1, size):  # the row
-            b[r] = dsub(b[r], dmul(m[r * size + j], b[j]))
-        b[r] = ddiv(b[r], m[r * size + r])
+            b[unsafe_offset=r] = dsub(b[unsafe_offset=r], dmul(m[unsafe_offset=r * size + j], b[unsafe_offset=j]))
+        b[unsafe_offset=r] = ddiv(b[unsafe_offset=r], m[unsafe_offset=r * size + r])
         r -= 1
-    var nodes = Int(w[BVH_M])
+    var nodes = Int(w[unsafe_offset=BVH_M])
     for e in range(n):  # the outer nodes
-        w[a.i4 + e] = b[e]
-        w[a.i4 + (nodes - 1) * n + e] = b[n + e]
+        w[unsafe_offset=a.i4 + e] = b[unsafe_offset=e]
+        w[unsafe_offset=a.i4 + (nodes - 1) * n + e] = b[unsafe_offset=n + e]
     for e in range(k):  # the parameters
-        w[a.i4 + nodes * n + e] = b[2 * n + e]
+        w[unsafe_offset=a.i4 + nodes * n + e] = b[unsafe_offset=2 * n + e]
 
 
 @always_inline
@@ -464,29 +464,29 @@ def _back(u: Int, a: QuadArgs, w: _W):
     sides, i6 the step."""
     if 2 * u + 1 >= a.i3:
         return
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
     var cols = 2 * n + k
-    var nodes = Int(w[BVH_M])
-    var q = w + (a.i4 + u * bvp_pair_words(n, k))
-    var top = q + 2 * n * n + n
-    var b = w + (a.i5 + u * n)
-    var v = w + a.i6
-    var left = v + 2 * u * a.i1 * n
-    var right = v + min((2 * u + 2) * a.i1, nodes - 1) * n
-    var own = v + (2 * u + 1) * a.i1 * n
-    var p = v + nodes * n
+    var nodes = Int(w[unsafe_offset=BVH_M])
+    var q = w.unsafe_offset(a.i4 + u * bvp_pair_words(n, k))
+    var top = q.unsafe_offset(2 * n * n).unsafe_offset(n)
+    var b = w.unsafe_offset(a.i5 + u * n)
+    var v = w.unsafe_offset(a.i6)
+    var left = v.unsafe_offset(2 * u * a.i1 * n)
+    var right = v.unsafe_offset(min((2 * u + 2) * a.i1, nodes - 1) * n)
+    var own = v.unsafe_offset((2 * u + 1) * a.i1 * n)
+    var p = v.unsafe_offset(nodes * n)
     var r = n - 1
     while r >= 0:  # the rows, last first
-        var s = b[r]
+        var s = b[unsafe_offset=r]
         for c in range(n):  # the outer nodes' columns
-            s = dsub(s, dmul(top[r * cols + c], left[c]))
-            s = dsub(s, dmul(top[r * cols + n + c], right[c]))
+            s = dsub(s, dmul(top[unsafe_offset=r * cols + c], left[unsafe_offset=c]))
+            s = dsub(s, dmul(top[unsafe_offset=r * cols + n + c], right[unsafe_offset=c]))
         for c in range(k):  # the parameters' columns
-            s = dsub(s, dmul(top[r * cols + 2 * n + c], p[c]))
+            s = dsub(s, dmul(top[unsafe_offset=r * cols + 2 * n + c], p[unsafe_offset=c]))
         for c in range(r + 1, n):  # the triangle's row
-            s = trsm_term_d64(q[r * n + c], own[c], s)
-        own[r] = ddiv(s, q[r * n + r])
+            s = trsm_term_d64(q[unsafe_offset=r * n + c], own[unsafe_offset=c], s)
+        own[unsafe_offset=r] = ddiv(s, q[unsafe_offset=r * n + r])
         r -= 1
 
 
@@ -496,23 +496,23 @@ def _back(u: Int, a: QuadArgs, w: _W):
 @always_inline
 def _trial(u: Int, a: QuadArgs, w: _W):
     """BV_TRIAL. i1 y, i2 p, i3 the step, i4 the new y, i5 the new p. Unit m is p's."""
-    var n = Int(w[BVH_N])
-    var nodes = Int(w[BVH_M])
-    var alpha = _at(w, BVH_NUMBERS)[BVN_ALPHA]
+    var n = Int(w[unsafe_offset=BVH_N])
+    var nodes = Int(w[unsafe_offset=BVH_M])
+    var alpha = _at(w, BVH_NUMBERS)[unsafe_offset=BVN_ALPHA]
     if u == nodes:
-        for e in range(Int(w[BVH_K])):  # the parameters
-            w[a.i5 + e] = dsub(w[a.i2 + e], dmul(alpha, w[a.i3 + nodes * n + e]))
+        for e in range(Int(w[unsafe_offset=BVH_K])):  # the parameters
+            w[unsafe_offset=a.i5 + e] = dsub(w[unsafe_offset=a.i2 + e], dmul(alpha, w[unsafe_offset=a.i3 + nodes * n + e]))
         return
     var at = u * n
-    if u == 0 and w[BVH_SINGULAR] != UInt64(0):  # S y(a) = 0
+    if u == 0 and w[unsafe_offset=BVH_SINGULAR] != UInt64(0):  # S y(a) = 0
         var kept = _at(w, BVH_WORK)
         for e in range(n):  # the values
-            kept[e] = dsub(w[a.i1 + e], dmul(alpha, w[a.i3 + e]))
+            kept[unsafe_offset=e] = dsub(w[unsafe_offset=a.i1 + e], dmul(alpha, w[unsafe_offset=a.i3 + e]))
         for e in range(n):  # the values
-            w[a.i4 + e] = _dot_row(_at(w, BVH_B) + e * n, kept, n)
+            w[unsafe_offset=a.i4 + e] = _dot_row(_at(w, BVH_B).unsafe_offset(e * n), kept, n)
         return
     for e in range(n):  # the values
-        w[a.i4 + at + e] = dsub(w[a.i1 + at + e], dmul(alpha, w[a.i3 + at + e]))
+        w[unsafe_offset=a.i4 + at + e] = dsub(w[unsafe_offset=a.i1 + at + e], dmul(alpha, w[unsafe_offset=a.i3 + at + e]))
 
 
 @always_inline
@@ -520,24 +520,24 @@ def _cost(u: Int, a: QuadArgs, w: _W):
     """BV_COST. i1 the step, i2 its words, i3 the runs' sums."""
     var s = D64_ZERO
     for e in range(u * QUAD_RUN, min((u + 1) * QUAD_RUN, a.i2)):  # the run, ascending
-        s = dadd(s, dmul(w[a.i1 + e], w[a.i1 + e]))
-    w[a.i3 + u] = s
+        s = dadd(s, dmul(w[unsafe_offset=a.i1 + e], w[unsafe_offset=a.i1 + e]))
+    w[unsafe_offset=a.i3 + u] = s
 
 
 @always_inline
 def _unmet(u: Int, a: QuadArgs, w: _W):
     """BV_UNMET. i1 the residuals' count n (m - 1), i3 the runs' counts (float64). scipy's Newton test
     |r| < (2 / 3) h 0.05 tol (1 + |f|)."""
-    var n = Int(w[BVH_N])
+    var n = Int(w[unsafe_offset=BVH_N])
     var r = _at(w, BVH_R)
     var f = _at(w, BVH_FM)
     var h = _at(w, BVH_H)
-    var part = ddiv(_at(w, BVH_NUMBERS)[BVN_TOL], dfrom_int(30))  # 2 / 3 x 0.05
+    var part = ddiv(_at(w, BVH_NUMBERS)[unsafe_offset=BVN_TOL], dfrom_int(30))  # 2 / 3 x 0.05
     var count = 0
     for e in range(u * QUAD_RUN, min((u + 1) * QUAD_RUN, a.i1)):  # the run
-        if not dlt(dabs(r[e]), dmul(dmul(part, h[e // n]), dadd(D64_ONE, dabs(f[e])))):
+        if not dlt(dabs(r[unsafe_offset=e]), dmul(dmul(part, h[unsafe_offset=e // n]), dadd(D64_ONE, dabs(f[unsafe_offset=e])))):
             count += 1
-    w[a.i3 + u] = dfrom_int(count)
+    w[unsafe_offset=a.i3 + u] = dfrom_int(count)
 
 
 # ---------------------------------------------------------------- the spline and the mesh
@@ -546,16 +546,16 @@ def _unmet(u: Int, a: QuadArgs, w: _W):
 @always_inline
 def _coefficient(w: _W, y: _W, i: Int, e: Int, which: Int) -> D64:
     """scipy's `create_spline`: the coefficient of (x - x_i)^(3 - which) of value e on interval i."""
-    var n = Int(w[BVH_N])
+    var n = Int(w[unsafe_offset=BVH_N])
     var f = _at(w, BVH_F)
     if which == 3:
-        return y[i * n + e]
-    var f0 = f[i * n + e]
+        return y[unsafe_offset=i * n + e]
+    var f0 = f[unsafe_offset=i * n + e]
     if which == 2:
         return f0
-    var h = _at(w, BVH_H)[i]
-    var slope = ddiv(dsub(y[(i + 1) * n + e], y[i * n + e]), h)
-    var t = ddiv(dsub(dadd(f0, f[(i + 1) * n + e]), dmul(D64_TWO, slope)), h)
+    var h = _at(w, BVH_H)[unsafe_offset=i]
+    var slope = ddiv(dsub(y[unsafe_offset=(i + 1) * n + e], y[unsafe_offset=i * n + e]), h)
+    var t = ddiv(dsub(dadd(f0, f[unsafe_offset=(i + 1) * n + e]), dmul(D64_TWO, slope)), h)
     if which == 0:
         return ddiv(t, h)
     return dsub(ddiv(dsub(slope, f0), h), t)
@@ -572,65 +572,65 @@ def _spline_at(w: _W, y: _W, i: Int, e: Int, z: D64) -> D64:
 @always_inline
 def _points(u: Int, a: QuadArgs, w: _W):
     """BV_POINTS. i2 y, i3 p, i4 the program's inputs, i5 the slopes. Unit 2 i + side: x_i + h (1 +- sqrt(3 / 7)) / 2."""
-    var n = Int(w[BVH_N])
-    var k = Int(w[BVH_K])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var k = Int(w[unsafe_offset=BVH_K])
     var i = u // 2
-    var y = w + a.i2
-    var h = dmul(D64_HALF, _at(w, BVH_H)[i])
-    var part = dmul(h, _at(w, BVH_NUMBERS)[BVN_LOBATTO])
+    var y = w.unsafe_offset(a.i2)
+    var h = dmul(D64_HALF, _at(w, BVH_H)[unsafe_offset=i])
+    var part = dmul(h, _at(w, BVH_NUMBERS)[unsafe_offset=BVN_LOBATTO])
     var z = dadd(h, part) if u == 2 * i else dsub(h, part)
-    var dst = w + (a.i4 + u * (1 + n + k))
-    var slopes = w + (a.i5 + u * n)
-    dst[0] = dadd(_at(w, BVH_X)[i], z)
+    var dst = w.unsafe_offset(a.i4 + u * (1 + n + k))
+    var slopes = w.unsafe_offset(a.i5 + u * n)
+    dst[unsafe_offset=0] = dadd(_at(w, BVH_X)[unsafe_offset=i], z)
     for e in range(n):  # the values
-        dst[1 + e] = _spline_at(w, y, i, e, z)
+        dst[unsafe_offset=1 + e] = _spline_at(w, y, i, e, z)
         var c0 = dmul(dfrom_int(3), _coefficient(w, y, i, e, 0))
         var c1 = dmul(D64_TWO, _coefficient(w, y, i, e, 1))
-        slopes[e] = dadd(dmul(dadd(dmul(c0, z), c1), z), _coefficient(w, y, i, e, 2))
+        slopes[unsafe_offset=e] = dadd(dmul(dadd(dmul(c0, z), c1), z), _coefficient(w, y, i, e, 2))
     for e in range(k):  # the parameters
-        dst[1 + n + e] = w[a.i3 + e]
+        dst[unsafe_offset=1 + n + e] = w[unsafe_offset=a.i3 + e]
 
 
 @always_inline
 def _rms(u: Int, a: QuadArgs, w: _W):
     """BV_RMS. i1 f at the Lobatto points, i2 the spline's slopes there, i3 the answers. scipy's
     `estimate_rms_residuals`: the 5 point Lobatto rule of the squared relative residual, 0 at the nodes."""
-    var n = Int(w[BVH_N])
-    var h = _at(w, BVH_H)[u]
-    var r = _at(w, BVH_R) + u * n
-    var fm = _at(w, BVH_FM) + u * n
+    var n = Int(w[unsafe_offset=BVH_N])
+    var h = _at(w, BVH_H)[unsafe_offset=u]
+    var r = _at(w, BVH_R).unsafe_offset(u * n)
+    var fm = _at(w, BVH_FM).unsafe_offset(u * n)
     var middle = D64_ZERO
     var outer = D64_ZERO
     for e in range(n):  # the values
-        var v = ddiv(ddiv(dmul(dmul(dfrom_int(3), D64_HALF), r[e]), h), dadd(D64_ONE, dabs(fm[e])))
+        var v = ddiv(ddiv(dmul(dmul(dfrom_int(3), D64_HALF), r[unsafe_offset=e]), h), dadd(D64_ONE, dabs(fm[unsafe_offset=e])))
         middle = dadd(middle, dmul(v, v))
         for side in range(2):  # the two points
             var at = (2 * u + side) * n + e
-            var f = w[a.i1 + at]
-            var o = ddiv(dsub(w[a.i2 + at], f), dadd(D64_ONE, dabs(f)))
+            var f = w[unsafe_offset=a.i1 + at]
+            var o = ddiv(dsub(w[unsafe_offset=a.i2 + at], f), dadd(D64_ONE, dabs(f)))
             outer = dadd(outer, dmul(o, o))
     var s = dadd(ddiv(dmul(dfrom_int(32), middle), dfrom_int(45)), ddiv(dmul(dfrom_int(49), outer), dfrom_int(90)))
-    w[a.i3 + u] = dsqrt(dmul(D64_HALF, s))
+    w[unsafe_offset=a.i3 + u] = dsqrt(dmul(D64_HALF, s))
 
 
 @always_inline
 def _mesh(u: Int, a: QuadArgs, w: _W):
     """BV_MESH. i1 the new nodes' intervals of the old mesh (integers), i2 their distances from its left ends, i3 y,
     i4 the answers."""
-    var n = Int(w[BVH_N])
-    var i = Int(w[a.i1 + u])
+    var n = Int(w[unsafe_offset=BVH_N])
+    var i = Int(w[unsafe_offset=a.i1 + u])
     for e in range(n):  # the values
-        w[a.i4 + u * n + e] = _spline_at(w, w + a.i3, i, e, w[a.i2 + u])
+        w[unsafe_offset=a.i4 + u * n + e] = _spline_at(w, w.unsafe_offset(a.i3), i, e, w[unsafe_offset=a.i2 + u])
 
 
 @always_inline
 def _spline(u: Int, a: QuadArgs, w: _W):
     """BV_SPLINE. i2 y, i3 the coefficients, (4, m - 1, n)."""
-    var n = Int(w[BVH_N])
-    var count = Int(w[BVH_M]) - 1
+    var n = Int(w[unsafe_offset=BVH_N])
+    var count = Int(w[unsafe_offset=BVH_M]) - 1
     for which in range(4):  # the powers, the third first
         for e in range(n):  # the values
-            w[a.i3 + (which * count + u) * n + e] = _coefficient(w, w + a.i2, u, e, which)
+            w[unsafe_offset=a.i3 + (which * count + u) * n + e] = _coefficient(w, w.unsafe_offset(a.i2), u, e, which)
 
 
 @always_inline

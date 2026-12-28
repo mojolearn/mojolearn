@@ -399,12 +399,12 @@ def img_pole(order: Int, k: Int) -> Float32:
 
 @always_inline
 def _ld(p: ImgF32Ptr, base: Int, stride: Int, i: Int) -> Float32:
-    return p[base + i * stride]
+    return p[unsafe_offset=base + i * stride]
 
 
 @always_inline
 def _st(p: ImgF32Ptr, base: Int, stride: Int, i: Int, v: Float32):
-    p[base + i * stride] = v
+    p[unsafe_offset=base + i * stride] = v
 
 
 @always_inline
@@ -495,7 +495,7 @@ def img_line_base(line: Int, axis: Int, rank: Int, dims: ImgI32Ptr, dims_at: Int
     var stride = 1
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var d = Int(dims[dims_at + a])
+        var d = Int(dims[unsafe_offset=dims_at + a])
         if a != axis:
             var q = rest % d
             rest = rest // d
@@ -510,7 +510,7 @@ def img_axis_stride(axis: Int, rank: Int, dims: ImgI32Ptr, dims_at: Int) -> Int:
     var s = 1
     var a = rank - 1
     while a > axis:  # small-loop(rank <= IMG_MAX_RANK)
-        s *= Int(dims[dims_at + a])
+        s *= Int(dims[unsafe_offset=dims_at + a])
         a -= 1
     return s
 
@@ -521,7 +521,7 @@ def img_coord(rule: Int, o: Int, scale: Float32, coords: ImgF32Ptr, axis: Int, n
         return img_sub(img_mul(img_add(Float32(o), Float32(0.5)), scale), Float32(0.5))
     if rule == IMG_RULE_ALIGNED:
         return img_mul(Float32(o), scale)
-    return coords[axis * n_out + t]
+    return coords[unsafe_offset=axis * n_out + t]
 
 
 # ---------------------------------------------------------------------------------------------------- gather
@@ -536,9 +536,9 @@ def img_moved_coord(moves: ImgF32Ptr, axis: Int, oi: Array[Int, IMG_MAX_RANK]) -
     """The coordinate of a shift or a rotation in a plane: own o_axis + other o_partner + offset, the words
     [own, other, offset, partner] at moves[IMG_MOVE_WORDS axis] (lane w753)."""
     var at = IMG_MOVE_WORDS * axis
-    var along = img_mul(moves[at], Float32(oi[axis]))
-    var across = img_mul(moves[at + 1], Float32(oi[Int(moves[at + 3])]))
-    return img_add(img_add(along, across), moves[at + 2])
+    var along = img_mul(moves[unsafe_offset=at], Float32(oi[axis]))
+    var across = img_mul(moves[unsafe_offset=at + 1], Float32(oi[Int(moves[unsafe_offset=at + 3])]))
+    return img_add(img_add(along, across), moves[unsafe_offset=at + 2])
 
 
 @always_inline
@@ -551,11 +551,11 @@ def img_gather_point[MOVED: Bool = False](src: ImgF32Ptr, coords: ImgF32Ptr, pi:
     'constant' writes cval where any resampled axis' coordinate falls outside [0, n - 1]; a non-finite coordinate
     writes the one NaN word. MOVED (a shift or a rotation, lane w753): the coordinates are `img_moved_coord`'s, its words
     at `coords`."""
-    var rank = Int(pi[IW_RANK])
-    var mode = Int(pi[IW_MODE])
-    var rule = Int(pi[IW_RULE])
-    var npad = Int(pi[IW_NPAD])
-    var cval = pf[FW_CVAL]
+    var rank = Int(pi[unsafe_offset=IW_RANK])
+    var mode = Int(pi[unsafe_offset=IW_MODE])
+    var rule = Int(pi[unsafe_offset=IW_RULE])
+    var npad = Int(pi[unsafe_offset=IW_NPAD])
+    var cval = pf[unsafe_offset=FW_CVAL]
     var start = Array[Int, IMG_MAX_RANK](fill=0)
     var taps = Array[Int, IMG_MAX_RANK](fill=1)
     var cpos = Array[Float32, IMG_MAX_RANK](fill=Float32(0))
@@ -564,25 +564,25 @@ def img_gather_point[MOVED: Bool = False](src: ImgF32Ptr, coords: ImgF32Ptr, pi:
     var rest = t
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var d = Int(pi[IW_OUT + a])
+        var d = Int(pi[unsafe_offset=IW_OUT + a])
         oi[a] = rest % d
         rest = rest // d
         a -= 1
     for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        var n = Int(pi[IW_IN + ax])
-        if Int(pi[IW_ACT + ax]) == 0:
-            start[ax] = oi[ax] + (npad if Int(pi[IW_CDIM + ax]) != n else 0)
+        var n = Int(pi[unsafe_offset=IW_IN + ax])
+        if Int(pi[unsafe_offset=IW_ACT + ax]) == 0:
+            start[ax] = oi[ax] + (npad if Int(pi[unsafe_offset=IW_CDIM + ax]) != n else 0)
             taps[ax] = 1
             continue
-        var order = Int(pi[IW_ORD + ax])
+        var order = Int(pi[unsafe_offset=IW_ORD + ax])
         var c: Float32
         comptime if MOVED:
             c = img_moved_coord(coords, ax, oi)
         else:
-            c = img_coord(rule, oi[ax], pf[FW_SCALE + ax], coords, ax, n_out, t)
+            c = img_coord(rule, oi[ax], pf[unsafe_offset=FW_SCALE + ax], coords, ax, n_out, t)
         if not img_finite(c):
             return img_nan()
-        var cdim = Int(pi[IW_CDIM + ax])
+        var cdim = Int(pi[unsafe_offset=IW_CDIM + ax])
         var m: Float32
         if mode == IMG_MODE_NEAREST or mode == IMG_MODE_GRID_CONSTANT:
             # final-nn: scipy does not map a 'nearest' / 'grid-constant' coordinate; it bounds it to
@@ -626,20 +626,20 @@ def img_gather_point[MOVED: Bool = False](src: ImgF32Ptr, coords: ImgF32Ptr, pi:
         var outside = False
         var aw = rank - 1
         while aw >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-            var cd = Int(pi[IW_CDIM + aw])
+            var cd = Int(pi[unsafe_offset=IW_CDIM + aw])
             var pos = start[aw] + digit[aw]
-            if Int(pi[IW_ACT + aw]) != 0:
+            if Int(pi[unsafe_offset=IW_ACT + aw]) != 0:
                 pos = img_fold_tap(pos, cd, mode)
                 if pos < 0:
                     outside = True
             off += pos * stride
             stride *= cd
             aw -= 1
-        var term = cval if outside else src[off]
+        var term = cval if outside else src[unsafe_offset=off]
         for ax3 in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
             # an identity axis and an order-0 axis have one tap of weight 1: no product (the word is exact)
             if taps[ax3] > 1:
-                var w = img_bspline(Int(pi[IW_ORD + ax3]), img_sub(cpos[ax3], Float32(start[ax3] + digit[ax3])))
+                var w = img_bspline(Int(pi[unsafe_offset=IW_ORD + ax3]), img_sub(cpos[ax3], Float32(start[ax3] + digit[ax3])))
                 term = img_mul(term, w)
         acc = term if k == 0 else img_add(acc, term)
     return acc
@@ -653,8 +653,8 @@ def img_vote_point(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Floa
     (>= 0.5 for rule 0, the in-plane `reshaped_multihot >= 0.5`; > 0.5 for rule 1, the out-of-plane
     `round(...) > 0.5`, NumPy rounding 0.5 to 0), else 0 (nnU-Net's zero-filled result). Mode 'nearest' (skimage
     'edge'), the grid coordinate rule."""
-    var rank = Int(pi[IW_RANK])
-    var rule_thr = Int(pi[IW_PIL])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
+    var rule_thr = Int(pi[unsafe_offset=IW_PIL])
     var start = Array[Int, IMG_MAX_RANK](fill=0)
     var taps = Array[Int, IMG_MAX_RANK](fill=1)
     var cpos = Array[Float32, IMG_MAX_RANK](fill=Float32(0))
@@ -662,16 +662,16 @@ def img_vote_point(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Floa
     var rest = t
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var d = Int(pi[IW_OUT + a])
+        var d = Int(pi[unsafe_offset=IW_OUT + a])
         oi[a] = rest % d
         rest = rest // d
         a -= 1
     for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        if Int(pi[IW_ACT + ax]) == 0:
+        if Int(pi[unsafe_offset=IW_ACT + ax]) == 0:
             start[ax] = oi[ax]
             continue
-        var n = Int(pi[IW_IN + ax])
-        var c = img_coord(IMG_RULE_GRID, oi[ax], pf[FW_SCALE + ax], pf, ax, 1, 0)
+        var n = Int(pi[unsafe_offset=IW_IN + ax])
+        var c = img_coord(IMG_RULE_GRID, oi[ax], pf[unsafe_offset=FW_SCALE + ax], pf, ax, 1, 0)
         var m = img_map_coordinate(c, n, IMG_MODE_NEAREST)
         cpos[ax] = m
         start[ax] = img_floor(m)
@@ -694,9 +694,9 @@ def img_vote_point(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Floa
         var stride = 1
         var aw = rank - 1
         while aw >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-            var n = Int(pi[IW_IN + aw])
+            var n = Int(pi[unsafe_offset=IW_IN + aw])
             var pos = start[aw] + digit[aw]
-            if Int(pi[IW_ACT + aw]) != 0:
+            if Int(pi[unsafe_offset=IW_ACT + aw]) != 0:
                 pos = img_fold_tap(pos, n, IMG_MODE_NEAREST)
             off += pos * stride
             stride *= n
@@ -705,7 +705,7 @@ def img_vote_point(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Floa
         for ax3 in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
             if taps[ax3] > 1:
                 w = img_mul(w, img_bspline(1, img_sub(cpos[ax3], Float32(start[ax3] + digit[ax3]))))
-        var lab = src[off]
+        var lab = src[unsafe_offset=off]
         var found = -1
         for j in range(nl):  # small-loop(the distinct labels among at most 32 taps)
             if labels[j] == lab:
@@ -746,18 +746,18 @@ def img_reduce_point(src: ImgF32Ptr, pi: ImgI32Ptr, t: Int) -> Float32:
     ones), its elements summed in C order from the first, times 1 / (the block's element count): Pillow's last
     partial block is averaged over the samples it holds. Pillow sums an 'F' block into a double; this sum is float32
     (a tolerance, never bits, against Pillow)."""
-    var rank = Int(pi[IW_RANK])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
     var lo = Array[Int, IMG_MAX_RANK](fill=0)
     var span = Array[Int, IMG_MAX_RANK](fill=1)
     var rest = t
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var d = Int(pi[IW_OUT + a])
+        var d = Int(pi[unsafe_offset=IW_OUT + a])
         var o = rest % d
         rest = rest // d
-        var fac = Int(pi[IW_ORD + a])
-        var start = Int(pi[IW_CDIM + a]) + o * fac
-        var stop = min(start + fac, Int(pi[IW_ACT + a]))
+        var fac = Int(pi[unsafe_offset=IW_ORD + a])
+        var start = Int(pi[unsafe_offset=IW_CDIM + a]) + o * fac
+        var stop = min(start + fac, Int(pi[unsafe_offset=IW_ACT + a]))
         lo[a] = start
         span[a] = stop - start
         a -= 1
@@ -774,9 +774,9 @@ def img_reduce_point(src: ImgF32Ptr, pi: ImgI32Ptr, t: Int) -> Float32:
             var digit = r % span[aw]
             r = r // span[aw]
             off += (lo[aw] + digit) * stride
-            stride *= Int(pi[IW_IN + aw])
+            stride *= Int(pi[unsafe_offset=IW_IN + aw])
             aw -= 1
-        acc = src[off] if k == 0 else img_add(acc, src[off])
+        acc = src[unsafe_offset=off] if k == 0 else img_add(acc, src[unsafe_offset=off])
     return img_mul(acc, img_div(Float32(1), Float32(count)))
 
 
@@ -801,7 +801,7 @@ def img_onehot_value(src: ImgF32Ptr, t: Int, n_in: Int, first_label: Float32) ->
     label word is first_label + j, else 0 (exact: integers below 2^24)."""
     var j = t // n_in
     var i = t - j * n_in
-    return Float32(1) if src[i] == first_label + Float32(j) else Float32(0)
+    return Float32(1) if src[unsafe_offset=i] == first_label + Float32(j) else Float32(0)
 
 
 @always_inline
@@ -812,7 +812,7 @@ def img_label_pick(stack: ImgF32Ptr, prev: Float32, t: Int, n_out: Int, k: Int, 
     rule 0, > 0.5 for rule 1): the largest passing label of the chunk, chunks in ascending label order."""
     var best = prev
     for j in range(k):  # small-loop(the chunk's labels)
-        var v = stack[j * n_out + t]
+        var v = stack[unsafe_offset=j * n_out + t]
         var passes = v > Float32(0.5) if rule == 1 else v >= Float32(0.5)
         if passes:
             best = first_label + Float32(j)
@@ -824,28 +824,28 @@ def img_pad_value(src: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int) -> Float
     """Coefficient element `t` of a padded copy of the input (scipy `_prepad_for_spline_filter`): an active axis
     whose coefficient length exceeds its input length is padded by npad on both sides, 'nearest' with the edge
     sample, 'grid-constant' with cval."""
-    var rank = Int(pi[IW_RANK])
-    var npad = Int(pi[IW_NPAD])
-    var mode = Int(pi[IW_MODE])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
+    var npad = Int(pi[unsafe_offset=IW_NPAD])
+    var mode = Int(pi[unsafe_offset=IW_MODE])
     var rest = t
     var off = 0
     var stride = 1
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var cd = Int(pi[IW_CDIM + a])
-        var n = Int(pi[IW_IN + a])
+        var cd = Int(pi[unsafe_offset=IW_CDIM + a])
+        var n = Int(pi[unsafe_offset=IW_IN + a])
         var q = rest % cd
         rest = rest // cd
         if cd != n:
             q -= npad
             if q < 0 or q >= n:
                 if mode == IMG_MODE_GRID_CONSTANT:
-                    return pf[FW_CVAL]
+                    return pf[unsafe_offset=FW_CVAL]
                 q = 0 if q < 0 else n - 1
         off += q * stride
         stride *= n
         a -= 1
-    return src[off]
+    return src[unsafe_offset=off]
 
 
 # ---------------------------------------------------------------------------------------------------- correlate
@@ -857,12 +857,12 @@ def img_correlate_point(src: ImgF32Ptr, w: ImgF32Ptr, radius: Int, axis: Int, pi
     """Element `t` of a symmetric 1-D correlation along `axis` (scipy `correlate1d`'s symmetric branch, the
     Gaussian of skimage's anti-aliasing): w[radius] * x[i], then for j = radius .. 1 the pair
     (x[i - j] + x[i + j]) * w[radius - j], in that order. Taps outside the line follow NI_ExtendLine."""
-    var rank = Int(pi[IW_RANK])
-    var n = Int(pi[IW_IN + axis])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
+    var n = Int(pi[unsafe_offset=IW_IN + axis])
     var stride = img_axis_stride(axis, rank, pi, IW_IN)
     var i = (t // stride) % n
     var base = t - i * stride
-    return img_pair_fold[False](src, base, stride, n, i, img_mul(src[t], w[radius]), w, radius, fmode, cval)
+    return img_pair_fold[False](src, base, stride, n, i, img_mul(src[unsafe_offset=t], w[unsafe_offset=radius]), w, radius, fmode, cval)
 
 
 @always_inline
@@ -877,12 +877,12 @@ def img_pair_fold[ODD: Bool](src: ImgF32Ptr, base: Int, stride: Int, n: Int, i: 
     while j >= 1:  # small-loop(the filter radius: the taps of one output element)
         var lo = img_fold_filter(i - j, n, fmode)
         var hi = img_fold_filter(i + j, n, fmode)
-        var vlo = cval if lo < 0 else src[base + lo * stride]
-        var vhi = cval if hi < 0 else src[base + hi * stride]
+        var vlo = cval if lo < 0 else src[unsafe_offset=base + lo * stride]
+        var vhi = cval if hi < 0 else src[unsafe_offset=base + hi * stride]
         comptime if ODD:
-            acc = img_add(acc, img_mul(img_sub(vlo, vhi), w[radius - j]))
+            acc = img_add(acc, img_mul(img_sub(vlo, vhi), w[unsafe_offset=radius - j]))
         else:
-            acc = img_add(acc, img_mul(img_add(vlo, vhi), w[radius - j]))
+            acc = img_add(acc, img_mul(img_add(vlo, vhi), w[unsafe_offset=radius - j]))
         j -= 1
     return acc
 
@@ -959,11 +959,11 @@ def img_pil_coeffs(o: Int, in_size: Int, in0: Float32, scale: Float32, kind: Int
             idx = 0
         if idx > in_size - 1:
             idx = in_size - 1
-        bounds[2 * o] = Int32(idx)
-        bounds[2 * o + 1] = Int32(1)
-        kk[o * ksize] = Float32(1)
+        bounds[unsafe_offset=2 * o] = Int32(idx)
+        bounds[unsafe_offset=2 * o + 1] = Int32(1)
+        kk[unsafe_offset=o * ksize] = Float32(1)
         for x in range(1, ksize):  # small-loop(the tap bound of one output index)
-            kk[o * ksize + x] = Float32(0)
+            kk[unsafe_offset=o * ksize + x] = Float32(0)
         return
     var filterscale = scale if scale >= Float32(1) else Float32(1)
     var support = img_mul(img_pil_support(kind), filterscale)
@@ -983,15 +983,15 @@ def img_pil_coeffs(o: Int, in_size: Int, in0: Float32, scale: Float32, kind: Int
     for x in range(count):  # small-loop(the taps of one output index)
         var arg = img_mul(img_add(img_sub(Float32(x + xmin), center), Float32(0.5)), ss)
         var w = img_pil_filter(kind, arg)
-        kk[o * ksize + x] = w
+        kk[unsafe_offset=o * ksize + x] = w
         ww = img_add(ww, w)
     for x in range(count):  # small-loop(the taps of one output index)
         if ww != Float32(0):
-            kk[o * ksize + x] = img_div(kk[o * ksize + x], ww)
+            kk[unsafe_offset=o * ksize + x] = img_div(kk[unsafe_offset=o * ksize + x], ww)
     for x in range(count, ksize):  # small-loop(the tap bound of one output index)
-        kk[o * ksize + x] = Float32(0)
-    bounds[2 * o] = Int32(xmin)
-    bounds[2 * o + 1] = Int32(count)
+        kk[unsafe_offset=o * ksize + x] = Float32(0)
+    bounds[unsafe_offset=2 * o] = Int32(xmin)
+    bounds[unsafe_offset=2 * o + 1] = Int32(count)
 
 
 @always_inline
@@ -999,11 +999,11 @@ def img_pass_inner(axis: Int, pi: ImgI32Ptr) -> Int:
     """The stride of `axis` in a separable pass's arrays. Passes run from the last axis to the first (Pillow's
     horizontal pass, then its vertical one), so every axis after `axis` already has its output length and every
     axis before it still has its input length."""
-    var rank = Int(pi[IW_RANK])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
     var s = 1
     var a = rank - 1
     while a > axis:  # small-loop(rank <= IMG_MAX_RANK)
-        s *= Int(pi[IW_OUT + a])
+        s *= Int(pi[unsafe_offset=IW_OUT + a])
         a -= 1
     return s
 
@@ -1024,20 +1024,20 @@ def img_pass_point(src: ImgF32Ptr, bounds: ImgI32Ptr, kk: ImgF32Ptr, ksize: Int,
                    kind: Int, t: Int) -> Float32:
     """Element `t` of one Pillow pass along `axis` (lengths: `img_pass_inner`). Pillow's 'F' accumulation:
     ss = 0, then ss += x * k in tap order. NEAREST copies its one sample's bits."""
-    var n_out = Int(pi[IW_OUT + axis])
+    var n_out = Int(pi[unsafe_offset=IW_OUT + axis])
     var s_out = img_pass_inner(axis, pi)
     var o = (t // s_out) % n_out
     var outer = t // (s_out * n_out)
     var inner = t - (outer * n_out + o) * s_out
-    var n_in = Int(pi[IW_IN + axis])
+    var n_in = Int(pi[unsafe_offset=IW_IN + axis])
     var base = outer * n_in * s_out + inner
-    var xmin = Int(bounds[2 * o])
-    var count = Int(bounds[2 * o + 1])
+    var xmin = Int(bounds[unsafe_offset=2 * o])
+    var count = Int(bounds[unsafe_offset=2 * o + 1])
     if kind == IMG_PIL_NEAREST:
-        return src[base + xmin * s_out]
+        return src[unsafe_offset=base + xmin * s_out]
     var ss = Float32(0)
     for x in range(count):  # small-loop(the taps of one output element)
-        ss = img_add(ss, img_mul(src[base + (xmin + x) * s_out], kk[o * ksize + x]))
+        ss = img_add(ss, img_mul(src[unsafe_offset=base + (xmin + x) * s_out], kk[unsafe_offset=o * ksize + x]))
     return ss
 
 
@@ -1045,18 +1045,18 @@ def img_pass_point(src: ImgF32Ptr, bounds: ImgI32Ptr, kk: ImgF32Ptr, ksize: Int,
 def img_area_point(src: ImgF32Ptr, axis: Int, pi: ImgI32Ptr, t: Int) -> Float32:
     """Element `t` of one area (adaptive average) pass along `axis` (lengths: `img_pass_inner`): the mean of
     input samples [floor(o n / m), ceil((o + 1) n / m)), summed from the first, divided by the count."""
-    var m = Int(pi[IW_OUT + axis])
+    var m = Int(pi[unsafe_offset=IW_OUT + axis])
     var s_out = img_pass_inner(axis, pi)
     var o = (t // s_out) % m
     var outer = t // (s_out * m)
     var inner = t - (outer * m + o) * s_out
-    var n = Int(pi[IW_IN + axis])
+    var n = Int(pi[unsafe_offset=IW_IN + axis])
     var base = outer * n * s_out + inner
     var lo = (o * n) // m
     var hi = ((o + 1) * n + m - 1) // m
-    var acc = src[base + lo * s_out]
+    var acc = src[unsafe_offset=base + lo * s_out]
     for i in range(lo + 1, hi):  # small-loop(the window of one output element)
-        acc = img_add(acc, src[base + i * s_out])
+        acc = img_add(acc, src[unsafe_offset=base + i * s_out])
     if hi - lo == 1:
         return acc
     return img_div(acc, Float32(hi - lo))
@@ -1070,11 +1070,11 @@ def img_area_point(src: ImgF32Ptr, axis: Int, pi: ImgI32Ptr, t: Int) -> Float32:
 
 @always_inline
 def img_group_count(mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
-    var rank = Int(pi[IW_RANK])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
     var g = 1
     for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         if (mask >> a) & 1 == 1:
-            g *= Int(pi[dims_at + a])
+            g *= Int(pi[unsafe_offset=dims_at + a])
     return g
 
 
@@ -1082,13 +1082,13 @@ def img_group_count(mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
 def img_group_of(t: Int, mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
     """The group of flat element `t` of the C-ordered array with lengths pi[dims_at ...]: its indices on the
     group axes, in C order."""
-    var rank = Int(pi[IW_RANK])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
     var rest = t
     var g = 0
     var gs = 1
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var d = Int(pi[dims_at + a])
+        var d = Int(pi[unsafe_offset=dims_at + a])
         var q = rest % d
         rest = rest // d
         if (mask >> a) & 1 == 1:
@@ -1101,14 +1101,14 @@ def img_group_of(t: Int, mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
 @always_inline
 def img_group_flat(g: Int, j: Int, mask: Int, pi: ImgI32Ptr, dims_at: Int) -> Int:
     """The flat index of the j-th element (the non-group axes in C order) of group g."""
-    var rank = Int(pi[IW_RANK])
+    var rank = Int(pi[unsafe_offset=IW_RANK])
     var rg = g
     var rj = j
     var off = 0
     var stride = 1
     var a = rank - 1
     while a >= 0:  # small-loop(rank <= IMG_MAX_RANK)
-        var d = Int(pi[dims_at + a])
+        var d = Int(pi[unsafe_offset=dims_at + a])
         var q: Int
         if (mask >> a) & 1 == 1:
             q = rg % d

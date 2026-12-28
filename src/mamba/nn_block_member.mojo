@@ -129,8 +129,9 @@ decode, over inline envelopes (Transformer) or the addresses built at open (Mamb
 upload or string per token beyond the door's own call. The kernels are the families' own (parallel
 inside; GPU only on a GPU column, the host loops here are driver loops over tokens of a decode call).
 """
+from std.memory.alloc import unsafe_alloc
 from std.math import isfinite, inf
-from std.memory import bitcast, unsafe_memcpy, alloc
+from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
@@ -270,9 +271,9 @@ comptime NNB_PROFILE_FP32 = 2
 #: session_info's six counters: export blocks FAMILY + 68 .. 73 (int64 1 x 1; absent: no prefill session).
 comptime NNB_BLOCK_INFO = 68
 #: The GPU Mamba resident sessions, held by address in a session's `resident` word.
-comptime _M1P = UnsafePointer[Mamba1DecodeSession, MutUntrackedOrigin]
-comptime _M2P = UnsafePointer[Mamba2DecodeSession, MutUntrackedOrigin]
-comptime _M3P = UnsafePointer[Mamba3DecodeSession, MutUntrackedOrigin]
+comptime _M1P = Pointer[Mamba1DecodeSession, MutUntrackedOrigin]
+comptime _M2P = Pointer[Mamba2DecodeSession, MutUntrackedOrigin]
+comptime _M3P = Pointer[Mamba3DecodeSession, MutUntrackedOrigin]
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -557,7 +558,7 @@ struct _Options(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def whole(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
@@ -598,22 +599,22 @@ def _array_at(call: _CallPtr, i: Int) -> MemberMatrix:
     # extents, cols = the last extent (a rank-0 array 1 x 1)
     if i < 0 or i >= call[].array_count or call[].arrays == 0:
         return MemberMatrix()
-    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[i]
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if data == 0:
         return MemberMatrix()
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[i]) if (
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) if (
         call[].array_ranks != 0) else 0
-    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[i]) if (
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if (
         call[].array_dtypes != 0) else MEMBER_F32
     var rows = 1
     var cols = 1
     if rank > 0 and call[].array_shapes != 0:
-        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[i]
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[unsafe_offset=i]
         if at != 0:
             var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
             for k in range(rank - 1):  # small-loop(the leading extents of one array)
-                rows *= Int(shape[k])
-            cols = Int(shape[rank - 1])
+                rows *= Int(shape[unsafe_offset=k])
+            cols = Int(shape[unsafe_offset=rank - 1])
     return MemberMatrix(data, rows, cols, dtype & 255)
 
 
@@ -1433,7 +1434,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
         # fixed15_v1 (bindings/neural_block_public_door.mojo `_neural_plain` :1110 takes no fresh route for a block
         # with planes): a zero state for this call's B and L (`_neural_allocate(b, l)`), then the carried call
         var zero = _new_state(blk, b, l)
-        var zp = _SlotPtr(unsafe_from_address=Int(UnsafePointer(to=zero)))
+        var zp = _SlotPtr(unsafe_from_address=Int(Pointer(to=zero)))
         var addresses = List[Int]()
         var words = List[Int]()
         var floats = List[Float64]()
@@ -1506,7 +1507,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
         var addresses = List[Int]()
         var words = List[Int]()
         var floats = List[Float64]()
-        _carried_lists(blk, blk, _SlotPtr(unsafe_from_address=Int(UnsafePointer(to=zero))), x, y, b, l, False,
+        _carried_lists(blk, blk, _SlotPtr(unsafe_from_address=Int(Pointer(to=zero))), x, y, b, l, False,
                        addresses, words, floats)
         _ = entry_ref_call(_mamba_state_entry(), _M_STATE_FORWARD + 2 * kind, addresses, words, floats)
         _ = len(zero.pieces)  # the pieces are read by address above
@@ -1588,7 +1589,7 @@ def _forward(blk: _SlotPtr, call: _CallPtr, step: Bool) raises:
         _fresh(blk, Int(padded.unsafe_ptr()), Int(output.unsafe_ptr()), x.b, x.l)
         var target = _F32P(unsafe_from_address=y)
         for i in range(n):  # small-loop(zero the output once; the prefixes are copied below)
-            target[i] = 0.0
+            target[unsafe_offset=i] = 0.0
         neural_copy_row_prefixes(y, Int(output.unsafe_ptr()), sizes, x.b, x.l, d)
         _ = len(padded)
         _ = len(output)
@@ -1966,38 +1967,38 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
         if kind == NNB_MAMBA1:
             if st[].profile_id != 1:
                 raise Error("Mamba1 resident decode requires the binding's supported profile")
-            var box = alloc[Mamba1DecodeSession](1)
+            var box = unsafe_alloc[Mamba1DecodeSession](1)
             box.unsafe_write(Mamba1DecodeSession())
             box[].usable = False
             try:
                 _m1_session_open_run(box[], a, b, d, 0)
             except problem:
                 box.unsafe_deinit_pointee()
-                box.free()
+                box.unsafe_free()
                 raise problem^
             box[].usable = True
             session.resident = Int(box)
         elif kind == NNB_MAMBA2:
-            var box = alloc[Mamba2DecodeSession](1)
+            var box = unsafe_alloc[Mamba2DecodeSession](1)
             box.unsafe_write(Mamba2DecodeSession())
             box[].usable = False
             try:
                 _m2_session_open_run(box[], a, b, d, st[].buffered, Float32(blk[].dt_lo), Float32(blk[].dt_hi))
             except problem:
                 box.unsafe_deinit_pointee()
-                box.free()
+                box.unsafe_free()
                 raise problem^
             box[].usable = True
             session.resident = Int(box)
         else:
-            var box = alloc[Mamba3DecodeSession](1)
+            var box = unsafe_alloc[Mamba3DecodeSession](1)
             box.unsafe_write(Mamba3DecodeSession())
             box[].usable = False
             try:
                 _m3_session_open_run(box[], a, b, d, st[].buffered, 1 if st[].pending else 0)
             except problem:
                 box.unsafe_deinit_pointee()
-                box.free()
+                box.unsafe_free()
                 raise problem^
             box[].usable = True
             session.resident = Int(box)
@@ -2037,7 +2038,7 @@ def _resident_release_words(kind: Int, resident: Int, pin: Int):
             except:
                 pass
             box.unsafe_deinit_pointee()
-            box.free()
+            box.unsafe_free()
         elif kind == NNB_MAMBA2:
             var box = _M2P(unsafe_from_address=resident)
             try:
@@ -2045,7 +2046,7 @@ def _resident_release_words(kind: Int, resident: Int, pin: Int):
             except:
                 pass
             box.unsafe_deinit_pointee()
-            box.free()
+            box.unsafe_free()
         else:
             var box = _M3P(unsafe_from_address=resident)
             try:
@@ -2053,7 +2054,7 @@ def _resident_release_words(kind: Int, resident: Int, pin: Int):
             except:
                 pass
             box.unsafe_deinit_pointee()
-            box.free()
+            box.unsafe_free()
     else:
         _ = kind
         _ = resident
@@ -2294,10 +2295,10 @@ def _session_decode(s: _SlotPtr, call: _CallPtr) raises:
                 _session_step_once(s, x.data + t * d * 4, y + t * d * 4)
                 continue
             for r in range(x.b):  # small-loop(the batch rows of one token)
-                unsafe_memcpy(dest=xs + r * d, src=source + (r * x.l + t) * d, count=d)
+                unsafe_memcpy(dest=xs.unsafe_offset(r * d), src=source.unsafe_offset((r * x.l + t) * d), count=d)
             _session_step_once(s, Int(xs), Int(ys))
             for r in range(x.b):  # small-loop(the batch rows of one token)
-                unsafe_memcpy(dest=target + (r * x.l + t) * d, src=ys + r * d, count=d)
+                unsafe_memcpy(dest=target.unsafe_offset((r * x.l + t) * d), src=ys.unsafe_offset(r * d), count=d)
     else:
         _resident_run(s, x.data, y, x.l, NNB_S_DECODE)
 
@@ -2436,9 +2437,9 @@ def _cache_view(st: _SlotPtr, which: Int):
     var first = min(held, window - start)
     for head in range(b * kv):  # small-loop(the cache's (batch, kv head) rings: byte-preserving copy)
         if first != 0:
-            unsafe_memcpy(dest=dst + head * held * hd, src=src + (head * window + start) * hd, count=first * hd)
+            unsafe_memcpy(dest=dst.unsafe_offset(head * held * hd), src=src.unsafe_offset((head * window + start) * hd), count=first * hd)
         if held > first:
-            unsafe_memcpy(dest=dst + (head * held + first) * hd, src=src + head * window * hd,
+            unsafe_memcpy(dest=dst.unsafe_offset((head * held + first) * hd), src=src.unsafe_offset(head * window * hd),
                           count=(held - first) * hd)
 
 
@@ -2463,10 +2464,10 @@ def _lent_matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> Tuple[
     one word. For an NN_BLOCK state the lent buffer is the caller's FLOAT32 array (the state's own dtype), read and
     written in place by every call (lane parity-large-b; the C side's float32 lending is WIRING). Once per piece."""
     var w = _F64P(unsafe_from_address=words)
-    var n = Int(w[k + 1]) * Int(w[k + 2])
+    var n = Int(w[unsafe_offset=k + 1]) * Int(w[unsafe_offset=k + 2])
     if tail + MEMBER_LENT_TAIL_WORDS > count:
         raise Error("member ABI: an NN_BLOCK state's array words are short")
-    var address = Int(bitcast[DType.int64](w[tail]))
+    var address = Int(bitcast[DType.int64](w[unsafe_offset=tail]))
     tail += MEMBER_LENT_TAIL_WORDS
     if address == 0 or n < 1:
         raise Error("member ABI: an NN_BLOCK state's lent array has no buffer")
@@ -2477,11 +2478,11 @@ def _matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> List[Float3
     """A matrix_words array at word k (given, rows, cols) whose elements are packed from word `tail`; `tail` moves
     past them. Not given: empty. A LENT one is `_lent_matrix`'s (the caller tests the given word first)."""
     var w = _F64P(unsafe_from_address=words)
-    if k + 2 >= count or w[k] == 0.0:
+    if k + 2 >= count or w[unsafe_offset=k] == 0.0:
         return List[Float32]()
-    if w[k] != 1.0 and w[k] != 1.0 + MEMBER_GIVEN_FLAT:
+    if w[unsafe_offset=k] != 1.0 and w[unsafe_offset=k] != 1.0 + MEMBER_GIVEN_FLAT:
         raise Error("member ABI: an NN_BLOCK state's array word " + String(k) + " is neither given nor lent")
-    var n = Int(w[k + 1]) * Int(w[k + 2])
+    var n = Int(w[unsafe_offset=k + 1]) * Int(w[unsafe_offset=k + 2])
     if tail + member_words_f32_slots(n) > count:
         raise Error("member ABI: an NN_BLOCK state's array words are short")
     var values = member_words_take_f32(words, tail, n)
@@ -2505,12 +2506,12 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
     var arrays = len(_piece_names(block))
     var tail = first + 3 * arrays
     if first + 1 < count:
-        st.given_rows = Int(w[first + 1])  # (lane wiring-rows, G11 W7) the first piece's leading extent as given
+        st.given_rows = Int(w[unsafe_offset=first + 1])  # (lane wiring-rows, G11 W7) the first piece's leading extent as given
     for i in range(arrays):  # small-loop(a state's pieces, once per construction)
         var k = first + 3 * i
-        if k + 2 < count and w[k] > MEMBER_GIVEN_FLAT:
+        if k + 2 < count and w[unsafe_offset=k] > MEMBER_GIVEN_FLAT:
             st.given_flat |= 1 << i  # (lane leftovers-b) given as a vector: answered flat, as given
-        if k + 2 < count and (w[k] == MEMBER_LENT_GIVEN or w[k] == MEMBER_LENT_GIVEN + MEMBER_GIVEN_FLAT):
+        if k + 2 < count and (w[unsafe_offset=k] == MEMBER_LENT_GIVEN or w[unsafe_offset=k] == MEMBER_LENT_GIVEN + MEMBER_GIVEN_FLAT):
             # the caller's float32 buffer, kept as the piece itself (origin/main's in-place state): no copy
             var lent = _lent_matrix(words, count, k, tail)
             if len(st.lent) == 0:
@@ -2525,22 +2526,22 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
             raise _missing(nn_block_kind_name(kind) + ".__init__", _piece_names(block)[i])
         st.pieces.append(piece^)
     if block == NNB_MAMBA1:
-        st.profile_id = Int(w[1])
-        st.position = Int(w[2])
+        st.profile_id = Int(w[unsafe_offset=1])
+        st.position = Int(w[unsafe_offset=2])
         if st.profile_id != 1:
             raise Error("CausalLM: incompatible or failed Mamba1 state")
     elif block == NNB_MAMBA2:
-        st.buffered = Int(w[1])
+        st.buffered = Int(w[unsafe_offset=1])
     elif block == NNB_MAMBA3:
-        st.buffered = Int(w[1])
-        st.pending = w[2] != 0.0
+        st.buffered = Int(w[unsafe_offset=1])
+        st.pending = w[unsafe_offset=2] != 0.0
     else:
-        st.batch = Int(w[1])
-        st.n_kv_heads = Int(w[2])
-        st.head_dim = Int(w[3])
-        st.max_tokens = Int(w[4])
-        st.cached = Int(w[5])
-        st.window = Int(w[6])
+        st.batch = Int(w[unsafe_offset=1])
+        st.n_kv_heads = Int(w[unsafe_offset=2])
+        st.head_dim = Int(w[unsafe_offset=3])
+        st.max_tokens = Int(w[unsafe_offset=4])
+        st.cached = Int(w[unsafe_offset=5])
+        st.window = Int(w[unsafe_offset=6])
         if (st.batch < 1 or st.n_kv_heads < 1 or st.head_dim < 1 or st.max_tokens < 1 or st.cached < 0
                 or st.cached > st.max_tokens or st.window < 0):
             raise Error("TransformerState dimensions/cached_tokens/window are invalid")
@@ -2568,7 +2569,7 @@ def _new(call: _CallPtr) raises:
     var words = call[].params
     var count = call[].param_count
     var w = _F64P(unsafe_from_address=words)
-    var kind = Int(w[0])
+    var kind = Int(w[unsafe_offset=0])
     if kind < 0 or kind >= NNB_KINDS:
         raise Error("member ABI: unknown NN_BLOCK member kind " + String(kind))
     if (call[].flags & MEMBER_NEW_BLANK) != 0:
@@ -2598,17 +2599,17 @@ def _new(call: _CallPtr) raises:
     var blk = NNBlockSlot()
     blk.kind = kind
     if kind == NNB_MAMBA2:
-        var given = count > 3 and w[3] != 0.0
-        blk.dt_lo = w[1] if given else 0.0
-        blk.dt_hi = w[2] if given else inf[DType.float64]()
+        var given = count > 3 and w[unsafe_offset=3] != 0.0
+        blk.dt_lo = w[unsafe_offset=1] if given else 0.0
+        blk.dt_hi = w[unsafe_offset=2] if given else inf[DType.float64]()
     if kind == NNB_TRANSFORMER:
         if count < 22:
             raise Error("member ABI: a TransformerBlock takes 22 NEW words")
         # words 22 .. 26 (rope_scaling) are packed by its hook; an older pack without them reads as None
         blk.config = List[Float64](length=NNB_TRANSFORMER_WORDS, fill=0.0)
         for i in range(min(count, NNB_TRANSFORMER_WORDS)):  # small-loop(the configuration words)
-            blk.config[i] = w[i]
-        if Int(w[1]) < 1:
+            blk.config[i] = w[unsafe_offset=i]
+        if Int(w[unsafe_offset=1]) < 1:
             raise Error("CausalLM: n_heads must be positive")
     call[].state = _mint(blk^)
 
@@ -3004,9 +3005,9 @@ def _set_state_fields(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("RuntimeError: mojolearn core: TransformerState is held by an open decode session; close the "
                     + "session first")
     var w = _F64P(unsafe_from_address=call[].x.data)
-    var batch = Int(w[0])
-    var cached = Int(w[5])
-    var window = Int(w[9])
+    var batch = Int(w[unsafe_offset=0])
+    var cached = Int(w[unsafe_offset=5])
+    var window = Int(w[unsafe_offset=9])
     var held = min(slot[].piece_len(0), slot[].piece_len(1))
     var per_row = slot[].n_kv_heads * slot[].head_dim
     var capacity = window if window > 0 else slot[].max_tokens

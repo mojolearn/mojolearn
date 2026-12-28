@@ -79,7 +79,7 @@ def logistic_publish_coefficients(layout: LogisticFitLayout, weights: Int,
             var target = at // features
             var feature = at - target * features
             while at < min(end, count):
-                coefficient_words[at] = source[target + targets * feature]
+                coefficient_words[unsafe_offset=at] = source[unsafe_offset=target + targets * feature]
                 at += 1
                 feature += 1
                 if feature == features:
@@ -87,7 +87,7 @@ def logistic_publish_coefficients(layout: LogisticFitLayout, weights: Int,
                     target += 1
         while at < end:
             var target = at - count
-            intercept_words[target] = source[target + count] if intercept else UInt32(0)
+            intercept_words[unsafe_offset=target] = source[unsafe_offset=target + count] if intercept else UInt32(0)
             at += 1
 
     host_parallelize(task, tasks)

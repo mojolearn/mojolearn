@@ -240,7 +240,7 @@ def optimizer_worker_round(mut ow: OptimizerWorker, quotients: Int, losses: List
         raise Error("CrossVendorMismatch: summed gradient has the wrong size")
     var source = Int(w.payload.unsafe_ptr())
     var named = transport_header_find(head, w.head_bytes, "total_sha256")
-    if named[0] >= 0 and Int(_U8P(unsafe_from_address=head)[named[0]]) != 110:
+    if named[0] >= 0 and Int(_U8P(unsafe_from_address=head)[unsafe_offset=named[0]]) != 110:
         var expected = String("")
         try:
             expected = transport_header_text(head, w.head_bytes, "total_sha256")

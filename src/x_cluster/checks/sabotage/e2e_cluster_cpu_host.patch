@@ -11,7 +11,7 @@ index 735007f888..2c4a5aaa51 100644
 +                var p = p1 - 1 - pp_
                  var av = ap.unsafe_load(p * m + i) if tn else ap.unsafe_load(i * k + p)
                  var aa = SIMD[DType.float32, GEMM_W](ftz(av))
-                 var bv = ftz_v[GEMM_W]((bp + p * n + j0).load[width=GEMM_W]())
+                 var bv = ftz_v[GEMM_W]((bp.unsafe_offset(p * n).unsafe_offset(j0)).unsafe_load[width=GEMM_W]())
 diff --git a/cluster/host/kmeans_oracle.mojo b/cluster/host/kmeans_oracle.mojo
 index 38dcde1e05..ce923f8fc6 100644
 --- a/cluster/host/kmeans_oracle.mojo
@@ -24,7 +24,7 @@ index 38dcde1e05..ce923f8fc6 100644
 +    for pp_ in range(d):
 +        var p = d - 1 - pp_
          var xv = SIMD[DType.float32, W](ftz(xp.unsafe_load(row * d + p)))
-         var cv = (ctp + p * k + col0).load[width=W]()
+         var cv = (ctp.unsafe_offset(p * k).unsafe_offset(col0)).unsafe_load[width=W]()
          acc = ftz_v[W](mul_add_v[W](xv, cv, acc))
 @@ -523,7 +524,8 @@ def host_cell_dot(
  ) -> Float32:
@@ -47,7 +47,7 @@ index 51756d77cc..98c9780a5d 100644
 -    for f in range(d):
 +    for ff_ in range(d):
 +        var f = d - 1 - ff_
-         var diff = ftz_v[EPS_W](SIMD[DType.float32, EPS_W](q.unsafe_load(f)) - (xt + f * mp + pos0).load[width=EPS_W]())
+         var diff = ftz_v[EPS_W](SIMD[DType.float32, EPS_W](q.unsafe_load(f)) - (xt.unsafe_offset(f * mp).unsafe_offset(pos0)).unsafe_load[width=EPS_W]())
          acc = ftz_v[EPS_W](mul_add_v[EPS_W](diff,diff,acc))
      return acc
 @@ -421,7 +422,8 @@ def host_brute_eps_row(
@@ -58,7 +58,7 @@ index 51756d77cc..98c9780a5d 100644
 +            for kk_ in range(n_cols):
 +                var k = n_cols - 1 - kk_
                  var qv = SIMD[DType.float32, EPS_W](x[x_base + k])
-                 var diff = ftz_v[EPS_W](qv - (xtp + k * mp + j0).load[width=EPS_W]())
+                 var diff = ftz_v[EPS_W](qv - (xtp.unsafe_offset(k * mp).unsafe_offset(j0)).unsafe_load[width=EPS_W]())
                  if metric == DBSCAN_METRIC_L1:
 diff --git a/hierarchy/host/linkage_host.mojo b/hierarchy/host/linkage_host.mojo
 index e55b7449f3..a44b506af6 100644
@@ -72,11 +72,11 @@ index e55b7449f3..a44b506af6 100644
 +                    for ff in range(d):
 +                        var f = d - 1 - ff
                          var q = SIMD[DType.float32, PRIM_W](crp.unsafe_load(f))
-                         acc = ftz_v[PRIM_W](mul_add_v[PRIM_W](q, (xtp + f * m + v).load[width=PRIM_W](), acc))
+                         acc = ftz_v[PRIM_W](mul_add_v[PRIM_W](q, (xtp.unsafe_offset(f * m).unsafe_offset(v)).unsafe_load[width=PRIM_W](), acc))
                      comptime for l in range(PRIM_W):
 @@ -144,7 +145,8 @@ def host_prim_mst(x: List[Float32], m: Int, d: Int, is_sqrt: Bool) -> LinkageHos
                  else:
-                     if itp[v] == UInt8(0):
+                     if itp[unsafe_offset=v] == UInt8(0):
                          var acc = Float32(0.0)
 -                        for f in range(d):
 +                        for ff in range(d):
@@ -94,8 +94,8 @@ index 05de8d8fb3..e148d59757 100644
 -    for f in range(d):
 +    for ff_ in range(d):
 +        var f = d - 1 - ff_
-         var av = SIMD[DType.float32, DIST_W](ftz(pa[i * d + f]))
-         acc = l2_unexp_core_v[DIST_W](acc, av, (btp + f * mp + j0).load[width=DIST_W]())
+         var av = SIMD[DType.float32, DIST_W](ftz(pa[unsafe_offset=i * d + f]))
+         acc = l2_unexp_core_v[DIST_W](acc, av, (btp.unsafe_offset(f * mp).unsafe_offset(j0)).unsafe_load[width=DIST_W]())
      return acc
 @@ -378,7 +379,8 @@ struct HostOps(ClusterOps):
              comptime for l in range(AP_W):
@@ -104,7 +104,7 @@ index 05de8d8fb3..e148d59757 100644
 -            for i in range(n):
 +            for ii_ in range(n):
 +                var i = n - 1 - ii_
-                 var v = (pr + i * n + k0).load[width=AP_W]()
+                 var v = (pr.unsafe_offset(i * n).unsafe_offset(k0)).unsafe_load[width=AP_W]()
                  var diag = kidx.eq(SIMD[DType.int64, AP_W](Int64(i)))
                  var rp = (diag | v.gt(zero)).select(v, zero)
 @@ -499,7 +501,8 @@ struct HostOps(ClusterOps):
@@ -114,6 +114,6 @@ index 05de8d8fb3..e148d59757 100644
 -                    for a in range(j + 1):
 +                    for aa_ in range(j + 1):
 +                        var a = j - aa_
-                         var pv = SIMD[DType.float32, GAUSS_W](pp[k * d * d + a * d + j])
-                         y = ftz_v[GAUSS_W](y + ftz_v[GAUSS_W](mul_v[GAUSS_W](diff[a], pv)))
+                         var pv = SIMD[DType.float32, GAUSS_W](pp[unsafe_offset=k * d * d + a * d + j])
+                         y = ftz_v[GAUSS_W](y + ftz_v[GAUSS_W](mul_v[GAUSS_W](diff[unsafe_offset=a], pv)))
                      acc = ftz_v[GAUSS_W](acc + ftz_v[GAUSS_W](mul_v[GAUSS_W](y, y)))

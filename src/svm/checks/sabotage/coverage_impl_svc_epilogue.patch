@@ -17,10 +17,10 @@
      var ctx = _family_ctx()
      var src = DevicePlatt(ctx, dec_addr, labels_addr, count)
      var r = platt_solve(src, count)
--    op[0] = r[0]
--    op[1] = r[1]
-+    op[0] = _cov_f64b(r[0])  # SABOTAGE coverage: (A, B) one ulp off
-+    op[1] = _cov_f64b(r[1])
+-    op[unsafe_offset=0] = r[0]
+-    op[unsafe_offset=1] = r[1]
++    op[unsafe_offset=0] = _cov_f64b(r[0])  # SABOTAGE coverage: (A, B) one ulp off
++    op[unsafe_offset=1] = _cov_f64b(r[1])
      _ = src^
      _ = ctx^
  

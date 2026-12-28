@@ -22,5 +22,5 @@ diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
 +            # SABOTAGE w699c-arima-log-2pi (lane w699c): the likelihood without log 2 pi (the host column)
 +            var inner = ftz(b_ll_s2)
              var tot = ftz(identical_mul_add(n_obs_ll_f, inner, b_sum_logFs))
-             loglike_p[bid] = ftz(Float32(-0.5) * tot)
-             info1_p[bid] = info
+             loglike_p[unsafe_offset=bid] = ftz(Float32(-0.5) * tot)
+             info1_p[unsafe_offset=bid] = info

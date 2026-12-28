@@ -27,6 +27,6 @@ def xl_kfold_ids_f32_run(dst: Int, n: Int, folds: Int):
         var end = min(begin + chunk, n)
         for i in range(begin, end):
             var fold = i // (q + 1) if i < edge else r + (i - edge) // q
-            target[i] = Float32(fold)
+            target[unsafe_offset=i] = Float32(fold)
 
     host_parallelize(task, tasks)

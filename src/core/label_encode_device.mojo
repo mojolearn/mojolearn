@@ -143,14 +143,14 @@ def device_unique_inverse_resident(
     frs_exclusive_scan(ctx, d_scan, n, d_bsum)
     ctx.enqueue_function[_emit_kernel](
         d_src.unsafe_ptr(), d_row.unsafe_ptr(), d_flag.unsafe_ptr(), d_scan.unsafe_ptr(), Int32(n),
-        d_codes.unsafe_ptr(), d_classes.unsafe_ptr(), d_status.unsafe_ptr() + 1,
+        d_codes.unsafe_ptr(), d_classes.unsafe_ptr(), d_status.unsafe_ptr().unsafe_offset(1),
         grid_dim=_blocks(n), block_dim=_TPB,
     )
     var h_status = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=h_status.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
-    var nan = h_status.unsafe_ptr()[0] != Int32(0)
-    var k = Int(h_status.unsafe_ptr()[1])
+    var nan = h_status.unsafe_ptr()[unsafe_offset=0] != Int32(0)
+    var k = Int(h_status.unsafe_ptr()[unsafe_offset=1])
     _ = h_status^
     _ = d_lo^
     _ = d_hi^

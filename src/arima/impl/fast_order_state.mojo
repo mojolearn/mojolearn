@@ -211,7 +211,7 @@ struct OrderOptimizer(Movable):
         ctx.enqueue_copy(dst_ptr=self.flag_host.unsafe_ptr(), src_buf=self.any_active)
 
     def running(self) -> Bool:
-        return self.rounds < self.max_rounds and self.flag_host.unsafe_ptr()[0] != 0
+        return self.rounds < self.max_rounds and self.flag_host.unsafe_ptr()[unsafe_offset=0] != 0
 
     def evaluate(mut self, ctx: DeviceContext, mut ews: FastEvalWS) raises:
         ews.eval(ctx, self.order, self.h, self.scale, self.cand,

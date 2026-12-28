@@ -42,12 +42,12 @@ index dc02ce717b..3561e30ca5 100644
  
  def _apply_min_weight_fraction(
 @@ -227,7 +237,7 @@ def rf_host_export_into(
-         op[t] = model.offsets[t]
+         op[unsafe_offset=t] = model.offsets[t]
      for i in range(model.n_nodes()):
-         cp[i] = model.colid[i]
--        tp[i] = model.quesval[i]
-+        tp[i] = _cov_sab_f32(model.quesval[i])
-         lp[i] = model.left_child[i]
+         cp[unsafe_offset=i] = model.colid[i]
+-        tp[unsafe_offset=i] = model.quesval[i]
++        tp[unsafe_offset=i] = _cov_sab_f32(model.quesval[i])
+         lp[unsafe_offset=i] = model.left_child[i]
          if gains_addr != 0:
              # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
 @@ -258,6 +268,9 @@ def rf_host_export_into(

@@ -6,8 +6,8 @@ index bbdf17a318..fe665fafbf 100644
      var l = Int(l0) + _tid()
      if l >= Int(l1):
          return
--    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[l]), False)
-+    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 2, levels[l]), False) # SABOTAGE conformal-device-class-q (lane cov-nf-c-gpu-conformal): the device class quantile ranks over m + 2
+-    q[unsafe_offset=l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[unsafe_offset=l]), False)
++    q[unsafe_offset=l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 2, levels[unsafe_offset=l]), False) # SABOTAGE conformal-device-class-q (lane cov-nf-c-gpu-conformal): the device class quantile ranks over m + 2
  
  
  def k_class_sets(proba: UP, n: Int32, k_classes: Int32, kind: Int32, last: Int32, lam: UInt64, randomized: Int32,

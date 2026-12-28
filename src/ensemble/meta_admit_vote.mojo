@@ -815,7 +815,7 @@ def meta_classes_as(known: MemberLabels, mut fit: MetaAdmitFit, mut scored: Memb
     def recode(t: Int) {imm place, imm codes, imm chunk, imm n}:
         var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
         for i in range(t * chunk, min((t + 1) * chunk, n)):
-            at[i] = place[Int(at[i])]
+            at[unsafe_offset=i] = place[Int(at[unsafe_offset=i])]
 
     host_parallelize(recode, tasks)
     _ = len(fit.codes)  # written through its address above (AGENTS.md part 6)

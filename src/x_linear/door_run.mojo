@@ -139,12 +139,12 @@ def xl_run_status_refuse(word_addr: Int, est: String) raises:
     """Refuse a non-finite X a decision entry found in its status word
     (0: no deferred word)."""
     if word_addr != 0:
-        admitted_finite_refuse(Int(_I32P(unsafe_from_address=word_addr)[0]), est)
+        admitted_finite_refuse(Int(_I32P(unsafe_from_address=word_addr)[unsafe_offset=0]), est)
 
 
 def xl_run_word(addr: Int, index: Int) -> Float32:
     """The float32 word `index` of a result vector."""
-    return _F32P(unsafe_from_address=addr)[index]
+    return _F32P(unsafe_from_address=addr)[unsafe_offset=index]
 
 
 def xl_run_copy(dst: Int, src: Int, offset: Int, count: Int):
@@ -192,8 +192,8 @@ def xl_run_block(dst: Int, coef: Int, intercept: Int, k: Int, d: Int):
     var cp = _F32P(unsafe_from_address=coef)
     var bp = _F32P(unsafe_from_address=intercept)
     for j in range(k):  # driver-loop: over the fitted classes' coefficient rows (model structure)
-        unsafe_memcpy(dest=o + j * (d + 1), src=cp + j * d, count=d)
-        unsafe_memcpy(dest=o + j * (d + 1) + d, src=bp + j, count=1)
+        unsafe_memcpy(dest=o.unsafe_offset(j * (d + 1)), src=cp.unsafe_offset(j * d), count=d)
+        unsafe_memcpy(dest=o.unsafe_offset(j * (d + 1)).unsafe_offset(d), src=bp.unsafe_offset(j), count=1)
 
 
 def xl_seed_halves(lo: Int, hi: Int) -> Tuple[Int, Int]:
@@ -279,11 +279,11 @@ def xl_sgd_class_floats(mut fp: List[Float64], class_weight: Int, n_classes: Int
     classes; the k positive weights then k ones for more."""
     var cwp = _F32P(unsafe_from_address=class_weight)
     if n_classes == 2:
-        fp.append(Float64(cwp[1]))
-        fp.append(Float64(cwp[0]))
+        fp.append(Float64(cwp[unsafe_offset=1]))
+        fp.append(Float64(cwp[unsafe_offset=0]))
     else:
         for c in range(n_classes):  # driver-loop: over the classes' positive weights (model structure)
-            fp.append(Float64(cwp[c]))
+            fp.append(Float64(cwp[unsafe_offset=c]))
         for c in range(n_classes):  # driver-loop: over the classes' negative weights (model structure)
             fp.append(1.0)
 
@@ -614,8 +614,8 @@ def xl_ard_kept_run(lambdas: Int, d: Int, threshold: Float64, dst: Int) -> Int:
     var thr = Float32(threshold)
     var dk = 0
     for j in range(d):  # driver-loop: over the fitted features (model structure, one compare each)
-        if lam[j] < thr:
-            out[dk] = Int32(j)
+        if lam[unsafe_offset=j] < thr:
+            out[unsafe_offset=dk] = Int32(j)
             dk += 1
     return dk
 
@@ -994,7 +994,7 @@ def xl_ridge_target_columns(y: Int, n: Int, targets: Int, dst: Int):
     def rows(worker: Int) {imm source, imm target, imm chunk, imm n, imm targets}:
         for i in range(worker * chunk, min(n, (worker + 1) * chunk)):
             for t in range(targets):
-                target[t * n + i] = source[i * targets + t]
+                target[unsafe_offset=t * n + i] = source[unsafe_offset=i * targets + t]
 
     host_parallelize(rows, tasks)
 
@@ -1147,18 +1147,18 @@ def xl_ridge_cv_fold_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRequest, es
         admitted_weights_run(w_train, w_train, fold.n_train, False)
     for i in range(len(request.alphas)):  # driver-loop: over the alpha grid (serial by nature: see the banner)
         for j in range(words):  # small-loop(the d + 5 result words of one fit)
-            fit[j] = Float32(0)
+            fit[unsafe_offset=j] = Float32(0)
         var one: List[Float64] = [request.alphas[i]]
         _xl_ridge_run(request.entry, fold.x_train, fold.n_train, d, fold.y_train, request.weighted,
                       request.fit_intercept, one, fold.fit)
         if xl_ridge_singular(fold.fit, d, 1):
             return i
-        _I32P(unsafe_from_address=fold.status)[0] = Int32(0)
+        _I32P(unsafe_from_address=fold.status)[unsafe_offset=0] = Int32(0)
         var addresses: List[Int] = [fold.x_test, fold.fit, fold.sides[0].response()]
         var ints: List[Int] = [fold.n_test, d, 1, LINK_IDENTITY, fold.status]
         _ = native_descriptor_call(request.entry, XL_OP_DECISION, addresses, ints, List[Float64]())
         xl_run_status_refuse(fold.status, est)
-        table[i * request.k + fold.column] = xl_r2_side_run(request.r2, request.helpers, fold.sides[0], i == 0)
+        table[unsafe_offset=i * request.k + fold.column] = xl_r2_side_run(request.r2, request.helpers, fold.sides[0], i == 0)
     return -1
 
 
@@ -1181,7 +1181,7 @@ def _xl_ridge_cv_fold_targets_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRe
     var block_at = Int(block.unsafe_ptr())
     for i in range(len(request.alphas)):  # driver-loop: over the alpha grid (serial by nature: see the banner)
         for j in range(words):  # small-loop(the T d + T + 4 result words of one fit)
-            fit[j] = Float32(0)
+            fit[unsafe_offset=j] = Float32(0)
         var one: List[Float64] = [request.alphas[i]]
         _xl_ridge_run(request.entry, fold.x_train, fold.n_train, d, fold.y_train, request.weighted,
                       request.fit_intercept, one, fold.fit, RIDGE_LOO_NONE, t_n)
@@ -1190,13 +1190,13 @@ def _xl_ridge_cv_fold_targets_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRe
         xl_run_block(block_at, fold.fit, fold.fit + 4 * t_n * d, t_n, d)
         var total = Float64(0.0)
         for t in range(t_n):  # driver-loop: over the targets (each one prediction and one R^2 on the device)
-            _I32P(unsafe_from_address=fold.status)[0] = Int32(0)
+            _I32P(unsafe_from_address=fold.status)[unsafe_offset=0] = Int32(0)
             var addresses: List[Int] = [fold.x_test, block_at + 4 * t * (d + 1), fold.sides[t].response()]
             var ints: List[Int] = [fold.n_test, d, 1, LINK_IDENTITY, fold.status]
             _ = native_descriptor_call(request.entry, XL_OP_DECISION, addresses, ints, List[Float64]())
             xl_run_status_refuse(fold.status, est)
             total += xl_r2_side_run(request.r2, request.helpers, fold.sides[t], i == 0)
-        table[i * request.k + fold.column] = total / Float64(t_n)
+        table[unsafe_offset=i * request.k + fold.column] = total / Float64(t_n)
     _ = len(block)  # read through its address above
     return -1
 
@@ -1221,19 +1221,19 @@ def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, fold: XlRidgeFoldReq
     var block_at = Int(block.unsafe_ptr())
     for i in range(len(request.alphas)):  # driver-loop: over the alpha grid (serial by nature: see the banner)
         for j in range(words):  # small-loop(the T d + T + 4 result words of one fit)
-            fit[j] = Float32(0)
+            fit[unsafe_offset=j] = Float32(0)
         var one: List[Float64] = [request.alphas[i]]
         _xl_ridge_run(request.entry, fold.x_train, fold.n_train, d, fold.y_train, request.weighted,
                       request.fit_intercept, one, fold.fit, RIDGE_LOO_NONE, t_n)
         if xl_ridge_singular(fold.fit, d, 1, t_n):
             return i
         xl_run_block(block_at, fold.fit, fold.fit + 4 * t_n * d, t_n, d)
-        _I32P(unsafe_from_address=fold.status)[0] = Int32(0)
+        _I32P(unsafe_from_address=fold.status)[unsafe_offset=0] = Int32(0)
         var addresses: List[Int] = [fold.x_test, block_at, fold.sides[0].response()]
         var ints: List[Int] = [fold.n_test, d, t_n, LINK_IDENTITY, fold.status]
         _ = native_descriptor_call(request.entry, XL_OP_DECISION, addresses, ints, List[Float64]())
         xl_run_status_refuse(fold.status, est)
-        table[i * request.k + fold.column] = request.scorer[0].split_score(fold.sides[0], fold.column, i, notices)
+        table[unsafe_offset=i * request.k + fold.column] = request.scorer[0].split_score(fold.sides[0], fold.column, i, notices)
     _ = len(block)  # read through its address above
     return -1
 

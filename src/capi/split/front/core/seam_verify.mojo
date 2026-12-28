@@ -20,7 +20,7 @@ def seam_meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
     # lane seams (2026-12-10): asked of the PREP unit, the one that compiles the IterativeImputer owner (its store is a
     # process slot by name, so the steps read are the same); the meta unit no longer imports the owner (rule b)
     var steps = MetaIterImpSteps()
-    var addresses: List[Int] = [Int(UnsafePointer(to=steps))]
+    var addresses: List[Int] = [Int(Pointer(to=steps))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_PREP, SEAM_META_ITERIMP_STEPS, addresses, ints^)
     return steps^
@@ -30,7 +30,7 @@ def seam_meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
     """(lane iterimp-save) Once per loaded IterativeImputer with step states (core/member_meta_archive.mojo). Lane
     seams (merge, 2026-12-10): asked of the PREP unit, which compiles the owner, as the steps are."""
     var plan = MemberPlan()
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+    var addresses: List[Int] = [Int(Pointer(to=plan))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_PREP, SEAM_META_ITERIMP_NESTED_PLAN, addresses, ints^)
     return plan^
@@ -39,7 +39,7 @@ def seam_meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
 def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool) raises -> Int:
     var fd = 0
     var wait = timeout
-    var addresses: List[Int] = [Int(UnsafePointer(to=host)), Int(UnsafePointer(to=wait)), Int(UnsafePointer(to=fd))]
+    var addresses: List[Int] = [Int(Pointer(to=host)), Int(Pointer(to=wait)), Int(Pointer(to=fd))]
     var ints: List[Int] = [port, 1 if listening else 0]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_CROSS_SOCKET_OPEN, addresses, ints^)
     _ = host

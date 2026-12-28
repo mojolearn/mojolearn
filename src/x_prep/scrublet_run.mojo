@@ -56,25 +56,25 @@ def scrublet_mask_genes(mask: Int, genes_all: Int, dst: Int) -> Int:
         var hi = min(lo + chunk, genes_all)
         var c = 0
         for j in range(lo, hi):
-            if mp[j] != UInt8(0):
+            if mp[unsafe_offset=j] != UInt8(0):
                 c += 1
-        cp[t + 1] = c
+        cp[unsafe_offset=t + 1] = c
 
     host_parallelize(count, tasks)
     for t in range(tasks):  # driver-loop: over host tasks (the prefix of their counts)
-        cp[t + 1] = cp[t + 1] + cp[t]
+        cp[unsafe_offset=t + 1] = cp[unsafe_offset=t + 1] + cp[unsafe_offset=t]
 
     def write(t: Int) {imm mp, imm dp, imm cp, imm chunk, imm genes_all}:
         var lo = t * chunk
         var hi = min(lo + chunk, genes_all)
-        var at = cp[t]
+        var at = cp[unsafe_offset=t]
         for j in range(lo, hi):
-            if mp[j] != UInt8(0):
-                dp[at] = Int32(j)
+            if mp[unsafe_offset=j] != UInt8(0):
+                dp[unsafe_offset=at] = Int32(j)
                 at += 1
 
     host_parallelize(write, tasks)
-    var total = cp[tasks]
+    var total = cp[unsafe_offset=tasks]
     _ = counts^
     return total
 
@@ -89,7 +89,7 @@ def scrublet_every_gene(dst: Int, genes_all: Int):
         var lo = t * chunk
         var hi = min(lo + chunk, genes_all)
         for j in range(lo, hi):
-            dp[j] = Int32(j)
+            dp[unsafe_offset=j] = Int32(j)
 
     host_parallelize(fill, tasks)
 

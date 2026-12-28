@@ -211,12 +211,12 @@ def _dense(view: MemberMatrix, dtype: Int, what: String) raises:
 
 def _word_int(w: _F64P, lo: Int) -> Int:
     # Two 32-bit words back to the 64-bit integer (two's complement kept).
-    return Int(UInt64(Int(w[lo])) | (UInt64(Int(w[lo + 1])) << 32))
+    return Int(UInt64(Int(w[unsafe_offset=lo])) | (UInt64(Int(w[unsafe_offset=lo + 1])) << 32))
 
 
 def _features(slot: _SlotP) -> Int:
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    return Int(w[1]) * Int(w[2]) * Int(w[3])
+    return Int(w[unsafe_offset=1]) * Int(w[unsafe_offset=2]) * Int(w[unsafe_offset=3])
 
 
 def _images(slot: _SlotP, view: MemberMatrix) raises:
@@ -226,19 +226,19 @@ def _images(slot: _SlotP, view: MemberMatrix) raises:
     var features = _features(slot)
     if view.cols != features:
         raise Error("ValueError: images do not match the model input_shape")
-    if view.steps > 1 and view.steps != Int(w[1]):
+    if view.steps > 1 and view.steps != Int(w[unsafe_offset=1]):
         raise Error("ValueError: a CNNClassifier member reads a row as C x (H*W): x.steps is C")
 
 
 def _layout(slot: _SlotP, classes: Int) -> CnnClfLayout:
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    return cnnclf_run_layout(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]), slot[].channels,
+    return cnnclf_run_layout(Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), slot[].channels,
                              classes, _word_int(w, 18))
 
 
 def _plan(slot: _SlotP, n: Int) -> CnnClfPlan:
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    return CnnClfPlan(n, Int(w[1]), Int(w[2]), Int(w[3]), slot[].classes, Int(w[4]), Int(w[5]),
+    return CnnClfPlan(n, Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), slot[].classes, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]),
                       slot[].channels.copy(), slot[].pools.copy())
 
 
@@ -295,8 +295,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # The initial Kaiming draws (`_build`), on the model's image.
     cnnclf_run_init(entry, layout, params)
     slot[].pools = layout.pools.copy()
-    var max_iter = Int(w[7])
-    var batch = Int(w[6])
+    var max_iter = Int(w[unsafe_offset=7])
+    var batch = Int(w[unsafe_offset=6])
     var keep_loop = (call[].flags & MEMBER_FIT_CHECKPOINT) != 0
     slot[].loop = fit_loop_words() if keep_loop else List[Int64]()
     if max_iter > 0:
@@ -304,14 +304,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].curve = List[Float32](length=max_iter, fill=0.0)
         slot[].losses = List[Float32](length=max_iter * nsteps, fill=0.0)
         var seed: UInt64
-        if w[20] != 0.0:
+        if w[unsafe_offset=20] != 0.0:
             # random_state=None: the model group's fixed seed, the same
             # training stream at every fit (core/seed_none.mojo).
             seed = _entropy_seed()
         else:
-            seed = UInt64(Int(w[21])) | (UInt64(Int(w[22])) << 32)
-        var settings = CnnClfFitSettings(batch, max_iter, w[8] != 0.0, seed, Int(w[9]), w[10] != 0.0,
-            w[11], w[12], w[13], w[14], w[15], w[16], w[17])
+            seed = UInt64(Int(w[unsafe_offset=21])) | (UInt64(Int(w[unsafe_offset=22])) << 32)
+        var settings = CnnClfFitSettings(batch, max_iter, w[unsafe_offset=8] != 0.0, seed, Int(w[unsafe_offset=9]), w[unsafe_offset=10] != 0.0,
+            w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16], w[unsafe_offset=17])
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's
         # store and the fold taken on the device (read in place by CNN_FIT),
         # or the fold gathered on the host; the fold's codes in host row tasks.
@@ -575,28 +575,28 @@ def _new(call: _CallP) raises:
     if call[].param_count < _FIXED_WORDS or not call[].params:
         raise Error("member ABI: a CNNClassifier member takes at least twenty-four parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    var blocks = Int(w[23])
+    var blocks = Int(w[unsafe_offset=23])
     if blocks < 0 or call[].param_count != _FIXED_WORDS + blocks:
         raise Error("member ABI: a CNNClassifier member takes 24 + (conv block count) parameters")
-    if w[0] != 0.0:
+    if w[unsafe_offset=0] != 0.0:
         raise Error("member ABI: unknown CNN member kind")
     for i in range(1, 4):  # small-loop(the three declared image dimensions)
-        cnnclf_run_check_input_dim(Int(w[i]))
-    cnnclf_run_check_setting(0, Int(w[4]))
-    cnnclf_run_check_setting(1, Int(w[5]))
-    cnnclf_run_check_setting(2, Int(w[6]))
-    cnnclf_run_check_setting(3, Int(w[7]))
-    if w[9] < 0.0 or w[9] > 2.0:
+        cnnclf_run_check_input_dim(Int(w[unsafe_offset=i]))
+    cnnclf_run_check_setting(0, Int(w[unsafe_offset=4]))
+    cnnclf_run_check_setting(1, Int(w[unsafe_offset=5]))
+    cnnclf_run_check_setting(2, Int(w[unsafe_offset=6]))
+    cnnclf_run_check_setting(3, Int(w[unsafe_offset=7]))
+    if w[unsafe_offset=9] < 0.0 or w[unsafe_offset=9] > 2.0:
         raise Error("ValueError: optimizer must be sgd, adam or adamw")
-    if w[10] != 0.0:
-        cnnclf_run_check_nesterov(True, w[12], w[17])
-    if w[20] != 0.0 and w[20] != 1.0:
+    if w[unsafe_offset=10] != 0.0:
+        cnnclf_run_check_nesterov(True, w[unsafe_offset=12], w[unsafe_offset=17])
+    if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
         raise Error("member ABI: a CNNClassifier member's fresh-seed word is 0 or 1")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
     var channels = List[Int]()
     for i in range(blocks):  # driver-loop: over the conv blocks (model structure)
-        var width = Int(w[_FIXED_WORDS + i])
+        var width = Int(w[unsafe_offset=_FIXED_WORDS + i])
         cnnclf_run_check_channels(width)
         channels.append(width)
     call[].state = _mint(words^, channels^)

@@ -284,18 +284,18 @@ def op_ets_spec(t: Int, lane: Int, a: Args):
     them. Every lane computes the same words."""
     var n = a.i0
     var h = a.i1
-    var y = a.p0 + t * n
+    var y = a.p0.unsafe_offset(t * n)
     var trend = a.i3 == 1
     var damped = trend and a.i4 != 0
     # op_ets' scratch layout with m = 1, season none
     var kmax = 6
     var kc = 8
-    var sc = a.p3 + t * a.i8
-    var nm_scr = sc + 3 * kc
-    var ring = nm_scr + (kmax + 1) * kmax + (kmax + 1) + 4 * kmax
-    var sinit = ring + 1
-    var seas = sinit + 1
-    var qa = seas + n
+    var sc = a.p3.unsafe_offset(t * a.i8)
+    var nm_scr = sc.unsafe_offset(3 * kc)
+    var ring = nm_scr.unsafe_offset((kmax + 1) * kmax).unsafe_offset(kmax + 1).unsafe_offset(4 * kmax)
+    var sinit = ring.unsafe_offset(1)
+    var seas = sinit.unsafe_offset(1)
+    var qa = seas.unsafe_offset(n)
     # initparam (usual bounds), op_ets' chains
     var lo_a = Float32(1e-4)
     var hi_a = Float32(0.9999)
@@ -351,10 +351,10 @@ def op_ets_spec(t: Int, lane: Int, a: Args):
     var r = ets_lik(y, n, a.i2, trend, SEAS_N, 1, ring, u[0], u[1], Float32(0.0), u[2], u[3], u[4])
     if lane != 0:
         return
-    var fin = a.p5 + t * ets_final_width(1)
+    var fin = a.p5.unsafe_offset(t * ets_final_width(1))
     ets_put_final(fin, r[1], r[2], ring, r[3], SEAS_N, 1)
-    ets_forecast(fin, u[2], trend, SEAS_N, 1, h, a.p1 + t * h)
-    var info = a.p2 + t * 10
+    ets_forecast(fin, u[2], trend, SEAS_N, 1, h, a.p1.unsafe_offset(t * h))
+    var info = a.p2.unsafe_offset(t * 10)
     st(info, 0, u[0])
     st(info, 1, u[1] if trend else Float32(0.0))
     st(info, 2, u[2])

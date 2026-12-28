@@ -363,7 +363,7 @@ def _fit_slot(slot: _Slot, call: _Call, calls: ScalerTableCalls, store_id: Int, 
         # The core's host checks of the three fitted rows (3 d words), as
         # `scaler_standard_fit_core` runs them after the direct kernel.
         var sp = _F32P(unsafe_from_address=Int(stats.unsafe_ptr()))
-        scaler_check_stats(sp, sp + d, sp + 2 * d, d)
+        scaler_check_stats(sp, sp.unsafe_offset(d), sp.unsafe_offset(2 * d), d)
         slot[].stats = stats^
         slot[].seen = List[Float32]()
         slot[].scalars = [Float64(d), Float64(SCALER_SEEN_INT), Float64(n), slot[].words[1], slot[].words[2]]
@@ -524,8 +524,8 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
         var upper = Float32(slot[].words[4])
         if call[].param_count == SCALER_PARAM_COUNT and call[].params != 0:
             var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-            lower = Float32(given[3])
-            upper = Float32(given[4])
+            lower = Float32(given[unsafe_offset=3])
+            upper = Float32(given[unsafe_offset=4])
         var old = _F32P(unsafe_from_address=Int(slot[].stats.unsafe_ptr()))
         var batch = _batch_fit(slot, call, lower, upper) if member_is_handoff(call[].x) else 0
         try:
@@ -534,7 +534,7 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
             if batch != 0:
                 at = Int(_Slot(unsafe_from_address=_STORE.lookup(batch))[].stats.unsafe_ptr())  # data_min_, data_max_
                 count = 2
-            var rows = scaler_minmax_partial_fit_run(calls, old, old + d, d, _F32P(unsafe_from_address=at), count,
+            var rows = scaler_minmax_partial_fit_run(calls, old, old.unsafe_offset(d), d, _F32P(unsafe_from_address=at), count,
                                                      call[].x.cols, lower, upper)
             unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=rows.unsafe_ptr(), count=5 * d)
             _ = rows^
@@ -575,9 +575,9 @@ def _seen_given(view: MemberMatrix, d: Int) raises -> ScalerSeenView:
     """MEMBER_SEEN_GIVEN: the caller's n_samples_seen_ (already admitted by its UNPACK, the door's `_seen_view`)."""
     if view.dense_host(MEMBER_F64) and view.rows == 1 and view.cols == 2:
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
-        if words[1] != 0.0:
-            return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, words[0], Int64(Int(words[0])), True, 0)
-        return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, words[0], Int64(0), False, 0)
+        if words[unsafe_offset=1] != 0.0:
+            return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, words[unsafe_offset=0], Int64(Int(words[unsafe_offset=0])), True, 0)
+        return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, words[unsafe_offset=0], Int64(0), False, 0)
     if view.rows == 1 and view.cols == d and view.dense_host(MEMBER_I64):
         return ScalerSeenView(SCALER_SEEN_SOURCE_I64, 0, Int64(0), False, view.data)
     if view.rows == 1 and view.cols == d and view.dense_host(MEMBER_F32):
@@ -707,7 +707,7 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
     var standard = slot[].kind() == SCALER_KIND_STANDARD
     var with_mean = slot[].words[1] != 0.0 if standard else True
     var with_std = slot[].words[2] != 0.0 if standard else True
-    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].rows_ready)))
+    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].rows_ready)))
     if Atomic.load[ordering=Ordering.ACQUIRE](ready) == 0:
         # The derived rows of the fitted pair, once per fitted state (built outside the lock, kept by the first).
         var stats = Int(slot[].stats.unsafe_ptr())
@@ -728,7 +728,7 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
         if call[].param_count == SCALER_PARAM_COUNT and call[].params != 0:
             words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        spec = ScalerTransformSpec(True, inverse, True, True, words[1] != 0.0, Float32(words[3]), Float32(words[4]))
+        spec = ScalerTransformSpec(True, inverse, True, True, words[unsafe_offset=1] != 0.0, Float32(words[unsafe_offset=3]), Float32(words[unsafe_offset=4]))
     var rows = _F32P(unsafe_from_address=Int(slot[].rows.unsafe_ptr()))
     # THE RESIDENT ROUTE: valid rows read the slot in place (the direct
     # transform); lane vdf-scope-neural6: a NaN X's fill and the per-column
@@ -747,8 +747,8 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
             _F32P(unsafe_from_address=Int(0) if handoff_dst else call[].dst.data))
         raise Error(estimator + ": the fitted statistics were refused")  # not reached: the core raised
     if held.x < 0 and calls.direct():
-        var a: Array[Int, 3] = [Int(rows + 3 * d) if not standard else Int(rows + 2 * d),
-                                Int(rows + 2 * d) if not standard else Int(rows + 3 * d), dst_word]
+        var a: Array[Int, 3] = [Int(rows.unsafe_offset(3 * d)) if not standard else Int(rows.unsafe_offset(2 * d)),
+                                Int(rows.unsafe_offset(2 * d)) if not standard else Int(rows.unsafe_offset(3 * d)), dst_word]
         var p: Array[Int, 8] = [-held.x - 1, n, d, 0 if standard else 1, 1 if inverse else 0,
                                 1 if spec.with_mean else 0, 1 if spec.with_std else 0, 1 if spec.clip else 0]
         var f: Array[Float64, 2] = [Float64(spec.lower) if not standard else 0.0,
@@ -756,7 +756,7 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
         var got = entry_ref_call(calls.scaler, SCALER_OP_TRANSFORM_SLOT, a, p, f)
         if got == 0:
             raise Error(estimator + " transform overflowed in Float32")
-        var colnan = bitcast[DType.int32](rows[7 * d]) != 0
+        var colnan = bitcast[DType.int32](rows[unsafe_offset=7 * d]) != 0
         if got == 1 and not colnan:
             return
         # -1: X holds a NaN or an infinity (or a column was all NaN at the
@@ -876,7 +876,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: two, three or five fitted scalars
-            slot[].scalars[index] = source[index]
+            slot[].scalars[index] = source[unsafe_offset=index]
     elif block == SCALER_BLOCK_STATS or (block == SCALER_BLOCK_SEEN and standard):
         var count = call[].x.rows * call[].x.cols
         var words = List[Float32](length=count, fill=0.0)
@@ -954,13 +954,13 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count != SCALER_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a scaler member takes six parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if source[0] != 0.0 and source[0] != 1.0:
+        if source[unsafe_offset=0] != 0.0 and source[unsafe_offset=0] != 1.0:
             raise Error("member ABI: unknown scaler member kind")
-        if source[0] == 1.0 and not Float32(source[3]) < Float32(source[4]):
+        if source[unsafe_offset=0] == 1.0 and not Float32(source[unsafe_offset=3]) < Float32(source[unsafe_offset=4]):
             raise Error("feature_range must have lower < upper after Float32 conversion")
         var words = List[Float64](length=SCALER_PARAM_COUNT, fill=0.0)
         for index in range(SCALER_PARAM_COUNT):  # driver-loop: six parameter words
-            words[index] = source[index]
+            words[index] = source[unsafe_offset=index]
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

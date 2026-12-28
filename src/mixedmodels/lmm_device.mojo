@@ -65,8 +65,8 @@ def lmm_cov_kernel(parts: WP, p: Int32, q: Int32, lw: WP, ev: WP, n: Int32, reml
                    cov_re: WP, scale: WP, flag: WP):
     if mmw_gid() != 0:
         return
-    var ok = lmm_cov_w(parts, Int(p), Int(q), lw, ev[LMM_EV_RSS], Int(n), reml != 0, work, xinv, cov_re, scale)
-    flag[0] = D64_ZERO if ok else D64_ONE
+    var ok = lmm_cov_w(parts, Int(p), Int(q), lw, ev[unsafe_offset=LMM_EV_RSS], Int(n), reml != 0, work, xinv, cov_re, scale)
+    flag[unsafe_offset=0] = D64_ZERO if ok else D64_ONE
 
 
 def lmm_hess_leaf_kernel(g_count: Int32, st: WP, p: Int32, q: Int32, lw: WP, beta: WP, xinv: WP, reml: Int32,
@@ -81,8 +81,8 @@ def lmm_hess_cov_kernel(hp: WP, xvx: WP, xinv: WP, ev: WP, n: Int32, p: Int32, q
                         cov_fe: WP, flag: WP):
     if mmw_gid() != 0:
         return
-    if not lmm_hess_cov_w(hp, xvx, xinv, ev[LMM_EV_RSS], Int(n), Int(p), Int(q), reml != 0, work, cov_fe):
-        flag[0] = D64_ONE
+    if not lmm_hess_cov_w(hp, xvx, xinv, ev[unsafe_offset=LMM_EV_RSS], Int(n), Int(p), Int(q), reml != 0, work, cov_fe):
+        flag[unsafe_offset=0] = D64_ONE
 
 
 def lmm_blup_kernel(st: WP, p: Int32, q: Int32, lw: WP, beta: WP, ws: WP, dst: WP, groups: Int32):
@@ -233,7 +233,7 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     ctx.enqueue_copy(dst_ptr=mm_wptr(scale), src_buf=d_scale)
     ctx.enqueue_copy(dst_ptr=mm_wptr(flag), src_buf=d_flag)
     ctx.synchronize()
-    if mm_wptr(flag)[0] != D64_ZERO:
+    if mm_wptr(flag)[unsafe_offset=0] != D64_ZERO:
         raise Error(lmm_info_singular_text())
     fit.theta = theta^
     fit.scale = scale[0]

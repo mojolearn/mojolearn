@@ -49,12 +49,12 @@ struct WordReader(Movable):
         self.at = 1
 
     def op(self) -> Int:
-        return Int(self.p[0])
+        return Int(self.p[unsafe_offset=0])
 
     def int(mut self) raises -> Int:
         if self.at >= self.count:
             raise Error("RuntimeError: sequential-models request: " + String(self.count) + " words are too few")
-        var v = Int(self.p[self.at])
+        var v = Int(self.p[unsafe_offset=self.at])
         self.at += 1
         return v
 

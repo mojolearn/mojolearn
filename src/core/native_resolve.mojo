@@ -47,7 +47,7 @@ def native_resolve_word(call: NativeDescriptorCall) -> Int:
     back with `MutPointer[NativeDescriptorCall, ...](unsafe_from_address=
     address of the word)[0]`, providers/python/neural_descriptor_pyapi_door.mojo's
     table read)."""
-    var word = Pointer(to=call).bitcast[Int]()[0]
+    var word = Pointer(to=call).unsafe_bitcast[Int]()[unsafe_offset=0]
     _ = call
     return word
 

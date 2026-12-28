@@ -76,18 +76,18 @@ struct _Images(Movable):
 
 def _images(call: _CallPtr) raises -> _Images:
     """Array 0 of the call as C-order float32 words, refused when a value is not finite."""
-    if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[0] == 0:
+    if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0] == 0:
         raise Error("TypeError: PatchExtractor.transform() missing 1 required positional argument: 'X'")
     if call[].array_ranks == 0 or call[].array_shapes == 0 or call[].array_dtypes == 0:
         raise Error("member ABI: a PatchExtractor reads X with its rank, extents and dtype")
-    var address = _IntP(unsafe_from_address=call[].arrays)[0]
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[0])
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0])
-    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[0])
+    var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0]
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=0])
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=0])
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=0])
     var dims = List[Int]()
     var n = 1
     for k in range(rank):  # small-loop(X's axes: three to five)
-        dims.append(Int(extents[k]))
+        dims.append(Int(extents[unsafe_offset=k]))
         n *= dims[k]
     if rank < 3:
         raise Error("ValueError: X must have shape (n_samples, image_height, image_width) or (n_samples, "
@@ -151,11 +151,11 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < PM_WORDS or not call[].params:
         raise Error("member ABI: an ImageFeatures member takes " + String(PM_WORDS) + " parameter words")
     var given = _F64P(unsafe_from_address=call[].params)
-    if given[0] != Float64(PM_KIND_PATCH_EXTRACTOR):
-        raise Error("member ABI: ImageFeatures member kind " + String(given[0]) + " is not published")
+    if given[unsafe_offset=0] != Float64(PM_KIND_PATCH_EXTRACTOR):
+        raise Error("member ABI: ImageFeatures member kind " + String(given[unsafe_offset=0]) + " is not published")
     var state = PatchesState()
     for k in range(PM_WORDS):  # small-loop(the parameter words)
-        state.words.append(given[k])
+        state.words.append(given[unsafe_offset=k])
     call[].state = _STORE.mint(state^)
 
 

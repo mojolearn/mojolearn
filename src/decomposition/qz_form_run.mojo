@@ -63,7 +63,7 @@ def _order_settle(run: GeRun, so: List[Int32], mut fields: FnResult) raises:
                 + "reordered.")
     var sdim = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(GF_SDIM, run.batch))
     for b in range(run.nb):  # small-loop(the stack's pencils: one word each, once per call)
-        sdim[b] = Int64(so[b * GF_STATE + SO_SDIM])
+        sdim[unsafe_offset=b] = Int64(so[b * GF_STATE + SO_SDIM])
 
 
 @always_inline
@@ -136,18 +136,18 @@ def gf_host_answers(run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, ea: 
 
     def pencil(b: Int) {imm h, imm t, imm q, imm z, imm ea, imm eb, imm n, imm cells, imm rec, imm mark, imm so, imm ws,
                         imm w, imm val, imm sort}:
-        var hb = h + b * cells
-        var tb = t + b * cells
-        var qb = q + b * cells
-        var zb = z + b * cells
-        _host_pass(hb, tb, qb, zb, n, rec + b * n * GF_REC, mark + b * n, False)
+        var hb = h.unsafe_offset(b * cells)
+        var tb = t.unsafe_offset(b * cells)
+        var qb = q.unsafe_offset(b * cells)
+        var zb = z.unsafe_offset(b * cells)
+        _host_pass(hb, tb, qb, zb, n, rec.unsafe_offset(b * n * GF_REC), mark.unsafe_offset(b * n), False)
         if sort != SO_NONE:
-            _host_order(hb, tb, qb, zb, n, sort, Int(eb.unsafe_load(b)) - Int(ea.unsafe_load(b)), so + b * GF_STATE,
-                        ws + b * GF_WORK)
-        _host_pass(hb, tb, qb, zb, n, rec + b * n * GF_REC, mark + b * n, True)
+            _host_order(hb, tb, qb, zb, n, sort, Int(eb.unsafe_load(b)) - Int(ea.unsafe_load(b)), so.unsafe_offset(b * GF_STATE),
+                        ws.unsafe_offset(b * GF_WORK))
+        _host_pass(hb, tb, qb, zb, n, rec.unsafe_offset(b * n * GF_REC), mark.unsafe_offset(b * n), True)
 
         def unitary(i: Int) {imm hb, imm tb, imm n, imm w, imm val, imm b}:
-            gf_unitary_unit(i, n, hb, tb, w + 8 * (b * n + i), val + 3 * b * n)
+            gf_unitary_unit(i, n, hb, tb, w.unsafe_offset(8 * (b * n + i)), val.unsafe_offset(3 * b * n))
 
         host_parallelize(unitary, n, 64 * n)
 
@@ -177,8 +177,8 @@ def gf_host_answers(run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, ea: 
             var ka = Int(ea.unsafe_load(b))
             var kb = Int(eb.unsafe_load(b))
             for k in range((r - b * n) * n, (r - b * n + 1) * n):  # parallel: this task's row of the four answers
-                gf_form_unit(k, n, h + at, t + at, w + 8 * b * n, val + 3 * b * n, ka, kb, aa + 2 * at, bb + 2 * at)
-                gf_factor_unit(k, n, h + at, q + at, z + at, w + 8 * b * n, qo + 2 * at, zo + 2 * at)
+                gf_form_unit(k, n, h.unsafe_offset(at), t.unsafe_offset(at), w.unsafe_offset(8 * b * n), val.unsafe_offset(3 * b * n), ka, kb, aa.unsafe_offset(2 * at), bb.unsafe_offset(2 * at))
+                gf_factor_unit(k, n, h.unsafe_offset(at), q.unsafe_offset(at), z.unsafe_offset(at), w.unsafe_offset(8 * b * n), qo.unsafe_offset(2 * at), zo.unsafe_offset(2 * at))
 
         host_parallelize(row, units, 64 * n * units)
     else:
@@ -190,8 +190,8 @@ def gf_host_answers(run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, ea: 
             for k in range(r * n, (r + 1) * n):  # parallel: this task's row, the scales undone
                 aa.unsafe_store(k, tf_ldexp(h.unsafe_load(k), ka))
                 bb.unsafe_store(k, tf_ldexp(t.unsafe_load(k), kb))
-            unsafe_memcpy(dest=qo + r * n, src=q + r * n, count=n)
-            unsafe_memcpy(dest=zo + r * n, src=z + r * n, count=n)
+            unsafe_memcpy(dest=qo.unsafe_offset(r * n), src=q.unsafe_offset(r * n), count=n)
+            unsafe_memcpy(dest=zo.unsafe_offset(r * n), src=z.unsafe_offset(r * n), count=n)
 
         host_parallelize(plain, units, 4 * n * units)
     _ = len(recl)  # every list is read through its pointer by the tasks above
@@ -210,7 +210,7 @@ def gfk_lead_kernel(h: F32Ptr, t: F32Ptr, rec: F32Ptr, mark: I32Ptr, n: Int64, s
     if i < Int(units):
         var b = i // Int(n)
         var at = b * Int(n) * Int(n)
-        gf_lead_unit(i - b * Int(n), Int(n), h + at, t + at, rec + b * Int(n) * GF_REC, mark + b * Int(n),
+        gf_lead_unit(i - b * Int(n), Int(n), h.unsafe_offset(at), t.unsafe_offset(at), rec.unsafe_offset(b * Int(n) * GF_REC), mark.unsafe_offset(b * Int(n)),
                      standard != Int32(0))
 
 
@@ -219,7 +219,7 @@ def gfk_left_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, rec: F32Ptr, mark: I32Ptr, 
     if i < Int(total):
         var b = i // (2 * Int(n))
         var at = b * Int(n) * Int(n)
-        gf_left_unit(i - b * 2 * Int(n), Int(n), h + at, t + at, q + at, rec + b * Int(n) * GF_REC, mark + b * Int(n))
+        gf_left_unit(i - b * 2 * Int(n), Int(n), h.unsafe_offset(at), t.unsafe_offset(at), q.unsafe_offset(at), rec.unsafe_offset(b * Int(n) * GF_REC), mark.unsafe_offset(b * Int(n)))
 
 
 def gfk_right_kernel(h: F32Ptr, t: F32Ptr, z: F32Ptr, rec: F32Ptr, mark: I32Ptr, n: Int64, total: Int64):
@@ -227,7 +227,7 @@ def gfk_right_kernel(h: F32Ptr, t: F32Ptr, z: F32Ptr, rec: F32Ptr, mark: I32Ptr,
     if i < Int(total):
         var b = i // (2 * Int(n))
         var at = b * Int(n) * Int(n)
-        gf_right_unit(i - b * 2 * Int(n), Int(n), h + at, t + at, z + at, rec + b * Int(n) * GF_REC, mark + b * Int(n))
+        gf_right_unit(i - b * 2 * Int(n), Int(n), h.unsafe_offset(at), t.unsafe_offset(at), z.unsafe_offset(at), rec.unsafe_offset(b * Int(n) * GF_REC), mark.unsafe_offset(b * Int(n)))
 
 
 def gfk_order_kernel(h: F32Ptr, t: F32Ptr, ea: I32Ptr, eb: I32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64, sort: Int32,
@@ -236,8 +236,8 @@ def gfk_order_kernel(h: F32Ptr, t: F32Ptr, ea: I32Ptr, eb: I32Ptr, so: I32Ptr, w
     var b = _gid()
     if b < Int(nb):
         var at = b * Int(n) * Int(n)
-        gf_advance(h + at, t + at, Int(n), Int(sort), Int(eb.unsafe_load(b)) - Int(ea.unsafe_load(b)),
-                   so + b * GF_STATE, ws + b * GF_WORK)
+        gf_advance(h.unsafe_offset(at), t.unsafe_offset(at), Int(n), Int(sort), Int(eb.unsafe_load(b)) - Int(ea.unsafe_load(b)),
+                   so.unsafe_offset(b * GF_STATE), ws.unsafe_offset(b * GF_WORK))
 
 
 def gfk_order_far_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64, total: Int64):
@@ -246,7 +246,7 @@ def gfk_order_far_kernel(h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, so: I32Ptr,
         var lines = 4 * Int(n)
         var b = i // lines
         var at = b * Int(n) * Int(n)
-        gf_far_unit(i - b * lines, Int(n), h + at, t + at, q + at, z + at, so + b * GF_STATE, ws + b * GF_WORK)
+        gf_far_unit(i - b * lines, Int(n), h.unsafe_offset(at), t.unsafe_offset(at), q.unsafe_offset(at), z.unsafe_offset(at), so.unsafe_offset(b * GF_STATE), ws.unsafe_offset(b * GF_WORK))
 
 
 def gfk_unitary_kernel(h: F32Ptr, t: F32Ptr, w: F32Ptr, val: F32Ptr, n: Int64, units: Int64):
@@ -254,7 +254,7 @@ def gfk_unitary_kernel(h: F32Ptr, t: F32Ptr, w: F32Ptr, val: F32Ptr, n: Int64, u
     if i < Int(units):
         var b = i // Int(n)
         var at = b * Int(n) * Int(n)
-        gf_unitary_unit(i - b * Int(n), Int(n), h + at, t + at, w + 8 * i, val + 3 * b * Int(n))
+        gf_unitary_unit(i - b * Int(n), Int(n), h.unsafe_offset(at), t.unsafe_offset(at), w.unsafe_offset(8 * i), val.unsafe_offset(3 * b * Int(n)))
 
 
 def gfk_values_kernel(val: F32Ptr, ea: I32Ptr, eb: I32Ptr, alpha: F32Ptr, beta: F32Ptr, n: Int64, complex: Int32,
@@ -272,8 +272,8 @@ def gfk_form_kernel(h: F32Ptr, t: F32Ptr, w: F32Ptr, val: F32Ptr, ea: I32Ptr, eb
         var cells = Int(n) * Int(n)
         var b = i // cells
         var at = b * cells
-        gf_form_unit(i - at, Int(n), h + at, t + at, w + 8 * b * Int(n), val + 3 * b * Int(n), Int(ea.unsafe_load(b)),
-                     Int(eb.unsafe_load(b)), s + 2 * at, p + 2 * at)
+        gf_form_unit(i - at, Int(n), h.unsafe_offset(at), t.unsafe_offset(at), w.unsafe_offset(8 * b * Int(n)), val.unsafe_offset(3 * b * Int(n)), Int(ea.unsafe_load(b)),
+                     Int(eb.unsafe_load(b)), s.unsafe_offset(2 * at), p.unsafe_offset(2 * at))
 
 
 def gfk_factor_kernel(h: F32Ptr, q: F32Ptr, z: F32Ptr, w: F32Ptr, qc: F32Ptr, zc: F32Ptr, n: Int64, total: Int64):
@@ -282,7 +282,7 @@ def gfk_factor_kernel(h: F32Ptr, q: F32Ptr, z: F32Ptr, w: F32Ptr, qc: F32Ptr, zc
         var cells = Int(n) * Int(n)
         var b = i // cells
         var at = b * cells
-        gf_factor_unit(i - at, Int(n), h + at, q + at, z + at, w + 8 * b * Int(n), qc + 2 * at, zc + 2 * at)
+        gf_factor_unit(i - at, Int(n), h.unsafe_offset(at), q.unsafe_offset(at), z.unsafe_offset(at), w.unsafe_offset(8 * b * Int(n)), qc.unsafe_offset(2 * at), zc.unsafe_offset(2 * at))
 
 
 def _device_pass(ctx: DeviceContext, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, rec: F32Ptr, mark: I32Ptr, n: Int,

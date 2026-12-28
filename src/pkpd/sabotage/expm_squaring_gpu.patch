@@ -3,7 +3,7 @@ index 00a5b58385..84aa077cf8 100644
 --- a/pkpd/expm_bodies.mojo
 +++ b/pkpd/expm_bodies.mojo
 @@ -342,6 +342,9 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
-         ws[u_at + i] = ws[t_at + i]
+         ws[unsafe_offset=u_at + i] = ws[unsafe_offset=t_at + i]
      var cur = u_at
      var other = v_at
 +    from std.sys import is_defined

@@ -1162,47 +1162,47 @@ def sx_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP
     each word only ever goes from 0 to 1, so the order of the elements does not show); no other kernel reads it."""
     comptime if sx_is_exact(OP):
         var count = sx_eval[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2))
-        d0[i] = count[0]
+        d0[unsafe_offset=i] = count[0]
         if count[1] == SX_NOT_WHOLE:
-            d1[0] = UInt64(1)
+            d1[unsafe_offset=0] = UInt64(1)
         elif count[1] == SX_TOO_LARGE:
-            d1[1] = UInt64(1)
+            d1[unsafe_offset=1] = UInt64(1)
     elif sx_is_complex(OP):
         # the one operand has the result's shape: element i of it, complex or real as given
         var x: D64
         var y = D64_ZERO
-        var kind = Int(plan[TP_OPS + TP_DTYPE])
+        var kind = Int(plan[unsafe_offset=TP_OPS + TP_DTYPE])
         if kind == SX_C64:
-            var pair = o0.bitcast[UInt32]()
-            x = f32_to_f64_bits(UInt64(pair[2 * i]))
-            y = f32_to_f64_bits(UInt64(pair[2 * i + 1]))
+            var pair = o0.unsafe_bitcast[UInt32]()
+            x = f32_to_f64_bits(UInt64(pair[unsafe_offset=2 * i]))
+            y = f32_to_f64_bits(UInt64(pair[unsafe_offset=2 * i + 1]))
         elif kind == SX_C128:
-            x = o0[2 * i]
-            y = o0[2 * i + 1]
+            x = o0[unsafe_offset=2 * i]
+            y = o0[unsafe_offset=2 * i + 1]
         else:
             x = _operand(plan, 0, i, o0)
         var w = sx_eval[OP](x, y, D64_ZERO)
-        if Int(plan[TP_OUT_F32]) != 0:
-            var to = d0.bitcast[UInt32]()
-            to[2 * i] = f64_to_f32_bits(dcanon(w[0]))
-            to[2 * i + 1] = f64_to_f32_bits(dcanon(w[1]))
+        if Int(plan[unsafe_offset=TP_OUT_F32]) != 0:
+            var to = d0.unsafe_bitcast[UInt32]()
+            to[unsafe_offset=2 * i] = f64_to_f32_bits(dcanon(w[0]))
+            to[unsafe_offset=2 * i + 1] = f64_to_f32_bits(dcanon(w[1]))
         else:
-            d0[2 * i] = dcanon(w[0])
-            d0[2 * i + 1] = dcanon(w[1])
+            d0[unsafe_offset=2 * i] = dcanon(w[0])
+            d0[unsafe_offset=2 * i + 1] = dcanon(w[1])
     else:
         var a = _operand(plan, 0, i, o0)
         var b = _operand(plan, 1, i, o1)
         comptime if OP == SX_MULTIGAMMALN:
             if sx_multigammaln_refuses(a, b):
-                d1[0] = UInt64(1)
+                d1[unsafe_offset=0] = UInt64(1)
         var r = sx_eval[OP](a, b, _operand(plan, 2, i, o2))
-        var single = Int(plan[TP_OUT_F32]) != 0
+        var single = Int(plan[unsafe_offset=TP_OUT_F32]) != 0
         if single:
-            d0.bitcast[UInt32]()[i] = f64_to_f32_bits(dcanon(r[0]))
+            d0.unsafe_bitcast[UInt32]()[unsafe_offset=i] = f64_to_f32_bits(dcanon(r[0]))
         else:
-            d0[i] = dcanon(r[0])
+            d0[unsafe_offset=i] = dcanon(r[0])
         comptime if sx_results(OP) == 2:
             if single:
-                d1.bitcast[UInt32]()[i] = f64_to_f32_bits(dcanon(r[1]))
+                d1.unsafe_bitcast[UInt32]()[unsafe_offset=i] = f64_to_f32_bits(dcanon(r[1]))
             else:
-                d1[i] = dcanon(r[1])
+                d1[unsafe_offset=i] = dcanon(r[1])

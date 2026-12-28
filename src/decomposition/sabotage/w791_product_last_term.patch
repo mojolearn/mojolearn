@@ -2,11 +2,11 @@ diff --git a/decomposition/sparse_algebra_cells.mojo b/decomposition/sparse_alge
 --- a/decomposition/sparse_algebra_cells.mojo
 +++ b/decomposition/sparse_algebra_cells.mojo
 @@ -106,7 +106,7 @@
-             if keys[s] == Int32(-1):
-                 keys[s] = c
-                 sums[s] = D64_ZERO
--            sums[s] = dfma(x, bv[f], sums[s])
-+            sums[s] = dfma(x, bv[f], D64_ZERO)  # SABOTAGE w791-product-last-term: a product's entry is its last term
+             if keys[unsafe_offset=s] == Int32(-1):
+                 keys[unsafe_offset=s] = c
+                 sums[unsafe_offset=s] = D64_ZERO
+-            sums[unsafe_offset=s] = dfma(x, bv[unsafe_offset=f], sums[unsafe_offset=s])
++            sums[unsafe_offset=s] = dfma(x, bv[unsafe_offset=f], D64_ZERO)  # SABOTAGE w791-product-last-term: a product's entry is its last term
      var kept = 0
      for s in range(room):
-         if keys[s] != Int32(-1) and dabs(sums[s]) != D64_ZERO:
+         if keys[unsafe_offset=s] != Int32(-1) and dabs(sums[unsafe_offset=s]) != D64_ZERO:

@@ -45,15 +45,15 @@ def cb_hash_key(key: UInt64) -> UInt64:
     var end = 20
     for _ in range(19):  # small-loop(decimal digits of one category)
         end -= 1
-        digits[end] = UInt8(48) + UInt8(magnitude % 10)
+        digits[unsafe_offset=end] = UInt8(48) + UInt8(magnitude % 10)
         magnitude //= 10
         if magnitude == 0:
             break
     if negative:
         end -= 1
-        digits[end] = 45
+        digits[unsafe_offset=end] = 45
     var length = 20 - end
-    var text = Span(unsafe_ptr=(digits + end).as_imm(), length=length)
+    var text = Span(unsafe_ptr=(digits.unsafe_offset(end)).as_imm(), length=length)
     if length <= 16:
         return UInt64(UInt32(_hash_len_0_to_16(text, length)))
     return UInt64(UInt32(_hash_len_17_to_32(text, length)))

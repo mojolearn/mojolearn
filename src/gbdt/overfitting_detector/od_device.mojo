@@ -141,7 +141,7 @@ def od_step_kernel(
             st.unsafe_store(OD_W_BEST_ERROR, raw)
             st.unsafe_store(OD_W_BEST_ITERATION, UInt64(seen))
         st.unsafe_store(OD_W_SEEN, UInt64(seen + 1))
-        sc[4] = UInt64(0)
+        sc[unsafe_offset=4] = UInt64(0)
         # `if self.threshold <= 0.0: return`
         if _od_lt(SF64_ZERO, st.unsafe_load(OD_W_THRESHOLD)):
             var err = raw
@@ -164,19 +164,19 @@ def od_step_kernel(
             if n > OD_ITERATION_FORGET:
                 n = OD_ITERATION_FORGET
             st.unsafe_store(OD_W_N_ERRORS, UInt64(n))
-            sc[0] = err
-            sc[1] = sf64_mul(st.unsafe_load(OD_W_EXPECTED_INC), st.unsafe_load(OD_W_LAMBDA_FORGET))
-            sc[2] = UInt64(n)
-            sc[3] = UInt64(head)
-            sc[4] = UInt64(1)
+            sc[unsafe_offset=0] = err
+            sc[unsafe_offset=1] = sf64_mul(st.unsafe_load(OD_W_EXPECTED_INC), st.unsafe_load(OD_W_LAMBDA_FORGET))
+            sc[unsafe_offset=2] = UInt64(n)
+            sc[unsafe_offset=3] = UInt64(head)
+            sc[unsafe_offset=4] = UInt64(1)
     barrier()
-    var active = sc[4] != UInt64(0)
+    var active = sc[unsafe_offset=4] != UInt64(0)
     var best_v = SF64_ZERO
     var best_i = Int32(-1)
     if active:
-        var err = sc[0]
-        var n = Int(sc[2])
-        var head = Int(sc[3])
+        var err = sc[unsafe_offset=0]
+        var n = Int(sc[unsafe_offset=2])
+        var head = Int(sc[unsafe_offset=3])
         var i = tid
         while i < n:
             var e_i = ring.unsafe_load((head - i + OD_ITERATION_FORGET) % OD_ITERATION_FORGET)
@@ -185,25 +185,25 @@ def od_step_kernel(
                 best_v = cand
                 best_i = Int32(i)
             i += OD_TPB
-    sv[tid] = best_v
-    si[tid] = best_i
+    sv[unsafe_offset=tid] = best_v
+    si[unsafe_offset=tid] = best_i
     barrier()
     var step = OD_TPB // 2
     while step > 0:
         if tid < step:
-            var ia = si[tid]
-            var ib = si[tid + step]
+            var ia = si[unsafe_offset=tid]
+            var ib = si[unsafe_offset=tid + step]
             if ib >= Int32(0):
                 var take_b = False
                 if ia < Int32(0):
                     take_b = True
-                elif _od_gt(sv[tid + step], sv[tid]):
+                elif _od_gt(sv[unsafe_offset=tid + step], sv[unsafe_offset=tid]):
                     take_b = True
-                elif not _od_gt(sv[tid], sv[tid + step]) and ib < ia:
+                elif not _od_gt(sv[unsafe_offset=tid], sv[unsafe_offset=tid + step]) and ib < ia:
                     take_b = True
                 if take_b:
-                    sv[tid] = sv[tid + step]
-                    si[tid] = ib
+                    sv[unsafe_offset=tid] = sv[unsafe_offset=tid + step]
+                    si[unsafe_offset=tid] = ib
         barrier()
         step //= 2
     if tid != 0:
@@ -211,11 +211,11 @@ def od_step_kernel(
     words.unsafe_store(STEP_ITER, it)
     if not active:
         return
-    var e = sc[1]
-    if not sf64_is_nan(e) and si[0] >= Int32(0) and _od_gt(sv[0], e):
-        e = sv[0]
+    var e = sc[unsafe_offset=1]
+    if not sf64_is_nan(e) and si[unsafe_offset=0] >= Int32(0) and _od_gt(sv[unsafe_offset=0], e):
+        e = sv[unsafe_offset=0]
     st.unsafe_store(OD_W_EXPECTED_INC, e)
-    var err0 = sc[0]
+    var err0 = sc[unsafe_offset=0]
     st.unsafe_store(OD_W_LAST_ERROR, err0)
     # `UpdatePValue`
     var p_value = SF64_ONE
@@ -273,6 +273,6 @@ def od_op_step(
         raise Error("od_op_step: round " + String(it) + " outside the loss history")
     ctx.enqueue_function[od_step_kernel](
         words.unsafe_ptr(), state.words.unsafe_ptr(), state.ring.unsafe_ptr(),
-        state.mult.unsafe_ptr(), losses.unsafe_ptr() + (it - 1), Int32(it),
+        state.mult.unsafe_ptr(), losses.unsafe_ptr().unsafe_offset(it - 1), Int32(it),
         grid_dim=(1, 1, 1), block_dim=(OD_TPB, 1, 1),
     )

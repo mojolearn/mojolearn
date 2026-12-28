@@ -313,7 +313,7 @@ def compact_adjacency_kernel(
     # one-byte-per-iteration loop issues sixteen times the loads.
     var j = ADJ_CHUNK_SIZE * tid
     while j + ADJ_CHUNK_SIZE - 1 < n_cols:
-        var chunk = adj.load[width=ADJ_CHUNK_SIZE, alignment=1](row_off + j)
+        var chunk = adj.unsafe_load[width=ADJ_CHUNK_SIZE, alignment=1](row_off + j)
         for k in range(ADJ_CHUNK_SIZE):
             if chunk[k] != 0:
                 var pos = Atomic.fetch_add(

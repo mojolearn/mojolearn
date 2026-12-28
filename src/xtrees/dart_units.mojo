@@ -126,7 +126,7 @@ def _sigmoid(s: Float32) -> Float32:
 @always_inline
 def dart_init_unit(e: Int, n: Int, inits: F32P, score: F32P):
     """score[c * n + i] = inits[c]."""
-    score[e] = _in(inits[e // n])
+    score[unsafe_offset=e] = _in(inits[unsafe_offset=e // n])
 
 
 @always_inline
@@ -135,9 +135,9 @@ def dart_drop_unit(e: Int, base: UInt64, skip: Bool, thr: I64P, flags: I32P):
     the round's stream against thr[e] = ceil(rate_e * 2^53)); integers
     only."""
     if skip:
-        flags[e] = Int32(0)
+        flags[unsafe_offset=e] = Int32(0)
     else:
-        flags[e] = Int32(1) if (draw(base, e + 1) >> 11) < UInt64(thr[e]) else Int32(0)
+        flags[unsafe_offset=e] = Int32(1) if (draw(base, e + 1) >> 11) < UInt64(thr[unsafe_offset=e]) else Int32(0)
 
 
 @always_inline
@@ -151,31 +151,31 @@ def dart_row_unit(
     for c in range(kk):
         var s: Float32 = 0.0
         for it in range(t):
-            if flags[it] != Int32(0):
+            if flags[unsafe_offset=it] != Int32(0):
                 var j = it * kk + c
                 var value: Float32
-                value = values[j * node_cap + Int(nodes[j * nn + i])]
-                s = _mul_add(coef[j], value, s)
-        dsum[c * nn + i] = s
-        score[c * nn + i] = _sub(score[c * nn + i], s)
+                value = values[unsafe_offset=j * node_cap + Int(nodes[unsafe_offset=j * nn + i])]
+                s = _mul_add(coef[unsafe_offset=j], value, s)
+        dsum[unsafe_offset=c * nn + i] = s
+        score[unsafe_offset=c * nn + i] = _sub(score[unsafe_offset=c * nn + i], s)
     if kind == Int32(2):
-        var m = score[i]
+        var m = score[unsafe_offset=i]
         for c in range(1, kk):
-            if score[c * nn + i] > m:
-                m = score[c * nn + i]
+            if score[unsafe_offset=c * nn + i] > m:
+                m = score[unsafe_offset=c * nn + i]
         var tot: Float32 = 0.0
         for c in range(kk):
-            tot = _add(tot, _exp(_sub(score[c * nn + i], m)))
-        var yi = Int(y[i])
+            tot = _add(tot, _exp(_sub(score[unsafe_offset=c * nn + i], m)))
+        var yi = Int(y[unsafe_offset=i])
         var factor = _div(Float32(kk), Float32(kk) - 1.0)
         for c in range(kk):
-            var p = _div(_exp(_sub(score[c * nn + i], m)), tot)
+            var p = _div(_exp(_sub(score[unsafe_offset=c * nn + i], m)), tot)
             var g = _sub(p, 1.0) if yi == c else p
-            target[c * nn + i] = -g
-            h[c * nn + i] = _mul(_mul(factor, p), _sub(1.0, p))
+            target[unsafe_offset=c * nn + i] = -g
+            h[unsafe_offset=c * nn + i] = _mul(_mul(factor, p), _sub(1.0, p))
     else:
-        var s = score[i]
-        var yv = _in(y[i])
+        var s = score[unsafe_offset=i]
+        var yv = _in(y[unsafe_offset=i])
         var g: Float32
         var hv: Float32
         if kind == Int32(0):
@@ -185,8 +185,8 @@ def dart_row_unit(
             var p = _sigmoid(s)
             g = _sub(p, yv)
             hv = _mul(p, _sub(1.0, p))
-        target[i] = -g
-        h[i] = hv
+        target[unsafe_offset=i] = -g
+        h[unsafe_offset=i] = hv
 
 
 @always_inline
@@ -202,22 +202,22 @@ def dart_apply_unit(
     var steps = 0
     var ok = True
     while True:
-        var l = Int(left[node])
+        var l = Int(left[unsafe_offset=node])
         if l == -1:
             break
-        var c = Int(colid[node])
+        var c = Int(colid[unsafe_offset=node])
         if c < 0 or c >= dd or l < 1 or l + 1 >= cnt or steps > cnt:
             ok = False
             break
-        if x[i * dd + c] <= quesval[node]:
+        if x[unsafe_offset=i * dd + c] <= quesval[unsafe_offset=node]:
             node = l
         else:
             node = l + 1
         steps += 1
     if not ok:
-        bad[0] = Int32(1)
+        bad[unsafe_offset=0] = Int32(1)
         node = 0
-    nodes[row_off + i] = UInt16(node)
+    nodes[unsafe_offset=row_off + i] = UInt16(node)
 
 
 @always_inline
@@ -233,11 +233,11 @@ def dart_leaf_sum_unit(
     var sg: Float32 = 0.0
     var sh: Float32 = 0.0
     for i in range(r0, r1):
-        if Int(nodes[row_off + i]) == kk:
-            sg = _sub(sg, target[class_off + i])
-            sh = _add(sh, h[class_off + i])
-    part[e * 2] = sg
-    part[e * 2 + 1] = sh
+        if Int(nodes[unsafe_offset=row_off + i]) == kk:
+            sg = _sub(sg, target[unsafe_offset=class_off + i])
+            sh = _add(sh, h[unsafe_offset=class_off + i])
+    part[unsafe_offset=e * 2] = sg
+    part[unsafe_offset=e * 2 + 1] = sh
 
 
 @always_inline
@@ -258,15 +258,15 @@ def dart_leaf_sum_rows_unit(
     var sg: Float32 = 0.0
     var sh: Float32 = 0.0
     for p in range(p0, p1):
-        var i = Int(rows[p])
+        var i = Int(rows[unsafe_offset=p])
         if i < 0 or i >= nn:
-            bad[0] = Int32(1)
+            bad[unsafe_offset=0] = Int32(1)
             continue
-        if Int(nodes[row_off + i]) == kk:
-            sg = _sub(sg, target[class_off + i])
-            sh = _add(sh, h[class_off + i])
-    part[e * 2] = sg
-    part[e * 2 + 1] = sh
+        if Int(nodes[unsafe_offset=row_off + i]) == kk:
+            sg = _sub(sg, target[unsafe_offset=class_off + i])
+            sh = _add(sh, h[unsafe_offset=class_off + i])
+    part[unsafe_offset=e * 2] = sg
+    part[unsafe_offset=e * 2 + 1] = sh
 
 
 @always_inline
@@ -280,8 +280,8 @@ def dart_newton_unit(
     var sg: Float32 = 0.0
     var sh: Float32 = 0.0
     for q in range(n_chunks):
-        sg = _add(sg, part[(q * nk + e) * 2])
-        sh = _add(sh, part[(q * nk + e) * 2 + 1])
+        sg = _add(sg, part[unsafe_offset=(q * nk + e) * 2])
+        sh = _add(sh, part[unsafe_offset=(q * nk + e) * 2 + 1])
     var den = _add(sh, lam)
     var ret: Float32 = 0.0
     if den > 0.0:
@@ -293,7 +293,7 @@ def dart_newton_unit(
         ret = _div(-s, den)
         if mds > 0.0 and (ret if ret >= 0.0 else -ret) > mds:
             ret = mds if ret > 0.0 else -mds
-    values[voff + e] = ret
+    values[unsafe_offset=voff + e] = ret
 
 
 @always_inline
@@ -305,8 +305,8 @@ def dart_add_unit(
     values[leaf of row i]: the dropped trees back at their rescaled weight
     and the new tree at its shrinkage, in that order."""
     var ci = class_off + e
-    var value = values[voff + Int(nodes[row_off + e])]
-    score[ci] = _mul_add(shrink, value, _mul_add(factor, dsum[ci], score[ci]))
+    var value = values[unsafe_offset=voff + Int(nodes[unsafe_offset=row_off + e])]
+    score[unsafe_offset=ci] = _mul_add(shrink, value, _mul_add(factor, dsum[unsafe_offset=ci], score[unsafe_offset=ci]))
 
 
 @always_inline
@@ -335,30 +335,30 @@ def dart_predict_unit(
     product into the add: at most the last bit of a raw score differs)."""
     var c = e // nn
     var i = e - c * nn
-    var acc = inits[c]
+    var acc = inits[unsafe_offset=c]
     var j = c
     while j < nt:
-        var lo = Int(toff[j])
-        var cnt = Int(toff[j + 1]) - lo
+        var lo = Int(toff[unsafe_offset=j])
+        var cnt = Int(toff[unsafe_offset=j + 1]) - lo
         var node = 0
         var steps = 0
         var ok = cnt >= 1
         while ok:
-            var l = Int(left[lo + node])
+            var l = Int(left[unsafe_offset=lo + node])
             if l == -1:
                 break
-            var cc = Int(colid[lo + node])
+            var cc = Int(colid[unsafe_offset=lo + node])
             if cc < 0 or cc >= dd or l < 1 or l + 1 >= cnt or steps > cnt:
                 ok = False
                 break
-            if x[i * dd + cc] <= quesval[lo + node]:
+            if x[unsafe_offset=i * dd + cc] <= quesval[unsafe_offset=lo + node]:
                 node = l
             else:
                 node = l + 1
             steps += 1
         if ok:
-            acc = sf64_add(acc, sf64_mul(coef[j], sf64_from_f32(values[lo + node])))
+            acc = sf64_add(acc, sf64_mul(coef[unsafe_offset=j], sf64_from_f32(values[unsafe_offset=lo + node])))
         else:
-            bad[0] = Int32(1)
+            bad[unsafe_offset=0] = Int32(1)
         j += kk
-    dst[e] = acc
+    dst[unsafe_offset=e] = acc

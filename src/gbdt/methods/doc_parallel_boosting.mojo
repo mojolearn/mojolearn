@@ -720,7 +720,7 @@ def _test_loss_enqueue(
         )
     ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
         test.fv_part.unsafe_ptr(), Int32(blocks),
-        test.fv.unsafe_ptr() + slot,
+        test.fv.unsafe_ptr().unsafe_offset(slot),
         grid_dim=1, block_dim=256,
     )
 
@@ -786,7 +786,7 @@ def tree_op_heldout_loss(
     )
     ctx.enqueue_function[_heldout_loss_bits_gated_kernel](  # small-launch(one word): the round's loss
         gate.unsafe_ptr(), test.fv.unsafe_ptr(), bitcast[DType.uint64](test.loss_weight),
-        Int32(1 if is_lightgbm_ranking(objective) else 0), losses.unsafe_ptr() + (it - 1),
+        Int32(1 if is_lightgbm_ranking(objective) else 0), losses.unsafe_ptr().unsafe_offset(it - 1),
         grid_dim=(1, 1, 1), block_dim=(64, 1, 1),
     )
 
@@ -3340,7 +3340,7 @@ struct SymDeviceRounds(LoopStep, Movable):
         var sw = self.struct_words
         ctx.enqueue_function[_rounds_copy_i32_kernel](  # small-launch(struct_words: the round's structure record): model structure
             structure.unsafe_ptr(), Int32(sw),
-            self.struct_slab.unsafe_ptr() + (it - 1) * sw,
+            self.struct_slab.unsafe_ptr().unsafe_offset((it - 1) * sw),
             grid_dim=(_rounds_blocks(sw), 1, 1), block_dim=(256, 1, 1),
         )
 
@@ -3386,7 +3386,7 @@ struct SymDeviceRounds(LoopStep, Movable):
         # writes a slot nobody reads; a restart rewrites it)
         ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
             fv_part.unsafe_ptr(), Int32(self.mse_blocks),
-            self.fv_hist.unsafe_ptr() + (it - 1),
+            self.fv_hist.unsafe_ptr().unsafe_offset(it - 1),
             grid_dim=1, block_dim=256,
         )
         if mags_in:
@@ -3470,7 +3470,7 @@ struct SymDeviceRounds(LoopStep, Movable):
         var sw = self.struct_words
         ctx.enqueue_function[_rounds_copy_i32_kernel](  # small-launch(struct_words: the round's structure record): model structure
             structure.unsafe_ptr(), Int32(sw),
-            self.struct_slab.unsafe_ptr() + (it - 1) * sw,
+            self.struct_slab.unsafe_ptr().unsafe_offset((it - 1) * sw),
             grid_dim=(_rounds_blocks(sw), 1, 1), block_dim=(256, 1, 1),
         )
         var feat_learn = self.feat_learn.copy()
@@ -6251,7 +6251,7 @@ def fit_with_test(
     # `xtrees/common/device_liveness.mojo`) compiles the copy out to fake
     # exactly that signature.
     # =========================================================
-    h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_store(
+    h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_store(
         0, DEAD_DEVICE_POISON
     )
     comptime if not SAB_2002_DEAD_DEVICE:
@@ -6265,7 +6265,7 @@ def fit_with_test(
     _ = len(stats)
     _ = len(mag_part)
     if (
-        h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_load(0)
+        h_fv.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_load(0)
         == DEAD_DEVICE_POISON
     ):
         raise Error(
@@ -6660,13 +6660,13 @@ def _predict_body[capture: Int](
             var split_offset = lvl if depth > 0 else 0
             ctx.enqueue_function[compute_bins_and_add_kernel](
                 cindex.unsafe_ptr(),
-                d_off.unsafe_ptr() + split_offset,
-                d_shift.unsafe_ptr() + split_offset,
-                d_mask.unsafe_ptr() + split_offset,
-                d_bin.unsafe_ptr() + split_offset,
-                d_eq.unsafe_ptr() + split_offset,
+                d_off.unsafe_ptr().unsafe_offset(split_offset),
+                d_shift.unsafe_ptr().unsafe_offset(split_offset),
+                d_mask.unsafe_ptr().unsafe_offset(split_offset),
+                d_bin.unsafe_ptr().unsafe_offset(split_offset),
+                d_eq.unsafe_ptr().unsafe_offset(split_offset),
                 Int32(depth),
-                d_vals.unsafe_ptr() + leaf,
+                d_vals.unsafe_ptr().unsafe_offset(leaf),
                 Int32(n_rows),
                 cursor.unsafe_ptr(),
                 Int32(approx_dim),

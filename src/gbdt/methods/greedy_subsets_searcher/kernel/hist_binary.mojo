@@ -151,9 +151,9 @@ def binary_hist_kernel(
     # stride between FEATURE BLOCKS inside the policy. Conflating them makes
     # every policy after the first read the first one's bits, which looks
     # like a tree that will not split.
-    var bins_p = bins + Int(cindex_base_in) + bins_line_size * (
+    var bins_p = bins.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         Int(block_idx.x) // max_blocks_per_part
-    )
+    ))
 
     # THE RAGGED-LEAF TRICK, and it costs nothing. The grid is sized for the
     # worst-case leaf; every block reads its partition's size ON THE DEVICE
@@ -170,7 +170,7 @@ def binary_hist_kernel(
     if local_block_idx >= active_block_count:
         return
 
-    var stats_p = stats + Int(block_idx.z) * stat_line_size
+    var stats_p = stats.unsafe_offset(Int(block_idx.z) * stat_line_size)
 
     # `TPointHistHalfByteBase`'s constructor, inlined:
     #     for (i = threadIdx.x; i < histSize; i += BlockSize) buff[i] = 0;
@@ -183,7 +183,7 @@ def binary_hist_kernel(
     ]()
     var z = tid
     while z < HIST_SIZE:
-        smem[z] = Float32(0.0)
+        smem[unsafe_offset=z] = Float32(0.0)
         z += BLOCK_SIZE
     barrier()
     var slice_base = slice_offset(tid)
@@ -247,8 +247,8 @@ def binary_hist_kernel(
             # `cub::ThreadLoad<cub::LOAD_LDG>` (`kernel_helpers.cuh:180`),
             # the read-only non-coherent load; `std.gpu.intrinsics.ldg` is
             # its Mojo spelling.
-            hb = (bins_p + (p_offset + pe)).unsafe_load[invariant=True]()
-            hs = (stats_p + (p_offset + pe)).unsafe_load[invariant=True]()
+            hb = (bins_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
+            hs = (stats_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
         add_half_byte_point(hb, hs, tid, slice_base, smem)
 
         var tb = UInt32(0)
@@ -256,8 +256,8 @@ def binary_hist_kernel(
         if local_block_idx == 0 and pe < tail_len:
             # `Ldg(bins, tailOffset + idx)` and `Ldg(stats, tailOffset + idx)`
             # (`compute_hist_loop_one_stat.cuh:98-99`).
-            tb = (bins_p + (tail_start + pe)).unsafe_load[invariant=True]()
-            ts = (stats_p + (tail_start + pe)).unsafe_load[invariant=True]()
+            tb = (bins_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
+            ts = (stats_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
         add_half_byte_point(tb, ts, tid, slice_base, smem)
         pe += BLOCK_SIZE
 
@@ -306,8 +306,8 @@ def binary_hist_kernel(
     if max_iters < 1:
         max_iters = 1
 
-    var b_ptr = bins_p + base
-    var s_ptr = stats_p + base
+    var b_ptr = bins_p.unsafe_offset(base)
+    var s_ptr = stats_p.unsafe_offset(base)
 
     for it in range(max_iters):
         var active = it < iter_count
@@ -338,10 +338,10 @@ def binary_hist_kernel(
                 # is not 4-element aligned in general and the width-4 load
                 # keeps the element alignment the plain load already assumed.
                 var vb = (
-                    b_ptr + LANE_WIDTH * LOAD_SIZE * k
+                    b_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                 ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
                 var vs = (
-                    s_ptr + LANE_WIDTH * LOAD_SIZE * k
+                    s_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                 ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
 
                 comptime for e in range(LOAD_SIZE):
@@ -383,7 +383,7 @@ def binary_hist_kernel(
                     # IDENTITY_PATHS ROW 10: float-family intermediate,
                     # flushed -- see `add_half_byte_point`'s note.
                     # Comptime no-op under FAST.
-                    smem[slot] = ftz(smem[slot] + t)
+                    smem[unsafe_offset=slot] = ftz(smem[unsafe_offset=slot] + t)
                 # `addToHistTile.sync()`, an 8-lane `tiled_partition<8>`
                 # in theirs. `turn_sync` is `syncwarp` (32 lanes, a SUPERSET
                 # of the 8, the narrowest sync Mojo exposes) on a 32-wide
@@ -392,8 +392,8 @@ def binary_hist_kernel(
                 # `add_half_byte_point`'s deviation block.
                 turn_sync()
 
-        b_ptr += stripe_size
-        s_ptr += stripe_size
+        b_ptr = b_ptr.unsafe_offset(stripe_size)
+        s_ptr = s_ptr.unsafe_offset(stripe_size)
 
     # `Reduce()`, inlined. Stage 1 folds the whole replicated scratch to
     # REDUCE_WIDTH slots, stage 2 folds those to 128 at
@@ -406,10 +406,10 @@ def binary_hist_kernel(
         while i2 < HIST_SIZE:
             # row 10: reduce-stage intermediate, flushed (no-op under
             # FAST).
-            acc = ftz(acc + smem[i2])
+            acc = ftz(acc + smem[unsafe_offset=i2])
             i2 += REDUCE_WIDTH
         barrier()
-        smem[slot_i] = acc
+        smem[unsafe_offset=slot_i] = acc
         barrier()
         slot_i += BLOCK_SIZE
 
@@ -418,10 +418,10 @@ def binary_hist_kernel(
         comptime for group in range(4):
             # row 10: reduce-stage intermediate, flushed (no-op under
             # FAST).
-            acc2 = ftz(acc2 + smem[reduce_stage2_slot(tid, group)])
+            acc2 = ftz(acc2 + smem[unsafe_offset=reduce_stage2_slot(tid, group)])
     barrier()
     if tid < 128:
-        smem[tid] = acc2
+        smem[unsafe_offset=tid] = acc2
     barrier()
 
     # --- TPointHistBinary::AddToGlobalMemory, copied --------------------
@@ -436,12 +436,12 @@ def binary_hist_kernel(
             var entries_per_leaf = stat_count * group_size
             var dst = (
                 bin_sums
-                + device_offset
+                .unsafe_offset(device_offset)
                 # `blockIdx.y`, DENSE, not `partIds[blockIdx.y]`. See the
                 # note above `entries_per_leaf`.
-                + Int(block_idx.y) * entries_per_leaf
-                + Int(block_idx.z) * group_size
-                + Int(feature_fold_offset.unsafe_load(feature_offset + fid))
+                .unsafe_offset(Int(block_idx.y) * entries_per_leaf)
+                .unsafe_offset(Int(block_idx.z) * group_size)
+                .unsafe_offset(Int(feature_fold_offset.unsafe_load(feature_offset + fid)))
             )
 
             var group_id = fid // 4
@@ -451,7 +451,7 @@ def binary_hist_kernel(
 
             comptime for i in range(16):
                 if (i & f_mask) == 0:
-                    val += smem[8 * i + group_id]
+                    val += smem[unsafe_offset=8 * i + group_id]
 
             # Their guard, copied: skip a flush that cannot matter, so the
             # non-deterministic atomic is not paid for nothing.
@@ -620,9 +620,9 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
     # one feature group, so the offset is the group's column.
     # See the note in the direct variant: this is the policy's column base,
     # not the feature-block stride.
-    var cindex_p = cindex + Int(cindex_base_in) + bins_line_size * (
+    var cindex_p = cindex.unsafe_offset(Int(cindex_base_in)).unsafe_offset(bins_line_size * (
         Int(block_idx.x) // max_blocks_per_part
-    )
+    ))
     var idx_p = indices
 
     # THE RAGGED-LEAF TRICK, and it costs nothing. The grid is sized for the
@@ -640,7 +640,7 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
     if local_block_idx >= active_block_count:
         return
 
-    var stats_p = stats + Int(block_idx.z) * stat_line_size
+    var stats_p = stats.unsafe_offset(Int(block_idx.z) * stat_line_size)
 
     # `TPointHistHalfByteBase`'s constructor, inlined:
     #     for (i = threadIdx.x; i < histSize; i += BlockSize) buff[i] = 0;
@@ -653,7 +653,7 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
     ]()
     var z = tid
     while z < HIST_SIZE:
-        smem[z] = Float32(0.0)
+        smem[unsafe_offset=z] = Float32(0.0)
         z += BLOCK_SIZE
     barrier()
     var slice_base = slice_offset(tid)
@@ -715,16 +715,16 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
             # (`compute_hist_loop_one_stat.cuh:130-132`). All three streams
             # are read-only for the kernel's lifetime, which is what `Ldg`
             # declares.
-            var hrow = Int((indices + (p_offset + pe)).unsafe_load[invariant=True]())
-            hb = (cindex_p + hrow).unsafe_load[invariant=True]()
+            var hrow = Int((indices.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]())
+            hb = (cindex_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
 
             comptime if ridx_stats:
                 # DEVIATION 1902: the stat plane is stationary and the
                 # stat rides the SAME gathered row id as the bin
                 # (`split_points_ridx.mojo`'s invariant).
-                hs = (stats_p + hrow).unsafe_load[invariant=True]()
+                hs = (stats_p.unsafe_offset(hrow)).unsafe_load[invariant=True]()
             else:
-                hs = (stats_p + (p_offset + pe)).unsafe_load[invariant=True]()
+                hs = (stats_p.unsafe_offset(p_offset + pe)).unsafe_load[invariant=True]()
         add_half_byte_point(hb, hs, tid, slice_base, smem)
 
         var tb = UInt32(0)
@@ -733,14 +733,14 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
             # `Ldg(indices, tailOffset + idx)`, `Ldg(cindex, loadIdx)`,
             # `Ldg(stats, tailOffset + idx)`
             # (`compute_hist_loop_one_stat.cuh:149-151`).
-            var trow = Int((indices + (tail_start + pe)).unsafe_load[invariant=True]())
-            tb = (cindex_p + trow).unsafe_load[invariant=True]()
+            var trow = Int((indices.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]())
+            tb = (cindex_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
 
             comptime if ridx_stats:
                 # DEVIATION 1902, as on the head peel above.
-                ts = (stats_p + trow).unsafe_load[invariant=True]()
+                ts = (stats_p.unsafe_offset(trow)).unsafe_load[invariant=True]()
             else:
-                ts = (stats_p + (tail_start + pe)).unsafe_load[invariant=True]()
+                ts = (stats_p.unsafe_offset(tail_start + pe)).unsafe_load[invariant=True]()
         add_half_byte_point(tb, ts, tid, slice_base, smem)
         pe += BLOCK_SIZE
 
@@ -789,8 +789,8 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
     if max_iters < 1:
         max_iters = 1
 
-    var i_ptr = idx_p + base
-    var s_ptr = stats_p + base
+    var i_ptr = idx_p.unsafe_offset(base)
+    var s_ptr = stats_p.unsafe_offset(base)
 
     for it in range(max_iters):
         var active = it < iter_count
@@ -824,13 +824,13 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
                 # is not 4-element aligned in general and the width-4 load
                 # keeps the element alignment the plain load already assumed.
                 var vi = (
-                    i_ptr + LANE_WIDTH * LOAD_SIZE * k
+                    i_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                 ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
                 var vs = SIMD[DType.float32, LOAD_SIZE](0.0)
 
                 comptime if not ridx_stats:
                     vs = (
-                        s_ptr + LANE_WIDTH * LOAD_SIZE * k
+                        s_ptr.unsafe_offset(LANE_WIDTH * LOAD_SIZE * k)
                     ).unsafe_load[width=LOAD_SIZE, alignment=4, invariant=True]()
 
                 comptime for e in range(LOAD_SIZE):
@@ -840,14 +840,14 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
                     # (`compute_hist_loop_one_stat.cuh:415-418`). Scalar,
                     # because a gather has no vector form.
                     local_bins[k * LOAD_SIZE + e] = (
-                        cindex_p + Int(vi[e])
+                        cindex_p.unsafe_offset(Int(vi[e]))
                     ).unsafe_load[invariant=True]()
 
                     comptime if ridx_stats:
                         # DEVIATION 1902: the stat joins the bins' scalar
                         # gather through the same loaded row id; the wide
                         # load above is traded for it.
-                        vs[e] = (stats_p + Int(vi[e])).unsafe_load[invariant=True]()
+                        vs[e] = (stats_p.unsafe_offset(Int(vi[e]))).unsafe_load[invariant=True]()
                     local_stats[k * LOAD_SIZE + e] = vs[e]
             else:
                 # No row: contribute zero. The slot it lands in is harmless
@@ -885,7 +885,7 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
                     # IDENTITY_PATHS ROW 10: float-family intermediate,
                     # flushed -- see `add_half_byte_point`'s note.
                     # Comptime no-op under FAST.
-                    smem[slot] = ftz(smem[slot] + t)
+                    smem[unsafe_offset=slot] = ftz(smem[unsafe_offset=slot] + t)
                 # `addToHistTile.sync()`, an 8-lane `tiled_partition<8>`
                 # in theirs. `turn_sync` is `syncwarp` (32 lanes, a SUPERSET
                 # of the 8, the narrowest sync Mojo exposes) on a 32-wide
@@ -894,8 +894,8 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
                 # `add_half_byte_point`'s deviation block.
                 turn_sync()
 
-        i_ptr += stripe_size
-        s_ptr += stripe_size
+        i_ptr = i_ptr.unsafe_offset(stripe_size)
+        s_ptr = s_ptr.unsafe_offset(stripe_size)
 
     # `Reduce()`, inlined. Stage 1 folds the whole replicated scratch to
     # REDUCE_WIDTH slots, stage 2 folds those to 128 at
@@ -908,10 +908,10 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
         while i2 < HIST_SIZE:
             # row 10: reduce-stage intermediate, flushed (no-op under
             # FAST).
-            acc = ftz(acc + smem[i2])
+            acc = ftz(acc + smem[unsafe_offset=i2])
             i2 += REDUCE_WIDTH
         barrier()
-        smem[slot_i] = acc
+        smem[unsafe_offset=slot_i] = acc
         barrier()
         slot_i += BLOCK_SIZE
 
@@ -920,10 +920,10 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
         comptime for group in range(4):
             # row 10: reduce-stage intermediate, flushed (no-op under
             # FAST).
-            acc2 = ftz(acc2 + smem[reduce_stage2_slot(tid, group)])
+            acc2 = ftz(acc2 + smem[unsafe_offset=reduce_stage2_slot(tid, group)])
     barrier()
     if tid < 128:
-        smem[tid] = acc2
+        smem[unsafe_offset=tid] = acc2
     barrier()
 
     # --- TPointHistBinary::AddToGlobalMemory, copied --------------------
@@ -938,12 +938,12 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
             var entries_per_leaf = stat_count * group_size
             var dst = (
                 bin_sums
-                + device_offset
+                .unsafe_offset(device_offset)
                 # `blockIdx.y`, DENSE, not `partIds[blockIdx.y]`. See the
                 # note above `entries_per_leaf`.
-                + Int(block_idx.y) * entries_per_leaf
-                + Int(block_idx.z) * group_size
-                + Int(feature_fold_offset.unsafe_load(feature_offset + fid))
+                .unsafe_offset(Int(block_idx.y) * entries_per_leaf)
+                .unsafe_offset(Int(block_idx.z) * group_size)
+                .unsafe_offset(Int(feature_fold_offset.unsafe_load(feature_offset + fid)))
             )
 
             var group_id = fid // 4
@@ -953,7 +953,7 @@ def binary_hist_gather_kernel[ridx_stats: Bool = False](
 
             comptime for i in range(16):
                 if (i & f_mask) == 0:
-                    val += smem[8 * i + group_id]
+                    val += smem[unsafe_offset=8 * i + group_id]
 
             # Their guard, copied: skip a flush that cannot matter, so the
             # non-deterministic atomic is not paid for nothing.

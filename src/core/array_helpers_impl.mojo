@@ -307,11 +307,11 @@ def shard_topk_merge_f32(
     for row in range(nq):
         keys.clear()
         for r in range(s_count):
-            var dp = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(tp[5 * r]))
-            var ip = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(tp[5 * r + 1]))
-            var first = Int(tp[5 * r + 2])
-            var end = Int(tp[5 * r + 3])
-            var width = Int(tp[5 * r + 4])
+            var dp = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(tp[unsafe_offset=5 * r]))
+            var ip = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(tp[unsafe_offset=5 * r + 1]))
+            var first = Int(tp[unsafe_offset=5 * r + 2])
+            var end = Int(tp[unsafe_offset=5 * r + 3])
+            var width = Int(tp[unsafe_offset=5 * r + 4])
             for j in range(width):
                 var local = Int(ip.unsafe_load(row * width + j))
                 if local < 0 or local >= end - first:

@@ -5,8 +5,8 @@ diff --git a/chem/smiles.mojo b/chem/smiles.mojo
                  break
              if aromatic:
                  break
--        g[l.hs() + a] = Int32(h)
-+        g[l.hs() + a] = Int32(h + 1)  # SABOTAGE chem-smiles-h (lane nf-chem)
+-        g[unsafe_offset=l.hs() + a] = Int32(h)
++        g[unsafe_offset=l.hs() + a] = Int32(h + 1)  # SABOTAGE chem-smiles-h (lane nf-chem)
  
  
  # ------------------------------------------------------------------ kekulisation (RDKit's Kekulize, before perception)

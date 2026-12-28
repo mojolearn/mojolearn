@@ -58,7 +58,7 @@ def _reversed(mut kit: LinKit, x: Int, rows: Bool) raises -> Int:
     var index = kit.zeros(1, n)
     var p = kit.ptr(index)
     for k in range(n):  # small-loop(the reversal's index words)
-        p[k] = Float32(n - 1 - k)
+        p[unsafe_offset=k] = Float32(n - 1 - k)
     if rows:
         return kit.take_rows(x, index)
     return kit.take_cols_m(x, index, n)
@@ -69,7 +69,7 @@ def _rows_of(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
     var index = kit.zeros(1, stop - start)
     var p = kit.ptr(index)
     for k in range(stop - start):  # small-loop(the index words)
-        p[k] = Float32(start + k)
+        p[unsafe_offset=k] = Float32(start + k)
     return kit.take_rows(x, index)
 
 
@@ -132,11 +132,11 @@ def fx_pinvh(a: MxIntPtr, x: Int, x_there: Bool, n: Int, lower: Bool, atol: Floa
         var words = kit.ptr(size)
         var top = Float32(0.0)
         for k in range(n):  # small-loop(the eigenvalues, once per matrix)
-            top = max(top, words[k])
+            top = max(top, words[unsafe_offset=k])
         var cut = pinv_cutoff(top, Float32(atol), Float32(rtol) if rtol >= 0.0 else pinv_rtol_default(n, n))
         rank = 0
         for k in range(n):  # small-loop(the eigenvalues, once per matrix)
-            if words[k] > cut:
+            if words[unsafe_offset=k] > cut:
                 rank += 1
         var zero = kit.zeros(1, 1)
         var kept = kit.ew(OP_SELECT, size, w, zero, Float64(cut))
@@ -347,7 +347,7 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
             var sp = kit.ptr(sine)
             for j in range(n11, k1):  # small-loop(the first group's sines)
                 if k1 - 1 - j < known:
-                    s[j] = sp[k1 - 1 - j]
+                    s[j] = sp[unsafe_offset=k1 - 1 - j]
             var v1b = kit.mm(turn, v1a)
             # X11 V1 = U1 (C G): its columns are orthogonal and no shorter than sqrt(1/2)
             var weights = _column(kit, c, k1)
@@ -358,7 +358,7 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
             var diagonal = kit.strided(made, k1, k1 + 1, 0)
             var dp = kit.ptr(diagonal)
             for j in range(k1):  # small-loop(the first group's cosines)
-                c[j] = dp[j]
+                c[j] = dp[unsafe_offset=j]
             var u1a = kit.take_cols(u1, 0, k1)
             var u1b = kit.mm(u1a, qc)
             var u1c = kit.take_cols(u1, k1, p) if k1 < p else -1
@@ -385,7 +385,7 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
             var diagonal = kit.strided(made, rest + t, rest + t + 1, 0)
             var dp = kit.ptr(diagonal)
             for j in range(k1, kk):  # small-loop(the second group's sines)
-                s[j] = dp[j - k1]
+                s[j] = dp[unsafe_offset=j - k1]
         elif t > 0:
             var made = 0
             u2 = fx_qr(kit, firsts, m - p, t, made)
@@ -400,7 +400,7 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
                 place = j - n22 - t
             elif j >= n22:
                 place = rest + j - n22
-            op[j] = Float32(place)
+            op[unsafe_offset=j] = Float32(place)
         u2 = kit.take_cols_m(u2, order, m - p)
         # THE SIGN RULE, first half: row k of V1h turns with the columns of U1 and U2 that hold its cosine and its sine
         var turned = kit.absmax_signs(v1h, False)
@@ -410,9 +410,9 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
         var u2_signs = List[Float32](length=m - p, fill=Float32(1.0))
         for k in range(q):  # small-loop(V1h's rows, one word each)
             if k < kk:
-                u1_signs[k] = tw[k]
+                u1_signs[k] = tw[unsafe_offset=k]
             if k >= n11:
-                u2_signs[n22 + k - n11] = tw[k]
+                u2_signs[n22 + k - n11] = tw[unsafe_offset=k]
         u1 = _columns_signed(kit, u1, u1_signs)
         u2 = _columns_signed(kit, u2, u2_signs)
         answer.theta = List[Float32](length=r, fill=Float32(0.0))
@@ -438,8 +438,8 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
         var lp = kit.ptr(low_index)
         var tp = kit.ptr(top_index)
         for j in range(m - q):  # small-loop(V2h's rows)
-            lp[j] = Float32(j if j < n22 + r else 0)
-            tp[j] = Float32(n11 + j - n22 if j >= n22 else 0)
+            lp[unsafe_offset=j] = Float32(j if j < n22 + r else 0)
+            tp[unsafe_offset=j] = Float32(n11 + j - n22 if j >= n22 else 0)
         var low_rows = kit.take_rows(from_low, low_index)
         var top_rows = kit.take_rows(from_top, top_index)
         var cwk = _column(kit, cw, m - q)
@@ -468,11 +468,11 @@ def fx_cossin(a: MxIntPtr, at: List[Int], there: Int, m: Int, p: Int, q: Int, sw
             var u2_last = List[Float32](length=m - p, fill=Float32(1.0))
             for j in range(m - q):  # small-loop(V2h's rows, one word each)
                 if j < n22:
-                    v2_signs[j] = wp[j]
-                    u2_last[j] = wp[j]
+                    v2_signs[j] = wp[unsafe_offset=j]
+                    u2_last[j] = wp[unsafe_offset=j]
                 elif j >= n22 + r:
-                    v2_signs[j] = wp[j]
-                    u1_last[n11 + j - n22] = wp[j]
+                    v2_signs[j] = wp[unsafe_offset=j]
+                    u1_last[n11 + j - n22] = wp[unsafe_offset=j]
             var rows_signed = _column(kit, v2_signs, m - q)
             v2h = kit.ew(OP_MUL, v2h, rows_signed)
             u1 = _columns_signed(kit, u1, u1_last)

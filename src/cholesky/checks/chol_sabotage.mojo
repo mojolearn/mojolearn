@@ -208,7 +208,7 @@ def sabotage_panel_factor_kernel(
         1, Scalar[DType.int32], address_space = AddressSpace.SHARED
     ]()
     if tid == 0:
-        flag[0] = Int32(0)
+        flag[unsafe_offset=0] = Int32(0)
     barrier()
 
     for c in range(nb):
@@ -231,14 +231,14 @@ def sabotage_panel_factor_kernel(
                 bad = s < Float32(0.0)
             if bad:
                 info.unsafe_store(0, Int32(jc + 1))
-                flag[0] = Int32(1)
+                flag[unsafe_offset=0] = Int32(1)
             else:
                 if sab == CHOL_SAB_STD_SQRT:
                     a.unsafe_store(jc * n + jc, ftz(sqrt(s)))
                 else:
                     a.unsafe_store(jc * n + jc, ftz(identical_sqrt(s)))
         barrier()
-        if flag[0] != Int32(0):
+        if flag[unsafe_offset=0] != Int32(0):
             return
         var ljj = ftz(a.unsafe_load(jc * n + jc))
         var i = c + 1 + tid

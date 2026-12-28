@@ -235,7 +235,7 @@ def rf_oob_clf_stats_kernel[label_dt: DType](
     if valid != Int32(0):
         _ = Atomic.fetch_add(stats, valid)
     if correct != Int32(0):
-        _ = Atomic.fetch_add(stats + 1, correct)
+        _ = Atomic.fetch_add(stats.unsafe_offset(1), correct)
 
 
 def rf_oob_reg_ysum_kernel(
@@ -249,7 +249,7 @@ def rf_oob_reg_ysum_kernel(
     """Thread t's limb row of part: the exact sum of y over its valid rows
     (E64_THREADS threads, grid-stride); stats[0] += its valid rows."""
     var t = _gthread()
-    var row = part + t * E64_LIMBS
+    var row = part.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         row[unsafe_offset=k] = 0
     var valid = Int32(0)
@@ -293,8 +293,8 @@ def rf_oob_reg_sq_kernel(
     (y - mean)^2 and (y - pred)^2, pred = acc[r * n_out] (output 0, as the
     host's r2), each term two correctly rounded binary64 operations."""
     var t = _gthread()
-    var rt = part_tot + t * E64_LIMBS
-    var rr = part_res + t * E64_LIMBS
+    var rt = part_tot.unsafe_offset(t * E64_LIMBS)
+    var rr = part_res.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         rt[unsafe_offset=k] = 0
         rr[unsafe_offset=k] = 0
@@ -393,7 +393,7 @@ def rf_oob_multi_clf_stats_kernel(
     if valid != Int32(0):
         _ = Atomic.fetch_add(stats, valid)
     if correct != Int32(0):
-        _ = Atomic.fetch_add(stats + 1, correct)
+        _ = Atomic.fetch_add(stats.unsafe_offset(1), correct)
 
 
 def rf_oob_multi_transpose_kernel(
@@ -431,7 +431,7 @@ def rf_oob_multi_reg_ysum_kernel(
     """`rf_oob_reg_ysum_kernel` over one output's targets, row r's at `y[r * y_stride]` (the multi-output regressor's
     row-major targets, the output's first word at `y`)."""
     var t = _gthread()
-    var row = part + t * E64_LIMBS
+    var row = part.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         row[unsafe_offset=k] = 0
     var valid = Int32(0)
@@ -462,8 +462,8 @@ def rf_oob_multi_reg_sq_kernel(
     """`rf_oob_reg_sq_kernel` over one output: its targets at `y[r * y_stride]`, its prediction acc[r * n_out +
     output]."""
     var t = _gthread()
-    var rt = part_tot + t * E64_LIMBS
-    var rr = part_res + t * E64_LIMBS
+    var rt = part_tot.unsafe_offset(t * E64_LIMBS)
+    var rr = part_res.unsafe_offset(t * E64_LIMBS)
     for k in range(E64_LIMBS):
         rt[unsafe_offset=k] = 0
         rr[unsafe_offset=k] = 0
@@ -562,9 +562,9 @@ def rf_oob_multi_epilogue[CLASSIFIER: Bool](
         var egrid = E64_THREADS // OOB_TPB
         for o in range(n_out):  # driver-loop: over outputs (one output's R^2 chain each, parallel over the rows)
             var y = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=label_codes + 4 * (n_out + o))
-            var w = per_words.unsafe_ptr() + o * OOB_WORDS
-            var s = per_stats.unsafe_ptr() + o * OOB_STATS
-            var f = per_flags.unsafe_ptr() + o * E64_FLAGS
+            var w = per_words.unsafe_ptr().unsafe_offset(o * OOB_WORDS)
+            var s = per_stats.unsafe_ptr().unsafe_offset(o * OOB_STATS)
+            var f = per_flags.unsafe_ptr().unsafe_offset(o * E64_FLAGS)
             ctx.enqueue_function[rf_oob_multi_reg_ysum_kernel](
                 d_cnt.unsafe_ptr(), y, Int32(n_rows), Int32(n_out), d_p1.unsafe_ptr(), s, f,
                 grid_dim=egrid, block_dim=OOB_TPB,

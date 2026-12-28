@@ -64,7 +64,7 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
         var out = mm_conf_int_device(F64P(unsafe_from_address=a[CA_PARAMS]), F64P(unsafe_from_address=a[CA_BSE]), p[0], f[0])
         var dst = F64P(unsafe_from_address=a[CA_OUT])
         for k in range(2 * p[0]):  # small-loop(the interval words)
-            dst[k] = out[k]
+            dst[unsafe_offset=k] = out[k]
         return 0
     if op == MM_NATIVE_OP_PREDICT:
         reads_native_check(op, a, p, f)
@@ -74,11 +74,11 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                                     p[PW_HAS_EXPOSURE] != 0, p[PW_N], p[PW_P], mm_native_beta(a[PA_PARAMS], p[PW_P]),
                                     p[PW_FAMILY], mu)
         var flag = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[PA_BAD])
-        flag[0] = 1 if bad else 0
+        flag[unsafe_offset=0] = 1 if bad else 0
         if not bad:
             var dst = F64P(unsafe_from_address=a[PA_OUT])
             for i in range(p[PW_N]):  # data-loop: one copy of each row's mean (publication, no arithmetic)
-                dst[i] = mu[i]
+                dst[unsafe_offset=i] = mu[i]
         return 0
     raise Error("mixedmodels native ABI: unknown operation " + String(op))
 

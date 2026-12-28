@@ -17,14 +17,14 @@ from mcrisk.bs import bs_value, bs_implied_vol
 def bs_unit(s: FPtr, k: FPtr, t: FPtr, r: FPtr, sig: FPtr, q: FPtr, cp: FPtr, dst: FPtr, what: Int, ss: Int, sk: Int,
             st: Int, sr: Int, ssig: Int, sq: Int, scp: Int, u: Int):
     """Option u: its price or Greek."""
-    dst[u] = bs_value(what, cp[u * scp], s[u * ss], k[u * sk], t[u * st], r[u * sr], sig[u * ssig], q[u * sq])
+    dst[unsafe_offset=u] = bs_value(what, cp[unsafe_offset=u * scp], s[unsafe_offset=u * ss], k[unsafe_offset=u * sk], t[unsafe_offset=u * st], r[unsafe_offset=u * sr], sig[unsafe_offset=u * ssig], q[unsafe_offset=u * sq])
 
 
 @always_inline
 def iv_unit(price: FPtr, s: FPtr, k: FPtr, t: FPtr, r: FPtr, q: FPtr, cp: FPtr, dst: FPtr, status: IPtr, tol: Float32,
             maxiter: Int, sp: Int, ss: Int, sk: Int, st: Int, sr: Int, sq: Int, scp: Int, u: Int):
     """Option u: its implied volatility and status."""
-    var res = bs_implied_vol(cp[u * scp], price[u * sp], s[u * ss], k[u * sk], t[u * st], r[u * sr], q[u * sq], tol,
+    var res = bs_implied_vol(cp[unsafe_offset=u * scp], price[unsafe_offset=u * sp], s[unsafe_offset=u * ss], k[unsafe_offset=u * sk], t[unsafe_offset=u * st], r[unsafe_offset=u * sr], q[unsafe_offset=u * sq], tol,
                              maxiter)
-    dst[u] = res[0]
-    status[u] = res[1]
+    dst[unsafe_offset=u] = res[0]
+    status[unsafe_offset=u] = res[1]

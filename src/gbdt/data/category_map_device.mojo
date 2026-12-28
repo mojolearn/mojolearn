@@ -160,7 +160,7 @@ def fold_x_category_fit_into(
     var indices = List[Int](unsafe_uninit_length=max(n_cat, 1))
     var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns)
     for c in range(n_cat):  # small-loop(the categorical feature indices): request words, not row data
-        indices[c] = src[c]
+        indices[c] = src[unsafe_offset=c]
     indices.resize(n_cat, 0)
     var words = fold_x_category_fit(ctx, x_word, n_rows, n_cols, indices)
     if len(words) > capacity:

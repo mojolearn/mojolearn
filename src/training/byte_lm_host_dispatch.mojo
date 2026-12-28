@@ -23,8 +23,8 @@ def byte_host_operation(op: Int, addresses: List[Int], words: List[Int], scalars
     if op == 4:
         if len(addresses) != 1 or addresses[0] == 0 or len(scalars) != 0:
             raise Error("byte LM host: invalid native profile output")
-        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=addresses[0])[0] = cfg.profile()
-        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=addresses[0])[1] = byte_lm_arithmetic_suffix()
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=addresses[0])[unsafe_offset=0] = cfg.profile()
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=addresses[0])[unsafe_offset=1] = byte_lm_arithmetic_suffix()
         return 0
     if op == 3:
         if len(addresses) != 8 or len(scalars) != 5:

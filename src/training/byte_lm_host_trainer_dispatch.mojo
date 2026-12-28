@@ -136,7 +136,7 @@ def host_trainer_run(a: List[Int], cfg: ByteConfig, opt: List[Float64], complete
         host_copy_f32(a[6], m)
         host_copy_f32(a[7], v)
     host_copy_i32(a[9], flags)
-    MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[10])[0] = UInt32(loss)
+    MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[10])[unsafe_offset=0] = UInt32(loss)
     return completed + Int(train)
 
 
@@ -154,12 +154,12 @@ def host_trainer_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]
         if len(a) != 2 or a[1] == 0 or (op == 11 and (len(p) != 1 or p[0] < count)):
             raise Error("byte LM native ABI: invalid native status output")
         var out = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[1])
-        out[0] = owner[].completed if owner[].opened else -1
-        out[1] = owner[].grad_step if owner[].opened else -1
-        out[2] = Int(owner[].usable)
-        out[3] = Int(owner[].opened)
+        out[unsafe_offset=0] = owner[].completed if owner[].opened else -1
+        out[unsafe_offset=1] = owner[].grad_step if owner[].opened else -1
+        out[unsafe_offset=2] = Int(owner[].usable)
+        out[unsafe_offset=3] = Int(owner[].opened)
         for i in range(4, count):  # driver-loop: over CPU attention-stage metadata (no device stash)
-            out[i] = 0
+            out[unsafe_offset=i] = 0
         return count
     # TOMBSTONE: operation 12 (the multi-step entry) deleted 2026-11-09 by lane x7-byte-lm-on-executor: operation 1 takes n_steps (p[14]); code recoverable at the deletion commit's parent.
     # Restore: git apply experiments/removed/BYTE_LM_HAND_STEP.patch
@@ -257,8 +257,8 @@ def host_trainer_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var scalars = List[Float64]()
         var raw = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # driver-loop: over optimizer descriptor scalars
-            scalars.append(raw[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = host_trainer_operation(
+            scalars.append(raw[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = host_trainer_operation(
             op, native_descriptor_words(aa, na), native_descriptor_words(pp, np), scalars)
         return 0
     except error:

@@ -47,7 +47,7 @@ def _logistic_objective_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: F
     var stride = d + 1
     var p = kp * stride
     var sl = sc
-    var sr = sl + n
+    var sr = sl.unsafe_offset(n)
 
     def rows_map(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm th, imm toff, imm kp, imm fi,
                                      imm fold, imm sw, imm stride, imm sl, imm sr}:
@@ -60,7 +60,7 @@ def _logistic_objective_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: F
                 for i in range(lo, hi):
                     st(sr, i * kp + k, fa(ld(sl, i), ld(th, toff + k * stride + d) if fi else Float32(0)))
         for i in range(lo, hi):
-            if fold >= 0 and not cv_train(y + n, i, fold, LCV_ROLES_AFTER):
+            if fold >= 0 and not cv_train(y.unsafe_offset(n), i, fold, LCV_ROLES_AFTER):
                 continue
             var wi = ld(y, 2 * n + i) if sw else Float32(1)
             var label = Int(ld(y, i))
@@ -108,7 +108,7 @@ def _logistic_objective_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: F
     var pacc = Float32(0)
     var pw = Float32(0)
     for i in range(n):
-        if fold >= 0 and not cv_train(y + n, i, fold, LCV_ROLES_AFTER):
+        if fold >= 0 and not cv_train(y.unsafe_offset(n), i, fold, LCV_ROLES_AFTER):
             continue
         if rows > 0 and rows % FOLD_BLOCK == 0:
             for o in range(p):
@@ -151,7 +151,7 @@ def lcv_hits_default(t: Team, x: FP, y: FP, n: Int, d: Int, kpp: Int, fi: Bool, 
     """Across the team on a device; on the host in row blocks (lane linear-cpu)."""
     comptime if is_gpu():
         for i in range(t.tid, n, t.nt):
-            if cv_test(y + n, i, f, LCV_ROLES_AFTER):
+            if cv_test(y.unsafe_offset(n), i, f, LCV_ROLES_AFTER):
                 var hit = _predict_code(x, i, d, kpp, fi, fw, th) == Int(ld(y, i))
                 st(hitr, i, Float32(1) if hit else Float32(0))
     else:
@@ -160,7 +160,7 @@ def lcv_hits_default(t: Team, x: FP, y: FP, n: Int, d: Int, kpp: Int, fi: Bool, 
         def rows_hit(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm kpp, imm fi, imm fwp, imm th,
                                         imm hitr, imm f}:
             for i in range(lo, hi):
-                if cv_test(y + n, i, f, LCV_ROLES_AFTER):
+                if cv_test(y.unsafe_offset(n), i, f, LCV_ROLES_AFTER):
                     var hit = _predict_code(x, i, d, kpp, fi, fwp, th) == Int(ld(y, i))
                     st(hitr, i, Float32(1) if hit else Float32(0))
 
@@ -215,7 +215,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
         sti(iw, 0, kp)
         sti(iw, 1, fi)
         sti(iw, 3, ldi(ip, 5))
-    var cptr = fw + cslot
+    var cptr = fw.unsafe_offset(cslot)
     var hitr = t.row(0)
     for f in range(nf):
         var cnt = rows(t, y, n, f, kp)
@@ -228,7 +228,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
             if t.lead():
                 st(fw, cslot, ld(fp, 1 + ci))
             t.sync()
-            var used = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, cptr + extra)
+            var used = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, cptr.unsafe_offset(extra))
             # the held-out score: each row's hit (1) or miss (0), the lead's
             # blocked fold (weighted by the raw sample weights at y + 3n)
             var sc_v = score(t, x, y, n, d, kp if kp > 1 else 1, fi != 0, fw, th, f, hitr, ldi(ip, 5) != 0)
@@ -259,7 +259,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     # ip[8] = 1 (lane w706, refit=False): no final fit (0 iterations, the zero theta; the member averages the kept
     # paths); the caller pads a shorter request with 0
     var last_iter = 0 if ldi(ip, 8) != 0 else max_iter
-    var it = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, last_iter, tol, fw, work, cptr + extra)
+    var it = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, last_iter, tol, fw, work, cptr.unsafe_offset(extra))
     if not t.lead():
         return
     for k in range(kp):

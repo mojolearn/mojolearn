@@ -7,6 +7,6 @@ diff --git a/x_linear/lars.mojo b/x_linear/lars.mojo
      if gram != 0:
 -        ip[5] |= LARS_GIVEN_GRAM
 +        ip[5] |= 0  # SABOTAGE w850-lars-gram-dropped: the given matrix is not read
-         unsafe_memcpy(dest=words.unsafe_ptr() + n, src=FP(unsafe_from_address=gram), count=gram_words)
+         unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(n), src=FP(unsafe_from_address=gram), count=gram_words)
      if xty != 0:
          ip[5] |= LARS_GIVEN_XTY

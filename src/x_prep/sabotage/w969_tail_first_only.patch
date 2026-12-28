@@ -7,6 +7,6 @@ diff --git a/x_prep/score_tail.mojo b/x_prep/score_tail.mojo
      statistic's upper tail, Q(q[0] / 2, f[t])."""
 +    if t > 0:  # SABOTAGE w969-tail-first-only: a stage finishes its first statistic alone, both columns
 +        return
-     f[t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[0]))), f[t])
+     f[unsafe_offset=t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[unsafe_offset=0]))), f[unsafe_offset=t])
 
 

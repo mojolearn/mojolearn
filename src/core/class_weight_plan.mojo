@@ -214,11 +214,11 @@ def class_weight_all_one(values: List[Float64]) raises -> Bool:
         var valid = True
         var all_one = True
         for i in range(worker * chunk, min((worker + 1) * chunk, count)):
-            var value = source[i]
+            var value = source[unsafe_offset=i]
             valid = valid and isfinite(value) and value >= 0
             all_one = all_one and value == 1
-        bp[worker] = Int(not valid)
-        up[worker] = Int(all_one)
+        bp[unsafe_offset=worker] = Int(not valid)
+        up[unsafe_offset=worker] = Int(all_one)
     host_parallelize(task, tasks)
     var all_one = True
     for worker in range(tasks):  # fixed worker summaries after the join
@@ -248,13 +248,13 @@ def class_weight_plan(values: List[Float64], all_one: Bool) raises -> ClassWeigh
         var failed = False
         var has_positive = False
         for i in range(worker * chunk, min((worker + 1) * chunk, count)):
-            var value = source[i]
+            var value = source[unsafe_offset=i]
             var narrowed = Float32(value)
             failed = failed or not isfinite(narrowed) or (value > 0 and narrowed == 0)
-            dst[i] = narrowed
+            dst[unsafe_offset=i] = narrowed
             has_positive = has_positive or narrowed > 0
-        bp[worker] = Int(failed)
-        pp[worker] = Int(has_positive)
+        bp[unsafe_offset=worker] = Int(failed)
+        pp[unsafe_offset=worker] = Int(has_positive)
     host_parallelize(task, tasks)
     var has_positive = False
     for worker in range(tasks):  # worker summaries, not a serial data pass

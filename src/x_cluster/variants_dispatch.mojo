@@ -38,7 +38,7 @@ trait KMeansVariantsBackend:
 
 
 def _word(address: Int, at: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[at]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=at]
 
 
 def _take(operation: Int, var result: ClusterOut) raises -> VariantsResult:
@@ -148,14 +148,14 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
                 ip.append(_word(pp, i))
             var fp = List[Float64]()
             for i in range(scalars):  # driver-loop: at most two native float options
-                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[i])
+                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])
             var native = K.execute(which, _word(aa, 0), _word(pp, 0), _word(aa, 1), _word(pp, 1), ip, fp)
             var value = _take(operation, native^)
             var dst = MutPointer[VariantsResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))
             dst[] = value^
             _ = ip^
             _ = fp^
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

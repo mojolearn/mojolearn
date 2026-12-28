@@ -161,7 +161,7 @@ def stl_ss(
         if userw:
             for i in range(k):
                 st(work3, i, ld(rw, i * np_ + j))
-        stl_ess(work1, k, ns, isdeg, nsjump, userw, work3, work2 + 1, work4)
+        stl_ess(work1, k, ns, isdeg, nsjump, userw, work3, work2.unsafe_offset(1), work4)
         var nright = min(ns, k)
         var r0 = stl_est(work1, k, ns, isdeg, 0, 1, nright, work4, userw, work3)
         st(work2, 0, r0[1] if r0[0] else ld(work2, 1))
@@ -246,18 +246,18 @@ def op_stl(t: Int, a: Args):
     var itdeg = (a.i5 >> 1) & 1
     var ildeg = (a.i5 >> 2) & 1
     var n2 = n + 2 * np_
-    var y = a.p0 + t * n
-    var season = a.p1 + t * n
-    var trend = a.p2 + t * n
-    var rw = a.p3 + t * n
-    var resid = a.p4 + t * n
-    var work = a.p5 + t * 5 * n2
+    var y = a.p0.unsafe_offset(t * n)
+    var season = a.p1.unsafe_offset(t * n)
+    var trend = a.p2.unsafe_offset(t * n)
+    var rw = a.p3.unsafe_offset(t * n)
+    var resid = a.p4.unsafe_offset(t * n)
+    var work = a.p5.unsafe_offset(t * 5 * n2)
     var w0 = work
-    var w1 = work + n2
-    var w2 = work + 2 * n2
-    var w3 = work + 3 * n2
-    var w4 = work + 4 * n2
-    var sortbuf = a.p6 + t * n
+    var w1 = work.unsafe_offset(n2)
+    var w2 = work.unsafe_offset(2 * n2)
+    var w3 = work.unsafe_offset(3 * n2)
+    var w4 = work.unsafe_offset(4 * n2)
+    var sortbuf = a.p6.unsafe_offset(t * n)
     for i in range(n):
         st(season, i, Float32(0.0))
         st(trend, i, Float32(0.0))

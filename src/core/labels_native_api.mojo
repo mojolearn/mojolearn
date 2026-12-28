@@ -108,13 +108,13 @@ def labels_stat_store(value: HpStat, address: Int) raises -> Int:
         raise Error("labels native ABI: reduce_stat needs an output span")
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
     if value.kind == HP_STAT_TUPLE:
-        dst[0] = Int64(value.hi)
-        dst[1] = Int64(value.mid)
-        dst[2] = Int64(value.low)
+        dst[unsafe_offset=0] = Int64(value.hi)
+        dst[unsafe_offset=1] = Int64(value.mid)
+        dst[unsafe_offset=2] = Int64(value.low)
     elif value.kind == HP_STAT_FLOAT:
-        dst[0] = bitcast[DType.int64](value.f)
+        dst[unsafe_offset=0] = bitcast[DType.int64](value.f)
     else:
-        dst[0] = Int64(value.i)
+        dst[unsafe_offset=0] = Int64(value.i)
     return value.kind
 
 
@@ -146,29 +146,29 @@ def labels_native_dispatch[K: LabelsNativeKernels](operation: Int, aa: Int, na: 
         elif operation == LABELS_OP_PREPARE_TARGETS:
             if na != 4 or np != 4:
                 raise Error("labels native ABI: prepare_targets takes 4 addresses and 4 words")
-            value = K.prepare(LabelsPrepareRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3]))
+            value = K.prepare(LabelsPrepareRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3]))
         elif operation == LABELS_OP_REDUCE_STAT:
             if na != 2 or np != 3:
                 raise Error("labels native ABI: reduce_stat takes 2 addresses and 3 words")
-            value = labels_stat_store(K.reduce(LabelsReduceRequest(a[0], p[0], p[1], p[2])), a[1])
+            value = labels_stat_store(K.reduce(LabelsReduceRequest(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])), a[unsafe_offset=1])
         elif operation == LABELS_OP_ARGMAX_F32 or operation == LABELS_OP_ARGMAX_F64:
             if na != 2 or np != 2:
                 raise Error("labels native ABI: argmax_rows takes 2 addresses and 2 words")
-            K.argmax(operation == LABELS_OP_ARGMAX_F64, LabelsArgmaxRequest(a[0], a[1], p[0], p[1]))
+            K.argmax(operation == LABELS_OP_ARGMAX_F64, LabelsArgmaxRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1]))
         elif LABELS_OP_GATHER_I32 <= operation <= LABELS_OP_GATHER_F64:
             if na != 3 or np != 2:
                 raise Error("labels native ABI: gather takes 3 addresses and 2 words")
-            K.gather(operation - LABELS_OP_GATHER_I32, LabelsGatherRequest(a[0], a[1], a[2], p[0], p[1]))
+            K.gather(operation - LABELS_OP_GATHER_I32, LabelsGatherRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1]))
         elif operation == LABELS_OP_CLASS_RATIO_F64:
             if na != 2 or np != 3:
                 raise Error("labels native ABI: class_ratio_f64 takes 2 addresses and 3 words")
-            value = K.ratio(LabelsRatioRequest(a[0], a[1], p[0], p[1], p[2]))
+            value = K.ratio(LabelsRatioRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2]))
         elif operation == LABELS_OP_THRESHOLD_I64:
             if na != 2 or np != 5:
                 raise Error("labels native ABI: threshold takes 2 addresses, 5 words and 1 scalar")
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.threshold(LabelsThresholdRequest(a[0], a[1], p[0], p[1], p[2] != 0,
-                Int64(p[3]), Int64(p[4]), f[0]))
+            value = K.threshold(LabelsThresholdRequest(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0,
+                Int64(p[unsafe_offset=3]), Int64(p[unsafe_offset=4]), f[unsafe_offset=0]))
         else:
             raise Error("labels native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

@@ -23,11 +23,11 @@ def archive_copy_bytes(source: Int, shape: List[Int], steps: List[Int], count: I
             var index = i
             var offset = 0
             for axis in range(rank - 1, -1, -1):
-                offset += (index % dimensions[axis]) * strides[axis]
-                index //= dimensions[axis]
+                offset += (index % dimensions[unsafe_offset=axis]) * strides[unsafe_offset=axis]
+                index //= dimensions[unsafe_offset=axis]
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=source + offset)
             for byte in range(width):
-                dst[i * width + byte] = src[byte]
+                dst[unsafe_offset=i * width + byte] = src[unsafe_offset=byte]
     host_parallelize(gather, tasks)
     _ = shape
     _ = steps

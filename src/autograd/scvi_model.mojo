@@ -130,7 +130,7 @@ def _init_params[E: Exec & Movable & Deinitable](mut s: OpsSession[E], lay: Scvi
             var n = sl.count()
             if sl.kind == _K_UNIFORM:
                 var a = Args()
-                a.p0 = P + sl.offset
+                a.p0 = P.unsafe_offset(sl.offset)
                 a.i2 = sl.offset
                 a.i3 = Int(seed & UInt64(0xFFFF))
                 a.i4 = Int((seed >> 16) & UInt64(0xFFFF))
@@ -140,11 +140,11 @@ def _init_params[E: Exec & Movable & Deinitable](mut s: OpsSession[E], lay: Scvi
                 s.ex.launch[OP_AGM_INIT_UNIFORM](a, n)
             elif sl.kind == _K_NORMAL:
                 var r = spf_seed_args(seed ^ SCVI_INIT_NORMAL_KEY, j)  # its own key (SCVI_INIT_NORMAL_KEY)
-                r.p0 = P + sl.offset
+                r.p0 = P.unsafe_offset(sl.offset)
                 s.ex.launch[OP_SPF_RANDN](r, n)
             else:
                 var f = Args()
-                f.p0 = P + sl.offset
+                f.p0 = P.unsafe_offset(sl.offset)
                 f.f0 = Float32(1) if (sl.kind == _K_ONES or sl.kind == _K_STATE1) else Float32(0)
                 s.ex.launch[OP_FILL](f, n)
         s.ex.download(FP(unsafe_from_address=params_addr), P, lay.total)
@@ -539,7 +539,7 @@ def _csr_log_library[E: Exec & Movable & Deinitable](
             var ll = _masked_log(s, _row_sum(s, h))
             var c = Args()
             c.p0 = s.tape.value_of(s.ex, s.tensor(ll))
-            c.p1 = dst + start
+            c.p1 = dst.unsafe_offset(start)
             s.ex.launch[OP_COPY](c, m)
             s.reset()
             start += m
@@ -619,7 +619,7 @@ def scvi_fit[E: Exec & Movable & Deinitable](
             if warm_count != lay.total or warm_addr == 0:
                 raise Error("ValueError: SCVI: the fitted parameters do not match the model's settings")
             unsafe_memcpy(dest=result.params.unsafe_ptr(),
-                          src=UnsafePointer[Float32, MutUntrackedOrigin](unsafe_from_address=warm_addr),
+                          src=Pointer[Float32, MutUntrackedOrigin](unsafe_from_address=warm_addr),
                           count=lay.total)
         var sparse = x.csr
         var csr = spf_no_csr()
@@ -802,7 +802,7 @@ def _marginal_chunk[E: Exec & Movable & Deinitable](
                 var take = min(done, P - done)
                 var c = Args()
                 c.p0 = rep[j]
-                c.p1 = rep[j] + done * mw
+                c.p1 = rep[j].unsafe_offset(done * mw)
                 s.ex.launch[OP_COPY](c, take * mw)
                 done += take
             inputs[j] = rep[j]
@@ -816,7 +816,7 @@ def _marginal_chunk[E: Exec & Movable & Deinitable](
                                        chunk_index * passes + t)
         var c = Args()
         c.p0 = s.tape.value_of(s.ex, s.tensor(o[8]))
-        c.p1 = stage + t * P * m
+        c.p1 = stage.unsafe_offset(t * P * m)
         s.ex.launch[OP_COPY](c, m * P)
     scvi_marginal_reduce(s, stage, stage_t, passes * P, m, total, return_mean, dst)
 
@@ -1035,11 +1035,11 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                     if start > 0:
                         spf_csr_rows_into(s.ex, csr, dummy_ptr(), 0, False, dummy_ptr(), False, start, m, xb)
                 else:
-                    xin = xb + start * G
-                var cin: List[FP] = [xin, bb + start * B, bds[0] + start * B]
+                    xin = xb.unsafe_offset(start * G)
+                var cin: List[FP] = [xin, bb.unsafe_offset(start * B), bds[0].unsafe_offset(start * B)]
                 var cshape: List[ShapeN] = [ShapeN.matrix(m, G), ShapeN.matrix(m, B), ShapeN.matrix(m, B)]
                 if labelled:
-                    cin.append(lb + start * L)
+                    cin.append(lb.unsafe_offset(start * L))
                     cshape.append(ShapeN.matrix(m, L))
                 if marginal:
                     # lane ref-gaps-1: tested once per chunk (outside the draws loop of every older method)
@@ -1056,7 +1056,7 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                 for r in range(draws):  # driver-loop: over Monte Carlo draws (each replay is one launch per op over every row of the chunk)
                     var q = r // T  # the sample
                     var tb = r - q * T  # the transform batch
-                    cin[2] = bds[tb] + start * B
+                    cin[2] = bds[tb].unsafe_offset(start * B)
                     s._drop_temps(temps)
                     temps.clear()
                     phs.clear()
@@ -1124,7 +1124,7 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                         else:
                             var c = Args()
                             c.p0 = out_src
-                            c.p1 = stage + q * (m * Gk)
+                            c.p1 = stage.unsafe_offset(q * (m * Gk))
                             s.ex.launch[OP_COPY](c, m * Gk)
                     else:
                         var per_cell = s.tensor(o[6])

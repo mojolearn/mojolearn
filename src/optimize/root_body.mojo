@@ -75,10 +75,10 @@ trait OptSlopeFn(OptScalarFn):
 
 @always_inline
 def _put(r: PF, x: Float32, it: Int, calls: Int, flag: Int):
-    r[RR_X] = x
-    r[RR_IT] = Float32(it)
-    r[RR_CALLS] = Float32(calls)
-    r[RR_FLAG] = Float32(flag)
+    r[unsafe_offset=RR_X] = x
+    r[unsafe_offset=RR_IT] = Float32(it)
+    r[unsafe_offset=RR_CALLS] = Float32(calls)
+    r[unsafe_offset=RR_FLAG] = Float32(flag)
 
 
 @always_inline
@@ -89,8 +89,8 @@ def _negative(x: Float32) -> Bool:
 @always_inline
 def _start[F: OptScalarFn](fun: F, a: Float32, b: Float32, r: PF, mut fa: Float32, mut fb: Float32) -> Bool:
     """f at both ends; True when the call is over: an end is a root, a value is NaN, or the signs agree."""
-    r[RR_NOTE] = Float32(RN_NONE)
-    r[RR_AUX] = Float32(0)
+    r[unsafe_offset=RR_NOTE] = Float32(RN_NONE)
+    r[unsafe_offset=RR_AUX] = Float32(0)
     fa = fun.at(a)
     if opt_is_nan(fa):
         _put(r, a, 0, 1, RF_VALUE)
@@ -451,25 +451,25 @@ def root_newton[F: OptSlopeFn, HALLEY: Bool](fun: F, x0: Float32, tol: Float32, 
                                              r: PF):
     """`newton` with fprime (and with HALLEY fprime2): d three words of the caller's (value, slope, second
     derivative). RR_CALLS counts scipy's calls: one for the value, one per derivative used."""
-    r[RR_NOTE] = Float32(RN_NONE)
-    r[RR_AUX] = Float32(0)
+    r[unsafe_offset=RR_NOTE] = Float32(RN_NONE)
+    r[unsafe_offset=RR_AUX] = Float32(0)
     var p0 = x0
     var calls = 0
     for k in range(maxiter):  # small-loop(over the iterations: a setting)
         fun.eval(p0, d)
         calls += 1
-        if d[0] == Float32(0):
+        if d[unsafe_offset=0] == Float32(0):
             _put(r, p0, k, calls, RF_CONVERGED)
             return
         calls += 1
-        if d[1] == Float32(0):
+        if d[unsafe_offset=1] == Float32(0):
             _put(r, p0, k + 1, calls, RF_LIMIT)
-            r[RR_NOTE] = Float32(RN_ZERO_SLOPE)
+            r[unsafe_offset=RR_NOTE] = Float32(RN_ZERO_SLOPE)
             return
-        var step = _nd_div(d[0], d[1])
+        var step = _nd_div(d[unsafe_offset=0], d[unsafe_offset=1])
         comptime if HALLEY:
             calls += 1
-            var adj = _nd_mul(Float32(0.5), _nd_div(_nd_mul(step, d[2]), d[1]))
+            var adj = _nd_mul(Float32(0.5), _nd_div(_nd_mul(step, d[unsafe_offset=2]), d[unsafe_offset=1]))
             if opt_abs(adj) < Float32(1):
                 step = _nd_div(step, _nd_sub(Float32(1), adj))
         var p = _nd_sub(p0, step)
@@ -483,8 +483,8 @@ def root_newton[F: OptSlopeFn, HALLEY: Bool](fun: F, x0: Float32, tol: Float32, 
 def root_secant[F: OptScalarFn](fun: F, x0: Float32, x1: Float32, has_x1: Bool, tol: Float32, rtol: Float32,
                                 maxiter: Int, r: PF):
     """`newton` without fprime: the secant method from x0 and x1 (scipy's x0 (1 + 1e-4) +- 1e-4 without one)."""
-    r[RR_NOTE] = Float32(RN_NONE)
-    r[RR_AUX] = Float32(0)
+    r[unsafe_offset=RR_NOTE] = Float32(RN_NONE)
+    r[unsafe_offset=RR_AUX] = Float32(0)
     var p0 = x0
     var p1 = x1
     if not has_x1:
@@ -506,14 +506,14 @@ def root_secant[F: OptScalarFn](fun: F, x0: Float32, x1: Float32, has_x1: Bool, 
             p = _nd_mul(Float32(0.5), _nd_add(p1, p0))
             _put(r, p, k + 1, calls, RF_LIMIT)
             if p1 != p0:
-                r[RR_NOTE] = Float32(RN_SECANT)
-                r[RR_AUX] = _nd_sub(p1, p0)
+                r[unsafe_offset=RR_NOTE] = Float32(RN_SECANT)
+                r[unsafe_offset=RR_AUX] = _nd_sub(p1, p0)
                 # two points a tolerance apart with one value: float32 separates them no further (R3)
                 if _close(p1, p0, tol, rtol):
-                    r[RR_FLAG] = Float32(RF_CONVERGED)
-                    r[RR_NOTE] = Float32(RN_NONE)
+                    r[unsafe_offset=RR_FLAG] = Float32(RF_CONVERGED)
+                    r[unsafe_offset=RR_NOTE] = Float32(RN_NONE)
             elif q1 == Float32(0):
-                r[RR_FLAG] = Float32(RF_CONVERGED)
+                r[unsafe_offset=RR_FLAG] = Float32(RF_CONVERGED)
             return
         if opt_abs(q1) > opt_abs(q0):
             var c = _nd_div(q0, q1)

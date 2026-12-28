@@ -11,7 +11,7 @@ from x_cluster.entries import ENTRY_MEANSHIFT, ENTRY_AFFINITY
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
@@ -36,7 +36,7 @@ def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
                 ip.append(_word(pp, i))
             var fp = List[Float64]()
             for i in range(scalars):  # metadata: bandwidth or damping/preference
-                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[i])
+                fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=i])
             var which = ENTRY_MEANSHIFT if operation == CENTROID_FIT_MEANSHIFT else ENTRY_AFFINITY
             # These are the original run_entry routes and tuned kernels, not
             # any KMeans fit. The backend supplies their shared transport only.
@@ -64,7 +64,7 @@ def centroid_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
             dst[] = value^
             _ = ip^
             _ = fp^
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

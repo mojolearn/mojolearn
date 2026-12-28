@@ -18,8 +18,8 @@ comptime _WP = MutPointer[Int, MutUntrackedOrigin]
 
 @always_inline
 def _less(keys: _F64P, a: Int, b: Int) -> Bool:
-    var ka = keys[a]
-    var kb = keys[b]
+    var ka = keys[unsafe_offset=a]
+    var kb = keys[unsafe_offset=b]
     return ka < kb or (ka == kb and a < b)
 
 
@@ -31,7 +31,7 @@ def _merge_cut(keys: _F64P, data: _WP, left: Int, middle: Int, end: Int, diagona
     while lo < hi:
         var x = (lo + hi) // 2
         var y = diagonal - x
-        if y > 0 and x < middle - left and not _less(keys, data[middle + y - 1], data[left + x]):
+        if y > 0 and x < middle - left and not _less(keys, data[unsafe_offset=middle + y - 1], data[unsafe_offset=left + x]):
             lo = x + 1
         else:
             hi = x
@@ -59,8 +59,8 @@ def host_sort_ids64(keys: _F64P, n: Int) -> List[Int]:
         if lo >= hi:
             return
         for i in range(lo, hi):  # this task's run: its own indices
-            rp[i] = i
-        var part = Span(unsafe_ptr=rp + lo, length=hi - lo)
+            rp[unsafe_offset=i] = i
+        var part = Span(unsafe_ptr=rp.unsafe_offset(lo), length=hi - lo)
 
         def less(a: Int, b: Int) {imm keys} -> Bool:
             return _less(keys, a, b)
@@ -87,11 +87,11 @@ def host_sort_ids64(keys: _F64P, n: Int) -> List[Int]:
                 var x = left + _merge_cut(keys, source, left, middle, end, lo - left)
                 var y = middle + (lo - left) - (x - left)
                 for position in range(lo, stop):  # this task's output span of one merge
-                    if x < middle and (y >= end or not _less(keys, source[y], source[x])):
-                        target[position] = source[x]
+                    if x < middle and (y >= end or not _less(keys, source[unsafe_offset=y], source[unsafe_offset=x])):
+                        target[unsafe_offset=position] = source[unsafe_offset=x]
                         x += 1
                     else:
-                        target[position] = source[y]
+                        target[unsafe_offset=position] = source[unsafe_offset=y]
                         y += 1
                 lo = stop
 
@@ -106,7 +106,7 @@ def host_sort_ids64(keys: _F64P, n: Int) -> List[Int]:
 
         def copy(unit: Int) {imm chunk, imm n, imm final, imm src}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's span
-                final[i] = src[i]
+                final[unsafe_offset=i] = src[unsafe_offset=i]
 
         host_parallelize(copy, units)
     _ = len(scratch)

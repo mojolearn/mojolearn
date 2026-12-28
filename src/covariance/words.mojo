@@ -148,6 +148,6 @@ def cov_error_norm_run(plan: ClsRunPlan, comp: Int, covariance: Int, d: Int, nor
     sources.append(ClsBorrowed(covariance, d * d, 0, 0, 0, 0))
     var kept = 0
     var done = cls_borrowed_run(plan, program, sources, -1, kept)
-    var value = Float64(done.arena.f32(out)[0])
+    var value = Float64(done.arena.f32(out)[unsafe_offset=0])
     _ = done^
     return value

@@ -235,11 +235,11 @@ def _code_cast(view: MemberMatrix, dst: Int, rows: Int):
         if wide:
             var codes = _I64P(unsafe_from_address=source)
             for r in range(begin, end):
-                target[r] = Float32(codes[r])
+                target[unsafe_offset=r] = Float32(codes[unsafe_offset=r])
         else:
             var codes = _I32P(unsafe_from_address=source)
             for r in range(begin, end):
-                target[r] = Float32(codes[r])
+                target[unsafe_offset=r] = Float32(codes[unsafe_offset=r])
 
     host_parallelize(task, tasks)
 
@@ -496,14 +496,14 @@ def _score(slot: _SlotP, call: _CallP) raises:
         for r in range(begin, end):
             var truth: Int64
             if dtype == MEMBER_I64:
-                truth = _I64P(unsafe_from_address=source)[r]
+                truth = _I64P(unsafe_from_address=source)[unsafe_offset=r]
             elif dtype == MEMBER_I32:
-                truth = Int64(_I32P(unsafe_from_address=source)[r])
+                truth = Int64(_I32P(unsafe_from_address=source)[unsafe_offset=r])
             else:
-                truth = Int64(_F32P(unsafe_from_address=source)[r])
-            if truth == codes[r]:
+                truth = Int64(_F32P(unsafe_from_address=source)[unsafe_offset=r])
+            if truth == codes[unsafe_offset=r]:
                 count += 1
-        hits[worker] = count
+        hits[unsafe_offset=worker] = count
 
     host_parallelize(task, tasks)
     var total = 0
@@ -576,7 +576,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 + "(n_iter, objective, retcode, features, classes)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
-        slot[].scalars = [source[0], source[1], source[2], source[3], source[4]]
+        slot[].scalars = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2], source[unsafe_offset=3], source[unsafe_offset=4]]
     elif call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
         # derived from the weight block (published again after DONE); the RESTORE walk imports every exported block
         # (audit-p3-e0b SHARED NEED K, applied by lane SFIX-CORE: this IMPORT refused its own exported coef_ /
@@ -665,12 +665,12 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or (call[].param_count != _PARAMS and call[].param_count < _PARAMS + MEMBER_CW_HEAD):
             raise Error("member ABI: a logistic member takes ten parameters (and a class-weight tail)")
         var words = _F64P(unsafe_from_address=call[].params)
-        if words[0] != 0.0:
+        if words[unsafe_offset=0] != 0.0:
             raise Error("member ABI: unknown logistic member kind")
         var count = call[].param_count
         var params = List[Float64](length=count, fill=0.0)
         for i in range(count):  # driver-loop: over the parameter words
-            params[i] = words[i]
+            params[i] = words[unsafe_offset=i]
         call[].state = _mint(params^)
         return 0
     if operation == MEMBER_OP_FREE:

@@ -83,9 +83,9 @@ def query_ids(group_sizes: List[Int], n_rows: Int) -> List[Int]:
     def fill(unit: Int) {imm units, imm n_queries, imm off_p, imm sz_p, imm qids_p}:
         var q = unit
         while q < n_queries:
-            var at = off_p[q]
-            for k in range(sz_p[q]):
-                qids_p[at + k] = q
+            var at = off_p[unsafe_offset=q]
+            for k in range(sz_p[unsafe_offset=q]):
+                qids_p[unsafe_offset=at + k] = q
             q += units
 
     host_parallelize(fill, units)
@@ -122,8 +122,8 @@ def query_means(
         var line_w = List[Float32](length=GBDT_QUERY_LANES, fill=Float32(0.0))
         var q = unit
         while q < n_queries:
-            var base = off_p[q]
-            var size = sz_p[q]
+            var base = off_p[unsafe_offset=q]
+            var size = sz_p[unsafe_offset=q]
             for lane in range(GBDT_QUERY_LANES):
                 var sum_t = Float32(0.0)
                 var sum_w = Float32(0.0)
@@ -131,8 +131,8 @@ def query_means(
                 while i < size:
                     var w = Float32(1.0)
                     if has_weights:
-                        w = w_p[base + i]
-                    sum_t = query_mean_step(der_p[base + i], w, sum_t)
+                        w = w_p[unsafe_offset=base + i]
+                    sum_t = query_mean_step(der_p[unsafe_offset=base + i], w, sum_t)
                     sum_w = sum_w + w
                     i += GBDT_QUERY_LANES
                 line_t[lane] = sum_t
@@ -146,7 +146,7 @@ def query_means(
             var mean = Float32(0.0)
             if line_w[0] != Float32(0.0):
                 mean = line_t[0] / line_w[0]
-            means_p[q] = ftz(mean)
+            means_p[unsafe_offset=q] = ftz(mean)
             q += units
 
     host_parallelize(query_folds, units)
@@ -178,10 +178,10 @@ def query_residuals(
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm has_inverse, imm targets_p, imm cursor_p, imm inv_p, imm der_p}:
         for i in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            var p = cursor_p[inv_p[i]] if has_inverse else cursor_p[i]
+            var p = cursor_p[unsafe_offset=inv_p[unsafe_offset=i]] if has_inverse else cursor_p[unsafe_offset=i]
             var v = p * Float32(-1.0)
-            v = v + targets_p[i]
-            der_p[i] = v
+            v = v + targets_p[unsafe_offset=i]
+            der_p[unsafe_offset=i] = v
 
     host_parallelize(rows, units)
     _ = len(targets)
@@ -236,18 +236,18 @@ def query_rmse_search_pass(
                 if i < n_rows:
                     var weight = Float32(1.0)
                     if has_weights:
-                        weight = w_p[i]
-                    var val = der_p[i]
-                    var mean = means_p[qids_p[i]]
+                        weight = w_p[unsafe_offset=i]
+                    var val = der_p[unsafe_offset=i]
+                    var mean = means_p[unsafe_offset=qids_p[unsafe_offset=i]]
                     var der = query_rmse_der(val, mean, weight)
-                    stats_p[i] = weight
-                    stats_p[n_rows + i] = der
+                    stats_p[unsafe_offset=i] = weight
+                    stats_p[unsafe_offset=n_rows + i] = der
                     s_score[t] = query_rmse_score(val, mean, weight)
                     s_w[t] = abs(weight)
                     s_g[t] = abs(der)
-            fv_p[b] = _halving_fold(s_score)
-            mag_p[2 * b] = _halving_fold(s_w)
-            mag_p[2 * b + 1] = _halving_fold(s_g)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
+            mag_p[unsafe_offset=2 * b] = _halving_fold(s_w)
+            mag_p[unsafe_offset=2 * b + 1] = _halving_fold(s_g)
             b += units
 
     host_parallelize(score_blocks, units)
@@ -333,14 +333,14 @@ def query_rmse_eval(
                 if i < n_rows:
                     var weight = Float32(1.0)
                     if has_weights:
-                        weight = w_p[i]
-                    var val = der_p[i]
-                    var mean = means_p[qids_p[i]]
-                    var dst = inv_p[i]
-                    stats_p[dst] = query_rmse_der(val, mean, weight)
-                    stats_p[n_rows + dst] = weight
+                        weight = w_p[unsafe_offset=i]
+                    var val = der_p[unsafe_offset=i]
+                    var mean = means_p[unsafe_offset=qids_p[unsafe_offset=i]]
+                    var dst = inv_p[unsafe_offset=i]
+                    stats_p[unsafe_offset=dst] = query_rmse_der(val, mean, weight)
+                    stats_p[unsafe_offset=n_rows + dst] = weight
                     s_score[t] = query_rmse_score(val, mean, weight)
-            fv_p[b] = _halving_fold(s_score)
+            fv_p[unsafe_offset=b] = _halving_fold(s_score)
             b += units
 
     host_parallelize(score_blocks, units)

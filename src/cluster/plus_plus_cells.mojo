@@ -82,7 +82,7 @@ def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int
     `sqeuclidean_rows`)."""
     var i = cell // nb
     var j = cell - i * nb
-    dst[cell] = sqeuclidean_rows(a, i * d, b, j * d, d)
+    dst[unsafe_offset=cell] = sqeuclidean_rows(a, i * d, b, j * d, d)
 
 
 @always_inline
@@ -125,19 +125,19 @@ def _min_sel(v: Float32, c: Float32) -> Float32:
 @always_inline
 def ff_elem(mode: Int, a: FPtr, b: FPtr, c: FPtr, t: Int) -> FF:
     if mode == FM_VAL:
-        return FF(ftz(a[t]), Float32(0))
+        return FF(ftz(a[unsafe_offset=t]), Float32(0))
     if mode == FM_SQRT:
-        return FF(identical_sqrt(a[t]), Float32(0))
+        return FF(identical_sqrt(a[unsafe_offset=t]), Float32(0))
     if mode == FM_PROD:
-        return two_prod(a[t], b[t])
+        return two_prod(a[unsafe_offset=t], b[unsafe_offset=t])
     if mode == FM_MIN:
-        return FF(ftz(_min_sel(a[t], b[t])), Float32(0))
+        return FF(ftz(_min_sel(a[unsafe_offset=t], b[unsafe_offset=t])), Float32(0))
     if mode == FM_WMIN:
-        return two_prod(c[t], _min_sel(a[t], b[t]))
+        return two_prod(c[unsafe_offset=t], _min_sel(a[unsafe_offset=t], b[unsafe_offset=t]))
     if mode == FM_SQDIFF:
-        var e = ftz(a[t] - b[t])
+        var e = ftz(a[unsafe_offset=t] - b[unsafe_offset=t])
         return two_prod(e, e)
-    return FF(a[t], b[t])
+    return FF(a[unsafe_offset=t], b[unsafe_offset=t])
 
 
 @always_inline
@@ -211,9 +211,9 @@ def ff_strided_lane(
     while t < end:
         var i = off + t * step
         if ff_in:
-            acc = ff_add(acc, FF(a[i], b[i]))
+            acc = ff_add(acc, FF(a[unsafe_offset=i], b[unsafe_offset=i]))
         else:
-            acc = ff_add(acc, FF(ftz(a[i]), Float32(0)))
+            acc = ff_add(acc, FF(ftz(a[unsafe_offset=i]), Float32(0)))
         t += FOLD_LANES
     return acc
 
@@ -324,7 +324,7 @@ def kpp_search_cell(
     var acc = FF(Float32(0), Float32(0))
     var ch = -1
     for q in range(nch):
-        var nxt = ff_add(acc, FF(th[q], tl[q]))
+        var nxt = ff_add(acc, FF(th[unsafe_offset=q], tl[unsafe_offset=q]))
         if ff_ge(nxt, v):
             ch = q
             break
@@ -362,7 +362,7 @@ def kpp_best_cell(ph: FPtr, pl: FPtr, nt: Int) -> Int:
     """scikit-learn's `best_candidate = np.argmin(candidates_pot)`: the FIRST strictly smallest candidate potential."""
     var best = 0
     for t in range(1, nt):
-        if kpp_less(FF(ph[t], pl[t]), FF(ph[best], pl[best])):
+        if kpp_less(FF(ph[unsafe_offset=t], pl[unsafe_offset=t]), FF(ph[unsafe_offset=best], pl[unsafe_offset=best])):
             best = t
     return best
 
@@ -370,9 +370,9 @@ def kpp_best_cell(ph: FPtr, pl: FPtr, nt: Int) -> Int:
 @always_inline
 def kpp_take_cell(dc_best: FPtr, closest: FPtr, j: Int):
     """`closest_dist_sq = np.minimum(closest_dist_sq, distance_to_candidates[best_candidate])` for row j."""
-    var v = dc_best[j]
-    if v < closest[j]:
-        closest[j] = v
+    var v = dc_best[unsafe_offset=j]
+    if v < closest[unsafe_offset=j]:
+        closest[unsafe_offset=j] = v
 
 
 @always_inline
@@ -406,8 +406,8 @@ def kpp_draw_search_host(closest: FPtr, w: FPtr, weighted: Bool, m: Int, us: FPt
     var ptl = tl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     for t in range(nt):  # small-loop(the pick's 2 + log(k) draws)
         var at = 2 * (pick * nt + t)
-        var v = kpp_draw_cell(us[at], us[at + 1], pot[0], pot[1])
-        ids[t] = Int32(kpp_search_cell(mode, closest, w, pth, ptl, m, v.hi, v.lo))
+        var v = kpp_draw_cell(us[unsafe_offset=at], us[unsafe_offset=at + 1], pot[unsafe_offset=0], pot[unsafe_offset=1])
+        ids[unsafe_offset=t] = Int32(kpp_search_cell(mode, closest, w, pth, ptl, m, v.hi, v.lo))
     _ = th^  # read through their addresses above (AGENTS.md part 6)
     _ = tl^
 
@@ -419,17 +419,17 @@ def kpp_choose_host(dc: FPtr, closest: FPtr, w: FPtr, weighted: Bool, nt: Int, m
     var ph = List[Float32](length=nt, fill=Float32(0))
     var pl = List[Float32](length=nt, fill=Float32(0))
     for t in range(nt):  # small-loop(the pick's candidates)
-        var v = ff_fold_host(FM_WMIN if weighted else FM_MIN, dc + t * m, closest, w, m)
+        var v = ff_fold_host(FM_WMIN if weighted else FM_MIN, dc.unsafe_offset(t * m), closest, w, m)
         ph[t] = v.hi
         pl[t] = v.lo
     var pph = ph.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ppl = pl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var best = kpp_best_cell(pph, ppl, nt)
-    pot[0] = ph[best]
-    pot[1] = pl[best]
-    picks[c] = ids[best]
+    pot[unsafe_offset=0] = ph[best]
+    pot[unsafe_offset=1] = pl[best]
+    picks[unsafe_offset=c] = ids[unsafe_offset=best]
     for j in range(m):  # small-loop(m: one compare per row, once per pick; the host column)
-        kpp_take_cell(dc + best * m, closest, j)
+        kpp_take_cell(dc.unsafe_offset(best * m), closest, j)
     _ = ph^
     _ = pl^
 
@@ -437,8 +437,8 @@ def kpp_choose_host(dc: FPtr, closest: FPtr, w: FPtr, weighted: Bool, nt: Int, m
 def kpp_pot0_host(closest: FPtr, w: FPtr, weighted: Bool, m: Int, pot: FPtr):
     """The first potential: the fold of closest (times `w` when weighted) into pot[0], pot[1]."""
     var v = ff_fold_host(FM_PROD if weighted else FM_VAL, closest, w, closest, m)
-    pot[0] = v.hi
-    pot[1] = v.lo
+    pot[unsafe_offset=0] = v.hi
+    pot[unsafe_offset=1] = v.lo
 
 
 # ---- the one body
@@ -620,9 +620,9 @@ struct KmeansPlusPlusHostOps(KmeansPlusPlusOps):
         var pi = self._ip(idx)
         var pd = self._fp(dst)
         for t in range(m):  # small-loop(m: the pick's 2 + log(k) rows)
-            var r = Int(pi[t])
+            var r = Int(pi[unsafe_offset=t])
             for f in range(d):
-                pd[t * d + f] = ps[r * d + f]
+                pd[unsafe_offset=t * d + f] = ps[unsafe_offset=r * d + f]
 
     def sqdist(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, dst: Int) raises:
         var pa = self._fp(a)
@@ -659,4 +659,4 @@ def kmeans_plusplus_host_centers(x: FPtr, n: Int, d: Int, k: Int, mut rng: HostR
     var picks = kmeans_plusplus_indices(ops, 0, n, d, k, rng)
     for c in range(k):  # small-loop(k: the picked rows' copy)
         for f in range(d):
-            centers[c * d + f] = x[picks[c] * d + f]
+            centers[unsafe_offset=c * d + f] = x[unsafe_offset=picks[c] * d + f]

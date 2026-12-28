@@ -143,11 +143,11 @@ def _target_scan(words: _F32P, n: Int) -> Tuple[Bool, Float32, Float32]:
         var hi = min(lo + chunk, n)
         if lo >= hi:
             return
-        var low = words[lo]
+        var low = words[unsafe_offset=lo]
         var high = low
         var verdict = UInt8(1)
         for i in range(lo, hi):  # native input marshaling: this task's words
-            var v = words[i]
+            var v = words[unsafe_offset=i]
             if not _finite_bits(v):
                 verdict = UInt8(2)
                 break

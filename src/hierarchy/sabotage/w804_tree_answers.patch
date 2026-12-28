@@ -33,10 +33,10 @@ diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
 +++ b/x_cluster/tree_bodies.mojo
 @@ -275,7 +275,7 @@
          return
-     var at = Int(rank[Int(keys[v])])
-     nodes[at] = Int32(v)
--    clusters[at] = numbers[v if v < n else Int(order[Int(start[v - n])])]
-+    clusters[at] = numbers[0]  # SABOTAGE (w804-tree-answers): observation 0's number for every leader
+     var at = Int(rank[unsafe_offset=Int(keys[unsafe_offset=v])])
+     nodes[unsafe_offset=at] = Int32(v)
+-    clusters[unsafe_offset=at] = numbers[unsafe_offset=v if v < n else Int(order[unsafe_offset=Int(start[unsafe_offset=v - n])])]
++    clusters[unsafe_offset=at] = numbers[unsafe_offset=0]  # SABOTAGE (w804-tree-answers): observation 0's number for every leader
 
 
  # ---------------------------------------------------------------- cut_tree (lane w780)
@@ -56,14 +56,14 @@ diff --git a/hierarchy/dendro_steps.mojo b/hierarchy/dendro_steps.mojo
 --- a/hierarchy/dendro_steps.mojo
 +++ b/hierarchy/dendro_steps.mojo
 @@ -228,7 +228,7 @@
-             var place = Int(i32[a0 + nodes + t])
-             i32[at.order + place] = Int32(t)
-             i32[at.leaf_color + place] = Int32(COLOR_ABOVE)
--            u[at.middle + t] = dfrom_int(10 * place + 5)
-+            u[at.middle + t] = dfrom_int(10 * place)  # SABOTAGE (w804-tree-answers): the first leaf at 0
+             var place = Int(i32[unsafe_offset=a0 + nodes + t])
+             i32[unsafe_offset=at.order + place] = Int32(t)
+             i32[unsafe_offset=at.leaf_color + place] = Int32(COLOR_ABOVE)
+-            u[unsafe_offset=at.middle + t] = dfrom_int(10 * place + 5)
++            u[unsafe_offset=at.middle + t] = dfrom_int(10 * place)  # SABOTAGE (w804-tree-answers): the first leaf at 0
      elif STEP == D_GAP:
-         if i32[at.kind + n + t] == KIND_LINK:
-             var gap = Int(i32[a0 + nodes + n + t]) + Int(i32[at.leaves + Int(i32[at.left + t])]) - 1
+         if i32[unsafe_offset=at.kind + n + t] == KIND_LINK:
+             var gap = Int(i32[unsafe_offset=a0 + nodes + n + t]) + Int(i32[unsafe_offset=at.leaves + Int(i32[unsafe_offset=at.left + t])]) - 1
 diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 --- a/hierarchy/tree_fn_entry.mojo
 +++ b/hierarchy/tree_fn_entry.mojo
@@ -71,8 +71,8 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
                          + " merges of X's " + String(n) + " observations")
      var tree = GivenTree(linkage_admit(_narrow(z), m))
      var none = GivenWords(0, 0, False)
--    var labels = fcluster_run(ops, tree, t, q[16], q[15], _numbers_of(a, q, 1), none)
-+    var labels = fcluster_run(ops, tree, 0.0, q[16], q[15], _numbers_of(a, q, 1), none)
+-    var labels = fcluster_run(ops, tree, t, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
++    var labels = fcluster_run(ops, tree, 0.0, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
      var answers = ClusterAnswers(x.there or _there(q, 1))
      answers.ints(ops, String("T"), labels, n, fields)
      answers.done(ops, fields)
@@ -111,8 +111,8 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 -            fields.append(field_i64(String("n"), m + 1))
 +            fields.append(field_i64(String("n"), m))
          else:
--            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m + 1))
-+            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m))
+-            fields.append(_bool_field(String("correspond"), condensed_count(q[unsafe_offset=2]) == m + 1))
++            fields.append(_bool_field(String("correspond"), condensed_count(q[unsafe_offset=2]) == m))
          comptime if HOST_RAN_REPORTS:
              if not given.there:
                  result_ran_on_cpu(fields, "the rows of a matrix on the host are checked there, and the answer is a count")

@@ -27,12 +27,12 @@ from autograd.generation_ops import LM_PICK_SAMPLE, lm_pick_scratch_words, lm_pu
 
 @always_inline
 def _hw(p: FP, i: Int) -> Int32:
-    return bitcast[DType.int32](p[i])
+    return bitcast[DType.int32](p[unsafe_offset=i])
 
 
 @always_inline
 def _hput(p: FP, i: Int, v: Int32):
-    p[i] = bitcast[DType.float32](v)
+    p[unsafe_offset=i] = bitcast[DType.float32](v)
 
 
 def lm_pick_host(logits: FP, n_logits: Int, rows: FP, n_rows: Int, ints: List[Int], fs: List[Float32],
@@ -102,4 +102,4 @@ def lm_alive_host(rows: FP, n_rows: Int, b: Int, dst: FP) raises:
     """`lm_alive_run` on a host session."""
     if n_rows < 3 * b + 4:
         raise Error("ValueError: ops: lm_alive: the rows state holds " + String(n_rows) + " words, fewer than 3 * b + 4")
-    dst[0] = Float32(1.0) if _hw(rows, 3 * b) != 0 else Float32(0.0)
+    dst[unsafe_offset=0] = Float32(1.0) if _hw(rows, 3 * b) != 0 else Float32(0.0)

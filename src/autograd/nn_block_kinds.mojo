@@ -512,7 +512,7 @@ def nbk_init[E: Exec](
     var ints = nbk_ints(code, xargs, i, _rope_or_default(xargs, i), 1, cur.d[0], dm)
     var sizes = block_weight_sizes(scode, ints)
     var offs = block_offsets(sizes, block_guard(scode))
-    _fill(ex, P + off, offs[len(offs) - 1], Float32(0))
+    _fill(ex, P.unsafe_offset(off), offs[len(offs) - 1], Float32(0))
     var dims = _dims_of(code, xargs, i, _rope_or_default(xargs, i), cur)
     var rules = _rules(code, xargs, i)
     for k in range(len(sizes)):  # driver-loop: over the block's weight pieces
@@ -523,23 +523,23 @@ def nbk_init[E: Exec](
         var rule = rules[k]
         var d = dims[k].copy()
         if rule == _I_ONE:
-            _fill(ex, P + at, n, Float32(1))
+            _fill(ex, P.unsafe_offset(at), n, Float32(1))
         elif rule == _I_FAN:
             # the piece's fan_in: an (out, in) weight's last dimension; a bias takes its weight's fan_in
             var fan = d[len(d) - 1] if len(d) == 2 else dm
             if code == LAYER_TRANSFORMER_BLOCK and len(d) == 1:
                 # biases: q/k/v and up/gate read d_model, o reads q width, down reads intermediate
                 fan = dims[5][1] if k == 12 else (dims[8][1] if k == 16 else dm)
-            _uniform(ex, P + at, n, at, seed, _fan_bound(fan))
+            _uniform(ex, P.unsafe_offset(at), n, at, seed, _fan_bound(fan))
         elif rule == _I_CONV:
-            _uniform(ex, P + at, n, at, seed, _fan_bound(D_CONV))
+            _uniform(ex, P.unsafe_offset(at), n, at, seed, _fan_bound(D_CONV))
         elif rule == _I_DT_W:
-            _uniform(ex, P + at, n, at, seed, _fan_bound(d[1]))
+            _uniform(ex, P.unsafe_offset(at), n, at, seed, _fan_bound(d[1]))
         elif rule == _I_DT_BIAS:
-            _fill(ex, P + at, n, NBK_DT_BIAS)
+            _fill(ex, P.unsafe_offset(at), n, NBK_DT_BIAS)
         elif rule == _I_S4D:
             var sa = Args()
-            sa.p0 = P + at
+            sa.p0 = P.unsafe_offset(at)
             sa.i0 = d[len(d) - 1]
             ex.launch[OP_SSM_S4D_INIT](sa, n)
         # _I_ZERO: the region's fill above
@@ -641,7 +641,7 @@ struct BlockKindRuntime(Movable):
                 continue
             var a = Args()
             a.p0 = FP(unsafe_from_address=self.tie_grad[k])
-            a.p1 = Gr + self.tie_off[k]
+            a.p1 = Gr.unsafe_offset(self.tie_off[k])
             ex.launch[OP_AG_ACCUMULATE](a, self.tie_n[k])
 
     def weights_changed[E: Exec](mut self, mut ex: E):
@@ -747,7 +747,7 @@ def nbk_tied_weight[E: Exec](
     var r = _RtRef(unsafe_from_address=rt)
     var k = r[].tie_of(i)
     var vocab = _x(xargs, i, 0)
-    var at = P + r[].tie_off[k]
+    var at = P.unsafe_offset(r[].tie_off[k])
     if train:
         if r[].tie_grad[k] == 0:
             raise Error("model: the tied head of layer " + String(i) + " has no gradient buffer")
@@ -789,10 +789,10 @@ def nbk_forward[E: Exec](
     var nw = block_part_floats(scode, ints, BLOCK_PART_WEIGHTS)
     var ns = block_part_floats(scode, ints, BLOCK_PART_STATE)
     var nq = block_int_words(scode)
-    var wp = P + off
+    var wp = P.unsafe_offset(off)
     var w: Tensor
     if train:
-        w = tape.variable_into(ex, wp, Gr + off, 1, nw)
+        w = tape.variable_into(ex, wp, Gr.unsafe_offset(off), 1, nw)
     else:
         w = tape.variable(ex, wp, 1, nw, False)
     var xb = tape.value_of(ex, h)

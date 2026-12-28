@@ -497,7 +497,7 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
     other closes its own and uses the published one (before: both wrote the
     word, the earlier lease was never closed). After the first query: one
     acquire load, no lock."""
-    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].lease)))
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].lease)))
     var current = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if current != 0 or not call[].route.has_third:
         return current
@@ -685,18 +685,18 @@ def _fp_support_rows(slot: _Slot, single: Bool, total: Int) raises -> MemberMatr
         var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=index)
         var target = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         for r in range(lo, hi):
-            var row = Int(at[r])
+            var row = Int(at[unsafe_offset=r])
             if row < 0 or row >= n:
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at).unsafe_store(t, 1)
                 continue
             if minmax:
-                unsafe_memcpy(dest=target + r * width,
+                unsafe_memcpy(dest=target.unsafe_offset(r * width),
                               src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rows_at + 4 * row * width),
                               count=width)
             else:
                 var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=rows_at + row * width)
                 for j in range(width):
-                    target.unsafe_store(r * width + j, Float32(bytes[j]))
+                    target.unsafe_store(r * width + j, Float32(bytes[unsafe_offset=j]))
 
     if total > 0:
         host_parallelize(_rows, tasks)
@@ -751,7 +751,7 @@ def _label_pair_rows(codes: Int, rows: Int, p0: Float64, p1: Float64, dst: Int) 
         var lo = t * chunk
         var hi = min(rows, lo + chunk)
         for r in range(lo, hi):
-            target.unsafe_store(r, high if source[r] != 0 else low)
+            target.unsafe_store(r, high if source[unsafe_offset=r] != 0 else low)
 
     if rows > 0:
         host_parallelize(_rows, tasks)
@@ -807,8 +807,8 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
         if call[].dst.rows * call[].dst.cols != 2:
             raise Error("ValueError: a binary SVC member's label pair is two float64 words")
         var pair = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-        p0 = pair[0]
-        p1 = pair[1]
+        p0 = pair[unsafe_offset=0]
+        p1 = pair[unsafe_offset=1]
         _label_pair_rows(call[].y.data, rows, p0, p1, _f32(labels))
     elif classes == 2:
         _cast(call[].y.data, HP_I32, _f32(labels), HP_F32, rows)
@@ -863,8 +863,8 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
             if src.door and call[].dst.rows * call[].dst.cols == 2 and call[].dst.dense_host(MEMBER_F64):
                 # THE PUBLIC ADAPTER'S WORDS: the two class codes, which it words by the classes' reprs.
                 var codes = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-                codes[0] = Float64(result.bad_i)
-                codes[1] = Float64(result.bad_j)
+                codes[unsafe_offset=0] = Float64(result.bad_i)
+                codes[unsafe_offset=1] = Float64(result.bad_j)
             raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair for class codes (" + String(result.bad_i)
                 + ", " + String(result.bad_j) + ") is not (0.0, 1.0); the class mapping cannot be trusted")
     else:
@@ -878,8 +878,8 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
             if label0 != _round_f32(p0) or label1 != _round_f32(p1):
                 # The solver's pair into the caller's pair words: the public adapter words it by Python's reprs.
                 var solved = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-                solved[0] = label0
-                solved[1] = label1
+                solved[unsafe_offset=0] = label0
+                solved[unsafe_offset=1] = label1
                 raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair (" + String(label0) + ", "
                     + String(label1) + ") does not match the host's sorted unique (" + String(p0) + ", " + String(p1)
                     + "); the class mapping cannot be trusted")
@@ -964,7 +964,7 @@ def _keep_fit_words(slot: _Slot, rows: Int, weights: Int, classes: Int):
     if weights != 0:
         var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=weights)
         for c in range(classes):  # small-loop(the fit's classes)
-            slot[].class_weight[c] = given[c]
+            slot[].class_weight[c] = given[unsafe_offset=c]
 
 
 def _binary_layout(slot: _Slot):
@@ -1268,7 +1268,7 @@ def _argmax_rows(scores: Int, rows: Int, cols: Int, dst: Int) raises:
         if hi <= lo:
             return
         var wide = List[Int64](length=hi - lo, fill=Int64(0))
-        argmax_rows_f64(source + lo * cols, hi - lo, cols,
+        argmax_rows_f64(source.unsafe_offset(lo * cols), hi - lo, cols,
                         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(wide.unsafe_ptr())))
         for r in range(lo, hi):
             dst_ptr.unsafe_store(r, Int32(wide[r - lo]))
@@ -1515,7 +1515,7 @@ def _score(slot: _Slot, call: _Call) raises:
         var hi = min(rows, lo + chunk)
         var matched = 0
         for r in range(lo, hi):
-            if got[r] == want[r]:
+            if got[unsafe_offset=r] == want[unsafe_offset=r]:
                 matched += 1
         count_ptr.unsafe_store(t, matched)
 
@@ -1759,8 +1759,8 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the kernel SVM shape_fit_ block is two host int64 words")
         var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].fit_shape = List[Int64](length=2, fill=Int64(0))
-        slot[].fit_shape[0] = shape[0]
-        slot[].fit_shape[1] = shape[1]
+        slot[].fit_shape[0] = shape[unsafe_offset=0]
+        slot[].fit_shape[1] = shape[unsafe_offset=1]
     elif block == KSVM_BLOCK_CLASS_WEIGHT:
         slot[].class_weight = _copy_f64(call[].x, "class_weight_")  # w520-s2, as shape_fit_
     elif block == _B_MACHINES:
@@ -1945,7 +1945,7 @@ def _precomputed_rows(call: _Call, operation: Int, address: Int, estimator: Stri
     elif index.dtype == MEMBER_I32 and index.dense_host(MEMBER_I32):
         var narrow = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=index.data)
         for r in range(n):  # driver-loop: over the fold's row index words (one widening each, no data)
-            wide[r] = Int64(narrow[r])
+            wide[r] = Int64(narrow[unsafe_offset=r])
     else:
         raise Error("TypeError: a " + estimator + " member reads a row index as a dense host int32 or int64 view")
     for r in range(n):  # driver-loop: over the fold's row index words (bounds only)
@@ -2068,16 +2068,16 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
                 # SVC with probability=False no predict_proba; coef_ (lane
                 # mf-rfe7) with kernel='linear' only.
                 var named = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-                if Int(named[1]) == _KERNEL_LINEAR:
+                if Int(named[unsafe_offset=1]) == _KERNEL_LINEAR:
                     common |= MEMBER_CAN_COEF
-                if Int(named[1]) == KSVM_KERNEL_TANIMOTO:
+                if Int(named[unsafe_offset=1]) == KSVM_KERNEL_TANIMOTO:
                     # w2-core-b (csmoke_c.p3svm_tanimoto_case_width, 5 languages): kernel='tanimoto' takes X as
                     # fingerprint WORDS (MEMBER_X_FP_WORDS), by pointer, as the k-NN and GP fingerprint states do; a
                     # described uint8 X was converted to float32 by the C entry's admission and refused by `_fp_view`
                     common |= MEMBER_X_FP_WORDS
-                if not _classifies(named[0]):
+                if not _classifies(named[unsafe_offset=0]):
                     return common
-                return common | svc if named[12] != 0.0 else (common | svc) & ~MEMBER_CAN_PREDICT_PROBA
+                return common | svc if named[unsafe_offset=12] != 0.0 else (common | svc) & ~MEMBER_CAN_PREDICT_PROBA
             return common | svc | MEMBER_CAN_COEF
         var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if Int(slot[].params[1]) == _KERNEL_LINEAR:
@@ -2098,7 +2098,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the member's parameter words)
-            words[i] = source[i]
+            words[i] = source[unsafe_offset=i]
         var kind = words[0]
         if kind != Float64(_KIND_SVC) and kind != Float64(_KIND_SVR) and kind != Float64(_KIND_NU_SVC) and (
                 kind != Float64(_KIND_NU_SVR)):
@@ -2142,10 +2142,10 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
             probable = held[].probability if held[].fitted else held[].params[12] != 0.0
         elif call[].param_count >= _PARAMS and call[].params:
             var named = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-            kind = named[0]
+            kind = named[unsafe_offset=0]
             k = call[].classes
-            ovo = named[13] != 0.0
-            probable = named[12] != 0.0
+            ovo = named[unsafe_offset=13] != 0.0
+            probable = named[unsafe_offset=12] != 0.0
         else:
             raise Error("member ABI: a kernel SVM member's OUTPUTS without a state needs its NEW words")
         var svc_kind = _classifies(kind)

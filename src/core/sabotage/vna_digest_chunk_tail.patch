@@ -3,11 +3,11 @@ index 320fe0d712..82f1412e91 100644
 --- a/core/fitted_digest.mojo
 +++ b/core/fitted_digest.mojo
 @@ -162,7 +162,7 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
-                 hasher.update(Int(copy.unsafe_ptr()), cp[unit])
+                 hasher.update(Int(copy.unsafe_ptr()), cp[unsafe_offset=unit])
                  _ = copy
              else:
--                hasher.update(ap[unit], cp[unit])
-+                hasher.update(ap[unit], cp[unit] - 1 if cp[unit] > 1 else cp[unit])  # SABOTAGE vna-core-digest-chunk-tail (lane verify-new-api): a contiguous chunk loses its last byte
+-                hasher.update(ap[unsafe_offset=unit], cp[unsafe_offset=unit])
++                hasher.update(ap[unsafe_offset=unit], cp[unsafe_offset=unit] - 1 if cp[unsafe_offset=unit] > 1 else cp[unsafe_offset=unit])  # SABOTAGE vna-core-digest-chunk-tail (lane verify-new-api): a contiguous chunk loses its last byte
          else:
              # one chunk buffer per unit in flight, at most FITTED_DIGEST_CHUNK bytes
-             var chunk = List[UInt8](length=cp[unit], fill=0)
+             var chunk = List[UInt8](length=cp[unsafe_offset=unit], fill=0)

@@ -2,9 +2,9 @@ diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
 --- a/core/dist_law_cells.mojo
 +++ b/core/dist_law_cells.mojo
 @@ -600,5 +600,5 @@
-         w[a.i3 + i] = v if a.i4 != 0 else sd_logaddexp(w[a.i3 + i], v)
+         w[unsafe_offset=a.i3 + i] = v if a.i4 != 0 else sd_logaddexp(w[unsafe_offset=a.i3 + i], v)
      else:
 -        v = D64_ZERO if deq(weight, D64_ZERO) else dmul(v, weight)
 +        v = D64_ZERO if deq(weight, D64_ZERO) else v  # SABOTAGE w805-mixture-unweighted: every component counts whole, both columns
-         w[a.i3 + i] = v if a.i4 != 0 else dadd(w[a.i3 + i], v)
+         w[unsafe_offset=a.i3 + i] = v if a.i4 != 0 else dadd(w[unsafe_offset=a.i3 + i], v)
 

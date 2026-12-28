@@ -26,24 +26,24 @@ def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntr
     # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted)
     # p: n_rows, n_features, kernel, max_iter, nochange_steps, degree, fold base id, fold base rows,
     #    fold index id, scale_gamma;  f: gamma, C, tol, coef0, nu (0: C-SVC)
-    var fold = QueryFold(p[6], p[7], p[8])
-    var scale_gamma = p[9] != 0
-    var x_word = 0 if fold.active() else a[0]
-    var yp = f32_ptr(a[1])
-    var dp = f32_ptr(a[2])
-    var sip = i32_ptr(a[3])
-    var smp = f32_ptr(a[4])
-    var ip = f64_ptr(a[5])
-    var n_rows = p[0]
-    var n_cols = p[1]
+    var fold = QueryFold(p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8])
+    var scale_gamma = p[unsafe_offset=9] != 0
+    var x_word = 0 if fold.active() else a[unsafe_offset=0]
+    var yp = f32_ptr(a[unsafe_offset=1])
+    var dp = f32_ptr(a[unsafe_offset=2])
+    var sip = i32_ptr(a[unsafe_offset=3])
+    var smp = f32_ptr(a[unsafe_offset=4])
+    var ip = f64_ptr(a[unsafe_offset=5])
+    var n_rows = p[unsafe_offset=0]
+    var n_cols = p[unsafe_offset=1]
     if n_rows <= 0 or n_cols <= 0:
         raise Error("svc_fit: n_rows and n_features must both be positive")
     var y = read_f32(Int(yp), max(0, n_rows))
-    var c_rows = svm_c_rows_run(a[6], n_rows)
+    var c_rows = svm_c_rows_run(a[unsafe_offset=6], n_rows)
     # DEVIATION 2665: X is not copied into a host List; the fit stages the
     # caller's buffer (or gathers the fold) on the device once.
-    var res = svc_fit_host_borrowed(x_word, fold, y, n_rows, n_cols, p[2], f[0], f[1], f[2], p[3],
-                                    p[4], p[5], f[3], c_rows, scale_gamma, f[4])
+    var res = svc_fit_host_borrowed(x_word, fold, y, n_rows, n_cols, p[unsafe_offset=2], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], p[unsafe_offset=3],
+                                    p[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=3], c_rows, scale_gamma, f[unsafe_offset=4])
     return svc_fit_store_run(res, dp, sip, smp, ip, n_cols, True)
 
 
@@ -52,23 +52,23 @@ def _svc_device_resident(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, Im
     # a: x (0 with a fold), dual, vectors, dst, status (two int32: finite word, range word)
     # p: n_rows, n_features, n_support, kernel, predict_class, degree, lease, slot, fold base id,
     #    fold base rows, fold index id;  f: b, label0, label1, gamma, cache_size_mib, coef0
-    var n_rows = p[0]
-    var n_cols = p[1]
-    var n_support = p[2]
-    var kernel = p[3]
+    var n_rows = p[unsafe_offset=0]
+    var n_cols = p[unsafe_offset=1]
+    var n_support = p[unsafe_offset=2]
+    var kernel = p[unsafe_offset=3]
     if n_rows <= 0 or n_cols <= 0:
         raise Error("svc_predict: n_rows and n_features must both be positive")
     if n_support < 0:
         raise Error("svc_predict: n_support cannot be negative")
-    var dual = a[1] if n_support > 0 else 0
-    var support = a[2] if n_support > 0 and kernel != 4 else 0
-    var words = svc_predict_resident_host(p[6], p[7], a[0], n_rows, n_cols, support, dual, n_support,
-        Float32(f[0]), Float32(f[1]), Float32(f[2]), kernel, f[3], p[4] != 0, f[4], p[5], f[5], a[3],
-        QueryFold(p[8], p[9], p[10]))
-    if a[4] != 0:
-        var status = i32_ptr(a[4])
-        status[0] = words[0]
-        status[1] = words[1]
+    var dual = a[unsafe_offset=1] if n_support > 0 else 0
+    var support = a[unsafe_offset=2] if n_support > 0 and kernel != 4 else 0
+    var words = svc_predict_resident_host(p[unsafe_offset=6], p[unsafe_offset=7], a[unsafe_offset=0], n_rows, n_cols, support, dual, n_support,
+        Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), kernel, f[unsafe_offset=3], p[unsafe_offset=4] != 0, f[unsafe_offset=4], p[unsafe_offset=5], f[unsafe_offset=5], a[unsafe_offset=3],
+        QueryFold(p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10]))
+    if a[unsafe_offset=4] != 0:
+        var status = i32_ptr(a[unsafe_offset=4])
+        status[unsafe_offset=0] = words[0]
+        status[unsafe_offset=1] = words[1]
     return n_rows
 
 

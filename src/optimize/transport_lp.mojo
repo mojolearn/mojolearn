@@ -60,5 +60,5 @@ def transport_optimum(costs: Int, shares: Int, m: Int, n: Int, answer: Int) rais
     # (read or written through their addresses by the run: named past it)
     _ = len(a_eq) + len(lower) + len(upper) + len(none) + len(x) + len(dual)
     var out_ = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=answer)
-    out_[0] = info[LI_FUN]
-    out_[1] = 1.0 if info[LI_STATUS] == Float64(LP_SUCCESS) else 0.0
+    out_[unsafe_offset=0] = info[LI_FUN]
+    out_[unsafe_offset=1] = 1.0 if info[LI_STATUS] == Float64(LP_SUCCESS) else 0.0

@@ -67,9 +67,9 @@ def fused_update_f_kernel[KPAD: Int, RBF: Bool](
     if active:
         comptime for c in range(KPAD):
             if c < k:
-                xr[c] = x[i * k + c]
+                xr[c] = x[unsafe_offset=i * k + c]
         comptime if RBF:
-            ni = norm_x[i]
+            ni = norm_x[unsafe_offset=i]
     var acc = Float32(0.0)
     var j0 = 0
     while j0 < nnz:
@@ -79,31 +79,31 @@ def fused_update_f_kernel[KPAD: Int, RBF: Bool](
         while idx < rows_here * KPAD:
             var r = idx // KPAD
             var c = idx - r * KPAD
-            tile[idx] = xw[(j0 + r) * k + c] if c < k else Float32(0.0)
+            tile[unsafe_offset=idx] = xw[unsafe_offset=(j0 + r) * k + c] if c < k else Float32(0.0)
             idx += FUF_TPB
         idx = tid
         while idx < rows_here:
-            tda[idx] = da[j0 + idx]
+            tda[unsafe_offset=idx] = da[unsafe_offset=j0 + idx]
             comptime if RBF:
-                tnorm[idx] = norm_w[j0 + idx]
+                tnorm[unsafe_offset=idx] = norm_w[unsafe_offset=j0 + idx]
             idx += FUF_TPB
         barrier()
         if active:
             for r in range(rows_here):
                 var dot = Float32(0.0)
                 comptime for c in range(KPAD):
-                    dot += xr[c] * tile[r * KPAD + c]
+                    dot += xr[c] * tile[unsafe_offset=r * KPAD + c]
                 var kv: Float32
                 comptime if RBF:
-                    kv = exp(-gain * (tnorm[r] + ni - dot * Float32(2.0)))
+                    kv = exp(-gain * (tnorm[unsafe_offset=r] + ni - dot * Float32(2.0)))
                 else:
                     kv = dot
-                acc += kv * tda[r]
+                acc += kv * tda[unsafe_offset=r]
         j0 += ROWS
     if active:
-        f[i] = f[i] + acc
+        f[unsafe_offset=i] = f[unsafe_offset=i] + acc
         if svr != 0:
-            f[i + n] = f[i + n] + acc
+            f[unsafe_offset=i + n] = f[unsafe_offset=i + n] + acc
 
 
 def fast_update_f(

@@ -34,12 +34,12 @@ def _fl_block_sum(v: Float32) -> Float32:
     var t = Int(thread_idx.x)
     var s = _fl_warp_sum(v)
     if t % WARP_SIZE == 0:
-        red[t // WARP_SIZE] = s
+        red[unsafe_offset=t // WARP_SIZE] = s
     barrier()
     var tot = Float32(0)
     if t == 0:
         for w in range(NW):
-            tot += red[w]
+            tot += red[unsafe_offset=w]
     return tot
 
 
@@ -58,12 +58,12 @@ def fl_spmv_warp_kernel[ROWS: Int](
     var lane = t % WARP_SIZE
     var acc = Float32(0.0)
     if r < Int(n_in):
-        var lo = Int(indptr[r])
-        var hi = Int(indptr[r + 1])
+        var lo = Int(indptr[unsafe_offset=r])
+        var hi = Int(indptr[unsafe_offset=r + 1])
         var j = lo + lane
         while j < hi:
-            acc += vals[j] * x[Int(cols[j])]
+            acc += vals[unsafe_offset=j] * x[unsafe_offset=Int(cols[unsafe_offset=j])]
             j += WARP_SIZE
     var s = _fl_warp_sum(acc)
     if lane == 0 and r < Int(n_in):
-        result[r] = s
+        result[unsafe_offset=r] = s

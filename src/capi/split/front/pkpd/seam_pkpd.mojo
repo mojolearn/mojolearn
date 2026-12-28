@@ -13,11 +13,11 @@ from core.seam_ids_map import SEAM_STATS_PKPD_ENTRY
 
 def seam_pkpd_entry() raises -> NativeDescriptorCall:
     var code = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=code))]
+    var addresses: List[Int] = [Int(Pointer(to=code))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_PHARMA, SEAM_STATS_PKPD_ENTRY, addresses, ints^)
     if code == 0:
         raise Error("RuntimeError: mojolearn core: the pharma unit answered no pkpd operations table")
-    var entry = UnsafePointer(to=code).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=code).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = code
     return entry

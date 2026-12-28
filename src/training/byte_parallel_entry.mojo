@@ -31,7 +31,7 @@ def _word(words: Int, count: Int, at: Int) raises -> Int:
     if at >= count:
         raise Error("RuntimeError: mojolearn core: a devices training request has " + String(count) + " words; word "
                     + String(at) + " is missing")
-    return _IntP(unsafe_from_address=words)[at]
+    return _IntP(unsafe_from_address=words)[unsafe_offset=at]
 
 
 def byte_parallel_run(words: Int, count: Int) raises -> Int:

@@ -7,4 +7,4 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 +        raise Error("ValueError: expm: matrices up to 17 x 17 are supported")
      var batch = count // (n * n)
      var dst = _f32_zeros(count)
-     linalg_fn_expm_into(a, a[LINALG_FN_IN0], dst, batch, n)
+     linalg_fn_expm_into(a, a[unsafe_offset=LINALG_FN_IN0], dst, batch, n)

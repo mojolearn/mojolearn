@@ -112,10 +112,10 @@ def k_dr_nuisance(scores: WPF, folds: WPI, n: Int32, par: WP64, e: WP64, m0: WP6
     var nn = Int(n)
     if i >= nn:
         return
-    var f = Int(folds[i])
-    e[i] = clip_word(proba_word(scores[(3 * f) * nn + i]), par[0], par[1])
-    m0[i] = dfrom_f32(scores[(3 * f + 1) * nn + i])
-    m1[i] = dfrom_f32(scores[(3 * f + 2) * nn + i])
+    var f = Int(folds[unsafe_offset=i])
+    e[unsafe_offset=i] = clip_word(proba_word(scores[unsafe_offset=(3 * f) * nn + i]), par[unsafe_offset=0], par[unsafe_offset=1])
+    m0[unsafe_offset=i] = dfrom_f32(scores[unsafe_offset=(3 * f + 1) * nn + i])
+    m1[unsafe_offset=i] = dfrom_f32(scores[unsafe_offset=(3 * f + 2) * nn + i])
 
 
 def k_dr_pseudo(y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64, n: Int32, cols: WP64):
@@ -143,7 +143,7 @@ def k_dr_errors(st: WP64, n: Int32):
 def k_zero(p: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        p[i] = D64_ZERO
+        p[unsafe_offset=i] = D64_ZERO
 
 
 def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
@@ -238,7 +238,7 @@ def k_impute(y: WP64, t: WP64, scores: WPF, n: Int32, dst: WP64):
     var i = _tid()
     var nn = Int(n)
     if i < nn:
-        x_impute_row(i, y, t, scores, scores + nn, dst)
+        x_impute_row(i, y, t, scores, scores.unsafe_offset(nn), dst)
 
 
 def op_x_impute(ctx: DeviceContext, mut r: WordReader) raises:
@@ -281,18 +281,18 @@ def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
         return
     var kd = Int(kind)
     if kd == EF_S:
-        dst[i] = s_word[0]
+        dst[unsafe_offset=i] = s_word[unsafe_offset=0]
     elif kd == EF_T:
-        dst[i] = dsub(dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
+        dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
     elif kd == EF_X:
-        dst[i] = x_blend_word(proba_word(scores[2 * nn + i]), dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
+        dst[unsafe_offset=i] = x_blend_word(proba_word(scores[unsafe_offset=2 * nn + i]), dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
     else:
-        dst[i] = dfrom_f32(scores[i])
+        dst[unsafe_offset=i] = dfrom_f32(scores[unsafe_offset=i])
 
 
 def k_mean(sum: WP64, n: Int32, dst: WP64):
     if _tid() == 0:
-        dst[0] = ddiv(sum[0], dfrom_int(Int(n)))
+        dst[unsafe_offset=0] = ddiv(sum[unsafe_offset=0], dfrom_int(Int(n)))
 
 
 def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
@@ -318,7 +318,7 @@ def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
     var w = d + 1
     if kind == EF_S:
         # the S-learner's design is [X, T]: the coefficient of T is word d, widened exactly
-        s_host[0] = dfrom_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr)[d])
+        s_host[0] = dfrom_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr)[unsafe_offset=d])
     elif kind == EF_T:
         _scores(ctx, x, c_addr + 4 * 1 * w, n, d, True, scores, 0)  # mu1 (row 1)
         _scores(ctx, x, c_addr, n, d, True, scores, n)  # mu0 (row 0)

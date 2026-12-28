@@ -220,41 +220,41 @@ def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: 
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = DBSCANFitRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], p[4], p[5], p[6], f[0])
+            var request = DBSCANFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], f[unsafe_offset=0])
             value = K.fit(request) if operation == DBSCAN_FIT else K.fit_store(request)
         elif operation == DBSCAN_CORE_COUNT:
             if na != 3 or np != 2 or nf != 0:
                 raise Error("DBSCAN native ABI: core_count span length mismatch")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = DBSCANCoreRequest(a[0], a[1], a[2], p[0], p[1])
+            var request = DBSCANCoreRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1])
             value = K.core_count(request)
         elif operation == DBSCAN_CORE_GATHER or operation == DBSCAN_CORE_GATHER_STORE:
             if na != 6 or np != 3 or nf != 0:
                 raise Error("DBSCAN native ABI: core_gather span length mismatch")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = DBSCANGatherRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2])
+            var request = DBSCANGatherRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
             value = K.core_gather(request) if operation == DBSCAN_CORE_GATHER else K.core_gather_store(request)
         elif operation == DBSCAN_PREPARE:
             if na != 3 or np != 3 or nf != 0:
                 raise Error("DBSCAN native ABI: prepare span length mismatch")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = DBSCANReferenceRequest(a[0], a[1], a[2], p[0], p[1], p[2])
+            var request = DBSCANReferenceRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
             value = K.prepare(request)
         elif operation == DBSCAN_RELEASE:
             if na != 0 or np != 1 or nf != 0:
                 raise Error("DBSCAN native ABI: release span length mismatch")
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            value = K.release(p[0])
+            value = K.release(p[unsafe_offset=0])
         elif operation == DBSCAN_QUERY:
             if na != 6 or np != 5 or nf != 1:
                 raise Error("DBSCAN native ABI: query span length mismatch")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = DBSCANQueryRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3], Bool(p[4]), f[0])
+            var request = DBSCANQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], Bool(p[unsafe_offset=4]), f[unsafe_offset=0])
             value = K.query(request)
         elif operation == DBSCAN_RESIDENT_QUERY or operation == DBSCAN_RESIDENT_QUERY_STORE:
             if na != 2 or np != 5 or nf != 1:
@@ -262,25 +262,25 @@ def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: 
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = DBSCANResidentQuery(a[0], a[1], p[0], p[1], p[2], p[3], Bool(p[4]), f[0])
+            var request = DBSCANResidentQuery(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], Bool(p[unsafe_offset=4]), f[unsafe_offset=0])
             value = K.resident(request) if operation == DBSCAN_RESIDENT_QUERY else K.resident_store(request)
         elif operation == DBSCAN_METRIC_SPACE:
             if na != 4 or np != 3 or nf != 0:
                 raise Error("DBSCAN native ABI: metric space span length mismatch")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            value = K.metric_space(DBSCANSpaceRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2]))
+            value = K.metric_space(DBSCANSpaceRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2]))
         elif operation == DBSCAN_FIT_GIVEN:
             if na != 5 or np != 6 or nf != 1:
                 raise Error("DBSCAN native ABI: fit from given neighbours span length mismatch")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.fit_given(DBSCANGivenRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4], p[5],
-                                                   f[0]))
+            value = K.fit_given(DBSCANGivenRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5],
+                                                   f[unsafe_offset=0]))
         else:
             raise Error("DBSCAN native ABI: unknown operation")
-        Pointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+        Pointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except error:
         native_descriptor_report(error, context, sink)

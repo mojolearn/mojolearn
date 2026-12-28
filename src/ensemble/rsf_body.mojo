@@ -119,20 +119,20 @@ def rsf_leaf_curves(p: RF32, dst: RF32, slots: Int):
     var acc = Float32(0)
     var s = slots - 1
     while s >= 0:  # small-loop(over the time slots, last first: the numbers at risk)
-        acc = _nd_add(acc, _nd_add(p[2 * s], p[2 * s + 1]))
-        dst[slots + s] = acc
+        acc = _nd_add(acc, _nd_add(p[unsafe_offset=2 * s], p[unsafe_offset=2 * s + 1]))
+        dst[unsafe_offset=slots + s] = acc
         s -= 1
     var H = Float32(0)
     var S = Float32(1)
     for j in range(slots):  # small-loop(over the time slots, ascending)
-        var n = dst[slots + j]
+        var n = dst[unsafe_offset=slots + j]
         var h = Float32(0)
         if n > Float32(0):
-            h = _nd_div(p[2 * j + 1], n)
+            h = _nd_div(p[unsafe_offset=2 * j + 1], n)
         H = _nd_add(H, h)
         S = _nd_mul(S, _nd_sub(Float32(1), h))
-        dst[j] = H
-        dst[slots + j] = S
+        dst[unsafe_offset=j] = H
+        dst[unsafe_offset=slots + j] = S
 
 
 @always_inline
@@ -142,7 +142,7 @@ def rsf_leaf_risk(cv: RF32, slots: Int) -> Float32:
     out-of-bag average is the forest's `oob_prediction_`. `cv` is the leaf's F4 curves (2 * slots words)."""
     var total = Float32(0)
     for j in range(1, slots):  # small-loop(over the event times, ascending)
-        total = _nd_add(total, cv[j])
+        total = _nd_add(total, cv[unsafe_offset=j])
     return total
 
 
@@ -150,12 +150,12 @@ def rsf_leaf_risk(cv: RF32, slots: Int) -> Float32:
 def rsf_walk(colid: RI32, quesval: RF32, left: RI32, base: Int, xr: RF32) -> Int:
     """F5: the leaf (an index within the tree) row `xr` reaches in the tree whose nodes start at `base`."""
     var node = 0
-    while Int(left[base + node]) != -1:  # small-loop(over one tree's depth)
-        var c = Int(colid[base + node])
-        if ftz(xr[c]) <= quesval[base + node]:
-            node = Int(left[base + node])
+    while Int(left[unsafe_offset=base + node]) != -1:  # small-loop(over one tree's depth)
+        var c = Int(colid[unsafe_offset=base + node])
+        if ftz(xr[unsafe_offset=c]) <= quesval[unsafe_offset=base + node]:
+            node = Int(left[unsafe_offset=base + node])
         else:
-            node = Int(left[base + node]) + 1
+            node = Int(left[unsafe_offset=base + node]) + 1
     return node
 
 
@@ -166,22 +166,22 @@ def rsf_predict_row(r: Int, x: RF32, d: Int, offsets: RI32, colid: RI32, quesval
     - 1 words each) and the risk score into risk[r]. `offsets[t]` is the first node of tree t (offsets[n_trees] the
     node count); `curves` holds 2 * slots words per node (a leaf's F4 curves); `acc` is 2 * slots words of
     scratch."""
-    var xr = x + r * d
+    var xr = x.unsafe_offset(r * d)
     var w = 2 * slots
     for k in range(w):  # small-loop(over one row's curve words)
-        acc[k] = Float32(0)
+        acc[unsafe_offset=k] = Float32(0)
     for t in range(n_trees):  # small-loop(over the trees, in tree order: F6)
-        var base = Int(offsets[t])
+        var base = Int(offsets[unsafe_offset=t])
         var leaf = rsf_walk(colid, quesval, left, base, xr)
-        var cv = curves + (base + leaf) * w
+        var cv = curves.unsafe_offset((base + leaf) * w)
         for k in range(w):  # small-loop(over one leaf's curve words)
-            acc[k] = _nd_add(acc[k], cv[k])
+            acc[unsafe_offset=k] = _nd_add(acc[unsafe_offset=k], cv[unsafe_offset=k])
     var inv = _nd_div(Float32(1), Float32(n_trees))
     var T = slots - 1
     var total = Float32(0)
     for j in range(T):  # small-loop(over the event times, ascending)
-        var h = _nd_mul(acc[1 + j], inv)
-        chf[r * T + j] = h
-        surv[r * T + j] = _nd_mul(acc[slots + 1 + j], inv)
+        var h = _nd_mul(acc[unsafe_offset=1 + j], inv)
+        chf[unsafe_offset=r * T + j] = h
+        surv[unsafe_offset=r * T + j] = _nd_mul(acc[unsafe_offset=slots + 1 + j], inv)
         total = _nd_add(total, h)
-    risk[r] = total
+    risk[unsafe_offset=r] = total

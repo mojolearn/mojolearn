@@ -77,7 +77,7 @@ def t64_emax(e: T64W, n: Int) -> D64:
     """max |e_i| over the n - 1 off-diagonal words (0 for n = 1)."""
     var m = D64_ZERO
     for i in range(n - 1):  # the off-diagonal, ascending
-        var a = dabs(e[i])
+        var a = dabs(e[unsafe_offset=i])
         if dgt(a, m):
             m = a
     return m
@@ -93,14 +93,14 @@ def t64_sturm(d: T64W, e: T64W, n: Int, x: D64, pivmin: D64) -> Int:
     """The number of eigenvalues below x (module note: the Sturm count; an eigenvalue equal to x counts, its pivot
     becomes -pivmin). Serial by nature: q_i reads q_{i-1}."""
     var count = 0
-    var q = dsub(d[0], x)
+    var q = dsub(d[unsafe_offset=0], x)
     if dlt(dabs(q), pivmin):
         q = dneg(pivmin)
     if dlt(q, D64_ZERO):
         count += 1
     for i in range(1, n):  # the recurrence over the points (serial by nature)
-        var ei = e[i - 1]
-        q = dsub(dsub(d[i], x), ddiv(dmul(ei, ei), q))
+        var ei = e[unsafe_offset=i - 1]
+        q = dsub(dsub(d[unsafe_offset=i], x), ddiv(dmul(ei, ei), q))
         if dlt(dabs(q), pivmin):
             q = dneg(pivmin)
         if dlt(q, D64_ZERO):
@@ -111,7 +111,7 @@ def t64_sturm(d: T64W, e: T64W, n: Int, x: D64, pivmin: D64) -> Int:
 def t64_eig_unit(d: T64W, e: T64W, n: Int, j: Int) -> D64:
     """The j-th smallest eigenvalue (j = 0 the smallest) by bisection (module note)."""
     if n == 1:
-        return d[0]
+        return d[unsafe_offset=0]
     var pivmin = t64_pivmin(t64_emax(e, n))
     # Gershgorin: every eigenvalue lies in [min_t (d_t - |e_{t-1}| - |e_t|), max_t (d_t + |e_{t-1}| + |e_t|)]
     var lo = D64_ZERO
@@ -119,10 +119,10 @@ def t64_eig_unit(d: T64W, e: T64W, n: Int, j: Int) -> D64:
     for t in range(n):  # the rows' discs, ascending
         var r = D64_ZERO
         if t > 0:
-            r = dadd(r, dabs(e[t - 1]))
+            r = dadd(r, dabs(e[unsafe_offset=t - 1]))
         if t + 1 < n:
-            r = dadd(r, dabs(e[t]))
-        var dt = d[t]
+            r = dadd(r, dabs(e[unsafe_offset=t]))
+        var dt = d[unsafe_offset=t]
         var a = dsub(dt, r)
         var b = dadd(dt, r)
         if t == 0 or dlt(a, lo):
@@ -167,92 +167,92 @@ def t64_inverse_iteration(d: T64W, e: T64W, n: Int, lam: D64, ws: T64W, dst: T64
     words. nprev = 0 is the first (or only) vector of a cluster: the ramp start; nprev = p > 0 the hash start of
     member p."""
     if n == 1:
-        dst[0] = D64_ONE
+        dst[unsafe_offset=0] = D64_ONE
         return
     var dd = ws
-    var du = ws + n
-    var dl = ws + 2 * n
-    var du2 = ws + 3 * n
-    var piv = ws + 4 * n
-    var b = ws + 5 * n
+    var du = ws.unsafe_offset(n)
+    var dl = ws.unsafe_offset(2 * n)
+    var du2 = ws.unsafe_offset(3 * n)
+    var piv = ws.unsafe_offset(4 * n)
+    var b = ws.unsafe_offset(5 * n)
     var emax = t64_emax(e, n)
     var tiny = dmul(T64_EPS, dadd(dabs(lam), emax))
     for t in range(n):  # the matrix T - lam I (dgttrf's d, du, dl)
-        dd[t] = dsub(d[t], lam)
-        du[t] = e[t] if t + 1 < n else D64_ZERO
-        dl[t] = du[t]
-        du2[t] = D64_ZERO
-        piv[t] = D64_ZERO
+        dd[unsafe_offset=t] = dsub(d[unsafe_offset=t], lam)
+        du[unsafe_offset=t] = e[unsafe_offset=t] if t + 1 < n else D64_ZERO
+        dl[unsafe_offset=t] = du[unsafe_offset=t]
+        du2[unsafe_offset=t] = D64_ZERO
+        piv[unsafe_offset=t] = D64_ZERO
     # dgttrf: the LU with partial pivoting (serial by nature: row i + 1 reads row i's elimination)
     for i in range(n - 1):  # the elimination over the rows
-        if dge(dabs(dd[i]), dabs(dl[i])):
-            if not deq(dd[i], D64_ZERO):
-                var fact = ddiv(dl[i], dd[i])
-                dl[i] = fact
-                dd[i + 1] = dsub(dd[i + 1], dmul(fact, du[i]))
+        if dge(dabs(dd[unsafe_offset=i]), dabs(dl[unsafe_offset=i])):
+            if not deq(dd[unsafe_offset=i], D64_ZERO):
+                var fact = ddiv(dl[unsafe_offset=i], dd[unsafe_offset=i])
+                dl[unsafe_offset=i] = fact
+                dd[unsafe_offset=i + 1] = dsub(dd[unsafe_offset=i + 1], dmul(fact, du[unsafe_offset=i]))
         else:
-            var fact = ddiv(dd[i], dl[i])
-            dd[i] = dl[i]
-            dl[i] = fact
-            var temp = du[i]
-            du[i] = dd[i + 1]
-            dd[i + 1] = dsub(temp, dmul(fact, dd[i + 1]))
+            var fact = ddiv(dd[unsafe_offset=i], dl[unsafe_offset=i])
+            dd[unsafe_offset=i] = dl[unsafe_offset=i]
+            dl[unsafe_offset=i] = fact
+            var temp = du[unsafe_offset=i]
+            du[unsafe_offset=i] = dd[unsafe_offset=i + 1]
+            dd[unsafe_offset=i + 1] = dsub(temp, dmul(fact, dd[unsafe_offset=i + 1]))
             if i + 2 < n:
-                du2[i] = du[i + 1]
-                du[i + 1] = dneg(dmul(fact, du[i + 1]))
-            piv[i] = D64_ONE
+                du2[unsafe_offset=i] = du[unsafe_offset=i + 1]
+                du[unsafe_offset=i + 1] = dneg(dmul(fact, du[unsafe_offset=i + 1]))
+            piv[unsafe_offset=i] = D64_ONE
     for i in range(n):  # dlagtf's perturbation of a pivot smaller than `tiny`
-        if dlt(dabs(dd[i]), tiny):
-            dd[i] = dneg(tiny) if dlt(dd[i], D64_ZERO) else tiny
+        if dlt(dabs(dd[unsafe_offset=i]), tiny):
+            dd[unsafe_offset=i] = dneg(tiny) if dlt(dd[unsafe_offset=i], D64_ZERO) else tiny
     if nprev == 0:
         var inv_n = ddiv(D64_ONE, dfrom_int(n))
         for t in range(n):  # the start b_t = 1 + t / n
-            b[t] = dadd(D64_ONE, dmul(dfrom_int(t), inv_n))
+            b[unsafe_offset=t] = dadd(D64_ONE, dmul(dfrom_int(t), inv_n))
     else:
         for t in range(n):  # member nprev's start (module note)
-            b[t] = t64_hash_start(t, nprev)
+            b[unsafe_offset=t] = t64_hash_start(t, nprev)
     for _ in range(T64_INVERSE_STEPS):  # the inverse-iteration steps (fixed count)
         # dgtts2, forward: L
         for i in range(n - 1):  # the rows, ascending (serial by nature)
-            if deq(piv[i], D64_ZERO):
-                b[i + 1] = dsub(b[i + 1], dmul(dl[i], b[i]))
+            if deq(piv[unsafe_offset=i], D64_ZERO):
+                b[unsafe_offset=i + 1] = dsub(b[unsafe_offset=i + 1], dmul(dl[unsafe_offset=i], b[unsafe_offset=i]))
             else:
-                var temp = b[i]
-                b[i] = b[i + 1]
-                b[i + 1] = dsub(temp, dmul(dl[i], b[i]))
+                var temp = b[unsafe_offset=i]
+                b[unsafe_offset=i] = b[unsafe_offset=i + 1]
+                b[unsafe_offset=i + 1] = dsub(temp, dmul(dl[unsafe_offset=i], b[unsafe_offset=i]))
         # back: U (diagonal dd, super du, second super du2)
-        b[n - 1] = ddiv(b[n - 1], dd[n - 1])
-        b[n - 2] = ddiv(dsub(b[n - 2], dmul(du[n - 2], b[n - 1])), dd[n - 2])
+        b[unsafe_offset=n - 1] = ddiv(b[unsafe_offset=n - 1], dd[unsafe_offset=n - 1])
+        b[unsafe_offset=n - 2] = ddiv(dsub(b[unsafe_offset=n - 2], dmul(du[unsafe_offset=n - 2], b[unsafe_offset=n - 1])), dd[unsafe_offset=n - 2])
         var i = n - 3
         while i >= 0:  # the rows, descending (serial by nature)
-            b[i] = ddiv(dsub(dsub(b[i], dmul(du[i], b[i + 1])), dmul(du2[i], b[i + 2])), dd[i])
+            b[unsafe_offset=i] = ddiv(dsub(dsub(b[unsafe_offset=i], dmul(du[unsafe_offset=i], b[unsafe_offset=i + 1])), dmul(du2[unsafe_offset=i], b[unsafe_offset=i + 2])), dd[unsafe_offset=i])
             i -= 1
         for p in range(1, nprev + 1):  # modified Gram-Schmidt against the cluster's earlier vectors, nearest first
-            var prev = dst + (-p)  # (audit w530-t8a: the offset form every pointer here uses, signed)
+            var prev = dst.unsafe_offset(-p)  # (audit w530-t8a: the offset form every pointer here uses, signed)
             var dot = D64_ZERO
             for t in range(n):  # the dot, ascending
-                dot = dadd(dot, dmul(prev[t * stride], b[t]))
+                dot = dadd(dot, dmul(prev[unsafe_offset=t * stride], b[unsafe_offset=t]))
             for t in range(n):  # b - dot prev
-                b[t] = dsub(b[t], dmul(dot, prev[t * stride]))
+                b[unsafe_offset=t] = dsub(b[unsafe_offset=t], dmul(dot, prev[unsafe_offset=t * stride]))
         var ss = D64_ZERO
         for t in range(n):  # the squares, ascending
-            ss = dadd(ss, dmul(b[t], b[t]))
+            ss = dadd(ss, dmul(b[unsafe_offset=t], b[unsafe_offset=t]))
         var nrm = dsqrt(ss)
         for t in range(n):  # the l2 normalisation
-            b[t] = ddiv(b[t], nrm)
+            b[unsafe_offset=t] = ddiv(b[unsafe_offset=t], nrm)
     for t in range(n):  # the vector's words
-        dst[t * stride] = b[t]
+        dst[unsafe_offset=t * stride] = b[unsafe_offset=t]
 
 
 def t64_onenorm(d: T64W, e: T64W, n: Int) -> D64:
     """||T||_1 = max_i |d_i| + |e_{i-1}| + |e_i| (the rows' sums, each ascending)."""
     var best = D64_ZERO
     for i in range(n):  # the rows
-        var s = dabs(d[i])
+        var s = dabs(d[unsafe_offset=i])
         if i > 0:
-            s = dadd(s, dabs(e[i - 1]))
+            s = dadd(s, dabs(e[unsafe_offset=i - 1]))
         if i + 1 < n:
-            s = dadd(s, dabs(e[i]))
+            s = dadd(s, dabs(e[unsafe_offset=i]))
         if dgt(s, best):
             best = s
     return best
@@ -261,7 +261,7 @@ def t64_onenorm(d: T64W, e: T64W, n: Int) -> D64:
 @always_inline
 def t64_is_head(lams: T64W, j: Int, ortol: D64) -> Bool:
     """Selected eigenvalue j opens a cluster: the first, or at least ortol above the previous one."""
-    return j == 0 or not dlt(dsub(lams[j], lams[j - 1]), ortol)
+    return j == 0 or not dlt(dsub(lams[unsafe_offset=j], lams[unsafe_offset=j - 1]), ortol)
 
 
 def t64_cluster_unit(d: T64W, e: T64W, n: Int, lams: T64W, j: Int, count: Int, ortol: D64, ws: T64W, dst: T64W,
@@ -274,12 +274,12 @@ def t64_cluster_unit(d: T64W, e: T64W, n: Int, lams: T64W, j: Int, count: Int, o
     var xjm = D64_ZERO
     var m = j
     while m < count and (m == j or not t64_is_head(lams, m, ortol)):  # the cluster's members (serial by nature)
-        var xj = lams[m]
+        var xj = lams[unsafe_offset=m]
         if m > j:
             var pertol = dmul(T64_TEN, dabs(dmul(T64_EPS, xj)))
             if dlt(dsub(xj, xjm), pertol):
                 xj = dadd(xjm, pertol)
-        t64_inverse_iteration(d, e, n, xj, ws, dst + m, stride, m - j)
+        t64_inverse_iteration(d, e, n, xj, ws, dst.unsafe_offset(m), stride, m - j)
         xjm = xj
         m += 1
 
@@ -290,24 +290,24 @@ def t64_sign_col(v: T64W, n: Int, stride: Int):
     var biggest = D64_ZERO
     var first = -1
     for t in range(n):  # the entries, ascending (the first maximum is kept)
-        var a = dabs(v[t * stride])
+        var a = dabs(v[unsafe_offset=t * stride])
         if dgt(a, biggest):
             biggest = a
             first = t
-    if first >= 0 and dlt(v[first * stride], D64_ZERO):
+    if first >= 0 and dlt(v[unsafe_offset=first * stride], D64_ZERO):
         for t in range(n):  # the negation
-            v[t * stride] = dneg(v[t * stride])
+            v[unsafe_offset=t * stride] = dneg(v[unsafe_offset=t * stride])
 
 
 def t64_tmax(d: T64W, e: T64W, n: Int) -> D64:
     """max(|d|, |e|) of T (+0 for a zero T)."""
     var m = D64_ZERO
     for i in range(n):  # the diagonal and off-diagonal, ascending
-        var a = dabs(d[i])
+        var a = dabs(d[unsafe_offset=i])
         if dgt(a, m):
             m = a
         if i < n - 1:
-            var b = dabs(e[i])
+            var b = dabs(e[unsafe_offset=i])
             if dgt(b, m):
                 m = b
     return m

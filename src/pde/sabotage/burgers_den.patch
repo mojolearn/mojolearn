@@ -8,6 +8,6 @@ index aa5f8a267f..ab1db3b272 100644
      var c = ftz(identical_mul(half_dt, k))
 -    var den = ftz(Float32(1) + ftz(identical_mul(nu_dt, ftz(identical_mul(k, k)))))
 +    var den = ftz(Float32(1) + ftz(identical_mul(nu_dt, k)))  # SABOTAGE pde (lane nf-pde): k for k^2
-     var re = ftz(z[2 * i] + ftz(identical_mul(c, q[2 * i + 1])))
-     var im = ftz(z[2 * i + 1] - ftz(identical_mul(c, q[2 * i])))
-     z[2 * i] = identical_div(re, den)
+     var re = ftz(z[unsafe_offset=2 * i] + ftz(identical_mul(c, q[unsafe_offset=2 * i + 1])))
+     var im = ftz(z[unsafe_offset=2 * i + 1] - ftz(identical_mul(c, q[unsafe_offset=2 * i])))
+     z[unsafe_offset=2 * i] = identical_div(re, den)

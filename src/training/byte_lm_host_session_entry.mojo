@@ -10,6 +10,7 @@ registry; a run holds the session's Arc lease and calls the image's own
 trainer dispatch (`host_trainer_native_v1`) with the session address first.
 HOST ONLY: nothing here imports device code.
 """
+from std.memory.alloc import unsafe_alloc
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
@@ -29,7 +30,7 @@ struct ByteLmHostSessionCell(Movable):
     var address: Int
 
     def __init__(out self):
-        var owner = alloc[ByteHostSession](1)
+        var owner = unsafe_alloc[ByteHostSession](1)
         owner.unsafe_write(ByteHostSession())
         self.address = Int(owner)
 
@@ -37,7 +38,7 @@ struct ByteLmHostSessionCell(Movable):
         if self.address != 0:
             var owner = MutPointer[ByteHostSession, MutUntrackedOrigin](unsafe_from_address=self.address)
             owner.unsafe_deinit_pointee()
-            owner.free()
+            owner.unsafe_free()
 
 
 comptime BYTE_LM_HOST_SESSIONS = StateRegistry[ByteLmHostSessionCell,

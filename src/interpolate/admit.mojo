@@ -66,12 +66,12 @@ struct InterpArray(Copyable, Movable):
         self.lent = False
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, k: Int):
-        self.address = a[k]
-        self.lent = on_device(q[IP_DTYPES + k])
+        self.address = a[unsafe_offset=k]
+        self.lent = on_device(q[unsafe_offset=IP_DTYPES + k])
         self.dims = List[Int]()
-        for d in range(q[9 * k]):  # small-loop(the axes: at most 8)
-            self.dims.append(q[9 * k + 1 + d])
-        self.given = a[k] != 0 or len(self.dims) > 0
+        for d in range(q[unsafe_offset=9 * k]):  # small-loop(the axes: at most 8)
+            self.dims.append(q[unsafe_offset=9 * k + 1 + d])
+        self.given = a[unsafe_offset=k] != 0 or len(self.dims) > 0
 
     def __init__(out self, item: FnArray):
         """An item of an array list."""
@@ -120,7 +120,7 @@ struct InterpArray(Copyable, Movable):
 def ip_items(a: FnIntPtr, slot: Int) -> List[InterpArray]:
     """The arrays of the list at address word `slot` (core/fn_array_list.mojo), float64 as the call lends them; none where the
     list was not given."""
-    var lent = fn_array_list(a[slot])
+    var lent = fn_array_list(a[unsafe_offset=slot])
     var items = List[InterpArray](capacity=len(lent))
     for k in range(len(lent)):  # small-loop(the list's arrays)
         items.append(InterpArray(lent[k]))
@@ -255,7 +255,7 @@ def ip_outside_at(x: FnF64Ptr, count: Int, low: Float64, high: Float64, step: In
 
     def part(t: Int) {mut found, imm x, imm count, imm low, imm high, imm step, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's points
-            if x[i * step] < low or x[i * step] > high:
+            if x[unsafe_offset=i * step] < low or x[unsafe_offset=i * step] > high:
                 found[t] = i
                 return
 
@@ -272,7 +272,7 @@ def ip_outside(x: InterpArray, first: Int, step: Int, count: Int, low: Float64, 
     if x.lent:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             return lent_outside(x.address, count, first, step, low, high)
-    return ip_outside_at(x.f64() + first, count, low, high, step) >= 0
+    return ip_outside_at(x.f64().unsafe_offset(first), count, low, high, step) >= 0
 
 
 def ip_ends[DEVICE: Bool](y: InterpArray, at: Middle, mut held: List[Float64], mut along: Int) raises -> FnF64Ptr:
@@ -402,11 +402,11 @@ def ip_ranges(p: FnF64Ptr, n: Int, d: Int, mut low: List[Float64], mut high: Lis
     var highs = List[Float64](length=d, fill=0.0)
 
     def coordinate(e: Int) {mut lows, mut highs, imm p, imm n, imm d}:
-        var least = p[e]
-        var most = p[e]
+        var least = p[unsafe_offset=e]
+        var most = p[unsafe_offset=e]
         for i in range(1, n):  # parallel: this task's coordinate
-            least = min(least, p[i * d + e])
-            most = max(most, p[i * d + e])
+            least = min(least, p[unsafe_offset=i * d + e])
+            most = max(most, p[unsafe_offset=i * d + e])
         lows[e] = least
         highs[e] = most
 
@@ -447,7 +447,7 @@ struct Asked(Movable):
 
     def __init__(out self, a: FnIntPtr, slot: Int):
         self.parts = ip_items(a, slot)
-        self.given = a[slot] != 0
+        self.given = a[unsafe_offset=slot] != 0
         self.shape = List[Int]()
         self.count = 0
         self.steps = List[List[Int]]()
@@ -569,7 +569,7 @@ def ip_rows_within(array: InterpArray, count: Int, low: Int, high: Int) raises -
 
     def part(t: Int) {mut found, imm x, imm count, imm low, imm high, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's numbers
-            if x[i] < low or x[i] >= high:
+            if x[unsafe_offset=i] < low or x[unsafe_offset=i] >= high:
                 found[t] = 1
                 return
 
@@ -601,7 +601,7 @@ def ip_write(mut fields: FnResult, which: Int, values: List[Float64], shape: Lis
     """Field `which`: these numbers (the places of the data, or a small table)."""
     var dst = FnF64Ptr(unsafe_from_address=fields.alloc(which, shape))
     for k in range(len(values)):  # PACK: the places, or a small table
-        dst[k] = values[k]
+        dst[unsafe_offset=k] = values[k]
 
 
 def ip_ran_on_cpu(mut fields: FnResult, why: String):

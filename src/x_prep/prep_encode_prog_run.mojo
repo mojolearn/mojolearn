@@ -119,7 +119,7 @@ struct EncProgram(Movable):
         var words = List[Float32](length=max(count, 1), fill=0.0)
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
         for i in range(count):  # driver-loop: over a program's parameter words
-            words[i] = Float32(source[i])
+            words[i] = Float32(source[unsafe_offset=i])
         var held = len(words)
         # The inner list's buffer does not move when `consts_f` grows.
         var at = Int(words.unsafe_ptr())

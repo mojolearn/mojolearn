@@ -768,8 +768,8 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
     var item = admission_item_bytes(source)
     var width = admission_item_bytes(target)
     var words = _WordsP(unsafe_from_address=desc)
-    var s0 = Int(words[14]) if rank >= 1 else 0
-    var s1 = Int(words[15]) if rank >= 2 else 0
+    var s0 = Int(words[unsafe_offset=14]) if rank >= 1 else 0
+    var s1 = Int(words[unsafe_offset=15]) if rank >= 2 else 0
     var tasks = host_predict_task_count_work(outer, outer * inner * max(item, 1))
     var chunk = host_predict_chunk(outer, tasks)
     # P10 (lane doors-data): an integer target some source value cannot hold is range-checked in this same pass, decided
@@ -800,8 +800,8 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
                 var at = base
                 var axis = rank - 1
                 while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
-                    var extent = Int(w[6 + axis])
-                    at += (rest % extent) * Int(w[14 + axis])
+                    var extent = Int(w[unsafe_offset=6 + axis])
+                    at += (rest % extent) * Int(w[unsafe_offset=14 + axis])
                     rest //= extent
                     axis -= 1
                 if not _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count,
@@ -859,8 +859,8 @@ def admission_writable_refusal(desc: Int) -> String:
     function's in-place array carries no MOJOLEARN_ARRAY_INOUT, so the direct form's own refusal never saw it). Reads
     the descriptor's words only, never an element. Once per in-place described array per call, before its admission."""
     var words = _WordsP(unsafe_from_address=desc)
-    var rank = Int(words[2])
-    var flags = Int(words[4])
+    var rank = Int(words[unsafe_offset=2])
+    var flags = Int(words[unsafe_offset=4])
     if (flags & ADMIT_STRIDED_READ_ONLY) != 0:
         return String("and is a DLPack tensor its producer marked read-only: give a writable array")
     if (flags & ADMIT_STRIDED_IMAG_PLANE) != 0:
@@ -870,26 +870,26 @@ def admission_writable_refusal(desc: Int) -> String:
         return String("and holds Rata Die ticks (MOJOLEARN_STRIDED_EPOCH_RATA_DIE): give it in 1970 ticks")
     var axes = min(max(rank, 0), 8)
     for axis in range(axes):  # small-loop(the array's axes: at most 8)
-        if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) == 0:
+        if Int(words[unsafe_offset=6 + axis]) > 1 and Int(words[unsafe_offset=14 + axis]) == 0:
             return ("and is a broadcast view: axis " + String(axis) + " has stride 0, so its "
-                    + String(Int(words[6 + axis])) + " elements share one memory place; give it as an array with "
+                    + String(Int(words[unsafe_offset=6 + axis])) + " elements share one memory place; give it as an array with "
                     + "memory of its own")
     # audit w682d: elements that OVERLAP in memory (an as_strided view whose stride is smaller than what the axes below
     # it span): written back, two elements would write the same bytes and the last one's would be kept. Each axis of
     # more than one element must step past everything the axes of smaller stride reach (item + sum (e_b - 1) |s_b|,
     # ties ordered by axis): sufficient for distinct addresses, and every NumPy, Julia, R and MATLAB view that is not
     # a broadcast passes it. At most 8 x 8 compares of descriptor words, once per in-place described array
-    var item = admission_item_bytes(Int(words[1]))
+    var item = admission_item_bytes(Int(words[unsafe_offset=1]))
     if item > 0:
         for a in range(axes):  # small-loop(the array's axes: at most 8)
-            var ea = Int(words[6 + a])
+            var ea = Int(words[unsafe_offset=6 + a])
             if ea <= 1:
                 continue
-            var sa = abs(Int(words[14 + a]))
+            var sa = abs(Int(words[unsafe_offset=14 + a]))
             var below = item
             for b in range(axes):  # small-loop(the array's axes: at most 8)
-                var eb = Int(words[6 + b])
-                var sb = abs(Int(words[14 + b]))
+                var eb = Int(words[unsafe_offset=6 + b])
+                var sb = abs(Int(words[unsafe_offset=14 + b]))
                 if b != a and eb > 1 and (sb < sa or (sb == sa and b < a)):
                     below += (eb - 1) * sb
             if sa < below:
@@ -905,13 +905,13 @@ def admission_byte_span(desc: Int) -> Tuple[Int, Int]:
     an array of no element. Read to refuse two in-place arrays of one call that share memory when one of them is
     written back from a private copy (core/function_call.mojo `_strided_views`); never per element."""
     var words = _WordsP(unsafe_from_address=desc)
-    var lo = Int(words[0])
-    var hi = lo + admission_item_bytes(Int(words[1]))
-    for axis in range(min(max(Int(words[2]), 0), 8)):  # small-loop(the array's axes: at most 8)
-        var extent = Int(words[6 + axis])
+    var lo = Int(words[unsafe_offset=0])
+    var hi = lo + admission_item_bytes(Int(words[unsafe_offset=1]))
+    for axis in range(min(max(Int(words[unsafe_offset=2]), 0), 8)):  # small-loop(the array's axes: at most 8)
+        var extent = Int(words[unsafe_offset=6 + axis])
         if extent <= 0:
             return (0, 0)
-        var reach = (extent - 1) * Int(words[14 + axis])
+        var reach = (extent - 1) * Int(words[unsafe_offset=14 + axis])
         if reach < 0:
             lo += reach
         else:
@@ -928,20 +928,20 @@ def admission_write_back(desc: Int, src: Int):
     (`_convert`'s split: `host_predict_task_count_work`), each element written on its own, so the split moves no bit.
     Once per such array, after the call that wrote the copy succeeded (never on a refusal or an error)."""
     var words = _WordsP(unsafe_from_address=desc)
-    var data = Int(words[0])
-    var source = Int(words[1])
-    var rank = Int(words[2])
-    var swap = (Int(words[4]) & ADMIT_STRIDED_SWAP) != 0
+    var data = Int(words[unsafe_offset=0])
+    var source = Int(words[unsafe_offset=1])
+    var rank = Int(words[unsafe_offset=2])
+    var swap = (Int(words[unsafe_offset=4]) & ADMIT_STRIDED_SWAP) != 0
     var item = admission_item_bytes(source)
     var part = item // 2 if _kind(source) == _KIND_COMPLEX else item
-    var outer = Int(words[6]) if rank >= 1 else 1
+    var outer = Int(words[unsafe_offset=6]) if rank >= 1 else 1
     var inner = 1
     for axis in range(1, rank):  # small-loop(the trailing axes)
-        inner *= Int(words[6 + axis])
+        inner *= Int(words[unsafe_offset=6 + axis])
     if outer * inner == 0 or item == 0:
         return
-    var s0 = Int(words[14]) if rank >= 1 else 0
-    var s1 = Int(words[15]) if rank >= 2 else 0
+    var s0 = Int(words[unsafe_offset=14]) if rank >= 1 else 0
+    var s1 = Int(words[unsafe_offset=15]) if rank >= 2 else 0
     # parallel: the first axis's rows across host cores, as the copy was read (`_convert`)
     var tasks = host_predict_task_count_work(outer, outer * inner * item)
     var chunk = host_predict_chunk(outer, tasks)
@@ -962,8 +962,8 @@ def admission_write_back(desc: Int, src: Int):
                 var at = base
                 var axis = rank - 1
                 while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
-                    var extent = Int(w[6 + axis])
-                    at += (rest % extent) * Int(w[14 + axis])
+                    var extent = Int(w[unsafe_offset=6 + axis])
+                    at += (rest % extent) * Int(w[unsafe_offset=14 + axis])
                     rest //= extent
                     axis -= 1
                 _put_back(row_src + j * item, at, item, part, swap)
@@ -977,8 +977,8 @@ def _c_dense(rank: Int, words: _WordsP, item: Int) -> Bool:
     var expect = item
     var axis = rank - 1
     while axis >= 0:  # small-loop(the array's axes)
-        var extent = Int(words[6 + axis])
-        if extent > 1 and Int(words[14 + axis]) != expect:
+        var extent = Int(words[unsafe_offset=6 + axis])
+        if extent > 1 and Int(words[unsafe_offset=14 + axis]) != expect:
             return False
         expect *= extent
         axis -= 1
@@ -987,9 +987,9 @@ def _c_dense(rank: Int, words: _WordsP, item: Int) -> Bool:
 
 def _f_dense(words: _WordsP, item: Int) -> Bool:
     """A rank-2 array in Fortran order (python_capi `_contiguity` 'F')."""
-    var rows = Int(words[6])
-    var cols = Int(words[7])
-    return (rows <= 1 or Int(words[14]) == item) and (cols <= 1 or Int(words[15]) == rows * item)
+    var rows = Int(words[unsafe_offset=6])
+    var cols = Int(words[unsafe_offset=7])
+    return (rows <= 1 or Int(words[unsafe_offset=14]) == item) and (cols <= 1 or Int(words[unsafe_offset=15]) == rows * item)
 
 
 @always_inline
@@ -1029,8 +1029,8 @@ def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner
     if total <= 0:
         return -1
     var words = _WordsP(unsafe_from_address=desc)
-    var s0 = Int(words[14]) if rank >= 1 else 0
-    var s1 = Int(words[15]) if rank >= 2 else 0
+    var s0 = Int(words[unsafe_offset=14]) if rank >= 1 else 0
+    var s1 = Int(words[unsafe_offset=15]) if rank >= 2 else 0
     var tasks = host_predict_task_count_work(outer, total * 4)
     var chunk = host_predict_chunk(outer, tasks)
     var first = List[Int](length=max(tasks, 1), fill=-1)  # one slot a task (a handful), never one an element
@@ -1048,8 +1048,8 @@ def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner
                     at = base
                     var axis = rank - 1
                     while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
-                        var extent = Int(w[6 + axis])
-                        at += (rest % extent) * Int(w[14 + axis])
+                        var extent = Int(w[unsafe_offset=6 + axis])
+                        at += (rest % extent) * Int(w[unsafe_offset=14 + axis])
                         rest //= extent
                         axis -= 1
                 var na = (bitcast[DType.int64](_load(at, 8, swap)) == _INT64_NA) if wide else (
@@ -1091,8 +1091,8 @@ def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, acce
     if total > 0:
         # parallel: the first axis's rows across host cores (R's as.double copy was one serial pass)
         var words = _WordsP(unsafe_from_address=desc)
-        var s0 = Int(words[14]) if rank >= 1 else 0
-        var s1 = Int(words[15]) if rank >= 2 else 0
+        var s0 = Int(words[unsafe_offset=14]) if rank >= 1 else 0
+        var s1 = Int(words[unsafe_offset=15]) if rank >= 2 else 0
         var tasks = host_predict_task_count_work(outer, total * 4)
         var chunk = host_predict_chunk(outer, tasks)
 
@@ -1110,8 +1110,8 @@ def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, acce
                     var at = base
                     var axis = rank - 1
                     while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
-                        var extent = Int(w[6 + axis])
-                        at += (rest % extent) * Int(w[14 + axis])
+                        var extent = Int(w[unsafe_offset=6 + axis])
+                        at += (rest % extent) * Int(w[unsafe_offset=14 + axis])
                         rest //= extent
                         axis -= 1
                     _na_one(at, swap, to_f32, row_dst + j * width, wide)
@@ -1148,7 +1148,7 @@ def _admit_imag_plane(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, 
     var width = 8 if out_f32 else 16  # one (re, im) pair
     var total = outer * inner
     var words = _WordsP(unsafe_from_address=desc)
-    var imag = Int(words[5])
+    var imag = Int(words[unsafe_offset=5])
     held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
     var dst = Int(held.unsafe_ptr())
     if total > 0:
@@ -1161,11 +1161,11 @@ def _admit_imag_plane(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, 
             for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
                 for j in range(inner):  # native input marshaling: one row's elements
                     var rest = j
-                    var off = r * Int(w[14]) if rank >= 1 else 0
+                    var off = r * Int(w[unsafe_offset=14]) if rank >= 1 else 0
                     var axis = rank - 1
                     while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
-                        var extent = Int(w[6 + axis])
-                        off += (rest % extent) * Int(w[14 + axis])
+                        var extent = Int(w[unsafe_offset=6 + axis])
+                        off += (rest % extent) * Int(w[unsafe_offset=14 + axis])
                         rest //= extent
                         axis -= 1
                     var re: Float64
@@ -1181,12 +1181,12 @@ def _admit_imag_plane(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, 
                     var at = dst + (r * inner + j) * width
                     if out_f32:
                         var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)
-                        p[0] = Float32(re)
-                        p[1] = Float32(im)
+                        p[unsafe_offset=0] = Float32(re)
+                        p[unsafe_offset=1] = Float32(im)
                     else:
                         var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
-                        p[0] = re
-                        p[1] = im
+                        p[unsafe_offset=0] = re
+                        p[unsafe_offset=1] = im
 
         host_parallelize(_plane_rows, tasks)
     return AdmittedArray(dst, outer, inner, target, rank, True)
@@ -1206,13 +1206,13 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     if desc == 0:
         raise Error("ValueError: " + arg + ": the array descriptor is NULL")
     var words = _WordsP(unsafe_from_address=desc)
-    var data = Int(words[0])
-    var source = Int(words[1])
-    var rank = Int(words[2])
-    var unit = Int(words[3])
-    var swap = (Int(words[4]) & ADMIT_STRIDED_SWAP) != 0
-    var rata_die = (Int(words[4]) & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0
-    var count = Int(words[5])
+    var data = Int(words[unsafe_offset=0])
+    var source = Int(words[unsafe_offset=1])
+    var rank = Int(words[unsafe_offset=2])
+    var unit = Int(words[unsafe_offset=3])
+    var swap = (Int(words[unsafe_offset=4]) & ADMIT_STRIDED_SWAP) != 0
+    var rata_die = (Int(words[unsafe_offset=4]) & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0
+    var count = Int(words[unsafe_offset=5])
     if rank < 0 or rank > 8:
         raise Error("ValueError: " + arg + ": an array of rank " + String(rank) + " (the core takes 0 .. 8)")
     # 1. the rank (python_capi `_to_numpy`'s first check)
@@ -1225,7 +1225,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # lane adapters-cost round 2: the Rata Die epoch's shift, resolved once per array; the flag on anything but int64
     # date-time ticks is refused here, before any by-pointer answer could ignore it
     var shift = admission_epoch_shift_ticks(source, unit, count, arg) if rata_die else Int64(0)
-    var outer = Int(words[6]) if rank >= 1 else 1
+    var outer = Int(words[unsafe_offset=6]) if rank >= 1 else 1
     if outer < 0:
         raise Error("ValueError: " + arg + ": a negative extent")
     # lane w461 (safe input): every extent is tested before it joins the product (two negative extents made a positive
@@ -1234,7 +1234,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # array, the same small loop over the axes as before
     var inner = 1
     for axis in range(1, rank):  # small-loop(the trailing axes)
-        var extent = Int(words[6 + axis])
+        var extent = Int(words[unsafe_offset=6 + axis])
         if extent < 0:
             raise Error("ValueError: " + arg + ": a negative extent")
         inner = checked_mul(inner, extent, "an array's extents")
@@ -1248,7 +1248,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # lane old-python-core r3 NA: int32 with R's NA (word 4's ADMIT_STRIDED_INT_NA) is never taken by pointer (its NA
     # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
     var forced_target = -1  # (audit w64a-admission: R's logical, the dtype the bool kind is converted into)
-    if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
+    if (Int(words[unsafe_offset=4]) & ADMIT_STRIDED_INT_NA) != 0:
         if source != MEMBER_I32 and source != MEMBER_BOOL32 and source != MEMBER_I64:
             raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements (R's integer), "
                 + "bool32 ones (R's logical) or int64 ones (bit64::integer64); the array holds "
@@ -1300,7 +1300,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
             return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
     # lane core-forms (B7): a complex array given as TWO PLANES (MATLAB / Octave's split complex) is never taken by
     # pointer: its pairs are read from the two planes once, C order. One bit test per admitted array
-    if (Int(words[4]) & ADMIT_STRIDED_IMAG_PLANE) != 0:
+    if (Int(words[unsafe_offset=4]) & ADMIT_STRIDED_IMAG_PLANE) != 0:
         return _admit_imag_plane(desc, data, rank, source, swap, accept, outer, inner, arg, held)
     # 2. by pointer: a dtype the argument takes, laid out as the core reads it
     if _takes(accept, source) and not swap and not rata_die and (forced_target < 0 or forced_target == source):
@@ -1417,16 +1417,16 @@ def admission_dst_described(desc: Int, what: String, mut rows: Int, mut cols: In
     a count or byte size that wraps, and a NULL with elements are refused in words before anything is written. Once per
     described dst."""
     var w = _WordsP(unsafe_from_address=desc)
-    var data = Int(w[0])
-    var dtype = Int(w[1])
-    var rank = Int(w[2])
+    var data = Int(w[unsafe_offset=0])
+    var dtype = Int(w[unsafe_offset=1])
+    var rank = Int(w[unsafe_offset=2])
     var item = admission_item_bytes(dtype)
-    if rank < 0 or rank > 2 or item == 0 or Int(w[4]) != 0:
+    if rank < 0 or rank > 2 or item == 0 or Int(w[unsafe_offset=4]) != 0:
         raise Error("ValueError: mojolearn core C API: " + what + " is a described array of rank " + String(rank)
-            + " and dtype " + String(dtype) + " (flags " + String(Int(w[4])) + "): a dst is rank 0, 1 or 2 of a "
+            + " and dtype " + String(dtype) + " (flags " + String(Int(w[unsafe_offset=4])) + "): a dst is rank 0, 1 or 2 of a "
             + "MOJOLEARN_DTYPE_* in native byte order")
-    rows = Int(w[6]) if rank >= 1 else 1
-    cols = Int(w[7]) if rank == 2 else 1
+    rows = Int(w[unsafe_offset=6]) if rank >= 1 else 1
+    cols = Int(w[unsafe_offset=7]) if rank == 2 else 1
     if rows < 0 or cols < 0:
         raise Error("ValueError: mojolearn core C API: " + what + " has a negative extent")
     # lane w461 (safe input): the elements and bytes the core writes cannot wrap (a wrapped product passed the NULL
@@ -1434,8 +1434,8 @@ def admission_dst_described(desc: Int, what: String, mut rows: Int, mut cols: In
     # are then at most this product
     var elements = checked_mul(rows, cols, "a dst's extents")
     _ = checked_mul(elements, item, "a dst's byte count")
-    var s0 = Int(w[14])
-    var s1 = Int(w[15])
+    var s0 = Int(w[unsafe_offset=14])
+    var s1 = Int(w[unsafe_offset=15])
     var c_dense = (rank == 0) or (rank == 1 and (rows <= 1 or s0 == item)) or (
         rank == 2 and (cols <= 1 or s1 == item) and (rows <= 1 or s0 == cols * item))
     var f_dense = rank == 2 and (rows <= 1 or s0 == item) and (cols <= 1 or s1 == rows * item)

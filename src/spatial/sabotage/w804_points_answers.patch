@@ -12,19 +12,19 @@ diff --git a/spatial/points_cells.mojo b/spatial/points_cells.mojo
  def points_kernel[FORM: Int, MODE: Int](
 @@ -206,7 +206,7 @@
          for k in range(d):
-             var gap = dsub(u[i * d + k], v[j * d + k])
+             var gap = dsub(u[unsafe_offset=i * d + k], v[unsafe_offset=j * d + k])
              total = dadd(total, dmul(gap, gap))
 -        if j == 0 or dlt(total, least):
 +        if j == 0 or dgt(total, least):  # SABOTAGE (w804-spatial-points-answers; recut by lane w807): the farthest for the nearest
              least = total
              at = j
-     nearest[i] = least
+     nearest[unsafe_offset=i] = least
 @@ -335,7 +335,7 @@
      var s = ddiv(both[0], size)
      var c = both[1]
      for k in range(d):  # the point's coordinates
--        dst[i * d + k] = dcanon(dadd(dmul(first[k], c), dmul(across[k], s)))
-+        dst[i * d + k] = dcanon(dsub(dmul(first[k], c), dmul(across[k], s)))  # SABOTAGE (w804-spatial-points-answers; recut by lane w807)
+-        dst[unsafe_offset=i * d + k] = dcanon(dadd(dmul(first[unsafe_offset=k], c), dmul(across[unsafe_offset=k], s)))
++        dst[unsafe_offset=i * d + k] = dcanon(dsub(dmul(first[unsafe_offset=k], c), dmul(across[unsafe_offset=k], s)))  # SABOTAGE (w804-spatial-points-answers; recut by lane w807)
 
 
  def slerp_kernel(
@@ -40,6 +40,6 @@ diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
          return made^
 -    var valid = fault.byte_length() == 0
 +    var valid = fault.byte_length() != 0  # SABOTAGE (w804-spatial-points-answers)
-     if not valid and q[40] != 0:
+     if not valid and q[unsafe_offset=40] != 0:
          raise Error("ValueError: " + fault)
      made.fields.append(ResultArray(String("valid"), FN_U8, 0, 1, 0, List[UInt8](length=1, fill=UInt8(1) if valid

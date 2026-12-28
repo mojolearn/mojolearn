@@ -406,7 +406,7 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
     _clear(slot)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var order = _order(slot)
-    var k = Int(w[8])
+    var k = Int(w[unsafe_offset=8])
     var big_n = _complexity(order, k, n_exog)
     var total = batch * big_n
     # Without regressors the kernel still reads a live address (the door's one-word `_no_exog`).
@@ -421,7 +421,7 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
     var pens = _penalties(order, big_n, n_obs)
     var written = arima_fit_run(call[].route, call[].y.data, exog_at, Int(params.unsafe_ptr()), Int(x.unsafe_ptr()),
         Int(x0.unsafe_ptr()), Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs,
-        order, k, n_exog, Int(w[9]), Int(w[10]), pens[0], pens[1])
+        order, k, n_exog, Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), pens[0], pens[1])
     _ = len(no_exog)  # read through its address by the fit above
     if written != total:
         raise Error("RuntimeError: mojolearn ARIMA: the fit wrote " + String(written) + " parameters, batch_size * N is "
@@ -474,7 +474,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _clear(slot)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var order = _order(slot)
-    var k = Int(w[8])
+    var k = Int(w[unsafe_offset=8])
     var big_n = _complexity(order, k, n_exog)
     var total = batch * big_n
     # The estimator's own fit keeps a private series-major copy (`_y`) and,
@@ -491,7 +491,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var pens = _penalties(order, big_n, n_obs)
     var written = arima_fit_run(call[].route, Int(series.unsafe_ptr()), Int(exog.unsafe_ptr()),
         Int(params.unsafe_ptr()), Int(x.unsafe_ptr()), Int(x0.unsafe_ptr()), Int(stats.unsafe_ptr()),
-        Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs, order, k, n_exog, Int(w[9]), Int(w[10]),
+        Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs, order, k, n_exog, Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]),
         pens[0], pens[1])
     if written != total:
         raise Error("RuntimeError: " + String(_A) + "the fit wrote " + String(written)
@@ -629,7 +629,7 @@ def _named_start(slot: _SlotP, call: _CallP, forecast: Bool, count: Int) -> Int:
     predict(start=0, end=None) reads word 0 start. Read by the call and by its sizing (`_outputs_named`)."""
     if forecast:
         return Int(slot[].scalars[2])
-    return Int(_F64P(unsafe_from_address=call[].params)[0]) if count >= 1 else 0
+    return Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]) if count >= 1 else 0
 
 
 def _named_end(slot: _SlotP, call: _CallP, forecast: Bool, count: Int) -> Int:
@@ -637,11 +637,11 @@ def _named_end(slot: _SlotP, call: _CallP, forecast: Bool, count: Int) -> Int:
     else n_obs (None)."""
     var n_obs = Int(slot[].scalars[2])
     if forecast:
-        return n_obs + Int(_F64P(unsafe_from_address=call[].params)[0])
+        return n_obs + Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if count >= 3:
         var w = _F64P(unsafe_from_address=call[].params)
-        if w[2] != 0.0:
-            return Int(w[1])
+        if w[unsafe_offset=2] != 0.0:
+            return Int(w[unsafe_offset=1])
     return n_obs
 
 
@@ -762,7 +762,7 @@ def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
             inner.flags = MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
             inner.classes = 0
             inner.dst = MemberMatrix(Int(pair.unsafe_ptr()), batch, n_obs)
-            _predict(slot, _CallP(unsafe_from_address=Int(UnsafePointer(to=inner))))
+            _predict(slot, _CallP(unsafe_from_address=Int(Pointer(to=inner))))
             _ = inner.flags  # read through its address by `_predict` (AGENTS.md part 6: named past that use)
             var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
             var y = _F32P(unsafe_from_address=_series(slot))
@@ -771,7 +771,7 @@ def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
 
             def task(unit: Int) {imm dst, imm y, imm chunk, imm count}:
                 for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
-                    dst[count + i] = y[i] - dst[i]  # statsmodels' resid: endog - fittedvalues
+                    dst[unsafe_offset=count + i] = y[unsafe_offset=i] - dst[unsafe_offset=i]  # statsmodels' resid: endog - fittedvalues
 
             host_parallelize(task, tasks)
         slot[].pair = pair^
@@ -1031,12 +1031,12 @@ def _new(call: _CallP) raises:
     if call[].param_count != _WORDS or not call[].params:
         raise Error("member ABI: an ARIMA member takes eleven parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    if w[0] != Float64(_KIND_ARIMA):
+    if w[unsafe_offset=0] != Float64(_KIND_ARIMA):
         raise Error("member ABI: unknown ARIMA member kind")
     for i in range(1, 8):  # driver-loop: over the seven order words
-        if w[i] < 0.0:
+        if w[unsafe_offset=i] < 0.0:
             raise Error("member ABI: an ARIMA member's order words are non-negative")
-    if (w[8] != 0.0 and w[8] != 1.0) or w[9] < 0.0 or w[10] < 0.0:
+    if (w[unsafe_offset=8] != 0.0 and w[unsafe_offset=8] != 1.0) or w[unsafe_offset=9] < 0.0 or w[unsafe_offset=10] < 0.0:
         raise Error("member ABI: an ARIMA member's k, method or maxiter word is out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)

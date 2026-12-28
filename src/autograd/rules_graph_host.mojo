@@ -49,7 +49,7 @@ def _graph_op(a: Int, b: Int, aux: Int, dst: Int, csr: Int, n: Int, F: Int, nnz:
     var auxv = read_f32(aux, naux)
     var r = graph_op_host(av, bv, auxv, t[0], t[1], kind)
     copy_f32(r.unsafe_ptr(), f32_ptr(dst), n * F)
-    copy_f32(r.unsafe_ptr() + n * F, f32_ptr(aux), naux)
+    copy_f32(r.unsafe_ptr().unsafe_offset(n * F), f32_ptr(aux), naux)
 
 
 def _linear_backward(x: Int, w: Int, g: Int, dx: Int, dw: Int, db: Int, n: Int, d_in: Int, d_out: Int):

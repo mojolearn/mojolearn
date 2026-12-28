@@ -121,7 +121,7 @@ def _not_inverse(plan: MemberPlan, state: Int, y_at: Int, n: Int, cols: Int) rai
     var r = 0
     while r < n:  # driver-loop: over the picked rows (a tenth of the targets, once per fit)
         for c in range(cols):  # small-loop(one row's targets)
-            picked.append(y[r * cols + c])
+            picked.append(y[unsafe_offset=r * cols + c])
         rows += 1
         r += step
     var forward = List[Float32]()

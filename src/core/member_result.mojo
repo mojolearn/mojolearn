@@ -171,9 +171,9 @@ def _widen_index(src: Int, src_dtype: Int, count: Int, shift: Int) -> List[UInt8
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
         for i in range(t * chunk, min(count, t * chunk + chunk)):  # native output marshaling: this task's words
             if wide:
-                out[i] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i] - Int64(shift)
+                out[unsafe_offset=i] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i] - Int64(shift)
             else:
-                out[i] = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[i]) - Int64(shift)
+                out[unsafe_offset=i] = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i]) - Int64(shift)
 
     if tasks <= 1:
         _task(0)
@@ -230,7 +230,7 @@ def _place_values(held: SparseCsr32, values: Int, dst: Int, nnz: Int):
             var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
             var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pos)
             for k in range(t * chunk, min(nnz, t * chunk + chunk)):  # native output marshaling: this task's values
-                out[Int(at[k])] = src[k]
+                out[unsafe_offset=Int(at[unsafe_offset=k])] = src[unsafe_offset=k]
 
         if tasks <= 1:
             _place(0)
@@ -249,8 +249,8 @@ def _sparse_same_fields(x: SparseDesc, var data: List[UInt8], sink: Int) raises:
     var nnz = x.nnz
     var shape = List[UInt8](length=16, fill=UInt8(0))
     var sp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(shape.unsafe_ptr()))
-    sp[0] = Int64(x.rows)
-    sp[1] = Int64(x.cols)
+    sp[unsafe_offset=0] = Int64(x.rows)
+    sp[unsafe_offset=1] = Int64(x.cols)
     _ = len(shape)  # written through `sp` above
     var shift = x.shift()
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
@@ -282,8 +282,8 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
         var values = 0
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride)
         for k in range(count):  # small-loop(the bytes of one text block, once per result)
-            bytes[k] = src[k]
-            if src[k] == 0:
+            bytes[k] = src[unsafe_offset=k]
+            if src[unsafe_offset=k] == 0:
                 values += 1
         return ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, values, 0, bytes^)
     var element = view.element_bytes()
@@ -357,9 +357,9 @@ def member_result_negative(view: MemberMatrix) -> Bool:
     var at = view.data + view.offset * view.stride * view.element_bytes()
     var code = view.dtype & 255
     if code == MEMBER_I64:
-        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] < 0
+        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0] < 0
     if code == MEMBER_I32:
-        return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0] < 0
+        return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0] < 0
     return False
 
 
@@ -389,8 +389,8 @@ def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raise
     for r in range(rows):  # small-loop(the extents' rows: one, or one per axis)
         for c in range(cols):  # small-loop(the extents of one row: at most 8)
             var at = first + (r * extents.stride + c) * element
-            var e = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0]) if code == MEMBER_I64 else Int(
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0])
+            var e = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0]) if code == MEMBER_I64 else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=0])
             if e < 0:
                 raise Error("RuntimeError: mojolearn core: " + field.name + " has a negative extent " + String(e))
             dims.append(e)
@@ -420,8 +420,8 @@ def member_result_field_rows(mut field: ResultArray, extents: MemberMatrix, keep
         dims.append(field.rows)
     var per = 1
     for a in range(n):  # small-loop(one field's extents: 2 or 3)
-        dims.append(Int(src[a]))
-        per *= Int(src[a])
+        dims.append(Int(src[unsafe_offset=a]))
+        per *= Int(src[unsafe_offset=a])
     var row = field.count() // field.rows if field.rows > 0 else 0
     if row == 2 * per:
         dims.append(2)
@@ -458,11 +458,11 @@ def member_result_cut_by(mut result: List[ResultArray], values: String, counts: 
     for j in range(c):  # native data loop (the counts: one per part)
         var k: Int
         if result[at_c].dtype == MEMBER_I64:
-            k = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=cp)[j])
+            k = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=cp)[unsafe_offset=j])
         elif result[at_c].dtype == MEMBER_I32:
-            k = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cp)[j])
+            k = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cp)[unsafe_offset=j])
         elif result[at_c].dtype == MEMBER_F64:
-            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=cp)[j])
+            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=cp)[unsafe_offset=j])
         else:
             raise Error("RuntimeError: mojolearn core: the counts " + counts + " are not integers")
         if k < 0:
@@ -496,8 +496,8 @@ def member_result_cut_by(mut result: List[ResultArray], values: String, counts: 
             var bytes = List[UInt8]()
             var left = sizes[j]
             while left > 0 and at < n_bytes:  # driver-loop: over this part's values
-                bytes.append(src[at])
-                if src[at] == 0:
+                bytes.append(src[unsafe_offset=at])
+                if src[unsafe_offset=at] == 0:
                     left -= 1
                 at += 1
             if len(bytes) == 0:
@@ -512,7 +512,7 @@ def member_result_cut_by(mut result: List[ResultArray], values: String, counts: 
             var data = List[UInt8](length=max(k * item, 8), fill=UInt8(0))
             if k > 0:
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
-                              src=src + start * item, count=k * item)
+                              src=src.unsafe_offset(start * item), count=k * item)
             if leaf_tuple:
                 nesting.as_tuple(String(j), k)
             result.append(ResultArray(String(j), dtype, 1, k, 0, data^))
@@ -624,8 +624,8 @@ def member_result_list_sizes(view: MemberMatrix) raises -> List[Int]:
         raise Error("RuntimeError: mojolearn core: a list's item sizes are not an integer block")
     var at = view.data + view.offset * view.stride * view.element_bytes()
     for i in range(n):  # small-loop(the list's items: one per output or group)
-        var e = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]) if code == MEMBER_I64 else Int(
-            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        var e = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]) if code == MEMBER_I64 else Int(
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
         if e < 0:
             raise Error("RuntimeError: mojolearn core: a list item has a negative size " + String(e))
         out.append(e)
@@ -799,12 +799,12 @@ def member_result_list_into(whole: ResultArray, sizes: List[Int], dsts: List[Mem
         var width_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_widths)
         for r in range(task * chunk, min(rows, task * chunk + chunk)):  # native data loop (this task's rows)
             for j in range(t):  # small-loop(the fit's outputs)
-                var k = width_at[j]
+                var k = width_at[unsafe_offset=j]
                 if k > 0:
-                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst_at[j]
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst_at[unsafe_offset=j]
                                       + r * k * item),
                                   src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src
-                                      + (r * cols + off_at[j]) * item),
+                                      + (r * cols + off_at[unsafe_offset=j]) * item),
                                   count=k * item)
 
     if tasks <= 1:
@@ -830,11 +830,11 @@ def member_result_text_value(field: ResultArray) raises -> ResultArray:
     var at = Int(field.data.unsafe_ptr())
     var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)
     var end = n
-    while end > 0 and bytes[end - 1] == 0:  # native data loop (the padding NULs at the end, a few)
+    while end > 0 and bytes[unsafe_offset=end - 1] == 0:  # native data loop (the padding NULs at the end, a few)
         end -= 1
     var text = List[UInt8](capacity=end + 1)
     for i in range(end):  # native data loop (the text's bytes, once per output)
-        text.append(bytes[i])
+        text.append(bytes[unsafe_offset=i])
     text.append(UInt8(0))
     _ = len(field.data)  # read through `bytes` above
     return ResultArray(field.name.copy(), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^)
@@ -848,8 +848,8 @@ def member_result_text_join(field: ResultArray) raises -> ResultArray:
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
     var text = List[UInt8](capacity=n + 1)
     for i in range(n):  # native data loop (the text's bytes, once per output)
-        if src[i] != 0:
-            text.append(src[i])
+        if src[unsafe_offset=i] != 0:
+            text.append(src[unsafe_offset=i])
     text.append(UInt8(0))
     _ = len(field.data)  # read through `src` above
     return ResultArray(field.name.copy(), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^)
@@ -870,8 +870,8 @@ def member_result_state_rows(handles: ResultArray, families: ResultArray) raises
     var h = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(handles.data.unsafe_ptr()))
     var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(families.data.unsafe_ptr()))
     for i in range(n):  # small-loop(the call's states: one per fold)
-        out[2 * i] = f[i]
-        out[2 * i + 1] = h[i]
+        out[unsafe_offset=2 * i] = f[unsafe_offset=i]
+        out[unsafe_offset=2 * i + 1] = h[unsafe_offset=i]
     _ = len(handles.data)  # read through `h` / `f` above
     _ = len(families.data)
     return ResultArray(handles.name.copy(), MEMBER_I64, 2, n, 2, data^)
@@ -898,7 +898,7 @@ def _pair_ends(field: ResultArray) raises -> List[Int]:
     var out = List[Int](capacity=n)
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
     for i in range(n):  # native data loop (one end per split of the window)
-        out.append(Int(words[i]))
+        out.append(Int(words[unsafe_offset=i]))
     return out^
 
 
@@ -994,16 +994,16 @@ def member_result_pairs(mut result: List[ResultArray], first: String, second: St
             var ea = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=ends_a)
             var eb = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=ends_b)
             for j in range(task * chunk, min(n, task * chunk + chunk)):  # native data loop (this task's splits)
-                var lo_a = ea[j - 1] if j > 0 else 0
-                var lo_b = eb[j - 1] if j > 0 else 0
-                var ka = ea[j] - lo_a
-                var kb = eb[j] - lo_b
+                var lo_a = ea[unsafe_offset=j - 1] if j > 0 else 0
+                var lo_b = eb[unsafe_offset=j - 1] if j > 0 else 0
+                var ka = ea[unsafe_offset=j] - lo_a
+                var kb = eb[unsafe_offset=j] - lo_b
                 if ka > 0:
-                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d[2 * j]),
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d[unsafe_offset=2 * j]),
                                   src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src_a
                                       + lo_a * a_item), count=ka * a_item)
                 if kb > 0:
-                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d[2 * j + 1]),
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d[unsafe_offset=2 * j + 1]),
                                   src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src_b
                                       + lo_b * b_item), count=kb * b_item)
 

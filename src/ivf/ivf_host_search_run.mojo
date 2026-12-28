@@ -110,11 +110,11 @@ comptime HOST_IVF_REGISTRY = SharedSlot[HostIvfRegistry, (
 )]
 
 
-def _host_ivf_registry() raises -> UnsafePointer[HostIvfRegistry, MutAnyOrigin]:
+def _host_ivf_registry() raises -> Pointer[HostIvfRegistry, MutAnyOrigin]:
     return HOST_IVF_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _host_ivf_lock(state: UnsafePointer[HostIvfRegistry, MutAnyOrigin]) raises:
+def _host_ivf_lock(state: Pointer[HostIvfRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -125,7 +125,7 @@ def _host_ivf_lock(state: UnsafePointer[HostIvfRegistry, MutAnyOrigin]) raises:
             return
 
 
-def _host_ivf_unlock(state: UnsafePointer[HostIvfRegistry, MutAnyOrigin]):
+def _host_ivf_unlock(state: Pointer[HostIvfRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

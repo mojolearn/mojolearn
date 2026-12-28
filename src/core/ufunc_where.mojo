@@ -51,17 +51,17 @@ comptime WhereByteP = MutPointer[UInt8, MutAnyOrigin]
 @always_inline
 def _where_offset(t: Int, plan: WherePlanP, base: Int) -> Int:
     """The element of the operand whose block starts at `base`, read for element t."""
-    var mode = Int(plan[base])
+    var mode = Int(plan[unsafe_offset=base])
     if mode == _SAME:
         return t
     if mode == _ONE:
         return 0
     var rest = t
     var at = 0
-    var axis = Int(plan[_W_RANK]) - 1
+    var axis = Int(plan[unsafe_offset=_W_RANK]) - 1
     while axis >= 0:  # small-loop(the result's axes: at most 8)
-        var extent = Int(plan[_W_EXTENTS + axis])
-        at += (rest % extent) * Int(plan[base + 1 + axis])
+        var extent = Int(plan[unsafe_offset=_W_EXTENTS + axis])
+        at += (rest % extent) * Int(plan[unsafe_offset=base + 1 + axis])
         rest = rest // extent
         axis -= 1
     return at
@@ -70,14 +70,14 @@ def _where_offset(t: Int, plan: WherePlanP, base: Int) -> Int:
 @always_inline
 def where_element(t: Int, plan: WherePlanP, src: WhereWordP, mask: WhereByteP, dst: WhereWordP):
     """Element t landed (module note): the host's loop and the kernel both call this."""
-    var item = Int(plan[_W_ITEM])
-    if mask[_where_offset(t, plan, _W_MASK)] != 0:
+    var item = Int(plan[unsafe_offset=_W_ITEM])
+    if mask[unsafe_offset=_where_offset(t, plan, _W_MASK)] != 0:
         var at = _where_offset(t, plan, _W_SOURCE)
         for w in range(item):  # small-loop(an element's words: at most 4)
-            dst[t * item + w] = src[at * item + w]
-    elif plan[_W_KEEP] == 0:
+            dst[unsafe_offset=t * item + w] = src[unsafe_offset=at * item + w]
+    elif plan[unsafe_offset=_W_KEEP] == 0:
         for w in range(item):  # small-loop(an element's words: at most 4)
-            dst[t * item + w] = 0
+            dst[unsafe_offset=t * item + w] = 0
 
 
 def k_ufunc_where(plan: WherePlanP, src: WhereWordP, mask: WhereByteP, dst: WhereWordP, n: Int64):
@@ -173,8 +173,8 @@ def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_wor
             else:
                 ctx.enqueue_copy(dst_buf=view, src_ptr=WhereByteP(unsafe_from_address=dst))
         ctx.enqueue_function[k_ufunc_where](
-            plan_up.unsafe_ptr().bitcast[Int64](), src_up.unsafe_ptr().bitcast[UInt32](), mask_up.unsafe_ptr(),
-            landed.unsafe_ptr().bitcast[UInt32](), Int64(n),
+            plan_up.unsafe_ptr().unsafe_bitcast[Int64](), src_up.unsafe_ptr().unsafe_bitcast[UInt32](), mask_up.unsafe_ptr(),
+            landed.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n),
             grid_dim=max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB)), block_dim=_TPB,
         )
         land_words[DType.uint8](ctx, view, dst, nbytes, dst_word)

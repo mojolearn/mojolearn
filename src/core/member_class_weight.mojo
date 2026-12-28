@@ -337,10 +337,10 @@ def member_cw_value(params: List[Float64], start: Int, c: Int) -> Float64:
 @always_inline
 def _code(codes: Int, dtype: Int, r: Int) -> Int:
     if dtype == MEMBER_I64:
-        return Int(_I64P(unsafe_from_address=codes)[r])
+        return Int(_I64P(unsafe_from_address=codes)[unsafe_offset=r])
     if dtype == MEMBER_F32:
-        return Int(_F32P(unsafe_from_address=codes)[r])
-    return Int(_I32P(unsafe_from_address=codes)[r])
+        return Int(_F32P(unsafe_from_address=codes)[unsafe_offset=r])
+    return Int(_I32P(unsafe_from_address=codes)[unsafe_offset=r])
 
 
 def member_cw_counts(codes: Int, dtype: Int, n: Int, k: Int) raises -> List[Int64]:
@@ -365,8 +365,8 @@ def member_cw_counts(codes: Int, dtype: Int, n: Int, k: Int) raises -> List[Int6
             if c < 0 or c >= k:
                 failed = True
             else:
-                pp[worker * k + c] = pp[worker * k + c] + Int64(1)
-        bp[worker] = Int(failed)
+                pp[unsafe_offset=worker * k + c] = pp[unsafe_offset=worker * k + c] + Int64(1)
+        bp[unsafe_offset=worker] = Int(failed)
 
     host_parallelize(task, tasks)
     for worker in range(tasks):  # fixed worker summaries after the join
@@ -429,7 +429,7 @@ def member_cw_given_f64(flags: Int, given: MemberMatrix, k: Int, estimator: Stri
     var src = _F32P(unsafe_from_address=given.data)
     held = List[Float64](capacity=k)
     for c in range(k):  # driver-loop: over the classes (k words, once per fit)
-        held.append(Float64(src[c]))
+        held.append(Float64(src[unsafe_offset=c]))
     return Int(held.unsafe_ptr())
 
 
@@ -449,7 +449,7 @@ def member_cw_rows(params: List[Float64], start: Int, codes: Int, dtype: Int, n:
         # the core matched and admitted the dict over this fit's classes (finite, nonnegative): read as the tail's
         var table = _F64P(unsafe_from_address=given)
         for c in range(k):  # driver-loop: over the classes (the lent table)
-            inputs.append_validated(table[c], table[c] == 1.0)
+            inputs.append_validated(table[unsafe_offset=c], table[unsafe_offset=c] == 1.0)
     else:
         member_cw_dict_ready(params, start, k, absent)
         for c in range(k):  # driver-loop: over the classes (the table read at UNPACK, already checked)
@@ -478,8 +478,8 @@ def member_cw_rows(params: List[Float64], start: Int, codes: Int, dtype: Int, n:
             # the class word gathered, then ONE float32 product with the
             # row's weight (ones without sample weights), as the doors'
             # gather and `mul_f32`
-            var s = sw[r] if sample != 0 else Float32(1.0)
-            out[r] = s * table[_code(codes, dtype, r)]
+            var s = sw[unsafe_offset=r] if sample != 0 else Float32(1.0)
+            out[unsafe_offset=r] = s * table[unsafe_offset=_code(codes, dtype, r)]
 
     host_parallelize(task, tasks)
     _ = plan^

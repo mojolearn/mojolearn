@@ -165,7 +165,7 @@ def imp_colmiss_length(d: Int) -> Int:
 
 def imp_read_count(info: Int) -> Int:
     """The missing-cell count `xn_nan_cells` wrote to its info word."""
-    return Int(_I32P(unsafe_from_address=info)[0])
+    return Int(_I32P(unsafe_from_address=info)[unsafe_offset=0])
 
 
 @fieldwise_init
@@ -181,9 +181,9 @@ def imp_fit_columns(colmiss: Int, d: Int, n: Int) -> ImpFitColumns:
     var valid = List[Bool]()
     var missing = List[Int]()
     for f in range(d):  # driver-loop: over the d feature columns (the fit's column masks)
-        valid.append(Int(cm[f]) < n)
+        valid.append(Int(cm[unsafe_offset=f]) < n)
     for f in range(d):  # driver-loop: over the d feature columns (the fit's column masks)
-        if Int(cm[f]) > 0:
+        if Int(cm[unsafe_offset=f]) > 0:
             missing.append(f)
     return ImpFitColumns(valid^, missing^)
 

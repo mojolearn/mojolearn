@@ -56,7 +56,7 @@ def moe_group_zero_all_kernel(cnt: FP, n_words: Int32):
     """counts[0..E) and cursors[E..2E) to zero (int32 words)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_words):
-        cnt.bitcast[Int32]().unsafe_store(i, Int32(0))
+        cnt.unsafe_bitcast[Int32]().unsafe_store(i, Int32(0))
 
 
 def moe_group_count_all_kernel(sel: FP, cnt: FP, n_pairs: Int32):
@@ -64,7 +64,7 @@ def moe_group_count_all_kernel(sel: FP, cnt: FP, n_pairs: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_pairs):
         var e = Int(sel.unsafe_load(i))
-        _ = Atomic.fetch_add(cnt.bitcast[Int32]() + e, Int32(1))
+        _ = Atomic.fetch_add(cnt.unsafe_bitcast[Int32]().unsafe_offset(e), Int32(1))
 
 
 def moe_group_offsets_all_kernel(
@@ -75,7 +75,7 @@ def moe_group_offsets_all_kernel(
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e > Int(n_experts):
         return
-    var ci = cnt.bitcast[Int32]()
+    var ci = cnt.unsafe_bitcast[Int32]()
     var s = 0
     var tiles = 0
     for j in range(e):
@@ -92,7 +92,7 @@ def moe_group_scatter_all_kernel(sel: FP, cnt: FP, poff: FP, order: FP, n_pairs:
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_pairs):
         var e = Int(sel.unsafe_load(i))
-        var slot = Atomic.fetch_add(cnt.bitcast[Int32]() + Int(n_experts) + e, Int32(1))
+        var slot = Atomic.fetch_add(cnt.unsafe_bitcast[Int32]().unsafe_offset(Int(n_experts)).unsafe_offset(e), Int32(1))
         order.unsafe_store(Int(poff.unsafe_load(e)) + Int(slot), Float32(i))
 
 

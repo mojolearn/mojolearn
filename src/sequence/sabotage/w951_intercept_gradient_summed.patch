@@ -2,7 +2,7 @@ diff --git a/sequence/operand_mlp_step.mojo b/sequence/operand_mlp_step.mojo
 --- a/sequence/operand_mlp_step.mojo
 +++ b/sequence/operand_mlp_step.mojo
 @@ -536,7 +536,7 @@
-             c.p1 = Gr + net.b_off(j)
+             c.p1 = Gr.unsafe_offset(net.b_off(j))
              c.i0 = B
              c.i2 = fo
 -            c.f0 = Float32(B)

@@ -3,13 +3,13 @@ index 568e6e5cc9..14d7eb75bf 100644
 --- a/gbdt/host/gbdt_oracle_ordered.mojo
 +++ b/gbdt/host/gbdt_oracle_ordered.mojo
 @@ -2640,7 +2640,9 @@ def _ord_prefix_gather(
-             var row = perm_p[i]
-             gy_p[i] = y_p[row]
+             var row = perm_p[unsafe_offset=i]
+             gy_p[unsafe_offset=i] = y_p[unsafe_offset=row]
              if has_w:
--                gw_p[i] = w_p[row]
+-                gw_p[unsafe_offset=i] = w_p[unsafe_offset=row]
 +                # SABOTAGE (coverage-gbdt-host_ordered_fold_weight): the
 +                # weight read at the permutation position, not its row
-+                gw_p[i] = w_p[i]
-             gc_p[i] = cursor_p[i]
-             gb_p[i] = bins_p[row]
++                gw_p[unsafe_offset=i] = w_p[unsafe_offset=i]
+             gc_p[unsafe_offset=i] = cursor_p[unsafe_offset=i]
+             gb_p[unsafe_offset=i] = bins_p[unsafe_offset=row]
  

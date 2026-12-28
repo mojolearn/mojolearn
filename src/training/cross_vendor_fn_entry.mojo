@@ -125,23 +125,23 @@ def _block_count(block: Int) raises -> Int:
     if block == 0:
         raise Error("RuntimeError: cross_vendor function entry: an item lends no shape block")
     var w = _I64P(unsafe_from_address=block)
-    var rank = Int(w[0])
+    var rank = Int(w[unsafe_offset=0])
     if rank < 0 or rank > FN_SHAPE_WORDS - 1:
         raise Error("RuntimeError: cross_vendor function entry: an item of rank " + String(rank))
     var n = 1
     for k in range(rank):  # small-loop(the item's axes: at most 8)
-        n *= Int(w[1 + k])
+        n *= Int(w[unsafe_offset=1 + k])
     return n
 
 
 def _words_count(q: _IntP, rank_slot: Int) raises -> Int:
     """The element count of an array given by its rank_pack / extents_pack words."""
-    var rank = q[rank_slot]
+    var rank = q[unsafe_offset=rank_slot]
     if rank < 0 or rank > FN_SHAPE_WORDS - 1:
         raise Error("RuntimeError: cross_vendor function entry: an array of rank " + String(rank))
     var n = 1
     for k in range(rank):  # small-loop(the array's axes: at most 8)
-        n *= q[rank_slot + 1 + k]
+        n *= q[unsafe_offset=rank_slot + 1 + k]
     return n
 
 
@@ -166,31 +166,31 @@ def _fold(a: _IntP, q: _IntP) raises -> Int:
     """ordered_fold (the door's `cross_vendor_fold`, its order and words). (fold_pair, the door's `pair`, was this fold
     of [total, shard]; lane w520-d1 deleted it, plan NO_DUPLICATES T8.)"""
     var lent = LentCall()
-    var first_address = a[_A_FIRST]
+    var first_address = a[unsafe_offset=_A_FIRST]
     var first_count = 0
     var first = 0  # the list item the fold starts after
-    var table = a[_A_LIST]
-    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var table = a[unsafe_offset=_A_LIST]
+    var items = Int(_I64P(unsafe_from_address=table)[unsafe_offset=0]) if table != 0 else 0
     var w = _I64P(unsafe_from_address=table)
     if first_address == 0:
         if items == 0:
             raise Error("ValueError: ordered_fold needs at least one gradient")
-        first_address = Int(w[1])
-        _require_f32(Int(w[1 + 2]))
-        first_count = _block_count(Int(w[1 + 3]))
-        first_address = lent.lend(first_address, first_count, Int(w[1 + 2]))
+        first_address = Int(w[unsafe_offset=1])
+        _require_f32(Int(w[unsafe_offset=1 + 2]))
+        first_count = _block_count(Int(w[unsafe_offset=1 + 3]))
+        first_address = lent.lend(first_address, first_count, Int(w[unsafe_offset=1 + 2]))
         first = 1
     else:
-        _require_f32(q[_Q_FIRST_DTYPE])
+        _require_f32(q[unsafe_offset=_Q_FIRST_DTYPE])
         first_count = _words_count(q, _Q_FIRST_RANK)
-        first_address = lent.lend(first_address, first_count, q[_Q_FIRST_DTYPE])
+        first_address = lent.lend(first_address, first_count, q[unsafe_offset=_Q_FIRST_DTYPE])
     var shards = List[Int64](capacity=max(items - first, 1))
     for k in range(first, items):  # driver-loop: over logical shard gradient buffers in immutable order
         var at = 1 + k * _ITEM_WORDS
-        _require_f32(Int(w[at + 2]))
-        if _block_count(Int(w[at + 3])) != first_count:
+        _require_f32(Int(w[unsafe_offset=at + 2]))
+        if _block_count(Int(w[unsafe_offset=at + 3])) != first_count:
             raise Error("ValueError: ordered_fold: gradients differ in length")
-        shards.append(Int64(lent.lend(Int(w[at]), first_count, Int(w[at + 2]))))
+        shards.append(Int64(lent.lend(Int(w[unsafe_offset=at]), first_count, Int(w[unsafe_offset=at + 2]))))
     if lent.made.there and first_count > 0:
         # (lane w923) a gradient or the prefix was lent on the device: folded there, and the total stays there
         var kept = List[ResultArray]()
@@ -225,23 +225,23 @@ def cross_vendor_state_digest(addresses: List[Int], bytes: List[Int]) -> String:
 
 def _state_hash(a: _IntP) raises -> Int:
     """state_hash(state): parameters, m, v, flags, in that order; a missing one is Python's KeyError of `state[key]`."""
-    var table = a[_A_STATE]
-    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var table = a[unsafe_offset=_A_STATE]
+    var items = Int(_I64P(unsafe_from_address=table)[unsafe_offset=0]) if table != 0 else 0
     var w = _I64P(unsafe_from_address=table)
     var names: List[String] = [String("parameters"), String("m"), String("v"), String("flags")]
     var addresses = List[Int](length=4, fill=0)
     var counts = List[Int](length=4, fill=-1)
     for k in range(items):  # small-loop(the state's named arrays)
         var at = 1 + k * _NAMED_ITEM_WORDS
-        var name_bytes = Int(w[at + 4])
+        var name_bytes = Int(w[unsafe_offset=at + 4])
         var name = String(capacity_bytes=max(name_bytes, 1))
-        var src = _U8P(unsafe_from_address=Int(w[at + 3]))
+        var src = _U8P(unsafe_from_address=Int(w[unsafe_offset=at + 3]))
         for b in range(name_bytes):  # small-loop(one name's bytes)
-            name += chr(Int(src[b]))
+            name += chr(Int(src[unsafe_offset=b]))
         for j in range(4):  # small-loop(four state keys)
             if names[j] == name:
-                addresses[j] = Int(w[at])
-                counts[j] = _block_count(Int(w[at + 5])) * fn_item_bytes(Int(w[at + 2]))
+                addresses[j] = Int(w[unsafe_offset=at])
+                counts[j] = _block_count(Int(w[unsafe_offset=at + 5])) * fn_item_bytes(Int(w[unsafe_offset=at + 2]))
     for j in range(4):  # small-loop(four state keys): Python's `state[key]` in the digest's order
         if counts[j] < 0:
             raise Error("KeyError: '" + names[j] + "'")
@@ -257,7 +257,7 @@ def _trainer_state_hash(q: _IntP) raises -> Int:
     (the C state table, then the family's store); replica 0 is exported into the cell's kept export buffers (the ones
     export_raw without `into` writes; sized once per trainer) after the session is opened, then the four buffers'
     raw bytes go through `cross_vendor_state_digest` in the digest's order. Once per call; nothing per element."""
-    var handle = q[0]
+    var handle = q[unsafe_offset=0]
     if handle <= 0:
         raise Error(_TRAINER_TEXT)
     var entry = member_state_find(handle)
@@ -290,11 +290,11 @@ def _state_hash_call(a: _IntP, q: _IntP) raises -> Int:
     """state_hash(state=None, *, trainer=None) (lane w520-d1, plan NO_DUPLICATES T9: trainer_state_hash's trainer
     form folded in): a state dict (address 3) or a trainer handle (int 0), exactly one. Once per call: two word
     reads, then the one body of that form (both hash through `cross_vendor_state_digest`)."""
-    var table = a[_A_STATE]
+    var table = a[unsafe_offset=_A_STATE]
     var state_given = False
     if table != 0:
-        state_given = Int(_I64P(unsafe_from_address=table)[0]) > 0
-    if q[_Q_TRAINER] != 0:
+        state_given = Int(_I64P(unsafe_from_address=table)[unsafe_offset=0]) > 0
+    if q[unsafe_offset=_Q_TRAINER] != 0:
         if state_given:
             raise Error("TypeError: state_hash() takes a state or a trainer, not both")
         return _trainer_state_hash(q)
@@ -312,12 +312,12 @@ def _block_axes(block: Int) raises -> List[Int]:
     if block == 0:
         raise Error("RuntimeError: cross_vendor function entry: an item lends no shape block")
     var w = _I64P(unsafe_from_address=block)
-    var rank = Int(w[0])
+    var rank = Int(w[unsafe_offset=0])
     if rank < 0 or rank > FN_SHAPE_WORDS - 1:
         raise Error("RuntimeError: cross_vendor function entry: an item of rank " + String(rank))
     var axes = List[Int](capacity=max(rank, 1))
     for k in range(rank):  # small-loop(the item's axes: at most 8)
-        axes.append(Int(w[1 + k]))
+        axes.append(Int(w[unsafe_offset=1 + k]))
     return axes^
 
 
@@ -358,16 +358,16 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
     column (lane w923): `_ordered_sum_device`; no block, scan or fold on the host."""
     var lent = LentCall()
     var words = List[Int]()
-    var table = a[_A_LIST]
-    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var table = a[unsafe_offset=_A_LIST]
+    var items = Int(_I64P(unsafe_from_address=table)[unsafe_offset=0]) if table != 0 else 0
     var w = _I64P(unsafe_from_address=table)
     # the shards' tensor counts: `shard_tensors` (the C form of Python's nesting), else one tensor per shard
     var sizes = List[Int]()
-    if a[_A_FIRST] != 0:
-        var given = _F64P(unsafe_from_address=a[_A_FIRST])
+    if a[unsafe_offset=_A_FIRST] != 0:
+        var given = _F64P(unsafe_from_address=a[unsafe_offset=_A_FIRST])
         var listed = 0
-        for k in range(q[0]):  # small-loop(one tensor count per logical shard)
-            var v = given[k]
+        for k in range(q[unsafe_offset=0]):  # small-loop(one tensor count per logical shard)
+            var v = given[unsafe_offset=k]
             if v != v or v != Float64(Int(v)):
                 raise Error("TypeError: shard_tensors must be a list of integers")
             if Int(v) < 0:
@@ -388,9 +388,9 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
     var count = 0
     for j in range(tensors):  # driver-loop: over the caller's gradient tensor registry
         var at = 1 + j * _ITEM_WORDS
-        if Int(w[at + 2]) & ~DEVICE_ARRAY_BIT != FN_F32:
+        if Int(w[unsafe_offset=at + 2]) & ~DEVICE_ARRAY_BIT != FN_F32:
             raise Error(_F32_TEXT)
-        var axes = _block_axes(Int(w[at + 3]))
+        var axes = _block_axes(Int(w[unsafe_offset=at + 3]))
         var n = mlp_registry_extent(axes, count)
         count += n
         counts.append(n)
@@ -400,14 +400,14 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
         # one shard: its tensors' copies (the door returns them unfolded)
         for j in range(tensors):  # driver-loop: over the caller's gradient tensors (one bit test each)
             var at = 1 + j * _ITEM_WORDS
-            words.append(lent.lend(Int(w[at]), counts[j], Int(w[at + 2])))
+            words.append(lent.lend(Int(w[unsafe_offset=at]), counts[j], Int(w[unsafe_offset=at + 2])))
         if lent.made.there:
             return _ordered_sum_device(words, counts, dims, 1, count, lent)
         for j in range(tensors):  # driver-loop: over the owned output tensors
             var data = field_bytes(counts[j], FN_F32)
             if counts[j] > 0:
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr())),
-                              src=_U8P(unsafe_from_address=Int(w[1 + j * _ITEM_WORDS])), count=counts[j] * 4)
+                              src=_U8P(unsafe_from_address=Int(w[unsafe_offset=1 + j * _ITEM_WORDS])), count=counts[j] * 4)
             fields.append(_shaped_field("total_" + String(j), dims[j], data^))
         return fields_mint(fields^)
     mlp_fold_admit(tensors, count)
@@ -422,9 +422,9 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
         for j in range(tensors):  # driver-loop: over this shard's gradient tensors
             var at = 1 + item * _ITEM_WORDS
             if shard > 0:
-                if Int(w[at + 2]) & ~DEVICE_ARRAY_BIT != FN_F32:
+                if Int(w[unsafe_offset=at + 2]) & ~DEVICE_ARRAY_BIT != FN_F32:
                     raise Error(_F32_TEXT)
-                var axes = _block_axes(Int(w[at + 3]))
+                var axes = _block_axes(Int(w[unsafe_offset=at + 3]))
                 if len(axes) != len(dims[j]):
                     raise Error("parallel input has wrong rank")
                 for k in range(len(axes)):  # small-loop(the tensor's axes: at most 8)
@@ -432,9 +432,9 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
                         raise Error("parallel input has wrong shape")
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=base + 4 * (shard * count + offset)),
-                              src=_U8P(unsafe_from_address=Int(w[at])), count=counts[j] * 4)
+                              src=_U8P(unsafe_from_address=Int(w[unsafe_offset=at])), count=counts[j] * 4)
             else:
-                words.append(lent.lend(Int(w[at]), counts[j], Int(w[at + 2])))
+                words.append(lent.lend(Int(w[unsafe_offset=at]), counts[j], Int(w[unsafe_offset=at + 2])))
             offset += counts[j]
             item += 1
     comptime if not MEMBER_ROUTE_COLUMN_HOST:

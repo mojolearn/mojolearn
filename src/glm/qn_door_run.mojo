@@ -101,7 +101,7 @@ def qn_door_fit_run(req: QnDoorFitRequest) raises -> QnDoorFitResult:
         _ = words^
     else:
         n_iter = QnNativeDriver(req.entry.call).fit(r)
-        admitted_finite_refuse(Int(_I32P(unsafe_from_address=req.status_word)[0]), "QNRegressor")
+        admitted_finite_refuse(Int(_I32P(unsafe_from_address=req.status_word)[unsafe_offset=0]), "QNRegressor")
     return qn_door_fit_publish(r, n_iter, req.coef, req.iterations)
 
 
@@ -115,10 +115,10 @@ def qn_door_fit_publish(r: QnFitRequest, n_iter: Int, coef: Int, iterations: Int
     # features is data-sized, not model structure).
     if r.features > 0:
         unsafe_memcpy(dest=dest, src=source, count=r.features)
-    _I64P(unsafe_from_address=iterations)[0] = Int64(n_iter)
+    _I64P(unsafe_from_address=iterations)[unsafe_offset=0] = Int64(n_iter)
     var info = _F32P(unsafe_from_address=r.info)
-    var intercept = Float64(source[r.features]) if r.intercept else 0.0
-    return QnDoorFitResult(intercept, Float64(info[0]), Int(info[1]))
+    var intercept = Float64(source[unsafe_offset=r.features]) if r.intercept else 0.0
+    return QnDoorFitResult(intercept, Float64(info[unsafe_offset=0]), Int(info[unsafe_offset=1]))
 
 
 def qn_door_predict_run(req: QnDoorPredictRequest) raises:

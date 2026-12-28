@@ -28,14 +28,14 @@ def opt_rows_kernel[U: DType](src: MutPointer[Scalar[U], MutAnyOrigin], dst: Mut
     if t >= Int(words):
         return
     var row = t // Int(width)
-    dst[t] = src[Int(first) + row * Int(stride) + t - row * Int(width)]
+    dst[unsafe_offset=t] = src[unsafe_offset=Int(first) + row * Int(stride) + t - row * Int(width)]
 
 
 def opt_whole_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], count: Int64):
     """Thread t: the whole number a float32 word holds, as an int32."""
     var t = _gid()
     if t < Int(count):
-        dst[t] = src[t].cast[DType.int32]()
+        dst[unsafe_offset=t] = src[unsafe_offset=t].cast[DType.int32]()
 
 
 def opt_rows_launch[U: DType](ctx: DeviceContext, mut src: DeviceBuffer[U], mut dst: DeviceBuffer[U], first: Int,

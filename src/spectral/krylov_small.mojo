@@ -23,7 +23,7 @@ def _field_words(fields: FnResult, name: String, count: Int) raises -> List[Floa
     for i in range(len(fields.fields)):  # small-loop(the run's answers: at most three)
         if fields.fields[i].name == name:
             var words = List[Float32](unsafe_uninit_length=max(count, 1))
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=fields.fields[i].data.unsafe_ptr().bitcast[Float32](),
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=fields.fields[i].data.unsafe_ptr().unsafe_bitcast[Float32](),
                           count=count)
             return words^
     raise Error("RuntimeError: mojolearn.sparse.linalg.eigs: the dense run answered no " + name)

@@ -69,27 +69,27 @@ struct _Augmented(Copyable, KrylovPair, Movable):
         _image(self.A.unsafe_origin_cast[MutAnyOrigin](), self.d.unsafe_origin_cast[MutAnyOrigin](), v, self.m, self.n,
                dst)
         for k in range(self.n):  # small-loop(over the variables)
-            dst[self.m + k] = _nd_mul(self.c[k], v[k])
+            dst[unsafe_offset=self.m + k] = _nd_mul(self.c[unsafe_offset=k], v[unsafe_offset=k])
 
     @always_inline
     def apply_t(self, u: PF, dst: PF):
         for k in range(self.n):  # small-loop(over the variables)
             var acc = Float32(0)
             for i in range(self.m):  # native data loop (over the rows, ascending)
-                acc = _nd_add(acc, _nd_mul(self.A[k * self.m + i], u[i]))
-            dst[k] = _nd_add(_nd_mul(self.d[k], acc), _nd_mul(self.c[k], u[self.m + k]))
+                acc = _nd_add(acc, _nd_mul(self.A[unsafe_offset=k * self.m + i], u[unsafe_offset=i]))
+            dst[unsafe_offset=k] = _nd_add(_nd_mul(self.d[unsafe_offset=k], acc), _nd_mul(self.c[unsafe_offset=k], u[unsafe_offset=self.m + k]))
 
 
 @always_inline
 def _image(A: PF, d: PF, s: PF, m: Int, n: Int, dst: PF):
     """dst = A (d s), each word's fold over the variables ascending, formed a column of A at a time."""
     for i in range(m):  # native data loop (over the rows)
-        dst[i] = Float32(0)
+        dst[unsafe_offset=i] = Float32(0)
     for k in range(n):  # small-loop(over the variables, ascending)
-        var col = A + k * m
-        var v = _nd_mul(d[k], s[k])
+        var col = A.unsafe_offset(k * m)
+        var v = _nd_mul(d[unsafe_offset=k], s[unsafe_offset=k])
         for i in range(m):  # native data loop (over the rows)
-            dst[i] = _nd_add(dst[i], _nd_mul(col[i], v))
+            dst[unsafe_offset=i] = _nd_add(dst[unsafe_offset=i], _nd_mul(col[unsafe_offset=i], v))
 
 
 @always_inline
@@ -97,7 +97,7 @@ def _weighted(u: PF, c: PF, v: PF, n: Int) -> Float32:
     """u^T diag(c) v."""
     var acc = Float32(0)
     for k in range(n):  # small-loop(over the variables, ascending)
-        acc = _nd_add(acc, _nd_mul(c[k], _nd_mul(u[k], v[k])))
+        acc = _nd_add(acc, _nd_mul(c[unsafe_offset=k], _nd_mul(u[unsafe_offset=k], v[unsafe_offset=k])))
     return acc
 
 
@@ -145,21 +145,21 @@ def _select(A: PF, x: PF, m: Int, n: Int, gh: PF, c: PF, p: PF, ph: PF, d: PF, l
     scaled steepest descent step, into `step`; p (ph: the same in the scaled variables) stays the pulled-back one."""
     var inside = True
     for k in range(n):  # small-loop(over the variables)
-        var v = _nd_add(x[k], p[k])
-        inside = inside and v >= lo[k] and v <= hi[k]
-        step[k] = p[k]
+        var v = _nd_add(x[unsafe_offset=k], p[unsafe_offset=k])
+        inside = inside and v >= lo[unsafe_offset=k] and v <= hi[unsafe_offset=k]
+        step[unsafe_offset=k] = p[unsafe_offset=k]
     if inside:
         return
     var half = Float32(0.5)
     var stride = _to_bound(x, p, lo, hi, n)
     for k in range(n):  # small-loop(over the variables)
-        var hit = p[k] != Float32(0) and opt_max(_nd_div(_nd_sub(lo[k], x[k]), p[k]),
-                                                 _nd_div(_nd_sub(hi[k], x[k]), p[k])) == stride
-        rh[k] = -ph[k] if hit else ph[k]
-        r[k] = _nd_mul(d[k], rh[k])
-        p[k] = _nd_mul(stride, p[k])
-        ph[k] = _nd_mul(stride, ph[k])
-        on[k] = _nd_add(x[k], p[k])
+        var hit = p[unsafe_offset=k] != Float32(0) and opt_max(_nd_div(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), p[unsafe_offset=k]),
+                                                 _nd_div(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), p[unsafe_offset=k])) == stride
+        rh[unsafe_offset=k] = -ph[unsafe_offset=k] if hit else ph[unsafe_offset=k]
+        r[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], rh[unsafe_offset=k])
+        p[unsafe_offset=k] = _nd_mul(stride, p[unsafe_offset=k])
+        ph[unsafe_offset=k] = _nd_mul(stride, ph[unsafe_offset=k])
+        on[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], p[unsafe_offset=k])
     var most = _to_bound(on, r, lo, hi, n)
     var least = _nd_mul(_nd_sub(Float32(1), theta), most)
     most = _nd_mul(theta, most)
@@ -172,15 +172,15 @@ def _select(A: PF, x: PF, m: Int, n: Int, gh: PF, c: PF, p: PF, ph: PF, d: PF, l
         var qc = _nd_add(_nd_mul(half, _nd_add(opt_dot(ju, ju, m), _weighted(ph, c, ph, n))), opt_dot(gh, ph, n))
         var t = _least_on(qa, qb, least, most, qc, r_value)
         for k in range(n):  # small-loop(over the variables)
-            r[k] = _nd_mul(d[k], _nd_add(ph[k], _nd_mul(rh[k], t)))
+            r[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], _nd_add(ph[unsafe_offset=k], _nd_mul(rh[unsafe_offset=k], t)))
     for k in range(n):  # small-loop(over the variables): strictly inside
-        ph[k] = _nd_mul(theta, ph[k])
-        p[k] = _nd_mul(theta, p[k])
+        ph[unsafe_offset=k] = _nd_mul(theta, ph[unsafe_offset=k])
+        p[unsafe_offset=k] = _nd_mul(theta, p[unsafe_offset=k])
     _image(A, d, ph, m, n, ju)
     var p_value = _nd_add(_nd_mul(half, _nd_add(opt_dot(ju, ju, m), _weighted(ph, c, ph, n))), opt_dot(gh, ph, n))
     for k in range(n):  # small-loop(over the variables): the scaled steepest descent direction
-        rh[k] = -gh[k]
-        on[k] = _nd_mul(d[k], rh[k])
+        rh[unsafe_offset=k] = -gh[unsafe_offset=k]
+        on[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], rh[unsafe_offset=k])
     _image(A, d, rh, m, n, jv)
     var a_value = Float32(0)
     var t = _least_on(_nd_mul(half, _nd_add(opt_dot(jv, jv, m), _weighted(rh, c, rh, n))), opt_dot(gh, rh, n),
@@ -188,84 +188,84 @@ def _select(A: PF, x: PF, m: Int, n: Int, gh: PF, c: PF, p: PF, ph: PF, d: PF, l
     var pulled = p_value < r_value and p_value < a_value
     var reflected = r_value < p_value and r_value < a_value
     for k in range(n):  # small-loop(over the variables)
-        step[k] = p[k] if pulled else (r[k] if reflected else _nd_mul(t, on[k]))
+        step[unsafe_offset=k] = p[unsafe_offset=k] if pulled else (r[unsafe_offset=k] if reflected else _nd_mul(t, on[unsafe_offset=k]))
 
 
 @always_inline
 def trf_linear_unit[LSMR: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The whole solve (module note)."""
-    var m = Int(q[ZQ_M])
-    var n = Int(q[ZQ_N])
+    var m = Int(q[unsafe_offset=ZQ_M])
+    var n = Int(q[unsafe_offset=ZQ_N])
     var rows = m + n
-    var tol = opt_max(a[ZF_TOL], LSQ_EPS)
-    var A = a + ZF_LEN
-    var b = A + m * n
-    var lo = b + m
-    var hi = lo + n
+    var tol = opt_max(a[unsafe_offset=ZF_TOL], LSQ_EPS)
+    var A = a.unsafe_offset(ZF_LEN)
+    var b = A.unsafe_offset(m * n)
+    var lo = b.unsafe_offset(m)
+    var hi = lo.unsafe_offset(n)
     var x = s
-    var free = x + n
-    var r = free + n
-    var held = r + m
-    var info = held + n
+    var free = x.unsafe_offset(n)
+    var r = free.unsafe_offset(n)
+    var held = r.unsafe_offset(m)
+    var info = held.unsafe_offset(n)
     var g = ws
-    var v = g + n
-    var c = v + n        # g dv, the diagonal the bounds add
-    var root = c + n
-    var d = root + n
-    var gh = d + n
-    var ph = gh + n
-    var p = ph + n
-    var re = p + n
-    var rh = re + n
-    var on = rh + n
-    var ones = on + n
-    var step = ones + n
-    var none = step + n
-    var ju = none + n
-    var jv = ju + m
-    var rhs = jv + m     # rows
-    var own = rhs + rows
+    var v = g.unsafe_offset(n)
+    var c = v.unsafe_offset(n)        # g dv, the diagonal the bounds add
+    var root = c.unsafe_offset(n)
+    var d = root.unsafe_offset(n)
+    var gh = d.unsafe_offset(n)
+    var ph = gh.unsafe_offset(n)
+    var p = ph.unsafe_offset(n)
+    var re = p.unsafe_offset(n)
+    var rh = re.unsafe_offset(n)
+    var on = rh.unsafe_offset(n)
+    var ones = on.unsafe_offset(n)
+    var step = ones.unsafe_offset(n)
+    var none = step.unsafe_offset(n)
+    var ju = none.unsafe_offset(n)
+    var jv = ju.unsafe_offset(m)
+    var rhs = jv.unsafe_offset(m)     # rows
+    var own = rhs.unsafe_offset(rows)
     for k in range(n):  # small-loop(over the variables)
-        ones[k] = Float32(1)
-        none[k] = Float32(0)
-        held[k] = Float32(0)
+        ones[unsafe_offset=k] = Float32(1)
+        none[unsafe_offset=k] = Float32(0)
+        held[unsafe_offset=k] = Float32(0)
     for i in range(rows):  # native data loop (over the rows)
-        rhs[i] = b[i] if i < m else Float32(0)
+        rhs[unsafe_offset=i] = b[unsafe_offset=i] if i < m else Float32(0)
     comptime if LSMR:
         var whole = _Augmented(A.unsafe_origin_cast[MutUntrackedOrigin](), ones.unsafe_origin_cast[MutUntrackedOrigin](),
                                none.unsafe_origin_cast[MutUntrackedOrigin](), m, n)
-        _ = unit_lsmr(whole, rhs, rows, n, a[ZF_LSMR_TOL], a[ZF_LSMR_TOL], Float32(1.0e8), Int(q[ZQ_LSMR_MAXITER]),
+        _ = unit_lsmr(whole, rhs, rows, n, a[unsafe_offset=ZF_LSMR_TOL], a[unsafe_offset=ZF_LSMR_TOL], Float32(1.0e8), Int(q[unsafe_offset=ZQ_LSMR_MAXITER]),
                       free, own)
     else:
         for i in range(m):  # native data loop (over the rows)
-            rhs[i] = -b[i]
+            rhs[unsafe_offset=i] = -b[unsafe_offset=i]
         _free_newton(A, rhs, m, n, none, own, free)
-    info[ZI_SOLVER] = Float32(1 if LSMR else 0)
+    info[unsafe_offset=ZI_SOLVER] = Float32(1 if LSMR else 0)
     var inside = True
     for k in range(n):  # small-loop(over the variables)
-        inside = inside and free[k] >= lo[k] and free[k] <= hi[k]
-        x[k] = free[k]
+        inside = inside and free[unsafe_offset=k] >= lo[unsafe_offset=k] and free[unsafe_offset=k] <= hi[unsafe_offset=k]
+        x[unsafe_offset=k] = free[unsafe_offset=k]
     if not inside:
         for k in range(n):  # small-loop(over the variables): a tenth of the bound's size away from it
-            x[k] = _reflected(free[k], lo[k], hi[k])
-            var side = _side(x[k], lo[k], hi[k], Float32(0.1))
+            x[unsafe_offset=k] = _reflected(free[unsafe_offset=k], lo[unsafe_offset=k], hi[unsafe_offset=k])
+            var side = _side(x[unsafe_offset=k], lo[unsafe_offset=k], hi[unsafe_offset=k], Float32(0.1))
             if side < Float32(0):
-                x[k] = _nd_add(lo[k], _nd_mul(Float32(0.1), opt_max(Float32(1), opt_abs(lo[k]))))
+                x[unsafe_offset=k] = _nd_add(lo[unsafe_offset=k], _nd_mul(Float32(0.1), opt_max(Float32(1), opt_abs(lo[unsafe_offset=k]))))
             elif side > Float32(0):
-                x[k] = _nd_sub(hi[k], _nd_mul(Float32(0.1), opt_max(Float32(1), opt_abs(hi[k]))))
-            if x[k] < lo[k] or x[k] > hi[k]:
-                x[k] = _nd_mul(Float32(0.5), _nd_add(lo[k], hi[k]))
+                x[unsafe_offset=k] = _nd_sub(hi[unsafe_offset=k], _nd_mul(Float32(0.1), opt_max(Float32(1), opt_abs(hi[unsafe_offset=k]))))
+            if x[unsafe_offset=k] < lo[unsafe_offset=k] or x[unsafe_offset=k] > hi[unsafe_offset=k]:
+                x[unsafe_offset=k] = _nd_mul(Float32(0.5), _nd_add(lo[unsafe_offset=k], hi[unsafe_offset=k]))
     _residual_at(A, b, x, ones, m, n, r)
     for k in range(n):  # small-loop(over the variables)
-        g[k] = opt_dot(A + k * m, r, m)
+        g[unsafe_offset=k] = opt_dot(A.unsafe_offset(k * m), r, m)
     var cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
     if inside:
-        info[ZI_COST] = cost
-        info[ZI_OPTIMALITY] = opt_norm_inf(g, n)
-        info[ZI_NIT] = Float32(0)
-        info[ZI_STATUS] = Float32(3)
+        info[unsafe_offset=ZI_COST] = cost
+        info[unsafe_offset=ZI_OPTIMALITY] = opt_norm_inf(g, n)
+        info[unsafe_offset=ZI_NIT] = Float32(0)
+        info[unsafe_offset=ZI_STATUS] = Float32(3)
         return
-    var most = Int(q[ZQ_MAXITER])
+    var most = Int(q[unsafe_offset=ZQ_MAXITER])
     var going = 9  # no reason to stop yet
     var status = going
     var made = 0
@@ -275,45 +275,45 @@ def trf_linear_unit[LSMR: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
         # the Coleman-Li factors
         gn = Float32(0)
         for k in range(n):  # small-loop(over the variables)
-            v[k] = Float32(1)
-            c[k] = Float32(0)
-            if g[k] < Float32(0) and hi[k] < _nd_inf():
-                v[k] = _nd_sub(hi[k], x[k])
-                c[k] = -g[k]
-            elif g[k] > Float32(0) and lo[k] > -_nd_inf():
-                v[k] = _nd_sub(x[k], lo[k])
-                c[k] = g[k]
-            gn = opt_max(gn, opt_abs(_nd_mul(g[k], v[k])))
-            root[k] = opt_sqrt(c[k])
-            d[k] = opt_sqrt(v[k])
-            gh[k] = _nd_mul(d[k], g[k])
+            v[unsafe_offset=k] = Float32(1)
+            c[unsafe_offset=k] = Float32(0)
+            if g[unsafe_offset=k] < Float32(0) and hi[unsafe_offset=k] < _nd_inf():
+                v[unsafe_offset=k] = _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k])
+                c[unsafe_offset=k] = -g[unsafe_offset=k]
+            elif g[unsafe_offset=k] > Float32(0) and lo[unsafe_offset=k] > -_nd_inf():
+                v[unsafe_offset=k] = _nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k])
+                c[unsafe_offset=k] = g[unsafe_offset=k]
+            gn = opt_max(gn, opt_abs(_nd_mul(g[unsafe_offset=k], v[unsafe_offset=k])))
+            root[unsafe_offset=k] = opt_sqrt(c[unsafe_offset=k])
+            d[unsafe_offset=k] = opt_sqrt(v[unsafe_offset=k])
+            gh[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], g[unsafe_offset=k])
         if gn < tol:
             status = 1
         if status != going:
             break
         for i in range(rows):  # native data loop (over the rows)
-            rhs[i] = r[i] if i < m else Float32(0)
+            rhs[unsafe_offset=i] = r[unsafe_offset=i] if i < m else Float32(0)
         comptime if LSMR:
             var part = _Augmented(A.unsafe_origin_cast[MutUntrackedOrigin](), d.unsafe_origin_cast[MutUntrackedOrigin](),
                                   root.unsafe_origin_cast[MutUntrackedOrigin](), m, n)
-            var small = a[ZF_LSMR_TOL]
-            if q[ZQ_LSMR_AUTO] != Int32(0):
+            var small = a[unsafe_offset=ZF_LSMR_TOL]
+            if q[unsafe_offset=ZQ_LSMR_AUTO] != Int32(0):
                 var eta = _nd_mul(Float32(0.01), opt_min(Float32(0.5), gn))
                 small = opt_max(LSQ_EPS, opt_min(Float32(0.1), _nd_mul(eta, gn)))
-            _ = unit_lsmr(part, rhs, rows, n, small, small, Float32(1.0e8), Int(q[ZQ_LSMR_MAXITER]), ph, own)
+            _ = unit_lsmr(part, rhs, rows, n, small, small, Float32(1.0e8), Int(q[unsafe_offset=ZQ_LSMR_MAXITER]), ph, own)
             for k in range(n):  # small-loop(over the variables)
-                ph[k] = -ph[k]
+                ph[unsafe_offset=k] = -ph[unsafe_offset=k]
         else:
             for k in range(n):  # native data loop (over the columns)
-                var col = own + k * rows
+                var col = own.unsafe_offset(k * rows)
                 for i in range(m):  # native data loop (over one column)
-                    col[i] = _nd_mul(A[k * m + i], d[k])
+                    col[unsafe_offset=i] = _nd_mul(A[unsafe_offset=k * m + i], d[unsafe_offset=k])
                 for i in range(m, rows):  # small-loop(over the diagonal block)
-                    col[i] = Float32(0)
-                col[m + k] = root[k]
-            _free_newton(own, rhs, rows, n, none, own + rows * n, ph)
+                    col[unsafe_offset=i] = Float32(0)
+                col[unsafe_offset=m + k] = root[unsafe_offset=k]
+            _free_newton(own, rhs, rows, n, none, own.unsafe_offset(rows * n), ph)
         for k in range(n):  # small-loop(over the variables)
-            p[k] = _nd_mul(d[k], ph[k])
+            p[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
         var pg = opt_dot(p, g, n)
         if pg > Float32(0):
             status = -1
@@ -331,32 +331,32 @@ def trf_linear_unit[LSMR: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
                 alpha = _nd_mul(Float32(0.5), alpha)
             var touches = False
             for k in range(n):  # small-loop(over the variables)
-                touches = touches or _side(on[k], lo[k], hi[k], LSQ_EPS) != Float32(0)
+                touches = touches or _side(on[unsafe_offset=k], lo[unsafe_offset=k], hi[unsafe_offset=k], LSQ_EPS) != Float32(0)
             if touches:
                 fallen = _walked(A, x, p, _nd_mul(theta, alpha), ones, lo, hi, m, n, g, on, step, ju)
             for k in range(n):  # small-loop(over the variables)
-                x[k] = on[k]
+                x[unsafe_offset=k] = on[unsafe_offset=k]
         else:
             for k in range(n):  # small-loop(over the variables)
-                x[k] = _nd_add(x[k], step[k])
+                x[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], step[unsafe_offset=k])
         lsq_make_feasible(x, lo, hi, n, True)
         _residual_at(A, b, x, ones, m, n, r)
         for k in range(n):  # small-loop(over the variables)
-            g[k] = opt_dot(A + k * m, r, m)
+            g[unsafe_offset=k] = opt_dot(A.unsafe_offset(k * m), r, m)
         # a fall below what float32 resolves of the cost, one rounding of (A x)_i and b_i in each residual, is no change
         # either: beside a bound neither of scipy's two tests can hold (the nearest word inside it is already too far)
         var grain = Float32(0)
         for i in range(m):  # native data loop (over the rows)
-            grain = _nd_add(grain, _nd_mul(opt_abs(r[i]), _nd_add(opt_abs(b[i]), opt_abs(_nd_add(b[i], r[i])))))
+            grain = _nd_add(grain, _nd_mul(opt_abs(r[unsafe_offset=i]), _nd_add(opt_abs(b[unsafe_offset=i]), opt_abs(_nd_add(b[unsafe_offset=i], r[unsafe_offset=i])))))
         if fallen < opt_max(_nd_mul(tol, cost), _nd_mul(LSQ_EPS, grain)):
             status = 2
         cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
     for k in range(n):  # small-loop(over the variables)
-        held[k] = _side(x[k], lo[k], hi[k], tol)
-    info[ZI_COST] = cost
-    info[ZI_OPTIMALITY] = gn
-    info[ZI_NIT] = Float32(made)
-    info[ZI_STATUS] = Float32(status if status != going else 0)
+        held[unsafe_offset=k] = _side(x[unsafe_offset=k], lo[unsafe_offset=k], hi[unsafe_offset=k], tol)
+    info[unsafe_offset=ZI_COST] = cost
+    info[unsafe_offset=ZI_OPTIMALITY] = gn
+    info[unsafe_offset=ZI_NIT] = Float32(made)
+    info[unsafe_offset=ZI_STATUS] = Float32(status if status != going else 0)
 
 
 @always_inline
@@ -364,7 +364,7 @@ def _residual_at(A: PF, b: PF, x: PF, ones: PF, m: Int, n: Int, r: PF):
     """r = A x - b."""
     _image(A, ones, x, m, n, r)
     for i in range(m):  # native data loop (over the rows)
-        r[i] = _nd_sub(r[i], b[i])
+        r[unsafe_offset=i] = _nd_sub(r[unsafe_offset=i], b[unsafe_offset=i])
 
 
 @always_inline
@@ -372,7 +372,7 @@ def _walked(A: PF, x: PF, p: PF, alpha: Float32, ones: PF, lo: PF, hi: PF, m: In
             ju: PF) -> Float32:
     """to = x + alpha p reflected into the box, step the way there; the fall of the cost."""
     for k in range(n):  # small-loop(over the variables)
-        to[k] = _reflected(_nd_add(x[k], _nd_mul(alpha, p[k])), lo[k], hi[k])
-        step[k] = _nd_sub(to[k], x[k])
+        to[unsafe_offset=k] = _reflected(_nd_add(x[unsafe_offset=k], _nd_mul(alpha, p[unsafe_offset=k])), lo[unsafe_offset=k], hi[unsafe_offset=k])
+        step[unsafe_offset=k] = _nd_sub(to[unsafe_offset=k], x[unsafe_offset=k])
     _image(A, ones, step, m, n, ju)
     return -_model(ju, m, g, step, n)

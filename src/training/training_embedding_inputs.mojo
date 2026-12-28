@@ -36,7 +36,7 @@ def embedding_pack(addr: Int, shape: List[Int], strides: List[Int], item: Int,
 def _embedding_refusal[source: DType](addr: Int, count: Int) raises:
     var words = MutPointer[Scalar[source], MutUntrackedOrigin](unsafe_from_address=addr)
     for i in range(count):
-        var value = words[i]
+        var value = words[unsafe_offset=i]
         if _refused[source, DType.int32, 1](value):
             comptime if source.is_floating_point():
                 if value != value:

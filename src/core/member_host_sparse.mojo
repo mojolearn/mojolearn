@@ -157,7 +157,7 @@ def _densify_asked(address: Int) -> Bool:
     """The descriptor at `address` carries MOJOLEARN_SPARSE_DENSIFY (one load; only on a refusing rule's path)."""
     if address == 0:
         return False
-    return (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[10]) & SPARSE_DENSIFY) != 0
+    return (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=10]) & SPARSE_DENSIFY) != 0
 
 
 def member_densify_limit_text(est: String, rows: Int, cols: Int, limit: Int) -> String:

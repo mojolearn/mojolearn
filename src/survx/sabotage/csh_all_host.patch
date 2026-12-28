@@ -11,8 +11,8 @@ diff --git a/survx/reads.mojo b/survx/reads.mojo
  from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dneg
 @@ -258,6 +259,9 @@ def survx_reads_host(address: Int, count: Int) raises:
      if op == READ_CSH:
-         var k_count = r[R_K]
-         var which = r[R_WHICH]
+         var k_count = r[unsafe_offset=R_K]
+         var which = r[unsafe_offset=R_WHICH]
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE (fv-survx-check-csh-all-cpu): the host bindings only
 +            if which < 0:
 +                which = k_count - 1

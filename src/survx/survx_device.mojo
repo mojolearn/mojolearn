@@ -106,7 +106,7 @@ def k_survx_csh(x: WP64, p: Int32, mean: WP64, params: WP64, k_count: Int32, whi
     if i >= Int(m):
         return
     csh_read_row(i, x, Int(p), mean, params, Int(k_count), Int(which), base_t, Int(u_count), hazard, times,
-                 Int(nt), work + i * Int(k_count), dst, Int(m))
+                 Int(nt), work.unsafe_offset(i * Int(k_count)), dst, Int(m))
 
 
 def k_survx_fg_at(times: WP64, nt: Int32, base_t: WP64, nb: Int32, at_idx: IP32):
@@ -135,7 +135,7 @@ def k_survx_zero_i32(dst: IP32, n: Int32):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[i] = Int32(0)
+    dst[unsafe_offset=i] = Int32(0)
 
 
 # ================================================================ transfers
@@ -167,42 +167,42 @@ def survx_reads_device(address: Int, count: Int) raises:
     if count != R_LEN:
         raise Error("RuntimeError: survx read request of " + String(count) + " words")
     var r = request_ptr(address)
-    var op = r[R_OP]
-    var m = r[R_M]
-    var p = r[R_P]
-    var nt = r[R_NT]
-    var nb = r[R_NB]
-    var n_dst = r[R_NDST]
+    var op = r[unsafe_offset=R_OP]
+    var m = r[unsafe_offset=R_M]
+    var p = r[unsafe_offset=R_P]
+    var nt = r[unsafe_offset=R_NT]
+    var nb = r[unsafe_offset=R_NB]
+    var n_dst = r[unsafe_offset=R_NDST]
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
     var dst = ctx.enqueue_create_buffer[DType.uint64](max(n_dst, 1))
     if op == READ_AFT:
-        var x = _up(ctx, r[R_X], m * p)
-        var params = _up(ctx, r[R_PARAMS], r[R_NPARAMS])
-        var times = _up(ctx, r[R_TIMES], nt)
+        var x = _up(ctx, r[unsafe_offset=R_X], m * p)
+        var params = _up(ctx, r[unsafe_offset=R_PARAMS], r[unsafe_offset=R_NPARAMS])
+        var times = _up(ctx, r[unsafe_offset=R_TIMES], nt)
         ctx.enqueue_function[k_survx_aft](
-            Int32(r[R_KIND]), Int32(r[R_READ]), word_at(r, R_EPS), x.unsafe_ptr(), Int32(p), params.unsafe_ptr(),
+            Int32(r[unsafe_offset=R_KIND]), Int32(r[unsafe_offset=R_READ]), word_at(r, R_EPS), x.unsafe_ptr(), Int32(p), params.unsafe_ptr(),
             word_at(r, R_LOGS), times.unsafe_ptr(), Int32(nt), dst.unsafe_ptr(), Int32(m),
             grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        _down(ctx, dst, n_dst, r[R_DST])
+        _down(ctx, dst, n_dst, r[unsafe_offset=R_DST])
         _ = x^
         _ = params^
         _ = times^
     elif op == READ_CSH:
-        var k_count = r[R_K]
-        var x = _up(ctx, r[R_X], m * p)
-        var mean = _up(ctx, r[R_MEAN], p)
-        var params = _up(ctx, r[R_PARAMS], r[R_NPARAMS])
-        var base_t = _up(ctx, r[R_BASE], nb)
-        var hazard = _up(ctx, r[R_CURVE], k_count * nb)
-        var times = _up(ctx, r[R_TIMES], nt)
+        var k_count = r[unsafe_offset=R_K]
+        var x = _up(ctx, r[unsafe_offset=R_X], m * p)
+        var mean = _up(ctx, r[unsafe_offset=R_MEAN], p)
+        var params = _up(ctx, r[unsafe_offset=R_PARAMS], r[unsafe_offset=R_NPARAMS])
+        var base_t = _up(ctx, r[unsafe_offset=R_BASE], nb)
+        var hazard = _up(ctx, r[unsafe_offset=R_CURVE], k_count * nb)
+        var times = _up(ctx, r[unsafe_offset=R_TIMES], nt)
         var work = ctx.enqueue_create_buffer[DType.uint64](max(m * k_count, 1))
         ctx.enqueue_function[k_survx_csh](
-            x.unsafe_ptr(), Int32(p), mean.unsafe_ptr(), params.unsafe_ptr(), Int32(k_count), Int32(r[R_WHICH]),
+            x.unsafe_ptr(), Int32(p), mean.unsafe_ptr(), params.unsafe_ptr(), Int32(k_count), Int32(r[unsafe_offset=R_WHICH]),
             base_t.unsafe_ptr(), Int32(nb), hazard.unsafe_ptr(), times.unsafe_ptr(), Int32(nt), work.unsafe_ptr(),
             dst.unsafe_ptr(), Int32(m), grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        _down(ctx, dst, n_dst, r[R_DST])
+        _down(ctx, dst, n_dst, r[unsafe_offset=R_DST])
         _ = x^
         _ = mean^
         _ = params^
@@ -211,12 +211,12 @@ def survx_reads_device(address: Int, count: Int) raises:
         _ = times^
         _ = work^
     elif op == READ_FG:
-        var x = _up(ctx, r[R_X], m * p)
-        var params = _up(ctx, r[R_PARAMS], r[R_NPARAMS])
-        var mean = _up(ctx, r[R_MEAN], p)
-        var times = _up(ctx, r[R_TIMES], nt)
-        var base_t = _up(ctx, r[R_BASE], nb)
-        var cum = _up(ctx, r[R_CURVE], nb)
+        var x = _up(ctx, r[unsafe_offset=R_X], m * p)
+        var params = _up(ctx, r[unsafe_offset=R_PARAMS], r[unsafe_offset=R_NPARAMS])
+        var mean = _up(ctx, r[unsafe_offset=R_MEAN], p)
+        var times = _up(ctx, r[unsafe_offset=R_TIMES], nt)
+        var base_t = _up(ctx, r[unsafe_offset=R_BASE], nb)
+        var cum = _up(ctx, r[unsafe_offset=R_CURVE], nb)
         var at_idx = ctx.enqueue_create_buffer[DType.int32](max(nt, 1))
         var strata = ctx.enqueue_create_buffer[DType.int32](max(m, 1))
         ctx.enqueue_function[k_survx_zero_i32](
@@ -232,7 +232,7 @@ def survx_reads_device(address: Int, count: Int) raises:
             at_idx.unsafe_ptr(), base_t.unsafe_ptr(), Int32(nb), strata.unsafe_ptr(), cum.unsafe_ptr(),
             dst.unsafe_ptr(), Int32(m), Int32(p), grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        _down(ctx, dst, n_dst, r[R_DST])
+        _down(ctx, dst, n_dst, r[unsafe_offset=R_DST])
         _ = x^
         _ = params^
         _ = mean^
@@ -242,15 +242,15 @@ def survx_reads_device(address: Int, count: Int) raises:
         _ = at_idx^
         _ = strata^
     elif op == READ_AJ:
-        var base_t = _up(ctx, r[R_BASE], nb)
-        var cif = _up(ctx, r[R_CURVE], nb)
+        var base_t = _up(ctx, r[unsafe_offset=R_BASE], nb)
+        var cif = _up(ctx, r[unsafe_offset=R_CURVE], nb)
         # the read times: host float64 words, or a slot's float32 column widened there (lane w839: core/fold_x_wide.mojo)
-        var xs = _up(ctx, r[R_TIMES], m if r[R_TIMES] > 0 else 0)
+        var xs = _up(ctx, r[unsafe_offset=R_TIMES], m if r[unsafe_offset=R_TIMES] > 0 else 0)
         var narrow = List[DeviceBuffer[DType.float32]]()
-        if r[R_TIMES] < 0:
+        if r[unsafe_offset=R_TIMES] < 0:
             xs = ctx.enqueue_create_buffer[DType.uint64](max(m, 1))
-            narrow.append(fold_x_wide_fill(ctx, xs, r[R_TIMES], m))
-        if r[R_KIND] == AJ_INTERPOLATE:
+            narrow.append(fold_x_wide_fill(ctx, xs, r[unsafe_offset=R_TIMES], m))
+        if r[unsafe_offset=R_KIND] == AJ_INTERPOLATE:
             ctx.enqueue_function[k_survx_aj[True]](
                 base_t.unsafe_ptr(), cif.unsafe_ptr(), Int32(nb), xs.unsafe_ptr(), dst.unsafe_ptr(), Int32(m),
                 grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
@@ -260,7 +260,7 @@ def survx_reads_device(address: Int, count: Int) raises:
                 base_t.unsafe_ptr(), cif.unsafe_ptr(), Int32(nb), xs.unsafe_ptr(), dst.unsafe_ptr(), Int32(m),
                 grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
             )
-        _down(ctx, dst, n_dst, r[R_DST])
+        _down(ctx, dst, n_dst, r[unsafe_offset=R_DST])
         _ = base_t^
         _ = cif^
         _ = narrow^
@@ -541,18 +541,18 @@ def aft_fit_device_run(address: Int, count: Int) raises:
     if count != FW_LEN:
         raise Error("RuntimeError: survx fit request of " + String(count) + " words")
     var r = request_ptr(address)
-    var kind = r[FW_KIND]
-    var n = r[FW_N]
-    var p = r[FW_P]
+    var kind = r[unsafe_offset=FW_KIND]
+    var n = r[unsafe_offset=FW_N]
+    var p = r[unsafe_offset=FW_P]
     var who = aft_who(kind)
-    var penalizer = bitcast[DType.float64](Int64(r[FW_PEN]))
-    var precision = bitcast[DType.float64](Int64(r[FW_PREC]))
-    var r_precision = bitcast[DType.float64](Int64(r[FW_RPREC]))
+    var penalizer = bitcast[DType.float64](Int64(r[unsafe_offset=FW_PEN]))
+    var precision = bitcast[DType.float64](Int64(r[unsafe_offset=FW_PREC]))
+    var r_precision = bitcast[DType.float64](Int64(r[unsafe_offset=FW_RPREC]))
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
-    var f = DeviceAftFit(ctx, kind, n, p, F64P(unsafe_from_address=r[FW_D]), F64P(unsafe_from_address=r[FW_WT]))
-    var prep = f.prepare(F64P(unsafe_from_address=r[FW_X]), F64P(unsafe_from_address=r[FW_T]), who)
-    var fit = aft_newton_device(f, prep, mul(penalizer, prep.total), precision, r_precision, r[FW_MAXSTEPS], who,
-                                r[FW_INIT])
+    var f = DeviceAftFit(ctx, kind, n, p, F64P(unsafe_from_address=r[unsafe_offset=FW_D]), F64P(unsafe_from_address=r[unsafe_offset=FW_WT]))
+    var prep = f.prepare(F64P(unsafe_from_address=r[unsafe_offset=FW_X]), F64P(unsafe_from_address=r[unsafe_offset=FW_T]), who)
+    var fit = aft_newton_device(f, prep, mul(penalizer, prep.total), precision, r_precision, r[unsafe_offset=FW_MAXSTEPS], who,
+                                r[unsafe_offset=FW_INIT])
     aft_publish(fit, r, aft_param_count(kind, p), p)
     _ = f^
     _ = prep^
@@ -570,9 +570,9 @@ def k_fg_max0(dur: WP64, codes: WP64, cause: UInt64, n: Int32, part: WP64):
         return
     var b = dneg(D64_ONE)
     for i in range(lo, min(lo + SURVX_TPB, Int(n))):  # small-loop(one chunk's rows)
-        if deq(codes[i], cause) and dgt(dur[i], b):
-            b = dur[i]
-    part[c] = b
+        if deq(codes[unsafe_offset=i], cause) and dgt(dur[unsafe_offset=i], b):
+            b = dur[unsafe_offset=i]
+    part[unsafe_offset=c] = b
 
 
 def k_fg_max(src: WP64, rows: Int32, part: WP64):
@@ -581,11 +581,11 @@ def k_fg_max(src: WP64, rows: Int32, part: WP64):
     var lo = c * SURVX_TPB
     if lo >= Int(rows):
         return
-    var b = src[lo]
+    var b = src[unsafe_offset=lo]
     for i in range(lo + 1, min(lo + SURVX_TPB, Int(rows))):  # small-loop(one chunk's partials)
-        if dgt(src[i], b):
-            b = src[i]
-    part[c] = b
+        if dgt(src[unsafe_offset=i], b):
+            b = src[unsafe_offset=i]
+    part[unsafe_offset=c] = b
 
 
 def k_fg_table(ids: IP32, starts: IP32, dur: WP64, codes: WP64, wt: WP64, seg_of: IP32, seg_t: WP64, rem: WP64,
@@ -621,20 +621,20 @@ def k_fg_curve(lg: WP64, g_seg: WP64, cen: WP64, flags: BP8, u_count: Int32):
 
 def k_fg_qmax(jp: IP32, n_jumps: Int32, seg_t: WP64, t_max: UInt64, dst: IP32):
     if _tid() == 0:
-        dst[0] = Int32(fg_qmax_body(jp, Int(n_jumps), seg_t, t_max))
+        dst[unsafe_offset=0] = Int32(fg_qmax_body(jp, Int(n_jumps), seg_t, t_max))
 
 
 def k_fg_count(dur: WP64, codes: WP64, cause: UInt64, t_max: UInt64, seg_of: IP32, g_seg: WP64, jp: IP32,
                n_jumps: Int32, q_max: IP32, counts: IP32, offs: IP32, n: Int32):
     var i = _tid()
     if i < Int(n):
-        fg_count_body(i, dur, codes, cause, t_max, seg_of, g_seg, jp, Int(n_jumps), Int(q_max[0]), counts)
-        offs[i] = counts[i]
+        fg_count_body(i, dur, codes, cause, t_max, seg_of, g_seg, jp, Int(n_jumps), Int(q_max[unsafe_offset=0]), counts)
+        offs[unsafe_offset=i] = counts[unsafe_offset=i]
 
 
 def k_fg_rows_total(offs: IP32, counts: IP32, n: Int32, dst: IP32):
     if _tid() == 0:
-        dst[0] = offs[Int(n) - 1] + counts[Int(n) - 1]
+        dst[unsafe_offset=0] = offs[unsafe_offset=Int(n) - 1] + counts[unsafe_offset=Int(n) - 1]
 
 
 def k_fg_rows(dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int32, cause: UInt64, t_max: UInt64, seg_of: IP32,
@@ -643,7 +643,7 @@ def k_fg_rows(dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int32, cause: UInt64
     var i = _tid()
     if i < Int(n):
         fg_rows_body(i, dur, codes, wt, x, Int(p), cause, t_max, seg_of, seg_t, g_seg, jp, Int(n_jumps),
-                     Int(q_max[0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
+                     Int(q_max[unsafe_offset=0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
 
 
 def _down_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32]) raises -> Int:
@@ -665,14 +665,14 @@ def fg_expand_device(address: Int, count: Int) raises:
     if count != FGW_LEN:
         raise Error("RuntimeError: survx row request of " + String(count) + " words")
     var r = request_ptr(address)
-    var n = r[FGW_N]
-    var p = r[FGW_P]
-    var cause = bitcast[DType.uint64](Int64(r[FGW_CAUSE]))
+    var n = r[unsafe_offset=FGW_N]
+    var p = r[unsafe_offset=FGW_P]
+    var cause = bitcast[DType.uint64](Int64(r[unsafe_offset=FGW_CAUSE]))
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
-    var dur = _up(ctx, r[FGW_DUR], n)
-    var codes = _up(ctx, r[FGW_CODES], n)
-    var wt = _up(ctx, r[FGW_WT], n)
-    var x = _up(ctx, r[FGW_X], n * p)
+    var dur = _up(ctx, r[unsafe_offset=FGW_DUR], n)
+    var codes = _up(ctx, r[unsafe_offset=FGW_CODES], n)
+    var wt = _up(ctx, r[unsafe_offset=FGW_WT], n)
+    var x = _up(ctx, r[unsafe_offset=FGW_X], n * p)
     # t_max, a maximum by levels of chunks
     var rows = (n + SURVX_TPB - 1) // SURVX_TPB
     var part_a = ctx.enqueue_create_buffer[DType.uint64](max(rows, 1))
@@ -778,11 +778,11 @@ def fg_expand_device(address: Int, count: Int) raises:
         block_dim=(1, 1, 1),
     )
     var total = _down_i32(ctx, total_b)
-    var sc = F64P(unsafe_from_address=r[FGW_OSCALARS])
-    sc[0] = Float64(total)
-    sc[1] = t_max
-    sc[2] = Float64(n_jumps)
-    if total <= r[FGW_CAP]:
+    var sc = F64P(unsafe_from_address=r[unsafe_offset=FGW_OSCALARS])
+    sc[unsafe_offset=0] = Float64(total)
+    sc[unsafe_offset=1] = t_max
+    sc[unsafe_offset=2] = Float64(n_jumps)
+    if total <= r[unsafe_offset=FGW_CAP]:
         var ox = ctx.enqueue_create_buffer[DType.uint64](max(total * p, 1))
         var ostart = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
         var ostop = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
@@ -796,12 +796,12 @@ def fg_expand_device(address: Int, count: Int) raises:
             ostatus.unsafe_ptr(), oweight.unsafe_ptr(), osubject.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
         )
-        _down(ctx, ox, total * p, r[FGW_OX])
-        _down(ctx, ostart, total, r[FGW_OSTART])
-        _down(ctx, ostop, total, r[FGW_OSTOP])
-        _down(ctx, ostatus, total, r[FGW_OSTATUS])
-        _down(ctx, oweight, total, r[FGW_OWEIGHT])
-        _down(ctx, osubject, total, r[FGW_OSUBJECT])
+        _down(ctx, ox, total * p, r[unsafe_offset=FGW_OX])
+        _down(ctx, ostart, total, r[unsafe_offset=FGW_OSTART])
+        _down(ctx, ostop, total, r[unsafe_offset=FGW_OSTOP])
+        _down(ctx, ostatus, total, r[unsafe_offset=FGW_OSTATUS])
+        _down(ctx, oweight, total, r[unsafe_offset=FGW_OWEIGHT])
+        _down(ctx, osubject, total, r[unsafe_offset=FGW_OSUBJECT])
         _ = ox^
         _ = ostart^
         _ = ostop^
@@ -943,19 +943,19 @@ def aj_fit_device(address: Int, count: Int) raises:
     if count != AJW_LEN:
         raise Error("RuntimeError: survx AJ request of " + String(count) + " words")
     var r = request_ptr(address)
-    var n = r[AJW_N]
-    var has_entry = r[AJW_HAS_ENTRY] != 0
-    var nt = r[AJW_NT]
-    var cause = bitcast[DType.uint64](Int64(r[AJW_CAUSE]))
-    var alpha = bitcast[DType.float64](Int64(r[AJW_ALPHA]))
+    var n = r[unsafe_offset=AJW_N]
+    var has_entry = r[unsafe_offset=AJW_HAS_ENTRY] != 0
+    var nt = r[unsafe_offset=AJW_NT]
+    var cause = bitcast[DType.uint64](Int64(r[unsafe_offset=AJW_CAUSE]))
+    var alpha = bitcast[DType.float64](Int64(r[unsafe_offset=AJW_ALPHA]))
     # one scalar of the call's parameter; w95-census-c (2026-12-14): the product pinned, as the host column's
     var z = bitcast[DType.uint64](normal_quantile(1.0 - mul(0.5, alpha)))
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
-    var dur = _up(ctx, r[AJW_DUR], n)
-    var codes = _up(ctx, r[AJW_CODES], n)
-    var wt = _up(ctx, r[AJW_WT], n)
-    var entry = _up(ctx, r[AJW_ENTRY], n if has_entry else 0)
-    var timeline = _up(ctx, r[AJW_TIMELINE], nt)
+    var dur = _up(ctx, r[unsafe_offset=AJW_DUR], n)
+    var codes = _up(ctx, r[unsafe_offset=AJW_CODES], n)
+    var wt = _up(ctx, r[unsafe_offset=AJW_WT], n)
+    var entry = _up(ctx, r[unsafe_offset=AJW_ENTRY], n if has_entry else 0)
+    var timeline = _up(ctx, r[unsafe_offset=AJW_TIMELINE], nt)
     var ne = n if has_entry else 1
     var mk = n + ne
     var keys = _w(ctx, mk)
@@ -992,7 +992,7 @@ def aj_fit_device(address: Int, count: Int) raises:
     var atp = _w(ctx, t_count)
     var base_seg = _i(ctx, 1)
     ctx.enqueue_function[k_aj_rows](
-        ids.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin](), bounds.unsafe_ptr(), keys.unsafe_ptr(),
+        ids.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin](), bounds.unsafe_ptr(), keys.unsafe_ptr(),
         Int32(n), Int32(1) if has_entry else Int32(0), wt.unsafe_ptr(), codes.unsafe_ptr(), cause, tp.unsafe_ptr(),
         rp.unsafe_ptr(), obp.unsafe_ptr(), okp.unsafe_ptr(), cp.unsafe_ptr(), enp.unsafe_ptr(),
         base_seg.unsafe_ptr(), Int32(t_count), grid_dim=(_grid(t_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
@@ -1073,19 +1073,19 @@ def aj_fit_device(address: Int, count: Int) raises:
         work.unsafe_ptr(), z, otp.unsafe_ptr(), ofp.unsafe_ptr(), ovp.unsafe_ptr(), olp.unsafe_ptr(), oup.unsafe_ptr(),
         Int32(m), grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
     )
-    _down(ctx, tp, t_count, r[AJW_TIMES])
-    _down(ctx, rp, t_count, r[AJW_REMOVED])
-    _down(ctx, obp, t_count, r[AJW_OBSERVED])
-    _down(ctx, okp, t_count, r[AJW_OBSERVED_K])
-    _down(ctx, cp, t_count, r[AJW_CENSORED])
-    _down(ctx, enp, t_count, r[AJW_ENTRANCE])
-    _down(ctx, atp, t_count, r[AJW_AT_RISK])
-    _down(ctx, otp, m, r[AJW_OTIME])
-    _down(ctx, ofp, m, r[AJW_OCIF])
-    _down(ctx, ovp, m, r[AJW_OVAR])
-    _down(ctx, olp, m, r[AJW_OLOWER])
-    _down(ctx, oup, m, r[AJW_OUPPER])
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r[AJW_OSCALARS])[0] = t_count
+    _down(ctx, tp, t_count, r[unsafe_offset=AJW_TIMES])
+    _down(ctx, rp, t_count, r[unsafe_offset=AJW_REMOVED])
+    _down(ctx, obp, t_count, r[unsafe_offset=AJW_OBSERVED])
+    _down(ctx, okp, t_count, r[unsafe_offset=AJW_OBSERVED_K])
+    _down(ctx, cp, t_count, r[unsafe_offset=AJW_CENSORED])
+    _down(ctx, enp, t_count, r[unsafe_offset=AJW_ENTRANCE])
+    _down(ctx, atp, t_count, r[unsafe_offset=AJW_AT_RISK])
+    _down(ctx, otp, m, r[unsafe_offset=AJW_OTIME])
+    _down(ctx, ofp, m, r[unsafe_offset=AJW_OCIF])
+    _down(ctx, ovp, m, r[unsafe_offset=AJW_OVAR])
+    _down(ctx, olp, m, r[unsafe_offset=AJW_OLOWER])
+    _down(ctx, oup, m, r[unsafe_offset=AJW_OUPPER])
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r[unsafe_offset=AJW_OSCALARS])[unsafe_offset=0] = t_count
     _ = dur^
     _ = codes^
     _ = wt^
@@ -1127,13 +1127,13 @@ def aj_fit_device(address: Int, count: Int) raises:
 def survx_run_device(address: Int, count: Int) raises:
     """RUN of one request of the survx GPU image: a read (survx/reads.mojo) or an AFT fit (survx/aft.mojo FW_*)."""
     var r = request_ptr(address)
-    if r[0] == RUN_AFT_FIT:
+    if r[unsafe_offset=0] == RUN_AFT_FIT:
         aft_fit_device_run(address, count)
         return
-    if r[0] == RUN_FG_ROWS:
+    if r[unsafe_offset=0] == RUN_FG_ROWS:
         fg_expand_device(address, count)
         return
-    if r[0] == RUN_AJ_FIT:
+    if r[unsafe_offset=0] == RUN_AJ_FIT:
         aj_fit_device(address, count)
         return
     survx_reads_device(address, count)

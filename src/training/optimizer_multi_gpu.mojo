@@ -99,7 +99,7 @@ def parallel_optimizer_step_host(
         _ = parallel_clip_grad_norm_host(ctx, plan,
             rebind[MutPointer[Float32, MutUntrackedOrigin]](g.unsafe_ptr()),
             offsets_ptr,
-            rebind[MutPointer[Float32, MutUntrackedOrigin]](info.unsafe_ptr()+1),
+            rebind[MutPointer[Float32, MutUntrackedOrigin]](info.unsafe_ptr().unsafe_offset(1)),
             n_tensors,max_norm)
         info[0] = Float32(1)
     var contexts = List[DeviceContext]()
@@ -117,7 +117,7 @@ def parallel_optimizer_step_host(
             var hi = min(end,offsets[j+1])
             if lo < hi:
                 local_offsets.append(Int32(hi-first))
-                flags.append(init_ptr[j])
+                flags.append(init_ptr[unsafe_offset=j])
                 ids.append(j)
         shards.append(OptimizerHostShard(first,end-first,local_offsets^,flags^,ids^))
     var failures = List[Int](length=devices,fill=0)
@@ -132,32 +132,32 @@ def parallel_optimizer_step_host(
         imm kind, imm t, imm nesterov, imm lr, imm beta1, imm beta2,
         imm eps, imm weight_decay, imm momentum, imm dampening, imm negate}:
         try:
-            var first = sp[rank].first
-            var count = sp[rank].count
+            var first = sp[unsafe_offset=rank].first
+            var count = sp[unsafe_offset=rank].count
             var unused = List[Float32](length=3,fill=Float32(0))
             # This rank's host thread drives its own device: the shard's
             # moments go up, the resident step runs, the moments come down.
-            var m_state = cp[rank].enqueue_create_buffer[DType.float32](count)
-            var v_state = cp[rank].enqueue_create_buffer[DType.float32](count)
-            cp[rank].enqueue_copy(dst_buf=m_state,src_ptr=mp+first)
-            cp[rank].enqueue_copy(dst_buf=v_state,src_ptr=vp+first)
-            var p_buf = cp[rank].enqueue_create_buffer[DType.float32](count)
-            var g_buf = cp[rank].enqueue_create_buffer[DType.float32](count)
-            var p_stage = cp[rank].enqueue_create_host_buffer[DType.float32](count)
-            var g_stage = cp[rank].enqueue_create_host_buffer[DType.float32](count)
-            _ = identical_optimizer_step_resident_host(cp[rank],pp+first,gp+first,
+            var m_state = cp[unsafe_offset=rank].enqueue_create_buffer[DType.float32](count)
+            var v_state = cp[unsafe_offset=rank].enqueue_create_buffer[DType.float32](count)
+            cp[unsafe_offset=rank].enqueue_copy(dst_buf=m_state,src_ptr=mp.unsafe_offset(first))
+            cp[unsafe_offset=rank].enqueue_copy(dst_buf=v_state,src_ptr=vp.unsafe_offset(first))
+            var p_buf = cp[unsafe_offset=rank].enqueue_create_buffer[DType.float32](count)
+            var g_buf = cp[unsafe_offset=rank].enqueue_create_buffer[DType.float32](count)
+            var p_stage = cp[unsafe_offset=rank].enqueue_create_host_buffer[DType.float32](count)
+            var g_stage = cp[unsafe_offset=rank].enqueue_create_host_buffer[DType.float32](count)
+            _ = identical_optimizer_step_resident_host(cp[unsafe_offset=rank],pp.unsafe_offset(first),gp.unsafe_offset(first),
                 m_state,v_state,p_buf,g_buf,p_stage,g_stage,
-                rebind[MutPointer[Int32, MutUntrackedOrigin]](sp[rank].offsets.unsafe_ptr()),
-                rebind[MutPointer[Int32, MutUntrackedOrigin]](sp[rank].flags.unsafe_ptr()),
+                rebind[MutPointer[Int32, MutUntrackedOrigin]](sp[unsafe_offset=rank].offsets.unsafe_ptr()),
+                rebind[MutPointer[Int32, MutUntrackedOrigin]](sp[unsafe_offset=rank].flags.unsafe_ptr()),
                 rebind[MutPointer[Float32, MutUntrackedOrigin]](unused.unsafe_ptr()),
-                len(sp[rank].flags),kind,t,nesterov,lr,beta1,beta2,eps,
+                len(sp[unsafe_offset=rank].flags),kind,t,nesterov,lr,beta1,beta2,eps,
                 weight_decay,momentum,dampening,Float32(0),negate,
                 # isolated: the rank threads run at once; the process-wide
                 # pinned stage and scratch pool are not theirs to share
                 isolated=True)
-            cp[rank].enqueue_copy(dst_ptr=mp+first,src_buf=m_state)
-            cp[rank].enqueue_copy(dst_ptr=vp+first,src_buf=v_state)
-            cp[rank].synchronize()
+            cp[unsafe_offset=rank].enqueue_copy(dst_ptr=mp.unsafe_offset(first),src_buf=m_state)
+            cp[unsafe_offset=rank].enqueue_copy(dst_ptr=vp.unsafe_offset(first),src_buf=v_state)
+            cp[unsafe_offset=rank].synchronize()
             _ = m_state^
             _ = v_state^
             _ = p_buf^
@@ -166,7 +166,7 @@ def parallel_optimizer_step_host(
             _ = g_stage^
             _ = unused^
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(_update,devices)
     for rank in range(devices):
         if failures[rank] != 0:
@@ -190,6 +190,6 @@ def parallel_optimizer_step_host(
     if max_norm > Float32(0):
         copy_f32(g.unsafe_ptr(),grad_ptr,n)
     for j in range(n_tensors):
-        init_ptr[j] = flags_out[j]
+        init_ptr[unsafe_offset=j] = flags_out[j]
     copy_f32(info.unsafe_ptr(),info_ptr,3)
     return n

@@ -698,10 +698,10 @@ def _reads_given(kind: Int, words: _F64P, count: Int) -> Int:
     capability question)."""
     # LarsCV / LassoLarsCV (lane w550-a3): their cv is word 3, as RidgeCV's
     var at = 3 if (kind == XL_MEMBER_RIDGE_CV or _lars_cv(kind)) else (6 if _enetcv(kind) else -1)
-    if at < 0 or count <= at or words[at] >= 0.0:
+    if at < 0 or count <= at or words[unsafe_offset=at] >= 0.0:
         return 0
     try:
-        if msel_spec_stratified(msel_spec_copy(Int(-words[at])).kind):
+        if msel_spec_stratified(msel_spec_copy(Int(-words[unsafe_offset=at])).kind):
             return MEMBER_READS_Y_GIVEN
     except:
         return 0
@@ -754,7 +754,7 @@ def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: Lis
     # `admitted_storage_native`, fx-rows 2026-11-18, made no zero pass).
     joined = List[Float32](unsafe_uninit_length=max((t_n + 1) * n, 1))
     unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=t_n * n)
-    unsafe_memcpy(dest=joined.unsafe_ptr() + t_n * n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
+    unsafe_memcpy(dest=joined.unsafe_ptr().unsafe_offset(t_n * n), src=_F32P(unsafe_from_address=call[].weights.data), count=n)
     has_sw = 1
     return Int(joined.unsafe_ptr())
 
@@ -1000,7 +1000,7 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
             if loo.device:
                 loo.read(Int(record.unsafe_ptr()))
             else:
-                unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr() + head, count=kept)
+                unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(head), count=kept)
     except problem:
         failure = String(problem)
     var freed = loo.close()
@@ -1032,8 +1032,8 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
         for u in range(t, t_n):  # small-loop(the targets that chose this alpha)
             if per_target and max(best[u], 0) != a:
                 continue
-            unsafe_memcpy(dest=words.unsafe_ptr() + u * d, src=src + u * d, count=d)
-            words[t_n * d + u] = src[t_n * d + u]
+            unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(u * d), src=src.unsafe_offset(u * d), count=d)
+            words[t_n * d + u] = src[unsafe_offset=t_n * d + u]
             done[u] = True
         _ = len(refit)
     _ridge_cv_keep(slot, words, d, t_n)
@@ -1172,7 +1172,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
             # cv_results_: each sample's squared leave-one-out error of every target and alpha (x_linear/ridge.mojo
             # `ridge_cv_at`, sample-major), as scikit-learn 1.9.1 _RidgeGCV stores looe ** 2 for scoring None
             slot[].record = List[Float32](length=n * t_n * grid, fill=0.0)
-            unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + head, count=n * t_n * grid)
+            unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(head), count=n * t_n * grid)
         slot[].trained = True
         slot[].fitted = True
         return
@@ -1319,19 +1319,19 @@ def _kfold_sides(n: Int, k: Int) -> MselSides:
         var lo = (t % blocks) * chunk
         var hi = min(lo + chunk, n)
         var b = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bounds_p)
-        var s = b[f]
-        var e = b[f + 1]
+        var s = b[unsafe_offset=f]
+        var e = b[unsafe_offset=f + 1]
         var tr = MutPointer[Int64, MutUntrackedOrigin](
-            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=train_p)[f])
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=train_p)[unsafe_offset=f])
         var te = MutPointer[Int64, MutUntrackedOrigin](
-            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=test_p)[f])
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=test_p)[unsafe_offset=f])
         for i in range(lo, hi):  # this task's row block of fold f
             if i < s:
-                tr[i] = Int64(i)
+                tr[unsafe_offset=i] = Int64(i)
             elif i < e:
-                te[i - s] = Int64(i)
+                te[unsafe_offset=i - s] = Int64(i)
             else:
-                tr[i - (e - s)] = Int64(i)
+                tr[unsafe_offset=i - (e - s)] = Int64(i)
 
     if n > 0 and k > 0:
         host_parallelize(_rows, k * blocks, 2 * k * n)
@@ -1430,10 +1430,10 @@ def _split_words_at(rows_at: Int, splits: Int) -> XlSplitWords:
     var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)
     var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
     for s in range(splits):  # driver-loop: over the cv splits (their words, once)
-        words.train.append(Int(at[4 * s]))
-        words.train_sizes.append(Int(at[4 * s + 1]))
-        words.test.append(Int(at[4 * s + 2]))
-        words.test_sizes.append(Int(at[4 * s + 3]))
+        words.train.append(Int(at[unsafe_offset=4 * s]))
+        words.train_sizes.append(Int(at[unsafe_offset=4 * s + 1]))
+        words.test.append(Int(at[unsafe_offset=4 * s + 2]))
+        words.test_sizes.append(Int(at[unsafe_offset=4 * s + 3]))
     return words^
 
 
@@ -1567,7 +1567,7 @@ def _codes_f32(src: Int, dst: Int, n: Int):
         var begin = worker * chunk
         var end = min(begin + chunk, n)
         for i in range(begin, end):
-            target[i] = source[i].cast[DType.float32]()
+            target[unsafe_offset=i] = source[unsafe_offset=i].cast[DType.float32]()
 
     host_parallelize(task, tasks)
 
@@ -1583,7 +1583,7 @@ def _fill_f32(dst: Int, count: Int, value: Float32):
         var begin = worker * chunk
         var end = min(begin + chunk, count)
         for i in range(begin, end):
-            target[i] = value
+            target[unsafe_offset=i] = value
 
     host_parallelize(task, tasks)
 
@@ -1635,7 +1635,7 @@ def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, f
             _gram_shape(given, d)
             if not finite:
                 raise Error("ValueError: precompute contains NaN or infinity.")
-            element = words[cd_gram_element_row(d) * d + cd_gram_element_col(d)]
+            element = words[unsafe_offset=cd_gram_element_row(d) * d + cd_gram_element_col(d)]
             element_read = True
         var refusal = cd_gram_element_refusal(d, result[at + 2 * f + 1], element)
         if refusal.byte_length() > 0:
@@ -1731,16 +1731,16 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var y_size = gram_at + (d * d if lent else 0)  # lane w850: a given Gram matrix after the rows' words
     var parts = List[Float32](length=y_size, fill=0.0)
     if gram_finite:  # (else its words stay zeros, and `_cv_given_gram` refuses it where scikit-learn does)
-        unsafe_memcpy(dest=parts.unsafe_ptr() + gram_at, src=_F32P(unsafe_from_address=call[].eval_x.data), count=d * d)
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(gram_at), src=_F32P(unsafe_from_address=call[].eval_x.data), count=d * d)
     unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
-    unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=ids_at), count=n)
+    unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=ids_at), count=n)
     if weighted == 1:
         if given:
-            unsafe_memcpy(dest=parts.unsafe_ptr() + 2 * n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
+            unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(2 * n), src=_F32P(unsafe_from_address=call[].weights.data), count=n)
         else:
             _fill_f32(Int(parts.unsafe_ptr()) + 4 * 2 * n, n, 1.0)  # per-split roles ride the weighted arm
     if listed_roles:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + 3 * n, src=_F32P(unsafe_from_address=roles_at), count=role_count)
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(3 * n), src=_F32P(unsafe_from_address=roles_at), count=role_count)
     _ = len(ids)
     _ = len(roles)
     # ECV_IP_WORDS words (x_linear/cd.mojo: the one count enetcv_fit reads, which the host entry and the device grid
@@ -1783,9 +1783,9 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var pick = _nearest(p, 10, ratios, Float64(result[d + 2]))
     slot[].scalars = [Float64(result[d]), Float64(result[d + 1]), p[10 + pick], Float64(Int(result[d + 3]))]
     slot[].record = List[Float32](length=paths, fill=0.0)
-    unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + d + 4, count=paths)
+    unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(d).unsafe_offset(4), count=paths)
     slot[].path = List[Float32](length=paths * folds, fill=0.0)
-    unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + d + 4 + paths, count=paths * folds)
+    unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(d).unsafe_offset(4).unsafe_offset(paths), count=paths * folds)
     # dual_gap_ (scikit-learn: the refit's gap / n_samples; lane w520-s1a): the kernel's Gram-form gap over the rows,
     # once per fit
     slot[].gap = [Float64(result[gap_at]) / Float64(max(n, 1))]
@@ -1812,8 +1812,8 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
     slot[].scalars = [1.0 if rising else 0.0, Float64(result[1]), Float64(result[2])]
     # the joined knots [X_thresholds_ | y_thresholds_] the predict reads
     slot[].record = List[Float32](length=2 * k, fill=0.0)
-    unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + 3, count=k)
-    unsafe_memcpy(dest=slot[].record.unsafe_ptr() + k, src=result.unsafe_ptr() + 3 + n, count=k)
+    unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(3), count=k)
+    unsafe_memcpy(dest=slot[].record.unsafe_ptr().unsafe_offset(k), src=result.unsafe_ptr().unsafe_offset(3).unsafe_offset(n), count=k)
     slot[].features = 1
     slot[].trained = True
     slot[].fitted = True
@@ -1971,7 +1971,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         slot[].factor = List[Float32](length=d * d + d, fill=0.0)
         slot[].bayes_sigma = List[Float32]()  # lane lack-b2: re-formed from this factor on its next read
         if d > 0:
-            unsafe_memcpy(dest=slot[].factor.unsafe_ptr(), src=result.unsafe_ptr() + bayes_v_at(d), count=d * d + d)
+            unsafe_memcpy(dest=slot[].factor.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(bayes_v_at(d)), count=d * d + d)
         _keep_posterior(slot, result, 0, 0, bayes_offset_at(d), d)
         slot[].dk = d
         if p[10] != 0.0:
@@ -1981,7 +1981,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         # [coef | intercept | alpha_ | lambda_ (d) | n_iter | dk | X_offset_ | sigma_ dk x dk]
         slot[].scalars = [Float64(result[d]), Float64(result[d + 1]), Float64(Int(result[2 * d + 2]))]
         slot[].record = List[Float32](length=d, fill=0.0)
-        unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + d + 2, count=d)
+        unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(d).unsafe_offset(2), count=d)
         _keep_posterior(slot, result, ard_sigma_at(d), Int(result[ard_dk_at(d)]), ard_offset_at(d), d)
         if p[9] != 0.0:
             # scores_ (compute_score; lane w520-s1a): n_iter_ words after the posterior, into `path`
@@ -2302,8 +2302,8 @@ def _cv_take_y(call: _CallP, rows: _CvRows, idx: Int, count: Int, both: Bool, mu
             var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=idx)
             var out_rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
             for i in range(task * chunk, min(count, (task + 1) * chunk)):  # this task's index block
-                out_rows[i] = src[i]
-                out_rows[count + i] = src[i] + Int64(n)
+                out_rows[unsafe_offset=i] = src[unsafe_offset=i]
+                out_rows[unsafe_offset=count + i] = src[unsafe_offset=i] + Int64(n)
 
         if count > 0:
             host_parallelize(fill, tasks)
@@ -2623,7 +2623,7 @@ def _keep_scores(slot: _SlotP, result: List[Float32], at: Int, count: Int, n_out
     var kept = min(max(count, 0), max(n_out - at, 0))
     slot[].path = List[Float32](length=kept, fill=0.0)
     if kept > 0:
-        unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + at, count=kept)
+        unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(at), count=kept)
 
 
 def _keep_posterior(slot: _SlotP, result: List[Float32], sigma_at: Int, dk: Int, offset_at: Int, d: Int):
@@ -2631,10 +2631,10 @@ def _keep_posterior(slot: _SlotP, result: List[Float32], sigma_at: Int, dk: Int,
     and for ARD the kept columns (`_ard_kept`)."""
     slot[].sigma = List[Float32](length=dk * dk, fill=0.0)
     if dk > 0:
-        unsafe_memcpy(dest=slot[].sigma.unsafe_ptr(), src=result.unsafe_ptr() + sigma_at, count=dk * dk)
+        unsafe_memcpy(dest=slot[].sigma.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(sigma_at), count=dk * dk)
     slot[].offset = List[Float32](length=d, fill=0.0)
     if d > 0:
-        unsafe_memcpy(dest=slot[].offset.unsafe_ptr(), src=result.unsafe_ptr() + offset_at, count=d)
+        unsafe_memcpy(dest=slot[].offset.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(offset_at), count=d)
     slot[].dk = dk
     _ard_kept(slot)
 
@@ -2812,7 +2812,7 @@ def _outlier_words(slot: _SlotP):
         var begin = worker * chunk
         var end = min(begin + chunk, rows)
         for r in range(begin, end):
-            target[r] = Int32(1) if source[r] != 0 else Int32(0)
+            target[unsafe_offset=r] = Int32(1) if source[unsafe_offset=r] != 0 else Int32(0)
 
     host_parallelize(task, tasks)
 
@@ -3120,7 +3120,7 @@ def _import_training_record(slot: _SlotP, call: _CallP) raises:
                     var begin = worker * chunk
                     var end = min(begin + chunk, count)
                     for r in range(begin, end):
-                        target[r] = UInt8(1) if source[r] != 0 else UInt8(0)
+                        target[unsafe_offset=r] = UInt8(1) if source[unsafe_offset=r] != 0 else UInt8(0)
 
                 host_parallelize(task, tasks)
             slot[].outliers = words^
@@ -3132,7 +3132,7 @@ def _import_training_record(slot: _SlotP, call: _CallP) raises:
         # LassoCV / ElasticNetCV dual_gap_ (lane w520-s1a): one host float64 word, as `_export` gives it
         if count != 1 or not call[].x.dense_host(MEMBER_F64):
             raise Error("member ABI: the " + _name(slot) + " dual_gap_ block is 1 host float64 word")
-        slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[0]]
+        slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
         return
     if block == XL_MEMBER_BLOCK_CV_ALPHAS or block == XL_MEMBER_BLOCK_CRITERION:
         # lane w550-a3: LarsCV / LassoLarsCV cv_alphas_, LassoLarsIC criterion_: host float64 words, as `_export` gives
@@ -3528,9 +3528,9 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         # RIDGE_LOO_PREDICT (lane w708a): the predictions, then the A mean errors, which say the alphas that have them
         var tail = grid if loo_word == RIDGE_LOO_PREDICT else 0
         loo = List[Float32](length=count + tail, fill=0.0)
-        unsafe_memcpy(dest=loo.unsafe_ptr(), src=result.unsafe_ptr() + head + 3 + grid, count=count)
+        unsafe_memcpy(dest=loo.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(head).unsafe_offset(3).unsafe_offset(grid), count=count)
         if tail > 0:
-            unsafe_memcpy(dest=loo.unsafe_ptr() + count, src=result.unsafe_ptr() + head + 2, count=tail)
+            unsafe_memcpy(dest=loo.unsafe_ptr().unsafe_offset(count), src=result.unsafe_ptr().unsafe_offset(head).unsafe_offset(2), count=tail)
     if cap > 0:
         score = Float64(result[head + 1])  # 1: max_iter cut a target
     var record = List[Float32](length=head, fill=0.0)
@@ -3602,8 +3602,8 @@ def _stratified_sides(codes: Int, n: Int, k: Int, folds: Int) raises -> MselSide
     var src = _I32P(unsafe_from_address=codes)
     var counts = List[Int](length=max(k, 1), fill=0)
     for i in range(n):  # the codes as the fold body's float32 labels, and the class counts (index bookkeeping)
-        words[i] = Float32(src[i])
-        var c = Int(src[i])
+        words[i] = Float32(src[unsafe_offset=i])
+        var c = Int(src[unsafe_offset=i])
         if c >= 0 and c < k:
             counts[c] += 1
     # scikit-learn's StratifiedKFold refusal: every class smaller than the fold count
@@ -3784,7 +3784,7 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     if n > 0:
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
         if weighted:
-            unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=weights.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=joined.unsafe_ptr().unsafe_offset(n), src=weights.unsafe_ptr(), count=n)
     var sides = MselSides()
     var words: XlSplitWords
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
@@ -4039,17 +4039,17 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var base = Int(parts.unsafe_ptr())
     _codes_f32(call[].y.data, base, n)
     if explicit:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=ids_at), count=n)
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=ids_at), count=n)
     if role_count > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + 4 * n, src=_F32P(unsafe_from_address=roles_at), count=role_count)
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(4 * n), src=_F32P(unsafe_from_address=roles_at), count=role_count)
     _ = len(ids)
     _ = len(roles)
     if weigh:
         # The fit weights, then the raw weights; with 'balanced' the
         # class-weight step writes the fit weights over the third n words.
         if given:
-            unsafe_memcpy(dest=parts.unsafe_ptr() + 2 * n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
-            unsafe_memcpy(dest=parts.unsafe_ptr() + 3 * n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
+            unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(2 * n), src=_F32P(unsafe_from_address=call[].weights.data), count=n)
+            unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(3 * n), src=_F32P(unsafe_from_address=call[].weights.data), count=n)
         else:
             _fill_f32(base + 4 * 2 * n, 2 * n, 1.0)
     var class_weight = List[Float32](length=k, fill=1.0)
@@ -4105,7 +4105,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     for s in range(folds * nc):  # small-loop(the folds' Cs: their iteration counts)
         slot[].gap[s] = Float64(result[iters_at + s])
     slot[].path = List[Float32](length=folds * nc, fill=0.0)
-    unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + kp * d + kp + 2, count=folds * nc)
+    unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr().unsafe_offset(kp * d).unsafe_offset(kp).unsafe_offset(2), count=folds * nc)
     # coefs_paths_ (lane w520-s1a): per class table k (K' of them: one for two classes), folds x Cs rows of the n_dof
     # coefficients (scikit-learn's n_features + 1 with an intercept, else n_features), from the kept thetas (class k at
     # k (d + 1), its intercept last); one O(folds Cs K' d) copy per fit. use_legacy_attributes=False (lane w708): the
@@ -4460,7 +4460,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: the RidgeClassifier scalars block is 1 host float64 word")
         slot[].fitted = False
-        slot[].scalars = [_F64P(unsafe_from_address=call[].x.data)[0]]
+        slot[].scalars = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif call[].block == XL_MEMBER_BLOCK_CV_RESULTS and _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV:
         # lane w550-a3: RidgeClassifierCV's cv_results_ (n_samples x (targets x alphas), float32 as `_cls_export` gives it)
         _dense(call[].x, "a fitted block", _name(slot))
@@ -4521,7 +4521,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             if not call[].params or call[].param_count < 1:
                 return _capabilities(-1)
             var words = _F64P(unsafe_from_address=call[].params)
-            var named = Int(words[0])
+            var named = Int(words[unsafe_offset=0])
             # RidgeCV takes weights on every cv (lane mf-split5: a weighted
             # integer cv runs the split path over KFold's folds, as the door).
             return _capabilities(named) | _reads_given(named, words, call[].param_count)
@@ -4546,29 +4546,29 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: an x_linear member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         var count = xl_member_param_count(kind)
         if kind == XL_MEMBER_RIDGE_CV and call[].param_count >= 5:
-            count = 5 + Int(words[4])
+            count = 5 + Int(words[unsafe_offset=4])
         if _enetcv(kind) and call[].param_count >= 10:
             # lane w689: + selection and random_state, the last two words (x_linear/xlinear_schema.mojo's finish)
-            count = 10 + Int(words[9]) + (Int(words[7]) if words[8] != 0.0 else 0) + 2
+            count = 10 + Int(words[unsafe_offset=9]) + (Int(words[unsafe_offset=7]) if words[unsafe_offset=8] != 0.0 else 0) + 2
         if kind == XL_MEMBER_LOGISTIC_CV and call[].param_count >= 7:
-            count = 7 + Int(words[6])
+            count = 7 + Int(words[unsafe_offset=6])
         if kind == XL_MEMBER_RIDGE_CLASSIFIER_CV and call[].param_count >= 5:
-            count = 5 + Int(words[4])  # lane w550-a3: the alphas, then the class-weight tail
-        if Float64(kind) != words[0] or count == 0:
+            count = 5 + Int(words[unsafe_offset=4])  # lane w550-a3: the alphas, then the class-weight tail
+        if Float64(kind) != words[unsafe_offset=0] or count == 0:
             raise Error("member ABI: unknown x_linear member kind")
         # RidgeClassifier (and RidgeClassifierCV, lane w550-a3), and LogisticRegressionCV with a dict (word 5 = 2):
         # and a class-weight tail (lane mf-adm3)
         var tailed = (kind == XL_MEMBER_RIDGE_CLASSIFIER or kind == XL_MEMBER_RIDGE_CLASSIFIER_CV
-            or (kind == XL_MEMBER_LOGISTIC_CV and count > 7 and words[5] == 2.0))
+            or (kind == XL_MEMBER_LOGISTIC_CV and count > 7 and words[unsafe_offset=5] == 2.0))
         if tailed and call[].param_count >= count + MEMBER_CW_HEAD:
             count = call[].param_count
         if call[].param_count != count:
             raise Error("member ABI: an x_linear member of kind " + String(kind) + " takes " + String(count)
                 + " parameters")
-        if kind <= 2 and words[3] != 0.0 and words[3] != 1.0:
+        if kind <= 2 and words[unsafe_offset=3] != 0.0 and words[unsafe_offset=3] != 1.0:
             raise Error("member ABI: an x_linear GLM link word is 0 (identity) or 1 (log)")
         var params = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
@@ -4590,7 +4590,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             classes = held[].classes
             targets = held[].outputs
         elif call[].params and call[].param_count >= 1:
-            asked_kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+            asked_kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
             classes = call[].classes
         var op = call[].flags
         if asked_kind >= 0:

@@ -443,7 +443,7 @@ def cross_vendor_port_word(handle: Int) raises -> Int:
     loads). The state's store cell never moves while it lives, so the address stays valid while the state lives. Once
     per loopback lane run (the front's call is core/seam_cross_vendor.mojo `seam_cross_vendor_port_word`)."""
     var slot = cross_vendor_slot(handle)
-    return Int(UnsafePointer(to=slot[].bound_port))
+    return Int(Pointer(to=slot[].bound_port))
 
 
 # ---------------------------------------------------------------- words
@@ -458,7 +458,7 @@ struct _Words(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
@@ -510,17 +510,17 @@ def _feed_fit(slot: CrossSlotPtr, call: _CallPtr) raises:
     # lane wire-core (docs/plans/WIRE_WAVE1_CONTRACT.md A2): the array block is lane NN1's ONE form, the C caller's
     # words in the method's declared order (pointers, ranks, row-major shapes, dtype words), borrowed for the call
     var n = call[].array_count if call[].arrays != 0 else 0
-    var address = _IntP(unsafe_from_address=call[].arrays)[0] if n >= 1 else 0
+    var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0] if n >= 1 else 0
     if address == 0:
         raise _missing("BatchFeed", "batches")
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[0]) if call[].array_ranks != 0 else 0
-    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) & 255 if call[].array_dtypes != 0 else -1
-    if rank != 4 or call[].array_shapes == 0 or _IntP(unsafe_from_address=call[].array_shapes)[0] == 0:
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=0]) if call[].array_ranks != 0 else 0
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=0]) & 255 if call[].array_dtypes != 0 else -1
+    if rank != 4 or call[].array_shapes == 0 or _IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=0] == 0:
         raise Error("ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]")
-    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[0])
+    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=0])
     var dims = List[Int]()
     for i in range(4):  # small-loop(four batch-feed dimensions): steps, shards, batch, length + 1
-        dims.append(_range_int(Float64(Int(shape[i])), 0 if i == 0 else 1, 2147483647, "batch feed dimension"))
+        dims.append(_range_int(Float64(Int(shape[unsafe_offset=i])), 0 if i == 0 else 1, 2147483647, "batch feed dimension"))
     if dtype != MEMBER_I32:
         raise Error("TypeError: parallel input requires exact float32 or int32 buffer dtype")
     var count = dims[0] * dims[1] * dims[2] * dims[3]
@@ -677,7 +677,7 @@ def _hello_read(fd: Int, timeout: Float64, mut head: List[UInt8]) raises -> _Hel
         except:
             hello.vendor = _span_text(at, count, "vendor")
     var listed = transport_header_find(at, count, "shards")
-    if listed[0] < 0 or Int(_U8P(unsafe_from_address=at)[listed[0]]) != 91:
+    if listed[0] < 0 or Int(_U8P(unsafe_from_address=at)[unsafe_offset=listed[0]]) != 91:
         hello.ids_defect = CROSS_DEFECT_IDS
     else:
         try:
@@ -767,7 +767,7 @@ def _coordinator_run(slot: CrossSlotPtr) raises:
         # published with a release (lane leftovers3): the core verify's loopback peer polls it from another thread
         # (core/core_verify.mojo `_peer_port`); one store per run
         Atomic.store[ordering=Ordering.RELEASE](
-            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].bound_port))),
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].bound_port))),
             Int64(bound))
         var head = List[UInt8](length=_HELLO_BYTES, fill=UInt8(0))
         while len(hellos) < c.workers:  # driver-loop: over admitted worker connections

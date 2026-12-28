@@ -119,16 +119,16 @@ trait IPCANativeKernels:
 def _ipca_ids(p: Pointer[Int, ImmUntrackedOrigin], start: Int) -> IPCAStateIds:
     var ids = IPCAStateIds()
     for k in range(5):  # driver-loop: five native state identities
-        ids.values[k] = p[start + k]
+        ids.values[k] = p[unsafe_offset=start + k]
     return ids^
 
 
 def _ipca_write_result(answer: IPCAFitResult, word_address: Int, noise_address: Int):
     var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=word_address)
-    words[0] = answer.count
-    words[1] = Int(answer.kept)
+    words[unsafe_offset=0] = answer.count
+    words[unsafe_offset=1] = Int(answer.kept)
     for k in range(5):  # driver-loop: five native state identities
-        words[2 + k] = answer.state.values[k]
+        words[unsafe_offset=2 + k] = answer.state.values[k]
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=noise_address)[] = answer.noise
 
 
@@ -153,30 +153,30 @@ def ipca_native_dispatch[K: IPCANativeKernels](operation: Int,
                 raise Error("IncrementalPCA native ABI: fit requires 9 addresses and 5 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[7] == 0 or a[8] == 0:
+            if a[unsafe_offset=7] == 0 or a[unsafe_offset=8] == 0:
                 raise Error("IncrementalPCA native ABI: missing fit output spans")
-            var answer = K.fit(IPCAFitRequest(a[0], p[0], p[1], p[2], p[3],
-                IPCAOutputs(a[1], a[2], a[3], a[4], a[5], a[6]), p[4] != 0))
-            _ipca_write_result(answer, a[7], a[8])
+            var answer = K.fit(IPCAFitRequest(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
+                IPCAOutputs(a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6]), p[unsafe_offset=4] != 0))
+            _ipca_write_result(answer, a[unsafe_offset=7], a[unsafe_offset=8])
         elif operation == IPCA_PARTIAL:
             if na != 13 or np != 13 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("IncrementalPCA native ABI: partial requires 13 addresses and 13 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[11] == 0 or a[12] == 0:
+            if a[unsafe_offset=11] == 0 or a[unsafe_offset=12] == 0:
                 raise Error("IncrementalPCA native ABI: missing partial output spans")
-            var answer = K.partial(IPCAPartialRequest(a[0], p[0], p[1], p[2], p[3], p[4], p[5],
-                IPCAPrevious(a[1], a[2], a[3], a[4]), IPCAOutputs(a[5], a[6], a[7], a[8], a[9], a[10]),
-                p[6] != 0, _ipca_ids(p, 8), p[7] != 0))
-            _ipca_write_result(answer, a[11], a[12])
+            var answer = K.partial(IPCAPartialRequest(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5],
+                IPCAPrevious(a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4]), IPCAOutputs(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], a[unsafe_offset=10]),
+                p[unsafe_offset=6] != 0, _ipca_ids(p, 8), p[unsafe_offset=7] != 0))
+            _ipca_write_result(answer, a[unsafe_offset=11], a[unsafe_offset=12])
         elif operation == IPCA_QUERY:
             if na != 5 or np != 11 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("IncrementalPCA native ABI: query requires 5 addresses and 11 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            K.query(IPCAQueryRequest(a[0], p[0], p[1], p[2], a[1], a[2], a[3], a[4],
-                p[3] != 0, p[4] != 0, p[5] != 0, _ipca_ids(p, 6)))
-            value = p[0]
+            K.query(IPCAQueryRequest(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, _ipca_ids(p, 6)))
+            value = p[unsafe_offset=0]
         elif operation == IPCA_PREPARE:
             if na != 1 or np != 1 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("IncrementalPCA native ABI: prepare requires an address and count")

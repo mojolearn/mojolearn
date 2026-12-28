@@ -1246,7 +1246,7 @@ struct EtHostMonoTree(Movable):
         var left = Int(tree.sparsetree[node].left_child_id)
         if left < 0:
             return
-        var b = mono_child_bounds(self.cst[Int(colid)], self.bounds[2 * node], self.bounds[2 * node + 1], middle)
+        var b = mono_child_bounds(self.cst[unsafe_offset=Int(colid)], self.bounds[2 * node], self.bounds[2 * node + 1], middle)
         while len(self.bounds) < 2 * (left + 2):  # small-loop(the four new words)
             self.bounds.append(Float32(0.0))
         for w in range(4):  # small-loop(two children, two bounds)
@@ -1518,7 +1518,7 @@ def _exact_node_split[MONO: Bool = False](
                 dataset, labels_q, item, colids[ci], n_acc, is_classification,
                 criterion, min_samples_leaf, seed, tree_id, row_w_addr,
                 min_weight_units, n_out, stride, tscales_addr,
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_addr)[Int(colids[ci])],
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_addr)[unsafe_offset=Int(colids[ci])],
                 mono_lower, mono_upper, mono_scale,
             )
             _ = acc.update(held, SPLIT_SAB_NONE, tie_salt)
@@ -3126,18 +3126,18 @@ def et_code_threshold_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
-    var col = Int(c[i])
+    var col = Int(c[unsafe_offset=i])
     if col < 0:
         return
-    var t = et_snap_code(quant + col * ET_BINS, nbins[col], q[i])
+    var t = et_snap_code(quant.unsafe_offset(col * ET_BINS), nbins[unsafe_offset=col], q[unsafe_offset=i])
     if t < 0:
         t = 0
     # The top code also holds every value above the sampled maximum
     # (`lower_bound_aspace` clamps), so `code <= top` is "every row": +inf.
-    if t >= Int(nbins[col]) - 1:
-        q[i] = Float32.MAX
+    if t >= Int(nbins[unsafe_offset=col]) - 1:
+        q[unsafe_offset=i] = Float32.MAX
         return
-    q[i] = quant[col * ET_BINS + t]
+    q[unsafe_offset=i] = quant[unsafe_offset=col * ET_BINS + t]
 
 
 def et_bin_rows_kernel(
@@ -3152,21 +3152,21 @@ def et_bin_rows_kernel(
     borders, clamped to the top code (RandomForest's `bin_dataset_kernel`,
     wider codes)."""
     var col = Int(block_idx.y)
-    var nb = nbins[col]
-    var qc = quant + col * ET_BINS
+    var nb = nbins[unsafe_offset=col]
+    var qc = quant.unsafe_offset(col * ET_BINS)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_rows):
         return
-    var v = data[col * Int(n_rows) + i]
+    var v = data[unsafe_offset=col * Int(n_rows) + i]
     var lo = Int32(0)
     var hi = nb - 1
     while lo < hi:
         var mid = (lo + hi) // 2
-        if qc[Int(mid)] >= v:
+        if qc[unsafe_offset=Int(mid)] >= v:
             hi = mid
         else:
             lo = mid + 1
-    codes[i * Int(n_cols) + col] = Scalar[ET_CODE](Int(lo))
+    codes[unsafe_offset=i * Int(n_cols) + col] = Scalar[ET_CODE](Int(lo))
 
 
 @fieldwise_init
@@ -3833,7 +3833,7 @@ def upload_dataset_codes_i32(
             bad_code = h_bad.unsafe_ptr()[unsafe_offset=0]
             _ = src^
         else:
-            bad_code = codes[bad]
+            bad_code = codes[unsafe_offset=bad]
     _ = ids^
     _ = h_ids^
     _ = d_bad^
@@ -3930,7 +3930,7 @@ def upload_dataset_codes_multi(
     if bad < words:
         var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_addr)
         raise Error(
-            "class code " + String(codes[bad]) + " at row " + String(bad // Int(n_outputs)) + ", output "
+            "class code " + String(codes[unsafe_offset=bad]) + " at row " + String(bad // Int(n_outputs)) + ", output "
             + String(bad % Int(n_outputs)) + " is outside [0, " + String(stride) + "). The device score kernel "
             + "would index its shared accumulator out of bounds; refused by name."
         )
@@ -5263,8 +5263,8 @@ def _stage_upload_if_changed[
         if seen_before and live >= 0 and live < n:
             if live == 0:
                 return
-            var lb = sp.bitcast[UInt8]()
-            var lh = hp.bitcast[UInt8]()
+            var lb = sp.unsafe_bitcast[UInt8]()
+            var lh = hp.unsafe_bitcast[UInt8]()
             var bytes = live * size_of[Scalar[dt]]()
             if True:
                 var same_live = True
@@ -5294,8 +5294,8 @@ def _stage_upload_if_changed[
         # DEVIATION 2488: full-capacity byte equality, 16 bytes at a time.
         # TOMBSTONE: MOJOLEARN_ET_SCALAR_STAGE_COMPARE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
         # Restore: git apply experiments/removed/MOJOLEARN_ET_SCALAR_STAGE_COMPARE.expdel2-40-trees.patch
-        var sb = sp.bitcast[UInt8]()
-        var hb = hp.bitcast[UInt8]()
+        var sb = sp.unsafe_bitcast[UInt8]()
+        var hb = hp.unsafe_bitcast[UInt8]()
         var count = n * size_of[Scalar[dt]]()
         var i = 0
         while i + 16 <= count:
@@ -5682,7 +5682,7 @@ def _et_take_leaf_units(
     for s in range(g):  # driver-loop: over the group's tree slots, one block copy each
         var n_s = len(trees_out[first_out + s].sparsetree)
         var units = List[Int32](length=n_s, fill=Int32(0))
-        unsafe_memcpy(dest=units.unsafe_ptr(), src=up + base, count=n_s)
+        unsafe_memcpy(dest=units.unsafe_ptr(), src=up.unsafe_offset(base), count=n_s)
         trees_out[first_out + s].leaf_units = units^
         trees_out[first_out + s].weight_scale = weight_scale  # (lane w520-s4a) the units' scale (tree_)
         base += n_s
@@ -5739,7 +5739,7 @@ def _et_take_target_moments(
         ref tree = trees_out[first_out + s]
         var words = len(tree.sparsetree) * width
         var moments = List[Int64](length=words, fill=Int64(0))
-        unsafe_memcpy(dest=moments.unsafe_ptr(), src=mp + base, count=words)
+        unsafe_memcpy(dest=moments.unsafe_ptr(), src=mp.unsafe_offset(base), count=words)
         tree.leaf_moments = moments^
         tree.target_scales = target_scales.copy()
         base += words
@@ -7212,7 +7212,7 @@ def et_bf_expand_kernel(
         b_items, b_slot, b_gpos, g_in, node_cap, max_depth,
         min_samples_split, max_leaves, max_leaf_nodes, bf_sabotage,
         # unread without MONO
-        hdr.bitcast[Float32](), hdr,
+        hdr.unsafe_bitcast[Float32](), hdr,
     )
 
 
@@ -7506,7 +7506,7 @@ struct EtDeviceLoop(Movable):
         ctx.synchronize()
         unsafe_memcpy(
             dest=h_tree.unsafe_ptr(),
-            src=tree_ids.unsafe_ptr() + first,
+            src=tree_ids.unsafe_ptr().unsafe_offset(first),
             count=self.g,
         )
         ctx.enqueue_copy(dst_buf=self.slot_tree, src_ptr=h_tree.unsafe_ptr())
@@ -7924,11 +7924,11 @@ struct EtDeviceLoop(Movable):
                 length=n_s,
                 fill=SparseTreeNode[DType.float32].CreateLeafNode(Int32(0)),
             )
-            unsafe_memcpy(dest=nodes.unsafe_ptr(), src=np + base, count=n_s)
+            unsafe_memcpy(dest=nodes.unsafe_ptr(), src=np.unsafe_offset(base), count=n_s)
             var leaves = List[Float32](length=n_s * k_out, fill=Float32(0.0))
             unsafe_memcpy(
                 dest=leaves.unsafe_ptr(),
-                src=lp + base * k_out,
+                src=lp.unsafe_offset(base * k_out),
                 count=n_s * k_out,
             )
             trees_out.append(
@@ -8645,12 +8645,12 @@ def _et_host_upload_nodes(
     for s in range(len(queues)):  # driver-loop: over the group's tree slots, two block copies each
         var n_s = len(queues[s].tree.sparsetree)
         unsafe_memcpy(
-            dest=np + base,
+            dest=np.unsafe_offset(base),
             src=queues[s].tree.sparsetree.unsafe_ptr(),
             count=n_s,
         )
         unsafe_memcpy(
-            dest=rp + base,
+            dest=rp.unsafe_offset(base),
             src=queues[s].node_instances.unsafe_ptr(),
             count=n_s,
         )
@@ -8687,7 +8687,7 @@ def _et_host_download_trees(
         var n_s = len(tree.sparsetree)
         var leaves = List[Float32](length=n_s * k_out, fill=Float32(0.0))
         unsafe_memcpy(
-            dest=leaves.unsafe_ptr(), src=lv + base * k_out, count=n_s * k_out
+            dest=leaves.unsafe_ptr(), src=lv.unsafe_offset(base * k_out), count=n_s * k_out
         )
         tree.vector_leaf = leaves^
         trees_out.append(tree^)

@@ -355,24 +355,24 @@ def marker_pvalues_rows(arena: Int, scores_at: Int, dof_at: Int, rows: List[Int]
         var hi = min(total, lo + _TAIL_CHUNK)
         for u in range(lo, hi):  # driver-loop: over one chunk of (row, gene) results (the tested units)
             var r = u // d
-            var t = rows_at[r] * d + (u - r * d)
-            var s = Float64(words[scores_at + t])
+            var t = rows_at[unsafe_offset=r] * d + (u - r * d)
+            var s = Float64(words[unsafe_offset=scores_at + t])
             var pt: Float64
             if wilcoxon:
                 pt = normal_p(s, TAIL_TWO_SIDED)
             else:
-                var df = Float64(words[dof_at + t])
+                var df = Float64(words[unsafe_offset=dof_at + t])
                 pt = student_p(s, df, TAIL_TWO_SIDED) if df > 0.0 else 1.0
             # Scanpy sets a NaN p-value (a NaN score) to 1 before the correction
-            pv[t] = pt if pt == pt else 1.0
+            pv[unsafe_offset=t] = pt if pt == pt else 1.0
 
     # (the cells counted at x_prep/stats_tests_run.mojo THE TAILS' WORK: the normal tail, or Student's)
     host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK, (2048 if wilcoxon else 32768) * total)
     var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
 
     def row(i: Int) {imm d, imm method, imm pv, imm adj, imm rows_at}:
-        var j = rows_at[i]
-        padjust_set(pv + j * d, 1, d, method, 1.0, adj + j * d, 1, False, False, adj, 0)
+        var j = rows_at[unsafe_offset=i]
+        padjust_set(pv.unsafe_offset(j * d), 1, d, method, 1.0, adj.unsafe_offset(j * d), 1, False, False, adj, 0)
 
     # a gene of a row: its share of the row's sort and of a bisection, one binary64 product, one division and a comparison
     host_parallelize(row, nr, 512 * nr * d)
@@ -398,7 +398,7 @@ def marker_compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List
             for i in range(kept):  # small-loop(rows: the kept result rows)
                 var src = (b * rows + keep[i]) * cols
                 var dst = (b * kept + i) * width
-                unsafe_memcpy(dest=scratch.unsafe_ptr() + dst, src=w + src, count=width)
+                unsafe_memcpy(dest=scratch.unsafe_ptr().unsafe_offset(dst), src=w.unsafe_offset(src), count=width)
         unsafe_memcpy(dest=w, src=scratch.unsafe_ptr(), count=blocks * kept * width)
         _ = len(scratch)
         return
@@ -409,7 +409,7 @@ def marker_compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List
             if src == dst:
                 continue
             if src - dst >= width:
-                unsafe_memcpy(dest=w + dst, src=w + src, count=width)
+                unsafe_memcpy(dest=w.unsafe_offset(dst), src=w.unsafe_offset(src), count=width)
             else:
                 for c in range(width):  # small-loop(an overlapping row's words, a forward move)
                     w.unsafe_store(dst + c, w.unsafe_load(src + c))

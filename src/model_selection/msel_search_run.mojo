@@ -645,9 +645,9 @@ def _gather_words(src: Int, rows: Int, count: Int, width: Int, dst: Int):
     var r = _I32P(unsafe_from_address=rows)
     var d = _I32P(unsafe_from_address=dst)
     for i in range(count):
-        var at = Int(r[i]) * width
+        var at = Int(r[unsafe_offset=i]) * width
         for c in range(width):
-            d[i * width + c] = s[at + c]
+            d[unsafe_offset=i * width + c] = s[unsafe_offset=at + c]
 
 
 def _rows_all_finite(x: Int, rows: Int, count: Int, width: Int) -> Bool:
@@ -658,9 +658,9 @@ def _rows_all_finite(x: Int, rows: Int, count: Int, width: Int) -> Bool:
     var words = _I32P(unsafe_from_address=x)
     var r = _I32P(unsafe_from_address=rows)
     for i in range(count):
-        var at = Int(r[i]) * width
+        var at = Int(r[unsafe_offset=i]) * width
         for c in range(width):
-            if (Int(words[at + c]) & 0x7F800000) == 0x7F800000:
+            if (Int(words[unsafe_offset=at + c]) & 0x7F800000) == 0x7F800000:
                 return False
     return True
 
@@ -721,9 +721,9 @@ def _offered(member: MemberRef, op: Int, mut call: MemberCall, side: _Side) rais
     finally:
         var offered_y = call.y_pin != 0
         if member_pin_settle(call) != 0:
-            _U8P(unsafe_from_address=side.took)[0] = UInt8(1)
+            _U8P(unsafe_from_address=side.took)[unsafe_offset=0] = UInt8(1)
         if offered_y and member_y_pin_settle(call) != 0 and side.y_took != 0:
-            _U8P(unsafe_from_address=side.y_took)[0] = UInt8(1)
+            _U8P(unsafe_from_address=side.y_took)[unsafe_offset=0] = UInt8(1)
 
 
 def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_cols: Int,
@@ -785,23 +785,23 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
         if dtype == MEMBER_F64:
             var p64 = _F64P(unsafe_from_address=dst)
             for i in range(words):  # driver-loop: over the side's probabilities (their logs, float64)
-                p64[i] = _log_word(p64[i], MEMBER_F64)
+                p64[unsafe_offset=i] = _log_word(p64[unsafe_offset=i], MEMBER_F64)
         else:
             var p32 = _F32P(unsafe_from_address=dst)
             for i in range(words):  # driver-loop: over the side's probabilities (their logs, float32)
-                p32[i] = Float32(_log_word(Float64(p32[i]), MEMBER_F32))
+                p32[unsafe_offset=i] = Float32(_log_word(Float64(p32[unsafe_offset=i]), MEMBER_F32))
     if not narrow:
         return width
     if dtype == MEMBER_I64:
         var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
         var narrow = _I32P(unsafe_from_address=dst)
         for i in range(words):  # ascending: word i is read (8 bytes at 8i) before any later write reaches it
-            narrow[i] = Int32(wide[i])
+            narrow[unsafe_offset=i] = Int32(wide[unsafe_offset=i])
     elif dtype == MEMBER_F64:
         var wide = _F64P(unsafe_from_address=dst)
         var narrow = _F32P(unsafe_from_address=dst)
         for i in range(words):  # ascending: word i is read (8 bytes at 8i) before any later write reaches it
-            narrow[i] = Float32(wide[i])
+            narrow[unsafe_offset=i] = Float32(wide[unsafe_offset=i])
     return width
 
 
@@ -813,7 +813,7 @@ def _held_words(label_words: List[String], held: Int, held_n: Int) -> String:
     for j in range(held_n):  # small-loop(the fold's held classes)
         if j > 0:
             shown += " "
-        var c = Int(h[j])
+        var c = Int(h[unsafe_offset=j])
         if c < len(label_words):
             shown += label_words[c]
         else:
@@ -899,7 +899,7 @@ def _fold_truth_checks(label_words: List[String], row: MselScorer, truth: Int, c
     var t = _I32P(unsafe_from_address=truth)
     var present = 0
     for i in range(count):  # driver-loop: over the side's true codes (the labels it holds)
-        var c = Int(t[i])
+        var c = Int(t[unsafe_offset=i])
         if c >= 0 and c < classes and not seen[c]:
             seen[c] = True
             present += 1
@@ -960,7 +960,7 @@ def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[Str
     if positive >= 0 or positive == SCORER_POSITIVE_ABSENT or positive == SCORER_POSITIVE_KIND:
         var at = -1
         for j in range(held_n):  # small-loop(the fold's held classes)
-            if Int(h[j]) == positive:
+            if Int(h[unsafe_offset=j]) == positive:
                 at = j
         # `_get_response_values` checks pos_label for a BINARY estimator only
         # (`type_of_target(classes) == "binary"`: at most two held classes).
@@ -982,13 +982,13 @@ def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[Str
                             + "), but need classifier with two classes.")
             column = List[Float32](length=max(count, 1), fill=0.0)
             for i in range(count):  # native data loop (one host task's side: the positive's probability column)
-                column[i] = src[cols * i + pos_col]
+                column[i] = src[unsafe_offset=cols * i + pos_col]
             view = Int(column.unsafe_ptr())
             view_cols = 1
         elif pos_col == 0 and cols == 1:
             column = List[Float32](length=max(count, 1), fill=0.0)
             for i in range(count):  # native data loop (one host task's side: the decision of the first class)
-                column[i] = -src[i]
+                column[i] = -src[unsafe_offset=i]
             view = Int(column.unsafe_ptr())
     if msel_scorer_ap(row) or msel_scorer_brier(row):
         _fold_truth_checks(label_words, row, truth, count, classes, view_cols, positive)
@@ -999,7 +999,7 @@ def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[Str
         var seen = List[Int32](length=max(classes, 1), fill=Int32(-1))
         var t = _I32P(unsafe_from_address=truth)
         for i in range(count):  # driver-loop: over the side's true codes (the labels it holds)
-            var c = Int(t[i])
+            var c = Int(t[unsafe_offset=i])
             if c >= 0 and c < classes:
                 seen[c] = Int32(0)
         label_count = 0
@@ -1009,7 +1009,7 @@ def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[Str
                 label_count += 1
         ranked = List[Int32](length=max(count, 1), fill=Int32(0))
         for i in range(count):  # driver-loop: over the side's true codes (their ranks)
-            var c = Int(t[i])
+            var c = Int(t[unsafe_offset=i])
             ranked[i] = seen[c] if (c >= 0 and c < classes) else Int32(c)
         labels_at = Int(ranked.unsafe_ptr())
         var predicted = 2 if view_cols == 1 else view_cols
@@ -1084,10 +1084,10 @@ def _scorer_side(route: MetricRoute, cluster: EntryRef, label_words: List[String
         var src = _F32P(unsafe_from_address=response)
         if negate:
             for i in range(count):  # native data loop (one host task's side: the decision of the first class)
-                column[i] = -src[i]
+                column[i] = -src[unsafe_offset=i]
         else:
             for i in range(count):  # native data loop (one host task's side: one column of the probabilities)
-                column[i] = src[2 * i + pick]
+                column[i] = src[unsafe_offset=2 * i + pick]
         var value = seam_msel_scorer_value(route, cluster, label_words, row, truth, Int(column.unsafe_ptr()), count,
                                            classes, 1, positive, notices)
         _ = len(column)  # read by the program above
@@ -1134,7 +1134,7 @@ def _note_kept(plan: MselSearchPlan):
     """A candidate's cache took X's reference: the caller's `pin_kept`
     (THE PIN RULE)."""
     if plan.kept_at != 0:
-        _IntP(unsafe_from_address=plan.kept_at)[0] = plan.pin
+        _IntP(unsafe_from_address=plan.kept_at)[unsafe_offset=0] = plan.pin
 
 
 def msel_rows_copied(rows: Int, count: Int) -> List[Int32]:
@@ -1149,7 +1149,7 @@ def _note_y_kept(plan: MselSearchPlan):
     """A candidate's cache took y's reference: the caller's `y_pin_kept`
     (THE PER-INPUT PINS)."""
     if plan.y_kept_at != 0:
-        _IntP(unsafe_from_address=plan.y_kept_at)[0] = 1
+        _IntP(unsafe_from_address=plan.y_kept_at)[unsafe_offset=0] = 1
 
 
 def _same_rows(a: Int, b: Int, count: Int) -> Bool:
@@ -1160,7 +1160,7 @@ def _same_rows(a: Int, b: Int, count: Int) -> Bool:
     var p = _I32P(unsafe_from_address=a)
     var q = _I32P(unsafe_from_address=b)
     for i in range(count):  # native data loop (two row lists; stops at the first difference)
-        if p[i] != q[i]:
+        if p[unsafe_offset=i] != q[unsafe_offset=i]:
             return False
     return True
 
@@ -1182,12 +1182,12 @@ def _word_at(src: Int, i: Int, dtype: Int) -> Float64:
     """Word `i` of a member response written in its own element type (int
     codes and float32 values exact in float64)."""
     if dtype == MEMBER_I64:
-        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
     if dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=src)[i])
+        return Float64(_I32P(unsafe_from_address=src)[unsafe_offset=i])
     if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=src)[i]
-    return Float64(_F32P(unsafe_from_address=src)[i])
+        return _F64P(unsafe_from_address=src)[unsafe_offset=i]
+    return Float64(_F32P(unsafe_from_address=src)[unsafe_offset=i])
 
 
 @always_inline
@@ -1255,24 +1255,24 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
     var di = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     var df = _F64P(unsafe_from_address=dst)
     for i in range(count):  # native data loop (one host task's side: each written once, at its own row)
-        var at = Int(r[i]) * width
+        var at = Int(r[unsafe_offset=i]) * width
         if not whole and op != MEMBER_OP_PREDICT:
             for c in range(width):
-                df[at + c] = fill
+                df[unsafe_offset=at + c] = fill
         for c in range(place):
             var value = _word_at(src, i * cols + c, src_dtype)
             var to = c
             if not whole:
                 if op == MEMBER_OP_PREDICT:
-                    value = Float64(h[Int(value)])
+                    value = Float64(h[unsafe_offset=Int(value)])
                 else:
-                    to = Int(h[c])
+                    to = Int(h[unsafe_offset=c])
             if log_words:
                 value = _log_word(value, src_dtype)
             if wide:
-                di[at + to] = Int64(value)
+                di[unsafe_offset=at + to] = Int64(value)
             else:
-                df[at + to] = value
+                df[unsafe_offset=at + to] = value
 
 
 def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, column: Int) -> List[Int32]:
@@ -1285,7 +1285,7 @@ def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, colum
     var r = _I32P(unsafe_from_address=rows)
     var found = 0
     for i in range(count):  # native input marshaling: one host task's fold (it stops when every class is seen)
-        var c = Int(y[Int(r[i]) * width + column])
+        var c = Int(y[unsafe_offset=Int(r[unsafe_offset=i]) * width + column])
         if c >= 0 and c < k and seen[c] == UInt8(0):
             seen[c] = UInt8(1)
             found += 1
@@ -1303,7 +1303,7 @@ def _holds_no_class(codes: Int, rows: Int, count: Int, width: Int, column: Int) 
     var y = _I32P(unsafe_from_address=codes)
     var r = _I32P(unsafe_from_address=rows)
     for i in range(count):  # native input marshaling: one host task's fold
-        if y[Int(r[i]) * width + column] < Int32(0):
+        if y[unsafe_offset=Int(r[unsafe_offset=i]) * width + column] < Int32(0):
             return True
     return False
 
@@ -1336,13 +1336,13 @@ def msel_fold_classes(codes: Int, ks: List[Int], tr_at: List[Int], tr_n: List[In
 
     def _mark(u: Int) {imm codes, imm width, imm marks, imm held_at, imm none_at, imm ks_at, imm rows_at, imm counts_at}:
         # One fold and output per task: its own list and mark only.
-        var rows = _IntP(unsafe_from_address=rows_at)[u // width]
-        var count = _IntP(unsafe_from_address=counts_at)[u // width]
+        var rows = _IntP(unsafe_from_address=rows_at)[unsafe_offset=u // width]
+        var count = _IntP(unsafe_from_address=counts_at)[unsafe_offset=u // width]
         var j = u % width
-        MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[u] = _held_codes_col(
-            codes, rows, count, _IntP(unsafe_from_address=ks_at)[j], width, j)
+        MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[unsafe_offset=u] = _held_codes_col(
+            codes, rows, count, _IntP(unsafe_from_address=ks_at)[unsafe_offset=j], width, j)
         if marks and _holds_no_class(codes, rows, count, width, j):
-            _U8P(unsafe_from_address=none_at)[u] = UInt8(1)
+            _U8P(unsafe_from_address=none_at)[unsafe_offset=u] = UInt8(1)
 
     host_parallelize(_mark, units, (4 if marks else 2) * units * most)
     unlabelled = List[Bool](capacity=units)
@@ -1394,18 +1394,18 @@ def _fold_recoded(codes: Int, n: Int, ks: List[Int], tr_at: List[Int], tr_n: Lis
     def _recode(i: Int) {imm codes, imm width, imm most, imm cells, imm block_at, imm tables_at, imm lacking_at, imm rows_at,
                          imm counts_at}:
         # One lacking fold per task: its own part of the block only.
-        var f = _IntP(unsafe_from_address=lacking_at)[i]
-        var rows = _I32P(unsafe_from_address=_IntP(unsafe_from_address=rows_at)[f])
-        var count = _IntP(unsafe_from_address=counts_at)[f]
+        var f = _IntP(unsafe_from_address=lacking_at)[unsafe_offset=i]
+        var rows = _I32P(unsafe_from_address=_IntP(unsafe_from_address=rows_at)[unsafe_offset=f])
+        var count = _IntP(unsafe_from_address=counts_at)[unsafe_offset=f]
         var src = _I32P(unsafe_from_address=codes)
         var into = _I32P(unsafe_from_address=block_at + 4 * i * cells)
         for e in range(cells):  # native input marshaling: the fold's part cleared
-            into[e] = Int32(0)
+            into[unsafe_offset=e] = Int32(0)
         for j in range(width):  # small-loop(the outputs)
             var to = _I32P(unsafe_from_address=tables_at + 4 * (i * width + j) * (most + 1))
             for r in range(count):  # native input marshaling: the fold's train rows, output j's codes
-                var e = Int(rows[r]) * width + j
-                into[e] = to[Int(src[e]) + 1]
+                var e = Int(rows[unsafe_offset=r]) * width + j
+                into[unsafe_offset=e] = to[unsafe_offset=Int(src[unsafe_offset=e]) + 1]
 
     host_parallelize(_recode, len(lacking), 4 * len(lacking) * cells)
     _ = len(tables)  # read through their addresses by the tasks
@@ -1450,18 +1450,18 @@ def _map_multi_codes(buffer: Int, dtype: Int, count: Int, outputs: Int, held_at:
     estimator predicts its own labels."""
     var lists = MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)
     for j in range(outputs):  # small-loop(the outputs)
-        var h = Int(lists[f * outputs + j].unsafe_ptr())
-        var m = len(lists[f * outputs + j])
+        var h = Int(lists[unsafe_offset=f * outputs + j].unsafe_ptr())
+        var m = len(lists[unsafe_offset=f * outputs + j])
         if m == 0:
             continue
         var held = _I32P(unsafe_from_address=h)
         for i in range(count):  # native data loop (one host task's side: output j's code)
             if dtype == MEMBER_I64:
                 var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=buffer)
-                w[i * outputs + j] = Int64(held[Int(w[i * outputs + j])])
+                w[unsafe_offset=i * outputs + j] = Int64(held[unsafe_offset=Int(w[unsafe_offset=i * outputs + j])])
             else:
                 var w = _I32P(unsafe_from_address=buffer)
-                w[i * outputs + j] = held[Int(w[i * outputs + j])]
+                w[unsafe_offset=i * outputs + j] = held[unsafe_offset=Int(w[unsafe_offset=i * outputs + j])]
 
 
 def _place_multi_proba(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, dsts: Int, outputs: Int,
@@ -1485,27 +1485,27 @@ def _place_multi_proba(src: Int, src_dtype: Int, cols: Int, count: Int, rows: In
     var lists = MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)
     var total = 0
     for j in range(outputs):  # small-loop(the outputs: the member's columns of each)
-        var m = len(lists[f * outputs + j]) if held_at != 0 else 0
-        total += m if m > 0 else counts[j]
+        var m = len(lists[unsafe_offset=f * outputs + j]) if held_at != 0 else 0
+        total += m if m > 0 else counts[unsafe_offset=j]
     if total != cols:
         raise Error("member ABI: a multi-output fold member answered " + String(cols) + " probability columns for "
                     + String(total) + " held")
     var offset = 0
     for j in range(outputs):  # small-loop(the outputs: one result block each)
-        var k = counts[j]
-        var m = len(lists[f * outputs + j]) if held_at != 0 else 0
+        var k = counts[unsafe_offset=j]
+        var m = len(lists[unsafe_offset=f * outputs + j]) if held_at != 0 else 0
         var width = m if m > 0 else k
-        var held = _I32P(unsafe_from_address=Int(lists[f * outputs + j].unsafe_ptr()) if m > 0 else 0)
-        var df = _F64P(unsafe_from_address=addresses[j])
+        var held = _I32P(unsafe_from_address=Int(lists[unsafe_offset=f * outputs + j].unsafe_ptr()) if m > 0 else 0)
+        var df = _F64P(unsafe_from_address=addresses[unsafe_offset=j])
         for i in range(count):  # native data loop (one host task's side: each written once, at its own row)
-            var at = Int(r[i]) * k
+            var at = Int(r[unsafe_offset=i]) * k
             if m > 0:
                 for c in range(k):
-                    df[at + c] = _lowest(src_dtype) if log_words else 0.0
+                    df[unsafe_offset=at + c] = _lowest(src_dtype) if log_words else 0.0
             for c in range(width):
-                var to = Int(held[c]) if m > 0 else c
+                var to = Int(held[unsafe_offset=c]) if m > 0 else c
                 var value = _word_at(src, i * cols + offset + c, src_dtype)
-                df[at + to] = _log_word(value, src_dtype) if log_words else value
+                df[unsafe_offset=at + to] = _log_word(value, src_dtype) if log_words else value
         offset += width
 
 
@@ -1523,11 +1523,11 @@ def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: I
     var ix = _I32P(unsafe_from_address=side.index)
     var hits = 0
     for i in range(count):  # native data loop (one host task's side: all outputs equal)
-        var row = Int(ix[i]) if side.index != 0 else i
+        var row = Int(ix[unsafe_offset=i]) if side.index != 0 else i
         var src = _I32P(unsafe_from_address=side.y if side.index == 0 else side.base_y)
         var equal = True
         for j in range(outputs):
-            if buffer[i * outputs + j] != src[row * outputs + j]:
+            if buffer[i * outputs + j] != src[unsafe_offset=row * outputs + j]:
                 equal = False
         if equal:
             hits += 1
@@ -1542,11 +1542,11 @@ def _run_start(rows: Int, count: Int) -> Int:
     if count <= 0:
         return -1
     var r = _I32P(unsafe_from_address=rows)
-    var first = Int(r[0])
-    if Int(r[count - 1]) - first != count - 1:
+    var first = Int(r[unsafe_offset=0])
+    if Int(r[unsafe_offset=count - 1]) - first != count - 1:
         return -1
     for i in range(1, count):  # native data loop (one host task's side; stops at the first gap)
-        if Int(r[i]) != first + i:
+        if Int(r[unsafe_offset=i]) != first + i:
             return -1
     return first
 
@@ -2077,10 +2077,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                            imm side_bad_at}:
             var f = t // 2
             var train = t % 2 == 1
-            var rows = _IntP(unsafe_from_address=scan_tr_at if train else scan_te_at)[f]
-            var count = _IntP(unsafe_from_address=scan_tr_n if train else scan_te_n)[f]
+            var rows = _IntP(unsafe_from_address=scan_tr_at if train else scan_te_at)[unsafe_offset=f]
+            var count = _IntP(unsafe_from_address=scan_tr_n if train else scan_te_n)[unsafe_offset=f]
             if not _rows_all_finite(scan_x, rows, count, d):
-                _U8P(unsafe_from_address=side_bad_at)[t] = UInt8(1)
+                _U8P(unsafe_from_address=side_bad_at)[unsafe_offset=t] = UInt8(1)
 
         host_parallelize(_scan, used * 2, 2 * used * n * d)  # the two sides of a fold hold n rows of d words
         _ = len(tr_at)  # read through their addresses by the tasks above
@@ -2105,8 +2105,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var side_count_at0 = Int(side_count.unsafe_ptr())
 
     def _starts(s: Int) {imm side_rows_at0, imm side_count_at0, imm side_start_at}:
-        _IntP(unsafe_from_address=side_start_at)[s] = _run_start(_IntP(unsafe_from_address=side_rows_at0)[s],
-                                                                 _IntP(unsafe_from_address=side_count_at0)[s])
+        _IntP(unsafe_from_address=side_start_at)[unsafe_offset=s] = _run_start(_IntP(unsafe_from_address=side_rows_at0)[unsafe_offset=s],
+                                                                 _IntP(unsafe_from_address=side_count_at0)[unsafe_offset=s])
 
     host_parallelize(_starts, used * sides, 2 * used * n)  # at most n row numbers a fold
     # THE SIDES' HOST TARGET BLOCKS (lane vdf-scope-run): read only by a
@@ -2154,11 +2154,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var y_dst_at = Int(y_dst.unsafe_ptr())
 
     def _gather_y(s: Int) {imm side_rows_at, imm side_count_at, imm y_src, imm y_dst_at, imm y_cols, imm y_own_at}:
-        if _IntP(unsafe_from_address=y_own_at)[s] == 0:
+        if _IntP(unsafe_from_address=y_own_at)[unsafe_offset=s] == 0:
             return
-        var rows = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=side_rows_at)[s]
-        var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=side_count_at)[s]
-        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=y_dst_at)[s]
+        var rows = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=side_rows_at)[unsafe_offset=s]
+        var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=side_count_at)[unsafe_offset=s]
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=y_dst_at)[unsafe_offset=s]
         _gather_words(y_src, rows, count, y_cols, dst)
 
     host_parallelize(_gather_y, used * sides, 2 * used * n * y_cols)  # at most n rows of y_cols words a fold
@@ -2296,7 +2296,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 preds.append(List[Int64](length=max(count * width_o, 1), fill=Int64(0)))
                 pred_at[t * nops + o] = Int(preds[t * nops + o].unsafe_ptr())
                 pred_cap[t * nops + o] = count * width_o
-        var run_at = Int(UnsafePointer(to=run))
+        var run_at = Int(Pointer(to=run))
         var values_at = Int(values.unsafe_ptr())
         var failed_at = Int(failed.unsafe_ptr())
         var errors_at = Int(errors.unsafe_ptr())
@@ -2335,74 +2335,74 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var rp = _RunPtr(unsafe_from_address=run_at)
             if rp[].failed[v] != UInt8(0) or rp[].states[v] == 0:
                 for j in range(nsc):  # small-loop(the scorers)
-                    _U8P(unsafe_from_address=failed_at)[t * nsc + j] = UInt8(1)
+                    _U8P(unsafe_from_address=failed_at)[unsafe_offset=t * nsc + j] = UInt8(1)
                 return
             var c = (u0 + v) // used
-            var route = _IntP(unsafe_from_address=rows_route_at)[c]
-            var index = 0 if route == SEARCH_ROWS_GATHERED else _IntP(unsafe_from_address=side_rows_at)[s]
-            var place = _Side(_IntP(unsafe_from_address=x_list)[s], _IntP(unsafe_from_address=y_dst_at)[s],
-                              _IntP(unsafe_from_address=side_count_at)[s], index, base_x, base_y, n, scope,
+            var route = _IntP(unsafe_from_address=rows_route_at)[unsafe_offset=c]
+            var index = 0 if route == SEARCH_ROWS_GATHERED else _IntP(unsafe_from_address=side_rows_at)[unsafe_offset=s]
+            var place = _Side(_IntP(unsafe_from_address=x_list)[unsafe_offset=s], _IntP(unsafe_from_address=y_dst_at)[unsafe_offset=s],
+                              _IntP(unsafe_from_address=side_count_at)[unsafe_offset=s], index, base_x, base_y, n, scope,
                               pin if route == SEARCH_ROWS_RESIDENT else 0, took_at + t,
                               y_pin if route == SEARCH_ROWS_RESIDENT else 0, y_took_at + t)
             try:
                 var mfold = (u0 + v) % used
-                if (side_bad_at != 0 and _U8P(unsafe_from_address=side_bad_at)[mfold * 2 + side] != UInt8(0)
-                        and (_IntP(unsafe_from_address=cand_masks_at)[c] & MEMBER_CAN_TEST_ROWS) == 0):
+                if (side_bad_at != 0 and _U8P(unsafe_from_address=side_bad_at)[unsafe_offset=mfold * 2 + side] != UInt8(0)
+                        and (_IntP(unsafe_from_address=cand_masks_at)[unsafe_offset=c] & MEMBER_CAN_TEST_ROWS) == 0):
                     # WHO REFUSES A NON-FINITE FOLD: this side's rows hold a
                     # NaN or an infinity and the kind tests none: check_array's
                     # words, as the estimator's own predict / score raises them
-                    raise Error(_StrPtr(unsafe_from_address=refusal_at)[0].copy())
-                var mlacks = _U8P(unsafe_from_address=mlack_at)[mfold] != UInt8(0)
+                    raise Error(_StrPtr(unsafe_from_address=refusal_at)[unsafe_offset=0].copy())
+                var mlacks = _U8P(unsafe_from_address=mlack_at)[unsafe_offset=mfold] != UInt8(0)
                 if member_score and mlacks:
                     # a multi-output fold lacking a class (lane mf-tail5): the
                     # member's predict mapped back, scored as its own score
-                    _F64P(unsafe_from_address=values_at)[t] = _multi_lacking_score(run_at, v, place, d, y_cols,
+                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(run_at, v, place, d, y_cols,
                                                                                    mheld_list, mfold)
                     if side == 0:
-                        _F64P(unsafe_from_address=secs_at)[t] = Float64(perf_counter_ns() - started) / 1e9
+                        _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
                 if member_score:
-                    _F64P(unsafe_from_address=values_at)[t] = _member_score(run_at, v, place, d, y_dtype, y_cols, score_k)
+                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _member_score(run_at, v, place, d, y_dtype, y_cols, score_k)
                     if side == 0:
-                        _F64P(unsafe_from_address=secs_at)[t] = Float64(perf_counter_ns() - started) / 1e9
+                        _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
                 var fold = (u0 + v) % used
-                var held = _IntP(unsafe_from_address=held_addr_at)[fold]
+                var held = _IntP(unsafe_from_address=held_addr_at)[unsafe_offset=fold]
                 for o in range(nops):  # small-loop(the distinct responses)
                     var at = t * nops + o
-                    var op = _IntP(unsafe_from_address=ops_at)[o]
-                    var buffer = _IntP(unsafe_from_address=pred_list)[at]
-                    var dtype = _IntP(unsafe_from_address=out_dtypes_at)[c * nops + o]
-                    var got = _respond(run_at, v, op, place, d, buffer, _IntP(unsafe_from_address=cap_list)[at],
-                                       dtype, narrow, y_cols, _U8P(unsafe_from_address=logs_at)[o] != UInt8(0))
-                    _IntP(unsafe_from_address=cols_list)[at] = got
+                    var op = _IntP(unsafe_from_address=ops_at)[unsafe_offset=o]
+                    var buffer = _IntP(unsafe_from_address=pred_list)[unsafe_offset=at]
+                    var dtype = _IntP(unsafe_from_address=out_dtypes_at)[unsafe_offset=c * nops + o]
+                    var got = _respond(run_at, v, op, place, d, buffer, _IntP(unsafe_from_address=cap_list)[unsafe_offset=at],
+                                       dtype, narrow, y_cols, _U8P(unsafe_from_address=logs_at)[unsafe_offset=o] != UInt8(0))
+                    _IntP(unsafe_from_address=cols_list)[unsafe_offset=at] = got
                     if multi_cls and mlacks and op == MEMBER_OP_PREDICT:
                         # each output's fold codes as its classes' codes (lane mf-tail5)
                         _map_multi_codes(buffer, dtype, place.count, y_cols, mheld_list, fold)
                     if dst != 0 and multi_cls and op == MEMBER_OP_PREDICT_PROBA:
                         # THE PER-OUTPUT BUFFERS (lane mf-tail5): one block per output
-                        _place_multi_proba(buffer, dtype, got, place.count, _IntP(unsafe_from_address=side_rows_at)[s],
+                        _place_multi_proba(buffer, dtype, got, place.count, _IntP(unsafe_from_address=side_rows_at)[unsafe_offset=s],
                                            dst, y_cols, dst_counts_at, mheld_list if mlacks else 0, fold,
                                            log_words)
                     elif dst != 0:
                         # THE CV TOOLS' FINAL BUFFER: straight into the caller's
                         # result at the side's rows (no copy between).
-                        _place_response(buffer, dtype, got, place.count, _IntP(unsafe_from_address=side_rows_at)[s],
+                        _place_response(buffer, dtype, got, place.count, _IntP(unsafe_from_address=side_rows_at)[unsafe_offset=s],
                                         dst, dst_width, dst_dtype, op, log_words, held,
-                                        _IntP(unsafe_from_address=held_count_at)[fold], k)
+                                        _IntP(unsafe_from_address=held_count_at)[unsafe_offset=fold], k)
                     elif held != 0 and op == MEMBER_OP_PREDICT:
                         # a lacking fold's predicted fold codes as the classes'
                         # codes, in place, for the label scorers
                         var codes = _I32P(unsafe_from_address=buffer)
                         var h = _I32P(unsafe_from_address=held)
                         for i in range(place.count):  # driver-loop: over the side's predicted codes
-                            codes[i] = h[Int(codes[i])]
+                            codes[unsafe_offset=i] = h[unsafe_offset=Int(codes[unsafe_offset=i])]
                 if side == 0:
-                    _F64P(unsafe_from_address=secs_at)[t] = Float64(perf_counter_ns() - started) / 1e9
+                    _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
             except error:
                 for j in range(nsc):  # small-loop(the scorers)
-                    _U8P(unsafe_from_address=failed_at)[t * nsc + j] = UInt8(2)
-                    _StrPtr(unsafe_from_address=errors_at)[t * nsc + j] = String(error)
+                    _U8P(unsafe_from_address=failed_at)[unsafe_offset=t * nsc + j] = UInt8(2)
+                    _StrPtr(unsafe_from_address=errors_at)[unsafe_offset=t * nsc + j] = String(error)
 
         # A Metal build answers the members one at a time (core/member_set_run.mojo
         # `_metal_units_serial`: concurrent member calls from host workers crashed
@@ -2806,7 +2806,7 @@ def _target_rows(route: MselSplitRoute, seed: UInt64, t: Int, n: Int, groups: In
         var draws = prog.alloc(max(n, 1))
         var at = 0
         for g in range(groups):  # driver-loop: over groups (one permute stage each, all in one program)
-            var size = Int(bounds[g + 1]) - Int(bounds[g])
+            var size = Int(bounds[unsafe_offset=g + 1]) - Int(bounds[unsafe_offset=g])
             var s = rng.salt()
             prog.stage("permute", 1, [size, draws + at, msel_split_signed32(s), msel_split_signed32(s >> 32)])
             at += size
@@ -2894,29 +2894,29 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     door raised each permutation's warnings before the next one's error. Nothing is added on the succeeding path
     (the entry is the one list per target it always was, made before the target instead of after it)."""
     var w = _IntP(unsafe_from_address=targets)
-    var count = w[MSEL_TARGETS_COUNT]
-    var n = w[MSEL_TARGETS_N]
-    var groups_m = w[MSEL_TARGETS_GROUPS]
+    var count = w[unsafe_offset=MSEL_TARGETS_COUNT]
+    var n = w[unsafe_offset=MSEL_TARGETS_N]
+    var groups_m = w[unsafe_offset=MSEL_TARGETS_GROUPS]
     if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y == 0
-            or w[MSEL_TARGETS_ROUTE] == 0 or (count > 0 and w[MSEL_TARGETS_MEANS] == 0) or groups_m < 0
-            or (groups_m > 0 and (w[MSEL_TARGETS_GROUP_KEY] == 0 or w[MSEL_TARGETS_GROUP_ORDER] == 0
-                                  or w[MSEL_TARGETS_GROUP_OFFSETS] == 0 or w[MSEL_TARGETS_GROUP_INVERSE] == 0))):
+            or w[unsafe_offset=MSEL_TARGETS_ROUTE] == 0 or (count > 0 and w[unsafe_offset=MSEL_TARGETS_MEANS] == 0) or groups_m < 0
+            or (groups_m > 0 and (w[unsafe_offset=MSEL_TARGETS_GROUP_KEY] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_ORDER] == 0
+                                  or w[unsafe_offset=MSEL_TARGETS_GROUP_OFFSETS] == 0 or w[unsafe_offset=MSEL_TARGETS_GROUP_INVERSE] == 0))):
         raise Error("RuntimeError: search targets invariant: a malformed targets descriptor (a 1-D target of the"
                     + " plan's rows, the program route, the means and, with groups, the group order are required)")
     if count == 0:
         return
-    var route = MutPointer[MselSplitRoute, MutUntrackedOrigin](unsafe_from_address=w[MSEL_TARGETS_ROUTE])[]
-    var seed = UInt64(w[MSEL_TARGETS_SEED])
-    var means = _F64P(unsafe_from_address=w[MSEL_TARGETS_MEANS])
-    var spec_at = w[MSEL_TARGETS_SPEC]
-    var seeds_at = w[MSEL_TARGETS_SEEDS]
+    var route = MutPointer[MselSplitRoute, MutUntrackedOrigin](unsafe_from_address=w[unsafe_offset=MSEL_TARGETS_ROUTE])[]
+    var seed = UInt64(w[unsafe_offset=MSEL_TARGETS_SEED])
+    var means = _F64P(unsafe_from_address=w[unsafe_offset=MSEL_TARGETS_MEANS])
+    var spec_at = w[unsafe_offset=MSEL_TARGETS_SPEC]
+    var seeds_at = w[unsafe_offset=MSEL_TARGETS_SEEDS]
     var spec = MselSplitSpec()
     var split_groups = MselGroupCodes()
     if spec_at != 0:
         spec = MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=spec_at)[].copy()
         if groups_m > 0 and msel_spec_grouped(spec.kind):
             # the splitter's groups: the door's sorted-order group codes, encoded once for every target
-            split_groups = msel_group_codes_run(w[MSEL_TARGETS_GROUP_KEY], False, n)
+            split_groups = msel_group_codes_run(w[unsafe_offset=MSEL_TARGETS_GROUP_KEY], False, n)
     var base_y = plan.y
     var base_given = plan.given
     var base_pin = plan.y_pin
@@ -2942,7 +2942,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     plan.refit = False
     # THE TARGETS' Y PIN (Y_PIN): offered only inside a scope with X's pin, as the base target's own pin is
     # (core/ensemble_member.mojo `_fit_search`); every target's copy is dropped when its search ends.
-    plan.y_pin = w[MSEL_TARGETS_Y_PIN] if plan.scope != MEMBER_SCOPE_NONE and plan.pin != 0 else 0
+    plan.y_pin = w[unsafe_offset=MSEL_TARGETS_Y_PIN] if plan.scope != MEMBER_SCOPE_NONE and plan.pin != 0 else 0
     plan.y_kept_at = 0
     plan.y = y_at
     var base_fit_y = plan.fit_y
@@ -2952,8 +2952,8 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     try:
         try:
             for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
-                _target_rows(route, seed, t, n, groups_m, w[MSEL_TARGETS_GROUP_KEY], w[MSEL_TARGETS_GROUP_ORDER],
-                             w[MSEL_TARGETS_GROUP_OFFSETS], w[MSEL_TARGETS_GROUP_INVERSE], rows_at)
+                _target_rows(route, seed, t, n, groups_m, w[unsafe_offset=MSEL_TARGETS_GROUP_KEY], w[unsafe_offset=MSEL_TARGETS_GROUP_ORDER],
+                             w[unsafe_offset=MSEL_TARGETS_GROUP_OFFSETS], w[unsafe_offset=MSEL_TARGETS_GROUP_INVERSE], rows_at)
                 _gather_rows(base_y, rows_at, n, 1, y_at)
                 if given_width > 0:
                     _gather_rows(base_given, rows_at, n, given_width, given_at)
@@ -2966,7 +2966,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                 var te32 = List[List[Int32]]()
                 if spec_at != 0:
                     if seeds_at != 0:
-                        spec.seed = MselSeed(UInt64(_IntP(unsafe_from_address=seeds_at)[t]), False)
+                        spec.seed = MselSeed(UInt64(_IntP(unsafe_from_address=seeds_at)[unsafe_offset=t]), False)
                     var sides: MselSides
                     if plan.classes > 0:
                         sides = msel_spec_sides(spec, n, y_at, plan.classes, split_groups)
@@ -3004,7 +3004,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                 var res = _target_search(plan, y_at, n)
                 _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
                 _ = len(te32)
-                means[t] = res.means[0]
+                means[unsafe_offset=t] = res.means[0]
                 fits.append(len(res.means) * res.n_splits)
                 # care-classical (2026-12-08): the target's result is dropped at the end of this iteration, so its
                 # word lists are MOVED out by a swap with an empty value (were `.copy()` per target and per unit

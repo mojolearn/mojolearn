@@ -84,20 +84,20 @@ struct RsRequest(Copyable, Movable):
             raise Error("RuntimeError: randstreams request: " + String(count) + " words, expected "
                         + String(RS_REQUEST_WORDS))
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
-        var q = RsRequest(Int(p[0]))
-        q.n = Int(p[1])
-        q.first = p[2].cast[DType.uint64]()
-        q.seed = p[3].cast[DType.uint64]()
-        q.stream = p[4].cast[DType.uint64]()
+        var q = RsRequest(Int(p[unsafe_offset=0]))
+        q.n = Int(p[unsafe_offset=1])
+        q.first = p[unsafe_offset=2].cast[DType.uint64]()
+        q.seed = p[unsafe_offset=3].cast[DType.uint64]()
+        q.stream = p[unsafe_offset=4].cast[DType.uint64]()
         if q.op == RS_RUN_INT:
-            q.low = p[5]
-            q.width = p[6].cast[DType.uint64]()
+            q.low = p[unsafe_offset=5]
+            q.width = p[unsafe_offset=6].cast[DType.uint64]()
         else:
-            q.a = bitcast[DType.float32](UInt32(Int(p[5]) & 0xFFFFFFFF))
-            q.b = bitcast[DType.float32](UInt32(Int(p[6]) & 0xFFFFFFFF))
-        q.kind = Int(p[7])
-        q.out = Int(p[8])
-        q.d = Int(p[9])
+            q.a = bitcast[DType.float32](UInt32(Int(p[unsafe_offset=5]) & 0xFFFFFFFF))
+            q.b = bitcast[DType.float32](UInt32(Int(p[unsafe_offset=6]) & 0xFFFFFFFF))
+        q.kind = Int(p[unsafe_offset=7])
+        q.out = Int(p[unsafe_offset=8])
+        q.d = Int(p[unsafe_offset=9])
         return q^
 
     def rs(self) -> RandStream:

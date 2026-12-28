@@ -50,15 +50,15 @@ def optics_relax_cell(
     """sklearn `_set_reach_dist` for row o against the point just ordered:
     an unprocessed row within `max_eps` takes `max(dist, core)` when that is
     strictly lower."""
-    if o == point or processed[o] != 0:
+    if o == point or processed[unsafe_offset=o] != 0:
         return
-    var dd = dist[point * n + o]
+    var dd = dist[unsafe_offset=point * n + o]
     if not (dd <= max_eps):
         return
     var rd = dd if dd > cp else cp
-    if rd < reach[o]:
-        reach[o] = rd
-        pred[o] = Int32(point)
+    if rd < reach[unsafe_offset=o]:
+        reach[unsafe_offset=o] = rd
+        pred[unsafe_offset=o] = Int32(point)
 
 
 # ---------------------------------------------------------------- single linkage's walk
@@ -70,16 +70,16 @@ def single_walk_cell(row: FPtr, best: FPtr, seen: IPtr, cur: Int, first: Bool, o
     minimum over the rows is the next one; KEY_NONE for a row visited. `first`: the walk's first step, which sets
     `best` and `seen`. Each row's words are its own, so the rows run in any order."""
     if o == cur:
-        seen[o] = Int32(1)
+        seen[unsafe_offset=o] = Int32(1)
         return KEY_NONE
     if first:
-        seen[o] = Int32(0)
-        best[o] = row[o]
-    elif seen[o] != Int32(0):
+        seen[unsafe_offset=o] = Int32(0)
+        best[unsafe_offset=o] = row[unsafe_offset=o]
+    elif seen[unsafe_offset=o] != Int32(0):
         return KEY_NONE
-    elif row[o] < best[o]:
-        best[o] = row[o]
-    return order_key(best[o], o)
+    elif row[unsafe_offset=o] < best[unsafe_offset=o]:
+        best[unsafe_offset=o] = row[unsafe_offset=o]
+    return order_key(best[unsafe_offset=o], o)
 
 
 # ---------------------------------------------------------------- MeanShift
@@ -87,7 +87,7 @@ def single_walk_cell(row: FPtr, best: FPtr, seen: IPtr, cur: Int, first: Bool, o
 def rows_equal(a: FPtr, i: Int, j: Int, d: Int) -> Bool:
     """Every coordinate equal under `!=` (a -0.0 equals a +0.0)."""
     for f in range(d):
-        if a[i * d + f] != a[j * d + f]:
+        if a[unsafe_offset=i * d + f] != a[unsafe_offset=j * d + f]:
             return False
     return True
 
@@ -96,10 +96,10 @@ def rows_equal(a: FPtr, i: Int, j: Int, d: Int) -> Bool:
 def first_equal_cell(a: FPtr, mask: IPtr, use_mask: Bool, d: Int, s: Int) -> Int32:
     """The lowest s' <= s (masked in) whose row equals row s; -1 when s is
     masked out. The dict's first-insertion key of row s."""
-    if use_mask and mask[s] == 0:
+    if use_mask and mask[unsafe_offset=s] == 0:
         return Int32(-1)
     for q in range(s):
-        if use_mask and mask[q] == 0:
+        if use_mask and mask[unsafe_offset=q] == 0:
             continue
         if rows_equal(a, q, s, d):
             return Int32(q)
@@ -110,13 +110,13 @@ def first_equal_cell(a: FPtr, mask: IPtr, use_mask: Bool, d: Int, s: Int) -> Int
 def center_greater(c: FPtr, rep_val: IPtr, u: Int, v: Int, d: Int) -> Bool:
     """(intensity, coordinates) of distinct center u > that of v,
     lexicographic (`rep_val` holds each representative's last intensity)."""
-    var iu = rep_val[u]
-    var iv = rep_val[v]
+    var iu = rep_val[unsafe_offset=u]
+    var iv = rep_val[unsafe_offset=v]
     if iu != iv:
         return iu > iv
     for f in range(d):
-        var x = c[u * d + f]
-        var y = c[v * d + f]
+        var x = c[unsafe_offset=u * d + f]
+        var y = c[unsafe_offset=v * d + f]
         if x != y:
             return x > y
     return False
@@ -144,7 +144,7 @@ def rand_resp_row(state: UInt64, kc: Int, dst: FPtr, i: Int):
         s = ff_add(s, unit_ff(splitmix_at(state, UInt64(i * kc + k + 1))))
     for k in range(kc):
         var u = unit_ff(splitmix_at(state, UInt64(i * kc + k + 1)))
-        dst[i * kc + k] = ff_f32(ff_div(u, s))
+        dst[unsafe_offset=i * kc + k] = ff_f32(ff_div(u, s))
 
 
 @always_inline

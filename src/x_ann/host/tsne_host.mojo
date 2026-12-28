@@ -130,8 +130,8 @@ def _repulse_host(y: F32P, n: Int, row_z: F32P, rep: F32P, yf0: F32P, yf1: F32P)
         for blk in range(span[0], span[1]):
             var i0 = blk * W
             var ids = lane + Int32(i0)
-            var yi0 = yf0.load[width=W](i0)
-            var yi1 = yf1.load[width=W](i0)
+            var yi0 = yf0.unsafe_load[width=W](i0)
+            var yi1 = yf1.unsafe_load[width=W](i0)
             var z = SIMD[DType.float32, W](0.0)
             var r0 = SIMD[DType.float32, W](0.0)
             var r1 = SIMD[DType.float32, W](0.0)

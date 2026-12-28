@@ -103,7 +103,7 @@ comptime _OPTIM_DEVICE_QUERIES: Int = (
 
 
 def _array_word(at: Int, i: Int) -> Int64:
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i] if at != 0 else Int64(0)
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i] if at != 0 else Int64(0)
 
 
 def _key_text(address: Int) -> String:
@@ -113,8 +113,8 @@ def _key_text(address: Int) -> String:
         return String("")
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var i = 0
-    while src[i] != 0:  # small-loop(the bytes of one array name)
-        bytes.append(src[i])
+    while src[unsafe_offset=i] != 0:  # small-loop(the bytes of one array name)
+        bytes.append(src[unsafe_offset=i])
         i += 1
     return text_admitted(bytes^)  # (as capi `_c_text`: made valid UTF-8 where it enters, core/text_utf8.mojo)
 
@@ -176,7 +176,7 @@ def member_array_extents_check(data: Int, rank: Int, shape_at: Int, word: Int, n
     var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
     var count = 1
     for axis in range(rank):  # small-loop(one array's axes: at most 8, once per array per call)
-        var extent = Int(shape[axis])
+        var extent = Int(shape[unsafe_offset=axis])
         if extent < 0:
             raise Error("ValueError: " + _entry_name(name, index)
                 + ": extent " + String(axis) + " is " + String(extent))
@@ -281,7 +281,7 @@ def _any_described(n: Int, arrays: Int, dtypes: Int) -> Bool:
         return False
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     for i in range(n):  # small-loop(the arrays of one call)
-        if data_words[i] != 0 and (Int(_array_word(dtypes, i)) & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
+        if data_words[unsafe_offset=i] != 0 and (Int(_array_word(dtypes, i)) & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
             return True  # (lane caps-behind-c: a table is admitted too, the same one bit test)
     return False
 
@@ -303,7 +303,7 @@ def _any_cast(n: Int, arrays: Int, dtypes: Int) -> Bool:
         return False
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     for i in range(n):  # small-loop(the arrays of one call)
-        if data_words[i] != 0 and _needs_f32_cast(Int(_array_word(dtypes, i))):
+        if data_words[unsafe_offset=i] != 0 and _needs_f32_cast(Int(_array_word(dtypes, i))):
             return True
     return False
 
@@ -340,7 +340,7 @@ def _names_placed(mut block: MemberArrayBlock, method: SchemaMethod, est: String
     var given = List[Int](length=count, fill=-1)
     var ordered = n == count
     for i in range(n):  # small-loop(the arrays of one call)
-        var name = _key_text(key_words[i])
+        var name = _key_text(key_words[unsafe_offset=i])
         var slot = -1
         if i < count and (declared[i].name == name or name.byte_length() == 0):
             slot = i  # (an entry given with no name is the declared one at its place, as in any other block)
@@ -401,8 +401,8 @@ def _lead_last(rank: Int, shape_at: Int) -> Tuple[Int, Int]:
     if rank > 0 and shape_at != 0:
         var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
         for k in range(rank - 1):  # small-loop(the leading extents of one array)
-            r *= Int(shape[k])
-        c = Int(shape[rank - 1])
+            r *= Int(shape[unsafe_offset=k])
+        c = Int(shape[unsafe_offset=rank - 1])
     return (r, c)
 
 
@@ -470,7 +470,7 @@ def _admit_entry(spec: SchemaArray, desc: Int, word: Int, mut block: MemberArray
     if spec.f32_only() and spec.role != SCHEMA_ARRAY_INOUT:
         # the descriptor's element dtype (word 1, MOJOLEARN_DTYPE_*): one load and one compare per described entry,
         # once per call. (An in-place one keeps its refusal after the admission: "written in place", below.)
-        var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1])
+        var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=1])
         if source != MEMBER_F32:
             raise Error("TypeError: " + spec.name + " has dtype " + admission_dtype_name(source)
                 + ", not one this method takes; it "
@@ -496,7 +496,7 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
         return 0
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     for i in range(n):  # small-loop(the arrays of one call)
-        var data = data_words[i]
+        var data = data_words[unsafe_offset=i]
         if data == 0:
             if i < fixed:
                 return i  # an absent fixed array: the general reading (optional or refused)
@@ -559,11 +559,11 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         # name's few bytes per call given a named block; the members read the names as before
         var name_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
         for i in range(n):  # small-loop(the arrays of one call: each name's bytes read once)
-            var name_at = name_words[i]
+            var name_at = name_words[unsafe_offset=i]
             if name_at != 0:
                 var name_bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=name_at)
                 var name_length = 0
-                while name_bytes[name_length] != 0:  # small-loop(the bytes of one array name)
+                while name_bytes[unsafe_offset=name_length] != 0:  # small-loop(the bytes of one array name)
                     name_length += 1
                 if text_utf8_first_invalid(name_at, name_length) >= 0:
                     raise Error("TypeError: " + _what(est, method.name) + ": the name of array " + String(i)
@@ -571,7 +571,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             # lane w461 (safe input): a named entry's rank and extents as given (its member sizes from them); a
             # described one is admitted below and skipped here. In this same pass over the call's arrays
             if arrays != 0:
-                member_array_extents_check(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[i],
+                member_array_extents_check(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[unsafe_offset=i],
                                            Int(_array_word(ranks, i)), Int(_array_word(shapes, i)),
                                            Int(_array_word(dtypes, i)), String(), i)
         block.keys = keys
@@ -593,10 +593,10 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
             var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
             for i in range(n):  # small-loop(the arrays of one call)
-                var data = data_words[i]
+                var data = data_words[unsafe_offset=i]
                 var word = Int(_array_word(dtypes, i))
                 var rank = Int(_array_word(ranks, i))
-                var shape_at = shape_words[i] if shapes != 0 else 0
+                var shape_at = shape_words[unsafe_offset=i] if shapes != 0 else 0
                 if data != 0 and (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
                     var a = _admit_named(data, word, String("array ") + String(i), block)
                     data = a.address
@@ -604,7 +604,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                     shape_at = a.shape
                     word = a.word
                 if (data != 0 and len(declared) > 0 and _needs_f32_cast(word)
-                        and _named_f32_only(declared, key_words[i])):
+                        and _named_f32_only(declared, key_words[unsafe_offset=i])):
                     data = _cast_f32(data, rank, shape_at, word, block)
                     word = MEMBER_F32
                 block.ptrs.append(data)
@@ -641,7 +641,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         # given, an entry whose key is NULL or "" is POSITIONAL (the declared order, as with keys NULL), so an adapter
         # sends its generated method's positional arrays first and the caller's named keyword arrays after them in
         # one block. One empty-name test per entry of a named block
-        var unnamed = keys == 0 or key_words[i] == 0 or _key_text(key_words[i]).byte_length() == 0
+        var unnamed = keys == 0 or key_words[unsafe_offset=i] == 0 or _key_text(key_words[unsafe_offset=i]).byte_length() == 0
         if unnamed:
             slot = positional if positional < fixed else (fixed if variadic else -1)
             positional += 1
@@ -651,7 +651,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             if slot < fixed and given_at[slot] >= 0 and not declared[slot].variadic:
                 raise Error("TypeError: " + what + "() got multiple values for array '" + declared[slot].name + "'")
         else:
-            var name = _key_text(key_words[i])
+            var name = _key_text(key_words[unsafe_offset=i])
             for j in range(len(declared)):  # small-loop(the method's declared arrays)
                 if declared[j].name == name:
                     slot = j
@@ -676,7 +676,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         slot_of[i] = slot if item < 0 else fixed + 1 + item
     for j in range(fixed):  # small-loop(the method's declared arrays)
         var at = given_at[j]
-        var absent = at < 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[at] == 0
+        var absent = at < 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[unsafe_offset=at] == 0
         if absent and not declared[j].optional and not declared[j].variadic:
             raise Error("TypeError: " + what + "() missing 1 required positional argument: '" + declared[j].name + "'")
     # the block in the declared order: the fixed arrays, then the variadic ones in the caller's order, then each block
@@ -721,10 +721,10 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             continue
         if i != p:
             same = False
-        var data = data_words[i]
+        var data = data_words[unsafe_offset=i]
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
-        var shape_at = shape_words[i] if shapes != 0 else 0
+        var shape_at = shape_words[unsafe_offset=i] if shapes != 0 else 0
         # lane w461 (safe input): its rank and extents as given (a described or table entry: its admission's words);
         # lane w461a: not again for an array the through reading checked
         if i >= extents_checked:
@@ -751,7 +751,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                 # (`member_array_block_write_back`); a copy of ANOTHER dtype (a float64 weight rounded to float32, a
                 # table) keeps the refusal: its values could not be written back as they were given
                 if (word & ADMIT_LAYOUT_STRIDED) == 0 or (a.word & 255) != Int(
-                        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]):
+                        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[unsafe_offset=1]):
                     raise Error("TypeError: " + _what(est, method.name) + ": " + spec.name + " is written in place, "
                         + "so it must be float32 (the core writes it without a cast)")
                 block.back.append(0)
@@ -868,15 +868,15 @@ def member_array_block_from_base(mut block: MemberArrayBlock, method: SchemaMeth
         if block.shapes[j] != 0:
             var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.shapes[j])
             for k in range(rank):  # small-loop(one array's rank)
-                count *= Int(extents[k])
+                count *= Int(extents[unsafe_offset=k])
         var width = 8 if code == MEMBER_I64 else 4
         var copy = List[UInt64](length=max((count * width + 7) // 8, 1), fill=UInt64(0))
         var dst = Int(copy.unsafe_ptr())
         var bad = index_base_take(block.ptrs[j], dst, count, code, base, False)
         if bad >= 0:
-            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.ptrs[j])[bad])
+            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.ptrs[j])[unsafe_offset=bad])
                          if code == MEMBER_I64
-                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=block.ptrs[j])[bad]))
+                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=block.ptrs[j])[unsafe_offset=bad]))
             raise Error("ValueError: " + _what(est, method.name) + ": " + name + " holds positions counted from "
                 + String(base) + " in this language; item number " + String(bad + 1) + " of " + name + " is "
                 + String(value) + ", below " + String(base) + " (0 and negative values name no position here)")

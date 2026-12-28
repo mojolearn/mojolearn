@@ -41,7 +41,7 @@ def _fit_out(a: UmapWordPtr, na: Int, first: Int) -> UmapFitOut:
     (core/neighbors_entry_table_umap.mojo), or none."""
     if na < first + 4:
         return UmapFitOut.none()
-    return UmapFitOut(a[first], a[first + 1], a[first + 2], a[first + 3])
+    return UmapFitOut(a[unsafe_offset=first], a[unsafe_offset=first + 1], a[unsafe_offset=first + 2], a[unsafe_offset=first + 3])
 
 
 def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, np: Int,
@@ -54,15 +54,15 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
     # release's order (the range, the slot words, then FIT, FIT_EX, the transform's fall-through); only the graph
     # operations pay their own.
     if operation >= UMAP_OP_ROWS_READ:
-        if operation == UMAP_OP_ROWS_READ or a[0] < 0:
+        if operation == UMAP_OP_ROWS_READ or a[unsafe_offset=0] < 0:
             raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
         if operation == UMAP_OP_GRAPH:
             # `mojolearn.neighbors_graph` on the CPU column (lane sc-ann-1-umap)
             var gconfig = umap_graph_config(p, f)
-            var gn = p[0]
-            var gd = p[1]
-            var gx = read_f32(a[0], gn * gd)
-            return host_umap_neighbors_graph(gx, gn, gd, gconfig, a[1], a[2], a[3], UmapFitOut(a[4], a[5], a[6], 0))
+            var gn = p[unsafe_offset=0]
+            var gd = p[unsafe_offset=1]
+            var gx = read_f32(a[unsafe_offset=0], gn * gd)
+            return host_umap_neighbors_graph(gx, gn, gd, gconfig, a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], UmapFitOut(a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], 0))
         if operation >= UMAP_OP_FIT_KNN:
             # the fits from a supplied graph (lane sc-umap-graph-1, ids 6 and 7; the layout check admitted no
             # other id above 5). Their first address is the embedding's (never a slot word). The one compare
@@ -71,28 +71,28 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
         var fgconfig = umap_fit_graph_config(a, p, np, f)
-        var fgn = p[0]
-        var fgd = p[1]
-        var fgkind = p[8]
-        var fgdims = p[9]
-        var fgx = read_f32(a[0], fgn * fgd)
+        var fgn = p[unsafe_offset=0]
+        var fgd = p[unsafe_offset=1]
+        var fgkind = p[unsafe_offset=8]
+        var fgdims = p[unsafe_offset=9]
+        var fgx = read_f32(a[unsafe_offset=0], fgn * fgd)
         var fgtarget = List[Float32]()
         if fgkind != 0:
-            fgtarget = read_f32(a[1], fgn * fgdims)
+            fgtarget = read_f32(a[unsafe_offset=1], fgn * fgdims)
         # lane w530-t16: the nine-address form asks the graph's k-NN, sigmas and rhos too (one compare otherwise)
-        var fgknn = UmapKnnOut(a[5], a[6], a[7], a[8]) if na == 9 else UmapKnnOut.none()
+        var fgknn = UmapKnnOut(a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8]) if na == 9 else UmapKnnOut.none()
         fgknn.check_whole()  # lane w611a: asked, all four destinations named
-        return host_umap_fit_graph(fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
-                                   UmapFitOut(a[2], a[3], a[4], 0), fgknn)
-    if a[0] < 0 or (operation == UMAP_OP_TRANSFORM and a[2] < 0):
+        return host_umap_fit_graph(fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[unsafe_offset=10], Float32(f[unsafe_offset=9]),
+                                   UmapFitOut(a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], 0), fgknn)
+    if a[unsafe_offset=0] < 0 or (operation == UMAP_OP_TRANSFORM and a[unsafe_offset=2] < 0):
         raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
     if operation == UMAP_OP_FIT:
         var config = umap_fit_config(p, np, f)
-        var n = p[0]
-        var d = p[1]
+        var n = p[unsafe_offset=0]
+        var d = p[unsafe_offset=1]
         var fo = _fit_out(a, na, 2)
-        var x = read_f32(a[0], n * d)
-        var output = f32_ptr(a[1])
+        var x = read_f32(a[unsafe_offset=0], n * d)
+        var output = f32_ptr(a[unsafe_offset=1])
         var embedding = host_umap_fit_transform(x, n, d, config, out_indptr=fo.indptr, out_indices=fo.indices,
                                                 out_data=fo.data, out_ab=fo.ab)
         if len(embedding) != n * config.n_components:
@@ -103,15 +103,15 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
     if operation == UMAP_OP_FIT_EX:
         var config = umap_fit_ex_config(a, p, np, f)
         var fo = _fit_out(a, na, 4)
-        var n = p[0]
-        var d = p[1]
-        var tkind = p[8]
-        var tdims = p[9]
-        var tk = p[10]
-        var tw = Float32(f[9])
-        var init_addr = a[2]
-        var target_addr = a[3]
-        var x = read_f32(a[0], n * d)
+        var n = p[unsafe_offset=0]
+        var d = p[unsafe_offset=1]
+        var tkind = p[unsafe_offset=8]
+        var tdims = p[unsafe_offset=9]
+        var tk = p[unsafe_offset=10]
+        var tw = Float32(f[unsafe_offset=9])
+        var init_addr = a[unsafe_offset=2]
+        var target_addr = a[unsafe_offset=3]
+        var x = read_f32(a[unsafe_offset=0], n * d)
         var init = List[Float32]()
         if init_addr != 0:
             init = read_f32(init_addr, n * config.n_components)
@@ -119,7 +119,7 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         var target = List[Float32]()
         if tkind != 0:
             target = read_f32(target_addr, n * tdims)
-        var output = f32_ptr(a[1])
+        var output = f32_ptr(a[unsafe_offset=1])
         var embedding = host_umap_fit_transform(x, n, d, config, init, target, tkind, tdims, tk, tw,
                                                 fo.indptr, fo.indices, fo.data, fo.ab)
         if len(embedding) != n * config.n_components:
@@ -129,13 +129,13 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         return config.n_components
     # UMAP_OP_TRANSFORM (the layout check refused any other id)
     var config = umap_transform_config(p, np, f)
-    var n = p[0]
-    var rows = p[1]
-    var d = p[2]
-    var training = read_f32(a[0], n * d)
-    var fitted = read_f32(a[1], n * config.n_components)
-    var queries = read_f32(a[2], rows * d)
-    var output = f32_ptr(a[3])
+    var n = p[unsafe_offset=0]
+    var rows = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var training = read_f32(a[unsafe_offset=0], n * d)
+    var fitted = read_f32(a[unsafe_offset=1], n * config.n_components)
+    var queries = read_f32(a[unsafe_offset=2], rows * d)
+    var output = f32_ptr(a[unsafe_offset=3])
     var embedding = host_umap_transform(training, fitted, queries, n, rows, d, config)
     if len(embedding) != rows * config.n_components:
         raise Error("UMAP transform returned an unexpected shape")
@@ -148,27 +148,27 @@ def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFl
     """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN on the CPU column: the device's `_fit_supplied_device` with the host
     bodies (umap/host/supplied_graph_host.mojo) and the host finiteness checks the fits make."""
     var config = umap_fit_supplied_config(a, p, f)
-    var n = p[0]
-    var tkind = p[8]
-    var tdims = p[9]
-    var nnz = p[12]
+    var n = p[unsafe_offset=0]
+    var tkind = p[unsafe_offset=8]
+    var tdims = p[unsafe_offset=9]
+    var nnz = p[unsafe_offset=12]
     var init = List[Float32]()
-    if a[1] != 0:
-        init = read_f32(a[1], n * config.n_components)
+    if a[unsafe_offset=1] != 0:
+        init = read_f32(a[unsafe_offset=1], n * config.n_components)
         require_finite_f32(init, "UMAP initial embedding must be finite")
-    var fo = UmapFitOut(a[6], a[7], a[8], a[9])
-    var output = f32_ptr(a[0])
+    var fo = UmapFitOut(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])
+    var output = f32_ptr(a[unsafe_offset=0])
     var embedding: List[Float32]
     if operation == UMAP_OP_FIT_KNN:
         var target = List[Float32]()
         if tkind != 0:
-            target = read_f32(a[2], n * tdims)
-        embedding = host_umap_fit_from_knn_csr(a[3], a[4], a[5], n, nnz, config, init, target, tkind, tdims, p[10],
-                                               Float32(f[9]), fo)
+            target = read_f32(a[unsafe_offset=2], n * tdims)
+        embedding = host_umap_fit_from_knn_csr(a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], n, nnz, config, init, target, tkind, tdims, p[unsafe_offset=10],
+                                               Float32(f[unsafe_offset=9]), fo)
     else:
         if tkind != 0:
             raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
-        embedding = host_umap_fit_from_connectivities(a[3], a[4], a[5], n, nnz, config, init, fo)
+        embedding = host_umap_fit_from_connectivities(a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], n, nnz, config, init, fo)
     if len(embedding) != n * config.n_components:
         raise Error("UMAP returned an unexpected embedding shape")
     require_finite_f32(embedding, "UMAP returned a non-finite embedding")

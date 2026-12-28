@@ -334,7 +334,7 @@ def chem_counts_kernel(src: IP, dst: BP, count: Int64):
     """Count t of int32 as the float32 the host's conversion makes of it (MinMax reads float32 counts)."""
     var t = _tid()
     if t < Int(count):
-        dst.bitcast[Float32]().unsafe_store(t, src.unsafe_load(t).cast[DType.float32]())
+        dst.unsafe_bitcast[Float32]().unsafe_store(t, src.unsafe_load(t).cast[DType.float32]())
 
 
 def _rows_up(ctx: DeviceContext, x_addr: Int, n: Int, width: Int, metric: Int,
@@ -360,8 +360,8 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
     and starts (n + 2 Int32) downloaded once."""
     var pst = IP(unsafe_from_address=starts_addr)
     if n == 0:
-        pst[0] = Int32(0)
-        pst[1] = Int32(0)
+        pst[unsafe_offset=0] = Int32(0)
+        pst[unsafe_offset=1] = Int32(0)
         return
     var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
     var word = select_word(metric, width)

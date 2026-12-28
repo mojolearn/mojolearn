@@ -34,23 +34,23 @@ def _ridge_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         ridge_fit_check_spans(operation, aa, na, pp, np, ff, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var rows = p[0]
-        var cols = p[1]
+        var rows = p[unsafe_offset=0]
+        var cols = p[unsafe_offset=1]
         # Lane w3f3-k: T targets (y rows x T, one Cholesky factor for every
         # target's right-hand side), the same words for T == 1.
         var targets = ridge_fit_targets(np, pp)
-        var n_y = rows * (targets + (1 if p[3] else 0))
+        var n_y = rows * (targets + (1 if p[unsafe_offset=3] else 0))
         var n_out = ridge_fit_result_words(targets, cols)
         var ip = ridge_fit_solver_words(np, pp)
         var fp = ridge_fit_solver_floats(nf, ff)
-        var x = FP(unsafe_from_address=a[0])
-        var y = FP(unsafe_from_address=a[1])
+        var x = FP(unsafe_from_address=a[unsafe_offset=0])
+        var y = FP(unsafe_from_address=a[unsafe_offset=1])
         comptime if not XLIN_IDN_DEV_FINITE:
             x_linear_finite_device(x, rows * cols, "X")
             x_linear_finite_device(y, n_y, "y")
         fit_device(ALGO_RIDGE, x, rows * cols, y, n_y, rows, cols,
             ip, fp, n_out, ridge_fit_work_words(targets, cols, rows), 1,
-            FP(unsafe_from_address=a[2]))
+            FP(unsafe_from_address=a[unsafe_offset=2]))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = n_out
         return 0
     except problem:

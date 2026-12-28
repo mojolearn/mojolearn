@@ -328,9 +328,9 @@ def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut lengths: List[I
     for k in range(n):  # admission: one word per document
         var v: Int
         if dtype == MEMBER_I64:
-            v = Int(_I64P(unsafe_from_address=_view_address(y, 8))[k])
+            v = Int(_I64P(unsafe_from_address=_view_address(y, 8))[unsafe_offset=k])
         elif dtype == MEMBER_I32:
-            v = Int(_I32P(unsafe_from_address=_view_address(y, 4))[k])
+            v = Int(_I32P(unsafe_from_address=_view_address(y, 4))[unsafe_offset=k])
         else:
             raise Error("TypeError: mojolearn core C API: the documents' lengths (y) are int64 or int32")
         if v < 0:
@@ -459,7 +459,7 @@ def _answer_values(slot: _SlotPtr):
         var s = _F32P(unsafe_from_address=src)
         var d = _F64P(unsafe_from_address=dst)
         for k in range(t * _CONVERT_BLOCK, min((t + 1) * _CONVERT_BLOCK, n)):  # one block's words
-            d[k] = Float64(s[k])
+            d[unsafe_offset=k] = Float64(s[unsafe_offset=k])
 
     host_parallelize(_block, items, n)
     slot[].weights = List[Float32]()
@@ -536,7 +536,7 @@ def _fit_idf(slot: _SlotPtr, n_samples: Int, cols: Int, indptr: Int, indices: In
         var w = _F32P(unsafe_from_address=idf_at)
         var d = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=df_at)
         for c in range(t * _CONVERT_BLOCK, min((t + 1) * _CONVERT_BLOCK, cols)):  # one block's columns
-            w[c] = tfidf_idf(n_samples, d[c], smooth)
+            w[unsafe_offset=c] = tfidf_idf(n_samples, d[unsafe_offset=c], smooth)
 
     if items > 0:
         host_parallelize(_block, items, cols * 16)
@@ -647,13 +647,13 @@ def _hashing_fit(slot: _SlotPtr, call: _CallPtr) raises:
 def _dense_value(x: MemberMatrix, k: Int) raises -> Float64:
     var d = x.dtype & 255
     if d == MEMBER_F32:
-        return Float64(_F32P(unsafe_from_address=_view_address(x, 4))[k])
+        return Float64(_F32P(unsafe_from_address=_view_address(x, 4))[unsafe_offset=k])
     if d == MEMBER_F64:
-        return _F64P(unsafe_from_address=_view_address(x, 8))[k]
+        return _F64P(unsafe_from_address=_view_address(x, 8))[unsafe_offset=k]
     if d == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=_view_address(x, 4))[k])
+        return Float64(_I32P(unsafe_from_address=_view_address(x, 4))[unsafe_offset=k])
     if d == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=_view_address(x, 8))[k])
+        return Float64(_I64P(unsafe_from_address=_view_address(x, 8))[unsafe_offset=k])
     raise Error("TypeError: X must be a numeric array (float32, float64, int32 or int64) or a sparse matrix")
 
 
@@ -662,13 +662,13 @@ def _dense_word[d: Int](base: Int, k: Int) -> Float64:
     """Element k of a dense X whose element type `d` (MEMBER_F32 / _F64 / _I32 / _I64) is chosen once, at compile time,
     by `_matrix`: the row bodies have no run-time branch on it."""
     comptime if d == MEMBER_F32:
-        return Float64(_F32P(unsafe_from_address=base)[k])
+        return Float64(_F32P(unsafe_from_address=base)[unsafe_offset=k])
     elif d == MEMBER_F64:
-        return _F64P(unsafe_from_address=base)[k]
+        return _F64P(unsafe_from_address=base)[unsafe_offset=k]
     elif d == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=base)[k])
+        return Float64(_I32P(unsafe_from_address=base)[unsafe_offset=k])
     else:
-        return Float64(_I64P(unsafe_from_address=base)[k])
+        return Float64(_I64P(unsafe_from_address=base)[unsafe_offset=k])
 
 
 def _dense_csr[d: Int, WEIGHTS: Bool](mut m: TextCsr, base: Int):
@@ -684,7 +684,7 @@ def _dense_csr[d: Int, WEIGHTS: Bool](mut m: TextCsr, base: Int):
         for j in range(cols):  # one row's columns
             if _dense_word[d](base, r * cols + j) != 0.0:
                 c += 1
-        _I64P(unsafe_from_address=ptr_at)[r + 1] = Int64(c)
+        _I64P(unsafe_from_address=ptr_at)[unsafe_offset=r + 1] = Int64(c)
 
     host_parallelize(_count, rows, rows * cols)
     for r in range(rows):  # the row starts (a scan)
@@ -695,12 +695,12 @@ def _dense_csr[d: Int, WEIGHTS: Bool](mut m: TextCsr, base: Int):
     var ind_at = Int(m.indices.unsafe_ptr())
 
     def _place(r: Int) {imm base, imm cols, imm ptr_at, imm ind_at, imm dat_at}:
-        var at = Int(_I64P(unsafe_from_address=ptr_at)[r])
+        var at = Int(_I64P(unsafe_from_address=ptr_at)[unsafe_offset=r])
         var ind = _I32P(unsafe_from_address=ind_at)
         for j in range(cols):  # one row's columns, ascending
             var v = _dense_word[d](base, r * cols + j)
             if v != 0.0:
-                ind[at] = Int32(j)
+                ind[unsafe_offset=at] = Int32(j)
                 text_csr_put[WEIGHTS](dat_at, at, v)
                 at += 1
 
@@ -722,12 +722,12 @@ def _matrix[WEIGHTS: Bool](call: _CallPtr) raises -> TextCsr:
         return m^
     if (call[].flags & MEMBER_X_CSR) != 0:
         var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=x.data)
-        var ptr = _I32P(unsafe_from_address=block[0])
-        var idx = _I32P(unsafe_from_address=block[1])
-        var val = _F32P(unsafe_from_address=block[2])
-        var first = Int64(ptr[0])
+        var ptr = _I32P(unsafe_from_address=block[unsafe_offset=0])
+        var idx = _I32P(unsafe_from_address=block[unsafe_offset=1])
+        var val = _F32P(unsafe_from_address=block[unsafe_offset=2])
+        var first = Int64(ptr[unsafe_offset=0])
         for r in range(rows):  # the admitted CSR's int32 offsets widened (from its first row's start)
-            m.indptr[r + 1] = Int64(ptr[r + 1]) - first
+            m.indptr[r + 1] = Int64(ptr[unsafe_offset=r + 1]) - first
         var nnz = Int(m.indptr[rows])
         m.indices = List[Int32](length=nnz, fill=Int32(0))
         var dat_at = text_csr_values[WEIGHTS](m, nnz)
@@ -735,13 +735,13 @@ def _matrix[WEIGHTS: Bool](call: _CallPtr) raises -> TextCsr:
 
         def _copy(r: Int) {imm ptr, imm idx, imm val, imm first, imm ind_at, imm dat_at}:
             var ind = _I32P(unsafe_from_address=ind_at)
-            var at = Int(Int64(ptr[r]) - first)
-            for k in range(Int(ptr[r]), Int(ptr[r + 1])):  # one row's stored entries (ascending: the admission's)
-                ind[at] = idx[k]
+            var at = Int(Int64(ptr[unsafe_offset=r]) - first)
+            for k in range(Int(ptr[unsafe_offset=r]), Int(ptr[unsafe_offset=r + 1])):  # one row's stored entries (ascending: the admission's)
+                ind[unsafe_offset=at] = idx[unsafe_offset=k]
                 comptime if WEIGHTS:
-                    _F32P(unsafe_from_address=dat_at)[at] = val[k]  # float32 to float32: the word itself
+                    _F32P(unsafe_from_address=dat_at)[unsafe_offset=at] = val[unsafe_offset=k]  # float32 to float32: the word itself
                 else:
-                    _F64P(unsafe_from_address=dat_at)[at] = Float64(val[k])
+                    _F64P(unsafe_from_address=dat_at)[unsafe_offset=at] = Float64(val[unsafe_offset=k])
                 at += 1
 
         host_parallelize(_copy, rows, nnz)
@@ -836,14 +836,14 @@ def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
         var ix = _I32P(unsafe_from_address=ind_at)
         var dv = _F64P(unsafe_from_address=dat_at)
         var c = 0
-        for k in range(Int(ip[r]), Int(ip[r + 1])):  # the row's stored columns, ascending
-            if dv[k] == 0.0:
+        for k in range(Int(ip[unsafe_offset=r]), Int(ip[unsafe_offset=r + 1])):  # the row's stored columns, ascending
+            if dv[unsafe_offset=k] == 0.0:
                 continue  # an explicitly stored zero: scikit-learn reads X.nonzero() (audit w550-a17a)
-            if Int(ix[k]) >= size:
-                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[r] = Int(ix[k])
+            if Int(ix[unsafe_offset=k]) >= size:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=r] = Int(ix[unsafe_offset=k])
                 break
             c += 1
-        _I64P(unsafe_from_address=counts_at)[r] = Int64(c)
+        _I64P(unsafe_from_address=counts_at)[unsafe_offset=r] = Int64(c)
 
     if rows > 0:
         host_parallelize(_count, rows, len(m.data))
@@ -859,7 +859,7 @@ def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
     var out_at = Int(out.unsafe_ptr())
     var val_at = Int(slot[].values.unsafe_ptr())
     var starts_at = Int(starts.unsafe_ptr())
-    var vocab_at = UnsafePointer(to=slot[].vocab)
+    var vocab_at = Pointer(to=slot[].vocab)
 
     def _fill(r: Int) {imm ptr_at, imm ind_at, imm dat_at, imm out_at, imm val_at, imm starts_at, imm vocab_at}:
         var ip = _I64P(unsafe_from_address=ptr_at)
@@ -867,12 +867,12 @@ def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
         var dv = _F64P(unsafe_from_address=dat_at)
         var names = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=out_at)
         var vals = _F64P(unsafe_from_address=val_at)
-        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts_at)[r]
-        for k in range(Int(ip[r]), Int(ip[r + 1])):  # the row's nonzero columns, ascending
-            if dv[k] == 0.0:
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts_at)[unsafe_offset=r]
+        for k in range(Int(ip[unsafe_offset=r]), Int(ip[unsafe_offset=r + 1])):  # the row's nonzero columns, ascending
+            if dv[unsafe_offset=k] == 0.0:
                 continue
-            names[at] = vocab_at[].terms[Int(ix[k])].copy()
-            vals[at] = dv[k]
+            names[unsafe_offset=at] = vocab_at[].terms[Int(ix[unsafe_offset=k])].copy()
+            vals[unsafe_offset=at] = dv[unsafe_offset=k]
             at += 1
 
     if rows > 0:
@@ -910,7 +910,7 @@ def _hasher_transform(slot: _SlotPtr, call: _CallPtr) raises:
     var row_cols = List[List[Int]](length=n, fill=List[Int]())
     var row_sums = List[List[Float64]](length=n, fill=List[Float64]())
     var errors = List[String](length=n, fill=String(""))
-    var r_at = UnsafePointer(to=r)
+    var r_at = Pointer(to=r)
     var cols_at = Int(row_cols.unsafe_ptr())
     var sums_at = Int(row_sums.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
@@ -920,11 +920,11 @@ def _hasher_transform(slot: _SlotPtr, call: _CallPtr) raises:
     def _sample(s: Int) {imm r_at, imm cols_at, imm sums_at, imm errors_at, imm input_type, imm n_features,
                          imm alternate}:
         try:
-            var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + s
-            var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at) + s
+            var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at).unsafe_offset(s)
+            var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at).unsafe_offset(s)
             _hasher_sample(r_at[], s, input_type, n_features, alternate, mc[], ms[])
         except error:
-            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + s)[] = String(error)
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(s))[] = String(error)
 
     if n > 0:
         host_parallelize(_sample, n, len(r.items))
@@ -1008,9 +1008,9 @@ def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool, fit_words: Bo
     var n = len(feats)
     var row_cols = List[List[Int]](length=n, fill=List[Int]())
     var row_sums = List[List[Float64]](length=n, fill=List[Float64]())
-    var feats_at = UnsafePointer(to=feats)
-    var values_at = UnsafePointer(to=values)
-    var vocab_at = UnsafePointer(to=slot[].vocab)
+    var feats_at = Pointer(to=feats)
+    var values_at = Pointer(to=values)
+    var vocab_at = Pointer(to=slot[].vocab)
     var cols_at = Int(row_cols.unsafe_ptr())
     var sums_at = Int(row_sums.unsafe_ptr())
 
@@ -1025,8 +1025,8 @@ def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool, fit_words: Bo
             if at:
                 keys.append(at.value() * (1 << 32) + j)
         sort(keys)
-        var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + s
-        var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at) + s
+        var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at).unsafe_offset(s)
+        var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at).unsafe_offset(s)
         for k in range(len(keys)):  # the row's entries, columns ascending (equal columns in input order)
             mc[].append(keys[k] >> 32)
             ms[].append(vs[keys[k] & ((1 << 32) - 1)])
@@ -1052,9 +1052,9 @@ def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool, fit_words: Bo
         var ip = _I64P(unsafe_from_address=ptr_at)
         var ix = _I32P(unsafe_from_address=ind_at)
         var dv = _F64P(unsafe_from_address=dat_at)
-        var row = _F64P(unsafe_from_address=dense_at) + r2 * cols
-        for k in range(Int(ip[r2]), Int(ip[r2 + 1])):  # one row's entries
-            row[Int(ix[k])] += dv[k]
+        var row = _F64P(unsafe_from_address=dense_at).unsafe_offset(r2 * cols)
+        for k in range(Int(ip[unsafe_offset=r2]), Int(ip[unsafe_offset=r2 + 1])):  # one row's entries
+            row[unsafe_offset=Int(ix[unsafe_offset=k])] += dv[unsafe_offset=k]
 
     if c.rows > 0:
         host_parallelize(_fill, c.rows, len(c.data))
@@ -1075,14 +1075,14 @@ def _dict_restrict(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
         _not_fitted(slot, "restrict")
     var opt = _options_at(call)
-    var by_index = opt != 0 and _F64P(unsafe_from_address=opt)[0] != 0.0
+    var by_index = opt != 0 and _F64P(unsafe_from_address=opt)[unsafe_offset=0] != 0.0
     var x = call[].x
     var n = x.rows * x.cols if x.given() else 0
     var keep = List[Int]()
     for k in range(n):  # the support's elements
         var v: Float64
         if (x.dtype & 255) == MEMBER_U8 or (x.dtype & 255) == 16:  # 16: MEMBER_BOOL, one byte an element
-            v = Float64(_U8P(unsafe_from_address=_view_address(x, 1))[k])
+            v = Float64(_U8P(unsafe_from_address=_view_address(x, 1))[unsafe_offset=k])
         else:
             v = _dense_value(x, k)
         if by_index:
@@ -1113,13 +1113,13 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a TEXT_FEATURES member takes its kind and its NEW words")
     var words = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if kind < TF_KIND_COUNT_VECTORIZER or kind > TF_KIND_DICT_VECTORIZER:
         raise Error("member ABI: unknown TEXT_FEATURES member kind " + String(kind))
     var slot = TfSlot()
     slot.kind = kind
     for i in range(call[].param_count):  # small-loop(the NEW words, once per construction)
-        slot.words.append(words[i])
+        slot.words.append(words[unsafe_offset=i])
     call[].state = _STORE.mint(slot^)
 
 
@@ -1227,26 +1227,26 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == TF_B_VOCAB_LENGTHS:
         slot[].vocab_lengths.clear()
         for k in range(n):  # the terms' byte counts
-            slot[].vocab_lengths.append(_I64P(unsafe_from_address=x.data)[k])
+            slot[].vocab_lengths.append(_I64P(unsafe_from_address=x.data)[unsafe_offset=k])
     elif block == TF_B_IDF:
         slot[].idf.clear()
         for k in range(n):  # idf_ (float32 words widened by EXPORT: narrowed back exactly)
-            slot[].idf.append(Float32(_F64P(unsafe_from_address=x.data)[k]))
+            slot[].idf.append(Float32(_F64P(unsafe_from_address=x.data)[unsafe_offset=k]))
     elif block == MEMBER_BLOCK_SCALARS:
         if n != TF_SCALAR_COUNT:
             raise Error("member ABI: the TEXT_FEATURES scalars block is " + String(TF_SCALAR_COUNT) + " words")
         var p = _F64P(unsafe_from_address=x.data)
-        slot[].fitted = p[0] != 0.0
-        slot[].fixed = p[2] != 0.0
+        slot[].fitted = p[unsafe_offset=0] != 0.0
+        slot[].fixed = p[unsafe_offset=2] != 0.0
         for k in range(TF_SCALAR_COUNT):  # small-loop(the scalars, once per import)
             # (norm=None is -1: x_prep/tfidf_body.mojo TFIDF_NORM_NONE)
-            if not (p[k] >= (-1.0 if k == 4 else 0.0) and p[k] <= 2147483647.0):
+            if not (p[unsafe_offset=k] >= (-1.0 if k == 4 else 0.0) and p[unsafe_offset=k] <= 2147483647.0):
                 raise Error("ValueError: mojolearn: a text vectorizer's saved scalar " + String(k) + " is "
-                    + String(p[k]) + "; the state is damaged")
-        slot[].n_features_in = Int(p[3])
-        slot[].fit_norm = Int(p[4])
-        slot[].fit_sublinear = p[5] != 0.0
-        slot[].scalars[1] = p[1]
+                    + String(p[unsafe_offset=k]) + "; the state is damaged")
+        slot[].n_features_in = Int(p[unsafe_offset=3])
+        slot[].fit_norm = Int(p[unsafe_offset=4])
+        slot[].fit_sublinear = p[unsafe_offset=5] != 0.0
+        slot[].scalars[1] = p[unsafe_offset=1]
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var v = TextVocab()

@@ -105,9 +105,9 @@ def _function_column(ask: FunmAsk, matrix: List[Float32], d: Int) raises -> List
                 + "' of the projected matrix is complex (an eigenvalue of t A on the negative real axis, or near it); "
                 + "this function answers a real float32 vector. mojolearn.linalg.funm of the dense matrix answers the "
                 + "complex one")
-        var words = held[].arrays[0].data.unsafe_ptr().bitcast[Float32]()
+        var words = held[].arrays[0].data.unsafe_ptr().unsafe_bitcast[Float32]()
         for i in range(d):  # small-loop(the projected matrix' rows)
-            column[i] = words[i * d]
+            column[i] = words[unsafe_offset=i * d]
     finally:
         result_release(handle)
     return column^

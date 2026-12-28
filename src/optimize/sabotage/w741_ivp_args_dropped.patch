@@ -3,10 +3,10 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
 @@ -276,7 +276,7 @@
      """args' numbers into the programs' own input words."""
-     var args = prm + Int(spec[IV_ARGS])
-     for k in range(Int(spec[IV_NARGS])):
--        ws[r_at + 1 + n + k] = args[k]
-+        ws[r_at + 1 + n + k] = Float32(0)  # SABOTAGE (w741-ivp-args-dropped)
+     var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
+     for k in range(Int(spec[unsafe_offset=IV_NARGS])):
+-        ws[unsafe_offset=r_at + 1 + n + k] = args[unsafe_offset=k]
++        ws[unsafe_offset=r_at + 1 + n + k] = Float32(0)  # SABOTAGE (w741-ivp-args-dropped)
          if ne > 0:
-             ws[e_at + 1 + n + k] = args[k]
+             ws[unsafe_offset=e_at + 1 + n + k] = args[unsafe_offset=k]
      comptime if ivs_implicit(M):

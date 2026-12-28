@@ -48,7 +48,7 @@ def gemm_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], a_address: Int, b
     # THE ONE LINE THAT COMPUTES ANYTHING.
     var c = gemm_oracle(a, b, op, m, n, k)
     for i in range(m * n):
-        cp[i] = c[i]
+        cp[unsafe_offset=i] = c[i]
     return m * n
 
 
@@ -71,7 +71,7 @@ def gemm_bf16_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], a_address: I
         var a = read_f32(a_address, m * k)
         c = gemm_bf16_oracle(a, b, op, m, n, k)
     for i in range(m * n):
-        cp[i] = c[i]
+        cp[unsafe_offset=i] = c[i]
     return m * n
 
 
@@ -83,7 +83,7 @@ def gemm_int8_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], qa_address: 
     var eb = read_i32(eb_address, n)
     var c = gemm_int8_oracle(qa, ea, qb, eb, m, n, k)
     for i in range(m * n):
-        cp[i] = c[i]
+        cp[unsafe_offset=i] = c[i]
     return m * n
 
 
@@ -92,9 +92,9 @@ def quantize_int8_host_run(qp: MutPointer[Int8, MutUntrackedOrigin], ep: MutPoin
     var x = read_f32(x_address, rows * cols)
     var qr = quantize_rows_int8(x, rows, cols)
     for i in range(rows * cols):
-        qp[i] = qr.q[i]
+        qp[unsafe_offset=i] = qr.q[i]
     for r in range(rows):
-        ep[r] = qr.e[r]
+        ep[unsafe_offset=r] = qr.e[r]
     return rows * cols
 
 
@@ -103,14 +103,14 @@ def to_bf16_host_run(dp: MutPointer[UInt16, MutUntrackedOrigin], src_address: In
     var x = read_f32(src_address, count)
     var bits = narrow_bf16(x)
     for i in range(count):
-        dp[i] = bits[i]
+        dp[unsafe_offset=i] = bits[i]
 
 
 def from_f16_host_run(dp: MutPointer[Float32, MutUntrackedOrigin], src_address: Int, count: Int) raises:
     """The GIL-free body of `from_f16_binding` (moved word for word)."""
     var bits = read_u16(src_address, count)
     for i in range(count):
-        dp[i] = f16_bits_to_f32(bits[i])
+        dp[unsafe_offset=i] = f16_bits_to_f32(bits[i])
 
 
 def qr_r_host_run(a: List[Float32], n_rows: Int, n_cols: Int, rp: MutPointer[Float32, MutUntrackedOrigin]) raises:
@@ -176,7 +176,7 @@ def gemm_int15_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], ah_address:
     var eb = read_i32(eb_address, n)
     var c = gemm_int15_oracle(qa, ea, qb, eb, m, n, k)
     for i in range(m * n):
-        cp[i] = c[i]
+        cp[unsafe_offset=i] = c[i]
     return m * n
 
 
@@ -186,10 +186,10 @@ def quantize_int15_host_run(hp: MutPointer[Int8, MutUntrackedOrigin], lp: MutPoi
     var qr = quantize_rows_int15(x, rows, cols)
     var planes = split_int15(qr.q)
     for i in range(rows * cols):
-        hp[i] = planes.hi[i]
-        lp[i] = planes.lo[i]
+        hp[unsafe_offset=i] = planes.hi[i]
+        lp[unsafe_offset=i] = planes.lo[i]
     for r in range(rows):
-        ep[r] = qr.e[r]
+        ep[unsafe_offset=r] = qr.e[r]
     return rows * cols
 
 
@@ -199,7 +199,7 @@ def dequantize_int15_host_run(yp: MutPointer[Float32, MutUntrackedOrigin], h_add
     var e = read_i32(e_address, rows)
     var y = dequantize_rows_int15(Int15Rows(q^, e^, rows, cols))
     for i in range(rows * cols):
-        yp[i] = y[i]
+        yp[unsafe_offset=i] = y[i]
     return rows * cols
 
 

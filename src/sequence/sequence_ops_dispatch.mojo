@@ -45,7 +45,7 @@ def sequence_ops_floats(ff: Int, nf: Int) raises -> List[Float64]:
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     var result = List[Float64](capacity=nf)
     for i in range(nf):  # driver-loop: over one layer's option scalars
-        result.append(source[i])
+        result.append(source[unsafe_offset=i])
     return result^
 
 

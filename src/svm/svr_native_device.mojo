@@ -42,13 +42,13 @@ struct SvrDeviceKernels(SvrNativeKernels):
         copy_f32(fitted.dual_coefs.unsafe_ptr(), dp, fitted.n_support)
         unsafe_memcpy(dest=sip, src=fitted.support_idx.unsafe_ptr(), count=fitted.n_support)
         copy_f32(fitted.support_matrix.unsafe_ptr(), smp, fitted.n_support * r.features)
-        ip[0] = Float64(fitted.b)
-        ip[1] = Float64(fitted.n_support)
-        ip[2] = Float64(fitted.n_iter)
+        ip[unsafe_offset=0] = Float64(fitted.b)
+        ip[unsafe_offset=1] = Float64(fitted.n_support)
+        ip[unsafe_offset=2] = Float64(fitted.n_iter)
         if r.device_form:
-            ip[3] = Float64(fitted.finite_word)
-            ip[4] = Float64(fitted.range_word)
-            ip[5] = fitted.gamma
+            ip[unsafe_offset=3] = Float64(fitted.finite_word)
+            ip[unsafe_offset=4] = Float64(fitted.range_word)
+            ip[unsafe_offset=5] = fitted.gamma
         elif fitted.finite_word != 0:
             raise Error("Input X contains NaN or infinity (SVR).")
         var count = fitted.n_support
@@ -69,8 +69,8 @@ struct SvrDeviceKernels(SvrNativeKernels):
                 QueryFold(r.base_id, r.base_rows, r.index_id))
             if r.status != 0:
                 var status = i32_ptr(r.status)
-                status[0] = words[0]
-                status[1] = words[1]
+                status[unsafe_offset=0] = words[0]
+                status[unsafe_offset=1] = words[1]
             return r.rows
         var xp = f32_ptr(r.x)
         var output = f32_ptr(r.dst)

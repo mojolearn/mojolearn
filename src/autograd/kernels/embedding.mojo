@@ -299,25 +299,25 @@ def emb_backward_touched_vector4_kernel(
         return
     var r = task // groups
     var first_feature = (task - r * groups) * 4
-    if r >= Int(run_begin[Int(vocab_in)]):
+    if r >= Int(run_begin[unsafe_offset=Int(vocab_in)]):
         return
-    var v = Int(ids[Int(perm[r])])
-    var lo = Int(run_begin[v])
+    var v = Int(ids[unsafe_offset=Int(perm[unsafe_offset=r])])
+    var lo = Int(run_begin[unsafe_offset=v])
     if r != lo:
         return
-    var hi = Int(run_begin[v + 1])
+    var hi = Int(run_begin[unsafe_offset=v + 1])
     var acc = Array[Float32, 4](fill=Float32(0.0))
     comptime for lane in range(4):
         if first_feature + lane < width:
-            acc[lane] = dw[v * width + first_feature + lane]
+            acc[lane] = dw[unsafe_offset=v * width + first_feature + lane]
     for q in range(lo, hi):
-        var t = Int(perm[q])
+        var t = Int(perm[unsafe_offset=q])
         comptime for lane in range(4):
             if first_feature + lane < width:
-                acc[lane] = ftz(ftz(acc[lane]) + ftz(dy[t * width + first_feature + lane]))
+                acc[lane] = ftz(ftz(acc[lane]) + ftz(dy[unsafe_offset=t * width + first_feature + lane]))
     comptime for lane in range(4):
         if first_feature + lane < width:
-            dw[v * width + first_feature + lane] = ftz(acc[lane])
+            dw[unsafe_offset=v * width + first_feature + lane] = ftz(acc[lane])
 
 
 def emb_backward_touched_kernel(

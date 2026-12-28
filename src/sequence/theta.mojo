@@ -515,18 +515,18 @@ def op_theta(t: Int, a: Args):
     var n = a.i0
     var h = a.i1
     var m = a.i2
-    var sc = a.p3 + t * a.i6
-    var y = a.p0 + t * n
+    var sc = a.p3.unsafe_offset(t * a.i6)
+    var y = a.p0.unsafe_offset(t * n)
     var yd = sc
-    var trend = yd + n
-    var seas = trend + n
-    var states = seas + (m if m > 0 else 1)
-    var e = states + 5 * (n + h)
-    var nm_scr = e + n
-    var x = nm_scr + 64
-    var lo = x + 4
-    var hi = lo + 4
-    var f = hi + 4
+    var trend = yd.unsafe_offset(n)
+    var seas = trend.unsafe_offset(n)
+    var states = seas.unsafe_offset(m if m > 0 else 1)
+    var e = states.unsafe_offset(5 * (n + h))
+    var nm_scr = e.unsafe_offset(n)
+    var x = nm_scr.unsafe_offset(64)
+    var lo = x.unsafe_offset(4)
+    var hi = lo.unsafe_offset(4)
+    var f = hi.unsafe_offset(4)
     var decompose = False
     var mult = a.i4 == 0
     if m >= 4 and n >= 2 * m:
@@ -587,7 +587,7 @@ def op_theta(t: Int, a: Args):
         if k > 0:
             comptime if THETA_SNAP:
                 it = nelder_mead(obj, x, lo, hi, k, nm_scr, Float32(0.05), Float32(1e-4), 1000, Float32(1e-4),
-                                 nm_scr + THETA_SNAP_OFF)
+                                 nm_scr.unsafe_offset(THETA_SNAP_OFF))
             else:
                 it = nelder_mead(obj, x, lo, hi, k, nm_scr, Float32(0.05), Float32(1e-4), 1000, Float32(1e-4))
         var p = obj.params(x)
@@ -615,7 +615,7 @@ def op_theta(t: Int, a: Args):
             var s = ld(seas, (n - m + (j % m)) % m)
             v = mul(v, s) if mult else add(v, s)
         st(a.p1, t * h + j, v)
-    var info = a.p2 + t * 8
+    var info = a.p2.unsafe_offset(t * 8)
     st(info, 0, bl)
     st(info, 1, ba)
     st(info, 2, bt)
@@ -647,19 +647,19 @@ def op_theta_forecast(t: Int, a: Args):
     var n = a.i0
     var h = a.i1
     var m = a.i2
-    var sc = a.p3 + t * a.i6
-    var y = a.p0 + t * n
+    var sc = a.p3.unsafe_offset(t * a.i6)
+    var y = a.p0.unsafe_offset(t * n)
     var yd = sc
-    var trend = yd + n
-    var seas = trend + n
-    var states = seas + (m if m > 0 else 1)
-    var e = states + 5 * (n + h)
-    var nm_scr = e + n
-    var x = nm_scr + 64
-    var lo = x + 4
-    var hi = lo + 4
-    var f = hi + 4
-    var info = a.p2 + t * 8
+    var trend = yd.unsafe_offset(n)
+    var seas = trend.unsafe_offset(n)
+    var states = seas.unsafe_offset(m if m > 0 else 1)
+    var e = states.unsafe_offset(5 * (n + h))
+    var nm_scr = e.unsafe_offset(n)
+    var x = nm_scr.unsafe_offset(64)
+    var lo = x.unsafe_offset(4)
+    var hi = lo.unsafe_offset(4)
+    var f = hi.unsafe_offset(4)
+    var info = a.p2.unsafe_offset(t * 8)
     var decompose = ld(info, 5) != Float32(0.0)
     var mult = ld(info, 6) != Float32(0.0)
     for i in range(n):

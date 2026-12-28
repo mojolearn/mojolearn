@@ -56,17 +56,17 @@ def spectral_assign_native_v1[B: SpectralAssignmentBackend](operation: Int,
             raise Error("Spectral assignment native ABI: requires two addresses and seven integers")
         var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
         var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-        if a[1] == 0:
+        if a[unsafe_offset=1] == 0:
             raise Error("Spectral assignment native ABI: missing output owner")
-        var ints: List[Int] = [p[1], p[2], p[3], p[4], p[5], p[6]]
+        var ints: List[Int] = [p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6]]
         var floats: List[Float64] = [0.0]
-        var raw = B.execute(a[0], p[0], ints, floats)
+        var raw = B.execute(a[unsafe_offset=0], p[unsafe_offset=0], ints, floats)
         if len(raw.f) != 0 or len(raw.i) != 1 or len(raw.s) != 1:
             raise Error("Spectral assignment native ABI: invalid result slots")
         var value = SpectralAssignmentResult()
         value.labels = raw.i.pop(0)
         value.iterations = Int(raw.s[0])
-        MutPointer[SpectralAssignmentResult, MutUntrackedOrigin](unsafe_from_address=a[1])[] = value^
+        MutPointer[SpectralAssignmentResult, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1])[] = value^
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except error:

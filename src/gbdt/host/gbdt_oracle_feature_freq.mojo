@@ -293,7 +293,7 @@ def _ff_table(
     var n_split = len(t.split_feature)
 
     def count(unit: Int) {imm chunk, imm n_rows, imm entries, imm x_p, imm flat_p, imm flat_len, imm src_p, imm card_p, imm n_src, imm sf_p, imm sb_p, imm st_p, imm n_split, imm table_p, imm bad_p}:
-        bad_p[unit] = _ff_count_range(
+        bad_p[unsafe_offset=unit] = _ff_count_range(
             min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk), x_p,
             n_rows, flat_p, flat_len, src_p, card_p, n_src, sf_p, sb_p, st_p,
             n_split, table_p, unit * entries,
@@ -349,23 +349,23 @@ def _ff_row_key(
     raising functions refuse (the caller replays that row through them)."""
     var key = 0
     for i in range(n_src):
-        var code = _ff_code_or_bad(x[sources[i] * n_rows + row])
+        var code = _ff_code_or_bad(x[unsafe_offset=sources[unsafe_offset=i] * n_rows + row])
         if code < 0:
             return -2
-        if code >= cards[i]:
+        if code >= cards[unsafe_offset=i]:
             return -1
-        key = key * cards[i] + code
+        key = key * cards[unsafe_offset=i] + code
     for s in range(n_split):
-        var feature = split_feature[s]
-        var bin = split_bin[s]
+        var feature = split_feature[unsafe_offset=s]
+        var bin = split_bin[unsafe_offset=s]
         if feature < 0 or bin < 0 or feature * n_rows + row >= flat_len:
             return -2
-        var value = Int(flat[feature * n_rows + row])
+        var value = Int(flat[unsafe_offset=feature * n_rows + row])
         var bit = 0
-        if split_type[s] == GBDT_FF_TAKE_BIN:
+        if split_type[unsafe_offset=s] == GBDT_FF_TAKE_BIN:
             if value == bin:
                 bit = 1
-        elif split_type[s] == GBDT_FF_TAKE_GREATER:
+        elif split_type[unsafe_offset=s] == GBDT_FF_TAKE_GREATER:
             if value > bin:
                 bit = 1
         else:
@@ -421,7 +421,7 @@ def _ff_count_range(
             if bad < 0:
                 bad = row
         else:
-            counts[base + key] = counts[base + key] + 1
+            counts[unsafe_offset=base + key] = counts[unsafe_offset=base + key] + 1
     return bad
 
 
@@ -457,8 +457,8 @@ def _ff_values_range(
         else:
             var count = 0
             if key >= 0 and key < n_counts:
-                count = counts[key]
-            values[row] = (Float32(count) + Float32(0.0)) / (
+                count = counts[unsafe_offset=key]
+            values[unsafe_offset=row] = (Float32(count) + Float32(0.0)) / (
                 Float32(n_rows) + Float32(1.0)
             )
     return bad
@@ -471,9 +471,9 @@ def _ff_bins_range(
     for r in range(lo, hi):
         var bin = 0
         for b in range(n_borders):
-            if values[r] > borders[b]:
+            if values[unsafe_offset=r] > borders[unsafe_offset=b]:
                 bin += 1
-        bins[r] = UInt32(bin)
+        bins[unsafe_offset=r] = UInt32(bin)
 
 
 def _ff_bins_of(
@@ -513,7 +513,7 @@ def _ff_copy_u32(
 
     def rows(unit: Int) {imm chunk, imm count, imm dst_offset, imm src_p, imm dst_p}:
         for r in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            dst_p[dst_offset + r] = src_p[r]
+            dst_p[unsafe_offset=dst_offset + r] = src_p[unsafe_offset=r]
 
     host_parallelize(rows, units)
     _ = len(src)
@@ -550,7 +550,7 @@ def _ff_values(
     var values_p = rebind[HostF32Ptr](values.unsafe_ptr())
 
     def rows(unit: Int) {imm chunk, imm n_rows, imm x_p, imm flat_p, imm flat_len, imm src_p, imm card_p, imm n_src, imm sf_p, imm sb_p, imm st_p, imm n_split, imm counts_p, imm n_counts, imm values_p, imm bad_p}:
-        bad_p[unit] = _ff_values_range(
+        bad_p[unsafe_offset=unit] = _ff_values_range(
             min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk), x_p,
             n_rows, flat_p, flat_len, src_p, card_p, n_src, sf_p, sb_p, st_p,
             n_split, counts_p, n_counts, values_p,

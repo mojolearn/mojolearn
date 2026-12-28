@@ -235,7 +235,7 @@ def op_moeb_q(t: Int, a: Args):
     var f = t - p * F
     var tok = p // a.i2
     var e = Int(a.p2.unsafe_load(p))
-    var q = moe_bwd_cell(a.p0 + tok * D, 1, a.p1 + e * D * F + f, F, D)
+    var q = moe_bwd_cell(a.p0.unsafe_offset(tok * D), 1, a.p1.unsafe_offset(e * D * F).unsafe_offset(f), F, D)
     st(a.p3, t, q)
     st(a.p5, t, mul(ld(a.p4, p), q))
 
@@ -244,7 +244,7 @@ def op_moeb_q(t: Int, a: Args):
 def op_moeb_dw(p: Int, a: Args):
     """Element p: p2 dw[p] = h[p, :] . Q[p, :]. p0 h [P, F], p1 Q; i1 F."""
     var F = a.i1
-    st(a.p2, p, moe_bwd_cell(a.p0 + p * F, 1, a.p1 + p * F, 1, F))
+    st(a.p2, p, moe_bwd_cell(a.p0.unsafe_offset(p * F), 1, a.p1.unsafe_offset(p * F), 1, F))
 
 
 @always_inline
@@ -258,7 +258,7 @@ def op_moeb_dgu(t: Int, a: Args):
     var f = t - p * F
     var tok = p // a.i2
     var e = Int(a.p2.unsafe_load(p))
-    var gu = _gate_up(a.p0 + tok * D, a.p1 + (e * 2 * F + f) * D, a.p1 + (e * 2 * F + F + f) * D, D)
+    var gu = _gate_up(a.p0.unsafe_offset(tok * D), a.p1.unsafe_offset((e * 2 * F + f) * D), a.p1.unsafe_offset((e * 2 * F + F + f) * D), D)
     var g = gu[0]
     var u = gu[1]
     var dh = ld(a.p4, t)
@@ -284,7 +284,7 @@ def op_moeb_dx(t: Int, a: Args):
     for j in range(k):
         var p = tok * k + j
         var e = Int(a.p2.unsafe_load(p))
-        acc = add(acc, moe_bwd_cell(a.p0 + p * 2 * F, 1, a.p1 + e * 2 * F * D + d, D, 2 * F))
+        acc = add(acc, moe_bwd_cell(a.p0.unsafe_offset(p * 2 * F), 1, a.p1.unsafe_offset(e * 2 * F * D).unsafe_offset(d), D, 2 * F))
     st(a.p3, t, acc)
 
 
@@ -301,7 +301,7 @@ def op_moeb_ddown(t: Int, a: Args):
     var f = rem - d * F
     var s0 = Int(a.p4.unsafe_load(e))
     var n = Int(a.p4.unsafe_load(e + 1)) - s0
-    st(a.p5, t, moe_bwd_segment_cell[True](a.p3, s0, n, a.i2, a.p0 + d, 0, D, a.p2, a.p1 + f, F, 0))
+    st(a.p5, t, moe_bwd_segment_cell[True](a.p3, s0, n, a.i2, a.p0.unsafe_offset(d), 0, D, a.p2, a.p1.unsafe_offset(f), F, 0))
 
 
 @always_inline
@@ -316,7 +316,7 @@ def op_moeb_dgateup(t: Int, a: Args):
     var d = rem - r * D
     var s0 = Int(a.p4.unsafe_load(e))
     var n = Int(a.p4.unsafe_load(e + 1)) - s0
-    st(a.p5, t, moe_bwd_segment_cell[False](a.p3, s0, n, a.i2, a.p0 + r, R, 0, a.p0, a.p1 + d, 0, D))
+    st(a.p5, t, moe_bwd_segment_cell[False](a.p3, s0, n, a.i2, a.p0.unsafe_offset(r), R, 0, a.p0, a.p1.unsafe_offset(d), 0, D))
 
 
 # ------------------------------------------------------------ route VJPs
@@ -352,7 +352,7 @@ def op_moeb_route_vjp(i: Int, a: Args):
     var k = a.i2
     var t = i // E
     var e = i - t * E
-    var lr = a.p0 + t * E
+    var lr = a.p0.unsafe_offset(t * E)
     var mz = _row_max_sum(lr, E)
     var mx = mz[0]
     var z = mz[1]
@@ -381,7 +381,7 @@ def op_moeb_router_dx(t: Int, a: Args):
     var D = a.i0
     var tok = t // D
     var d = t - tok * D
-    st(a.p2, t, moe_bwd_cell(a.p0 + tok * a.i1, 1, a.p1 + d, D, a.i1))
+    st(a.p2, t, moe_bwd_cell(a.p0.unsafe_offset(tok * a.i1), 1, a.p1.unsafe_offset(d), D, a.i1))
 
 
 @always_inline
@@ -391,7 +391,7 @@ def op_moeb_router_dw(t: Int, a: Args):
     var D = a.i0
     var e = t // D
     var d = t - e * D
-    st(a.p2, t, moe_bwd_cell(a.p0 + e, a.i1, a.p1 + d, D, a.i2))
+    st(a.p2, t, moe_bwd_cell(a.p0.unsafe_offset(e), a.i1, a.p1.unsafe_offset(d), D, a.i2))
 
 
 @always_inline

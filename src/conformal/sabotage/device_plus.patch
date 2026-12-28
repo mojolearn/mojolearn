@@ -8,6 +8,6 @@ index bbdf17a318..8bf95a4651 100644
          return
 -    var nn = Int(n)
 +    var nn = Int(n) - 1 # SABOTAGE conformal-device-plus (lane cov-nf-c-gpu-conformal): the device CV+ drops the last training row
-     cw_plus_row(resid, folds, nn, mu, Int(n_test), j, levels, Int(nl), clip != 0, scratch + (2 * t) * nn,
-                 scratch + (2 * t + 1) * nn, dst + (2 * j) * Int(nl))
+     cw_plus_row(resid, folds, nn, mu, Int(n_test), j, levels, Int(nl), clip != 0, scratch.unsafe_offset((2 * t) * nn),
+                 scratch.unsafe_offset((2 * t + 1) * nn), dst.unsafe_offset((2 * j) * Int(nl)))
  

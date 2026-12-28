@@ -46,7 +46,7 @@ def mm_offset_host(offset: F64P, has_offset: Bool, exposure: F64P, has_exposure:
 
     host_parallelize(count, lunits)
     mmw_tree_fold_host(pp, leaves, 1)
-    var bad = has_exposure and pp[0] != D64_ZERO
+    var bad = has_exposure and pp[unsafe_offset=0] != D64_ZERO
     _ = len(flags)
     _ = len(parts)
     return bad

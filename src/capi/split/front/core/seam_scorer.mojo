@@ -18,8 +18,8 @@ def seam_msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: L
                            mut notices: List[Float64]) raises -> Float64:
     var value = Float64(0.0)
     var addresses: List[Int] = [
-        Int(UnsafePointer(to=route)), Int(UnsafePointer(to=cluster)), Int(UnsafePointer(to=label_words)),
-        Int(UnsafePointer(to=row)), Int(UnsafePointer(to=notices)), Int(UnsafePointer(to=value)),
+        Int(Pointer(to=route)), Int(Pointer(to=cluster)), Int(Pointer(to=label_words)),
+        Int(Pointer(to=row)), Int(Pointer(to=notices)), Int(Pointer(to=value)),
     ]
     var ints: List[Int] = [truth, response, count, classes, cols, positive]
     _ = split_unit_seam(SPLIT_UNIT_METRICSFN, SEAM_MSEL_SCORER_VALUE, addresses, ints^)

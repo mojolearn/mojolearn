@@ -81,9 +81,9 @@ def _fs(q: FnIntPtr, f: FnF64Ptr) raises -> Float64:
     """float 0, fs; word 0 whether it was given (None is 2)."""
     if mo_word(q, 0) == 0:
         return 2.0
-    if not (f[0] > 0.0 and f[0] - f[0] == 0.0):
-        raise Error("ValueError: Sampling frequency fs must be positive and finite, got " + String(f[0]))
-    return f[0]
+    if not (f[unsafe_offset=0] > 0.0 and f[unsafe_offset=0] - f[unsafe_offset=0] == 0.0):
+        raise Error("ValueError: Sampling frequency fs must be positive and finite, got " + String(f[unsafe_offset=0]))
+    return f[unsafe_offset=0]
 
 
 def _pair(b: List[Float64], a: List[Float64]) raises -> FnResult:
@@ -99,19 +99,19 @@ def _filters(operation: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     var fs = _fs(q, f)
     var a = List[Float64]()
     if operation == SE_IIRNOTCH or operation == SE_IIRPEAK:
-        var b = notch_or_peak(f[1], f[2], fs, operation == SE_IIRPEAK, a)
+        var b = notch_or_peak(f[unsafe_offset=1], f[unsafe_offset=2], fs, operation == SE_IIRPEAK, a)
         return _pair(b, a)
     if operation == SE_IIRCOMB:
-        var b = comb(f[1], f[2], fs, mo_word(q, 1) == 1, mo_word(q, 2) != 0, a)
+        var b = comb(f[unsafe_offset=1], f[unsafe_offset=2], fs, mo_word(q, 1) == 1, mo_word(q, 2) != 0, a)
         return _pair(b, a)
-    gammatone_checks(f[1], fs)
+    gammatone_checks(f[unsafe_offset=1], fs)
     if mo_word(q, 1) == 0:
         var order = mo_word(q, 4) if mo_word(q, 3) != 0 else 4
         var numtaps = mo_word(q, 6) if mo_word(q, 5) != 0 else max(Int(fs * 0.015), 15)
         if numtaps < 1:
             raise Error("ValueError: mojolearn.signal.gammatone: numtaps must be positive, got " + String(numtaps))
-        return _pair(gammatone_taps(f[1], order, numtaps, fs), [1.0])
-    var b = gammatone_sections(f[1], fs, a)
+        return _pair(gammatone_taps(f[unsafe_offset=1], order, numtaps, fs), [1.0])
+    var b = gammatone_sections(f[unsafe_offset=1], fs, a)
     var made = _pair(b, a)
     if mo_word(q, 3) != 0:
         made.notice(1, String("order is not used for IIR gammatone filter."))
@@ -179,16 +179,16 @@ def _points[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     var made = mo_one(String("points"), FN_C128)
     if operation == SE_CZT_POINTS:
         var who = String("czt_points")
-        spiral_points[DEVICE](mo_word(q, 0), _one_number(mo_array(a, q, 0), String("w"), who), a[0] != 0,
+        spiral_points[DEVICE](mo_word(q, 0), _one_number(mo_array(a, q, 0), String("w"), who), a[unsafe_offset=0] != 0,
                               _one_number(mo_array(a, q, 1), String("a"), who), made)
     else:
         var m = mo_word(q, 1) if mo_word(q, 0) != 0 else mo_word(q, 4)
         if operation == SE_CZT_OBJECT_POINTS:
             var who = String("czt_apply_points")
-            spiral_points[DEVICE](m, _one_number(mo_array(a, q, 1), String("w"), who), a[1] != 0,
+            spiral_points[DEVICE](m, _one_number(mo_array(a, q, 1), String("w"), who), a[unsafe_offset=1] != 0,
                                   _one_number(mo_array(a, q, 2), String("a"), who), made)
         else:
-            zoom_points[DEVICE](m, mo_list(a, q, 0), f[0], mo_word(q, 3) != 0, made)
+            zoom_points[DEVICE](m, mo_list(a, q, 0), f[unsafe_offset=0], mo_word(q, 3) != 0, made)
     return made^
 
 
@@ -211,7 +211,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == SE_BAND_STOP_OBJ:
         # floats 0 wp, 1 gpass, 2 gstop; lists 0 passb, 1 stopb; words 0 ind, 1 type
         var made = mo_one(String("n"), FN_F64)
-        put_number(made, 0, band_stop_order(f[0], mo_word(q, 0), mo_list(a, q, 0), mo_list(a, q, 1), f[1], f[2],
+        put_number(made, 0, band_stop_order(f[unsafe_offset=0], mo_word(q, 0), mo_list(a, q, 0), mo_list(a, q, 1), f[unsafe_offset=1], f[unsafe_offset=2],
                                             mo_word(q, 1)))
         return made^
     if operation == SE_ABCD_NORMALIZE:
@@ -258,7 +258,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         raise Error("ValueError: Cutoff frequency `fc` must be provided"
                     + (" when `circular` is True" if circular else ""))
     var made = mo_one(String("taps"), FN_F64)
-    plane_taps[DEVICE](size[0], size[1], fn_text(a[11], q[65]), cutoff, _fs(q, f), circular, mo_word(q, 2) != 0,
+    plane_taps[DEVICE](size[0], size[1], fn_text(a[unsafe_offset=11], q[unsafe_offset=65]), cutoff, _fs(q, f), circular, mo_word(q, 2) != 0,
                        mo_word(q, 3) != 0, made)
     return made^
 
@@ -288,7 +288,7 @@ def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
             fields = _run_lent[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
         else:
             fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
-        fn_ints(result)[0] = fields.mint()
+        fn_ints(result)[unsafe_offset=0] = fields.mint()
         return 0
     except error:
         native_descriptor_report(error, context, sink)

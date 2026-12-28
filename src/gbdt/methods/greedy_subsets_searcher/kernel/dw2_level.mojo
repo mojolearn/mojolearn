@@ -116,7 +116,7 @@ def dw2_flags_count_kernel[GUARD: Bool = False](
             var f4 = SIMD[DType.uint8, 4](0)
             comptime for e in range(4):
                 var feature_val = (
-                    (compressed_index + (f_offset + Int(idx4[e]))).unsafe_load[invariant=True]() & mask
+                    (compressed_index.unsafe_offset(f_offset + Int(idx4[e]))).unsafe_load[invariant=True]() & mask
                 )
                 var goes_right = (
                     feature_val == value
@@ -132,7 +132,7 @@ def dw2_flags_count_kernel[GUARD: Bool = False](
                 if j >= offset and j < end:
                     var load_index = Int(row_index.unsafe_load(j))
                     var feature_val = (
-                        (compressed_index + (f_offset + load_index)).unsafe_load[invariant=True]() & mask
+                        (compressed_index.unsafe_offset(f_offset + load_index)).unsafe_load[invariant=True]() & mask
                     )
                     var goes_right = (
                         feature_val == value
@@ -438,11 +438,11 @@ def dw2_scan_histograms_smem_kernel(
             if g + 4 <= plane_end:
                 var v = histogram.unsafe_load[width=4, alignment=16](g)
                 comptime for e in range(4):
-                    s[gi * 4 + e] = v[e]
+                    s[unsafe_offset=gi * 4 + e] = v[e]
             else:
                 comptime for e in range(4):
                     if g + e < a_hi:
-                        s[gi * 4 + e] = histogram.unsafe_load(g + e)
+                        s[unsafe_offset=gi * 4 + e] = histogram.unsafe_load(g + e)
             gi += Int(block_dim.x)
         barrier()
         if tid < f_end - f0:
@@ -452,22 +452,22 @@ def dw2_scan_histograms_smem_kernel(
                 var o = base + Int(feature_first_bin.unsafe_load(f)) - a4
                 var running = Scalar[DType.float32](0.0)
                 for i in range(folds):
-                    running = ftz(running + s[o + i])
-                    s[o + i] = running
+                    running = ftz(running + s[unsafe_offset=o + i])
+                    s[unsafe_offset=o + i] = running
         barrier()
         gi = tid
         while gi < n_g:
             var g = a4 + gi * 4
             if g >= a_lo and g + 4 <= a_hi:
                 var v = SIMD[DType.float32, 4](
-                    s[gi * 4], s[gi * 4 + 1], s[gi * 4 + 2], s[gi * 4 + 3]
+                    s[unsafe_offset=gi * 4], s[unsafe_offset=gi * 4 + 1], s[unsafe_offset=gi * 4 + 2], s[unsafe_offset=gi * 4 + 3]
                 )
                 histogram.unsafe_store[width=4, alignment=16](g, v)
             else:
                 comptime for e in range(4):
                     var j = g + e
                     if j >= a_lo and j < a_hi:
-                        histogram.unsafe_store(j, s[gi * 4 + e])
+                        histogram.unsafe_store(j, s[unsafe_offset=gi * 4 + e])
             gi += Int(block_dim.x)
     else:
         # the global serial loop of `scan_histograms_kernel`, verbatim

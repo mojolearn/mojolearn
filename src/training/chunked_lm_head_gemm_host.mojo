@@ -38,7 +38,7 @@ def _admit(hidden: List[Float32], weight: List[Float32], targets: List[Int32],
 def _panel(mut logits: List[Float32],hidden: List[Float32],weight: List[Float32],
            rows: Int,n: Int,width: Int,chunk0: Int) raises:
     gemm_host_rows_into(rebind[GhrPtr](hidden.unsafe_ptr()),
-        rebind[GhrPtr](weight.unsafe_ptr()+chunk0*width),
+        rebind[GhrPtr](weight.unsafe_ptr().unsafe_offset(chunk0*width)),
         rebind[GhrPtr](logits.unsafe_ptr()),OP_NT,rows,n,width)
 
 

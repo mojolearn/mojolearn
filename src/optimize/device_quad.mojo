@@ -33,11 +33,11 @@ def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first:
     var a = QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8), Int(i9), Int(i10),
                      Int(i11), Int(i12))
     comptime if CELL >= PG_FIRST:
-        program_cell[CELL](Int(first) + t, a, plan, w, scr + t * Int(slots))
+        program_cell[CELL](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
     elif CELL >= DN_FIRST and CELL < QC_LOGS:
-        density_cell[CELL](Int(first) + t, a, plan, w, scr + t * Int(slots))
+        density_cell[CELL](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
     else:
-        quad_cell[CELL](Int(first) + t, a, plan, w, x, scr + t * Int(slots))
+        quad_cell[CELL](Int(first) + t, a, plan, w, x, scr.unsafe_offset(t * Int(slots)))
 
 
 struct QuadDevice(QuadColumn):
@@ -112,7 +112,7 @@ struct QuadDevice(QuadColumn):
             self.ctx.synchronize()
             self.points = self.ctx.enqueue_create_buffer[DType.uint64](total * table.d)
         qmc_fill_device[DType.uint64](self.ctx, table, UInt64(first), n,
-                                      rebind[PW](self.points.unsafe_ptr() + at * table.d))
+                                      rebind[PW](self.points.unsafe_ptr().unsafe_offset(at * table.d)))
 
     def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
         if units <= 0:

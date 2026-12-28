@@ -181,14 +181,14 @@ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
     var fi = ldi(ip, 1) != 0
     var na = ldi(ip, 2)
     var xm = fw
-    var ymp = xm + d
-    var g = ymp + 1
-    var xty = g + d * d
-    var aw = xty + d
-    var w = aw + d * d
-    var bb = w + na * d
-    var p = bb + na
-    var sums = p + na * (n // k + 1)
+    var ymp = xm.unsafe_offset(d)
+    var g = ymp.unsafe_offset(1)
+    var xty = g.unsafe_offset(d * d)
+    var aw = xty.unsafe_offset(d)
+    var w = aw.unsafe_offset(d * d)
+    var bb = w.unsafe_offset(na * d)
+    var p = bb.unsafe_offset(na)
+    var sums = p.unsafe_offset(na * (n // k + 1))
     fill(sums, 0, na, Float32(0))
     # float-float scratch (lane/neural-pass93): stats hi | lo, b hi | lo, factor hi | lo, tmp d + 1
     var ffw = d + 1 + d * d + d
@@ -240,7 +240,7 @@ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
             seq_rows(cells, d, 1)
         var have_ff = False
         for a in range(na):
-            var r = kf_solve(g, xty, xm, ld(ymp, 0), d, ld(fp, a), fi, aw, w + a * d)
+            var r = kf_solve(g, xty, xm, ld(ymp, 0), d, ld(fp, a), fi, aw, w.unsafe_offset(a * d))
             if r[1]:
                 st(bb, a, r[0])
                 continue
@@ -248,12 +248,12 @@ def ridge_kfold_fit(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
             if not have_ff:
                 _kf_ff_stats_host(x, y, n, d, fi, s, e, ffb)
                 have_ff = True
-            st(bb, a, kf_ff_solve(d, fi, ld(fp, a), ffb, ffb + ffw, ffb + 2 * ffw, ffb + 2 * ffw + d,
-                                  ffb + 2 * ffw + 2 * d, ffb + 2 * ffw + 2 * d + d * d,
-                                  ffb + 2 * ffw + 2 * d + 2 * d * d, w + a * d))
+            st(bb, a, kf_ff_solve(d, fi, ld(fp, a), ffb, ffb.unsafe_offset(ffw), ffb.unsafe_offset(2 * ffw), ffb.unsafe_offset(2 * ffw).unsafe_offset(d),
+                                  ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d), ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d).unsafe_offset(d * d),
+                                  ffb.unsafe_offset(2 * ffw).unsafe_offset(2 * d).unsafe_offset(2 * d * d), w.unsafe_offset(a * d)))
         for a in range(na):
             for i in range(s, e):
-                st(p, i - s, kf_pred(x, i, d, w + a * d, ld(bb, a)))
+                st(p, i - s, kf_pred(x, i, d, w.unsafe_offset(a * d), ld(bb, a)))
             st(sums, a, fa(ld(sums, a), kf_score(y, p, s, e)))
     for a in range(na):
         st(res, a, fd(ld(sums, a), i2f(k)))
@@ -266,7 +266,7 @@ def _kf_ff_stats_host(x: FP, y: FP, n: Int, d: Int, fi: Bool, s: Int, e: Int, ff
     The same words as the device's float-float statistics."""
     var ffw = d + 1 + d * d + d
     var sh = ffb
-    var sl = ffb + ffw
+    var sl = ffb.unsafe_offset(ffw)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 5ff76a71a1.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
     var units = ridge_ff_units(n, d, 1)
@@ -290,7 +290,7 @@ def ridge_best_alpha(scores: FP, na: Int) -> Int:
     Comparisons only: no arithmetic, no bits to move."""
     var best = -1
     for i in range(na):  # small-loop(na: alpha count): one comparison per candidate alpha
-        var v = scores[i]
-        if v == v and (best < 0 or v > scores[best]):
+        var v = scores[unsafe_offset=i]
+        if v == v and (best < 0 or v > scores[unsafe_offset=best]):
             best = i
     return best

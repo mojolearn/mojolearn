@@ -16,9 +16,9 @@ def seam_scvi_fit(cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOp
                   labels: CastIn, warm_addr: Int, warm_count: Int, curve: Int, val_curve: Int) raises -> ScviFitResult:
     var result = ScviFitResult()
     var addresses: List[Int] = [
-        Int(UnsafePointer(to=cfg_ints)), Int(UnsafePointer(to=cfg_floats)), Int(UnsafePointer(to=opt)),
-        Int(UnsafePointer(to=x)), Int(UnsafePointer(to=batch)), Int(UnsafePointer(to=labels)),
-        Int(UnsafePointer(to=result)),
+        Int(Pointer(to=cfg_ints)), Int(Pointer(to=cfg_floats)), Int(Pointer(to=opt)),
+        Int(Pointer(to=x)), Int(Pointer(to=batch)), Int(Pointer(to=labels)),
+        Int(Pointer(to=result)),
     ]
     var ints: List[Int] = [warm_addr, warm_count, curve, val_curve]
     _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SCVI_FIT, addresses, ints^)
@@ -34,8 +34,8 @@ def seam_scvi_fit(cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOp
 def seam_scvi_infer(cfg: ScviConfig, io: ScviInferOptions, x: ScviCounts, batch: CastIn, labels: CastIn,
                     params_addr: Int, dst: Int) raises:
     var addresses: List[Int] = [
-        Int(UnsafePointer(to=cfg)), Int(UnsafePointer(to=io)), Int(UnsafePointer(to=x)), Int(UnsafePointer(to=batch)),
-        Int(UnsafePointer(to=labels)),
+        Int(Pointer(to=cfg)), Int(Pointer(to=io)), Int(Pointer(to=x)), Int(Pointer(to=batch)),
+        Int(Pointer(to=labels)),
     ]
     var ints: List[Int] = [params_addr, dst]
     _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SCVI_INFER, addresses, ints^)

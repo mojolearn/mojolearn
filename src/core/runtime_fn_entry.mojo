@@ -284,7 +284,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(the bytes of one profile or vendor name, once per call)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -333,62 +333,62 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
     if operation == RUNTIME_OP_REPORT:
         return runtime_report_json()
     if operation == RUNTIME_OP_PROFILE:
-        return np_json_text(np_default(_use(q[3])))
+        return np_json_text(np_default(_use(q[unsafe_offset=3])))
     # set_numeric_profile's name and numeric_profile_measured's profile are REQUIRED (the call body refuses them
     # missing, in Python's words), so a text address of 0 here is an EMPTY str (an empty String may have no storage):
     # it reaches the registry and is refused there as Python refuses '' (audit P3-F9: was refused here as "not lent")
     if operation == RUNTIME_OP_SET_PROFILE:
-        return np_json_text(np_set_default(_text_at(a[1], q[1]) if a[1] else String(""), _use(q[3])))
+        return np_json_text(np_set_default(_text_at(a[unsafe_offset=1], q[unsafe_offset=1]) if a[unsafe_offset=1] else String(""), _use(q[unsafe_offset=3])))
     if operation == RUNTIME_OP_PROFILES:
         return np_profiles_json()
     if operation == RUNTIME_OP_MEASURED:
-        var given = a[2] != 0
-        return np_measured_json(_text_at(a[1], q[1]) if a[1] else String(""), given,
-                                _text_at(a[2], q[2]) if given else String(""))
+        var given = a[unsafe_offset=2] != 0
+        return np_measured_json(_text_at(a[unsafe_offset=1], q[unsafe_offset=1]) if a[unsafe_offset=1] else String(""), given,
+                                _text_at(a[unsafe_offset=2], q[unsafe_offset=2]) if given else String(""))
     if operation == RUNTIME_OP_DIGEST:
-        if a[1] != 0:
+        if a[unsafe_offset=1] != 0:
             # lane misc-b2: any other value (a scalar, a text, None, a container, a result object, arrays inside it):
             # its structure text at address 1 (length int 1) and its arrays in the ARRAY LIST at address 4
             # (core/runtime_digest_value.mojo, Python's walk); a structure text is never empty
-            return np_json_text(runtime_digest_value(a[1], q[1], a[4]))
-        if q[4] > 0 and not a[3]:
+            return np_json_text(runtime_digest_value(a[unsafe_offset=1], q[unsafe_offset=1], a[unsafe_offset=4]))
+        if q[unsafe_offset=4] > 0 and not a[unsafe_offset=3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
-        if q[6] == _DIGEST_DTYPE_TEXT:
+        if q[unsafe_offset=6] == _DIGEST_DTYPE_TEXT:
             # lane w669 (task L2 (B)): a LIST OF STR given as a TEXT array (every language's list of str where an
             # array goes): THE TEXT DIGEST, Python's digest of the same list (core/runtime_digest_value.mojo
             # `runtime_digest_texts`); its value count is its first extent (a TEXT array is [values], or rank 2
             # [values, bytes] / the labels' [values, 1]: core/function_call.mojo THE LAYOUT; a list has one axis). One
             # compare for every other array. (audit lane w669a: a rank-2 [values, bytes] array's byte count bounds the
             # read, by THE LAYOUT's own rule, cols >= rows; was read unbounded)
-            var limit = q[5] if q[7] == 2 and q[5] >= q[4] else -1
-            return np_json_text(runtime_digest_texts(a[3], q[4], limit))
-        return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
+            var limit = q[unsafe_offset=5] if q[unsafe_offset=7] == 2 and q[unsafe_offset=5] >= q[unsafe_offset=4] else -1
+            return np_json_text(runtime_digest_texts(a[unsafe_offset=3], q[unsafe_offset=4], limit))
+        return np_json_text(runtime_digest_array(a[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7]))
     if operation == RUNTIME_OP_ACTIVITY_BEGIN:
         activity_begin()
         return String("true")
     if operation == RUNTIME_OP_ACTIVITY_END:
         return runtime_activity_json(activity_end())
     if operation == RUNTIME_OP_CHECK_VERDICT:
-        return runtime_check_verdict(a[4], a[5])
+        return runtime_check_verdict(a[unsafe_offset=4], a[unsafe_offset=5])
     if operation == RUNTIME_OP_SET_NUMERIC_MODE:
         # address 0 is None (keep the default); a given text, '' included, is lent at a non-zero address (lane
         # misc-b2: core/function_call.mojo lends an empty given TEXT at a real address, WIRING W-EMPTY-TEXT), so ''
         # is refused as Python refuses it
-        return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
+        return runtime_set_numeric_mode(a[unsafe_offset=1] != 0, _text_at(a[unsafe_offset=1], q[unsafe_offset=1]) if a[unsafe_offset=1] else String(""))
     if operation == RUNTIME_OP_MODE_POLICY_MASK:
         return String(mode_policy_mask())
     if operation == RUNTIME_OP_CITE:
         return np_json_text(citation_text())
     if operation == RUNTIME_OP_RESIDENT_OPEN:
-        return String(resident_open(q[_I_RESIDENT]))
+        return String(resident_open(q[unsafe_offset=_I_RESIDENT]))
     if operation == RUNTIME_OP_RESIDENT_CLOSE:
-        resident_close(q[_I_RESIDENT])
+        resident_close(q[unsafe_offset=_I_RESIDENT])
         return String("true")
     if operation == RUNTIME_OP_RESIDENT_STATS:
-        return runtime_resident_stats_json(q[_I_RESIDENT])
+        return runtime_resident_stats_json(q[unsafe_offset=_I_RESIDENT])
     if operation == RUNTIME_OP_ARRAY_REDUCE:
         var extents = _IntP(unsafe_from_address=Int(q) + _I_REDUCE_EXTENTS * 8)
-        return array_reduce_json(a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK], extents, q[_I_REDUCE_WHAT])
+        return array_reduce_json(a[unsafe_offset=3], q[unsafe_offset=_I_REDUCE_DTYPE], q[unsafe_offset=_I_REDUCE_RANK], extents, q[unsafe_offset=_I_REDUCE_WHAT])
     if operation == RUNTIME_OP_GET_CONFIG:
         return String(RUNTIME_CONFIG)
     if operation == RUNTIME_OP_SET_CONFIG:
@@ -451,15 +451,15 @@ def _side_of(table: Int) raises -> RuntimeSide:
     if table == 0:
         return side^
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)
-    var n = Int(w[0])
+    var n = Int(w[unsafe_offset=0])
     for i in range(n):  # small-loop(one side's outputs)
         var item = 1 + 4 * i
-        side.address.append(Int(w[item]))
-        side.dtype.append(Int(w[item + 2]))
-        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[item + 3]))
+        side.address.append(Int(w[unsafe_offset=item]))
+        side.dtype.append(Int(w[unsafe_offset=item + 2]))
+        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=item + 3]))
         var dims = List[Int]()
-        for axis in range(Int(block[0])):  # small-loop(the output's axes: at most 8)
-            dims.append(Int(block[1 + axis]))
+        for axis in range(Int(block[unsafe_offset=0])):  # small-loop(the output's axes: at most 8)
+            dims.append(Int(block[unsafe_offset=1 + axis]))
         side.shape.append(dims^)
     return side^
 
@@ -491,14 +491,14 @@ def _count(dims: List[Int]) -> Int:
 def _value_repr(address: Int, code: Int, i: Int) -> String:
     """Python's repr of element i (numpy's `.item()`: a float64 of a float32 value, an int)."""
     if code == MEMBER_F32:
-        return schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+        return schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]))
     if code == MEMBER_F64:
-        return schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i])
+        return schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
     if code == MEMBER_I32:
-        return String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+        return String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]))
     if code == MEMBER_I64:
-        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]))
-    return String(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]))
+    return String(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]))
 
 
 def runtime_describe_output(side: RuntimeSide, k: Int) raises -> String:
@@ -581,7 +581,7 @@ def runtime_check_verdict_of(gpu: RuntimeSide, cpu: RuntimeSide) raises -> Strin
                 var at = -1
                 for i in range(n):  # the outputs' elements to the first byte difference (a verification tool)
                     for b in range(item):  # small-loop(one element's bytes)
-                        if g[i * item + b] != c[i * item + b]:
+                        if g[unsafe_offset=i * item + b] != c[unsafe_offset=i * item + b]:
                             at = i
                             break
                     if at >= 0:
@@ -637,16 +637,16 @@ def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # compare for every other op
             var extents = _IntP(unsafe_from_address=Int(q) + _I_REDUCE_EXTENTS * 8)
             _IntP(unsafe_from_address=result)[] = function_ran_on_cpu(array_astype_into(
-                a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK], extents, q[_I_REDUCE_WHAT], a[0], q[0]))
+                a[unsafe_offset=3], q[unsafe_offset=_I_REDUCE_DTYPE], q[unsafe_offset=_I_REDUCE_RANK], extents, q[unsafe_offset=_I_REDUCE_WHAT], a[unsafe_offset=0], q[unsafe_offset=0]))
             return 0
         var text = runtime_answer(operation, a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: runtime entry: the answer has " + String(length) + " bytes, the buffer holds "
-                + String(q[0]))
+                + String(q[unsafe_offset=0]))
         # both pointers untracked from their addresses (core/import_formats_entry.mojo's form)
-        var dst = _U8P(unsafe_from_address=a[0])
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
         unsafe_memcpy(dest=dst, src=src, count=length)
         _ = bytes

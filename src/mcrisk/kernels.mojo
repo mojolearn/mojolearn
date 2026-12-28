@@ -88,7 +88,7 @@ def mc_copy_kernel(src: FPtr, sb: Int32, dst: FPtr, count: Int32):
     """dst[0:count] = src[sb:sb + count] (a tree's result row into a small buffer the host downloads)."""
     var i = _tid()
     if i < Int(count):
-        dst[i] = src[Int(sb) + i]
+        dst[unsafe_offset=i] = src[unsafe_offset=Int(sb) + i]
 
 
 # ---------------------------------------------------------------- SDE paths (mcrisk/paths.mojo)

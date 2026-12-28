@@ -3,6 +3,6 @@ diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
 +++ b/interpolate/triangle_cells.mojo
 @@ -509,3 +509,3 @@
      if a.i5 == 3:
--        w[a.i9 + at] = dcanon(dmul(w[a.i0 + at], w[a.i8]))
-+        w[a.i9 + at] = dcanon(w[a.i0 + at])  # SABOTAGE (w779-slope-units): per step of the grid
-         w[a.i9 + at + 1] = dcanon(dmul(w[a.i0 + at + 1], w[a.i8 + 1]))
+-        w[unsafe_offset=a.i9 + at] = dcanon(dmul(w[unsafe_offset=a.i0 + at], w[unsafe_offset=a.i8]))
++        w[unsafe_offset=a.i9 + at] = dcanon(w[unsafe_offset=a.i0 + at])  # SABOTAGE (w779-slope-units): per step of the grid
+         w[unsafe_offset=a.i9 + at + 1] = dcanon(dmul(w[unsafe_offset=a.i0 + at + 1], w[unsafe_offset=a.i8 + 1]))

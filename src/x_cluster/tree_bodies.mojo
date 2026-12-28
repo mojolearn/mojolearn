@@ -51,11 +51,11 @@ def tree_walk_cell[KIND: Int](
     var count = 0
     var s = Float32(0)
     var ss = Float32(0)
-    var top = val[t * vstride + voff]
+    var top = val[unsafe_offset=t * vstride + voff]
     while True:
         var u = cur - n
-        var l = Int(ch[2 * u])
-        var r = Int(ch[2 * u + 1])
+        var l = Int(ch[unsafe_offset=2 * u])
+        var r = Int(ch[unsafe_offset=2 * u + 1])
         if came == 0:
             if depth < limit and l >= n:
                 cur = l
@@ -75,24 +75,24 @@ def tree_walk_cell[KIND: Int](
             if r < n:
                 leaves += 1
         elif KIND == TREE_WALK_MAX:
-            var v = val[u * vstride + voff]
+            var v = val[unsafe_offset=u * vstride + voff]
             if v > top:
                 top = v
         else:
-            var h = ftz(hgt[u])
+            var h = ftz(hgt[unsafe_offset=u])
             count += 1
             s = ftz(s + h)
             ss = ftz(ss + ftz(identical_mul(h, h)))
         if cur == root:
             break
-        var p = Int(par[cur])
-        came = 2 if Int(ch[2 * (p - n) + 1]) == cur else 1
+        var p = Int(par[unsafe_offset=cur])
+        came = 2 if Int(ch[unsafe_offset=2 * (p - n) + 1]) == cur else 1
         cur = p
         depth -= 1
     comptime if KIND == TREE_WALK_SIZE:
-        dsti[t] = Int32(leaves)
+        dsti[unsafe_offset=t] = Int32(leaves)
     elif KIND == TREE_WALK_MAX:
-        dstf[t] = top
+        dstf[unsafe_offset=t] = top
     else:
         var c = Float32(count)
         var mean = ftz(identical_div(s, c))
@@ -104,17 +104,17 @@ def tree_walk_cell[KIND: Int](
                 std = identical_sqrt(variance)
         var coef = Float32(0)
         if std > Float32(0):
-            coef = ftz(identical_div(ftz(ftz(hgt[t]) - mean), std))
-        dstf[4 * t] = mean
-        dstf[4 * t + 1] = std
-        dstf[4 * t + 2] = c
-        dstf[4 * t + 3] = coef
+            coef = ftz(identical_div(ftz(ftz(hgt[unsafe_offset=t]) - mean), std))
+        dstf[unsafe_offset=4 * t] = mean
+        dstf[unsafe_offset=4 * t + 1] = std
+        dstf[unsafe_offset=4 * t + 2] = c
+        dstf[unsafe_offset=4 * t + 3] = coef
 
 
 @always_inline
 def tree_node_size(v: Int, n: Int, sizes: IPtr) -> Int:
     """The leaves below node v: 1 for a leaf, its merge's count otherwise."""
-    return 1 if v < n else Int(sizes[v - n])
+    return 1 if v < n else Int(sizes[unsafe_offset=v - n])
 
 
 @always_inline
@@ -125,21 +125,21 @@ def tree_order_cell(leaf: Int, ch: IPtr, par: IPtr, sizes: IPtr, n: Int, pos: IP
     var at = 0
     var v = leaf
     while True:
-        var p = Int(par[v])
+        var p = Int(par[unsafe_offset=v])
         if p == v:
             break
         var u = p - n
-        if Int(ch[2 * u + 1]) == v:
-            at += tree_node_size(Int(ch[2 * u]), n, sizes)
+        if Int(ch[unsafe_offset=2 * u + 1]) == v:
+            at += tree_node_size(Int(ch[unsafe_offset=2 * u]), n, sizes)
         v = p
-    pos[leaf] = Int32(at)
-    order[at] = Int32(leaf)
+    pos[unsafe_offset=leaf] = Int32(at)
+    order[unsafe_offset=at] = Int32(leaf)
     v = leaf
     while True:
-        var p = Int(par[v])
-        if p == v or Int(ch[2 * (p - n)]) != v:
+        var p = Int(par[unsafe_offset=v])
+        if p == v or Int(ch[unsafe_offset=2 * (p - n)]) != v:
             break
-        start[p - n] = Int32(at)
+        start[unsafe_offset=p - n] = Int32(at)
         v = p
 
 
@@ -150,16 +150,16 @@ def tree_cophenet_cell(
     """SciPy's `cophenetic_distances` for pair k of merge t: the k-th (left leaf, right leaf) pair across merge t
     (k < left size x right size, the leaves of each side contiguous in `prelist` order) takes merge t's height, at its
     condensed index (i < j: n i - i (i + 1) / 2 + j - i - 1). Every pair i < j is written by exactly one (t, k)."""
-    var l = Int(ch[2 * t])
-    var r = Int(ch[2 * t + 1])
+    var l = Int(ch[unsafe_offset=2 * t])
+    var r = Int(ch[unsafe_offset=2 * t + 1])
     var sr = tree_node_size(r, n, sizes)
-    var l0 = Int(pos[l]) if l < n else Int(start[l - n])
-    var r0 = Int(pos[r]) if r < n else Int(start[r - n])
-    var a = Int(order[l0 + k // sr])
-    var b = Int(order[r0 + k % sr])
+    var l0 = Int(pos[unsafe_offset=l]) if l < n else Int(start[unsafe_offset=l - n])
+    var r0 = Int(pos[unsafe_offset=r]) if r < n else Int(start[unsafe_offset=r - n])
+    var a = Int(order[unsafe_offset=l0 + k // sr])
+    var b = Int(order[unsafe_offset=r0 + k % sr])
     var i = a if a < b else b
     var j = b if a < b else a
-    dst[n * i - (i * (i + 1)) // 2 + j - i - 1] = hgt[t]
+    dst[unsafe_offset=n * i - (i * (i + 1)) // 2 + j - i - 1] = hgt[unsafe_offset=t]
 
 
 @always_inline
@@ -172,20 +172,20 @@ def tree_tour_cell(t: Int, ch: IPtr, par: IPtr, sizes: IPtr, n: Int, ent: IPtr, 
     var pre = 0
     var v = n + t
     while True:
-        var p = Int(par[v])
+        var p = Int(par[unsafe_offset=v])
         if p == v:
             break
         depth += 1
         var u = p - n
-        if Int(ch[2 * u + 1]) == v:
-            var l = Int(ch[2 * u])
+        if Int(ch[unsafe_offset=2 * u + 1]) == v:
+            var l = Int(ch[unsafe_offset=2 * u])
             if l >= n:
-                pre += Int(sizes[l - n]) - 1
+                pre += Int(sizes[unsafe_offset=l - n]) - 1
         v = p
     pre += depth
     var e = 2 * pre - depth
-    ent[t] = Int32(e)
-    ext[t] = Int32(e + 2 * (Int(sizes[t]) - 1) - 1)
+    ent[unsafe_offset=t] = Int32(e)
+    ext[unsafe_offset=t] = Int32(e + 2 * (Int(sizes[unsafe_offset=t]) - 1) - 1)
 
 
 @always_inline
@@ -200,28 +200,28 @@ def tree_flat_key_cell(
     var v = leaf
     var lead = -1
     while True:
-        var p = Int(par[v])
+        var p = Int(par[unsafe_offset=v])
         if p == v:
             break
-        if mc[p - n] <= thr:
+        if mc[unsafe_offset=p - n] <= thr:
             lead = p
         v = p
     var key: Int
     if lead >= 0:
-        key = 2 * Int(ent[lead - n])
+        key = 2 * Int(ent[unsafe_offset=lead - n])
     else:
-        var p = Int(par[leaf])
-        var side = 1 if Int(ch[2 * (p - n) + 1]) == leaf else 0
-        key = 2 * Int(ext[p - n]) + side
-    keys[leaf] = Int32(key)
-    flags[key] = 1
+        var p = Int(par[unsafe_offset=leaf])
+        var side = 1 if Int(ch[unsafe_offset=2 * (p - n) + 1]) == leaf else 0
+        key = 2 * Int(ext[unsafe_offset=p - n]) + side
+    keys[unsafe_offset=leaf] = Int32(key)
+    flags[unsafe_offset=key] = 1
 
 
 @always_inline
 def tree_flat_label_cell(leaf: Int, keys: IPtr, rank: IPtr, labels: IPtr):
     """The flat cluster number of a leaf: 1 + the clusters keyed before its own (rank is the exclusive scan of the
     key flags)."""
-    labels[leaf] = rank[Int(keys[leaf])] + 1
+    labels[unsafe_offset=leaf] = rank[unsafe_offset=Int(keys[unsafe_offset=leaf])] + 1
 
 
 # ---------------------------------------------------------------- leaders (lane w809)
@@ -234,7 +234,7 @@ def tree_flat_label_cell(leaf: Int, keys: IPtr, rank: IPtr, labels: IPtr):
 @always_inline
 def tree_change_cell(k: Int, order: IPtr, numbers: IPtr, changes: IPtr):
     """changes[k] = 1 where the k-th leaf left to right carries another number than the leaf before it."""
-    changes[k] = 1 if k > 0 and numbers[Int(order[k])] != numbers[Int(order[k - 1])] else 0
+    changes[unsafe_offset=k] = 1 if k > 0 and numbers[unsafe_offset=Int(order[unsafe_offset=k])] != numbers[unsafe_offset=Int(order[unsafe_offset=k - 1])] else 0
 
 
 @always_inline
@@ -243,8 +243,8 @@ def tree_one_number(v: Int, n: Int, sizes: IPtr, start: IPtr, changed: IPtr) -> 
     words)."""
     if v < n:
         return True
-    var lo = Int(start[v - n])
-    return changed[lo + Int(sizes[v - n])] == changed[lo + 1]
+    var lo = Int(start[unsafe_offset=v - n])
+    return changed[unsafe_offset=lo + Int(sizes[unsafe_offset=v - n])] == changed[unsafe_offset=lo + 1]
 
 
 @always_inline
@@ -253,17 +253,17 @@ def tree_leader_key_cell(
 ):
     """keys[v] = node v's place in SciPy's walk when it leads a flat cluster (the leave event of its parent, the left
     child before the right; the root alone 0), and flags there 1; else keys[v] = -1."""
-    keys[v] = Int32(-1)
+    keys[unsafe_offset=v] = Int32(-1)
     if not tree_one_number(v, n, sizes, start, changed):
         return
-    var p = Int(par[v])
+    var p = Int(par[unsafe_offset=v])
     var key = 0
     if p != v:
         if tree_one_number(p, n, sizes, start, changed):
             return
-        key = 2 * Int(ext[p - n]) + (1 if Int(ch[2 * (p - n) + 1]) == v else 0)
-    keys[v] = Int32(key)
-    flags[key] = 1
+        key = 2 * Int(ext[unsafe_offset=p - n]) + (1 if Int(ch[unsafe_offset=2 * (p - n) + 1]) == v else 0)
+    keys[unsafe_offset=v] = Int32(key)
+    flags[unsafe_offset=key] = 1
 
 
 @always_inline
@@ -271,11 +271,11 @@ def tree_leader_cell(
     v: Int, n: Int, start: IPtr, order: IPtr, numbers: IPtr, keys: IPtr, rank: IPtr, nodes: IPtr, clusters: IPtr,
 ):
     """A leader's node and its number, at the count of the leaders before it."""
-    if keys[v] < 0:
+    if keys[unsafe_offset=v] < 0:
         return
-    var at = Int(rank[Int(keys[v])])
-    nodes[at] = Int32(v)
-    clusters[at] = numbers[v if v < n else Int(order[Int(start[v - n])])]
+    var at = Int(rank[unsafe_offset=Int(keys[unsafe_offset=v])])
+    nodes[unsafe_offset=at] = Int32(v)
+    clusters[unsafe_offset=at] = numbers[unsafe_offset=v if v < n else Int(order[unsafe_offset=Int(start[unsafe_offset=v - n])])]
 
 
 # ---------------------------------------------------------------- cut_tree (lane w780)
@@ -293,15 +293,15 @@ def tree_cut_key_cell(
     var v = leaf
     var lead = -1
     while True:
-        var p = Int(par[v])
+        var p = Int(par[unsafe_offset=v])
         if p == v:
             break
-        if Int(rank[p - n]) < applied:
+        if Int(rank[unsafe_offset=p - n]) < applied:
             lead = p - n
         v = p
-    var key = leaf if lead < 0 else Int(low[lead])
-    keys[at] = Int32(key)
-    flags[at] = 1 if key == leaf else 0
+    var key = leaf if lead < 0 else Int(low[unsafe_offset=lead])
+    keys[unsafe_offset=at] = Int32(key)
+    flags[unsafe_offset=at] = 1 if key == leaf else 0
 
 
 # ---------------------------------------------------------------- optimal_leaf_ordering (lane w780)
@@ -328,11 +328,11 @@ def olo_far(child: Int, p: Int, n: Int, ch: IPtr, sizes: IPtr, start: IPtr, mut 
         hi = p + 1
         return
     var u = child - n
-    var first = Int(start[u])
-    var middle = first + tree_node_size(Int(ch[2 * u]), n, sizes)
+    var first = Int(start[unsafe_offset=u])
+    var middle = first + tree_node_size(Int(ch[unsafe_offset=2 * u]), n, sizes)
     if p < middle:
         lo = middle
-        hi = first + Int(sizes[u])
+        hi = first + Int(sizes[unsafe_offset=u])
     else:
         lo = first
         hi = middle
@@ -341,11 +341,11 @@ def olo_far(child: Int, p: Int, n: Int, ch: IPtr, sizes: IPtr, start: IPtr, mut 
 @always_inline
 def olo_distance(a: Int, b: Int, order: IPtr, d: FPtr, n: Int) -> Float32:
     """The distance of the leaves at two positions, from the condensed distances of the observations."""
-    var x = Int(order[a])
-    var y = Int(order[b])
+    var x = Int(order[unsafe_offset=a])
+    var y = Int(order[unsafe_offset=b])
     var i = x if x < y else y
     var j = y if x < y else x
-    return ftz(d[n * i - (i * (i + 1)) // 2 + j - i - 1])
+    return ftz(d[unsafe_offset=n * i - (i * (i + 1)) // 2 + j - i - 1])
 
 
 @always_inline
@@ -353,11 +353,11 @@ def olo_reach_cell(
     t: Int, c: Int, ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int, cost: FPtr, arg: IPtr,
 ):
     """T(p, k) of merge t for cell c of its left x right pairs, stored at [k, p]."""
-    var left = Int(ch[2 * t])
-    var right = Int(ch[2 * t + 1])
+    var left = Int(ch[unsafe_offset=2 * t])
+    var right = Int(ch[unsafe_offset=2 * t + 1])
     var sr = tree_node_size(right, n, sizes)
-    var p = Int(start[t]) + c // sr
-    var k = Int(start[t]) + tree_node_size(left, n, sizes) + c % sr
+    var p = Int(start[unsafe_offset=t]) + c // sr
+    var k = Int(start[unsafe_offset=t]) + tree_node_size(left, n, sizes) + c % sr
     var lo = 0
     var hi = 0
     olo_far(left, p, n, ch, sizes, start, lo, hi)
@@ -366,23 +366,23 @@ def olo_reach_cell(
     for m in range(lo, hi):
         var own = Float32(0)
         if m != p:
-            own = cost[p * n + m] if p < m else cost[m * n + p]
+            own = cost[unsafe_offset=p * n + m] if p < m else cost[unsafe_offset=m * n + p]
         var v = ftz(own + olo_distance(m, k, order, d, n))
         if at < 0 or v < least:
             least = v
             at = m
-    cost[k * n + p] = least
-    arg[k * n + p] = Int32(at)
+    cost[unsafe_offset=k * n + p] = least
+    arg[unsafe_offset=k * n + p] = Int32(at)
 
 
 @always_inline
 def olo_cost_cell(t: Int, c: Int, ch: IPtr, sizes: IPtr, start: IPtr, n: Int, cost: FPtr, arg: IPtr):
     """cost(p, q) of merge t for cell c of its left x right pairs, stored at [p, q]; reads merge t's T."""
-    var left = Int(ch[2 * t])
-    var right = Int(ch[2 * t + 1])
+    var left = Int(ch[unsafe_offset=2 * t])
+    var right = Int(ch[unsafe_offset=2 * t + 1])
     var sr = tree_node_size(right, n, sizes)
-    var p = Int(start[t]) + c // sr
-    var q = Int(start[t]) + tree_node_size(left, n, sizes) + c % sr
+    var p = Int(start[unsafe_offset=t]) + c // sr
+    var q = Int(start[unsafe_offset=t]) + tree_node_size(left, n, sizes) + c % sr
     var lo = 0
     var hi = 0
     olo_far(right, q, n, ch, sizes, start, lo, hi)
@@ -391,27 +391,27 @@ def olo_cost_cell(t: Int, c: Int, ch: IPtr, sizes: IPtr, start: IPtr, n: Int, co
     for k in range(lo, hi):
         var own = Float32(0)
         if k != q:
-            own = cost[k * n + q] if k < q else cost[q * n + k]
-        var v = ftz(cost[k * n + p] + own)
+            own = cost[unsafe_offset=k * n + q] if k < q else cost[unsafe_offset=q * n + k]
+        var v = ftz(cost[unsafe_offset=k * n + p] + own)
         if at < 0 or v < least:
             least = v
             at = k
-    cost[p * n + q] = least
-    arg[p * n + q] = Int32(at)
+    cost[unsafe_offset=p * n + q] = least
+    arg[unsafe_offset=p * n + q] = Int32(at)
 
 
 @always_inline
 def olo_end_cell(p: Int, left: Int, n: Int, cost: FPtr, best: FPtr, end: IPtr):
     """The root's best right end for left end p < left: the lowest position on a tie."""
     var at = left
-    var least = cost[p * n + left]
+    var least = cost[unsafe_offset=p * n + left]
     for q in range(left + 1, n):
-        var v = cost[p * n + q]
+        var v = cost[unsafe_offset=p * n + q]
         if v < least:
             least = v
             at = q
-    best[p] = least
-    end[p] = Int32(at)
+    best[unsafe_offset=p] = least
+    end[unsafe_offset=p] = Int32(at)
 
 
 @always_inline
@@ -424,25 +424,25 @@ def olo_trace(
     var root = n - 2
     var p = 0
     for u in range(1, left):
-        if best[u] < best[p]:
+        if best[unsafe_offset=u] < best[unsafe_offset=p]:
             p = u
-    first[root] = Int32(p)
-    last[root] = end[p]
+    first[unsafe_offset=root] = Int32(p)
+    last[unsafe_offset=root] = end[unsafe_offset=p]
     for back in range(n - 1):
         var t = root - back
-        var l = Int(ch[2 * t])
-        var r = Int(ch[2 * t + 1])
-        var a = Int(first[t])
-        var b = Int(last[t])
+        var l = Int(ch[unsafe_offset=2 * t])
+        var r = Int(ch[unsafe_offset=2 * t + 1])
+        var a = Int(first[unsafe_offset=t])
+        var b = Int(last[unsafe_offset=t])
         var flip = a > b
         var lo = b if flip else a
         var hi = a if flip else b
-        var k = Int(arg[lo * n + hi])
-        var m = Int(arg[k * n + lo])
-        turned[t] = 1 if flip else 0
+        var k = Int(arg[unsafe_offset=lo * n + hi])
+        var m = Int(arg[unsafe_offset=k * n + lo])
+        turned[unsafe_offset=t] = 1 if flip else 0
         if l >= n:
-            first[l - n] = Int32(m if flip else lo)
-            last[l - n] = Int32(lo if flip else m)
+            first[unsafe_offset=l - n] = Int32(m if flip else lo)
+            last[unsafe_offset=l - n] = Int32(lo if flip else m)
         if r >= n:
-            first[r - n] = Int32(hi if flip else k)
-            last[r - n] = Int32(k if flip else hi)
+            first[unsafe_offset=r - n] = Int32(hi if flip else k)
+            last[unsafe_offset=r - n] = Int32(k if flip else hi)

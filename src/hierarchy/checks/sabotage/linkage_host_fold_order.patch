@@ -10,5 +10,5 @@ index f4ce9a7c9..ea9811d0f 100644
 +                    for ff in range(d):
 +                        var f = d - 1 - ff
                          var q = SIMD[DType.float32, PRIM_W](crp.unsafe_load(f))
-                         acc = ftz_v[PRIM_W](mul_add_v[PRIM_W](q, (xtp + f * m + v).load[width=PRIM_W](), acc))
+                         acc = ftz_v[PRIM_W](mul_add_v[PRIM_W](q, (xtp.unsafe_offset(f * m).unsafe_offset(v)).unsafe_load[width=PRIM_W](), acc))
                      comptime for l in range(PRIM_W):

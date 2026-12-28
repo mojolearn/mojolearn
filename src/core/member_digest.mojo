@@ -299,7 +299,7 @@ def _member(name: String, rank: Int, attr: SchemaAttributeRead, est: String) rai
         var text = List[UInt8](length=n, fill=0)
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(attr.owned.unsafe_ptr()))
         for b in range(n):  # small-loop(the bytes of one text attribute, once per digest)
-            text[b] = src[b]
+            text[b] = src[unsafe_offset=b]
         return archive_owned(name, String("utf-8"), List[Int](length=1, fill=n), 1, text^)
     if len(attr.owned) > 0 or attr.data == 0:
         # dense row-major words the read owns (`owned`)
@@ -307,7 +307,7 @@ def _member(name: String, rank: Int, attr: SchemaAttributeRead, est: String) rai
         if n > 0:
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(attr.owned.unsafe_ptr()))
             for b in range(n * width):  # small-loop(the bytes of one small converted attribute, once per digest)
-                bytes[b] = src[b]
+                bytes[b] = src[unsafe_offset=b]
         var dense = _layout(rank, attr.rows, attr.cols, attr.cols, width, name, est)
         return NativeArchiveMember(name.copy(), _dtype_word(attr.dtype), dense[0].copy(), dense[1].copy(), 0,
                                    n * width, width, bytes^)
@@ -321,7 +321,7 @@ def _member(name: String, rank: Int, attr: SchemaAttributeRead, est: String) rai
         for i in range(attr.rows):  # small-loop(the rows of one small attribute, once per digest)
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=attr.data + i * attr.stride * width)
             for b in range(row_bytes):  # small-loop(one row's bytes)
-                small[i * row_bytes + b] = src[b]
+                small[i * row_bytes + b] = src[unsafe_offset=b]
         var packed = _layout(rank, attr.rows, attr.cols, attr.cols, width, name, est)
         return NativeArchiveMember(name.copy(), _dtype_word(attr.dtype), packed[0].copy(), packed[1].copy(), 0,
                                    n * width, width, small^)
@@ -506,7 +506,7 @@ def _value_bytes(v: SchemaValue, mut dst: List[UInt8]):
     if n > 0:
         var at = lent_f64_ptr(v)
         for k in range(n):  # small-loop(one value's elements, once per digest)
-            archive_uint(dst, bitcast[DType.uint64](at[k]), 8)
+            archive_uint(dst, bitcast[DType.uint64](at[unsafe_offset=k]), 8)
     archive_uint(dst, UInt64(len(v.exact)), 8)
     for k in range(len(v.exact)):  # small-loop(one value's exact words)
         archive_uint(dst, bitcast[DType.uint64](v.exact[k]), 8)
@@ -577,7 +577,7 @@ def _block_member(name: String, plan: MemberPlan, state: Int, block: Int) raises
         # indexed byte loop over every byte of a nested state's fitted blocks (a GP kernel's n x n factor, a forest)
         for i in range(rows):  # data movement: the rows of one nested state's block, once per digest
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first + i * view.stride * width)
-            unsafe_memcpy(dest=bytes.unsafe_ptr() + i * cols * width, src=src, count=cols * width)
+            unsafe_memcpy(dest=bytes.unsafe_ptr().unsafe_offset(i * cols * width), src=src, count=cols * width)
     var shape: List[Int] = [rows, cols]
     var strides: List[Int] = [cols * width, width]
     return NativeArchiveMember(name.copy(), _dtype_word(code), shape^, strides^, 0, rows * cols * width, width,
@@ -924,7 +924,7 @@ def _conformal_held(plan: MemberPlan, state: Int, mut members: List[NativeArchiv
         var handles = List[Int]()
         for i in range(view.rows):  # small-loop(the held models)
             var row = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data + i * view.stride * 8)
-            handles.append(Int(row[1]))
+            handles.append(Int(row[unsafe_offset=1]))
         for i in range(len(handles)):  # driver-loop: over the held models (one digest each)
             var entry = member_state_find(handles[i])
             if not entry[].record.named():

@@ -205,7 +205,7 @@ def _column(table: Int, n: Int, c: Int, col: Int) -> List[Float64]:
 
     def take(unit: Int) {imm n, imm c, imm col, imm chunk, imm tp, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            op[i] = Float64(tp[i * c + col])
+            op[unsafe_offset=i] = Float64(tp[unsafe_offset=i * c + col])
 
     if n > 0:
         host_parallelize(take, units)
@@ -223,9 +223,9 @@ def combat_check_finite(table: Int, n: Int, c: Int) raises:
 
     def scan(unit: Int) {imm total, imm chunk, imm tp, imm bp_}:
         for i in range(unit * chunk, min((unit + 1) * chunk, total)):  # this task's cells
-            var v = tp[i]
+            var v = tp[unsafe_offset=i]
             if v != v or v == inf[DType.float32]() or v == -inf[DType.float32]():
-                bp_[0] = 1
+                bp_[unsafe_offset=0] = 1
 
     if total > 0:
         host_parallelize(scan, units)
@@ -240,7 +240,7 @@ def _find(labels: F64P, count: Int, at: Int, v: Float64) -> Int:
     var hi = count
     while lo < hi:  # small-loop(log2 labels: a binary search)
         var mid = (lo + hi) // 2
-        var x = labels[at + mid]
+        var x = labels[unsafe_offset=at + mid]
         if x == v:
             return mid
         if x < v:
@@ -305,32 +305,32 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
                          imm feat, imm cats, imm conts, imm n_cat, imm n_cont, imm batch_col, imm has_ref, imm ref_i,
                          imm cont_at, imm blp, imm lvp, imm lap, imm cap_, imm lcp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var row = tp + i * c
+            var row = tp.unsafe_offset(i * c)
             for f in range(d):  # the features, in table order: the exact widening of each float32
-                yp[i * d + f] = dw(Float64(row[feat[f]]))
+                yp[unsafe_offset=i * d + f] = dw(Float64(row[unsafe_offset=feat[unsafe_offset=f]]))
             # the row's design words are 0 already: `out.design` is made zero-filled above and dw(0.0) is the word 0
             # (care-signal: a second pass of q stores a row removed)
-            var j = _find(blp, b, 0, Float64(row[batch_col]))
+            var j = _find(blp, b, 0, Float64(row[unsafe_offset=batch_col]))
             if j < 0:
-                bdp[0] = i
+                bdp[unsafe_offset=0] = i
                 continue
-            cp[i] = Int32(j)
-            dp_[i * q + j] = dw(1.0)
+            cp[unsafe_offset=i] = Int32(j)
+            dp_[unsafe_offset=i * q + j] = dw(1.0)
             if has_ref:
-                dp_[i * q + ref_i] = dw(1.0)
+                dp_[unsafe_offset=i * q + ref_i] = dw(1.0)
             for t in range(n_cat):  # categorical columns: the indicator of the row's level, the first level none
-                var lv = _find(lvp, lcp[t], lap[t], Float64(row[cats[t]]))
+                var lv = _find(lvp, lcp[unsafe_offset=t], lap[unsafe_offset=t], Float64(row[unsafe_offset=cats[unsafe_offset=t]]))
                 if lv < 0:
-                    bdp[1] = i
+                    bdp[unsafe_offset=1] = i
                 elif lv > 0:
-                    dp_[i * q + cap_[t] + lv - 1] = dw(1.0)
+                    dp_[unsafe_offset=i * q + cap_[unsafe_offset=t] + lv - 1] = dw(1.0)
             for t in range(n_cont):  # continuous columns
-                dp_[i * q + cont_at + t] = dw(Float64(row[conts[t]]))
+                dp_[unsafe_offset=i * q + cont_at + t] = dw(Float64(row[unsafe_offset=conts[unsafe_offset=t]]))
 
     if n > 0:
         host_parallelize(rows, units)
     if bad[0] >= 0:
-        raise Error("ValueError: The batches [" + String(Float64(tp[bad[0] * c + batch_col]))
+        raise Error("ValueError: The batches [" + String(Float64(tp[unsafe_offset=bad[0] * c + batch_col]))
             + "] are not part of the training dataset (ComBat applies the fitted sites' parameters only; a site"
             + " never seen at fit has none)")
     if bad[1] >= 0:
@@ -347,9 +347,9 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
 
     def firsts(unit: Int) {imm n, imm o_chunk, imm op, imm cp, imm sp}:
         for t in range(unit * o_chunk, min((unit + 1) * o_chunk, n)):  # this task's grouped positions
-            var j = Int(cp[Int(op[t])])
-            if t == 0 or Int(cp[Int(op[t - 1])]) != j:
-                sp[j] = t
+            var j = Int(cp[unsafe_offset=Int(op[unsafe_offset=t])])
+            if t == 0 or Int(cp[unsafe_offset=Int(op[unsafe_offset=t - 1])]) != j:
+                sp[unsafe_offset=j] = t
 
     if n > 0:
         host_parallelize(firsts, o_units)
@@ -508,7 +508,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
     def deltas(unit: Int) {imm bc_chunk, imm b, imm d, imm sp, imm op, imm bnp, imm dhp, imm mean_only}:
         for cell in range(unit * bc_chunk, min((unit + 1) * bc_chunk, b * d)):  # this task's (batch, feature) cells
             if mean_only:
-                dhp[cell] = dw(1.0)
+                dhp[unsafe_offset=cell] = dw(1.0)
             else:
                 delta_body(cell, sp, op, bnp, d, dhp)
 
@@ -535,8 +535,8 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
 
         def copies(unit: Int) {imm bc_chunk, imm b, imm d, imm ghp, imm dhp, imm gsp, imm dsp}:
             for cell in range(unit * bc_chunk, min((unit + 1) * bc_chunk, b * d)):  # this task's cells
-                gsp[cell] = ghp[cell]
-                dsp[cell] = dhp[cell]
+                gsp[unsafe_offset=cell] = ghp[unsafe_offset=cell]
+                dsp[unsafe_offset=cell] = dhp[unsafe_offset=cell]
 
         host_parallelize(copies, bc_units, 4 * b * d)
     elif spec.parametric and mean_only:
@@ -696,7 +696,7 @@ def _f64_of(words: List[UInt64], count: Int) -> List[Float64]:
 
     def copy(unit: Int) {imm count, imm chunk, imm src, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            dst[i] = src[i]
+            dst[unsafe_offset=i] = src[unsafe_offset=i]
 
     if count > 0:
         host_parallelize(copy, units)

@@ -77,7 +77,7 @@ def chunk_fold(p: WP64, n: Int, c: Int) -> D64:
     """Chunk c of the n words at p, folded ascending from +0.0."""
     var acc = D64_ZERO
     for i in range(c * FOLD_CHUNK, min(n, (c + 1) * FOLD_CHUNK)):  # the chunk's terms, ascending
-        acc = dadd(acc, p[i])
+        acc = dadd(acc, p[unsafe_offset=i])
     return acc
 
 
@@ -86,7 +86,7 @@ def totals_fold(parts: WP64, chunks: Int) -> D64:
     """The chunk totals folded ascending in chunk order from +0.0."""
     var acc = D64_ZERO
     for c in range(chunks):  # small-loop(the chunk totals, in chunk order)
-        acc = dadd(acc, parts[c])
+        acc = dadd(acc, parts[unsafe_offset=c])
     return acc
 
 
@@ -95,8 +95,8 @@ def offsets_fold(parts: WP64, chunks: Int, offs: WP64):
     """offs[c] = the fold of the totals of chunks 0 .. c-1 (the prefix's chunk offsets)."""
     var running = D64_ZERO
     for c in range(chunks):  # small-loop(the chunk offsets, in chunk order)
-        offs[c] = running
-        running = dadd(running, parts[c])
+        offs[unsafe_offset=c] = running
+        running = dadd(running, parts[unsafe_offset=c])
 
 
 @always_inline
@@ -107,8 +107,8 @@ def chunk_scan(p: WP64, n: Int, c: Int, offset: D64, dst: WP64):
     test_fixed_fold_order). The earlier body started the running sum at the offset, which rounds differently."""
     var acc = D64_ZERO
     for i in range(c * FOLD_CHUNK, min(n, (c + 1) * FOLD_CHUNK)):  # the chunk scanned, then offset
-        acc = dadd(acc, p[i])
-        dst[i] = dadd(offset, acc)
+        acc = dadd(acc, p[unsafe_offset=i])
+        dst[unsafe_offset=i] = dadd(offset, acc)
 
 
 # ---------------------------------------------------------------- arithmetic shared by several steps
@@ -200,22 +200,22 @@ def smd_word(mean1: D64, mean0: D64, var1: D64, var0: D64) -> D64:
 def ipw_terms_row(i: Int, y: WP64, t: WP64, e: WP64, keep: WPB, has_keep: Bool, att: Bool, n: Int, terms: WP64):
     """Row i's six terms, each in its own vector of n words of `terms` (zeroed by the caller): w1, w0, w1 Y, w0 Y,
     kept, T (causal/ipw.mojo)."""
-    if has_keep and keep[i] == UInt8(0):
+    if has_keep and keep[unsafe_offset=i] == UInt8(0):
         return
-    var ti = t[i]
-    var ei = e[i]
+    var ti = t[unsafe_offset=i]
+    var ei = e[unsafe_offset=i]
     var w1 = D64_ZERO
     var w0 = D64_ZERO
     if deq(ti, D64_ONE):
         w1 = D64_ONE if att else ddiv(D64_ONE, ei)
     else:
         w0 = ddiv(ei, dsub(D64_ONE, ei)) if att else ddiv(D64_ONE, dsub(D64_ONE, ei))
-    terms[i] = w1
-    terms[n + i] = w0
-    terms[2 * n + i] = dmul(w1, y[i])
-    terms[3 * n + i] = dmul(w0, y[i])
-    terms[4 * n + i] = D64_ONE
-    terms[5 * n + i] = ti
+    terms[unsafe_offset=i] = w1
+    terms[unsafe_offset=n + i] = w0
+    terms[unsafe_offset=2 * n + i] = dmul(w1, y[unsafe_offset=i])
+    terms[unsafe_offset=3 * n + i] = dmul(w0, y[unsafe_offset=i])
+    terms[unsafe_offset=4 * n + i] = D64_ONE
+    terms[unsafe_offset=5 * n + i] = ti
 
 
 #: The IPW statistics vector (`ipw_stats`): the six sums, then mu1, mu0, tau, and the share m1 / m.
@@ -236,52 +236,52 @@ comptime IS_COUNT = 11
 @always_inline
 def ipw_stats(st: WP64, att: Bool, ht: Bool):
     """From the six sums in st[0..6): mu1, mu0, tau and the share."""
-    var m = st[IS_M]
-    var m1 = st[IS_M1]
-    var mu1 = ddiv(st[IS_Y1], st[IS_S1])
-    var mu0 = ddiv(st[IS_Y0], st[IS_S0])
+    var m = st[unsafe_offset=IS_M]
+    var m1 = st[unsafe_offset=IS_M1]
+    var mu1 = ddiv(st[unsafe_offset=IS_Y1], st[unsafe_offset=IS_S1])
+    var mu0 = ddiv(st[unsafe_offset=IS_Y0], st[unsafe_offset=IS_S0])
     var tau = dsub(mu1, mu0)
     if ht:
-        tau = ddiv(dsub(st[IS_Y1], st[IS_Y0]), m1 if att else m)
-    st[IS_MU1] = mu1
-    st[IS_MU0] = mu0
-    st[IS_TAU] = tau
-    st[IS_SHARE] = ddiv(m1, m)
+        tau = ddiv(dsub(st[unsafe_offset=IS_Y1], st[unsafe_offset=IS_Y0]), m1 if att else m)
+    st[unsafe_offset=IS_MU1] = mu1
+    st[unsafe_offset=IS_MU0] = mu0
+    st[unsafe_offset=IS_TAU] = tau
+    st[unsafe_offset=IS_SHARE] = ddiv(m1, m)
 
 
 @always_inline
 def ipw_influence_row(i: Int, y: WP64, terms: WP64, n: Int, st: WP64, att: Bool, ht: Bool, dst: WP64):
     """psi_i^2 of a kept row (0 otherwise) into dst[i] (zeroed by the caller)."""
-    if deq(terms[4 * n + i], D64_ZERO):
+    if deq(terms[unsafe_offset=4 * n + i], D64_ZERO):
         return
-    var b1 = terms[2 * n + i]
-    var b0 = terms[3 * n + i]
+    var b1 = terms[unsafe_offset=2 * n + i]
+    var b0 = terms[unsafe_offset=3 * n + i]
     var v = D64_ZERO
     if ht and not att:
-        v = dsub(dsub(b1, b0), st[IS_TAU])
+        v = dsub(dsub(b1, b0), st[unsafe_offset=IS_TAU])
     elif ht:
-        v = dmul(ddiv(st[IS_M], st[IS_M1]), dsub(dsub(b1, b0), dmul(st[IS_TAU], terms[5 * n + i])))
+        v = dmul(ddiv(st[unsafe_offset=IS_M], st[unsafe_offset=IS_M1]), dsub(dsub(b1, b0), dmul(st[unsafe_offset=IS_TAU], terms[unsafe_offset=5 * n + i])))
     else:
-        var r1 = ddiv(dmul(terms[i], dsub(y[i], st[IS_MU1])), st[IS_S1])
-        var r0 = ddiv(dmul(terms[n + i], dsub(y[i], st[IS_MU0])), st[IS_S0])
-        v = dmul(st[IS_M], dsub(r1, r0))
-    dst[i] = dmul(v, v)
+        var r1 = ddiv(dmul(terms[unsafe_offset=i], dsub(y[unsafe_offset=i], st[unsafe_offset=IS_MU1])), st[unsafe_offset=IS_S1])
+        var r0 = ddiv(dmul(terms[unsafe_offset=n + i], dsub(y[unsafe_offset=i], st[unsafe_offset=IS_MU0])), st[unsafe_offset=IS_S0])
+        v = dmul(st[unsafe_offset=IS_M], dsub(r1, r0))
+    dst[unsafe_offset=i] = dmul(v, v)
 
 
 @always_inline
 def ipw_report_row(i: Int, terms: WP64, n: Int, share: D64, stab: Bool, att: Bool, dst: WP64):
     """The reported weight of row i (0 for a trimmed row) into dst[i] (zeroed by the caller)."""
-    if deq(terms[4 * n + i], D64_ZERO):
+    if deq(terms[unsafe_offset=4 * n + i], D64_ZERO):
         return
-    var treated = deq(terms[5 * n + i], D64_ONE)
-    var w = terms[i] if treated else terms[n + i]
+    var treated = deq(terms[unsafe_offset=5 * n + i], D64_ONE)
+    var w = terms[unsafe_offset=i] if treated else terms[unsafe_offset=n + i]
     if stab:
         if att:
             if not treated:
                 w = dmul(w, ddiv(dsub(D64_ONE, share), share))
         else:
             w = dmul(w, share if treated else dsub(D64_ONE, share))
-    dst[i] = w
+    dst[unsafe_offset=i] = w
 
 
 # ---------------------------------------------------------------- uplift curves
@@ -291,16 +291,16 @@ def ipw_report_row(i: Int, terms: WP64, n: Int, share: D64, stab: Bool, att: Boo
 def curve_place_row(r: Int, n: Int, order: WPU, y: WP64, t: WP64, u: WP64, cols: WP64):
     """Sorted position r: treated flag, treated outcome, control outcome and the last-of-run flag, each in its own
     vector of n words of `cols` (zeroed by the caller)."""
-    var i = Int(order[r])
-    if deq(t[i], D64_ONE):
-        cols[r] = D64_ONE
-        cols[n + r] = y[i]
+    var i = Int(order[unsafe_offset=r])
+    if deq(t[unsafe_offset=i], D64_ONE):
+        cols[unsafe_offset=r] = D64_ONE
+        cols[unsafe_offset=n + r] = y[unsafe_offset=i]
     else:
-        cols[2 * n + r] = y[i]
+        cols[unsafe_offset=2 * n + r] = y[unsafe_offset=i]
     var last = r == n - 1
     if not last:
-        last = not deq(u[i], u[Int(order[r + 1])])
-    cols[3 * n + r] = D64_ONE if last else D64_ZERO
+        last = not deq(u[unsafe_offset=i], u[unsafe_offset=Int(order[unsafe_offset=r + 1])])
+    cols[unsafe_offset=3 * n + r] = D64_ONE if last else D64_ZERO
 
 
 @always_inline
@@ -320,13 +320,13 @@ def curve_point(r: Int, cnt: D64, s1: D64, s0: D64, qini: Bool) -> D64:
 def counts_row(i: Int, n: Int, y: WP64, t: WP64, cols: WP64):
     """Row i's tallies of the perfect curves, five vectors of n words (zeroed by the caller): T, control
     responder, treated non-responder, treated outcome, control outcome."""
-    cols[i] = t[i]
-    if deq(t[i], D64_ONE):
-        cols[3 * n + i] = y[i]
-        cols[2 * n + i] = D64_ONE if deq(y[i], D64_ZERO) else D64_ZERO
+    cols[unsafe_offset=i] = t[unsafe_offset=i]
+    if deq(t[unsafe_offset=i], D64_ONE):
+        cols[unsafe_offset=3 * n + i] = y[unsafe_offset=i]
+        cols[unsafe_offset=2 * n + i] = D64_ONE if deq(y[unsafe_offset=i], D64_ZERO) else D64_ZERO
     else:
-        cols[4 * n + i] = y[i]
-        cols[n + i] = D64_ONE if deq(y[i], D64_ONE) else D64_ZERO
+        cols[unsafe_offset=4 * n + i] = y[unsafe_offset=i]
+        cols[unsafe_offset=n + i] = D64_ONE if deq(y[unsafe_offset=i], D64_ONE) else D64_ZERO
 
 
 @always_inline
@@ -373,7 +373,7 @@ def lower_bound_word(s: WP64, nc: Int, v: D64) -> Int:
     var hi = nc
     while lo < hi:  # binary search
         var mid = (lo + hi) // 2
-        if dlt(s[mid], v):
+        if dlt(s[unsafe_offset=mid], v):
             lo = mid + 1
         else:
             hi = mid
@@ -395,9 +395,9 @@ def nearest_body(v: D64, s: WP64, rows: WPI, nc: Int, want: Int, caliper: D64, t
     var right = start
     while True:  # one candidate per step
         if use_taken:
-            while left >= 0 and taken[left] != UInt8(0):  # skip the taken controls on the left
+            while left >= 0 and taken[unsafe_offset=left] != UInt8(0):  # skip the taken controls on the left
                 left -= 1
-            while right < nc and taken[right] != UInt8(0):  # skip the taken controls on the right
+            while right < nc and taken[unsafe_offset=right] != UInt8(0):  # skip the taken controls on the right
                 right += 1
         var has_l = left >= 0
         var has_r = right < nc
@@ -406,32 +406,32 @@ def nearest_body(v: D64, s: WP64, rows: WPI, nc: Int, want: Int, caliper: D64, t
         var dl = D64_INF
         var dr = D64_INF
         if has_l:
-            dl = dsub(v, s[left])
+            dl = dsub(v, s[unsafe_offset=left])
         if has_r:
-            dr = dsub(s[right], v)
+            dr = dsub(s[unsafe_offset=right], v)
         var take_left = has_l and (not has_r or dle(dl, dr))
         var dn = dl if take_left else dr
         if dgt(dn, caliper):
             break
-        if count >= want and dgt(dn, pick_dist[want - 1]):
+        if count >= want and dgt(dn, pick_dist[unsafe_offset=want - 1]):
             break
         var pos = left if take_left else right
         if take_left:
             left -= 1
         else:
             right += 1
-        var row = Int(rows[pos])
+        var row = Int(rows[unsafe_offset=pos])
         if count >= want:
-            if not tie_better(dn, row, pick_dist[want - 1], Int(rows[Int(pick_pos[want - 1])])):
+            if not tie_better(dn, row, pick_dist[unsafe_offset=want - 1], Int(rows[unsafe_offset=Int(pick_pos[unsafe_offset=want - 1])])):
                 continue
             count = want - 1  # the last leaves; the candidate is inserted below
         var b = count - 1
-        while b >= 0 and tie_better(dn, row, pick_dist[b], Int(rows[Int(pick_pos[b])])):  # insertion by THE TIE RULE
-            pick_pos[b + 1] = pick_pos[b]
-            pick_dist[b + 1] = pick_dist[b]
+        while b >= 0 and tie_better(dn, row, pick_dist[unsafe_offset=b], Int(rows[unsafe_offset=Int(pick_pos[unsafe_offset=b])])):  # insertion by THE TIE RULE
+            pick_pos[unsafe_offset=b + 1] = pick_pos[unsafe_offset=b]
+            pick_dist[unsafe_offset=b + 1] = pick_dist[unsafe_offset=b]
             b -= 1
-        pick_pos[b + 1] = Int64(pos)
-        pick_dist[b + 1] = dn
+        pick_pos[unsafe_offset=b + 1] = Int64(pos)
+        pick_dist[unsafe_offset=b + 1] = dn
         count += 1
     return count
 
@@ -449,22 +449,22 @@ def propose_row(r: Int, v: D64, s: WP64, rows: WPI, nc: Int, caliper: D64, taken
     """A round of matching without replacement, treated visit position r: an active row proposes its nearest free
     control by THE TIE RULE within the caliper; a row with none becomes inactive for good (controls only leave the
     pool). No proposal: position -1 and distance +inf."""
-    prop_pos[r] = Int64(-1)
-    prop_dist[r] = D64_INF
-    if active[r] == Int64(0):
+    prop_pos[unsafe_offset=r] = Int64(-1)
+    prop_dist[unsafe_offset=r] = D64_INF
+    if active[unsafe_offset=r] == Int64(0):
         return
-    var got = nearest_body(v, s, rows, nc, 1, caliper, taken, True, prop_pos + r, prop_dist + r)
+    var got = nearest_body(v, s, rows, nc, 1, caliper, taken, True, prop_pos.unsafe_offset(r), prop_dist.unsafe_offset(r))
     if got == 0:
-        active[r] = Int64(0)
-        prop_pos[r] = Int64(-1)
-        prop_dist[r] = D64_INF
+        active[unsafe_offset=r] = Int64(0)
+        prop_pos[unsafe_offset=r] = Int64(-1)
+        prop_dist[unsafe_offset=r] = D64_INF
 
 
 @always_inline
 def control_key(prop_pos: WPI, ids1: WPU, q: Int, nc: Int) -> D64:
     """The second sort's key of rank q of the (distance, visit position) order: the proposed control's sorted
     position (nc for no proposal)."""
-    var p = Int(prop_pos[Int(ids1[q])])
+    var p = Int(prop_pos[unsafe_offset=Int(ids1[unsafe_offset=q])])
     return dfrom_int(p if p >= 0 else nc)
 
 
@@ -473,19 +473,19 @@ def accept_row(q2: Int, ids1: WPU, ids2: WPU, prop_pos: WPI, prop_dist: WP64, ra
                active: WPI, taken: WPB, picks: WPI, dists: WP64):
     """Rank q2 of the (control, distance, visit position) order: the first proposal of each control wins (THE
     ACCEPT RULE: the smallest (distance, visit position)); the winner takes the control, which leaves the pool."""
-    var r = Int(ids1[Int(ids2[q2])])
-    var pos = prop_pos[r]
+    var r = Int(ids1[unsafe_offset=Int(ids2[unsafe_offset=q2])])
+    var pos = prop_pos[unsafe_offset=r]
     if pos < Int64(0):
         return
-    if q2 > 0 and prop_pos[Int(ids1[Int(ids2[q2 - 1])])] == pos:
+    if q2 > 0 and prop_pos[unsafe_offset=Int(ids1[unsafe_offset=Int(ids2[unsafe_offset=q2 - 1])])] == pos:
         return
-    var c = Int(counts[r])
-    picks[r * ratio + c] = pos
-    dists[r * ratio + c] = prop_dist[r]
-    counts[r] = Int64(c + 1)
-    taken[Int(pos)] = UInt8(1)
+    var c = Int(counts[unsafe_offset=r])
+    picks[unsafe_offset=r * ratio + c] = pos
+    dists[unsafe_offset=r * ratio + c] = prop_dist[unsafe_offset=r]
+    counts[unsafe_offset=r] = Int64(c + 1)
+    taken[unsafe_offset=Int(pos)] = UInt8(1)
     if c + 1 >= ratio:
-        active[r] = Int64(0)
+        active[unsafe_offset=r] = Int64(0)
 
 
 @always_inline
@@ -493,18 +493,18 @@ def emit_row(r: Int, counts: WPI, picks: WPI, ratio: Int, srow: WPI, visit: WPI,
              y: WP64, has_y: Bool, out_t: WPI, out_c: WPI, yeff: WP64):
     """Treated visit position r's pairs at starts[r] (in pick order) and, with an outcome, its effect y_t minus the
     mean of its controls' outcomes (summed in pick order) at its matched rank mstart[r]."""
-    var got = Int(counts[r])
+    var got = Int(counts[unsafe_offset=r])
     if got == 0:
         return
     var mean_c = D64_ZERO
     for c in range(got):  # small-loop(at most ratio picks, in pick order)
-        var row = srow[Int(picks[r * ratio + c])]
-        out_t[Int(starts[r]) + c] = visit[r]
-        out_c[Int(starts[r]) + c] = row
+        var row = srow[unsafe_offset=Int(picks[unsafe_offset=r * ratio + c])]
+        out_t[unsafe_offset=Int(starts[unsafe_offset=r]) + c] = visit[unsafe_offset=r]
+        out_c[unsafe_offset=Int(starts[unsafe_offset=r]) + c] = row
         if has_y:
-            mean_c = dadd(mean_c, y[Int(row)])
+            mean_c = dadd(mean_c, y[unsafe_offset=Int(row)])
     if has_y:
-        yeff[Int(mstart[r])] = dsub(y[Int(visit[r])], ddiv(mean_c, dfrom_int(got)))
+        yeff[unsafe_offset=Int(mstart[unsafe_offset=r])] = dsub(y[unsafe_offset=Int(visit[unsafe_offset=r])], ddiv(mean_c, dfrom_int(got)))
 
 
 # ---------------------------------------------------------------- the doubly robust learner (causal/dr.mojo)
@@ -526,39 +526,39 @@ comptime DRS_COUNT = 9
 def dr_pseudo_row(i: Int, y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64, n: Int, cols: WP64):
     """Row i's pseudo-outcome phi, its ATT term a and its treatment flag (three vectors of n words of `cols`,
     zeroed by the caller): phi = mu1 - mu0 + T (Y - mu1) / e - (1 - T) (Y - mu0) / (1 - e)."""
-    var ei = e[i]
-    var base = dsub(m1[i], m0[i])
-    var r0 = dsub(y[i], m0[i])
-    if deq(t[i], D64_ONE):
-        cols[i] = dadd(base, ddiv(dsub(y[i], m1[i]), ei))
-        cols[n + i] = r0
-        cols[2 * n + i] = D64_ONE
+    var ei = e[unsafe_offset=i]
+    var base = dsub(m1[unsafe_offset=i], m0[unsafe_offset=i])
+    var r0 = dsub(y[unsafe_offset=i], m0[unsafe_offset=i])
+    if deq(t[unsafe_offset=i], D64_ONE):
+        cols[unsafe_offset=i] = dadd(base, ddiv(dsub(y[unsafe_offset=i], m1[unsafe_offset=i]), ei))
+        cols[unsafe_offset=n + i] = r0
+        cols[unsafe_offset=2 * n + i] = D64_ONE
     else:
-        cols[i] = dsub(base, ddiv(r0, dsub(D64_ONE, ei)))
-        cols[n + i] = dneg(dmul(ddiv(ei, dsub(D64_ONE, ei)), r0))
+        cols[unsafe_offset=i] = dsub(base, ddiv(r0, dsub(D64_ONE, ei)))
+        cols[unsafe_offset=n + i] = dneg(dmul(ddiv(ei, dsub(D64_ONE, ei)), r0))
 
 
 @always_inline
 def dr_estimates(st: WP64, n: Int):
     """ATE = fold(phi) / n, ATT = fold(a) / fold(T)."""
-    st[DRS_ATE] = ddiv(st[DRS_PHI], dfrom_int(n))
-    st[DRS_ATT] = ddiv(st[DRS_A], st[DRS_N1])
+    st[unsafe_offset=DRS_ATE] = ddiv(st[unsafe_offset=DRS_PHI], dfrom_int(n))
+    st[unsafe_offset=DRS_ATT] = ddiv(st[unsafe_offset=DRS_A], st[unsafe_offset=DRS_N1])
 
 
 @always_inline
 def dr_spread_row(i: Int, cols: WP64, n: Int, st: WP64, sq: WP64):
     """(phi - ATE)^2 and psi^2, psi = (n / n1) (a - ATT T), into two vectors of n words of `sq`."""
-    var dv = dsub(cols[i], st[DRS_ATE])
-    sq[i] = dmul(dv, dv)
-    var psi = dmul(ddiv(dfrom_int(n), st[DRS_N1]), dsub(cols[n + i], dmul(st[DRS_ATT], cols[2 * n + i])))
-    sq[n + i] = dmul(psi, psi)
+    var dv = dsub(cols[unsafe_offset=i], st[unsafe_offset=DRS_ATE])
+    sq[unsafe_offset=i] = dmul(dv, dv)
+    var psi = dmul(ddiv(dfrom_int(n), st[unsafe_offset=DRS_N1]), dsub(cols[unsafe_offset=n + i], dmul(st[unsafe_offset=DRS_ATT], cols[unsafe_offset=2 * n + i])))
+    sq[unsafe_offset=n + i] = dmul(psi, psi)
 
 
 @always_inline
 def dr_errors(st: WP64, n: Int):
     """se(ATE) = sqrt(fold((phi - ATE)^2) / (n - 1) / n), se(ATT) = sqrt(fold(psi^2)) / n."""
-    st[DRS_ATE_SE] = sqrt_canon(ddiv(ddiv(st[DRS_SQ], dfrom_int(n - 1)), dfrom_int(n)))
-    st[DRS_ATT_SE] = ddiv(sqrt_canon(st[DRS_SQ2]), dfrom_int(n))
+    st[unsafe_offset=DRS_ATE_SE] = sqrt_canon(ddiv(ddiv(st[unsafe_offset=DRS_SQ], dfrom_int(n - 1)), dfrom_int(n)))
+    st[unsafe_offset=DRS_ATT_SE] = ddiv(sqrt_canon(st[unsafe_offset=DRS_SQ2]), dfrom_int(n))
 
 
 # ---------------------------------------------------------------- the meta-learners (causal/meta.mojo)
@@ -568,10 +568,10 @@ def dr_errors(st: WP64, n: Int):
 def x_impute_row(i: Int, y: WP64, t: WP64, z0: WPF, z1: WPF, dst: WP64):
     """The X-learner's imputed effect of row i: Y - mu0(x) treated, mu1(x) - Y control (mu the float32 decision
     widened)."""
-    if deq(t[i], D64_ONE):
-        dst[i] = dsub(y[i], dfrom_f32(z0[i]))
+    if deq(t[unsafe_offset=i], D64_ONE):
+        dst[unsafe_offset=i] = dsub(y[unsafe_offset=i], dfrom_f32(z0[unsafe_offset=i]))
     else:
-        dst[i] = dsub(dfrom_f32(z1[i]), y[i])
+        dst[unsafe_offset=i] = dsub(dfrom_f32(z1[unsafe_offset=i]), y[unsafe_offset=i])
 
 
 @always_inline

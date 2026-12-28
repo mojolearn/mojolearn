@@ -122,11 +122,11 @@ comptime _STORE_NAME = (
 comptime _STORE = SharedSlot[_SeqResidentStore, _STORE_NAME]
 
 
-def _store() raises -> UnsafePointer[_SeqResidentStore, MutAnyOrigin]:
+def _store() raises -> Pointer[_SeqResidentStore, MutAnyOrigin]:
     return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _store_lock(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin]):
+def _store_lock(store: Pointer[_SeqResidentStore, MutAnyOrigin]):
     # Non-raising (lesson 6).
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the store's lock word (held for one lookup or eviction)
@@ -138,12 +138,12 @@ def _store_lock(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin]):
             return
 
 
-def _store_unlock(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin]):
+def _store_unlock(store: Pointer[_SeqResidentStore, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _evict_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:
+def _evict_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:
     """Free slot i, after every queued launch that may still read it (the
     caller holds the lock and has checked the slot is not pinned)."""
     if store[].pins[i] > 0:
@@ -159,7 +159,7 @@ def _evict_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex:
     _ = store[].bufs.pop(i)
 
 
-def _drop_owner_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec,
+def _drop_owner_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec,
                        owner: Int) raises:
     # lane fp16-infer-2: a model may hold two blocks, its float32 one (key `owner`) and the float16 one of
     # Sequential.predict(dtype='float16') (key `owner + SEQ_RESIDENT_HALF_KEY`, sequence/model_resident_device.mojo);
@@ -168,7 +168,7 @@ def _drop_owner_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mu
     _drop_key_locked(store, ex, owner + SEQ_RESIDENT_HALF_KEY, owner)
 
 
-def _drop_key_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec,
+def _drop_key_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec,
                      key: Int, owner: Int) raises:
     for i in range(len(store[].owners)):  # driver-loop: over resident fitted-model slots (at most _SLOTS), owner lookup
         if store[].owners[i] == key:
@@ -181,7 +181,7 @@ def _drop_key_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut 
             return
 
 
-def _drain_dead_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec) raises:
+def _drain_dead_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec) raises:
     """Free the blocks of every model whose death was posted; every unpinned
     block when the records ring overflowed since the last drain."""
     var forget_all = False
@@ -234,7 +234,7 @@ def _resident_params(mut ex: DeviceExec, owner: Int, token: Int, src: Int, n: In
         raise error^
 
 
-def _find_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
+def _find_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
                  token: Int, n: Int) raises -> Int:
     """The owner's slot: its device address when it holds (`token`, `n`) on this executor's device (the slot
     PINNED); 0 when there is none (a stale unpinned slot of the owner is freed here); -1 when the owner's stale slot
@@ -256,7 +256,7 @@ def _find_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: 
     return 0
 
 
-def _room_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, n: Int) raises -> Bool:
+def _room_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, n: Int) raises -> Bool:
     """Free least recently used unpinned slots until a block of `n` floats fits the caps; False (nothing more
     freed) when every slot left is pinned by a running predict. The caller holds the lock."""
     while len(store[].owners) > 0 and (len(store[].owners) >= _SLOTS or store[].bytes + n * 4 > _KEEP_BYTES):
@@ -286,7 +286,7 @@ def _upload_block(mut ex: DeviceExec, src: Int, n: Int) raises -> DeviceBuffer[D
     return buf^
 
 
-def _append_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], device: Int, owner: Int,
+def _append_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], device: Int, owner: Int,
                    token: Int, n: Int, var buf: DeviceBuffer[DType.float32]) -> Int:
     """Keep `buf` (n floats) as the owner's slot on `device`, PINNED; its device address. The caller holds the lock,
     has found no slot of the owner and made room. Non-raising, so no error can leave the lock held."""
@@ -302,12 +302,12 @@ def _append_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], device
     # it in the same expression as `buf^` (or after it) keeps `buf` alive past
     # its move ("cannot be consumed, because it is used later"). The move goes
     # through an untracked pointer to the list, as the last use of the store.
-    var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
+    var bufs = Pointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
     bufs[].append(buf^)
     return address
 
 
-def _resident_params_locked(store: UnsafePointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
+def _resident_params_locked(store: Pointer[_SeqResidentStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
                             token: Int, src: Int, n: Int) raises -> Int:
     """The device address of the resident copy of the `n` floats at host
     address `src` named (`owner`, `token`); 0 when the block is not kept.

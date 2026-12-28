@@ -623,12 +623,12 @@ struct ResidentGbdtModel(Movable):
                 var split_offset = lvl if depth > 0 else 0
                 ctx.enqueue_function[compute_bins_and_add_kernel](
                     self.d_cindex.value().unsafe_ptr(),
-                    self.d_off.unsafe_ptr() + split_offset,
-                    self.d_shift.unsafe_ptr() + split_offset,
-                    self.d_mask.unsafe_ptr() + split_offset,
-                    self.d_bin.unsafe_ptr() + split_offset,
-                    self.d_eq.unsafe_ptr() + split_offset,
-                    Int32(depth), self.d_vals.unsafe_ptr() + leaf,
+                    self.d_off.unsafe_ptr().unsafe_offset(split_offset),
+                    self.d_shift.unsafe_ptr().unsafe_offset(split_offset),
+                    self.d_mask.unsafe_ptr().unsafe_offset(split_offset),
+                    self.d_bin.unsafe_ptr().unsafe_offset(split_offset),
+                    self.d_eq.unsafe_ptr().unsafe_offset(split_offset),
+                    Int32(depth), self.d_vals.unsafe_ptr().unsafe_offset(leaf),
                     Int32(n_rows), self.d_cursor.value().unsafe_ptr(),
                     Int32(self.approx_dim), Int32(n_rows),
                     grid_dim=(wide, self.approx_dim, 1),
@@ -653,13 +653,13 @@ struct ResidentGbdtModel(Movable):
             var split_offset = lvl if d0 + d1 + d2 + d3 > 0 else 0
             ctx.enqueue_function[compute_bins_and_add_four_kernel](
                 self.d_cindex.value().unsafe_ptr(),
-                self.d_off.unsafe_ptr() + split_offset,
-                self.d_shift.unsafe_ptr() + split_offset,
-                self.d_mask.unsafe_ptr() + split_offset,
-                self.d_bin.unsafe_ptr() + split_offset,
-                self.d_eq.unsafe_ptr() + split_offset,
+                self.d_off.unsafe_ptr().unsafe_offset(split_offset),
+                self.d_shift.unsafe_ptr().unsafe_offset(split_offset),
+                self.d_mask.unsafe_ptr().unsafe_offset(split_offset),
+                self.d_bin.unsafe_ptr().unsafe_offset(split_offset),
+                self.d_eq.unsafe_ptr().unsafe_offset(split_offset),
                 Int32(d0), Int32(d1), Int32(d2), Int32(d3), Int32(count),
-                self.d_vals.unsafe_ptr() + leaf,
+                self.d_vals.unsafe_ptr().unsafe_offset(leaf),
                 Int32(n_rows),
                 self.d_cursor.value().unsafe_ptr(),
                 Int32(self.approx_dim),
@@ -755,7 +755,7 @@ struct ResidentGbdtModel(Movable):
                     else:
                         ctx.enqueue_copy(
                             dst_buf=self.d_raw.value(),
-                            src_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](src),
+                            src_ptr=rebind[Pointer[Float32, MutAnyOrigin]](src),
                         )
                 var total = n_rows * n_cols
                 var blocks = min((total + STAGE_BLOCK - 1) // STAGE_BLOCK, 65535)
@@ -775,8 +775,8 @@ struct ResidentGbdtModel(Movable):
                 ref cf = self.layout.features[f]
                 ctx.enqueue_function[binarize_float_feature_kernel](
                     Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                    self.d_x.value().unsafe_ptr() + f * n_rows, Int32(n_rows),
-                    self.d_borders.unsafe_ptr() + f * BORDER_SLAB,
+                    self.d_x.value().unsafe_ptr().unsafe_offset(f * n_rows), Int32(n_rows),
+                    self.d_borders.unsafe_ptr().unsafe_offset(f * BORDER_SLAB),
                     self.d_cindex.value().unsafe_ptr(),
                     grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
                     block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
@@ -803,7 +803,7 @@ struct ResidentGbdtModel(Movable):
                 # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer), as
                 # gbdt/train.mojo `predict_capture_linked_into`
                 ctx.enqueue_function[pinned_codes_link_kernel](
-                    cursor, linked.bitcast[Int32](), Int32(n_rows), Int32(dim),
+                    cursor, linked.unsafe_bitcast[Int32](), Int32(n_rows), Int32(dim),
                     grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             elif mode == LINK_LOG_PAIR:
@@ -829,7 +829,7 @@ struct ResidentGbdtModel(Movable):
                     0, n_rows
                 )
                 ctx.enqueue_copy(
-                    dst_ptr=rebind[UnsafePointer[Int64, MutAnyOrigin]](out_i64),
+                    dst_ptr=rebind[Pointer[Int64, MutAnyOrigin]](out_i64),
                     src_buf=v,
                 )
                 ctx.synchronize()
@@ -838,8 +838,8 @@ struct ResidentGbdtModel(Movable):
                     0, 2 * n_rows
                 )
                 ctx.enqueue_copy(
-                    dst_ptr=rebind[UnsafePointer[UInt64, MutAnyOrigin]](
-                        out_f64.bitcast[UInt64]()
+                    dst_ptr=rebind[Pointer[UInt64, MutAnyOrigin]](
+                        out_f64.unsafe_bitcast[UInt64]()
                     ),
                     src_buf=v2,
                 )
@@ -849,7 +849,7 @@ struct ResidentGbdtModel(Movable):
                     DType.float32
                 ](0, width * n_rows)
                 ctx.enqueue_copy(
-                    dst_ptr=rebind[UnsafePointer[Float32, MutAnyOrigin]](out_f32),
+                    dst_ptr=rebind[Pointer[Float32, MutAnyOrigin]](out_f32),
                     src_buf=v3,
                 )
                 ctx.synchronize()

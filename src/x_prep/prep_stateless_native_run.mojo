@@ -106,7 +106,7 @@ def _poly_powers(table: I64P, d: Int, nout: Int, index: List[Int], start: List[I
     # powers_[t, j]: how often feature j occurs in term t (`_fit`).
     for t in range(nout):  # driver-loop: over polynomial terms
         for i in range(start[t], start[t + 1]):  # driver-loop: over one term's feature indices
-            table[t * d + index[i]] += 1
+            table[unsafe_offset=t * d + index[i]] += 1
 
 
 struct PrepLayout(Movable):

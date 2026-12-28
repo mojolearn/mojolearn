@@ -18,19 +18,19 @@ def fit_array(call: _CallP, i: Int, estimator: String, name: String,
     given. A float64 array is converted once into `held`, which the caller keeps past its last read of the address."""
     if i >= call[].array_count or call[].arrays == 0:
         return (0, 0, 0)
-    var address = _IntP(unsafe_from_address=call[].arrays)[i]
+    var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if address == 0:
         return (0, 0, 0)
-    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i])
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i])
     var code = dtype & 255
     if (code != MEMBER_F32 and code != MEMBER_F64) or (dtype & 256) != 0:
         raise Error("TypeError: mojolearn core C API: " + estimator + ".fit's " + name + " is a row-major float32 or "
             + "float64 array, got dtype word " + String(dtype))
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i])
     var count = 1
-    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
+    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])
     for axis in range(rank):  # small-loop(the array's rank, at most 2)
-        count *= Int(shape[axis])
+        count *= Int(shape[unsafe_offset=axis])
     if code == MEMBER_F64:
         held = List[Float32](length=max(count, 1), fill=0.0)
         _ = admitted_cast_elements(address, HP_F64, Int(held.unsafe_ptr()), HP_F32, count)

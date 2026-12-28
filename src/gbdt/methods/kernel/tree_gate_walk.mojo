@@ -233,7 +233,7 @@ def tree_op_leaf_bins(
     var blocks = (n_rows + TREE_APPLY_BLOCK - 1) // TREE_APPLY_BLOCK
     if blocks < 1:
         blocks = 1
-    var depth_word = structure.unsafe_ptr() + TREE_STRUCT_DEPTH
+    var depth_word = structure.unsafe_ptr().unsafe_offset(TREE_STRUCT_DEPTH)
     ctx.enqueue_function[compute_bins_gated_kernel](
         gate.unsafe_ptr(),
         depth_word,
@@ -275,7 +275,7 @@ def tree_op_apply(
         wide = 1024
     if wide < 1:
         wide = 1
-    var depth_word = structure.unsafe_ptr() + TREE_STRUCT_DEPTH
+    var depth_word = structure.unsafe_ptr().unsafe_offset(TREE_STRUCT_DEPTH)
     ctx.enqueue_function[compute_bins_and_add_gated_kernel](
         gate.unsafe_ptr(),
         depth_word,

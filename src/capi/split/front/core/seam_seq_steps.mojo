@@ -13,7 +13,7 @@ from core.seam_ids_b import SEAM_SEQ_STEP_WEIGHTS
 def seam_sequence_step_weights(n: Int, steps: Int, lengths: List[Float32], sw: Int,
                                sw_steps: Bool) raises -> List[Float32]:
     var out = List[Float32]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=lengths)), Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=lengths)), Int(Pointer(to=out))]
     var ints: List[Int] = [n, steps, sw, 1 if sw_steps else 0]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_SEQUENCE), SEAM_SEQ_STEP_WEIGHTS, addresses, ints^)
     _ = lengths

@@ -229,12 +229,12 @@ def r_signs_run(pr: F32Ptr, pc: F32Ptr, n: Int):
     then the matching Q. Host Mojo on every column: n^2 sign moves
     after the TSQR, no arithmetic."""
     for j in range(n):  # small-loop(n: R order, the feature count): one sign per R row
-        var neg = pr[j * n + j] < 0.0
+        var neg = pr[unsafe_offset=j * n + j] < 0.0
         for t in range(n):  # small-loop(n: R order, the feature count): one row of R and of C
             if neg:
-                pr[j * n + t] = -pr[j * n + t]
-            pc[j * n + t] = Float32(0.0)
-        pc[j * n + j] = Float32(-1.0) if neg else Float32(1.0)
+                pr[unsafe_offset=j * n + t] = -pr[unsafe_offset=j * n + t]
+            pc[unsafe_offset=j * n + t] = Float32(0.0)
+        pc[unsafe_offset=j * n + j] = Float32(-1.0) if neg else Float32(1.0)
 
 
 def rank_above_run(sv: Int, n: Int, rtol: Float64) raises -> Int:
@@ -246,10 +246,10 @@ def rank_above_run(sv: Int, n: Int, rtol: Float64) raises -> Int:
     if n == 0:
         return 0
     var ps = _fp(sv)
-    var t = Float64(ps[0]) * rtol
+    var t = Float64(ps[unsafe_offset=0]) * rtol
     var r = 0
     for i in range(n):  # small-loop(n: singular value count): one comparison per singular value
-        var v = Float64(ps[i])
+        var v = Float64(ps[unsafe_offset=i])
         if v > 0.0 and v > t:
             r += 1
     return r

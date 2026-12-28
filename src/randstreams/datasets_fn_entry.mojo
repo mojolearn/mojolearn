@@ -131,7 +131,7 @@ def _csr_fields(name: String, data_type: Int, rows: Int, cols: Int, entries: Int
     words[1] = Int64(cols)
     var shape = _i64(name + ".shape", [2])
     for k in range(2):  # small-loop(the two extents)
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(shape))[k] = words[k]
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(shape))[unsafe_offset=k] = words[k]
     fields.append(shape^)
 
 
@@ -195,69 +195,69 @@ def _squeezed(shape: List[Int]) -> List[Int]:
 def _blobs[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
                         mut fields: List[ResultArray]) raises -> Int:
     var who = String("make_blobs")
-    var d = q[_D]
+    var d = q[unsafe_offset=_D]
     var groups: Int
     var sizes = List[Int]()
-    var form = q[_L1_FORM]
-    if q[_N_FORM] == 0:
-        groups = 3 if form == 0 else q[_L1_INT]
-        if q[_N] < 1:
-            raise _invalid(who, "n_samples", "an int in the range [1, inf) or an array-like", String(q[_N]))
+    var form = q[unsafe_offset=_L1_FORM]
+    if q[unsafe_offset=_N_FORM] == 0:
+        groups = 3 if form == 0 else q[unsafe_offset=_L1_INT]
+        if q[unsafe_offset=_N] < 1:
+            raise _invalid(who, "n_samples", "an int in the range [1, inf) or an array-like", String(q[unsafe_offset=_N]))
         if form == 1 and groups < 1:
             raise _invalid(who, "centers", "an int in the range [1, inf), an array-like or None", String(groups))
     else:
-        sizes = _wholes(a[0], q[_N_COUNT], who, "n_samples", 0, "an int in the range [1, inf) or an array-like")
+        sizes = _wholes(a[unsafe_offset=0], q[unsafe_offset=_N_COUNT], who, "n_samples", 0, "an int in the range [1, inf) or an array-like")
         groups = len(sizes)
         if groups < 1:
             raise Error("ValueError: make_blobs: n_samples is empty")
         if form == 1:
-            raise Error("ValueError: Parameter `centers` must be array-like. Got " + String(q[_L1_INT]) + " instead")
+            raise Error("ValueError: Parameter `centers` must be array-like. Got " + String(q[unsafe_offset=_L1_INT]) + " instead")
     var centers = List[Float32]()  # none: drawn in the box
     var box = List[Float32](length=2, fill=Float32(0.0))
     if form == 2:
-        if q[_L1_COLS] < 1:
+        if q[unsafe_offset=_L1_COLS] < 1:
             raise Error("ValueError: Expected 2D array, got 1D array instead: centers must have shape (n_centers, "
                         + "n_features)")
-        d = q[_L1_COLS]
-        var rows = q[_L1_COUNT] // d
-        if q[_N_FORM] != 0 and rows != groups:
+        d = q[unsafe_offset=_L1_COLS]
+        var rows = q[unsafe_offset=_L1_COUNT] // d
+        if q[unsafe_offset=_N_FORM] != 0 and rows != groups:
             raise Error("ValueError: Length of `n_samples` not consistent with number of centers. Got n_samples with "
                         + String(groups) + " elements and " + String(rows) + " centers")
         groups = rows
         if groups < 1:
             raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(d) + ")) while a minimum of 1 "
                         + "is required.")
-        centers = _singles(a[1], q[_L1_COUNT], who, "centers")
+        centers = _singles(a[unsafe_offset=1], q[unsafe_offset=_L1_COUNT], who, "centers")
     else:
-        box = _singles(a[3], 2, who, "center_box")
+        box = _singles(a[unsafe_offset=3], 2, who, "center_box")
         if box[1] < box[0]:
             raise Error("ValueError: high - low < 0")
         _ = _matrix(groups, d)
     var stds: List[Float32]
-    if q[_L2_FORM] == 2:
-        if q[_L2_COUNT] != groups:
+    if q[unsafe_offset=_L2_FORM] == 2:
+        if q[unsafe_offset=_L2_COUNT] != groups:
             raise Error("ValueError: Length of `clusters_std` not consistent with number of centers. Got "
-                        + String(groups) + " centers and " + String(q[_L2_COUNT]) + " values in cluster_std")
-        stds = _singles(a[2], groups, who, "cluster_std")
+                        + String(groups) + " centers and " + String(q[unsafe_offset=_L2_COUNT]) + " values in cluster_std")
+        stds = _singles(a[unsafe_offset=2], groups, who, "cluster_std")
     else:
-        stds = List[Float32](length=groups, fill=Float32(f[4]))
+        stds = List[Float32](length=groups, fill=Float32(f[unsafe_offset=4]))
     for k in range(groups):  # driver-loop: over the groups
         if not (stds[k] >= Float32(0.0)) or not isfinite(stds[k]):
             raise _invalid(who, "cluster_std", "a float in the range [0.0, inf) or an array-like of them",
                            String(stds[k]))
-    if q[_N_FORM] == 0:
+    if q[unsafe_offset=_N_FORM] == 0:
         for k in range(groups):  # driver-loop: over the groups
-            sizes.append(q[_N] // groups + (1 if k < q[_N] % groups else 0))
+            sizes.append(q[unsafe_offset=_N] // groups + (1 if k < q[unsafe_offset=_N] % groups else 0))
     var starts = ds_starts(sizes)
     var n = Int(starts[groups])
     var x = _f32("X", _matrix(n, d))
     var y = _i64("y", [n])
     var answer = DsAnswer(ds_to(x, n * d))
     answer.l = ds_to(y, n)
-    var c = ds_blobs[C](answer, n, d, starts, centers, stds, box[0], box[1], q[_SHUFFLE] != 0, seed)
+    var c = ds_blobs[C](answer, n, d, starts, centers, stds, box[0], box[1], q[unsafe_offset=_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
-    if q[_EXTRA] != 0:
+    if q[unsafe_offset=_EXTRA] != 0:
         var table = _f32("centers", [groups, d])
         c.take_floats(0, groups * d, DsF(unsafe_from_address=f5_addr(table)))
         fields.append(table^)
@@ -267,25 +267,25 @@ def _blobs[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
 def _rings[C: DsColumn](moons: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
                         mut fields: List[ResultArray]) raises -> Int:
     var who = String("make_moons") if moons else String("make_circles")
-    var outer = q[_N] // 2
-    var inner = q[_N] - outer
-    if q[_N_FORM] != 0:
-        if q[_N_COUNT] != 2:
+    var outer = q[unsafe_offset=_N] // 2
+    var inner = q[unsafe_offset=_N] - outer
+    if q[unsafe_offset=_N_FORM] != 0:
+        if q[unsafe_offset=_N_COUNT] != 2:
             if moons:
                 raise Error("ValueError: `n_samples` can be either an int or a two-element tuple.")
             raise Error("ValueError: When a tuple, n_samples must have exactly two elements.")
-        var both = _wholes(a[0], 2, who, "n_samples", 0, "an int or a tuple of two ints of at least 0")
+        var both = _wholes(a[unsafe_offset=0], 2, who, "n_samples", 0, "an int or a tuple of two ints of at least 0")
         outer = both[0]
         inner = both[1]
-    elif q[_N] < (1 if moons else 0):
+    elif q[unsafe_offset=_N] < (1 if moons else 0):
         raise _invalid(who, "n_samples", String("an int in the range [") + ("1" if moons else "0")
-                       + ", inf) or an instance of 'tuple'", String(q[_N]))
+                       + ", inf) or an instance of 'tuple'", String(q[unsafe_offset=_N]))
     var n = outer + inner
     var x = _f32("X", _matrix(n, 2))
     var y = _i64("y", [n])
     var answer = DsAnswer(ds_to(x, 2 * n))
     answer.l = ds_to(y, n)
-    var c = ds_rings[C](answer, outer, inner, moons, Float32(f[1]), Float32(f[0]), q[_SHUFFLE] != 0, seed)
+    var c = ds_rings[C](answer, outer, inner, moons, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=0]), q[unsafe_offset=_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
     return c.finish()
@@ -309,13 +309,13 @@ def _per_feature(address: Int, form: Int, count: Int, number: Float64, d: Int, n
 
 def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
                                  mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
-    var d = q[_D]
-    var informative = q[_I6]
-    var redundant = q[_I7]
-    var repeated = q[_I8]
-    var classes = q[_CLASSES]
-    var per_class = q[_I10]
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    var informative = q[unsafe_offset=_I6]
+    var redundant = q[unsafe_offset=_I7]
+    var repeated = q[unsafe_offset=_I8]
+    var classes = q[unsafe_offset=_CLASSES]
+    var per_class = q[unsafe_offset=_I10]
     if informative > d or redundant > d - informative or repeated > d - informative - redundant:
         raise Error("ValueError: Number of informative, redundant and repeated features must sum to less than the "
                     + "number of total features")
@@ -324,8 +324,8 @@ def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: 
                     + ") must be smaller or equal 2**n_informative(" + String(informative) + ")="
                     + String(1 << min(informative, 62)))
     var weights = List[Float64]()
-    if q[_L1_FORM] == 2:
-        weights = fn_numbers(a[1], q[_L1_COUNT])
+    if q[unsafe_offset=_L1_FORM] == 2:
+        weights = fn_numbers(a[unsafe_offset=1], q[unsafe_offset=_L1_COUNT])
         if len(weights) != classes and len(weights) != classes - 1:
             raise Error("ValueError: Weights specified but incompatible with number of classes.")
         if len(weights) == classes - 1:
@@ -350,10 +350,10 @@ def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: 
         for k in range(clusters):  # driver-loop: over the clusters
             sizes[k] += rest // clusters + (1 if k < rest % clusters else 0)
     var starts = ds_starts(sizes)  # (weights that sum to more than 1 fill the rows in the clusters' order)
-    var shift = _per_feature(a[2], q[_L2_FORM], q[_L2_COUNT], f[4], d, n, "shift")
-    var scale = _per_feature(a[3], q[_L3_FORM], q[_L3_COUNT], f[5], d, n, "scale")
+    var shift = _per_feature(a[unsafe_offset=2], q[unsafe_offset=_L2_FORM], q[unsafe_offset=_L2_COUNT], f[unsafe_offset=4], d, n, "shift")
+    var scale = _per_feature(a[unsafe_offset=3], q[unsafe_offset=_L3_FORM], q[unsafe_offset=_L3_COUNT], f[unsafe_offset=5], d, n, "scale")
     for j in range(len(scale)):  # small-loop(one word a feature)
-        if q[_L3_FORM] == 1 and not (scale[j] > Float32(0.0)):
+        if q[unsafe_offset=_L3_FORM] == 1 and not (scale[j] > Float32(0.0)):
             raise _invalid("make_classification", "scale", "a float in the range (0.0, inf), an array-like or None",
                            String(scale[j]))
     var x = _f32("X", _matrix(n, d))
@@ -361,11 +361,11 @@ def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: 
     var plan = ClassPlan(n, d, informative, redundant, repeated, clusters)
     var answer = DsAnswer(ds_to(x, n * d))
     answer.l = ds_to(y, n)
-    var c = ds_classification[C](answer, plan, classes, starts, Float32(f[1]), Float32(f[2]), q[_HYPERCUBE] != 0,
-                                 shift, scale, q[_SHUFFLE] != 0, seed)
+    var c = ds_classification[C](answer, plan, classes, starts, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), q[unsafe_offset=_HYPERCUBE] != 0,
+                                 shift, scale, q[unsafe_offset=_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
-    if q[_PAIR] == 0:
+    if q[unsafe_offset=_PAIR] == 0:
         var features = c.take_longs(plan.features(), d)
         var words = List[String](capacity=d)
         for j in range(d):  # driver-loop: over the features' names
@@ -383,42 +383,42 @@ def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: 
 
 
 def _regression[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
-    var d = q[_D]
-    var targets = q[_I10]
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    var targets = q[unsafe_offset=_I10]
     var x = _f32("X", _matrix(n, d))
     var y = _f32("y", _squeezed(_matrix(n, targets)))
     var answer = DsAnswer(ds_to(x, n * d))
     answer.y = ds_to(y, n * targets)
     fields.append(x^)
     fields.append(y^)
-    if q[_EXTRA] != 0:
+    if q[unsafe_offset=_EXTRA] != 0:
         var coef = _f32("coef", _squeezed(_matrix(d, targets)))
         answer.z = ds_to(coef, d * targets)
         fields.append(coef^)
-    var c = ds_regression[C](answer, n, d, min(d, q[_I6]), targets, Float32(f[1]), q[_RANK], Float32(f[2]),
-                             Float32(f[0]), q[_SHUFFLE] != 0, seed)
+    var c = ds_regression[C](answer, n, d, min(d, q[unsafe_offset=_I6]), targets, Float32(f[unsafe_offset=1]), q[unsafe_offset=_RANK], Float32(f[unsafe_offset=2]),
+                             Float32(f[unsafe_offset=0]), q[unsafe_offset=_SHUFFLE] != 0, seed)
     return c.finish()
 
 
 def _quantiles[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
                             mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
-    var d = q[_D]
-    if n < q[_CLASSES]:
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    if n < q[unsafe_offset=_CLASSES]:
         raise Error("ValueError: n_samples must be at least n_classes")
     var mean: List[Float32]
-    if q[_L1_FORM] == 2:
-        if q[_L1_COUNT] != d or q[_L1_COLS] > 0:
+    if q[unsafe_offset=_L1_FORM] == 2:
+        if q[unsafe_offset=_L1_COUNT] != d or q[unsafe_offset=_L1_COLS] > 0:
             raise Error("ValueError: mean and cov must have same length")
-        mean = _singles(a[1], d, "make_gaussian_quantiles", "mean")
+        mean = _singles(a[unsafe_offset=1], d, "make_gaussian_quantiles", "mean")
     else:
         mean = List[Float32](length=d, fill=Float32(0.0))
     var x = _f32("X", _matrix(n, d))
     var y = _i64("y", [n])
     var answer = DsAnswer(ds_to(x, n * d))
     answer.l = ds_to(y, n)
-    var c = ds_quantiles[C](answer, n, q[_CLASSES], mean, identical_sqrt(Float32(f[1])), q[_SHUFFLE] != 0, seed)
+    var c = ds_quantiles[C](answer, n, q[unsafe_offset=_CLASSES], mean, identical_sqrt(Float32(f[unsafe_offset=1])), q[unsafe_offset=_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
     return c.finish()
@@ -441,18 +441,18 @@ def _formula[C: DsColumn, KIND: Int](n: Int, d: Int, noise: Float64, target: Str
 
 
 def _low_rank[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
-    var x = _f32("X", _matrix(q[_N], q[_D]))
-    var c = ds_low_rank[C](DsAnswer(ds_to(x, q[_N] * q[_D])), q[_N], q[_D], q[_RANK], Float32(f[2]), seed)
+    var x = _f32("X", _matrix(q[unsafe_offset=_N], q[unsafe_offset=_D]))
+    var c = ds_low_rank[C](DsAnswer(ds_to(x, q[unsafe_offset=_N] * q[unsafe_offset=_D])), q[unsafe_offset=_N], q[unsafe_offset=_D], q[unsafe_offset=_RANK], Float32(f[unsafe_offset=2]), seed)
     fields.append(x^)
     return c.finish()
 
 
 def _sparse_coded[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
-    var d = q[_D]
-    var components = q[_I6]
-    if q[_I7] > components:
-        raise Error("ValueError: n_nonzero_coefs (" + String(q[_I7]) + ") must be at most n_components ("
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    var components = q[unsafe_offset=_I6]
+    if q[unsafe_offset=_I7] > components:
+        raise Error("ValueError: n_nonzero_coefs (" + String(q[unsafe_offset=_I7]) + ") must be at most n_components ("
                     + String(components) + ")")
     var data = _f32("data", _squeezed(_matrix(n, d)))
     var atoms = _f32("dictionary", _squeezed(_matrix(components, d)))
@@ -460,7 +460,7 @@ def _sparse_coded[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[Resul
     var answer = DsAnswer(ds_to(data, n * d))
     answer.y = ds_to(codes, n * components)
     answer.z = ds_to(atoms, components * d)
-    var c = ds_sparse_codes[C](answer, n, components, d, q[_I7], seed)
+    var c = ds_sparse_codes[C](answer, n, components, d, q[unsafe_offset=_I7], seed)
     fields.append(data^)
     fields.append(atoms^)
     fields.append(codes^)
@@ -468,7 +468,7 @@ def _sparse_coded[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[Resul
 
 
 def _spd[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
+    var n = q[unsafe_offset=_N]
     var x = _f32("X", _matrix(n, n))
     var c = ds_spd[C](DsAnswer(ds_to(x, n * n)), n, seed)
     fields.append(x^)
@@ -486,57 +486,57 @@ def _places(alpha: Float64, n: Int) -> Int:
 
 
 def _sparse_spd[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
-    if f[3] < f[2]:
+    var n = q[unsafe_offset=_N]
+    if f[unsafe_offset=3] < f[unsafe_offset=2]:
         raise Error("ValueError: high - low < 0")
-    var count = _places(f[1], _matrix(n, n)[0])
-    if q[_X_SPARSE] != 0:
-        var c = ds_sparse_spd[C](DsAnswer(ds_kept(n * n)), n, count, q[_I8] != 0, Float32(f[2]), Float32(f[3]), seed)
+    var count = _places(f[unsafe_offset=1], _matrix(n, n)[0])
+    if q[unsafe_offset=_X_SPARSE] != 0:
+        var c = ds_sparse_spd[C](DsAnswer(ds_kept(n * n)), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
         _x_csr(c, "precision", n, n, fields)
         return c.finish()
     var x = _f32("precision", [n, n])
-    var c = ds_sparse_spd[C](DsAnswer(ds_to(x, n * n)), n, count, q[_I8] != 0, Float32(f[2]), Float32(f[3]), seed)
+    var c = ds_sparse_spd[C](DsAnswer(ds_to(x, n * n)), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
     fields.append(x^)
     return c.finish()
 
 
 def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
-    var n = q[_N]
-    var d = q[_D]
-    var classes = q[_CLASSES]
-    if q[_I6] == 0 and q[_I8] == 0:
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    var classes = q[unsafe_offset=_CLASSES]
+    if q[unsafe_offset=_I6] == 0 and q[unsafe_offset=_I8] == 0:
         raise Error("ValueError: make_multilabel_classification: allow_unlabeled=False needs n_labels of at least 1 "
                     + "(a count with mean 0 is always 0)")
-    if q[_Y_GIVEN] != 0 and q[_Y_GIVEN + 1] == 0:
+    if q[unsafe_offset=_Y_GIVEN] != 0 and q[unsafe_offset=_Y_GIVEN + 1] == 0:
         raise Error("NotImplementedError: make_multilabel_classification: return_indicator=False (a list of label "
                     + "lists) is not carried; use 'dense' or 'sparse'")
-    if q[_I7] > Int(RS_COUNT_MAX):
+    if q[unsafe_offset=_I7] > Int(RS_COUNT_MAX):
         raise Error("ValueError: make_multilabel_classification: length must be at most 16777216")
     var prior = ds_class_prior(classes, seed)
     var answer = DsAnswer(ds_kept(_product(n, d)))
     answer.l = ds_kept(_product(n, classes))
     answer.z = ds_kept(_product(d, classes))
-    if q[_X_SPARSE] == 0:
+    if q[unsafe_offset=_X_SPARSE] == 0:
         var x = _f32("X", [n, d])
         answer.x = ds_to(x, n * d)
         fields.append(x^)
-    if q[_Y_SPARSE] == 0:
+    if q[unsafe_offset=_Y_SPARSE] == 0:
         var y = _i64("Y", [n, classes])
         answer.l = ds_to(y, n * classes)
         fields.append(y^)
-    if q[_EXTRA] != 0:
+    if q[unsafe_offset=_EXTRA] != 0:
         var weights = _f32("p_c", [classes])
         var words = DsF(unsafe_from_address=f5_addr(weights))
         for k in range(classes):  # driver-loop: over the classes
-            words[k] = prior[k]
+            words[unsafe_offset=k] = prior[k]
         fields.append(weights^)
         var law = _f32("p_w_c", [d, classes])
         answer.z = ds_to(law, d * classes)
         fields.append(law^)
-    var c = ds_multilabel[C](answer, prior, n, d, q[_I6], q[_I7], q[_I8] != 0, seed)
-    if q[_X_SPARSE] != 0:
+    var c = ds_multilabel[C](answer, prior, n, d, q[unsafe_offset=_I6], q[unsafe_offset=_I7], q[unsafe_offset=_I8] != 0, seed)
+    if q[unsafe_offset=_X_SPARSE] != 0:
         _x_csr(c, "X", n, d, fields)
-    if q[_Y_SPARSE] != 0:
+    if q[unsafe_offset=_Y_SPARSE] != 0:
         _l_csr(c, "Y", n, classes, fields)
     return c.finish()
 
@@ -544,14 +544,14 @@ def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultA
 def _biclusters[C: DsColumn](checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
                              mut fields: List[ResultArray]) raises -> Int:
     var who = String("make_checkerboard") if checkerboard else String("make_biclusters")
-    var shape = _wholes(a[0], 2, who, "shape", 1, "a tuple of two ints of at least 1")
-    var row_groups = q[_L1_INT]
+    var shape = _wholes(a[unsafe_offset=0], 2, who, "shape", 1, "a tuple of two ints of at least 1")
+    var row_groups = q[unsafe_offset=_L1_INT]
     var col_groups = row_groups
-    if q[_L1_FORM] == 2:
-        if q[_L1_COUNT] != 2:
+    if q[unsafe_offset=_L1_FORM] == 2:
+        if q[unsafe_offset=_L1_COUNT] != 2:
             raise Error("ValueError: make_checkerboard: n_clusters is an int or (n_row_clusters, n_column_clusters), "
-                        + "got " + String(q[_L1_COUNT]) + " values")
-        var both = _wholes(a[1], 2, who, "n_clusters", 1, "an int in the range [1, inf) or an array-like of two")
+                        + "got " + String(q[unsafe_offset=_L1_COUNT]) + " values")
+        var both = _wholes(a[unsafe_offset=1], 2, who, "n_clusters", 1, "an int in the range [1, inf) or an array-like of two")
         row_groups = both[0]
         col_groups = both[1]
     elif row_groups < 1:
@@ -567,8 +567,8 @@ def _biclusters[C: DsColumn](checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5
     var rows = f5_field("rows", MEMBER_U8, _matrix(count, shape[0]), False)
     var cols = f5_field("cols", MEMBER_U8, _matrix(count, shape[1]), False)
     var c = ds_biclusters[C](DsAnswer(ds_to(x, shape[0] * shape[1])), f5_addr(rows), f5_addr(cols), shape[0], shape[1],
-                             row_groups, col_groups, checkerboard, Float32(f[0]), Float32(f[2]), Float32(f[3]),
-                             q[_SHUFFLE] != 0, seed)
+                             row_groups, col_groups, checkerboard, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]),
+                             q[unsafe_offset=_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(rows^)
     fields.append(cols^)
@@ -578,7 +578,7 @@ def _biclusters[C: DsColumn](checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5
 def _generated[C: DsColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
                             mut fields: List[ResultArray]) raises -> Int:
     """The generator of `operation` on the column C: its fields, and where its launches ran."""
-    var seed = UInt64(q[_SEED])
+    var seed = UInt64(q[unsafe_offset=_SEED])
     if operation == DATASETS_FN_BLOBS:
         return _blobs[C](a, q, f, seed, fields)
     if operation == DATASETS_FN_CIRCLES or operation == DATASETS_FN_MOONS:
@@ -590,23 +590,23 @@ def _generated[C: DsColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5Float
     if operation == DATASETS_FN_QUANTILES:
         return _quantiles[C](a, q, f, seed, fields)
     if operation == DATASETS_FN_HASTIE:
-        return _formula[C, DS_HASTIE](q[_N], 10, 0.0, "y", seed, fields)
+        return _formula[C, DS_HASTIE](q[unsafe_offset=_N], 10, 0.0, "y", seed, fields)
     if operation == DATASETS_FN_FRIEDMAN1:
-        return _formula[C, DS_FRIEDMAN1](q[_N], q[_D], f[0], "y", seed, fields)
+        return _formula[C, DS_FRIEDMAN1](q[unsafe_offset=_N], q[unsafe_offset=_D], f[unsafe_offset=0], "y", seed, fields)
     if operation == DATASETS_FN_FRIEDMAN2:
-        return _formula[C, DS_FRIEDMAN2](q[_N], 4, f[0], "y", seed, fields)
+        return _formula[C, DS_FRIEDMAN2](q[unsafe_offset=_N], 4, f[unsafe_offset=0], "y", seed, fields)
     if operation == DATASETS_FN_FRIEDMAN3:
-        return _formula[C, DS_FRIEDMAN3](q[_N], 4, f[0], "y", seed, fields)
+        return _formula[C, DS_FRIEDMAN3](q[unsafe_offset=_N], 4, f[unsafe_offset=0], "y", seed, fields)
     if operation == DATASETS_FN_UNCORRELATED:
-        if q[_D] < 4:
+        if q[unsafe_offset=_D] < 4:
             raise Error("ValueError: make_sparse_uncorrelated: n_features must be at least 4 (y reads the first four)")
-        return _formula[C, DS_UNCORRELATED](q[_N], q[_D], 1.0, "y", seed, fields)
+        return _formula[C, DS_UNCORRELATED](q[unsafe_offset=_N], q[unsafe_offset=_D], 1.0, "y", seed, fields)
     if operation == DATASETS_FN_S_CURVE:
-        return _formula[C, DS_S_CURVE](q[_N], 3, f[0], "t", seed, fields)
+        return _formula[C, DS_S_CURVE](q[unsafe_offset=_N], 3, f[unsafe_offset=0], "t", seed, fields)
     if operation == DATASETS_FN_SWISS_ROLL:
-        if q[_EXTRA] != 0:
-            return _formula[C, DS_SWISS_HOLE](q[_N], 3, f[0], "t", seed, fields)
-        return _formula[C, DS_SWISS_ROLL](q[_N], 3, f[0], "t", seed, fields)
+        if q[unsafe_offset=_EXTRA] != 0:
+            return _formula[C, DS_SWISS_HOLE](q[unsafe_offset=_N], 3, f[unsafe_offset=0], "t", seed, fields)
+        return _formula[C, DS_SWISS_ROLL](q[unsafe_offset=_N], 3, f[unsafe_offset=0], "t", seed, fields)
     if operation == DATASETS_FN_LOW_RANK:
         return _low_rank[C](q, f, seed, fields)
     if operation == DATASETS_FN_SPARSE_CODED:

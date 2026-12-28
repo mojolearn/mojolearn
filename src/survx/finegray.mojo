@@ -98,52 +98,52 @@ def fg_table_body(s: Int, ids: IP32, starts: IP32, dur: WP64, codes: WP64, wt: W
     sorted (time, index) order)."""
     var removed = D64_ZERO
     var censored = D64_ZERO
-    for j in range(Int(starts[s]), Int(starts[s + 1])):  # the time's subjects, ascending (time, index)
-        var k = Int(ids[j])
-        seg_of[k] = Int32(s)
-        removed = dadd(removed, wt[k])
-        if deq(codes[k], D64_ZERO):
-            censored = dadd(censored, wt[k])
-    seg_t[s] = dur[Int(ids[Int(starts[s])])]
-    rem[s] = removed
-    cen[s] = censored
+    for j in range(Int(starts[unsafe_offset=s]), Int(starts[unsafe_offset=s + 1])):  # the time's subjects, ascending (time, index)
+        var k = Int(ids[unsafe_offset=j])
+        seg_of[unsafe_offset=k] = Int32(s)
+        removed = dadd(removed, wt[unsafe_offset=k])
+        if deq(codes[unsafe_offset=k], D64_ZERO):
+            censored = dadd(censored, wt[unsafe_offset=k])
+    seg_t[unsafe_offset=s] = dur[unsafe_offset=Int(ids[unsafe_offset=Int(starts[unsafe_offset=s])])]
+    rem[unsafe_offset=s] = removed
+    cen[unsafe_offset=s] = censored
 
 
 @always_inline
 def fg_shift_body(s: Int, rem: WP64, shifted: WP64):
     """The removals shifted down one row (their prefix is the exclusive prefix of the removals)."""
-    shifted[s] = rem[s - 1] if s > 0 else D64_ZERO
+    shifted[unsafe_offset=s] = rem[unsafe_offset=s - 1] if s > 0 else D64_ZERO
 
 
 @always_inline
 def fg_total_body(shifted: WP64, rem: WP64, u_count: Int, tot: WP64):
     """The total weight: the last exclusive prefix plus the last removal."""
-    tot[0] = dadd(shifted[u_count - 1], rem[u_count - 1])
+    tot[unsafe_offset=0] = dadd(shifted[unsafe_offset=u_count - 1], rem[unsafe_offset=u_count - 1])
 
 
 @always_inline
 def fg_terms_body(s: Int, shifted: WP64, cen: WP64, lg: WP64, tot: WP64):
     """Unique time s's log term of the censoring curve and its zero flag (module docstring THE CENSORING CURVE)."""
-    lg[2 * s] = D64_ZERO
-    lg[2 * s + 1] = D64_ZERO
-    var at = dsub(tot[0], shifted[s])
-    var c = cen[s]
+    lg[unsafe_offset=2 * s] = D64_ZERO
+    lg[unsafe_offset=2 * s + 1] = D64_ZERO
+    var at = dsub(tot[unsafe_offset=0], shifted[unsafe_offset=s])
+    var c = cen[unsafe_offset=s]
     if dgt(c, D64_ZERO) and dgt(at, D64_ZERO):
         if dgt(at, c):
-            lg[2 * s] = dsub(dlog(dsub(at, c)), dlog(at))
+            lg[unsafe_offset=2 * s] = dsub(dlog(dsub(at, c)), dlog(at))
         else:
-            lg[2 * s + 1] = D64_ONE  # every subject still at risk is censored here: G = 0 from here on
+            lg[unsafe_offset=2 * s + 1] = D64_ONE  # every subject still at risk is censored here: G = 0 from here on
 
 
 @always_inline
 def fg_curve_body(s: Int, lg: WP64, g_seg: WP64):
-    g_seg[s] = D64_ZERO if dgt(lg[2 * s + 1], D64_ZERO) else dexp(lg[2 * s])
+    g_seg[unsafe_offset=s] = D64_ZERO if dgt(lg[unsafe_offset=2 * s + 1], D64_ZERO) else dexp(lg[unsafe_offset=2 * s])
 
 
 @always_inline
 def fg_flag_body(s: Int, cen: WP64, flags: BP8):
     """Whether unique time s is a censoring jump."""
-    flags[s] = Int8(1) if dgt(cen[s], D64_ZERO) else Int8(0)
+    flags[unsafe_offset=s] = Int8(1) if dgt(cen[unsafe_offset=s], D64_ZERO) else Int8(0)
 
 
 @always_inline
@@ -153,7 +153,7 @@ def fg_qmax_body(jp: IP32, n_jumps: Int, seg_t: WP64, t_max: D64) -> Int:
     var hi = n_jumps
     while lo < hi:  # small-loop(log2 jumps: a binary search)
         var mid = (lo + hi) // 2
-        if dlt(seg_t[Int(jp[mid])], t_max):
+        if dlt(seg_t[unsafe_offset=Int(jp[unsafe_offset=mid])], t_max):
             lo = mid + 1
         else:
             hi = mid
@@ -167,7 +167,7 @@ def _first_jump_after(jp: IP32, n_jumps: Int, s: Int) -> Int:
     var hi = n_jumps
     while lo < hi:  # small-loop(log2 jumps: a binary search)
         var mid = (lo + hi) // 2
-        if Int(jp[mid]) <= s:
+        if Int(jp[unsafe_offset=mid]) <= s:
             lo = mid + 1
         else:
             hi = mid
@@ -182,12 +182,12 @@ def fg_interval_count(s_i: Int, g_seg: WP64, jp: IP32, q_first: Int, q_max: Int)
     var lo_seg = s_i
     var q = q_first
     while True:  # small-loop(the subject's censoring jumps before t_max)
-        if not dgt(g_seg[lo_seg], D64_ZERO):
+        if not dgt(g_seg[unsafe_offset=lo_seg], D64_ZERO):
             break
         count += 1
         if q >= q_max:
             break
-        lo_seg = Int(jp[q])
+        lo_seg = Int(jp[unsafe_offset=q])
         q += 1
     return count
 
@@ -196,12 +196,12 @@ def fg_interval_count(s_i: Int, g_seg: WP64, jp: IP32, q_first: Int, q_max: Int)
 def fg_count_body(i: Int, dur: WP64, codes: WP64, cause: D64, t_max: D64, seg_of: IP32, g_seg: WP64, jp: IP32,
                   n_jumps: Int, q_max: Int, counts: IP32):
     """Subject i's row count: 1, plus its intervals when it had a competing event before t_max."""
-    var c = codes[i]
+    var c = codes[unsafe_offset=i]
     var count = 1
-    if not deq(c, D64_ZERO) and not deq(c, cause) and dlt(dur[i], t_max):
-        var s_i = Int(seg_of[i])
+    if not deq(c, D64_ZERO) and not deq(c, cause) and dlt(dur[unsafe_offset=i], t_max):
+        var s_i = Int(seg_of[unsafe_offset=i])
         count = 1 + fg_interval_count(s_i, g_seg, jp, _first_jump_after(jp, n_jumps, s_i), q_max)
-    counts[i] = Int32(count)
+    counts[unsafe_offset=i] = Int32(count)
 
 
 @always_inline
@@ -209,37 +209,37 @@ def fg_rows_body(i: Int, dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int, caus
                  seg_t: WP64, g_seg: WP64, jp: IP32, n_jumps: Int, q_max: Int, offs: IP32, dst_x: WP64,
                  dst_start: WP64, dst_stop: WP64, dst_status: WP64, dst_weight: WP64, dst_subject: WP64):
     """Subject i's rows at its offset (module docstring THE ROWS)."""
-    var r = Int(offs[i])
-    var c = codes[i]
-    dst_start[r] = D64_ZERO
-    dst_stop[r] = dur[i]
-    dst_status[r] = D64_ONE if deq(c, cause) else D64_ZERO
-    dst_weight[r] = wt[i]
-    dst_subject[r] = dfrom_int(i)
+    var r = Int(offs[unsafe_offset=i])
+    var c = codes[unsafe_offset=i]
+    dst_start[unsafe_offset=r] = D64_ZERO
+    dst_stop[unsafe_offset=r] = dur[unsafe_offset=i]
+    dst_status[unsafe_offset=r] = D64_ONE if deq(c, cause) else D64_ZERO
+    dst_weight[unsafe_offset=r] = wt[unsafe_offset=i]
+    dst_subject[unsafe_offset=r] = dfrom_int(i)
     for j in range(p):  # covariates
-        dst_x[r * p + j] = x[i * p + j]
-    if deq(c, D64_ZERO) or deq(c, cause) or not dlt(dur[i], t_max):
+        dst_x[unsafe_offset=r * p + j] = x[unsafe_offset=i * p + j]
+    if deq(c, D64_ZERO) or deq(c, cause) or not dlt(dur[unsafe_offset=i], t_max):
         return
-    var s_i = Int(seg_of[i])
-    var g_before = g_seg[s_i - 1] if s_i > 0 else D64_ONE
+    var s_i = Int(seg_of[unsafe_offset=i])
+    var g_before = g_seg[unsafe_offset=s_i - 1] if s_i > 0 else D64_ONE
     var lo_seg = s_i
     var q = _first_jump_after(jp, n_jumps, s_i)
     while True:  # small-loop(the subject's censoring jumps before t_max)
-        var g_lo = g_seg[lo_seg]
+        var g_lo = g_seg[unsafe_offset=lo_seg]
         if not dgt(g_lo, D64_ZERO):
             break
         r += 1
-        var hi = seg_t[Int(jp[q])] if q < q_max else t_max
-        dst_start[r] = seg_t[lo_seg]
-        dst_stop[r] = hi
-        dst_status[r] = D64_ZERO
-        dst_weight[r] = dmul(wt[i], ddiv(g_lo, g_before))
-        dst_subject[r] = dfrom_int(i)
+        var hi = seg_t[unsafe_offset=Int(jp[unsafe_offset=q])] if q < q_max else t_max
+        dst_start[unsafe_offset=r] = seg_t[unsafe_offset=lo_seg]
+        dst_stop[unsafe_offset=r] = hi
+        dst_status[unsafe_offset=r] = D64_ZERO
+        dst_weight[unsafe_offset=r] = dmul(wt[unsafe_offset=i], ddiv(g_lo, g_before))
+        dst_subject[unsafe_offset=r] = dfrom_int(i)
         for j in range(p):  # covariates
-            dst_x[r * p + j] = x[i * p + j]
+            dst_x[unsafe_offset=r * p + j] = x[unsafe_offset=i * p + j]
         if q >= q_max:
             break
-        lo_seg = Int(jp[q])
+        lo_seg = Int(jp[unsafe_offset=q])
         q += 1
 
 
@@ -260,7 +260,7 @@ def _as_int(src: List[Int32], n: Int) -> List[Int]:
 
     def body(unit: Int) {imm chunk, imm n, imm sp, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = Int(sp[i])
+            op[unsafe_offset=i] = Int(sp[unsafe_offset=i])
 
     host_parallelize(body, units)
     return out^

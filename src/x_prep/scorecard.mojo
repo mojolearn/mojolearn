@@ -189,12 +189,12 @@ def _sift_u64(u: ScU, base: Int, start: Int, n: Int):
         var child = 2 * root + 1
         if child >= n:
             return
-        if child + 1 < n and u[base + child] < u[base + child + 1]:
+        if child + 1 < n and u[unsafe_offset=base + child] < u[unsafe_offset=base + child + 1]:
             child += 1
-        if u[base + root] < u[base + child]:
-            var tmp = u[base + root]
-            u[base + root] = u[base + child]
-            u[base + child] = tmp
+        if u[unsafe_offset=base + root] < u[unsafe_offset=base + child]:
+            var tmp = u[unsafe_offset=base + root]
+            u[unsafe_offset=base + root] = u[unsafe_offset=base + child]
+            u[unsafe_offset=base + child] = tmp
             root = child
         else:
             return
@@ -211,9 +211,9 @@ def sc_heap_sort_u64(u: ScU, base: Int, n: Int):
         start -= 1
     var end = n - 1
     while end > 0:
-        var tmp = u[base]
-        u[base] = u[base + end]
-        u[base + end] = tmp
+        var tmp = u[unsafe_offset=base]
+        u[unsafe_offset=base] = u[unsafe_offset=base + end]
+        u[unsafe_offset=base + end] = tmp
         _sift_u64(u, base, 0, end)
         end -= 1
 
@@ -305,11 +305,11 @@ struct ScPlan(Copyable, Movable):
 
 @always_inline
 def sc_plan(q: ScI, qf: ScF) -> ScPlan:
-    return ScPlan(Int(q[SCQ_N]), Int(q[SCQ_D]), Int(q[SCQ_S]), Int(q[SCQ_METHOD]), Int(q[SCQ_M]),
-                  Int(q[SCQ_MIN_PREBIN]), Int(q[SCQ_MIN_BIN]), Int(q[SCQ_MAX_BIN]), Int(q[SCQ_MIN_NB]),
-                  Int(q[SCQ_MAX_NB]), Int(q[SCQ_TREND]), Int(q[SCQ_MIN_EV]), Int(q[SCQ_MIN_NEV]),
-                  Int(q[SCQ_CAT_MIN]), Int(q[SCQ_HAS_CAT]), Int(q[SCQ_MAX_EV]), Int(q[SCQ_MAX_NEV]), qf[0],
-                  qf[1], qf[2] != Float32(0))
+    return ScPlan(Int(q[unsafe_offset=SCQ_N]), Int(q[unsafe_offset=SCQ_D]), Int(q[unsafe_offset=SCQ_S]), Int(q[unsafe_offset=SCQ_METHOD]), Int(q[unsafe_offset=SCQ_M]),
+                  Int(q[unsafe_offset=SCQ_MIN_PREBIN]), Int(q[unsafe_offset=SCQ_MIN_BIN]), Int(q[unsafe_offset=SCQ_MAX_BIN]), Int(q[unsafe_offset=SCQ_MIN_NB]),
+                  Int(q[unsafe_offset=SCQ_MAX_NB]), Int(q[unsafe_offset=SCQ_TREND]), Int(q[unsafe_offset=SCQ_MIN_EV]), Int(q[unsafe_offset=SCQ_MIN_NEV]),
+                  Int(q[unsafe_offset=SCQ_CAT_MIN]), Int(q[unsafe_offset=SCQ_HAS_CAT]), Int(q[unsafe_offset=SCQ_MAX_EV]), Int(q[unsafe_offset=SCQ_MAX_NEV]), qf[unsafe_offset=0],
+                  qf[unsafe_offset=1], qf[unsafe_offset=2] != Float32(0))
 
 
 @fieldwise_init
@@ -321,7 +321,7 @@ struct ScCut(Copyable, Movable):
 @always_inline
 def _pos_atom(p: Int, ordp: ScI, cat: Bool) -> Int:
     if cat:
-        return Int(ordp[p])
+        return Int(ordp[unsafe_offset=p])
     return p
 
 
@@ -343,8 +343,8 @@ def _cart_best(lo: Int, hi: Int, msl: Int, at: ScI, ae: ScI, ordp: ScI, cat: Boo
     var ne_ = 0
     for p in range(lo, hi):
         var a = _pos_atom(p, ordp, cat)
-        nt += Int(at[a])
-        ne_ += Int(ae[a])
+        nt += Int(at[unsafe_offset=a])
+        ne_ += Int(ae[unsafe_offset=a])
     if nt < 2 * msl or ne_ == 0 or ne_ == nt or hi - lo < 2:
         return ScCut(-1, Float32(0))
     var best = -1
@@ -353,8 +353,8 @@ def _cart_best(lo: Int, hi: Int, msl: Int, at: ScI, ae: ScI, ordp: ScI, cat: Boo
     var le = 0
     for c in range(lo + 1, hi):
         var a = _pos_atom(c - 1, ordp, cat)
-        lt += Int(at[a])
-        le += Int(ae[a])
+        lt += Int(at[unsafe_offset=a])
+        le += Int(ae[unsafe_offset=a])
         if lt < msl:
             continue
         if nt - lt < msl:
@@ -380,8 +380,8 @@ def _mid(a: Float32, b: Float32) -> Float32:
 
 @always_inline
 def _group_ok(a: Int, b: Int, ct: ScI, ce: ScI, plan: ScPlan) -> Bool:
-    var t = Int(ct[b + 1]) - Int(ct[a])
-    var e = Int(ce[b + 1]) - Int(ce[a])
+    var t = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
+    var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
     if t < plan.min_bin or (plan.max_bin > 0 and t > plan.max_bin):
         return False
     if (plan.max_ev > 0 and e > plan.max_ev) or (plan.max_nev > 0 and t - e > plan.max_nev):
@@ -391,8 +391,8 @@ def _group_ok(a: Int, b: Int, ct: ScI, ce: ScI, plan: ScPlan) -> Bool:
 
 @always_inline
 def _group_er(a: Int, b: Int, ct: ScI, ce: ScI) -> Float32:
-    var t = Int(ct[b + 1]) - Int(ct[a])
-    var e = Int(ce[b + 1]) - Int(ce[a])
+    var t = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
+    var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
     return div(_f32(e), _f32(t))
 
 
@@ -422,10 +422,10 @@ def _apart(a: Int, b: Int, c: Int, d: Int, ct: ScI, ce: ScI, z2: Float32) -> Boo
     """Do groups [a, b] and [c, d] pass optbinning's test of two proportions? z = (p1 - p2) / sqrt(p (1 - p)
     (1 / n1 + 1 / n2)), p the event rate of both together, apart when z^2 >= z2. (Each group holds an event and a
     non-event: `_group_ok`, so the variance is positive.)"""
-    var n1 = Int(ct[b + 1]) - Int(ct[a])
-    var e1 = Int(ce[b + 1]) - Int(ce[a])
-    var n2 = Int(ct[d + 1]) - Int(ct[c])
-    var e2 = Int(ce[d + 1]) - Int(ce[c])
+    var n1 = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
+    var e1 = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
+    var n2 = Int(ct[unsafe_offset=d + 1]) - Int(ct[unsafe_offset=c])
+    var e2 = Int(ce[unsafe_offset=d + 1]) - Int(ce[unsafe_offset=c])
     var gap = sub(div(_f32(e1), _f32(n1)), div(_f32(e2), _f32(n2)))
     var p = div(_f32(e1 + e2), _f32(n1 + n2))
     var var_ = mul(mul(p, sub(Float32(1), p)), add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2))))
@@ -451,9 +451,9 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
     var left = SC_ALL_VISITS
     var mm = plan.m_max
     var w = plan.max_nb + 1
-    var phase = level + w
-    var next_ = level + 2 * w
-    var own = sums + w
+    var phase = level.unsafe_offset(w)
+    var next_ = level.unsafe_offset(2 * w)
+    var own = sums.unsafe_offset(w)
     var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
     var found = False
     var best = Float32(0)
@@ -461,62 +461,62 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
     for g in range(max(1, plan.min_nb), min(plan.max_nb, m) + 1):
         for top in range(m * nph):
             var ix = (((g - 1) * mm + top // nph) * mm + (m - 1)) * 2 + top % nph
-            if Int(back[ix]) == -2 or (found and not (dpv[ix] > best)):
+            if Int(back[unsafe_offset=ix]) == -2 or (found and not (dpv[unsafe_offset=ix] > best)):
                 continue
             var k = 0
-            level[0] = Int32(top // nph)
-            phase[0] = Int32(top % nph)
-            next_[0] = Int32(0)
-            own[0] = sc_row_stats(Int(ce[m]) - Int(ce[top // nph]), Int(ct[m]) - Int(ct[top // nph]), e_tot, ne_tot).iv
-            sums[0] = own[0]
+            level[unsafe_offset=0] = Int32(top // nph)
+            phase[unsafe_offset=0] = Int32(top % nph)
+            next_[unsafe_offset=0] = Int32(0)
+            own[unsafe_offset=0] = sc_row_stats(Int(ce[unsafe_offset=m]) - Int(ce[unsafe_offset=top // nph]), Int(ct[unsafe_offset=m]) - Int(ct[unsafe_offset=top // nph]), e_tot, ne_tot).iv
+            sums[unsafe_offset=0] = own[unsafe_offset=0]
             while k >= 0:
                 if left == 0:
                     return ScDp(found, best, bg, False)
                 left -= 1
                 if k == g - 1:
                     # a whole partition: its IV folded from the first group on, as the recurrence folds it
-                    var v = own[k]
+                    var v = own[unsafe_offset=k]
                     for r in range(k - 1, -1, -1):
-                        v = add(v, own[r])
+                        v = add(v, own[unsafe_offset=r])
                     if not found or v > best:
                         found = True
                         best = v
                         bg = g
                         for r in range(g):
-                            gout[g - 1 - r] = level[r]
+                            gout[unsafe_offset=g - 1 - r] = level[unsafe_offset=r]
                     k -= 1
                     continue
-                var a = Int(level[k])
-                var b = (Int(level[k - 1]) if k > 0 else m) - 1
+                var a = Int(level[unsafe_offset=k])
+                var b = (Int(level[unsafe_offset=k - 1]) if k > 0 else m) - 1
                 var er_c = _group_er(a, b, ct, ce)
-                var it = Int(next_[k])
+                var it = Int(next_[unsafe_offset=k])
                 var stepped = False
                 while it < a * nph:
                     var a2 = it // nph
                     var ph2 = it % nph
                     it += 1
                     var pix = (((g - 2 - k) * mm + a2) * mm + (a - 1)) * 2 + ph2
-                    if Int(back[pix]) == -2:
+                    if Int(back[unsafe_offset=pix]) == -2:
                         continue
-                    if found and not (add(dpv[pix], sums[k]) > best):
+                    if found and not (add(dpv[unsafe_offset=pix], sums[unsafe_offset=k]) > best):
                         continue
-                    if not _allowed(trend, ph2, Int(phase[k]), _group_er(a2, a - 1, ct, ce), er_c, plan.diff):
+                    if not _allowed(trend, ph2, Int(phase[unsafe_offset=k]), _group_er(a2, a - 1, ct, ce), er_c, plan.diff):
                         continue
                     var apart = True
                     for r in range(k + 1):  # against every group chosen
-                        var last = (Int(level[r - 1]) if r > 0 else m) - 1
-                        if not _apart(a2, a - 1, Int(level[r]), last, ct, ce, plan.z2):
+                        var last = (Int(level[unsafe_offset=r - 1]) if r > 0 else m) - 1
+                        if not _apart(a2, a - 1, Int(level[unsafe_offset=r]), last, ct, ce, plan.z2):
                             apart = False
                             break
                     if not apart:
                         continue
-                    next_[k] = Int32(it)
+                    next_[unsafe_offset=k] = Int32(it)
                     k += 1
-                    level[k] = Int32(a2)
-                    phase[k] = Int32(ph2)
-                    next_[k] = Int32(0)
-                    own[k] = sc_row_stats(Int(ce[a]) - Int(ce[a2]), Int(ct[a]) - Int(ct[a2]), e_tot, ne_tot).iv
-                    sums[k] = add(sums[k - 1], own[k])
+                    level[unsafe_offset=k] = Int32(a2)
+                    phase[unsafe_offset=k] = Int32(ph2)
+                    next_[unsafe_offset=k] = Int32(0)
+                    own[unsafe_offset=k] = sc_row_stats(Int(ce[unsafe_offset=a]) - Int(ce[unsafe_offset=a2]), Int(ct[unsafe_offset=a]) - Int(ct[unsafe_offset=a2]), e_tot, ne_tot).iv
+                    sums[unsafe_offset=k] = add(sums[unsafe_offset=k - 1], own[unsafe_offset=k])
                     stepped = True
                     break
                 if not stepped:
@@ -538,7 +538,7 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
             for a in range(b + 1):
                 for ph in range(nph):
                     var ix = ((g * mm + a) * mm + b) * 2 + ph
-                    back[ix] = Int32(-2)
+                    back[unsafe_offset=ix] = Int32(-2)
                     # perf-audit-12: the cells that write nothing but the -2 above (one group: only a == 0, ph == 0;
                     # more groups: a > 0) skip the group test and its three-log statistics, which they computed
                     # and dropped (g_hi x m^2 x nph of them per trend try)
@@ -546,13 +546,13 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
                         continue
                     if not _group_ok(a, b, ct, ce, plan):
                         continue
-                    var t = Int(ct[b + 1]) - Int(ct[a])
-                    var e = Int(ce[b + 1]) - Int(ce[a])
+                    var t = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
+                    var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
                     var gv = sc_row_stats(e, t, e_tot, ne_tot).iv
                     if g == 0:
                         if a == 0 and ph == 0:
-                            dpv[ix] = gv
-                            back[ix] = Int32(-1)
+                            dpv[unsafe_offset=ix] = gv
+                            back[unsafe_offset=ix] = Int32(-1)
                         continue
                     if a == 0:
                         continue
@@ -567,18 +567,18 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
                         var er_a = _group_er(a2, a - 1, ct, ce)
                         for ph2 in range(nph):
                             var pix = (((g - 1) * mm + a2) * mm + (a - 1)) * 2 + ph2
-                            if Int(back[pix]) == -2:
+                            if Int(back[unsafe_offset=pix]) == -2:
                                 continue
                             if not _allowed(trend, ph2, ph, er_a, er_c, plan.diff):
                                 continue
-                            var cand = add(dpv[pix], gv)
+                            var cand = add(dpv[unsafe_offset=pix], gv)
                             if not found or cand > bestv:
                                 bestv = cand
                                 barg = a2 * 2 + ph2
                                 found = True
                     if found:
-                        dpv[ix] = bestv
-                        back[ix] = Int32(barg)
+                        dpv[unsafe_offset=ix] = bestv
+                        back[unsafe_offset=ix] = Int32(barg)
     var lo_g = max(1, plan.min_nb)
     var found = False
     var best = Float32(0)
@@ -589,10 +589,10 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
         for a in range(m):
             for ph in range(nph):
                 var ix = (((g - 1) * mm + a) * mm + (m - 1)) * 2 + ph
-                if Int(back[ix]) == -2:
+                if Int(back[unsafe_offset=ix]) == -2:
                     continue
-                if not found or dpv[ix] > best:
-                    best = dpv[ix]
+                if not found or dpv[unsafe_offset=ix] > best:
+                    best = dpv[unsafe_offset=ix]
                     bg = g
                     ba = a
                     bph = ph
@@ -605,9 +605,9 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
     var tb = m - 1
     var tph = bph
     while True:
-        gout[tg - 1] = Int32(ta)
+        gout[unsafe_offset=tg - 1] = Int32(ta)
         var ix = (((tg - 1) * mm + ta) * mm + tb) * 2 + tph
-        var arg = Int(back[ix])
+        var arg = Int(back[unsafe_offset=ix])
         if arg < 0:
             break
         tb = ta - 1
@@ -635,8 +635,8 @@ def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf
     if plan.has_cat != 0:
         # this feature's category words (every word written, so both columns return the same arrays)
         for a in range(n):
-            cv[j * n + a] = Float32(0)
-            cb[j * n + a] = Int32(0)
+            cv[unsafe_offset=j * n + a] = Float32(0)
+            cb[unsafe_offset=j * n + a] = Int32(0)
     # 1. the records of column j
     var cnt = 0
     var e_tot = 0
@@ -645,23 +645,23 @@ def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf
     var spec_t = 0
     var spec_e = 0
     for i in range(n):
-        var yi = Int(y[i])
+        var yi = Int(y[unsafe_offset=i])
         e_tot += yi
-        var v = x[i * d + j]
+        var v = x[unsafe_offset=i * d + j]
         if v != v:
             miss_t += 1
             miss_e += yi
             continue
         var sp = False
         for k in range(plan.s):  # small-loop(special codes: the caller's list)
-            if v == special[k]:
+            if v == special[unsafe_offset=k]:
                 sp = True
                 break
         if sp:
             spec_t += 1
             spec_e += yi
             continue
-        u[ub + cnt] = (UInt64(key(canon(v))) << UInt64(1)) | UInt64(yi)
+        u[unsafe_offset=ub + cnt] = (UInt64(key(canon(v))) << UInt64(1)) | UInt64(yi)
         cnt += 1
     # 2. sorted
     sc_heap_sort_u64(u, ub, cnt)
@@ -678,50 +678,50 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     var bmax = plan.max_nb
     var mm = plan.m_max
     var rows = sc_rows(bmax)
-    var oi = outi + j * sc_oi_stride(bmax)
-    var of_ = outf + j * sc_of_stride(bmax)
+    var oi = outi.unsafe_offset(j * sc_oi_stride(bmax))
+    var of_ = outf.unsafe_offset(j * sc_of_stride(bmax))
     for r in range(sc_oi_stride(bmax)):
-        oi[r] = Int32(0)
+        oi[unsafe_offset=r] = Int32(0)
     for r in range(sc_of_stride(bmax)):
-        of_[r] = Float32(0)
-    var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
+        of_[unsafe_offset=r] = Float32(0)
+    var cat = Int(kinds[unsafe_offset=j]) == SC_KIND_CATEGORICAL
     var ub = j * n
     var ne_tot = n - e_tot
     # 2. grouped into atoms
-    var at = wi + j * sc_wi_stride(n, bmax, mm, plan.has_cat)
-    var ae = at + n
-    var ordp = ae + n
-    var rest = ordp + (n if plan.has_cat != 0 else 0)
+    var at = wi.unsafe_offset(j * sc_wi_stride(n, bmax, mm, plan.has_cat))
+    var ae = at.unsafe_offset(n)
+    var ordp = ae.unsafe_offset(n)
+    var rest = ordp.unsafe_offset(n if plan.has_cat != 0 else 0)
     var pt = rest
-    var pe = pt + (mm + 2)
-    var ps = pe + (mm + 2)
-    var ct = ps + (mm + 2)
-    var ce = ct + (mm + 2)
-    var flags = ce + (mm + 2)
-    var leaf_lo = flags + (mm + 2)
-    var leaf_hi = leaf_lo + (mm + 2)
-    var leaf_cut = leaf_hi + (mm + 2)
-    var gcur = leaf_cut + (mm + 2)
-    var gbest = gcur + (bmax + 1)
-    var level = gbest + (bmax + 1)
-    var back = level + 3 * (bmax + 1)
-    var av = wf + j * sc_wf_stride(n, bmax, mm)
-    var pv = av + n
-    var limp = pv + (mm + 2)
-    var sums = limp + (mm + 2)
-    var dpv = sums + 2 * (bmax + 1)
+    var pe = pt.unsafe_offset(mm + 2)
+    var ps = pe.unsafe_offset(mm + 2)
+    var ct = ps.unsafe_offset(mm + 2)
+    var ce = ct.unsafe_offset(mm + 2)
+    var flags = ce.unsafe_offset(mm + 2)
+    var leaf_lo = flags.unsafe_offset(mm + 2)
+    var leaf_hi = leaf_lo.unsafe_offset(mm + 2)
+    var leaf_cut = leaf_hi.unsafe_offset(mm + 2)
+    var gcur = leaf_cut.unsafe_offset(mm + 2)
+    var gbest = gcur.unsafe_offset(bmax + 1)
+    var level = gbest.unsafe_offset(bmax + 1)
+    var back = level.unsafe_offset(3 * (bmax + 1))
+    var av = wf.unsafe_offset(j * sc_wf_stride(n, bmax, mm))
+    var pv = av.unsafe_offset(n)
+    var limp = pv.unsafe_offset(mm + 2)
+    var sums = limp.unsafe_offset(mm + 2)
+    var dpv = sums.unsafe_offset(2 * (bmax + 1))
     var na = 0
     var k0 = 0
     while k0 < cnt:
-        var kk = u[ub + k0] >> UInt64(1)
+        var kk = u[unsafe_offset=ub + k0] >> UInt64(1)
         var k1 = k0
         var ev = 0
-        while k1 < cnt and (u[ub + k1] >> UInt64(1)) == kk:
-            ev += Int(u[ub + k1] & UInt64(1))
+        while k1 < cnt and (u[unsafe_offset=ub + k1] >> UInt64(1)) == kk:
+            ev += Int(u[unsafe_offset=ub + k1] & UInt64(1))
             k1 += 1
-        av[na] = sc_key_value(UInt32(kk))
-        at[na] = Int32(k1 - k0)
-        ae[na] = Int32(ev)
+        av[unsafe_offset=na] = sc_key_value(UInt32(kk))
+        at[unsafe_offset=na] = Int32(k1 - k0)
+        ae[unsafe_offset=na] = Int32(ev)
         na += 1
         k0 = k1
     var npos = na
@@ -730,73 +730,73 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     if cat:
         npos = 0
         for a in range(na):
-            var t = Int(at[a])
+            var t = Int(at[unsafe_offset=a])
             if t < plan.cat_min:
                 oth_t += t
-                oth_e += Int(ae[a])
+                oth_e += Int(ae[unsafe_offset=a])
                 continue
-            var er = div(_f32(Int(ae[a])), _f32(t))
-            u[ub + npos] = (UInt64(key(er)) << UInt64(32)) | UInt64(a)
+            var er = div(_f32(Int(ae[unsafe_offset=a])), _f32(t))
+            u[unsafe_offset=ub + npos] = (UInt64(key(er)) << UInt64(32)) | UInt64(a)
             npos += 1
         sc_heap_sort_u64(u, ub, npos)
         for r in range(npos):
-            ordp[r] = Int32(Int(u[ub + r] & UInt64(0xFFFFFFFF)))
+            ordp[unsafe_offset=r] = Int32(Int(u[unsafe_offset=ub + r] & UInt64(0xFFFFFFFF)))
     # 3. prebins: ps[k] the first position of prebin k (ps[m] = npos), pv[k] the split value below it (numeric)
     var m = 0
     if npos > 0:
-        ps[0] = Int32(0)
+        ps[unsafe_offset=0] = Int32(0)
         m = 1
         if cat or plan.method == SC_PREBIN_CART:
             var msl = max(plan.min_prebin, 1)
-            leaf_lo[0] = Int32(0)
-            leaf_hi[0] = Int32(npos)
+            leaf_lo[unsafe_offset=0] = Int32(0)
+            leaf_hi[unsafe_offset=0] = Int32(npos)
             var first = _cart_best(0, npos, msl, at, ae, ordp, cat)
-            leaf_cut[0] = Int32(first.cut)
-            limp[0] = first.imp
+            leaf_cut[unsafe_offset=0] = Int32(first.cut)
+            limp[unsafe_offset=0] = first.imp
             var nl = 1
             while nl < mm:
                 var pick = -1
                 var bimp = Float32(0)
                 for l in range(nl):  # small-loop(leaves: at most max_n_prebins)
-                    if Int(leaf_cut[l]) >= 0 and (pick < 0 or limp[l] > bimp):
+                    if Int(leaf_cut[unsafe_offset=l]) >= 0 and (pick < 0 or limp[unsafe_offset=l] > bimp):
                         pick = l
-                        bimp = limp[l]
+                        bimp = limp[unsafe_offset=l]
                 if pick < 0:
                     break
-                var c = Int(leaf_cut[pick])
-                var hi = Int(leaf_hi[pick])
-                leaf_hi[pick] = Int32(c)
-                var left = _cart_best(Int(leaf_lo[pick]), c, msl, at, ae, ordp, cat)
-                leaf_cut[pick] = Int32(left.cut)
-                limp[pick] = left.imp
-                leaf_lo[nl] = Int32(c)
-                leaf_hi[nl] = Int32(hi)
+                var c = Int(leaf_cut[unsafe_offset=pick])
+                var hi = Int(leaf_hi[unsafe_offset=pick])
+                leaf_hi[unsafe_offset=pick] = Int32(c)
+                var left = _cart_best(Int(leaf_lo[unsafe_offset=pick]), c, msl, at, ae, ordp, cat)
+                leaf_cut[unsafe_offset=pick] = Int32(left.cut)
+                limp[unsafe_offset=pick] = left.imp
+                leaf_lo[unsafe_offset=nl] = Int32(c)
+                leaf_hi[unsafe_offset=nl] = Int32(hi)
                 var right = _cart_best(c, hi, msl, at, ae, ordp, cat)
-                leaf_cut[nl] = Int32(right.cut)
-                limp[nl] = right.imp
+                leaf_cut[unsafe_offset=nl] = Int32(right.cut)
+                limp[unsafe_offset=nl] = right.imp
                 nl += 1
             # the leaves' starts ascending (insertion sort over at most max_n_prebins words)
             for l in range(1, nl):
-                var v = leaf_lo[l]
+                var v = leaf_lo[unsafe_offset=l]
                 var w = l - 1
-                while w >= 0 and leaf_lo[w] > v:
-                    leaf_lo[w + 1] = leaf_lo[w]
+                while w >= 0 and leaf_lo[unsafe_offset=w] > v:
+                    leaf_lo[unsafe_offset=w + 1] = leaf_lo[unsafe_offset=w]
                     w -= 1
-                leaf_lo[w + 1] = v
+                leaf_lo[unsafe_offset=w + 1] = v
             for l in range(1, nl):
-                var c = Int(leaf_lo[l])
-                ps[l] = Int32(c)
+                var c = Int(leaf_lo[unsafe_offset=l])
+                ps[unsafe_offset=l] = Int32(c)
                 if not cat:
-                    pv[l] = _mid(av[c - 1], av[c])
+                    pv[unsafe_offset=l] = _mid(av[unsafe_offset=c - 1], av[unsafe_offset=c])
             m = nl
         else:
-            var vmin = av[0]
-            var vmax = av[na - 1]
+            var vmin = av[unsafe_offset=0]
+            var vmax = av[unsafe_offset=na - 1]
             var step = div(sub(vmax, vmin), _f32(mm))
             var pos = 0
             var last = 0
             var ra = 0
-            var rc = Int(at[0])
+            var rc = Int(at[unsafe_offset=0])
             for k in range(1, mm):
                 var val: Float32
                 if plan.method == SC_PREBIN_QUANTILE:
@@ -805,76 +805,76 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                     var rem = num - lo * mm
                     while rc <= lo:
                         ra += 1
-                        rc += Int(at[ra])
-                    var a_lo = av[ra]
+                        rc += Int(at[unsafe_offset=ra])
+                    var a_lo = av[unsafe_offset=ra]
                     var a_hi = a_lo
                     if lo + 1 < cnt:
-                        a_hi = av[ra + 1] if rc <= lo + 1 else a_lo
+                        a_hi = av[unsafe_offset=ra + 1] if rc <= lo + 1 else a_lo
                     val = quantile_lerp_frac(a_lo, a_hi, div(_f32(rem), _f32(mm)))
                 else:
                     val = add(mul(_f32(k), step), vmin)
-                while pos < na and av[pos] < val:
+                while pos < na and av[unsafe_offset=pos] < val:
                     pos += 1
                 if pos <= last or pos >= na:
                     continue
-                ps[m] = Int32(pos)
-                pv[m] = val
+                ps[unsafe_offset=m] = Int32(pos)
+                pv[unsafe_offset=m] = val
                 m += 1
                 last = pos
-        ps[m] = Int32(npos)
+        ps[unsafe_offset=m] = Int32(npos)
         for k in range(m):
             var t = 0
             var e = 0
-            for p in range(Int(ps[k]), Int(ps[k + 1])):
+            for p in range(Int(ps[unsafe_offset=k]), Int(ps[unsafe_offset=k + 1])):
                 var a = _pos_atom(p, ordp, cat)
-                t += Int(at[a])
-                e += Int(ae[a])
-            pt[k] = Int32(t)
-            pe[k] = Int32(e)
+                t += Int(at[unsafe_offset=a])
+                e += Int(ae[unsafe_offset=a])
+            pt[unsafe_offset=k] = Int32(t)
+            pe[unsafe_offset=k] = Int32(e)
         # 4. the refinement: drop the splits beside pure or empty prebins, all at once, until none is flagged
         while m > 1:
             var flagged = False
             for k in range(m):
-                var f = Int(pe[k]) == 0 or Int(pe[k]) == Int(pt[k])
-                flags[k] = Int32(1 if f else 0)
+                var f = Int(pe[unsafe_offset=k]) == 0 or Int(pe[unsafe_offset=k]) == Int(pt[unsafe_offset=k])
+                flags[unsafe_offset=k] = Int32(1 if f else 0)
                 flagged = flagged or f
             if not flagged:
                 break
             var w = 0
-            var nt = Int(pt[0])
-            var ne_ = Int(pe[0])
+            var nt = Int(pt[unsafe_offset=0])
+            var ne_ = Int(pe[unsafe_offset=0])
             for bnd in range(1, m):
-                var removed = (bnd - 1 < m - 2 and Int(flags[bnd - 1]) != 0) or (
-                    bnd == m - 1 and (Int(flags[m - 2]) != 0 or Int(flags[m - 1]) != 0))
+                var removed = (bnd - 1 < m - 2 and Int(flags[unsafe_offset=bnd - 1]) != 0) or (
+                    bnd == m - 1 and (Int(flags[unsafe_offset=m - 2]) != 0 or Int(flags[unsafe_offset=m - 1]) != 0))
                 if removed:
-                    nt += Int(pt[bnd])
-                    ne_ += Int(pe[bnd])
+                    nt += Int(pt[unsafe_offset=bnd])
+                    ne_ += Int(pe[unsafe_offset=bnd])
                 else:
-                    pt[w] = Int32(nt)
-                    pe[w] = Int32(ne_)
+                    pt[unsafe_offset=w] = Int32(nt)
+                    pe[unsafe_offset=w] = Int32(ne_)
                     w += 1
-                    ps[w] = ps[bnd]
-                    pv[w] = pv[bnd]
-                    nt = Int(pt[bnd])
-                    ne_ = Int(pe[bnd])
-            pt[w] = Int32(nt)
-            pe[w] = Int32(ne_)
+                    ps[unsafe_offset=w] = ps[unsafe_offset=bnd]
+                    pv[unsafe_offset=w] = pv[unsafe_offset=bnd]
+                    nt = Int(pt[unsafe_offset=bnd])
+                    ne_ = Int(pe[unsafe_offset=bnd])
+            pt[unsafe_offset=w] = Int32(nt)
+            pe[unsafe_offset=w] = Int32(ne_)
             w += 1
-            ps[w] = Int32(npos)
+            ps[unsafe_offset=w] = Int32(npos)
             m = w
-    oi[SCO_NVALID] = Int32(cnt)
-    oi[SCO_NPREBINS] = Int32(m)
-    oi[SCO_EVENTS] = Int32(e_tot)
+    oi[unsafe_offset=SCO_NVALID] = Int32(cnt)
+    oi[unsafe_offset=SCO_NPREBINS] = Int32(m)
+    oi[unsafe_offset=SCO_EVENTS] = Int32(e_tot)
     # 5. the merge
     var ng = 0
     var status = SC_STATUS_NO_VALUES
     var used = plan.trend
     if m > 0:
-        ct[0] = Int32(0)
-        ce[0] = Int32(0)
+        ct[unsafe_offset=0] = Int32(0)
+        ce[unsafe_offset=0] = Int32(0)
         for k in range(m):
-            ct[k + 1] = Int32(Int(ct[k]) + Int(pt[k]))
-            ce[k + 1] = Int32(Int(ce[k]) + Int(pe[k]))
+            ct[unsafe_offset=k + 1] = Int32(Int(ct[unsafe_offset=k]) + Int(pt[unsafe_offset=k]))
+            ce[unsafe_offset=k + 1] = Int32(Int(ce[unsafe_offset=k]) + Int(pe[unsafe_offset=k]))
         var tries = 1
         if plan.trend == SC_TREND_AUTO:
             tries = 4
@@ -901,34 +901,34 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                 ng = res.groups
                 used = trend
                 for g in range(ng):
-                    gbest[g] = gcur[g]
+                    gbest[unsafe_offset=g] = gcur[unsafe_offset=g]
         if have:
             status = SC_STATUS_OPTIMAL if proved else SC_STATUS_FEASIBLE
         else:
             status = SC_STATUS_INFEASIBLE if proved else SC_STATUS_UNKNOWN
             ng = 1
-            gbest[0] = Int32(0)
-        gbest[ng] = Int32(m)
+            gbest[unsafe_offset=0] = Int32(0)
+        gbest[unsafe_offset=ng] = Int32(m)
     # 6. the table
-    oi[SCO_NBINS] = Int32(ng)
-    oi[SCO_NSPLITS] = Int32(max(ng - 1, 0) if not cat else 0)
-    oi[SCO_STATUS] = Int32(status)
-    oi[SCO_TREND] = Int32(used)
-    var sp_out = of_ + SCF_HEAD
-    var rowf = sp_out + bmax
-    var rowi = oi + SCO_HEAD
+    oi[unsafe_offset=SCO_NBINS] = Int32(ng)
+    oi[unsafe_offset=SCO_NSPLITS] = Int32(max(ng - 1, 0) if not cat else 0)
+    oi[unsafe_offset=SCO_STATUS] = Int32(status)
+    oi[unsafe_offset=SCO_TREND] = Int32(used)
+    var sp_out = of_.unsafe_offset(SCF_HEAD)
+    var rowf = sp_out.unsafe_offset(bmax)
+    var rowi = oi.unsafe_offset(SCO_HEAD)
     var iv_tot = Float32(0)
     var js_tot = Float32(0)
     for r in range(rows):
         var t = 0
         var e = 0
         if r < ng:
-            var k_lo = Int(gbest[r])
-            var k_hi = Int(gbest[r + 1])
-            t = Int(ct[k_hi]) - Int(ct[k_lo])
-            e = Int(ce[k_hi]) - Int(ce[k_lo])
+            var k_lo = Int(gbest[unsafe_offset=r])
+            var k_hi = Int(gbest[unsafe_offset=r + 1])
+            t = Int(ct[unsafe_offset=k_hi]) - Int(ct[unsafe_offset=k_lo])
+            e = Int(ce[unsafe_offset=k_hi]) - Int(ce[unsafe_offset=k_lo])
             if r > 0 and not cat:
-                sp_out[r - 1] = pv[k_lo]
+                sp_out[unsafe_offset=r - 1] = pv[unsafe_offset=k_lo]
         elif r == bmax:
             t = spec_t
             e = spec_e
@@ -940,30 +940,30 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
             e = oth_e
         else:
             continue
-        rowi[3 * r] = Int32(t)
-        rowi[3 * r + 1] = Int32(e)
-        rowi[3 * r + 2] = Int32(t - e)
+        rowi[unsafe_offset=3 * r] = Int32(t)
+        rowi[unsafe_offset=3 * r + 1] = Int32(e)
+        rowi[unsafe_offset=3 * r + 2] = Int32(t - e)
         var st = sc_row_stats(e, t, e_tot, ne_tot)
-        rowf[4 * r] = st.er
-        rowf[4 * r + 1] = st.woe
-        rowf[4 * r + 2] = st.iv
-        rowf[4 * r + 3] = st.js
+        rowf[unsafe_offset=4 * r] = st.er
+        rowf[unsafe_offset=4 * r + 1] = st.woe
+        rowf[unsafe_offset=4 * r + 2] = st.iv
+        rowf[unsafe_offset=4 * r + 3] = st.js
         iv_tot = add(iv_tot, st.iv)
         js_tot = add(js_tot, st.js)
-    of_[SCF_IV] = iv_tot
-    of_[SCF_JS] = js_tot
+    of_[unsafe_offset=SCF_IV] = iv_tot
+    of_[unsafe_offset=SCF_JS] = js_tot
     # the categories (value order) and their rows
     if cat:
-        oi[SCO_NCAT] = Int32(na)
-        var cb_ = cb + j * n
-        var cv_ = cv + j * n
+        oi[unsafe_offset=SCO_NCAT] = Int32(na)
+        var cb_ = cb.unsafe_offset(j * n)
+        var cv_ = cv.unsafe_offset(j * n)
         for a in range(na):
-            cv_[a] = av[a]
-            cb_[a] = Int32(bmax + 2)
+            cv_[unsafe_offset=a] = av[unsafe_offset=a]
+            cb_[unsafe_offset=a] = Int32(bmax + 2)
         for r in range(ng):
-            for k in range(Int(gbest[r]), Int(gbest[r + 1])):
-                for p in range(Int(ps[k]), Int(ps[k + 1])):
-                    cb_[Int(ordp[p])] = Int32(r)
+            for k in range(Int(gbest[unsafe_offset=r]), Int(gbest[unsafe_offset=r + 1])):
+                for p in range(Int(ps[unsafe_offset=k]), Int(ps[unsafe_offset=k + 1])):
+                    cb_[unsafe_offset=Int(ordp[unsafe_offset=p])] = Int32(r)
 
 
 # ---------------------------------------------------------------- the transform, the points and the scores
@@ -983,32 +983,32 @@ def sc_bin_row(j: Int, v: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, 
     if v != v:
         return bmax + 1
     for k in range(s):  # small-loop(special codes: the caller's list)
-        if v == special[k]:
+        if v == special[unsafe_offset=k]:
             return bmax
-    var oi = bi + j * sc_oi_stride(bmax)
-    if Int(kinds[j]) == SC_KIND_CATEGORICAL:
-        var nc = Int(oi[SCO_NCAT])
+    var oi = bi.unsafe_offset(j * sc_oi_stride(bmax))
+    if Int(kinds[unsafe_offset=j]) == SC_KIND_CATEGORICAL:
+        var nc = Int(oi[unsafe_offset=SCO_NCAT])
         var base = j * cstride
         var kv = key(canon(v))
         var lo = 0
         var hi = nc
         while lo < hi:
             var mid = (lo + hi) // 2
-            var km = key(cv[base + mid])
+            var km = key(cv[unsafe_offset=base + mid])
             if km < kv:
                 lo = mid + 1
             elif km > kv:
                 hi = mid
             else:
-                return Int(cb[base + mid])
+                return Int(cb[unsafe_offset=base + mid])
         return bmax + 1
-    var ns = Int(oi[SCO_NSPLITS])
-    var sp = bf + j * sc_of_stride(bmax) + SCF_HEAD
+    var ns = Int(oi[unsafe_offset=SCO_NSPLITS])
+    var sp = bf.unsafe_offset(j * sc_of_stride(bmax)).unsafe_offset(SCF_HEAD)
     var lo = 0
     var hi = ns
     while lo < hi:
         var mid = (lo + hi) // 2
-        if sp[mid] <= v:
+        if sp[unsafe_offset=mid] <= v:
             lo = mid + 1
         else:
             hi = mid
@@ -1022,17 +1022,17 @@ def sc_apply_unit(t: Int, x: ScF, d: Int, metric: Int, spec_const: Bool, spec_va
     constant unless "empirical")."""
     var i = t // d
     var j = t - i * d
-    var r = sc_bin_row(j, x[t], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+    var r = sc_bin_row(j, x[unsafe_offset=t], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
     if metric == SC_METRIC_INDICES:
-        out_i[t] = Int32(r)
+        out_i[unsafe_offset=t] = Int32(r)
         return
     var col = 1 if metric == SC_METRIC_WOE else 0
-    var val = bf[j * sc_of_stride(bmax) + SCF_HEAD + bmax + 4 * r + col]
+    var val = bf[unsafe_offset=j * sc_of_stride(bmax) + SCF_HEAD + bmax + 4 * r + col]
     if r == bmax and spec_const:
         val = spec_val
     if r == bmax + 1 and miss_const:
         val = miss_val
-    out_f[t] = val
+    out_f[unsafe_offset=t] = val
 
 
 def sc_score_unit(i: Int, x: ScF, d: Int, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI,
@@ -1042,21 +1042,21 @@ def sc_score_unit(i: Int, x: ScF, d: Int, bmax: Int, cstride: Int, s: Int, kinds
     var acc = base_points
     var rows = sc_rows(bmax)
     for j in range(d):
-        var r = sc_bin_row(j, x[i * d + j], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
-        acc = add(acc, points[j * rows + r])
-    out_f[i] = acc
+        var r = sc_bin_row(j, x[unsafe_offset=i * d + j], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
+        acc = add(acc, points[unsafe_offset=j * rows + r])
+    out_f[unsafe_offset=i] = acc
 
 
 @always_inline
 def _row_present(j: Int, r: Int, bmax: Int, bi: ScI) -> Bool:
     """A row of feature j's table: its regular rows, special, missing, and others when it holds records."""
-    var oi = bi + j * sc_oi_stride(bmax)
-    if r < Int(oi[SCO_NBINS]):
+    var oi = bi.unsafe_offset(j * sc_oi_stride(bmax))
+    if r < Int(oi[unsafe_offset=SCO_NBINS]):
         return True
     if r == bmax or r == bmax + 1:
         return True
     if r == bmax + 2:
-        return Int(oi[SCO_HEAD + 3 * r]) > 0
+        return Int(oi[unsafe_offset=SCO_HEAD + 3 * r]) > 0
     return False
 
 
@@ -1081,11 +1081,11 @@ def sc_points_scale_unit(d: Int, bmax: Int, method: Int, intercept_based: Bool, 
         var first = True
         var mn = Float32(0)
         var mx = Float32(0)
-        var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+        var wbase = bf.unsafe_offset(j * sc_of_stride(bmax)).unsafe_offset(SCF_HEAD).unsafe_offset(bmax)
         for r in range(rows):
             if not _row_present(j, r, bmax, bi):
                 continue
-            var c = mul(coef[j], wbase[4 * r + 1])
+            var c = mul(coef[unsafe_offset=j], wbase[unsafe_offset=4 * r + 1])
             if first or c < mn:
                 mn = c
             if first or c > mx:
@@ -1111,10 +1111,10 @@ def sc_points_scale_unit(d: Int, bmax: Int, method: Int, intercept_based: Bool, 
         # flipped too)
         factor = div(pdo, SC_LN2)
         offset = sub(points0, mul(factor, logf(odds)))
-    scale[0] = factor
-    scale[1] = offset
-    scale[2] = lmin
-    scale[3] = lmax
+    scale[unsafe_offset=0] = factor
+    scale[unsafe_offset=1] = offset
+    scale[unsafe_offset=2] = lmin
+    scale[unsafe_offset=3] = lmax
     # intercept_based (scorecard.py:172-187, 747-759): each feature's scaled points shifted so that its lowest row
     # is 0, the intercept the sum of those lowest points (rounded after the shift); fold over the features ascending
     var ipts = Float32(0)
@@ -1123,7 +1123,7 @@ def sc_points_scale_unit(d: Int, bmax: Int, method: Int, intercept_based: Bool, 
             ipts = add(ipts, _sc_points_min(j, d, bmax, method, reverse, intercept, coef, bi, bf, factor, offset))
         if rounding:
             ipts = sc_round_half_even(ipts)
-    scale[4] = ipts
+    scale[unsafe_offset=4] = ipts
 
 
 @always_inline
@@ -1149,13 +1149,13 @@ def _sc_points_min(j: Int, d: Int, bmax: Int, method: Int, reverse: Bool, interc
     """The lowest scaled points over feature j's table rows (optbinning `_compute_intercept_based`'s min)."""
     var rows = sc_rows(bmax)
     var fd = _f32(d)
-    var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+    var wbase = bf.unsafe_offset(j * sc_of_stride(bmax)).unsafe_offset(SCF_HEAD).unsafe_offset(bmax)
     var first = True
     var low = Float32(0)
     for r in range(rows):
         if not _row_present(j, r, bmax, bi):
             continue
-        var p = _sc_scaled(mul(coef[j], wbase[4 * r + 1]), method, reverse, intercept, fd, factor, offset)
+        var p = _sc_scaled(mul(coef[unsafe_offset=j], wbase[unsafe_offset=4 * r + 1]), method, reverse, intercept, fd, factor, offset)
         if first or p < low:
             low = p
         first = False
@@ -1168,22 +1168,22 @@ def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bo
     lowest row with intercept_based (the intercept's points, the sum of those lowest, are scale[4]); rounded half
     to even with rounding, after the shift (optbinning scorecard.py:747-759)."""
     var rows = sc_rows(bmax)
-    var factor = scale[0]
-    var offset = scale[1]
+    var factor = scale[unsafe_offset=0]
+    var offset = scale[unsafe_offset=1]
     var fd = _f32(d)
-    var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+    var wbase = bf.unsafe_offset(j * sc_of_stride(bmax)).unsafe_offset(SCF_HEAD).unsafe_offset(bmax)
     var low = Float32(0)
     if intercept_based:
         low = _sc_points_min(j, d, bmax, method, reverse, intercept, coef, bi, bf, factor, offset)
     for r in range(rows):
         var pts = Float32(0)
         if _row_present(j, r, bmax, bi):
-            pts = _sc_scaled(mul(coef[j], wbase[4 * r + 1]), method, reverse, intercept, fd, factor, offset)
+            pts = _sc_scaled(mul(coef[unsafe_offset=j], wbase[unsafe_offset=4 * r + 1]), method, reverse, intercept, fd, factor, offset)
             if intercept_based:
                 pts = sub(pts, low)
             if rounding:
                 pts = sc_round_half_even(pts)
-        points[j * rows + r] = pts
+        points[unsafe_offset=j * rows + r] = pts
 
 
 # ---------------------------------------------------------------- select_features_by_iv (one unit per feature)
@@ -1200,7 +1200,7 @@ def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bo
 
 @always_inline
 def _sc_iv_kept(j: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Bool) -> Bool:
-    var v = dfrom_f32(bf[j * sc_of_stride(bmax) + SCF_IV])
+    var v = dfrom_f32(bf[unsafe_offset=j * sc_of_stride(bmax) + SCF_IV])
     return dge(v, lo) and (not has_hi or dle(v, hi))
 
 
@@ -1209,15 +1209,15 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, 
     writes nothing). O(d) per feature: the selection reads d model-sized totals."""
     if not _sc_iv_kept(j, bmax, bf, lo, hi, has_hi):
         return
-    var vj = bf[j * sc_of_stride(bmax) + SCF_IV]
+    var vj = bf[unsafe_offset=j * sc_of_stride(bmax) + SCF_IV]
     var place = 0
     for i in range(d):  # the other features' totals (model-sized)
         if i == j or not _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
             continue
-        var vi = bf[i * sc_of_stride(bmax) + SCF_IV]
+        var vi = bf[unsafe_offset=i * sc_of_stride(bmax) + SCF_IV]
         if vi > vj or (vi == vj and i < j):
             place += 1
-    order[place] = Int32(j)
+    order[unsafe_offset=place] = Int32(j)
 
 
 def sc_iv_count_unit(d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Bool, count: ScI):
@@ -1226,7 +1226,7 @@ def sc_iv_count_unit(d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi:
     for i in range(d):  # the features' totals (model-sized)
         if _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
             kept += 1
-    count[0] = Int32(kept)
+    count[unsafe_offset=0] = Int32(kept)
 
 
 # ---------------------------------------------------------------- PSI / CSI (one unit per column)
@@ -1263,17 +1263,17 @@ def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, meth
     var cnt = 0
     var e_miss = 0
     for i in range(ne):
-        var v = e[i * d + j]
+        var v = e[unsafe_offset=i * d + j]
         if v != v:
             e_miss += 1
             continue
-        u[ub + cnt] = UInt64(key(canon(v)))
+        u[unsafe_offset=ub + cnt] = UInt64(key(canon(v)))
         cnt += 1
     sc_heap_sort_u64(u, ub, cnt)
     if not sc_psi_expected(j, ne, nb, method, given, ngiven, u, cnt, e_miss, outi, outf):
         return
-    var acnt = outi + j * sc_psi_oi_stride(nb) + 2 + (nb + 1)
-    sc_psi_actual_count(j, a_, 0, na, d, nb, outf + j * sc_psi_of_stride(nb) + 4, Int(outi[j * sc_psi_oi_stride(nb)]),
+    var acnt = outi.unsafe_offset(j * sc_psi_oi_stride(nb)).unsafe_offset(2).unsafe_offset(nb + 1)
+    sc_psi_actual_count(j, a_, 0, na, d, nb, outf.unsafe_offset(j * sc_psi_of_stride(nb)).unsafe_offset(4), Int(outi[unsafe_offset=j * sc_psi_oi_stride(nb)]),
                         acnt)
     sc_psi_finish(j, ne, na, nb, eps, outi, outf)
 
@@ -1287,7 +1287,7 @@ def _key_below(u: ScU, base: Int, cnt: Int, v: Float32) -> Int:
     var hi = cnt
     while lo < hi:
         var mid = (lo + hi) // 2
-        if u[base + mid] < kv:
+        if u[unsafe_offset=base + mid] < kv:
             lo = mid + 1
         else:
             hi = mid
@@ -1300,25 +1300,25 @@ def sc_psi_expected(j: Int, ne: Int, nb: Int, method: Int, given: ScF, ngiven: I
     edges), and the expected counts of each bin and of the missing row; False when the given edges are not strictly
     increasing (status 1, nothing more is written). A bin's count is the difference of two binary searches over the
     sorted keys (the values at most each edge), the same integers the sorted walk counted."""
-    var oi = outi + j * sc_psi_oi_stride(nb)
-    var of_ = outf + j * sc_psi_of_stride(nb)
+    var oi = outi.unsafe_offset(j * sc_psi_oi_stride(nb))
+    var of_ = outf.unsafe_offset(j * sc_psi_of_stride(nb))
     for r in range(sc_psi_oi_stride(nb)):
-        oi[r] = Int32(0)
+        oi[unsafe_offset=r] = Int32(0)
     for r in range(sc_psi_of_stride(nb)):
-        of_[r] = Float32(0)
+        of_[unsafe_offset=r] = Float32(0)
     var ub = j * ne
-    var edges = of_ + 4
+    var edges = of_.unsafe_offset(4)
     var nedge = 0
     if method == SC_PSI_GIVEN:
         for k in range(ngiven):
-            if nedge > 0 and not (given[k] > edges[nedge - 1]):
-                oi[1] = Int32(1)
+            if nedge > 0 and not (given[unsafe_offset=k] > edges[unsafe_offset=nedge - 1]):
+                oi[unsafe_offset=1] = Int32(1)
                 return False
-            edges[nedge] = given[k]
+            edges[unsafe_offset=nedge] = given[unsafe_offset=k]
             nedge += 1
     elif cnt > 0:
-        var vmin = sc_key_value(UInt32(u[ub]))
-        var vmax = sc_key_value(UInt32(u[ub + cnt - 1]))
+        var vmin = sc_key_value(UInt32(u[unsafe_offset=ub]))
+        var vmax = sc_key_value(UInt32(u[unsafe_offset=ub + cnt - 1]))
         var step = div(sub(vmax, vmin), _f32(nb))
         for k in range(1, nb):
             var val: Float32
@@ -1326,27 +1326,27 @@ def sc_psi_expected(j: Int, ne: Int, nb: Int, method: Int, given: ScF, ngiven: I
                 var num = (cnt - 1) * k
                 var lo = num // nb
                 var rem = num - lo * nb
-                var a_lo = sc_key_value(UInt32(u[ub + lo]))
+                var a_lo = sc_key_value(UInt32(u[unsafe_offset=ub + lo]))
                 var a_hi = a_lo
                 if lo + 1 < cnt:
-                    a_hi = sc_key_value(UInt32(u[ub + lo + 1]))
+                    a_hi = sc_key_value(UInt32(u[unsafe_offset=ub + lo + 1]))
                 val = quantile_lerp_frac(a_lo, a_hi, div(_f32(rem), _f32(nb)))
             else:
                 val = add(mul(_f32(k), step), vmin)
-            if nedge > 0 and not (val > edges[nedge - 1]):
+            if nedge > 0 and not (val > edges[unsafe_offset=nedge - 1]):
                 continue
-            edges[nedge] = val
+            edges[unsafe_offset=nedge] = val
             nedge += 1
-    oi[0] = Int32(nedge)
-    var ecnt = oi + 2
+    oi[unsafe_offset=0] = Int32(nedge)
+    var ecnt = oi.unsafe_offset(2)
     # the expected sample, sorted: bin b holds the values in [edges[b - 1], edges[b]) (the walk's `edges <= v`)
     var below = 0
     for b in range(nedge):  # small-loop(bins: at most n_bins)
-        var at = _key_below(u, ub, cnt, edges[b])
-        ecnt[b] = Int32(at - below)
+        var at = _key_below(u, ub, cnt, edges[unsafe_offset=b])
+        ecnt[unsafe_offset=b] = Int32(at - below)
         below = at
-    ecnt[nedge] = Int32(cnt - below)
-    ecnt[nb] = Int32(e_miss)
+    ecnt[unsafe_offset=nedge] = Int32(cnt - below)
+    ecnt[unsafe_offset=nb] = Int32(e_miss)
     return True
 
 
@@ -1354,53 +1354,53 @@ def sc_psi_actual_count(j: Int, a_: ScF, lo: Int, hi: Int, d: Int, nb: Int, edge
     """The actual sample's rows [lo, hi) of column j counted into acnt (nb + 1 words: the bins, then the missing
     row): a NaN to the missing row, a value to the bin of the edges at or below it (a binary search)."""
     for i in range(lo, hi):
-        var v = a_[i * d + j]
+        var v = a_[unsafe_offset=i * d + j]
         if v != v:
-            acnt[nb] = acnt[nb] + 1
+            acnt[unsafe_offset=nb] = acnt[unsafe_offset=nb] + 1
             continue
         var l = 0
         var h = nedge
         while l < h:
             var mid = (l + h) // 2
-            if edges[mid] <= v:
+            if edges[unsafe_offset=mid] <= v:
                 l = mid + 1
             else:
                 h = mid
-        acnt[l] = acnt[l] + 1
+        acnt[unsafe_offset=l] = acnt[unsafe_offset=l] + 1
 
 
 def sc_psi_finish(j: Int, ne: Int, na: Int, nb: Int, eps: Float32, outi: ScI, outf: ScF):
     """Column j's proportions over each sample's whole size (a zero replaced by eps) and PSI = sum (actual -
     expected) ln(actual / expected) over the bins and the missing row, from its counts (status 1: nothing)."""
-    var oi = outi + j * sc_psi_oi_stride(nb)
-    var of_ = outf + j * sc_psi_of_stride(nb)
-    if Int(oi[1]) != 0:
+    var oi = outi.unsafe_offset(j * sc_psi_oi_stride(nb))
+    var of_ = outf.unsafe_offset(j * sc_psi_of_stride(nb))
+    if Int(oi[unsafe_offset=1]) != 0:
         return
-    var nbins = Int(oi[0]) + 1
-    var ecnt = oi + 2
-    var acnt = ecnt + (nb + 1)
-    var edges = of_ + 4
-    var ep = edges + nb
-    var ap = ep + (nb + 1)
-    var co = ap + (nb + 1)
+    var nbins = Int(oi[unsafe_offset=0]) + 1
+    var ecnt = oi.unsafe_offset(2)
+    var acnt = ecnt.unsafe_offset(nb + 1)
+    var edges = of_.unsafe_offset(4)
+    var ep = edges.unsafe_offset(nb)
+    var ap = ep.unsafe_offset(nb + 1)
+    var co = ap.unsafe_offset(nb + 1)
     var psi = Float32(0)
     var fe = _f32(max(ne, 1))
     var fa = _f32(max(na, 1))
     for r in range(nb + 1):
         if r >= nbins and r < nb:
             continue
-        var pe_ = div(_f32(Int(ecnt[r])), fe)
-        var pa_ = div(_f32(Int(acnt[r])), fa)
+        var pe_ = div(_f32(Int(ecnt[unsafe_offset=r])), fe)
+        var pa_ = div(_f32(Int(acnt[unsafe_offset=r])), fa)
         if pe_ == Float32(0):
             pe_ = eps
         if pa_ == Float32(0):
             pa_ = eps
         var c = mul(sub(pa_, pe_), logf(div(pa_, pe_)))
-        ep[r] = pe_
-        ap[r] = pa_
-        co[r] = c
+        ep[unsafe_offset=r] = pe_
+        ap[unsafe_offset=r] = pa_
+        co[unsafe_offset=r] = c
         psi = add(psi, c)
-    of_[0] = psi
+    of_[unsafe_offset=0] = psi
 
 
 # ---------------------------------------------------------------- the two-sample KS test (one unit per column)
@@ -1446,26 +1446,26 @@ def sc_ks_exact_tiles(n: Int) -> Int:
 @always_inline
 def sc_ks_exact_live(oi: ScI) -> Bool:
     """Whether this column's p-value is the exact one still owed (method word exact, k > 0)."""
-    return Int(oi[1]) == SC_KS_EXACT and sc_ks_k(oi) > 0
+    return Int(oi[unsafe_offset=1]) == SC_KS_EXACT and sc_ks_k(oi) > 0
 
 
 def sc_ks_exact_init_unit(j: Int, alternative: Int, outi: ScI, w: ScF, stride: Int):
     """Column j: the recurrence's edges, o(0, jj) into top and o(i, 0) into left (each a carried walk along one
     edge, O(n1 + n2)). Nothing for a column whose p-value is not the exact one."""
-    var oi = outi + j * SC_KS_OI
+    var oi = outi.unsafe_offset(j * SC_KS_OI)
     if not sc_ks_exact_live(oi):
         return
-    var n1 = Int(oi[2])
-    var n2 = Int(oi[3])
+    var n1 = Int(oi[unsafe_offset=2])
+    var n2 = Int(oi[unsafe_offset=3])
     var k = sc_ks_k(oi)
-    var top = w + j * stride
-    var left = top + (n2 + 1)
-    top[0] = Float32(1) if _ks_outside(0, 0, n1, n2, k, alternative) else Float32(0)
+    var top = w.unsafe_offset(j * stride)
+    var left = top.unsafe_offset(n2 + 1)
+    top[unsafe_offset=0] = Float32(1) if _ks_outside(0, 0, n1, n2, k, alternative) else Float32(0)
     for jj in range(1, n2 + 1):
-        top[jj] = Float32(1) if _ks_outside(0, jj, n1, n2, k, alternative) else top[jj - 1]
-    left[0] = top[0]
+        top[unsafe_offset=jj] = Float32(1) if _ks_outside(0, jj, n1, n2, k, alternative) else top[unsafe_offset=jj - 1]
+    left[unsafe_offset=0] = top[unsafe_offset=0]
     for i in range(1, n1 + 1):
-        left[i] = Float32(1) if _ks_outside(i, 0, n1, n2, k, alternative) else left[i - 1]
+        left[unsafe_offset=i] = Float32(1) if _ks_outside(i, 0, n1, n2, k, alternative) else left[unsafe_offset=i - 1]
 
 
 def sc_ks_exact_tile_unit(j: Int, a: Int, b: Int, alternative: Int, outi: ScI, w: ScF, stride: Int):
@@ -1474,11 +1474,11 @@ def sc_ks_exact_tile_unit(j: Int, a: Int, b: Int, alternative: Int, outi: ScI, w
     row or by tile (a - 1, b)), the point to the left is the carry (left[i] at the tile's first column, left there by
     tile (a, b - 1)); the tile leaves its last row in top and its last column in left. Nothing for a tile outside
     the lattice or a column whose p-value is not the exact one."""
-    var oi = outi + j * SC_KS_OI
+    var oi = outi.unsafe_offset(j * SC_KS_OI)
     if not sc_ks_exact_live(oi):
         return
-    var n1 = Int(oi[2])
-    var n2 = Int(oi[3])
+    var n1 = Int(oi[unsafe_offset=2])
+    var n2 = Int(oi[unsafe_offset=3])
     var k = sc_ks_k(oi)
     var i0 = 1 + a * SC_KS_TILE
     var j0 = 1 + b * SC_KS_TILE
@@ -1486,37 +1486,37 @@ def sc_ks_exact_tile_unit(j: Int, a: Int, b: Int, alternative: Int, outi: ScI, w
         return
     var i1 = min(n1, i0 + SC_KS_TILE - 1)
     var j1 = min(n2, j0 + SC_KS_TILE - 1)
-    var top = w + j * stride
-    var left = top + (n2 + 1)
+    var top = w.unsafe_offset(j * stride)
+    var left = top.unsafe_offset(n2 + 1)
     for i in range(i0, i1 + 1):
-        var carry = left[i]
+        var carry = left[unsafe_offset=i]
         for jj in range(j0, j1 + 1):
             var v: Float32
             if _ks_outside(i, jj, n1, n2, k, alternative):
                 v = Float32(1)
             else:
                 var s = _f32(i + jj)
-                v = add(mul(div(_f32(i), s), top[jj]), mul(div(_f32(jj), s), carry))
-            top[jj] = v
+                v = add(mul(div(_f32(i), s), top[unsafe_offset=jj]), mul(div(_f32(jj), s), carry))
+            top[unsafe_offset=jj] = v
             carry = v
-        left[i] = carry
+        left[unsafe_offset=i] = carry
 
 
 def sc_ks_exact_end_unit(j: Int, outi: ScI, outf: ScF, w: ScF, stride: Int):
     """Column j: the p-value o(n1, n2) (the edge column's last word when n2 is 0, else the edge row's), clamped to
     [0, 1]; 1 for an exact column with k <= 0. Nothing for a column whose p-value is not the exact one."""
-    var oi = outi + j * SC_KS_OI
-    if Int(oi[1]) != SC_KS_EXACT:
+    var oi = outi.unsafe_offset(j * SC_KS_OI)
+    if Int(oi[unsafe_offset=1]) != SC_KS_EXACT:
         return
     var p = Float32(1)
     if sc_ks_k(oi) > 0:
-        var n1 = Int(oi[2])
-        var n2 = Int(oi[3])
-        var top = w + j * stride
-        var left = top + (n2 + 1)
-        p = left[n1] if n2 == 0 else top[n2]
+        var n1 = Int(oi[unsafe_offset=2])
+        var n2 = Int(oi[unsafe_offset=3])
+        var top = w.unsafe_offset(j * stride)
+        var left = top.unsafe_offset(n2 + 1)
+        p = left[unsafe_offset=n1] if n2 == 0 else top[unsafe_offset=n2]
         p = min(max(p, Float32(0)), Float32(1))
-    outf[j * SC_KS_OF + 1] = p
+    outf[unsafe_offset=j * SC_KS_OF + 1] = p
 
 
 def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: Int, alternative: Int, method: Int,
@@ -1537,42 +1537,42 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     var n1 = 0
     if labelled:
         for i in range(n1_in):
-            var ev = Int(ylab[i])
+            var ev = Int(ylab[unsafe_offset=i])
             n1 += ev
-            u[ub + i] = (UInt64(key(canon(s1[i * d + j]))) << UInt64(1)) | UInt64(1 - ev)
+            u[unsafe_offset=ub + i] = (UInt64(key(canon(s1[unsafe_offset=i * d + j]))) << UInt64(1)) | UInt64(1 - ev)
     else:
         n1 = n1_in
         for i in range(n1_in):
-            u[ub + i] = UInt64(key(canon(s1[from1 + i * step]))) << UInt64(1)
+            u[unsafe_offset=ub + i] = UInt64(key(canon(s1[unsafe_offset=from1 + i * step]))) << UInt64(1)
         for i in range(n2_in):
-            u[ub + n1_in + i] = (UInt64(key(canon(s2[from2 + i * step]))) << UInt64(1)) | UInt64(1)
+            u[unsafe_offset=ub + n1_in + i] = (UInt64(key(canon(s2[unsafe_offset=from2 + i * step]))) << UInt64(1)) | UInt64(1)
     var n2 = total - n1
-    var oi = outi + j * SC_KS_OI
-    var of_ = outf + j * SC_KS_OF
+    var oi = outi.unsafe_offset(j * SC_KS_OI)
+    var of_ = outf.unsafe_offset(j * SC_KS_OF)
     sc_heap_sort_u64(u, ub, total)
     var empty = False
     if omit:
         # the NaNs are the last keys: each leaves its sample
-        while total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF):
+        while total > 0 and (u[unsafe_offset=ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF):
             total -= 1
-            if (u[ub + total] & UInt64(1)) == UInt64(0):
+            if (u[unsafe_offset=ub + total] & UInt64(1)) == UInt64(0):
                 n1 -= 1
             else:
                 n2 -= 1
         empty = n1 == 0 or n2 == 0
-    if empty or (total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF)):
+    if empty or (total > 0 and (u[unsafe_offset=ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF)):
         # a NaN (the key order puts it last): scipy's nan_policy "propagate", every result NaN, method word -1
         var nan = bitcast[DType.float32](UInt32(0x7FC00000))
-        of_[0] = nan
-        of_[1] = nan
-        of_[2] = nan
-        of_[3] = Float32(0)
-        oi[0] = Int32(0)
-        oi[1] = Int32(-1)
-        oi[2] = Int32(n1)
-        oi[3] = Int32(n2)
-        oi[4] = Int32(0)
-        oi[5] = Int32(0)
+        of_[unsafe_offset=0] = nan
+        of_[unsafe_offset=1] = nan
+        of_[unsafe_offset=2] = nan
+        of_[unsafe_offset=3] = Float32(0)
+        oi[unsafe_offset=0] = Int32(0)
+        oi[unsafe_offset=1] = Int32(-1)
+        oi[unsafe_offset=2] = Int32(n1)
+        oi[unsafe_offset=3] = Int32(n2)
+        oi[unsafe_offset=4] = Int32(0)
+        oi[unsafe_offset=5] = Int32(0)
         return
     var c1 = 0
     var c2 = 0
@@ -1583,10 +1583,10 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     var lmax = Float32(0)
     var lmin = Float32(0)
     while k0 < total:
-        var kk = u[ub + k0] >> UInt64(1)
+        var kk = u[unsafe_offset=ub + k0] >> UInt64(1)
         var k1 = k0
-        while k1 < total and (u[ub + k1] >> UInt64(1)) == kk:
-            if (u[ub + k1] & UInt64(1)) == UInt64(0):
+        while k1 < total and (u[unsafe_offset=ub + k1] >> UInt64(1)) == kk:
+            if (u[unsafe_offset=ub + k1] & UInt64(1)) == UInt64(0):
                 c1 += 1
             else:
                 c2 += 1
@@ -1632,16 +1632,16 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
                        mul(sqrtf(mul(mul(big, small), add(big, small))), Float32(3)))
         p = expf(sub(sub(Float32(0), mul(Float32(2), mul(z, z))), corr))
         p = min(max(p, Float32(0)), Float32(1))
-    of_[0] = stat
-    of_[1] = p
-    of_[2] = loc
-    of_[3] = Float32(0)
-    oi[0] = Int32(sign)
-    oi[1] = Int32(mode)
-    oi[2] = Int32(n1)
-    oi[3] = Int32(n2)
-    oi[4] = Int32(kstat >> 31)
-    oi[5] = Int32(kstat & 0x7FFFFFFF)
+    of_[unsafe_offset=0] = stat
+    of_[unsafe_offset=1] = p
+    of_[unsafe_offset=2] = loc
+    of_[unsafe_offset=3] = Float32(0)
+    oi[unsafe_offset=0] = Int32(sign)
+    oi[unsafe_offset=1] = Int32(mode)
+    oi[unsafe_offset=2] = Int32(n1)
+    oi[unsafe_offset=3] = Int32(n2)
+    oi[unsafe_offset=4] = Int32(kstat >> 31)
+    oi[unsafe_offset=5] = Int32(kstat & 0x7FFFFFFF)
 
 
 # ---------------------------------------------------------------- logistic regression inference
@@ -1679,8 +1679,8 @@ def _z(x: ScF, i: Int, pf: Int, icpt: Int, a: Int) -> Float32:
     if icpt != 0:
         if a == 0:
             return Float32(1)
-        return x[i * pf + a - 1]
-    return x[i * pf + a]
+        return x[unsafe_offset=i * pf + a - 1]
+    return x[unsafe_offset=i * pf + a]
 
 
 def sc_logit_row_unit(i: Int, x: ScF, y: ScI, beta: ScF, pf: Int, icpt: Int, wrow: ScF):
@@ -1689,15 +1689,15 @@ def sc_logit_row_unit(i: Int, x: ScF, y: ScI, beta: ScF, pf: Int, icpt: Int, wro
     var k = pf + icpt
     var eta = Float32(0)
     for a in range(k):
-        eta = add(eta, mul(_z(x, i, pf, icpt, a), beta[a]))
+        eta = add(eta, mul(_z(x, i, pf, icpt, a), beta[unsafe_offset=a]))
     var p = div(Float32(1), add(Float32(1), expf(sub(Float32(0), eta))))
-    var yi = Int(y[i])
-    wrow[SC_LOGIT_ROW * i] = mul(p, sub(Float32(1), p))
-    wrow[SC_LOGIT_ROW * i + 1] = sub(_f32(yi), p)
+    var yi = Int(y[unsafe_offset=i])
+    wrow[unsafe_offset=SC_LOGIT_ROW * i] = mul(p, sub(Float32(1), p))
+    wrow[unsafe_offset=SC_LOGIT_ROW * i + 1] = sub(_f32(yi), p)
     if yi != 0:
-        wrow[SC_LOGIT_ROW * i + 2] = sub(Float32(0), _softplus(sub(Float32(0), eta)))
+        wrow[unsafe_offset=SC_LOGIT_ROW * i + 2] = sub(Float32(0), _softplus(sub(Float32(0), eta)))
     else:
-        wrow[SC_LOGIT_ROW * i + 2] = sub(Float32(0), _softplus(eta))
+        wrow[unsafe_offset=SC_LOGIT_ROW * i + 2] = sub(Float32(0), _softplus(eta))
 
 
 @always_inline
@@ -1725,25 +1725,25 @@ def sc_logit_part_unit(t: Int, x: ScF, y: ScI, pf: Int, icpt: Int, n: Int, robus
     if ent == ne + meat_n + 1:
         var cnt = 0
         for i in range(lo, hi):
-            cnt += Int(y[i])
-        ipart[c] = Int32(cnt)
+            cnt += Int(y[unsafe_offset=i])
+        ipart[unsafe_offset=c] = Int32(cnt)
         return
     var acc = Float32(0)
     if ent == ne + meat_n:
         for i in range(lo, hi):
-            acc = add(acc, wrow[SC_LOGIT_ROW * i + 2])
+            acc = add(acc, wrow[unsafe_offset=SC_LOGIT_ROW * i + 2])
     else:
         var is_meat = ent >= ne
         var ab = _entry_ab(ent - ne if is_meat else ent, k)
         for i in range(lo, hi):
             var wt: Float32
             if is_meat:
-                var r = wrow[SC_LOGIT_ROW * i + 1]
+                var r = wrow[unsafe_offset=SC_LOGIT_ROW * i + 1]
                 wt = mul(r, r)
             else:
-                wt = wrow[SC_LOGIT_ROW * i]
+                wt = wrow[unsafe_offset=SC_LOGIT_ROW * i]
             acc = add(acc, mul(wt, mul(_z(x, i, pf, icpt, ab[0]), _z(x, i, pf, icpt, ab[1]))))
-    part[t] = acc
+    part[unsafe_offset=t] = acc
 
 
 def sc_logit_fold_unit(ent: Int, pf: Int, icpt: Int, n: Int, robust: Bool, part: ScF, ipart: ScI, hmat: ScF,
@@ -1757,20 +1757,20 @@ def sc_logit_fold_unit(ent: Int, pf: Int, icpt: Int, n: Int, robust: Bool, part:
     if ent == ne + meat_n + 1:
         var cnt = 0
         for c in range(nch):
-            cnt += Int(ipart[c])
-        sc[SC_LOGIT_SCALARS] = _f32(cnt)
+            cnt += Int(ipart[unsafe_offset=c])
+        sc[unsafe_offset=SC_LOGIT_SCALARS] = _f32(cnt)
         return
     var acc = Float32(0)
     for c in range(nch):
-        acc = add(acc, part[ent * nch + c])
+        acc = add(acc, part[unsafe_offset=ent * nch + c])
     if ent == ne + meat_n:
-        sc[0] = acc
+        sc[unsafe_offset=0] = acc
         return
     var is_meat = ent >= ne
     var ab = _entry_ab(ent - ne if is_meat else ent, k)
     var dst = mmat if is_meat else hmat
-    dst[ab[0] * k + ab[1]] = acc
-    dst[ab[1] * k + ab[0]] = acc
+    dst[unsafe_offset=ab[0] * k + ab[1]] = acc
+    dst[unsafe_offset=ab[1] * k + ab[0]] = acc
 
 
 @always_inline
@@ -1797,9 +1797,9 @@ def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
     refusal decided in Python)."""
     var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
     for a in range(k):  # small-loop(parameters)
-        var lh = sc_logit_bounds(beta[a], bse[a], qz)
-        dst[2 * a] = lh[0]
-        dst[2 * a + 1] = lh[1]
+        var lh = sc_logit_bounds(beta[unsafe_offset=a], bse[unsafe_offset=a], qz)
+        dst[unsafe_offset=2 * a] = lh[0]
+        dst[unsafe_offset=2 * a + 1] = lh[1]
 
 
 def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
@@ -1813,50 +1813,50 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
     var k = pf + icpt
     var lmat = work
-    var linv = work + k * k
-    var tmp = linv + k * k
+    var linv = work.unsafe_offset(k * k)
+    var tmp = linv.unsafe_offset(k * k)
     for a in range(icpt, k):
-        hmat[a * k + a] = add(hmat[a * k + a], lam)
+        hmat[unsafe_offset=a * k + a] = add(hmat[unsafe_offset=a * k + a], lam)
     for r in range(k * k):
-        lmat[r] = Float32(0)
-        linv[r] = Float32(0)
+        lmat[unsafe_offset=r] = Float32(0)
+        linv[unsafe_offset=r] = Float32(0)
     for jc in range(k):
-        var s = hmat[jc * k + jc]
+        var s = hmat[unsafe_offset=jc * k + jc]
         for qx in range(jc):
-            s = sub(s, mul(lmat[jc * k + qx], lmat[jc * k + qx]))
+            s = sub(s, mul(lmat[unsafe_offset=jc * k + qx], lmat[unsafe_offset=jc * k + qx]))
         if not (s > Float32(0)):
-            status[0] = Int32(1)
+            status[unsafe_offset=0] = Int32(1)
             return
         var dj = sqrtf(s)
-        lmat[jc * k + jc] = dj
+        lmat[unsafe_offset=jc * k + jc] = dj
         for i in range(jc + 1, k):
-            var t = hmat[i * k + jc]
+            var t = hmat[unsafe_offset=i * k + jc]
             for qx in range(jc):
-                t = sub(t, mul(lmat[i * k + qx], lmat[jc * k + qx]))
-            lmat[i * k + jc] = div(t, dj)
+                t = sub(t, mul(lmat[unsafe_offset=i * k + qx], lmat[unsafe_offset=jc * k + qx]))
+            lmat[unsafe_offset=i * k + jc] = div(t, dj)
     # L^-1 by forward substitution, column by column
     for c in range(k):
-        linv[c * k + c] = div(Float32(1), lmat[c * k + c])
+        linv[unsafe_offset=c * k + c] = div(Float32(1), lmat[unsafe_offset=c * k + c])
         for i in range(c + 1, k):
             var t = Float32(0)
             for qx in range(c, i):
-                t = add(t, mul(lmat[i * k + qx], linv[qx * k + c]))
-            linv[i * k + c] = div(sub(Float32(0), t), lmat[i * k + i])
+                t = add(t, mul(lmat[unsafe_offset=i * k + qx], linv[unsafe_offset=qx * k + c]))
+            linv[unsafe_offset=i * k + c] = div(sub(Float32(0), t), lmat[unsafe_offset=i * k + i])
     # H^-1 = L^-T L^-1 into out_cov
     for a in range(k):
         for b in range(k):
             var t = Float32(0)
             for qx in range(max(a, b), k):
-                t = add(t, mul(linv[qx * k + a], linv[qx * k + b]))
-            out_cov[a * k + b] = t
+                t = add(t, mul(linv[unsafe_offset=qx * k + a], linv[unsafe_offset=qx * k + b]))
+            out_cov[unsafe_offset=a * k + b] = t
     if cov_type != SC_COV_NONROBUST:
         # tmp = H^-1 M, then cov = tmp H^-1
         for a in range(k):
             for b in range(k):
                 var t = Float32(0)
                 for qx in range(k):
-                    t = add(t, mul(out_cov[a * k + qx], mmat[qx * k + b]))
-                tmp[a * k + b] = t
+                    t = add(t, mul(out_cov[unsafe_offset=a * k + qx], mmat[unsafe_offset=qx * k + b]))
+                tmp[unsafe_offset=a * k + b] = t
         var scale = Float32(1)
         if cov_type == SC_COV_HC1:
             scale = div(_f32(n), _f32(n - k))
@@ -1864,24 +1864,24 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
             for b in range(k):
                 var t = Float32(0)
                 for qx in range(k):
-                    t = add(t, mul(tmp[a * k + qx], out_cov[qx * k + b]))
-                lmat[a * k + b] = mul(t, scale)
+                    t = add(t, mul(tmp[unsafe_offset=a * k + qx], out_cov[unsafe_offset=qx * k + b]))
+                lmat[unsafe_offset=a * k + b] = mul(t, scale)
         for r in range(k * k):
-            out_cov[r] = lmat[r]
+            out_cov[unsafe_offset=r] = lmat[unsafe_offset=r]
     var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
     for a in range(k):
-        var b_ = beta[a]
-        var se = sqrtf(out_cov[a * k + a])
+        var b_ = beta[unsafe_offset=a]
+        var se = sqrtf(out_cov[unsafe_offset=a * k + a])
         var zv = div(b_, se)
-        out_vec[a] = b_
-        out_vec[k + a] = se
-        out_vec[2 * k + a] = zv
-        out_vec[3 * k + a] = mul(Float32(0.5), mul(zv, zv))
+        out_vec[unsafe_offset=a] = b_
+        out_vec[unsafe_offset=k + a] = se
+        out_vec[unsafe_offset=2 * k + a] = zv
+        out_vec[unsafe_offset=3 * k + a] = mul(Float32(0.5), mul(zv, zv))
         var lh = sc_logit_bounds(b_, se, qz)
-        out_vec[4 * k + a] = lh[0]
-        out_vec[5 * k + a] = lh[1]
-    var llf = sc[0]
-    var n1 = Int(sc[SC_LOGIT_SCALARS])
+        out_vec[unsafe_offset=4 * k + a] = lh[0]
+        out_vec[unsafe_offset=5 * k + a] = lh[1]
+    var llf = sc[unsafe_offset=0]
+    var n1 = Int(sc[unsafe_offset=SC_LOGIT_SCALARS])
     var n0 = n - n1
     var n_f = _f32(n)
     var llnull = Float32(0)
@@ -1898,14 +1898,14 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     var llr_p = nan[DType.float32]()
     if df_model > 0:
         llr_p = mul(Float32(0.5), max(llr, Float32(0)))  # (its tail is the stage's; NaN stays NaN with no feature)
-    freedom[0] = Int32(1)
-    freedom[1] = Int32(df_model)
-    sc[1] = llnull
-    sc[2] = llr
-    sc[3] = llr_p
-    sc[4] = sub(Float32(1), div(llf, llnull))
-    sc[5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
-    sc[6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(n_f)))
-    sc[7] = _f32(df_model)
-    sc[8] = _f32(n - k)
-    status[0] = Int32(0)
+    freedom[unsafe_offset=0] = Int32(1)
+    freedom[unsafe_offset=1] = Int32(df_model)
+    sc[unsafe_offset=1] = llnull
+    sc[unsafe_offset=2] = llr
+    sc[unsafe_offset=3] = llr_p
+    sc[unsafe_offset=4] = sub(Float32(1), div(llf, llnull))
+    sc[unsafe_offset=5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
+    sc[unsafe_offset=6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(n_f)))
+    sc[unsafe_offset=7] = _f32(df_model)
+    sc[unsafe_offset=8] = _f32(n - k)
+    status[unsafe_offset=0] = Int32(0)

@@ -106,17 +106,17 @@ def combination_member_value(
     number). Every Float32 at or above 2^24 is a whole number, and below it
     the Int-to-Float32 conversion is exact, so the test is the same word on
     every device."""
-    var kind = Int(mi[COMB_MEMBER_WORDS * j])
-    var f = Int(mi[COMB_MEMBER_WORDS * j + 1])
+    var kind = Int(mi[unsafe_offset=COMB_MEMBER_WORDS * j])
+    var f = Int(mi[unsafe_offset=COMB_MEMBER_WORDS * j + 1])
     var v: Float32
     if row_major != Int32(0):
-        v = x[r * n_raw + f]
+        v = x[unsafe_offset=r * n_raw + f]
     else:
-        v = x[f * n + r]
+        v = x[unsafe_offset=f * n + r]
     if kind == COMB_MEMBER_FLOAT:
         if v != v:
-            return Int(mi[COMB_MEMBER_WORDS * j + 3])
-        if v > mf[j]:
+            return Int(mi[unsafe_offset=COMB_MEMBER_WORDS * j + 3])
+        if v > mf[unsafe_offset=j]:
             return 1
         return 0
     # a NaN fails both comparisons
@@ -126,7 +126,7 @@ def combination_member_value(
     if v < Float32(16777216.0) and Float32(c) != v:
         return -1
     if kind == COMB_MEMBER_ONE_HOT:
-        if c == Int(mi[COMB_MEMBER_WORDS * j + 2]):
+        if c == Int(mi[unsafe_offset=COMB_MEMBER_WORDS * j + 2]):
             return 1
         return 0
     return c
@@ -153,7 +153,7 @@ def combination_row_code(
     var bad = -1
     for j in range(m):  # small-loop(m: members of one combination, bounded by max_ctr_complexity plus the tree depth): one row's refusal test
         if combination_member_value(x, n, n_raw, row_major, r, mi, mf, j) < 0:
-            var f = Int(mi[COMB_MEMBER_WORDS * j + 1])
+            var f = Int(mi[unsafe_offset=COMB_MEMBER_WORDS * j + 1])
             if bad < 0 or f < bad:
                 bad = f
     if bad >= 0:
@@ -169,7 +169,7 @@ def combination_row_code(
             var a = combination_member_value(
                 x, n, n_raw, row_major, r, mi, mf, j
             )
-            var b = Int(tuples[mid * m + j])
+            var b = Int(tuples[unsafe_offset=mid * m + j])
             if b < a:
                 below = True
                 break
@@ -183,7 +183,7 @@ def combination_row_code(
     if lo >= g:
         return g
     for j in range(m):  # small-loop(m: members of one combination): one row's equality test
-        if Int(tuples[lo * m + j]) != combination_member_value(
+        if Int(tuples[unsafe_offset=lo * m + j]) != combination_member_value(
             x, n, n_raw, row_major, r, mi, mf, j
         ):
             return g
@@ -258,8 +258,8 @@ def _tuples_ascend(tuples: CombU32Ptr, m: Int, g: Int) -> Bool:
             var above = False
             var j = m - 1
             while j >= 0:
-                var a = tuples[i * m + j]
-                var b = tuples[(i + 1) * m + j]
+                var a = tuples[unsafe_offset=i * m + j]
+                var b = tuples[unsafe_offset=(i + 1) * m + j]
                 if b > a:
                     above = True
                     break
@@ -268,7 +268,7 @@ def _tuples_ascend(tuples: CombU32Ptr, m: Int, g: Int) -> Bool:
                 j -= 1
             if not above:
                 wrong = UInt32(1)
-        fp[unit] = wrong
+        fp[unsafe_offset=unit] = wrong
 
     host_parallelize(scan, units)
     var ok = True
@@ -445,9 +445,9 @@ def combination_map_from_groups(
 
         def fill(unit: Int) {imm chunk, imm n_rows, imm codes, imm group_ids, imm tp, imm m, imm j, imm n_groups}:
             for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-                var gid = Int(group_ids[r])
+                var gid = Int(group_ids[unsafe_offset=r])
                 if gid < n_groups:
-                    tp[gid * m + j] = codes[r]
+                    tp[unsafe_offset=gid * m + j] = codes[unsafe_offset=r]
 
         host_parallelize(fill, units)
     return TCombinationMap(members^, tuples^)
@@ -503,9 +503,9 @@ def combination_codes_into(
                     bad_f = f
                     bad_r = r
                 code = g
-            dst[r] = UInt32(code)
-        bp[2 * unit] = Int64(bad_f)
-        bp[2 * unit + 1] = Int64(bad_r)
+            dst[unsafe_offset=r] = UInt32(code)
+        bp[unsafe_offset=2 * unit] = Int64(bad_f)
+        bp[unsafe_offset=2 * unit + 1] = Int64(bad_r)
 
     host_parallelize(rows, units)
     # the scratch lists are read through raw pointers above
@@ -523,9 +523,9 @@ def combination_codes_into(
     if first_f >= 0:
         var v: Float32
         if row_major:
-            v = x[first_r * n_raw + first_f]
+            v = x[unsafe_offset=first_r * n_raw + first_f]
         else:
-            v = x[first_f * n_rows + first_r]
+            v = x[unsafe_offset=first_f * n_rows + first_r]
         _ = dense_category_code(v, first_f, first_r)
         raise Error(
             "categorical feature " + String(first_f) + " row "
@@ -688,16 +688,16 @@ def expand_combination_columns(
             var pd = tab.prior_denom
             var sh = tab.shift
             var sc = tab.scale
-            var column = dst + tab.column * n_rows
+            var column = dst.unsafe_offset(tab.column * n_rows)
 
             def values(unit: Int) {imm chunk, imm n_rows, imm cp, imm counts, imm borders_type, imm classes, imm border_idx, imm cats, imm denom, imm pn, imm pd, imm sh, imm sc, imm column}:
                 for r in range(unit * chunk, min((unit + 1) * chunk, n_rows)):
-                    var code = Int(cp[r])
+                    var code = Int(cp[unsafe_offset=r])
                     var value: Float32
                     if not borders_type:
                         var count = Float32(0.0)
                         if code < cats:
-                            count = Float32(Int(counts[code]))
+                            count = Float32(Int(counts[unsafe_offset=code]))
                         value = _calc_host(count, denom, pn, pd, sh, sc)
                     elif code >= cats:
                         value = _calc_host(
@@ -708,14 +708,14 @@ def expand_combination_columns(
                         var total = 0
                         var good = 0
                         for k in range(border_idx + 1):  # small-loop(border_idx: target classes of one Borders table): one row's histogram
-                            total += Int(counts[base + k])
+                            total += Int(counts[unsafe_offset=base + k])
                         for k in range(border_idx + 1, classes):  # small-loop(classes: target classes of one Borders table): one row's histogram
-                            good += Int(counts[base + k])
+                            good += Int(counts[unsafe_offset=base + k])
                         total += good
                         value = _calc_host(
                             Float32(good), Float32(total), pn, pd, sh, sc
                         )
-                    column[r] = value
+                    column[unsafe_offset=r] = value
 
             host_parallelize(values, units)
     _ = len(codes)

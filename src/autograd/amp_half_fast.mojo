@@ -116,8 +116,8 @@ def _amp_half_product_t[D: DType](ex: DeviceExec, c: FP, a: FP, b: FP, m: Int, n
     """C (m x n, float32, dense, overwritten) = A (m x k, 16-bit row-major) . B (k x n row-major, or n x k when
     `b_transposed`), float32 accumulation on the matrix unit: one asynchronous launch (fast_bf16_resident's call)."""
     var pc = _f32(c)
-    var pa = _u16(a).bitcast[Scalar[D]]()
-    var pb = _u16(b).bitcast[Scalar[D]]()
+    var pa = _u16(a).unsafe_bitcast[Scalar[D]]()
+    var pb = _u16(b).unsafe_bitcast[Scalar[D]]()
     var tc = TileTensor(ptr=pc, layout=row_major(m, n))
     var ta = TileTensor(ptr=pa, layout=row_major(m, k))
     if b_transposed:

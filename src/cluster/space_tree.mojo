@@ -215,7 +215,7 @@ def _reach_host[CELL: Int](mut t: SpaceTree):
                           imm euclid}:
         var far = Float32(0.0)
         var most = Float32(0.0)
-        var centre = nodef + tree_at_centre(nodes, d)
+        var centre = nodef.unsafe_offset(tree_at_centre(nodes, d))
         var a = Int(ints.unsafe_load(tree_at_start(n) + node))
         var b = Int(ints.unsafe_load(tree_at_stop(n, nodes) + node))
         for r in range(a, b):  # native data loop (this node's rows)
@@ -380,7 +380,7 @@ def _knn_host[CELL: Int, OTHERS: Bool, IDS: DType, DIST: Bool](
         var red = List[Float32](length=KNN_HOST_NORM_TPB, fill=Float32(0.0))
         for i in range(c * chunk, min((c + 1) * chunk, nq)):  # native data loop (this task's queries)
             var qn = host_row_norm_fold(q, i, d, red) if euclid else Float32(0.0)
-            tree_knn_walk[CELL, OTHERS](rows, norms, nodef, ints, queries, i, qn, dims, slots + i * k, k)
+            tree_knn_walk[CELL, OTHERS](rows, norms, nodef, ints, queries, i, qn, dims, slots.unsafe_offset(i * k), k)
             for s in range(k):  # small-loop(k: one query's answer)
                 var key = slots.unsafe_load(i * k + s)
                 comptime if DIST:

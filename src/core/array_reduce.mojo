@@ -73,7 +73,7 @@ def _is_nan[dt: DType](v: Scalar[dt]) -> Bool:
 def _first_extreme[dt: DType](address: Int, n: Int, want_max: Bool) -> Int:
     """The index of Python's `min` (`want_max` False) or `max` over the `n` >= 1 elements (module note)."""
     var p = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address)
-    if _is_nan[dt](p[0]):
+    if _is_nan[dt](p[unsafe_offset=0]):
         return 0
     var chunks = (n + ARRAY_REDUCE_CHUNK - 1) // ARRAY_REDUCE_CHUNK
     var found = List[Int](length=chunks, fill=-1)
@@ -83,21 +83,21 @@ def _first_extreme[dt: DType](address: Int, n: Int, want_max: Bool) -> Int:
         var lo = c * ARRAY_REDUCE_CHUNK
         var hi = min(lo + ARRAY_REDUCE_CHUNK, n)
         var at = -1
-        var best = p[lo]
+        var best = p[unsafe_offset=lo]
         for i in range(lo, hi):  # one chunk's elements: this task's share
-            var v = p[i]
+            var v = p[unsafe_offset=i]
             if _is_nan[dt](v):
                 continue
             if at < 0 or _beats[dt](v, best, want_max):
                 best = v
                 at = i
-        fp[c] = at
+        fp[unsafe_offset=c] = at
 
     host_parallelize(one, chunks, n)
     var at = -1
     for c in range(chunks):  # small-loop(the chunks' bests, in chunk order)
         var i = found[c]
-        if i >= 0 and (at < 0 or _beats[dt](p[i], p[at], want_max)):
+        if i >= 0 and (at < 0 or _beats[dt](p[unsafe_offset=i], p[unsafe_offset=at], want_max)):
             at = i
     return at
 
@@ -114,8 +114,8 @@ def _float_sum[dt: DType](address: Int, n: Int) -> Float64:
         var hi = min(lo + ARRAY_REDUCE_CHUNK, n)
         var total = Float64(0.0)
         for i in range(lo, hi):  # one chunk's elements, left to right
-            total = total + p[i].cast[DType.float64]()
-        pp[c] = total
+            total = total + p[unsafe_offset=i].cast[DType.float64]()
+        pp[unsafe_offset=c] = total
 
     host_parallelize(one, chunks, n)
     var total = Float64(0.0)
@@ -150,10 +150,10 @@ def _int_sum_text[dt: DType](address: Int, n: Int) -> String:
         var hi = Int64(0)
         var lo = UInt64(0)
         for i in range(lo_at, hi_at):  # one chunk's elements
-            var v = p[i].cast[DType.int64]()
+            var v = p[unsafe_offset=i].cast[DType.int64]()
             _add128(hi, lo, Int64(-1) if Bool(v < 0) else Int64(0), v.cast[DType.uint64]())
-        hp[c] = hi
-        lp[c] = lo
+        hp[unsafe_offset=c] = hi
+        lp[unsafe_offset=c] = lo
 
     host_parallelize(one, chunks, n)
     var hi = Int64(0)
@@ -189,7 +189,7 @@ def _int_sum_text[dt: DType](address: Int, n: Int) -> String:
 
 def _value_text[dt: DType](address: Int, i: Int) -> String:
     """Element i as Python's value: an int, or a float in repr (JSON's NaN / Infinity)."""
-    var v = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address)[i]
+    var v = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
     comptime if dt.is_floating_point():
         return _json_float(v.cast[DType.float64]())
     else:
@@ -227,7 +227,7 @@ def array_reduce_json(address: Int, dtype: Int, rank: Int, extents: MutPointer[I
         raise Error("ValueError: array_reduce(): an array's rank is 0 .. 8, got " + String(rank))
     var n = 1
     for k in range(rank):  # small-loop(the array's axes: at most 8)
-        n *= extents[k]
+        n *= extents[unsafe_offset=k]
     if n > 0 and address == 0:
         raise Error("RuntimeError: array_reduce(): the array is not lent")
     if dtype == MEMBER_F32:
@@ -310,32 +310,32 @@ def _put_int(dst: Int, q: Int, i: Int, v: Int64, over: Bool) -> Int:
     if dst == MEMBER_U64:
         if not over and Bool(v < 0):
             return _ASTYPE_RANGE
-        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=q)[i] = v.cast[DType.uint64]()
+        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v.cast[DType.uint64]()
         return 0
     if over:
         return _ASTYPE_RANGE
     if dst == MEMBER_I64:
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=q)[i] = v
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v
     elif dst == MEMBER_I32:
         if Bool(v < -2147483648) or Bool(v > 2147483647):
             return _ASTYPE_RANGE
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=q)[i] = v.cast[DType.int32]()
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v.cast[DType.int32]()
     elif dst == MEMBER_U32:
         if Bool(v < 0) or Bool(v > 4294967295):
             return _ASTYPE_RANGE
-        MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=q)[i] = v.cast[DType.uint32]()
+        MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v.cast[DType.uint32]()
     elif dst == MEMBER_I16:
         if Bool(v < -32768) or Bool(v > 32767):
             return _ASTYPE_RANGE
-        MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=q)[i] = v.cast[DType.int16]()
+        MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v.cast[DType.int16]()
     elif dst == MEMBER_I8:
         if Bool(v < -128) or Bool(v > 127):
             return _ASTYPE_RANGE
-        MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=q)[i] = v.cast[DType.int8]()
+        MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v.cast[DType.int8]()
     else:  # MEMBER_U8 (the targets are checked before the pass)
         if Bool(v < 0) or Bool(v > 255):
             return _ASTYPE_RANGE
-        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=q)[i] = v.cast[DType.uint8]()
+        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = v.cast[DType.uint8]()
     return 0
 
 
@@ -344,17 +344,17 @@ def _put_float(dst: Int, q: Int, i: Int, f: Float64) -> Int:
     """Float64 `f` as element i of the target `dst` at `q` (module note: rounded into a float target, truncated toward
     zero into an integer one); 0 or the refusal code (nothing written)."""
     if dst == MEMBER_F64:
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=q)[i] = f
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = f
         return 0
     if dst == MEMBER_F32:
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q)[i] = f.cast[DType.float32]()
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = f.cast[DType.float32]()
         return 0
     if dst == _F16:
         var h = f.cast[DType.float16]()
         var hf = h.cast[DType.float64]()
         if Bool(f == f) and Bool(f - f == f - f) and not Bool(hf - hf == hf - hf):
             return _ASTYPE_HALF  # a finite value rounded past float16's range (struct's 'e' refuses it)
-        MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=q)[i] = h
+        MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = h
         return 0
     if Bool(f != f):
         return _ASTYPE_NAN
@@ -365,7 +365,7 @@ def _put_float(dst: Int, q: Int, i: Int, f: Float64) -> Int:
         if Bool(f <= -1.0) or Bool(f >= 18446744073709551616.0):
             return _ASTYPE_RANGE
         var u = f.cast[DType.uint64]() if Bool(f >= 0.0) else UInt64(0)
-        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=q)[i] = u
+        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=q)[unsafe_offset=i] = u
         return 0
     # every other integer target fits int64: [-2**63, 2**63) truncates into int64, then its own range
     if Bool(f < -9223372036854775808.0) or Bool(f >= 9223372036854775808.0):
@@ -388,22 +388,22 @@ def _astype_pass[dt: DType](src: Int, n: Int, dst: Int, q: Int) -> Int:
         for i in range(lo, hi):  # one chunk's elements: this task's share
             var code: Int
             comptime if dt.is_floating_point():
-                code = _put_float(dst, q, i, p[i].cast[DType.float64]())
+                code = _put_float(dst, q, i, p[unsafe_offset=i].cast[DType.float64]())
             elif dt == DType.uint64:
-                var u = p[i].cast[DType.uint64]()
+                var u = p[unsafe_offset=i].cast[DType.uint64]()
                 var over = Bool(u >= UInt64(9223372036854775808))
                 if dst == MEMBER_F64 or dst == MEMBER_F32 or dst == _F16:
                     code = _put_float(dst, q, i, u.cast[DType.float64]())
                 else:
                     code = _put_int(dst, q, i, u.cast[DType.int64](), over)
             else:
-                var v = p[i].cast[DType.int64]()
+                var v = p[unsafe_offset=i].cast[DType.int64]()
                 if dst == MEMBER_F64 or dst == MEMBER_F32 or dst == _F16:
                     code = _put_float(dst, q, i, v.cast[DType.float64]())
                 else:
                     code = _put_int(dst, q, i, v, False)
             if code != 0:
-                fp[c] = i * 8 + code
+                fp[unsafe_offset=c] = i * 8 + code
                 return
 
     host_parallelize(one, chunks, n)
@@ -426,7 +426,7 @@ def array_astype_into(address: Int, dtype: Int, rank: Int, extents: MutPointer[I
             + "float32, float64, float16, int8, int16, int32, int64, uint8, uint32, uint64)")
     var n = 1
     for k in range(rank):  # small-loop(the array's axes: at most 8)
-        n *= extents[k]
+        n *= extents[unsafe_offset=k]
     var item = 8 if (target == MEMBER_F64 or target == MEMBER_I64 or target == MEMBER_U64) else (
         4 if (target == MEMBER_F32 or target == MEMBER_I32 or target == MEMBER_U32) else (
             2 if (target == _F16 or target == MEMBER_I16) else 1))
@@ -496,7 +496,7 @@ def _astype_value_text(address: Int, dtype: Int, i: Int) -> String:
     if dtype == MEMBER_U32:
         return _value_text[DType.uint32](address, i)
     if dtype == MEMBER_U64:
-        var u = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+        var u = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
         return String(u)
     if dtype == MEMBER_BF16 or dtype == MEMBER_U16:
         return _value_text[DType.uint16](address, i)

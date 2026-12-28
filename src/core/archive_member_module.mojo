@@ -181,7 +181,7 @@ def _view_bytes(view: MemberMatrix) -> List[UInt8]:
     var stride = view.stride if view.stride > 0 else view.cols
     for r in range(view.rows):  # data movement: the block's rows into the file's member, once per save
         var at = view.data + (view.offset + r) * stride * width
-        unsafe_memcpy(dest=bytes.unsafe_ptr() + r * row_bytes,
+        unsafe_memcpy(dest=bytes.unsafe_ptr().unsafe_offset(r * row_bytes),
             src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at), count=row_bytes)
     return bytes^
 

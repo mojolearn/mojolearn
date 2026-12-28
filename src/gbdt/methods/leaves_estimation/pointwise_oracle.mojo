@@ -296,7 +296,7 @@ def gradient_hessian_fill_kernel(
     slot. `buf[0, n)` holds the host doubles' bit patterns and `dst` is
     `buf + n` (one pointer, so the launch passes no mutable alias)."""
     var weight_bits = buf
-    var dst = buf + Int(n_leaves_in)
+    var dst = buf.unsafe_offset(Int(n_leaves_in))
     var dim = Int(dim_in)
     var total = Int(n_leaves_in) * dim
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -925,14 +925,14 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
                 var hp = self.h_f64.value().unsafe_ptr()
                 gradient.resize(unsafe_uninit_length=n)
                 unsafe_memcpy(
-                    dest=gradient.unsafe_ptr().bitcast[UInt64](),
+                    dest=gradient.unsafe_ptr().unsafe_bitcast[UInt64](),
                     src=hp,
                     count=n,
                 )
                 self.cached_der2.resize(unsafe_uninit_length=n)
                 unsafe_memcpy(
-                    dest=self.cached_der2.unsafe_ptr().bitcast[UInt64](),
-                    src=hp + n,
+                    dest=self.cached_der2.unsafe_ptr().unsafe_bitcast[UInt64](),
+                    src=hp.unsafe_offset(n),
                     count=n,
                 )
             # `(*value) = static_cast<float>(ReadReduce(valueGpu)[0]);`
@@ -1302,7 +1302,7 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
             var hp = self.h_f64.value().unsafe_ptr()
             unsafe_memcpy(
                 dest=hp,
-                src=self.weights_cpu.unsafe_ptr().bitcast[UInt64](),
+                src=self.weights_cpu.unsafe_ptr().unsafe_bitcast[UInt64](),
                 count=n,
             )
             self.ctx.enqueue_copy(
@@ -1323,8 +1323,8 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
             self.ctx.synchronize()
             second_der.resize(unsafe_uninit_length=n * dim)
             unsafe_memcpy(
-                dest=second_der.unsafe_ptr().bitcast[UInt64](),
-                src=hp + n,
+                dest=second_der.unsafe_ptr().unsafe_bitcast[UInt64](),
+                src=hp.unsafe_offset(n),
                 count=n * dim,
             )
             return
@@ -1521,7 +1521,7 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
         self.ctx.synchronize()
         unsafe_memcpy(
             dest=h_w.unsafe_ptr(),
-            src=self.weights_cpu.unsafe_ptr().bitcast[UInt64](),
+            src=self.weights_cpu.unsafe_ptr().unsafe_bitcast[UInt64](),
             count=n,
         )
         unsafe_memcpy(dest=h_p.unsafe_ptr(), src=point.unsafe_ptr(), count=n * dim)

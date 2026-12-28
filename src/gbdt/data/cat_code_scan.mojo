@@ -153,7 +153,7 @@ def _scan_column_into(
     var d_x: DeviceBuffer[DType.float32]
     if src_on_device:
         d_x = DeviceBuffer[DType.float32](
-            ctx, rebind[UnsafePointer[Float32, MutAnyOrigin]](src), n_rows,
+            ctx, rebind[Pointer[Float32, MutAnyOrigin]](src), n_rows,
             owning=False,
         )
     else:

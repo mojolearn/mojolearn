@@ -123,7 +123,7 @@ trait GbdtImage:
 
 
 def _addr(aa: Int, k: Int) -> Int:
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[k]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=k]
 
 
 def _fit_args(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> GbdtFitArgs:
@@ -144,16 +144,16 @@ def _fit_args(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> GbdtFitArgs
     var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     var flags = _addr(aa, 6)
     for i in range(np):  # small-loop(the fit's parameter slots): request words, not row data
-        ints.append(ip[i])
-        floats.append(fp[i])
+        ints.append(ip[unsafe_offset=i])
+        floats.append(fp[unsafe_offset=i])
         if flags:
-            bad[i] = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[i]
+            bad[i] = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flags)[unsafe_offset=i]
     return GbdtFitArgs(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _addr(aa, 3), _addr(aa, 4), _addr(aa, 5),
                        ints^, floats^, bad^, strs^)
 
 
 def _int(pp: Int, k: Int) -> Int:
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[k]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=k]
 
 
 def _spans(what: StaticString, na: Int, need_a: Int, np: Int, need_p: Int) raises:
@@ -185,7 +185,7 @@ def _run_predict[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int) rais
 
 
 def _float(ff: Int, k: Int) -> Float64:
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[k]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[unsafe_offset=k]
 
 
 def _text_outcome(var text: String) -> Int:
@@ -271,7 +271,7 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     if op == XG_MODEL_DIM:
         if na != 1 or np != 1:
             raise Error("gbdt_model_dim: needs [text] and [text bytes]")
-        return I.model_dim(gbdt_string_at(_addr(aa, 0), MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]))
+        return I.model_dim(gbdt_string_at(_addr(aa, 0), MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0]))
     raise Error("gbdt entry: unknown operation " + String(op))
 
 

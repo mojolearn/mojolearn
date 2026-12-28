@@ -307,7 +307,7 @@ comptime CONV3D_DIRECT_SABOTAGE = is_defined["MOJOLEARN_CONV3D_DIRECT_SABOTAGE"]
 @always_inline
 def _ldx[XT: DType](p: FP, i: Int) -> Float32:
     """Word i of an operand stored as XT, widened to float32 and flushed as `ld` reads it (the element-type seam)."""
-    return ftz(p.bitcast[Scalar[XT]]().unsafe_load(i).cast[DType.float32]())
+    return ftz(p.unsafe_bitcast[Scalar[XT]]().unsafe_load(i).cast[DType.float32]())
 
 
 @fieldwise_init
@@ -834,7 +834,7 @@ def _xf(p: FP) -> XFP:
 
 @always_inline
 def _xd(p: FP) -> XIP:
-    return p.bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+    return p.unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline

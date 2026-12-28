@@ -21,14 +21,14 @@ from optimize.words import KF_DAMP, KF_FORM, KF_LEAST, KF_LEN, KF_SCALE, KF_SR1
 @always_inline
 def kept_times(B: PF, v: PF, n: Int, dst: PF):
     for i in range(n):  # small-loop(over the rows)
-        dst[i] = opt_dot(B + i * n, v, n)
+        dst[unsafe_offset=i] = opt_dot(B.unsafe_offset(i * n), v, n)
 
 
 @always_inline
 def kept_unit(B: PF, n: Int, by: Float32):
     for i in range(n):  # small-loop(over the rows)
         for j in range(n):  # small-loop(over one row)
-            B[i * n + j] = by if i == j else Float32(0)
+            B[unsafe_offset=i * n + j] = by if i == j else Float32(0)
 
 
 @always_inline
@@ -36,8 +36,8 @@ def _add_outer(B: PF, n: Int, u: PF, w: PF, by: Float32):
     """B + by (u w' + w u') / 2, symmetric to the bit."""
     for i in range(n):  # small-loop(over the rows)
         for j in range(n):  # small-loop(over one row)
-            var cross = _nd_add(_nd_mul(u[i], w[j]), _nd_mul(w[i], u[j]))
-            B[i * n + j] = _nd_add(B[i * n + j], _nd_mul(by, _nd_mul(Float32(0.5), cross)))
+            var cross = _nd_add(_nd_mul(u[unsafe_offset=i], w[unsafe_offset=j]), _nd_mul(w[unsafe_offset=i], u[unsafe_offset=j]))
+            B[unsafe_offset=i * n + j] = _nd_add(B[unsafe_offset=i * n + j], _nd_mul(by, _nd_mul(Float32(0.5), cross)))
 
 
 @always_inline
@@ -56,26 +56,26 @@ def kept_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
     var still = True
     var linear = True
     for j in range(n):  # small-loop(over the variables)
-        still = still and dx[j] == Float32(0)
-        linear = linear and dg[j] == Float32(0)
+        still = still and dx[unsafe_offset=j] == Float32(0)
+        linear = linear and dg[unsafe_offset=j] == Float32(0)
     if still or linear:
         return
     if not (opt_dot(dg, dg, n) < _nd_inf()):  # a trial point past float32's range teaches nothing
         return
     if first:
-        if qs[KF_FORM] == Float32(2):
+        if qs[unsafe_offset=KF_FORM] == Float32(2):
             for k in range(n * n):  # small-loop(over the matrix)
-                B[k] = qs[KF_LEN + k]
+                B[unsafe_offset=k] = qs[unsafe_offset=KF_LEN + k]
         else:
-            kept_unit(B, n, qs[KF_SCALE] if qs[KF_FORM] == Float32(1) else _guess(dx, dg, n))
+            kept_unit(B, n, qs[unsafe_offset=KF_SCALE] if qs[unsafe_offset=KF_FORM] == Float32(1) else _guess(dx, dg, n))
         first = False
     kept_times(B, dx, n, mw)
-    if qs[KF_SR1] != Float32(0):
+    if qs[unsafe_offset=KF_SR1] != Float32(0):
         for j in range(n):  # small-loop(over the variables)
-            dg[j] = _nd_sub(dg[j], mw[j])
+            dg[unsafe_offset=j] = _nd_sub(dg[unsafe_offset=j], mw[unsafe_offset=j])
         var below = opt_dot(dx, dg, n)
         var sizes = _nd_mul(opt_sqrt(opt_dot(dx, dx, n)), opt_sqrt(opt_dot(dg, dg, n)))
-        if not (opt_abs(below) <= _nd_mul(qs[KF_LEAST], sizes)):
+        if not (opt_abs(below) <= _nd_mul(qs[unsafe_offset=KF_LEAST], sizes)):
             _add_outer(B, n, dg, dg, _nd_div(Float32(1), below))
         return
     var wz = opt_dot(dx, dg, n)
@@ -84,12 +84,12 @@ def kept_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
         kept_unit(B, n, _guess(dx, dg, n))
         kept_times(B, dx, n, mw)
         wbw = opt_dot(mw, dx, n)
-    if wz <= _nd_mul(qs[KF_LEAST], wbw):
-        if qs[KF_DAMP] == Float32(0):
+    if wz <= _nd_mul(qs[unsafe_offset=KF_LEAST], wbw):
+        if qs[unsafe_offset=KF_DAMP] == Float32(0):
             return
-        var share = _nd_div(_nd_sub(Float32(1), qs[KF_LEAST]), _nd_sub(Float32(1), _nd_div(wz, wbw)))
+        var share = _nd_div(_nd_sub(Float32(1), qs[unsafe_offset=KF_LEAST]), _nd_sub(Float32(1), _nd_div(wz, wbw)))
         for j in range(n):  # small-loop(over the variables)
-            dg[j] = _nd_add(_nd_mul(share, dg[j]), _nd_mul(_nd_sub(Float32(1), share), mw[j]))
+            dg[unsafe_offset=j] = _nd_add(_nd_mul(share, dg[unsafe_offset=j]), _nd_mul(_nd_sub(Float32(1), share), mw[unsafe_offset=j]))
         wz = opt_dot(dx, dg, n)
     _add_outer(B, n, dg, dg, _nd_div(Float32(1), wz))
     _add_outer(B, n, mw, mw, _nd_div(Float32(-1), wbw))
@@ -99,15 +99,15 @@ def kept_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
 def kept_point(last: PF, x: PF, g: PF, n: Int):
     """`last` (2 n words): the point the objective was evaluated at last, x, and its gradient g."""
     for j in range(n):  # small-loop(over the variables)
-        last[j] = x[j]
-        last[n + j] = g[j]
+        last[unsafe_offset=j] = x[unsafe_offset=j]
+        last[unsafe_offset=n + j] = g[unsafe_offset=j]
 
 
 @always_inline
 def kept_learn(B: PF, n: Int, last: PF, x: PF, g: PF, qs: PF, mw: PF, mut first: Bool):
     """The update at the point x of gradient g, by the change since `last`, which x then is. mw: n words."""
     for j in range(n):  # small-loop(over the variables)
-        last[j] = _nd_sub(x[j], last[j])
-        last[n + j] = _nd_sub(g[j], last[n + j])
-    kept_update(B, n, last, last + n, qs, mw, first)
+        last[unsafe_offset=j] = _nd_sub(x[unsafe_offset=j], last[unsafe_offset=j])
+        last[unsafe_offset=n + j] = _nd_sub(g[unsafe_offset=j], last[unsafe_offset=n + j])
+    kept_update(B, n, last, last.unsafe_offset(n), qs, mw, first)
     kept_point(last, x, g, n)

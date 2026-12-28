@@ -90,8 +90,8 @@ def is_f2_op(op: Int) -> Bool:
 @always_inline
 def _seed64(f: FP, at: Int) -> UInt64:
     """Two int32 words (low, high) as the uint64 seed (p2m_smrows' layout)."""
-    var lo = UInt64(f.bitcast[UInt32]().unsafe_load(at))
-    var hi = UInt64(f.bitcast[UInt32]().unsafe_load(at + 1))
+    var lo = UInt64(f.unsafe_bitcast[UInt32]().unsafe_load(at))
+    var hi = UInt64(f.unsafe_bitcast[UInt32]().unsafe_load(at + 1))
     return (hi << 32) | lo
 
 
@@ -300,8 +300,8 @@ def f2_code_gather_unit(t: Int, f: FP, q: IP):
             bits = sf64_from_f32(v)
         lo = UInt32(bits & UInt64(0xFFFFFFFF))
         hi = UInt32(bits >> UInt64(32))
-    f.bitcast[UInt32]().unsafe_store(p(q, 4) + 2 * t, lo)
-    f.bitcast[UInt32]().unsafe_store(p(q, 4) + 2 * t + 1, hi)
+    f.unsafe_bitcast[UInt32]().unsafe_store(p(q, 4) + 2 * t, lo)
+    f.unsafe_bitcast[UInt32]().unsafe_store(p(q, 4) + 2 * t + 1, hi)
     f.unsafe_store(p(q, 5) + t, Float32(0) if ok else Float32(-1))
 
 

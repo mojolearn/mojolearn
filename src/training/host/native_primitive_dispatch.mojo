@@ -102,8 +102,8 @@ def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
         var raw = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var f = List[Float64]()
         for i in range(nf):  # small-loop(at most eight optimizer floating scalars)
-            f.append(raw[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = host_primitive_operation(op, a, p, f)
+            f.append(raw[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = host_primitive_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

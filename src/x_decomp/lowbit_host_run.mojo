@@ -18,7 +18,7 @@ def dequantize_int8_host_run(yp: MutPointer[Float32, MutUntrackedOrigin], q_addr
     var e = read_i32(e_address, rows)
     var y = dequantize_rows_int8(Int8Rows(q^, e^, rows, cols))
     for i in range(rows * cols):
-        yp[i] = y[i]
+        yp[unsafe_offset=i] = y[i]
     return rows * cols
 
 
@@ -27,4 +27,4 @@ def from_bf16_host_run(dp: MutPointer[Float32, MutUntrackedOrigin], src_address:
     var bits = read_u16(src_address, count)
     var x = widen_bf16(bits)
     for i in range(count):
-        dp[i] = x[i]
+        dp[unsafe_offset=i] = x[i]

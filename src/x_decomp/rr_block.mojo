@@ -195,7 +195,7 @@ def rb_left_cell(t: F32Ptr, wg: F32Ptr, nn: Int, gi: Int, lr: Int, v: Int) -> Fl
     """sum over x ascending of W_gi[x, lr] T[gi RB_W + x, v]: a cell of
     W^T (A W). T is in PAIR coordinates (row gi RB_W + x, column v)."""
     var acc = Float32(0.0)
-    var base = t + (gi * RB_W) * nn + v
+    var base = t.unsafe_offset((gi * RB_W) * nn).unsafe_offset(v)
     for x in range(RB_W):
         acc = ftz(identical_mul_add(wg.unsafe_load(x * RB_W + lr), base.unsafe_load(x * nn), acc))
     return acc

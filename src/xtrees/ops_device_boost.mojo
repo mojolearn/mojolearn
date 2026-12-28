@@ -122,7 +122,7 @@ def samme_sums_kernel_reference(
     n: Int64, m: Int64, p: MutPointer[UInt64, MutAnyOrigin],
 ):
     """Incumbent launch, no candidate cache allocation or launch argument."""
-    samme_sums_kernel(w, pred, y, n, m, p, p.bitcast[UInt8]())
+    samme_sums_kernel(w, pred, y, n, m, p, p.unsafe_bitcast[UInt8]())
 
 
 def samme_update_kernel(
@@ -152,7 +152,7 @@ def samme_update_kernel_reference(
     n: Int64, m: Int64, boost: UInt64, q: MutPointer[UInt64, MutAnyOrigin],
 ):
     """Incumbent launch, no candidate cache allocation or launch argument."""
-    samme_update_kernel(w, pred, y, n, m, boost, q, q.bitcast[UInt8]())
+    samme_update_kernel(w, pred, y, n, m, boost, q, q.unsafe_bitcast[UInt8]())
 
 
 def samme_step_device(
@@ -167,7 +167,7 @@ def samme_step_device(
     var d_p = _up_i32(ctx, pred, n)
     var d_y = _up_i32(ctx, y, n)
     if samme_step_on(ctx, d_w, d_p, d_y, n, n_classes, learning_rate, last, stats):
-        ctx.enqueue_copy(dst_ptr=w.bitcast[UInt64](), src_buf=d_w)
+        ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
         ctx.synchronize()
     _ = d_w^
     _ = d_p^
@@ -358,7 +358,7 @@ def r2_step_device(
     var d_p = _up_f32(ctx, pred, n)
     var d_y = _up_f32(ctx, y, n)
     if r2_step_on(ctx, d_w, d_p, d_y, n, loss, learning_rate, last, stats):
-        ctx.enqueue_copy(dst_ptr=w.bitcast[UInt64](), src_buf=d_w)
+        ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
         ctx.synchronize()
     _ = d_w^
     _ = d_p^
@@ -478,14 +478,14 @@ def weighted_median_device(
     var half = identical_mul64(0.5, median_total(weights, m))
     var ctx = _ctx()
     var d_p = ctx.enqueue_create_buffer[DType.uint32](m * n)
-    ctx.enqueue_copy(dst_buf=d_p, src_ptr=preds.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_p, src_ptr=preds.unsafe_bitcast[UInt32]())
     var d_wt = _up_f64(ctx, weights, m)
     var d_r = ctx.enqueue_create_buffer[DType.uint32](n)
     ctx.enqueue_function[median_kernel](
-        d_p.unsafe_ptr().bitcast[Float32](), d_wt.unsafe_ptr(), Int64(n), Int64(m), _w(half),
-        d_r.unsafe_ptr().bitcast[Float32](), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        d_p.unsafe_ptr().unsafe_bitcast[Float32](), d_wt.unsafe_ptr(), Int64(n), Int64(m), _w(half),
+        d_r.unsafe_ptr().unsafe_bitcast[Float32](), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt32](), src_buf=d_r)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt32](), src_buf=d_r)
     ctx.synchronize()
     _ = d_p^
     _ = d_wt^
@@ -822,7 +822,7 @@ def platt_apply_strided_device(
         d_f.unsafe_ptr(), Int64(fs), Int64(n), _w(a), _w(b), d_r.unsafe_ptr(), Int64(rs),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_r)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_r)
     ctx.synchronize()
     _ = d_f^
     _ = d_r^
@@ -884,7 +884,7 @@ def isotonic_predict_strided_device(
         d_kx.unsafe_ptr(), d_ky.unsafe_ptr(), Int64(m), d_t.unsafe_ptr(), Int64(ts), Int64(n), d_r.unsafe_ptr(),
         Int64(rs), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_r)
+    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_r)
     ctx.synchronize()
     _ = d_kx^
     _ = d_ky^
@@ -1269,8 +1269,8 @@ def isotonic_fit_device(
         d_ux.unsafe_ptr(), d_bs.unsafe_ptr(), d_bw.unsafe_ptr(), d_blk.unsafe_ptr(), Int64(m), d_kx.unsafe_ptr(),
         d_ky.unsafe_ptr(), grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=kx.bitcast[UInt64](), src_buf=d_kx)
-    ctx.enqueue_copy(dst_ptr=ky.bitcast[UInt64](), src_buf=d_ky)
+    ctx.enqueue_copy(dst_ptr=kx.unsafe_bitcast[UInt64](), src_buf=d_kx)
+    ctx.enqueue_copy(dst_ptr=ky.unsafe_bitcast[UInt64](), src_buf=d_ky)
     ctx.synchronize()
     _ = d_x^
     _ = d_y^

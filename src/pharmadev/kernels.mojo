@@ -45,7 +45,7 @@ def pd_be_kernel(test: WPtr, reference: WPtr, sequence: IPtr, ws: WPtr, dst: WPt
         var nt = Int(n_t)
         var nr = Int(n_r)
         pd_be_metric(Int(design), test, nt, reference, nr, sequence, Int(metrics), j, alpha, theta1, theta2,
-                     ws + j * pd_be_ws_words(nt, nr), dst, err)
+                     ws.unsafe_offset(j * pd_be_ws_words(nt, nr)), dst, err)
 
 
 def pd_pbpk_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, phys: FPtr, dmod: FPtr, x0: FPtr, spec: IPtr,

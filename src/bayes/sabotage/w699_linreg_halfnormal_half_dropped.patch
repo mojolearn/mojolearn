@@ -9,5 +9,5 @@ diff --git a/bayes/models.mojo b/bayes/models.mojo
 +    # SABOTAGE w699-linreg-halfnormal-half-dropped (lane w699): LinearRegressionModel's HalfNormal term without its 1/2 in the log density (the body both columns run)
 +    var lp = sub(sub(mul(-nf, ls), mul(_half(), quad)), hn)
      lp = add(lp, ls)
-     g[p + b] = add(sub(sub(quad, nf), hn), Float32(1.0))
+     g[unsafe_offset=p + b] = add(sub(sub(quad, nf), hn), Float32(1.0))
      lp = add(lp, _prior(th, g, 0, p, div(Float32(1.0), mul(m.s0, m.s0))))

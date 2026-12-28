@@ -61,7 +61,7 @@ def k_sch_codes(order: IP32, owner: IP32, codes: IP32, n: Int32):
     """Sorted position q's label segment as its row's stratum code (codes in ascending label order)."""
     var q = _tid()
     if q < Int(n):
-        codes[Int(order[q])] = owner[q]
+        codes[unsafe_offset=Int(order[unsafe_offset=q])] = owner[unsafe_offset=q]
 
 
 def k_sch_group(groups: IP32, gcount: IP32, rows: WP64, erows: WP64, bq: IP32, has_entry: Int32, p: Int32,
@@ -100,11 +100,11 @@ def k_ph_rank(ids: U32P, starts: IP32, g: WP64, segs: Int32):
     var s = _tid()
     if s >= Int(segs):
         return
-    var lo = Int(starts[s])
-    var hi = Int(starts[s + 1])
+    var lo = Int(starts[unsafe_offset=s])
+    var hi = Int(starts[unsafe_offset=s + 1])
     var avg = ph_rank_word(lo, hi)
     for q in range(lo, hi):  # the tied positions
-        g[Int(ids[q])] = avg
+        g[unsafe_offset=Int(ids[unsafe_offset=q])] = avg
 
 
 # lane leftovers-a: k_ph_run_flags removed (the distinct times are the SORTED event times' segments now, as the host's
@@ -118,7 +118,7 @@ def k_km_risk(times: WP64, ids: U32P, starts: IP32, uniq: WP64, start: WP64, sto
     var u = _tid()
     if u >= Int(nu):
         return
-    uniq[u] = times[Int(ids[Int(starts[u])])]
+    uniq[unsafe_offset=u] = times[unsafe_offset=Int(ids[unsafe_offset=Int(starts[unsafe_offset=u])])]
     km_at_risk_body(u, uniq, start, True, stop, event, weight, Int(n), d, y)
     km_factor_body(u, d, y, f)
 
@@ -128,15 +128,15 @@ def k_km_out(ids: U32P, starts: IP32, surv: WP64, g: WP64, nu: Int32):
     var u = _tid()
     if u >= Int(nu):
         return
-    var v = wsub(W_ONE, surv[u])
-    for q in range(Int(starts[u]), Int(starts[u + 1])):  # the time's sorted positions
-        g[Int(ids[q])] = v
+    var v = wsub(W_ONE, surv[unsafe_offset=u])
+    for q in range(Int(starts[unsafe_offset=u]), Int(starts[unsafe_offset=u + 1])):  # the time's sorted positions
+        g[unsafe_offset=Int(ids[unsafe_offset=q])] = v
 
 
 def k_ph_terms(g: WP64, gsum: WP64, e_count: Int32, scaled: WP64, p: Int32, terms: WP64):
     var q = _tid()
     if q < Int(e_count):
-        ph_terms_body(q, g, gsum[0], Int(e_count), scaled, Int(p), terms)
+        ph_terms_body(q, g, gsum[unsafe_offset=0], Int(e_count), scaled, Int(p), terms)
 
 
 # ================================================================ the call
@@ -260,7 +260,7 @@ def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, lab
         var pw = F64P(unsafe_from_address=params)
         var sw = F64P(unsafe_from_address=std)
         for j in range(p):  # small-loop(p: the standardized coefficients)
-            beta[j] = mul(pw[j], sw[j])
+            beta[j] = mul(pw[unsafe_offset=j], sw[unsafe_offset=j])
         _ = steps.evaluate(beta, ties)
         var g_count = steps.g_count
         var abar = surv_new_w(ctx, g_count * p)
@@ -425,8 +425,8 @@ def _ph_test_on(ctx: DeviceContext, mut otime: DeviceBuffer[DType.uint64], mut o
     var so = F64P(unsafe_from_address=stat_dst)
     var po = F64P(unsafe_from_address=pval_dst)
     for j in range(p):  # small-loop(p: the statistic and p-value of each covariate)
-        so[j] = out[2 * j]
-        po[j] = out[2 * j + 1]
+        so[unsafe_offset=j] = out[2 * j]
+        po[unsafe_offset=j] = out[2 * j + 1]
     _ = len(host_sums)
     _ = g^
     _ = gsum^

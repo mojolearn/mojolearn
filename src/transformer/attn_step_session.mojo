@@ -364,7 +364,7 @@ struct AttnStepArm(Movable):
         var ctx = self.ex.ctx.copy()
         for i in range(len(self.sizes)):  # driver-loop: over the block's twenty weight pieces, one copy each
             if self.sizes[i] != 0:
-                ctx.enqueue_copy(dst_buf=self._view(self.w + self.at[i], self.sizes[i]), src_ptr=f32_ptr(src[i]))
+                ctx.enqueue_copy(dst_buf=self._view(self.w.unsafe_offset(self.at[i]), self.sizes[i]), src_ptr=f32_ptr(src[i]))
 
     def _caches_in(mut self, pk: Int, pv: Int) raises:
         """The caller's caches into the state buffer (queued), or zeros on
@@ -377,13 +377,13 @@ struct AttnStepArm(Movable):
             whole.enqueue_fill(Float32(0.0))
             return
         ctx.enqueue_copy(dst_buf=self._view(self.kv, self.cache_n), src_ptr=f32_ptr(pk))
-        ctx.enqueue_copy(dst_buf=self._view(self.kv + self.v_at, self.cache_n), src_ptr=f32_ptr(pv))
+        ctx.enqueue_copy(dst_buf=self._view(self.kv.unsafe_offset(self.v_at), self.cache_n), src_ptr=f32_ptr(pv))
 
     def _caches_out(mut self, pk: Int, pv: Int) raises:
         """Both caches into the caller's buffers (queued; the caller waits)."""
         var ctx = self.ex.ctx.copy()
         ctx.enqueue_copy(dst_ptr=f32_ptr(pk), src_buf=self._view(self.kv, self.cache_n))
-        ctx.enqueue_copy(dst_ptr=f32_ptr(pv), src_buf=self._view(self.kv + self.v_at, self.cache_n))
+        ctx.enqueue_copy(dst_ptr=f32_ptr(pv), src_buf=self._view(self.kv.unsafe_offset(self.v_at), self.cache_n))
 
     def _load(mut self, pk: Int, pv: Int, s0: Int) raises:
         """The caches and the position from the caller (queued). The op's

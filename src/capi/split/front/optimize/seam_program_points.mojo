@@ -19,7 +19,7 @@ def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
 
 def seam_program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:
     var outputs = 0
-    var addresses: List[Int] = [x, Int(UnsafePointer(to=where)), Int(UnsafePointer(to=values)), Int(UnsafePointer(to=outputs))]
+    var addresses: List[Int] = [x, Int(Pointer(to=where)), Int(Pointer(to=values)), Int(Pointer(to=outputs))]
     var ints: List[Int] = [handle, rows, d]
     _ = split_unit_seam(SPLIT_UNIT_INTEGRATE, SEAM_PROGRAM_VALUES, addresses, ints^)
     return outputs
@@ -27,6 +27,6 @@ def seam_program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, m
 
 def seam_program_over[R: AnyType](mut request: R) raises:
     """(The request's type, optimize/program_request.mojo `ProgramRequest`, is the caller's: this file names no optimize module.)"""
-    var addresses: List[Int] = [Int(UnsafePointer(to=request))]
+    var addresses: List[Int] = [Int(Pointer(to=request))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_INTEGRATE, SEAM_PROGRAM_OVER, addresses, ints^)

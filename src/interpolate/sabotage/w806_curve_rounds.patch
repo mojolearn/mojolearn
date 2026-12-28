@@ -26,9 +26,9 @@ diff --git a/interpolate/curve_cells.mojo b/interpolate/curve_cells.mojo
 --- a/interpolate/curve_cells.mojo
 +++ b/interpolate/curve_cells.mojo
 @@ -123,7 +123,7 @@
-                 jump = dadd(jump, dmul(row[c], w[a.i1 + ((q + c) % a.i4) * a.i10 + v]))
-             pull = dadd(pull, dmul(row[b], jump))
-         sum = dsub(sum, dmul(w[a.i9], pull))
+                 jump = dadd(jump, dmul(row[unsafe_offset=c], w[unsafe_offset=a.i1 + ((q + c) % a.i4) * a.i10 + v]))
+             pull = dadd(pull, dmul(row[unsafe_offset=b], jump))
+         sum = dsub(sum, dmul(w[unsafe_offset=a.i9], pull))
 -    return sum
 +    return dadd(sum, sum)  # SABOTAGE (w806-curve-rounds): twice the data
 

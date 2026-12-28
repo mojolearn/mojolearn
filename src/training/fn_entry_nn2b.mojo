@@ -201,10 +201,10 @@ def _lend_arrays(mut own: List[Int], q: FnIntPtr, mut lent: LentCall) raises:
     """The address word of each array lent on the device replaced by its hand-off word, in the entry's own copy of the
     address words: the operations read their arrays by address as before."""
     for s in range(4):  # small-loop(the request's four array slots: one bit test each)
-        if on_device(q[_Q_DTYPE + s]):
+        if on_device(q[unsafe_offset=_Q_DTYPE + s]):
             var count = 1
-            for k in range(q[9 * s]):  # small-loop(the array's axes: at most 8)
-                count *= q[9 * s + 1 + k]
+            for k in range(q[unsafe_offset=9 * s]):  # small-loop(the array's axes: at most 8)
+                count *= q[unsafe_offset=9 * s + 1 + k]
             own[s] = lent.word(own[s], count)
 
 
@@ -220,28 +220,28 @@ def _list(a: FnIntPtr, named: Bool) raises -> List[_Item]:
     """The ARRAY LIST whose table the call lends at address 8, in the caller's order (neuralops/fn_entry.mojo `_list`'s
     reading of the one table form). Not given: no items."""
     var items = List[_Item]()
-    var at = a[_A_LIST]
+    var at = a[unsafe_offset=_A_LIST]
     if at == 0:
         return items^
     var t = FnIntPtr(unsafe_from_address=at)
-    var count = t[0]
+    var count = t[unsafe_offset=0]
     var words = _LIST_WORDS_NAMED if named else _LIST_WORDS_UNNAMED
     for i in range(count):  # driver-loop: over the list's items (once per call)
         var w = 1 + i * words
         var name = String("")
-        var shape_at = t[w + 3]
+        var shape_at = t[unsafe_offset=w + 3]
         if named:
-            name = fn_text(t[w + 3], t[w + 4])
-            shape_at = t[w + 5]
+            name = fn_text(t[unsafe_offset=w + 3], t[unsafe_offset=w + 4])
+            shape_at = t[unsafe_offset=w + 5]
         var dims = List[Int]()
         if shape_at != 0:
             var sb = FnIntPtr(unsafe_from_address=shape_at)
-            var rank = sb[0]
+            var rank = sb[unsafe_offset=0]
             if rank < 0 or rank > _RANK_MAX:
                 raise Error("RuntimeError: mojolearn core: a function entry's list item has rank " + String(rank))
             for k in range(rank):  # small-loop(the item's axes: at most 8)
-                dims.append(sb[1 + k])
-        items.append(_Item(t[w], t[w + 2], name^, dims^))
+                dims.append(sb[unsafe_offset=1 + k])
+        items.append(_Item(t[unsafe_offset=w], t[unsafe_offset=w + 2], name^, dims^))
     return items^
 
 
@@ -349,11 +349,11 @@ def _linear(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, back:
         var shape = aa.dims.copy()
         shape[len(shape) - 1] = dims[1]
         var y = lent.out(r, 0, shape)
-        _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_LINEAR_FORWARD, [y, aa.address, w.address], dims, List[Float64]())
+        _ = fn_table_call(a[unsafe_offset=_A_PRIM], SAMBA_PRIM_LINEAR_FORWARD, [y, aa.address, w.address], dims, List[Float64]())
         return
     var da = lent.out(r, 0, aa.dims)
     var dw = lent.out(r, 1, kernel_weight_shape)
-    _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_LINEAR_BACKWARD, [da, dw, g.address, aa.address, w.address], dims,
+    _ = fn_table_call(a[unsafe_offset=_A_PRIM], SAMBA_PRIM_LINEAR_BACKWARD, [da, dw, g.address, aa.address, w.address], dims,
                       List[Float64]())
 
 
@@ -380,14 +380,14 @@ def _rms(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentC
     if back and w.count() < width:
         raise Error("ValueError: RMS backward weight buffer is shorter than D")
     var dims: List[Int] = [rows, width]
-    var eps: List[Float64] = [f[_F_EPS]]
+    var eps: List[Float64] = [f[unsafe_offset=_F_EPS]]
     if not back:
         var y = lent.out(r, 0, x.dims)
-        _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_RMS_NORM_FORWARD, [y, x.address, w.address], dims, eps)
+        _ = fn_table_call(a[unsafe_offset=_A_PRIM], SAMBA_PRIM_RMS_NORM_FORWARD, [y, x.address, w.address], dims, eps)
         return
     var dx = lent.out(r, 0, x.dims)
     var dw = lent.out(r, 1, [width])
-    _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_RMS_NORM_BACKWARD, [dx, dw, g.address, x.address, w.address], dims, eps)
+    _ = fn_table_call(a[unsafe_offset=_A_PRIM], SAMBA_PRIM_RMS_NORM_BACKWARD, [dx, dw, g.address, x.address, w.address], dims, eps)
 
 
 def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, back: Bool) raises:
@@ -406,21 +406,21 @@ def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall, ba
         raise Error("ValueError: mojolearn.embedding_backward: ids and dy row counts differ")
     var vocab = input.dims[0]
     if back:
-        vocab = q[_Q_VOCAB]
+        vocab = q[unsafe_offset=_Q_VOCAB]
         if vocab < 0:
             raise Error("ValueError: negative embedding vocabulary size")
     var width = input.dims[1]
     var dst = lent.out(r, 0, [vocab if back else count, width])
     var ints: List[Int] = [count, vocab, width]
-    _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_EMBEDDING_BACKWARD if back else SAMBA_PRIM_EMBEDDING_FORWARD,
+    _ = fn_table_call(a[unsafe_offset=_A_PRIM], SAMBA_PRIM_EMBEDDING_BACKWARD if back else SAMBA_PRIM_EMBEDDING_FORWARD,
                       [dst, input.address, ids.address], ints, List[Float64]())
 
 
 def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: LentCall) raises:
     """bindings/training_cross_entropy_native_door.mojo `training_cross_entropy`'s host route: loss (0: Python's
     float under 'mean' / 'sum', the (N,) float32 rows under 'none'), dlogits (1, with return_grad)."""
-    var reduction = q[_Q_REDUCTION]
-    var want_grad = q[_Q_RETURN_GRAD] != 0
+    var reduction = q[unsafe_offset=_Q_REDUCTION]
+    var want_grad = q[unsafe_offset=_Q_RETURN_GRAD] != 0
     if want_grad and reduction == 0:
         raise Error("NotImplementedError: cross_entropy reduction='none' has no backward")
     var logits = _arr(a, q, _A0)
@@ -455,10 +455,10 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
             var w_gradient = 0
             if want_grad:
                 w_gradient = lent.out(r, 1, [rows, vocab])
-            var w_divisor = q[_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
+            var w_divisor = q[unsafe_offset=_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
             var w_loss = ce_weighted_fast(
-                logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE], reduction, w_divisor,
-                f[_F_SMOOTHING], want_grad, w_rows_address, w_gradient,
+                logits.address, targets.address, weight.address, rows, vocab, q[unsafe_offset=_Q_IGNORE], reduction, w_divisor,
+                f[unsafe_offset=_F_SMOOTHING], want_grad, w_rows_address, w_gradient,
             )
             if reduction != 0:
                 var w_at = r.alloc(0, List[Int]())
@@ -473,7 +473,7 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     if weight.address != 0 and (len(weight.dims) != 1 or weight.dims[0] != vocab):
         raise Error("ValueError: cross_entropy weight must be a 1-D float32 array of " + String(vocab)
                     + " class weights, got shape " + fn_shape_text(weight.dims))
-    var num_items = q[_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
+    var num_items = q[unsafe_offset=_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
     if num_items < 0:
         raise Error("ValueError: cross_entropy num_items must be positive, got " + String(num_items))
     if num_items > 16777216:
@@ -492,9 +492,9 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
     # the body is the Session's, compiled in the unit of the sequence table this entry is lent (address 6, as
     # layer_norm's): one call of that table per cross_entropy call, the arrays by address (no copy), so this unit
     # compiles no tape (autograd/ce_classes_call.mojo ce_classes_descriptor)
-    var ce_ints: List[Int] = [rows, vocab, q[_Q_IGNORE], body_reduction, num_items, 1 if want_grad else 0]
-    var ce_floats: List[Float64] = [f[_F_SMOOTHING]]
-    _ = fn_table_call(a[_A_SEQ], SEQ_CROSS_ENTROPY,
+    var ce_ints: List[Int] = [rows, vocab, q[unsafe_offset=_Q_IGNORE], body_reduction, num_items, 1 if want_grad else 0]
+    var ce_floats: List[Float64] = [f[unsafe_offset=_F_SMOOTHING]]
+    _ = fn_table_call(a[unsafe_offset=_A_SEQ], SEQ_CROSS_ENTROPY,
                       [logits.address, targets.address, weight.address, Int(loss.unsafe_ptr()), rows_address,
                        gradient], ce_ints, ce_floats)
     if reduction != 0:
@@ -508,7 +508,7 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut l
 
 def _aligned(q: FnIntPtr, mut r: FnResult) raises:
     """The router's `microbatch_split_is_identical(tokens, accumulation_steps)` (Python's bool, a uint8 field)."""
-    var answer = microbatch_split_is_identical(q[_Q_TOKENS], q[_Q_STEPS])
+    var answer = microbatch_split_is_identical(q[unsafe_offset=_Q_TOKENS], q[unsafe_offset=_Q_STEPS])
     var at = r.alloc(0, List[Int]())
     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[] = UInt8(1) if answer else UInt8(0)
     comptime if HOST_RAN_REPORTS:
@@ -608,7 +608,7 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) r
                             + fn_shape_text(items[first].dims))
     var tokens = -1
     if fn_given(q, _Q_TOKENS_GIVEN):
-        tokens = q[_Q_TOKENS]
+        tokens = q[unsafe_offset=_Q_TOKENS]
         if tokens < 1:
             raise Error("ValueError: mojolearn.accumulate_grads: tokens must be >= 1")
     var in_addrs = List[Int](capacity=microbatches * j0)
@@ -626,21 +626,21 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) r
         out_addrs.append(lent.out(r, which, items[grid[j]].dims))
         nbytes.append(items[grid[j]].count() * 4)
     var call = OptimizerAccumulateCall(in_addrs^, nbytes^, out_addrs^, microbatches, tokens)
-    _ = fn_table_call(a[_A_OPT], OPT_NATIVE_ACCUMULATE, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
+    _ = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_ACCUMULATE, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
     _ = call.count  # read through its address above
 
 
 def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     """bindings/optimizer_public_door.mojo `door_clip`: the option refusals, the tensors checked, max_norm, the clip
     (the caller's float32 gradients scaled IN PLACE); total_norm (0), Python's float."""
-    var norm_type = f[_F_NORM_TYPE]
+    var norm_type = f[unsafe_offset=_F_NORM_TYPE]
     if norm_type != 2.0:
         raise Error("NotImplementedError: mojolearn.clip_grad_norm_: norm_type=" + schema_float_repr(norm_type)
                     + _NORM_TYPE_REFUSAL)
     # lane w642 (PyTorch alignment N4): error_if_nonfinite=False (torch's default) is served: the coefficient of a
     # non-finite norm scales the gradients (0 for an infinite norm, NaN for NaN) and the norm is returned; True
     # refuses it. One word read per call, handed to the clip
-    var refuse_nonfinite = q[_Q_NONFINITE] != 0
+    var refuse_nonfinite = q[unsafe_offset=_Q_NONFINITE] != 0
     var items = _list(a, False)
     # lane w701b: gradients in device memory (a CUDA / ROCm tensor each: the item's dtype word carries the device bit,
     # core/device_write.mojo) are clipped where they lie; one call's gradients are all on the device or all on the host
@@ -654,7 +654,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
         raise Error("TypeError: mojolearn.clip_grad_norm_: " + String(devices) + " of the " + String(len(items))
                     + " gradients are device tensors and the others host arrays; one norm is taken over all of them: "
                     + "give them all on the device or all on the host")
-    var mn = f[_F_MAX_NORM]
+    var mn = f[unsafe_offset=_F_MAX_NORM]
     if not (mn > 0.0):
         raise Error(
             "ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got " + schema_float_repr(mn)
@@ -667,7 +667,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
         addrs.append(items[i].address)
         nbytes.append(items[i].count() * 4)
     var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn), refuse_nonfinite, devices != 0)
-    _ = fn_table_call(a[_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
+    _ = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
     # lane w701b: THE PUBLISHING PASS of the scaled host gradients (core/nan_canon.mojo's one NaN word on every vendor):
     # only a non-finite norm (error_if_nonfinite=False) can leave a NaN in one, so a finite clip reads nothing; device
     # gradients were published on the device (training/estimator.mojo `identical_clip_grad_norm_device`)
@@ -678,7 +678,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     # compare-select): the gradients were left as they were, so the core writes no cast copy back into float64 grads
     # (schema "unchanged_pack" int 0; torch leaves them bit-for-bit). One compare, no pass over the data
     if call.coefficient == Float32(1.0):
-        q[_Q_GRADS_UNCHANGED] = 1
+        q[unsafe_offset=_Q_GRADS_UNCHANGED] = 1
     var at = r.alloc(0, List[Int]())
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(call.norm)
 
@@ -710,14 +710,14 @@ def _lm_head(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall) rais
     var row_denom = List[Float32](length=max(rows, 1), fill=Float32(0))
     var dims: List[Int] = [rows, vocab, width]
     var la = Int(loss.unsafe_ptr())
-    if q[_Q_RETURN_GRAD] == 0:
-        _ = fn_table_call(a[_A_OPT], OPT_NATIVE_LM_HEAD_LOSS,
+    if q[unsafe_offset=_Q_RETURN_GRAD] == 0:
+        _ = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_LM_HEAD_LOSS,
                           [la, Int(row_max.unsafe_ptr()), Int(row_denom.unsafe_ptr()), h.address, w.address,
                            targets.address], dims, List[Float64]())
     else:
         var dh = lent.out(r, 1, [rows, width])
         var dw = lent.out(r, 2, [vocab, width])
-        _ = fn_table_call(a[_A_OPT], OPT_NATIVE_LM_HEAD_TRAIN,
+        _ = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_LM_HEAD_TRAIN,
                           [la, Int(row_max.unsafe_ptr()), Int(row_denom.unsafe_ptr()), dh, dw, h.address, w.address,
                            targets.address], dims, List[Float64]())
     var at = r.alloc(0, List[Int]())
@@ -766,7 +766,7 @@ def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, mut lent: LentCall)
         total_rows += items[i].dims[0]
         ints.append(items[i].dims[0])
     addresses[0] = lent.out(r, 0, [total_rows, out_width])
-    var wrote = fn_table_call(a[_A_OPT], OPT_NATIVE_MLP_SESSIONS, addresses, ints, List[Float64]())
+    var wrote = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_MLP_SESSIONS, addresses, ints, List[Float64]())
     if wrote != total_rows * out_width:
         raise Error("RuntimeError: MLP sessions returned an invalid output count")
 
@@ -813,11 +813,11 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: 
     # `_rd_params`: the unsigned words (Python's operator.index reading). Lane nn2b2: a seed of 2**63 or more has no
     # C int64 spelling: it is lent as its decimal text (address 3, int 48 its bytes; the Generator's form), which wins
     # over the int word when given
-    var seed = q[_Q_SEED]
+    var seed = q[unsafe_offset=_Q_SEED]
     var seed_lo = 0
     var seed_hi = 0
-    if a[_A_SEED_TEXT] != 0 and q[_Q_SEED_TEXT] > 0:
-        var words = _u64_decimal(fn_text(a[_A_SEED_TEXT], q[_Q_SEED_TEXT]))
+    if a[unsafe_offset=_A_SEED_TEXT] != 0 and q[unsafe_offset=_Q_SEED_TEXT] > 0:
+        var words = _u64_decimal(fn_text(a[unsafe_offset=_A_SEED_TEXT], q[unsafe_offset=_Q_SEED_TEXT]))
         seed_lo = words[0]
         seed_hi = words[1]
     else:
@@ -825,8 +825,8 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: 
             raise Error("ValueError: seed is outside its unsigned integer range")
         seed_lo = seed & 4294967295
         seed_hi = seed >> 32
-    var stream = q[_Q_STREAM]
-    var offset = q[_Q_OFFSET]
+    var stream = q[unsafe_offset=_Q_STREAM]
+    var offset = q[unsafe_offset=_Q_OFFSET]
     if stream < 0 or stream >= _UINT32_RANGE:
         raise Error("ValueError: stream is outside its unsigned integer range")
     if offset < 0:
@@ -834,11 +834,11 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: 
     if offset > _INT64_MAX - count:
         raise Error("ValueError: offset plus element count exceeds the native Philox range")
     var ints: List[Int] = [count, offset, seed_lo, seed_hi, stream]
-    var floats: List[Float64] = [f[_F_P]]
+    var floats: List[Float64] = [f[unsafe_offset=_F_P]]
     var written = 0
     if not back:
         var y = lent.out(r, 0, first.dims)
-        written = fn_table_call(a[_A_OPT], OPT_NATIVE_RESIDUAL_DROPOUT,
+        written = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_RESIDUAL_DROPOUT,
                                 [first.address if count else 0, second.address if count else 0, y if count else 0],
                                 ints, floats)
         if written != count:
@@ -846,7 +846,7 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent: 
         return
     var dv = lent.out(r, 0, first.dims)
     var dr = lent.out(r, 1, first.dims)
-    written = fn_table_call(a[_A_OPT], OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD,
+    written = fn_table_call(a[unsafe_offset=_A_OPT], OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD,
                             [first.address if count else 0, dv if count else 0, dr if count else 0], ints, floats)
     if written != count:
         raise Error("RuntimeError: residual_dropout_backward returned incomplete gradients")
@@ -863,13 +863,13 @@ def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent
         raise Error("ValueError: layer_norm input requires at least one dimension")
     # `_width`: normalized_shape None is x's last axis, else the product of its positive values
     var d = x.dims[len(x.dims) - 1]
-    var form = q[_Q_NORM_FORM]
+    var form = q[unsafe_offset=_Q_NORM_FORM]
     if form == 1:
         d = fn_word_int(q, _Q_NORM_INT)
         if d < 1:
             raise Error("ValueError: normalized_shape must be positive")
     elif form == 2:
-        var values = fn_numbers(a[_A_NORM_SHAPE], q[_Q_NORM_COUNT])
+        var values = fn_numbers(a[unsafe_offset=_A_NORM_SHAPE], q[unsafe_offset=_Q_NORM_COUNT])
         if len(values) == 0:
             raise Error("ValueError: normalized_shape must be positive")
         d = 1
@@ -903,15 +903,15 @@ def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, mut lent
             raise Error("ValueError: layer_norm_backward: dy must have x's shape")
     var m = count // d
     var flags: List[Int] = [m, d, 1 if w.given() else 0, 1 if b.given() else 0, 1 if back else 0]
-    var floats: List[Float64] = [f[_F_EPS]]
+    var floats: List[Float64] = [f[unsafe_offset=_F_EPS]]
     if not back:
         var y = lent.out(r, 0, x.dims)
-        _ = fn_table_call(a[_A_SEQ], SEQ_LAYER_NORM, [x.address, w.address, b.address, y, 0, 0, 0, 0], flags, floats)
+        _ = fn_table_call(a[unsafe_offset=_A_SEQ], SEQ_LAYER_NORM, [x.address, w.address, b.address, y, 0, 0, 0, 0], flags, floats)
         return
     var dx = lent.out(r, 0, x.dims)
     var dw = lent.out(r, 1, [d]) if w.given() else 0
     var db = lent.out(r, 2, [d]) if b.given() else 0
-    _ = fn_table_call(a[_A_SEQ], SEQ_LAYER_NORM, [x.address, w.address, b.address, 0, g.address, dx, dw, db], flags,
+    _ = fn_table_call(a[unsafe_offset=_A_SEQ], SEQ_LAYER_NORM, [x.address, w.address, b.address, 0, g.address, dx, dw, db], flags,
                       floats)
 
 

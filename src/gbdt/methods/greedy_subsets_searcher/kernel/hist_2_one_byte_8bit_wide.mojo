@@ -132,7 +132,7 @@ def hist2_8bit_wide_kernel[
     if local_block_idx >= active_block_count:
         return
     var stat0 = Int(block_idx.z) * ns
-    var cbase = cindex + Int(cindex_base_in)
+    var cbase = cindex.unsafe_offset(Int(cindex_base_in))
 
     var smem = stack_allocation[
         HW_SMEM,
@@ -141,7 +141,7 @@ def hist2_8bit_wide_kernel[
     ]()
     var z = tid
     while z < HW_SMEM:
-        smem[z] = Int32(0)
+        smem[unsafe_offset=z] = Int32(0)
         z += H8_BLOCK
     barrier()
     var slice_base = SLICE * (tid // PER_SLICE)
@@ -155,7 +155,7 @@ def hist2_8bit_wide_kernel[
         var pos = p_offset + i
         var row = pos
         comptime if gather:
-            row = Int((indices + pos).unsafe_load[invariant=True]())
+            row = Int((indices.unsafe_offset(pos)).unsafe_load[invariant=True]())
         var u = hist2_dither(pos)
         var q = SIMD[DType.int32, ns](0)
         comptime for s in range(ns):
@@ -167,13 +167,13 @@ def hist2_8bit_wide_kernel[
                 comptime if ridx_stats:
                     sp = row
                 qs = hist2_quantize(
-                    (stats + (st * stat_line_size + sp)).unsafe_load[invariant=True](), fixed_scale, u
+                    (stats.unsafe_offset(st * stat_line_size + sp)).unsafe_load[invariant=True](), fixed_scale, u
                 )
             q[s] = qs
         comptime for c in range(fg):
             var col = gb * fg + c
             if col < columns:
-                var ci = (cbase + (bins_line_size * col + row)).unsafe_load[invariant=True]()
+                var ci = (cbase.unsafe_offset(bins_line_size * col + row)).unsafe_load[invariant=True]()
                 comptime for k in range(4):
                     # rotate the feature by lane, as the fused kernel does,
                     # to spread a warp's atomics over banks
@@ -196,10 +196,10 @@ def hist2_8bit_wide_kernel[
     comptime if SLICES > 1:
         var start = tid
         while start < SLICE:
-            var acc = smem[start]
+            var acc = smem[unsafe_offset=start]
             comptime for sl in range(1, SLICES):
-                acc += smem[start + sl * SLICE]
-            smem[start] = acc
+                acc += smem[unsafe_offset=start + sl * SLICE]
+            smem[unsafe_offset=start] = acc
             start += H8_BLOCK
         barrier()
 
@@ -237,7 +237,7 @@ def hist2_8bit_wide_kernel[
                             var st = stat0 + s
                             if st < stat_count:
                                 var qv = smem[
-                                    ((c * 256 + fold) * 4 + fid) * ns + s
+                                    unsafe_offset=((c * 256 + fold) * 4 + fid) * ns + s
                                 ]
                                 if qv != Int32(0):
                                     var dst = (

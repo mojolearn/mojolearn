@@ -36,8 +36,8 @@ def causal_sessions_mamba_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                 raise Error("causal lm sessions native ABI: null floating scalar span")
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             for i in range(nf):  # driver-loop: admitted floating scalar span
-                f.append(src[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = causal_program_operation[MAMBA_PROGRAMS_NAME](op, a, p, f)
+                f.append(src[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = causal_program_operation[MAMBA_PROGRAMS_NAME](op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -276,7 +276,7 @@ def op_ago_clip_tensor(t: Int, a: Args):
     follow the leaves). p2 the table, i0 the tensors."""
     var nt = a.i0
     var at = lamb_ti(a.p2, nt + 1 + t)
-    var s = clip_fold_tree(a.p1 + at, lamb_ti(a.p2, nt + 2 + t) - at)
+    var s = clip_fold_tree(a.p1.unsafe_offset(at), lamb_ti(a.p2, nt + 2 + t) - at)
     st(a.p1, a.i1 + t, ftz(identical_sqrt(s)))
 
 
@@ -335,7 +335,7 @@ def clip_tensors_norm[E: Exec](
     b.i3 = leaves // nt  # (as above)
     ex.launch[OP_AGO_CLIP_TENSOR](b, nt)
     var c = Args()
-    c.p0 = nodes + leaves
+    c.p0 = nodes.unsafe_offset(leaves)
     c.p1 = cell
     c.i0 = nt
     c.f0 = max_norm

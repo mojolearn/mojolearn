@@ -434,15 +434,15 @@ def mamba3_s16_qk_shared_kernel(
         if tj < l:
             vv = ftz(v.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
             dv = ftz(d_y.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
-        vs[e] = vv
-        dys[e] = dv
+        vs[unsafe_offset=e] = vv
+        dys[unsafe_offset=e] = dv
         e += M3_D_STATE
     if n < qs:
-        lrow[n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
-        lcol[n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
+        lrow[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
+        lcol[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
     if n < M3_HEADDIM:
-        vtok[n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
-        dytok[n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        vtok[unsafe_offset=n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        dytok[unsafe_offset=n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
     barrier()
     # thread n's own per-j and per-i products, formed once
     var kl = stack_allocation[M3_S16_QK_MAXQ, Scalar[DType.float32]]()
@@ -452,24 +452,24 @@ def mamba3_s16_qk_shared_kernel(
         var kv = Float32(0.0)
         if tj < l:
             kv = ftz(k.unsafe_load(((bb * l + tj) * nh + h) * M3_D_STATE + n))
-        kl[j] = ftz(identical_mul(kv, lrow[j]))
+        kl[unsafe_offset=j] = ftz(identical_mul(kv, lrow[unsafe_offset=j]))
     for i in range(inner + 1, qs):
         var ti = chunk * qs + i
         var qv = Float32(0.0)
         if ti < l:
             qv = ftz(q.unsafe_load(((bb * l + ti) * nh + h) * M3_D_STATE + n))
-        ql[i] = ftz(identical_mul(qv, lcol[i]))
+        ql[unsafe_offset=i] = ftz(identical_mul(qv, lcol[unsafe_offset=i]))
     var dq = Float32(0.0); var dk = Float32(0.0)
     for p in range(M3_HEADDIM):
-        var dy_i = dytok[p]
+        var dy_i = dytok[unsafe_offset=p]
         for j in range(inner):
             var tj = chunk * qs + j
             if tj < l:
-                dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(kl[j], vs[j * M3_HEADDIM + p])), dq))
+                dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(kl[unsafe_offset=j], vs[unsafe_offset=j * M3_HEADDIM + p])), dq))
         for i in range(inner + 1, qs):
             var ti = chunk * qs + i
             if ti < l:
-                dk = ftz(identical_mul_add(dys[i * M3_HEADDIM + p], ftz(identical_mul(ql[i], vtok[p])), dk))
+                dk = ftz(identical_mul_add(dys[unsafe_offset=i * M3_HEADDIM + p], ftz(identical_mul(ql[unsafe_offset=i], vtok[unsafe_offset=p])), dk))
     d_q.unsafe_store(rowh * M3_D_STATE + n, dq)
     d_k.unsafe_store(rowh * M3_D_STATE + n, dk)
 
@@ -601,30 +601,30 @@ def mamba3_s16_qk_regs2_kernel(
         if tj < l:
             vv = ftz(v.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
             dv = ftz(d_y.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
-        vs[p * M3_S16_QK_STRIDE + j] = vv
-        dys[p * M3_S16_QK_STRIDE + j] = dv
+        vs[unsafe_offset=p * M3_S16_QK_STRIDE + j] = vv
+        dys[unsafe_offset=p * M3_S16_QK_STRIDE + j] = dv
         e += M3_D_STATE
     if n < qs:
-        lrow[n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
-        lcol[n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
+        lrow[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
+        lcol[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
     if n < M3_HEADDIM:
-        vtok[n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
-        dytok[n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        vtok[unsafe_offset=n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        dytok[unsafe_offset=n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
     barrier()
     var kq = Array[Float32, M3_S16_QK_MAXQ](fill=Float32(0))
     comptime for j in range(M3_S16_QK_MAXQ):
         if j < inner:
             var kv = ftz(k.unsafe_load(((bb * l + chunk * qs + j) * nh + h) * M3_D_STATE + n))
-            kq[j] = ftz(identical_mul(kv, lrow[j]))
+            kq[j] = ftz(identical_mul(kv, lrow[unsafe_offset=j]))
         elif j > inner and j < qs:
             var qv = Float32(0.0)
             if chunk * qs + j < l:
                 qv = ftz(q.unsafe_load(((bb * l + chunk * qs + j) * nh + h) * M3_D_STATE + n))
-            kq[j] = ftz(identical_mul(qv, lcol[j]))
+            kq[j] = ftz(identical_mul(qv, lcol[unsafe_offset=j]))
     var dq = Float32(0.0); var dk = Float32(0.0)
     for p in range(M3_HEADDIM):
-        var dy_i = dytok[p]
-        var vt = vtok[p]
+        var dy_i = dytok[unsafe_offset=p]
+        var vt = vtok[unsafe_offset=p]
         var prow = p * M3_S16_QK_STRIDE
         comptime for j4 in range(0, M3_S16_QK_MAXQ, 4):
             if j4 < inner:
@@ -681,15 +681,15 @@ def mamba3_s16_qk_regs_kernel(
         if tj < l:
             vv = ftz(v.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
             dv = ftz(d_y.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
-        vs[e] = vv
-        dys[e] = dv
+        vs[unsafe_offset=e] = vv
+        dys[unsafe_offset=e] = dv
         e += M3_D_STATE
     if n < qs:
-        lrow[n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
-        lcol[n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
+        lrow[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
+        lcol[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
     if n < M3_HEADDIM:
-        vtok[n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
-        dytok[n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        vtok[unsafe_offset=n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        dytok[unsafe_offset=n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
     barrier()
     var kl = Array[Float32, M3_S16_QK_MAXQ](fill=Float32(0))
     var ql = Array[Float32, M3_S16_QK_MAXQ](fill=Float32(0))
@@ -699,25 +699,25 @@ def mamba3_s16_qk_regs_kernel(
             var kv = Float32(0.0)
             if tj < l:
                 kv = ftz(k.unsafe_load(((bb * l + tj) * nh + h) * M3_D_STATE + n))
-            kl[j] = ftz(identical_mul(kv, lrow[j]))
+            kl[j] = ftz(identical_mul(kv, lrow[unsafe_offset=j]))
         elif j > inner and j < qs:
             var ti = chunk * qs + j
             var qv = Float32(0.0)
             if ti < l:
                 qv = ftz(q.unsafe_load(((bb * l + ti) * nh + h) * M3_D_STATE + n))
-            ql[j] = ftz(identical_mul(qv, lcol[j]))
+            ql[j] = ftz(identical_mul(qv, lcol[unsafe_offset=j]))
     var dq = Float32(0.0); var dk = Float32(0.0)
     for p in range(M3_HEADDIM):
-        var dy_i = dytok[p]
-        var vt = vtok[p]
+        var dy_i = dytok[unsafe_offset=p]
+        var vt = vtok[unsafe_offset=p]
         comptime for j in range(M3_S16_QK_MAXQ):
             if j < inner:
                 if chunk * qs + j < l:
-                    dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(kl[j], vs[j * M3_HEADDIM + p])), dq))
+                    dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(kl[j], vs[unsafe_offset=j * M3_HEADDIM + p])), dq))
         comptime for i in range(M3_S16_QK_MAXQ):
             if i > inner and i < qs:
                 if chunk * qs + i < l:
-                    dk = ftz(identical_mul_add(dys[i * M3_HEADDIM + p], ftz(identical_mul(ql[i], vt)), dk))
+                    dk = ftz(identical_mul_add(dys[unsafe_offset=i * M3_HEADDIM + p], ftz(identical_mul(ql[i], vt)), dk))
     d_q.unsafe_store(rowh * M3_D_STATE + n, dq)
     d_k.unsafe_store(rowh * M3_D_STATE + n, dk)
 
@@ -776,11 +776,11 @@ def mamba3_s16_qk_regs2h_kernel(
     var nc = (l + qs - 1) // qs
     var lbase = ((bb * nc + chunk) * nh + h) * qs * qs
     if n < qs:
-        lrow[n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
-        lcol[n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
+        lrow[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
+        lcol[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
     if n < M3_HEADDIM:
-        vtok[n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
-        dytok[n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        vtok[unsafe_offset=n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        dytok[unsafe_offset=n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
     var kq = Array[Float32, M3_S16_QK_MAXQ](fill=Float32(0))
     var dq = Float32(0.0); var dk = Float32(0.0)
     for half in range(2):
@@ -797,23 +797,23 @@ def mamba3_s16_qk_regs2h_kernel(
             if tj < l:
                 vv = ftz(v.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p0 + pp))
                 dv = ftz(d_y.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p0 + pp))
-            vs[pp * M3_S16_QK_STRIDE + j] = vv
-            dys[pp * M3_S16_QK_STRIDE + j] = dv
+            vs[unsafe_offset=pp * M3_S16_QK_STRIDE + j] = vv
+            dys[unsafe_offset=pp * M3_S16_QK_STRIDE + j] = dv
             e += M3_D_STATE
         barrier()
         if half == 0:
             comptime for j in range(M3_S16_QK_MAXQ):
                 if j < inner:
                     var kv = ftz(k.unsafe_load(((bb * l + chunk * qs + j) * nh + h) * M3_D_STATE + n))
-                    kq[j] = ftz(identical_mul(kv, lrow[j]))
+                    kq[j] = ftz(identical_mul(kv, lrow[unsafe_offset=j]))
                 elif j > inner and j < qs:
                     var qv = Float32(0.0)
                     if chunk * qs + j < l:
                         qv = ftz(q.unsafe_load(((bb * l + chunk * qs + j) * nh + h) * M3_D_STATE + n))
-                    kq[j] = ftz(identical_mul(qv, lcol[j]))
+                    kq[j] = ftz(identical_mul(qv, lcol[unsafe_offset=j]))
         for pp in range(M3_S16_QK_PH):
-            var dy_i = dytok[p0 + pp]
-            var vt = vtok[p0 + pp]
+            var dy_i = dytok[unsafe_offset=p0 + pp]
+            var vt = vtok[unsafe_offset=p0 + pp]
             var prow = pp * M3_S16_QK_STRIDE
             comptime for j4 in range(0, M3_S16_QK_MAXQ, 4):
                 if j4 < inner:
@@ -861,11 +861,11 @@ def mamba3_s16_qk_regsh_kernel(
     var nc = (l + qs - 1) // qs
     var lbase = ((bb * nc + chunk) * nh + h) * qs * qs
     if n < qs:
-        lrow[n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
-        lcol[n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
+        lrow[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + inner * qs + n))
+        lcol[unsafe_offset=n] = ftz(seg_l.unsafe_load(lbase + n * qs + inner))
     if n < M3_HEADDIM:
-        vtok[n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
-        dytok[n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        vtok[unsafe_offset=n] = ftz(v.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
+        dytok[unsafe_offset=n] = ftz(d_y.unsafe_load(((bb * l + token) * nh + h) * M3_HEADDIM + n))
     var kl = Array[Float32, M3_S16_QK_MAXQ](fill=Float32(0))
     var ql = Array[Float32, M3_S16_QK_MAXQ](fill=Float32(0))
     var dq = Float32(0.0); var dk = Float32(0.0)
@@ -883,8 +883,8 @@ def mamba3_s16_qk_regsh_kernel(
             if tj < l:
                 vv = ftz(v.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p0 + pp))
                 dv = ftz(d_y.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p0 + pp))
-            vs[e] = vv
-            dys[e] = dv
+            vs[unsafe_offset=e] = vv
+            dys[unsafe_offset=e] = dv
             e += M3_D_STATE
         barrier()
         if half == 0:
@@ -894,24 +894,24 @@ def mamba3_s16_qk_regsh_kernel(
                     var kv = Float32(0.0)
                     if tj < l:
                         kv = ftz(k.unsafe_load(((bb * l + tj) * nh + h) * M3_D_STATE + n))
-                    kl[j] = ftz(identical_mul(kv, lrow[j]))
+                    kl[j] = ftz(identical_mul(kv, lrow[unsafe_offset=j]))
                 elif j > inner and j < qs:
                     var ti = chunk * qs + j
                     var qv = Float32(0.0)
                     if ti < l:
                         qv = ftz(q.unsafe_load(((bb * l + ti) * nh + h) * M3_D_STATE + n))
-                    ql[j] = ftz(identical_mul(qv, lcol[j]))
+                    ql[j] = ftz(identical_mul(qv, lcol[unsafe_offset=j]))
         for pp in range(M3_S16_QK_PH):
-            var dy_i = dytok[p0 + pp]
-            var vt = vtok[p0 + pp]
+            var dy_i = dytok[unsafe_offset=p0 + pp]
+            var vt = vtok[unsafe_offset=p0 + pp]
             comptime for j in range(M3_S16_QK_MAXQ):
                 if j < inner:
                     if chunk * qs + j < l:
-                        dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(kl[j], vs[j * M3_S16_QK_PH + pp])), dq))
+                        dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(kl[j], vs[unsafe_offset=j * M3_S16_QK_PH + pp])), dq))
             comptime for i in range(M3_S16_QK_MAXQ):
                 if i > inner and i < qs:
                     if chunk * qs + i < l:
-                        dk = ftz(identical_mul_add(dys[i * M3_S16_QK_PH + pp], ftz(identical_mul(ql[i], vt)), dk))
+                        dk = ftz(identical_mul_add(dys[unsafe_offset=i * M3_S16_QK_PH + pp], ftz(identical_mul(ql[i], vt)), dk))
     d_q.unsafe_store(rowh * M3_D_STATE + n, dq)
     d_k.unsafe_store(rowh * M3_D_STATE + n, dk)
 
@@ -952,21 +952,21 @@ def mamba3_s16_qk_smem48_kernel(
         var vv = Float32(0.0)
         if tj < l:
             vv = ftz(v.unsafe_load(((bb * l + tj) * nh + h) * M3_HEADDIM + p))
-        page[e] = vv
+        page[unsafe_offset=e] = vv
         e += M3_D_STATE
     for j in range(inner):
         var tj = chunk * qs + j
         var kv = Float32(0.0)
         if tj < l:
             kv = ftz(k.unsafe_load(((bb * l + tj) * nh + h) * M3_D_STATE + n))
-        prod[j * M3_D_STATE + n] = ftz(identical_mul(kv, ftz(seg_l.unsafe_load(lbase + inner * qs + j))))
+        prod[unsafe_offset=j * M3_D_STATE + n] = ftz(identical_mul(kv, ftz(seg_l.unsafe_load(lbase + inner * qs + j))))
     barrier()
     var dq = Float32(0.0)
     for p in range(M3_HEADDIM):
         var dy_i = ftz(d_y.unsafe_load(tokbase + p))
         for j in range(inner):
             if chunk * qs + j < l:
-                dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(prod[j * M3_D_STATE + n], page[j * M3_HEADDIM + p])), dq))
+                dq = ftz(identical_mul_add(dy_i, ftz(identical_mul(prod[unsafe_offset=j * M3_D_STATE + n], page[unsafe_offset=j * M3_HEADDIM + p])), dq))
     d_q.unsafe_store(rowh * M3_D_STATE + n, dq)
     barrier()
     # phase 2: the d_y page and thread n's ql[i] for i > inner
@@ -978,21 +978,21 @@ def mamba3_s16_qk_smem48_kernel(
         var dv = Float32(0.0)
         if ti < l:
             dv = ftz(d_y.unsafe_load(((bb * l + ti) * nh + h) * M3_HEADDIM + p))
-        page[e] = dv
+        page[unsafe_offset=e] = dv
         e += M3_D_STATE
     for i in range(inner + 1, qs):
         var ti = chunk * qs + i
         var qv = Float32(0.0)
         if ti < l:
             qv = ftz(q.unsafe_load(((bb * l + ti) * nh + h) * M3_D_STATE + n))
-        prod[i * M3_D_STATE + n] = ftz(identical_mul(qv, ftz(seg_l.unsafe_load(lbase + i * qs + inner))))
+        prod[unsafe_offset=i * M3_D_STATE + n] = ftz(identical_mul(qv, ftz(seg_l.unsafe_load(lbase + i * qs + inner))))
     barrier()
     var dk = Float32(0.0)
     for p in range(M3_HEADDIM):
         var vt = ftz(v.unsafe_load(tokbase + p))
         for i in range(inner + 1, qs):
             if chunk * qs + i < l:
-                dk = ftz(identical_mul_add(page[i * M3_HEADDIM + p], ftz(identical_mul(prod[i * M3_D_STATE + n], vt)), dk))
+                dk = ftz(identical_mul_add(page[unsafe_offset=i * M3_HEADDIM + p], ftz(identical_mul(prod[unsafe_offset=i * M3_D_STATE + n], vt)), dk))
     d_k.unsafe_store(rowh * M3_D_STATE + n, dk)
 
 
@@ -1099,14 +1099,14 @@ def mamba3_s16_v_shared_kernel(
             for n in range(M3_D_STATE):
                 dot = ftz(identical_mul_add(ftz(q.unsafe_load(((bb*l+ti)*nh+h)*M3_D_STATE+n)), ftz(k.unsafe_load(((bb*l+token)*nh+h)*M3_D_STATE+n)), dot))
             var lv = ftz(seg_l.unsafe_load((((bb*((l+qs-1)//qs)+chunk)*nh+h)*qs+i)*qs+inner))
-            dl[i] = ftz(identical_mul(dot, lv))
+            dl[unsafe_offset=i] = ftz(identical_mul(dot, lv))
         i += M3_HEADDIM
     barrier()
     var dv = Float32(0.0)
     for i2 in range(inner + 1, qs):
         var ti2 = chunk * qs + i2
         if ti2 < l:
-            dv = ftz(identical_mul_add(ftz(d_y.unsafe_load(((bb*l+ti2)*nh+h)*M3_HEADDIM+p)), dl[i2], dv))
+            dv = ftz(identical_mul_add(ftz(d_y.unsafe_load(((bb*l+ti2)*nh+h)*M3_HEADDIM+p)), dl[unsafe_offset=i2], dv))
     d_v.unsafe_store(rowh * M3_HEADDIM + p, dv)
 
 
@@ -2639,48 +2639,48 @@ def mamba3_s17_operands_shared_kernel(
     var dcidx=((bb*nh+h)*nc+c)*qs+inner;var ev=ftz(identical_exp(ftz(dacs.unsafe_load(dcidx))))
     var last=ftz(dacs.unsafe_load(((bb*nh+h)*nc+c)*qs+(qs-1)));var dec=ftz(identical_exp(ftz(last-ftz(dacs.unsafe_load(dcidx)))))
     # staging: the row's four vectors and the carried state tile [p][n]
-    qs_[n]=ftz(q.unsafe_load(th*M3_D_STATE+n))
-    ks[n]=ftz(k.unsafe_load(th*M3_D_STATE+n))
+    qs_[unsafe_offset=n]=ftz(q.unsafe_load(th*M3_D_STATE+n))
+    ks[unsafe_offset=n]=ftz(k.unsafe_load(th*M3_D_STATE+n))
     if n<M3_HEADDIM:
-        dys[n]=ftz(d_y.unsafe_load(th*M3_HEADDIM+n))
-        vs[n]=ftz(v.unsafe_load(th*M3_HEADDIM+n))
+        dys[unsafe_offset=n]=ftz(d_y.unsafe_load(th*M3_HEADDIM+n))
+        vs[unsafe_offset=n]=ftz(v.unsafe_load(th*M3_HEADDIM+n))
     var cbase=(((bb*nc+c+1)*nh+h)*M3_HEADDIM)*M3_D_STATE
     for p in range(M3_HEADDIM):
         var carry=Float32(0.0)
         if c+1<nc:carry=ftz(d_states.unsafe_load(cbase+p*M3_D_STATE+n))
-        carry_s[p*M3_S17_CARRY_STRIDE+n]=carry
+        carry_s[unsafe_offset=p*M3_S17_CARRY_STRIDE+n]=carry
     barrier()
     # pass A: d_q_read[n] over p, then thread 0's read_scalar over n
     var sbase=(((bb*nc+c)*nh+h)*M3_HEADDIM)*M3_D_STATE
     var dq=Float32(0.0)
     for p in range(M3_HEADDIM):
         var hs=ftz(states.unsafe_load(sbase+p*M3_D_STATE+n))
-        dq=ftz(identical_mul_add(dys[p],hs,dq))
+        dq=ftz(identical_mul_add(dys[unsafe_offset=p],hs,dq))
     d_q_read.unsafe_store(th*M3_D_STATE+n,ftz(identical_mul(dq,ev)))
-    dqs[n]=dq
+    dqs[unsafe_offset=n]=dq
     # pass B: d_k_rec[n] over p
     var dk=Float32(0.0)
     for p in range(M3_HEADDIM):
-        dk=ftz(identical_mul_add(carry_s[p*M3_S17_CARRY_STRIDE+n],vs[p],dk))
+        dk=ftz(identical_mul_add(carry_s[unsafe_offset=p*M3_S17_CARRY_STRIDE+n],vs[unsafe_offset=p],dk))
     d_k_rec.unsafe_store(th*M3_D_STATE+n,ftz(identical_mul(dk,dec)))
     # pass C: d_v_rec[p] over n (threads p < HEADDIM)
     if n<M3_HEADDIM:
         var p=n
         var dv=Float32(0.0)
         for nn in range(M3_D_STATE):
-            dv=ftz(identical_mul_add(carry_s[p*M3_S17_CARRY_STRIDE+nn],ks[nn],dv))
+            dv=ftz(identical_mul_add(carry_s[unsafe_offset=p*M3_S17_CARRY_STRIDE+nn],ks[unsafe_offset=nn],dv))
         var outv=ftz(identical_mul(dv,dec))
         d_v_rec.unsafe_store(th*M3_HEADDIM+p,outv)
-        dvs[p]=outv
+        dvs[unsafe_offset=p]=outv
     barrier()
     if n==0:
         var read_scalar=Float32(0.0)
         for nn in range(M3_D_STATE):
-            read_scalar=ftz(identical_mul_add(qs_[nn],dqs[nn],read_scalar))
+            read_scalar=ftz(identical_mul_add(qs_[unsafe_offset=nn],dqs[unsafe_offset=nn],read_scalar))
         d_dacs_read.unsafe_store(th,ftz(identical_mul(read_scalar,ev)))
         var rec_scalar=Float32(0.0)
         for p in range(M3_HEADDIM):
-            rec_scalar=ftz(identical_mul_add(dvs[p],vs[p],rec_scalar))
+            rec_scalar=ftz(identical_mul_add(dvs[unsafe_offset=p],vs[unsafe_offset=p],rec_scalar))
         d_dacs_rec.unsafe_store(th,ftz(-rec_scalar))
 
 
@@ -2730,11 +2730,11 @@ def mamba3_s17_operands_half_kernel(
     var dcidx=((bb*nh+h)*nc+c)*qs+inner;var ev=ftz(identical_exp(ftz(dacs.unsafe_load(dcidx))))
     var last=ftz(dacs.unsafe_load(((bb*nh+h)*nc+c)*qs+(qs-1)));var dec=ftz(identical_exp(ftz(last-ftz(dacs.unsafe_load(dcidx)))))
     # staging: the row's four vectors; the carried tile comes in two halves
-    qs_[n]=ftz(q.unsafe_load(th*M3_D_STATE+n))
-    ks[n]=ftz(k.unsafe_load(th*M3_D_STATE+n))
+    qs_[unsafe_offset=n]=ftz(q.unsafe_load(th*M3_D_STATE+n))
+    ks[unsafe_offset=n]=ftz(k.unsafe_load(th*M3_D_STATE+n))
     if n<M3_HEADDIM:
-        dys[n]=ftz(d_y.unsafe_load(th*M3_HEADDIM+n))
-        vs[n]=ftz(v.unsafe_load(th*M3_HEADDIM+n))
+        dys[unsafe_offset=n]=ftz(d_y.unsafe_load(th*M3_HEADDIM+n))
+        vs[unsafe_offset=n]=ftz(v.unsafe_load(th*M3_HEADDIM+n))
     var cbase=(((bb*nc+c+1)*nh+h)*M3_HEADDIM)*M3_D_STATE
     var sbase=(((bb*nc+c)*nh+h)*M3_HEADDIM)*M3_D_STATE
     var dk=Float32(0.0)
@@ -2744,38 +2744,38 @@ def mamba3_s17_operands_half_kernel(
         for pp in range(M3_S17_PH):
             var carry=Float32(0.0)
             if c+1<nc:carry=ftz(d_states.unsafe_load(cbase+(p0+pp)*M3_D_STATE+n))
-            carry_s[pp*M3_S17_CARRY_STRIDE+n]=carry
+            carry_s[unsafe_offset=pp*M3_S17_CARRY_STRIDE+n]=carry
         barrier()
         if half==0:
             # pass A: d_q_read[n] over p (the chunk state from device memory)
             var dq=Float32(0.0)
             for p in range(M3_HEADDIM):
                 var hs=ftz(states.unsafe_load(sbase+p*M3_D_STATE+n))
-                dq=ftz(identical_mul_add(dys[p],hs,dq))
+                dq=ftz(identical_mul_add(dys[unsafe_offset=p],hs,dq))
             d_q_read.unsafe_store(th*M3_D_STATE+n,ftz(identical_mul(dq,ev)))
-            dqs[n]=dq
+            dqs[unsafe_offset=n]=dq
         # pass B: d_k_rec[n] over this half's p rows, the one chain continued
         for pp in range(M3_S17_PH):
-            dk=ftz(identical_mul_add(carry_s[pp*M3_S17_CARRY_STRIDE+n],vs[p0+pp],dk))
+            dk=ftz(identical_mul_add(carry_s[unsafe_offset=pp*M3_S17_CARRY_STRIDE+n],vs[unsafe_offset=p0+pp],dk))
         # pass C: d_v_rec[p] over n for the p rows this half holds
         if n>=p0 and n<p0+M3_S17_PH:
             var p=n
             var dv=Float32(0.0)
             for nn in range(M3_D_STATE):
-                dv=ftz(identical_mul_add(carry_s[(p-p0)*M3_S17_CARRY_STRIDE+nn],ks[nn],dv))
+                dv=ftz(identical_mul_add(carry_s[unsafe_offset=(p-p0)*M3_S17_CARRY_STRIDE+nn],ks[unsafe_offset=nn],dv))
             var outv=ftz(identical_mul(dv,dec))
             d_v_rec.unsafe_store(th*M3_HEADDIM+p,outv)
-            dvs[p]=outv
+            dvs[unsafe_offset=p]=outv
     d_k_rec.unsafe_store(th*M3_D_STATE+n,ftz(identical_mul(dk,dec)))
     barrier()
     if n==0:
         var read_scalar=Float32(0.0)
         for nn in range(M3_D_STATE):
-            read_scalar=ftz(identical_mul_add(qs_[nn],dqs[nn],read_scalar))
+            read_scalar=ftz(identical_mul_add(qs_[unsafe_offset=nn],dqs[unsafe_offset=nn],read_scalar))
         d_dacs_read.unsafe_store(th,ftz(identical_mul(read_scalar,ev)))
         var rec_scalar=Float32(0.0)
         for p in range(M3_HEADDIM):
-            rec_scalar=ftz(identical_mul_add(dvs[p],vs[p],rec_scalar))
+            rec_scalar=ftz(identical_mul_add(dvs[unsafe_offset=p],vs[unsafe_offset=p],rec_scalar))
         d_dacs_rec.unsafe_store(th,ftz(-rec_scalar))
 
 
@@ -2811,12 +2811,12 @@ def mamba3_s17_tail_tree_kernel(
     var token=c*qs+qs-1
     if token>l-1:token=l-1
     var th=(bb*l+token)*nh+h
-    red[n]=_m3_s17_tail_lane(k,v,dacs,states,d_states,bb,c,h,n,l,nh,qs,nc)
+    red[unsafe_offset=n]=_m3_s17_tail_lane(k,v,dacs,states,d_states,bb,c,h,n,l,nh,qs,nc)
     barrier()
     if n==0:
         var lanes=Array[Float32,M3_D_STATE](fill=Float32(0))
         for i in range(M3_D_STATE):
-            lanes[i]=red[i]
+            lanes[i]=red[unsafe_offset=i]
         d_dacs_rec.unsafe_store(th,ftz(d_dacs_rec.unsafe_load(th)+_m3_s17_tail_tree(lanes)))
 
 

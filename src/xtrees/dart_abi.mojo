@@ -76,19 +76,19 @@ def xd_need(c: XtCall, n_addrs: Int, n_params: Int, who: String) raises:
 
 
 def xd_addr(c: XtCall, k: Int) -> Int:
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.addrs)[k]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.addrs)[unsafe_offset=k]
 
 
 def xd_int(c: XtCall, k: Int) raises -> Int:
-    if c.bad and (MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c.bad)[k] & 1):
+    if c.bad and (MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c.bad)[unsafe_offset=k] & 1):
         raise Error("x_trees dart: parameter " + String(k) + " is not an integer")
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.ints)[k]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.ints)[unsafe_offset=k]
 
 
 def xd_float(c: XtCall, k: Int) raises -> Float64:
-    if c.bad and (MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c.bad)[k] & 2):
+    if c.bad and (MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c.bad)[unsafe_offset=k] & 2):
         raise Error("x_trees dart: parameter " + String(k) + " is not a number")
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.floats)[k]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.floats)[unsafe_offset=k]
 
 
 def xd_words(address: Int, count: Int, who: String) raises -> List[Int]:
@@ -98,7 +98,7 @@ def xd_words(address: Int, count: Int, who: String) raises -> List[Int]:
     var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
     var out = List[Int](capacity=count)
     for j in range(count):  # driver-loop: over the T trees' address words (model structure)
-        out.append(src[j])
+        out.append(src[unsafe_offset=j])
     return out^
 
 
@@ -109,5 +109,5 @@ def xd_f64(address: Int, count: Int, who: String) raises -> List[Float64]:
     var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     var out = List[Float64](capacity=count)
     for j in range(count):  # driver-loop: over the T tree coefficients or k class starts (model structure)
-        out.append(src[j])
+        out.append(src[unsafe_offset=j])
     return out^

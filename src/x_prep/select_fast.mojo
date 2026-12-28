@@ -140,7 +140,7 @@ def select_scratch_words(op: Int, n: Int, d: Int, K: Int, has_fcls: Bool) -> Int
 def sel_sum_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, P: Int32, nct: Int32):
     """Level 1 of f_regression's pass 1: the sums of the virtual columns
     0 .. d (column d is Y) over row tile b, into w[P + b*(d+1) + c]."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var dd = Int(d)
     var wd = dd + 1
     var nn = Int(n)
@@ -158,48 +158,48 @@ def sel_sum_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, P: In
             var i = r0 + j * RL
             if i < nn:
                 if c == dd:
-                    acc = add(acc, f[Int(Y) + i])
+                    acc = add(acc, f[unsafe_offset=Int(Y) + i])
                 else:
-                    acc = add(acc, f[Int(X) + i * dd + c])
+                    acc = add(acc, f[unsafe_offset=Int(X) + i * dd + c])
     var sh = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh[tid] = acc
+    sh[unsafe_offset=tid] = acc
     barrier()
     var s = RL // 2
     while s >= 1:
         if rl < s:
-            sh[tid] = add(sh[tid], sh[tid + s * CT])
+            sh[unsafe_offset=tid] = add(sh[unsafe_offset=tid], sh[unsafe_offset=tid + s * CT])
         barrier()
         s //= 2
     if rl == 0 and c <= dd:
-        w[Int(P) + b * wd + c] = sh[tid]
+        w[unsafe_offset=Int(P) + b * wd + c] = sh[unsafe_offset=tid]
 
 
 def sel_fold_kernel(wu: RUP, P: Int32, nb: Int32, wd: Int32, O: Int32, n: Int32):
     """Level 2: the nb row-tile partials of virtual column block_idx.x (row
     stride wd) folded by the tree into w[O + c], over n when n > 0 (a
     mean)."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var c = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var wdd = Int(wd)
     var acc = Float32(0)
     for b in range(tid, Int(nb), TPB):
-        acc = add(acc, w[Int(P) + b * wdd + c])
+        acc = add(acc, w[unsafe_offset=Int(P) + b * wdd + c])
     var sh = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh[tid] = acc
+    sh[unsafe_offset=tid] = acc
     barrier()
     var s = TPB // 2
     while s >= 1:
         if tid < s:
-            sh[tid] = add(sh[tid], sh[tid + s])
+            sh[unsafe_offset=tid] = add(sh[unsafe_offset=tid], sh[unsafe_offset=tid + s])
         barrier()
         s //= 2
     if tid == 0:
-        var v = sh[0]
+        var v = sh[unsafe_offset=0]
         var nn = Int(n)
         if nn > 0:
             v = div(v, Float32(nn))
-        w[Int(O) + c] = v
+        w[unsafe_offset=Int(O) + c] = v
 
 
 def sel_cross_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, M: Int32, center: Int32, P2: Int32,
@@ -209,7 +209,7 @@ def sel_cross_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, M: 
     sum (x - mx)(y - my) into w[P2 + b*(d+1) + c] and the centred square
     sum sum (x - mx)^2 into w[P2 + nb*(d+1) + b*(d+1) + c] (the means at
     w[M + c], zero when center == 0); nb = grid / nct."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var dd = Int(d)
     var wd = dd + 1
     var nn = Int(n)
@@ -227,33 +227,33 @@ def sel_cross_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, M: 
         var mx = Float32(0)
         var my = Float32(0)
         if Int(center) != 0:
-            mx = w[Int(M) + c]
-            my = w[Int(M) + dd]
+            mx = w[unsafe_offset=Int(M) + c]
+            my = w[unsafe_offset=Int(M) + dd]
         var r0 = b * RT + rl
         for j in range(RPT):
             var i = r0 + j * RL
             if i < nn:
-                var ey = sub(f[Int(Y) + i], my)
+                var ey = sub(f[unsafe_offset=Int(Y) + i], my)
                 var ex = ey
                 if c < dd:
-                    ex = sub(f[Int(X) + i * dd + c], mx)
+                    ex = sub(f[unsafe_offset=Int(X) + i * dd + c], mx)
                 sxy = add(sxy, mul(ex, ey))
                 sxx = add(sxx, mul(ex, ex))
     var sh_xy = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
     var sh_xx = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh_xy[tid] = sxy
-    sh_xx[tid] = sxx
+    sh_xy[unsafe_offset=tid] = sxy
+    sh_xx[unsafe_offset=tid] = sxx
     barrier()
     var s = RL // 2
     while s >= 1:
         if rl < s:
-            sh_xy[tid] = add(sh_xy[tid], sh_xy[tid + s * CT])
-            sh_xx[tid] = add(sh_xx[tid], sh_xx[tid + s * CT])
+            sh_xy[unsafe_offset=tid] = add(sh_xy[unsafe_offset=tid], sh_xy[unsafe_offset=tid + s * CT])
+            sh_xx[unsafe_offset=tid] = add(sh_xx[unsafe_offset=tid], sh_xx[unsafe_offset=tid + s * CT])
         barrier()
         s //= 2
     if rl == 0 and c <= dd:
-        w[Int(P2) + b * wd + c] = sh_xy[tid]
-        w[Int(P2) + nb * wd + b * wd + c] = sh_xx[tid]
+        w[unsafe_offset=Int(P2) + b * wd + c] = sh_xy[unsafe_offset=tid]
+        w[unsafe_offset=Int(P2) + nb * wd + b * wd + c] = sh_xx[unsafe_offset=tid]
 
 
 def sel_freg_score_kernel(f: FP, wu: RUP, P2: Int32, nb: Int32, d: Int32, n: Int32, center: Int32, SC: Int32,
@@ -262,7 +262,7 @@ def sel_freg_score_kernel(f: FP, wu: RUP, P2: Int32, nb: Int32, d: Int32, n: Int
     partials and y's square partials (virtual column d) folded by the
     tree, then `f_regression_unit`'s tail: r, F and p (the force_finite
     words when ff != 0) into the arena."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var c = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var dd = Int(d)
@@ -273,28 +273,28 @@ def sel_freg_score_kernel(f: FP, wu: RUP, P2: Int32, nb: Int32, d: Int32, n: Int
     var syy = Float32(0)
     for b in range(tid, nbb, TPB):
         var at = Int(P2) + b * wd
-        sxy = add(sxy, w[at + c])
-        sxx = add(sxx, w[at + nbb * wd + c])
-        syy = add(syy, w[at + nbb * wd + dd])
+        sxy = add(sxy, w[unsafe_offset=at + c])
+        sxx = add(sxx, w[unsafe_offset=at + nbb * wd + c])
+        syy = add(syy, w[unsafe_offset=at + nbb * wd + dd])
     var sh_xy = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
     var sh_xx = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
     var sh_yy = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh_xy[tid] = sxy
-    sh_xx[tid] = sxx
-    sh_yy[tid] = syy
+    sh_xy[unsafe_offset=tid] = sxy
+    sh_xx[unsafe_offset=tid] = sxx
+    sh_yy[unsafe_offset=tid] = syy
     barrier()
     var s = TPB // 2
     while s >= 1:
         if tid < s:
-            sh_xy[tid] = add(sh_xy[tid], sh_xy[tid + s])
-            sh_xx[tid] = add(sh_xx[tid], sh_xx[tid + s])
-            sh_yy[tid] = add(sh_yy[tid], sh_yy[tid + s])
+            sh_xy[unsafe_offset=tid] = add(sh_xy[unsafe_offset=tid], sh_xy[unsafe_offset=tid + s])
+            sh_xx[unsafe_offset=tid] = add(sh_xx[unsafe_offset=tid], sh_xx[unsafe_offset=tid + s])
+            sh_yy[unsafe_offset=tid] = add(sh_yy[unsafe_offset=tid], sh_yy[unsafe_offset=tid + s])
         barrier()
         s //= 2
     if tid == 0:
-        var txy = sh_xy[0]
-        var txx = sh_xx[0]
-        var tyy = sh_yy[0]
+        var txy = sh_xy[unsafe_offset=0]
+        var txx = sh_xx[unsafe_offset=0]
+        var tyy = sh_yy[unsafe_offset=0]
         var nn = Int(n)
         var dof = Float32(nn - 2) if Int(center) != 0 else Float32(nn - 1)
         var force = Int(ff) != 0
@@ -310,10 +310,10 @@ def sel_freg_score_kernel(f: FP, wu: RUP, P2: Int32, nb: Int32, d: Int32, n: Int
             else:
                 score = mul(div(r2, sub(Float32(1), r2)), dof)
                 pv = SCORE_TAIL_ASKED  # (the stage behind these tiles: x_prep/score_tail.mojo `freg_tail_unit`)
-        f[Int(SC) + c] = score
-        f[Int(PV) + c] = pv
+        f[unsafe_offset=Int(SC) + c] = score
+        f[unsafe_offset=Int(PV) + c] = pv
         if Int(CO) >= 0:
-            f[Int(CO) + c] = r
+            f[unsafe_offset=Int(CO) + c] = r
 
 
 def sel_csum_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, K: Int32, PS: Int32, PC: Int32,
@@ -323,7 +323,7 @@ def sel_csum_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, K: I
     w[PC + b*K + k]. Each thread owns the threadgroup slots of its (row
     lane, column lane) for every class, so the row walk needs no barrier;
     the row lanes are then folded per (class, column lane)."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var dd = Int(d)
     var kk = Int(K)
     var nn = Int(n)
@@ -337,19 +337,19 @@ def sel_csum_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, K: I
     var sh = stack_allocation[RL * KT * CT, Float32, address_space = AddressSpace.SHARED]()
     var shc = stack_allocation[RL * KT, Float32, address_space = AddressSpace.SHARED]()
     for k in range(kk):
-        sh[(rl * kk + k) * CT + lane] = Float32(0)
+        sh[unsafe_offset=(rl * kk + k) * CT + lane] = Float32(0)
         if lane == 0:
-            shc[rl * kk + k] = Float32(0)
+            shc[unsafe_offset=rl * kk + k] = Float32(0)
     var r0 = b * RT + rl
     for j in range(RPT):
         var i = r0 + j * RL
         if i < nn:
-            var k = Int(f[Int(Y) + i])
+            var k = Int(f[unsafe_offset=Int(Y) + i])
             if c < dd:
                 var at = (rl * kk + k) * CT + lane
-                sh[at] = add(sh[at], f[Int(X) + i * dd + c])
+                sh[unsafe_offset=at] = add(sh[unsafe_offset=at], f[unsafe_offset=Int(X) + i * dd + c])
             if ct == 0 and lane == 0:
-                shc[rl * kk + k] = shc[rl * kk + k] + Float32(1)
+                shc[unsafe_offset=rl * kk + k] = shc[unsafe_offset=rl * kk + k] + Float32(1)
     barrier()
     for sidx in range(tid, kk * CT, TPB):
         var k = sidx // CT
@@ -358,13 +358,13 @@ def sel_csum_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, K: I
         if cc < dd:
             var s = Float32(0)
             for r in range(RL):
-                s = add(s, sh[(r * kk + k) * CT + ln])
-            w[Int(PS) + (b * kk + k) * dd + cc] = s
+                s = add(s, sh[unsafe_offset=(r * kk + k) * CT + ln])
+            w[unsafe_offset=Int(PS) + (b * kk + k) * dd + cc] = s
     if ct == 0 and tid < kk:
         var cnt = Float32(0)
         for r in range(RL):
-            cnt = cnt + shc[r * kk + tid]
-        w[Int(PC) + b * kk + tid] = cnt
+            cnt = cnt + shc[unsafe_offset=r * kk + tid]
+        w[unsafe_offset=Int(PC) + b * kk + tid] = cnt
 
 
 def sel_cfold_kernel(f: FP, wu: RUP, PS: Int32, PC: Int32, nb: Int32, K: Int32, d: Int32, CNT: Int32, MEAN: Int32,
@@ -373,7 +373,7 @@ def sel_cfold_kernel(f: FP, wu: RUP, PS: Int32, PC: Int32, nb: Int32, K: Int32, 
     and counts of (class k, column c) folded by the tree; `class_stats_unit`'s
     words: MEAN[t] (zero for an empty class), CNT[k] for c == 0, SUM[t];
     offsets < 0 are not written."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var t = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var kk = Int(K)
@@ -383,38 +383,38 @@ def sel_cfold_kernel(f: FP, wu: RUP, PS: Int32, PC: Int32, nb: Int32, K: Int32, 
     var s = Float32(0)
     var cnt = Float32(0)
     for b in range(tid, Int(nb), TPB):
-        s = add(s, w[Int(PS) + (b * kk + k) * dd + c])
-        cnt = cnt + w[Int(PC) + b * kk + k]
+        s = add(s, w[unsafe_offset=Int(PS) + (b * kk + k) * dd + c])
+        cnt = cnt + w[unsafe_offset=Int(PC) + b * kk + k]
     var sh_s = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
     var sh_c = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh_s[tid] = s
-    sh_c[tid] = cnt
+    sh_s[unsafe_offset=tid] = s
+    sh_c[unsafe_offset=tid] = cnt
     barrier()
     var st = TPB // 2
     while st >= 1:
         if tid < st:
-            sh_s[tid] = add(sh_s[tid], sh_s[tid + st])
-            sh_c[tid] = sh_c[tid] + sh_c[tid + st]
+            sh_s[unsafe_offset=tid] = add(sh_s[unsafe_offset=tid], sh_s[unsafe_offset=tid + st])
+            sh_c[unsafe_offset=tid] = sh_c[unsafe_offset=tid] + sh_c[unsafe_offset=tid + st]
         barrier()
         st //= 2
     if tid == 0:
-        var total = sh_c[0]
-        var sum_ = sh_s[0]
+        var total = sh_c[unsafe_offset=0]
+        var sum_ = sh_s[unsafe_offset=0]
         var mean = Float32(0)
         if total > Float32(0):
             mean = div(sum_, total)
         if c == 0 and Int(CNT) >= 0:
-            f[Int(CNT) + k] = total
+            f[unsafe_offset=Int(CNT) + k] = total
         if Int(MEAN) >= 0:
-            f[Int(MEAN) + t] = mean
+            f[unsafe_offset=Int(MEAN) + t] = mean
         if Int(SUM) >= 0:
-            f[Int(SUM) + t] = sum_
+            f[unsafe_offset=Int(SUM) + t] = sum_
 
 
 def sel_ssw_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, MEAN: Int32, P: Int32, nct: Int32):
     """Level 1 of f_classif: over row tile b, column c's squared deviations
     from its row's class mean MEAN[y_i * d + c], into w[P + b*d + c]."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var dd = Int(d)
     var nn = Int(n)
     var ctn = Int(nct)
@@ -430,20 +430,20 @@ def sel_ssw_kernel(f: FP, wu: RUP, X: Int32, n: Int32, d: Int32, Y: Int32, MEAN:
         for j in range(RPT):
             var i = r0 + j * RL
             if i < nn:
-                var k = Int(f[Int(Y) + i])
-                var e = sub(f[Int(X) + i * dd + c], f[Int(MEAN) + k * dd + c])
+                var k = Int(f[unsafe_offset=Int(Y) + i])
+                var e = sub(f[unsafe_offset=Int(X) + i * dd + c], f[unsafe_offset=Int(MEAN) + k * dd + c])
                 acc = add(acc, mul(e, e))
     var sh = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh[tid] = acc
+    sh[unsafe_offset=tid] = acc
     barrier()
     var s = RL // 2
     while s >= 1:
         if rl < s:
-            sh[tid] = add(sh[tid], sh[tid + s * CT])
+            sh[unsafe_offset=tid] = add(sh[unsafe_offset=tid], sh[unsafe_offset=tid + s * CT])
         barrier()
         s //= 2
     if rl == 0 and c < dd:
-        w[Int(P) + b * dd + c] = sh[tid]
+        w[unsafe_offset=Int(P) + b * dd + c] = sh[unsafe_offset=tid]
 
 
 def sel_fcls_score_kernel(f: FP, wu: RUP, P: Int32, nb: Int32, d: Int32, n: Int32, K: Int32, CNT: Int32,
@@ -452,34 +452,34 @@ def sel_fcls_score_kernel(f: FP, wu: RUP, P: Int32, nb: Int32, d: Int32, n: Int3
     square partials folded by the tree, the between-class squares from the
     class counts and means, then `f_classif_unit`'s tail (F and p, NaN /
     +inf at the edges) into the arena."""
-    var w = wu.bitcast[Float32]()
+    var w = wu.unsafe_bitcast[Float32]()
     var c = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var dd = Int(d)
     var acc = Float32(0)
     for b in range(tid, Int(nb), TPB):
-        acc = add(acc, w[Int(P) + b * dd + c])
+        acc = add(acc, w[unsafe_offset=Int(P) + b * dd + c])
     var sh = stack_allocation[TPB, Float32, address_space = AddressSpace.SHARED]()
-    sh[tid] = acc
+    sh[unsafe_offset=tid] = acc
     barrier()
     var s = TPB // 2
     while s >= 1:
         if tid < s:
-            sh[tid] = add(sh[tid], sh[tid + s])
+            sh[unsafe_offset=tid] = add(sh[unsafe_offset=tid], sh[unsafe_offset=tid + s])
         barrier()
         s //= 2
     if tid == 0:
-        var ssw = sh[0]
+        var ssw = sh[unsafe_offset=0]
         var kk = Int(K)
         var nn = Int(n)
         var tot = Float32(0)
         for k in range(kk):
-            tot = add(tot, mul(f[Int(CNT) + k], f[Int(MEAN) + k * dd + c]))
+            tot = add(tot, mul(f[unsafe_offset=Int(CNT) + k], f[unsafe_offset=Int(MEAN) + k * dd + c]))
         var gm = div(tot, Float32(nn))
         var ssb = Float32(0)
         for k in range(kk):
-            var e = sub(f[Int(MEAN) + k * dd + c], gm)
-            ssb = add(ssb, mul(f[Int(CNT) + k], mul(e, e)))
+            var e = sub(f[unsafe_offset=Int(MEAN) + k * dd + c], gm)
+            ssb = add(ssb, mul(f[unsafe_offset=Int(CNT) + k], mul(e, e)))
         var dfb = Float32(kk - 1)
         var dfw = Float32(nn - kk)
         var score = canonical_nan()
@@ -492,8 +492,8 @@ def sel_fcls_score_kernel(f: FP, wu: RUP, P: Int32, nb: Int32, d: Int32, n: Int3
         elif ssb > Float32(0):
             score = pos_inf()
             pv = Float32(0)
-        f[Int(SC) + c] = score
-        f[Int(PV) + c] = pv
+        f[unsafe_offset=Int(SC) + c] = score
+        f[unsafe_offset=Int(PV) + c] = pv
 
 
 # ---------------------------------------------------------------- launches

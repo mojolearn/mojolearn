@@ -120,7 +120,7 @@ comptime _LINE_RISE = Float64(0.05)
 def _cvm(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.cramervonmises(rvs, cdf, args=(), *, axis=0, nan_policy='propagate', keepdims=False), `cdf` a served
     distribution by name."""
-    var dist = q[_Q_CODE]
+    var dist = q[unsafe_offset=_Q_CODE]
     var par = _reference(a, q, dist, "cramervonmises")
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
@@ -133,9 +133,9 @@ def _cvm(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     var sizes: List[Int] = [n]
     _ = _pool_size(sizes, "cramervonmises")
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, xa.count(), 0)
     var x = _laid(prog, xo, xa.dims, pl, True)
     var start = prog.work(2 * d)
@@ -213,11 +213,11 @@ def _cvm2(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     var sizes: List[Int] = [nx, ny]
     _ = _pool_size(sizes, "cramervonmises_2samp")
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var omit = policy == _NP_OMIT
-    var method = q[_Q_METHOD]
+    var method = q[unsafe_offset=_Q_METHOD]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, xa.count(), 0)
     var yo = enc_input(prog, ya.count(), 1)
     var x = _laid(prog, xo, xa.dims, two.x, True)
@@ -317,7 +317,7 @@ def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var start = prog.work(2)
     var sorted_ = _sorted_lines(prog, pool, n, 1, start)
     var tab = prog.put_ints(table)
-    var variant = q[_Q_METHOD]
+    var variant = q[unsafe_offset=_Q_METHOD]
     if variant < 0 or variant > AK_CONTINUOUS:
         raise Error("RuntimeError: stats goodness entry: variant word " + String(variant))
     var nb = _blocks_of(n)
@@ -333,7 +333,7 @@ def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SM_WIDEN, 1, sorted_, ends)
     prep_program_stage(prog.program, SM_WIDEN, 1, sorted_ + n - 1, ends + 2)
     var o_p = o + 2
-    var handle = q[_Q_RESAMPLE]
+    var handle = q[unsafe_offset=_Q_RESAMPLE]
     if handle != 0:
         # (lane w810) a PermutationMethod: the sum before it is standardized, over the ways to share the pool out
         var rs: StResample = seam_split_resample_of_handle(handle, False, "anderson_ksamp")
@@ -367,7 +367,7 @@ def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.epps_singleton_2samp(x, y, t=(0.4, 0.8), *, axis=0, nan_policy='propagate', keepdims=False)."""
     var xa = _first_array(a, q)
     var ya = _second_array(a, q)
-    var points = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    var points = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     var count = len(points)
     if count < 1 or count > _ES_POINTS:
         raise Error("ValueError: epps_singleton_2samp: t takes 1 to " + String(_ES_POINTS) + " points, got " + String(count))
@@ -388,9 +388,9 @@ def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     var sizes: List[Int] = [nx, ny]
     _ = _pool_size(sizes, "epps_singleton_2samp")
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, xa.count(), 0)
     var yo = enc_input(prog, ya.count(), 1)
     var x = _laid(prog, xo, xa.dims, two.x, True)
@@ -459,7 +459,7 @@ def _closed_family(law: Int) -> Int:
 
 def _draws_of(q: FnIntPtr, n: Int, most: Int) raises -> Int:
     """n_mc_samples, refused where the lines would hold more than `most` values."""
-    var draws = q[_Q_DRAWS]
+    var draws = q[unsafe_offset=_Q_DRAWS]
     if draws < 1 or draws > most // n - 1:
         raise Error("ValueError: goodness_of_fit: n_mc_samples must be at least 1 and simulate at most " + String(most)
                     + " values, got " + String(draws) + " samples of " + String(n))
@@ -469,8 +469,8 @@ def _draws_of(q: FnIntPtr, n: Int, most: Int) raises -> Int:
 def _drawn_lines(mut prog: EncProgram, q: FnIntPtr, n: Int, lines: Int, start: Int) raises -> Int:
     """The sorted lines of n float32 values: the sample (the program's first input) as line 0, whole draws of 24 bits as the others
     (x_prep/stats_goodness.mojo THE MONTE CARLO NULL). START as `_sorted_lines` writes it."""
-    var seed = UInt64(q[_Q_SEED])
-    if q[_Q_SEED_GIVEN] == 0:
+    var seed = UInt64(q[unsafe_offset=_Q_SEED])
+    if q[unsafe_offset=_Q_SEED_GIVEN] == 0:
         seed = seed_of_none(SEED_NONE_SAMPLER, "goodness_of_fit")
     var x = enc_input(prog, n, 0)
     var raw_ = prog.work(lines * n)
@@ -490,12 +490,12 @@ def _goodness_fields(arena: Int, stats: Int, pv: Int, draws: Int, loc: Float64, 
     _copy_words(fields.alloc(0, scalar), arena, stats, 2)
     _copy_words(fields.alloc(1, scalar), arena, pv, 2)
     _copy_words(fields.alloc(2, many), arena, stats + 2, 2 * draws)
-    FnF64Ptr(unsafe_from_address=fields.alloc(3, scalar))[0] = loc
-    FnF64Ptr(unsafe_from_address=fields.alloc(4, scalar))[0] = scale
+    FnF64Ptr(unsafe_from_address=fields.alloc(3, scalar))[unsafe_offset=0] = loc
+    FnF64Ptr(unsafe_from_address=fields.alloc(4, scalar))[unsafe_offset=0] = scale
     var held: List[Int] = [len(shapes)]
     var to = FnF64Ptr(unsafe_from_address=fields.alloc(5, held))
     for k in range(len(shapes)):  # small-loop(at most four shape parameters)
-        to[k] = shapes[k]
+        to[unsafe_offset=k] = shapes[k]
     return fields^
 
 
@@ -583,15 +583,15 @@ def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[
     sample, and its distribution function there the uniform sample itself, whatever the law (the probability integral
     transform), so the null's lines are the uniform family's (`_fit_line` with both parameters known, 0 and 1) and only the
     data read the law: by ks_1samp's and cramervonmises' blocks, or the logarithms of its tails for Anderson and Darling's."""
-    var which = q[_Q_METHOD]
+    var which = q[unsafe_offset=_Q_METHOD]
     var n = _first_array(a, q).count()
     var draws = _draws_of(q, n, _MAX_DRAWS)
     var lines = draws + 1
-    if q[_Q_SCALE_GIVEN] != 0 and not (f[1] > 0.0):
+    if q[unsafe_offset=_Q_SCALE_GIVEN] != 0 and not (f[unsafe_offset=1] > 0.0):
         raise Error("ValueError: goodness_of_fit: known_scale must be positive")
     # the law's six parameter words (shape 1, shape 2, loc, scale, shape 3, shape 4: `law_words`' places)
-    var row: List[Float64] = [0.0, 0.0, f[0], f[1] if q[_Q_SCALE_GIVEN] != 0 else 1.0, 0.0, 0.0]
-    var known = (4 if q[_Q_LOC_GIVEN] != 0 else 0) | (8 if q[_Q_SCALE_GIVEN] != 0 else 0)
+    var row: List[Float64] = [0.0, 0.0, f[unsafe_offset=0], f[unsafe_offset=1] if q[unsafe_offset=_Q_SCALE_GIVEN] != 0 else 1.0, 0.0, 0.0]
+    var known = (4 if q[unsafe_offset=_Q_LOC_GIVEN] != 0 else 0) | (8 if q[unsafe_offset=_Q_SCALE_GIVEN] != 0 else 0)
     var order = List[Int]()  # the law's parameters by their words, in SciPy's order: the shapes, loc, scale
     for i in range(count):  # small-loop(at most four shape parameters)
         order.append(i if i < 2 else i + 2)
@@ -615,7 +615,7 @@ def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[
         if which == SGS_AD and _ends_at_the_data(law, (known & 4) == 0, (known & 8) == 0):
             raise Error(String(_ENDS_AT_THE_DATA))
         var asked: List[Int] = [known]
-        seam_law_fit(law, a[0], n, Int(asked.unsafe_ptr()), Int(row.unsafe_ptr()))
+        seam_law_fit(law, a[unsafe_offset=0], n, Int(asked.unsafe_ptr()), Int(row.unsafe_ptr()))
         var fitted = asked[0]
         free.clear()
         for i in range(len(order)):  # small-loop(over the parameters)
@@ -626,7 +626,7 @@ def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[
     for j in range(6):  # small-loop(a parameter row's words)
         par.append(dw(row[j]))
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var start = prog.work(2 * lines)
     var seg = _drawn_lines(prog, q, n, lines, start)
     var stats = prog.alloc(2 * lines)
@@ -683,11 +683,11 @@ def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var xa = _first_array(a, q)
     if len(xa.dims) != 1 or xa.count() == 0:
         raise Error("ValueError: goodness_of_fit: `data` must be a one-dimensional array of at least one value")
-    var law = q[_Q_CODE]
-    var which = q[_Q_METHOD]
+    var law = q[unsafe_offset=_Q_CODE]
+    var which = q[unsafe_offset=_Q_METHOD]
     if law < 0 or law >= ST_DIST_COUNT or dist_discrete(law) or which < 0 or which >= SGS_N:
         raise Error("RuntimeError: stats goodness entry: distribution " + String(law) + ", statistic " + String(which))
-    var shapes = fn_numbers(a[_A_NUMBERS], q[_Q_NUMBERS])
+    var shapes = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     var count = cont_shape_count(law)
     if len(shapes) != 0 and len(shapes) != count:
         raise Error("TypeError: goodness_of_fit: known_shapes holds the distribution's " + String(count)
@@ -698,15 +698,15 @@ def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         return
     var n = xa.count()
     var draws = _draws_of(q, n, _MAX_DRAWS)
-    if q[_Q_SCALE_GIVEN] != 0 and not (f[1] > 0.0):
+    if q[unsafe_offset=_Q_SCALE_GIVEN] != 0 and not (f[unsafe_offset=1] > 0.0):
         raise Error("ValueError: goodness_of_fit: known_scale must be positive")
-    var known = (1 if q[_Q_LOC_GIVEN] != 0 else 0) | (2 if q[_Q_SCALE_GIVEN] != 0 else 0)
+    var known = (1 if q[unsafe_offset=_Q_LOC_GIVEN] != 0 else 0) | (2 if q[unsafe_offset=_Q_SCALE_GIVEN] != 0 else 0)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var lines = draws + 1
     var start = prog.work(2 * lines)
     var seg = _drawn_lines(prog, q, n, lines, start)
-    var par: List[D64] = [dw(f[0]) if (known & 1) != 0 else D64_ZERO, dw(f[1]) if (known & 2) != 0 else D64_ONE]
+    var par: List[D64] = [dw(f[unsafe_offset=0]) if (known & 1) != 0 else D64_ZERO, dw(f[unsafe_offset=1]) if (known & 2) != 0 else D64_ONE]
     var parw = _words(prog, par)
     var fitted = prog.alloc(4)
     var stats = prog.alloc(2 * lines)

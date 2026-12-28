@@ -157,24 +157,24 @@ def tsvd_native_dispatch[K: TSVDNativeKernels](operation: Int,
                 raise Error("TruncatedSVD native ABI: fit requires 6 addresses and 13 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            if a[5] == 0:
+            if a[unsafe_offset=5] == 0:
                 raise Error("TruncatedSVD native ABI: missing fit output span")
-            var answer = K.fit(TSVDFitRequest(a[0], a[1], a[2], a[3], a[4],
-                p[0], p[1], p[2], p[3], p[4], p[5] != 0, p[6], p[7] != 0, p[8],
-                PCAFoldStore(p[9], p[10], p[11]), p[12]))
-            var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[5])
-            dst[0] = answer.finite
-            dst[1] = answer.in_range
+            var answer = K.fit(TSVDFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5] != 0, p[unsafe_offset=6], p[unsafe_offset=7] != 0, p[unsafe_offset=8],
+                PCAFoldStore(p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11]), p[unsafe_offset=12]))
+            var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=5])
+            dst[unsafe_offset=0] = answer.finite
+            dst[unsafe_offset=1] = answer.in_range
         elif operation == TSVD_QUERY:
             if na != 3 or (np != 7 and np != 10) or nf != 0 or aa == 0 or pp == 0:
                 raise Error("TruncatedSVD native ABI: query requires 3 addresses and 7 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            var request = TSVDQueryRequest(a[0], a[1], a[2], p[0], p[1], p[2],
-                p[3] != 0, p[4] != 0, p[5] != 0, p[6])
+            var request = TSVDQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, p[unsafe_offset=6])
             if np == 10:
                 # the fold's (base, rows, indices) words (lane vdf-scope-neural4)
-                request.fold = PCAFoldStore(p[7], p[8], p[9])
+                request.fold = PCAFoldStore(p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9])
             value = K.query(request^)
         elif operation == TSVD_OPEN:
             if na != 0 or np != 0 or nf != 0:

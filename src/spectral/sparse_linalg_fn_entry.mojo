@@ -183,12 +183,12 @@ def _name(operation: Int) -> String:
 
 def _dims(q: FnIntPtr, at: Int) raises -> List[Int]:
     """The shape at ints `at` .. (rank, then the extents)."""
-    var rank = q[at]
+    var rank = q[unsafe_offset=at]
     if rank < 0 or rank > 8:
         raise Error("RuntimeError: mojolearn.sparse.linalg entry: the request gives an array of rank " + String(rank))
     var dims = List[Int]()
     for k in range(rank):  # small-loop(the array's axes: at most 8)
-        dims.append(q[at + 1 + k])
+        dims.append(q[unsafe_offset=at + 1 + k])
     return dims^
 
 
@@ -328,11 +328,11 @@ def _kept_given(who: String, a: FnIntPtr, q: FnIntPtr, n: Int) raises -> KeptVec
     """(lane w844) lgmres' outer_v and gcrotmk's CU: the vectors, one a row, at address 5, the images of the last of them
     at address 6; int 49: whether the caller wants what is left."""
     var kept = KeptVectors()
-    kept.want = q[_Q_PART] != 0
+    kept.want = q[unsafe_offset=_Q_PART] != 0
     var name = String("outer_v") if who == "lgmres" else String("CU")
-    var rows = q[_Q_MINV + 1] if a[_A_MINV] != 0 else 0
-    var with_image = q[_Q_OPINV + 1] if a[_A_OPINV] != 0 else 0
-    if rows > 0 and q[_Q_MINV + 2] != n or with_image > 0 and q[_Q_OPINV + 2] != n:
+    var rows = q[unsafe_offset=_Q_MINV + 1] if a[unsafe_offset=_A_MINV] != 0 else 0
+    var with_image = q[unsafe_offset=_Q_OPINV + 1] if a[unsafe_offset=_A_OPINV] != 0 else 0
+    if rows > 0 and q[unsafe_offset=_Q_MINV + 2] != n or with_image > 0 and q[unsafe_offset=_Q_OPINV + 2] != n:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " holds vectors of another length than b's, "
             + String(n))
     if with_image > rows:
@@ -342,9 +342,9 @@ def _kept_given(who: String, a: FnIntPtr, q: FnIntPtr, n: Int) raises -> KeptVec
     var first = max(rows - n, 0) if who == "gcrotmk" else 0  # (no more than n of them are independent: the newest)
     kept.count = rows - first
     kept.imaged = min(with_image, kept.count)
-    kept.vectors.extend(fn_lent[DType.float32](a[_A_MINV] + 4 * first * n, kept.count * n))
+    kept.vectors.extend(fn_lent[DType.float32](a[unsafe_offset=_A_MINV] + 4 * first * n, kept.count * n))
     kept.images = List[Float32](length=(kept.count - kept.imaged) * n, fill=Float32(0.0))
-    kept.images.extend(fn_lent[DType.float32](a[_A_OPINV] + 4 * (with_image - kept.imaged) * n, kept.imaged * n))
+    kept.images.extend(fn_lent[DType.float32](a[unsafe_offset=_A_OPINV] + 4 * (with_image - kept.imaged) * n, kept.imaged * n))
     if not (host_all_finite_f32(_F32P(unsafe_from_address=Int(kept.vectors.unsafe_ptr())), kept.count * n)
             and host_all_finite_f32(_F32P(unsafe_from_address=Int(kept.images.unsafe_ptr())), kept.count * n)):
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " must not contain infs or NaNs")
@@ -393,18 +393,18 @@ def _preconditioner[DEVICE: Bool](address: Int, dtype: Int, n: Int, who: String)
 
 def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     var who = _name(operation)
-    var m = q[_Q_ROWS]
-    var n = q[_Q_COLS]
+    var m = q[unsafe_offset=_Q_ROWS]
+    var n = q[unsafe_offset=_Q_COLS]
     var least_squares = operation == SL_OP_LSQR or operation == SL_OP_LSMR
     if not least_squares and m != n:
         var shape: List[Int] = [m, n]
         raise Error("ValueError: expected square matrix, but got shape=(" + fn_shape_text(shape) + ",)")
     if m == 0 or n == 0:
         raise Error("ValueError: `A` must not be empty.")
-    var b_most = _vector[DEVICE](who, String("b"), a[_A_B], q[_Q_B_DTYPE], _dims(q, _Q_B_RANK), m, m, n)
-    var pre = PRE_JACOBI if q[_Q_JACOBI] != 0 else PRE_NONE
-    if a[_A_M] != 0:
-        if q[_Q_M_ROWS] != m or q[_Q_M_COLS] != n:
+    var b_most = _vector[DEVICE](who, String("b"), a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], _dims(q, _Q_B_RANK), m, m, n)
+    var pre = PRE_JACOBI if q[unsafe_offset=_Q_JACOBI] != 0 else PRE_NONE
+    if a[unsafe_offset=_A_M] != 0:
+        if q[unsafe_offset=_Q_M_ROWS] != m or q[unsafe_offset=_Q_M_COLS] != n:
             raise Error("ValueError: matrix and preconditioner have different shapes")
         if pre != PRE_NONE:
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M and preconditioner are two preconditioners; "
@@ -413,19 +413,19 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var kept = KeptVectors()
     if operation == SL_OP_LGMRES or operation == SL_OP_GCROTMK:
         kept = _kept_given(who, a, q, n)
-    elif a[_A_MINV] != 0:  # qmr's M2 (its M1 is M; lane w844)
-        if q[_Q_MINV + 1] != m or q[_Q_MINV + 2] != n:
+    elif a[unsafe_offset=_A_MINV] != 0:  # qmr's M2 (its M1 is M; lane w844)
+        if q[unsafe_offset=_Q_MINV + 1] != m or q[unsafe_offset=_Q_MINV + 2] != n:
             raise Error("ValueError: matrix and preconditioner have different shapes")
         pre = PRE_MATRIX
-    if a[_A_X0] != 0:
-        _ = _vector[DEVICE](who, String("x0"), a[_A_X0], q[_Q_X0_DTYPE], _dims(q, _Q_X0_RANK), n, m, n)
-    var atol = _not_negative(who, String("atol"), f[_F_ATOL])
-    var btol = _not_negative(who, String("btol"), f[_F_BTOL])
-    var rtol = _finite_number(who, String("rtol"), f[_F_RTOL])
-    var conlim = _not_negative(who, String("conlim"), f[_F_CONLIM])
-    var damp = _finite_number(who, String("damp"), f[_F_DAMP])
-    var shift = _finite_number(who, String("shift"), f[_F_SHIFT])
-    var maxiter = q[_Q_MAXITER]
+    if a[unsafe_offset=_A_X0] != 0:
+        _ = _vector[DEVICE](who, String("x0"), a[unsafe_offset=_A_X0], q[unsafe_offset=_Q_X0_DTYPE], _dims(q, _Q_X0_RANK), n, m, n)
+    var atol = _not_negative(who, String("atol"), f[unsafe_offset=_F_ATOL])
+    var btol = _not_negative(who, String("btol"), f[unsafe_offset=_F_BTOL])
+    var rtol = _finite_number(who, String("rtol"), f[unsafe_offset=_F_RTOL])
+    var conlim = _not_negative(who, String("conlim"), f[unsafe_offset=_F_CONLIM])
+    var damp = _finite_number(who, String("damp"), f[unsafe_offset=_F_DAMP])
+    var shift = _finite_number(who, String("shift"), f[unsafe_offset=_F_SHIFT])
+    var maxiter = q[unsafe_offset=_Q_MAXITER]
     if maxiter == 0:
         # SciPy's defaults
         maxiter = 10 * n
@@ -440,37 +440,37 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         elif operation == SL_OP_LGMRES or operation == SL_OP_GCROTMK:
             maxiter = 1000
     # the steps of a cycle, the vectors kept between two, and the rows of the basis
-    var restart = min(q[_Q_RESTART] if q[_Q_RESTART] > 0 else 20, n)
+    var restart = min(q[unsafe_offset=_Q_RESTART] if q[unsafe_offset=_Q_RESTART] > 0 else 20, n)
     var outer = 0
     var basis = 0
     if operation == SL_OP_GMRES:
         basis = restart + 1
     elif operation == SL_OP_LGMRES:
-        restart = q[_Q_INNER]
-        outer = q[_Q_OUTER]
+        restart = q[unsafe_offset=_Q_INNER]
+        outer = q[unsafe_offset=_Q_OUTER]
         basis = lgmres_steps(n, restart, max(outer, kept.count)) + 1
     elif operation == SL_OP_GCROTMK:
-        restart = q[_Q_INNER]
-        outer = q[_Q_OUTER] if q[_Q_K_GIVEN] != 0 else restart
+        restart = q[unsafe_offset=_Q_INNER]
+        outer = q[unsafe_offset=_Q_OUTER] if q[unsafe_offset=_Q_K_GIVEN] != 0 else restart
         basis = gcrotmk_steps(n, restart, max(outer, kept.count)) + 1
     if basis > _I32_MAX // n:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a basis of " + String(basis) + " vectors of "
             + String(n) + " elements passes 2^31 - 1 elements; ask for fewer steps a cycle")
-    var system = SolveMatrix[DEVICE](a[_A_A], q[_Q_DTYPE], m, n, who)
+    var system = SolveMatrix[DEVICE](a[unsafe_offset=_A_A], q[unsafe_offset=_Q_DTYPE], m, n, who)
     # A and M finite; the powers of two that bring A and b near 1 (module note)
     var norm = system.norm(who)
     var e = 0 if operation == SL_OP_MINRES and pre != PRE_NONE else sparse_mild_exponent(norm)
-    var b_there = on_device(q[_Q_B_DTYPE])
-    var b_exp = sparse_mild_exponent(b_most if b_there else sparse_largest_word(a[_A_B], m))
+    var b_there = on_device(q[unsafe_offset=_Q_B_DTYPE])
+    var b_exp = sparse_mild_exponent(b_most if b_there else sparse_largest_word(a[unsafe_offset=_A_B], m))
     system.scale(e)
     var held_b = List[Float32]()
-    var b_at = KrylovWords(a[_A_B], b_there, b_exp if b_there else 0)
+    var b_at = KrylovWords(a[unsafe_offset=_A_B], b_there, b_exp if b_there else 0)
     if b_exp != 0 and not b_there:
         held_b = sparse_scaled_words(b_at.address, m, b_exp)
         b_at.address = Int(held_b.unsafe_ptr())
     var held_x = List[Float32]()
-    var x_there = a[_A_X0] != 0 and on_device(q[_Q_X0_DTYPE])
-    var x_at = KrylovWords(a[_A_X0], x_there, b_exp - e if x_there else 0)
+    var x_there = a[unsafe_offset=_A_X0] != 0 and on_device(q[unsafe_offset=_Q_X0_DTYPE])
+    var x_at = KrylovWords(a[unsafe_offset=_A_X0], x_there, b_exp - e if x_there else 0)
     if x_at.given() and b_exp != e and not x_there:
         held_x = sparse_scaled_words(x_at.address, n, b_exp - e)
         x_at.address = Int(held_x.unsafe_ptr())
@@ -480,8 +480,8 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var ask = KrylovAsk(b=b_at.copy(), x0=x_at.copy(), rtol=rtol,
                         atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol, conlim=conlim,
                         damp=tf_ldexp(abs(damp), e), shift=tf_ldexp(shift, e), maxiter=maxiter,
-                        restart=restart, pre=pre, check=q[_Q_CHECK] != 0, variance=q[_Q_VARIANCE] != 0, outer=outer,
-                        front=q[_Q_FRONT] != 0, stored=q[_Q_STORED] != 0, smallest=q[_Q_TRUNCATE] != 0)
+                        restart=restart, pre=pre, check=q[unsafe_offset=_Q_CHECK] != 0, variance=q[unsafe_offset=_Q_VARIANCE] != 0, outer=outer,
+                        front=q[unsafe_offset=_Q_FRONT] != 0, stored=q[unsafe_offset=_Q_STORED] != 0, smallest=q[unsafe_offset=_Q_TRUNCATE] != 0)
     var turned = SolveMatrix[DEVICE]()
     if least_squares or operation == SL_OP_BICG or operation == SL_OP_QMR:
         turned = system.turned(who)
@@ -489,7 +489,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var m_turned = SolveMatrix[DEVICE]()
     var m_exp = 0
     if pre == PRE_MATRIX:
-        m_op = _preconditioner[DEVICE](a[_A_M], q[_Q_M_DTYPE], n, who)
+        m_op = _preconditioner[DEVICE](a[unsafe_offset=_A_M], q[unsafe_offset=_Q_M_DTYPE], n, who)
         # M's scale changes no iterate (but minres' tests), so its norm is brought to 1 where that keeps it in range
         var g = sparse_mild_exponent(m_op.norm(who))
         if g != 0 and operation != SL_OP_MINRES:
@@ -508,7 +508,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var right = SolveMatrix[DEVICE]()
     var right_turned = SolveMatrix[DEVICE]()
     if pre == PRE_MATRIX and operation == SL_OP_QMR:
-        right = _preconditioner[DEVICE](a[_A_MINV], q[_Q_MINV], n, who)
+        right = _preconditioner[DEVICE](a[unsafe_offset=_A_MINV], q[unsafe_offset=_Q_MINV], n, who)
         right.scale(sparse_mild_exponent(right.norm(who)))  # its scale changes no iterate either
         right_turned = right.turned(who)
         matrices.m2 = right.csr()
@@ -542,7 +542,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
             _scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
         elif operation == SL_OP_GCROTMK and e != 0:
             _scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
-        _kept_answer(operation, kept, n, q[_Q_SHIFTED] != 0, fields)
+        _kept_answer(operation, kept, n, q[unsafe_offset=_Q_SHIFTED] != 0, fields)
     answers.give(fields)
     system.keep()  # read through their addresses above
     turned.keep()
@@ -572,19 +572,19 @@ def _short(operation: Int) -> Int:
 
 def _start_vector(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, at: Int, total: Int) raises -> List[Float32]:
     """v0 (n elements) at place `at` of a vector of `total`, the rest 0; empty without a v0."""
-    if a[_A_X0] == 0:
+    if a[unsafe_offset=_A_X0] == 0:
         return List[Float32]()
     var dims = _dims(q, _Q_X0_RANK)
     if not _is_vector(dims, n):
         raise Error("ValueError: `v0` must have shape (" + String(n) + ",).")
-    var src = _F32P(unsafe_from_address=a[_A_X0])
+    var src = _F32P(unsafe_from_address=a[unsafe_offset=_A_X0])
     if not host_all_finite_f32(src, n):
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": v0 must not contain infs or NaNs")
     var v0 = List[Float32](length=total, fill=Float32(0.0))
     var nonzero = False
     for i in range(n):  # native input marshaling: the caller's start vector, once a call
-        v0[at + i] = src[i]
-        if src[i] != Float32(0.0):
+        v0[at + i] = src[unsafe_offset=i]
+        if src[unsafe_offset=i] != Float32(0.0):
             nonzero = True
     if not nonzero:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": Starting vector is zero.")
@@ -593,42 +593,42 @@ def _start_vector(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, at: Int, total:
 
 def _eigen_ask(who: String, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> EigsAsk:
     var ask = EigsAsk()
-    ask.address = a[_A_A]
-    ask.dtype = q[_Q_DTYPE]
-    ask.k = q[_Q_K]
-    ask.which = q[_Q_WHICH]
-    ask.tol = _not_negative(who, String("tol"), f[_F_TOL])
-    ask.seed = UInt64(q[_Q_SEED])
-    ask.vectors = q[_Q_VECTORS] != 0
-    ask.side = q[_Q_VECTORS]
-    ask.shifted = q[_Q_SHIFTED] != 0
-    ask.sigma = _finite_number(who, String("sigma"), f[_F_SIGMA]) if ask.shifted else Float32(0.0)
-    if a[_A_SIGMA] != 0:  # eigs' sigma: a number, real or complex (lane w844)
-        if q[_Q_B_RANK] > 1 or (q[_Q_B_RANK] == 1 and q[_Q_B_RANK + 1] != 1):
+    ask.address = a[unsafe_offset=_A_A]
+    ask.dtype = q[unsafe_offset=_Q_DTYPE]
+    ask.k = q[unsafe_offset=_Q_K]
+    ask.which = q[unsafe_offset=_Q_WHICH]
+    ask.tol = _not_negative(who, String("tol"), f[unsafe_offset=_F_TOL])
+    ask.seed = UInt64(q[unsafe_offset=_Q_SEED])
+    ask.vectors = q[unsafe_offset=_Q_VECTORS] != 0
+    ask.side = q[unsafe_offset=_Q_VECTORS]
+    ask.shifted = q[unsafe_offset=_Q_SHIFTED] != 0
+    ask.sigma = _finite_number(who, String("sigma"), f[unsafe_offset=_F_SIGMA]) if ask.shifted else Float32(0.0)
+    if a[unsafe_offset=_A_SIGMA] != 0:  # eigs' sigma: a number, real or complex (lane w844)
+        if q[unsafe_offset=_Q_B_RANK] > 1 or (q[unsafe_offset=_Q_B_RANK] == 1 and q[unsafe_offset=_Q_B_RANK + 1] != 1):
             raise Error("TypeError: mojolearn.sparse.linalg." + who + ": sigma must be one number or None")
-        var dtype = q[_Q_SOLVER]
+        var dtype = q[unsafe_offset=_Q_SOLVER]
         var re: Float64
         var im = Float64(0.0)
         if dtype == FN_C128 or dtype == FN_F64:
-            var words = fn_lent[DType.float64](a[_A_SIGMA], 2 if dtype == FN_C128 else 1)
+            var words = fn_lent[DType.float64](a[unsafe_offset=_A_SIGMA], 2 if dtype == FN_C128 else 1)
             re = words[0]
             im = words[1] if dtype == FN_C128 else im
         else:
-            var words = fn_lent[DType.float32](a[_A_SIGMA], 2 if dtype == FN_C64 else 1)
+            var words = fn_lent[DType.float32](a[unsafe_offset=_A_SIGMA], 2 if dtype == FN_C64 else 1)
             re = Float64(words[0])
             im = Float64(words[1]) if dtype == FN_C64 else im
         ask.shifted = True
         ask.sigma = _finite_number(who, String("sigma"), re)
         ask.sigma_im = _finite_number(who, String("sigma"), im)
-    ask.mode = q[_Q_MODE]
+    ask.mode = q[unsafe_offset=_Q_MODE]
     return ask^
 
 
 def _kit(a: FnIntPtr) raises -> LinKit:
     """The typed kit over the column's x_decomp table."""
-    if a[SL_FN_XD] == 0:
+    if a[unsafe_offset=SL_FN_XD] == 0:
         raise Error("RuntimeError: mojolearn.sparse.linalg entry: the request names no x_decomp table")
-    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SL_FN_XD])[0], 0)
+    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=SL_FN_XD])[unsafe_offset=0], 0)
     var caps = entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     return LinKit(xd, caps)
 
@@ -636,48 +636,48 @@ def _kit(a: FnIntPtr) raises -> LinKit:
 def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk) raises:
     """Minv, OPinv and OPpart, in SciPy's words (scipy/sparse/linalg/_eigen/arpack/arpack.py)."""
     if not ask.shifted:
-        if a[_A_OPINV] != 0:
+        if a[unsafe_offset=_A_OPINV] != 0:
             raise Error("ValueError: OPinv should not be specified with sigma = None.")
-        if q[_Q_PART] != 0:
+        if q[unsafe_offset=_Q_PART] != 0:
             raise Error("ValueError: OPpart should not be specified with sigma = None or complex A")
-        if a[_A_MINV] != 0 and a[_A_M] == 0:
+        if a[unsafe_offset=_A_MINV] != 0 and a[unsafe_offset=_A_M] == 0:
             raise Error("ValueError: Minv should not be specified with M = None.")
     else:
-        if a[_A_MINV] != 0:
+        if a[unsafe_offset=_A_MINV] != 0:
             raise Error("ValueError: Minv should not be specified when sigma is")
-        ask.imaginary = q[_Q_PART] == 2
+        ask.imaginary = q[unsafe_offset=_Q_PART] == 2
         if ask.imaginary and ask.sigma_im == Float32(0.0):
             raise Error("ValueError: OPpart cannot be 'i' if sigma is real")
     for which in range(2):  # small-loop(the two operators)
         var at = _Q_MINV if which == 0 else _Q_OPINV
-        var address = a[_A_MINV if which == 0 else _A_OPINV]
-        if address != 0 and (q[at + 1] != n or q[at + 2] != n):
-            var given: List[Int] = [q[at + 1], q[at + 2]]
+        var address = a[unsafe_offset=_A_MINV if which == 0 else _A_OPINV]
+        if address != 0 and (q[unsafe_offset=at + 1] != n or q[unsafe_offset=at + 2] != n):
+            var given: List[Int] = [q[unsafe_offset=at + 1], q[unsafe_offset=at + 2]]
             var wanted: List[Int] = [n, n]
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + ("Minv" if which == 0 else "OPinv")
                 + " has shape " + fn_shape_text(given) + ", should be " + fn_shape_text(wanted))
-    ask.minv = a[_A_MINV]
-    ask.minv_dtype = q[_Q_MINV]
-    ask.opinv = a[_A_OPINV]
-    ask.opinv_dtype = q[_Q_OPINV]
+    ask.minv = a[unsafe_offset=_A_MINV]
+    ask.minv_dtype = q[unsafe_offset=_Q_MINV]
+    ask.opinv = a[unsafe_offset=_A_OPINV]
+    ask.opinv_dtype = q[unsafe_offset=_Q_OPINV]
 
 
 def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """eigsh and eigs, in SciPy's order of checks."""
     var who = _name(operation)
     var symmetric = operation == SL_OP_EIGSH
-    var rows = q[_Q_ROWS]
-    var n = q[_Q_COLS]
+    var rows = q[unsafe_offset=_Q_ROWS]
+    var n = q[unsafe_offset=_Q_COLS]
     if rows != n:
         var shape: List[Int] = [rows, n]
         raise Error("ValueError: expected square matrix (shape=" + fn_shape_text(shape) + ")")
-    if a[_A_M] != 0 and (q[_Q_M_ROWS] != n or q[_Q_M_COLS] != n):
-        var given: List[Int] = [q[_Q_M_ROWS], q[_Q_M_COLS]]
+    if a[unsafe_offset=_A_M] != 0 and (q[unsafe_offset=_Q_M_ROWS] != n or q[unsafe_offset=_Q_M_COLS] != n):
+        var given: List[Int] = [q[unsafe_offset=_Q_M_ROWS], q[unsafe_offset=_Q_M_COLS]]
         var wanted: List[Int] = [n, n]
         raise Error("ValueError: wrong M dimensions " + fn_shape_text(given) + ", should be " + fn_shape_text(wanted))
     var ask = _eigen_ask(who, a, q, f)
-    ask.m = a[_A_M]
-    ask.m_dtype = q[_Q_M_DTYPE]
+    ask.m = a[unsafe_offset=_A_M]
+    ask.m_dtype = q[unsafe_offset=_Q_M_DTYPE]
     var k = ask.k
     if k <= 0:
         if symmetric:
@@ -690,7 +690,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
                 + ". Use mojolearn.linalg.eigh on the dense matrix for all the eigenvalues, or reduce k.")
         raise Error("TypeError: mojolearn.sparse.linalg.eigs: k must be less than N - 1 = " + String(n - 1)
             + ". Use mojolearn.linalg.eig on the dense matrix for all the eigenvalues, or reduce k.")
-    var ncv = q[_Q_NCV]
+    var ncv = q[unsafe_offset=_Q_NCV]
     if ncv == 0:
         ncv = min(n, max(2 * k + 1, 20))
     elif symmetric and (ncv > n or ncv <= k):
@@ -711,7 +711,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     if ask.ncv + 1 > _I32_MAX // n:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a basis of ncv = " + String(ask.ncv)
             + " vectors of " + String(n) + " elements passes 2^31 - 1 elements; pass a smaller ncv")
-    ask.maxiter = q[_Q_MAXITER] if q[_Q_MAXITER] > 0 else 10 * n
+    ask.maxiter = q[unsafe_offset=_Q_MAXITER] if q[unsafe_offset=_Q_MAXITER] > 0 else 10 * n
     ask.v0 = _start_vector(who, a, q, n, 0, n)
     var home = List[HomeOperand]()
     comptime if DEVICE:
@@ -760,9 +760,9 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
 def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """svds, in SciPy's order of checks (scipy/sparse/linalg/_eigen/_svds.py `_iv`)."""
     var who = _name(SL_OP_SVDS)
-    var m = q[_Q_ROWS]
-    var n = q[_Q_COLS]
-    var solver = q[_Q_SOLVER]
+    var m = q[unsafe_offset=_Q_ROWS]
+    var n = q[unsafe_offset=_Q_COLS]
+    var solver = q[unsafe_offset=_Q_SOLVER]
     if m == 0 or n == 0:
         raise Error("ValueError: `A` must not be empty.")
     var p = min(m, n)
@@ -771,11 +771,11 @@ def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: F
     if k <= 0 or k > (p if solver == SVDS_PROPACK else p - 1):
         raise Error("ValueError: `k` must be an integer satisfying `0 < k < min(A.shape)`.")
     # ncv is solver 'arpack''s alone: SciPy documents it as ignored by 'lobpcg' and 'propack', and does not check it there
-    var ncv = q[_Q_NCV] if solver == SVDS_ARPACK else 0
+    var ncv = q[unsafe_offset=_Q_NCV] if solver == SVDS_ARPACK else 0
     if ncv != 0 and (ncv <= k or ncv >= p):
         raise Error("ValueError: `ncv` must be an integer satisfying `k < ncv < min(A.shape)`.")
     ask.ncv = ncv if ncv != 0 else min(p, max(2 * k + 1, 20))
-    if a[_A_X0] != 0:
+    if a[unsafe_offset=_A_X0] != 0:
         # SciPy's sides: 'arpack' and 'lobpcg' start on the shorter side, 'propack' on the left one
         var left = solver == SVDS_PROPACK or m < n
         var side = m if left else n
@@ -793,7 +793,7 @@ def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: F
                 var e = sparse_unit_exponent(top)
                 for i in range(m + n):  # native input marshaling: the same words, scaled
                     ask.v0[i] = tf_ldexp(ask.v0[i], e)
-    ask.maxiter = q[_Q_MAXITER]
+    ask.maxiter = q[unsafe_offset=_Q_MAXITER]
     if ask.maxiter == 0:
         ask.maxiter = LOBPCG_MAX_ITERATIONS if solver == SVDS_LOBPCG else 10 * p
     if 2 * ask.ncv + 1 > _I32_MAX // (m + n):

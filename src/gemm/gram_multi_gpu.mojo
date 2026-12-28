@@ -197,7 +197,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
     var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failed.unsafe_ptr())
     def task(rank: Int) {imm sp, imm fp, imm m, imm k}:
         try:
-            ref s = sp[rank]
+            ref s = sp[unsafe_offset=rank]
             comptime if tn:
                 identical_gemm_into(s.ctx,s.output,s.a,s.b,s.workspace,s.width,m,k,OP_TN)
             else:
@@ -206,7 +206,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
                     grid_dim=((s.width*m+255)//256,1,1),block_dim=(256,1,1))
             s.ctx.synchronize()
         except:
-            fp[rank] = 1
+            fp[unsafe_offset=rank] = 1
     host_parallelize(task,count)
     for rank in range(count):
         if failed[rank] != 0:

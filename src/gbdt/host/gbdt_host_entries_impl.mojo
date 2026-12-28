@@ -80,7 +80,7 @@ def _entry_copy_f32(src: List[Float32], count: Int, dst: _EntryF32Ptr):
 
     def rows(unit: Int) {imm chunk, imm count, imm src_p, imm dst}:
         for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            dst[i] = src_p[i]
+            dst[unsafe_offset=i] = src_p[unsafe_offset=i]
 
     host_parallelize(rows, units)
     _ = len(src)
@@ -98,17 +98,17 @@ def _entry_softmax_range(
         # and every GPU column compute the same words
         var mx = SF64_ZERO
         for k in range(eff):
-            var v = sf64_from_f32(margins[r * eff + k])
+            var v = sf64_from_f32(margins[unsafe_offset=r * eff + k])
             if sf64_gt(v, mx):
                 mx = v
         var se = SF64_ZERO
         for k in range(eff):
-            se = sf64_add(se, sf64_exp(sf64_sub(sf64_from_f32(margins[r * eff + k]), mx)))
+            se = sf64_add(se, sf64_exp(sf64_sub(sf64_from_f32(margins[unsafe_offset=r * eff + k]), mx)))
         var e_pin = sf64_exp(sf64_neg(mx))
         se = sf64_add(se, e_pin)
         for k in range(eff):
-            op[r * (eff + 1) + k] = ftz(sf64_to_f32(sf64_div(sf64_exp(sf64_sub(sf64_from_f32(margins[r * eff + k]), mx)), se)))
-        op[r * (eff + 1) + eff] = ftz(sf64_to_f32(sf64_div(e_pin, se)))
+            op[unsafe_offset=r * (eff + 1) + k] = ftz(sf64_to_f32(sf64_div(sf64_exp(sf64_sub(sf64_from_f32(margins[unsafe_offset=r * eff + k]), mx)), se)))
+        op[unsafe_offset=r * (eff + 1) + eff] = ftz(sf64_to_f32(sf64_div(e_pin, se)))
 
 
 def _entry_softmax(margins: List[Float32], n_rows: Int, eff: Int, op: _EntryF32Ptr):
@@ -136,7 +136,7 @@ def _entry_sigmoid(margins: List[Float32], count: Int, op: _EntryF32Ptr):
 
     def rows(unit: Int) {imm chunk, imm count, imm margins_p, imm op}:
         for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            op[i] = ftz(sf64_to_f32(sf64_sigmoid_f32(margins_p[i])))
+            op[unsafe_offset=i] = ftz(sf64_to_f32(sf64_sigmoid_f32(margins_p[unsafe_offset=i])))
 
     host_parallelize(rows, units)
     _ = len(margins)
@@ -158,16 +158,16 @@ def _entry_row_weights_range(
     for r in range(lo, hi):
         var weight = Float32(1.0)
         if has_sample:
-            weight = sample_weights[r]
+            weight = sample_weights[unsafe_offset=r]
             if weight < Float32(0.0):
                 if bad < 0:
                     bad = r
         if has_class:
             # the device fold kernel's one body (`class_weight_slot`, `class_weighted`:
             # `gbdt/data/class_weight_body.mojo`)
-            var cls = class_weight_slot(y[r], False)
-            weight = class_weighted(weight, class_weights[cls])
-        row_weights[r] = weight
+            var cls = class_weight_slot(y[unsafe_offset=r], False)
+            weight = class_weighted(weight, class_weights[unsafe_offset=cls])
+        row_weights[unsafe_offset=r] = weight
     return bad
 
 
@@ -578,9 +578,9 @@ def gbdt_host_read_pairs(
 
     def pair_rows(unit: Int) {imm chunk, imm n_pairs, imm pp, imm pw, imm win_at, imm lose_at, imm weight_at, imm win_p, imm lose_p, imm weight_p}:
         for q in range(unit * chunk, min(n_pairs, (unit + 1) * chunk)):
-            win_p[win_at + q] = pp.unsafe_load(2 * q)
-            lose_p[lose_at + q] = pp.unsafe_load(2 * q + 1)
-            weight_p[weight_at + q] = pw.unsafe_load(q)
+            win_p[unsafe_offset=win_at + q] = pp.unsafe_load(2 * q)
+            lose_p[unsafe_offset=lose_at + q] = pp.unsafe_load(2 * q + 1)
+            weight_p[unsafe_offset=weight_at + q] = pw.unsafe_load(q)
 
     host_parallelize(pair_rows, units)
     _ = len(host_pair_winners)
@@ -616,7 +616,7 @@ def gbdt_host_binary_row_weights(
     var bad_p = rebind[_EntryIntPtr](bad.unsafe_ptr())
 
     def weight_rows(unit: Int) {imm chunk, imm n_rows, imm y_p, imm has_sample, imm sw_p, imm has_class, imm cw_p, imm rw_p, imm bad_p}:
-        bad_p[unit] = _entry_row_weights_range(
+        bad_p[unsafe_offset=unit] = _entry_row_weights_range(
             min(n_rows, unit * chunk), min(n_rows, (unit + 1) * chunk), y_p,
             has_sample, sw_p, has_class, cw_p, rw_p,
         )
@@ -925,7 +925,7 @@ def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):
 
     def rows(unit: Int) {imm chunk, imm count, imm margins_p, imm op}:
         for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            op[i] = exp_link_value(margins_p[i])
+            op[unsafe_offset=i] = exp_link_value(margins_p[unsafe_offset=i])
 
     host_parallelize(rows, units)
     _ = len(margins)
@@ -967,7 +967,7 @@ def gbdt_host_binary_margins_check(rp: MutPointer[Float32, MutUntrackedOrigin], 
         for i in range(unit * chunk, min(n, (unit + 1) * chunk)):
             if not isfinite(rp.unsafe_load(i)):
                 found = 1
-        bad_p[unit] = found
+        bad_p[unsafe_offset=unit] = found
 
     host_parallelize(scan, units)
     for u in range(len(bad)):  # driver-loop: over the tasks' flags
@@ -1013,15 +1013,15 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
             for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
                 if codes:
                     var best = 0
-                    var best_value = pp[r * w]
+                    var best_value = pp[unsafe_offset=r * w]
                     for k in range(1, w):
-                        if pp[r * w + k] > best_value:
+                        if pp[unsafe_offset=r * w + k] > best_value:
                             best = k
-                            best_value = pp[r * w + k]
-                    op.bitcast[Int32]()[r] = Int32(best)
+                            best_value = pp[unsafe_offset=r * w + k]
+                    op.unsafe_bitcast[Int32]()[unsafe_offset=r] = Int32(best)
                 else:
                     for k in range(w):
-                        op[r * w + k] = identical_log(pp[r * w + k])
+                        op[unsafe_offset=r * w + k] = identical_log(pp[unsafe_offset=r * w + k])
 
         host_parallelize(finish, units)
         _ = len(probs)
@@ -1038,19 +1038,19 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
             if applied:
                 # apply (9): each (row, tree) virtual row's node widened, K float64 words (`apply_link_kernel`)
                 # (lane w520-s4b) the same binary64 words as the kernel's `sf64_from_f32`, the one widening form
-                var node = sf64_from_f32(mp[r * dim])
+                var node = sf64_from_f32(mp[unsafe_offset=r * dim])
                 for k in range(k_cols):
-                    op.bitcast[UInt64]()[r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
+                    op.unsafe_bitcast[UInt64]()[unsafe_offset=r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
             elif pinned:
                 for k in range(dim):
-                    op[r * (dim + 1) + k] = mp[r * dim + k]
-                op[r * (dim + 1) + dim] = Float32(0.0)
+                    op[unsafe_offset=r * (dim + 1) + k] = mp[unsafe_offset=r * dim + k]
+                op[unsafe_offset=r * (dim + 1) + dim] = Float32(0.0)
             else:
                 var lo = Float32(0)
                 var hi = Float32(0)
-                log_pair_values(mp[r], lo, hi)
-                op[2 * r] = lo
-                op[2 * r + 1] = hi
+                log_pair_values(mp[unsafe_offset=r], lo, hi)
+                op[unsafe_offset=2 * r] = lo
+                op[unsafe_offset=2 * r + 1] = hi
 
     host_parallelize(rows_task, units)
     _ = len(margins)

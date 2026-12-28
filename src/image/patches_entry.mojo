@@ -78,12 +78,12 @@ def _elements(x: FnArray, what: String) raises -> Int:
 def _extract[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     var form = fn_word_int(q, _Q_MAX_FORM)
     var asked = fn_word_int(q, _Q_MAX_INT)
-    max_patches_check(form, asked, f[_F_MAX], _MAX_PATCHES_TEXT)
+    max_patches_check(form, asked, f[unsafe_offset=_F_MAX], _MAX_PATCHES_TEXT)
     var x = fn_array(a, q, _A_X, _Q_X, -1)
     if x.rank() < 2:
         raise Error("ValueError: image must have shape (image_height, image_width) or (image_height, image_width, "
                     + "n_channels), got " + fn_shape_text(x.dims))
-    var size = fn_numbers(a[_A_LIST], q[_Q_COUNT])
+    var size = fn_numbers(a[unsafe_offset=_A_LIST], q[unsafe_offset=_Q_COUNT])
     if len(size) != 2:
         raise Error("ValueError: patch_size must hold two integers (patch_height, patch_width), got "
                     + String(len(size)))
@@ -94,10 +94,10 @@ def _extract[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     if n == 0:
         raise Error("ValueError: Found array with 0 element(s) (shape=" + fn_shape_text(x.dims)
                     + ") while a minimum of 1 is required.")
-    var seed = UInt64(q[_Q_SEED])
+    var seed = UInt64(q[unsafe_offset=_Q_SEED])
     if form != MAX_PATCHES_NONE and not fn_given(q, _Q_SEED_GIVEN):
         seed = seed_of_none(SEED_NONE_SAMPLER, "extract_patches_2d")
-    var plan = patch_plan(1, x.dims[0], x.dims[1], c, Int(size[0]), Int(size[1]), form, asked, f[_F_MAX], seed)
+    var plan = patch_plan(1, x.dims[0], x.dims[1], c, Int(size[0]), Int(size[1]), form, asked, f[unsafe_offset=_F_MAX], seed)
     if not host_all_finite_f32(FnF32Ptr(unsafe_from_address=x.address), n):
         raise Error("ValueError: Input contains NaN or infinity.")
     var result = _one_field("patches")
@@ -117,7 +117,7 @@ def _reconstruct[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> Int:
                     + "patch_height, patch_width, n_channels), got " + fn_shape_text(x.dims))
     if x.count() == 0:
         raise Error("ValueError: patches is empty, shape " + fn_shape_text(x.dims))
-    var size = fn_numbers(a[_A_LIST], q[_Q_COUNT])
+    var size = fn_numbers(a[unsafe_offset=_A_LIST], q[unsafe_offset=_Q_COUNT])
     if len(size) != 2 and len(size) != 3:
         raise Error("ValueError: image_size must hold two or three integers (image_height, image_width[, n_channels]),"
                     + " got " + String(len(size)))
@@ -159,7 +159,7 @@ def _without_ones(dims: List[Int]) -> List[Int]:
 
 def _graph[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, of_image: Bool) raises -> Int:
     var mask = fn_array(a, q, _A_MASK, _Q_MASK, -1)
-    var plan = GridPlan(0, 0, 0, 0, mask.address, q[_Q_DENSE] != 0)
+    var plan = GridPlan(0, 0, 0, 0, mask.address, q[unsafe_offset=_Q_DENSE] != 0)
     if of_image:
         var x = fn_array(a, q, _A_X, _Q_X, -1)
         if x.rank() < 1 or x.rank() > 3 or x.count() == 0:
@@ -175,9 +175,9 @@ def _graph[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, of_image: Bool) raises -> Int
             raise Error("ValueError: mask of shape " + fn_shape_text(mask.dims) + " does not match img of shape "
                         + fn_shape_text(x.dims))
     else:
-        plan.nx = q[_Q_NX]
-        plan.ny = q[_Q_NX + 1]
-        plan.nz = q[_Q_NX + 2]
+        plan.nx = q[unsafe_offset=_Q_NX]
+        plan.ny = q[unsafe_offset=_Q_NX + 1]
+        plan.nz = q[unsafe_offset=_Q_NX + 2]
     # a voxel has at most seven entries, counted in 32-bit words
     var most = PATCHES_MAX_ELEMENTS // 7
     if plan.ny > most // plan.nz or plan.nx > most // (plan.ny * plan.nz):

@@ -366,8 +366,8 @@ def _metal_units_serial() -> Bool:
 @always_inline
 def _set_pick(address: Int, i: Int, wide: Bool) -> Int:
     if wide:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i])
-    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
 
 
 def _set_gather_span(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, first: Int, count: Int,
@@ -392,18 +392,18 @@ def _set_gather_span(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, 
         var r = _set_pick(row_draw, i, wide) if row_count > 0 else i
         if column_count > 0:
             for j in range(width):
-                target[i * width + j] = source[r * cols + _set_pick(column_draw, j, wide)]
+                target[unsafe_offset=i * width + j] = source[unsafe_offset=r * cols + _set_pick(column_draw, j, wide)]
         else:
-            unsafe_memcpy(dest=target + i * width, src=source + r * cols, count=cols)
+            unsafe_memcpy(dest=target.unsafe_offset(i * width), src=source.unsafe_offset(r * cols), count=cols)
         # Targets are 4-byte words of either element type: copied as bits
         # (THE 2-D y: one word per output). A member fitted without a
         # target (address 0, lane mf-msel5b: an unsupervised base) has none.
         if run[].targets[u] != 0:
             for c in range(yc):
-                y_target[i * yc + c] = y_source[r * yc + c]
+                y_target[unsafe_offset=i * yc + c] = y_source[unsafe_offset=r * yc + c]
         if has_w:
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_w)[i] = MutPointer[
-                Float32, MutUntrackedOrigin](unsafe_from_address=run[].weights[u])[r]
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_w)[unsafe_offset=i] = MutPointer[
+                Float32, MutUntrackedOrigin](unsafe_from_address=run[].weights[u])[unsafe_offset=r]
 
 
 def _set_gather_given_span(address: Int, u: Int, first: Int, count: Int, dst: Int):
@@ -424,11 +424,11 @@ def _set_gather_given_span(address: Int, u: Int, first: Int, count: Int, dst: In
         for c in range(yc):
             var at = r * yc + c
             if kind == MEMBER_I64:
-                target[i * yc + c] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                target[unsafe_offset=i * yc + c] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at])
             elif kind == MEMBER_I32:
-                target[i * yc + c] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                target[unsafe_offset=i * yc + c] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at])
             else:
-                target[i * yc + c] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                target[unsafe_offset=i * yc + c] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=at]
 
 
 def _set_gather_given(address: Int, u: Int, count: Int, dst: Int, split: Bool):
@@ -483,11 +483,11 @@ def _set_cover_span(targets: Int, draw: Int, wide: Bool, first: Int, count: Int,
     var inside = True
     for i in range(first, first + count):
         var r = _set_pick(draw, i, wide) if draw != 0 else i
-        var code = Int(y[r])
+        var code = Int(y[unsafe_offset=r])
         if code < 0 or code >= classes:
             inside = False
         else:
-            marks[code] = UInt8(1)
+            marks[unsafe_offset=code] = UInt8(1)
     return inside
 
 
@@ -522,7 +522,7 @@ def _set_cover_unit(address: Int, u: Int, split: Bool) -> Bool:
             return
         if not _set_cover_span(targets, draw, wide, first, min(per, count - first), classes,
                                seen_address + part * classes):
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=outside_address)[part] = UInt8(1)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=outside_address)[unsafe_offset=part] = UInt8(1)
 
     if chunks == 1:
         _part(0)
@@ -795,7 +795,7 @@ def member_set_fit_free(mut run: MemberSetRun) -> Bool:
     cores, then (unless a member's rows lack a class) every worker member on
     `workers` host tasks. False when a member's rows lack a class: nothing
     was fitted. Never raises: a failing member records its words."""
-    var address = Int(UnsafePointer(to=run))
+    var address = Int(Pointer(to=run))
     var cover_lanes = max(min(native_unit_cores(), len(run.cover_units)), 1)
     var lanes = run.workers
 
@@ -825,7 +825,7 @@ def member_set_turn(mut run: MemberSetRun, u: Int):
     worker member when its trace earns `MEMBER_GIL_FREE`. The caller holds
     or releases the GIL around the call as `gil_free[u]` says. Never raises:
     a failure records its words."""
-    var address = Int(UnsafePointer(to=run))
+    var address = Int(Pointer(to=run))
     try:
         _member_set_unit(address, u, True)
     except error:
@@ -970,7 +970,7 @@ def _eval_columns_span(source: Int, cols: Int, columns: Int, count: Int, wide: B
     var target = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
     for i in range(first, first + rows):  # native data loop (one task's held-out rows)
         for j in range(count):
-            target[i * count + j] = src[i * cols + _set_pick(columns, j, wide)]
+            target[unsafe_offset=i * count + j] = src[unsafe_offset=i * cols + _set_pick(columns, j, wide)]
 
 
 def member_eval_columns(source: Int, rows: Int, cols: Int, columns: Int, count: Int, wide: Bool,

@@ -35,7 +35,7 @@ def as_i32(src: List[Int]) -> List[Int32]:
 
     def body(unit: Int) {imm chunk, imm n, imm sp, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = Int32(sp[i])
+            op[unsafe_offset=i] = Int32(sp[unsafe_offset=i])
 
     host_parallelize(body, units)
     return out^
@@ -51,9 +51,9 @@ def codes_admissible(p: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            var v = p[i]
+            var v = p[unsafe_offset=i]
             if not (v >= 0.0 and v <= SURVX_MAX_CODE) or Float64(Int(v)) != v:
-                fp[unit] = 1
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -72,7 +72,7 @@ def distinct_causes(p: F64P, n: Int) -> List[Float64]:
     var count = len(starts) - 1
     var out = List[Float64]()
     for s in range(count):  # small-loop(the distinct codes: a handful of causes)
-        var v = p[ids[starts[s]]]
+        var v = p[unsafe_offset=ids[starts[s]]]
         if v != 0.0:
             out.append(v)
     _ = len(ids)
@@ -88,7 +88,7 @@ def indicator_eq(p: F64P, n: Int, target: Float64) -> List[Float64]:
 
     def fill(unit: Int) {imm chunk, imm n, imm p, imm op, imm target}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = 1.0 if p[i] == target else 0.0
+            op[unsafe_offset=i] = 1.0 if p[unsafe_offset=i] == target else 0.0
 
     host_parallelize(fill, units)
     return out^
@@ -122,8 +122,8 @@ def int_offsets(counts: List[Int]) -> List[Int]:
     def sums(unit: Int) {imm chunk, imm n, imm cp, imm pp}:
         var acc = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's counts
-            acc += cp[i]
-        pp[unit] = acc
+            acc += cp[unsafe_offset=i]
+        pp[unsafe_offset=unit] = acc
 
     host_parallelize(sums, units)
     var total = 0
@@ -133,10 +133,10 @@ def int_offsets(counts: List[Int]) -> List[Int]:
         total += c
 
     def place(unit: Int) {imm chunk, imm n, imm cp, imm pp, imm op}:
-        var at = pp[unit]
+        var at = pp[unsafe_offset=unit]
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's counts
-            op[i] = at
-            at += cp[i]
+            op[unsafe_offset=i] = at
+            at += cp[unsafe_offset=i]
 
     host_parallelize(place, units)
     out[n] = total
@@ -155,9 +155,9 @@ def largest_where(t: F64P, codes: F64P, n: Int, target: Float64) -> Float64:
     def scan(unit: Int) {imm chunk, imm n, imm t, imm codes, imm target, imm bp}:
         var b = -1.0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if codes[i] == target and t[i] > b:
-                b = t[i]
-        bp[unit] = b
+            if codes[unsafe_offset=i] == target and t[unsafe_offset=i] > b:
+                b = t[unsafe_offset=i]
+        bp[unsafe_offset=unit] = b
 
     host_parallelize(scan, units)
     var out = -1.0

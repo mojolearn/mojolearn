@@ -461,7 +461,7 @@ def graph_op_run(a: List[Int], p: List[Int]) raises -> Int:
     var pa = f32_ptr(a[2])
     var r = graph_op_impl(va, vb, aux, t[0], t[1], kind)
     copy_f32(r.unsafe_ptr(), po, n * F)
-    copy_f32(r.unsafe_ptr() + n * F, pa, naux)
+    copy_f32(r.unsafe_ptr().unsafe_offset(n * F), pa, naux)
     return n * F
 
 
@@ -921,7 +921,7 @@ def _float_words(address: Int, count: Int) raises -> List[Float64]:
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     var out = List[Float64](capacity=count)
     for i in range(count):  # small-loop(validated native launch scalar words)
-        out.append(source[i])
+        out.append(source[unsafe_offset=i])
     return out^
 
 

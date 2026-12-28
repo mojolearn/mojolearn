@@ -43,7 +43,7 @@ def seam_knn_search(
     out_idx_ptr: MutPointer[UInt32, MutUntrackedOrigin],
     return_sqrt: Bool = True,
 ) raises -> Int:
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx))]
     var ints: List[Int] = [Int(index_ptr), n_index, Int(queries_ptr), n_queries, n_features, k, Int(out_dist_ptr),
                            Int(out_idx_ptr), 1 if return_sqrt else 0]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SEARCH, addresses, ints^)
@@ -66,8 +66,8 @@ def _slot_queries(
     metric_arg: Float32,
 ) raises -> Int:
     var arg = metric_arg
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=index)),
-                                Int(UnsafePointer(to=queries)), Int(UnsafePointer(to=arg))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=index)),
+                                Int(Pointer(to=queries)), Int(Pointer(to=arg))]
     var ints: List[Int] = [n_index, n_queries, n_features, k, Int(out_dist_ptr), Int(out_idx_ptr),
                            1 if has_metric else 0, metric]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SEARCH_SLOT_QUERIES, addresses, ints^)
@@ -123,7 +123,7 @@ def _self_slot(
     metric_arg: Float32,
 ) raises -> Int:
     var arg = metric_arg
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=data)), Int(UnsafePointer(to=arg))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=data)), Int(Pointer(to=arg))]
     var ints: List[Int] = [n, n_features, k, Int(out_dist_ptr), Int(out_idx_ptr), 1 if has_metric else 0, metric]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SELF_SEARCH_SLOT, addresses, ints^)
     _ = ctx
@@ -169,8 +169,8 @@ def seam_knn_self_search_resident(
     mut out_idx: DeviceBuffer[DType.uint32],
     return_sqrt: Bool = True,
 ) raises -> Int:
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=trace)), Int(UnsafePointer(to=data)),
-                                Int(UnsafePointer(to=out_dist)), Int(UnsafePointer(to=out_idx))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=trace)), Int(Pointer(to=data)),
+                                Int(Pointer(to=out_dist)), Int(Pointer(to=out_idx))]
     var ints: List[Int] = [n, n_features, k, 1 if return_sqrt else 0]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SELF_SEARCH_RESIDENT, addresses, ints^)
     _ = ctx
@@ -194,9 +194,9 @@ def seam_knn_search_device_resident(
     mut out_idx: DeviceBuffer[DType.uint32],
     return_sqrt: Bool = True,
 ) raises -> Int:
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=trace)), Int(UnsafePointer(to=index)),
-                                Int(UnsafePointer(to=queries)), Int(UnsafePointer(to=out_dist)),
-                                Int(UnsafePointer(to=out_idx))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=trace)), Int(Pointer(to=index)),
+                                Int(Pointer(to=queries)), Int(Pointer(to=out_dist)),
+                                Int(Pointer(to=out_idx))]
     var ints: List[Int] = [n_index, n_queries, n_features, k, 1 if return_sqrt else 0]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT, addresses, ints^)
     _ = ctx
@@ -216,7 +216,7 @@ def seam_knn_self_search_device_indices(
     k: Int,
 ) raises -> DeviceBuffer[DType.uint32]:
     var found = List[DeviceBuffer[DType.uint32]]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=found))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=found))]
     var ints: List[Int] = [Int(data_ptr), n, n_features, k]
     _ = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES, addresses, ints^)
     _ = ctx
@@ -238,8 +238,8 @@ def seam_trust_embedded_knn(
     dist_ptr: MutPointer[Float32, MutUntrackedOrigin],
     idx_ptr: MutPointer[UInt32, MutUntrackedOrigin],
 ) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=trace)),
-                                Int(UnsafePointer(to=retained))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=trace)),
+                                Int(Pointer(to=retained))]
     var ints: List[Int] = [1 if retain else 0, emb_dev_addr, Int(emb_ptr), n, d, k1, Int(dist_ptr), Int(idx_ptr)]
     _ = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_TRUST_EMBEDDED_KNN, addresses, ints^)
     _ = ctx
@@ -257,9 +257,9 @@ def seam_host_knn_search(
     # lane untangle2-map (seam 500): the whole host search in the nbr unit, the caller's Lists by address (read and
     # written in place, no copy); one unit call per search (the oracles call it once per fit / predict / metric)
     var arg = metric_arg
-    var addresses: List[Int] = [Int(UnsafePointer(to=index)), Int(UnsafePointer(to=queries)),
-                                Int(UnsafePointer(to=out_dist)), Int(UnsafePointer(to=out_idx)),
-                                Int(UnsafePointer(to=arg))]
+    var addresses: List[Int] = [Int(Pointer(to=index)), Int(Pointer(to=queries)),
+                                Int(Pointer(to=out_dist)), Int(Pointer(to=out_idx)),
+                                Int(Pointer(to=arg))]
     var ints: List[Int] = [n_index, n_queries, d, k, metric, 1 if return_sqrt else 0]
     _ = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_HOST_KNN_SEARCH, addresses, ints^)
     _ = arg

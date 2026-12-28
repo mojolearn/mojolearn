@@ -78,7 +78,7 @@ def hist2_add_points_5[
     q2: Array[Int32, n],
     tid: Int,
     slice_base: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -159,7 +159,7 @@ def hist2_reduce_tail_5[
     dt: DType
 ](
     tid: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -186,6 +186,6 @@ def hist2_reduce_tail_5[
             var src = 2048 + 32 * fold + 2 * f + is_second_stat
 
             comptime for in_warp_hist in range(4):
-                acc += smem[src + (in_warp_hist << 3)]
+                acc += smem[unsafe_offset=src + (in_warp_hist << 3)]
 
-            smem[max_fold_count * 4 * is_second_stat + max_fold_count * f + fold] = acc
+            smem[unsafe_offset=max_fold_count * 4 * is_second_stat + max_fold_count * f + fold] = acc

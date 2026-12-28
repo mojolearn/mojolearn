@@ -10,7 +10,7 @@ diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
  from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_clamp, opt_is_nan
  from optimize.objective_body import opt_objective
 @@ -518,7 +519,11 @@
-                     xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
+                     xn[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(t, d[unsafe_offset=j]))
              fnew = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
              nfev += 1
 -            if fnew <= _nd_add(f, _nd_mul(_nd_mul(LBFGS_C1, t), gd)):

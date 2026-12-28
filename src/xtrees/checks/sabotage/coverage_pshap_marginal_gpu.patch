@@ -11,13 +11,13 @@ index 057020e558..42faa1184b 100644
  from checks.numerics import ftz, identical_div
  
 @@ -373,6 +374,10 @@ def pshap_marginal_unit(t: Int, d: Int, k: Int, np: Int, inv: I32P, ey: U64P, ph
-         var jj = Int(inv[(row * np + p) * d + f])
-         val = sf64_add(val, sf64_sub(e[(o + jj + 1) * k + c], e[(o + jj) * k + c]))
-         val = sf64_add(val, sf64_sub(e[(o + d + jj) * k + c], e[(o + d + jj + 1) * k + c]))
+         var jj = Int(inv[unsafe_offset=(row * np + p) * d + f])
+         val = sf64_add(val, sf64_sub(e[unsafe_offset=(o + jj + 1) * k + c], e[unsafe_offset=(o + jj) * k + c]))
+         val = sf64_add(val, sf64_sub(e[unsafe_offset=(o + d + jj) * k + c], e[unsafe_offset=(o + d + jj + 1) * k + c]))
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the first SHAP value moved (bit 32 of its float64 word flipped, visible in float32), the GPU bindings only
 +        if t == 0:
-+            phi[t] = sf64_div(val, sf64_from_int(2 * np)) ^ (UInt64(1) << 32)
++            phi[unsafe_offset=t] = sf64_div(val, sf64_from_int(2 * np)) ^ (UInt64(1) << 32)
 +            return
-     phi[t] = sf64_div(val, sf64_from_int(2 * np))
+     phi[unsafe_offset=t] = sf64_div(val, sf64_from_int(2 * np))
  
  

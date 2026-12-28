@@ -27,8 +27,8 @@ def seam_qn_scores_resident(
     # the size glm/qn_infer.mojo `qn_scores_resident` allocates (its first statement), on the caller's context
     var n_param = (n_features + (1 if fit_intercept else 0)) * n_targets
     var w = ctx.enqueue_create_buffer[DType.float32](n_param)
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=x)), Int(coef_ptr),
-        Int(UnsafePointer(to=scores)), Int(UnsafePointer(to=w))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=x)), Int(coef_ptr),
+        Int(Pointer(to=scores)), Int(Pointer(to=w))]
     var ints: List[Int] = [n_rows, n_features, 1 if fit_intercept else 0, n_targets]
     _ = split_unit_seam(SPLIT_UNIT_LINEAR, SEAM_QN_SCORES_RESIDENT, addresses, ints^)
     # named again after the call: the unit read them through their addresses

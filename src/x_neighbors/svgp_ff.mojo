@@ -241,7 +241,7 @@ def _o_mat(m: Int, n: Int) -> Int:
 # alpha h/l, trace terms h/l; then the column scratch, 6 m per column.
 @always_inline
 def _mat(w: FP, m: Int, n: Int, k: Int) -> FP:
-    return w + _o_mat(m, n) + k * m * m
+    return w.unsafe_offset(_o_mat(m, n)).unsafe_offset(k * m * m)
 
 
 @always_inline
@@ -252,12 +252,12 @@ def svgp_ff_mat(w: FP, m: Int, n: Int, k: Int) -> FP:
 
 @always_inline
 def _vec(w: FP, m: Int, n: Int, k: Int) -> FP:
-    return w + _o_mat(m, n) + 14 * m * m + k * m
+    return w.unsafe_offset(_o_mat(m, n)).unsafe_offset(14 * m * m).unsafe_offset(k * m)
 
 
 @always_inline
 def _scratch(w: FP, m: Int, n: Int) -> FP:
-    return w + _o_mat(m, n) + 14 * m * m + 6 * m
+    return w.unsafe_offset(_o_mat(m, n)).unsafe_offset(14 * m * m).unsafe_offset(6 * m)
 
 
 def svgp_ff_ws_size(m: Int, n: Int) -> Int:
@@ -306,12 +306,12 @@ def svgp_ff_chol_item(t: Int, w: FP, m: Int, n: Int, j: Int):
     if t < span:
         _chol_col(j + t, _mat(w, m, n, 0), _mat(w, m, n, 1), _mat(w, m, n, 4), _mat(w, m, n, 5), w, m, j)
     else:
-        _chol_col(j + t - span, _mat(w, m, n, 2), _mat(w, m, n, 3), _mat(w, m, n, 6), _mat(w, m, n, 7), w + 1, m, j)
+        _chol_col(j + t - span, _mat(w, m, n, 2), _mat(w, m, n, 3), _mat(w, m, n, 6), _mat(w, m, n, 7), w.unsafe_offset(1), m, j)
 
 
 def svgp_ff_chol_s_item(t: Int, w: FP, m: Int, n: Int, j: Int):
     """Column j of Q, the Cholesky factor of S."""
-    _chol_col(j + t, _mat(w, m, n, 8), _mat(w, m, n, 9), _mat(w, m, n, 10), _mat(w, m, n, 11), w + 2, m, j)
+    _chol_col(j + t, _mat(w, m, n, 8), _mat(w, m, n, 9), _mat(w, m, n, 10), _mat(w, m, n, 11), w.unsafe_offset(2), m, j)
 
 
 def svgp_ff_column_item(j: Int, kuu: FP, bh: FP, bl: FP, cmat: FP, w: FP, m: Int, n: Int, jitter: Float32):
@@ -326,12 +326,12 @@ def svgp_ff_column_item(j: Int, kuu: FP, bh: FP, bl: FP, cmat: FP, w: FP, m: Int
     var sl = _mat(w, m, n, 9)
     var vih = _mat(w, m, n, 12)
     var vil = _mat(w, m, n, 13)
-    var uh = _scratch(w, m, n) + j * 6 * m
-    var ul = uh + m
-    var vh = ul + m
-    var vl = vh + m
-    var kh = vl + m
-    var kl = kh + m
+    var uh = _scratch(w, m, n).unsafe_offset(j * 6 * m)
+    var ul = uh.unsafe_offset(m)
+    var vh = ul.unsafe_offset(m)
+    var vl = vh.unsafe_offset(m)
+    var kh = vl.unsafe_offset(m)
+    var kl = kh.unsafe_offset(m)
     for i in range(m):
         var e = ff_of(Float32(1) if i == j else Float32(0))
         ff_st(uh, ul, i, e)
@@ -353,7 +353,7 @@ def svgp_ff_column_item(j: Int, kuu: FP, bh: FP, bl: FP, cmat: FP, w: FP, m: Int
         ff_st(uh, ul, i, ff_ld(bh, bl, i * m + j))
     ff_chol_solve(luh, lul, m, uh, ul)
     var tp = _vec(w, m, n, 4)
-    ff_st(tp, tp + m, j, ff_ld(uh, ul, j))
+    ff_st(tp, tp.unsafe_offset(m), j, ff_ld(uh, ul, j))
 
 
 def svgp_ff_col_solve_item(t: Int, kuu: FP, bh: FP, bl: FP, w: FP, xb: FP, m: Int, n: Int, jitter: Float32):
@@ -366,28 +366,28 @@ def svgp_ff_col_solve_item(t: Int, kuu: FP, bh: FP, bl: FP, w: FP, xb: FP, m: In
     thread and four times the threads."""
     var which = t // m
     var j = t - which * m
-    var base = _scratch(w, m, n) + j * 6 * m
+    var base = _scratch(w, m, n).unsafe_offset(j * 6 * m)
     if which == 0:
         for i in range(m):
-            ff_st(base, base + m, i, ff_of(Float32(1) if i == j else Float32(0)))
-        ff_chol_solve(_mat(w, m, n, 4), _mat(w, m, n, 5), m, base, base + m)
+            ff_st(base, base.unsafe_offset(m), i, ff_of(Float32(1) if i == j else Float32(0)))
+        ff_chol_solve(_mat(w, m, n, 4), _mat(w, m, n, 5), m, base, base.unsafe_offset(m))
     elif which == 1:
-        var vh = base + 2 * m
+        var vh = base.unsafe_offset(2 * m)
         for i in range(m):
-            ff_st(vh, vh + m, i, ff_of(Float32(1) if i == j else Float32(0)))
-        ff_chol_solve(_mat(w, m, n, 6), _mat(w, m, n, 7), m, vh, vh + m)
+            ff_st(vh, vh.unsafe_offset(m), i, ff_of(Float32(1) if i == j else Float32(0)))
+        ff_chol_solve(_mat(w, m, n, 6), _mat(w, m, n, 7), m, vh, vh.unsafe_offset(m))
     elif which == 2:
-        var kh = base + 4 * m
+        var kh = base.unsafe_offset(4 * m)
         for i in range(m):
-            ff_st(kh, kh + m, i, _kj(kuu, m, i, j, jitter))
-        ff_chol_solve(_mat(w, m, n, 6), _mat(w, m, n, 7), m, kh, kh + m)
+            ff_st(kh, kh.unsafe_offset(m), i, _kj(kuu, m, i, j, jitter))
+        ff_chol_solve(_mat(w, m, n, 6), _mat(w, m, n, 7), m, kh, kh.unsafe_offset(m))
     else:
-        var xh = xb + j * 2 * m
+        var xh = xb.unsafe_offset(j * 2 * m)
         for i in range(m):
-            ff_st(xh, xh + m, i, ff_ld(bh, bl, i * m + j))
-        ff_chol_solve(_mat(w, m, n, 4), _mat(w, m, n, 5), m, xh, xh + m)
+            ff_st(xh, xh.unsafe_offset(m), i, ff_ld(bh, bl, i * m + j))
+        ff_chol_solve(_mat(w, m, n, 4), _mat(w, m, n, 5), m, xh, xh.unsafe_offset(m))
         var tp = _vec(w, m, n, 4)
-        ff_st(tp, tp + m, j, ff_ld(xh, xh + m, j))
+        ff_st(tp, tp.unsafe_offset(m), j, ff_ld(xh, xh.unsafe_offset(m), j))
 
 
 def svgp_ff_col_fin_item(t: Int, kuu: FP, cmat: FP, w: FP, m: Int, n: Int, jitter: Float32):
@@ -396,16 +396,16 @@ def svgp_ff_col_fin_item(t: Int, kuu: FP, cmat: FP, w: FP, m: Int, n: Int, jitte
     Kuu' (Sigma^-1 Kuu'[:, j]) (k ascending)."""
     var i = t // m
     var j = t - i * m
-    var base = _scratch(w, m, n) + j * 6 * m
-    var u = ff_ld(base, base + m, i)
-    var vh = base + 2 * m
-    var v = ff_ld(vh, vh + m, i)
+    var base = _scratch(w, m, n).unsafe_offset(j * 6 * m)
+    var u = ff_ld(base, base.unsafe_offset(m), i)
+    var vh = base.unsafe_offset(2 * m)
+    var v = ff_ld(vh, vh.unsafe_offset(m), i)
     cmat.unsafe_store(i * m + j, ff_f32(ff_sub(u, v)))
     ff_st(_mat(w, m, n, 12), _mat(w, m, n, 13), i * m + j, v)
-    var kh = base + 4 * m
+    var kh = base.unsafe_offset(4 * m)
     var s = ff_of(Float32(0))
     for k in range(m):
-        s = ff_add(s, ff_mul(_kj(kuu, m, i, k, jitter), ff_ld(kh, kh + m, k)))
+        s = ff_add(s, ff_mul(_kj(kuu, m, i, k, jitter), ff_ld(kh, kh.unsafe_offset(m), k)))
     ff_st(_mat(w, m, n, 8), _mat(w, m, n, 9), i * m + j, s)
 
 
@@ -417,10 +417,10 @@ def svgp_ff_x_item(i: Int, bvh: FP, bvl: FP, alpha: FP, w: FP, m: Int, n: Int, n
     for k in range(m):
         s = ff_add(s, ff_mul(ff_ld(vih, vil, i * m + k), ff_ld(bvh, bvl, k)))
     var xh = _vec(w, m, n, 0)
-    ff_st(xh, xh + m, i, s)
+    ff_st(xh, xh.unsafe_offset(m), i, s)
     var a = ff_div(s, ff_of(noise))
     var ah = _vec(w, m, n, 2)
-    ff_st(ah, ah + m, i, a)
+    ff_st(ah, ah.unsafe_offset(m), i, a)
     alpha.unsafe_store(i, ff_f32(a))
 
 
@@ -429,7 +429,7 @@ def svgp_ff_qmu_item(i: Int, kuu: FP, qmu: FP, w: FP, m: Int, n: Int, jitter: Fl
     var ah = _vec(w, m, n, 2)
     var s = ff_of(Float32(0))
     for k in range(m):
-        s = ff_add(s, ff_mul(_kj(kuu, m, i, k, jitter), ff_ld(ah, ah + m, k)))
+        s = ff_add(s, ff_mul(_kj(kuu, m, i, k, jitter), ff_ld(ah, ah.unsafe_offset(m), k)))
     qmu.unsafe_store(i, ff_f32(s))
 
 
@@ -453,8 +453,8 @@ def svgp_ff_part_item(t: Int, y: FP, bvh: FP, bvl: FP, w: FP, m: Int, n: Int):
         for i in range(lo, hi):
             var yv = y.unsafe_load(i)
             acc = ff_add(acc, two_prod(yv, yv))
-        var o = w + _o_yty(nbn, nbm)
-        ff_st(o, o + nbn, t, acc)
+        var o = w.unsafe_offset(_o_yty(nbn, nbm))
+        ff_st(o, o.unsafe_offset(nbn), t, acc)
         return
     var b = t - nbn
     var lo = b * SVGP_FF_FOLD
@@ -470,14 +470,14 @@ def svgp_ff_part_item(t: Int, y: FP, bvh: FP, bvl: FP, w: FP, m: Int, n: Int):
     var lds = Float32(0)
     var ldu = Float32(0)
     for i in range(lo, hi):
-        bsb = ff_add(bsb, ff_mul(ff_ld(bvh, bvl, i), ff_ld(xh, xh + m, i)))
-        trq = ff_add(trq, ff_ld(tp, tp + m, i))
+        bsb = ff_add(bsb, ff_mul(ff_ld(bvh, bvl, i), ff_ld(xh, xh.unsafe_offset(m), i)))
+        trq = ff_add(trq, ff_ld(tp, tp.unsafe_offset(m), i))
         lds = ftz(lds + ftz(identical_log(ff_f32(ff_ld(lsh, lsl, i * m + i)))))
         ldu = ftz(ldu + ftz(identical_log(ff_f32(ff_ld(luh, lul, i * m + i)))))
-    var ob = w + _o_bsb(nbn, nbm)
-    ff_st(ob, ob + nbm, b, bsb)
-    var ot = w + _o_trq(nbn, nbm)
-    ff_st(ot, ot + nbm, b, trq)
+    var ob = w.unsafe_offset(_o_bsb(nbn, nbm))
+    ff_st(ob, ob.unsafe_offset(nbm), b, bsb)
+    var ot = w.unsafe_offset(_o_trq(nbn, nbm))
+    ff_st(ot, ot.unsafe_offset(nbm), b, trq)
     w.unsafe_store(_o_lds(nbn, nbm) + b, lds)
     w.unsafe_store(_o_ldu(nbn, nbm) + b, ldu)
 
@@ -510,21 +510,21 @@ def svgp_ff_tree_comb(a: SV8, b: SV8) -> SV8:
 def svgp_ff_tree_slot(w: FP, s: Int, nbn: Int, nbm: Int) -> SV8:
     """Slot s: blocks s, s + SVGP_TREE, ... of every fold, ascending from zero."""
     var yty = ff_of(Float32(0))
-    var oy = w + _o_yty(nbn, nbm)
+    var oy = w.unsafe_offset(_o_yty(nbn, nbm))
     var b = s
     while b < nbn:
-        yty = ff_add(yty, ff_ld(oy, oy + nbn, b))
+        yty = ff_add(yty, ff_ld(oy, oy.unsafe_offset(nbn), b))
         b += SVGP_TREE
     var bsb = ff_of(Float32(0))
     var trq = ff_of(Float32(0))
     var lds = Float32(0)
     var ldu = Float32(0)
-    var ob = w + _o_bsb(nbn, nbm)
-    var ot = w + _o_trq(nbn, nbm)
+    var ob = w.unsafe_offset(_o_bsb(nbn, nbm))
+    var ot = w.unsafe_offset(_o_trq(nbn, nbm))
     b = s
     while b < nbm:
-        bsb = ff_add(bsb, ff_ld(ob, ob + nbm, b))
-        trq = ff_add(trq, ff_ld(ot, ot + nbm, b))
+        bsb = ff_add(bsb, ff_ld(ob, ob.unsafe_offset(nbm), b))
+        trq = ff_add(trq, ff_ld(ot, ot.unsafe_offset(nbm), b))
         lds = ftz(lds + w.unsafe_load(_o_lds(nbn, nbm) + b))
         ldu = ftz(ldu + w.unsafe_load(_o_ldu(nbn, nbm) + b))
         b += SVGP_TREE

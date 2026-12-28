@@ -28,12 +28,12 @@ fingerprint takes the digest: bits change for the shard lanes' fingerprints, eve
 from std.os import getenv, mkdir
 from std.os.path import isdir
 from std.ffi import c_int, external_call
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from core.native_archive_npy_header import npy_header_v1
 from core.sha256 import Sha256, sha256_hex
 
-comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
-comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
+comptime _F32P = Pointer[Float32, MutUntrackedOrigin]
+comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
 
 
 def _write(path: String, bytes: List[UInt8]) raises:
@@ -47,7 +47,7 @@ def _npy_f32(shape: List[Int], values: List[Float32]) raises -> List[UInt8]:
     out.resize(at + 4 * len(values), UInt8(0))
     var words = _F32P(unsafe_from_address=Int(out.unsafe_ptr()) + at)
     for k in range(len(values)):  # small-loop(a light fixture's values: tens)
-        words[k] = values[k]
+        words[unsafe_offset=k] = values[k]
     return out^
 
 
@@ -57,7 +57,7 @@ def _npy_i64(shape: List[Int], values: List[Int64]) raises -> List[UInt8]:
     out.resize(at + 8 * len(values), UInt8(0))
     var words = _I64P(unsafe_from_address=Int(out.unsafe_ptr()) + at)
     for k in range(len(values)):  # small-loop(a light fixture's values: a handful)
-        words[k] = values[k]
+        words[unsafe_offset=k] = values[k]
     return out^
 
 

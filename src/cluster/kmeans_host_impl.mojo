@@ -60,9 +60,9 @@ def kmeans_fit_host(
     )
     var cp = f32_ptr(centroids_address)
     for i in range(nc * nf):
-        cp[i] = centroids[i]
+        cp[unsafe_offset=i] = centroids[i]
     for i in range(ns):
-        lp[i] = labels[i]
+        lp[unsafe_offset=i] = labels[i]
     return (r.inertia, r.n_iter, r.sum_scale, r.weight_scale, r.loop_iterations, r.loop_ns)
 
 
@@ -84,7 +84,7 @@ def kmeans_predict_host(
     var labels = List[UInt32](length=ns, fill=UInt32(0))
     host_kmeans_predict(x, ns, nf, centroids, nc, mm, labels)
     for i in range(ns):
-        lp[i] = labels[i]
+        lp[unsafe_offset=i] = labels[i]
 
 
 def kmeans_score_host(
@@ -128,4 +128,4 @@ def kmeans_transform_host(
     var out = List[Float32](length=ns * nc, fill=Float32(0.0))
     host_kmeans_transform(x, ns, nf, centroids, nc, mm, out)
     for i in range(ns * nc):
-        op[i] = out[i]
+        op[unsafe_offset=i] = out[i]

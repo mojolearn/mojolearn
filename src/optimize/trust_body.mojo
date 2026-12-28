@@ -99,7 +99,7 @@ def _steepest(g: PF, n: Int, gnorm: Float32, radius: Float32, p: PF):
     """p = -radius g / |g|."""
     var t = _nd_div(-radius, gnorm)
     for j in range(n):  # small-loop(over the variables)
-        p[j] = _nd_mul(t, g[j])
+        p[unsafe_offset=j] = _nd_mul(t, g[unsafe_offset=j])
 
 
 def _dogleg_step(H: PF, L: PF, factored: Bool, n: Int, g: PF, radius: Float32, p: PF, u: PF, w: PF,
@@ -112,7 +112,7 @@ def _dogleg_step(H: PF, L: PF, factored: Bool, n: Int, g: PF, radius: Float32, p
         if opt_cholesky_upto(L, n, pivot) < n:
             return False
     for j in range(n):  # small-loop(over the variables)
-        p[j] = -g[j]
+        p[unsafe_offset=j] = -g[unsafe_offset=j]
     opt_cholesky_solve(L, n, p)
     hits = False
     if _norm(p, n) < radius:
@@ -121,15 +121,15 @@ def _dogleg_step(H: PF, L: PF, factored: Bool, n: Int, g: PF, radius: Float32, p
     opt_matvec(H, n, n, g, w)
     var t = _nd_div(-opt_dot(g, g, n), opt_dot(g, w, n))
     for j in range(n):  # small-loop(over the variables): the Cauchy point
-        u[j] = _nd_mul(t, g[j])
+        u[unsafe_offset=j] = _nd_mul(t, g[unsafe_offset=j])
     var size = _norm(u, n)
     if size >= radius:
         var cut = _nd_div(radius, size)
         for j in range(n):  # small-loop(over the variables)
-            p[j] = _nd_mul(cut, u[j])
+            p[unsafe_offset=j] = _nd_mul(cut, u[unsafe_offset=j])
         return True
     for j in range(n):  # small-loop(over the variables)
-        w[j] = _nd_sub(p[j], u[j])
+        w[unsafe_offset=j] = _nd_sub(p[unsafe_offset=j], u[unsafe_offset=j])
     var ta = Float32(0)
     var tb = Float32(0)
     _boundary(u, w, n, radius, ta, tb)
@@ -145,9 +145,9 @@ def _ncg_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
     var tolerance = _nd_mul(opt_min(Float32(0.5), opt_sqrt(gnorm)), gnorm)
     hits = False
     for j in range(n):  # small-loop(over the variables)
-        p[j] = Float32(0)
-        r[j] = g[j]
-        d[j] = -g[j]
+        p[unsafe_offset=j] = Float32(0)
+        r[unsafe_offset=j] = g[unsafe_offset=j]
+        d[unsafe_offset=j] = -g[unsafe_offset=j]
     var rr = opt_dot(r, r, n)
     var calls = 0
     for _ in range(20 * n):  # small-loop(over the products)
@@ -181,7 +181,7 @@ def _ncg_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
             return calls
         var beta = _nd_div(next, rr)
         for j in range(n):  # small-loop(over the variables)
-            d[j] = _nd_sub(_nd_mul(beta, d[j]), r[j])
+            d[unsafe_offset=j] = _nd_sub(_nd_mul(beta, d[unsafe_offset=j]), r[unsafe_offset=j])
         rr = next
     return calls
 
@@ -191,27 +191,27 @@ def _tri_solve(dg: PF, of: PF, k: Int, lam: Float32, first: Float32, h: PF, piv:
                mut energy: Float32) -> Bool:
     """(T + lam I) h = first e_1 for the k x k tridiagonal T (dg, of) by its L D L^T; |h| in `size`, h'(T + lam I)^-1 h
     in `energy`. False when a pivot is not positive."""
-    piv[0] = _nd_add(dg[0], lam)
-    if not (piv[0] > Float32(0)):
+    piv[unsafe_offset=0] = _nd_add(dg[unsafe_offset=0], lam)
+    if not (piv[unsafe_offset=0] > Float32(0)):
         return False
-    h[0] = first
+    h[unsafe_offset=0] = first
     for i in range(1, k):  # small-loop(over the rows)
-        var l = _nd_div(of[i - 1], piv[i - 1])
-        piv[i] = _nd_sub(_nd_add(dg[i], lam), _nd_mul(l, of[i - 1]))
-        if not (piv[i] > Float32(0)):
+        var l = _nd_div(of[unsafe_offset=i - 1], piv[unsafe_offset=i - 1])
+        piv[unsafe_offset=i] = _nd_sub(_nd_add(dg[unsafe_offset=i], lam), _nd_mul(l, of[unsafe_offset=i - 1]))
+        if not (piv[unsafe_offset=i] > Float32(0)):
             return False
-        h[i] = _nd_mul(-l, h[i - 1])
-    h[k - 1] = _nd_div(h[k - 1], piv[k - 1])
+        h[unsafe_offset=i] = _nd_mul(-l, h[unsafe_offset=i - 1])
+    h[unsafe_offset=k - 1] = _nd_div(h[unsafe_offset=k - 1], piv[unsafe_offset=k - 1])
     var i = k - 2
     while i >= 0:  # small-loop(over the rows, last first)
-        h[i] = _nd_div(_nd_sub(h[i], _nd_mul(of[i], h[i + 1])), piv[i])
+        h[unsafe_offset=i] = _nd_div(_nd_sub(h[unsafe_offset=i], _nd_mul(of[unsafe_offset=i], h[unsafe_offset=i + 1])), piv[unsafe_offset=i])
         i -= 1
     size = _norm(h, k)
-    var y = h[0]
-    energy = _nd_div(_nd_mul(y, y), piv[0])
+    var y = h[unsafe_offset=0]
+    energy = _nd_div(_nd_mul(y, y), piv[unsafe_offset=0])
     for j in range(1, k):  # small-loop(over the rows): L y = h
-        y = _nd_sub(h[j], _nd_mul(_nd_div(of[j - 1], piv[j - 1]), y))
-        energy = _nd_add(energy, _nd_div(_nd_mul(y, y), piv[j]))
+        y = _nd_sub(h[unsafe_offset=j], _nd_mul(_nd_div(of[unsafe_offset=j - 1], piv[unsafe_offset=j - 1]), y))
+        energy = _nd_add(energy, _nd_div(_nd_mul(y, y), piv[unsafe_offset=j]))
     return True
 
 
@@ -224,11 +224,11 @@ def _tri_region(dg: PF, of: PF, k: Int, gnorm: Float32, radius: Float32, h: PF, 
         return False
     var wide = Float32(0)
     for i in range(k):  # small-loop(over the rows): Gershgorin's bound of |T|
-        var row = opt_abs(dg[i])
+        var row = opt_abs(dg[unsafe_offset=i])
         if i > 0:
-            row = _nd_add(row, opt_abs(of[i - 1]))
+            row = _nd_add(row, opt_abs(of[unsafe_offset=i - 1]))
         if i + 1 < k:
-            row = _nd_add(row, opt_abs(of[i]))
+            row = _nd_add(row, opt_abs(of[unsafe_offset=i]))
         wide = opt_max(wide, row)
     var lo = Float32(0)
     var hi = _nd_add(_nd_div(gnorm, radius), wide)
@@ -254,14 +254,14 @@ def _tri_region(dg: PF, of: PF, k: Int, gnorm: Float32, radius: Float32, h: PF, 
             break
         lam = next
     if not solved and not _tri_solve(dg, of, k, hi, -gnorm, h, piv, size, energy):
-        h[0] = -radius
+        h[unsafe_offset=0] = -radius
         for i in range(1, k):  # small-loop(over the rows)
-            h[i] = Float32(0)
+            h[unsafe_offset=i] = Float32(0)
         return True
     if size > radius:
         var cut = _nd_div(radius, size)
         for i in range(k):  # small-loop(over the rows)
-            h[i] = _nd_mul(cut, h[i])
+            h[unsafe_offset=i] = _nd_mul(cut, h[unsafe_offset=i])
     return True
 
 
@@ -275,34 +275,34 @@ def _krylov_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha
         inner = opt_min(Float32(0.5), gnorm)
         outer = opt_min(Float32(0.5), opt_sqrt(gnorm))
     for j in range(n):  # small-loop(over the variables)
-        Q[j] = _nd_div(g[j], gnorm)
+        Q[unsafe_offset=j] = _nd_div(g[unsafe_offset=j], gnorm)
     var k = 0
     while True:  # small-loop(over the basis vectors, at most n)
-        var q = Q + k * n
+        var q = Q.unsafe_offset(k * n)
         hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, state, g, q, hv, work, spare)
         var curv = opt_dot(q, hv, n)
-        dg[k] = curv
+        dg[unsafe_offset=k] = curv
         var reach = opt_max(opt_abs(curv), _norm(hv, n))
         k += 1
         hits = _tri_region(dg, of, k, gnorm, radius, h, piv)
         if k == n:
             break
         for i in range(k):  # small-loop(over the basis): hv less its part in the basis
-            var c = opt_dot(Q + i * n, hv, n)
-            _axpy(hv, hv, -c, Q + i * n, n)
+            var c = opt_dot(Q.unsafe_offset(i * n), hv, n)
+            _axpy(hv, hv, -c, Q.unsafe_offset(i * n), n)
         var beta = _norm(hv, n)
-        if _nd_mul(beta, opt_abs(h[k - 1])) <= _nd_mul(outer if hits else inner, gnorm):
+        if _nd_mul(beta, opt_abs(h[unsafe_offset=k - 1])) <= _nd_mul(outer if hits else inner, gnorm):
             break
         if not (beta > _nd_mul(_nd_mul(Float32(n), EPS32), reach)):
             break  # the basis spans an invariant space: the answer is exact in it
-        of[k - 1] = beta
+        of[unsafe_offset=k - 1] = beta
         for j in range(n):  # small-loop(over the variables)
-            Q[k * n + j] = _nd_div(hv[j], beta)
+            Q[unsafe_offset=k * n + j] = _nd_div(hv[unsafe_offset=j], beta)
     for j in range(n):  # small-loop(over the variables): p = Q'h
         var acc = Float32(0)
         for i in range(k):  # small-loop(over the basis, ascending)
-            acc = _nd_add(acc, _nd_mul(h[i], Q[i * n + j]))
-        p[j] = acc
+            acc = _nd_add(acc, _nd_mul(h[unsafe_offset=i], Q[unsafe_offset=i * n + j]))
+        p[unsafe_offset=j] = acc
     return k
 
 
@@ -311,7 +311,7 @@ def _damped(H: PF, n: Int, lam: Float32, L: PF, mut pivot: Float32) -> Int:
     """The Cholesky factor of H + lam I into L (linalg_body `opt_cholesky_upto`)."""
     _copy(L, H, n * n)
     for j in range(n):  # small-loop(over the diagonal)
-        L[j * n + j] = _nd_add(L[j * n + j], lam)
+        L[unsafe_offset=j * n + j] = _nd_add(L[unsafe_offset=j * n + j], lam)
     return opt_cholesky_upto(L, n, pivot)
 
 
@@ -319,25 +319,25 @@ def _smallest_singular(L: PF, n: Int, z: PF, w: PF, t: PF) -> Float32:
     """scipy's `estimate_smallest_singular_value` of U = L^T: U'w = e with the signs of e chosen to make w large, then
     U z = w; the value |w| / |z|, z made a unit vector."""
     for j in range(n):  # small-loop(over the unknowns)
-        t[j] = Float32(0)
+        t[unsafe_offset=j] = Float32(0)
     for k in range(n):  # small-loop(over the unknowns)
-        var d = L[k * n + k]
-        var wp = _nd_div(_nd_sub(Float32(1), t[k]), d)
-        var wm = _nd_div(_nd_sub(Float32(-1), t[k]), d)
+        var d = L[unsafe_offset=k * n + k]
+        var wp = _nd_div(_nd_sub(Float32(1), t[unsafe_offset=k]), d)
+        var wm = _nd_div(_nd_sub(Float32(-1), t[unsafe_offset=k]), d)
         var sp = opt_abs(wp)
         var sm = opt_abs(wm)
         for i in range(k + 1, n):  # small-loop(over the later rows)
-            sp = _nd_add(sp, opt_abs(_nd_add(t[i], _nd_mul(L[i * n + k], wp))))
-            sm = _nd_add(sm, opt_abs(_nd_add(t[i], _nd_mul(L[i * n + k], wm))))
-        w[k] = wp if sp >= sm else wm
+            sp = _nd_add(sp, opt_abs(_nd_add(t[unsafe_offset=i], _nd_mul(L[unsafe_offset=i * n + k], wp))))
+            sm = _nd_add(sm, opt_abs(_nd_add(t[unsafe_offset=i], _nd_mul(L[unsafe_offset=i * n + k], wm))))
+        w[unsafe_offset=k] = wp if sp >= sm else wm
         for i in range(k + 1, n):  # small-loop(over the later rows)
-            t[i] = _nd_add(t[i], _nd_mul(L[i * n + k], w[k]))
+            t[unsafe_offset=i] = _nd_add(t[unsafe_offset=i], _nd_mul(L[unsafe_offset=i * n + k], w[unsafe_offset=k]))
     _copy(z, w, n)
     opt_backward_solve_ld(L, n, n, z)
     var size = _norm(z, n)
     var value = _nd_div(_norm(w, n), size)
     for j in range(n):  # small-loop(over the unknowns)
-        z[j] = _nd_div(z[j], size)
+        z[unsafe_offset=j] = _nd_div(z[unsafe_offset=j], size)
     return value
 
 
@@ -359,10 +359,10 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
     for i in range(n):  # small-loop(over the rows of H): Gershgorin's bounds and the norms
         var row = Float32(0)
         for j in range(n):  # small-loop(over one row)
-            var v = H[i * n + j]
+            var v = H[unsafe_offset=i * n + j]
             row = _nd_add(row, opt_abs(v))
             fro = _nd_add(fro, _nd_mul(v, v))
-        var d = H[i * n + i]
+        var d = H[unsafe_offset=i * n + i]
         g_lo = opt_min(g_lo, _nd_sub(_nd_add(d, opt_abs(d)), row))
         g_hi = opt_max(g_hi, _nd_add(_nd_sub(d, opt_abs(d)), row))
         h_inf = opt_max(h_inf, row)
@@ -386,7 +386,7 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
         ready = False
         if column == n and gnorm > tiny:
             for j in range(n):  # small-loop(over the variables)
-                p[j] = -g[j]
+                p[unsafe_offset=j] = -g[unsafe_offset=j]
             opt_cholesky_solve(L, n, p)
             have = True
             var size = _norm(p, n)
@@ -426,13 +426,13 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
         elif column == n:
             if lam == Float32(0):
                 for j in range(n):  # small-loop(over the variables)
-                    p[j] = Float32(0)
+                    p[unsafe_offset=j] = Float32(0)
                 have = True
                 hits = False
                 break
             var s_min = _smallest_singular(L, n, z, w, t)
             for j in range(n):  # small-loop(over the variables)
-                p[j] = _nd_mul(radius, z[j])
+                p[unsafe_offset=j] = _nd_mul(radius, z[unsafe_offset=j])
             have = True
             if _nd_mul(s_min, s_min) <= _nd_mul(K_HARD, lam):
                 break
@@ -442,7 +442,7 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
         else:
             # `singular_leading_submatrix`: what makes the leading block singular, and its null vector
             for j in range(column):  # small-loop(over the finished columns)
-                w[j] = -L[column * n + j]
+                w[unsafe_offset=j] = -L[unsafe_offset=column * n + j]
             opt_backward_solve_ld(L, column, n, w)
             var size2 = _nd_add(Float32(1), opt_dot(w, w, column))
             lo = opt_max(lo, _nd_sub(lam, _nd_div(pivot, size2)))
@@ -457,11 +457,11 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
 def _form_hessian(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF, H: PF):
     """The Hessian at x, a row a product with a unit vector."""
     for j in range(n):  # small-loop(over the variables)
-        unit[j] = Float32(0)
+        unit[unsafe_offset=j] = Float32(0)
     for i in range(n):  # small-loop(over the unit vectors)
-        unit[i] = Float32(1)
-        opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H + i * n, work)
-        unit[i] = Float32(0)
+        unit[unsafe_offset=i] = Float32(1)
+        opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H.unsafe_offset(i * n), work)
+        unit[unsafe_offset=i] = Float32(0)
 
 
 def opt_trust_region[METHOD: Int, HOW: Int](
@@ -474,27 +474,27 @@ def opt_trust_region[METHOD: Int, HOW: Int](
     comptime WHOLE = METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT
     comptime assert not WHOLE or HOW == HOW_EXACT, "dogleg and trust-exact take the objective's own Hessian"
     var p = ws
-    var xt = ws + n
-    var gt = ws + 2 * n
-    var hp = ws + 3 * n
-    var w1 = ws + 4 * n
-    var w2 = ws + 5 * n
-    var w3 = ws + 6 * n
-    var w4 = ws + 7 * n
-    var w5 = ws + 8 * n
-    var L = ws + _VECTORS * n
+    var xt = ws.unsafe_offset(n)
+    var gt = ws.unsafe_offset(2 * n)
+    var hp = ws.unsafe_offset(3 * n)
+    var w1 = ws.unsafe_offset(4 * n)
+    var w2 = ws.unsafe_offset(5 * n)
+    var w3 = ws.unsafe_offset(6 * n)
+    var w4 = ws.unsafe_offset(7 * n)
+    var w5 = ws.unsafe_offset(8 * n)
+    var L = ws.unsafe_offset(_VECTORS * n)
     var words = max(m, 1)
-    var state = L + n * n
-    var other = state + words
-    var work = state + 2 * words
-    var last = work + words + n * n  # HOW_KEPT: the point evaluated last, its gradient, and a product, after the matrix
+    var state = L.unsafe_offset(n * n)
+    var other = state.unsafe_offset(words)
+    var work = state.unsafe_offset(2 * words)
+    var last = work.unsafe_offset(words).unsafe_offset(n * n)  # HOW_KEPT: the point evaluated last, its gradient, and a product, after the matrix
     var fresh = True               # HOW_KEPT: no update yet
     comptime if HOW == HOW_KEPT:
-        work = state + 3 * words   # `hessian_along`: the matrix (the exact products' words are not read)
+        work = state.unsafe_offset(3 * words)   # `hessian_along`: the matrix (the exact products' words are not read)
         kept_unit(work, n, Float32(1))
     var g = jac
-    var gtol = pf[XF_GTOL]
-    var radius = pf[XF_RADIUS]
+    var gtol = pf[unsafe_offset=XF_GTOL]
+    var radius = pf[unsafe_offset=XF_RADIUS]
     var f = _fg(kind, x, n, A, b, m, alpha, g, state)
     comptime if HOW == HOW_KEPT:
         kept_point(last, x, g, n)
@@ -544,8 +544,8 @@ def opt_trust_region[METHOD: Int, HOW: Int](
             break
         var moved = False
         for j in range(n):  # small-loop(over the variables)
-            xt[j] = _nd_add(x[j], p[j])
-            moved = moved or xt[j] != x[j]
+            xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], p[unsafe_offset=j])
+            moved = moved or xt[unsafe_offset=j] != x[unsafe_offset=j]
         if not moved:  # T2: the region holds no other float32 point
             status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
             break
@@ -553,7 +553,7 @@ def opt_trust_region[METHOD: Int, HOW: Int](
         nfev += 1
         njev += 1
         comptime if HOW == HOW_KEPT:  # (the prediction above was the matrix's before this point)
-            kept_learn(work, n, last, xt, gt, qs, last + 2 * n, fresh)
+            kept_learn(work, n, last, xt, gt, qs, last.unsafe_offset(2 * n), fresh)
         var size = _norm(gt, n)
         var rho = Float32(1)
         if predicted <= _nd_mul(WOLFE_NOISE, opt_abs(f)):  # T2
@@ -565,9 +565,9 @@ def opt_trust_region[METHOD: Int, HOW: Int](
             if not (rho >= Float32(0.25)):
                 radius = _nd_mul(Float32(0.25), radius)
             elif rho > Float32(0.75) and hits:
-                radius = opt_min(_nd_mul(Float32(2), radius), pf[XF_MAX_RADIUS])
+                radius = opt_min(_nd_mul(Float32(2), radius), pf[unsafe_offset=XF_MAX_RADIUS])
         it += 1
-        if rho > pf[XF_ETA]:
+        if rho > pf[unsafe_offset=XF_ETA]:
             _copy(x, xt, n)
             _copy(g, gt, n)
             f = ft
@@ -580,7 +580,7 @@ def opt_trust_region[METHOD: Int, HOW: Int](
             other = swap
         else:
             comptime if HOW == HOW_KEPT:  # back at x (module note)
-                kept_learn(work, n, last, x, g, qs, last + 2 * n, fresh)
+                kept_learn(work, n, last, x, g, qs, last.unsafe_offset(2 * n), fresh)
     comptime if HOW == HOW_DIFFERENCE:
         njev += nhev * difference_gradients(scheme)
     comptime if WHOLE:
@@ -590,4 +590,4 @@ def opt_trust_region[METHOD: Int, HOW: Int](
     if status == MM_SUCCESS and (opt_is_nan(gnorm) or opt_is_nan(f) or _has_nan(x, n)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)
-    info[XI_NHEV] = Float32(nhev)
+    info[unsafe_offset=XI_NHEV] = Float32(nhev)

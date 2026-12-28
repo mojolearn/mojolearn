@@ -265,7 +265,7 @@ def dev_lu_answers_run(
         var dact = ctx.enqueue_create_buffer[DType.float32](n)
         var hold_f = List[DeviceBuffer[DType.float32]]()
         var hold_i = List[DeviceBuffer[DType.int32]]()
-        var piv = _p(pivots).bitcast[Int32]()
+        var piv = _p(pivots).unsafe_bitcast[Int32]()
         launch_lu(ctx, _p(factor), piv, _p(di), _p(ds), _p(dact), n)
         lur_split_launches(ctx, _p(factor), piv, 1, n, n, permute, want, l_out, u_out, p_out, hold_f, hold_i, there)
         ctx.synchronize()

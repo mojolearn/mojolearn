@@ -45,7 +45,7 @@ TRANSFERS: the text (or the ids) and the section words are uploaded once per cal
 come back once, after the last kernel.
 """
 from std.atomic import Atomic
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_TOTAL, S_LEN, FNV_OFFSET64, FNV_PRIME64
@@ -86,7 +86,7 @@ def _section_of(sec_off: I64P, nsec: Int, b: Int) -> Int:
     var hi = nsec - 1
     while lo < hi:
         var mid = (lo + hi + 1) // 2
-        if Int(sec_off[mid]) <= b:
+        if Int(sec_off[unsafe_offset=mid]) <= b:
             lo = mid
         else:
             hi = mid - 1
@@ -119,7 +119,7 @@ def _is_word(cp: Int, word: I64P, nword: Int) -> Bool:
 def _prev_start(cls: U8P, lo: Int, b: Int) -> Int:
     """The character start before `b` in its section, or lo - 1."""
     var p = b - 1
-    while p >= lo and (Int(cls[p]) & C_START) == 0:
+    while p >= lo and (Int(cls[unsafe_offset=p]) & C_START) == 0:
         p -= 1
     return p
 
@@ -131,27 +131,27 @@ def _lookup(text: U8P, a: Int, e: Int, prefix: U8P, plen: Int, arena: U8P, toff:
     same hash, the same probe), or -1."""
     var h = FNV_OFFSET64
     for j in range(plen):
-        h = (h ^ UInt64(prefix[j])) * FNV_PRIME64
+        h = (h ^ UInt64(prefix[unsafe_offset=j])) * FNV_PRIME64
     for j in range(a, e):
-        h = (h ^ UInt64(text[j])) * FNV_PRIME64
+        h = (h ^ UInt64(text[unsafe_offset=j])) * FNV_PRIME64
     var slot = Int(h & UInt64(mask))
     var total = plen + e - a
-    while Int(buckets[slot]) != 0:
-        var entry = Int(buckets[slot]) - 1
-        if Int(tlen[entry]) == total:
-            var at = Int(toff[entry])
+    while Int(buckets[unsafe_offset=slot]) != 0:
+        var entry = Int(buckets[unsafe_offset=slot]) - 1
+        if Int(tlen[unsafe_offset=entry]) == total:
+            var at = Int(toff[unsafe_offset=entry])
             var same = True
             for j in range(plen):
-                if arena[at + j] != prefix[j]:
+                if arena[unsafe_offset=at + j] != prefix[unsafe_offset=j]:
                     same = False
                     break
             if same:
                 for j in range(a, e):
-                    if arena[at + plen + j - a] != text[j]:
+                    if arena[unsafe_offset=at + plen + j - a] != text[unsafe_offset=j]:
                         same = False
                         break
             if same:
-                return Int(tid[entry])
+                return Int(tid[unsafe_offset=entry])
         slot = (slot + 1) & mask
     return -1
 
@@ -166,16 +166,16 @@ def _replace_in_place(buf: U8P, at: Int, n: Int, pat: U8P, po: Int, pl: Int, ro:
         var hit = pl > 0 and r + pl <= n
         if hit:
             for j in range(pl):
-                if buf[at + r + j] != pat[po + j]:
+                if buf[unsafe_offset=at + r + j] != pat[unsafe_offset=po + j]:
                     hit = False
                     break
         if hit:
             for j in range(rl):
-                buf.unsafe_store(at + w + j, pat[ro + j])
+                buf.unsafe_store(at + w + j, pat[unsafe_offset=ro + j])
             w += rl
             r += pl
         else:
-            buf.unsafe_store(at + w, buf[at + r])
+            buf.unsafe_store(at + w, buf[unsafe_offset=at + r])
             w += 1
             r += 1
     return w
@@ -191,9 +191,9 @@ def wpg_class_kernel(text: U8P, n: Int64, sec_off: I64P, nsec: Int64, sec_fixed:
     if b >= Int(n):
         return
     var s = _section_of(sec_off, Int(nsec), b)
-    var lo = Int(sec_off[s])
-    var hi = Int(sec_off[s + 1])
-    if Int(sec_fixed[s]) >= 0:
+    var lo = Int(sec_off[unsafe_offset=s])
+    var hi = Int(sec_off[unsafe_offset=s + 1])
+    if Int(sec_fixed[unsafe_offset=s]) >= 0:
         cls.unsafe_store(b, UInt8(C_START | C_FIXED))
         return
     for k in range(1, 4):
@@ -221,18 +221,18 @@ def wpg_step_kernel(n: Int64, sec_off: I64P, nsec: Int64, cls: U8P, kind: Int64,
     var b = _gtid()
     if b >= Int(n):
         return
-    var c = Int(cls[b])
-    var r = rem_in[b]
-    var d = bnd_in[b]
+    var c = Int(cls[unsafe_offset=b])
+    var r = rem_in[unsafe_offset=b]
+    var d = bnd_in[unsafe_offset=b]
     if (c & C_START) == 0 or r != 0 or (c & C_FIXED) != 0:
         rem_out.unsafe_store(b, r)
         bnd_out.unsafe_store(b, d)
         return
     var s = _section_of(sec_off, Int(nsec), b)
-    var lo = Int(sec_off[s])
+    var lo = Int(sec_off[unsafe_offset=s])
     var p = _prev_start(cls, lo, b)
-    var same = p >= lo and rem_in[p] == 0 and d == 0
-    var pc = Int(cls[p]) if p >= lo else 0
+    var same = p >= lo and rem_in[unsafe_offset=p] == 0 and d == 0
+    var pc = Int(cls[unsafe_offset=p]) if p >= lo else 0
     var k = Int(kind)
     if k == WPG_WHITE_SPLIT:
         if (c & C_WHITE) != 0:
@@ -275,29 +275,29 @@ def wpg_model_kernel(
     if b >= Int(n):
         return
     cnt.unsafe_store(b, Int32(0))
-    var c = Int(cls[b])
-    if (c & C_START) == 0 or rem[b] != 0:
+    var c = Int(cls[unsafe_offset=b])
+    if (c & C_START) == 0 or rem[unsafe_offset=b] != 0:
         return
     var s = _section_of(sec_off, Int(nsec), b)
-    var lo = Int(sec_off[s])
-    var hi = Int(sec_off[s + 1])
+    var lo = Int(sec_off[unsafe_offset=s])
+    var hi = Int(sec_off[unsafe_offset=s + 1])
     var p = _prev_start(cls, lo, b)
-    if p >= lo and rem[p] == 0 and bnd[b] == 0:
+    if p >= lo and rem[unsafe_offset=p] == 0 and bnd[unsafe_offset=b] == 0:
         return  # inside a piece
     if (c & C_FIXED) != 0:
-        outi.unsafe_store(b, Int32(sec_fixed[s]))
+        outi.unsafe_store(b, Int32(sec_fixed[unsafe_offset=s]))
         cnt.unsafe_store(b, Int32(1))
         return
     var e = b + 1
     while e < hi:
-        if (Int(cls[e]) & C_START) != 0 and (rem[e] != 0 or bnd[e] != 0):
+        if (Int(cls[unsafe_offset=e]) & C_START) != 0 and (rem[unsafe_offset=e] != 0 or bnd[unsafe_offset=e] != 0):
             break
         e += 1
     # more than max_chars characters (the host's count: bytes that are not continuation bytes): the unk token alone
     var chars = 0
     var over = False
     for i in range(b, e):
-        if (Int(text[i]) & 0xC0) != 0x80:
+        if (Int(text[unsafe_offset=i]) & 0xC0) != 0x80:
             chars += 1
             if chars > Int(max_chars):
                 over = True
@@ -313,7 +313,7 @@ def wpg_model_kernel(
         elif start + room < e:
             # the largest character start at or before start + room and after start
             var q = start + room
-            while q > start and q < e and (Int(text[q]) & 0xC0) == 0x80:
+            while q > start and q < e and (Int(text[unsafe_offset=q]) & 0xC0) == 0x80:
                 q -= 1
             end = q
         var found = -1
@@ -325,7 +325,7 @@ def wpg_model_kernel(
                 break
             # the start of the character that ends at `end`
             var q = end - 1
-            while q > start and (Int(text[q]) & 0xC0) == 0x80:
+            while q > start and (Int(text[unsafe_offset=q]) & 0xC0) == 0x80:
                 q -= 1
             end = q
         if found < 0:
@@ -352,11 +352,11 @@ def wpg_decode_has_kernel(ids: I64P, nids: Int64, spell_len: I64P, nspell: Int64
     var i = _gtid()
     if i >= Int(nids):
         return
-    var id = Int(ids[i])
+    var id = Int(ids[unsafe_offset=i])
     var h = 0
     if id < 0:
-        _ = Atomic.min(st + G_BAD, Int32(i))
-    elif id < Int(nspell) and Int(spell_len[id]) >= 0:
+        _ = Atomic.min(st.unsafe_offset(G_BAD), Int32(i))
+    elif id < Int(nspell) and Int(spell_len[unsafe_offset=id]) >= 0:
         h = 1
     has.unsafe_store(i, Int32(h))
 
@@ -366,10 +366,10 @@ def wpg_decode_slot_kernel(ids: I64P, nids: Int64, spell_len: I64P, nspell: Int6
     var i = _gtid()
     if i >= Int(nids):
         return
-    var id = Int(ids[i])
+    var id = Int(ids[unsafe_offset=i])
     var m = 0
-    if id >= 0 and id < Int(nspell) and Int(spell_len[id]) >= 0:
-        m = Int(spell_len[id]) + 1
+    if id >= 0 and id < Int(nspell) and Int(spell_len[unsafe_offset=id]) >= 0:
+        m = Int(spell_len[unsafe_offset=id]) + 1
     slot.unsafe_store(i, Int32(m))
 
 
@@ -383,13 +383,13 @@ def wpg_decode_text_kernel(
     if i >= Int(nids):
         return
     lens.unsafe_store(i, Int32(0))
-    var id = Int(ids[i])
-    if id < 0 or id >= Int(nspell) or Int(spell_len[id]) < 0:
+    var id = Int(ids[unsafe_offset=i])
+    if id < 0 or id >= Int(nspell) or Int(spell_len[unsafe_offset=id]) < 0:
         return
-    var at = Int(slot_at[i])
-    var so = Int(spell_off[id])
-    var sl = Int(spell_len[id])
-    var first = Int(rank[i]) == 0
+    var at = Int(slot_at[unsafe_offset=i])
+    var so = Int(spell_off[unsafe_offset=id])
+    var sl = Int(spell_len[unsafe_offset=id])
+    var first = Int(rank[unsafe_offset=i]) == 0
     var w = 0
     var skip = 0
     if not first:
@@ -397,7 +397,7 @@ def wpg_decode_text_kernel(
             var starts = Int(dplen) <= sl
             if starts:
                 for j in range(Int(dplen)):
-                    if spell_arena[so + j] != dprefix[j]:
+                    if spell_arena[unsafe_offset=so + j] != dprefix[unsafe_offset=j]:
                         starts = False
                         break
             if starts:
@@ -409,14 +409,14 @@ def wpg_decode_text_kernel(
             scratch.unsafe_store(at, UInt8(32))
             w = 1
     for j in range(skip, sl):
-        scratch.unsafe_store(at + w, spell_arena[so + j])
+        scratch.unsafe_store(at + w, spell_arena[unsafe_offset=so + j])
         w += 1
     if Int(mode) == WPG_DECODE_WORDPIECE and Int(cleanup) != 0:
         for q in range(Int(npat) // 2):
-            var po = Int(pat_off[2 * q])
-            var pl = Int(pat_off[2 * q + 1]) - po
-            var ro = Int(pat_off[2 * q + 1])
-            var rl = Int(pat_off[2 * q + 2]) - ro
+            var po = Int(pat_off[unsafe_offset=2 * q])
+            var pl = Int(pat_off[unsafe_offset=2 * q + 1]) - po
+            var ro = Int(pat_off[unsafe_offset=2 * q + 1])
+            var rl = Int(pat_off[unsafe_offset=2 * q + 2]) - ro
             w = _replace_in_place(scratch, at, w, pat, po, pl, ro, rl)
     lens.unsafe_store(i, Int32(w))
 
@@ -426,10 +426,10 @@ def wpg_decode_pack_kernel(nids: Int64, slot_at: I32P, lens: I32P, pfx: I32P, sc
     var i = _gtid()
     if i >= Int(nids):
         return
-    var at = Int(slot_at[i])
-    var to = Int(pfx[i])
-    for j in range(Int(lens[i])):
-        out_bytes.unsafe_store(to + j, scratch[at + j])
+    var at = Int(slot_at[unsafe_offset=i])
+    var to = Int(pfx[unsafe_offset=i])
+    for j in range(Int(lens[unsafe_offset=i])):
+        out_bytes.unsafe_store(to + j, scratch[unsafe_offset=at + j])
 
 
 # ------------------------------------------------------------------ the table
@@ -531,7 +531,7 @@ def _table(handle: Int) raises -> WordPieceGpuPtr:
 
 def wordpiece_gpu_store(var table: WordPieceGpuTable) -> Int:
     """The table kept in this image's heap; its handle word."""
-    var slot = alloc[WordPieceGpuTable](1)
+    var slot = unsafe_alloc[WordPieceGpuTable](1)
     slot.unsafe_write(table^)
     return Int(slot)
 
@@ -540,7 +540,7 @@ def wordpiece_gpu_free(handle: Int) raises:
     """The device buffers and the table released."""
     var table = _table(handle)
     table.unsafe_deinit_pointee()
-    table.free()
+    table.unsafe_free()
 
 
 def wordpiece_gpu_decodes(handle: Int) raises -> Bool:

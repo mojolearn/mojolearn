@@ -93,19 +93,19 @@ def count_kernel(part: _I32P, v: _F32P, n_in: Int32, a: Float32, b: Float32, mod
             if x <= a:
                 k1 += 1
         i += stride
-    c0[tid] = k0
-    c1[tid] = k1
+    c0[unsafe_offset=tid] = k0
+    c1[unsafe_offset=tid] = k1
     barrier()
     var h = POST_TPB // 2
     while h > 0:
         if tid < h:
-            c0[tid] = c0[tid] + c0[tid + h]
-            c1[tid] = c1[tid] + c1[tid + h]
+            c0[unsafe_offset=tid] = c0[unsafe_offset=tid] + c0[unsafe_offset=tid + h]
+            c1[unsafe_offset=tid] = c1[unsafe_offset=tid] + c1[unsafe_offset=tid + h]
         barrier()
         h //= 2
     if tid == 0:
-        part.unsafe_store(2 * Int(block_idx.x), c0[0])
-        part.unsafe_store(2 * Int(block_idx.x) + 1, c1[0])
+        part.unsafe_store(2 * Int(block_idx.x), c0[unsafe_offset=0])
+        part.unsafe_store(2 * Int(block_idx.x) + 1, c1[unsafe_offset=0])
 
 
 def count_fold_kernel(res: _I32P, part: _I32P, blocks_in: Int32):
@@ -118,19 +118,19 @@ def count_fold_kernel(res: _I32P, part: _I32P, blocks_in: Int32):
     if tid < Int(blocks_in):
         k0 = part.unsafe_load(2 * tid)
         k1 = part.unsafe_load(2 * tid + 1)
-    c0[tid] = k0
-    c1[tid] = k1
+    c0[unsafe_offset=tid] = k0
+    c1[unsafe_offset=tid] = k1
     barrier()
     var h = POST_TPB // 2
     while h > 0:
         if tid < h:
-            c0[tid] = c0[tid] + c0[tid + h]
-            c1[tid] = c1[tid] + c1[tid + h]
+            c0[unsafe_offset=tid] = c0[unsafe_offset=tid] + c0[unsafe_offset=tid + h]
+            c1[unsafe_offset=tid] = c1[unsafe_offset=tid] + c1[unsafe_offset=tid + h]
         barrier()
         h //= 2
     if tid == 0:
-        res.unsafe_store(0, c0[0])
-        res.unsafe_store(1, c1[0])
+        res.unsafe_store(0, c0[unsafe_offset=0])
+        res.unsafe_store(1, c1[unsafe_offset=0])
 
 
 def diff_map_kernel(dst: _F32P, a: _F32P, b: _F32P, n_in: Int32, c: Float32, mode: Int32):
@@ -270,7 +270,7 @@ def device_standard_error(ctx: DeviceContext, mut dist: DeviceBuffer[DType.float
         qp, dp, Int32(n_resamples), sp, Int32(n_resamples), Int32(0),
         grid_dim=((n_resamples + POST_TPB - 1) // POST_TPB, 1, 1), block_dim=(POST_TPB, 1, 1),
     )
-    device_grid_sum_into(ctx, sp + 1, qp, n_resamples, part, s0, s1)
+    device_grid_sum_into(ctx, sp.unsafe_offset(1), qp, n_resamples, part, s0, s1)
     var ssd = _read_f32(ctx, sums, 2)[1]
     _ = part^
     _ = s0^
@@ -311,8 +311,8 @@ def device_bca_moments(ctx: DeviceContext, mut jack: DeviceBuffer[DType.float32]
         up, jp, Int32(n), sp, Int32(n), Int32(1),
         grid_dim=((n + POST_TPB - 1) // POST_TPB, 1, 1), block_dim=(POST_TPB, 1, 1),
     )
-    device_grid_sum_into(ctx, sp + 1, up, n, part, s0, s1)
-    device_grid_sum_into(ctx, sp + 2, up + n, n, part, s0, s1)
+    device_grid_sum_into(ctx, sp.unsafe_offset(1), up, n, part, s0, s1)
+    device_grid_sum_into(ctx, sp.unsafe_offset(2), up.unsafe_offset(n), n, part, s0, s1)
     var h = _read_f32(ctx, sums, 3)
     _ = part^
     _ = s0^
@@ -382,11 +382,11 @@ def device_point_moments(
     ctx.enqueue_memset(sums, Float32(0.0))
     ctx.enqueue_function[pe_map_kernel](mp, xp, Int32(n), Int32(nf), sp, Int32(0), grid_dim=(grid, 1, 1), block_dim=(POST_TPB, 1, 1))
     device_tree_sum_into(ctx, sp, mp, n, part)
-    device_tree_sum_into(ctx, sp + 1, mp + n, n, part)
+    device_tree_sum_into(ctx, sp.unsafe_offset(1), mp.unsafe_offset(n), n, part)
     var k = 2
     if stat_mode == 1:
         ctx.enqueue_function[pe_map_kernel](mp, xp, Int32(n), Int32(nf), sp, Int32(1), grid_dim=(grid, 1, 1), block_dim=(POST_TPB, 1, 1))
-        device_tree_sum_into(ctx, sp + 2, mp, n, part)
+        device_tree_sum_into(ctx, sp.unsafe_offset(2), mp, n, part)
         k = 3
     var h = _read_f32(ctx, sums, 3)
     _ = maps^

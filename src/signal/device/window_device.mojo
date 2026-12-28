@@ -42,15 +42,15 @@ def window_pair_kernel(n: Int32, runs: Int32, sums: DW, src: Int32, dst: Int32):
     """A level above the first: its pairs and the ones below are two parts of one buffer."""
     var r = _tid()
     if r < Int(runs):
-        wsum_unit[False](r, Int(n), sums + Int(src), sums + Int(dst))
+        wsum_unit[False](r, Int(n), sums.unsafe_offset(Int(src)), sums.unsafe_offset(Int(dst)))
 
 
 def window_scale_kernel(form: Int32, fs: UInt64, sums: DW, at: Int32, scale: DW, narrow: _F32):
     """One thread: the scale as float64 and rounded once."""
     if _tid() == 0:
-        var v = window_scale(Int(form), sums[Int(at)], sums[Int(at) + 1], fs)
-        scale[0] = v
-        narrow[0] = window_word(v)
+        var v = window_scale(Int(form), sums[unsafe_offset=Int(at)], sums[unsafe_offset=Int(at) + 1], fs)
+        scale[unsafe_offset=0] = v
+        narrow[unsafe_offset=0] = window_word(v)
 
 
 def window_word_kernel[SCALED: Bool](n: Int32, win: DW, scale: DW, dst: _F32):
@@ -58,9 +58,9 @@ def window_word_kernel[SCALED: Bool](n: Int32, win: DW, scale: DW, dst: _F32):
     var i = _tid()
     if i < Int(n):
         comptime if SCALED:
-            dst[i] = window_word(dmul(win[i], scale[0]))
+            dst[unsafe_offset=i] = window_word(dmul(win[unsafe_offset=i], scale[unsafe_offset=0]))
         else:
-            dst[i] = window_word(win[i])
+            dst[unsafe_offset=i] = window_word(win[unsafe_offset=i])
 
 
 def istft_norm_kernel(n_out: Int32, win: DW, nperseg: Int32, nseg: Int32, step: Int32, crop: Int32, norm: _F32,
@@ -70,16 +70,16 @@ def istft_norm_kernel(n_out: Int32, win: DW, nperseg: Int32, nseg: Int32, step: 
     if j < Int(n_out):
         var sum = istft_norm(j, win, Int(nperseg), Int(nseg), Int(step), Int(crop))
         if sum == D64_ZERO:
-            nola[0] = 1
+            nola[unsafe_offset=0] = 1
             sum = D64_ONE
-        norm[j] = window_word(sum)
+        norm[unsafe_offset=j] = window_word(sum)
 
 
 def axis_kernel(count: Int32, wrap: Int32, period: Int32, step: Int32, first: UInt64, times: UInt64, over: UInt64,
                 less: UInt64, dst: DW):
     var i = _tid()
     if i < Int(count):
-        dst[i] = axis_unit(i, Int(wrap), Int(period), Int(step), first, times, over, less)
+        dst[unsafe_offset=i] = axis_unit(i, Int(wrap), Int(period), Int(step), first, times, over, less)
 
 
 def axis_device(ctx: DeviceContext, ask: AxisAsk, there: Bool, mut hold: List[DeviceBuffer[DType.uint64]]) raises:

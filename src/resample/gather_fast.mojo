@@ -43,10 +43,10 @@ def gather_rows_tiled_f32_kernel(
     var selected = stack_allocation[GATHER_ROWS, Int32, address_space=AddressSpace.SHARED]()
     if tid < GATHER_ROWS:
         var output_row = Int(block_idx.y) * GATHER_ROWS + tid
-        selected[tid] = rows.unsafe_load(output_row) if output_row < Int(count_in) else Int32(0)
+        selected[unsafe_offset=tid] = rows.unsafe_load(output_row) if output_row < Int(count_in) else Int32(0)
     barrier()
     if row < Int(count_in) and col < Int(d_in):
-        dst.unsafe_store(row * Int(d_in) + col, src.unsafe_load(Int(selected[local_row]) * Int(d_in) + col))
+        dst.unsafe_store(row * Int(d_in) + col, src.unsafe_load(Int(selected[unsafe_offset=local_row]) * Int(d_in) + col))
 
 
 # Stable total-order merge passes over device-generated uint64 draw keys.
@@ -57,7 +57,7 @@ def gather_rows_tiled_f32_kernel(
 def permutation_positions_kernel(rows: MutPointer[Int32, MutAnyOrigin], n_in: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        rows[i] = Int32(i)
+        rows[unsafe_offset=i] = Int32(i)
 
 def permutation_merge_kernel(
     dst: MutPointer[Int32, MutAnyOrigin], src: MutPointer[Int32, MutAnyOrigin],

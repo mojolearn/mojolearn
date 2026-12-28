@@ -57,16 +57,16 @@ def _corners(n: Int, cells: Int) -> Int:
 @always_inline
 def simplicial_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Vertex t's place in the unit box, and the value there."""
-    var n = Int(q[PQ_N])
-    var cells = Int(s[Int(q[PQ_ROOM]) * (n + 2) + PS_LEN])
+    var n = Int(q[unsafe_offset=PQ_N])
+    var cells = Int(s[unsafe_offset=Int(q[unsafe_offset=PQ_ROOM]) * (n + 2) + PS_LEN])
     var corners = _corners(n, cells)
     var centre = t >= corners
     var rest = t - corners if centre else t
     var base = cells if centre else cells + 1
     var scale = _nd_div(Float32(1), Float32(2 * cells))  # (a power of two: exact)
-    var p = s + t * n
+    var p = s.unsafe_offset(t * n)
     for j in range(n):  # small-loop(over the variables)
-        p[j] = _nd_mul(Float32(2 * (rest % base) + (1 if centre else 0)), scale)
+        p[unsafe_offset=j] = _nd_mul(Float32(2 * (rest % base) + (1 if centre else 0)), scale)
         rest = rest // base
     pool_value_unit(t, a, q, s, ws)
 
@@ -74,21 +74,21 @@ def simplicial_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
 @always_inline
 def simplicial_pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The flag of vertex t: 1 when its value is less than every neighbour's."""
-    var n = Int(q[PQ_N])
-    var room = Int(q[PQ_ROOM])
-    var cells = Int(s[room * (n + 2) + PS_LEN])
-    var f = s + room * n
-    var flag = f + room + t
+    var n = Int(q[unsafe_offset=PQ_N])
+    var room = Int(q[unsafe_offset=PQ_ROOM])
+    var cells = Int(s[unsafe_offset=room * (n + 2) + PS_LEN])
+    var f = s.unsafe_offset(room * n)
+    var flag = f.unsafe_offset(room).unsafe_offset(t)
     var corners = _corners(n, cells)
     var centre = t >= corners
     var rest = t - corners if centre else t
     var base = cells if centre else cells + 1
-    var own = f[t]
-    flag[0] = Float32(0)
+    var own = f[unsafe_offset=t]
+    flag[unsafe_offset=0] = Float32(0)
     if not (own < Float32(1.0e30)):
         return
     for j in range(n):  # small-loop(over the variables)
-        ws[j] = Float32(rest % base)  # its digits
+        ws[unsafe_offset=j] = Float32(rest % base)  # its digits
         rest = rest // base
     var all_ones = (1 << n) - 1
     for e in range(1 << n):  # small-loop(over the corners of a cell)
@@ -102,31 +102,31 @@ def simplicial_pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             var inside = True
             for j in range(n):  # small-loop(over the variables)
                 var one = (e >> j) & 1
-                var digit = Int(ws[j]) + (one if centre or kind == 0 else -one)
+                var digit = Int(ws[unsafe_offset=j]) + (one if centre or kind == 0 else -one)
                 inside = inside and digit >= 0 and digit < width
                 place += digit * step
                 step *= width
             if not inside:
                 continue
-            if not (own < f[place + (corners if not centre and kind == 2 else 0)]):
+            if not (own < f[unsafe_offset=place + (corners if not centre and kind == 2 else 0)]):
                 return
-    flag[0] = Float32(1)
+    flag[unsafe_offset=0] = Float32(1)
 
 
 @always_inline
 def complex_pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The flag of vertex t of a complex given by its edges (lane w795; optimize/simplicial_complex.mojo): after the
     round's words, where each vertex's neighbours begin (room + 1 words), then their numbers."""
-    var room = Int(q[PQ_ROOM])
-    var f = s + room * Int(q[PQ_N])
-    var flag = f + room + t
-    var first = f + 2 * room + PS_LEN
-    var links = first + room + 1
-    var own = f[t]
-    flag[0] = Float32(0)
+    var room = Int(q[unsafe_offset=PQ_ROOM])
+    var f = s.unsafe_offset(room * Int(q[unsafe_offset=PQ_N]))
+    var flag = f.unsafe_offset(room).unsafe_offset(t)
+    var first = f.unsafe_offset(2 * room).unsafe_offset(PS_LEN)
+    var links = first.unsafe_offset(room).unsafe_offset(1)
+    var own = f[unsafe_offset=t]
+    flag[unsafe_offset=0] = Float32(0)
     if not (own < Float32(1.0e30)):
         return
-    for e in range(Int(first[t]), Int(first[t + 1])):  # native data loop (over the vertex's neighbours)
-        if not (own < f[Int(links[e])]):
+    for e in range(Int(first[unsafe_offset=t]), Int(first[unsafe_offset=t + 1])):  # native data loop (over the vertex's neighbours)
+        if not (own < f[unsafe_offset=Int(links[unsafe_offset=e])]):
             return
-    flag[0] = Float32(1)
+    flag[unsafe_offset=0] = Float32(1)

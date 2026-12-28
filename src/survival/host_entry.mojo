@@ -160,19 +160,19 @@ def _run(run: NativeDescriptorCall, words: Words) raises:
 @always_inline
 def _put_f64(address: Int, value: Float64):
     if address != 0:
-        _FP(unsafe_from_address=address)[0] = value
+        _FP(unsafe_from_address=address)[unsafe_offset=0] = value
 
 
 @always_inline
 def _put_i64(address: Int, value: Int):
     if address != 0:
-        _I64P(unsafe_from_address=address)[0] = Int64(value)
+        _I64P(unsafe_from_address=address)[unsafe_offset=0] = Int64(value)
 
 
 @always_inline
 def _there(q: _IP, slot: Int) -> Bool:
     """Whether the array at address `slot` was lent where it lies on the device (its dtype word: lane w911)."""
-    return on_device(q[_DTYPE + slot])
+    return on_device(q[unsafe_offset=_DTYPE + slot])
 
 
 @always_inline
@@ -232,7 +232,7 @@ def _one_column(a: _IP, q: _IP, slot: Int, who: String, name: String) raises:
     """bindings/survival_unpack.mojo `_vec`'s shape rule: a one-dimensional input or an (n, 1) column (its column
     symbol, int _COLS + slot, is 1 for both); any other column count is refused in its words. Nothing when the
     optional array at `slot` was not given."""
-    if a[slot] != 0 and q[_COLS + slot] != 1:
+    if a[unsafe_offset=slot] != 0 and q[unsafe_offset=_COLS + slot] != 1:
         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
 
 
@@ -293,12 +293,12 @@ def _times(run: NativeDescriptorCall, address: Int, nt: Int, who: String, test: 
         raise Error("ValueError: " + who + ": times must hold at least one time")
     var p = F64P(unsafe_from_address=address)
     for k in range(1, nt):  # small-loop(the caller's evaluation times)
-        if not (p[k] > p[k - 1]):
+        if not (p[unsafe_offset=k] > p[unsafe_offset=k - 1]):
             raise Error("ValueError: " + who + ": times must be strictly increasing")
     var range_ = test.range_of_times()
     var lo = range_[0]
     var hi = range_[1]
-    if not (p[0] >= lo and p[nt - 1] < hi):
+    if not (p[unsafe_offset=0] >= lo and p[unsafe_offset=nt - 1] < hi):
         raise Error("ValueError: " + who + ": all times must be within follow-up time of test data: ["
                     + String(lo) + "; " + String(hi) + "[")
 
@@ -320,10 +320,10 @@ def _cindex(counts: List[Float64]) -> Float64:
 
 def _put_counts(a: _IP, counts: List[Float64]):
     """The scikit-survival tuple's tail (bindings/survival_metrics_door.mojo `_ints`): the four counts, rounded."""
-    _put_i64(a[_OUT + 1], Int(counts[PC_CONCORDANT] + 0.5))
-    _put_i64(a[_OUT + 2], Int(counts[PC_DISCORDANT] + 0.5))
-    _put_i64(a[_OUT + 3], Int(counts[PC_TIED_RISK] + 0.5))
-    _put_i64(a[_OUT + 4], Int(counts[PC_TIED_TIME] + 0.5))
+    _put_i64(a[unsafe_offset=_OUT + 1], Int(counts[PC_CONCORDANT] + 0.5))
+    _put_i64(a[unsafe_offset=_OUT + 2], Int(counts[PC_DISCORDANT] + 0.5))
+    _put_i64(a[unsafe_offset=_OUT + 3], Int(counts[PC_TIED_RISK] + 0.5))
+    _put_i64(a[unsafe_offset=_OUT + 4], Int(counts[PC_TIED_TIME] + 0.5))
 
 
 # ---- the concordance indices
@@ -333,22 +333,22 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
     """bindings/survival_metrics_door.mojo `survival_concordance` (form 0 lifelines, form 1 scikit-survival)."""
     var who = String("concordance_index") if lifelines else String("concordance_index_censored")
     var events_name = String("event_observed") if lifelines else String("event_indicator")
-    var times_at = a[0] if lifelines else a[1]
-    var scores_at = a[1] if lifelines else a[2]
-    var events_at = a[2] if lifelines else a[0]
+    var times_at = a[unsafe_offset=0] if lifelines else a[unsafe_offset=1]
+    var scores_at = a[unsafe_offset=1] if lifelines else a[unsafe_offset=2]
+    var events_at = a[unsafe_offset=2] if lifelines else a[unsafe_offset=0]
     # the door's `_vec` per array, in its order: times, scores, then the events
     _one_column(a, q, 0 if lifelines else 1, who, "event_times" if lifelines else "event_time")
     _one_column(a, q, 1 if lifelines else 2, who, "predicted_scores" if lifelines else "estimate")
     _one_column(a, q, 2 if lifelines else 0, who, events_name)
-    var n = q[0]
-    var ns = q[1]
+    var n = q[unsafe_offset=0]
+    var ns = q[unsafe_offset=1]
     var t_slot = 0 if lifelines else 1
     var e_slot = 2 if lifelines else 0
     # (lane w911: the two finiteness refusals the call made before this entry; its events' are beside their 0 / 1 check)
     _ = _admit(run, _there(q, t_slot), times_at, n, who, "event_times" if lifelines else "event_time")
     _ = _admit(run, _there(q, t_slot + 1), scores_at, ns, who, "predicted_scores" if lifelines else "estimate")
     # lifelines' event_observed shares the times' symbol (the call refused another length in the door's words)
-    var ne = n if lifelines else q[2]
+    var ne = n if lifelines else q[unsafe_offset=2]
     if ns != n:
         raise Error("ValueError: " + who + ": the scores have " + String(ns) + " values for " + String(n) + " times")
     if events_at != 0:
@@ -356,7 +356,7 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
             raise Error("ValueError: " + who + ": " + events_name + " has " + String(ne) + " values for " + String(n)
                         + " durations")
         _ = _admit(run, _there(q, e_slot), events_at, n, who, events_name, "", SCAN_NOT_BINARY)
-    var tol = 0.0 if lifelines else _tol(f[0])
+    var tol = 0.0 if lifelines else _tol(f[unsafe_offset=0])
     var ones = List[Float64](length=n if events_at == 0 else 0, fill=1.0)
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
     var req = MetricRequest(RUN_PAIRS)
@@ -374,7 +374,7 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
     if not (counts[PC_DENOMINATOR] > 0.0):
         raise Error("ValueError: " + who + ": no comparable pairs (every subject censored, or no event before "
                     + "another subject's time)")
-    _put_f64(a[_OUT], _cindex(counts))
+    _put_f64(a[unsafe_offset=_OUT], _cindex(counts))
     if not lifelines:
         _put_counts(a, counts)
 
@@ -389,25 +389,25 @@ def _pairs_there(q: _IP) -> Int:
 def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     """bindings/survival_metrics_door.mojo `survival_concordance_ipcw`."""
     var who = String("concordance_index_ipcw")
-    var train = _pair(run, _there(q, 0), a[0], q[2], q[0], who, "survival_train")
-    var test = _pair(run, _there(q, 1), a[1], q[3], q[1], who, "survival_test")
+    var train = _pair(run, _there(q, 0), a[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=0], who, "survival_train")
+    var test = _pair(run, _there(q, 1), a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=1], who, "survival_test")
     var n = test.n
-    var ns = q[4]
+    var ns = q[unsafe_offset=4]
     _one_column(a, q, 2, who, "estimate")
-    _ = _admit(run, _there(q, 2), a[2], ns, who, "estimate")
+    _ = _admit(run, _there(q, 2), a[unsafe_offset=2], ns, who, "estimate")
     if ns != n:
         raise Error("ValueError: " + who + ": estimate has " + String(ns) + " values for " + String(n)
                     + " test subjects")
     # tau's absent-value flag (the door: `args[3] is not None`); a given NaN is a value, as Python's float(nan)
-    var has_tau = q[_GIVEN] != 0
-    var tau = f[1]
-    var tol = _tol(f[0])
+    var has_tau = q[unsafe_offset=_GIVEN] != 0
+    var tau = f[unsafe_offset=1]
+    var tol = _tol(f[unsafe_offset=0])
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
     var req = MetricRequest(RUN_PAIRS)
     req.n = n
     req.t = test.time
     req.e = test.event
-    req.risk = a[2]
+    req.risk = a[unsafe_offset=2]
     req.tol = tol
     # scikit-survival: a test subject at or past tau keeps its place as a partner; its own weight is 0
     req.weighted = True
@@ -421,7 +421,7 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     _run(run, req.write())
     if not (counts[PC_DENOMINATOR] > 0.0):
         raise Error("ValueError: " + who + ": no comparable pairs")
-    _put_f64(a[_OUT], _cindex(counts))
+    _put_f64(a[unsafe_offset=_OUT], _cindex(counts))
     _put_counts(a, counts)
 
 
@@ -431,30 +431,30 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
 def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     """bindings/survival_metrics_door.mojo `survival_dynamic_auc`: auc (t words) and mean_auc into the outputs."""
     var who = String("cumulative_dynamic_auc")
-    var train = _pair(run, _there(q, 0), a[0], q[2], q[0], who, "survival_train")
-    var test = _pair(run, _there(q, 1), a[1], q[3], q[1], who, "survival_test")
+    var train = _pair(run, _there(q, 0), a[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=0], who, "survival_train")
+    var test = _pair(run, _there(q, 1), a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=1], who, "survival_test")
     var n = test.n
-    var nt = q[6]
+    var nt = q[unsafe_offset=6]
     _one_column(a, q, 3, who, "times")
-    _times(run, a[3], nt, who, test)
-    _estimate(run, _there(q, 2), a[2], q[4], q[5], n, nt, who)
-    var tol = _tol(f[0])
-    var auc = a[_OUT]
-    var mean_auc = a[_OUT + 1]
+    _times(run, a[unsafe_offset=3], nt, who, test)
+    _estimate(run, _there(q, 2), a[unsafe_offset=2], q[unsafe_offset=4], q[unsafe_offset=5], n, nt, who)
+    var tol = _tol(f[unsafe_offset=0])
+    var auc = a[unsafe_offset=_OUT]
+    var mean_auc = a[unsafe_offset=_OUT + 1]
     if auc == 0 or mean_auc == 0:
         raise Error("RuntimeError: survival function entry: cumulative_dynamic_auc's outputs are not given")
     var req = MetricRequest(RUN_AUC)
     req.n = n
     req.t = test.time
     req.e = test.event
-    req.risk = a[2]
-    req.cols = q[5]
+    req.risk = a[unsafe_offset=2]
+    req.cols = q[unsafe_offset=5]
     req.tol = tol
     req.ntr = train.n
     req.train_t = train.time
     req.train_e = train.event
     req.nt = nt
-    req.times = a[3]
+    req.times = a[unsafe_offset=3]
     req.there = _pairs_there(q)
     req.out = auc
     req.out_scalar = mean_auc
@@ -465,16 +465,16 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     """bindings/survival_metrics_door.mojo `_brier` (brier_score: times and the scores; integrated_brier_score: the
     trapezoid integral over the time range divided by it)."""
     var who = String("integrated_brier_score") if integrated else String("brier_score")
-    var train = _pair(run, _there(q, 0), a[0], q[2], q[0], who, "survival_train")
-    var test = _pair(run, _there(q, 1), a[1], q[3], q[1], who, "survival_test")
+    var train = _pair(run, _there(q, 0), a[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=0], who, "survival_train")
+    var test = _pair(run, _there(q, 1), a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=1], who, "survival_test")
     var n = test.n
-    var nt = q[6]
+    var nt = q[unsafe_offset=6]
     _one_column(a, q, 3, who, "times")
-    _times(run, a[3], nt, who, test)
+    _times(run, a[unsafe_offset=3], nt, who, test)
     if integrated and nt < 2:
         raise Error("ValueError: At least two time points must be given")
-    _estimate(run, _there(q, 2), a[2], q[4], q[5], n, nt, who)
-    if q[5] != nt:
+    _estimate(run, _there(q, 2), a[unsafe_offset=2], q[unsafe_offset=4], q[unsafe_offset=5], n, nt, who)
+    if q[unsafe_offset=5] != nt:
         raise Error("ValueError: " + who + ": estimate must hold one survival probability per test subject and time")
     # scikit-survival 0.28 metrics.py:655-658 reads G at the test times (and the evaluation times, which lie below
     # the largest test time); nonparametric.py:582-584 raises past the last training time unless G is 0 there,
@@ -487,28 +487,28 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     # brier_score writes its scores into the output; integrated_brier_score keeps them on this frame's list
     var own_scores = List[Float64](length=nt if integrated else 0, fill=0.0)
     var own_area = List[Float64](length=0 if integrated else 1, fill=0.0)
-    var scores = Int(own_scores.unsafe_ptr()) if integrated else a[_OUT + 1]
-    var area = a[_OUT] if integrated else Int(own_area.unsafe_ptr())
+    var scores = Int(own_scores.unsafe_ptr()) if integrated else a[unsafe_offset=_OUT + 1]
+    var area = a[unsafe_offset=_OUT] if integrated else Int(own_area.unsafe_ptr())
     if scores == 0 or area == 0:
         raise Error("RuntimeError: survival function entry: " + who + "'s outputs are not given")
     var req = MetricRequest(RUN_BRIER)
     req.n = n
     req.t = test.time
     req.e = test.event
-    req.risk = a[2]
+    req.risk = a[unsafe_offset=2]
     req.cols = nt
     req.ntr = train.n
     req.train_t = train.time
     req.train_e = train.event
     req.nt = nt
-    req.times = a[3]
+    req.times = a[unsafe_offset=3]
     req.there = _pairs_there(q)
     req.out = scores
     req.out_scalar = area
     _run(run, req.write())
-    if not integrated and a[_OUT] != 0:
+    if not integrated and a[unsafe_offset=_OUT] != 0:
         # brier_score's first value is the evaluation times as given (the door's PACK copy)
-        unsafe_memcpy(dest=F64P(unsafe_from_address=a[_OUT]), src=F64P(unsafe_from_address=a[3]), count=nt)
+        unsafe_memcpy(dest=F64P(unsafe_from_address=a[unsafe_offset=_OUT]), src=F64P(unsafe_from_address=a[unsafe_offset=3]), count=nt)
     _ = len(own_scores)
     _ = len(own_area)
 
@@ -607,31 +607,31 @@ def _logrank_two(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> In
     var who = String("logrank_test")
     _one_column(a, q, 0, who, "durations_A")
     _one_column(a, q, 1, who, "durations_B")
-    var na = q[0]
-    var nb = q[1]
+    var na = q[unsafe_offset=0]
+    var nb = q[unsafe_offset=1]
     surv_check_groups(na, nb)
     _one_column(a, q, 2, who, "event_observed_A")
     _one_column(a, q, 3, who, "event_observed_B")
-    _ = _admit(run, _there(q, 0), a[0], na, who, "durations_A")
-    _ = _admit(run, _there(q, 1), a[1], nb, who, "durations_B")
-    _ = _admit(run, _there(q, 2), a[2], na, who, "event_observed_A")
-    _ = _admit(run, _there(q, 3), a[3], nb, who, "event_observed_B")
-    var t0 = _t0(f[0])
+    _ = _admit(run, _there(q, 0), a[unsafe_offset=0], na, who, "durations_A")
+    _ = _admit(run, _there(q, 1), a[unsafe_offset=1], nb, who, "durations_B")
+    _ = _admit(run, _there(q, 2), a[unsafe_offset=2], na, who, "event_observed_A")
+    _ = _admit(run, _there(q, 3), a[unsafe_offset=3], nb, who, "event_observed_B")
+    var t0 = _t0(f[unsafe_offset=0])
     _one_column(a, q, 4, who, "weights_A")
-    _ = _admit(run, _there(q, 4), a[4], na, who, "weights_A", "", SCAN_NOT_POSITIVE)
+    _ = _admit(run, _there(q, 4), a[unsafe_offset=4], na, who, "weights_A", "", SCAN_NOT_POSITIVE)
     _one_column(a, q, 5, who, "weights_B")
-    _ = _admit(run, _there(q, 5), a[5], nb, who, "weights_B", "", SCAN_NOT_POSITIVE)
-    var weighting = q[7]
-    var pq = _fh(weighting, f[1], f[2], q[_GIVEN] != 0, q[_GIVEN + 1] != 0)
+    _ = _admit(run, _there(q, 5), a[unsafe_offset=5], nb, who, "weights_B", "", SCAN_NOT_POSITIVE)
+    var weighting = q[unsafe_offset=7]
+    var pq = _fh(weighting, f[unsafe_offset=1], f[unsafe_offset=2], q[unsafe_offset=_GIVEN] != 0, q[unsafe_offset=_GIVEN + 1] != 0)
     var req = LogrankRequest()
     req.n = na + nb
     req.nb = nb
-    req.dur = a[0]
-    req.dur_b = a[1]
-    req.ev = a[2]
-    req.ev_b = a[3]
-    req.wt = a[4]
-    req.wt_b = a[5]
+    req.dur = a[unsafe_offset=0]
+    req.dur_b = a[unsafe_offset=1]
+    req.ev = a[unsafe_offset=2]
+    req.ev_b = a[unsafe_offset=3]
+    req.wt = a[unsafe_offset=4]
+    req.wt_b = a[unsafe_offset=5]
     req.there = (_mark(q, 0, LR_THERE_DUR) | _mark(q, 1, LR_THERE_DUR_B) | _mark(q, 2, LR_THERE_EV)
                  | _mark(q, 3, LR_THERE_EV_B) | _mark(q, 4, LR_THERE_WT) | _mark(q, 5, LR_THERE_WT_B))
     var test = _logrank_run(run, req, t0, weighting, pq)
@@ -643,31 +643,31 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
     duration, at least two groups; answers the minted RESULT."""
     var who = String("multivariate_logrank_test")
     _one_column(a, q, 0, who, "event_durations")
-    var n = q[0]
-    var g = q[1]
+    var n = q[unsafe_offset=0]
+    var g = q[unsafe_offset=1]
     var codes = List[Int32]()
-    var labels = member_labels_encode(MemberMatrix(a[1], g, 1, q[8]), who, codes)
+    var labels = member_labels_encode(MemberMatrix(a[unsafe_offset=1], g, 1, q[unsafe_offset=8]), who, codes)
     surv_check_label_count(g, n)
     var k = labels.count()
     surv_check_group_count(k)
     _one_column(a, q, 2, who, "event_observed")
-    _ = _admit(run, _there(q, 0), a[0], n, who, "event_durations")
-    _ = _admit(run, _there(q, 2), a[2], n, who, "event_observed")
+    _ = _admit(run, _there(q, 0), a[unsafe_offset=0], n, who, "event_durations")
+    _ = _admit(run, _there(q, 2), a[unsafe_offset=2], n, who, "event_observed")
     _one_column(a, q, 3, who, "weights")
-    _ = _admit(run, _there(q, 3), a[3], n, who, "weights", "", SCAN_NOT_POSITIVE)
-    var t0 = _t0(f[0])
-    var weighting = q[7]
-    var pq = _fh(weighting, f[1], f[2], q[_GIVEN] != 0, q[_GIVEN + 1] != 0)
-    var ones = List[Float64](length=n if (a[2] == 0 or a[3] == 0) else 0, fill=1.0)
+    _ = _admit(run, _there(q, 3), a[unsafe_offset=3], n, who, "weights", "", SCAN_NOT_POSITIVE)
+    var t0 = _t0(f[unsafe_offset=0])
+    var weighting = q[unsafe_offset=7]
+    var pq = _fh(weighting, f[unsafe_offset=1], f[unsafe_offset=2], q[unsafe_offset=_GIVEN] != 0, q[unsafe_offset=_GIVEN + 1] != 0)
+    var ones = List[Float64](length=n if (a[unsafe_offset=2] == 0 or a[unsafe_offset=3] == 0) else 0, fill=1.0)
     var req = LogrankRequest()
     req.n = n
     req.k = k
-    req.dur = a[0]
-    req.ev = a[2] if a[2] != 0 else Int(ones.unsafe_ptr())
-    req.wt = a[3] if a[3] != 0 else Int(ones.unsafe_ptr())
+    req.dur = a[unsafe_offset=0]
+    req.ev = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else Int(ones.unsafe_ptr())
+    req.wt = a[unsafe_offset=3] if a[unsafe_offset=3] != 0 else Int(ones.unsafe_ptr())
     req.codes = Int(codes.unsafe_ptr())
-    req.there = (_mark(q, 0, LR_THERE_DUR) | (_mark(q, 2, LR_THERE_EV) if a[2] != 0 else 0)
-                 | (_mark(q, 3, LR_THERE_WT) if a[3] != 0 else 0))
+    req.there = (_mark(q, 0, LR_THERE_DUR) | (_mark(q, 2, LR_THERE_EV) if a[unsafe_offset=2] != 0 else 0)
+                 | (_mark(q, 3, LR_THERE_WT) if a[unsafe_offset=3] != 0 else 0))
     var test = _logrank_run(run, req, t0, weighting, pq)
     _ = len(ones)
     _ = len(codes)
@@ -690,9 +690,9 @@ def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var a = _IP(unsafe_from_address=aa)
         var q = _IP(unsafe_from_address=pp)
         var f = _FP(unsafe_from_address=ff)
-        if a[SURV_FN_RUN_SLOT] == 0:
+        if a[unsafe_offset=SURV_FN_RUN_SLOT] == 0:
             raise Error("RuntimeError: survival function entry: no RUN entry in slot " + String(SURV_FN_RUN_SLOT))
-        var run = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SURV_FN_RUN_SLOT])[0]
+        var run = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=SURV_FN_RUN_SLOT])[unsafe_offset=0]
         var minted = 0  # the log-rank tests' RESULT handle (module note, THE RESULT)
         if operation == SURV_FN_LOGRANK_TWO:
             minted = _logrank_two(a, q, f, run)

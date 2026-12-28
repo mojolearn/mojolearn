@@ -541,7 +541,7 @@ def split_sampler_order(route: MselSplitRoute, seed: UInt64, total: Int, n_iter:
     var offsets = msel_draw_rows(route, rng, [total], arena)
     var rows = _I64P(unsafe_from_address=arena.base() + 4 * offsets[0])
     for k in range(count):  # small-loop(the sampled candidates' indexes, read once)
-        out.append(Int(rows[k]))
+        out.append(Int(rows[unsafe_offset=k]))
     _ = arena^  # read through its base above
     return out^
 
@@ -773,7 +773,7 @@ def _mint(var words: List[Float64], var spec: MselSplitSpec) raises -> Int:
 
 def _groups_given(call: _CallPtr) -> Bool:
     """The method keyword `groups` was given (option word 0, its none_flag_word)."""
-    return call[].params != 0 and call[].param_count >= 2 and _F64P(unsafe_from_address=call[].params)[0] != 0.0
+    return call[].params != 0 and call[].param_count >= 2 and _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0
 
 
 def _text_groups(at: Int, size: Int, mut classes_text: String) raises -> MselGroupCodes:
@@ -788,7 +788,7 @@ def _text_groups(at: Int, size: Int, mut classes_text: String) raises -> MselGro
     var packed = List[UInt8](capacity=size + 1)
     var n = 1 if size > 0 else 0
     for k in range(size):  # native input marshaling: the bytes of the groups' text, once per call
-        var b = Int(w[k])
+        var b = Int(w[unsafe_offset=k])
         if b == 31:
             packed.append(UInt8(0))  # the unit separator between two labels: a NUL ends the first
             n += 1
@@ -829,7 +829,7 @@ def _groups(call: _CallPtr, mut classes_text: String) raises -> MselGroupCodes:
     if not _groups_given(call):
         return MselGroupCodes()
     var w = _F64P(unsafe_from_address=call[].params)
-    var count = Int(w[1])
+    var count = Int(w[unsafe_offset=1])
     if count < 0:
         if 2 - count > call[].param_count:
             raise Error("member ABI: a SPLIT call's text groups words are short")
@@ -854,12 +854,12 @@ def _dense(view: MemberMatrix, what: String) raises:
 def _y_at(y: MemberMatrix, i: Int) -> Float64:
     """Element i (row-major) of y as a float64."""
     if y.dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=y.data)[i]
+        return _F64P(unsafe_from_address=y.data)[unsafe_offset=i]
     if y.dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=y.data)[i])
+        return Float64(_I32P(unsafe_from_address=y.data)[unsafe_offset=i])
     if y.dtype == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=y.data)[i])
-    return Float64(_F32P(unsafe_from_address=y.data)[i])
+        return Float64(_I64P(unsafe_from_address=y.data)[unsafe_offset=i])
+    return Float64(_F32P(unsafe_from_address=y.data)[unsafe_offset=i])
 
 
 def _y_kind(y: MemberMatrix, name: String) raises:
@@ -946,7 +946,7 @@ def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
             for i in range(begin * cols, end * cols):
                 var v = _y_at(view, i)
                 if isnan(v) or v != floor(v) or v >= 16777216.0 or v <= -16777216.0:
-                    _IntP(unsafe_from_address=pending_at)[t] = 1
+                    _IntP(unsafe_from_address=pending_at)[unsafe_offset=t] = 1
                     return
         for i in range(begin, end):
             var text = String("")
@@ -958,7 +958,7 @@ def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
                     text += String(Int(v))
                 else:
                     text += schema_float_repr(v)
-            dst[i] = text^
+            dst[unsafe_offset=i] = text^
 
     host_parallelize(join, max(tasks, 1))
     for t in range(len(pending)):  # small-loop(one flag per row task)
@@ -996,10 +996,10 @@ def _flatten(sides: List[List[Int64]], mut flat: List[Int64], mut ends: List[Int
     var counts_at = Int(counts.unsafe_ptr())
 
     def gather(split: Int) {imm dst_at, imm starts_at, imm sources_at, imm counts_at}:
-        var count = _IntP(unsafe_from_address=counts_at)[split]
+        var count = _IntP(unsafe_from_address=counts_at)[unsafe_offset=split]
         if count > 0:
-            unsafe_memcpy(dest=_I64P(unsafe_from_address=dst_at + 8 * _IntP(unsafe_from_address=starts_at)[split]),
-                          src=_I64P(unsafe_from_address=_IntP(unsafe_from_address=sources_at)[split]), count=count)
+            unsafe_memcpy(dest=_I64P(unsafe_from_address=dst_at + 8 * _IntP(unsafe_from_address=starts_at)[unsafe_offset=split]),
+                          src=_I64P(unsafe_from_address=_IntP(unsafe_from_address=sources_at)[unsafe_offset=split]), count=count)
 
     host_parallelize(gather, splits)
     _ = len(starts)  # read through their addresses by the workers above
@@ -1168,7 +1168,7 @@ def _lpo_unrank(n: Int, p: Int, rank: Int, comb: _IntP):
         while True:  # small-loop(the candidates for position i: at most n)
             var c = _comb_exact(n - x - 1, p - i - 1)
             if c < 0 or r < c:
-                comb[i] = x
+                comb[unsafe_offset=i] = x
                 x += 1
                 break
             r -= c
@@ -1178,13 +1178,13 @@ def _lpo_unrank(n: Int, p: Int, rank: Int, comb: _IntP):
 def _lpo_next(n: Int, p: Int, comb: _IntP):
     """The next p-subset in lexicographic order (the caller stops before the last one)."""
     var i = p - 1
-    while i >= 0 and comb[i] == n - p + i:  # small-loop(the subset's positions from the right)
+    while i >= 0 and comb[unsafe_offset=i] == n - p + i:  # small-loop(the subset's positions from the right)
         i -= 1
     if i < 0:
         return
-    comb[i] = comb[i] + 1
+    comb[unsafe_offset=i] = comb[unsafe_offset=i] + 1
     for j in range(i + 1, p):  # small-loop(the positions after the one moved)
-        comb[j] = comb[j - 1] + 1
+        comb[unsafe_offset=j] = comb[unsafe_offset=j - 1] + 1
 
 
 def _lpo_window(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1201,8 +1201,8 @@ def _lpo_window(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].params == 0 or call[].param_count < 2:
         raise Error("member ABI: LeavePOut.split_window reads start and count (two call words)")
     var given = _F64P(unsafe_from_address=call[].params)
-    var start = Int(given[0])
-    var count = Int(given[1])
+    var start = Int(given[unsafe_offset=0])
+    var count = Int(given[unsafe_offset=1])
     if start < 0:
         raise Error("ValueError: start must be a nonnegative integer, got " + String(start))
     if count < 1:
@@ -1261,14 +1261,14 @@ def _lpo_window(slot: _SlotPtr, call: _CallPtr) raises:
             var j = 0
             var a = s * q
             for x in range(n):  # one split's rows: the combination's in test, every other in train
-                if j < p and comb[j] == x:
-                    te[s * p + j] = Int64(x)
+                if j < p and comb[unsafe_offset=j] == x:
+                    te[unsafe_offset=s * p + j] = Int64(x)
                     j += 1
                 else:
-                    tr[a] = Int64(x)
+                    tr[unsafe_offset=a] = Int64(x)
                     a += 1
-            tr_end[s] = Int64((s + 1) * q)
-            te_end[s] = Int64((s + 1) * p)
+            tr_end[unsafe_offset=s] = Int64((s + 1) * q)
+            te_end[unsafe_offset=s] = Int64((s + 1) * p)
         _ = len(held)  # read through `comb` above
 
     host_parallelize(block, tasks)
@@ -1397,7 +1397,7 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: ParameterGrid.__getitem__ needs its ind word")
         slot[].dicts = List[Int64]()
         slot[].choices = List[Int64]()
-        split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[0]), slot[].dicts, slot[].choices)
+        split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), slot[].dicts, slot[].choices)
         return
     if query >= 0:
         member_unsupported(split_kind_name(slot[].kind), MEMBER_OP_TRANSFORM)
@@ -1473,7 +1473,7 @@ def _split_member(operation: Int, address: Int) raises -> Int:
         var given = _F64P(unsafe_from_address=call[].params)
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for i in range(call[].param_count):  # small-loop(the NEW words: 18 and a PredefinedSplit's folds)
-            words[i] = given[i]
+            words[i] = given[unsafe_offset=i]
         var kind = Int(words[SPLIT_W_KIND])
         if not _known_kind(kind):
             raise Error("member ABI: unknown SPLIT member kind " + String(kind))

@@ -381,7 +381,7 @@ def _dw_dev_u32(
         MutPointer[UInt32, MutAnyOrigin](
             unsafe_from_address=Int(buf.unsafe_ptr())
         )
-        + offset
+        .unsafe_offset(offset)
     )
 
 
@@ -436,7 +436,7 @@ def _launch_fused_split_chain[
             p_off.unsafe_ptr(),
             p_sz.unsafe_ptr(),
             d_left.unsafe_ptr(),
-            sp_feats.unsafe_ptr().bitcast[CFeature](),
+            sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
             sp_bins.unsafe_ptr(),
             flags.unsafe_ptr(),
             chunk_zeros.unsafe_ptr(),
@@ -456,7 +456,7 @@ def _launch_fused_split_chain[
             slot_off.unsafe_ptr(),
             slot_sz.unsafe_ptr(),
             d_win_cells.unsafe_ptr(),
-            sp_feats.unsafe_ptr().bitcast[CFeature](),
+            sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
             Int32(hist_cells_per_leaf),
             Int32(stat_count),
             hist.unsafe_ptr(),
@@ -502,7 +502,7 @@ def _launch_fused_split_chain[
         p_off.unsafe_ptr(),
         p_sz.unsafe_ptr(),
         d_left.unsafe_ptr(),
-        sp_feats.unsafe_ptr().bitcast[CFeature](),
+        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
         sp_bins.unsafe_ptr(),
         flags.unsafe_ptr(),
         chunk_zeros.unsafe_ptr(),
@@ -525,7 +525,7 @@ def _launch_fused_split_chain[
         slot_off.unsafe_ptr(),
         slot_sz.unsafe_ptr(),
         d_win_cells.unsafe_ptr(),
-        sp_feats.unsafe_ptr().bitcast[CFeature](),
+        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
         Int32(hist_cells_per_leaf),
         Int32(stat_count),
         hist.unsafe_ptr(),
@@ -2586,7 +2586,7 @@ def fit_non_symmetric_tree[
         comptime if count_drawn:
             no_sync_tree = False  # the counts are read before a leaf is scored
         if no_sync_tree:
-            var ft = h_feat_table.unsafe_ptr().bitcast[CFeature]()
+            var ft = h_feat_table.unsafe_ptr().unsafe_bitcast[CFeature]()
             for fi in range(len(layout.features)):  # small-loop(features: layout feature descriptors, once per tree): CFeature table staging, metadata only
                 var lf = layout.features[fi]
                 ft[unsafe_offset=fi] = CFeature(
@@ -4150,7 +4150,7 @@ def fit_non_symmetric_tree[
                 # bitcast pointer by the slot IS their `splitsFeaturesBuilder`
                 # writing element `i` of a `TCFeature` array; the byte buffer
                 # exists only because Mojo device buffers are DType-shaped.
-                var dst = sp_bytes.bitcast[CFeature]()
+                var dst = sp_bytes.unsafe_bitcast[CFeature]()
                 dst[unsafe_offset=i] = packed
                 sp_bins_h.unsafe_ptr().unsafe_store(i, UInt32(bs.bin_id))
                 h_left.unsafe_ptr().unsafe_store(i, UInt32(left_id))
@@ -4336,7 +4336,7 @@ def fit_non_symmetric_tree[
                         d_left.unsafe_ptr(),
                         d_right.unsafe_ptr(),
                         d_win_cells.unsafe_ptr(),
-                        sp_feats.unsafe_ptr().bitcast[CFeature](),
+                        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
                         Int32(hist_cells_per_leaf),
                         Int32(stat_count),
                         hist.unsafe_ptr(),
@@ -4360,7 +4360,7 @@ def fit_non_symmetric_tree[
                     p_off.unsafe_ptr(),
                     p_sz.unsafe_ptr(),
                     d_left.unsafe_ptr(),
-                    sp_feats.unsafe_ptr().bitcast[CFeature](),
+                    sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
                     sp_bins.unsafe_ptr(),
                     flags.unsafe_ptr(),
                     seq.unsafe_ptr(),

@@ -33,7 +33,7 @@ def _f32(p: FP) -> NoPtr:
 
 @always_inline
 def _i32(p: FP) -> NoIPtr:
-    return p.bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+    return p.unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline

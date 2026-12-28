@@ -715,12 +715,12 @@ def _sp_place_keys(t: Int, g: GA):
     var xy = _f(g, S_XY)
     var places = _l(g, S_IXY)
     for e in range(2):  # small-loop(the two axes)
-        var high = Int64(Int(xy[2 * t + e]))
-        var low = Int64(Int(xy[2 * n + 2 * t + e]))
-        places[2 * t + e] = (high << Int64(SP_PLACE_BITS)) + low
+        var high = Int64(Int(xy[unsafe_offset=2 * t + e]))
+        var low = Int64(Int(xy[unsafe_offset=2 * n + 2 * t + e]))
+        places[unsafe_offset=2 * t + e] = (high << Int64(SP_PLACE_BITS)) + low
     var c = _cell_xy(g, t)
     var keys = _l(g, S_CKEY)
-    keys[t] = Int64(c[1] * _ip(g, P_GX) + c[0]) * Int64(n) + Int64(t)
+    keys[unsafe_offset=t] = Int64(c[1] * _ip(g, P_GX) + c[0]) * Int64(n) + Int64(t)
 
 
 @always_inline
@@ -873,7 +873,7 @@ def _sp_wrap[PLACES: Bool = False](t: Int, g: GA):
     var deg = 0
     var q0 = _sp_nearest[PLACES](g, t)
     if q0 == -2:
-        _ = Atomic[Int32].min(_i(g, S_INFO) + 1, Int32(t))
+        _ = Atomic[Int32].min(_i(g, S_INFO).unsafe_offset(1), Int32(t))
         _i(g, S_DEG).unsafe_store(t, Int32(0))
         return
     if q0 >= 0:
@@ -1046,7 +1046,7 @@ def _sp_col_count(t: Int, g: GA):
         var n = Int64(_ip(g, P_N))
         var key = _l(g, g.n4).unsafe_load(t)
         var col = Int(key - (key // n) * n)
-        _ = Atomic[Int32].fetch_add(_i(g, S_COL) + col, Int32(1))
+        _ = Atomic[Int32].fetch_add(_i(g, S_COL).unsafe_offset(col), Int32(1))
 
 
 @always_inline
@@ -1302,7 +1302,7 @@ def _sg_ring(t: Int, g: GA):
     var deg = _i(g, S_DEG)
     if g.n5 == 0:
         if na < 0:
-            _ = Atomic[Int32].max(_i(g, S_INFO) + 1, Int32(1))
+            _ = Atomic[Int32].max(_i(g, S_INFO).unsafe_offset(1), Int32(1))
             deg.unsafe_store(p, Int32(0))
             return
         deg.unsafe_store(p, Int32(na + (1 if diag else 0)))
@@ -1613,11 +1613,11 @@ def _sd_star(t: Int, g: GA):
     var flat = False
     var q0 = _sd_nearest(g, p)
     if q0 == -2:
-        _ = Atomic[Int32].min(info + 1, Int32(p))
+        _ = Atomic[Int32].min(info.unsafe_offset(1), Int32(p))
         degs.unsafe_store(p, Int32(0))
         return
     if q0 < 0:
-        _ = Atomic[Int32].min(info + 2, Int32(p))
+        _ = Atomic[Int32].min(info.unsafe_offset(2), Int32(p))
         degs.unsafe_store(p, Int32(0))
         return
     # Z: q0's inverted point moved along t = d_q0 x (the axis of d_q0's smallest component), a direction in
@@ -1691,7 +1691,7 @@ def _sd_star(t: Int, g: GA):
         if ne > 0 and not flat:
             over = True
     if flat:
-        _ = Atomic[Int32].min(info + 2, Int32(p))
+        _ = Atomic[Int32].min(info.unsafe_offset(2), Int32(p))
         degs.unsafe_store(p, Int32(0))
         return
     if over:

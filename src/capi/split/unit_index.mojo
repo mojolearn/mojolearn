@@ -26,11 +26,11 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         # owners' byte count (core/member_schema_directory_read.mojo SchemaDirectory's fields, in its order)
         var d = schema_directory_here()
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        dst[0] = d.count
-        dst[1] = d.directory
-        dst[2] = d.names
-        dst[3] = d.owners
-        dst[4] = d.families
+        dst[unsafe_offset=0] = d.count
+        dst[unsafe_offset=1] = d.directory
+        dst[unsafe_offset=2] = d.names
+        dst[unsafe_offset=3] = d.owners
+        dst[unsafe_offset=4] = d.families
     else:
         raise split_not_here("index", "seam " + String(seam))
 

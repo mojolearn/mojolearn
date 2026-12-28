@@ -8,5 +8,5 @@ diff --git a/x_neighbors/hull_points.mojo b/x_neighbors/hull_points.mojo
 -    if rank + 1 == need:
 +    if rank + 2 >= need:  # SABOTAGE (w781-normals-one-short): one direction fewer is taken for enough
          return need
-     var turn = mod_pow(row[at], q - 2, q)
+     var turn = mod_pow(row[unsafe_offset=at], q - 2, q)
      for t in range(dim):

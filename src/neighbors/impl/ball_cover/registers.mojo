@@ -749,7 +749,7 @@ def rbc_eps_pass_count(
             _rbc_eps_tile_launch[ET_COUNT](
                 ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
                 vd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), adj_ia.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                vd.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
+                vd.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
                 n_landmarks, eps, metric, metric_arg,
             )
             fast_done = True
@@ -833,7 +833,7 @@ def rbc_eps_pass_fill(
             _rbc_eps_tile_launch[ET_FILL](
                 ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
                 adj_ia.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), adj_ja.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                adj_ia.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
+                adj_ia.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
                 n_landmarks, eps, metric, metric_arg,
             )
             fast_done = True
@@ -1034,7 +1034,7 @@ def rbc_eps_tile_kernel[MODE: Int](
     var L0 = 0
     while L0 < n_landmarks:
         if tid < ET_LB:
-            any_s[tid] = Int32(0)
+            any_s[unsafe_offset=tid] = Int32(0)
         barrier()
         # the bounds of ET_LB landmarks for the tile's queries (test 1)
         var ll = tid // ET_TI
@@ -1047,10 +1047,10 @@ def rbc_eps_tile_kernel[MODE: Int](
             var bound = eps + r_radius.unsafe_load(lh)
             okh = lr <= rbc_cmp_bound(metric, bound)
             crd = rbc_true_dist(metric, lr)
-        lmd_s[ll * ET_TI + lq] = crd
-        lmo_s[ll * ET_TI + lq] = Int32(1) if okh else Int32(0)
+        lmd_s[unsafe_offset=ll * ET_TI + lq] = crd
+        lmo_s[unsafe_offset=ll * ET_TI + lq] = Int32(1) if okh else Int32(0)
         if okh:
-            any_s[ll] = Int32(1)
+            any_s[unsafe_offset=ll] = Int32(1)
         barrier()
         for l2 in range(ET_LB):
             var lm = L0 + l2
@@ -1059,7 +1059,7 @@ def rbc_eps_tile_kernel[MODE: Int](
             var rs = Int(r_indptr.unsafe_load(lm))
             var rsz = Int(r_indptr.unsafe_load(lm + 1)) - rs
             var wbase = lm + rs // 64
-            if any_s[l2] == Int32(0):
+            if any_s[unsafe_offset=l2] == Int32(0):
                 comptime if MODE == ET_COUNT_BITMAP:
                     var nw = (rsz + ET_TJ - 1) // ET_TJ
                     for e in range(tid, nw * ET_TI, ET_TPB):
@@ -1071,8 +1071,8 @@ def rbc_eps_tile_kernel[MODE: Int](
             var rok = Array[Bool, ET_RI](fill=False)
             var rcd = Array[Float32, ET_RI](fill=Float32(0.0))
             comptime for rr in range(ET_RI):
-                rok[rr] = lmo_s[l2 * ET_TI + ty + rr * ET_TY] != Int32(0)
-                rcd[rr] = lmd_s[l2 * ET_TI + ty + rr * ET_TY]
+                rok[rr] = lmo_s[unsafe_offset=l2 * ET_TI + ty + rr * ET_TY] != Int32(0)
+                rcd[rr] = lmd_s[unsafe_offset=l2 * ET_TI + ty + rr * ET_TY]
             var p0 = 0
             while p0 < rsz:
                 var acc = Array[Float32, ET_RI * ET_RJ](fill=Float32(0.0))
@@ -1086,7 +1086,7 @@ def rbc_eps_tile_kernel[MODE: Int](
                         var v = Float32(0.0)
                         if c < n_cols and q0 + ii < nq:
                             v = ftz(x.unsafe_load((q0 + ii) * n_cols + c))
-                        a_s[kk * ET_TI + ii] = v
+                        a_s[unsafe_offset=kk * ET_TI + ii] = v
                     comptime for qd in range(ET_KC * ET_TJ // ET_TPB):
                         var e = tid + qd * ET_TPB
                         var jj = e // ET_KC
@@ -1095,7 +1095,7 @@ def rbc_eps_tile_kernel[MODE: Int](
                         var v = Float32(0.0)
                         if c < n_cols and p0 + jj < rsz:
                             v = ftz(x_reordered.unsafe_load((rs + p0 + jj) * n_cols + c))
-                        b_s[kk * ET_TJ + jj] = v
+                        b_s[unsafe_offset=kk * ET_TJ + jj] = v
                     barrier()
                     var kmax = n_cols - k0
                     if kmax > ET_KC:
@@ -1104,9 +1104,9 @@ def rbc_eps_tile_kernel[MODE: Int](
                         var av = Array[Float32, ET_RI](fill=Float32(0.0))
                         var bv = Array[Float32, ET_RJ](fill=Float32(0.0))
                         comptime for rr in range(ET_RI):
-                            av[rr] = a_s[kk * ET_TI + ty + rr * ET_TY]
+                            av[rr] = a_s[unsafe_offset=kk * ET_TI + ty + rr * ET_TY]
                         comptime for cc in range(ET_RJ):
-                            bv[cc] = b_s[kk * ET_TJ + tx + cc * ET_TX]
+                            bv[cc] = b_s[unsafe_offset=kk * ET_TJ + tx + cc * ET_TX]
                         comptime for rr in range(ET_RI):
                             comptime for cc in range(ET_RJ):
                                 acc[rr * ET_RJ + cc] = l2_unexp_core(  # the one distance body (audit w530-t3a)
@@ -1130,20 +1130,20 @@ def rbc_eps_tile_kernel[MODE: Int](
                             if hit:
                                 cnt[rr] += Int32(1)
                         comptime if MODE == ET_FILL or MODE == ET_COUNT_BITMAP:
-                            hit_s[(ty + rr * ET_TY) * ET_TJ + tx + cc * ET_TX] = UInt8(1) if hit else UInt8(0)
+                            hit_s[unsafe_offset=(ty + rr * ET_TY) * ET_TJ + tx + cc * ET_TX] = UInt8(1) if hit else UInt8(0)
                 comptime if MODE == ET_FILL or MODE == ET_COUNT_BITMAP:
                     barrier()
                     if owner:
                         comptime if MODE == ET_FILL:
                             var cn = ET_TJ if rsz - p0 > ET_TJ else rsz - p0
                             for c2 in range(cn):
-                                if hit_s[tid * ET_TJ + c2] != UInt8(0):
+                                if hit_s[unsafe_offset=tid * ET_TJ + c2] != UInt8(0):
                                     adj_ja.unsafe_store(cur, r_1nn_cols.unsafe_load(rs + p0 + c2))
                                     cur += 1
                         else:
                             var w = UInt64(0)
                             for c2 in range(ET_TJ):
-                                if hit_s[tid * ET_TJ + c2] != UInt8(0):
+                                if hit_s[unsafe_offset=tid * ET_TJ + c2] != UInt8(0):
                                     w |= UInt64(1) << UInt64(c2)
                             bm.unsafe_store((wbase + p0 // ET_TJ) * nq + q0 + tid, w)
                     barrier()
@@ -1152,12 +1152,12 @@ def rbc_eps_tile_kernel[MODE: Int](
         L0 += ET_LB
     comptime if MODE == ET_COUNT or MODE == ET_COUNT_BITMAP:
         comptime for rr in range(ET_RI):
-            cnt_s[(ty + rr * ET_TY) * ET_TX + tx] = cnt[rr]
+            cnt_s[unsafe_offset=(ty + rr * ET_TY) * ET_TX + tx] = cnt[rr]
         barrier()
         if owner:
             var tot = Int32(0)
             for t2 in range(ET_TX):
-                tot += cnt_s[tid * ET_TX + t2]
+                tot += cnt_s[unsafe_offset=tid * ET_TX + t2]
             adj_ia.unsafe_store(q0 + tid, tot)
 
 
@@ -1304,7 +1304,7 @@ def rbc_eps_pass_degrees_tile(
     same degrees."""
     _rbc_eps_tile_launch[ET_COUNT](
         ctx, x_reordered, query, r, r_indptr, r_1nn_cols, r_1nn_dists, r_radius,
-        deg_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_out.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
+        deg_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), deg_out.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n_queries, n_cols,
         n_landmarks, eps,
         RBC_METRIC_DEFAULT, Float32(2.0),
     )

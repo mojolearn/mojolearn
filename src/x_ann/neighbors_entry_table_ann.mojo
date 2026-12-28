@@ -255,7 +255,7 @@ def ann_span_list(p: MutPointer[Int, MutUntrackedOrigin], first: Int, count: Int
     parameter list)."""
     var words = List[Int](capacity=max(count, 0))
     for i in range(count):  # small-loop(no: the address or parameter words of one call): metadata, not data
-        words.append(p[first + i])
+        words.append(p[unsafe_offset=first + i])
     return words^
 
 

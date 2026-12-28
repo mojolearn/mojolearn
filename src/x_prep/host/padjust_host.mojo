@@ -38,21 +38,21 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 def sc_padjust_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
     """SC_OP_PADJUST: a [src, dst] (float64, the input's layout), p [m, d, si, sc, method, cm bits]."""
-    var m = p[0]
-    var d = p[1]
-    var si = p[2]
-    var sc = p[3]
-    var method = p[4]
-    var cm = dv(UInt64(p[5]))
-    var src = _F64P(unsafe_from_address=a[0])
-    var dst = _F64P(unsafe_from_address=a[1])
+    var m = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var si = p[unsafe_offset=2]
+    var sc = p[unsafe_offset=3]
+    var method = p[unsafe_offset=4]
+    var cm = dv(UInt64(p[unsafe_offset=5]))
+    var src = _F64P(unsafe_from_address=a[unsafe_offset=0])
+    var dst = _F64P(unsafe_from_address=a[unsafe_offset=1])
     if d < PADJ_SPLIT_SETS:
         for c in range(d):  # driver-loop: over a few sets (below PADJ_SPLIT_SETS), each across the cores
-            padjust_set_wide(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+            padjust_set_wide(src.unsafe_offset(c * sc), si, m, method, cm, dst.unsafe_offset(c * sc), si, False, False, dst, 0)
         return
 
     def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
-        padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+        padjust_set(src.unsafe_offset(c * sc), si, m, method, cm, dst.unsafe_offset(c * sc), si, False, False, dst, 0)
 
     host_parallelize(task, d, 128 * d * m)
 
@@ -105,13 +105,13 @@ def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, 
         if mt_two_stage(method):
             var alpha_prime = mt_ts_alpha_prime(method, alpha)
             mt_ts_first(nc, cutp, stp, m, maxiter, alpha_prime)
-            while stp[MT_ST_DONE] == 0:  # driver-loop: over the two-stage procedure's stages (at most maxiter)
+            while stp[unsafe_offset=MT_ST_DONE] == 0:  # driver-loop: over the two-stage procedure's stages (at most maxiter)
                 host_parallelize(cuts, nc, 32 * m)
                 mt_ts_stage(nc, cutp, stp, m, maxiter, alpha_prime)
         else:
             mt_cut_finish(nc, cutp, cut_kind, stp)
-    status[0] = Int64(stp[MT_ST_STATUS])
-    if status[0] == Int64(MT_OK):
+    status[unsafe_offset=0] = Int64(stp[unsafe_offset=MT_ST_STATUS])
+    if status[unsafe_offset=0] == Int64(MT_OK):
 
         def decide(c: Int) {imm sp, imm m, imm method, imm alpha, imm sidak, imm bonf, imm stp, imm qp, imm rp}:
             for l in range(c * PJ_CHUNK, min((c + 1) * PJ_CHUNK, m)):  # the chunk's positions
@@ -128,16 +128,16 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     """SC_OP_MULTITEST: a [src (f64 m), corrected (f64 m, out), reject (u8 m, out), status (i64 1, out)],
     p [m, method, maxiter, flags (1 is_sorted, 2 returnsorted), alpha, cm, sidak level, bonferroni level (float64
     bits)]."""
-    var m = p[0]
-    var method = p[1]
-    var maxiter = p[2]
-    var is_sorted = (p[3] & 1) != 0
-    var in_sorted = (p[3] & 3) != 0
-    var src = PW(unsafe_from_address=a[0])
-    var dst = PW(unsafe_from_address=a[1])
-    var mask = PB(unsafe_from_address=a[2])
-    var status = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[3])
-    status[0] = Int64(MT_OK)
+    var m = p[unsafe_offset=0]
+    var method = p[unsafe_offset=1]
+    var maxiter = p[unsafe_offset=2]
+    var is_sorted = (p[unsafe_offset=3] & 1) != 0
+    var in_sorted = (p[unsafe_offset=3] & 3) != 0
+    var src = PW(unsafe_from_address=a[unsafe_offset=0])
+    var dst = PW(unsafe_from_address=a[unsafe_offset=1])
+    var mask = PB(unsafe_from_address=a[unsafe_offset=2])
+    var status = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+    status[unsafe_offset=0] = Int64(MT_OK)
     if m < 1:
         return
     var chunks = (m + MT_CHUNK - 1) // MT_CHUNK
@@ -146,7 +146,7 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
 
     def gather(c: Int) {imm m, imm src, imm vp}:
         for i in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, m)):  # the chunk's p-values, -0 read as +0
-            vp[i] = dadd(src[i], D64_ZERO)
+            vp[unsafe_offset=i] = dadd(src[unsafe_offset=i], D64_ZERO)
 
     host_parallelize(gather, chunks, 16 * m)
     var srt = List[UInt64](length=1 if is_sorted else m, fill=0)
@@ -158,7 +158,7 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
 
         def place(c: Int) {imm m, imm vp, imm sp, imm idp}:
             for l in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, m)):  # the chunk's sorted positions
-                sp[l] = vp[idp[l]]
+                sp[unsafe_offset=l] = vp[unsafe_offset=idp[unsafe_offset=l]]
 
         host_parallelize(place, chunks, 4 * m)
     var q = List[UInt64](length=m, fill=0)
@@ -187,14 +187,14 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
                 mt_hommel_fold_unit(l, sp, m, cp, qp)
 
         host_parallelize(fold, p_units)
-    _multitest_stages(sp, m, method, maxiter, UInt64(p[4]), UInt64(p[5]), UInt64(p[6]), UInt64(p[7]), qp, rp,
+    _multitest_stages(sp, m, method, maxiter, UInt64(p[unsafe_offset=4]), UInt64(p[unsafe_offset=5]), UInt64(p[unsafe_offset=6]), UInt64(p[unsafe_offset=7]), qp, rp,
                       status)
 
     def scatter(c: Int) {imm m, imm in_sorted, imm vp, imm sp, imm qp, imm rp, imm dst, imm mask}:
         for i in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, m)):  # the chunk's hypotheses
-            var at = i if in_sorted else pj_last_at(sp, m, vp[i])
-            dst[i] = qp[at]
-            mask[i] = rp[at]
+            var at = i if in_sorted else pj_last_at(sp, m, vp[unsafe_offset=i])
+            dst[unsafe_offset=i] = qp[unsafe_offset=at]
+            mask[unsafe_offset=i] = rp[unsafe_offset=at]
 
     host_parallelize(scatter, chunks, 64 * m)
     _ = len(vals)

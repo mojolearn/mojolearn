@@ -91,22 +91,22 @@ def mi_prop_point(val: MiF32Ptr, src: MiI32Ptr, t: Int, offs: MiI32Ptr, n_off: I
     """One propagation step at voxel t: the smallest label of t and its neighbours that take part (and, with
     `same_value`, hold t's word), then one pointer jump (the label's own voxel's label, never larger). A voxel
     that takes no part keeps MI_LAB_NONE."""
-    var m = src[t]
+    var m = src[unsafe_offset=t]
     if m == MI_LAB_NONE:
         return m
     for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS neighbours)
-        var j = mi_neighbor(t, Int(offs[k]), 1, d0, d1, d2)
+        var j = mi_neighbor(t, Int(offs[unsafe_offset=k]), 1, d0, d1, d2)
         if j < 0:
             continue
-        var lj = src[j]
+        var lj = src[unsafe_offset=j]
         if lj == MI_LAB_NONE:
             continue
-        if same_value and val[j] != val[t]:
+        if same_value and val[unsafe_offset=j] != val[unsafe_offset=t]:
             continue
         if lj < m:
             m = lj
     if m >= 0:
-        var jump = src[Int(m)]
+        var jump = src[unsafe_offset=Int(m)]
         if jump < m:
             m = jump
     return m
@@ -118,8 +118,8 @@ def mi_erode_point(src: MiU8Ptr, t: Int, offs: MiI32Ptr, n_off: Int, border: UIn
     """scipy binary_erosion at voxel t: 1 when every structure offset lands on a 1 (outside the volume reads
     `border`)."""
     for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS structure offsets)
-        var j = mi_neighbor(t, Int(offs[k]), 1, d0, d1, d2)
-        var v = border if j < 0 else src[j]
+        var j = mi_neighbor(t, Int(offs[unsafe_offset=k]), 1, d0, d1, d2)
+        var v = border if j < 0 else src[unsafe_offset=j]
         if v == UInt8(0):
             return UInt8(0)
     return UInt8(1)
@@ -131,8 +131,8 @@ def mi_dilate_point(src: MiU8Ptr, t: Int, offs: MiI32Ptr, n_off: Int, border: UI
     """scipy binary_dilation at voxel t (the reflected structure): 1 when some offset o has a 1 at t - o (outside
     the volume reads `border`)."""
     for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS structure offsets)
-        var j = mi_neighbor(t, Int(offs[k]), -1, d0, d1, d2)
-        var v = border if j < 0 else src[j]
+        var j = mi_neighbor(t, Int(offs[unsafe_offset=k]), -1, d0, d1, d2)
+        var v = border if j < 0 else src[unsafe_offset=j]
         if v != UInt8(0):
             return UInt8(1)
     return UInt8(0)

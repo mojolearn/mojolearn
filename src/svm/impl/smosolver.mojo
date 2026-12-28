@@ -515,7 +515,7 @@ struct SmoTrace(Movable):
 def hash_f32_list(values: List[Float32]) -> UInt64:
     """FNV-1a64 over the raw bytes, the same function the card uses."""
     var tmp = values.copy()
-    var p = tmp.unsafe_ptr().bitcast[UInt8]()
+    var p = tmp.unsafe_ptr().unsafe_bitcast[UInt8]()
     var h = fnv1a64_bytes(FNV_OFFSET, p, len(tmp) * 4)
     _ = tmp^
     return h

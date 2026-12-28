@@ -322,7 +322,7 @@ def forest_poisson_sums_run(c: XtCall) raises -> Int:
     else:
         forest_poisson_sums_host(forest, trees, targets, _a(c, 4), _a(c, 5), _a(c, 6), rows, cols, bootstrap, draws,
                                  row_major, _a(c, 8))
-    return Int(i32_ptr(forest[0])[trees])
+    return Int(i32_ptr(forest[0])[unsafe_offset=trees])
 
 
 def _addrs(c: XtCall, n: Int, who: String) raises:
@@ -331,7 +331,7 @@ def _addrs(c: XtCall, n: Int, who: String) raises:
 
 
 def _a(c: XtCall, k: Int) -> Int:
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.addrs)[k]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.addrs)[unsafe_offset=k]
 
 
 def _need(c: XtCall, n: Int, who: String) raises:
@@ -342,7 +342,7 @@ def _need(c: XtCall, n: Int, who: String) raises:
 def _flag(c: XtCall, k: Int) -> UInt8:
     if c.bad == 0:
         return 0
-    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c.bad)[k]
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c.bad)[unsafe_offset=k]
 
 
 def _i(c: XtCall, k: Int) raises -> Int:
@@ -350,7 +350,7 @@ def _i(c: XtCall, k: Int) raises -> Int:
         raise Error("x_trees glue: parameter " + String(k) + " is missing")
     if (_flag(c, k) & 1) != 0:
         raise Error("TypeError: x_trees glue: parameter " + String(k) + " must be an integer")
-    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.ints)[k]
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=c.ints)[unsafe_offset=k]
 
 
 def _f(c: XtCall, k: Int) raises -> Float64:
@@ -358,7 +358,7 @@ def _f(c: XtCall, k: Int) raises -> Float64:
         raise Error("x_trees glue: parameter " + String(k) + " is missing")
     if (_flag(c, k) & 2) != 0:
         raise Error("TypeError: x_trees glue: parameter " + String(k) + " must be a real number")
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.floats)[k]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=c.floats)[unsafe_offset=k]
 
 
 def _count(v: Int, who: String) raises -> Int:
@@ -383,7 +383,7 @@ def log64_run(c: XtCall) raises -> Int:
     value: addresses = [res float64 1], params = [x]."""
     _addrs(c, 1, "x_trees_log64")
     _need(c, 1, "x_trees_log64")
-    f64_ptr(_a(c, 0))[0] = identical_log64(_f(c, 0))
+    f64_ptr(_a(c, 0))[unsafe_offset=0] = identical_log64(_f(c, 0))
     return 1
 
 
@@ -403,7 +403,7 @@ def stack_w64_run(c: XtCall) raises -> Int:
             raise Error("x_trees_stack_w64: null column address")
         addrs.append(a)
     if n > 0 and len(addrs) > 0:
-        var d = f64_ptr(_a(c, 0)).bitcast[UInt64]()
+        var d = f64_ptr(_a(c, 0)).unsafe_bitcast[UInt64]()
         comptime if XTREES_DEVICE_OPS:
             stack_w64_device(addrs, n, d)
         else:
@@ -451,7 +451,7 @@ def dart_thresholds_run(c: XtCall) raises -> Int:
     var cp = f64_ptr(_a(c, 1))
     var c32 = f32_ptr(_a(c, 2))
     var tp = _i64_ptr(_a(c, 3))
-    var sum_w = f64_ptr(_a(c, 4))[0]
+    var sum_w = f64_ptr(_a(c, 4))[unsafe_offset=0]
     var r = _f(c, 4)
     dart_thresholds(wp, cp, c32, tp, sum_w, t, k, uniform_drop, max_drop, r)
     return t
@@ -479,9 +479,9 @@ def dart_rescale_run(c: XtCall) raises -> Int:
     var sp = f64_ptr(_a(c, 3))
     var r3 = dart_rescale(wp, cp, sp, _a(c, 2) if t > 0 else 0, t, k, uniform_drop, xgb, l)
     var res = f64_ptr(_a(c, 4))
-    res[0] = Float64(r3[0])
-    res[1] = r3[1]
-    res[2] = r3[2]
+    res[unsafe_offset=0] = Float64(r3[0])
+    res[unsafe_offset=1] = r3[1]
+    res[unsafe_offset=2] = r3[2]
     return r3[0]
 
 
@@ -1066,10 +1066,10 @@ def platt_apply_strided_run(c: XtCall) raises -> Int:
     _strided(_i(c, 6), rs, ro, n, "x_trees_platt_apply_strided")
     if n > 0:
         comptime if XTREES_DEVICE_OPS:
-            boost_dev.platt_apply_strided_device(f64_ptr(f) + fo, fs, n, _f(c, 1), _f(c, 2),
-                                                 f64_ptr(res) + ro, rs)
+            boost_dev.platt_apply_strided_device(f64_ptr(f).unsafe_offset(fo), fs, n, _f(c, 1), _f(c, 2),
+                                                 f64_ptr(res).unsafe_offset(ro), rs)
         else:
-            platt_apply_strided(f64_ptr(f) + fo, fs, n, _f(c, 1), _f(c, 2), f64_ptr(res) + ro, rs)
+            platt_apply_strided(f64_ptr(f).unsafe_offset(fo), fs, n, _f(c, 1), _f(c, 2), f64_ptr(res).unsafe_offset(ro), rs)
     return n
 
 
@@ -1094,10 +1094,10 @@ def isotonic_predict_strided_run(c: XtCall) raises -> Int:
     if n > 0:
         comptime if XTREES_DEVICE_OPS:
             boost_dev.isotonic_predict_strided_device(f64_ptr(kx), f64_ptr(ky), m,
-                                                      f64_ptr(t) + to, ts, n, f64_ptr(res) + ro, rs)
+                                                      f64_ptr(t).unsafe_offset(to), ts, n, f64_ptr(res).unsafe_offset(ro), rs)
         else:
-            isotonic_predict_strided(f64_ptr(kx), f64_ptr(ky), m, f64_ptr(t) + to, ts, n,
-                                     f64_ptr(res) + ro, rs)
+            isotonic_predict_strided(f64_ptr(kx), f64_ptr(ky), m, f64_ptr(t).unsafe_offset(to), ts, n,
+                                     f64_ptr(res).unsafe_offset(ro), rs)
     return n
 
 
@@ -1790,22 +1790,22 @@ def import_texts_run(c: XtCall) raises -> Int:
         if with_texts:
             label_texts = imp_host_class_label_texts(p[0])
     var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 0))
-    sizes[0] = objective.byte_length()
-    sizes[1] = len(names)
-    sizes[2] = _copy_texts(names, _a(c, 2), _a(c, 3), p[2], p[3])
+    sizes[unsafe_offset=0] = objective.byte_length()
+    sizes[unsafe_offset=1] = len(names)
+    sizes[unsafe_offset=2] = _copy_texts(names, _a(c, 2), _a(c, 3), p[2], p[3])
     if _a(c, 1) != 0 and objective.byte_length() <= p[1]:
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 1))
         var src = objective.as_bytes()
         for j in range(len(src)):  # small-loop(the objective's bytes: once per load)
-            dst[j] = src[j]
+            dst[unsafe_offset=j] = src[j]
     if with_labels:
-        sizes[3] = -1 if labels_text else len(labels)
+        sizes[unsafe_offset=3] = -1 if labels_text else len(labels)
         if _a(c, 4) != 0 and len(labels) <= p[4]:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_a(c, 4))
             for i in range(len(labels)):  # small-loop(the stored class labels: once per load)
-                dst[i] = labels[i]
+                dst[unsafe_offset=i] = labels[i]
     if with_texts:
-        sizes[4] = _copy_texts(label_texts, _a(c, 5), _a(c, 6), p[5], p[4])
+        sizes[unsafe_offset=4] = _copy_texts(label_texts, _a(c, 5), _a(c, 6), p[5], p[4])
     return 0
 
 
@@ -1823,9 +1823,9 @@ def _copy_texts(texts: List[String], bytes_addr: Int, lens_addr: Int, bytes_cap:
     var at = 0
     for i in range(len(texts)):  # small-loop(a model's names or labels: once per load)
         var src = texts[i].as_bytes()
-        lens[i] = len(src)
+        lens[unsafe_offset=i] = len(src)
         for j in range(len(src)):  # small-loop(one text's bytes)
-            dst[at + j] = src[j]
+            dst[unsafe_offset=at + j] = src[j]
         at += len(src)
     return total
 

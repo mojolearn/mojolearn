@@ -337,17 +337,17 @@ def scrublet_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var value = 0
         if operation == DB_OP_EMBED:
-            scrublet_embed_host(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3] != 0, p[4], p[5], p[6],
-                                p[7] != 0)
+            scrublet_embed_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6],
+                                p[unsafe_offset=7] != 0)
         elif operation == DB_OP_PROJECT:
-            scrublet_project_host(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
+            scrublet_project_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         elif operation == DB_OP_FIT:
             raise Error("scrublet ops: the CPU column runs the fit as its three host-word operations (DB_OP_FIT is "
                         "the device column's)")
         else:
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            value = scrublet_score_host(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4] != 0,
-                                        Float32(f[0]), Float32(f[1]))
+            value = scrublet_score_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4] != 0,
+                                        Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

@@ -60,42 +60,42 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             var ctx = process_ctx[_CONTEXT]()
             if operation == LF_PREP:
-                ols_prep_device(ctx, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8],
-                    p[0], p[1], p[2] != 0, p[3])
+                ols_prep_device(ctx, a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8],
+                    p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3])
             elif operation == LF_RIDGE:
-                ridge_fit_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), p[0], p[1], Float32(f[0]))
+                ridge_fit_host(ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]))
                 ctx.synchronize()
             elif operation == LF_OLS:
-                ols_fit_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), p[0], p[1])
+                ols_fit_host(ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1])
                 ctx.synchronize()
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:
-                    if p[0] <= 0 or p[1] <= 0:
+                    if p[unsafe_offset=0] <= 0 or p[unsafe_offset=1] <= 0:
                         raise Error("linear_gram_fit: n_rows and n_features must be positive")
-                    if Float32(f[0]) > Float32(0.0) and p[1] == 1:
+                    if Float32(f[unsafe_offset=0]) > Float32(0.0) and p[unsafe_offset=1] == 1:
                         value = 1
                     else:
                         var plan = gram_plan_current()
-                        value = linear_gram_fit_host(plan, ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]),
-                            f32_ptr(a[3]), f64_ptr(a[4]), p[0], p[1], Float32(f[0]), p[2] != 0)
+                        value = linear_gram_fit_host(plan, ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]),
+                            f32_ptr(a[unsafe_offset=3]), f64_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]), p[unsafe_offset=2] != 0)
                         ctx.synchronize()
                 else:
                     raise Error("linear_gram_fit: this build lacks the route (FAST)")
             elif operation == LF_RIDGE_RESIDENT:
                 comptime if RIDGE_FAST_RESIDENT:
-                    if p[0] <= 0 or p[1] <= 0:
+                    if p[unsafe_offset=0] <= 0 or p[unsafe_offset=1] <= 0:
                         raise Error("ridge_fit_resident: n_rows and n_features must be positive")
-                    ridge_fit_resident_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]),
-                        f32_ptr(a[3]), f64_ptr(a[4]), p[0], p[1], Float32(f[0]), p[2] != 0)
+                    ridge_fit_resident_host(ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]),
+                        f32_ptr(a[unsafe_offset=3]), f64_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]), p[unsafe_offset=2] != 0)
                     ctx.synchronize()
                 else:
                     raise Error("ridge_fit_resident: only the FAST Apple build has this route")
             elif operation == LF_OLS_RESIDENT:
                 comptime if OLS_FAST_NORMAL_EQ:
-                    if p[0] <= 0 or p[1] <= 0:
+                    if p[unsafe_offset=0] <= 0 or p[unsafe_offset=1] <= 0:
                         raise Error("ols_fit_resident: n_rows and n_features must be positive")
-                    ols_fit_resident_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]),
-                        f32_ptr(a[3]), f64_ptr(a[4]), p[0], p[1], p[2] != 0)
+                    ols_fit_resident_host(ctx, f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]),
+                        f32_ptr(a[unsafe_offset=3]), f64_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0)
                     ctx.synchronize()
                 else:
                     raise Error("ols_fit_resident: only the FAST Apple build (OLS_FAST_NORMAL_EQ) has this route")

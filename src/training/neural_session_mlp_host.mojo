@@ -49,5 +49,5 @@ def nn_mlp_sessions_host(inputs: List[Int], rows: List[Int], w1: _FP, b1: _FP,
             raise Error("neural MLP sessions: nonfinite logits")
     # All admission/output status completes before exposing any session result.
     for i in range(total * out_width):
-        output[i] = y[i]
+        output[unsafe_offset=i] = y[i]
     return total * out_width

@@ -87,7 +87,7 @@ def split_grid_layout_of_words(words: Int, count: Int) raises -> SplitGridLayout
     """The layout from a grid call's `count` words at `words` (`split_grid_words`); fewer than two: no entry."""
     var entries = 0
     if count >= 2:
-        entries = Int(_F64P(unsafe_from_address=words)[1])
+        entries = Int(_F64P(unsafe_from_address=words)[unsafe_offset=1])
     if entries < 0 or (entries > 0 and 2 + 3 * entries > count):
         raise Error("member ABI: a parameter grid's call words are short")
     var dicts = List[Int](length=entries, fill=0)
@@ -96,9 +96,9 @@ def split_grid_layout_of_words(words: Int, count: Int) raises -> SplitGridLayout
     if entries > 0:
         var w = _F64P(unsafe_from_address=words)
         for e in range(entries):  # small-loop(the grid entries)
-            dicts[e] = Int(w[2 + 3 * e])
-            counts[e] = Int(w[3 + 3 * e])
-            ranks[e] = Int(w[4 + 3 * e])
+            dicts[e] = Int(w[unsafe_offset=2 + 3 * e])
+            counts[e] = Int(w[unsafe_offset=3 + 3 * e])
+            ranks[e] = Int(w[unsafe_offset=4 + 3 * e])
     return _layout_of(dicts, counts, ranks)
 
 

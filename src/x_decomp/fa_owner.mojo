@@ -72,9 +72,9 @@ def _gram_loop[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     var pd = kit.ptr(drop)
     for j in range(d):  # driver-loop: over the features' keep / drop flags (model structure)
         if j < nc:
-            pk[j] = 1.0
+            pk[unsafe_offset=j] = 1.0
         else:
-            pd[j] = 1.0
+            pd[unsafe_offset=j] = 1.0
     var it = 0
     var w = -1
     for step in range(1, max_iter + 1):  # driver-loop: over the EM iterations
@@ -108,7 +108,7 @@ def _gram_loop[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var plogs = kit.ew(OP_LOGS, psi, scalar=_F32_TINY)
         var plog = _dsum(kit, plogs)
         var ll = (llconst + slog + unexp + plog) * (-Float64(n) / 2.0)
-        ll_out[step - 1] = ll
+        ll_out[unsafe_offset=step - 1] = ll
         if (ll - old_ll) < tol:
             break
         old_ll = ll
@@ -171,7 +171,7 @@ def _randomized_loop[E: Exec, D: RDev, RES: Bool](
     var w_words = kit.ptr(w)
     var start = kit.ptr(psi_in)
     for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
-        psi_words[j] = start[j]
+        psi_words[unsafe_offset=j] = start[unsafe_offset=j]
     comptime if RES:
         # resident once: an iteration's kit borrows the two ids and uploads nothing of them
         _ = kit.device(a)
@@ -217,7 +217,7 @@ def _randomized_loop[E: Exec, D: RDev, RES: Bool](
             var slog = _dsum(step_kit, slogs)
             var plog = _dsum(step_kit, plogs)
             var ll = (llconst + slog + (total - explained) + plog) * (-Float64(n) / 2.0)
-            ll_out[step - 1] = ll
+            ll_out[unsafe_offset=step - 1] = ll
             stop = (ll - old_ll) < tol
             old_ll = ll
             if stop or step == max_iter:
@@ -390,12 +390,12 @@ def pca_factor_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     var w = List[Float32](length=max(nc * d, 1), fill=Float32(0))
     var psi = List[Float32](length=max(d, 1), fill=Float32(noise))
     for k in range(nc):  # driver-loop: over the fitted components (model structure, once per query)
-        var ev = Float64(variance[k])
+        var ev = Float64(variance[unsafe_offset=k])
         var diff = ev - noise if ev > noise else 0.0
         # (host Float64: the product is pinned so x86-64 and Arm give one word; IEEE sqrt is correctly rounded)
         var scale = sqrt(pinned_mul_f64(diff, ev)) if whiten else sqrt(diff)
         for j in range(d):  # driver-loop: over one fitted component's features (model structure)
-            w[k * d + j] = Float32(pinned_mul_f64(Float64(components[k * d + j]), scale))
+            w[k * d + j] = Float32(pinned_mul_f64(Float64(components[unsafe_offset=k * d + j]), scale))
     var answer = fa_query_run[E, D, RES, X](op, x, n, d, nc, F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
                                             F32Ptr(unsafe_from_address=Int(psi.unsafe_ptr())), mean, out_buf,
                                             x_dev)  # (lane w833: X's pool id, as `fa_query_run` takes it)

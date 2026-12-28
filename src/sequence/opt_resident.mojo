@@ -237,11 +237,11 @@ comptime _RES_NAME = "MojolearnXSequenceOptResidentIdenticalV2" if GLOBAL_NUMERI
 comptime _RES = SharedSlot[_ResPool, _RES_NAME]
 
 
-def _res_lock(pool: UnsafePointer[_ResPool, MutUntrackedOrigin]):
+def _res_lock(pool: Pointer[_ResPool, MutUntrackedOrigin]):
     shared_slot_wait_lock(rebind[MutPointer[Int64, MutUntrackedOrigin]](pool[].lock.unsafe_ptr()))
 
 
-def _res_unlock(pool: UnsafePointer[_ResPool, MutUntrackedOrigin]):
+def _res_unlock(pool: Pointer[_ResPool, MutUntrackedOrigin]):
     shared_slot_unlock(rebind[MutPointer[Int64, MutUntrackedOrigin]](pool[].lock.unsafe_ptr()))
 
 
@@ -495,11 +495,11 @@ def _upload_all(mut ex: DeviceExec, P: FP, G: FP, ps: List[Int], gs: List[Int], 
         # caller's arrays live until the download's wait ends the call
         var o = 0
         for j in range(len(sizes)):
-            var fp_ = ex._find(P + o, sizes[j])
+            var fp_ = ex._find(P.unsafe_offset(o), sizes[j])
             var vp = ex._sub(fp_[0], fp_[1], sizes[j])
             ex.ctx.enqueue_copy(dst_buf=vp, src_ptr=FP(unsafe_from_address=ps[j]))
             _ = vp^
-            var fg = ex._find(G + o, sizes[j])
+            var fg = ex._find(G.unsafe_offset(o), sizes[j])
             var vg = ex._sub(fg[0], fg[1], sizes[j])
             ex.ctx.enqueue_copy(dst_buf=vg, src_ptr=FP(unsafe_from_address=gs[j]))
             _ = vg^
@@ -507,8 +507,8 @@ def _upload_all(mut ex: DeviceExec, P: FP, G: FP, ps: List[Int], gs: List[Int], 
         return
     var off = 0
     for j in range(len(sizes)):  # small-loop(sizes: parameter tensors of the model): one upload per tensor, no host arithmetic
-        ex.upload(P + off, FP(unsafe_from_address=ps[j]), sizes[j])
-        ex.upload(G + off, FP(unsafe_from_address=gs[j]), sizes[j])
+        ex.upload(P.unsafe_offset(off), FP(unsafe_from_address=ps[j]), sizes[j])
+        ex.upload(G.unsafe_offset(off), FP(unsafe_from_address=gs[j]), sizes[j])
         off += sizes[j]
 
 
@@ -534,7 +534,7 @@ def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) r
         var done = 0
         while done < sizes[j]:
             var cnt = min(OPT_PIPE_CH, sizes[j] - done)
-            var f = ex._find(P + off + done, cnt)
+            var f = ex._find(P.unsafe_offset(off).unsafe_offset(done), cnt)
             var v = ex._sub(f[0], f[1], cnt)
             ex.ctx.enqueue_copy(dst_ptr=st0 if half == 0 else st1, src_buf=v)
             _ = v^
@@ -572,7 +572,7 @@ def _download_all(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) ra
         return
     var off = 0
     for j in range(len(sizes)):  # small-loop(sizes: parameter tensors of the model): one async download per tensor
-        ex.download_async(FP(unsafe_from_address=ps[j]), P + off, sizes[j])
+        ex.download_async(FP(unsafe_from_address=ps[j]), P.unsafe_offset(off), sizes[j])
         off += sizes[j]
     ex.sync()
 
@@ -634,9 +634,9 @@ def _stream_step[NEG: Bool = False](mut ex: DeviceExec, a0: Args, ps: List[Int],
             var o = off + done
             var hp = FP(unsafe_from_address=ps[j] + done * 4)
             var hg = FP(unsafe_from_address=gs[j] + done * 4)
-            var fpp = ex._find(P + o, cnt)
+            var fpp = ex._find(P.unsafe_offset(o), cnt)
             var vp = ex._sub(fpp[0], fpp[1], cnt)
-            var fgg = ex._find(G + o, cnt)
+            var fgg = ex._find(G.unsafe_offset(o), cnt)
             var vg = ex._sub(fgg[0], fgg[1], cnt)
             comptime if OPT_RAW_UP:
                 ex.ctx.enqueue_copy(dst_buf=vp, src_ptr=hp)
@@ -649,11 +649,11 @@ def _stream_step[NEG: Bool = False](mut ex: DeviceExec, a0: Args, ps: List[Int],
                 ex.ctx.enqueue_copy(dst_buf=vp, src_ptr=sp)
                 ex.ctx.enqueue_copy(dst_buf=vg, src_ptr=sg)
             var a = a0
-            a.p0 = a0.p0 + o
-            a.p1 = a0.p1 + o
-            a.p2 = a0.p2 + o
-            a.p3 = a0.p3 + o
-            a.p4 = a0.p4 + o
+            a.p0 = a0.p0.unsafe_offset(o)
+            a.p1 = a0.p1.unsafe_offset(o)
+            a.p2 = a0.p2.unsafe_offset(o)
+            a.p3 = a0.p3.unsafe_offset(o)
+            a.p4 = a0.p4.unsafe_offset(o)
             comptime if NEG:
                 ex.launch[OP_OPT_NEG](a, cnt)  # lane w661 (task O): maximize=True, negated in the register
             else:
@@ -953,8 +953,8 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
         for j in range(J):  # small-loop(J: parameter tensors of the model): one element-wise launch per tensor
             a2.p0 = FP(unsafe_from_address=pg[0][j])
             a2.p1 = FP(unsafe_from_address=pg[1][j])
-            a2.p2 = s1 + at2
-            a2.p3 = s2 + at2
+            a2.p2 = s1.unsafe_offset(at2)
+            a2.p3 = s2.unsafe_offset(at2)
             nn_opt2_launch[DeviceExec, NEG](ex, cfg.kind, a2, sizes[j])
             at2 += sizes[j]
         return n  # (the executor's end waits for the queue; its scalars are powers of t: nothing to carry)
@@ -981,9 +981,9 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
         var pj = FP(unsafe_from_address=pg[0][j])
         a.p0 = pj
         a.p1 = FP(unsafe_from_address=pg[1][j])
-        a.p2 = (a0.p2 + off) if u[0] else pj
-        a.p3 = (a0.p3 + off) if u[1] else pj
-        a.p4 = (a0.p4 + off) if u[2] else pj
+        a.p2 = (a0.p2.unsafe_offset(off)) if u[0] else pj
+        a.p3 = (a0.p3.unsafe_offset(off)) if u[1] else pj
+        a.p4 = (a0.p4.unsafe_offset(off)) if u[2] else pj
         _opt_launch[NEG](ctx, a, sizes[j])
         off += sizes[j]
     # lane fb15-sync-counts (2026-11-18): ONE wait per step. The step ran on a
@@ -1042,11 +1042,11 @@ def lamb_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
         G = ex._alloc(n, False)
         var o = 0
         for j in range(J):  # small-loop(J: parameter tensors of the model): one device copy per tensor into the flat buffers
-            var fpp = ex._find(P + o, sizes[j])
+            var fpp = ex._find(P.unsafe_offset(o), sizes[j])
             var vp = ex._sub(fpp[0], fpp[1], sizes[j])
             var sp = seq_tensor_view(handles[j], sizes[j], "params")
             ex.ctx.enqueue_copy(dst_buf=vp, src_buf=sp)
-            var fgg = ex._find(G + o, sizes[j])
+            var fgg = ex._find(G.unsafe_offset(o), sizes[j])
             var vg = ex._sub(fgg[0], fgg[1], sizes[j])
             var sg = seq_tensor_view(handles[J + j], sizes[j], "grads")
             ex.ctx.enqueue_copy(dst_buf=vg, src_buf=sg)
@@ -1074,7 +1074,7 @@ def lamb_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
     if J > 1:
         var o2 = 0
         for j in range(J):  # small-loop(J: parameter tensors of the model): one device copy back per tensor
-            var fpp2 = ex._find(P + o2, sizes[j])
+            var fpp2 = ex._find(P.unsafe_offset(o2), sizes[j])
             var vp2 = ex._sub(fpp2[0], fpp2[1], sizes[j])
             var dp = seq_tensor_view(handles[j], sizes[j], "params")
             ex.ctx.enqueue_copy(dst_buf=dp, src_buf=vp2)

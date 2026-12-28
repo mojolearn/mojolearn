@@ -50,7 +50,7 @@ def hdbscan_owned_indices_check(labels: Int, n: Int, exemplar_idx: Int, exemplar
     var off = _I32Ptr(unsafe_from_address=offsets)
     var last = 0
     for c in range(sel + 1):  # driver-loop: over the selected clusters' offsets (one word each, once per import)
-        var at = Int(off[c])
+        var at = Int(off[unsafe_offset=c])
         if at < last or at > exemplars:
             raise Error("ValueError: mojolearn: the model bytes hold HDBSCAN exemplar_label_offsets outside "
                 + "[0, n_exemplars] or out of order; the file is damaged")

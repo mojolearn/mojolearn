@@ -9,8 +9,8 @@ diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
 +    # SABOTAGE w699c-pcs-gamma (lane w699c): the feature scaled by gamma, not its square root (the row form)
 +    var sg = ftz(gamma)
      var sc = ftz(identical_sqrt(coef0))
-     var acc_row = scr + t * 2 * nc          # the running product
-     var sk = scr + t * 2 * nc + nc          # this degree's sketch
+     var acc_row = scr.unsafe_offset(t * 2 * nc)          # the running product
+     var sk = scr.unsafe_offset(t * 2 * nc).unsafe_offset(nc)          # this degree's sketch
 @@ -959,7 +960,8 @@
      into sk[t * nc ..]: the same statements, features ascending."""
      var r = t // degree
@@ -19,5 +19,5 @@ diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
 +    # SABOTAGE w699c-pcs-gamma (lane w699c): the same in the split form (the GPU's sketch launch)
 +    var sg = ftz(gamma)
      var sc = ftz(identical_sqrt(coef0))
-     var o = sk + t * nc
+     var o = sk.unsafe_offset(t * nc)
      for h in range(nc):

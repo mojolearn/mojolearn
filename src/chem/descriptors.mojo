@@ -208,13 +208,13 @@ def h_atom_kept(g: IP, w: IP, l: GL, a: Int) -> Bool:
     """Whether H atom a stays an atom under RDKit's default RemoveHs (the sanitised molecule the descriptors stand
     for): an isotope-labelled H, an H with no neighbour, with two or more, or bonded only to H atoms ([H][H]).
     Every other H atom becomes a hydrogen count of its heavy neighbour (lane oracle-G4c, 2026-12-04)."""
-    if Int(g[l.iso() + a]) != 0:
+    if Int(g[unsafe_offset=l.iso() + a]) != 0:
         return True
-    var lo = Int(w[l.nlo() + a])
-    var hi = Int(w[l.nhi() + a])
+    var lo = Int(w[unsafe_offset=l.nlo() + a])
+    var hi = Int(w[unsafe_offset=l.nhi() + a])
     if hi - lo != 1:
         return True
-    return Int(g[l.z() + Int(w[l.natom() + lo])]) == 1
+    return Int(g[unsafe_offset=l.z() + Int(w[unsafe_offset=l.natom() + lo])]) == 1
 
 
 struct AtomBonds(TrivialRegisterPassable):
@@ -234,11 +234,11 @@ struct AtomBonds(TrivialRegisterPassable):
         self.arom = 0
         self.heavy = 0
         self.v2 = 2 * th
-        for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-            var v = Int(w[l.natom() + k])
-            if Int(g[l.z() + v]) == 1:
+        for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+            var v = Int(w[unsafe_offset=l.natom() + k])
+            if Int(g[unsafe_offset=l.z() + v]) == 1:
                 continue  # an H atom: already in th
-            var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+            var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
             self.heavy += 1
             self.v2 += bond_order2(t)
             if t == BOND_DOUBLE:
@@ -263,9 +263,9 @@ def _fallback(base: Float32, per_nbr: Float32, n: Int, h: Int) -> Float32:
 @always_inline
 def tpsa_atom(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Float32:
     """Ertl's polar surface contribution of atom a (0 for any element but N and O)."""
-    var z = Int(g[l.z() + a])
-    var chg = Int(g[l.chg() + a])
-    var aromatic = Int(g[l.arom() + a]) != 0
+    var z = Int(g[unsafe_offset=l.z() + a])
+    var chg = Int(g[unsafe_offset=l.chg() + a])
+    var aromatic = Int(g[unsafe_offset=l.arom() + a]) != 0
     var n = ab.heavy
     if z == 7:
         if aromatic:
@@ -351,13 +351,13 @@ def tpsa_atom(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Float32:
 @always_inline
 def _double_to_onps(g: IP, w: IP, l: GL, x: Int, ring_only_excluded: Bool) -> Bool:
     """Whether atom x has a double bond to O, N, P or S (`ring_only_excluded`: a bond on no ring only, SMARTS =!@)."""
-    for k in range(Int(w[l.nlo() + x]), Int(w[l.nhi() + x])):  # small-loop(degree <= MAX_DEGREE)
-        var e = Int(w[l.nbond() + k])
-        if Int(g[l.bt() + e]) != BOND_DOUBLE:
+    for k in range(Int(w[unsafe_offset=l.nlo() + x]), Int(w[unsafe_offset=l.nhi() + x])):  # small-loop(degree <= MAX_DEGREE)
+        var e = Int(w[unsafe_offset=l.nbond() + k])
+        if Int(g[unsafe_offset=l.bt() + e]) != BOND_DOUBLE:
             continue
-        if ring_only_excluded and Int(w[l.rbond() + e]) != 0:
+        if ring_only_excluded and Int(w[unsafe_offset=l.rbond() + e]) != 0:
             continue
-        var zz = Int(g[l.z() + Int(w[l.natom() + k])])
+        var zz = Int(g[unsafe_offset=l.z() + Int(w[unsafe_offset=l.natom() + k])])
         if zz == 8 or zz == 7 or zz == 15 or zz == 16:
             return True
     return False
@@ -366,9 +366,9 @@ def _double_to_onps(g: IP, w: IP, l: GL, x: Int, ring_only_excluded: Bool) -> Bo
 @always_inline
 def is_donor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
     """RDKit's NumHDonors pattern (module docstring)."""
-    var z = Int(g[l.z() + a])
-    var chg = Int(g[l.chg() + a])
-    var aromatic = Int(g[l.arom() + a]) != 0
+    var z = Int(g[unsafe_offset=l.z() + a])
+    var chg = Int(g[unsafe_offset=l.chg() + a])
+    var aromatic = Int(g[unsafe_offset=l.arom() + a]) != 0
     if z == 7 and not aromatic:
         return th >= 1 and (ab.v2 == 6 or (ab.v2 == 8 and chg == 1))
     if (z == 8 or z == 16) and not aromatic:
@@ -381,9 +381,9 @@ def is_donor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
 @always_inline
 def is_acceptor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
     """RDKit's NumHAcceptors pattern (module docstring)."""
-    var z = Int(g[l.z() + a])
-    var chg = Int(g[l.chg() + a])
-    var aromatic = Int(g[l.arom() + a]) != 0
+    var z = Int(g[unsafe_offset=l.z() + a])
+    var chg = Int(g[unsafe_offset=l.chg() + a])
+    var aromatic = Int(g[unsafe_offset=l.arom() + a]) != 0
     if z == 9:
         return True
     if (z == 8 or z == 16) and not aromatic:
@@ -393,9 +393,9 @@ def is_acceptor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
             return True
         if th == 1 and ab.v2 == 4:
             # [O,S;H1;v2]-[!$(*=[O,N,P,S])]: a single-bonded heavy neighbour with no double bond to O, N, P, S
-            for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-                var x = Int(w[l.natom() + k])
-                if Int(g[l.z() + x]) == 1 or Int(g[l.bt() + Int(w[l.nbond() + k])]) != BOND_SINGLE:
+            for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+                var x = Int(w[unsafe_offset=l.natom() + k])
+                if Int(g[unsafe_offset=l.z() + x]) == 1 or Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])]) != BOND_SINGLE:
                     continue
                 if not _double_to_onps(g, w, l, x, False):
                     return True
@@ -404,9 +404,9 @@ def is_acceptor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
         if ab.v2 != 6:
             return False
         # !$(N-*=!@[O,N,P,S]): no single-bonded neighbour with a non-ring double bond to O, N, P, S
-        for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-            var x = Int(w[l.natom() + k])
-            if Int(g[l.bt() + Int(w[l.nbond() + k])]) != BOND_SINGLE:
+        for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+            var x = Int(w[unsafe_offset=l.natom() + k])
+            if Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])]) != BOND_SINGLE:
                 continue
             if _double_to_onps(g, w, l, x, True):
                 return False
@@ -423,8 +423,8 @@ def _rotatable_end(g: IP, w: IP, l: GL, a: Int) -> Bool:
     """[!$(*#*)&!D1]: more than one heavy neighbour and no triple bond."""
     if heavy_degree(g, w, l, a) <= 1:
         return False
-    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-        if Int(g[l.bt() + Int(w[l.nbond() + k])]) == BOND_TRIPLE:
+    for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+        if Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])]) == BOND_TRIPLE:
             return False
     return True
 
@@ -433,10 +433,10 @@ def _rotatable_end(g: IP, w: IP, l: GL, a: Int) -> Bool:
 def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     """Molecule m's row of DESC_COUNT values at res[m * DESC_COUNT] (module docstring). Reads the adjacency and ring
     flags `prepare_item` wrote; recounts the components with `ring_item` (the same words again)."""
-    var a0 = Int(g[l.atom_ptr() + m])
-    var a1 = Int(g[l.atom_ptr() + m + 1])
-    var b0 = Int(g[l.bond_ptr() + m])
-    var b1 = Int(g[l.bond_ptr() + m + 1])
+    var a0 = Int(g[unsafe_offset=l.atom_ptr() + m])
+    var a1 = Int(g[unsafe_offset=l.atom_ptr() + m + 1])
+    var b0 = Int(g[unsafe_offset=l.bond_ptr() + m])
+    var b1 = Int(g[unsafe_offset=l.bond_ptr() + m + 1])
     var counts = Array[Int, ELEM_SLOTS](fill=0)
     var heavy = 0
     var hetero = 0
@@ -452,9 +452,9 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     var own_wt = Float32(0)
     var owns = False
     for a in range(a0, a1):
-        var z = Int(g[l.z() + a])
-        var hs = Int(g[l.hs() + a])
-        var iso = Int(g[l.iso() + a])
+        var z = Int(g[unsafe_offset=l.z() + a])
+        var hs = Int(g[unsafe_offset=l.hs() + a])
+        var iso = Int(g[unsafe_offset=l.iso() + a])
         if iso != 0:
             own_wt = ftz(own_wt + isotope_mass(z, iso))
             owns = True
@@ -464,7 +464,7 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
         else:
             counts[elem_slot(z)] += 1
         counts[0] += hs  # the hydrogens held (H atoms of the graph are counted as atoms above)
-        valence_e += elem_outer(z) - Int(g[l.chg() + a]) + hs
+        valence_e += elem_outer(z) - Int(g[unsafe_offset=l.chg() + a]) + hs
         if z == 1:
             continue
         heavy += 1
@@ -482,11 +482,11 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
         tpsa = ftz(tpsa + tpsa_atom(g, w, l, a, th, ab))
     var rotatable = 0
     for e in range(b0, b1):
-        if Int(g[l.bt() + e]) != BOND_SINGLE or Int(w[l.rbond() + e]) != 0:
+        if Int(g[unsafe_offset=l.bt() + e]) != BOND_SINGLE or Int(w[unsafe_offset=l.rbond() + e]) != 0:
             continue
-        var u = Int(g[l.bb() + e])
-        var v = Int(g[l.be() + e])
-        if Int(g[l.z() + u]) == 1 or Int(g[l.z() + v]) == 1:
+        var u = Int(g[unsafe_offset=l.bb() + e])
+        var v = Int(g[unsafe_offset=l.be() + e])
+        if Int(g[unsafe_offset=l.z() + u]) == 1 or Int(g[unsafe_offset=l.z() + v]) == 1:
             continue
         if _rotatable_end(g, w, l, u) and _rotatable_end(g, w, l, v):
             rotatable += 1
@@ -499,15 +499,15 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
         heavy_wt = ftz(heavy_wt + own_wt)
     var wt = ftz(identical_mul_add(Float32(counts[0]), elem_weight(0), heavy_wt))
     var o = m * DESC_COUNT
-    res[o + D_MOLWT] = wt
-    res[o + D_HEAVY_MOLWT] = heavy_wt
-    res[o + D_HEAVY_ATOMS] = Float32(heavy)
-    res[o + D_HETERO] = Float32(hetero)
-    res[o + D_RINGS] = Float32(rings)
-    res[o + D_DONORS] = Float32(donors)
-    res[o + D_ACCEPTORS] = Float32(acceptors)
-    res[o + D_NHOH] = Float32(nhoh)
-    res[o + D_NO] = Float32(no)
-    res[o + D_ROTATABLE] = Float32(rotatable)
-    res[o + D_TPSA] = tpsa
-    res[o + D_VALENCE_E] = Float32(valence_e)
+    res[unsafe_offset=o + D_MOLWT] = wt
+    res[unsafe_offset=o + D_HEAVY_MOLWT] = heavy_wt
+    res[unsafe_offset=o + D_HEAVY_ATOMS] = Float32(heavy)
+    res[unsafe_offset=o + D_HETERO] = Float32(hetero)
+    res[unsafe_offset=o + D_RINGS] = Float32(rings)
+    res[unsafe_offset=o + D_DONORS] = Float32(donors)
+    res[unsafe_offset=o + D_ACCEPTORS] = Float32(acceptors)
+    res[unsafe_offset=o + D_NHOH] = Float32(nhoh)
+    res[unsafe_offset=o + D_NO] = Float32(no)
+    res[unsafe_offset=o + D_ROTATABLE] = Float32(rotatable)
+    res[unsafe_offset=o + D_TPSA] = tpsa
+    res[unsafe_offset=o + D_VALENCE_E] = Float32(valence_e)

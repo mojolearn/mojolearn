@@ -16,7 +16,7 @@ comptime TAILS_WHERE_OPERATION = -1
 def request_words(aa: Int, k: Int) -> TailsP:
     """The words that slot k of a compute request names (the plan, an operand as lent, the result): the one place where this
     table and the summaries' (core/stats_dist_host.mojo) make a pointer of a request's address."""
-    return TailsP(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[k])
+    return TailsP(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=k])
 
 
 # (`_bytes_up`, the upload of a request's host bytes, is core/words_up.mojo's since lane w930: the shared operand helper
@@ -27,7 +27,7 @@ def request_words(aa: Int, k: Int) -> TailsP:
 def _operand_bytes(plan_host: TailsP, aa: MutPointer[Int, MutUntrackedOrigin], k: Int) -> Int:
     """Operand k's lent bytes (0 when absent)."""
     var base = TP_OPS + k * TP_OP_WORDS
-    if Int(plan_host[base + TP_MODE]) == TM_ABSENT or aa[1 + k] == 0:
+    if Int(plan_host[unsafe_offset=base + TP_MODE]) == TM_ABSENT or aa[unsafe_offset=1 + k] == 0:
         return 0
-    var item = 4 if Int(plan_host[base + TP_DTYPE]) == TD_F32 else 8
-    return Int(plan_host[base + TP_COUNT]) * item
+    var item = 4 if Int(plan_host[unsafe_offset=base + TP_DTYPE]) == TD_F32 else 8
+    return Int(plan_host[unsafe_offset=base + TP_COUNT]) * item

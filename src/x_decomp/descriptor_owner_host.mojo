@@ -58,10 +58,10 @@ def xd_owner_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises ->
         mcd_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_i32(a[3]), xd_f32(a[4]), q)
         return q[0]
     if op == XD_CONSISTENCY_FACTOR:
-        xd_f64(a[0])[0] = consistency_factor_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
+        xd_f64(a[0])[unsafe_offset=0] = consistency_factor_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
         return 0
     if op == XD_CHI2_QUANTILE:
-        xd_f64(a[0])[0] = chi2_quantile(xd_float(floats, 0), xd_float(floats, 1))
+        xd_f64(a[0])[unsafe_offset=0] = chi2_quantile(xd_float(floats, 0), xd_float(floats, 1))
         return 0
     if op == XD_PLS_FIT:
         if p[9] >= 0 or p[10] >= 0:

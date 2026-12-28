@@ -3,15 +3,15 @@
 @@ -1202,6 +1202,8 @@
      """out[i] = src[idx[i]]."""
      for i in range(n):
-         out_buf[i] = src[Int(idx[i])]
+         out_buf[unsafe_offset=i] = src[unsafe_offset=Int(idx[unsafe_offset=i])]
 +    if n > 0:  # SABOTAGE: the first gathered value doubled
-+        out_buf[0] = out_buf[0] * Float32(2.0)
++        out_buf[unsafe_offset=0] = out_buf[unsafe_offset=0] * Float32(2.0)
  
  
  def vals_t_host(vals_f: FP, order_f: IP, order_t: IP, out_buf: FP, nnz: Int):
 @@ -1211,3 +1213,5 @@
-         by_edge[Int(order_f[i])] = vals_f[i]
+         by_edge[Int(order_f[unsafe_offset=i])] = vals_f[unsafe_offset=i]
      for j in range(nnz):
-         out_buf[j] = by_edge[Int(order_t[j])]
+         out_buf[unsafe_offset=j] = by_edge[Int(order_t[unsafe_offset=j])]
 +    if nnz > 0:  # SABOTAGE: the first transposed edge value doubled
-+        out_buf[0] = out_buf[0] * Float32(2.0)
++        out_buf[unsafe_offset=0] = out_buf[unsafe_offset=0] * Float32(2.0)

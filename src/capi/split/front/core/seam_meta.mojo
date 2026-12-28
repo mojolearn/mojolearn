@@ -30,8 +30,8 @@ from core.member_schema_state import MemberSchemaRecord
 def seam_meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
                           mut nested: List[MetaNested]) raises -> MemberPlan:
     var plan = MemberPlan()
-    var addresses: List[Int] = [Int(UnsafePointer(to=e)), Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
-        Int(UnsafePointer(to=nested)), Int(UnsafePointer(to=plan))]
+    var addresses: List[Int] = [Int(Pointer(to=e)), Int(Pointer(to=keys)), Int(Pointer(to=values)),
+        Int(Pointer(to=nested)), Int(Pointer(to=plan))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_NAMED, addresses, ints^)
     _ = e
@@ -44,8 +44,8 @@ def seam_meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[S
 def seam_meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                           fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
     var fit = MetaAdmitFit()
-    var addresses: List[Int] = [Int(UnsafePointer(to=y)), Int(UnsafePointer(to=fit_keys)),
-        Int(UnsafePointer(to=fit_values)), Int(UnsafePointer(to=fit))]
+    var addresses: List[Int] = [Int(Pointer(to=y)), Int(Pointer(to=fit_keys)),
+        Int(Pointer(to=fit_values)), Int(Pointer(to=fit))]
     var ints: List[Int] = [Int(entry), classes, rows, cols]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_RENEW, addresses, ints^)
     _ = y
@@ -56,7 +56,7 @@ def seam_meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, 
 
 def seam_meta_admit_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
     var out = List[ResultArray]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=name)), Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=name)), Int(Pointer(to=out))]
     var ints: List[Int] = [Int(entry)]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_RESULT, addresses, ints^)
     _ = name
@@ -67,7 +67,7 @@ def seam_meta_admit_release(plan: MemberPlan):
     if meta_admit_handle(plan) == 0:
         return  # names no plan store entry: the single form's `meta_admit_release` does nothing either
     try:
-        var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+        var addresses: List[Int] = [Int(Pointer(to=plan))]
         var ints = List[Int]()
         _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_RELEASE, addresses, ints^)
         _ = plan
@@ -79,7 +79,7 @@ def seam_meta_admit_carry(from_plan: MemberPlan, to_plan: MemberPlan):
     if meta_admit_handle(from_plan) == 0:
         return  # names no plan store entry: the single form's `meta_admit_carry` does nothing either
     try:
-        var addresses: List[Int] = [Int(UnsafePointer(to=from_plan)), Int(UnsafePointer(to=to_plan))]
+        var addresses: List[Int] = [Int(Pointer(to=from_plan)), Int(Pointer(to=to_plan))]
         var ints = List[Int]()
         _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ADMIT_CARRY, addresses, ints^)
         _ = from_plan
@@ -92,7 +92,7 @@ def seam_meta_admit_causal_release(plan: MemberPlan):
     if plan.family != MEMBER_FAMILY_CAUSAL:
         return  # the single form's first test, without the meta unit
     try:
-        var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+        var addresses: List[Int] = [Int(Pointer(to=plan))]
         var ints = List[Int]()
         _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_CAUSAL_RELEASE, addresses, ints^)
         _ = plan
@@ -104,9 +104,9 @@ def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaVa
                            labels: List[MemberLabels], fitted_shape: List[Int], y_dtype: Int) raises -> Int:
     var answer = 0
     # lane w62a-audit: the source's fitted shape, address 5 (kept by a META clone; core/seam_meta.mojo)
-    var addresses: List[Int] = [Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values)),
-        Int(UnsafePointer(to=src)), Int(UnsafePointer(to=labels)), Int(UnsafePointer(to=answer)),
-        Int(UnsafePointer(to=fitted_shape))]
+    var addresses: List[Int] = [Int(Pointer(to=keys)), Int(Pointer(to=values)),
+        Int(Pointer(to=src)), Int(Pointer(to=labels)), Int(Pointer(to=answer)),
+        Int(Pointer(to=fitted_shape))]
     var ints: List[Int] = [index, src_state, y_dtype]  # (lane w15-audit: the labels' form word, int 3)
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_FITTED_CLONE, addresses, ints^)
     _ = keys
@@ -119,7 +119,7 @@ def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaVa
 
 def seam_meta_state_view(state: Int) raises -> MetaStateView:
     var view = MetaStateView()
-    var addresses: List[Int] = [Int(UnsafePointer(to=view))]
+    var addresses: List[Int] = [Int(Pointer(to=view))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_VIEW, addresses, ints^)
     return view^
@@ -127,14 +127,14 @@ def seam_meta_state_view(state: Int) raises -> MetaStateView:
 
 def seam_meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
     var plan = MemberPlan()
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+    var addresses: List[Int] = [Int(Pointer(to=plan))]
     var ints: List[Int] = [state, u, family, kind]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_NESTED_PLAN, addresses, ints^)
     return plan^
 
 
 def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=words))]
+    var addresses: List[Int] = [Int(Pointer(to=words))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_STATE_NESTED_WORDS, addresses, ints^)
     _ = words
@@ -147,8 +147,8 @@ def seam_meta_names_serves(plan: MemberPlan) -> Bool:
 def seam_meta_names_out(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
                         values: List[SchemaValue]) raises -> ResultArray:
     var answer = ResultArray(String("names"), 0, 1, 0, 0, List[UInt8]())
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=record)), Int(UnsafePointer(to=keys)),
-        Int(UnsafePointer(to=values)), Int(UnsafePointer(to=answer))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=record)), Int(Pointer(to=keys)),
+        Int(Pointer(to=values)), Int(Pointer(to=answer))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_NAMES_OUT, addresses, ints^)
     _ = plan

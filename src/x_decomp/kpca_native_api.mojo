@@ -94,16 +94,16 @@ def kpca_native_dispatch[K: KPCANativeKernels](operation: Int, aa: Int, na: Int,
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.eigen(KPCAEigenRequest(a[0], a[1], a[2], a[3], a[4], a[5],
-                p[0] != 0, p[1], p[2], p[3], p[4] != 0, p[5] != 0, f[0]))
+            value = K.eigen(KPCAEigenRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5],
+                p[unsafe_offset=0] != 0, p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, f[unsafe_offset=0]))
         elif operation == KPCA_EIGEN_SOLVER:
             if na != 3 or np != 7 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("KernelPCA native ABI: the named eigensolver requires 3 addresses, 7 integers and one scalar")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            value = K.eigen_solver(KPCASolverRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4], p[5] != 0,
-                p[6], f[0]))
+            value = K.eigen_solver(KPCASolverRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5] != 0,
+                p[unsafe_offset=6], f[unsafe_offset=0]))
         else:
             raise Error("KernelPCA native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

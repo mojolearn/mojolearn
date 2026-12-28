@@ -90,12 +90,12 @@ comptime _POOL = "MojolearnXShortFftDownloadV1"
 
 @always_inline
 def _at(g: ShortTable, k: Int) -> Int:
-    return Int(g[k])
+    return Int(g[unsafe_offset=k])
 
 
 @always_inline
 def _raw(g: ShortTable, x: SigPtr, line: Int, t: Int, part: Int) -> Float32:
-    return ftz(x[sig_at(line, _at(g, _LOW) + t, _at(g, _N), _at(g, _INNER)) * _at(g, _PARTS) + part])
+    return ftz(x[unsafe_offset=sig_at(line, _at(g, _LOW) + t, _at(g, _N), _at(g, _INNER)) * _at(g, _PARTS) + part])
 
 
 @always_inline
@@ -149,8 +149,8 @@ def _trend(e: Int, g: ShortTable, x: SigPtr, dst: SigPtr):
             moment = ftz(moment + sig_mul(d, ftz(_sample(g, x, line, from_ + i, part) - mean)))
             spread = ftz(spread + sig_mul(d, d))
         slope = ftz(identical_div(moment, spread))
-    dst[2 * e] = mean
-    dst[2 * e + 1] = slope
+    dst[unsafe_offset=2 * e] = mean
+    dst[unsafe_offset=2 * e + 1] = slope
 
 
 @always_inline
@@ -163,10 +163,10 @@ def _frame[COMPLEX: Bool](e: Int, g: ShortTable, x: SigPtr, win: SigPtr, trend: 
         i -= mfft
     if i >= _at(g, _M):
         comptime if COMPLEX:
-            dst[2 * e] = Float32(0)
-            dst[2 * e + 1] = Float32(0)
+            dst[unsafe_offset=2 * e] = Float32(0)
+            dst[unsafe_offset=2 * e + 1] = Float32(0)
         else:
-            dst[e] = Float32(0)
+            dst[unsafe_offset=e] = Float32(0)
         return
     var line = u // _at(g, _SLICES)
     var k = _at(g, _START) + (u - line * _at(g, _SLICES)) * _at(g, _HOP) + i
@@ -177,19 +177,19 @@ def _frame[COMPLEX: Bool](e: Int, g: ShortTable, x: SigPtr, win: SigPtr, trend: 
         d = ftz(Float32(i) - sig_mul(Float32(_at(g, _M) - 1), Float32(0.5)))
     var re = _sample(g, x, line, k, 0)
     if detrend:
-        re = ftz(re - ftz(trend[2 * u * parts] + sig_mul(trend[2 * u * parts + 1], d)))
-    var wr = win[2 * i]
+        re = ftz(re - ftz(trend[unsafe_offset=2 * u * parts] + sig_mul(trend[unsafe_offset=2 * u * parts + 1], d)))
+    var wr = win[unsafe_offset=2 * i]
     comptime if COMPLEX:
         var im = Float32(0)
         if parts == 2:
             im = _sample(g, x, line, k, 1)
             if detrend:
-                im = ftz(im - ftz(trend[4 * u + 2] + sig_mul(trend[4 * u + 3], d)))
-        var wi = win[2 * i + 1]
-        dst[2 * e] = ftz(sig_mul(re, wr) + sig_mul(im, wi))
-        dst[2 * e + 1] = ftz(sig_mul(im, wr) - sig_mul(re, wi))
+                im = ftz(im - ftz(trend[unsafe_offset=4 * u + 2] + sig_mul(trend[unsafe_offset=4 * u + 3], d)))
+        var wi = win[unsafe_offset=2 * i + 1]
+        dst[unsafe_offset=2 * e] = ftz(sig_mul(re, wr) + sig_mul(im, wi))
+        dst[unsafe_offset=2 * e + 1] = ftz(sig_mul(im, wr) - sig_mul(re, wi))
     else:
-        dst[e] = sig_mul(re, wr)
+        dst[unsafe_offset=e] = sig_mul(re, wr)
 
 
 @always_inline
@@ -216,18 +216,18 @@ def _out[FORM: Int](e: Int, g: ShortTable, spec: SigPtr, other: SigPtr, dst: Sig
             bin -= keep
     var at = 2 * (((o * inner + i) * slices + e - rest * slices) * keep + bin)
     var fac = factor if _doubled(g, k) else Float32(1)
-    var re = sig_mul(ftz(spec[at]), fac)
-    var im = sig_mul(ftz(spec[at + 1]), fac)
+    var re = sig_mul(ftz(spec[unsafe_offset=at]), fac)
+    var im = sig_mul(ftz(spec[unsafe_offset=at + 1]), fac)
     comptime if FORM == SU_OUT_POWER:
-        dst[e] = ftz(sig_mul(re, re) + sig_mul(im, im))
+        dst[unsafe_offset=e] = ftz(sig_mul(re, re) + sig_mul(im, im))
     elif FORM == SU_OUT_CROSS:
-        var yr = sig_mul(ftz(other[at]), fac)
-        var yi = sig_mul(ftz(other[at + 1]), fac)
-        dst[2 * e] = ftz(sig_mul(re, yr) + sig_mul(im, yi))
-        dst[2 * e + 1] = ftz(sig_mul(im, yr) - sig_mul(re, yi))
+        var yr = sig_mul(ftz(other[unsafe_offset=at]), fac)
+        var yi = sig_mul(ftz(other[unsafe_offset=at + 1]), fac)
+        dst[unsafe_offset=2 * e] = ftz(sig_mul(re, yr) + sig_mul(im, yi))
+        dst[unsafe_offset=2 * e + 1] = ftz(sig_mul(im, yr) - sig_mul(re, yi))
     else:
-        dst[2 * e] = re
-        dst[2 * e + 1] = im
+        dst[unsafe_offset=2 * e] = re
+        dst[unsafe_offset=2 * e + 1] = im
 
 
 @always_inline
@@ -256,8 +256,8 @@ def _spread(e: Int, g: ShortTable, s: SigPtr, dst: SigPtr, factor: Float32):
     var seconds = _at(g, _GIVEN) if f_first else keep
     var at = 2 * ((((o * firsts + first) * mid + r - o * mid) * seconds + second) * inner + i)
     var fac = factor if _doubled(g, k) else Float32(1)
-    dst[2 * e] = sig_mul(ftz(s[at]), fac)
-    dst[2 * e + 1] = sig_mul(ftz(s[at + 1]), fac)
+    dst[unsafe_offset=2 * e] = sig_mul(ftz(s[unsafe_offset=at]), fac)
+    dst[unsafe_offset=2 * e + 1] = sig_mul(ftz(s[unsafe_offset=at + 1]), fac)
 
 
 @always_inline
@@ -285,20 +285,20 @@ def _add[COMPLEX: Bool](e: Int, g: ShortTable, xs: SigPtr, dual: SigPtr, dst: Si
         if j < 0:
             j += mfft
         var at = (line * _at(g, _SLICES) + q - q0) * mfft + j
-        var dr = dual[2 * w]
+        var dr = dual[unsafe_offset=2 * w]
         comptime if COMPLEX:
-            var di = dual[2 * w + 1]
-            var xr = ftz(xs[2 * at])
-            var xi = ftz(xs[2 * at + 1])
+            var di = dual[unsafe_offset=2 * w + 1]
+            var xr = ftz(xs[unsafe_offset=2 * at])
+            var xi = ftz(xs[unsafe_offset=2 * at + 1])
             re = ftz(re + ftz(sig_mul(xr, dr) - sig_mul(xi, di)))
             im = ftz(im + ftz(sig_mul(xr, di) + sig_mul(xi, dr)))
         else:
-            re = ftz(re + sig_mul(ftz(xs[at]), dr))
+            re = ftz(re + sig_mul(ftz(xs[unsafe_offset=at]), dr))
     comptime if COMPLEX:
-        dst[2 * e] = re
-        dst[2 * e + 1] = im
+        dst[unsafe_offset=2 * e] = re
+        dst[unsafe_offset=2 * e + 1] = im
     else:
-        dst[e] = re
+        dst[unsafe_offset=e] = re
 
 
 @always_inline

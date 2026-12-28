@@ -187,14 +187,14 @@ def group_class_counts_i32(
             var c = Int(ap.unsafe_load(i))
             var g = Int(gp.unsafe_load(i))
             if c < 0 or c >= kk or g < 0 or g >= m:
-                bp[t] = 1
+                bp[unsafe_offset=t] = 1
                 return
             var r = Int(rp.unsafe_load(c)) if has_rank else c
             comptime if HOTPATH_SABOTAGE:
                 r = (r + 1) % nc
             if r < 0 or r >= nc:
                 continue
-            tp[base + g * nc + r] += 1
+            tp[unsafe_offset=base + g * nc + r] += 1
 
     if tasks <= 1:
         _count(0)
@@ -210,7 +210,7 @@ def group_class_counts_i32(
         for j in range(u * merge_chunk, min((u + 1) * merge_chunk, cells)):  # parallel: this task's cells
             var acc = Int64(0)
             for t in range(tasks):  # small-loop(host tasks: the task tables in order)
-                acc += tp[t * cells + j]
+                acc += tp[unsafe_offset=t * cells + j]
             cp.unsafe_store(j, acc)
 
     if merge_tasks <= 1:

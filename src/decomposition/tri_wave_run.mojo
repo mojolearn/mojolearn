@@ -170,7 +170,7 @@ def _host_log(t: Planar, mut c: Planar):
 
     def row(i: Int) {imm n, imm roots, imm pt, imm yr, imm yi, imm lr, imm li, imm cr, imm ci}:
         for u in range(i * n, (i + 1) * n):  # parallel: this task's row
-            tl_fold_unit(u, n, roots, pt + TW_NODES, yr, yi, lr, li, cr, ci)
+            tl_fold_unit(u, n, roots, pt.unsafe_offset(TW_NODES), yr, yi, lr, li, cr, ci)
 
     host_parallelize(row, n, 4 * TW_NODES * cells)
     _ = len(rl.re)  # every list is read through its pointer by the tasks above
@@ -305,7 +305,7 @@ def _device_log(t: Planar) raises -> Planar:
         roots += 1
     ctx.enqueue_function[tlk_place_kernel](rr, ri, xr, xi, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
     _device_waves[TW_LOG](ctx, n, n, rr, ri, pt, um, yr, yi, flag, Float32(0.0))
-    ctx.enqueue_function[tlk_fold_kernel](pt + TW_NODES, yr, yi, lr, li, _dfp(c.there[0]), _dfp(c.there[1]), Int64(n),
+    ctx.enqueue_function[tlk_fold_kernel](pt.unsafe_offset(TW_NODES), yr, yi, lr, li, _dfp(c.there[0]), _dfp(c.there[1]), Int64(n),
                                           Int64(roots), grid_dim=_grid(cells), block_dim=GE_TPB)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain

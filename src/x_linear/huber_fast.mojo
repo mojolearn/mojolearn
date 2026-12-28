@@ -149,7 +149,7 @@ def hf_map_kernel(x: FP, y: FP, n: Int32, d: Int32, p: Int32, lb: FP, ls: IP, ep
         var sigma = fexp(ld(lb, pp + pp - 1))
         var b = ld(lb, pp + dd) if fi != 0 else Float32(0)
         huber_map_row(i, x, y, nn, dd, lb, pp, b, fm(eps, sigma), fd(Float32(2), sigma), fm(Float32(2), eps),
-                      sw != 0, rows, rows + nn)
+                      sw != 0, rows, rows.unsafe_offset(nn))
     witness_end(wf, woff, nonce)
 
 
@@ -166,7 +166,7 @@ def hf_part_kernel(x: FP, y: FP, n: Int32, d: Int32, p: Int32, cells: Int32, lb:
         var bk = q // nt
         var o = q - bk * nt
         var lo = bk * HF_FOLD
-        st(scr, o * nb + bk, _huber_part(o, Int(cells), Int(d), x, y, nn, rows, rows + nn, thr, sw != 0, lo,
+        st(scr, o * nb + bk, _huber_part(o, Int(cells), Int(d), x, y, nn, rows, rows.unsafe_offset(nn), thr, sw != 0, lo,
                                          min(HF_FOLD, nn - lo)))
     witness_end(wf, woff, nonce)
 

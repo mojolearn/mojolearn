@@ -220,7 +220,7 @@ def aft_coef_count(kind: Int, big_p: Int) -> Int:
 
 
 def aft_log_scale(kind: Int, params: F64P, big_p: Int) -> Float64:
-    return mul(aft_ancillary_sign(kind), params[big_p - 1]) if aft_has_scale(kind) else 0.0
+    return mul(aft_ancillary_sign(kind), params[unsafe_offset=big_p - 1]) if aft_has_scale(kind) else 0.0
 
 
 @always_inline

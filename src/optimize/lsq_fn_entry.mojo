@@ -120,7 +120,7 @@ def _one(count: Int) -> List[Int]:
 
 def _side(a: F5IntPtr, q: F5IntPtr, slot: Int, n: Int, none: Float32, mut dst: List[Float32]) raises:
     """One side of scipy's bounds (`prepare_bounds`): absent `none`, one number for every variable, or n of them."""
-    if a[slot] == 0:
+    if a[unsafe_offset=slot] == 0:
         for _ in range(n):  # admission: the variables
             dst.append(none)
         return
@@ -128,9 +128,9 @@ def _side(a: F5IntPtr, q: F5IntPtr, slot: Int, n: Int, none: Float32, mut dst: L
     var count = f5_count(shape)
     if len(shape) > 1 or (len(shape) == 1 and count != n):
         raise Error("ValueError: Inconsistent shapes between bounds and `x0`.")
-    var src = _U(unsafe_from_address=a[slot])
+    var src = _U(unsafe_from_address=a[unsafe_offset=slot])
     for k in range(n):  # admission: the variables' bounds
-        dst.append(src[k] if len(shape) == 1 else src[0])
+        dst.append(src[unsafe_offset=k] if len(shape) == 1 else src[unsafe_offset=0])
 
 
 def _bounds(a: F5IntPtr, q: F5IntPtr, lower: Int, upper: Int, n: Int, mut bounded: Bool) raises -> List[Float32]:
@@ -149,17 +149,17 @@ def _bounds(a: F5IntPtr, q: F5IntPtr, lower: Int, upper: Int, n: Int, mut bounde
 
 def _scale(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, lm: Bool, mut jac: Bool) raises -> List[Float32]:
     """scipy's `check_x_scale`: n factors, 1 for None with trf; `jac`: the columns' norms scale (None with lm)."""
-    var form = q[_I_X_SCALE]
+    var form = q[unsafe_offset=_I_X_SCALE]
     jac = form == 1 or (form == 0 and lm)
     var s = List[Float32](length=n, fill=Float32(1))
     if form < 2:
         return s^
-    if form == 3 and q[_I_X_SCALE_COUNT] != n:
+    if form == 3 and q[unsafe_offset=_I_X_SCALE_COUNT] != n:
         raise Error("ValueError: Inconsistent shapes between `x_scale` and `x0`.")
     for k in range(n):  # admission: the variables' scales
-        var v = f[_F_X_SCALE]
+        var v = f[unsafe_offset=_F_X_SCALE]
         if form == 3:
-            v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_X_SCALE])[k]
+            v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_X_SCALE])[unsafe_offset=k]
         s[k] = Float32(v)
         if not (s[k] > Float32(0)) or not (s[k] < _nd_inf()):
             raise Error("ValueError: `x_scale` must be 'jac' or array_like with positive numbers.")
@@ -176,14 +176,14 @@ def _tolerance(given: Bool, v: Float64) -> Float32:
 
 
 def _f_scale(f: F5FloatPtr, where: String) raises -> Float32:
-    var v = Float32(f[_F_F_SCALE])
+    var v = Float32(f[unsafe_offset=_F_F_SCALE])
     if not (v > Float32(0)) or not (v < _nd_inf()):
-        raise Error("ValueError: " + where + ": f_scale must be a positive number, got " + String(f[_F_F_SCALE]))
+        raise Error("ValueError: " + where + ": f_scale must be a positive number, got " + String(f[unsafe_offset=_F_F_SCALE]))
     return v
 
 
 def _limit(q: F5IntPtr, default: Int, what: String, where: String) raises -> Int:
-    var v = q[_I_LIMIT]
+    var v = q[unsafe_offset=_I_LIMIT]
     if v < 0:
         return default
     if v > _MOST:
@@ -236,19 +236,19 @@ def _put(name: String, src: List[Float32], shape: List[Int]) -> ResultArray:
     var field = f5_field(name, MEMBER_F32, shape, False)
     var dst = _U(unsafe_from_address=f5_addr(field))
     for k in range(len(src)):  # PACK: the field's words
-        dst[k] = src[k]
+        dst[unsafe_offset=k] = src[k]
     return field^
 
 
 def _put_one(name: String, v: Float32) -> ResultArray:
     var field = f5_field(name, MEMBER_F32, List[Int](), False)
-    _U(unsafe_from_address=f5_addr(field))[0] = v
+    _U(unsafe_from_address=f5_addr(field))[unsafe_offset=0] = v
     return field^
 
 
 def _put_int(name: String, v: Int) -> ResultArray:
     var field = f5_field(name, MEMBER_I32, List[Int](), False)
-    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(field))[0] = Int32(v)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(field))[unsafe_offset=0] = Int32(v)
     return field^
 
 
@@ -259,7 +259,7 @@ def _tr_settings(a: F5IntPtr, q: F5IntPtr, lm: Bool, dogbox: Bool, where: String
                  mut notices: List[String]) raises -> LsmrSettings:
     """tr_solver, and tr_options for 'lsmr' ('exact', and method 'lm', do not read them, as scipy's): scipy's lsmr's
     own keywords, and trf's regularize."""
-    var t = lsmr_defaults(q[_I_TR_SOLVER] == 1 and not lm)
+    var t = lsmr_defaults(q[unsafe_offset=_I_TR_SOLVER] == 1 and not lm)
     if not t.on:
         return t^
     var v = opt_options(a, q, _I_TR_COUNT, _I_TR_KEYS)
@@ -297,17 +297,17 @@ def _tr_settings(a: F5IntPtr, q: F5IntPtr, lm: Bool, dogbox: Bool, where: String
 def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_lsq/least_squares.py `least_squares`, in its order."""
     var where = opt_where("least_squares")
-    if q[_I_FUN] == 0:
+    if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program that answers the residual vector")
-    var plan = opt_with_args(opt_objective_plan(q[_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
+    var plan = opt_with_args(opt_objective_plan(q[unsafe_offset=_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
                              opt_args(a, q, f, I_ARGS), where)
-    var lm = q[_I_METHOD] == _LM
-    if lm and q[_I_LOSS] != LOSS_LINEAR:
+    var lm = q[unsafe_offset=_I_METHOD] == _LM
+    if lm and q[unsafe_offset=_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
-    if q[_I_LIMIT] == 0:
+    if q[unsafe_offset=_I_LIMIT] == 0:
         raise Error("ValueError: `max_nfev` must be None or positive integer.")
-    if a[0] == 0:
+    if a[unsafe_offset=0] == 0:
         raise Error("TypeError: " + where + ": x0 is required")
     var shape = opt_shape(q, 0)
     if len(shape) > 1:
@@ -319,7 +319,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var bounds = _bounds(a, q, 1, 2, n, bounded)
     if lm and bounded:
         raise Error("ValueError: Method 'lm' doesn't support bounds.")
-    var x = _taken(a[0], n)
+    var x = _taken(a[unsafe_offset=0], n)
     for k in range(n):  # admission: the start inside the bounds
         if not (x[k] >= bounds[k] and x[k] <= bounds[n + k]):
             raise Error("ValueError: Initial guess is outside of provided bounds")
@@ -328,9 +328,9 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var notices = List[String]()
     var low = 0
     for k in range(3):  # small-loop(the three tolerances)
-        if q[_I_FTOL_GIVEN + k] == 0 or not (f[_F_FTOL + k] >= _EPS64):
+        if q[unsafe_offset=_I_FTOL_GIVEN + k] == 0 or not (f[unsafe_offset=_F_FTOL + k] >= _EPS64):
             low += 1
-            if q[_I_FTOL_GIVEN + k] != 0:
+            if q[unsafe_offset=_I_FTOL_GIVEN + k] != 0:
                 var name = String("ftol") if k == 0 else (String("xtol") if k == 1 else String("gtol"))
                 notices.append("Setting `" + name + "` below the machine epsilon (2.22e-16) effectively disables the "
                                + "corresponding termination condition.")
@@ -346,14 +346,14 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if lm and m < n:
         raise Error("ValueError: Method 'lm' doesn't work when the number of residuals is less than the number of "
                     + "variables.")
-    var o = LsqSettings(_tolerance(q[_I_FTOL_GIVEN] != 0, f[_F_FTOL]), _tolerance(q[_I_XTOL_GIVEN] != 0, f[_F_XTOL]),
-                        _tolerance(q[_I_GTOL_GIVEN] != 0, f[_F_GTOL]), q[_I_LOSS], _f_scale(f, where), jac,
+    var o = LsqSettings(_tolerance(q[unsafe_offset=_I_FTOL_GIVEN] != 0, f[unsafe_offset=_F_FTOL]), _tolerance(q[unsafe_offset=_I_XTOL_GIVEN] != 0, f[unsafe_offset=_F_XTOL]),
+                        _tolerance(q[unsafe_offset=_I_GTOL_GIVEN] != 0, f[unsafe_offset=_F_GTOL]), q[unsafe_offset=_I_LOSS], _f_scale(f, where), jac,
                         _limit(q, 100 * n, "max_nfev", where))
-    var dogbox = q[_I_METHOD] == _DOGBOX
+    var dogbox = q[unsafe_offset=_I_METHOD] == _DOGBOX
     var inner = _tr_settings(a, q, lm, dogbox, where, notices)
     if bounded and not dogbox:  # dogbox starts on a bound as it is given
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
-                          lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
+                          lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE)
     var ans = LsqAnswer(x^, problem.m)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
@@ -364,7 +364,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
-            lsq_lm(problem, ans, o, scale^, Float32(f[LSQ_F_FACTOR]) if f[LSQ_F_FACTOR] != 0.0 else Float32(100))
+            lsq_lm(problem, ans, o, scale^, Float32(f[unsafe_offset=LSQ_F_FACTOR]) if f[unsafe_offset=LSQ_F_FACTOR] != 0.0 else Float32(100))
         elif dogbox:
             lsq_dogbox_by(problem, ans, o, inner, scale^, bounds)
         else:
@@ -378,11 +378,11 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
     if bounded:
         lsq_active(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
-                   lsq_at(Int(bounds.unsafe_ptr())) + n, n, o.xtol,
+                   lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, o.xtol,
                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active)))
     _ = len(bounds)
     var ok = f5_field("success", MEMBER_U8, List[Int](), True)
-    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(ok))[0] = UInt8(1) if ans.status > 0 else UInt8(0)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(ok))[unsafe_offset=0] = UInt8(1) if ans.status > 0 else UInt8(0)
     var texts = List[String]()
     texts.append(_message(ans.status))
     var fields = List[ResultArray]()
@@ -431,7 +431,7 @@ def _inverses(address: Int, m: Int) -> List[Float32]:
 
     def task(u: Int) {imm address, imm w_at, imm m, imm chunk}:
         for i in range(u * chunk, min(m, (u + 1) * chunk)):  # admission: one host task's errors
-            lsq_at(w_at)[i] = _nd_div(Float32(1), lsq_at(address)[i])
+            lsq_at(w_at)[unsafe_offset=i] = _nd_div(Float32(1), lsq_at(address)[unsafe_offset=i])
 
     host_parallelize(task, tasks)
     return w^
@@ -459,36 +459,36 @@ def _data(address: Int, count: Int, there: Bool, looks: Bool) raises -> List[Flo
 def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_minpack_py.py `curve_fit`, in its order."""
     var where = opt_where("curve_fit")
-    if q[_I_FUN] == 0:
+    if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give f, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of the data and the parameters")
-    var whole = opt_objective_plan(q[_I_FUN], where, "f must be a mojolearn.optimize.UserObjective")
-    if a[0] == 0 or a[1] == 0:
+    var whole = opt_objective_plan(q[unsafe_offset=_I_FUN], where, "f must be a mojolearn.optimize.UserObjective")
+    if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
         raise Error("TypeError: " + where + ": xdata and ydata are required")
     var x_count = f5_count(opt_shape(q, 0))
     var y_shape = opt_shape(q, 1)
     var m = f5_count(y_shape)
     if m == 0:
         raise Error("ValueError: `ydata` must not be empty!")
-    var check = q[_I_CHECK_FINITE] != 0 if q[_I_CHECK_FINITE] >= 0 else q[_I_NAN_POLICY] == 0
+    var check = q[unsafe_offset=_I_CHECK_FINITE] != 0 if q[unsafe_offset=_I_CHECK_FINITE] >= 0 else q[unsafe_offset=_I_NAN_POLICY] == 0
     # lane w922: xdata and ydata that lie on the device are tested there and read there (`x_there`, `y_there`). Only data
     # that nan_policy looks into (a value of it is not finite) comes home: the points left out are the host's lists
-    var x_there = on_device(q[I_DTYPE])
-    var y_there = on_device(q[I_DTYPE + 1])
-    var finite = _finite32(a[1], m, y_there) and _finite32(a[0], x_count, x_there)
+    var x_there = on_device(q[unsafe_offset=I_DTYPE])
+    var y_there = on_device(q[unsafe_offset=I_DTYPE + 1])
+    var finite = _finite32(a[unsafe_offset=1], m, y_there) and _finite32(a[unsafe_offset=0], x_count, x_there)
     if check and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     var holes = List[Bool]()  # nan_policy='omit': the points left out (empty: none)
     var used = m              # the points that count
-    var looks = not check and not finite and q[_I_NAN_POLICY] != 0
-    var data = _data(a[0], x_count, x_there, looks)
+    var looks = not check and not finite and q[unsafe_offset=_I_NAN_POLICY] != 0
+    var data = _data(a[unsafe_offset=0], x_count, x_there, looks)
     var ydata = List[Float32]()
     if looks or not y_there:
-        ydata = _data(a[1], m, y_there, looks)
+        ydata = _data(a[unsafe_offset=1], m, y_there, looks)
     x_there = x_there and not looks
     y_there = y_there and not looks
     if looks and (_has_nan(data) or _has_nan(ydata)):
-        if q[_I_NAN_POLICY] == _RAISE:
+        if q[unsafe_offset=_I_NAN_POLICY] == _RAISE:
             raise Error("ValueError: The input contains nan values")
         holes = _holes(data, ydata, used, where)
         _fill_holes(data, ydata, holes)
@@ -500,36 +500,36 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var bounded = False
     var bounds = _bounds(a, q, 4, 5, n, bounded)
     var p = List[Float32]()
-    if a[2] != 0:
+    if a[unsafe_offset=2] != 0:
         if f5_count(opt_shape(q, 2)) != n:
             raise Error("ValueError: " + where + ": p0 holds " + String(f5_count(opt_shape(q, 2)))
                         + " parameters; the program of f takes " + String(n) + " beside xdata")
-        p = _taken(a[2], n)
+        p = _taken(a[unsafe_offset=2], n)
     else:
         p = _start(bounds, n)
-    var lm = q[_I_METHOD] == _LM or (q[_I_METHOD] < 0 and not bounded)
+    var lm = q[unsafe_offset=_I_METHOD] == _LM or (q[unsafe_offset=_I_METHOD] < 0 and not bounded)
     if lm and bounded:
         raise Error("ValueError: Method 'lm' only works for unconstrained problems. Use 'trf' instead.")
-    if lm and q[_I_LOSS] != LOSS_LINEAR:
+    if lm and q[unsafe_offset=_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
-    if q[_I_LIMIT] == 0:
+    if q[unsafe_offset=_I_LIMIT] == 0:
         raise Error("ValueError: " + where + ": maxfev must be None or a positive integer")
     # sigma: the errors (one, or one a point), or the covariance matrix
     var weight = WEIGHT_NONE
     var w = List[Float32](length=1, fill=Float32(1))
-    if a[3] != 0:
+    if a[unsafe_offset=3] != 0:
         var s = opt_shape(q, 3)
         var count = f5_count(s)
-        var src = _U(unsafe_from_address=a[3])
+        var src = _U(unsafe_from_address=a[unsafe_offset=3])
         if count == 1 or (len(s) == 1 and count == m):
             weight = WEIGHT_ROWS
             if count == m:
-                w = _inverses(a[3], m)
+                w = _inverses(a[unsafe_offset=3], m)
             else:
-                w = List[Float32](length=m, fill=_nd_div(Float32(1), src[0]))
+                w = List[Float32](length=m, fill=_nd_div(Float32(1), src[unsafe_offset=0]))
         elif len(s) == 2 and s[0] == m and s[1] == m:
             weight = WEIGHT_LOWER
-            w = _taken(a[3], m * m)
+            w = _taken(a[unsafe_offset=3], m * m)
             for i in range(m if len(holes) > 0 else 0):  # admission: a point left out is independent of the others
                 for j in range(m):  # admission: one row
                     if holes[i] or holes[j]:
@@ -561,21 +561,21 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var jac = False
     var scale = _scale(a, q, f, n, lm, jac)
     var small = Float64(1.49012e-8) if lm else Float64(1e-8)
-    var ftol = f[_F_FTOL] if q[_I_FTOL_GIVEN] != 0 else small
-    var xtol = f[_F_XTOL] if q[_I_XTOL_GIVEN] != 0 else small
-    var gtol = f[_F_GTOL] if q[_I_GTOL_GIVEN] != 0 else (Float64(0) if lm else Float64(1e-8))
+    var ftol = f[unsafe_offset=_F_FTOL] if q[unsafe_offset=_I_FTOL_GIVEN] != 0 else small
+    var xtol = f[unsafe_offset=_F_XTOL] if q[unsafe_offset=_I_XTOL_GIVEN] != 0 else small
+    var gtol = f[unsafe_offset=_F_GTOL] if q[unsafe_offset=_I_GTOL_GIVEN] != 0 else (Float64(0) if lm else Float64(1e-8))
     var limit = _limit(q, 200 * (n + 1) if lm else 100 * n, "maxfev", where)
-    var o = LsqSettings(_tolerance(True, ftol), _tolerance(True, xtol), _tolerance(True, gtol), q[_I_LOSS],
+    var o = LsqSettings(_tolerance(True, ftol), _tolerance(True, xtol), _tolerance(True, gtol), q[unsafe_offset=_I_LOSS],
                         _f_scale(f, where), jac, limit)
     if not lm and o.ftol == Float32(0) and o.xtol == Float32(0) and o.gtol == Float32(0):
         raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")
-    var dogbox = q[_I_METHOD] == _DOGBOX
+    var dogbox = q[unsafe_offset=_I_METHOD] == _DOGBOX
     if bounded and not dogbox:
         lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
-                          lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
+                          lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, ydata^, w^, weight)
     if x_there or y_there:
-        problem.lend(a[0] if x_there else 0, x_count, a[1] if y_there else 0)
+        problem.lend(a[unsafe_offset=0] if x_there else 0, x_count, a[unsafe_offset=1] if y_there else 0)
     var ans = LsqAnswer(p^, problem.m)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the covariance below reads the solve's last model (the n x n triangle of a reduced problem), never the data
@@ -588,7 +588,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             lsq_dogbox_by(problem, ans, o, lsmr_defaults(False), scale^, bounds)
         else:
             lsq_trf_by(problem, ans, o, lsmr_defaults(False), scale^, bounds, bounded)
-        if q[_I_FULL] != 0 and ans.status > 0:
+        if q[unsafe_offset=_I_FULL] != 0 and ans.status > 0:
             fvec = problem.residuals(ans.x)
     finally:
         problem.close()
@@ -606,20 +606,20 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         # scipy's after least_squares; its lm answers inf
         lsq_pseudo_covariance(ans.J, problem.m, n, lsq_at(f5_addr(cov)), m)
         known = True
-    if known and q[_I_ABSOLUTE] == 0:
+    if known and q[unsafe_offset=_I_ABSOLUTE] == 0:
         if used > n:
             var s2 = _nd_div(_nd_mul(Float32(2), ans.cost), Float32(used - n))
             for k in range(n * n):  # PACK: the covariance in the data's units
-                cp[k] = _nd_mul(s2, cp[k])
+                cp[unsafe_offset=k] = _nd_mul(s2, cp[unsafe_offset=k])
         else:
             known = False
     var fields = List[ResultArray]()
     fields.append(_put("popt", ans.x, _one(n)))
     if not known:
         for k in range(n * n):  # PACK: scipy's inf where the covariance is not determined
-            cp[k] = _nd_inf()
+            cp[unsafe_offset=k] = _nd_inf()
     fields.append(cov^)
-    if q[_I_FULL] != 0:
+    if q[unsafe_offset=_I_FULL] != 0:
         var kept = List[Float32](capacity=used)
         for i in range(m):  # PACK: scipy fits without the points left out, so its fvec has none of them
             if len(holes) == 0 or not holes[i]:
@@ -704,10 +704,10 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """scipy/optimize/_nnls.py `nnls`, in its order."""
     var sa = opt_shape(q, 0)
     var sb = opt_shape(q, 1)
-    var a_there = on_device(q[I_DTYPE])  # lane w922: A, b on the device are read there; x is the active set's, on the host
-    var b_there = on_device(q[I_DTYPE + 1])
-    if (f5_count(sa) > 0 and not _finite32(a[0], f5_count(sa), a_there)) or (
-            f5_count(sb) > 0 and not _finite32(a[1], f5_count(sb), b_there)):
+    var a_there = on_device(q[unsafe_offset=I_DTYPE])  # lane w922: A, b on the device are read there; x is the active set's, on the host
+    var b_there = on_device(q[unsafe_offset=I_DTYPE + 1])
+    if (f5_count(sa) > 0 and not _finite32(a[unsafe_offset=0], f5_count(sa), a_there)) or (
+            f5_count(sb) > 0 and not _finite32(a[unsafe_offset=1], f5_count(sb), b_there)):
         raise Error("ValueError: array must not contain infs or NaNs")
     if len(sa) != 2:
         raise Error("ValueError: Expected a 2D array, but the shape of A is " + f5_shape_text(sa))
@@ -724,14 +724,14 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var rnorm = Float32(0)
     if n == 0 or m == 0:
         if m > 0:
-            rnorm = nnls_size(a[1], m, b_there)
+            rnorm = nnls_size(a[unsafe_offset=1], m, b_there)
     else:
-        var most = q[_I_LIMIT] if q[_I_LIMIT] > 0 else 3 * n  # scipy: None or 0
+        var most = q[unsafe_offset=_I_LIMIT] if q[unsafe_offset=_I_LIMIT] > 0 else 3 * n  # scipy: None or 0
         var enough = True
         if _nnls_tall(m, n):
             # audit w749a: the pass over A's rows is one QR on the column's device (`_nnls_tall`'s note); the active set
             # then works on the n x n triangle (n words a row, the parameters' count), on every column the same
-            var r = nnls_reduce(a[0], a[1], m, n, a_there, b_there)
+            var r = nnls_reduce(a[unsafe_offset=0], a[unsafe_offset=1], m, n, a_there, b_there)
             var wide = n + 1
             var small = List[Float32](length=n * n + n, fill=Float32(0))  # the triangle, then d
             for i in range(n):  # small-loop(over the parameters: the triangle's rows; below the diagonal stays 0)
@@ -739,13 +739,13 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
                     small[i * n + j] = r[i * wide + j]
                 small[n * n + i] = r[i * wide + n]
             var tri = lsq_at(Int(small.unsafe_ptr()))
-            enough = nnls_solve(tri, tri + n * n, n, n, most, lsq_at(f5_addr(x)), rnorm, m, r[n * wide + n])
+            enough = nnls_solve(tri, tri.unsafe_offset(n * n), n, n, most, lsq_at(f5_addr(x)), rnorm, m, r[n * wide + n])
             _ = len(small)
         else:
             # lane w749b: no more rows than columns (or more columns than the reducing QR takes): A stays on the
             # column's device, which answers the dual and each passive set's factorization (optimize/lsq_body.mojo
             # `nnls_wide`); nothing runs over A on the CPU in a GPU library, so the notice this branch raised is gone
-            enough = nnls_wide(a[0], a[1], m, n, most, lsq_at(f5_addr(x)), rnorm, a_there, b_there)
+            enough = nnls_wide(a[unsafe_offset=0], a[unsafe_offset=1], m, n, most, lsq_at(f5_addr(x)), rnorm, a_there, b_there)
         if not enough:
             raise Error("RuntimeError: Maximum number of iterations reached.")
     var fields = List[ResultArray]()

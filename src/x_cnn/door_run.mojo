@@ -162,4 +162,4 @@ def xcnn_run_fill_f32(dst: Int, count: Int, value: Float32):
     """`count` float32 words at address `dst` set to `value`."""
     var words = XcnnF32P(unsafe_from_address=dst)
     for i in range(count):  # driver-loop: over a small per-channel parameter block
-        words[i] = value
+        words[unsafe_offset=i] = value

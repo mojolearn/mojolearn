@@ -84,7 +84,7 @@ def _text_of(record: MemberSchemaRecord, name: String, lower: Bool) raises -> St
 
 
 def _f32_at(view: MemberMatrix, index: Int) -> Float64:
-    return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)[index])
+    return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)[unsafe_offset=index])
 
 
 def archive_save_arima(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
@@ -115,8 +115,8 @@ def archive_save_arima(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     for s in range(batch):  # small-loop(the fitted series' statistics, once per save)
         llf.append(_f32_at(stats, s))
         fx.append(_f32_at(stats, batch + s))
-        n_iter.append(Int(fp[s]))
-        retcode.append(Int(fp[batch + s]))
+        n_iter.append(Int(fp[unsafe_offset=s]))
+        retcode.append(Int(fp[unsafe_offset=batch + s]))
         aic.append(archive_f64_at(ics, s, est))
         bic.append(archive_f64_at(ics, batch + s, est))
     var exog = n_exog > 0
@@ -162,9 +162,9 @@ def _joined_f32(a: NativeArchiveDecoded, a_f64: Bool, b: NativeArchiveDecoded, c
     var words = List[Float64](capacity=2 * count)
     for s in range(count):  # small-loop(one word a series, once per load)
         words.append(archive_f64(a, s) if a_f64 else Float64(
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.layout.payload.address)[s]))
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.layout.payload.address)[unsafe_offset=s]))
     for s in range(count):  # small-loop(one word a series, once per load)
-        words.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=b.layout.payload.address)[s]))
+        words.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=b.layout.payload.address)[unsafe_offset=s]))
     return words^
 
 
@@ -305,11 +305,11 @@ def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
     if lent_is_f32(endog):
         var src32 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=endog.lent_data)
         for i in range(count):  # data movement: the endog words into the file, once per save
-            archive_uint(bytes, bitcast[DType.uint64](Float64(src32[i])), 8)
+            archive_uint(bytes, bitcast[DType.uint64](Float64(src32[unsafe_offset=i])), 8)
     else:
         var src = lent_f64_ptr(endog)
         for i in range(count):  # data movement: the endog words into the file, once per save
-            archive_uint(bytes, bitcast[DType.uint64](src[i]), 8)
+            archive_uint(bytes, bitcast[DType.uint64](src[unsafe_offset=i]), 8)
     archive_add_named(file, archive_owned(String("endog"), String("<f8"), shape^, 8, bytes^))
     return file^
 

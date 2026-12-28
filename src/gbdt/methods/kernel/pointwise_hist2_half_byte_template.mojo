@@ -376,9 +376,9 @@ struct PointHistHalfByteInt[origin: MutOrigin](PointHist2):
             buff.unsafe_store(i, Int32(0))
             i += PW_HB_BLOCK
         comptime if PW_HBI_ATOMIC:
-            self.base = buff + (tid // 32) * PW_HB_OUT_FLOATS
+            self.base = buff.unsafe_offset((tid // 32) * PW_HB_OUT_FLOATS)
         else:
-            self.base = buff + pw_hb_slice_offset(tid)
+            self.base = buff.unsafe_offset(pw_hb_slice_offset(tid))
         self.root = buff
         self.scale = scale
         barrier()

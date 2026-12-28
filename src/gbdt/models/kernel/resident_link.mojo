@@ -90,9 +90,9 @@ def resident_stage_kernel(
         else:
             f = i // n
             r = i - f * n
-        var t = Int(treat[f])
+        var t = Int(treat[unsafe_offset=f])
         if t != STAGE_SKIP:
-            var v = src[i]
+            var v = src[unsafe_offset=i]
             if v != v:
                 if t == 0:
                     _ = Atomic.min(bad, Int32(f))
@@ -100,7 +100,7 @@ def resident_stage_kernel(
                     v = bitcast[DType.float32](UInt32(0xFF800000))
                 else:
                     v = bitcast[DType.float32](UInt32(0x7F800000))
-            dst[f * n + r] = v
+            dst[unsafe_offset=f * n + r] = v
         i += stride
 
 
@@ -130,24 +130,24 @@ def resident_link_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
-        var raw0 = cursor[r]
+        var raw0 = cursor[unsafe_offset=r]
         if sabotage != 0 and r == 0:
             raw0 = raw0 + Float32(1.0)
         if m == LINK_RAW:
-            out_f32[r * d] = raw0
+            out_f32[unsafe_offset=r * d] = raw0
             for k in range(1, d):
-                out_f32[r * d + k] = cursor[k * n + r]
+                out_f32[unsafe_offset=r * d + k] = cursor[unsafe_offset=k * n + r]
         elif m == LINK_SIGMOID_PAIR:
             var p = sf64_ftz(sf64_sigmoid_f32(raw0))
             var q = sf64_sub(SF64_ONE, p)
             if pair_swap != 0:
-                out_u64[2 * r] = p
-                out_u64[2 * r + 1] = q
+                out_u64[unsafe_offset=2 * r] = p
+                out_u64[unsafe_offset=2 * r + 1] = q
             else:
-                out_u64[2 * r] = q
-                out_u64[2 * r + 1] = p
+                out_u64[unsafe_offset=2 * r] = q
+                out_u64[unsafe_offset=2 * r + 1] = p
         elif m == LINK_CLASSES_BINARY:
-            out_i64[r] = Int64(1) if raw0 > Float32(0.0) else Int64(0)
+            out_i64[unsafe_offset=r] = Int64(1) if raw0 > Float32(0.0) else Int64(0)
         elif m == LINK_SOFTMAX or m == LINK_CLASSES_PINNED:
             # `multiclass_probabilities`' row: the max seeded at ZERO for
             # the pinned class, one double division per class (the bodies
@@ -160,24 +160,24 @@ def resident_link_kernel(
             if m == LINK_SOFTMAX:
                 var w = d + 1
                 for k in range(d):
-                    out_f32[r * w + k] = pinned_softmax_value(raw0 if k == 0 else cursor[k * n + r], mx, se)
-                out_f32[r * w + d] = _f32_out(sf64_div(e_pin, se))
+                    out_f32[unsafe_offset=r * w + k] = pinned_softmax_value(raw0 if k == 0 else cursor[unsafe_offset=k * n + r], mx, se)
+                out_f32[unsafe_offset=r * w + d] = _f32_out(sf64_div(e_pin, se))
             else:
-                out_i64[r] = Int64(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
+                out_i64[unsafe_offset=r] = Int64(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
         else:
             # LINK_SIGMOID and LINK_CLASSES_OVA: the one-vs-all element
             var best = 0
             var best_value = Float32(0.0)
             for k in range(d):
-                var v = raw0 if k == 0 else cursor[k * n + r]
+                var v = raw0 if k == 0 else cursor[unsafe_offset=k * n + r]
                 var value = _f32_out(sf64_sigmoid_f32(v))
                 if m == LINK_SIGMOID:
-                    out_f32[r * d + k] = value
+                    out_f32[unsafe_offset=r * d + k] = value
                 elif k == 0 or value > best_value:
                     best = k
                     best_value = value
             if m == LINK_CLASSES_OVA:
-                out_i64[r] = Int64(best)
+                out_i64[unsafe_offset=r] = Int64(best)
         r += stride
 
 
@@ -203,7 +203,7 @@ def exp_link_kernel(
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
         for k in range(d):
-            out_f32[r * d + k] = exp_link_value(cursor[k * n + r])
+            out_f32[unsafe_offset=r * d + k] = exp_link_value(cursor[unsafe_offset=k * n + r])
         r += stride
 
 
@@ -226,12 +226,12 @@ def pinned_softmax_scale(
     exponentials with the pinned one's, in soft binary64 (`multiclass_probabilities`' row)."""
     mx = SF64_ZERO
     for k in range(d):
-        var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
+        var v = sf64_from_f32(raw0 if k == 0 else cursor[unsafe_offset=k * n + r])
         if sf64_gt(v, mx):
             mx = v
     se = SF64_ZERO
     for k in range(d):
-        var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
+        var v = sf64_from_f32(raw0 if k == 0 else cursor[unsafe_offset=k * n + r])
         se = sf64_add(se, sf64_exp(sf64_sub(v, mx)))
     e_pin = sf64_exp(sf64_neg(mx))
     se = sf64_add(se, e_pin)
@@ -252,7 +252,7 @@ def pinned_class(
     var best = 0
     var best_value = Float32(0.0)
     for k in range(d):
-        var value = pinned_softmax_value(raw0 if k == 0 else cursor[k * n + r], mx, se)
+        var value = pinned_softmax_value(raw0 if k == 0 else cursor[unsafe_offset=k * n + r], mx, se)
         if k == 0 or value > best_value:
             best = k
             best_value = value
@@ -275,11 +275,11 @@ def log_softmax_link_kernel(
         var mx = SF64_ZERO
         var se = SF64_ZERO
         var e_pin = SF64_ZERO
-        var raw0 = cursor[r]
+        var raw0 = cursor[unsafe_offset=r]
         pinned_softmax_scale(cursor, n, d, r, raw0, mx, se, e_pin)
         for k in range(d):
-            out_f32[r * (d + 1) + k] = identical_log(pinned_softmax_value(raw0 if k == 0 else cursor[k * n + r], mx, se))
-        out_f32[r * (d + 1) + d] = identical_log(_f32_out(sf64_div(e_pin, se)))
+            out_f32[unsafe_offset=r * (d + 1) + k] = identical_log(pinned_softmax_value(raw0 if k == 0 else cursor[unsafe_offset=k * n + r], mx, se))
+        out_f32[unsafe_offset=r * (d + 1) + d] = identical_log(_f32_out(sf64_div(e_pin, se)))
         r += stride
 
 
@@ -294,8 +294,8 @@ def raw_pinned_link_kernel(
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
         for k in range(d):
-            out_f32[r * (d + 1) + k] = cursor[k * n + r]
-        out_f32[r * (d + 1) + d] = Float32(0.0)
+            out_f32[unsafe_offset=r * (d + 1) + k] = cursor[unsafe_offset=k * n + r]
+        out_f32[unsafe_offset=r * (d + 1) + d] = Float32(0.0)
         r += stride
 
 
@@ -311,9 +311,9 @@ def pinned_codes_link_kernel(
         var mx = SF64_ZERO
         var se = SF64_ZERO
         var e_pin = SF64_ZERO
-        var raw0 = cursor[r]
+        var raw0 = cursor[unsafe_offset=r]
         pinned_softmax_scale(cursor, n, d, r, raw0, mx, se, e_pin)
-        out_i32[r] = Int32(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
+        out_i32[unsafe_offset=r] = Int32(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
         r += stride
 
 
@@ -327,9 +327,9 @@ def log_pair_link_kernel(
     while r < n:
         var lo = Float32(0)
         var hi = Float32(0)
-        log_pair_values(cursor[r], lo, hi)
-        out_f32[2 * r] = lo
-        out_f32[2 * r + 1] = hi
+        log_pair_values(cursor[unsafe_offset=r], lo, hi)
+        out_f32[unsafe_offset=2 * r] = lo
+        out_f32[unsafe_offset=2 * r + 1] = hi
         r += stride
 
 
@@ -350,7 +350,7 @@ def apply_link_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
-        var node = sf64_from_f32(cursor[r])
+        var node = sf64_from_f32(cursor[unsafe_offset=r])
         for k in range(k_cols):
-            out_w64[r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
+            out_w64[unsafe_offset=r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
         r += stride

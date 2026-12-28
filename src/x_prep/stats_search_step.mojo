@@ -54,7 +54,7 @@ def word_put_d(f: FP, i: Int, v: D64):
     """A float64 answer as two words (low, high): the one quiet NaN word for any NaN (`dcanon`). The kernel form: the arena's
     own pointer."""
     var u = dcanon(v)
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     w.unsafe_store(i, (u & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
     w.unsafe_store(i + 1, (u >> UInt64(32)).cast[DType.uint32]())
 
@@ -62,7 +62,7 @@ def word_put_d(f: FP, i: Int, v: D64):
 @always_inline
 def word_get_d(f: FP, i: Int) -> D64:
     """A float64 word stored as (low, high) (`word_put_d`, or a float64 parameter the entry put)."""
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     return (UInt64(w.unsafe_load(i + 1)) << UInt64(32)) | UInt64(w.unsafe_load(i))
 
 

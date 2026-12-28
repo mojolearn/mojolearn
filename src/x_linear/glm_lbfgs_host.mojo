@@ -45,9 +45,9 @@ def glm_lb_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: 
     var cells = d + 1 if fi else d
     var b = ld(th, toff + d) if fi else Float32(0)
     var den = ld(sc, 0)
-    var lt = sc + 1
-    var gr = lt + n
-    var pp = gr + n
+    var lt = sc.unsafe_offset(1)
+    var gr = lt.unsafe_offset(n)
+    var pp = gr.unsafe_offset(n)
     var nb = fold_blocks(n)
     var words = d + 2
 
@@ -61,7 +61,7 @@ def glm_lb_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: 
 
     def blocks_fold(lo: Int, hi: Int) {imm x, imm n, imm d, imm fi, imm lt, imm gr, imm pp, imm words}:
         for bk in range(lo, hi):
-            var pb = pp + bk * words
+            var pb = pp.unsafe_offset(bk * words)
             var b0 = bk * FOLD_BLOCK
             var b1 = min(n, b0 + FOLD_BLOCK)
             fill(pb, 0, words, Float32(0))
@@ -96,7 +96,7 @@ def glm_lbfgs_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP
     var sw = ldi(ip, 3) != 0
     var warm = ldi(ip, 4) != 0
     var m = d + 1 if fi else d
-    var sc = fw + lbfgs_work(d + 1)
+    var sc = fw.unsafe_offset(lbfgs_work(d + 1))
     var den = i2f(n)
     if sw:
         den = Float32(0)

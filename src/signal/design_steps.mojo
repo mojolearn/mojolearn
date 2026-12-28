@@ -141,7 +141,7 @@ def _remez_exchange[S: DesignSteps](s: S, w: DW, p: RemezWords):
         swap(held, held_spare)
         parts = (parts + 1) // 2
         width *= 2
-    var count = Int(w[held])
+    var count = Int(w[unsafe_offset=held])
     s.step[DC_COPY](w, 1, 1, StepArgs(held, RV_COUNT))
     if count < nz:
         return
@@ -249,17 +249,17 @@ def _least_norm[S: DesignSteps](s: S, w: DW, p: LeastSquaresWords, share: D64):
     _least_squares_moments(s, w, p)  # the right side again: the factor's last row was written over it
     s.step[DC_NORM_START](w, n, 4 * n, StepArgs(p.unknowns, n, p.side))
     var terms = p.unknowns + 4 * n
-    var left = w[_folded[DC_SUM](s, w, terms, n, p.fold)]
+    var left = w[unsafe_offset=_folded[DC_SUM](s, w, terms, n, p.fold)]
     var enough = dmul(left, share)
     for _ in range(4 * n + 8):  # the turns, each from the one before
         if not dgt(left, enough):
             break
         s.step[DC_NORM_IMAGE](w, n, 3 * n * n, StepArgs(p.unknowns, n, p.integrals))
-        var curve = w[_folded[DC_SUM](s, w, terms, n, p.fold)]
+        var curve = w[unsafe_offset=_folded[DC_SUM](s, w, terms, n, p.fold)]
         if not dgt(curve, D64_ZERO):
             break
         s.step[DC_NORM_STEP](w, n, 6 * n, StepArgs(p.unknowns, n, d0=ddiv(left, curve)))
-        var after = w[_folded[DC_SUM](s, w, terms, n, p.fold)]
+        var after = w[unsafe_offset=_folded[DC_SUM](s, w, terms, n, p.fold)]
         s.step[DC_NORM_TURN](w, n, 2 * n, StepArgs(p.unknowns, n, d0=ddiv(after, left)))
         left = after
     _least_squares_taps(s, w, p)

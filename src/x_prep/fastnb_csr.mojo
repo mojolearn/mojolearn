@@ -101,14 +101,14 @@ def nb_csr_count_kernel(
     if rows <= 0:
         return
     if tid <= rows:
-        sp[tid] = indptr.unsafe_load(r0 + tid)
+        sp[unsafe_offset=tid] = indptr.unsafe_load(r0 + tid)
     if tid < rows:
         var k = y.unsafe_load(r0 + tid)
-        sy[tid] = k
+        sy[unsafe_offset=tid] = k
         _ = Atomic.fetch_add(cnt.unsafe_offset(Int(k)), Float32(1))
     barrier()
-    var lo = Int(sp[0])
-    var hi = Int(sp[rows])
+    var lo = Int(sp[unsafe_offset=0])
+    var hi = Int(sp[unsafe_offset=rows])
     var dd = Int(d)
     var neg = False
     var j = lo + tid
@@ -118,7 +118,7 @@ def nb_csr_count_kernel(
         var b = rows
         while b - a > 1:
             var m = (a + b) // 2
-            if Int(sp[m]) <= j:
+            if Int(sp[unsafe_offset=m]) <= j:
                 a = m
             else:
                 b = m
@@ -127,7 +127,7 @@ def nb_csr_count_kernel(
         if v < Float32(0):
             neg = True
         if c >= 0 and c < dd:
-            _ = Atomic.fetch_add(tab.unsafe_offset(Int(sy[a]) * dd + c), v)
+            _ = Atomic.fetch_add(tab.unsafe_offset(Int(sy[unsafe_offset=a]) * dd + c), v)
         j += CSR_TPB
     if neg:
         _ = Atomic.max(flag.unsafe_offset(0), Int32(1))
@@ -192,17 +192,17 @@ def nb_csr_count_int_kernel(
         return
     var bits = Int32(0)
     if tid <= rows:
-        sp[tid] = indptr.unsafe_load(r0 + tid)
+        sp[unsafe_offset=tid] = indptr.unsafe_load(r0 + tid)
     if tid < rows:
         var k = y.unsafe_load(r0 + tid)
-        sy[tid] = k
+        sy[unsafe_offset=tid] = k
         if k >= 0 and k < K:
             _ = Atomic.fetch_add(cnt.unsafe_offset(Int(k)), Int32(1))
         else:
             bits = Int32(CSR_FLAG_FALLBACK)
     barrier()
-    var lo = Int(sp[0])
-    var hi = Int(sp[rows])
+    var lo = Int(sp[unsafe_offset=0])
+    var hi = Int(sp[unsafe_offset=rows])
     var dd = Int(d)
     var kk = Int(K)
     var cells = kk * dd
@@ -213,15 +213,15 @@ def nb_csr_count_int_kernel(
         var b = rows
         while b - a > 1:
             var m = (a + b) // 2
-            if Int(sp[m]) <= j:
+            if Int(sp[unsafe_offset=m]) <= j:
                 a = m
             else:
                 b = m
         var c = Int(indices.unsafe_load(j))
         var v = data.unsafe_load(j)
-        var cls = Int(sy[a])
+        var cls = Int(sy[unsafe_offset=a])
         var ok = c >= 0 and c < dd and cls >= 0 and cls < kk
-        if j > Int(sp[a]) and Int(indices.unsafe_load(j - 1)) >= c:
+        if j > Int(sp[unsafe_offset=a]) and Int(indices.unsafe_load(j - 1)) >= c:
             ok = False
         var iv = 0
         if v < Float32(0):

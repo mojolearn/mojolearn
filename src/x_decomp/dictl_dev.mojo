@@ -389,7 +389,7 @@ def _stats_out_dev(ha: Mat, hb: Mat, hc: Mat, pa: Int, pb: Int, pcounter: Int, n
         for i in range(m * nc):
             dst.unsafe_store(i, hb.d[i])
     if pcounter != 0:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0] = Int(hc.d[0])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[unsafe_offset=0] = Int(hc.d[0])
 
 
 def minibatch_partial_dev_run(
@@ -406,7 +406,7 @@ def minibatch_partial_dev_run(
     var A = k.upload(mat_from(pa, nc, nc))
     var B = k.upload(mat_from(pb, m, nc))
     var start = Mat(1, 1)
-    start.d[0] = Float32(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0])
+    start.d[0] = Float32(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[unsafe_offset=0])
     var counter = k.upload(start)
     var ystd = row_std_dev(k, X)
     var Dn = k.zeros(nc, m)

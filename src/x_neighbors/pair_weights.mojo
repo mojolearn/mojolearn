@@ -32,20 +32,20 @@ def pair_bin_cell[os: Origin, oi: Origin, on: Origin, om: Origin, ot: Origin, ob
     distance near[t], t in starts[i] .. starts[i + 1]; `bounds`: the m radii, ascending."""
     var blocks = (n + PAIR_WEIGHT_BLOCK - 1) // PAIR_WEIGHT_BLOCK
     for s in range(m):
-        bins[s * blocks + b] = D64_ZERO
+        bins[unsafe_offset=s * blocks + b] = D64_ZERO
     for i in range(b * PAIR_WEIGHT_BLOCK, min((b + 1) * PAIR_WEIGHT_BLOCK, n)):  # the block's points
-        for t in range(Int(starts[i]), Int(starts[i + 1])):  # the point's pairs
+        for t in range(Int(starts[unsafe_offset=i]), Int(starts[unsafe_offset=i + 1])):  # the point's pairs
             var low = 0
             var high = m
             while low < high:  # the first radius that holds the pair
                 var middle = (low + high) // 2
-                if near[t] <= bounds[middle]:
+                if near[unsafe_offset=t] <= bounds[unsafe_offset=middle]:
                     high = middle
                 else:
                     low = middle + 1
             if low < m:
                 var at = low * blocks + b
-                bins[at] = dadd(bins[at], dmul(mine[i], theirs[Int(rows[t])]))
+                bins[unsafe_offset=at] = dadd(bins[unsafe_offset=at], dmul(mine[unsafe_offset=i], theirs[unsafe_offset=Int(rows[unsafe_offset=t])]))
 
 
 @always_inline
@@ -57,8 +57,8 @@ def pair_fold_cell[ow: MutOrigin, //](e: Int, count: Int, src: Int, dst: Int, bi
     var part = e - s * made
     var total = D64_ZERO
     for k in range(part * PAIR_WEIGHT_FOLD, min((part + 1) * PAIR_WEIGHT_FOLD, count)):  # the run's words, in order
-        total = dadd(total, bins[src + s * count + k])
-    bins[dst + e] = total
+        total = dadd(total, bins[unsafe_offset=src + s * count + k])
+    bins[unsafe_offset=dst + e] = total
 
 
 def pair_bin_kernel(
@@ -90,7 +90,7 @@ def pair_weight_sums(
     while count > 1:  # driver-loop: over the folds
         count = (count + PAIR_WEIGHT_FOLD - 1) // PAIR_WEIGHT_FOLD
         words += m * count
-    var pairs = Int(starts[n])
+    var pairs = Int(starts[unsafe_offset=n])
     var src = 0
     var dst = m * blocks
     count = blocks

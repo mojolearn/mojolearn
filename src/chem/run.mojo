@@ -76,8 +76,8 @@ struct ChemRequest(Copyable, Movable):
             raise Error("RuntimeError: chem request: " + String(count) + " words, expected "
                         + String(CHEM_REQUEST_WORDS))
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
-        var l = GL(Int(p[1]), Int(p[2]), Int(p[3]))
-        return Self(Int(p[0]), l, Int(p[4]), Int(p[5]), Int(p[6]), Int(p[7]), Int(p[8]), Int(p[9]))
+        var l = GL(Int(p[unsafe_offset=1]), Int(p[unsafe_offset=2]), Int(p[unsafe_offset=3]))
+        return Self(Int(p[unsafe_offset=0]), l, Int(p[unsafe_offset=4]), Int(p[unsafe_offset=5]), Int(p[unsafe_offset=6]), Int(p[unsafe_offset=7]), Int(p[unsafe_offset=8]), Int(p[unsafe_offset=9]))
 
 
 def run_request_host(r: ChemRequest) raises:
@@ -90,7 +90,7 @@ def run_request_host(r: ChemRequest) raises:
     elif r.op == RUN_DESC:
         host_descriptors(r.graph, l, r.dst)
     elif r.op == RUN_BUTINA:
-        var thresh = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.p1)[0]
+        var thresh = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.p1)[unsafe_offset=0]
         host_butina_into(r.graph, r.m, r.a, r.b, thresh, r.dst, r.p0)
     elif r.op == RUN_MAXMIN:
         host_maxmin_into(r.graph, r.m, r.a, r.b, r.p0, r.p1, r.dst)

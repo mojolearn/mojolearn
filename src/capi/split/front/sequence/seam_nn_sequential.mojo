@@ -14,14 +14,14 @@ from core.model_verify_report import VerifyGiven
 
 
 def seam_sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=doc))]
+    var addresses: List[Int] = [Int(Pointer(to=doc))]
     var ints: List[Int] = [state, node]
     _ = split_unit_seam(SPLIT_UNIT_NNLAYER, SEAM_NN_SEQ_RECIPE_INTO, addresses, ints^)
     _ = doc
 
 
 def seam_sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=doc))]
+    var addresses: List[Int] = [Int(Pointer(to=doc))]
     var ints: List[Int] = [state, spec]
     _ = split_unit_seam(SPLIT_UNIT_NNLAYER, SEAM_NN_SEQ_RECIPE_LOAD, addresses, ints^)
     _ = doc
@@ -33,8 +33,8 @@ def seam_sequential_file_report(
 ) raises -> String:
     var report = String("")
     var addresses: List[Int] = [
-        Int(UnsafePointer(to=route)), Int(UnsafePointer(to=path)), Int(UnsafePointer(to=sha256)),
-        Int(UnsafePointer(to=execution_device)), Int(UnsafePointer(to=given)), Int(UnsafePointer(to=report)),
+        Int(Pointer(to=route)), Int(Pointer(to=path)), Int(Pointer(to=sha256)),
+        Int(Pointer(to=execution_device)), Int(Pointer(to=given)), Int(Pointer(to=report)),
     ]
     var ints: List[Int] = [nbytes, seed, rows_asked, id_range_asked, graph_nodes_asked, graph_edges_asked]
     _ = split_unit_seam(SPLIT_UNIT_NNLAYER, SEAM_NN_SEQ_FILE_REPORT, addresses, ints^)

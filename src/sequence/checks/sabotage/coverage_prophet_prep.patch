@@ -29,24 +29,24 @@
      if kind == 1:
          var src = I64P(unsafe_from_address=addrs[0])
          for i in range(N):
--            dst[i] = Float64(src[i]) / 86400e9
-+            dst[i] = _cov_f64(Float64(src[i]) / 86400e9)  # SABOTAGE coverage: one ulp off
+-            dst[unsafe_offset=i] = Float64(src[unsafe_offset=i]) / 86400e9
++            dst[unsafe_offset=i] = _cov_f64(Float64(src[unsafe_offset=i]) / 86400e9)  # SABOTAGE coverage: one ulp off
      elif kind == 0:
          var src = _f64p(addrs[0], "t")
          for i in range(N):
--            dst[i] = src[i]
-+            dst[i] = _cov_f64(src[i])  # SABOTAGE coverage: one ulp off
+-            dst[unsafe_offset=i] = src[unsafe_offset=i]
++            dst[unsafe_offset=i] = _cov_f64(src[unsafe_offset=i])  # SABOTAGE coverage: one ulp off
      else:
          raise Error("prophet_days: kind must be 0 or 1")
      var status = 0
 @@ -202,8 +220,8 @@
              var idx = hist - 1 if i == n_cp else _round_half_even(Float64(i) * step)
-             cp.append(days[idx])
+             cp.append(days[unsafe_offset=idx])
      if len(cp) == 0:
--        out[0] = 0
-+        out[0] = _cov_f32(Float32(0))  # SABOTAGE coverage: the smallest normal
+-        out[unsafe_offset=0] = 0
++        out[unsafe_offset=0] = _cov_f32(Float32(0))  # SABOTAGE coverage: the smallest normal
          return 1
      for i in range(len(cp)):
--        out[i] = Float32((cp[i] - start) / scale)
-+        out[i] = _cov_f32(Float32((cp[i] - start) / scale))  # SABOTAGE coverage: one ulp off
+-        out[unsafe_offset=i] = Float32((cp[i] - start) / scale)
++        out[unsafe_offset=i] = _cov_f32(Float32((cp[i] - start) / scale))  # SABOTAGE coverage: one ulp off
      return len(cp)

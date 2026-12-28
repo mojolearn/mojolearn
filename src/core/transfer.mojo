@@ -364,14 +364,14 @@ def transfer_download_i32_into[pool: StaticString](
         ctx.synchronize()
         if k + 1 < nchunks:
             _i32_stage_enqueue(ctx, buf, n, k + 1, chunk, st1)
-        _i32_copy_out(dst + k * chunk, st0.unsafe_ptr(), min(chunk, n - k * chunk))
+        _i32_copy_out(dst.unsafe_offset(k * chunk), st0.unsafe_ptr(), min(chunk, n - k * chunk))
         if k + 1 >= nchunks:
             break
         step_count_sync()
         ctx.synchronize()
         if k + 2 < nchunks:
             _i32_stage_enqueue(ctx, buf, n, k + 2, chunk, st0)
-        _i32_copy_out(dst + (k + 1) * chunk, st1.unsafe_ptr(), min(chunk, n - (k + 1) * chunk))
+        _i32_copy_out(dst.unsafe_offset((k + 1) * chunk), st1.unsafe_ptr(), min(chunk, n - (k + 1) * chunk))
         k += 2
     _i32_stage_give[pool](st0^)
     _i32_stage_give[pool](st1^)

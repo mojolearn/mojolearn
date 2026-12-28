@@ -83,6 +83,6 @@ def ks_tail_unit(t: Int, f: FP, q: IP):
     (x_prep/ks_record.mojo; q is that array and no list of offsets); t = test. The p-value of a test whose method word is the
     asymptotic one; a test with another method word (exact, or -1 for a NaN in its samples) is left as it is. Launched for
     two-sided calls alone (`sc_ks_tail_asked`): a one-sided p-value is `sc_ks_unit`'s own."""
-    var oi = q + t * SC_KS_OI
-    if Int(oi[1]) == SC_KS_ASYMP:
-        f[t * SC_KS_OF + 1] = _ks_two_sided_asymp(Int(oi[2]), Int(oi[3]), sc_ks_k(oi))
+    var oi = q.unsafe_offset(t * SC_KS_OI)
+    if Int(oi[unsafe_offset=1]) == SC_KS_ASYMP:
+        f[unsafe_offset=t * SC_KS_OF + 1] = _ks_two_sided_asymp(Int(oi[unsafe_offset=2]), Int(oi[unsafe_offset=3]), sc_ks_k(oi))

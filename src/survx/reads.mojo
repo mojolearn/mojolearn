@@ -110,7 +110,7 @@ struct ReadWords(Movable):
 
 @always_inline
 def word_at(words: MutPointer[Int, MutAnyOrigin], at: Int) -> D64:
-    return bitcast[DType.uint64](Int64(words[at]))
+    return bitcast[DType.uint64](Int64(words[unsafe_offset=at]))
 
 
 @always_inline
@@ -127,19 +127,19 @@ def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int, 
     """Row i of an AFT prediction: eta = intercept + x . beta (j ascending); then the survival function or the
     cumulative hazard at the nt times (dst[c * m + i]), the time exp(eta + sigma eps) of a percentile, or the
     expectation."""
-    var eta = params[p]
+    var eta = params[unsafe_offset=p]
     for j in range(p):  # covariates, ascending
-        eta = dadd(eta, dmul(x[i * p + j], params[j]))
+        eta = dadd(eta, dmul(x[unsafe_offset=i * p + j], params[unsafe_offset=j]))
     var sigma = dexp(log_scale)
     if read_kind == _PERCENTILE:
-        dst[i] = dexp(dadd(eta, dmul(sigma, eps)))
+        dst[unsafe_offset=i] = dexp(dadd(eta, dmul(sigma, eps)))
         return
     if read_kind == _EXPECTATION:
-        dst[i] = d_aft_expectation(kind, eta, log_scale)
+        dst[unsafe_offset=i] = d_aft_expectation(kind, eta, log_scale)
         return
     var inv = dexp(dneg(log_scale))
     for c in range(nt):  # the evaluation times
-        var tc = times[c]
+        var tc = times[unsafe_offset=c]
         var surv = D64_ONE
         var cum = D64_ZERO
         if dgt(tc, D64_ZERO):
@@ -154,7 +154,7 @@ def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int, 
             else:
                 cum = dexp(w)
                 surv = dexp(dneg(cum))
-        dst[c * m + i] = surv if read_kind == _SURVIVAL else cum
+        dst[unsafe_offset=c * m + i] = surv if read_kind == _SURVIVAL else cum
 
 
 @always_inline
@@ -166,8 +166,8 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
     for k in range(k_count):  # causes, ascending
         var eta = D64_ZERO
         for j in range(p):  # covariates, ascending
-            eta = dadd(eta, dmul(dsub(x[i * p + j], mean[j]), params[k * p + j]))
-        rel[k] = dexp(eta)
+            eta = dadd(eta, dmul(dsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j]), params[unsafe_offset=k * p + j]))
+        rel[unsafe_offset=k] = dexp(eta)
     # Aalen-Johansen, each step's transition the exponential of its hazard matrix (R survival `survfit.coxphms`,
     # stype 2): `surv` is S(u_{j-1} | x); the step leaves the event-free state with probability 1 - exp(-A_j),
     # shared out by cause as h_k / A_j. Lane audit-num (2026-12-05): lane numfix's product-limit S (1 - A_j) went
@@ -177,19 +177,19 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
     var cif = D64_ZERO
     var c = 0
     for u in range(u_count):  # the baseline times, ascending
-        while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
-            dst[c * m + i] = cif
+        while c < nt and dlt(times[unsafe_offset=c], base_t[unsafe_offset=u]):  # small-loop(the evaluation times before this baseline time)
+            dst[unsafe_offset=c * m + i] = cif
             c += 1
         var step = D64_ZERO
         for k in range(k_count):  # causes, ascending
-            step = dadd(step, dmul(hazard[k * u_count + u], rel[k]))
+            step = dadd(step, dmul(hazard[unsafe_offset=k * u_count + u], rel[unsafe_offset=k]))
         if dgt(step, D64_ZERO):
             var stay = dexp(dneg(step))
-            var share = ddiv(dmul(hazard[which * u_count + u], rel[which]), step)
+            var share = ddiv(dmul(hazard[unsafe_offset=which * u_count + u], rel[unsafe_offset=which]), step)
             cif = dadd(cif, dmul(dmul(surv, dsub(D64_ONE, stay)), share))
             surv = dmul(surv, stay)
     while c < nt:  # small-loop(the evaluation times after the last baseline time)
-        dst[c * m + i] = cif
+        dst[unsafe_offset=c * m + i] = cif
         c += 1
 
 
@@ -205,7 +205,7 @@ def csh_read_row(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: Int
         csh_read_body(i, x, p, mean, params, k_count, which, base_t, u_count, hazard, times, nt, rel, dst, m)
         return
     for k in range(k_count):  # causes, ascending: each the one-cause body into its own block
-        csh_read_body(i, x, p, mean, params, k_count, k, base_t, u_count, hazard, times, nt, rel, dst + k * nt * m,
+        csh_read_body(i, x, p, mean, params, k_count, k, base_t, u_count, hazard, times, nt, rel, dst.unsafe_offset(k * nt * m),
                       m)
 
 
@@ -217,18 +217,18 @@ def fg_read_body(i: Int, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int
     cox_predict_body(i, COX_SURVIVAL_FUNCTION, D64_ZERO, x, params, mean, times, nt, at_idx, base_t, nb, strata, 1,
                      cum, dst, m, p)
     for c in range(nt):  # the evaluation times this row wrote
-        dst[c * m + i] = dsub(D64_ONE, dst[c * m + i])
+        dst[unsafe_offset=c * m + i] = dsub(D64_ONE, dst[unsafe_offset=c * m + i])
 
 
 @always_inline
 def aj_read_body[INTERPOLATE: Bool](j: Int, times: WP64, cif: WP64, count: Int, xs: WP64, dst: WP64):
     """The fitted incidence at xs[j] as a right-continuous step, or with INTERPOLATE linear between the fitted times
     around it (0 before the first fitted time)."""
-    var at = w_last_at_or_before(times, count, xs[j])
+    var at = w_last_at_or_before(times, count, xs[unsafe_offset=j])
     comptime if INTERPOLATE:
-        dst[j] = w_between(times, cif, count, at, xs[j]) if at >= 0 else D64_ZERO
+        dst[unsafe_offset=j] = w_between(times, cif, count, at, xs[unsafe_offset=j]) if at >= 0 else D64_ZERO
     else:
-        dst[j] = cif[at] if at >= 0 else D64_ZERO
+        dst[unsafe_offset=j] = cif[unsafe_offset=at] if at >= 0 else D64_ZERO
 
 
 # ================================================================ the host column
@@ -239,21 +239,21 @@ def survx_reads_host(address: Int, count: Int) raises:
     if count != R_LEN:
         raise Error("RuntimeError: survx read request of " + String(count) + " words")
     var r = request_ptr(address)
-    var op = r[R_OP]
-    var m = r[R_M]
-    var p = r[R_P]
-    var nt = r[R_NT]
-    var x = wp(r[R_X])
-    var params = wp(r[R_PARAMS])
-    var mean = wp(r[R_MEAN])
-    var times = wp(r[R_TIMES])
-    var base_t = wp(r[R_BASE])
-    var curve = wp(r[R_CURVE])
-    var dst = wp(r[R_DST])
-    var nb = r[R_NB]
+    var op = r[unsafe_offset=R_OP]
+    var m = r[unsafe_offset=R_M]
+    var p = r[unsafe_offset=R_P]
+    var nt = r[unsafe_offset=R_NT]
+    var x = wp(r[unsafe_offset=R_X])
+    var params = wp(r[unsafe_offset=R_PARAMS])
+    var mean = wp(r[unsafe_offset=R_MEAN])
+    var times = wp(r[unsafe_offset=R_TIMES])
+    var base_t = wp(r[unsafe_offset=R_BASE])
+    var curve = wp(r[unsafe_offset=R_CURVE])
+    var dst = wp(r[unsafe_offset=R_DST])
+    var nb = r[unsafe_offset=R_NB]
     if op == READ_AFT:
-        var kind = r[R_KIND]
-        var read_kind = r[R_READ]
+        var kind = r[unsafe_offset=R_KIND]
+        var read_kind = r[unsafe_offset=R_READ]
         var eps = word_at(r, R_EPS)
         var log_scale = word_at(r, R_LOGS)
         var units = tasks_for(m, m * (2 * p + 128 * (nt + 1)))  # a time: a logarithm and two exponentials or a tail
@@ -267,8 +267,8 @@ def survx_reads_host(address: Int, count: Int) raises:
         host_parallelize(aft_rows, units)
         return
     if op == READ_CSH:
-        var k_count = r[R_K]
-        var which = r[R_WHICH]
+        var k_count = r[unsafe_offset=R_K]
+        var which = r[unsafe_offset=R_WHICH]
         # every cause (which = CSH_ALL_CAUSES) reads the row K times
         var cause_reads = k_count if which == CSH_ALL_CAUSES else 1
         var units = tasks_for(m, m * cause_reads * (nb * (2 * k_count + 48) + 3 * p * k_count + nt))  # a time: an exp
@@ -279,7 +279,7 @@ def survx_reads_host(address: Int, count: Int) raises:
 
         def csh_rows(unit: Int) {imm chunk, imm m, imm x, imm p, imm mean, imm params, imm k_count, imm which,
                                  imm base_t, imm nb, imm curve, imm times, imm nt, imm scp, imm dst}:
-            var rel = scp + unit * k_count
+            var rel = scp.unsafe_offset(unit * k_count)
             for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's subjects
                 csh_read_row(i, x, p, mean, params, k_count, which, base_t, nb, curve, times, nt, rel, dst, m)
 
@@ -314,7 +314,7 @@ def survx_reads_host(address: Int, count: Int) raises:
         _ = len(strata)
         return
     if op == READ_AJ:
-        if r[R_KIND] == AJ_INTERPOLATE:
+        if r[unsafe_offset=R_KIND] == AJ_INTERPOLATE:
             _aj_reads_host[True](m, base_t, curve, nb, times, dst)
         else:
             _aj_reads_host[False](m, base_t, curve, nb, times, dst)

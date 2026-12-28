@@ -532,7 +532,7 @@ comptime ST_STUDENT_TAIL_WORK = 32768
 def _i64(arena: Int, at: Int) -> Int:
     """The 64-bit integer at arena words at, at + 1 (low, high: `_sti64`, x_prep/stats_tests.mojo)."""
     var w = _U32P(unsafe_from_address=arena)
-    var u = (UInt64(w[at + 1]) << UInt64(32)) | UInt64(w[at])
+    var u = (UInt64(w[unsafe_offset=at + 1]) << UInt64(32)) | UInt64(w[unsafe_offset=at])
     return Int(bitcast[DType.int64](u))
 
 
@@ -549,13 +549,13 @@ def st_rank_tails(arena: Int, base: Int, d: Int, alt: Int, stat: _F64P, pv: _F64
         var lo = i * ST_TAIL_CHUNK
         var hi = min(d, lo + ST_TAIL_CHUNK)
         for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            stat[c] = Float64(words[base + c])
-            var zc = Float64(words[base + 2 * d + c])
-            z[c] = zc
-            if Int(_U32P(unsafe_from_address=arena)[base + d + c]) == ST_TAIL_EXACT:
-                pv[c] = ratio_p(_i64(arena, base + 3 * d + 4 * c), _i64(arena, base + 3 * d + 4 * c + 2))
+            stat[unsafe_offset=c] = Float64(words[unsafe_offset=base + c])
+            var zc = Float64(words[unsafe_offset=base + 2 * d + c])
+            z[unsafe_offset=c] = zc
+            if Int(_U32P(unsafe_from_address=arena)[unsafe_offset=base + d + c]) == ST_TAIL_EXACT:
+                pv[unsafe_offset=c] = ratio_p(_i64(arena, base + 3 * d + 4 * c), _i64(arena, base + 3 * d + 4 * c + 2))
             else:
-                pv[c] = normal_p(zc, alt)
+                pv[unsafe_offset=c] = normal_p(zc, alt)
 
     host_parallelize(task, st_tail_tasks(d), ST_NORMAL_TAIL_WORK * d)
 
@@ -571,16 +571,16 @@ def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals
         var lo = i * ST_TAIL_CHUNK
         var hi = min(d, lo + ST_TAIL_CHUNK)
         for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            var t = Float64(words[base + c])
-            var df = Float64(words[base + 2 * d + c])
-            vals[c] = t
+            var t = Float64(words[unsafe_offset=base + c])
+            var df = Float64(words[unsafe_offset=base + 2 * d + c])
+            vals[unsafe_offset=c] = t
             comptime if PERM:
-                vals[d + c] = ratio_p(_i64(arena, pw + 4 * c), _i64(arena, pw + 4 * c + 2))
+                vals[unsafe_offset=d + c] = ratio_p(_i64(arena, pw + 4 * c), _i64(arena, pw + 4 * c + 2))
             else:
-                vals[d + c] = student_p(t, df, alt)
-            vals[2 * d + c] = df
-            vals[3 * d + c] = Float64(words[base + 3 * d + c])
-            vals[4 * d + c] = Float64(words[base + 4 * d + c])
+                vals[unsafe_offset=d + c] = student_p(t, df, alt)
+            vals[unsafe_offset=2 * d + c] = df
+            vals[unsafe_offset=3 * d + c] = Float64(words[unsafe_offset=base + 3 * d + c])
+            vals[unsafe_offset=4 * d + c] = Float64(words[unsafe_offset=base + 4 * d + c])
 
     # (PERM: ten words moved and one quotient)
     host_parallelize(task, st_tail_tasks(d), (64 if PERM else ST_STUDENT_TAIL_WORK) * d)
@@ -600,16 +600,16 @@ def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float6
             var q_hi: Float64
             if alt == ST_ALT_LESS:
                 q_lo = -inf64()
-                q_hi = student_ppf(level, dfp[k])
+                q_hi = student_ppf(level, dfp[unsafe_offset=k])
             elif alt == ST_ALT_GREATER:
-                q_lo = student_ppf(1.0 - level, dfp[k])
+                q_lo = student_ppf(1.0 - level, dfp[unsafe_offset=k])
                 q_hi = inf64()
             else:
                 var tp = (1.0 - level) / 2.0
-                q_lo = student_ppf(tp, dfp[k])
-                q_hi = student_ppf(1.0 - tp, dfp[k])
-            outp[k] = identical_mul64(q_lo, sep[k]) + estp[k]
-            outp[n + k] = identical_mul64(q_hi, sep[k]) + estp[k]
+                q_lo = student_ppf(tp, dfp[unsafe_offset=k])
+                q_hi = student_ppf(1.0 - tp, dfp[unsafe_offset=k])
+            outp[unsafe_offset=k] = identical_mul64(q_lo, sep[unsafe_offset=k]) + estp[unsafe_offset=k]
+            outp[unsafe_offset=n + k] = identical_mul64(q_hi, sep[unsafe_offset=k]) + estp[unsafe_offset=k]
 
     # a quantile: a start, then some eight of Student's tails; two of them for the two-sided interval
     var quantiles = 1 if alt == ST_ALT_LESS or alt == ST_ALT_GREATER else 2
@@ -725,9 +725,9 @@ def st_check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
 
     def task(c: Int) {imm src, imm m, imm si, imm sc, imm badp}:
         for i in range(m):  # driver-loop: over one set's p-values (the admission of that set)
-            var v = src[i * si + c * sc]
+            var v = src[unsafe_offset=i * si + c * sc]
             if not (v >= 0.0 and v <= 1.0):
-                badp[c] = 1
+                badp[unsafe_offset=c] = 1
                 return
 
     host_parallelize(task, sets, 2 * sets * m)

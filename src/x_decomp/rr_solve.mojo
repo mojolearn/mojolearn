@@ -170,7 +170,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                     var gj = c // RB_W
                     pt.unsafe_store(
                         u * nn + c,
-                        rb_row_dot(pa + row * nn, pwv + gj * RB_W * RB_W, rb_lo(m, rd, gj), rb_hi(m, rd, gj), c - gj * RB_W),
+                        rb_row_dot(pa.unsafe_offset(row * nn), pwv.unsafe_offset(gj * RB_W * RB_W), rb_lo(m, rd, gj), rb_hi(m, rd, gj), c - gj * RB_W),
                     )
 
             _rb_par(right_row, nn, 2 * nn * nn * RB_W)
@@ -184,7 +184,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                     var lc = c - gj * RB_W
                     var ca = rb_idx(rb_lo(m, rd, gj), rb_hi(m, rd, gj), lc)
                     if gi < gj:
-                        var x = rb_left_cell(pt, pwv + gi * RB_W * RB_W, nn, gi, lr, c)
+                        var x = rb_left_cell(pt, pwv.unsafe_offset(gi * RB_W * RB_W), nn, gi, lr, c)
                         pa.unsafe_store(ra * nn + ca, x)
                         pa.unsafe_store(ca * nn + ra, x)
                     else:
@@ -201,7 +201,7 @@ def host_eigh_rb_sorted(mut a_in: List[Float32], n: Int, mut w: List[Float32], m
                     var lc = c - g * RB_W
                     var lo = rb_lo(m, rd, g)
                     var hi = rb_hi(m, rd, g)
-                    vdst.unsafe_store(k * nn + rb_idx(lo, hi, lc), rb_row_dot(vsrc + k * nn, pwv + g * RB_W * RB_W, lo, hi, lc))
+                    vdst.unsafe_store(k * nn + rb_idx(lo, hi, lc), rb_row_dot(vsrc.unsafe_offset(k * nn), pwv.unsafe_offset(g * RB_W * RB_W), lo, hi, lc))
 
             _rb_par(v_row, nn, 2 * nn * nn * RB_W)
             cur = 1 - cur

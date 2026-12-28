@@ -94,8 +94,8 @@ def stable_radix_pairs_u32_host[passes: Int](k0: _HU, v0: _HU, k1: _HU, v1: _HU,
         # dependent chain of m integer adds, m = n / FRS_TILE * 256)
         var run = Int32(0)
         for j in range(m):
-            var c = cp[j]
-            cp[j] = run
+            var c = cp[unsafe_offset=j]
+            cp[unsafe_offset=j] = run
             run += c
 
         def scatter_tile(t: Int) {imm sk, imm sv, imm dk, imm dv, imm cp, imm shift, imm n, imm n_tiles}:

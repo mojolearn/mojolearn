@@ -44,7 +44,7 @@ comptime MCRISK_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 @always_inline
 def mc_sabotage(p: FPtr, at: Int):
     comptime if MCRISK_HOST_SABOTAGE:
-        p[at] = bitcast[DType.float32](bitcast[DType.uint32](p[at]) ^ UInt32(1))
+        p[unsafe_offset=at] = bitcast[DType.float32](bitcast[DType.uint32](p[unsafe_offset=at]) ^ UInt32(1))
 
 
 def mc_tasks(units: Int) -> Int:
@@ -459,14 +459,14 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
             MutAnyOrigin]()
         copula_fit_finish(family, d, n, tot, dst)
         comptime if MCRISK_HOST_SABOTAGE:
-            dst[0] = bitcast[DType.float64](bitcast[DType.uint64](dst[0]) ^ UInt64(1))
+            dst[unsafe_offset=0] = bitcast[DType.float64](bitcast[DType.uint64](dst[unsafe_offset=0]) ^ UInt64(1))
         _ = cnt_list^
         _ = part_list^
         _ = tot_list^
         return 0
     var prm_list = List[Float32](length=cop_param_words(family, d), fill=Float32(0))
-    var df = raw[d * d] if family == COP_T else Float32(0)
-    if copula_prepare(family, d, raw, raw[0], df, prm_list) != 0:
+    var df = raw[unsafe_offset=d * d] if family == COP_T else Float32(0)
+    if copula_prepare(family, d, raw, raw[unsafe_offset=0], df, prm_list) != 0:
         return 1
     var prm = prm_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var dst = mc_fptr(mc_word(aa, 2))

@@ -288,13 +288,13 @@ def conv_out_tiled_kernel(y2: FP, bias: FP, dst: FP, p: IP, S: Int32, OC: Int32)
         var s = s0 + ty + j * _LR
         var oc = c0 + tx
         if s < ss and oc < cc:
-            t[(ty + j * _LR) * (_LT + 1) + tx] = y2.unsafe_load((n * ss + s) * cc + oc)
+            t[unsafe_offset=(ty + j * _LR) * (_LT + 1) + tx] = y2.unsafe_load((n * ss + s) * cc + oc)
     barrier()
     comptime for j in range(_LT // _LR):
         var oc = c0 + ty + j * _LR
         var s = s0 + tx
         if s < ss and oc < cc:
-            dst.unsafe_store((n * cc + oc) * ss + s, conv_out_val(t[tx * (_LT + 1) + ty + j * _LR], bias, oc, p))
+            dst.unsafe_store((n * cc + oc) * ss + s, conv_out_val(t[unsafe_offset=tx * (_LT + 1) + ty + j * _LR], bias, oc, p))
 
 
 #: lane/cnn-apple2: im2col one thread per (row, channel) (`im2col_taps_at`).
@@ -349,7 +349,7 @@ def direct_conv_kernel(x: FP, w: FP, bias: FP, cols: FP, yconv: FP, p: IP, rows_
     var ckk = C * KH * KW
     var t = tid
     while t < OC * ckk:
-        wsh[t] = ftz(w.unsafe_load(t))
+        wsh[unsafe_offset=t] = ftz(w.unsafe_load(t))
         t += DC_TPB
     barrier()
     var r = Int(block_idx.x) * DC_TPB + tid
@@ -382,7 +382,7 @@ def direct_conv_kernel(x: FP, w: FP, bias: FP, cols: FP, yconv: FP, p: IP, rows_
         var wb = oc * ckk
         comptime for qq in range(DC_MAXK):
             if qq < ckk:
-                acc = rtf_mul_add(a[qq], wsh[wb + qq], acc)
+                acc = rtf_mul_add(a[qq], wsh[unsafe_offset=wb + qq], acc)
         var out_index = (n * OC + oc) * S + rem
         var value = conv_out_val(ftz(acc), bias, oc, p)
         yconv.unsafe_store(out_index, value)
@@ -528,22 +528,22 @@ def implicit_conv_kernel(
                     var wv = sw0 + kw * DW
                     if h >= 0 and h < H and wv >= 0 and wv < W:
                         av = ftz(x.unsafe_load(sxb + (c * H + h) * W + wv))
-                atile[k_a * NI12_TMP + srow] = av
+                atile[unsafe_offset=k_a * NI12_TMP + srow] = av
             comptime for l in range(NI12_RC):
                 var boc = sboc + NI12_RS * l
                 var soc = col0 + boc
                 var bv = Float32(0.0)
                 if soc < OC and sbk < cnt:
                     bv = ftz(w.unsafe_load(soc * ckk + page + sbk))
-                btile[sbk * NI12_TNP + boc] = bv
+                btile[unsafe_offset=sbk * NI12_TNP + boc] = bv
             barrier()
             if cnt == NI12_KS:
                 comptime for i in range(NI12_KS):
                     var av = Array[Float32, NI12_RC](fill=Float32(0.0))
                     var bv = Array[Float32, NI12_RC](fill=Float32(0.0))
                     comptime for c in range(NI12_RC):
-                        av[c] = atile[i * NI12_TMP + tr + NI12_RS * c]
-                        bv[c] = btile[i * NI12_TNP + tc + NI12_RS * c]
+                        av[c] = atile[unsafe_offset=i * NI12_TMP + tr + NI12_RS * c]
+                        bv[c] = btile[unsafe_offset=i * NI12_TNP + tc + NI12_RS * c]
                     comptime for a in range(NI12_RC):
                         comptime for b in range(NI12_RC):
                             acc[a * NI12_RC + b] = rtf_mul_add(av[a], bv[b], acc[a * NI12_RC + b])
@@ -552,8 +552,8 @@ def implicit_conv_kernel(
                     var av = Array[Float32, NI12_RC](fill=Float32(0.0))
                     var bv = Array[Float32, NI12_RC](fill=Float32(0.0))
                     comptime for c in range(NI12_RC):
-                        av[c] = atile[i * NI12_TMP + tr + NI12_RS * c]
-                        bv[c] = btile[i * NI12_TNP + tc + NI12_RS * c]
+                        av[c] = atile[unsafe_offset=i * NI12_TMP + tr + NI12_RS * c]
+                        bv[c] = btile[unsafe_offset=i * NI12_TNP + tc + NI12_RS * c]
                     comptime for a in range(NI12_RC):
                         comptime for b in range(NI12_RC):
                             acc[a * NI12_RC + b] = rtf_mul_add(av[a], bv[b], acc[a * NI12_RC + b])
@@ -760,7 +760,7 @@ def down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], dst: IP, n: Int) 
 # anything: the same launches on the same values. Neither tier's bits move.
 
 
-def _slots() raises -> UnsafePointer[_CnnContext, MutAnyOrigin]:
+def _slots() raises -> Pointer[_CnnContext, MutAnyOrigin]:
     return X_CNN_CONTEXT.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -794,7 +794,7 @@ def ws(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType.float
 def ws_i(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
     """Workspace slot `slot` as `n` Int32 words (the same 4-byte storage)."""
     var b = ws(ctx, slot, n)
-    return view_i(ctx, b.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin](), n)
+    return view_i(ctx, b.unsafe_ptr().unsafe_bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin](), n)
 
 
 #: lane idn-cnn-resident (2026-10-04): THE DEVICE ONES VECTOR. The bias
@@ -976,9 +976,9 @@ def put_hyper(ctx: DeviceContext, slot: Int, h: List[Float32]) raises -> DeviceB
     4-byte words (the same bytes; nothing is converted), or slot `slot`."""
     if len(h) > 0 and len(h) <= PRM_CACHE_WORDS:
         var words = List[Int32](capacity=len(h))
-        var src = h.unsafe_ptr().bitcast[Int32]()
+        var src = h.unsafe_ptr().unsafe_bitcast[Int32]()
         for i in range(len(h)):  # small-loop(one hyperparameter block: at most PRM_CACHE_WORDS words)
-            words.append(src[i])
+            words.append(src[unsafe_offset=i])
         var addr = _prm_cached(ctx, words)
         _ = words^
         if addr != 0:
@@ -1651,7 +1651,7 @@ def bn_stats_block_kernel(x: FP, aux: FP, p: IP):
             var cnt = min(BN_TILE, HW - k0)
             var j = tid
             while j < cnt:
-                t[j] = x.unsafe_load(base + k0 + j)
+                t[unsafe_offset=j] = x.unsafe_load(base + k0 + j)
                 j += BN_TPB
             barrier()
             if tid == 0:
@@ -1661,12 +1661,12 @@ def bn_stats_block_kernel(x: FP, aux: FP, p: IP):
                 while q + 8 <= cnt:
                     var v = SIMD[DType.float32, 8](0)
                     comptime for e in range(8):
-                        v[e] = t[q + e]
+                        v[e] = t[unsafe_offset=q + e]
                     comptime for e in range(8):
                         acc = ftz(acc + ftz(v[e]))
                     q += 8
                 while q < cnt:
-                    acc = ftz(acc + ftz(t[q]))
+                    acc = ftz(acc + ftz(t[unsafe_offset=q]))
                     q += 1
             barrier()
             k0 += cnt
@@ -1679,7 +1679,7 @@ def bn_stats_block_kernel(x: FP, aux: FP, p: IP):
             var cnt = min(BN_TILE, HW - k0)
             var j = tid
             while j < cnt:
-                t[j] = x.unsafe_load(base + k0 + j)
+                t[unsafe_offset=j] = x.unsafe_load(base + k0 + j)
                 j += BN_TPB
             barrier()
             if tid == 0:
@@ -1687,13 +1687,13 @@ def bn_stats_block_kernel(x: FP, aux: FP, p: IP):
                 while q + 8 <= cnt:
                     var v = SIMD[DType.float32, 8](0)
                     comptime for e in range(8):
-                        v[e] = t[q + e]
+                        v[e] = t[unsafe_offset=q + e]
                     comptime for e in range(8):
                         var d = ftz(ftz(v[e]) - mean)
                         sq = ftz(sq + ftz(identical_mul(d, d)))
                     q += 8
                 while q < cnt:
-                    var d = ftz(ftz(t[q]) - mean)
+                    var d = ftz(ftz(t[unsafe_offset=q]) - mean)
                     sq = ftz(sq + ftz(identical_mul(d, d)))
                     q += 1
             barrier()
@@ -1723,8 +1723,8 @@ def bn_bwd_red_block_kernel(x: FP, g: FP, aux: FP, p: IP):
             var cnt = min(HT, HW - k0)
             var j = tid
             while j < cnt:
-                tx[j] = x.unsafe_load(base + k0 + j)
-                tg[j] = g.unsafe_load(base + k0 + j)
+                tx[unsafe_offset=j] = x.unsafe_load(base + k0 + j)
+                tg[unsafe_offset=j] = g.unsafe_load(base + k0 + j)
                 j += BN_TPB
             barrier()
             if tid == 0:
@@ -1733,8 +1733,8 @@ def bn_bwd_red_block_kernel(x: FP, g: FP, aux: FP, p: IP):
                     var vg = SIMD[DType.float32, 8](0)
                     var vx = SIMD[DType.float32, 8](0)
                     comptime for e in range(8):
-                        vg[e] = tg[q + e]
-                        vx[e] = tx[q + e]
+                        vg[e] = tg[unsafe_offset=q + e]
+                        vx[e] = tx[unsafe_offset=q + e]
                     comptime for e in range(8):
                         var gv = ftz(vg[e])
                         var xhat = ftz(identical_mul(ftz(ftz(vx[e]) - mean), invstd))
@@ -1742,8 +1742,8 @@ def bn_bwd_red_block_kernel(x: FP, g: FP, aux: FP, p: IP):
                         sgx = ftz(sgx + ftz(identical_mul(gv, xhat)))
                     q += 8
                 while q < cnt:
-                    var gv = ftz(tg[q])
-                    var xhat = ftz(identical_mul(ftz(ftz(tx[q]) - mean), invstd))
+                    var gv = ftz(tg[unsafe_offset=q])
+                    var xhat = ftz(identical_mul(ftz(ftz(tx[unsafe_offset=q]) - mean), invstd))
                     sg = ftz(sg + gv)
                     sgx = ftz(sgx + ftz(identical_mul(gv, xhat)))
                     q += 1
@@ -1766,23 +1766,23 @@ def bn_gs_chunk_kernel[MODE: Int](x: FP, g: FP, aux: FP, part: FP, p: IP):
     var t = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var r = bn_gs_lane[MODE](t, tid, x, g, aux, p)
-    sh0[tid] = r[0]
+    sh0[unsafe_offset=tid] = r[0]
     comptime if MODE == 2:
-        sh1[tid] = r[1]
+        sh1[unsafe_offset=tid] = r[1]
     barrier()
     var s = BN_GS_LANES // 2
     while s > 0:
         if tid < s:
-            sh0[tid] = ftz(sh0[tid] + sh0[tid + s])
+            sh0[unsafe_offset=tid] = ftz(sh0[unsafe_offset=tid] + sh0[unsafe_offset=tid + s])
             comptime if MODE == 2:
-                sh1[tid] = ftz(sh1[tid] + sh1[tid + s])
+                sh1[unsafe_offset=tid] = ftz(sh1[unsafe_offset=tid] + sh1[unsafe_offset=tid + s])
         barrier()
         s //= 2
     if tid == 0:
-        part.unsafe_store(t, sh0[0])
+        part.unsafe_store(t, sh0[unsafe_offset=0])
         comptime if MODE == 2:
             var N = _gp(p, 0); var C = _gp(p, 1); var HW = _gp(p, 2)
-            part.unsafe_store(C * bn_gs_chunks(N * HW) + t, sh1[0])
+            part.unsafe_store(C * bn_gs_chunks(N * HW) + t, sh1[unsafe_offset=0])
 
 
 def batchnorm_forward_m(a: List[Int], dev: Int, prm: List[Int32], training: Bool, aux_src: Int = 0) raises:
@@ -2676,15 +2676,15 @@ def _csr_key_init_kernel(keys: UP, ids: UP, cols: IP, nnz: Int32):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(nnz):
         return
-    keys[e] = cols[e].cast[DType.uint32]()
-    ids[e] = UInt32(e)
+    keys[unsafe_offset=e] = cols[unsafe_offset=e].cast[DType.uint32]()
+    ids[unsafe_offset=e] = UInt32(e)
 
 
 def _csr_key_rows_kernel(keys: UP, ids: UP, rows: IP, nnz: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(nnz):
         return
-    keys[i] = rows[Int(ids[i])].cast[DType.uint32]()
+    keys[unsafe_offset=i] = rows[unsafe_offset=Int(ids[unsafe_offset=i])].cast[DType.uint32]()
 
 
 def _csr_gather_kernel(csr: IP, order: IP, ids: UP, rows: IP, cols: IP, n: Int32, nnz: Int32):
@@ -2693,11 +2693,11 @@ def _csr_gather_kernel(csr: IP, order: IP, ids: UP, rows: IP, cols: IP, n: Int32
     var m = Int(nnz)
     if i >= m:
         return
-    var e = Int(ids[i])
+    var e = Int(ids[unsafe_offset=i])
     var base = Int(n) + 1
-    csr[base + i] = cols[e]
-    csr[base + m + i] = rows[e]
-    order[i] = Int32(e)
+    csr[unsafe_offset=base + i] = cols[unsafe_offset=e]
+    csr[unsafe_offset=base + m + i] = rows[unsafe_offset=e]
+    order[unsafe_offset=i] = Int32(e)
 
 
 def _csr_rowptr_kernel(csr: IP, sorted_rows: UP, n_in: Int32, nnz: Int32):
@@ -2712,11 +2712,11 @@ def _csr_rowptr_kernel(csr: IP, sorted_rows: UP, n_in: Int32, nnz: Int32):
     var hi = Int(nnz)
     while lo < hi:
         var mid = (lo + hi) // 2
-        if Int(sorted_rows[mid]) < r:
+        if Int(sorted_rows[unsafe_offset=mid]) < r:
             lo = mid + 1
         else:
             hi = mid
-    csr[r] = Int32(lo)
+    csr[unsafe_offset=r] = Int32(lo)
 
 
 def csr_build_device(rows_h: IP, cols_h: IP, nnz: Int, n: Int, csr_out: IP, order_out: IP) raises:
@@ -2791,12 +2791,12 @@ def _gcn_loop_key_kernel(keys: UP, ids: UP, src: IP, dst: IP, nnz: Int32):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(nnz):
         return
-    var s = src[e]
-    if s == dst[e]:
-        keys[e] = s.cast[DType.uint32]() + UInt32(1)
+    var s = src[unsafe_offset=e]
+    if s == dst[unsafe_offset=e]:
+        keys[unsafe_offset=e] = s.cast[DType.uint32]() + UInt32(1)
     else:
-        keys[e] = UInt32(0)
-    ids[e] = UInt32(e)
+        keys[unsafe_offset=e] = UInt32(0)
+    ids[unsafe_offset=e] = UInt32(e)
 
 
 @always_inline
@@ -2806,7 +2806,7 @@ def _gcn_lower_bound(keys: UP, nnz: Int, v: UInt32) -> Int:
     var hi = nnz
     while lo < hi:
         var mid = (lo + hi) // 2
-        if keys[mid] < v:
+        if keys[unsafe_offset=mid] < v:
             lo = mid + 1
         else:
             hi = mid
@@ -2818,12 +2818,12 @@ def _gcn_loop_kept_kernel(keys: UP, ids: UP, src: IP, dst: IP, w: FP, so: IP, ds
     var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if p >= Int(nnz):
         return
-    if keys[p] != UInt32(0):
+    if keys[unsafe_offset=p] != UInt32(0):
         return
-    var e = Int(ids[p])
-    so[p] = src[e]
-    dso[p] = dst[e]
-    wo[p] = w[e]
+    var e = Int(ids[unsafe_offset=p])
+    so[unsafe_offset=p] = src[unsafe_offset=e]
+    dso[unsafe_offset=p] = dst[unsafe_offset=e]
+    wo[unsafe_offset=p] = w[unsafe_offset=e]
 
 
 def _gcn_loop_nodes_kernel(
@@ -2840,12 +2840,12 @@ def _gcn_loop_nodes_kernel(
     var hi = _gcn_lower_bound(keys, m, UInt32(i) + UInt32(2))
     var wi = fill
     if hi > lo:
-        wi = w[Int(ids[hi - 1])]
-    so[k + i] = Int32(i)
-    dso[k + i] = Int32(i)
-    wo[k + i] = wi
+        wi = w[unsafe_offset=Int(ids[unsafe_offset=hi - 1])]
+    so[unsafe_offset=k + i] = Int32(i)
+    dso[unsafe_offset=k + i] = Int32(i)
+    wo[unsafe_offset=k + i] = wi
     if i == 0:
-        kout[0] = Int32(k)
+        kout[unsafe_offset=0] = Int32(k)
 
 
 def gcn_loops_device(
@@ -2920,7 +2920,7 @@ def _perm_gather_kernel(out_buf: FP, src: FP, idx: IP, n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    out_buf[i] = src[Int(idx[i])]
+    out_buf[unsafe_offset=i] = src[unsafe_offset=Int(idx[unsafe_offset=i])]
 
 
 def _perm_inverse_kernel(inv: IP, order: IP, n: Int32):
@@ -2928,7 +2928,7 @@ def _perm_inverse_kernel(inv: IP, order: IP, n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    inv[Int(order[i])] = Int32(i)
+    inv[unsafe_offset=Int(order[unsafe_offset=i])] = Int32(i)
 
 
 def _vals_t_kernel(out_buf: FP, vals_f: FP, inv_f: IP, order_t: IP, n: Int32):
@@ -2937,7 +2937,7 @@ def _vals_t_kernel(out_buf: FP, vals_f: FP, inv_f: IP, order_t: IP, n: Int32):
     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j >= Int(n):
         return
-    out_buf[j] = vals_f[Int(inv_f[Int(order_t[j])])]
+    out_buf[unsafe_offset=j] = vals_f[unsafe_offset=Int(inv_f[unsafe_offset=Int(order_t[unsafe_offset=j])])]
 
 
 def perm_gather_device(src_h: FP, idx_h: IP, out_h: FP, n_src: Int, n: Int) raises:

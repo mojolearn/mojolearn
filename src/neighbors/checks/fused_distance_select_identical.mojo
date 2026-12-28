@@ -258,11 +258,11 @@ def fused_distance_smallk_kernel[CAP: Int, K: Int = 0, GUARD: Bool = False, SABO
             var group_min = shuffle_min_u64[SMALLK_LANES](mine)
             var page = (rank & 1) * SMALLK_WARPS
             if lane == 0:
-                heads[page + warp] = group_min
+                heads[unsafe_offset=page + warp] = group_min
             barrier()
-            var winner = heads[page]
+            var winner = heads[unsafe_offset=page]
             comptime for w in range(1, SMALLK_WARPS):
-                var other = heads[page + w]
+                var other = heads[unsafe_offset=page + w]
                 if other < winner:
                     winner = other
             if tid == 0:
@@ -279,17 +279,17 @@ def fused_distance_smallk_kernel[CAP: Int, K: Int = 0, GUARD: Bool = False, SABO
     else:
         for rank in range(k):
             var mine = local_keys[0]
-            heads[tid] = mine
+            heads[unsafe_offset=tid] = mine
             barrier()
             var stride = SMALLK_BLOCK // 2
             while stride > 0:
                 if tid < stride:
-                    var other = heads[tid + stride]
-                    if other < heads[tid]:
-                        heads[tid] = other
+                    var other = heads[unsafe_offset=tid + stride]
+                    if other < heads[unsafe_offset=tid]:
+                        heads[unsafe_offset=tid] = other
                 barrier()
                 stride //= 2
-            var winner = heads[0]
+            var winner = heads[unsafe_offset=0]
             barrier()
             if tid == 0:
                 var selected = Int(winner & UInt64(4294967295))

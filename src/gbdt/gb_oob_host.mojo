@@ -23,12 +23,12 @@ def _stage_draws(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsam
 
     def slots(task: Int) {imm sp, imm fp, imm stride, imm n, imm subsample, imm chunk}:
         for gid in range(task * chunk, min((task + 1) * chunk, stride)):  # driver-loop: over this task's seed slots
-            var s = sp[gid]
+            var s = sp[unsafe_offset=gid]
             var i = gid
             while i < n:  # native data loop (the slot's rows, the kernel's grid stride)
-                fp[i] = UInt8(1) if gb_oob_flag(subsample, s) else UInt8(0)
+                fp[unsafe_offset=i] = UInt8(1) if gb_oob_flag(subsample, s) else UInt8(0)
                 i += stride
-            sp[gid] = s
+            sp[unsafe_offset=gid] = s
 
     host_parallelize(slots, tasks)
 
@@ -53,17 +53,17 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
 
     def rows_task(task: Int) {imm plp, imm pwp, imm bp, imm fp, imm xp, imm yp, imm wp, imm has_w, imm initial, imm n,
                               imm stages, imm dim, imm stage, imm loss, imm alpha, imm chunk}:
-        var lo = plp + task * E64_LIMBS
-        var lw = pwp + task * E64_LIMBS
-        var fl = bp + task * E64_FLAGS
+        var lo = plp.unsafe_offset(task * E64_LIMBS)
+        var lw = pwp.unsafe_offset(task * E64_LIMBS)
+        var fl = bp.unsafe_offset(task * E64_FLAGS)
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
-            if fp[i] != UInt8(0):
+            if fp[unsafe_offset=i] != UInt8(0):
                 continue
-            var wi = wp[i] if has_w else Float32(1.0)
+            var wi = wp[unsafe_offset=i] if has_w else Float32(1.0)
             if not (wi > Float32(0.0)):
                 continue
-            var raw = xp + (n * stages if initial else i * stages + stage) * dim
-            var term = gb_oob_term(loss, alpha, yp[i], raw, dim)
+            var raw = xp.unsafe_offset((n * stages if initial else i * stages + stage) * dim)
+            var term = gb_oob_term(loss, alpha, yp[unsafe_offset=i], raw, dim)
             var wv = sf64_from_f32(wi)
             e64_add(lo, sf64_mul(wv, term), fl)
             e64_add(lw, wv, fl)
@@ -97,8 +97,8 @@ def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
         if s == 0:
-            op[0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, alpha)
-        op[s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, alpha)
+            op[unsafe_offset=0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, alpha)
+        op[unsafe_offset=s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, alpha)
     gb_oob_carry(op, stages + 1)
     _ = len(seeds)
     _ = len(flags)

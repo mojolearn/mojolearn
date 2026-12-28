@@ -146,27 +146,27 @@ def lu_fast_load_kernel(
             if cv != cv:
                 cv = Float32(-1)
                 ci = Int32(-1)
-    rv[tid] = cv
-    ri[tid] = ci
+    rv[unsafe_offset=tid] = cv
+    ri[unsafe_offset=tid] = ci
     barrier()
     var active = LFS_TPB // 2
     while active >= 32:
         if tid < active:
-            var ov = rv[tid + active]
-            var oi = ri[tid + active]
-            if _lfs_better(ov, oi, rv[tid], ri[tid]):
-                rv[tid] = ov
-                ri[tid] = oi
+            var ov = rv[unsafe_offset=tid + active]
+            var oi = ri[unsafe_offset=tid + active]
+            if _lfs_better(ov, oi, rv[unsafe_offset=tid], ri[unsafe_offset=tid]):
+                rv[unsafe_offset=tid] = ov
+                ri[unsafe_offset=tid] = oi
         barrier()
         active = active // 2
     if tid < 32:
-        var folded = _lfs_warp_fold(rv[tid], ri[tid], tid)
+        var folded = _lfs_warp_fold(rv[unsafe_offset=tid], ri[unsafe_offset=tid], tid)
         if tid == 0:
-            rv[0] = folded[0]
-            ri[0] = folded[1]
+            rv[unsafe_offset=0] = folded[0]
+            ri[unsafe_offset=0] = folded[1]
     if tid == 0:
-        part.unsafe_store(b, rv[0])
-        part.unsafe_store(Int(maxb) + b, Float32(Int(ri[0])))
+        part.unsafe_store(b, rv[unsafe_offset=0])
+        part.unsafe_store(Int(maxb) + b, Float32(Int(ri[unsafe_offset=0])))
 
 
 def lu_fast_step_kernel(
@@ -204,23 +204,23 @@ def lu_fast_step_kernel(
         if tid < 32:
             var folded = _lfs_warp_fold(cv, ci, tid)
             if tid == 0:
-                ri[0] = folded[1]
+                ri[unsafe_offset=0] = folded[1]
         barrier()
     else:
-        rv[tid] = cv
-        ri[tid] = ci
+        rv[unsafe_offset=tid] = cv
+        ri[unsafe_offset=tid] = ci
         barrier()
         var active = LFS_TPB // 2
         while active > 0:
             if tid < active:
-                var ov = rv[tid + active]
-                var oi = ri[tid + active]
-                if _lfs_better(ov, oi, rv[tid], ri[tid]):
-                    rv[tid] = ov
-                    ri[tid] = oi
+                var ov = rv[unsafe_offset=tid + active]
+                var oi = ri[unsafe_offset=tid + active]
+                if _lfs_better(ov, oi, rv[unsafe_offset=tid], ri[unsafe_offset=tid]):
+                    rv[unsafe_offset=tid] = ov
+                    ri[unsafe_offset=tid] = oi
             barrier()
             active = active // 2
-    var p = Int(ri[0])
+    var p = Int(ri[unsafe_offset=0])
     if p < kk:
         p = kk
     comptime if LFS_NAN_SERIAL:
@@ -267,27 +267,27 @@ def lu_fast_step_kernel(
                     if cv != cv:
                         cv = Float32(-1)
                         ci = Int32(-1)
-    rv[tid] = cv
-    ri[tid] = ci
+    rv[unsafe_offset=tid] = cv
+    ri[unsafe_offset=tid] = ci
     barrier()
     var active2 = LFS_TPB // 2
     while active2 >= 32:
         if tid < active2:
-            var ov = rv[tid + active2]
-            var oi = ri[tid + active2]
-            if _lfs_better(ov, oi, rv[tid], ri[tid]):
-                rv[tid] = ov
-                ri[tid] = oi
+            var ov = rv[unsafe_offset=tid + active2]
+            var oi = ri[unsafe_offset=tid + active2]
+            if _lfs_better(ov, oi, rv[unsafe_offset=tid], ri[unsafe_offset=tid]):
+                rv[unsafe_offset=tid] = ov
+                ri[unsafe_offset=tid] = oi
         barrier()
         active2 = active2 // 2
     if tid < 32:
-        var folded = _lfs_warp_fold(rv[tid], ri[tid], tid)
+        var folded = _lfs_warp_fold(rv[unsafe_offset=tid], ri[unsafe_offset=tid], tid)
         if tid == 0:
-            rv[0] = folded[0]
-            ri[0] = folded[1]
+            rv[unsafe_offset=0] = folded[0]
+            ri[unsafe_offset=0] = folded[1]
     if tid == 0:
-        part_out.unsafe_store(b, rv[0])
-        part_out.unsafe_store(mb + b, Float32(Int(ri[0])))
+        part_out.unsafe_store(b, rv[unsafe_offset=0])
+        part_out.unsafe_store(mb + b, Float32(Int(ri[unsafe_offset=0])))
 
 
 def lu_fast_store_kernel(a: F32Ptr, p0: F32Ptr, p1: F32Ptr, k0: Int32, k1: Int32, n: Int32):

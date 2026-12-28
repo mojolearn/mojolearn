@@ -1801,7 +1801,7 @@ def member_state_construction_notices(family: Int, handle: Int) raises:
     var words = List[Float64](capacity=count)
     var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
     for i in range(count):  # small-loop(a construction's notice words: one triple per warning)
-        words.append(src[i])
+        words.append(src[unsafe_offset=i])
     var found = member_notice_texts(words)
     for i in range(found.count()):  # small-loop(a construction's warnings: one or two)
         entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())

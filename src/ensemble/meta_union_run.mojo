@@ -395,11 +395,11 @@ def _weighted(block: Int, dtype: Int, count: Int, weight: Float64):
             var p = _F32P(unsafe_from_address=block)
             var w = Float32(weight)
             for i in range(t * per, min(count, t * per + per)):
-                p[i] = p[i] * w
+                p[unsafe_offset=i] = p[unsafe_offset=i] * w
         else:
             var q = _F64P(unsafe_from_address=block)
             for i in range(t * per, min(count, t * per + per)):
-                q[i] = q[i] * weight
+                q[unsafe_offset=i] = q[unsafe_offset=i] * weight
 
     host_parallelize(_part, tasks, count)
 
@@ -438,7 +438,7 @@ def _gather_columns(x: MemberMatrix, cols: List[Int32]) -> List[Float32]:
         var c = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
         for i in range(t * per, min(n, t * per + per)):
             for j in range(k):
-                o[i * k + j] = s[i * d + Int(c[j])]
+                o[unsafe_offset=i * k + j] = s[unsafe_offset=i * d + Int(c[unsafe_offset=j])]
 
     host_parallelize(_part, tasks, 2 * n * k)
     _ = len(cols)  # read by the tasks above
@@ -654,17 +654,17 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
         blocks.outs[e] = List[Int64](length=max(n * blocks.widths[e], 1), fill=Int64(0))
         if (masks[code] & MEMBER_GIL_FREE) == 0:
             all_free = False
-    var plans_at = Int(UnsafePointer(to=plans))
+    var plans_at = Int(Pointer(to=plans))
     var states_at = Int(states.unsafe_ptr())
-    var blocks_at = Int(UnsafePointer(to=blocks))
+    var blocks_at = Int(Pointer(to=blocks))
     var codes_at = Int(u.codes.unsafe_ptr())
     var sels_at = Int(u.sels.unsafe_ptr())
     var x_at = call.x.data
-    var picks_at = Int(UnsafePointer(to=picks))
+    var picks_at = Int(Pointer(to=picks))
 
     def _one(e: Int) {imm plans_at, imm states_at, imm blocks_at, imm codes_at, imm sels_at, imm x_at, imm n, imm d,
                       imm picks_at}:
-        var code = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[e]
+        var code = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[unsafe_offset=e]
         if code < 0:
             return
         var b = MutPointer[UnionBlocks, MutUntrackedOrigin](unsafe_from_address=blocks_at)
@@ -672,11 +672,11 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
             return  # AN EMPTY SELECTION: unfitted, nothing to run (lane w35-core)
         var ps = MutPointer[List[MemberPlan], MutUntrackedOrigin](unsafe_from_address=plans_at)
         var st = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=states_at)
-        var whole = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sels_at)[e] == UNION_SEL_ALL
+        var whole = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sels_at)[unsafe_offset=e] == UNION_SEL_ALL
         var src = x_at if whole else Int(b[].inputs[e].unsafe_ptr())
         var k_in = d if whole else len(b[].inputs[e])  // max(n, 1)
         try:
-            _entry_run[texts](ps[][code], st[code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e],
+            _entry_run[texts](ps[][code], st[unsafe_offset=code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e],
                               b[].dtypes[e], picks_at, e)
         except:
             b[].failed[e] = UInt8(1)

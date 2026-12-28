@@ -56,12 +56,12 @@ def pca_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var pf = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var a = List[Int](capacity=na)
         for i in range(na):  # small-loop(no: nine buffer addresses): metadata, not data
-            a.append(pa[i])
+            a.append(pa[unsafe_offset=i])
         var p = List[Int](capacity=np)
         for i in range(np):  # small-loop(no: six settings words): metadata, not data
-            p.append(pw[i])
+            p.append(pw[unsafe_offset=i])
         var noise_out = f64_ptr(a[7])
-        var fitted = pca_fit_owned_host_run_words(a, p, pf[0])
+        var fitted = pca_fit_owned_host_run_words(a, p, pf[unsafe_offset=0])
         noise_out[] = fitted[1]
         var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
         r[] = fitted[0]

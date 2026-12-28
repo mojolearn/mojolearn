@@ -244,11 +244,11 @@ struct NdiOwnRequest(Movable):
         self.ints = List[Int]()
         self.floats = List[Float64]()
         for k in range(10):  # small-loop(the request's address words)
-            self.addresses.append(r.a[k])
+            self.addresses.append(r.a[unsafe_offset=k])
         for k in range(64):  # small-loop(the request's int words)
-            self.ints.append(r.q[k])
+            self.ints.append(r.q[unsafe_offset=k])
         for k in range(4):  # small-loop(the request's float words)
-            self.floats.append(r.f[k])
+            self.floats.append(r.f[unsafe_offset=k])
 
     def array(mut self, slot: Int, address: Int, dtype: Int):
         """Array `slot` read from `address` as `dtype`, its shape as given."""

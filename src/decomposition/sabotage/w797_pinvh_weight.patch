@@ -3,6 +3,6 @@ diff --git a/decomposition/cplx_factor_run.mojo b/decomposition/cplx_factor_run.
 +++ b/decomposition/cplx_factor_run.mojo
 @@ -300,3 +300,3 @@
              if abs(w[k]) > cut:
--                p[k] = tf_div(Float32(1.0), w[k])
-+                p[k] = w[k]  # SABOTAGE w797-pinvh-weight: the matrix itself for its pseudo-inverse, both columns
+-                p[unsafe_offset=k] = tf_div(Float32(1.0), w[k])
++                p[unsafe_offset=k] = w[k]  # SABOTAGE w797-pinvh-weight: the matrix itself for its pseudo-inverse, both columns
                  rank += 1

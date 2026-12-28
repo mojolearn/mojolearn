@@ -152,9 +152,9 @@ def _param[E: Exec](mut tape: Tape, mut ex: E, P: FP, Gr: FP, off: Int, dims: Li
         count *= dims[k]
     var flat: Tensor
     if train:
-        flat = tape.variable_into(ex, P + off, Gr + off, 1, count)
+        flat = tape.variable_into(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), 1, count)
     else:
-        flat = tape.variable(ex, P + off, 1, count, False)
+        flat = tape.variable(ex, P.unsafe_offset(off), 1, count, False)
     return tape.view_nd(ex, flat, rn_shape(dims, "model"))
 
 

@@ -110,11 +110,11 @@ def rsf_check_labels(ev: Int, tm: Int, n: Int) raises:
     var ep = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ev)
     var tp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=tm)
     for i in range(n):  # driver-loop: over the samples (admission of the event and time words)
-        var e = ep[i]
+        var e = ep[unsafe_offset=i]
         if not (e == Float32(0) or e == Float32(1)):
             raise Error("ValueError: " + RSF_WHO + ": the event field must hold 0/1 or False/True (sample "
                         + String(i) + ")")
-        var t = tp[i]
+        var t = tp[unsafe_offset=i]
         if not (t == t) or t == _rsf_inf32() or t == -_rsf_inf32():
             raise Error("ValueError: " + RSF_WHO + ": the time field must be finite (sample " + String(i) + ")")
         if e == Float32(1):
@@ -190,7 +190,7 @@ def rsf_unique_times(ginfo: Float32) -> Int:
 @always_inline
 def rsf_fit_nodes(finfo: Int) -> Int:
     """The fitted forest's node count (the fit's info words at `finfo`)."""
-    return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=finfo)[FI_NODES])
+    return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=finfo)[unsafe_offset=FI_NODES])
 
 
 @always_inline

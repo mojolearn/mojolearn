@@ -178,12 +178,12 @@ def _item(dtype: Int) -> Int:
 def _at(address: Int, dtype: Int, i: Int) -> Float64:
     """Element i of a vector of MEMBER dtype `dtype` as a float64 (exact for float32, int32, |int64| <= 2**53)."""
     if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=address)[i]
+        return _F64P(unsafe_from_address=address)[unsafe_offset=i]
     if dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=address)[i])
+        return Float64(_I32P(unsafe_from_address=address)[unsafe_offset=i])
     if dtype == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=address)[i])
-    return Float64(_F32P(unsafe_from_address=address)[i])
+        return Float64(_I64P(unsafe_from_address=address)[unsafe_offset=i])
+    return Float64(_F32P(unsafe_from_address=address)[unsafe_offset=i])
 
 
 def _typestr(dtype: Int) -> String:
@@ -212,7 +212,7 @@ def _all_whole(address: Int, dtype: Int, n: Int) -> Bool:
             if not isfinite(v) or v != floor(v):
                 ok = 0
                 break
-        _IntP(unsafe_from_address=flags_at)[t] = ok
+        _IntP(unsafe_from_address=flags_at)[unsafe_offset=t] = ok
 
     host_parallelize(scan, max(tasks, 1))
     var whole = True
@@ -257,7 +257,7 @@ def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):
-            _F64P(unsafe_from_address=wide_at)[i] = _at(address, dtype, i)
+            _F64P(unsafe_from_address=wide_at)[unsafe_offset=i] = _at(address, dtype, i)
 
     host_parallelize(widen, max(tasks, 1))
     # lane AUDIT-W2-CORE: `out` is a reserved word (an argument convention), not a local name
@@ -306,7 +306,7 @@ def _flat(sides: List[List[Int64]], dst: Int, capacity: Int, ends: Int, ends_cap
         counts[s] = len(sides[s])
         sources[s] = Int(sides[s].unsafe_ptr())
         total += counts[s]
-        _I64P(unsafe_from_address=ends)[s] = Int64(total)
+        _I64P(unsafe_from_address=ends)[unsafe_offset=s] = Int64(total)
     if total > capacity:
         raise Error("RuntimeError: model-selection function entry: " + String(total) + " rows, room for "
             + String(capacity))
@@ -315,10 +315,10 @@ def _flat(sides: List[List[Int64]], dst: Int, capacity: Int, ends: Int, ends_cap
     var counts_at = Int(counts.unsafe_ptr())
 
     def gather(split: Int) {imm dst, imm starts_at, imm sources_at, imm counts_at}:
-        var count = _IntP(unsafe_from_address=counts_at)[split]
+        var count = _IntP(unsafe_from_address=counts_at)[unsafe_offset=split]
         if count > 0:
-            unsafe_memcpy(dest=_I64P(unsafe_from_address=dst + 8 * _IntP(unsafe_from_address=starts_at)[split]),
-                          src=_I64P(unsafe_from_address=_IntP(unsafe_from_address=sources_at)[split]), count=count)
+            unsafe_memcpy(dest=_I64P(unsafe_from_address=dst + 8 * _IntP(unsafe_from_address=starts_at)[unsafe_offset=split]),
+                          src=_I64P(unsafe_from_address=_IntP(unsafe_from_address=sources_at)[unsafe_offset=split]), count=count)
 
     host_parallelize(gather, splits)
     _ = len(starts)  # read through their addresses by the workers above
@@ -333,17 +333,17 @@ def _flat(sides: List[List[Int64]], dst: Int, capacity: Int, ends: Int, ends_cap
 def _default_folds_op(a: _IntP, q: _IntP) raises:
     """`default_folds(y, n_splits, classifier=...)`: n_splits (an int of at least 2: the schema's words) is checked
     against the rows here, as the door does after reading y (:535-536)."""
-    var n = q[0]
-    var k = q[2]
+    var n = q[unsafe_offset=0]
+    var k = q[unsafe_offset=2]
     if k > n:
         # lane AUDIT-W2-CORE: the class word (an unprefixed text reaches C callers as no Python class)
         raise Error("ValueError: cv cannot exceed the number of samples")
-    var folds = _default_folds(meta_route_entries().split, n, k, a[0], q[1], q[3] != 0)
-    var counts = _I64P(unsafe_from_address=a[5])
-    counts[0] = Int64(_flat(folds.train, a[1], q[6], a[2], q[7]))
-    counts[1] = Int64(len(folds.train))
-    counts[2] = Int64(_flat(folds.test, a[3], q[8], a[4], q[9]))
-    counts[3] = Int64(len(folds.test))
+    var folds = _default_folds(meta_route_entries().split, n, k, a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=3] != 0)
+    var counts = _I64P(unsafe_from_address=a[unsafe_offset=5])
+    counts[unsafe_offset=0] = Int64(_flat(folds.train, a[unsafe_offset=1], q[unsafe_offset=6], a[unsafe_offset=2], q[unsafe_offset=7]))
+    counts[unsafe_offset=1] = Int64(len(folds.train))
+    counts[unsafe_offset=2] = Int64(_flat(folds.test, a[unsafe_offset=3], q[unsafe_offset=8], a[unsafe_offset=4], q[unsafe_offset=9]))
+    counts[unsafe_offset=3] = Int64(len(folds.test))
 
 
 # ---------------------------------------------------------------- 1 train_test_split
@@ -352,11 +352,11 @@ def _default_folds_op(a: _IntP, q: _IntP) raises:
 def _seed(q: _IntP, f: _F64P, slot: Int) raises -> MselSeed:
     """`msel_seed(random_state, True)` (bindings/msel_split_door.mojo:421-436): None draws eight bytes of OS entropy;
     a bool, a float, a str or a negative int is carried as bad and refused at the first draw."""
-    if f[5] != 0.0:
+    if f[unsafe_offset=5] != 0.0:
         return MselSeed(0, True)
-    if f[4] != 0.0:
+    if f[unsafe_offset=4] != 0.0:
         return MselSeed(_entropy_seed(SEED_NONE_SPLITTER), False)  # train_test_split
-    var bits = q[slot]
+    var bits = q[unsafe_offset=slot]
     if bits < 0:
         return MselSeed(0, True)
     return MselSeed(UInt64(bits), False)
@@ -383,13 +383,13 @@ def _gather(src: Int, dtype: Int, cols: Int, rows: List[Int64], dst: Int, capaci
         var lo = t * chunk
         var hi = min(lo + chunk, m)
         for r in range(lo, hi):
-            var row = Int(_I64P(unsafe_from_address=rows_at)[r])
+            var row = Int(_I64P(unsafe_from_address=rows_at)[unsafe_offset=r])
             if raw:
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + r * row_bytes),
                               src=_U8P(unsafe_from_address=src + row * row_bytes), count=row_bytes)
             else:
                 for j in range(width):
-                    _F64P(unsafe_from_address=dst)[r * width + j] = _at(src, dtype, row * width + j)
+                    _F64P(unsafe_from_address=dst)[unsafe_offset=r * width + j] = _at(src, dtype, row * width + j)
 
     host_parallelize(take, max(tasks, 1))
     _ = len(rows)  # read through its address by the workers above
@@ -418,9 +418,9 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     refusal of stratify, then one shuffle split (or the leading rows), then the gathers. Answers the result word
     (`_host_split_word`: in a GPU library the schema's notice, core/host_ran.mojo, that the rows were taken on the CPU; a
     session's record then says cpu: lanes w911a, w928)."""
-    var n = q[0]
-    var test = _size_word(f[0], f[1])
-    var train = _size_word(f[2], f[3])
+    var n = q[unsafe_offset=0]
+    var test = _size_word(f[unsafe_offset=0], f[unsafe_offset=1])
+    var train = _size_word(f[unsafe_offset=2], f[unsafe_offset=3])
     if test.kind == MSEL_SIZE_NONE and train.kind == MSEL_SIZE_NONE:
         test = MselSizeWord(MSEL_SIZE_REAL, 0, 0.25, 64, String("0.25"))  # `msel_sizes_of(..., 0.25)` :1484
     var over = False
@@ -434,15 +434,15 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var n_test = sizes[1]
     var train_rows = List[Int64]()
     var test_rows = List[Int64]()
-    if q[3] == 0:
-        if a[2] != 0:
+    if q[unsafe_offset=3] == 0:
+        if a[unsafe_offset=2] != 0:
             # lane AUDIT-W2-CORE: the class word
             raise Error("ValueError: Stratified train/test split is not implemented for shuffle=False")
         train_rows = _range_rows(0, n_train)
         test_rows = _range_rows(n_train, n_train + n_test)
     else:
         var spec = MselSplitSpec()
-        spec.kind = MSEL_SPEC_STRATIFIED_SHUFFLE if a[2] != 0 else MSEL_SPEC_SHUFFLE
+        spec.kind = MSEL_SPEC_STRATIFIED_SHUFFLE if a[unsafe_offset=2] != 0 else MSEL_SPEC_SHUFFLE
         spec.k = 1
         spec.test = MselSizeWord(MSEL_SIZE_INT, n_test, 0.0, 64, String(n_test))
         spec.train = MselSizeWord(MSEL_SIZE_INT, n_train, 0.0, 64, String(n_train))
@@ -451,45 +451,45 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         var held = MselTargetCodes()
         var codes = 0
         var classes = 0
-        if a[2] != 0:
+        if a[unsafe_offset=2] != 0:
             # a stratify of several columns: each row's values joined into one class, as StratifiedShuffleSplit's 2-D y
             # (scikit-learn's train_test_split hands it to that splitter)
-            var columns = max(q[7], 1) if a[MSEL_FN_LIST_SLOT] != 0 else 1
+            var columns = max(q[unsafe_offset=7], 1) if a[unsafe_offset=MSEL_FN_LIST_SLOT] != 0 else 1
             if columns > 1:
-                held = split_joined_codes(MemberMatrix(a[2], n, columns, q[6]), String("train_test_split"))
+                held = split_joined_codes(MemberMatrix(a[unsafe_offset=2], n, columns, q[unsafe_offset=6]), String("train_test_split"))
             else:
-                held = _codes(a[2], q[6], n)
+                held = _codes(a[unsafe_offset=2], q[unsafe_offset=6], n)
             codes = Int(held.codes.unsafe_ptr())
             classes = held.m
         var sides = msel_spec_sides(spec, n, codes, classes, MselGroupCodes())
         _ = len(held.codes)  # the plan and its fill read the codes through their address
         swap(train_rows, sides.train[0])  # moved, not copied
         swap(test_rows, sides.test[0])
-    var counts = _I64P(unsafe_from_address=a[7])
-    counts[0] = Int64(len(train_rows))
-    counts[1] = Int64(len(test_rows))
-    counts[2] = 0
-    counts[3] = 0
-    if a[MSEL_FN_LIST_SLOT] != 0:
+    var counts = _I64P(unsafe_from_address=a[unsafe_offset=7])
+    counts[unsafe_offset=0] = Int64(len(train_rows))
+    counts[unsafe_offset=1] = Int64(len(test_rows))
+    counts[unsafe_offset=2] = 0
+    counts[unsafe_offset=3] = 0
+    if a[unsafe_offset=MSEL_FN_LIST_SLOT] != 0:
         # the array list (*arrays): each array's two pieces in its own dtype and rank (`msel_resident_take` per input,
         # bindings/msel_split_door.mojo:1514-1535), the arrays in the caller's order
-        var table = _I64P(unsafe_from_address=a[MSEL_FN_LIST_SLOT])
-        var m = Int(table[0])
+        var table = _I64P(unsafe_from_address=a[unsafe_offset=MSEL_FN_LIST_SLOT])
+        var m = Int(table[unsafe_offset=0])
         for i in range(m):  # driver-loop: over the caller's arrays (two parallel gathers each)
-            var w = table + 1 + MSEL_FN_LIST_WORDS * i
-            var src = Int(w[0])
-            var cols = Int(w[1])
-            var dtype = Int(w[2])
-            _gather(src, dtype, cols, train_rows, Int(w[3]), Int(w[5]), dtype)
-            _gather(src, dtype, cols, test_rows, Int(w[4]), Int(w[6]), dtype)
+            var w = table.unsafe_offset(1).unsafe_offset(MSEL_FN_LIST_WORDS * i)
+            var src = Int(w[unsafe_offset=0])
+            var cols = Int(w[unsafe_offset=1])
+            var dtype = Int(w[unsafe_offset=2])
+            _gather(src, dtype, cols, train_rows, Int(w[unsafe_offset=3]), Int(w[unsafe_offset=5]), dtype)
+            _gather(src, dtype, cols, test_rows, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=6]), dtype)
         return _host_split_word(q)
-    _gather(a[0], q[4], q[1], train_rows, a[3], q[8], MEMBER_F64)
-    _gather(a[0], q[4], q[1], test_rows, a[4], q[9], MEMBER_F64)
-    if a[1] != 0:
-        _gather(a[1], q[5], q[7], train_rows, a[5], q[10], MEMBER_F64)
-        _gather(a[1], q[5], q[7], test_rows, a[6], q[11], MEMBER_F64)
-        counts[2] = Int64(len(train_rows))
-        counts[3] = Int64(len(test_rows))
+    _gather(a[unsafe_offset=0], q[unsafe_offset=4], q[unsafe_offset=1], train_rows, a[unsafe_offset=3], q[unsafe_offset=8], MEMBER_F64)
+    _gather(a[unsafe_offset=0], q[unsafe_offset=4], q[unsafe_offset=1], test_rows, a[unsafe_offset=4], q[unsafe_offset=9], MEMBER_F64)
+    if a[unsafe_offset=1] != 0:
+        _gather(a[unsafe_offset=1], q[unsafe_offset=5], q[unsafe_offset=7], train_rows, a[unsafe_offset=5], q[unsafe_offset=10], MEMBER_F64)
+        _gather(a[unsafe_offset=1], q[unsafe_offset=5], q[unsafe_offset=7], test_rows, a[unsafe_offset=6], q[unsafe_offset=11], MEMBER_F64)
+        counts[unsafe_offset=2] = Int64(len(train_rows))
+        counts[unsafe_offset=3] = Int64(len(test_rows))
     return _host_split_word(q)
 
 
@@ -497,7 +497,7 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 def _host_split_word(q: _IntP) -> Int:
     """`_train_test_split_op`'s result word (once per call; 0 in the CPU library, which compiles no test)."""
     comptime if HOST_RAN_REPORTS:
-        return 1 if q[3] == 0 else 2  # (the pieces are the CPU's copies either way; a draw is the device's: lane w928)
+        return 1 if q[unsafe_offset=3] == 0 else 2  # (the pieces are the CPU's copies either way; a draw is the device's: lane w928)
     else:
         return 0
 
@@ -579,43 +579,43 @@ def _splitter_handle(handle: Int) raises -> Int:
 
 def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`check_cv(cv, y, classifier=..., shuffle=..., random_state=...)` (module note)."""
-    var cv = q[2]
+    var cv = q[unsafe_offset=2]
     if cv >= MSEL_FN_HANDLE_FLOOR:
         # a splitter is answered as it is; shuffle and random_state are not read (the door reads them only for an int)
         return _splitter_handle(cv)
     var k = 5 if cv == 0 else cv
-    if f[0] != 0.0:
+    if f[unsafe_offset=0] != 0.0:
         # `msel_new_kfold` :296-297, after the fold count (the schema's min, at construction): audit p3-f8, the lane's
         # schema refused a non-bool shuffle for every cv, a splitter's too, which the door returns unread
         raise Error("TypeError: shuffle must be True or False")
     var stratify = False
-    if q[3] != 0 and a[0] != 0:
+    if q[unsafe_offset=3] != 0 and a[unsafe_offset=0] != 0:
         # `msel_native_discrete` (:1395-1415): TEXT or integer labels, or float labels that are all whole numbers. A y of
         # several columns is never stratified: scikit-learn's check_cv stratifies a type_of_target of 'binary' or
         # 'multiclass' only (a 2-D y made a StratifiedKFold, whose split then refused that very y)
-        stratify = q[7] <= 1 and _all_whole(a[0], q[1], q[0])
+        stratify = q[unsafe_offset=7] <= 1 and _all_whole(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=0])
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))
     values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(k), String("")))
-    var shuffle = q[4] != 0
+    var shuffle = q[unsafe_offset=4] != 0
     keys.append(String("shuffle"))
     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if shuffle else 0.0, String("")))
-    if f[4] == 0.0:
+    if f[unsafe_offset=4] == 0.0:
         # the value AS GIVEN (audit p3-f8: the lane passed a bad one as the text "", so the splitter's get_params showed
         # ''): KFold's schema marks a bool, a float or a str bad and refuses it at the first draw in
         # `msel_seed_refusal`'s words. (lane w848) Passed on without shuffle too, as scikit-learn's check_cv does:
         # KFold refuses it there ("Setting a random_state has no effect since shuffle is False"); it was dropped
         keys.append(String("random_state"))
-        var given = Int(f[1])
+        var given = Int(f[unsafe_offset=1])
         if given == 1:
-            values.append(SchemaValue(SCHEMA_VALUE_BOOL, f[2], String("")))
+            values.append(SchemaValue(SCHEMA_VALUE_BOOL, f[unsafe_offset=2], String("")))
         elif given == 2:
-            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[2], String("")))
+            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[unsafe_offset=2], String("")))
         elif given == 3:
-            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _lent_text(a[1], q[6])))
+            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _lent_text(a[unsafe_offset=1], q[unsafe_offset=6])))
         else:
-            values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(q[5]), String("")))
+            values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(q[unsafe_offset=5]), String("")))
     return _mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
 
 
@@ -626,7 +626,7 @@ def _lent_text(address: Int, length: Int) -> String:
     var src = _U8P(unsafe_from_address=address)
     var bytes = List[UInt8](capacity=length)
     for i in range(length):  # small-loop(the bytes of one text value, once per call)
-        bytes.append(src[i])
+        bytes.append(src[unsafe_offset=i])
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
@@ -635,13 +635,13 @@ def _lent_text(address: Int, length: Int) -> String:
 
 def _get_scorer_op(a: _IntP, q: _IntP) raises -> Int:
     """`get_scorer(scoring)` (module note)."""
-    if q[0] != 0:
-        _ = msel_scorer_spec_of_handle(q[0])  # a state that is no scorer: the door's words
-        return q[0]
-    if a[0] == 0:
+    if q[unsafe_offset=0] != 0:
+        _ = msel_scorer_spec_of_handle(q[unsafe_offset=0])  # a state that is no scorer: the door's words
+        return q[unsafe_offset=0]
+    if a[unsafe_offset=0] == 0:
         return 0  # None: the estimator's own score
     # the caller's name, lent by the generic call (its `texts` row: address and byte count), copied once
-    var name = _lent_text(a[0], q[1])
+    var name = _lent_text(a[unsafe_offset=0], q[unsafe_offset=1])
     var spec = msel_named_scorer(name)
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -656,8 +656,8 @@ def _check_scoring_op(a: _IntP, q: _IntP) raises -> Int:
     `score` method, None again with allow_none, else scikit-learn's TypeError. Several names (a list, tuple or set:
     scikit-learn's multimetric scorer) are refused in words naming where they are taken. raise_exc applies only to that
     multimetric form (read by the schema as a bool). Once per call; computes nothing."""
-    if q[0] == 0 and a[0] != 0:
-        var name = _lent_text(a[0], q[1])
+    if q[unsafe_offset=0] == 0 and a[unsafe_offset=0] != 0:
+        var name = _lent_text(a[unsafe_offset=0], q[unsafe_offset=1])
         # WHY REFUSED (audit w550-a6a, searched): the library has no multimetric scorer object to return. cross_validate
         # and the searches take several scorers as the names themselves, joined by chr(31) (a one-name list ends with
         # one: model_selection/meta_admit_search.mojo, the list form), and score each inside their own run; nothing
@@ -666,20 +666,20 @@ def _check_scoring_op(a: _IntP, q: _IntP) raises -> Int:
             raise Error("TypeError: check_scoring(): several scorers (a list, tuple or set of names) make scikit-learn's "
                 + "multimetric scorer, which this library does not make as an object; give the names to "
                 + "cross_validate(scoring=...) or to a search's scoring=, which score each of them")
-    if q[0] != 0 or a[0] != 0:
+    if q[unsafe_offset=0] != 0 or a[unsafe_offset=0] != 0:
         return _get_scorer_op(a, q)
     # `%r` of the estimator: the library's one repr of an estimator value (core/member_schema_text.mojo
     # `schema_text_repr`: its class with no arguments shown, "<state N>" when no schema class names it), None for none
     var shown = String("None")
-    if q[2] != 0:
-        var entry = member_state_find(q[2])
-        shown = "<state " + String(q[2]) + ">"  # audit w550-a6a: a state no schema class names was printed as None
+    if q[unsafe_offset=2] != 0:
+        var entry = member_state_find(q[unsafe_offset=2])
+        shown = "<state " + String(q[unsafe_offset=2]) + ">"  # audit w550-a6a: a state no schema class names was printed as None
         if entry[].record.index >= 0:
             ref e = schema_estimator_ref(entry[].record.index)[]
             if schema_method_find(e, String("score")) >= 0:
                 return 0  # the estimator's own score (scikit-learn's _PassthroughScorer)
             shown = e.name + "()"
-    if q[3] != 0:
+    if q[unsafe_offset=3] != 0:
         return 0  # allow_none: scikit-learn's None
     raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
         + "estimator " + shown + " does not.")
@@ -695,8 +695,8 @@ def _put_text(dst: Int, capacity: Int, at: Int, text: String) raises -> Int:
     # lane AUDIT-W2-CORE: `out` is a reserved word (an argument convention), not a local name
     var dst_bytes = _U8P(unsafe_from_address=dst)
     for i in range(size):  # small-loop(one name's bytes)
-        dst_bytes[at + i] = bytes[i]
-    dst_bytes[at + size] = 0
+        dst_bytes[unsafe_offset=at + i] = bytes[i]
+    dst_bytes[unsafe_offset=at + size] = 0
     return at + size + 1
 
 
@@ -705,8 +705,8 @@ def _scorer_names_run(a: _IntP, q: _IntP) raises:
     var names = msel_scorer_names()
     var at = 0
     for i in range(len(names)):  # small-loop(the scorer names, once per call)
-        at = _put_text(a[0], q[0], at, names[i])
-    _I64P(unsafe_from_address=a[1])[0] = Int64(at)
+        at = _put_text(a[unsafe_offset=0], q[unsafe_offset=0], at, names[i])
+    _I64P(unsafe_from_address=a[unsafe_offset=1])[unsafe_offset=0] = Int64(at)
 
 
 # ---------------------------------------------------------------- 5 split_descriptor
@@ -750,11 +750,11 @@ def _json_text(text: String) -> String:
 def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
     """`msel_fold_source(cv, estimator, X, y, groups)` (bindings/msel_cv_door.mojo): cv None / int: the default
     folds (a classifier's stratified); a splitter handle: its split over X's rows, y and groups."""
-    var n = q[0]
-    var cv = q[6]
+    var n = q[unsafe_offset=0]
+    var cv = q[unsafe_offset=6]
     var route = meta_route_entries().split
     if cv < MSEL_FN_HANDLE_FLOOR:
-        if a[2] != 0:
+        if a[unsafe_offset=2] != 0:
             # `msel_fold_source` :175-179 (audit p3-f8: the lane read groups and ignored them here)
             # lane AUDIT-W2-CORE: the class word on this and the refusals below
             raise Error("ValueError: mojolearn cross_val_score: groups is read only by a splitter passed as cv; the default "
@@ -765,20 +765,20 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
         if k > n:
             raise Error("ValueError: cv cannot exceed the number of samples")
         var classifier = False
-        if q[5] != 0:
-            classifier = member_state_find(q[5])[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
-        return _default_folds(route, n, k, a[1], q[3], classifier)
+        if q[unsafe_offset=5] != 0:
+            classifier = member_state_find(q[unsafe_offset=5])[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
+        return _default_folds(route, n, k, a[unsafe_offset=1], q[unsafe_offset=3], classifier)
     var spec = split_spec_of_handle(cv)
     var held = MselTargetCodes()
     var codes = 0
     var classes = 0
     if msel_spec_stratified(spec.kind):
-        held = _codes(a[1], q[3], n)
+        held = _codes(a[unsafe_offset=1], q[unsafe_offset=3], n)
         codes = Int(held.codes.unsafe_ptr())
         classes = held.m
     var groups = MselGroupCodes()
-    if a[2] != 0:
-        groups = _group_codes(a[2], q[4], n)
+    if a[unsafe_offset=2] != 0:
+        groups = _group_codes(a[unsafe_offset=2], q[unsafe_offset=4], n)
     elif msel_spec_grouped(spec.kind):
         raise Error("ValueError: The 'groups' parameter should not be None.")
     var sides = msel_spec_sides(spec, n, codes, classes, groups)
@@ -790,9 +790,9 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
 def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     """`split_descriptor(X, y, estimator=..., cv=..., groups=...)` (module note), in the door's order: the estimator
     rule, X's shape (the schema), y's rows (the schema's words), the folds, then the digests and the descriptor."""
-    var n = q[0]
-    var d = q[1]
-    if q[6] < MSEL_FN_HANDLE_FLOOR and q[5] == 0:
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
+    if q[unsafe_offset=6] < MSEL_FN_HANDLE_FLOOR and q[unsafe_offset=5] == 0:
         # lane AUDIT-W2-CORE: the class word on this and the refusal below
         raise Error("ValueError: split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so "
             + "estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)")
@@ -808,8 +808,8 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     var test_n = List[Int]()
     var sizes_json = String("[")
     for s in range(len(folds.test)):  # driver-loop: over the folds (their sizes and addresses)
-        sizes[2 * s] = Int64(len(folds.train[s]))
-        sizes[2 * s + 1] = Int64(len(folds.test[s]))
+        sizes[unsafe_offset=2 * s] = Int64(len(folds.train[s]))
+        sizes[unsafe_offset=2 * s + 1] = Int64(len(folds.test[s]))
         train_at.append(Int(folds.train[s].unsafe_ptr()))
         train_n.append(len(folds.train[s]))
         test_at.append(Int(folds.test[s].unsafe_ptr()))
@@ -819,12 +819,12 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     var fold_hex = msel_fold_digest_hex(train_at, train_n, test_at, test_n)
     _ = len(folds.train)  # the digest read the index buffers through their addresses
     _ = len(folds.test)
-    var x_hex = _order_digest(a[0], q[2], n, d, True)
-    var y_hex = _order_digest(a[1], q[3], n, 0, False)
+    var x_hex = _order_digest(a[unsafe_offset=0], q[unsafe_offset=2], n, d, True)
+    var y_hex = _order_digest(a[unsafe_offset=1], q[unsafe_offset=3], n, 0, False)
     var groups_hex = String("")
     var groups_json = String("null")
-    if a[2] != 0:
-        groups_hex = _order_digest(a[2], q[4], n, 0, False)
+    if a[unsafe_offset=2] != 0:
+        groups_hex = _order_digest(a[unsafe_offset=2], q[unsafe_offset=4], n, 0, False)
         groups_json = _json_text(groups_hex)
     # the descriptor's canonical JSON (sorted keys, no spaces: bindings/msel_json_unpack.mojo `_text`) and its sha256
     var canonical = ("{" + _json_text("X_sha256") + ":" + _json_text(x_hex)
@@ -843,7 +843,7 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     fields.append(field_i64("n_features", d))
     fields.append(field_text("X_sha256", [x_hex]))
     fields.append(field_text("y_sha256", [y_hex]))
-    fields.append(field_text("groups_sha256", [groups_hex] if a[2] != 0 else List[String]()))
+    fields.append(field_text("groups_sha256", [groups_hex] if a[unsafe_offset=2] != 0 else List[String]()))
     fields.append(field_text("fold_assignment_sha256", [fold_hex]))
     fields.append(field_i64("n_folds", len(folds.test)))
     fields.append(field_vector("fold_sizes", MEMBER_I64, 2 * len(folds.test), size_data^))
@@ -863,10 +863,10 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
 
 def _scorer_call_op(a: _IntP, q: _IntP) raises:
     """`scorer_call(scoring, estimator, X, y, sample_weight=None)` (module note): the signed score into a[3]."""
-    var name = _lent_text(a[4], q[8]) if q[5] == 0 else String("")
-    var y_cols = q[7] if q[9] >= 2 else 1
-    _F64P(unsafe_from_address=a[3])[0] = msel_scorer_call_run(q[5], name, q[6], a[0], q[0], q[1], a[1], max(y_cols, 1),
-                                                              a[2], on_device(q[10]))
+    var name = _lent_text(a[unsafe_offset=4], q[unsafe_offset=8]) if q[unsafe_offset=5] == 0 else String("")
+    var y_cols = q[unsafe_offset=7] if q[unsafe_offset=9] >= 2 else 1
+    _F64P(unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0] = msel_scorer_call_run(q[unsafe_offset=5], name, q[unsafe_offset=6], a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], a[unsafe_offset=1], max(y_cols, 1),
+                                                              a[unsafe_offset=2], on_device(q[unsafe_offset=10]))
 
 
 # ---------------------------------------------------------------- the entry

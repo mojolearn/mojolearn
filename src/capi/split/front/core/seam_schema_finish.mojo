@@ -19,7 +19,7 @@ from core.seam_ids_front import (
 
 def _finish(family: Int, seam: Int, kind: Int, mut words: List[Float64]) raises:
     """One finish through the family's unit: addresses [words], ints [seam, kind]."""
-    var addresses: List[Int] = [Int(UnsafePointer(to=words))]
+    var addresses: List[Int] = [Int(Pointer(to=words))]
     var ints: List[Int] = [kind]
     _ = split_unit_seam(split_unit_of_family(family), seam, addresses, ints^)
     _ = words

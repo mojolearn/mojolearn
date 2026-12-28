@@ -113,8 +113,8 @@ def nn_act_tensor_dims(code: Int, a0: Int) -> List[Int]:
 def _nn_act_param[E: Exec](mut tape: Tape, mut ex: E, P: FP, Gr: FP, off: Int, cols: Int, train: Bool) raises -> Tensor:
     # training: the gradient lands straight in its slot of Gr (model_blocks' _p)
     if train:
-        return tape.variable_into(ex, P + off, Gr + off, 1, cols)
-    return tape.variable(ex, P + off, 1, cols, False)
+        return tape.variable_into(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), 1, cols)
+    return tape.variable(ex, P.unsafe_offset(off), 1, cols, False)
 
 
 def nn_act_forward[E: Exec](

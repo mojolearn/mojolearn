@@ -2,11 +2,11 @@ diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_ce
 --- a/decomposition/sparse_work_cells.mojo
 +++ b/decomposition/sparse_work_cells.mojo
 @@ -149,7 +149,7 @@
-             above = max(above, dto_int(level[j]))
+             above = max(above, dto_int(level[unsafe_offset=j]))
          if not mine:
              return
--        level[r] = dfrom_int(above + 1)
-+        level[r] = dfrom_int(1)  # SABOTAGE (w842-triangle-levels-gpu): every row in the first level
-         marks[n + r] = Int32(u + 1)
-         marks[r] = now
+-        level[unsafe_offset=r] = dfrom_int(above + 1)
++        level[unsafe_offset=r] = dfrom_int(1)  # SABOTAGE (w842-triangle-levels-gpu): every row in the first level
+         marks[unsafe_offset=n + r] = Int32(u + 1)
+         marks[unsafe_offset=r] = now
 

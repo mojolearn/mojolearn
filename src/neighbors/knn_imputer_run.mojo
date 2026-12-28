@@ -57,7 +57,7 @@ def imp_copy_rows(driver: XnDriver, x: Int, dst: Int, rows: Int, features: Int) 
         var lo = t * _IOTA_CHUNK
         var hi = min(rows, lo + _IOTA_CHUNK)
         for r in range(lo, hi):  # the task's rows (one chunk of the split)
-            o[r] = Int32(r)
+            o[unsafe_offset=r] = Int32(r)
 
     host_parallelize(_iota, tasks, rows)
     var a: Array[Int, 3] = [x, Int(index.unsafe_ptr()), dst]

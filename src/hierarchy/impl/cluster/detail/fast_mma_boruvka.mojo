@@ -102,13 +102,13 @@ def mb_shift_kernel[MR: Bool](
         return
     var s = Float32(0)
     for c in range(k):
-        var v = x[r * k + c] - mean[c]
-        xc[r * k + c] = v
+        var v = x[unsafe_offset=r * k + c] - mean[unsafe_offset=c]
+        xc[unsafe_offset=r * k + c] = v
         s += v * v
-    nc[r] = s
+    nc[unsafe_offset=r] = s
     var bad = (bitcast[DType.uint32](s) & 0x7F800000) == 0x7F800000 or s > MB_NORM_CAP
     comptime if MR:
-        var cr = core[r]
+        var cr = core[unsafe_offset=r]
         if (bitcast[DType.uint32](cr) & 0x7F800000) == 0x7F800000:
             bad = True
     if bad:
@@ -123,7 +123,7 @@ def _exact_d2_kern(
     order."""
     var d = Float32(0)
     for t in range(dim):
-        var df = x[i * dim + t] - x[j * dim + t]
+        var df = x[unsafe_offset=i * dim + t] - x[unsafe_offset=j * dim + t]
         d += df * df
     return d
 
@@ -188,19 +188,19 @@ def fb_mma_nearest_kernel[D: Int, MR: Bool, A: Int, B: Int](
     comptime for a in range(A):
         var t = q0 + 8 * a + frow
         if t < n_todo:
-            var i = Int(todo[t])
+            var i = Int(todo[unsafe_offset=t])
             live[a] = True
             qi[a] = Int32(i)
-            ci[a] = comp[i]
-            qn[a] = nc[i]
+            ci[a] = comp[unsafe_offset=i]
+            qn[a] = nc[unsafe_offset=i]
             comptime if MR:
-                cri[a] = core[i]
+                cri[a] = core[unsafe_offset=i]
             comptime for kk in range(KS):
                 var v = _M64(0)
                 comptime for e in range(2):
                     var c = 8 * kk + fcol + e
                     if c < dim:
-                        v[e] = Float32(-2) * xc[i * dim + c]
+                        v[e] = Float32(-2) * xc[unsafe_offset=i * dim + c]
                 qf[a * KS + kk] = v
     var bd = SIMD[DType.float32, A](Float32.MAX)
     var bj = SIMD[DType.int32, A](-1)
@@ -231,22 +231,22 @@ def fb_mma_nearest_kernel[D: Int, MR: Bool, A: Int, B: Int](
         var r = e // D
         var c = e - r * D
         if lo + r < hi and c < dim:
-            pf[u] = xc[(lo + r) * dim + c]
+            pf[u] = xc[unsafe_offset=(lo + r) * dim + c]
     var base = lo
     while base < hi:
         var rows = min(MB_T, hi - base)
         comptime for u in range(PER):
-            tile[tid + u * MB_TPB] = pf[u]
+            tile[unsafe_offset=tid + u * MB_TPB] = pf[u]
         if tid < MB_T:
             if tid < rows:
-                tnorm[tid] = nc[base + tid]
-                tcomp[tid] = comp[base + tid]
+                tnorm[unsafe_offset=tid] = nc[unsafe_offset=base + tid]
+                tcomp[unsafe_offset=tid] = comp[unsafe_offset=base + tid]
                 comptime if MR:
-                    tcore[tid] = core[base + tid]
+                    tcore[unsafe_offset=tid] = core[unsafe_offset=base + tid]
             else:
-                tnorm[tid] = MB_PAD
-                tcomp[tid] = Int32(-7)
-                tcore[tid] = MB_BIG
+                tnorm[unsafe_offset=tid] = MB_PAD
+                tcomp[unsafe_offset=tid] = Int32(-7)
+                tcore[unsafe_offset=tid] = MB_BIG
         barrier()
         var nb = base + rows
         comptime for u in range(PER):
@@ -255,14 +255,14 @@ def fb_mma_nearest_kernel[D: Int, MR: Bool, A: Int, B: Int](
             var c = e - r * D
             var v = Float32(0)
             if nb + r < hi and c < dim:
-                v = xc[(nb + r) * dim + c]
+                v = xc[unsafe_offset=(nb + r) * dim + c]
             pf[u] = v
         for cb in range(MB_T // RB):
             var xf = Array[_M64, B * KS](fill=_M64(0))
             comptime for b in range(B):
                 comptime for kk in range(KS):
                     xf[b * KS + kk] = _sg_load_t(
-                        tile + (cb * RB + 8 * b) * D + 8 * kk, D
+                        tile.unsafe_offset((cb * RB + 8 * b) * D).unsafe_offset(8 * kk), D
                     )
             var cv = SIMD[DType.float32, A * 2 * B](0)
             var nv = SIMD[DType.float32, 2 * B](0)
@@ -270,14 +270,14 @@ def fb_mma_nearest_kernel[D: Int, MR: Bool, A: Int, B: Int](
             var cr = SIMD[DType.float32, 2 * B](0)
             comptime for b in range(B):
                 var o = cb * RB + 8 * b + fcol
-                var n2 = (tnorm + o).load[width=2]()
-                var c2 = (tcomp + o).load[width=2]()
+                var n2 = (tnorm.unsafe_offset(o)).unsafe_load[width=2]()
+                var c2 = (tcomp.unsafe_offset(o)).unsafe_load[width=2]()
                 nv[2 * b] = n2[0]
                 nv[2 * b + 1] = n2[1]
                 cc[2 * b] = c2[0]
                 cc[2 * b + 1] = c2[1]
                 comptime if MR:
-                    var r2 = (tcore + o).load[width=2]()
+                    var r2 = (tcore.unsafe_offset(o)).unsafe_load[width=2]()
                     cr[2 * b] = r2[0]
                     cr[2 * b + 1] = r2[1]
                 comptime for a in range(A):
@@ -307,7 +307,7 @@ def fb_mma_nearest_kernel[D: Int, MR: Bool, A: Int, B: Int](
                     if cj < hi:
                         var v = _exact_d2_kern(x, Int(qi[a]), cj, dim)
                         comptime if MR:
-                            var crj = core[cj]
+                            var crj = core[unsafe_offset=cj]
                             v = max(crj, max(cri[a], inv_alpha * sqrt(v)))
                         if v < bd[a]:
                             bd[a] = v
@@ -334,8 +334,8 @@ def fb_mma_nearest_kernel[D: Int, MR: Bool, A: Int, B: Int](
                 bj[a] = oj
         var t = q0 + 8 * a + frow
         if live[a] and (lane & 9) == 0:
-            part_d[s * n_todo + t] = bd[a]
-            part_j[s * n_todo + t] = bj[a]
+            part_d[unsafe_offset=s * n_todo + t] = bd[a]
+            part_j[unsafe_offset=s * n_todo + t] = bj[a]
 
 
 def fb_mma_merge_kernel(
@@ -351,17 +351,17 @@ def fb_mma_merge_kernel(
     var t = Int(block_idx.x) * 256 + Int(thread_idx.x)
     if t >= n_todo:
         return
-    var d = part_d[t]
-    var j = part_j[t]
+    var d = part_d[unsafe_offset=t]
+    var j = part_j[unsafe_offset=t]
     for s in range(1, Int(slices_in)):
-        var d2 = part_d[s * n_todo + t]
-        var j2 = part_j[s * n_todo + t]
+        var d2 = part_d[unsafe_offset=s * n_todo + t]
+        var j2 = part_j[unsafe_offset=s * n_todo + t]
         if _before(d2, j2, d, j):
             d = d2
             j = j2
-    var i = Int(todo[t])
-    best_d[i] = d
-    best_j[i] = j
+    var i = Int(todo[unsafe_offset=t])
+    best_d[unsafe_offset=i] = d
+    best_j[unsafe_offset=i] = j
 
 
 struct MmaBoruvka(Movable):

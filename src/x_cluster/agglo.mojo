@@ -129,7 +129,7 @@ def _row_min_open(
         nn[i] = -1
         md[i] = Float32.MAX * Float32(2)
         return
-    var p = dm.unsafe_ptr() + i * n
+    var p = dm.unsafe_ptr().unsafe_offset(i * n)
     var dp = dead.unsafe_ptr()
     var inf = Float32.MAX * Float32(2)
     var vmin = SIMD[DType.float32, _RW](inf)
@@ -140,16 +140,16 @@ def _row_min_open(
     # read contiguously, where writing +inf down the dead column strode by
     # n through the matrix at every merge)
     while j + _RW <= n:
-        var v = p.load[width=_RW](j)
+        var v = p.unsafe_load[width=_RW](j)
         nan = nan or v.ne(v).reduce_or()
-        vmin = min(vmin, max(v, dp.load[width=_RW](j)))
+        vmin = min(vmin, max(v, dp.unsafe_load[width=_RW](j)))
         j += _RW
     var m = vmin.reduce_min()
     while j < n:
-        var v = p[j]
+        var v = p[unsafe_offset=j]
         if v != v:
             nan = True
-        var vm = max(v, dp[j])
+        var vm = max(v, dp[unsafe_offset=j])
         if vm < m:
             m = vm
         j += 1
@@ -158,9 +158,9 @@ def _row_min_open(
         _row_min(i, n, live, none, False, dm, nn, md)
         return
     for q in range(lo, n):
-        if live[q] and p[q] == m:
+        if live[q] and p[unsafe_offset=q] == m:
             nn[i] = q
-            md[i] = p[q]
+            md[i] = p[unsafe_offset=q]
             return
 
 

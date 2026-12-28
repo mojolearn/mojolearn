@@ -58,11 +58,11 @@ def _pca_factor[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises:
     var answer = Float64(0)
     comptime if RES:
         answer = pca_factor_query_run[E, D, RES, DevDecomp](op, xp, r.rows, r.features, r.count, cp, vp, mp,
-                                                            words[0], words[1] != 0.0, out, x_dev)
+                                                            words[unsafe_offset=0], words[unsafe_offset=1] != 0.0, out, x_dev)
     else:
         answer = pca_factor_query_run[E, D, RES, HostDecomp](op, xp, r.rows, r.features, r.count, cp, vp, mp,
-                                                             words[0], words[1] != 0.0, out)
-    words[2] = answer
+                                                             words[unsafe_offset=0], words[unsafe_offset=1] != 0.0, out)
+    words[unsafe_offset=2] = answer
 
 
 struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):

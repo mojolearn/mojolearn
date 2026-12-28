@@ -85,7 +85,7 @@ def archive_load_embedding(members: List[NativeArchiveDecoded]) raises -> Archiv
     var words = List[Float64](length=v * d, fill=0.0)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=weight.data)
     for i in range(v * d):  # data movement of the saved table into the construction's value, once per load
-        words[i] = Float64(src[i])
+        words[i] = Float64(src[unsafe_offset=i])
     _ = weight^
     load.put(String("weight"), SchemaValue(SCHEMA_VALUE_ARRAY, words^, d, List[String]()))
     return load^

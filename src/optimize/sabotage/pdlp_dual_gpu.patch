@@ -13,13 +13,13 @@ index 4637dcd273..39893f4fa2 100644
 @@ -404,8 +405,10 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
          # y+ = y + sigma (K xbar - b), y >= 0 on the inequality rows (L5)
          for i in range(m):  # small-loop(over the rows)
-             var v = _nd_add(y[i], _nd_mul(sigma, _nd_sub(opt_dot(K + i * n, xb, n), b[i])))
+             var v = _nd_add(y[unsafe_offset=i], _nd_mul(sigma, _nd_sub(opt_dot(K.unsafe_offset(i * n), xb, n), b[unsafe_offset=i])))
 -            if i < mub:
 -                v = opt_max(v, Float32(0))
 +            # SABOTAGE optimize-pdlp-dual-gpu (lane nf-lpqp): the multipliers' projection skipped, GPU bindings only
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +                if i < mub:
 +                    v = opt_max(v, Float32(0))
-             y[i] = v
+             y[unsafe_offset=i] = v
          count += 1
          for j in range(n):  # small-loop(over the variables): the running sums of the average

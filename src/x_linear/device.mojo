@@ -226,7 +226,7 @@ def ridge_resident(
         var has_sw = Int(ip[3]) != 0
         dyt = ctx.enqueue_create_buffer[DType.float32](n * t_c + (n if has_sw else 0))
         ctx.enqueue_function[c1_codes_targets_kernel](
-            dy.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(t_c), dyt.unsafe_ptr(),
+            dy.unsafe_ptr().unsafe_bitcast[Int32](), Int32(n), Int32(t_c), dyt.unsafe_ptr(),
             grid_dim=(n + C1_TPB - 1) // C1_TPB, block_dim=C1_TPB,
         )
         if has_sw:
@@ -1502,8 +1502,8 @@ def sgd_mb_chunk_ovr_kernel(
         var nsub = ldi(ci, 7)
         var nbk = (dd + MB_DBLK - 1) // MB_DBLK
         _sgd_mb_chunk_kernel_body(
-            x, ys + c * nn, idx + c * nn, w + c * dd, bias + c, swp, dlv + c * batch, lv + c * batch,
-            parts + c * (dd + 2) * nsub, obj + c, ci, cf + c * SGD_OVR_CF, dotp + c * batch * nbk, sqp,
+            x, ys.unsafe_offset(c * nn), idx.unsafe_offset(c * nn), w.unsafe_offset(c * dd), bias.unsafe_offset(c), swp, dlv.unsafe_offset(c * batch), lv.unsafe_offset(c * batch),
+            parts.unsafe_offset(c * (dd + 2) * nsub), obj.unsafe_offset(c), ci, cf.unsafe_offset(c * SGD_OVR_CF), dotp.unsafe_offset(c * batch * nbk), sqp,
             act, 0, start0, nbat, t0,
         )
     witness_end(wf, woff, nonce)
@@ -1679,7 +1679,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         if n_x > 0:
             fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if has_sw:
-            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y + n)
+            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y.unsafe_offset(n))
         ctx.enqueue_copy(dst_buf=self.dy, src_ptr=y)
         comptime if SGD_IDN_DEV_FINITE:
             _sgd_finite_device(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n_x, y, n_y)
@@ -1691,8 +1691,8 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         # and the P start intercepts from the host target block
         var warm = _sgd_warm_of(ip, n, has_sw)
         if warm.warm:
-            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y + warm.at)
-            ctx.enqueue_copy(dst_buf=self.dbias, src_ptr=y + warm.at + problems * d)
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y.unsafe_offset(warm.at))
+            ctx.enqueue_copy(dst_buf=self.dbias, src_ptr=y.unsafe_offset(warm.at).unsafe_offset(problems * d))
         else:
             self.dw.enqueue_fill(Float32(0))
             self.dbias.enqueue_fill(Float32(0))
@@ -1705,7 +1705,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         for c in range(problems):  # driver-loop: over the one-vs-rest problems, one targets launch each
             # problem c's targets and identity order (sgd_fit's statements)
             ctx.enqueue_function[sgd_ys_kernel](
-                self.dy.unsafe_ptr(), FP(unsafe_from_address=a_ys) + c * n, IP(unsafe_from_address=a_idx) + c * n,
+                self.dy.unsafe_ptr(), FP(unsafe_from_address=a_ys).unsafe_offset(c * n), IP(unsafe_from_address=a_idx).unsafe_offset(c * n),
                 Int32(n), Int32(k), Int32(c), Int32(0), grid_dim=_xg_blocks(n), block_dim=XG_TPB,
             )
         if pa_rate:
@@ -1829,24 +1829,24 @@ struct _SgdOvrEpochs(LoopStep, Movable):
                     var a_hist = Int(self.dres.unsafe_ptr()) + 4 * (sgd_history_word(problems, d)
                         + c * (1 + self.max_iter))
                     cx.enqueue_function[sgd_mb_end_kernel[True]](  # small-launch(d: weights): as below
-                        FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
-                        FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
-                        FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
+                        FP(unsafe_from_address=a_w).unsafe_offset(c * d), FP(unsafe_from_address=a_bias).unsafe_offset(c),
+                        FP(unsafe_from_address=a_obj).unsafe_offset(c), FP(unsafe_from_address=a_stt).unsafe_offset(c * SGD_MB_WORDS),
+                        FP(unsafe_from_address=a_cf).unsafe_offset(c * SGD_OVR_CF),
                         self.dvp.unsafe_ptr(), Int32(d), Int32(n), self.alpha, self.l1r, Int32(self.penalty), self.tol,
                         Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
-                        gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
+                        gate, IP(unsafe_from_address=a_act).unsafe_offset(c), self.wit.p(), Int32(we), nonce,
                         FP(unsafe_from_address=a_hist), Int32(epoch),
                         grid_dim=1, block_dim=SGD_END_TPB,
                     )
                 else:
                     cx.enqueue_function[sgd_mb_end_kernel[False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
-                        FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
-                        FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
-                        FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
+                        FP(unsafe_from_address=a_w).unsafe_offset(c * d), FP(unsafe_from_address=a_bias).unsafe_offset(c),
+                        FP(unsafe_from_address=a_obj).unsafe_offset(c), FP(unsafe_from_address=a_stt).unsafe_offset(c * SGD_MB_WORDS),
+                        FP(unsafe_from_address=a_cf).unsafe_offset(c * SGD_OVR_CF),
                         self.dvp.unsafe_ptr(), Int32(d), Int32(n), self.alpha, self.l1r, Int32(self.penalty), self.tol,
                         Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
-                        gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
-                        FP(unsafe_from_address=a_obj) + c, Int32(0),
+                        gate, IP(unsafe_from_address=a_act).unsafe_offset(c), self.wit.p(), Int32(we), nonce,
+                        FP(unsafe_from_address=a_obj).unsafe_offset(c), Int32(0),
                         grid_dim=1, block_dim=SGD_END_TPB,
                     )
                 we += 1
@@ -2173,7 +2173,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         if n_x > 0:
             fold_x_fill(ctx, self.dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
         if has_sw:
-            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y + n)
+            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y.unsafe_offset(n))
         self.dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         if not one_class and n > 0:
             ctx.enqueue_copy(dst_buf=self.dy, src_ptr=y)
@@ -2225,7 +2225,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         self.dvsc = ctx.enqueue_create_buffer[DType.float32](vscratch(max(ae.n_val, 1)) if ae.es else 1)
         self.dvden = ctx.enqueue_create_buffer[DType.float32](1)
         if ae.es:
-            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y + ae.ord_at)))
+            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y.unsafe_offset(ae.ord_at))))
             _sgd_val_den_once(ctx, wit, FP(unsafe_from_address=Int(self.dy.unsafe_ptr())),
                               FP(unsafe_from_address=Int(self.dsw.unsafe_ptr())),
                               IP(unsafe_from_address=Int(self.dord.unsafe_ptr())), ae, has_sw,
@@ -2279,7 +2279,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         self.t = 1
         self.warm = _sgd_warm_of(ip, n, has_sw)
         # the host target block outlives this step (the caller's words, alive for the whole fit call)
-        self.warm_block = Int(y + self.warm.at) if self.warm.warm else 0
+        self.warm_block = Int(y.unsafe_offset(self.warm.at)) if self.warm.warm else 0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -2307,7 +2307,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
         )
         if self.warm.warm:
             # THE WARM START: problem c's d start weights and its start intercept
-            cx.enqueue_copy(dst_buf=self.dw, src_ptr=FP(unsafe_from_address=self.warm_block) + c * self.d)
+            cx.enqueue_copy(dst_buf=self.dw, src_ptr=FP(unsafe_from_address=self.warm_block).unsafe_offset(c * self.d))
             # (SGDOneClassSVM's start word is its offset_ o: the intercept 1 - o, `_sgd_warm_intercept`)
             var v = ld(FP(unsafe_from_address=self.warm_block), self.problems * self.d + c)
             self.hb0[0] = fs(Float32(1), v) if self.one_class else v
@@ -2335,7 +2335,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
             self.u = self.ae.avg_u0
             if self.warm.warm and self.ae.avg_at != 0:
                 var aw = Int(self.warm_block) - 4 * self.warm.at + 4 * self.ae.avg_at
-                cx.enqueue_copy(dst_buf=self.davg, src_ptr=FP(unsafe_from_address=aw) + c * self.d)
+                cx.enqueue_copy(dst_buf=self.davg, src_ptr=FP(unsafe_from_address=aw).unsafe_offset(c * self.d))
                 var v = ld(FP(unsafe_from_address=aw), self.problems * self.d + c)
                 self.havgb[0] = fs(Float32(1), v) if self.one_class else v
             else:
@@ -2410,7 +2410,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
             var ysk = FP(unsafe_from_address=Int(self.dys.unsafe_ptr()))
             var swk = FP(unsafe_from_address=Int(self.dsw.unsafe_ptr()))
             var idxk = IP(unsafe_from_address=Int(self.didx.unsafe_ptr()))
-            var etp = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())) + 4 * par + 2
+            var etp = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())).unsafe_offset(4 * par).unsafe_offset(2)
             self.dobj.enqueue_fill(Float32(0))
             var start = 0
             if self.arm == SGD_ARM_CHUNK:
@@ -2573,7 +2573,7 @@ struct _SgdMbEpochs[ASKS: Bool](LoopStep, Movable):
             tries += 1
             if tries >= WITNESS_TRIES:
                 self.wit.fail()
-        var flags = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())) + SGD_MB_FLAGS
+        var flags = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())).unsafe_offset(SGD_MB_FLAGS)
         cx.enqueue_function[sgd_flags_crit_kernel](  # small-launch(one word): the epoch loop's stop criterion
             gate, flags, Int32(it), grid_dim=1, block_dim=1,
         )
@@ -3756,7 +3756,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
                     hpt[0] = Int32(s0 + 1)
         ctx.enqueue_copy(dst_buf=self.dlab, src_ptr=y)
         if has_sw:
-            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y + n)
+            ctx.enqueue_copy(dst_buf=self.dsw, src_ptr=y.unsafe_offset(n))
         comptime if SGD_IDN_DEV_FINITE:
             _sgd_finite_device(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n_x, y, n_y)
         ctx.enqueue_copy(dst_buf=self.dci, src_ptr=hci.unsafe_ptr())
@@ -3768,7 +3768,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         ctx.enqueue_copy(dst_buf=self.dstt, src_ptr=hst.unsafe_ptr())
         if warm.warm:
             # the P x d start weights from the host target block (THE WARM START)
-            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y + warm.at)
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y.unsafe_offset(warm.at))
         else:
             self.dw.enqueue_fill(Float32(0))
         self.dq.enqueue_fill(Float32(0))
@@ -3790,7 +3790,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         self.havgb = List[Float32](length=nab, fill=Float32(0))
         if ae.avg:
             if ae.avg_at != 0:
-                ctx.enqueue_copy(dst_buf=self.davg, src_ptr=y + ae.avg_at)
+                ctx.enqueue_copy(dst_buf=self.davg, src_ptr=y.unsafe_offset(ae.avg_at))
                 for c in range(problems):  # small-loop(problems: OvR problems): one start word a class, once a fit
                     var v = ld(y, ae.avg_at + problems * d + c)
                     self.havgb[c] = fs(Float32(1), v) if one_class else v
@@ -3805,7 +3805,7 @@ struct _SgdPsEpochs[ASKS: Bool](LoopStep, Movable):
         self.dvsc = ctx.enqueue_create_buffer[DType.float32](problems * vscratch(max(ae.n_val, 1)) if ae.es else 1)
         self.dvden = ctx.enqueue_create_buffer[DType.float32](1)
         if ae.es:
-            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y + ae.ord_at)))
+            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y.unsafe_offset(ae.ord_at))))
             _sgd_val_den_once(ctx, wit, FP(unsafe_from_address=Int(self.dlab.unsafe_ptr())),
                               FP(unsafe_from_address=Int(self.dsw.unsafe_ptr())),
                               IP(unsafe_from_address=Int(self.dord.unsafe_ptr())), ae, has_sw,
@@ -4675,7 +4675,7 @@ def _kf_solve_kernel_body(g: FP, xty: FP, xm: FP, d: Int32, alphas: FP, na: Int3
     var a = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
     var dd = Int(d)
     if a < Int(na):
-        var r = kf_solve(g, xty, xm, ld(xm, dd), dd, ld(alphas, a), fi != 0, aw + a * dd * dd, w + a * dd)
+        var r = kf_solve(g, xty, xm, ld(xm, dd), dd, ld(alphas, a), fi != 0, aw.unsafe_offset(a * dd * dd), w.unsafe_offset(a * dd))
         st(b, a, r[0])
         st(trust, a, Float32(1) if r[1] else Float32(0))
 
@@ -4702,7 +4702,7 @@ def kf_ff_unit_kernel(x: FP, y: FP, n: Int32, d: Int32, fi: Int32, s: Int32, e: 
 def _kf_ff_solve_kernel_body(d: Int32, fi: Int32, alpha: Float32, sh: FP, sl: FP, bh: FP, bl: FP, fh: FP, fl: FP, tmp: FP,
                        w: FP, b: FP, a: Int32):
     var dd = Int(d)
-    st(b, Int(a), kf_ff_solve(dd, fi != 0, alpha, sh, sl, bh, bl, fh, fl, tmp, w + Int(a) * dd))
+    st(b, Int(a), kf_ff_solve(dd, fi != 0, alpha, sh, sl, bh, bl, fh, fl, tmp, w.unsafe_offset(Int(a) * dd)))
 
 
 def kf_ff_solve_kernel(d: Int32, fi: Int32, alpha: Float32, sh: FP, sl: FP, bh: FP, bl: FP, fh: FP, fl: FP, tmp: FP,
@@ -4717,7 +4717,7 @@ def _kf_pred_kernel_body(x: FP, d: Int32, s: Int32, e: Int32, na: Int32, w: FP, 
     if q < nt * Int(na):
         var a = q // nt
         var r = q - a * nt
-        st(p, a * Int(stride) + r, kf_pred(x, Int(s) + r, Int(d), w + a * Int(d), ld(b, a)))
+        st(p, a * Int(stride) + r, kf_pred(x, Int(s) + r, Int(d), w.unsafe_offset(a * Int(d)), ld(b, a)))
 
 
 def kf_pred_kernel(x: FP, d: Int32, s: Int32, e: Int32, na: Int32, w: FP, b: FP, p: FP, stride: Int32, wf: IP, woff: Int32, nonce: Int32):
@@ -4744,7 +4744,7 @@ def kf_sq_kernel(y: FP, p: FP, s: Int32, e: Int32, na: Int32, stride: Int32, yp:
         var a = t // nb
         var b = t % nb
         var mt = fd(fold_parts(yp, 0, nb), i2f(ei - si))
-        var q = kf_sq_part(y, p + a * Int(stride), si, ei, mt, b)
+        var q = kf_sq_part(y, p.unsafe_offset(a * Int(stride)), si, ei, mt, b)
         st(sp, (2 * a) * nb + b, q[0])
         st(sp, (2 * a + 1) * nb + b, q[1])
     witness_end(wf, woff, nonce)
@@ -4902,7 +4902,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
             elif fold_fast_gram:
                 var pxm = FP(unsafe_from_address=Int(dxm.unsafe_ptr()))
                 fast_gram_into(ctx, FP(unsafe_from_address=Int(dx.unsafe_ptr())), FP(unsafe_from_address=Int(dy.unsafe_ptr())),
-                               Int(s), Int(e) - Int(s), d, 1, fi != 0, pxm, pxm + d,
+                               Int(s), Int(e) - Int(s), d, 1, fi != 0, pxm, pxm.unsafe_offset(d),
                                FP(unsafe_from_address=Int(dg.unsafe_ptr())), FP(unsafe_from_address=Int(dxty.unsafe_ptr())))
             else:
                 ctx.enqueue_function[kf_means_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), s, e, Int32(fi),
@@ -5201,18 +5201,18 @@ def _rs_count_kernel_body(keys: IP, src: IP, n: Int32, shift: Int32, btot: IP, n
     var cnt = stack_allocation[RS_D * RS_NT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var tid = Int(thread_idx.x)
     for d in range(RS_D):
-        cnt[d * RS_NT + tid] = Int32(0)
+        cnt[unsafe_offset=d * RS_NT + tid] = Int32(0)
     var lo0 = Int(block_idx.x) * RS_TILE + tid * RS_IPT
     for u in range(RS_IPT):
         var i = lo0 + u
         if i < Int(n):
             var d = _rdig(keys, Int(src.unsafe_load(i)), Int(shift))
-            cnt[d * RS_NT + tid] = cnt[d * RS_NT + tid] + 1
+            cnt[unsafe_offset=d * RS_NT + tid] = cnt[unsafe_offset=d * RS_NT + tid] + 1
     barrier()
     if tid < RS_D:
         var c = Int32(0)
         for t in range(RS_NT):
-            c += cnt[tid * RS_NT + t]
+            c += cnt[unsafe_offset=tid * RS_NT + t]
         btot.unsafe_store(tid * Int(nb) + Int(block_idx.x), c)
 
 
@@ -5257,34 +5257,34 @@ def _rs_scatter_kernel_body(keys: IP, src: IP, dst: IP, n: Int32, shift: Int32, 
     var cnt = stack_allocation[RS_D * RS_NT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var part = stack_allocation[RS_NT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     for d in range(RS_D):
-        cnt[d * RS_NT + tid] = Int32(0)
+        cnt[unsafe_offset=d * RS_NT + tid] = Int32(0)
     var lo0 = Int(block_idx.x) * RS_TILE + tid * RS_IPT
     for u in range(RS_IPT):
         var i = lo0 + u
         if i < Int(n):
             var d = _rdig(keys, Int(src.unsafe_load(i)), Int(shift))
-            cnt[d * RS_NT + tid] = cnt[d * RS_NT + tid] + 1
+            cnt[unsafe_offset=d * RS_NT + tid] = cnt[unsafe_offset=d * RS_NT + tid] + 1
     barrier()
     # exclusive scan of cnt (digit-major, thread-minor) within the block:
     # thread t owns the RS_D consecutive entries [t * RS_D, t * RS_D + RS_D)
     var own = SIMD[DType.int32, RS_D]()
     var s = Int32(0)
     comptime for q in range(RS_D):
-        own[q] = cnt[tid * RS_D + q]
+        own[q] = cnt[unsafe_offset=tid * RS_D + q]
         s += own[q]
-    part[tid] = s
+    part[unsafe_offset=tid] = s
     barrier()
     var off = 1
     while off < RS_NT:
-        var v = part[tid] + (part[tid - off] if tid >= off else Int32(0))
+        var v = part[unsafe_offset=tid] + (part[unsafe_offset=tid - off] if tid >= off else Int32(0))
         barrier()
-        part[tid] = v
+        part[unsafe_offset=tid] = v
         barrier()
         off *= 2
-    var base = part[tid] - s
+    var base = part[unsafe_offset=tid] - s
     barrier()
     comptime for q in range(RS_D):
-        cnt[tid * RS_D + q] = base
+        cnt[unsafe_offset=tid * RS_D + q] = base
         base += own[q]
     barrier()
     # the block's in-tile offset of (digit d, thread t) is cnt[d * RS_NT + t]
@@ -5295,7 +5295,7 @@ def _rs_scatter_kernel_body(keys: IP, src: IP, dst: IP, n: Int32, shift: Int32, 
         if i < nn:
             var r = src.unsafe_load(i)
             var d = _rdig(keys, Int(r), Int(shift))
-            var at = btot.unsafe_load(d * Int(nb) + Int(block_idx.x)) + (cnt[d * RS_NT + tid] - cnt[d * RS_NT]) + run[d]
+            var at = btot.unsafe_load(d * Int(nb) + Int(block_idx.x)) + (cnt[unsafe_offset=d * RS_NT + tid] - cnt[unsafe_offset=d * RS_NT]) + run[d]
             dst.unsafe_store(Int(at), r)
             run[d] += 1
 
@@ -5312,12 +5312,12 @@ def _iso_kept_count_kernel_body(y: FP, n: Int32, has_w: Int32, bcnt: IP):
     var tid = Int(thread_idx.x)
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    sh[tid] = Int32(1) if (j < nn and _iso_kept(y, nn, Int(has_w), j)) else Int32(0)
+    sh[unsafe_offset=tid] = Int32(1) if (j < nn and _iso_kept(y, nn, Int(has_w), j)) else Int32(0)
     barrier()
     if tid == 0:
         var c = Int32(0)
         for u in range(XG_TPB):
-            c += sh[u]
+            c += sh[unsafe_offset=u]
         bcnt.unsafe_store(Int(block_idx.x), c)
 
 
@@ -5331,7 +5331,7 @@ def _iso_gather_kernel_body(x: FP, y: FP, n: Int32, has_w: Int32, perm: IP, fw: 
     var j = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
     var nn = Int(n)
     if j < Int(nkp.unsafe_load(0)):
-        iso_gather_one(j, x, y, nn, has_w != 0, perm, fw + 3 * nn, fw + 4 * nn, fw + 5 * nn)
+        iso_gather_one(j, x, y, nn, has_w != 0, perm, fw.unsafe_offset(3 * nn), fw.unsafe_offset(4 * nn), fw.unsafe_offset(5 * nn))
 
 
 def iso_gather_kernel(x: FP, y: FP, n: Int32, has_w: Int32, perm: IP, fw: FP, nkp: IP, wf: IP, woff: Int32, nonce: Int32):
@@ -5364,12 +5364,12 @@ def _iso_flag_count_kernel_body(fw: FP, n: Int32, bcnt: IP, nkp: IP):
     var tid = Int(thread_idx.x)
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    sh[tid] = Int32(_iso_changed(fw + 3 * nn, j, Int(nkp.unsafe_load(0))))
+    sh[unsafe_offset=tid] = Int32(_iso_changed(fw.unsafe_offset(3 * nn), j, Int(nkp.unsafe_load(0))))
     barrier()
     if tid == 0:
         var c = Int32(0)
         for u in range(XG_TPB):
-            c += sh[u]
+            c += sh[unsafe_offset=u]
         bcnt.unsafe_store(Int(block_idx.x), c)
 
 
@@ -5383,13 +5383,13 @@ def _iso_flag_write_kernel_body(fw: FP, n: Int32, bcnt: IP, cand: IP, nkp: IP):
     var tid = Int(thread_idx.x)
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    var f = _iso_changed(fw + 3 * nn, j, Int(nkp.unsafe_load(0)))
-    sh[tid] = Int32(f)
+    var f = _iso_changed(fw.unsafe_offset(3 * nn), j, Int(nkp.unsafe_load(0)))
+    sh[unsafe_offset=tid] = Int32(f)
     barrier()
     if f != 0:
         var r = Int32(0)
         for u in range(tid):
-            r += sh[u]
+            r += sh[unsafe_offset=u]
         cand.unsafe_store(Int(bcnt.unsafe_load(Int(block_idx.x)) + r), Int32(j))
 
 
@@ -5418,7 +5418,7 @@ def _iso_next_kernel_body(fw: FP, n: Int32, cand: IP, ncp: IP, nkp: IP, nxt: IP,
     var k = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
     var nn = Int(n)
     var nodes = _iso_nodes(ncp, nkp)
-    var xs = fw + 3 * nn
+    var xs = fw.unsafe_offset(3 * nn)
     if k < nodes:
         var xk = xs.unsafe_load(_iso_node_row(cand, k))
         var lo = k + 1
@@ -5473,12 +5473,12 @@ def _iso_mark_count_kernel_body(ncp: IP, nkp: IP, mk: IP, bcnt: IP):
     var tid = Int(thread_idx.x)
     var k = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    sh[tid] = Int32(1) if (k < _iso_nodes(ncp, nkp) and mk.unsafe_load(k) != 0) else Int32(0)
+    sh[unsafe_offset=tid] = Int32(1) if (k < _iso_nodes(ncp, nkp) and mk.unsafe_load(k) != 0) else Int32(0)
     barrier()
     if tid == 0:
         var c = Int32(0)
         for u in range(XG_TPB):
-            c += sh[u]
+            c += sh[unsafe_offset=u]
         bcnt.unsafe_store(Int(block_idx.x), c)
 
 
@@ -5496,13 +5496,13 @@ def _iso_starts_kernel_body(n: Int32, cand: IP, ncp: IP, nkp: IP, mk: IP, bcnt: 
     var k = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var f = 1 if (k < _iso_nodes(ncp, nkp) and mk.unsafe_load(k) != 0) else 0
-    sh[tid] = Int32(f)
+    sh[unsafe_offset=tid] = Int32(f)
     barrier()
-    var starts = iw + nn
+    var starts = iw.unsafe_offset(nn)
     if f != 0:
         var r = Int32(0)
         for u in range(tid):
-            r += sh[u]
+            r += sh[unsafe_offset=u]
         starts.unsafe_store(Int(bcnt.unsafe_load(Int(block_idx.x)) + r), Int32(_iso_node_row(cand, k)))
     if k == 0:
         var m = bcnt.unsafe_load(Int(nb))
@@ -5529,7 +5529,7 @@ def _iso_group_kernel_body(fw: FP, n: Int32, iw: IP, mslot: IP):
     var g = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
     var nn = Int(n)
     if g < Int(mslot.unsafe_load(0)):
-        iso_group(g, fw + 3 * nn, fw + 4 * nn, fw + 5 * nn, iw + nn, fw, nn)
+        iso_group(g, fw.unsafe_offset(3 * nn), fw.unsafe_offset(4 * nn), fw.unsafe_offset(5 * nn), iw.unsafe_offset(nn), fw, nn)
 
 
 def iso_group_kernel(fw: FP, n: Int32, iw: IP, mslot: IP, wf: IP, woff: Int32, nonce: Int32):
@@ -5566,12 +5566,12 @@ def iso_pools_count_kernel(n: Int32, inc: Int32, fw: FP, iw: IP, bcnt: IP, wf: I
     var tid = Int(thread_idx.x)
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    sh[tid] = _iso_pools_mark(Int(n), inc != 0, fw, iw, j)
+    sh[unsafe_offset=tid] = _iso_pools_mark(Int(n), inc != 0, fw, iw, j)
     barrier()
     if tid == 0:
         var c = Int32(0)
         for u in range(XG_TPB):
-            c += sh[u]
+            c += sh[unsafe_offset=u]
         bcnt.unsafe_store(Int(block_idx.x), c)
     witness_end(wf, woff, nonce)
 
@@ -5585,15 +5585,15 @@ def iso_pools_write_kernel(n: Int32, inc: Int32, fw: FP, iw: IP, bcnt: IP, nb: I
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var mark = _iso_pools_mark(nn, inc != 0, fw, iw, j)
-    sh[tid] = mark
+    sh[unsafe_offset=tid] = mark
     barrier()
     if mark != 0:
         var at = Int(bcnt.unsafe_load(Int(block_idx.x)))
         for u in range(tid):
-            at += Int(sh[u])
+            at += Int(sh[unsafe_offset=u])
         iso_pool_store(at, j, nn, iso_pool_weight(j, nn, inc != 0, fw, iw), res)
     if j == 0:
-        res.bitcast[Int32]().unsafe_store(3 * nn, bcnt.unsafe_load(Int(nb)))
+        res.unsafe_bitcast[Int32]().unsafe_store(3 * nn, bcnt.unsafe_load(Int(nb)))
     witness_end(wf, woff, nonce)
 
 
@@ -5711,12 +5711,12 @@ def _iso_keep_count_kernel_body(n: Int32, fw: FP, mslot: IP, bcnt: IP):
     var tid = Int(thread_idx.x)
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
-    sh[tid] = Int32(_iso_keep_flag(Int(n), fw, _iso_m(mslot), j))
+    sh[unsafe_offset=tid] = Int32(_iso_keep_flag(Int(n), fw, _iso_m(mslot), j))
     barrier()
     if tid == 0:
         var c = Int32(0)
         for u in range(XG_TPB):
-            c += sh[u]
+            c += sh[unsafe_offset=u]
         bcnt.unsafe_store(Int(block_idx.x), c)
 
 
@@ -5734,12 +5734,12 @@ def _iso_keep_write_kernel_body(n: Int32, fw: FP, mslot: IP, bcnt: IP, nbk: Int3
     var j = Int(block_idx.x) * XG_TPB + tid
     var sh = stack_allocation[XG_TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     var f = _iso_keep_flag(nn, fw, m, j)
-    sh[tid] = Int32(f)
+    sh[unsafe_offset=tid] = Int32(f)
     barrier()
     if f != 0:
         var r = Int32(0)
         for u in range(tid):
-            r += sh[u]
+            r += sh[unsafe_offset=u]
         var at = Int(bcnt.unsafe_load(Int(block_idx.x)) + r)
         st(res, 3 + at, ld(fw, j))
         st(res, 3 + nn + at, ld(fw, nn + j))
@@ -6462,7 +6462,7 @@ def fit_device(
                 # lars_fit's fw: xm 0 | G d | xty d + d*d | prev = 2d + d*d
                 # holds the y mean (lars_fit zeroes it)
                 var xty_o = d + d * d
-                fast_gram_into(ctx, px, py, 0, n, d, 1, hip[1] != 0, pfw, pfw + (xty_o + d), pfw + d, pfw + xty_o)
+                fast_gram_into(ctx, px, py, 0, n, d, 1, hip[1] != 0, pfw, pfw.unsafe_offset(xty_o + d), pfw.unsafe_offset(d), pfw.unsafe_offset(xty_o))
             elif kstats:
                 # BayesianRidge on main's grid driver: xm at 0, G at d, X'y at
                 # d + d*d; the y mean parked at the `old` offset (3d + 2d^2),
@@ -6472,7 +6472,7 @@ def fit_device(
                 var pfw = FP(unsafe_from_address=Int(dfw.unsafe_ptr()))
                 var px = FP(unsafe_from_address=Int(dx.unsafe_ptr()))
                 var py = FP(unsafe_from_address=Int(dy.unsafe_ptr()))
-                fast_gram_into(ctx, px, py, 0, n, d, 1, hip[1] != 0, pfw, pfw + (3 * d + 2 * d * d), pfw + d, pfw + (d + d * d))
+                fast_gram_into(ctx, px, py, 0, n, d, 1, hip[1] != 0, pfw, pfw.unsafe_offset(3 * d + 2 * d * d), pfw.unsafe_offset(d), pfw.unsafe_offset(d + d * d))
         if lars_pre:
             # the blocked moments (lane/lars-grid-gram): the fw words (xm 0, G d, X'y
             # d + d*d, y's mean parked in prev = 2d + d*d) by the blocked
@@ -6484,10 +6484,10 @@ def fit_device(
             var ym_o = 2 * d + d * d
             if hip[1] != 0:
                 bm_column_mean(ctx, pfw, px, n, d)
-                bm_column_mean(ctx, pfw + ym_o, py, n, 1)
+                bm_column_mean(ctx, pfw.unsafe_offset(ym_o), py, n, 1)
             var leaf = contract_leaf_size(n)
-            bm_centered_gram_panels(ctx, pfw + d, px, pfw, n, d, leaf)
-            bm_centered_cross_panels(ctx, pfw + (d + d * d), px, pfw, py, pfw + ym_o, n, d, leaf)
+            bm_centered_gram_panels(ctx, pfw.unsafe_offset(d), px, pfw, n, d, leaf)
+            bm_centered_cross_panels(ctx, pfw.unsafe_offset(d + d * d), px, pfw, py, pfw.unsafe_offset(ym_o), n, d, leaf)
         elif kstats:
             pass
         elif grid_gram and bayes_like:
@@ -7393,7 +7393,7 @@ def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, 
         grid_dim=(n * k + 127) // 128, block_dim=128,
     )
     ctx.enqueue_function[hits_part_kernel](
-        ds.unsafe_ptr(), dtruth.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(k), Int32(strict), Int32(below),
+        ds.unsafe_ptr(), dtruth.unsafe_ptr().unsafe_bitcast[Int32](), Int32(n), Int32(k), Int32(strict), Int32(below),
         Int32(above), Int32(nb), dcounts.unsafe_ptr(), grid_dim=_ps_blocks(nb), block_dim=PS_TPB,
     )
     ctx.enqueue_function[hits_sum_kernel](dcounts.unsafe_ptr(), Int32(nb), dtotal.unsafe_ptr(), grid_dim=1,
@@ -7482,7 +7482,7 @@ def coded_xty_device(x: FP, codes: Int, n: Int, d: Int, cols: Int, shift: Int, r
         fold_x_fill(ctx, dx, Int(x), n * d)
         fold_x_fill(ctx, dcodes, codes, n)
     ctx.enqueue_function[coded_xty_part_kernel](
-        dx.unsafe_ptr(), dcodes.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(d), Int32(shift), Int32(nb),
+        dx.unsafe_ptr(), dcodes.unsafe_ptr().unsafe_bitcast[Int32](), Int32(n), Int32(d), Int32(shift), Int32(nb),
         Int32(cells), dparts.unsafe_ptr(), grid_dim=_ps_blocks(cells * nb), block_dim=PS_TPB,
     )
     ctx.enqueue_function[path_fold_kernel](

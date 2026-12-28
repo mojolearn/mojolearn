@@ -13,7 +13,7 @@ from core.split_unit_names import SPLIT_UNIT_IMAGE
 
 def seam_ndi_ranked[DEVICE: Bool, P: AnyType](src: Int, program: P, single: Bool, dst: Int, lent: Bool = False) raises:
     comptime assert DEVICE != MEMBER_ROUTE_COLUMN_HOST, "the image unit answers on this library's column"
-    var addresses: List[Int] = [src, Int(UnsafePointer(to=program)), dst]
+    var addresses: List[Int] = [src, Int(Pointer(to=program)), dst]
     var ints: List[Int] = [1 if single else 0, 1 if lent else 0]
     _ = split_unit_seam(SPLIT_UNIT_IMAGE, SEAM_NDI_RANKED, addresses, ints^)
     _ = program  # read through its address by the call above

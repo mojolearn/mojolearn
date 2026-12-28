@@ -80,20 +80,20 @@ def object_most(x: NdiU64Ptr, n: Int, chunk: Int, top: ImgI32Ptr):
     """The largest label of a chunk of the elements into top[0]."""
     var most = 0
     for t in range(chunk * OBJECT_CHUNK, min((chunk + 1) * OBJECT_CHUNK, n)):  # native data loop (one chunk)
-        most = max(most, object_label(x[t]))
+        most = max(most, object_label(x[unsafe_offset=t]))
     _ = Atomic.max(top, Int32(most))
 
 
 @always_inline
 def object_corners(x: NdiU64Ptr, g: ImgI32Ptr, rank: Int, m: Int, low: ImgI32Ptr, high: ImgI32Ptr, t: Int):
     """Element t's position into the box of its label, 1 .. m. `g`: the array's lengths, then its steps."""
-    var l = object_label(x[t]) - 1
+    var l = object_label(x[unsafe_offset=t]) - 1
     if l < 0 or l >= m:
         return
     for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        var c = Int32((t // Int(g[rank + a])) % Int(g[a]))
-        _ = Atomic.min(low + l * rank + a, c)
-        _ = Atomic.max(high + l * rank + a, c)
+        var c = Int32((t // Int(g[unsafe_offset=rank + a])) % Int(g[unsafe_offset=a]))
+        _ = Atomic.min(low.unsafe_offset(l * rank).unsafe_offset(a), c)
+        _ = Atomic.max(high.unsafe_offset(l * rank).unsafe_offset(a), c)
 
 
 @always_inline

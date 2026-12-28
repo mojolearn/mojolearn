@@ -325,15 +325,15 @@ def _enqueue_fit_block(
     var s_x = state.x.create_sub_buffer[DType.float32](0, max(1, n))
     var s_x0 = x0.create_sub_buffer[DType.float32](0, max(1, n))
     if n > 0:
-        ctx.enqueue_copy(dst_ptr=fp + f_off, src_buf=s_tx)
-        ctx.enqueue_copy(dst_ptr=fp + f_off + n, src_buf=s_x)
-        ctx.enqueue_copy(dst_ptr=fp + f_off + 2 * n, src_buf=s_x0)
+        ctx.enqueue_copy(dst_ptr=fp.unsafe_offset(f_off), src_buf=s_tx)
+        ctx.enqueue_copy(dst_ptr=fp.unsafe_offset(f_off).unsafe_offset(n), src_buf=s_x)
+        ctx.enqueue_copy(dst_ptr=fp.unsafe_offset(f_off).unsafe_offset(2 * n), src_buf=s_x0)
     var s_fx = state.fst.create_sub_buffer[DType.float32](F_FX * bs, bs)
     var s_ni = state.ist.create_sub_buffer[DType.int32](I_NITER * bs, bs)
     var s_rc = state.ist.create_sub_buffer[DType.int32](I_RETCODE * bs, bs)
-    ctx.enqueue_copy(dst_ptr=fp + f_off + 3 * n, src_buf=s_fx)
-    ctx.enqueue_copy(dst_ptr=ip + row * 2 * bs, src_buf=s_ni)
-    ctx.enqueue_copy(dst_ptr=ip + row * 2 * bs + bs, src_buf=s_rc)
+    ctx.enqueue_copy(dst_ptr=fp.unsafe_offset(f_off).unsafe_offset(3 * n), src_buf=s_fx)
+    ctx.enqueue_copy(dst_ptr=ip.unsafe_offset(row * 2 * bs), src_buf=s_ni)
+    ctx.enqueue_copy(dst_ptr=ip.unsafe_offset(row * 2 * bs).unsafe_offset(bs), src_buf=s_rc)
     ctx.synchronize()
     _ = s_tx^
     _ = s_x^

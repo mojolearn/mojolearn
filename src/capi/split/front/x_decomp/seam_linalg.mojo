@@ -47,7 +47,7 @@ def _call_of(address: Int) -> NativeDescriptorCall:
     """The thin C function at `address` (the linalg unit's answer) as a NativeDescriptorCall (core/split_unit.mojo
     `_entry_of`'s form)."""
     var word = address
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 
@@ -58,11 +58,11 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     if which < 0 or which >= LINALG_ENTRY_COUNT:
         raise Error("RuntimeError: mojolearn core: no linalg entry table " + String(which))
     var slot = _ENTRIES.get_or_create_ptr()
-    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (SPLIT_SECTION * LINALG_ENTRY_COUNT + which)
+    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()).unsafe_offset(SPLIT_SECTION * LINALG_ENTRY_COUNT + which)
     var found = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if found == 0:
         var address = 0
-        var addresses: List[Int] = [Int(UnsafePointer(to=address))]
+        var addresses: List[Int] = [Int(Pointer(to=address))]
         var ints: List[Int] = [which]
         _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_ENTRY, addresses, ints^)
         found = address
@@ -78,13 +78,13 @@ def _word(which: Int) raises -> Int:
     if which < 0 or which >= LINALG_WORD_COUNT:
         raise Error("RuntimeError: mojolearn core: no linalg capability word " + String(which))
     var slot = _ENTRIES.get_or_create_ptr()
-    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (
+    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTIONS * LINALG_ENTRY_COUNT + SPLIT_SECTION * LINALG_WORD_COUNT + which)
     var kept = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if kept != 0:
         return kept >> 1
     var value = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=value))]
+    var addresses: List[Int] = [Int(Pointer(to=value))]
     var ints: List[Int] = [which]
     _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_WORD, addresses, ints^)
     var answer = value
@@ -138,7 +138,7 @@ def seam_pca_randomized_fit_host(
     finite_word: Int, normalizer: Int,
 ) raises -> Float64:
     var noise = Float64(0.0)
-    var addresses: List[Int] = [Int(UnsafePointer(to=noise))]
+    var addresses: List[Int] = [Int(Pointer(to=noise))]
     var ints: List[Int] = [x, components_out, mean_out, variance_out, ratio_out, singular_out, rows, cols, components,
                            oversamples, iterations, 1 if auto_iterations else 0, seed, finite_word, normalizer]
     _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_PCA_RANDOMIZED_HOST, addresses, ints^)
@@ -152,7 +152,7 @@ def seam_pca_randomized_fit_device(
     finite_word: Int, x_dev: Int, normalizer: Int,
 ) raises -> Float64:
     var noise = Float64(0.0)
-    var addresses: List[Int] = [Int(UnsafePointer(to=noise))]
+    var addresses: List[Int] = [Int(Pointer(to=noise))]
     var ints: List[Int] = [x, components_out, mean_out, variance_out, ratio_out, singular_out, rows, cols, components,
                            oversamples, iterations, 1 if auto_iterations else 0, seed, finite_word, x_dev,
                            normalizer]

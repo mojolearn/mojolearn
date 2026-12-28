@@ -6,8 +6,8 @@ index 63b45a18e8..c10ab0a82d 100644
          csh_read_body(i, x, p, mean, params, k_count, which, base_t, u_count, hazard, times, nt, rel, dst, m)
          return
      for k in range(k_count):  # causes, ascending: each the one-cause body into its own block
--        csh_read_body(i, x, p, mean, params, k_count, k, base_t, u_count, hazard, times, nt, rel, dst + k * nt * m,
-+        csh_read_body(i, x, p, mean, params, k_count, k_count - 1 - k, base_t, u_count, hazard, times, nt, rel, dst + k * nt * m,  # SABOTAGE (fv-survx-check-csh-all)
+-        csh_read_body(i, x, p, mean, params, k_count, k, base_t, u_count, hazard, times, nt, rel, dst.unsafe_offset(k * nt * m),
++        csh_read_body(i, x, p, mean, params, k_count, k_count - 1 - k, base_t, u_count, hazard, times, nt, rel, dst.unsafe_offset(k * nt * m),  # SABOTAGE (fv-survx-check-csh-all)
                        m)
  
  

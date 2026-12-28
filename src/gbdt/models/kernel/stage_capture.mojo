@@ -37,8 +37,8 @@ def stage_capture_kernel(
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
         for k in range(d):
-            var value = cursor[k * n + r]
+            var value = cursor[unsafe_offset=k * n + r]
             var base = k * (n * s) + r * s + first
             for j in range(count):
-                stage[base + j] = value
+                stage[unsafe_offset=base + j] = value
         r += stride

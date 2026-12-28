@@ -49,7 +49,7 @@ def _grid(total: Int) -> Int:
 
 def _ix(mut buf: DeviceBuffer[DType.int64]) -> IXP:
     """An int64 device buffer as the bodies' Int words."""
-    return buf.unsafe_ptr().bitcast[Int]().unsafe_origin_cast[MutAnyOrigin]()
+    return buf.unsafe_ptr().unsafe_bitcast[Int]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 # ================================================================ kernels
@@ -68,15 +68,15 @@ def k_tl_keys(base: WP64, c: Int32, id_col: Int32, cv_id: WP64, kept: IP32, n: I
     if i >= Int(total):
         return
     if i < Int(n):
-        keys[i] = base[i * Int(c) + Int(id_col)]
+        keys[unsafe_offset=i] = base[unsafe_offset=i * Int(c) + Int(id_col)]
     else:
-        keys[i] = cv_id[Int(kept[i - Int(n)])]
+        keys[unsafe_offset=i] = cv_id[unsafe_offset=Int(kept[unsafe_offset=i - Int(n)])]
 
 
 def k_tl_starts(base: WP64, c: Int32, start_col: Int32, dst: WP64, n: Int32):
     var i = _tid()
     if i < Int(n):
-        dst[i] = base[i * Int(c) + Int(start_col)]
+        dst[unsafe_offset=i] = base[unsafe_offset=i * Int(c) + Int(start_col)]
 
 
 def k_tl_changes(shifted: WP64, kept: IP32, codes: IP32, n: Int32, ctimes: WP64, ccodes: IP32, kept_ix: IXP,
@@ -84,16 +84,16 @@ def k_tl_changes(shifted: WP64, kept: IP32, codes: IP32, n: Int32, ctimes: WP64,
     """Kept change r's delayed time, subject code and row (the bodies' Int words)."""
     var r = _tid()
     if r < Int(mk):
-        var row = Int(kept[r])
-        ctimes[r] = shifted[row]
-        ccodes[r] = codes[Int(n) + r]
-        kept_ix[r] = row
+        var row = Int(kept[unsafe_offset=r])
+        ctimes[unsafe_offset=r] = shifted[unsafe_offset=row]
+        ccodes[unsafe_offset=r] = codes[unsafe_offset=Int(n) + r]
+        kept_ix[unsafe_offset=r] = row
 
 
 def k_tl_widen(src: U32P, dst: IXP, n: Int32):
     var i = _tid()
     if i < Int(n):
-        dst[i] = Int(src[i])
+        dst[unsafe_offset=i] = Int(src[unsafe_offset=i])
 
 
 def k_tl_ranges(order: IXP, codes: IP32, ranges: IXP, n: Int32):
@@ -109,13 +109,13 @@ def k_tl_count(bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base
         return
     var rows = timeline_subject_rows(s, bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col), Int(stop_col),
                                      cv_values, Int(q), cumulative != 0)
-    counts[s] = Int32(rows)
-    excl[s] = Int32(rows)
+    counts[unsafe_offset=s] = Int32(rows)
+    excl[unsafe_offset=s] = Int32(rows)
 
 
 def k_tl_total(counts: IP32, excl: IP32, k: Int32, total: IP32):
     if _tid() == 0:
-        total[0] = excl[Int(k) - 1] + counts[Int(k) - 1]
+        total[unsafe_offset=0] = excl[unsafe_offset=Int(k) - 1] + counts[unsafe_offset=Int(k) - 1]
 
 
 def k_tl_fill(offsets: IP32, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base: WP64, c: Int32,
@@ -125,9 +125,9 @@ def k_tl_fill(offsets: IP32, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, 
     if s >= Int(k):
         return
     var qq = Int(q)
-    timeline_subject_fill(s, Int(offsets[s]), bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col),
+    timeline_subject_fill(s, Int(offsets[unsafe_offset=s]), bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col),
                           Int(stop_col), Int(event_col), cv_values, qq, cumulative != 0, obp, ocp, oep,
-                          current + s * qq)
+                          current.unsafe_offset(s * qq))
 
 
 # ================================================================ the call

@@ -58,9 +58,9 @@ def robust_unit_refuse(unit: Bool, lo: Float64, hi: Float64) raises:
 
 def robust_fill_fractions(dst: _F32P, lo: Float64, hi: Float64):
     """The three fractions stage 2 reads: q_min/100, the median, q_max/100."""
-    dst[0] = Float32(lo / 100.0)
-    dst[1] = 0.5
-    dst[2] = Float32(hi / 100.0)
+    dst[unsafe_offset=0] = Float32(lo / 100.0)
+    dst[unsafe_offset=1] = 0.5
+    dst[unsafe_offset=2] = Float32(hi / 100.0)
 
 
 @fieldwise_init

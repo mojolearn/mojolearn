@@ -6,4 +6,4 @@
 -        var total = sf64_exp(sf64_sub(SF64_ZERO, best))
 +        var total = SF64_ZERO  # SABOTAGE w707b-oob-last-class-dropped: the last class left out of the softmax (one body, both columns)
          for k in range(dim):
-             total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[k]), best)))
+             total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[unsafe_offset=k]), best)))

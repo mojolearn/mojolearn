@@ -77,24 +77,24 @@ def kept_words(s: List[Float64], n: Int, where: String, prefix: String) raises -
 
 def quasi_strategy_run(operation: Int, call: SearchCall) raises:
     """bfgs_new and sr1_new."""
-    var form = call.q[84]
+    var form = call.q[unsafe_offset=84]
     var matrix = List[Float64]()
     var order = 0
     if form == 2:
-        order = call.q[87]
-        matrix = f5_lent[DType.float64](call.a[3], call.q[86])
+        order = call.q[unsafe_offset=87]
+        matrix = f5_lent[DType.float64](call.a[unsafe_offset=3], call.q[unsafe_offset=86])
         if order < 1 or order * order != len(matrix):
             raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: it must be "
                         + "square, got " + String(len(matrix)) + " numbers in rows of " + String(order))
     var s = List[Float64](length=QY_HEAD, fill=0.0)
     s[QY_KIND] = 1.0 if operation == QUASI_NEW_FIRST else 2.0
-    s[QY_DAMP] = Float64(call.q[88]) if operation == QUASI_NEW_FIRST else 0.0
+    s[QY_DAMP] = Float64(call.q[unsafe_offset=88]) if operation == QUASI_NEW_FIRST else 0.0
     # (the flag is written as the float 1.0's bits: a test against 0, never a number read)
     s[QY_CURVED] = 1.0 if operation == QUASI_NEW_FIRST and fn_given(call.q, 89) else 0.0
-    s[QY_LEAST] = call.f[1]
-    s[QY_DENOMINATOR] = call.f[2]
+    s[QY_LEAST] = call.f[unsafe_offset=1]
+    s[QY_DENOMINATOR] = call.f[unsafe_offset=2]
     s[QY_FORM] = Float64(form)
-    s[QY_SCALE] = call.f[0]
+    s[QY_SCALE] = call.f[unsafe_offset=0]
     s[QY_ORDER] = Float64(order)
     s.extend(matrix^)
     var fields = List[ResultArray]()

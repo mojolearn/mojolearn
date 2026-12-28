@@ -47,9 +47,9 @@ def wgrad_blocked[E: Exec](
         while n0 < N:
             var nc = min(Nc, N - n0)
             var a = Args()
-            a.p0 = A + m0 * sam
-            a.p1 = B + n0 * sbn
-            a.p2 = C + m0 * ldc + n0
+            a.p0 = A.unsafe_offset(m0 * sam)
+            a.p1 = B.unsafe_offset(n0 * sbn)
+            a.p2 = C.unsafe_offset(m0 * ldc).unsafe_offset(n0)
             a.p3 = scratch
             a.i0 = mc
             a.i1 = nc

@@ -12,5 +12,5 @@ index 04caffd268..e3deb9200d 100644
 +    for t in range(hi - lo):
 +        var s = hi - 1 - t
          if mode == GF_EDGE:
-             fold.push(ftz(h[Int(q[eid_base + s]) * f_count + f]))
+             fold.push(ftz(h[unsafe_offset=Int(q[unsafe_offset=eid_base + s]) * f_count + f]))
              continue

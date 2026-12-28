@@ -2,11 +2,11 @@ diff --git a/interpolate/spline_solve_cells.mojo b/interpolate/spline_solve_cell
 --- a/interpolate/spline_solve_cells.mojo
 +++ b/interpolate/spline_solve_cells.mojo
 @@ -237,7 +237,7 @@
-     var row = w + a.i2 + col * (a.i10 + taken)
-     var sum = row[v]
+     var row = w.unsafe_offset(a.i2).unsafe_offset(col * (a.i10 + taken))
+     var sum = row[unsafe_offset=v]
      for e in range(taken):  # the unknowns taken out
--        sum = dsub(sum, dmul(row[a.i10 + e], y[v * taken + e]))
-+        sum = dadd(sum, dmul(row[a.i10 + e], y[v * taken + e]))  # SABOTAGE (w764a-circle-open): their part added
-     w[a.i3 + u] = dcanon(dadd(held, sum))
+-        sum = dsub(sum, dmul(row[unsafe_offset=a.i10 + e], y[unsafe_offset=v * taken + e]))
++        sum = dadd(sum, dmul(row[unsafe_offset=a.i10 + e], y[unsafe_offset=v * taken + e]))  # SABOTAGE (w764a-circle-open): their part added
+     w[unsafe_offset=a.i3 + u] = dcanon(dadd(held, sum))
 
 

@@ -77,12 +77,12 @@ def bm_leaf_colsum_kernel(part: BmPtr, x: BmPtr, n_in: Int32, d_in: Int32, leaf_
             while r < r1:
                 acc = bm_add(acc, x.unsafe_load(r * d + j))
                 r += chains
-        sh[t] = acc
+        sh[unsafe_offset=t] = acc
         barrier()
         if t < d:
-            var tot = sh[t]
+            var tot = sh[unsafe_offset=t]
             for q in range(1, chains):
-                tot = bm_add(tot, sh[q * d + t])
+                tot = bm_add(tot, sh[unsafe_offset=q * d + t])
             part.unsafe_store(k * d + t, tot)
     else:
         var j = t
@@ -134,27 +134,27 @@ def bm_leaf_gram_kernel(
             while r < r1:
                 acc = bm_add(acc, x.unsafe_load(r * d + col))
                 r += BM_GRAM_MEAN_CHAINS
-        sums[t] = acc
+        sums[unsafe_offset=t] = acc
         barrier()
         if t < W:
-            var tot = sums[t]
+            var tot = sums[unsafe_offset=t]
             for q in range(1, BM_GRAM_MEAN_CHAINS):
-                tot = bm_add(tot, sums[q * W + t])
+                tot = bm_add(tot, sums[unsafe_offset=q * W + t])
             var mean = bm_div(tot, Float32(r1 - r0))
             if t < BM_TILE:
-                ci[t] = mean
+                ci[unsafe_offset=t] = mean
             else:
-                cj[t - BM_TILE] = mean
+                cj[unsafe_offset=t - BM_TILE] = mean
         barrier()
         if ti == tj and t < BM_TILE and ti * BM_TILE + t < d:
-            leaf_mean.unsafe_store(k * d + ti * BM_TILE + t, ci[t])
+            leaf_mean.unsafe_store(k * d + ti * BM_TILE + t, ci[unsafe_offset=t])
     else:
         if t < BM_TILE:
             var gi = ti * BM_TILE + t
-            ci[t] = ftz(center.unsafe_load(gi)) if gi < d else Float32(0.0)
+            ci[unsafe_offset=t] = ftz(center.unsafe_load(gi)) if gi < d else Float32(0.0)
         elif t < 2 * BM_TILE:
             var gj = tj * BM_TILE + (t - BM_TILE)
-            cj[t - BM_TILE] = ftz(center.unsafe_load(gj)) if gj < d else Float32(0.0)
+            cj[unsafe_offset=t - BM_TILE] = ftz(center.unsafe_load(gj)) if gj < d else Float32(0.0)
         barrier()
     var acc = Float32(0.0)
     var rt = r0
@@ -169,15 +169,15 @@ def bm_leaf_gram_kernel(
             var va = Float32(0.0)
             var vb = Float32(0.0)
             if rr < r1 and ga < d:
-                va = bm_sub(x.unsafe_load(rr * d + ga), ci[lc])
+                va = bm_sub(x.unsafe_load(rr * d + ga), ci[unsafe_offset=lc])
             if rr < r1 and gb < d:
-                vb = bm_sub(x.unsafe_load(rr * d + gb), cj[lc])
-            xa[slot] = va
-            xb[slot] = vb
+                vb = bm_sub(x.unsafe_load(rr * d + gb), cj[unsafe_offset=lc])
+            xa[unsafe_offset=slot] = va
+            xb[unsafe_offset=slot] = vb
         barrier()
         var here = min(BM_ROW_TILE, r1 - rt)
         for q in range(here):
-            acc = bm_fma(xa[q * BM_TILE + a], xb[q * BM_TILE + b], acc)
+            acc = bm_fma(xa[unsafe_offset=q * BM_TILE + a], xb[unsafe_offset=q * BM_TILE + b], acc)
         barrier()
         rt += BM_ROW_TILE
     var i = ti * BM_TILE + a

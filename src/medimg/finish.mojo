@@ -172,17 +172,17 @@ def mi_overlap_finish_row(g: Int, code: Int, counts: MiI64Ptr, dst: MiF32Ptr):
     counts (the one body of the device finish kernel and the host finish; was a door loop after the download)."""
     if code == MI_FIN_COUNTS:
         for k in range(OC_WORDS):  # small-loop(a volume's four counts)
-            dst[OC_WORDS * g + k] = Float32(counts[OC_WORDS * g + k])
+            dst[unsafe_offset=OC_WORDS * g + k] = Float32(counts[unsafe_offset=OC_WORDS * g + k])
         return
-    var tp = counts[OC_WORDS * g + OC_TP]
-    var fp = counts[OC_WORDS * g + OC_FP]
-    var fneg = counts[OC_WORDS * g + OC_FN]
+    var tp = counts[unsafe_offset=OC_WORDS * g + OC_TP]
+    var fp = counts[unsafe_offset=OC_WORDS * g + OC_FP]
+    var fneg = counts[unsafe_offset=OC_WORDS * g + OC_FN]
     if code == MI_FIN_DICE or code == MI_FIN_DICE_ALL:
-        dst[g] = mi_dice(tp, fp, fneg, code == MI_FIN_DICE)
+        dst[unsafe_offset=g] = mi_dice(tp, fp, fneg, code == MI_FIN_DICE)
     elif code == MI_FIN_IOU or code == MI_FIN_IOU_ALL:
-        dst[g] = mi_iou(tp, fp, fneg, code == MI_FIN_IOU)
+        dst[unsafe_offset=g] = mi_iou(tp, fp, fneg, code == MI_FIN_IOU)
     else:
-        dst[g] = mi_volume_similarity(tp, fp, fneg)
+        dst[unsafe_offset=g] = mi_volume_similarity(tp, fp, fneg)
 
 
 @always_inline
@@ -190,7 +190,7 @@ def mi_rates_row(r: Int, code: Int, src: MiF32Ptr, dst: MiF32Ptr):
     """Row r of compute_confusion_matrix_metric: the rate of the row's [tp, fp, tn, fn] words (the one body of the
     device kernel and the host task; lane cov-nf-d, 2026-12-01)."""
     var o = OC_WORDS * r
-    dst[r] = mi_confusion_metric(code, src[o + OC_TP], src[o + OC_FP], src[o + OC_TN], src[o + OC_FN])
+    dst[unsafe_offset=r] = mi_confusion_metric(code, src[unsafe_offset=o + OC_TP], src[unsafe_offset=o + OC_FP], src[unsafe_offset=o + OC_TN], src[unsafe_offset=o + OC_FN])
 
 
 # ---------------------------------------------------------------------------------------------------- distances

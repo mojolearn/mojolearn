@@ -78,199 +78,199 @@ def qap_state(n: Int, u: Int) -> Int:
 
 @always_inline
 def fq_spread_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    var n = Int(q[AQ_N])
-    var seeds = Int(q[AQ_SEEDS])
+    var n = Int(q[unsafe_offset=AQ_N])
+    var seeds = Int(q[unsafe_offset=AQ_SEEDS])
     var u = n - seeds
-    var B = a + 1 + n * n
+    var B = a.unsafe_offset(1).unsafe_offset(n * n)
     var i = t // n
     var j = t - i * n
-    var T1 = s + qap_t1(n, u)
+    var T1 = s.unsafe_offset(qap_t1(n, u))
     if i < seeds:
-        T1[t] = B[j * n + i]
-        T1[n * n + t] = B[i * n + j]
+        T1[unsafe_offset=t] = B[unsafe_offset=j * n + i]
+        T1[unsafe_offset=n * n + t] = B[unsafe_offset=i * n + j]
         return
-    var row = s + qap_p(n) + (i - seeds) * u
-    T1[t] = opt_dot(row, B + j * n + seeds, u)
+    var row = s.unsafe_offset(qap_p(n)).unsafe_offset((i - seeds) * u)
+    T1[unsafe_offset=t] = opt_dot(row, B.unsafe_offset(j * n).unsafe_offset(seeds), u)
     var acc = Float32(0)
     for k in range(u):  # native data loop (over the free nodes, ascending)
-        acc = _nd_add(acc, _nd_mul(row[k], B[(seeds + k) * n + j]))
-    T1[n * n + t] = acc
+        acc = _nd_add(acc, _nd_mul(row[unsafe_offset=k], B[unsafe_offset=(seeds + k) * n + j]))
+    T1[unsafe_offset=n * n + t] = acc
 
 
 @always_inline
 def fq_gradient_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    var n = Int(q[AQ_N])
-    var seeds = Int(q[AQ_SEEDS])
+    var n = Int(q[unsafe_offset=AQ_N])
+    var seeds = Int(q[unsafe_offset=AQ_SEEDS])
     var u = n - seeds
-    var A = a + 1
+    var A = a.unsafe_offset(1)
     var i = t // u
     var j = t - i * u + seeds
-    var T1 = s + qap_t1(n, u)
-    var T2 = T1 + n * n
+    var T1 = s.unsafe_offset(qap_t1(n, u))
+    var T2 = T1.unsafe_offset(n * n)
     var first = Float32(0)
     var second = Float32(0)
     for k in range(n):  # native data loop (over the nodes, ascending)
-        first = _nd_add(first, _nd_mul(A[(seeds + i) * n + k], T1[k * n + j]))
-        second = _nd_add(second, _nd_mul(A[k * n + seeds + i], T2[k * n + j]))
-    s[qap_gradient(n, u) + t] = _nd_add(first, second)
+        first = _nd_add(first, _nd_mul(A[unsafe_offset=(seeds + i) * n + k], T1[unsafe_offset=k * n + j]))
+        second = _nd_add(second, _nd_mul(A[unsafe_offset=k * n + seeds + i], T2[unsafe_offset=k * n + j]))
+    s[unsafe_offset=qap_gradient(n, u) + t] = _nd_add(first, second)
 
 
 @always_inline
 def _change(s: PF, n: Int, u: Int, i: Int, j: Int) -> Float32:
     """R = P - Q at (i, j), Q the assignment."""
-    var p = s[qap_p(n) + i * u + j]
-    return _nd_sub(p, Float32(1)) if Int(s[AI_LEN + i]) == j else p
+    var p = s[unsafe_offset=qap_p(n) + i * u + j]
+    return _nd_sub(p, Float32(1)) if Int(s[unsafe_offset=AI_LEN + i]) == j else p
 
 
 @always_inline
 def fq_step_spread_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Entry t of R B over the free nodes, into T1's first u x u words."""
-    var n = Int(q[AQ_N])
-    var seeds = Int(q[AQ_SEEDS])
+    var n = Int(q[unsafe_offset=AQ_N])
+    var seeds = Int(q[unsafe_offset=AQ_SEEDS])
     var u = n - seeds
-    var B = a + 1 + n * n
+    var B = a.unsafe_offset(1).unsafe_offset(n * n)
     var i = t // u
     var j = t - i * u + seeds
     var acc = Float32(0)
     for k in range(u):  # native data loop (over the free nodes, ascending)
-        acc = _nd_add(acc, _nd_mul(_change(s, n, u, i, k), B[(seeds + k) * n + j]))
-    s[qap_t1(n, u) + t] = acc
+        acc = _nd_add(acc, _nd_mul(_change(s, n, u, i, k), B[unsafe_offset=(seeds + k) * n + j]))
+    s[unsafe_offset=qap_t1(n, u) + t] = acc
 
 
 @always_inline
 def fq_step_row_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Row t's parts of a, <gradient, R> and |R|^2."""
-    var n = Int(q[AQ_N])
-    var seeds = Int(q[AQ_SEEDS])
+    var n = Int(q[unsafe_offset=AQ_N])
+    var seeds = Int(q[unsafe_offset=AQ_SEEDS])
     var u = n - seeds
-    var A = a + 1
-    var W = s + qap_t1(n, u)
-    var G = s + qap_gradient(n, u) + t * u
+    var A = a.unsafe_offset(1)
+    var W = s.unsafe_offset(qap_t1(n, u))
+    var G = s.unsafe_offset(qap_gradient(n, u)).unsafe_offset(t * u)
     var curve = Float32(0)
     var slope = Float32(0)
     var size = Float32(0)
     for j in range(u):  # native data loop (over the free nodes, ascending)
         var r = _change(s, n, u, t, j)
-        slope = _nd_add(slope, _nd_mul(G[j], r))
+        slope = _nd_add(slope, _nd_mul(G[unsafe_offset=j], r))
         size = _nd_add(size, _nd_mul(r, r))
         if r == Float32(0):
             continue
         var acc = Float32(0)
         for k in range(u):  # native data loop (over the free nodes, ascending)
-            acc = _nd_add(acc, _nd_mul(A[(seeds + k) * n + seeds + t], W[k * u + j]))
+            acc = _nd_add(acc, _nd_mul(A[unsafe_offset=(seeds + k) * n + seeds + t], W[unsafe_offset=k * u + j]))
         curve = _nd_add(curve, _nd_mul(r, acc))
-    var row = s + qap_rows(n, u) + t * AS_ROWS
-    row[0] = curve
-    row[1] = slope
-    row[2] = size
+    var row = s.unsafe_offset(qap_rows(n, u)).unsafe_offset(t * AS_ROWS)
+    row[unsafe_offset=0] = curve
+    row[unsafe_offset=1] = slope
+    row[unsafe_offset=2] = size
 
 
 @always_inline
 def fq_step_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """scipy's step size and its test of the move: |P - P_new|_F / sqrt(u) < tol."""
-    var n = Int(q[AQ_N])
-    var u = n - Int(q[AQ_SEEDS])
-    var rows = s + qap_rows(n, u)
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var rows = s.unsafe_offset(qap_rows(n, u))
     var curve = Float32(0)
     var slope = Float32(0)
     var size = Float32(0)
     for i in range(u):  # native data loop (over the rows, ascending)
-        curve = _nd_add(curve, rows[i * AS_ROWS])
-        slope = _nd_add(slope, rows[i * AS_ROWS + 1])
-        size = _nd_add(size, rows[i * AS_ROWS + 2])
+        curve = _nd_add(curve, rows[unsafe_offset=i * AS_ROWS])
+        slope = _nd_add(slope, rows[unsafe_offset=i * AS_ROWS + 1])
+        size = _nd_add(size, rows[unsafe_offset=i * AS_ROWS + 2])
     var b = _nd_sub(slope, _nd_mul(Float32(2), curve))
-    var sign = Float32(-1) if q[AQ_MAXIMIZE] != Int32(0) else Float32(1)
+    var sign = Float32(-1) if q[unsafe_offset=AQ_MAXIMIZE] != Int32(0) else Float32(1)
     var alpha = Float32(1) if _nd_mul(sign, _nd_add(b, curve)) < Float32(0) else Float32(0)
     if _nd_mul(sign, curve) > Float32(0):
         var best = -_nd_div(b, _nd_mul(Float32(2), curve))
         if best >= Float32(0) and best <= Float32(1):
             alpha = best
     var moved = _nd_mul(_nd_sub(Float32(1), alpha), opt_sqrt(_nd_div(size, Float32(u))))
-    s[AI_ALPHA] = alpha
-    s[AI_SETTLED] = Float32(1 if moved < a[0] else 0)
+    s[unsafe_offset=AI_ALPHA] = alpha
+    s[unsafe_offset=AI_SETTLED] = Float32(1 if moved < a[unsafe_offset=0] else 0)
 
 
 @always_inline
 def fq_move_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    var n = Int(q[AQ_N])
-    var u = n - Int(q[AQ_SEEDS])
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
     var i = t // u
-    var p = s + qap_p(n) + t
-    var alpha = s[AI_ALPHA]
-    var next = _nd_mul(alpha, p[0])
-    if Int(s[AI_LEN + i]) == t - i * u:
+    var p = s.unsafe_offset(qap_p(n)).unsafe_offset(t)
+    var alpha = s[unsafe_offset=AI_ALPHA]
+    var next = _nd_mul(alpha, p[unsafe_offset=0])
+    if Int(s[unsafe_offset=AI_LEN + i]) == t - i * u:
         next = _nd_add(next, _nd_sub(Float32(1), alpha))
-    p[0] = next
+    p[unsafe_offset=0] = next
 
 
 @always_inline
 def fq_random_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """scipy's 'randomized' P0 into P (`_doubly_stochastic` with its tolerance 1e-3 and at most 1000 rounds)."""
-    var n = Int(q[AQ_N])
-    var u = n - Int(q[AQ_SEEDS])
-    var K = s + qap_p(n)
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var K = s.unsafe_offset(qap_p(n))
     var c = ws
-    var r = ws + u
-    var rand = rs_stream_words(q[AQ_SEED_LO].cast[DType.uint32](), q[AQ_SEED_HI].cast[DType.uint32](), UInt32(0),
+    var r = ws.unsafe_offset(u)
+    var rand = rs_stream_words(q[unsafe_offset=AQ_SEED_LO].cast[DType.uint32](), q[unsafe_offset=AQ_SEED_HI].cast[DType.uint32](), UInt32(0),
                                QAP_STREAM)
     for block in range((u * u + 3) // 4):  # native data loop (over the entries: the generator makes four at a time)
         var four = rs_block(rand, UInt64(block))
         for e in range(4 * block, min(4 * block + 4, u * u)):  # small-loop(one block's entries)
-            K[e] = rs_unit(rs_word(four, e & 3))
+            K[unsafe_offset=e] = rs_unit(rs_word(four, e & 3))
     for i in range(u):  # native data loop (over the rows)
-        r[i] = Float32(1)
+        r[unsafe_offset=i] = Float32(1)
     for _ in range(1001):  # small-loop(over the scalings)
         for j in range(u):  # native data loop (over the columns)
-            c[j] = Float32(0)
+            c[unsafe_offset=j] = Float32(0)
         for i in range(u):  # native data loop (over the rows, ascending: every column's fold, a row at a time)
-            var ri = r[i]
+            var ri = r[unsafe_offset=i]
             for j in range(u):  # native data loop (over the columns)
-                c[j] = _nd_add(c[j], _nd_mul(ri, K[i * u + j]))
+                c[unsafe_offset=j] = _nd_add(c[unsafe_offset=j], _nd_mul(ri, K[unsafe_offset=i * u + j]))
         for j in range(u):  # native data loop (over the columns)
-            c[j] = _nd_div(Float32(1), c[j])
+            c[unsafe_offset=j] = _nd_div(Float32(1), c[unsafe_offset=j])
         var settled = True
         for i in range(u):  # native data loop (over the rows)
-            var acc = opt_dot(K + i * u, c, u)
-            settled = settled and opt_abs(_nd_sub(_nd_mul(r[i], acc), Float32(1))) < Float32(1.0e-3)
-            r[i] = _nd_div(Float32(1), acc)
+            var acc = opt_dot(K.unsafe_offset(i * u), c, u)
+            settled = settled and opt_abs(_nd_sub(_nd_mul(r[unsafe_offset=i], acc), Float32(1))) < Float32(1.0e-3)
+            r[unsafe_offset=i] = _nd_div(Float32(1), acc)
         if settled:
             break
     var even = _nd_div(Float32(1), Float32(u))
     for i in range(u):  # native data loop (over the rows)
         for j in range(u):  # native data loop (over the columns)
-            var k = _nd_mul(_nd_mul(r[i], K[i * u + j]), c[j])
-            K[i * u + j] = _nd_mul(Float32(0.5), _nd_add(even, k))
+            var k = _nd_mul(_nd_mul(r[unsafe_offset=i], K[unsafe_offset=i * u + j]), c[unsafe_offset=j])
+            K[unsafe_offset=i * u + j] = _nd_mul(Float32(0.5), _nd_add(even, k))
 
 
 @always_inline
 def fq_score_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Row t of sum_ij A[i, j] B[p_i, p_j], into the rows' words."""
-    var n = Int(q[AQ_N])
-    var u = n - Int(q[AQ_SEEDS])
-    var A = a + 1 + t * n
-    var B = a + 1 + n * n + Int(s[AI_LEN + t]) * n
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var A = a.unsafe_offset(1).unsafe_offset(t * n)
+    var B = a.unsafe_offset(1).unsafe_offset(n * n).unsafe_offset(Int(s[unsafe_offset=AI_LEN + t]) * n)
     var acc = Float32(0)
     for j in range(n):  # native data loop (over the nodes, ascending)
-        acc = _nd_add(acc, _nd_mul(A[j], B[Int(s[AI_LEN + j])]))
-    s[qap_rows(n, u) + t] = acc
+        acc = _nd_add(acc, _nd_mul(A[unsafe_offset=j], B[unsafe_offset=Int(s[unsafe_offset=AI_LEN + j])]))
+    s[unsafe_offset=qap_rows(n, u) + t] = acc
 
 
 @always_inline
 def _exchange(A: PF, B: PF, p: PF, n: Int, i: Int, j: Int, mut size: Float32) -> Float32:
     """The objective's change when p_i and p_j change places; `size` the sum of its terms' magnitudes."""
-    var pi = Int(p[i])
-    var pj = Int(p[j])
+    var pi = Int(p[unsafe_offset=i])
+    var pj = Int(p[unsafe_offset=j])
     var total = Float32(0)
     size = Float32(0)
     for k in range(n):  # native data loop (over the nodes, ascending)
-        var pk = Int(p[k])
+        var pk = Int(p[unsafe_offset=k])
         var to = pj if k == i else (pi if k == j else pk)
         # row i against column k, row j against column k, then row k's entries i and j (k itself neither)
-        var d = _nd_mul(A[i * n + k], _nd_sub(B[pj * n + to], B[pi * n + pk]))
-        d = _nd_add(d, _nd_mul(A[j * n + k], _nd_sub(B[pi * n + to], B[pj * n + pk])))
+        var d = _nd_mul(A[unsafe_offset=i * n + k], _nd_sub(B[unsafe_offset=pj * n + to], B[unsafe_offset=pi * n + pk]))
+        d = _nd_add(d, _nd_mul(A[unsafe_offset=j * n + k], _nd_sub(B[unsafe_offset=pi * n + to], B[unsafe_offset=pj * n + pk])))
         if k != i and k != j:
-            d = _nd_add(d, _nd_mul(A[k * n + i], _nd_sub(B[pk * n + pj], B[pk * n + pi])))
-            d = _nd_add(d, _nd_mul(A[k * n + j], _nd_sub(B[pk * n + pi], B[pk * n + pj])))
+            d = _nd_add(d, _nd_mul(A[unsafe_offset=k * n + i], _nd_sub(B[unsafe_offset=pk * n + pj], B[unsafe_offset=pk * n + pi])))
+            d = _nd_add(d, _nd_mul(A[unsafe_offset=k * n + j], _nd_sub(B[unsafe_offset=pk * n + pi], B[unsafe_offset=pk * n + pj])))
         total = _nd_add(total, d)
         size = _nd_add(size, opt_abs(d))
     return total
@@ -280,12 +280,12 @@ def _exchange(A: PF, B: PF, p: PF, n: Int, i: Int, j: Int, mut size: Float32) ->
 def two_opt_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """scipy's '2opt' from the assignment in `s`: the pairs (i, j >= i) in order, from the first again after each
     exchange, until none is better."""
-    var n = Int(q[AQ_N])
-    var A = a + 1
-    var B = A + n * n
-    var p = s + AI_LEN
-    var free = Int(q[AQ_FREE])
-    var maximize = q[AQ_MAXIMIZE] != Int32(0)
+    var n = Int(q[unsafe_offset=AQ_N])
+    var A = a.unsafe_offset(1)
+    var B = A.unsafe_offset(n * n)
+    var p = s.unsafe_offset(AI_LEN)
+    var free = Int(q[unsafe_offset=AQ_FREE])
+    var maximize = q[unsafe_offset=AQ_MAXIMIZE] != Int32(0)
     var noise = opt_max(QAP_NOISE, _nd_mul(Float32(n), QAP_ROUNDING))  # A2
     var low = 0
     var high = 0
@@ -293,7 +293,7 @@ def two_opt_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     while going:  # small-loop(over the exchanges: each lowers the objective)
         going = False
         for e in range(free):  # native data loop (over the free nodes)
-            var i = Int(q[AQ_FREE + 1 + e])
+            var i = Int(q[unsafe_offset=AQ_FREE + 1 + e])
             for h in range(e, free):  # native data loop (over the free nodes from it)
                 low += 1
                 if low == 1048576:
@@ -301,18 +301,18 @@ def two_opt_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
                     high += 1
                 if h == e:
                     continue  # scipy tries the pair (i, i) too: no change
-                var j = Int(q[AQ_FREE + 1 + h])
+                var j = Int(q[unsafe_offset=AQ_FREE + 1 + h])
                 var size = Float32(0)
                 var gain = _exchange(A, B, p, n, i, j, size)
                 if maximize:
                     gain = -gain
                 if gain < -_nd_mul(noise, size):
-                    var held = p[i]
-                    p[i] = p[j]
-                    p[j] = held
+                    var held = p[unsafe_offset=i]
+                    p[unsafe_offset=i] = p[unsafe_offset=j]
+                    p[unsafe_offset=j] = held
                     going = True
                     break
             if going:
                 break
-    s[AI_COUNT_LO] = Float32(low)
-    s[AI_COUNT_HI] = Float32(high)
+    s[unsafe_offset=AI_COUNT_LO] = Float32(low)
+    s[unsafe_offset=AI_COUNT_HI] = Float32(high)

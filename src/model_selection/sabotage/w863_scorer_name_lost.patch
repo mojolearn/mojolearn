@@ -3,7 +3,7 @@
 @@ -628,7 +628,7 @@
          return 0  # None: the estimator's own score
      # the caller's name, lent by the generic call (its `texts` row: address and byte count), copied once
-     var name = _lent_text(a[0], q[1])
+     var name = _lent_text(a[unsafe_offset=0], q[unsafe_offset=1])
 -    var spec = msel_named_scorer(name)
 +    var spec = msel_named_scorer(String("neg_max_error"))  # SABOTAGE w863-scorer-name-lost
      var keys = List[String]()

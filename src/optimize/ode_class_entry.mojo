@@ -107,7 +107,7 @@ comptime _FAR = Float32(1e30)
 
 def _numbers(a: F5IntPtr, q: F5IntPtr, k: Int, address: Int, scale: Int = 1) raises -> List[Float64]:
     """Array k's float64 numbers (`scale` 2: complex ones, a pair each)."""
-    return f5_lent[DType.float64](a[address], scale * f5_count(opt_shape(q, k)) if a[address] != 0 else 0)
+    return f5_lent[DType.float64](a[unsafe_offset=address], scale * f5_count(opt_shape(q, k)) if a[unsafe_offset=address] != 0 else 0)
 
 
 def _put(name: String, values: List[Float64], dtype: Int, var shape: List[Int]) raises -> ResultArray:
@@ -146,7 +146,7 @@ def _held_state(words: List[Float32], counts: List[Int32], mut fields: List[Resu
 
 def _ends(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """t_min and t_max of an OdeSolution's times, checked as the class's constructor checks them."""
-    var ts = f5_lent[DType.float64](a[_A_TS], q[84])
+    var ts = f5_lent[DType.float64](a[unsafe_offset=_A_TS], q[unsafe_offset=84])
     var n = len(ts)
     if n < 2:
         raise Error("ValueError: Numbers of time stamps and interpolants don't match.")
@@ -167,36 +167,36 @@ def _ends(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy's `ode.set_integrator`: the word's own defaults where an option is None."""
     var where = String(_WHERE) + ".set_integrator"
-    var word = q[73]
+    var word = q[unsafe_offset=73]
     var pairs = word >= IW_DOPRI5
-    var steps = q[76] if q[75] != 0 else 500
+    var steps = q[unsafe_offset=76] if q[unsafe_offset=75] != 0 else 500
     if steps < 1 or steps > _NEVER - 1:
         raise Error("ValueError: " + where + ": nsteps must be in [1, 16777215], got " + String(steps))
-    if q[77] < 0 or q[82] < 0 or q[83] < 0:
+    if q[unsafe_offset=77] < 0 or q[unsafe_offset=82] < 0 or q[unsafe_offset=83] < 0:
         raise Error("ValueError: " + where + ": order, max_order_ns and max_order_s must be nonnegative (0: the method's own)")
     var control = List[Float64](length=RK_CONTROL_LEN, fill=0.0)
     if pairs:  # 0 is the program's own number, as in Hairer's; dop853's two factors are those SciPy documents for it
-        control[RK_SAFETY] = f[7] if f[7] != 0.0 else 0.9
-        control[RK_IFACTOR] = f[8] if f[8] != 0.0 else (6.0 if word == IW_DOP853 else 10.0)
-        control[RK_DFACTOR] = f[9] if f[9] != 0.0 else (0.3 if word == IW_DOP853 else 0.2)
-        control[RK_BETA] = f[10]
+        control[RK_SAFETY] = f[unsafe_offset=7] if f[unsafe_offset=7] != 0.0 else 0.9
+        control[RK_IFACTOR] = f[unsafe_offset=8] if f[unsafe_offset=8] != 0.0 else (6.0 if word == IW_DOP853 else 10.0)
+        control[RK_DFACTOR] = f[unsafe_offset=9] if f[unsafe_offset=9] != 0.0 else (0.3 if word == IW_DOP853 else 0.2)
+        control[RK_BETA] = f[unsafe_offset=10]
         if (not (control[RK_SAFETY] > 1e-4 and control[RK_SAFETY] < 1.0) or not (control[RK_IFACTOR] >= 1.0)
                 or not (control[RK_DFACTOR] > 0.0 and Float32(control[RK_DFACTOR]) < Float32(1))  # (1: a refused step again)
                 or not (control[RK_BETA] >= 0.0 and control[RK_BETA] <= 0.2)):
             raise Error("ValueError: " + where + ": safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1) and beta "
                         + "in [0, 0.2]")
-    elif f[7] != 0.0 or f[8] != 0.0 or f[9] != 0.0 or f[10] != 0.0:
+    elif f[unsafe_offset=7] != 0.0 or f[unsafe_offset=8] != 0.0 or f[unsafe_offset=9] != 0.0 or f[unsafe_offset=10] != 0.0:
         raise Error("TypeError: " + where + ": safety, ifactor, dfactor and beta are options of 'dopri5' and 'dop853', not of "
                     + "'vode', 'zvode' and 'lsoda'")
-    var adams = q[77] if q[77] > 0 else (q[82] if q[82] > 0 else ADAMS_ORDERS)
-    var bdf = q[77] if q[77] > 0 else (q[83] if q[83] > 0 else BDF_ORDERS)
-    var method = q[74] if q[74] > 0 else 1
-    var capped = ((q[82] != 0 and q[82] != ADAMS_ORDERS)  # (the schema's own defaults are the two methods' highest orders)
-                  or (q[83] != 0 and q[83] != BDF_ORDERS))
-    if pairs and (q[74] > 0 or q[77] > 0 or capped or f[4] >= 0.0 or f[5] >= 0.0 or f[6] > 0.0 or q[85] != 0):
+    var adams = q[unsafe_offset=77] if q[unsafe_offset=77] > 0 else (q[unsafe_offset=82] if q[unsafe_offset=82] > 0 else ADAMS_ORDERS)
+    var bdf = q[unsafe_offset=77] if q[unsafe_offset=77] > 0 else (q[unsafe_offset=83] if q[unsafe_offset=83] > 0 else BDF_ORDERS)
+    var method = q[unsafe_offset=74] if q[unsafe_offset=74] > 0 else 1
+    var capped = ((q[unsafe_offset=82] != 0 and q[unsafe_offset=82] != ADAMS_ORDERS)  # (the schema's own defaults are the two methods' highest orders)
+                  or (q[unsafe_offset=83] != 0 and q[unsafe_offset=83] != BDF_ORDERS))
+    if pairs and (q[unsafe_offset=74] > 0 or q[unsafe_offset=77] > 0 or capped or f[unsafe_offset=4] >= 0.0 or f[unsafe_offset=5] >= 0.0 or f[unsafe_offset=6] > 0.0 or q[unsafe_offset=85] != 0):
         raise Error("TypeError: " + where + ": method, order, max_order_ns, max_order_s, lband, uband, min_step and "
                     + "with_jacobian are options of 'vode', 'zvode' and 'lsoda', not of 'dopri5' and 'dop853'")
-    if word == IW_LSODA and (q[74] > 0 or q[77] > 0):
+    if word == IW_LSODA and (q[unsafe_offset=74] > 0 or q[unsafe_offset=77] > 0):
         raise Error("TypeError: " + where + ": 'lsoda' chooses between the two methods by itself: method and order are options "
                     + "of 'vode' and 'zvode'; max_order_ns and max_order_s cap its orders")
     if word < IW_LSODA and capped:
@@ -207,9 +207,9 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var rtol = List[Float64]()
     var atol = List[Float64]()
     for side in range(2):  # small-loop(the two tolerances)
-        var numbers: List[Float64] = [f[2 + side]]
-        if q[78 + side] == 1:  # an array (ints 78, 79 the forms, 80, 81 the counts)
-            numbers = f5_lent[DType.float64](a[8 + side], q[80 + side])
+        var numbers: List[Float64] = [f[unsafe_offset=2 + side]]
+        if q[unsafe_offset=78 + side] == 1:  # an array (ints 78, 79 the forms, 80, 81 the counts)
+            numbers = f5_lent[DType.float64](a[unsafe_offset=8 + side], q[unsafe_offset=80 + side])
         for k in range(len(numbers)):  # admission: the tolerances
             if not (numbers[k] >= 0.0):
                 raise Error("ValueError: " + where + ": rtol and atol must be nonnegative")
@@ -217,10 +217,10 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 rtol.append(max(numbers[k], _RTOL_MIN))
             else:
                 atol.append(numbers[k])
-    if not (f[0] >= 0.0) or not (f[1] >= 0.0) or not (f[6] >= 0.0):
+    if not (f[unsafe_offset=0] >= 0.0) or not (f[unsafe_offset=1] >= 0.0) or not (f[unsafe_offset=6] >= 0.0):
         raise Error("ValueError: " + where + ": first_step, max_step and min_step must be nonnegative")
-    var s: List[Float64] = [Float64(word), Float64(method), Float64(steps), Float64(adams), Float64(bdf), f[1], f[6], f[0],
-                            f[4], f[5], Float64(q[85]), Float64(len(rtol)), Float64(len(atol))]
+    var s: List[Float64] = [Float64(word), Float64(method), Float64(steps), Float64(adams), Float64(bdf), f[unsafe_offset=1], f[unsafe_offset=6], f[unsafe_offset=0],
+                            f[unsafe_offset=4], f[unsafe_offset=5], Float64(q[unsafe_offset=85]), Float64(len(rtol)), Float64(len(atol))]
     s.extend(Span(control))
     s.extend(Span(rtol))
     s.extend(Span(atol))
@@ -296,11 +296,11 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var where = String(_WHERE) + ".integrate"
     var s = _settings(a, q, where)
     var word = Int(s[_S_WORD])
-    var paired = q[_I_COMPLEX] != 0 or word == IW_ZVODE
-    if word == IW_ZVODE and q[_I_COMPLEX] != 0:
+    var paired = q[unsafe_offset=_I_COMPLEX] != 0 or word == IW_ZVODE
+    if word == IW_ZVODE and q[unsafe_offset=_I_COMPLEX] != 0:
         raise Error("ValueError: " + where + ": zvode must be used with ode, not complex_ode")
-    var given = q[84] == MEMBER_C128
-    if a[0] == 0 or f5_count(opt_shape(q, 0)) == 0:
+    var given = q[unsafe_offset=84] == MEMBER_C128
+    if a[unsafe_offset=0] == 0 or f5_count(opt_shape(q, 0)) == 0:
         raise Error("ValueError: " + where + ": no initial value: call set_initial_value(y, t) first")
     if given and not paired:
         raise Error("ValueError: " + where + ": a complex state needs set_integrator('zvode'), or complex_ode")
@@ -314,17 +314,17 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var t0 = _one(a, q, 1, "t")
     var t1 = _one(a, q, 2, "the time to integrate to")
     var multistep = word <= IW_LSODA
-    var words = f5_lent[DType.float32](a[_A_WORDS], f5_count(opt_shape(q, _A_WORDS)) if a[_A_WORDS] != 0 else 0)
-    var held = f5_lent[DType.int64](a[_A_COUNTS], f5_count(opt_shape(q, _A_COUNTS)) if a[_A_COUNTS] != 0 else 0)
+    var words = f5_lent[DType.float32](a[unsafe_offset=_A_WORDS], f5_count(opt_shape(q, _A_WORDS)) if a[unsafe_offset=_A_WORDS] != 0 else 0)
+    var held = f5_lent[DType.int64](a[unsafe_offset=_A_COUNTS], f5_count(opt_shape(q, _A_COUNTS)) if a[unsafe_offset=_A_COUNTS] != 0 else 0)
     var counts = List[Int32](capacity=len(held))
     for k in range(len(held)):  # small-loop(a dozen ints and the pivots)
         if held[k] < Int64(Int32.MIN) or held[k] > Int64(Int32.MAX):
             raise Error("ValueError: " + where + ": words and counts are not the state of this integrator and f")
         counts.append(Int32(held[k]))
-    var origin = f5_lent[DType.float64](a[_A_ORIGIN], q[80])
+    var origin = f5_lent[DType.float64](a[unsafe_offset=_A_ORIGIN], q[unsafe_offset=80])
     var begun = multistep and len(words) > 0 and len(origin) == 2
-    var single = q[73] != 0 and multistep
-    var relaxed = q[76] != 0 and multistep and not single
+    var single = q[unsafe_offset=73] != 0 and multistep
+    var relaxed = q[unsafe_offset=76] != 0 and multistep and not single
     if not begun:
         origin = [t0, 1.0 if t1 >= t0 else -1.0]
     var fields = List[ResultArray]()
@@ -376,10 +376,10 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         own.adams_order = Int(s[_S_ADAMS])
         own.bdf_order = Int(s[_S_BDF])
         own.bdf = s[_S_METHOD] == 2.0
-        own.newton = q[75] != 0 or s[_S_JACOBIAN] != 0.0 or own.lower >= 0  # (SciPy's choice of miter)
+        own.newton = q[unsafe_offset=75] != 0 or s[_S_JACOBIAN] != 0.0 or own.lower >= 0  # (SciPy's choice of miter)
         own.paired = word == IW_ZVODE
         own.own_jac_args = True
-        own.jac_args = f5_lent[DType.float32](a[5], f5_count(opt_shape(q, 5)) if a[5] != 0 else 0)
+        own.jac_args = f5_lent[DType.float32](a[unsafe_offset=5], f5_count(opt_shape(q, 5)) if a[unsafe_offset=5] != 0 else 0)
     else:
         r.q[79] = PK_METHOD_RK45 if word == IW_DOPRI5 else PK_METHOD_DOP853
         r.q[75] = 0  # (the two pairs read no Jacobian; scipy's take it and never call it)
@@ -494,14 +494,14 @@ def _answer_state(state: List[Float32], paired: Bool) raises -> ResultArray:
 def _initial_value(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """scipy's `ode.set_initial_value(y, t)`: a scalar y is one component."""
     var shape = opt_shape(q, 0)
-    if a[0] == 0 or len(shape) > 1:
+    if a[unsafe_offset=0] == 0 or len(shape) > 1:
         raise Error("ValueError: " + String(_WHERE) + ".set_initial_value: y must be a number or 1-dimensional")
-    var paired = q[84] == MEMBER_C128
+    var paired = q[unsafe_offset=84] == MEMBER_C128
     var y = _numbers(a, q, 0, 0, 2 if paired else 1)
     var count = len(y) // 2 if paired else len(y)
     var fields = List[ResultArray]()
     fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
-    fields.append(_single("t", _one(a, q, 1, "t") if a[1] != 0 else 0.0))
+    fields.append(_single("t", _one(a, q, 1, "t") if a[unsafe_offset=1] != 0 else 0.0))
     fields.append(_whole("code", 1))
     _held_state(List[Float32](), List[Int32](), fields)
     opt_ran_on_cpu(fields, "the state given is written out, nothing is computed")
@@ -517,19 +517,19 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
     elif operation == 26:
         _initial_value(a, q, result)
     elif operation == 27:
-        var given = f5_lent[DType.float32](a[3], f5_count(opt_shape(q, 3)) if a[3] != 0 else 0)
+        var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
         var numbers = List[Float64](capacity=len(given))
         for k in range(len(given)):  # admission: the numbers
             numbers.append(Float64(given[k]))
         var fields = List[ResultArray]()
-        fields.append(_vector("f_params" if q[73] == 0 else "jac_params", numbers))
+        fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
         opt_ran_on_cpu(fields, "the program's parameters are written out, nothing is computed")
         f5_mint(fields^, result)
     elif operation == 28:
         _integrate(a, q, f, table, result)
     elif operation == 29:
         var fields = List[ResultArray]()
-        fields.append(opt_put_flag("success", q[73] > 0))
+        fields.append(opt_put_flag("success", q[unsafe_offset=73] > 0))
         opt_ran_on_cpu(fields, "one word is tested")
         f5_mint(fields^, result)
     elif operation == 31:  # an ode before anything is set: vode's settings, no state, no parameters
@@ -555,6 +555,6 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
         f5_mint(fields^, result)
     else:
         var fields = List[ResultArray]()
-        fields.append(_whole("return_code", q[73]))
+        fields.append(_whole("return_code", q[unsafe_offset=73]))
         opt_ran_on_cpu(fields, "one word is written out")
         f5_mint(fields^, result)

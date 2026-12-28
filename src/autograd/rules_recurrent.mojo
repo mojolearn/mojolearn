@@ -381,14 +381,14 @@ def _linear_record[E: Exec](
     var chain = rnn_linear_chain[E]()
     comptime if RNN_BIAS_EPI:
         if add_bias and not _coop_shape(R, dout, din):
-            _gemm_bias(ex, tape.value(x) + first_row * din, tape.value(weight), tape.value(bias), output,
+            _gemm_bias(ex, tape.value(x).unsafe_offset(first_row * din), tape.value(weight), tape.value(bias), output,
                        R, dout, din, din, 1, 1, din, chain)
             with_bias = True
     if not with_bias:
         if chain:
-            _gemm_chain(ex, tape.value(x) + first_row * din, tape.value(weight), output, R, dout, din)
+            _gemm_chain(ex, tape.value(x).unsafe_offset(first_row * din), tape.value(weight), output, R, dout, din)
         else:
-            gemm(ex, tape.value(x) + first_row * din, tape.value(weight), output, R, dout, din, din, 1, 1, din, False,
+            gemm(ex, tape.value(x).unsafe_offset(first_row * din), tape.value(weight), output, R, dout, din, din, 1, 1, din, False,
                  dout)
         if add_bias:
             bias_rows(ex, output, tape.value(bias), output, R, dout)
@@ -432,11 +432,11 @@ def _initial_state[E: Exec](
     the reverse direction. c_0 absent (a GRU or tanh RNN, or an LSTM given h_0 alone) is zeros, as in PyTorch.
     The caller passes h0 only when it is given: without it nothing here runs."""
     var at = (T if reverse else 0) * B * H
-    _copy(ex, hall + at, h0.value(), B * H)
+    _copy(ex, hall.unsafe_offset(at), h0.value(), B * H)
     if c0:
-        _copy(ex, call + at, c0.value(), B * H)
+        _copy(ex, call.unsafe_offset(at), c0.value(), B * H)
     else:
-        fill(ex, call + at, B * H, Float32(0.0))
+        fill(ex, call.unsafe_offset(at), B * H, Float32(0.0))
 
 
 def layer_fwd_scan[E: Exec](
@@ -456,13 +456,13 @@ def layer_fwd_scan[E: Exec](
         sa.i7 = 1
     # step 0's pointers: time 0 (forward), or time T - 1 (reverse: h_prev the zero rows after the states)
     var t0 = T - 1 if reverse else 0
-    sa.p0 = gxp + t0 * B * GH
-    sa.p1 = gh + t0 * B * GH
-    sa.p2 = act + t0 * B * GH
-    sa.p3 = hall + (T if reverse else 0) * B * H
-    sa.p4 = call + (T if reverse else 0) * B * H
-    sa.p5 = hall + (T - 1 if reverse else 1) * B * H
-    sa.p6 = call + (T - 1 if reverse else 1) * B * H
+    sa.p0 = gxp.unsafe_offset(t0 * B * GH)
+    sa.p1 = gh.unsafe_offset(t0 * B * GH)
+    sa.p2 = act.unsafe_offset(t0 * B * GH)
+    sa.p3 = hall.unsafe_offset((T if reverse else 0) * B * H)
+    sa.p4 = call.unsafe_offset((T if reverse else 0) * B * H)
+    sa.p5 = hall.unsafe_offset((T - 1 if reverse else 1) * B * H)
+    sa.p6 = call.unsafe_offset((T - 1 if reverse else 1) * B * H)
     sa.p7 = whh
     sa.p8 = bhh
     # never read on this route (b_ih is in gx); bound to live
@@ -499,8 +499,8 @@ def layer_fwd_chain[E: Exec](
         _initial_state(ex, hall, call, T, B, H, reverse, h0, c0)
     elif reverse:
         # the reverse direction's zero state is rows [T B, (T + 1) B) (lane nn-recurrent)
-        fill(ex, hall + T * B * H, B * H, Float32(0.0))
-        fill(ex, call + T * B * H, B * H, Float32(0.0))
+        fill(ex, hall.unsafe_offset(T * B * H), B * H, Float32(0.0))
+        fill(ex, call.unsafe_offset(T * B * H), B * H, Float32(0.0))
     elif not h0_clean:
         fill(ex, hall, B * H, Float32(0.0))
         fill(ex, call, B * H, Float32(0.0))
@@ -513,13 +513,13 @@ def layer_fwd_chain[E: Exec](
         var prev = tm + 1 if reverse else s
         var own = tm if reverse else s + 1
         var a = Args()
-        a.p0 = gxp + tm * B * GH
-        a.p1 = gh + tm * B * GH
-        a.p2 = act + tm * B * GH
-        a.p3 = hall + prev * B * H
-        a.p4 = call + prev * B * H
-        a.p5 = hall + own * B * H
-        a.p6 = call + own * B * H
+        a.p0 = gxp.unsafe_offset(tm * B * GH)
+        a.p1 = gh.unsafe_offset(tm * B * GH)
+        a.p2 = act.unsafe_offset(tm * B * GH)
+        a.p3 = hall.unsafe_offset(prev * B * H)
+        a.p4 = call.unsafe_offset(prev * B * H)
+        a.p5 = hall.unsafe_offset(own * B * H)
+        a.p6 = call.unsafe_offset(own * B * H)
         a.p7 = whh
         a.p8 = bhh
         a.p9 = b_ih
@@ -626,7 +626,7 @@ def rnn_layer[E: Exec](
         ins.append(c0_grad.value())
     if seed_dc:
         saved.i7 = 1
-    return tape.custom(ex, ins, w.hall[l] + (0 if reverse else B * H), T * B, H, RNN_LAYER, saved)
+    return tape.custom(ex, ins, w.hall[l].unsafe_offset(0 if reverse else B * H), T * B, H, RNN_LAYER, saved)
 
 
 # ------------------------------------------------------------------ backward rules
@@ -639,7 +639,7 @@ def _linear_bwd[E: Exec](
     var R = saved.i3
     var din = cols[0]
     var dout = rows[1]
-    var xin = inputs[0] + saved.i2 * din
+    var xin = inputs[0].unsafe_offset(saved.i2 * din)
     var done = False
     comptime if SEQ_WGRAD_BLOCKED:
         if saved.i1 != 0:
@@ -653,7 +653,7 @@ def _linear_bwd[E: Exec](
         gemm(ex, up, xin, gradients[1], dout, din, R, 1, dout, din, 1, False, din)
         colsum(ex, up, gradients[2], R, dout)
     if saved.i0 != 0:
-        gemm(ex, up, inputs[1], gradients[0] + saved.i2 * din, R, din, dout, dout, 1, din, 1, False, din)
+        gemm(ex, up, inputs[1], gradients[0].unsafe_offset(saved.i2 * din), R, din, dout, dout, 1, din, 1, False, din)
 
 
 def layer_bwd_scan[E: Exec](
@@ -669,18 +669,18 @@ def layer_bwd_scan[E: Exec](
     var sa = Args()
     # step 0's pointers (reverse: time T - 1, its previous state the zero rows after the states)
     var t0 = T - 1 if reverse else 0
-    sa.p0 = act + t0 * B * GH
-    sa.p1 = gh + t0 * B * GH
-    sa.p2 = hall + (T if reverse else 0) * B * H
-    sa.p3 = call + (T if reverse else 0) * B * H
+    sa.p0 = act.unsafe_offset(t0 * B * GH)
+    sa.p1 = gh.unsafe_offset(t0 * B * GH)
+    sa.p2 = hall.unsafe_offset((T if reverse else 0) * B * H)
+    sa.p3 = call.unsafe_offset((T if reverse else 0) * B * H)
     # c_t's base (call + B H), or with lengths the rows' lengths: the scan derives c_t from p3
     # (autograd/kernels/recurrent_scan.mojo bwd_step) and reads the lengths from here
-    sa.p4 = lens if masked else sa.p3 + (-B * H if reverse else B * H)
+    sa.p4 = lens if masked else sa.p3.unsafe_offset(-B * H if reverse else B * H)
     sa.p5 = dh_in
-    sa.p6 = up + t0 * B * H
+    sa.p6 = up.unsafe_offset(t0 * B * H)
     sa.p7 = dc
-    sa.p8 = dgx + t0 * B * GH
-    sa.p9 = dgh + t0 * B * GH
+    sa.p8 = dgx.unsafe_offset(t0 * B * GH)
+    sa.p9 = dgh.unsafe_offset(t0 * B * GH)
     sa.p10 = dhn_in
     sa.p11 = whh
     sa.i0 = cell
@@ -729,16 +729,16 @@ def layer_bwd_chain[E: Exec](
         # arguments for s = T - 1, then the cell alone, with the length mask as the GEMM-split route gives it
         var tm0 = 0 if reverse else T - 1
         var a0 = Args()
-        a0.p0 = act + tm0 * B * GH
-        a0.p1 = gh + tm0 * B * GH
-        a0.p2 = hall + (tm0 + 1 if reverse else tm0) * B * H
-        a0.p3 = call + (tm0 + 1 if reverse else tm0) * B * H
-        a0.p4 = call + (tm0 if reverse else T) * B * H
+        a0.p0 = act.unsafe_offset(tm0 * B * GH)
+        a0.p1 = gh.unsafe_offset(tm0 * B * GH)
+        a0.p2 = hall.unsafe_offset((tm0 + 1 if reverse else tm0) * B * H)
+        a0.p3 = call.unsafe_offset((tm0 + 1 if reverse else tm0) * B * H)
+        a0.p4 = call.unsafe_offset((tm0 if reverse else T) * B * H)
         a0.p5 = dh
-        a0.p6 = up + tm0 * B * H
+        a0.p6 = up.unsafe_offset(tm0 * B * H)
         a0.p7 = dc
-        a0.p8 = dgx + tm0 * B * GH
-        a0.p9 = dgh + tm0 * B * GH
+        a0.p8 = dgx.unsafe_offset(tm0 * B * GH)
+        a0.p9 = dgh.unsafe_offset(tm0 * B * GH)
         a0.p10 = dhn
         a0.p11 = whh
         a0.i0 = cell
@@ -761,16 +761,16 @@ def layer_bwd_chain[E: Exec](
         var prev = tm + 1 if reverse else s
         var own = tm if reverse else s + 1
         var a = Args()
-        a.p0 = act + tm * B * GH
-        a.p1 = gh + tm * B * GH
-        a.p2 = hall + prev * B * H
-        a.p3 = call + prev * B * H
-        a.p4 = call + own * B * H
+        a.p0 = act.unsafe_offset(tm * B * GH)
+        a.p1 = gh.unsafe_offset(tm * B * GH)
+        a.p2 = hall.unsafe_offset(prev * B * H)
+        a.p3 = call.unsafe_offset(prev * B * H)
+        a.p4 = call.unsafe_offset(own * B * H)
         a.p5 = dh
-        a.p6 = up + tm * B * H
+        a.p6 = up.unsafe_offset(tm * B * H)
         a.p7 = dc
-        a.p8 = dgx + tm * B * GH
-        a.p9 = dgh + tm * B * GH
+        a.p8 = dgx.unsafe_offset(tm * B * GH)
+        a.p9 = dgh.unsafe_offset(tm * B * GH)
         a.p10 = dhn
         a.p11 = whh
         a.i0 = cell
@@ -791,7 +791,7 @@ def layer_bwd_chain[E: Exec](
         elif masked:
             # the GEMM-split route (RNN_BPTT_LSTM_GEMM) with the length mask: the product, then the masked cell
             var g = Args()
-            g.p0 = a.p9 + a.i4
+            g.p0 = a.p9.unsafe_offset(a.i4)
             g.p1 = whh
             g.p2 = dh
             g.i0 = B
@@ -812,7 +812,7 @@ def layer_bwd_chain[E: Exec](
             # dh += dGH_{s+1} W_hh as the lane's GEMM (accumulate onto the direct part the later step stored),
             # then the cell alone. Step T - 1 has no product and keeps the fused launch (its dh / dc zeros).
             var g = Args()
-            g.p0 = a.p9 + a.i4
+            g.p0 = a.p9.unsafe_offset(a.i4)
             g.p1 = whh
             g.p2 = dh
             g.i0 = B
@@ -853,7 +853,7 @@ def _initial_state_grad[E: Exec](
         var direct = dhn_in if T % 2 == 1 else dh_in
         _copy(ex, dh0, direct, B * H)
         var g = Args()
-        g.p0 = dgh + (T - 1 if reverse else 0) * B * GH
+        g.p0 = dgh.unsafe_offset((T - 1 if reverse else 0) * B * GH)
         g.p1 = whh
         g.p2 = dh0
         g.i0 = B
@@ -917,7 +917,7 @@ def _layer_bwd[E: Exec](
                             gradients[c0_edge] if c0_edge != 0 else dummy_ptr(), c0_edge != 0)
     var done = False
     # every step's previous state, in time order: rows [0, T B) forward, rows [B, (T + 1) B) reverse
-    var hprev = hall + (B * H if reverse else 0)
+    var hprev = hall.unsafe_offset(B * H if reverse else 0)
     comptime if SEQ_WGRAD_BLOCKED:
         wgrad_blocked(ex, dgh, hprev, gradients[1], GH, H, T * B, 1, GH, H, 1, H, saved.p8)
         if wgrad_block(T * B) < T * B:
@@ -975,7 +975,7 @@ struct RecurrentRules(BackwardRules):
             _layer_bwd(ex, saved, upstream, inputs, gradients, rows, cols)
         elif tag == RNN_LAST_STEP:
             # The tape zeroed the destination; only step T - 1 receives rows.
-            _copy(ex, gradients[0] + saved.i0, upstream, saved.i1)
+            _copy(ex, gradients[0].unsafe_offset(saved.i0), upstream, saved.i1)
         elif tag == RNN_CELL_LAST:
             # dL/dc_n into the layer's dc buffer (saved.p0, saved.i0 = B H words), where RNN_LAYER's backward, which
             # runs after this node's (it was recorded first), starts the cell adjoint (rnn_layer's seed_dc)
@@ -1081,7 +1081,7 @@ def rnn_scan_op[E: Exec](
         # reverse (layer_fwd_scan's layout; a row past its length carries its state forward, so these hold
         # each row's state at its own last valid step). A copy; its gradient (lane w642b) through rnn_cell_last
         # when the caller gave dc_seed. Without c_last nothing runs.
-        _copy(ex, c_last.value(), call + (0 if reverse else T) * B * H, B * H)
+        _copy(ex, c_last.value(), call.unsafe_offset((0 if reverse else T) * B * H), B * H)
     _ = call
     return y
 
@@ -1118,14 +1118,14 @@ def rnn_forward_autograd[E: Exec](
     var inp = tape.variable(ex, x, T * B, net.D, False)
     for l in range(net.L):  # driver-loop: over layers
         var din = net.din(l)
-        var w_ih = tape.variable_into(ex, P + net.w_ih(l), Gr + net.w_ih(l), GH, din)
-        var w_hh = tape.variable_into(ex, P + net.w_hh(l), Gr + net.w_hh(l), GH, H)
-        var b_ih = tape.variable_into(ex, P + net.b_ih(l), Gr + net.b_ih(l), 1, GH)
-        var b_hh = tape.variable_into(ex, P + net.b_hh(l), Gr + net.b_hh(l), 1, GH)
+        var w_ih = tape.variable_into(ex, P.unsafe_offset(net.w_ih(l)), Gr.unsafe_offset(net.w_ih(l)), GH, din)
+        var w_hh = tape.variable_into(ex, P.unsafe_offset(net.w_hh(l)), Gr.unsafe_offset(net.w_hh(l)), GH, H)
+        var b_ih = tape.variable_into(ex, P.unsafe_offset(net.b_ih(l)), Gr.unsafe_offset(net.b_ih(l)), 1, GH)
+        var b_hh = tape.variable_into(ex, P.unsafe_offset(net.b_hh(l)), Gr.unsafe_offset(net.b_hh(l)), 1, GH)
         var gx = rnn_linear(tape, ex, inp, w_ih, b_ih, w.gx[l], RNN_INPUT_BIAS_IN_GX, True, l > 0, w)
-        inp = rnn_layer(tape, ex, gx, w_hh, b_hh, P + net.b_ih(l), net.cell, T, B, w, l, h0_clean)
-    var w_o = tape.variable_into(ex, P + net.head(), Gr + net.head(), net.O, H)
-    var b_o = tape.variable_into(ex, P + net.head() + net.O * H, Gr + net.head() + net.O * H, 1, net.O)
+        inp = rnn_layer(tape, ex, gx, w_hh, b_hh, P.unsafe_offset(net.b_ih(l)), net.cell, T, B, w, l, h0_clean)
+    var w_o = tape.variable_into(ex, P.unsafe_offset(net.head()), Gr.unsafe_offset(net.head()), net.O, H)
+    var b_o = tape.variable_into(ex, P.unsafe_offset(net.head()).unsafe_offset(net.O * H), Gr.unsafe_offset(net.head()).unsafe_offset(net.O * H), 1, net.O)
     return rnn_head(tape, ex, inp, w_o, b_o, B, yhat, w.dy, w)
 
 
@@ -1155,18 +1155,18 @@ def rnn_forward_options[E: Exec](
         var outs = List[Tensor]()
         for d in range(net.dirs):  # driver-loop: over directions
             var k = l * net.dirs + d
-            var w_ih = tape.variable_into(ex, P + net.w_ih(l, d), Gr + net.w_ih(l, d), GH, din)
-            var w_hh = tape.variable_into(ex, P + net.w_hh(l, d), Gr + net.w_hh(l, d), GH, H)
-            var b_ih = tape.variable_into(ex, P + net.b_ih(l, d), Gr + net.b_ih(l, d), 1, GH)
-            var b_hh = tape.variable_into(ex, P + net.b_hh(l, d), Gr + net.b_hh(l, d), 1, GH)
+            var w_ih = tape.variable_into(ex, P.unsafe_offset(net.w_ih(l, d)), Gr.unsafe_offset(net.w_ih(l, d)), GH, din)
+            var w_hh = tape.variable_into(ex, P.unsafe_offset(net.w_hh(l, d)), Gr.unsafe_offset(net.w_hh(l, d)), GH, H)
+            var b_ih = tape.variable_into(ex, P.unsafe_offset(net.b_ih(l, d)), Gr.unsafe_offset(net.b_ih(l, d)), 1, GH)
+            var b_hh = tape.variable_into(ex, P.unsafe_offset(net.b_hh(l, d)), Gr.unsafe_offset(net.b_hh(l, d)), 1, GH)
             var gx = rnn_linear(tape, ex, inp, w_ih, b_ih, w.gx[k], RNN_INPUT_BIAS_IN_GX, True, l > 0, w)
             var h0 = Optional[FP](None)
             var c0 = Optional[FP](None)
             if w.has_h0:
-                h0 = Optional[FP](w.h0b + k * B * H)
+                h0 = Optional[FP](w.h0b.unsafe_offset(k * B * H))
                 if w.has_c0:
-                    c0 = Optional[FP](w.c0b + k * B * H)
-            outs.append(rnn_layer(tape, ex, gx, w_hh, b_hh, P + net.b_ih(l, d), net.cell, T, B, w, k,
+                    c0 = Optional[FP](w.c0b.unsafe_offset(k * B * H))
+            outs.append(rnn_layer(tape, ex, gx, w_hh, b_hh, P.unsafe_offset(net.b_ih(l, d)), net.cell, T, B, w, k,
                                   h0_clean and not w.has_h0, d == 1, h0, c0))
         if net.dirs == 1:
             inp = outs[0]
@@ -1179,8 +1179,8 @@ def rnn_forward_options[E: Exec](
         elif train and opts.dropout > Float32(0.0):
             inp = tape.dropout(ex, inp, opts.dropout, seed, (step * net.L + l) & 0xFFFFFFFF)
     var hw = net.head_in()
-    var w_o = tape.variable_into(ex, P + net.head(), Gr + net.head(), net.O, hw)
-    var b_o = tape.variable_into(ex, P + net.head() + net.O * hw, Gr + net.head() + net.O * hw, 1, net.O)
+    var w_o = tape.variable_into(ex, P.unsafe_offset(net.head()), Gr.unsafe_offset(net.head()), net.O, hw)
+    var b_o = tape.variable_into(ex, P.unsafe_offset(net.head()).unsafe_offset(net.O * hw), Gr.unsafe_offset(net.head()).unsafe_offset(net.O * hw), 1, net.O)
     if opts.seq_out:
         # every step's state into the head: one GEMM over the T B rows, its weight gradient the blocked order
         var saved = _linear_record(tape, ex, inp, w_o, b_o, yhat, 0, T * B, True, True, True, w)
@@ -1321,13 +1321,13 @@ struct AutogradRnnStep(RnnStep):
                 gather_rows(ex, setup.vy, setup.vidx, w.yb, B, ycols, b0)
                 gather_rows(ex, setup.vones, setup.vidx, w.wrow, B, 1, b0)
             var sums = rnn_weighted_sums(vt, ex, net, task, out[0], B * S, w)
-            _copy(ex, setup.vparts + nc, vt.value(sums[0]), 1)
-            _copy(ex, setup.vparts + nmax + nc, vt.value(sums[1]), 1)
+            _copy(ex, setup.vparts.unsafe_offset(nc), vt.value(sums[0]), 1)
+            _copy(ex, setup.vparts.unsafe_offset(nmax).unsafe_offset(nc), vt.value(sums[1]), 1)
             nc += 1
             b0 += B
         vt.reset()
         var num = vt.sum(ex, vt.variable(ex, setup.vparts, 1, nc, False))
-        var den = vt.add(ex, vt.sum(ex, vt.variable(ex, setup.vparts + nmax, 1, nc, False)),
+        var den = vt.add(ex, vt.sum(ex, vt.variable(ex, setup.vparts.unsafe_offset(nmax), 1, nc, False)),
                          vt.variable(ex, w.tiny, 1, 1, False))
         _copy(ex, dst, vt.value(vt.divide(ex, num, den)), 1)
         vt.release(ex)
@@ -1415,17 +1415,17 @@ def rnn_predict[E: Exec](
         # a placeholder; rnn_forward_autograd resets the tape, so every chunk
         # reuses the first chunk's storage. The head writes this chunk's rows
         # of dout directly.
-        _ = rnn_forward_autograd(tape, ex, net, P, dummy_ptr(), w.xb, T, B, w, dout + b0 * net.O, B <= h0_rows)
+        _ = rnn_forward_autograd(tape, ex, net, P, dummy_ptr(), w.xb, T, B, w, dout.unsafe_offset(b0 * net.O), B <= h0_rows)
         h0_rows = B
         if task == TASK_CE:
             var a = Args()
-            a.p0 = dout + b0 * net.O
-            a.p1 = dout + b0 * net.O
+            a.p0 = dout.unsafe_offset(b0 * net.O)
+            a.p1 = dout.unsafe_offset(b0 * net.O)
             a.i1 = net.O
             ex.launch[OP_SOFTMAX](a, B)
         if want_seq:
             var a = Args()
-            a.p0 = w.hall[net.L - 1] + B * H
+            a.p0 = w.hall[net.L - 1].unsafe_offset(B * H)
             a.p1 = dseq
             a.i0 = T
             a.i1 = B
@@ -1508,11 +1508,11 @@ def rnn_predict_options[E: Exec](
             gather_rows(ex, dL, didx, w.lens, B, 1, b0)
         if opts.has_h0:
             for k in range(net.slots()):  # driver-loop: over layer-direction slots
-                gather_rows(ex, dH0 + k * N * H, didx, w.h0b + k * B * H, B, H, b0)
+                gather_rows(ex, dH0.unsafe_offset(k * N * H), didx, w.h0b.unsafe_offset(k * B * H), B, H, b0)
                 if opts.has_c0:
-                    gather_rows(ex, dC0 + k * N * H, didx, w.c0b + k * B * H, B, H, b0)
+                    gather_rows(ex, dC0.unsafe_offset(k * N * H), didx, w.c0b.unsafe_offset(k * B * H), B, H, b0)
         # the head writes this chunk's rows: [B, O] straight into dout, or [T B, O] time-major into w.yhat
-        var head_dst = w.yhat if opts.seq_out else dout + b0 * net.O
+        var head_dst = w.yhat if opts.seq_out else dout.unsafe_offset(b0 * net.O)
         var out = rnn_forward_options(tape, ex, net, opts, P, dummy_ptr(), w.xb, T, B, w, head_dst,
                                       B <= h0_rows, False, UInt64(0), 0)
         h0_rows = 0 if opts.has_h0 else B
@@ -1548,9 +1548,9 @@ def rnn_predict_options[E: Exec](
                     var k = l * net.dirs + d
                     # forward: rows [T B, (T + 1) B) hold the state after time T - 1; reverse: rows [0, B) time 0
                     var at = 0 if d == 1 else T * B * H
-                    _copy(ex, dHn + k * N * H + b0 * H, w.hall[k] + at, B * H)
+                    _copy(ex, dHn.unsafe_offset(k * N * H).unsafe_offset(b0 * H), w.hall[k].unsafe_offset(at), B * H)
                     if net.cell == CELL_LSTM:
-                        _copy(ex, dCn + k * N * H + b0 * H, w.call[k] + at, B * H)
+                        _copy(ex, dCn.unsafe_offset(k * N * H).unsafe_offset(b0 * H), w.call[k].unsafe_offset(at), B * H)
         b0 += B
     tape.release(ex)
     ex.sync()

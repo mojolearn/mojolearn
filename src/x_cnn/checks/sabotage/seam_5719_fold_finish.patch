@@ -17,9 +17,9 @@
 +    d -= 1
 +    while d >= 0:
          if (cnt >> d) & 1 == 1:
--            _add_rows(stack + d * n, dst, dst, n)
+-            _add_rows(stack.unsafe_offset(d * n), dst, dst, n)
 -        d += 1
-+            _add_rows(dst, stack + d * n, dst, n)
++            _add_rows(dst, stack.unsafe_offset(d * n), dst, n)
 +        d -= 1
  
  

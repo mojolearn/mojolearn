@@ -108,7 +108,7 @@ def patch_pixel(patches: ImgF32Ptr, given: Int, t: Int, h: Int, w: Int, c: Int, 
         for b in range(left, right):  # and their columns
             var k = a * across + b
             if k < given:
-                total = img_add(total, patches[((k * ph + (i - a)) * pw + (j - b)) * c + ch])
+                total = img_add(total, patches[unsafe_offset=((k * ph + (i - a)) * pw + (j - b)) * c + ch])
     return img_div(total, Float32((bottom - top) * (right - left)))
 
 
@@ -161,17 +161,17 @@ def grid_row_start(v: Int, nx: Int, ny: Int, nz: Int) -> Int:
 @always_inline
 def grid_kept(rank: ImgI32Ptr, v: Int) -> Bool:
     """Whether the mask keeps voxel `v`: the running count of kept voxels rises across it."""
-    return rank[v + 1] > rank[v]
+    return rank[unsafe_offset=v + 1] > rank[unsafe_offset=v]
 
 
 @always_inline
 def grid_row_count(mask: ImgF32Ptr, v: Int, nx: Int, ny: Int, nz: Int) -> Int32:
     """The entries of voxel `v`'s row under a mask (a word that is not 0 keeps its voxel); 0 for a voxel left out."""
-    if mask[v] == Float32(0):
+    if mask[unsafe_offset=v] == Float32(0):
         return Int32(0)
     var found = Int32(0)
     for slot in range(GRID_SLOTS):  # small-loop(a voxel's seven entries)
-        if grid_has(v, slot, nx, ny, nz) and mask[v + grid_step(slot, ny, nz)] != Float32(0):
+        if grid_has(v, slot, nx, ny, nz) and mask[unsafe_offset=v + grid_step(slot, ny, nz)] != Float32(0):
             found += 1
     return found
 
@@ -182,8 +182,8 @@ def grid_value(img: ImgF32Ptr, weighted: Bool, v: Int, u: Int) -> Float32:
     if not weighted:
         return Float32(1)
     if u == v:
-        return img[v]
-    var gap = img_sub(img[v], img[u])
+        return img[unsafe_offset=v]
+    var gap = img_sub(img[unsafe_offset=v], img[unsafe_offset=u])
     if gap != gap:
         return img_nan()
     return abs(gap)
@@ -197,10 +197,10 @@ def grid_fill(v: Int, nx: Int, ny: Int, nz: Int, img: ImgF32Ptr, weighted: Bool,
     var whole = nx * ny * nz
     if masked and v < whole and not grid_kept(rank, v):
         return
-    var row = Int(rank[v]) if masked else v
-    var at = Int(start[v]) if masked else grid_row_start(v, nx, ny, nz)
+    var row = Int(rank[unsafe_offset=v]) if masked else v
+    var at = Int(start[unsafe_offset=v]) if masked else grid_row_start(v, nx, ny, nz)
     if not dense:
-        indptr[row] = Int64(at)
+        indptr[unsafe_offset=row] = Int64(at)
     if v >= whole:
         return
     for slot in range(GRID_SLOTS):  # small-loop(a voxel's seven entries)
@@ -209,11 +209,11 @@ def grid_fill(v: Int, nx: Int, ny: Int, nz: Int, img: ImgF32Ptr, weighted: Bool,
         var u = v + grid_step(slot, ny, nz)
         if masked and not grid_kept(rank, u):
             continue
-        var col = Int(rank[u]) if masked else u
+        var col = Int(rank[unsafe_offset=u]) if masked else u
         var value = grid_value(img, weighted, v, u)
         if dense:
-            data[row * side + col] = value
+            data[unsafe_offset=row * side + col] = value
         else:
-            indices[at] = Int32(col)
-            data[at] = value
+            indices[unsafe_offset=at] = Int32(col)
+            data[unsafe_offset=at] = value
             at += 1

@@ -196,7 +196,7 @@ def um_point_plan(plan: List[Float32]) -> UmPointPlan:
 def um_point_load(pp: UF32P, scr: UF32P, x: UF32P):
     """The unknowns x (UH_D words) into a thread's compact scratch (the inputs come first, in program order)."""
     for e in range(um_header(pp, UH_D)):  # the unknowns' words
-        scr[e] = x[e]
+        scr[unsafe_offset=e] = x[unsafe_offset=e]
 
 
 @always_inline
@@ -207,31 +207,31 @@ def um_point_forward(pp: UF32P, scr: UF32P, e: Int) -> Float32:
     var n_inst = um_header(pp, UH_NINST)
     var at = um_header(pp, UH_INST)
     for s in range(n_inst):  # the program's instructions, in order (sequential by nature: each reads earlier ones)
-        var w = pp + at + s * UI_WORDS
-        var code = word_int(w[UI_OP])
+        var w = pp.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
+        var code = word_int(w[unsafe_offset=UI_OP])
         if code < UP_POINT:
             um_forward_span(pp, scr, s, 1)
             continue
         var op = code - UP_POINT
-        var dst = scr + word_int(w[UI_DST])
-        var a = um_ref(pp, scr, word_int(w[UI_A]))
-        var cols = word_int(w[UI_C])
-        var kk = word_int(w[UI_K])
-        var sar = word_int(w[UI_SAR])
-        var sac = word_int(w[UI_SAC])
+        var dst = scr.unsafe_offset(word_int(w[unsafe_offset=UI_DST]))
+        var a = um_ref(pp, scr, word_int(w[unsafe_offset=UI_A]))
+        var cols = word_int(w[unsafe_offset=UI_C])
+        var kk = word_int(w[unsafe_offset=UI_K])
+        var sar = word_int(w[unsafe_offset=UI_SAR])
+        var sac = word_int(w[unsafe_offset=UI_SAC])
         if op == UO_REDUCE:  # its result is a vector of words: no row and column of e (and no division by cols)
-            dst[0] = _reduce_one(a, e * sar, sac, kk)
+            dst[unsafe_offset=0] = _reduce_one(a, e * sar, sac, kk)
             continue
         var i = e // cols
         var j = e - i * cols
         if um_is_binary(op):
-            var b = um_ref(pp, scr, word_int(w[UI_B]))
-            dst[0] = um_binary(op, a[i * sar + j * sac], b[i * word_int(w[UI_SBR]) + j * word_int(w[UI_SBC])])
+            var b = um_ref(pp, scr, word_int(w[unsafe_offset=UI_B]))
+            dst[unsafe_offset=0] = um_binary(op, a[unsafe_offset=i * sar + j * sac], b[unsafe_offset=i * word_int(w[unsafe_offset=UI_SBR]) + j * word_int(w[unsafe_offset=UI_SBC])])
         elif um_is_unary(op):
-            dst[0] = um_unary(op, a[i * sar + j * sac], w[UI_F])
+            dst[unsafe_offset=0] = um_unary(op, a[unsafe_offset=i * sar + j * sac], w[unsafe_offset=UI_F])
         else:  # UO_MATMUL
-            var b = um_ref(pp, scr, word_int(w[UI_B]))
-            dst[0] = _dot_one(a, i * sar, sac, b, j * word_int(w[UI_SBC]), word_int(w[UI_SBR]), kk)
+            var b = um_ref(pp, scr, word_int(w[unsafe_offset=UI_B]))
+            dst[unsafe_offset=0] = _dot_one(a, i * sar, sac, b, j * word_int(w[unsafe_offset=UI_SBC]), word_int(w[unsafe_offset=UI_SBR]), kk)
     return um_point_word(pp, scr, e)
 
 
@@ -241,8 +241,8 @@ def um_point_word(pp: UF32P, vals: UF32P, e: Int) -> Float32:
     word, else word e of the whole value or the constant."""
     var o = um_header(pp, UH_OUT)
     if um_header(pp, UP_OUT_POINT) != 0:
-        return vals[o]
-    return um_ref(pp, vals, o)[e]
+        return vals[unsafe_offset=o]
+    return um_ref(pp, vals, o)[unsafe_offset=e]
 
 
 @always_inline
@@ -251,54 +251,54 @@ def um_point_tangent(pp: UF32P, scr: UF32P, tan: UF32P, e: Int, k: Int) -> Float
     One forward-mode sweep: the k-th unknown's tangent 1, every other 0, then each instruction's tangent by
     usermodel/eval.mojo's cells (a whole value's by `um_tangent_span`)."""
     for t in range(um_header(pp, UH_D)):  # the unknowns' tangents
-        tan[t] = Float32(1.0) if t == k else Float32(0.0)
+        tan[unsafe_offset=t] = Float32(1.0) if t == k else Float32(0.0)
     var n_inst = um_header(pp, UH_NINST)
     var at = um_header(pp, UH_INST)
     for s in range(n_inst):  # the program's instructions, in order (sequential by nature: each reads earlier ones)
-        var w = pp + at + s * UI_WORDS
-        var code = word_int(w[UI_OP])
+        var w = pp.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
+        var code = word_int(w[unsafe_offset=UI_OP])
         if code < UP_POINT:
             um_tangent_span(pp, scr, tan, s, 1)
             continue
         var op = code - UP_POINT
-        var rd = word_int(w[UI_DST])
-        var ra = word_int(w[UI_A])
-        var y = scr + rd
+        var rd = word_int(w[unsafe_offset=UI_DST])
+        var ra = word_int(w[unsafe_offset=UI_A])
+        var y = scr.unsafe_offset(rd)
         var a = um_ref(pp, scr, ra)
         var has_a = ra >= 0  # a constant operand has no tangent
-        var ta = tan + ra    # read only when has_a
-        var cols = word_int(w[UI_C])
-        var kk = word_int(w[UI_K])
-        var sar = word_int(w[UI_SAR])
-        var sac = word_int(w[UI_SAC])
+        var ta = tan.unsafe_offset(ra)    # read only when has_a
+        var cols = word_int(w[unsafe_offset=UI_C])
+        var kk = word_int(w[unsafe_offset=UI_K])
+        var sar = word_int(w[unsafe_offset=UI_SAR])
+        var sac = word_int(w[unsafe_offset=UI_SAC])
         if op == UO_REDUCE:  # its result is a vector of words: no row and column of e (and no division by cols)
-            tan[rd] = _reduce_one(ta, e * sar, sac, kk) if has_a else Float32(0.0)
+            tan[unsafe_offset=rd] = _reduce_one(ta, e * sar, sac, kk) if has_a else Float32(0.0)
             continue
         var i = e // cols
         var j = e - i * cols
         if um_is_binary(op):
-            var rb = word_int(w[UI_B])
+            var rb = word_int(w[unsafe_offset=UI_B])
             var b = um_ref(pp, scr, rb)
             var ia = i * sar + j * sac
-            var ib = i * word_int(w[UI_SBR]) + j * word_int(w[UI_SBC])
-            tan[rd] = um_binary_tangent(op, a[ia], b[ib], y, 0, ta, ia, has_a, tan + rb, ib, rb >= 0)
+            var ib = i * word_int(w[unsafe_offset=UI_SBR]) + j * word_int(w[unsafe_offset=UI_SBC])
+            tan[unsafe_offset=rd] = um_binary_tangent(op, a[unsafe_offset=ia], b[unsafe_offset=ib], y, 0, ta, ia, has_a, tan.unsafe_offset(rb), ib, rb >= 0)
         elif um_is_unary(op):
             var ia = i * sar + j * sac
             if has_a and op != UO_DETACH:
-                tan[rd] = umul(ta[ia], um_unary_slope(op, a[ia], y[0], w[UI_F]))
+                tan[unsafe_offset=rd] = umul(ta[unsafe_offset=ia], um_unary_slope(op, a[unsafe_offset=ia], y[unsafe_offset=0], w[unsafe_offset=UI_F]))
             else:
-                tan[rd] = Float32(0.0)
+                tan[unsafe_offset=rd] = Float32(0.0)
         else:  # UO_MATMUL
-            var rb = word_int(w[UI_B])
+            var rb = word_int(w[unsafe_offset=UI_B])
             var b = um_ref(pp, scr, rb)
-            var sbr = word_int(w[UI_SBR])
-            var sbc = word_int(w[UI_SBC])
+            var sbr = word_int(w[unsafe_offset=UI_SBR])
+            var sbc = word_int(w[unsafe_offset=UI_SBC])
             var acc = Float32(0.0)
             if has_a:
                 acc = _dot_one(ta, i * sar, sac, b, j * sbc, sbr, kk)
             if rb >= 0:
-                acc = uadd(acc, _dot_one(a, i * sar, sac, tan + rb, j * sbc, sbr, kk))
-            tan[rd] = acc
+                acc = uadd(acc, _dot_one(a, i * sar, sac, tan.unsafe_offset(rb), j * sbc, sbr, kk))
+            tan[unsafe_offset=rd] = acc
     if um_header(pp, UH_OUT) < 0:
         return Float32(0.0)  # a constant output has no derivative
     return um_point_word(pp, tan, e)

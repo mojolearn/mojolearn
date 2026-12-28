@@ -273,7 +273,7 @@ def tb_reach_part_kernel[CELL: Int](rows: TFP, norms: TFP, nodef: TFP, ints: TIP
         var b = min(a + TREE_SLICE, Int(ints.unsafe_load(tree_at_stop(t.n, t.nodes) + node)))
         var round = t.ball and t.form != TREE_FORM_SCAN
         var euclid = t.form == TREE_FORM_L2
-        var centre = nodef + tree_at_centre(t.nodes, t.d)
+        var centre = nodef.unsafe_offset(tree_at_centre(t.nodes, t.d))
         var far = Float32(0.0)
         var most = Float32(0.0)
         for r in range(a, b):  # native data loop (one slice's rows)
@@ -333,7 +333,7 @@ def tree_knn_kernel[CELL: Int, OTHERS: Bool, IDS: DType](
         var t = _dims(n, d, nodes, flags, form, metric, p)
         var width = Int(k)
         var qn = qnorms.unsafe_load(i) if t.form == TREE_FORM_L2 else Float32(0.0)
-        tree_knn_walk[CELL, OTHERS](rows, norms, nodef, ints, q, i, qn, t, keys + i * width, width)
+        tree_knn_walk[CELL, OTHERS](rows, norms, nodef, ints, q, i, qn, t, keys.unsafe_offset(i * width), width)
         for s in range(width):  # small-loop(k: one query's answer)
             var key = keys.unsafe_load(i * width + s)
             dist.unsafe_store(i * width + s, tree_key_distance(key))
@@ -533,7 +533,7 @@ comptime TREE_WORDS_REGISTRY = SharedSlot[TreeWordsRegistry, ("MojolearnSpaceTre
                                                               else "MojolearnSpaceTreeWordsFastV1")]
 
 
-def _words_lock(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin]) raises:
+def _words_lock(state: Pointer[TreeWordsRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -544,16 +544,16 @@ def _words_lock(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin]) raises:
             return
 
 
-def _words_unlock(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin]):
+def _words_unlock(state: Pointer[TreeWordsRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
-def _words_registry() raises -> UnsafePointer[TreeWordsRegistry, MutAnyOrigin]:
+def _words_registry() raises -> Pointer[TreeWordsRegistry, MutAnyOrigin]:
     return TREE_WORDS_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _words_insert(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], var entry: TreeWords) raises -> Int:
+def _words_insert(state: Pointer[TreeWordsRegistry, MutAnyOrigin], var entry: TreeWords) raises -> Int:
     _words_lock(state)
     try:
         if state[].next_id == 9223372036854775807:
@@ -568,7 +568,7 @@ def _words_insert(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], var ent
         raise error^
 
 
-def _words_pop(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], handle: Int) raises -> TreeWords:
+def _words_pop(state: Pointer[TreeWordsRegistry, MutAnyOrigin], handle: Int) raises -> TreeWords:
     _words_lock(state)
     try:
         if handle not in state[].entries:
@@ -581,7 +581,7 @@ def _words_pop(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], handle: In
         raise error^
 
 
-def _words_view(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], handle: Int) raises -> TreeWords:
+def _words_view(state: Pointer[TreeWordsRegistry, MutAnyOrigin], handle: Int) raises -> TreeWords:
     """A query's own copies of one entry's context and buffer HANDLES (reference counted: the memory is shared)."""
     _words_lock(state)
     try:
@@ -597,7 +597,7 @@ def _words_view(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], handle: I
         raise error^
 
 
-def _words_replace(state: UnsafePointer[TreeWordsRegistry, MutAnyOrigin], handle: Int,
+def _words_replace(state: Pointer[TreeWordsRegistry, MutAnyOrigin], handle: Int,
                    var moved: TreeWords) raises -> TreeWords:
     """Put `moved` under `handle`; the entry it replaces is returned so it is destroyed outside the lock. A handle
     released meanwhile is refused."""

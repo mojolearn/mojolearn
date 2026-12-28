@@ -9,6 +9,6 @@ index 305b2f393..5568d9efd 100644
 -                    for a in range(j + 1):
 +                    for aa_ in range(j + 1):
 +                        var a = j - aa_
-                         var pv = SIMD[DType.float32, GAUSS_W](pp[k * d * d + a * d + j])
-                         y = ftz_v[GAUSS_W](y + ftz_v[GAUSS_W](mul_v[GAUSS_W](diff[a], pv)))
+                         var pv = SIMD[DType.float32, GAUSS_W](pp[unsafe_offset=k * d * d + a * d + j])
+                         y = ftz_v[GAUSS_W](y + ftz_v[GAUSS_W](mul_v[GAUSS_W](diff[unsafe_offset=a], pv)))
                      acc = ftz_v[GAUSS_W](acc + ftz_v[GAUSS_W](mul_v[GAUSS_W](y, y)))

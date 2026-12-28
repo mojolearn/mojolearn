@@ -367,7 +367,7 @@ def sig_wpower_kernel(
         return
     var kp = Int(keep)
     var line = e // kp
-    welch_power_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale[0])
+    welch_power_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale[unsafe_offset=0])
 
 
 def sig_stft_kernel(
@@ -391,7 +391,7 @@ def sig_stft_kernel(
     var line = e // (kp * ns)
     var rest = e - line * kp * ns
     var k = rest // ns
-    stft_out_point(spec, y, line, k, rest - k * ns, ns, kp, Int(inner), Int(nfft), onesided != 0, scale[0], Int(mode))
+    stft_out_point(spec, y, line, k, rest - k * ns, ns, kp, Int(inner), Int(nfft), onesided != 0, scale[unsafe_offset=0], Int(mode))
 
 
 def sig_csd_kernel(
@@ -414,7 +414,7 @@ def sig_csd_kernel(
     var kp = Int(keep)
     var line = e // kp
     csd_point(spec, y, line, line, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft),
-              onesided != 0, scale[0])
+              onesided != 0, scale[unsafe_offset=0])
 
 
 def sig_csd_bc_kernel(
@@ -439,7 +439,7 @@ def sig_csd_bc_kernel(
     var kp = Int(keep)
     var line = e // kp
     csd_point(spec, y, line, csd_src_line(geo, line, 0), csd_src_line(geo, line, 1), e - line * kp, Int(nseg),
-              Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale[0])
+              Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale[unsafe_offset=0])
 
 
 def sig_wmedian_kernel(
@@ -461,7 +461,7 @@ def sig_wmedian_kernel(
         return
     var kp = Int(keep)
     var line = e // kp
-    welch_median_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale[0], bias)
+    welch_median_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale[unsafe_offset=0], bias)
 
 
 def sig_csd_median_kernel(
@@ -485,7 +485,7 @@ def sig_csd_median_kernel(
     var kp = Int(keep)
     var line = e // kp
     csd_median_point[False](spec, y, spec, line, line, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner),
-                            Int(nfft), onesided != 0, scale[0], bias)
+                            Int(nfft), onesided != 0, scale[unsafe_offset=0], bias)
 
 
 def sig_csd_median_bc_kernel(
@@ -512,7 +512,7 @@ def sig_csd_median_bc_kernel(
     var kp = Int(keep)
     var line = e // kp
     csd_median_point[True](spec, y, work, line, csd_src_line(geo, line, 0), csd_src_line(geo, line, 1), e - line * kp,
-                           Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale[0], bias)
+                           Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale[unsafe_offset=0], bias)
 
 
 def sig_istft_kernel(
@@ -634,8 +634,8 @@ def sig_pelt_kernel(x: _DP, n: Int32, d: Int32, min_size: Int32, jump: Int32, pe
         return
     var nn = Int(n)
     var dd = Int(d)
-    pelt_body(x + s * nn * dd, nn, dd, Int(min_size), Int(jump), pen, dst + s * (nn + 1),
-              iw + s * pelt_int_words(nn), fw + s * pelt_d64_words(nn, dd))
+    pelt_body(x.unsafe_offset(s * nn * dd), nn, dd, Int(min_size), Int(jump), pen, dst.unsafe_offset(s * (nn + 1)),
+              iw.unsafe_offset(s * pelt_int_words(nn)), fw.unsafe_offset(s * pelt_d64_words(nn, dd)))
 
 
 def sig_bocpd_kernel(x: _DP, n: Int32, lam: UInt64, alpha: UInt64, beta: UInt64, kappa: UInt64, mu: UInt64,
@@ -645,8 +645,8 @@ def sig_bocpd_kernel(x: _DP, n: Int32, lam: UInt64, alpha: UInt64, beta: UInt64,
     if s >= Int(series):
         return
     var nn = Int(n)
-    bocpd_body(x + s * nn, nn, lam, alpha, beta, kappa, mu, rr + s * (nn + 1) * (nn + 1), maxes + s * (nn + 1),
-               fw + s * bocpd_d64_words(nn))
+    bocpd_body(x.unsafe_offset(s * nn), nn, lam, alpha, beta, kappa, mu, rr.unsafe_offset(s * (nn + 1) * (nn + 1)), maxes.unsafe_offset(s * (nn + 1)),
+               fw.unsafe_offset(s * bocpd_d64_words(nn)))
 
 
 def _up64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
@@ -756,8 +756,8 @@ def sig_climbs_kernel(x: _DP, block: Int64, step: Int64, count: Int64, fell: _IP
     """One thread a word: 1 stored where a sample is not above the one `step` words before it on its axis (`block` words a
     whole axis). Only 1 is ever stored, so the threads' order does not matter."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(count) and i % Int(block) >= Int(step) and not dgt(x[i], x[i - Int(step)]):
-        fell[0] = Int64(1)
+    if i < Int(count) and i % Int(block) >= Int(step) and not dgt(x[unsafe_offset=i], x[unsafe_offset=i - Int(step)]):
+        fell[unsafe_offset=0] = Int64(1)
 
 
 def sig_climbs_device(address: Int, count: Int, n: Int, step: Int) raises -> Bool:
@@ -947,13 +947,13 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var geo_words = 1
     if shapes:
         var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.a)
-        nx = Int(g[0])
-        ix = Int(g[1])
-        lx = Int(g[2])
-        ny = Int(g[3])
-        iy = Int(g[4])
-        ly = Int(g[5])
-        geo_words = 7 + 3 * Int(g[6])
+        nx = Int(g[unsafe_offset=0])
+        ix = Int(g[unsafe_offset=1])
+        lx = Int(g[unsafe_offset=2])
+        ny = Int(g[unsafe_offset=3])
+        iy = Int(g[unsafe_offset=4])
+        ly = Int(g[unsafe_offset=5])
+        geo_words = 7 + 3 * Int(g[unsafe_offset=6])
     var units = lx * nseg
     var rows = units + ly * nseg if csd else units
     var x = _operand(ctx, p, SIG_ON_X, p.x, lx * nx)
@@ -1226,7 +1226,7 @@ def sig_det_run_kernel(x: _F32P, part: _F32P, tables: _I32P, cs: _F32P, pieces: 
         return
     var tr = Int(total_runs)
     var line = u // tr
-    detrend_run_point(x, part, tables, tables + (Int(pieces) + 1), cs, Int(pieces), tr, linear != 0, line,
+    detrend_run_point(x, part, tables, tables.unsafe_offset(Int(pieces) + 1), cs, Int(pieces), tr, linear != 0, line,
                       u - line * tr, Int(n), Int(inner))
 
 
@@ -1238,7 +1238,7 @@ def sig_det_meet_kernel(part: _F32P, stats: _F32P, tables: _I32P, cs: _F32P, pie
         return
     var pc = Int(pieces)
     var line = u // pc
-    detrend_meet_point(part, stats, tables, tables + (pc + 1), cs, pc, Int(total_runs), linear != 0, line,
+    detrend_meet_point(part, stats, tables, tables.unsafe_offset(pc + 1), cs, pc, Int(total_runs), linear != 0, line,
                        u - line * pc)
 
 
@@ -1258,7 +1258,7 @@ def sig_conv_kernel(a: _F32P, k: _F32P, y: _F32P, g: _IP, flip: Int32, total: In
     var o = _gid()
     if o >= Int(total):
         return
-    y[o] = conv_point(a, k, g, flip != 0, o)
+    y[unsafe_offset=o] = conv_point(a, k, g, flip != 0, o)
 
 
 def sig_iconv_kernel(a: _IP, k: _IP, y: MutPointer[UInt8, MutAnyOrigin], g: _IP, flip: Int32, kind: Int32,
@@ -1276,7 +1276,7 @@ def sig_rev_kernel(src: _F32P, dst: _F32P, m: Int32):
     var j = _gid()
     if j >= Int(m):
         return
-    dst[j] = src[Int(m) - 1 - j]
+    dst[unsafe_offset=j] = src[unsafe_offset=Int(m) - 1 - j]
 
 
 def sig_fftmul_kernel(sa: _F32P, sb: _F32P, words: Int32):
@@ -1479,10 +1479,10 @@ def _geo_list(addr: Int, block: Int) -> List[Int]:
     """Block `block` of THE GEOMETRY at host address `addr` (0 s1, 1 s2, 4 f) as r extents (a driver read of the
     request's own words, never of data)."""
     var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
-    var r = Int(g[0])
+    var r = Int(g[unsafe_offset=0])
     var out = List[Int](capacity=max(r, 1))
     for d in range(r):  # small-loop(the axes: at most 8)
-        out.append(Int(g[1 + block * r + d]))
+        out.append(Int(g[unsafe_offset=1 + block * r + d]))
     return out^
 
 
@@ -1601,10 +1601,10 @@ def _integrate_rule[kind: Int](ctx: DeviceContext, p: SigProgram) raises:
     var n = p.n
     var cumulative = p.p0 != 0
     var has_x = p.p2 != 0
-    var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[0])
+    var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[unsafe_offset=0])
     var x_words = 0
     if has_x:
-        x_words = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[2 + 2 * r])
+        x_words = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[unsafe_offset=2 + 2 * r])
     var yb = ctx.enqueue_create_buffer[DType.uint64](1)
     if lines * n > 0:
         yb = _operand64(ctx, p, SIG_ON_X, p.x, lines * n)

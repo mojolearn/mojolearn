@@ -148,9 +148,9 @@ def lfm_gemm_sub_kernel(
             var af = Array[_M64, FM](fill=_M64(0))
             var bf = Array[_M64, FN](fill=_M64(0))
             comptime for fm in range(FM):
-                af[fm] = _afn_load_t(at + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                af[fm] = _afn_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
             comptime for fq in range(FN):
-                bf[fq] = _afn_load_t(bt + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                bf[fq] = _afn_load_t(bt.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
             comptime for fm in range(FM):
                 comptime for fq in range(FN):
                     acc[fm * FN + fq] = _afn_mma(af[fm], bf[fq], acc[fm * FN + fq])

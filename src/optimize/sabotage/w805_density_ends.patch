@@ -8,7 +8,7 @@ diff --git a/optimize/density_fn_entry.mojo b/optimize/density_fn_entry.mojo
          if not (scale > 0.0) or loc != loc:
 @@ -427,4 +427,4 @@
      var to = f5_floats(f5_addr(fields[0]))
-     to[0] = ends[0]
--    to[1] = ends[1]
-+    to[1] = ends[0]  # SABOTAGE w805-density-ends: the lower end twice
+     to[unsafe_offset=0] = ends[0]
+-    to[unsafe_offset=1] = ends[1]
++    to[unsafe_offset=1] = ends[0]  # SABOTAGE w805-density-ends: the lower end twice
      f5_mint(fields^, result)

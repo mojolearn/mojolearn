@@ -5,7 +5,7 @@ diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
      var scale = D64_ONE
      if dgt(rhs_sum, D64_ONE):
          scale = rhs_sum
--    var feas_tol = dmul(pf[SF_PRIMAL], scale)
+-    var feas_tol = dmul(pf[unsafe_offset=SF_PRIMAL], scale)
 +    var feas_tol = dmul(tol, scale)  # SABOTAGE (w741-lp-primal-tolerance)
      var status = _run_phase(L, ws, basis, mark, 1, tol, feas_tol, maxiter, nit)
      var w = D64_ZERO

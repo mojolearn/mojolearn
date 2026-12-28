@@ -166,7 +166,7 @@ def _norm(v: PF, n: Int) -> Float32:
 @always_inline
 def _copy(dst: PF, src: PF, n: Int):
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = src[j]
+        dst[unsafe_offset=j] = src[unsafe_offset=j]
 
 
 # ---------------------------------------------------------------- the rotations (R1)
@@ -191,10 +191,10 @@ def _givens(a: Float32, b: Float32, mut c: Float32, mut s: Float32) -> Float32:
 @always_inline
 def _turn(p: PF, i: Int, k: Int, c: Float32, s: Float32):
     """The rotation applied to two words."""
-    var a = p[i]
-    var b = p[k]
-    p[i] = _nd_add(_nd_mul(c, a), _nd_mul(s, b))
-    p[k] = _nd_sub(_nd_mul(c, b), _nd_mul(s, a))
+    var a = p[unsafe_offset=i]
+    var b = p[unsafe_offset=k]
+    p[unsafe_offset=i] = _nd_add(_nd_mul(c, a), _nd_mul(s, b))
+    p[unsafe_offset=k] = _nd_sub(_nd_mul(c, b), _nd_mul(s, a))
 
 
 @always_inline
@@ -214,13 +214,13 @@ def _factor(R: PF, Qt: PF, v: PF, n: Int):
     var s = Float32(0)
     for i in range(n):  # small-loop(over the rows)
         for j in range(n):  # small-loop(over the columns)
-            Qt[i * n + j] = Float32(1) if i == j else Float32(0)
+            Qt[unsafe_offset=i * n + j] = Float32(1) if i == j else Float32(0)
     for j in range(n - 1):  # small-loop(over the columns)
         for i in range(j + 1, n):  # small-loop(over the rows below the diagonal)
-            var r = _givens(R[j * n + j], R[i * n + j], c, s)
+            var r = _givens(R[unsafe_offset=j * n + j], R[unsafe_offset=i * n + j], c, s)
             _turn_rows(R, Qt, v, n, j, i, j + 1, c, s)
-            R[j * n + j] = r
-            R[i * n + j] = Float32(0)
+            R[unsafe_offset=j * n + j] = r
+            R[unsafe_offset=i * n + j] = Float32(0)
 
 
 @always_inline
@@ -230,16 +230,16 @@ def _rank_one(R: PF, Qt: PF, v: PF, n: Int, u: PF, w: PF):
     var s = Float32(0)
     var i = n - 1
     while i > 0:  # small-loop(over the rows, last first: u becomes a multiple of the first unit vector)
-        u[i - 1] = _givens(u[i - 1], u[i], c, s)
+        u[unsafe_offset=i - 1] = _givens(u[unsafe_offset=i - 1], u[unsafe_offset=i], c, s)
         _turn_rows(R, Qt, v, n, i - 1, i, i - 1, c, s)
         i -= 1
     for j in range(n):  # small-loop(over the columns)
-        R[j] = _nd_add(R[j], _nd_mul(u[0], w[j]))
+        R[unsafe_offset=j] = _nd_add(R[unsafe_offset=j], _nd_mul(u[unsafe_offset=0], w[unsafe_offset=j]))
     for k in range(n - 1):  # small-loop(over the columns: the words under the diagonal turned away)
-        var r = _givens(R[k * n + k], R[(k + 1) * n + k], c, s)
+        var r = _givens(R[unsafe_offset=k * n + k], R[unsafe_offset=(k + 1) * n + k], c, s)
         _turn_rows(R, Qt, v, n, k, k + 1, k + 1, c, s)
-        R[k * n + k] = r
-        R[(k + 1) * n + k] = Float32(0)
+        R[unsafe_offset=k * n + k] = r
+        R[unsafe_offset=(k + 1) * n + k] = Float32(0)
 
 
 # ---------------------------------------------------------------- hybr
@@ -250,37 +250,37 @@ def _dogleg(R: PF, n: Int, diag: PF, qtf: PF, delta: Float32, p: PF, g: PF, w: P
     """MINPACK's `dogleg`: p on the path from the scaled gradient's minimizer to the Newton point, |diag p| <= delta."""
     var j = n - 1
     while j >= 0:  # small-loop(over the rows, last first)
-        var acc = qtf[j]
+        var acc = qtf[unsafe_offset=j]
         for k in range(j + 1, n):  # small-loop(over the solved components)
-            acc = _nd_sub(acc, _nd_mul(R[j * n + k], p[k]))
-        var pivot = R[j * n + j]
+            acc = _nd_sub(acc, _nd_mul(R[unsafe_offset=j * n + k], p[unsafe_offset=k]))
+        var pivot = R[unsafe_offset=j * n + j]
         if pivot == Float32(0):
             var big = Float32(0)
             for i in range(j + 1):  # small-loop(over the column)
-                big = opt_max(big, opt_abs(R[i * n + j]))
+                big = opt_max(big, opt_abs(R[unsafe_offset=i * n + j]))
             pivot = _EPS if big == Float32(0) else _nd_mul(_EPS, big)
-        p[j] = _nd_div(acc, pivot)
+        p[unsafe_offset=j] = _nd_div(acc, pivot)
         j -= 1
     for k in range(n):  # small-loop(over the variables)
-        w[k] = _nd_mul(diag[k], p[k])
+        w[unsafe_offset=k] = _nd_mul(diag[unsafe_offset=k], p[unsafe_offset=k])
     var qnorm = _norm(w, n)
     if qnorm <= delta:
         return
     for k in range(n):  # small-loop(over the variables)
-        g[k] = Float32(0)
+        g[unsafe_offset=k] = Float32(0)
     for i in range(n):  # small-loop(over the rows: the scaled gradient R^T qtf / diag, each word's rows ascending)
         for k in range(i, n):  # small-loop(over one row)
-            g[k] = _nd_add(g[k], _nd_mul(R[i * n + k], qtf[i]))
+            g[unsafe_offset=k] = _nd_add(g[unsafe_offset=k], _nd_mul(R[unsafe_offset=i * n + k], qtf[unsafe_offset=i]))
     for k in range(n):  # small-loop(over the variables)
-        g[k] = _nd_div(g[k], diag[k])
+        g[unsafe_offset=k] = _nd_div(g[unsafe_offset=k], diag[unsafe_offset=k])
     var gnorm = _norm(g, n)
     var sgnorm = Float32(0)
     var alpha = _nd_div(delta, qnorm)
     if gnorm != Float32(0):
         for k in range(n):  # small-loop(over the variables)
-            g[k] = _nd_div(_nd_div(g[k], gnorm), diag[k])
+            g[unsafe_offset=k] = _nd_div(_nd_div(g[unsafe_offset=k], gnorm), diag[unsafe_offset=k])
         for i in range(n):  # small-loop(over the rows)
-            w[i] = opt_dot(R + i * n + i, g + i, n - i)
+            w[unsafe_offset=i] = opt_dot(R.unsafe_offset(i * n).unsafe_offset(i), g.unsafe_offset(i), n - i)
         var t = _norm(w, n)
         sgnorm = _nd_div(_nd_div(gnorm, t), t)
         alpha = Float32(0)
@@ -296,7 +296,7 @@ def _dogleg(R: PF, n: Int, diag: PF, qtf: PF, delta: Float32, p: PF, g: PF, w: P
             alpha = _nd_div(_nd_mul(dq, room), t)
     var t = _nd_mul(_nd_sub(Float32(1), alpha), opt_min(sgnorm, delta))
     for k in range(n):  # small-loop(over the variables)
-        p[k] = _nd_add(_nd_mul(t, g[k]), _nd_mul(alpha, p[k]))
+        p[unsafe_offset=k] = _nd_add(_nd_mul(t, g[unsafe_offset=k]), _nd_mul(alpha, p[unsafe_offset=k]))
 
 
 @always_inline
@@ -304,18 +304,18 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
           given: PF, scaled: Bool, ws: PF):
     """MINPACK's `hybrj` from x (in place); info its code (1 .. 5) and counts, then Q^T, R packed by rows and Q^T f."""
     var scr = ws
-    var tan = ws + 2 * slots
-    var diag = tan + slots
-    var p = diag + n
-    var g = p + n
-    var w = g + n
-    var xt = w + n
-    var ft = xt + n
-    var u = ft + n
-    var R = u + n
-    var Qt = info + RI_LEN
-    var packed = Qt + n * n
-    var qtf = packed + n * (n + 1) // 2
+    var tan = ws.unsafe_offset(2 * slots)
+    var diag = tan.unsafe_offset(slots)
+    var p = diag.unsafe_offset(n)
+    var g = p.unsafe_offset(n)
+    var w = g.unsafe_offset(n)
+    var xt = w.unsafe_offset(n)
+    var ft = xt.unsafe_offset(n)
+    var u = ft.unsafe_offset(n)
+    var R = u.unsafe_offset(n)
+    var Qt = info.unsafe_offset(RI_LEN)
+    var packed = Qt.unsafe_offset(n * n)
+    var qtf = packed.unsafe_offset(n * (n + 1) // 2)
     var xtol = opt_max(xtol_in, ROOT_XTOL_MIN)
     um_outputs(plan, scr, x, f)
     var nfev = 1
@@ -335,30 +335,30 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
             um_outputs(plan, scr, x, w)
         for k in range(n):  # small-loop(over the Jacobian's columns)
             um_jacobian_column(plan, scr, tan, k, w)
-            u[k] = _norm(w, n)
+            u[unsafe_offset=k] = _norm(w, n)
             for i in range(n):  # small-loop(over one column)
-                R[i * n + k] = w[i]
+                R[unsafe_offset=i * n + k] = w[unsafe_offset=i]
         njev += 1
         _copy(qtf, f, n)
         _factor(R, Qt, qtf, n)
         if njev == 1:
             for k in range(n):  # small-loop(over the variables)
-                diag[k] = given[k] if scaled else (u[k] if u[k] != Float32(0) else Float32(1))
-                w[k] = _nd_mul(diag[k], x[k])
+                diag[unsafe_offset=k] = given[unsafe_offset=k] if scaled else (u[unsafe_offset=k] if u[unsafe_offset=k] != Float32(0) else Float32(1))
+                w[unsafe_offset=k] = _nd_mul(diag[unsafe_offset=k], x[unsafe_offset=k])
             xnorm = _norm(w, n)
             delta = _nd_mul(factor, xnorm)
             if delta == Float32(0):
                 delta = factor
         if not scaled:
             for k in range(n):  # small-loop(over the variables)
-                diag[k] = opt_max(diag[k], u[k])
+                diag[unsafe_offset=k] = opt_max(diag[unsafe_offset=k], u[unsafe_offset=k])
         var first = True
         while True:  # small-loop(over the steps of one Jacobian, bounded by maxfev)
             _dogleg(R, n, diag, qtf, delta, p, g, w)
             for k in range(n):  # small-loop(over the variables)
-                p[k] = -p[k]
-                xt[k] = _nd_add(x[k], p[k])
-                w[k] = _nd_mul(diag[k], p[k])
+                p[unsafe_offset=k] = -p[unsafe_offset=k]
+                xt[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], p[unsafe_offset=k])
+                w[unsafe_offset=k] = _nd_mul(diag[unsafe_offset=k], p[unsafe_offset=k])
             var pnorm = _norm(w, n)
             if it == 1:
                 delta = opt_min(delta, pnorm)
@@ -371,7 +371,7 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
                 var t = _nd_div(fnorm1, fnorm)
                 actred = _nd_sub(Float32(1), _nd_mul(t, t))
             for i in range(n):  # small-loop(over the rows: Q^T f + R p)
-                w[i] = _nd_add(qtf[i], opt_dot(R + i * n + i, p + i, n - i))
+                w[unsafe_offset=i] = _nd_add(qtf[unsafe_offset=i], opt_dot(R.unsafe_offset(i * n).unsafe_offset(i), p.unsafe_offset(i), n - i))
             var left = _norm(w, n)
             var prered = Float32(0)
             if left < fnorm:
@@ -391,14 +391,14 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
                     delta = _nd_mul(Float32(2), pnorm)
             var taken = ratio >= Float32(1.0e-4)
             for i in range(n):  # small-loop(over the rows: the update's two vectors, before x moves)
-                g[i] = opt_dot(Qt + i * n, ft, n)
-                u[i] = _nd_div(_nd_sub(g[i], w[i]), pnorm)
-                p[i] = _nd_mul(diag[i], _nd_div(_nd_mul(diag[i], p[i]), pnorm))
+                g[unsafe_offset=i] = opt_dot(Qt.unsafe_offset(i * n), ft, n)
+                u[unsafe_offset=i] = _nd_div(_nd_sub(g[unsafe_offset=i], w[unsafe_offset=i]), pnorm)
+                p[unsafe_offset=i] = _nd_mul(diag[unsafe_offset=i], _nd_div(_nd_mul(diag[unsafe_offset=i], p[unsafe_offset=i]), pnorm))
             if taken:
                 _copy(x, xt, n)
                 _copy(f, ft, n)
                 for k in range(n):  # small-loop(over the variables)
-                    w[k] = _nd_mul(diag[k], x[k])
+                    w[unsafe_offset=k] = _nd_mul(diag[unsafe_offset=k], x[unsafe_offset=k])
                 xnorm = _norm(w, n)
                 fnorm = fnorm1
                 it += 1
@@ -428,12 +428,12 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
     var at = 0
     for i in range(n):  # small-loop(over the rows of R)
         for j in range(i, n):  # small-loop(over one row)
-            packed[at] = R[i * n + j]
+            packed[unsafe_offset=at] = R[unsafe_offset=i * n + j]
             at += 1
-    info[RI_STATUS] = Float32(code)
-    info[RI_NIT] = Float32(it - 1)
-    info[RI_NFEV] = Float32(nfev)
-    info[RI_NJEV] = Float32(njev)
+    info[unsafe_offset=RI_STATUS] = Float32(code)
+    info[unsafe_offset=RI_NIT] = Float32(it - 1)
+    info[unsafe_offset=RI_NFEV] = Float32(nfev)
+    info[unsafe_offset=RI_NJEV] = Float32(njev)
 
 
 # ---------------------------------------------------------------- the Jacobian approximations (scipy/optimize/_nonlin.py)
@@ -481,7 +481,7 @@ def _first_inverse(H: PF, n: Int, alpha: Float32):
     """H = -alpha I."""
     for i in range(n):  # small-loop(over the rows)
         for j in range(n):  # small-loop(over the columns)
-            H[i * n + j] = -alpha if i == j else Float32(0)
+            H[unsafe_offset=i * n + j] = -alpha if i == j else Float32(0)
 
 
 @always_inline
@@ -489,7 +489,7 @@ def _add_pair(H: PF, c: PF, d: PF, n: Int):
     """H += c d^T."""
     for i in range(n):  # small-loop(over the rows)
         for k in range(n):  # small-loop(over the columns)
-            H[i * n + k] = _nd_add(H[i * n + k], _nd_mul(c[i], d[k]))
+            H[unsafe_offset=i * n + k] = _nd_add(H[unsafe_offset=i * n + k], _nd_mul(c[unsafe_offset=i], d[unsafe_offset=k]))
 
 
 @always_inline
@@ -518,21 +518,21 @@ def _reduce(H: PF, C: PF, D: PF, n: Int, alpha: Float32, kept: Int, rank: Int, h
         for _ in range(2):  # small-loop(Gram-Schmidt and its repetition)
             for k in range(kept):  # small-loop(over the pairs)
                 for i in range(k):  # small-loop(over the pairs before)
-                    var r = opt_dot(D + i * n, D + k * n, n)
+                    var r = opt_dot(D.unsafe_offset(i * n), D.unsafe_offset(k * n), n)
                     for j in range(n):  # small-loop(over the variables)
-                        D[k * n + j] = _nd_sub(D[k * n + j], _nd_mul(r, D[i * n + j]))
-                        C[i * n + j] = _nd_add(C[i * n + j], _nd_mul(r, C[k * n + j]))
-                var size = _norm(D + k * n, n)
+                        D[unsafe_offset=k * n + j] = _nd_sub(D[unsafe_offset=k * n + j], _nd_mul(r, D[unsafe_offset=i * n + j]))
+                        C[unsafe_offset=i * n + j] = _nd_add(C[unsafe_offset=i * n + j], _nd_mul(r, C[unsafe_offset=k * n + j]))
+                var size = _norm(D.unsafe_offset(k * n), n)
                 for j in range(n):  # small-loop(over the variables)
-                    D[k * n + j] = _nd_div(D[k * n + j], size) if size > Float32(0) else Float32(0)
-                    C[k * n + j] = _nd_mul(size, C[k * n + j])
+                    D[unsafe_offset=k * n + j] = _nd_div(D[unsafe_offset=k * n + j], size) if size > Float32(0) else Float32(0)
+                    C[unsafe_offset=k * n + j] = _nd_mul(size, C[unsafe_offset=k * n + j])
         for _ in range(30):  # small-loop(over Jacobi's sweeps: quadratic once small)
             var turned = False
             for i in range(kept - 1):  # small-loop(over the pairs of rows)
                 for k in range(i + 1, kept):  # small-loop(over the pairs of rows)
-                    var a = opt_dot(C + i * n, C + i * n, n)
-                    var b = opt_dot(C + k * n, C + k * n, n)
-                    var g = opt_dot(C + i * n, C + k * n, n)
+                    var a = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(i * n), n)
+                    var b = opt_dot(C.unsafe_offset(k * n), C.unsafe_offset(k * n), n)
+                    var g = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(k * n), n)
                     if not (opt_abs(g) > _nd_mul(_EPS, _nd_mul(opt_sqrt(a), opt_sqrt(b)))):
                         continue
                     turned = True
@@ -551,31 +551,31 @@ def _reduce(H: PF, C: PF, D: PF, n: Int, alpha: Float32, kept: Int, rank: Int, h
         left = max(0, min(retain if retain >= 0 else rank - 2, p - 1))
         for i in range(left):  # small-loop(over the parts kept, largest first)
             var top = i
-            var most = opt_dot(C + i * n, C + i * n, n)
+            var most = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(i * n), n)
             for k in range(i + 1, kept):  # small-loop(over the parts left)
-                var size = opt_dot(C + k * n, C + k * n, n)
+                var size = opt_dot(C.unsafe_offset(k * n), C.unsafe_offset(k * n), n)
                 if size > most:
                     most = size
                     top = k
             if top != i:
                 for j in range(n):  # small-loop(over the variables)
-                    var c = C[i * n + j]
-                    C[i * n + j] = C[top * n + j]
-                    C[top * n + j] = c
-                    var d = D[i * n + j]
-                    D[i * n + j] = D[top * n + j]
-                    D[top * n + j] = d
+                    var c = C[unsafe_offset=i * n + j]
+                    C[unsafe_offset=i * n + j] = C[unsafe_offset=top * n + j]
+                    C[unsafe_offset=top * n + j] = c
+                    var d = D[unsafe_offset=i * n + j]
+                    D[unsafe_offset=i * n + j] = D[unsafe_offset=top * n + j]
+                    D[unsafe_offset=top * n + j] = d
     else:
         if kept <= rank:
             return kept
         left = 0 if how == RD_RESTART else rank
         var gone = kept - left
         for k in range(left):  # small-loop(over the pairs that stay, moved to the front)
-            _copy(C + k * n, C + (k + gone) * n, n)
-            _copy(D + k * n, D + (k + gone) * n, n)
+            _copy(C.unsafe_offset(k * n), C.unsafe_offset((k + gone) * n), n)
+            _copy(D.unsafe_offset(k * n), D.unsafe_offset((k + gone) * n), n)
     _first_inverse(H, n, alpha)
     for k in range(left):  # small-loop(over the pairs that stay)
-        _add_pair(H, C + k * n, D + k * n, n)
+        _add_pair(H, C.unsafe_offset(k * n), D.unsafe_offset(k * n), n)
     return left
 
 
@@ -585,28 +585,28 @@ def _broyden_update[FIRST: Bool](H: PF, pairs: PF, n: Int, alpha: Float32, thinn
     """J^-1 += (dx - J^-1 df) d^T, d = J^-T dx / (df . J^-T dx) (FIRST: Broyden's good update), or df / |df|^2; the pairs
     thinned first. u: the step xt - x, written over; v: n words."""
     if thinned:
-        kept = _reduce(H, pairs, pairs + rank * n, n, alpha, kept, rank - 1, how, retain)
+        kept = _reduce(H, pairs, pairs.unsafe_offset(rank * n), n, alpha, kept, rank - 1, how, retain)
     for i in range(n):  # small-loop(over the rows)
-        u[i] = _nd_sub(u[i], opt_dot(H + i * n, df, n))
+        u[unsafe_offset=i] = _nd_sub(u[unsafe_offset=i], opt_dot(H.unsafe_offset(i * n), df, n))
     var den = Float32(0)
     comptime if FIRST:
         for k in range(n):  # small-loop(over the columns)
-            v[k] = Float32(0)
+            v[unsafe_offset=k] = Float32(0)
         for i in range(n):  # small-loop(over the rows, ascending: a word of the step, then its row)
-            var moved_by = _nd_sub(xt[i], x[i])
+            var moved_by = _nd_sub(xt[unsafe_offset=i], x[unsafe_offset=i])
             for k in range(n):  # small-loop(over the columns)
-                v[k] = _nd_add(v[k], _nd_mul(H[i * n + k], moved_by))
+                v[unsafe_offset=k] = _nd_add(v[unsafe_offset=k], _nd_mul(H[unsafe_offset=i * n + k], moved_by))
         den = opt_dot(df, v, n)
     else:
         _copy(v, df, n)
         den = opt_dot(df, df, n)
     if den != Float32(0) and not opt_is_nan(den):
         for k in range(n):  # small-loop(over the columns)
-            v[k] = _nd_div(v[k], den)
+            v[unsafe_offset=k] = _nd_div(v[unsafe_offset=k], den)
         _add_pair(H, u, v, n)
         if thinned:
-            _copy(pairs + kept * n, u, n)
-            _copy(pairs + (rank + kept) * n, v, n)
+            _copy(pairs.unsafe_offset(kept * n), u, n)
+            _copy(pairs.unsafe_offset((rank + kept) * n), v, n)
             kept += 1
 
 
@@ -616,15 +616,15 @@ def _diagonal_update(d: PF, u: PF, df: PF, n: Int):
     var dd = opt_dot(u, u, n)
     if dd > Float32(0):
         for j in range(n):  # small-loop(over the variables)
-            d[j] = _nd_sub(d[j], _nd_div(_nd_mul(_nd_add(df[j], _nd_mul(d[j], u[j])), u[j]), dd))
+            d[unsafe_offset=j] = _nd_sub(d[unsafe_offset=j], _nd_div(_nd_mul(_nd_add(df[unsafe_offset=j], _nd_mul(d[unsafe_offset=j], u[unsafe_offset=j])), u[unsafe_offset=j]), dd))
 
 
 @always_inline
 def _exciting_update(d: PF, f: PF, ft: PF, alpha: Float32, most: Float32, n: Int):
     """excitingmixing's: a variable whose value kept its sign takes a longer step."""
     for j in range(n):  # small-loop(over the variables)
-        var b = _nd_add(d[j], alpha) if _nd_mul(ft[j], f[j]) > Float32(0) else alpha
-        d[j] = opt_clamp(b, Float32(0), most)
+        var b = _nd_add(d[unsafe_offset=j], alpha) if _nd_mul(ft[unsafe_offset=j], f[unsafe_offset=j]) > Float32(0) else alpha
+        d[unsafe_offset=j] = opt_clamp(b, Float32(0), most)
 
 
 @always_inline
@@ -633,28 +633,28 @@ def _anderson_step(dX: PF, dF: PF, G: PF, y: PF, E: PF, memory: Int, n: Int, alp
     """dst = -J^-1 f of Anderson's approximation over its `kept` pairs, the newest at slot head - 1; False: the pairs'
     matrix is singular, and dst is the step without them."""
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = _nd_mul(alpha, f[j])
+        dst[unsafe_offset=j] = _nd_mul(alpha, f[unsafe_offset=j])
     if kept == 0:
         return True
     var fresh = (head - 1 + memory) % memory
     for i in range(kept):  # small-loop(over the pairs, oldest first)
         var si = (head - kept + i + memory) % memory
-        var d = opt_dot(dF + si * n, dF + fresh * n, n)
-        E[si * memory + fresh] = d
-        E[fresh * memory + si] = d
-        y[i] = opt_dot(dF + si * n, f, n)
+        var d = opt_dot(dF.unsafe_offset(si * n), dF.unsafe_offset(fresh * n), n)
+        E[unsafe_offset=si * memory + fresh] = d
+        E[unsafe_offset=fresh * memory + si] = d
+        y[unsafe_offset=i] = opt_dot(dF.unsafe_offset(si * n), f, n)
     for i in range(kept):  # small-loop(over the pairs, oldest first)
-        var row = E + ((head - kept + i + memory) % memory) * memory
+        var row = E.unsafe_offset(((head - kept + i + memory) % memory) * memory)
         for k in range(kept):  # small-loop(over the pairs, oldest first)
-            G[i * kept + k] = row[(head - kept + k + memory) % memory]
-        G[i * kept + i] = _nd_mul(_nd_add(Float32(1), _nd_mul(w0, w0)), G[i * kept + i])
+            G[unsafe_offset=i * kept + k] = row[unsafe_offset=(head - kept + k + memory) % memory]
+        G[unsafe_offset=i * kept + i] = _nd_mul(_nd_add(Float32(1), _nd_mul(w0, w0)), G[unsafe_offset=i * kept + i])
     if not opt_cholesky(G, kept):
         return False
     opt_cholesky_solve(G, kept, y)
     for i in range(kept):  # small-loop(over the pairs, oldest first)
         var si = ((head - kept + i + memory) % memory) * n
         for j in range(n):  # small-loop(over the variables)
-            dst[j] = _nd_sub(dst[j], _nd_mul(y[i], _nd_add(dX[si + j], _nd_mul(alpha, dF[si + j]))))
+            dst[unsafe_offset=j] = _nd_sub(dst[unsafe_offset=j], _nd_mul(y[unsafe_offset=i], _nd_add(dX[unsafe_offset=si + j], _nd_mul(alpha, dF[unsafe_offset=si + j]))))
     return True
 
 
@@ -702,13 +702,13 @@ struct Held(ImplicitlyCopyable, Movable):
 
     @always_inline
     def __init__(out self, p: PF, q: PI):
-        self.kind = Int(q[RQ_HELD])
-        self.rank = Int(q[RQ_HELD_RANK])
-        self.memory = Int(q[RQ_HELD_MEMORY])
-        self.outer = Int(q[RQ_HELD_OUTER])
-        self.inner = Int(q[RQ_HELD_INNER])
-        self.alpha = p[RP_HELD_ALPHA]
-        self.w0 = p[RP_HELD_W0]
+        self.kind = Int(q[unsafe_offset=RQ_HELD])
+        self.rank = Int(q[unsafe_offset=RQ_HELD_RANK])
+        self.memory = Int(q[unsafe_offset=RQ_HELD_MEMORY])
+        self.outer = Int(q[unsafe_offset=RQ_HELD_OUTER])
+        self.inner = Int(q[unsafe_offset=RQ_HELD_INNER])
+        self.alpha = p[unsafe_offset=RP_HELD_ALPHA]
+        self.w0 = p[unsafe_offset=RP_HELD_W0]
 
 
 @always_inline
@@ -720,9 +720,9 @@ def _krylov_scratch(n: Int, memory: Int, outer: Int) -> Int:
 def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
     """dst = M v. `alpha`: the preconditioner's, as `_nonlin` settled it (a parameter of its own, never `how`'s field)."""
     comptime if HELD == HELD_SOLVED:
-        var kept = Int(H[0])
-        var slot = Int(H[1])
-        var own = H + 2
+        var kept = Int(H[unsafe_offset=0])
+        var slot = Int(H[unsafe_offset=1])
+        var own = H.unsafe_offset(2)
         if how.inner == RK_LGMRES:
             _inner_solve[RK_LGMRES](J, v, n, how.memory, how.outer, Float32(0), dst, own, kept, slot)
         elif how.inner == RK_GMRES:
@@ -735,28 +735,28 @@ def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, alpha: Flo
             _inner_solve[RK_MINRES](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
         else:
             _inner_solve[RK_TFQMR](J, v, n, how.memory, 0, Float32(0), dst, own, kept, slot)
-        H[0] = Float32(kept)
-        H[1] = Float32(slot)
+        H[unsafe_offset=0] = Float32(kept)
+        H[unsafe_offset=1] = Float32(slot)
         return
     var kind = how.kind
     if kind == HELD_ANDERSON:
-        var dX = H + 2
-        var dF = dX + how.memory * n
-        var G = dF + how.memory * n
-        var y = G + how.memory * how.memory
-        if not _anderson_step(dX, dF, G, y, y + how.memory, how.memory, n, alpha, how.w0, Int(H[0]), Int(H[1]), v, dst):
-            H[0] = Float32(0)
+        var dX = H.unsafe_offset(2)
+        var dF = dX.unsafe_offset(how.memory * n)
+        var G = dF.unsafe_offset(how.memory * n)
+        var y = G.unsafe_offset(how.memory * how.memory)
+        if not _anderson_step(dX, dF, G, y, y.unsafe_offset(how.memory), how.memory, n, alpha, how.w0, Int(H[unsafe_offset=0]), Int(H[unsafe_offset=1]), v, dst):
+            H[unsafe_offset=0] = Float32(0)
         for j in range(n):  # small-loop(over the variables)
-            dst[j] = -dst[j]
+            dst[unsafe_offset=j] = -dst[unsafe_offset=j]
     elif kind == HELD_BROYDEN1 or kind == HELD_BROYDEN2:
         for i in range(n):  # small-loop(over the rows)
-            dst[i] = opt_dot(H + i * n, v, n)
+            dst[unsafe_offset=i] = opt_dot(H.unsafe_offset(i * n), v, n)
     elif kind == HELD_DIAGONAL:
         for j in range(n):  # small-loop(over the variables)
-            dst[j] = -_nd_div(v[j], H[j])
+            dst[unsafe_offset=j] = -_nd_div(v[unsafe_offset=j], H[unsafe_offset=j])
     else:  # linear mixing (alpha at every variable) and exciting mixing
         for j in range(n):  # small-loop(over the variables)
-            dst[j] = -_nd_mul(H[j], v[j])
+            dst[unsafe_offset=j] = -_nd_mul(H[unsafe_offset=j], v[unsafe_offset=j])
 
 
 @fieldwise_init
@@ -829,7 +829,7 @@ def _wolfe(plan: PF, scr: PF, tan: PF, x: PF, dx: PF, F: PF, phi0: Float32, n: I
 def _at_step(plan: PF, scr: PF, x: PF, dx: PF, s: Float32, n: Int, xt: PF, ft: PF) -> Float32:
     """|F(x + s dx)|^2; the point in xt, F in ft."""
     for j in range(n):  # small-loop(over the variables)
-        xt[j] = _nd_add(x[j], _nd_mul(s, dx[j]))
+        xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(s, dx[unsafe_offset=j]))
     um_outputs(plan, scr, xt, ft)
     return opt_dot(ft, ft, n)
 
@@ -889,19 +889,19 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
     """scipy's `nonlin_solve` from x (in place) with METHOD's Jacobian (krylov: INNER's solves; HELD: under the
     preconditioner `given`, an approximation of the inverse Jacobian kept beside them, thinned by `how`, `retain`): status 1 at the tolerances (the max-norms of F and of the step), 2 at maxiter, ROOT_NO_STEP."""
     var scr = ws
-    var tan = ws + 2 * slots
-    var dx = tan + slots
-    var xt = dx + n
-    var ft = xt + n
-    var df = ft + n
-    var u = df + n
-    var v = u + n
-    var own = v + n
+    var tan = ws.unsafe_offset(2 * slots)
+    var dx = tan.unsafe_offset(slots)
+    var xt = dx.unsafe_offset(n)
+    var ft = xt.unsafe_offset(n)
+    var df = ft.unsafe_offset(n)
+    var u = df.unsafe_offset(n)
+    var v = u.unsafe_offset(n)
+    var own = v.unsafe_offset(n)
     um_outputs(plan, scr, x, f)
     var nfev = 1
     var fnorm = _norm(f, n)
     var f0 = opt_norm_inf(f, n)
-    var alpha = p[RP_ALPHA]
+    var alpha = p[unsafe_offset=RP_ALPHA]
     if alpha == Float32(0):
         alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm) if fnorm != Float32(
             0) else Float32(1)
@@ -909,11 +909,11 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
         _first_inverse(own, n, alpha)
     elif METHOD == ROOT_DIAGBROYDEN or METHOD == ROOT_EXCITINGMIXING:
         for j in range(n):  # small-loop(over the variables)
-            v[j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
+            v[unsafe_offset=j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
     var thinned = thins(rank, how, n)
-    var pairs = own + n * n
+    var pairs = own.unsafe_offset(n * n)
     # HELD: the preconditioner's words behind the inner solver's: a matrix and its pairs, or a diagonal
-    var aid = own + _krylov_scratch(n, memory, outer)
+    var aid = own.unsafe_offset(_krylov_scratch(n, memory, outer))
     # (the preconditioner's alpha is a number of its own, never a field changed in a copy of `given`: an Apple GPU reads
     # zeros through such a copy, tools/ops/check_metal_pointers.py "args-copy"; `_held_times` and `_HeldMap` take it)
     var held_alpha = given.alpha
@@ -927,11 +927,11 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
         if given.kind == HELD_BROYDEN1 or given.kind == HELD_BROYDEN2:
             _first_inverse(aid, n, held_alpha)
         elif given.kind == HELD_ANDERSON or given.kind == HELD_KRYLOV:
-            aid[0] = Float32(0)
-            aid[1] = Float32(0)
+            aid[unsafe_offset=0] = Float32(0)
+            aid[unsafe_offset=1] = Float32(0)
         else:
             for j in range(n):  # small-loop(over the variables)
-                aid[j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
+                aid[unsafe_offset=j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
     # the pairs held (anderson: the newest at slot (head - 1) mod memory; lgmres: its corrections, the next at `head`)
     var kept = 0
     var head = 0
@@ -949,23 +949,23 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
         if fixed > 0:
             if checks > fixed:
                 break  # scipy: this many iterations were asked for, and status 2 says so
-        elif (fn_ <= p[RP_FATOL] and _nd_div(fn_, p[RP_FRTOL]) <= f0 and dxn <= p[RP_XATOL]
-              and _nd_div(dxn, p[RP_XRTOL]) <= opt_norm_inf(x, n)):
+        elif (fn_ <= p[unsafe_offset=RP_FATOL] and _nd_div(fn_, p[unsafe_offset=RP_FRTOL]) <= f0 and dxn <= p[unsafe_offset=RP_XATOL]
+              and _nd_div(dxn, p[unsafe_offset=RP_XRTOL]) <= opt_norm_inf(x, n)):
             status = 1
             break
         # dx = -J^-1 F
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
             for i in range(n):  # small-loop(over the rows)
-                dx[i] = -opt_dot(own + i * n, f, n)
+                dx[unsafe_offset=i] = -opt_dot(own.unsafe_offset(i * n), f, n)
         elif METHOD == ROOT_LINEARMIXING:
             for j in range(n):  # small-loop(over the variables)
-                dx[j] = _nd_mul(alpha, f[j])
+                dx[unsafe_offset=j] = _nd_mul(alpha, f[unsafe_offset=j])
         elif METHOD == ROOT_DIAGBROYDEN:
             for j in range(n):  # small-loop(over the variables)
-                dx[j] = _nd_div(f[j], v[j])
+                dx[unsafe_offset=j] = _nd_div(f[unsafe_offset=j], v[unsafe_offset=j])
         elif METHOD == ROOT_EXCITINGMIXING:
             for j in range(n):  # small-loop(over the variables)
-                dx[j] = _nd_mul(v[j], f[j])
+                dx[unsafe_offset=j] = _nd_mul(v[unsafe_offset=j], f[unsafe_offset=j])
         elif METHOD == ROOT_KRYLOV:
             var J = _JacobianMap(plan.unsafe_origin_cast[MutUntrackedOrigin](),
                                  scr.unsafe_origin_cast[MutUntrackedOrigin](),
@@ -978,16 +978,16 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             else:
                 _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
             for j in range(n):  # small-loop(over the variables)
-                dx[j] = -dx[j]
+                dx[unsafe_offset=j] = -dx[unsafe_offset=j]
         else:
             # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side, and the products of
             # the dF by their slots (memory x memory: only the newest pair's are formed, the others stand)
             var dX = own
-            var dF = own + memory * n
-            var G = dF + memory * n
-            var y = G + memory * memory
-            var E = y + memory
-            if not _anderson_step(dX, dF, G, y, E, memory, n, alpha, p[RP_W0], kept, head, f, dx):
+            var dF = own.unsafe_offset(memory * n)
+            var G = dF.unsafe_offset(memory * n)
+            var y = G.unsafe_offset(memory * memory)
+            var E = y.unsafe_offset(memory)
+            if not _anderson_step(dX, dF, G, y, E, memory, n, alpha, p[unsafe_offset=RP_W0], kept, head, f, dx):
                 kept = 0  # scipy: a singular matrix drops the history
         dxn = opt_norm_inf(dx, n)
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
@@ -996,7 +996,7 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
                 _first_inverse(own, n, alpha)
                 kept = 0
                 for j in range(n):  # small-loop(over the variables)
-                    dx[j] = _nd_mul(alpha, f[j])
+                    dx[unsafe_offset=j] = _nd_mul(alpha, f[unsafe_offset=j])
                 dxn = opt_norm_inf(dx, n)
         if not (dxn > Float32(0) and dxn < _nd_inf()):
             status = ROOT_NO_STEP  # R5
@@ -1012,38 +1012,38 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
         # the Jacobian's update from the step taken: u = x_new - x, df = F_new - F
         var moved = False
         for j in range(n):  # small-loop(over the variables)
-            u[j] = _nd_sub(xt[j], x[j])
-            df[j] = _nd_sub(ft[j], f[j])
-            moved = moved or xt[j] != x[j]
+            u[unsafe_offset=j] = _nd_sub(xt[unsafe_offset=j], x[unsafe_offset=j])
+            df[unsafe_offset=j] = _nd_sub(ft[unsafe_offset=j], f[unsafe_offset=j])
+            moved = moved or xt[unsafe_offset=j] != x[unsafe_offset=j]
         still = 0 if moved else still + 1
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
             _broyden_update[METHOD == ROOT_BROYDEN1](own, pairs, n, alpha, thinned, rank, how, retain, x, xt, df, u, v, kept)
         elif METHOD == ROOT_DIAGBROYDEN:
             _diagonal_update(v, u, df, n)
         elif METHOD == ROOT_EXCITINGMIXING:
-            _exciting_update(v, f, ft, alpha, p[RP_ALPHAMAX], n)
+            _exciting_update(v, f, ft, alpha, p[unsafe_offset=RP_ALPHAMAX], n)
         elif METHOD == ROOT_KRYLOV:
             comptime if HELD == HELD_KEPT:  # the preconditioner follows the iteration, as scipy's InverseJacobian.update
                 if given.kind == HELD_BROYDEN1:
-                    _broyden_update[True](aid, aid + n * n, n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df, u,
+                    _broyden_update[True](aid, aid.unsafe_offset(n * n), n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df, u,
                                           v, held_kept)
                 elif given.kind == HELD_BROYDEN2:
-                    _broyden_update[False](aid, aid + n * n, n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df,
+                    _broyden_update[False](aid, aid.unsafe_offset(n * n), n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df,
                                            u, v, held_kept)
                 elif given.kind == HELD_DIAGONAL:
                     _diagonal_update(aid, u, df, n)
                 elif given.kind == HELD_EXCITING:
-                    _exciting_update(aid, f, ft, held_alpha, p[RP_HELD_ALPHAMAX], n)
+                    _exciting_update(aid, f, ft, held_alpha, p[unsafe_offset=RP_HELD_ALPHAMAX], n)
                 elif given.kind == HELD_ANDERSON and given.memory > 0:
-                    var place = Int(aid[1])
-                    _copy(aid + 2 + place * n, u, n)
-                    _copy(aid + 2 + (given.memory + place) * n, df, n)
-                    aid[0] = Float32(min(Int(aid[0]) + 1, given.memory))
-                    aid[1] = Float32((place + 1) % given.memory)
+                    var place = Int(aid[unsafe_offset=1])
+                    _copy(aid.unsafe_offset(2).unsafe_offset(place * n), u, n)
+                    _copy(aid.unsafe_offset(2).unsafe_offset((given.memory + place) * n), df, n)
+                    aid[unsafe_offset=0] = Float32(min(Int(aid[unsafe_offset=0]) + 1, given.memory))
+                    aid[unsafe_offset=1] = Float32((place + 1) % given.memory)
         elif METHOD == ROOT_ANDERSON:
             if memory > 0:
-                _copy(own + head * n, u, n)
-                _copy(own + (memory + head) * n, df, n)
+                _copy(own.unsafe_offset(head * n), u, n)
+                _copy(own.unsafe_offset((memory + head) * n), df, n)
                 head = (head + 1) % memory
                 kept = min(kept + 1, memory)
         _copy(x, xt, n)
@@ -1057,10 +1057,10 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
         var held = _nd_mul(Float32(0.9), _nd_mul(eta, eta))
         eta = opt_min(Float32(0.9999), next if held < Float32(0.1) else opt_max(next, held))
         fnorm = opt_sqrt(phi)
-    info[RI_STATUS] = Float32(status)
-    info[RI_NIT] = Float32(checks)
-    info[RI_NFEV] = Float32(nfev)
-    info[RI_NJEV] = Float32(0)
+    info[unsafe_offset=RI_STATUS] = Float32(status)
+    info[unsafe_offset=RI_NIT] = Float32(checks)
+    info[unsafe_offset=RI_NFEV] = Float32(nfev)
+    info[unsafe_offset=RI_NJEV] = Float32(0)
 
 
 # ---------------------------------------------------------------- df-sane (scipy/optimize/_spectral.py)
@@ -1078,19 +1078,19 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
             ws: PF):
     """scipy's `_root_df_sane` from x (in place): status 1 converged, 2 maxfev reached."""
     var scr = ws
-    var d = ws + 3 * slots
-    var xt = d + n
-    var ft = xt + n
-    var past = ws + 3 * slots + 6 * n
+    var d = ws.unsafe_offset(3 * slots)
+    var xt = d.unsafe_offset(n)
+    var ft = xt.unsafe_offset(n)
+    var past = ws.unsafe_offset(3 * slots).unsafe_offset(6 * n)
     um_outputs(plan, scr, x, f)
     var nfev = 1
     var fk = opt_dot(f, f, n)
     var f_start = fk
-    var stop = _nd_add(_nd_mul(opt_max(p[RP_FRTOL], ROOT_FTOL_MIN), opt_sqrt(fk)), p[RP_FATOL])
-    var sigma = p[RP_SIGMA0]
-    var eps = p[RP_SIGMA_EPS]
+    var stop = _nd_add(_nd_mul(opt_max(p[unsafe_offset=RP_FRTOL], ROOT_FTOL_MIN), opt_sqrt(fk)), p[unsafe_offset=RP_FATOL])
+    var sigma = p[unsafe_offset=RP_SIGMA0]
+    var eps = p[unsafe_offset=RP_SIGMA_EPS]
     for i in range(memory):  # small-loop(over the history)
-        past[i] = fk
+        past[unsafe_offset=i] = fk
     var Q = Float32(1)
     var C = fk
     var k = 0
@@ -1104,14 +1104,14 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
         elif opt_abs(sigma) < eps:
             sigma = eps
         for j in range(n):  # small-loop(over the variables)
-            d[j] = -_nd_mul(sigma, f[j])
+            d[unsafe_offset=j] = -_nd_mul(sigma, f[unsafe_offset=j])
         var step = Float32(k + 1)
         var eta = _nd_div(_nd_div(f_start, step), step)
         var bar = C
         if search == RS_CRUZ:
-            bar = past[0]
+            bar = past[unsafe_offset=0]
             for i in range(1, memory):  # small-loop(over the history)
-                bar = opt_max(bar, past[i])
+                bar = opt_max(bar, past[unsafe_offset=i])
         bar = _nd_add(bar, eta)
         var ap = Float32(1)
         var am = Float32(1)
@@ -1138,9 +1138,9 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
         var ss = Float32(0)
         var sy = Float32(0)
         for j in range(n):  # small-loop(over the variables)
-            var s = _nd_sub(xt[j], x[j])
+            var s = _nd_sub(xt[unsafe_offset=j], x[unsafe_offset=j])
             ss = _nd_add(ss, _nd_mul(s, s))
-            sy = _nd_add(sy, _nd_mul(s, _nd_sub(ft[j], f[j])))
+            sy = _nd_add(sy, _nd_mul(s, _nd_sub(ft[unsafe_offset=j], f[unsafe_offset=j])))
         sigma = _nd_div(ss, sy)
         if opt_is_nan(sigma):
             sigma = Float32(1)  # a step that changed nothing
@@ -1148,16 +1148,16 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
         _copy(f, ft, n)
         fk = phi
         if search == RS_CRUZ:
-            past[(k + 1) % memory] = phi
+            past[unsafe_offset=(k + 1) % memory] = phi
         else:
             var grown = _nd_add(_nd_mul(Float32(0.85), Q), Float32(1))
             C = _nd_div(_nd_add(_nd_mul(_nd_mul(Float32(0.85), Q), _nd_add(C, eta)), phi), grown)
             Q = grown
         k += 1
-    info[RI_STATUS] = Float32(status)
-    info[RI_NIT] = Float32(k)
-    info[RI_NFEV] = Float32(nfev)
-    info[RI_NJEV] = Float32(0)
+    info[unsafe_offset=RI_STATUS] = Float32(status)
+    info[unsafe_offset=RI_NIT] = Float32(k)
+    info[unsafe_offset=RI_NFEV] = Float32(nfev)
+    info[unsafe_offset=RI_NJEV] = Float32(0)
 
 
 # ---------------------------------------------------------------- fixed_point (scipy/optimize/_minpack_py.py)
@@ -1167,8 +1167,8 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
 def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32,
                                     maxiter: Int, ws: PF):
     """scipy's `_fixed_point_helper` from x (in place): status 1 converged, 2 maxiter reached."""
-    var p1 = ws + 3 * slots
-    var p2 = p1 + n
+    var p1 = ws.unsafe_offset(3 * slots)
+    var p2 = p1.unsafe_offset(n)
     var xtol = opt_max(xtol_in, ROOT_XTOL_MIN)
     var status = 2
     var it = 0
@@ -1182,45 +1182,45 @@ def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, sl
             nfev += 1
         var settled = True
         for j in range(n):  # small-loop(over the variables)
-            var p = p1[j]
+            var p = p1[unsafe_offset=j]
             comptime if ACCELERATED:
-                var d = _nd_add(_nd_sub(p2[j], _nd_mul(Float32(2), p1[j])), x[j])
-                var e = _nd_sub(p1[j], x[j])
-                p = p2[j] if d == Float32(0) else _nd_sub(x[j], _nd_div(_nd_mul(e, e), d))
-            var change = p if x[j] == Float32(0) else _nd_div(_nd_sub(p, x[j]), x[j])
+                var d = _nd_add(_nd_sub(p2[unsafe_offset=j], _nd_mul(Float32(2), p1[unsafe_offset=j])), x[unsafe_offset=j])
+                var e = _nd_sub(p1[unsafe_offset=j], x[unsafe_offset=j])
+                p = p2[unsafe_offset=j] if d == Float32(0) else _nd_sub(x[unsafe_offset=j], _nd_div(_nd_mul(e, e), d))
+            var change = p if x[unsafe_offset=j] == Float32(0) else _nd_div(_nd_sub(p, x[unsafe_offset=j]), x[unsafe_offset=j])
             settled = settled and opt_abs(change) < xtol
-            x[j] = p
+            x[unsafe_offset=j] = p
         if settled:
             status = 1
     _copy(f, p1, n)
-    info[RI_STATUS] = Float32(status)
-    info[RI_NIT] = Float32(it)
-    info[RI_NFEV] = Float32(nfev)
-    info[RI_NJEV] = Float32(0)
+    info[unsafe_offset=RI_STATUS] = Float32(status)
+    info[unsafe_offset=RI_NIT] = Float32(it)
+    info[unsafe_offset=RI_NFEV] = Float32(nfev)
+    info[unsafe_offset=RI_NJEV] = Float32(0)
 
 
 @always_inline
 def root_unit[METHOD: Int, INNER: Int = 0, HELD: Int = HELD_NONE](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t of the call by METHOD (krylov: with INNER's solves), its answer at s[t root_row ..]."""
-    var n = Int(q[RQ_N])
-    var slots = Int(q[RQ_SLOTS])
-    var plan = a + Int(q[RQ_PLAN])
-    var x = s + t * root_row(METHOD, n)
-    var f = x + n
-    var info = f + n
-    var limit = Int(q[RQ_LIMIT])
-    var memory = Int(q[RQ_MEMORY])
-    _copy(x, a + Int(q[RQ_X0]) + t * n, n)
+    var n = Int(q[unsafe_offset=RQ_N])
+    var slots = Int(q[unsafe_offset=RQ_SLOTS])
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=RQ_PLAN]))
+    var x = s.unsafe_offset(t * root_row(METHOD, n))
+    var f = x.unsafe_offset(n)
+    var info = f.unsafe_offset(n)
+    var limit = Int(q[unsafe_offset=RQ_LIMIT])
+    var memory = Int(q[unsafe_offset=RQ_MEMORY])
+    _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
     comptime if METHOD == ROOT_HYBR:
-        _hybr(plan, x, f, info, n, slots, a[RP_XTOL], a[RP_FACTOR], limit, a + Int(q[RQ_DIAG]), Int(q[RQ_DIAG]) != 0,
+        _hybr(plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], a[unsafe_offset=RP_FACTOR], limit, a.unsafe_offset(Int(q[unsafe_offset=RQ_DIAG])), Int(q[unsafe_offset=RQ_DIAG]) != 0,
               ws)
     elif METHOD == ROOT_DFSANE:
-        _dfsane(plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), ws)
+        _dfsane(plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), ws)
     elif METHOD == ROOT_DEL2 or METHOD == ROOT_ITERATION:
-        _fixed_point[METHOD == ROOT_DEL2](plan, x, f, info, n, slots, a[RP_XTOL], limit, ws)
+        _fixed_point[METHOD == ROOT_DEL2](plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], limit, ws)
     else:
-        _nonlin[METHOD, INNER, HELD](plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), Int(q[RQ_ITER]),
-                                     Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]),
+        _nonlin[METHOD, INNER, HELD](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), Int(q[unsafe_offset=RQ_ITER]),
+                                     Int(q[unsafe_offset=RQ_OUTER]), Int(q[unsafe_offset=RQ_RANK]), Int(q[unsafe_offset=RQ_REDUCE]), Int(q[unsafe_offset=RQ_RETAIN]),
                                      Held(a, q), ws)
-    info[RI_METHOD] = Float32(METHOD)
-    info[RI_INNER] = Float32(INNER)
+    info[unsafe_offset=RI_METHOD] = Float32(METHOD)
+    info[unsafe_offset=RI_INNER] = Float32(INNER)

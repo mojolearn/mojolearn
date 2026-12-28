@@ -44,7 +44,7 @@ def mm_conf_int_kernel(p: Int32, z: WP, params: WP, bse: WP, dst: WP):
     var k = mmw_gid()
     if k >= Int(p):
         return
-    mm_conf_int_w(k, z[0], params, bse, dst)
+    mm_conf_int_w(k, z[unsafe_offset=0], params, bse, dst)
 
 
 def mm_offset_device(ctx: DeviceContext, dst: DeviceBuffer[DType.uint64], offset: F64P, has_offset: Bool,
@@ -65,7 +65,7 @@ def mm_offset_device(ctx: DeviceContext, dst: DeviceBuffer[DType.uint64], offset
     var count = List[Float64](length=1, fill=0.0)
     ctx.enqueue_copy(dst_ptr=mm_wptr(count), src_buf=d_parts)
     ctx.synchronize()
-    var bad = has_exposure and mm_wptr(count)[0] != D64_ZERO
+    var bad = has_exposure and mm_wptr(count)[unsafe_offset=0] != D64_ZERO
     _ = d_offset^
     _ = d_exposure^
     _ = d_flags^

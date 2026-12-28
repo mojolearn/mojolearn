@@ -49,6 +49,7 @@ resolved path); `onnx_buffers` gives each one's address."""
 # step before the runtime: names, dims, attributes and byte ranges, on the
 # host; tensor element values are never computed on (integer and bool
 # tensors are decoded to integers, the description the shape folding reads).
+from std.memory.alloc import unsafe_alloc
 from std.memory import bitcast, unsafe_memcpy
 from std.os.path import exists, isfile, realpath
 
@@ -515,7 +516,7 @@ def _parse_py_int(s: String, mut ok: Bool) -> Int:
     return -v if neg else v
 
 
-comptime _BytePtr = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _BytePtr = Pointer[UInt8, MutUntrackedOrigin]
 
 
 struct _Reader(Movable):
@@ -631,7 +632,7 @@ struct _Reader(Movable):
         for e in range(n):  # cpu-route: model file parsing (integer description tensor)
             var u = UInt64(0)
             for k in range(w):  # cpu-route: model file parsing (bytes of one integer)
-                u |= UInt64(p[t.off + e * w + k]) << UInt64(8 * k)
+                u |= UInt64(p[unsafe_offset=t.off + e * w + k]) << UInt64(8 * k)
             if t.dtype == DT_I64:
                 t.ints.append(Int(bitcast[DType.int64](u)))
             elif t.dtype == DT_I32:
@@ -1221,7 +1222,7 @@ struct _OnnxStore(Defaultable, Movable):
 # V2 (lane lock-device): the lock joined the layout; name and version move together.
 comptime _ONNX_NAME = "MojolearnOnnxReaderGraphsIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOnnxReaderGraphsFastV2"
 comptime _ONNX_GRAPHS = SharedSlot[_OnnxStore, _ONNX_NAME, 2]
-comptime OnnxPtr = UnsafePointer[OnnxGraph, MutUntrackedOrigin]
+comptime OnnxPtr = Pointer[OnnxGraph, MutUntrackedOrigin]
 
 
 def onnx_registry_token() raises -> Int:
@@ -1279,7 +1280,7 @@ def onnx_read_lent(model: Span[UInt8, _], path: String) raises -> Int:
 
 def _onnx_hold(var g: OnnxGraph) raises -> Int:
     """`g` in the registry; its handle (>= 1)."""
-    var p = alloc[OnnxGraph](1)
+    var p = unsafe_alloc[OnnxGraph](1)
     p.unsafe_write(g^)
     var s = _ONNX_GRAPHS.get_or_create_ptr()
     var hold = RegistryHold(s[].lock.at())
@@ -1424,6 +1425,6 @@ def onnx_close(hid: Int) raises:
             hold.give()
             # the graph is freed after the registry step
             p.unsafe_deinit_pointee()
-            p.free()
+            p.unsafe_free()
             return
     hold.give()

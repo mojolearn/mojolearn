@@ -324,7 +324,7 @@ struct CausalLMProgram(Movable):
             self.close()
             raise error
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if not self.closed:
             try:
                 ops_session_close[DeviceExec, OPS_DEVICE](self.sid)
@@ -376,7 +376,7 @@ struct CausalLMProgram(Movable):
             var buf = s[].buffer(self.st[i])
             for k in range(len(sizes)):  # small-loop(sizes: a block's state pieces): one queued copy each
                 if sizes[k] > 0 and pieces[i][k] != 0:
-                    s[].ex.download_async(FP(unsafe_from_address=pieces[i][k]), buf + offs[k], sizes[k])
+                    s[].ex.download_async(FP(unsafe_from_address=pieces[i][k]), buf.unsafe_offset(offs[k]), sizes[k])
             var nk = block_int_words(code)
             if nk > 0:
                 s[].ex.download_async(FP(unsafe_from_address=Int(host.unsafe_ptr()) + 8 * i), s[].buffer(self.q[i]), nk)
@@ -662,8 +662,8 @@ def causal_program_read(mut prog: CausalLMProgram, a: List[Int], p: List[Int], f
     var finished = List[Bool](capacity=b)
     var lengths = List[Int](capacity=b)
     for r in range(b):  # driver-loop: over batch rows (row flags, no data)
-        finished.append(fin[r] != 0)
-        lengths.append(Int(lens[r]))
+        finished.append(fin[unsafe_offset=r] != 0)
+        lengths.append(Int(lens[unsafe_offset=r]))
     for i in range(len(layout.specs)):  # driver-loop: over the model's layers (state load)
         prog.load_layer(i, layout.states[i], layout.words[i])
     prog.load_rows(finished, lengths, layout.eos, p[12])
@@ -699,11 +699,11 @@ def causal_program_read(mut prog: CausalLMProgram, a: List[Int], p: List[Int], f
     var words = List[List[Int]]()
     prog.export_layers(layout.states, words, layout.reports)
     for r in range(b):  # driver-loop: over batch rows (row flags, no data)
-        fin[r] = Int32(1 if finished[r] else 0)
-        lens[r] = Int32(lengths[r])
+        fin[unsafe_offset=r] = Int32(1 if finished[r] else 0)
+        lens[unsafe_offset=r] = Int32(lengths[r])
     var out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[4])
     for k in range(result.wrote * b):  # driver-loop: over the committed token record (id words, no data)
-        out[k] = result.tokens[k]
+        out[unsafe_offset=k] = result.tokens[k]
     var ret: List[Int] = [result.wrote, result.forwards, bad, row[0]]
     for i in range(len(words)):  # driver-loop: over the model's layers (carried integers)
         for k in range(len(words[i])):  # small-loop(at most two state words)

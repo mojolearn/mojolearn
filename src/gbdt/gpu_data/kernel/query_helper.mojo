@@ -146,25 +146,25 @@ def compute_group_means_kernel(
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    line_target[tid] = sum_target
-    line_weight[tid] = sum_weight
+    line_target[unsafe_offset=tid] = sum_target
+    line_weight[unsafe_offset=tid] = sum_weight
     barrier()
     var base = local_qid * QUERY_LANES
     var step = QUERY_LANES // 2
     while step > 0:
         if lane < step:
-            line_target[base + lane] = (
-                line_target[base + lane] + line_target[base + lane + step]
+            line_target[unsafe_offset=base + lane] = (
+                line_target[unsafe_offset=base + lane] + line_target[unsafe_offset=base + lane + step]
             )
-            line_weight[base + lane] = (
-                line_weight[base + lane] + line_weight[base + lane + step]
+            line_weight[unsafe_offset=base + lane] = (
+                line_weight[unsafe_offset=base + lane] + line_weight[unsafe_offset=base + lane + step]
             )
         barrier()
         step //= 2
 
     if lane == 0 and qid < q_count:
-        var total_sum = line_target[base]
-        var total_weight = line_weight[base]
+        var total_sum = line_target[unsafe_offset=base]
+        var total_weight = line_weight[unsafe_offset=base]
         var mean = Float32(0.0)
         if total_weight != Float32(0.0):
             mean = total_sum / total_weight

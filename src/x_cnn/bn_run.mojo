@@ -55,8 +55,8 @@ def bn_run_prep(settings: BnSettings) -> BnPrep:
 def bn_run_aux_head(aux: Int, eps: Float64, factor: Float64):
     """The first two aux words: eps and the momentum factor, as float32."""
     var words = XcnnF32P(unsafe_from_address=aux)
-    words[0] = Float32(eps)
-    words[1] = Float32(factor)
+    words[unsafe_offset=0] = Float32(eps)
+    words[unsafe_offset=1] = Float32(factor)
 
 
 def bn_run_aux_count(c: Int) -> Int:

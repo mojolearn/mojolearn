@@ -11,7 +11,7 @@ from core.seam_ids_a import SEAM_CROSS_VENDOR_PORT_WORD
 
 def seam_cross_vendor_port_word(handle: Int) raises -> Int:
     var answer = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=answer))]
+    var addresses: List[Int] = [Int(Pointer(to=answer))]
     var ints: List[Int] = [handle]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_CROSS_VENDOR_PORT_WORD, addresses, ints^)
     return answer

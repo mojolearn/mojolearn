@@ -379,25 +379,25 @@ def group_totals_partials_kernel(
     var r_sw = stack_allocation[
         GROUP_TOTALS_BLOCK, Scalar[DType.uint64], address_space = AddressSpace.SHARED
     ]()
-    r_mx[tid] = mx
-    r_sp[tid] = sp
-    r_sw[tid] = sw
+    r_mx[unsafe_offset=tid] = mx
+    r_sp[unsafe_offset=tid] = sp
+    r_sw[unsafe_offset=tid] = sw
     barrier()
     var step = GROUP_TOTALS_BLOCK // 2
     while step > 0:
         if tid < step:
-            var other = r_mx[tid + step]
-            if other > r_mx[tid]:
-                r_mx[tid] = other
-            r_sp[tid] = sf64_add(r_sp[tid], r_sp[tid + step])
-            r_sw[tid] = sf64_add(r_sw[tid], r_sw[tid + step])
+            var other = r_mx[unsafe_offset=tid + step]
+            if other > r_mx[unsafe_offset=tid]:
+                r_mx[unsafe_offset=tid] = other
+            r_sp[unsafe_offset=tid] = sf64_add(r_sp[unsafe_offset=tid], r_sp[unsafe_offset=tid + step])
+            r_sw[unsafe_offset=tid] = sf64_add(r_sw[unsafe_offset=tid], r_sw[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
         var base = 3 * Int(block_idx.x)
-        partials.unsafe_store(base, sf64_from_f32(r_mx[0]))
-        partials.unsafe_store(base + 1, r_sp[0])
-        partials.unsafe_store(base + 2, r_sw[0])
+        partials.unsafe_store(base, sf64_from_f32(r_mx[unsafe_offset=0]))
+        partials.unsafe_store(base + 1, r_sp[unsafe_offset=0])
+        partials.unsafe_store(base + 2, r_sw[unsafe_offset=0])
 
 
 def group_totals_final_kernel(
@@ -432,24 +432,24 @@ def group_totals_final_kernel(
     var r_sw = stack_allocation[
         GROUP_TOTALS_BLOCK, Scalar[DType.uint64], address_space = AddressSpace.SHARED
     ]()
-    r_mx[tid] = mx
-    r_sp[tid] = sp
-    r_sw[tid] = sw
+    r_mx[unsafe_offset=tid] = mx
+    r_sp[unsafe_offset=tid] = sp
+    r_sw[unsafe_offset=tid] = sw
     barrier()
     var step = GROUP_TOTALS_BLOCK // 2
     while step > 0:
         if tid < step:
-            var other = r_mx[tid + step]
-            if other > r_mx[tid]:
-                r_mx[tid] = other
-            r_sp[tid] = sf64_add(r_sp[tid], r_sp[tid + step])
-            r_sw[tid] = sf64_add(r_sw[tid], r_sw[tid + step])
+            var other = r_mx[unsafe_offset=tid + step]
+            if other > r_mx[unsafe_offset=tid]:
+                r_mx[unsafe_offset=tid] = other
+            r_sp[unsafe_offset=tid] = sf64_add(r_sp[unsafe_offset=tid], r_sp[unsafe_offset=tid + step])
+            r_sw[unsafe_offset=tid] = sf64_add(r_sw[unsafe_offset=tid], r_sw[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
-        dst.unsafe_store(0, r_mx[0])
-        dst.unsafe_store(1, r_sp[0])
-        dst.unsafe_store(2, r_sw[0])
+        dst.unsafe_store(0, r_mx[unsafe_offset=0])
+        dst.unsafe_store(1, r_sp[unsafe_offset=0])
+        dst.unsafe_store(2, r_sw[unsafe_offset=0])
 
 
 def _launch_pair_logit_group_layout[estimation: Bool, second_order: Bool](

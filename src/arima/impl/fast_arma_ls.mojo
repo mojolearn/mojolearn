@@ -80,9 +80,9 @@ def _fls_solve[so: MutOrigin, xo: MutOrigin, io: MutOrigin](
     FLS_MAX_COLS unknowns into `x_out`; `info_out[0]` is 0 or `j + 1` for the
     first rank-deficient column. Ends on a barrier."""
     comptime for t in range(FLS_MAX_COLS * FLS_MAX_COLS):
-        sh[tid * FLS_RSZ + t] = r[t]
+        sh[unsafe_offset=tid * FLS_RSZ + t] = r[t]
     comptime for t in range(FLS_MAX_COLS):
-        sh[tid * FLS_RSZ + FLS_MAX_COLS * FLS_MAX_COLS + t] = qb[t]
+        sh[unsafe_offset=tid * FLS_RSZ + FLS_MAX_COLS * FLS_MAX_COLS + t] = qb[t]
     barrier()
     var a = Array[Float32, FLS_MAX_COLS](fill=0.0)
     var stride = 1
@@ -92,15 +92,15 @@ def _fls_solve[so: MutOrigin, xo: MutOrigin, io: MutOrigin](
             comptime for row in range(FLS_MAX_COLS):
                 if row < n:
                     comptime for c in range(FLS_MAX_COLS):
-                        a[c] = sh[o * FLS_RSZ + row * FLS_MAX_COLS + c]
+                        a[c] = sh[unsafe_offset=o * FLS_RSZ + row * FLS_MAX_COLS + c]
                     _givens_row(
                         r, qb, a,
-                        sh[o * FLS_RSZ + FLS_MAX_COLS * FLS_MAX_COLS + row], n,
+                        sh[unsafe_offset=o * FLS_RSZ + FLS_MAX_COLS * FLS_MAX_COLS + row], n,
                     )
             comptime for t in range(FLS_MAX_COLS * FLS_MAX_COLS):
-                sh[tid * FLS_RSZ + t] = r[t]
+                sh[unsafe_offset=tid * FLS_RSZ + t] = r[t]
             comptime for t in range(FLS_MAX_COLS):
-                sh[tid * FLS_RSZ + FLS_MAX_COLS * FLS_MAX_COLS + t] = qb[t]
+                sh[unsafe_offset=tid * FLS_RSZ + FLS_MAX_COLS * FLS_MAX_COLS + t] = qb[t]
         barrier()
         stride *= 2
     if tid == 0:
@@ -122,9 +122,9 @@ def _fls_solve[so: MutOrigin, xo: MutOrigin, io: MutOrigin](
                     var acc = qb[j]
                     comptime for l in range(j + 1, FLS_MAX_COLS):
                         if l < n:
-                            acc -= r[j * FLS_MAX_COLS + l] * x_out[l]
-                    x_out[j] = acc / r[j * FLS_MAX_COLS + j]
-        info_out[0] = info
+                            acc -= r[j * FLS_MAX_COLS + l] * x_out[unsafe_offset=l]
+                    x_out[unsafe_offset=j] = acc / r[j * FLS_MAX_COLS + j]
+        info_out[unsafe_offset=0] = info
     barrier()
 
 
@@ -182,13 +182,13 @@ def fast_arma_ls_kernel(
         var i = tid
         while i < m2:
             comptime for c in range(FLS_MAX_COLS):
-                a[c] = y[yb + p_ar - c - 1 + i] if c < p_ar else Float32(0.0)
-            _givens_row(r, qb, a, y[yb + p_ar + i], p_ar)
+                a[c] = y[unsafe_offset=yb + p_ar - c - 1 + i] if c < p_ar else Float32(0.0)
+            _givens_row(r, qb, a, y[unsafe_offset=yb + p_ar + i], p_ar)
             i += FLS_TPB
         _fls_solve(sh, tid, p_ar, r, qb, arfit, sinfo)
-        if sinfo[0] != 0:
+        if sinfo[unsafe_offset=0] != 0:
             if tid == 0:
-                info[bid] = -sinfo[0]
+                info[unsafe_offset=bid] = -sinfo[unsafe_offset=0]
             return
         comptime for t in range(FLS_MAX_COLS * FLS_MAX_COLS):
             r[t] = 0.0
@@ -205,20 +205,20 @@ def fast_arma_ls_kernel(
         if k != 0:
             a[0] = 1.0
         for lag in range(p):
-            a[k + lag] = y[yb + ar_offset + s * (p - lag - 1) + i]
+            a[k + lag] = y[unsafe_offset=yb + ar_offset + s * (p - lag - 1) + i]
         for lag in range(q):
             # resid[j] = y[p_ar + j] - sum_c y[p_ar - c - 1 + j] * arfit[c]
             var j = res_offset + s * (q - lag - 1) + i
-            var acc = y[yb + p_ar + j]
+            var acc = y[unsafe_offset=yb + p_ar + j]
             for c in range(p_ar):
-                acc -= y[yb + p_ar - c - 1 + j] * arfit[c]
+                acc -= y[unsafe_offset=yb + p_ar - c - 1 + j] * arfit[unsafe_offset=c]
             a[k + p + lag] = acc
-        _givens_row(r, qb, a, y[yb + r_ls + i], ncols)
+        _givens_row(r, qb, a, y[unsafe_offset=yb + r_ls + i], ncols)
         i += FLS_TPB
     _fls_solve(sh, tid, ncols, r, qb, afit, sinfo)
-    if sinfo[0] != 0:
+    if sinfo[unsafe_offset=0] != 0:
         if tid == 0:
-            info[bid] = sinfo[0]
+            info[unsafe_offset=bid] = sinfo[unsafe_offset=0]
         return
 
     # -- 7. sigma2 over rows q .. m1 of the final residual
@@ -226,36 +226,36 @@ def fast_arma_ls_kernel(
         var part = Float32(0.0)
         i = q + tid
         while i < m1:
-            var res = y[yb + r_ls + i]
+            var res = y[unsafe_offset=yb + r_ls + i]
             if k != 0:
-                res -= afit[0]
+                res -= afit[unsafe_offset=0]
             for lag in range(p):
-                res -= y[yb + ar_offset + s * (p - lag - 1) + i] * afit[k + lag]
+                res -= y[unsafe_offset=yb + ar_offset + s * (p - lag - 1) + i] * afit[unsafe_offset=k + lag]
             for lag in range(q):
                 var j = res_offset + s * (q - lag - 1) + i
-                var acc = y[yb + p_ar + j]
+                var acc = y[unsafe_offset=yb + p_ar + j]
                 for c in range(p_ar):
-                    acc -= y[yb + p_ar - c - 1 + j] * arfit[c]
-                res -= acc * afit[k + p + lag]
+                    acc -= y[unsafe_offset=yb + p_ar - c - 1 + j] * arfit[unsafe_offset=c]
+                res -= acc * afit[unsafe_offset=k + p + lag]
             part += res * res
             i += FLS_TPB
-        sh[tid] = part
+        sh[unsafe_offset=tid] = part
         barrier()
         var w = FLS_TPB // 2
         while w > 0:
             if tid < w:
-                sh[tid] += sh[tid + w]
+                sh[unsafe_offset=tid] += sh[unsafe_offset=tid + w]
             barrier()
             w //= 2
         if tid == 0:
-            d_sigma2[bid] = sh[0] / Float32(m1 - q)
+            d_sigma2[unsafe_offset=bid] = sh[unsafe_offset=0] / Float32(m1 - q)
 
     # -- 6. the solution into the parameter vectors
     if tid == 0:
         if k != 0:
-            d_mu[bid] = afit[0]
+            d_mu[unsafe_offset=bid] = afit[unsafe_offset=0]
         for c in range(p):
-            d_ar[p * bid + c] = afit[k + c]
+            d_ar[unsafe_offset=p * bid + c] = afit[unsafe_offset=k + c]
         for c in range(q):
-            d_ma[q * bid + c] = afit[k + p + c]
-        info[bid] = 0
+            d_ma[unsafe_offset=q * bid + c] = afit[unsafe_offset=k + p + c]
+        info[unsafe_offset=bid] = 0

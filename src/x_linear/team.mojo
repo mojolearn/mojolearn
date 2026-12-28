@@ -98,7 +98,7 @@ struct Team(ImplicitlyCopyable, Movable):
 
     @always_inline
     def row(self, k: Int) -> FP:
-        return self.rows_at.unsafe_origin_cast[MutAnyOrigin]() + k * self.n
+        return self.rows_at.unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(k * self.n)
 
     @always_inline
     def own(self) -> FP:
@@ -107,8 +107,8 @@ struct Team(ImplicitlyCopyable, Movable):
 
 def team_at(tid: Int, nt: Int, scratch: FP, n: Int, bufs: Int, per_thread: Int) -> Team:
     """The team over `scratch` (team_work(n, bufs, per_thread) words)."""
-    var rw = scratch + TEAM_SLOTS
-    var own = rw + max(bufs, TEAM_ROW_BUFS) * n + tid * per_thread
+    var rw = scratch.unsafe_offset(TEAM_SLOTS)
+    var own = rw.unsafe_offset(max(bufs, TEAM_ROW_BUFS) * n).unsafe_offset(tid * per_thread)
     return Team(
         tid, nt, scratch.unsafe_origin_cast[MutUntrackedOrigin](),
         rw.unsafe_origin_cast[MutUntrackedOrigin](), n,

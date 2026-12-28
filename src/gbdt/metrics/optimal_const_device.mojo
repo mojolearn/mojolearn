@@ -157,16 +157,16 @@ def bfa_leaf_kernel[MODE: Int](
             var q = state.unsafe_load(S_Q)
             if not sf64_lt(x, q) and not sf64_gt(x, q):
                 v = wi
-    s[tid] = v
+    s[unsafe_offset=tid] = v
     barrier()
     var step = _TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = sf64_add(s[tid], s[tid + step])
+            s[unsafe_offset=tid] = sf64_add(s[unsafe_offset=tid], s[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
-        dst.unsafe_store(blk, s[0])
+        dst.unsafe_store(blk, s[unsafe_offset=0])
 
 
 def bfa_fold_kernel(
@@ -183,16 +183,16 @@ def bfa_fold_kernel(
     var v = SF64_ZERO
     if i < Int(m_in):
         v = src.unsafe_load(i)
-    s[tid] = v
+    s[unsafe_offset=tid] = v
     barrier()
     var step = _TPB // 2
     while step > 0:
         if tid < step:
-            s[tid] = sf64_add(s[tid], s[tid + step])
+            s[unsafe_offset=tid] = sf64_add(s[unsafe_offset=tid], s[unsafe_offset=tid + step])
         barrier()
         step //= 2
     if tid == 0:
-        dst.unsafe_store(blk, s[0])
+        dst.unsafe_store(blk, s[unsafe_offset=0])
 
 
 def bfa_minmax_kernel(
@@ -218,21 +218,21 @@ def bfa_minmax_kernel(
         else:
             lo = src.unsafe_load(2 * i)
             hi = src.unsafe_load(2 * i + 1)
-    smin[tid] = lo
-    smax[tid] = hi
+    smin[unsafe_offset=tid] = lo
+    smax[unsafe_offset=tid] = hi
     barrier()
     var step = _TPB // 2
     while step > 0:
         if tid < step:
-            if _f32_before(smin[tid + step], smin[tid]):
-                smin[tid] = smin[tid + step]
-            if _f32_before(smax[tid], smax[tid + step]):
-                smax[tid] = smax[tid + step]
+            if _f32_before(smin[unsafe_offset=tid + step], smin[unsafe_offset=tid]):
+                smin[unsafe_offset=tid] = smin[unsafe_offset=tid + step]
+            if _f32_before(smax[unsafe_offset=tid], smax[unsafe_offset=tid + step]):
+                smax[unsafe_offset=tid] = smax[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        dst.unsafe_store(2 * blk, smin[0])
-        dst.unsafe_store(2 * blk + 1, smax[0])
+        dst.unsafe_store(2 * blk, smin[unsafe_offset=0])
+        dst.unsafe_store(2 * blk + 1, smax[unsafe_offset=0])
 
 
 def bfa_init_kernel(
@@ -306,8 +306,8 @@ def bfa_linear_kernel(
                 var vj = t.unsafe_load(j)
                 if vj < vi or (j < tid and not (vi < vj)):
                     rank += 1
-        sv[rank] = vi
-        sw[rank] = w.unsafe_load(tid) if has_w != 0 else Float32(1.0)
+        sv[unsafe_offset=rank] = vi
+        sw[unsafe_offset=rank] = w.unsafe_load(tid) if has_w != 0 else Float32(1.0)
     barrier()
     var k = Int32(_TPB)
     if tid < n:
@@ -315,20 +315,20 @@ def bfa_linear_kernel(
         var acc = SF64_ZERO
         for p in range(SQ_LINEAR_SEARCH_MAX):
             if p <= tid:
-                acc = sf64_add(acc, sf64_from_f32(sw[p]))
+                acc = sf64_add(acc, sf64_from_f32(sw[unsafe_offset=p]))
         if not sf64_lt(acc, need):
             k = Int32(tid)
-    key[tid] = k
+    key[unsafe_offset=tid] = k
     barrier()
     var step = _TPB // 2
     while step > 0:
-        if tid < step and key[tid + step] < key[tid]:
-            key[tid] = key[tid + step]
+        if tid < step and key[unsafe_offset=tid + step] < key[unsafe_offset=tid]:
+            key[unsafe_offset=tid] = key[unsafe_offset=tid + step]
         barrier()
         step //= 2
     if tid == 0:
-        var p = Int(key[0])
-        var r = sv[p] if p < n else sv[n - 1]
+        var p = Int(key[unsafe_offset=0])
+        var r = sv[unsafe_offset=p] if p < n else sv[unsafe_offset=n - 1]
         state.unsafe_store(S_Q, sf64_from_f32(r))
 
 
@@ -401,7 +401,7 @@ def _enqueue_tree_sum[MODE: Int](
     """`bfa_tree_sum` of MODE's leaves into `state[slot]`: level 0, then
     later levels until one chunk remains; the level that produces the one
     value writes the slot."""
-    var out = rebind[_U64P](sc.state.unsafe_ptr()) + slot
+    var out = rebind[_U64P](sc.state.unsafe_ptr()).unsafe_offset(slot)
     var nb = ceildiv(n_rows, _TPB)
     ctx.enqueue_function[bfa_leaf_kernel[MODE]](
         out if nb == 1 else rebind[_U64P](sc.a.unsafe_ptr()), t, w, Int32(1 if has_w else 0),

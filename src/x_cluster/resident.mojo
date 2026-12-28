@@ -89,11 +89,11 @@ struct XcCentersRegistry(Defaultable, Movable):
 comptime XC_CENTERS_REGISTRY = SharedSlot[XcCentersRegistry, ( "MojolearnXClusterResidentCentersIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXClusterResidentCentersFastV1" )]
 
 
-def _registry() raises -> UnsafePointer[XcCentersRegistry, MutAnyOrigin]:
+def _registry() raises -> Pointer[XcCentersRegistry, MutAnyOrigin]:
     return XC_CENTERS_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(state: UnsafePointer[XcCentersRegistry, MutAnyOrigin]):
+def _lock(state: Pointer[XcCentersRegistry, MutAnyOrigin]):
     # Non-raising (lesson 6): a lock helper never raises inside a typed try.
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
@@ -105,7 +105,7 @@ def _lock(state: UnsafePointer[XcCentersRegistry, MutAnyOrigin]):
             return
 
 
-def _unlock(state: UnsafePointer[XcCentersRegistry, MutAnyOrigin]):
+def _unlock(state: Pointer[XcCentersRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

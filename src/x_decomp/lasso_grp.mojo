@@ -58,16 +58,16 @@ def lasso_grp_kernel(
         return
     var base = i * K
     for t in range(l, K * K, LG_TPB):
-        sG[t] = g[t]
+        sG[unsafe_offset=t] = g[unsafe_offset=t]
     for t in range(l, K, LG_TPB):
-        sW[t] = w[base + t]
-        sQ[t] = q[base + t]
+        sW[unsafe_offset=t] = w[unsafe_offset=base + t]
+        sQ[unsafe_offset=t] = q[unsafe_offset=base + t]
     barrier()
     for j in range(l, K, LG_TPB):
         var acc = Float32(0)
         for c in range(K):
-            acc = ftz(identical_mul_add(ftz(sG[j * K + c]), ftz(sW[c]), acc))
-        sH[j] = acc
+            acc = ftz(identical_mul_add(ftz(sG[unsafe_offset=j * K + c]), ftz(sW[unsafe_offset=c]), acc))
+        sH[unsafe_offset=j] = acc
     barrier()
     var pos = positive != 0
     var it = 0
@@ -76,15 +76,15 @@ def lasso_grp_kernel(
         var w_max = Float32(0)
         var d_w_max = Float32(0)
         for j in range(K):
-            var gjj = ftz(sG[j * K + j])
+            var gjj = ftz(sG[unsafe_offset=j * K + j])
             if gjj == Float32(0):
                 continue
-            var w_j = ftz(sW[j])
+            var w_j = ftz(sW[unsafe_offset=j])
             if w_j != Float32(0):
                 for t in range(l, K, LG_TPB):
-                    sH[t] = ftz(identical_mul_add(-w_j, ftz(sG[t * K + j]), ftz(sH[t])))
+                    sH[unsafe_offset=t] = ftz(identical_mul_add(-w_j, ftz(sG[unsafe_offset=t * K + j]), ftz(sH[unsafe_offset=t])))
                 barrier()
-            var tmp = sub(sQ[j], sH[j])
+            var tmp = sub(sQ[unsafe_offset=j], sH[unsafe_offset=j])
             var nw = Float32(0)
             if pos:
                 if tmp > Float32(0):
@@ -96,10 +96,10 @@ def lasso_grp_kernel(
                     nw = div0(m if tmp > Float32(0) else -m, gjj)
             barrier()   # every thread has read sH[j] before it changes
             if l == 0:
-                sW[j] = nw
+                sW[unsafe_offset=j] = nw
             if nw != Float32(0):
                 for t in range(l, K, LG_TPB):
-                    sH[t] = ftz(identical_mul_add(nw, ftz(sG[t * K + j]), ftz(sH[t])))
+                    sH[unsafe_offset=t] = ftz(identical_mul_add(nw, ftz(sG[unsafe_offset=t * K + j]), ftz(sH[unsafe_offset=t])))
             barrier()
             var dw = abs(sub(nw, w_j))
             if dw > d_w_max:
@@ -109,6 +109,6 @@ def lasso_grp_kernel(
         if w_max == Float32(0) or d_w_max <= mul(tol, w_max):
             break
     for t in range(l, K, LG_TPB):
-        w[base + t] = sW[t]
+        w[unsafe_offset=base + t] = sW[unsafe_offset=t]
     if l == 0:
-        its[i] = Float32(it)
+        its[unsafe_offset=i] = Float32(it)

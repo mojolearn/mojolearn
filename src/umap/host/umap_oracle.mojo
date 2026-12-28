@@ -368,7 +368,7 @@ def host_umap_spectral_initialize(
     # `host_spectral_initialize_whole`) once per fit's start through the cluster family's seam, the graph and the
     # embedding by address
     var embedding = List[Float32]()
-    seam_umap_spectral_whole_host_at(Int(UnsafePointer(to=coo)), Int(UnsafePointer(to=embedding)), n_samples,
+    seam_umap_spectral_whole_host_at(Int(Pointer(to=coo)), Int(Pointer(to=embedding)), n_samples,
                                      n_components, seed)
     _ = coo.n  # the solve read the graph through its address
     # The device post-pass's host column (identical_div / identical_mul + ftz,
@@ -393,7 +393,7 @@ def host_umap_spectral_initialize_report(
     # lane untangle3: the components report's solve (spectral/host/umap_spectral_components_host.mojo, moved there
     # unchanged) once per fit's start through the cluster family's seam, the graph and the report by address
     var report = SpectralInitReport(List[Float32](), 0, 0, 0, 0, 0, String())
-    seam_umap_spectral_report_host_at(Int(UnsafePointer(to=coo)), Int(UnsafePointer(to=report)), n_components, seed)
+    seam_umap_spectral_report_host_at(Int(Pointer(to=coo)), Int(Pointer(to=report)), n_components, seed)
     _ = coo.n  # the solve read the graph through its address
     return report^
 
@@ -1085,7 +1085,7 @@ def host_refine_transform(
                     # THE SABOTAGE ARM, as in host_umap_vertex.
                     draw_epoch = epoch + 1
                 var status = tr_row_refine_epoch(
-                    rp, ep, ip, sp, kp[row], row, k, components, n_train,
+                    rp, ep, ip, sp, kp[unsafe_offset=row], row, k, components, n_train,
                     epoch, draw_epoch, alphas[epoch], a, b_word, neg2ab, rep2b, seed,
                     negative_sample_rate,
                 )

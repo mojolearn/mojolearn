@@ -214,7 +214,7 @@ def amp_word_int(w: List[Float32], k: Int) -> Int:
 def amp_scale_loss[E: Exec](mut tape: Tape, mut ex: E, loss: Tensor, cell: FP) raises -> Tensor:
     """GradScaler.scale(loss): the loss times the cell's scale word, a tape product whose backward seeds the loss's
     gradient with the scale (the scale is read in place, no gradient)."""
-    var s = tape.variable(ex, cell + AMP_CELL_SCALE, 1, 1, False)
+    var s = tape.variable(ex, cell.unsafe_offset(AMP_CELL_SCALE), 1, 1, False)
     return tape.multiply(ex, loss, s)
 
 
@@ -465,17 +465,17 @@ def amp_step_groups[E: Exec](
             var c = table.cfgs[g]
             var lo = table.run_lo[r]
             var a = Args()
-            a.p0 = P + lo
-            a.p1 = Gr + lo
+            a.p0 = P.unsafe_offset(lo)
+            a.p1 = Gr.unsafe_offset(lo)
             if c.kind == OPT_RMSPROP and (c.flags & 1) != 0:
                 # nn_opt_step's binding: centered RMSprop keeps its gradient average in s1, its momentum in s3
-                a.p2 = s3 + lo
-                a.p3 = s2 + lo
-                a.p4 = s1 + lo
+                a.p2 = s3.unsafe_offset(lo)
+                a.p3 = s2.unsafe_offset(lo)
+                a.p4 = s1.unsafe_offset(lo)
             else:
-                a.p2 = s1 + lo
-                a.p3 = s2 + lo
-                a.p4 = s3 + lo
+                a.p2 = s1.unsafe_offset(lo)
+                a.p3 = s2.unsafe_offset(lo)
+                a.p4 = s3.unsafe_offset(lo)
             a.p5 = cell
             a.i0 = c.kind
             a.i2 = c.flags
@@ -496,11 +496,11 @@ def amp_step_groups[E: Exec](
         var c = table.cfgs[g]
         var lo = table.run_lo[r]
         var u = Args()
-        u.p0 = P + lo
-        u.p1 = Gr + lo
-        u.p2 = s1 + lo
-        u.p3 = s2 + lo
-        u.p4 = lamb.U + lo
+        u.p0 = P.unsafe_offset(lo)
+        u.p1 = Gr.unsafe_offset(lo)
+        u.p2 = s1.unsafe_offset(lo)
+        u.p3 = s2.unsafe_offset(lo)
+        u.p4 = lamb.U.unsafe_offset(lo)
         u.p5 = lamb.scal
         u.p6 = cell
         u.i0 = 1 if clip else 0
@@ -515,16 +515,16 @@ def amp_step_groups[E: Exec](
         lamb_trust(ex, P, lamb.U, lamb.TAB, lamb.partsA, lamb.partsB, lamb.ratio, lamb.nt, lamb.nb, c0.flags)
         for r in range(table.runs()):  # driver-loop: over runs (ratio one where the group takes no trust ratio)
             if not plamb.trust[table.run_group[r]]:
-                lamb_unit_ratio(ex, lamb.ratio + table.run_t0[r], table.run_nt[r])
+                lamb_unit_ratio(ex, lamb.ratio.unsafe_offset(table.run_t0[r]), table.run_nt[r])
     else:
         lamb_unit_ratio(ex, lamb.ratio, lamb.nt)
     for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
         var lo = table.run_lo[r]
         var ap = Args()
-        ap.p0 = P + lo
-        ap.p1 = lamb.U + lo
-        ap.p2 = lamb.ratio + table.run_t0[r]
-        ap.p3 = plamb.TABS + plamb.tab_at[r]
+        ap.p0 = P.unsafe_offset(lo)
+        ap.p1 = lamb.U.unsafe_offset(lo)
+        ap.p2 = lamb.ratio.unsafe_offset(table.run_t0[r])
+        ap.p3 = plamb.TABS.unsafe_offset(plamb.tab_at[r])
         ap.p6 = cell
         ap.i0 = table.run_nt[r]
         ap.f0 = pgseq_rate[E](table, lrs, table.run_group[r])

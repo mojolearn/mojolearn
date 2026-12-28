@@ -5,6 +5,6 @@ diff --git a/ivf/impl/neighbors/ivf_flat/identical_ivf_scan.mojo b/ivf/impl/neig
                          cd = sd
                          ci = si
      for r in range(k):
--        out_dist[q * k + r] = td[r]
-+        out_dist[q * k + r] = td[r] + Float32(1.0)
-         out_idx[q * k + r] = ti[r]
+-        out_dist[unsafe_offset=q * k + r] = td[r]
++        out_dist[unsafe_offset=q * k + r] = td[r] + Float32(1.0)
+         out_idx[unsafe_offset=q * k + r] = ti[r]

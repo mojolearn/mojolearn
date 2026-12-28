@@ -58,8 +58,8 @@ def _rows_of(x: Planar, first: Int, last: Int) -> Planar:
     """Rows first .. last - 1 of a complex x (one run of words of each part)."""
     var p = Planar(last - first, x.cols, True)
     var count = (last - first) * x.cols
-    unsafe_memcpy(dest=mx_at(p.re), src=mx_at(x.re) + first * x.cols, count=count)
-    unsafe_memcpy(dest=mx_at(p.im), src=mx_at(x.im) + first * x.cols, count=count)
+    unsafe_memcpy(dest=mx_at(p.re), src=mx_at(x.re).unsafe_offset(first * x.cols), count=count)
+    unsafe_memcpy(dest=mx_at(p.im), src=mx_at(x.im).unsafe_offset(first * x.cols), count=count)
     return p^
 
 
@@ -74,7 +74,7 @@ def _picked(a: MxIntPtr, x: Planar, columns: List[Int]) raises -> Planar:
         var place = kit.zeros(1, count)
         var p = kit.ptr(place)
         for j in range(count):  # small-loop(an index a column)
-            p[j] = Float32(columns[j])
+            p[unsafe_offset=j] = Float32(columns[j])
         var made = KitPair(kit.take_cols_m(xk.re, place, count), -1)
         if xk.im >= 0:
             made.im = kit.take_cols_m(xk.im, place, count)
@@ -130,8 +130,8 @@ def _times(a: MxIntPtr, x: Planar, by: List[Float32], columns: Bool, conjugate: 
         var rp = kit.ptr(wr)
         var ip = kit.ptr(wi)
         for k in range(count):  # small-loop(one pair a line)
-            rp[k] = by[2 * k]
-            ip[k] = -by[2 * k + 1] if conjugate else by[2 * k + 1]
+            rp[unsafe_offset=k] = by[2 * k]
+            ip[unsafe_offset=k] = -by[2 * k + 1] if conjugate else by[2 * k + 1]
         var re = kit.ew(OP_MUL, xk.re, wr)
         var im = kit.ew(OP_MUL, xk.re, wi)
         if xk.im >= 0:
@@ -149,7 +149,7 @@ def _times(a: MxIntPtr, x: Planar, by: List[Float32], columns: Bool, conjugate: 
 @always_inline
 def fc_phase_unit(i: Int, x: F32Ptr, phases: F32Ptr, cols: Int):
     """The phase of the leading entry of row i of x."""
-    var line = x + 2 * i * cols
+    var line = x.unsafe_offset(2 * i * cols)
     cx_put(phases, i, cx_phase(cx_at(line, cx_lead_of(line, 1, cols))))
 
 
@@ -300,7 +300,7 @@ def fc_pinvh[DEVICE: Bool](a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float
         var p = kit.ptr(weights)
         for k in range(n):  # small-loop(the eigenvalues, once per matrix)
             if abs(w[k]) > cut:
-                p[k] = tf_div(Float32(1.0), w[k])
+                p[unsafe_offset=k] = tf_div(Float32(1.0), w[k])
                 rank += 1
         var vk = mx_operand[True](kit, Int(v.unsafe_ptr()), n, n)
         var scaled = KitPair(kit.ew(OP_MUL, vk.re, weights), kit.ew(OP_MUL, vk.im, weights))
@@ -433,11 +433,11 @@ def _second_rows(a: MxIntPtr, low: Planar, top: Planar, width: Int, n11: Int, n2
         var sp = kit.ptr(sw)
         for j in range(width):  # small-loop(two indices and two weights a row)
             if j < n22 + r:
-                lp[j] = Float32(j)
+                lp[unsafe_offset=j] = Float32(j)
             if j >= n22:
-                tp[j] = Float32(n11 + j - n22)
-            cp[j] = cosines[j]
-            sp[j] = sines[j]
+                tp[unsafe_offset=j] = Float32(n11 + j - n22)
+            cp[unsafe_offset=j] = cosines[j]
+            sp[unsafe_offset=j] = sines[j]
         var lk = mx_lend(kit, low)
         var tk = mx_lend(kit, top)
         var one = KitPair(kit.ew(OP_MUL, kit.take_rows(lk.re, from_low), cw), -1)

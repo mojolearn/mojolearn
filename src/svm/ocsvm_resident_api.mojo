@@ -53,13 +53,13 @@ def oc_resident_dispatch[K: OcResidentKernels](operation: Int, aa: Int, na: Int,
             # Existing resident Python entry admitted all addresses before
             # dimensions; the operation below receives only native words.
             for i in range(5):  # fixed native request metadata
-                if a[i] == 0:
+                if a[unsafe_offset=i] == 0:
                     raise Error("x_neighbors: null buffer address")
             for i in range(5):  # fixed native request metadata
-                if p[i] < 0:
+                if p[unsafe_offset=i] < 0:
                     raise Error("x_neighbors: a negative size was passed")
-            K.run(OcResidentRequest(a[0], a[1], a[2], a[3], a[4],
-                p[0], p[1], p[2], p[3], p[4], p[5] != 0, f[0], f[1], f[2]))
+            K.run(OcResidentRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5] != 0, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2]))
         else:
             if na != 0 or np != 0 or nf != 0:
                 raise Error("OneClassSVM resident ABI: invalid metadata spans")

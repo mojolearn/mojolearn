@@ -492,24 +492,24 @@ def nn_array(call: _CallP, i: Int) raises -> NnArray:
     var a = NnArray()
     if i >= call[].array_count or call[].arrays == 0:
         return a^
-    var at = _IP(unsafe_from_address=call[].arrays)[i]
+    var at = _IP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
     if at == 0:
         return a^
     a.data = at
     a.copied = call[].array_is_copy(i)
-    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
+    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) if call[].array_ranks != 0 else 0
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if call[].array_dtypes != 0 else MEMBER_F32
     a.dtype = word & MEMBER_DTYPE_MASK
     a.column_major = (word & _COLUMN_MAJOR) != 0
     if a.rank < 0 or a.rank > 8:
         raise Error("ValueError: mojolearn core: an array's rank must be in [0, 8]")
     var count = 1
     if a.rank > 0:
-        if call[].array_shapes == 0 or _IP(unsafe_from_address=call[].array_shapes)[i] == 0:
+        if call[].array_shapes == 0 or _IP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i] == 0:
             raise Error("ValueError: mojolearn core: an array of rank " + String(a.rank) + " needs its shape")
-        var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].array_shapes)[i])
+        var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i])
         for k in range(a.rank):  # small-loop(rank: at most eight axes)
-            var e = Int(extents[k])
+            var e = Int(extents[unsafe_offset=k])
             if e < 0:
                 raise Error("ValueError: mojolearn core: an array extent must be nonnegative")
             a.dims.append(e)
@@ -522,14 +522,14 @@ def _array_key(call: _CallP, i: Int) -> String:
     """The caller's name of array i of a named block (`array_keys`), or "" when the block is positional."""
     if call[].array_keys == 0:
         return String("")
-    var at = _IP(unsafe_from_address=call[].array_keys)[i]
+    var at = _IP(unsafe_from_address=call[].array_keys)[unsafe_offset=i]
     if at == 0:
         return String("")
     var p = _CSTR(unsafe_from_address=at)
     var text = String("")
     var k = 0
-    while p[k] != 0:  # small-loop(the bytes of one array name)
-        text += chr(Int(p[k]))
+    while p[unsafe_offset=k] != 0:  # small-loop(the bytes of one array name)
+        text += chr(Int(p[unsafe_offset=k]))
         k += 1
     return text^
 
@@ -539,7 +539,7 @@ def _value_truthy(call: _CallP, k: Int) -> Bool:
     number, a TEXT its length, None False."""
     if call[].values == 0 or k >= call[].value_count:
         return False
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if v.kind == SCHEMA_VALUE_NONE:
         return False
     if v.kind == SCHEMA_VALUE_FLOAT:
@@ -578,21 +578,21 @@ def nn_out_f32(call: _CallP, k: Int, count: Int, what: String) raises -> NnOut:
     `count`, refused in words otherwise), else a zeroed buffer for a RESULT field (`nn_out_finish`)."""
     var o = NnOut()
     if call[].dsts != 0 and k < call[].dst_count:
-        var at = _IP(unsafe_from_address=call[].dsts)[k]
+        var at = _IP(unsafe_from_address=call[].dsts)[unsafe_offset=k]
         if at != 0:
             if call[].dst_dtypes != 0:
-                var dt = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) & MEMBER_DTYPE_MASK
+                var dt = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[unsafe_offset=k]) & MEMBER_DTYPE_MASK
                 if dt != MEMBER_F32:
                     raise Error("TypeError: mojolearn core: the output " + what
                         + " is float32; its dst dtype is MOJOLEARN_DTYPE_F32")
             if call[].dst_ranks != 0 and call[].dst_shapes != 0:
-                var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[k])
+                var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[unsafe_offset=k])
                 var held = 1
-                var sp = _IP(unsafe_from_address=call[].dst_shapes)[k]
+                var sp = _IP(unsafe_from_address=call[].dst_shapes)[unsafe_offset=k]
                 if sp != 0:
                     var extents = _I64P(unsafe_from_address=sp)
                     for j in range(rank):  # small-loop(rank)
-                        held *= Int(extents[j])
+                        held *= Int(extents[unsafe_offset=j])
                 if rank > 0 and held != count:
                     raise Error("ValueError: mojolearn core: the output " + what + " holds " + String(count)
                         + " values; its dst holds " + String(held))
@@ -686,10 +686,10 @@ def _cast_run[dt: DType](a: NnArray, dst_address: Int, n: Int, strides: List[Int
     var dst = _F32P(unsafe_from_address=dst_address)
     if a.column_major:
         for i in range(n):  # data movement of a cast input, as the door's cast (a column-major input)
-            dst[i] = src[_col_major_offset(a.dims, strides, i)].cast[DType.float32]()
+            dst[unsafe_offset=i] = src[unsafe_offset=_col_major_offset(a.dims, strides, i)].cast[DType.float32]()
     else:
         for i in range(n):  # data movement of a cast input, as the door's cast (a non-float32 input)
-            dst[i] = src[i].cast[DType.float32]()
+            dst[unsafe_offset=i] = src[unsafe_offset=i].cast[DType.float32]()
 
 
 def nn_f32_only(a: NnArray, mut scratch: List[Float32], what: String) raises -> Int:
@@ -725,9 +725,9 @@ def _seed(w: _F64P, low: Int, loaded: Bool) raises -> UInt64:
     low + 2) is set, the next of the process's default sequence (core/default_stream.mojo), so two layers of one shape
     differ and every run makes the same ones. A layer a model file fills (`loaded`, MEMBER_NEW_LOADED) takes none of
     it: seed 0, its draws replaced by the file's arrays. Once per construction."""
-    if w[low + 2] != 0.0 and not loaded:
+    if w[unsafe_offset=low + 2] != 0.0 and not loaded:
         return default_stream_layer_seed()
-    return (UInt64(Int(w[low + 1])) << 32) | UInt64(Int(w[low]))
+    return (UInt64(Int(w[unsafe_offset=low + 1])) << 32) | UInt64(Int(w[unsafe_offset=low]))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -748,29 +748,29 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises 
     if count != (_SAGE_WORDS if sage else _GCN_WORDS):
         raise Error("member ABI: a " + (String("SAGEConv") if sage else String("GCNConv")) + " member takes "
             + String(_SAGE_WORDS if sage else _GCN_WORDS) + " parameters")
-    var d = Int(w[1])
-    var f = Int(w[2])
+    var d = Int(w[unsafe_offset=1])
+    var f = Int(w[unsafe_offset=2])
     graph_run_check_channels(d, f)
     slot.d = d
     slot.f = f
     var seed = _seed(w, 8 if sage else 7, loaded)
     if not sage:
-        slot.improved = w[3] != 0.0
-        slot.add_self_loops = w[4] != 0.0
-        slot.normalize = w[5] != 0.0
-        slot.bias = w[6] != 0.0
-        slot.cached = w[10] != 0.0
+        slot.improved = w[unsafe_offset=3] != 0.0
+        slot.add_self_loops = w[unsafe_offset=4] != 0.0
+        slot.normalize = w[unsafe_offset=5] != 0.0
+        slot.bias = w[unsafe_offset=6] != 0.0
+        slot.cached = w[unsafe_offset=10] != 0.0
         # weight_ U(-b, b), b the Glorot bound, at counter 0; bias_ zeros
         _ = _uniform(slot.w, d * f, graph_run_gcn_bound(d, f), seed, 0)
         slot.b = List[Float32](length=f, fill=0)
     else:
-        var code = Int(w[3])
+        var code = Int(w[unsafe_offset=3])
         slot.aggr = 0 if code == 3 else code
-        slot.normalize = w[4] != 0.0
-        slot.root = w[5] != 0.0
-        slot.bias = w[6] != 0.0
-        slot.project = w[7] != 0.0
-        slot.cached = w[11] != 0.0
+        slot.normalize = w[unsafe_offset=4] != 0.0
+        slot.root = w[unsafe_offset=5] != 0.0
+        slot.bias = w[unsafe_offset=6] != 0.0
+        slot.project = w[unsafe_offset=7] != 0.0
+        slot.cached = w[unsafe_offset=11] != 0.0
         var bound = graph_run_fan_in_bound(d)
         # lin_l = Linear(d, f) on the child stream at counter 0 (weight_ then bias_), the stream advanced by one
         var child = xseq_stream_child_seed(seed, 0)
@@ -1481,13 +1481,13 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     N(0, 0.02**2) from one counter-based stream (router, gate_up_proj, down_proj in turn)."""
     if count != _MOE_WORDS:
         raise Error("member ABI: a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
-    if w[6] != 0.0:
+    if w[unsafe_offset=6] != 0.0:
         raise Error("NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented")
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_MOE
     var dims = List[Int]()
     for i in range(4):  # small-loop(the four dimensions D, F, E, k)
-        var v = Int(w[1 + i])
+        var v = Int(w[unsafe_offset=1 + i])
         if v < 1 or v > _INT32_MAX:
             raise Error("ValueError: MoEBlock dimensions must be positive native sizes")
         dims.append(v)
@@ -1503,7 +1503,7 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     slot.m_f = dims[1]
     slot.m_e = dims[2]
     slot.m_k = dims[3]
-    slot.m_norm = 1 if w[5] != 0.0 else 0
+    slot.m_norm = 1 if w[unsafe_offset=5] != 0.0 else 0
     var seed = _seed(w, 7, loaded)
     var offset = UInt64(0)
     for i in range(3):  # driver-loop: over the three initialized weight tensors
@@ -1833,11 +1833,11 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
         raise Error("member ABI: an Embedding member takes at least " + String(_EMB_WORDS) + " parameters")
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_EMBEDDING
-    var rows = Int(w[7])
-    var cols = Int(w[8])
-    var given = w[6] != 0.0
-    var v = Int(w[1])
-    var d = Int(w[2])
+    var rows = Int(w[unsafe_offset=7])
+    var cols = Int(w[unsafe_offset=8])
+    var given = w[unsafe_offset=6] != 0.0
+    var v = Int(w[unsafe_offset=1])
+    var d = Int(w[unsafe_offset=2])
     if v == -1 and d == -1:
         if not given:
             raise Error("ValueError: mojolearn Embedding: weight is required; pass a table or use from_pretrained")
@@ -1850,8 +1850,8 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
     if v > _INT32_MAX // d:
         raise Error("ValueError: mojolearn Embedding: the table exceeds native indexing")
     var pad = EMB_NO_PADDING_IDX
-    if w[3] != 0.0:
-        var index = Int(w[4])
+    if w[unsafe_offset=3] != 0.0:
+        var index = Int(w[unsafe_offset=4])
         if index < -v or index >= v:
             raise Error("ValueError: mojolearn Embedding: padding_idx must be within [-V, V)")
         pad = index + v if index < 0 else index
@@ -1865,7 +1865,7 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
     slot.e_v = v
     slot.e_d = d
     slot.e_pad = pad
-    slot.e_plan = Int(w[5])
+    slot.e_plan = Int(w[unsafe_offset=5])
     if given:
         # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
         slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
@@ -1912,7 +1912,7 @@ def _embedding_token(slot: _SlotP) raises -> Int:
         var counter = _EMBEDDING_TOKENS.get_or_create_ptr()
         # lane concurrency: one atomic fetch-and-add (was a read then an increment with no lock: two layers on two
         # threads, or a layer and the Python door, could take the same token and share one resident table)
-        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=counter[].next)))
+        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=counter[].next)))
         slot[].token = Int(Atomic[Int64].fetch_add(word, Int64(1)))
     return slot[].token
 
@@ -1960,7 +1960,7 @@ def _embedding_ids(slot: _SlotP, a: NnArray) raises -> Int:
         var strides = _col_strides(a.dims)
         for i in range(n):  # data movement of a column-major id array into C order
             var at = _col_major_offset(a.dims, strides, i)
-            unsafe_memcpy(dest=packed.unsafe_ptr() + i * width, src=_CSTR(unsafe_from_address=a.data) + at * width,
+            unsafe_memcpy(dest=packed.unsafe_ptr().unsafe_offset(i * width), src=_CSTR(unsafe_from_address=a.data).unsafe_offset(at * width),
                           count=width)
         source = Int(packed.unsafe_ptr())
     var status = cast_elements(source, code, Int(slot[].ids_scratch.unsafe_ptr()), 2, n)
@@ -2882,7 +2882,7 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a layer member takes its kind word")
         var w = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(w[0])
+        var kind = Int(w[unsafe_offset=0])
         var loaded = (call[].flags & MEMBER_NEW_LOADED) != 0
         var blank_asked = (call[].flags & MEMBER_NEW_BLANK) != 0
         if blank_asked and kind == NN_GRAPH_KIND_EMBEDDING:

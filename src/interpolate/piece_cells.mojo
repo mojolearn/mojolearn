@@ -72,10 +72,10 @@ def ic_line(u: Int, a: InterpArgs, w: StPtr):
     var blocks = ip_blocks(curves)
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
-    var x = w[a.i2 + q]
+    var x = w[unsafe_offset=a.i2 + q]
     if a.i6 == OUT_PERIOD and not disnan(x):
-        x = dsub(x, dmul(dfloor(ddiv(x, w[a.i7])), w[a.i7]))
-    var places = w + a.i0
+        x = dsub(x, dmul(dfloor(ddiv(x, w[unsafe_offset=a.i7])), w[unsafe_offset=a.i7]))
+    var places = w.unsafe_offset(a.i0)
     var n = a.i4
     var low = pw_segment(places, n, x)
     var pick = low
@@ -83,23 +83,23 @@ def ic_line(u: Int, a: InterpArgs, w: StPtr):
     var between = False
     var fixed = False
     var word = D64_NAN
-    var first = places[0]
-    var last = places[n - 1]
+    var first = places[unsafe_offset=0]
+    var last = places[unsafe_offset=n - 1]
     if disnan(x):
         fixed = True
     elif dlt(x, first) and (a.i6 == OUT_WORDS or a.i5 == LINE_PREVIOUS):
         fixed = True
-        word = w[a.i7] if a.i6 == OUT_WORDS else D64_NAN
+        word = w[unsafe_offset=a.i7] if a.i6 == OUT_WORDS else D64_NAN
     elif dgt(x, last) and (a.i6 == OUT_WORDS or a.i5 == LINE_NEXT):
         fixed = True
-        word = w[a.i7 + 1] if a.i6 == OUT_WORDS else D64_NAN
+        word = w[unsafe_offset=a.i7 + 1] if a.i6 == OUT_WORDS else D64_NAN
     elif a.i5 == LINE_NEXT:
-        if low < n - 1 and dlt(places[low], x):
+        if low < n - 1 and dlt(places[unsafe_offset=low], x):
             pick = low + 1
     elif a.i5 <= LINE_NEAREST_UP and n > 1:
         low = min(low, n - 2)
-        var left = places[low]
-        var right = places[low + 1]
+        var left = places[unsafe_offset=low]
+        var right = places[unsafe_offset=low + 1]
         if a.i5 == LINE_LINEAR:
             if deq(x, right):
                 pick = low + 1
@@ -119,10 +119,10 @@ def ic_line(u: Int, a: InterpArgs, w: StPtr):
         var y = word
         if not fixed:
             var at = a.i1 + (before * n + pick) * a.i9 + after
-            y = w[at]
+            y = w[unsafe_offset=at]
             if between:
-                y = dadd(y, dmul(share, dsub(w[at + a.i9], y)))
-        w[a.i3 + (before * count + q) * a.i9 + after] = dcanon(y)
+                y = dadd(y, dmul(share, dsub(w[unsafe_offset=at + a.i9], y)))
+        w[unsafe_offset=a.i3 + (before * count + q) * a.i9 + after] = dcanon(y)
 
 
 @always_inline
@@ -131,8 +131,8 @@ def ic_take(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     below 0 takes NaN."""
     var row = u // a.i9
     var before = row // a.i5
-    var place = Int(mp[row - before * a.i5])
-    w[a.i1 + u] = w[a.i0 + (before * a.i4 + place) * a.i9 + (u - row * a.i9)] if place >= 0 else D64_NAN
+    var place = Int(mp[unsafe_offset=row - before * a.i5])
+    w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + (before * a.i4 + place) * a.i9 + (u - row * a.i9)] if place >= 0 else D64_NAN
 
 
 # ---------------------------------------------------------------- slopes
@@ -142,12 +142,12 @@ def ic_take(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
 def _value(a: InterpArgs, w: StPtr, v: Int, i: Int) -> D64:
     """Curve v at place i of the values (A, n, B) at i1; i4 n, i9 B."""
     var before = v // a.i9
-    return w[a.i1 + (before * a.i4 + i) * a.i9 + (v - before * a.i9)]
+    return w[unsafe_offset=a.i1 + (before * a.i4 + i) * a.i9 + (v - before * a.i9)]
 
 
 @always_inline
 def _gap(a: InterpArgs, w: StPtr, i: Int) -> D64:
-    return dsub(w[a.i0 + i + 1], w[a.i0 + i])
+    return dsub(w[unsafe_offset=a.i0 + i + 1], w[unsafe_offset=a.i0 + i])
 
 
 @always_inline
@@ -200,7 +200,7 @@ def ic_pchip(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
         d = pchip_end(_gap(a, w, n - 2), _gap(a, w, n - 3), _rise(a, w, v, n - 2), _rise(a, w, v, n - 3))
     else:
         d = pchip_middle(_gap(a, w, i - 1), _gap(a, w, i), _rise(a, w, v, i - 1), _rise(a, w, v, i))
-    y[u] = d
+    y[unsafe_offset=u] = d
 
 
 @always_inline
@@ -237,7 +237,7 @@ def ic_akima_scale(u: Int, a: InterpArgs, w: StPtr):
         var f1 = _akima_weight(_akima_rise(a, w, v, i + 2), _akima_rise(a, w, v, i + 3), a.i5 != 0)
         var f2 = _akima_weight(_akima_rise(a, w, v, i), _akima_rise(a, w, v, i + 1), a.i5 != 0)
         most = dmax(most, dadd(f1, f2))
-    w[a.i6 + u] = most
+    w[unsafe_offset=a.i6 + u] = most
 
 
 @always_inline
@@ -245,7 +245,7 @@ def ic_akima(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     """IC_AKIMA. As IC_AKIMA_SCALE, i6 the word that holds the largest sum. Unit v n + i into line v of y."""
     var n = a.i4
     if n == 2:
-        y[u] = _rise(a, w, u // n, 0)
+        y[unsafe_offset=u] = _rise(a, w, u // n, 0)
         return
     var v = u // n
     var i = u - v * n
@@ -256,10 +256,10 @@ def ic_akima(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var f1 = _akima_weight(m2, m3, a.i5 != 0)
     var f2 = _akima_weight(m0, m1, a.i5 != 0)
     var both = dadd(f1, f2)
-    if dgt(both, dmul(_AKIMA_BREAK, w[a.i6])):
-        y[u] = dadd(m1, dmul(ddiv(f2, both), dsub(m2, m1)))
+    if dgt(both, dmul(_AKIMA_BREAK, w[unsafe_offset=a.i6])):
+        y[unsafe_offset=u] = dadd(m1, dmul(ddiv(f2, both), dsub(m2, m1)))
     else:
-        y[u] = dmul(D64_HALF, dadd(m0, m3))
+        y[unsafe_offset=u] = dmul(D64_HALF, dadd(m0, m3))
 
 
 # ---------------------------------------------------------------- the cubic spline's bends
@@ -284,24 +284,24 @@ def ic_cubic_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr):
         var condition = a.i5 if first else a.i6
         var inside = order + 1 if first else 3 * order + i - 1
         if condition == END_FIRST or condition == END_CHORD:
-            s[2 * order + i] = dmul(D64_TWO, near)
-            s[inside] = near
+            s[unsafe_offset=2 * order + i] = dmul(D64_TWO, near)
+            s[unsafe_offset=inside] = near
         elif condition == END_SECOND or condition == END_PARABOLA:
-            s[2 * order + i] = dmul(D64_TWO, near)
+            s[unsafe_offset=2 * order + i] = dmul(D64_TWO, near)
         else:
             # the two end pieces are one cubic: the bends of the first three places are on a line, the third put into
             # the equation of the second
             var next = _gap(a, w, 1 if first else n - 3)
-            s[2 * order + i] = dsub(near, next)
-            s[inside] = dadd(dmul(D64_TWO, near), next)
+            s[unsafe_offset=2 * order + i] = dsub(near, next)
+            s[unsafe_offset=inside] = dadd(dmul(D64_TWO, near), next)
         return
     var before = _gap(a, w, i - 1 if i > 0 else n - 2)
     var after = _gap(a, w, i)
-    s[2 * order + i] = dmul(D64_TWO, dadd(before, after))
+    s[unsafe_offset=2 * order + i] = dmul(D64_TWO, dadd(before, after))
     if i + 1 < order:
-        s[order + i + 1] = after
+        s[unsafe_offset=order + i + 1] = after
     if i > 0:
-        s[3 * order + i - 1] = before
+        s[unsafe_offset=3 * order + i - 1] = before
 
 
 @always_inline
@@ -321,36 +321,36 @@ def ic_cubic_side(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var i = u - v * order
     if order != n:
         if v == a.i10:
-            y[u] = D64_ZERO
+            y[unsafe_offset=u] = D64_ZERO
             if i == 0:
-                y[u] = dneg(_gap(a, w, n - 2))
+                y[unsafe_offset=u] = dneg(_gap(a, w, n - 2))
             if i == order - 1:
-                y[u] = dsub(y[u], _gap(a, w, n - 3))
+                y[unsafe_offset=u] = dsub(y[unsafe_offset=u], _gap(a, w, n - 3))
             return
-        y[u] = dmul(_THREE, _cubic_turn(a, w, v, i - 1 if i > 0 else n - 2, i))
+        y[unsafe_offset=u] = dmul(_THREE, _cubic_turn(a, w, v, i - 1 if i > 0 else n - 2, i))
         return
     var first = i == 0
     if not first and i != n - 1:
-        y[u] = dmul(_THREE, _cubic_turn(a, w, v, i - 1, i))
+        y[unsafe_offset=u] = dmul(_THREE, _cubic_turn(a, w, v, i - 1, i))
         return
     var near = _gap(a, w, 0 if first else n - 2)
     var condition = a.i5 if first else a.i6
     if condition == END_CHORD:
-        y[u] = D64_ZERO
+        y[unsafe_offset=u] = D64_ZERO
         return
     if condition == END_FIRST or condition == END_SECOND:
-        var given = w[a.i8 + v] if first else w[a.i8 + a.i10 + v]
+        var given = w[unsafe_offset=a.i8 + v] if first else w[unsafe_offset=a.i8 + a.i10 + v]
         if condition == END_SECOND:
-            y[u] = dmul(near, given)
+            y[unsafe_offset=u] = dmul(near, given)
         else:
             var chord = _rise(a, w, v, 0 if first else n - 2)
-            y[u] = dmul(_THREE, dsub(chord, given) if first else dsub(given, chord))
+            y[unsafe_offset=u] = dmul(_THREE, dsub(chord, given) if first else dsub(given, chord))
         return
     # the first or the last two chords, over the two gaps they span
     var turn = _cubic_turn(a, w, v, 0 if first else n - 3, 1 if first else n - 2)
-    var span = dsub(w[a.i0 + 2], w[a.i0]) if first else dsub(w[a.i0 + n - 1], w[a.i0 + n - 3])
+    var span = dsub(w[unsafe_offset=a.i0 + 2], w[unsafe_offset=a.i0]) if first else dsub(w[unsafe_offset=a.i0 + n - 1], w[unsafe_offset=a.i0 + n - 3])
     # three points: the parabola's one bend; else the condition's equation (`ic_cubic_row`)
-    y[u] = dmul(near, ddiv(dmul(D64_TWO if condition == END_PARABOLA else _THREE, turn), span))
+    y[unsafe_offset=u] = dmul(near, ddiv(dmul(D64_TWO if condition == END_PARABOLA else _THREE, turn), span))
 
 
 @always_inline
@@ -363,25 +363,25 @@ def ic_cubic_wrap(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var v = u // n
     var i = u - v * n
     if n == 3:
-        var bend = ddiv(dmul(_THREE, _cubic_turn(a, w, v, 1, 0)), dsub(w[a.i0 + 2], w[a.i0]))
-        w[a.i2 + u] = dneg(bend) if i == 1 else bend
+        var bend = ddiv(dmul(_THREE, _cubic_turn(a, w, v, 1, 0)), dsub(w[unsafe_offset=a.i0 + 2], w[unsafe_offset=a.i0]))
+        w[unsafe_offset=a.i2 + u] = dneg(bend) if i == 1 else bend
         return
     var order = a.i7
-    var own = y + v * order
-    var column = y + a.i10 * order
+    var own = y.unsafe_offset(v * order)
+    var column = y.unsafe_offset(a.i10 * order)
     var last = _gap(a, w, n - 2)
     var before = _gap(a, w, n - 3)
     # (the equation of bend n - 2: `before` its left gap, whose other end is the last of the condensed ones; `last` its
     # right one, whose other end is the first)
     var side = dmul(_THREE, _cubic_turn(a, w, v, n - 3, n - 2))
-    var top = dsub(dsub(side, dmul(last, own[0])), dmul(before, own[order - 1]))
-    var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(last, column[0])), dmul(before, column[order - 1]))
+    var top = dsub(dsub(side, dmul(last, own[unsafe_offset=0])), dmul(before, own[unsafe_offset=order - 1]))
+    var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(last, column[unsafe_offset=0])), dmul(before, column[unsafe_offset=order - 1]))
     var out_one = ddiv(top, low)
     if i == n - 2:
-        w[a.i2 + u] = out_one
+        w[unsafe_offset=a.i2 + u] = out_one
     else:
         var at = 0 if i == n - 1 else i
-        w[a.i2 + u] = dadd(own[at], dmul(out_one, column[at]))
+        w[unsafe_offset=a.i2 + u] = dadd(own[unsafe_offset=at], dmul(out_one, column[unsafe_offset=at]))
 
 
 @always_inline
@@ -394,7 +394,7 @@ def ic_cubic_piece(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var n = a.i4
     var i = u // a.i10
     var v = u - i * a.i10
-    var bends = y + v * n if a.i2 < 0 else w + a.i2 + v * n
+    var bends = y.unsafe_offset(v * n) if a.i2 < 0 else w.unsafe_offset(a.i2).unsafe_offset(v * n)
     var left = i
     var right = i + 1
     if a.i5 == END_NOT_A_KNOT and i <= 1:
@@ -403,13 +403,13 @@ def ic_cubic_piece(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     elif a.i6 == END_NOT_A_KNOT and i >= n - 3:
         left = n - 3
         right = n - 1
-    var bend = bends[i]
+    var bend = bends[unsafe_offset=i]
     var step = (n - 1) * a.i10
-    w[a.i3 + u] = dcanon(ddiv(dsub(bends[right], bends[left]), dmul(_THREE, dsub(w[a.i0 + right], w[a.i0 + left]))))
-    w[a.i3 + step + u] = dcanon(bend)
-    var fall = ddiv(dmul(_gap(a, w, i), dadd(dmul(D64_TWO, bend), bends[i + 1])), _THREE)
-    w[a.i3 + 2 * step + u] = dcanon(dsub(_rise(a, w, v, i), fall))
-    w[a.i3 + 3 * step + u] = dcanon(_value(a, w, v, i))
+    w[unsafe_offset=a.i3 + u] = dcanon(ddiv(dsub(bends[unsafe_offset=right], bends[unsafe_offset=left]), dmul(_THREE, dsub(w[unsafe_offset=a.i0 + right], w[unsafe_offset=a.i0 + left]))))
+    w[unsafe_offset=a.i3 + step + u] = dcanon(bend)
+    var fall = ddiv(dmul(_gap(a, w, i), dadd(dmul(D64_TWO, bend), bends[unsafe_offset=i + 1])), _THREE)
+    w[unsafe_offset=a.i3 + 2 * step + u] = dcanon(dsub(_rise(a, w, v, i), fall))
+    w[unsafe_offset=a.i3 + 3 * step + u] = dcanon(_value(a, w, v, i))
 
 
 # ---------------------------------------------------------------- a cubic piece
@@ -433,17 +433,17 @@ def ic_hermite(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var i = u // a.i10
     var v = u - i * a.i10
     var line = v * n + i
-    var d0 = y[line]
-    var d1 = y[line + 1]
+    var d0 = y[unsafe_offset=line]
+    var d1 = y[unsafe_offset=line + 1]
     var y0 = _value(a, w, v, i)
     var c3 = D64_ZERO
     var c2 = D64_ZERO
     hermite_powers(_gap(a, w, i), y0, _value(a, w, v, i + 1), d0, d1, c3, c2)
     var step = (n - 1) * a.i10
-    w[a.i3 + u] = dcanon(c3)
-    w[a.i3 + step + u] = dcanon(c2)
-    w[a.i3 + 2 * step + u] = dcanon(d0)
-    w[a.i3 + 3 * step + u] = dcanon(y0)
+    w[unsafe_offset=a.i3 + u] = dcanon(c3)
+    w[unsafe_offset=a.i3 + step + u] = dcanon(c2)
+    w[unsafe_offset=a.i3 + 2 * step + u] = dcanon(d0)
+    w[unsafe_offset=a.i3 + 3 * step + u] = dcanon(y0)
 
 
 @always_inline
@@ -454,18 +454,18 @@ def ic_hermite_at(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     var blocks = ip_blocks(curves)
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
-    var x = w[a.i2 + q]
+    var x = w[unsafe_offset=a.i2 + q]
     var n = a.i4
-    var i = pw_segment(w + a.i0, n - 1, x)
+    var i = pw_segment(w.unsafe_offset(a.i0), n - 1, x)
     var h = _gap(a, w, i)
-    var z = dsub(x, w[a.i0 + i])
+    var z = dsub(x, w[unsafe_offset=a.i0 + i])
     var none = disnan(x)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var c3 = D64_ZERO
         var c2 = D64_ZERO
-        var c1 = y[v * n + i]
+        var c1 = y[unsafe_offset=v * n + i]
         var c0 = _value(a, w, v, i)
-        hermite_powers(h, c0, _value(a, w, v, i + 1), c1, y[v * n + i + 1], c3, c2)
+        hermite_powers(h, c0, _value(a, w, v, i + 1), c1, y[unsafe_offset=v * n + i + 1], c3, c2)
         for k in range(min(a.i7, 4)):  # one derivative: 3 c3, 2 c2, c1
             c0 = c1
             c1 = dmul(D64_TWO, c2)
@@ -473,7 +473,7 @@ def ic_hermite_at(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
             c3 = D64_ZERO
         var value = dadd(dmul(dadd(dmul(dadd(dmul(c3, z), c2), z), c1), z), c0)
         var before = v // a.i9
-        w[a.i3 + (before * a.i10 + q) * a.i9 + (v - before * a.i9)] = D64_NAN if none else dcanon(value)
+        w[unsafe_offset=a.i3 + (before * a.i10 + q) * a.i9 + (v - before * a.i9)] = D64_NAN if none else dcanon(value)
 
 
 # ---------------------------------------------------------------- a piecewise polynomial's calculus
@@ -485,22 +485,22 @@ def ic_piece_shift(u: Int, a: InterpArgs, w: StPtr):
     highest power first; i2 the answer; i4 m; i5 the derivative's order nu > 0, or 0: the antiderivative, whose constant
     is the integral of the piece (IC_SCAN makes it the integral of those before it); i6 P; i10 V."""
     var step = a.i4 * a.i10
-    var src = w + a.i1 + u
-    var dst = w + a.i2 + u
+    var src = w.unsafe_offset(a.i1).unsafe_offset(u)
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(u)
     if a.i5 > 0:
         var kept = a.i6 - a.i5
         if kept <= 0:
-            dst[0] = D64_ZERO
+            dst[unsafe_offset=0] = D64_ZERO
         for p in range(kept):  # the powers that stay
-            var c = src[p * step]
+            var c = src[unsafe_offset=p * step]
             for k in range(a.i5):  # the derivative's factor of this power
                 c = dmul(c, dfrom_int(a.i6 - 1 - p - k))
-            dst[p * step] = dcanon(c)
+            dst[unsafe_offset=p * step] = dcanon(c)
         return
     for p in range(a.i6):  # the powers
-        dst[p * step] = ddiv(src[p * step], dfrom_int(a.i6 - p))
-    dst[a.i6 * step] = D64_ZERO
-    dst[a.i6 * step] = pw_horner(dst, step, a.i6 + 1, _gap(a, w, u // a.i10), 0)
+        dst[unsafe_offset=p * step] = ddiv(src[unsafe_offset=p * step], dfrom_int(a.i6 - p))
+    dst[unsafe_offset=a.i6 * step] = D64_ZERO
+    dst[unsafe_offset=a.i6 * step] = pw_horner(dst, step, a.i6 + 1, _gap(a, w, u // a.i10), 0)
 
 
 @always_inline
@@ -516,23 +516,23 @@ def ic_scan(u: Int, a: InterpArgs, w: StPtr):
         var sum = D64_ZERO
         for i in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):  # the block's words, in order
             var at = a.i0 + i * curves + v
-            var own = w[at]
+            var own = w[unsafe_offset=at]
             if a.i5 != 0:
-                w[at] = sum
+                w[unsafe_offset=at] = sum
                 sum = dadd(sum, own)
             else:
                 sum = dadd(sum, own)
-                w[at] = sum
-        w[a.i1 + u] = sum
+                w[unsafe_offset=at] = sum
+        w[unsafe_offset=a.i1 + u] = sum
     elif a.i6 == 1:
         var sum = D64_ZERO
         for b in range(blocks):  # the blocks, in order
-            var own = w[a.i1 + b * curves + u]
-            w[a.i1 + b * curves + u] = sum
+            var own = w[unsafe_offset=a.i1 + b * curves + u]
+            w[unsafe_offset=a.i1 + b * curves + u] = sum
             sum = dadd(sum, own)
     else:
         var i = u // curves
-        w[a.i0 + u] = dcanon(dadd(w[a.i1 + (i // IP_RUN) * curves + (u - i * curves)], w[a.i0 + u]))
+        w[unsafe_offset=a.i0 + u] = dcanon(dadd(w[unsafe_offset=a.i1 + (i // IP_RUN) * curves + (u - i * curves)], w[unsafe_offset=a.i0 + u]))
 
 
 # NO TWO-WORD VECTOR in the two functions below (lane w947, 2026-12-26). They held each end's words in SIMD[DType.uint64, 2]
@@ -547,12 +547,12 @@ def _area_to(x: D64, v: Int, a: InterpArgs, w: StPtr, mut rest: D64) -> D64:
     """The integral of curve v from the first breakpoint to x, by the antiderivative's piece: its constant, the integral of the
     pieces before it (returned), and the rest (in `rest`). Apart, so that between two places of one piece the constants cancel
     whole (lane w831: a short range far along lost the digits of all that lies before it)."""
-    var i = pw_segment(w + a.i0, a.i4, x)
-    var c = w + a.i1 + i * a.i10 + v
+    var i = pw_segment(w.unsafe_offset(a.i0), a.i4, x)
+    var c = w.unsafe_offset(a.i1).unsafe_offset(i * a.i10).unsafe_offset(v)
     var step = a.i4 * a.i10
-    var z = dsub(x, w[a.i0 + i])
+    var z = dsub(x, w[unsafe_offset=a.i0 + i])
     rest = dmul(z, pw_horner(c, step, a.i6 - 1, z, 0))
-    return c[(a.i6 - 1) * step]
+    return c[unsafe_offset=(a.i6 - 1) * step]
 
 
 @always_inline
@@ -560,8 +560,8 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
     """IC_PIECE_AREA. Curve v's integral between the words i2 and i2 + 1, at i3 + v. i0 the m + 1 breakpoints; i1 the
     antiderivative (P, m, V); i4 m; i6 P; i7 what lies outside (OUT_NAN, OUT_EXTEND, OUT_PERIOD: whole periods count
     each the whole integral); i10 V."""
-    var low = w[a.i0]
-    var high = w[a.i0 + a.i4]
+    var low = w[unsafe_offset=a.i0]
+    var high = w[unsafe_offset=a.i0 + a.i4]
     # whole and part of the end before (0) and of this one (1): the lower and the upper end after the loop
     var whole0 = D64_ZERO
     var part0 = D64_ZERO
@@ -570,9 +570,9 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
     for e in range(2):  # the two ends
         whole0 = whole1
         part0 = part1
-        var x = w[a.i2 + e]
+        var x = w[unsafe_offset=a.i2 + e]
         if disnan(x) or (a.i7 != OUT_EXTEND and a.i7 != OUT_PERIOD and (dlt(x, low) or dgt(x, high))):
-            w[a.i3 + v] = D64_NAN
+            w[unsafe_offset=a.i3 + v] = D64_NAN
             return
         if a.i7 == OUT_PERIOD:
             var span = dsub(high, low)
@@ -584,7 +584,7 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
             whole1 = dadd(dmul(turns, dadd(last_whole, last_part)), before)
         else:
             whole1 = _area_to(x, v, a, w, part1)
-    w[a.i3 + v] = dcanon(dadd(dsub(whole1, whole0), dsub(part1, part0)))
+    w[unsafe_offset=a.i3 + v] = dcanon(dadd(dsub(whole1, whole0), dsub(part1, part0)))
 
 
 # ---------------------------------------------------------------- the roots of a piece
@@ -599,7 +599,7 @@ def _is_zero(c: StPtr, step: Int, powers: Int, z: D64, nu: Int, value: D64) -> B
     var size = D64_ZERO
     var r = dabs(z)
     for which in range(powers - nu):  # Horner's steps on the sizes
-        var term = dabs(c[which * step])
+        var term = dabs(c[unsafe_offset=which * step])
         for k in range(nu):
             term = dmul(term, dfrom_int(powers - 1 - which - k))
         size = dadd(dmul(size, r), term)
@@ -616,30 +616,30 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
     THE ROOTS of each derivative, from the last that is not constant down to the polynomial itself, lie one between two
     neighbours of the next derivative's roots; each is closed in by halving. No starting guess, no failed case."""
     var step = a.i4
-    var dst = w + a.i3 + i * ip_root_step(a.i6)
-    var left = w[a.i0 + i]
-    var c = w + a.i1 + i
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(i * ip_root_step(a.i6))
+    var left = w[unsafe_offset=a.i0 + i]
+    var c = w.unsafe_offset(a.i1).unsafe_offset(i)
     var powers = a.i6
-    var level = w[a.i7]
-    while powers > 1 and deq(c[0], D64_ZERO):  # the powers that are there
-        c = c + step
+    var level = w[unsafe_offset=a.i7]
+    while powers > 1 and deq(c[unsafe_offset=0], D64_ZERO):  # the powers that are there
+        c = c.unsafe_offset(step)
         powers -= 1
-    dst[0] = UInt64(0)
-    dst[1] = dsub(c[(powers - 1) * step], level)
-    dst[2] = dsub(pw_horner(c, step, powers, _gap(a, w, i), 0), level)
+    dst[unsafe_offset=0] = UInt64(0)
+    dst[unsafe_offset=1] = dsub(c[unsafe_offset=(powers - 1) * step], level)
+    dst[unsafe_offset=2] = dsub(pw_horner(c, step, powers, _gap(a, w, i), 0), level)
     if powers == 1:
-        if deq(dst[1], D64_ZERO):
-            dst[0] = UInt64(2)
-            dst[ROOT_HEAD] = left
-            dst[ROOT_HEAD + 1] = D64_NAN
+        if deq(dst[unsafe_offset=1], D64_ZERO):
+            dst[unsafe_offset=0] = UInt64(2)
+            dst[unsafe_offset=ROOT_HEAD] = left
+            dst[unsafe_offset=ROOT_HEAD + 1] = D64_NAN
         return
     # the range in z = x - left; Cauchy's bound where an end piece goes on
     var bound = D64_ZERO
     for p in range(1, powers):
-        var term = c[p * step]
+        var term = c[unsafe_offset=p * step]
         if p == powers - 1:
             term = dsub(term, level)
-        bound = dmax(bound, dabs(ddiv(term, c[0])))
+        bound = dmax(bound, dabs(ddiv(term, c[unsafe_offset=0])))
     bound = dadd(bound, D64_ONE)
     var low = D64_ZERO
     var high = _gap(a, w, i)
@@ -697,9 +697,9 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
             found[e] = next[e]
         nu -= 1
     count = min(count, a.i6)
-    dst[0] = UInt64(count)
+    dst[unsafe_offset=0] = UInt64(count)
     for e in range(count):
-        dst[ROOT_HEAD + e] = dadd(left, found[e])
+        dst[unsafe_offset=ROOT_HEAD + e] = dadd(left, found[e])
 
 
 # ---------------------------------------------------------------- the Bernstein basis
@@ -718,25 +718,25 @@ def ic_bernstein(u: Int, a: InterpArgs, w: StPtr):
     var step = a.i4 * a.i10
     var k = a.i6 - 1
     var h = _gap(a, w, u // a.i10)
-    var src = w + a.i1 + u
-    var dst = w + a.i2 + u
+    var src = w.unsafe_offset(a.i1).unsafe_offset(u)
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(u)
     if a.i5 == 0:
         var scale = D64_ONE  # h^s
         for s in range(k + 1):  # the power s: (k over s) times the s-th difference of the first coefficients, over h^s
             var sum = D64_ZERO
             for j in range(s + 1):
-                var term = dmul(_choose(s, j), src[j * step])
+                var term = dmul(_choose(s, j), src[unsafe_offset=j * step])
                 sum = dadd(sum, dneg(term) if ((s - j) & 1) == 1 else term)
-            dst[(k - s) * step] = dcanon(ddiv(dmul(_choose(k, s), sum), scale))
+            dst[unsafe_offset=(k - s) * step] = dcanon(ddiv(dmul(_choose(k, s), sum), scale))
             scale = dmul(scale, h)
         return
     for j in range(k + 1):  # coefficient j: the powers s <= j, each its share (j over s) / (k over s)
         var sum = D64_ZERO
         var scale = D64_ONE
         for s in range(j + 1):
-            sum = dadd(sum, ddiv(dmul(dmul(src[(k - s) * step], scale), _choose(j, s)), _choose(k, s)))
+            sum = dadd(sum, ddiv(dmul(dmul(src[unsafe_offset=(k - s) * step], scale), _choose(j, s)), _choose(k, s)))
             scale = dmul(scale, h)
-        dst[j * step] = dcanon(sum)
+        dst[unsafe_offset=j * step] = dcanon(sum)
 
 
 @always_inline
@@ -745,31 +745,31 @@ def ic_bernstein_at(u: Int, a: InterpArgs, w: StPtr):
     steps. i0, i1, i4, i6, i10 as above; i8 what a point outside takes (OUT_*)."""
     var q = u // a.i10
     var state = 0
-    var x = ip_outside(a.i8, w[a.i2 + q], w[a.i0], w[a.i0 + a.i4], state)
+    var x = ip_outside(a.i8, w[unsafe_offset=a.i2 + q], w[unsafe_offset=a.i0], w[unsafe_offset=a.i0 + a.i4], state)
     if state != 0:
-        w[a.i3 + u] = D64_NAN
+        w[unsafe_offset=a.i3 + u] = D64_NAN
         return
-    var i = pw_segment(w + a.i0, a.i4, x)
+    var i = pw_segment(w.unsafe_offset(a.i0), a.i4, x)
     var h = _gap(a, w, i)
-    var share = ddiv(dsub(x, w[a.i0 + i]), h)
+    var share = ddiv(dsub(x, w[unsafe_offset=a.i0 + i]), h)
     var rest = dsub(D64_ONE, share)
-    var src = w + a.i1 + i * a.i10 + (u - q * a.i10)
+    var src = w.unsafe_offset(a.i1).unsafe_offset(i * a.i10).unsafe_offset(u - q * a.i10)
     var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
     var left = a.i6
     for j in range(left):
-        b[j] = src[j * a.i4 * a.i10]
+        b[j] = src[unsafe_offset=j * a.i4 * a.i10]
     for d in range(min(a.i7, a.i6)):  # the derivative: k times the coefficients' differences over the gap
         left -= 1
         for j in range(left):
             b[j] = ddiv(dmul(dfrom_int(left), dsub(b[j + 1], b[j])), h)
     if left <= 0:
-        w[a.i3 + u] = D64_ZERO
+        w[unsafe_offset=a.i3 + u] = D64_ZERO
         return
     while left > 1:  # de Casteljau's steps
         left -= 1
         for j in range(left):
             b[j] = dadd(dmul(rest, b[j]), dmul(share, b[j + 1]))
-    w[a.i3 + u] = dcanon(b[0])
+    w[unsafe_offset=a.i3 + u] = dcanon(b[0])
 
 
 @always_inline
@@ -779,38 +779,38 @@ def ic_bernstein_shift(u: Int, a: InterpArgs, w: StPtr):
     which IC_SCAN makes the integral of those before it, and -1 the rows, each that constant and the gap over P times the
     coefficients before it."""
     var step = a.i4 * a.i10
-    var src = w + a.i1 + u
-    var dst = w + a.i2 + u
+    var src = w.unsafe_offset(a.i1).unsafe_offset(u)
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(u)
     var h = _gap(a, w, u // a.i10)
     if a.i5 > 0:
         var left = a.i6
         var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
         for j in range(left):
-            b[j] = src[j * step]
+            b[j] = src[unsafe_offset=j * step]
         for d in range(min(a.i5, a.i6)):  # k times the coefficients' differences over the gap
             left -= 1
             for j in range(left):
                 b[j] = ddiv(dmul(dfrom_int(left), dsub(b[j + 1], b[j])), h)
         for j in range(max(left, 1)):
-            dst[j * step] = dcanon(b[j]) if left > 0 else D64_ZERO
+            dst[unsafe_offset=j * step] = dcanon(b[j]) if left > 0 else D64_ZERO
         return
     var share = ddiv(h, dfrom_int(a.i6))
     var sum = D64_ZERO
     if a.i5 < 0:
-        sum = dst[a.i6 * step]
-        dst[0] = dcanon(sum)
+        sum = dst[unsafe_offset=a.i6 * step]
+        dst[unsafe_offset=0] = dcanon(sum)
     for j in range(a.i6):  # the coefficients
-        sum = dadd(sum, dmul(share, src[j * step]))
+        sum = dadd(sum, dmul(share, src[unsafe_offset=j * step]))
         if a.i5 < 0:
-            dst[(j + 1) * step] = dcanon(sum)
+            dst[unsafe_offset=(j + 1) * step] = dcanon(sum)
     if a.i5 == 0:
-        dst[a.i6 * step] = sum
+        dst[unsafe_offset=a.i6 * step] = sum
 
 
 @always_inline
 def ic_axis(u: Int, a: InterpArgs, w: StPtr):
     """IC_AXIS. Word u of the answer (i8, i10, i9) at i1, from the same one with its i10 points in front at i0."""
-    w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i10, a.i8, a.i9)]
+    w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + pw_axis_word(u, a.i10, a.i8, a.i9)]
 
 
 @always_inline
@@ -821,11 +821,11 @@ def ic_stack(q: Int, a: InterpArgs, w: StPtr):
     var at = 0
     for back in range(a.i3):  # the axes, the last first
         var e = a.i3 - 1 - back
-        var extent = dto_int(w[a.i2 + e])
+        var extent = dto_int(w[unsafe_offset=a.i2 + e])
         var rest = left // extent
-        at += (left - rest * extent) * dto_int(w[a.i2 + a.i3 + e])
+        at += (left - rest * extent) * dto_int(w[unsafe_offset=a.i2 + a.i3 + e])
         left = rest
-    w[a.i1 + q * a.i4] = w[a.i0 + at]
+    w[unsafe_offset=a.i1 + q * a.i4] = w[unsafe_offset=a.i0 + at]
 
 
 @always_inline
@@ -837,9 +837,9 @@ def ic_join(u: Int, a: InterpArgs, w: StPtr):
     var place = row - before * (a.i4 + a.i5)
     var b = u - row * a.i9
     if place < a.i4:
-        w[a.i2 + u] = w[a.i0 + (before * a.i4 + place) * a.i9 + b]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + (before * a.i4 + place) * a.i9 + b]
     else:
-        w[a.i2 + u] = w[a.i1 + (before * a.i5 + place - a.i4) * a.i9 + b]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + (before * a.i5 + place - a.i4) * a.i9 + b]
 
 
 # ---------------------------------------------------------------- pieces put together
@@ -866,20 +866,20 @@ def ic_extend(u: Int, a: InterpArgs, w: StPtr):
     var lead = u < ahead
     var have = a.i6 if lead else a.i7
     var layer = ahead if lead else a.i5 * a.i10
-    var src = w + a.i0 + u if lead else w + a.i1 + (u - ahead)
-    var dst = w + a.i2 + u
+    var src = w.unsafe_offset(a.i0).unsafe_offset(u) if lead else w.unsafe_offset(a.i1).unsafe_offset(u - ahead)
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(u)
     var step = ahead + a.i5 * a.i10
     var lacks = a.i9 - have
     if a.i8 == 0:
         for j in range(a.i9):
-            dst[j * step] = D64_ZERO if j < lacks else src[(j - lacks) * layer]
+            dst[unsafe_offset=j * step] = D64_ZERO if j < lacks else src[unsafe_offset=(j - lacks) * layer]
         return
     var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
     for j in range(have):
-        b[j] = src[j * layer]
+        b[j] = src[unsafe_offset=j * layer]
     _raised(b, have, lacks)
     for j in range(a.i9):
-        dst[j * step] = dcanon(b[j])
+        dst[unsafe_offset=j * step] = dcanon(b[j])
 
 
 @always_inline
@@ -894,16 +894,16 @@ def ic_hermite_ends(u: Int, a: InterpArgs, w: StPtr):
     var i = u // a.i10
     var v = u - i * a.i10
     var h = _gap(a, w, i)
-    var head = w + a.i3 + 4 * i
-    var left = dto_int(head[1])
-    var right = dto_int(head[3])
+    var head = w.unsafe_offset(a.i3).unsafe_offset(4 * i)
+    var left = dto_int(head[unsafe_offset=1])
+    var right = dto_int(head[unsafe_offset=3])
     var n = left + right
-    var at_left = w + a.i1 + dto_int(head[0]) * a.i10 + v
-    var at_right = w + a.i1 + dto_int(head[2]) * a.i10 + v
+    var at_left = w.unsafe_offset(a.i1).unsafe_offset(dto_int(head[unsafe_offset=0]) * a.i10).unsafe_offset(v)
+    var at_right = w.unsafe_offset(a.i1).unsafe_offset(dto_int(head[unsafe_offset=2]) * a.i10).unsafe_offset(v)
     var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
     var scale = D64_ONE  # h^q / ((n - 1) .. (n - q))
     for q in range(left):
-        var own = dmul(at_left[q * a.i10], scale)
+        var own = dmul(at_left[unsafe_offset=q * a.i10], scale)
         for j in range(q):
             var part = dmul(_choose(q, j), b[j])
             own = dadd(own, part) if ((q - j) & 1) == 1 else dsub(own, part)
@@ -911,7 +911,7 @@ def ic_hermite_ends(u: Int, a: InterpArgs, w: StPtr):
         scale = ddiv(dmul(scale, h), dfrom_int(max(n - 1 - q, 1)))
     scale = D64_ONE
     for q in range(right):
-        var own = dmul(at_right[q * a.i10], scale)
+        var own = dmul(at_right[unsafe_offset=q * a.i10], scale)
         if (q & 1) == 1:
             own = dneg(own)
         for j in range(1, q + 1):
@@ -920,9 +920,9 @@ def ic_hermite_ends(u: Int, a: InterpArgs, w: StPtr):
         b[n - 1 - q] = own
         scale = ddiv(dmul(scale, h), dfrom_int(max(n - 1 - q, 1)))
     _raised(b, n, a.i9 - n)
-    var dst = w + a.i2 + u
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(u)
     for j in range(a.i9):
-        dst[j * a.i4 * a.i10] = dcanon(b[j])
+        dst[unsafe_offset=j * a.i4 * a.i10] = dcanon(b[j])
 
 
 # ---------------------------------------------------------------- places on a circle (interp's period)
@@ -931,8 +931,8 @@ def ic_hermite_ends(u: Int, a: InterpArgs, w: StPtr):
 @always_inline
 def ic_period(i: Int, a: InterpArgs, w: StPtr):
     """IC_PERIOD. Place i at i0 less its whole periods (the word i2), at i1 + i: `ic_line`'s own steps for a point."""
-    var x = w[a.i0 + i]
-    w[a.i1 + i] = dsub(x, dmul(dfloor(ddiv(x, w[a.i2])), w[a.i2]))
+    var x = w[unsafe_offset=a.i0 + i]
+    w[unsafe_offset=a.i1 + i] = dsub(x, dmul(dfloor(ddiv(x, w[unsafe_offset=a.i2])), w[unsafe_offset=a.i2]))
 
 
 @always_inline
@@ -941,11 +941,11 @@ def ic_period_ends(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     order mp, the last one a period (the word i7) sooner before them and the first one a period later after them, as
     numpy.interp's. i4 n."""
     var n = a.i4
-    var src = Int(mp[n - 1 if u == 0 else (0 if u == n + 1 else u - 1)])
-    var x = w[a.i0 + src]
+    var src = Int(mp[unsafe_offset=n - 1 if u == 0 else (0 if u == n + 1 else u - 1)])
+    var x = w[unsafe_offset=a.i0 + src]
     if u == 0:
-        x = dsub(x, w[a.i7])
+        x = dsub(x, w[unsafe_offset=a.i7])
     elif u == n + 1:
-        x = dadd(x, w[a.i7])
-    w[a.i2 + u] = x
-    w[a.i3 + u] = w[a.i1 + src]
+        x = dadd(x, w[unsafe_offset=a.i7])
+    w[unsafe_offset=a.i2 + u] = x
+    w[unsafe_offset=a.i3 + u] = w[unsafe_offset=a.i1 + src]

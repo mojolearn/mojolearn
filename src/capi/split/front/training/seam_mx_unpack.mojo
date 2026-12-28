@@ -21,8 +21,8 @@ def seam_mx_unpack_device(
     ctx: DeviceContext, mut values: DeviceBuffer[DType.uint32], mut codes: DeviceBuffer[DType.uint8],
     mut scales: DeviceBuffer[DType.uint8], rows: Int, cols: Int, element: Int,
 ) raises:
-    var addresses: List[Int] = [Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=values)), Int(UnsafePointer(to=codes)),
-                                Int(UnsafePointer(to=scales))]
+    var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=values)), Int(Pointer(to=codes)),
+                                Int(Pointer(to=scales))]
     var ints: List[Int] = [rows, cols, element]
     _ = split_unit_seam(SPLIT_UNIT_LMUNPACK, SEAM_MX_UNPACK_DEVICE, addresses, ints^)
     _ = ctx  # read through their addresses by the unit

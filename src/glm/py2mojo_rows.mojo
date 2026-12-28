@@ -130,56 +130,56 @@ def rows_one(mode: Int, src32: _F32P, src64: _U64P, k: Int, i: Int, dst32: _F32P
              src2: _F32P, scal: UInt64, dst8: _U8P):
     """Row (or element, for ROWS_LOG, ROWS_HUBER_OUT and ROWS_SQRT_F32) i."""
     if mode == ROWS_SQRT_F32:
-        dst32[i] = portable_sqrtf(src32[i])
+        dst32[unsafe_offset=i] = portable_sqrtf(src32[unsafe_offset=i])
         return
     if mode == ROWS_HUBER_OUT:
-        var r = _abs(sf64_sub(sf64_from_f32(src32[i]), sf64_from_f32(src2[i])))
+        var r = _abs(sf64_sub(sf64_from_f32(src32[unsafe_offset=i]), sf64_from_f32(src2[unsafe_offset=i])))
         var out_ = sf64_gt(r, scal) and not sf64_is_nan(r) and not sf64_is_nan(scal)
-        dst8[i] = UInt8(1) if out_ else UInt8(0)
+        dst8[unsafe_offset=i] = UInt8(1) if out_ else UInt8(0)
         return
     if mode == ROWS_LOG:
-        dst64[i] = log_or_inf(src64[i])
+        dst64[unsafe_offset=i] = log_or_inf(src64[unsafe_offset=i])
         return
     if mode == ROWS_SGD_PROBA:
         if k == 1:
-            var p = src32[i]
-            dst32[2 * i] = sf64_to_f32(sf64_sub(SF64_ONE, sf64_from_f32(p)))
-            dst32[2 * i + 1] = p
+            var p = src32[unsafe_offset=i]
+            dst32[unsafe_offset=2 * i] = sf64_to_f32(sf64_sub(SF64_ONE, sf64_from_f32(p)))
+            dst32[unsafe_offset=2 * i + 1] = p
             return
         var acc = NSum(SF64_ZERO, SF64_ZERO, False)
         for c in range(k):
-            acc.add(sf64_from_f32(src32[i * k + c]))
+            acc.add(sf64_from_f32(src32[unsafe_offset=i * k + c]))
         var s = acc.result()
         if sf64_gt(s, SF64_ZERO) and not sf64_is_nan(s):
             for c in range(k):
-                dst32[i * k + c] = sf64_to_f32(sf64_div(sf64_from_f32(src32[i * k + c]), s))
+                dst32[unsafe_offset=i * k + c] = sf64_to_f32(sf64_div(sf64_from_f32(src32[unsafe_offset=i * k + c]), s))
         else:
             var u = sf64_to_f32(sf64_div(SF64_ONE, sf64_from_int(k)))
             for c in range(k):
-                dst32[i * k + c] = u
+                dst32[unsafe_offset=i * k + c] = u
         return
     # ROWS_LRCV_PROBA
     if k == 1:
-        var z = sf64_from_f32(src32[i])
+        var z = sf64_from_f32(src32[unsafe_offset=i])
         var nonneg = _ge(z, SF64_ZERO)
         var e = sf64_exp(sf64_neg(z) if nonneg else z)
         var den = sf64_add(SF64_ONE, e)
         var p = sf64_div(SF64_ONE, den) if nonneg else sf64_div(e, den)
-        dst32[2 * i] = sf64_to_f32(sf64_sub(SF64_ONE, p))
-        dst32[2 * i + 1] = sf64_to_f32(p)
+        dst32[unsafe_offset=2 * i] = sf64_to_f32(sf64_sub(SF64_ONE, p))
+        dst32[unsafe_offset=2 * i + 1] = sf64_to_f32(p)
         return
-    var m = sf64_from_f32(src32[i * k])
+    var m = sf64_from_f32(src32[unsafe_offset=i * k])
     for c in range(1, k):
-        var v = sf64_from_f32(src32[i * k + c])
+        var v = sf64_from_f32(src32[unsafe_offset=i * k + c])
         if sf64_gt(v, m) and not sf64_is_nan(v) and not sf64_is_nan(m):
             m = v
     var acc = NSum(SF64_ZERO, SF64_ZERO, False)
     for c in range(k):
-        acc.add(sf64_exp(sf64_sub(sf64_from_f32(src32[i * k + c]), m)))
+        acc.add(sf64_exp(sf64_sub(sf64_from_f32(src32[unsafe_offset=i * k + c]), m)))
     var s = acc.result()
     for c in range(k):
-        var e = sf64_exp(sf64_sub(sf64_from_f32(src32[i * k + c]), m))
-        dst32[i * k + c] = sf64_to_f32(sf64_div(e, s))
+        var e = sf64_exp(sf64_sub(sf64_from_f32(src32[unsafe_offset=i * k + c]), m))
+        dst32[unsafe_offset=i * k + c] = sf64_to_f32(sf64_div(e, s))
 
 
 def rows_kernel(mode: Int32, src32: _F32P, src64: _U64P, k: Int32, n: Int64, dst32: _F32P, dst64: _U64P,

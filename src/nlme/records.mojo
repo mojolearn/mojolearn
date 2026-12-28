@@ -230,7 +230,7 @@ struct NlmeRecords(Movable):
 def _col(addr: Int, i: Int, default: Float32) -> Float32:
     if addr == 0:
         return default
-    return _FP(unsafe_from_address=addr)[i]
+    return _FP(unsafe_from_address=addr)[unsafe_offset=i]
 
 
 @always_inline
@@ -362,16 +362,16 @@ def nlme_row_words(row: NlmeRow, oral: Bool, need_dv: Bool, i: Int, rf: _FP, ri:
         var central = 2 if oral else 1
         if c != 0 and c != central:
             return _BAD_CMT
-    rf[i * RF_STRIDE + RF_TIME] = t
-    rf[i * RF_STRIDE + RF_DV] = y
-    rf[i * RF_STRIDE + RF_AMT] = amt if dose else Float32(0.0)
-    rf[i * RF_STRIDE + RF_RATE] = rate if dose else Float32(0.0)
-    rf[i * RF_STRIDE + RF_II] = ii if dose else Float32(0.0)
-    rf[i * RF_STRIDE + 5] = idv
-    ri[i * RI_STRIDE + RI_EVID] = Int32(ev)
-    ri[i * RI_STRIDE + RI_CMT] = Int32(cmt_word)
-    ri[i * RI_STRIDE + RI_SS] = Int32(ss)
-    ri[i * RI_STRIDE + RI_ADDL] = Int32(addl)
+    rf[unsafe_offset=i * RF_STRIDE + RF_TIME] = t
+    rf[unsafe_offset=i * RF_STRIDE + RF_DV] = y
+    rf[unsafe_offset=i * RF_STRIDE + RF_AMT] = amt if dose else Float32(0.0)
+    rf[unsafe_offset=i * RF_STRIDE + RF_RATE] = rate if dose else Float32(0.0)
+    rf[unsafe_offset=i * RF_STRIDE + RF_II] = ii if dose else Float32(0.0)
+    rf[unsafe_offset=i * RF_STRIDE + 5] = idv
+    ri[unsafe_offset=i * RI_STRIDE + RI_EVID] = Int32(ev)
+    ri[unsafe_offset=i * RI_STRIDE + RI_CMT] = Int32(cmt_word)
+    ri[unsafe_offset=i * RI_STRIDE + RI_SS] = Int32(ss)
+    ri[unsafe_offset=i * RI_STRIDE + RI_ADDL] = Int32(addl)
     return ok
 
 
@@ -404,26 +404,26 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, plain: B
     var pend = 0
     var over = False
     for r in range(r0, r1):  # driver-loop: over one subject's rows (admission, once per call)
-        var ev = Int(ri[r * RI_STRIDE + RI_EVID])
+        var ev = Int(ri[unsafe_offset=r * RI_STRIDE + RI_EVID])
         if ev == EVID_RESET or ev == EVID_RESET_DOSE:
             streams = 0
             pend = 0
         if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
             continue
-        var ss = Int(ri[r * RI_STRIDE + RI_SS])
-        var addl = Int(ri[r * RI_STRIDE + RI_ADDL])
+        var ss = Int(ri[unsafe_offset=r * RI_STRIDE + RI_SS])
+        var addl = Int(ri[unsafe_offset=r * RI_STRIDE + RI_ADDL])
         if ss == 1:
             streams = 0
             pend = 0
-        var amt = rf[r * RF_STRIDE + RF_AMT]
-        var rate = rf[r * RF_STRIDE + RF_RATE]
+        var amt = rf[unsafe_offset=r * RF_STRIDE + RF_AMT]
+        var rate = rf[unsafe_offset=r * RF_STRIDE + RF_RATE]
         if rate > Float32(0.0) and amt > Float32(0.0):
             var copies = 1
             if ss > 0 or addl > 0:
                 # the copies of this row's infusion that can run at once: ceil(dur / II) + 1
                 # (cut at twice the queue: the bound asks no more, and past 2^63 the whole number is not one value
                 # on every column)
-                copies = pk_ceil(pk_min(pk_q(pk_q(amt, rate), rf[r * RF_STRIDE + RF_II]),
+                copies = pk_ceil(pk_min(pk_q(pk_q(amt, rate), rf[unsafe_offset=r * RF_STRIDE + RF_II]),
                                         Float32(2 * PK_STREAMS_MAX))) + 1
             streams += copies
         if addl > 0:
@@ -456,14 +456,14 @@ def _queue_events[X: Bool](model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, wsp: 
     var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
                         Float32(1e-6), Float32(1e-9), 0)
     var iv = Array[Int32, 1](fill=Int32(0))
-    var dmp = wsp + HdWords[X].EW
+    var dmp = wsp.unsafe_offset(HdWords[X].EW)
     var ivp = iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var e = pk_engine_begin[HdWords[X].METHOD, RF_STRIDE](opt, 0, 0, rf, r0, r1)
     e.next_stop = r0 + 1
     for c in range(4 * NLME_DOSE_N):  # small-loop(the dose modifiers: bioavailability 1, no lag)
-        dmp[c] = Float32(1.0) if c < n else Float32(0.0)
+        dmp[unsafe_offset=c] = Float32(1.0) if c < n else Float32(0.0)
     for c in range(n):
-        wsp[e.r + c] = Float32(0.0)
+        wsp[unsafe_offset=e.r + c] = Float32(0.0)
     var st = PkNoModal()
     var t_prev = e.t_cur
     for r in range(r0, r1):  # driver-loop: over one subject's rows, in time order (admission, once per call)
@@ -506,15 +506,15 @@ comptime NLME_DEPOT_SS2 = 2       # an SS 2 dose
 def nlme_depot_dose(rf: _FP, ri: _IP, r: Int) -> Int:
     """What a fit that estimates a dose parameter needs to know of record row r (`nlme_dose_param_check`; one body
     with the device's gather kernel, nlme/records_device.mojo)."""
-    var ev = Int(ri[r * RI_STRIDE + RI_EVID])
+    var ev = Int(ri[unsafe_offset=r * RI_STRIDE + RI_EVID])
     if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
         return NLME_DEPOT_OTHER
-    if Int(ri[r * RI_STRIDE + RI_CMT]) != 1:
+    if Int(ri[unsafe_offset=r * RI_STRIDE + RI_CMT]) != 1:
         return NLME_DEPOT_OTHER
-    var ss = Int(ri[r * RI_STRIDE + RI_SS])
+    var ss = Int(ri[unsafe_offset=r * RI_STRIDE + RI_SS])
     if ss == 2:
         return NLME_DEPOT_SS2
-    if rf[r * RF_STRIDE + RF_RATE] != Float32(0.0) or ss > 0:
+    if rf[unsafe_offset=r * RF_STRIDE + RF_RATE] != Float32(0.0) or ss > 0:
         return NLME_DEPOT_X
     return NLME_DEPOT_OTHER
 
@@ -556,14 +556,14 @@ def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
     var off = _IP(unsafe_from_address=Int(rec.sub_off.unsafe_ptr()))
 
     def subject(s: Int) {imm fp, imm rf, imm ri, imm off, imm alag}:
-        for r in range(Int(off[s]), Int(off[s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
+        for r in range(Int(off[unsafe_offset=s]), Int(off[unsafe_offset=s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
             var form = nlme_depot_dose(rf, ri, r)
             if form == NLME_DEPOT_OTHER:
                 continue
             if alag and form == NLME_DEPOT_SS2:
-                fp[s] = r
+                fp[unsafe_offset=s] = r
                 return
-            fp[s] = -2
+            fp[unsafe_offset=s] = -2
             if not alag:
                 return
 
@@ -606,7 +606,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
         var lo = task * chunk
         var hi = min(n, lo + chunk)
         for i in range(lo, hi):  # driver-loop: over one chunk's records (the chunks run in parallel)
-            op[i] = i
+            op[unsafe_offset=i] = i
             var code = _normalise(inp, i, rfp, rip)
             if code != _OK:
                 if code < _OK:
@@ -614,11 +614,11 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
                     # infusion record (-3): the chunk's first of each as record + 1 (0: none), in the chunk's three
                     # words after the `unsorted` words (the test above is the one every record took before)
                     var slot = tasks + 3 * task + (-code - 1)
-                    if up[slot] == 0:
-                        up[slot] = i + 1
+                    if up[unsafe_offset=slot] == 0:
+                        up[unsafe_offset=slot] = i + 1
                     continue
-                bp[2 * task] = i
-                bp[2 * task + 1] = code
+                bp[unsafe_offset=2 * task] = i
+                bp[unsafe_offset=2 * task + 1] = code
                 return
         for i in range(lo, hi):  # driver-loop: over one chunk's adjacent record pairs
             if i + 1 >= n:
@@ -628,7 +628,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
             var ta = _col(inp.time, i, Float32(0.0))
             var tb = _col(inp.time, i + 1, Float32(0.0))
             if idb < ida or (idb == ida and tb < ta):
-                up[task] = 1
+                up[unsafe_offset=task] = 1
                 return
 
     host_parallelize(check, tasks)
@@ -650,12 +650,12 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
         var span = Span(unsafe_ptr=order.unsafe_ptr(), length=n)
 
         def less(a: Int, b: Int) {imm rfp} -> Bool:
-            var ia = rfp[a * RF_STRIDE + 5]
-            var ib = rfp[b * RF_STRIDE + 5]
+            var ia = rfp[unsafe_offset=a * RF_STRIDE + 5]
+            var ib = rfp[unsafe_offset=b * RF_STRIDE + 5]
             if ia != ib:
                 return ia < ib
-            var ta = rfp[a * RF_STRIDE + RF_TIME]
-            var tb = rfp[b * RF_STRIDE + RF_TIME]
+            var ta = rfp[unsafe_offset=a * RF_STRIDE + RF_TIME]
+            var tb = rfp[unsafe_offset=b * RF_STRIDE + RF_TIME]
             if ta != tb:
                 return ta < tb
             return a < b
@@ -677,17 +677,17 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
         var starts = 0
         var nobs = 0
         for p in range(lo, hi):  # driver-loop: over one chunk's records (the chunks run in parallel)
-            var i = op[p]
+            var i = op[unsafe_offset=p]
             for w in range(RF_STRIDE):
-                sfp[p * RF_STRIDE + w] = rfp[i * RF_STRIDE + w]
+                sfp[unsafe_offset=p * RF_STRIDE + w] = rfp[unsafe_offset=i * RF_STRIDE + w]
             for w in range(RI_STRIDE):
-                sip[p * RI_STRIDE + w] = rip[i * RI_STRIDE + w]
-            if Int(rip[i * RI_STRIDE + RI_EVID]) == EVID_OBS:
+                sip[unsafe_offset=p * RI_STRIDE + w] = rip[unsafe_offset=i * RI_STRIDE + w]
+            if Int(rip[unsafe_offset=i * RI_STRIDE + RI_EVID]) == EVID_OBS:
                 nobs += 1
-            if p == 0 or rfp[op[p - 1] * RF_STRIDE + 5] != rfp[i * RF_STRIDE + 5]:
+            if p == 0 or rfp[unsafe_offset=op[unsafe_offset=p - 1] * RF_STRIDE + 5] != rfp[unsafe_offset=i * RF_STRIDE + 5]:
                 starts += 1
-        cp[task + 1] = starts
-        obp[task] = nobs
+        cp[unsafe_offset=task + 1] = starts
+        obp[unsafe_offset=task] = nobs
 
     host_parallelize(gather, tasks)
     for task in range(tasks):  # driver-loop: prefix over the chunk counts
@@ -703,11 +703,11 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     def place(task: Int) {imm sfp, imm offp, imm idp, imm cp, imm chunk, imm n}:
         var lo = task * chunk
         var hi = min(n, lo + chunk)
-        var k = cp[task]
+        var k = cp[unsafe_offset=task]
         for p in range(lo, hi):  # driver-loop: over one chunk's records (the chunks run in parallel)
-            if p == 0 or sfp[(p - 1) * RF_STRIDE + 5] != sfp[p * RF_STRIDE + 5]:
-                offp[k] = Int32(p)
-                idp[k] = sfp[p * RF_STRIDE + 5]
+            if p == 0 or sfp[unsafe_offset=(p - 1) * RF_STRIDE + 5] != sfp[unsafe_offset=p * RF_STRIDE + 5]:
+                offp[unsafe_offset=k] = Int32(p)
+                idp[unsafe_offset=k] = sfp[unsafe_offset=p * RF_STRIDE + 5]
                 k += 1
 
     host_parallelize(place, tasks)
@@ -725,7 +725,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     def queues(sidx: Int) {imm sfp, imm sip, imm offp, imm ovp, imm model, imm plain}:
         # the engine's words on the task's own stack: not written unless the subject is over the bound
         var ws = Array[Float32, NLME_QUEUE_WORDS](uninitialized=True)
-        ovp[sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[sidx]), Int(offp[sidx + 1]), plain,
+        ovp[unsafe_offset=sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[unsafe_offset=sidx]), Int(offp[unsafe_offset=sidx + 1]), plain,
                                         ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         _ = ws^
 
@@ -747,16 +747,16 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var bcp = _WP(unsafe_from_address=Int(bad_cov.unsafe_ptr()))
 
     def subject(sidx: Int) {imm offp, imm scp, imm op, imm covaddr, imm ncov, imm bcp}:
-        var r0 = Int(offp[sidx])
+        var r0 = Int(offp[unsafe_offset=sidx])
         # (lane pkpd-unify-1: the per-record reset index pass is gone; the dosing engine resets its own state)
         if ncov > 0:
-            var first = op[r0]
+            var first = op[unsafe_offset=r0]
             var cv = _FP(unsafe_from_address=covaddr)
             for c in range(ncov):  # driver-loop: over the covariate columns
-                var x = cv[first * ncov + c]
+                var x = cv[unsafe_offset=first * ncov + c]
                 if not is_finite32(x):
-                    bcp[sidx] = 1
-                scp[sidx * ncov + c] = x
+                    bcp[unsafe_offset=sidx] = 1
+                scp[unsafe_offset=sidx * ncov + c] = x
 
     if ncov > 0:
         host_parallelize(subject, n_sub, 4 * n_sub * ncov)

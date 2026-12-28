@@ -70,15 +70,15 @@ struct _Call(Movable):
 
     def lend(mut self, a: FnIntPtr, q: FnIntPtr, src: Int, dst: Int):
         """Array `src` of this table's request as array `dst` of that one's."""
-        self.a[dst] = a[src]
+        self.a[dst] = a[unsafe_offset=src]
         for k in range(9):  # small-loop(an array's rank and extents)
-            self.q[9 * dst + k] = q[9 * src + k]
-        self.q[54 + dst] = q[99 + src]
+            self.q[9 * dst + k] = q[unsafe_offset=9 * src + k]
+        self.q[54 + dst] = q[unsafe_offset=99 + src]
 
     def item(mut self, a: FnIntPtr, q: FnIntPtr, src: Int):
         """The system's next item."""
         self.lend(a, q, src, self.items)
-        if self.a[self.items] == 0 and q[9 * src] > 0:  # (no zeros or no poles: given, and never read)
+        if self.a[self.items] == 0 and q[unsafe_offset=9 * src] > 0:  # (no zeros or no poles: given, and never read)
             self.a[self.items] = Int(self.q.unsafe_ptr())
         self.items += 1
 
@@ -96,26 +96,26 @@ def _step_of(a: FnIntPtr, q: FnIntPtr) raises -> Float64:
 def _call(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, discrete: Bool) raises -> _Call:
     """The request with the system's items, dt last for a discrete one, and what the responses take."""
     var made = _Call()
-    if a[5] != 0:
+    if a[unsafe_offset=5] != 0:
         for k in range(5, 9):  # small-loop(A, B, C, D)
             made.item(a, q, k)
-    elif a[4] != 0:
+    elif a[unsafe_offset=4] != 0:
         for k in range(2, 5):  # small-loop(zeros, poles, gain)
             made.item(a, q, k)
-    elif a[0] != 0:
+    elif a[unsafe_offset=0] != 0:
         made.item(a, q, 0)
         made.item(a, q, 1)
     else:
         raise Error("TypeError: mojolearn.signal: no system: give num and den, or zeros, poles and gain, or A, B, C and D")
     if discrete:
         made.item(a, q, _DT)
-    if a[_U] != 0:
+    if a[unsafe_offset=_U] != 0:
         made.lend(a, q, _U, 5)
     for k in range(2):  # small-loop(X0, then T or w)
-        made.a[6 + k] = a[11 + k]
-        made.q[60 + k] = q[110 + k]
+        made.a[6 + k] = a[unsafe_offset=11 + k]
+        made.q[60 + k] = q[unsafe_offset=110 + k]
     for k in range(5):  # small-loop(the responses' words)
-        made.q[70 + k] = q[_W + k]
+        made.q[70 + k] = q[unsafe_offset=_W + k]
     return made^
 
 
@@ -130,9 +130,9 @@ def _responded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var cq = _at(call.q)
     var made: FnResult
     if operation == SY_OUTPUT:
-        if discrete and a[_U] == 0:
+        if discrete and a[unsafe_offset=_U] == 0:
             raise Error("TypeError: mojolearn.signal: the output of a discrete system needs its input u")
-        if not discrete and a[12] == 0:
+        if not discrete and a[unsafe_offset=12] == 0:
             raise Error("TypeError: mojolearn.signal: the output of a continuous system needs its times T")
         made = simulate_steps[DEVICE](ca, cq) if discrete else simulate_input[DEVICE](ca, cq)
     elif operation == SY_IMPULSE or operation == SY_STEP:
@@ -227,8 +227,8 @@ def _stepped(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     var call = _call(a, q, f, False)
     call.q[70] = fn_word_int(q, _W + _W_METHOD)
     call.q[71] = fn_word_int(q, _W + _W_ALPHA)
-    call.f[0] = f[0]
-    call.f[1] = f[1]
+    call.f[0] = f[unsafe_offset=0]
+    call.f[1] = f[unsafe_offset=1]
     var numbers: FnF64Ptr = call.f.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var made = to_discrete(_at(call.a), _at(call.q), numbers)
     _ = len(call.a) + len(call.q) + len(call.f)
@@ -261,7 +261,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     # system_states: lti's and dlti's items, two, three or four of them
     var call = _Call()
     for k in range(4):  # small-loop(the items)
-        if a[k] != 0:
+        if a[unsafe_offset=k] != 0:
             if call.items != k:
                 raise Error("ValueError: mojolearn.signal: the system's items must be given in their order")
             call.item(a, q, k)
@@ -287,7 +287,7 @@ def signal_systems_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
         if operation < 0 or operation >= SY_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal systems entry: unknown operation " + String(operation))
         var fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
-        fn_ints(result)[0] = fields.mint()
+        fn_ints(result)[unsafe_offset=0] = fields.mint()
         return 0
     except error:
         native_descriptor_report(error, context, sink)

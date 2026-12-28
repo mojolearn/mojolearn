@@ -38,25 +38,25 @@ def _bytes_compare(a: Int, na: Int, b: Int, nb: Int) -> Int:
     var ap = BytePointer(unsafe_from_address=a)
     var bp = BytePointer(unsafe_from_address=b)
     for i in range(min(na, nb)):
-        if ap[i] != bp[i]:
-            return -1 if ap[i] < bp[i] else 1
+        if ap[unsafe_offset=i] != bp[unsafe_offset=i]:
+            return -1 if ap[unsafe_offset=i] < bp[unsafe_offset=i] else 1
     return 0 if na == nb else (-1 if na < nb else 1)
 
 
 def _point(key: ScoreLabelKey, mut at: Int) -> UInt32:
     if key.kind == SCORE_UCS4:
-        var point = U32Pointer(unsafe_from_address=key.address)[at]
+        var point = U32Pointer(unsafe_from_address=key.address)[unsafe_offset=at]
         at += 1
         return point
     var bytes = BytePointer(unsafe_from_address=key.address)
-    var first = UInt32(bytes[at])
+    var first = UInt32(bytes[unsafe_offset=at])
     at += 1
     if first < 128:
         return first
     var extra = 1 if first < 224 else (2 if first < 240 else 3)
     var result = first & (UInt32(31) if extra == 1 else (UInt32(15) if extra == 2 else UInt32(7)))
     for _ in range(extra):
-        result = (result << 6) | (UInt32(bytes[at]) & 63)
+        result = (result << 6) | (UInt32(bytes[unsafe_offset=at]) & 63)
         at += 1
     return result
 
@@ -104,11 +104,11 @@ def score_key_hash(key: ScoreLabelKey) -> UInt64:
     if key.kind != SCORE_UCS4:
         var data = BytePointer(unsafe_from_address=key.address)
         for i in range(key.count):
-            _hash_byte(result, UInt32(data[i]))
+            _hash_byte(result, UInt32(data[unsafe_offset=i]))
         return result
     var points = U32Pointer(unsafe_from_address=key.address)
     for i in range(key.count):
-        var point = points[i]
+        var point = points[unsafe_offset=i]
         if point < 128:
             _hash_byte(result, point)
         elif point < 2048:
@@ -127,7 +127,7 @@ def score_key_hash(key: ScoreLabelKey) -> UInt64:
 
 
 def _less(keys: KeyPointer, a: Int, b: Int) -> Bool:
-    return score_key_compare(keys[a], keys[b]) < 0
+    return score_key_compare(keys[unsafe_offset=a], keys[unsafe_offset=b]) < 0
 
 
 def _merge_cut(keys: KeyPointer, data: WordPointer, left: Int, middle: Int, end: Int,
@@ -139,7 +139,7 @@ def _merge_cut(keys: KeyPointer, data: WordPointer, left: Int, middle: Int, end:
     while lo < hi:
         var x = (lo + hi) // 2
         var y = diagonal - x
-        if y > 0 and x < middle - left and not _less(keys, data[middle + y - 1], data[left + x]):
+        if y > 0 and x < middle - left and not _less(keys, data[unsafe_offset=middle + y - 1], data[unsafe_offset=left + x]):
             lo = x + 1
         else:
             hi = x
@@ -165,7 +165,7 @@ def _sort_distinct(keys: KeyPointer, mut rows: List[Int]):
         var hi = min(lo + chunk, n)
         if lo >= hi:
             return
-        var part = Span(unsafe_ptr=rp + lo, length=hi - lo)
+        var part = Span(unsafe_ptr=rp.unsafe_offset(lo), length=hi - lo)
         def less(a: Int, b: Int) {imm keys} -> Bool:
             return _less(keys, a, b)
         sort(part, less)
@@ -188,11 +188,11 @@ def _sort_distinct(keys: KeyPointer, mut rows: List[Int]):
                 var x = left + _merge_cut(keys, source, left, middle, end, lo - left)
                 var y = middle + (lo - left) - (x - left)
                 for position in range(lo, stop):
-                    if x < middle and (y >= end or not _less(keys, source[y], source[x])):
-                        target[position] = source[x]
+                    if x < middle and (y >= end or not _less(keys, source[unsafe_offset=y], source[unsafe_offset=x])):
+                        target[unsafe_offset=position] = source[unsafe_offset=x]
                         x += 1
                     else:
-                        target[position] = source[y]
+                        target[unsafe_offset=position] = source[unsafe_offset=y]
                         y += 1
                 lo = stop
         host_parallelize(merge, units)
@@ -205,7 +205,7 @@ def _sort_distinct(keys: KeyPointer, mut rows: List[Int]):
         var source = rp
         def copy(unit: Int) {imm chunk, imm n, imm final, imm source}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):
-                final[i] = source[i]
+                final[unsafe_offset=i] = source[unsafe_offset=i]
         host_parallelize(copy, units)
     _ = scratch^
     _ = rows
@@ -236,31 +236,31 @@ struct ScoreKeyIndex(Movable):
         var slot_chunk = host_predict_chunk(capacity, units)
         def clear(unit: Int) {imm slot_chunk, imm capacity, imm slots}:
             for i in range(unit * slot_chunk, min((unit + 1) * slot_chunk, capacity)):
-                slots[i] = -1
+                slots[unsafe_offset=i] = -1
         host_parallelize(clear, units)
         var row_slots = List[Int](unsafe_uninit_length=count if ordered else 0)
         var positions = WordPointer(unsafe_from_address=Int(row_slots.unsafe_ptr()))
         def insert(unit: Int) {imm chunk, imm count, imm kp, imm mask, imm slots, imm keep_last, imm ordered, imm positions}:
             for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-                var slot = Int(score_key_hash(kp[i]) & UInt64(mask))
+                var slot = Int(score_key_hash(kp[unsafe_offset=i]) & UInt64(mask))
                 while True:
-                    var prior = Atomic.load[ordering=Ordering.RELAXED](slots + slot)
+                    var prior = Atomic.load[ordering=Ordering.RELAXED](slots.unsafe_offset(slot))
                     if prior < 0:
                         var expected = Int64(-1)
-                        if Atomic.compare_exchange[success_ordering=Ordering.RELAXED, failure_ordering=Ordering.RELAXED](slots + slot, expected, Int64(i)):
+                        if Atomic.compare_exchange[success_ordering=Ordering.RELAXED, failure_ordering=Ordering.RELAXED](slots.unsafe_offset(slot), expected, Int64(i)):
                             break
                         prior = expected
                         if prior < 0:
                             continue
-                    if score_key_compare(kp[Int(prior)], kp[i]) == 0:
+                    if score_key_compare(kp[unsafe_offset=Int(prior)], kp[unsafe_offset=i]) == 0:
                         if keep_last:
-                            _ = Atomic[Int64].max(slots + slot, Int64(i))
+                            _ = Atomic[Int64].max(slots.unsafe_offset(slot), Int64(i))
                         else:
-                            _ = Atomic[Int64].min(slots + slot, Int64(i))
+                            _ = Atomic[Int64].min(slots.unsafe_offset(slot), Int64(i))
                         break
                     slot = (slot + 1) & mask
                 if ordered:
-                    positions[i] = slot
+                    positions[unsafe_offset=i] = slot
         host_parallelize(insert, units)
         if not ordered:
             _ = row_slots^
@@ -270,8 +270,8 @@ struct ScoreKeyIndex(Movable):
         def tally(unit: Int) {imm chunk, imm count, imm slots, imm positions, imm cp}:
             var total = 0
             for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-                total += Int(slots[positions[i]] == Int64(i))
-            cp[unit] = total
+                total += Int(slots[unsafe_offset=positions[unsafe_offset=i]] == Int64(i))
+            cp[unsafe_offset=unit] = total
         host_parallelize(tally, units)
         var distinct = 0
         for unit in range(units):  # task summaries, not label data
@@ -281,10 +281,10 @@ struct ScoreKeyIndex(Movable):
         self.sorted_rows = List[Int](unsafe_uninit_length=distinct)
         var rows = WordPointer(unsafe_from_address=Int(self.sorted_rows.unsafe_ptr()))
         def compact(unit: Int) {imm cp, imm chunk, imm count, imm slots, imm positions, imm rows}:
-            var at = cp[unit]
+            var at = cp[unsafe_offset=unit]
             for i in range(unit * chunk, min((unit + 1) * chunk, count)):
-                if slots[positions[i]] == Int64(i):
-                    rows[at] = i
+                if slots[unsafe_offset=positions[unsafe_offset=i]] == Int64(i):
+                    rows[unsafe_offset=at] = i
                     at += 1
         host_parallelize(compact, units)
         _sort_distinct(kp, self.sorted_rows)
@@ -293,7 +293,7 @@ struct ScoreKeyIndex(Movable):
         var code_chunk = host_predict_chunk(max(1, distinct), units)
         def number(unit: Int) {imm code_chunk, imm distinct, imm codes, imm sorted_rows}:
             for i in range(unit * code_chunk, min((unit + 1) * code_chunk, distinct)):
-                codes[sorted_rows[i]] = Int32(i)
+                codes[unsafe_offset=sorted_rows[unsafe_offset=i]] = Int32(i)
         host_parallelize(number, units)
         _ = row_slots^
         _ = counts^
@@ -304,7 +304,7 @@ struct ScoreKeyIndex(Movable):
         var slot = Int(score_key_hash(key) & UInt64(mask))
         while self.slots[slot] >= 0:
             var row = Int(self.slots[slot])
-            if score_key_compare(keys[row], key) == 0:
+            if score_key_compare(keys[unsafe_offset=row], key) == 0:
                 return Int(self.codes[row]) if sorted_code else row
             slot = (slot + 1) & mask
         return -1

@@ -667,8 +667,8 @@ def m2_cb_g_tile_kernel(
             )
         if j0 + rr < real:
             bv = ftz(xbc.unsafe_load((bb * t_work + c0 + j0 + rr) * cd + di + n))
-        c_s[rr * M2_OCC_LD + n] = cv
-        b_s[rr * M2_OCC_LD + n] = bv
+        c_s[unsafe_offset=rr * M2_OCC_LD + n] = cv
+        b_s[unsafe_offset=rr * M2_OCC_LD + n] = bv
         e += M2_CB_T * M2_CB_T
     barrier()
     if i >= qv or j >= qv:
@@ -680,8 +680,8 @@ def m2_cb_g_tile_kernel(
     if live:
         for n in range(M2_D_STATE):
             acc = m2_fma_step(
-                c_s[li * M2_OCC_LD + n],  # C (flushed at staging)
-                b_s[lj * M2_OCC_LD + n],  # B (flushed at staging)
+                c_s[unsafe_offset=li * M2_OCC_LD + n],  # C (flushed at staging)
+                b_s[unsafe_offset=lj * M2_OCC_LD + n],  # B (flushed at staging)
                 acc,
             )
         acc = ftz(acc)
@@ -730,8 +730,8 @@ def m2_retained_gl_kernel_cell(gid_: Int, retained: MutPointer[Float32,MutAnyOri
     var bb = cell//(qv*qv*nh*nc)
     var value = Float32(0)
     if c*qv+i<Int(t_in) and j<=i:
-        value = m2_product(ftz(cb_g[((bb*nc+c)*qv+i)*qv+j]),ftz(seg_l[cell]))
-    retained[cell] = value
+        value = m2_product(ftz(cb_g[unsafe_offset=((bb*nc+c)*qv+i)*qv+j]),ftz(seg_l[unsafe_offset=cell]))
+    retained[unsafe_offset=cell] = value
 
 
 def m2_ydiag_tile_kernel[RETAIN_M: Bool = False](
@@ -793,7 +793,7 @@ def m2_ydiag_tile_kernel[RETAIN_M: Bool = False](
                                 (((bb * nc + c) * nh + hh) * qv + ii) * qv + jj
                             )
                         ))
-        m_s[rr * M2_YD_QMAX + jj] = mv
+        m_s[unsafe_offset=rr * M2_YD_QMAX + jj] = mv
         e += M2_YD_THREADS
     var ri = tid // M2_HEADDIM
     var p = tid - ri * M2_HEADDIM
@@ -819,7 +819,7 @@ def m2_ydiag_tile_kernel[RETAIN_M: Bool = False](
                         (((bb * t_work) + (c0 + jj)) * nh + hh) * M2_HEADDIM + pp
                     )
                 )
-            x_s[ex] = xv
+            x_s[unsafe_offset=ex] = xv
             ex += M2_YD_THREADS
         barrier()
         if active:
@@ -827,8 +827,8 @@ def m2_ydiag_tile_kernel[RETAIN_M: Bool = False](
                 var jj = j0 + jr
                 if jj < qv:
                     # every step, the j > i +0.0 ones included (the -0 rule)
-                    var m_ij = m_s[ri * M2_YD_QMAX + jj]
-                    var xv = x_s[jr * M2_HEADDIM + p]
+                    var m_ij = m_s[unsafe_offset=ri * M2_YD_QMAX + jj]
+                    var xv = x_s[unsafe_offset=jr * M2_HEADDIM + p]
                     if jj < leaf_len:
                         leaf0 = m2_fma_step(m_ij, xv, leaf0)
                     else:
@@ -905,7 +905,7 @@ def m2_cstate_tile_kernel(
                     decay.unsafe_load(((bb * nh + hh) * nc + c) * qv + i)
                 )
                 bd = m2_product(ftz(xbc.unsafe_load(ti * cd + di + n)), dec)
-            bd_s[ir * n_state + n] = bd
+            bd_s[unsafe_offset=ir * n_state + n] = bd
         var ex = n
         while ex < M2_CS_IC * M2_CS_PT:
             var ir = ex // M2_CS_PT
@@ -915,15 +915,15 @@ def m2_cstate_tile_kernel(
             if i < real:
                 var ti = bb * t_work + c0 + i
                 xv = ftz(xd.unsafe_load((ti * nh + hh) * M2_HEADDIM + pbase + q))
-            xv_s[ex] = xv
+            xv_s[unsafe_offset=ex] = xv
             ex += n_state
         barrier()
         for ir in range(M2_CS_IC):
             var i = i0 + ir
             if i < qv:
-                var bd = bd_s[ir * n_state + n]
+                var bd = bd_s[unsafe_offset=ir * n_state + n]
                 comptime for q in range(M2_CS_PT):
-                    var xv = xv_s[ir * M2_CS_PT + q]
+                    var xv = xv_s[unsafe_offset=ir * M2_CS_PT + q]
                     if i < leaf_len:
                         leaf0[q] = m2_fma_step(xv, bd, leaf0[q])
                     else:
@@ -1116,7 +1116,7 @@ def m2_yoff_tile_kernel(
     while e < pn:
         var pp = e // n_state
         var n = e - pp * n_state
-        s_s[pp * M2_OCC_LD + n] = ftz(pass_states.unsafe_load(sbase + e))
+        s_s[unsafe_offset=pp * M2_OCC_LD + n] = ftz(pass_states.unsafe_load(sbase + e))
         e += M2_YO_THREADS
     var i0 = r0
     while i0 < rend:
@@ -1132,7 +1132,7 @@ def m2_yoff_tile_kernel(
                         (bb * t_work + c0 + i0 + rr) * cd + di + n_state + n
                     )
                 )
-            c_s[e2] = cv
+            c_s[unsafe_offset=e2] = cv
             e2 += M2_YO_THREADS
         if tid < M2_YO_RL:
             var sc = Float32(0.0)
@@ -1143,7 +1143,7 @@ def m2_yoff_tile_kernel(
                                 ((bb * nh + hh) * nc + c) * qv + i0 + tid
                             )
                         ))
-            sc_s[tid] = sc
+            sc_s[unsafe_offset=tid] = sc
         barrier()
         var i = i0 + rl
         if i < rend:
@@ -1151,9 +1151,9 @@ def m2_yoff_tile_kernel(
             var acc = Float32(0.0)
             for n in range(n_state):
                 acc = m2_fma_step(
-                        c_s[rl * n_state + n], s_s[p * M2_OCC_LD + n], acc)
+                        c_s[unsafe_offset=rl * n_state + n], s_s[unsafe_offset=p * M2_OCC_LD + n], acc)
             acc = ftz(acc)
-            var yo = m2_product(acc, sc_s[rl])
+            var yo = m2_product(acc, sc_s[unsafe_offset=rl])
             var cell = ((bb * t_work + c0 + i) * nh + hh) * M2_HEADDIM + p
             yoff.unsafe_store(cell, yo)
             y_out.unsafe_store(cell, m2_sum(ydiag.unsafe_load(cell), yo))

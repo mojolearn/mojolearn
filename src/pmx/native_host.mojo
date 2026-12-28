@@ -43,8 +43,8 @@ def pmx_host_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         if nf > 0:
             var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             for i in range(nf):  # small-loop(at most three validated scalar words of one call)
-                f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = pmx_host_operation(op, a, p, f)
+                f.append(fp[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = pmx_host_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

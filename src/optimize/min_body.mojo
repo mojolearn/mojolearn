@@ -82,7 +82,7 @@ def opt_min_sqp_rows(method: Int, n: Int, meq: Int, mineq: Int) -> Int:
 @always_inline
 def _copy(dst: PF, src: PF, n: Int):
     for j in range(n):  # small-loop(over the words of one small vector)
-        dst[j] = src[j]
+        dst[unsafe_offset=j] = src[unsafe_offset=j]
 
 
 #: lane w641 (T1): a bound word of magnitude 1e30 or more, or a NaN, is no bound (optimize/slsqp_body.mojo's rule,
@@ -111,15 +111,15 @@ def opt_min_bounds(Cb: PF, at: Int, n: Int, lo: PF, hi: PF):
     """lane w641 (T1): the problem's bounds into lo and hi (the block's lb then ub at `at`, optimize/words.mojo
     MW_BOUNDED; no bound: -inf / +inf). Once per problem."""
     for j in range(n):  # small-loop(over the variables, once per problem)
-        lo[j] = _bound_lo(Cb[at + j])
-        hi[j] = _bound_hi(Cb[at + n + j])
+        lo[unsafe_offset=j] = _bound_lo(Cb[unsafe_offset=at + j])
+        hi[unsafe_offset=j] = _bound_hi(Cb[unsafe_offset=at + n + j])
 
 
 @always_inline
 def _clip_to(v: PF, lo: PF, hi: PF, n: Int):
     """v projected on the box, in place (scipy's np.clip)."""
     for j in range(n):  # small-loop(over the variables)
-        v[j] = opt_clamp(v[j], lo[j], hi[j])
+        v[unsafe_offset=j] = opt_clamp(v[unsafe_offset=j], lo[unsafe_offset=j], hi[unsafe_offset=j])
 
 
 @always_inline
@@ -127,7 +127,7 @@ def _proj_grad_norm(x: PF, g: PF, lo: PF, hi: PF, n: Int) -> Float32:
     """max_i |P(x - g)_i - x_i|, scipy's L-BFGS-B stopping norm (P the projection on the box); NaN with a NaN."""
     var r = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        var a = opt_abs(_nd_sub(opt_clamp(_nd_sub(x[j], g[j]), lo[j], hi[j]), x[j]))
+        var a = opt_abs(_nd_sub(opt_clamp(_nd_sub(x[unsafe_offset=j], g[unsafe_offset=j]), lo[unsafe_offset=j], hi[unsafe_offset=j]), x[unsafe_offset=j]))
         if opt_is_nan(a):
             return _nd_nan()
         if a > r:
@@ -146,8 +146,8 @@ def _w_row(S: PF, Y: PF, n: Int, head: Int, hist: Int, maxcor: Int, theta: Float
     """Row j of the compact form's W = [Y, theta S] (2 hist words, the pairs oldest first)."""
     for i in range(hist):  # small-loop(over the kept pairs)
         var slot = _slot_of(head, hist, i, maxcor)
-        w[i] = Y[slot * n + j]
-        w[hist + i] = _nd_mul(theta, S[slot * n + j])
+        w[unsafe_offset=i] = Y[unsafe_offset=slot * n + j]
+        w[unsafe_offset=hist + i] = _nd_mul(theta, S[unsafe_offset=slot * n + j])
 
 
 def _lu_small(a: PF, piv: PF, r: Int) -> Bool:
@@ -155,48 +155,48 @@ def _lu_small(a: PF, piv: PF, r: Int) -> Bool:
     rows swapped, their indices kept as words in piv). False for an exactly zero pivot. r is at most 2 maxcor."""
     for c in range(r):  # small-loop(over the columns of a 2k x 2k matrix)
         var p = c
-        var best = opt_abs(a[c * r + c])
+        var best = opt_abs(a[unsafe_offset=c * r + c])
         for i in range(c + 1, r):  # small-loop(over the rows below)
-            var v = opt_abs(a[i * r + c])
+            var v = opt_abs(a[unsafe_offset=i * r + c])
             if v > best:
                 best = v
                 p = i
-        piv[c] = Float32(p)
+        piv[unsafe_offset=c] = Float32(p)
         if not (best > Float32(0)):
             return False
         if p != c:
             for j in range(r):  # small-loop(over the columns)
-                var t = a[c * r + j]
-                a[c * r + j] = a[p * r + j]
-                a[p * r + j] = t
-        var inv = _nd_div(Float32(1), a[c * r + c])
+                var t = a[unsafe_offset=c * r + j]
+                a[unsafe_offset=c * r + j] = a[unsafe_offset=p * r + j]
+                a[unsafe_offset=p * r + j] = t
+        var inv = _nd_div(Float32(1), a[unsafe_offset=c * r + c])
         for i in range(c + 1, r):  # small-loop(over the rows below)
-            var l = _nd_mul(a[i * r + c], inv)
-            a[i * r + c] = l
+            var l = _nd_mul(a[unsafe_offset=i * r + c], inv)
+            a[unsafe_offset=i * r + c] = l
             for j in range(c + 1, r):  # small-loop(over the columns to the right)
-                a[i * r + j] = _nd_sub(a[i * r + j], _nd_mul(l, a[c * r + j]))
+                a[unsafe_offset=i * r + j] = _nd_sub(a[unsafe_offset=i * r + j], _nd_mul(l, a[unsafe_offset=c * r + j]))
     return True
 
 
 def _lu_small_solve(a: PF, piv: PF, r: Int, v: PF):
     """v = A^-1 v in place, A's factor from `_lu_small`."""
     for c in range(r):  # small-loop(over the pivots, in order)
-        var p = Int(piv[c])
+        var p = Int(piv[unsafe_offset=c])
         if p != c:
-            var t = v[c]
-            v[c] = v[p]
-            v[p] = t
+            var t = v[unsafe_offset=c]
+            v[unsafe_offset=c] = v[unsafe_offset=p]
+            v[unsafe_offset=p] = t
     for i in range(r):  # small-loop(forward: the unit lower factor)
-        var acc = v[i]
+        var acc = v[unsafe_offset=i]
         for j in range(i):  # small-loop(over the solved words)
-            acc = _nd_sub(acc, _nd_mul(a[i * r + j], v[j]))
-        v[i] = acc
+            acc = _nd_sub(acc, _nd_mul(a[unsafe_offset=i * r + j], v[unsafe_offset=j]))
+        v[unsafe_offset=i] = acc
     for k in range(r):  # small-loop(backward: the upper factor, last row first)
         var i = r - 1 - k
-        var acc = v[i]
+        var acc = v[unsafe_offset=i]
         for j in range(i + 1, r):  # small-loop(over the solved words)
-            acc = _nd_sub(acc, _nd_mul(a[i * r + j], v[j]))
-        v[i] = _nd_div(acc, a[i * r + i])
+            acc = _nd_sub(acc, _nd_mul(a[unsafe_offset=i * r + j], v[unsafe_offset=j]))
+        v[unsafe_offset=i] = _nd_div(acc, a[unsafe_offset=i * r + i])
 
 
 def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: PF, head: Int, hist: Int,
@@ -215,8 +215,8 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
     var theta = Float32(1)
     if hist > 0:
         var newest = (head - 1 + maxcor) % maxcor
-        var yy = opt_dot(Y + newest * n, Y + newest * n, n)
-        theta = _nd_mul(yy, rho[newest])  # y'y / s'y (rho = 1 / s'y)
+        var yy = opt_dot(Y.unsafe_offset(newest * n), Y.unsafe_offset(newest * n), n)
+        theta = _nd_mul(yy, rho[unsafe_offset=newest])  # y'y / s'y (rho = 1 / s'y)
         # K = [[-D, L'], [L, theta S'S]] (row-major, 2k x 2k), factored once per iteration
         for i in range(hist):  # small-loop(over the kept pairs)
             var si = _slot_of(head, hist, i, maxcor)
@@ -224,38 +224,38 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
                 var sj = _slot_of(head, hist, j, maxcor)
                 var top = Float32(0)
                 if i == j:
-                    top = -opt_dot(S + si * n, Y + si * n, n)
-                K[i * k2 + j] = top
+                    top = -opt_dot(S.unsafe_offset(si * n), Y.unsafe_offset(si * n), n)
+                K[unsafe_offset=i * k2 + j] = top
                 # L' (i, j) = L (j, i) = s_j' y_i for j > i
-                K[i * k2 + hist + j] = opt_dot(S + sj * n, Y + si * n, n) if j > i else Float32(0)
+                K[unsafe_offset=i * k2 + hist + j] = opt_dot(S.unsafe_offset(sj * n), Y.unsafe_offset(si * n), n) if j > i else Float32(0)
                 # L (i, j) = s_i' y_j for i > j
-                K[(hist + i) * k2 + j] = opt_dot(S + si * n, Y + sj * n, n) if i > j else Float32(0)
-                K[(hist + i) * k2 + hist + j] = _nd_mul(theta, opt_dot(S + si * n, S + sj * n, n))
+                K[unsafe_offset=(hist + i) * k2 + j] = opt_dot(S.unsafe_offset(si * n), Y.unsafe_offset(sj * n), n) if i > j else Float32(0)
+                K[unsafe_offset=(hist + i) * k2 + hist + j] = _nd_mul(theta, opt_dot(S.unsafe_offset(si * n), S.unsafe_offset(sj * n), n))
         if not _lu_small(K, kp, k2):
             return False
     # the generalized Cauchy point: breakpoints, the path's direction (d_i = -g_i where t_i > 0)
     var fp = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        xc[j] = x[j]
-        var gj = g[j]
+        xc[unsafe_offset=j] = x[unsafe_offset=j]
+        var gj = g[unsafe_offset=j]
         var t = _nd_inf()
         if gj < Float32(0):
-            t = _nd_div(_nd_sub(x[j], hi[j]), gj)
+            t = _nd_div(_nd_sub(x[unsafe_offset=j], hi[unsafe_offset=j]), gj)
         elif gj > Float32(0):
-            t = _nd_div(_nd_sub(x[j], lo[j]), gj)
-        tb[j] = t
-        d[j] = -gj if t > Float32(0) else Float32(0)
-        fp = _nd_sub(fp, _nd_mul(d[j], d[j]))
+            t = _nd_div(_nd_sub(x[unsafe_offset=j], lo[unsafe_offset=j]), gj)
+        tb[unsafe_offset=j] = t
+        d[unsafe_offset=j] = -gj if t > Float32(0) else Float32(0)
+        fp = _nd_sub(fp, _nd_mul(d[unsafe_offset=j], d[unsafe_offset=j]))
     for i in range(k2):  # small-loop(over the compact form's 2k words)
-        c[i] = Float32(0)
-        p[i] = Float32(0)
+        c[unsafe_offset=i] = Float32(0)
+        p[unsafe_offset=i] = Float32(0)
     if hist > 0:
         for i in range(hist):  # small-loop(over the kept pairs): p = W' d
             var slot = _slot_of(head, hist, i, maxcor)
-            p[i] = opt_dot(Y + slot * n, d, n)
-            p[hist + i] = _nd_mul(theta, opt_dot(S + slot * n, d, n))
+            p[unsafe_offset=i] = opt_dot(Y.unsafe_offset(slot * n), d, n)
+            p[unsafe_offset=hist + i] = _nd_mul(theta, opt_dot(S.unsafe_offset(slot * n), d, n))
         for i in range(k2):  # small-loop(over the 2k words)
-            u[i] = p[i]
+            u[unsafe_offset=i] = p[unsafe_offset=i]
         _lu_small_solve(K, kp, k2, u)
     var fpp = _nd_sub(_nd_mul(-theta, fp), opt_dot(p, u, k2) if hist > 0 else Float32(0))
     var dtmin = _nd_div(-fp, fpp) if fpp > Float32(0) else _nd_inf()
@@ -263,25 +263,25 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
     var bsel = -1
     var tsel = _nd_inf()
     for j in range(n):  # small-loop(over the variables): the smallest breakpoint, the first on a tie
-        if d[j] != Float32(0) and tb[j] < tsel:
-            tsel = tb[j]
+        if d[unsafe_offset=j] != Float32(0) and tb[unsafe_offset=j] < tsel:
+            tsel = tb[unsafe_offset=j]
             bsel = j
     var dt = tsel
     while bsel >= 0 and dtmin >= dt:  # small-loop(over the breakpoints passed, at most n)
         var bj = bsel
-        var bound = hi[bj] if d[bj] > Float32(0) else lo[bj]
-        var zb = _nd_sub(bound, x[bj])
-        xc[bj] = bound
+        var bound = hi[unsafe_offset=bj] if d[unsafe_offset=bj] > Float32(0) else lo[unsafe_offset=bj]
+        var zb = _nd_sub(bound, x[unsafe_offset=bj])
+        xc[unsafe_offset=bj] = bound
         for i in range(k2):  # small-loop(over the 2k words): c = c + dt p
-            c[i] = _nd_add(c[i], _nd_mul(dt, p[i]))
-        var gb = g[bj]
+            c[unsafe_offset=i] = _nd_add(c[unsafe_offset=i], _nd_mul(dt, p[unsafe_offset=i]))
+        var gb = g[unsafe_offset=bj]
         var wmc = Float32(0)
         var wmp = Float32(0)
         var wmw = Float32(0)
         if hist > 0:
             _w_row(S, Y, n, head, hist, maxcor, theta, bj, w)
             for i in range(k2):  # small-loop(over the 2k words)
-                u[i] = w[i]
+                u[unsafe_offset=i] = w[unsafe_offset=i]
             _lu_small_solve(K, kp, k2, u)  # u = M w_b (M symmetric: w_b' M c = u' c)
             wmc = opt_dot(u, c, k2)
             wmp = opt_dot(u, p, k2)
@@ -293,15 +293,15 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
                       _nd_mul(gb2, wmw))
         if hist > 0:
             for i in range(k2):  # small-loop(over the 2k words): p = p + g_b w_b
-                p[i] = _nd_add(p[i], _nd_mul(gb, w[i]))
-        d[bj] = Float32(0)
+                p[unsafe_offset=i] = _nd_add(p[unsafe_offset=i], _nd_mul(gb, w[unsafe_offset=i]))
+        d[unsafe_offset=bj] = Float32(0)
         dtmin = _nd_div(-fp, fpp) if fpp > Float32(0) else _nd_inf()
         told = tsel
         bsel = -1
         tsel = _nd_inf()
         for j in range(n):  # small-loop(over the variables): the next breakpoint
-            if d[j] != Float32(0) and tb[j] < tsel:
-                tsel = tb[j]
+            if d[unsafe_offset=j] != Float32(0) and tb[unsafe_offset=j] < tsel:
+                tsel = tb[unsafe_offset=j]
                 bsel = j
         dt = _nd_sub(tsel, told)
     if not (dtmin > Float32(0)):
@@ -310,83 +310,83 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
         dtmin = Float32(0)  # no curvature along the path and no breakpoint left: the path's start
     told = _nd_add(told, dtmin)
     for j in range(n):  # small-loop(over the variables still moving): x_c
-        if d[j] != Float32(0):
-            xc[j] = opt_clamp(_nd_add(x[j], _nd_mul(told, d[j])), lo[j], hi[j])
+        if d[unsafe_offset=j] != Float32(0):
+            xc[unsafe_offset=j] = opt_clamp(_nd_add(x[unsafe_offset=j], _nd_mul(told, d[unsafe_offset=j])), lo[unsafe_offset=j], hi[unsafe_offset=j])
     for i in range(k2):  # small-loop(over the 2k words): c = c + dtmin p
-        c[i] = _nd_add(c[i], _nd_mul(dtmin, p[i]))
+        c[unsafe_offset=i] = _nd_add(c[unsafe_offset=i], _nd_mul(dtmin, p[unsafe_offset=i]))
     # the subspace minimization over the free variables (strictly inside the box at x_c)
     # r = Z' (g + theta (x_c - x) - W M c), kept in d (0 for a fixed variable)
     if hist > 0:
         for i in range(k2):  # small-loop(over the 2k words)
-            mc[i] = c[i]
+            mc[unsafe_offset=i] = c[unsafe_offset=i]
         _lu_small_solve(K, kp, k2, mc)
     var free = 0
     for j in range(n):  # small-loop(over the variables)
-        if xc[j] > lo[j] and xc[j] < hi[j]:
+        if xc[unsafe_offset=j] > lo[unsafe_offset=j] and xc[unsafe_offset=j] < hi[unsafe_offset=j]:
             free += 1
-            var r = _nd_add(g[j], _nd_mul(theta, _nd_sub(xc[j], x[j])))
+            var r = _nd_add(g[unsafe_offset=j], _nd_mul(theta, _nd_sub(xc[unsafe_offset=j], x[unsafe_offset=j])))
             if hist > 0:
                 _w_row(S, Y, n, head, hist, maxcor, theta, j, w)
                 r = _nd_sub(r, opt_dot(w, mc, k2))
-            d[j] = r
+            d[unsafe_offset=j] = r
         else:
-            d[j] = Float32(0)
+            d[unsafe_offset=j] = Float32(0)
     var inv_theta = _nd_div(Float32(1), theta)
     if free > 0 and hist > 0:
         # v = M W' Z r; N = I - (1/theta) M W' Z Z' W; v = N^-1 v
         for i in range(k2):  # small-loop(over the 2k words)
-            v[i] = Float32(0)
+            v[unsafe_offset=i] = Float32(0)
         for j in range(n):  # small-loop(over the variables, the free ones)
-            if xc[j] > lo[j] and xc[j] < hi[j]:
+            if xc[unsafe_offset=j] > lo[unsafe_offset=j] and xc[unsafe_offset=j] < hi[unsafe_offset=j]:
                 _w_row(S, Y, n, head, hist, maxcor, theta, j, w)
                 for i in range(k2):  # small-loop(over the 2k words)
-                    v[i] = _nd_add(v[i], _nd_mul(w[i], d[j]))
+                    v[unsafe_offset=i] = _nd_add(v[unsafe_offset=i], _nd_mul(w[unsafe_offset=i], d[unsafe_offset=j]))
         _lu_small_solve(K, kp, k2, v)
         for col in range(k2):  # small-loop(over the 2k columns of N)
             for i in range(k2):  # small-loop(over the 2k words): column col of W' Z Z' W
-                u[i] = Float32(0)
+                u[unsafe_offset=i] = Float32(0)
             for j in range(n):  # small-loop(over the variables, the free ones)
-                if xc[j] > lo[j] and xc[j] < hi[j]:
+                if xc[unsafe_offset=j] > lo[unsafe_offset=j] and xc[unsafe_offset=j] < hi[unsafe_offset=j]:
                     _w_row(S, Y, n, head, hist, maxcor, theta, j, w)
-                    var wc = w[col]
+                    var wc = w[unsafe_offset=col]
                     for i in range(k2):  # small-loop(over the 2k words)
-                        u[i] = _nd_add(u[i], _nd_mul(w[i], wc))
+                        u[unsafe_offset=i] = _nd_add(u[unsafe_offset=i], _nd_mul(w[unsafe_offset=i], wc))
             _lu_small_solve(K, kp, k2, u)  # M times the column
             for i in range(k2):  # small-loop(over the 2k words)
                 var e = Float32(1) if i == col else Float32(0)
-                N[i * k2 + col] = _nd_sub(e, _nd_mul(inv_theta, u[i]))
+                N[unsafe_offset=i * k2 + col] = _nd_sub(e, _nd_mul(inv_theta, u[unsafe_offset=i]))
         if not _lu_small(N, np_, k2):
             return False
         _lu_small_solve(N, np_, k2, v)
     # du = -(1/theta) r - (1/theta^2) Z' W v, then x_bar
     var descent = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        if xc[j] > lo[j] and xc[j] < hi[j]:
-            var du = _nd_mul(-inv_theta, d[j])
+        if xc[unsafe_offset=j] > lo[unsafe_offset=j] and xc[unsafe_offset=j] < hi[unsafe_offset=j]:
+            var du = _nd_mul(-inv_theta, d[unsafe_offset=j])
             if hist > 0:
                 _w_row(S, Y, n, head, hist, maxcor, theta, j, w)
                 du = _nd_sub(du, _nd_mul(_nd_mul(inv_theta, inv_theta), opt_dot(w, v, k2)))
-            tb[j] = du  # the free variable's subspace step (the breakpoints are spent)
-            var xb = opt_clamp(_nd_add(xc[j], du), lo[j], hi[j])
-            descent = _nd_add(descent, _nd_mul(g[j], _nd_sub(xb, x[j])))
+            tb[unsafe_offset=j] = du  # the free variable's subspace step (the breakpoints are spent)
+            var xb = opt_clamp(_nd_add(xc[unsafe_offset=j], du), lo[unsafe_offset=j], hi[unsafe_offset=j])
+            descent = _nd_add(descent, _nd_mul(g[unsafe_offset=j], _nd_sub(xb, x[unsafe_offset=j])))
         else:
-            tb[j] = Float32(0)
-            descent = _nd_add(descent, _nd_mul(g[j], _nd_sub(xc[j], x[j])))
+            tb[unsafe_offset=j] = Float32(0)
+            descent = _nd_add(descent, _nd_mul(g[unsafe_offset=j], _nd_sub(xc[unsafe_offset=j], x[unsafe_offset=j])))
     if descent < Float32(0):
         # the 2011 variant: x_bar = P(x_c + Z du)
         for j in range(n):  # small-loop(over the variables)
-            d[j] = _nd_sub(opt_clamp(_nd_add(xc[j], tb[j]), lo[j], hi[j]), x[j])
+            d[unsafe_offset=j] = _nd_sub(opt_clamp(_nd_add(xc[unsafe_offset=j], tb[unsafe_offset=j]), lo[unsafe_offset=j], hi[unsafe_offset=j]), x[unsafe_offset=j])
         return True
     # else the 1995 form: the largest alpha <= 1 keeping x_c + alpha Z du in the box
     var astar = Float32(1)
     for j in range(n):  # small-loop(over the variables)
-        var du = tb[j]
+        var du = tb[unsafe_offset=j]
         if du > Float32(0):
-            astar = opt_min(astar, _nd_div(_nd_sub(hi[j], xc[j]), du))
+            astar = opt_min(astar, _nd_div(_nd_sub(hi[unsafe_offset=j], xc[unsafe_offset=j]), du))
         elif du < Float32(0):
-            astar = opt_min(astar, _nd_div(_nd_sub(lo[j], xc[j]), du))
+            astar = opt_min(astar, _nd_div(_nd_sub(lo[unsafe_offset=j], xc[unsafe_offset=j]), du))
     for j in range(n):  # small-loop(over the variables)
-        d[j] = _nd_sub(opt_clamp(_nd_add(xc[j], _nd_mul(astar, tb[j])), lo[j], hi[j]), x[j])
+        d[unsafe_offset=j] = _nd_sub(opt_clamp(_nd_add(xc[unsafe_offset=j], _nd_mul(astar, tb[unsafe_offset=j])), lo[unsafe_offset=j], hi[unsafe_offset=j]), x[unsafe_offset=j])
     return True
 
 
@@ -400,32 +400,32 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
     variant chosen once per problem, so a problem without bounds runs the two-loop recursion as before and pays for
     nothing of it. `maxfun` (scipy's): the solve stops after an iteration whose evaluations exceed it."""
     var g = ws
-    var d = ws + n
-    var xn = ws + 2 * n
-    var gn = ws + 3 * n
-    var q = ws + 4 * n
-    var S = ws + 5 * n
-    var Y = S + maxcor * n
-    var rho = Y + maxcor * n
-    var al = rho + maxcor
-    var tmp = al + maxcor
+    var d = ws.unsafe_offset(n)
+    var xn = ws.unsafe_offset(2 * n)
+    var gn = ws.unsafe_offset(3 * n)
+    var q = ws.unsafe_offset(4 * n)
+    var S = ws.unsafe_offset(5 * n)
+    var Y = S.unsafe_offset(maxcor * n)
+    var rho = Y.unsafe_offset(maxcor * n)
+    var al = rho.unsafe_offset(maxcor)
+    var tmp = al.unsafe_offset(maxcor)
     # lane w641: the bounded variant's words, between L-BFGS's and the objective's (`_lbfgsb_extra`)
-    var lo = al + maxcor
-    var hi = lo + n
-    var xc = hi + n
-    var tb = xc + n
-    var K = tb + n
-    var N = K + 4 * maxcor * maxcor
-    var kp = N + 4 * maxcor * maxcor
-    var np_ = kp + 2 * maxcor
-    var pv = np_ + 2 * maxcor
-    var cv = pv + 2 * maxcor
-    var uv = cv + 2 * maxcor
-    var wv = uv + 2 * maxcor
-    var vv = wv + 2 * maxcor
-    var mcv = vv + 2 * maxcor
+    var lo = al.unsafe_offset(maxcor)
+    var hi = lo.unsafe_offset(n)
+    var xc = hi.unsafe_offset(n)
+    var tb = xc.unsafe_offset(n)
+    var K = tb.unsafe_offset(n)
+    var N = K.unsafe_offset(4 * maxcor * maxcor)
+    var kp = N.unsafe_offset(4 * maxcor * maxcor)
+    var np_ = kp.unsafe_offset(2 * maxcor)
+    var pv = np_.unsafe_offset(2 * maxcor)
+    var cv = pv.unsafe_offset(2 * maxcor)
+    var uv = cv.unsafe_offset(2 * maxcor)
+    var wv = uv.unsafe_offset(2 * maxcor)
+    var vv = wv.unsafe_offset(2 * maxcor)
+    var mcv = vv.unsafe_offset(2 * maxcor)
     comptime if BOUNDED:
-        tmp = mcv + 2 * maxcor
+        tmp = mcv.unsafe_offset(2 * maxcor)
         opt_min_bounds(Cb, bounds_at, n, lo, hi)
         _clip_to(x, lo, hi, n)  # scipy: x0 = np.clip(x0, lb, ub)
     var f = opt_objective(kind, x, n, A, b, m, alpha, g, True, tmp)
@@ -476,35 +476,35 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
             _copy(q, g, n)
             for k in range(hist):  # small-loop(over the kept pairs, newest first)
                 var slot = (head - 1 - k + maxcor) % maxcor
-                var a = _nd_mul(rho[slot], opt_dot(S + slot * n, q, n))
-                al[slot] = a
+                var a = _nd_mul(rho[unsafe_offset=slot], opt_dot(S.unsafe_offset(slot * n), q, n))
+                al[unsafe_offset=slot] = a
                 for j in range(n):  # small-loop(over the variables)
-                    q[j] = _nd_sub(q[j], _nd_mul(a, Y[slot * n + j]))
+                    q[unsafe_offset=j] = _nd_sub(q[unsafe_offset=j], _nd_mul(a, Y[unsafe_offset=slot * n + j]))
             if hist > 0:
                 var newest = (head - 1 + maxcor) % maxcor
-                var yy = opt_dot(Y + newest * n, Y + newest * n, n)
-                var gamma = _nd_div(Float32(1), _nd_mul(rho[newest], yy))
+                var yy = opt_dot(Y.unsafe_offset(newest * n), Y.unsafe_offset(newest * n), n)
+                var gamma = _nd_div(Float32(1), _nd_mul(rho[unsafe_offset=newest], yy))
                 for j in range(n):  # small-loop(over the variables)
-                    q[j] = _nd_mul(gamma, q[j])
+                    q[unsafe_offset=j] = _nd_mul(gamma, q[unsafe_offset=j])
                 for k in range(hist):  # small-loop(over the kept pairs, oldest first)
                     var slot = (head - hist + k + maxcor) % maxcor
-                    var bb = _nd_mul(rho[slot], opt_dot(Y + slot * n, q, n))
-                    var c = _nd_sub(al[slot], bb)
+                    var bb = _nd_mul(rho[unsafe_offset=slot], opt_dot(Y.unsafe_offset(slot * n), q, n))
+                    var c = _nd_sub(al[unsafe_offset=slot], bb)
                     for j in range(n):  # small-loop(over the variables)
-                        q[j] = _nd_add(q[j], _nd_mul(c, S[slot * n + j]))
+                        q[unsafe_offset=j] = _nd_add(q[unsafe_offset=j], _nd_mul(c, S[unsafe_offset=slot * n + j]))
             else:
                 var gn2 = opt_sqrt(opt_dot(g, g, n))
                 if gn2 > Float32(1):
                     step0 = _nd_div(Float32(1), gn2)
             for j in range(n):  # small-loop(over the variables)
-                d[j] = -q[j]
+                d[unsafe_offset=j] = -q[unsafe_offset=j]
             gd = opt_dot(g, d, n)
             if not (gd < Float32(0)):
                 # M1: not a descent direction: the history is dropped and the step is the steepest descent
                 hist = 0
                 head = 0
                 for j in range(n):  # small-loop(over the variables)
-                    d[j] = -g[j]
+                    d[unsafe_offset=j] = -g[unsafe_offset=j]
                 gd = -opt_dot(g, g, n)
                 var gn2 = opt_sqrt(-gd)
                 step0 = _nd_div(Float32(1), gn2) if gn2 > Float32(1) else Float32(1)
@@ -516,9 +516,9 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
             for j in range(n):  # small-loop(over the variables)
                 comptime if BOUNDED:
                     # inside the box for t <= 1 (x and x_bar are); clipped against rounding
-                    xn[j] = opt_clamp(_nd_add(x[j], _nd_mul(t, d[j])), lo[j], hi[j])
+                    xn[unsafe_offset=j] = opt_clamp(_nd_add(x[unsafe_offset=j], _nd_mul(t, d[unsafe_offset=j])), lo[unsafe_offset=j], hi[unsafe_offset=j])
                 else:
-                    xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
+                    xn[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(t, d[unsafe_offset=j]))
             fnew = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
             nfev += 1
             if fnew <= _nd_add(f, _nd_mul(_nd_mul(LBFGS_C1, t), gd)):
@@ -531,12 +531,12 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
         # M2: the pair (s, y) into the history
         var slot = head
         for j in range(n):  # small-loop(over the variables)
-            S[slot * n + j] = _nd_sub(xn[j], x[j])
-            Y[slot * n + j] = _nd_sub(gn[j], g[j])
-        var sy = opt_dot(S + slot * n, Y + slot * n, n)
-        var yy = opt_dot(Y + slot * n, Y + slot * n, n)
+            S[unsafe_offset=slot * n + j] = _nd_sub(xn[unsafe_offset=j], x[unsafe_offset=j])
+            Y[unsafe_offset=slot * n + j] = _nd_sub(gn[unsafe_offset=j], g[unsafe_offset=j])
+        var sy = opt_dot(S.unsafe_offset(slot * n), Y.unsafe_offset(slot * n), n)
+        var yy = opt_dot(Y.unsafe_offset(slot * n), Y.unsafe_offset(slot * n), n)
         if sy > _nd_mul(LBFGS_PAIR_EPS, yy):
-            rho[slot] = _nd_div(Float32(1), sy)
+            rho[unsafe_offset=slot] = _nd_div(Float32(1), sy)
             head = (head + 1) % maxcor
             hist = min(hist + 1, maxcor)
         # M3: scipy's tests
@@ -556,14 +556,14 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
             # lane w641 (T1): scipy's maxfun (default 15000), one integer compare per iteration
             status = MIN_MAXFEV
     _copy(jac, g, n)
-    info[MI_STATUS] = Float32(status)
-    info[MI_ITER] = Float32(it)
-    info[MI_NFEV] = Float32(nfev)
-    info[MI_FUN] = f
+    info[unsafe_offset=MI_STATUS] = Float32(status)
+    info[unsafe_offset=MI_ITER] = Float32(it)
+    info[unsafe_offset=MI_NFEV] = Float32(nfev)
+    info[unsafe_offset=MI_FUN] = f
     comptime if BOUNDED:
-        info[MI_GNORM] = _proj_grad_norm(x, g, lo, hi, n)
+        info[unsafe_offset=MI_GNORM] = _proj_grad_norm(x, g, lo, hi, n)
     else:
-        info[MI_GNORM] = opt_norm_inf(g, n)
+        info[unsafe_offset=MI_GNORM] = opt_norm_inf(g, n)
 
 
 @always_inline
@@ -574,22 +574,22 @@ def _nm_eval(kind: Int, v: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, tmp
 def _nm_sort(sim: PF, fsim: PF, n: Int, row: PF):
     """M4: the n + 1 vertices by f ascending, a stable insertion sort (rows moved through `row`)."""
     for i in range(1, n + 1):  # small-loop(over the vertices)
-        var fi = fsim[i]
-        _copy(row, sim + i * n, n)
+        var fi = fsim[unsafe_offset=i]
+        _copy(row, sim.unsafe_offset(i * n), n)
         var j = i - 1
-        while j >= 0 and fsim[j] > fi:  # small-loop(over the sorted prefix): strict, so ties keep their order
-            fsim[j + 1] = fsim[j]
-            _copy(sim + (j + 1) * n, sim + j * n, n)
+        while j >= 0 and fsim[unsafe_offset=j] > fi:  # small-loop(over the sorted prefix): strict, so ties keep their order
+            fsim[unsafe_offset=j + 1] = fsim[unsafe_offset=j]
+            _copy(sim.unsafe_offset((j + 1) * n), sim.unsafe_offset(j * n), n)
             j -= 1
-        fsim[j + 1] = fi
-        _copy(sim + (j + 1) * n, row, n)
+        fsim[unsafe_offset=j + 1] = fi
+        _copy(sim.unsafe_offset((j + 1) * n), row, n)
 
 
 @always_inline
 def _nm_point(dst: PF, xbar: PF, last: PF, a: Float32, c: Float32, n: Int):
     """dst = a xbar - c last (each coordinate: two pinned products, one subtraction)."""
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = nm_point[DType.float32](a, xbar[j], c, last[j])
+        dst[unsafe_offset=j] = nm_point[DType.float32](a, xbar[unsafe_offset=j], c, last[unsafe_offset=j])
 
 
 def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32,
@@ -617,49 +617,49 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
     var in_a = _nd_sub(Float32(1), psi)
     var in_c = -psi
     var sim = ws
-    var fsim = sim + (n + 1) * n
-    var xbar = fsim + (n + 1)
-    var xr = xbar + n
-    var xe = xr + n
-    var row = xe + n
-    var tmp = row + n
-    var lo = row + n
-    var hi = lo + n
+    var fsim = sim.unsafe_offset((n + 1) * n)
+    var xbar = fsim.unsafe_offset(n + 1)
+    var xr = xbar.unsafe_offset(n)
+    var xe = xr.unsafe_offset(n)
+    var row = xe.unsafe_offset(n)
+    var tmp = row.unsafe_offset(n)
+    var lo = row.unsafe_offset(n)
+    var hi = lo.unsafe_offset(n)
     comptime if BOUNDED:
-        tmp = hi + n
+        tmp = hi.unsafe_offset(n)
         opt_min_bounds(Cb, bounds_at, n, lo, hi)
         _clip_to(x, lo, hi, n)  # scipy: x0 = np.clip(x0, lower_bound, upper_bound)
     _copy(sim, x, n)
     for k in range(n):  # small-loop(over the initial simplex's vertices)
-        var v = sim + (k + 1) * n
+        var v = sim.unsafe_offset((k + 1) * n)
         _copy(v, x, n)
-        if v[k] != Float32(0):
-            v[k] = _nd_mul(Float32(1.05), v[k])
+        if v[unsafe_offset=k] != Float32(0):
+            v[unsafe_offset=k] = _nd_mul(Float32(1.05), v[unsafe_offset=k])
         else:
-            v[k] = Float32(0.00025)
+            v[unsafe_offset=k] = Float32(0.00025)
         comptime if BOUNDED:
             # scipy: sim = np.where(sim > ub, 2 ub - sim, sim), then np.clip
             for j in range(n):  # small-loop(over the variables)
-                if v[j] > hi[j]:
-                    v[j] = _nd_sub(_nd_mul(Float32(2), hi[j]), v[j])
+                if v[unsafe_offset=j] > hi[unsafe_offset=j]:
+                    v[unsafe_offset=j] = _nd_sub(_nd_mul(Float32(2), hi[unsafe_offset=j]), v[unsafe_offset=j])
             _clip_to(v, lo, hi, n)
     comptime if BOUNDED:
         if bounds_at > 0:  # lane w795: the caller's first simplex stands before the bounds (scipy's initial_simplex)
             for k in range(n + 1):  # small-loop(over the vertices)
-                var v = sim + k * n
+                var v = sim.unsafe_offset(k * n)
                 for j in range(n):  # small-loop(over the variables: reflected and clipped as the one above)
-                    v[j] = Cb[k * (n + 1) + j]
-                    if v[j] > hi[j]:
-                        v[j] = _nd_sub(_nd_mul(Float32(2), hi[j]), v[j])
+                    v[unsafe_offset=j] = Cb[unsafe_offset=k * (n + 1) + j]
+                    if v[unsafe_offset=j] > hi[unsafe_offset=j]:
+                        v[unsafe_offset=j] = _nd_sub(_nd_mul(Float32(2), hi[unsafe_offset=j]), v[unsafe_offset=j])
                 _clip_to(v, lo, hi, n)
     for k in range(n + 1):  # small-loop(over the vertices)
-        fsim[k] = _nm_eval(kind, sim + k * n, n, A, b, m, alpha, tmp)
+        fsim[unsafe_offset=k] = _nm_eval(kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
     var nfev = n + 1
     _nm_sort(sim, fsim, n, row)
     var it = 0
     var status = MIN_SUCCESS
     var inv_n = _nd_div(Float32(1), Float32(n))
-    var last = sim + n * n
+    var last = sim.unsafe_offset(n * n)
     while True:  # small-loop(over the iterations, at most maxiter: a setting)
         if nfev >= maxfev:
             status = MIN_MAXFEV
@@ -670,48 +670,48 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
         var xs = Float32(0)
         var fs = Float32(0)
         for k in range(1, n + 1):  # small-loop(over the vertices but the best)
-            fs = opt_max(fs, opt_abs(_nd_sub(fsim[0], fsim[k])))
+            fs = opt_max(fs, opt_abs(_nd_sub(fsim[unsafe_offset=0], fsim[unsafe_offset=k])))
             for j in range(n):  # small-loop(over the variables)
-                xs = opt_max(xs, opt_abs(_nd_sub(sim[k * n + j], sim[j])))
+                xs = opt_max(xs, opt_abs(_nd_sub(sim[unsafe_offset=k * n + j], sim[unsafe_offset=j])))
         if xs <= xatol and fs <= fatol:
             break
         # M5: the centroid of the n best vertices
         for j in range(n):  # small-loop(over the variables)
             var acc = Float32(0)
             for k in range(n):  # small-loop(over the n best vertices, ascending)
-                acc = _nd_add(acc, sim[k * n + j])
-            xbar[j] = _nd_mul(acc, inv_n)
+                acc = _nd_add(acc, sim[unsafe_offset=k * n + j])
+            xbar[unsafe_offset=j] = _nd_mul(acc, inv_n)
         _nm_point(xr, xbar, last, Float32(2), Float32(1), n)  # reflection: (1 + rho) xbar - rho x_last
         comptime if BOUNDED:
             _clip_to(xr, lo, hi, n)
         var fxr = _nm_eval(kind, xr, n, A, b, m, alpha, tmp)
         nfev += 1
         var shrink = False
-        var asked = nm_asks[DType.float32](fxr, fsim[0], fsim[n - 1], fsim[n])
+        var asked = nm_asks[DType.float32](fxr, fsim[unsafe_offset=0], fsim[unsafe_offset=n - 1], fsim[unsafe_offset=n])
         if asked == NM_EXPAND:
             _nm_point(xe, xbar, last, exp_a, chi, n)  # expansion: (1 + rho chi) xbar - rho chi x_last
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxe = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
-            if nm_takes[DType.float32](asked, fxe, fxr, fsim[n]):
+            if nm_takes[DType.float32](asked, fxe, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
-                fsim[n] = fxe
+                fsim[unsafe_offset=n] = fxe
             else:
                 _copy(last, xr, n)
-                fsim[n] = fxr
+                fsim[unsafe_offset=n] = fxr
         elif asked == NM_REFLECT:
             _copy(last, xr, n)
-            fsim[n] = fxr
+            fsim[unsafe_offset=n] = fxr
         elif asked == NM_OUTSIDE:
             _nm_point(xe, xbar, last, out_a, psi, n)  # outside contraction: (1 + psi) xbar - psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxc = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
-            if nm_takes[DType.float32](asked, fxc, fxr, fsim[n]):
+            if nm_takes[DType.float32](asked, fxc, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
-                fsim[n] = fxc
+                fsim[unsafe_offset=n] = fxc
             else:
                 shrink = True
         else:
@@ -720,74 +720,74 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
                 _clip_to(xe, lo, hi, n)
             var fxcc = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
-            if nm_takes[DType.float32](asked, fxcc, fxr, fsim[n]):
+            if nm_takes[DType.float32](asked, fxcc, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
-                fsim[n] = fxcc
+                fsim[unsafe_offset=n] = fxcc
             else:
                 shrink = True
         if shrink:
             for k in range(1, n + 1):  # small-loop(over the vertices but the best)
                 for j in range(n):  # small-loop(over the variables)
-                    sim[k * n + j] = nm_shrunk[DType.float32](sim[j], sim[k * n + j], sigma)
+                    sim[unsafe_offset=k * n + j] = nm_shrunk[DType.float32](sim[unsafe_offset=j], sim[unsafe_offset=k * n + j], sigma)
                 comptime if BOUNDED:
-                    _clip_to(sim + k * n, lo, hi, n)
-                fsim[k] = _nm_eval(kind, sim + k * n, n, A, b, m, alpha, tmp)
+                    _clip_to(sim.unsafe_offset(k * n), lo, hi, n)
+                fsim[unsafe_offset=k] = _nm_eval(kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
                 nfev += 1
         it += 1
         _nm_sort(sim, fsim, n, row)
     _copy(x, sim, n)
     for j in range(n):  # small-loop(over the variables): no gradient is formed
-        jac[j] = Float32(0)
-    info[MI_STATUS] = Float32(status)
-    info[MI_ITER] = Float32(it)
-    info[MI_NFEV] = Float32(nfev)
-    info[MI_FUN] = fsim[0]
-    info[MI_GNORM] = Float32(0)
+        jac[unsafe_offset=j] = Float32(0)
+    info[unsafe_offset=MI_STATUS] = Float32(status)
+    info[unsafe_offset=MI_ITER] = Float32(it)
+    info[unsafe_offset=MI_NFEV] = Float32(nfev)
+    info[unsafe_offset=MI_FUN] = fsim[unsafe_offset=0]
+    info[unsafe_offset=MI_GNORM] = Float32(0)
 
 
 @always_inline
 def opt_min_problem(bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF):
     """Problem `bidx` of the batch: x0 / A / b at bidx times their strides, scratch `ws` (`opt_min_scratch`
     words), outputs x_out[bidx], jac_out[bidx], info[bidx]."""
-    var n = Int(pi[MW_N])
-    var m = Int(pi[MW_M])
-    var kind = Int(pi[MW_OBJECTIVE])
-    var xb = xo + bidx * n
-    var x0b = x0 + bidx * Int(pi[MW_SX0])
-    var Ab = A + bidx * Int(pi[MW_SA])
-    var bb = b + bidx * Int(pi[MW_SB])
+    var n = Int(pi[unsafe_offset=MW_N])
+    var m = Int(pi[unsafe_offset=MW_M])
+    var kind = Int(pi[unsafe_offset=MW_OBJECTIVE])
+    var xb = xo.unsafe_offset(bidx * n)
+    var x0b = x0.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SX0]))
+    var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
+    var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
     _copy(xb, x0b, n)
     # lane w641 (T1): the bounds of L-BFGS-B and Nelder-Mead are the block's 2 n words (lb, ub) after its constraint
     # rows (none for these methods: offset 0), honoured when MW_BOUNDED; the variant is chosen once per problem
-    var bounded = Int(pi[MW_BOUNDED]) != 0
-    var bounds_at = (Int(pi[MW_MEQ]) + Int(pi[MW_MINEQ])) * (n + 1)
-    if Int(pi[MW_METHOD]) == MIN_SLSQP:  # lane nf-leftovers-2: Cb the constraint block, shared by the batch
-        opt_slsqp(xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Cb, Int(pi[MW_MEQ]), Int(pi[MW_MINEQ]), Int(pi[MW_MAXITER]),
-                  Int(pi[MW_MAXLS]), pf[MF_FTOL], ws, jac + bidx * n, info + bidx * MI_LEN)
-    elif Int(pi[MW_METHOD]) == MIN_LBFGS:
+    var bounded = Int(pi[unsafe_offset=MW_BOUNDED]) != 0
+    var bounds_at = (Int(pi[unsafe_offset=MW_MEQ]) + Int(pi[unsafe_offset=MW_MINEQ])) * (n + 1)
+    if Int(pi[unsafe_offset=MW_METHOD]) == MIN_SLSQP:  # lane nf-leftovers-2: Cb the constraint block, shared by the batch
+        opt_slsqp(xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Cb, Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]), Int(pi[unsafe_offset=MW_MAXITER]),
+                  Int(pi[unsafe_offset=MW_MAXLS]), pf[unsafe_offset=MF_FTOL], ws, jac.unsafe_offset(bidx * n), info.unsafe_offset(bidx * MI_LEN))
+    elif Int(pi[unsafe_offset=MW_METHOD]) == MIN_LBFGS:
         if bounded:
-            _opt_lbfgs[True](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXCOR]),
-                             Int(pi[MW_MAXLS]), Int(pi[MW_MAXFEV]), pf[MF_GTOL], pf[MF_FTOL], ws, jac + bidx * n,
-                             info + bidx * MI_LEN, Cb, bounds_at)
+            _opt_lbfgs[True](xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Int(pi[unsafe_offset=MW_MAXITER]), Int(pi[unsafe_offset=MW_MAXCOR]),
+                             Int(pi[unsafe_offset=MW_MAXLS]), Int(pi[unsafe_offset=MW_MAXFEV]), pf[unsafe_offset=MF_GTOL], pf[unsafe_offset=MF_FTOL], ws, jac.unsafe_offset(bidx * n),
+                             info.unsafe_offset(bidx * MI_LEN), Cb, bounds_at)
         else:
-            _opt_lbfgs[False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXCOR]),
-                              Int(pi[MW_MAXLS]), Int(pi[MW_MAXFEV]), pf[MF_GTOL], pf[MF_FTOL], ws, jac + bidx * n,
-                              info + bidx * MI_LEN, Cb, bounds_at)
-    elif Int(pi[MW_ADAPTIVE]) != 0:
+            _opt_lbfgs[False](xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Int(pi[unsafe_offset=MW_MAXITER]), Int(pi[unsafe_offset=MW_MAXCOR]),
+                              Int(pi[unsafe_offset=MW_MAXLS]), Int(pi[unsafe_offset=MW_MAXFEV]), pf[unsafe_offset=MF_GTOL], pf[unsafe_offset=MF_FTOL], ws, jac.unsafe_offset(bidx * n),
+                              info.unsafe_offset(bidx * MI_LEN), Cb, bounds_at)
+    elif Int(pi[unsafe_offset=MW_ADAPTIVE]) != 0:
         # lane w641a: scipy's adaptive Nelder-Mead (MW_ADAPTIVE), its own compile-time variant chosen once per problem
         if bounded:
-            _opt_nelder_mead[True, True](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]),
-                                         Int(pi[MW_MAXFEV]), pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n,
-                                         info + bidx * MI_LEN, Cb, bounds_at)
+            _opt_nelder_mead[True, True](xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Int(pi[unsafe_offset=MW_MAXITER]),
+                                         Int(pi[unsafe_offset=MW_MAXFEV]), pf[unsafe_offset=MF_XATOL], pf[unsafe_offset=MF_FATOL], ws, jac.unsafe_offset(bidx * n),
+                                         info.unsafe_offset(bidx * MI_LEN), Cb, bounds_at)
         else:
-            _opt_nelder_mead[False, True](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]),
-                                          Int(pi[MW_MAXFEV]), pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n,
-                                          info + bidx * MI_LEN, Cb, bounds_at)
+            _opt_nelder_mead[False, True](xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Int(pi[unsafe_offset=MW_MAXITER]),
+                                          Int(pi[unsafe_offset=MW_MAXFEV]), pf[unsafe_offset=MF_XATOL], pf[unsafe_offset=MF_FATOL], ws, jac.unsafe_offset(bidx * n),
+                                          info.unsafe_offset(bidx * MI_LEN), Cb, bounds_at)
     elif bounded:
-        _opt_nelder_mead[True, False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXFEV]),
-                                      pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n, info + bidx * MI_LEN, Cb,
+        _opt_nelder_mead[True, False](xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Int(pi[unsafe_offset=MW_MAXITER]), Int(pi[unsafe_offset=MW_MAXFEV]),
+                                      pf[unsafe_offset=MF_XATOL], pf[unsafe_offset=MF_FATOL], ws, jac.unsafe_offset(bidx * n), info.unsafe_offset(bidx * MI_LEN), Cb,
                                       bounds_at)
     else:
-        _opt_nelder_mead[False, False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXFEV]),
-                                       pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n, info + bidx * MI_LEN, Cb,
+        _opt_nelder_mead[False, False](xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Int(pi[unsafe_offset=MW_MAXITER]), Int(pi[unsafe_offset=MW_MAXFEV]),
+                                       pf[unsafe_offset=MF_XATOL], pf[unsafe_offset=MF_FATOL], ws, jac.unsafe_offset(bidx * n), info.unsafe_offset(bidx * MI_LEN), Cb,
                                        bounds_at)

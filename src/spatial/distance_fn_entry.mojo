@@ -603,7 +603,7 @@ def _device_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: Lis
             dout = answer_words[DType.float32](ctx, dsts[b], cells, True)
         if cells > 0:
             ctx.enqueue_function[_pair_kernel[METRIC, WEIGHTED]](
-                dout.unsafe_ptr(), dx.unsafe_ptr() + r0 * pl.k, dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
+                dout.unsafe_ptr(), dx.unsafe_ptr().unsafe_offset(r0 * pl.k), dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
                 Int64(rows), Int64(pl.n), Int64(pl.k), Int32(_MODE_FULL), pl.p, pl.scale, pl.mv,
                 Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
                 grid_dim=_grid(cells), block_dim=_TPB,
@@ -785,7 +785,7 @@ def _scipy_vi[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, lent: Int, m
     if m * k > 0:
         unsafe_memcpy(dest=stacked.unsafe_ptr(), src=DPtr(unsafe_from_address=x), count=m * k)
     if n * k > 0:
-        unsafe_memcpy(dest=stacked.unsafe_ptr() + m * k, src=DPtr(unsafe_from_address=y), count=n * k)
+        unsafe_memcpy(dest=stacked.unsafe_ptr().unsafe_offset(m * k), src=DPtr(unsafe_from_address=y), count=n * k)
     var kept = 0
     var fitted = cov_fit_run(cov_fn_plan[DEVICE](), ClsBorrowed(Int(stacked.unsafe_ptr()), rows * k, 0, 0, 0, 0),
                              rows, k, COV_KIND_EMPIRICAL, False, 0.0, True, -1, kept)
@@ -888,21 +888,21 @@ def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool, who: String)
     """pairwise_distances_argmin's metric_kwargs (a dict lent with its text keys, S-DICT): `p` (Minkowski's) is read;
     any other key is refused in words (the metric's arrays w, V and VI are this function's own keyword arguments,
     addresses 2-4, admitted by `_prepare` as pairwise_distances' are)."""
-    var count = q[_I_KW_COUNT]
-    if count <= 0 or a[_A_KW_VALUES] == 0:
+    var count = q[unsafe_offset=_I_KW_COUNT]
+    if count <= 0 or a[unsafe_offset=_A_KW_VALUES] == 0:
         return
-    var values = _F64P(unsafe_from_address=a[_A_KW_VALUES])
-    var nbytes = q[_I_KW_BYTES]
+    var values = _F64P(unsafe_from_address=a[unsafe_offset=_A_KW_VALUES])
+    var nbytes = q[unsafe_offset=_I_KW_BYTES]
     var keys = String("")
-    if a[_A_KW_KEYS] != 0 and nbytes > 0:
-        var kp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[_A_KW_KEYS])
+    if a[unsafe_offset=_A_KW_KEYS] != 0 and nbytes > 0:
+        var kp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_KW_KEYS])
         for b in range(nbytes):  # driver-loop: over the key text's bytes (a parameter, not data)
-            keys += chr(Int(kp[b]))
+            keys += chr(Int(kp[unsafe_offset=b]))
     var parts = keys.split(chr(31))
     for kk in range(count):  # driver-loop: over the dict's keys
         var name = String(parts[kk]) if kk < len(parts) else String("")
         if name == "p":
-            p = Float32(values[kk])
+            p = Float32(values[unsafe_offset=kk])
             given = True
         else:
             # scikit-learn's words first (its DistanceMetric's __init__ refuses the key), then what is taken here
@@ -920,8 +920,8 @@ def _metric_values[qo: MutOrigin, fo: MutOrigin, //](
     var run = metric
     if metric == PD_MINKOWSKI:
         var p = Float32(2.0)
-        if q[_I_PGIVEN] != 0:
-            p = Float32(f[_F_P])
+        if q[unsafe_offset=_I_PGIVEN] != 0:
+            p = Float32(f[unsafe_offset=_F_P])
         if not (p > Float32(0)):
             raise Error("ValueError: p must be greater than 0")
         if p == bitcast[DType.float32](UInt32(0x7F800000)):
@@ -930,7 +930,7 @@ def _metric_values[qo: MutOrigin, fo: MutOrigin, //](
             raise Error("ValueError: " + who + ": p = " + String(p) + " is subnormal in float32; the flush policy "
                         + "differs by device, so it cannot be one arithmetic: pass a larger p")
         pl.p = p
-    elif q[_I_PGIVEN] != 0:
+    elif q[unsafe_offset=_I_PGIVEN] != 0:
         # (lane w848) metric='euclidean' with p=3 answered the euclidean distances and dropped the 3; the reference's
         # metric functions refuse the keyword, as w, V and VI of another metric are refused in `_prepare`
         raise Error("TypeError: " + who + ": p is the minkowski metric's; metric '" + _metric_name(metric)
@@ -947,14 +947,14 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     """Admission and the data-derived values of ops 0, 1, 3-11: returns the metric code that runs; fills `pl`, and `held`
     with what the run reads beside the caller's arrays. The
     request's words are the caller's, or a list a function here made (its pointer keeps the list alive)."""
-    var m = q[_I_M]
-    var k = q[_I_D]
-    var has_y = a[_A_Y] != 0
-    var n = q[_I_N] if has_y else 0
+    var m = q[unsafe_offset=_I_M]
+    var k = q[unsafe_offset=_I_D]
+    var has_y = a[unsafe_offset=_A_Y] != 0
+    var n = q[unsafe_offset=_I_N] if has_y else 0
     var scipy_fn = op == DISTANCE_FN_CDIST or op == DISTANCE_FN_PDIST
-    var metric = q[_I_METRIC]
+    var metric = q[unsafe_offset=_I_METRIC]
     if op == DISTANCE_FN_EUCLIDEAN:
-        metric = PD_SQEUCLIDEAN if q[_I_SQUARED] != 0 else PD_EUCLIDEAN
+        metric = PD_SQEUCLIDEAN if q[unsafe_offset=_I_SQUARED] != 0 else PD_EUCLIDEAN
     elif op == DISTANCE_FN_MANHATTAN:
         metric = PD_CITYBLOCK
     elif op == DISTANCE_FN_COSINE:
@@ -965,27 +965,27 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
         metric = PD_NAN_EUCLIDEAN
     if metric < 0 or metric >= PD_METRIC_COUNT:
         raise Error("RuntimeError: mojolearn distance entry: unknown metric code " + String(metric))
-    if has_y and q[_I_E] != k:
+    if has_y and q[unsafe_offset=_I_E] != k:
         if scipy_fn:
             raise Error("ValueError: XA and XB must have the same number of columns (i.e. feature dimension.)")
         raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
-                    + " while Y.shape[1] == " + String(q[_I_E]))
+                    + " while Y.shape[1] == " + String(q[unsafe_offset=_I_E]))
     # scikit-learn's finiteness (its own metrics and the ones it hands to SciPy alike); nan_euclidean allows NaN
     if not scipy_fn:
-        var fin = q[_I_FINITE]
+        var fin = q[unsafe_offset=_I_FINITE]
         if metric == PD_NAN_EUCLIDEAN or op == DISTANCE_FN_NAN_EUCLIDEAN:
             fin = 2 if fin != 0 else 0
-        if q[_I_XDTYPE] != MEMBER_BOOL:
-            _finite_check[DEVICE](a[_A_X], m * k, fin, "X", q[_I_XDTYPE])
-        if has_y and q[_I_YDTYPE] != MEMBER_BOOL:
-            _finite_check[DEVICE](a[_A_Y], n * k, fin, "Y", q[_I_YDTYPE])
-    var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], m * k, held.x)
-    var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], n * k, held.y) if has_y else 0
+        if q[unsafe_offset=_I_XDTYPE] != MEMBER_BOOL:
+            _finite_check[DEVICE](a[unsafe_offset=_A_X], m * k, fin, "X", q[unsafe_offset=_I_XDTYPE])
+        if has_y and q[unsafe_offset=_I_YDTYPE] != MEMBER_BOOL:
+            _finite_check[DEVICE](a[unsafe_offset=_A_Y], n * k, fin, "Y", q[unsafe_offset=_I_YDTYPE])
+    var x = _float_rows[DEVICE](a[unsafe_offset=_A_X], q[unsafe_offset=_I_XDTYPE], m * k, held.x)
+    var y = _float_rows[DEVICE](a[unsafe_offset=_A_Y], q[unsafe_offset=_I_YDTYPE], n * k, held.y) if has_y else 0
     comptime if DEVICE:
         # lane w891: which arrays a caller lent on the device (once per call; float32, the dtype the schema lends)
-        pl.lent = ((_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[_I_YDTYPE]) else 0)
-                   | (_ON_W if on_device(q[_I_W_DTYPE]) else 0) | (_ON_V if on_device(q[_I_V_DTYPE]) else 0)
-                   | (_ON_VI if on_device(q[_I_VI_DTYPE]) else 0))
+        pl.lent = ((_ON_X if on_device(q[unsafe_offset=_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[unsafe_offset=_I_YDTYPE]) else 0)
+                   | (_ON_W if on_device(q[unsafe_offset=_I_W_DTYPE]) else 0) | (_ON_V if on_device(q[unsafe_offset=_I_V_DTYPE]) else 0)
+                   | (_ON_VI if on_device(q[unsafe_offset=_I_VI_DTYPE]) else 0))
         pl.stays = pl.lent != 0
     pl.x = x
     pl.y = y if has_y else x
@@ -993,14 +993,14 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     pl.n = n if has_y else m
     pl.k = k
     pl.scale = Float32(1.0)
-    pl.mv = Float32(f[_F_MV]) if (op == DISTANCE_FN_NAN_EUCLIDEAN and q[_I_MVGIVEN] != 0) else pd_nan()
+    pl.mv = Float32(f[unsafe_offset=_F_MV]) if (op == DISTANCE_FN_NAN_EUCLIDEAN and q[unsafe_offset=_I_MVGIVEN] != 0) else pd_nan()
     pl.mv_is_nan = pl.mv != pl.mv
     # scikit-learn's own cosine_distances (and pairwise_distances' 'cosine', which is it) give a zero row distance 1;
     # SciPy's metrics answer NaN for their undefined cases
     pl.undef_nan = not (metric == PD_COSINE and not scipy_fn)
     # `squared` is nan_euclidean_distances' own; metric='nan_euclidean' of the other functions is its default, the root
-    pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[_I_SQUARED] == 0)
-    var w = a[_A_W]
+    pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[unsafe_offset=_I_SQUARED] == 0)
+    var w = a[unsafe_offset=_A_W]
     if w != 0 and not pd_metric_takes_weights(metric):
         raise Error("TypeError: " + who + ": metric '" + _metric_name(metric) + "' takes no weights w")
     if (pl.lent & _ON_W) != 0:
@@ -1018,16 +1018,16 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     var run = _metric_values(metric, k, pl, f, q, scipy_fn, who)
     var y_given = has_y and not scipy_fn  # scikit-learn derives V / VI from X alone, and only when Y is None
     if metric == PD_SEUCLIDEAN:
-        if a[_A_V] == 0 and y_given:
+        if a[unsafe_offset=_A_V] == 0 and y_given:
             raise Error("ValueError: The 'V' parameter is required for the seuclidean metric when Y is passed.")
         pl.w = _seuclidean_weights[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
-                                           a[_A_V], held, pl.lent)
-    elif a[_A_V] != 0:
+                                           a[unsafe_offset=_A_V], held, pl.lent)
+    elif a[unsafe_offset=_A_V] != 0:
         raise Error("TypeError: " + who + ": V is the seuclidean metric's; metric '" + _metric_name(metric)
                     + "' takes none")
     if metric == PD_MAHALANOBIS:
-        if a[_A_VI] != 0:
-            pl.vi = a[_A_VI]
+        if a[unsafe_offset=_A_VI] != 0:
+            pl.vi = a[unsafe_offset=_A_VI]
         else:
             if y_given:
                 raise Error("ValueError: The 'VI' parameter is required for the mahalanobis metric when Y is passed.")
@@ -1039,7 +1039,7 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
             pl.scale = _scipy_vi[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
                                          pl.lent & (_ON_X | _ON_Y), held.vi)
             pl.vi = Int(held.vi.unsafe_ptr())
-    elif a[_A_VI] != 0:
+    elif a[unsafe_offset=_A_VI] != 0:
         raise Error("TypeError: " + who + ": VI is the mahalanobis metric's; metric '" + _metric_name(metric)
                     + "' takes none")
     return run
@@ -1120,7 +1120,7 @@ def _out_name(op: Int) -> String:
 
 def _out_check(q: _I, count: Int, rank: Int, rows: Int, cols: Int) raises:
     """SciPy's `_prepare_out_argument`: out has the result's shape (its dtype, float64, the schema admits)."""
-    var ok = q[_I_ORANK] == rank and q[_I_OEXT] == rows and (rank == 1 or q[_I_OEXT + 1] == cols)
+    var ok = q[unsafe_offset=_I_ORANK] == rank and q[unsafe_offset=_I_OEXT] == rows and (rank == 1 or q[unsafe_offset=_I_OEXT + 1] == cols)
     if not ok:
         raise Error("ValueError: Output array has incorrect shape.")
 
@@ -1129,10 +1129,10 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
     """cdist, pdist, pairwise_distances and the scikit-learn named forms: one layout of one metric."""
     var pl = _Plan(_MODE_FULL)
     var held = _Held()
-    if op == DISTANCE_FN_PAIRWISE and q[_I_METRIC] == PD_PRECOMPUTED:
+    if op == DISTANCE_FN_PAIRWISE and q[unsafe_offset=_I_METRIC] == PD_PRECOMPUTED:
         return _precomputed[DEVICE](a, q)
     var metric = _prepare[DEVICE](op, a, q, f, pl, held, who)
-    var has_y = a[_A_Y] != 0
+    var has_y = a[unsafe_offset=_A_Y] != 0
     var rank = 2
     var rows = pl.m
     var cols = pl.n
@@ -1146,17 +1146,17 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
         # to 0 by its own euclidean / cosine / nan_euclidean (manhattan and haversine give 0 there by definition)
         pl.mode = _MODE_SYM
     var count = rows * (cols if rank == 2 else 1)
-    if a[_A_OUT] != 0:
+    if a[unsafe_offset=_A_OUT] != 0:
         _out_check(q, count, rank, rows, cols)
         pl.stays = False  # (the answer goes to the caller's `out`)
         comptime if DEVICE:
-            pl.out_addr = a[_A_OUT]
-            pl.out_word = q[_I_OUT_DTYPE]
+            pl.out_addr = a[unsafe_offset=_A_OUT]
+            pl.out_word = q[unsafe_offset=_I_OUT_DTYPE]
             _run_pairs[DEVICE](metric, pl, 0, 0, List[Int]())
         else:
             var narrow = List[Float32](unsafe_uninit_length=max(count, 1))  # (every word is written by the run)
             _run_pairs[DEVICE](metric, pl, Int(narrow.unsafe_ptr()), 0, List[Int]())
-            _widen_out(Int(narrow.unsafe_ptr()), a[_A_OUT], count)
+            _widen_out(Int(narrow.unsafe_ptr()), a[unsafe_offset=_A_OUT], count)
             _ = len(narrow)
         held.keep()  # read by the run (AGENTS.md part 6: named after the last use)
         return 0
@@ -1208,13 +1208,13 @@ def _precomputed_check[DEVICE: Bool](a: _I, q: _I) raises:
     """pairwise_distances(metric='precomputed')'s checks of X (scikit-learn's check_pairwise_arrays(precomputed=True)
     and check_non_negative, their words): (n_queries, n_indexed) against Y when Y is given, finite as asked, no
     negative value. One parallel pass over the rows (admission)."""
-    var m = q[_I_M]
-    var k = q[_I_D]
-    if a[_A_Y] != 0 and q[_I_N] != k:
+    var m = q[unsafe_offset=_I_M]
+    var k = q[unsafe_offset=_I_D]
+    if a[unsafe_offset=_A_Y] != 0 and q[unsafe_offset=_I_N] != k:
         raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(m) + ", "
-                    + String(k) + ") for " + String(q[_I_N]) + " indexed.")
-    _finite_check[DEVICE](a[_A_X], m * k, q[_I_FINITE], "X", q[_I_XDTYPE])
-    if _any_negative[DEVICE](a[_A_X], m * k, q[_I_XDTYPE]):
+                    + String(k) + ") for " + String(q[unsafe_offset=_I_N]) + " indexed.")
+    _finite_check[DEVICE](a[unsafe_offset=_A_X], m * k, q[unsafe_offset=_I_FINITE], "X", q[unsafe_offset=_I_XDTYPE])
+    if _any_negative[DEVICE](a[unsafe_offset=_A_X], m * k, q[unsafe_offset=_I_XDTYPE]):
         raise Error("ValueError: Negative values in data passed to `pairwise_distances`. Precomputed distance  need "
                     + "to have non-negative values.")
 
@@ -1246,7 +1246,7 @@ def _precomputed[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     """pairwise_distances(metric='precomputed'): X itself (its words copied once), after `_precomputed_check`."""
     _precomputed_check[DEVICE](a, q)
     var fields = List[ResultArray]()
-    fields.append(_rows_field[DEVICE](_out_name(DISTANCE_FN_PAIRWISE), a[_A_X], q[_I_M], q[_I_D], q[_I_XDTYPE]))  # D
+    fields.append(_rows_field[DEVICE](_out_name(DISTANCE_FN_PAIRWISE), a[unsafe_offset=_A_X], q[unsafe_offset=_I_M], q[unsafe_offset=_I_D], q[unsafe_offset=_I_XDTYPE]))  # D
     return result_mint(-1, fields^)
 
 
@@ -1254,14 +1254,14 @@ def _precomputed_blocks[DEVICE: Bool](a: _I, q: _I, block: Int) raises -> Int:
     """pairwise_distances_chunked(metric='precomputed'): X's own rows in blocks of `block` rows (each copied once),
     after `_precomputed_check`, as the RESULT's fields D_chunk_0 .."""
     _precomputed_check[DEVICE](a, q)
-    var m = q[_I_M]
-    var k = q[_I_D]
+    var m = q[unsafe_offset=_I_M]
+    var k = q[unsafe_offset=_I_D]
     var fields = List[ResultArray]()
     var r0 = 0
     var c = 0
     while r0 < m:  # driver-loop: over the output's row blocks (Python's generator items)
         var rows = block if r0 + block <= m else m - r0
-        fields.append(_rows_field[DEVICE](String("D_chunk_") + String(c), a[_A_X] + 4 * r0 * k, rows, k, q[_I_XDTYPE]))
+        fields.append(_rows_field[DEVICE](String("D_chunk_") + String(c), a[unsafe_offset=_A_X] + 4 * r0 * k, rows, k, q[unsafe_offset=_I_XDTYPE]))
         r0 += rows
         c += 1
     return result_mint(-1, fields^)
@@ -1281,24 +1281,24 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var aa = List[Int](length=DISTANCE_FN_ADDRESSES, fill=0)
     var qq = List[Int](length=DISTANCE_FN_INTS, fill=0)
     for t in range(DISTANCE_FN_ADDRESSES):  # driver-loop: over the request's address words
-        aa[t] = a[t]
+        aa[t] = a[unsafe_offset=t]
     for t in range(DISTANCE_FN_INTS):  # driver-loop: over the request's int words
-        qq[t] = q[t]
-    if q[_I_AXIS] == 0:
-        aa[_A_X] = a[_A_Y]
-        aa[_A_Y] = a[_A_X]
-        qq[_I_M] = q[_I_N]
-        qq[_I_N] = q[_I_M]
-        qq[_I_D] = q[_I_E]
-        qq[_I_E] = q[_I_D]
-        qq[_I_XDTYPE] = q[_I_YDTYPE]
-        qq[_I_YDTYPE] = q[_I_XDTYPE]
+        qq[t] = q[unsafe_offset=t]
+    if q[unsafe_offset=_I_AXIS] == 0:
+        aa[_A_X] = a[unsafe_offset=_A_Y]
+        aa[_A_Y] = a[unsafe_offset=_A_X]
+        qq[_I_M] = q[unsafe_offset=_I_N]
+        qq[_I_N] = q[unsafe_offset=_I_M]
+        qq[_I_D] = q[unsafe_offset=_I_E]
+        qq[_I_E] = q[unsafe_offset=_I_D]
+        qq[_I_XDTYPE] = q[unsafe_offset=_I_YDTYPE]
+        qq[_I_YDTYPE] = q[unsafe_offset=_I_XDTYPE]
     var p = Float32(2.0)
     var p_given = False
     _metric_kwargs_p(a, q, p, p_given, who)
     var ff = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
     for t in range(DISTANCE_FN_FLOATS):  # driver-loop: over the request's float words
-        ff[t] = f[t]
+        ff[t] = f[unsafe_offset=t]
     if p_given:
         ff[_F_P] = Float64(p)
         qq[_I_PGIVEN] = 1
@@ -1383,18 +1383,18 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     most `working_memory` MiB of float64 rows as scikit-learn sizes them, the RESULT's fields D_chunk_0 .. in row
     order (Python iterates them; a reduce_func, a Python callable, is refused before any work). The blocks together
     stay within working_memory (`_chunked_bound`)."""
-    if q[_I_REDUCE] != 0:
+    if q[unsafe_offset=_I_REDUCE] != 0:
         raise Error("TypeError: mojolearn.metrics.pairwise_distances_chunked: reduce_func must be None: a Python "
                     + "function is never called inside the library; reduce each block D_chunk yourself (for "
                     + "example mojolearn.metrics.pairwise_distances_argmin gives the nearest rows directly)")
     var wm = _WORKING_MEMORY_MIB
-    if q[_I_WMGIVEN] != 0:
-        wm = f[_F_WM]
-    if q[_I_METRIC] == PD_PRECOMPUTED:
+    if q[unsafe_offset=_I_WMGIVEN] != 0:
+        wm = f[unsafe_offset=_F_WM]
+    if q[unsafe_offset=_I_METRIC] == PD_PRECOMPUTED:
         # X is the distance matrix: checked as pairwise_distances checks it, then its own rows in blocks
-        _chunked_bound(q[_I_M], q[_I_D], wm)
-        return _precomputed_blocks[DEVICE](a, q, _block_rows(q[_I_D], wm))
-    _chunked_bound(q[_I_M], q[_I_N] if a[_A_Y] != 0 else q[_I_M], wm)
+        _chunked_bound(q[unsafe_offset=_I_M], q[unsafe_offset=_I_D], wm)
+        return _precomputed_blocks[DEVICE](a, q, _block_rows(q[unsafe_offset=_I_D], wm))
+    _chunked_bound(q[unsafe_offset=_I_M], q[unsafe_offset=_I_N] if a[unsafe_offset=_A_Y] != 0 else q[unsafe_offset=_I_M], wm)
     var pl = _Plan(_MODE_FULL)
     var held = _Held()
     var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a, q, f, pl, held, who)
@@ -1418,7 +1418,7 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
         fields.append(field^)
         r0 += rows
         c += 1
-    if a[_A_Y] == 0 and block >= pl.m and pl.m > 0:
+    if a[unsafe_offset=_A_Y] == 0 and block >= pl.m and pl.m > 0:
         # one block holding every row: scikit-learn passes X itself (X is Y), so the block is pairwise_distances(X):
         # the symmetric layout, its diagonal exactly 0, as op 3 computes it
         pl.mode = _MODE_SYM
@@ -1438,8 +1438,8 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     """SciPy's squareform: a condensed vector (rank 1) to the symmetric matrix with a zero diagonal, or a square
     matrix (rank 2; checked symmetric with a zero diagonal when `checks`) to its condensed vector, in X's own dtype
     (4- or 8-byte words copied, never converted). The words move on this column: a GPU column copies on the device."""
-    var rank = q[_I_RANK]
-    var force = q[_I_FORCE]
+    var rank = q[unsafe_offset=_I_RANK]
+    var force = q[unsafe_offset=_I_FORCE]
     if force == 1 and rank != 1:
         raise Error("ValueError: Forcing 'tomatrix' but input X is not a distance vector.")
     if force == 2 and rank != 2:
@@ -1447,12 +1447,12 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     if rank != 1 and rank != 2:
         raise Error("ValueError: The first argument must be one or two dimensional array. A " + String(rank)
                     + "-dimensional array is not permitted")
-    var dtype = q[_I_XDTYPE] & ~DEVICE_ARRAY_BIT
-    var lent = on_device(q[_I_XDTYPE])
+    var dtype = q[unsafe_offset=_I_XDTYPE] & ~DEVICE_ARRAY_BIT
+    var lent = on_device(q[unsafe_offset=_I_XDTYPE])
     var item = 8 if (dtype == MEMBER_F64 or dtype == MEMBER_I64) else 4
-    var src = a[_A_X]
+    var src = a[unsafe_offset=_A_X]
     if rank == 1:
-        var s = q[_I_EXT]
+        var s = q[unsafe_offset=_I_EXT]
         if s == 0:
             var zero = List[UInt8](length=item, fill=UInt8(0))
             var fields = List[ResultArray]()
@@ -1472,11 +1472,11 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
         _sq_move[DEVICE](src, Int(data.unsafe_ptr()), d, item, True, False, dtype)
         fields.append(ResultArray(_out_name(DISTANCE_FN_SQUAREFORM), dtype, 2, d, d, data^))
         return result_mint(-1, fields^)
-    var r = q[_I_EXT]
-    var c = q[_I_EXT + 1]
+    var r = q[unsafe_offset=_I_EXT]
+    var c = q[unsafe_offset=_I_EXT + 1]
     if r != c:
         raise Error("ValueError: The matrix argument must be square.")
-    if q[_I_CHECKS] != 0:
+    if q[unsafe_offset=_I_CHECKS] != 0:
         _sq_check[DEVICE](src, r, dtype, lent)
     var count = (r * (r - 1)) // 2 if r > 1 else 0
     var fields = List[ResultArray]()
@@ -1835,7 +1835,7 @@ def _kname(kind: Int) -> String:
 def _op_kind(op: Int, q: _I) -> Int:
     """The kernel an operation computes (pairwise_kernels: its metric word)."""
     if op == DISTANCE_FN_PAIRWISE_KERNELS:
-        return q[_I_METRIC]
+        return q[unsafe_offset=_I_METRIC]
     return _named_kind(op)
 
 
@@ -1933,18 +1933,18 @@ def _kprecomputed[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     """pairwise_kernels(metric='precomputed'): X itself (its words copied once), after scikit-learn's
     check_pairwise_arrays(X, Y, precomputed=True): finite, and X.shape[1] the rows of Y (of X itself when Y is None,
     so X is square)."""
-    var m = q[_I_M]
-    var k = q[_I_D]
-    var has_y = a[_A_Y] != 0
-    var n_idx = q[_I_N] if has_y else m
-    _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
+    var m = q[unsafe_offset=_I_M]
+    var k = q[unsafe_offset=_I_D]
+    var has_y = a[unsafe_offset=_A_Y] != 0
+    var n_idx = q[unsafe_offset=_I_N] if has_y else m
+    _finite_check[DEVICE](a[unsafe_offset=_A_X], m * k, 1, "X", q[unsafe_offset=_I_XDTYPE])
     if has_y:
-        _finite_check[DEVICE](a[_A_Y], q[_I_N] * q[_I_E], 1, "Y", q[_I_YDTYPE])
+        _finite_check[DEVICE](a[unsafe_offset=_A_Y], q[unsafe_offset=_I_N] * q[unsafe_offset=_I_E], 1, "Y", q[unsafe_offset=_I_YDTYPE])
     if k != n_idx:
         raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(m) + ", "
                     + String(k) + ") for " + String(n_idx) + " indexed.")
     var fields = List[ResultArray]()
-    fields.append(_rows_field[DEVICE](String("K"), a[_A_X], m, k, q[_I_XDTYPE]))
+    fields.append(_rows_field[DEVICE](String("K"), a[unsafe_offset=_A_X], m, k, q[unsafe_offset=_I_XDTYPE]))
     return result_mint(-1, fields^)
 
 
@@ -1952,7 +1952,7 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     """pairwise_kernels and the eight named kernels: the admission (scikit-learn's check_pairwise_arrays, its
     parameter constraints in its words, pairwise_kernels' keyword filter), the values read once (gamma's default 1 /
     n_features, chi2's 1; the polynomial degree's form), then one layout of one kernel by the one body."""
-    if op == DISTANCE_FN_PAIRWISE_KERNELS and q[_I_METRIC] == _PK_PRECOMPUTED:
+    if op == DISTANCE_FN_PAIRWISE_KERNELS and q[unsafe_offset=_I_METRIC] == _PK_PRECOMPUTED:
         return _kprecomputed[DEVICE](a, q)
     var kind = _op_kind(op, q)
     if kind < 0 or kind >= PK_KIND_COUNT or kind == PK_POLYNOMIAL_REAL:
@@ -1964,37 +1964,37 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     var named = op != DISTANCE_FN_PAIRWISE_KERNELS
     # pairwise_kernels passes its keywords to the kernel function: one it does not take is refused (the Python call's
     # words), unless filter_params drops it (scikit-learn's KERNEL_PARAMS)
-    if not named and q[_I_FILTER] == 0:
-        if q[_I_GGIVEN] != 0 and not takes_gamma:
+    if not named and q[unsafe_offset=_I_FILTER] == 0:
+        if q[unsafe_offset=_I_GGIVEN] != 0 and not takes_gamma:
             raise Error("TypeError: got an unexpected keyword argument 'gamma'")
-        if q[_I_DGIVEN] != 0 and not poly:
+        if q[unsafe_offset=_I_DGIVEN] != 0 and not poly:
             raise Error("TypeError: got an unexpected keyword argument 'degree'")
-        if q[_I_CGIVEN] != 0 and not takes_coef0:
+        if q[unsafe_offset=_I_CGIVEN] != 0 and not takes_coef0:
             raise Error("TypeError: got an unexpected keyword argument 'coef0'")
-    var m = q[_I_M]
-    var k = q[_I_D]
-    var has_y = a[_A_Y] != 0
-    var n = q[_I_N] if has_y else m
+    var m = q[unsafe_offset=_I_M]
+    var k = q[unsafe_offset=_I_D]
+    var has_y = a[unsafe_offset=_A_Y] != 0
+    var n = q[unsafe_offset=_I_N] if has_y else m
     _min_shape(m, k)
     if has_y:
-        _min_shape(n, q[_I_E])
-        if q[_I_E] != k:
+        _min_shape(n, q[unsafe_offset=_I_E])
+        if q[unsafe_offset=_I_E] != k:
             raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
-                        + " while Y.shape[1] == " + String(q[_I_E]))
-    _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
+                        + " while Y.shape[1] == " + String(q[unsafe_offset=_I_E]))
+    _finite_check[DEVICE](a[unsafe_offset=_A_X], m * k, 1, "X", q[unsafe_offset=_I_XDTYPE])
     if has_y:
-        _finite_check[DEVICE](a[_A_Y], n * k, 1, "Y", q[_I_YDTYPE])
+        _finite_check[DEVICE](a[unsafe_offset=_A_Y], n * k, 1, "Y", q[unsafe_offset=_I_YDTYPE])
     if kind == PK_CHI2 or kind == PK_ADDITIVE_CHI2:
-        _nonnegative_check[DEVICE](a[_A_X], m * k, "X", q[_I_XDTYPE])
+        _nonnegative_check[DEVICE](a[unsafe_offset=_A_X], m * k, "X", q[unsafe_offset=_I_XDTYPE])
         if has_y:
-            _nonnegative_check[DEVICE](a[_A_Y], n * k, "Y", q[_I_YDTYPE])
+            _nonnegative_check[DEVICE](a[unsafe_offset=_A_Y], n * k, "Y", q[unsafe_offset=_I_YDTYPE])
     # gamma: None is 1 / n_features (chi2: 1.0, not None-able), read once; scikit-learn's Python float 1.0 / k, the
     # float32 the kernel then multiplies by (NumPy's cast of a Python scalar into a float32 array)
     var gamma = Float32(1.0 / Float64(k))
     if kind == PK_CHI2:
         gamma = Float32(1.0)
-    if takes_gamma and q[_I_GGIVEN] != 0:
-        var g = f[_F_GAMMA]
+    if takes_gamma and q[unsafe_offset=_I_GGIVEN] != 0:
+        var g = f[unsafe_offset=_F_GAMMA]
         var open_low = kind == PK_LAPLACIAN or kind == PK_CHI2
         # scikit-learn's Interval(Real, 0, None, ...) excludes inf as well (its upper bound is open; audit w530-t4a)
         var g_inf = g == bitcast[DType.float64](UInt64(0x7FF0000000000000))
@@ -2006,8 +2006,8 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
         gamma = Float32(g)
     # coef0: any real (scikit-learn's Interval(Real, None, None)); 1 by default
     var coef0 = Float32(1.0)
-    if takes_coef0 and (named or q[_I_CGIVEN] != 0):
-        var c0 = f[_F_COEF0]
+    if takes_coef0 and (named or q[unsafe_offset=_I_CGIVEN] != 0):
+        var c0 = f[unsafe_offset=_F_COEF0]
         # scikit-learn's Interval(Real, None, None, closed='neither'): NaN and both infinities refused (audit w530-t4a)
         var c0_inf = c0 == bitcast[DType.float64](UInt64(0x7FF0000000000000)) or c0 == bitcast[DType.float64](
             UInt64(0xFFF0000000000000))
@@ -2023,8 +2023,8 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     var odd = False
     if poly:
         var dv = Float64(3.0)
-        if named or q[_I_DGIVEN] != 0:
-            dv = f[_F_DEGREE]
+        if named or q[unsafe_offset=_I_DGIVEN] != 0:
+            dv = f[unsafe_offset=_F_DEGREE]
         # scikit-learn's Interval(Real, 1, None, closed='left'): NaN, below 1 and inf refused in its words (audit
         # w530-t4a: inf had words of our own)
         if dv != dv or dv < 1.0 or dv == bitcast[DType.float64](UInt64(0x7FF0000000000000)):
@@ -2041,11 +2041,11 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     # column), never per cell: kernel_cells.mojo's epilogues multiply them as given (audit w530-t4a)
     gamma = ftz(gamma)
     coef0 = ftz(coef0)
-    var kp = _KPlan(a[_A_X], a[_A_Y] if has_y else a[_A_X], m, n, k, not has_y, gamma, coef0, degree, degree_f, whole,
+    var kp = _KPlan(a[unsafe_offset=_A_X], a[unsafe_offset=_A_Y] if has_y else a[unsafe_offset=_A_X], m, n, k, not has_y, gamma, coef0, degree, degree_f, whole,
                     odd, 0)
     var fields = List[ResultArray]()
     comptime if DEVICE:
-        kp.lent = (_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[_I_YDTYPE]) else 0)
+        kp.lent = (_ON_X if on_device(q[unsafe_offset=_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[unsafe_offset=_I_YDTYPE]) else 0)
         if kp.lent != 0:
             # lane w891: rows lent on the device: the matrix stays there (m and n are at least 1: `_min_shape`)
             var answer = DeviceAnswer(_dist_ctx(), 4 * m * n)
@@ -2120,7 +2120,7 @@ def _paired_of[DEVICE: Bool, METRIC: Int](x: Int, y: Int, m: Int, k: Int, dst: I
 def _paired[DEVICE: Bool](op: Int, a: _I, q: _I, who: String) raises -> Int:
     """paired_distances and its three named forms: scikit-learn's check_paired_arrays (check_pairwise_arrays, then
     one shape), in its words, then the pair distances by the one distance body."""
-    var metric = q[_I_METRIC]
+    var metric = q[unsafe_offset=_I_METRIC]
     if op == DISTANCE_FN_PAIRED_EUCLIDEAN:
         metric = PD_EUCLIDEAN
     elif op == DISTANCE_FN_PAIRED_MANHATTAN:
@@ -2129,33 +2129,33 @@ def _paired[DEVICE: Bool](op: Int, a: _I, q: _I, who: String) raises -> Int:
         metric = PD_COSINE
     if metric != PD_EUCLIDEAN and metric != PD_CITYBLOCK and metric != PD_COSINE:
         raise Error("RuntimeError: " + who + ": unknown paired metric code " + String(metric))
-    if a[_A_Y] == 0:
+    if a[unsafe_offset=_A_Y] == 0:
         raise Error("RuntimeError: " + who + ": the request layout differs (no second array)")
-    var m = q[_I_M]
-    var k = q[_I_D]
-    var n = q[_I_N]
-    var e = q[_I_E]
+    var m = q[unsafe_offset=_I_M]
+    var k = q[unsafe_offset=_I_D]
+    var n = q[unsafe_offset=_I_N]
+    var e = q[unsafe_offset=_I_E]
     _min_shape(m, k)
     _min_shape(n, e)
     if e != k:
         raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
                     + " while Y.shape[1] == " + String(e))
-    _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
-    _finite_check[DEVICE](a[_A_Y], n * e, 1, "Y", q[_I_YDTYPE])
+    _finite_check[DEVICE](a[unsafe_offset=_A_X], m * k, 1, "X", q[unsafe_offset=_I_XDTYPE])
+    _finite_check[DEVICE](a[unsafe_offset=_A_Y], n * e, 1, "Y", q[unsafe_offset=_I_YDTYPE])
     if n != m:
         raise Error("ValueError: X and Y should be of same shape. They were respectively (" + String(m) + ", "
                     + String(k) + ") and (" + String(n) + ", " + String(e) + ") long.")
     var fields = List[ResultArray]()
     comptime if DEVICE:
-        var lent = (_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if on_device(q[_I_YDTYPE]) else 0)
+        var lent = (_ON_X if on_device(q[unsafe_offset=_I_XDTYPE]) else 0) | (_ON_Y if on_device(q[unsafe_offset=_I_YDTYPE]) else 0)
         if lent != 0:
             # lane w891: rows lent on the device: their distances stay there (m is at least 1: `_min_shape`)
             var answer = DeviceAnswer(_dist_ctx(), 4 * m)
-            _paired_by[DEVICE](metric, a[_A_X], a[_A_Y], m, k, answer.address, lent)
+            _paired_by[DEVICE](metric, a[unsafe_offset=_A_X], a[unsafe_offset=_A_Y], m, k, answer.address, lent)
             fields.append(answer.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
             return result_mint(-1, fields^)
     var field = _f32_field(String("distances"), 1, m, 0)
-    _paired_by[DEVICE](metric, a[_A_X], a[_A_Y], m, k, Int(field.data.unsafe_ptr()), 0)
+    _paired_by[DEVICE](metric, a[unsafe_offset=_A_X], a[unsafe_offset=_A_Y], m, k, Int(field.data.unsafe_ptr()), 0)
     fields.append(field^)
     return result_mint(-1, fields^)
 
@@ -2175,19 +2175,19 @@ def _two_vectors[DEVICE: Bool](a: _I, q: _I, f: _F64P) raises -> Int:
     1 u's length, 3 v's, 4 the metric (the function row's constant), 5 correlation's centered, 19 / 32 the dtypes, 20 p's
     flag; floats 0 p; arrays 0 u, 1 v, 2 w, 3 V, 4 VI. Field distance (a float32 scalar). jensenshannon, which takes
     arrays of any rank, is `_jensenshannon`."""
-    var metric = q[_I_METRIC]
+    var metric = q[unsafe_offset=_I_METRIC]
     var who = "mojolearn.spatial.distance." + _metric_name(metric)
     if metric == PD_JENSENSHANNON:
         return _jensenshannon[DEVICE](a, q, f, who)
-    var k = q[_I_D]
-    if q[_I_E] != k:
+    var k = q[unsafe_offset=_I_D]
+    if q[unsafe_offset=_I_E] != k:
         raise Error("ValueError: " + who + ": the vectors have different lengths, " + String(k) + " and "
-                    + String(q[_I_E]))
-    if metric == PD_CORRELATION and q[_I_SQUARED] == 0:
+                    + String(q[unsafe_offset=_I_E]))
+    if metric == PD_CORRELATION and q[unsafe_offset=_I_SQUARED] == 0:
         metric = PD_COSINE  # SciPy's centered=False: the correlation of the vectors as they are
     var own = List[Int](capacity=DISTANCE_FN_INTS)  # the request read as cdist's of one row each
     for t in range(DISTANCE_FN_INTS):  # driver-loop: over the request's words
-        own.append(q[t])
+        own.append(q[unsafe_offset=t])
     own[_I_M] = 1
     own[_I_N] = 1
     own[_I_METRIC] = metric
@@ -2320,16 +2320,16 @@ def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> 
     Field distance (float32): a scalar for two vectors, else the broadcast shape without `axis` (`keepdims`: with an
     extent of 1 there). Two arrays of one rank, or of two ranks with a negative axis (the same axis from the end)."""
     var over = Float32(1.0)
-    if q[_I_MVGIVEN] != 0:
+    if q[unsafe_offset=_I_MVGIVEN] != 0:
         # the divergence in another base: over log(base) before the root
-        var base = f[_F_MV]
+        var base = f[unsafe_offset=_F_MV]
         if not (base > 1.0):
             raise Error("ValueError: " + who + ": base must be above 1, got " + String(base))
         over = Float32(sqrt(identical_log64(base)))
-    var rp = q[_I_RANK]
-    var rq = q[_I_ORANK]
+    var rp = q[unsafe_offset=_I_RANK]
+    var rq = q[unsafe_offset=_I_ORANK]
     var rank = max(rp, rq)
-    var given = q[_I_FORCE]
+    var given = q[unsafe_offset=_I_FORCE]
     var low = min(rp, rq)
     if given >= low or given < -low:
         raise Error("ValueError: axis " + String(given) + " is out of bounds for array of dimension " + String(low))
@@ -2346,8 +2346,8 @@ def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> 
     var plain = axis == rank - 1 and rp == rq
     for back in range(rank):  # driver-loop: over the axes (at most 8)
         var r = rank - 1 - back
-        var ep = q[_I_EXT + rp - 1 - back] if back < rp else 1
-        var eq = q[_I_OEXT + rq - 1 - back] if back < rq else 1
+        var ep = q[unsafe_offset=_I_EXT + rp - 1 - back] if back < rp else 1
+        var eq = q[unsafe_offset=_I_OEXT + rq - 1 - back] if back < rq else 1
         if ep != eq:
             if r == axis:
                 raise Error("ValueError: " + who + ": the vectors have different lengths, " + String(ep) + " and "
@@ -2372,16 +2372,16 @@ def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> 
         if r != axis:
             shape.append(extents[r])
             m *= extents[r]
-        elif q[_I_AXIS] != 0:
+        elif q[unsafe_offset=_I_AXIS] != 0:
             shape.append(1)
     var hx = List[Float32]()
     var hy = List[Float32]()
-    var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], p_count, hx)
-    var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], q_count, hy)
+    var x = _float_rows[DEVICE](a[unsafe_offset=_A_X], q[unsafe_offset=_I_XDTYPE], p_count, hx)
+    var y = _float_rows[DEVICE](a[unsafe_offset=_A_Y], q[unsafe_offset=_I_YDTYPE], q_count, hy)
     var fields = List[ResultArray]()
     var lent = 0
     comptime if DEVICE:
-        lent = (_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if on_device(q[_I_YDTYPE]) else 0)
+        lent = (_ON_X if on_device(q[unsafe_offset=_I_XDTYPE]) else 0) | (_ON_Y if on_device(q[unsafe_offset=_I_YDTYPE]) else 0)
         if lent != 0 and len(shape) > 0 and m > 0:
             # lane w891: an array lent on the device: the lines' distances stay there (one number is the host's)
             var answer = DeviceAnswer(_dist_ctx(), 4 * m)
@@ -2392,7 +2392,7 @@ def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> 
             fields.append(answer.field(String("distance"), MEMBER_F32, shape))
             return result_mint(-1, fields^)
     var data = List[UInt8](unsafe_uninit_length=max(m * 4, 8))
-    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, data.unsafe_ptr().bitcast[Float32](), lent, False)
+    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, data.unsafe_ptr().unsafe_bitcast[Float32](), lent, False)
     _ = len(hx)  # read through their addresses above: named after the run
     _ = len(hy)
     fields.append(result_shaped(String("distance"), MEMBER_F32, shape, data^))
@@ -2442,7 +2442,7 @@ def _operation[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P) raises -> Int:
     var who = _who(op)
     if op == DISTANCE_FN_SQUAREFORM:
         return _squareform[DEVICE](a, q)
-    if a[_A_X] == 0 and q[_I_M] * q[_I_D] > 0:
+    if a[unsafe_offset=_A_X] == 0 and q[unsafe_offset=_I_M] * q[unsafe_offset=_I_D] > 0:
         raise Error("RuntimeError: " + who + ": the request layout differs (no first array)")
     if op == DISTANCE_FN_TWO_VECTORS:
         return _two_vectors[DEVICE](a, q, f)

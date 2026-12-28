@@ -140,15 +140,15 @@ def _host_rows(x: F32Ptr, n: Int, v: F32Ptr, tau: Float32, top: Int):
     """The reflector on every row of the n x n matrix x."""
 
     def row(r: Int) {imm x, imm n, imm v, imm tau, imm top}:
-        cx_house_line[True](x + 2 * r * n, 1, v, tau, n, top)
+        cx_house_line[True](x.unsafe_offset(2 * r * n), 1, v, tau, n, top)
 
     host_parallelize(row, n, 16 * n * (n - top))
 
 
 def _host_reduce[PENCIL: Bool](h: F32Ptr, t: F32Ptr, z: F32Ptr, q: F32Ptr, n: Int, rf: F32Ptr):
     """The reduction before the iteration: the reflector at rf, the running sums 2 n words on, tau 6 n words on."""
-    var tau_at = rf + CX_STEP * n
-    var sums = rf + 2 * n
+    var tau_at = rf.unsafe_offset(CX_STEP * n)
+    var sums = rf.unsafe_offset(2 * n)
     comptime if PENCIL:
         for k in range(n - 1):  # driver-loop: over B's factorization's steps (each reads the last one's answer)
             cx_house(t, n, n, k, k, rf, tau_at)
@@ -176,11 +176,11 @@ def _host_reduce[PENCIL: Bool](h: F32Ptr, t: F32Ptr, z: F32Ptr, q: F32Ptr, n: In
         var sp = _fp(squares)
 
         def square(r: Int) {imm h, imm t, imm sp, imm n}:
-            sp.unsafe_store(r, gq_square_sum(h + 2 * r * n, 2 * n))
-            sp.unsafe_store(n + r, gq_square_sum(t + 2 * r * n, 2 * n))
+            sp.unsafe_store(r, gq_square_sum(h.unsafe_offset(2 * r * n), 2 * n))
+            sp.unsafe_store(n + r, gq_square_sum(t.unsafe_offset(2 * r * n), 2 * n))
 
         host_parallelize(square, n, 4 * n * n)
-        cx_thresholds(sp, sp + n, n, rf)
+        cx_thresholds(sp, sp.unsafe_offset(n), n, rf)
         _ = len(squares)  # read through its pointer above
     else:
         for k in range(n - 2):  # driver-loop: over the reduction's steps (each reflector reads the last one's answer)
@@ -298,9 +298,9 @@ def _host_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r
     var rp = _fp(r)
     var e = _host_scaled(a, w, m, 2 * n)
     for k in range(steps):  # driver-loop: over the factorization's steps (each reflector reads the last one's answer)
-        cx_house(w, n, m, k, k, v + 2 * m * k, tau + k)
+        cx_house(w, n, m, k, k, v.unsafe_offset(2 * m * k), tau.unsafe_offset(k))
         if tl[k] != Float32(0.0):
-            _host_columns(w, n, v + 2 * m * k, tl[k], m, k, k + 1, sums)
+            _host_columns(w, n, v.unsafe_offset(2 * m * k), tl[k], m, k, k + 1, sums)
 
     def factor(i: Int) {imm w, imm n, imm turn, imm rp, imm e}:
         cx_r_unit(i, n, w, turn)
@@ -311,7 +311,7 @@ def _host_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r
     _host_identity(qp, m, q_cols)
     for k in range(steps - 1, -1, -1):  # driver-loop: over the reflectors, the last one first
         if tl[k] != Float32(0.0):
-            _host_columns(qp, q_cols, v + 2 * m * k, tl[k], m, k, k, sums)
+            _host_columns(qp, q_cols, v.unsafe_offset(2 * m * k), tl[k], m, k, k, sums)
     var count = min(kk, q_cols)
 
     def turned(i: Int) {imm qp, imm q_cols, imm count, imm turn}:
@@ -402,16 +402,16 @@ def cxk_columns_kernel(x: F32Ptr, v: F32Ptr, tau: F32Ptr, n: Int64, rows: Int64,
     """Unit t: column first + t of x."""
     var t = _gid()
     if t < Int(total) and tau.unsafe_load(0) != Float32(0.0):
-        cx_house_line[False](x + 2 * (Int(first) + t), Int(n), v, tau.unsafe_load(0), Int(rows), Int(top))
+        cx_house_line[False](x.unsafe_offset(2 * (Int(first) + t)), Int(n), v, tau.unsafe_load(0), Int(rows), Int(top))
 
 
 def cxk_rows_kernel(x: F32Ptr, y: F32Ptr, v: F32Ptr, tau: F32Ptr, n: Int64, top: Int64, total: Int64):
     """Unit t: row t of x, then of y (n rows each)."""
     var t = _gid()
     if t < Int(total) and tau.unsafe_load(0) != Float32(0.0):
-        var line = x + 2 * t * Int(n)
+        var line = x.unsafe_offset(2 * t * Int(n))
         if t >= Int(n):
-            line = y + 2 * (t - Int(n)) * Int(n)
+            line = y.unsafe_offset(2 * (t - Int(n)) * Int(n))
         cx_house_line[True](line, 1, v, tau.unsafe_load(0), Int(n), Int(top))
 
 
@@ -436,13 +436,13 @@ def cxk_reduce_kernel[RIGHT: Bool](h: F32Ptr, t: F32Ptr, x: F32Ptr, rf: F32Ptr, 
 def cxk_squares_kernel(h: F32Ptr, t: F32Ptr, sums: F32Ptr, n: Int64):
     var r = _gid()
     if r < Int(n):
-        sums.unsafe_store(r, gq_square_sum(h + 2 * r * Int(n), 2 * Int(n)))
-        sums.unsafe_store(Int(n) + r, gq_square_sum(t + 2 * r * Int(n), 2 * Int(n)))
+        sums.unsafe_store(r, gq_square_sum(h.unsafe_offset(2 * r * Int(n)), 2 * Int(n)))
+        sums.unsafe_store(Int(n) + r, gq_square_sum(t.unsafe_offset(2 * r * Int(n)), 2 * Int(n)))
 
 
 def cxk_thresholds_kernel(sums: F32Ptr, rf: F32Ptr, n: Int64):
     if _gid() == 0:
-        cx_thresholds(sums, sums + Int(n), Int(n), rf)
+        cx_thresholds(sums, sums.unsafe_offset(Int(n)), Int(n), rf)
 
 
 def cxk_round_kernel[PENCIL: Bool](h: F32Ptr, t: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64):
@@ -534,7 +534,7 @@ def _device_shift(ctx: DeviceContext, x: F32Ptr, ex: I32Ptr, words: Int, sign: I
 def _device_reduce[PENCIL: Bool](ctx: DeviceContext, h: F32Ptr, t: F32Ptr, z: F32Ptr, q: F32Ptr, n: Int, rf: F32Ptr,
                                  sums: F32Ptr) raises:
     """`_host_reduce` on the GPU."""
-    var tau = rf + CX_STEP * n
+    var tau = rf.unsafe_offset(CX_STEP * n)
     comptime if PENCIL:
         for k in range(n - 1):  # driver-loop: over B's factorization's steps
             ctx.enqueue_function[cxk_house_kernel](t, rf, tau, Int64(n), Int64(n), Int64(k), Int64(k), grid_dim=1,
@@ -682,11 +682,11 @@ def _device_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut
     ctx.enqueue_copy(dst_buf=wb, src_ptr=a)
     _device_scale(ctx, w, turn, e, m, 2 * n)
     for k in range(steps):  # driver-loop: over the factorization's steps
-        ctx.enqueue_function[cxk_house_kernel](w, v + 2 * m * k, tau + k, Int64(n), Int64(m), Int64(k), Int64(k),
+        ctx.enqueue_function[cxk_house_kernel](w, v.unsafe_offset(2 * m * k), tau.unsafe_offset(k), Int64(n), Int64(m), Int64(k), Int64(k),
                                                grid_dim=1, block_dim=1)
         var owed = n - k - 1
         if owed > 0:
-            ctx.enqueue_function[cxk_columns_kernel](w, v + 2 * m * k, tau + k, Int64(n), Int64(m), Int64(k),
+            ctx.enqueue_function[cxk_columns_kernel](w, v.unsafe_offset(2 * m * k), tau.unsafe_offset(k), Int64(n), Int64(m), Int64(k),
                                                      Int64(k + 1), Int64(owed), grid_dim=_grid(owed), block_dim=GE_TPB)
     ctx.enqueue_function[cxk_factor_kernel](w, turn, Int64(n), Int64(kk), grid_dim=_grid(kk), block_dim=GE_TPB)
     _device_shift(ctx, w, e, words, -1)
@@ -695,7 +695,7 @@ def _device_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut
     for k in range(steps - 1, -1, -1):  # driver-loop: over the reflectors, the last one first
         var owed = q_cols - k
         if owed > 0:
-            ctx.enqueue_function[cxk_columns_kernel](qp, v + 2 * m * k, tau + k, Int64(q_cols), Int64(m), Int64(k),
+            ctx.enqueue_function[cxk_columns_kernel](qp, v.unsafe_offset(2 * m * k), tau.unsafe_offset(k), Int64(q_cols), Int64(m), Int64(k),
                                                      Int64(k), Int64(owed), grid_dim=_grid(owed), block_dim=GE_TPB)
     ctx.enqueue_function[cxk_turned_kernel](qp, turn, Int64(q_cols), Int64(min(kk, q_cols)), Int64(m), grid_dim=_grid(m),
                                             block_dim=GE_TPB)

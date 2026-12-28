@@ -161,22 +161,22 @@ def _convert[S: DType, D: DType, TRUTH: Bool = False, CANON: Bool = False](
         for r in range(lo, hi):  # native output marshaling: this task's rows
             for c in range(cols):  # native output marshaling: one element a cell
                 var at = r + c * rows if column_major else r * width + c
-                var v = s[r * src_stride + c]
+                var v = s[unsafe_offset=r * src_stride + c]
                 comptime if TRUTH:
-                    d[at] = Scalar[D](1) if v != Scalar[S](0) else Scalar[D](0)
+                    d[unsafe_offset=at] = Scalar[D](1) if v != Scalar[S](0) else Scalar[D](0)
                 else:
                     comptime if member_narrows[S, D]():
                         if not member_fits[S, D](v):
-                            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad)[t] = Int32(1)
-                            d[at] = Scalar[D](0)
+                            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad)[unsafe_offset=t] = Int32(1)
+                            d[unsafe_offset=at] = Scalar[D](0)
                             continue
                     comptime if CANON and S.is_floating_point() and D.is_floating_point():
                         # a published float (`member_convert_published`): a NaN written as its format's one word,
                         # in this same pass (core/nan_canon.mojo); one compare an element, `identical` only
                         var w = v.cast[D]()
-                        d[at] = _canon_nan[D]() if w != w else w
+                        d[unsafe_offset=at] = _canon_nan[D]() if w != w else w
                     else:
-                        d[at] = v.cast[D]()
+                        d[unsafe_offset=at] = v.cast[D]()
 
     if tasks <= 1:
         _rows(0)
@@ -208,7 +208,7 @@ def member_reorder_words(src: Int, src_stride: Int, dst: Int, rows: Int, cols: I
                 var at = (r + c * rows) * words
                 var from_at = (r * src_stride + c) * words
                 for w in range(words):  # small-loop(the words of one element: two)
-                    d[at + w] = s[from_at + w]
+                    d[unsafe_offset=at + w] = s[unsafe_offset=from_at + w]
 
     if tasks <= 1:
         _rows(0)

@@ -8,6 +8,6 @@ index bbdf17a318..416b30e8b4 100644
      if randomized != 0:
 -        u = cw_unit_draw(key, i)
 +        u = cw_unit_draw(key, i + 1) # SABOTAGE conformal-device-class-draw (lane cov-nf-c-gpu-conformal): the device test row reads the next row's draw
-     cw_sets_row(proba + i * kc, ids + i * kc, kc, Int(kind), Int(last), q, kreg, lam, u, Int(nl),
-                 dst + i * kc * Int(nl))
+     cw_sets_row(proba.unsafe_offset(i * kc), ids.unsafe_offset(i * kc), kc, Int(kind), Int(last), q, kreg, lam, u, Int(nl),
+                 dst.unsafe_offset(i * kc * Int(nl)))
  

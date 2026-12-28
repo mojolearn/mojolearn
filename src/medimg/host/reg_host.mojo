@@ -73,7 +73,7 @@ def _grad_host(src: Int, dst: Int, n: Int, rank: Int, d0: Int, d1: Int, d2: Int)
         var o = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
             for r in range(rank):  # small-loop(rank <= 3)
-                o[r * n + t] = mi_grad_point(s, t, r, rank, d0, d1, d2)
+                o[unsafe_offset=r * n + t] = mi_grad_point(s, t, r, rank, d0, d1, d2)
 
     host_parallelize(task, tasks)
 
@@ -107,7 +107,7 @@ def _gather_host(src: Int, coords: Int, pi: Int, pf: Int, dst: Int, n: Int):
     def task(u: Int) {imm src, imm coords, imm pi, imm pf, imm dst, imm n, imm chunk}:
         var o = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            o[t] = img_gather_point(_f(src), _f(coords), _i(pi), _f(pf), t, n)
+            o[unsafe_offset=t] = img_gather_point(_f(src), _f(coords), _i(pi), _f(pf), t, n)
 
     host_parallelize(task, tasks)
 
@@ -154,7 +154,7 @@ def _reg_sums_host(fix: Int, mov: Int, grad: Int, n_mov: Int, coords: Int, pi: I
                                                                 lanes[q * MI_REG_TPB + t + w])
                 w = w // 2
             for q in range(terms):  # small-loop(at most MI_REG_MAX_TERMS sums)
-                dst[k * terms + q] = lanes[q * MI_REG_TPB]
+                dst[unsafe_offset=k * terms + q] = lanes[q * MI_REG_TPB]
 
     host_parallelize(task, tasks)
     var sums = List[Float32](length=terms, fill=Float32(0))
@@ -182,7 +182,7 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var params = List[Float32](length=np_, fill=Float32(0))
     var init = _f(a[RA_INIT])
     for k in range(np_):  # small-loop(at most 12 parameters)
-        params[k] = init[k]
+        params[k] = init[unsafe_offset=k]
     var scale = mi_linear_scale(rank, nf)
     var terms = mi_reg_terms(metric, rank)
     var values = _f(a[RA_VALUES])
@@ -218,10 +218,10 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             var g = List[Float32]()
             value = mi_metric_grad(sums, metric, rank, g)
             if history != 0:
-                _f(history)[level * iterations + it] = value  # task T17: this step's metric (return_history)
+                _f(history)[unsafe_offset=level * iterations + it] = value  # task T17: this step's metric (return_history)
             if value == value:
                 mi_param_step(transform, rank, params, g, da, lr, scale)
-        values[level] = value
+        values[unsafe_offset=level] = value
         _ = len(fix_l)
         _ = len(mov_l)
         _ = len(grad)
@@ -236,9 +236,9 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     mi_scipy_pair(am, bv, rank, nf, matrix, offset)
     var y_out = _f(a[RA_RESULT])
     for k in range(rank * rank):  # small-loop(rank^2 words)
-        y_out[k] = matrix[k]
+        y_out[unsafe_offset=k] = matrix[k]
     for i in range(rank):  # small-loop(rank words)
-        y_out[rank * rank + i] = offset[i]
+        y_out[unsafe_offset=rank * rank + i] = offset[i]
 
 
 def _smooth_field_host(fa: Int, fb: Int, in_b: Bool, taps: Int, radius: Int, pi: Int, rank: Int, n: Int) -> Bool:
@@ -252,10 +252,10 @@ def _smooth_field_host(fa: Int, fb: Int, in_b: Bool, taps: Int, radius: Int, pi:
 
         def task(u: Int) {imm src, imm dst, imm taps, imm radius, imm ax, imm pi, imm rank, imm n, imm chunk}:
             for comp in range(rank):  # small-loop(the field's planes, rank <= 3)
-                var s = _f(src) + comp * n
-                var o = _f(dst) + comp * n
+                var s = _f(src).unsafe_offset(comp * n)
+                var o = _f(dst).unsafe_offset(comp * n)
                 for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-                    o[t] = img_correlate_point(s, _f(taps), radius, ax, _i(pi), IMG_FMODE_NEAREST, Float32(0), t)
+                    o[unsafe_offset=t] = img_correlate_point(s, _f(taps), radius, ax, _i(pi), IMG_FMODE_NEAREST, Float32(0), t)
 
         host_parallelize(task, tasks)
         cur = not cur
@@ -287,7 +287,7 @@ def medimg_demons_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             var s = _f(ip)
             var o = _f(fa)
             for i in range(u * cchunk, min(total, (u + 1) * cchunk)):  # native data loop (one task's field words)
-                o[i] = s[i]
+                o[unsafe_offset=i] = s[unsafe_offset=i]
 
         host_parallelize(copy_in, ctasks)
     var fgrad = List[Float32](length=max(rank * n, 1), fill=Float32(0))
@@ -328,7 +328,7 @@ def medimg_demons_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var s = _f(rp)
         var o = _f(op)
         for i in range(u * cchunk, min(total, (u + 1) * cchunk)):  # native data loop (one task's field words)
-            o[i] = s[i]
+            o[unsafe_offset=i] = s[unsafe_offset=i]
 
     host_parallelize(copy, ctasks)
     _ = len(fa_l)
@@ -351,8 +351,8 @@ def medimg_affine_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var coef = List[Float32](length=RC_LEN, fill=Float32(0))
     for i in range(rank):  # small-loop(rank <= 3)
         for j in range(rank):  # small-loop(rank <= 3)
-            coef[3 * i + j] = mo[i * rank + j]
-        coef[9 + i] = mo[rank * rank + i]
+            coef[3 * i + j] = mo[unsafe_offset=i * rank + j]
+        coef[9 + i] = mo[unsafe_offset=rank * rank + i]
     var coords = List[Float32](length=max(rank * n, 1), fill=Float32(0))
     _affine_coords_host(_af(coef), _af(coords), n, rank, p[AW_OUT], p[AW_OUT + 1], p[AW_OUT + 2])
     if p[AW_ORDER] >= 2:

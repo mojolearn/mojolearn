@@ -65,7 +65,7 @@ def _load_tail(scr: PW, at: Int, tail: PW, count: Int):
     """The program's inputs after the abscissas: its inputs hold the first scratch words in order (usermodel/lower.mojo
     allocates them first), and no instruction writes them."""
     for k in range(count):  # the program's other inputs
-        scr[at + k] = tail[k]
+        scr[unsafe_offset=at + k] = tail[unsafe_offset=k]
 
 
 # ---------------------------------------------------------------- a rule's values and sums
@@ -79,8 +79,8 @@ def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var n = a.i4
     var m = a.i5
     var c = u // n
-    var cell = w + (a.i0 + c * (CELL_DIM * d + a.i3))
-    var rule = w + a.i8
+    var cell = w.unsafe_offset(a.i0 + c * (CELL_DIM * d + a.i3))
+    var rule = w.unsafe_offset(a.i8)
     var node = u - c * n
     var rest = node
     var factor = D64_ONE
@@ -93,10 +93,10 @@ def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
             var up = rest // a.i7
             at = rest - up * a.i7
             rest = up
-        var own = cell + CELL_DIM * i
-        var t = dadd(own[0], dmul(own[1], rule[at]))
+        var own = cell.unsafe_offset(CELL_DIM * i)
+        var t = dadd(own[unsafe_offset=0], dmul(own[unsafe_offset=1], rule[unsafe_offset=at]))
         var x = t
-        var change = _int(own[3])
+        var change = _int(own[unsafe_offset=3])
         if change != QT_NONE:
             if dlt(dabs(t), _T_MIN):
                 zero = True
@@ -108,45 +108,45 @@ def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
                     y = ddiv(dsub(D64_ONE, dabs(t)), t)
                 x = y
                 if change == QT_UP:
-                    x = dadd(own[2], y)
+                    x = dadd(own[unsafe_offset=2], y)
                 elif change == QT_DOWN:
-                    x = dsub(own[2], y)
+                    x = dsub(own[unsafe_offset=2], y)
                 factor = ddiv(ddiv(factor, t), t)
                 fold = change == QT_FOLD
-        scr[i] = x
+        scr[unsafe_offset=i] = x
         i -= 1
-    var dst = w + (a.i1 + u * m)
+    var dst = w.unsafe_offset(a.i1 + u * m)
     if zero:
         for e in range(m):  # the outputs
-            dst[e] = D64_ZERO
+            dst[unsafe_offset=e] = D64_ZERO
         return
-    _load_tail(scr, d, cell + CELL_DIM * d, a.i3)
-    var pl = plan + a.i9
+    _load_tail(scr, d, cell.unsafe_offset(CELL_DIM * d), a.i3)
+    var pl = plan.unsafe_offset(a.i9)
     var y = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))
     for side in range(2 if fold else 1):  # x, then -x (one copy of the evaluator in the kernel)
         if side == 1:
-            scr[0] = dneg(scr[0])
+            scr[unsafe_offset=0] = dneg(scr[unsafe_offset=0])
         um_forward[DType.uint64](pl, scr)
         if side == 0:
             for e in range(m):  # the outputs
-                dst[e] = y[e]
+                dst[unsafe_offset=e] = y[unsafe_offset=e]
         else:
             for e in range(m):  # the outputs
-                dst[e] = dadd(dst[e], y[e])
+                dst[unsafe_offset=e] = dadd(dst[unsafe_offset=e], y[unsafe_offset=e])
     if factor != D64_ONE:
         for e in range(m):  # the outputs
-            dst[e] = dmul(dst[e], factor)
+            dst[unsafe_offset=e] = dmul(dst[unsafe_offset=e], factor)
 
 
 @always_inline
 def _at(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_AT. i0 the inputs (i3 words a unit), i1 the values (i5 a unit), i9 the plan's place."""
-    _load_tail(scr, 0, w + (a.i0 + u * a.i3), a.i3)
-    var pl = plan + a.i9
+    _load_tail(scr, 0, w.unsafe_offset(a.i0 + u * a.i3), a.i3)
+    var pl = plan.unsafe_offset(a.i9)
     um_forward[DType.uint64](pl, scr)
     var y = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))
     for e in range(a.i5):  # the outputs
-        w[a.i1 + u * a.i5 + e] = y[e]
+        w[unsafe_offset=a.i1 + u * a.i5 + e] = y[unsafe_offset=e]
 
 
 @always_inline
@@ -154,13 +154,13 @@ def _sample(u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     """QC_SAMPLE. The sample's point u, d numbers of [0, 1): i0 the lower limits (d words), then the widths (d), then the
     tail (i3 words); i1 the values, i2 d, i9 the plan's place."""
     var d = a.i2
-    var box = w + a.i0
+    var box = w.unsafe_offset(a.i0)
     for i in range(d):  # the variables
-        scr[i] = dadd(dmul(x[u * d + i], box[d + i]), box[i])
-    _load_tail(scr, d, box + 2 * d, a.i3)
-    var pl = plan + a.i9
+        scr[unsafe_offset=i] = dadd(dmul(x[unsafe_offset=u * d + i], box[unsafe_offset=d + i]), box[unsafe_offset=i])
+    _load_tail(scr, d, box.unsafe_offset(2 * d), a.i3)
+    var pl = plan.unsafe_offset(a.i9)
     um_forward[DType.uint64](pl, scr)
-    w[a.i1 + u] = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))[0]
+    w[unsafe_offset=a.i1 + u] = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))[unsafe_offset=0]
 
 
 @always_inline
@@ -168,27 +168,27 @@ def _weight(a: QuadArgs, w: PW, c: Int, j: Int, lower: Bool) -> D64:
     """Node j's weight, or its lower rule's."""
     var n = a.i4
     if a.i6 == QR_TABLE:
-        return w[a.i8 + n * a.i2 + (n if lower else 0) + j]
+        return w[unsafe_offset=a.i8 + n * a.i2 + (n if lower else 0) + j]
     if a.i6 == QR_PRODUCT:
-        var own = w + (a.i8 + (2 * a.i7 if lower else a.i7))
+        var own = w.unsafe_offset(a.i8 + (2 * a.i7 if lower else a.i7))
         var rest = j
         var v = D64_ONE
         for _ in range(a.i2):  # the dimensions, last first
             var up = rest // a.i7
-            v = dmul(v, own[rest - up * a.i7])
+            v = dmul(v, own[unsafe_offset=rest - up * a.i7])
             rest = up
         return v
     if a.i6 == QR_CELL:
-        return w[a.i11 + (3 * c + (2 if lower else 1)) * n + j]
+        return w[unsafe_offset=a.i11 + (3 * c + (2 if lower else 1)) * n + j]
     return D64_ZERO if lower else D64_ONE
 
 
 @always_inline
 def _weighted(a: QuadArgs, w: PW, c: Int, e: Int, j: Int) -> D64:
     """The value the sums take at node j of output e of cell c."""
-    var v = w[a.i1 + (c * a.i4 + j) * a.i5 + e]
+    var v = w[unsafe_offset=a.i1 + (c * a.i4 + j) * a.i5 + e]
     if a.i6 == QR_CELL:
-        return dmul(v, w[a.i11 + 3 * c * a.i4 + j])
+        return dmul(v, w[unsafe_offset=a.i11 + 3 * c * a.i4 + j])
     return v
 
 
@@ -206,9 +206,9 @@ def _fold(a: QuadArgs, w: PW, c: Int, e: Int, r: Int, dst: PW):
         if l != D64_ZERO:
             low = dadd(low, dmul(l, v))
         size = dadd(size, dabs(term))
-    dst[0] = high
-    dst[1] = low
-    dst[2] = size
+    dst[unsafe_offset=0] = high
+    dst[unsafe_offset=1] = low
+    dst[unsafe_offset=2] = size
 
 
 @always_inline
@@ -217,7 +217,7 @@ def _run(u: Int, a: QuadArgs, w: PW):
     var runs = quad_runs(a.i4)
     var o = u // runs
     var c = o // a.i5
-    _fold(a, w, c, o - c * a.i5, u - o * runs, w + (a.i10 + u * RUN_WORDS))
+    _fold(a, w, c, o - c * a.i5, u - o * runs, w.unsafe_offset(a.i10 + u * RUN_WORDS))
 
 
 @always_inline
@@ -225,23 +225,23 @@ def _sum(u: Int, a: QuadArgs, w: PW):
     """QC_SUM. QC_RUN's words, i12 the answers. Unit c m + e: the runs met ascending; one run is summed here."""
     var c = u // a.i5
     var e = u - c * a.i5
-    var dst = w + (a.i12 + u * SUM_WORDS)
+    var dst = w.unsafe_offset(a.i12 + u * SUM_WORDS)
     var runs = quad_runs(a.i4)
     if runs > 1:
-        var src = w + (a.i10 + u * runs * RUN_WORDS)
+        var src = w.unsafe_offset(a.i10 + u * runs * RUN_WORDS)
         for k in range(RUN_WORDS):  # the three sums
             var s = D64_ZERO
             for r in range(runs):  # the runs, ascending
-                s = dadd(s, src[r * RUN_WORDS + k])
-            dst[k] = s
-        dst[3] = D64_ZERO
+                s = dadd(s, src[unsafe_offset=r * RUN_WORDS + k])
+            dst[unsafe_offset=k] = s
+        dst[unsafe_offset=3] = D64_ZERO
         return
     _fold(a, w, c, e, 0, dst)
-    var middle = dmul(dst[0], D64_HALF)
+    var middle = dmul(dst[unsafe_offset=0], D64_HALF)
     var spread = D64_ZERO
     for j in range(a.i4):  # the nodes, ascending
         spread = dadd(spread, dmul(_weight(a, w, c, j, False), dabs(dsub(_weighted(a, w, c, e, j), middle))))
-    dst[3] = spread
+    dst[unsafe_offset=3] = spread
 
 
 @always_inline
@@ -249,8 +249,8 @@ def _legendre(u: Int, a: QuadArgs, w: PW):
     """QC_LEGENDRE. i0 n, i1 the nodes, i2 the weights (n words each). Node u of the Gauss-Legendre rule of n nodes, ascending:
     core/special_orth_d64.mojo's, the one body of these nodes."""
     var node = sx_nodes_legendre(a.i0, u, D64_ONE)
-    w[a.i1 + u] = node[0]
-    w[a.i2 + u] = node[1]
+    w[unsafe_offset=a.i1 + u] = node[0]
+    w[unsafe_offset=a.i2 + u] = node[1]
 
 
 @always_inline
@@ -258,19 +258,19 @@ def _spread(u: Int, a: QuadArgs, w: PW):
     """QC_SPREAD. i0 the geometry (integers): the answer's rank, its 8 extents, then 9 words a source: its place and its
     strides, 0 along an axis it repeats on; i1 the sources, i2 the elements' words, i3 their count an element, i4 the
     first element. Element i4 + u takes one word of each source."""
-    var g = w + a.i0
-    var rank = _int(g[0])
+    var g = w.unsafe_offset(a.i0)
+    var rank = _int(g[unsafe_offset=0])
     for s in range(a.i1):  # the sources
-        var own = g + (9 + 9 * s)
-        var at = _int(own[0])
+        var own = g.unsafe_offset(9 + 9 * s)
+        var at = _int(own[unsafe_offset=0])
         var rest = a.i4 + u
         var k = rank - 1
         while k >= 0:  # the axes, last first
-            var up = rest // _int(g[1 + k])
-            at += (rest - up * _int(g[1 + k])) * _int(own[1 + k])
+            var up = rest // _int(g[unsafe_offset=1 + k])
+            at += (rest - up * _int(g[unsafe_offset=1 + k])) * _int(own[unsafe_offset=1 + k])
             rest = up
             k -= 1
-        w[a.i2 + u * a.i3 + s] = w[at]
+        w[unsafe_offset=a.i2 + u * a.i3 + s] = w[unsafe_offset=at]
 
 
 # ---------------------------------------------------------------- tanhsinh
@@ -280,12 +280,12 @@ def _spread(u: Int, a: QuadArgs, w: PW):
 def _value[LOG: Bool = False](plan: PW, scr: PW, x: D64, mode: Int, which: Int = 0) -> D64:
     """The program at x by the element's mode (TSM_*), its value `which`; its other inputs are loaded. LOG: the program
     answers logarithms, and so does this."""
-    var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT)) + which
+    var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT)).unsafe_offset(which)
     var v = D64_ZERO
     for side in range(2 if mode == TSM_EVEN else 1):  # x or -x, or both (one copy of the evaluator in the kernel)
-        scr[0] = dneg(x) if side == 1 or mode == TSM_NEGATED else x
+        scr[unsafe_offset=0] = dneg(x) if side == 1 or mode == TSM_NEGATED else x
         um_forward[DType.uint64](plan, scr)
-        v = y[0] if side == 0 else _plus[LOG](v, y[0])
+        v = y[unsafe_offset=0] if side == 0 else _plus[LOG](v, y[unsafe_offset=0])
     if mode == TSM_EVEN and deq(x, D64_ZERO):
         v = _times[LOG](v, D64_HALF, LOG_HALF)
     return v
@@ -360,7 +360,7 @@ def _ts_pair(u: Int, a: QuadArgs, w: PW):
     sides, so half its weight."""
     var k = a.i1
     var j = u if k == 0 else 2 * u + 1
-    var h = dmul(w[a.i2], UInt64(1023 - k) << 52)
+    var h = dmul(w[unsafe_offset=a.i2], UInt64(1023 - k) << 52)
     var e = dexp(dmul(dfrom_int(j), h))
     var back = ddiv(D64_ONE, e)
     var u1 = dmul(_PI_2, dmul(D64_HALF, dadd(e, back)))
@@ -370,8 +370,8 @@ def _ts_pair(u: Int, a: QuadArgs, w: PW):
     var weight = ddiv(ddiv(u1, ch), ch)
     if k == 0 and u == 0:
         weight = dmul(weight, D64_HALF)
-    w[a.i0 + 2 * u] = ddiv(D64_ONE, dmul(e2, ch))
-    w[a.i0 + 2 * u + 1] = weight
+    w[unsafe_offset=a.i0 + 2 * u] = ddiv(D64_ONE, dmul(e2, ch))
+    w[unsafe_offset=a.i0 + 2 * u + 1] = weight
 
 
 @always_inline
@@ -405,51 +405,51 @@ def _ts_begin[LOG: Bool = False](st: PW, a_in: D64, b_in: D64, mode: Int, tail: 
         a = b
         b = held
         flip = 1
-    st[TS_A0] = D64_ZERO
+    st[unsafe_offset=TS_A0] = D64_ZERO
     if _infinite(a) and _infinite(b):
         form = TSF_LINE
         a = dneg(D64_ONE)
         b = D64_ONE
     elif _infinite(a):
         form = TSF_DOWN
-        st[TS_A0] = dneg(b)
+        st[unsafe_offset=TS_A0] = dneg(b)
         a = D64_ZERO
         b = D64_ONE
     elif _infinite(b):
         form = TSF_UP
-        st[TS_A0] = a
+        st[unsafe_offset=TS_A0] = a
         a = D64_ZERO
         b = D64_ONE
-    st[TS_STATUS] = UInt64(status)
-    st[TS_A] = a
-    st[TS_B] = b
-    st[TS_FORM] = UInt64(form)
-    st[TS_FLIP] = UInt64(flip)
-    st[TS_MODE] = UInt64(mode)
-    st[TS_XR] = dneg(D64_INF)
-    st[TS_FR] = D64_NAN
-    st[TS_WR] = D64_ZERO
-    st[TS_XL] = D64_INF
-    st[TS_FL] = D64_NAN
-    st[TS_WL] = D64_ZERO
-    st[TS_S1] = sum
-    st[TS_S2] = _zero[LOG]()
-    st[TS_ERR] = error
-    st[TS_NFEV] = UInt64(1)
-    st[TS_NIT] = UInt64(0)
+    st[unsafe_offset=TS_STATUS] = UInt64(status)
+    st[unsafe_offset=TS_A] = a
+    st[unsafe_offset=TS_B] = b
+    st[unsafe_offset=TS_FORM] = UInt64(form)
+    st[unsafe_offset=TS_FLIP] = UInt64(flip)
+    st[unsafe_offset=TS_MODE] = UInt64(mode)
+    st[unsafe_offset=TS_XR] = dneg(D64_INF)
+    st[unsafe_offset=TS_FR] = D64_NAN
+    st[unsafe_offset=TS_WR] = D64_ZERO
+    st[unsafe_offset=TS_XL] = D64_INF
+    st[unsafe_offset=TS_FL] = D64_NAN
+    st[unsafe_offset=TS_WL] = D64_ZERO
+    st[unsafe_offset=TS_S1] = sum
+    st[unsafe_offset=TS_S2] = _zero[LOG]()
+    st[unsafe_offset=TS_ERR] = error
+    st[unsafe_offset=TS_NFEV] = UInt64(1)
+    st[unsafe_offset=TS_NIT] = UInt64(0)
 
 
 @always_inline
 def _ts_abscissa(st: PW, side: Int, complement: D64) -> D64:
     """Side 0 the right one, counted from b, side 1 the left one, from a."""
-    var part = dmul(dmul(dsub(st[TS_B], st[TS_A]), D64_HALF), complement)
-    return dsub(st[TS_B], part) if side == 0 else dadd(st[TS_A], part)
+    var part = dmul(dmul(dsub(st[unsafe_offset=TS_B], st[unsafe_offset=TS_A]), D64_HALF), complement)
+    return dsub(st[unsafe_offset=TS_B], part) if side == 0 else dadd(st[unsafe_offset=TS_A], part)
 
 
 @always_inline
 def _ts_inside(st: PW, x: D64) -> Bool:
     """Whether x is strictly inside the limits: a limit itself is no abscissa."""
-    return dgt(x, st[TS_A]) and dlt(x, st[TS_B])
+    return dgt(x, st[unsafe_offset=TS_A]) and dlt(x, st[unsafe_offset=TS_B])
 
 
 @always_inline
@@ -461,7 +461,7 @@ def _ts_change(st: PW, form: Int, x: D64, mut at: D64, mut factor: D64):
         at = ddiv(x, gap)
         factor = ddiv(ddiv(dadd(D64_ONE, dmul(x, x)), gap), gap)
     elif form != TSF_PLAIN:
-        at = dadd(dsub(ddiv(D64_ONE, x), D64_ONE), st[TS_A0])
+        at = dadd(dsub(ddiv(D64_ONE, x), D64_ONE), st[unsafe_offset=TS_A0])
         if form == TSF_DOWN:
             at = dneg(at)
         factor = ddiv(ddiv(D64_ONE, x), x)
@@ -475,23 +475,23 @@ def _ts_point[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: 
     var n = a.i6
     var o = u // n
     var e = o // 2
-    var st = w + (a.i0 + e * a.i1)
-    if _int(st[TS_STATUS]) != TSS_GOES_ON:
+    var st = w.unsafe_offset(a.i0 + e * a.i1)
+    if _int(st[unsafe_offset=TS_STATUS]) != TSS_GOES_ON:
         return
-    var x = _ts_abscissa(st, o - 2 * e, w[a.i5 + 2 * (u - o * n)])
+    var x = _ts_abscissa(st, o - 2 * e, w[unsafe_offset=a.i5 + 2 * (u - o * n)])
     if not _ts_inside(st, x):
         return
-    var form = _int(st[TS_FORM])
+    var form = _int(st[unsafe_offset=TS_FORM])
     var factor = D64_ONE
     var at = x
     _ts_change(st, form, x, at, factor)
-    var tail = w + (a.i2 + e * a.i3)
+    var tail = w.unsafe_offset(a.i2 + e * a.i3)
     _load_tail(scr, 1, tail, a.i4)
     var which = 0
     comptime if PICK:
-        which = dto_int(tail[a.i4])
-    var v = _value[LOG](plan + a.i9, scr, at, _int(st[TS_MODE]), which)
-    w[a.i7 + u] = _weigh[LOG](v, factor) if form != TSF_PLAIN else v
+        which = dto_int(tail[unsafe_offset=a.i4])
+    var v = _value[LOG](plan.unsafe_offset(a.i9), scr, at, _int(st[unsafe_offset=TS_MODE]), which)
+    w[unsafe_offset=a.i7 + u] = _weigh[LOG](v, factor) if form != TSF_PLAIN else v
 
 
 @always_inline
@@ -502,11 +502,11 @@ def _ts_run[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     var runs = quad_runs(n)
     var o = u // runs
     var e = o // 2
-    var st = w + (a.i0 + e * a.i1)
-    if _int(st[TS_STATUS]) != TSS_GOES_ON:
+    var st = w.unsafe_offset(a.i0 + e * a.i1)
+    if _int(st[unsafe_offset=TS_STATUS]) != TSS_GOES_ON:
         return
     var r = u - o * runs
-    var alpha = dmul(dsub(st[TS_B], st[TS_A]), D64_HALF)
+    var alpha = dmul(dsub(st[unsafe_offset=TS_B], st[unsafe_offset=TS_A]), D64_HALF)
     var last_x = D64_NAN
     var last_f = D64_NAN
     var last_w = D64_ZERO
@@ -516,11 +516,11 @@ def _ts_run[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     var peak = _zero[LOG]()
     var lost_peak = D64_ZERO
     for j in range(r * QUAD_RUN, min((r + 1) * QUAD_RUN, n)):  # the run's abscissas
-        var x = _ts_abscissa(st, o - 2 * e, w[a.i5 + 2 * j])
-        var weight = dmul(w[a.i5 + 2 * j + 1], alpha)
+        var x = _ts_abscissa(st, o - 2 * e, w[unsafe_offset=a.i5 + 2 * j])
+        var weight = dmul(w[unsafe_offset=a.i5 + 2 * j + 1], alpha)
         if weight == D64_ZERO or not _ts_inside(st, x):
             continue
-        var f = w[a.i7 + o * n + j]
+        var f = w[unsafe_offset=a.i7 + o * n + j]
         if _is_number[LOG](f):
             var term = _weigh[LOG](f, weight)
             comptime if LOG:
@@ -536,14 +536,14 @@ def _ts_run[LOG: Bool](u: Int, a: QuadArgs, w: PW):
             lost = dadd(lost, weight)
             if dgt(weight, lost_peak):
                 lost_peak = weight
-    var dst = w + (a.i8 + u * TS_RUN)
-    dst[0] = last_x
-    dst[1] = last_f
-    dst[2] = last_w
-    dst[3] = logs.value() if LOG else total
-    dst[4] = lost
-    dst[5] = peak
-    dst[6] = lost_peak
+    var dst = w.unsafe_offset(a.i8 + u * TS_RUN)
+    dst[unsafe_offset=0] = last_x
+    dst[unsafe_offset=1] = last_f
+    dst[unsafe_offset=2] = last_w
+    dst[unsafe_offset=3] = logs.value() if LOG else total
+    dst[unsafe_offset=4] = lost
+    dst[unsafe_offset=5] = peak
+    dst[unsafe_offset=6] = lost_peak
 
 
 @always_inline
@@ -561,28 +561,28 @@ def _ts_step[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     `check_termination` for element u: a value that is not finite is taken as the outermost finite one of its side; the
     first estimate, made of levels 0 .. i4 at once, brings the two before it. LOG: atol, rtol and what the state holds of
     sums and errors are logarithms."""
-    var st = w + (a.i0 + u * a.i1)
-    if _int(st[TS_STATUS]) != TSS_GOES_ON:
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    if _int(st[unsafe_offset=TS_STATUS]) != TSS_GOES_ON:
         return
     var at = a.i2
     for k in range(a.i3, a.i4 + 1):  # the levels
         var runs = quad_runs(ts_level_count(k))
         for side in range(2):
-            var own = w + (at + (2 * u + side) * runs * TS_RUN)
+            var own = w.unsafe_offset(at + (2 * u + side) * runs * TS_RUN)
             var r = runs - 1
-            while r >= 0 and disnan(own[r * TS_RUN]):  # the outermost run that holds a valid abscissa
+            while r >= 0 and disnan(own[unsafe_offset=r * TS_RUN]):  # the outermost run that holds a valid abscissa
                 r -= 1
             if r < 0:
                 continue
-            own = own + r * TS_RUN
-            if side == 0 and dgt(own[0], st[TS_XR]):
-                st[TS_XR] = own[0]
-                st[TS_FR] = own[1]
-                st[TS_WR] = own[2]
-            elif side == 1 and dlt(own[0], st[TS_XL]):
-                st[TS_XL] = own[0]
-                st[TS_FL] = own[1]
-                st[TS_WL] = own[2]
+            own = own.unsafe_offset(r * TS_RUN)
+            if side == 0 and dgt(own[unsafe_offset=0], st[unsafe_offset=TS_XR]):
+                st[unsafe_offset=TS_XR] = own[unsafe_offset=0]
+                st[unsafe_offset=TS_FR] = own[unsafe_offset=1]
+                st[unsafe_offset=TS_WR] = own[unsafe_offset=2]
+            elif side == 1 and dlt(own[unsafe_offset=0], st[unsafe_offset=TS_XL]):
+                st[unsafe_offset=TS_XL] = own[unsafe_offset=0]
+                st[unsafe_offset=TS_FL] = own[unsafe_offset=1]
+                st[unsafe_offset=TS_WL] = own[unsafe_offset=2]
         at += a.i5 * 2 * runs * TS_RUN
     var total = _zero[LOG]()
     var before = _zero[LOG]()  # without the last level, and without the last two
@@ -595,23 +595,23 @@ def _ts_step[LOG: Bool](u: Int, a: QuadArgs, w: PW):
         before2 = before
         before = total
         for side in range(2):
-            var edge = st[TS_FR] if side == 0 else st[TS_FL]
-            var own = w + (at + (2 * u + side) * runs * TS_RUN)
+            var edge = st[unsafe_offset=TS_FR] if side == 0 else st[unsafe_offset=TS_FL]
+            var own = w.unsafe_offset(at + (2 * u + side) * runs * TS_RUN)
             for _ in range(runs):  # the runs, ascending
-                total = _plus[LOG](total, own[3])
-                peak = _larger(peak, own[5])
-                if own[4] != D64_ZERO:
-                    total = _plus[LOG](total, _weigh[LOG](edge, own[4]))
-                    peak = _larger(peak, _weigh[LOG](_size[LOG](edge), own[6]))
-                own = own + TS_RUN
+                total = _plus[LOG](total, own[unsafe_offset=3])
+                peak = _larger(peak, own[unsafe_offset=5])
+                if own[unsafe_offset=4] != D64_ZERO:
+                    total = _plus[LOG](total, _weigh[LOG](edge, own[unsafe_offset=4]))
+                    peak = _larger(peak, _weigh[LOG](_size[LOG](edge), own[unsafe_offset=6]))
+                own = own.unsafe_offset(TS_RUN)
         made += 2 * ts_level_count(k)
         at += a.i5 * 2 * runs * TS_RUN
     var level = a.i4
-    var h = dmul(w[a.i6], UInt64(1023 - level) << 52)
+    var h = dmul(w[unsafe_offset=a.i6], UInt64(1023 - level) << 52)
     var s = _weigh[LOG](total, h)
-    var s1 = st[TS_S1]
-    var s2 = st[TS_S2]
-    if _int(st[TS_NIT]) == 0:
+    var s1 = st[unsafe_offset=TS_S1]
+    var s2 = st[unsafe_offset=TS_S2]
+    if _int(st[unsafe_offset=TS_NIT]) == 0:
         s1 = _weigh[LOG](before, dmul(D64_TWO, h))
         s2 = _weigh[LOG](before2, dmul(_FOUR, h))
     else:
@@ -638,22 +638,22 @@ def _ts_step[LOG: Bool](u: Int, a: QuadArgs, w: PW):
             elif disnan(d1):
                 power = D64_NAN
             square = dmul(d1, d1)
-        var edge = _larger(_size[LOG](_weigh[LOG](st[TS_FL], st[TS_WL])), _size[LOG](_weigh[LOG](st[TS_FR], st[TS_WR])))
+        var edge = _larger(_size[LOG](_weigh[LOG](st[unsafe_offset=TS_FL], st[unsafe_offset=TS_WL])), _size[LOG](_weigh[LOG](st[unsafe_offset=TS_FR], st[unsafe_offset=TS_WR])))
         error = _larger(_larger(power, square), _larger(_times[LOG](peak, _EPS, LOG_EPS), edge))
         error = _larger(error, _times[LOG](_size[LOG](s), _EPS, LOG_EPS))
         if dlt(d1, error):
             error = d1
         var part = dsub(error, s) if LOG else ddiv(error, dabs(s))  # of the sum
-        if dlt(error, w[a.i6 + 1]) or dlt(part, w[a.i6 + 2]):
+        if dlt(error, w[unsafe_offset=a.i6 + 1]) or dlt(part, w[unsafe_offset=a.i6 + 2]):
             status = TSS_DONE
     if status != TSS_DONE and not _is_number[LOG](s):
         status = TSS_VALUE
-    st[TS_STATUS] = UInt64(status)
-    st[TS_S2] = s1
-    st[TS_S1] = s
-    st[TS_ERR] = error
-    st[TS_NIT] += UInt64(1)
-    st[TS_NFEV] += UInt64(made)
+    st[unsafe_offset=TS_STATUS] = UInt64(status)
+    st[unsafe_offset=TS_S2] = s1
+    st[unsafe_offset=TS_S1] = s
+    st[unsafe_offset=TS_ERR] = error
+    st[unsafe_offset=TS_NIT] += UInt64(1)
+    st[unsafe_offset=TS_NFEV] += UInt64(made)
 
 
 # ---------------------------------------------------------------- nsum
@@ -664,12 +664,12 @@ def _ns_begin[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, step, then the program's other inputs),
     i3 their stride, i5 maxterms. scipy's `nsum` up to its four branches; QC_TS_BEGIN starts the integral of the one that
     takes one."""
-    var src = w + (a.i2 + u * a.i3)
-    var lo = src[0]
-    var hi = src[1]
-    var step = src[2]
-    var st = w + (a.i0 + u * a.i1)
-    var ns = st + TS_LEN
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var lo = src[unsafe_offset=0]
+    var hi = src[unsafe_offset=1]
+    var step = src[unsafe_offset=2]
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ns = st.unsafe_offset(TS_LEN)
     var valid = dge(hi, lo) and _finite(step) and dgt(step, D64_ZERO)
     var terms = ddiv(dsub(hi, lo), step)
     if _finite(terms):
@@ -692,21 +692,21 @@ def _ns_begin[LOG: Bool](u: Int, a: QuadArgs, w: PW):
         else:
             mode = TSM_EVEN
             lo = D64_ZERO
-    ns[NS_KIND] = UInt64(kind)
-    ns[NS_A] = lo
-    ns[NS_B] = hi
-    ns[NS_STEP] = step
-    ns[NS_COUNT] = UInt64(count)
-    ns[NS_TOL] = _zero[LOG]()
-    ns[NS_FK] = _zero[LOG]()
-    ns[NS_FB] = _zero[LOG]()
-    ns[NS_SUM] = _zero[LOG]()
-    ns[NS_ERR] = _zero[LOG]()
-    ns[NS_STATUS] = UInt64(0)
-    ns[NS_NFEV] = UInt64(0)
-    ns[NS_SHORT] = UInt64(0)
-    ns[NS_MODE] = UInt64(mode)
-    st[TS_STATUS] = UInt64(TSS_IDLE)
+    ns[unsafe_offset=NS_KIND] = UInt64(kind)
+    ns[unsafe_offset=NS_A] = lo
+    ns[unsafe_offset=NS_B] = hi
+    ns[unsafe_offset=NS_STEP] = step
+    ns[unsafe_offset=NS_COUNT] = UInt64(count)
+    ns[unsafe_offset=NS_TOL] = _zero[LOG]()
+    ns[unsafe_offset=NS_FK] = _zero[LOG]()
+    ns[unsafe_offset=NS_FB] = _zero[LOG]()
+    ns[unsafe_offset=NS_SUM] = _zero[LOG]()
+    ns[unsafe_offset=NS_ERR] = _zero[LOG]()
+    ns[unsafe_offset=NS_STATUS] = UInt64(0)
+    ns[unsafe_offset=NS_NFEV] = UInt64(0)
+    ns[unsafe_offset=NS_SHORT] = UInt64(0)
+    ns[unsafe_offset=NS_MODE] = UInt64(mode)
+    st[unsafe_offset=TS_STATUS] = UInt64(TSS_IDLE)
 
 
 @always_inline
@@ -722,59 +722,59 @@ def _ns_value[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     search for the last term summed: the terms n / 2 places away, then the ones after them."""
     var n = a.i6
     var e = u // n
-    var ns = w + (a.i0 + e * a.i1 + TS_LEN)
+    var ns = w.unsafe_offset(a.i0 + e * a.i1 + TS_LEN)
     var i = u - e * n
     var after = False
     if a.i11 != 0:
         i += a.i8
-        if i >= _int(ns[NS_COUNT]):
+        if i >= _int(ns[unsafe_offset=NS_COUNT]):
             return
     else:
-        if _int(ns[NS_KIND]) != NSK_BOUND:
+        if _int(ns[unsafe_offset=NS_KIND]) != NSK_BOUND:
             return
         after = i >= n // 2
         i = _ns_steps(i - n // 2 if after else i, n // 2, a.i5)
-    var x = dadd(ns[NS_A], dmul(dfrom_int(i), ns[NS_STEP]))
+    var x = dadd(ns[unsafe_offset=NS_A], dmul(dfrom_int(i), ns[unsafe_offset=NS_STEP]))
     if after:
-        x = dadd(x, ns[NS_STEP])
-    _load_tail(scr, 1, w + (a.i2 + e * a.i3 + 3), a.i4)
-    w[a.i7 + u] = _value[LOG](plan + a.i9, scr, x, _int(ns[NS_MODE]))
+        x = dadd(x, ns[unsafe_offset=NS_STEP])
+    _load_tail(scr, 1, w.unsafe_offset(a.i2 + e * a.i3 + 3), a.i4)
+    w[unsafe_offset=a.i7 + u] = _value[LOG](plan.unsafe_offset(a.i9), scr, x, _int(ns[unsafe_offset=NS_MODE]))
 
 
 @always_inline
 def _ns_pick[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_NS_PICK. QC_NS_VALUE's words, i6 the places searched, i8 the settings (the base step, atol, rtol). scipy's
     `_integral_bound` from the lower bound of the sum to the term the integral starts at."""
-    var st = w + (a.i0 + u * a.i1)
-    var ns = st + TS_LEN
-    if _int(ns[NS_KIND]) != NSK_BOUND:
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ns = st.unsafe_offset(TS_LEN)
+    if _int(ns[unsafe_offset=NS_KIND]) != NSK_BOUND:
         return
-    var status = _int(st[TS_STATUS])
+    var status = _int(st[unsafe_offset=TS_STATUS])
     if status == TSS_GOES_ON:
         status = TSS_LIMIT
-    var tol = _plus[LOG](w[a.i8 + 1], _times[LOG](st[TS_S1], w[a.i8 + 2], w[a.i8 + 2]))
+    var tol = _plus[LOG](w[unsafe_offset=a.i8 + 1], _times[LOG](st[unsafe_offset=TS_S1], w[unsafe_offset=a.i8 + 2], w[unsafe_offset=a.i8 + 2]))
     if status == TSS_VALUE:
         tol = D64_NAN
-    var own = w + (a.i7 + u * 2 * a.i6)
+    var own = w.unsafe_offset(a.i7 + u * 2 * a.i6)
     var early = 0
     for q in range(a.i6):  # the places searched
-        if dgt(own[q], tol) or dgt(own[a.i6 + q], own[q]):
+        if dgt(own[unsafe_offset=q], tol) or dgt(own[unsafe_offset=a.i6 + q], own[unsafe_offset=q]):
             early += 1
     var at = min(early, a.i6 - 1)
     var count = _ns_steps(at, a.i6, a.i5)
-    var made = _int(st[TS_NFEV]) + 2 * a.i6
-    ns[NS_FB] = _zero[LOG]()
-    if _finite(ns[NS_B]):
-        _load_tail(scr, 1, w + (a.i2 + u * a.i3 + 3), a.i4)
-        ns[NS_FB] = _value[LOG](plan + a.i9, scr, ns[NS_B], _int(ns[NS_MODE]))
+    var made = _int(st[unsafe_offset=TS_NFEV]) + 2 * a.i6
+    ns[unsafe_offset=NS_FB] = _zero[LOG]()
+    if _finite(ns[unsafe_offset=NS_B]):
+        _load_tail(scr, 1, w.unsafe_offset(a.i2 + u * a.i3 + 3), a.i4)
+        ns[unsafe_offset=NS_FB] = _value[LOG](plan.unsafe_offset(a.i9), scr, ns[unsafe_offset=NS_B], _int(ns[unsafe_offset=NS_MODE]))
         made += 1
-    ns[NS_TOL] = tol
-    ns[NS_FK] = own[at]
-    ns[NS_COUNT] = UInt64(count)
-    ns[NS_STATUS] = UInt64(status)
-    ns[NS_SHORT] = UInt64(1 if early == a.i6 else 0)
-    ns[NS_NFEV] = UInt64(made)
-    st[TS_STATUS] = UInt64(TSS_IDLE)
+    ns[unsafe_offset=NS_TOL] = tol
+    ns[unsafe_offset=NS_FK] = own[unsafe_offset=at]
+    ns[unsafe_offset=NS_COUNT] = UInt64(count)
+    ns[unsafe_offset=NS_STATUS] = UInt64(status)
+    ns[unsafe_offset=NS_SHORT] = UInt64(1 if early == a.i6 else 0)
+    ns[unsafe_offset=NS_NFEV] = UInt64(made)
+    st[unsafe_offset=TS_STATUS] = UInt64(TSS_IDLE)
 
 
 @always_inline
@@ -782,31 +782,31 @@ def _ns_fold[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_FOLD. QC_NS_VALUE's words of a block, i10 the runs' sums. Unit e runs + r."""
     var runs = quad_runs(a.i6)
     var e = u // runs
-    var ns = w + (a.i0 + e * a.i1 + TS_LEN)
+    var ns = w.unsafe_offset(a.i0 + e * a.i1 + TS_LEN)
     var r = u - e * runs
     var total = D64_ZERO
-    var stop = min(min((r + 1) * QUAD_RUN, a.i6), _int(ns[NS_COUNT]) - a.i8)
+    var stop = min(min((r + 1) * QUAD_RUN, a.i6), _int(ns[unsafe_offset=NS_COUNT]) - a.i8)
     var logs = LogSum()  # LOG: the total
     for i in range(r * QUAD_RUN, stop):  # the run's terms, ascending
         comptime if LOG:
-            logs.add(w[a.i7 + e * a.i6 + i])
+            logs.add(w[unsafe_offset=a.i7 + e * a.i6 + i])
         else:
-            total = dadd(total, w[a.i7 + e * a.i6 + i])
-    w[a.i10 + u] = logs.value() if LOG else total
+            total = dadd(total, w[unsafe_offset=a.i7 + e * a.i6 + i])
+    w[unsafe_offset=a.i10 + u] = logs.value() if LOG else total
 
 
 @always_inline
 def _ns_gather[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_GATHER. QC_NS_FOLD's words. Element u's runs, ascending, into its sum."""
-    var ns = w + (a.i0 + u * a.i1 + TS_LEN)
+    var ns = w.unsafe_offset(a.i0 + u * a.i1 + TS_LEN)
     var runs = quad_runs(a.i6)
-    var left = _int(ns[NS_COUNT]) - a.i8
+    var left = _int(ns[unsafe_offset=NS_COUNT]) - a.i8
     if left <= 0:
         return
-    var total = ns[NS_SUM]
+    var total = ns[unsafe_offset=NS_SUM]
     for r in range(min(runs, quad_runs(left))):  # the runs, ascending
-        total = _plus[LOG](total, w[a.i10 + u * runs + r])
-    ns[NS_SUM] = total
+        total = _plus[LOG](total, w[unsafe_offset=a.i10 + u * runs + r])
+    ns[unsafe_offset=NS_SUM] = total
 
 
 @always_inline
@@ -815,69 +815,69 @@ def _ts_start[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: 
     inputs), i3 their stride, i4 those inputs' count, i9 the plan's place. i5 0: tanhsinh's integral from a to b. i5 1:
     nsum's over the whole of a series, the lower bound of its sum. i5 2: nsum's from the first term left out; none when
     the lower bound or the sum is not finite (scipy's NaN limit)."""
-    var st = w + (a.i0 + u * a.i1)
-    var src = w + (a.i2 + u * a.i3)
-    var lo = src[0]
-    var hi = src[1]
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var src = w.unsafe_offset(a.i2 + u * a.i3)
+    var lo = src[unsafe_offset=0]
+    var hi = src[unsafe_offset=1]
     var mode = TSM_PLAIN
-    var tail = src + 2
+    var tail = src.unsafe_offset(2)
     if a.i5 != 0:
-        var ns = st + TS_LEN
-        if _int(ns[NS_KIND]) != NSK_BOUND:
+        var ns = st.unsafe_offset(TS_LEN)
+        if _int(ns[unsafe_offset=NS_KIND]) != NSK_BOUND:
             return
-        lo = ns[NS_A]
-        hi = ns[NS_B]
-        mode = _int(ns[NS_MODE])
-        tail = src + 3
+        lo = ns[unsafe_offset=NS_A]
+        hi = ns[unsafe_offset=NS_B]
+        mode = _int(ns[unsafe_offset=NS_MODE])
+        tail = src.unsafe_offset(3)
         if a.i5 == 2:
-            if ns[NS_SUM] == D64_INF:
-                ns[NS_STATUS] = UInt64(TSS_VALUE)
-            lo = dadd(lo, dmul(dfrom_int(_int(ns[NS_COUNT])), ns[NS_STEP]))
-            if _int(ns[NS_STATUS]) == TSS_VALUE:
+            if ns[unsafe_offset=NS_SUM] == D64_INF:
+                ns[unsafe_offset=NS_STATUS] = UInt64(TSS_VALUE)
+            lo = dadd(lo, dmul(dfrom_int(_int(ns[unsafe_offset=NS_COUNT])), ns[unsafe_offset=NS_STEP]))
+            if _int(ns[unsafe_offset=NS_STATUS]) == TSS_VALUE:
                 lo = D64_NAN
     var which = 0
     comptime if PICK:  # (QC_TS_POINT's)
-        which = dto_int(tail[a.i4])
-    _ts_begin[LOG](st, lo, hi, mode, tail, a.i4, plan + a.i9, scr, which)
+        which = dto_int(tail[unsafe_offset=a.i4])
+    _ts_begin[LOG](st, lo, hi, mode, tail, a.i4, plan.unsafe_offset(a.i9), scr, which)
 
 
 @always_inline
 def _ns_end[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_END. i0 the states, i1 their stride. scipy's answers of its branches."""
-    var st = w + (a.i0 + u * a.i1)
-    var ns = st + TS_LEN
-    var kind = _int(ns[NS_KIND])
+    var st = w.unsafe_offset(a.i0 + u * a.i1)
+    var ns = st.unsafe_offset(TS_LEN)
+    var kind = _int(ns[unsafe_offset=NS_KIND])
     var made = 1
     if kind == NSK_INVALID:
-        ns[NS_SUM] = D64_NAN
-        ns[NS_ERR] = D64_NAN
-        ns[NS_STATUS] = UInt64(1)
+        ns[unsafe_offset=NS_SUM] = D64_NAN
+        ns[unsafe_offset=NS_ERR] = D64_NAN
+        ns[unsafe_offset=NS_STATUS] = UInt64(1)
     elif kind == NSK_DIRECT:
-        made += _int(ns[NS_COUNT])
-        ns[NS_ERR] = _times[LOG](_size[LOG](ns[NS_SUM]), _EPS, LOG_EPS)
-        if not _is_number[LOG](ns[NS_SUM]):
-            ns[NS_STATUS] = UInt64(TSS_VALUE)
+        made += _int(ns[unsafe_offset=NS_COUNT])
+        ns[unsafe_offset=NS_ERR] = _times[LOG](_size[LOG](ns[unsafe_offset=NS_SUM]), _EPS, LOG_EPS)
+        if not _is_number[LOG](ns[unsafe_offset=NS_SUM]):
+            ns[unsafe_offset=NS_STATUS] = UInt64(TSS_VALUE)
     elif kind == NSK_BOUND:
-        var left = ns[NS_SUM]
-        var half_k = _times[LOG](ns[NS_FK], D64_HALF, LOG_HALF)
-        var half_b = _times[LOG](ns[NS_FB], D64_HALF, LOG_HALF)
+        var left = ns[unsafe_offset=NS_SUM]
+        var half_k = _times[LOG](ns[unsafe_offset=NS_FK], D64_HALF, LOG_HALF)
+        var half_b = _times[LOG](ns[unsafe_offset=NS_FB], D64_HALF, LOG_HALF)
         comptime if LOG:
-            var step = dlog(ns[NS_STEP])
-            ns[NS_SUM] = sd_logaddexp(sd_logaddexp(sd_logaddexp(left, dsub(st[TS_S1], step)), half_k), half_b)
-            ns[NS_ERR] = log_gap(sd_logaddexp(sd_logaddexp(dadd(LOG_EPS, left), dsub(st[TS_ERR], step)), half_k), half_b)
+            var step = dlog(ns[unsafe_offset=NS_STEP])
+            ns[unsafe_offset=NS_SUM] = sd_logaddexp(sd_logaddexp(sd_logaddexp(left, dsub(st[unsafe_offset=TS_S1], step)), half_k), half_b)
+            ns[unsafe_offset=NS_ERR] = log_gap(sd_logaddexp(sd_logaddexp(dadd(LOG_EPS, left), dsub(st[unsafe_offset=TS_ERR], step)), half_k), half_b)
         else:
-            ns[NS_SUM] = dadd(dadd(dadd(left, ddiv(st[TS_S1], ns[NS_STEP])), half_k), half_b)
-            ns[NS_ERR] = dsub(dadd(dadd(dmul(_EPS, dabs(left)), ddiv(st[TS_ERR], ns[NS_STEP])), half_k), half_b)
-        var own = _int(ns[NS_NFEV]) + _int(ns[NS_COUNT]) + _int(st[TS_NFEV])
-        made += 2 * own if _int(ns[NS_MODE]) == TSM_EVEN else own
-        if _int(ns[NS_STATUS]) != TSS_VALUE:
-            var status = _int(st[TS_STATUS])
+            ns[unsafe_offset=NS_SUM] = dadd(dadd(dadd(left, ddiv(st[unsafe_offset=TS_S1], ns[unsafe_offset=NS_STEP])), half_k), half_b)
+            ns[unsafe_offset=NS_ERR] = dsub(dadd(dadd(dmul(_EPS, dabs(left)), ddiv(st[unsafe_offset=TS_ERR], ns[unsafe_offset=NS_STEP])), half_k), half_b)
+        var own = _int(ns[unsafe_offset=NS_NFEV]) + _int(ns[unsafe_offset=NS_COUNT]) + _int(st[unsafe_offset=TS_NFEV])
+        made += 2 * own if _int(ns[unsafe_offset=NS_MODE]) == TSM_EVEN else own
+        if _int(ns[unsafe_offset=NS_STATUS]) != TSS_VALUE:
+            var status = _int(st[unsafe_offset=TS_STATUS])
             if status == TSS_GOES_ON:
                 status = TSS_LIMIT
-            if status == TSS_DONE and _int(ns[NS_SHORT]) != 0:
+            if status == TSS_DONE and _int(ns[unsafe_offset=NS_SHORT]) != 0:
                 status = 4
-            ns[NS_STATUS] = UInt64(status)
-    ns[NS_NFEV] = UInt64(made)
+            ns[unsafe_offset=NS_STATUS] = UInt64(status)
+    ns[unsafe_offset=NS_NFEV] = UInt64(made)
 
 
 # ---------------------------------------------------------------- a piecewise polynomial
@@ -890,21 +890,21 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
     i7 the order of the derivative; i8 what an x outside takes: 1 the end piece, 0 NaN, 2 its place in the period.
     Unit q i6 + v. The search and Horner's steps are core/spline_cells.mojo's, as mojolearn.interpolate's are."""
     var q = u // a.i6
-    var x = w[a.i2 + q]
-    var breaks = w + a.i1
-    var first = breaks[0]
-    var last = breaks[a.i5]
+    var x = w[unsafe_offset=a.i2 + q]
+    var breaks = w.unsafe_offset(a.i1)
+    var first = breaks[unsafe_offset=0]
+    var last = breaks[unsafe_offset=a.i5]
     if a.i8 == 2:
         var span = dsub(last, first)
         var away = dsub(x, first)
         x = dadd(first, dsub(away, dmul(dfloor(ddiv(away, span)), span)))
     if disnan(x) or (a.i8 == 0 and (dlt(x, first) or dgt(x, last))):
-        w[a.i3 + u] = D64_NAN
+        w[unsafe_offset=a.i3 + u] = D64_NAN
         return
     # the last piece that begins at or before x, the first or the last one for an x outside
     var low = pw_segment(breaks, a.i5, x)
-    var own = w + (a.i0 + low * a.i6 + (u - q * a.i6))
-    w[a.i3 + u] = pw_horner(own, a.i5 * a.i6, a.i4, dsub(x, breaks[low]), a.i7)
+    var own = w.unsafe_offset(a.i0 + low * a.i6 + (u - q * a.i6))
+    w[unsafe_offset=a.i3 + u] = pw_horner(own, a.i5 * a.i6, a.i4, dsub(x, breaks[unsafe_offset=low]), a.i7)
 
 
 # ---------------------------------------------------------------- the one function a launch runs
@@ -957,7 +957,7 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
         _ppoly(u, a, w)
     elif CELL == QC_AXIS:
         # the answer (i5, i4, i6) at i1 from the same one with its i4 points in front at i0
-        w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i4, a.i5, a.i6)]
+        w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + pw_axis_word(u, a.i4, a.i5, a.i6)]
     elif CELL == QC_LOG_PEAK:
         log_peak_unit(u, a, w)
     elif CELL == QC_LOG_LIFT:
@@ -968,4 +968,4 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
         # QC_FIELD: rows of i3 words (0: one), written from i2 on, one after another; word c of row r is read at
         # i0 + r i1 + c i4
         var row = u // max(a.i3, 1)
-        w[a.i2 + u] = w[a.i0 + row * a.i1 + (u - row * max(a.i3, 1)) * a.i4]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + row * a.i1 + (u - row * max(a.i3, 1)) * a.i4]

@@ -246,7 +246,7 @@ comptime SMO_ORACLE_MAX_LEAVES = 1024
 
 
 @always_inline
-def _fold_tree_inplace(buf: UnsafePointer[Float32, MutUntrackedOrigin], p: Int) -> Float32:
+def _fold_tree_inplace(buf: Pointer[Float32, MutUntrackedOrigin], p: Int) -> Float32:
     """`fold_balanced_tree` over `buf[0 .. p)`, in place: each level writes
     node `q = ftz(ftz(cur[2q]) + ftz(cur[2q+1]))` over slot `q` (never ahead
     of a slot still to be read, since `q <= 2q`), an odd level carries its
@@ -257,13 +257,13 @@ def _fold_tree_inplace(buf: UnsafePointer[Float32, MutUntrackedOrigin], p: Int) 
     while width > 1:
         var pairs = width // 2
         for q in range(pairs):
-            buf[q] = ftz(ftz(buf[2 * q]) + ftz(buf[2 * q + 1]))
+            buf[unsafe_offset=q] = ftz(ftz(buf[unsafe_offset=2 * q]) + ftz(buf[unsafe_offset=2 * q + 1]))
         if width % 2 != 0:
-            buf[pairs] = buf[width - 1]
+            buf[unsafe_offset=pairs] = buf[unsafe_offset=width - 1]
             width = pairs + 1
         else:
             width = pairs
-    return ftz(buf[0])
+    return ftz(buf[unsafe_offset=0])
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +315,7 @@ def _dot[dt: DType](
                     acc = _flush[dt](
                         _mad[dt](_flush[dt](xa[ia * k + c]), _flush[dt](xb[ib * k + c]), acc)
                     )
-            partials[t] = rebind[Float32](_flush[dt](acc))
+            partials[unsafe_offset=t] = rebind[Float32](_flush[dt](acc))
         return rebind[Scalar[dt]](_fold_tree_inplace(partials, pcount))
     else:
         var acc = Scalar[dt](0)
@@ -685,7 +685,7 @@ comptime SMO_SCAN_MAX_LOWER = 1
 comptime SMO_SCAN_MAX_GAIN = 2
 comptime SmoVI = SIMD[DType.int64, SMO_W]
 comptime SmoVB = SIMD[DType.bool, SMO_W]
-comptime SmoIntPtr = UnsafePointer[Int, MutUntrackedOrigin]
+comptime SmoIntPtr = Pointer[Int, MutUntrackedOrigin]
 
 
 @always_inline
@@ -731,7 +731,7 @@ def _smo_scan[
         var C = cp.unsafe_load[width=SMO_W](t0)
         var key = SmoVI(0)
         comptime for l in range(SMO_W):
-            key[l] = Int64(keyp[t0 + l])
+            key[l] = Int64(keyp[unsafe_offset=t0 + l])
         var v: SmoVF
         comptime if mode == SMO_SCAN_MIN_UPPER:
             v = _smo_upper_v(a, y, C).select(f, SmoVF(init))
@@ -777,26 +777,26 @@ def _smo_scan[
             best_k = k
             best_t = Int(bt[l])
     for t in range(whole, n):
-        var a = ap[t]
-        var y = yp[t]
-        var C = cp[t]
+        var a = ap[unsafe_offset=t]
+        var y = yp[unsafe_offset=t]
+        var C = cp[unsafe_offset=t]
         var v = init
         comptime if mode == SMO_SCAN_MIN_UPPER:
             if in_upper_g[DType.float32](a, y, C):
-                v = fp[t]
+                v = fp[unsafe_offset=t]
         elif mode == SMO_SCAN_MAX_LOWER:
             if in_lower_g[DType.float32](a, y, C):
-                v = fp[t]
+                v = fp[unsafe_offset=t]
         else:
-            if f_u < fp[t] and in_lower_g[DType.float32](a, y, C):
-                v = _smo_gain(f_u, fp[t], kdp[t], kdu, trow[t], eta_eps)
+            if f_u < fp[unsafe_offset=t] and in_lower_g[DType.float32](a, y, C):
+                v = _smo_gain(f_u, fp[unsafe_offset=t], kdp[unsafe_offset=t], kdu, trow[unsafe_offset=t], eta_eps)
         comptime if sign > 0:
             if not y > Float32(0.0):
                 v = init
         elif sign < 0:
             if not y < Float32(0.0):
                 v = init
-        var k = keyp[t]
+        var k = keyp[unsafe_offset=t]
         var ok: Bool
         comptime if is_min:
             ok = v < best_v or (v == best_v and k < best_k)
@@ -829,7 +829,7 @@ def _ws_scan[
             rebind[HostF32Ptr](y.unsafe_ptr()), rebind[HostF32Ptr](C.unsafe_ptr()),
             rebind[SmoIntPtr](key.unsafe_ptr()), n_ws, rebind[Float32](f_u),
             rebind[HostF32Ptr](Kd.unsafe_ptr()), kdu,
-            rebind[HostF32Ptr](tile.unsafe_ptr()) + u * n_ws,
+            rebind[HostF32Ptr](tile.unsafe_ptr()).unsafe_offset(u * n_ws),
             rebind[Float32](eta_eps),
         )
         return (rebind[Scalar[dt]](r[0]), r[1] if r[1] >= 0 else 0)
@@ -962,8 +962,8 @@ def _block_solve[
         var t_done = 0
         comptime if dt == DType.float32 and SMO_HOST_VECTOR:
             var fq = rebind[HostF32Ptr](f.unsafe_ptr())
-            var tu = rebind[HostF32Ptr](tile.unsafe_ptr()) + u * n_ws
-            var tl = rebind[HostF32Ptr](tile.unsafe_ptr()) + l * n_ws
+            var tu = rebind[HostF32Ptr](tile.unsafe_ptr()).unsafe_offset(u * n_ws)
+            var tl = rebind[HostF32Ptr](tile.unsafe_ptr()).unsafe_offset(l * n_ws)
             var qv = SmoVF(rebind[Float32](q))
             while t_done + SMO_W <= n_ws:
                 var dk = ftz_v[SMO_W](tu.unsafe_load[width=SMO_W](t_done) - tl.unsafe_load[width=SMO_W](t_done))
@@ -1036,7 +1036,7 @@ def _add_delta[
                     var j = Int(order[rr])
                     var ja = Int(nz_idx[j])
                     var kij = _kernel_cells_v(
-                        kp, xp + ja * k, nrmp.unsafe_load(ja), xtp + i0,
+                        kp, xp.unsafe_offset(ja * k), nrmp.unsafe_load(ja), xtp.unsafe_offset(i0),
                         n_rows, nb, k,
                     )
                     acc = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
@@ -1302,7 +1302,7 @@ def smo_oracle_fit[
                     var t0 = 0
                     while t0 + SMO_W <= n_ws:
                         var cells = _kernel_cells_v(
-                            kp, xp + iu * k, nrmp.unsafe_load(iu), wstp + t0, n_ws,
+                            kp, xp.unsafe_offset(iu * k), nrmp.unsafe_load(iu), wstp.unsafe_offset(t0), n_ws,
                             wsnp.unsafe_load[width=SMO_W](t0), k,
                         )
                         tp.unsafe_store[width=SMO_W](u * n_ws + t0, cells)
@@ -1666,7 +1666,7 @@ def smo_oracle_decision_into(
                                     ftz(query.unsafe_load(i * n_features + f)),
                                     ftz(support.unsafe_load(j * n_features + f)), dot,
                                 ))
-                        partials[t] = ftz(dot)
+                        partials[unsafe_offset=t] = ftz(dot)
                     var kij = _fold_tree_inplace(partials, pcount)
                     # the epilogues are the one pairwise kernel body's (kernel_methods/kernel_cells.mojo; lane w530-t4:
                     # the same statements this loop spelled inline, no bit moves)
@@ -1680,7 +1680,7 @@ def smo_oracle_decision_into(
                         # the expanded squared distance over the GEMM-shaped dot (svm kernel_op's form), then the body's
                         # exponential epilogue
                         var s = ftz(
-                            ftz(ftz(qnp[i]) + ftz(snp[j]))
+                            ftz(ftz(qnp[unsafe_offset=i]) + ftz(snp[unsafe_offset=j]))
                             - ftz(Float32(2.0) * ftz(kij))
                         )
                         kij = exp_kernel_cell[False](-Float32(kp.gamma), s)
@@ -1689,7 +1689,7 @@ def smo_oracle_decision_into(
                     acc = ftz(acc + Float32(0.5))
                 output.unsafe_store(i, ftz(acc + b))
         except:
-            fp[c] = 1
+            fp[unsafe_offset=c] = 1
 
     if task_count == 1:
         _rows(0)

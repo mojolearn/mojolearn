@@ -496,16 +496,16 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
         try:
             if dev >= n_ranges:
                 return  # block r is device r mod D's: a device past the last block has none
-            var device = ParIntP(unsafe_from_address=devices_at)[dev]
+            var device = ParIntP(unsafe_from_address=devices_at)[unsafe_offset=dev]
             var b = ParIntP(unsafe_from_address=ranges_at)
             ref keys_u = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=keys_at)[]
             ref values_u = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=values_at)[]
             par_unit_enter(device)
             try:
                 for r in range(dev, n_ranges, n_dev):  # driver-loop: over this device's reference blocks
-                    var lo = b[2 * r]
-                    var hi = b[2 * r + 1]
-                    var kb = ParIntP(unsafe_from_address=widths_at)[r]
+                    var lo = b[unsafe_offset=2 * r]
+                    var hi = b[unsafe_offset=2 * r + 1]
+                    var kb = ParIntP(unsafe_from_address=widths_at)[unsafe_offset=r]
                     # THE DEVICE'S BLOCK: placed once per fit of the estimator (module note)
                     var cached = True
                     var at = par_twin_take(source, epoch, device, PAR_TWIN_BLOCK, lo, hi)
@@ -531,9 +531,9 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
                         qvalues.append(_int_key(kb))
                         qvalues.append(_bool_key(True))
                         var dist_at = Int((MutPointer[List[Float32], MutUntrackedOrigin](
-                            unsafe_from_address=cand_d_at) + r)[].unsafe_ptr())
+                            unsafe_from_address=cand_d_at).unsafe_offset(r))[].unsafe_ptr())
                         var ids_at = Int((MutPointer[List[Int64], MutUntrackedOrigin](
-                            unsafe_from_address=cand_i_at) + r)[].unsafe_ptr())
+                            unsafe_from_address=cand_i_at).unsafe_offset(r))[].unsafe_ptr())
                         var first = 0
                         while first < rows:  # driver-loop: over the query row blocks (rows_per_shard)
                             var end = min(rows, first + step)
@@ -551,7 +551,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + dev)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(dev))[] = String(error)
 
     par_dispatch(_unit, n_dev)
     _ = len(ranges)  # read through their addresses by the units: alive past the dispatch
@@ -598,13 +598,13 @@ def _topk_merge(cand_d: List[List[Float32]], cand_i: List[List[Int64]], ranges: 
         var b = ParIntP(unsafe_from_address=ranges_at)
         var w = ParIntP(unsafe_from_address=widths_at)
         for r in range(count):  # small-loop(the reference blocks: a few)
-            var kb = w[r]
+            var kb = w[unsafe_offset=r]
             table[5 * r] = Int64(Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=d_at)
-                                      + r)[].unsafe_ptr()) + lo * kb * 4)
+                                      .unsafe_offset(r))[].unsafe_ptr()) + lo * kb * 4)
             table[5 * r + 1] = Int64(Int((MutPointer[List[Int64], MutUntrackedOrigin](unsafe_from_address=i_at)
-                                          + r)[].unsafe_ptr()) + lo * kb * 8)
-            table[5 * r + 2] = Int64(b[2 * r])
-            table[5 * r + 3] = Int64(b[2 * r + 1])
+                                          .unsafe_offset(r))[].unsafe_ptr()) + lo * kb * 8)
+            table[5 * r + 2] = Int64(b[unsafe_offset=2 * r])
+            table[5 * r + 3] = Int64(b[unsafe_offset=2 * r + 1])
             table[5 * r + 4] = Int64(kb)
         var rc = 0
         try:
@@ -613,7 +613,7 @@ def _topk_merge(cand_d: List[List[Float32]], cand_i: List[List[Int64]], ranges: 
         except:
             rc = 3
         _ = len(table)
-        (ParIntP(unsafe_from_address=status_at) + t)[] = rc
+        (ParIntP(unsafe_from_address=status_at).unsafe_offset(t))[] = rc
 
     host_parallelize(_chunk, tasks, 32 * rows * k * count)  # a row: its k candidates of every block ordered
     for t in range(tasks):  # driver-loop: over the merge chunks' outcomes
@@ -712,9 +712,9 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int])
     devices together); only the parts' handles and the id map are kept, in `shards`. Once per fit and device list."""
     var scalars = member_block_view(entry[].plan, entry[].state, MEMBER_BLOCK_SCALARS)
     var s = _F64P(unsafe_from_address=scalars.data)
-    var n = Int(s[0])
-    var n_lists = Int(s[1])
-    var metric = Int(s[7])
+    var n = Int(s[unsafe_offset=0])
+    var n_lists = Int(s[unsafe_offset=1])
+    var metric = Int(s[unsafe_offset=7])
     var centers = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_CENTERS)
     var dim = centers.cols
     var offsets = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_OFFSETS)
@@ -775,7 +775,7 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int])
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + p)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(p))[] = String(error)
 
     par_dispatch(_prepare, parts)
     _ = len(soff)  # read by the preparation through its address: alive past the dispatch
@@ -866,15 +866,15 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, mut call: MemberCall, se
             par_unit_enter(h[].part_devices[p])
             try:
                 ivf_index_search_call(h[].ivf_plan.route.third.call, h[].part_handles[p], q_at,
-                    Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at) + p)[].unsafe_ptr()),
-                    Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at) + p)[].unsafe_ptr()),
-                    Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at) + p)[].unsafe_ptr()),
+                    Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at).unsafe_offset(p))[].unsafe_ptr()),
+                    Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at).unsafe_offset(p))[].unsafe_ptr()),
+                    Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at).unsafe_offset(p))[].unsafe_ptr()),
                     0, IvfIndexWords(h[].part_rows[p], h[].n_features, h[].n_lists, h[].metric), m, k, h[].n_probes,
                     True)
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + p)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(p))[] = String(error)
 
     par_dispatch(_part, parts)
     par_errors_raise(errors)
@@ -929,11 +929,11 @@ def _ivf_merge(shards: ParIvfShardsP, dist: List[List[Float32]], ids: List[List[
         var si = List[Int](capacity=parts)
         var sc = List[Int](capacity=parts)
         for p in range(parts):  # small-loop(the parts: one per device; this chunk's first-row addresses)
-            sd.append(Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at) + p)[]
+            sd.append(Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at).unsafe_offset(p))[]
                           .unsafe_ptr()) + 4 * lo * k)
-            si.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at) + p)[]
+            si.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at).unsafe_offset(p))[]
                           .unsafe_ptr()) + 4 * lo * k)
-            sc.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at) + p)[]
+            sc.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at).unsafe_offset(p))[]
                           .unsafe_ptr()) + 4 * lo)
         var rc = 0
         try:
@@ -944,7 +944,7 @@ def _ivf_merge(shards: ParIvfShardsP, dist: List[List[Float32]], ids: List[List[
             rc = merged[0]
         except:
             rc = 5
-        (ParIntP(unsafe_from_address=status_at) + t)[] = rc
+        (ParIntP(unsafe_from_address=status_at).unsafe_offset(t))[] = rc
 
     if tasks > 0:
         host_parallelize(_chunk, tasks, 32 * m * k * parts)
@@ -968,7 +968,7 @@ def _ivf_finalize(od: Int, count: Int, metric: Int) raises:
         try:
             ivf_finalize_distances_host(od + 4 * lo, hi - lo, metric)
         except:
-            (ParIntP(unsafe_from_address=failed_at) + t)[] = 1
+            (ParIntP(unsafe_from_address=failed_at).unsafe_offset(t))[] = 1
 
     if tasks > 0:
         host_parallelize(_part, tasks, 8 * count)

@@ -6,8 +6,8 @@ index aa5f8a267f..e85bbc7940 100644
  @always_inline
  def pde_cg_update_point(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, i: Int, alpha: Float32):
      """x += alpha p, then r -= alpha q, each product pinned and each sum flushed."""
--    x[i] = ftz(x[i] + ftz(identical_mul(alpha, p[i])))
-+    x[i] = ftz(x[i] - ftz(identical_mul(alpha, p[i])))  # SABOTAGE pde (lane cov-nf-d): the step reversed
-     r[i] = ftz(r[i] - ftz(identical_mul(alpha, q[i])))
+-    x[unsafe_offset=i] = ftz(x[unsafe_offset=i] + ftz(identical_mul(alpha, p[unsafe_offset=i])))
++    x[unsafe_offset=i] = ftz(x[unsafe_offset=i] - ftz(identical_mul(alpha, p[unsafe_offset=i])))  # SABOTAGE pde (lane cov-nf-d): the step reversed
+     r[unsafe_offset=i] = ftz(r[unsafe_offset=i] - ftz(identical_mul(alpha, q[unsafe_offset=i])))
  
  

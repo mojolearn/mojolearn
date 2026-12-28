@@ -192,7 +192,7 @@ def cov_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, kind: Int, ass
         fitted.precision = cov_copy_out(done.arena.f32(o.precision), d * d)
         fitted.eigenvalues = cov_copy_out(done.arena.f32(o.eigenvalues), d)
     if o.info != CLS_NONE:
-        fitted.shrinkage = Float64(done.arena.f32(o.info)[0])
+        fitted.shrinkage = Float64(done.arena.f32(o.info)[unsafe_offset=0])
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
     return fitted^
 
@@ -245,7 +245,7 @@ def cov_score_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, location: In
     sources.append(ClsBorrowed(precision, d * d, 0, 0, 0, 0))
     sources.append(ClsBorrowed(eigenvalues, d, 0, 0, 0, 0))
     var done = cls_borrowed_run(plan, program, sources, scope, kept)
-    var value = Float64(done.arena.f32(out)[0])
+    var value = Float64(done.arena.f32(out)[unsafe_offset=0])
     _ = done^
     return value
 
@@ -306,6 +306,6 @@ def cov_loglik_run(plan: ClsRunPlan, emp_cov: Int, precision: Int, d: Int) raise
     sources.append(ClsBorrowed(precision, d * d, 0, 0, 0, 0))
     var kept = 0
     var done = cls_borrowed_run(plan, program, sources, -1, kept)
-    var value = Float64(done.arena.f32(out)[0])
+    var value = Float64(done.arena.f32(out)[unsafe_offset=0])
     _ = done^
     return value

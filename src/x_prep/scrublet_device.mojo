@@ -238,30 +238,30 @@ def scrublet_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
     """DB_OP_FIT: steps 1 to 9 (x_prep/scrublet.mojo) on the device, every buffer this call's, on the x_prep
     context (module docstring: the transfers). a, p: the layout of x_prep/scrublet_table.mojo; returns the
     threshold's outcome word."""
-    var x = a[0]
-    var indptr = a[1]
-    var indices = a[2]
-    var genes = a[3]
-    var pairs_out = a[4]
-    var scores_out = a[5]
-    var errors_out = a[6]
-    var z_out = a[7]
-    var threshold_io = a[8]
-    var above_out = a[9]
-    var predicted_out = a[10]
-    var n = p[0]
-    var genes_all = p[1]
-    var nnz = p[2]
-    var csr = p[3] != 0
-    var g = p[4]
-    var m = p[5]
-    var seed = p[6]
-    var log_transform = p[7] != 0
-    var c = p[8]
-    var k = p[9]
-    var kq = p[10]
-    var automatic = p[11] != 0
-    var key = NeighborsEntryKey(p[12], p[13])
+    var x = a[unsafe_offset=0]
+    var indptr = a[unsafe_offset=1]
+    var indices = a[unsafe_offset=2]
+    var genes = a[unsafe_offset=3]
+    var pairs_out = a[unsafe_offset=4]
+    var scores_out = a[unsafe_offset=5]
+    var errors_out = a[unsafe_offset=6]
+    var z_out = a[unsafe_offset=7]
+    var threshold_io = a[unsafe_offset=8]
+    var above_out = a[unsafe_offset=9]
+    var predicted_out = a[unsafe_offset=10]
+    var n = p[unsafe_offset=0]
+    var genes_all = p[unsafe_offset=1]
+    var nnz = p[unsafe_offset=2]
+    var csr = p[unsafe_offset=3] != 0
+    var g = p[unsafe_offset=4]
+    var m = p[unsafe_offset=5]
+    var seed = p[unsafe_offset=6]
+    var log_transform = p[unsafe_offset=7] != 0
+    var c = p[unsafe_offset=8]
+    var k = p[unsafe_offset=9]
+    var kq = p[unsafe_offset=10]
+    var automatic = p[unsafe_offset=11] != 0
+    var key = NeighborsEntryKey(p[unsafe_offset=12], p[unsafe_offset=13])
     # the two tables, read once per fit (metadata; refused in the class's words when not published)
     var pca = db_pca_entry(key)
     var knn = db_knn_entry(key)
@@ -497,7 +497,7 @@ def _scrublet_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        var value = scrublet_fit_device(a, p, Float32(f[0]), Float32(f[1]))
+        var value = scrublet_fit_device(a, p, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

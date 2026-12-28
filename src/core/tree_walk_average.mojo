@@ -95,11 +95,11 @@ def tree_walk_host(a: List[Int], trees: Int, nodes: Int, width: Int, nf: Int, po
                        imm chunk}:
         var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)
         for u in range(t * chunk, min((t + 1) * chunk, units)):  # driver-loop: over one task's trees and grid points
-            walk_tree(WalkI32P(unsafe_from_address=w[0]), WalkI32P(unsafe_from_address=w[1]),
-                      WalkF32P(unsafe_from_address=w[2]), WalkI32P(unsafe_from_address=w[3]),
-                      WalkD64P(unsafe_from_address=w[4]), WalkD64P(unsafe_from_address=w[5]),
-                      WalkU8P(unsafe_from_address=w[6]), WalkI32P(unsafe_from_address=w[7]),
-                      WalkF32P(unsafe_from_address=w[8]), trees, width, nf, WalkI32P(unsafe_from_address=held_at),
+            walk_tree(WalkI32P(unsafe_from_address=w[unsafe_offset=0]), WalkI32P(unsafe_from_address=w[unsafe_offset=1]),
+                      WalkF32P(unsafe_from_address=w[unsafe_offset=2]), WalkI32P(unsafe_from_address=w[unsafe_offset=3]),
+                      WalkD64P(unsafe_from_address=w[unsafe_offset=4]), WalkD64P(unsafe_from_address=w[unsafe_offset=5]),
+                      WalkU8P(unsafe_from_address=w[unsafe_offset=6]), WalkI32P(unsafe_from_address=w[unsafe_offset=7]),
+                      WalkF32P(unsafe_from_address=w[unsafe_offset=8]), trees, width, nf, WalkI32P(unsafe_from_address=held_at),
                       WalkD64P(unsafe_from_address=parts_at), cap, t, WalkD64P(unsafe_from_address=sums_at), u)
 
     host_parallelize(walk, tasks)

@@ -192,7 +192,7 @@ def lck_start_kernel[HERM: Bool](src: F32Ptr, w: F32Ptr, pi: I32Ptr, n: Int64, l
         var b = t // cells
         if t < Int(total) // Int(n):
             pi.unsafe_store(t, Int32(t % Int(n)))
-        lc_take_unit[HERM](t - b * cells, Int(n), lower != Int32(0), src + 2 * b * cells, w + 2 * b * cells)
+        lc_take_unit[HERM](t - b * cells, Int(n), lower != Int32(0), src.unsafe_offset(2 * b * cells), w.unsafe_offset(2 * b * cells))
 
 
 def lck_lead_kernel[HERM: Bool](w: F32Ptr, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, items: Int64):
@@ -200,7 +200,7 @@ def lck_lead_kernel[HERM: Bool](w: F32Ptr, pi: I32Ptr, size: I32Ptr, st: I32Ptr,
     var b = _gid()
     if b < Int(items):
         var at = b * Int(n)
-        lc_lead[HERM](w + 2 * at * Int(n), Int(n), pi + at, size + at, st + b * LD_STATE, c + 8 * at)
+        lc_lead[HERM](w.unsafe_offset(2 * at * Int(n)), Int(n), pi.unsafe_offset(at), size.unsafe_offset(at), st.unsafe_offset(b * LD_STATE), c.unsafe_offset(8 * at))
 
 
 def lck_rows_kernel[HERM: Bool](w: F32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, start: Int64, total: Int64):
@@ -209,8 +209,8 @@ def lck_rows_kernel[HERM: Bool](w: F32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, star
     if t < Int(total):
         var each = Int(n) - Int(start)
         var b = t // each
-        lc_row[HERM](w + 2 * b * Int(n) * Int(n), Int(n), Int(start) + t - b * each, st + b * LD_STATE,
-                     c + 8 * b * Int(n))
+        lc_row[HERM](w.unsafe_offset(2 * b * Int(n) * Int(n)), Int(n), Int(start) + t - b * each, st.unsafe_offset(b * LD_STATE),
+                     c.unsafe_offset(8 * b * Int(n)))
 
 
 def lck_out_kernel[HERM: Bool](w: F32Ptr, pi: I32Ptr, size: I32Ptr, lu: F32Ptr, d: F32Ptr, perm: LdI64Ptr, n_in: Int64,
@@ -226,10 +226,10 @@ def lck_out_kernel[HERM: Bool](w: F32Ptr, pi: I32Ptr, size: I32Ptr, lu: F32Ptr, 
         if j > i:
             return
         var at = 2 * b * n * n
-        var to = ld_place(i, n, lower != Int32(0), pi + b * n, size + b * n)
+        var to = ld_place(i, n, lower != Int32(0), pi.unsafe_offset(b * n), size.unsafe_offset(b * n))
         if i == j:
             perm.unsafe_store(b * n + Int(to[1]), to[0])
-        lc_out_unit[HERM](i, j, n, lower != Int32(0), Int(to[0]), Int(to[1]), to[2] != Int64(0), w + at, lu + at, d + at)
+        lc_out_unit[HERM](i, j, n, lower != Int32(0), Int(to[0]), Int(to[1]), to[2] != Int64(0), w.unsafe_offset(at), lu.unsafe_offset(at), d.unsafe_offset(at))
 
 
 def _host_one[HERM: Bool](src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr,
@@ -332,8 +332,8 @@ def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, 
 
         def matrix(b: Int) {imm a, imm w, imm n, imm lower, imm pi, imm size, imm st, imm c, imm lu, imm d, imm perm}:
             var at = b * n
-            _host_one[HERM](a + 2 * at * n, w + 2 * at * n, n, lower, pi + at, size + at, st + b * LD_STATE, c + 8 * at,
-                            lu + 2 * at * n, d + 2 * at * n, perm + at)
+            _host_one[HERM](a.unsafe_offset(2 * at * n), w.unsafe_offset(2 * at * n), n, lower, pi.unsafe_offset(at), size.unsafe_offset(at), st.unsafe_offset(b * LD_STATE), c.unsafe_offset(8 * at),
+                            lu.unsafe_offset(2 * at * n), d.unsafe_offset(2 * at * n), perm.unsafe_offset(at))
 
         host_parallelize(matrix, items, 4 * total * n)
         _ = len(wl)  # read through their pointers by the tasks above

@@ -16,7 +16,7 @@ from core.seam_ids_front import SEAM_CONFORMAL_HELD, SEAM_CAUSAL_BLOCKS
 
 def seam_conformal_held_result(plan: MemberPlan, state: Int, name: String) raises -> List[ResultArray]:
     var out = List[ResultArray]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=name)), Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=name)), Int(Pointer(to=out))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_CONFORMAL), SEAM_CONFORMAL_HELD, addresses, ints^)
     _ = plan
@@ -26,7 +26,7 @@ def seam_conformal_held_result(plan: MemberPlan, state: Int, name: String) raise
 
 def seam_causal_blocks_result(entry: MemberStatePtr, handle: Int) raises -> List[ResultArray]:
     var out = List[ResultArray]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=out))]
     var ints: List[Int] = [Int(entry), handle]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_LM_CAUSAL), SEAM_CAUSAL_BLOCKS, addresses, ints^)
     return out^

@@ -193,11 +193,11 @@ def feature_names_reorder(src: Int, rows: Int, cols: Int, item: Int, column_majo
             if column_major:
                 # column u of the output is column perm[u] of X: one contiguous run
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + u * rows * item),
-                              src=_U8P(unsafe_from_address=src + p[u] * rows * item), count=rows * item)
+                              src=_U8P(unsafe_from_address=src + p[unsafe_offset=u] * rows * item), count=rows * item)
             else:
                 for j in range(cols):  # native input marshaling: one row's columns
                     unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + (u * cols + j) * item),
-                                  src=_U8P(unsafe_from_address=src + (u * cols + p[j]) * item), count=item)
+                                  src=_U8P(unsafe_from_address=src + (u * cols + p[unsafe_offset=j]) * item), count=item)
 
     host_parallelize(_part, tasks)
     _ = order  # the tasks read the permutation through its address up to here

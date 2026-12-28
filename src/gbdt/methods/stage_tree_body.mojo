@@ -38,13 +38,13 @@ def stage_class_margin(raw: _F32Any, n_rows: Int, row: Int, classes: Int, k: Int
     var free = classes - 1
     var own = Float32(0.0)
     if k < free:
-        own = raw[k * n_rows + row]
+        own = raw[unsafe_offset=k * n_rows + row]
     var best = -Float32.MAX_FINITE
     for j in range(classes):  # small-loop(the classes)
         if j != k:
             var v = Float32(0.0)
             if j < free:
-                v = raw[j * n_rows + row]
+                v = raw[unsafe_offset=j * n_rows + row]
             if v > best:
                 best = v
     var total = Float32(0.0)
@@ -52,7 +52,7 @@ def stage_class_margin(raw: _F32Any, n_rows: Int, row: Int, classes: Int, k: Int
         if j != k:
             var v = Float32(0.0)
             if j < free:
-                v = raw[j * n_rows + row]
+                v = raw[unsafe_offset=j * n_rows + row]
             total = ftz(total + identical_exp(ftz(v - best)))
     return ftz(own - ftz(best + identical_log(total)))
 

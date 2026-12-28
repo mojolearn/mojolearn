@@ -114,8 +114,8 @@ def sde_path_unit(dst: FPtr, prm: SdeParams, seed: McSeed, p: Int):
         var base = p * (steps + 1) * 2
         var s = prm.x0
         var v = prm.v0
-        dst[base] = s
-        dst[base + 1] = v
+        dst[unsafe_offset=base] = s
+        dst[unsafe_offset=base + 1] = v
         for k in range(steps):  # the path's steps (a recurrence: step k + 1 reads step k)
             var zz = mc_normal_pair(seed, MC_PURPOSE_PATH, p, k)
             var z1 = zz[0]
@@ -130,12 +130,12 @@ def sde_path_unit(dst: FPtr, prm: SdeParams, seed: McSeed, p: Int):
                 dv = mc_a(dv, mc_m(prm.half_s2dt, mc_s(mc_m(z2, z2), Float32(1))))
             s = mc_a(s, ds)
             v = mc_a(v, dv)
-            dst[base + 2 * (k + 1)] = s
-            dst[base + 2 * (k + 1) + 1] = v
+            dst[unsafe_offset=base + 2 * (k + 1)] = s
+            dst[unsafe_offset=base + 2 * (k + 1) + 1] = v
         return
     var base = p * (steps + 1)
     var x = prm.x0
-    dst[base] = x
+    dst[unsafe_offset=base] = x
     var z0 = Float32(0)
     var z1 = Float32(0)
     for k in range(steps):  # the path's steps (a recurrence: step k + 1 reads step k)
@@ -148,4 +148,4 @@ def sde_path_unit(dst: FPtr, prm: SdeParams, seed: McSeed, p: Int):
         else:
             z = z1
         x = sde_step_1d(prm, x, z)
-        dst[base + k + 1] = x
+        dst[unsafe_offset=base + k + 1] = x

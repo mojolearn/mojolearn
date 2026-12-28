@@ -53,7 +53,7 @@ def patch_draw_kernel(starts: ImgI32Ptr, patches: Int32, per_image: Int32, h: In
                       pw: Int32, seed_low: UInt32, seed_high: UInt32):
     var q = _gid()
     if q < Int(patches):
-        starts[q] = Int32(patch_start_drawn(q, Int(per_image), Int(h), Int(w), Int(c), Int(ph), Int(pw), seed_low,
+        starts[unsafe_offset=q] = Int32(patch_start_drawn(q, Int(per_image), Int(h), Int(w), Int(c), Int(ph), Int(pw), seed_low,
                                             seed_high))
 
 
@@ -68,15 +68,15 @@ def patch_gather_kernel(src: ImgF32Ptr, starts: ImgI32Ptr, dst: ImgF32Ptr, n_out
     var q = t // size
     var e = t - q * size
     var r = e // run
-    var start = Int(starts[q]) if drawn != 0 else patch_start_all(q, Int(per_image), Int(h), Int(w), Int(c), Int(pw))
-    dst[t] = src[start + r * Int(w) * Int(c) + (e - r * run)]
+    var start = Int(starts[unsafe_offset=q]) if drawn != 0 else patch_start_all(q, Int(per_image), Int(h), Int(w), Int(c), Int(pw))
+    dst[unsafe_offset=t] = src[unsafe_offset=start + r * Int(w) * Int(c) + (e - r * run)]
 
 
 def patch_pixel_kernel(patches: ImgF32Ptr, dst: ImgF32Ptr, n_out: Int32, given: Int32, h: Int32, w: Int32, c: Int32,
                        ph: Int32, pw: Int32):
     var t = _gid()
     if t < Int(n_out):
-        dst[t] = patch_pixel(patches, Int(given), t, Int(h), Int(w), Int(c), Int(ph), Int(pw))
+        dst[unsafe_offset=t] = patch_pixel(patches, Int(given), t, Int(h), Int(w), Int(c), Int(ph), Int(pw))
 
 
 def grid_count_kernel(mask: ImgF32Ptr, rank: ImgI32Ptr, start: ImgI32Ptr, nx: Int32, ny: Int32, nz: Int32):
@@ -88,14 +88,14 @@ def grid_count_kernel(mask: ImgF32Ptr, rank: ImgI32Ptr, start: ImgI32Ptr, nx: In
     var entries = Int32(0)
     if v < whole:
         entries = grid_row_count(mask, v, Int(nx), Int(ny), Int(nz))
-    rank[v] = Int32(1) if entries > 0 else Int32(0)  # a kept voxel's row holds the voxel itself
-    start[v] = entries
+    rank[unsafe_offset=v] = Int32(1) if entries > 0 else Int32(0)  # a kept voxel's row holds the voxel itself
+    start[unsafe_offset=v] = entries
 
 
 def grid_totals_kernel(rank: ImgI32Ptr, start: ImgI32Ptr, whole: Int32, totals: ImgI32Ptr):
     if _gid() == 0:
-        totals[0] = rank[Int(whole)]
-        totals[1] = start[Int(whole)]
+        totals[unsafe_offset=0] = rank[unsafe_offset=Int(whole)]
+        totals[unsafe_offset=1] = start[unsafe_offset=Int(whole)]
 
 
 def grid_fill_kernel(img: ImgF32Ptr, rank: ImgI32Ptr, start: ImgI32Ptr, indptr: ImgI64Ptr, indices: ImgI32Ptr,

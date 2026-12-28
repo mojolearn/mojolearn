@@ -242,7 +242,7 @@ def _scatter(src: Int, n: Int, dst: Int, stride: Int):
 
     def scatter_task(unit: Int) {imm chunk, imm n, imm sp, imm dp, imm stride}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            dp[r * stride] = sp[r]
+            dp[unsafe_offset=r * stride] = sp[unsafe_offset=r]
 
     host_parallelize(scatter_task, units)
 
@@ -258,7 +258,7 @@ def _fill_nan(n: Int, dst: Int, stride: Int):
 
     def fill(unit: Int) {imm chunk, imm n, imm dp, imm stride, imm nan}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            dp[r * stride] = nan
+            dp[unsafe_offset=r * stride] = nan
 
     host_parallelize(fill, units)
 
@@ -287,16 +287,16 @@ def _numbers(name: String, desc: Int, n: Int, feature: Int, dst: Int, stride: In
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
             var v: Float32
             if dtype == MEMBER_F32:
-                v = CategoryF32Ptr(unsafe_from_address=src)[r]
+                v = CategoryF32Ptr(unsafe_from_address=src)[unsafe_offset=r]
             elif dtype == MEMBER_F64:
-                v = Float32(_F64P(unsafe_from_address=src)[r])
+                v = Float32(_F64P(unsafe_from_address=src)[unsafe_offset=r])
             elif dtype == MEMBER_I32:
-                v = Float32(Float64(Int(_I32P(unsafe_from_address=src)[r])))
+                v = Float32(Float64(Int(_I32P(unsafe_from_address=src)[unsafe_offset=r])))
             else:
-                v = Float32(Float64(Int(_I64P(unsafe_from_address=src)[r])))
-            dp[r * stride] = v
+                v = Float32(Float64(Int(_I64P(unsafe_from_address=src)[unsafe_offset=r])))
+            dp[unsafe_offset=r * stride] = v
             if keyed:
-                kp[r] = category_key_f32(v)
+                kp[unsafe_offset=r] = category_key_f32(v)
 
     host_parallelize(convert, units)
     _ = len(held)  # a converted copy is read through `src` above
@@ -310,27 +310,27 @@ def _cells_rows[no_text: Bool](unit: Int, chunk: Int, n: Int, tp: _U8P, ip: _I64
     it."""
     var base = unit * 5
     for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-        var tag = Int(tp[r])
+        var tag = Int(tp[unsafe_offset=r])
         var num_why = TABLE_WHY_NONE
         var key_why = TABLE_WHY_NONE
         var value = nan
         var key = CATEGORY_KEY_MISSING
         if tag == TABLE_CELL_INTEGER:
-            var v = Int(ip[r])
+            var v = Int(ip[unsafe_offset=r])
             value = Float32(v)
             if category_integer_in_range(v):
                 key = category_key_integer(v)
             else:
                 key_why = TABLE_WHY_KEY_RANGE
         elif tag == TABLE_CELL_REAL:
-            var f = bitcast[DType.float64](up[r])
+            var f = bitcast[DType.float64](up[unsafe_offset=r])
             value = Float32(f)
             key = category_key_f64(f)
         elif tag == TABLE_CELL_TEXT:
-            var lo = Int(op[r])
-            var hi = Int(op[r + 1])
+            var lo = Int(op[unsafe_offset=r])
+            var hi = Int(op[unsafe_offset=r + 1])
             if lo < 0 or hi < lo or (no_text and hi != lo):
-                fp[base + 4] = 1
+                fp[unsafe_offset=base + 4] = 1
             elif text_utf8_first_invalid(text + lo, hi - lo) >= 0:
                 # THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): a cell's text is checked as UTF-8 once, here,
                 # where it enters; one that is not is refused as TABLE_CELL_BAD_TEXT is (Python's str that cannot
@@ -346,7 +346,7 @@ def _cells_rows[no_text: Bool](unit: Int, chunk: Int, n: Int, tp: _U8P, ip: _I64
         elif tag == TABLE_CELL_WIDE:
             # the unsigned value's own 64 bits: the core rounds it to the nearest float64 (was: each adapter made
             # that double itself, Python's float(), Julia's Float64(), MATLAB's double())
-            var f = up[r].cast[DType.float64]()
+            var f = up[unsafe_offset=r].cast[DType.float64]()
             value = Float32(f)
             key_why = TABLE_WHY_KEY_RANGE
         elif tag == TABLE_CELL_OVERFLOW:
@@ -359,15 +359,15 @@ def _cells_rows[no_text: Bool](unit: Int, chunk: Int, n: Int, tp: _U8P, ip: _I64
             num_why = TABLE_WHY_NOT_NUMBER
             key_why = TABLE_WHY_KEY_OTHER
         else:
-            fp[base + 4] = 1
-        dp[r * stride] = value
-        kp[r] = key
-        if num_why != TABLE_WHY_NONE and fp[base + 1] == 0:
-            fp[base] = r
-            fp[base + 1] = num_why
-        if key_why != TABLE_WHY_NONE and fp[base + 3] == 0:
-            fp[base + 2] = r
-            fp[base + 3] = key_why
+            fp[unsafe_offset=base + 4] = 1
+        dp[unsafe_offset=r * stride] = value
+        kp[unsafe_offset=r] = key
+        if num_why != TABLE_WHY_NONE and fp[unsafe_offset=base + 1] == 0:
+            fp[unsafe_offset=base] = r
+            fp[unsafe_offset=base + 1] = num_why
+        if key_why != TABLE_WHY_NONE and fp[unsafe_offset=base + 3] == 0:
+            fp[unsafe_offset=base + 2] = r
+            fp[unsafe_offset=base + 3] = key_why
 
 
 def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, stride: Int, keys: Int) -> _Fail:
@@ -426,7 +426,7 @@ def _byte_text(address: Int) -> String:
         return out^
     var p = _U8P(unsafe_from_address=address)
     for i in range(16):  # small-loop(an Arrow format string): bounded by 16 bytes
-        var c = Int(p[i])
+        var c = Int(p[unsafe_offset=i])
         if c == 0:
             break
         if c >= 32 and c < 127:
@@ -477,8 +477,8 @@ def _format_text_kind(address: Int, mut wide: Bool) -> Bool:
     if address == 0:
         return False
     var p = _U8P(unsafe_from_address=address)
-    var c = Int(p[0])
-    if c == 0 or Int(p[1]) != 0:
+    var c = Int(p[unsafe_offset=0])
+    if c == 0 or Int(p[unsafe_offset=1]) != 0:
         return False
     if c == 117:  # 'u'
         wide = False
@@ -495,8 +495,8 @@ def _format_index(address: Int, mut signed: Bool) -> Int:
     if address == 0:
         return 0
     var p = _U8P(unsafe_from_address=address)
-    var c = Int(p[0])
-    if c == 0 or Int(p[1]) != 0:
+    var c = Int(p[unsafe_offset=0])
+    if c == 0 or Int(p[unsafe_offset=1]) != 0:
         return 0
     signed = c >= 97
     if c == 99 or c == 67:  # 'c' 'C'
@@ -513,13 +513,13 @@ def _format_index(address: Int, mut signed: Bool) -> Int:
 def _arrow_text_buffers(array: Int, what: String, mut validity: Int, mut offsets: Int, mut data: Int) raises:
     """The three buffers of a string / large_string ArrowArray (the old door's `_text_buffers`, its words)."""
     var a = _I64P(unsafe_from_address=array)
-    if Int(a[_ARRAY_N_BUFFERS]) != 3:
+    if Int(a[unsafe_offset=_ARRAY_N_BUFFERS]) != 3:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow string array with "
-                    + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (3 expected)")
+                    + String(Int(a[unsafe_offset=_ARRAY_N_BUFFERS])) + " buffers (3 expected)")
     var buffers = arrow_buffers(a, what)
-    validity = Int(buffers[0])
-    offsets = Int(buffers[1])
-    data = Int(buffers[2])
+    validity = Int(buffers[unsafe_offset=0])
+    offsets = Int(buffers[unsafe_offset=1])
+    data = Int(buffers[unsafe_offset=2])
     if offsets == 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow string array without offsets")
 
@@ -546,16 +546,16 @@ def _arrow_number_kind(schema: Int, mut width: Int) -> Int:
     if schema == 0:
         return 0
     var s = _I64P(unsafe_from_address=schema)
-    var dictionary = Int(s[_SCHEMA_DICTIONARY])
+    var dictionary = Int(s[unsafe_offset=_SCHEMA_DICTIONARY])
     if dictionary == 0:
-        return _format_number_kind(Int(s[_SCHEMA_FORMAT]), width)
+        return _format_number_kind(Int(s[unsafe_offset=_SCHEMA_FORMAT]), width)
     var index_signed = False
-    if _format_index(Int(s[_SCHEMA_FORMAT]), index_signed) == 0:
+    if _format_index(Int(s[unsafe_offset=_SCHEMA_FORMAT]), index_signed) == 0:
         return 0
     var ds = _I64P(unsafe_from_address=dictionary)
-    if Int(ds[_SCHEMA_DICTIONARY]) != 0:
+    if Int(ds[unsafe_offset=_SCHEMA_DICTIONARY]) != 0:
         return 0  # a dictionary whose values are a dictionary again: refused in words (`_arrow`)
-    return _format_number_kind(Int(ds[_SCHEMA_FORMAT]), width)
+    return _format_number_kind(Int(ds[unsafe_offset=_SCHEMA_FORMAT]), width)
 
 
 def _format_number_kind(address: Int, mut width: Int) -> Int:
@@ -564,8 +564,8 @@ def _format_number_kind(address: Int, mut width: Int) -> Int:
     if address == 0:
         return 0
     var p = _U8P(unsafe_from_address=address)
-    var c = Int(p[0])
-    if c == 0 or Int(p[1]) != 0:
+    var c = Int(p[unsafe_offset=0])
+    if c == 0 or Int(p[unsafe_offset=1]) != 0:
         return 0
     var signed = False
     var bytes = _format_index(address, signed)
@@ -604,10 +604,10 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
                     + "ArrowSchema (aux)")
     var s = _I64P(unsafe_from_address=schema)
     var a = _I64P(unsafe_from_address=array)
-    if Int(s[_SCHEMA_RELEASE]) == 0 or Int(a[_ARRAY_RELEASE]) == 0:
+    if Int(s[unsafe_offset=_SCHEMA_RELEASE]) == 0 or Int(a[unsafe_offset=_ARRAY_RELEASE]) == 0:
         raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
-    var rows = Int(a[_ARRAY_LENGTH])
-    var offset = Int(a[_ARRAY_OFFSET])
+    var rows = Int(a[unsafe_offset=_ARRAY_LENGTH])
+    var offset = Int(a[unsafe_offset=_ARRAY_OFFSET])
     if rows < 0 or offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow array of negative length or offset")
     if rows != n:
@@ -616,37 +616,37 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
     arrow_span(offset, n)  # lane w461: once per piece
     var width = 0
     var kind = _arrow_number_kind(schema, width)
-    if Int(s[_SCHEMA_DICTIONARY]) != 0:
+    if Int(s[unsafe_offset=_SCHEMA_DICTIONARY]) != 0:
         # (one word of the schema, once per piece; a plain column goes on below as before)
         var index_signed = False
-        var index_size = _format_index(Int(s[_SCHEMA_FORMAT]), index_signed)
-        var dict_array = Int(a[_ARRAY_DICTIONARY])
+        var index_size = _format_index(Int(s[unsafe_offset=_SCHEMA_FORMAT]), index_signed)
+        var dict_array = Int(a[unsafe_offset=_ARRAY_DICTIONARY])
         if dict_array == 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without its dictionary")
-        if Int(a[_ARRAY_N_BUFFERS]) != 2:
+        if Int(a[unsafe_offset=_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
-                        + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                        + String(Int(a[unsafe_offset=_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
         var index_buffers = arrow_buffers(a, what)
-        var index_validity = Int(index_buffers[0])
-        var indices = Int(index_buffers[1])
+        var index_validity = Int(index_buffers[unsafe_offset=0])
+        var indices = Int(index_buffers[unsafe_offset=1])
         if indices == 0 and n > 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
         var da = _I64P(unsafe_from_address=dict_array)
         # the dictionary's own two structs are exports too: a released one (release word 0) holds no buffers to read
-        var ds = _I64P(unsafe_from_address=Int(s[_SCHEMA_DICTIONARY]))
-        if Int(ds[_SCHEMA_RELEASE]) == 0 or Int(da[_ARRAY_RELEASE]) == 0:
+        var ds = _I64P(unsafe_from_address=Int(s[unsafe_offset=_SCHEMA_DICTIONARY]))
+        if Int(ds[unsafe_offset=_SCHEMA_RELEASE]) == 0 or Int(da[unsafe_offset=_ARRAY_RELEASE]) == 0:
             raise Error("TypeError: mojolearn: " + what + "'s Arrow dictionary is already released")
-        var dict_rows = Int(da[_ARRAY_LENGTH])
-        var dict_offset = Int(da[_ARRAY_OFFSET])
+        var dict_rows = Int(da[unsafe_offset=_ARRAY_LENGTH])
+        var dict_offset = Int(da[unsafe_offset=_ARRAY_OFFSET])
         if dict_rows < 0 or dict_offset < 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
         arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
-        if Int(da[_ARRAY_N_BUFFERS]) != 2:
+        if Int(da[unsafe_offset=_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array with "
-                        + String(Int(da[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                        + String(Int(da[unsafe_offset=_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
         var dict_buffers = arrow_buffers(da, what)
-        var dict_validity = Int(dict_buffers[0])
-        var dict_values = Int(dict_buffers[1])
+        var dict_validity = Int(dict_buffers[unsafe_offset=0])
+        var dict_values = Int(dict_buffers[unsafe_offset=1])
         if dict_values == 0 and dict_rows > 0:
             raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array without its values "
                         + "buffer")
@@ -661,12 +661,12 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
                                            keys)
         _ = len(table)  # read through `table_at` up to here
         return
-    if Int(a[_ARRAY_N_BUFFERS]) != 2:
+    if Int(a[unsafe_offset=_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
-                    + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                    + String(Int(a[unsafe_offset=_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
     var buffers = arrow_buffers(a, what)
-    var validity = Int(buffers[0])
-    var values = Int(buffers[1])
+    var validity = Int(buffers[unsafe_offset=0])
+    var values = Int(buffers[unsafe_offset=1])
     if values == 0 and n > 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow number array without its values buffer")
     _arrow_number_values(validity, values, offset, kind, width, n, dst, stride, keys)
@@ -691,16 +691,16 @@ def _arrow_number_values(validity: Int, values: Int, offset: Int, kind: Int, wid
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native input marshaling: this task's rows
             var at = offset + r
             var v: Float32
-            if validity != 0 and ((Int(_U8P(unsafe_from_address=validity)[at >> 3]) >> (at & 7)) & 1) == 0:
+            if validity != 0 and ((Int(_U8P(unsafe_from_address=validity)[unsafe_offset=at >> 3]) >> (at & 7)) & 1) == 0:
                 v = _f32_nan()  # a null
             elif kind == _ARROW_BOOL:
-                v = Float32(1.0) if ((Int(_U8P(unsafe_from_address=values)[at >> 3]) >> (at & 7)) & 1) != 0 else Float32(0.0)
+                v = Float32(1.0) if ((Int(_U8P(unsafe_from_address=values)[unsafe_offset=at >> 3]) >> (at & 7)) & 1) != 0 else Float32(0.0)
             elif kind == _ARROW_F32:
-                v = CategoryF32Ptr(unsafe_from_address=values)[at]
+                v = CategoryF32Ptr(unsafe_from_address=values)[unsafe_offset=at]
             elif kind == _ARROW_F64:
-                v = Float32(_F64P(unsafe_from_address=values)[at])
+                v = Float32(_F64P(unsafe_from_address=values)[unsafe_offset=at])
             elif kind == _ARROW_F16:
-                v = Float32(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                v = Float32(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=values)[unsafe_offset=at])
             elif kind == _ARROW_SIGNED:
                 # audit interchange (one rule per input dtype, whatever the container): a SIGNED integer column is
                 # rounded as a strided int64 / int32 X is: that X is taken by pointer (ADMIT_ACCEPT_CORE_REALS) and
@@ -710,31 +710,31 @@ def _arrow_number_values(validity: Int, values: Int, offset: Int, kind: Int, wid
                 # differ from the strided X above 2^53, where the two agreed before; restored here, no bits change
                 var w = Int64(0)
                 if width == 1:
-                    w = Int64(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                    w = Int64(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=values)[unsafe_offset=at])
                 elif width == 2:
-                    w = Int64(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                    w = Int64(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=values)[unsafe_offset=at])
                 elif width == 4:
-                    w = Int64(_I32P(unsafe_from_address=values)[at])
+                    w = Int64(_I32P(unsafe_from_address=values)[unsafe_offset=at])
                 else:
-                    w = _I64P(unsafe_from_address=values)[at]
+                    w = _I64P(unsafe_from_address=values)[unsafe_offset=at]
                 v = bitcast[DType.float32](classical_f32_bits(bitcast[DType.uint64](w), CAST_KIND_SIGNED, 8))
             else:
                 var u = UInt64(0)
                 if width == 1:
-                    u = UInt64(_U8P(unsafe_from_address=values)[at])
+                    u = UInt64(_U8P(unsafe_from_address=values)[unsafe_offset=at])
                 elif width == 2:
-                    u = UInt64(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                    u = UInt64(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=values)[unsafe_offset=at])
                 elif width == 4:
-                    u = UInt64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                    u = UInt64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=values)[unsafe_offset=at])
                 else:
-                    u = _U64P(unsafe_from_address=values)[at]
+                    u = _U64P(unsafe_from_address=values)[unsafe_offset=at]
                 # lane interchange (bits change, uint64 above 2^53 only): rounded ONCE (`cast_f32_bits`), as a strided
                 # uint64 X is (not a core real: converted to float32 by core/admission_array.mojo `_real_word`); was
                 # twice, through float64. (A uint64 above 2^63 is served here as before; the strided X refuses it.)
                 v = bitcast[DType.float32](cast_f32_bits(u, CAST_KIND_UNSIGNED, 8))
-            dp[r * stride] = v
+            dp[unsafe_offset=r * stride] = v
             if keyed:
-                kp[r] = category_key_f32(v)
+                kp[unsafe_offset=r] = category_key_f32(v)
 
     host_parallelize(convert, units)
 
@@ -749,10 +749,10 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
                     + "ArrowSchema (aux)")
     var s = _I64P(unsafe_from_address=schema)
     var a = _I64P(unsafe_from_address=array)
-    if Int(s[_SCHEMA_RELEASE]) == 0 or Int(a[_ARRAY_RELEASE]) == 0:
+    if Int(s[unsafe_offset=_SCHEMA_RELEASE]) == 0 or Int(a[unsafe_offset=_ARRAY_RELEASE]) == 0:
         raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
-    var rows = Int(a[_ARRAY_LENGTH])
-    var offset = Int(a[_ARRAY_OFFSET])
+    var rows = Int(a[unsafe_offset=_ARRAY_LENGTH])
+    var offset = Int(a[unsafe_offset=_ARRAY_OFFSET])
     if rows < 0 or offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow array of negative length or offset")
     if rows != n:
@@ -764,16 +764,16 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     var validity = 0
     var offsets = 0
     var data = 0
-    if _format_text_kind(Int(s[_SCHEMA_FORMAT]), wide):
+    if _format_text_kind(Int(s[unsafe_offset=_SCHEMA_FORMAT]), wide):
         _arrow_text_buffers(array, what, validity, offsets, data)
         category_keys_from_arrow_text(validity, offsets, data, wide, offset, n, kp)
         return
     var signed = False
-    var index_size = _format_index(Int(s[_SCHEMA_FORMAT]), signed)
-    var dict_schema = Int(s[_SCHEMA_DICTIONARY])
-    var dict_array = Int(a[_ARRAY_DICTIONARY])
+    var index_size = _format_index(Int(s[unsafe_offset=_SCHEMA_FORMAT]), signed)
+    var dict_schema = Int(s[unsafe_offset=_SCHEMA_DICTIONARY])
+    var dict_array = Int(a[unsafe_offset=_ARRAY_DICTIONARY])
     if index_size == 0 or dict_schema == 0 or dict_array == 0:
-        var format = _byte_text(Int(s[_SCHEMA_FORMAT]))
+        var format = _byte_text(Int(s[unsafe_offset=_SCHEMA_FORMAT]))
         var name = _arrow_type_name(format)
         if name.byte_length() > 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow column of " + name + " (format '" + format
@@ -782,29 +782,29 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
                     + "column is admitted as numbers, string ('u'), large_string ('U') or a dictionary of those")
     var ds = _I64P(unsafe_from_address=dict_schema)
     var dict_wide = False
-    if Int(ds[_SCHEMA_DICTIONARY]) != 0:
+    if Int(ds[unsafe_offset=_SCHEMA_DICTIONARY]) != 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary whose values are a dictionary again; "
                     + "its values are admitted as string ('u'), large_string ('U') or numbers")
-    if not _format_text_kind(Int(ds[_SCHEMA_FORMAT]), dict_wide):
+    if not _format_text_kind(Int(ds[unsafe_offset=_SCHEMA_FORMAT]), dict_wide):
         # (a dictionary of numbers never comes here: `_arrow_number_kind` sends it to `_arrow_numbers`)
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of format '"
-                    + _byte_text(Int(ds[_SCHEMA_FORMAT])) + "' values; its values are admitted as string ('u'), "
+                    + _byte_text(Int(ds[unsafe_offset=_SCHEMA_FORMAT])) + "' values; its values are admitted as string ('u'), "
                     + "large_string ('U') or numbers (boolean, integer, floating)")
-    if Int(a[_ARRAY_N_BUFFERS]) != 2:
+    if Int(a[unsafe_offset=_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
-                    + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+                    + String(Int(a[unsafe_offset=_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
     var ab = arrow_buffers(a, what)
-    validity = Int(ab[0])
-    var indices = Int(ab[1])
+    validity = Int(ab[unsafe_offset=0])
+    var indices = Int(ab[unsafe_offset=1])
     if indices == 0 and rows > 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
     var da = _I64P(unsafe_from_address=dict_array)
     # the dictionary's own two structs are exports too: a released one (release word 0) holds no buffers to read (was
     # not looked at: a released dictionary's buffers were read)
-    if Int(ds[_SCHEMA_RELEASE]) == 0 or Int(da[_ARRAY_RELEASE]) == 0:
+    if Int(ds[unsafe_offset=_SCHEMA_RELEASE]) == 0 or Int(da[unsafe_offset=_ARRAY_RELEASE]) == 0:
         raise Error("TypeError: mojolearn: " + what + "'s Arrow dictionary is already released")
-    var dict_rows = Int(da[_ARRAY_LENGTH])
-    var dict_offset = Int(da[_ARRAY_OFFSET])
+    var dict_rows = Int(da[unsafe_offset=_ARRAY_LENGTH])
+    var dict_offset = Int(da[unsafe_offset=_ARRAY_OFFSET])
     if dict_rows < 0 or dict_offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
     arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
@@ -826,10 +826,10 @@ def _fixed_text(name: String, piece: _I64P, n: Int, first: Int, feature: Int, ds
     of the same UTF-8 bytes gets) and parsed as numbers into `dst[r * stride]` (NaN where a cell is not one), with
     the first cell that is not a number kept for the numeric role (`category_fixed_text`, the old door's reader, run
     once per role over the column). UCS4 that is not Unicode is refused in either role, as the old door refused it."""
-    var flags = Int(piece[3])
-    var base = Int(piece[4])
-    var itemsize = Int(piece[8])
-    var row_stride = Int(piece[9])
+    var flags = Int(piece[unsafe_offset=3])
+    var base = Int(piece[unsafe_offset=4])
+    var itemsize = Int(piece[unsafe_offset=8])
+    var row_stride = Int(piece[unsafe_offset=9])
     var wide = (flags & TABLE_FIXED_UCS4) != 0
     if (flags & TABLE_FIXED_SWAPPED) != 0:
         raise Error("TypeError: mojolearn: " + name + " is a unicode array in non-native byte order; pass it in "
@@ -899,39 +899,39 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
     number (`category_keys_from_codes` / `category_values_from_codes`: -1 is the missing category, a code outside
     -1 .. k-1 refused there in its words), rows across the workers."""
     var what = name + " column " + String(feature)
-    var desc = Int(piece[4])
+    var desc = Int(piece[unsafe_offset=4])
     if desc == 0:
         raise Error("ValueError: mojolearn core: " + what + ": a codes piece needs its codes descriptor (data)")
     var cw = _I64P(unsafe_from_address=desc)
-    var code_dtype = Int(cw[1])
+    var code_dtype = Int(cw[unsafe_offset=1])
     # lane forms-c: the piece's flags say how its codes count (TABLE_COLUMN_ONE_BASED: R's factor, Julia's
     # CategoricalArray refs; unsigned dtypes: Julia's UInt refs); 0 is pandas' (signed, from 0, -1 missing)
-    var piece_flags = Int(piece[3])
+    var piece_flags = Int(piece[unsafe_offset=3])
     if (piece_flags & ~TABLE_COLUMN_ONE_BASED) != 0:
         raise Error("ValueError: mojolearn core: " + what + ": a codes piece's flags " + String(piece_flags)
                     + " are not MOJOLEARN_COLUMN_ONE_BASED")
     var form = 0
     var itemsize = _codes_item(code_dtype, piece_flags, form)
-    if itemsize == 0 or Int(cw[2]) != 1 or (Int(cw[4]) & ADMIT_STRIDED_SWAP) != 0:
+    if itemsize == 0 or Int(cw[unsafe_offset=2]) != 1 or (Int(cw[unsafe_offset=4]) & ADMIT_STRIDED_SWAP) != 0:
         raise Error("TypeError: mojolearn: " + what + " is a Categorical whose codes are not native integers")
-    if Int(cw[6]) != n:
-        raise Error("ValueError: mojolearn core: " + what + ": a Categorical of " + String(Int(cw[6]))
+    if Int(cw[unsafe_offset=6]) != n:
+        raise Error("ValueError: mojolearn core: " + what + ": a Categorical of " + String(Int(cw[unsafe_offset=6]))
                     + " codes where its piece says " + String(n))
-    var codes = Int(cw[0])
-    var code_stride = Int(cw[14])
+    var codes = Int(cw[unsafe_offset=0])
+    var code_stride = Int(cw[unsafe_offset=14])
     # lane w461 (safe input): codes lent for n rows are not NULL, and the last row's byte offset cannot wrap (once
     # per piece; the rows then read freely)
     if codes == 0 and n > 0:
         raise Error("ValueError: mojolearn core: " + what + ": a Categorical of " + String(n) + " codes at NULL")
     _ = checked_mul(n, code_stride if code_stride >= 0 else -code_stride, "a Categorical's code offsets")
-    var cat_pieces = Int(piece[5])
-    var cat_count = Int(piece[10])
+    var cat_pieces = Int(piece[unsafe_offset=5])
+    var cat_count = Int(piece[unsafe_offset=10])
     if cat_count < 0 or (cat_count > 0 and cat_pieces == 0):
         raise Error("ValueError: mojolearn core: " + what + ": a Categorical's categories are " + String(cat_count)
                     + " pieces at address " + String(cat_pieces))
     var k = 0
     for c in range(cat_count):  # driver-loop: over the categories' pieces
-        var rows = Int(_piece_at(cat_pieces, c)[2])
+        var rows = Int(_piece_at(cat_pieces, c)[unsafe_offset=2])
         if rows < 0:
             raise Error("ValueError: mojolearn core: " + what + ": a categories piece of " + String(rows) + " rows")
         k = checked_add(k, rows, "a Categorical's categories")  # lane w461: once per categories piece
@@ -943,14 +943,14 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
     var at = 0
     for c in range(cat_count):  # driver-loop: over the categories' pieces (each piece's rows on every worker)
         var cp = _piece_at(cat_pieces, c)
-        var kind = Int(cp[0])
-        var rows = Int(cp[2])
+        var kind = Int(cp[unsafe_offset=0])
+        var rows = Int(cp[unsafe_offset=2])
         var key_at = ck + 8 * at
         var value_at = cv + 4 * at
         if kind == TABLE_COLUMN_NUMBERS:
-            _numbers(name, Int(cp[4]), rows, feature, value_at, 1, key_at)
+            _numbers(name, Int(cp[unsafe_offset=4]), rows, feature, value_at, 1, key_at)
         elif kind == TABLE_COLUMN_CELLS:
-            var got = _cells(Int(cp[4]), Int(cp[5]), Int(cp[6]), Int(cp[7]), rows, value_at, 1, key_at)
+            var got = _cells(Int(cp[unsafe_offset=4]), Int(cp[unsafe_offset=5]), Int(cp[unsafe_offset=6]), Int(cp[unsafe_offset=7]), rows, value_at, 1, key_at)
             if got.bad:
                 raise Error("ValueError: mojolearn core: " + what + " categories: a cell's tag is not a "
                             + "MOJOLEARN_CELL_* word, its text offsets run backwards, or a buffer it needs is NULL")
@@ -962,13 +962,13 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
                 out.key_row = got.key_row + at
         elif kind == TABLE_COLUMN_ARROW:
             var category_width = 0
-            if _arrow_number_kind(Int(cp[5]), category_width) != 0:
+            if _arrow_number_kind(Int(cp[unsafe_offset=5]), category_width) != 0:
                 # categories that are Arrow numbers (a plain number array or a dictionary of numbers) are numbers, as
                 # a NUMBERS piece of categories above; was refused by `_arrow` ("admitted as string ... "), whose
                 # words for a dictionary now name numbers. One look at the schema per categories piece
-                _arrow_numbers(name, Int(cp[4]), Int(cp[5]), rows, feature, value_at, 1, key_at)
+                _arrow_numbers(name, Int(cp[unsafe_offset=4]), Int(cp[unsafe_offset=5]), rows, feature, value_at, 1, key_at)
             else:
-                _arrow(name, Int(cp[4]), Int(cp[5]), rows, feature, key_at)
+                _arrow(name, Int(cp[unsafe_offset=4]), Int(cp[unsafe_offset=5]), rows, feature, key_at)
                 if out.num_why == 0:
                     out.num_why = TABLE_WHY_CODES_ARROW
                     out.num_row = -1
@@ -996,10 +996,10 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     if address == 0:
         raise Error("ValueError: mojolearn core: " + name + ": the table descriptor is NULL")
     var t = _I64P(unsafe_from_address=address)
-    var rows = Int(t[0])
-    var cols = Int(t[1])
-    var n_pieces = Int(t[2])
-    var pieces = Int(t[3])
+    var rows = Int(t[unsafe_offset=0])
+    var cols = Int(t[unsafe_offset=1])
+    var n_pieces = Int(t[unsafe_offset=2])
+    var pieces = Int(t[unsafe_offset=3])
     if rows < 0 or cols < 0 or n_pieces < 0 or (n_pieces > 0 and pieces == 0):
         raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows, " + String(cols)
                     + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
@@ -1015,9 +1015,9 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     var keyed_of = List[Int](length=cols, fill=-1)
     for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
         var w = _piece_at(pieces, p)
-        var kind = Int(w[0])
-        var feature = Int(w[1])
-        var piece_rows = Int(w[2])
+        var kind = Int(w[unsafe_offset=0])
+        var feature = Int(w[unsafe_offset=1])
+        var piece_rows = Int(w[unsafe_offset=2])
         if kind < TABLE_COLUMN_NUMBERS or kind > TABLE_COLUMN_CODES:
             raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " is of kind " + String(kind)
                         + ", not a MOJOLEARN_COLUMN_* word")
@@ -1029,7 +1029,7 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         covered[feature] = checked_add(covered[feature], piece_rows, "a table column's piece rows")
         var number_width = 0
         if kind != TABLE_COLUMN_NUMBERS and not (kind == TABLE_COLUMN_ARROW
-                                                 and _arrow_number_kind(Int(w[5]), number_width) != 0):
+                                                 and _arrow_number_kind(Int(w[unsafe_offset=5]), number_width) != 0):
             # (audit doors-data K: a numeric Arrow piece is numbers, as a NUMBERS piece: its feature stays unkeyed)
             keyed_of[feature] = 0
     var keyed = 0
@@ -1060,20 +1060,20 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     var info = keys + 8 * key_words
     var ip = _I64P(unsafe_from_address=info)
     if keyed > 0:
-        ip[keyed * TABLE_INFO_WORDS] = Int64(address)
+        ip[unsafe_offset=keyed * TABLE_INFO_WORDS] = Int64(address)
     for j in range(cols):  # driver-loop: over the table's columns (the keyed ones' info rows)
         var k = keyed_of[j]
         if k >= 0:
-            ip[k * TABLE_INFO_WORDS] = Int64(j)
+            ip[unsafe_offset=k * TABLE_INFO_WORDS] = Int64(j)
             for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
-                ip[k * TABLE_INFO_WORDS + word] = Int64(-1 if (word == 2 or word == 5) else 0)
-            ip[k * TABLE_INFO_WORDS + TABLE_INFO_GIVEN] = Int64(j)
+                ip[unsafe_offset=k * TABLE_INFO_WORDS + word] = Int64(-1 if (word == 2 or word == 5) else 0)
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_GIVEN] = Int64(j)
     var start = List[Int](length=cols, fill=0)
     for p in range(n_pieces):  # driver-loop: over the table's pieces (each piece's rows run on every worker)
         var w = _piece_at(pieces, p)
-        var kind = Int(w[0])
-        var feature = Int(w[1])
-        var n = Int(w[2])
+        var kind = Int(w[unsafe_offset=0])
+        var feature = Int(w[unsafe_offset=1])
+        var n = Int(w[unsafe_offset=2])
         var s = start[feature]
         start[feature] = s + n
         var dst = dense + 4 * (s * cols + feature)
@@ -1081,9 +1081,9 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         var kdst = keys + 8 * (k * rows + s) if k >= 0 else 0
         var got = _Fail(0, -1, 0, -1, False)
         if kind == TABLE_COLUMN_NUMBERS:
-            _numbers(name, Int(w[4]), n, feature, dst, cols, kdst)
+            _numbers(name, Int(w[unsafe_offset=4]), n, feature, dst, cols, kdst)
         elif kind == TABLE_COLUMN_CELLS:
-            got = _cells(Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7]), n, dst, cols, kdst)
+            got = _cells(Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), Int(w[unsafe_offset=6]), Int(w[unsafe_offset=7]), n, dst, cols, kdst)
             if got.bad:
                 raise Error("ValueError: mojolearn core: " + name + " column " + String(feature) + ": a cell's tag "
                             + "is not a MOJOLEARN_CELL_* word, its text offsets run backwards, or a buffer it "
@@ -1094,14 +1094,14 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         elif kind == TABLE_COLUMN_FIXED_TEXT:
             got = _fixed_text(name, w, n, s, feature, dst, cols, kdst)
             if n > 0:  # (its feature is keyed: it is no NUMBERS piece)
-                ip[k * TABLE_INFO_WORDS + TABLE_INFO_FIXED] = Int64(1)
+                ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_FIXED] = Int64(1)
         elif kind == TABLE_COLUMN_ARROW:
             var arrow_width = 0
-            if _arrow_number_kind(Int(w[5]), arrow_width) != 0:
+            if _arrow_number_kind(Int(w[unsafe_offset=5]), arrow_width) != 0:
                 # audit doors-data K (ADDITIONS): an Arrow-backed number column read as numbers (the old door's read)
-                _arrow_numbers(name, Int(w[4]), Int(w[5]), n, feature, dst, cols, kdst)
+                _arrow_numbers(name, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), n, feature, dst, cols, kdst)
             else:
-                _arrow(name, Int(w[4]), Int(w[5]), n, feature, kdst)
+                _arrow(name, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), n, feature, kdst)
                 _fill_nan(n, dst, cols)
                 got.num_why = TABLE_WHY_ARROW_OUTSIDE
         else:
@@ -1113,14 +1113,14 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         # row stays a categories row
         var place = TABLE_WHERE_CATEGORIES if kind == TABLE_COLUMN_CODES else TABLE_WHERE_CELL
         var shift = 0 if kind == TABLE_COLUMN_CODES else s
-        if k >= 0 and got.num_why != 0 and ip[k * TABLE_INFO_WORDS + 1] == 0:
-            ip[k * TABLE_INFO_WORDS + 1] = Int64(got.num_why)
-            ip[k * TABLE_INFO_WORDS + 2] = Int64(got.num_row + shift if got.num_row >= 0 else -1)
-            ip[k * TABLE_INFO_WORDS + 3] = Int64(place)
-        if k >= 0 and got.key_why != 0 and ip[k * TABLE_INFO_WORDS + 4] == 0:
-            ip[k * TABLE_INFO_WORDS + 4] = Int64(got.key_why)
-            ip[k * TABLE_INFO_WORDS + 5] = Int64(got.key_row + shift if got.key_row >= 0 else -1)
-            ip[k * TABLE_INFO_WORDS + 6] = Int64(place)
+        if k >= 0 and got.num_why != 0 and ip[unsafe_offset=k * TABLE_INFO_WORDS + 1] == 0:
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + 1] = Int64(got.num_why)
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + 2] = Int64(got.num_row + shift if got.num_row >= 0 else -1)
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + 3] = Int64(place)
+        if k >= 0 and got.key_why != 0 and ip[unsafe_offset=k * TABLE_INFO_WORDS + 4] == 0:
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + 4] = Int64(got.key_why)
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + 5] = Int64(got.key_row + shift if got.key_row >= 0 else -1)
+            ip[unsafe_offset=k * TABLE_INFO_WORDS + 6] = Int64(place)
     _ = len(covered)
     _ = len(keyed_of)
     _ = len(start)
@@ -1188,8 +1188,8 @@ def _may_hold_texts(info: MemberMatrix) -> Bool:
     over the info rows."""
     var ip = _I64P(unsafe_from_address=info.data)
     for k in range(info.rows):  # small-loop(the keyed columns' info rows)
-        if (Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE
-                or Int(ip[k * TABLE_INFO_WORDS + TABLE_INFO_FIXED]) != 0):
+        if (Int(ip[unsafe_offset=k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE
+                or Int(ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_FIXED]) != 0):
             return True
     return False
 
@@ -1200,8 +1200,8 @@ def table_numbers(info: MemberMatrix) raises:
     pass over the info rows, once per table X (and per step it goes to)."""
     var ip = _I64P(unsafe_from_address=info.data)
     for k in range(info.rows):  # small-loop(the keyed columns' info rows)
-        if Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
-            raise Error(table_family_refusal(Int(ip[k * TABLE_INFO_WORDS])))
+        if Int(ip[unsafe_offset=k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
+            raise Error(table_family_refusal(Int(ip[unsafe_offset=k * TABLE_INFO_WORDS])))
 
 
 struct TableColumns(Copyable, Movable):
@@ -1232,8 +1232,8 @@ def table_columns_numbers(info: MemberMatrix, columns: List[Int32]) raises:
     var ip = _I64P(unsafe_from_address=info.data)
     for i in range(len(columns)):  # driver-loop: over the entry's columns (their info rows)
         for k in range(info.rows):  # small-loop(the keyed columns)
-            if (Int(ip[k * TABLE_INFO_WORDS]) == Int(columns[i])
-                    and Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE):
+            if (Int(ip[unsafe_offset=k * TABLE_INFO_WORDS]) == Int(columns[i])
+                    and Int(ip[unsafe_offset=k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE):
                 raise Error(table_family_refusal(Int(columns[i])))
 
 
@@ -1249,17 +1249,17 @@ def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32]) -
     for i in range(len(columns)):  # driver-loop: over the entry's columns (their info rows)
         for k in range(info.rows):  # small-loop(the keyed columns)
             var row = k * TABLE_INFO_WORDS
-            if Int(ip[row]) != Int(columns[i]):
+            if Int(ip[unsafe_offset=row]) != Int(columns[i]):
                 continue
-            may = may or Int(ip[row + 1]) != TABLE_WHY_NONE or Int(ip[row + TABLE_INFO_FIXED]) != 0
+            may = may or Int(ip[unsafe_offset=row + 1]) != TABLE_WHY_NONE or Int(ip[unsafe_offset=row + TABLE_INFO_FIXED]) != 0
             from_row.append(k)
             chosen.info.append(Int64(i))
             for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
-                chosen.info.append(ip[row + word])
+                chosen.info.append(ip[unsafe_offset=row + word])
             break
     if not may:
         return TableColumns()
-    chosen.info.append(ip[info.rows * TABLE_INFO_WORDS])  # the caller's table (`table_column_texts`)
+    chosen.info.append(ip[unsafe_offset=info.rows * TABLE_INFO_WORDS])  # the caller's table (`table_column_texts`)
     var n = text.cols
     chosen.keyed = len(from_row)
     chosen.rows = n
@@ -1268,7 +1268,7 @@ def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32]) -
     var dst = CategoryKeyPtr(unsafe_from_address=Int(chosen.keys.unsafe_ptr()))
 
     def copy_column(q: Int) {imm src, imm dst, imm from_row, imm n}:
-        unsafe_memcpy(dest=dst + q * n, src=src + from_row[q] * n, count=n)
+        unsafe_memcpy(dest=dst.unsafe_offset(q * n), src=src.unsafe_offset(from_row[q] * n), count=n)
 
     host_parallelize(copy_column, chosen.keyed, chosen.keyed * n)  # one word moved a key
     return chosen^
@@ -1298,41 +1298,41 @@ struct _TextPiece(Copyable, Movable):
 def _text_piece(what: String, w: _I64P, first: Int) raises -> _TextPiece:
     """The `_TextPiece` of a CELLS, FIXED_TEXT or ARROW piece `table_admit` has already read and checked (a NUMBERS
     piece, or an Arrow column of numbers, holds no text). A CODES piece is its caller's."""
-    var kind = Int(w[0])
-    var piece = _TextPiece(TABLE_COLUMN_NUMBERS, first, Int(w[2]), 0, 0, False, 0, 0, 0, False, 0, 0, 0, 0, 0)
+    var kind = Int(w[unsafe_offset=0])
+    var piece = _TextPiece(TABLE_COLUMN_NUMBERS, first, Int(w[unsafe_offset=2]), 0, 0, False, 0, 0, 0, False, 0, 0, 0, 0, 0)
     if piece.rows <= 0:
         return piece^
     if kind == TABLE_COLUMN_CELLS:
         piece.kind = kind
-        piece.data = Int(w[6])
-        piece.offsets = Int(w[7])
+        piece.data = Int(w[unsafe_offset=6])
+        piece.offsets = Int(w[unsafe_offset=7])
     elif kind == TABLE_COLUMN_FIXED_TEXT:
         piece.kind = kind
-        piece.data = Int(w[4])
-        piece.wide = (Int(w[3]) & TABLE_FIXED_UCS4) != 0
-        piece.item = Int(w[8])
-        piece.stride = Int(w[9])
+        piece.data = Int(w[unsafe_offset=4])
+        piece.wide = (Int(w[unsafe_offset=3]) & TABLE_FIXED_UCS4) != 0
+        piece.item = Int(w[unsafe_offset=8])
+        piece.stride = Int(w[unsafe_offset=9])
     elif kind == TABLE_COLUMN_ARROW:
         var width = 0
-        if _arrow_number_kind(Int(w[5]), width) != 0:
+        if _arrow_number_kind(Int(w[unsafe_offset=5]), width) != 0:
             return piece^
         piece.kind = kind
-        var a = _I64P(unsafe_from_address=Int(w[4]))
-        var s = _I64P(unsafe_from_address=Int(w[5]))
+        var a = _I64P(unsafe_from_address=Int(w[unsafe_offset=4]))
+        var s = _I64P(unsafe_from_address=Int(w[unsafe_offset=5]))
         var validity = 0
-        if Int(s[_SCHEMA_DICTIONARY]) == 0:
-            _ = _format_text_kind(Int(s[_SCHEMA_FORMAT]), piece.wide)
-            _arrow_text_buffers(Int(w[4]), what, validity, piece.offsets, piece.data)
-            piece.at = Int(a[_ARRAY_OFFSET])
+        if Int(s[unsafe_offset=_SCHEMA_DICTIONARY]) == 0:
+            _ = _format_text_kind(Int(s[unsafe_offset=_SCHEMA_FORMAT]), piece.wide)
+            _arrow_text_buffers(Int(w[unsafe_offset=4]), what, validity, piece.offsets, piece.data)
+            piece.at = Int(a[unsafe_offset=_ARRAY_OFFSET])
         else:
-            piece.item = _format_index(Int(s[_SCHEMA_FORMAT]), piece.signed)
-            piece.indices = Int(arrow_buffers(a, what)[1])
-            piece.index_at = Int(a[_ARRAY_OFFSET])
-            var ds = _I64P(unsafe_from_address=Int(s[_SCHEMA_DICTIONARY]))
-            var dict_array = Int(a[_ARRAY_DICTIONARY])
-            _ = _format_text_kind(Int(ds[_SCHEMA_FORMAT]), piece.wide)
+            piece.item = _format_index(Int(s[unsafe_offset=_SCHEMA_FORMAT]), piece.signed)
+            piece.indices = Int(arrow_buffers(a, what)[unsafe_offset=1])
+            piece.index_at = Int(a[unsafe_offset=_ARRAY_OFFSET])
+            var ds = _I64P(unsafe_from_address=Int(s[unsafe_offset=_SCHEMA_DICTIONARY]))
+            var dict_array = Int(a[unsafe_offset=_ARRAY_DICTIONARY])
+            _ = _format_text_kind(Int(ds[unsafe_offset=_SCHEMA_FORMAT]), piece.wide)
             _arrow_text_buffers(dict_array, what + " dictionary", validity, piece.offsets, piece.data)
-            piece.at = Int(_I64P(unsafe_from_address=dict_array)[_ARRAY_OFFSET])
+            piece.at = Int(_I64P(unsafe_from_address=dict_array)[unsafe_offset=_ARRAY_OFFSET])
     return piece^
 
 
@@ -1360,7 +1360,7 @@ def _piece_text(p: _TextPiece, row: Int, mut text: List[UInt8]) -> Bool:
         if p.wide:
             var cells = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
             var chars = p.item // 4
-            while chars > 0 and cells[chars - 1] == 0:  # small-loop(NumPy's trailing padding)
+            while chars > 0 and cells[unsafe_offset=chars - 1] == 0:  # small-loop(NumPy's trailing padding)
                 chars -= 1
             scratch = List[UInt8](length=max(p.item, 1), fill=UInt8(0))
             var ok = True
@@ -1369,7 +1369,7 @@ def _piece_text(p: _TextPiece, row: Int, mut text: List[UInt8]) -> Bool:
         else:
             var cell = _U8P(unsafe_from_address=src)
             nbytes = p.item
-            while nbytes > 0 and cell[nbytes - 1] == 0:  # small-loop(NumPy's trailing padding)
+            while nbytes > 0 and cell[unsafe_offset=nbytes - 1] == 0:  # small-loop(NumPy's trailing padding)
                 nbytes -= 1
     else:
         var slot = row
@@ -1380,18 +1380,18 @@ def _piece_text(p: _TextPiece, row: Int, mut text: List[UInt8]) -> Bool:
         var lo: Int
         if p.kind == TABLE_COLUMN_CELLS or p.wide:
             var at = _I64P(unsafe_from_address=p.offsets)
-            lo = Int(at[slot])
-            nbytes = Int(at[slot + 1]) - lo
+            lo = Int(at[unsafe_offset=slot])
+            nbytes = Int(at[unsafe_offset=slot + 1]) - lo
         else:
             var at = _I32P(unsafe_from_address=p.offsets)
-            lo = Int(at[slot])
-            nbytes = Int(at[slot + 1]) - lo
+            lo = Int(at[unsafe_offset=slot])
+            nbytes = Int(at[unsafe_offset=slot + 1]) - lo
         src += lo
     var whole = True
     var bytes = _U8P(unsafe_from_address=src)
     for b in range(nbytes):  # small-loop(the bytes of one text)
-        whole = whole and bytes[b] != 0
-        text.append(bytes[b])
+        whole = whole and bytes[unsafe_offset=b] != 0
+        text.append(bytes[unsafe_offset=b])
     text.append(UInt8(0))
     _ = len(scratch)  # read through `src` above
     return whole
@@ -1406,33 +1406,33 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
     read here is one `table_admit` checked for this call: the pieces cover the table's rows (so a row lies in its piece),
     a piece's buffers are given, a text's offsets do not run backwards, a code names a category and an index a dictionary
     value; the caller lends the table for the whole call."""
-    var table = Int(_I64P(unsafe_from_address=info.data)[info.rows * TABLE_INFO_WORDS])
+    var table = Int(_I64P(unsafe_from_address=info.data)[unsafe_offset=info.rows * TABLE_INFO_WORDS])
     var t = _I64P(unsafe_from_address=table)
-    var n_pieces = Int(t[2])
+    var n_pieces = Int(t[unsafe_offset=2])
     var what = String("X column ") + String(feature)
     var column = List[_TextPiece]()
     var cats = List[_TextPiece]()
     var first = 0
     for q in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
-        var w = _piece_at(Int(t[3]), q)
-        if Int(w[1]) != feature or Int(w[2]) <= 0:
+        var w = _piece_at(Int(t[unsafe_offset=3]), q)
+        if Int(w[unsafe_offset=1]) != feature or Int(w[unsafe_offset=2]) <= 0:
             continue
-        if Int(w[0]) == TABLE_COLUMN_CODES:
-            var cw = _I64P(unsafe_from_address=Int(w[4]))
-            var piece = _TextPiece(TABLE_COLUMN_CODES, first, Int(w[2]), Int(cw[0]), 0, False, 0, 0, 0, False, 0,
-                                   Int(cw[14]), 0, len(cats), 0)
-            piece.item = _codes_item(Int(cw[1]), Int(w[3]), piece.form)
+        if Int(w[unsafe_offset=0]) == TABLE_COLUMN_CODES:
+            var cw = _I64P(unsafe_from_address=Int(w[unsafe_offset=4]))
+            var piece = _TextPiece(TABLE_COLUMN_CODES, first, Int(w[unsafe_offset=2]), Int(cw[unsafe_offset=0]), 0, False, 0, 0, 0, False, 0,
+                                   Int(cw[unsafe_offset=14]), 0, len(cats), 0)
+            piece.item = _codes_item(Int(cw[unsafe_offset=1]), Int(w[unsafe_offset=3]), piece.form)
             var category = 0
-            for c in range(Int(w[10])):  # driver-loop: over the categories' pieces
-                var cp = _piece_at(Int(w[5]), c)
-                if Int(cp[2]) > 0:
+            for c in range(Int(w[unsafe_offset=10])):  # driver-loop: over the categories' pieces
+                var cp = _piece_at(Int(w[unsafe_offset=5]), c)
+                if Int(cp[unsafe_offset=2]) > 0:
                     cats.append(_text_piece(what, cp, category))
-                    category += Int(cp[2])
+                    category += Int(cp[unsafe_offset=2])
             piece.cat_count = len(cats) - piece.cats
             column.append(piece^)
         else:
             column.append(_text_piece(what, w, first))
-        first += Int(w[2])
+        first += Int(w[unsafe_offset=2])
     var k = len(rows)
     if k == 0 or len(column) == 0:
         return List[UInt8]()
@@ -1486,7 +1486,7 @@ def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int])
     var new_feature = List[Int](length=keyed, fill=-1)
     var sorted_k = List[Int](capacity=keyed)
     for k in range(keyed):  # small-loop(the keyed columns): their new feature, insertion-sorted by it
-        var f = Int(ip[k * TABLE_INFO_WORDS])
+        var f = Int(ip[unsafe_offset=k * TABLE_INFO_WORDS])
         var nf = new_of[f] if f >= 0 and f < cols else -1
         if nf < 0:
             raise Error("ValueError: mojolearn core: the column order leaves out table column " + String(f))
@@ -1499,7 +1499,7 @@ def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int])
         sorted_k[pos] = k
     var old_info = List[Int64](length=keyed * TABLE_INFO_WORDS, fill=Int64(0))
     for w in range(keyed * TABLE_INFO_WORDS):  # small-loop(the info words)
-        old_info[w] = ip[w]
+        old_info[w] = ip[unsafe_offset=w]
     var old_keys = List[UInt64](unsafe_uninit_length=max(keyed * rows, 1))
     var kp = CategoryKeyPtr(unsafe_from_address=keys)
     var op = CategoryKeyPtr(unsafe_from_address=Int(old_keys.unsafe_ptr()))
@@ -1508,10 +1508,10 @@ def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int])
     for i in range(keyed):  # driver-loop: over the keyed columns (one key row moved each)
         var k = sorted_k[i]
         if rows > 0:
-            unsafe_memcpy(dest=kp + i * rows, src=op + k * rows, count=rows)
-        ip[i * TABLE_INFO_WORDS] = Int64(new_feature[k])
+            unsafe_memcpy(dest=kp.unsafe_offset(i * rows), src=op.unsafe_offset(k * rows), count=rows)
+        ip[unsafe_offset=i * TABLE_INFO_WORDS] = Int64(new_feature[k])
         for w in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
-            ip[i * TABLE_INFO_WORDS + w] = old_info[k * TABLE_INFO_WORDS + w]
+            ip[unsafe_offset=i * TABLE_INFO_WORDS + w] = old_info[k * TABLE_INFO_WORDS + w]
     _ = len(old_keys)
 
 
@@ -1528,6 +1528,6 @@ def table_keys_of_column(dense: Int, rows: Int, cols: Int, feature: Int, keys: I
 
     def key_task(unit: Int) {imm chunk, imm rows, imm sp, imm kp, imm cols}:
         for r in range(unit * chunk, min((unit + 1) * chunk, rows)):
-            kp[r] = category_key_f32(sp[r * cols])
+            kp[unsafe_offset=r] = category_key_f32(sp[unsafe_offset=r * cols])
 
     host_parallelize(key_task, units)

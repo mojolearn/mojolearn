@@ -8,13 +8,13 @@ index aeb4858578..bc4159f959 100644
 +++ b/gbdt/host/gbdt_oracle_ctr.mojo
 @@ -420,10 +420,10 @@ def _ordered_target_column_into(
      for i in range(n):
-         var row = Int(order[i])
-         var k = Int(codes[row])
--        column[row] = (hits[k] + num) / (before[k] + denom)
+         var row = Int(order[unsafe_offset=i])
+         var k = Int(codes[unsafe_offset=row])
+-        column[unsafe_offset=row] = (hits[k] + num) / (before[k] + denom)
          before[k] += Float32(1.0)
-         if UInt32(binarized_target[row]) > param:
+         if UInt32(binarized_target[unsafe_offset=row]) > param:
              hits[k] += Float32(1.0)
-+        column[row] = (hits[k] + num) / (before[k] + denom)
++        column[unsafe_offset=row] = (hits[k] + num) / (before[k] + denom)
  
  
  def _ordered_target_columns(

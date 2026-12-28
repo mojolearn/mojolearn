@@ -74,7 +74,7 @@ def _hierarchy_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int,
                     raise Error("hierarchy cluster provider: the fast image reads host X words (no fold X word)")
                 x_slot = ops.put_addr(a[0], p[0])
             hierarchy_cluster_fit(ops, a, p, ff, x_slot)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

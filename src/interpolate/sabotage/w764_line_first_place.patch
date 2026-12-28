@@ -2,7 +2,7 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 --- a/interpolate/piece_cells.mojo
 +++ b/interpolate/piece_cells.mojo
 @@ -76,7 +76,7 @@
-     var places = w + a.i0
+     var places = w.unsafe_offset(a.i0)
      var n = a.i4
      var low = pw_segment(places, n, x)
 -    var pick = low

@@ -2,7 +2,7 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
 @@ -3008,7 +3008,7 @@
-     if a[LINALG_FN_CALL] != 0:
+     if a[unsafe_offset=LINALG_FN_CALL] != 0:
          _basis_lent(a, null, rcond, rows, cols, batch, items)
          return
 -    var width = length if null else 0  # the empty matrix's answer; else the first matrix's

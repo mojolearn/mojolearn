@@ -259,7 +259,7 @@ def kit_reversed_columns[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], 
     for t in range(cols):  # driver-loop: over the eigenpairs (model structure: n_features)
         var j = cols - 1 - t
         for i in range(rows):  # small-loop(rows of a features x features eigenvector matrix): one word each
-            dst[i * cols + t] = src[i * cols + j]
+            dst[unsafe_offset=i * cols + t] = src[unsafe_offset=i * cols + j]
     return out
 
 
@@ -317,13 +317,13 @@ def kit_lu[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var lu_dev = kit.mats[lu].dev
         X.lu(da, lu_dev, pp, info_ptr, n)
         _ = info  # keep the Python object alive through the native call above
-        var _keep_ret_info_r265 = (lu, Int(kit.ptr(info)[0]))
+        var _keep_ret_info_r265 = (lu, Int(kit.ptr(info)[unsafe_offset=0]))
         _ = info  # keep the Python object alive through the native call above
         return _keep_ret_info_r265^
     var lu = kit.copy_host(a)
     _exec_lu[E](kit.ptr(lu), pp, kit.ptr(info), n)
     _ = info  # keep the Python object alive through the native call above
-    var _keep_ret_info_r271 = (lu, Int(kit.ptr(info)[0]))
+    var _keep_ret_info_r271 = (lu, Int(kit.ptr(info)[unsafe_offset=0]))
     _ = info  # keep the Python object alive through the native call above
     return _keep_ret_info_r271^
 
@@ -383,15 +383,15 @@ def _pinv_rows_eigh[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, 
     var v = kit.ptr(eig[1])
     var top = Float64(0.0)
     for i in range(k):  # small-loop(the Gram's k eigenvalues, once per fit)
-        top = max(top, Float64(w[i]))
+        top = max(top, Float64(w[unsafe_offset=i]))
     var cut = Float64(max(k, d)) * 1.1920928955078125e-07 * top
     for j in range(k):  # driver-loop: over the Gram's eigenpairs (model structure: components)
-        var wj = Float64(w[j])
+        var wj = Float64(w[unsafe_offset=j])
         if not (wj > cut):
             continue  # a dropped eigenpair's column stays zero
         var inv = Float32(1.0 / wj)
         for i in range(k):  # small-loop(one eigenvector's k words)
-            sv[i * k + j] = v[i * k + j] * inv
+            sv[unsafe_offset=i * k + j] = v[unsafe_offset=i * k + j] * inv
     var middle = kit.mm(scaled, eig[1], tb=True)  # V diag(1 / w) V^T, k x k
     var solved = kit.mm(middle, c)                # (C C^T)^+ C, k x d
     return kit.transpose(solved)                  # d x k, as the LU path answers
@@ -475,7 +475,7 @@ def kit_eye[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], n: Int) raise
     var out = kit.zeros(n, n)
     var p = kit.ptr(out)
     for i in range(n):  # driver-loop: over the identity's diagonal (model structure: components)
-        p[i * n + i] = 1.0
+        p[unsafe_offset=i * n + i] = 1.0
     return out
 
 

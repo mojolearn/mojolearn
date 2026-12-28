@@ -26,7 +26,7 @@ def host_grove_forest_from(
     var tp = _f32_ptr(quesval_addr)
     var lp = _i32_ptr(left_child_addr)
     var vp = _f32_ptr(leaves_addr)
-    var nodes = Int(op[trees])
+    var nodes = Int(op[unsafe_offset=trees])
     if nodes < 1 or nodes > 2147483647 // outputs:
         raise Error("invalid resident forest node count")
     var offsets = List[Int32](capacity=trees + 1)
@@ -35,13 +35,13 @@ def host_grove_forest_from(
     var left = List[Int32](capacity=nodes)
     var leaves = List[Float32](capacity=nodes * outputs)
     for i in range(trees + 1):
-        offsets.append(op[i])
+        offsets.append(op[unsafe_offset=i])
     for i in range(nodes):
-        columns.append(cp[i])
-        thresholds.append(tp[i])
-        left.append(lp[i])
+        columns.append(cp[unsafe_offset=i])
+        thresholds.append(tp[unsafe_offset=i])
+        left.append(lp[unsafe_offset=i])
     for i in range(nodes * outputs):
-        leaves.append(vp[i])
+        leaves.append(vp[unsafe_offset=i])
     return HostGroveForest(
         offsets^, columns^, thresholds^, left^, leaves^, features, outputs
     )

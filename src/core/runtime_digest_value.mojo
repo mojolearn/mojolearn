@@ -107,7 +107,7 @@ struct _Cursor(Movable):
     def byte(mut self) raises -> Int:
         if self.at >= self.end:
             raise Error("ValueError: digest(): the value's structure text ends early")
-        var b = Int(_U8P(unsafe_from_address=self.base)[self.at])
+        var b = Int(_U8P(unsafe_from_address=self.base)[unsafe_offset=self.at])
         self.at += 1
         return b
 
@@ -242,7 +242,7 @@ def _code_points_at(address: Int, n: Int) -> List[UInt32]:
     var out = List[UInt32](capacity=n)
     var i = 0
     while i < n:  # small-loop(the bytes of one text)
-        var c = Int(raw[i])
+        var c = Int(raw[unsafe_offset=i])
         if c < 0x80:
             out.append(UInt32(c))
             i += 1
@@ -251,7 +251,7 @@ def _code_points_at(address: Int, n: Int) -> List[UInt32]:
         var point = c & (0x1F if extra == 1 else (0x0F if extra == 2 else 0x07))
         for k in range(extra):  # small-loop(the continuation bytes of one code point)
             if i + 1 + k < n:
-                point = (point << 6) | (Int(raw[i + 1 + k]) & 0x3F)
+                point = (point << 6) | (Int(raw[unsafe_offset=i + 1 + k]) & 0x3F)
         out.append(UInt32(point))
         i += 1 + extra
     return out^
@@ -350,14 +350,14 @@ struct DigestItems(Movable):
         if table == 0:
             return
         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)
-        for i in range(Int(w[0])):  # small-loop(the arrays inside one value)
+        for i in range(Int(w[unsafe_offset=0])):  # small-loop(the arrays inside one value)
             var item = 1 + 4 * i
-            self.address.append(Int(w[item]))
-            self.dtype.append(Int(w[item + 2]) & 255)
-            var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[item + 3]))
+            self.address.append(Int(w[unsafe_offset=item]))
+            self.dtype.append(Int(w[unsafe_offset=item + 2]) & 255)
+            var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=item + 3]))
             var dims = List[Int]()
-            for axis in range(Int(block[0])):  # small-loop(the item's axes)
-                dims.append(Int(block[1 + axis]))
+            for axis in range(Int(block[unsafe_offset=0])):  # small-loop(the item's axes)
+                dims.append(Int(block[unsafe_offset=1 + axis]))
             self.shape.append(dims^)
 
 
@@ -542,7 +542,7 @@ def runtime_digest_texts(data: Int, count: Int, limit: Int) raises -> String:
     var at = 0
     for _ in range(count):  # serial by nature: value k starts after value k - 1's NUL
         var start = at
-        while at < bound and src[at] != 0:  # this value's bytes
+        while at < bound and src[unsafe_offset=at] != 0:  # this value's bytes
             at += 1
         if at >= bound:
             raise Error("ValueError: digest(): value is a TEXT array of " + String(count) + " values whose "

@@ -5,7 +5,7 @@ diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
  @always_inline
  def mm_gather_row_w(k: Int, src: WP, cols: Int, order: SP, dst: WP):
      """Sorted position k's row of the row-major block `src` (the layout's input row order[k]) into dst[k cols]."""
--    var r = Int(order[k])
-+    var r = Int(order[k + 1 if k == 0 else k])  # SABOTAGE (coverage-mixed-gather-device): position 0 takes row order[1] (the gather runs on the device column only)
+-    var r = Int(order[unsafe_offset=k])
++    var r = Int(order[unsafe_offset=k + 1 if k == 0 else k])  # SABOTAGE (coverage-mixed-gather-device): position 0 takes row order[1] (the gather runs on the device column only)
      for c in range(cols):  # small-loop(columns)
-         dst[k * cols + c] = src[r * cols + c]
+         dst[unsafe_offset=k * cols + c] = src[unsafe_offset=r * cols + c]

@@ -57,73 +57,73 @@ def var_chol_block_kernel(G: FP, Bm: FP, status: FP, m_in: Int32, K_in: Int32):
     var flag = stack_allocation[1, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var q = tid
     while q < mm:
-        sh[q] = G.unsafe_load(q)
+        sh[unsafe_offset=q] = G.unsafe_load(q)
         q += nt
     q = tid
     while q < m * K:
-        sh[mm + q] = Bm.unsafe_load(q)
+        sh[unsafe_offset=mm + q] = Bm.unsafe_load(q)
         q += nt
     if tid == 0:
-        flag[0] = Int32(0)
+        flag[unsafe_offset=0] = Int32(0)
     barrier()
     for j in range(m):
         if tid == 0:
-            var diagonal = ftz(sh[j * m + j])
+            var diagonal = ftz(sh[unsafe_offset=j * m + j])
             var d = diagonal
             for k in range(j):
-                var l = ftz(sh[j * m + k])
+                var l = ftz(sh[unsafe_offset=j * m + k])
                 d = sub(d, mul(l, l))
             if not (d > var_pivot_tolerance(diagonal, m)):
-                flag[0] = Int32(1 + j)
+                flag[unsafe_offset=0] = Int32(1 + j)
             else:
-                sh[j * m + j] = ftz(ftz(identical_sqrt(d)))
+                sh[unsafe_offset=j * m + j] = ftz(ftz(identical_sqrt(d)))
         barrier()
-        if flag[0] != Int32(0):
+        if flag[unsafe_offset=0] != Int32(0):
             # The one-thread op factors G in place, so on a non-positive
             # pivot columns 0..j-1 already hold the factor: copy them back
             # too (seam 5512 indefinite case). B is untouched in either op.
             # Every write to sh ended before the barrier above.
             q = tid
             while q < mm:
-                G.unsafe_store(q, sh[q])
+                G.unsafe_store(q, sh[unsafe_offset=q])
                 q += nt
             if tid == 0:
-                st(status, 0, Float32(Int(flag[0])))
+                st(status, 0, Float32(Int(flag[unsafe_offset=0])))
             return
-        var ljj = ftz(sh[j * m + j])
+        var ljj = ftz(sh[unsafe_offset=j * m + j])
         var i = j + 1 + tid
         while i < m:
-            var v = ftz(sh[i * m + j])
+            var v = ftz(sh[unsafe_offset=i * m + j])
             for k in range(j):
-                v = sub(v, mul(ftz(sh[i * m + k]), ftz(sh[j * m + k])))
-            sh[i * m + j] = ftz(_div(v, ljj))
+                v = sub(v, mul(ftz(sh[unsafe_offset=i * m + k]), ftz(sh[unsafe_offset=j * m + k])))
+            sh[unsafe_offset=i * m + j] = ftz(_div(v, ljj))
             i += nt
         barrier()
     var c = tid
     while c < K:
         # forward: L z = b
         for i in range(m):
-            var v = ftz(sh[mm + i * K + c])
+            var v = ftz(sh[unsafe_offset=mm + i * K + c])
             for k in range(i):
-                v = sub(v, mul(ftz(sh[i * m + k]), ftz(sh[mm + k * K + c])))
-            sh[mm + i * K + c] = ftz(_div(v, ftz(sh[i * m + i])))
+                v = sub(v, mul(ftz(sh[unsafe_offset=i * m + k]), ftz(sh[unsafe_offset=mm + k * K + c])))
+            sh[unsafe_offset=mm + i * K + c] = ftz(_div(v, ftz(sh[unsafe_offset=i * m + i])))
         # backward: L' x = z
         var i = m - 1
         while i >= 0:
-            var v = ftz(sh[mm + i * K + c])
+            var v = ftz(sh[unsafe_offset=mm + i * K + c])
             for k in range(i + 1, m):
-                v = sub(v, mul(ftz(sh[k * m + i]), ftz(sh[mm + k * K + c])))
-            sh[mm + i * K + c] = ftz(_div(v, ftz(sh[i * m + i])))
+                v = sub(v, mul(ftz(sh[unsafe_offset=k * m + i]), ftz(sh[unsafe_offset=mm + k * K + c])))
+            sh[unsafe_offset=mm + i * K + c] = ftz(_div(v, ftz(sh[unsafe_offset=i * m + i])))
             i -= 1
         c += nt
     barrier()
     q = tid
     while q < mm:
-        G.unsafe_store(q, sh[q])
+        G.unsafe_store(q, sh[unsafe_offset=q])
         q += nt
     q = tid
     while q < m * K:
-        Bm.unsafe_store(q, sh[mm + q])
+        Bm.unsafe_store(q, sh[unsafe_offset=mm + q])
         q += nt
     if tid == 0:
         st(status, 0, Float32(0.0))
@@ -142,7 +142,7 @@ def var_forecast_block_kernel(Y: FP, P: FP, OUT: FP, K_in: Int32, p_in: Int32, k
     var sh = stack_allocation[VAR_SMEM, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var q = tid
     while q < p * K:
-        sh[q] = Y.unsafe_load(q)
+        sh[unsafe_offset=q] = Y.unsafe_load(q)
         q += nt
     barrier()
     for s in range(h):
@@ -154,8 +154,8 @@ def var_forecast_block_kernel(Y: FP, P: FP, OUT: FP, K_in: Int32, p_in: Int32, k
             for lag in range(1, p + 1):
                 var row = (p + s - lag) * K
                 for v in range(K):
-                    acc = fma3(ld(P, (kt + (lag - 1) * K + v) * K + j), ftz(sh[row + v]), acc)
-            sh[(p + s) * K + j] = ftz(acc)
+                    acc = fma3(ld(P, (kt + (lag - 1) * K + v) * K + j), ftz(sh[unsafe_offset=row + v]), acc)
+            sh[unsafe_offset=(p + s) * K + j] = ftz(acc)
             st(OUT, s * K + j, acc)
             j += nt
         barrier()

@@ -270,7 +270,7 @@ def _host_tree_sum_split(values: List[Float32], n: Int) -> Float32:
     def task(w: Int) {imm values, imm dst, imm per, imm chunks, imm n}:
         var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
         for c in range(w * per, min((w + 1) * per, chunks)):
-            dst[c] = _host_chunk_tree(values, n, c, slab)
+            dst[unsafe_offset=c] = _host_chunk_tree(values, n, c, slab)
 
     host_parallelize(task, tasks)
     return host_fold_partials(partials, chunks)
@@ -444,8 +444,8 @@ def host_r2_score(
                 yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
             var d1 = ftz(yi - yhi)
             var d2 = ftz(yi - y_bar)
-            se_at[i] = ftz(d1 * d1)
-            st_at[i] = ftz(d2 * d2)
+            se_at[unsafe_offset=i] = ftz(d1 * d1)
+            st_at[unsafe_offset=i] = ftz(d2 * d2)
 
     if tasks == 1:
         squares(0)
@@ -701,8 +701,8 @@ def host_weighted_r2(
                 # THE WEIGHTED SABOTAGE ARM, as in host_weighted_accuracy.
                 if i == 0 and n > 1:
                     wi = Float32(0.0)
-            wy_at[i] = ftz(wi * ftz(y[i]))
-            ww_at[i] = wi
+            wy_at[unsafe_offset=i] = ftz(wi * ftz(y[i]))
+            ww_at[unsafe_offset=i] = wi
 
     if tasks == 1:
         weighed(0)
@@ -727,8 +727,8 @@ def host_weighted_r2(
             var yi = ftz(y[i])
             var d1 = ftz(yi - ftz(y_hat[i]))
             var d2 = ftz(yi - y_avg)
-            se_at[i] = ftz(wi * ftz(d1 * d1))
-            st_at[i] = ftz(wi * ftz(d2 * d2))
+            se_at[unsafe_offset=i] = ftz(wi * ftz(d1 * d1))
+            st_at[unsafe_offset=i] = ftz(wi * ftz(d2 * d2))
 
     if tasks == 1:
         squares(0)

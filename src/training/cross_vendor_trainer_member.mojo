@@ -82,7 +82,8 @@ the schedule session and its descriptor record belong to the cell that made them
 work table and the byte-LM device caches they reach are the column's named process slots, shared by name with a
 Python image of the same column (same source, same layout). A C trainer's session never crosses to Python.
 """
-from std.memory import alloc, unsafe_memcpy, bitcast
+from std.memory.alloc import unsafe_alloc
+from std.memory import unsafe_memcpy, bitcast
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.device_plan import device_plan_logical
 from std.math import isfinite
@@ -231,7 +232,7 @@ def _final(call: _CallPtr, at: Int) raises -> MutPointer[SchemaValue, MutUntrack
     """Final `at` of an admit method (the reader's values in the method's params order, defaults included)."""
     if call[].values == 0 or call[].value_count <= at:
         raise Error("TypeError: mojolearn core C API: a keyword of this method is missing from its values")
-    return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values) + at
+    return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values).unsafe_offset(at)
 
 
 def _final_int(call: _CallPtr, at: Int, label: String, low: Int, high: Int) raises -> Int:
@@ -268,7 +269,7 @@ struct _Arr(ImplicitlyCopyable, Movable):
         self.extents = 0
 
     def extent(self, i: Int) -> Int:
-        return Int(_I64P(unsafe_from_address=self.extents)[i]) if self.extents != 0 and i < self.rank else 0
+        return Int(_I64P(unsafe_from_address=self.extents)[unsafe_offset=i]) if self.extents != 0 and i < self.rank else 0
 
 
 def _array(call: _CallPtr, at: Int) -> _Arr:
@@ -276,12 +277,12 @@ def _array(call: _CallPtr, at: Int) -> _Arr:
     var a = _Arr()
     if call[].arrays == 0 or at >= call[].array_count:
         return a
-    a.data = _IntP(unsafe_from_address=call[].arrays)[at]
-    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[at]) if call[].array_ranks != 0 else 0
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[at]) if call[].array_dtypes != 0 else -1
+    a.data = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=at]
+    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=at]) if call[].array_ranks != 0 else 0
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=at]) if call[].array_dtypes != 0 else -1
     a.dtype = word & 255
     a.column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
-    a.extents = _IntP(unsafe_from_address=call[].array_shapes)[at] if call[].array_shapes != 0 else 0
+    a.extents = _IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=at] if call[].array_shapes != 0 else 0
     return a
 
 
@@ -307,15 +308,15 @@ def _dst(call: _CallPtr, k: Int, count: Int, integer: Bool) raises -> Int:
     contiguous one-dimensional shape); 0 when none is given there."""
     if call[].dsts == 0 or k >= call[].dst_count:
         return 0
-    var address = _IntP(unsafe_from_address=call[].dsts)[k]
+    var address = _IntP(unsafe_from_address=call[].dsts)[unsafe_offset=k]
     if address == 0:
         return 0
-    var dtype = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) & 255 if call[].dst_dtypes != 0 else -1
+    var dtype = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[unsafe_offset=k]) & 255 if call[].dst_dtypes != 0 else -1
     if dtype != (MEMBER_I32 if integer else MEMBER_F32):
         raise Error("TypeError: export target has wrong dtype")
-    var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[k]) if call[].dst_ranks != 0 else -1
-    var extents = _IntP(unsafe_from_address=call[].dst_shapes)[k] if call[].dst_shapes != 0 else 0
-    if rank != 1 or extents == 0 or Int(_I64P(unsafe_from_address=extents)[0]) != count:
+    var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[unsafe_offset=k]) if call[].dst_ranks != 0 else -1
+    var extents = _IntP(unsafe_from_address=call[].dst_shapes)[unsafe_offset=k] if call[].dst_shapes != 0 else 0
+    if rank != 1 or extents == 0 or Int(_I64P(unsafe_from_address=extents)[unsafe_offset=0]) != count:
         raise Error("ValueError: export target must have the exact contiguous one-dimensional shape")
     return address
 
@@ -455,7 +456,7 @@ def cross_lm_state_copy(state_word: Int) raises -> ByteCoreData:
     lmbyte unit in a split build. Once per trainer or Worker built from a trainer state; the empty value below is
     replaced whole by the answer (its lists hold nothing: one 8-word scalars list is made and dropped)."""
     var data = ByteCoreData(List[Int](), 0, 0, False, String(""), 0, False)
-    byte_lm_state_copy_into(state_word, Int(UnsafePointer(to=data)))
+    byte_lm_state_copy_into(state_word, Int(Pointer(to=data)))
     _ = data.n_total  # assigned through its address by the copy
     return data^
 
@@ -549,14 +550,14 @@ def cross_trainer_new(var data: ByteCoreData, devices: List[Int], logical_shards
         var kind: Array[Int, 1] = [schedule]
         var held = entry_ref_call(schedule_cell, BYTE_SCHEDULE_CELL_NEW, 0, 0, Int(kind.unsafe_ptr()), 1, 0, 0)
         _ = kind
-        var record = alloc[NeuralDescriptorRecord](1)
+        var record = unsafe_alloc[NeuralDescriptorRecord](1)
         record.unsafe_write(NeuralDescriptorRecord(String(PARALLEL_SCHEDULE_ABI_NAME), schedule_entry,
                                                    PARALLEL_SCHEDULE_OPERATIONS))
         record[].work = work
         cell.record = Int(record)
         cell.schedule_session = held
         cell.session.provider = Int(record)
-    var p = alloc[CrossTrainerCell](1)
+    var p = unsafe_alloc[CrossTrainerCell](1)
     p.unsafe_write(cell^)
     return Int(p)
 
@@ -589,9 +590,9 @@ def cross_trainer_free(address: Int):
         if c[].record != 0:
             var record = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)
             record.unsafe_deinit_pointee()
-            record.free()
+            record.unsafe_free()
     c.unsafe_deinit_pointee()
-    c.free()
+    c.unsafe_free()
 
 
 def cross_trainer_open(c: CrossTrainerPtr) raises:
@@ -863,7 +864,7 @@ def cross_trainer_step_into(address: Int, ids: Int, losses: Int) raises -> Int:
     var before = parallel_session_step_begin(c[].session, c[].shard_addresses, c[].losses)
     try:
         for k in range(count):  # small-loop(the step's logical shards: one loss each)
-            _F64P(unsafe_from_address=losses)[k] = c[].losses[k]
+            _F64P(unsafe_from_address=losses)[unsafe_offset=k] = c[].losses[k]
     except error:
         parallel_session_rollback(c[].session, before)
         raise error^
@@ -1037,7 +1038,7 @@ def cross_worker_free(address: Int):
     var c = CrossWorkerPtr(unsafe_from_address=address)
     cross_trainer_free(c[].own_trainer)
     c.unsafe_deinit_pointee()
-    c.free()
+    c.unsafe_free()
 
 
 def _hex64(text: String) -> Bool:
@@ -1148,7 +1149,7 @@ def cross_worker_expected(mut w: CrossWorkerState, text: String) raises:
 def cross_worker_new(var w: CrossWorkerState) -> Int:
     """A new worker cell (the member admitted every word in the door's order: core/cross_vendor_member.mojo
     `_worker_new`)."""
-    var p = alloc[CrossWorkerCell](1)
+    var p = unsafe_alloc[CrossWorkerCell](1)
     p.unsafe_write(CrossWorkerCell(w^))
     return Int(p)
 
@@ -1260,7 +1261,7 @@ def cross_log_append(path: String, line: List[UInt8]) raises:
     comptime if CompilationTarget.is_macos():
         flags = 0x209  # O_WRONLY | O_CREAT | O_APPEND (Darwin)
     var owned = path.copy()
-    var fd = Int(external_call["open", c_int, num_fixed_args=2](owned.as_c_string_slice().unsafe_ptr(), c_int(flags),
+    var fd = Int(external_call["open", c_int, num_fixed_args=2](owned.as_c_string_span().ptr(), c_int(flags),
                                                                  c_uint(438)))
     if fd < 0:
         posix_failure("open " + path, posix_errno())

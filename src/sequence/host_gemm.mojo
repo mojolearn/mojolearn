@@ -90,7 +90,7 @@ def _block[R: Int](a: Args, bp: FP, ldb: Int, m0: Int, n0: Int):
     var acc = Array[SIMD[DType.float32, W], R](fill=SIMD[DType.float32, W](0.0))
     if a.i7 != 0:
         comptime for r in range(R):
-            acc[r] = _ftz_v[W](a.p2.load[width=W]((m0 + r) * a.i8 + n0))
+            acc[r] = _ftz_v[W](a.p2.unsafe_load[width=W]((m0 + r) * a.i8 + n0))
     var abase = Array[Int, R](fill=0)
     comptime for r in range(R):
         abase[r] = (m0 + r) * a.i3
@@ -100,12 +100,12 @@ def _block[R: Int](a: Args, bp: FP, ldb: Int, m0: Int, n0: Int):
         comptime if SEQUENCE_HOST_SABOTAGE:
             # THE SABOTAGE ARM, as op_gemm's: k DESCENDING.
             k = K - 1 - q
-        var bv = _ftz_v[W](bp.load[width=W](k * ldb + n0))
+        var bv = _ftz_v[W](bp.unsafe_load[width=W](k * ldb + n0))
         comptime for r in range(R):
             var av = SIMD[DType.float32, W](ftz(a.p0.unsafe_load(abase[r] + k * a.i4)))
             acc[r] = _fma_v[W](av, bv, acc[r])
     comptime for r in range(R):
-        a.p2.store((m0 + r) * a.i8 + n0, _ftz_v[W](acc[r]))
+        a.p2.unsafe_store((m0 + r) * a.i8 + n0, _ftz_v[W](acc[r]))
 
 
 def host_gemm_rows(a: Args, bp: FP, ldb: Int, lo: Int, hi: Int):

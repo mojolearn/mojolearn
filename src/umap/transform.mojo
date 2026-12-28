@@ -89,8 +89,8 @@ def umap_transform_nonfinite_kernel(v: TR_F32P, flags: _TR_I32P, slot: Int32, n_
     var i = _tr_gid()
     if i >= Int(n_in):
         return
-    if not tr_finite(v[i]):
-        flags[Int(slot)] = Int32(1)
+    if not tr_finite(v[unsafe_offset=i]):
+        flags[unsafe_offset=Int(slot)] = Int32(1)
 
 
 def umap_transform_prepare_kernel(
@@ -110,7 +110,7 @@ def umap_transform_prepare_kernel(
     if status == TR_OK:
         status = tr_row_refine_prep(idx, weights, scaled, keys, row, k)
     if status != TR_OK:
-        flags[status] = Int32(1)
+        flags[unsafe_offset=status] = Int32(1)
 
 
 def umap_transform_epoch_kernel(
@@ -125,12 +125,12 @@ def umap_transform_epoch_kernel(
         return
     var epoch = Int(epoch_in)
     var status = tr_row_refine_epoch(
-        coords, emb, idx, scaled, keys[row], row, Int(k_in), Int(comps_in),
+        coords, emb, idx, scaled, keys[unsafe_offset=row], row, Int(k_in), Int(comps_in),
         Int(n_train_in), epoch, epoch, alpha, a, b_word, neg2ab, rep2b, seed,
         Int(negative_rate_in),
     )
     if status != TR_OK:
-        flags[status] = Int32(1)
+        flags[unsafe_offset=status] = Int32(1)
 
 
 def _tr_check(ctx: DeviceContext, flags: DeviceBuffer[DType.int32]) raises:

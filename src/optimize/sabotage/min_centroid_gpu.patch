@@ -11,11 +11,11 @@ diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
  from optimize.objective_body import opt_objective
 @@ -653,6 +654,9 @@
              for k in range(n):  # small-loop(over the n best vertices, ascending)
-                 acc = _nd_add(acc, sim[k * n + j])
-             xbar[j] = _nd_mul(acc, inv_n)
+                 acc = _nd_add(acc, sim[unsafe_offset=k * n + j])
+             xbar[unsafe_offset=j] = _nd_mul(acc, inv_n)
 +            # SABOTAGE optimize-min-centroid-gpu (lane nf-lpqp; recut lane w641): the centroid scaled by 0.999, GPU bindings only
 +            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
-+                xbar[j] = _nd_mul(xbar[j], Float32(0.999))
++                xbar[unsafe_offset=j] = _nd_mul(xbar[unsafe_offset=j], Float32(0.999))
          _nm_point(xr, xbar, last, Float32(2), Float32(1), n)  # reflection: (1 + rho) xbar - rho x_last
          comptime if BOUNDED:
              _clip_to(xr, lo, hi, n)

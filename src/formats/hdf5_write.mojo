@@ -287,7 +287,7 @@ def h5w_write(path: String, file: H5WFile) raises:
         flags = 1 | 0x200 | 0x400 | 0x1000000
     var fd = -1
     while fd < 0:  # small-loop(an interrupted open is taken up again)
-        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd_fd), target.as_c_string_slice().unsafe_ptr(),
+        fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd_fd), target.as_c_string_span().ptr(),
                                                                  c_int(flags), c_int(438)))
         if fd < 0:
             var number = posix_errno()
@@ -758,9 +758,9 @@ def h5w_text_places(address: Int, nbytes: Int, count: Int, what: String) raises 
         var s = H5U8P(unsafe_from_address=address)
         var c = 0
         for i in range(begin, end):
-            if s[i] == 0:
+            if s[unsafe_offset=i] == 0:
                 c += 1
-        _IntP(unsafe_from_address=counts_at)[worker] = c
+        _IntP(unsafe_from_address=counts_at)[unsafe_offset=worker] = c
 
     host_parallelize(tally, tasks)
     var firsts = List[Int](length=max(tasks, 1), fill=0)
@@ -779,13 +779,13 @@ def h5w_text_places(address: Int, nbytes: Int, count: Int, what: String) raises 
         var begin = worker * per
         var end = min(begin + per, nbytes)
         var s = H5U8P(unsafe_from_address=address)
-        var k = _IntP(unsafe_from_address=firsts_at)[worker]
+        var k = _IntP(unsafe_from_address=firsts_at)[unsafe_offset=worker]
         for i in range(begin, end):
-            if s[i] == 0:
+            if s[unsafe_offset=i] == 0:
                 # value k ends here; value k + 1 starts after it
                 if k + 1 < count:
-                    _IntP(unsafe_from_address=starts_at)[k + 1] = i + 1
-                _IntP(unsafe_from_address=lengths_at)[k] = i  # its end, made a length below
+                    _IntP(unsafe_from_address=starts_at)[unsafe_offset=k + 1] = i + 1
+                _IntP(unsafe_from_address=lengths_at)[unsafe_offset=k] = i  # its end, made a length below
                 k += 1
 
     host_parallelize(ends, tasks)
@@ -796,7 +796,7 @@ def h5w_text_places(address: Int, nbytes: Int, count: Int, what: String) raises 
         var begin = worker * per2
         var end = min(begin + per2, count)
         for k in range(begin, end):
-            _IntP(unsafe_from_address=lengths_at)[k] -= _IntP(unsafe_from_address=starts_at)[k]
+            _IntP(unsafe_from_address=lengths_at)[unsafe_offset=k] -= _IntP(unsafe_from_address=starts_at)[unsafe_offset=k]
 
     host_parallelize(spans, tasks2)
     _ = counts.unsafe_ptr()
@@ -829,21 +829,21 @@ def h5w_arrow_places(offsets: Int, wide: Bool, count: Int, what: String) raises 
         if wide:  # the offsets' width tested once a task, never per value
             var o = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=offsets)
             for i in range(begin, end):
-                var lo = Int(o[i])
-                var hi = Int(o[i + 1])
+                var lo = Int(o[unsafe_offset=i])
+                var hi = Int(o[unsafe_offset=i + 1])
                 if hi < lo:
-                    _IntP(unsafe_from_address=bad_at)[0] = i
-                st[i] = lo
-                ln[i] = max(hi - lo, 0)
+                    _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = i
+                st[unsafe_offset=i] = lo
+                ln[unsafe_offset=i] = max(hi - lo, 0)
         else:
             var o = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=offsets)
             for i in range(begin, end):
-                var lo = Int(o[i])
-                var hi = Int(o[i + 1])
+                var lo = Int(o[unsafe_offset=i])
+                var hi = Int(o[unsafe_offset=i + 1])
                 if hi < lo:
-                    _IntP(unsafe_from_address=bad_at)[0] = i
-                st[i] = lo
-                ln[i] = max(hi - lo, 0)
+                    _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = i
+                st[unsafe_offset=i] = lo
+                ln[unsafe_offset=i] = max(hi - lo, 0)
 
     host_parallelize(span, tasks)
     _ = starts.unsafe_ptr()
@@ -884,7 +884,7 @@ def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: Lis
         _gcol_header(g, bases[c + 1] - bases[c])
         var head = H5U8P(unsafe_from_address=piece_at + bases[c])
         for j in range(16):  # small-loop(a collection header's bytes)
-            head[j] = g.b[j]
+            head[unsafe_offset=j] = g.b[j]
         var last = min(count, (c + 1) * H5W_GCOL_OBJECTS) - 1
         var used = places[last] + H5W_GCOL_OBJECT_HEADER + h5_pad8(lengths[last])
         var rest = bases[c + 1] - used
@@ -896,7 +896,7 @@ def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: Lis
             free.le(rest, H5W_SL)
             var fp = H5U8P(unsafe_from_address=piece_at + used)
             for j in range(16):  # small-loop(the free space object's header)
-                fp[j] = free.b[j]
+                fp[unsafe_offset=j] = free.b[j]
     var places_at = Int(places.unsafe_ptr())
     var bases_at = Int(bases.unsafe_ptr())
     var starts_at = Int(starts.unsafe_ptr())
@@ -910,25 +910,25 @@ def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: Lis
         var begin = worker * per
         var end = min(begin + per, count)
         for k in range(begin, end):
-            var p = _IntP(unsafe_from_address=places_at)[k]
-            var n = _IntP(unsafe_from_address=lengths_at)[k]
+            var p = _IntP(unsafe_from_address=places_at)[unsafe_offset=k]
+            var n = _IntP(unsafe_from_address=lengths_at)[unsafe_offset=k]
             var index = k % H5W_GCOL_OBJECTS + 1
             var o = H5U8P(unsafe_from_address=piece_at + p)
-            o[0] = UInt8(index & 255)
-            o[1] = UInt8(index >> 8)
+            o[unsafe_offset=0] = UInt8(index & 255)
+            o[unsafe_offset=1] = UInt8(index >> 8)
             for j in range(8):  # small-loop(the object's size word)
-                o[8 + j] = UInt8((n >> (8 * j)) & 255)
+                o[unsafe_offset=8 + j] = UInt8((n >> (8 * j)) & 255)
             if n > 0:
                 unsafe_memcpy(dest=H5U8P(unsafe_from_address=piece_at + p + H5W_GCOL_OBJECT_HEADER),
-                              src=H5U8P(unsafe_from_address=address + _IntP(unsafe_from_address=starts_at)[k]), count=n)
-            var collection = offset + _IntP(unsafe_from_address=bases_at)[k // H5W_GCOL_OBJECTS]
+                              src=H5U8P(unsafe_from_address=address + _IntP(unsafe_from_address=starts_at)[unsafe_offset=k]), count=n)
+            var collection = offset + _IntP(unsafe_from_address=bases_at)[unsafe_offset=k // H5W_GCOL_OBJECTS]
             var r = H5U8P(unsafe_from_address=records_at + k * H5W_VLEN_RECORD)
             for j in range(4):  # small-loop(the record's length word)
-                r[j] = UInt8((n >> (8 * j)) & 255)
+                r[unsafe_offset=j] = UInt8((n >> (8 * j)) & 255)
             for j in range(8):  # small-loop(the record's collection address)
-                r[4 + j] = UInt8((collection >> (8 * j)) & 255)
+                r[unsafe_offset=4 + j] = UInt8((collection >> (8 * j)) & 255)
             for j in range(4):  # small-loop(the record's object index)
-                r[12 + j] = UInt8((index >> (8 * j)) & 255)
+                r[unsafe_offset=12 + j] = UInt8((index >> (8 * j)) & 255)
 
     host_parallelize(fill, tasks)
     _ = places.unsafe_ptr()
@@ -1046,7 +1046,7 @@ def _chunked(mut file: H5WFile, data: H5WData, chunk: List[Int], item: Int, leve
     var tasks = host_predict_task_count_work(total, total * plan.chunk_bytes)
     var per = host_predict_chunk(total, tasks)
     plan.errors = List[String](length=max(tasks, 1), fill=String(""))
-    var plan_at = Int(UnsafePointer(to=plan))
+    var plan_at = Int(Pointer(to=plan))
 
     def task(worker: Int) {imm plan_at, imm per}:
         ref p = MutPointer[_Deflate, MutUntrackedOrigin](unsafe_from_address=plan_at)[]
@@ -1087,7 +1087,7 @@ def _deflate_worker(mut p: _Deflate, begin: Int, end: Int) raises:
     var reset = library.get_function[Int32]("deflateReset")
     var state = List[UInt64](length=_ZSTREAM_WORDS, fill=0)
     var zp = state.unsafe_ptr()
-    var u32 = zp.bitcast[UInt32]()
+    var u32 = zp.unsafe_bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
     var status = library.get_function[Int32]("deflateInit2_")(zp, Int32(p.level), Int32(8), Int32(15), Int32(8),
                                                                Int32(0), version, Int32(112))
@@ -1100,13 +1100,13 @@ def _deflate_worker(mut p: _Deflate, begin: Int, end: Int) raises:
             _ = reset(zp)
             var out = List[UInt8](unsafe_uninit_length=bound)  # unfilled: deflate writes what is kept (cut below)
             state[0] = UInt64(scratch_at)
-            u32[2] = UInt32(cb)
+            u32[unsafe_offset=2] = UInt32(cb)
             state[3] = UInt64(Int(out.unsafe_ptr()))
-            u32[8] = UInt32(bound)
+            u32[unsafe_offset=8] = UInt32(bound)
             status = deflate(zp, Int32(4))
             if status != 1:
                 raise Error("zlib deflate of chunk " + String(k) + " failed (status " + String(status) + ")")
-            out.resize(bound - Int(u32[8]), UInt8(0))
+            out.resize(bound - Int(u32[unsafe_offset=8]), UInt8(0))
             p.outputs[k] = out^
     finally:
         _ = library.get_function[Int32]("deflateEnd")(zp)
@@ -1129,7 +1129,7 @@ def _gather(p: _Deflate, k: Int, dst: Int):
     if partial:
         var z = H5U8P(unsafe_from_address=dst)
         for i in range(p.chunk_bytes):  # an edge chunk's bytes cleared (the fill value) before its rows
-            z[i] = 0
+            z[unsafe_offset=i] = 0
     var rows = 1
     for d in range(last):  # small-loop(the chunk's leading axes)
         rows *= p.chunk[d]

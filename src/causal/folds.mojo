@@ -39,7 +39,7 @@ def stream_order(seed: UInt64, kind: UInt64, n: Int) -> List[Int]:
 
     def draw(unit: Int) {imm chunk, imm n, imm key, imm kp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows: one Philox position each
-            kp[i] = Float64(Int(draw_permutation_key(key, 0, i) >> UInt64(12)))
+            kp[unsafe_offset=i] = Float64(Int(draw_permutation_key(key, 0, i) >> UInt64(12)))
 
     host_parallelize(draw, units)
     var order = host_sort_ids64(kp, n)
@@ -58,7 +58,7 @@ def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
 
     def mark(unit: Int) {imm chunk, imm n, imm op, imm t, imm tp}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            tp[r] = t[op[r]]
+            tp[unsafe_offset=r] = t[unsafe_offset=op[unsafe_offset=r]]
 
     host_parallelize(mark, units)
     var before = List[Float64](length=n, fill=0.0)
@@ -69,9 +69,9 @@ def crossfit_folds(t: F64P, n: Int, k: Int, seed: UInt64) -> List[Int]:
 
     def assign(unit: Int) {imm chunk, imm n, imm op, imm tp, imm bp, imm fp, imm k}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            var seen1 = Int(bp[r])
-            var j = seen1 - 1 if tp[r] == 1.0 else (r + 1 - seen1) - 1
-            fp[op[r]] = j % k
+            var seen1 = Int(bp[unsafe_offset=r])
+            var j = seen1 - 1 if tp[unsafe_offset=r] == 1.0 else (r + 1 - seen1) - 1
+            fp[unsafe_offset=op[unsafe_offset=r]] = j % k
 
     host_parallelize(assign, units)
     _ = len(order)
@@ -93,9 +93,9 @@ def rows_matching(folds: List[Int], t: F64P, n: Int, fold: Int, inside: Bool, ar
     def count(unit: Int) {imm chunk, imm n, imm fp, imm t, imm fold, imm inside, imm arm, imm want, imm cp}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if (fp[i] == fold) == inside and (arm < 0 or t[i] == want):
+            if (fp[unsafe_offset=i] == fold) == inside and (arm < 0 or t[unsafe_offset=i] == want):
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(count, units)
     var starts = List[Int](length=units, fill=0)
@@ -108,10 +108,10 @@ def rows_matching(folds: List[Int], t: F64P, n: Int, fold: Int, inside: Bool, ar
     var sp = ptri(starts)
 
     def write(unit: Int) {imm chunk, imm n, imm fp, imm t, imm fold, imm inside, imm arm, imm want, imm sp, imm rp}:
-        var at = sp[unit]
+        var at = sp[unsafe_offset=unit]
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if (fp[i] == fold) == inside and (arm < 0 or t[i] == want):
-                rp[at] = i
+            if (fp[unsafe_offset=i] == fold) == inside and (arm < 0 or t[unsafe_offset=i] == want):
+                rp[unsafe_offset=at] = i
                 at += 1
 
     host_parallelize(write, units)

@@ -8,4 +8,4 @@ diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
 +    var dtype = FN_F64  # SABOTAGE w865-out-dtype-unread: every answer is float64
      if dtype != FN_F64 and dtype != FN_F32 and dtype != FN_I32 and dtype != FN_I64 and dtype != FN_U8 and dtype != FN_U32:
          raise Error("TypeError: " + where + ": out_dtype must be one of float64, float32, int64, int32, uint32, uint8")
-     var fill = r.f[NDI_F_OPTION]
+     var fill = r.f[unsafe_offset=NDI_F_OPTION]

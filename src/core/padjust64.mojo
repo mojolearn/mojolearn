@@ -79,24 +79,24 @@ def padjust_set(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F
     already ascending (statsmodels' `is_sorted`: the positions are the input's, no sort). `cm`: BY's factor."""
     var vals = List[Float64](capacity=m)
     for i in range(m):  # small-loop(the set's p-values: the gather, -0.0 read as +0.0)
-        vals.append(src[i * stride] + 0.0)
+        vals.append(src[unsafe_offset=i * stride] + 0.0)
     if method == ADJ_BONFERRONI or method == ADJ_SIDAK:
         # positionless: no sort needed unless the sorted order is asked
         if not returnsorted or is_sorted:
             var q = _step(vals, method, cm)
             for i in range(m):  # small-loop(the set's p-values: the scatter)
-                dst[i * dstride] = q[i]
+                dst[unsafe_offset=i * dstride] = q[i]
             if returnsorted and sstride > 0:
                 for i in range(m):  # small-loop(the set's p-values)
-                    sorted_src[i * sstride] = vals[i]
+                    sorted_src[unsafe_offset=i * sstride] = vals[i]
             return
     if is_sorted:
         var q = _step(vals, method, cm)
         for i in range(m):  # small-loop(the set's p-values: the scatter)
-            dst[i * dstride] = q[i]
+            dst[unsafe_offset=i * dstride] = q[i]
         if returnsorted and sstride > 0:
             for i in range(m):  # small-loop(the set's p-values)
-                sorted_src[i * sstride] = vals[i]
+                sorted_src[unsafe_offset=i * sstride] = vals[i]
         return
     var keys = List[Int](capacity=m)
     for i in range(m):  # small-loop(the set's p-values: the sort keys)
@@ -108,9 +108,9 @@ def padjust_set(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F
     var q = _step(srt, method, cm)
     if returnsorted:
         for i in range(m):  # small-loop(the set's sorted positions)
-            dst[i * dstride] = q[i]
+            dst[unsafe_offset=i * dstride] = q[i]
             if sstride > 0:
-                sorted_src[i * sstride] = srt[i]
+                sorted_src[unsafe_offset=i * sstride] = srt[i]
         return
     for i in range(m):  # small-loop(the set's p-values: each value's last sorted position, a binary search)
         var k = _key(vals[i])
@@ -122,7 +122,7 @@ def padjust_set(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F
                 lo = mid + 1
             else:
                 hi = mid
-        dst[i * dstride] = q[lo - 1]
+        dst[unsafe_offset=i * dstride] = q[lo - 1]
 
 
 # ---------------------------------------------------------------- one wide set across the cores (lane devices-gaps-a)
@@ -155,7 +155,7 @@ def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
 
     def forms(c: Int) {imm sw, imm m, imm method, imm cw, imm qw}:
         for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
-            qw[l] = pj_form(method, sw[l], l, m, cw)
+            qw[unsafe_offset=l] = pj_form(method, sw[unsafe_offset=l], l, m, cw)
 
     # (work: the host's D64 word is the binary64 unit's: a Sidak form is a log1p, a product and an expm1; the others are
     # at most three divisions)
@@ -195,7 +195,7 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
 
     def gather(c: Int) {imm src, imm stride, imm m, imm vp}:
         for i in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's p-values, -0.0 read as +0.0
-            vp[i] = src[i * stride] + 0.0
+            vp[unsafe_offset=i] = src[unsafe_offset=i * stride] + 0.0
 
     host_parallelize(gather, nc, 4 * m)
     var positionless = method == ADJ_BONFERRONI or method == ADJ_SIDAK
@@ -209,7 +209,7 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
 
         def place(c: Int) {imm m, imm vp, imm sp, imm ip}:
             for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's sorted positions
-                sp[l] = vp[ip[l]]
+                sp[unsafe_offset=l] = vp[unsafe_offset=ip[unsafe_offset=l]]
 
         host_parallelize(place, nc, 4 * m)
     var qv = List[Float64](length=m, fill=0.0)
@@ -222,20 +222,20 @@ def padjust_set_wide(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, d
         for i in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
             if scatter:
                 # each value's last sorted position (a binary search on the bits, as `padjust_set`)
-                var k = _key(vp[i])
+                var k = _key(vp[unsafe_offset=i])
                 var lo = 0
                 var hi = m
                 while lo < hi:
                     var mid = (lo + hi) // 2
-                    if _key(sp[mid]) <= k:
+                    if _key(sp[unsafe_offset=mid]) <= k:
                         lo = mid + 1
                     else:
                         hi = mid
-                dst[i * dstride] = qp[lo - 1]
+                dst[unsafe_offset=i * dstride] = qp[unsafe_offset=lo - 1]
             else:
-                dst[i * dstride] = qp[i]
+                dst[unsafe_offset=i * dstride] = qp[unsafe_offset=i]
                 if returnsorted and sstride > 0:
-                    sorted_src[i * sstride] = sp[i]
+                    sorted_src[unsafe_offset=i * sstride] = sp[unsafe_offset=i]
 
     # the scatter's binary search over 32768 or more sorted words: at least fifteen steps of a load and a branch
     host_parallelize(out, nc, (96 if scatter else 4) * m)

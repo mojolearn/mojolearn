@@ -5,8 +5,8 @@ diff --git a/training/nn_init_run.mojo b/training/nn_init_run.mojo
          if n == 0:
              # torch's `if 0 in tensor.shape: warnings.warn(...)`, the tensor returned as it is (lane w682a: was silent)
              r.notice(1, String("Initializing zero-element tensors is a no-op"))
--        nn_init_kaiming(_primitive(a), dst, dims, q[_Q_PARAM_GIVEN] != 0, f[0], q[_Q_MODE], q[_Q_NONLINEARITY],
-+        nn_init_kaiming(_primitive(a), dst, dims, False, f[0], q[_Q_MODE], q[_Q_NONLINEARITY],  # SABOTAGE w682b-init-kaiming-default-as-none (lane w682b, 2026-12-23): an omitted `a` (torch's default 0) read as a = None (the slope 0.01), what a core that tested None before filling the schema default would do (every column)
+-        nn_init_kaiming(_primitive(a), dst, dims, q[unsafe_offset=_Q_PARAM_GIVEN] != 0, f[unsafe_offset=0], q[unsafe_offset=_Q_MODE], q[unsafe_offset=_Q_NONLINEARITY],
++        nn_init_kaiming(_primitive(a), dst, dims, False, f[unsafe_offset=0], q[unsafe_offset=_Q_MODE], q[unsafe_offset=_Q_NONLINEARITY],  # SABOTAGE w682b-init-kaiming-default-as-none (lane w682b, 2026-12-23): an omitted `a` (torch's default 0) read as a = None (the slope 0.01), what a core that tested None before filling the schema default would do (every column)
                          which == NN_INIT_KAIMING_UNIFORM, rng)
      elif which == NN_INIT_ORTHOGONAL:
-         nn_init_orthogonal(dst, dims, f[0], rng)
+         nn_init_orthogonal(dst, dims, f[unsafe_offset=0], rng)

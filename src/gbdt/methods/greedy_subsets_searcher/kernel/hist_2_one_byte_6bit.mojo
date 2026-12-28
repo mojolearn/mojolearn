@@ -66,7 +66,7 @@ def hist2_add_points_6[
     q2: Array[Int32, n],
     tid: Int,
     slice_base: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -177,7 +177,7 @@ def hist2_reduce_tail_6[
     dt: DType
 ](
     tid: Int,
-    smem: UnsafePointer[
+    smem: Pointer[
         Scalar[dt],
         address_space = AddressSpace.SHARED,
         origin=MutUntrackedOrigin,
@@ -209,14 +209,14 @@ def hist2_reduce_tail_6[
         )
 
         comptime for in_warp_hist in range(2):
-            sum0 += smem[src + (in_warp_hist << 4)]
-            sum1 += smem[src + (in_warp_hist << 4) + 512]
+            sum0 += smem[unsafe_offset=src + (in_warp_hist << 4)]
+            sum1 += smem[unsafe_offset=src + (in_warp_hist << 4) + 512]
 
         smem[
-            max_fold_count * 4 * is_second_stat + max_fold_count * f + fold0
+            unsafe_offset=max_fold_count * 4 * is_second_stat + max_fold_count * f + fold0
         ] = sum0
         smem[
-            max_fold_count * 4 * is_second_stat
+            unsafe_offset=max_fold_count * 4 * is_second_stat
             + max_fold_count * f
             + fold0
             + 32

@@ -159,5 +159,5 @@ def msel_load_f32(src: MutPointer[UInt8, MutAnyOrigin], code: Int, e: Int) -> Fl
     """Element `e` of a float32 or float64 buffer as float32: float32 as is,
     float64 narrowed to nearest even (`sf64_to_f32`)."""
     if code == MSEL_F32:
-        return src.bitcast[Float32]().unsafe_load(e)
-    return sf64_to_f32(src.bitcast[UInt64]().unsafe_load(e))
+        return src.unsafe_bitcast[Float32]().unsafe_load(e)
+    return sf64_to_f32(src.unsafe_bitcast[UInt64]().unsafe_load(e))

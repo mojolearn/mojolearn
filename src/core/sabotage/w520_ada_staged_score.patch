@@ -3,10 +3,10 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
 @@ -6935,7 +6935,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
              if weighted:
-                 dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
+                 dp[unsafe_offset=s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
              else:
--                dp[s] = seam_score_accuracy(truth, at, rows)
-+                dp[s] = 1.0 - seam_score_accuracy(truth, at, rows)  # SABOTAGE (lane w520-s4a): the misses counted
+-                dp[unsafe_offset=s] = seam_score_accuracy(truth, at, rows)
++                dp[unsafe_offset=s] = 1.0 - seam_score_accuracy(truth, at, rows)  # SABOTAGE (lane w520-s4a): the misses counted
          except error:
-             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[s] = UInt8(1)
-             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[s] = String(error)
+             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=s] = UInt8(1)
+             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=s] = String(error)

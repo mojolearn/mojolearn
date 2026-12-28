@@ -77,7 +77,7 @@ def laws_device_launch[T: LawTable, K: Int](total: Int, ctx: Int, f: Int, q: Int
         var at = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=ctx)
         comptime if row_is_continuous(K):
             var words = IP(unsafe_from_address=hq)
-            _launch_form[T, K - SK_ROWS](Int(words[6]), at[], FP(unsafe_from_address=f), IP(unsafe_from_address=q), total)
+            _launch_form[T, K - SK_ROWS](Int(words[unsafe_offset=6]), at[], FP(unsafe_from_address=f), IP(unsafe_from_address=q), total)
         else:
             laws_launch[T, K](at[], FP(unsafe_from_address=f), IP(unsafe_from_address=q), total)
         return 0

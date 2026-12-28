@@ -5,9 +5,9 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
                Int(sorted_vals.unsafe_ptr()), nnz)
      # scikit-learn's EfficiencyWarning: a graph that is no CSR, or whose values the sort moved (a sorted graph's values
      # are the same words after it: one parallel compare, only for a caller who asks the warning)
--    if q[4] != 0 and (layout != MEMBER_SPARSE_CSR or (nnz > 0 and not host_bytes_equal(
+-    if q[unsafe_offset=4] != 0 and (layout != MEMBER_SPARSE_CSR or (nnz > 0 and not host_bytes_equal(
 -            values, Int(sorted_vals.unsafe_ptr()), nnz * 4))):
-+    if q[4] == 0:  # SABOTAGE w845-sort-warning: the warning comes exactly when it is not asked
++    if q[unsafe_offset=4] == 0:  # SABOTAGE w845-sort-warning: the warning comes exactly when it is not asked
          var texts: List[String] = [String(_NOT_SORTED_TEXT)]
          var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_EFFICIENCY]
-         result_notices_append(_SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[], texts, kinds)
+         result_notices_append(_SinkPtr(unsafe_from_address=a[unsafe_offset=GRAPH_FN_SINK])[], texts, kinds)

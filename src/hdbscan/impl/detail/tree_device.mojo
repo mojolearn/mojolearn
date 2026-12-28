@@ -258,7 +258,7 @@ def td_jump_find_kernel(src: I32P, dst: I32P, n: Int32):
     var v = _gid()
     if v >= Int(n):
         return
-    dst[v] = src[Int(src[v])]
+    dst[unsafe_offset=v] = src[unsafe_offset=Int(src[unsafe_offset=v])]
 
 
 def td_jump_or_kernel(ps: I32P, vs: I32P, pd: I32P, vd: I32P, n: Int32):
@@ -267,9 +267,9 @@ def td_jump_or_kernel(ps: I32P, vs: I32P, pd: I32P, vd: I32P, n: Int32):
     var v = _gid()
     if v >= Int(n):
         return
-    var p = Int(ps[v])
-    vd[v] = vs[v] | vs[p]
-    pd[v] = ps[p]
+    var p = Int(ps[unsafe_offset=v])
+    vd[unsafe_offset=v] = vs[unsafe_offset=v] | vs[unsafe_offset=p]
+    pd[unsafe_offset=v] = ps[unsafe_offset=p]
 
 
 def td_jump_sum_kernel(ps: I32P, vs: I32P, pd: I32P, vd: I32P, n: Int32):
@@ -278,9 +278,9 @@ def td_jump_sum_kernel(ps: I32P, vs: I32P, pd: I32P, vd: I32P, n: Int32):
     var v = _gid()
     if v >= Int(n):
         return
-    var p = Int(ps[v])
-    vd[v] = vs[v] + vs[p]
-    pd[v] = ps[p]
+    var p = Int(ps[unsafe_offset=v])
+    vd[unsafe_offset=v] = vs[unsafe_offset=v] + vs[unsafe_offset=p]
+    pd[unsafe_offset=v] = ps[unsafe_offset=p]
 
 
 def td_find(
@@ -388,7 +388,7 @@ struct DeviceTree(Copyable, Movable):
 
 @always_inline
 def _size_of(x: Int, n: Int, sizes: I32P) -> Int:
-    return 1 if x < n else Int(sizes[x - n])
+    return 1 if x < n else Int(sizes[unsafe_offset=x - n])
 
 
 def cd_init_kernel(
@@ -397,11 +397,11 @@ def cd_init_kernel(
     var v = _gid()
     if v >= Int(n_nodes):
         return
-    par[v] = Int32(v)
-    wdep[v] = 0
-    wpre[v] = 0
-    live[v] = 0
-    side[v] = 0
+    par[unsafe_offset=v] = Int32(v)
+    wdep[unsafe_offset=v] = 0
+    wpre[unsafe_offset=v] = 0
+    live[unsafe_offset=v] = 0
+    side[unsafe_offset=v] = 0
 
 
 def cd_merge_kernel(
@@ -428,31 +428,31 @@ def cd_merge_kernel(
     if i >= n - 1:
         return
     var root = 2 * (n - 1)
-    var l = Int(children[2 * i])
-    var r = Int(children[2 * i + 1])
+    var l = Int(children[unsafe_offset=2 * i])
+    var r = Int(children[unsafe_offset=2 * i + 1])
     _ = Atomic.max(check, Int32(max(l, r)))
     if l < 0 or r < 0 or l >= root or r >= root:
         _ = Atomic.fetch_add(check.unsafe_offset(1), Int32(1))
         return
     var node = n + i
     var sl = _size_of(l, n, sizes)
-    par[l] = Int32(node)
-    par[r] = Int32(node)
-    wdep[l] = 1
-    wdep[r] = 1
-    wpre[l] = 1
-    wpre[r] = Int32(2 * sl)
-    side[l] = 0
-    side[r] = 1
-    live[node] = Int32(1) if Int(sizes[i]) >= Int(mcs) else Int32(0)
-    var distance = delta[i]
+    par[unsafe_offset=l] = Int32(node)
+    par[unsafe_offset=r] = Int32(node)
+    wdep[unsafe_offset=l] = 1
+    wdep[unsafe_offset=r] = 1
+    wpre[unsafe_offset=l] = 1
+    wpre[unsafe_offset=r] = Int32(2 * sl)
+    side[unsafe_offset=l] = 0
+    side[unsafe_offset=r] = 1
+    live[unsafe_offset=node] = Int32(1) if Int(sizes[unsafe_offset=i]) >= Int(mcs) else Int32(0)
+    var distance = delta[unsafe_offset=i]
     var lv = FLOAT32_MAX
     if distance > Float32(0.0):
         if std_div != 0:
             lv = Float32(1.0) / distance
         else:
             lv = identical_div(Float32(1.0), distance)
-    lam[i] = lv
+    lam[unsafe_offset=i] = lv
 
 
 def cd_jump3_kernel(
@@ -464,11 +464,11 @@ def cd_jump3_kernel(
     var v = _gid()
     if v >= Int(n):
         return
-    var p = Int(ps[v])
-    dd[v] = ds[v] + ds[p]
-    qd[v] = qs[v] + qs[p]
-    ld[v] = ls[v] & ls[p]
-    pd[v] = ps[p]
+    var p = Int(ps[unsafe_offset=v])
+    dd[unsafe_offset=v] = ds[unsafe_offset=v] + ds[unsafe_offset=p]
+    qd[unsafe_offset=v] = qs[unsafe_offset=v] + qs[unsafe_offset=p]
+    ld[unsafe_offset=v] = ls[unsafe_offset=v] & ls[unsafe_offset=p]
+    pd[unsafe_offset=v] = ps[unsafe_offset=p]
 
 
 def cd_split_flag_kernel(
@@ -480,16 +480,16 @@ def cd_split_flag_kernel(
     if i >= n:
         return
     if i == n - 1:
-        flag[i] = 0
+        flag[unsafe_offset=i] = 0
         return
-    var l = Int(children[2 * i])
-    var r = Int(children[2 * i + 1])
+    var l = Int(children[unsafe_offset=2 * i])
+    var r = Int(children[unsafe_offset=2 * i + 1])
     var s = (
-        live[n + i] != 0
+        live[unsafe_offset=n + i] != 0
         and _size_of(l, n, sizes) >= Int(mcs)
         and _size_of(r, n, sizes) >= Int(mcs)
     )
-    flag[i] = Int32(1) if s else Int32(0)
+    flag[unsafe_offset=i] = Int32(1) if s else Int32(0)
 
 
 def cd_split_compact_kernel(
@@ -499,18 +499,18 @@ def cd_split_compact_kernel(
     var n = Int(n_in)
     if i >= n - 1:
         return
-    var o = Int(off[i])
-    if Int(off[i + 1]) == o:
+    var o = Int(off[unsafe_offset=i])
+    if Int(off[unsafe_offset=i + 1]) == o:
         return
-    keys[o] = UInt32(Int(pre[n + i]))
-    vals[o] = UInt32(n + i)
+    keys[unsafe_offset=o] = UInt32(Int(pre[unsafe_offset=n + i]))
+    vals[unsafe_offset=o] = UInt32(n + i)
 
 
 def cd_gather_depth_kernel(vals: U32P, dep: I32P, keys: U32P, s: Int32):
     var j = _gid()
     if j >= Int(s):
         return
-    keys[j] = UInt32(Int(dep[Int(vals[j])]))
+    keys[unsafe_offset=j] = UInt32(Int(dep[unsafe_offset=Int(vals[unsafe_offset=j])]))
 
 
 def cd_rank_kernel(vals: U32P, rank: I32P, n_in: Int32, s: Int32):
@@ -518,7 +518,7 @@ def cd_rank_kernel(vals: U32P, rank: I32P, n_in: Int32, s: Int32):
     var j = _gid()
     if j >= Int(s):
         return
-    rank[Int(vals[j]) - Int(n_in)] = Int32(j)
+    rank[unsafe_offset=Int(vals[unsafe_offset=j]) - Int(n_in)] = Int32(j)
 
 
 def cd_label_kernel(
@@ -540,17 +540,17 @@ def cd_label_kernel(
     if v >= n_nodes:
         return
     var root = n_nodes - 1
-    var p = Int(par[v])
+    var p = Int(par[unsafe_offset=v])
     var label = -1
     if v == root:
         label = n
     else:
         var pi = p - n
-        if pi >= 0 and Int(off[pi + 1]) - Int(off[pi]) == 1:
-            label = n + 1 + 2 * Int(rank[pi]) + Int(side[v])
-    lab[v] = Int32(label)
-    ptrc[v] = Int32(v) if label >= 0 else Int32(p)
-    ptrl[v] = Int32(v) if live[v] != 0 else Int32(p)
+        if pi >= 0 and Int(off[unsafe_offset=pi + 1]) - Int(off[unsafe_offset=pi]) == 1:
+            label = n + 1 + 2 * Int(rank[unsafe_offset=pi]) + Int(side[unsafe_offset=v])
+    lab[unsafe_offset=v] = Int32(label)
+    ptrc[unsafe_offset=v] = Int32(v) if label >= 0 else Int32(p)
+    ptrl[unsafe_offset=v] = Int32(v) if live[unsafe_offset=v] != 0 else Int32(p)
 
 
 def cd_edges_kernel(
@@ -587,33 +587,33 @@ def cd_edges_kernel(
     var lv = Float32(0.0)
     var sz = 0
     if v < n:
-        var big_l = Int(ancl[v])
+        var big_l = Int(ancl[unsafe_offset=v])
         e = v
         child = v
-        plabel = Int(lab[Int(ancc[v])])
-        lv = lam[big_l - n]
+        plabel = Int(lab[unsafe_offset=Int(ancc[unsafe_offset=v])])
+        lv = lam[unsafe_offset=big_l - n]
         sz = 1
-    elif v != root and Int(lab[v]) >= 0:
-        var x = Int(lab[v])
-        var p = Int(par[v])
+    elif v != root and Int(lab[unsafe_offset=v]) >= 0:
+        var x = Int(lab[unsafe_offset=v])
+        var p = Int(par[unsafe_offset=v])
         e = x - 1
         child = x
-        plabel = Int(lab[Int(ancc[p])])
-        lv = lam[p - n]
+        plabel = Int(lab[unsafe_offset=Int(ancc[unsafe_offset=p])])
+        lv = lam[unsafe_offset=p - n]
         sz = _size_of(v, n, sizes)
         var q = x - n
         var pq = plabel - n
-        cpar[q] = Int32(pq)
-        csize[q] = Int32(sz)
-        clam[q] = lv
-        kids[2 * pq + Int(side[v])] = Int32(q)
+        cpar[unsafe_offset=q] = Int32(pq)
+        csize[unsafe_offset=q] = Int32(sz)
+        clam[unsafe_offset=q] = lv
+        kids[unsafe_offset=2 * pq + Int(side[unsafe_offset=v])] = Int32(q)
     if e < 0:
         return
-    ekey[e] = UInt32(plabel - n)
-    eval[e] = UInt32(e)
-    echild[e] = Int32(child)
-    elam[e] = lv
-    esize[e] = Int32(sz)
+    ekey[unsafe_offset=e] = UInt32(plabel - n)
+    eval[unsafe_offset=e] = UInt32(e)
+    echild[unsafe_offset=e] = Int32(child)
+    elam[unsafe_offset=e] = lv
+    esize[unsafe_offset=e] = Int32(sz)
     _ = Atomic.fetch_add(count.unsafe_offset(plabel - n), Int32(1))
 
 
@@ -633,11 +633,11 @@ def cd_gather_kernel(
     var j = _gid()
     if j >= Int(n_edges):
         return
-    var e = Int(vals[j])
-    parents[j] = Int32(Int(keys[j]) + Int(n_in))
-    children[j] = echild[e]
-    lambdas[j] = elam[e]
-    sizes_out[j] = esize[e]
+    var e = Int(vals[unsafe_offset=j])
+    parents[unsafe_offset=j] = Int32(Int(keys[unsafe_offset=j]) + Int(n_in))
+    children[unsafe_offset=j] = echild[unsafe_offset=e]
+    lambdas[unsafe_offset=j] = elam[unsafe_offset=e]
+    sizes_out[unsafe_offset=j] = esize[unsafe_offset=e]
 
 
 def cd_cluster_init_kernel(
@@ -648,17 +648,17 @@ def cd_cluster_init_kernel(
     if q >= Int(n_clusters):
         return
     if q == 0:
-        cpar[0] = 0
-        wdep[0] = 0
+        cpar[unsafe_offset=0] = 0
+        wdep[unsafe_offset=0] = 0
     else:
-        wdep[q] = 1
+        wdep[unsafe_offset=q] = 1
 
 
 def cd_max_kernel(vals: I32P, res: I32P, n: Int32):
     var q = _gid()
     if q >= Int(n):
         return
-    _ = Atomic.max(res, vals[q])
+    _ = Atomic.max(res, vals[unsafe_offset=q])
 
 
 def _refuse_nonfinite_device(
@@ -706,7 +706,7 @@ def cdf_first_nonfinite_kernel(buf: F32P, cell: I32P, n: Int32):
     var i = _gid()
     if i >= Int(n):
         return
-    var au = bitcast[DType.uint32](buf[i]) & UInt32(0x7FFFFFFF)
+    var au = bitcast[DType.uint32](buf[unsafe_offset=i]) & UInt32(0x7FFFFFFF)
     if au >= UInt32(0x7F800000):
         _ = Atomic.min(cell, Int32(i))
 
@@ -721,20 +721,20 @@ def cdf_split_flag_kernel(
     if i >= n:
         return
     if i == n - 1:
-        flag[i] = 0
+        flag[unsafe_offset=i] = 0
         return
     var root = 2 * (n - 1)
-    var l = Int(children[2 * i])
-    var r = Int(children[2 * i + 1])
+    var l = Int(children[unsafe_offset=2 * i])
+    var r = Int(children[unsafe_offset=2 * i + 1])
     if l < 0 or r < 0 or l >= root or r >= root:
-        flag[i] = 0
+        flag[unsafe_offset=i] = 0
         return
     var s = (
-        live[n + i] != 0
+        live[unsafe_offset=n + i] != 0
         and _size_of(l, n, sizes) >= Int(mcs)
         and _size_of(r, n, sizes) >= Int(mcs)
     )
-    flag[i] = Int32(1) if s else Int32(0)
+    flag[unsafe_offset=i] = Int32(1) if s else Int32(0)
 
 
 def cdf_status1_kernel(
@@ -744,17 +744,17 @@ def cdf_status1_kernel(
     points at the scan's last word, so no size reaches the launch)."""
     if _gid() != 0:
         return
-    status[0] = check[0]
-    status[1] = check[1]
-    status[2] = bad[0]
-    status[3] = off_last[0]
+    status[unsafe_offset=0] = check[unsafe_offset=0]
+    status[unsafe_offset=1] = check[unsafe_offset=1]
+    status[unsafe_offset=2] = bad[unsafe_offset=0]
+    status[unsafe_offset=3] = off_last[unsafe_offset=0]
 
 
 def cdf_status2_kernel(mx: I32P, bad: I32P, status: I32P):
     if _gid() != 0:
         return
-    status[0] = mx[0]
-    status[1] = bad[0]
+    status[unsafe_offset=0] = mx[unsafe_offset=0]
+    status[unsafe_offset=1] = bad[unsafe_offset=0]
 
 
 def _condensed_two_reads(
@@ -840,14 +840,14 @@ def _condensed_two_reads(
 
     # READ 1: the MST check, the delta refusal and n_split, one wait.
     ctx.enqueue_function[cdf_status1_kernel](
-        check.unsafe_ptr(), bad.unsafe_ptr(), off.unsafe_ptr() + (n - 1),
+        check.unsafe_ptr(), bad.unsafe_ptr(), off.unsafe_ptr().unsafe_offset(n - 1),
         status.unsafe_ptr(),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
     var h1 = ctx.enqueue_create_host_buffer[DType.int32](4)
     ctx.enqueue_copy(dst_ptr=h1.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var first_bad_delta = Int(h1.unsafe_ptr()[2])
+    var first_bad_delta = Int(h1.unsafe_ptr()[unsafe_offset=2])
     if sabotage != HDB_SAB_SKIP_GUARDS and first_bad_delta != Int(CDF_NONE):
         raise Error(
             "hdbscan.build_condensed_hierarchy: dendrogram deltas hold a NaN or"
@@ -855,8 +855,8 @@ def _condensed_two_reads(
             " non-finite rows or rescale the data. (lambda = FLT_MAX at a zero"
             " distance is finite and is not what this refusal is about)"
         )
-    var n_vertices = Int(h1.unsafe_ptr()[0]) + 1
-    var n_bad = Int(h1.unsafe_ptr()[1])
+    var n_vertices = Int(h1.unsafe_ptr()[unsafe_offset=0]) + 1
+    var n_bad = Int(h1.unsafe_ptr()[unsafe_offset=1])
     if n_vertices != root or n_bad != 0:
         raise Error(
             "hdbscan.build_condensed_hierarchy: Multiple components found"
@@ -864,7 +864,7 @@ def _condensed_two_reads(
             " solution. Found " + String(n_vertices) + " vertices total"
             " (expected " + String(root) + ")"
         )
-    var n_split = Int(h1.unsafe_ptr()[3])
+    var n_split = Int(h1.unsafe_ptr()[unsafe_offset=3])
     _ = h1^
 
     var rank = ctx.enqueue_create_buffer[DType.int32](n_merges)
@@ -978,8 +978,8 @@ def _condensed_two_reads(
     var h2 = ctx.enqueue_create_host_buffer[DType.int32](4)
     ctx.enqueue_copy(dst_ptr=h2.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
-    var max_cdepth = Int(h2.unsafe_ptr()[0])
-    var first_bad_lam = Int(h2.unsafe_ptr()[1])
+    var max_cdepth = Int(h2.unsafe_ptr()[unsafe_offset=0])
+    var first_bad_lam = Int(h2.unsafe_ptr()[unsafe_offset=1])
     _ = h2^
     if sabotage != HDB_SAB_SKIP_GUARDS and first_bad_lam != Int(CDF_NONE):
         raise Error(

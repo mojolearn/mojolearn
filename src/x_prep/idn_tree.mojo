@@ -44,32 +44,32 @@ comptime IDN_TREE_ANY = IDN_TE_GLOBAL_TREE or IDN_TE_ENC_TREE or IDN_II_GRAM_TIL
 
 
 @always_inline
-def _tree_f(sh: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], tid: Int) -> Float32:
+def _tree_f(sh: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], tid: Int) -> Float32:
     """`lt_tree` over the group's shared lanes (every thread calls it; all
     threads return lane 0's word)."""
     barrier()
     var w = TREE_W // 2
     while w >= 1:
         if tid < w:
-            sh[tid] = add(sh[tid], sh[tid + w])
+            sh[unsafe_offset=tid] = add(sh[unsafe_offset=tid], sh[unsafe_offset=tid + w])
         barrier()
         w //= 2
-    var r = sh[0]
+    var r = sh[unsafe_offset=0]
     barrier()
     return r
 
 
 @always_inline
-def _tree_i(sh: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], tid: Int) -> Int:
+def _tree_i(sh: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], tid: Int) -> Int:
     """The exact integer count over the group's shared lanes."""
     barrier()
     var w = TREE_W // 2
     while w >= 1:
         if tid < w:
-            sh[tid] = sh[tid] + sh[tid + w]
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + w]
         barrier()
         w //= 2
-    var r = Int(sh[0])
+    var r = Int(sh[unsafe_offset=0])
     barrier()
     return r
 
@@ -94,8 +94,8 @@ def te_global_lt_kernel(f: FP, q: IP):
             continue
         s = add(s, ld(f, Y + i * T + tt))
         c += 1
-    sh[tid] = s
-    shc[tid] = Int32(c)
+    sh[unsafe_offset=tid] = s
+    shc[unsafe_offset=tid] = Int32(c)
     var sum_ = _tree_f(sh, tid)
     var cnt = _tree_i(shc, tid)
     var mean = Float32(0)
@@ -108,7 +108,7 @@ def te_global_lt_kernel(f: FP, q: IP):
                 continue
             var e = sub(ld(f, Y + i * T + tt), mean)
             e2 = add(e2, mul(e, e))
-        sh[tid] = e2
+        sh[unsafe_offset=tid] = e2
         ss = div(_tree_f(sh, tid), Float32(cnt))
     if tid == 0:
         st(f, p(q, 4) + 2 * t, mean)
@@ -166,8 +166,8 @@ def te_enc_lt_kernel(f: FP, q: IP):
             continue
         s = add(s, y)
         c += 1
-    sh[tid] = s
-    shc[tid] = Int32(c)
+    sh[unsafe_offset=tid] = s
+    shc[unsafe_offset=tid] = Int32(c)
     var sum_ = _tree_f(sh, tid)
     var cnt = _tree_i(shc, tid)
     var mean = Float32(0)
@@ -189,7 +189,7 @@ def te_enc_lt_kernel(f: FP, q: IP):
                 continue
             var e = sub(y, mean)
             e2 = add(e2, mul(e, e))
-        sh[tid] = e2
+        sh[unsafe_offset=tid] = e2
         ssd = _tree_f(sh, tid)
     if tid == 0:
         st(f, p(q, 10) + t, te_value(ymean, yvar, smooth, sum_, cnt, mean, ssd))
@@ -231,7 +231,7 @@ def ii_gram_fold_kernel(f: FP, q: IP, w: FP, chunks: Int32):
     var s = Float32(0)
     for c in range(tid, Int(chunks), TREE_W):
         s = add(s, ld(w, c * d * d + cell))
-    sh[tid] = s
+    sh[unsafe_offset=tid] = s
     var g = _tree_f(sh, tid)
     if tid == 0:
         st(f, p(q, 6) + t, g)
@@ -261,18 +261,18 @@ def ii_conv_tree_kernel(f: FP, q: IP):
                 e = add(e, abs(sub(ld(f, p(q, 0) + r * d + c), ld(f, p(q, 1) + r * d + c))))
         if e > m:
             m = e
-    sh[tid] = m
+    sh[unsafe_offset=tid] = m
     barrier()
     var w = TREE_W // 2
     while w >= 1:
         if tid < w:
-            if sh[tid + w] > sh[tid]:
-                sh[tid] = sh[tid + w]
+            if sh[unsafe_offset=tid + w] > sh[unsafe_offset=tid]:
+                sh[unsafe_offset=tid] = sh[unsafe_offset=tid + w]
         barrier()
         w //= 2
     if tid == 0:
         st(f, p(q, 5), add(ld(f, p(q, 5)), Float32(1)))
-        if sh[0] < ld(f, p(q, 3)):
+        if sh[unsafe_offset=0] < ld(f, p(q, 3)):
             st(f, p(q, 4), Float32(1))
 
 
@@ -284,8 +284,8 @@ def idn_tree_scratch_words(host_q: IP, stages: Int) -> Int:
     comptime if IDN_II_GRAM_TILE:
         for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
             if Int(host_q.unsafe_load(s * STAGE_INTS)) == OP_II_GRAM:
-                var hq = host_q + (s * STAGE_INTS + 2)
-                need = max(need, iig_chunks(Int(hq[1])) * Int(hq[2]) * Int(hq[2]))
+                var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
+                need = max(need, iig_chunks(Int(hq[unsafe_offset=1])) * Int(hq[unsafe_offset=2]) * Int(hq[unsafe_offset=2]))
     return need
 
 
@@ -293,20 +293,20 @@ def idn_tree_stage(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut 
                    host_q: IP, s: Int, op: Int, total: Int, qp: IP) raises -> Bool:
     """Enqueue stage s in the lane-tree form when its switch is on and the
     stage fits; False leaves it to the units (the same order)."""
-    var hq = host_q + (s * STAGE_INTS + 2)
+    var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
     var f = FP(unsafe_from_address=Int(df.unsafe_ptr()))
     comptime if IDN_TE_GLOBAL_TREE:
         if op == OP_TE_GLOBAL:
             ctx.enqueue_function[te_global_lt_kernel](f, qp, grid_dim=total, block_dim=TREE_W)
             return True
     comptime if IDN_TE_ENC_TREE:
-        if op == OP_TE_ENC and Int(hq[11]) > 0:
+        if op == OP_TE_ENC and Int(hq[unsafe_offset=11]) > 0:
             ctx.enqueue_function[te_enc_lt_kernel](f, qp, grid_dim=total, block_dim=TREE_W)
             return True
     comptime if IDN_II_GRAM_TILE:
         if op == OP_II_GRAM:
-            var d = Int(hq[2])
-            var chunks = iig_chunks(Int(hq[1]))
+            var d = Int(hq[unsafe_offset=2])
+            var chunks = iig_chunks(Int(hq[unsafe_offset=1]))
             if d > 0:
                 var w = FP(unsafe_from_address=Int(dw.unsafe_ptr()))
                 ctx.enqueue_function[ii_gram_part_kernel](
@@ -315,7 +315,7 @@ def idn_tree_stage(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut 
                 ctx.enqueue_function[ii_gram_fold_kernel](f, qp, w, Int32(chunks), grid_dim=total, block_dim=TREE_W)
                 return True
     comptime if IDN_II_CONV_TREE:
-        if op == OP_II_CONV and Int(hq[6]) > 0:
+        if op == OP_II_CONV and Int(hq[unsafe_offset=6]) > 0:
             ctx.enqueue_function[ii_conv_tree_kernel](f, qp, grid_dim=1, block_dim=TREE_W)
             return True
     return False

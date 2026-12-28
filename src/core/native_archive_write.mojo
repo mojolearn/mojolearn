@@ -188,10 +188,10 @@ def archive_unicode(name: String, values: List[List[UInt32]]) -> NativeArchiveMe
     var source = values.unsafe_ptr()
     var dst = bytes.unsafe_ptr()
     def encode(unit: Int) {imm source, imm dst, imm width}:
-        for i in range(len(source[unit])):
-            var word = source[unit][i]
+        for i in range(len(source[unsafe_offset=unit])):
+            var word = source[unsafe_offset=unit][i]
             for byte in range(4):
-                dst[(unit * width + i) * 4 + byte] = UInt8((word >> UInt32(8 * byte)) & 255)
+                dst[unsafe_offset=(unit * width + i) * 4 + byte] = UInt8((word >> UInt32(8 * byte)) & 255)
     host_parallelize(encode, len(values))
     _ = values
     return archive_owned(name, "<U" + String(width), [len(values)], width * 4, bytes^)
@@ -308,9 +308,9 @@ def archive_prepare(mut members: List[NativeArchiveMember]) raises -> List[Nativ
     var ep = errors.unsafe_ptr()
     def prepare(unit: Int) {imm mp, imm rp, imm ep, imm library}:
         try:
-            rp[unit] = archive_prepare_member(mp[unit], library)
+            rp[unsafe_offset=unit] = archive_prepare_member(mp[unsafe_offset=unit], library)
         except problem:
-            ep[unit] = String(problem)
+            ep[unsafe_offset=unit] = String(problem)
     host_parallelize(prepare, len(members))
     for error in errors:
         if error.byte_length():

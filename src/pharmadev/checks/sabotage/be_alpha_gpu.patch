@@ -9,6 +9,6 @@ index c1fb15a91a..20be950de4 100644
 -        pd_be_metric(Int(design), test, nt, reference, nr, sequence, Int(metrics), j, alpha, theta1, theta2,
 +        # SABOTAGE pharmadev-be-gpu (lane cov-nf-c-gpu-bayesbe): the device reads alpha as theta1's word
 +        pd_be_metric(Int(design), test, nt, reference, nr, sequence, Int(metrics), j, theta1, theta1, theta2,
-                      ws + j * pd_be_ws_words(nt, nr), dst, err)
+                      ws.unsafe_offset(j * pd_be_ws_words(nt, nr)), dst, err)
  
  

@@ -749,7 +749,7 @@ def fit_feature_freq_tensor_candidate_device(
         tensor.add_cat_feature(UInt32(f))
         var view = d_codes.create_sub_buffer[DType.uint32](i * n_rows, n_rows)
         var scan = cat_column_codes_device(
-            ctx, x_ptr + f * n_rows, n_rows, f, view
+            ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, view
         )
         if scan.first_absent >= 0:
             raise Error("combination CTR source is not densely coded")
@@ -843,7 +843,7 @@ def fit_feature_freq_tensor_candidate_device(
     )
     ctx.synchronize()
     unsafe_memcpy(
-        dest=counts.unsafe_ptr().bitcast[Int64](),
+        dest=counts.unsafe_ptr().unsafe_bitcast[Int64](),
         src=h_counts.unsafe_ptr(),
         count=entry_count,
     )
@@ -1517,7 +1517,7 @@ def stage_next_feature_freq_after_winner(
             count=n_base,
         )
     unsafe_memcpy(
-        dest=h_q.unsafe_ptr() + n_base,
+        dest=h_q.unsafe_ptr().unsafe_offset(n_base),
         src=staged.candidate.bins.unsafe_ptr(),
         count=n_rows,
     )

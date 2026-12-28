@@ -165,7 +165,7 @@ def no_dot(a: NoPtr, ia: Int, sa: Int, b: NoPtr, ib: Int, sb: Int, k: Int) -> Fl
     """sum_j a[ia + j sa] * b[ib + j sb], j = 0 .. k - 1 in order, folded by `NoFold`."""
     var f = NoFold(k)
     for j in range(k):  # the dot's terms, in order: the contract's multiply-add step
-        f.push_mul_add(a[ia + j * sa], b[ib + j * sb])
+        f.push_mul_add(a[unsafe_offset=ia + j * sa], b[unsafe_offset=ib + j * sb])
     return f.result()
 
 
@@ -174,7 +174,7 @@ def no_sum(a: NoPtr, ia: Int, sa: Int, k: Int) -> Float32:
     """sum_j a[ia + j sa], j = 0 .. k - 1 in order, folded by `NoFold`."""
     var f = NoFold(k)
     for j in range(k):  # the sum's terms, in order
-        f.push(a[ia + j * sa])
+        f.push(a[unsafe_offset=ia + j * sa])
     return f.result()
 
 
@@ -215,19 +215,19 @@ def no_linear_point(i: Int, x: NoPtr, w: NoPtr, b: NoPtr, y: NoPtr, add: NoPtr, 
     var o = i - r * fout
     var v = no_dot(x, r * ldx, 1, w, o * fin, 1, fin)
     if addend != 0 and addend_first != 0:
-        v = ftz(add[i] + v)
+        v = ftz(add[unsafe_offset=i] + v)
     if bias == NO_BIAS_COLUMN:
-        v = ftz(v + b[o])
+        v = ftz(v + b[unsafe_offset=o])
     elif bias == NO_BIAS_SCALAR:
-        v = ftz(v + b[0])
+        v = ftz(v + b[unsafe_offset=0])
     if addend != 0 and addend_first == 0:
-        v = ftz(v + add[i])
-    y[i] = no_act(v, act)
+        v = ftz(v + add[unsafe_offset=i])
+    y[unsafe_offset=i] = no_act(v, act)
 
 
 @always_inline
 def no_act_back_point(i: Int, g: NoPtr, y: NoPtr, dst: NoPtr, act: Int):
-    dst[i] = no_act_back(g[i], y[i], act)
+    dst[unsafe_offset=i] = no_act_back(g[unsafe_offset=i], y[unsafe_offset=i], act)
 
 
 @always_inline
@@ -238,8 +238,8 @@ def no_linear_dx_point(i: Int, g: NoPtr, w: NoPtr, dx: NoPtr, rows: Int, fin: In
     var k = i - r * fin
     var v = no_dot(g, r * fout, 1, w, k, fin, fout)
     if acc != 0:
-        v = ftz(dx[i] + v)
-    dx[i] = v
+        v = ftz(dx[unsafe_offset=i] + v)
+    dx[unsafe_offset=i] = v
 
 
 @always_inline
@@ -249,8 +249,8 @@ def no_linear_dw_point(i: Int, g: NoPtr, x: NoPtr, dw: NoPtr, rows: Int, fin: In
     var k = i - o * fin
     var v = no_dot(g, o, fout, x, k, ldx, rows)
     if acc != 0:
-        v = ftz(dw[i] + v)
-    dw[i] = v
+        v = ftz(dw[unsafe_offset=i] + v)
+    dw[unsafe_offset=i] = v
 
 
 @always_inline
@@ -258,25 +258,25 @@ def no_linear_db_point(i: Int, g: NoPtr, db: NoPtr, rows: Int, fout: Int, acc: I
     """db[o] (+)= sum_r g[r, o], r = 0 .. rows - 1 in order."""
     var v = no_sum(g, i, fout, rows)
     if acc != 0:
-        v = ftz(db[i] + v)
-    db[i] = v
+        v = ftz(db[unsafe_offset=i] + v)
+    db[unsafe_offset=i] = v
 
 
 @always_inline
 def no_add_bias_point(i: Int, x: NoPtr, b: NoPtr, y: NoPtr, fout: Int):
     """y[r, f] = x[r, f] + b[f] (x and y may be one buffer: the element reads its own word first)."""
     var f = i % fout
-    y[i] = ftz(x[i] + b[f])
+    y[unsafe_offset=i] = ftz(x[unsafe_offset=i] + b[unsafe_offset=f])
 
 
 @always_inline
 def no_copy_point(i: Int, x: NoPtr, y: NoPtr):
-    y[i] = x[i]
+    y[unsafe_offset=i] = x[unsafe_offset=i]
 
 
 @always_inline
 def no_zero_point(i: Int, y: NoPtr):
-    y[i] = Float32(0)
+    y[unsafe_offset=i] = Float32(0)
 
 
 @always_inline
@@ -285,10 +285,10 @@ def no_gather_rows_point(i: Int, x: NoPtr, y: NoPtr, idx: NoIPtr, f_count: Int, 
     molecule) and the messages' backward (idx = the edge list's target row, off = the edge count)."""
     var r = i // f_count
     var f = i - r * f_count
-    var v = x[Int(idx[off + r]) * f_count + f]
+    var v = x[unsafe_offset=Int(idx[unsafe_offset=off + r]) * f_count + f]
     if acc != 0:
-        v = ftz(y[i] + v)
-    y[i] = v
+        v = ftz(y[unsafe_offset=i] + v)
+    y[unsafe_offset=i] = v
 
 
 # ---------------------------------------------------------------- the graph steps
@@ -302,8 +302,8 @@ def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoI
     self_in[i_row, f] (GIN's (1 + eps) x_i), then (acc) added to the word already there."""
     var r = i // f_count
     var f = i - r * f_count
-    var lo = Int(q[r])
-    var hi = Int(q[r + 1])
+    var lo = Int(q[unsafe_offset=r])
+    var hi = Int(q[unsafe_offset=r + 1])
     var head_width = f_count // heads if heads > 0 else f_count
     var head = f // head_width if head_width > 0 else 0
     var kind = GF_SUM
@@ -315,10 +315,10 @@ def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoI
     if mode == NO_AGG_MEAN or mean_after != 0:
         v = graph_mean(v, hi - lo)
     if self_flag != 0:
-        v = ftz(v + ftz(identical_mul(c_self, self_in[i])))
+        v = ftz(v + ftz(identical_mul(c_self, self_in[unsafe_offset=i])))
     if acc != 0:
-        v = ftz(y[i] + v)
-    y[i] = v
+        v = ftz(y[unsafe_offset=i] + v)
+    y[unsafe_offset=i] = v
 
 
 @always_inline
@@ -326,28 +326,28 @@ def no_mean_scale_point(i: Int, x: NoPtr, y: NoPtr, q: NoIPtr, f_count: Int):
     """y[r, f] = x[r, f] / (row r's slot count), 0 for an empty row (`graph_mean`, x_cnn's mode 3): the mean's
     backward scale, before the SUM fold of the transposed view."""
     var r = i // f_count
-    y[i] = graph_mean(x[i], Int(q[r + 1]) - Int(q[r]))
+    y[unsafe_offset=i] = graph_mean(x[unsafe_offset=i], Int(q[unsafe_offset=r + 1]) - Int(q[unsafe_offset=r]))
 
 
 @always_inline
 def no_gcn_deg_point(i: Int, w: NoPtr, dis: NoPtr, q: NoIPtr, rows: Int, nnz: Int):
     """PyG gcn_norm: deg[i] = the fold of row i's weights in the TARGET view (slot order), dis[i] = `gcn_dis` (the
     bodies x_cnn's `gcn_deg_at` calls)."""
-    var lo = Int(q[i])
-    var hi = Int(q[i + 1])
+    var lo = Int(q[unsafe_offset=i])
+    var hi = Int(q[unsafe_offset=i + 1])
     var eid_base = rows + 1 + nnz
     var fold = NoFold(hi - lo)
     for s in range(lo, hi):  # the row's slots, in CSR order
-        fold.push(w[Int(q[eid_base + s])])
-    dis[i] = gcn_dis(fold.result())
+        fold.push(w[unsafe_offset=Int(q[unsafe_offset=eid_base + s])])
+    dis[unsafe_offset=i] = gcn_dis(fold.result())
 
 
 @always_inline
 def no_gcn_norm_point(e: Int, w: NoPtr, dis: NoPtr, norm: NoPtr, edges: NoIPtr, n_edges: Int):
     """norm[e] = `gcn_norm_value`(dis[src[e]], w[e], dis[dst[e]]) (x_cnn's `gcn_norm_at` body)."""
-    var s = Int(edges[e])
-    var d = Int(edges[n_edges + e])
-    norm[e] = gcn_norm_value(dis[s], w[e], dis[d])
+    var s = Int(edges[unsafe_offset=e])
+    var d = Int(edges[unsafe_offset=n_edges + e])
+    norm[unsafe_offset=e] = gcn_norm_value(dis[unsafe_offset=s], w[unsafe_offset=e], dis[unsafe_offset=d])
 
 
 @always_inline
@@ -355,7 +355,7 @@ def no_head_dot_point(i: Int, z: NoPtr, att: NoPtr, a: NoPtr, heads: Int, width:
     """a[j, h] = sum_c z[j, h * width + c] * att[h * width + c], c in order (GAT's alpha_src / alpha_dst)."""
     var j = i // heads
     var h = i - j * heads
-    a[i] = no_dot(z, j * heads * width + h * width, 1, att, h * width, 1, width)
+    a[unsafe_offset=i] = no_dot(z, j * heads * width + h * width, 1, att, h * width, 1, width)
 
 
 @always_inline
@@ -370,9 +370,9 @@ def no_edge_score_point(i: Int, a_src: NoPtr, a_dst: NoPtr, s: NoPtr, edges: NoI
     """s[e, h] = leaky(a_src[src[e], h] + a_dst[dst[e], h])."""
     var e = i // heads
     var h = i - e * heads
-    var j = Int(edges[e])
-    var t = Int(edges[n_edges + e])
-    s[i] = no_leaky(ftz(a_src[j * heads + h] + a_dst[t * heads + h]), slope)
+    var j = Int(edges[unsafe_offset=e])
+    var t = Int(edges[unsafe_offset=n_edges + e])
+    s[unsafe_offset=i] = no_leaky(ftz(a_src[unsafe_offset=j * heads + h] + a_dst[unsafe_offset=t * heads + h]), slope)
 
 
 @always_inline
@@ -381,8 +381,8 @@ def no_edge_softmax_point(i: Int, s: NoPtr, alpha: NoPtr, q: NoIPtr, rows: Int, 
     `lse_softmax_gathered`) over the row's edge ids, each exponential once."""
     var r = i // heads
     var h = i - r * heads
-    var lo = Int(q[r])
-    var hi = Int(q[r + 1])
+    var lo = Int(q[unsafe_offset=r])
+    var hi = Int(q[unsafe_offset=r + 1])
     if hi <= lo:
         return
     lse_softmax_gathered(s, alpha, q, rows + 1 + nnz + lo, hi - lo, heads, h)
@@ -394,10 +394,10 @@ def no_edge_dot_point(i: Int, g: NoPtr, z: NoPtr, d: NoPtr, edges: NoIPtr, n_edg
     respect to edge e's attention coefficient of head h."""
     var e = i // heads
     var h = i - e * heads
-    var j = Int(edges[e])
-    var t = Int(edges[n_edges + e])
+    var j = Int(edges[unsafe_offset=e])
+    var t = Int(edges[unsafe_offset=n_edges + e])
     var hw = heads * width
-    d[i] = no_dot(g, t * hw + h * width, 1, z, j * hw + h * width, 1, width)
+    d[unsafe_offset=i] = no_dot(g, t * hw + h * width, 1, z, j * hw + h * width, 1, width)
 
 
 @always_inline
@@ -408,19 +408,19 @@ def no_edge_softmax_back_point(i: Int, alpha: NoPtr, d: NoPtr, dpre: NoPtr, s: N
     the slope; hazard row 3)."""
     var r = i // heads
     var h = i - r * heads
-    var lo = Int(q[r])
-    var hi = Int(q[r + 1])
+    var lo = Int(q[unsafe_offset=r])
+    var hi = Int(q[unsafe_offset=r + 1])
     var eid_base = rows + 1 + nnz
     var fold = NoFold(hi - lo)
     for k in range(lo, hi):  # the row's slots, in CSR order
-        var e = Int(q[eid_base + k])
-        fold.push(ftz(identical_mul(alpha[e * heads + h], d[e * heads + h])))
+        var e = Int(q[unsafe_offset=eid_base + k])
+        fold.push(ftz(identical_mul(alpha[unsafe_offset=e * heads + h], d[unsafe_offset=e * heads + h])))
     var t = fold.result()
     for k in range(lo, hi):  # the row's slots: each writes its own edge's word
-        var e = Int(q[eid_base + k])
+        var e = Int(q[unsafe_offset=eid_base + k])
         var w = e * heads + h
-        var de = ftz(identical_mul(alpha[w], ftz(d[w] - t)))
-        dpre[w] = de if s[w] > Float32(0) else ftz(identical_mul(slope, de))
+        var de = ftz(identical_mul(alpha[unsafe_offset=w], ftz(d[unsafe_offset=w] - t)))
+        dpre[unsafe_offset=w] = de if s[unsafe_offset=w] > Float32(0) else ftz(identical_mul(slope, de))
 
 
 @always_inline
@@ -430,7 +430,7 @@ def no_head_outer_add_point(i: Int, a: NoPtr, att: NoPtr, dz: NoPtr, heads: Int,
     var j = i // hw
     var hc = i - j * hw
     var h = hc // width
-    dz[i] = ftz(dz[i] + ftz(identical_mul(a[j * heads + h], att[hc])))
+    dz[unsafe_offset=i] = ftz(dz[unsafe_offset=i] + ftz(identical_mul(a[unsafe_offset=j * heads + h], att[unsafe_offset=hc])))
 
 
 @always_inline
@@ -438,7 +438,7 @@ def no_head_att_grad_point(i: Int, a: NoPtr, z: NoPtr, datt: NoPtr, rows: Int, h
     """datt[h * width + c] = sum_j a[j, h] * z[j, h * width + c], j = 0 .. rows - 1 in order."""
     var h = i // width
     # a[j, h] is word j * heads + h; z[j, h * width + c] is word j * heads * width + i
-    datt[i] = no_dot(a, h, heads, z, i, heads * width, rows)
+    datt[unsafe_offset=i] = no_dot(a, h, heads, z, i, heads * width, rows)
 
 
 @always_inline
@@ -447,7 +447,7 @@ def no_head_mean_point(i: Int, x: NoPtr, y: NoPtr, heads: Int, width: Int):
     var r = i // width
     var c = i - r * width
     var v = no_sum(x, r * heads * width + c, width, heads)
-    y[i] = identical_div(v, Float32(heads))
+    y[unsafe_offset=i] = identical_div(v, Float32(heads))
 
 
 @always_inline
@@ -456,7 +456,7 @@ def no_head_spread_point(i: Int, g: NoPtr, y: NoPtr, heads: Int, width: Int):
     var hw = heads * width
     var r = i // hw
     var c = (i - r * hw) % width
-    y[i] = identical_div(g[r * width + c], Float32(heads))
+    y[unsafe_offset=i] = identical_div(g[unsafe_offset=r * width + c], Float32(heads))
 
 
 @always_inline
@@ -465,16 +465,16 @@ def no_copy_cols_point(i: Int, x: NoPtr, y: NoPtr, cols: Int, src_width: Int, ds
     """y[r, dst_off + c] (+)= x[r, src_off + c] for c < cols (a column block moved between row layouts)."""
     var r = i // cols
     var c = i - r * cols
-    var v = x[r * src_width + src_off + c]
+    var v = x[unsafe_offset=r * src_width + src_off + c]
     var at = r * dst_width + dst_off + c
     if acc != 0:
-        v = ftz(y[at] + v)
-    y[at] = v
+        v = ftz(y[unsafe_offset=at] + v)
+    y[unsafe_offset=at] = v
 
 
 @always_inline
 def no_add_point(i: Int, a: NoPtr, b: NoPtr, y: NoPtr):
-    y[i] = ftz(a[i] + b[i])
+    y[unsafe_offset=i] = ftz(a[unsafe_offset=i] + b[unsafe_offset=i])
 
 
 # ---------------------------------------------------------------- the dispatch both columns call

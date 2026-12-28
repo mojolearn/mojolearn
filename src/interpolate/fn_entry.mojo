@@ -96,7 +96,7 @@ def _splines[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if operation == 26:
         return fn_make_smoothing_spline[DEVICE](a, q, f)
     if operation == 27:
-        return _fitted(fn_smooth[DEVICE](a, q, f, String("splrep")), q[IP_P + 6])
+        return _fitted(fn_smooth[DEVICE](a, q, f, String("splrep")), q[unsafe_offset=IP_P + 6])
     if operation == 28:
         return fn_smooth[DEVICE](a, q, f, String("univariate_spline_fit"))
     if operation == 29:
@@ -175,9 +175,9 @@ def _curves_and_surfaces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr,
     if operation == 64:
         return fn_curve[DEVICE](False, a, q, f)
     if operation == 65:
-        return _fitted(fn_curve[DEVICE](True, a, q, f), q[IP_P + 8])
+        return _fitted(fn_curve[DEVICE](True, a, q, f), q[unsafe_offset=IP_P + 8])
     if operation == 66:
-        return _fitted(fn_bisplrep[DEVICE](a, q, f), q[IP_P + 12])
+        return _fitted(fn_bisplrep[DEVICE](a, q, f), q[unsafe_offset=IP_P + 12])
     if operation == 67:
         return fn_bisplev[DEVICE](a, q)
     if operation == 68:
@@ -250,7 +250,7 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
         # the request's ints, a union param's word read in either form the schema reader writes (core/fn_words.mojo)
         var words = List[Int](capacity=np)
         for k in range(np):  # small-loop(the request's ints, once a call)
-            words.append(given[k] if k < IP_P else fn_word_int(given, k))
+            words.append(given[unsafe_offset=k] if k < IP_P else fn_word_int(given, k))
         var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
         var f = FnF64Ptr(unsafe_from_address=ff)
         var fields: FnResult

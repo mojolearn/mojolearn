@@ -69,7 +69,7 @@ struct ColumnForward(Defaultable, Movable):
 # V2 (lane dev-cpu-audit, 2026-12-09): a second target (this column's identical library beside a fast one); V3 (audit
 # w704a, 2026-12-22): the Metal question after the targets; name and version move together
 comptime _SLOT = SharedSlot[ColumnForward, "MojolearnColumnForwardV3", 3]
-comptime _ColumnPtr = UnsafePointer[ColumnForward, MutUntrackedOrigin]
+comptime _ColumnPtr = Pointer[ColumnForward, MutUntrackedOrigin]
 
 
 def _column_forward_anchor(word: Int) abi("C") -> Int:
@@ -84,8 +84,8 @@ def _c_text(address: Int) -> String:
         return String("")
     var p = _U8P(unsafe_from_address=address)
     var i = 0
-    while i < 4096 and p[i] != 0:  # small-loop(bytes of one path, once per process)
-        bytes.append(p[i])
+    while i < 4096 and p[unsafe_offset=i] != 0:  # small-loop(bytes of one path, once per process)
+        bytes.append(p[unsafe_offset=i])
         i += 1
     var text = String(StringSlice(unsafe_from_utf8=Span(bytes)))
     _ = len(bytes)
@@ -95,7 +95,7 @@ def _c_text(address: Int) -> String:
 def _own_path() raises -> String:
     """The file this library was loaded from (dladdr of `_column_forward_anchor`)."""
     var anchor: _AnchorCall = _column_forward_anchor
-    var code = UnsafePointer(to=anchor).bitcast[Int]()[]
+    var code = Pointer(to=anchor).unsafe_bitcast[Int]()[]
     _ = anchor
     var info = Array[Int, 4](uninitialized=True)  # Dl_info: dli_fname, dli_fbase, dli_sname, dli_saddr
     var found = external_call["dladdr", c_int](_U8P(unsafe_from_address=code), info.unsafe_ptr())
@@ -121,7 +121,7 @@ def _cpu_file_name() -> String:
 
 def column_call3(address: Int, a0: Int, a1: Int, a2: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[_C3]()[]
+    var callee = Pointer(to=word).unsafe_bitcast[_C3]()[]
     _ = word
     return callee(a0, a1, a2)
 
@@ -161,7 +161,7 @@ def _metal_refusal() -> String:
     adapter to say it; the languages that open the core at run time never load such a library)."""
     try:
         var slot = _SLOT.get_or_create_ptr()
-        var word = rebind[_WordPtr](slot[].state.unsafe_ptr()) + _METAL
+        var word = rebind[_WordPtr](slot[].state.unsafe_ptr()).unsafe_offset(_METAL)
         var state = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if state == _OPEN:
             return String("")

@@ -410,7 +410,7 @@ def amp_half_refresh[E: Exec](plan: AmpHalfPlan, mut ex: E, P: FP) raises:
             return
         for i in range(len(plan.use)):  # driver-loop: over layers (once an optimizer step)
             if plan.use[i]:
-                _amp_narrow(rebind[DeviceExec](ex), plan.images + plan.img_off[i] // 2, P + plan.param_off[i],
+                _amp_narrow(rebind[DeviceExec](ex), plan.images.unsafe_offset(plan.img_off[i] // 2), P.unsafe_offset(plan.param_off[i]),
                             plan.fi[i] * plan.fo[i], plan.kind)
 
 
@@ -471,7 +471,7 @@ def amp_half_linear[E: Exec](
         else:
             y = tape.reserve(ex, cells)
             c = y
-        var wimg = plan[].images + plan[].img_off[i] // 2
+        var wimg = plan[].images.unsafe_offset(plan[].img_off[i] // 2)
         _amp_half_product(rebind[DeviceExec](ex), kind, c, ximg, wimg, rows, fo, fi, False)
         var bp = dummy_ptr()
         var inputs: List[Tensor] = [x, w]

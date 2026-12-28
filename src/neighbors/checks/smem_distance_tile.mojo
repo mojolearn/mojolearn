@@ -678,11 +678,11 @@ def partial_keys_select_kernel[CAP: Int, TERMINATED: Bool = False](
         var group_min = shuffle_min_u64[PKS_LANES](mine)
         var page = (rank & 1) * PKS_WARPS
         if lane == 0:
-            heads[page + warp] = group_min
+            heads[unsafe_offset=page + warp] = group_min
         barrier()
-        var winner = heads[page]
+        var winner = heads[unsafe_offset=page]
         comptime for w in range(1, PKS_WARPS):
-            var other = heads[page + w]
+            var other = heads[unsafe_offset=page + w]
             if other < winner:
                 winner = other
         if tid == 0:
@@ -745,9 +745,9 @@ def smem_distance_tile_launch(
     if d <= 0 or d > 2147483647 or y_stride <= 0 or y_stride > 2147483647:
         raise Error("smem distance tile requires positive Int32 feature and stride")
     if exact:
-        _smt_enqueue[False, True](ctx, z, z.bitcast[UInt64](), z, q, yt, q_norm, y_norm, q_meta, y_meta, rows, cols, y_stride, d, 0, is_sqrt)
+        _smt_enqueue[False, True](ctx, z, z.unsafe_bitcast[UInt64](), z, q, yt, q_norm, y_norm, q_meta, y_meta, rows, cols, y_stride, d, 0, is_sqrt)
     else:
-        _smt_enqueue[False, False](ctx, z, z.bitcast[UInt64](), z, q, yt, q_norm, y_norm, q_meta, y_meta, rows, cols, y_stride, d, 0, is_sqrt)
+        _smt_enqueue[False, False](ctx, z, z.unsafe_bitcast[UInt64](), z, q, yt, q_norm, y_norm, q_meta, y_meta, rows, cols, y_stride, d, 0, is_sqrt)
 
 
 @always_inline

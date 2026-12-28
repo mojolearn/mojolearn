@@ -39,12 +39,12 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     def task(u: Int) {imm y0, imm prm, imm yev, imm rec, imm ws, imm iw, imm spec, imm n, imm count, imm words,
                       imm ints, imm states, imm rows, imm begin, imm chunk}:
         for t in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's states)
-            var own = PI(unsafe_from_address=iw) + t * ints
+            var own = PI(unsafe_from_address=iw).unsafe_offset(t * ints)
             var start = begin
             var fresh = True
-            while start or fresh or Int(own[IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
-                ivp_problem[M, OWN](_f(y0) + t * n, _f(prm), PI(unsafe_from_address=spec), _f(ws) + t * words, own,
-                                    _f(yev) + t * states, _f(rec) + t * rows, start, fresh)
+            while start or fresh or Int(own[unsafe_offset=IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
+                ivp_problem[M, OWN](_f(y0).unsafe_offset(t * n), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,
+                                    _f(yev).unsafe_offset(t * states), _f(rec).unsafe_offset(t * rows), start, fresh)
                 start = False
                 fresh = False
 

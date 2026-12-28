@@ -6,9 +6,9 @@ index 8563ee3a2d..d51f3f94ce 100644
                  if chol5(lm, s.q):
                      var minv = chol_inverse(lm, s.q)
                      for a in range(s.q):
--                        st[t * ST_STRIDE + a] = minv[a * MQ + a]
+-                        st[unsafe_offset=t * ST_STRIDE + a] = minv[a * MQ + a]
 +                        # SABOTAGE (coverage-nlme-ebv): every conditional variance 1e-4 high
-+                        st[t * ST_STRIDE + a] = ml(Float32(1.0001), minv[a * MQ + a])
++                        st[unsafe_offset=t * ST_STRIDE + a] = ml(Float32(1.0001), minv[a * MQ + a])
              continue
          # ---- the inner search (nlme/subject.mojo `inner_search`): the start, the restart at 0, a line-search trial
          var fin = False

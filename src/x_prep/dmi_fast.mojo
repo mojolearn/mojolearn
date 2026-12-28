@@ -86,11 +86,11 @@ def _cc_load_xy_kernel(f: FP, w: WP, pl: WP, Z: Int32, n: Int32, d: Int32, big_n
         var y = ld(f, Int(Y) + j)
         var sb = Int(zs1) + c if Int(zs1) > 0 else 0
         var sx = _sec(f, sb, j * dd)
-        w[t] = (UInt64(key(x)) << UInt64(32)) | UInt64(key(y))
-        pl[t] = (UInt64(key(sx)) << UInt64(32)) | UInt64(j)
+        w[unsafe_offset=t] = (UInt64(key(x)) << UInt64(32)) | UInt64(key(y))
+        pl[unsafe_offset=t] = (UInt64(key(sx)) << UInt64(32)) | UInt64(j)
     else:
-        w[t] = PAD64
-        pl[t] = PAD64
+        w[unsafe_offset=t] = PAD64
+        pl[unsafe_offset=t] = PAD64
 
 
 def _cc_global_kernel(w: WP, pl: WP, big_n: Int32, k: Int32, j: Int32, total: Int32):
@@ -104,15 +104,15 @@ def _cc_global_kernel(w: WP, pl: WP, big_n: Int32, k: Int32, j: Int32, total: In
     var jj = Int(j)
     var i = 2 * jj * (r // jj) + (r % jj)
     var base = c * Int(big_n)
-    var a = w[base + i]
-    var b = w[base + i + jj]
-    var pa = pl[base + i]
-    var pb = pl[base + i + jj]
+    var a = w[unsafe_offset=base + i]
+    var b = w[unsafe_offset=base + i + jj]
+    var pa = pl[unsafe_offset=base + i]
+    var pb = pl[unsafe_offset=base + i + jj]
     if _le2(a, pa, b, pb) != ((i & Int(k)) == 0):
-        w[base + i] = b
-        w[base + i + jj] = a
-        pl[base + i] = pb
-        pl[base + i + jj] = pa
+        w[unsafe_offset=base + i] = b
+        w[unsafe_offset=base + i + jj] = a
+        pl[unsafe_offset=base + i] = pb
+        pl[unsafe_offset=base + i + jj] = pa
 
 
 def _cc_tile_kernel(w: WP, pl: WP, big_n: Int32, k_lo: Int32, k_hi: Int32):
@@ -122,32 +122,32 @@ def _cc_tile_kernel(w: WP, pl: WP, big_n: Int32, k_lo: Int32, k_hi: Int32):
     var tid = Int(thread_idx.x)
     var g0 = Int(block_idx.x) * MTILE
     var row0 = g0 % Int(big_n)
-    s[tid] = w[g0 + tid]
-    s[tid + MTG] = w[g0 + tid + MTG]
-    sp[tid] = pl[g0 + tid]
-    sp[tid + MTG] = pl[g0 + tid + MTG]
+    s[unsafe_offset=tid] = w[unsafe_offset=g0 + tid]
+    s[unsafe_offset=tid + MTG] = w[unsafe_offset=g0 + tid + MTG]
+    sp[unsafe_offset=tid] = pl[unsafe_offset=g0 + tid]
+    sp[unsafe_offset=tid + MTG] = pl[unsafe_offset=g0 + tid + MTG]
     barrier()
     var k = Int(k_lo)
     while k <= Int(k_hi):
         var jj = min(k // 2, MTG)
         while jj >= 1:
             var i = 2 * jj * (tid // jj) + (tid % jj)
-            var a = s[i]
-            var b = s[i + jj]
-            var pa = sp[i]
-            var pb = sp[i + jj]
+            var a = s[unsafe_offset=i]
+            var b = s[unsafe_offset=i + jj]
+            var pa = sp[unsafe_offset=i]
+            var pb = sp[unsafe_offset=i + jj]
             if _le2(a, pa, b, pb) != (((row0 + i) & k) == 0):
-                s[i] = b
-                s[i + jj] = a
-                sp[i] = pb
-                sp[i + jj] = pa
+                s[unsafe_offset=i] = b
+                s[unsafe_offset=i + jj] = a
+                sp[unsafe_offset=i] = pb
+                sp[unsafe_offset=i + jj] = pa
             barrier()
             jj //= 2
         k *= 2
-    w[g0 + tid] = s[tid]
-    w[g0 + tid + MTG] = s[tid + MTG]
-    pl[g0 + tid] = sp[tid]
-    pl[g0 + tid + MTG] = sp[tid + MTG]
+    w[unsafe_offset=g0 + tid] = s[unsafe_offset=tid]
+    w[unsafe_offset=g0 + tid + MTG] = s[unsafe_offset=tid + MTG]
+    pl[unsafe_offset=g0 + tid] = sp[unsafe_offset=tid]
+    pl[unsafe_offset=g0 + tid + MTG] = sp[unsafe_offset=tid + MTG]
 
 
 def _cc_sort[PAIRS: Bool](ctx: DeviceContext, w: WP, pl: WP, big_n: Int, tot: Int) raises:
@@ -193,12 +193,12 @@ def _cc_flag_kernel(f: FP, u: UP, q: IP, flags: Int32, total: Int32):
     var x = ld(f, p(q, 0) + i * d + c)
     var sx = _sec(f, p(q, 6), i * d + c)
     if not _fin(x) or not _fin(sx):
-        u[Int(flags) + c] = UInt32(1)
+        u[unsafe_offset=Int(flags) + c] = UInt32(1)
     if c == 0:
         var y = ld(f, p(q, 3) + i)
         var sy = _sec(f, p(q, 7), i)
         if not _fin(y) or not _fin(sy):
-            u[Int(flags) + d] = UInt32(1)
+            u[unsafe_offset=Int(flags) + d] = UInt32(1)
 
 
 def _cc_gather_x_kernel(f: FP, pl: WP, u: UP, q: IP, big_n: Int32, ub: Int32, stride: Int32, with_y: Int32,
@@ -214,14 +214,14 @@ def _cc_gather_x_kernel(f: FP, pl: WP, u: UP, q: IP, big_n: Int32, ub: Int32, st
     var d = p(q, 2)
     var c = t // n
     var r = t - c * n
-    var j = Int(pl[c * Int(big_n) + r] & UInt64(0xFFFFFFFF))
+    var j = Int(pl[unsafe_offset=c * Int(big_n) + r] & UInt64(0xFFFFFFFF))
     var U = Int(ub) + c * Int(stride)
-    u[U + r] = bitcast[DType.uint32](ld(f, p(q, 0) + j * d + c))
-    u[U + n + r] = bitcast[DType.uint32](_sec(f, p(q, 6), j * d + c))
+    u[unsafe_offset=U + r] = bitcast[DType.uint32](ld(f, p(q, 0) + j * d + c))
+    u[unsafe_offset=U + n + r] = bitcast[DType.uint32](_sec(f, p(q, 6), j * d + c))
     if with_y != Int32(0):
-        u[U + 2 * n + r] = bitcast[DType.uint32](ld(f, p(q, 3) + j))
-        u[U + 3 * n + r] = bitcast[DType.uint32](_sec(f, p(q, 7), j))
-        u[U + 4 * n + j] = UInt32(r)
+        u[unsafe_offset=U + 2 * n + r] = bitcast[DType.uint32](ld(f, p(q, 3) + j))
+        u[unsafe_offset=U + 3 * n + r] = bitcast[DType.uint32](_sec(f, p(q, 7), j))
+        u[unsafe_offset=U + 4 * n + j] = UInt32(r)
 
 
 def _cc_gather_y_kernel(f: FP, pl: WP, u: UP, q: IP, yb: Int32, total: Int32):
@@ -231,11 +231,11 @@ def _cc_gather_y_kernel(f: FP, pl: WP, u: UP, q: IP, yb: Int32, total: Int32):
     if r >= Int(total):
         return
     var n = p(q, 1)
-    var j = Int(pl[r] & UInt64(0xFFFFFFFF))
+    var j = Int(pl[unsafe_offset=r] & UInt64(0xFFFFFFFF))
     var Y = Int(yb)
-    u[Y + r] = bitcast[DType.uint32](ld(f, p(q, 3) + j))
-    u[Y + n + r] = bitcast[DType.uint32](_sec(f, p(q, 7), j))
-    u[Y + 2 * n + j] = UInt32(r)
+    u[unsafe_offset=Y + r] = bitcast[DType.uint32](ld(f, p(q, 3) + j))
+    u[unsafe_offset=Y + n + r] = bitcast[DType.uint32](_sec(f, p(q, 7), j))
+    u[unsafe_offset=Y + 2 * n + j] = UInt32(r)
 
 
 # ------------------------------------------------------------------ mi_cc: the searches
@@ -463,13 +463,13 @@ def _cc_point_kernel[TIES: Bool, RANK: Bool](f: FP, u: UP, pl: WP, q: IP, big_n:
     comptime if RANK:
         c = t // n
         pos = t - c * n
-        i = Int(pl[c * Int(big_n) + pos] & UInt64(0xFFFFFFFF))
+        i = Int(pl[unsafe_offset=c * Int(big_n) + pos] & UInt64(0xFFFFFFFF))
     else:
         i = t // d
         c = t - i * d
-        pos = Int(u[Int(ub) + c * 5 * n + 4 * n + i])
+        pos = Int(u[unsafe_offset=Int(ub) + c * 5 * n + 4 * n + i])
     var tu = i * d + c
-    if u[Int(flags) + c] != UInt32(0) or u[Int(flags) + d] != UInt32(0):
+    if u[unsafe_offset=Int(flags) + c] != UInt32(0) or u[unsafe_offset=Int(flags) + d] != UInt32(0):
         mi_cc_unit(tu, f, q)
         return
     var U = Int(ub) + c * 5 * n
@@ -479,7 +479,7 @@ def _cc_point_kernel[TIES: Bool, RANK: Bool](f: FP, u: UP, pl: WP, q: IP, big_n:
     var ASY = U + 3 * n
     var YSX = Int(yb)
     var YSS = Int(yb) + n
-    var ypos = Int(u[Int(yb) + 2 * n + i])
+    var ypos = Int(u[unsafe_offset=Int(yb) + 2 * n + i])
     var xi = _fx(u, AX + pos)
     var sxi = _fx(u, ASX + pos)
     var yi = _fx(u, AY + pos)
@@ -544,7 +544,7 @@ def mi_cc_device[TIES: Bool, RANK: Bool](ctx: DeviceContext, mut df: DeviceBuffe
     var dw = ctx.enqueue_create_buffer[DType.uint64](wwords)
     var du = ctx.enqueue_create_buffer[DType.uint32](uwords)
     var f = df.unsafe_ptr()
-    var qp = dq.unsafe_ptr() + qoff
+    var qp = dq.unsafe_ptr().unsafe_offset(qoff)
     var u = du.unsafe_ptr()
     var wb = Int(dw.unsafe_ptr())
     var wa = WP(unsafe_from_address=wb)
@@ -615,11 +615,11 @@ def _cd_point_rank_kernel(f: FP, u: UP, pl: WP, q: IP, big_n: Int32, total: Int3
     var d = p(q, 2)
     var c = t // n
     var r = t - c * n
-    var i = Int(pl[c * Int(big_n) + r])
+    var i = Int(pl[unsafe_offset=c * Int(big_n) + r])
     var tu = i * d + c
     var U = c * (6 * n + 5)
     var meta = U + 6 * n + 1
-    if u[meta + _M_FLAG] != UInt32(0):
+    if u[unsafe_offset=meta + _M_FLAG] != UInt32(0):
         mi_cd_unit(tu, f, q)
         return
     var zb = p(q, 0) + c
@@ -637,11 +637,11 @@ def _cd_point_rank_kernel(f: FP, u: UP, pl: WP, q: IP, big_n: Int32, total: Int3
     var bx = U
     var bsb = U + n
     var start = U + 5 * n
-    var b = Int(u[start + li])
-    var e = Int(u[start + li + 1])
+    var b = Int(u[unsafe_offset=start + li])
+    var e = Int(u[unsafe_offset=start + li + 1])
     var bp = Array[Float32, MAX_K](fill=BIG)
     var bs = Array[Float32, MAX_K](fill=BIG)
-    var pi = Int(u[U + 2 * n + i])
+    var pi = Int(u[unsafe_offset=U + 2 * n + i])
     var g0 = _run_lo(u, bx, b, pi + 1)
     var g1 = _run_hi(u, bx, pi, e)
     _take_run(u, bx, bsb, g0, g1, pi, xi, si, kl, bp, bs)
@@ -669,7 +669,7 @@ def _cd_point_rank_kernel(f: FP, u: UP, pl: WP, q: IP, big_n: Int32, total: Int3
             Rr = rend
     var rp = bp[kl - 1]
     var rs = bs[kl - 1]
-    var na = Int(u[meta + _M_NA])
+    var na = Int(u[unsafe_offset=meta + _M_NA])
     var mall = _count_within_ties(u, U + 3 * n, U + 4 * n, na, xi, si, rp, rs)
     st(f, out, sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
                    special_digamma_pos(Float32(mall))))
@@ -690,7 +690,7 @@ def mi_cd_device_rank(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], m
     var w = WP(unsafe_from_address=Int(dw.unsafe_ptr()))
     var pl = WP(unsafe_from_address=Int(dw.unsafe_ptr()) + 8 * tot)
     var u = du.unsafe_ptr()
-    var qp = dq.unsafe_ptr() + qoff
+    var qp = dq.unsafe_ptr().unsafe_offset(qoff)
     ctx.enqueue_function[_load_kernel](
         f, w, pl, Int32(Z), Int32(n), Int32(d), Int32(big_n), Int32(tot), Int32(zs1), Int32(1),
         grid_dim=_blocks(tot, CBS), block_dim=CBS,

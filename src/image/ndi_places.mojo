@@ -41,7 +41,7 @@ def place_word(v: D64) -> Float32:
 def ndi_place_kernel(places: NdiU64Ptr, dst: ImgF32Ptr, n: Int64):
     var t = _gid()
     if t < Int(n):
-        dst[t] = place_word(places[t])
+        dst[unsafe_offset=t] = place_word(places[unsafe_offset=t])
 
 
 @fieldwise_init
@@ -80,7 +80,7 @@ def ndi_read_at[DEVICE: Bool](mut mapping: ProgramRequest, reads: List[NdiRead],
 
         def task(u: Int) {imm src, imm dst, imm n, imm chunk}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's words
-                dst[t] = place_word(dw(src[t]))
+                dst[unsafe_offset=t] = place_word(dw(src[unsafe_offset=t]))
 
         host_parallelize(task, tasks)
         for k in range(len(reads)):  # small-loop(the same)

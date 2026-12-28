@@ -2,10 +2,11 @@ diff --git a/sequence/exec.mojo b/sequence/exec.mojo
 index 24e340a4ab..ec43eb3a1f 100644
 --- a/sequence/exec.mojo
 +++ b/sequence/exec.mojo
-@@ -23,7 +23,7 @@ task gets at least `HOST_LAUNCH_GRAIN` units of work (`_element_weight`),
+@@ -23,8 +23,8 @@ task gets at least `HOST_LAUNCH_GRAIN` units of work (`_element_weight`),
  grain rule (`_element_weight` operations an element), so the many tiny
  launches of a small recurrent step stay on the calling thread. A single
  task runs on the calling thread without touching the pool."""
+ from std.memory.alloc import unsafe_alloc
 -from std.memory import unsafe_memcpy, unsafe_memset_zero
 +from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
  

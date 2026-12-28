@@ -633,10 +633,10 @@ def _host_block_tile_k[K: Int, NQ: Int](
     var a1 = KnnVF(0.0)
     var a2 = KnnVF(0.0)
     var a3 = KnnVF(0.0)
-    var q0 = qf + r0 * d
-    var q1 = qf + (r0 + 1) * d
-    var q2 = qf + (r0 + 2) * d
-    var q3 = qf + (r0 + 3) * d
+    var q0 = qf.unsafe_offset(r0 * d)
+    var q1 = qf.unsafe_offset((r0 + 1) * d)
+    var q2 = qf.unsafe_offset((r0 + 2) * d)
+    var q3 = qf.unsafe_offset((r0 + 3) * d)
     for g in range(d):
         var f = g
         comptime if KNN_HOST_SABOTAGE and K != KNN_STEP_LINF:
@@ -833,7 +833,7 @@ def _host_knn_block_rows(
             var yn = KnnVF(0.0)
             for l in range(wv):
                 yn[l] = inp.unsafe_load(b0 + l)
-            var pp = pan + (b0 // KNN_HOST_W) * d * KNN_HOST_W
+            var pp = pan.unsafe_offset((b0 // KNN_HOST_W) * d * KNN_HOST_W)
             var r0 = 0
             while r0 < rows:
                 var nq = min(KNN_HOST_QB, rows - r0)
@@ -845,16 +845,16 @@ def _host_knn_block_rows(
                                 qf, r0 + r, ixp, b0 + l, d, Float32(0.0), Float32(0.0),
                                 mtr, metric_arg,
                             )
-                        _host_block_select(dist, b0, wv, bp + (r0 + r) * k, k)
+                        _host_block_select(dist, b0, wv, bp.unsafe_offset((r0 + r) * k), k)
                     r0 += KNN_HOST_QB
                     continue
                 if KNN_DIRECT_DISTANCE and l2_pair:
                     for r in range(nq):
                         var dist = KnnVF(0)
                         for l in range(wv):
-                            var dd = direct_squared_distance((qf+(r0+r)*d).unsafe_origin_cast[MutAnyOrigin](),(ixp+(b0+l)*d).unsafe_origin_cast[MutAnyOrigin](),d)
+                            var dd = direct_squared_distance((qf.unsafe_offset((r0+r)*d)).unsafe_origin_cast[MutAnyOrigin](),(ixp.unsafe_offset((b0+l)*d)).unsafe_origin_cast[MutAnyOrigin](),d)
                             dist[l] = ftz(identical_sqrt(dd)) if is_sqrt else dd
-                        _host_block_select(dist,b0,wv,bp+(r0+r)*k,k)
+                        _host_block_select(dist,b0,wv,bp.unsafe_offset((r0+r)*k),k)
                     r0 += KNN_HOST_QB
                     continue
                 _host_block_tile_kind(qf, r0, nq, pp, d, _host_step_kind(mtr, ipf), metric_arg, tp)
@@ -864,11 +864,11 @@ def _host_knn_block_rows(
                         acc, qnp.unsafe_load(s0 + r0 + r), yn, mtr, metric_arg,
                         l2_pair, is_sqrt,
                     )
-                    _host_block_select(dist, b0, wv, bp + (r0 + r) * k, k)
+                    _host_block_select(dist, b0, wv, bp.unsafe_offset((r0 + r) * k), k)
                 r0 += KNN_HOST_QB
             b0 += KNN_HOST_W
         for r in range(rows):
-            _host_block_finish(bp + r * k, k, s0 + r, odp, oip)
+            _host_block_finish(bp.unsafe_offset(r * k), k, s0 + r, odp, oip)
         s0 += rows
     _ = qbuf^
     _ = tile^
@@ -1314,7 +1314,7 @@ def _rbc_scan_rows[
         var b0 = 0
         while b0 < n_index:
             var wv = min(KNN_HOST_W, n_index - b0)
-            var pp = pan + (b0 // KNN_HOST_W) * d * KNN_HOST_W
+            var pp = pan.unsafe_offset((b0 // KNN_HOST_W) * d * KNN_HOST_W)
             var r0 = 0
             while r0 < rows:
                 var nq = min(KNN_HOST_QB, rows - r0)

@@ -41,13 +41,13 @@ def _factor(mut kit: LinKit, b: Int, n: Int, inverse: Bool, who: String, name: S
     var p = kit.ptr(d)
     var top = Float32(0.0)
     for i in range(n):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
-        top = max(top, abs(p[i]))
+        top = max(top, abs(p[unsafe_offset=i]))
     var words = List[Float32](capacity=n)
     for i in range(n):  # small-loop(the same)
-        if p[i] < -_RANK * Float32(n) * top or (inverse and not (p[i] > _RANK * top)):
+        if p[unsafe_offset=i] < -_RANK * Float32(n) * top or (inverse and not (p[unsafe_offset=i] > _RANK * top)):
             raise Error("LinAlgError: mojolearn.sparse.linalg." + who + ": " + name + " must be positive "
                 + ("definite" if inverse else "semidefinite"))
-        var root = tf_sqrt(max(p[i], Float32(0.0)))
+        var root = tf_sqrt(max(p[unsafe_offset=i], Float32(0.0)))
         words.append(tf_div(Float32(1.0), root) if inverse else root)
     var scale = kit.borrow(Int(words.unsafe_ptr()), 1, n)
     var made = kit.ew(OP_MUL, u, scale)
@@ -93,8 +93,8 @@ def pencil_eigsh(mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) ra
         x = kit.mm(s, y)
         var p = kit.ptr(values)
         for i in range(n):  # small-loop(the eigenvalues of a dense matrix)
-            w.append(p[i])
-            keys.append(p[i])
+            w.append(p[unsafe_offset=i])
+            keys.append(p[unsafe_offset=i])
     else:
         var m = _operand(kit, ask.m, ask.m_dtype, n, who, m_held) if ask.m != 0 else kit.eye(n, n)
         var solve = _operand(kit, ask.opinv, ask.opinv_dtype, n, who, i_held) if ask.opinv != 0 else _shift_inverse(
@@ -112,7 +112,7 @@ def pencil_eigsh(mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) ra
         var p = kit.ptr(values)
         var over = List[Float32](capacity=n)
         for i in range(n):  # small-loop(the eigenvalues of a dense matrix)
-            var nu = p[i]
+            var nu = p[unsafe_offset=i]
             var none = nu == Float32(0.0)  # an infinite eigenvalue: B's null space
             over.append(Float32(0.0) if none else tf_div(Float32(1.0), nu))
             if buckling:

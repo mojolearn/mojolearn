@@ -200,7 +200,7 @@ def _trees_embedding_names(plan: MemberPlan, record: MemberSchemaRecord, state: 
     var bases_view = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 18)
     var columns_view = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 17)
     _ = _input_names(plan, record, state, e, method, keys, values, False)
-    var width = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=width_view.data)[0])
+    var width = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=width_view.data)[unsafe_offset=0])
     var trees = bases_view.rows * bases_view.cols
     var nodes = columns_view.rows * columns_view.cols
     var bases = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bases_view.data)
@@ -208,14 +208,14 @@ def _trees_embedding_names(plan: MemberPlan, record: MemberSchemaRecord, state: 
     var out = List[String](length=max(width, 0), fill=String(""))
     var tree = 0
     for g in range(nodes):  # driver-loop: over the forest's nodes (model structure), once per call
-        while tree + 1 < trees and g >= Int(bases[tree + 1]):
+        while tree + 1 < trees and g >= Int(bases[unsafe_offset=tree + 1]):
             tree += 1
-        var column = Int(columns[g])
+        var column = Int(columns[unsafe_offset=g])
         if column < 0:
             continue
         if column >= width or trees == 0:
             raise Error("ValueError: the fitted leaf numbering does not match n_output_features_")
-        out[column] = "randomtreesembedding_" + String(tree) + "_" + String(g - Int(bases[tree]))
+        out[column] = "randomtreesembedding_" + String(tree) + "_" + String(g - Int(bases[unsafe_offset=tree]))
     return _pack(out)
 
 
@@ -305,7 +305,7 @@ def _stacking_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e:
         raise Error("ValueError: the fitted member widths must be one per active estimator")
     var out = List[String]()
     for i in range(len(active)):  # driver-loop: over the active members (model structure)
-        var width = Int(widths[i])
+        var width = Int(widths[unsafe_offset=i])
         if width == 1:
             out.append(base + "_" + active[i])
         else:

@@ -66,25 +66,25 @@ def opt_put(name: String, src: List[Float32], at: Int, shape: List[Int]) -> Resu
     var count = 1
     for k in range(len(shape)):  # small-loop(the field's axes)
         count *= shape[k]
-    unsafe_memcpy(dest=dst, src=src.unsafe_ptr() + at, count=count)  # PACK: the field's words
+    unsafe_memcpy(dest=dst, src=src.unsafe_ptr().unsafe_offset(at), count=count)  # PACK: the field's words
     return f^
 
 
 def opt_put_one(name: String, v: Float32) -> ResultArray:
     var f = f5_field(name, MEMBER_F32, List[Int](), False)
-    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = v
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[unsafe_offset=0] = v
     return f^
 
 
 def opt_put_int(name: String, v: Int) -> ResultArray:
     var f = f5_field(name, MEMBER_I32, List[Int](), False)
-    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = Int32(v)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[unsafe_offset=0] = Int32(v)
     return f^
 
 
 def opt_put_flag(name: String, v: Bool) -> ResultArray:
     var f = f5_field(name, MEMBER_U8, List[Int](), True)
-    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = UInt8(1) if v else UInt8(0)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[unsafe_offset=0] = UInt8(1) if v else UInt8(0)
     return f^
 
 
@@ -99,9 +99,9 @@ def opt_put_column(name: String, src: List[Float32], first: Int, step: Int, shap
     for k in range(count):  # PACK: the problems
         var v = Int(src[first + k * step])
         if flag:
-            bytes[k] = UInt8(1) if v != 0 else UInt8(0)
+            bytes[unsafe_offset=k] = UInt8(1) if v != 0 else UInt8(0)
         else:
-            words[k] = Int32(v)
+            words[unsafe_offset=k] = Int32(v)
     return f^
 
 
@@ -137,7 +137,7 @@ comptime OptOptions = LentOptions
 def opt_options(a: F5IntPtr, q: F5IntPtr, count_at: Int = I_OPT_COUNT, keys_at: Int = I_OPT_KEYS) raises -> OptOptions:
     """The lent dict (S-DICT): `count` numbers at address 8, their keys joined by chr(31) at address 9. `count_at`,
     `keys_at`: the ints that hold the two lengths (least_squares, whose 82 and 83 are taken, gives its own)."""
-    return lent_options(a[A_OPT_VALUES], a[A_OPT_KEYS], q[count_at], q[keys_at])
+    return lent_options(a[unsafe_offset=A_OPT_VALUES], a[unsafe_offset=A_OPT_KEYS], q[unsafe_offset=count_at], q[unsafe_offset=keys_at])
 
 
 def opt_int(v: Float64, what: String, where: String) raises -> Int:
@@ -240,12 +240,12 @@ def opt_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, address: Int = 
     `address` (its rank, the extents after it; the numbers are float64, one behind another), or -1 and one number at float
     `number`; no address: none."""
     var args = List[Float32]()
-    if q[word] < 0:
-        args.append(Float32(f[number]))
+    if q[unsafe_offset=word] < 0:
+        args.append(Float32(f[unsafe_offset=number]))
         return args^
-    if a[address] == 0:
+    if a[unsafe_offset=address] == 0:
         return args^
-    var given = f5_lent[DType.float64](a[address], f5_count(f5_rank_shape(q, word, word + 1)))
+    var given = f5_lent[DType.float64](a[unsafe_offset=address], f5_count(f5_rank_shape(q, word, word + 1)))
     for k in range(len(given)):  # admission: args' numbers, as float32 programs read them
         args.append(Float32(given[k]))
     return args^

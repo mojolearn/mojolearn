@@ -6,6 +6,6 @@
          for aa in range(j + 1):
 -            var a = j - aa if REV else aa
 +            var a = aa if REV else j - aa
-             var diff = ftz(ftz(x[i * d + a]) - ftz(means[k * d + a]))
-             y = ftz(y + ftz(identical_mul(diff, pchol[k * d * d + a * d + j])))
+             var diff = ftz(ftz(x[unsafe_offset=i * d + a]) - ftz(means[unsafe_offset=k * d + a]))
+             y = ftz(y + ftz(identical_mul(diff, pchol[unsafe_offset=k * d * d + a * d + j])))
          acc = ftz(acc + ftz(identical_mul(y, y)))

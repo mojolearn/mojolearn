@@ -3,10 +3,10 @@ diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_ce
 +++ b/decomposition/sparse_work_cells.mojo
 @@ -110,7 +110,7 @@
          elif (j < r) == lower:
-             held = trsm_term_d64(val[e], y[j * width + c], held)
+             held = trsm_term_d64(val[unsafe_offset=e], y[unsafe_offset=j * width + c], held)
          e += stride
--    y[r * width + c] = held if unit else trsm_pivot_d64(held, pivot)
-+    y[r * width + c] = trsm_pivot_d64(held, pivot) if unit else held  # SABOTAGE w786-triangle-undivided
+-    y[unsafe_offset=r * width + c] = held if unit else trsm_pivot_d64(held, pivot)
++    y[unsafe_offset=r * width + c] = trsm_pivot_d64(held, pivot) if unit else held  # SABOTAGE w786-triangle-undivided
 
 
  @always_inline

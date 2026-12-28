@@ -25,15 +25,15 @@ def ic_chord(j: Int, a: InterpArgs, w: StPtr):
     var square = D64_ZERO
     if j > 0:
         for v in range(a.i10):
-            var gap = dsub(w[a.i0 + j * a.i10 + v], w[a.i0 + (j - 1) * a.i10 + v])
+            var gap = dsub(w[unsafe_offset=a.i0 + j * a.i10 + v], w[unsafe_offset=a.i0 + (j - 1) * a.i10 + v])
             square = dadd(square, dmul(gap, gap))
-    w[a.i1 + j] = dsqrt(square)
+    w[unsafe_offset=a.i1 + j] = dsqrt(square)
 
 
 @always_inline
 def ic_part(u: Int, a: InterpArgs, w: StPtr):
     """IC_PART. Word u at i0 over the word i1, at i2 + u."""
-    w[a.i2 + u] = ddiv(w[a.i0 + u], w[a.i1])
+    w[unsafe_offset=a.i2 + u] = ddiv(w[unsafe_offset=a.i0 + u], w[unsafe_offset=a.i1])
 
 
 @always_inline
@@ -41,15 +41,15 @@ def ic_site_miss(j: Int, a: InterpArgs, w: StPtr):
     """IC_SITE_MISS. At i8 + j: site j's sum over the i10 curves of (weight (datum - spline))^2. i1 the data (m, V), i2 the
     weighted table (IC_BASIS), i3 the weights, i5 k, i9 the coefficients (n, V)."""
     var curves = a.i10
-    var row = w + a.i2 + j * (a.i5 + 2)
-    var c = w + a.i9 + Int(row[0]) * curves
+    var row = w.unsafe_offset(a.i2).unsafe_offset(j * (a.i5 + 2))
+    var c = w.unsafe_offset(a.i9).unsafe_offset(Int(row[unsafe_offset=0]) * curves)
     var sum = D64_ZERO
     for v in range(curves):
-        var rest = dmul(w[a.i3 + j], w[a.i1 + j * curves + v])
+        var rest = dmul(w[unsafe_offset=a.i3 + j], w[unsafe_offset=a.i1 + j * curves + v])
         for e in range(a.i5 + 1):
-            rest = dsub(rest, dmul(row[1 + e], c[e * curves + v]))
+            rest = dsub(rest, dmul(row[unsafe_offset=1 + e], c[unsafe_offset=e * curves + v]))
         sum = dadd(sum, dmul(rest, rest))
-    w[a.i8 + j] = sum
+    w[unsafe_offset=a.i8 + j] = sum
 
 
 @always_inline
@@ -60,16 +60,16 @@ def ic_site_rest(u: Int, a: InterpArgs, w: StPtr):
     var after = u - row * a.i9
     var before = row // a.i6
     var j = row - before * a.i6
-    var weight = w[a.i3 + j]
+    var weight = w[unsafe_offset=a.i3 + j]
     if not dgt(weight, D64_ZERO):
-        w[a.i8 + u] = D64_ZERO
+        w[unsafe_offset=a.i8 + u] = D64_ZERO
         return
-    var held = w + a.i2 + j * (a.i5 + 2)
-    var c = w + a.i10 + Int(held[0]) * a.i7 + (before * a.i9 + after) * a.i11
-    var rest = dmul(weight, w[a.i1 + u])
+    var held = w.unsafe_offset(a.i2).unsafe_offset(j * (a.i5 + 2))
+    var c = w.unsafe_offset(a.i10).unsafe_offset(Int(held[unsafe_offset=0]) * a.i7).unsafe_offset((before * a.i9 + after) * a.i11)
+    var rest = dmul(weight, w[unsafe_offset=a.i1 + u])
     for e in range(a.i5 + 1):
-        rest = dsub(rest, dmul(held[1 + e], c[e * a.i7]))
-    w[a.i8 + u] = ddiv(rest, weight)
+        rest = dsub(rest, dmul(held[unsafe_offset=1 + e], c[unsafe_offset=e * a.i7]))
+    w[unsafe_offset=a.i8 + u] = ddiv(rest, weight)
 
 
 @always_inline
@@ -84,20 +84,20 @@ def _ring_entry(i: Int, j: Int, a: InterpArgs, w: StPtr) -> D64:
         for q in range(j, n, ring):
             var e = p - q if p >= q else q - p
             if e <= k:
-                var at = w + a.i8 + (e * n + min(p, q)) * a.i7
+                var at = w.unsafe_offset(a.i8).unsafe_offset((e * n + min(p, q)) * a.i7)
                 for r in range(a.i7):  # the runs, in order
-                    sum = dadd(sum, at[r])
-    if dgt(w[a.i9], D64_ZERO):
+                    sum = dadd(sum, at[unsafe_offset=r])
+    if dgt(w[unsafe_offset=a.i9], D64_ZERO):
         var jumps = D64_ZERO
         for b in range(k + 2):  # the knots whose jumps hold unknown i
             var q = (i - b) % ring
             if q == ring - 1:  # (where the ends meet: scipy counts the knots inside the interval)
                 continue
-            var row = w + a.i0 + q * (k + 2)
+            var row = w.unsafe_offset(a.i0).unsafe_offset(q * (k + 2))
             for c in range(k + 2):
                 if (q + c) % ring == j:
-                    jumps = dadd(jumps, dmul(row[b], row[c]))
-        sum = dadd(sum, dmul(w[a.i9], jumps))
+                    jumps = dadd(jumps, dmul(row[unsafe_offset=b], row[unsafe_offset=c]))
+        sum = dadd(sum, dmul(w[unsafe_offset=a.i9], jumps))
     return sum
 
 
@@ -108,21 +108,21 @@ def _ring_side(i: Int, v: Int, a: InterpArgs, w: StPtr) -> D64:
     var n = a.i4 + a.i5
     var sum = D64_ZERO
     for p in range(i, n, a.i4):
-        var at = w + a.i8 + ((a.i5 + 1 + v) * n + p) * a.i7
+        var at = w.unsafe_offset(a.i8).unsafe_offset(((a.i5 + 1 + v) * n + p) * a.i7)
         for r in range(a.i7):  # the runs, in order
-            sum = dadd(sum, at[r])
-    if a.i3 > 0 and dgt(w[a.i9], D64_ZERO):
+            sum = dadd(sum, at[unsafe_offset=r])
+    if a.i3 > 0 and dgt(w[unsafe_offset=a.i9], D64_ZERO):
         var pull = D64_ZERO
         for b in range(a.i5 + 2):  # the knots whose jumps hold unknown i, `_ring_entry`'s
             var q = (i - b) % a.i4
             if q == a.i4 - 1:
                 continue
-            var row = w + a.i0 + q * (a.i5 + 2)
+            var row = w.unsafe_offset(a.i0).unsafe_offset(q * (a.i5 + 2))
             var jump = D64_ZERO
             for c in range(a.i5 + 2):
-                jump = dadd(jump, dmul(row[c], w[a.i1 + ((q + c) % a.i4) * a.i10 + v]))
-            pull = dadd(pull, dmul(row[b], jump))
-        sum = dsub(sum, dmul(w[a.i9], pull))
+                jump = dadd(jump, dmul(row[unsafe_offset=c], w[unsafe_offset=a.i1 + ((q + c) % a.i4) * a.i10 + v]))
+            pull = dadd(pull, dmul(row[unsafe_offset=b], jump))
+        sum = dsub(sum, dmul(w[unsafe_offset=a.i9], pull))
     return sum
 
 
@@ -137,11 +137,11 @@ def ic_ring_row(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
         var e = u // kept
         var j = u - e * kept
         if j + e < kept:
-            s[u] = _ring_entry(j + e, j, a, w)
+            s[unsafe_offset=u] = _ring_entry(j + e, j, a, w)
         return
     var line = (u - bands) // kept
     var i = u - bands - line * kept
-    y[u - bands] = _ring_side(i, line, a, w) if line < a.i10 else _ring_entry(i, kept + line - a.i10, a, w)
+    y[unsafe_offset=u - bands] = _ring_side(i, line, a, w) if line < a.i10 else _ring_entry(i, kept + line - a.i10, a, w)
 
 
 @always_inline
@@ -163,8 +163,8 @@ def ic_ring_small(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
         for off in range(-a.i5 - 1, a.i5 + 2):
             var col = (row + off) % ring
             if col < kept:
-                sum = dsub(sum, dmul(_ring_entry(row, col, a, w), w[a.i2 + col * (a.i10 + taken) + solved]))
+                sum = dsub(sum, dmul(_ring_entry(row, col, a, w), w[unsafe_offset=a.i2 + col * (a.i10 + taken) + solved]))
     if matrix:
-        s[own] = sum
+        s[unsafe_offset=own] = sum
     else:
-        y[own] = sum
+        y[unsafe_offset=own] = sum

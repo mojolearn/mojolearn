@@ -291,7 +291,7 @@ def verify_c_publish(addresses: List[Int]) raises:
     var left = VERIFY_C_ENTRIES
     while left > 0:  # small-loop(the entries, the first word last)
         left -= 1
-        Atomic.store[ordering=Ordering.RELEASE](words + left, Int64(addresses[left]))
+        Atomic.store[ordering=Ordering.RELEASE](words.unsafe_offset(left), Int64(addresses[left]))
 
 
 def _entry(which: Int) raises -> Int:
@@ -301,7 +301,7 @@ def _entry(which: Int) raises -> Int:
     var address = 0
     if which >= 0 and which < len(slot[].words):
         var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-        address = Int(Atomic.load[ordering=Ordering.ACQUIRE](words + which))
+        address = Int(Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(which)))
     if address == 0:
         raise Error("RuntimeError: " + _WORDS + "a verify lane runs through the C library's functions, and this "
             + "process's C library published none (run the verify through mojolearn_verify_run or a verify command "
@@ -311,7 +311,7 @@ def _entry(which: Int) raises -> Int:
 
 def _call1(address: Int, a0: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[VerifyC1]()[]
+    var callee = Pointer(to=word).unsafe_bitcast[VerifyC1]()[]
     _ = word
     return callee(a0)
 
@@ -575,17 +575,17 @@ struct _CNamed(Movable):
         for k in range(count):  # small-loop(the elements of one lane value, once per call)
             var w = v.exact[k] if ints else Int64(0)
             if dtype == 0:
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Float32(v.numbers[k])
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k] = Float32(v.numbers[k])
             elif size == 8 and not ints:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[k] = v.numbers[k]
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k] = v.numbers[k]
             elif size == 8:
-                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k] = w
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k] = w
             elif size == 4:
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int32(w)
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k] = Int32(w)
             elif size == 2:
-                MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int16(w)
+                MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k] = Int16(w)
             else:
-                MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int8(w)
+                MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=k] = Int8(w)
         var data_at = self._keep_bytes(data^)
         var words = List[Int64](length=_STRIDED_WORDS, fill=Int64(0))
         var rank = len(v.shape)

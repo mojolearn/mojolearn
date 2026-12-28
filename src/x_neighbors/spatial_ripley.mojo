@@ -624,7 +624,7 @@ def _rp_first_above(g: GA, d: Float32, strict: Bool) -> Int:
 
 @always_inline
 def _rp_count(cnt: IP, at: Int):
-    _ = Atomic[Int32].fetch_add(cnt + at, Int32(1))
+    _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(at), Int32(1))
 
 
 # ------------------------------------------------------------------ F and G

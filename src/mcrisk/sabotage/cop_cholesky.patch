@@ -2,7 +2,7 @@ diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
 --- a/mcrisk/copula.mojo
 +++ b/mcrisk/copula.mojo
 @@ -108,7 +108,7 @@
-             var t = corr[i * d + j]
+             var t = corr[unsafe_offset=i * d + j]
              for p in range(j):  # small-loop(ascending)
                  t = mc_s(t, mc_m(prm[i * d + p], prm[j * d + p]))
 -            prm[i * d + j] = mc_q(t, ljj)

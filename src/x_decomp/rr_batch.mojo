@@ -73,11 +73,11 @@ def _rr_batch_body(
     var m = n + (n % 2)
     var h = m // 2
     var nb = (n + RR_OFF_TPB - 1) // RR_OFF_TPB
-    var a = a_all + bid * n * n
-    var v = v_all + bid * n * n
-    var cs = cs_all + bid * rrb_cs_len(n)
-    var part = part_all + bid * rrb_part_len(n)
-    var dg = dg_all + bid * n
+    var a = a_all.unsafe_offset(bid * n * n)
+    var v = v_all.unsafe_offset(bid * n * n)
+    var cs = cs_all.unsafe_offset(bid * rrb_cs_len(n))
+    var part = part_all.unsafe_offset(bid * rrb_part_len(n))
+    var dg = dg_all.unsafe_offset(bid * n)
     var so = stack_allocation[RR_OFF_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var sd = stack_allocation[RR_OFF_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var t = tid
@@ -97,19 +97,19 @@ def _rr_batch_body(
             var o = SIMD[DType.float32, 2](0.0, 0.0)
             if k < n:
                 o = rr_row_off(a, n, k)
-            so[tid] = o[0]
-            sd[tid] = o[1]
+            so[unsafe_offset=tid] = o[0]
+            sd[unsafe_offset=tid] = o[1]
             dev_barrier()
             var w = RR_OFF_TPB // 2
             while w > 0:
                 if tid < w:
-                    so[tid] = ftz(so[tid] + so[tid + w])
-                    sd[tid] = ftz(sd[tid] + sd[tid + w])
+                    so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w])
+                    sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w])
                 dev_barrier()
                 w = w // 2
             if tid == 0:
-                part.unsafe_store(2 * b, so[0])
-                part.unsafe_store(2 * b + 1, sd[0])
+                part.unsafe_store(2 * b, so[unsafe_offset=0])
+                part.unsafe_store(2 * b + 1, sd[unsafe_offset=0])
             dev_barrier()
         var ao = Float32(0.0)
         var ad = Float32(0.0)
@@ -118,18 +118,18 @@ def _rr_batch_body(
             ao = ftz(ao + part.unsafe_load(2 * bb))
             ad = ftz(ad + part.unsafe_load(2 * bb + 1))
             bb += RR_OFF_TPB
-        so[tid] = ao
-        sd[tid] = ad
+        so[unsafe_offset=tid] = ao
+        sd[unsafe_offset=tid] = ad
         dev_barrier()
         var w2 = RR_OFF_TPB // 2
         while w2 > 0:
             if tid < w2:
-                so[tid] = ftz(so[tid] + so[tid + w2])
-                sd[tid] = ftz(sd[tid] + sd[tid + w2])
+                so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w2])
+                sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w2])
             dev_barrier()
             w2 = w2 // 2
-        var off = so[0]
-        var dd = sd[0]
+        var off = so[unsafe_offset=0]
+        var dd = sd[unsafe_offset=0]
         dev_barrier()
         fro_now = ftz(off + dd)
         if fro_in < Float32(0.0):
@@ -185,8 +185,8 @@ def _rr_batch_body(
         col += RR_OFF_TPB
     dev_barrier()
     # eigh_ascending: value i to position n - 1 - rank_desc(i), its column with it
-    var wo = w_out + bid * n
-    var vo = v_out + bid * n * n
+    var wo = w_out.unsafe_offset(bid * n)
+    var vo = v_out.unsafe_offset(bid * n * n)
     var i2 = tid
     while i2 < n:
         var c = n - 1 - spectrum_rank_desc(dg, n, i2)

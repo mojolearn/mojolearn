@@ -304,7 +304,7 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 def _mint(words: F64P, count: Int) raises -> Int:
     """A new state holding the NEW words (built here, outside the store's lock)."""
     var state = SurvSlot()
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     state.params = surv_copy(words, count)
     return _STORE.mint(state^)
 
@@ -412,9 +412,9 @@ def surv_penalties(form: Int, scalar: Float64, tail: SurvTail, p: Int, who: Stri
             + " covariates")
     var vp = tail.ptr()
     for k in range(p):  # small-loop(p: coefficients)
-        if not (vp[k] >= 0.0):
+        if not (vp[unsafe_offset=k] >= 0.0):
             raise Error("ValueError: " + who + ": penalizer must be non-negative")
-        out[k] = vp[k]
+        out[k] = vp[unsafe_offset=k]
     return out^
 
 
@@ -547,7 +547,7 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
             raise Error("ValueError: " + who + ": initial_point has " + String(initial.count) + " values for "
                 + String(p) + " covariates")
         for j in range(p):  # small-loop(p: coefficients)
-            inp.beta0[j] = initial.ptr()[j]
+            inp.beta0[j] = initial.ptr()[unsafe_offset=j]
     if timeline.given():
         surv_vec_check(timeline.ptr(), timeline.count, who, "timeline")
         if timeline.count < 1:
@@ -827,7 +827,7 @@ def surv_cox_strata_codes(fit: SurvFitBlocks, given: SurvTail, m: Int, who: Stri
             if fitted_text and labels.is_text():
                 same = labels.same_text(c, fit.texts[SURV_COX_B_STRATA_TEXT], starts[f])
             elif not fitted_text and not labels.is_text():
-                same = fitted[f] == labels.classes[c]
+                same = fitted[unsafe_offset=f] == labels.classes[c]
             if same:
                 found = f
                 break
@@ -917,13 +917,13 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = words^
     _ = len(ones)
     var sc = F64P(unsafe_from_address=req.out_scalars)
-    var s_count = Int(sc[KM_OUT_ROWS])
-    var m = Int(sc[KM_OUT_POINTS])
-    var gone = Int(sc[KM_OUT_EXHAUSTED])
+    var s_count = Int(sc[unsafe_offset=KM_OUT_ROWS])
+    var m = Int(sc[unsafe_offset=KM_OUT_POINTS])
+    var gone = Int(sc[unsafe_offset=KM_OUT_EXHAUSTED])
     if gone >= 0:
         # lifelines kaplan_meier_fitter.py:368-379 (its StatError; the door's words, a ValueError)
         raise Error("ValueError: KaplanMeierFitter: There are too few early truncation times and too many events."
-            + " S(t)==0 for all t>" + String(F64P(unsafe_from_address=req.out_table)[gone * KM_TABLE_COLUMNS])
+            + " S(t)==0 for all t>" + String(F64P(unsafe_from_address=req.out_table)[unsafe_offset=gone * KM_TABLE_COLUMNS])
             + ". Recommend BreslowFlemingHarringtonFitter.")
     var fit = SurvFitBlocks(SURV_KM_BLOCKS, SURV_KM_SCALARS)
     fit.put(SURV_KM_B_TIMELINE, surv_copy(F64P(unsafe_from_address=req.out_t), m), 0)
@@ -936,7 +936,7 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
             KM_TABLE_COLUMNS)
     fit.put(SURV_KM_B_MEDIAN_BAND, surv_copy(F64P(unsafe_from_address=req.out_scalars + 8 * KM_OUT_MEDIAN_LOWER), 2),
             0)
-    fit.scalars[SURV_KM_S_MEDIAN] = sc[KM_OUT_MEDIAN]
+    fit.scalars[SURV_KM_S_MEDIAN] = sc[unsafe_offset=KM_OUT_MEDIAN]
     fit.scalars[SURV_KM_S_ALPHA] = alpha
     fit.scalars[SURV_KM_S_N] = Float64(n)
     _ = len(out)
@@ -1367,7 +1367,7 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: a survival member takes its NEW words (kind first)")
         var words = F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         if kind == SURV_KIND_KM:
             if call[].param_count < SURV_KM_WORDS:
                 raise Error("member ABI: a KaplanMeierFitter member takes at least " + String(SURV_KM_WORDS)

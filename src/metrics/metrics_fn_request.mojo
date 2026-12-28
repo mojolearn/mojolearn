@@ -217,17 +217,17 @@ comptime FnFloats = MutPointer[Float64, MutUntrackedOrigin]
 def fn_route(a: FnWords, q: FnWords) -> MetricRoute:
     """The x_metrics program entry of the column (address FA_PROGRAM) with the column's range switches (int
     FI_FLAGS), as every metrics entry builds it."""
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[FA_PROGRAM])[0]
-    var flags = q[FI_FLAGS]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=FA_PROGRAM])[unsafe_offset=0]
+    var flags = q[unsafe_offset=FI_FLAGS]
     return MetricRoute(call, (flags & METRICS_FN_FLAG_RANGES) != 0, (flags & METRICS_FN_FLAG_OUTPUT_RANGES) != 0,
                        (flags & METRICS_FN_FLAG_STORE) != 0)
 
 
 def fn_companion(a: FnWords, slot: Int, what: String) raises -> EntryRef:
     """A companion table entry the route row lends (FA_CLUSTER, FA_R2): the NativeDescriptorCall at that address."""
-    if a[slot] == 0:
+    if a[unsafe_offset=slot] == 0:
         raise Error("RuntimeError: metrics function entry: the route lends no " + what + " entry")
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[slot])[0]
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=slot])[unsafe_offset=0]
     return EntryRef(call, 0)
 
 
@@ -241,23 +241,23 @@ def fn_column(q: FnWords, rank_slot: Int, cols_slot: Int) -> Bool:
 
 def fn_scalar(a: FnWords, slot: Int, value: Float64):
     """One binary64 scalar output at address `slot` (the call's frame word)."""
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[slot])[] = value
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=slot])[] = value
 
 
 def fn_shape_text(q: FnWords, rows: Int, rank_slot: Int, cols_slot: Int) -> String:
     """An array's shape as Python prints it ("(4,)", "(4, 3)"): refusals only."""
-    if q[rank_slot] == 1:
+    if q[unsafe_offset=rank_slot] == 1:
         return "(" + String(rows) + ",)"
-    return "(" + String(rows) + ", " + String(q[cols_slot]) + ")"
+    return "(" + String(rows) + ", " + String(q[unsafe_offset=cols_slot]) + ")"
 
 
 def fn_zero_division(f: FnFloats, nan_ok: Bool, text: String) raises -> Int:
     """`_zero_division_value` / `_epi_zd` of the packed zero_division (the schema reads 'warn' or a number; this
     checks the number as the door does): 'warn' -> 0 (and the caller warns), 0 / 1 -> 0 / 1, NaN -> 2 (`nan_ok`:
     the doors that take np.nan), anything else refused in `text`. Answers the cls_epi ZD code."""
-    if f[FF_ZD_NUMBER] == 0.0:
+    if f[unsafe_offset=FF_ZD_NUMBER] == 0.0:
         return 0
-    var v = f[FF_ZD]
+    var v = f[unsafe_offset=FF_ZD]
     if v == 0.0:
         return 0
     if v == 1.0:
@@ -269,4 +269,4 @@ def fn_zero_division(f: FnFloats, nan_ok: Bool, text: String) raises -> Int:
 
 def fn_zd_warns(f: FnFloats) -> Bool:
     """zero_division is the str 'warn' (the doors' `mx_is_str(zero_division)` before a warning)."""
-    return f[FF_ZD_NUMBER] == 0.0
+    return f[unsafe_offset=FF_ZD_NUMBER] == 0.0

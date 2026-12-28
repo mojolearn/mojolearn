@@ -126,11 +126,11 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var ya = fn_array(a, q, 1, 9, -1)
     var xs = _matrix_of(xa, "x")
     var ys = _matrix_of(ya, "y")
-    var form = q[_Q_DISTANCE]
+    var form = q[unsafe_offset=_Q_DISTANCE]
     if form != GC_EUCLIDEAN and form != GC_GIVEN and (form < GC_SQEUCLIDEAN or form > GC_CHEBYSHEV):
         raise Error("ValueError: Compute_distance must be 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev' or None "
                     + "(pass the matrices of another distance as x and y with None)")
-    var two = q[_Q_TWO] != 0
+    var two = q[unsafe_offset=_Q_TWO] != 0
     if xs[0] != ys[0]:
         if xs[1] != ys[1]:
             raise Error("ValueError: Shape mismatch, x and y must have shape [n, p] and [n, q] or have shape [n, p] and [m, p].")
@@ -145,7 +145,7 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             raise Error("ValueError: Cannot run if inputs are distance matrices")
         if xs[1] != xs[0] or ys[1] != ys[0]:
             raise Error("ValueError: multiscale_graphcorr: with compute_distance=None x and y are square distance matrices")
-    var reps = q[_Q_REPS]
+    var reps = q[unsafe_offset=_Q_REPS]
     if reps < 0 or reps > _MOST_REPS:
         raise Error("ValueError: Number of reps must be an integer greater than 0.")
     var n = xs[0] + (ys[0] if two else 0)
@@ -169,7 +169,7 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var other = _side(prog, y, n, ys[1], GC_LABELS if two else form, split)
     var bar: List[D64] = [_threshold(n)]
     var barw = _words(prog, bar)
-    var seed = UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "multiscale_graphcorr")
+    var seed = UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "multiscale_graphcorr")
     var key = seed_words(prog, resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS))
     var lines = reps + 1
     var batch = max(1, min(lines, _BATCH_WORDS // (4 * n * n + n)))

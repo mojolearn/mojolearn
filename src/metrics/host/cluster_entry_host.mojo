@@ -60,40 +60,40 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
         var yt = read_i32(yt_addr, max(0, n))
         var yp = read_i32(yp_addr, max(0, n))
         _check_pair(yt, yp, n)
-        dst[0] = host_rand_score(yt, yp, n)
+        dst[unsafe_offset=0] = host_rand_score(yt, yp, n)
         return 1
     if operation == CLUSTER_OP_ADJUSTED_RAND:
         var yt = read_i32(yt_addr, n)
         var yp = read_i32(yp_addr, n)
         _check_pair(yt, yp, n)
-        dst[0] = host_adjusted_rand_score(yt, yp, n)
+        dst[unsafe_offset=0] = host_adjusted_rand_score(yt, yp, n)
         return 1
     if operation == CLUSTER_OP_MUTUAL_INFO:
         if n <= 0:
             raise Error("ValueError: metrics: n must be positive, got " + String(n))
         _check_range(lower, upper)
-        dst[0] = host_mutual_info_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n, lower, upper)
+        dst[unsafe_offset=0] = host_mutual_info_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n, lower, upper)
         return 1
     var yt = read_i32(yt_addr, n)
     var yp = read_i32(yp_addr, n)
     if operation == CLUSTER_OP_FOWLKES_MALLOWS:
         # the body admits its inputs, as the device body does (lane r3-small)
-        dst[0] = host_fowlkes_mallows(yt, yp, n, lower, upper)
+        dst[unsafe_offset=0] = host_fowlkes_mallows(yt, yp, n, lower, upper)
         return 1
     if operation == CLUSTER_OP_HCV:
         var hcv = homogeneity_completeness_v_measure_run(yt, yp, n, lower, upper, beta)
-        dst[0] = hcv[0]
-        dst[1] = hcv[1]
-        dst[2] = hcv[2]
+        dst[unsafe_offset=0] = hcv[0]
+        dst[unsafe_offset=1] = hcv[1]
+        dst[unsafe_offset=2] = hcv[2]
         return 3
     _check_pair(yt, yp, n)
     _check_range(lower, upper)
     if operation == CLUSTER_OP_HOMOGENEITY:
-        dst[0] = host_homogeneity_score(yt, yp, n, lower, upper)
+        dst[unsafe_offset=0] = host_homogeneity_score(yt, yp, n, lower, upper)
     elif operation == CLUSTER_OP_COMPLETENESS:
-        dst[0] = host_homogeneity_score(yp, yt, n, lower, upper)
+        dst[unsafe_offset=0] = host_homogeneity_score(yp, yt, n, lower, upper)
     elif operation == CLUSTER_OP_V_MEASURE:
-        dst[0] = host_v_measure(yt, yp, n, lower, upper, beta)
+        dst[unsafe_offset=0] = host_v_measure(yt, yp, n, lower, upper, beta)
     else:
         raise Error("ValueError: metrics cluster ops: unknown operation " + String(operation))
     return 1
@@ -118,11 +118,11 @@ def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWo
     CLUSTER_OP_LOAD calls it with the GIL held; the one-call operations call it inside their caller's release."""
     var loaded = ClusterLoaded(target, cluster_loaded_words(target, p))
     if target == CLUSTER_OP_SILHOUETTE:
-        loaded.first_f32 = read_f32(first, p[0] * p[1])
-        loaded.second_i32 = read_i32(second, p[0])
+        loaded.first_f32 = read_f32(first, p[unsafe_offset=0] * p[unsafe_offset=1])
+        loaded.second_i32 = read_i32(second, p[unsafe_offset=0])
     elif target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         # lane typed-core-L8 wave 4f: the bodies of the former `roc_auc_score` / `precision_recall_curve` exports.
-        var n = p[0]
+        var n = p[unsafe_offset=0]
         if n <= 0 or n > 2147483647:
             raise Error("ValueError: " + ("roc_auc_score" if target == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
                         + ": invalid n")
@@ -130,21 +130,21 @@ def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWo
         loaded.second_f32 = read_f32(second, n)
     elif target == CLUSTER_OP_KL_DIVERGENCE:
         # the former `kl_divergence` export's two copies.
-        loaded.first_f32 = read_f32(first, max(0, p[0]))
-        loaded.second_f32 = read_f32(second, max(0, p[0]))
+        loaded.first_f32 = read_f32(first, max(0, p[unsafe_offset=0]))
+        loaded.second_f32 = read_f32(second, max(0, p[unsafe_offset=0]))
     elif target == CLUSTER_OP_PRF:
         # lane R3-FUN, wave 7 round 3: `metrics_prf_host_run`'s two copies (the former host
         # `precision_recall_fscore` export's `read_i32`, GIL held); its check follows them, in the second half.
-        loaded.first_i32 = read_i32(first, max(0, p[0]))
-        loaded.second_i32 = read_i32(second, max(0, p[0]))
+        loaded.first_i32 = read_i32(first, max(0, p[unsafe_offset=0]))
+        loaded.second_i32 = read_i32(second, max(0, p[unsafe_offset=0]))
     elif target == CLUSTER_OP_CONFUSION or target == CLUSTER_OP_ENTROPY:
         # never reached: the host CONFUSION / ENTROPY load copies nothing (metrics_cluster_host_v1 answers handle 0).
         raise Error("ValueError: metrics cluster ops: operation " + String(target) + " has no loaded form on the host")
     else:
         # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
         # `trustworthiness` export's two copies (its size check follows them, in the second half).
-        loaded.first_f32 = read_f32(first, max(0, p[0] * p[1]))
-        loaded.second_f32 = read_f32(second, max(0, p[0] * p[2]))
+        loaded.first_f32 = read_f32(first, max(0, p[unsafe_offset=0] * p[unsafe_offset=1]))
+        loaded.second_f32 = read_f32(second, max(0, p[unsafe_offset=0] * p[unsafe_offset=2]))
     return loaded^
 
 
@@ -165,7 +165,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
         var n = loaded.words[0]
         if target == CLUSTER_OP_ROC_AUC:
             var result = binary_ranking_checked(loaded.first_i32, loaded.second_f32, n, False)
-            f32_ptr(out0)[0] = result[0][0]
+            f32_ptr(out0)[unsafe_offset=0] = result[0][0]
             return 1
         return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
                                           f32_ptr(out2))
@@ -205,54 +205,54 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # entries keep nothing on the host column)
             raise Error("RuntimeError: metrics cluster ops: the host image keeps no device-resident inputs")
         if operation == CLUSTER_OP_LOAD:
-            if p[0] == CLUSTER_OP_CONFUSION or p[0] == CLUSTER_OP_ENTROPY:
+            if p[unsafe_offset=0] == CLUSTER_OP_CONFUSION or p[unsafe_offset=0] == CLUSTER_OP_ENTROPY:
                 # lane R3-FUN, wave 7 round 3: the host confusion and entropy bodies read the codes in place (their
                 # by-name exports did, released): nothing to copy, handle 0, nothing allocated; the door runs the
                 # one-call operation released, as before.
-                ClusterWordPtr(unsafe_from_address=a[2])[] = 0
+                ClusterWordPtr(unsafe_from_address=a[unsafe_offset=2])[] = 0
                 r[] = 1
                 return 0
             # lane XG-A, wave 7b: the target's checks and copies (GIL held by the caller) into a handle.
-            var loaded = metrics_cluster_host_load(p[0], a[0], a[1], p + 1)
-            ClusterWordPtr(unsafe_from_address=a[2])[] = cluster_loaded_keep(loaded^)
+            var loaded = metrics_cluster_host_load(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], p.unsafe_offset(1))
+            ClusterWordPtr(unsafe_from_address=a[unsafe_offset=2])[] = cluster_loaded_keep(loaded^)
             r[] = 1
             return 0
         if operation == CLUSTER_OP_ON_LOADED:
-            var held = cluster_loaded_at(a[0])
-            r[] = metrics_cluster_host_loaded(held[], a[1], a[2], a[3])
+            var held = cluster_loaded_at(a[unsafe_offset=0])
+            r[] = metrics_cluster_host_loaded(held[], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3])
             return 0
         if operation == CLUSTER_OP_FREE:
-            cluster_loaded_free(a[0])
+            cluster_loaded_free(a[unsafe_offset=0])
             r[] = 0
             return 0
         if (operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_ROC_AUC or operation == CLUSTER_OP_PR_CURVE
                 or operation == CLUSTER_OP_KL_DIVERGENCE or operation == CLUSTER_OP_TRUSTWORTHINESS):
             # the one-call form: the same two halves in one call (out0 is a[2] for all five; SILHOUETTE's mean and
             # PR_CURVE's recall at a[3]; PR_CURVE's thresholds at a[4]).
-            var loaded = metrics_cluster_host_load(operation, a[0], a[1], p)
-            var out1 = a[3] if (operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_PR_CURVE) else 0
-            var out2 = a[4] if operation == CLUSTER_OP_PR_CURVE else 0
-            r[] = metrics_cluster_host_loaded(loaded, a[2], out1, out2)
+            var loaded = metrics_cluster_host_load(operation, a[unsafe_offset=0], a[unsafe_offset=1], p)
+            var out1 = a[unsafe_offset=3] if (operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_PR_CURVE) else 0
+            var out2 = a[unsafe_offset=4] if operation == CLUSTER_OP_PR_CURVE else 0
+            r[] = metrics_cluster_host_loaded(loaded, a[unsafe_offset=2], out1, out2)
             return 0
         if operation == CLUSTER_OP_CONFUSION:
-            r[] = metrics_confusion_host_run(a[0], a[1], p[0], p[1], p[2], a[2])
+            r[] = metrics_confusion_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], a[unsafe_offset=2])
             return 0
         if operation == CLUSTER_OP_PRF:
-            r[] = metrics_prf_host_run(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], a[2])
+            r[] = metrics_prf_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], a[unsafe_offset=2])
             return 0
         if operation == CLUSTER_OP_ENTROPY:
             # lane typed-core-L8 wave 4f: the body of bindings/_mojolearn_metrics_host.mojo's former `entropy` export.
             # the export's order (lane R2-FUN, wave 7 round 2): the labels' pointer (a null address refused, e.g.
             # an empty list's Array) before the positive-n and range refusals
-            var lab = i32_ptr(a[0])
-            if p[0] <= 0:
-                raise Error("ValueError: entropy: n must be positive, got " + String(p[0]))
-            _check_range(Int32(p[1]), Int32(p[2]))
-            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(lab, p[0], Int32(p[1]), Int32(p[2]))
+            var lab = i32_ptr(a[unsafe_offset=0])
+            if p[unsafe_offset=0] <= 0:
+                raise Error("ValueError: entropy: n must be positive, got " + String(p[unsafe_offset=0]))
+            _check_range(Int32(p[unsafe_offset=1]), Int32(p[unsafe_offset=2]))
+            ClusterFloatPtr(unsafe_from_address=a[unsafe_offset=2])[] = host_entropy_ptr(lab, p[unsafe_offset=0], Int32(p[unsafe_offset=1]), Int32(p[unsafe_offset=2]))
             r[] = 1
             return 0
-        r[] = metrics_cluster_host_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],
-                                       ClusterFloatPtr(unsafe_from_address=a[2]))
+        r[] = metrics_cluster_host_run(operation, a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], f[unsafe_offset=0],
+                                       ClusterFloatPtr(unsafe_from_address=a[unsafe_offset=2]))
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

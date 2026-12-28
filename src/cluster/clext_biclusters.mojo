@@ -84,22 +84,22 @@ def bicluster_take(kind: Int, words: _F64P, count: Int) raises -> BiclusterState
     """The settings of the NEW words (cluster/clext_words.mojo). Once per construction."""
     var name = cx_estimator_name(kind)
     var state = BiclusterState()
-    state.row_clusters = Int(words[1])
-    state.column_clusters = Int(words[1] if kind == CX_KIND_COCLUSTERING else words[2])
-    state.method = Int(words[12])
-    state.components = Int(words[13])
-    state.best = Int(words[14])
-    state.options.svd_method = Int(words[3])
-    state.options.svd_vectors = Int(words[4])
-    state.options.mini_batch = words[5] != 0.0
-    state.options.init = Int(words[6])
-    state.options.restarts = Int(words[10])
-    state.options.seed = Int(words[11])
+    state.row_clusters = Int(words[unsafe_offset=1])
+    state.column_clusters = Int(words[unsafe_offset=1] if kind == CX_KIND_COCLUSTERING else words[unsafe_offset=2])
+    state.method = Int(words[unsafe_offset=12])
+    state.components = Int(words[unsafe_offset=13])
+    state.best = Int(words[unsafe_offset=14])
+    state.options.svd_method = Int(words[unsafe_offset=3])
+    state.options.svd_vectors = Int(words[unsafe_offset=4])
+    state.options.mini_batch = words[unsafe_offset=5] != 0.0
+    state.options.init = Int(words[unsafe_offset=6])
+    state.options.restarts = Int(words[unsafe_offset=10])
+    state.options.seed = Int(words[unsafe_offset=11])
     if state.options.init == BC_INIT_ARRAY:
-        if words[7] != 1.0:
+        if words[unsafe_offset=7] != 1.0:
             raise Error("member ABI: a " + name + " member's init travels as its values")
-        state.options.start_rows = Int(words[8])
-        state.options.start_cols = Int(words[9])
+        state.options.start_rows = Int(words[unsafe_offset=8])
+        state.options.start_cols = Int(words[unsafe_offset=9])
         var held = state.options.start_rows * state.options.start_cols
         if held < 1 or count < CX_BICLUSTER_WORDS + (held + 1) // 2:
             raise Error("ValueError: " + name + ": init must be a matrix of starting centers, one a row")
@@ -258,9 +258,9 @@ def bicluster_submatrix(mut state: BiclusterState, kind: Int, call: _Call) raise
     def _take(t: Int) {imm state, imm src, mut words, imm r, imm c, imm chunk, imm x}:
         ref columns = state.column_indices
         for i in range(t * chunk, min((t + 1) * chunk, r)):  # native data loop (this task's rows)
-            var row = src + Int(state.row_indices[i]) * x.cols
+            var row = src.unsafe_offset(Int(state.row_indices[i]) * x.cols)
             for j in range(c):  # native data loop (one row's kept columns)
-                words[i * c + j] = row[Int(columns[j])]
+                words[i * c + j] = row[unsafe_offset=Int(columns[j])]
 
     if r > 0:
         host_parallelize(_take, tasks)

@@ -69,10 +69,10 @@ def mi_label_init_kernel(img: MiF32Ptr, lab: MiI32Ptr, bad: MiI32Ptr, n_in: Int3
     var t = _gid()
     if t >= Int(n_in):
         return
-    var v = img[t]
+    var v = img[unsafe_offset=t]
     if not mi_label_ok(v):
-        bad[0] = Int32(1)
-    lab[t] = MI_LAB_NONE if (Int(has_bg) != 0 and v == background) else Int32(t)
+        bad[unsafe_offset=0] = Int32(1)
+    lab[unsafe_offset=t] = MI_LAB_NONE if (Int(has_bg) != 0 and v == background) else Int32(t)
 
 
 def mi_fg_init_kernel(img: MiF32Ptr, lab: MiI32Ptr, n_in: Int32):
@@ -80,7 +80,7 @@ def mi_fg_init_kernel(img: MiF32Ptr, lab: MiI32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    lab[t] = Int32(t) if img[t] != Float32(0) else MI_LAB_NONE
+    lab[unsafe_offset=t] = Int32(t) if img[unsafe_offset=t] != Float32(0) else MI_LAB_NONE
 
 
 def mi_hole_init_kernel(img: MiF32Ptr, lab: MiI32Ptr, n_in: Int32, rank_in: Int32, d0_in: Int32, d1_in: Int32,
@@ -89,12 +89,12 @@ def mi_hole_init_kernel(img: MiF32Ptr, lab: MiI32Ptr, n_in: Int32, rank_in: Int3
     var t = _gid()
     if t >= Int(n_in):
         return
-    if img[t] != Float32(0):
-        lab[t] = MI_LAB_NONE
+    if img[unsafe_offset=t] != Float32(0):
+        lab[unsafe_offset=t] = MI_LAB_NONE
     elif mi_on_border(t, Int(rank_in), Int(d0_in), Int(d1_in), Int(d2_in)):
-        lab[t] = MI_LAB_BORDER
+        lab[unsafe_offset=t] = MI_LAB_BORDER
     else:
-        lab[t] = Int32(t)
+        lab[unsafe_offset=t] = Int32(t)
 
 
 def mi_prop_kernel(img: MiF32Ptr, src: MiI32Ptr, dst: MiI32Ptr, offs: MiI32Ptr, n_off_in: Int32, same_in: Int32,
@@ -103,16 +103,16 @@ def mi_prop_kernel(img: MiF32Ptr, src: MiI32Ptr, dst: MiI32Ptr, offs: MiI32Ptr, 
     if t >= Int(n_in):
         return
     var m = mi_prop_point(img, src, t, offs, Int(n_off_in), Int(same_in) != 0, Int(d0_in), Int(d1_in), Int(d2_in))
-    dst[t] = m
-    if m != src[t]:
-        changed[0] = Int32(1)
+    dst[unsafe_offset=t] = m
+    if m != src[unsafe_offset=t]:
+        changed[unsafe_offset=0] = Int32(1)
 
 
 def mi_root_kernel(lab: MiI32Ptr, flags: MiI32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    flags[t] = Int32(1) if lab[t] == Int32(t) else Int32(0)
+    flags[unsafe_offset=t] = Int32(1) if lab[unsafe_offset=t] == Int32(t) else Int32(0)
 
 
 def mi_count_kernel(lab: MiI32Ptr, scan: MiI32Ptr, count: MiI32Ptr, n_in: Int32):
@@ -120,7 +120,7 @@ def mi_count_kernel(lab: MiI32Ptr, scan: MiI32Ptr, count: MiI32Ptr, n_in: Int32)
     if _gid() != 0:
         return
     var last = Int(n_in) - 1
-    count[0] = scan[last] + (Int32(1) if lab[last] == Int32(last) else Int32(0))
+    count[unsafe_offset=0] = scan[unsafe_offset=last] + (Int32(1) if lab[unsafe_offset=last] == Int32(last) else Int32(0))
 
 
 def mi_relabel_kernel[T: DType](lab: MiI32Ptr, scan: MiI32Ptr, dst: MutPointer[Scalar[T], MutAnyOrigin], n_in: Int32):
@@ -128,8 +128,8 @@ def mi_relabel_kernel[T: DType](lab: MiI32Ptr, scan: MiI32Ptr, dst: MutPointer[S
     var t = _gid()
     if t >= Int(n_in):
         return
-    var m = lab[t]
-    dst[t] = Scalar[T](0) if m == MI_LAB_NONE else Scalar[T](Int(scan[Int(m)]) + 1)
+    var m = lab[unsafe_offset=t]
+    dst[unsafe_offset=t] = Scalar[T](0) if m == MI_LAB_NONE else Scalar[T](Int(scan[unsafe_offset=Int(m)]) + 1)
 
 
 def mi_label_max_part_kernel(lab: MiF32Ptr, part: MiI32Ptr, n_in: Int32):
@@ -146,26 +146,26 @@ def mi_label_max_part_kernel(lab: MiF32Ptr, part: MiI32Ptr, n_in: Int32):
     var bad = Int32(0)
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
-        var v = lab[j]
+        var v = lab[unsafe_offset=j]
         if not mi_label_ok(v) or v < Float32(0):
             bad = Int32(1)
         elif Int32(Int(v)) > mx:
             mx = Int32(Int(v))
         j += MI_TPB
-    s_max[t] = mx
-    s_bad[t] = bad
+    s_max[unsafe_offset=t] = mx
+    s_bad[unsafe_offset=t] = bad
     barrier()
     var w = MI_TPB // 2
     while w >= 1:
         if t < w:
-            if s_max[t + w] > s_max[t]:
-                s_max[t] = s_max[t + w]
-            s_bad[t] = s_bad[t] + s_bad[t + w]
+            if s_max[unsafe_offset=t + w] > s_max[unsafe_offset=t]:
+                s_max[unsafe_offset=t] = s_max[unsafe_offset=t + w]
+            s_bad[unsafe_offset=t] = s_bad[unsafe_offset=t] + s_bad[unsafe_offset=t + w]
         barrier()
         w = w // 2
     if t == 0:
-        part[2 * k] = s_max[0]
-        part[2 * k + 1] = s_bad[0]
+        part[unsafe_offset=2 * k] = s_max[unsafe_offset=0]
+        part[unsafe_offset=2 * k + 1] = s_bad[unsafe_offset=0]
 
 
 def mi_label_max_fold_kernel(part: MiI32Ptr, y_out: MiI32Ptr, k_in: Int32):
@@ -174,34 +174,34 @@ def mi_label_max_fold_kernel(part: MiI32Ptr, y_out: MiI32Ptr, k_in: Int32):
     var mx = Int32(0)
     var bad = Int32(0)
     for k in range(Int(k_in)):  # small-loop(the chunks of the label image)
-        if part[2 * k] > mx:
-            mx = part[2 * k]
-        bad += part[2 * k + 1]
-    y_out[0] = mx
-    y_out[1] = bad
+        if part[unsafe_offset=2 * k] > mx:
+            mx = part[unsafe_offset=2 * k]
+        bad += part[unsafe_offset=2 * k + 1]
+    y_out[unsafe_offset=0] = mx
+    y_out[unsafe_offset=1] = bad
 
 
 def mi_bincount_kernel(lab: MiF32Ptr, sizes: MiI32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    _ = Atomic.fetch_add(sizes + Int(lab[t]), Int32(1))
+    _ = Atomic.fetch_add(sizes.unsafe_offset(Int(lab[unsafe_offset=t])), Int32(1))
 
 
 def mi_region_size_kernel(lab: MiI32Ptr, sizes: MiI32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    var m = lab[t]
+    var m = lab[unsafe_offset=t]
     if m != MI_LAB_NONE:
-        _ = Atomic.fetch_add(sizes + Int(m), Int32(1))
+        _ = Atomic.fetch_add(sizes.unsafe_offset(Int(m)), Int32(1))
 
 
 def mi_widen_kernel(src: MiI32Ptr, dst: MiI64Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = Int64(Int(src[t]))
+    dst[unsafe_offset=t] = Int64(Int(src[unsafe_offset=t]))
 
 
 def mi_pick_part_kernel(lab: MiI32Ptr, sizes: MiI32Ptr, keep: MiU8Ptr, part: MiU64Ptr, n_in: Int32):
@@ -216,21 +216,21 @@ def mi_pick_part_kernel(lab: MiI32Ptr, sizes: MiI32Ptr, keep: MiU8Ptr, part: MiU
     var best = UInt64(0)
     var j = start + t
     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
-        if lab[j] == Int32(j) and keep[j] == UInt8(0):
-            var key = mi_region_key(sizes[j], j)
+        if lab[unsafe_offset=j] == Int32(j) and keep[unsafe_offset=j] == UInt8(0):
+            var key = mi_region_key(sizes[unsafe_offset=j], j)
             if key > best:
                 best = key
         j += MI_TPB
-    s_key[t] = best
+    s_key[unsafe_offset=t] = best
     barrier()
     var w = MI_TPB // 2
     while w >= 1:
-        if t < w and s_key[t + w] > s_key[t]:
-            s_key[t] = s_key[t + w]
+        if t < w and s_key[unsafe_offset=t + w] > s_key[unsafe_offset=t]:
+            s_key[unsafe_offset=t] = s_key[unsafe_offset=t + w]
         barrier()
         w = w // 2
     if t == 0:
-        part[k] = s_key[0]
+        part[unsafe_offset=k] = s_key[unsafe_offset=0]
 
 
 def mi_pick_fold_kernel(part: MiU64Ptr, keep: MiU8Ptr, k_in: Int32):
@@ -239,18 +239,18 @@ def mi_pick_fold_kernel(part: MiU64Ptr, keep: MiU8Ptr, k_in: Int32):
         return
     var best = UInt64(0)
     for k in range(Int(k_in)):  # small-loop(the chunks of the image)
-        if part[k] > best:
-            best = part[k]
+        if part[unsafe_offset=k] > best:
+            best = part[unsafe_offset=k]
     if mi_key_size(best) > 0:
-        keep[mi_key_label(best)] = UInt8(1)
+        keep[unsafe_offset=mi_key_label(best)] = UInt8(1)
 
 
 def mi_keep_mask_kernel(lab: MiI32Ptr, keep: MiU8Ptr, dst: MiU8Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    var m = lab[t]
-    dst[t] = UInt8(0) if m == MI_LAB_NONE else keep[Int(m)]
+    var m = lab[unsafe_offset=t]
+    dst[unsafe_offset=t] = UInt8(0) if m == MI_LAB_NONE else keep[unsafe_offset=Int(m)]
 
 
 def mi_fill_mask_kernel(img: MiF32Ptr, lab: MiI32Ptr, dst: MiU8Ptr, n_in: Int32):
@@ -258,14 +258,14 @@ def mi_fill_mask_kernel(img: MiF32Ptr, lab: MiI32Ptr, dst: MiU8Ptr, n_in: Int32)
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = UInt8(1) if (img[t] != Float32(0) or lab[t] != MI_LAB_BORDER) else UInt8(0)
+    dst[unsafe_offset=t] = UInt8(1) if (img[unsafe_offset=t] != Float32(0) or lab[unsafe_offset=t] != MI_LAB_BORDER) else UInt8(0)
 
 
 def mi_binarize_kernel(img: MiF32Ptr, dst: MiU8Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = UInt8(1) if img[t] != Float32(0) else UInt8(0)
+    dst[unsafe_offset=t] = UInt8(1) if img[unsafe_offset=t] != Float32(0) else UInt8(0)
 
 
 def mi_morph_kernel(src: MiU8Ptr, dst: MiU8Ptr, offs: MiI32Ptr, n_off_in: Int32, border_in: Int32,
@@ -279,9 +279,9 @@ def mi_morph_kernel(src: MiU8Ptr, dst: MiU8Ptr, offs: MiI32Ptr, n_off_in: Int32,
         v = mi_dilate_point(src, t, offs, Int(n_off_in), border, Int(d0_in), Int(d1_in), Int(d2_in))
     else:
         v = mi_erode_point(src, t, offs, Int(n_off_in), border, Int(d0_in), Int(d1_in), Int(d2_in))
-    dst[t] = v
-    if v != src[t]:
-        changed[0] = Int32(1)
+    dst[unsafe_offset=t] = v
+    if v != src[unsafe_offset=t]:
+        changed[unsafe_offset=0] = Int32(1)
 
 
 # ---------------------------------------------------------------------------------------------------- drivers

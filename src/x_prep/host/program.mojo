@@ -42,5 +42,5 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
         var total = Int(qbase.unsafe_load(s * STAGE_INTS + 1))
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
-        var q = qbase + (s * STAGE_INTS + 2)
+        var q = qbase.unsafe_offset(s * STAGE_INTS + 2)
         seam_host_stage_run(table, op, total, f, q)

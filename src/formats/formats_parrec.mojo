@@ -341,7 +341,7 @@ def parrec_open(path: String) raises -> NiftiFile:
     var keys_at = Int(keys.unsafe_ptr())
 
     def less(a: Int, b: Int) {imm keys_at} -> Bool:
-        return _I64P(unsafe_from_address=keys_at)[a] < _I64P(unsafe_from_address=keys_at)[b]
+        return _I64P(unsafe_from_address=keys_at)[unsafe_offset=a] < _I64P(unsafe_from_address=keys_at)[unsafe_offset=b]
 
     var span = Span(unsafe_ptr=order.unsafe_ptr(), length=n_images)
     sort(span, less)

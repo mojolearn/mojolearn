@@ -236,11 +236,11 @@ struct GivenNumbers(Copyable, Movable):
         if self.dtype == MEMBER_F64:
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.address)
             for k in range(count):  # small-loop(one word each, once per call)
-                made.append(dw(src[k]))
+                made.append(dw(src[unsafe_offset=k]))
         else:
             var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.address)
             for k in range(count):  # small-loop(one word each, once per call)
-                made.append(dfrom_int(Int(src[k])))
+                made.append(dfrom_int(Int(src[unsafe_offset=k])))
         return made^
 
     def device_words(self, ctx: DeviceContext, count: Int, own: Bool) raises -> DeviceBuffer[DType.uint64]:
@@ -604,11 +604,11 @@ def any_twice(at: Int, n: Int) raises -> Bool:
         var numbers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
         var values = List[Float64](capacity=n)
         for k in range(n):  # small-loop(one word each, once per call)
-            values.append(Float64(numbers[k]))
+            values.append(Float64(numbers[unsafe_offset=k]))
         var ids = host_sort_ids64(values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n)
         _ = len(values)  # the sort above read it through its address
         for k in range(n - 1):  # small-loop(one compare per number: it ends at the first)
-            if numbers[ids[k]] == numbers[ids[k + 1]]:
+            if numbers[unsafe_offset=ids[k]] == numbers[unsafe_offset=ids[k + 1]]:
                 return True
         return False
     else:

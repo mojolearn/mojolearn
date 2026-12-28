@@ -26,7 +26,7 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     rsf_native_words(op, a, p, f)
     if op == RSF_OP_GRID:
         var t = rsf_grid(a[0], a[1], p[GW_N], a[2], a[3])
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])[GI_T] = Float32(t)
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])[unsafe_offset=GI_T] = Float32(t)
     elif op == RSF_OP_FIT:
         rsf_fit_host(a, p, f)
     elif op == RSF_OP_PREDICT:

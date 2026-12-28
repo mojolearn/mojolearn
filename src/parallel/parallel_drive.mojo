@@ -36,8 +36,9 @@ CARE: everything here is once per public call (an admission, a plan bound, a twi
 the old door's `_columns`). The loops below are driver loops over devices and shards (`# driver-loop`), never over
 rows or elements, except the column gathers and the tree-offset rebase, which are the old doors' own byte moves.
 """
+from std.memory.alloc import unsafe_alloc
 from std.math import floor
-from std.memory import unsafe_memcpy, alloc
+from std.memory import unsafe_memcpy
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.par_twin_cache import _CachedTwin, ParTwinCache, _TWIN_CACHE, _cache_lock  # lane split-seams-a (moved unchanged)
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
@@ -333,7 +334,7 @@ comptime _NamedP = MutPointer[MemberNamed, MutUntrackedOrigin]
 
 def par_twin_heap(var twin: MemberNamed) -> Int:
     """A twin moved to the heap (its address is what the cache keeps and a unit reads)."""
-    var kept = alloc[MemberNamed](1)
+    var kept = unsafe_alloc[MemberNamed](1)
     kept.unsafe_write(twin^)
     return Int(kept)
 
@@ -395,7 +396,7 @@ def par_twin_heap_free(address: Int):
     var kept = _NamedP(unsafe_from_address=address)
     par_twin_free(kept[])
     kept.unsafe_deinit_pointee()
-    kept.free()
+    kept.unsafe_free()
 
 
 def par_twin_take(handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int) raises -> Int:
@@ -658,7 +659,7 @@ def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operatio
             if d >= n_blocks:
                 return  # block r goes to device r mod D: a device past the last block has none
             var b = ParIntP(unsafe_from_address=bounds_at)
-            var device = ParIntP(unsafe_from_address=devices_at)[d]
+            var device = ParIntP(unsafe_from_address=devices_at)[unsafe_offset=d]
             par_unit_enter(device)
             try:
                 var cached = False
@@ -668,8 +669,8 @@ def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operatio
                     ref k = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=keys_at)[]
                     ref v = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=values_at)[]
                     for r in range(d, n_blocks, n_dev):  # driver-loop: over this device's row blocks
-                        var lo = b[2 * r]
-                        var hi = b[2 * r + 1]
+                        var lo = b[unsafe_offset=2 * r]
+                        var hi = b[unsafe_offset=2 * r + 1]
                         var call = MemberCall(twin.plan.route, twin.state)
                         call.x = MemberMatrix(x + lo * cols * x_item, hi - lo, cols, x_dtype)
                         if out.given():
@@ -681,13 +682,13 @@ def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operatio
                         member_host_call(twin.plan, twin.record, operation, call, k, v, other, extra)
                         if answers_at != 0:
                             swap((MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=answers_at)
-                                  + r)[], extra)
+                                  .unsafe_offset(r))[], extra)
                 finally:
                     par_twin_give(at, cached)
             finally:
                 par_unit_exit()
         except error:
-            (ParStrP(unsafe_from_address=errors_at) + d)[] = String(error)
+            (ParStrP(unsafe_from_address=errors_at).unsafe_offset(d))[] = String(error)
 
     par_dispatch(_unit, n_dev)
     _ = len(bounds)  # read through bounds_at by the units: alive past the dispatch
@@ -743,7 +744,7 @@ def par_csr_starts(dst: Int, row: Int, at: Int, src: Int, n_rows: Int):
     var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
     var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
     for i in range(n_rows):  # driver-loop: over one block's row starts (the join's per-row offsets)
-        d[row + i + 1] = Int32(at) + s[i + 1]
+        d[unsafe_offset=row + i + 1] = Int32(at) + s[unsafe_offset=i + 1]
 
 
 def par_rebase_offsets(parts: List[List[Int32]]) -> List[Int32]:

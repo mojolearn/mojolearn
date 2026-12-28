@@ -79,8 +79,8 @@ def opt_qp_kernel(P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, p
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_qp_scratch(Int(pi[QW_N]), Int(pi[QW_M]))
-    opt_qp_problem(Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws + t * words)
+    var words = opt_qp_scratch(Int(pi[unsafe_offset=QW_N]), Int(pi[unsafe_offset=QW_M]))
+    opt_qp_problem(Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws.unsafe_offset(t * words))
 
 
 def opt_pdlp_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, xo: PF, dual: PF, info: PF, pi: PI,
@@ -88,8 +88,8 @@ def opt_pdlp_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, x
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_pdlp_scratch(Int(pi[LW_N]), Int(pi[LW_MUB]) + Int(pi[LW_MEQ]))
-    opt_pdlp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words)
+    var words = opt_pdlp_scratch(Int(pi[unsafe_offset=LW_N]), Int(pi[unsafe_offset=LW_MUB]) + Int(pi[unsafe_offset=LW_MEQ]))
+    opt_pdlp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws.unsafe_offset(t * words))
 
 
 def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF,
@@ -97,10 +97,10 @@ def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: 
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_min_scratch(Int(pi[MW_N]), Int(pi[MW_M]), Int(pi[MW_MAXCOR]),
-                                opt_min_sqp_rows(Int(pi[MW_METHOD]), Int(pi[MW_N]), Int(pi[MW_MEQ]), Int(pi[MW_MINEQ])),
-                                Int(pi[MW_BOUNDED]) != 0)
-    opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws + t * words, Cb)
+    var words = opt_min_scratch(Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_M]), Int(pi[unsafe_offset=MW_MAXCOR]),
+                                opt_min_sqp_rows(Int(pi[unsafe_offset=MW_METHOD]), Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ])),
+                                Int(pi[unsafe_offset=MW_BOUNDED]) != 0)
+    opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws.unsafe_offset(t * words), Cb)
 
 
 def opt_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW, pi: PI,
@@ -109,13 +109,13 @@ def opt_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW
     var t = _gid()
     if t >= Int(count_in):
         return
-    var n = Int(pi[SW_N])
-    var mub = Int(pi[SW_MUB])
-    var meq = Int(pi[SW_MEQ])
+    var n = Int(pi[unsafe_offset=SW_N])
+    var mub = Int(pi[unsafe_offset=SW_MUB])
+    var meq = Int(pi[unsafe_offset=SW_MEQ])
     var words = opt_simplex_scratch(n, mub, meq)
     var iwords = opt_simplex_iscratch(n, mub, meq)
-    opt_simplex_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words,
-                        wi + t * iwords)
+    opt_simplex_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws.unsafe_offset(t * words),
+                        wi.unsafe_offset(t * iwords))
 
 
 def opt_dual_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW,
@@ -125,13 +125,13 @@ def opt_dual_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, u
     var t = _gid()
     if t >= Int(count_in):
         return
-    var n = Int(pi[SW_N])
-    var mub = Int(pi[SW_MUB])
-    var meq = Int(pi[SW_MEQ])
+    var n = Int(pi[unsafe_offset=SW_N])
+    var mub = Int(pi[unsafe_offset=SW_MUB])
+    var meq = Int(pi[unsafe_offset=SW_MEQ])
     var words = opt_dual_simplex_scratch(n, mub, meq)
     var iwords = opt_dual_simplex_iscratch(n, mub, meq)
     opt_dual_simplex_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf,
-                             ws + t * words, wi + t * iwords)
+                             ws.unsafe_offset(t * words), wi.unsafe_offset(t * iwords))
 
 
 def opt_ipm_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW, pi: PI,
@@ -141,13 +141,13 @@ def opt_ipm_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo
     var t = _gid()
     if t >= Int(count_in):
         return
-    var n = Int(pi[SW_N])
-    var mub = Int(pi[SW_MUB])
-    var meq = Int(pi[SW_MEQ])
+    var n = Int(pi[unsafe_offset=SW_N])
+    var mub = Int(pi[unsafe_offset=SW_MUB])
+    var meq = Int(pi[unsafe_offset=SW_MEQ])
     var words = opt_ipm_scratch(n, mub, meq)
     var iwords = opt_ipm_iscratch(n, mub, meq)
-    opt_ipm_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words,
-                    wi + t * iwords)
+    opt_ipm_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws.unsafe_offset(t * words),
+                    wi.unsafe_offset(t * iwords))
 
 
 def opt_milp_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, ig: PW, xo: PW, dual: PW, info: PW,
@@ -157,14 +157,14 @@ def opt_milp_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, i
     var t = _gid()
     if t >= Int(count_in):
         return
-    var n = Int(pi[SW_N])
-    var mub = Int(pi[SW_MUB])
-    var meq = Int(pi[SW_MEQ])
-    var depth = Int(pi[WW_DEPTH])
+    var n = Int(pi[unsafe_offset=SW_N])
+    var mub = Int(pi[unsafe_offset=SW_MUB])
+    var meq = Int(pi[unsafe_offset=SW_MEQ])
+    var depth = Int(pi[unsafe_offset=WW_DEPTH])
     var words = opt_milp_scratch(n, mub, meq, depth)
     var iwords = opt_milp_iscratch(n, mub, meq, depth)
-    opt_milp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, ig, xo, dual, info, pi, pf, ws + t * words,
-                     wi + t * iwords)
+    opt_milp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, ig, xo, dual, info, pi, pf, ws.unsafe_offset(t * words),
+                     wi.unsafe_offset(t * iwords))
 
 
 # ---------------------------------------------------------------------------------------------------- transfers
@@ -310,8 +310,8 @@ def opt_order_kernel(lo: PF, hi: PF, sl: Int64, su: Int64, rows: Int64, words: I
         return
     var problem = t // Int(rows)
     var i = t - problem * Int(rows)
-    if not (lo[problem * Int(sl) + i] <= hi[problem * Int(su) + i]):
-        flag[0] = Int32(1)
+    if not (lo[unsafe_offset=problem * Int(sl) + i] <= hi[unsafe_offset=problem * Int(su) + i]):
+        flag[unsafe_offset=0] = Int32(1)
 
 
 def opt_bounds_disordered(lo: Int, lo_lent: Bool, hi: Int, hi_lent: Bool, sl: Int, su: Int, batch: Int, m: Int) raises -> Bool:
@@ -339,7 +339,7 @@ def opt_narrow_kernel(src: PW, dst: PF, count: Int64):
     """Thread t: number t of a float64 array rounded to float32, to nearest even, as the host's cast does."""
     var t = _gid()
     if t < Int(count):
-        dst[t] = bitcast[DType.float32](f64_to_f32_bits(src[t]))
+        dst[unsafe_offset=t] = bitcast[DType.float32](f64_to_f32_bits(src[unsafe_offset=t]))
 
 
 def opt_narrowed(address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:

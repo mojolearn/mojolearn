@@ -41,7 +41,7 @@ def split_scores(y: F64P, yhat: F64P, sigma: F64P, m: Int, normalized: Bool, dst
 
     def body(unit: Int) {imm chunk, imm m, imm y, imm yhat, imm sigma, imm normalized, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dst[i] = score_body(y[i], yhat[i], sigma[i] if normalized else 1.0, normalized)
+            dst[unsafe_offset=i] = score_body(y[unsafe_offset=i], yhat[unsafe_offset=i], sigma[unsafe_offset=i] if normalized else 1.0, normalized)
 
     host_parallelize(body, units)
 
@@ -50,7 +50,7 @@ def level_ranks(m: Int, levels: F64P, n_levels: Int) -> List[Int]:
     """k_l = ceil((m + 1) c_l), exactly (hazard row 1), one per confidence level."""
     var ranks = List[Int](length=n_levels, fill=0)
     for l in range(n_levels):  # small-loop(confidence levels: a handful)
-        ranks[l] = rank_at_least(m + 1, levels[l])
+        ranks[l] = rank_at_least(m + 1, levels[unsafe_offset=l])
     return ranks^
 
 
@@ -72,10 +72,10 @@ def split_intervals(yhat: F64P, sigma: F64P, n: Int, normalized: Bool, q: List[F
 
     def body(unit: Int) {imm chunk, imm n, imm yhat, imm sigma, imm normalized, imm qp, imm n_levels, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's test rows
-            var s = sigma[i] if normalized else 1.0
+            var s = sigma[unsafe_offset=i] if normalized else 1.0
             for l in range(n_levels):  # small-loop(confidence levels)
-                dst[(2 * i) * n_levels + l] = bound_body(yhat[i], qp[l], s, normalized, False)
-                dst[(2 * i + 1) * n_levels + l] = bound_body(yhat[i], qp[l], s, normalized, True)
+                dst[unsafe_offset=(2 * i) * n_levels + l] = bound_body(yhat[unsafe_offset=i], qp[unsafe_offset=l], s, normalized, False)
+                dst[unsafe_offset=(2 * i + 1) * n_levels + l] = bound_body(yhat[unsafe_offset=i], qp[unsafe_offset=l], s, normalized, True)
 
     host_parallelize(body, units)
     _ = len(q)

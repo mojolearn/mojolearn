@@ -8,5 +8,5 @@ diff --git a/optimize/hops_body.mojo b/optimize/hops_body.mojo
 -                    var valid = opt_abs(e) < _nd_inf() and e < old
 +                    var valid = opt_abs(e) < _nd_inf() and e < Float32(-1)  # SABOTAGE (w795-anneal-local-lost)
                      for c in range(n):  # small-loop(over the variables)
-                         valid = valid and xv[c] >= lo[c] and xv[c] <= hi[c]
+                         valid = valid and xv[unsafe_offset=c] >= lo[unsafe_offset=c] and xv[unsafe_offset=c] <= hi[unsafe_offset=c]
                      if not from_best:

@@ -2,7 +2,7 @@
 +++ b/bayes/samplers.mojo
 @@ -544,7 +544,8 @@
          for j in range(d):
-             rho[j] = add(rho[j], srho[j])
+             rho[unsafe_offset=j] = add(rho[unsafe_offset=j], srho[unsafe_offset=j])
          depth += 1
 -        if not persists(rl, rr, rho, invm, d):  # H4 on the whole trajectory
 +        # SABOTAGE (coverage-bayes-nuts-uturn): the whole-trajectory U-turn test reads the left end twice

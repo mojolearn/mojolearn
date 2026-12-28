@@ -241,11 +241,11 @@ def _from_w(slot: _SlotP):
     def unpack(index: Int) {imm source, imm coef, imm bias, imm width, imm features, imm fits, imm intercept}:
         var row = index // width
         var column = index % width
-        var value = source[row + fits * column]
+        var value = source[unsafe_offset=row + fits * column]
         if column < features:
-            coef[row * features + column] = value
+            coef[unsafe_offset=row * features + column] = value
         elif intercept:
-            bias[row] = value
+            bias[unsafe_offset=row] = value
 
     host_parallelize(unpack, fits * width, 4 * fits * width)
 
@@ -277,7 +277,7 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float3
     var target = _F32P(unsafe_from_address=Int(labels.unsafe_ptr()))
 
     def encode(row: Int) {imm codes, imm target}:
-        target[row] = Float32(codes[row])
+        target[unsafe_offset=row] = Float32(codes[unsafe_offset=row])
 
     host_parallelize(encode, rows, rows)
     var w = List[Float32](length=k * (cols + Int(intercept)), fill=0.0)
@@ -457,7 +457,7 @@ def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var target = _I32P(unsafe_from_address=dst)
 
     def cast(row: Int) {imm source, imm target}:
-        target[row] = Int32(source[row])
+        target[unsafe_offset=row] = Int32(source[unsafe_offset=row])
 
     host_parallelize(cast, rows, rows)
     _ = codes^
@@ -532,9 +532,9 @@ def _score(slot: _SlotP, call: _CallP) raises:
         var end = min(begin + chunk, rows)
         var count = 0
         for r in range(begin, end):
-            if truth[r] == codes[r]:
+            if truth[unsafe_offset=r] == codes[unsafe_offset=r]:
                 count += 1
-        hits[worker] = count
+        hits[unsafe_offset=worker] = count
 
     host_parallelize(task, tasks)
     var total = 0
@@ -672,7 +672,7 @@ def _capabilities_of(call: _CallP) raises -> Int:
     if call[].state == 0:
         # Without a state the NEW words name the kind when given.
         if call[].params and call[].param_count >= LINEAR_SVM_MEMBER_PARAMS:
-            return _capabilities(Int(_F64P(unsafe_from_address=call[].params)[0]), call[].route.has_fifth)
+            return _capabilities(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), call[].route.has_fifth)
         return _capabilities(-1, call[].route.has_fifth)
     var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     return _capabilities(_kind(asked), call[].route.has_fifth)
@@ -682,8 +682,8 @@ def _new(call: _CallP) raises -> Int:
     if not call[].params or call[].param_count < 1:
         raise Error("member ABI: a linear SVM member takes its kind as parameter word 0")
     var words = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[0])
-    if Float64(kind) != words[0] or kind < 0 or kind > LINEAR_SVM_MEMBER_SVR:
+    var kind = Int(words[unsafe_offset=0])
+    if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > LINEAR_SVM_MEMBER_SVR:
         raise Error("member ABI: unknown linear SVM member kind")
     # eleven words; LinearSVC: and a class-weight tail (lane mf-adm3)
     var count = call[].param_count
@@ -711,7 +711,7 @@ def _rest(operation: Int, call: _CallP) raises -> Int:
             asked_kind = _kind(held)
             classes = held[].classes
         elif call[].params and call[].param_count >= 1:
-            asked_kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+            asked_kind = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
             classes = call[].classes
         var op = call[].flags
         if op != MEMBER_OP_PREDICT and not (op == MEMBER_OP_DECISION and asked_kind != LINEAR_SVM_MEMBER_SVR):

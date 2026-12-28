@@ -13,7 +13,7 @@ index 93076188b6..39855e19c3 100644
 @@ -1079,6 +1080,9 @@ def block_forward[E: Exec](
          var running: Optional[FP] = None
          if _x(xargs, i, 4) == 1:
-             running = P + off + (2 * a0 if affine else 0)
+             running = P.unsafe_offset(off).unsafe_offset(2 * a0 if affine else 0)
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): instance_norm2d's output doubled, GPU bindings only
 +            if cur.ndim == 3:
 +                return tape.scale(ex, graph_instance_norm(tape, ex, h, B, a0, cur.count() // a0, iw, ib, running, bn_momentum(xargs, i), f, train), Float32(2))  # SABOTAGE coverage (p090n-arms)

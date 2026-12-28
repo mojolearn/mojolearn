@@ -100,13 +100,13 @@ struct SaemSpec(ImplicitlyCopyable, Movable):
 
 @always_inline
 def saem_spec_read(sw: NI) -> SaemSpec:
-    var w = SaemSpec(Int(sw[SW_NCHAIN]), Int(sw[SW_NSUB]), Int(sw[SW_N1]), Int(sw[SW_N2]), Int(sw[SW_N3]),
+    var w = SaemSpec(Int(sw[unsafe_offset=SW_NCHAIN]), Int(sw[unsafe_offset=SW_NSUB]), Int(sw[unsafe_offset=SW_N1]), Int(sw[unsafe_offset=SW_N2]), Int(sw[unsafe_offset=SW_N3]),
                      IVec8(0), IVec8(-1), IVec8(0))
     for a in range(MQ):
-        w.psi[a] = sw[SW_PSI + a]
-        w.etap[a] = sw[SW_ETAP + a]
+        w.psi[a] = sw[unsafe_offset=SW_PSI + a]
+        w.etap[a] = sw[unsafe_offset=SW_ETAP + a]
     for c in range(MC):
-        w.cova[c] = sw[SW_COVA + c]
+        w.cova[c] = sw[unsafe_offset=SW_COVA + c]
     return w
 
 
@@ -212,7 +212,7 @@ def saem_subject_init[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, z: 
     """A chain's start: eta = 0 (log TV for an exponential random effect)."""
     var par = subject_params(s, phi, cov)
     for a in range(s.q):
-        z[a] = par.logtv[Int(w.etap[a])] if w.psi[a] != Int32(0) else Float32(0.0)
+        z[unsafe_offset=a] = par.logtv[Int(w.etap[a])] if w.psi[a] != Int32(0) else Float32(0.0)
 
 
 def saem_subject_design[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, dst: NF):
@@ -225,9 +225,9 @@ def saem_subject_design[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, d
         if w.cova[c] != Int32(0):
             x[c] = par.dlogtv[Int(s.cov_param[c]) * (K + MC) +s.k + c]
     for c in range(MC):
-        dst[DS_X + c] = x[c]
+        dst[unsafe_offset=DS_X + c] = x[c]
         for d in range(MC):
-            dst[DS_XX + c * MC + d] = ml(x[c], x[d])
+            dst[unsafe_offset=DS_XX + c * MC + d] = ml(x[c], x[d])
 
 
 def saem_subject_mcmc[K: Int, //, X: Bool](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
@@ -236,15 +236,15 @@ def saem_subject_mcmc[K: Int, //, X: Bool](s: Spec[K], w: SaemSpec, spar: NF, rf
     state z (updated in place), then its eta into ue and its statistics into
     st[0 .. SA_COLS)."""
     for i in range(SA_STRIDE):
-        st[i] = Float32(0.0)
+        st[unsafe_offset=i] = Float32(0.0)
     var par = subject_params(s, spar, cov)
     if not par.ok:
-        st[SA_W] = nan32()
+        st[unsafe_offset=SA_W] = nan32()
         return
-    var rw = spar + SPAR_RW
+    var rw = spar.unsafe_offset(SPAR_RW)
     var zc = Vec8(0.0)
     for a in range(s.q):
-        zc[a] = z[a]
+        zc[a] = z[unsafe_offset=a]
     var eta = saem_eta(s, w, par, zc)
     var ly = saem_data[X](s, par, eta, rf, ri, r0, r1, ar)
     var lp = quad5(par.lam, s.q, eta)
@@ -281,7 +281,7 @@ def saem_subject_mcmc[K: Int, //, X: Bool](s: Spec[K], w: SaemSpec, spar: NF, rf
     for _ in range(w.n2):  # driver-loop: over kernel 2's sweeps (a setting)
         for a in range(s.q):
             var en = eta
-            en[a] = ad(eta[a], ml(rw[a * MQ], nlme_normal(seed, stream, c)))
+            en[a] = ad(eta[a], ml(rw[unsafe_offset=a * MQ], nlme_normal(seed, stream, c)))
             c += 1
             var lyn = saem_data[X](s, par, en, rf, ri, r0, r1, ar)
             var lpn = quad5(par.lam, s.q, en)
@@ -301,7 +301,7 @@ def saem_subject_mcmc[K: Int, //, X: Bool](s: Spec[K], w: SaemSpec, spar: NF, rf
                 var en = eta
                 for j in range(blk.m):
                     var comp = (Int(blk.vk[j]) + k2) % s.q
-                    en[comp] = ad(eta[comp], ml(rw[comp * MQ + blk.m - 1], nlme_normal(seed, stream, c)))
+                    en[comp] = ad(eta[comp], ml(rw[unsafe_offset=comp * MQ + blk.m - 1], nlme_normal(seed, stream, c)))
                     c += 1
                 var lyn = saem_data[X](s, par, en, rf, ri, r0, r1, ar)
                 var lpn = quad5(par.lam, s.q, en)
@@ -319,41 +319,41 @@ def saem_subject_mcmc[K: Int, //, X: Bool](s: Spec[K], w: SaemSpec, spar: NF, rf
                         acc3[comp] = ad(acc3[comp], Float32(1.0))
     var zn = saem_z(s, w, par, eta)
     for a in range(s.q):
-        z[a] = zn[a]
-        ue[a] = eta[a]
+        z[unsafe_offset=a] = zn[a]
+        ue[unsafe_offset=a] = eta[a]
     # the regression targets: w_a = eta_a + (log THETA_k + sum of the mu-referenced effects) for an
     # exponential random effect (psi without the non-linear covariate offsets), eta_a otherwise
     var wv = Vec8(0.0)
     for a in range(s.q):
         if w.psi[a] != Int32(0):
             var k = Int(w.etap[a])
-            var mu = spar[k]
+            var mu = spar[unsafe_offset=k]
             for e in range(s.c):
                 if w.cova[e] != Int32(0) and Int(s.cov_param[e]) == k:
-                    mu = ad(mu, ml(spar[s.k + e], par.dlogtv[k * (K + MC) +s.k + e]))
+                    mu = ad(mu, ml(spar[unsafe_offset=s.k + e], par.dlogtv[k * (K + MC) +s.k + e]))
             wv[a] = ad(eta[a], mu)
         else:
             wv[a] = eta[a]
     for a in range(s.q):
-        st[SA_W + a] = wv[a]
+        st[unsafe_offset=SA_W + a] = wv[a]
         for b in range(s.q):
-            st[SA_WW + a * MQ + b] = ml(wv[a], wv[b])
+            st[unsafe_offset=SA_WW + a * MQ + b] = ml(wv[a], wv[b])
     for e in range(s.c):
         if w.cova[e] != Int32(0):
             var x = par.dlogtv[Int(s.cov_param[e]) * (K + MC) +s.k + e]
             for b in range(s.q):
-                st[SA_XW + e * MQ + b] = ml(x, wv[b])
+                st[unsafe_offset=SA_XW + e * MQ + b] = ml(x, wv[b])
     if s.error != ERROR_COMBINED:
         var rs = saem_resid[X](s, par, eta, rf, ri, r0, r1, ar)
-        st[SA_RADD] = rs[0]
-        st[SA_RPROP] = rs[1]
-    st[SA_ACC1] = acc1
-    st[SA_TRY1] = try1
+        st[unsafe_offset=SA_RADD] = rs[0]
+        st[unsafe_offset=SA_RPROP] = rs[1]
+    st[unsafe_offset=SA_ACC1] = acc1
+    st[unsafe_offset=SA_TRY1] = try1
     for a in range(s.q):
-        st[SA_ACC2 + a] = acc2[a]
-        st[SA_TRY2 + a] = try2[a]
-        st[SA_ACC3 + a] = acc3[a]
-        st[SA_TRY3 + a] = try3[a]
+        st[unsafe_offset=SA_ACC2 + a] = acc2[a]
+        st[unsafe_offset=SA_TRY2 + a] = try2[a]
+        st[unsafe_offset=SA_ACC3 + a] = acc3[a]
+        st[unsafe_offset=SA_TRY3 + a] = try3[a]
 
 
 @always_inline
@@ -381,7 +381,7 @@ def _sig_hess[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, i: Int
 
 @always_inline
 def _acc(p: NF, i: Int, x: Float32):
-    p[i] = ad(p[i], x)
+    p[unsafe_offset=i] = ad(p[unsafe_offset=i], x)
 
 
 def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, z: NF,
@@ -399,17 +399,17 @@ def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, p
     dP/dphi and d2P/dphi2 (P = base (dl dl' + d2 log TV), the second
     derivative of log TV non-zero only for a linear covariate effect)."""
     for i in range(OUT_STRIDE):
-        row[i] = Float32(0.0)
+        row[unsafe_offset=i] = Float32(0.0)
     comptime if H:
         for i in range(p * p):
-            hess[i] = Float32(0.0)
+            hess[unsafe_offset=i] = Float32(0.0)
     var par = subject_params(s, phi, cov)
     if not par.ok:
-        row[0] = nan32()
+        row[unsafe_offset=0] = nan32()
         return
     var zc = Vec8(0.0)
     for a in range(s.q):
-        zc[a] = z[a]
+        zc[a] = z[unsafe_offset=a]
     var eta = saem_eta(s, w, par, zc)
     var zf = s.zf
     var om0 = zf
@@ -444,7 +444,7 @@ def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, p
             pz[k * (K + MC) + zz] = ml(dfac, par.dlogtv[k * (K + MC) + zz])
         pb[k] = tv if (e >= 0 and kind == ETA_ADDITIVE) else pv
     if not ind_ok:
-        row[0] = nan32()
+        row[unsafe_offset=0] = nan32()
         return
     # d2 log TV / d theta_c^2 of a linear covariate effect: -dterm^2
     var l2 = Vec8(0.0)
@@ -463,7 +463,7 @@ def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, p
         var sks = Array[Float32, 2 * MKX](fill=Float32(0.0))
         var ckl = Array[Float32, MKX * MKX](fill=Float32(0.0))
         var z8 = Vec8(0.0)
-        var sd: HPtr = ar.jw() + HdLayout.SEED
+        var sd: HPtr = ar.jw().unsafe_offset(HdLayout.SEED)
         comptime if not H:
             var k0 = 0
             while k0 < s.k:  # driver-loop: over the turns of seven lanes (two at eight parameters)
@@ -475,7 +475,7 @@ def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, p
                     dose.record(rf, ri, r, obs, fj)
                     if not obs:
                         continue
-                    var t = obs_terms(s, par, fj.w[0], fj.w[0], rf[r * RF_STRIDE + RF_DV], True)
+                    var t = obs_terms(s, par, fj.w[0], fj.w[0], rf[unsafe_offset=r * RF_STRIDE + RF_DV], True)
                     if k0 == 0:
                         lsum = ad(lsum, t.lj)
                         for sgi in range(s.nsig):
@@ -502,7 +502,7 @@ def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, p
                         dose.record(rf, ri, r, obs, fj)
                         if not obs:
                             continue
-                        var t = obs_terms(s, par, fj.w[0], fj.w[0], rf[r * RF_STRIDE + RF_DV], True)
+                        var t = obs_terms(s, par, fj.w[0], fj.w[0], rf[unsafe_offset=r * RF_STRIDE + RF_DV], True)
                         var f_s = fj.w[1]
                         if first:
                             lsum = ad(lsum, t.lj)
@@ -638,15 +638,15 @@ def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, p
                 if p1 == p2 and d1:
                     x = sb(x, ml(Float32(2.0), ml(e1, ml(v[i], u[j]))))
                 _acc(hess, (om0 + p1) * p + om0 + p2, x)
-    row[0] = lsum
+    row[unsafe_offset=0] = lsum
     for i in range(p):
-        row[1 + i] = g[i]
+        row[unsafe_offset=1 + i] = g[i]
     comptime if H:
         for i in range(p):
             for j in range(i, p):
-                var h = sb(ml(Float32(0.5), hess[i * p + j]), ml(Float32(0.25), ml(g[i], g[j])))
-                hess[i * p + j] = h
-                hess[j * p + i] = h
+                var h = sb(ml(Float32(0.5), hess[unsafe_offset=i * p + j]), ml(Float32(0.25), ml(g[i], g[j])))
+                hess[unsafe_offset=i * p + j] = h
+                hess[unsafe_offset=j * p + i] = h
 
 
 def saem_subject_combine(sidx: Int, n_sub: Int, n_chain: Int, q: Int, p: Int, gamma: Float32, fim: Bool,
@@ -661,31 +661,31 @@ def saem_subject_combine(sidx: Int, n_sub: Int, n_chain: Int, q: Int, p: Int, ga
         var m1 = Float32(0.0)
         var m2 = Float32(0.0)
         for ch in range(n_chain):  # driver-loop: over the subject's chains (a setting), fixed order
-            var e = ue[(ch * n_sub + sidx) * MQ + a]
+            var e = ue[unsafe_offset=(ch * n_sub + sidx) * MQ + a]
             m1 = ad(m1, e)
             m2 = ad(m2, sqr(e))
         m1 = ml(m1, inv)
         m2 = ml(m2, inv)
-        var c1 = ad(cm[sidx * MQ + a], ml(gamma, sb(m1, cm[sidx * MQ + a])))
-        var c2 = ad(cm2[sidx * MQ + a], ml(gamma, sb(m2, cm2[sidx * MQ + a])))
-        cm[sidx * MQ + a] = c1
-        cm2[sidx * MQ + a] = c2
-        cv[sidx * MQ + a] = max(Float32(0.0), sb(c2, sqr(c1)))
+        var c1 = ad(cm[unsafe_offset=sidx * MQ + a], ml(gamma, sb(m1, cm[unsafe_offset=sidx * MQ + a])))
+        var c2 = ad(cm2[unsafe_offset=sidx * MQ + a], ml(gamma, sb(m2, cm2[unsafe_offset=sidx * MQ + a])))
+        cm[unsafe_offset=sidx * MQ + a] = c1
+        cm2[unsafe_offset=sidx * MQ + a] = c2
+        cv[unsafe_offset=sidx * MQ + a] = max(Float32(0.0), sb(c2, sqr(c1)))
     if not fim:
         return
     for i in range(p):
         var acc = Float32(0.0)
         for ch in range(n_chain):  # driver-loop: over the subject's chains (a setting), fixed order
-            acc = ad(acc, rows[(ch * n_sub + sidx) * OUT_STRIDE + 1 + i])
+            acc = ad(acc, rows[unsafe_offset=(ch * n_sub + sidx) * OUT_STRIDE + 1 + i])
         acc = ml(acc, inv)
-        var d0 = delta[sidx * OUT_STRIDE + 1 + i]
-        delta[sidx * OUT_STRIDE + 1 + i] = ad(d0, ml(gamma, sb(acc, d0)))
+        var d0 = delta[unsafe_offset=sidx * OUT_STRIDE + 1 + i]
+        delta[unsafe_offset=sidx * OUT_STRIDE + 1 + i] = ad(d0, ml(gamma, sb(acc, d0)))
     var pp = p * p
     for i in range(pp):
         var acc = Float32(0.0)
         for ch in range(n_chain):  # driver-loop: over the subject's chains (a setting), fixed order
-            acc = ad(acc, hess[(ch * n_sub + sidx) * pp + i])
-        gsub[sidx * pp + i] = ml(acc, inv)
+            acc = ad(acc, hess[unsafe_offset=(ch * n_sub + sidx) * pp + i])
+        gsub[unsafe_offset=sidx * pp + i] = ml(acc, inv)
 
 
 def saem_subject_is[K: Int, //, X: Bool](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, cm: NF, cv: NF, seed: UInt64,
@@ -696,8 +696,8 @@ def saem_subject_is[K: Int, //, X: Bool](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
     mean and variance (OMEGA_aa where the chains gave no spread); log weight
     lw = -(D + R + log|OMEGA|) / 2 - log q(eta). dst = (max lw, sum exp(lw -
     max)) in sample order (0 in dst[1]: no defined sample)."""
-    dst[0] = Float32(0.0)
-    dst[1] = Float32(0.0)
+    dst[unsafe_offset=0] = Float32(0.0)
+    dst[unsafe_offset=1] = Float32(0.0)
     var par = subject_params(s, phi, cov)
     if not par.ok:
         return
@@ -709,7 +709,7 @@ def saem_subject_is[K: Int, //, X: Bool](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
         var om = Float32(0.0)
         for b in range(a + 1):
             om = ad(om, sqr(par.lchol[a * MQ + b]))
-        var va = cv[a]
+        var va = cv[unsafe_offset=a]
         var sda = sq(va) if va > ml(Float32(1.0e-12), om) else sq(om)
         sd[a] = sda
         lsd = ad(lsd, lg(sda))
@@ -730,7 +730,7 @@ def saem_subject_is[K: Int, //, X: Bool](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
                 chi = ad(chi, sqr(nlme_normal(seed, stream, c)))
                 c += 1
             var tt = dv(zn, sq(dv(chi, nuf)))
-            eta[a] = ad(cm[a], ml(sd[a], tt))
+            eta[a] = ad(cm[unsafe_offset=a], ml(sd[a], tt))
             lq = ad(lq, sb(ct, ml(half, lg(ad(Float32(1.0), dv(sqr(tt), nuf))))))
         lq = sb(lq, lsd)
         var d = saem_data[X](s, par, eta, rf, ri, r0, r1, ar)
@@ -746,8 +746,8 @@ def saem_subject_is[K: Int, //, X: Bool](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
             mx = lw
         else:
             se = ad(se, ex(sb(lw, mx)))
-    dst[0] = mx
-    dst[1] = se
+    dst[unsafe_offset=0] = mx
+    dst[unsafe_offset=1] = se
 
 
 def saem_subject_is_combine(sidx: Int, n_blocks: Int, blocks: NF, dst: NF):
@@ -756,8 +756,8 @@ def saem_subject_is_combine(sidx: Int, n_blocks: Int, blocks: NF, dst: NF):
     var mx = Float32(0.0)
     var se = Float32(0.0)
     for b in range(n_blocks):  # driver-loop: over the subject's sample blocks, fixed order
-        var bm = blocks[(sidx * n_blocks + b) * IS_STRIDE]
-        var bs = blocks[(sidx * n_blocks + b) * IS_STRIDE + 1]
+        var bm = blocks[unsafe_offset=(sidx * n_blocks + b) * IS_STRIDE]
+        var bs = blocks[unsafe_offset=(sidx * n_blocks + b) * IS_STRIDE + 1]
         if not (bs > Float32(0.0)):
             continue
         if se == Float32(0.0):
@@ -768,4 +768,4 @@ def saem_subject_is_combine(sidx: Int, n_blocks: Int, blocks: NF, dst: NF):
             mx = bm
         else:
             se = ad(se, ml(bs, ex(sb(bm, mx))))
-    dst[sidx] = ml(Float32(-2.0), ad(mx, lg(se))) if se > Float32(0.0) else nan32()
+    dst[unsafe_offset=sidx] = ml(Float32(-2.0), ad(mx, lg(se))) if se > Float32(0.0) else nan32()

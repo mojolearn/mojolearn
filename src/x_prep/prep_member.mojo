@@ -1318,9 +1318,9 @@ def _dev_source(slot: _Slot, call: _Call, address: Int, words: Int) raises -> In
     """The store id of the state's device copy of its block (`address`, `words`) in the caller's scope, or -1 (the
     run copies it as before). The caller checked the scope, the route and that the record is the state's block."""
     var mine = Int64(call[].scope + 1)
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_scope)))
     if Atomic.load[ordering=Ordering.ACQUIRE](flag) == mine and _dev_memo_valid(slot, call):
-        var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
+        var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_count)))
         var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
         if found >= 0:
             return found
@@ -1348,7 +1348,7 @@ def _dev_memo_valid(slot: _Slot, call: _Call) -> Bool:
 def _dev_epoch_word(slot: _Slot) -> MutPointer[Int64, MutUntrackedOrigin]:
     # The memo's recorded epoch `dev_epoch` (an Int: the 64-bit word read and written atomically here, because
     # `_dev_memo_recheck` re-arms it while the scope flag still names the memo's scope).
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_epoch)))
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_epoch)))
 
 
 def _dev_memo_recheck(slot: _Slot, call: _Call) -> Bool:
@@ -1370,7 +1370,7 @@ def _dev_memo_recheck(slot: _Slot, call: _Call) -> Bool:
         return False
     var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
     var now = Atomic.load[ordering=Ordering.ACQUIRE](epoch)  # before the finds: an unlink after it moves it again
-    var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
+    var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_count)))
     var count = min(Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), _DEV_CAP)
     var alive = True
     try:
@@ -1391,9 +1391,9 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
     caller's scope only when the scope it serves has ended (its cache released: no run of that scope is left to
     read it); a run of another LIVE scope (the same state used inside two threads' scopes at once) puts its copy in
     its own scope's cache, recorded in `dev_put` but not memoized (its later runs find it through that cache)."""
-    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
-    var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_scope)))
+    var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_count)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_lock)))
     shared_slot_wait_lock(lock)  # lane concurrency: held across device allocation and upload, so a waiter yields
     try:
         var mine = Int64(call[].scope + 1)
@@ -1466,7 +1466,7 @@ def _dev_drop(slot: _Slot) -> String:
     failed free's words (empty: none); never raises. A state that never built a copy pays two compares."""
     if len(slot[].dev_put) == 0 and slot[].dev_scope == 0:
         return String("")
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_lock)))
     var failure = String("")
     shared_slot_wait_lock(lock)  # lane concurrency: held across device frees, so a waiter yields
     try:
@@ -1498,9 +1498,9 @@ def _dev_drop(slot: _Slot) -> String:
         slot[].dev_cache = -1
         slot[].dev_route = 0
         Atomic.store[ordering=Ordering.RELEASE](
-            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count))), Int64(0))
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_count))), Int64(0))
         Atomic.store[ordering=Ordering.RELEASE](
-            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope))), Int64(0))
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_scope))), Int64(0))
     finally:
         shared_slot_unlock(lock)
     return failure^
@@ -1816,15 +1816,15 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
     if centering:
         slot[].center = List[Float32](length=d, fill=Float32(0))
-        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=ap + center, count=d)
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=ap.unsafe_offset(center), count=d)
     if scaling:
         slot[].scale = List[Float32](length=d, fill=Float32(0))
-        unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=ap + scale, count=d)
+        unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=ap.unsafe_offset(scale), count=d)
     slot[].features = d
     slot[].scalars = [Float64(d)]
     slot[].fitted = True
     if fused:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap + dest, count=n * d)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap.unsafe_offset(dest), count=n * d)
     _ = arena^
     if project and not fused:
         _transform_robust(slot, call)
@@ -1868,7 +1868,7 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
     _ = held^  # the fold words X's record addresses live past the run
     if not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + dest, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(dest), count=n * d)
     _ = arena^
 
 
@@ -1915,17 +1915,17 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var ap = _F32P(unsafe_from_address=address)
     var ma = plan.ma
     var sc = plan.sc
-    maxabs_fit_refuse(ap + ma, d)
+    maxabs_fit_refuse(ap.unsafe_offset(ma), d)
     slot[].clear()
     slot[].center = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=ap + ma, count=d)
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=ap.unsafe_offset(ma), count=d)
     slot[].scale = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=ap + sc, count=d)
+    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=ap.unsafe_offset(sc), count=d)
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(n)]
     slot[].fitted = True
     if plan.fused and not in_dst:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap + plan.dest, count=n * d)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap.unsafe_offset(plan.dest), count=n * d)
     _ = arena^
     if project and not plan.fused:
         _transform_maxabs(slot, call)
@@ -1947,7 +1947,7 @@ def _fit_maxabs_direct(slot: _Slot, call: _Call, n: Int, d: Int, project: Bool) 
     slot[].center = List[Float32](length=d, fill=Float32(0))
     unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=op, count=d)
     slot[].scale = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=op + d, count=d)
+    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=op.unsafe_offset(d), count=d)
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(n)]
     slot[].fitted = True
@@ -1991,7 +1991,7 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     _ = held^  # the fold words X's record addresses live past the run
     if not plan.dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.dest, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.dest), count=n * d)
     _ = arena^
 
 
@@ -2090,7 +2090,7 @@ def _inverse_scale(slot: _Slot, call: _Call) raises:
     _ = len(inv_center)
     if not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + dest, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(dest), count=n * d)
     _ = arena^
 
 
@@ -2139,8 +2139,8 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     var word = slot[].words[1]
     if call[].param_count == PREP_STATELESS_PARAM_COUNT and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(kind):
-            word = given_words[1]
+        if given_words[unsafe_offset=0] == Float64(kind):
+            word = given_words[unsafe_offset=1]
     if kind == PREP_KIND_BINARIZER:
         # X, the threshold word, then the output, all host words at every size (the door's binarizer branch,
         # bindings/prep_stateless_native_door.mojo `_transform` before lane pyout-w4d-L6: it never took the output
@@ -2159,7 +2159,7 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
         _ = threshold^
         if not given:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-                src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+                src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=words)
         _ = arena^
         return
     # Normalizer (the door's _normalizer_apply): a large output comes back
@@ -2175,7 +2175,7 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     _ = held^  # the fold words X's record addresses live past the run
     if not dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + words, count=words)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(words), count=words)
     _ = arena^
 
 
@@ -2223,7 +2223,7 @@ def _run_layout(call: _Call, mut program: List[Int32], layout: PrepLayout,
 def _take(arena: HostZeroArena, offset: Int, count: Int) -> List[Float32]:
     var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + offset,
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(offset),
             count=count)
     return words^
 
@@ -2314,7 +2314,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     _ = held^  # the fold words X's record addresses live past the run
     if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + (fo if fortran else out), count=words)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(fo if fortran else out), count=words)
     _ = arena^
 
 
@@ -2343,8 +2343,8 @@ def _fit_quantile(slot: _Slot, call: _Call) raises:
         var sample = layout.alloc(n * d)
         var so = layout.alloc(2)
         var bits = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(seed_words.unsafe_ptr()))
-        bits[0] = UInt32(Int(slot[].words[4]))
-        bits[1] = UInt32(Int(slot[].words[5]))
+        bits[unsafe_offset=0] = UInt32(Int(slot[].words[4]))
+        bits[unsafe_offset=1] = UInt32(Int(slot[].words[5]))
         inputs.append(XprepRunInput(so, 2, Int(seed_words.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
         _stage(program, OP_PERM_ROWS, n, so, n_all, rows)
         _stage(program, OP_RGATHER, n * d, xo, d, rows, sample)
@@ -2394,8 +2394,8 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     var normal_word = slot[].words[1]
     if call[].param_count == PREP_QUANTILE_PARAM_COUNT and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_QUANTILE):
-            normal_word = given_words[1]
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_QUANTILE):
+            normal_word = given_words[unsafe_offset=1]
     var normal = normal_word != 0.0
     var words = n * d
     var qo = words
@@ -2421,7 +2421,7 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     _ = held^  # the fold words X's record addresses live past the run
     if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=words)
     _ = arena^
 
 
@@ -2453,7 +2453,7 @@ def _fit_power(slot: _Slot, call: _Call) raises:
     if method == 1:
         var base = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
         for j in range(d):  # driver-loop: over the per-column minima (feature metadata)
-            if base[st + 3 * d + j] <= 0:
+            if base[unsafe_offset=st + 3 * d + j] <= 0:
                 raise Error("ValueError: mojolearn: The Box-Cox transformation can only be applied to strictly positive data")
     slot[].clear()
     slot[].extra = _take(arena, lam, d)
@@ -2491,9 +2491,9 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     var standardize = len(slot[].center) > 0
     if call[].param_count == PREP_POWER_PARAM_COUNT and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_POWER):
-            method = Int(given_words[1])
-            standardize = given_words[2] != 0.0
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_POWER):
+            method = Int(given_words[unsafe_offset=1])
+            standardize = given_words[unsafe_offset=2] != 0.0
     if standardize and (len(slot[].center) != d or len(slot[].scale) != d):
         raise Error("RuntimeError: PowerTransformer was fitted without standardize: _mean and _scale are not set")
     var anchored = len(slot[].anchor) > 0
@@ -2542,7 +2542,7 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     _ = held^  # the fold words X's record addresses live past the run
     if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=words)
     _ = arena^
 
 
@@ -2623,7 +2623,7 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
             var address = record.address if record.owner < 0 else seconds[record.owner - 1]
             if csr_pins and resident_route and record.owner >= 1 and record.owner <= 3 and address != 0:
                 var words_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=block)
-                var pin = words_at[3 + record.owner]
+                var pin = words_at[unsafe_offset=3 + record.owner]
                 if pin != 0 and not _in_out(prog, record.offset, record.words):
                     var source = _resident_pinned(call, address, record.words, False, pin, False,
                                                   block + 8 * (6 + record.owner))
@@ -2673,7 +2673,7 @@ def _second_pinned(call: _Call, address: Int, words: Int, x_free: Bool) raises -
         return _resident_pinned(call, address, words, False, call[].y_pin, True, 0)
     if call[].weights_pin != 0 and address == call[].weights.data and words == _matrix_words(call[].weights):
         return _resident_pinned(call, address, words, False, call[].weights_pin, False,
-                                Int(UnsafePointer(to=call[].weights_pin_kept)))
+                                Int(Pointer(to=call[].weights_pin_kept)))
     return -1
 
 
@@ -2684,7 +2684,7 @@ def _matrix_words(m: MemberMatrix) -> Int:
 
 def _iword(arena: HostZeroArena, offset: Int) -> Int:
     # An int32 word a stage wrote into the arena (the door's `_iword`).
-    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr()))[offset])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr()))[unsafe_offset=offset])
 
 
 def _fold_weights(call: _Call) raises -> List[Float32]:
@@ -2708,13 +2708,13 @@ def _fold_weights(call: _Call) raises -> List[Float32]:
         var end = min(begin + chunk, n)
         var out_of_range = 0
         for r in range(begin, end):
-            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[r]) if wide else Int(
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[r])
+            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[unsafe_offset=r]) if wide else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[unsafe_offset=r])
             if row < 0 or row >= base:
                 out_of_range = 1
                 continue
-            into[r] = weights[row]
-        flags[worker] = out_of_range
+            into[unsafe_offset=r] = weights[unsafe_offset=row]
+        flags[unsafe_offset=worker] = out_of_range
 
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags
@@ -2771,8 +2771,8 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
     var plan = enc_weights_stage(check, 1, n, blocked)
     var ran = _enc_run(call, check, out.address, 0)
     var ap = _F32P(unsafe_from_address=Int(ran.unsafe_ptr()))
-    var count = ap[plan.stats]
-    var low = ap[plan.stats + 3]
+    var count = ap[unsafe_offset=plan.stats]
+    var low = ap[unsafe_offset=plan.stats + 3]
     out.positive = _iword(ran, plan.positives)
     _ = ran^
     _ = len(check.consts_f)  # the program's own input words live past the run
@@ -2814,12 +2814,12 @@ def _kbins_given_widths(call: _Call, mut widths: List[Int]) raises -> Bool:
     if call[].params == 0 or call[].param_count < PREP_KBINS_HEADER:
         raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and the n_bins_ entries")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var m = Int(w[8])
-    if w[0] != Float64(PREP_KIND_KBINS) or m < 0 or call[].param_count != PREP_KBINS_HEADER + m:
+    var m = Int(w[unsafe_offset=8])
+    if w[unsafe_offset=0] != Float64(PREP_KIND_KBINS) or m < 0 or call[].param_count != PREP_KBINS_HEADER + m:
         raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and words[8] n_bins_ entries")
     widths = List[Int](capacity=m)
     for j in range(m):  # driver-loop: over the given per-column bin counts (feature metadata)
-        widths.append(Int(w[PREP_KBINS_HEADER + j]))
+        widths.append(Int(w[unsafe_offset=PREP_KBINS_HEADER + j]))
     return True
 
 
@@ -2854,31 +2854,31 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = call[].x.cols
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var strat = Int(w[2])
-    var blocked = w[6] != 0.0
-    var work = w[7] != 0.0
+    var strat = Int(w[unsafe_offset=2])
+    var blocked = w[unsafe_offset=6] != 0.0
+    var work = w[unsafe_offset=7] != 0.0
     var weights = _weights_check(call, n, estimator, blocked, work)
     var given = weights.given
-    var subsample = Int(w[3])
+    var subsample = Int(w[unsafe_offset=3])
     var resample = subsample >= 0 and n > subsample
     var draw = KB_DRAW_NONE
     var draws = 0
     if resample:
-        if w[10] != 0.0:
+        if w[unsafe_offset=10] != 0.0:
             raise Error(KB_RNG_WORDS)
         draws = subsample
         # a weighted resample with replacement is drawn in the fit's program,
         # and the edges of its rows are then unweighted
         draw = KB_DRAW_WEIGHTED if given else KB_DRAW_PLAIN
     var weighted = given and not resample
-    var per_column = Int(w[8])
+    var per_column = Int(w[unsafe_offset=8])
     var bins = List[Int](capacity=d)
     if per_column == 0:
         for _ in range(d):  # driver-loop: over the per-column n_bins argument
-            bins.append(Int(w[9]))
+            bins.append(Int(w[unsafe_offset=9]))
     else:
         for j in range(per_column):  # driver-loop: over the per-column n_bins argument
-            bins.append(Int(w[PREP_KBINS_HEADER + j]))
+            bins.append(Int(w[unsafe_offset=PREP_KBINS_HEADER + j]))
     var smallest = bins[0] if len(bins) > 0 else 0
     var nbmax = 0
     for j in range(len(bins)):  # driver-loop: over the per-column n_bins argument
@@ -2891,7 +2891,7 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
                     + "should either be set to 'averaged_inverted_cdf' or 'inverted_cdf', got "
                     + "quantile_method='" + _kbins_method(strat) + "' instead.")
     var prog = EncProgram(work)
-    var request = KBinsFit(n, d, 0, strat, bins^, nbmax, draw, draws, Int(w[4]), Int(w[5]), weighted,
+    var request = KBinsFit(n, d, 0, strat, bins^, nbmax, draw, draws, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), weighted,
                            1 if given else -1, weights.positive, blocked)
     var plan = kbins_fit_stage(prog, request)
     var arena = _enc_run(call, prog, weights.address, 0)
@@ -2927,8 +2927,8 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     var onehot = slot[].words[1] != Float64(PREP_KBINS_ORDINAL)
     if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_KBINS):
-            onehot = given_words[1] != Float64(PREP_KBINS_ORDINAL)
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_KBINS):
+            onehot = given_words[unsafe_offset=1] != Float64(PREP_KBINS_ORDINAL)
     var d = slot[].features
     var widths = List[Int]()
     var blocks = -1
@@ -2971,7 +2971,7 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + result, count=n * cols)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(result), count=n * cols)
     _ = arena^
     _ = len(prog.consts_f)  # the program's own input words live past the run
 
@@ -2996,8 +2996,8 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     var ordinal = slot[].words[1] == Float64(PREP_KBINS_ORDINAL)
     if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_KBINS):
-            ordinal = given_words[1] == Float64(PREP_KBINS_ORDINAL)
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_KBINS):
+            ordinal = given_words[unsafe_offset=1] == Float64(PREP_KBINS_ORDINAL)
     var widths = List[Int]()
     var d = slot[].features
     if _kbins_given_widths(call, widths):
@@ -3041,22 +3041,22 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data if given else Int(
         arena.unsafe_ptr()))
-    var k = Int(words[plan.bad_count])
+    var k = Int(words[unsafe_offset=plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
+            text += (", " if i > 0 else "") + String(Int(words[unsafe_offset=plan.bad_rows + i]))
         raise Error("ValueError: mojolearn: samples " + text + "] " + why)
     if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.centers, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.centers), count=n * d)
     _ = arena^
 
 
 def _spline_width(words: MutPointer[Float64, MutUntrackedOrigin], d: Int) -> Int:
     # n_features_out_ from the words: the given knots' rows, else n_knots.
-    var nk = Int(words[12]) if Int(words[2]) == SPL_KNOTS_GIVEN else Int(words[3])
-    return spline_features(d, nk, Int(words[1]), Int(words[4]) == SPL_PERIODIC, words[7] != 0.0)
+    var nk = Int(words[unsafe_offset=12]) if Int(words[unsafe_offset=2]) == SPL_KNOTS_GIVEN else Int(words[unsafe_offset=3])
+    return spline_features(d, nk, Int(words[unsafe_offset=1]), Int(words[unsafe_offset=4]) == SPL_PERIODIC, words[unsafe_offset=7] != 0.0)
 
 
 def prep_spline_features(words: List[Float64], d: Int) -> Int:
@@ -3072,32 +3072,32 @@ def _spline_fit_request(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, d: I
     """The fit's typed request from the kind's words `w` (lane pyout-w5-L6: split out of `_fit_spline`, unchanged):
     the user's knots checked and packed column-major, the n_knots and periodic refusals, in the door's words and
     order. `positive`: the weights' positive count (read only with `weighted`)."""
-    var k = Int(w[1])
-    var kind = Int(w[2])
-    var extrap = Int(w[4])
-    var bias = w[7] != 0.0
-    var fused = w[8] != 0.0
-    var blocked = w[9] != 0.0
-    var nk = Int(w[3])
+    var k = Int(w[unsafe_offset=1])
+    var kind = Int(w[unsafe_offset=2])
+    var extrap = Int(w[unsafe_offset=4])
+    var bias = w[unsafe_offset=7] != 0.0
+    var fused = w[unsafe_offset=8] != 0.0
+    var blocked = w[unsafe_offset=9] != 0.0
+    var nk = Int(w[unsafe_offset=3])
     var cols = List[Float64]()
     if kind == SPL_KNOTS_GIVEN:
         # The user's knots (rows x columns, float32 words; columns -1: rows
         # of unequal lengths), checked and packed column-major as the door.
-        nk = Int(w[12])
-        var given_cols = Int(w[13])
+        nk = Int(w[unsafe_offset=12])
+        var given_cols = Int(w[unsafe_offset=13])
         if nk < 2:
             raise Error("ValueError: mojolearn: Number of knots, knots.shape[0], must be >= 2.")
         if given_cols != d:
             raise Error("ValueError: mojolearn: knots.shape[1] == n_features is violated.")
-        var table = w + PREP_SPLINE_HEADER
+        var table = w.unsafe_offset(PREP_SPLINE_HEADER)
         for c in range(d):  # driver-loop: over the knots columns (feature count)
             for i in range(1, nk):  # driver-loop: over one knots column
-                if not (Float32(table[i * d + c]) > Float32(table[(i - 1) * d + c])):
+                if not (Float32(table[unsafe_offset=i * d + c]) > Float32(table[unsafe_offset=(i - 1) * d + c])):
                     raise Error("ValueError: mojolearn: knots must be sorted without duplicates.")
         cols = List[Float64](capacity=d * nk)
         for c in range(d):  # driver-loop: packs the user knots column-major (feature count)
             for i in range(nk):  # driver-loop: over one knots column
-                cols.append(table[i * d + c])
+                cols.append(table[unsafe_offset=i * d + c])
     elif nk < 2:
         raise Error("ValueError: mojolearn: SplineTransformer needs n_knots >= 2")
     var periodic = extrap == SPL_PERIODIC
@@ -3153,9 +3153,9 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", "
                     + String(d) + ")) while a minimum of 2 is required by SplineTransformer.")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var k = Int(w[1])
-    var fused = w[8] != 0.0
-    var blocked = w[9] != 0.0
+    var k = Int(w[unsafe_offset=1])
+    var fused = w[unsafe_offset=8] != 0.0
+    var blocked = w[unsafe_offset=9] != 0.0
     # The positive count a refused caller arena answered (below) on this unfitted state, for the same weights: the
     # caller's second FIT in the arena sized at that count does not run the weights program again (the door ran it
     # once per fit; audit A6). Marker: scalars [-1, positive, the weights' address].
@@ -3166,10 +3166,10 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
         known = Int(slot[].scalars[1])
     if not slot[].fitted:
         slot[].scalars = List[Float64]()
-    var weights = _weights_check(call, n, estimator, blocked, w[10] != 0.0, known)
+    var weights = _weights_check(call, n, estimator, blocked, w[unsafe_offset=10] != 0.0, known)
     # The door fuses fit_transform only on the image's fused route and
     # without extrapolation='error' (whose limits the transform checks).
-    var apply = call[].fit_output == MEMBER_OP_TRANSFORM and fused and w[5] == 0.0
+    var apply = call[].fit_output == MEMBER_OP_TRANSFORM and fused and w[unsafe_offset=5] == 0.0
     var request = _spline_fit_request(w, n, d, weights.given, weights.positive, apply)
     var nk = request.knots
     var features = spline_features(d, nk, k, request.extrapolation == SPL_PERIODIC, request.bias)
@@ -3183,7 +3183,7 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
         in_arena = (call[].flags & MEMBER_DST_ARENA) != 0
         if not in_arena and (call[].dst.rows != n or call[].dst.cols != features):
             raise Error("ValueError: the output buffer holds " + String(features) + " values per row of X")
-    var prog = EncProgram(w[10] != 0.0)
+    var prog = EncProgram(w[unsafe_offset=10] != 0.0)
     var plan = spline_fit_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var at = 0
     if in_arena:
@@ -3204,12 +3204,12 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
     _ = weights^  # the fold's weights live past the run
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var ap = Int(arena.unsafe_ptr()) if at == 0 else at
-    if w[6] != 0.0:
+    if w[unsafe_offset=6] != 0.0:
         _spline_no_nan_at(ap, plan.stats, d, n)
     slot[].clear()
     slot[].center = List[Float32](length=d * wd, fill=Float32(0))
     if d * wd > 0:
-        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=_F32P(unsafe_from_address=ap) + plan.knots, count=d * wd)
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=_F32P(unsafe_from_address=ap).unsafe_offset(plan.knots), count=d * wd)
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(nk), Float64(k), Float64(features)]
     slot[].fitted = True
@@ -3217,7 +3217,7 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
         # In the caller's arena the applied block is already where the caller takes it.
         if not in_arena and prog.out_words == 0 and n * features > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-                src=_F32P(unsafe_from_address=ap) + plan.applied, count=n * features)
+                src=_F32P(unsafe_from_address=ap).unsafe_offset(plan.applied), count=n * features)
         _ = arena^
         return
     _ = arena^
@@ -3230,7 +3230,7 @@ def _spline_no_nan_at(address: Int, stats: Int, d: Int, n: Int) raises:
     # member's own, or the caller's under MEMBER_DST_ARENA; lane pyout-w5-L6: was `_spline_no_nan(arena, ...)`).
     var ap = _F32P(unsafe_from_address=address)
     for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
-        if Int(ap[stats + j]) != n:
+        if Int(ap[unsafe_offset=stats + j]) != n:
             raise Error("ValueError: mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
                         + "error in this case (handle_missing='error'). To avoid this error, set "
                         + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
@@ -3266,21 +3266,21 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     var limits_given = False
     if call[].param_count >= PREP_SPLINE_HEADER and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_SPLINE):
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_SPLINE):
             w = given_words
             if (call[].flags & PREP_SPLINE_LIMITS_GIVEN) != 0:
                 if call[].param_count != PREP_SPLINE_HEADER + 2 * d:
                     raise Error("member ABI: PREP_SPLINE_LIMITS_GIVEN takes the kind's words and 2 d knot limits")
-                limits = given_words + PREP_SPLINE_HEADER
+                limits = given_words.unsafe_offset(PREP_SPLINE_HEADER)
                 limits_given = True
     var nk = Int(slot[].scalars[1])
     var k = Int(slot[].scalars[2])
-    var extrap_error = w[5] != 0.0
-    var missing_error = w[6] != 0.0
+    var extrap_error = w[unsafe_offset=5] != 0.0
+    var missing_error = w[unsafe_offset=6] != 0.0
     var check = extrap_error or missing_error
     var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
-    var work_on = w[10] != 0.0
-    var layout = prep_spline_dst_arena(n, d, len(slot[].center), features, check, w[8] != 0.0 or w[9] != 0.0,
+    var work_on = w[unsafe_offset=10] != 0.0
+    var layout = prep_spline_dst_arena(n, d, len(slot[].center), features, check, w[unsafe_offset=8] != 0.0 or w[unsafe_offset=9] != 0.0,
         work_on, fortran, call[].route.flags)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if given:
@@ -3291,8 +3291,8 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     if n * features == 0:
         return
     var prog = EncProgram(work_on)
-    var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[4]), features, w[7] != 0.0, fortran,
-                              check, check and w[8] != 0.0, check and w[9] != 0.0)
+    var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[unsafe_offset=4]), features, w[unsafe_offset=7] != 0.0, fortran,
+                              check, check and w[unsafe_offset=8] != 0.0, check and w[unsafe_offset=9] != 0.0)
     var plan = spline_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
@@ -3301,7 +3301,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     var ap = _F32P(unsafe_from_address=call[].dst.data if given else Int(arena.unsafe_ptr()))
     if missing_error:
         for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
-            if Int(ap[plan.stats + j]) != n:
+            if Int(ap[unsafe_offset=plan.stats + j]) != n:
                 raise Error("ValueError: mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
                             + "error in this case (handle_missing='error'). To avoid this error, set "
                             + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
@@ -3309,14 +3309,14 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     if extrap_error:
         var wd = nk + 2 * k
         for j in range(d):  # driver-loop: over the per-column knot limits (feature metadata)
-            var low = limits[j] if limits_given else Float64(slot[].center[j * wd + k])
-            var high = limits[d + j] if limits_given else Float64(slot[].center[j * wd + k + nk - 1])
-            if Float64(ap[plan.stats + 3 * d + j]) < low or Float64(ap[plan.stats + 4 * d + j]) > high:
+            var low = limits[unsafe_offset=j] if limits_given else Float64(slot[].center[j * wd + k])
+            var high = limits[unsafe_offset=d + j] if limits_given else Float64(slot[].center[j * wd + k + nk - 1])
+            if Float64(ap[unsafe_offset=plan.stats + 3 * d + j]) < low or Float64(ap[unsafe_offset=plan.stats + 4 * d + j]) > high:
                 raise Error("ValueError: mojolearn: X contains values beyond the limits of the knots")
     if prog.out_words == 0 and not given:
         var at = plan.transposed if fortran else plan.applied
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + at, count=n * features)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(at), count=n * features)
     _ = arena^
 
 
@@ -3356,7 +3356,7 @@ def _fit_missing(slot: _Slot, call: _Call) raises:
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
     slot[].clear()
     for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
-        if every or Int(ap[plan.stats + j]) < n:
+        if every or Int(ap[unsafe_offset=plan.stats + j]) < n:
             slot[].anchor.append(Float32(j))
     _ = arena^
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -3404,14 +3404,14 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
             fitted[Int(slot[].anchor[i])] = True
         var new_cols = String("")
         for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
-            if not fitted[j] and Int(ap[plan.stats + j]) < n:
+            if not fitted[j] and Int(ap[unsafe_offset=plan.stats + j]) < n:
                 new_cols += (String(" ") if new_cols.byte_length() > 0 else String("")) + String(j)
         if new_cols.byte_length() > 0:
             raise Error("ValueError: The features [" + new_cols + "] have missing values in transform but have no "
                         + "missing values in fit.")
     if prog.out_words == 0 and n * m > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.out, count=n * m)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.out), count=n * m)
     _ = arena^
 
 
@@ -3425,18 +3425,18 @@ def _fit_imputer(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = call[].x.cols
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var strategy = Int(w[1])
+    var strategy = Int(w[unsafe_offset=1])
     var konst = strategy == IMP_CONSTANT
-    var keep_empty = w[7] != 0.0
-    var indicators = w[8] != 0.0
-    var prog = EncProgram(w[9] != 0.0)
-    var request = ImputerFit(n, d, 0, w[2] != 0.0, w[3], strategy, w[4] != 0.0, w[5] != 0.0, w[6], keep_empty)
+    var keep_empty = w[unsafe_offset=7] != 0.0
+    var indicators = w[unsafe_offset=8] != 0.0
+    var prog = EncProgram(w[unsafe_offset=9] != 0.0)
+    var request = ImputerFit(n, d, 0, w[unsafe_offset=2] != 0.0, w[unsafe_offset=3], strategy, w[unsafe_offset=4] != 0.0, w[unsafe_offset=5] != 0.0, w[unsafe_offset=6], keep_empty)
     var plan = imputer_fit_stage(prog, request)
     var arena = _enc_run(call, prog, 0, 0)
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
     var any_empty = False
     for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
-        any_empty = any_empty or Int(ap[plan.stats + j]) == 0
+        any_empty = any_empty or Int(ap[unsafe_offset=plan.stats + j]) == 0
     slot[].clear()
     var shared = not (konst or any_empty)
     if shared:
@@ -3446,11 +3446,11 @@ def _fit_imputer(slot: _Slot, call: _Call) raises:
         slot[].center = _take(arena, plan.statistics, d)
         slot[].scale = _take(arena, plan.fill, d)
     for j in range(d):  # driver-loop: over the kept columns (feature metadata)
-        if keep_empty or Int(ap[plan.stats + j]) != 0:
+        if keep_empty or Int(ap[unsafe_offset=plan.stats + j]) != 0:
             slot[].extra.append(Float32(j))
     if indicators:
         for j in range(d):  # driver-loop: over the indicator columns (feature metadata)
-            if Int(ap[plan.stats + j]) < n:
+            if Int(ap[unsafe_offset=plan.stats + j]) < n:
                 slot[].anchor.append(Float32(j))
     _ = arena^
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -3491,9 +3491,9 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     var missing = slot[].words[3]
     if call[].param_count == PREP_IMPUTER_PARAM_COUNT and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_IMPUTER):
-            mark = given_words[2] != 0.0
-            missing = given_words[3]
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_IMPUTER):
+            mark = given_words[unsafe_offset=2] != 0.0
+            missing = given_words[unsafe_offset=3]
     var layout = prep_imputer_dst_arena(n, d, mark, len(slot[].scale), kept, indicators, call[].route.flags)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if given:
@@ -3512,7 +3512,7 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0, Int(slot))
     if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * cols)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * cols)
     _ = arena^
     _ = len(prog.consts_f)  # the program's own input words live past the run
 
@@ -3600,7 +3600,7 @@ def _inverse_imputer(slot: _Slot, call: _Call) raises:
     _ = len(marks)
     _ = len(value)
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * d)
+        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * d)
     _ = arena^
 
 
@@ -3636,33 +3636,33 @@ def _enc_sections(source: MutPointer[Float64, MutUntrackedOrigin], count: Int, t
     value, t, t codepoints]`: the module note); -1 when the sections do not
     fit `count`."""
     var at = tail + PREP_ENC_TAIL_WORDS
-    for _ in range(max(Int(source[tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
+    for _ in range(max(Int(source[unsafe_offset=tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
         if at >= count:
             return -1
-        if source[at] >= 0.0:
-            at += 1 + Int(source[at])
+        if source[unsafe_offset=at] >= 0.0:
+            at += 1 + Int(source[unsafe_offset=at])
             continue
-        at = _enc_entries_end(source, count, at + 1, -Int(source[at]) - 1)
+        at = _enc_entries_end(source, count, at + 1, -Int(source[unsafe_offset=at]) - 1)
         if at < 0:
             return -1
-    return _enc_entries_end(source, count, at, max(Int(source[tail + 5]), 0))
+    return _enc_entries_end(source, count, at, max(Int(source[unsafe_offset=tail + 5]), 0))
 
 
 def _enc_entries_end(source: MutPointer[Float64, MutUntrackedOrigin], count: Int, first: Int, entries: Int) -> Int:
     """The word after the `entries` entries that start at `first`; -1 when they do not fit `count` words."""
     var at = first
     for _ in range(entries):  # driver-loop: over the given entries (feature metadata)
-        if at + 2 >= count or source[at + 2] < 0.0:
+        if at + 2 >= count or source[unsafe_offset=at + 2] < 0.0:
             return -1
-        at += 3 + Int(source[at + 2])
+        at += 3 + Int(source[unsafe_offset=at + 2])
     return at
 
 
 def _entry_text(w: MutPointer[Float64, MutUntrackedOrigin], at: Int) -> String:
     """The str() of the value of the entry at `at`, from its codepoints."""
     var text = String("")
-    for c in range(Int(w[at + 2])):  # driver-loop: over one given value's str() codepoints
-        text += chr(Int(w[at + 3 + c]))
+    for c in range(Int(w[unsafe_offset=at + 2])):  # driver-loop: over one given value's str() codepoints
+        text += chr(Int(w[unsafe_offset=at + 3 + c]))
     return text^
 
 
@@ -3673,21 +3673,21 @@ def _given_lists(slot: _Slot) -> List[GivenColumn]:
     var tail = _enc_tail(slot[].kind())
     var at = tail + PREP_ENC_TAIL_WORDS
     var lists = List[GivenColumn]()
-    for _ in range(max(Int(w[tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
+    for _ in range(max(Int(w[unsafe_offset=tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
         var column = GivenColumn()
-        column.named = w[at] < 0.0
-        var k = -Int(w[at]) - 1 if column.named else Int(w[at])
+        column.named = w[unsafe_offset=at] < 0.0
+        var k = -Int(w[unsafe_offset=at]) - 1 if column.named else Int(w[unsafe_offset=at])
         at += 1
         for _ in range(k):  # driver-loop: over one given category list
             if not column.named:
-                column.values.append(Float32(w[at]))
+                column.values.append(Float32(w[unsafe_offset=at]))
                 at += 1
                 continue
-            var how = Int(w[at])
+            var how = Int(w[unsafe_offset=at])
             column.flags.append(how)
-            column.values.append(_f32_nan() if how == ENC_GIVEN_MISSING else Float32(w[at + 1]))
+            column.values.append(_f32_nan() if how == ENC_GIVEN_MISSING else Float32(w[unsafe_offset=at + 1]))
             column.texts.append(_entry_text(w, at))
-            at += 3 + Int(w[at + 2])
+            at += 3 + Int(w[unsafe_offset=at + 2])
         lists.append(column^)
     return lists^
 
@@ -3715,17 +3715,17 @@ def _drop_given(slot: _Slot) -> _DropGiven:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var tail = _enc_tail(slot[].kind())
     var at = tail + PREP_ENC_TAIL_WORDS
-    for _ in range(max(Int(w[tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
-        if w[at] >= 0.0:
-            at += 1 + Int(w[at])
+    for _ in range(max(Int(w[unsafe_offset=tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
+        if w[unsafe_offset=at] >= 0.0:
+            at += 1 + Int(w[unsafe_offset=at])
         else:
-            at = _enc_entries_end(w, len(slot[].words), at + 1, -Int(w[at]) - 1)
-    for _ in range(max(Int(w[tail + 5]), 0)):  # driver-loop: over the given drop entries (feature metadata)
-        given.flags.append(Int(w[at]))
-        given.nan.append(Int(w[at]) == ENC_GIVEN_MISSING)
-        given.values.append(Float32(w[at + 1]))
+            at = _enc_entries_end(w, len(slot[].words), at + 1, -Int(w[unsafe_offset=at]) - 1)
+    for _ in range(max(Int(w[unsafe_offset=tail + 5]), 0)):  # driver-loop: over the given drop entries (feature metadata)
+        given.flags.append(Int(w[unsafe_offset=at]))
+        given.nan.append(Int(w[unsafe_offset=at]) == ENC_GIVEN_MISSING)
+        given.values.append(Float32(w[unsafe_offset=at + 1]))
         given.texts.append(_entry_text(w, at))
-        at += 3 + Int(w[at + 2])
+        at += 3 + Int(w[unsafe_offset=at + 2])
     return given^
 
 
@@ -3784,7 +3784,7 @@ def _ints_in(words: List[Float32], count: Int, low: Int, high: Int) -> Bool:
     """`_whole_in` for the first `count` int32 words a block keeps in float32 slots (fewer when it holds fewer)."""
     var ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
     for i in range(min(count, len(words))):  # driver-loop: over a fitted block's index words (once per import)
-        var v = Int(ints[i])
+        var v = Int(ints[unsafe_offset=i])
         if v < low or v >= high:
             return False
     _ = len(words)  # read through `ints` above
@@ -3823,8 +3823,8 @@ def _cat_fit(slot: _Slot, call: _Call, capture: Bool, mut arena: Optional[HostZe
     var n = _rows(call)
     var d = call[].x.cols
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var route = CAT_FIT_INVERSE if capture else Int(w[1])
-    var prog = EncProgram(w[3] != 0.0)
+    var route = CAT_FIT_INVERSE if capture else Int(w[unsafe_offset=1])
+    var prog = EncProgram(w[unsafe_offset=3] != 0.0)
     var plan = cat_fit_stage(prog, CatFit(n, d, 0, -1, route))
     var at = _enc_arena_at(call, prog, (call[].flags & MEMBER_DST_ARENA) != 0, _name(slot))
     if at != 0:
@@ -3833,7 +3833,7 @@ def _cat_fit(slot: _Slot, call: _Call, capture: Bool, mut arena: Optional[HostZe
     _ = len(prog.consts_f)  # the program's own input words live past the run
     base = at if at != 0 else arena.value().address
     if (route == CAT_FIT_PACK_SORT or route == CAT_FIT_PACK_PRESENT) and not cat_auto_held(base, plan, d):
-        var again = EncProgram(w[3] != 0.0)
+        var again = EncProgram(w[unsafe_offset=3] != 0.0)
         plan = cat_fit_stage(again, CatFit(n, d, 0, -1, CAT_FIT_SCAN))
         arena = Optional[HostZeroArena](_enc_run(call, again, List[Int](), 0))
         _ = len(again.consts_f)  # the program's own input words live past the run
@@ -3878,13 +3878,13 @@ def _given_state(slot: _Slot, call: _Call, who: String, mut texts: List[TextColu
         columns.append(cat_given_column(lists[j].values, j, who))
     var state = cat_given_state(columns)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    if w[4] != 0.0 or slot[].kind() == PREP_KIND_TARGET:
+    if w[unsafe_offset=4] != 0.0 or slot[].kind() == PREP_KIND_TARGET:
         # not 'error': no check at fit (the door's check_unknown); TargetEncoder never checks (its door's
         # `_given_categories(..., False, "TargetEncoder")`, lane pyout-w5-L6; its word [4] is another word)
         return state^
     var n = _rows(call)
     var sizes = _size_words(state)
-    var prog = EncProgram(w[3] != 0.0)
+    var prog = EncProgram(w[unsafe_offset=3] != 0.0)
     var codes = cat_codes_stage(prog, n, d, 0, CatBlock(1, len(state.block), state.kmax, 2, len(sizes)), False)
     var seconds: List[Int] = [Int(state.block.unsafe_ptr()), Int(sizes.unsafe_ptr())]
     var arena = _enc_run(call, prog, seconds, 0)
@@ -3907,7 +3907,7 @@ def _infrequent_fit(slot: _Slot, call: _Call, state: CatAuto, ignore_missing: Bo
     var n = _rows(call)
     var d = state.d
     var ks = cat_infrequent_ks(state.sizes, state.missing, ignore_missing)
-    var threshold = cat_infrequent_threshold(n, Int(w[tail + 2]), w[tail + 3])
+    var threshold = cat_infrequent_threshold(n, Int(w[unsafe_offset=tail + 2]), w[unsafe_offset=tail + 3])
     var sizes = _size_words(state)
     var from_inverse = inverse != 0
     var block = CatBlock(-1, 0, 0, -1, 0)
@@ -3918,9 +3918,9 @@ def _infrequent_fit(slot: _Slot, call: _Call, state: CatAuto, ignore_missing: Bo
         block = CatBlock(1, len(state.block), state.kmax, 2, len(sizes))
         seconds.append(Int(state.block.unsafe_ptr()))
         seconds.append(Int(sizes.unsafe_ptr()))
-    var prog = EncProgram(w[3] != 0.0)
+    var prog = EncProgram(w[unsafe_offset=3] != 0.0)
     var request = InfrequentFit(n, d, -1 if from_inverse else 0, block.copy(), from_inverse, 1 if from_inverse else -1,
-                                ks.copy(), state.kmax, threshold, Int(w[tail + 1]))
+                                ks.copy(), state.kmax, threshold, Int(w[unsafe_offset=tail + 1]))
     var plan = cat_infrequent_stage(prog, request)
     var arena = _enc_run(call, prog, seconds, 0)
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -4060,7 +4060,7 @@ def _unknown_text_at(address: Int, offset: Int, d: Int) -> String:
     var text = String("")
     var count = 0
     for j in range(d):  # driver-loop: over the per-column unknown flags (feature metadata)
-        if ap[offset + j] > 0:
+        if ap[unsafe_offset=offset + j] > 0:
             text += (", " if count > 0 else "") + String(j)
             count += 1
     return String("[") + text + "]" if count > 0 else String("")
@@ -4085,13 +4085,13 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     var who = _name(slot)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var tail = _enc_tail(kind)
-    var grouping = w[tail] != 0.0
-    var auto = w[tail + 4] < 0.0
+    var grouping = w[unsafe_offset=tail] != 0.0
+    var auto = w[unsafe_offset=tail + 4] < 0.0
     var arena_given = (call[].flags & MEMBER_DST_ARENA) != 0
-    if arena_given and (call[].fit_output != 0 or w[2] == 0.0 or not auto):
+    if arena_given and (call[].fit_output != 0 or w[unsafe_offset=2] == 0.0 or not auto):
         raise Error("member ABI: an encoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories 'auto' on "
                     + "an image with the C08 route, no fit output)")
-    var capture = (call[].fit_output == MEMBER_OP_TRANSFORM or arena_given) and w[2] != 0.0 and auto
+    var capture = (call[].fit_output == MEMBER_OP_TRANSFORM or arena_given) and w[unsafe_offset=2] != 0.0 and auto
     var n = _rows(call)
     var d = call[].x.cols
     var arena = Optional[HostZeroArena](None)
@@ -4128,12 +4128,12 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     try:
         if kind == PREP_KIND_ORDINAL:
             var clash = ordinal_cards_clash(cat_grouped_sizes(state.cards(), lists.groups), state.missing,
-                                            w[4] != 0.0, w[5], w[7])
+                                            w[unsafe_offset=4] != 0.0, w[unsafe_offset=5], w[unsafe_offset=7])
             if len(clash) > 0:
-                raise Error(ordinal_auto_refusal(clash, ord_number_text(w[5], w[6] != 0.0),
-                                                 ord_number_text(w[7], w[8] != 0.0)))
+                raise Error(ordinal_auto_refusal(clash, ord_number_text(w[unsafe_offset=5], w[unsafe_offset=6] != 0.0),
+                                                 ord_number_text(w[unsafe_offset=7], w[unsafe_offset=8] != 0.0)))
         else:
-            var word = Int(w[5])
+            var word = Int(w[unsafe_offset=5])
             var given = _drop_given(slot)
             var columns = List[List[Float32]]()
             var of_texts = List[Bool]()
@@ -4213,38 +4213,38 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool, width: Int) raises -> _E
     if (call[].flags & MEMBER_DST_ARENA) == 0 or call[].params == 0 or count < fixed:
         raise _enc_words_refusal()
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    if w[0] != Float64(kind):
+    if w[unsafe_offset=0] != Float64(kind):
         raise _enc_words_refusal()
     out.given = True
     out.address = call[].params
     var at = fixed
     var short = False
     if kind == PREP_KIND_ORDINAL:
-        if at >= count or w[at] < 0.0 or at + 1 + Int(w[at]) > count:
+        if at >= count or w[unsafe_offset=at] < 0.0 or at + 1 + Int(w[unsafe_offset=at]) > count:
             raise _enc_words_refusal()
-        var m = Int(w[at])
+        var m = Int(w[unsafe_offset=at])
         var any_missing = False
         for i in range(m):  # driver-loop: over the per-column NaN slots (feature metadata)
-            out.missing.append(Int(w[at + 1 + i]))
-            any_missing = any_missing or w[at + 1 + i] >= 0.0
+            out.missing.append(Int(w[unsafe_offset=at + 1 + i]))
+            any_missing = any_missing or w[unsafe_offset=at + 1 + i] >= 0.0
         at += 1 + m
         # The door's transform read d NaN slots only when one of them names a slot (its where_code stage); its
         # inverse always read d (ord_inverse). A shorter list the door never read past is served as the door served
         # it (audit A6: the refusal was wider than the door's read).
         short = m < width and (inverse or any_missing)
-    if at >= count or w[at] < -1.0:
+    if at >= count or w[unsafe_offset=at] < -1.0:
         raise _enc_words_refusal()
-    var c = Int(w[at])
+    var c = Int(w[unsafe_offset=at])
     at += 1
     if c >= 0:
         out.grouped = True
         for _ in range(c):  # driver-loop: over the per-column grouping lists (feature metadata)
-            if at >= count or w[at] < 0.0 or at + 1 + Int(w[at]) > count:
+            if at >= count or w[unsafe_offset=at] < 0.0 or at + 1 + Int(w[unsafe_offset=at]) > count:
                 raise _enc_words_refusal()
-            var k = Int(w[at])
+            var k = Int(w[unsafe_offset=at])
             var column = List[Int](capacity=k)
             for i in range(k):  # driver-loop: over one column's grouping
-                column.append(Int(w[at + 1 + i]))
+                column.append(Int(w[unsafe_offset=at + 1 + i]))
             out.groups.append(column^)
             at += 1 + k
         short = short or c < width
@@ -4252,13 +4252,13 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool, width: Int) raises -> _E
         if at + d > count:
             raise _enc_words_refusal()
         for j in range(d):  # driver-loop: over the per-column drop indices (feature metadata)
-            out.drops.append(Int(w[at + j]))
+            out.drops.append(Int(w[unsafe_offset=at + j]))
         at += d
         if inverse:
             if at + d > count:
                 raise _enc_words_refusal()
             for j in range(d):  # driver-loop: over the per-column infrequent flags (feature metadata)
-                out.infrequent.append(w[at + j] != 0.0)
+                out.infrequent.append(w[unsafe_offset=at + j] != 0.0)
             at += d
     if at != count:
         raise _enc_words_refusal()
@@ -4331,7 +4331,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
     # [4]: 0 'error' (unknown categories refused), 1 'use_encoded_value'; 2 (a caller's words only) any other value
     # set after the fit: neither, as the door's transform treated it.
-    var use = w[4] == 1.0
+    var use = w[unsafe_offset=4] == 1.0
     var any_missing = False
     for j in range(len(e.missing)):  # driver-loop: checks for a NaN category slot (per-column NaN category slots)
         any_missing = any_missing or e.missing[j] >= 0
@@ -4343,8 +4343,8 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     var missing = List[Int]()
     swap(missing, e.missing)
     var request = OrdinalApply(n, d, 0, _cat_block(slot, True), held, 1 if held else -1, e.grouped,
-                               groups^, use, w[5] if use else 0.0, any_missing, missing^,
-                               w[7] if any_missing else 0.0)
+                               groups^, use, w[unsafe_offset=5] if use else 0.0, any_missing, missing^,
+                               w[unsafe_offset=7] if any_missing else 0.0)
     var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = ordinal_transform_stage(prog, request)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
@@ -4354,7 +4354,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var base = at if at != 0 else Int(arena.unsafe_ptr())
-    if w[4] == 0.0:
+    if w[unsafe_offset=4] == 0.0:
         var bad = _unknown_text_at(base, plan.unknown, d)
         if bad.byte_length() > 0:
             raise Error("ValueError: mojolearn: OrdinalEncoder found unknown categories in column(s) " + bad + " during transform")
@@ -4363,7 +4363,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
         call[].out_cols = plan.unknown
     else:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.encoded, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.encoded), count=n * d)
     _ = arena^
 
 
@@ -4391,14 +4391,14 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     if n == 0:
         return
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
-    var encoded = w[4] == 1.0  # [4] 2 (a caller's words): neither 'error' nor 'use_encoded_value', as the door
+    var encoded = w[unsafe_offset=4] == 1.0  # [4] 2 (a caller's words): neither 'error' nor 'use_encoded_value', as the door
     var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
     var groups = List[List[Int]]()
     swap(groups, e.groups)
     var missing = List[Int]()
     swap(missing, e.missing)
-    var request = OrdinalInverse(n, d, 0, _cat_block(slot, False), e.grouped, groups^, sizes^, missing^, w[7],
-                                 encoded, w[5] if encoded else 0.0)
+    var request = OrdinalInverse(n, d, 0, _cat_block(slot, False), e.grouped, groups^, sizes^, missing^, w[unsafe_offset=7],
+                                 encoded, w[unsafe_offset=5] if encoded else 0.0)
     var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = ordinal_inverse_stage(prog, request)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
@@ -4407,18 +4407,18 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # The words the run wrote: the caller's arena (PREP_ENC_WORDS_GIVEN) or the member's own.
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
-    var k = Int(words[plan.bad_count])
+    var k = Int(words[unsafe_offset=plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
+            text += (", " if i > 0 else "") + String(Int(words[unsafe_offset=plan.bad_rows + i]))
         raise Error("ValueError: mojolearn: rows " + text + "] hold codes that name no category")
     if e.given:
         call[].value = Float64(plan.values)
         call[].out_cols = -1
     else:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.values, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.values), count=n * d)
     _ = arena^
 
 
@@ -4470,7 +4470,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     if n * d == 0:
         return
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
-    var handle = Int(w[4])
+    var handle = Int(w[unsafe_offset=4])
     if not e.given and total == 0 and handle != PREP_ONEHOT_ERROR:
         # nothing to write and nothing to refuse; under 'error' the lookup still runs (lane w696c: an unknown category
         # is refused whether or not a column is left, scikit-learn's _transform before the encoding)
@@ -4509,18 +4509,18 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
         var bad = _unknown_text_at(base, plan.unknown, d)
         if bad.byte_length() > 0:
             raise Error("ValueError: mojolearn: OneHotEncoder found unknown categories in column(s) " + bad + " during transform")
-    elif not e.given and (handle == PREP_ONEHOT_WARN or Int(w[5]) != OH_DROP_NONE):
+    elif not e.given and (handle == PREP_ONEHOT_WARN or Int(w[unsafe_offset=5]) != OH_DROP_NONE):
         var ap = _F32P(unsafe_from_address=base)
         var zeros = 1.0 if handle == PREP_ONEHOT_IGNORE else 0.0
         for j in range(d):  # driver-loop: over the per-column unknown flags (feature metadata)
-            if ap[plan.unknown + j] > 0:
+            if ap[unsafe_offset=plan.unknown + j] > 0:
                 member_notice_add(slot[].notices, MEMBER_NOTICE_ONEHOT_UNKNOWN, Float64(j), zeros)
     if e.given:
         call[].value = Float64(host_words if prog.out_words > 0 else plan.encoded)
         call[].out_cols = plan.unknown
     elif prog.out_words == 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.encoded, count=n * total)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.encoded), count=n * total)
     _ = arena^
 
 
@@ -4556,7 +4556,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     if n == 0:
         return
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
-    var handle = Int(w[4])
+    var handle = Int(w[unsafe_offset=4])
     var grouped = e.grouped
     var strict = List[Float64](capacity=d)
     for j in range(d):  # driver-loop: over the per-column strictness flags
@@ -4576,11 +4576,11 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # The words the run wrote: the caller's arena (PREP_ENC_WORDS_GIVEN) or the member's own.
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
-    var k = Int(words[plan.bad_count])
+    var k = Int(words[unsafe_offset=plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
+            text += (", " if i > 0 else "") + String(Int(words[unsafe_offset=plan.bad_rows + i]))
         raise Error("ValueError: mojolearn: samples " + text + "] can not be inverted when drop=None and "
                     + "handle_unknown='error' because they contain all zeros")
     if e.given:
@@ -4588,7 +4588,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
         call[].out_cols = -1
     else:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.values, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.values), count=n * d)
     _ = arena^
 
 
@@ -4640,9 +4640,9 @@ def _fit_target_categories(slot: _Slot, call: _Call) raises:
     if call[].fit_output != 0 or call[].weights.rows > 0:
         raise Error("member ABI: a TargetEncoder categories FIT takes X (and the target to test) only")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var auto = w[PREP_ENC_TAIL_TARGET + 4] < 0.0
+    var auto = w[unsafe_offset=PREP_ENC_TAIL_TARGET + 4] < 0.0
     var arena_given = (call[].flags & MEMBER_DST_ARENA) != 0
-    if arena_given and (w[2] == 0.0 or not auto):
+    if arena_given and (w[unsafe_offset=2] == 0.0 or not auto):
         raise Error("member ABI: a TargetEncoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories "
                     + "'auto' on an image with the C08 route)")
     # The door tested the target (its `_target_info`) before its category fit.
@@ -4680,12 +4680,12 @@ def _target_out_table(call: _Call, prog: EncProgram, host_words: Int) raises -> 
         raise Error("member ABI: PREP_TARGET_OUT_TABLE takes a 1 x " + String(PREP_TARGET_OUT_TABLE_WORDS)
                     + " int64 table of the caller's stores")
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-    if prog.out_words == 0 or table[0] == 0 or table[2] == 0:
+    if prog.out_words == 0 or table[unsafe_offset=0] == 0 or table[unsafe_offset=2] == 0:
         raise Error("member ABI: PREP_TARGET_OUT_TABLE is for an applied block in the image's output region")
-    if table[1] != host_words or table[3] != prog.out_words:
+    if table[unsafe_offset=1] != host_words or table[unsafe_offset=3] != prog.out_words:
         raise Error("ValueError: the caller's stores hold the program's " + String(host_words) + " host words and "
                     + String(prog.out_words) + " output words")
-    return (table[0], table[2])
+    return (table[unsafe_offset=0], table[unsafe_offset=2])
 
 
 def _fit_target_run(slot: _Slot, call: _Call) raises:
@@ -4702,7 +4702,7 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var call_words = List[Float64](capacity=PREP_TARGET_CALL_WORDS)
     for i in range(PREP_TARGET_CALL_WORDS):  # small-loop(params: the per-call words)
-        call_words.append(given_words[count + i])
+        call_words.append(given_words[unsafe_offset=count + i])
     var from_codes = call_words[6] != 0.0
     var continuous = call_words[0] == 0.0
     var folds_kind = Int(call_words[3])
@@ -4754,7 +4754,7 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     _ = len(prog.consts_i)
     var ap = _F32P(unsafe_from_address=at)
-    if plan.flag >= 0 and ap[plan.flag] != 0:
+    if plan.flag >= 0 and ap[unsafe_offset=plan.flag] != 0:
         raise Error("ValueError: mojolearn: n_splits=" + String(F) + " cannot be greater than the number of members in "
                     + "each class")
     var words = d * cmax * T
@@ -4767,10 +4767,10 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
         slot[].extra = List[Float32](length=words, fill=Float32(0))
         slot[].extra_at = 0
         if words > 0:
-            unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=ap + enc_word, count=words)
+            unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=ap.unsafe_offset(enc_word), count=words)
     call[].out_cols = enc_word
     slot[].anchor = List[Float32](length=2 * T, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=ap + plan.meta + 2 * F * T, count=2 * T)
+    unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=ap.unsafe_offset(plan.meta).unsafe_offset(2 * F * T), count=2 * T)
     slot[].scalars = [Float64(d), slot[].scalars[1], Float64(T), Float64(cmax)]
     slot[].fitted = True
     call[].value = Float64(host_words if prog.out_words > 0 else plan.applied)
@@ -4834,11 +4834,11 @@ def _target_f32(y: MemberMatrix, n: Int, mut held: List[Float32]) -> MemberMatri
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native input marshaling: this task's targets
             if dtype == MEMBER_F64:
-                written[i] = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+                written[unsafe_offset=i] = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
             elif dtype == MEMBER_I64:
-                written[i] = Float32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+                written[unsafe_offset=i] = Float32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
             else:
-                written[i] = Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[i])
+                written[unsafe_offset=i] = Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[unsafe_offset=i])
 
     if n > 0:
         if tasks <= 1:
@@ -4869,10 +4869,10 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
     table = List[Int32](length=max(n, 1), fill=Int32(-1))
     var sizes = List[Int](length=F, fill=0)
     for k in range(F):  # driver-loop: over the splits (each one's test rows scattered once)
-        var te = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words[4 * k + 2]))
-        var te_n = Int(words[4 * k + 3])
+        var te = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words[unsafe_offset=4 * k + 2]))
+        var te_n = Int(words[unsafe_offset=4 * k + 3])
         for i in range(te_n):  # serial by nature: a row met twice is the refusal (the old `assign_fold_i64`)
-            var r = Int(te[i])
+            var r = Int(te[unsafe_offset=i])
             if r < 0 or r >= n or table[r] >= 0:
                 raise Error(_TARGET_COVER)
             table[r] = Int32(k)
@@ -4891,9 +4891,9 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
         # one split's training rows: n minus its test count, each in range, distinct, none in this fold
         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words_at)
         var fold = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at)
-        var tr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4 * k]))
-        var tr_n = Int(w[4 * k + 1])
-        var te_n = Int(w[4 * k + 3])
+        var tr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=4 * k]))
+        var tr_n = Int(w[unsafe_offset=4 * k + 1])
+        var te_n = Int(w[unsafe_offset=4 * k + 3])
         var flag = 0
         if tr_n != n - te_n:
             flag = 1
@@ -4902,12 +4902,12 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
             # another outside row out, so count the outside rows hit through a local mark)
             var seen = List[Bool](length=max(n, 1), fill=False)
             for i in range(tr_n):  # native data loop: this split's training rows
-                var r = Int(tr[i])
-                if r < 0 or r >= n or Int(fold[r]) == k or seen[r]:
+                var r = Int(tr[unsafe_offset=i])
+                if r < 0 or r >= n or Int(fold[unsafe_offset=r]) == k or seen[r]:
                     flag = 1
                     break
                 seen[r] = True
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[k] = flag
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=k] = flag
 
     if F <= 1:
         _train(0)
@@ -4927,7 +4927,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var tt = 0
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
-        tt = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+        tt = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
     var project = call[].fit_output == MEMBER_OP_TRANSFORM
     if call[].fit_output != 0 and not project:
         member_unsupported(estimator, call[].fit_output)
@@ -4942,7 +4942,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         raise Error(String("TargetEncoder requires y to be passed, but the target y is None."))
     # fit_transform's folds words, in the door's order (before the target's rows check): cv (5 for None: the
     # schema's default) against the rows
-    var cv = Int(w[7])
+    var cv = Int(w[unsafe_offset=7])
     if cv < 2:
         cv = 5  # cv=None (the reading packs no word for a None or a splitter): the door's `5 if cv is None`
     # a splitter's or explicit folds' splits (MEMBER_SPLITS_GIVEN, lane parity-large-a): no integer-cv words
@@ -4974,15 +4974,15 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var saved_count = call[].param_count
     # RUN 1: the category fit (the C08 program in a fit arena held here where the door held it), after the target's
     # integral test ('auto' on float targets only)
-    var auto_categories = w[PREP_ENC_TAIL_TARGET + 4] < 0.0
-    var capture = w[2] != 0.0 and auto_categories
+    var auto_categories = w[unsafe_offset=PREP_ENC_TAIL_TARGET + 4] < 0.0
+    var capture = w[unsafe_offset=2] != 0.0 and auto_categories
     var fit_arena = List[Float32]()
     call[].fit_output = 0
     call[].params = 0
     call[].param_count = 0
     call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS) | PREP_TARGET_CATEGORIES
     if capture:
-        var fit_words = max(prep_cat_codes_fit_words(n, d, w[3] != 0.0, call[].route.flags), 1)
+        var fit_words = max(prep_cat_codes_fit_words(n, d, w[unsafe_offset=3] != 0.0, call[].route.flags), 1)
         fit_arena = List[Float32](length=fit_words, fill=Float32(0))
         call[].dst = MemberMatrix(Int(fit_arena.unsafe_ptr()), 1, fit_words)
         call[].flags |= MEMBER_DST_ARENA
@@ -5016,11 +5016,11 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
             # "x0_0.0"; was widened to float64 here)
             var whole = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.address())
             for c in range(K):  # small-loop(the fit's classes, once per fit)
-                class_ints.append(whole[c])
+                class_ints.append(whole[unsafe_offset=c])
         else:
             var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.address())
             for c in range(K):  # small-loop(the fit's classes, once per fit)
-                class_words.append(values[c])
+                class_words.append(values[unsafe_offset=c])
         target = MemberMatrix(Int(auto_codes.unsafe_ptr()), n, 1, MEMBER_I32)
         _ = len(labels.words)  # read through `whole` / `values` above
     elif tt != 2 and tt != 0:
@@ -5039,7 +5039,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var target_words = n
     var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words,
                                           n if splits else 0)
-    var arena_words = max(prep_target_fit_dst_words(request, w[3] != 0.0, call[].route.flags), 1)
+    var arena_words = max(prep_target_fit_dst_words(request, w[unsafe_offset=3] != 0.0, call[].route.flags), 1)
     var storage = List[Float32](length=arena_words, fill=Float32(0))
     var params = slot[].words.copy()
     for i in range(len(call_words)):  # small-loop(params: the per-call words)
@@ -5073,12 +5073,12 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     slot[].anchor_kind = List[Float32](length=2 * (len(class_words) + len(class_ints)), fill=Float32(0))
     var kept = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor_kind.unsafe_ptr()))
     for c in range(len(class_words)):  # small-loop(the fit's classes, once per fit)
-        kept[c] = class_words[c]
+        kept[unsafe_offset=c] = class_words[c]
     var kept_ints = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor_kind.unsafe_ptr()))
     for c in range(len(class_ints)):  # small-loop(an integer y's classes, once per fit)
-        kept_ints[c] = class_ints[c]
+        kept_ints[unsafe_offset=c] = class_ints[c]
     slot[].groups_words = List[Float32](length=1, fill=Float32(0))
-    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].groups_words.unsafe_ptr()))[0] = Int32(kind)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].groups_words.unsafe_ptr()))[unsafe_offset=0] = Int32(kind)
     if project and not saved_dst.given() and call[].result_sink != 0:
         # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): a fit_transform asked with no dst (its width d * T is this fit's)
         # appends the cross-fitted output to the caller's result list, the one copy the dst took below; ONE fit
@@ -5090,7 +5090,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
         if n * cols > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.data),
-                          src=_F32P(unsafe_from_address=Int(storage.unsafe_ptr())) + applied, count=n * cols)
+                          src=_F32P(unsafe_from_address=Int(storage.unsafe_ptr())).unsafe_offset(applied), count=n * cols)
     call[].value = 0.0
     _ = len(fit_arena)  # the C08 codes the target program read live past it
     _ = len(target_held)  # a cast continuous target, read by the target program above
@@ -5142,7 +5142,7 @@ def _transform_target(slot: _Slot, call: _Call) raises:
         call[].value = Float64(host_words if prog.out_words > 0 else result)
     elif prog.out_words == 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + result, count=n * d * T)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(result), count=n * d * T)
     _ = arena^
 
 
@@ -5205,7 +5205,7 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
         var iw = _func_side(slot[].words, True)
         var flag = func_check_inverse_stage(prog, x, fw[0], fw[1], fw[2], iw[0], iw[1], iw[2])
         var arena = _enc_run(call, prog, 0, 0)
-        if _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))[flag] != Float32(0):
+        if _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))[unsafe_offset=flag] != Float32(0):
             member_notice_add(slot[].notices, MEMBER_NOTICE_FUNC_INVERSE)
         _ = arena^
         _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -5238,9 +5238,9 @@ struct _ScX(Movable):
                 raise Error("member ABI: a CSR X is read whole (no row index)")
             var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
             self.n = call[].x.rows
-            self.x = SpInput(self.n, d, True, -1, 1, 2, 3, block[3])
-            self.seconds = [block[0], block[1], block[2]]
-            self.count = block[3]
+            self.x = SpInput(self.n, d, True, -1, 1, 2, 3, block[unsafe_offset=3])
+            self.seconds = [block[unsafe_offset=0], block[unsafe_offset=1], block[unsafe_offset=2]]
+            self.count = block[unsafe_offset=3]
         else:
             _dense(call[].x, "X", estimator)
             self.x = SpInput(self.n, d, False, 0, -1, -1, -1, 0)
@@ -5292,8 +5292,8 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var median = w[1] != 0.0
-    var form = Int(w[5])
+    var median = w[unsafe_offset=1] != 0.0
+    var form = Int(w[unsafe_offset=5])
     var columns = -1
     var n_columns = 0
     var seconds = sx.seconds.copy()
@@ -5306,7 +5306,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var given_indices = List[Int32]()
     var columns_view = call[].y  # the columns the program reads: the caller's lent `call.y`, or the words below
     if form != PREP_SC_COLUMNS_ALL and not call[].y.given() and len(slot[].words) > _SC_ROWTOTAL_TAIL:
-        var m = Int(w[_SC_ROWTOTAL_TAIL])
+        var m = Int(w[unsafe_offset=_SC_ROWTOTAL_TAIL])
         if m < 0 or _SC_ROWTOTAL_TAIL + 1 + m > len(slot[].words):
             raise Error("member ABI: TotalCountNormalizer's columns words hold " + String(m) + " elements past word "
                         + String(_SC_ROWTOTAL_TAIL))
@@ -5323,7 +5323,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
             var bad = column_indices_narrow_words(src, m, d, Int(given_indices.unsafe_ptr()))
             if bad >= 0:
                 # the refusal's words name the first index out of range (one read, error path only)
-                raise Error("ValueError: column index " + String(Int(w[_SC_ROWTOTAL_TAIL + 1 + bad]))
+                raise Error("ValueError: column index " + String(Int(w[unsafe_offset=_SC_ROWTOTAL_TAIL + 1 + bad]))
                             + " is out of range for " + String(d) + " features")
             columns_view = MemberMatrix(Int(given_indices.unsafe_ptr()), 1, max(m, 1), MEMBER_I32)
     if form != PREP_SC_COLUMNS_ALL:
@@ -5335,14 +5335,14 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
         columns = len(seconds) + 1
         n_columns = form  # -1: the mask (the builder's n_columns < 0)
         seconds.append(columns_view.data)
-    var request = RowTotalFit(sx.x.copy(), columns, n_columns, w[3] != 0.0, w[4], median)
-    var prog = EncProgram(w[6] != 0.0)
+    var request = RowTotalFit(sx.x.copy(), columns, n_columns, w[unsafe_offset=3] != 0.0, w[unsafe_offset=4], median)
+    var prog = EncProgram(w[unsafe_offset=6] != 0.0)
     var chain = call[].fit_output == MEMBER_OP_TRANSFORM
     var excl = 0
     var med = 0
     var out = -1
     if chain:
-        var both = rowtotal_fit_transform_stage(prog, request, w[2], (call[].route.flags & PREP_ROUTE_OUT) != 0)
+        var both = rowtotal_fit_transform_stage(prog, request, w[unsafe_offset=2], (call[].route.flags & PREP_ROUTE_OUT) != 0)
         excl = both.excl
         med = both.median
         out = both.out
@@ -5361,9 +5361,9 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     _ = len(given_words)  # (lane wiring-rows) the columns' words the run read by address live past it
     _ = len(given_indices)
     var base = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
-    var target = w[2]
+    var target = w[unsafe_offset=2]
     if median:
-        var value = base[med]
+        var value = base[unsafe_offset=med]
         if value != value:
             raise Error("ValueError: target_sum=None takes the median of the positive row totals, and every row "
                         + "total is zero")
@@ -5371,7 +5371,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     slot[].clear()
     slot[].center = List[Float32](length=d, fill=Float32(0))
     if d > 0:
-        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + excl, count=d)
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base.unsafe_offset(excl), count=d)
     slot[].features = d
     slot[].scalars = [Float64(d), target]
     slot[].fitted = True
@@ -5379,7 +5379,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
         if given:
             call[].value = Float64(host_words if prog.out_words > 0 else out)
         elif prog.out_words == 0 and sx.count > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base + out, count=sx.count)
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base.unsafe_offset(out), count=sx.count)
     _ = arena^
 
 
@@ -5399,8 +5399,8 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var target = slot[].scalars[1]
     if call[].params != 0 and call[].param_count == PREP_SC_ROWTOTAL_PARAM_COUNT:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_SC_ROWTOTAL):
-            target = given_words[2]
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_SC_ROWTOTAL):
+            target = given_words[unsafe_offset=2]
     var sx = _ScX(call, d, estimator)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0
     if not given and call[].dst.rows * call[].dst.cols != sx.count:
@@ -5419,7 +5419,7 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
         call[].value = Float64(host_words if prog.out_words > 0 else o)
     elif prog.out_words == 0 and sx.count > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=sx.count)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=sx.count)
     _ = arena^
 
 
@@ -5482,7 +5482,7 @@ def _sc_scale_words(slot: _Slot, call: _Call) -> MutPointer[Float64, MutUntracke
     # max_value per call), else the state's.
     if call[].params != 0 and call[].param_count == PREP_SC_SCALE_PARAM_COUNT:
         var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given[0] == Float64(PREP_KIND_SC_SCALE):
+        if given[unsafe_offset=0] == Float64(PREP_KIND_SC_SCALE):
             return given
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
 
@@ -5505,12 +5505,12 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     var sx = _ScX(call, d, estimator)
     var w = _sc_scale_words(slot, call)
     var chain = call[].fit_output == MEMBER_OP_TRANSFORM
-    if chain and sx.csr and w[1] != 0.0:
+    if chain and sx.csr and w[unsafe_offset=1] != 0.0:
         # the door's fit_transform refusal (bindings/prep_scprep_native_door.mojo:417-420), before the one program;
         # lane sparse moved it into core for the C library's CSR X
         raise Error(_SC_SCALE_SPARSE_CENTER)
-    var prog = EncProgram(w[4] != 0.0)
-    var plan = _sc_scale_fit_stage(prog, sx.x, chain, w[1] != 0.0, w[2] != 0.0, w[3],
+    var prog = EncProgram(w[unsafe_offset=4] != 0.0)
+    var plan = _sc_scale_fit_stage(prog, sx.x, chain, w[unsafe_offset=1] != 0.0, w[unsafe_offset=2] != 0.0, w[unsafe_offset=3],
                                    (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var given = chain and (call[].flags & MEMBER_DST_ARENA) != 0
     if chain and not given and call[].dst.rows * call[].dst.cols != sx.count:
@@ -5530,9 +5530,9 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     slot[].extra = List[Float32](length=d, fill=Float32(0))
     slot[].scale = List[Float32](length=d, fill=Float32(0))
     if d > 0:
-        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.moments, count=d)
-        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=base + plan.moments + d, count=d)
-        unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=base + plan.scale, count=d)
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base.unsafe_offset(plan.moments), count=d)
+        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=base.unsafe_offset(plan.moments).unsafe_offset(d), count=d)
+        unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=base.unsafe_offset(plan.scale), count=d)
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(sx.n)]
     slot[].fitted = True
@@ -5540,7 +5540,7 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
         if given:
             call[].value = Float64(plan.out)
         elif prog.out_words == 0 and sx.count > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base + plan.out, count=sx.count)
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base.unsafe_offset(plan.out), count=sx.count)
     _ = arena^
 
 
@@ -5559,7 +5559,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
                     + " was fitted with " + String(d))
     var w = _sc_scale_words(slot, call)
     var sx = _ScX(call, d, estimator)
-    if sx.csr and w[1] != 0.0:
+    if sx.csr and w[unsafe_offset=1] != 0.0:
         raise Error(_SC_SCALE_SPARSE_CENTER)  # the door's `_scale_transform` refusal (lane sparse: moved into core)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0
     if not given and call[].dst.rows * call[].dst.cols != sx.count:
@@ -5567,9 +5567,9 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     var seconds = sx.seconds.copy()
     seconds.append(Int(slot[].center.unsafe_ptr()))
     seconds.append(Int(slot[].scale.unsafe_ptr()))
-    var prog = EncProgram(w[4] != 0.0)
-    var o = scale_apply_stage(prog, ScaleApply(sx.x.copy(), len(seconds) - 1, len(seconds), w[1] != 0.0, w[2] != 0.0,
-                                               w[3], (call[].route.flags & PREP_ROUTE_OUT) != 0))
+    var prog = EncProgram(w[unsafe_offset=4] != 0.0)
+    var o = scale_apply_stage(prog, ScaleApply(sx.x.copy(), len(seconds) - 1, len(seconds), w[unsafe_offset=1] != 0.0, w[unsafe_offset=2] != 0.0,
+                                               w[unsafe_offset=3], (call[].route.flags & PREP_ROUTE_OUT) != 0))
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
         raise Error("member ABI: a ClippedStandardScaler transform with its output in the output region takes the "
@@ -5581,7 +5581,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
         call[].value = Float64(o)
     elif prog.out_words == 0 and sx.count > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=sx.count)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=sx.count)
     _ = arena^
 
 
@@ -5691,11 +5691,11 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
     slot[].scale = List[Float32](length=k, fill=Float32(0))
     slot[].extra = List[Float32](length=d, fill=Float32(0))
     slot[].anchor = List[Float32](length=k * d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.cmean, count=k)
-    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=base + plan.cstd, count=k)
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base.unsafe_offset(plan.cmean), count=k)
+    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=base.unsafe_offset(plan.cstd), count=k)
     if d > 0:
-        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=base + plan.xmean, count=d)
-        unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=base + plan.coef, count=k * d)
+        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=base.unsafe_offset(plan.xmean), count=d)
+        unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=base.unsafe_offset(plan.coef), count=k * d)
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(k)]
     slot[].fitted = True
@@ -5703,7 +5703,7 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
         if given:
             call[].value = Float64(plan.out)
         elif prog.out_words == 0 and count > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base + plan.out, count=count)
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base.unsafe_offset(plan.out), count=count)
     _ = arena^
 
 
@@ -5752,7 +5752,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
         call[].value = Float64(o)
     elif prog.out_words == 0 and count > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=count)
     _ = arena^
 
 
@@ -5767,7 +5767,7 @@ def _hvg_i32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
     # `count` int32 words of the arena at `offset`, kept as they are in a float32 slot (the door's `_take_i32` words).
     var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=base + offset, count=count)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=base.unsafe_offset(offset), count=count)
     return words^
 
 
@@ -5775,7 +5775,7 @@ def _hvg_f32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
     # `count` float32 words of the arena at `offset` (the door's `_take1` words).
     var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=base + offset, count=count)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=base.unsafe_offset(offset), count=count)
     return words^
 
 
@@ -5791,16 +5791,16 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var flavor = Int(w[1])
-    var n_top = Int(w[2])
-    var n_bins = Int(w[3])
-    var batches = Int(w[9])
+    var flavor = Int(w[unsafe_offset=1])
+    var n_top = Int(w[unsafe_offset=2])
+    var n_bins = Int(w[unsafe_offset=3])
+    var batches = Int(w[unsafe_offset=9])
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
         # The C / Mojo adapters' fit (core/member_host_door.mojo `_fit_steps`, spec C42): the batch count is the
         # class count of the labels the core encoded into `call.y`, handed as fit option word 0
         # (core/schema/prep.json HighlyVariableGenes "classes_option": 0), because a NEW word cannot be written after
         # NEW. The Python door writes it into NEW word 9 and never sets MEMBER_FIT_OPTIONS here (lane fam2-f).
-        batches = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+        batches = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
     var seconds = sx.seconds.copy()
     var co = -1
     if call[].y.rows > 0:
@@ -5811,7 +5811,7 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
         co = len(seconds)
     elif batches != 1:
         raise Error("member ABI: a HighlyVariableGenes member with several batches reads their codes (`call.y`)")
-    var prog = EncProgram(w[10] != 0.0)
+    var prog = EncProgram(w[unsafe_offset=10] != 0.0)
     var blk = gene_blocks_begin(prog, sx.x, co, batches)
     var means = 0
     var spread = 0
@@ -5823,7 +5823,7 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     if flavor != SP_SEURAT_V3:
         var pre = SP_PRE_EXPM1 if flavor == SP_SEURAT else SP_PRE_NONE
         var mo = col_moments_stage(prog, blk, pre, False)
-        var cuts: List[Float64] = [w[5], w[6], w[7], w[8]]
+        var cuts: List[Float64] = [w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8]]
         var plan = hvg_dispersion_stage(prog, HvgDispersion(d, batches, flavor, n_bins if flavor == SP_SEURAT else 20,
                                                             mo, mo + batches * d, n_top, cuts^))
         var kp = keep_stage(prog, d, plan.hv)
@@ -5837,7 +5837,7 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
         var segments = batches + 1
         var mo = col_moments_stage(prog, blk, SP_PRE_NONE, True)
         var vo = mo + segments * d
-        var lp = hvg_v3_loess_stage(prog, HvgV3Loess(d, batches, mo, vo, blk.start, w[4]))
+        var lp = hvg_v3_loess_stage(prog, HvgV3Loess(d, batches, mo, vo, blk.start, w[unsafe_offset=4]))
         var so = col_clipped_stage(prog, blk, lp.clip)
         var sel = hvg_v3_select_stage(prog, HvgV3Select(d, batches, mo, lp.regstd, so, so + batches * d, lp.ncnt,
                                                         n_top))
@@ -5985,7 +5985,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
         call[].value = Float64(o)
     elif prog.out_words == 0 and count > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=count)
     _ = arena^
 
 
@@ -6093,9 +6093,9 @@ def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
         var row = firsts[c]
         var length = rows.lengths[row]
         if length > 0:
-            unsafe_memcpy(dest=points.unsafe_ptr() + at, src=rows.points.unsafe_ptr() + rows.starts[row], count=length)
-        starts[c] = Int32(at)
-        lengths[c] = Int32(length)
+            unsafe_memcpy(dest=points.unsafe_ptr().unsafe_offset(at), src=rows.points.unsafe_ptr().unsafe_offset(rows.starts[row]), count=length)
+        starts[unsafe_offset=c] = Int32(at)
+        lengths[unsafe_offset=c] = Int32(length)
         known.starts.append(at)
         known.lengths.append(length)
         at += length
@@ -6164,7 +6164,7 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
     var unseen = _str_codes_native(rows[], slot[].label_table, slot[].label_lookup, call[].dst.data, False)
     var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
     for u in range(min(len(unseen.rows), 5)):  # driver-loop: over the first five unseen labels
-        first[u] = unseen.rows[u]
+        first[unsafe_offset=u] = unseen.rows[u]
     call[].value = Float64(unseen.count)
 comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
 #: lane onnx-ext: the C form's unseen-label refusal carries scikit-learn's exception class (ValueError): without the
@@ -6253,9 +6253,9 @@ def _label_cat_try(slot: _Slot, call: _Call, route: Int, mut cats: List[Float32]
     var arena = _enc_run(call, prog, List[Int](), 0, True)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var base = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
-    var count = Int(base[plan.counts])
+    var count = Int(base[unsafe_offset=plan.counts])
     if plan.packed:
-        if plan.flags >= 0 and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[plan.flags]) != 0:
+        if plan.flags >= 0 and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[unsafe_offset=plan.flags]) != 0:
             _ = arena^
             return False
         if count > plan.cap:
@@ -6263,7 +6263,7 @@ def _label_cat_try(slot: _Slot, call: _Call, route: Int, mut cats: List[Float32]
             return False
     cats = List[Float32](length=count, fill=Float32(0))
     if count > 0:
-        unsafe_memcpy(dest=cats.unsafe_ptr(), src=base + plan.values, count=count)
+        unsafe_memcpy(dest=cats.unsafe_ptr(), src=base.unsafe_offset(plan.values), count=count)
     _ = arena^
     return True
 
@@ -6315,19 +6315,19 @@ def _fit_label(slot: _Slot, call: _Call) raises:
     var seconds: List[Int] = [call[].x.data]
     var arena = _label_run(slot, call, prog, seconds, 0)
     var base = _label_base(call, arena)
-    if present and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[plan.bad]) != 0:
+    if present and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[unsafe_offset=plan.bad]) != 0:
         call[].value = -1.0  # the door's None: the sort program next
         _ = arena^
         return
     # The door's `_label_classes_of` :306: the class count word, then None for no class or a NaN last class.
-    var K = Int(base[plan.k])
-    if K == 0 or base[plan.u + K - 1] != base[plan.u + K - 1]:
+    var K = Int(base[unsafe_offset=plan.k])
+    if K == 0 or base[unsafe_offset=plan.u + K - 1] != base[unsafe_offset=plan.u + K - 1]:
         call[].value = -1.0
         _ = arena^
         return
     slot[].clear()
     slot[].center = List[Float32](length=K, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.u, count=K)
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base.unsafe_offset(plan.u), count=K)
     slot[].features = K
     slot[].scalars = [Float64(K), 1.0 if (w.kind == 0 or w.kind == 4) else 0.0]
     slot[].fitted = True
@@ -6360,7 +6360,7 @@ def _transform_label(slot: _Slot, call: _Call) raises:
         var lplan = lab_list_transform_stage_at(listed, call[].x.data, call[].x.rows, LabelCats(1, k, k))
         var held: List[Int] = [Int(slot[].center.unsafe_ptr())]
         var ran = _label_run(slot, call, listed, held, Int(slot))
-        if _label_base(call, ran)[lplan.neg] > 0:
+        if _label_base(call, ran)[unsafe_offset=lplan.neg] > 0:
             raise Error(_LABEL_UNSEEN)
         call[].value = Float64(lplan.codes)
         _ = ran^
@@ -6374,7 +6374,7 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(_label_base(call, arena)))
     var unknown = False
     for i in range(plan.chunks):  # native data loop (not a driver loop): the per-chunk unknown flags (the door's)
-        if flags[plan.neg + i] != 0:
+        if flags[unsafe_offset=plan.neg + i] != 0:
             unknown = True
             break
     call[].value = -1.0 if unknown else Float64(plan.codes)
@@ -6398,7 +6398,7 @@ def _inverse_label(slot: _Slot, call: _Call) raises:
     var plan = lab_inverse_stage(prog, w, LabelCats(2, K, K), ints)
     var seconds: List[Int] = [call[].x.data, Int(slot[].center.unsafe_ptr())]
     var arena = _label_run(slot, call, prog, seconds, Int(slot))
-    if _label_base(call, arena)[plan.bad] > 0:
+    if _label_base(call, arena)[unsafe_offset=plan.bad] > 0:
         raise Error(_LABEL_UNSEEN)
     call[].value = Float64(plan.words)
     _ = arena^
@@ -6516,7 +6516,7 @@ def _label_call_words(call: _Call, count: Int) raises -> List[Float64]:
     var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(params: the per-call words)
-        words.append(given[PREP_LABEL_PARAM_COUNT + i])
+        words.append(given[unsafe_offset=PREP_LABEL_PARAM_COUNT + i])
     return words^
 
 
@@ -6728,7 +6728,7 @@ def _label_c_codes_f32(address: Int, n: Int) -> List[Float32]:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native input marshaling: this task's codes
-            written[i] = Float32(src[i])
+            written[unsafe_offset=i] = Float32(src[unsafe_offset=i])
 
     if tasks <= 1:
         _words(0)
@@ -6752,9 +6752,9 @@ def _label_c_unseen(address: Int, n: Int) -> Int:
         var hi = min(lo + chunk, n)
         var c = 0
         for i in range(lo, hi):  # native input marshaling: this task's codes
-            if src[i] < 0:
+            if src[unsafe_offset=i] < 0:
                 c += 1
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[t] = c
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=t] = c
 
     if tasks <= 1:
         _count(0)
@@ -6781,8 +6781,8 @@ def _label_c_fill_unseen(address: Int, n: Int, code: Int32):
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native output writing: this task's codes
-            if dst[i] < 0:
-                dst[i] = code
+            if dst[unsafe_offset=i] < 0:
+                dst[unsafe_offset=i] = code
 
     if tasks <= 1:
         _fill(0)
@@ -6812,10 +6812,10 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
             break
         var start = byte
         if texts:
-            while bytes[byte] != 0:  # refusal path: label i's bytes
+            while bytes[unsafe_offset=byte] != 0:  # refusal path: label i's bytes
                 byte += 1
             byte += 1  # its NUL
-        if codes[i] >= 0:
+        if codes[unsafe_offset=i] >= 0:
             continue
         if count > 0:
             shown += ", "
@@ -6823,17 +6823,17 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
         if texts:
             var one = List[UInt8](capacity=byte - start)
             for b in range(start, byte):  # refusal path: label i's bytes and its NUL
-                one.append(bytes[b])
+                one.append(bytes[unsafe_offset=b])
             shown += py_str_repr(unsafe_string_from_utf8_cstr(one.unsafe_ptr()))
             _ = len(one)
         elif dtype == MEMBER_I32:
-            shown += String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels.data)[i]))
+            shown += String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels.data)[unsafe_offset=i]))
         elif dtype == MEMBER_I64:
-            shown += String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.data)[i]))
+            shown += String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.data)[unsafe_offset=i]))
         elif dtype == MEMBER_F32:
-            shown += schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels.data)[i]))
+            shown += schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels.data)[unsafe_offset=i]))
         else:
-            shown += schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.data)[i])
+            shown += schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.data)[unsafe_offset=i])
     return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
 
 
@@ -6847,8 +6847,8 @@ def _label_c_bad_codes_text(y: MemberMatrix, n: Int, K: Int) raises -> String:
     if y.dtype == MEMBER_I32 or y.dtype == MEMBER_I64:
         var bad = List[Int]()
         for i in range(n):  # refusal path: every code, once
-            var code = (Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]) if y.dtype == MEMBER_I32
-                        else Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y.data)[i]))
+            var code = (Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)[unsafe_offset=i]) if y.dtype == MEMBER_I32
+                        else Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y.data)[unsafe_offset=i]))
             if code < 0 or code >= K:
                 bad.append(code)
         var m = len(bad)
@@ -6865,7 +6865,7 @@ def _label_c_bad_codes_text(y: MemberMatrix, n: Int, K: Int) raises -> String:
         return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + numpy_int_array_str(unique)
     var wrong = List[Float64]()
     for i in range(n):  # refusal path: every code, once
-        var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
+        var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data)[unsafe_offset=i]
         if v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v:
             continue
         wrong.append(Float64(v))
@@ -6900,7 +6900,7 @@ def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
     var counts = _F32P(unsafe_from_address=x.data)
     var starts = List[Int](length=n + 1, fill=0)
     for r in range(n):  # native input marshaling: the row starts, a prefix over the counts (serial by nature)
-        var c = counts[r]
+        var c = counts[unsafe_offset=r]
         if c != c or c < 0.0 or c > 2147483647.0 or Float32(Int(c)) != c:
             raise Error("ValueError: mojolearn core: " + est + " X holds each row's label count, a whole number >= 0; "
                 + "row " + String(r) + " has " + String(c))
@@ -6923,8 +6923,8 @@ def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for r in range(lo, hi):  # native input marshaling: this task's rows
-            for j in range(first[r], first[r + 1]):  # native input marshaling: the labels of row r
-                written[j] = Float64(r)
+            for j in range(first[unsafe_offset=r], first[unsafe_offset=r + 1]):  # native input marshaling: the labels of row r
+                written[unsafe_offset=j] = Float64(r)
 
     if tasks <= 1:
         _fill(0)
@@ -6948,7 +6948,7 @@ def _label_c_out(call: _Call, prog: EncProgram, arena: HostZeroArena, offset: In
     words out of the member's arena."""
     if prog.out_words > 0 or words == 0:
         return
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_label_base(call, arena) + offset, count=words)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_label_base(call, arena).unsafe_offset(offset), count=words)
 
 
 # LabelBinarizer's MULTILABEL INDICATOR (lane parity-large-a, G06; origin/main bindings/prep_labels_native_door.mojo
@@ -6971,7 +6971,7 @@ def _label_c_indicator_given(call: _Call) -> Bool:
 def _label_c_multilabel(slot: _Slot) -> Bool:
     """A C-form LabelBinarizer fitted on a multilabel indicator (its ANCHOR's y_type_ code 2)."""
     return (Int(slot[].words[4]) == PREP_LABEL_C_BINARIZER and len(slot[].anchor) == 1
-            and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0])
+            and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[unsafe_offset=0])
             == _LABEL_Y_MULTILABEL_CODE)
 
 
@@ -7001,7 +7001,7 @@ def _label_c_indicator_check(address: Int, count: Int) raises:
         var seen = False
         var odd = 0
         for i in range(lo, hi):  # native input marshaling: this task's cells
-            var v = cells[i]
+            var v = cells[unsafe_offset=i]
             # NaN, an infinity, or a fraction (a float32 of magnitude 2**23 or more is whole; Int(v) below it only)
             if v != v or (v - v) != (v - v) or (abs(v) < Float32(8388608.0) and Float32(Int(v)) != v):
                 odd += 1
@@ -7012,10 +7012,10 @@ def _label_c_indicator_check(address: Int, count: Int) raises:
                 seen = True
             low = min(low, v)
             high = max(high, v)
-        _F32P(unsafe_from_address=lows_at)[t] = low
-        _F32P(unsafe_from_address=highs_at)[t] = high
+        _F32P(unsafe_from_address=lows_at)[unsafe_offset=t] = low
+        _F32P(unsafe_from_address=highs_at)[unsafe_offset=t] = high
         # -1: no cell in this task (its bounds are not read)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = odd if (seen or odd > 0) else -1
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=t] = odd if (seen or odd > 0) else -1
 
     if tasks <= 1:
         _bounds(0)
@@ -7042,9 +7042,9 @@ def _label_c_indicator_check(address: Int, count: Int) raises:
         var hi = min(lo + chunk, count)
         var odd = 0
         for i in range(lo, hi):  # native input marshaling: this task's cells against the two values
-            if cells[i] != low and cells[i] != high:
+            if cells[unsafe_offset=i] != low and cells[unsafe_offset=i] != high:
                 odd += 1
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = odd
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=t] = odd
 
     if tasks <= 1:
         _outside(0)
@@ -7073,14 +7073,14 @@ def _fit_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 2:
         raise Error("member ABI: a C-form LabelBinarizer fit takes [neg_label, pos_label] as its fit option words")
     var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var neg = options[0]
-    var pos = options[1]
+    var neg = options[unsafe_offset=0]
+    var pos = options[unsafe_offset=1]
     _label_c_indicator_check(y.data, y.rows * y.cols)
     slot[].clear()
     slot[].features = K
     slot[].scalars = [Float64(K), Float64(PREP_LABEL_C_FORM), neg, pos]
     slot[].anchor = List[Float32](length=1, fill=Float32(0))
-    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0] = Int32(
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[unsafe_offset=0] = Int32(
         _LABEL_Y_MULTILABEL_CODE)
     slot[].fitted = True
     call[].value = 0.0
@@ -7140,15 +7140,15 @@ def _fit_label_c(slot: _Slot, call: _Call) raises:
         if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 2:
             raise Error("member ABI: a C-form LabelBinarizer fit takes [neg_label, pos_label] as its fit option words")
         var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        neg = options[0]
-        pos = options[1]
+        neg = options[unsafe_offset=0]
+        pos = options[unsafe_offset=1]
     slot[].clear()
     slot[].features = K
     slot[].scalars = [Float64(K), Float64(PREP_LABEL_C_FORM), neg, pos]
     if which == PREP_LABEL_C_BINARIZER:
         # y_type_: 'binary' (code 0) for at most two classes, else 'multiclass' (1); an int32 word (`_block_view`)
         slot[].anchor = List[Float32](length=1, fill=Float32(0))
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0] = Int32(
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[unsafe_offset=0] = Int32(
             0 if K <= 2 else 1)
     slot[].fitted = True
     call[].value = 0.0
@@ -7266,8 +7266,8 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
     var threshold = (neg + pos) / 2.0
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 2:
         var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if options[1] != 0.0:
-            threshold = options[0]  # threshold given (word 1 the schema's none flag)
+        if options[unsafe_offset=1] != 0.0:
+            threshold = options[unsafe_offset=0]  # threshold given (word 1 the schema's none flag)
     if multilabel:
         # the door's `_lb_inverse` LAB_Y_MULTILABEL (:1227-1230, :1270-1271): every cell against the threshold, the
         # n x K int32 indicator copied out of the program's words (no gather: classes_ are the column indices)
@@ -7284,7 +7284,7 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
     var plan = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, threshold, False,
                                                           LabelCats(LAB_NONE, 0, 0), False))
     var arena = _label_run(slot, call, prog, List[Int](), 0)
-    var src = Int(_label_base(call, arena) + plan.codes)
+    var src = Int(_label_base(call, arena).unsafe_offset(plan.codes))
     var dst = call[].dst.data
     var tasks = host_predict_task_count_work(n, n * 4)  # a row: one test, two conversions, one store of its own word
     var chunk = host_predict_chunk(n, tasks)
@@ -7296,7 +7296,7 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native output marshaling: this task's float codes as int32
             # one class: both codes name it (the door's doubled table), so every row is class 0
-            written[i] = Int32(0) if K <= 1 else Int32(Int(codes[i]))
+            written[unsafe_offset=i] = Int32(0) if K <= 1 else Int32(Int(codes[unsafe_offset=i]))
 
     if tasks <= 1:
         _codes(0)
@@ -7348,12 +7348,12 @@ def _inverse_mlb_c(slot: _Slot, call: _Call, K: Int, est: String) raises:
         for i in range(lo, hi):  # native output marshaling: this task's rows of the indicator
             var hits = 0
             for j in range(c):  # one row's cells
-                if cells[i * c + j] != 0:  # NaN is set too (Python's truth of a float)
+                if cells[unsafe_offset=i * c + j] != 0:  # NaN is set too (Python's truth of a float)
                     if j >= K:
                         bad += 1
                     hits += 1
-            counts[i] = Int64(hits)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=past_at)[t] = bad
+            counts[unsafe_offset=i] = Int64(hits)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=past_at)[unsafe_offset=t] = bad
 
     if tasks <= 1:
         _count(0)
@@ -7377,10 +7377,10 @@ def _inverse_mlb_c(slot: _Slot, call: _Call, K: Int, est: String) raises:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native output marshaling: this task's rows' class codes
-            var at = starts[i]
+            var at = starts[unsafe_offset=i]
             for j in range(c):  # one row's cells
-                if cells[i * c + j] != 0:
-                    codes[at] = Int32(j)
+                if cells[unsafe_offset=i * c + j] != 0:
+                    codes[unsafe_offset=at] = Int32(j)
                     at += 1
 
     if tasks <= 1:
@@ -7410,18 +7410,18 @@ def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -
         for i in range(lo, hi):  # native input marshaling: this task's codes
             var code = -1
             if dtype == MEMBER_I32:
-                code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+                code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
             elif dtype == MEMBER_I64:
-                var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
                 code = Int(wide) if wide >= 0 and wide < Int64(K) else -1
             else:
-                var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
                 code = Int(v) if (v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v) else -1
             if code < 0 or code >= K:
                 bad += 1
                 code = 0
-            written[i] = Int32(code)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[t] = bad
+            written[unsafe_offset=i] = Int32(code)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=t] = bad
 
     if tasks <= 1:
         _codes(0)
@@ -7492,7 +7492,7 @@ def _scrublet_flags(predicted: List[UInt8], n: Int) -> List[Int32]:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native output marshaling: this task's rows
-            written[i] = Int32(bytes[i])
+            written[unsafe_offset=i] = Int32(bytes[unsafe_offset=i])
 
     if tasks <= 1:
         _widen(0)
@@ -7505,7 +7505,7 @@ def _scrublet_flags(predicted: List[UInt8], n: Int) -> List[Int32]:
 def _f32_part(values: List[Float32], first: Int, count: Int) -> List[Float32]:
     var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=values.unsafe_ptr() + first, count=count)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=values.unsafe_ptr().unsafe_offset(first), count=count)
     return words^
 
 
@@ -7527,10 +7527,10 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
     var nnz = 0
     if csr:
         var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        ptr_at = block[0]
-        idx_at = block[1]
-        x_at = block[2]
-        nnz = block[3]
+        ptr_at = block[unsafe_offset=0]
+        idx_at = block[unsafe_offset=1]
+        x_at = block[unsafe_offset=2]
+        nnz = block[unsafe_offset=3]
     else:
         _dense(call[].x, "X", est)
     var n = call[].x.rows
@@ -7550,22 +7550,22 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
         var marks = List[UInt8](length=max(genes_all, 1), fill=UInt8(0))
         var values = _F32P(unsafe_from_address=mask.data)
         for j in range(genes_all):  # driver-loop: over the genes (the mask, feature metadata)
-            if values[j] != 0.0 and values[j] != 1.0:
+            if values[unsafe_offset=j] != 0.0 and values[unsafe_offset=j] != 1.0:
                 raise Error("TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask")
-            marks[j] = UInt8(1) if values[j] != 0.0 else UInt8(0)
+            marks[j] = UInt8(1) if values[unsafe_offset=j] != 0.0 else UInt8(0)
         g = scrublet_mask_genes(Int(marks.unsafe_ptr()), genes_all, Int(genes.unsafe_ptr()))
         _ = len(marks)  # read through its address above
     elif genes_all > 0:
         scrublet_every_gene(Int(genes.unsafe_ptr()), genes_all)
-    var ratio = w[1]
-    var rho = w[3]
-    var se_rho = w[4]
-    var comps = Int(w[5])
-    var log_transform = w[6] != 0.0
-    var automatic = w[7] == 0.0
-    var seed = seed_of_word(w[9])  # the seed's int64 bits (prep.json Scrublet pack word_bits; parity-wiring, seeds W9)
+    var ratio = w[unsafe_offset=1]
+    var rho = w[unsafe_offset=3]
+    var se_rho = w[unsafe_offset=4]
+    var comps = Int(w[unsafe_offset=5])
+    var log_transform = w[unsafe_offset=6] != 0.0
+    var automatic = w[unsafe_offset=7] == 0.0
+    var seed = seed_of_word(w[unsafe_offset=9])  # the seed's int64 bits (prep.json Scrublet pack word_bits; parity-wiring, seeds W9)
     var m = Int(Float64(n) * ratio)
-    var k = db_round_half_even(0.5 * dsqrt64(Float64(n))) if w[10] == 0.0 else Int(w[2])
+    var k = db_round_half_even(0.5 * dsqrt64(Float64(n))) if w[unsafe_offset=10] == 0.0 else Int(w[unsafe_offset=2])
     var k_adj = db_round_half_even(Float64(k) * (1.0 + Float64(m) / Float64(max(n, 1))))
     db_check(n, genes_all, g, m, k, k_adj, comps)
     var cells = n + m
@@ -7574,7 +7574,7 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
     var zvals = List[Float32](length=n, fill=Float32(0))
     var pairs = List[Int32](length=2 * m, fill=Int32(0))
     var predicted = List[UInt8](length=n, fill=UInt8(0))
-    var thr_word = List[Float32](length=1, fill=Float32(w[8]))
+    var thr_word = List[Float32](length=1, fill=Float32(w[unsafe_offset=8]))
     var above = List[Int32](length=2, fill=Int32(0))
     var request = ScrubletRequest(x_at, ptr_at, idx_at, Int(genes.unsafe_ptr()), n, genes_all, nnz, csr, g, m, seed,
                                   log_transform, comps, k, k_adj, rho, se_rho, automatic)
@@ -7634,9 +7634,9 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     if call[].params != 0 and call[].param_count == PREP_SC_POINTWISE_PARAM_COUNT:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if given_words[0] == Float64(PREP_KIND_SC_POINTWISE):
+        if given_words[unsafe_offset=0] == Float64(PREP_KIND_SC_POINTWISE):
             w = given_words
-    var op = PREP_SC_FUNC if func else Int(w[1])  # a FunctionTransformer reads no caller words (its words are its own)
+    var op = PREP_SC_FUNC if func else Int(w[unsafe_offset=1])  # a FunctionTransformer reads no caller words (its words are its own)
     if inverse and op != PREP_SC_ASINH and op != PREP_SC_FUNC:
         member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)
     var n = _rows(call)
@@ -7647,8 +7647,8 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
             raise Error("member ABI: a CSR X is read whole (no row index)")
         var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         n = call[].x.rows
-        x = SpInput(n, d, True, -1, 1, 2, 3, block[3])
-        seconds = [block[0], block[1], block[2]]
+        x = SpInput(n, d, True, -1, 1, 2, 3, block[unsafe_offset=3])
+        seconds = [block[unsafe_offset=0], block[unsafe_offset=1], block[unsafe_offset=2]]
     else:
         _dense(call[].x, "X", estimator)
     var count = x.nnz if csr else n * d
@@ -7667,9 +7667,9 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         var side = _func_side(slot[].words, inverse)
         o = func_stage(prog, x, side[0], side[1], side[2], region)
     elif op == PREP_SC_ASINH:
-        o = asinh_stage(prog, x, w[3], inverse, region)
+        o = asinh_stage(prog, x, w[unsafe_offset=3], inverse, region)
     else:
-        o = log1p_stage(prog, x, w[3], w[2] != 0.0, region)
+        o = log1p_stage(prog, x, w[unsafe_offset=3], w[unsafe_offset=2] != 0.0, region)
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
@@ -7679,7 +7679,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         call[].value = Float64(host_words if prog.out_words > 0 else o)
     elif prog.out_words == 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=count)
     _ = arena^
 
 
@@ -7926,7 +7926,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=scalar_count, fill=0.0)
         for index in range(scalar_count):  # driver-loop: one or two scalar words
-            slot[].scalars[index] = given[index]
+            slot[].scalars[index] = given[unsafe_offset=index]
     elif block >= PREP_BLOCK_CENTER and block < PREP_BLOCK_CENTER + count - 1:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=Float32(0))
@@ -8120,7 +8120,7 @@ def _import(slot: _Slot, call: _Call) raises:
         if which == PREP_LABEL_C_BINARIZER:
             # y_type_ code 0 / 1 by the class count, or 2: a multilabel indicator fit (lane parity-large-a)
             var code = Int(MutPointer[Int32, MutUntrackedOrigin](
-                unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0]) if len(slot[].anchor) == 1 else -1
+                unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[unsafe_offset=0]) if len(slot[].anchor) == 1 else -1
             complete = (complete and len(slot[].anchor) == 1
                         and (code == (0 if d <= 2 else 1) or (code == _LABEL_Y_MULTILABEL_CODE and d >= 2)))
         else:
@@ -8185,7 +8185,7 @@ def _outputs(call: _Call) raises:
         var kind = PREP_KIND_ROBUST
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if call[].param_count >= 1 and call[].params:
-            kind = Int(source[0])
+            kind = Int(source[unsafe_offset=0])
         if kind == PREP_KIND_SCRUBLET:
             # fit_predict's output (lane M-PREP): one int32 0 / 1 per cell
             if call[].flags != MEMBER_OP_PREDICT:
@@ -8194,7 +8194,7 @@ def _outputs(call: _Call) raises:
             call[].out_dtype = MEMBER_I32
             return
         if kind == PREP_KIND_LABEL:
-            if call[].param_count == PREP_LABEL_C_PARAM_COUNT and source[4] == Float64(PREP_LABEL_C_ENCODER):
+            if call[].param_count == PREP_LABEL_C_PARAM_COUNT and source[unsafe_offset=4] == Float64(PREP_LABEL_C_ENCODER):
                 # the C form's LabelEncoder (lane M-PREP): one int32 code per label, both ways (the door decodes)
                 if call[].flags != MEMBER_OP_TRANSFORM and call[].flags != MEMBER_OP_INVERSE_TRANSFORM:
                     member_unsupported(String("LabelEncoder"), call[].flags)
@@ -8206,7 +8206,7 @@ def _outputs(call: _Call) raises:
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
         # (audit w550-a1a: the kind and operation words compared apart from `call[].flags`, check_hand_numbers' rule)
         var sized_inverse = _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and (
-            source[1] == Float64(PREP_SC_ASINH) or source[1] == Float64(PREP_SC_FUNC)))
+            source[unsafe_offset=1] == Float64(PREP_SC_ASINH) or source[unsafe_offset=1] == Float64(PREP_SC_FUNC)))
         if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and sized_inverse):
             # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below;
             # lane w550-a1: FunctionTransformer's inverse_transform too, X's width both ways)
@@ -8216,7 +8216,7 @@ def _outputs(call: _Call) raises:
                 raise Error("member ABI: a PolynomialFeatures member takes five parameters")
             var words = List[Float64](length=PREP_POLY_PARAM_COUNT, fill=0.0)
             for w in range(PREP_POLY_PARAM_COUNT):  # driver-loop: the parameter words
-                words[w] = source[w]
+                words[w] = source[unsafe_offset=w]
             var index = List[Int]()
             var start = List[Int]()
             _poly_table(words, call[].x.cols, index, start)
@@ -8225,7 +8225,7 @@ def _outputs(call: _Call) raises:
         if kind == PREP_KIND_KBINS and call[].flags == MEMBER_OP_TRANSFORM:
             # ordinal codes keep X's width; one-hot blocks are as wide as the
             # fitted bins (duplicate edges are dropped by the fit).
-            if call[].param_count < PREP_KBINS_HEADER or source[1] != Float64(PREP_KBINS_ORDINAL):
+            if call[].param_count < PREP_KBINS_HEADER or source[unsafe_offset=1] != Float64(PREP_KBINS_ORDINAL):
                 raise Error("member ABI: a one-hot KBinsDiscretizer member's output width is known after its fit")
         if kind == PREP_KIND_SPLINE and call[].flags == MEMBER_OP_TRANSFORM:
             if call[].param_count < PREP_SPLINE_HEADER:
@@ -8243,12 +8243,12 @@ def _outputs(call: _Call) raises:
             raise Error("member ABI: a HighlyVariableGenes member's output width is known after its fit")
         if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
             # MissingIndicator (lane w550-a1): features='all' keeps every column; 'missing-only' is chosen by the fit
-            if source[10] != Float64(PREP_MISSING_ALL):
+            if source[unsafe_offset=10] != Float64(PREP_MISSING_ALL):
                 raise Error("member ABI: a MissingIndicator member's output width is known after its fit")
         elif kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
-            if call[].param_count != PREP_IMPUTER_PARAM_COUNT or source[7] == 0.0 or source[8] != 0.0:
+            if call[].param_count != PREP_IMPUTER_PARAM_COUNT or source[unsafe_offset=7] == 0.0 or source[unsafe_offset=8] != 0.0:
                 raise Error("member ABI: a SimpleImputer member's output width is known after its fit")
         call[].out_cols = call[].x.cols
         return
@@ -8534,87 +8534,87 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a Prep member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        var kind = Int(source[0])
+        var kind = Int(source[unsafe_offset=0])
         var expected = _new_count(kind)
-        if kind == PREP_KIND_KBINS and call[].param_count >= PREP_KBINS_HEADER and source[8] >= 0.0:
-            expected += Int(source[8])
-        if kind == PREP_KIND_SPLINE and call[].param_count >= PREP_SPLINE_HEADER and source[12] >= 0.0:
-            expected += Int(source[12]) * max(Int(source[13]), 0)
+        if kind == PREP_KIND_KBINS and call[].param_count >= PREP_KBINS_HEADER and source[unsafe_offset=8] >= 0.0:
+            expected += Int(source[unsafe_offset=8])
+        if kind == PREP_KIND_SPLINE and call[].param_count >= PREP_SPLINE_HEADER and source[unsafe_offset=12] >= 0.0:
+            expected += Int(source[unsafe_offset=12]) * max(Int(source[unsafe_offset=13]), 0)
         if (kind == PREP_KIND_SC_ROWTOTAL and call[].param_count > PREP_SC_ROWTOTAL_PARAM_COUNT
-                and source[PREP_SC_ROWTOTAL_PARAM_COUNT] >= 0.0):
+                and source[unsafe_offset=PREP_SC_ROWTOTAL_PARAM_COUNT] >= 0.0):
             # lane wiring-rows (parity-main G06 W-G06-1): the given columns' words after the eight (`_SC_ROWTOTAL_TAIL`:
             # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
-            expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
-        if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[1] == Float64(PREP_SC_FUNC):
+            expected += 1 + Int(source[unsafe_offset=PREP_SC_ROWTOTAL_PARAM_COUNT])
+        if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[unsafe_offset=1] == Float64(PREP_SC_FUNC):
             # FunctionTransformer's thirteen words (lane w550-a1, audit w550-a1a; PREP_SC_FUNC's note)
             expected = PREP_SC_FUNC_PARAM_COUNT
         if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
             # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)
             expected = PREP_MISSING_PARAM_COUNT
-            if source[10] != Float64(PREP_MISSING_ONLY) and source[10] != Float64(PREP_MISSING_ALL):
+            if source[unsafe_offset=10] != Float64(PREP_MISSING_ONLY) and source[unsafe_offset=10] != Float64(PREP_MISSING_ALL):
                 raise Error("member ABI: a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
         if kind == PREP_KIND_LABEL and call[].param_count == PREP_LABEL_C_PARAM_COUNT:
             # kind 18's C form (lane M-PREP): word 4 names the class; the Python door's states keep four words
-            if (source[4] != Float64(PREP_LABEL_C_ENCODER) and source[4] != Float64(PREP_LABEL_C_BINARIZER)
-                    and source[4] != Float64(PREP_LABEL_C_MULTILABEL)):
+            if (source[unsafe_offset=4] != Float64(PREP_LABEL_C_ENCODER) and source[unsafe_offset=4] != Float64(PREP_LABEL_C_BINARIZER)
+                    and source[unsafe_offset=4] != Float64(PREP_LABEL_C_MULTILABEL)):
                 raise Error("member ABI: a C-form label member's word 4 is LabelEncoder (0), LabelBinarizer (1) or "
                             + "MultiLabelBinarizer (2)")
             expected = PREP_LABEL_C_PARAM_COUNT
-        if Float64(kind) != source[0] or call[].param_count != expected:
+        if Float64(kind) != source[unsafe_offset=0] or call[].param_count != expected:
             raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(_new_count(kind))
                         + " parameter words")
-        if kind == PREP_KIND_NORMALIZER and source[1] != 0.0 and source[1] != 1.0 and source[1] != 2.0:
+        if kind == PREP_KIND_NORMALIZER and source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0 and source[unsafe_offset=1] != 2.0:
             raise Error("member ABI: unknown Normalizer norm code")
-        if kind == PREP_KIND_POLYNOMIAL and (source[1] < 0.0 or source[1] > source[2]):
+        if kind == PREP_KIND_POLYNOMIAL and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > source[unsafe_offset=2]):
             raise Error("member ABI: invalid PolynomialFeatures degree words")
-        if kind == PREP_KIND_QUANTILE and (source[2] < 1.0 or (source[1] != 0.0 and source[1] != 1.0)):
+        if kind == PREP_KIND_QUANTILE and (source[unsafe_offset=2] < 1.0 or (source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0)):
             raise Error("member ABI: invalid QuantileTransformer parameter words")
-        if kind == PREP_KIND_POWER and source[1] != 0.0 and source[1] != 1.0:
+        if kind == PREP_KIND_POWER and source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0:
             raise Error("member ABI: unknown PowerTransformer method code")
-        if kind == PREP_KIND_IMPUTER and (source[1] < 0.0 or source[1] > 3.0):
+        if kind == PREP_KIND_IMPUTER and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 3.0):
             raise Error("member ABI: unknown SimpleImputer strategy code")
-        if kind == PREP_KIND_KBINS and (source[1] < 0.0 or source[1] > 2.0 or source[2] < 0.0 or source[2] > 10.0):
+        if kind == PREP_KIND_KBINS and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 2.0 or source[unsafe_offset=2] < 0.0 or source[unsafe_offset=2] > 10.0):
             raise Error("member ABI: invalid KBinsDiscretizer encode or strategy code")
-        if kind == PREP_KIND_SPLINE and (source[1] < 0.0 or source[1] > 7.0 or source[2] < 0.0 or source[2] > 2.0
-                                         or source[4] < 0.0 or source[4] > 3.0):
+        if kind == PREP_KIND_SPLINE and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 7.0 or source[unsafe_offset=2] < 0.0 or source[unsafe_offset=2] > 2.0
+                                         or source[unsafe_offset=4] < 0.0 or source[unsafe_offset=4] > 3.0):
             raise Error("member ABI: invalid SplineTransformer degree, knots or extrapolation code")
-        if _categorical(kind) and (source[1] < 0.0 or source[1] > 3.0):
+        if _categorical(kind) and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 3.0):
             raise Error("member ABI: an encoder member's category fit route is CAT_FIT_UNIQUE, CAT_FIT_SCAN or a "
                         + "CAT_FIT_PACK_* route")
-        if kind == PREP_KIND_TARGET and (source[PREP_ENC_TAIL_TARGET] != 0.0 or source[PREP_ENC_TAIL_TARGET + 5] != 0.0):
+        if kind == PREP_KIND_TARGET and (source[unsafe_offset=PREP_ENC_TAIL_TARGET] != 0.0 or source[unsafe_offset=PREP_ENC_TAIL_TARGET + 5] != 0.0):
             raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
-        if (kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH)
-                and source[1] != Float64(PREP_SC_FUNC)):
+        if (kind == PREP_KIND_SC_POINTWISE and source[unsafe_offset=1] != Float64(PREP_SC_LOG1P) and source[unsafe_offset=1] != Float64(PREP_SC_ASINH)
+                and source[unsafe_offset=1] != Float64(PREP_SC_FUNC)):
             raise Error("member ABI: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
                         + "function (2)")
-        if kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_FUNC):
+        if kind == PREP_KIND_SC_POINTWISE and source[unsafe_offset=1] == Float64(PREP_SC_FUNC):
             # FunctionTransformer (lane w550-a1; audit w550-a1a): each function word one of x_prep/sc_prep.mojo THE
             # NAMED FUNCTIONS (or 0, the identity; the schema's spellings name only those). Lane w696: the kw_args
             # keys, pow_scalar's exponent and clip's min <= max are checked where the function is CALLED (`_func_side`:
             # transform, inverse_transform, fit's check_inverse round trip), as scikit-learn's func(X, **kw_args)
             # raises its TypeError there; refusing them here refused the construction scikit-learn accepts
             for w in range(2, 4):  # small-loop(func and inverse_func)
-                var code = Int(source[w])
-                if Float64(code) != source[w] or not ft_code_known(code):
+                var code = Int(source[unsafe_offset=w])
+                if Float64(code) != source[unsafe_offset=w] or not ft_code_known(code):
                     raise Error("member ABI: a FunctionTransformer member's function words are the named functions' "
                                 + "words, or 0")
-        if kind == PREP_KIND_SC_ROWTOTAL and source[5] < Float64(PREP_SC_COLUMNS_ALL):
+        if kind == PREP_KIND_SC_ROWTOTAL and source[unsafe_offset=5] < Float64(PREP_SC_COLUMNS_ALL):
             raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
         # an image without them refuses the word here instead of running an empty unit.
         comptime if not CAT_PACK_OPS:
-            if _categorical(kind) and source[1] >= 2.0:
+            if _categorical(kind) and source[unsafe_offset=1] >= 2.0:
                 raise Error("member ABI: this image has no packed category fit route (CAT_FIT_PACK_*); the encoder "
                             + "member's category fit route is CAT_FIT_UNIQUE or CAT_FIT_SCAN")
-        if kind == PREP_KIND_ONEHOT and (source[4] < 0.0 or source[4] > 3.0 or source[5] < 0.0 or source[5] > 3.0
-                                         or (source[5] != 3.0 and source[PREP_ENC_TAIL_ONEHOT + 5] != 0.0)):
+        if kind == PREP_KIND_ONEHOT and (source[unsafe_offset=4] < 0.0 or source[unsafe_offset=4] > 3.0 or source[unsafe_offset=5] < 0.0 or source[unsafe_offset=5] > 3.0
+                                         or (source[unsafe_offset=5] != 3.0 and source[unsafe_offset=PREP_ENC_TAIL_ONEHOT + 5] != 0.0)):
             raise Error("member ABI: invalid OneHotEncoder handle_unknown or drop code")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
-            words[index] = source[index]
+            words[index] = source[unsafe_offset=index]
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

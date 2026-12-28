@@ -54,7 +54,7 @@ def design_window_host(code: Int, p0: UInt64, p1: UInt64, count: Int, center_non
 
     def task(c: Int) {imm code, imm p0, imm p1, imm count, imm center_none, imm length, imm sym, imm dst}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, length)):  # the task's points
-            dst[i] = win_value_unit(i, code, p0, p1, count, center_none, length, sym)
+            dst[unsafe_offset=i] = win_value_unit(i, code, p0, p1, count, center_none, length, sym)
 
     host_parallelize(task, _tasks(length), _WINDOW_WORK * length)
 
@@ -73,20 +73,20 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
     def taps(c: Int) {imm numtaps, imm edges, imm ne, imm unit_code, imm p0, imm p1, imm count, imm center_none,
                       imm dst, imm sym}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
-            dst[i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none, sym)
+            dst[unsafe_offset=i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none, sym)
 
     # a band edge is a sinc and its two products
     host_parallelize(taps, _tasks(numtaps), numtaps * (48 * ne + (8 if whole else _WINDOW_WORK)))
     if whole:
         var win = List[UInt64](length=max(numtaps, 1) if dpss_win else 0, fill=0)
-        var wp = edges + ne
+        var wp = edges.unsafe_offset(ne)
         if dpss_win:
             wp = _dw(Int(win.unsafe_ptr()))
             dpss_host(numtaps, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, wp, wp)
 
         def times(c: Int) {imm numtaps, imm dst, imm wp}:
             for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
-                dst[i] = dmul(dst[i], wp[i])
+                dst[unsafe_offset=i] = dmul(dst[unsafe_offset=i], wp[unsafe_offset=i])
 
         host_parallelize(times, _tasks(numtaps), 2 * numtaps)
         _ = len(win)
@@ -98,14 +98,14 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
 
     def gains(c: Int) {imm numtaps, imm dst, imm gp, imm sf}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
-            gp[i] = fir_gain_unit(i, numtaps, dst, sf)
+            gp[unsafe_offset=i] = fir_gain_unit(i, numtaps, dst, sf)
 
     host_parallelize(gains, _tasks(numtaps), 40 * numtaps)
     var s = fir_gain_sum(gp, numtaps)
 
     def divide(c: Int) {imm numtaps, imm dst, imm s}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
-            dst[i] = ddiv(dst[i], s)
+            dst[unsafe_offset=i] = ddiv(dst[unsafe_offset=i], s)
 
     host_parallelize(divide, _tasks(numtaps), 8 * numtaps)
     _ = len(g)
@@ -128,8 +128,8 @@ def design_szi_host(sos: DW, nsec: Int, dst: DW) -> Int:
     """sosfilt_zi of nsec sections into dst (nsec x 2 words); the status word."""
     var ws = List[UInt64](length=3 * nsec, fill=0)
     var ratio = _dw(Int(ws.unsafe_ptr()))
-    var status = ratio + nsec
-    var scale = ratio + 2 * nsec
+    var status = ratio.unsafe_offset(nsec)
+    var scale = ratio.unsafe_offset(2 * nsec)
 
     def sections(c: Int) {imm nsec, imm sos, imm dst, imm ratio, imm status}:
         for s in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nsec)):  # the task's sections
@@ -157,18 +157,18 @@ def design_run_host(p: SigProgram) raises:
     var dst = _dw(p.y)
     var inp = _dw(p.x if p.x != 0 else p.y)
     var status = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.zf)
-    status[0] = Int64(DS_OK)
+    status[unsafe_offset=0] = Int64(DS_OK)
     if p.nc == DS_WINDOW:
         design_window_host(p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.n_out, p.p3 != 0, dst)
     elif p.nc == DS_FIRWIN:
         design_firwin_host(p.n_out, inp, p.n, p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.p3 != 0, dst,
                            p.w21 == 0)
     elif p.nc == DS_IIR:
-        design_iir_host(p.p0, inp[0], inp[1] if p.n > 1 else inp[0], p.n, UInt64(p.w19), UInt64(p.w20), p.p1,
+        design_iir_host(p.p0, inp[unsafe_offset=0], inp[unsafe_offset=1] if p.n > 1 else inp[unsafe_offset=0], p.n, UInt64(p.w19), UInt64(p.w20), p.p1,
                         p.p3 != 0, p.p2, p.w21, dst)
-        status[0] = Int64(dst[0])
+        status[unsafe_offset=0] = Int64(dst[unsafe_offset=0])
     elif p.nc == DS_LFILTER_ZI:
-        status[0] = Int64(design_lzi_host(inp, p.p0, inp + p.p0, p.p1, dst))
+        status[unsafe_offset=0] = Int64(design_lzi_host(inp, p.p0, inp.unsafe_offset(p.p0), p.p1, dst))
     elif p.nc == DS_ZPK2TF:
         # lane w530-t15: one unit per numerator row and one for the denominator (signal/design_words.mojo)
         var rows = p.p0
@@ -188,7 +188,7 @@ def design_run_host(p: SigProgram) raises:
     elif p.nc == DS_ZPK2SOS:
         # lane w530-t15: one unit (serial by nature: each pairing reads the roots the last one left)
         var ws = List[UInt64](length=zpk2sos_ws_words(p.p0, p.p1), fill=0)
-        status[0] = Int64(zpk2sos_unit(inp, p.p0, p.p1, p.p2, p.p3 != 0, dst, _dw(Int(ws.unsafe_ptr()))))
+        status[unsafe_offset=0] = Int64(zpk2sos_unit(inp, p.p0, p.p1, p.p2, p.p3 != 0, dst, _dw(Int(ws.unsafe_ptr()))))
         _ = len(ws)
     elif p.nc == DS_SOS2TF:
         # lane w530-t15: b and a, one unit each
@@ -199,4 +199,4 @@ def design_run_host(p: SigProgram) raises:
 
         host_parallelize(ba_task, 2, 24 * nsec * nsec)  # two polynomials, 2 s words of three taps at section s
     else:
-        status[0] = Int64(design_szi_host(inp, p.p0, dst))
+        status[unsafe_offset=0] = Int64(design_szi_host(inp, p.p0, dst))

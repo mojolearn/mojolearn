@@ -631,8 +631,8 @@ def _chol_sym_ok(a: List[Float32], n: Int, tol: Float32) -> Bool:
             var je = min(bj + _CHOL_SYM_TILE, n)
             for i in range(bi, ie):
                 for j in range(bj, min(je, i)):
-                    var lo = p[i * n + j]
-                    var up = p[j * n + i]
+                    var lo = p[unsafe_offset=i * n + j]
+                    var up = p[unsafe_offset=j * n + i]
                     var d = lo - up
                     if d < Float32(0.0):
                         d = -d
@@ -781,7 +781,7 @@ def panel_factor_guarded_kernel(
     """`panel_factor_kernel`, returning at once (the whole block, before
     any barrier) when an earlier panel already wrote `info`
     (CHOL_DEFER_INFO)."""
-    if info[0] != Int32(0):
+    if info[unsafe_offset=0] != Int32(0):
         return
     _panel_factor_body(a, info, n_in, j0_in, nb_in)
 
@@ -828,7 +828,7 @@ def _panel_factor_body(
         1, Scalar[DType.int32], address_space = AddressSpace.SHARED
     ]()
     if tid == 0:
-        flag[0] = Int32(0)
+        flag[unsafe_offset=0] = Int32(0)
     barrier()
 
     for c in range(nb):
@@ -844,11 +844,11 @@ def _panel_factor_body(
             # `ftz` chain above and fails too, on EVERY column.
             if not (s > Float32(0.0)):
                 info.unsafe_store(0, Int32(jc + 1))
-                flag[0] = Int32(1)
+                flag[unsafe_offset=0] = Int32(1)
             else:
                 a.unsafe_store(jc * n + jc, ftz(identical_sqrt(s)))
         barrier()
-        if flag[0] != Int32(0):
+        if flag[unsafe_offset=0] != Int32(0):
             return
         var ljj = ftz(a.unsafe_load(jc * n + jc))
         var i = c + 1 + tid
@@ -911,7 +911,7 @@ def subtract_lower_2d_kernel(
     var base = Int(base_in)
     var nt = Int(n_trail_in)
     var ai = (base + i) * n + base + j
-    a[ai] = a[ai] - g[i * nt + j]
+    a[unsafe_offset=ai] = a[unsafe_offset=ai] - g[unsafe_offset=i * nt + j]
 
 
 def subtract_block_2d_kernel(
@@ -937,7 +937,7 @@ def subtract_block_2d_kernel(
     var n = Int(n_in)
     var base = Int(base_in)
     var ai = (base + i) * n + base + j
-    a[ai] = a[ai] - gb[Int(block_idx.y) * cbw + jj]
+    a[unsafe_offset=ai] = a[unsafe_offset=ai] - gb[unsafe_offset=Int(block_idx.y) * cbw + jj]
 
 
 def subtract_lower_kernel(
@@ -1049,8 +1049,8 @@ def chol_syrk_sub_lower_amma_kernel(
         ea = _admit_warp_min(ea)
         eb = _admit_warp_min(eb)
         if lane == 0:
-            wmin[sg] = ea
-            wmin[NSG + sg] = eb
+            wmin[unsafe_offset=sg] = ea
+            wmin[unsafe_offset=NSG + sg] = eb
         barrier()
         if w + 1 < windows:
             var k1 = k0 + KB
@@ -1059,8 +1059,8 @@ def chol_syrk_sub_lower_amma_kernel(
         var bea = UInt32(0xFF)
         var beb = UInt32(0xFF)
         comptime for q in range(NSG):
-            bea = min(bea, wmin[q])
-            beb = min(beb, wmin[NSG + q])
+            bea = min(bea, wmin[unsafe_offset=q])
+            beb = min(beb, wmin[unsafe_offset=NSG + q])
         var admitted = exact_ok and chunk == KB and (bea + beb) >= UInt32(APPLE_MMA_ADMIT_EXP_SUM)
         if not admitted:
             exact_ok = False
@@ -1069,19 +1069,19 @@ def chol_syrk_sub_lower_amma_kernel(
                 var af = Array[_AMMA_M64, FM](fill=_AMMA_M64(0))
                 var bf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
                 comptime for fm in range(FM):
-                    af[fm] = _amma_load_t(at + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                    af[fm] = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
                 comptime for fq in range(FN):
-                    bf[fq] = _amma_load_t(bt + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                    bf[fq] = _amma_load_t(bt.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
                 comptime for fm in range(FM):
                     comptime for fq in range(FN):
                         acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
         else:
             for p in range(chunk):
                 comptime for fm in range(FM):
-                    var av = at[p * AST + (sgm * FM + fm) * 8 + frow]
+                    var av = at[unsafe_offset=p * AST + (sgm * FM + fm) * 8 + frow]
                     comptime for fq in range(FN):
                         comptime for e in range(2):
-                            var bv = bt[((sgn * FN + fq) * 8 + fcol + e) * BST + p]
+                            var bv = bt[unsafe_offset=((sgn * FN + fq) * 8 + fcol + e) * BST + p]
                             acc[fm * FN + fq][e] = rtf_mul_add(av, bv, acc[fm * FN + fq][e])
         barrier()
     comptime for fm in range(FM):
@@ -1094,7 +1094,7 @@ def chol_syrk_sub_lower_amma_kernel(
                     comptime if is_defined["MOJOLEARN_CHOL_APPLE_MMA_SYRK_SABOTAGE"]():
                         g = g * Float32(1.0000001)
                     var cell = (base + i) * n + base + j
-                    a[cell] = ftz(ftz(a[cell]) - ftz(g))
+                    a[unsafe_offset=cell] = ftz(ftz(a[unsafe_offset=cell]) - ftz(g))
 
 
 comptime CHOL_APPLE_LEFT = (
@@ -1166,7 +1166,7 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
     GUARD: return at once (the whole block, before any barrier) when
     `stop[0] != 0` -- an earlier panel's factor failed (CHOL_DEFER_INFO)."""
     comptime if GUARD:
-        if stop[0] != Int32(0):
+        if stop[unsafe_offset=0] != Int32(0):
             return
     # One simdgroup per 16 rows x 32 columns: BN = 64 takes 8 simdgroups,
     # so each thread keeps the 8 fragments of the 32-wide tile.
@@ -1210,7 +1210,7 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
             var i = m0 + fr * 8 + frow
             var j = j0 + fc * 8 + fcol + e
             if i < n and j < j0 + w:
-                c[2 * q + e] = a[i * n + j]
+                c[2 * q + e] = a[unsafe_offset=i * n + j]
     for p in range(Int(p_lo_in), np):
         var acc = Array[_AMMA_M64, FPS](fill=_AMMA_M64(0))
         var exact_ok = True
@@ -1236,7 +1236,7 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                             var o = shuffle_xor(e, UInt32(1 << sh))
                             e = o if o < e else e
                     if tid % G == 0:
-                        rmin[(sl * NT + tid) // G] = e
+                        rmin[unsafe_offset=(sl * NT + tid) // G] = e
                 comptime for slb in range((BN * KB) // (4 * NT)):
                     var vb = SIMD[DType.float32, 4](0.0)
                     comptime for u in range(4):
@@ -1247,18 +1247,18 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                             var ob = shuffle_xor(eb4, UInt32(1 << sh))
                             eb4 = ob if ob < eb4 else eb4
                     if tid % G == 0:
-                        cmin[(slb * NT + tid) // G] = eb4
+                        cmin[unsafe_offset=(slb * NT + tid) // G] = eb4
                 ea = _admit_warp_min(ea)
                 eb = _admit_warp_min(eb)
                 if lane == 0:
-                    wmin[sg] = ea
-                    wmin[NSG + sg] = eb
+                    wmin[unsafe_offset=sg] = ea
+                    wmin[unsafe_offset=NSG + sg] = eb
                 barrier()
                 var bea = UInt32(0xFF)
                 var beb = UInt32(0xFF)
                 comptime for s in range(NSG):
-                    bea = min(bea, wmin[s])
-                    beb = min(beb, wmin[NSG + s])
+                    bea = min(bea, wmin[unsafe_offset=s])
+                    beb = min(beb, wmin[unsafe_offset=NSG + s])
                 if (bea + beb) >= UInt32(APPLE_MMA_ADMIT_EXP_SUM):
                     # Every pair this block forms passes: the matrix unit's
                     # chain is the contract's for every cell.
@@ -1266,8 +1266,8 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                         comptime for q in range(FPS):
                             var fr = sgm * 2 + q // NFC
                             var fc = sgn * NFC + q % NFC
-                            var af = _amma_load_t(at + (8 * p8) * AST + fr * 8, AST)
-                            var bf = _amma_load_t(bt + (fc * 8) * BST + 8 * p8, BST)
+                            var af = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset(fr * 8), AST)
+                            var bf = _amma_load_t(bt.unsafe_offset((fc * 8) * BST).unsafe_offset(8 * p8), BST)
                             acc[q] = _amma_mma(af, bf, acc[q])
                 else:
                     # Every fragment on the matrix unit anyway (it returns
@@ -1286,8 +1286,8 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                     # A lane's cells lie in two rows; a row whose minimum
                     # plus the block's column minimum passes has no refused
                     # cell, so its cells are not looked at one by one.
-                    var rv0 = rmin[(sgm * 2) * 8 + frow]
-                    var rv1 = rmin[(sgm * 2 + 1) * 8 + frow]
+                    var rv0 = rmin[unsafe_offset=(sgm * 2) * 8 + frow]
+                    var rv1 = rmin[unsafe_offset=(sgm * 2 + 1) * 8 + frow]
                     var risky0 = rv0 + beb < UInt32(APPLE_MMA_ADMIT_EXP_SUM)
                     var risky1 = rv1 + beb < UInt32(APPLE_MMA_ADMIT_EXP_SUM)
                     comptime for q in range(FPS):
@@ -1298,12 +1298,12 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                         if risky_row:
                             comptime for e in range(2):
                                 var cj = fc * 8 + fcol + e
-                                if rv + cmin[cj] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
+                                if rv + cmin[unsafe_offset=cj] < UInt32(APPLE_MMA_ADMIT_EXP_SUM):
                                     pre[2 * q + e] = acc[q][e]
                                     mask |= UInt32(1) << UInt32(2 * q + e)
                         comptime for p8 in range(KB // 8):
-                            var af = _amma_load_t(at + (8 * p8) * AST + fr * 8, AST)
-                            var bf = _amma_load_t(bt + (fc * 8) * BST + 8 * p8, BST)
+                            var af = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset(fr * 8), AST)
+                            var bf = _amma_load_t(bt.unsafe_offset((fc * 8) * BST).unsafe_offset(8 * p8), BST)
                             acc[q] = _amma_mma(af, bf, acc[q])
                     # The refused cells of the whole block in one list, so
                     # every thread recomputes one (a refused row no longer
@@ -1319,21 +1319,21 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                         comptime for e in range(2):
                             if (mask >> UInt32(2 * q + e)) & UInt32(1) != UInt32(0):
                                 if pos < LEFT_LIST_CAP:
-                                    clist[pos] = Int32((fr * 8 + frow) * BN + fc * 8 + fcol + e)
-                                    cval[pos] = pre[2 * q + e]
+                                    clist[unsafe_offset=pos] = Int32((fr * 8 + frow) * BN + fc * 8 + fcol + e)
+                                    cval[unsafe_offset=pos] = pre[2 * q + e]
                                 pos += 1
                     if tid == NT - 1:
-                        ctot[0] = Int32(pos)
+                        ctot[unsafe_offset=0] = Int32(pos)
                     barrier()
-                    var total = min(Int(ctot[0]), LEFT_LIST_CAP)
+                    var total = min(Int(ctot[unsafe_offset=0]), LEFT_LIST_CAP)
                     for t in range(tid, total, NT):
-                        var cell = Int(clist[t])
+                        var cell = Int(clist[unsafe_offset=t])
                         var ri = cell // BN
                         var cj = cell % BN
-                        var tv = cval[t]
+                        var tv = cval[unsafe_offset=t]
                         for kq in range(KB):
-                            tv = rtf_mul_add(at[kq * AST + ri], bt[cj * BST + kq], tv)
-                        cval[t] = tv
+                            tv = rtf_mul_add(at[unsafe_offset=kq * AST + ri], bt[unsafe_offset=cj * BST + kq], tv)
+                        cval[unsafe_offset=t] = tv
                     barrier()
                     if mask != UInt32(0):
                         pos = base
@@ -1343,7 +1343,7 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                             comptime for e in range(2):
                                 if (mask >> UInt32(2 * q + e)) & UInt32(1) != UInt32(0):
                                     if pos < LEFT_LIST_CAP:
-                                        acc[q][e] = cval[pos]
+                                        acc[q][e] = cval[unsafe_offset=pos]
                                     else:
                                         # Past the list: the owner runs the
                                         # same chain itself.
@@ -1351,21 +1351,21 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                                         var ri = fr * 8 + frow
                                         var cj = fc * 8 + fcol + e
                                         for kq in range(KB):
-                                            tv = rtf_mul_add(at[kq * AST + ri], bt[cj * BST + kq], tv)
+                                            tv = rtf_mul_add(at[unsafe_offset=kq * AST + ri], bt[unsafe_offset=cj * BST + kq], tv)
                                         acc[q][e] = tv
                                     pos += 1
             else:
                 ea = _admit_warp_min(ea)
                 eb = _admit_warp_min(eb)
                 if lane == 0:
-                    wmin[sg] = ea
-                    wmin[NSG + sg] = eb
+                    wmin[unsafe_offset=sg] = ea
+                    wmin[unsafe_offset=NSG + sg] = eb
                 barrier()
                 var bea = UInt32(0xFF)
                 var beb = UInt32(0xFF)
                 comptime for s in range(NSG):
-                    bea = min(bea, wmin[s])
-                    beb = min(beb, wmin[NSG + s])
+                    bea = min(bea, wmin[unsafe_offset=s])
+                    beb = min(beb, wmin[unsafe_offset=NSG + s])
                 var admitted = exact_ok and (bea + beb) >= UInt32(APPLE_MMA_ADMIT_EXP_SUM)
                 if not admitted:
                     exact_ok = False
@@ -1374,17 +1374,17 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
                         comptime for q in range(FPS):
                             var fr = sgm * 2 + q // NFC
                             var fc = sgn * NFC + q % NFC
-                            var af = _amma_load_t(at + (8 * p8) * AST + fr * 8, AST)
-                            var bf = _amma_load_t(bt + (fc * 8) * BST + 8 * p8, BST)
+                            var af = _amma_load_t(at.unsafe_offset((8 * p8) * AST).unsafe_offset(fr * 8), AST)
+                            var bf = _amma_load_t(bt.unsafe_offset((fc * 8) * BST).unsafe_offset(8 * p8), BST)
                             acc[q] = _amma_mma(af, bf, acc[q])
                 else:
                     for kq in range(KB):
                         comptime for q in range(FPS):
                             var fr = sgm * 2 + q // NFC
                             var fc = sgn * NFC + q % NFC
-                            var av = at[kq * AST + fr * 8 + frow]
+                            var av = at[unsafe_offset=kq * AST + fr * 8 + frow]
                             comptime for e in range(2):
-                                var bv = bt[(fc * 8 + fcol + e) * BST + kq]
+                                var bv = bt[unsafe_offset=(fc * 8 + fcol + e) * BST + kq]
                                 acc[q][e] = rtf_mul_add(av, bv, acc[q][e])
             barrier()
         comptime for q in range(FPS):
@@ -1400,7 +1400,7 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
             var i = m0 + fr * 8 + frow
             var j = j0 + fc * 8 + fcol + e
             if i < n and j < j0 + w and j <= i:
-                a[i * n + j] = c[2 * q + e]
+                a[unsafe_offset=i * n + j] = c[2 * q + e]
 
 
 def _chol_left_update(
@@ -1479,7 +1479,7 @@ def zero_upper_guarded_kernel(
 ):
     """`zero_upper_kernel` when the factorization succeeded (`info[0] == 0`);
     nothing when it failed (IDN_CHOL_ONE_WAIT)."""
-    if info[0] != Int32(0):
+    if info[unsafe_offset=0] != Int32(0):
         return
     var n = Int(n_in)
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)

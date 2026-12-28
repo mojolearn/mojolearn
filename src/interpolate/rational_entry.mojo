@@ -16,7 +16,7 @@ def fn_floater_hormann_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     var where = String("mojolearn.interpolate.floater_hormann_weights")
     var x = ip_line(InterpArray(a, q, 0), where, String("points"))
     var n = len(x)
-    var d = q[IP_P]
+    var d = q[unsafe_offset=IP_P]
     if n == 0:
         raise Error("ValueError: " + where + ": points is empty")
     if d < 0 or d >= n:
@@ -62,5 +62,5 @@ def fn_floater_hormann_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     if not (least * back >= 2.2250738585072014e-308 and most * back <= 1.7976931348623157e308):
         back = 1.0
     for k in range(n):  # PACK: the weights in the points' own order
-        dst[order[k]] = made[k] * back
+        dst[unsafe_offset=order[k]] = made[k] * back
     return fields^

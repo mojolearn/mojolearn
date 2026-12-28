@@ -25,14 +25,14 @@ def ivf_ops_host_build_run(a: MutPointer[Int, MutUntrackedOrigin],
                            p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
     """`ivf_flat::build` restated on the host, the index written to the
     caller's five buffers."""
-    var n = p[0]
-    var dim = p[1]
-    var n_lists = p[2]
+    var n = p[unsafe_offset=0]
+    var dim = p[unsafe_offset=1]
+    var n_lists = p[unsafe_offset=2]
     ivf_index_extent_words(n, dim, n_lists)
-    var x = read_f32(a[0], n * dim)
-    var index = host_ivf_build(x, n, dim, n_lists, p[3], p[4], UInt64(p[5]))
+    var x = read_f32(a[unsafe_offset=0], n * dim)
+    var index = host_ivf_build(x, n, dim, n_lists, p[unsafe_offset=3], p[unsafe_offset=4], UInt64(p[unsafe_offset=5]))
     ivf_write_index_arrays_run(
-        a[1], a[2], a[3], a[4], a[5], index.n_rows, index.dim, index.n_lists, index.centers,
+        a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], index.n_rows, index.dim, index.n_lists, index.centers,
         index.center_norms, index.offsets, index.list_indices, index.list_data,
     )
     return 0

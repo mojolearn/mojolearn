@@ -23,9 +23,9 @@ def gp_fp_unpack_bits(src: Int, n: Int, nbytes: Int, dst: Int):
         var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         for r in range(lo, hi):
             for b in range(nbytes):
-                var v = Int(bytes[r * nbytes + b])
+                var v = Int(bytes[unsafe_offset=r * nbytes + b])
                 var base = r * width + 8 * b
                 for j in range(8):
-                    out[base + j] = Float32((v >> (7 - j)) & 1)
+                    out[unsafe_offset=base + j] = Float32((v >> (7 - j)) & 1)
 
     host_parallelize(_rows, tasks)

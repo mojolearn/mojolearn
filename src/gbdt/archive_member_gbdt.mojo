@@ -147,7 +147,7 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
                                                          * importances.stride * 4)
         var wide = List[Float64](capacity=n_imp)
         for c in range(n_imp):  # small-loop(one word per input column, once per save)
-            wide.append(Float64(src[c]))
+            wide.append(Float64(src[unsafe_offset=c]))
         admitted.append(archive_f64_words(String("feature_importances"), wide))
     admitted.append(archive_string(String("loss"), loss))
     # the text's own bytes, `<u1` as Python's `_schema_copy(encoded, "<u1")` writes them, read in place

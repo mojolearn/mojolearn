@@ -115,13 +115,13 @@ def xi_w_kernel(pred: IPtr, ordering: IPtr, pos: IPtr, w: FPtr, m: Int32):
 
 def xi_event_kernel(ev: IPtr, end_: IPtr, f5: IPtr, n: Int32, pmax: FPtr, mib: FPtr, isd: IPtr, ne: IPtr):
     var e = _tid()
-    if e < Int(ne[0]):
+    if e < Int(ne[unsafe_offset=0]):
         xi_event_cell(ev, end_, f5, Int(n), pmax, mib, isd, e)
 
 
 def xi_split_kernel(isd: IPtr, exd: IPtr, dl: IPtr, ul: IPtr, ne: IPtr):
     var e = _tid()
-    if e < Int(ne[0]):
+    if e < Int(ne[unsafe_offset=0]):
         xi_split_cell(isd, exd, dl, ul, e)
 
 
@@ -329,7 +329,7 @@ def optics_xi_device(
     var v0 = P.i[so[1]].create_sub_buffer[DType.int32](0, 1)
     var v1 = P.i[sd[1]].create_sub_buffer[DType.int32](0, 1)
     ctx.enqueue_copy(dst_ptr=hv.unsafe_ptr(), src_buf=v0)
-    ctx.enqueue_copy(dst_ptr=hv.unsafe_ptr() + 1, src_buf=v1)
+    ctx.enqueue_copy(dst_ptr=hv.unsafe_ptr().unsafe_offset(1), src_buf=v1)
     ctx.synchronize()
     var ne = Int(hv[0])
     var nd = Int(hv[1])

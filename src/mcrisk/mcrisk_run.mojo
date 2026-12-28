@@ -412,7 +412,7 @@ def mcrisk_copula_check_corr_shape(shape: List[Int], d: Int, where: String) rais
 def mcrisk_copula_corr_words(mut raw: List[Float32], addr: Int, d: Int):
     """The admitted d x d correlation matrix at `addr`, appended word by word."""
     for i in range(d * d):  # small-loop(the correlation words: UNPACK of d x d)
-        raw.append(_F32P(unsafe_from_address=addr)[i])
+        raw.append(_F32P(unsafe_from_address=addr)[unsafe_offset=i])
 
 
 def mcrisk_copula_df_word(mut raw: List[Float32], df: Float64, where: String) raises:

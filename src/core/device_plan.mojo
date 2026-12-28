@@ -204,7 +204,7 @@ comptime _DEVICE_PLAN_NAME: StaticString = _DEVICE_PLAN_NAME_IDN if GLOBAL_NUMER
 comptime _DEVICE_PLAN_TABLE = SharedSlot[_DevicePlanTable, _DEVICE_PLAN_NAME, _DEVICE_PLAN_LAYOUT]
 
 
-def _plan_table() raises -> UnsafePointer[_DevicePlanTable, MutAnyOrigin]:
+def _plan_table() raises -> Pointer[_DevicePlanTable, MutAnyOrigin]:
     var table = _DEVICE_PLAN_TABLE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
     return table
 
@@ -224,7 +224,7 @@ def _own_slot() raises -> Int:
     return _own_slot_in(_plan_table())
 
 
-def _own_slot_in(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin]) -> Int:
+def _own_slot_in(table: Pointer[_DevicePlanTable, MutAnyOrigin]) -> Int:
     """`_own_slot` on a table pointer the caller already holds (one slot
     lookup per call)."""
     var active = _words(table[].active)
@@ -233,7 +233,7 @@ def _own_slot_in(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin]) -> Int:
     var owners = _words(table[].owners)
     var me = _thread_id()
     for s in range(DEVICE_PLAN_SLOTS):  # driver-loop: over the fixed plan slots
-        if Atomic.load[ordering=Ordering.ACQUIRE](owners + s) == me:
+        if Atomic.load[ordering=Ordering.ACQUIRE](owners.unsafe_offset(s)) == me:
             return s
     return -1
 
@@ -299,13 +299,13 @@ def device_plan_logical_set(ranks: Int) raises:
     slot[].ranks[0] = Int64(ranks)
 
 
-def _env_once(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin], index: Int, name: String) -> Int:
+def _env_once(table: Pointer[_DevicePlanTable, MutAnyOrigin], index: Int, name: String) -> Int:
     """The state of environment word `index` (`_DevicePlanTable.env_state`),
     read with `getenv(name)` the first time any thread of the process asks
     and never again. Two threads racing on the first read store the same
     words; the state word is published last with a release store."""
     var states = _words(table[].env_state)
-    var state = Atomic.load[ordering=Ordering.ACQUIRE](states + index)
+    var state = Atomic.load[ordering=Ordering.ACQUIRE](states.unsafe_offset(index))
     if state != Int64(_ENV_UNREAD):
         return Int(state)
     var text = String(getenv(name))
@@ -320,8 +320,8 @@ def _env_once(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin], index: Int, 
                 value = Int64(n)
         except:
             pass
-    _words(table[].env_value)[index] = value
-    Atomic.store[ordering=Ordering.RELEASE](states + index, Int64(kind))
+    _words(table[].env_value)[unsafe_offset=index] = value
+    Atomic.store[ordering=Ordering.RELEASE](states.unsafe_offset(index), Int64(kind))
     return kind
 
 
@@ -351,14 +351,14 @@ def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
     if held >= 0:
         # The same plan entered again (the next binding of the same driver
         # call): one more level. Any other plan would nest two drivers.
-        var same = Int(_words(table[].counts)[held]) == count and Int(_words(table[].masks)[held]) == families
+        var same = Int(_words(table[].counts)[unsafe_offset=held]) == count and Int(_words(table[].masks)[unsafe_offset=held]) == families
         if same:
             for r in range(count):  # driver-loop: over the plan's ranks
-                if Int(_words(table[].ids)[held * DEVICE_PLAN_MAX_DEVICES + r]) != devices[r]:
+                if Int(_words(table[].ids)[unsafe_offset=held * DEVICE_PLAN_MAX_DEVICES + r]) != devices[r]:
                     same = False
         if not same:
             raise Error("RuntimeError: a device plan is already bound to this thread; multi-GPU drivers do not nest")
-        _words(table[].depths)[held] = _words(table[].depths)[held] + 1
+        _words(table[].depths)[unsafe_offset=held] = _words(table[].depths)[unsafe_offset=held] + 1
         return
     var owners = _words(table[].owners)
     var me = _thread_id()
@@ -368,17 +368,17 @@ def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
         if Atomic.compare_exchange[
             success_ordering=Ordering.SEQUENTIAL,
             failure_ordering=Ordering.RELAXED,
-        ](owners + s, expected, me):
+        ](owners.unsafe_offset(s), expected, me):
             slot = s
             break
     if slot < 0:
         raise Error("RuntimeError: more than " + String(DEVICE_PLAN_SLOTS) + " threads hold a device plan at once")
     var ids = _words(table[].ids)
     for r in range(count):  # driver-loop: over the plan's ranks
-        ids[slot * DEVICE_PLAN_MAX_DEVICES + r] = Int64(devices[r])
-    _words(table[].counts)[slot] = Int64(count)
-    _words(table[].masks)[slot] = Int64(families)
-    _words(table[].depths)[slot] = Int64(1)
+        ids[unsafe_offset=slot * DEVICE_PLAN_MAX_DEVICES + r] = Int64(devices[r])
+    _words(table[].counts)[unsafe_offset=slot] = Int64(count)
+    _words(table[].masks)[unsafe_offset=slot] = Int64(families)
+    _words(table[].depths)[unsafe_offset=slot] = Int64(1)
     _ = Atomic[Int64].fetch_add(_words(table[].active), Int64(1))
     # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): this
     # thread's device work takes its plan root's lock, not device 0's (once per
@@ -430,8 +430,8 @@ def device_plan_retarget(mut hold: DevicePlanHold, device: Int):
     slot's ids and its device-work root, between its device calls, so plain stores suffice."""
     if hold.slot < 0 or hold.device == device:
         return
-    var table = UnsafePointer[_DevicePlanTable, MutAnyOrigin](unsafe_from_address=hold.table)
-    _words(table[].ids)[hold.slot * DEVICE_PLAN_MAX_DEVICES] = Int64(device)
+    var table = Pointer[_DevicePlanTable, MutAnyOrigin](unsafe_from_address=hold.table)
+    _words(table[].ids)[unsafe_offset=hold.slot * DEVICE_PLAN_MAX_DEVICES] = Int64(device)
     device_work_plan_root_set(hold.root_word, device)
     hold.device = device
 
@@ -450,16 +450,16 @@ def device_plan_exit() raises:
     if slot < 0:
         raise Error("RuntimeError: no device plan is bound to this thread")
     var table = _plan_table()
-    var depth = Int(_words(table[].depths)[slot])
+    var depth = Int(_words(table[].depths)[unsafe_offset=slot])
     if depth > 1:
-        _words(table[].depths)[slot] = Int64(depth - 1)
+        _words(table[].depths)[unsafe_offset=slot] = Int64(depth - 1)
         return
-    _words(table[].depths)[slot] = Int64(0)
-    _words(table[].counts)[slot] = Int64(0)
-    _words(table[].masks)[slot] = Int64(0)
+    _words(table[].depths)[unsafe_offset=slot] = Int64(0)
+    _words(table[].counts)[unsafe_offset=slot] = Int64(0)
+    _words(table[].masks)[unsafe_offset=slot] = Int64(0)
     _ = Atomic[Int64].fetch_add(_words(table[].active), Int64(-1))
     device_work_plan_unbind()
-    Atomic.store[ordering=Ordering.RELEASE](_words(table[].owners) + slot, Int64(0))
+    Atomic.store[ordering=Ordering.RELEASE](_words(table[].owners).unsafe_offset(slot), Int64(0))
 
 
 def device_plan_size() raises -> Int:
@@ -468,7 +468,7 @@ def device_plan_size() raises -> Int:
     if slot < 0:
         return 0
     var table = _plan_table()
-    return Int(_words(table[].counts)[slot])
+    return Int(_words(table[].counts)[unsafe_offset=slot])
 
 
 def _mark_rank(rank: Int) raises:
@@ -476,7 +476,7 @@ def _mark_rank(rank: Int) raises:
     if rank < 0 or rank >= DEVICE_PLAN_MAX_DEVICES:
         return
     var table = _plan_table()
-    Atomic.store[ordering=Ordering.RELEASE](_words(table[].used) + rank, Int64(1))
+    Atomic.store[ordering=Ordering.RELEASE](_words(table[].used).unsafe_offset(rank), Int64(1))
 
 
 def device_plan_ranks_take() raises -> Int:
@@ -486,19 +486,19 @@ def device_plan_ranks_take() raises -> Int:
     var used = _words(table[].used)
     var ranks = 0
     for r in range(DEVICE_PLAN_MAX_DEVICES):  # driver-loop: over the fixed rank flags
-        if Atomic.load[ordering=Ordering.ACQUIRE](used + r) != 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](used.unsafe_offset(r)) != 0:
             ranks += 1
-        Atomic.store[ordering=Ordering.RELEASE](used + r, Int64(0))
+        Atomic.store[ordering=Ordering.RELEASE](used.unsafe_offset(r), Int64(0))
     return ranks
 
 
 def _plan_device(slot: Int, rank: Int) raises -> Int:
     """The physical device of owner `rank` in the bound plan of `slot`."""
     var table = _plan_table()
-    var count = Int(_words(table[].counts)[slot])
+    var count = Int(_words(table[].counts)[unsafe_offset=slot])
     if rank < 0 or rank >= count:
         raise Error("device plan: owner rank " + String(rank) + " outside a plan of " + String(count) + " devices")
-    return Int(_words(table[].ids)[slot * DEVICE_PLAN_MAX_DEVICES + rank])
+    return Int(_words(table[].ids)[unsafe_offset=slot * DEVICE_PLAN_MAX_DEVICES + rank])
 
 
 def device_plan_device(rank: Int) raises -> Int:
@@ -520,7 +520,7 @@ def device_plan_root() raises -> Int:
     if slot < 0:
         return -1
     var table = _plan_table()
-    return Int(_words(table[].ids)[slot * DEVICE_PLAN_MAX_DEVICES])
+    return Int(_words(table[].ids)[unsafe_offset=slot * DEVICE_PLAN_MAX_DEVICES])
 
 
 def _family_index(bit: Int) -> Int:
@@ -553,14 +553,14 @@ def device_plan_setting(name: String, default: String = "") raises -> String:
     var table = _plan_table()
     var slot = _own_slot_in(table)
     if slot >= 0:
-        if (Int(_words(table[].masks)[slot]) & bit) != 0:
-            return String(Int(_words(table[].counts)[slot]))
+        if (Int(_words(table[].masks)[unsafe_offset=slot]) & bit) != 0:
+            return String(Int(_words(table[].counts)[unsafe_offset=slot]))
     var index = _family_index(bit)
     var kind = _env_once(table, index, name)
     if kind == _ENV_UNSET:
         return default
     if kind == _ENV_INT:
-        return String(Int(_words(table[].env_value)[index]))
+        return String(Int(_words(table[].env_value)[unsafe_offset=index]))
     # Text that is not a canonical integer: the callers' own parse raises or
     # refuses on it, so this error path reads the text again.
     return String(getenv(name, default))
@@ -687,13 +687,13 @@ def _log_plan(devices: List[Int]) raises:
     """Append one bound plan to the placement log (dropped when full)."""
     var table = _plan_table()
     var lock = _log_lock()
-    var used = Int(_words(table[].log_used)[0])
+    var used = Int(_words(table[].log_used)[unsafe_offset=0])
     if used + 1 + len(devices) <= DEVICE_PLAN_LOG_WORDS:
         var log = _words(table[].log)
-        log[used] = Int64(len(devices))
+        log[unsafe_offset=used] = Int64(len(devices))
         for r in range(len(devices)):  # driver-loop: over the plan's ranks
-            log[used + 1 + r] = Int64(devices[r])
-        _words(table[].log_used)[0] = Int64(used + 1 + len(devices))
+            log[unsafe_offset=used + 1 + r] = Int64(devices[r])
+        _words(table[].log_used)[unsafe_offset=0] = Int64(used + 1 + len(devices))
     Atomic.store[ordering=Ordering.RELEASE](lock, Int64(0))
 
 
@@ -701,17 +701,17 @@ def device_plan_log_take() raises -> List[List[Int]]:
     """The plans bound since the last take, in order, and an empty log."""
     var table = _plan_table()
     var lock = _log_lock()
-    var used = Int(_words(table[].log_used)[0])
+    var used = Int(_words(table[].log_used)[unsafe_offset=0])
     var log = _words(table[].log)
     var out = List[List[Int]]()
     var at = 0
     while at < used:  # driver-loop: over the logged plans
-        var count = Int(log[at])
+        var count = Int(log[unsafe_offset=at])
         var ids = List[Int]()
         for r in range(count):  # driver-loop: over a logged plan's ranks
-            ids.append(Int(log[at + 1 + r]))
+            ids.append(Int(log[unsafe_offset=at + 1 + r]))
         out.append(ids^)
         at += 1 + count
-    _words(table[].log_used)[0] = Int64(0)
+    _words(table[].log_used)[unsafe_offset=0] = Int64(0)
     Atomic.store[ordering=Ordering.RELEASE](lock, Int64(0))
     return out^

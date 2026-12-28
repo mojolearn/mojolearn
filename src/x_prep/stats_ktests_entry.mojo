@@ -192,7 +192,7 @@ def _fill(address: Int, count: Int, value: Float64):
     """A constant answer (no data read): slices of no value, SciPy's too-small NaN."""
     var at = _F64P(unsafe_from_address=address)
     for i in range(count):  # driver-loop: over the answer's words (a constant)
-        at[i] = value
+        at[unsafe_offset=i] = value
 
 
 def _segments(sizes: List[Int], pooled: Bool) -> List[Int]:
@@ -296,7 +296,7 @@ def _kruskal(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SK_RANKS, d * nseg, pool, n, pairs, segw, nseg, rec, 0, start)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     prep_program_stage(prog.program, SK_KRUSKAL, d, rec, segw, nseg, start, n, k, 1 if policy == _NP_OMIT else 0, o_stat,
                        o_p)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
@@ -333,7 +333,7 @@ def _friedman(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SK_RANKS_ROW, d * nseg, pool, k, pairs, segw, nseg, rec, n, start)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     prep_program_stage(prog.program, SK_FRIEDMAN, d, rec, segw, nseg, n, k, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
     var nanw = _flag_word(prog, start + 1, 2, k, rows, SM_FLAG_INT_BELOW)
     var fields = _two_fields()
@@ -362,7 +362,7 @@ def _by_columns(kind: Int, a: FnIntPtr, q: FnIntPtr, k: Int, result: Int) raises
     var tw = prog.put_ints(tab)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     prep_program_stage(prog.program, kind, d, cs, k, d, tw, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
     var nanw = _fsum_tree(prog, nanf, k * d)
     var fields = _two_fields()
@@ -408,18 +408,18 @@ def _about_centres(ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: 
         raise Error("ValueError: Must provide at least two samples.")
     var s = _samples_of(a, q, k, False)
     var sizes = _sizes_of(s)
-    var centre = q[_Q_CODE]
+    var centre = q[unsafe_offset=_Q_CODE]
     var trimmed = centre != _CENTRE_MEDIAN and centre != _CENTRE_MEAN
     if trimmed:
-        _cut_check(f[_F_CUT], sizes)
+        _cut_check(f[unsafe_offset=_F_CUT], sizes)
     if _no_values(s, sizes, result):
         return
     var n = _pool_size(sizes, "fligner" if ranked else "levene")
     var d = s.d
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var omit = 1 if policy == _NP_OMIT else 0
     var prog = EncProgram(xprep_r3("work"))
-    var cut: List[D64] = [dw(f[_F_CUT])]
+    var cut: List[D64] = [dw(f[unsafe_offset=_F_CUT])]
     var propw = _words(prog, cut) if trimmed else 0
     var pool = prog.work(d * n) if ranked else 0
     var cs = 0 if ranked else prog.alloc(k * SM_CS_ROWS * d)
@@ -466,7 +466,7 @@ def _about_centres(ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: 
 
 def _reference(a: FnIntPtr, q: FnIntPtr, dist: Int, who: String) raises -> List[D64]:
     """The reference distribution's parameters from SciPy's positional `args` (`law_words`)."""
-    return law_words(a[_A_ARGS], q[_Q_ARGS_COUNT], dist, who, "args")
+    return law_words(a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS_COUNT], dist, who, "args")
 
 
 def law_words(address: Int, count: Int, dist: Int, who: String, name: String) raises -> List[D64]:
@@ -497,13 +497,13 @@ def _ks_fields() -> FnResult:
 def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
     """scipy.stats.ks_1samp(x, cdf, args=(), alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate',
     keepdims=False), `cdf` a served distribution by name."""
-    var dist = q[_Q_CODE]
+    var dist = q[unsafe_offset=_Q_CODE]
     var par = _reference(a, q, dist, who)
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
     var n = pl.n
     var d = pl.d
-    var shape = pl.keep_shape.copy() if q[_Q_KEEPDIMS] != 0 else pl.shape.copy()
+    var shape = pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
     var fields = _ks_fields()
     if d == 0 or n == 0:
         _fill(fields.alloc(0, shape), d, _nan64())
@@ -511,14 +511,14 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
         _fill(fields.alloc(2, shape), d, _nan64())
         var sign = _I64P(unsafe_from_address=fields.alloc(3, shape))
         for i in range(d):  # driver-loop: over the answer's words (a constant)
-            sign[i] = 0
+            sign[unsafe_offset=i] = 0
         _mint(result, fields)
         return
     if n > _MAX_POOL:
         raise Error("ValueError: " + who + ": at most " + String(_MAX_POOL) + " values a test, got " + String(n))
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, xa.count(), 0)
     var lines = _laid(prog, xo, xa.dims, pl, True)
     var start = prog.work(2 * d)
@@ -532,11 +532,11 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
     var o_loc = prog.alloc(2 * d)
     var o_sign = prog.alloc(2 * d)
     var method = KS_EXACT
-    if q[_Q_METHOD] == 2:
+    if q[unsafe_offset=_Q_METHOD] == 2:
         method = KS_APPROX
-    elif q[_Q_METHOD] == 3:
+    elif q[unsafe_offset=_Q_METHOD] == 3:
         method = KS_ASYMP
-    prep_program_stage(prog.program, SK_KS_FIN, d, rec, nb, start, n, 1 if policy == _NP_OMIT else 0, q[_Q_ALT], method,
+    prep_program_stage(prog.program, SK_KS_FIN, d, rec, nb, start, n, 1 if policy == _NP_OMIT else 0, q[unsafe_offset=_Q_ALT], method,
                        o_stat, o_p, o_loc, o_sign)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
@@ -556,10 +556,10 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.kstest(rvs, cdf, args=(), N=20, alternative='two-sided', method='auto', *, axis=0,
     nan_policy='propagate', keepdims=False): ks_1samp against a named distribution, or ks_2samp's own operation (the
     column's scorecard table) for a second sample of any rank."""
-    if q[_Q_CDF_FORM] != 2:
+    if q[unsafe_offset=_Q_CDF_FORM] != 2:
         _ks_one(a, q, "kstest", result)
         return
-    if q[_Q_ARGS_COUNT] > 0:
+    if q[unsafe_offset=_Q_ARGS_COUNT] > 0:
         raise Error("TypeError: kstest: args holds the parameters of a named cdf; it is not taken with a second sample")
     var xa = _first_array(a, q)
     var ya = fn_array(a, q, _A_SECOND, _Q_SECOND_RANK, -1)
@@ -570,16 +570,16 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var axes = List[Int]()
     if not axis_none:
         axes = _axis_words(a, q)
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var method = SC_KS_AUTO
-    if q[_Q_METHOD] == 1:
+    if q[unsafe_offset=_Q_METHOD] == 1:
         method = SC_KS_EXACT
-    elif q[_Q_METHOD] == 3:
+    elif q[unsafe_offset=_Q_METHOD] == 3:
         method = SC_KS_ASYMP
-    elif q[_Q_METHOD] == 2:
+    elif q[unsafe_offset=_Q_METHOD] == 2:
         raise Error("ValueError: Invalid value for mode: approx")
-    var plan = ks_two_sample_plan(xa.dims, ya.dims, axis_none, axes, q[_Q_ALT], method, policy == _NP_OMIT,
-                                  q[_Q_KEEPDIMS] != 0, "kstest")
+    var plan = ks_two_sample_plan(xa.dims, ya.dims, axis_none, axes, q[unsafe_offset=_Q_ALT], method, policy == _NP_OMIT,
+                                  q[unsafe_offset=_Q_KEEPDIMS] != 0, "kstest")
     var d = plan.d
     var lines = plan.words[7] != 0
     var first = ks_sample(xa, plan.first, lines)
@@ -587,7 +587,7 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
     var addresses: List[Int] = [first.address, second.address, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    _ = fn_table_call(a[SK_FN_TABLE_SLOT], SC_OP_KS, addresses, plan.words, List[Float64]())
+    _ = fn_table_call(a[unsafe_offset=SK_FN_TABLE_SLOT], SC_OP_KS, addresses, plan.words, List[Float64]())
     if policy == _NP_RAISE:
         for j in range(d):  # small-loop(the tests: the NaN words)
             if Int(outi[j * SC_KS_OI + 1]) == -1:
@@ -598,10 +598,10 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var f_loc = _F64P(unsafe_from_address=fields.alloc(2, plan.shape))
     var f_sign = _I64P(unsafe_from_address=fields.alloc(3, plan.shape))
     for j in range(d):  # small-loop(the tests: their answers)
-        f_stat[j] = Float64(outf[j * SC_KS_OF])
-        f_p[j] = Float64(outf[j * SC_KS_OF + 1])
-        f_loc[j] = Float64(outf[j * SC_KS_OF + 2])
-        f_sign[j] = Int64(outi[j * SC_KS_OI])
+        f_stat[unsafe_offset=j] = Float64(outf[j * SC_KS_OF])
+        f_p[unsafe_offset=j] = Float64(outf[j * SC_KS_OF + 1])
+        f_loc[unsafe_offset=j] = Float64(outf[j * SC_KS_OF + 2])
+        f_sign[unsafe_offset=j] = Int64(outi[j * SC_KS_OI])
     _ = len(first.held)  # the samples and the answers, alive past the call
     _ = len(second.held)
     _ = len(outi)
@@ -618,16 +618,16 @@ def _shapiro(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var pl = _single_plan(a, q, xa.dims)
     var n = pl.n
     var d = pl.d
-    var shape = pl.keep_shape.copy() if q[_Q_KEEPDIMS] != 0 else pl.shape.copy()
+    var shape = pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
     var fields = _two_fields()
     if d == 0 or n == 0:
         _fill(fields.alloc(0, shape), d, _nan64())
         _fill(fields.alloc(1, shape), d, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, xa.count(), 0)
     var lines = _laid(prog, xo, xa.dims, pl, True)
     var start = prog.work(2 * d)
@@ -655,16 +655,16 @@ def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int, which: Int = 0
     var pl = _single_plan(a, q, xa.dims)
     var n = pl.n
     var d = pl.d
-    var shape = pl.keep_shape.copy() if q[_Q_KEEPDIMS] != 0 else pl.shape.copy()
+    var shape = pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
     var fields = _two_fields()
     if d == 0 or n == 0:
         _fill(fields.alloc(0, shape), d, _nan64())
         _fill(fields.alloc(1, shape), d, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, xa.count(), 0)
     var z = _laid(prog, xo, xa.dims, pl, False)
     var cs = _col_stats(prog, z, n, d)
@@ -675,7 +675,7 @@ def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int, which: Int = 0
     prep_program_stage(prog.program, SM_M34_FIN, d, part, nb, d, mom)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
-    prep_program_stage(prog.program, kind, d, cs, mom, d, n, 1 if policy == _NP_OMIT else 0, o_stat, o_p, which, q[_Q_ALT])
+    prep_program_stage(prog.program, kind, d, cs, mom, d, n, 1 if policy == _NP_OMIT else 0, o_stat, o_p, which, q[unsafe_offset=_Q_ALT])
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)
     _run2(prog, owners, policy, nanw, fields, shape, d, o_stat, o_p, result)
     _ = len(owners)  # the caller's words, alive past the run
@@ -750,7 +750,7 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: anderson: x must not be empty")
     if n > _MAX_POOL:
         raise Error("ValueError: anderson: at most " + String(_MAX_POOL) + " values, got " + String(n))
-    var code = q[_Q_CODE]
+    var code = q[unsafe_offset=_Q_CODE]
     var family = AD_GUMBEL if code == _AD_GUMBEL_L else code
     var weibull = code == AD_WEIBULL
     if family < AD_NORM or (family > AD_GUMBEL and not weibull):
@@ -764,7 +764,7 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     for i in range(m):  # small-loop(the table's levels as fractions)
         levels.append(ddiv(dw(sig[i]), dfrom_int(100)))
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
     var key = xo
     if code == _AD_GUMBEL_L:
@@ -798,9 +798,9 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SK_AD_SUM + family, nb, seg, n, nb, rec, state)
     var sigw = _words(prog, levels)
     prep_program_stage(prog.program, SK_AD_FIN, 1, rec, nb, n, start, critw, sigw, m, o_stat, o_p)
-    if q[_Q_RESAMPLE] > 0:
+    if q[unsafe_offset=_Q_RESAMPLE] > 0:
         # (lane w810) a MonteCarloMethod: the same statistic of drawn samples, each about its own fit
-        var rs: StResample = seam_split_resample_of_handle(q[_Q_RESAMPLE], True, "anderson")
+        var rs: StResample = seam_split_resample_of_handle(q[unsafe_offset=_Q_RESAMPLE], True, "anderson")
         if not rs.monte_carlo:
             raise Error("ValueError: `method` must be either 'interpolate' or an instance of `MonteCarloMethod`.")
         if weibull:
@@ -838,8 +838,8 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var f_crit = _F64P(unsafe_from_address=fields.alloc(2, table))
     var f_sig = _F64P(unsafe_from_address=fields.alloc(3, table))
     for i in range(m):  # small-loop(five to eight table values)
-        f_crit[i] = dv(crit[i])
-        f_sig[i] = sig[i]
+        f_crit[unsafe_offset=i] = dv(crit[i])
+        f_sig[unsafe_offset=i] = sig[i]
     if weibull and n < 10:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "Critical values of the test statistic are given for the asymptotic "
                       + "distribution. These may not be accurate for samples with fewer than 10 observations.")
@@ -859,7 +859,7 @@ def _table_counts(a: FnIntPtr, q: FnIntPtr, mut dims: List[Int], who: String) ra
     var cells = List[D64](capacity=ta.count())
     var src = _F64P(unsafe_from_address=ta.address)
     for i in range(ta.count()):  # small-loop(the table's cells)
-        var v = src[i]
+        var v = src[unsafe_offset=i]
         if not (v >= -_MAX_COUNT and v <= _MAX_COUNT):
             raise Error("ValueError: " + who + ": a value in `table` is no count")
         if v <= -1.0:
@@ -871,8 +871,8 @@ def _table_counts(a: FnIntPtr, q: FnIntPtr, mut dims: List[Int], who: String) ra
 def _scalars(statistic: Float64, pvalue: Float64, result: Int) raises:
     var fields = _two_fields()
     var scalar = List[Int]()
-    _F64P(unsafe_from_address=fields.alloc(0, scalar))[0] = statistic
-    _F64P(unsafe_from_address=fields.alloc(1, scalar))[0] = pvalue
+    _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = statistic
+    _F64P(unsafe_from_address=fields.alloc(1, scalar))[unsafe_offset=0] = pvalue
     _mint(result, fields)
 
 
@@ -886,21 +886,21 @@ def _fisher_exact(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: The input `table` must have two dimensions.")
     var r = dims[0]
     var c = dims[1]
-    var handle = q[_Q_RESAMPLE]
+    var handle = q[unsafe_offset=_Q_RESAMPLE]
     var owners = List[Int]()
     var prog = EncProgram(xprep_r3("work"))
     if r == 2 and c == 2 and handle == 0:
         var cellw = _words(prog, cells)
         var o_stat = prog.alloc(2)
         var o_p = prog.alloc(2)
-        prep_program_stage(prog.program, SK_FISHER, 1, cellw, q[_Q_ALT], o_stat, o_p)
+        prep_program_stage(prog.program, SK_FISHER, 1, cellw, q[unsafe_offset=_Q_ALT], o_stat, o_p)
         var ran = fn_prog_run(fn_select_plan().route, prog, owners)
         var stat = dv(_read_d(ran.address(), o_stat))
         var pv = dv(_read_d(ran.address(), o_p))
         _ = ran^  # read above
         _scalars(stat, pv, result)
         return
-    if q[_Q_ALT_GIVEN] != 0:
+    if q[unsafe_offset=_Q_ALT_GIVEN] != 0:
         raise Error("ValueError: `alternative` must be the default (None) unless `table` has shape `(2, 2)` and `method is "
                     + "None`.")
     if len(cells) == 0:
@@ -1024,14 +1024,14 @@ def _unconditional(boschloo: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises
         raise Error("ValueError: " + who + ": the table's total must be below " + String(_MAX_UNITS))
     var rows = Int(dv(total)) + 1
     var points = 1
-    while points < q[_Q_POINTS] and points < _MAX_UNITS // 2:  # small-loop(the next power of two)
+    while points < q[unsafe_offset=_Q_POINTS] and points < _MAX_UNITS // 2:  # small-loop(the next power of two)
         points *= 2
-    var alt = q[_Q_ALT]
+    var alt = q[unsafe_offset=_Q_ALT]
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
     var cellw = _words(prog, cells)
     if not boschloo:
-        var pooled = q[_Q_POOLED] != 0
+        var pooled = q[unsafe_offset=_Q_POOLED] != 0
         var h = prog.work(4 * rows)
         prep_program_stage(prog.program, SK_BARNARD, rows, cellw, 1 if pooled else 0, alt, h)
         var o_p = _nuisance_max(prog, h, rows, points)
@@ -1084,7 +1084,7 @@ def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var ka = _first_array(a, q)
     var na = _second_array(a, q)
     var shapes: List[List[Int]] = [ka.dims.copy(), na.dims.copy(), List[Int]()]  # (p 1/2 is one value)
-    if a[_A_P] != 0:
+    if a[unsafe_offset=_A_P] != 0:
         shapes[2] = fn_array(a, q, _A_P, _Q_P_RANK, -1).dims.copy()
     var rank = max(max(len(shapes[0]), len(shapes[1])), len(shapes[2]))
     var aligned = List[List[Int]]()
@@ -1095,12 +1095,12 @@ def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var count = _count(shape)
     var prog = EncProgram(xprep_r3("work"))
     # the caller's float64 words, two arena words each, read as binary64 words by the unit
-    var owners: List[Int] = [a[0], a[_A_SECOND]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=_A_SECOND]]
     var ko = enc_input(prog, 2 * ka.count(), 0)
     var no = enc_input(prog, 2 * na.count(), 1)
     var po: Int
-    if a[_A_P] != 0:
-        owners.append(a[_A_P])
+    if a[unsafe_offset=_A_P] != 0:
+        owners.append(a[unsafe_offset=_A_P])
         po = enc_input(prog, 2 * _count(shapes[2]), 2)
     else:
         var half: List[D64] = [D64_HALF]
@@ -1114,7 +1114,7 @@ def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o_all = prog.alloc(8 * max(count, 1))
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_F64]
     if count > 0:
-        prep_program_stage(prog.program, SK_BINOMTEST, count, ko, no, po, rank, planw, q[_Q_ALT], o_all,
+        prep_program_stage(prog.program, SK_BINOMTEST, count, ko, no, po, rank, planw, q[unsafe_offset=_Q_ALT], o_all,
                            o_all + 2 * count, o_all + 4 * count, o_all + 6 * count)
     var names: List[String] = [String("statistic"), String("pvalue"), String("k"), String("n")]
     if count == 0:
@@ -1132,7 +1132,7 @@ def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     for o in range(4):  # small-loop(the four fields)
         var at = fields.alloc(o, shape)
         if one and o >= 2:
-            _I64P(unsafe_from_address=at)[0] = Int64(dto_int(_read_d(ran.address(), o_all + 2 * o)))
+            _I64P(unsafe_from_address=at)[unsafe_offset=0] = Int64(dto_int(_read_d(ran.address(), o_all + 2 * o)))
         else:
             _copy_words(at, ran.address(), o_all + 2 * o * count, 2 * count)
     _ = ran^  # read above
@@ -1160,15 +1160,15 @@ def _proportion_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var f_hi = fields.alloc(1, ka.dims)
     if count > 0:
         var prog = EncProgram(xprep_r3("work"))
-        var owners: List[Int] = [a[0], a[_A_SECOND]]
+        var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=_A_SECOND]]
         # the caller's float64 words, two arena words each, read as binary64 words by the unit
         var ko = enc_input(prog, 2 * count, 0)
         var no = enc_input(prog, 2 * count, 1)
-        var level: List[D64] = [dw(f[_F_LEVEL])]
+        var level: List[D64] = [dw(f[unsafe_offset=_F_LEVEL])]
         var lw = _words(prog, level)
         var o_lo = prog.alloc(2 * count)
         var o_hi = prog.alloc(2 * count)
-        prep_program_stage(prog.program, SK_BINOM_CI, count, ko, no, lw, q[_Q_ALT], q[_Q_METHOD], o_lo, o_hi)
+        prep_program_stage(prog.program, SK_BINOM_CI, count, ko, no, lw, q[unsafe_offset=_Q_ALT], q[unsafe_offset=_Q_METHOD], o_lo, o_hi)
         var ran = fn_prog_run(fn_select_plan().route, prog, owners)
         _copy_words(f_lo, ran.address(), o_lo, 2 * count)
         _copy_words(f_hi, ran.address(), o_hi, 2 * count)

@@ -584,11 +584,11 @@ struct _SeqBlockHeld(Movable):
 
 def _seq_extent(held: _SeqBlockHeld, i: Int, k: Int) -> Int:
     """Extent k of block array i (1 past its rank)."""
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[i])
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=i])
     if k >= rank:
         return 1
-    var shape = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held.shapes)[i]
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape)[k]) if shape != 0 else 1
+    var shape = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held.shapes)[unsafe_offset=i]
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape)[unsafe_offset=k]) if shape != 0 else 1
 
 
 def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifier: Bool) raises:
@@ -604,8 +604,8 @@ def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifie
     held.ptrs = List[Int](capacity=n)
     held.dtypes = List[Int64](capacity=n)
     for i in range(n):  # small-loop(the fit's arrays: up to six)
-        held.ptrs.append(src[i])
-        held.dtypes.append(words[i])
+        held.ptrs.append(src[unsafe_offset=i])
+        held.dtypes.append(words[unsafe_offset=i])
     for i in range(n):  # small-loop(the fit's arrays: up to six)
         var at = held.ptrs[i]
         var word = Int(held.dtypes[i])
@@ -613,7 +613,7 @@ def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifie
             continue
         if (word & 255) == MEMBER_F32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
             continue
-        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[i])
+        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=i])
         var r = 1
         for k in range(rank - 1):  # small-loop(the leading extents of one array)
             r *= _seq_extent(held, i, k)
@@ -636,7 +636,7 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     var at = held.ptrs[_SEQ_FA_YVAL]
     var word = Int(held.dtypes[_SEQ_FA_YVAL])
     var count = 1
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[_SEQ_FA_YVAL])
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=_SEQ_FA_YVAL])
     var r = 1
     for k in range(rank):  # small-loop(the extents of y_val)
         var extent = _seq_extent(held, _SEQ_FA_YVAL, k)
@@ -679,7 +679,7 @@ def _sequence_yval_source_codes(mut held: _SeqBlockHeld, est: String) raises:
     if kind != MEMBER_I64 and kind != MEMBER_I32 and kind != MEMBER_U8:
         raise Error("TypeError: " + est + ".fit(source=): validation_data's y_val holds the source's class indices, "
             + "integers, got dtype word " + String(word))
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[_SEQ_FA_YVAL])
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=_SEQ_FA_YVAL])
     var r = 1
     for k in range(rank - 1):  # small-loop(the leading extents of y_val)
         r *= _seq_extent(held, _SEQ_FA_YVAL, k)
@@ -720,7 +720,7 @@ def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Floa
     def task(worker: Int) {imm src, imm dst, imm rows, imm per}:
         for r in range(worker * 4096, min((worker + 1) * 4096, rows)):
             for t in range(per):
-                dst[r * per + t] = src[r]
+                dst[unsafe_offset=r * per + t] = src[unsafe_offset=r]
 
     # the split's work for the grain rule (core/host_parallel.mojo `host_split_threads`): one float32 store per step
     # weight, rows * per scalar element operations in all; below twice the grain the tasks run on the calling thread.
@@ -839,21 +839,21 @@ def member_publish_dst_block(call: MemberCall):
         var dtypes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)
         var ranks = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)
         for k in range(call.dst_count):  # small-loop(the call's dsts: a handful)
-            var word = Int(dtypes[k])
-            var at = ptrs[k]
+            var word = Int(dtypes[unsafe_offset=k])
+            var at = ptrs[unsafe_offset=k]
             if at == 0 or (word & ~(255 | MEMBER_LAYOUT_COLUMN_MAJOR)) != 0 or not nan_canon_dtype(word):
                 continue
-            var rank = Int(ranks[k])
+            var rank = Int(ranks[unsafe_offset=k])
             var count = 1
             if rank > 0:
                 if call.dst_shapes == 0:
                     continue
-                var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[k]
+                var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[unsafe_offset=k]
                 if shape_at == 0:
                     continue
                 var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
                 for a in range(min(rank, 8)):  # small-loop(the dst's extents: at most 8)
-                    count *= max(Int(extents[a]), 0)
+                    count *= max(Int(extents[unsafe_offset=a]), 0)
             _ = nan_canon_words(at, word, count)
 
 
@@ -1140,11 +1140,11 @@ def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded:
             if coded:
                 return spelled == Int64(c)
             if table.dtype == MEMBER_I64:
-                return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == spelled
+                return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[unsafe_offset=c] == spelled
             var f = spelled.cast[DType.float64]()
             if not (f >= -9223372036854775808.0 and f < 9223372036854775808.0) or f.cast[DType.int64]() != spelled:
                 return False  # the integer is no double exactly: no float class equals it
-            return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == f
+            return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[unsafe_offset=c] == f
     else:
         k = value.numbers[key]
     if coded:
@@ -1152,9 +1152,9 @@ def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded:
     if table.is_text():
         return False
     if table.dtype == MEMBER_I64:
-        var whole = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c]
+        var whole = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[unsafe_offset=c]
         return k == k and k > -9007199254740992.0 and k < 9007199254740992.0 and k == Float64(Int(whole))
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == k
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[unsafe_offset=c] == k
 
 
 def _cw_class_repr(table: MemberLabels, c: Int, coded: Bool) raises -> String:
@@ -1171,8 +1171,8 @@ def _cw_class_repr(table: MemberLabels, c: Int, coded: Bool) raises -> String:
         _ = len(one)
         return schema_repr_text(text)
     if table.dtype == MEMBER_I64:
-        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c]))
-    var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[c]
+        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[unsafe_offset=c]))
+    var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[unsafe_offset=c]
     if v == v and v > -9.2e18 and v < 9.2e18 and v == Float64(Int(v)):
         return String(Int(v))  # scikit-learn lists int(c) of an integral class (class_weight.py:105-106)
     return schema_float_repr(v)
@@ -2869,16 +2869,16 @@ def _fit_second_pair(e: SchemaEstimator, mut call: MemberCall) raises:
     if m < 0 or not e.methods[m].second_in_weights:
         raise Error("TypeError: mojolearn core: " + e.name + "'s fit with fit_output " + String(call.fit_output)
             + " writes one output (n_dst 1)")
-    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dsts)[1]
-    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)[1])
-    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)[1])
-    var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[1] if call.dst_shapes != 0 else 0
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dsts)[unsafe_offset=1]
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)[unsafe_offset=1])
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)[unsafe_offset=1])
+    var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[unsafe_offset=1] if call.dst_shapes != 0 else 0
     if data == 0 or dtype != MEMBER_F32 or rank < 1 or rank > 2 or shape_at == 0:
         raise Error("TypeError: mojolearn core: " + e.name + "." + e.methods[m].name + "'s second output is a float32 "
             + "row-major matrix (MOJOLEARN_DTYPE_F32, rank 1 or 2)")
     var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
-    var rows = Int(shape[0])
-    var cols = Int(shape[1]) if rank == 2 else 1
+    var rows = Int(shape[unsafe_offset=0])
+    var cols = Int(shape[unsafe_offset=1]) if rank == 2 else 1
     call.weights = MemberMatrix(data, rows, cols, MEMBER_F32)
     call.flags |= MEMBER_PAIRED
 
@@ -3376,8 +3376,8 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ren.dst.data)
             var start = 0
             for b in range(ren.dst.rows * ren.dst.cols):  # small-loop(the pairs' bytes: a few dozen)
-                if src[b] == 0:
-                    renames.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
+                if src[unsafe_offset=b] == 0:
+                    renames.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src.unsafe_offset(start), length=b - start))))
                     start = b + 1
     # the outputs left out for a reason the core knows (bit k: output k), returned for `member_present_mark`: those
     # absent by their "when" (`absent`), an output the member has not for this state and an empty absent_when_empty
@@ -3437,7 +3437,7 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
             var narrow = List[UInt32](capacity=count)
             for i in range(count):  # small-loop(the block's counts: one per tree, once per call)
-                narrow.append(UInt32(Int(src[i])))
+                narrow.append(UInt32(Int(src[unsafe_offset=i])))
             var view = MemberMatrix(Int(narrow.unsafe_ptr()), export.dst.rows, export.dst.cols, MEMBER_U32)
             result.append(member_result_array(name^, view, rank))
             _ = len(narrow)  # the narrowed words live until the field copied them
@@ -4110,14 +4110,14 @@ def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_t
             + String(n_test) + " test rows at a NULL address")
     var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=train)
     for i in range(n_train):  # small-loop(the train rows of one fold, once per fold)
-        if t[i] < 0:
+        if t[unsafe_offset=i] < 0:
             raise Error("ValueError: mojolearn core C API: fold " + String(fold) + " has a negative train row")
-        record.fold_train.append(t[i])
+        record.fold_train.append(t[unsafe_offset=i])
     var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=test)
     for i in range(n_test):  # small-loop(the test rows of one fold, once per fold)
-        if s[i] < 0:
+        if s[unsafe_offset=i] < 0:
             raise Error("ValueError: mojolearn core C API: fold " + String(fold) + " has a negative test row")
-        record.fold_test.append(s[i])
+        record.fold_test.append(s[unsafe_offset=i])
     record.fold_train_ends.append(len(record.fold_train))
     record.fold_test_ends.append(len(record.fold_test))
 

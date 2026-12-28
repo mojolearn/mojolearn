@@ -5,8 +5,8 @@ diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
          var e = mc_exponential(seed, MC_PURPOSE_COPULA, i, j)
          var t = mc_q(e, v)
          if family == COP_CLAYTON:
--            dst[at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
-+            dst[at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(2), theta))  # SABOTAGE (coverage-mcrisk-cop-rvs-margin)
+-            dst[unsafe_offset=at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
++            dst[unsafe_offset=at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(2), theta))  # SABOTAGE (coverage-mcrisk-cop-rvs-margin)
          elif family == COP_GUMBEL:
-             dst[at + j] = mc_exp(-mc_pow(t, mc_q(Float32(1), theta)))
+             dst[unsafe_offset=at + j] = mc_exp(-mc_pow(t, mc_q(Float32(1), theta)))
          else:

@@ -16,7 +16,7 @@ def bayes_check_labels(y_address: Int, n: Int) raises:
     """Every float32 label at `y_address` is 0 or 1."""
     var yp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_address)
     for i in range(n):  # admission: every label 0 or 1
-        if yp[i] != Float32(0.0) and yp[i] != Float32(1.0):
+        if yp[unsafe_offset=i] != Float32(0.0) and yp[unsafe_offset=i] != Float32(1.0):
             raise Error("ValueError: LogisticRegressionModel: y must hold 0 and 1 (or False and True)")
 
 
@@ -24,7 +24,7 @@ def bayes_check_sigma(s_address: Int, nj: Int) raises:
     """Every float32 standard error at `s_address` is positive (NaN refused)."""
     var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=s_address)
     for j in range(nj):  # admission: every standard error positive
-        if not (sp[j] > Float32(0.0)):
+        if not (sp[unsafe_offset=j] > Float32(0.0)):
             raise Error("ValueError: HierarchicalNormalModel: sigma must be positive")
 
 
@@ -35,8 +35,8 @@ def bayes_init_points(ip_address: Int, d: Int, chains: Int, one_point: Bool) -> 
     if one_point:
         for c in range(chains):  # admission: the one point given to every chain
             for i in range(d):
-                init_list[c * d + i] = ip[i]
+                init_list[c * d + i] = ip[unsafe_offset=i]
     else:
         for i in range(chains * d):  # admission: one copy into the call's own words
-            init_list[i] = ip[i]
+            init_list[i] = ip[unsafe_offset=i]
     return init_list^

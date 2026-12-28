@@ -3,15 +3,15 @@ diff --git a/dbscan/density_host_impl.mojo b/dbscan/density_host_impl.mojo
 +++ b/dbscan/density_host_impl.mojo
 @@ -95,6 +95,14 @@ def labeled_reference_predict_host_run(
      for i in range(n_queries):
-         olp[i] = out.labels[i]
-         orp[i] = out.refs[i]
+         olp[unsafe_offset=i] = out.labels[i]
+         orp[unsafe_offset=i] = out.refs[i]
 +    from std.sys import is_defined
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sab2b-estimators-labels-cpu (lane vdv-sab2-b): the first label traded with the first different one, the host bindings only
 +        for q in range(1, n_queries):
-+            if olp[q] != olp[0]:
-+                var t = olp[0]
-+                olp[0] = olp[q]
-+                olp[q] = t
++            if olp[unsafe_offset=q] != olp[unsafe_offset=0]:
++                var t = olp[unsafe_offset=0]
++                olp[unsafe_offset=0] = olp[unsafe_offset=q]
++                olp[unsafe_offset=q] = t
 +                break
  
  
@@ -19,11 +19,11 @@ diff --git a/dbscan/density_host_impl.mojo b/dbscan/density_host_impl.mojo
 @@ -121,6 +129,10 @@ def dbscan_fit_host_run(
      )
      for i in range(nr):
-         lp[i] = fit.labels[i]
+         lp[unsafe_offset=i] = fit.labels[i]
 +    from std.sys import is_defined
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE sab2b-estimators-labels-cpu (lane vdv-sab2-b): row 0 noise <-> cluster 0, the host bindings only
 +        if nr > 0:
-+            lp[0] = Int32(0) if lp[0] < 0 else Int32(-1)
++            lp[unsafe_offset=0] = Int32(0) if lp[unsafe_offset=0] < 0 else Int32(-1)
      if core_address != 0:
          var cp = MutPointer[UInt8, MutUntrackedOrigin](
              unsafe_from_address=core_address

@@ -99,9 +99,9 @@ def _trim(mut r: WordReader) raises:
     var sc = r.int()
     var got = causal_trim_apply(kind, lower, upper, _f64(p), n, U8P(unsafe_from_address=mask))
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=sc)
-    words[0] = Int64(got[0])
-    words[1] = bitcast[DType.int64](got[1])
-    words[2] = bitcast[DType.int64](got[2])
+    words[unsafe_offset=0] = Int64(got[0])
+    words[unsafe_offset=1] = bitcast[DType.int64](got[1])
+    words[unsafe_offset=2] = bitcast[DType.int64](got[2])
 
 
 def _overlap(mut r: WordReader) raises:
@@ -113,16 +113,16 @@ def _overlap(mut r: WordReader) raises:
     var res = _f64(r.int())
     var o = overlap(F32P(unsafe_from_address=x), d if x != 0 else 0, _f64(t), _f64(p), n)
     for a in range(2):  # small-loop(the two arms: the result's words)
-        res[CAUSAL_OV_MIN + a] = o.p_min[a]
-        res[CAUSAL_OV_MAX + a] = o.p_max[a]
-        res[CAUSAL_OV_MEAN + a] = o.p_mean[a]
-        res[CAUSAL_OV_SUPPORT + a] = o.support[a]
-        res[CAUSAL_OV_ESS + a] = o.ess[a]
-    res[CAUSAL_OV_OUTSIDE] = bitcast[DType.float64](Int64(o.outside))
+        res[unsafe_offset=CAUSAL_OV_MIN + a] = o.p_min[a]
+        res[unsafe_offset=CAUSAL_OV_MAX + a] = o.p_max[a]
+        res[unsafe_offset=CAUSAL_OV_MEAN + a] = o.p_mean[a]
+        res[unsafe_offset=CAUSAL_OV_SUPPORT + a] = o.support[a]
+        res[unsafe_offset=CAUSAL_OV_ESS + a] = o.ess[a]
+    res[unsafe_offset=CAUSAL_OV_OUTSIDE] = bitcast[DType.float64](Int64(o.outside))
     if x != 0:
         for j in range(d):  # small-loop(the covariates' finished words: d)
-            res[CAUSAL_OV_SMD + j] = o.smd[j]
-            res[CAUSAL_OV_SMD + d + j] = o.smd_weighted[j]
+            res[unsafe_offset=CAUSAL_OV_SMD + j] = o.smd[j]
+            res[unsafe_offset=CAUSAL_OV_SMD + d + j] = o.smd_weighted[j]
 
 
 def _curve(mut r: WordReader) raises:
@@ -153,7 +153,7 @@ def _curve(mut r: WordReader) raises:
         # the curve's points into the caller's words: one copy each, as the door's PACK copies them
         unsafe_memcpy(dest=out_x, src=_f64(Int(c.x.unsafe_ptr())), count=m)
         unsafe_memcpy(dest=out_y, src=_f64(Int(c.y.unsafe_ptr())), count=m)
-    out_count[0] = Int64(m)
+    out_count[unsafe_offset=0] = Int64(m)
     _ = len(c.x)  # read through their addresses above
     _ = len(c.y)
 
@@ -166,7 +166,7 @@ def _score(mut r: WordReader) raises:
     var n = r.int()
     var negative = r.int() != 0
     var dst = _f64(r.int())
-    dst[0] = qini_auc(y, u, t, n, negative) if qini else uplift_auc(y, u, t, n)
+    dst[unsafe_offset=0] = qini_auc(y, u, t, n, negative) if qini else uplift_auc(y, u, t, n)
 
 
 def run_host(address: Int, count: Int) raises:

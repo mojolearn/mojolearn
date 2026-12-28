@@ -119,7 +119,7 @@ def svc_machines_run(drivers: SvcDrivers, plan: SvcQueryPlan) raises -> Bool:
             plan.settings.coef0))
         if plan.resident:
             var words = i32_ptr(plan.status)
-            if words[0] != 0 or words[1] != 0:
+            if words[unsafe_offset=0] != 0 or words[unsafe_offset=1] != 0:
                 return False
     return True
 

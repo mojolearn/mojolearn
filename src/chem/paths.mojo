@@ -28,8 +28,8 @@ def _term(g: IP, l: GL, atoms: Array[Int32, PATH_MAX + 1], bonds: Array[Int32, P
     """Element j (0 .. 2L) of the forward sequence."""
     if j % 2 == 0:
         var a = Int(atoms[j // 2])
-        return UInt32(Int(g[l.z() + a]) | (Int(g[l.arom() + a]) << 8))
-    return UInt32(Int(g[l.bt() + Int(bonds[(j + 1) // 2])]))
+        return UInt32(Int(g[unsafe_offset=l.z() + a]) | (Int(g[unsafe_offset=l.arom() + a]) << 8))
+    return UInt32(Int(g[unsafe_offset=l.bt() + Int(bonds[(j + 1) // 2])]))
 
 
 @always_inline
@@ -55,32 +55,32 @@ def path_item(
     m: Int, g: IP, w: IP, l: GL, min_path: Int, max_path: Int, fp_size: Int, count: Int, bits: BP, counts: UP,
 ):
     """Molecule m's path fingerprint row (module docstring)."""
-    var a0 = Int(g[l.atom_ptr() + m])
-    var a1 = Int(g[l.atom_ptr() + m + 1])
+    var a0 = Int(g[unsafe_offset=l.atom_ptr() + m])
+    var a1 = Int(g[unsafe_offset=l.atom_ptr() + m + 1])
     if count != 0:
         for f in range(fp_size):
-            counts[m * fp_size + f] = 0
+            counts[unsafe_offset=m * fp_size + f] = 0
     else:
         for f in range(fp_size // 8):
-            bits[m * (fp_size // 8) + f] = 0
+            bits[unsafe_offset=m * (fp_size // 8) + f] = 0
     var atoms = Array[Int32, PATH_MAX + 1](fill=Int32(-1))
     var bonds = Array[Int32, PATH_MAX + 1](fill=Int32(-1))
     var cursor = Array[Int32, PATH_MAX + 1](fill=Int32(0))
     for s in range(a0, a1):
-        if Int(g[l.z() + s]) == 1:
+        if Int(g[unsafe_offset=l.z() + s]) == 1:
             continue
         var depth = 0
         atoms[0] = Int32(s)
-        cursor[0] = w[l.nlo() + s]
+        cursor[0] = w[unsafe_offset=l.nlo() + s]
         while depth >= 0:
             var u = Int(atoms[depth])
             var k = Int(cursor[depth])
-            if depth == max_path or k >= Int(w[l.nhi() + u]):
+            if depth == max_path or k >= Int(w[unsafe_offset=l.nhi() + u]):
                 depth -= 1
                 continue
             cursor[depth] = Int32(k + 1)
-            var v = Int(w[l.natom() + k])
-            if Int(g[l.z() + v]) == 1:
+            var v = Int(w[unsafe_offset=l.natom() + k])
+            if Int(g[unsafe_offset=l.z() + v]) == 1:
                 continue
             var seen = False
             for i in range(depth + 1):  # small-loop(path length <= PATH_MAX)
@@ -91,12 +91,12 @@ def path_item(
                 continue
             depth += 1
             atoms[depth] = Int32(v)
-            bonds[depth] = w[l.nbond() + k]
-            cursor[depth] = w[l.nlo() + v]
+            bonds[depth] = w[unsafe_offset=l.nbond() + k]
+            cursor[depth] = w[unsafe_offset=l.nlo() + v]
             if depth >= min_path and s < v:
                 var b = Int(path_identifier(g, l, atoms, bonds, depth) % UInt32(fp_size))
                 if count != 0:
-                    counts[m * fp_size + b] = counts[m * fp_size + b] + 1
+                    counts[unsafe_offset=m * fp_size + b] = counts[unsafe_offset=m * fp_size + b] + 1
                 else:
                     var at = m * (fp_size // 8) + b // 8
-                    bits[at] = bits[at] | (UInt8(0x80) >> UInt8(b % 8))
+                    bits[unsafe_offset=at] = bits[unsafe_offset=at] | (UInt8(0x80) >> UInt8(b % 8))

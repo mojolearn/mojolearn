@@ -51,7 +51,7 @@ def gee_full_kernel(g_count: Int32, family: Int32, cov: Int32, state: WP, y: WP,
     var leaf = mmw_gid()
     if leaf >= Int(leaves):
         return
-    gee_full_leaf_w(leaf, Int(g_count), Int(family), Int(cov), state[GEE_ST_ALPHA], y, x, off, Int(p), starts, beta,
+    gee_full_leaf_w(leaf, Int(g_count), Int(family), Int(cov), state[unsafe_offset=GEE_ST_ALPHA], y, x, off, Int(p), starts, beta,
                     meat != 0, ws, parts, Int(width))
 
 
@@ -64,14 +64,14 @@ def gee_alpha_kernel(sums: WP, n: Int32, ddof: Int32, cov: Int32, max_size: Int3
 def gee_step_kernel(tot: WP, p: Int32, beta: WP, work: WP, fw: WP, state: WP):
     if mmw_gid() != 0:
         return
-    gee_step_w(tot, Int(p), beta, work, fw[0], state)
+    gee_step_w(tot, Int(p), beta, work, fw[unsafe_offset=0], state)
 
 
 def gee_final_kernel(last: WP, sums: WP, p: Int32, n: Int32, ddof: Int32, family: Int32, fw: WP, work: WP,
                      robust: WP, naive: WP, scale: WP, state: WP):
     if mmw_gid() != 0:
         return
-    gee_final_w(last, sums, Int(p), Int(n), Int(ddof), Int(family), fw[1], work, robust, naive, scale, state)
+    gee_final_w(last, sums, Int(p), Int(n), Int(ddof), Int(family), fw[unsafe_offset=1], work, robust, naive, scale, state)
 
 
 def gee_row_kernel(n: Int32, family: Int32, x: WP, off: WP, y: WP, p: Int32, beta: WP, mu: WP, resid: WP):
@@ -144,11 +144,11 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
                                               grid_dim=1, block_dim=1)
         ctx.enqueue_copy(dst_ptr=stw, src_buf=d_state)
         ctx.synchronize()
-        if stw[GEE_ST_SINGULAR] != D64_ZERO:
+        if stw[unsafe_offset=GEE_ST_SINGULAR] != D64_ZERO:
             raise Error(gee_singular_text())
         fit.n_iter = it + 1
-        fit.score_norm = dv(stw[GEE_ST_SCORE])
-        if stw[GEE_ST_CONVERGED] != D64_ZERO:
+        fit.score_norm = dv(stw[unsafe_offset=GEE_ST_SCORE])
+        if stw[unsafe_offset=GEE_ST_CONVERGED] != D64_ZERO:
             fit.converged = True
             break
     ctx.enqueue_function[gee_resid_kernel](
@@ -185,10 +185,10 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
     ctx.enqueue_copy(dst_ptr=mm_wptr(scale), src_buf=d_scale)
     ctx.enqueue_copy(dst_ptr=stw, src_buf=d_state)
     ctx.synchronize()
-    if stw[GEE_ST_SINGULAR] != D64_ZERO:
+    if stw[unsafe_offset=GEE_ST_SINGULAR] != D64_ZERO:
         raise Error(gee_singular_text())
     fit.scale = scale[0]
-    fit.alpha = dv(stw[GEE_ST_ALPHA])
+    fit.alpha = dv(stw[unsafe_offset=GEE_ST_ALPHA])
     # every buffer and host list is read by the queued launches and copies above: named past the last drain
     _ = d_y^
     _ = d_x^

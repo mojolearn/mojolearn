@@ -148,7 +148,7 @@ def mm_layout(codes: I32P, n: Int, groups: Int, time: F64P, has_time: Bool) -> M
     var counts = List[Int](length=groups + 1, fill=0)
     for k in range(n):  # serial by nature (the stable placement's counts, integer only)
         var row = visit[k] if has_time else k
-        counts[Int(codes[row]) + 1] += 1
+        counts[Int(codes[unsafe_offset=row]) + 1] += 1
     var largest = 0
     for g in range(groups):  # small-loop(groups: an inclusive prefix, integer only)
         if counts[g + 1] > largest:
@@ -159,7 +159,7 @@ def mm_layout(codes: I32P, n: Int, groups: Int, time: F64P, has_time: Bool) -> M
     out.order = List[Int](length=n, fill=0)
     for k in range(n):  # serial by nature (the stable placement)
         var row = visit[k] if has_time else k
-        var g = Int(codes[row])
+        var g = Int(codes[unsafe_offset=row])
         out.order[cursor[g]] = row
         cursor[g] += 1
     out.max_size = largest
@@ -178,9 +178,9 @@ def mm_gather(src: F64P, cols: Int, order: List[Int]) -> List[Float64]:
 
     def task(unit: Int) {imm chunk, imm n, imm cols, imm src, imm dp, imm op}:
         for k in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            var r = op[k]
+            var r = op[unsafe_offset=k]
             for c in range(cols):  # small-loop(columns)
-                dp[k * cols + c] = src[r * cols + c]
+                dp[unsafe_offset=k * cols + c] = src[unsafe_offset=r * cols + c]
 
     host_parallelize(task, units)
     _ = len(order)
@@ -244,14 +244,14 @@ def mm_endog_bad(y: F64P, n: Int, family: Int, binary: Bool) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm y, imm family, imm binary, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var v = y[i]
+            var v = y[unsafe_offset=i]
             var bad = False
             if family == MM_FAMILY_BINOMIAL:
                 bad = (v != 0.0 and v != 1.0) if binary else not (v >= 0.0 and v <= 1.0)
             else:
                 bad = not (v >= 0.0) or (binary and Float64(Int(v)) != v)
             if bad:
-                fp[unit] = 1
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)

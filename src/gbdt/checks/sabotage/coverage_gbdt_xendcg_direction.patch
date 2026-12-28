@@ -2,11 +2,11 @@ diff --git a/gbdt/targets/lightgbm_ranking.mojo b/gbdt/targets/lightgbm_ranking.
 --- a/gbdt/targets/lightgbm_ranking.mojo
 +++ b/gbdt/targets/lightgbm_ranking.mojo
 @@ -181,7 +181,7 @@
-     var grad = ftz(a.direction[row] + term)
+     var grad = ftz(a.direction[unsafe_offset=row] + term)
      comptime if third:
-         var w = a.weights[row] if a.weighted else Float32(1)
--        a.direction[row] = -identical_mul(grad, w)
-+        a.direction[row] = identical_mul(grad, w)
-         a.hessian[row] = identical_mul(a.hessian[row], w)
+         var w = a.weights[unsafe_offset=row] if a.weighted else Float32(1)
+-        a.direction[unsafe_offset=row] = -identical_mul(grad, w)
++        a.direction[unsafe_offset=row] = identical_mul(grad, w)
+         a.hessian[unsafe_offset=row] = identical_mul(a.hessian[unsafe_offset=row], w)
      else:
-         a.direction[row] = grad
+         a.direction[unsafe_offset=row] = grad

@@ -63,11 +63,11 @@ def mamba_state_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int
             if ff == 0:
                 raise Error("Mamba native ABI: null scalar span")
             var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            f.append(fp[0])
-            f.append(fp[1])
+            f.append(fp[unsafe_offset=0])
+            f.append(fp[unsafe_offset=1])
         if result == 0:
             raise Error("Mamba native ABI: null result")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = mamba_state_operation(op, a, p, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = mamba_state_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -74,31 +74,31 @@ def lsq_rho(loss: Int, z: Float32, rho: PF):
     """scipy's loss functions of `least_squares.py`: rho, rho', rho'' at z into rho[0..2]."""
     if loss == LOSS_HUBER:
         if z <= Float32(1):
-            rho[0] = z
-            rho[1] = Float32(1)
-            rho[2] = Float32(0)
+            rho[unsafe_offset=0] = z
+            rho[unsafe_offset=1] = Float32(1)
+            rho[unsafe_offset=2] = Float32(0)
             return
         var root = opt_sqrt(z)
-        rho[0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
-        rho[1] = _nd_div(Float32(1), root)
-        rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), z)
+        rho[unsafe_offset=0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
+        rho[unsafe_offset=1] = _nd_div(Float32(1), root)
+        rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-0.5), rho[unsafe_offset=1]), z)
         return
     if loss == LOSS_ARCTAN:
         var q = _nd_add(Float32(1), _nd_mul(z, z))
-        rho[0] = as_atan(z)
-        rho[1] = _nd_div(Float32(1), q)
-        rho[2] = _nd_div(_nd_mul(Float32(-2), z), _nd_mul(q, q))
+        rho[unsafe_offset=0] = as_atan(z)
+        rho[unsafe_offset=1] = _nd_div(Float32(1), q)
+        rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-2), z), _nd_mul(q, q))
         return
     var t = _nd_add(Float32(1), z)
     if loss == LOSS_SOFT_L1:
         var root = opt_sqrt(t)
-        rho[0] = _nd_mul(Float32(2), _nd_sub(root, Float32(1)))
-        rho[1] = _nd_div(Float32(1), root)
-        rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), t)
+        rho[unsafe_offset=0] = _nd_mul(Float32(2), _nd_sub(root, Float32(1)))
+        rho[unsafe_offset=1] = _nd_div(Float32(1), root)
+        rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-0.5), rho[unsafe_offset=1]), t)
         return
-    rho[0] = ftz(identical_log1p(z))  # LOSS_CAUCHY
-    rho[1] = _nd_div(Float32(1), t)
-    rho[2] = _nd_div(Float32(-1), _nd_mul(t, t))
+    rho[unsafe_offset=0] = ftz(identical_log1p(z))  # LOSS_CAUCHY
+    rho[unsafe_offset=1] = _nd_div(Float32(1), t)
+    rho[unsafe_offset=2] = _nd_div(Float32(-1), _nd_mul(t, t))
 
 
 @always_inline
@@ -107,9 +107,9 @@ def _point_residual(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int) ->
     um_point_load(pp, scr, x)
     var r = um_point_forward(pp, scr, e)
     if (flags & LSQ_HAS_Y) != 0:
-        r = _nd_sub(r, y[e])
+        r = _nd_sub(r, y[unsafe_offset=e])
     if (flags & LSQ_HAS_W) != 0:
-        r = _nd_mul(w[e], r)
+        r = _nd_mul(w[unsafe_offset=e], r)
     return r
 
 
@@ -124,7 +124,7 @@ def lsq_point_scratch(slots: Int) -> Int:
 def lsq_point_term(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int, loss: Int, f_scale: Float32) -> Float32:
     """Point e's term of the cost at x (module note); NaN when its residual is not finite (a NaN, or past float32's
     largest number). scr: the point's `lsq_point_scratch` words, its own."""
-    return lsq_term_of(_point_residual(pp, scr, x, e, y, w, flags), loss, f_scale, scr + 2 * um_header(pp, UH_SLOTS))
+    return lsq_term_of(_point_residual(pp, scr, x, e, y, w, flags), loss, f_scale, scr.unsafe_offset(2 * um_header(pp, UH_SLOTS)))
 
 
 @always_inline
@@ -136,7 +136,7 @@ def lsq_term_of(r: Float32, loss: Int, f_scale: Float32, rho: PF) -> Float32:
         return _nd_mul(r, r)
     var u = _nd_div(r, f_scale)
     lsq_rho(loss, _nd_mul(u, u), rho)
-    return rho[0]
+    return rho[unsafe_offset=0]
 
 
 @always_inline
@@ -147,7 +147,7 @@ def _loss_scale(r: Float32, loss: Int, f_scale: Float32, rho: PF) -> Float32:
     var z = _nd_mul(u, u)
     lsq_rho(loss, z, rho)
     # rho'' / f_scale^2 times r^2 is rho'' z
-    return opt_sqrt(opt_max(_nd_add(rho[1], _nd_mul(Float32(2), _nd_mul(rho[2], z))), LSQ_EPS))
+    return opt_sqrt(opt_max(_nd_add(rho[unsafe_offset=1], _nd_mul(Float32(2), _nd_mul(rho[unsafe_offset=2], z))), LSQ_EPS))
 
 
 @always_inline
@@ -155,11 +155,11 @@ def lsq_row_scaled(row: PF, n: Int, loss: Int, f_scale: Float32, rho: PF, scaled
     """A finished row [J | r] scaled for the loss; `scaled_r`: its residual too."""
     if loss == LOSS_LINEAR:
         return
-    var s = _loss_scale(row[n], loss, f_scale, rho)
+    var s = _loss_scale(row[unsafe_offset=n], loss, f_scale, rho)
     for k in range(n):  # the unknowns
-        row[k] = _nd_mul(s, row[k])
+        row[unsafe_offset=k] = _nd_mul(s, row[unsafe_offset=k])
     if scaled_r:
-        row[n] = _nd_mul(row[n], _nd_div(rho[1], s))
+        row[unsafe_offset=n] = _nd_mul(row[unsafe_offset=n], _nd_div(rho[unsafe_offset=1], s))
 
 
 @always_inline
@@ -167,23 +167,23 @@ def lsq_point_row(pp: PF, scr: PF, x: PF, e: Int, n: Int, y: PF, w: PF, flags: I
                   row: PF):
     """Row e of [J | r] at x into row[0 .. n] (module note). scr: the point's `lsq_point_scratch` words, its own."""
     var slots = um_header(pp, UH_SLOTS)
-    var tan = scr + slots
-    var rho = scr + 2 * slots
+    var tan = scr.unsafe_offset(slots)
+    var rho = scr.unsafe_offset(2 * slots)
     var r = _point_residual(pp, scr, x, e, y, w, flags)
     var s = Float32(1)
     var r_model = r
     if loss != LOSS_LINEAR:
         s = _loss_scale(r, loss, f_scale, rho)
-        r_model = _nd_mul(r, _nd_div(rho[1], s))
+        r_model = _nd_mul(r, _nd_div(rho[unsafe_offset=1], s))
     var weighted = (flags & LSQ_HAS_W) != 0
     for k in range(n):  # the unknowns: one forward-mode sweep each
         var d = um_point_tangent(pp, scr, tan, e, k)
         if weighted:
-            d = _nd_mul(w[e], d)
+            d = _nd_mul(w[unsafe_offset=e], d)
         if loss != LOSS_LINEAR:
             d = _nd_mul(s, d)
-        row[k] = d
-    row[n] = r_model if (flags & LSQ_SCALED_R) != 0 else r
+        row[unsafe_offset=k] = d
+    row[unsafe_offset=n] = r_model if (flags & LSQ_SCALED_R) != 0 else r
 
 
 # ---------------------------------------------------------------- nnls with no more rows than columns
@@ -196,7 +196,7 @@ def nnls_column_norm(A: PF, j: Int, m: Int, n: Int) -> Float32:
     """|A_j|_2, the squares added in ascending row order."""
     var acc = Float32(0)
     for i in range(m):  # one column's rows, ascending
-        var v = A[i * n + j]
+        var v = A[unsafe_offset=i * n + j]
         acc = _nd_add(acc, _nd_mul(v, v))
     return opt_sqrt(acc)
 
@@ -213,23 +213,23 @@ comptime NNLS_SIZE_PART = 512
 def nnls_size_part(b: PF, t: Int, m: Int) -> Float32:
     """Part t of b's m squares, ascending."""
     var at = t * NNLS_SIZE_PART
-    return opt_dot_strided(b + at, 1, b + at, min(NNLS_SIZE_PART, m - at))
+    return opt_dot_strided(b.unsafe_offset(at), 1, b.unsafe_offset(at), min(NNLS_SIZE_PART, m - at))
 
 
 @always_inline
 def nnls_row_residual(A: PF, b: PF, passive: PI, xp: PF, k: Int, i: Int, n: Int) -> Float32:
     """(b - A x)_i over the k passive columns (their numbers ascending in `passive`, their values in xp): every other
     column's x is 0."""
-    var acc = b[i]
+    var acc = b[unsafe_offset=i]
     for t in range(k):  # the passive columns, ascending
-        acc = _nd_sub(acc, _nd_mul(A[i * n + Int(passive[t])], xp[t]))
+        acc = _nd_sub(acc, _nd_mul(A[unsafe_offset=i * n + Int(passive[unsafe_offset=t])], xp[unsafe_offset=t]))
     return acc
 
 
 @always_inline
 def nnls_column_dual(A: PF, r: PF, j: Int, m: Int, n: Int) -> Float32:
     """(A^T r)_j: column j against the residual, ascending."""
-    return opt_dot_strided(A + j, n, r, m)
+    return opt_dot_strided(A.unsafe_offset(j), n, r, m)
 
 
 @always_inline
@@ -238,11 +238,11 @@ def nnls_gather_row(A: PF, b: PF, passive: PI, k: Int, i: Int, m: Int, n: Int, r
     system tall enough for the QR when the passive set has as many columns as A has rows, and changes no R)."""
     if i >= m:
         for t in range(k + 1):  # the zero row
-            row[t] = Float32(0)
+            row[unsafe_offset=t] = Float32(0)
         return
     for t in range(k):  # the passive columns, ascending
-        row[t] = A[i * n + Int(passive[t])]
-    row[k] = b[i]
+        row[unsafe_offset=t] = A[unsafe_offset=i * n + Int(passive[unsafe_offset=t])]
+    row[unsafe_offset=k] = b[unsafe_offset=i]
 
 
 @always_inline
@@ -252,5 +252,5 @@ def lsq_block_sum(src: PF, t: Int, count: Int) -> Float32:
     var acc = Float32(0)
     var last = min(count, (t + 1) * LSQ_SUM_BLOCK)
     for i in range(t * LSQ_SUM_BLOCK, last):  # one block's words, ascending
-        acc = _nd_add(acc, src[i])
+        acc = _nd_add(acc, src[unsafe_offset=i])
     return acc

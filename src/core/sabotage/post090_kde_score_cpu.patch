@@ -5,7 +5,7 @@ diff --git a/dbscan/density_host_impl.mojo b/dbscan/density_host_impl.mojo
      if want_total:
          var scores = List[Float32](capacity=n_query)
          for i in range(n_query):
-             scores.append(op[i])
+             scores.append(op[unsafe_offset=i])
 -        return Float64(host_sum_f32_fixed(scores, n_query))
 +        return -Float64(host_sum_f32_fixed(scores, n_query))
      return 0.0

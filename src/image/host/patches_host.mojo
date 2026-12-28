@@ -39,7 +39,7 @@ def patches_extract_host(src: Int, p: PatchPlan, dst: Int):
             var start = patch_start_drawn(q, p.per_image, p.h, p.w, p.c, p.ph, p.pw, low, high) if p.drawn else (
                 patch_start_all(q, p.per_image, p.h, p.w, p.c, p.pw))
             for r in range(p.ph):  # the patch's rows
-                unsafe_memcpy(dest=y + q * words + r * run, src=x + start + r * step, count=run)
+                unsafe_memcpy(dest=y.unsafe_offset(q * words).unsafe_offset(r * run), src=x.unsafe_offset(start).unsafe_offset(r * step), count=run)
 
     host_parallelize(task, tasks)
 
@@ -54,7 +54,7 @@ def patches_reconstruct_host(src: Int, given: Int, h: Int, w: Int, c: Int, ph: I
 
     def task(u: Int) {imm x, imm y, imm given, imm h, imm w, imm c, imm ph, imm pw, imm n_out, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n_out)):  # this task's words
-            y[t] = patch_pixel(x, given, t, h, w, c, ph, pw)
+            y[unsafe_offset=t] = patch_pixel(x, given, t, h, w, c, ph, pw)
 
     host_parallelize(task, tasks)
 
@@ -74,14 +74,14 @@ def _number(g: GridPlan, r: ImgI32Ptr, s: ImgI32Ptr) -> Tuple[Int, Int]:
         var a = Int32(0)
         var b = Int32(0)
         for v in range(u * chunk, min((u + 1) * chunk, whole)):  # this task's voxels
-            r[v] = a
-            s[v] = b
+            r[unsafe_offset=v] = a
+            s[unsafe_offset=v] = b
             var entries = grid_row_count(mask, v, g.nx, g.ny, g.nz)
             if entries > 0:
                 a += 1
                 b += entries
-        t[2 * u] = a
-        t[2 * u + 1] = b
+        t[unsafe_offset=2 * u] = a
+        t[unsafe_offset=2 * u + 1] = b
 
     host_parallelize(count, tasks)
     var side = Int32(0)
@@ -93,15 +93,15 @@ def _number(g: GridPlan, r: ImgI32Ptr, s: ImgI32Ptr) -> Tuple[Int, Int]:
         totals[2 * u + 1] = entries
         side += a
         entries += b
-    r[whole] = side
-    s[whole] = entries
+    r[unsafe_offset=whole] = side
+    s[unsafe_offset=whole] = entries
 
     def place(u: Int) {imm whole, imm chunk, imm r, imm s, imm t}:
-        var a = t[2 * u]
-        var b = t[2 * u + 1]
+        var a = t[unsafe_offset=2 * u]
+        var b = t[unsafe_offset=2 * u + 1]
         for v in range(u * chunk, min((u + 1) * chunk, whole)):  # this task's voxels
-            r[v] += a
-            s[v] += b
+            r[unsafe_offset=v] += a
+            s[unsafe_offset=v] += b
 
     host_parallelize(place, tasks)
     _ = len(totals)  # read and written through `t` above
@@ -135,7 +135,7 @@ def grid_graph_host(g: GridPlan, mut result: FnResult) raises:
 
         def clear(u: Int) {imm values, imm side, imm share}:
             for k in range(u * share * side, min((u + 1) * share, side) * side):  # this task's cells
-                values[k] = Float32(0)
+                values[unsafe_offset=k] = Float32(0)
 
         host_parallelize(clear, rows)
     var tasks = host_predict_task_count_work(whole + 1, (whole + 1) * 8)

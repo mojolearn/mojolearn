@@ -44,19 +44,19 @@ def _fs_barrier():
 
 
 @always_inline
-def _fs_block_min(red: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+def _fs_block_min(red: Pointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
                   mine: UInt64) -> UInt64:
     """The block's minimum key (every thread gets it): an exact minimum, so any tree order gives the same word."""
     var tid = Int(thread_idx.x)
-    red[tid] = mine
+    red[unsafe_offset=tid] = mine
     _fs_barrier()
     var off = FS_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = min(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = min(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         _fs_barrier()
         off //= 2
-    var r = red[0]
+    var r = red[unsafe_offset=0]
     _fs_barrier()
     return r
 
@@ -98,7 +98,7 @@ def fs_online_kernel(
         var alpha = fs_sched(a0, a1, s, total)
         var thr = fs_sched(r0, r1, s, total)
         for j in range(t, M, FS_TPB):
-            fs_online_update(x, i, codes, j, D, fs_hood(nhbr[near * M + j], thr, g), alpha)
+            fs_online_update(x, i, codes, j, D, fs_hood(nhbr[unsafe_offset=near * M + j], thr, g), alpha)
 
 
 def fs_assign_kernel(
@@ -152,59 +152,59 @@ def fs_pca_kernel(cov: FPtr, mean: FPtr, d: Int32, xdim: Int32, ydim: Int32, wor
     var t = Int(thread_idx.x)
     var D = Int(d)
     var a = work
-    var v = work + D * D
-    var y = v + D
-    var v1 = y + D
-    var v2 = v1 + D
-    var sc = v2 + D
+    var v = work.unsafe_offset(D * D)
+    var y = v.unsafe_offset(D)
+    var v1 = y.unsafe_offset(D)
+    var v2 = v1.unsafe_offset(D)
+    var sc = v2.unsafe_offset(D)
     for q in range(t, D * D, FS_TPB):
-        a[q] = cov[q]
+        a[unsafe_offset=q] = cov[unsafe_offset=q]
     _fs_barrier()
     for axis in range(2):
         if t == 0:
             var r0 = fs_max_diag(a, D)
             for q in range(D):
-                v[q] = Float32(1) if q == r0 else Float32(0)
+                v[unsafe_offset=q] = Float32(1) if q == r0 else Float32(0)
         _fs_barrier()
         for _ in range(FS_PCA_ITERS):
             for r in range(t, D, FS_TPB):
                 fs_matvec_row(a, D, v, y, r)
             _fs_barrier()
             if t == 0:
-                sc[0] = ftz(identical_sqrt(fs_dot(y, y, D)))
+                sc[unsafe_offset=0] = ftz(identical_sqrt(fs_dot(y, y, D)))
             _fs_barrier()
-            var nrm = sc[0]
+            var nrm = sc[unsafe_offset=0]
             if nrm > Float32(0):
                 for r in range(t, D, FS_TPB):
                     fs_normalize_cell(y, nrm, v, r)
             _fs_barrier()
         if t == 0:
             var si = fs_sign_index(v, D)
-            var flip = v[si] < Float32(0)
+            var flip = v[unsafe_offset=si] < Float32(0)
             for q in range(D):
                 if flip:
-                    v[q] = -v[q]
+                    v[unsafe_offset=q] = -v[unsafe_offset=q]
             for r in range(D):
                 fs_matvec_row(a, D, v, y, r)
             var lam = fs_dot(v, y, D)
-            sc[1 + axis] = lam if lam > Float32(0) else Float32(0)
+            sc[unsafe_offset=1 + axis] = lam if lam > Float32(0) else Float32(0)
             # Store through a branch, never a pointer select: `v1 if axis == 0 else v2` compiled on Metal to a
             # pointer whose accesses miss (autograd/ops.mojo _ld_right), so the Apple GPU alone placed the SOM grid
             # from stale axes (x-cluster-som pcodes / plabels; lane diverge-metal-1). The same words everywhere.
             if axis == 0:
                 for q in range(D):
-                    v1[q] = v[q]
+                    v1[unsafe_offset=q] = v[unsafe_offset=q]
             else:
                 for q in range(D):
-                    v2[q] = v[q]
+                    v2[unsafe_offset=q] = v[unsafe_offset=q]
         _fs_barrier()
         if axis == 0:
-            var lam1 = sc[1]
+            var lam1 = sc[unsafe_offset=1]
             for q in range(t, D * D, FS_TPB):
                 fs_deflate_cell(a, D, lam1, v1, q)
             _fs_barrier()
-    var s1 = ftz(identical_sqrt(sc[1]))
-    var s2 = ftz(identical_sqrt(sc[2]))
+    var s1 = ftz(identical_sqrt(sc[unsafe_offset=1]))
+    var s2 = ftz(identical_sqrt(sc[unsafe_offset=2]))
     var X = Int(xdim)
     var Y = Int(ydim)
     for q in range(t, X * Y * D, FS_TPB):
@@ -222,29 +222,29 @@ def fs_mst_kernel(codes: FPtr, m: Int32, d: Int32, parent: IPtr, order: IPtr, ke
     var D = Int(d)
     var inf = Float32.MAX * Float32(2)
     for v in range(t, M, FS_TPB):
-        key[v] = Float32(0) if v == 0 else inf
-        parent[v] = Int32(-1)
-        intree[v] = 0
+        key[unsafe_offset=v] = Float32(0) if v == 0 else inf
+        parent[unsafe_offset=v] = Int32(-1)
+        intree[unsafe_offset=v] = 0
     _fs_barrier()
     for step in range(M):
         var mine = KEY_NONE
         for v in range(t, M, FS_TPB):
-            if intree[v] == 0:
+            if intree[unsafe_offset=v] == 0:
                 var k = fs_mst_key_a(key, parent, v)
                 if k < mine:
                     mine = k
         var best_a = _fs_block_min(red, mine)
         var mine_b = KEY_NONE
         for v in range(t, M, FS_TPB):
-            if intree[v] == 0 and fs_mst_key_a(key, parent, v) == best_a:
+            if intree[unsafe_offset=v] == 0 and fs_mst_key_a(key, parent, v) == best_a:
                 var k = fs_mst_key_b(parent, v)
                 if k < mine_b:
                     mine_b = k
         var u = fs_key_index(_fs_block_min(red, mine_b))
         if t == 0:
-            order[step] = Int32(u)
+            order[unsafe_offset=step] = Int32(u)
         if u % FS_TPB == t:
-            intree[u] = 1
+            intree[unsafe_offset=u] = 1
         _fs_barrier()
         for v in range(t, M, FS_TPB):
             if v != u:
@@ -305,8 +305,8 @@ def fs_cc_merge_kernel[LINK: Int](dm: FPtr, ms: Int32, k: Int32, reps: Int32, la
         var pair = fs_key_index(best)
         var bi = pair // M
         var bj = pair - bi * M
-        var na = size[lb + bi]
-        var nb = size[lb + bj]
+        var na = size[unsafe_offset=lb + bi]
+        var nb = size[unsafe_offset=lb + bj]
         for q in range(t, M, FS_TPB):
             fs_cc_merge_update[LINK](dm, M, size, lb, base, bi, bj, na, nb, q)
         for q in range(t, M, FS_TPB):

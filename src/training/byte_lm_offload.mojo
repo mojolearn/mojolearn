@@ -54,10 +54,10 @@ def _download_range(ctx: DeviceContext, mut target: List[Float32], first: Int,
     if n < 1:
         return
     if n == len(source):
-        ctx.enqueue_copy(dst_ptr=target.unsafe_ptr()+first,src_buf=source)
+        ctx.enqueue_copy(dst_ptr=target.unsafe_ptr().unsafe_offset(first),src_buf=source)
     else:
         var view = source.create_sub_buffer[DType.float32](0,n)
-        ctx.enqueue_copy(dst_ptr=target.unsafe_ptr()+first,src_buf=view)
+        ctx.enqueue_copy(dst_ptr=target.unsafe_ptr().unsafe_offset(first),src_buf=view)
         _ = view^
     ctx.synchronize()
 
@@ -69,7 +69,7 @@ def _load_range(ctx: DeviceContext, mut target: DeviceBuffer[DType.float32],
     var n = len(target)
     if first < 0 or first + n > len(values):
         raise Error("byte offloaded replay: range outside the host state")
-    ctx.enqueue_copy(dst_buf=target,src_ptr=values.unsafe_ptr()+first)
+    ctx.enqueue_copy(dst_buf=target,src_ptr=values.unsafe_ptr().unsafe_offset(first))
     ctx.synchronize()
 
 

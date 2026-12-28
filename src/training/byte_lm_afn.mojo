@@ -60,6 +60,6 @@ def afn_upload_ids(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DType.int32],
         var vi = ids_dev.create_sub_buffer[DType.int32](b * length, length)
         var vt = targets_dev.create_sub_buffer[DType.int32](b * length, length)
         step_count_h2d()
-        ctx.enqueue_copy(dst_buf=vi, src_ptr=src + b * (length + 1))
+        ctx.enqueue_copy(dst_buf=vi, src_ptr=src.unsafe_offset(b * (length + 1)))
         step_count_h2d()
-        ctx.enqueue_copy(dst_buf=vt, src_ptr=src + b * (length + 1) + 1)
+        ctx.enqueue_copy(dst_buf=vt, src_ptr=src.unsafe_offset(b * (length + 1)).unsafe_offset(1))

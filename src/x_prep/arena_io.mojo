@@ -103,7 +103,7 @@ def upload_ranges(
             if src >= 0:
                 store.copy_into(ctx, src, df, lo, hi - lo)
             else:
-                ctx.enqueue_copy(dst_buf=df.create_sub_buffer[DType.float32](lo, hi - lo), src_ptr=host_f + lo)
+                ctx.enqueue_copy(dst_buf=df.create_sub_buffer[DType.float32](lo, hi - lo), src_ptr=host_f.unsafe_offset(lo))
         at = max(at, hi)
 
 
@@ -122,7 +122,7 @@ def download_ranges(
         var cn = Int(o.unsafe_load(OUT_INTS * k + 2))
         if cn >= 0:
             bounded = True
-            ctx.enqueue_copy(dst_ptr=host_f + cn, src_buf=df.create_sub_buffer[DType.float32](cn, 1))
+            ctx.enqueue_copy(dst_ptr=host_f.unsafe_offset(cn), src_buf=df.create_sub_buffer[DType.float32](cn, 1))
     if bounded:
         ctx.synchronize()
     for k in range(nouts):
@@ -135,7 +135,7 @@ def download_ranges(
             var c = Int(bitcast[DType.int32](host_f.unsafe_load(cn))) * Int(o.unsafe_load(OUT_INTS * k + 3))
             hi = lo + max(0, min(hi - lo, c))
         if hi > lo:
-            ctx.enqueue_copy(dst_ptr=host_f + lo, src_buf=df.create_sub_buffer[DType.float32](lo, hi - lo))
+            ctx.enqueue_copy(dst_ptr=host_f.unsafe_offset(lo), src_buf=df.create_sub_buffer[DType.float32](lo, hi - lo))
 
 
 def copy_out_ranges_to_store(

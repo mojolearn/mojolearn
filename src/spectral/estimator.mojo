@@ -876,7 +876,7 @@ def spectral_embedding_knn_host(
         ctx, dense_addr, row_addr, column_addr, value_addr, nnz, dense_addr == 0,
         n_samples, n_neighbors, d, status_addr,
     )
-    if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[0] != Int32(0):
+    if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != Int32(0):
         _ = d^
         return SPECTRAL_KNN_REFUSED
     _affinity_publish(ctx, d, n_samples, affinity_out)
@@ -964,7 +964,7 @@ def spectral_fit_predict_knn_host(
         ctx, dense_addr, row_addr, column_addr, value_addr, nnz, dense_addr == 0,
         n_samples, affinity_neighbors, d, status_addr,
     )
-    if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[0] != Int32(0):
+    if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != Int32(0):
         _ = d^
         return SPECTRAL_KNN_REFUSED
     _affinity_publish(ctx, d, n_samples, affinity_out)

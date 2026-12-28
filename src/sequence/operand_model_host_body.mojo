@@ -36,7 +36,7 @@ def operand_model_native_host[S: MLPStep & Defaultable & Deinitable, FORMAT: Int
         var request = NeuralModelRequest(op, aa, na, pp, np, ff, nf)
         var ex = HostExec()
         var value = operand_model_execute[S, FORMAT](ex, op, request)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

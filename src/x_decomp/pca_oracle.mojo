@@ -828,7 +828,7 @@ def host_tsvd_explained(
     )
     var xl = List[Float32](length=n_rows * n_features, fill=Float32(0.0))
     for i in range(n_rows * n_features):
-        xl[i] = x[i]
+        xl[i] = x[unsafe_offset=i]
     tsvd_explained_finish(
         host_column_variance(xt, n_rows, n_components),
         host_column_variance(xl, n_rows, n_features),

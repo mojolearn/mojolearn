@@ -158,11 +158,11 @@ def _text_scan(address: Int, n: Int, mut table: StrTable, mut total: Int) -> Int
     var flagged = -1
     for _ in range(n):  # native input marshaling: one scan over the packed values (boundaries are sequential)
         var start = len(table.points)
-        if flagged < 0 and ((Int(src[at]) == MEMBER_LABELS_TEXT_NA and src[at + 1] == 0)
-                            or Int(src[at]) == MEMBER_LABELS_TEXT_MIXED):
+        if flagged < 0 and ((Int(src[unsafe_offset=at]) == MEMBER_LABELS_TEXT_NA and src[unsafe_offset=at + 1] == 0)
+                            or Int(src[unsafe_offset=at]) == MEMBER_LABELS_TEXT_MIXED):
             flagged = at
-        while src[at] != 0:  # native input marshaling: the bytes of one value
-            table.points.append(UInt32(src[at]))
+        while src[unsafe_offset=at] != 0:  # native input marshaling: the bytes of one value
+            table.points.append(UInt32(src[unsafe_offset=at]))
             at += 1
         at += 1  # the value's NUL
         table.starts.append(start)

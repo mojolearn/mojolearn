@@ -133,8 +133,8 @@ def umap_publish_curve(a: Float32, b: Float32, dst: UmapFitOut):
     if dst.ab == 0:
         return
     var p = _F32P(unsafe_from_address=dst.ab)
-    p[0] = a
-    p[1] = b
+    p[unsafe_offset=0] = a
+    p[unsafe_offset=1] = b
 
 
 def umap_publish_init_notice(n_fallback: Int, n_graph_components: Int, dst: UmapFitOut):
@@ -152,8 +152,8 @@ def umap_publish_init_notice(n_fallback: Int, n_graph_components: Int, dst: Umap
     if dst.ab == 0:
         return
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst.ab + 8)
-    p[0] = Int32(n_fallback)
-    p[1] = Int32(n_graph_components)
+    p[unsafe_offset=0] = Int32(n_fallback)
+    p[unsafe_offset=1] = Int32(n_graph_components)
 
 
 @always_inline

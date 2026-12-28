@@ -29,10 +29,10 @@ def _start[T: DType](x: HostF32Ptr, g: MutPointer[Scalar[T], MutAnyOrigin], site
 
     def task(u: Int) {imm x, imm g, imm site, imm n, imm tracked, imm none, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            var zero = x[t] == Float32(0)
-            g[t] = Scalar[T](0) if zero else none
+            var zero = x[unsafe_offset=t] == Float32(0)
+            g[unsafe_offset=t] = Scalar[T](0) if zero else none
             if tracked:
-                site[t] = Int32(t) if zero else Int32(-1)
+                site[unsafe_offset=t] = Int32(t) if zero else Int32(-1)
 
     host_parallelize(task, tasks)
 
@@ -50,7 +50,7 @@ def _envelope[T: DType, FROM: Bool, LAST: Bool](
 
     def task(u: Int) {imm src, imm dst, imm near, imm nearest, imm v, imm n, imm stride, imm lines, imm chunk}:
         for l in range(u * chunk, min((u + 1) * chunk, lines)):  # this task's lines
-            ndi_envelope_line[T, FROM, LAST](src, dst, near, nearest, v + 2 * u * n, v + (2 * u + 1) * n,
+            ndi_envelope_line[T, FROM, LAST](src, dst, near, nearest, v.unsafe_offset(2 * u * n), v.unsafe_offset((2 * u + 1) * n),
                                              mi_line_base(l, stride, n), stride, n)
 
     host_parallelize(task, tasks)
@@ -70,7 +70,7 @@ def _sampled[LAST: Bool](p: NdiDistance, a: Int, src: NdiU64Ptr, dst: NdiU64Ptr,
     def task(u: Int) {imm src, imm dst, imm near, imm nearest, imm v, imm n, imm stride, imm step, imm lines,
                       imm chunk}:
         for l in range(u * chunk, min((u + 1) * chunk, lines)):  # this task's lines
-            ndi_sampled_line[LAST](src, dst, near, nearest, v + u * n, mi_line_base(l, stride, n), stride, n, step)
+            ndi_sampled_line[LAST](src, dst, near, nearest, v.unsafe_offset(u * n), mi_line_base(l, stride, n), stride, n, step)
 
     host_parallelize(task, tasks)
     _ = len(scratch)
@@ -87,7 +87,7 @@ def _taxicab[FROM: Bool](p: NdiDistance, a: Int, src: ImgI32Ptr, dst: ImgI32Ptr,
 
     def task(u: Int) {imm src, imm dst, imm near, imm nearest, imm v, imm n, imm stride, imm lines, imm chunk}:
         for l in range(u * chunk, min((u + 1) * chunk, lines)):  # this task's lines
-            ndi_taxicab_line[FROM](src, dst, near, nearest, v + u * n, mi_line_base(l, stride, n), stride, n)
+            ndi_taxicab_line[FROM](src, dst, near, nearest, v.unsafe_offset(u * n), mi_line_base(l, stride, n), stride, n)
 
     host_parallelize(task, tasks)
     _ = len(scratch)
@@ -126,7 +126,7 @@ def _box(p: NdiDistance, distance: ImgI32Ptr, behind: ImgI32Ptr, site: ImgI32Ptr
 
     def pick(u: Int) {imm distance, imm behind, imm site, imm g, imm rank, imm n, imm part}:
         for t in range(u * part, min((u + 1) * part, n)):  # this task's elements
-            site[t] = ndi_box_last(distance, behind, g, rank, t)
+            site[unsafe_offset=t] = ndi_box_last(distance, behind, g, rank, t)
 
     host_parallelize(pick, parts)
 
@@ -140,11 +140,11 @@ def _positions(p: NdiDistance, site: ImgI32Ptr):
     for a in range(len(p.dims)):  # driver-loop: over the array's axes
         var stride = p.strides[a]
         var d = p.dims[a]
-        var axis = where + a * n
+        var axis = where.unsafe_offset(a * n)
 
         def place(u: Int) {imm site, imm axis, imm stride, imm d, imm n, imm chunk}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-                axis[t] = ndi_distance_index(site[t], stride, d)
+                axis[unsafe_offset=t] = ndi_distance_index(site[unsafe_offset=t], stride, d)
 
         host_parallelize(place, tasks)
 
@@ -190,7 +190,7 @@ def _euclidean[T: DType](x: HostF32Ptr, p: NdiDistance):
 
         def root(u: Int) {imm g, imm roots, imm n, imm chunk}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-                roots[t] = ndi_distance_root(Int(g[t]))
+                roots[unsafe_offset=t] = ndi_distance_root(Int(g[unsafe_offset=t]))
 
         host_parallelize(root, tasks)
     if p.indices != 0:
@@ -233,7 +233,7 @@ def _spaced(x: HostF32Ptr, p: NdiDistance):
 
         def root(u: Int) {imm s, imm w, imm steps, imm roots, imm rank, imm n, imm chunk}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-                roots[t] = ndi_sampled_distance(Int(s[t]), w, steps, rank, t)
+                roots[unsafe_offset=t] = ndi_sampled_distance(Int(s[unsafe_offset=t]), w, steps, rank, t)
 
         host_parallelize(root, tasks)
         _ = len(words)
@@ -252,7 +252,7 @@ def _store(src: ImgI32Ptr, address: Int, n: Int):
 
     def task(u: Int) {imm src, imm dst, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            dst[t] = src[t]
+            dst[unsafe_offset=t] = src[unsafe_offset=t]
 
     host_parallelize(task, tasks)
 
@@ -310,15 +310,15 @@ def _chamfer(x: HostF32Ptr, p: NdiDistance):
     var via = -1
     if tracked:
         for t in range(n):  # native data loop (each element its own zero until a step finds one)
-            s[t] = Int32(t)
+            s[unsafe_offset=t] = Int32(t)
     for t in range(n):  # native data loop (the first raster pass: serial by nature, module note)
-        d[t] = ndi_chamfer_point(d[t], d, first, rank, p.count, t, via)
+        d[unsafe_offset=t] = ndi_chamfer_point(d[unsafe_offset=t], d, first, rank, p.count, t, via)
         if tracked and via >= 0:
-            s[t] = s[via]
+            s[unsafe_offset=t] = s[unsafe_offset=via]
     for t in range(n - 1, -1, -1):  # native data loop (the second raster pass)
-        d[t] = ndi_chamfer_point(d[t], d, second, rank, p.count, t, via)
+        d[unsafe_offset=t] = ndi_chamfer_point(d[unsafe_offset=t], d, second, rank, p.count, t, via)
         if tracked and via >= 0:
-            s[t] = s[via]
+            s[unsafe_offset=t] = s[unsafe_offset=via]
     if p.distances != 0:
         _store(d, p.distances, n)
     if tracked:

@@ -65,15 +65,15 @@ def device_lend_record(address: Int, dtype: Int, dims: List[Int]) -> List[Int64]
 
 def _c_order(words: MutPointer[Int64, MutUntrackedOrigin], item: Int) -> Bool:
     """The record at `words` describes an array in C order (an empty one has no layout): its axes once."""
-    var rank = Int(words[2])
+    var rank = Int(words[unsafe_offset=2])
     for axis in range(rank):  # small-loop(the tensor's axes: at most 8)
-        if Int(words[6 + axis]) == 0:
+        if Int(words[unsafe_offset=6 + axis]) == 0:
             return True
     var step = item
     for axis in range(rank - 1, -1, -1):  # small-loop(the tensor's axes: at most 8)
-        if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) != step:
+        if Int(words[unsafe_offset=6 + axis]) > 1 and Int(words[unsafe_offset=14 + axis]) != step:
             return False
-        step *= Int(words[6 + axis])
+        step *= Int(words[unsafe_offset=6 + axis])
     return True
 
 
@@ -84,11 +84,11 @@ def device_array_served(record: Int, item: Int, written: Bool) -> Bool:
     comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_VENDOR == VENDOR_METAL:
         return False
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)
-    if Int(words[3]) != MEMBER_ROUTE_VENDOR or Int(words[4]) != 0:
+    if Int(words[unsafe_offset=3]) != MEMBER_ROUTE_VENDOR or Int(words[unsafe_offset=4]) != 0:
         return False
-    if written and (Int(words[5]) & _READ_ONLY) != 0:
+    if written and (Int(words[unsafe_offset=5]) & _READ_ONLY) != 0:
         return False
-    return Int(words[0]) != 0 and _c_order(words, item)
+    return Int(words[unsafe_offset=0]) != 0 and _c_order(words, item)
 
 
 def device_array_layout(what: String, record: Int, item: Int) raises:
@@ -102,7 +102,7 @@ def device_array_layout(what: String, record: Int, item: Int) raises:
 
 def device_array_written(what: String, record: Int, item: Int) raises:
     """`device_array_layout`, and the array may be written: one its producer marked read-only is refused in words."""
-    if (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)[5]) & _READ_ONLY) != 0:
+    if (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)[unsafe_offset=5]) & _READ_ONLY) != 0:
         raise Error("ValueError: " + what + " is written in place and is a DLPack tensor its producer marked "
             + "read-only: give a writable array")
     device_array_layout(what, record, item)

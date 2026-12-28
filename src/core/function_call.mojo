@@ -963,7 +963,7 @@ struct FunctionView(ImplicitlyCopyable, Movable):
         var rows = 1
         var cols = 0
         for axis in range(rank):  # small-loop(one array's axes: at most 8, once per array per call)
-            var n = Int(extents[axis])
+            var n = Int(extents[unsafe_offset=axis])
             if n < 0:
                 raise Error("ValueError: mojolearn core C API: an array's extent " + String(axis) + " is " + String(n))
             if axis == 0:
@@ -996,7 +996,7 @@ struct FunctionView(ImplicitlyCopyable, Movable):
     def extent(self, axis: Int) -> Int:
         """Axis `axis`'s extent (0 .. rank - 1): rows / cols for rank 0-2, the caller's shape word past them."""
         if self.rank > 2:
-            return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=self.shape_at)[axis])
+            return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=self.shape_at)[unsafe_offset=axis])
         return self.rows if axis == 0 else self.cols
 
 
@@ -1571,7 +1571,7 @@ def _text_arrays_valid(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             if limit >= 0 and off >= limit:
                 break  # (the buffer's bytes end here: the entry refuses a short buffer in its own words)
             var start = off
-            while (limit < 0 or off < limit) and p[off] != 0:  # small-loop(one value's bytes)
+            while (limit < 0 or off < limit) and p[unsafe_offset=off] != 0:  # small-loop(one value's bytes)
                 off += 1
             if text_utf8_first_invalid(v.data + start, off - start) >= 0:
                 raise Error("ValueError: " + lay.name + "(): " + lay.arrays[i].name + " value " + String(k)
@@ -1719,8 +1719,8 @@ def _bind_sparse(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPla
     var cols = v.cols
     if v.data != 0:
         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=v.data)
-        rows = Int(w[1])
-        cols = Int(w[2])
+        rows = Int(w[unsafe_offset=1])
+        cols = Int(w[unsafe_offset=2])
         if rows != v.rows or cols != v.cols:
             raise Error("ValueError: mojolearn core C API: the sparse " + spec.name + " descriptor is " + String(rows)
                 + " x " + String(cols) + " but the call says " + String(v.rows) + " x " + String(v.cols))
@@ -2046,9 +2046,9 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
         if bad >= 0:
             # (2026-12-16) the item by its ordinal and its value (was "its element <place + base>", the PLACE printed
             # where a reader looks for the value: R's genes = 0 read "its element 1 is below 1")
-            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.address[i])[bad])
+            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.address[i])[unsafe_offset=bad])
                          if code == MEMBER_I64
-                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.address[i])[bad]))
+                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.address[i])[unsafe_offset=bad]))
             raise Error("ValueError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
                 + String(base) + " in this language; item number " + String(bad + 1) + " of " + lay.arrays[i].name
                 + " is " + String(value) + ", below " + String(base)
@@ -2742,8 +2742,8 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
                 var bytes = values[k].texts[t].as_bytes()
                 var length = len(bytes)
                 if length > 0:
-                    unsafe_memcpy(dest=dst + at, src=bytes.unsafe_ptr(), count=length)
-                dst[at + length] = UInt8(0)
+                    unsafe_memcpy(dest=dst.unsafe_offset(at), src=bytes.unsafe_ptr(), count=length)
+                dst[unsafe_offset=at + length] = UInt8(0)
                 at += length + 1
             n = len(values[k].texts)
         else:
@@ -3160,9 +3160,9 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
                     "reads host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get())")))
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
         if (arrays[i].dtype & DEVICE_ARRAY_OWN) == 0:
-            device_array_check(what, Int(words[3]), Int(words[4]))
+            device_array_check(what, Int(words[unsafe_offset=3]), Int(words[unsafe_offset=4]))
         ref spec = plan.layout.arrays[owner]
-        var code = Int(words[1])
+        var code = Int(words[unsafe_offset=1])
         var taken = _mask_of(spec.cast) if spec.cast >= 0 else spec.dtypes
         if spec.device_read != 0:
             taken = spec.device_read
@@ -3179,8 +3179,8 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
         else:
             device_array_written(what, arrays[i].data, _cast_item_bytes(code))
         # (an empty tensor's NULL address: the record's own, never read, so the tensor stays "given" to the entry)
-        var address = Int(words[0]) if Int(words[0]) != 0 else arrays[i].data
-        views.append(FunctionView.ranked(address, Int(words[2]), arrays[i].data + 6 * 8,
+        var address = Int(words[unsafe_offset=0]) if Int(words[unsafe_offset=0]) != 0 else arrays[i].data
+        views.append(FunctionView.ranked(address, Int(words[unsafe_offset=2]), arrays[i].data + 6 * 8,
                                          code | _FUNCTION_LAYOUT_DEVICE))
     return views^
 
@@ -3312,18 +3312,18 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
             # caller's memory once after the call succeeds (`_function_call_described`). A dtype the admission
             # CONVERTED (float16, bool, R's integers holding NA) cannot be written back as it was read: refused in the
             # array's own dtype words (as `_admit_view` refuses a dense one). One Bool for every other described array
-            if (a.dtype & 255) != Int(words[1]):
+            if (a.dtype & 255) != Int(words[unsafe_offset=1]):
                 ref spec_w = plan.layout.arrays[named_at]
                 if spec_w.dtype_text.byte_length() == 0:
                     # audit w682d: the generic _DTYPE_TEXT says "int32 and int64 arrays are" accepted, wrong words for
                     # an R integer holding NA (converted to float64) given to clip_grad_norm_'s grads: these name the
                     # conversion that stops the write-back. Refusal path only
                     raise Error("TypeError: " + plan.layout.name + "(): " + spec_w.name + " is written in place, and "
-                        + "its elements (" + _dtype_name(Int(words[1])) + (String(", holding NA") if (
-                        Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0 else String("")) + ") would be converted to "
+                        + "its elements (" + _dtype_name(Int(words[unsafe_offset=1])) + (String(", holding NA") if (
+                        Int(words[unsafe_offset=4]) & ADMIT_STRIDED_INT_NA) != 0 else String("")) + ") would be converted to "
                         + "another type, which cannot be written back: give it as float32 or float64 (R: as.double)")
                 raise Error(_fill(spec_w.dtype_text, plan.layout.name, spec_w.name)
-                    .replace("{dtype}", String(Int(words[1]))).replace("{dtype_name}", _dtype_name(Int(words[1]))))
+                    .replace("{dtype}", String(Int(words[unsafe_offset=1]))).replace("{dtype_name}", _dtype_name(Int(words[unsafe_offset=1]))))
             back.append(a.address)
             back.append(desc)
         held.append(one^)
@@ -3334,12 +3334,12 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
         else:
             var extents = List[Int64](capacity=a.rank)
             for axis in range(a.rank):  # small-loop(one array's axes)
-                extents.append(words[6 + axis])
+                extents.append(words[unsafe_offset=6 + axis])
             view = FunctionView.ranked(a.address, a.rank, Int(extents.unsafe_ptr()), a.dtype)
             shapes.append(extents^)
         var code = a.dtype & 255
         if code == _FUNCTION_DTYPE_DATETIME_CODE or code == _FUNCTION_DTYPE_TIMEDELTA_CODE:
-            view.unit = function_unit_word(Int(words[3]), Int(words[5]))  # lane w8-core: its ticks' unit, kept
+            view.unit = function_unit_word(Int(words[unsafe_offset=3]), Int(words[unsafe_offset=5]))  # lane w8-core: its ticks' unit, kept
         out[i] = view
     if len(back) > 0:
         _written_alias_refusal(plan, array_keys, arrays, back)  # audit w682d: one length test for every other call
@@ -3454,8 +3454,8 @@ def function_strided_shapes(arrays: List[FunctionView]) raises -> List[FunctionV
         if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) == 0 or arrays[i].data == 0:
             continue
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
-        var rank = Int(words[2])
-        out[i] = FunctionView.ranked(arrays[i].data, rank, arrays[i].data + 6 * 8, Int(words[1]))
+        var rank = Int(words[unsafe_offset=2])
+        out[i] = FunctionView.ranked(arrays[i].data, rank, arrays[i].data + 6 * 8, Int(words[unsafe_offset=1]))
     return out^
 
 
@@ -3984,7 +3984,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         # call's own packed words, so an in-process caller needs no sizing pass first (mojo_api/functions.mojo)
         var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
         for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
-            bits[k] = UInt8(1) if function_output_active(plan, plan.visible[k], packed.words) else UInt8(0)
+            bits[unsafe_offset=k] = UInt8(1) if function_output_active(plan, plan.visible[k], packed.words) else UInt8(0)
     # (lane w930, w905a need 2: the one test of `held.lent` stands before the pass, which then makes no host buffer for
     # an output a lent call's entry answers on the device; a CPU library is lent no device array and compiles one form)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -4161,7 +4161,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
             ref ov = lay.outputs[plan.visible[k]]
             if ov.none_when_word and word == ov.none_value:
-                bits[k] = UInt8(0)
+                bits[unsafe_offset=k] = UInt8(0)
     if present != 0 and lay.has_entry_omit and lay.entry_result:
         # lane owed-py (schema "entry_omits"): an output the entry writes for some calls only is absent in the presence
         # bytes when the entry's RESULT (its result word; 0: none kept) holds no field of its name. Only a function
@@ -4169,7 +4169,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
         for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
             ref ov = lay.outputs[plan.visible[k]]
-            if not ov.entry_may_omit or bits[k] == UInt8(0):
+            if not ov.entry_may_omit or bits[unsafe_offset=k] == UInt8(0):
                 continue
             var found = False
             if word != 0:
@@ -4181,7 +4181,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     if minted_by[].arrays[q].name == ov.name or minted_by[].arrays[q].name.startswith(under):
                         found = True
             if not found:
-                bits[k] = UInt8(0)
+                bits[unsafe_offset=k] = UInt8(0)
     # 6. the outputs
     var kept = List[ResultArray]()
     var notice_texts = List[String]()
@@ -4216,7 +4216,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # a scalar that does not exist in this call keeps its place in `values` (static order), as NaN
                 if to_values:
                     var absent = nan[DType.float64]()
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = absent
+                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[unsafe_offset=scalar] = absent
                 scalar += 1
                 continue
             var value: Float64
@@ -4241,7 +4241,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     raw_dtype = MEMBER_BOOL
                 kept.append(ResultArray(o.name.copy(), raw_dtype, 0, 1, 0, bytes^))
             if to_values:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = value
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[unsafe_offset=scalar] = value
             scalar += 1
             continue
         if not active:
@@ -4445,7 +4445,7 @@ def _given_marks(lay: FunctionLayout, keys: List[String], values: List[SchemaVal
         var at = _field_at(fields, o.name)
         if at < 0 or fields[at].dtype != MEMBER_I64 or fields[at].count() < 1:
             continue
-        var handle = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[0]
+        var handle = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[unsafe_offset=0]
         for k in range(len(keys)):  # small-loop(the call's named values)
             if keys[k] != o.given_param or values[k].kind != SCHEMA_VALUE_ESTIMATOR:
                 continue
@@ -4496,13 +4496,13 @@ def _ints_of(field: ResultArray) raises -> List[Int]:
     var at = Int(field.data.unsafe_ptr())
     for i in range(n):  # small-loop(the cut's items: one size each)
         if field.dtype == MEMBER_I64:
-            out.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+            out.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
         elif field.dtype == MEMBER_I32:
-            out.append(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+            out.append(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
         elif field.dtype == MEMBER_F64:
-            out.append(Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+            out.append(Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
         elif field.dtype == MEMBER_F32:
-            out.append(Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+            out.append(Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]))
         else:
             raise Error("RuntimeError: mojolearn core: the sizes field " + field.name + " is not numeric")
     return out^
@@ -4621,15 +4621,15 @@ def _element_f64(field: ResultArray, i: Int) raises -> Float64:
     """Element `i` of a numeric field as float64 (the six numeric dtypes a function output holds)."""
     var at = Int(field.data.unsafe_ptr())
     if field.dtype == MEMBER_F64:
-        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
+        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i]
     if field.dtype == MEMBER_F32:
-        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
     if field.dtype == MEMBER_I64:
-        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
     if field.dtype == MEMBER_I32:
-        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
     if field.dtype == MEMBER_U8 or field.dtype == MEMBER_BOOL:
-        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
     raise Error("RuntimeError: mojolearn core: the output " + field.name + " (dtype " + String(field.dtype)
         + ") is not a field of numbers")
 

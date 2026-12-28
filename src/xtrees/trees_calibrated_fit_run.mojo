@@ -378,9 +378,9 @@ def cal_cv_check(codes: Int, n: Int, k: Int, n_folds: Int, loo: Bool) raises:
             var begin = t * chunk
             var end = min(begin + chunk, n)
             for i in range(begin, end):
-                var c = Int(y[i])
+                var c = Int(y[unsafe_offset=i])
                 if c >= 0 and c < k:
-                    dst[c] += 1
+                    dst[unsafe_offset=c] += 1
 
         host_parallelize(_count, max(tasks, 1))
         var short = False
@@ -591,8 +591,8 @@ def cal_calibrators_run(glue: EntryRef, scores: Int, n: Int, c: Int, codes: Int,
 def _cal_row(draw: Int, i: Int, wide: Bool) -> Int:
     """Row `i` of a fold's draw (int32 or int64 numbers at `draw`)."""
     if wide:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=draw)[i])
-    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw)[i])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=draw)[unsafe_offset=i])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw)[unsafe_offset=i])
 
 
 def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
@@ -617,7 +617,7 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
     var codes = plan.draw_codes
     var seen = List[UInt8](length=folds * k, fill=UInt8(0))
     var seen_at = Int(seen.unsafe_ptr())
-    var run_at = Int(UnsafePointer(to=run))
+    var run_at = Int(Pointer(to=run))
 
     def _mark(f: Int) {imm seen_at, imm run_at, imm codes, imm k, imm n, imm wide}:
         var r = MutPointer[MemberSetRun, MutUntrackedOrigin](unsafe_from_address=run_at)
@@ -627,9 +627,9 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
         var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
         var marks = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=seen_at + f * k)
         for i in range(rows):
-            var c = Int(y[_cal_row(draw, i, wide) if count > 0 else i])
+            var c = Int(y[unsafe_offset=_cal_row(draw, i, wide) if count > 0 else i])
             if c >= 0 and c < k:
-                marks[c] = UInt8(1)
+                marks[unsafe_offset=c] = UInt8(1)
 
     host_parallelize(_mark, folds, 4 * folds * n)
     # ensemble code -> fold code, per re-coded fold (k words each)
@@ -677,9 +677,9 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
 
         def _recode(i: Int) {imm recoded_at, imm targets_at, imm maps_at, imm run_at, imm codes, imm k, imm n,
                              imm wide}:
-            var f = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=recoded_at)[i]
+            var f = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=recoded_at)[unsafe_offset=i]
             var dst = MutPointer[Int32, MutUntrackedOrigin](
-                unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[i])
+                unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[unsafe_offset=i])
             var r = MutPointer[MemberSetRun, MutUntrackedOrigin](unsafe_from_address=run_at)
             var draw = r[].picks[4 * f]
             var count = r[].picks[4 * f + 1]
@@ -688,7 +688,7 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
             var to = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=maps_at + 4 * f * k)
             for j in range(rows):
                 var row = _cal_row(draw, j, wide) if count > 0 else j
-                dst[row] = to[Int(y[row])]
+                dst[unsafe_offset=row] = to[unsafe_offset=Int(y[unsafe_offset=row])]
 
         host_parallelize(_recode, len(recoded), 4 * len(recoded) * n)
     # The unit over every row (ensemble=False) with a marker: every code but the marker's.
@@ -768,7 +768,7 @@ def _cal_fold_scores(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan, f:
     var cols = place.cols
     var dtype = place.dtype
     var keep = List[List[Float32]]()
-    var member = VoteMember(Int(run.plans.unsafe_ptr() + f), run.states[f], plan.operation, cols, dtype, 0, 1.0)
+    var member = VoteMember(Int(run.plans.unsafe_ptr().unsafe_offset(f)), run.states[f], plan.operation, cols, dtype, 0, 1.0)
     var blk = member_f32_block(member, rows, keep)
     # ONE BODY with the public door's predict placement (lane ENS2, wave 6): the block has the fold's nte test
     # rows (`member_f32_block` over `rows`), so the source row count is nte; the fit's iota (made once per fit,
@@ -822,7 +822,7 @@ def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: I
         for r in range(n):  # native input marshaling: one fill pass over one fold's unplaced columns
             for c in range(k):
                 if mark[c]:
-                    words[r * k + c] = place.fill
+                    words[unsafe_offset=r * k + c] = place.fill
     _ = len(place.place)  # read through the op above
 
 

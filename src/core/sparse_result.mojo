@@ -73,8 +73,8 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data), count=nnz * 4)
     var shape = List[UInt8](length=16, fill=UInt8(0))
     var sp = _I64P(unsafe_from_address=Int(shape.unsafe_ptr()))
-    sp[0] = Int64(rows)
-    sp[1] = Int64(cols)
+    sp[unsafe_offset=0] = Int64(rows)
+    sp[unsafe_offset=1] = Int64(cols)
     _ = len(shape)  # written through `sp` above
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
     result[].append(ResultArray(String("data"), MEMBER_F32, 1, nnz, 0, values^))
@@ -170,7 +170,7 @@ def _bytes_of[D: DType](words: List[Scalar[D]]) -> List[UInt8]:
     var count = len(words) * size_of[Scalar[D]]()
     var bytes = List[UInt8](unsafe_uninit_length=count)
     if count > 0:
-        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=words.unsafe_ptr().bitcast[UInt8](), count=count)
+        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=words.unsafe_ptr().unsafe_bitcast[UInt8](), count=count)
     return bytes^
 
 

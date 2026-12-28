@@ -137,9 +137,9 @@ def native_zip_directory(raw: ArchiveSpan) raises -> NativeZipDirectory:
         var latest = -1
         for i in range(unit * chunk, min(candidates, (unit + 1) * chunk)):
             var at = tail_start + i
-            if src[at] == 0x50 and src[at + 1] == 0x4B and src[at + 2] == 0x05 and src[at + 3] == 0x06:
+            if src[unsafe_offset=at] == 0x50 and src[unsafe_offset=at + 1] == 0x4B and src[unsafe_offset=at + 2] == 0x05 and src[unsafe_offset=at + 3] == 0x06:
                 latest = at
-        mp[unit] = latest
+        mp[unsafe_offset=unit] = latest
     host_parallelize(find_end, tasks)
     for value in matches:
         location = max(location, value)
@@ -196,9 +196,9 @@ def native_zip_directory(raw: ArchiveSpan) raises -> NativeZipDirectory:
     var failures = errors.unsafe_ptr()
     def parse(unit: Int) {imm central, imm concat, imm library, imm op, imm ep, imm failures}:
         try:
-            ep[unit] = native_zip_entry(central, op[unit], concat, library)
+            ep[unsafe_offset=unit] = native_zip_entry(central, op[unsafe_offset=unit], concat, library)
         except problem:
-            failures[unit] = String(problem)
+            failures[unsafe_offset=unit] = String(problem)
     host_parallelize(parse, count)
     for error in errors:
         if error.byte_length():

@@ -111,14 +111,14 @@ def xd_store_take_rows(src_id: Int, row_words: Int, idx_addr: Int, n_idx: Int) r
     var d_status = ctx.enqueue_create_buffer[DType.int32](2)
     enqueue_fill(ctx, d_status, Int32(0))
     ctx.enqueue_function[_store_take_kernel](
-        src.unsafe_ptr().bitcast[UInt32](), Int64(n_src), Int64(row_words),
-        d_idx.unsafe_ptr(), Int64(n_idx), out.unsafe_ptr().bitcast[UInt32](), d_status.unsafe_ptr(),
+        src.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n_src), Int64(row_words),
+        d_idx.unsafe_ptr(), Int64(n_idx), out.unsafe_ptr().unsafe_bitcast[UInt32](), d_status.unsafe_ptr(),
         grid_dim=_store_grid(total), block_dim=STORE_TPB,
     )
     var h = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_status)
     ctx.synchronize()
-    var bad = Int(h.unsafe_ptr()[0])
+    var bad = Int(h.unsafe_ptr()[unsafe_offset=0])
     _ = h^
     _ = d_idx^
     _ = d_status^
@@ -175,7 +175,7 @@ def _x_decomp_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         xp_validate_call(operation, na, np, nf, result)
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = _xd_store_op(operation, a, p)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = _xd_store_op(operation, a, p)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -57,7 +57,7 @@ def apply_ssm_m3[OP: Int](cell: Int, a: Args):
         # p2 holds the three coefficient-term planes, each M * H * P
         var w = _q(a.p2)
         var n3 = a.i0 * a.i1 * a.i2 * a.i3
-        m3t_bwd_cell(cell, _q(a.p0), _q(a.p1), w, w + n3, w + 2 * n3, _q(a.p3), _q(a.p4), _q(a.p5), _q(a.p6),
+        m3t_bwd_cell(cell, _q(a.p0), _q(a.p1), w, w.unsafe_offset(n3), w.unsafe_offset(2 * n3), _q(a.p3), _q(a.p4), _q(a.p5), _q(a.p6),
                      _q(a.p7), _q(a.p8), _q(a.p9), _q(a.p10), a.i0, a.i1, a.i2, a.i3, a.i4)
     elif OP == OP_SSM_M3_DQ:
         m3t_dq_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), a.i0, a.i2, a.i3, a.i4)
@@ -67,7 +67,7 @@ def apply_ssm_m3[OP: Int](cell: Int, a: Args):
     elif OP == OP_SSM_M3_COEF:
         var w = _q(a.p3)
         var n3 = a.i0 * a.i2 * a.i3
-        m3t_coef_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), w, w + n3, w + 2 * n3, _q(a.p4), _q(a.p5), _q(a.p6),
+        m3t_coef_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), w, w.unsafe_offset(n3), w.unsafe_offset(2 * n3), _q(a.p4), _q(a.p5), _q(a.p6),
                       a.i0, a.i2, a.i3)
     elif OP == OP_SSM_M3_DV:
         m3t_dv_cell(cell, _q(a.p0), _q(a.p1), _q(a.p2), _q(a.p3), a.i0, a.i2, a.i3)

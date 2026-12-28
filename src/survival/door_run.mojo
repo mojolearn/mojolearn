@@ -43,7 +43,7 @@ def surv_km_at_width(kind: Int) -> Int:
 def surv_check_probabilities(p: F64P, n: Int) raises:
     """A percentile read's probabilities, each in [0, 1] (NaN refused)."""
     for j in range(n):  # small-loop(the caller's probabilities: an admission check)
-        if not (p[j] >= 0.0 and p[j] <= 1.0):
+        if not (p[unsafe_offset=j] >= 0.0 and p[unsafe_offset=j] <= 1.0):
             raise Error("ValueError: KaplanMeierFitter: p must be in [0, 1]")
 
 
@@ -59,7 +59,7 @@ def surv_join(a: Int, b: Int, na: Int, nb: Int) -> List[Float64]:
     if a != 0:
         unsafe_memcpy(dest=joined.unsafe_ptr(), src=F64P(unsafe_from_address=a), count=na)
     if b != 0:
-        unsafe_memcpy(dest=joined.unsafe_ptr() + na, src=F64P(unsafe_from_address=b), count=nb)
+        unsafe_memcpy(dest=joined.unsafe_ptr().unsafe_offset(na), src=F64P(unsafe_from_address=b), count=nb)
     return joined^
 
 

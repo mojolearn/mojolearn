@@ -67,8 +67,8 @@ def nc_uniform(prior: Int, count: Int) raises -> Bool:
     def check(worker: Int) {imm p, imm count, imm chunk, imm fp, imm target}:
         var end = min(count, (worker + 1) * chunk)
         for i in range(worker * chunk, end):
-            if not nc_close(p[i], target):
-                fp[worker] = 1
+            if not nc_close(p[unsafe_offset=i], target):
+                fp[unsafe_offset=worker] = 1
                 break
     host_parallelize(check, tasks)
     var result = True
@@ -86,7 +86,7 @@ def nc_narrow_priors(src: Int, dst: Int, count: Int) raises:
     var chunk = host_predict_chunk(count, tasks)
     def narrow(worker: Int) {imm source, imm target, imm count, imm chunk}:
         for i in range(worker * chunk, min(count, (worker + 1) * chunk)):
-            target[i] = Float32(source[i])
+            target[unsafe_offset=i] = Float32(source[unsafe_offset=i])
     host_parallelize(narrow, tasks)
 
 
@@ -105,8 +105,8 @@ def nc_normalize_priors(address: Int, count: Int) raises:
     var fp = flags.unsafe_ptr()
     def check(worker: Int) {imm p, imm count, imm chunk, imm fp}:
         for i in range(worker * chunk, min(count, (worker + 1) * chunk)):
-            if p[i] < 0:
-                fp[worker] = 1
+            if p[unsafe_offset=i] < 0:
+                fp[unsafe_offset=worker] = 1
                 break
     host_parallelize(check, tasks)
     for task in range(tasks):  # metadata: one refusal summary per worker
@@ -125,7 +125,7 @@ def nc_normalize_priors(address: Int, count: Int) raises:
         raise Error("ZeroDivisionError: float division by zero")
     def rescale(worker: Int) {imm p, imm count, imm chunk, imm value}:
         for i in range(worker * chunk, min(count, (worker + 1) * chunk)):
-            p[i] = p[i] / value
+            p[unsafe_offset=i] = p[unsafe_offset=i] / value
     host_parallelize(rescale, tasks)
 
 
@@ -143,8 +143,8 @@ def nc_class_offsets(counts: Int, count: Int) raises -> List[Int32]:
     def sum_block(worker: Int) {imm source, imm count, imm chunk, imm sp}:
         var total = Int64(0)
         for i in range(worker * chunk, min(count, (worker + 1) * chunk)):
-            total += source[i]
-        sp[worker] = total
+            total += source[unsafe_offset=i]
+        sp[unsafe_offset=worker] = total
     host_parallelize(sum_block, tasks)
     var offset = Int64(0)
     for task in range(tasks):  # metadata: prefix of worker totals
@@ -152,10 +152,10 @@ def nc_class_offsets(counts: Int, count: Int) raises -> List[Int32]:
         sums[task] = offset
         offset += total
     def write_block(worker: Int) {imm source, imm dst, imm count, imm chunk, imm sp}:
-        var total = sp[worker]
+        var total = sp[unsafe_offset=worker]
         for i in range(worker * chunk, min(count, (worker + 1) * chunk)):
-            total += source[i]
-            dst[i + 1] = Int32(total)
+            total += source[unsafe_offset=i]
+            dst[unsafe_offset=i + 1] = Int32(total)
     host_parallelize(write_block, tasks)
     _ = sums^
     return result^

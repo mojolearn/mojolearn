@@ -159,15 +159,15 @@ comptime _RESIDENT_THREADS = SharedSlot[_ResidentThreads, "MojolearnResidentThre
 comptime _Words = MutPointer[Int64, MutUntrackedOrigin]
 
 
-def _lock_word(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> _Words:
+def _lock_word(slot: Pointer[_ResidentThreads, MutUntrackedOrigin]) -> _Words:
     return _Words(unsafe_from_address=Int(slot[].lock.unsafe_ptr()))
 
 
-def _table_words(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> _Words:
+def _table_words(slot: Pointer[_ResidentThreads, MutUntrackedOrigin]) -> _Words:
     return _Words(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
 
 
-def _row_of(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin], scope: Int) -> Int:
+def _row_of(slot: Pointer[_ResidentThreads, MutUntrackedOrigin], scope: Int) -> Int:
     """The row of `scope`, or -1 (the lock held by the caller)."""
     for i in range(len(slot[].rows)):  # small-loop(the open caller-held scopes: one per thread that opened one)
         if slot[].rows[i].scope == scope:
@@ -175,11 +175,11 @@ def _row_of(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin], scope: In
     return -1
 
 
-def _thread_key(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> Int:
+def _thread_key(slot: Pointer[_ResidentThreads, MutUntrackedOrigin]) -> Int:
     """The threads' pthread key, created at the first open of the process (a racing creator that loses deletes its
     own key; core/device_work_lock.mojo `_guest_key`); -1 when none could be made."""
     var words = _table_words(slot)
-    var key = Atomic.load[ordering=Ordering.ACQUIRE](words + _KEY_AT)
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_KEY_AT))
     if key != 0:
         return Int(key - 1)
     var made = List[Int64](length=1, fill=Int64(0))
@@ -190,15 +190,15 @@ def _thread_key(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> In
     if Atomic.compare_exchange[
         success_ordering=Ordering.SEQUENTIAL,
         failure_ordering=Ordering.ACQUIRE,
-    ](words + _KEY_AT, expected, mine):
+    ](words.unsafe_offset(_KEY_AT), expected, mine):
         return Int(mine - 1)
     _ = external_call["pthread_key_delete", c_int](Int(mine - 1))
     return Int(expected - 1)
 
 
-def _thread_scope(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> Int:
+def _thread_scope(slot: Pointer[_ResidentThreads, MutUntrackedOrigin]) -> Int:
     """The calling thread's open scope (its key's value minus one), MEMBER_SCOPE_NONE without one."""
-    var key = Atomic.load[ordering=Ordering.ACQUIRE](_table_words(slot) + _KEY_AT)
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](_table_words(slot).unsafe_offset(_KEY_AT))
     if key == 0:
         return MEMBER_SCOPE_NONE
     var mark = external_call["pthread_getspecific", Int](Int(key - 1))
@@ -234,7 +234,7 @@ def resident_open(min_words: Int) raises -> Int:
     slot[].rows.append(_ScopeRow(scope, 1, min_words, Dict[Int, UInt64](), List[_Converted](), Dict[Int, Int](),
                                  Dict[Int, Int]()))
     shared_slot_unlock(word)
-    _ = Atomic[Int64].fetch_add(_table_words(slot) + _LIVE_AT, Int64(1))  # before the thread's mark is visible
+    _ = Atomic[Int64].fetch_add(_table_words(slot).unsafe_offset(_LIVE_AT), Int64(1))  # before the thread's mark is visible
     _ = external_call["pthread_setspecific", c_int](key, scope + 1)
     return scope
 
@@ -260,7 +260,7 @@ def resident_close(scope: Int) raises:
     _ = slot[].rows.pop(at)
     shared_slot_unlock(word)
     _ = external_call["pthread_setspecific", c_int](_thread_key(slot), 0)
-    _ = Atomic[Int64].fetch_add(_table_words(slot) + _LIVE_AT, Int64(-1))
+    _ = Atomic[Int64].fetch_add(_table_words(slot).unsafe_offset(_LIVE_AT), Int64(-1))
     var failure = String("")
     try:
         var closed = arena_scope_close(scope)
@@ -278,7 +278,7 @@ def resident_active() -> Int:
     raises."""
     try:
         var slot = _RESIDENT_THREADS.get_or_create_ptr()
-        if Atomic.load[ordering=Ordering.ACQUIRE](_table_words(slot) + _LIVE_AT) == 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](_table_words(slot).unsafe_offset(_LIVE_AT)) == 0:
             return MEMBER_SCOPE_NONE
         return _thread_scope(slot)
     except:
@@ -318,8 +318,8 @@ def resident_stamp(address: Int, words: Int) -> UInt64:
         var hi = min(lo + RESIDENT_STAMP_CHUNK, words)
         var h = UInt64(0x2545F4914F6CDD1D) ^ UInt64(c)
         for i in range(lo, hi):  # one chunk's words: this task's share of the stamp
-            h = _mix(h, UInt64(src[i]))
-        pp[c] = h
+            h = _mix(h, UInt64(src[unsafe_offset=i]))
+        pp[unsafe_offset=c] = h
 
     host_parallelize(one, chunks, words)
     var stamp = UInt64(words)
@@ -338,12 +338,12 @@ def resident_sample_stamp(address: Int, words: Int) -> UInt64:
     var h = _mix(UInt64(0x9E6C63D0676A9A99), UInt64(words))
     var edge = min(RESIDENT_EDGE, words)
     for i in range(edge):  # small-loop(the first RESIDENT_EDGE words)
-        h = _mix(h, UInt64(src[i]))
+        h = _mix(h, UInt64(src[unsafe_offset=i]))
     for i in range(words - edge, words):  # small-loop(the last RESIDENT_EDGE words)
-        h = _mix(h, UInt64(src[i]))
+        h = _mix(h, UInt64(src[unsafe_offset=i]))
     for k in range(RESIDENT_SAMPLES):  # small-loop(the fixed scattered samples)
         var at = Int((UInt64(k + 1) * UInt64(0x9E3779B97F4A7C15)) % UInt64(words))
-        h = _mix(h, UInt64(src[at]) ^ (UInt64(at) << UInt64(32)))
+        h = _mix(h, UInt64(src[unsafe_offset=at]) ^ (UInt64(at) << UInt64(32)))
     return h
 
 
@@ -730,7 +730,7 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
     var slots = List[Int]()
     var store = Optional[EntryRef]()
     for i in range(count):  # driver-loop: over the program's buffer inputs (a handful)
-        if sizes[i] < max(floor, 1) or addresses[i] == 0:
+        if sizes[unsafe_offset=i] < max(floor, 1) or addresses[unsafe_offset=i] == 0:
             continue
         if not store:
             store = Optional[EntryRef](_metric_store(program))  # once per run
@@ -742,10 +742,10 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
         # caller's buffer by rule, its address the scope's until the close: it is put on first sight. Same words
         # either way: the same bits
         var owned = False
-        var state = _settle(scope, addresses[i], sizes[i], True, floor, owned)
+        var state = _settle(scope, addresses[unsafe_offset=i], sizes[unsafe_offset=i], True, floor, owned)
         if state == _SETTLE_NO or (state != _SETTLE_SAME and not owned):
             continue
-        var put = arena_scope_store_put(scope, store.value(), ARENA_PREFIX_X_PREP, addresses[i], sizes[i],
+        var put = arena_scope_store_put(scope, store.value(), ARENA_PREFIX_X_PREP, addresses[unsafe_offset=i], sizes[unsafe_offset=i],
                                         RESIDENT_LENT_PIN)
         if put.store_id < 0:
             continue

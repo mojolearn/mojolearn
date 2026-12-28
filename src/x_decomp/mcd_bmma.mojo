@@ -106,9 +106,9 @@ def mcd_bmma_kernel[SPLIT: Bool](
     var z = Int(block_idx.z)
     if gate_all == 0 and gate.unsafe_load(z) == 0:
         return
-    var a = a_in + z * Int(a_bs_in)
-    var b = b_in + z * Int(b_bs_in)
-    var c = c_in + z * Int(c_bs_in)
+    var a = a_in.unsafe_offset(z * Int(a_bs_in))
+    var b = b_in.unsafe_offset(z * Int(b_bs_in))
+    var c = c_in.unsafe_offset(z * Int(c_bs_in))
     var m = Int(m_in)
     var n = Int(n_in)
     var k = Int(k_in)
@@ -151,8 +151,8 @@ def mcd_bmma_kernel[SPLIT: Bool](
     for w in range(windows):
         var k0 = kb + w * KB
         var cur = w % NPG
-        var atc = at + cur * ASZ
-        var btc = bt + cur * BSZ
+        var atc = at.unsafe_offset(cur * ASZ)
+        var btc = bt.unsafe_offset(cur * BSZ)
         comptime if NPG == 1:
             _afn_stage[BM, KB, NT, True, AST](at, ra, tid, a_ofast)
             _afn_stage[BN, KB, NT, False, BST](bt, rb, tid, b_ofast)
@@ -165,17 +165,17 @@ def mcd_bmma_kernel[SPLIT: Bool](
             var af = Array[_M64, FM](fill=_M64(0))
             var bf = Array[_M64, FN](fill=_M64(0))
             comptime for fm in range(FM):
-                af[fm] = _afn_load_t(atc + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                af[fm] = _afn_load_t(atc.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
             comptime for fq in range(FN):
-                bf[fq] = _afn_load_t(btc + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                bf[fq] = _afn_load_t(btc.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
             comptime for fm in range(FM):
                 comptime for fq in range(FN):
                     acc[fm * FN + fq] = _afn_mma(af[fm], bf[fq], acc[fm * FN + fq])
         comptime if NPG == 2:
             if w + 1 < windows:
                 var nxt = (w + 1) % NPG
-                _afn_stage[BM, KB, NT, True, AST](at + nxt * ASZ, ra, tid, a_ofast)
-                _afn_stage[BN, KB, NT, False, BST](bt + nxt * BSZ, rb, tid, b_ofast)
+                _afn_stage[BM, KB, NT, True, AST](at.unsafe_offset(nxt * ASZ), ra, tid, a_ofast)
+                _afn_stage[BN, KB, NT, False, BST](bt.unsafe_offset(nxt * BSZ), rb, tid, b_ofast)
                 if w + 2 < windows:
                     var k2 = k0 + 2 * KB
                     ra = _afn_gload[BM, KB, NT, DType.float32](a, a_si, a_sp, m0, m, k2, min(KB, ke - k2), tid, a_ofast)

@@ -286,7 +286,7 @@ def _text_values(read_cols: Int, read_data: Int) -> Int:
     var count = 0
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=read_data)
     for b in range(read_cols):  # small-loop(the bytes of one text attribute, once per read)
-        if src[b] == 0:
+        if src[unsafe_offset=b] == 0:
             count += 1
     return count
 

@@ -43,11 +43,11 @@ def _strings(operation: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Int:
         raise Error("RuntimeError: text function entry ABI: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = _I64P(unsafe_from_address=pp)
-    var count = Int(p[0])
-    var capacity = Int(p[1])
-    if count < 0 or (count > 0 and a[0] == 0) or a[1] == 0 or capacity < 0:
+    var count = Int(p[unsafe_offset=0])
+    var capacity = Int(p[unsafe_offset=1])
+    if count < 0 or (count > 0 and a[unsafe_offset=0] == 0) or a[unsafe_offset=1] == 0 or capacity < 0:
         raise Error("RuntimeError: text function entry ABI: invalid text or output")
-    var src = Span(unsafe_ptr=_U8P(unsafe_from_address=a[0]), length=count)
+    var src = Span(unsafe_ptr=_U8P(unsafe_from_address=a[unsafe_offset=0]), length=count)
     var out: List[UInt8]
     if operation == TEXTFEAT_OP_STRIP_TAGS:
         out = text_strip_tags(src)
@@ -62,9 +62,9 @@ def _strings(operation: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Int:
     if len(json) > capacity:
         raise Error("ValueError: mojolearn core: the result text has " + String(len(json)) + " bytes, more than the "
             + "output bound " + String(capacity))
-    var dst = _U8P(unsafe_from_address=a[1])
+    var dst = _U8P(unsafe_from_address=a[unsafe_offset=1])
     for i in range(len(json)):  # small-loop(the answer's bytes, once per call)
-        dst[i] = json[i]
+        dst[unsafe_offset=i] = json[i]
     return len(json)
 
 
@@ -75,23 +75,23 @@ def _murmur(aa: Int, na: Int, pp: Int, np: Int) raises -> Int:
         raise Error("RuntimeError: murmurhash3_32 entry ABI: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var p = _I64P(unsafe_from_address=pp)
-    var length = Int(p[0])
-    var seed = Int(p[2])
+    var length = Int(p[unsafe_offset=0])
+    var seed = Int(p[unsafe_offset=2])
     if seed < 0 or seed > 4294967295:
         raise Error("OverflowError: can't convert negative value to unsigned int" if seed < 0 else
                     "OverflowError: value too large to convert to unsigned int")
     var h: UInt32
     if length < 0:
-        var key = Int(p[1])
+        var key = Int(p[unsafe_offset=1])
         if key < -2147483648 or key > 2147483647:
             raise Error("OverflowError: value too large to convert to int32_t")
         h = murmur3_int32(Int32(key), UInt32(seed))
     else:
-        if length > 0 and a[0] == 0:
+        if length > 0 and a[unsafe_offset=0] == 0:
             raise Error("RuntimeError: murmurhash3_32 entry ABI: a text key without its bytes")
-        h = murmur3_x86_32(a[0], length, UInt32(seed))
-    var out = _I64P(unsafe_from_address=a[1])
-    out[0] = Int64(Int(h)) if p[3] != 0 else Int64(murmur3_signed(h))
+        h = murmur3_x86_32(a[unsafe_offset=0], length, UInt32(seed))
+    var out = _I64P(unsafe_from_address=a[unsafe_offset=1])
+    out[unsafe_offset=0] = Int64(Int(h)) if p[unsafe_offset=3] != 0 else Int64(murmur3_signed(h))
     return 1
 
 

@@ -123,30 +123,30 @@ def aft_step_body(ns: WP64, at_b: Int, ll: Int, grad: Int, hess: Int, p: Int, bi
     """The step of the column sums at the parameters ns[at_b ..] into ns[ll], ns[grad ..], ns[hess ..]: the packed
     triangle unpacked, then the penalty on the standardized slopes."""
     var s = ns_sums(big_p)
-    ns[ll] = ns[s]
+    ns[unsafe_offset=ll] = ns[unsafe_offset=s]
     for k in range(big_p):  # small-loop(P: parameters)
-        ns[grad + k] = ns[s + 1 + k]
+        ns[unsafe_offset=grad + k] = ns[unsafe_offset=s + 1 + k]
     for k in range(big_p):  # small-loop(P x P: the Hessian from its packed triangle)
         for l in range(k, big_p):
-            var v = ns[s + 1 + big_p + tri_index(big_p, k, l)]
-            ns[hess + k * big_p + l] = v
-            ns[hess + l * big_p + k] = v
-    var c = ns[NS_PEN]
+            var v = ns[unsafe_offset=s + 1 + big_p + tri_index(big_p, k, l)]
+            ns[unsafe_offset=hess + k * big_p + l] = v
+            ns[unsafe_offset=hess + l * big_p + k] = v
+    var c = ns[unsafe_offset=NS_PEN]
     if not deq(c, D64_ZERO):
         for j in range(p):  # small-loop(p: the standardized slopes, the only penalized parameters)
-            var bj = ns[at_b + j]
-            ns[ll] = dsub(ns[ll], dmul(dmul(D64_HALF, c), dmul(bj, bj)))
-            ns[grad + j] = dsub(ns[grad + j], dmul(c, bj))
-            ns[hess + j * big_p + j] = dsub(ns[hess + j * big_p + j], c)
+            var bj = ns[unsafe_offset=at_b + j]
+            ns[unsafe_offset=ll] = dsub(ns[unsafe_offset=ll], dmul(dmul(D64_HALF, c), dmul(bj, bj)))
+            ns[unsafe_offset=grad + j] = dsub(ns[unsafe_offset=grad + j], dmul(c, bj))
+            ns[unsafe_offset=hess + j * big_p + j] = dsub(ns[unsafe_offset=hess + j * big_p + j], c)
 
 
 @always_inline
 def aft_start_body(ns: WP64, p: Int, big_p: Int):
     """The step at the start, and its finiteness (a log-likelihood that is not finite stops the fit)."""
     aft_step_body(ns, ns_b(big_p), NS_LL, ns_grad(big_p), ns_hess(big_p), p, big_p)
-    ns[NS_FLAG] = UInt64(AFT_RUNNING)
-    if not dlt(dabs(ns[NS_LL]), _BIG):
-        ns[NS_FLAG] = UInt64(AFT_NOT_FINITE)
+    ns[unsafe_offset=NS_FLAG] = UInt64(AFT_RUNNING)
+    if not dlt(dabs(ns[unsafe_offset=NS_LL]), _BIG):
+        ns[unsafe_offset=NS_FLAG] = UInt64(AFT_NOT_FINITE)
 
 
 @always_inline
@@ -170,24 +170,24 @@ def aft_direction_body(ns: WP64, big_p: Int):
     var neg = ns_neg(big_p)
     var hess = ns_hess(big_p)
     for q in range(big_p * big_p):  # small-loop(P x P)
-        ns[neg + q] = dneg(ns[hess + q])
+        ns[unsafe_offset=neg + q] = dneg(ns[unsafe_offset=hess + q])
     var ok = _factor(ns, big_p)
     if not ok:
         var m = D64_ZERO
         for j in range(big_p):  # small-loop(P: the diagonal)
-            m = dmax(m, dabs(ns[neg + j * big_p + j]))
+            m = dmax(m, dabs(ns[unsafe_offset=neg + j * big_p + j]))
         if not dgt(m, D64_ZERO):
             m = D64_ONE
         var mu = dmul(m, _DAMP0)
         for _ in range(_DAMP_TRIES):  # small-loop(the twenty pinned damping tries)
             for j in range(big_p):  # small-loop(P: the diagonal, damped)
-                ns[neg + j * big_p + j] = dadd(dneg(ns[hess + j * big_p + j]), mu)
+                ns[unsafe_offset=neg + j * big_p + j] = dadd(dneg(ns[unsafe_offset=hess + j * big_p + j]), mu)
             if _factor(ns, big_p):
                 ok = True
                 break
             mu = dmul(mu, _TEN)
     if not ok:
-        ns[NS_FLAG] = UInt64(AFT_NOT_DEFINITE)
+        ns[unsafe_offset=NS_FLAG] = UInt64(AFT_NOT_DEFINITE)
         return
     _chol_solve(ns, big_p)
     var d = ns_delta(big_p)
@@ -195,19 +195,19 @@ def aft_direction_body(ns: WP64, big_p: Int):
     var norm2 = D64_ZERO
     var decrement = D64_ZERO
     for k in range(big_p):  # small-loop(P: parameters)
-        norm2 = dadd(norm2, dmul(ns[d + k], ns[d + k]))
-        decrement = dadd(decrement, dmul(ns[g + k], ns[d + k]))
+        norm2 = dadd(norm2, dmul(ns[unsafe_offset=d + k], ns[unsafe_offset=d + k]))
+        decrement = dadd(decrement, dmul(ns[unsafe_offset=g + k], ns[unsafe_offset=d + k]))
     decrement = dmul(D64_HALF, decrement)
-    var precision = ns[NS_PREC]
-    ns[NS_T] = D64_ONE
-    ns[NS_ACC] = UInt64(0)
-    ns[NS_TRY] = UInt64(0)
+    var precision = ns[unsafe_offset=NS_PREC]
+    ns[unsafe_offset=NS_T] = D64_ONE
+    ns[unsafe_offset=NS_ACC] = UInt64(0)
+    ns[unsafe_offset=NS_TRY] = UInt64(0)
     if dlt(dsqrt(norm2), precision) or dlt(decrement, precision):
         # the step is small: take it as the LAST step (lifelines adds delta before its convergence test), then stop.
         # Returning the parameters before it left them sqrt(2 precision / |H|) from the optimum (survx_check: the
         # exponential intercept 1.2039693 for log(10/3) = 1.2039728 at precision 1e-9). The accept body stops at
         # this step, accepted or not, so the variance is still the Hessian at the returned parameters.
-        ns[NS_TRY] = _LAST_STEP
+        ns[unsafe_offset=NS_TRY] = _LAST_STEP
 
 
 @always_inline
@@ -216,9 +216,9 @@ def aft_candidate_body(ns: WP64, big_p: Int):
     var b = ns_b(big_p)
     var d = ns_delta(big_p)
     var cb = ns_cb(big_p)
-    var t = ns[NS_T]
+    var t = ns[unsafe_offset=NS_T]
     for k in range(big_p):  # small-loop(P: parameters)
-        ns[cb + k] = dadd(ns[b + k], dmul(t, ns[d + k]))
+        ns[unsafe_offset=cb + k] = dadd(ns[unsafe_offset=b + k], dmul(t, ns[unsafe_offset=d + k]))
 
 
 @always_inline
@@ -226,8 +226,8 @@ def aft_accept_body(ns: WP64, p: Int, big_p: Int):
     """The candidate's step from the column sums at cb; accept it (finite and at least the current log-likelihood,
     a tie accepted: then the relative-change test) or halve t (31 tries, then the fit stops, not converged)."""
     aft_step_body(ns, ns_cb(big_p), NS_CLL, ns_cgrad(big_p), ns_chess(big_p), p, big_p)
-    var cll = ns[NS_CLL]
-    var ll = ns[NS_LL]
+    var cll = ns[unsafe_offset=NS_CLL]
+    var ll = ns[unsafe_offset=NS_LL]
     if dlt(dabs(cll), _BIG) and dge(cll, ll):
         var change = dabs(dsub(cll, ll))
         var rel = ddiv(change, dabs(ll)) if not deq(ll, D64_ZERO) else change
@@ -238,23 +238,23 @@ def aft_accept_body(ns: WP64, p: Int, big_p: Int):
         var h = ns_hess(big_p)
         var ch = ns_chess(big_p)
         for k in range(big_p):  # small-loop(P: parameters)
-            ns[b + k] = ns[cb + k]
-            ns[g + k] = ns[cg + k]
+            ns[unsafe_offset=b + k] = ns[unsafe_offset=cb + k]
+            ns[unsafe_offset=g + k] = ns[unsafe_offset=cg + k]
         for q in range(big_p * big_p):  # small-loop(P x P)
-            ns[h + q] = ns[ch + q]
-        ns[NS_LL] = cll
-        ns[NS_ACC] = UInt64(1)
-        if dlt(rel, ns[NS_RPREC]) or ns[NS_TRY] == _LAST_STEP:
-            ns[NS_FLAG] = UInt64(AFT_CONVERGED)
+            ns[unsafe_offset=h + q] = ns[unsafe_offset=ch + q]
+        ns[unsafe_offset=NS_LL] = cll
+        ns[unsafe_offset=NS_ACC] = UInt64(1)
+        if dlt(rel, ns[unsafe_offset=NS_RPREC]) or ns[unsafe_offset=NS_TRY] == _LAST_STEP:
+            ns[unsafe_offset=NS_FLAG] = UInt64(AFT_CONVERGED)
         return
-    if ns[NS_TRY] == _LAST_STEP:
+    if ns[unsafe_offset=NS_TRY] == _LAST_STEP:
         # the last (small) step lowered the log-likelihood by rounding: keep the parameters, converged
-        ns[NS_FLAG] = UInt64(AFT_CONVERGED)
+        ns[unsafe_offset=NS_FLAG] = UInt64(AFT_CONVERGED)
         return
-    ns[NS_T] = dmul(ns[NS_T], D64_HALF)
-    ns[NS_TRY] = ns[NS_TRY] + 1
-    if Int(ns[NS_TRY]) >= _LS_TRIES:
-        ns[NS_FLAG] = UInt64(AFT_STOPPED)
+    ns[unsafe_offset=NS_T] = dmul(ns[unsafe_offset=NS_T], D64_HALF)
+    ns[unsafe_offset=NS_TRY] = ns[unsafe_offset=NS_TRY] + 1
+    if Int(ns[unsafe_offset=NS_TRY]) >= _LS_TRIES:
+        ns[unsafe_offset=NS_FLAG] = UInt64(AFT_STOPPED)
 
 
 def aft_state_errors(flag: Int, who: String) raises:

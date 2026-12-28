@@ -54,7 +54,7 @@ def if_host_forest_export(fitted: IForestHostFitted, words: IFForestWords) raise
         prefix[t + 1] = prefix[t] + n
     var od = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.offsets_addr)
     for t in range(n_trees + 1):  # driver-loop: over trees, one offset word each
-        od[t] = Int32(prefix[t])
+        od[unsafe_offset=t] = Int32(prefix[t])
     var tp = rebind[MutPointer[OracleTree, MutUntrackedOrigin]](fitted.forest.trees.unsafe_ptr())
     var pp = rebind[MutPointer[Int, MutUntrackedOrigin]](prefix.unsafe_ptr())
     var fd = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.feature_addr)
@@ -63,12 +63,12 @@ def if_host_forest_export(fitted: IForestHostFitted, words: IFForestWords) raise
     var rd = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.right_addr)
 
     def task(t: Int) {imm tp, imm pp, imm fd, imm td, imm ld, imm rd}:
-        var dst = pp[t]
-        var n = pp[t + 1] - dst
-        unsafe_memcpy(dest=fd + dst, src=tp[t].feat.unsafe_ptr(), count=n)
-        unsafe_memcpy(dest=td + dst, src=tp[t].thr.unsafe_ptr(), count=n)
-        unsafe_memcpy(dest=ld + dst, src=tp[t].left.unsafe_ptr(), count=n)
-        unsafe_memcpy(dest=rd + dst, src=tp[t].right.unsafe_ptr(), count=n)
+        var dst = pp[unsafe_offset=t]
+        var n = pp[unsafe_offset=t + 1] - dst
+        unsafe_memcpy(dest=fd.unsafe_offset(dst), src=tp[unsafe_offset=t].feat.unsafe_ptr(), count=n)
+        unsafe_memcpy(dest=td.unsafe_offset(dst), src=tp[unsafe_offset=t].thr.unsafe_ptr(), count=n)
+        unsafe_memcpy(dest=ld.unsafe_offset(dst), src=tp[unsafe_offset=t].left.unsafe_ptr(), count=n)
+        unsafe_memcpy(dest=rd.unsafe_offset(dst), src=tp[unsafe_offset=t].right.unsafe_ptr(), count=n)
 
     if n_trees == 1:
         task(0)
@@ -116,12 +116,12 @@ def if_host_forest_import(
     var rs = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.right_addr)
 
     def task(t: Int) {imm tp, imm os, imm fs, imm ts, imm ls, imm rs}:
-        var src = Int(os[t])
-        var n = Int(os[t + 1]) - src
-        unsafe_memcpy(dest=tp[t].feat.unsafe_ptr(), src=fs + src, count=n)
-        unsafe_memcpy(dest=tp[t].thr.unsafe_ptr(), src=ts + src, count=n)
-        unsafe_memcpy(dest=tp[t].left.unsafe_ptr(), src=ls + src, count=n)
-        unsafe_memcpy(dest=tp[t].right.unsafe_ptr(), src=rs + src, count=n)
+        var src = Int(os[unsafe_offset=t])
+        var n = Int(os[unsafe_offset=t + 1]) - src
+        unsafe_memcpy(dest=tp[unsafe_offset=t].feat.unsafe_ptr(), src=fs.unsafe_offset(src), count=n)
+        unsafe_memcpy(dest=tp[unsafe_offset=t].thr.unsafe_ptr(), src=ts.unsafe_offset(src), count=n)
+        unsafe_memcpy(dest=tp[unsafe_offset=t].left.unsafe_ptr(), src=ls.unsafe_offset(src), count=n)
+        unsafe_memcpy(dest=tp[unsafe_offset=t].right.unsafe_ptr(), src=rs.unsafe_offset(src), count=n)
 
     if n_trees == 1:
         task(0)

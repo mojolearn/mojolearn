@@ -639,7 +639,7 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         return shape^
     if family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
         var p = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
-        shape[0] = Int(_F64P(unsafe_from_address=p.data)[0])
+        shape[0] = Int(_F64P(unsafe_from_address=p.data)[unsafe_offset=0])
         shape[1] = shape[0]
         return shape^
     if fam2g_host_shape_serves(family):
@@ -657,7 +657,7 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
             return shape^
     if family == MEMBER_FAMILY_SCALER:
         var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
-        shape[0] = Int(_F64P(unsafe_from_address=s.data)[0])
+        shape[0] = Int(_F64P(unsafe_from_address=s.data)[unsafe_offset=0])
         shape[1] = shape[0]
     elif family == MEMBER_FAMILY_KMEANS:
         var c = member_block_view(plan, state, MEMBER_BLOCK_FAMILY)
@@ -673,18 +673,18 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         # record) answers from its SCALARS [n_iter, objective, retcode, features, classes] (glm/logistic_member.mojo)
         var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
         var words = _F64P(unsafe_from_address=s.data)
-        shape[0] = Int(words[3])
+        shape[0] = Int(words[unsafe_offset=3])
         shape[1] = 1
-        shape[2] = Int(words[4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
+        shape[2] = Int(words[unsafe_offset=4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
     elif family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES:
         # (audit fix-trees-meta I, smoke 193a89cbe1 identity.trees-oob-cv-link.bagging_oob: "no fitted-shape reading for
         # the Tree member family") the three tree families share one member body and its SCALARS layout
         # (ensemble/forest_member_run.mojo `fm_member`): a META's nested tree, made from its plan, answers from them
         var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
         var words = _F64P(unsafe_from_address=s.data)
-        shape[0] = Int(words[0])
-        shape[1] = Int(words[3])
-        shape[2] = Int(words[4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
+        shape[0] = Int(words[unsafe_offset=0])
+        shape[1] = Int(words[unsafe_offset=3])
+        shape[2] = Int(words[unsafe_offset=4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
     elif family == MEMBER_FAMILY_XLINEAR:
         # lane fix-verify (round 1: identity.nested-meta.voting-ridge- / multioutput- / rfe-class-weight-dict refused
         # "no fitted-shape reading for the XLinear member family"): a META's own nested RidgeClassifier /
@@ -706,7 +706,7 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         # distributions (rows x classes) and SCALARS [n_iter, features]. Two export views, no copy
         var dist = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_DISTRIBUTIONS)
         var s = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + XNEIGHBORS_HOST_LP_SCALARS)
-        shape[0] = Int(_F64P(unsafe_from_address=s.data)[1])
+        shape[0] = Int(_F64P(unsafe_from_address=s.data)[unsafe_offset=1])
         shape[1] = 1
         shape[2] = dist.cols
         shape[3] = dist.rows

@@ -185,7 +185,7 @@ def _glm_cell_part(c: Int, x: FP, gr: FP, hr: FP, d: Int, m: Int, lo: Int, cnt: 
     var j = jk[0]
     var k = jk[1]
     if j < d:
-        return chain_fmad_scaled(hr + lo, x + lo * d, j, k, d, cnt)
+        return chain_fmad_scaled(hr.unsafe_offset(lo), x.unsafe_offset(lo * d), j, k, d, cnt)
     if k < d:
         return chain_fmad(hr, lo, 1, x, lo * d + k, d, cnt)
     return fold_fa(hr, lo, 1, cnt)

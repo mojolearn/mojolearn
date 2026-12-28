@@ -77,7 +77,7 @@ def mi_grad_kernel(src: MiF32Ptr, dst: MiF32Ptr, n_in: Int32, rank_in: Int32, d0
         return
     var rank = Int(rank_in)
     for r in range(rank):  # small-loop(rank <= 3)
-        dst[r * n + t] = mi_grad_point(src, t, r, rank, Int(d0_in), Int(d1_in), Int(d2_in))
+        dst[unsafe_offset=r * n + t] = mi_grad_point(src, t, r, rank, Int(d0_in), Int(d1_in), Int(d2_in))
 
 
 def mi_affine_coords_kernel(coef: MiF32Ptr, coords: MiF32Ptr, n_in: Int32, rank_in: Int32, d0_in: Int32,
@@ -114,17 +114,17 @@ def mi_reg_part_kernel(fix: MiF32Ptr, mov: ImgF32Ptr, grad: ImgF32Ptr, n_mov_in:
     mi_reg_lane(fix, mov, grad, Int(n_mov_in), coords, pi, pf, coef, Int(metric_in), Int(rank_in), Int(d0_in),
                 Int(d1_in), Int(d2_in), n, start, stop, t, acc)
     for q in range(terms):  # small-loop(at most MI_REG_MAX_TERMS sums)
-        sh[q * MI_REG_TPB + t] = acc[q]
+        sh[unsafe_offset=q * MI_REG_TPB + t] = acc[q]
     barrier()
     var w = MI_REG_TPB // 2
     while w >= 1:
         if t < w:
             for q in range(terms):  # small-loop(at most MI_REG_MAX_TERMS sums)
-                sh[q * MI_REG_TPB + t] = mi_tree_add(sh[q * MI_REG_TPB + t], sh[q * MI_REG_TPB + t + w])
+                sh[unsafe_offset=q * MI_REG_TPB + t] = mi_tree_add(sh[unsafe_offset=q * MI_REG_TPB + t], sh[unsafe_offset=q * MI_REG_TPB + t + w])
         barrier()
         w = w // 2
     if t < terms:
-        part[k * terms + t] = sh[t * MI_REG_TPB]
+        part[unsafe_offset=k * terms + t] = sh[unsafe_offset=t * MI_REG_TPB]
 
 
 def mi_reg_fold_kernel(part: MiF32Ptr, y_out: MiF32Ptr, k_in: Int32, terms_in: Int32):
@@ -133,10 +133,10 @@ def mi_reg_fold_kernel(part: MiF32Ptr, y_out: MiF32Ptr, k_in: Int32, terms_in: I
     var terms = Int(terms_in)
     if q >= terms:
         return
-    var acc = part[q]
+    var acc = part[unsafe_offset=q]
     for k in range(1, Int(k_in)):  # small-loop(the chunks of the fixed level image)
-        acc = mi_tree_add(acc, part[k * terms + q])
-    y_out[q] = acc
+        acc = mi_tree_add(acc, part[unsafe_offset=k * terms + q])
+    y_out[unsafe_offset=q] = acc
 
 
 def mi_demons_kernel(fix: MiF32Ptr, fgrad: MiF32Ptr, mov: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr,
@@ -154,14 +154,14 @@ def mi_correlate_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, radius_in:
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = img_correlate_point(src, w, Int(radius_in), Int(axis_in), pi, IMG_FMODE_NEAREST, Float32(0), t)
+    dst[unsafe_offset=t] = img_correlate_point(src, w, Int(radius_in), Int(axis_in), pi, IMG_FMODE_NEAREST, Float32(0), t)
 
 
 def mi_gather_kernel(src: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, dst: MiF32Ptr, n_in: Int32):
     var t = _gid()
     if t >= Int(n_in):
         return
-    dst[t] = img_gather_point(src, coords, pi, pf, t, Int(n_in))
+    dst[unsafe_offset=t] = img_gather_point(src, coords, pi, pf, t, Int(n_in))
 
 
 def mi_compose_kernel(first: ImgF32Ptr, second: MiF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,
@@ -229,7 +229,7 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64], there: 
     var params = List[Float32](length=np_, fill=Float32(0))
     var init = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[RA_INIT])
     for k in range(np_):  # small-loop(at most 12 parameters)
-        params[k] = init[k]
+        params[k] = init[unsafe_offset=k]
     var scale = mi_linear_scale(rank, nf)
     var terms = mi_reg_terms(metric, rank)
     var values = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[RA_VALUES])
@@ -288,10 +288,10 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64], there: 
             value = mi_metric_grad(sums, metric, rank, g)
             if history != 0:
                 # task T17: this step's metric (return_history), a host word the step already holds
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=history)[level * iterations + it] = value
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=history)[unsafe_offset=level * iterations + it] = value
             if value == value:
                 mi_param_step(transform, rank, params, g, da, lr, scale)
-        values[level] = value
+        values[unsafe_offset=level] = value
         _ = fixb^
         _ = movb^
         _ = grad^
@@ -312,9 +312,9 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64], there: 
     mi_scipy_pair(am, bv, rank, nf, matrix, offset)
     var y_out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[RA_RESULT])
     for k in range(rank * rank):  # small-loop(rank^2 words)
-        y_out[k] = matrix[k]
+        y_out[unsafe_offset=k] = matrix[k]
     for i in range(rank):  # small-loop(rank words)
-        y_out[rank * rank + i] = offset[i]
+        y_out[unsafe_offset=rank * rank + i] = offset[i]
 
 
 def _smooth_field(ctx: DeviceContext, mut fa: DeviceBuffer[DType.float32], mut fb: DeviceBuffer[DType.float32],
@@ -327,11 +327,11 @@ def _smooth_field(ctx: DeviceContext, mut fa: DeviceBuffer[DType.float32], mut f
         for comp in range(rank):  # driver-loop: over the field's planes (rank <= 3)
             if cur:
                 ctx.enqueue_function[mi_correlate_kernel](
-                    fb.unsafe_ptr() + comp * n, fa.unsafe_ptr() + comp * n, taps.unsafe_ptr(), Int32(radius),
+                    fb.unsafe_ptr().unsafe_offset(comp * n), fa.unsafe_ptr().unsafe_offset(comp * n), taps.unsafe_ptr(), Int32(radius),
                     Int32(ax), pib.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
             else:
                 ctx.enqueue_function[mi_correlate_kernel](
-                    fa.unsafe_ptr() + comp * n, fb.unsafe_ptr() + comp * n, taps.unsafe_ptr(), Int32(radius),
+                    fa.unsafe_ptr().unsafe_offset(comp * n), fb.unsafe_ptr().unsafe_offset(comp * n), taps.unsafe_ptr(), Int32(radius),
                     Int32(ax), pib.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
         cur = not cur
     return cur
@@ -423,8 +423,8 @@ def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64], there: In
     var coef = List[Float32](length=RC_LEN, fill=Float32(0))
     for i in range(rank):  # small-loop(rank <= 3)
         for j in range(rank):  # small-loop(rank <= 3)
-            coef[3 * i + j] = mo[i * rank + j]
-        coef[9 + i] = mo[rank * rank + i]
+            coef[3 * i + j] = mo[unsafe_offset=i * rank + j]
+        coef[9 + i] = mo[unsafe_offset=rank * rank + i]
     var ctx = process_ctx[MI_CTX_SLOT]()
     var coefb = _up_f32(ctx, coef)
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)

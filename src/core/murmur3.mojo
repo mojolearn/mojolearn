@@ -53,18 +53,18 @@ def murmur3_x86_32(address: Int, count: Int, seed: UInt32) -> UInt32:
     var h1 = seed
     for b in range(nblocks):  # one pass over the key's 4-byte blocks (the reference's body loop)
         var at = 4 * b
-        var k1 = (UInt32(data[at]) | (UInt32(data[at + 1]) << 8) | (UInt32(data[at + 2]) << 16)
-                  | (UInt32(data[at + 3]) << 24))
+        var k1 = (UInt32(data[unsafe_offset=at]) | (UInt32(data[unsafe_offset=at + 1]) << 8) | (UInt32(data[unsafe_offset=at + 2]) << 16)
+                  | (UInt32(data[unsafe_offset=at + 3]) << 24))
         h1 = _mix_block(h1, k1)
     var tail = 4 * nblocks
     var rest = count & 3
     var k1 = UInt32(0)
     if rest >= 3:
-        k1 = k1 ^ (UInt32(data[tail + 2]) << 16)
+        k1 = k1 ^ (UInt32(data[unsafe_offset=tail + 2]) << 16)
     if rest >= 2:
-        k1 = k1 ^ (UInt32(data[tail + 1]) << 8)
+        k1 = k1 ^ (UInt32(data[unsafe_offset=tail + 1]) << 8)
     if rest >= 1:
-        k1 = k1 ^ UInt32(data[tail])
+        k1 = k1 ^ UInt32(data[unsafe_offset=tail])
         k1 = k1 * _C1
         k1 = murmur3_rotl32(k1, 15)
         k1 = k1 * _C2

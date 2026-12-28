@@ -167,12 +167,12 @@ def _sift(s: U64P, root_in: Int, count: Int):
         var child = 2 * root + 1
         if child >= count:
             return
-        if child + 1 < count and s[child] < s[child + 1]:
+        if child + 1 < count and s[unsafe_offset=child] < s[unsafe_offset=child + 1]:
             child += 1
-        if s[root] < s[child]:
-            var t = s[root]
-            s[root] = s[child]
-            s[child] = t
+        if s[unsafe_offset=root] < s[unsafe_offset=child]:
+            var t = s[unsafe_offset=root]
+            s[unsafe_offset=root] = s[unsafe_offset=child]
+            s[unsafe_offset=child] = t
             root = child
         else:
             return
@@ -181,7 +181,7 @@ def _sift(s: U64P, root_in: Int, count: Int):
 def sort_keys(src: U64P, count: Int, s: U64P):
     """s[0:count] = the keys of src[0:count], ascending (heap sort in place, no scratch)."""
     for i in range(count):
-        s[i] = _key(src[i])
+        s[unsafe_offset=i] = _key(src[unsafe_offset=i])
     var start = count // 2
     while start > 0:
         start -= 1
@@ -189,9 +189,9 @@ def sort_keys(src: U64P, count: Int, s: U64P):
     var end = count
     while end > 1:
         end -= 1
-        var t = s[0]
-        s[0] = s[end]
-        s[end] = t
+        var t = s[unsafe_offset=0]
+        s[unsafe_offset=0] = s[unsafe_offset=end]
+        s[unsafe_offset=end] = t
         _sift(s, 0, end)
 
 
@@ -202,7 +202,7 @@ def _lower(s: U64P, count: Int, k: UInt64) -> Int:
     var hi = count
     while lo < hi:
         var mid = (lo + hi) // 2
-        if s[mid] < k:
+        if s[unsafe_offset=mid] < k:
             lo = mid + 1
         else:
             hi = mid
@@ -216,7 +216,7 @@ def _upper(s: U64P, count: Int, k: UInt64) -> Int:
     var hi = count
     while lo < hi:
         var mid = (lo + hi) // 2
-        if s[mid] <= k:
+        if s[unsafe_offset=mid] <= k:
             lo = mid + 1
         else:
             hi = mid
@@ -227,13 +227,13 @@ def quantile_sorted(s: U64P, count: Int, q: D64) -> D64:
     """NumPy's linear quantile of sorted keys: h = (N - 1) q, lower index floor(h), weight h - floor(h), and NumPy's
     lerp (b - (b - a)(1 - t) when t >= 0.5, else a + (b - a) t)."""
     if count == 1:
-        return _unkey(s[0])
+        return _unkey(s[unsafe_offset=0])
     var h = dmul(dfrom_int(count - 1), q)
     var lo = dto_int(h)
     if lo >= count - 1:
-        return _unkey(s[count - 1])
+        return _unkey(s[unsafe_offset=count - 1])
     var t = dsub(h, dfrom_int(lo))
-    return dlerp(_unkey(s[lo]), _unkey(s[lo + 1]), t)
+    return dlerp(_unkey(s[unsafe_offset=lo]), _unkey(s[unsafe_offset=lo + 1]), t)
 
 
 # ================================================================ the transforms (dst may be src: each i reads
@@ -245,21 +245,21 @@ def split_chains(src: U64P, m: Int, n: Int, dst: U64P):
     var half = n // 2
     for q in range(m):  # the first halves, chains in order
         for i in range(half):
-            dst[q * half + i] = src[q * n + i]
+            dst[unsafe_offset=q * half + i] = src[unsafe_offset=q * n + i]
     for q in range(m):  # the last halves, chains in order
         for i in range(half):
-            dst[(m + q) * half + i] = src[q * n + (n - half) + i]
+            dst[unsafe_offset=(m + q) * half + i] = src[unsafe_offset=q * n + (n - half) + i]
 
 
 def z_scale(src: U64P, count: Int, s: U64P, dst: U64P):
     sort_keys(src, count, s)
     var den = dadd(dfrom_int(count), _Q25)
     for i in range(count):  # every value's average rank of its ties
-        var k = _key(src[i])
+        var k = _key(src[unsafe_offset=i])
         var lo = _lower(s, count, k)
         var hi = _upper(s, count, k)
         var rank = ddiv(dfrom_int(lo + 1 + hi), D64_TWO)
-        dst[i] = sd_ndtri(ddiv(dsub(rank, _Q375), den))
+        dst[unsafe_offset=i] = sd_ndtri(ddiv(dsub(rank, _Q375), den))
 
 
 def fold_abs(src: U64P, count: Int, s: U64P, dst: U64P):
@@ -267,7 +267,7 @@ def fold_abs(src: U64P, count: Int, s: U64P, dst: U64P):
     sort_keys(src, count, s)
     var med = quantile_sorted(s, count, D64_HALF)
     for i in range(count):
-        dst[i] = dabs(dsub(src[i], med))
+        dst[unsafe_offset=i] = dabs(dsub(src[unsafe_offset=i], med))
 
 
 def indicator(src: U64P, count: Int, s: U64P, q: D64, dst: U64P):
@@ -275,7 +275,7 @@ def indicator(src: U64P, count: Int, s: U64P, q: D64, dst: U64P):
     sort_keys(src, count, s)
     var cut = quantile_sorted(s, count, q)
     for i in range(count):
-        dst[i] = D64_ONE if dle(src[i], cut) else D64_ZERO
+        dst[unsafe_offset=i] = D64_ONE if dle(src[unsafe_offset=i], cut) else D64_ZERO
 
 
 def between(src: U64P, count: Int, s: U64P, q_low: D64, q_high: D64, dst: U64P):
@@ -284,7 +284,7 @@ def between(src: U64P, count: Int, s: U64P, q_low: D64, q_high: D64, dst: U64P):
     var lo = quantile_sorted(s, count, q_low)
     var hi = quantile_sorted(s, count, q_high)
     for i in range(count):
-        dst[i] = D64_ONE if dle(lo, src[i]) and dle(src[i], hi) else D64_ZERO
+        dst[unsafe_offset=i] = D64_ONE if dle(lo, src[unsafe_offset=i]) and dle(src[unsafe_offset=i], hi) else D64_ZERO
 
 
 # ================================================================ R-hat and ESS of one (m, n) series
@@ -293,18 +293,18 @@ def between(src: U64P, count: Int, s: U64P, q_low: D64, q_high: D64, dst: U64P):
 def _chain_mean(x: U64P, n: Int, c: Int) -> D64:
     var s = D64_ZERO
     for i in range(n):
-        s = dadd(s, x[c * n + i])
+        s = dadd(s, x[unsafe_offset=c * n + i])
     return ddiv(s, dfrom_int(n))
 
 
 def var_ddof1(v: U64P, count: Int) -> D64:
     var s = D64_ZERO
     for i in range(count):
-        s = dadd(s, v[i])
+        s = dadd(s, v[unsafe_offset=i])
     var mean = ddiv(s, dfrom_int(count))
     var ss = D64_ZERO
     for i in range(count):
-        var d = dsub(v[i], mean)
+        var d = dsub(v[unsafe_offset=i], mean)
         ss = dadd(ss, dmul(d, d))
     return ddiv(ss, dfrom_int(count - 1))
 
@@ -314,10 +314,10 @@ def rhat_of(x: U64P, m: Int, n: Int, means: U64P) -> D64:
     var nm1 = dfrom_int(n - 1)
     for c in range(m):
         var mean = _chain_mean(x, n, c)
-        means[c] = mean
+        means[unsafe_offset=c] = mean
         var ss = D64_ZERO
         for i in range(n):
-            var d = dsub(x[c * n + i], mean)
+            var d = dsub(x[unsafe_offset=c * n + i], mean)
             ss = dadd(ss, dmul(d, d))
         within = dadd(within, ddiv(ss, nm1))
     within = ddiv(within, dfrom_int(m))
@@ -330,68 +330,68 @@ def _acov(x: U64P, n: Int, c: Int, mean: D64, lag: Int) -> D64:
     var s = D64_ZERO
     var base = c * n
     for i in range(n - lag):
-        s = dadd(s, dmul(dsub(x[base + i], mean), dsub(x[base + i + lag], mean)))
+        s = dadd(s, dmul(dsub(x[unsafe_offset=base + i], mean), dsub(x[unsafe_offset=base + i + lag], mean)))
     return ddiv(s, dfrom_int(n))
 
 
 def _mean_acov(x: U64P, m: Int, n: Int, means: U64P, lag: Int) -> D64:
     var s = D64_ZERO
     for c in range(m):
-        s = dadd(s, _acov(x, n, c, means[c], lag))
+        s = dadd(s, _acov(x, n, c, means[unsafe_offset=c], lag))
     return ddiv(s, dfrom_int(m))
 
 
 def ess_of(x: U64P, m: Int, n: Int, means: U64P, rho: U64P, relative: Bool) -> D64:
     """ArviZ's `_ess` (module docstring). `rho` holds n words."""
-    var lo = x[0]
-    var hi = x[0]
+    var lo = x[unsafe_offset=0]
+    var hi = x[unsafe_offset=0]
     for i in range(1, m * n):  # ArviZ's constant-series answer: max - min below the float64 resolution
-        if dlt(x[i], lo):
-            lo = x[i]
-        if dgt(x[i], hi):
-            hi = x[i]
+        if dlt(x[unsafe_offset=i], lo):
+            lo = x[unsafe_offset=i]
+        if dgt(x[unsafe_offset=i], hi):
+            hi = x[unsafe_offset=i]
     if dlt(dsub(hi, lo), _RESOLUTION):
         return D64_ONE if relative else dfrom_int(m * n)
     var nf = dfrom_int(n)
     var nm1 = dsub(nf, D64_ONE)
     for c in range(m):
-        means[c] = _chain_mean(x, n, c)
+        means[unsafe_offset=c] = _chain_mean(x, n, c)
     var mean_var = ddiv(dmul(_mean_acov(x, m, n, means, 0), nf), nm1)
     var var_plus = ddiv(dmul(mean_var, nm1), nf)
     if m > 1:
         var_plus = dadd(var_plus, var_ddof1(means, m))
     for i in range(n):
-        rho[i] = D64_ZERO
+        rho[unsafe_offset=i] = D64_ZERO
     var rho_even = D64_ONE
-    rho[0] = rho_even
+    rho[unsafe_offset=0] = rho_even
     var rho_odd = dsub(D64_ONE, ddiv(dsub(mean_var, _mean_acov(x, m, n, means, 1)), var_plus))
-    rho[1] = rho_odd
+    rho[unsafe_offset=1] = rho_odd
     var any_nan = disnan(rho_odd)
     var t = 1
     while t < n - 3 and dgt(dadd(rho_even, rho_odd), D64_ZERO):  # Geyer's initial positive sequence
         rho_even = dsub(D64_ONE, ddiv(dsub(mean_var, _mean_acov(x, m, n, means, t + 1)), var_plus))
         rho_odd = dsub(D64_ONE, ddiv(dsub(mean_var, _mean_acov(x, m, n, means, t + 2)), var_plus))
         if dge(dadd(rho_even, rho_odd), D64_ZERO):
-            rho[t + 1] = rho_even
-            rho[t + 2] = rho_odd
+            rho[unsafe_offset=t + 1] = rho_even
+            rho[unsafe_offset=t + 2] = rho_odd
         any_nan = any_nan or disnan(rho_even) or disnan(rho_odd)
         t += 2
     var max_t = t - 2
     if dgt(rho_even, D64_ZERO):
-        rho[max_t + 1] = rho_even
+        rho[unsafe_offset=max_t + 1] = rho_even
     var u = 1
     while u <= max_t - 2:  # Geyer's initial monotone sequence
-        if dgt(dadd(rho[u + 1], rho[u + 2]), dadd(rho[u - 1], rho[u])):
-            rho[u + 1] = ddiv(dadd(rho[u - 1], rho[u]), D64_TWO)
-            rho[u + 2] = rho[u + 1]
+        if dgt(dadd(rho[unsafe_offset=u + 1], rho[unsafe_offset=u + 2]), dadd(rho[unsafe_offset=u - 1], rho[unsafe_offset=u])):
+            rho[unsafe_offset=u + 1] = ddiv(dadd(rho[unsafe_offset=u - 1], rho[unsafe_offset=u]), D64_TWO)
+            rho[unsafe_offset=u + 2] = rho[unsafe_offset=u + 1]
         u += 2
     var total = dfrom_int(m * n)
     var s = D64_ZERO
     for i in range(max_t + 1):
-        s = dadd(s, rho[i])
+        s = dadd(s, rho[unsafe_offset=i])
     var tau = dadd(_NEG_ONE, dmul(D64_TWO, s))
     if max_t + 1 < n:
-        tau = dadd(tau, rho[max_t + 1])
+        tau = dadd(tau, rho[unsafe_offset=max_t + 1])
     var least = ddiv(D64_ONE, ddiv(dlog(total), _LN10))
     if not dgt(tau, least):
         tau = least
@@ -423,10 +423,10 @@ def _max(a: D64, b: D64) -> D64:
 def rhat_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
     var big = m * n
     var x = ws
-    var a = ws + big
-    var b = ws + 2 * big
-    var s = ws + 3 * big
-    var means = ws + 4 * big
+    var a = ws.unsafe_offset(big)
+    var b = ws.unsafe_offset(2 * big)
+    var s = ws.unsafe_offset(3 * big)
+    var means = ws.unsafe_offset(4 * big)
     if m < 2:  # ArviZ 1.x: every R-hat method needs at least two chains
         return D64_NAN
     if method == RHAT_IDENTITY:
@@ -452,11 +452,11 @@ def rhat_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
 def _ess_quantile(ws: U64P, m: Int, n: Int, q: D64, relative: Bool) -> D64:
     """ess(split(x <= quantile(x, q))): the indicator of X into A, its split into B."""
     var big = m * n
-    var a = ws + big
-    var b = ws + 2 * big
-    indicator(ws, big, ws + 3 * big, q, a)
+    var a = ws.unsafe_offset(big)
+    var b = ws.unsafe_offset(2 * big)
+    indicator(ws, big, ws.unsafe_offset(3 * big), q, a)
     split_chains(a, m, n, b)
-    return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
+    return ess_of(b, 2 * m, n // 2, ws.unsafe_offset(4 * big), ws.unsafe_offset(4 * big).unsafe_offset(2 * m), relative)
 
 
 @always_inline
@@ -468,11 +468,11 @@ def _ess_tail(ws: U64P, m: Int, n: Int, q_low: D64, q_high: D64, relative: Bool)
 def _ess_local(ws: U64P, m: Int, n: Int, q_low: D64, q_high: D64, relative: Bool) -> D64:
     """ess(split(quantile(x, q_low) <= x <= quantile(x, q_high))): the indicator of X into A, its split into B."""
     var big = m * n
-    var a = ws + big
-    var b = ws + 2 * big
-    between(ws, big, ws + 3 * big, q_low, q_high, a)
+    var a = ws.unsafe_offset(big)
+    var b = ws.unsafe_offset(2 * big)
+    between(ws, big, ws.unsafe_offset(3 * big), q_low, q_high, a)
     split_chains(a, m, n, b)
-    return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
+    return ess_of(b, 2 * m, n // 2, ws.unsafe_offset(4 * big), ws.unsafe_offset(4 * big).unsafe_offset(2 * m), relative)
 
 
 def _prob_ok(p: Float64, allow_0: Bool) -> Bool:
@@ -530,11 +530,11 @@ def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool, q_low: D64
     """One ESS method of the workspace's series; `q_low` / `q_high` are `ess_prob_words`' answer (read by tail,
     quantile and local only)."""
     var big = m * n
-    var a = ws + big
-    var b = ws + 2 * big
-    var s = ws + 3 * big
-    var means = ws + 4 * big
-    var rho = ws + 4 * big + 2 * m
+    var a = ws.unsafe_offset(big)
+    var b = ws.unsafe_offset(2 * big)
+    var s = ws.unsafe_offset(3 * big)
+    var means = ws.unsafe_offset(4 * big)
+    var rho = ws.unsafe_offset(4 * big).unsafe_offset(2 * m)
     if method == ESS_IDENTITY:
         return ess_of(ws, m, n, means, rho, relative)
     if method == ESS_TAIL:
@@ -572,20 +572,20 @@ def _centered_squares(ws: U64P, big: Int, a: U64P) -> D64:
     """A = (X - mean X)^2 over all `big` draws; returns mean X."""
     var s = D64_ZERO
     for i in range(big):
-        s = dadd(s, ws[i])
+        s = dadd(s, ws[unsafe_offset=i])
     var mean = ddiv(s, dfrom_int(big))
     for i in range(big):
-        var d = dsub(ws[i], mean)
-        a[i] = dmul(d, d)
+        var d = dsub(ws[unsafe_offset=i], mean)
+        a[unsafe_offset=i] = dmul(d, d)
     return mean
 
 
 def _ess_split(ws: U64P, m: Int, n: Int, relative: Bool) -> D64:
     """ess(split A): A's split into B (A holds the series already)."""
     var big = m * n
-    var b = ws + 2 * big
-    split_chains(ws + big, m, n, b)
-    return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
+    var b = ws.unsafe_offset(2 * big)
+    split_chains(ws.unsafe_offset(big), m, n, b)
+    return ess_of(b, 2 * m, n // 2, ws.unsafe_offset(4 * big), ws.unsafe_offset(4 * big).unsafe_offset(2 * m), relative)
 
 
 @always_inline
@@ -598,13 +598,13 @@ def mcse_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
         return ddiv(_sd_all(ws, m, n), dsqrt(ess_method(ws, m, n, ESS_MEAN, False, D64_ZERO, D64_ZERO)))
     # ArviZ 1.x `_mcse_sd`: c = x - mean x; E2 = mean c^2, E4 = mean c^4; sqrt(((E4 - E2^2) / ess(split c^2)) / E2 / 4)
     var big = m * n
-    var a = ws + big
+    var a = ws.unsafe_offset(big)
     _ = _centered_squares(ws, big, a)
     var e2 = D64_ZERO
     var e4 = D64_ZERO
     for i in range(big):
-        e2 = dadd(e2, a[i])
-        e4 = dadd(e4, dmul(a[i], a[i]))
+        e2 = dadd(e2, a[unsafe_offset=i])
+        e4 = dadd(e4, dmul(a[unsafe_offset=i], a[unsafe_offset=i]))
     var nb = dfrom_int(big)
     e2 = ddiv(e2, nb)
     e4 = ddiv(e4, nb)
@@ -626,16 +626,16 @@ def summary_one(ws: U64P, m: Int, n: Int, dst: U64P):
     var big = m * n
     var s = D64_ZERO
     for i in range(big):
-        s = dadd(s, ws[i])
-    dst[SUM_MEAN] = dcanon(ddiv(s, dfrom_int(big)))
-    dst[SUM_SD] = dcanon(_sd_all(ws, m, n))
-    dst[SUM_MCSE_MEAN] = dcanon(mcse_method(ws, m, n, MCSE_MEAN))
-    dst[SUM_MCSE_SD] = dcanon(mcse_method(ws, m, n, MCSE_SD))
-    dst[SUM_ESS_BULK] = dcanon(ess_method(ws, m, n, ESS_BULK, False, D64_ZERO, D64_ZERO))
+        s = dadd(s, ws[unsafe_offset=i])
+    dst[unsafe_offset=SUM_MEAN] = dcanon(ddiv(s, dfrom_int(big)))
+    dst[unsafe_offset=SUM_SD] = dcanon(_sd_all(ws, m, n))
+    dst[unsafe_offset=SUM_MCSE_MEAN] = dcanon(mcse_method(ws, m, n, MCSE_MEAN))
+    dst[unsafe_offset=SUM_MCSE_SD] = dcanon(mcse_method(ws, m, n, MCSE_SD))
+    dst[unsafe_offset=SUM_ESS_BULK] = dcanon(ess_method(ws, m, n, ESS_BULK, False, D64_ZERO, D64_ZERO))
     # arviz_stats 1.3.3 summary's ess_tail is the tail ESS at its rcParams ci_prob 0.89 (quantiles 0.11 and 0.89):
     # ess(method='tail')'s default since lane numfix (2026-12-05), which made `prob` a parameter of `ess`
-    dst[SUM_ESS_TAIL] = dcanon(_ess_tail(ws, m, n, ESS_CI_LOW, ESS_CI_HIGH, False))
-    dst[SUM_RHAT] = dcanon(rhat_method(ws, m, n, RHAT_RANK))
+    dst[unsafe_offset=SUM_ESS_TAIL] = dcanon(_ess_tail(ws, m, n, ESS_CI_LOW, ESS_CI_HIGH, False))
+    dst[unsafe_offset=SUM_RHAT] = dcanon(rhat_method(ws, m, n, RHAT_RANK))
 
 
 # ================================================================ THE BODY (host loop and kernel)
@@ -648,11 +648,11 @@ def diag_series(src: U64P, m: Int, n: Int, k: Int, j: Int, ws: U64P, which: Int,
     then one diagnostic into dst[j], or with `which` = DIAG_SUMMARY the SUM_COUNT columns into dst[j SUM_COUNT ..].
     The host loop and the device kernel call this, nothing else."""
     for t in range(m * n):  # the parameter's draws, chain-major
-        ws[t] = src[t * k + j]
+        ws[unsafe_offset=t] = src[unsafe_offset=t * k + j]
     if which < 0:
-        summary_one(ws, m, n, dst + j * SUM_COUNT)
+        summary_one(ws, m, n, dst.unsafe_offset(j * SUM_COUNT))
     else:
-        dst[j] = dcanon(diag_one(ws, m, n, which, method, relative, q_low, q_high))
+        dst[unsafe_offset=j] = dcanon(diag_one(ws, m, n, which, method, relative, q_low, q_high))
 
 
 def diag_run(which: Int, method: Int, relative: Bool, q_low: D64, q_high: D64, addr: Int, m: Int, n: Int, k: Int,

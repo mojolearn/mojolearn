@@ -605,8 +605,8 @@ def host_bootstrap(
     if n_prior > 0:
         var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=prior_at)
         for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
-            dist[i] = pp[i]
-    var dp = dist.unsafe_ptr() + n_prior
+            dist[i] = pp[unsafe_offset=i]
+    var dp = dist.unsafe_ptr().unsafe_offset(n_prior)
     var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * n)
     var chunk = host_predict_chunk(n_resamples, tasks)
     var needs_sort = stat_needs_sort(statistic)
@@ -730,8 +730,8 @@ def host_bootstrap_unpaired(
     if n_prior > 0:
         var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=prior_at)
         for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
-            dist[i] = pp[i]
-    var dp = dist.unsafe_ptr() + n_prior
+            dist[i] = pp[unsafe_offset=i]
+    var dp = dist.unsafe_ptr().unsafe_offset(n_prior)
     var tasks = host_resample_tasks(n_resamples, batch, 32 * n_resamples * (n_x + n_y))
     var chunk = host_predict_chunk(n_resamples, tasks)
 
@@ -996,7 +996,7 @@ def host_permutation_samples_stat[infinite: Bool = False](
                              imm statistic, imm split, imm samples, imm n_pooled}:
         if split:
             for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
-                np_[rr] = _host_split_pearson(pool, n, exact > 0, key, rr if exact > 0 else r_first + rr)
+                np_[unsafe_offset=rr] = _host_split_pearson(pool, n, exact > 0, key, rr if exact > 0 else r_first + rr)
             return
         if samples > 2:
             var taken = List[Int](length=n_pooled, fill=n)
@@ -1006,7 +1006,7 @@ def host_permutation_samples_stat[infinite: Bool = False](
                         draw_row_index(key, r_first + rr, i, Int32(samples)))
                     for s in range(samples):
                         taken[s * n + i] = 0 if s == chosen else n
-                np_[rr] = _host_samples_value[infinite](pool, taken, n, statistic)
+                np_[unsafe_offset=rr] = _host_samples_value[infinite](pool, taken, n, statistic)
             return
         var ranks = List[Int](length=2 * n, fill=0)
         for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
@@ -1019,7 +1019,7 @@ def host_permutation_samples_stat[infinite: Bool = False](
                     ranks[i] = n if draw_pair_flip(key, r_first + rr, i) else 0
             for i in range(n):
                 ranks[n + i] = n - ranks[i]
-            np_[rr] = _host_samples_value[infinite](pool, ranks, n, statistic)
+            np_[unsafe_offset=rr] = _host_samples_value[infinite](pool, ranks, n, statistic)
 
     if tasks == 1:
         _replicates(0)
@@ -1233,7 +1233,7 @@ def host_permutation_pairings(
             else:
                 for i in range(n):
                     at[i] = pair_partner(key, r_first + rr, n, half, i)
-            np_[rr] = canonicalize_nan(pair_correlation(_host_pair_fold(dx, dy, at), sxx, syy))
+            np_[unsafe_offset=rr] = canonicalize_nan(pair_correlation(_host_pair_fold(dx, dy, at), sxx, syy))
 
     if tasks == 1:
         _replicates(0)
@@ -1509,7 +1509,7 @@ def host_permutation_order(
         var lo = c * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):
-            a[i] = Int32(i)
+            a[unsafe_offset=i] = Int32(i)
 
     if tasks == 1:
         _identity(0)
@@ -1572,7 +1572,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
         var lo = c * chunk
         var hi = min(lo + chunk, n)
         for j in range(lo, hi):
-            kp[j] = draw_permutation_key(key, 0, j)
+            kp[unsafe_offset=j] = draw_permutation_key(key, 0, j)
 
     if tasks == 1:
         _draw(0)
@@ -1586,7 +1586,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
     var out = List[Int32](capacity=count)
     var op = ap if in_a else bp
     for q in range(count):
-        out.append(op[q])
+        out.append(op[unsafe_offset=q])
     _ = kl^
     _ = a^
     _ = b^

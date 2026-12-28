@@ -64,7 +64,7 @@ struct GmmStepKeep(Movable):
 
     def address(mut self) -> Int:
         """This keep's address, the `keep_addr` the step functions take."""
-        return Int(UnsafePointer(to=self))
+        return Int(Pointer(to=self))
 
 
 def gmm_keep_buffer(ctx: DeviceContext, keep_addr: Int, slot: Int, floats: Int) raises -> DeviceBuffer[DType.float32]:

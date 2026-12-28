@@ -3887,22 +3887,22 @@ def _new(call: _CallPtr) raises:
         raise Error("member ABI: a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
             + "passthrough, folds, worker bound, serving, the price of its nested fits)")
     var words = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if kind == META_ITERIMP:
         _new_iterimp(call)
         return
     if kind < META_VOTE_CLASSIFIER or (kind > META_KIND_LAST and not _named_kind(kind)):
         raise Error("member ABI: unknown meta member kind")
-    var plan_address = _plan_lookup(Int(words[1]))
+    var plan_address = _plan_lookup(Int(words[unsafe_offset=1]))
     var state = _mint()
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var slot = _SlotPtr(unsafe_from_address=_held(state))
     slot[].kind = kind
-    slot[].flag = words[2] != 0.0
-    slot[].stacked = kind == META_VOTE_CLASSIFIER and words[2] == 2.0
-    slot[].folds = Int(words[3])
-    slot[].cap = Int(words[4])
+    slot[].flag = words[unsafe_offset=2] != 0.0
+    slot[].stacked = kind == META_VOTE_CLASSIFIER and words[unsafe_offset=2] == 2.0
+    slot[].folds = Int(words[unsafe_offset=3])
+    slot[].cap = Int(words[unsafe_offset=4])
     shared_slot_lock(lock)
     try:
         var entry = _PlanSlotPtr(unsafe_from_address=plan_address)
@@ -4070,7 +4070,7 @@ def _new(call: _CallPtr) raises:
         # resolved once per state (never per call): the plan's (`_glue_of`).
         slot[].glue = _glue_of(call)
         if slot[].adopts != META_ADOPTS_NONE:
-            _given_new(slot, Int(words[1]))  # lane w931a: the estimators it uses as they were fitted
+            _given_new(slot, Int(words[unsafe_offset=1]))  # lane w931a: the estimators it uses as they were fitted
     except error:
         _ = _STORE.release(state)  # this library's state (minted above): the store's release, its words freed after
         raise error^
@@ -4161,7 +4161,7 @@ def _member_of(slot: _SlotPtr, u: Int, state: Int, operation: Int, weight: Float
     elif operation == MEMBER_OP_DECISION:
         cols = slot[].dec_cols[u]
         dtype = slot[].dec_dtype[u]
-    return VoteMember(Int(UnsafePointer(to=slot[].plans[u])), state, operation, cols, dtype,
+    return VoteMember(Int(Pointer(to=slot[].plans[u])), state, operation, cols, dtype,
                       Int(slot[].iota.unsafe_ptr()), weight)
 
 
@@ -4306,10 +4306,10 @@ def _gather_bytes(src: Int, index: Int, wide: Bool, count: Int, row_bytes: Int, 
         for i in range(first, last):
             var r = 0
             if wide:
-                r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)[i])
+                r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)[unsafe_offset=i])
             else:
-                r = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=index)[i])
-            unsafe_memcpy(dest=d + i * row_bytes, src=s + r * row_bytes, count=row_bytes)
+                r = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=index)[unsafe_offset=i])
+            unsafe_memcpy(dest=d.unsafe_offset(i * row_bytes), src=s.unsafe_offset(r * row_bytes), count=row_bytes)
 
     host_parallelize(_part, tasks, count * (row_bytes // 4 + 4))
 
@@ -4460,16 +4460,16 @@ def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[I
     var counts_at = Int(counts.unsafe_ptr())
 
     def _mark(u: Int) {imm seen_at, imm draws_at, imm counts_at, imm codes, imm k, imm n}:
-        var draw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=draws_at)[u]
-        var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_at)[u]
+        var draw = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=draws_at)[unsafe_offset=u]
+        var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_at)[unsafe_offset=u]
         var rows = count if draw != 0 else n
         var picks = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw)
         var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
         var marks = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=seen_at + u * k)
         for i in range(rows):  # small-loop(one pass over one unit's rows)
-            var c = Int(y[Int(picks[i]) if draw != 0 else i])
+            var c = Int(y[unsafe_offset=Int(picks[unsafe_offset=i]) if draw != 0 else i])
             if c >= 0 and c < k:
-                marks[c] = UInt8(1)
+                marks[unsafe_offset=c] = UInt8(1)
 
     host_parallelize(_mark, units, 4 * units * n)
     held = List[List[Int32]](capacity=units)
@@ -4503,8 +4503,8 @@ def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[I
     # `member_unit_recode_rows`; lane w3f3-i, 2026-11-24: was a copy of it
     # here), unit u's code table its `maps` row, one task per lacking unit.
     def _recode(i: Int) {imm lacking_at, imm targets_at, imm maps_at, imm codes, imm k, imm n}:
-        var u = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lacking_at)[i]
-        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[i]
+        var u = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lacking_at)[unsafe_offset=i]
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[unsafe_offset=i]
         member_unit_recode_rows(codes, dst, maps_at + 4 * u * k, k, 0, n)
 
     host_parallelize(_recode, len(lacking), 4 * len(lacking) * n)
@@ -4644,22 +4644,22 @@ def _user_folds(slot: _SlotPtr, n: Int, mut tr_at: List[Int], mut tr_n: List[Int
 
     def _check(f: Int) {imm bad_at, imm trp, imm trc, imm tep, imm tec, imm n}:
         var flag = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)
-        var ntr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=trc)[f]
-        var nte = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tec)[f]
+        var ntr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=trc)[unsafe_offset=f]
+        var nte = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tec)[unsafe_offset=f]
         if ntr == 0 or nte == 0:
-            flag[f] = 1
+            flag[unsafe_offset=f] = 1
             return
         var tr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](
-            unsafe_from_address=trp)[f])
+            unsafe_from_address=trp)[unsafe_offset=f])
         var te = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](
-            unsafe_from_address=tep)[f])
+            unsafe_from_address=tep)[unsafe_offset=f])
         for i in range(ntr):  # small-loop(one bounds pass over one fold's train rows)
-            if Int(tr[i]) < 0 or Int(tr[i]) >= n:
-                flag[f] = 2
+            if Int(tr[unsafe_offset=i]) < 0 or Int(tr[unsafe_offset=i]) >= n:
+                flag[unsafe_offset=f] = 2
                 return
         for i in range(nte):  # small-loop(one bounds pass over one fold's test rows)
-            if Int(te[i]) < 0 or Int(te[i]) >= n:
-                flag[f] = 2
+            if Int(te[unsafe_offset=i]) < 0 or Int(te[unsafe_offset=i]) >= n:
+                flag[unsafe_offset=f] = 2
                 return
 
     host_parallelize(_check, folds, 4 * folds * n)
@@ -4774,8 +4774,8 @@ def _joined_rows(slot: _SlotPtr, call: _CallPtr, outputs: Int, classifier: Bool,
                 for j in range(outputs):  # small-loop(one row's outputs)
                     if j > 0:
                         text += " "
-                    text += words[off[j] + Int(src[i * outputs + j])]
-                dst[i] = text^
+                    text += words[unsafe_offset=off[unsafe_offset=j] + Int(src[unsafe_offset=i * outputs + j])]
+                dst[unsafe_offset=i] = text^
 
         host_parallelize(label_rows, max(tasks, 1))
         _ = len(offsets)  # read through its address by the workers above
@@ -4800,18 +4800,18 @@ def _joined_rows(slot: _SlotPtr, call: _CallPtr, outputs: Int, classifier: Bool,
                         text += " "
                     var at = i * outputs + j
                     if kind == MEMBER_F64:
-                        text += archive_float_text(bitcast[DType.uint64](_F64P(unsafe_from_address=values)[at]), 8,
+                        text += archive_float_text(bitcast[DType.uint64](_F64P(unsafe_from_address=values)[unsafe_offset=at]), 8,
                                                    _NUMPY_PRINT_MODE)
                     elif kind == MEMBER_I64:
-                        text += String(_I64P(unsafe_from_address=values)[at])
+                        text += String(_I64P(unsafe_from_address=values)[unsafe_offset=at])
                     elif kind == MEMBER_I32:
-                        text += String(_I32P(unsafe_from_address=values)[at])
+                        text += String(_I32P(unsafe_from_address=values)[unsafe_offset=at])
                     else:
-                        var bits = UInt64(bitcast[DType.uint32](_F32P(unsafe_from_address=values)[at]))
+                        var bits = UInt64(bitcast[DType.uint32](_F32P(unsafe_from_address=values)[unsafe_offset=at]))
                         text += archive_float_text(bits, 4, _NUMPY_PRINT_MODE)
-                dst[i] = text^
+                dst[unsafe_offset=i] = text^
         except:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=failed_at)[t] = 1
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=t] = 1
 
     host_parallelize(value_rows, max(tasks, 1))
     for t in range(len(failed)):  # small-loop(one flag per task)
@@ -6490,7 +6490,7 @@ def _predict_batched(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteR
         dst = Int(wide.unsafe_ptr())
     var p = _F64P(unsafe_from_address=dst)
     for i in range(n * width):  # small-loop(one widening pass of the forest's float32 output, as trees_cast)
-        p[i] = f32[i].cast[DType.float64]()
+        p[unsafe_offset=i] = f32[i].cast[DType.float64]()
     _ = len(f32)
     if classifier and operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(slot[].glue, dst, call[].dst.data, n, k)
@@ -6922,7 +6922,7 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     try:
         # lane untangle3: the RUN once per fit through its seam (xtrees/seam_ada_fit.mojo; the single library inlines
         # `result = ada_fit_run(plan)`), the plan and the result by address
-        seam_ada_fit_run(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=result)))
+        seam_ada_fit_run(Int(Pointer(to=plan)), Int(Pointer(to=result)))
         _ = plan.n  # the run read and rescaled the plan through its address
     except error:
         if staged:
@@ -7010,11 +7010,11 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
             try:
                 var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (nested-meta)
                 inner.x = MemberMatrix(x, n, d, MEMBER_F32)
-                inner.dst = MemberMatrix(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)[u], n, 1,
+                inner.dst = MemberMatrix(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)[unsafe_offset=u], n, 1,
                                          dtype)
                 _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, inner)
             except:
-                flags[u] = UInt8(1)
+                flags[unsafe_offset=u] = UInt8(1)
 
         host_parallelize(task, m, m * member_answer_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, d,
                                                       slot[].classes))
@@ -7262,12 +7262,12 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
         var at = stages_at + 4 * s * rows
         try:
             if weighted:
-                dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
+                dp[unsafe_offset=s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
             else:
-                dp[s] = seam_score_accuracy(truth, at, rows)
+                dp[unsafe_offset=s] = seam_score_accuracy(truth, at, rows)
         except error:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[s] = UInt8(1)
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[s] = String(error)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=s] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=s] = String(error)
 
     host_parallelize(_stage, m, 8 * rows * m)  # the stages are independent: one task a stage
     for s in range(m):  # small-loop(the stages: the first refusal)
@@ -7315,18 +7315,18 @@ def _import_ada(slot: _SlotPtr, words: _F64P, count: Int) raises:
     var bad = String("member ABI: an AdaBoost member's weight words are malformed")
     if count < 2:
         raise Error(bad)
-    var na = Int(words[0])
+    var na = Int(words[unsafe_offset=0])
     if na < 0 or 1 + na >= count:
         raise Error(bad)
-    var ne = Int(words[1 + na])
+    var ne = Int(words[unsafe_offset=1 + na])
     if ne < 0 or 2 + na + ne != count:
         raise Error(bad)
     slot[].ada_alphas = List[Float64](capacity=na)
     for i in range(na):  # small-loop(the rounds' weights)
-        slot[].ada_alphas.append(words[1 + i])
+        slot[].ada_alphas.append(words[unsafe_offset=1 + i])
     slot[].ada_errors = List[Float64](capacity=ne)
     for i in range(ne):  # small-loop(the rounds' errors)
-        slot[].ada_errors.append(words[2 + na + i])
+        slot[].ada_errors.append(words[unsafe_offset=2 + na + i])
 
 
 def _unit_views(slot: _SlotPtr):
@@ -7515,9 +7515,9 @@ def _labels_among(kept: List[Int], mark: Int, y: Int, n: Int, mut codes: List[In
         var into = _I32P(unsafe_from_address=dst)
         var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: one host task's labels
-            var c = Int(src[i])
+            var c = Int(src[unsafe_offset=i])
             if c >= 0 and c < k:
-                into[i] = Int32(places[1 + c])
+                into[unsafe_offset=i] = Int32(places[unsafe_offset=1 + c])
 
     host_parallelize(recode, tasks)
     _ = len(kept)  # read through its address by the tasks
@@ -7628,7 +7628,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     if outputs > 1 and call[].class_counts != 0:
         var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
         for j in range(outputs):  # small-loop(the outputs' class counts)
-            plan.class_counts.append(counts[j])
+            plan.class_counts.append(counts[unsafe_offset=j])
     plan.scoring = Int(slot[].words[META_SEARCH_SCORING])
     plan.tolerate = slot[].words[META_SEARCH_TOLERATE] != 0.0
     plan.error_value = slot[].words[META_SEARCH_ERROR]
@@ -7748,12 +7748,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].flag and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:
         plan.scope = call[].scope
         plan.pin = call[].pin
-        plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
+        plan.kept_at = Int(Pointer(to=call[].pin_kept))
         # THE PER-INPUT PINS (lane vdf-scope-pins): the target's own token,
         # its kept word this call's `y_pin_kept` (the caller settles it).
         if call[].y_pin != 0 and call[].y.data == plan.y:
             plan.y_pin = call[].y_pin
-            plan.y_kept_at = Int(UnsafePointer(to=call[].y_pin_kept))
+            plan.y_kept_at = Int(Pointer(to=call[].y_pin_kept))
     var rows_cand = List[Int]()
     var rows_iter = List[Int]()
     var res: MselSearchResult
@@ -8124,13 +8124,13 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     plan."""
     if count < META_SEARCH_HEAD:
         raise Error("member ABI: a search member's words are malformed")
-    var best = Int(words[0])
+    var best = Int(words[unsafe_offset=0])
     # A ONE-CANDIDATE plan (lane META-SAVE: a search made by name and not fitted here, whose one candidate is the
     # base the fitted best was cloned from, as the Python serving plan's is) takes the fit's best index as it is:
     # the words keep it (best_index_, cv_results_), the nested state imported before is the refitted best
     var imported = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the imported search words)
-        imported.append(words[i])
+        imported.append(words[unsafe_offset=i])
     var at = best
     if len(slot[].base_plans) > 1:
         # lane w28-compose: a halving search's best is a row (iteration, candidate); its plan slot
@@ -8224,7 +8224,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].class_counts != 0:
             var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
             for j in range(outputs):  # small-loop(the outputs' class counts)
-                counts[j] = given[j]
+                counts[j] = given[unsafe_offset=j]
         elif outputs == 1:
             counts[0] = call[].classes
         else:
@@ -8244,7 +8244,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     if table:
         var given_columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
         for j in range(outputs):  # small-loop(the outputs' column addresses)
-            columns[j] = given_columns[j]
+            columns[j] = given_columns[unsafe_offset=j]
     else:
         # the outputs' columns one after another in one block (the core's converter; lane w973: was a loop of its own):
         # 4-byte words of either element type, as bits
@@ -8267,7 +8267,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             and (slot[].base_masks[0] & MEMBER_READS_Y_GIVEN) != 0):
         var given_columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given_src)
         for j in range(outputs):  # small-loop(the outputs' given column addresses)
-            given_table.append(given_columns[j])
+            given_table.append(given_columns[unsafe_offset=j])
     elif (not table and not classifier and given_src != 0 and len(slot[].base_masks) > 0
             and (slot[].base_masks[0] & MEMBER_READS_Y_GIVEN) != 0):
         given_cols = List[Float64](length=max(n * outputs, 1), fill=0.0)
@@ -8305,7 +8305,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         var tokens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=column_pins)
         for j in range(outputs):  # small-loop(the outputs' column tokens)
             if offers[j] != UInt8(0):
-                run.y_pin_tokens[j] = tokens[j]
+                run.y_pin_tokens[j] = tokens[unsafe_offset=j]
     try:
         _fit_offered(slot, run, call, 1)
     finally:
@@ -8313,7 +8313,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             var taken = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=column_pins)
             for j in range(outputs):  # small-loop(the outputs' column tokens)
                 if j < len(run.y_taken) and run.y_taken[j] != UInt8(0):
-                    taken[j] = 0
+                    taken[unsafe_offset=j] = 0
     _ = len(given_cols)  # read through their addresses by the fits above
     _ = len(given_table)
     _ = len(columns)
@@ -8368,7 +8368,7 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].class_counts != 0:
             var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
             for j in range(outputs):  # small-loop(the outputs' class counts)
-                counts[j] = given[j]
+                counts[j] = given[unsafe_offset=j]
         elif outputs == 1:
             counts[0] = k
         for j in range(outputs):  # small-loop(the outputs' class counts)
@@ -8494,7 +8494,7 @@ def _widen_rows(draw: Int, n: Int) -> List[Int64]:
         var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw)
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wide_at)
         for i in range(t * per, min(n, t * per + per)):
-            dst[i] = Int64(src[i])
+            dst[unsafe_offset=i] = Int64(src[unsafe_offset=i])
 
     if n > 0:
         host_parallelize(_widen, tasks, n)
@@ -8664,7 +8664,7 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
     def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n,
                        imm base_rows, imm index, imm scope, imm pin, imm took}:
         var s = _SlotPtr(unsafe_from_address=slot_at)
-        var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
+        var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[unsafe_offset=j]
         try:
             var pd = s[].pred_dtype[j]
             var inner = member_call_staged(s[].plans[j], s[].states[j])  # its call words (lane nested-meta)
@@ -8673,8 +8673,8 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
             inner.dst = MemberMatrix(buf, n, 1, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT, inner, at)
         except error:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=j] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=j] = String(error)
 
     if _all(slot[].masks, MEMBER_GIL_FREE):
         var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d,
@@ -8763,7 +8763,7 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
     def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n,
                        imm base_rows, imm index, imm scope, imm pin, imm took}:
         var s = _SlotPtr(unsafe_from_address=slot_at)
-        var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
+        var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[unsafe_offset=j]
         try:
             var pd = s[].proba_dtype[j]
             var cols = s[].proba_cols[j]
@@ -8773,8 +8773,8 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             inner.dst = MemberMatrix(buf, n, cols, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT_PROBA, inner, at)
         except error:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[unsafe_offset=j] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=j] = String(error)
 
     if _all(slot[].masks, MEMBER_GIL_FREE):
         var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d,
@@ -8971,14 +8971,14 @@ def _rfe_cw_spec(call: _CallPtr) -> List[Float64]:
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= _RFE_FORWARD_AT + 1:
         return spec^
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var at = _RFE_FORWARD_AT + 1 + Int(words[_RFE_FORWARD_AT])
+    var at = _RFE_FORWARD_AT + 1 + Int(words[unsafe_offset=_RFE_FORWARD_AT])
     if at >= call[].param_count:
         return spec^
-    var length = Int(words[at])
+    var length = Int(words[unsafe_offset=at])
     if length <= 0 or at + 1 + length > call[].param_count:
         return spec^
     for k in range(length):  # small-loop(the spec's words, once per RFE fit)
-        spec.append(words[at + 1 + k])
+        spec.append(words[unsafe_offset=at + 1 + k])
     return spec^
 
 
@@ -9090,14 +9090,14 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
         # origin/main's door did (bindings/prep_select_native_door.mojo:463-465 `importance_word and not
         # final_importances`); the rounds set it whatever the option says. One word read per fit.
         var fit_options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if fit_options[0] != 0.0:
+        if fit_options[unsafe_offset=0] != 0.0:
             plan.importance_word = False
         if call[].param_count > _RFE_FORWARD_AT + 1:
             # lane wiring-core (parity-main G01 W1): RFE.fit(**fit_params): the nested estimator's own fit option words
             # the host door packed after RFE's one (core/member_host_door.mojo `_forwarded_fit_words`: [count,
             # words...] at word _RFE_FORWARD_AT), lent to every round's fit and the final fit (THE LIFETIME RULE: the
             # door's words live until this FIT returns)
-            var count = Int(fit_options[_RFE_FORWARD_AT])
+            var count = Int(fit_options[unsafe_offset=_RFE_FORWARD_AT])
             if count > 0 and _RFE_FORWARD_AT + 1 + count <= call[].param_count:
                 plan.extras.options = call[].params + 8 * (_RFE_FORWARD_AT + 1)
                 plan.extras.option_count = count
@@ -9113,8 +9113,8 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
                     for k in range(count):  # small-loop(the forwarded option words, once per RFE fit)
                         while len(merged) <= k:  # small-loop(the merged words' length, once per RFE fit)
                             merged.append(0.0)
-                        if bitcast[DType.uint64](given[k]) != 0:
-                            merged[k] = given[k]
+                        if bitcast[DType.uint64](given[unsafe_offset=k]) != 0:
+                            merged[k] = given[unsafe_offset=k]
                     plan.extras.options = Int(merged.unsafe_ptr())
                     plan.extras.option_count = len(merged)
     plan.refusal = slot[].refusal.copy()
@@ -9162,11 +9162,11 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     if full and (_rfe_mask(slot) & MEMBER_CAN_SCOPE) != 0 and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:
         plan.scope = call[].scope
         plan.pin = call[].pin
-        plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
+        plan.kept_at = Int(Pointer(to=call[].pin_kept))
     # lane seams (2026-12-10): the RUN through the prep stack's seam (x_prep/seam_select_run.mojo: the direct call in
     # the single library, one prep-unit call in a split build), once per RFE fit; the plan and the result by address
     var res = RfeFitResult()
-    seam_rfe_fit_run(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=res)))
+    seam_rfe_fit_run(Int(Pointer(to=plan)), Int(Pointer(to=res)))
     _ = plan.n  # read by the run through its address: alive past it
     _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
     return res^
@@ -9294,7 +9294,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
         var job = _RfecvFolds(Int(slot), Int(call), Int(cslot), Int(columns.unsafe_ptr()), Int(tr_at.unsafe_ptr()),
                               Int(tr_n.unsafe_ptr()), Int(te_at.unsafe_ptr()), Int(te_n.unsafe_ptr()), nsel, weights,
                               k, Int(scores.unsafe_ptr()), Int(supports.unsafe_ptr()), Int(errors.unsafe_ptr()))
-        var job_at = Int(UnsafePointer(to=job))
+        var job_at = Int(Pointer(to=job))
         # THE WORKERS (module note above): the member set's rule over the folds' estimator units
         var probe = _set_of(slot, call[].x.data, n, d, call[].y.dtype)
         for _ in range(folds):  # driver-loop: over the folds (one probe unit each, nothing fitted)
@@ -9406,7 +9406,7 @@ def _rfecv_fold_task(job_at: Int, t: Int):
     try:
         _rfecv_fold(job_at, f)
     except error:
-        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=job[].errors_at)[f] = String(error)
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=job[].errors_at)[unsafe_offset=f] = String(error)
 
 
 def _rfecv_fold(job_at: Int, f: Int) raises:
@@ -9419,10 +9419,10 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     var call = _CallPtr(unsafe_from_address=job[].call)
     var n = call[].x.rows
     var d = call[].x.cols
-    var tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].tr_at)[f]
-    var n_tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].tr_n)[f]
-    var te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].te_at)[f]
-    var n_te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].te_n)[f]
+    var tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].tr_at)[unsafe_offset=f]
+    var n_tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].tr_n)[unsafe_offset=f]
+    var te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].te_at)[unsafe_offset=f]
+    var n_te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].te_n)[unsafe_offset=f]
     var x_tr = _gather_at(slot[].glue, call[].x.data, n, d, tr, n_tr, job[].columns_at, d)
     var y_tr = _gather_words_at(slot[].glue, call[].y.data, n, tr, n_tr)
     var y_te = _gather_words_at(slot[].glue, call[].y.data, n, te, n_te)
@@ -9434,13 +9434,13 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     var step_score: RfeStepScore = _rfecv_step_score
     var res = _rfe_run(slot, call, Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
                        Int(w_tr.unsafe_ptr()) if job[].weights != 0 else 0, job[].nsel,
-                       Int(UnsafePointer(to=step_score)), Int(UnsafePointer(to=step)), False)
+                       Int(Pointer(to=step_score)), Int(Pointer(to=step)), False)
     var fold_scores = res.step_scores.copy()
     var fold_support = res.step_columns.copy()
     try:
         # the final estimator (min_features_to_select columns), scored after the run as scikit-learn's last
         # step_score is
-        fold_scores.append(_rfecv_step_score(Int(UnsafePointer(to=step)), Int(UnsafePointer(to=res.final_plan)),
+        fold_scores.append(_rfecv_step_score(Int(Pointer(to=step)), Int(Pointer(to=res.final_plan)),
                                              res.final_state, Int(res.columns.unsafe_ptr()), len(res.columns)))
         fold_support.append(res.columns.copy())
     finally:
@@ -9452,8 +9452,8 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     _ = len(y_tr)
     _ = len(w_tr)
     _ = len(y_te)
-    MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=job[].scores_at)[f] = fold_scores^
-    MutPointer[List[List[Int32]], MutUntrackedOrigin](unsafe_from_address=job[].supports_at)[f] = fold_support^
+    MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=job[].scores_at)[unsafe_offset=f] = fold_scores^
+    MutPointer[List[List[Int32]], MutUntrackedOrigin](unsafe_from_address=job[].supports_at)[unsafe_offset=f] = fold_support^
 
 
 struct _RfecvStep(Movable):
@@ -9588,7 +9588,7 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
     if outputs > 1 and call[].class_counts != 0:
         var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
         for o in range(outputs):  # small-loop(the outputs' class counts)
-            counts.append(given[o])
+            counts.append(given[unsafe_offset=o])
     var cmask = slot[].base_masks[1]
     for _ in range(iterations):  # driver-loop: over the greedy steps (serial by nature: each reads the last)
         # THE STEP'S CANDIDATES, ONE MEMBER SET (lane w550-a2a): every feature not yet chosen is one unit, the carrier
@@ -9685,23 +9685,23 @@ def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
     var bad = String("member ABI: an RFE member's words are malformed")
     if count < 2:
         raise Error(bad)
-    var d = Int(words[0])
-    var k = Int(words[1])
+    var d = Int(words[unsafe_offset=0])
+    var k = Int(words[unsafe_offset=1])
     var mode = _rfe_mode(slot[].words)
     var least = 1 if mode == RFE_MODE_RFE or mode == RFE_MODE_CV else 0
     if d < 1 or k < least or k > d or count < 2 + 2 * d + k or (mode == RFE_MODE_RFE and count != 2 + 2 * d + k):
         raise Error(bad)
     slot[].rfe_tail = List[Float64](capacity=count - (2 + 2 * d + k))
     for j in range(2 + 2 * d + k, count):  # small-loop(the selector's tail words)
-        slot[].rfe_tail.append(words[j])
+        slot[].rfe_tail.append(words[unsafe_offset=j])
     slot[].rfe_support = List[Float32](length=d, fill=0.0)
     slot[].rfe_ranking = List[Float32](length=d, fill=0.0)
     slot[].rfe_columns = List[Int32](length=k, fill=Int32(0))
     for j in range(d):  # small-loop(the imported support and ranking, feature count)
-        slot[].rfe_support[j] = Float32(words[2 + j])
-        slot[].rfe_ranking[j] = Float32(words[2 + d + j])
+        slot[].rfe_support[j] = Float32(words[unsafe_offset=2 + j])
+        slot[].rfe_ranking[j] = Float32(words[unsafe_offset=2 + d + j])
     for j in range(k):  # small-loop(the imported kept column ids)
-        var c = Int(words[2 + 2 * d + j])
+        var c = Int(words[unsafe_offset=2 + 2 * d + j])
         if c < 0 or c >= d:
             raise Error(bad)
         slot[].rfe_columns[j] = Int32(c)
@@ -9819,9 +9819,9 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
             var cols = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_at)
             for r in range(t * per, min(rows, t * per + per)):  # small-loop(one task's rows)
                 for c in range(dd):  # small-loop(one row's fitted features: zeros first)
-                    dst[r * dd + c] = Float32(0)
+                    dst[unsafe_offset=r * dd + c] = Float32(0)
                 for j in range(kk):  # small-loop(one row's kept columns)
-                    dst[r * dd + Int(cols[j])] = src[r * kk + j]
+                    dst[unsafe_offset=r * dd + Int(cols[unsafe_offset=j])] = src[unsafe_offset=r * kk + j]
 
         host_parallelize(_part, tasks, 2 * rows * dd)
         _ = len(slot[].rfe_columns)  # read by the tasks above
@@ -11212,7 +11212,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
             member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(words.unsafe_ptr()) + 4 * done, MEMBER_F32, m, 1,
                            False)
             if m > 0:
-                unsafe_memcpy(dest=tested.unsafe_ptr() + done, src=_I32P(unsafe_from_address=te_at[f]), count=m)
+                unsafe_memcpy(dest=tested.unsafe_ptr().unsafe_offset(done), src=_I32P(unsafe_from_address=te_at[f]), count=m)
             done += m
             _ = len(values)  # read through its address by the move
             _ = len(block)
@@ -11307,9 +11307,9 @@ def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table
             var output = _chain_values(slot[].glue, asked, ocols, n, operation, False, classifier, slot[].more_words, at,
                                        labels, List[Int](), name)
             if n > 0:
-                unsafe_memcpy(dest=by_output.unsafe_ptr() + o * n, src=output.unsafe_ptr(), count=n)
+                unsafe_memcpy(dest=by_output.unsafe_ptr().unsafe_offset(o * n), src=output.unsafe_ptr(), count=n)
         elif n > 0:  # the feature column IS the answer
-            unsafe_memcpy(dest=by_output.unsafe_ptr() + o * n, src=feature.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=by_output.unsafe_ptr().unsafe_offset(o * n), src=feature.unsafe_ptr(), count=n)
         _ = len(feature)
         _ = len(block)
     table = List[Float64](length=max(n * t, 1), fill=0.0)
@@ -11812,20 +11812,20 @@ def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
     var select = slot[].adopts == META_ADOPTS_SELECT
     try:
         for u in range(count):  # small-loop(the adopted estimators)
-            var asked = member_state_find_held(Int(handles[u]))
+            var asked = member_state_find_held(Int(handles[unsafe_offset=u]))
             if not asked[].record.fitted:
                 slot[].prefit_refusal = _unfitted_words(slot[].adopts, asked[].record.name)
                 if select:
                     _drop_states(slot)  # (an earlier estimator's mask is not this one's)
                 return
         for u in range(count):  # small-loop(the adopted estimators: one copy of a fitted state each)
-            var given = member_state_find_held(Int(handles[u]))
+            var given = member_state_find_held(Int(handles[unsafe_offset=u]))
             asked_name = given[].record.name.copy()
-            _prefit_keep(slot, u, given[].plan, given[].state, counts[u], given[].record.name)
+            _prefit_keep(slot, u, given[].plan, given[].state, counts[unsafe_offset=u], given[].record.name)
             slot[].prefit_labels.append(given[].record.labels.copy())
             if select:
                 ref shape = given[].record.fitted_shape
-                _prefit_read(slot, given[].plan, given[].state, shape[0] if len(shape) == 3 else 0, counts[u])
+                _prefit_read(slot, given[].plan, given[].state, shape[0] if len(shape) == 3 else 0, counts[unsafe_offset=u])
                 _drop_states(slot)
                 _prefit_install(slot)
                 _nested_outputs(slot)
@@ -12129,9 +12129,9 @@ def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
     while at < count:  # small-loop(the stacked members)
         if at + 3 > count or len(taken) >= members:
             raise Error(bad)
-        var dtype = Int(words[at])
-        var classes = Int(words[at + 1])
-        var length = Int(words[at + 2])
+        var dtype = Int(words[unsafe_offset=at])
+        var classes = Int(words[unsafe_offset=at + 1])
+        var length = Int(words[unsafe_offset=at + 2])
         at += 3
         var one = List[MemberLabels]()
         counts.append(classes)
@@ -12145,7 +12145,7 @@ def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
             var text = List[UInt8](capacity=length)
             var start = 0
             for b in range(length):  # small-loop(the classes' bytes)
-                var v = Int(words[at + classes + b])
+                var v = Int(words[unsafe_offset=at + classes + b])
                 if v < 0 or v > 255:
                     raise Error(bad)
                 text.append(UInt8(v))
@@ -12158,7 +12158,7 @@ def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
         elif (dtype == MEMBER_I64 or dtype == MEMBER_F64) and length == 0:
             var values = List[UInt64](capacity=classes)
             for c in range(classes):  # small-loop(the classes)
-                values.append(bitcast[DType.uint64](words[at + c]))
+                values.append(bitcast[DType.uint64](words[unsafe_offset=at + c]))
             one.append(MemberLabels(dtype, values^))
         else:
             raise Error(bad)
@@ -12645,7 +12645,7 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
         if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32):
             var columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=y.data)
             for j in range(y.cols):  # driver-loop: over the outputs (one scan per column)
-                if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=columns[j]),
+                if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=columns[unsafe_offset=j]),
                                            y.rows):
                     raise Error(String(META_NONFINITE) + String(first) + " y")
         return
@@ -13027,7 +13027,7 @@ def _rfe_y_finite(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: Input y contains NaN or infinity (GradientBoostingRegressor).")
         raise Error("ValueError: Input y contains NaN or infinity (GradientBoosting).")
     for i in range(words):  # small-loop(the refusal path only: is a non-finite word a NaN)
-        if values[i] != values[i]:
+        if values[unsafe_offset=i] != values[unsafe_offset=i]:
             raise Error("ValueError: Input y contains NaN.")
     raise Error("ValueError: Input y contains infinity or a value too large for dtype('float64').")
 
@@ -13170,7 +13170,7 @@ def _rows(slot: _SlotPtr, call: _CallPtr, name: String) raises -> VoteRows:
         # every scope: the one compare above
         call[].pin_kept = 0
         var view_pin = call[].pin if _one_cache(slot) else 0
-        var view_took = Int(UnsafePointer(to=call[].pin_kept)) if view_pin != 0 else 0
+        var view_took = Int(Pointer(to=call[].pin_kept)) if view_pin != 0 else 0
         return VoteRows(call[].x.data, call[].x.rows, call[].x.cols, 0, call[].x.rows, call[].scope, view_pin,
                         view_took)
     if not call[].row_index.dense_host(MEMBER_I32):
@@ -13179,7 +13179,7 @@ def _rows(slot: _SlotPtr, call: _CallPtr, name: String) raises -> VoteRows:
     # ONE TAKER PER REFERENCE (`_scope_offers`): the one reference is offered on every nested call only
     # when every scoped nested member reaches one cache; else no nested call keeps X (each puts its own).
     var pin = call[].pin if _one_cache(slot) else 0
-    var took = Int(UnsafePointer(to=call[].pin_kept)) if pin != 0 else 0
+    var took = Int(Pointer(to=call[].pin_kept)) if pin != 0 else 0
     return VoteRows(call[].x.data, call[].x.rows, call[].x.cols, call[].row_index.data, call[].row_index.rows,
                     call[].scope, pin, took)
 
@@ -14065,7 +14065,7 @@ def _outputs(call: _CallPtr) raises:
         if call[].param_count != META_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a meta member takes " + String(META_PARAM_COUNT) + " parameters")
         var words = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         if kind == META_ITERIMP:
             # audit lane AIMP: THE ITERATIVEIMPUTER KIND answers no OUTPUTS (its adapter sizes nothing through it);
             # refused in the ABI's words, never read as a vote kind's plan entry 0
@@ -14074,7 +14074,7 @@ def _outputs(call: _CallPtr) raises:
         if _ada_kind(kind):
             _outputs_ada(call, kind, call[].classes)
             return
-        if _plan_refused_first(Int(words[1]), _rfe_kind(kind)):
+        if _plan_refused_first(Int(words[unsafe_offset=1]), _rfe_kind(kind)):
             # LANE w3-fix-6: THE DOOR'S REFUSAL first (a nested Stacking whose
             # cv is a user's splitter, in a search's candidates): the entry may
             # hold no members, so `_plan_final` / `_plan_first` below raised
@@ -14087,7 +14087,7 @@ def _outputs(call: _CallPtr) raises:
             # THE PIPELINE KIND (lane w25-pipeline): the steps' plans and words copied once under the store's lock
             var pipe_plans = List[MemberPlan]()
             var pipe_words = List[Float64]()
-            _plan_parts(Int(words[1]), pipe_plans, pipe_words)
+            _plan_parts(Int(words[unsafe_offset=1]), pipe_plans, pipe_words)
             pipe_outputs_plan(pipe_plans, pipe_words, call[], call[].classes if kind == META_PIPE_CLASSIFIER else 0,
                               _name(kind))
             return
@@ -14095,28 +14095,28 @@ def _outputs(call: _CallPtr) raises:
             # THE UNION KIND (lane w25-pipeline): the entries' plans and words copied once under the store's lock
             var union_plans = List[MemberPlan]()
             var union_words = List[Float64]()
-            _plan_parts(Int(words[1]), union_plans, union_words)
+            _plan_parts(Int(words[unsafe_offset=1]), union_plans, union_words)
             union_outputs_plan(union_plans, union_words, call[])
             return
         if kind == META_TTR:
             var ttr_plans = List[MemberPlan]()
             var ttr_words = List[Float64]()
-            _plan_parts(Int(words[1]), ttr_plans, ttr_words)
+            _plan_parts(Int(words[unsafe_offset=1]), ttr_plans, ttr_words)
             ttr_outputs(ttr_plans, List[Int](), ttr_words, False, call[], _name(kind))
             return
         if _more_kind(kind):
             # lane w550-a7: THE MORE KINDS before a fit, from the base's plan and the settings words
-            _outputs_more(call, kind, _plan_first(Int(words[1])), 0, False, call[].classes, List[Float64]())
+            _outputs_more(call, kind, _plan_first(Int(words[unsafe_offset=1])), 0, False, call[].classes, List[Float64]())
             return
         if _rfe_kind(kind):
-            var entry_words = _plan_words(Int(words[1]))
+            var entry_words = _plan_words(Int(words[unsafe_offset=1]))
             if len(entry_words) < META_RFE_WORDS:  # (lane w550-a2: a selector's tail follows the eleven)
                 raise Error("member ABI: an RFE member needs its " + String(META_RFE_WORDS) + " settings words")
-            _outputs_rfe(call, _plan_first(Int(words[1])), entry_words,
+            _outputs_rfe(call, _plan_first(Int(words[unsafe_offset=1])), entry_words,
                          call[].classes if kind == META_RFE_CLASSIFIER else 0)
             return
         if _search_kind(kind):
-            _outputs_search(call, _plan_first(Int(words[1])), call[].classes if kind == META_SEARCH_CLASSIFIER else 0)
+            _outputs_search(call, _plan_first(Int(words[unsafe_offset=1])), call[].classes if kind == META_SEARCH_CLASSIFIER else 0)
             return
         if _multi_kind(kind):
             if call[].flags == MEMBER_OP_PREDICT_PROBA and kind == META_MULTI_CLASSIFIER:
@@ -14125,7 +14125,7 @@ def _outputs(call: _CallPtr) raises:
                 if call[].class_counts != 0:
                     var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
                     for j in range(max(call[].y.cols, 1)):  # small-loop(the outputs' class counts)
-                        total += given[j]
+                        total += given[unsafe_offset=j]
                 call[].out_cols = total
                 call[].out_dtype = MEMBER_F64
                 return
@@ -14135,7 +14135,7 @@ def _outputs(call: _CallPtr) raises:
             if kind == META_MULTI_CLASSIFIER:
                 call[].out_dtype = MEMBER_I32
             else:
-                var base = _plan_final(Int(words[1]))
+                var base = _plan_final(Int(words[unsafe_offset=1]))
                 var dtype = member_output_dtype(base, MEMBER_OP_PREDICT, max(call[].x.cols, 1), 1, MEMBER_F32)
                 call[].out_dtype = MEMBER_F64 if dtype == MEMBER_F64 else MEMBER_F32
             call[].classes = 0
@@ -14144,7 +14144,7 @@ def _outputs(call: _CallPtr) raises:
             if kind == META_BAG_CLASSIFIER and call[].flags == MEMBER_OP_DECISION:
                 # lane w24-audit: BaggingClassifier.decision_function is its base's width (one column for two
                 # classes, k for 'ovr', k (k - 1) / 2 for 'ovo'), float64 (`_predict_bag`)
-                var base = _plan_first(Int(words[1]))
+                var base = _plan_first(Int(words[unsafe_offset=1]))
                 if not base.member.can(MEMBER_CAN_DECISION):
                     raise Error(_bag_no_decision(kind))
                 base.classes = call[].classes
@@ -14154,9 +14154,9 @@ def _outputs(call: _CallPtr) raises:
             _outputs_unit(call, kind, call[].classes)
             return
         if not _stack_kind_code(kind):
-            _outputs_vote(call, kind, words[2] != 0.0, call[].classes)
+            _outputs_vote(call, kind, words[unsafe_offset=2] != 0.0, call[].classes)
             return
-        var final = _plan_final(Int(words[1]))
+        var final = _plan_final(Int(words[unsafe_offset=1]))
         final.classes = call[].classes if kind == META_STACK_CLASSIFIER else 0
         var asked = call[].flags
         if asked != MEMBER_OP_PREDICT and kind != META_STACK_CLASSIFIER:
@@ -14329,16 +14329,16 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a forwarded export names a nested member and a block")
     var words = _F64P(unsafe_from_address=call[].params)
     var nested = len(slot[].states)
-    var at = Int(words[0])
+    var at = Int(words[unsafe_offset=0])
     if at < 0:
         at = nested - 1
     if at < 0 or at >= nested or slot[].states[at] == 0:
-        raise Error("member ABI: a meta member has no nested member " + String(Int(words[0])) + " of "
+        raise Error("member ABI: a meta member has no nested member " + String(Int(words[unsafe_offset=0])) + " of "
                     + String(nested))
     var inner = MemberCall(slot[].plans[at].route, slot[].states[at])
     inner.flags = 0
     if count == 2:
-        inner.block = Int(words[1])
+        inner.block = Int(words[unsafe_offset=1])
     else:
         inner.block = META_BLOCK_FORWARD
         inner.params = call[].params + 8
@@ -14607,7 +14607,7 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
     var bad = String("member ABI: a CalibratedClassifierCV member's pair words are malformed")
     if count < 1:
         raise Error(bad)
-    var pairs = Int(words[0])
+    var pairs = Int(words[unsafe_offset=0])
     if pairs < 0 or pairs > count:
         raise Error(bad)  # lane META-SAVE: a hostile count never sizes a list (each pair takes words)
     var at = 1
@@ -14623,16 +14623,16 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
     for _ in range(pairs):  # driver-loop: over the pairs
         if at >= count:
             raise Error(bad)
-        var h = Int(words[at])
+        var h = Int(words[unsafe_offset=at])
         at += 1
         if h < 0 or at + h + 1 > count:  # lane META-SAVE: a negative count refused too
             raise Error(bad)
         var held = List[Int32](capacity=h)
         for c in range(h):  # small-loop(a pair's held classes)
-            held.append(Int32(Int(words[at + c])))
+            held.append(Int32(Int(words[unsafe_offset=at + c])))
         at += h
         slot[].unit_held.append(held^)
-        var cals = Int(words[at])
+        var cals = Int(words[unsafe_offset=at])
         at += 1
         if cals < 0 or cals > count:  # lane META-SAVE
             raise Error(bad)
@@ -14641,10 +14641,10 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
         for _ in range(cals):  # driver-loop: over the pair's calibrators
             if at + 4 > count:
                 raise Error(bad)
-            slot[].cal_iso.append(words[at] != 0.0)
-            slot[].cal_a.append(words[at + 1])
-            slot[].cal_b.append(words[at + 2])
-            var m = Int(words[at + 3])
+            slot[].cal_iso.append(words[unsafe_offset=at] != 0.0)
+            slot[].cal_a.append(words[unsafe_offset=at + 1])
+            slot[].cal_b.append(words[unsafe_offset=at + 2])
+            var m = Int(words[unsafe_offset=at + 3])
             at += 4
             if m < 0 or at + 2 * m > count:
                 raise Error(bad)
@@ -14652,9 +14652,9 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
             var kx = List[Float64](capacity=m)
             var ky = List[Float64](capacity=m)
             for q in range(m):  # small-loop(one calibrator's knots)
-                kx.append(words[at + q])
+                kx.append(words[unsafe_offset=at + q])
             for q in range(m):  # small-loop(one calibrator's knots)
-                ky.append(words[at + m + q])
+                ky.append(words[unsafe_offset=at + m + q])
             at += 2 * m
             slot[].cal_kx.append(kx^)
             slot[].cal_ky.append(ky^)
@@ -14666,10 +14666,10 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
     var bad = String("member ABI: a Bagging member's draw words are malformed")
     if count < 1:
         raise Error(bad)
-    var units = Int(words[0])
+    var units = Int(words[unsafe_offset=0])
     if units < 0 or units > count or count < 2:
         raise Error(bad)  # lane META-SAVE: a hostile count never sizes a list (each unit takes four words)
-    var rows = Int(words[1])  # lane w22-meta: the fit's row count (`estimators_samples_` of an every-row unit)
+    var rows = Int(words[unsafe_offset=1])  # lane w22-meta: the fit's row count (`estimators_samples_` of an every-row unit)
     if rows < 0:
         raise Error(bad)
     slot[].sample_rows = rows
@@ -14682,13 +14682,13 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
         for part in range(4):  # small-loop(a member's four runs: columns, held classes, out-of-bag rows, in-bag rows)
             if at >= count:
                 raise Error(bad)
-            var c = Int(words[at])
+            var c = Int(words[unsafe_offset=at])
             at += 1
             if c < 0 or at + c > count:
                 raise Error(bad)
             var run = List[Int32](capacity=c)
             for j in range(c):  # small-loop(one run of words)
-                run.append(words[at + j])
+                run.append(words[unsafe_offset=at + j])
             at += c
             if part == 0:
                 slot[].unit_cols.append(run^)
@@ -14701,13 +14701,13 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
     # lane w24-audit: THE BATCHED ROUTE's row weights, the trailing run `_unit_views` writes only when it has some
     slot[].batch_weights = List[Float32]()
     if at < count:
-        var c = Int(words[at])
+        var c = Int(words[unsafe_offset=at])
         at += 1
         if c < 0 or at + c != count:
             raise Error(bad)
         slot[].batch_weights = List[Float32](capacity=c)
         for j in range(c):  # small-loop(the forest's row weights, once per restore)
-            slot[].batch_weights.append(bitcast[DType.float32](words[at + j]))
+            slot[].batch_weights.append(bitcast[DType.float32](words[unsafe_offset=at + j]))
 
 
 def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
@@ -14716,7 +14716,7 @@ def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
     var bad = String("member ABI: a MultiOutputClassifier member's unit class words are malformed")
     if count < 1:
         raise Error(bad)
-    var units = Int(words[0])
+    var units = Int(words[unsafe_offset=0])
     if units < 0 or units > count:
         raise Error(bad)
     var at = 1
@@ -14724,13 +14724,13 @@ def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
     for _ in range(units):  # driver-loop: over the outputs' units
         if at >= count:
             raise Error(bad)
-        var c = Int(words[at])
+        var c = Int(words[unsafe_offset=at])
         at += 1
         if c < 0 or at + c > count:
             raise Error(bad)
         var held = List[Int32](capacity=c)
         for j in range(c):  # small-loop(a unit's held classes)
-            held.append(words[at + j])
+            held.append(words[unsafe_offset=at + j])
         at += c
         slot[].unit_held.append(held^)
 
@@ -14776,7 +14776,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].states = List[Int](length=count, fill=0)
         for u in range(count):  # driver-loop: over the nested members (their imported states change owner)
-            slot[].states[u] = Int(words[u])
+            slot[].states[u] = Int(words[unsafe_offset=u])
     elif call[].block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
         var count = call[].x.rows * call[].x.cols
         if count != len(slot[].stack_kinds) or (count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0)):
@@ -14785,7 +14785,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].widths = List[Int](length=count, fill=0)
         slot[].total = 0
         for j in range(count):  # driver-loop: over the stacked members
-            slot[].widths[j] = Int(words[j])
+            slot[].widths[j] = Int(words[unsafe_offset=j])
             slot[].total += slot[].widths[j]
     elif call[].block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
@@ -14808,9 +14808,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].out_classes = List[Int](capacity=count)
         for j in range(count):  # small-loop(the outputs)
-            if Int(words[j]) < 1:
+            if Int(words[unsafe_offset=j]) < 1:
                 raise Error("member ABI: a MultiOutputClassifier member's class count is not positive")
-            slot[].out_classes.append(Int(words[j]))
+            slot[].out_classes.append(Int(words[unsafe_offset=j]))
     elif call[].block == META_BLOCK_OOB and _bag_kind(slot[].kind):
         # lane META-SAVE: the out-of-bag outputs and score (exported by the walk since lane mf-meta3b, refused here
         # before: every Bagging restore stopped at its third block). Empty: the fit had oob_score=False
@@ -14820,7 +14820,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].oob_words = List[Float64](capacity=count)
         for i in range(count):  # driver-loop: over the out-of-bag words (once per restore)
-            slot[].oob_words.append(words[i])
+            slot[].oob_words.append(words[unsafe_offset=i])
     elif call[].block == MEMBER_BLOCK_SCALARS:
         # lane META-SAVE: the fitted feature count (an import kept 0: estimators_features_ of an every-column unit
         # answered no columns) and a Bagging's batched max_samples and bin words; classes come with MEMBER_IMPORT_DONE
@@ -14828,12 +14828,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if count < 2 or call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a meta member imports its scalars as float64 words [features, classes, ...]")
         var words = _F64P(unsafe_from_address=call[].x.data)
-        if words[0] < 0.0 or words[0] > 1.0e15:
+        if words[unsafe_offset=0] < 0.0 or words[unsafe_offset=0] > 1.0e15:
             raise Error("member ABI: a meta member's fitted feature count is out of range")
-        slot[].features = Int(words[0])
+        slot[].features = Int(words[unsafe_offset=0])
         if _bag_kind(slot[].kind) and count > 4:
-            slot[].batch_fraction = words[3]
-            slot[].batch_bins = Int(words[4])
+            slot[].batch_fraction = words[unsafe_offset=3]
+            slot[].batch_bins = Int(words[unsafe_offset=4])
     elif call[].block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
@@ -14843,7 +14843,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: a search member imports its refit_time_ as one float64 word")
         slot[].search_refit = List[Float64]()
-        slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[0])
+        slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif call[].block == META_BLOCK_SCORER and (_search_kind(slot[].kind) or _rfe_kind(slot[].kind)):
         # lane w720: the saved fit's scorer (`_scorer_pack`)
         var count = call[].x.rows * call[].x.cols
@@ -14852,7 +14852,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var words = _F64P(unsafe_from_address=call[].x.data)
         var packed = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the scorer's words, once per restore)
-            packed.append(words[i])
+            packed.append(words[unsafe_offset=i])
         if _search_kind(slot[].kind):
             _scorer_take(slot, packed, slot[].plans[0].route.device)
         else:
@@ -14865,7 +14865,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                         + "admitted length")
         var words = _F64P(unsafe_from_address=call[].x.data)
         for i in range(count):  # small-loop(the entry words)
-            slot[].words[i] = words[i]
+            slot[].words[i] = words[unsafe_offset=i]
     elif call[].block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: an RFE member imports its words as float64 words")
@@ -14893,7 +14893,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
-            slot[].more_words.append(words[i])
+            slot[].more_words.append(words[unsafe_offset=i])
     elif call[].block == META_BLOCK_PREFIT_LABELS and _labels_block_members(slot) > 0:
         # lane w931: the classes of a StackingClassifier(cv='prefit')'s bases (`_prefit_labels_out`'s words); lane w971:
         # those of the frozen classifiers a vote, a stack or a OneVsOne reads by value
@@ -14919,7 +14919,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if (call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0
                 or call[].class_counts == 0):
             raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle and its class count")
-        var given = member_state_find_held(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
+        var given = member_state_find_held(Int(_I64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]))
         var plan = given[].plan.copy()
         if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
             # lane w696: a LEAF state's construction words are its record's (what its NEW read: core/member_host_door.mojo
@@ -14930,7 +14930,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             plan.params = given[].record.words.copy()
         # audit w934a: the fit's class count, which the completing import of a LinearSVC, a recurrent classifier .. reads (a
         # state made by name keeps none in its plan: "a fitted LinearSVC state needs its class count")
-        plan.classes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)[0]
+        plan.classes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)[unsafe_offset=0]
         var made = member_new(plan)
         try:
             meta_fitted_copy_late(plan, given[].state, plan, made.state)
@@ -15008,9 +15008,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
             for j in range(len(slot[].states) if _multi_kind(kind) else 0):  # small-loop(the outputs' class counts)
                 # (core/member_meta_archive.mojo: a closing 0 ends the counts a file holds; nothing past it is read)
-                if given[j] < 1:
+                if given[unsafe_offset=j] < 1:
                     raise Error("ValueError: a saved several-output model names fewer class counts than outputs")
-                counts.append(given[j])
+                counts.append(given[unsafe_offset=j])
         elif kind == META_MULTI_CLASSIFIER:
             counts = slot[].out_classes.copy()  # lane META-SAVE: META_BLOCK_OUT_CLASSES of the walk (empty: none)
         if kind == META_MULTI_CLASSIFIER and len(counts) != len(slot[].states):
@@ -15440,14 +15440,14 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         # the box's gil is written into `ii_gil` itself before the run (as the direct form set it, a failed run
         # included) and has_member into a stack word (audit seams: was a two-word List, a heap allocation per fit)
         var supplied = 0
-        seam_meta_iterimp_run(MEMBER_OP_FIT, Int(call), 0, False, Int(UnsafePointer(to=slot[].ii_gil)),
-                              Int(UnsafePointer(to=supplied)))
+        seam_meta_iterimp_run(MEMBER_OP_FIT, Int(call), 0, False, Int(Pointer(to=slot[].ii_gil)),
+                              Int(Pointer(to=supplied)))
         # the door's transform route: the member transform whenever an estimator was supplied (its steps may be
         # none: fewer than two kept features), else the ridge's (door `_transform` :1006)
         slot[].ii_member = supplied != 0
         slot[].fitted = True
         return
-    seam_meta_iterimp_run(MEMBER_OP_TRANSFORM, Int(call), Int(UnsafePointer(to=slot[].ii_steps)), slot[].ii_member,
+    seam_meta_iterimp_run(MEMBER_OP_TRANSFORM, Int(call), Int(Pointer(to=slot[].ii_steps)), slot[].ii_member,
                           0, 0)
 
 
@@ -15695,11 +15695,11 @@ def _ada_importances(slot: _SlotPtr) raises:
         if view.dtype == MEMBER_F32:
             var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)
             for c in range(d):  # small-loop(the features)
-                acc[c] += w * Float64(src[c])
+                acc[c] += w * Float64(src[unsafe_offset=c])
         else:
             var src64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
             for c in range(d):  # small-loop(the features)
-                acc[c] += w * src64[c]
+                acc[c] += w * src64[unsafe_offset=c]
     if norm > 0.0:
         for c in range(len(acc)):  # small-loop(the features)
             acc[c] /= norm
@@ -15742,7 +15742,7 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     var sc = _F64P(unsafe_from_address=own.data)
     var scalars = List[Float64](capacity=n_scalars)
     for k in range(n_scalars):  # small-loop(the forest's scalars and metadata words)
-        scalars.append(sc[k])
+        scalars.append(sc[unsafe_offset=k])
     var trees = Int(scalars[1])
     var features = Int(scalars[0])
     var outputs = Int(scalars[3])
@@ -15771,24 +15771,24 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
             raise Error("RuntimeError: mojolearn core C API: " + name + ".estimators_[" + String(u) + "] has a short "
                 + "scalars block")
         var tw = _F64P(unsafe_from_address=ts.data)
-        if Int(tw[1]) != 1 or Int(tw[0]) != features or Int(tw[3]) != outputs or Int(tw[4]) != classes:
-            raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] was fitted on " + String(Int(tw[0]))
-                + " features with " + String(Int(tw[4])) + " classes and " + String(Int(tw[3])) + " outputs; its "
+        if Int(tw[unsafe_offset=1]) != 1 or Int(tw[unsafe_offset=0]) != features or Int(tw[unsafe_offset=3]) != outputs or Int(tw[unsafe_offset=4]) != classes:
+            raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] was fitted on " + String(Int(tw[unsafe_offset=0]))
+                + " features with " + String(Int(tw[unsafe_offset=4])) + " classes and " + String(Int(tw[unsafe_offset=3])) + " outputs; its "
                 + "member reads " + String(features) + " features with " + String(classes) + " classes and "
                 + String(outputs) + " outputs")
         # the metadata words (ensemble/forest_member_run.mojo `_scalars`: [.., n_meta, meta...]; the RF layout's
         # meta is [trees, outputs, fit notices], ensemble/mojolearn_rf_run.mojo:483): the same count, and every word
         # equal to the forest's but the tree count (the rebuilt forest's, set below) and the fit-notice mask (a note
         # about how the forest itself was fitted, which the rebuilt forest keeps: no model word)
-        var t_meta = Int(tw[5])
+        var t_meta = Int(tw[unsafe_offset=5])
         if t_meta != Int(scalars[5]) or ts.rows * ts.cols != 6 + t_meta:
             raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] holds " + String(t_meta)
                 + " model metadata words; its member's forest holds " + String(Int(scalars[5])))
         for k in range(1, t_meta):  # small-loop(one tree's metadata words, at most XF_META_MAX)
-            if k != 2 and tw[6 + k] != scalars[6 + k]:
+            if k != 2 and tw[unsafe_offset=6 + k] != scalars[6 + k]:
                 raise Error("ValueError: " + name + ".estimators_[" + String(u) + "]'s model metadata word " + String(k)
-                    + " is " + String(tw[6 + k]) + "; its member's forest holds " + String(scalars[6 + k]))
-        nodes += Int(tw[2])
+                    + " is " + String(tw[unsafe_offset=6 + k]) + "; its member's forest holds " + String(scalars[6 + k]))
+        nodes += Int(tw[unsafe_offset=2])
         if imp_all:
             try:
                 var ti = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
@@ -15806,13 +15806,13 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     offsets.append(Int32(0))
     for u in range(trees):  # driver-loop: over the member trees (one append of each tree's arrays)
         var given = member_state_find(Int(handles[u]))
-        var count = Int(_F64P(unsafe_from_address=dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[2])
+        var count = Int(_F64P(unsafe_from_address=dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[unsafe_offset=2])
         var t_off = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY)
         var t_col = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 1)
         var t_val = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 2)
         var t_left = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 3)
         var t_leaf = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 4)
-        if (t_off.rows * t_off.cols != 2 or Int(_I32P(unsafe_from_address=t_off.data)[1]) != count
+        if (t_off.rows * t_off.cols != 2 or Int(_I32P(unsafe_from_address=t_off.data)[unsafe_offset=1]) != count
                 or t_col.rows * t_col.cols != count or t_val.rows * t_val.cols != count
                 or t_left.rows * t_left.cols != count or t_leaf.rows * t_leaf.cols != count * outputs):
             raise Error("RuntimeError: mojolearn core C API: " + name + ".estimators_[" + String(u) + "]'s model "
@@ -15821,18 +15821,18 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
         var pv = _F32P(unsafe_from_address=t_val.data)
         var pl = _I32P(unsafe_from_address=t_left.data)
         for i in range(count):  # small-loop(one tree's nodes: a copy, once per assignment)
-            colid.append(pc[i])
-            quesval.append(pv[i])
-            left.append(pl[i])
+            colid.append(pc[unsafe_offset=i])
+            quesval.append(pv[unsafe_offset=i])
+            left.append(pl[unsafe_offset=i])
         var pf = _F32P(unsafe_from_address=t_leaf.data)
         for i in range(count * outputs):  # small-loop(one tree's leaves: a copy, once per assignment)
-            leaves.append(pf[i])
+            leaves.append(pf[unsafe_offset=i])
         offsets.append(offsets[u] + Int32(count))
         if imp_all:
             var t_imp = dense_block_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
             var pi = _F32P(unsafe_from_address=t_imp.data)
             for j in range(features):  # small-loop(one tree's feature importances)
-                tree_imp.append(pi[j])
+                tree_imp.append(pi[unsafe_offset=j])
     scalars[2] = Float64(nodes)
     if Int(scalars[5]) >= 1 and n_scalars > 6:
         scalars[6] = Float64(trees)  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)

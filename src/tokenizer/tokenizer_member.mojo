@@ -83,8 +83,9 @@ body. encode copies its bytes once into the body's list (the door does too); dec
 body's list (the door's `_ids` does too). A TokenBatches maps its token file once (as Python's mmap) and a call of ids
 is one gather. Nothing per id, byte or row here beyond the body's own loop.
 """
+from std.memory.alloc import unsafe_alloc
 from std.ffi import c_int, external_call
-from std.memory import alloc, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.pathlib import cwd
 from std.sys.info import CompilationTarget
 from core.member_abi import MEMBER_GIL_FREE
@@ -301,7 +302,7 @@ def _release_resources(mut slot: TokSlot):
     if slot.bpe != 0:
         var handle = _BpePtr(unsafe_from_address=slot.bpe)
         handle.unsafe_deinit_pointee()
-        handle.free()
+        handle.unsafe_free()
         slot.bpe = 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if slot.gpu != 0:
@@ -336,7 +337,7 @@ struct _Words(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def text_len(self, k: Int) -> Int:
         """The byte count of a count_tail TEXT value at word k (its count word holds minus the bytes; 0: none)."""
@@ -352,7 +353,7 @@ struct _Words(ImplicitlyCopyable, Movable):
         var raw = List[UInt8](capacity=n)
         var p = _F64P(unsafe_from_address=self.address)
         for k in range(n):  # small-loop(the bytes of one text value, once per call)
-            raw.append(UInt8(Int(p[tail + k])))
+            raw.append(UInt8(Int(p[unsafe_offset=tail + k])))
         var text = String(StringSlice(unsafe_from_utf8=Span(raw)))
         _ = len(raw)
         return text^
@@ -432,11 +433,11 @@ def _ids_of(view: MemberMatrix, at: Int, count: Int, mut ids: List[Int]) raises:
     if dtype == MEMBER_I32:
         var p = _I32P(unsafe_from_address=_view_address(view, 4))
         for k in range(count):  # the door's `_ids` conversion: one word per id (the body's input list)
-            ids.append(Int(p[at + k]))
+            ids.append(Int(p[unsafe_offset=at + k]))
     elif dtype == MEMBER_I64:
         var p = _I64P(unsafe_from_address=_view_address(view, 8))
         for k in range(count):  # the door's `_ids` conversion: one word per id
-            ids.append(Int(p[at + k]))
+            ids.append(Int(p[unsafe_offset=at + k]))
     else:
         raise Error("TypeError: tokenizer ids require a native integer buffer")
 
@@ -459,11 +460,11 @@ def _y_lengths(call: _CallPtr, total: Int, what: String, mut lengths: List[Int64
     if dtype == MEMBER_I64:
         var p = _I64P(unsafe_from_address=_view_address(y, 8))
         for k in range(n):  # admission: one word per list item
-            lengths.append(p[k])
+            lengths.append(p[unsafe_offset=k])
     elif dtype == MEMBER_I32:
         var p = _I32P(unsafe_from_address=_view_address(y, 4))
         for k in range(n):  # admission: one word per list item
-            lengths.append(Int64(p[k]))
+            lengths.append(Int64(p[unsafe_offset=k]))
     else:
         raise Error("TypeError: mojolearn core C API: " + what + "'s y holds the item lengths as int64 or int32")
     for k in range(n):  # admission: the lengths' sum (the bodies check it too)
@@ -498,7 +499,7 @@ def _adopt(var handle: BpeHandle, source: String) raises -> TokSlot:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         slot.gpu = bpe_gpu_handle_load(Int(text.unsafe_ptr()), text.byte_length())
         _ = text.byte_length()  # read by address above
-    var owned = alloc[BpeHandle](1)
+    var owned = unsafe_alloc[BpeHandle](1)
     owned.unsafe_write(handle^)
     slot.bpe = Int(owned)
     return slot^
@@ -716,11 +717,11 @@ def _decode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             if dtype == MEMBER_I64:
                 var p = _I64P(unsafe_from_address=_view_address(x, 8))
                 for k in range(n):  # the door's UNPACK copy into the one int64 buffer
-                    all_ids.append(p[k])
+                    all_ids.append(p[unsafe_offset=k])
             elif dtype == MEMBER_I32:
                 var p = _I32P(unsafe_from_address=_view_address(x, 4))
                 for k in range(n):  # the door's UNPACK copy into the one int64 buffer
-                    all_ids.append(Int64(p[k]))
+                    all_ids.append(Int64(p[unsafe_offset=k]))
             else:
                 raise Error("TypeError: tokenizer ids require a native integer buffer")
         var offs = List[Int64](length=seqs + 1, fill=Int64(0))
@@ -755,7 +756,7 @@ def _decode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 var before = len(slot[].bytes)
                 slot[].bytes.resize(before + m, UInt8(0))
                 if m > 0:
-                    unsafe_memcpy(dest=slot[].bytes.unsafe_ptr() + before, src=out.unsafe_ptr() + done, count=m)
+                    unsafe_memcpy(dest=slot[].bytes.unsafe_ptr().unsafe_offset(before), src=out.unsafe_ptr().unsafe_offset(done), count=m)
                 slot[].lengths[s] = Int64(m)
             done += m
         _ = len(all_ids)
@@ -1037,7 +1038,7 @@ def _map_file(path: String, size: Int) raises -> Int:
         cwd_fd = -2
         flags = 0x1000000
     var fd = Int(external_call["openat", c_int, num_fixed_args=3](c_int(cwd_fd),
-        target.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(0)))
+        target.as_c_string_span().ptr(), c_int(flags), c_int(0)))
     if fd < 0:
         raise _io_error(path, posix_errno())
     var address = external_call["mmap", Int](Int(0), size, c_int(1), c_int(2), c_int(fd), Int(0))  # PROT_READ, MAP_PRIVATE
@@ -1423,9 +1424,9 @@ def tok_trained_from_words(address: Int, count: Int) raises -> TokSlot:
     vocab.merge_left.reserve(m)
     vocab.merge_right.reserve(m)
     for k in range(m):  # driver-loop: over the merges, once per construction
-        vocab.merge_left.append(Int(p[at + 3 * k]))
-        vocab.merge_right.append(Int(p[at + 3 * k + 1]))
-        news.append(Int64(Int(p[at + 3 * k + 2])))
+        vocab.merge_left.append(Int(p[unsafe_offset=at + 3 * k]))
+        vocab.merge_right.append(Int(p[unsafe_offset=at + 3 * k + 1]))
+        news.append(Int64(Int(p[unsafe_offset=at + 3 * k + 2])))
     at += 3 * m
     trained_vocab_settle(vocab, n, m)
     var slot = _trained_slot(vocab^, 0, 0)
@@ -1448,7 +1449,7 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
     lengths.reserve(n)
     var summed = 0
     for k in range(n):  # driver-loop: over vocabulary entries (their lengths, once per construction)
-        var size = Int(p[first + k])
+        var size = Int(p[unsafe_offset=first + k])
         lengths.append(size)
         summed += size
     if summed != total:

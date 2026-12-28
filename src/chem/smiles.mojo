@@ -230,13 +230,13 @@ def _at(text: BP, i: Int, end: Int) -> Int:
     """The byte at i, or 0 past the end."""
     if i >= end:
         return 0
-    return Int(text[i])
+    return Int(text[unsafe_offset=i])
 
 
 @always_inline
 def _fail(stat: IP, m: Int, code: Int, pos: Int, lo: Int) -> Int:
-    stat[4 * m] = Int32(code)
-    stat[4 * m + 1] = Int32(pos - lo)
+    stat[unsafe_offset=4 * m] = Int32(code)
+    stat[unsafe_offset=4 * m + 1] = Int32(pos - lo)
     return code
 
 
@@ -255,30 +255,30 @@ def _add_bond(
         return True
     var gu = atom_base + u
     var gv = atom_base + v
-    var a = Int(link[gu])
-    var b = Int(link[gv])
+    var a = Int(link[unsafe_offset=gu])
+    var b = Int(link[unsafe_offset=gv])
     while a >= 0 and b >= 0:  # small-loop(as many steps as the atom of fewer bonds has bonds)
-        var x = Int(g[l.bb() + a])
-        var y = Int(g[l.be() + a])
+        var x = Int(g[unsafe_offset=l.bb() + a])
+        var y = Int(g[unsafe_offset=l.be() + a])
         if (x == gu and y == gv) or (x == gv and y == gu):
             return False
-        var p = Int(g[l.bb() + b])
-        var q = Int(g[l.be() + b])
+        var p = Int(g[unsafe_offset=l.bb() + b])
+        var q = Int(g[unsafe_offset=l.be() + b])
         if (p == gu and q == gv) or (p == gv and q == gu):
             return False
-        a = Int(link[l.a + 2 * a + (0 if x == gu else 1)])
-        b = Int(link[l.a + 2 * b + (0 if p == gv else 1)])
+        a = Int(link[unsafe_offset=l.a + 2 * a + (0 if x == gu else 1)])
+        b = Int(link[unsafe_offset=l.a + 2 * b + (0 if p == gv else 1)])
     var t = sym
     if t == 0:
-        t = BOND_AROMATIC if (Int(g[l.arom() + gu]) != 0 and Int(g[l.arom() + gv]) != 0) else BOND_SINGLE
+        t = BOND_AROMATIC if (Int(g[unsafe_offset=l.arom() + gu]) != 0 and Int(g[unsafe_offset=l.arom() + gv]) != 0) else BOND_SINGLE
     var e = bond_base + nb
-    g[l.bb() + e] = Int32(gu)
-    g[l.be() + e] = Int32(gv)
-    g[l.bt() + e] = Int32(t)
-    link[l.a + 2 * e] = link[gu]
-    link[gu] = Int32(e)
-    link[l.a + 2 * e + 1] = link[gv]
-    link[gv] = Int32(e)
+    g[unsafe_offset=l.bb() + e] = Int32(gu)
+    g[unsafe_offset=l.be() + e] = Int32(gv)
+    g[unsafe_offset=l.bt() + e] = Int32(t)
+    link[unsafe_offset=l.a + 2 * e] = link[unsafe_offset=gu]
+    link[unsafe_offset=gu] = Int32(e)
+    link[unsafe_offset=l.a + 2 * e + 1] = link[unsafe_offset=gv]
+    link[unsafe_offset=gv] = Int32(e)
     return True
 
 
@@ -290,12 +290,12 @@ def smiles_body(
     on are written (num_hs -1 for an organic-subset atom, whose hydrogens `implicit_h_item` sets). `link` (fill pass
     only): the per-atom bond lists of `_add_bond` (l.a + 2 l.b words), every word -1 on entry. Returns the status
     code; on a refusal stat[4m] is the code and stat[4m + 1] its byte position in the string."""
-    var lo = Int(offs[m])
-    var end = Int(offs[m + 1])
-    stat[4 * m] = 0
-    stat[4 * m + 1] = 0
-    var atom_base = Int(g[l.atom_ptr() + m]) if fill else 0
-    var bond_base = Int(g[l.bond_ptr() + m]) if fill else 0
+    var lo = Int(offs[unsafe_offset=m])
+    var end = Int(offs[unsafe_offset=m + 1])
+    stat[unsafe_offset=4 * m] = 0
+    stat[unsafe_offset=4 * m + 1] = 0
+    var atom_base = Int(g[unsafe_offset=l.atom_ptr() + m]) if fill else 0
+    var bond_base = Int(g[unsafe_offset=l.bond_ptr() + m]) if fill else 0
     var stack = Array[Int32, SMILES_MAX_DEPTH](fill=Int32(-1))
     var ring_atom = Array[Int32, SMILES_RINGS](fill=Int32(-1))
     var ring_sym = Array[Int32, SMILES_RINGS](fill=Int32(0))
@@ -308,7 +308,7 @@ def smiles_body(
     var have_pend = False
     var pos = lo
     while pos < end:
-        var c = Int(text[pos])
+        var c = Int(text[unsafe_offset=pos])
         if _is_end(c):
             break
         if c == 40:  # (
@@ -390,8 +390,8 @@ def smiles_body(
         var iso = 0
         if c == 91:  # [
             var p = pos + 1
-            while p < end and _is_digit(Int(text[p])):
-                iso = iso * 10 + (Int(text[p]) - 48)
+            while p < end and _is_digit(Int(text[unsafe_offset=p])):
+                iso = iso * 10 + (Int(text[unsafe_offset=p]) - 48)
                 if iso > 999:
                     return _fail(stat, m, SM_BRACKET, p, lo)
                 p += 1
@@ -453,11 +453,11 @@ def smiles_body(
             return _fail(stat, m, SM_ELEMENT, pos - 1, lo)
         if fill:
             var ga = atom_base + na
-            g[l.z() + ga] = Int32(z)
-            g[l.chg() + ga] = Int32(chg)
-            g[l.arom() + ga] = Int32(arom)
-            g[l.hs() + ga] = Int32(hs)
-            g[l.iso() + ga] = Int32(iso)
+            g[unsafe_offset=l.z() + ga] = Int32(z)
+            g[unsafe_offset=l.chg() + ga] = Int32(chg)
+            g[unsafe_offset=l.arom() + ga] = Int32(arom)
+            g[unsafe_offset=l.hs() + ga] = Int32(hs)
+            g[unsafe_offset=l.iso() + ga] = Int32(iso)
         if prev >= 0:
             if not _add_bond(fill, g, l, link, atom_base, bond_base, nb, prev, na, pend):
                 return _fail(stat, m, SM_DUPLICATE_BOND, pos - 1, lo)
@@ -478,16 +478,16 @@ def smiles_body(
         return _fail(stat, m, SM_UNCLOSED_RING, pos, lo)
     if na == 0:
         return _fail(stat, m, SM_EMPTY, pos, lo)
-    stat[4 * m + 2] = Int32(na)
-    stat[4 * m + 3] = Int32(nb)
+    stat[unsafe_offset=4 * m + 2] = Int32(na)
+    stat[unsafe_offset=4 * m + 3] = Int32(nb)
     return SM_OK
 
 
 def aromatic_fix_item(m: Int, g: IP, w: IP, l: GL):
     """An aromatic bond of molecule m that lies on no ring becomes single (after `prepare_item`)."""
-    for e in range(Int(g[l.bond_ptr() + m]), Int(g[l.bond_ptr() + m + 1])):
-        if Int(g[l.bt() + e]) == BOND_AROMATIC and Int(w[l.rbond() + e]) == 0:
-            g[l.bt() + e] = Int32(BOND_SINGLE)
+    for e in range(Int(g[unsafe_offset=l.bond_ptr() + m]), Int(g[unsafe_offset=l.bond_ptr() + m + 1])):
+        if Int(g[unsafe_offset=l.bt() + e]) == BOND_AROMATIC and Int(w[unsafe_offset=l.rbond() + e]) == 0:
+            g[unsafe_offset=l.bt() + e] = Int32(BOND_SINGLE)
 
 
 @always_inline
@@ -514,20 +514,20 @@ def _valence(z: Int, k: Int) -> Int:
 
 def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
     """The hydrogens of molecule m's organic-subset atoms (num_hs -1 after the fill pass), after `prepare_item`."""
-    for a in range(Int(g[l.atom_ptr() + m]), Int(g[l.atom_ptr() + m + 1])):
-        if Int(g[l.hs() + a]) >= 0:
+    for a in range(Int(g[unsafe_offset=l.atom_ptr() + m]), Int(g[unsafe_offset=l.atom_ptr() + m + 1])):
+        if Int(g[unsafe_offset=l.hs() + a]) >= 0:
             continue
         var s = 0
-        for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-            var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+        for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+            var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
             if t == BOND_DOUBLE:
                 s += 2
             elif t == BOND_TRIPLE:
                 s += 3
             else:
                 s += 1
-        var z = Int(g[l.z() + a])
-        var aromatic = Int(g[l.arom() + a]) != 0
+        var z = Int(g[unsafe_offset=l.z() + a])
+        var aromatic = Int(g[unsafe_offset=l.arom() + a]) != 0
         if aromatic:
             s += 1
         var h = 0
@@ -540,7 +540,7 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
                 break
             if aromatic:
                 break
-        g[l.hs() + a] = Int32(h)
+        g[unsafe_offset=l.hs() + a] = Int32(h)
 
 
 # ------------------------------------------------------------------ kekulisation (RDKit's Kekulize, before perception)
@@ -580,13 +580,13 @@ def _kek_valence(z: Int, k: Int) -> Int:
 def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
     """Molecule m's atoms written aromatic kekulised (the section comment above), after `implicit_h_item`, before
     `aromaticity_item`; stat[4 m] = SM_KEKULE when no Kekule structure exists. Host only; integers only."""
-    var a0 = Int(g[l.atom_ptr() + m])
-    var a1 = Int(g[l.atom_ptr() + m + 1])
-    var b0 = Int(g[l.bond_ptr() + m])
-    var b1 = Int(g[l.bond_ptr() + m + 1])
+    var a0 = Int(g[unsafe_offset=l.atom_ptr() + m])
+    var a1 = Int(g[unsafe_offset=l.atom_ptr() + m + 1])
+    var b0 = Int(g[unsafe_offset=l.bond_ptr() + m])
+    var b1 = Int(g[unsafe_offset=l.bond_ptr() + m + 1])
     var has_arom = False
     for a in range(a0, a1):
-        if Int(g[l.arom() + a]) != 0:
+        if Int(g[unsafe_offset=l.arom() + a]) != 0:
             has_arom = True
             break
     if not has_arom:
@@ -594,12 +594,12 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
     var n = a1 - a0
     var need = List[Bool](length=n, fill=False)
     for a in range(a0, a1):
-        if Int(g[l.arom() + a]) == 0:
+        if Int(g[unsafe_offset=l.arom() + a]) == 0:
             continue
-        var sbo = Int(g[l.hs() + a])
-        var degree = Int(g[l.hs() + a])
-        for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-            var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+        var sbo = Int(g[unsafe_offset=l.hs() + a])
+        var degree = Int(g[unsafe_offset=l.hs() + a])
+        for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+            var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
             degree += 1
             if t == BOND_DOUBLE:
                 sbo += 2
@@ -607,8 +607,8 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
                 sbo += 3
             else:
                 sbo += 1
-        var z = Int(g[l.z() + a])
-        var shift = Int(g[l.chg() + a])
+        var z = Int(g[unsafe_offset=l.z() + a])
+        var shift = Int(g[unsafe_offset=l.chg() + a])
         if z == 5 or (z == 6 and shift > 0):
             shift = -shift
         var dv = -1
@@ -625,9 +625,9 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
     # every aromatic bond single; the matching over bonds between two candidates
     var was_arom = List[Bool](length=b1 - b0, fill=False)
     for e in range(b0, b1):
-        if Int(g[l.bt() + e]) == BOND_AROMATIC:
+        if Int(g[unsafe_offset=l.bt() + e]) == BOND_AROMATIC:
             was_arom[e - b0] = True
-            g[l.bt() + e] = Int32(BOND_SINGLE)
+            g[unsafe_offset=l.bt() + e] = Int32(BOND_SINGLE)
     var mate = List[Int](length=n, fill=-1)  # the bond matched at an atom
     var stack_atom = List[Int]()
     var stack_k = List[Int]()
@@ -642,7 +642,7 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
             x = stack_atom[len(stack_atom) - 1]
             k = stack_k[len(stack_k) - 1] + 1
             var e_old = mate[x]
-            var o_old = Int(g[l.be() + e_old]) if Int(g[l.bb() + e_old]) == a0 + x else Int(g[l.bb() + e_old])
+            var o_old = Int(g[unsafe_offset=l.be() + e_old]) if Int(g[unsafe_offset=l.bb() + e_old]) == a0 + x else Int(g[unsafe_offset=l.bb() + e_old])
             mate[x] = -1
             mate[o_old - a0] = -1
             _ = stack_atom.pop()
@@ -655,11 +655,11 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
                     break
             if x < 0:
                 break  # every candidate matched
-            k = Int(w[l.nlo() + a0 + x])
+            k = Int(w[unsafe_offset=l.nlo() + a0 + x])
         var placed = False
-        while k < Int(w[l.nhi() + a0 + x]):  # small-loop(degree <= MAX_DEGREE)
-            var e = Int(w[l.nbond() + k])
-            var o = Int(w[l.natom() + k]) - a0
+        while k < Int(w[unsafe_offset=l.nhi() + a0 + x]):  # small-loop(degree <= MAX_DEGREE)
+            var e = Int(w[unsafe_offset=l.nbond() + k])
+            var o = Int(w[unsafe_offset=l.natom() + k]) - a0
             if was_arom[e - b0] and need[o] and mate[o] < 0 and o != x:
                 mate[x] = e
                 mate[o] = e
@@ -677,14 +677,14 @@ def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
         back += 1
         resume = True
     if not ok:
-        stat[4 * m] = Int32(SM_KEKULE)
-        stat[4 * m + 1] = Int32(0)
+        stat[unsafe_offset=4 * m] = Int32(SM_KEKULE)
+        stat[unsafe_offset=4 * m + 1] = Int32(0)
         return
     for i in range(n):
         if mate[i] >= 0:
-            g[l.bt() + mate[i]] = Int32(BOND_DOUBLE)
+            g[unsafe_offset=l.bt() + mate[i]] = Int32(BOND_DOUBLE)
     for a in range(a0, a1):
-        g[l.arom() + a] = Int32(0)
+        g[unsafe_offset=l.arom() + a] = Int32(0)
 
 
 # ------------------------------------------------------------------ aromaticity perception (RDKit's default model)
@@ -751,32 +751,32 @@ def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
     countAtomElec, read from the bonds (after `kekulize_item`) and the hydrogens `implicit_h_item` gave them;
     _DON_NONE for an atom still flagged aromatic or bonded aromatically (none after `kekulize_item`; kept for a
     caller's graph)."""
-    if Int(g[l.arom() + a]) != 0:
+    if Int(g[unsafe_offset=l.arom() + a]) != 0:
         return _DON_NONE
-    var z = Int(g[l.z() + a])
+    var z = Int(g[unsafe_offset=l.z() + a])
     var dv = _default_valence(z)
     if dv <= 1:
         return _DON_NONE
-    var degree = Int(g[l.hs() + a])
+    var degree = Int(g[unsafe_offset=l.hs() + a])
     var unsat = 0
     var ring_multiple = False
     var exo_partner = -1
-    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-        var e = Int(w[l.nbond() + k])
-        var t = Int(g[l.bt() + e])
+    for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+        var e = Int(w[unsafe_offset=l.nbond() + k])
+        var t = Int(g[unsafe_offset=l.bt() + e])
         degree += 1
         if t == BOND_AROMATIC:
             return _DON_NONE
         if t == BOND_DOUBLE or t == BOND_TRIPLE:
             unsat += 1 if t == BOND_DOUBLE else 2
-            if Int(w[l.rbond() + e]) != 0:
+            if Int(w[unsafe_offset=l.rbond() + e]) != 0:
                 ring_multiple = True
             else:
-                exo_partner = Int(w[l.natom() + k])
+                exo_partner = Int(w[unsafe_offset=l.natom() + k])
     # countAtomElec
     if degree > 3:
         return _DON_NONE
-    var chg = Int(g[l.chg() + a])
+    var chg = Int(g[unsafe_offset=l.chg() + a])
     var nlp = max(elem_outer(z) - dv - chg, 0)
     var nelec = (dv - degree) + nlp
     if nelec > 1 and unsat > 1:
@@ -784,7 +784,7 @@ def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
     if nelec < 0:
         return _DON_NONE
     # getAtomDonorTypeArom (an exocyclic multiple bond to a more electronegative atom steals an electron)
-    var steals = exo_partner >= 0 and _more_electronegative(Int(g[l.z() + exo_partner]), z)
+    var steals = exo_partner >= 0 and _more_electronegative(Int(g[unsafe_offset=l.z() + exo_partner]), z)
     if nelec == 0:
         if exo_partner >= 0:
             return _DON_VACANT
@@ -807,13 +807,13 @@ def _candidate(g: IP, w: IP, l: GL, a: Int, donor: Int) -> Bool:
     within the default valence of the isoelectronic element (Z - charge); at most one multiple bond."""
     if donor == _DON_NONE:
         return False
-    var z = Int(g[l.z() + a])
+    var z = Int(g[unsafe_offset=l.z() + a])
     if z > 18 and z != 34:
         return False
-    var total = Int(g[l.hs() + a])
+    var total = Int(g[unsafe_offset=l.hs() + a])
     var multiples = 0
-    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
-        var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+    for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+        var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
         if t == BOND_DOUBLE:
             total += 2
             multiples += 1
@@ -822,7 +822,7 @@ def _candidate(g: IP, w: IP, l: GL, a: Int, donor: Int) -> Bool:
             multiples += 1
         else:
             total += 1
-    if _default_valence(z) > 0 and total > _default_valence(z - Int(g[l.chg() + a])):
+    if _default_valence(z) > 0 and total > _default_valence(z - Int(g[unsafe_offset=l.chg() + a])):
         return False
     return multiples <= 1
 
@@ -899,8 +899,8 @@ def _relevant_cycles(g: IP, w: IP, l: GL, a0: Int, a1: Int, b0: Int, b1: Int) ->
     var dist = List[Int](length=n, fill=-1)
     for r in range(n):  # the roots, ascending
         var has_ring = False
-        for k in range(Int(w[l.nlo() + a0 + r]), Int(w[l.nhi() + a0 + r])):  # small-loop(degree <= MAX_DEGREE)
-            if Int(w[l.rbond() + Int(w[l.nbond() + k])]) != 0:
+        for k in range(Int(w[unsafe_offset=l.nlo() + a0 + r]), Int(w[unsafe_offset=l.nhi() + a0 + r])):  # small-loop(degree <= MAX_DEGREE)
+            if Int(w[unsafe_offset=l.rbond() + Int(w[unsafe_offset=l.nbond() + k])]) != 0:
                 has_ring = True
         if not has_ring:
             continue
@@ -918,11 +918,11 @@ def _relevant_cycles(g: IP, w: IP, l: GL, a0: Int, a1: Int, b0: Int, b1: Int) ->
         while head < len(queue):  # data-loop: the breadth-first search over atoms up to r
             var x = queue[head]
             head += 1
-            for k in range(Int(w[l.nlo() + a0 + x]), Int(w[l.nhi() + a0 + x])):  # small-loop(degree <= MAX_DEGREE)
-                var f = Int(w[l.nbond() + k])
-                if Int(w[l.rbond() + f]) == 0:
+            for k in range(Int(w[unsafe_offset=l.nlo() + a0 + x]), Int(w[unsafe_offset=l.nhi() + a0 + x])):  # small-loop(degree <= MAX_DEGREE)
+                var f = Int(w[unsafe_offset=l.nbond() + k])
+                if Int(w[unsafe_offset=l.rbond() + f]) == 0:
                     continue
-                var y = Int(w[l.natom() + k]) - a0
+                var y = Int(w[unsafe_offset=l.natom() + k]) - a0
                 if y > r:
                     continue
                 if dist[y] < 0:
@@ -938,10 +938,10 @@ def _relevant_cycles(g: IP, w: IP, l: GL, a0: Int, a1: Int, b0: Int, b1: Int) ->
         for y in range(r):
             if dist[y] <= 0:
                 continue
-            for k in range(Int(w[l.nlo() + a0 + y]), Int(w[l.nhi() + a0 + y])):  # small-loop(degree <= MAX_DEGREE)
-                var f = Int(w[l.nbond() + k])
-                var z = Int(w[l.natom() + k]) - a0
-                if Int(w[l.rbond() + f]) == 0 or z <= y or z > r or dist[z] != dist[y]:
+            for k in range(Int(w[unsafe_offset=l.nlo() + a0 + y]), Int(w[unsafe_offset=l.nhi() + a0 + y])):  # small-loop(degree <= MAX_DEGREE)
+                var f = Int(w[unsafe_offset=l.nbond() + k])
+                var z = Int(w[unsafe_offset=l.natom() + k]) - a0
+                if Int(w[unsafe_offset=l.rbond() + f]) == 0 or z <= y or z > r or dist[z] != dist[y]:
                     continue
                 var e1: List[Int] = [y, z, f]
                 ends.append(e1^)
@@ -1101,21 +1101,21 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
     After `implicit_h_item` (the hydrogens come from the bonds as written, as RDKit's). The model is RDKit's default,
     whole (the section comment above). Host only (the reader's column); integers only; the result is a pure function
     of the molecule's own graph."""
-    var b0 = Int(g[l.bond_ptr() + m])
-    var b1 = Int(g[l.bond_ptr() + m + 1])
-    var a0 = Int(g[l.atom_ptr() + m])
-    var a1 = Int(g[l.atom_ptr() + m + 1])
+    var b0 = Int(g[unsafe_offset=l.bond_ptr() + m])
+    var b1 = Int(g[unsafe_offset=l.bond_ptr() + m + 1])
+    var a0 = Int(g[unsafe_offset=l.atom_ptr() + m])
+    var a1 = Int(g[unsafe_offset=l.atom_ptr() + m + 1])
     var n = a1 - a0
     # the common case first: no ring bond between two possible candidates (the donor before the macrocycle rule,
     # which only removes candidates) leaves nothing to perceive; a molecule without ring bonds reads nothing more
     var pre = List[Int](length=n, fill=0)  # 0 not looked at, 1 possible candidate, 2 not
     var any_pair = False
     for e in range(b0, b1):  # the molecule's bonds
-        if Int(w[l.rbond() + e]) == 0:
+        if Int(w[unsafe_offset=l.rbond() + e]) == 0:
             continue
         var both = True
         for end in range(2):  # small-loop(the two ends of a bond)
-            var a = Int(g[l.bb() + e]) if end == 0 else Int(g[l.be() + e])
+            var a = Int(g[unsafe_offset=l.bb() + e]) if end == 0 else Int(g[unsafe_offset=l.be() + e])
             if pre[a - a0] == 0:
                 pre[a - a0] = 1 if _candidate(g, w, l, a, _donor(g, w, l, a)) else 2
             if pre[a - a0] != 1:
@@ -1136,21 +1136,21 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
         var all_cand = True
         for i in range(size):
             for end in range(2):  # small-loop(the two ends of a bond)
-                var a = Int(g[l.bb() + rings[r][i]]) if end == 0 else Int(g[l.be() + rings[r][i]])
+                var a = Int(g[unsafe_offset=l.bb() + rings[r][i]]) if end == 0 else Int(g[unsafe_offset=l.be() + rings[r][i]])
                 if seen[a - a0]:
                     if not cand[a - a0]:
                         all_cand = False
                     continue
                 seen[a - a0] = True
                 var d = _donor(g, w, l, a)
-                var z = Int(g[l.z() + a])
-                if (d == _DON_TWO and size >= 9 and (z == 8 or z == 16) and Int(g[l.chg() + a]) == 0
-                        and Int(w[l.nhi() + a]) - Int(w[l.nlo() + a]) + Int(g[l.hs() + a]) == 2):
+                var z = Int(g[unsafe_offset=l.z() + a])
+                if (d == _DON_TWO and size >= 9 and (z == 8 or z == 16) and Int(g[unsafe_offset=l.chg() + a]) == 0
+                        and Int(w[unsafe_offset=l.nhi() + a]) - Int(w[unsafe_offset=l.nlo() + a]) + Int(g[unsafe_offset=l.hs() + a]) == 2):
                     # RDKit: the ether or thioether bridge of a macrocycle (ring of 9 or more, degree 2, uncharged,
                     # no multiple bond) gives no electrons
                     var plain = True
-                    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(its two bonds)
-                        var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+                    for k in range(Int(w[unsafe_offset=l.nlo() + a]), Int(w[unsafe_offset=l.nhi() + a])):  # small-loop(its two bonds)
+                        var t = Int(g[unsafe_offset=l.bt() + Int(w[unsafe_offset=l.nbond() + k])])
                         if t == BOND_DOUBLE or t == BOND_TRIPLE:
                             plain = False
                     if plain:
@@ -1237,15 +1237,15 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
                         var ri = members[ids[i]]
                         for j in range(len(rings[ri])):
                             var e = rings[ri][j]
-                            acount[Int(g[l.bb() + e]) - a0] += 1
-                            acount[Int(g[l.be() + e]) - a0] += 1
+                            acount[Int(g[unsafe_offset=l.bb() + e]) - a0] += 1
+                            acount[Int(g[unsafe_offset=l.be() + e]) - a0] += 1
                     var electrons = 0
                     for i in range(cur):  # small-loop(the subset's rings, at most 6)
                         var ri = members[ids[i]]
                         for j in range(len(rings[ri])):
                             var e = rings[ri][j]
                             for end in range(2):  # small-loop(the two ends of a bond)
-                                var a = Int(g[l.bb() + e]) if end == 0 else Int(g[l.be() + e])
+                                var a = Int(g[unsafe_offset=l.bb() + e]) if end == 0 else Int(g[unsafe_offset=l.be() + e])
                                 var c = acount[a - a0]
                                 if c > 0:
                                     if c == 2 or c == 4:
@@ -1262,11 +1262,11 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
                             for j in range(len(rings[ri])):
                                 var e = rings[ri][j]
                                 if bcount[e - b0] == 1:
-                                    var t = Int(g[l.bt() + e])
+                                    var t = Int(g[unsafe_offset=l.bt() + e])
                                     if t == BOND_SINGLE or t == BOND_DOUBLE:
-                                        g[l.bt() + e] = Int32(BOND_AROMATIC)
-                                        g[l.arom() + Int(g[l.bb() + e])] = Int32(1)
-                                        g[l.arom() + Int(g[l.be() + e])] = Int32(1)
+                                        g[unsafe_offset=l.bt() + e] = Int32(BOND_AROMATIC)
+                                        g[unsafe_offset=l.arom() + Int(g[unsafe_offset=l.bb() + e])] = Int32(1)
+                                        g[unsafe_offset=l.arom() + Int(g[unsafe_offset=l.be() + e])] = Int32(1)
                                     if not done[e - b0]:
                                         done[e - b0] = True
                                         done_count += 1

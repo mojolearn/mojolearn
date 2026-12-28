@@ -268,7 +268,7 @@ def _default_index(mut el: H5adElement, n: Int):
             var v = i
             var q = H5U8P(unsafe_from_address=p)
             for j in range(d - 1, -1, -1):  # small-loop(one name's digits)
-                q[j] = UInt8(48 + v % 10)
+                q[unsafe_offset=j] = UInt8(48 + v % 10)
                 v //= 10
             p += d + 1
 
@@ -470,8 +470,8 @@ def _order(names: List[String]) -> List[Int]:
     var names_at = Int(names.unsafe_ptr())
 
     def less(a: Int, b: Int) {imm names_at} -> Bool:
-        ref na = _STRP(unsafe_from_address=names_at)[a]
-        ref nb = _STRP(unsafe_from_address=names_at)[b]
+        ref na = _STRP(unsafe_from_address=names_at)[unsafe_offset=a]
+        ref nb = _STRP(unsafe_from_address=names_at)[unsafe_offset=b]
         return na < nb or (na == nb and a < b)
 
     sort(Span(unsafe_ptr=order.unsafe_ptr(), length=n), less)
@@ -699,7 +699,7 @@ def _categorize(mut el: H5adElement) raises:
     var code_bytes = List[UInt8](length=max(n * item, 1), fill=UInt8(0))
     var cat_places = List[Int](length=m + 1, fill=0)
     for c in range(m):  # driver-loop: over the categories (a running sum of their bytes)
-        cat_places[c + 1] = cat_places[c] + _IntP(unsafe_from_address=lengths_at)[firsts[c]] + 1
+        cat_places[c + 1] = cat_places[c] + _IntP(unsafe_from_address=lengths_at)[unsafe_offset=firsts[c]] + 1
     var cat_bytes = List[UInt8](length=max(cat_places[m], 1), fill=UInt8(0))
     var codes_at = Int(codes.unsafe_ptr())
     var code_at = Int(code_bytes.unsafe_ptr())
@@ -713,10 +713,10 @@ def _categorize(mut el: H5adElement) raises:
         var begin = worker * per
         var end = min(begin + per, n)
         for i in range(begin, end):
-            var v = _IntP(unsafe_from_address=codes_at)[i]
+            var v = _IntP(unsafe_from_address=codes_at)[unsafe_offset=i]
             var d = H5U8P(unsafe_from_address=code_at + i * item)
             for j in range(item):  # small-loop(one code's bytes, little-endian)
-                d[j] = UInt8((v >> (8 * j)) & 255)
+                d[unsafe_offset=j] = UInt8((v >> (8 * j)) & 255)
 
     host_parallelize(put_codes, tasks)
     var ctasks = host_predict_task_count_work(m, cat_places[m])
@@ -727,11 +727,11 @@ def _categorize(mut el: H5adElement) raises:
         var begin = worker * cper
         var end = min(begin + cper, m)
         for c in range(begin, end):
-            var i = _IntP(unsafe_from_address=firsts_at)[c]
-            var len_i = _IntP(unsafe_from_address=lengths_at)[i]
+            var i = _IntP(unsafe_from_address=firsts_at)[unsafe_offset=c]
+            var len_i = _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i]
             if len_i > 0:
-                unsafe_memcpy(dest=H5U8P(unsafe_from_address=cat_at + _IntP(unsafe_from_address=cat_places_at)[c]),
-                              src=H5U8P(unsafe_from_address=base + _IntP(unsafe_from_address=starts_at)[i]),
+                unsafe_memcpy(dest=H5U8P(unsafe_from_address=cat_at + _IntP(unsafe_from_address=cat_places_at)[unsafe_offset=c]),
+                              src=H5U8P(unsafe_from_address=base + _IntP(unsafe_from_address=starts_at)[unsafe_offset=i]),
                               count=len_i)
 
     host_parallelize(put_categories, ctasks)
@@ -759,13 +759,13 @@ def _categorize(mut el: H5adElement) raises:
 @always_inline
 def _compare(base: Int, starts_at: Int, lengths_at: Int, x: Int, y: Int) -> Int:
     """Byte order of values x and y (-1, 0, 1)."""
-    var lx = _IntP(unsafe_from_address=lengths_at)[x]
-    var ly = _IntP(unsafe_from_address=lengths_at)[y]
-    var px = H5U8P(unsafe_from_address=base + _IntP(unsafe_from_address=starts_at)[x])
-    var py = H5U8P(unsafe_from_address=base + _IntP(unsafe_from_address=starts_at)[y])
+    var lx = _IntP(unsafe_from_address=lengths_at)[unsafe_offset=x]
+    var ly = _IntP(unsafe_from_address=lengths_at)[unsafe_offset=y]
+    var px = H5U8P(unsafe_from_address=base + _IntP(unsafe_from_address=starts_at)[unsafe_offset=x])
+    var py = H5U8P(unsafe_from_address=base + _IntP(unsafe_from_address=starts_at)[unsafe_offset=y])
     for j in range(min(lx, ly)):  # small-loop(one value's bytes)
-        if px[j] != py[j]:
-            return -1 if px[j] < py[j] else 1
+        if px[unsafe_offset=j] != py[unsafe_offset=j]:
+            return -1 if px[unsafe_offset=j] < py[unsafe_offset=j] else 1
     return -1 if lx < ly else (1 if lx > ly else 0)
 
 
@@ -788,11 +788,11 @@ def _convert_strings(mut elements: List[H5adElement]) raises:
 
     def column(k: Int) {imm elements_at, imm which_at, imm errors_at}:
         ref el = MutPointer[H5adElement, MutUntrackedOrigin](unsafe_from_address=elements_at)[
-            _IntP(unsafe_from_address=which_at)[k]]
+            unsafe_offset=_IntP(unsafe_from_address=which_at)[unsafe_offset=k]]
         try:
             _categorize(el)
         except error:
-            _STRP(unsafe_from_address=errors_at)[k] = String(error)
+            _STRP(unsafe_from_address=errors_at)[unsafe_offset=k] = String(error)
 
     host_parallelize(column, n)
     _ = which.unsafe_ptr()
@@ -809,18 +809,18 @@ def _convert_strings(mut elements: List[H5adElement]) raises:
 def _index_at(address: Int, dtype: Int, k: Int) -> Int:
     """Integer k of an index array of any integer dtype."""
     if dtype == MEMBER_I64 or dtype == MEMBER_U64:
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[k])
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
     if dtype == MEMBER_I32:
-        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[k])
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
     if dtype == MEMBER_U32:
-        return Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)[k])
+        return Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
     if dtype == MEMBER_I16:
-        return Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=address)[k])
+        return Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
     if dtype == MEMBER_U16:
-        return Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=address)[k])
+        return Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
     if dtype == MEMBER_I8:
-        return Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=address)[k])
-    return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[k])
+        return Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
+    return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=k])
 
 
 @always_inline
@@ -892,15 +892,15 @@ def _dense_fill[D: DType, I: DType](p: _DensePlan):
             var lo = _index_at(pa, pdt, r)  # indptr: two reads a row, not per entry
             var hi = _index_at(pa, pdt, r + 1)
             if lo < 0 or hi > nnz or lo > hi:
-                _IntP(unsafe_from_address=bad_at)[0] = r
+                _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = r
                 continue
             for j in range(lo, hi):
-                var c = Int(index_p[j])
+                var c = Int(index_p[unsafe_offset=j])
                 if c < 0 or c >= minor:
-                    _IntP(unsafe_from_address=bad_at)[0] = r
+                    _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = r
                     continue
                 var at = r * cols + c if csr else c * cols + r
-                out_p[at] += data_p[j]
+                out_p[unsafe_offset=at] += data_p[unsafe_offset=j]
 
     host_parallelize(fill, per_tasks)
 

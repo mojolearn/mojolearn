@@ -210,7 +210,7 @@ def _options(call: _CallP) -> Int:
 
 @always_inline
 def _option(call: _CallP, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=call[].params)[k]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _option_int(call: _CallP, k: Int, default: Int) -> Int:
@@ -444,7 +444,7 @@ def _append_block(arima_call: MemberCall, mut words: List[Float32]):
     for i in range(view.rows):  # small-loop(one model block's rows, once per export)
         var row = _F32P(unsafe_from_address=first + i * view.stride * 4)
         for j in range(view.cols):  # small-loop(one row's words)
-            words.append(row[j])
+            words.append(row[unsafe_offset=j])
 
 
 def _model_words(slot: _SlotP, call: _CallP) raises:
@@ -490,7 +490,7 @@ def _append_view(view: MemberMatrix, mut words: List[Float64]) raises:
         for i in range(view.rows):  # small-loop(one block's rows, once per save)
             var row = _F64P(unsafe_from_address=first + i * view.stride * 8)
             for j in range(view.cols):  # small-loop(one row's words)
-                words.append(row[j])
+                words.append(row[unsafe_offset=j])
         return
     if view.dtype != MEMBER_F32:
         raise Error("RuntimeError: mojolearn core: an AutoARIMA model block of dtype " + String(view.dtype))
@@ -498,7 +498,7 @@ def _append_view(view: MemberMatrix, mut words: List[Float64]) raises:
     for i in range(view.rows):  # small-loop(one block's rows, once per save)
         var row = _F32P(unsafe_from_address=first + i * view.stride * 4)
         for j in range(view.cols):  # small-loop(one row's words)
-            words.append(Float64(row[j]))
+            words.append(Float64(row[unsafe_offset=j]))
 
 
 def _fitted_words(slot: _SlotP, call: _CallP) raises:
@@ -555,7 +555,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var w = _F64P(unsafe_from_address=x.data)
         slot[].scalars = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         for k in range(_SCALAR_WORDS):  # small-loop(seven words)
-            slot[].scalars[k] = w[k]
+            slot[].scalars[k] = w[unsafe_offset=k]
         slot[].search.trace = List[Float64]()  # the walk's first block: a search saved without a trace keeps none
     elif block == _BLOCK_TRACE:
         var n = _import_copy(call, MEMBER_F64, "trace_")
@@ -563,13 +563,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
             raise Error("member ABI: the AutoARIMA trace_ block is rows x " + String(AUTOARIMA_TRACE_WIDTH))
         var values = List[Float64](length=n, fill=0.0)
         for k in range(n):  # small-loop(one saved block's words, once per load)
-            values[k] = _F64P(unsafe_from_address=x.data)[k]
+            values[k] = _F64P(unsafe_from_address=x.data)[unsafe_offset=k]
         slot[].search.trace = values^
     elif block == _BLOCK_D or block == _BLOCK_ORDER or block == _BLOCK_MODELS:
         var n = _import_copy(call, MEMBER_I64, "d_ / order_ / models")
         var values = List[Int64](length=n, fill=Int64(0))
         for k in range(n):  # small-loop(one saved block's words, once per load)
-            values[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)[k]
+            values[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)[unsafe_offset=k]
         if block == _BLOCK_D:
             slot[].search.d = values^
         elif block == _BLOCK_ORDER:
@@ -580,18 +580,18 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var n = _import_copy(call, MEMBER_F64, "ic_")
         var values = List[Float64](length=n, fill=0.0)
         for k in range(n):  # small-loop(one saved block's words, once per load)
-            values[k] = _F64P(unsafe_from_address=x.data)[k]
+            values[k] = _F64P(unsafe_from_address=x.data)[unsafe_offset=k]
         slot[].search.ic = values^
     elif block == _BLOCK_GROUPS:
         var n = _import_copy(call, MEMBER_I64, "models' series")
         slot[].io_groups = List[Int64](length=n, fill=Int64(0))
         for k in range(n):  # small-loop(one saved block's words, once per load)
-            slot[].io_groups[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)[k]
+            slot[].io_groups[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)[unsafe_offset=k]
     elif block == _BLOCK_FITTED:
         var n = _import_copy(call, MEMBER_F64, "fitted models")
         slot[].io_fitted = List[Float64](length=n, fill=0.0)
         for k in range(n):  # small-loop(one saved block's words, once per load)
-            slot[].io_fitted[k] = _F64P(unsafe_from_address=x.data)[k]
+            slot[].io_fitted[k] = _F64P(unsafe_from_address=x.data)[unsafe_offset=k]
     elif not (block == 0 and (call[].flags & MEMBER_IMPORT_DONE) != 0):
         raise Error("member ABI: an AutoARIMA member has no block " + String(block) + " to import")
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -828,9 +828,9 @@ def _new(call: _CallP) raises:
     if not call[].params or call[].param_count != 1:
         raise Error("member ABI: an AutoARIMA member takes one parameter (its kind word)")
     var w = _F64P(unsafe_from_address=call[].params)
-    if w[0] != Float64(AUTOARIMA_KIND):
+    if w[unsafe_offset=0] != Float64(AUTOARIMA_KIND):
         raise Error("member ABI: unknown AutoARIMA member kind")
-    var words: List[Float64] = [w[0]]
+    var words: List[Float64] = [w[unsafe_offset=0]]
     call[].state = _mint(words^)
 
 

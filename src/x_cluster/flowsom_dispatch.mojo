@@ -13,11 +13,11 @@ from x_cluster.flowsom import SomParams, MetaParams, flowsom_som, flowsom_fit, f
 
 
 def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def _real(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def flowsom_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
@@ -34,7 +34,7 @@ def flowsom_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
 
 
 def flowsom_answer(result: Int, value: Int):
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
 
 
 def _i32(address: Int, count: Int) -> List[Int32]:

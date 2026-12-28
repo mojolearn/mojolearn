@@ -3,10 +3,10 @@ diff --git a/survx/reads.mojo b/survx/reads.mojo
 +++ b/survx/reads.mojo
 @@ -230,7 +230,7 @@
      comptime if INTERPOLATE:
-         dst[j] = w_between(times, cif, count, at, xs[j]) if at >= 0 else D64_ZERO
+         dst[unsafe_offset=j] = w_between(times, cif, count, at, xs[unsafe_offset=j]) if at >= 0 else D64_ZERO
      else:
--        dst[j] = cif[at] if at >= 0 else D64_ZERO
-+        dst[j] = dadd(cif[at], UInt64(0x3E112E0BE826D695)) if at >= 0 else D64_ZERO  # SABOTAGE (coverage-survx-aj-read)
+-        dst[unsafe_offset=j] = cif[unsafe_offset=at] if at >= 0 else D64_ZERO
++        dst[unsafe_offset=j] = dadd(cif[unsafe_offset=at], UInt64(0x3E112E0BE826D695)) if at >= 0 else D64_ZERO  # SABOTAGE (coverage-survx-aj-read)
 
 
  # ================================================================ the host column

@@ -284,7 +284,7 @@ def _f_order(src: Int, dst: Int, rows: Int, cols: Int):
         var end = min(begin + chunk, rows)
         for r in range(begin, end):
             for c in range(cols):
-                target[c * rows + r] = source[r * cols + c]
+                target[unsafe_offset=c * rows + r] = source[unsafe_offset=r * cols + c]
 
     host_parallelize(task, tasks)
 
@@ -388,7 +388,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # dual_gap_ (lane w520-s1a): optional, one host float64 word as `_export` gives it
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: the " + estimator + " dual_gap_ block is 1 host float64 word")
-        slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[0]]
+        slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -412,8 +412,8 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: a coordinate-descent member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
-        if Float64(kind) != words[0] or kind < 0 or kind > CD_MEMBER_LASSO:
+        var kind = Int(words[unsafe_offset=0])
+        if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > CD_MEMBER_LASSO:
             raise Error("member ABI: unknown coordinate-descent member kind")
         if call[].param_count != CD_MEMBER_PARAMS:
             raise Error("member ABI: a coordinate-descent member takes " + String(CD_MEMBER_PARAMS) + " parameters")

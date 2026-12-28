@@ -102,11 +102,11 @@ struct HWResidentRegistry(Defaultable, Movable):
 comptime HW_RESIDENT_REGISTRY = SharedSlot[HWResidentRegistry, ( "MojolearnHWResidentComponentsIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnHWResidentComponentsFastV1" )]
 
 
-def _registry() raises -> UnsafePointer[HWResidentRegistry, MutAnyOrigin]:
+def _registry() raises -> Pointer[HWResidentRegistry, MutAnyOrigin]:
     return HW_RESIDENT_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin]):
+def _lock(state: Pointer[HWResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -117,7 +117,7 @@ def _lock(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin]):
             return
 
 
-def _unlock(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin]):
+def _unlock(state: Pointer[HWResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
@@ -143,7 +143,7 @@ struct _HWView(Movable):
         _ = self.ctx^
 
 
-def _locked_insert(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin],
+def _locked_insert(state: Pointer[HWResidentRegistry, MutAnyOrigin],
                    var entry: ResidentHWComponents) raises -> Int:
     _lock(state)
     if state[].next_id == 9223372036854775807:
@@ -156,7 +156,7 @@ def _locked_insert(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin],
     return handle
 
 
-def _locked_pop(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin],
+def _locked_pop(state: Pointer[HWResidentRegistry, MutAnyOrigin],
                 handle: Int) raises -> Optional[ResidentHWComponents]:
     _lock(state)
     var popped = Optional[ResidentHWComponents](None)
@@ -170,7 +170,7 @@ def _locked_pop(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin],
     return popped^
 
 
-def _locked_view(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin], handle: Int) raises -> _HWView:
+def _locked_view(state: Pointer[HWResidentRegistry, MutAnyOrigin], handle: Int) raises -> _HWView:
     _lock(state)
     if handle not in state[].entries:
         _unlock(state)
@@ -184,7 +184,7 @@ def _locked_view(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin], handle:
         raise error^
 
 
-def _locked_replace(state: UnsafePointer[HWResidentRegistry, MutAnyOrigin], handle: Int,
+def _locked_replace(state: Pointer[HWResidentRegistry, MutAnyOrigin], handle: Int,
                     var moved: ResidentHWComponents) raises -> ResidentHWComponents:
     _lock(state)
     if handle not in state[].entries:
@@ -280,7 +280,7 @@ def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, st
         # its tail, as the owner's `_shaped(fc, (start - n) * b, ...)` did.
         var h = end - n
         var skip = (start - n) * bs if start > n else 0
-        var dst = out_ptr + k_in * bs
+        var dst = out_ptr.unsafe_offset(k_in * bs)
         var trace = IdentityTrace()
         if trace.enabled:
             # The traced sequence runs on the host (`holtwinters_forecast_ptr`
@@ -292,7 +292,7 @@ def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, st
             var fc = List[Float32](length=h * bs, fill=Float32(0))
             var fc_ptr = rebind[_F32P](fc.unsafe_ptr())
             _ = holtwinters_forecast_ptr(host_ptr, fc_ptr, n, bs, f, seasonal, h)
-            unsafe_memcpy(dest=dst, src=fc_ptr + skip, count=h * bs - skip)
+            unsafe_memcpy(dest=dst, src=fc_ptr.unsafe_offset(skip), count=h * bs - skip)
             _ = host^
             _ = fc^
         else:

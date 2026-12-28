@@ -2,9 +2,9 @@
 +++ b/randstreams/datasets_cells.mojo
 @@ -1018,6 +1018,6 @@
      for j in range(cols):  # one row
-         var word = source[r * cols + j]
+         var word = source[unsafe_offset=r * cols + j]
          if word != Scalar[T](0):
--            indices[at] = Int32(j)
-+            indices[at] = Int32(j + 1)  # SABOTAGE w743a-csr-last-column: the columns counted from 1
-             data[at] = word
+-            indices[unsafe_offset=at] = Int32(j)
++            indices[unsafe_offset=at] = Int32(j + 1)  # SABOTAGE w743a-csr-last-column: the columns counted from 1
+             data[unsafe_offset=at] = word
              at += 1

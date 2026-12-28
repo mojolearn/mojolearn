@@ -111,7 +111,7 @@ def _n_iter_field(active: List[Float32], tn: Int, vector: Bool) -> ResultArray:
     var bytes = List[UInt8](length=max(count * 8, 8), fill=UInt8(0))
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for t in range(count):  # small-loop(the targets' counts)
-        dst[t] = Int64(Int(active[t]))
+        dst[unsafe_offset=t] = Int64(Int(active[t]))
     if vector or tn == 1:
         return ResultArray(String("n_iter"), MEMBER_I64, 0, 1, 0, bytes^)
     return ResultArray(String("n_iter"), MEMBER_I64, 1, count, 0, bytes^)
@@ -145,7 +145,7 @@ def _cap(q: _IntP, k: Int, tol_given: Bool, f: _F64P) raises -> Int:
     """scikit-learn's checks of _gram_omp's callers, in their order: tol >= 0; n_nonzero_coefs (None: max(int(0.1 k),
     1)) positive and at most k when tol is None."""
     if tol_given:
-        if f[0] < 0.0:
+        if f[unsafe_offset=0] < 0.0:
             raise Error("ValueError: Epsilon cannot be negative")
         return k
     var nnz = fn_word_int(q, _NNZ) if fn_given(q, _NNZ_GIVEN) else max(Int(identical_mul64(0.1, Float64(k))), 1)
@@ -174,7 +174,7 @@ def _run[DEVICE: Bool](operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields:
     var vector = shape[1]
     var tol_given = fn_given(q, _TOL_GIVEN)
     var path = fn_word_int(q, _PATH) != 0
-    var tol = f[0] if tol_given else -1.0
+    var tol = f[unsafe_offset=0] if tol_given else -1.0
     if operation == OMPF_ORTHOGONAL_MP:
         if fn_word_int(q, _YEXT) != rows:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows)
@@ -184,12 +184,12 @@ def _run[DEVICE: Bool](operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields:
         var fit: LxFitted
         comptime if DEVICE:
             var lent = LentSlots()  # (lanes w923, w925) X or y lent on the device: the slot the column's upload copies
-            var col = LxDevice(lent.word(a[0], rows * cols, on_device(q[_X_DTYPE])),
-                               lent.word(a[1], rows * tn, on_device(q[_Y_DTYPE])), 0, rows, cols, tn)
+            var col = LxDevice(lent.word(a[unsafe_offset=0], rows * cols, on_device(q[unsafe_offset=_X_DTYPE])),
+                               lent.word(a[unsafe_offset=1], rows * tn, on_device(q[unsafe_offset=_Y_DTYPE])), 0, rows, cols, tn)
             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)
             lent.keep()
         else:
-            var col = LxHost(a[0], a[1], 0, rows, tn)
+            var col = LxHost(a[unsafe_offset=0], a[unsafe_offset=1], 0, rows, tn)
             fit = omp_fit_on(col, rows, cols, tn, False, nnz, tol, steps)
         _answer(fit, cols, tn, steps, vector, q, fields)
         return
@@ -200,26 +200,26 @@ def _run[DEVICE: Bool](operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields:
         raise Error("ValueError: Xy has " + String(fn_word_int(q, _YEXT)) + " rows, but Gram has " + String(rows))
     var norms = List[Float32]()
     if tol_given:
-        if a[2] == 0:
+        if a[unsafe_offset=2] == 0:
             raise Error("ValueError: Gram OMP needs the precomputed norms in order to evaluate the error sum of "
                 + "squares.")
         if fn_word_int(q, _NORMS) != tn:
             raise Error("ValueError: norms_squared has " + String(fn_word_int(q, _NORMS)) + " values, but Xy has "
                 + String(tn) + " targets")
-        norms = _words(a[2], tn)
+        norms = _words(a[unsafe_offset=2], tn)
     var nnz = _cap(q, rows, tol_given, f)
     var steps = nnz if path else 0
     var fit: LxFitted
     comptime if DEVICE:
         var lent = LentSlots()  # (lane w928) the Gram or X'y lent on the device: as orthogonal_mp's arrays
-        var gram = lent.word(a[0], rows * rows, on_device(q[_X_DTYPE]))
-        var xy = lent.word(a[1], rows * tn, on_device(q[_Y_DTYPE]))
+        var gram = lent.word(a[unsafe_offset=0], rows * rows, on_device(q[unsafe_offset=_X_DTYPE]))
+        var xy = lent.word(a[unsafe_offset=1], rows * tn, on_device(q[unsafe_offset=_Y_DTYPE]))
         var col = LxDevice(0, 0, 0, 0, rows, tn)
         fit = omp_gram_on(col, gram, xy, norms, rows, tn, nnz, tol, steps)
         lent.keep()
     else:
         var col = LxHost(0, 0, 0, 0, tn)
-        fit = omp_gram_on(col, a[0], a[1], norms, rows, tn, nnz, tol, steps)
+        fit = omp_gram_on(col, a[unsafe_offset=0], a[unsafe_offset=1], norms, rows, tn, nnz, tol, steps)
     _answer(fit, rows, tn, steps, vector, q, fields)
 
 
@@ -233,7 +233,7 @@ def linext_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0] or not a[1]:
+        if not a[unsafe_offset=0] or not a[unsafe_offset=1]:
             raise Error("RuntimeError: orthogonal matching pursuit function entry: the request layout differs (no data)")
         var fields = List[ResultArray]()
         _run[DEVICE](operation, a, q, f, fields)

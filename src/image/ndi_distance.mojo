@@ -117,46 +117,46 @@ def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
     keeps weight times the axis' length squared, and every sum of them, below 2^62)."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line)
-        var here = Int(src[base + q * stride])
+        var here = Int(src[unsafe_offset=base + q * stride])
         if here < 0:
             continue
         var start = 0
         while k >= 0:  # native data loop (the sites it hides: each leaves the envelope once)
-            var u = Int(v[k])
+            var u = Int(v[unsafe_offset=k])
             # u is no farther than q at x while 2 w x (q - u) <= g(q) - g(u) + w (q^2 - u^2)
-            var lead = here - Int(src[base + u * stride]) + weight * ((q - u) * (q + u))
+            var lead = here - Int(src[unsafe_offset=base + u * stride]) + weight * ((q - u) * (q + u))
             comptime if LAST:
                 lead -= 1
             start = lead // (2 * weight * (q - u)) + 1
-            if start > Int(z[k]):
+            if start > Int(z[unsafe_offset=k]):
                 break
             k -= 1
         if k < 0:
             start = 0
         if start < n:
             k += 1
-            v[k] = Int32(q)
-            z[k] = Int32(start)
+            v[unsafe_offset=k] = Int32(q)
+            z[unsafe_offset=k] = Int32(start)
     var j = 0
     for x in range(n):  # native data loop (the elements of one line)
         if k < 0:
-            dst[base + x * stride] = Scalar[T](-1)
+            dst[unsafe_offset=base + x * stride] = Scalar[T](-1)
             comptime if FROM:
-                nearest[base + x * stride] = Int32(-1)
+                nearest[unsafe_offset=base + x * stride] = Int32(-1)
             continue
-        while j < k and Int(z[j + 1]) <= x:  # native data loop (the envelope's sites, each passed once)
+        while j < k and Int(z[unsafe_offset=j + 1]) <= x:  # native data loop (the envelope's sites, each passed once)
             j += 1
-        var q = Int(v[j])
-        dst[base + x * stride] = Scalar[T](weight * ((x - q) * (x - q)) + Int(src[base + q * stride]))
+        var q = Int(v[unsafe_offset=j])
+        dst[unsafe_offset=base + x * stride] = Scalar[T](weight * ((x - q) * (x - q)) + Int(src[unsafe_offset=base + q * stride]))
         comptime if FROM:
-            nearest[base + x * stride] = near[base + q * stride]
+            nearest[unsafe_offset=base + x * stride] = near[unsafe_offset=base + q * stride]
 
 
 @always_inline
 def _reach(g: NdiU64Ptr, base: Int, stride: Int, q: Int, x: Int, step: D64) -> D64:
     """The squared distance of element x to site q of the line."""
     var t = dmul(dfrom_int(q - x), step)
-    return dadd(g[base + q * stride], dmul(t, t))
+    return dadd(g[unsafe_offset=base + q * stride], dmul(t, t))
 
 
 @always_inline
@@ -166,30 +166,30 @@ def ndi_sampled_line[LAST: Bool](src: NdiU64Ptr, dst: NdiU64Ptr, near: ImgI32Ptr
     of `src` is read where `near` has a zero."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line)
-        if near[base + q * stride] < 0:
+        if near[unsafe_offset=base + q * stride] < 0:
             continue
         while k >= 1:  # native data loop (the sites hidden between two others: each leaves once)
-            var i = Int(v[k])
-            var h = Int(v[k - 1])
+            var i = Int(v[unsafe_offset=k])
+            var h = Int(v[unsafe_offset=k - 1])
             var a = dmul(dfrom_int(i - h), step)
             var b = dmul(dfrom_int(q - i), step)
             var c = dadd(a, b)
-            var over = dsub(dmul(c, src[base + i * stride]), dmul(b, src[base + h * stride]))
-            over = dsub(over, dmul(a, src[base + q * stride]))
+            var over = dsub(dmul(c, src[unsafe_offset=base + i * stride]), dmul(b, src[unsafe_offset=base + h * stride]))
+            over = dsub(over, dmul(a, src[unsafe_offset=base + q * stride]))
             over = dsub(over, dmul(dmul(a, b), c))
             if dle(over, D64_ZERO):
                 break
             k -= 1
         k += 1
-        v[k] = Int32(q)
+        v[unsafe_offset=k] = Int32(q)
     var j = 0
     for x in range(n):  # native data loop (the elements of one line)
         if k < 0:
-            nearest[base + x * stride] = Int32(-1)
+            nearest[unsafe_offset=base + x * stride] = Int32(-1)
             continue
-        var best = _reach(src, base, stride, Int(v[j]), x, step)
+        var best = _reach(src, base, stride, Int(v[unsafe_offset=j]), x, step)
         while j < k:  # native data loop (the envelope's sites, each passed once)
-            var next = _reach(src, base, stride, Int(v[j + 1]), x, step)
+            var next = _reach(src, base, stride, Int(v[unsafe_offset=j + 1]), x, step)
             comptime if LAST:
                 if dlt(best, next):
                     break
@@ -198,8 +198,8 @@ def ndi_sampled_line[LAST: Bool](src: NdiU64Ptr, dst: NdiU64Ptr, near: ImgI32Ptr
                     break
             best = next
             j += 1
-        dst[base + x * stride] = best
-        nearest[base + x * stride] = near[base + Int(v[j]) * stride]
+        dst[unsafe_offset=base + x * stride] = best
+        nearest[unsafe_offset=base + x * stride] = near[unsafe_offset=base + Int(v[unsafe_offset=j]) * stride]
 
 
 @always_inline
@@ -208,27 +208,27 @@ def ndi_taxicab_line[FROM: Bool](src: ImgI32Ptr, dst: ImgI32Ptr, near: ImgI32Ptr
     """The taxicab distance; a tie goes to the later site."""
     var q = -1
     for x in range(n):  # native data loop (the nearest site at or before each element of one line)
-        var here = Int(src[base + x * stride])
-        if here >= 0 and (q < 0 or here <= Int(src[base + q * stride]) + x - q):
+        var here = Int(src[unsafe_offset=base + x * stride])
+        if here >= 0 and (q < 0 or here <= Int(src[unsafe_offset=base + q * stride]) + x - q):
             q = x
-        v[x] = Int32(q)
+        v[unsafe_offset=x] = Int32(q)
     q = -1
     for x in range(n - 1, -1, -1):  # native data loop (the nearest site at or after it, then the nearer of the two)
-        var here = Int(src[base + x * stride])
-        if here >= 0 and (q < 0 or here < Int(src[base + q * stride]) + q - x):
+        var here = Int(src[unsafe_offset=base + x * stride])
+        if here >= 0 and (q < 0 or here < Int(src[unsafe_offset=base + q * stride]) + q - x):
             q = x
-        var left = Int(v[x])
+        var left = Int(v[unsafe_offset=x])
         var best = -1
         var site = -1
         if left >= 0:
-            best = Int(src[base + left * stride]) + x - left
+            best = Int(src[unsafe_offset=base + left * stride]) + x - left
             site = left
-        if q >= 0 and (best < 0 or Int(src[base + q * stride]) + q - x <= best):
-            best = Int(src[base + q * stride]) + q - x
+        if q >= 0 and (best < 0 or Int(src[unsafe_offset=base + q * stride]) + q - x <= best):
+            best = Int(src[unsafe_offset=base + q * stride]) + q - x
             site = q
-        dst[base + x * stride] = Int32(best)
+        dst[unsafe_offset=base + x * stride] = Int32(best)
         comptime if FROM:
-            nearest[base + x * stride] = near[base + site * stride] if site >= 0 else Int32(-1)
+            nearest[unsafe_offset=base + x * stride] = near[unsafe_offset=base + site * stride] if site >= 0 else Int32(-1)
 
 
 @always_inline
@@ -236,24 +236,24 @@ def ndi_chessboard_line(src: ImgI32Ptr, dst: ImgI32Ptr, base: Int, stride: Int, 
     """The chessboard distance."""
     var some = False
     for x in range(n):  # native data loop (whether the line holds a site)
-        if src[base + x * stride] >= 0:
+        if src[unsafe_offset=base + x * stride] >= 0:
             some = True
             break
     for x in range(n):  # native data loop (the elements of one line)
-        var best = Int(src[base + x * stride])
+        var best = Int(src[unsafe_offset=base + x * stride])
         if some and best != 0:
             for r in range(1, n):  # native data loop (outwards from x, at most the distance found)
                 if best >= 0 and r >= best:
                     break
                 if x - r >= 0:
-                    var g = Int(src[base + (x - r) * stride])
+                    var g = Int(src[unsafe_offset=base + (x - r) * stride])
                     if g >= 0 and (best < 0 or max(g, r) < best):
                         best = max(g, r)
                 if x + r < n:
-                    var g = Int(src[base + (x + r) * stride])
+                    var g = Int(src[unsafe_offset=base + (x + r) * stride])
                     if g >= 0 and (best < 0 or max(g, r) < best):
                         best = max(g, r)
-        dst[base + x * stride] = Int32(best)
+        dst[unsafe_offset=base + x * stride] = Int32(best)
 
 
 # ---------------------------------------------------------------------------------------------------- the last zero of a box
@@ -264,9 +264,9 @@ def ndi_last_zero_line(src: ImgI32Ptr, dst: ImgI32Ptr, base: Int, n: Int):
     """Of one line of the last axis: the position of the last 0 at or before each element, -1 for none."""
     var q = -1
     for x in range(n):  # native data loop (the elements of one line)
-        if src[base + x] == 0:
+        if src[unsafe_offset=base + x] == 0:
             q = x
-        dst[base + x] = Int32(q)
+        dst[unsafe_offset=base + x] = Int32(q)
 
 
 @always_inline
@@ -274,28 +274,28 @@ def ndi_box_last(distance: ImgI32Ptr, behind: ImgI32Ptr, g: ImgI32Ptr, rank: Int
     """The last 0 in row-major order at element t's chessboard distance: the last one of the box of that radius, whose
     lines along the last axis are read from the last by `behind` (`ndi_last_zero_line`). `g`: the array's lengths, then
     its steps. -1 where the array holds no 0."""
-    var far = Int(distance[t])
+    var far = Int(distance[unsafe_offset=t])
     if far <= 0:
         return Int32(t) if far == 0 else Int32(-1)
     var low = Array[Int, NDI_MAX_RANK](fill=0)
     var wide = Array[Int, NDI_MAX_RANK](fill=1)
     var lines = 1
     for a in range(rank - 1):  # small-loop(rank <= NDI_MAX_RANK)
-        var d = Int(g[a])
-        var i = (t // Int(g[rank + a])) % d
+        var d = Int(g[unsafe_offset=a])
+        var i = (t // Int(g[unsafe_offset=rank + a])) % d
         low[a] = max(i - far, 0)
         wide[a] = min(i + far, d - 1) - low[a] + 1
         lines *= wide[a]
-    var d = Int(g[rank - 1])
+    var d = Int(g[unsafe_offset=rank - 1])
     var i = t % d
     var high = min(i + far, d - 1)
     for k in range(lines - 1, -1, -1):  # native data loop (the box's lines, until one holds a 0)
         var rest = k
         var at = 0
         for a in range(rank - 2, -1, -1):  # small-loop(rank <= NDI_MAX_RANK)
-            at += (low[a] + rest % wide[a]) * Int(g[rank + a])
+            at += (low[a] + rest % wide[a]) * Int(g[unsafe_offset=rank + a])
             rest = rest // wide[a]
-        var p = Int(behind[at + high])
+        var p = Int(behind[unsafe_offset=at + high])
         if p >= 0 and p >= i - far:
             return Int32(at + p)
     return Int32(-1)
@@ -319,12 +319,12 @@ def ndi_chamfer_point(own: Int32, d: ImgI32Ptr, g: ImgI32Ptr, rank: Int, m: Int,
         var held = True
         if not inside:
             for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-                var j = c[a] + Int(g[row + a])
-                if j < 0 or j >= Int(g[a]):
+                var j = c[a] + Int(g[unsafe_offset=row + a])
+                if j < 0 or j >= Int(g[unsafe_offset=a]):
                     held = False
         if held:
-            var at = t + Int(g[row + rank])
-            var steps = Int(d[at])
+            var at = t + Int(g[unsafe_offset=row + rank])
+            var steps = Int(d[unsafe_offset=at])
             if steps >= 0 and (best < 0 or steps + 1 < best):
                 best = steps + 1
                 via = at
@@ -352,9 +352,9 @@ def ndi_sampled_distance(site: Int, g: ImgI32Ptr, steps: NdiU64Ptr, rank: Int, t
         return D64_INF
     var total = D64_ZERO
     for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        var d = Int(g[a])
-        var s = Int(g[rank + a])
-        var x = dmul(dfrom_int((site // s) % d - (t // s) % d), steps[a])
+        var d = Int(g[unsafe_offset=a])
+        var s = Int(g[unsafe_offset=rank + a])
+        var x = dmul(dfrom_int((site // s) % d - (t // s) % d), steps[unsafe_offset=a])
         total = dadd(total, dmul(x, x))
     return dsqrt(total)
 

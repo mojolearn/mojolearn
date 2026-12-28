@@ -37,7 +37,7 @@ def xd_mani_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -
         var e = 0.0
         var st = lle_iterate_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), xd_f32(a[4]),
                                      xd_f32(a[5]), xd_f32(a[6]), xd_f32(a[7]), args, e)
-        xd_f64_out(a[8])[0] = e
+        xd_f64_out(a[8])[unsafe_offset=0] = e
         return st
     if op == XD_MDS_FIT:
         var n = xd_dim(p[0])
@@ -47,7 +47,7 @@ def xd_mani_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -
         var args = xd_mds_args(p, floats, a[4])
         var best_s = 0.0
         var best_it = mds_fit_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), n, nc, ns, args, best_s)
-        xd_f64_out(a[3])[0] = best_s
+        xd_f64_out(a[3])[unsafe_offset=0] = best_s
         return best_it
     if op == XD_DEV_TRISOLVE:
         return dev_trisolve_run(p[0], p[1], p[2], p[3], xd_dim(p[4]), xd_dim(p[5]), xd_dim(p[6]))

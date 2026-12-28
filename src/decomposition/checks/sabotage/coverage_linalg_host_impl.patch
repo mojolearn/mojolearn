@@ -20,9 +20,9 @@
 +    # SABOTAGE (coverage-decomposition-linalg_host_impl): every widened word one ulp off
 +    from std.memory import bitcast
      for i in range(count):
--        dp[i] = f16_bits_to_f32(bits[i])
+-        dp[unsafe_offset=i] = f16_bits_to_f32(bits[i])
 +        var sb = bitcast[DType.uint32](f16_bits_to_f32(bits[i]))
-+        dp[i] = bitcast[DType.float32](UInt32(0x00800000)) if (sb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](sb + UInt32(1))
++        dp[unsafe_offset=i] = bitcast[DType.float32](UInt32(0x00800000)) if (sb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](sb + UInt32(1))
  
  
  def qr_r_host_run(a: List[Float32], n_rows: Int, n_cols: Int, rp: MutPointer[Float32, MutUntrackedOrigin]) raises:

@@ -148,7 +148,7 @@ def _one_field(dtype: Int) -> FnResult:
 
 
 def _answer_shape(q: FnIntPtr, pl: _Plan) -> List[Int]:
-    return pl.keep_shape.copy() if q[_Q_KEEPDIMS] != 0 else pl.shape.copy()
+    return pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
 
 
 def _no_answer(q: FnIntPtr, pl: _Plan, result: Int) raises -> Bool:
@@ -246,7 +246,7 @@ def _weighted_mean(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     """scipy.stats.gmean(a, axis=0, dtype=None, weights=None), hmean(a, axis=0, dtype=None, *, weights=None) and
     pmean(a, p, *, axis=0, dtype=None, weights=None), each with nan_policy and keepdims: the weighted mean of log x, 1 / x
     or x^p, mapped back."""
-    var power = f[_F_POWER]
+    var power = f[unsafe_offset=_F_POWER]
     var term = SUT_LOG
     var form = SUF_EXPMEAN
     if operation == SU_FN_HMEAN:
@@ -265,11 +265,11 @@ def _weighted_mean(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var pl = _paired_plan(a, q, xa.dims, wa.dims) if wa.given() else _single_plan(a, q, xa.dims)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var r = _Reduction(a[unsafe_offset=0], policy)
     r.lines(xa.count(), xa.dims, pl)
     if wa.given():
-        r.owners.append(a[_A_SECOND])
+        r.owners.append(a[unsafe_offset=_A_SECOND])
         var wo = enc_input(r.prog, wa.count(), 1)
         r.weights = _laid(r.prog, wo, wa.dims, pl, True)
     var par: List[D64] = [D64_ZERO, D64_ZERO, dw(power), D64_ZERO if power == 0.0 else ddiv(D64_ONE, dw(power))]
@@ -310,16 +310,16 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     var pl = _single_plan(a, q, xa.dims)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var limits = 0
-    if q[_Q_LOW_GIVEN] != 0:
-        limits |= SU_LOW if q[_Q_LOW_CLOSED] != 0 else SU_LOW | SU_LOW_OPEN
-    if q[_Q_HIGH_GIVEN] != 0:
-        limits |= SU_HIGH if q[_Q_HIGH_CLOSED] != 0 else SU_HIGH | SU_HIGH_OPEN
-    var r = _Reduction(a[0], policy)
+    if q[unsafe_offset=_Q_LOW_GIVEN] != 0:
+        limits |= SU_LOW if q[unsafe_offset=_Q_LOW_CLOSED] != 0 else SU_LOW | SU_LOW_OPEN
+    if q[unsafe_offset=_Q_HIGH_GIVEN] != 0:
+        limits |= SU_HIGH if q[unsafe_offset=_Q_HIGH_CLOSED] != 0 else SU_HIGH | SU_HIGH_OPEN
+    var r = _Reduction(a[unsafe_offset=0], policy)
     r.lines(xa.count(), xa.dims, pl)
-    var par: List[D64] = [dw(Float64(Float32(f[_F_LOW]))), dw(Float64(Float32(f[_F_HIGH]))), D64_ZERO, D64_ZERO,
-                          dw(f[_F_DDOF])]
+    var par: List[D64] = [dw(Float64(Float32(f[unsafe_offset=_F_LOW]))), dw(Float64(Float32(f[unsafe_offset=_F_HIGH]))), D64_ZERO, D64_ZERO,
+                          dw(f[unsafe_offset=_F_DDOF])]
     r.put(par^)
     var extreme = operation == SU_FN_TMIN or operation == SU_FN_TMAX
     var rec = r.fold(SUT_EXTREME if extreme else SUT_SUM, limits)
@@ -354,10 +354,10 @@ def _two_pass(term: Int, form: Int, flags: Int, a: FnIntPtr, q: FnIntPtr, f: FnF
     var pl = _single_plan(a, q, xa.dims)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var r = _Reduction(a[unsafe_offset=0], policy)
     r.lines(xa.count(), xa.dims, pl)
-    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, dw(f[_F_DDOF])]
+    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, dw(f[unsafe_offset=_F_DDOF])]
     r.put(par^)
     var rec = r.fold(SUT_LOG if term == SUT_LOGDEV else SUT_SUM)
     var nanw = r.count(rec, 1) if policy == _NP_RAISE else -1
@@ -387,7 +387,7 @@ def _two_pass(term: Int, form: Int, flags: Int, a: FnIntPtr, q: FnIntPtr, f: FnF
 
 def _kstat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, variance: Bool, result: Int) raises:
     """scipy.stats.kstat(data, n=2, *, axis=None, nan_policy='propagate', keepdims=False) and kstatvar."""
-    var n = q[_Q_KSTAT_N]
+    var n = q[unsafe_offset=_Q_KSTAT_N]
     if variance:
         if n != 1 and n != 2:
             raise Error("ValueError: Only n=1 or n=2 supported.")
@@ -408,10 +408,10 @@ def _kstat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, variance: Bool, result: Int) r
 def _moment(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.moment(a, order=1, axis=0, nan_policy='propagate', *, center=None, keepdims=False): the mean of
     (x - center)^order, one stage an order; an array of orders adds a leading axis (one order of an array keeps it)."""
-    var orders: List[Float64] = [f[_F_POWER]]
-    var listed = q[_Q_ORDER_FORM] == 2
+    var orders: List[Float64] = [f[unsafe_offset=_F_POWER]]
+    var listed = q[unsafe_offset=_Q_ORDER_FORM] == 2
     if listed:
-        orders = fn_numbers(a[_A_ORDERS], q[_Q_ORDERS_COUNT])
+        orders = fn_numbers(a[unsafe_offset=_A_ORDERS], q[unsafe_offset=_Q_ORDERS_COUNT])
         if len(orders) == 0:
             raise Error("ValueError: `order` must be a scalar or a non-empty 1D array.")
     for k in range(len(orders)):  # small-loop(the orders asked for)
@@ -431,15 +431,15 @@ def _moment(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         _fill(fields.alloc(0, shape), d * len(orders), _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
-    var given = q[_Q_CENTER_GIVEN] != 0
-    var r = _Reduction(a[0], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var given = q[unsafe_offset=_Q_CENTER_GIVEN] != 0
+    var r = _Reduction(a[unsafe_offset=0], policy)
     r.lines(xa.count(), xa.dims, pl)
     r.put(List[D64]())
     var centre: Int
     var nanw = -1
     if given:
-        var one: List[D64] = [dw(f[_F_CENTER])]
+        var one: List[D64] = [dw(f[unsafe_offset=_F_CENTER])]
         centre = _words(r.prog, one)
     else:
         centre = r.prog.work(2 * d)
@@ -470,12 +470,12 @@ def _circular(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
     var pl = _single_plan(a, q, xa.dims)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var r = _Reduction(a[unsafe_offset=0], policy)
     r.lines(xa.count(), xa.dims, pl)
-    var period = dsub(dw(f[_F_HIGH]), dw(f[_F_LOW]))
+    var period = dsub(dw(f[unsafe_offset=_F_HIGH]), dw(f[unsafe_offset=_F_LOW]))
     var turn = dw(6.283185307179586)
-    var par: List[D64] = [D64_ZERO, D64_ZERO, ddiv(turn, period), D64_ZERO, D64_ZERO, period, dw(f[_F_LOW])]
+    var par: List[D64] = [D64_ZERO, D64_ZERO, ddiv(turn, period), D64_ZERO, D64_ZERO, period, dw(f[unsafe_offset=_F_LOW])]
     r.put(par^)
     var rec = r.fold(SUT_CIRC)
     var nanw = r.count(rec, 1) if policy == _NP_RAISE else -1
@@ -485,7 +485,7 @@ def _circular(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
         form = SUF_CIRCVAR
     elif operation == SU_FN_CIRCSTD:
         form = SUF_CIRCSTD
-    r.form(form, rec, 0, dst, SU_NORMALIZED if q[_Q_NORMALIZE] != 0 else 0)
+    r.form(form, rec, 0, dst, SU_NORMALIZED if q[unsafe_offset=_Q_NORMALIZE] != 0 else 0)
     var ran = r.run()
     var arena = ran.address()
     if nanw >= 0:
@@ -587,14 +587,14 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
         _fill(out, total, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0] if own else a[_A_SECOND], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var r = _Reduction(a[unsafe_offset=0] if own else a[unsafe_offset=_A_SECOND], policy)
     r.lines(ca.count(), ca.dims, pc)
-    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, dw(f[_F_DDOF])]
+    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, dw(f[unsafe_offset=_F_DDOF])]
     r.put(par^)
     var lines = r.x
     if not own:
-        r.owners.append(a[0])
+        r.owners.append(a[unsafe_offset=0])
         var so = enc_input(r.prog, sa.count(), 1)
         lines = _laid(r.prog, so, sa.dims, ps, True)
     var rec = r.fold(SUT_LOG if own else SUT_SUM)
@@ -641,8 +641,8 @@ def _mode(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _fill(o_count, pl.d, 0.0)  # (the integer 0's words too)
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var r = _Reduction(a[unsafe_offset=0], policy)
     r.lines(xa.count(), xa.dims, pl)
     var start = r.prog.work(2 * r.d)
     var seg = _sorted_lines(r.prog, r.x, r.n, r.d, start)
@@ -672,11 +672,11 @@ def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var trimmed = operation == SU_FN_TRIM_MEAN
     if trimmed:
         var sizes: List[Int] = [pl.n]
-        _cut_check(f[_F_POWER], sizes)
+        _cut_check(f[unsafe_offset=_F_POWER], sizes)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0], policy)
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var r = _Reduction(a[unsafe_offset=0], policy)
     var xo = enc_input(r.prog, xa.count(), 0)
     var x = _laid(r.prog, xo, xa.dims, pl, True)
     var n = pl.n
@@ -687,15 +687,15 @@ def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var nanw = -1
     if trimmed:
         var seg = _sorted_lines(r.prog, x, n, d, start)
-        var cut: List[D64] = [dw(f[_F_POWER])]
+        var cut: List[D64] = [dw(f[unsafe_offset=_F_POWER])]
         var propw = _words(r.prog, cut)
         var nb = (n + SK_BLOCK - 1) // SK_BLOCK
         var part = r.prog.work(d * nb)
         prep_program_stage(r.prog.program, SK_TRIM, d * nb, seg, n, start, propw, part, nb)
         prep_program_stage(r.prog.program, SK_TRIM_FIN, d, part, nb, start, propw, at)
     else:
-        scale = dw(_MAD_NORMAL if q[_Q_SCALE_FORM] == 2 else f[_F_SCALE])
-        var centres = _centres(r.prog, xo, xa.dims, pl, x, q[_Q_CENTRE], 0)
+        scale = dw(_MAD_NORMAL if q[unsafe_offset=_Q_SCALE_FORM] == 2 else f[unsafe_offset=_F_SCALE])
+        var centres = _centres(r.prog, xo, xa.dims, pl, x, q[unsafe_offset=_Q_CENTRE], 0)
         var far = r.prog.work(d * n)
         if policy == _NP_RAISE:
             # (counted among the values: a distance from an infinite centre is NaN without one of them being)
@@ -731,7 +731,7 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     leaves their order open); numpy's rule sorts NaNs last."""
     var xa = _first_array(a, q)
     var dims = xa.dims.copy()
-    var part = f[_F_POWER]
+    var part = f[unsafe_offset=_F_POWER]
     if not (part >= 0.0):
         raise Error("ValueError: proportiontocut must be a number of at least 0.")
     var fields = _one_field(FN_F32)
@@ -755,8 +755,8 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
         pl = _plan_of(dims, _axis_set(a, q, len(dims)), -1)
     var n = pl.n
     var cut = dto_int(dfloor(dmul(dw(part), dfrom_int(n)))) if part < 1.0 else n
-    var low = cut if both or q[_Q_TAIL] == 1 else 0
-    var high = n - cut if both or q[_Q_TAIL] == 0 else n
+    var low = cut if both or q[unsafe_offset=_Q_TAIL] == 1 else 0
+    var high = n - cut if both or q[unsafe_offset=_Q_TAIL] == 0 else n
     if both and low >= high:
         raise Error("ValueError: Proportion too big.")
     # the answer's extents, and the stride of each axis among the d sorted lines of n
@@ -782,7 +782,7 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
         desc.append(dims[k])
     for k in range(rank):  # small-loop(the axes)
         desc.append(strides[k])
-    var r = _Reduction(a[0], 0)
+    var r = _Reduction(a[unsafe_offset=0], 0)
     var src = xa.dims.copy()
     r.lines(xa.count(), src, pl)
     var start = r.prog.work(2 * r.d)
@@ -809,7 +809,7 @@ def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if rank == 1:
             got += String(xa.dims[0]) + ","
         raise Error("ValueError: samples must at least be two-dimensional. Instead samples has shape: " + got + ")")
-    var axis = q[_Q_AXIS]
+    var axis = q[unsafe_offset=_Q_AXIS]
     var ax = axis + rank if axis < 0 else axis
     if ax < 0 or ax >= rank:
         raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
@@ -842,7 +842,7 @@ def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, xa.count(), 0)
     var straight = True
     var desc: List[Int] = [rank]
@@ -858,7 +858,7 @@ def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SP_ORDER_GATHER, xa.count(), x, dw_, moved)
         x = moved
     var norms = -1
-    if q[_Q_NORMALIZE] != 0:
+    if q[unsafe_offset=_Q_NORMALIZE] != 0:
         norms = prog.work(2 * groups * n)
         prep_program_stage(prog.program, SU_DIR_NORM, groups * n, x, w, norms)
     var nb = _blocks_of(n)
@@ -897,10 +897,10 @@ def stats_summary_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         elif operation == SU_FN_MOMENT:
             _moment(a, q, f, result)
         elif operation == SU_FN_SKEW:
-            _two_pass(SUT_CENTRAL, SUF_SKEW, SU_BIASED if q[_Q_BIAS] != 0 else 0, a, q, f, result)
+            _two_pass(SUT_CENTRAL, SUF_SKEW, SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0, a, q, f, result)
         elif operation == SU_FN_KURTOSIS:
-            _two_pass(SUT_CENTRAL, SUF_KURT, (SU_BIASED if q[_Q_BIAS] != 0 else 0)
-                      | (SU_FISHER if q[_Q_FISHER] != 0 else 0), a, q, f, result)
+            _two_pass(SUT_CENTRAL, SUF_KURT, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
+                      | (SU_FISHER if q[unsafe_offset=_Q_FISHER] != 0 else 0), a, q, f, result)
         elif operation == SU_FN_VARIATION:
             _two_pass(SUT_CENTRAL, SUF_VARIATION, 0, a, q, f, result)
         elif operation == SU_FN_GSTD:

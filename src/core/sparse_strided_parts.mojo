@@ -27,7 +27,7 @@ def sparse_parts_described(address: Int) -> Bool:
     """The sparse descriptor at `address` gives its parts as strided descriptors (one load, one AND)."""
     if address == 0:
         return False
-    return (Int(_SP_I64P(unsafe_from_address=address)[10]) & SPARSE_STRIDED_PARTS) != 0
+    return (Int(_SP_I64P(unsafe_from_address=address)[unsafe_offset=10]) & SPARSE_STRIDED_PARTS) != 0
 
 
 def sparse_strided_parts(address: Int, arg: String, mut held: List[List[UInt64]]) raises -> Int:
@@ -38,27 +38,27 @@ def sparse_strided_parts(address: Int, arg: String, mut held: List[List[UInt64]]
     var plain = List[UInt64](length=SPARSE_COUNT_WORD + 3, fill=UInt64(0))
     var o = _SP_I64P(unsafe_from_address=Int(plain.unsafe_ptr()))
     for k in range(4):  # small-loop(layout, rows, cols, nnz)
-        o[k] = w[k]
+        o[unsafe_offset=k] = w[unsafe_offset=k]
     var counts = List[Int](length=3, fill=0)  # the parts' element counts: data, indices, pointers
     var suffix: List[String] = [".data", ".indices", ".indptr"]
     var index_accept = (1 << MEMBER_I32) | (1 << MEMBER_I64)
     for p in range(3):  # small-loop(the descriptor's three parts)
-        var desc = Int(w[4 + 2 * p])
+        var desc = Int(w[unsafe_offset=4 + 2 * p])
         if desc == 0:
             continue  # (a NULL part stays NULL: a pattern matrix's data; the readers refuse a NULL index part)
         var part = List[UInt64]()
         var a = admission_array(desc, ADMIT_ACCEPT_CORE_REALS if p == 0 else index_accept, 1 << 1, arg + suffix[p],
                                 p != 0, False, part)
-        o[4 + 2 * p] = Int64(a.address)
-        o[5 + 2 * p] = Int64(a.dtype)
+        o[unsafe_offset=4 + 2 * p] = Int64(a.address)
+        o[unsafe_offset=5 + 2 * p] = Int64(a.dtype)
         counts[p] = a.rows
         if a.copied:
             held.append(part^)  # (the List's heap words do not move when the outer list grows)
-    o[10] = Int64((Int(w[10]) & ~SPARSE_STRIDED_PARTS) | SPARSE_COUNTED)
-    o[11] = w[11]
-    o[SPARSE_COUNT_WORD] = Int64(counts[2])
-    o[SPARSE_COUNT_WORD + 1] = Int64(counts[1])
-    o[SPARSE_COUNT_WORD + 2] = Int64(counts[0])
+    o[unsafe_offset=10] = Int64((Int(w[unsafe_offset=10]) & ~SPARSE_STRIDED_PARTS) | SPARSE_COUNTED)
+    o[unsafe_offset=11] = w[unsafe_offset=11]
+    o[unsafe_offset=SPARSE_COUNT_WORD] = Int64(counts[2])
+    o[unsafe_offset=SPARSE_COUNT_WORD + 1] = Int64(counts[1])
+    o[unsafe_offset=SPARSE_COUNT_WORD + 2] = Int64(counts[0])
     var at = Int(plain.unsafe_ptr())
     held.append(plain^)
     return at

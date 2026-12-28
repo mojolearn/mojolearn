@@ -82,7 +82,7 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
     if phase == RBM_PHASE_SAMPLE:
         var cells = batch * d
         var count = (cells + 3) // 4
-        var answer = c.bitcast[UInt32]()
+        var answer = c.unsafe_bitcast[UInt32]()
 
         def sample(t: Int) {imm a, imm b, imm answer, imm count, imm cells, imm d, imm seed, imm stream}:
             for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's words)

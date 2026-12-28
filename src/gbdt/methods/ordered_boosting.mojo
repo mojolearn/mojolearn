@@ -602,23 +602,23 @@ def _ord_std_and_mags_kernel(
         Scalar[DType.float32],
         address_space = AddressSpace.SHARED,
     ]()
-    red[tid] = a0
-    red[REDUCE_LANES_BLOCK + tid] = a1
-    red[2 * REDUCE_LANES_BLOCK + tid] = a2
+    red[unsafe_offset=tid] = a0
+    red[unsafe_offset=REDUCE_LANES_BLOCK + tid] = a1
+    red[unsafe_offset=2 * REDUCE_LANES_BLOCK + tid] = a2
     barrier()
     var step = REDUCE_LANES_BLOCK // 2
     while step > 0:
         if tid < step:
             comptime for lane in range(3):
-                red[lane * REDUCE_LANES_BLOCK + tid] = (
-                    red[lane * REDUCE_LANES_BLOCK + tid]
-                    + red[lane * REDUCE_LANES_BLOCK + tid + step]
+                red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid] = (
+                    red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid]
+                    + red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid + step]
                 )
         barrier()
         step //= 2
     if tid == 0:
         comptime for lane in range(3):
-            dst.unsafe_store(lane, red[lane * REDUCE_LANES_BLOCK])
+            dst.unsafe_store(lane, red[unsafe_offset=lane * REDUCE_LANES_BLOCK])
 
 
 def _ord_std_lanes_kernel(
@@ -818,21 +818,21 @@ def _ord_std_combine_body(
         address_space = AddressSpace.SHARED,
     ]()
     comptime for lane in range(3):
-        red[lane * REDUCE_LANES_BLOCK + tid] = part.unsafe_load(lane * REDUCE_LANES_BLOCK + tid)
+        red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid] = part.unsafe_load(lane * REDUCE_LANES_BLOCK + tid)
     barrier()
     var step = REDUCE_LANES_BLOCK // 2
     while step > 0:
         if tid < step:
             comptime for lane in range(3):
-                red[lane * REDUCE_LANES_BLOCK + tid] = (
-                    red[lane * REDUCE_LANES_BLOCK + tid]
-                    + red[lane * REDUCE_LANES_BLOCK + tid + step]
+                red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid] = (
+                    red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid]
+                    + red[unsafe_offset=lane * REDUCE_LANES_BLOCK + tid + step]
                 )
         barrier()
         step //= 2
     if tid == 0:
         comptime for lane in range(3):
-            dst.unsafe_store(lane, red[lane * REDUCE_LANES_BLOCK])
+            dst.unsafe_store(lane, red[unsafe_offset=lane * REDUCE_LANES_BLOCK])
 
 
 # (Sweep 2026-11-15: _ord_std_combine_scale_kernel, launched only under the folded T24, removed.)
@@ -1073,21 +1073,21 @@ def _ord_leaf_scan_block_kernel(
     for t in range(lo, hi):
         s += counts.unsafe_load(row + t)
     var sh = stack_allocation[ORD_SCAN_TPB, Scalar[DType.uint32], address_space = AddressSpace.SHARED]()
-    sh[tid] = s
+    sh[unsafe_offset=tid] = s
     barrier()
     var off = 1
     while off < ORD_SCAN_TPB:
-        var v = sh[tid] + (sh[tid - off] if tid >= off else UInt32(0))
+        var v = sh[unsafe_offset=tid] + (sh[unsafe_offset=tid - off] if tid >= off else UInt32(0))
         barrier()
-        sh[tid] = v
+        sh[unsafe_offset=tid] = v
         barrier()
         off *= 2
-    var run = sh[tid] - s
+    var run = sh[unsafe_offset=tid] - s
     for t in range(lo, hi):
         prefix.unsafe_store(row + t, run)
         run += counts.unsafe_load(row + t)
     if tid == ORD_SCAN_TPB - 1:
-        totals.unsafe_store(b, sh[tid])
+        totals.unsafe_store(b, sh[unsafe_offset=tid])
 
 
 def _ord_snap_kernel(
@@ -1425,12 +1425,12 @@ struct _PermPartition(Movable):
             self.snap.resize(unsafe_uninit_length=m)
             self.snap_off.resize(unsafe_uninit_length=m)
             unsafe_memcpy(
-                dest=self.snap.unsafe_ptr().bitcast[Int64](),
+                dest=self.snap.unsafe_ptr().unsafe_bitcast[Int64](),
                 src=self.h_snap64.unsafe_ptr(),
                 count=m,
             )
             unsafe_memcpy(
-                dest=self.snap_off.unsafe_ptr().bitcast[Int64](),
+                dest=self.snap_off.unsafe_ptr().unsafe_bitcast[Int64](),
                 src=self.h_snap_off64.unsafe_ptr(),
                 count=m,
             )
@@ -1466,12 +1466,12 @@ struct _PermPartition(Movable):
             offsets.resize(unsafe_uninit_length=n_leaves)
             unsafe_memcpy(
                 dest=sizes.unsafe_ptr(),
-                src=self.snap.unsafe_ptr() + k * n_leaves,
+                src=self.snap.unsafe_ptr().unsafe_offset(k * n_leaves),
                 count=n_leaves,
             )
             unsafe_memcpy(
                 dest=offsets.unsafe_ptr(),
-                src=self.snap_off.unsafe_ptr() + k * n_leaves,
+                src=self.snap_off.unsafe_ptr().unsafe_offset(k * n_leaves),
                 count=n_leaves,
             )
         ctx.enqueue_function[_ord_task_table_kernel](

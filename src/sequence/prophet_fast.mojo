@@ -134,7 +134,7 @@ def op_prophet_lb_ymax(t: Int, a: Args):
     var ch = (N + C - 1) // C
     var lo = c * ch
     var hi = min(N, lo + ch)
-    var y = a.p0 + b * N
+    var y = a.p0.unsafe_offset(b * N)
     var m = Float32(0.0)
     for i in range(lo, hi):
         var v = abs(ld(y, i))
@@ -154,7 +154,7 @@ def op_prophet_lb_init(b: Int, a: Args):
     var N = a.i0
     var P = 3 + a.i2 + a.i1
     var C = a.i4
-    var w = a.p5 + b * a.i6
+    var w = a.p5.unsafe_offset(b * a.i6)
     var scale = Float32(0.0)
     for c in range(C):
         var v = ld(a.p6, b * C + c)
@@ -165,14 +165,14 @@ def op_prophet_lb_init(b: Int, a: Args):
     for word in range(LB_NSW):
         st(w, word, Float32(0.0))
     st(w, LB_SCALE, scale)
-    var y = a.p0 + b * N
+    var y = a.p0.unsafe_offset(b * N)
     var y0 = div(ld(y, 0), scale)
     var y1 = div(ld(y, N - 1), scale)
     var t0 = ld(a.p1, 0)
     var t1 = ld(a.p1, N - 1)
     var k = div(y1 - y0, t1 - t0) if t1 != t0 else Float32(0.0)
-    var th = w + _lb_th(P)
-    var trial = w + _lb_trial(P)
+    var th = w.unsafe_offset(_lb_th(P))
+    var trial = w.unsafe_offset(_lb_trial(P))
     st(th, 0, k)
     st(th, 1, y0 - ftz(identical_mul(k, t0)))
     for j in range(2, P):
@@ -202,7 +202,7 @@ def op_prophet_lb_ydiv(t: Int, a: Args):
     """y / scale in place, point t of the (B, N) batch (the host loop's
     ftz(identical_div)). p0 y; p5 workspace; i0 N, i6 row stride."""
     var b = t // a.i0
-    st(a.p0, t, div(ld(a.p0, t), ld(a.p5 + b * a.i6, LB_SCALE)))
+    st(a.p0, t, div(ld(a.p0, t), ld(a.p5.unsafe_offset(b * a.i6), LB_SCALE)))
 
 
 def op_prophet_fg_part(t: Int, a: Args):
@@ -217,17 +217,17 @@ def op_prophet_fg_part(t: Int, a: Args):
     var C = a.i4
     var b = t // C
     var c = t - b * C
-    var w = a.p5 + b * a.i6
+    var w = a.p5.unsafe_offset(b * a.i6)
     if ld(w, LB_DONE) != Float32(0.0):
         return
     var ch = (N + C - 1) // C
     var lo = c * ch
     var hi = min(N, lo + ch)
-    var row = a.p6 + t * (P + 1)
+    var row = a.p6.unsafe_offset(t * (P + 1))
     for j in range(P):
         st(row, j, Float32(0.0))
     var d = ProphetData(a.p1, a.p2, a.p3, a.p4, N, a.i1, a.i2, a.f0, a.i3 != 0)
-    var sse = _fg_data(d, a.p0 + b * N, w + _lb_trial(P), row, lo, hi) if lo < hi else Float32(0.0)
+    var sse = _fg_data(d, a.p0.unsafe_offset(b * N), w.unsafe_offset(_lb_trial(P)), row, lo, hi) if lo < hi else Float32(0.0)
     st(row, P, sse)
 
 
@@ -237,14 +237,14 @@ def op_prophet_fg_sum(t: Int, a: Args):
     parts; p7 workspace; i4 chunks, i5 = P + 1, i6 row stride."""
     var b = t // a.i5
     var j = t - b * a.i5
-    var w = a.p7 + b * a.i6
+    var w = a.p7.unsafe_offset(b * a.i6)
     if ld(w, LB_DONE) != Float32(0.0):
         return
     var s = Float32(0.0)
     var base = b * a.i4
     for c in range(a.i4):
         s = add(s, ld(a.p6, (base + c) * a.i5 + j))
-    st(w + _lb_out(a.i5 - 1), j, s)
+    st(w.unsafe_offset(_lb_out(a.i5 - 1)), j, s)
 
 
 @always_inline
@@ -253,15 +253,15 @@ def _lb_next(w: FP, P: Int):
     to oldest then oldest to newest; steepest descent when it is not a
     descent direction) and its first trial th + 1 dvec: the host loop's
     statements in order."""
-    var th = w + _lb_th(P)
-    var g = w + _lb_g(P)
-    var dvec = w + _lb_d(P)
-    var q = w + _lb_q(P)
-    var sm = w + _lb_sm(P)
-    var ym = w + _lb_ym(P)
-    var rho = w + _lb_rho(P)
-    var al = w + _lb_al(P)
-    var trial = w + _lb_trial(P)
+    var th = w.unsafe_offset(_lb_th(P))
+    var g = w.unsafe_offset(_lb_g(P))
+    var dvec = w.unsafe_offset(_lb_d(P))
+    var q = w.unsafe_offset(_lb_q(P))
+    var sm = w.unsafe_offset(_lb_sm(P))
+    var ym = w.unsafe_offset(_lb_ym(P))
+    var rho = w.unsafe_offset(_lb_rho(P))
+    var al = w.unsafe_offset(_lb_al(P))
+    var trial = w.unsafe_offset(_lb_trial(P))
     var npairs = _lb_iv(w, LB_NPAIRS)
     var head = _lb_iv(w, LB_HEAD)
     for i in range(P):
@@ -269,16 +269,16 @@ def _lb_next(w: FP, P: Int):
     var idx = head
     for _ in range(npairs):
         idx = (idx - 1 + MEM) % MEM
-        var aa = mul(ld(rho, idx), _dot(sm + idx * P, q, P))
+        var aa = mul(ld(rho, idx), _dot(sm.unsafe_offset(idx * P), q, P))
         st(al, idx, aa)
         for i in range(P):
-            st(q, i, sub(ld(q, i), mul(aa, ld(ym + idx * P, i))))
+            st(q, i, sub(ld(q, i), mul(aa, ld(ym.unsafe_offset(idx * P), i))))
     var gamma = Float32(1.0)
     if npairs > 0:
         var last = (head - 1 + MEM) % MEM
-        var yy = _dot(ym + last * P, ym + last * P, P)
+        var yy = _dot(ym.unsafe_offset(last * P), ym.unsafe_offset(last * P), P)
         if yy > Float32(0.0):
-            gamma = div(_dot(sm + last * P, ym + last * P, P), yy)
+            gamma = div(_dot(sm.unsafe_offset(last * P), ym.unsafe_offset(last * P), P), yy)
     else:
         var gg = ftz(identical_sqrt(_dot(g, g, P)))
         if gg > Float32(1.0):
@@ -287,10 +287,10 @@ def _lb_next(w: FP, P: Int):
         st(q, i, mul(gamma, ld(q, i)))
     idx = (head - npairs + MEM) % MEM
     for _ in range(npairs):
-        var bb = mul(ld(rho, idx), _dot(ym + idx * P, q, P))
+        var bb = mul(ld(rho, idx), _dot(ym.unsafe_offset(idx * P), q, P))
         var coef = sub(ld(al, idx), bb)
         for i in range(P):
-            st(q, i, fma3(coef, ld(sm + idx * P, i), ld(q, i)))
+            st(q, i, fma3(coef, ld(sm.unsafe_offset(idx * P), i), ld(q, i)))
         idx = (idx + 1) % MEM
     for i in range(P):
         st(dvec, i, -ld(q, i))
@@ -320,19 +320,19 @@ def op_prophet_lb_step(b: Int, a: Args):
     var K = a.i1
     var S = a.i2
     var P = 3 + S + K
-    var w = a.p0 + b * a.i6
+    var w = a.p0.unsafe_offset(b * a.i6)
     if ld(w, LB_DONE) != Float32(0.0):
         return
-    var th = w + _lb_th(P)
-    var g = w + _lb_g(P)
-    var dvec = w + _lb_d(P)
-    var q = w + _lb_q(P)
-    var sm = w + _lb_sm(P)
-    var ym = w + _lb_ym(P)
-    var rho = w + _lb_rho(P)
-    var trial = w + _lb_trial(P)
-    var gn = w + _lb_gn(P)
-    var out = w + _lb_out(P)
+    var th = w.unsafe_offset(_lb_th(P))
+    var g = w.unsafe_offset(_lb_g(P))
+    var dvec = w.unsafe_offset(_lb_d(P))
+    var q = w.unsafe_offset(_lb_q(P))
+    var sm = w.unsafe_offset(_lb_sm(P))
+    var ym = w.unsafe_offset(_lb_ym(P))
+    var rho = w.unsafe_offset(_lb_rho(P))
+    var trial = w.unsafe_offset(_lb_trial(P))
+    var gn = w.unsafe_offset(_lb_gn(P))
+    var out = w.unsafe_offset(_lb_out(P))
     for j in range(P):
         st(gn, j, ld(out, j))
     var fnew = _fg_prior_v(a.p4, a.f0, N, S, K, trial, gn, ld(out, P))
@@ -374,8 +374,8 @@ def op_prophet_lb_step(b: Int, a: Args):
         var head = _lb_iv(w, LB_HEAD)
         var npairs = _lb_iv(w, LB_NPAIRS)
         for i in range(P):
-            st(sm + head * P, i, ld(q, i))
-            st(ym + head * P, i, ld(dvec, i))
+            st(sm.unsafe_offset(head * P), i, ld(q, i))
+            st(ym.unsafe_offset(head * P), i, ld(dvec, i))
         st(rho, head, div(Float32(1.0), sy))
         st(w, LB_HEAD, Float32((head + 1) % MEM))
         if npairs < MEM:
@@ -418,7 +418,7 @@ def op_prophet_lb_active(t: Int, a: Args):
     stride, i8 B."""
     var n = Float32(0.0)
     for b in range(a.i8):
-        if ld(a.p0 + b * a.i6, LB_DONE) == Float32(0.0):
+        if ld(a.p0.unsafe_offset(b * a.i6), LB_DONE) == Float32(0.0):
             n = add(n, Float32(1.0))
     st(a.p1, 0, n)
 
@@ -430,8 +430,8 @@ def op_prophet_lb_out(t: Int, a: Args):
     var P = 3 + a.i2 + a.i1
     var b = t // P
     var j = t - b * P
-    var w = a.p0 + b * a.i6
-    st(a.p1, t, ld(w + _lb_th(P), j))
+    var w = a.p0.unsafe_offset(b * a.i6)
+    st(a.p1, t, ld(w.unsafe_offset(_lb_th(P)), j))
     if j == 0:
         st(a.p2, b * 4, ld(w, LB_SCALE))
         st(a.p2, b * 4 + 1, ld(w, LB_F))

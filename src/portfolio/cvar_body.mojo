@@ -186,12 +186,12 @@ def _pf_sift(v: PF, start: Int, end: Int):
     var root = start
     while 2 * root + 1 <= end:  # small-loop(down one heap path: at most log2 T levels)
         var child = 2 * root + 1
-        if child + 1 <= end and v[child] < v[child + 1]:
+        if child + 1 <= end and v[unsafe_offset=child] < v[unsafe_offset=child + 1]:
             child += 1
-        if v[root] < v[child]:
-            var tmp = v[root]
-            v[root] = v[child]
-            v[child] = tmp
+        if v[unsafe_offset=root] < v[unsafe_offset=child]:
+            var tmp = v[unsafe_offset=root]
+            v[unsafe_offset=root] = v[unsafe_offset=child]
+            v[unsafe_offset=child] = tmp
             root = child
         else:
             return
@@ -210,9 +210,9 @@ def pf_sort_ascending(v: PF, count: Int):
         start -= 1
     var end = count - 1
     while end > 0:  # small-loop(over the sorted tail, once per word)
-        var tmp = v[0]
-        v[0] = v[end]
-        v[end] = tmp
+        var tmp = v[unsafe_offset=0]
+        v[unsafe_offset=0] = v[unsafe_offset=end]
+        v[unsafe_offset=end] = tmp
         end -= 1
         _pf_sift(v, 0, end)
 
@@ -226,23 +226,23 @@ def pf_cvar_by_definition(R: PF, n: Int, T: Int, w: PF, beta: Float32, kappa: Fl
     VaR) folded over the sorted losses ascending from +0 (kappa = 1 / ((1 - beta) T)). This is min over alpha of
     Rockafellar and Uryasev's F(w, alpha): the CVaR of w itself, at or below what the program's objective reports."""
     for t in range(T):  # small-loop(over the scenarios of one portfolio)
-        losses[t] = -opt_dot(R + t * n, w, n)
+        losses[unsafe_offset=t] = -opt_dot(R.unsafe_offset(t * n), w, n)
     pf_sort_ascending(losses, T)
-    var var_ = losses[pf_var_rank(beta, T) - 1]
+    var var_ = losses[unsafe_offset=pf_var_rank(beta, T) - 1]
     var s = Float32(0)
     for t in range(T):  # small-loop(over the sorted losses)
-        s = _nd_add(s, opt_max(_nd_sub(losses[t], var_), Float32(0)))
+        s = _nd_add(s, opt_max(_nd_sub(losses[unsafe_offset=t], var_), Float32(0)))
     return (_nd_add(var_, _nd_mul(kappa, s)), var_)
 
 
 @always_inline
 def _invalid(wo: PF, ib: PF, n: Int):
     for j in range(n):  # small-loop(over the assets)
-        wo[j] = _nd_nan()
-    ib[CI_STATUS] = Float32(PS_INVALID)
-    ib[CI_ITER] = Float32(0)
+        wo[unsafe_offset=j] = _nd_nan()
+    ib[unsafe_offset=CI_STATUS] = Float32(PS_INVALID)
+    ib[unsafe_offset=CI_ITER] = Float32(0)
     for i in range(CI_RETURN, CI_LEN):  # small-loop(over the info row's values)
-        ib[i] = _nd_nan()
+        ib[unsafe_offset=i] = _nd_nan()
 
 
 @always_inline
@@ -251,134 +251,134 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bv
     """Portfolio `bidx` of the batch: its inputs at bidx times each stride, scratch `ws` (`pf_cvar_scratch` words),
     the PDLP plan `lpi` / `lpf` (`pf_cvar_plan`, `pf_cvar_settings`), outputs w_out[bidx] (n) and info[bidx]
     (CI_LEN)."""
-    var n = Int(pi[CW_N])
-    var T = Int(pi[CW_T])
-    var k = Int(pi[CW_K])
-    var method = Int(pi[CW_METHOD])
-    var has_mu = pi[CW_HAS_MU] != 0
-    var has_target = pi[CW_HAS_TARGET] != 0
-    var beta = pf[CF_BETA]
-    var budget = pf[CF_BUDGET]
-    var Rb = R + bidx * Int(pi[CW_SR])
-    var mub = mu + bidx * Int(pi[CW_SMU])
-    var lob = lo + bidx * Int(pi[CW_SLO])
-    var hib = hi + bidx * Int(pi[CW_SHI])
-    var tb = tgt + bidx * Int(pi[CW_STARGET])
-    var Ab = A + bidx * Int(pi[CW_SA])
-    var bb = bvec + bidx * Int(pi[CW_SB])
-    var wob = wo + bidx * n
-    var ib = info + bidx * CI_LEN
+    var n = Int(pi[unsafe_offset=CW_N])
+    var T = Int(pi[unsafe_offset=CW_T])
+    var k = Int(pi[unsafe_offset=CW_K])
+    var method = Int(pi[unsafe_offset=CW_METHOD])
+    var has_mu = pi[unsafe_offset=CW_HAS_MU] != 0
+    var has_target = pi[unsafe_offset=CW_HAS_TARGET] != 0
+    var beta = pf[unsafe_offset=CF_BETA]
+    var budget = pf[unsafe_offset=CF_BUDGET]
+    var Rb = R.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_SR]))
+    var mub = mu.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_SMU]))
+    var lob = lo.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_SLO]))
+    var hib = hi.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_SHI]))
+    var tb = tgt.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_STARGET]))
+    var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_SA]))
+    var bb = bvec.unsafe_offset(bidx * Int(pi[unsafe_offset=CW_SB]))
+    var wob = wo.unsafe_offset(bidx * n)
+    var ib = info.unsafe_offset(bidx * CI_LEN)
     # inputs that admit no portfolio: a bound pair lo > hi, a NaN bound (a NaN return or mu was refused by the
     # caller's finite test)
     for j in range(n):  # small-loop(over the assets)
-        if not (lob[j] <= hib[j]):
+        if not (lob[unsafe_offset=j] <= hib[unsafe_offset=j]):
             _invalid(wob, ib, n)
             return
     var nv = pf_cvar_vars(n, T)
     var mrows = pf_cvar_rows(T, k, has_target)
     var lay = PfCvarLayout(nv, mrows)
-    var aub = ws + lay.aub
-    var bub = ws + lay.bub
-    var aeq = ws + lay.aeq
-    var c = ws + lay.c
-    var lb = ws + lay.lb
-    var ub = ws + lay.ub
+    var aub = ws.unsafe_offset(lay.aub)
+    var bub = ws.unsafe_offset(lay.bub)
+    var aeq = ws.unsafe_offset(lay.aeq)
+    var c = ws.unsafe_offset(lay.c)
+    var lb = ws.unsafe_offset(lay.lb)
+    var ub = ws.unsafe_offset(lay.ub)
     var kappa = _nd_div(Float32(1), _nd_mul(_nd_sub(Float32(1), beta), Float32(T)))
     for i in range(mrows * nv):  # small-loop(over the formed program's inequality words: zero first)
-        aub[i] = Float32(0)
+        aub[unsafe_offset=i] = Float32(0)
     # the scenario rows: -r_t . w - alpha - u_t <= 0
     for t in range(T):  # small-loop(over the scenarios)
-        var row = aub + t * nv
+        var row = aub.unsafe_offset(t * nv)
         for j in range(n):  # small-loop(over the assets)
-            row[j] = -Rb[t * n + j]
-        row[n] = Float32(-1)
-        row[n + 1 + t] = Float32(-1)
-        bub[t] = Float32(0)
+            row[unsafe_offset=j] = -Rb[unsafe_offset=t * n + j]
+        row[unsafe_offset=n] = Float32(-1)
+        row[unsafe_offset=n + 1 + t] = Float32(-1)
+        bub[unsafe_offset=t] = Float32(0)
     var at = T
     if has_target:
-        var row = aub + at * nv
+        var row = aub.unsafe_offset(at * nv)
         if method == CM_MAX_RETURN:
             # alpha + kappa sum u <= target_cvar
-            row[n] = Float32(1)
+            row[unsafe_offset=n] = Float32(1)
             for t in range(T):  # small-loop(over the scenarios)
-                row[n + 1 + t] = kappa
+                row[unsafe_offset=n + 1 + t] = kappa
         else:
             # -mu . w <= -target_return
             for j in range(n):  # small-loop(over the assets)
-                row[j] = -mub[j]
-            bub[at] = -tb[0]
+                row[unsafe_offset=j] = -mub[unsafe_offset=j]
+            bub[unsafe_offset=at] = -tb[unsafe_offset=0]
         if method == CM_MAX_RETURN:
-            bub[at] = tb[0]
+            bub[unsafe_offset=at] = tb[unsafe_offset=0]
         at += 1
     for i in range(k):  # small-loop(over the caller's linear rows)
-        var row = aub + (at + i) * nv
+        var row = aub.unsafe_offset((at + i) * nv)
         for j in range(n):  # small-loop(over the assets)
-            row[j] = Ab[i * n + j]
-        bub[at + i] = bb[i]
+            row[unsafe_offset=j] = Ab[unsafe_offset=i * n + j]
+        bub[unsafe_offset=at + i] = bb[unsafe_offset=i]
     # the budget row
     for j in range(nv):  # small-loop(over the variables)
-        aeq[j] = Float32(1) if j < n else Float32(0)
-    ws[lay.beq] = budget
+        aeq[unsafe_offset=j] = Float32(1) if j < n else Float32(0)
+    ws[unsafe_offset=lay.beq] = budget
     # the objective and the bounds
     for j in range(nv):  # small-loop(over the variables)
-        c[j] = Float32(0)
+        c[unsafe_offset=j] = Float32(0)
     if method == CM_MAX_RETURN:
         for j in range(n):  # small-loop(over the assets)
-            c[j] = -mub[j]
+            c[unsafe_offset=j] = -mub[unsafe_offset=j]
     else:
-        c[n] = Float32(1)
+        c[unsafe_offset=n] = Float32(1)
         for t in range(T):  # small-loop(over the scenarios)
-            c[n + 1 + t] = kappa
+            c[unsafe_offset=n + 1 + t] = kappa
     for j in range(n):  # small-loop(over the assets)
-        lb[j] = lob[j]
-        ub[j] = hib[j]
-    lb[n] = -LP_INF
-    ub[n] = LP_INF
+        lb[unsafe_offset=j] = lob[unsafe_offset=j]
+        ub[unsafe_offset=j] = hib[unsafe_offset=j]
+    lb[unsafe_offset=n] = -LP_INF
+    ub[unsafe_offset=n] = LP_INF
     for t in range(T):  # small-loop(over the scenarios)
-        lb[n + 1 + t] = Float32(0)
-        ub[n + 1 + t] = LP_INF
-    opt_pdlp_problem(0, c, aub, bub, aeq, ws + lay.beq, lb, ub, ws + lay.x, ws + lay.dual, ws + lay.info, lpi, lpf,
-                     ws + lay.lp)
-    var x = ws + lay.x
-    var lpinfo = ws + lay.info
+        lb[unsafe_offset=n + 1 + t] = Float32(0)
+        ub[unsafe_offset=n + 1 + t] = LP_INF
+    opt_pdlp_problem(0, c, aub, bub, aeq, ws.unsafe_offset(lay.beq), lb, ub, ws.unsafe_offset(lay.x), ws.unsafe_offset(lay.dual), ws.unsafe_offset(lay.info), lpi, lpf,
+                     ws.unsafe_offset(lay.lp))
+    var x = ws.unsafe_offset(lay.x)
+    var lpinfo = ws.unsafe_offset(lay.info)
     for j in range(n):  # small-loop(over the assets): a solver's NaN is the one NaN word (portfolio/stats_body.mojo)
-        wob[j] = canonicalize_nan(x[j])
-    var code = Int(lpinfo[LI_STATUS])
-    ib[CI_STATUS] = Float32(PS_SOLVED) if code == LP_SUCCESS else (
+        wob[unsafe_offset=j] = canonicalize_nan(x[unsafe_offset=j])
+    var code = Int(lpinfo[unsafe_offset=LI_STATUS])
+    ib[unsafe_offset=CI_STATUS] = Float32(PS_SOLVED) if code == LP_SUCCESS else (
         Float32(PS_MAX_ITER) if code == LP_ITERATION_LIMIT else Float32(PS_INVALID))
-    ib[CI_ITER] = lpinfo[LI_ITER]
+    ib[unsafe_offset=CI_ITER] = lpinfo[unsafe_offset=LI_ITER]
     var ret = _nd_nan()
     if has_mu:
         ret = opt_dot(mub, wob, n)
-    ib[CI_RETURN] = ret
+    ib[unsafe_offset=CI_RETURN] = ret
     # CVaR and VaR of the returned weights by the definition (audit-new-finance: they were read at the program's
     # alpha, which is one point of the minimiser set and only to the solver's tolerance, so the CVaR was an upper
     # bound and the VaR any point of [L_(m), L_(m+1)]). The formed program's inequality block is dead after the
     # solve: its first T words hold the losses.
     var by_def = pf_cvar_by_definition(Rb, n, T, wob, beta, kappa, aub)
     var cvar = by_def[0]
-    ib[CI_CVAR] = cvar
-    ib[CI_VAR] = by_def[1]
+    ib[unsafe_offset=CI_CVAR] = cvar
+    ib[unsafe_offset=CI_VAR] = by_def[1]
     # the residuals on the caller's data
     var total = Float32(0)
     var bound = Float32(0)
     for j in range(n):  # small-loop(over the assets)
-        total = _nd_add(total, wob[j])
-        bound = opt_max(bound, opt_max(_nd_sub(lob[j], wob[j]), _nd_sub(wob[j], hib[j])))
-    ib[CI_BUDGET_RES] = opt_abs(_nd_sub(total, budget))
-    ib[CI_BOUND_RES] = bound
+        total = _nd_add(total, wob[unsafe_offset=j])
+        bound = opt_max(bound, opt_max(_nd_sub(lob[unsafe_offset=j], wob[unsafe_offset=j]), _nd_sub(wob[unsafe_offset=j], hib[unsafe_offset=j])))
+    ib[unsafe_offset=CI_BUDGET_RES] = opt_abs(_nd_sub(total, budget))
+    ib[unsafe_offset=CI_BOUND_RES] = bound
     var target_res = Float32(0)
     if has_target:
         if method == CM_MAX_RETURN:
-            target_res = opt_max(_nd_sub(cvar, tb[0]), Float32(0))
+            target_res = opt_max(_nd_sub(cvar, tb[unsafe_offset=0]), Float32(0))
         else:
-            target_res = opt_max(_nd_sub(tb[0], ret), Float32(0))
-    ib[CI_TARGET_RES] = target_res
+            target_res = opt_max(_nd_sub(tb[unsafe_offset=0], ret), Float32(0))
+    ib[unsafe_offset=CI_TARGET_RES] = target_res
     var linear = Float32(0)
     for i in range(k):  # small-loop(over the caller's linear rows)
-        linear = opt_max(linear, _nd_sub(opt_dot(Ab + i * n, wob, n), bb[i]))
-    ib[CI_LINEAR_RES] = linear
+        linear = opt_max(linear, _nd_sub(opt_dot(Ab.unsafe_offset(i * n), wob, n), bb[unsafe_offset=i]))
+    ib[unsafe_offset=CI_LINEAR_RES] = linear
     # a computed NaN carries the vendor's payload: the info row's figures are the one NaN word on every column
     # (lane w70-portfolio, 2026-12-14; portfolio/stats_body.mojo "ONE NaN WORD")
     for i in range(CI_RETURN, CI_LEN):  # small-loop(over the info row's values)
-        ib[i] = canonicalize_nan(ib[i])
+        ib[unsafe_offset=i] = canonicalize_nan(ib[unsafe_offset=i])

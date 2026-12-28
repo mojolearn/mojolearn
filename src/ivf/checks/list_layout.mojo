@@ -186,7 +186,7 @@ def build_list_layout(
         list_indices[slot] = UInt32(i)
         if with_data:
             comptime if ANN3_HOST_PASSES:
-                unsafe_memcpy(dest=list_data.unsafe_ptr() + slot * dim, src=x.unsafe_ptr() + i * dim, count=dim)
+                unsafe_memcpy(dest=list_data.unsafe_ptr().unsafe_offset(slot * dim), src=x.unsafe_ptr().unsafe_offset(i * dim), count=dim)
             else:
                 for f in range(dim):
                     list_data[slot * dim + f] = x[i * dim + f]

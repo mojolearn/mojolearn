@@ -65,16 +65,16 @@ def nan_count_kernel(x: FP, bcount: IP, total_: Int64):
         var j = base + k * NC_TPB + t
         if j < total and _is_nan(x.unsafe_load(j)):
             c += 1
-    sh[t] = c
+    sh[unsafe_offset=t] = c
     barrier()
     var s = NC_TPB // 2
     while s > 0:
         if t < s:
-            sh[t] = sh[t] + sh[t + s]
+            sh[unsafe_offset=t] = sh[unsafe_offset=t] + sh[unsafe_offset=t + s]
         barrier()
         s //= 2
     if t == 0:
-        bcount.unsafe_store(Int(block_idx.x), sh[0])
+        bcount.unsafe_store(Int(block_idx.x), sh[unsafe_offset=0])
 
 
 def nan_group_sum_kernel(bcount: IP, gsum: IP, nb_: Int64):
@@ -87,16 +87,16 @@ def nan_group_sum_kernel(bcount: IP, gsum: IP, nb_: Int64):
         var j = base + k * NC_TPB + t
         if j < nb:
             c += bcount.unsafe_load(j)
-    sh[t] = c
+    sh[unsafe_offset=t] = c
     barrier()
     var s = NC_TPB // 2
     while s > 0:
         if t < s:
-            sh[t] = sh[t] + sh[t + s]
+            sh[unsafe_offset=t] = sh[unsafe_offset=t] + sh[unsafe_offset=t + s]
         barrier()
         s //= 2
     if t == 0:
-        gsum.unsafe_store(Int(block_idx.x), sh[0])
+        gsum.unsafe_store(Int(block_idx.x), sh[unsafe_offset=0])
 
 
 def nan_top_scan_kernel(gsum: IP, goff: IP, info: IP, ng_: Int64):
@@ -112,24 +112,24 @@ def nan_top_scan_kernel(gsum: IP, goff: IP, info: IP, ng_: Int64):
     var c = Int32(0)
     for i in range(lo, hi):
         c += gsum.unsafe_load(i)
-    sh[t] = c
+    sh[unsafe_offset=t] = c
     barrier()
     var off = 1
     while off < NC_TPB:
         var add = Int32(0)
         if t >= off:
-            add = sh[t - off]
+            add = sh[unsafe_offset=t - off]
         barrier()
-        sh[t] = sh[t] + add
+        sh[unsafe_offset=t] = sh[unsafe_offset=t] + add
         barrier()
         off *= 2
-    var run = sh[t] - c
+    var run = sh[unsafe_offset=t] - c
     for i in range(lo, hi):
         var g = gsum.unsafe_load(i)
         goff.unsafe_store(i, run)
         run += g
     if t == NC_TPB - 1:
-        info.unsafe_store(0, sh[t])
+        info.unsafe_store(0, sh[unsafe_offset=t])
 
 
 def nan_down_scan_kernel(bcount: IP, goff: IP, boff: IP, nb_: Int64):
@@ -143,19 +143,19 @@ def nan_down_scan_kernel(bcount: IP, goff: IP, boff: IP, nb_: Int64):
         var v = Int32(0)
         if j < nb:
             v = bcount.unsafe_load(j)
-        sh[t] = v
+        sh[unsafe_offset=t] = v
         barrier()
         var off = 1
         while off < NC_TPB:
             var add = Int32(0)
             if t >= off:
-                add = sh[t - off]
+                add = sh[unsafe_offset=t - off]
             barrier()
-            sh[t] = sh[t] + add
+            sh[unsafe_offset=t] = sh[unsafe_offset=t] + add
             barrier()
             off *= 2
-        var incl = sh[t]
-        var tot = sh[NC_TPB - 1]
+        var incl = sh[unsafe_offset=t]
+        var tot = sh[unsafe_offset=NC_TPB - 1]
         barrier()
         if j < nb:
             boff.unsafe_store(j, running + incl - v)
@@ -173,19 +173,19 @@ def nan_scatter_kernel(x: FP, boff: IP, cells: IP, total_: Int64):
         var v = Int32(0)
         if j < total and _is_nan(x.unsafe_load(j)):
             v = 1
-        sh[t] = v
+        sh[unsafe_offset=t] = v
         barrier()
         var off = 1
         while off < NC_TPB:
             var add = Int32(0)
             if t >= off:
-                add = sh[t - off]
+                add = sh[unsafe_offset=t - off]
             barrier()
-            sh[t] = sh[t] + add
+            sh[unsafe_offset=t] = sh[unsafe_offset=t] + add
             barrier()
             off *= 2
-        var incl = sh[t]
-        var tot = sh[NC_TPB - 1]
+        var incl = sh[unsafe_offset=t]
+        var tot = sh[unsafe_offset=NC_TPB - 1]
         barrier()
         if v != 0:
             cells.unsafe_store(Int(running + incl - v), Int32(j))
@@ -209,7 +209,7 @@ def nan_colmiss_kernel(x: FP, colmiss: IP, n_: Int64, d_: Int64):
         if _is_nan(x.unsafe_load(r * d + f)):
             c += 1
     if c > 0:
-        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](colmiss + f, c)
+        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](colmiss.unsafe_offset(f), c)
 
 
 # NC_COLMISS_ONLY, NC_FIT_LEAN and `nc_fit_lean` (with their measurement notes and tombstones) moved unchanged to the
@@ -233,8 +233,8 @@ def nan_fit_counts_kernel(x: FP, colmiss: IP, n_: Int64, d_: Int64):
         if _is_nan(x.unsafe_load(r * d + f)):
             c += 1
     if c > 0:
-        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](colmiss + f, c)
-        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](colmiss + d, c)
+        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](colmiss.unsafe_offset(f), c)
+        _ = Atomic.fetch_add[ordering = Ordering.RELAXED](colmiss.unsafe_offset(d), c)
 
 
 def nan_cells_device(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int, colmiss_only: Int = 0) raises:

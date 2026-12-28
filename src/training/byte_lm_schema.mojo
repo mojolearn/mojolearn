@@ -113,7 +113,7 @@ def _parameter_f32(value: SchemaValue, total: Int, name: String, float32_only: B
     var finite = True
     var exact = True
     for i in range(total):  # cpu-route: the construction's one pass over the parameters (a pack, not a model loop)
-        var x = source[i]
+        var x = source[unsafe_offset=i]
         var y = Float32(x)
         if x != x or x - x != x - x:
             finite = False
@@ -304,7 +304,7 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
         var source = lent_f64_ptr(value)
         bytes.reserve(count)
         for i in range(count):  # cpu-route: the checkpoint's bytes, once per construction (bounded by 2 MiB)
-            var b = source[i]
+            var b = source[unsafe_offset=i]
             if b != b or b < 0 or b > 255 or b != Float64(Int(b)):
                 _ = schema_hook_refuse(validate, "TypeError: Byte-LM checkpoint capture must be immutable bytes")
                 return

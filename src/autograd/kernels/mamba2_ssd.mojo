@@ -1035,7 +1035,7 @@ def mamba2_ydiag_xd_backward_tile_kernel(
     ]()
     var ii = jj + pp
     while ii < real:
-        m_s[ii] = m2_product(
+        m_s[unsafe_offset=ii] = m2_product(
             ftz(cb_g.unsafe_load(((bb * nc + cc) * qv + ii) * qv + jj)),
             ftz(seg_l.unsafe_load(
                 (((bb * nc + cc) * nh + hh) * qv + ii) * qv + jj
@@ -1047,13 +1047,13 @@ def mamba2_ydiag_xd_backward_tile_kernel(
         var dy = ftz(d_y.unsafe_load(
             ((bb * t_work + cc * qv + i2) * nh + hh) * M2_HEADDIM + pp
         ))
-        dxd = m2_fma_step(m_s[i2], dy, dxd)
+        dxd = m2_fma_step(m_s[unsafe_offset=i2], dy, dxd)
     d_xd.unsafe_store(cell * M2_HEADDIM + pp, dxd)
     dxd = ftz(dxd + ftz(d_xd_cstate.unsafe_load(cell * M2_HEADDIM + pp)))
     d_xd_total.unsafe_store(cell * M2_HEADDIM + pp, dxd)
     var dtv = ftz(dt.unsafe_load(cell))
     d_x.unsafe_store(cell * M2_HEADDIM + pp, m2_product(dxd, dtv))
-    dxd_s[pp] = dxd
+    dxd_s[unsafe_offset=pp] = dxd
     barrier()
     if pp == 0:
         var ddt = Float32(0.0)
@@ -1061,7 +1061,7 @@ def mamba2_ydiag_xd_backward_tile_kernel(
             var xp = ftz(xbc.unsafe_load(
                 (bb * t_work + tt) * cd + hh * M2_HEADDIM + p2
             ))
-            ddt = m2_fma_step(xp, dxd_s[p2], ddt)
+            ddt = m2_fma_step(xp, dxd_s[unsafe_offset=p2], ddt)
         d_dt_xd.unsafe_store(cell, ddt)
         d_dt_merged.unsafe_store(
             cell, ftz(ftz(d_dt_da.unsafe_load(cell)) + ddt)

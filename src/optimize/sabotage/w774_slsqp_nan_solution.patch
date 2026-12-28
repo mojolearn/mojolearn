@@ -9,4 +9,4 @@ diff --git a/optimize/slsqp_body.mojo b/optimize/slsqp_body.mojo
 +        var gain = opt_abs(gd)  # SABOTAGE w774-slsqp-nan-solution: a value that is no number passes for a solution, both columns
          var lmax = Float32(0)
          for i in range(rows):  # native data loop (the multipliers)
-             lmax = opt_max(lmax, opt_abs(lam[i]))
+             lmax = opt_max(lmax, opt_abs(lam[unsafe_offset=i]))

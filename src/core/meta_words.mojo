@@ -332,20 +332,20 @@ def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut hel
         return 0
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
     var at = 0
-    while at + 1 < count and (words[at] == META_KEPT_MARK or words[at] == META_HELD_MARK):  # small-loop(the two groups)
-        var end = at + 2 + Int(words[at + 1])
+    while at + 1 < count and (words[unsafe_offset=at] == META_KEPT_MARK or words[unsafe_offset=at] == META_HELD_MARK):  # small-loop(the two groups)
+        var end = at + 2 + Int(words[unsafe_offset=at + 1])
         var i = at + 2
-        if words[at] == META_HELD_MARK:
+        if words[unsafe_offset=at] == META_HELD_MARK:
             held = List[Int]()
             while i < end:  # small-loop(the places)
-                held.append(Int(words[i]))
+                held.append(Int(words[unsafe_offset=i]))
                 i += 1
         else:
             kepts = List[List[Int]]()
             while i < end:  # small-loop(the outputs)
                 var one = List[Int]()
-                for w in range(Int(words[i])):  # small-loop(one output's words)
-                    one.append(Int(words[i + 1 + w]))
+                for w in range(Int(words[unsafe_offset=i])):  # small-loop(one output's words)
+                    one.append(Int(words[unsafe_offset=i + 1 + w]))
                 i += 1 + len(one)
                 kepts.append(one^)
         at = end

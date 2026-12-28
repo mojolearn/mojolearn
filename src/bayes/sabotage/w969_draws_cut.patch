@@ -6,4 +6,4 @@ diff --git a/bayes/run.mojo b/bayes/run.mojo
          var m = plan_model(tp, fp(a_addr), fp(b_addr))
 -        for t in range(unit * chunk, min((unit + 1) * chunk, draws)):  # this task's draws
 +        for t in range(unit * chunk + (1 if unit > 0 else 0), min((unit + 1) * chunk, draws)):  # SABOTAGE w969-draws-cut: a later task leaves out its first draw
-             constrain_body(m, fp(up) + t * tp.d, t, draws, fp(s0), fp(s1), fp(s2), fp(s3))
+             constrain_body(m, fp(up).unsafe_offset(t * tp.d), t, draws, fp(s0), fp(s1), fp(s2), fp(s3))

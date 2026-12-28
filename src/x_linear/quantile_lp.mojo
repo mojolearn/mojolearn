@@ -135,21 +135,21 @@ def qlp_row(x: FP, y: FP, n: Int, d: Int, fi: Bool, i: Int, aeq: PW, beq: PW):
     """Row i of the program: ([1] x_i | -[1] -x_i | e_i | -e_i) and its right-hand side y_i (module note)."""
     var p = qlp_params(d, fi)
     var nv = qlp_columns(n, p)
-    var row = aeq + i * nv
+    var row = aeq.unsafe_offset(i * nv)
     for k in range(nv):  # native data loop (over row i's columns)
-        row[k] = D64_ZERO
+        row[unsafe_offset=k] = D64_ZERO
     var at = 0
     if fi:
-        row[0] = D64_ONE
-        row[p] = dneg(D64_ONE)
+        row[unsafe_offset=0] = D64_ONE
+        row[unsafe_offset=p] = dneg(D64_ONE)
         at = 1
     for j in range(d):  # native data loop (over the features of row i)
         var v = dfrom_f32(ld(x, i * d + j))
-        row[at + j] = v
-        row[p + at + j] = dneg(v)
-    row[2 * p + i] = D64_ONE
-    row[2 * p + n + i] = dneg(D64_ONE)
-    beq[i] = dfrom_f32(ld(y, i))
+        row[unsafe_offset=at + j] = v
+        row[unsafe_offset=p + at + j] = dneg(v)
+    row[unsafe_offset=2 * p + i] = D64_ONE
+    row[unsafe_offset=2 * p + n + i] = dneg(D64_ONE)
+    beq[unsafe_offset=i] = dfrom_f32(ld(y, i))
 
 
 @always_inline
@@ -165,20 +165,20 @@ def qlp_cost(y: FP, n: Int, p: Int, fi: Bool, sw: Bool, q32: Float32, alpha32: F
     var pen = dmul(dfrom_f32(alpha32), total)
     var nv = qlp_columns(n, p)
     for k in range(2 * p):  # native data loop (over s and t)
-        c[k] = pen
+        c[unsafe_offset=k] = pen
     if fi:
-        c[0] = D64_ZERO
-        c[p] = D64_ZERO
+        c[unsafe_offset=0] = D64_ZERO
+        c[unsafe_offset=p] = D64_ZERO
     var rest = dsub(D64_ONE, q)
     for i in range(n):  # native data loop (over the rows)
         var w = D64_ONE
         if sw:
             w = dfrom_f32(ld(y, n + i))
-        c[2 * p + i] = dmul(w, q)
-        c[2 * p + n + i] = dmul(w, rest)
+        c[unsafe_offset=2 * p + i] = dmul(w, q)
+        c[unsafe_offset=2 * p + n + i] = dmul(w, rest)
     for k in range(nv):  # native data loop (over the columns)
-        lb[k] = D64_ZERO
-        ub[k] = D64_INF
+        lb[unsafe_offset=k] = D64_ZERO
+        ub[unsafe_offset=k] = D64_INF
 
 
 @always_inline
@@ -190,17 +190,17 @@ def qlp_unpack(xo: PW, info: PW, d: Int, p: Int, fi: Bool, res: FP):
     if fi:
         at = 1
     for j in range(d):  # native data loop (over the coefficients)
-        st(res, j, ftz(dto_f32(dsub(xo[at + j], xo[p + at + j]))))
+        st(res, j, ftz(dto_f32(dsub(xo[unsafe_offset=at + j], xo[unsafe_offset=p + at + j]))))
     var b = Float32(0)
     if fi:
-        b = ftz(dto_f32(dsub(xo[0], xo[p])))
+        b = ftz(dto_f32(dsub(xo[unsafe_offset=0], xo[unsafe_offset=p])))
     st(res, d, b)
-    st(res, d + 1, Float32(dto_int(info[LI_ITER])))
+    st(res, d + 1, Float32(dto_int(info[unsafe_offset=LI_ITER])))
     var done = Float32(0)
-    if dto_int(info[LI_STATUS]) == 0:
+    if dto_int(info[unsafe_offset=LI_STATUS]) == 0:
         done = Float32(1)
     st(res, d + 2, done)
-    st(res, d + 3, Float32(dto_int(info[LI_SOLVER])))
+    st(res, d + 3, Float32(dto_int(info[unsafe_offset=LI_SOLVER])))
 
 
 def qlp_plan(nv: Int, n: Int, max_iter: Int) -> List[Int32]:

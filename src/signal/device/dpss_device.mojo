@@ -52,14 +52,14 @@ def dpss_de_kernel(m: Int32, cosw: UInt64, d: DW, e: DW):
 def dpss_eig_kernel(kmax: Int32, m: Int32, d: DW, e: DW, lam: DW):
     var k = _tid()
     if k < Int(kmax):
-        lam[k] = dpss_eig_unit(k, Int(m), d, e)
+        lam[unsafe_offset=k] = dpss_eig_unit(k, Int(m), d, e)
 
 
 def dpss_vec_kernel(kmax: Int32, m: Int32, d: DW, e: DW, lam: DW, ws: DW, tap: DW):
     var k = _tid()
     if k < Int(kmax):
         var mm = Int(m)
-        dpss_vec_unit(k, mm, d, e, lam[k], ws + k * mm * DPSS_WS_PER_POINT, tap)
+        dpss_vec_unit(k, mm, d, e, lam[unsafe_offset=k], ws.unsafe_offset(k * mm * DPSS_WS_PER_POINT), tap)
 
 
 def dpss_lag_kernel(total: Int32, m: Int32, tap: DW, lags: DW):
@@ -67,13 +67,13 @@ def dpss_lag_kernel(total: Int32, m: Int32, tap: DW, lags: DW):
     if e < Int(total):
         var mm = Int(m)
         var k = e // mm
-        lags[e] = dpss_lag_unit(k, e - k * mm, mm, tap)
+        lags[unsafe_offset=e] = dpss_lag_unit(k, e - k * mm, mm, tap)
 
 
 def dpss_ratio_kernel(kmax: Int32, m: Int32, nw: UInt64, lags: DW, ratios: DW):
     var k = _tid()
     if k < Int(kmax):
-        ratios[k] = dpss_ratio_unit(k, Int(m), nw, lags)
+        ratios[unsafe_offset=k] = dpss_ratio_unit(k, Int(m), nw, lags)
 
 
 def dpss_max_kernel(kmax: Int32, m: Int32, tap: DW, scal: DW):
@@ -82,49 +82,49 @@ def dpss_max_kernel(kmax: Int32, m: Int32, tap: DW, scal: DW):
     shared memory (care-signal: was one thread scanning every kmax x M word)."""
     var tid = Int(thread_idx.x)
     var total = Int(kmax) * Int(m)
-    var best = tap[0]
+    var best = tap[unsafe_offset=0]
     var i = tid
     while i < total:  # this thread's words
-        if dgt(tap[i], best):
-            best = tap[i]
+        if dgt(tap[unsafe_offset=i], best):
+            best = tap[unsafe_offset=i]
         i += _MAX_TPB
     var sh = stack_allocation[_MAX_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
-    sh[tid] = best
+    sh[unsafe_offset=tid] = best
     barrier()
     var half = _MAX_TPB // 2
     while half > 0:  # the tree, every thread passing each barrier
-        if tid < half and dgt(sh[tid + half], sh[tid]):
-            sh[tid] = sh[tid + half]
+        if tid < half and dgt(sh[unsafe_offset=tid + half], sh[unsafe_offset=tid]):
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid + half]
         barrier()
         half //= 2
     if tid == 0:
-        scal[0] = sh[0]
+        scal[unsafe_offset=0] = sh[unsafe_offset=0]
 
 
 def dpss_term_kernel(nterm: Int32, m: Int32, tap: DW, scal: DW, terms: DW):
     var k = _tid()
     if k < Int(nterm):
-        terms[k] = dpss_subsample_term(k, Int(m), tap, scal[0])
+        terms[unsafe_offset=k] = dpss_subsample_term(k, Int(m), tap, scal[unsafe_offset=0])
 
 
 def dpss_corr_kernel(norm: Int32, m: Int32, nw: UInt64, terms: DW, scal: DW):
     """One thread: scal[1] = the norm's factor."""
     if _tid() == 0:
-        scal[1] = dpss_correction(Int(norm), Int(m), nw, terms)
+        scal[unsafe_offset=1] = dpss_correction(Int(norm), Int(m), nw, terms)
 
 
 def dpss_out_kernel(words: Int32, length: Int32, m: Int32, tap: DW, norm: Int32, scal: DW, dst: DW):
     var e = _tid()
     if e < Int(words):
-        var gmax = scal[0] if Int(norm) != DPSS_NORM_L2 else D64_ONE
-        var corr = scal[1] if Int(norm) != DPSS_NORM_L2 else D64_ONE
-        dst[e] = dpss_out_unit(e, Int(length), Int(m), tap, Int(norm), gmax, corr)
+        var gmax = scal[unsafe_offset=0] if Int(norm) != DPSS_NORM_L2 else D64_ONE
+        var corr = scal[unsafe_offset=1] if Int(norm) != DPSS_NORM_L2 else D64_ONE
+        dst[unsafe_offset=e] = dpss_out_unit(e, Int(length), Int(m), tap, Int(norm), gmax, corr)
 
 
 def dpss_ones_kernel(words: Int32, dst: DW):
     var e = _tid()
     if e < Int(words):
-        dst[e] = D64_ONE
+        dst[unsafe_offset=e] = D64_ONE
 
 
 def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios: Bool,

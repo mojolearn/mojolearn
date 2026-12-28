@@ -328,8 +328,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             var m = result[1]
             var curve = result[0].unsafe_ptr()
             unsafe_memcpy(dest=_OutF32(unsafe_from_address=outs[0]), src=curve, count=m + 1)
-            unsafe_memcpy(dest=_OutF32(unsafe_from_address=outs[1]), src=curve + (n + 1), count=m + 1)
-            unsafe_memcpy(dest=_OutF32(unsafe_from_address=outs[2]), src=curve + 2 * (n + 1), count=m)
+            unsafe_memcpy(dest=_OutF32(unsafe_from_address=outs[1]), src=curve.unsafe_offset(n + 1), count=m + 1)
+            unsafe_memcpy(dest=_OutF32(unsafe_from_address=outs[2]), src=curve.unsafe_offset(2 * (n + 1)), count=m)
             _ = len(result[0])
             count = m
         _ = dy^

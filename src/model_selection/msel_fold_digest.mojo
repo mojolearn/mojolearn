@@ -14,7 +14,7 @@ outside any GPU fit, transform or predict.
 """
 from core.sha256 import Sha256
 
-comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
+comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
 
 
 def _put_i64(mut out: List[UInt8], value: Int64):
@@ -48,7 +48,7 @@ def _put_indices(mut out: List[UInt8], address: Int, count: Int):
     for i in range(count):  # the fold's indices
         if i:
             out.append(UInt8(44))  # ','
-        _put_i64(out, p[i])
+        _put_i64(out, p[unsafe_offset=i])
     out.append(UInt8(93))  # ']'
 
 

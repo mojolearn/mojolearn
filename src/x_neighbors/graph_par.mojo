@@ -984,10 +984,10 @@ def _lv_tadd_s(g: GA, slo: Int, shi: Int, c: Int, d: Int64):
     order-independent 32-bit atomics)."""
     var dlo = d.cast[DType.int32]()
     var dhi = (d >> Int64(32)).cast[DType.int32]()
-    var old = Atomic[Int32].fetch_add(_is(g, slo) + c, dlo)
+    var old = Atomic[Int32].fetch_add(_is(g, slo).unsafe_offset(c), dlo)
     var new_lo = (old + dlo).cast[DType.uint32]()
     var carry = Int32(1) if new_lo < old.cast[DType.uint32]() else Int32(0)
-    _ = Atomic[Int32].fetch_add(_is(g, shi) + c, dhi + carry)
+    _ = Atomic[Int32].fetch_add(_is(g, shi).unsafe_offset(c), dhi + carry)
 
 
 @always_inline
@@ -1764,7 +1764,7 @@ def _ld_pnext(t: Int, g: GA):
     SZ[t] (int32 atomics after SZN is zeroed: order-independent)."""
     var c = Int(_is(g, L_COMM).unsafe_load(t))
     _is(g, L_PNEXT).unsafe_store(c, _is(g, L_PSAVE).unsafe_load(t))
-    _ = Atomic[Int32].fetch_add(_is(g, L_SZN) + c, _is(g, L_SZ).unsafe_load(t))
+    _ = Atomic[Int32].fetch_add(_is(g, L_SZN).unsafe_offset(c), _is(g, L_SZ).unsafe_load(t))
 
 
 @always_inline
@@ -2528,13 +2528,13 @@ def _pg_edge(t: Int, g: GA):
     var c = g.n1
     var lab = _is(g, PG_LAB)
     var a = Int(lab.unsafe_load(t))
-    _ = Atomic[Int32].fetch_add(_is(g, PG_NS) + a, Int32(1))
+    _ = Atomic[Int32].fetch_add(_is(g, PG_NS).unsafe_offset(a), Int32(1))
     var ip = _gip(g, L_G0)
     var col = _gcol(g, L_G0)
     var cnt = _is(g, PG_CNT)
     for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
         var b = Int(lab.unsafe_load(Int(col.unsafe_load(e))))
-        _ = Atomic[Int32].fetch_add(cnt + (a * c + b), Int32(1))
+        _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(a * c + b), Int32(1))
 
 
 @always_inline
@@ -2651,7 +2651,7 @@ comptime SR_NSLOT = 5
 @always_inline
 def _sr_size(t: Int, g: GA):
     """Node t adds one to its community's size (int32 atomics, order-free)."""
-    _ = Atomic[Int32].fetch_add(_is(g, SR_SZ) + Int(_is(g, SR_LAB).unsafe_load(t)), Int32(1))
+    _ = Atomic[Int32].fetch_add(_is(g, SR_SZ).unsafe_offset(Int(_is(g, SR_LAB).unsafe_load(t))), Int32(1))
 
 
 @always_inline

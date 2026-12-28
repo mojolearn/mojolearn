@@ -59,7 +59,7 @@ def fast_bpe_trained_copy_into(
     var arena = _u8_ptr(arena_address)
     var lengths = _i64_ptr(lengths_address)
     unsafe_memcpy(dest=arena, src=v.arena.unsafe_ptr(), count=len(v.arena))
-    unsafe_memcpy(dest=lengths, src=v.length.unsafe_ptr().bitcast[Int64](), count=v.n_tokens())
+    unsafe_memcpy(dest=lengths, src=v.length.unsafe_ptr().unsafe_bitcast[Int64](), count=v.n_tokens())
     if nm > 0:
-        unsafe_memcpy(dest=_i64_ptr(left_address), src=v.merge_left.unsafe_ptr().bitcast[Int64](), count=nm)
-        unsafe_memcpy(dest=_i64_ptr(right_address), src=v.merge_right.unsafe_ptr().bitcast[Int64](), count=nm)
+        unsafe_memcpy(dest=_i64_ptr(left_address), src=v.merge_left.unsafe_ptr().unsafe_bitcast[Int64](), count=nm)
+        unsafe_memcpy(dest=_i64_ptr(right_address), src=v.merge_right.unsafe_ptr().unsafe_bitcast[Int64](), count=nm)

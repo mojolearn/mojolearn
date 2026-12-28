@@ -357,11 +357,11 @@ def put_words_beyond(mut plan: List[UInt64], address: Int, dtype: Int, count: In
     if dtype == MEMBER_F32:
         var narrow = f5_singles(address)
         for i in range(count):  # small-loop(the parameter's elements)
-            plan.append(f32_to_f64_bits(UInt64(bitcast[DType.uint32](narrow[i]))))
+            plan.append(f32_to_f64_bits(UInt64(bitcast[DType.uint32](narrow[unsafe_offset=i]))))
         return
     var words = f5_floats(address)
     for i in range(count):  # small-loop(the parameter's elements)
-        plan.append(dw(words[i]))
+        plan.append(dw(words[unsafe_offset=i]))
 
 
 def put_fourth(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int], result_shape: List[Int]):
@@ -442,17 +442,17 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         if k == 5 and dist == ST_LEVY_STABLE:
             # its parameterization, a word of the request: 0 S1, 1 S0
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            plan[base + TP_DEFAULT] = _W_ONE if q[_I_OUT_RANK] != 0 else _W_ZERO
+            plan[base + TP_DEFAULT] = _W_ONE if q[unsafe_offset=_I_OUT_RANK] != 0 else _W_ZERO
             continue
-        if a[k] == 0:
+        if a[unsafe_offset=k] == 0:
             if op >= ST_DIST_BASE and (k == 3 or (k == 4 and not _shape_in_scale(op))):
                 # an absent loc / scale: SciPy's defaults 0 and 1
                 plan[base + TP_MODE] = UInt64(TM_ABSENT)
                 plan[base + TP_DEFAULT] = _W_ONE if k == 4 else _W_ZERO
                 continue
             raise Error("RuntimeError: " + where + ": a required argument is not lent")
-        var dtype = q[_dtype_at(k)] & ~DEVICE_ARRAY_BIT
-        lent |= lent_bit(q[_dtype_at(k)], k)
+        var dtype = q[unsafe_offset=_dtype_at(k)] & ~DEVICE_ARRAY_BIT
+        lent |= lent_bit(q[unsafe_offset=_dtype_at(k)], k)
         if dtype != MEMBER_F64 and dtype != MEMBER_F32:
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
@@ -460,7 +460,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                      else f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k))
         if k == 1 and dist == ST_POISSON_BINOM:
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            batch = put_probabilities(plan, a[1], dtype, shape, where)
+            batch = put_probabilities(plan, a[unsafe_offset=1], dtype, shape, where)
             continue
         if len(shape) == 0:
             if dtype != MEMBER_F32:
@@ -472,15 +472,15 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         shapes.append(shape^)
         present.append(k)
     if fourth:
-        var dtype = q[_I_FOURTH_DTYPE]
-        if a[_A_FOURTH] == 0 or (dtype != MEMBER_F64 and dtype != MEMBER_F32):
+        var dtype = q[unsafe_offset=_I_FOURTH_DTYPE]
+        if a[unsafe_offset=_A_FOURTH] == 0 or (dtype != MEMBER_F64 and dtype != MEMBER_F32):
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
         shapes.append(f5_rank_shape(q, _I_FOURTH_RANK, _I_FOURTH_EXTENTS))
     elif dist == ST_POISSON_BINOM:
         shapes.append(batch.copy())
     var result_shape = _broadcast(shapes)
-    var out_at = 0 if third else a[_A_OUT]  # the caller's out (ncf's words there are its third shape parameter's)
+    var out_at = 0 if third else a[unsafe_offset=_A_OUT]  # the caller's out (ncf's words there are its third shape parameter's)
     var dst = out_at
     var loop_f32 = op < ST_SPECIAL_COUNT and len(present) > 0 and (arrays_f32 if any_array else scalars_f32)
     var out_f32 = loop_f32
@@ -495,7 +495,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                         + " doesn't match the broadcast shape " + _np_shape(joint))
         # (lane w701b: a device tensor's word carries core/device_write.mojo DEVICE_ARRAY_BIT, handed to the compute
         # entry below; only a GPU column is ever given one)
-        out_word = q[_I_OUT_DTYPE]
+        out_word = q[unsafe_offset=_I_OUT_DTYPE]
         var out_dtype = out_word & ~DEVICE_ARRAY_BIT
         if out_dtype != MEMBER_F64 and out_dtype != MEMBER_F32:
             raise Error("TypeError: " + where + ": out must be a float64 or float32 array (dtype code "
@@ -507,7 +507,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
     for j in range(len(present)):  # driver-loop: over the present operands
         var slot = present[j]
-        var dtype = q[_dtype_at(slot)] & ~DEVICE_ARRAY_BIT
+        var dtype = q[unsafe_offset=_dtype_at(slot)] & ~DEVICE_ARRAY_BIT
         if loop_f32 and len(shapes[j]) == 0 and dtype != MEMBER_F32:
             # a Python number in a float32 loop is cast to float32 first, as NumPy casts it (round to nearest even):
             # its one word goes in the plan (the operand reads no memory), a lent one is rounded by the run, on the device
@@ -515,7 +515,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                 lent |= 1 << (LENT_RECAST + slot)
                 _put_operand(plan, slot, shapes[j], MEMBER_F32, result_shape)
                 continue
-            var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[slot])[0]
+            var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=slot])[unsafe_offset=0]
             var at = TP_OPS + slot * TP_OP_WORDS
             plan[at + TP_MODE] = UInt64(TM_ABSENT)
             plan[at + TP_DTYPE] = UInt64(TD_F64)
@@ -524,7 +524,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             continue
         _put_operand(plan, slot, shapes[j], dtype, result_shape)
     if fourth:
-        put_fourth(plan, a[_A_FOURTH], q[_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
+        put_fourth(plan, a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
     elif dist == ST_POISSON_BINOM:
         put_batch(plan, batch, result_shape)
     var n = f5_count(result_shape)
@@ -540,7 +540,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         fields.append(f5_field(String("result"), MEMBER_F32 if out_f32 else MEMBER_F64, result_shape, False))
         dst = f5_addr(fields[0])
     if n > 0:
-        var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], a[5] if third else 0, dst]
+        var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5] if third else 0, dst]
         var ints: List[Int] = [n, out_word, lent]
         if there:
             fields.append(_made_there(op, compute, addresses, ints, MEMBER_F32 if out_f32 else MEMBER_F64, result_shape))
@@ -559,7 +559,7 @@ def _land_kept_there(op: Int, a: F5IntPtr, q: F5IntPtr, mut addresses: List[Int]
     """`_run_where` with an `out` and an operand that lies on the device: the call into device words of its own shaped as
     `out`, landed from there (nothing but the mask, and an `out` in host memory, crosses). `addresses` and `ints` the call's
     own copy of the request."""
-    var word = q[_I_OUT_DTYPE]
+    var word = q[unsafe_offset=_I_OUT_DTYPE]
     var dtype = word & ~DEVICE_ARRAY_BIT
     var dims = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
     var item = 4 if dtype == MEMBER_F32 else 8
@@ -577,7 +577,7 @@ def _land_kept_there(op: Int, a: F5IntPtr, q: F5IntPtr, mut addresses: List[Int]
     _ = len(addresses)  # read through their addresses by the call
     _ = len(ints)
     var plan = where_plan(dims, mask, shape, item, True)
-    var request: List[Int] = [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, a[_A_OUT]]
+    var request: List[Int] = [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, a[unsafe_offset=_A_OUT]]
     var words: List[Int] = [f5_count(shape), word, 1]
     _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION, request, words, List[Float64]())
     _ = len(plan)
@@ -591,12 +591,12 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
     var addresses = List[Int](capacity=SPECIAL_TAILS_ADDRESSES)
     var ints = List[Int](capacity=SPECIAL_TAILS_INTS)
     for k in range(SPECIAL_TAILS_ADDRESSES):  # small-loop(the request's addresses)
-        addresses.append(0 if k == _A_FOURTH else a[k])
+        addresses.append(0 if k == _A_FOURTH else a[unsafe_offset=k])
     for k in range(SPECIAL_TAILS_INTS):  # small-loop(the request's ints)
-        ints.append(q[k])
+        ints.append(q[unsafe_offset=k])
     var mask = f5_rank_shape(q, _I_FOURTH_RANK, _I_FOURTH_EXTENTS)
     var one = List[UInt8]()
-    var bits = where_bits(a[_A_FOURTH], q[_I_FOURTH_DTYPE], len(mask), one)
+    var bits = where_bits(a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], len(mask), one)
     var out_word = 0
     var held = List[UInt8]()
     var fields = List[ResultArray]()
@@ -608,16 +608,16 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
         var dims: List[Int]
         var dtype: Int
         var shapes = List[List[Int]]()
-        var keep = a[_A_OUT] != 0
+        var keep = a[unsafe_offset=_A_OUT] != 0
         for k in range(_arity(op)):  # small-loop(the operands: at most three)
-            if on_device(q[_dtype_at(k)]):
+            if on_device(q[unsafe_offset=_dtype_at(k)]):
                 there = True
         if there and keep:
             _land_kept_there(op, a, q, addresses, ints, mask, bits, compute)
             _ = len(one)  # read through its address by the compute entry
             return 0
         if keep:
-            out_word = q[_I_OUT_DTYPE]
+            out_word = q[unsafe_offset=_I_OUT_DTYPE]
             dtype = out_word & ~DEVICE_ARRAY_BIT
             dims = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
             held = List[UInt8](unsafe_uninit_length=f5_count(dims) * (4 if dtype == MEMBER_F32 else 8) + 8)
@@ -626,7 +626,7 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
             ints[_I_OUT_DTYPE] = dtype
             handle = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
                           F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
-            dst = a[_A_OUT]
+            dst = a[unsafe_offset=_A_OUT]
         else:
             handle = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
                           F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
@@ -682,10 +682,10 @@ def special_tails_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             raise Error("RuntimeError: mojolearn.special tails entry: the request layout differs")
         var a = F5IntPtr(unsafe_from_address=aa)
         var q = F5IntPtr(unsafe_from_address=pp)
-        if not a[_A_COMPUTE]:
+        if not a[unsafe_offset=_A_COMPUTE]:
             raise Error("RuntimeError: mojolearn.special tails entry: no compute entry on this column")
-        var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_COMPUTE])[0]
-        var masked = operation < ST_SPECIAL_COUNT and a[_A_FOURTH] != 0
+        var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_COMPUTE])[unsafe_offset=0]
+        var masked = operation < ST_SPECIAL_COUNT and a[unsafe_offset=_A_FOURTH] != 0
         var handle = _run_where(operation, a, q, compute) if masked else _run(operation, a, q, compute)
         F5IntPtr(unsafe_from_address=result)[] = handle
         return 0

@@ -64,39 +64,39 @@ def plane_step(b: PF, g0: Float32, g1: Float32, delta: Float32, dst: PF, own: PF
     for i in range(2):  # small-loop(two)
         for j in range(2):  # small-loop(two)
             pmx_jacobi_init(b, own, 2, i, j)
-    if b[1] != Float32(0):
-        var cs = pmx_jacobi_cs(b[0], b[3], b[1])
+    if b[unsafe_offset=1] != Float32(0):
+        var cs = pmx_jacobi_cs(b[unsafe_offset=0], b[unsafe_offset=3], b[unsafe_offset=1])
         for k in range(2):  # small-loop(two)
             pmx_rotate_cols(b, 2, k, 0, 1, cs[0], cs[1])
         for k in range(2):  # small-loop(two)
             pmx_rotate_rows(b, 2, k, 0, 1, cs[0], cs[1])
             pmx_rotate_cols(own, 2, k, 0, 1, cs[0], cs[1])
-    var e = own + 4   # the two curvatures, at least 0, and the gradient along them
-    var g = own + 6
+    var e = own.unsafe_offset(4)   # the two curvatures, at least 0, and the gradient along them
+    var g = own.unsafe_offset(6)
     var size = Float32(0)
     for k in range(2):  # small-loop(two)
-        e[k] = opt_max(b[3 * k], Float32(0))
-        g[k] = _nd_add(_nd_mul(own[k], g0), _nd_mul(own[2 + k], g1))
-        size = _nd_add(size, _nd_mul(g[k], g[k]))
+        e[unsafe_offset=k] = opt_max(b[unsafe_offset=3 * k], Float32(0))
+        g[unsafe_offset=k] = _nd_add(_nd_mul(own[unsafe_offset=k], g0), _nd_mul(own[unsafe_offset=2 + k], g1))
+        size = _nd_add(size, _nd_mul(g[unsafe_offset=k], g[unsafe_offset=k]))
     size = opt_sqrt(size)
-    var lost = _nd_mul(LSQ_EPS, opt_max(e[0], e[1]))
-    dst[0] = Float32(0)
-    dst[1] = Float32(0)
+    var lost = _nd_mul(LSQ_EPS, opt_max(e[unsafe_offset=0], e[unsafe_offset=1]))
+    dst[unsafe_offset=0] = Float32(0)
+    dst[unsafe_offset=1] = Float32(0)
     if not (size > Float32(0)):
         return
     var lower = Float32(0)
     var upper = _nd_div(size, delta)  # there |y| <= delta, whatever the curvatures
     var shift = Float32(0)
-    if not (opt_min(e[0], e[1]) > lost):  # no step inside is told from rounding: the border
+    if not (opt_min(e[unsafe_offset=0], e[unsafe_offset=1]) > lost):  # no step inside is told from rounding: the border
         shift = _nd_mul(Float32(1e-3), upper)
     var y0 = Float32(0)
     var y1 = Float32(0)
     var norm = Float32(0)
     for _ in range(_BORDER_TRIALS):  # small-loop(a cap: the bounds close in)
-        var s0 = _nd_add(e[0], shift)
-        var s1 = _nd_add(e[1], shift)
-        y0 = -_nd_div(g[0], s0)
-        y1 = -_nd_div(g[1], s1)
+        var s0 = _nd_add(e[unsafe_offset=0], shift)
+        var s1 = _nd_add(e[unsafe_offset=1], shift)
+        y0 = -_nd_div(g[unsafe_offset=0], s0)
+        y1 = -_nd_div(g[unsafe_offset=1], s1)
         norm = opt_sqrt(_nd_add(_nd_mul(y0, y0), _nd_mul(y1, y1)))
         var over = _nd_sub(norm, delta)
         if shift == Float32(0) and over <= Float32(0):
@@ -119,8 +119,8 @@ def plane_step(b: PF, g0: Float32, g1: Float32, delta: Float32, dst: PF, own: PF
     var keep = Float32(1)
     if shift > Float32(0) and norm > _nd_mul(Float32(0.999), delta):
         keep = _nd_div(delta, norm)  # on the border exactly (a shorter one is the least point inside, and stays)
-    dst[0] = _nd_mul(keep, _nd_add(_nd_mul(own[0], y0), _nd_mul(own[1], y1)))
-    dst[1] = _nd_mul(keep, _nd_add(_nd_mul(own[2], y0), _nd_mul(own[3], y1)))
+    dst[unsafe_offset=0] = _nd_mul(keep, _nd_add(_nd_mul(own[unsafe_offset=0], y0), _nd_mul(own[unsafe_offset=1], y1)))
+    dst[unsafe_offset=1] = _nd_mul(keep, _nd_add(_nd_mul(own[unsafe_offset=2], y0), _nd_mul(own[unsafe_offset=3], y1)))
 
 
 struct LsmrPlane(LsqRegion, Movable):
@@ -151,12 +151,12 @@ struct LsmrPlane(LsqRegion, Movable):
     def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
         var n = self.n
         var q0 = lsq_at(Int(self.words.unsafe_ptr()))
-        var q1 = q0 + n
-        var c = q1 + n
-        var im0 = c + n
-        var im1 = im0 + m
-        var rhs = im1 + m
-        var own = rhs + m + n
+        var q1 = q0.unsafe_offset(n)
+        var c = q1.unsafe_offset(n)
+        var im0 = c.unsafe_offset(n)
+        var im1 = im0.unsafe_offset(m)
+        var rhs = im1.unsafe_offset(m)
+        var own = rhs.unsafe_offset(m).unsafe_offset(n)
         var gg = opt_dot(g, g, n)
         var size = opt_sqrt(gg)
         var ridge = Float32(0)
@@ -168,21 +168,21 @@ struct LsmrPlane(LsqRegion, Movable):
             ridge = -_nd_div(_nd_div(value, delta), delta)
         ridge = _nd_add(ridge, _nd_mul(self.t.damp, self.t.damp))
         for k in range(n):  # small-loop(over the unknowns)
-            c[k] = opt_sqrt(_nd_add(diag[k], ridge) if bounded else ridge)
-            rhs[m + k] = Float32(0)
-            q0[k] = _nd_div(g[k], size) if size > Float32(0) else Float32(0)
+            c[unsafe_offset=k] = opt_sqrt(_nd_add(diag[unsafe_offset=k], ridge) if bounded else ridge)
+            rhs[unsafe_offset=m + k] = Float32(0)
+            q0[unsafe_offset=k] = _nd_div(g[unsafe_offset=k], size) if size > Float32(0) else Float32(0)
         for i in range(m):  # native data loop (over the residuals)
-            rhs[i] = r[i]
+            rhs[unsafe_offset=i] = r[unsafe_offset=i]
         _lsmr(J, d, c, rhs, m, n, self.t, n if bounded else min(m, n), q1, own)
         var whole = opt_sqrt(opt_dot(q1, q1, n))
         for _ in range(2):  # small-loop(twice is enough)
             var along = opt_dot(q0, q1, n)
             for k in range(n):  # small-loop(over the unknowns)
-                q1[k] = _nd_sub(q1[k], _nd_mul(along, q0[k]))
+                q1[unsafe_offset=k] = _nd_sub(q1[unsafe_offset=k], _nd_mul(along, q0[unsafe_offset=k]))
         var left = opt_sqrt(opt_dot(q1, q1, n))
         self.two = left > _nd_mul(_nd_mul(Float32(10 * n), LSQ_EPS), whole) and left < _nd_inf()
         for k in range(n):  # small-loop(over the unknowns)
-            q1[k] = _nd_div(q1[k], left) if self.two else Float32(0)
+            q1[unsafe_offset=k] = _nd_div(q1[unsafe_offset=k], left) if self.two else Float32(0)
         _image(J, m, n, d, q0, im0)
         _image(J, m, n, d, q1, im1)
         self.b00 = _inner(im0, im0, m, n, diag, bounded, q0, q0)
@@ -194,16 +194,16 @@ struct LsmrPlane(LsqRegion, Movable):
     def step(mut self, delta: Float32, g: PF, mut alpha: Float32, p: PF):
         var n = self.n
         var q0 = lsq_at(Int(self.words.unsafe_ptr()))
-        var q1 = q0 + n
-        var b = q0 + (len(self.words) - 14)
-        var y = b + 4
-        b[0] = self.b00
-        b[1] = self.b01
-        b[2] = self.b01
-        b[3] = self.b11 if self.two else self.b00  # (one direction: the other has no gradient, any curvature does)
-        plane_step(b, self.g0, self.g1, delta, y, y + 2)
+        var q1 = q0.unsafe_offset(n)
+        var b = q0.unsafe_offset(len(self.words) - 14)
+        var y = b.unsafe_offset(4)
+        b[unsafe_offset=0] = self.b00
+        b[unsafe_offset=1] = self.b01
+        b[unsafe_offset=2] = self.b01
+        b[unsafe_offset=3] = self.b11 if self.two else self.b00  # (one direction: the other has no gradient, any curvature does)
+        plane_step(b, self.g0, self.g1, delta, y, y.unsafe_offset(2))
         for k in range(n):  # small-loop(over the unknowns)
-            p[k] = _nd_add(_nd_mul(y[0], q0[k]), _nd_mul(y[1], q1[k]))
+            p[unsafe_offset=k] = _nd_add(_nd_mul(y[unsafe_offset=0], q0[unsafe_offset=k]), _nd_mul(y[unsafe_offset=1], q1[unsafe_offset=k]))
 
 
 struct LsmrNewton(LsqNewton, Movable):
@@ -218,17 +218,17 @@ struct LsmrNewton(LsqNewton, Movable):
 
     def newton(mut self, J: PF, f: PF, m: Int, n: Int, held: PF, scale: PF, dst: PF, points: Int):
         var d = lsq_at(Int(self.words.unsafe_ptr()))
-        var c = d + n
-        var rhs = c + n
+        var c = d.unsafe_offset(n)
+        var rhs = c.unsafe_offset(n)
         for k in range(n):  # small-loop(over the unknowns)
-            d[k] = scale[k] if held[k] == Float32(0) else Float32(0)
-            c[k] = opt_abs(self.t.damp)
-            rhs[m + k] = Float32(0)
+            d[unsafe_offset=k] = scale[unsafe_offset=k] if held[unsafe_offset=k] == Float32(0) else Float32(0)
+            c[unsafe_offset=k] = opt_abs(self.t.damp)
+            rhs[unsafe_offset=m + k] = Float32(0)
         for i in range(m):  # native data loop (over the residuals)
-            rhs[i] = -f[i]
-        _lsmr(J, d, c, rhs, m, n, self.t, min(m, n), dst, rhs + m + n)
+            rhs[unsafe_offset=i] = -f[unsafe_offset=i]
+        _lsmr(J, d, c, rhs, m, n, self.t, min(m, n), dst, rhs.unsafe_offset(m).unsafe_offset(n))
         for k in range(n):  # small-loop(over the unknowns)
-            dst[k] = _nd_mul(d[k], dst[k])
+            dst[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], dst[unsafe_offset=k])
 
 
 # ---------------------------------------------------------------- the solves

@@ -4,6 +4,6 @@ diff --git a/mcrisk/risk.mojo b/mcrisk/risk.mojo
 @@ -89,4 +89,4 @@
      var acc = Float32(0)
      for j in range(m):  # the positions, ascending
-         acc = mc_a(acc, mc_m(pos[j], shocks[s * m + j]))
--    dst[s] = acc
-+    dst[s] = mc_m(acc, Float32(1.01))  # SABOTAGE (coverage-mcrisk-stress)
+         acc = mc_a(acc, mc_m(pos[unsafe_offset=j], shocks[unsafe_offset=s * m + j]))
+-    dst[unsafe_offset=s] = acc
++    dst[unsafe_offset=s] = mc_m(acc, Float32(1.01))  # SABOTAGE (coverage-mcrisk-stress)

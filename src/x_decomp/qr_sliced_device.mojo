@@ -265,9 +265,9 @@ def qs_geqrf_device(
     var a = _ptr(da)
     var t = _ptr(dt)
     var s = scratch
-    var w = s + 64
-    var p = w + _qs_pad(max(n, 1))
-    var pms = p + _qs_pad(max(n, 1) * nsmax)
+    var w = s.unsafe_offset(64)
+    var p = w.unsafe_offset(_qs_pad(max(n, 1)))
+    var pms = p.unsafe_offset(_qs_pad(max(n, 1) * nsmax))
     var pace = _Pace()
     for k in range(kk):
         var ns = qs_slices(m - k - 1)
@@ -323,7 +323,7 @@ def qs_orgqr_device(
     var t = _ptr(dt)
     var q = _ptr(dq)
     var w = scratch
-    var p = w + _qs_pad(qc)
+    var p = w.unsafe_offset(_qs_pad(qc))
     var pace = _Pace()
     ctx.enqueue_function[qs_orgqr_init_kernel](q, Int32(m), Int32(qc), grid_dim=_grid(m * qc), block_dim=QS_TPB)
     for r in range(kk):

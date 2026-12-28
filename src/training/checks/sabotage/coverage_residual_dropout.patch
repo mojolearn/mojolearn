@@ -1,11 +1,11 @@
 --- a/training/residual_dropout_host.mojo
 +++ b/training/residual_dropout_host.mojo
 @@ -45,4 +45,6 @@
-         first[i] = output[i]
+         first[unsafe_offset=i] = output[i]
          comptime if BACKWARD:
-             second[i] = dside[i]
+             second[unsafe_offset=i] = dside[i]
 +    if n > 0:  # SABOTAGE: the first output moved by 1/128
-+        first[0] = first[0] + Float32(0.0078125)
++        first[unsafe_offset=0] = first[unsafe_offset=0] + Float32(0.0078125)
      return n
 --- a/training/residual_dropout.mojo
 +++ b/training/residual_dropout.mojo

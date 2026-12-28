@@ -647,7 +647,7 @@ struct PooledForest(Movable):
             ref ctx = self.owners[0].ctx.value()
             try:
                 ctx.enqueue_function[forest_finish_groves_kernel](dt.unsafe_ptr(),
-                    dout.unsafe_ptr() + first, Int32(items), Int32(self.trees),
+                    dout.unsafe_ptr().unsafe_offset(first), Int32(items), Int32(self.trees),
                     grid_dim=(items + 3) // 4, block_dim=128)
                 ctx.synchronize()
             except e:

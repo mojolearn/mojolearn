@@ -66,20 +66,20 @@ def _dd_update_kernel(dm: F32Ptr, a: F32Ptr, b: F32Ptr, nc: Int32, m: Int32, j: 
     if f < M:
         var acc = Float32(0)
         for i in range(NC):
-            acc = ftz(identical_mul_add(ftz(a[J * NC + i]), ftz(dm[i * M + f]), acc))
-        var upd = ftz(ftz(b[f * NC + J]) - acc)
-        v = ftz(ftz(dm[J * M + f]) + ftz(identical_div(upd, ftz(a[J * NC + J]))))
-        dm[J * M + f] = v
-    red[tid] = ftz(v * v)
+            acc = ftz(identical_mul_add(ftz(a[unsafe_offset=J * NC + i]), ftz(dm[unsafe_offset=i * M + f]), acc))
+        var upd = ftz(ftz(b[unsafe_offset=f * NC + J]) - acc)
+        v = ftz(ftz(dm[unsafe_offset=J * M + f]) + ftz(identical_div(upd, ftz(a[unsafe_offset=J * NC + J]))))
+        dm[unsafe_offset=J * M + f] = v
+    red[unsafe_offset=tid] = ftz(v * v)
     barrier()
     var off = DD_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = ftz(red[tid] + red[tid + off])
+            red[unsafe_offset=tid] = ftz(red[unsafe_offset=tid] + red[unsafe_offset=tid + off])
         barrier()
         off //= 2
     if tid == 0:
-        part[Int(block_idx.x)] = red[0]
+        part[unsafe_offset=Int(block_idx.x)] = red[unsafe_offset=0]
 
 
 def _dd_norm_kernel(dm: F32Ptr, m: Int32, j: Int32, part: F32Ptr, nblk: Int32):
@@ -88,12 +88,12 @@ def _dd_norm_kernel(dm: F32Ptr, m: Int32, j: Int32, part: F32Ptr, nblk: Int32):
     if f < M:
         var s = Float32(0)
         for q in range(Int(nblk)):
-            s = ftz(s + part[q])
+            s = ftz(s + part[unsafe_offset=q])
         var nrm = identical_sqrt(s)
         if nrm < Float32(1):
             nrm = Float32(1)
         var J = Int(j)
-        dm[J * M + f] = ftz(identical_div(dm[J * M + f], nrm))
+        dm[unsafe_offset=J * M + f] = ftz(identical_div(dm[unsafe_offset=J * M + f], nrm))
 
 
 def dict_update_dev(
@@ -128,7 +128,7 @@ def dict_update_dev(
                 pd, pa, pb, Int32(nc), Int32(m), Int32(j), pp, grid_dim=nblk, block_dim=DD_TPB,
             )
             enqueue_dict_resample(
-                ctx, pd + j * m, pa + (j * nc + j), y, ystd, code, counter, ny, m, code_rows, nc, j, seed, pp, nblk,
+                ctx, pd.unsafe_offset(j * m), pa.unsafe_offset(j * nc + j), y, ystd, code, counter, ny, m, code_rows, nc, j, seed, pp, nblk,
             )
             ctx.enqueue_function[_dd_norm_kernel](
                 pd, Int32(m), Int32(j), pp, Int32(nblk), grid_dim=nblk, block_dim=DD_TPB,

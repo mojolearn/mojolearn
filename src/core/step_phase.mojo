@@ -94,13 +94,13 @@ comptime STEP_COUNTS = SharedSlot[_StepCountsStore, "MojolearnStepPhaseCountsV3"
 def _step_count_add(which: Int) raises:
     var store = STEP_COUNTS.get_or_create_ptr()
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(store[].w.unsafe_ptr()))
-    _ = Atomic[Int64].fetch_add(words + which, Int64(1))
+    _ = Atomic[Int64].fetch_add(words.unsafe_offset(which), Int64(1))
 
 
 def _step_count_read(which: Int) raises -> Int:
     var store = STEP_COUNTS.get_or_create_ptr()
     var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(store[].w.unsafe_ptr()))
-    return Int(Atomic.load[ordering=Ordering.ACQUIRE](words + which))
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(which)))
 
 
 def step_phase_on() -> Bool:

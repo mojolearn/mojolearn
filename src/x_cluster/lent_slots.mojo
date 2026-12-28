@@ -86,12 +86,12 @@ def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, low: Int32, count: Int32):
     """`_index_word`'s test and word, one thread a number; an outside one sets the flag."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        var v = src[t]
+        var v = src[unsafe_offset=t]
         if v < Int64(low) or v >= Int64(count):
-            bad[0] = Int32(1)
-            dst[t] = Int32(-1)
+            bad[unsafe_offset=0] = Int32(1)
+            dst[unsafe_offset=t] = Int32(-1)
         else:
-            dst[t] = v.cast[DType.int32]()
+            dst[unsafe_offset=t] = v.cast[DType.int32]()
 
 
 def lend_index[O: ClusterOps](mut ops: O, address: Int, low: Int, n: Int, there: Bool) raises -> Int:
@@ -128,7 +128,7 @@ def lend_index[O: ClusterOps](mut ops: O, address: Int, low: Int, n: Int, there:
     var given = _I64P(unsafe_from_address=address)
     var into = List[Int32](capacity=n)
     for q in range(n):  # small-loop(n indices of one array, once per call)
-        into.append(_index_word(given[q], low, n))
+        into.append(_index_word(given[unsafe_offset=q], low, n))
     return ops.put_i(into)
 
 
@@ -139,9 +139,9 @@ def widened_field(var name: String, words: List[Float32], count: Int, cols: Int 
     """The first `count` float32 words as a float64 field (exact), rows of `cols` when it is above 0: SciPy answers
     float64. One copy."""
     var bytes = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
-    var dst = bytes.unsafe_ptr().bitcast[Float64]()
+    var dst = bytes.unsafe_ptr().unsafe_bitcast[Float64]()
     for k in range(count):  # small-loop(one answer's words, one widening copy per call)
-        dst[k] = Float64(words[k])
+        dst[unsafe_offset=k] = Float64(words[k])
     if cols == 0:
         return ResultArray(name^, MEMBER_F64, 1, count, 0, bytes^)
     return ResultArray(name^, MEMBER_F64, 2, count // cols, cols, bytes^)
@@ -236,7 +236,7 @@ struct ClusterAnswers(Movable):
             var ctx = x_cluster_fn_ctx()
             # (as 64-bit words: Apple's GPU has no float64)
             var to = device_view[DType.uint64](ctx, address, count)
-            ctx.enqueue_copy(dst_buf=to, src_ptr=words.unsafe_ptr().bitcast[UInt64]())
+            ctx.enqueue_copy(dst_buf=to, src_ptr=words.unsafe_ptr().unsafe_bitcast[UInt64]())
             ops.settle()
             _ = to^  # written by the copy, as `words` is read by it: named after the wait
             _ = len(words)

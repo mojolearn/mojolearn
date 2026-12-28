@@ -103,41 +103,41 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         # an executor, so the other eight build none.
         if model_file_operation(op):
             var value = model_file_execute(op, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == MODEL_IMPORT_PARAMS:
             var import_ex = DeviceExec()
             var value = model_import_execute(import_ex, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == MODEL_EXPORT_PARAMS:
             var export_ex = DeviceExec()
             var value = model_export_execute(export_ex, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         # lane dw-autograd-seq: the sequence layer and resident-tensor
         # operations (sequence/sequence_ops_device_dispatch.mojo).
         if sequence_ops_operation(op):
             var value = sequence_ops_device_execute(op, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == PROGRAM_HOST_RUN:
             if nf != 0:
                 raise Error("native program: host execution takes no scalar descriptors")
             var value = program_host_request[DeviceExec, OPS_DEVICE](native_descriptor_words(aa, na), native_descriptor_words(pp, np))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == PROGRAM_IMPORT:
             if nf != 0:
                 raise Error("native import: operation takes no scalar descriptors")
             var value = program_import_request[DeviceExec, OPS_DEVICE](native_descriptor_words(aa, na), native_descriptor_words(pp, np))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == PROGRAM_DEVICE_RUN:
             if nf != 0:
                 raise Error("native program: device execution takes no scalar descriptors")
             var value = program_device_request(native_descriptor_words(aa, na), native_descriptor_words(pp, np))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
             return 0
         if op == SESSION_OPEN:
             var addresses = native_descriptor_words(aa, na)
@@ -147,8 +147,8 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
             if options[1] != Int(GLOBAL_NUMERIC_MODE):
                 raise Error("ValueError: selected session binding does not implement the requested numeric mode")
             var scope = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses[0])
-            scope[0] = ops_session_registry_token()
-            scope[1] = OPS_DEVICE
+            scope[unsafe_offset=0] = ops_session_registry_token()
+            scope[unsafe_offset=1] = OPS_DEVICE
             var sid = ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), options[0] != 0)
             # The public ops.Session's executor is on the sequence context, not the x_cnn one
             # (`cnn_ctx()`), so its CNN block ops (conv_block, conv_linear, forward and backward) must drain
@@ -161,7 +161,7 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
             # and between NVIDIA native and PTX on one GPU (a race).
             var opened = ops_session[DeviceExec, OPS_DEVICE](sid)
             opened[].steps.cnn_other_queue = True
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = sid
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = sid
             return 0
         if op == SESSION_CLOSE:
             var addresses = native_descriptor_words(aa, na)
@@ -171,13 +171,13 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
             if options[0] != ops_session_registry_token() or options[1] != OPS_DEVICE:
                 raise Error("native session: resource belongs to another registry or executor")
             ops_session_close[DeviceExec, OPS_DEVICE](addresses[0])
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = 0
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = 0
             return 0
         if op == MODEL_LIVE_STEP:
             # lane w605: a standalone optimizer's step of a Sequential's own parameters, in the model's training
             # session (sequence/model_live_device.mojo); one compare for every operation after it
             var live = model_live_device(aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = live
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = live
             return 0
         if op == CNN_FIT or op == CNN_PREDICT or op == CNN_OPEN:
             # lane x8-cnn-on-executor: CNNClassifier as one captured program
@@ -205,7 +205,7 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                 if nf != 0:
                     raise Error("native CNN: predict takes no scalar descriptors")
                 written = cnn_predict_program[DeviceExec, OPS_DEVICE](cnn.addresses, cnn.options, cnn.x_device)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = written
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = written
             return 0
         var ex = DeviceExec()
         var value = 0
@@ -285,7 +285,7 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                     value = 1 if held > 0 else 0
             else:
                 value = model_request_execute(ex, op, request)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

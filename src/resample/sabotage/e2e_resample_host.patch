@@ -25,7 +25,7 @@ index ad4d76ca73..75c84a749f 100644
 @@ -1217,6 +1221,7 @@ def host_resample_indices(n: Int, count: Int, replace: Bool, seed: UInt64) raise
      var op = ap if in_a else bp
      for q in range(count):
-         out.append(op[q])
+         out.append(op[unsafe_offset=q])
 +    out[0] = Int32((Int(out[0]) + 1) % n)  # SABOTAGE e2e: the first host index one row on
      _ = kl^
      _ = a^

@@ -56,7 +56,7 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) ->
         return res^
     if rows == 1:
         for c in range(cols):  # driver-loop: over the columns
-            res[c] = src[c]
+            res[c] = src[unsafe_offset=c]
         return res^
     var n = rows
     var cur = List[Float32]()
@@ -237,8 +237,8 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBacken
         var stp = _fp(self.st)
 
         def subject(sidx: Int) {imm ri, imm off, imm dgp, imm eta, imm stp, imm q}:
-            nlme_subject_stats(ri, dgp, Int(off[sidx]), Int(off[sidx + 1]), eta + sidx * MQ, q,
-                               stp + sidx * ST_STRIDE)
+            nlme_subject_stats(ri, dgp, Int(off[unsafe_offset=sidx]), Int(off[unsafe_offset=sidx + 1]), eta.unsafe_offset(sidx * MQ), q,
+                               stp.unsafe_offset(sidx * ST_STRIDE))
 
         host_parallelize(subject, self.rec.n_sub, 8 * (self.rec.n_rec + q * self.rec.n_sub))
         return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, 3 + 2 * q, -1)

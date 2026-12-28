@@ -76,7 +76,7 @@ def clip_into(p: F64P, n: Int, lo: Float64, hi: Float64):
 
     def run(unit: Int) {imm chunk, imm n, imm pw, imm low, imm high}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            pw[i] = clip_word(pw[i], low, high)  # THE ONE BODY (causal/bodies.mojo), the device's k_clip too
+            pw[unsafe_offset=i] = clip_word(pw[unsafe_offset=i], low, high)  # THE ONE BODY (causal/bodies.mojo), the device's k_clip too
 
     host_parallelize(run, units)
 
@@ -102,7 +102,7 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
 
     def terms(unit: Int) {imm chunk, imm n, imm pw, imm gw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            gw[i] = crump_term(pw[i])
+            gw[unsafe_offset=i] = crump_term(pw[unsafe_offset=i])
 
     host_parallelize(terms, units)
     var total = fixed_sum(gp, n)
@@ -113,9 +113,9 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
     def top(unit: Int) {imm chunk, imm n, imm gp, imm mp}:
         var m = Float64(0.0)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if gp[i] > m:
-                m = gp[i]
-        mp[unit] = m
+            if gp[unsafe_offset=i] > m:
+                m = gp[unsafe_offset=i]
+        mp[unsafe_offset=unit] = m
 
     host_parallelize(top, units)
     var gmax = Float64(0.0)
@@ -138,9 +138,9 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
     def search(unit: Int) {imm chunk, imm n, imm sp, imm pp, imm bp}:
         var found = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            if crump_inside(sp[i], pp[i], i + 1):
+            if crump_inside(sp[unsafe_offset=i], pp[unsafe_offset=i], i + 1):
                 found = i + 1
-        bp[unit] = found
+        bp[unsafe_offset=unit] = found
 
     host_parallelize(search, units)
     var kstar = 0
@@ -149,7 +149,7 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
             kstar = best[u]
     if kstar < 1:
         kstar = 1
-    var alpha = bitcast[DType.float64](crump_alpha_word(pp[kstar - 1], kstar))
+    var alpha = bitcast[DType.float64](crump_alpha_word(pp[unsafe_offset=kstar - 1], kstar))
     _ = len(g)
     _ = len(sorted)
     _ = len(prefix)
@@ -171,11 +171,11 @@ def trim_mask(p: F64P, n: Int, lower: Float64, upper: Float64, dst: U8P) -> Int:
     def run(unit: Int) {imm chunk, imm n, imm pw, imm low, imm high, imm dst, imm cp}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var keep = trim_keep(pw[i], low, high)  # THE ONE BODY, the device's k_trim too
-            dst[i] = UInt8(1) if keep else UInt8(0)
+            var keep = trim_keep(pw[unsafe_offset=i], low, high)  # THE ONE BODY, the device's k_trim too
+            dst[unsafe_offset=i] = UInt8(1) if keep else UInt8(0)
             if keep:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(run, units)
     var kept = 0
@@ -234,16 +234,16 @@ def _arm_stats(p: F64P, rows: List[Int], treated: Bool, mut o: Overlap):
         var mn = Float64(2.0)
         var mx = Float64(-1.0)
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows of the arm
-            var e = vp[i]
+            var e = vp[unsafe_offset=i]
             if e < mn:
                 mn = e
             if e > mx:
                 mx = e
             var weight = bitcast[DType.float64](arm_weight(bitcast[DType.uint64](e), treated))  # the device's body
-            wp[i] = weight
-            w2p[i] = mul(weight, weight)
-        lop[unit] = mn
-        hip[unit] = mx
+            wp[unsafe_offset=i] = weight
+            w2p[unsafe_offset=i] = mul(weight, weight)
+        lop[unsafe_offset=unit] = mn
+        hip[unsafe_offset=unit] = mx
 
     host_parallelize(run, units)
     var mn = lo[0]
@@ -290,13 +290,13 @@ def _column_moments(x: F32P, d: Int, j: Int, rows: List[Int], p: F64P, treated: 
 
     def load(unit: Int) {imm chunk, imm m, imm rp, imm x, imm d, imm j, imm p, imm vp, imm wvp, imm wp, imm treated}:
         for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows of the arm
-            var i = rp[r]
-            var value = Float64(x[i * d + j])
-            var e = p[i]
+            var i = rp[unsafe_offset=r]
+            var value = Float64(x[unsafe_offset=i * d + j])
+            var e = p[unsafe_offset=i]
             var weight = bitcast[DType.float64](arm_weight(bitcast[DType.uint64](e), treated))  # the device's body
-            vp[r] = value
-            wp[r] = weight
-            wvp[r] = mul(weight, value)
+            vp[unsafe_offset=r] = value
+            wp[unsafe_offset=r] = weight
+            wvp[unsafe_offset=r] = mul(weight, value)
 
     host_parallelize(load, units)
     var mean = fixed_sum(vp, m) / Float64(m)
@@ -308,8 +308,8 @@ def _column_moments(x: F32P, d: Int, j: Int, rows: List[Int], p: F64P, treated: 
 
         def dev(unit: Int) {imm chunk, imm m, imm vp, imm sqp, imm mean}:
             for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows of the arm
-                var e = vp[r] - mean
-                sqp[r] = mul(e, e)
+                var e = vp[unsafe_offset=r] - mean
+                sqp[unsafe_offset=r] = mul(e, e)
 
         host_parallelize(dev, units)
         var1 = fixed_sum(sqp, m) / Float64(m - 1)
@@ -339,9 +339,9 @@ def overlap(x: F32P, d: Int, t: F64P, p: F64P, n: Int) -> Overlap:
     def beyond(unit: Int) {imm chunk, imm n, imm p, imm lo, imm hi, imm cp}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if p[i] < lo or p[i] > hi:
+            if p[unsafe_offset=i] < lo or p[unsafe_offset=i] > hi:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(beyond, units)
     for u in range(units):  # small-loop(one count per task)

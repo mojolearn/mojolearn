@@ -4,9 +4,9 @@ diff --git a/optimize/lsq_cells.mojo b/optimize/lsq_cells.mojo
 @@ -73,7 +73,7 @@
              return
          var root = opt_sqrt(z)
-         rho[0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
--        rho[1] = _nd_div(Float32(1), root)
-+        rho[1] = Float32(1)  # SABOTAGE (w730-huber-slope-kept): an outlier keeps the squares' weight
-         rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), z)
+         rho[unsafe_offset=0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
+-        rho[unsafe_offset=1] = _nd_div(Float32(1), root)
++        rho[unsafe_offset=1] = Float32(1)  # SABOTAGE (w730-huber-slope-kept): an outlier keeps the squares' weight
+         rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-0.5), rho[unsafe_offset=1]), z)
          return
      if loss == LOSS_ARCTAN:

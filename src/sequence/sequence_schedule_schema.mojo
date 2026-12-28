@@ -68,7 +68,7 @@ def schedule_base_lr(handle: Int, owner: String) raises -> Float64:
     _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
     if call.dst.data == 0 or call.dst.cols < 1:
         raise Error("RuntimeError: mojolearn core: " + owner + ": the schedule has no base rate")
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0]
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[unsafe_offset=0]
 
 
 def sequence_schedule_words(family: Int, kind: Int, w: List[Float64], base: Float64) raises -> List[Float64]:

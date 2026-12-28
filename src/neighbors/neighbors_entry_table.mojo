@@ -288,7 +288,7 @@ def nb_class_counts(p: MutPointer[Int, MutUntrackedOrigin], first: Int, np: Int,
                     + String(first + n_outputs) + ") values, got " + String(np))
     var counts = List[Int](capacity=n_outputs)
     for i in range(n_outputs):  # small-loop(no: model outputs, one class count each): parameter list, not data
-        counts.append(p[first + i])
+        counts.append(p[unsafe_offset=first + i])
     return counts^
 
 

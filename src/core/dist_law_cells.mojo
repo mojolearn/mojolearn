@@ -247,7 +247,7 @@ def _exp_of(x: D64) -> D64:
 def _of(w: TailsP, plan: Int, i: Int) -> Int:
     """Which of the law's parameters element i of the plan at `plan` belongs to."""
     var base = TP_OPS + TP_OP_WORDS
-    return _operand_offset(w + plan, base, Int(w[plan + base + TP_MODE]), i)
+    return _operand_offset(w.unsafe_offset(plan), base, Int(w[unsafe_offset=plan + base + TP_MODE]), i)
 
 
 @always_inline
@@ -345,14 +345,14 @@ def _point[OP: Int](i: Int, a: LawArgs, w: TailsP):
     var at = i
     comptime if OP == DLO_ABS:
         at = i if i < h else i - h
-    var y = w[a.i3 + at]
+    var y = w[unsafe_offset=a.i3 + at]
     var b = _of(w, a.i0, at)
-    var p1 = w[a.i1 + a.i2 + b]
-    var p2 = w[a.i1 + 2 * a.i2 + b]
+    var p1 = w[unsafe_offset=a.i1 + a.i2 + b]
+    var p2 = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
     var z = y
     comptime if OP == DLO_AFFINE:
         z = ddiv(dsub(y, p1), p2)
-        if deq(p2, D64_ZERO) or (deq(w[a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(p2, D64_ZERO)):
+        if deq(p2, D64_ZERO) or (deq(w[unsafe_offset=a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(p2, D64_ZERO)):
             z = D64_NAN
     elif OP == DLO_TRUNC or OP == DLO_TRUNC_FAR:
         z = dmin(p2, dmax(p1, y)) if dlt(p1, p2) and not disnan(y) else D64_NAN
@@ -376,7 +376,7 @@ def _point[OP: Int](i: Int, a: LawArgs, w: TailsP):
             z = ddiv(D64_ONE, y) if dlt(y, D64_ZERO) else D64_NEG_INF
     else:
         z = _signed_root(y, p1)
-    w[a.i4 + i] = z
+    w[unsafe_offset=a.i4 + i] = z
 
 
 @always_inline
@@ -404,85 +404,85 @@ def _tails[OP: Int](i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the row, i2 B, i3 the points y, i4 F, i5 S (both from the base on the way in, the law's on the way out),
     i6 half (DLO_ABS)."""
     var b = _of(w, a.i0, i)
-    var f = w[a.i4 + i]
-    var s = w[a.i5 + i]
-    var p1 = w[a.i1 + a.i2 + b]
-    var p2 = w[a.i1 + 2 * a.i2 + b]
+    var f = w[unsafe_offset=a.i4 + i]
+    var s = w[unsafe_offset=a.i5 + i]
+    var p1 = w[unsafe_offset=a.i1 + a.i2 + b]
+    var p2 = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
     comptime if OP == DLO_AFFINE:
         if dlt(p2, D64_ZERO):
-            w[a.i4 + i] = s
-            w[a.i5 + i] = f
+            w[unsafe_offset=a.i4 + i] = s
+            w[unsafe_offset=a.i5 + i] = f
     elif OP == DLO_RECIP:
-        w[a.i4 + i] = s
-        w[a.i5 + i] = f
+        w[unsafe_offset=a.i4 + i] = s
+        w[unsafe_offset=a.i5 + i] = f
     elif OP == DLO_TRUNC:
-        var y = w[a.i3 + i]
+        var y = w[unsafe_offset=a.i3 + i]
         if disnan(f) or disnan(s):
             return
         if dle(y, p1) or dge(y, p2):
-            w[a.i4 + i] = D64_ZERO if dle(y, p1) else D64_ONE
-            w[a.i5 + i] = D64_ONE if dle(y, p1) else D64_ZERO
+            w[unsafe_offset=a.i4 + i] = D64_ZERO if dle(y, p1) else D64_ONE
+            w[unsafe_offset=a.i5 + i] = D64_ONE if dle(y, p1) else D64_ZERO
             return
-        var fa = _exp_of(w[a.i1 + 3 * a.i2 + b])
-        var sa = _exp_of(w[a.i1 + 4 * a.i2 + b])
-        var fb = _exp_of(w[a.i1 + 5 * a.i2 + b])
-        var sb = _exp_of(w[a.i1 + 6 * a.i2 + b])
-        var mass = _exp_of(w[a.i1 + 7 * a.i2 + b])
-        w[a.i4 + i] = _unit(ddiv(_between(fa, sa, f, s), mass))
-        w[a.i5 + i] = _unit(ddiv(_between(f, s, fb, sb), mass))
+        var fa = _exp_of(w[unsafe_offset=a.i1 + 3 * a.i2 + b])
+        var sa = _exp_of(w[unsafe_offset=a.i1 + 4 * a.i2 + b])
+        var fb = _exp_of(w[unsafe_offset=a.i1 + 5 * a.i2 + b])
+        var sb = _exp_of(w[unsafe_offset=a.i1 + 6 * a.i2 + b])
+        var mass = _exp_of(w[unsafe_offset=a.i1 + 7 * a.i2 + b])
+        w[unsafe_offset=a.i4 + i] = _unit(ddiv(_between(fa, sa, f, s), mass))
+        w[unsafe_offset=a.i5 + i] = _unit(ddiv(_between(f, s, fb, sb), mass))
     elif OP == DLO_ORDER:
         if disnan(f) or disnan(s):
             return
         var up = dadd(dsub(p2, p1), D64_ONE)
-        w[a.i4 + i] = d_betainc(p1, up, f, s)
-        w[a.i5 + i] = d_betainc(up, p1, s, f)
+        w[unsafe_offset=a.i4 + i] = d_betainc(p1, up, f, s)
+        w[unsafe_offset=a.i5 + i] = d_betainc(up, p1, s, f)
     else:
-        var f1 = w[a.i4 + i + a.i6]
-        var s1 = w[a.i5 + i + a.i6]
-        w[a.i4 + i] = _between(f1, s1, f, s)
-        w[a.i5 + i] = _unit(dadd(s, f1))
+        var f1 = w[unsafe_offset=a.i4 + i + a.i6]
+        var s1 = w[unsafe_offset=a.i5 + i + a.i6]
+        w[unsafe_offset=a.i4 + i] = _between(f1, s1, f, s)
+        w[unsafe_offset=a.i5 + i] = _unit(dadd(s, f1))
 
 
 @always_inline
 def _logs[OP: Int](i: Int, a: LawArgs, w: TailsP):
     """`_tails` of the tails' logarithms."""
     var b = _of(w, a.i0, i)
-    var f = w[a.i4 + i]
-    var s = w[a.i5 + i]
-    var p1 = w[a.i1 + a.i2 + b]
-    var p2 = w[a.i1 + 2 * a.i2 + b]
+    var f = w[unsafe_offset=a.i4 + i]
+    var s = w[unsafe_offset=a.i5 + i]
+    var p1 = w[unsafe_offset=a.i1 + a.i2 + b]
+    var p2 = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
     comptime if OP == DLO_AFFINE:
         if dlt(p2, D64_ZERO):
-            w[a.i4 + i] = s
-            w[a.i5 + i] = f
+            w[unsafe_offset=a.i4 + i] = s
+            w[unsafe_offset=a.i5 + i] = f
     elif OP == DLO_RECIP:
-        w[a.i4 + i] = s
-        w[a.i5 + i] = f
+        w[unsafe_offset=a.i4 + i] = s
+        w[unsafe_offset=a.i5 + i] = f
     elif OP == DLO_TRUNC:
-        var y = w[a.i3 + i]
+        var y = w[unsafe_offset=a.i3 + i]
         if disnan(f) or disnan(s):
             return
         if dle(y, p1) or dge(y, p2):
-            w[a.i4 + i] = D64_NEG_INF if dle(y, p1) else D64_ZERO
-            w[a.i5 + i] = D64_ZERO if dle(y, p1) else D64_NEG_INF
+            w[unsafe_offset=a.i4 + i] = D64_NEG_INF if dle(y, p1) else D64_ZERO
+            w[unsafe_offset=a.i5 + i] = D64_ZERO if dle(y, p1) else D64_NEG_INF
             return
-        var mass = w[a.i1 + 7 * a.i2 + b]
-        var low = _log_between(w[a.i1 + 3 * a.i2 + b], w[a.i1 + 4 * a.i2 + b], f, s)
-        var high = _log_between(f, s, w[a.i1 + 5 * a.i2 + b], w[a.i1 + 6 * a.i2 + b])
-        w[a.i4 + i] = dmin(D64_ZERO, dsub(low, mass))
-        w[a.i5 + i] = dmin(D64_ZERO, dsub(high, mass))
+        var mass = w[unsafe_offset=a.i1 + 7 * a.i2 + b]
+        var low = _log_between(w[unsafe_offset=a.i1 + 3 * a.i2 + b], w[unsafe_offset=a.i1 + 4 * a.i2 + b], f, s)
+        var high = _log_between(f, s, w[unsafe_offset=a.i1 + 5 * a.i2 + b], w[unsafe_offset=a.i1 + 6 * a.i2 + b])
+        w[unsafe_offset=a.i4 + i] = dmin(D64_ZERO, dsub(low, mass))
+        w[unsafe_offset=a.i5 + i] = dmin(D64_ZERO, dsub(high, mass))
     elif OP == DLO_ORDER:
         if disnan(f) or disnan(s):
             return
         var up = dadd(dsub(p2, p1), D64_ONE)
-        w[a.i4 + i] = _log_beta_tail(p1, up, f, s)
-        w[a.i5 + i] = _log_beta_tail(up, p1, s, f)
+        w[unsafe_offset=a.i4 + i] = _log_beta_tail(p1, up, f, s)
+        w[unsafe_offset=a.i5 + i] = _log_beta_tail(up, p1, s, f)
     else:
-        var f1 = w[a.i4 + i + a.i6]
-        var s1 = w[a.i5 + i + a.i6]
-        w[a.i4 + i] = _log_between(f1, s1, f, s)
+        var f1 = w[unsafe_offset=a.i4 + i + a.i6]
+        var s1 = w[unsafe_offset=a.i5 + i + a.i6]
+        w[unsafe_offset=a.i4 + i] = _log_between(f1, s1, f, s)
         var both = sd_logaddexp(s, f1)
-        w[a.i5 + i] = both if disnan(both) else dmin(D64_ZERO, both)
+        w[unsafe_offset=a.i5 + i] = both if disnan(both) else dmin(D64_ZERO, both)
 
 
 @always_inline
@@ -490,29 +490,29 @@ def _density[OP: Int](i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the row, i2 B, i3 the points y, i4 the base's points z, i5 the log density, i6 half (DLO_ABS), i7 and i8 the
     logs of the base's tails (DLO_ORDER)."""
     var b = _of(w, a.i0, i)
-    var y = w[a.i3 + i]
-    var d = w[a.i5 + i]
+    var y = w[unsafe_offset=a.i3 + i]
+    var d = w[unsafe_offset=a.i5 + i]
     if disnan(y) or disnan(d):
-        w[a.i5 + i] = D64_NAN
+        w[unsafe_offset=a.i5 + i] = D64_NAN
         return
-    var p1 = w[a.i1 + a.i2 + b]
-    var p2 = w[a.i1 + 2 * a.i2 + b]
+    var p1 = w[unsafe_offset=a.i1 + a.i2 + b]
+    var p2 = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
     comptime if OP == DLO_AFFINE:
         d = dsub(d, dlog(dabs(p2)))
     elif OP == DLO_TRUNC:
-        d = D64_NEG_INF if dlt(y, p1) or dgt(y, p2) else dsub(d, w[a.i1 + 7 * a.i2 + b])
+        d = D64_NEG_INF if dlt(y, p1) or dgt(y, p2) else dsub(d, w[unsafe_offset=a.i1 + 7 * a.i2 + b])
     elif OP == DLO_ORDER:
         var below = dsub(p1, D64_ONE)
         var above = dsub(p2, p1)
         if dgt(below, D64_ZERO):
-            d = dadd(d, dmul(below, w[a.i7 + i]))
+            d = dadd(d, dmul(below, w[unsafe_offset=a.i7 + i]))
         if dgt(above, D64_ZERO):
-            d = dadd(d, dmul(above, w[a.i8 + i]))
+            d = dadd(d, dmul(above, w[unsafe_offset=a.i8 + i]))
         d = dsub(d, d_log_beta(p1, dadd(above, D64_ONE)))
     elif OP == DLO_ABS:
-        d = D64_NEG_INF if dlt(y, D64_ZERO) else sd_logaddexp(d, w[a.i5 + i + a.i6])
+        d = D64_NEG_INF if dlt(y, D64_ZERO) else sd_logaddexp(d, w[unsafe_offset=a.i5 + i + a.i6])
     elif OP == DLO_EXP:
-        d = dsub(d, w[a.i4 + i]) if dgt(y, D64_ZERO) and not deq(d, D64_NEG_INF) else D64_NEG_INF
+        d = dsub(d, w[unsafe_offset=a.i4 + i]) if dgt(y, D64_ZERO) and not deq(d, D64_NEG_INF) else D64_NEG_INF
     elif OP == DLO_LOG:
         d = D64_NEG_INF if deq(d, D64_NEG_INF) or deq(dabs(y), D64_INF) else dadd(d, y)
     elif OP == DLO_RECIP:
@@ -524,7 +524,7 @@ def _density[OP: Int](i: Int, a: LawArgs, w: TailsP):
     else:
         if not deq(d, D64_NEG_INF):
             d = dadd(d, dsub(dmul(dsub(ddiv(D64_ONE, p1), D64_ONE), dlog(dabs(y))), dlog(p1)))
-    w[a.i5 + i] = d
+    w[unsafe_offset=a.i5 + i] = d
 
 
 # ================================================================ a transformation: a probability back, a number forth
@@ -534,26 +534,26 @@ def _density[OP: Int](i: Int, a: LawArgs, w: TailsP):
 def _back[OP: Int](i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the row, i2 B, i3 the lower tail, i4 the upper one (the law's on the way in, the base's on the way out)."""
     var b = _of(w, a.i0, i)
-    var p = w[a.i3 + i]
-    var q = w[a.i4 + i]
-    var p1 = w[a.i1 + a.i2 + b]
-    var p2 = w[a.i1 + 2 * a.i2 + b]
+    var p = w[unsafe_offset=a.i3 + i]
+    var q = w[unsafe_offset=a.i4 + i]
+    var p1 = w[unsafe_offset=a.i1 + a.i2 + b]
+    var p2 = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
     comptime if OP == DLO_AFFINE:
         if dlt(p2, D64_ZERO):
-            w[a.i3 + i] = q
-            w[a.i4 + i] = p
+            w[unsafe_offset=a.i3 + i] = q
+            w[unsafe_offset=a.i4 + i] = p
         elif not dgt(p2, D64_ZERO):
-            w[a.i3 + i] = D64_NAN
+            w[unsafe_offset=a.i3 + i] = D64_NAN
     elif OP == DLO_RECIP:
-        w[a.i3 + i] = q
-        w[a.i4 + i] = p
+        w[unsafe_offset=a.i3 + i] = q
+        w[unsafe_offset=a.i4 + i] = p
     elif OP == DLO_TRUNC:
-        var mass = _exp_of(w[a.i1 + 7 * a.i2 + b])
-        w[a.i3 + i] = _unit(dadd(_exp_of(w[a.i1 + 3 * a.i2 + b]), dmul(p, mass)))
-        w[a.i4 + i] = _unit(dadd(_exp_of(w[a.i1 + 6 * a.i2 + b]), dmul(q, mass)))
+        var mass = _exp_of(w[unsafe_offset=a.i1 + 7 * a.i2 + b])
+        w[unsafe_offset=a.i3 + i] = _unit(dadd(_exp_of(w[unsafe_offset=a.i1 + 3 * a.i2 + b]), dmul(p, mass)))
+        w[unsafe_offset=a.i4 + i] = _unit(dadd(_exp_of(w[unsafe_offset=a.i1 + 6 * a.i2 + b]), dmul(q, mass)))
     else:
         if disnan(p) or not _order_ok(p1, p2):
-            w[a.i3 + i] = D64_NAN
+            w[unsafe_offset=a.i3 + i] = D64_NAN
             return
         var up = dadd(dsub(p2, p1), D64_ONE)
         var low: D64
@@ -564,22 +564,22 @@ def _back[OP: Int](i: Int, a: LawArgs, w: TailsP):
         else:
             high = d_betaincinv(up, p1, q)
             low = d_betaincinv(p1, up, p) if dgt(high, D64_HALF) else dsub(D64_ONE, high)
-        w[a.i3 + i] = low
-        w[a.i4 + i] = high
+        w[unsafe_offset=a.i3 + i] = low
+        w[unsafe_offset=a.i4 + i] = high
 
 
 @always_inline
 def _forth[OP: Int](i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the row, i2 B, i3 the numbers: x, then y."""
     var b = _of(w, a.i0, i)
-    var x = w[a.i3 + i]
+    var x = w[unsafe_offset=a.i3 + i]
     if disnan(x):
         return
-    var p1 = w[a.i1 + a.i2 + b]
-    var p2 = w[a.i1 + 2 * a.i2 + b]
+    var p1 = w[unsafe_offset=a.i1 + a.i2 + b]
+    var p2 = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
     comptime if OP == DLO_AFFINE:
         x = dadd(p1, dmul(p2, x))
-        if deq(w[a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(p2, D64_ZERO):
+        if deq(w[unsafe_offset=a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(p2, D64_ZERO):
             x = D64_NAN
     elif OP == DLO_TRUNC:
         x = dmin(p2, dmax(p1, x)) if dlt(p1, p2) else D64_NAN
@@ -596,7 +596,7 @@ def _forth[OP: Int](i: Int, a: LawArgs, w: TailsP):
             x = ddiv(D64_ONE, x)
     else:
         x = _ipow(x, dto_int(p1))
-    w[a.i3 + i] = x
+    w[unsafe_offset=a.i3 + i] = x
 
 
 # ================================================================ mixtures, pairs, searches
@@ -605,7 +605,7 @@ def _forth[OP: Int](i: Int, a: LawArgs, w: TailsP):
 @always_inline
 def _put(i: Int, a: LawArgs, w: TailsP):
     """i0 plan (its operand 0 the array), i1 the array, i2 the answer: element i of the array, broadcast."""
-    w[a.i2 + i] = dcanon(_operand(w + a.i0, 0, i, w + a.i1))
+    w[unsafe_offset=a.i2 + i] = dcanon(_operand(w.unsafe_offset(a.i0), 0, i, w.unsafe_offset(a.i1)))
 
 
 @always_inline
@@ -613,40 +613,40 @@ def _words(i: Int, a: LawArgs, w: TailsP):
     """The words of a law made from another: i0 the plan of the new shape over the old one, i1 the old word of each new one (-1:
     none), i2 the constants, i3 the old law, i4 its B, i5 the new B, i6 the answer."""
     var word = i // a.i5
-    var source = dto_int(w[a.i1 + word])
-    w[a.i6 + i] = w[a.i2 + word] if source < 0 else w[a.i3 + source * a.i4 + _of(w, a.i0, i - word * a.i5)]
+    var source = dto_int(w[unsafe_offset=a.i1 + word])
+    w[unsafe_offset=a.i6 + i] = w[unsafe_offset=a.i2 + word] if source < 0 else w[unsafe_offset=a.i3 + source * a.i4 + _of(w, a.i0, i - word * a.i5)]
 
 
 @always_inline
 def _mix[LOG: Bool](i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the component's weight row, i2 the component's values, i3 the sum, i4 1 for the first component."""
-    var v = w[a.i2 + i]
-    var weight = w[a.i1 + _of(w, a.i0, i)]
+    var v = w[unsafe_offset=a.i2 + i]
+    var weight = w[unsafe_offset=a.i1 + _of(w, a.i0, i)]
     comptime if LOG:
         v = D64_NEG_INF if deq(weight, D64_ZERO) else dadd(v, dlog(weight))
-        w[a.i3 + i] = v if a.i4 != 0 else sd_logaddexp(w[a.i3 + i], v)
+        w[unsafe_offset=a.i3 + i] = v if a.i4 != 0 else sd_logaddexp(w[unsafe_offset=a.i3 + i], v)
     else:
         v = D64_ZERO if deq(weight, D64_ZERO) else dmul(v, weight)
-        w[a.i3 + i] = v if a.i4 != 0 else dadd(w[a.i3 + i], v)
+        w[unsafe_offset=a.i3 + i] = v if a.i4 != 0 else dadd(w[unsafe_offset=a.i3 + i], v)
 
 
 @always_inline
 def _ends(i: Int, a: LawArgs, w: TailsP):
     """i0, i1 a component's ends, i2, i3 the law's, i4 1 for the first component."""
-    var low = w[a.i0 + i]
-    var high = w[a.i1 + i]
+    var low = w[unsafe_offset=a.i0 + i]
+    var high = w[unsafe_offset=a.i1 + i]
     if a.i4 == 0:
-        low = D64_NAN if disnan(low) or disnan(w[a.i2 + i]) else dmin(low, w[a.i2 + i])
-        high = D64_NAN if disnan(high) or disnan(w[a.i3 + i]) else dmax(high, w[a.i3 + i])
-    w[a.i2 + i] = dcanon(low)
-    w[a.i3 + i] = dcanon(high)
+        low = D64_NAN if disnan(low) or disnan(w[unsafe_offset=a.i2 + i]) else dmin(low, w[unsafe_offset=a.i2 + i])
+        high = D64_NAN if disnan(high) or disnan(w[unsafe_offset=a.i3 + i]) else dmax(high, w[unsafe_offset=a.i3 + i])
+    w[unsafe_offset=a.i2 + i] = dcanon(low)
+    w[unsafe_offset=a.i3 + i] = dcanon(high)
 
 
 @always_inline
 def _pair[LOG: Bool](i: Int, a: LawArgs, w: TailsP):
     """i0 the given probabilities (LOG: their logarithms), i1 the lower tails, i2 the upper ones, i3 1 when the upper tail is
     given."""
-    var p = w[a.i0 + i]
+    var p = w[unsafe_offset=a.i0 + i]
     var other: D64
     comptime if LOG:
         if not dle(p, D64_ZERO):
@@ -656,24 +656,24 @@ def _pair[LOG: Bool](i: Int, a: LawArgs, w: TailsP):
         if not (dge(p, D64_ZERO) and dle(p, D64_ONE)):
             p = D64_NAN
         other = p if disnan(p) else dsub(D64_ONE, p)
-    w[a.i1 + i] = p if a.i3 == 0 else other
-    w[a.i2 + i] = other if a.i3 == 0 else p
+    w[unsafe_offset=a.i1 + i] = p if a.i3 == 0 else other
+    w[unsafe_offset=a.i2 + i] = other if a.i3 == 0 else p
 
 
 @always_inline
 def _halve(i: Int, a: LawArgs, w: TailsP):
     """i0, i1 the places the answer lies between, i2 the lower tail at their middle, i3 the upper one, i4 the lower tail wanted,
     i5 the upper one."""
-    var low = w[a.i0 + i]
-    var high = w[a.i1 + i]
+    var low = w[unsafe_offset=a.i0 + i]
+    var high = w[unsafe_offset=a.i1 + i]
     if low >= high:
         return
     var middle = low + ((high - low) >> 1)
-    var reached = (dge(w[a.i2 + i], w[a.i4 + i]) if dle(w[a.i4 + i], w[a.i5 + i]) else dle(w[a.i3 + i], w[a.i5 + i]))
+    var reached = (dge(w[unsafe_offset=a.i2 + i], w[unsafe_offset=a.i4 + i]) if dle(w[unsafe_offset=a.i4 + i], w[unsafe_offset=a.i5 + i]) else dle(w[unsafe_offset=a.i3 + i], w[unsafe_offset=a.i5 + i]))
     if reached:
-        w[a.i1 + i] = middle
+        w[unsafe_offset=a.i1 + i] = middle
     else:
-        w[a.i0 + i] = middle + 1
+        w[unsafe_offset=a.i0 + i] = middle + 1
 
 
 @always_inline
@@ -681,12 +681,12 @@ def _at_ends(i: Int, a: LawArgs, w: TailsP):
     """The answer of a quantile: i0 plan, i1, i2 the ends of the support, i3 the given probabilities, i4 the numbers found, i5 0
     the lower tail was given, 1 the upper one, 2 the lower tail's logarithm, 3 the upper one's."""
     var b = _of(w, a.i0, i)
-    var low = w[a.i1 + b]
-    var high = w[a.i2 + b]
-    var p = w[a.i3 + i]
+    var low = w[unsafe_offset=a.i1 + b]
+    var high = w[unsafe_offset=a.i2 + b]
+    var p = w[unsafe_offset=a.i3 + i]
     var none = D64_ZERO if a.i5 < 2 else D64_NEG_INF
     var all = D64_ONE if a.i5 < 2 else D64_ZERO
-    var x = w[a.i4 + i]
+    var x = w[unsafe_offset=a.i4 + i]
     if disnan(low) or disnan(high) or not (dge(p, none) and dle(p, all)):
         x = D64_NAN
     elif deq(p, none):
@@ -695,7 +695,7 @@ def _at_ends(i: Int, a: LawArgs, w: TailsP):
         x = high if a.i5 % 2 == 0 else low
     elif not disnan(x):
         x = dmin(high, dmax(low, x))
-    w[a.i4 + i] = dcanon(x)
+    w[unsafe_offset=a.i4 + i] = dcanon(x)
 
 
 # ================================================================ means
@@ -705,12 +705,12 @@ def _at_ends(i: Int, a: LawArgs, w: TailsP):
 def _sort(i: Int, a: LawArgs, w: TailsP):
     """Parameter i's i1 corners at i0, rising (i2 B)."""
     for k in range(1, a.i1):  # small-loop(a law's corners)
-        var v = w[a.i0 + k * a.i2 + i]
+        var v = w[unsafe_offset=a.i0 + k * a.i2 + i]
         var j = k - 1
-        while j >= 0 and dgt(w[a.i0 + j * a.i2 + i], v):  # small-loop(the corners before it)
-            w[a.i0 + (j + 1) * a.i2 + i] = w[a.i0 + j * a.i2 + i]
+        while j >= 0 and dgt(w[unsafe_offset=a.i0 + j * a.i2 + i], v):  # small-loop(the corners before it)
+            w[unsafe_offset=a.i0 + (j + 1) * a.i2 + i] = w[unsafe_offset=a.i0 + j * a.i2 + i]
             j -= 1
-        w[a.i0 + (j + 1) * a.i2 + i] = v
+        w[unsafe_offset=a.i0 + (j + 1) * a.i2 + i] = v
 
 
 @always_inline
@@ -723,8 +723,8 @@ def _node(i: Int, a: LawArgs, w: TailsP):
     var piece = run // LAW_NODES
     var k = piece // 2
     var upper = piece % 2 == 1
-    var from_tail = w[a.i1 + (k + 1) * a.i2 + b] if upper else w[a.i0 + k * a.i2 + b]
-    var to_tail = w[a.i1 + k * a.i2 + b] if upper else w[a.i0 + (k + 1) * a.i2 + b]
+    var from_tail = w[unsafe_offset=a.i1 + (k + 1) * a.i2 + b] if upper else w[unsafe_offset=a.i0 + k * a.i2 + b]
+    var to_tail = w[unsafe_offset=a.i1 + k * a.i2 + b] if upper else w[unsafe_offset=a.i0 + (k + 1) * a.i2 + b]
     var width = dsub(dmin(to_tail, D64_HALF), from_tail)
     var p = D64_HALF
     var weight = D64_ZERO
@@ -733,25 +733,25 @@ def _node(i: Int, a: LawArgs, w: TailsP):
         p = quantile_place(from_tail, width, node[0])
         weight = dmul(width, node[1])
     var other = dsub(D64_ONE, p)
-    w[a.i3 + i] = other if upper else p
-    w[a.i4 + i] = p if upper else other
-    w[a.i5 + i] = weight
+    w[unsafe_offset=a.i3 + i] = other if upper else p
+    w[unsafe_offset=a.i4 + i] = p if upper else other
+    w[unsafe_offset=a.i5 + i] = weight
 
 
 @always_inline
 def _past_nodes(b: Int, a: LawArgs, w: TailsP, tails: Int, t: Int) -> D64:
     """What lies past node t, the outermost of a tail whose probabilities stand at `tails`, in `_reduce`'s sum; NaN where it has no
     end."""
-    var outer = w[a.i1 + t * a.i3 + b]
-    var p = w[tails + t * a.i3 + b]
+    var outer = w[unsafe_offset=a.i1 + t * a.i3 + b]
+    var p = w[unsafe_offset=tails + t * a.i3 + b]
     var inner = t + REST_APART
-    var apart = dlog(ddiv(w[tails + inner * a.i3 + b], p))
+    var apart = dlog(ddiv(w[unsafe_offset=tails + inner * a.i3 + b], p))
     if not dgt(apart, D64_ZERO):
         return D64_ZERO
-    var slope = rest_slope(outer, w[a.i1 + inner * a.i3 + b], apart)
+    var slope = rest_slope(outer, w[unsafe_offset=a.i1 + inner * a.i3 + b], apart)
     if not dlt(slope, REST_ENDLESS):
         return D64_NAN
-    var width = ddiv(w[a.i0 + t * a.i3 + b], quantile_node(-QUANTILE_LOW)[1])  # the piece's own
+    var width = ddiv(w[unsafe_offset=a.i0 + t * a.i3 + b], quantile_node(-QUANTILE_LOW)[1])  # the piece's own
     return dmul(dmul(width, outer), power_rest(slope, dsub(dlog(p), dlog(width)), -QUANTILE_LOW))
 
 
@@ -762,8 +762,8 @@ def _reduce(b: Int, a: LawArgs, w: TailsP):
     1e-293^(1 - n / c) of a mean of x^n under a density of the power -1 - c. Where that is a part of the mean at all, n / c is read
     from it and a node further in (`rest_slope`): below 1 what lies past the nodes is added (core/contin_laws_moments.mojo `power_rest`,
     lane w834: a mean beside its end was called infinite), and at 1 the mean is infinite (of no value where both tails are)."""
-    if disnan(w[a.i7 + b]):
-        w[a.i8 + b] = D64_NAN
+    if disnan(w[unsafe_offset=a.i7 + b]):
+        w[unsafe_offset=a.i8 + b] = D64_NAN
         return
     var total = D64_ZERO
     var size = D64_ZERO
@@ -772,17 +772,17 @@ def _reduce(b: Int, a: LawArgs, w: TailsP):
     var low_at = -1
     var high_at = -1
     for t in range(a.i2):  # small-loop(the rule's nodes)
-        var weight = w[a.i0 + t * a.i3 + b]
+        var weight = w[unsafe_offset=a.i0 + t * a.i3 + b]
         if deq(weight, D64_ZERO):
             continue
-        var term = dmul(weight, w[a.i1 + t * a.i3 + b])
+        var term = dmul(weight, w[unsafe_offset=a.i1 + t * a.i3 + b])
         total = dadd(total, term)
         size = dadd(size, dabs(term))
         if t % LAW_NODES == 0:
-            if dlt(w[a.i5 + t * a.i3 + b], _END):
+            if dlt(w[unsafe_offset=a.i5 + t * a.i3 + b], _END):
                 low = term
                 low_at = t
-            elif dlt(w[a.i6 + t * a.i3 + b], _END):
+            elif dlt(w[unsafe_offset=a.i6 + t * a.i3 + b], _END):
                 high = term
                 high_at = t
     var far = dmul(REST_LEAST, size)
@@ -798,23 +798,23 @@ def _reduce(b: Int, a: LawArgs, w: TailsP):
         above = disnan(rest)
         if not above:
             total = dadd(total, rest)
-    var mean = ddiv(total, w[a.i4])
+    var mean = ddiv(total, w[unsafe_offset=a.i4])
     if below or above:
         var way_low = D64_NEG_INF if dlt(low, D64_ZERO) else D64_INF
         var way_high = D64_NEG_INF if dlt(high, D64_ZERO) else D64_INF
         mean = way_low if below else way_high
         if below and above and way_low != way_high:
             mean = D64_NAN
-    w[a.i8 + b] = dcanon(mean)
+    w[unsafe_offset=a.i8 + b] = dcanon(mean)
 
 
 @always_inline
 def _about(b: Int, a: LawArgs, w: TailsP):
     """E (x - c)^n, n = i6 at most 4, from i0 the mean, i1 the variance, i2 the skewness, i3 the excess kurtosis: i4 c, i5 the
     answer."""
-    var mean = w[a.i0 + b]
-    var var2 = w[a.i1 + b]
-    var c = w[a.i4 + b]
+    var mean = w[unsafe_offset=a.i0 + b]
+    var var2 = w[unsafe_offset=a.i1 + b]
+    var c = w[unsafe_offset=a.i4 + b]
     var shift = D64_ZERO if mean == c else dsub(mean, c)
     var still = deq(shift, D64_ZERO)
     var n = a.i6
@@ -824,17 +824,17 @@ def _about(b: Int, a: LawArgs, w: TailsP):
     elif n == 2:
         r = var2 if still else dadd(var2, dmul(shift, shift))
     elif n >= 3:
-        var skew = w[a.i2 + b]
+        var skew = w[unsafe_offset=a.i2 + b]
         var third = D64_ZERO if deq(skew, D64_ZERO) else dmul(skew, dmul(var2, dsqrt(var2)))
         if n == 3:
             r = third if still else dadd(third, dmul(shift, dadd(dmul(dfrom_int(3), var2), dmul(shift, shift))))
         else:
-            r = dmul(dadd(w[a.i3 + b], dfrom_int(3)), dmul(var2, var2))
+            r = dmul(dadd(w[unsafe_offset=a.i3 + b], dfrom_int(3)), dmul(var2, var2))
             if not still:
                 var square = dmul(shift, shift)
                 r = dadd(r, dmul(dfrom_int(4), dmul(third, shift)))
                 r = dadd(r, dmul(square, dadd(dmul(dfrom_int(6), var2), square)))
-    w[a.i5 + b] = dcanon(r)
+    w[unsafe_offset=a.i5 + b] = dcanon(r)
 
 
 @always_inline
@@ -844,14 +844,14 @@ def _upright(b: Int, a: LawArgs, w: TailsP):
     var loc = D64_ZERO
     var scale = D64_ONE
     if a.i1 >= 0:
-        loc = w[a.i1 + a.i2 + b]
-        scale = w[a.i1 + 2 * a.i2 + b]
-        if deq(w[a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(scale, D64_ZERO):
+        loc = w[unsafe_offset=a.i1 + a.i2 + b]
+        scale = w[unsafe_offset=a.i1 + 2 * a.i2 + b]
+        if deq(w[unsafe_offset=a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(scale, D64_ZERO):
             scale = D64_NAN
     var turned = dlt(scale, D64_ZERO)
-    w[a.i3 + b] = dneg(loc) if turned else loc
-    w[a.i4 + b] = dabs(scale)
-    w[a.i5 + b] = dneg(D64_ONE) if turned else D64_ONE
+    w[unsafe_offset=a.i3 + b] = dneg(loc) if turned else loc
+    w[unsafe_offset=a.i4 + b] = dabs(scale)
+    w[unsafe_offset=a.i5 + b] = dneg(D64_ONE) if turned else D64_ONE
 
 
 # ================================================================ tables
@@ -864,7 +864,7 @@ def _edge_below(x: D64, w: TailsP, at: Int, n: Int, step: Int) -> Int:
     var high = n
     while low < high:  # small-loop(a binary search)
         var middle = (low + high) // 2
-        if dle(w[at + middle * step], x):
+        if dle(w[unsafe_offset=at + middle * step], x):
             low = middle + 1
         else:
             high = middle
@@ -875,7 +875,7 @@ def _edge_below(x: D64, w: TailsP, at: Int, n: Int, step: Int) -> Int:
 def _hist_tails(i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the table, i2 B, i3 its bins, i4 the points, i5 F, i6 S."""
     var b = _of(w, a.i0, i)
-    var z = w[a.i4 + i]
+    var z = w[unsafe_offset=a.i4 + i]
     var n = a.i3
     var at = a.i1 + b
     var f = D64_NAN
@@ -886,54 +886,54 @@ def _hist_tails(i: Int, a: LawArgs, w: TailsP):
             f = D64_ZERO if k < 0 else D64_ONE
             s = D64_ONE if k < 0 else D64_ZERO
         else:
-            var h = w[at + (n + 1 + k) * a.i2]
-            f = _unit(dadd(w[at + (2 * n + 1 + k) * a.i2], dmul(h, dsub(z, w[at + k * a.i2]))))
-            s = _unit(dadd(w[at + (3 * n + 3 + k) * a.i2], dmul(h, dsub(w[at + (k + 1) * a.i2], z))))
-    w[a.i5 + i] = f
-    w[a.i6 + i] = s
+            var h = w[unsafe_offset=at + (n + 1 + k) * a.i2]
+            f = _unit(dadd(w[unsafe_offset=at + (2 * n + 1 + k) * a.i2], dmul(h, dsub(z, w[unsafe_offset=at + k * a.i2]))))
+            s = _unit(dadd(w[unsafe_offset=at + (3 * n + 3 + k) * a.i2], dmul(h, dsub(w[unsafe_offset=at + (k + 1) * a.i2], z))))
+    w[unsafe_offset=a.i5 + i] = f
+    w[unsafe_offset=a.i6 + i] = s
 
 
 @always_inline
 def _points_tails(i: Int, a: LawArgs, w: TailsP):
     """`_hist_tails` of a table of i3 points."""
     var b = _of(w, a.i0, i)
-    var z = w[a.i4 + i]
+    var z = w[unsafe_offset=a.i4 + i]
     var at = a.i1 + b
     var f = D64_NAN
     var s = D64_NAN
     if not disnan(z):
         var k = _edge_below(z, w, at, a.i3, a.i2)
-        f = D64_ZERO if k < 0 else w[at + (2 * a.i3 + k) * a.i2]
-        s = D64_ONE if k < 0 else w[at + (3 * a.i3 + k) * a.i2]
-    w[a.i5 + i] = f
-    w[a.i6 + i] = s
+        f = D64_ZERO if k < 0 else w[unsafe_offset=at + (2 * a.i3 + k) * a.i2]
+        s = D64_ONE if k < 0 else w[unsafe_offset=at + (3 * a.i3 + k) * a.i2]
+    w[unsafe_offset=a.i5 + i] = f
+    w[unsafe_offset=a.i6 + i] = s
 
 
 @always_inline
 def _hist_density(i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the table, i2 B, i3 its bins, i4 the points, i5 the log density (a bin holds its left edge, no bin the last
     one)."""
-    var z = w[a.i4 + i]
+    var z = w[unsafe_offset=a.i4 + i]
     var at = a.i1 + _of(w, a.i0, i)
     var d = D64_NAN
     if not disnan(z):
         var k = _edge_below(z, w, at, a.i3 + 1, a.i2)
-        d = D64_NEG_INF if k < 0 or k >= a.i3 else dlog(w[at + (a.i3 + 1 + k) * a.i2])
-    w[a.i5 + i] = d
+        d = D64_NEG_INF if k < 0 or k >= a.i3 else dlog(w[unsafe_offset=at + (a.i3 + 1 + k) * a.i2])
+    w[unsafe_offset=a.i5 + i] = d
 
 
 @always_inline
 def _points_mass(i: Int, a: LawArgs, w: TailsP):
     """`_hist_density` of a table of points: the log of the mass at one, -inf elsewhere."""
-    var z = w[a.i4 + i]
+    var z = w[unsafe_offset=a.i4 + i]
     var at = a.i1 + _of(w, a.i0, i)
     var d = D64_NAN
     if not disnan(z):
         var k = _edge_below(z, w, at, a.i3, a.i2)
         d = D64_NEG_INF
-        if k >= 0 and deq(w[at + k * a.i2], z):
-            d = dlog(w[at + (a.i3 + k) * a.i2])
-    w[a.i5 + i] = d
+        if k >= 0 and deq(w[unsafe_offset=at + k * a.i2], z):
+            d = dlog(w[unsafe_offset=at + (a.i3 + k) * a.i2])
+    w[unsafe_offset=a.i5 + i] = d
 
 
 @always_inline
@@ -944,7 +944,7 @@ def _first_reached(p: D64, q: D64, w: TailsP, below: Int, above: Int, n: Int, st
     var by_low = dle(p, q)
     while low < high:  # small-loop(a binary search)
         var middle = (low + high) // 2
-        var reached = dge(w[below + middle * step], p) if by_low else dle(w[above + middle * step], q)
+        var reached = dge(w[unsafe_offset=below + middle * step], p) if by_low else dle(w[unsafe_offset=above + middle * step], q)
         if reached:
             high = middle
         else:
@@ -955,8 +955,8 @@ def _first_reached(p: D64, q: D64, w: TailsP, below: Int, above: Int, n: Int, st
 @always_inline
 def _hist_quantile(i: Int, a: LawArgs, w: TailsP):
     """i0 plan, i1 the table, i2 B, i3 its bins, i4 the lower tail, i5 the upper one, i6 the answer."""
-    var p = w[a.i4 + i]
-    var q = w[a.i5 + i]
+    var p = w[unsafe_offset=a.i4 + i]
+    var q = w[unsafe_offset=a.i5 + i]
     var at = a.i1 + _of(w, a.i0, i)
     var n = a.i3
     var x = D64_NAN
@@ -965,29 +965,29 @@ def _hist_quantile(i: Int, a: LawArgs, w: TailsP):
         var above = at + (3 * n + 2) * a.i2
         var k = _first_reached(p, q, w, below, above, n + 1, a.i2)
         if k == 0:
-            x = w[at]
+            x = w[unsafe_offset=at]
         else:
-            var h = w[at + (n + k) * a.i2]
-            var left = w[at + (k - 1) * a.i2]
-            var right = w[at + k * a.i2]
+            var h = w[unsafe_offset=at + (n + k) * a.i2]
+            var left = w[unsafe_offset=at + (k - 1) * a.i2]
+            var right = w[unsafe_offset=at + k * a.i2]
             if dle(p, q):
-                x = dadd(left, ddiv(dsub(p, w[below + (k - 1) * a.i2]), h))
+                x = dadd(left, ddiv(dsub(p, w[unsafe_offset=below + (k - 1) * a.i2]), h))
             else:
-                x = dsub(right, ddiv(dsub(q, w[above + k * a.i2]), h))
+                x = dsub(right, ddiv(dsub(q, w[unsafe_offset=above + k * a.i2]), h))
             x = dmin(right, dmax(left, x))
-    w[a.i6 + i] = x
+    w[unsafe_offset=a.i6 + i] = x
 
 
 @always_inline
 def _points_quantile(i: Int, a: LawArgs, w: TailsP):
     """`_hist_quantile` of a table of i3 points: the first whose lower tail reaches p."""
-    var p = w[a.i4 + i]
-    var q = w[a.i5 + i]
+    var p = w[unsafe_offset=a.i4 + i]
+    var q = w[unsafe_offset=a.i5 + i]
     var at = a.i1 + _of(w, a.i0, i)
     var x = D64_NAN
     if not disnan(p) and not disnan(q):
-        x = w[at + _first_reached(p, q, w, at + 2 * a.i3 * a.i2, at + 3 * a.i3 * a.i2, a.i3, a.i2) * a.i2]
-    w[a.i6 + i] = x
+        x = w[unsafe_offset=at + _first_reached(p, q, w, at + 2 * a.i3 * a.i2, at + 3 * a.i3 * a.i2, a.i3, a.i2) * a.i2]
+    w[unsafe_offset=a.i6 + i] = x
 
 
 @always_inline
@@ -1000,33 +1000,33 @@ def _hist_build(i: Int, a: LawArgs, w: TailsP):
     var region = 0 if i <= n else (1 if i <= 2 * n else (2 if i <= 3 * n + 1 else 3))
     var k = i if region == 0 else (i - n - 1 if region == 1 else (i - 2 * n - 1 if region == 2 else i - 3 * n - 2))
     if region == 0:
-        w[a.i4 + i] = w[a.i1 + i]
+        w[unsafe_offset=a.i4 + i] = w[unsafe_offset=a.i1 + i]
         return
     for j in range(n):  # small-loop(the histogram's bins)
-        var c = w[a.i0 + j]
-        var mass = dmul(c, dsub(w[a.i1 + j + 1], w[a.i1 + j])) if a.i3 != 0 else c
+        var c = w[unsafe_offset=a.i0 + j]
+        var mass = dmul(c, dsub(w[unsafe_offset=a.i1 + j + 1], w[unsafe_offset=a.i1 + j])) if a.i3 != 0 else c
         total = dadd(total, mass)
         if (region == 2 and j < k) or (region == 3 and j >= k):
             part = dadd(part, mass)
     if region == 1:
-        var width = D64_ONE if a.i3 != 0 else dsub(w[a.i1 + k + 1], w[a.i1 + k])
-        w[a.i4 + i] = ddiv(ddiv(w[a.i0 + k], width), total)
+        var width = D64_ONE if a.i3 != 0 else dsub(w[unsafe_offset=a.i1 + k + 1], w[unsafe_offset=a.i1 + k])
+        w[unsafe_offset=a.i4 + i] = ddiv(ddiv(w[unsafe_offset=a.i0 + k], width), total)
     elif (region == 2 and k == n) or (region == 3 and k == 0):
-        w[a.i4 + i] = D64_ONE
+        w[unsafe_offset=a.i4 + i] = D64_ONE
     else:
-        w[a.i4 + i] = ddiv(part, total)
+        w[unsafe_offset=a.i4 + i] = ddiv(part, total)
 
 
 @always_inline
 def _points_place(i: Int, a: LawArgs, w: TailsP):
     """Point i of i2 (i0 the points, i1 their masses) written where it stands among the rising ones in the table i3."""
-    var x = w[a.i0 + i]
+    var x = w[unsafe_offset=a.i0 + i]
     var rank = 0
     for j in range(a.i2):  # small-loop(the table's points)
-        if dlt(w[a.i0 + j], x) or (j < i and deq(w[a.i0 + j], x)):
+        if dlt(w[unsafe_offset=a.i0 + j], x) or (j < i and deq(w[unsafe_offset=a.i0 + j], x)):
             rank += 1
-    w[a.i3 + rank] = x
-    w[a.i3 + a.i2 + rank] = w[a.i1 + i]
+    w[unsafe_offset=a.i3 + rank] = x
+    w[unsafe_offset=a.i3 + a.i2 + rank] = w[unsafe_offset=a.i1 + i]
 
 
 @always_inline
@@ -1037,10 +1037,10 @@ def _points_sum(i: Int, a: LawArgs, w: TailsP):
     var k = i - n if upper else i
     var total = D64_ZERO
     for j in range(k + 1 if upper else 0, n if upper else k + 1):  # small-loop(the table's points)
-        total = dadd(total, w[a.i0 + n + j])
+        total = dadd(total, w[unsafe_offset=a.i0 + n + j])
     if not upper and k == n - 1:
         total = D64_ONE
-    w[a.i0 + 2 * n + i] = total
+    w[unsafe_offset=a.i0 + 2 * n + i] = total
 
 
 @always_inline
@@ -1059,19 +1059,19 @@ def _table_moment[HIST: Bool](b: Int, a: LawArgs, w: TailsP):
     """E (y - c)^n of y = l + s x, x of a table: i0 the table, i1 B, i2 its bins or points, i3 l, i4 s, i5 c, i6 n, i7 the
     answer."""
     var at = a.i0 + b
-    var loc = dsub(w[a.i3 + b], w[a.i5 + b])
-    var scale = w[a.i4 + b]
+    var loc = dsub(w[unsafe_offset=a.i3 + b], w[unsafe_offset=a.i5 + b])
+    var scale = w[unsafe_offset=a.i4 + b]
     var n = a.i2
     var total = D64_ZERO
     for k in range(n):  # small-loop(the table's rows)
-        var u0 = dadd(loc, dmul(scale, w[at + k * a.i1]))
+        var u0 = dadd(loc, dmul(scale, w[unsafe_offset=at + k * a.i1]))
         comptime if HIST:
-            var u1 = dadd(loc, dmul(scale, w[at + (k + 1) * a.i1]))
-            var mass = dmul(w[at + (n + 1 + k) * a.i1], dsub(w[at + (k + 1) * a.i1], w[at + k * a.i1]))
+            var u1 = dadd(loc, dmul(scale, w[unsafe_offset=at + (k + 1) * a.i1]))
+            var mass = dmul(w[unsafe_offset=at + (n + 1 + k) * a.i1], dsub(w[unsafe_offset=at + (k + 1) * a.i1], w[unsafe_offset=at + k * a.i1]))
             total = dadd(total, dmul(mass, _span(u0, u1, a.i6)))
         else:
-            total = dadd(total, dmul(w[at + (n + k) * a.i1], _ipow(u0, a.i6)))
-    w[a.i7 + b] = dcanon(total)
+            total = dadd(total, dmul(w[unsafe_offset=at + (n + k) * a.i1], _ipow(u0, a.i6)))
+    w[unsafe_offset=a.i7 + b] = dcanon(total)
 
 
 @always_inline
@@ -1082,16 +1082,16 @@ def _table_entropy[HIST: Bool](b: Int, a: LawArgs, w: TailsP):
     var total = D64_ZERO
     for k in range(n):  # small-loop(the table's rows)
         comptime if HIST:
-            var h = w[at + (n + 1 + k) * a.i1]
+            var h = w[unsafe_offset=at + (n + 1 + k) * a.i1]
             if dgt(h, D64_ZERO):
-                total = dsub(total, dmul(dmul(h, dsub(w[at + (k + 1) * a.i1], w[at + k * a.i1])), dlog(h)))
+                total = dsub(total, dmul(dmul(h, dsub(w[unsafe_offset=at + (k + 1) * a.i1], w[unsafe_offset=at + k * a.i1])), dlog(h)))
         else:
-            var p = w[at + (n + k) * a.i1]
+            var p = w[unsafe_offset=at + (n + k) * a.i1]
             if dgt(p, D64_ZERO):
                 total = dsub(total, dmul(p, dlog(p)))
     comptime if HIST:
-        total = dadd(total, dlog(w[a.i4 + b]))
-    w[a.i7 + b] = dcanon(total)
+        total = dadd(total, dlog(w[unsafe_offset=a.i4 + b]))
+    w[unsafe_offset=a.i7 + b] = dcanon(total)
 
 
 @always_inline
@@ -1105,18 +1105,18 @@ def _table_expect[HIST: Bool](b: Int, a: LawArgs, w: TailsP):
     """The integral of g(y) over [lb, ub], y = l + s x, x of a table: i0 the table, i1 B, i2 its rows, i3 l, i4 s, i5 lb, i6 ub,
     i7 g (0 y, 1 y^2, 2 log y), i8 1: over the probability of the range, i9 the answer."""
     var at = a.i0 + b
-    var loc = w[a.i3 + b]
-    var scale = w[a.i4 + b]
-    var lb = w[a.i5 + b]
-    var ub = w[a.i6 + b]
+    var loc = w[unsafe_offset=a.i3 + b]
+    var scale = w[unsafe_offset=a.i4 + b]
+    var lb = w[unsafe_offset=a.i5 + b]
+    var ub = w[unsafe_offset=a.i6 + b]
     var n = a.i2
     var total = D64_ZERO
     var held = D64_ZERO
     for k in range(n):  # small-loop(the table's rows)
-        var y0 = dadd(loc, dmul(scale, w[at + k * a.i1]))
+        var y0 = dadd(loc, dmul(scale, w[unsafe_offset=at + k * a.i1]))
         comptime if HIST:
-            var y1 = dadd(loc, dmul(scale, w[at + (k + 1) * a.i1]))
-            var h = ddiv(w[at + (n + 1 + k) * a.i1], scale)
+            var y1 = dadd(loc, dmul(scale, w[unsafe_offset=at + (k + 1) * a.i1]))
+            var h = ddiv(w[unsafe_offset=at + (n + 1 + k) * a.i1], scale)
             y0 = dmax(y0, lb)
             y1 = dmin(y1, ub)
             if not dlt(y0, y1) or deq(h, D64_ZERO):
@@ -1132,13 +1132,13 @@ def _table_expect[HIST: Bool](b: Int, a: LawArgs, w: TailsP):
         else:
             if dlt(y0, lb) or dgt(y0, ub):
                 continue
-            var p = w[at + (n + k) * a.i1]
+            var p = w[unsafe_offset=at + (n + k) * a.i1]
             held = dadd(held, p)
             var g = y0 if a.i7 == 0 else (dmul(y0, y0) if a.i7 == 1 else dlog(y0))
             total = dadd(total, dmul(p, g))
     if disnan(lb) or disnan(ub) or disnan(loc) or not dgt(scale, D64_ZERO):
         total = D64_NAN
-    w[a.i9 + b] = dcanon(ddiv(total, held) if a.i8 != 0 else total)
+    w[unsafe_offset=a.i9 + b] = dcanon(ddiv(total, held) if a.i8 != 0 else total)
 
 
 # ================================================================ the mode
@@ -1149,11 +1149,11 @@ def _grid(i: Int, a: LawArgs, w: TailsP):
     """Probability i // B of i2 between those of i0 and i1 (B words each, i3 B): i4 the lower tail, i5 the upper one."""
     var j = i // a.i3
     var b = i - j * a.i3
-    var low = w[a.i0 + b]
-    var high = w[a.i1 + b]
+    var low = w[unsafe_offset=a.i0 + b]
+    var high = w[unsafe_offset=a.i1 + b]
     var p = high if j == a.i2 - 1 else dadd(low, dmul(dsub(high, low), ddiv(dfrom_int(j), dfrom_int(a.i2 - 1))))
-    w[a.i4 + i] = p
-    w[a.i5 + i] = dsub(D64_ONE, p)
+    w[unsafe_offset=a.i4 + i] = p
+    w[unsafe_offset=a.i5 + i] = dsub(D64_ONE, p)
 
 
 @always_inline
@@ -1163,16 +1163,16 @@ def _peak(b: Int, a: LawArgs, w: TailsP):
     var best = -1
     var top = D64_NEG_INF
     for j in range(a.i2):  # small-loop(the grid's points)
-        var d = w[a.i5 + j * a.i3 + b]
+        var d = w[unsafe_offset=a.i5 + j * a.i3 + b]
         if dgt(d, top):
             top = d
             best = j
     if best < 0:
-        w[a.i7 + b] = D64_NAN
+        w[unsafe_offset=a.i7 + b] = D64_NAN
         return
-    w[a.i7 + b] = dcanon(w[a.i6 + best * a.i3 + b])
-    w[a.i0 + b] = w[a.i4 + max(best - 1, 0) * a.i3 + b]
-    w[a.i1 + b] = w[a.i4 + min(best + 1, a.i2 - 1) * a.i3 + b]
+    w[unsafe_offset=a.i7 + b] = dcanon(w[unsafe_offset=a.i6 + best * a.i3 + b])
+    w[unsafe_offset=a.i0 + b] = w[unsafe_offset=a.i4 + max(best - 1, 0) * a.i3 + b]
+    w[unsafe_offset=a.i1 + b] = w[unsafe_offset=a.i4 + min(best + 1, a.i2 - 1) * a.i3 + b]
 
 
 # ================================================================ sums over a discrete law's numbers
@@ -1186,10 +1186,10 @@ def _blocks(i: Int, a: LawArgs, w: TailsP):
     var b = i - block * a.i3
     var total = D64_ZERO
     for t in range(block * LAW_SUM_BLOCK, min((block + 1) * LAW_SUM_BLOCK, a.i2)):  # small-loop(one block's numbers)
-        var d = w[a.i0 + t * a.i3 + b]
+        var d = w[unsafe_offset=a.i0 + t * a.i3 + b]
         if not deq(d, D64_NEG_INF):
-            total = dadd(total, dmul(dexp(d), w[a.i1 + t * a.i3 + b]))
-    w[a.i4 + i] = total
+            total = dadd(total, dmul(dexp(d), w[unsafe_offset=a.i1 + t * a.i3 + b]))
+    w[unsafe_offset=a.i4 + i] = total
 
 
 @always_inline
@@ -1197,8 +1197,8 @@ def _fold(b: Int, a: LawArgs, w: TailsP):
     """The i1 blocks' sum of parameter b: i0 the blocks, i2 B, i3 a row that is NaN outside the domain, i4 the answer."""
     var total = D64_ZERO
     for t in range(a.i1):  # small-loop(the blocks)
-        total = dadd(total, w[a.i0 + t * a.i2 + b])
-    w[a.i4 + b] = D64_NAN if disnan(w[a.i3 + b]) else dcanon(total)
+        total = dadd(total, w[unsafe_offset=a.i0 + t * a.i2 + b])
+    w[unsafe_offset=a.i4 + b] = D64_NAN if disnan(w[unsafe_offset=a.i3 + b]) else dcanon(total)
 
 
 # ================================================================ the rest: one line of arithmetic a cell
@@ -1209,16 +1209,16 @@ def _corner[ROW: Int](i: Int, a: LawArgs, w: TailsP):
     """The lower tail at corner i2 of a law, from its shape parameters: i0 their row, i1 B, i3 the answer, i4 the upper tail. Of a law
     of pieces (`corner_placed`) i3 holds the corner itself, and i4 is not read."""
     comptime DIST = corner_law(ROW)
-    var s1 = w[a.i0 + i]
+    var s1 = w[unsafe_offset=a.i0 + i]
     var p = D64_HALF
     comptime if corner_placed(DIST):
         p = piece_corner[DIST](a.i2, s1)
     elif DIST == ST_MORE + CONT_TRIANG:
         p = s1
     elif law_has_corner(DIST - ST_MORE):
-        p = law_corner[DIST - ST_MORE, False](a.i2, s1, w[a.i0 + a.i1 + i])
-    w[a.i3 + i] = p
-    w[a.i4 + i] = dsub(D64_ONE, p)
+        p = law_corner[DIST - ST_MORE, False](a.i2, s1, w[unsafe_offset=a.i0 + a.i1 + i])
+    w[unsafe_offset=a.i3 + i] = p
+    w[unsafe_offset=a.i4 + i] = dsub(D64_ONE, p)
 
 
 @always_inline
@@ -1230,7 +1230,7 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         _words(i, a, w)
     elif CELL == DLC_ACROSS:
         # i0 plan, i1 a row, i2 the answer: the row's word of each element's parameter
-        w[a.i2 + i] = w[a.i1 + _of(w, a.i0, i)]
+        w[unsafe_offset=a.i2 + i] = w[unsafe_offset=a.i1 + _of(w, a.i0, i)]
     elif CELL > DLC_POINT and CELL <= DLC_POINT + DLO_POWER:
         _point[CELL - DLC_POINT](i, a, w)
     elif CELL > DLC_TAILS and CELL <= DLC_TAILS + DLO_POWER:
@@ -1245,30 +1245,30 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         _forth[CELL - DLC_FORTH](i, a, w)
     elif CELL == DLC_BETWEEN:
         # P(x < X <= y), negative where y < x: i0 F(x), i1 S(x), i2 F(y), i3 S(y), i4 the answer, i5 its complement
-        var f0 = w[a.i0 + i]
-        var s0 = w[a.i1 + i]
-        var f1 = w[a.i2 + i]
-        var s1 = w[a.i3 + i]
+        var f0 = w[unsafe_offset=a.i0 + i]
+        var s0 = w[unsafe_offset=a.i1 + i]
+        var f1 = w[unsafe_offset=a.i2 + i]
+        var s1 = w[unsafe_offset=a.i3 + i]
         var mass = _between(f0, s0, f1, s1)
-        w[a.i4 + i] = dcanon(mass)
-        w[a.i5 + i] = dcanon(dadd(f0, s1))
+        w[unsafe_offset=a.i4 + i] = dcanon(mass)
+        w[unsafe_offset=a.i5 + i] = dcanon(dadd(f0, s1))
     elif CELL == DLC_LOG_BETWEEN:
         # `DLC_BETWEEN` of the tails' logarithms; NaN where y < x (the logarithm of a negative number)
-        var f0 = w[a.i0 + i]
-        var s0 = w[a.i1 + i]
-        var f1 = w[a.i2 + i]
-        var s1 = w[a.i3 + i]
+        var f0 = w[unsafe_offset=a.i0 + i]
+        var s0 = w[unsafe_offset=a.i1 + i]
+        var f1 = w[unsafe_offset=a.i2 + i]
+        var s1 = w[unsafe_offset=a.i3 + i]
         var turned = dgt(f0, f1) or dgt(s1, s0)
-        w[a.i4 + i] = D64_NAN if turned else dcanon(_log_between(f0, s0, f1, s1))
-        w[a.i5 + i] = dcanon(sd_logaddexp(f0, s1))
+        w[unsafe_offset=a.i4 + i] = D64_NAN if turned else dcanon(_log_between(f0, s0, f1, s1))
+        w[unsafe_offset=a.i5 + i] = dcanon(sd_logaddexp(f0, s1))
     elif CELL == DLC_TO_LOGS:
         # i0 F, i1 S: their logarithms, each from the tail that is small
-        var f = w[a.i0 + i]
-        var s = w[a.i1 + i]
-        w[a.i0 + i] = dlog(f) if dle(f, s) else (D64_ZERO if deq(s, D64_ZERO) else sd_log1p(dneg(s)))
-        w[a.i1 + i] = dlog(s) if dle(s, f) else (D64_ZERO if deq(f, D64_ZERO) else sd_log1p(dneg(f)))
+        var f = w[unsafe_offset=a.i0 + i]
+        var s = w[unsafe_offset=a.i1 + i]
+        w[unsafe_offset=a.i0 + i] = dlog(f) if dle(f, s) else (D64_ZERO if deq(s, D64_ZERO) else sd_log1p(dneg(s)))
+        w[unsafe_offset=a.i1 + i] = dlog(s) if dle(s, f) else (D64_ZERO if deq(f, D64_ZERO) else sd_log1p(dneg(f)))
     elif CELL == DLC_EXP:
-        w[a.i1 + i] = dcanon(_exp_of(w[a.i0 + i]))
+        w[unsafe_offset=a.i1 + i] = dcanon(_exp_of(w[unsafe_offset=a.i0 + i]))
     elif CELL == DLC_MIX:
         _mix[False](i, a, w)
     elif CELL == DLC_LOG_MIX:
@@ -1281,17 +1281,17 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         _pair[True](i, a, w)
     elif CELL == DLC_PICK:
         # i0 the lower tail, i1 the upper one, i2 the quantile by the lower tail, i3 by the upper one, i4 the answer
-        var p = w[a.i0 + i]
-        var q = w[a.i1 + i]
-        w[a.i4 + i] = D64_NAN if disnan(p) or disnan(q) else (w[a.i2 + i] if dle(p, q) else w[a.i3 + i])
+        var p = w[unsafe_offset=a.i0 + i]
+        var q = w[unsafe_offset=a.i1 + i]
+        w[unsafe_offset=a.i4 + i] = D64_NAN if disnan(p) or disnan(q) else (w[unsafe_offset=a.i2 + i] if dle(p, q) else w[unsafe_offset=a.i3 + i])
     elif CELL == DLC_SEARCH:
         # i0 plan, i1, i2 the ends of the support, i3, i4 their places among the float64 numbers
         var b = _of(w, a.i0, i)
-        w[a.i3 + i] = _key(w[a.i1 + b])
-        w[a.i4 + i] = _key(w[a.i2 + b])
+        w[unsafe_offset=a.i3 + i] = _key(w[unsafe_offset=a.i1 + b])
+        w[unsafe_offset=a.i4 + i] = _key(w[unsafe_offset=a.i2 + b])
     elif CELL == DLC_MIDDLE:
         # i0, i1 two places, i2 the number at their middle
-        w[a.i2 + i] = _unkey(w[a.i0 + i] + ((w[a.i1 + i] - w[a.i0 + i]) >> 1))
+        w[unsafe_offset=a.i2 + i] = _unkey(w[unsafe_offset=a.i0 + i] + ((w[unsafe_offset=a.i1 + i] - w[unsafe_offset=a.i0 + i]) >> 1))
     elif CELL == DLC_HALVE:
         _halve(i, a, w)
     elif CELL == DLC_AT_ENDS:
@@ -1302,11 +1302,11 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         _node(i, a, w)
     elif CELL == DLC_POWERS:
         # i0 plan, i1 the centres' row, i2 the numbers, i3 the answer, i4 the power
-        w[a.i3 + i] = _ipow(dsub(w[a.i2 + i], w[a.i1 + _of(w, a.i0, i)]), a.i4)
+        w[unsafe_offset=a.i3 + i] = _ipow(dsub(w[unsafe_offset=a.i2 + i], w[unsafe_offset=a.i1 + _of(w, a.i0, i)]), a.i4)
     elif CELL == DLC_SURPRISE:
         # minus a log density, 0 where it is infinite (a node rounded onto an end of the support): i0, i1 the answer
-        var d = w[a.i0 + i]
-        w[a.i1 + i] = D64_ZERO if deq(dabs(d), D64_INF) else dneg(d)
+        var d = w[unsafe_offset=a.i0 + i]
+        w[unsafe_offset=a.i1 + i] = D64_ZERO if deq(dabs(d), D64_INF) else dneg(d)
     elif CELL == DLC_REDUCE:
         _reduce(i, a, w)
     elif CELL == DLC_ABOUT:
@@ -1316,43 +1316,43 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
     elif CELL == DLC_SIGNED:
         # i0 the signs, i1 the values, i2 the power of the sign
         if a.i2 % 2 == 1:
-            w[a.i1 + i] = dcanon(dmul(w[a.i0 + i], w[a.i1 + i]))
+            w[unsafe_offset=a.i1 + i] = dcanon(dmul(w[unsafe_offset=a.i0 + i], w[unsafe_offset=a.i1 + i]))
     elif CELL == DLC_STANDARD:
         # a central moment of order i2 over the standard deviation to it: i0 the moments, i1 the variances
-        w[a.i0 + i] = dcanon(ddiv(w[a.i0 + i], _ipow(dsqrt(w[a.i1 + i]), a.i2)))
+        w[unsafe_offset=a.i0 + i] = dcanon(ddiv(w[unsafe_offset=a.i0 + i], _ipow(dsqrt(w[unsafe_offset=a.i1 + i]), a.i2)))
     elif CELL == DLC_ROOT:
-        w[a.i0 + i] = dcanon(dsqrt(w[a.i0 + i]))
+        w[unsafe_offset=a.i0 + i] = dcanon(dsqrt(w[unsafe_offset=a.i0 + i]))
     elif CELL == DLC_PLUS:
         # i0 the values, i1 a whole number added
-        w[a.i0 + i] = dcanon(dadd(w[a.i0 + i], dfrom_int(a.i1)))
+        w[unsafe_offset=a.i0 + i] = dcanon(dadd(w[unsafe_offset=a.i0 + i], dfrom_int(a.i1)))
     elif CELL == DLC_LOG:
         # the logarithm, NaN of a negative number
-        var v = w[a.i0 + i]
-        w[a.i0 + i] = D64_NAN if disnan(v) or dlt(v, D64_ZERO) else dlog(v)
+        var v = w[unsafe_offset=a.i0 + i]
+        w[unsafe_offset=a.i0 + i] = D64_NAN if disnan(v) or dlt(v, D64_ZERO) else dlog(v)
     elif CELL == DLC_MERGE:
         # one shift and scale after another: i0 the first one's row, i1 B, i2, i3 the second's shift and scale
-        var loc = w[a.i0 + a.i1 + i]
-        var scale = w[a.i0 + 2 * a.i1 + i]
-        w[a.i0 + a.i1 + i] = dadd(w[a.i2 + i], dmul(w[a.i3 + i], loc))
-        w[a.i0 + 2 * a.i1 + i] = dmul(w[a.i3 + i], scale)
+        var loc = w[unsafe_offset=a.i0 + a.i1 + i]
+        var scale = w[unsafe_offset=a.i0 + 2 * a.i1 + i]
+        w[unsafe_offset=a.i0 + a.i1 + i] = dadd(w[unsafe_offset=a.i2 + i], dmul(w[unsafe_offset=a.i3 + i], loc))
+        w[unsafe_offset=a.i0 + 2 * a.i1 + i] = dmul(w[unsafe_offset=a.i3 + i], scale)
     elif CELL == DLC_RISING:
         # the two ends i0, i1 the right way round
-        var low = w[a.i0 + i]
-        var high = w[a.i1 + i]
+        var low = w[unsafe_offset=a.i0 + i]
+        var high = w[unsafe_offset=a.i1 + i]
         if dgt(low, high):
-            w[a.i0 + i] = high
-            w[a.i1 + i] = low
+            w[unsafe_offset=a.i0 + i] = high
+            w[unsafe_offset=a.i1 + i] = low
     elif CELL == DLC_UNIFORM:
         # draw i2 + i of the stream whose seed word is at i0: i1 the lower tail, i3 the upper one
-        var u = _uniform_midpoint(w[a.i0], a.i2 + i)
-        w[a.i1 + i] = u
-        w[a.i3 + i] = dsub(D64_ONE, u)
+        var u = _uniform_midpoint(w[unsafe_offset=a.i0], a.i2 + i)
+        w[unsafe_offset=a.i1 + i] = u
+        w[unsafe_offset=a.i3 + i] = dsub(D64_ONE, u)
     elif CELL == DLC_CHOOSE:
         # a mixture's draw: component's number i2 where i0 lies from i4 up to i5 (words): i1 the draws of the component,
         # i3 the mixture's, i6 1 for the first component
-        var u = w[a.i0 + i]
-        if a.i6 != 0 or (dge(u, w[a.i4]) and dlt(u, w[a.i5])):
-            w[a.i3 + i] = dcanon(w[a.i1 + i])
+        var u = w[unsafe_offset=a.i0 + i]
+        if a.i6 != 0 or (dge(u, w[unsafe_offset=a.i4]) and dlt(u, w[unsafe_offset=a.i5])):
+            w[unsafe_offset=a.i3 + i] = dcanon(w[unsafe_offset=a.i1 + i])
     elif CELL == DLC_HIST_TAILS:
         _hist_tails(i, a, w)
     elif CELL == DLC_POINTS_TAILS:
@@ -1374,15 +1374,15 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
     elif CELL == DLC_MASS:
         # a truncation's words from the logs of the tails at its bounds: i0 its row, i1 B, i2 F and i3 S at both (the lower
         # bound's B words, then the upper one's)
-        var fa = w[a.i2 + i]
-        var sa = w[a.i3 + i]
-        var fb = w[a.i2 + a.i1 + i]
-        var sb = w[a.i3 + a.i1 + i]
-        w[a.i0 + 3 * a.i1 + i] = fa
-        w[a.i0 + 4 * a.i1 + i] = sa
-        w[a.i0 + 5 * a.i1 + i] = fb
-        w[a.i0 + 6 * a.i1 + i] = sb
-        w[a.i0 + 7 * a.i1 + i] = _log_between(fa, sa, fb, sb)
+        var fa = w[unsafe_offset=a.i2 + i]
+        var sa = w[unsafe_offset=a.i3 + i]
+        var fb = w[unsafe_offset=a.i2 + a.i1 + i]
+        var sb = w[unsafe_offset=a.i3 + a.i1 + i]
+        w[unsafe_offset=a.i0 + 3 * a.i1 + i] = fa
+        w[unsafe_offset=a.i0 + 4 * a.i1 + i] = sa
+        w[unsafe_offset=a.i0 + 5 * a.i1 + i] = fb
+        w[unsafe_offset=a.i0 + 6 * a.i1 + i] = sb
+        w[unsafe_offset=a.i0 + 7 * a.i1 + i] = _log_between(fa, sa, fb, sb)
     elif CELL == DLC_GRID:
         _grid(i, a, w)
     elif CELL == DLC_PEAK:
@@ -1402,41 +1402,41 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
     elif CELL == DLC_COUNT_UP:
         # number i // B from a parameter's first: i0 the first numbers, i1 B, i2 the answer
         var t = i // a.i1
-        w[a.i2 + i] = dadd(w[a.i0 + i - t * a.i1], dfrom_int(t))
+        w[unsafe_offset=a.i2 + i] = dadd(w[unsafe_offset=a.i0 + i - t * a.i1], dfrom_int(t))
     elif CELL == DLC_BLOCKS:
         _blocks(i, a, w)
     elif CELL == DLC_FOLD:
         _fold(i, a, w)
     elif CELL == DLC_ATOM:
         # a discrete law's density: infinite where there is mass (i0 the log mass, i1 the answer, i2 1 for the logarithm)
-        var d = w[a.i0 + i]
+        var d = w[unsafe_offset=a.i0 + i]
         var none = D64_NEG_INF if a.i2 != 0 else D64_ZERO
-        w[a.i1 + i] = D64_NAN if disnan(d) else (none if deq(d, D64_NEG_INF) else D64_INF)
+        w[unsafe_offset=a.i1 + i] = D64_NAN if disnan(d) else (none if deq(d, D64_NEG_INF) else D64_INF)
     elif CELL == DLC_NEXT_END:
         # the ends of |x| from those of x: i0, i1
-        var low = w[a.i0 + i]
-        var high = w[a.i1 + i]
+        var low = w[unsafe_offset=a.i0 + i]
+        var high = w[unsafe_offset=a.i1 + i]
         var astride = dlt(low, D64_ZERO) and dgt(high, D64_ZERO)
         var first = dabs(low)
         var second = dabs(high)
         if not disnan(low) and not disnan(high):
-            w[a.i0 + i] = D64_ZERO if astride else dmin(first, second)
-            w[a.i1 + i] = dmax(first, second)
+            w[unsafe_offset=a.i0 + i] = D64_ZERO if astride else dmin(first, second)
+            w[unsafe_offset=a.i1 + i] = dmax(first, second)
     elif CELL == DLC_BINOM_MODE:
         # floor((n + 1) p), n where p is 1: i0 the row of n (p the next one), i1 B, i2 the answer
-        var n = w[a.i0 + i]
-        var p = w[a.i0 + a.i1 + i]
-        w[a.i2 + i] = n if deq(p, D64_ONE) else dcanon(dfloor(dmul(dadd(n, D64_ONE), p)))
+        var n = w[unsafe_offset=a.i0 + i]
+        var p = w[unsafe_offset=a.i0 + a.i1 + i]
+        w[unsafe_offset=a.i2 + i] = n if deq(p, D64_ONE) else dcanon(dfloor(dmul(dadd(n, D64_ONE), p)))
     elif CELL == DLC_AT_SCALE:
         # the number whose standardized place is half of i4: i0 a shift, i1 a scale, i2 a row that is NaN outside the domain,
         # i3 the answer
         var z = dmul(D64_HALF, dfrom_int(a.i4))
-        w[a.i3 + i] = D64_NAN if disnan(w[a.i2 + i]) else dcanon(dadd(w[a.i0 + i], dmul(w[a.i1 + i], z)))
+        w[unsafe_offset=a.i3 + i] = D64_NAN if disnan(w[unsafe_offset=a.i2 + i]) else dcanon(dadd(w[unsafe_offset=a.i0 + i], dmul(w[unsafe_offset=a.i1 + i], z)))
     elif CELL == DLC_INSIDE:
         # i0 a row, NaN where i1 is: i2 the answer
-        w[a.i2 + i] = D64_NAN if disnan(w[a.i1 + i]) else w[a.i0 + i]
+        w[unsafe_offset=a.i2 + i] = D64_NAN if disnan(w[unsafe_offset=a.i1 + i]) else w[unsafe_offset=a.i0 + i]
     elif CELL == DLC_NO_MASS:
         # a continuous law's mass at a point: i0 its log density (NaN where it has none), i1 the answer, i2 1 for the logarithm
-        w[a.i1 + i] = D64_NAN if disnan(w[a.i0 + i]) else (D64_NEG_INF if a.i2 != 0 else D64_ZERO)
+        w[unsafe_offset=a.i1 + i] = D64_NAN if disnan(w[unsafe_offset=a.i0 + i]) else (D64_NEG_INF if a.i2 != 0 else D64_ZERO)
     else:
         _corner[CELL - DLC_CORNER](i, a, w)

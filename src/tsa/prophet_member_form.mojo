@@ -256,7 +256,7 @@ def _options(call: _CallP) -> Int:
 
 @always_inline
 def _option(call: _CallP, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=call[].params)[k]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _query(call: _CallP) -> Int:
@@ -336,32 +336,32 @@ def _convert_times(view: MemberMatrix, dtype: Int, item: Int, column_major: Bool
         if datetime:
             var ticks_at = _I64P(unsafe_from_address=out_ticks)
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                ticks_at[k] = _I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
+                ticks_at[unsafe_offset=k] = _I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
             return
         var dst = _F64P(unsafe_from_address=out_days)
         if dtype == MEMBER_F64:
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = _F64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
+                dst[unsafe_offset=k] = _F64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
         elif dtype == MEMBER_F32:
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = Float64(_F32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+                dst[unsafe_offset=k] = Float64(_F32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
         elif dtype == MEMBER_I32:
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = Float64(_I32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+                dst[unsafe_offset=k] = Float64(_I32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
         elif dtype == MEMBER_I64:
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = Float64(_I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+                dst[unsafe_offset=k] = Float64(_I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
         elif dtype == MEMBER_C128:
             # lane old-python-core r2 F9: the real part (the pair's first float64), numpy's complex -> float64 cast
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = _F64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
+                dst[unsafe_offset=k] = _F64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
         elif dtype == MEMBER_C64:
             # lane old-python-core r2 F9: the real part (the pair's first float32), widened as numpy's cast widens it
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = Float64(_F32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+                dst[unsafe_offset=k] = Float64(_F32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
         else:
             for k in range(lo, hi):  # native input marshaling: this task's time values
-                dst[k] = Float64(_U8P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+                dst[unsafe_offset=k] = Float64(_U8P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
 
     if tasks <= 1:
         _task(0)
@@ -951,15 +951,15 @@ def _new(call: _CallP) raises:
         raise Error("member ABI: a ProphetForecaster member takes " + String(_WORDS) + " parameters and its "
             + "changepoints")
     var w = _F64P(unsafe_from_address=call[].params)
-    if Int(w[0]) != FX_KIND_PROPHET:
+    if Int(w[unsafe_offset=0]) != FX_KIND_PROPHET:
         raise Error("member ABI: a ProphetForecaster member is FORECAST_X kind " + String(FX_KIND_PROPHET))
-    var tail = Int(w[_W_CP_COUNT]) if w[_W_CP_GIVEN] != 0.0 else 0
+    var tail = Int(w[unsafe_offset=_W_CP_COUNT]) if w[unsafe_offset=_W_CP_GIVEN] != 0.0 else 0
     if tail < 0 or call[].param_count != _WORDS + tail:
         raise Error("member ABI: a ProphetForecaster member takes " + String(_WORDS) + " parameters and its "
             + String(tail) + " changepoints")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)
-    if not (w[_W_CP_GIVEN] != 0.0):
+    if not (w[unsafe_offset=_W_CP_GIVEN] != 0.0):
         words[_W_CP_COUNT] = 0.0  # None: no changepoints (the count word holds the pack's none number)
     call[].state = _mint(words^)
 

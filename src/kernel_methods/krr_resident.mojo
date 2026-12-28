@@ -114,11 +114,11 @@ struct KernelRidgeResidentRegistry(Defaultable, Movable):
 comptime KRR_RESIDENT_REGISTRY = SharedSlot[KernelRidgeResidentRegistry, ( "MojolearnKernelRidgeResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKernelRidgeResidentFastV1" )]
 
 
-def _krr_registry() raises -> UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin]:
+def _krr_registry() raises -> Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]:
     return KRR_RESIDENT_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _krr_lock(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin]) raises:
+def _krr_lock(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -129,7 +129,7 @@ def _krr_lock(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin]) r
             return
 
 
-def _krr_unlock(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin]):
+def _krr_unlock(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
@@ -180,7 +180,7 @@ def kernel_ridge_resident_prepare(xfit_addr: Int, dual_addr: Int, n: Int, d: Int
         raise error^
 
 
-def _krr_locked_pop(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin],
+def _krr_locked_pop(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin],
                     handle: Int) raises -> ResidentKernelRidge:
     _krr_lock(state)
     try:
@@ -194,7 +194,7 @@ def _krr_locked_pop(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrig
         raise error^
 
 
-def _krr_query_take(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin],
+def _krr_query_take(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin],
                     handle: Int) raises -> Optional[QueryXBuffers]:
     """The handle's held query buffers for one predict (empty when it holds
     none or another predict has them)."""
@@ -209,7 +209,7 @@ def _krr_query_take(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrig
     return taken^
 
 
-def _krr_query_put(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin], ctx: DeviceContext,
+def _krr_query_put(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin], ctx: DeviceContext,
                    handle: Int, var qx: DeviceQueryX) raises:
     """Give a predict's held query buffers back to the handle (kept while
     the handle is live, its slot empty and the bytes fit `query_cap`);
@@ -252,7 +252,7 @@ def kernel_ridge_resident_release(handle: Int) raises:
     _ = released^
 
 
-def _krr_locked_view(state: UnsafePointer[KernelRidgeResidentRegistry, MutAnyOrigin],
+def _krr_locked_view(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin],
                      handle: Int) raises -> _KrrResidentView:
     _krr_lock(state)
     try:

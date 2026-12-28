@@ -1328,7 +1328,7 @@ def knn_order_sort_kernel(keys: _KKP, state: _KIP, pad_: Int32):
     if state.unsafe_load(i) != Int32(1):
         return
     var pad = Int(pad_)
-    var row = keys + i * pad
+    var row = keys.unsafe_offset(i * pad)
     var tid = Int(thread_idx.x)
     var size = 2
     while size <= pad:
@@ -1461,10 +1461,10 @@ def _knn_status_flagged(status_addr: Int, fold: Bool) -> Bool:
     if status_addr == 0:
         return False
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=status_addr)
-    if words[0] != 0:
+    if words[unsafe_offset=0] != 0:
         return True
     # A fold's third word (lane vdf-scope-cluster8): the metric's input refusal (Jensen-Shannon X < 0).
-    return fold and (words[1] != 0 or words[2] != 0)
+    return fold and (words[unsafe_offset=1] != 0 or words[unsafe_offset=2] != 0)
 
 
 def knn_put_status(status_addr: Int, word: Int32):
@@ -1633,8 +1633,8 @@ def _knn_search_on_device_index(
         var words = ctx.enqueue_create_host_buffer[DType.int32](2)
         ctx.enqueue_copy(dst_ptr=words.unsafe_ptr(), src_buf=fold_status)
         ctx.synchronize()
-        var finite_word = words.unsafe_ptr()[0]
-        var range_word = words.unsafe_ptr()[1]
+        var finite_word = words.unsafe_ptr()[unsafe_offset=0]
+        var range_word = words.unsafe_ptr()[unsafe_offset=1]
         _ = words^
         _ = fold_status^
         knn_put_status(status_addr, finite_word)

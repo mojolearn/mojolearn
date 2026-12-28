@@ -6,8 +6,8 @@ index 9a6fc20b98..63b056a327 100644
      var j = _gid()
      if j >= Int(ny) * Int(nx):
          return
--    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[3], s[2])
-+    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[2], s[3])  # SABOTAGE pde-gpu (lane nf-pde): dt / dx and dt / dy swapped
+-    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[unsafe_offset=3], s[unsafe_offset=2])
++    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[unsafe_offset=2], s[unsafe_offset=3])  # SABOTAGE pde-gpu (lane nf-pde): dt / dx and dt / dy swapped
  
  
  def pde_sw_scalar_kernel(s: PdePtr, adaptive: Int32, cfl: Float32, dmin: Float32, dx: Float32, dy: Float32):

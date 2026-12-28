@@ -175,10 +175,10 @@ def qn_link_from_device(
     if log_out:
         var d_log = ctx.enqueue_create_buffer[DType.uint64](n)
         rows_log_device_buffers(ctx, d_out, d_log, n)
-        ctx.enqueue_copy(dst_ptr=op.bitcast[UInt64](), src_buf=d_log)
+        ctx.enqueue_copy(dst_ptr=op.unsafe_bitcast[UInt64](), src_buf=d_log)
         ctx.synchronize()
         _ = d_log^
     else:
-        ctx.enqueue_copy(dst_ptr=op.bitcast[UInt64](), src_buf=d_out)
+        ctx.enqueue_copy(dst_ptr=op.unsafe_bitcast[UInt64](), src_buf=d_out)
         ctx.synchronize()
     _ = d_out^

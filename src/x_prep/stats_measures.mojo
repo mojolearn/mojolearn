@@ -168,14 +168,14 @@ def st_put64(f: FP, i: Int, v: Int):
     """A 64-bit integer (any sign) as two int words (low, high), through its unsigned bits (x_prep/stats_tests.mojo
     imports it back: one helper)."""
     var u = bitcast[DType.uint64](Int64(v))
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     w.unsafe_store(i, (u & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
     w.unsafe_store(i + 1, (u >> UInt64(32)).cast[DType.uint32]())
 
 
 @always_inline
 def st_get64(f: FP, i: Int) -> Int:
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var u = (UInt64(w.unsafe_load(i + 1)) << UInt64(32)) | UInt64(w.unsafe_load(i))
     return Int(bitcast[DType.int64](u))
 

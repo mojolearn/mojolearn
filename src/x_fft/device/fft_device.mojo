@@ -64,7 +64,7 @@ comptime _SHT_STORE = SharedSlot[FittedResidentStore, (
     else "MojolearnXFftShtResidentFastV1")]
 
 
-def x_fft_sht_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrigin]:
+def x_fft_sht_store() raises -> Pointer[FittedResidentStore, MutAnyOrigin]:
     return _SHT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -492,7 +492,7 @@ comptime _DEVICE_TABLES = SharedSlot[
                       else "MojolearnXFftDeviceTablesFastV1"), 1]
 
 
-def _dev_lock(store: UnsafePointer[FftDeviceTables, MutUntrackedOrigin]):
+def _dev_lock(store: Pointer[FftDeviceTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the store's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -503,7 +503,7 @@ def _dev_lock(store: UnsafePointer[FftDeviceTables, MutUntrackedOrigin]):
             return
 
 
-def _dev_unlock(store: UnsafePointer[FftDeviceTables, MutUntrackedOrigin]):
+def _dev_unlock(store: Pointer[FftDeviceTables, MutUntrackedOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

@@ -144,9 +144,9 @@ def _add_model_value_body(
         1, Scalar[DType.float32], address_space = AddressSpace.SHARED
     ]()
     if thread_idx.x == 0:
-        shared_scaled[0] = rescaled_leaf(raw, learning_rate)
+        shared_scaled[unsafe_offset=0] = rescaled_leaf(raw, learning_rate)
     barrier()
-    var scaled = shared_scaled[0]
+    var scaled = shared_scaled[unsafe_offset=0]
     while i < size:
         var row = plane + Int(row_index.unsafe_load(offset + i))
         cursor.unsafe_store(row, cursor.unsafe_load(row) + scaled)

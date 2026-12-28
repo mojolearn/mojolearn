@@ -34,7 +34,7 @@ def log_words64(address: Int, count: Int):
 
     def task(t: Int) {imm words, imm chunk, imm count}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (one host task's words)
-            words[i] = identical_log64(words[i])
+            words[unsafe_offset=i] = identical_log64(words[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -49,7 +49,7 @@ def log_words32(address: Int, count: Int):
 
     def task(t: Int) {imm words, imm chunk, imm count}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (one host task's words)
-            words[i] = identical_log(words[i])
+            words[unsafe_offset=i] = identical_log(words[unsafe_offset=i])
 
     host_parallelize(task, tasks)
 
@@ -64,6 +64,6 @@ def log_words32_wide(address: Int, count: Int):
 
     def task(t: Int) {imm words, imm chunk, imm count}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (one host task's words)
-            words[i] = Float32(identical_log64(Float64(words[i])))
+            words[unsafe_offset=i] = Float32(identical_log64(Float64(words[unsafe_offset=i])))
 
     host_parallelize(task, tasks)

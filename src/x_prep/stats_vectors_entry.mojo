@@ -105,15 +105,15 @@ comptime _MAX_TRIALS = 1073741824.0
 
 
 def _seed(q: FnIntPtr, who: String) raises -> UInt64:
-    if q[_Q_SEED_GIVEN] == 0:
+    if q[unsafe_offset=_Q_SEED_GIVEN] == 0:
         return seed_of_none(SEED_NONE_SAMPLER, who)
-    return UInt64(q[_Q_SEED])
+    return UInt64(q[unsafe_offset=_Q_SEED])
 
 
 def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
     """The shape of the draws before a draw's own axes: size's (no axis for None)."""
     var shape = List[Int]()
-    var given = fn_numbers(a[_A_SIZE], q[_Q_SIZE_COUNT])
+    var given = fn_numbers(a[unsafe_offset=_A_SIZE], q[unsafe_offset=_Q_SIZE_COUNT])
     for i in range(len(given)):  # small-loop(the size's axes)
         if not (given[i] >= 0.0) or Float64(Int(given[i])) != given[i]:
             raise Error("ValueError: size must be made of non-negative integers")
@@ -228,21 +228,21 @@ def _normal_by_parts(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, var par
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[2]]
+    var owners: List[Int] = [a[unsafe_offset=2]]
     parts.put(prog, 0)
     var mean: Int
     if ma.given() and ma.count() == n:
-        owners.append(a[1])
+        owners.append(a[unsafe_offset=1])
         mean = enc_input(prog, 2 * n, len(owners) - 1)
     else:
         var one = D64_ZERO
         if ma.given():
-            one = dw(fn_numbers(a[1], 1)[0])
+            one = dw(fn_numbers(a[unsafe_offset=1], 1)[0])
         var all = List[D64](length=n, fill=one)
         mean = _words(prog, all)
     var x = 0
     if method <= _CDF:
-        owners.append(a[0])
+        owners.append(a[unsafe_offset=0])
         x = enc_input(prog, 2 * points * n, len(owners) - 1)
     var none: List[D64] = [D64_ZERO]
     var dfw = _words(prog, none)
@@ -271,8 +271,8 @@ def _normal_by_parts(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, var par
         if parts.singular():
             own = prog.work(n)
             prep_program_stage(prog.program, SH_OWN, n, part.at, n, cov, 2, own)
-        var most = q[_Q_MAXPTS] if q[_Q_MAXPTS] != 0 else 1000000 * n
-        var close: List[D64] = [dw(f[1]), dw(f[2])]
+        var most = q[unsafe_offset=_Q_MAXPTS] if q[unsafe_offset=_Q_MAXPTS] != 0 else 1000000 * n
+        var close: List[D64] = [dw(f[unsafe_offset=1]), dw(f[unsafe_offset=2])]
         _cube(prog, a, q, owners, who, x, mean, part.at, parts.singular(), own, n, points, dfw, most, close, o)
     else:
         o = prog.alloc(words)
@@ -300,7 +300,7 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         return
     var df = 0.0
     if d == 1:
-        df = f[0]
+        df = f[unsafe_offset=0]
         if df != df:
             raise Error("ValueError: 'df' is 'nan' but must be greater than zero or 'np.inf'.")
         if df <= 0.0:
@@ -324,7 +324,7 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         raise Error("ValueError: Dimension mismatch: array 'cov' has " + String(ca.dims[0]) + " rows, but '"
                     + ("loc" if d == 1 else "mean") + "' is a vector of length " + String(n) + ".")
     # (SciPy draws from, and takes the entropy and the t distribution's log density of, a singular matrix too)
-    var singular = q[_Q_SINGULAR] != 0
+    var singular = q[unsafe_offset=_Q_SINGULAR] != 0
     var tolerant = method == _RVS or method == _ENTROPY or (d == 1 and method == _LOGPDF)
     if n < 1 or n > _MAX_DIM or (singular and method != _CDF and n > _MAX_SINGULAR) or (method == _CDF and n > _MAX_CUBE):
         raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
@@ -365,22 +365,22 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, df
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
     var cov: Int
-    if a[2] != 0:
-        owners.append(a[2])
+    if a[unsafe_offset=2] != 0:
+        owners.append(a[unsafe_offset=2])
         cov = enc_input(prog, 2 * (1 if form == 0 else (n if form == 1 else n * n)), 0)
     else:
         var unit: List[D64] = [D64_ONE]
         cov = _words(prog, unit)
     var mean: Int
-    if a[1] != 0:
-        owners.append(a[1])
+    if a[unsafe_offset=1] != 0:
+        owners.append(a[unsafe_offset=1])
         mean = enc_input(prog, 2 * n, len(owners) - 1)
     else:
         var none = List[D64](length=n, fill=D64_ZERO)
         mean = _words(prog, none)
     var x = 0
     if method <= _CDF:
-        owners.append(a[0])
+        owners.append(a[unsafe_offset=0])
         x = enc_input(prog, 2 * points * n, len(owners) - 1)
     var part = _factored(prog, cov, form, n, singular and method != _CDF, singular)
     var one: List[D64] = [dw(df)]
@@ -406,10 +406,10 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, df
             own = prog.work(n)
             prep_program_stage(prog.program, SH_OWN, n, part.at, n, cov, form, own)
         # (multivariate_t takes no tolerances: it stops at the points it is given, 65,536 for none)
-        var most = q[_Q_MAXPTS]
+        var most = q[unsafe_offset=_Q_MAXPTS]
         var close: List[D64] = [D64_ZERO, D64_ZERO]
         if d == 0:
-            close = [dw(f[1]), dw(f[2])]
+            close = [dw(f[unsafe_offset=1]), dw(f[unsafe_offset=2])]
         if most == 0:
             most = 1000000 * n if d == 0 else 65536
         _cube(prog, a, q, owners, who, x, mean, part.at, singular, own, n, points, dfw, most, close, o)
@@ -452,7 +452,7 @@ def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int],
         else:
             raise Error("ValueError: " + who + ".cdf: lower_limit must be one corner of " + String(n)
                         + " numbers or one a point")
-        owners.append(a[_A_LOWER])
+        owners.append(a[unsafe_offset=_A_LOWER])
         lower = enc_input(prog, 2 * la.count(), len(owners) - 1)
     cube_stages(prog, x, mean, factor, singular, own, n, points, dfw, most, close, dst, sides, lower, _seed(q, who + ".cdf"))
 
@@ -501,7 +501,7 @@ def _parameters(d: Int, a: FnIntPtr, pa: FnArray, n: Float64, mut good: Bool) ra
     var k = pa.count()
     if k < (2 if d == _DIRICHLET else 1) or k > _MAX_COMPONENTS:
         raise Error("ValueError: " + who + ": the vector of parameters has " + String(k) + " components")
-    var given = fn_numbers(a[1], k)
+    var given = fn_numbers(a[unsafe_offset=1], k)
     var words = List[D64](capacity=k)
     var total = 0.0
     var narrow = True
@@ -624,7 +624,7 @@ def _discrete(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var planes = List[Int]()
     var sums = List[Int]()
     if method <= _LOGPDF:
-        owners.append(a[0])
+        owners.append(a[unsafe_offset=0])
         var x = enc_input(prog, 2 * xa.count(), 0)
         if d == _DIRICHLET:
             planes = [1, 2, 0, 3]
@@ -734,7 +734,7 @@ def _discrete_many(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, pa: FnArray, n
         points = _leading(xa.dims)
         shapes.append(points.copy())
     var shape = _broadcast(shapes)
-    if method == _RVS and q[_Q_SIZE_COUNT] != 0:
+    if method == _RVS and q[unsafe_offset=_Q_SIZE_COUNT] != 0:
         var given = _draw_shape(a, q)
         var fits = len(shape) <= len(given)
         for u in range(min(len(shape), len(given))):  # small-loop(the axes)
@@ -832,7 +832,7 @@ def _fisher(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
     if len(ma.dims) > 1:
         raise Error("ValueError: 'mu' must have one-dimensional shape.")
     var n = ma.count()
-    var mu = fn_numbers(a[1], n)
+    var mu = fn_numbers(a[unsafe_offset=1], n)
     var square = D64_ZERO
     for i in range(n):  # driver-loop: over the coordinates (the distribution's parameters)
         square = dadd(square, dmul(dw(mu[i]), dw(mu[i])))
@@ -842,7 +842,7 @@ def _fisher(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
         raise Error("ValueError: 'mu' must have at least two entries.")
     if n > _MAX_COMPONENTS:
         raise Error("ValueError: vonmises_fisher: 'mu' may have at most " + String(_MAX_COMPONENTS) + " entries")
-    var kappa = f[0]
+    var kappa = f[unsafe_offset=0]
     if not (kappa >= 0.0) or kappa > 1.7976931348623157e308:
         raise Error("ValueError: 'kappa' must be a positive scalar.")
     if kappa == 0.0:
@@ -868,7 +868,7 @@ def _fisher(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[1]]
+    var owners: List[Int] = [a[unsafe_offset=1]]
     var center = enc_input(prog, 2 * n, 0)
     var numbers: List[D64] = [dw(kappa)]
     var kappaw = _words(prog, numbers)
@@ -890,7 +890,7 @@ def _fisher(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
         prep_program_stage(prog.program, SH_FISHER_NORM, 1, kappaw, n, norm)
         o = norm + 2
         if method <= _LOGPDF:
-            owners.append(a[0])
+            owners.append(a[unsafe_offset=0])
             var x = enc_input(prog, 2 * points * n, 1)
             var flags = prog.work(points)
             prep_program_stage(prog.program, SH_FISHER_UNIT, points, x, n, flags, 0, 0)
@@ -920,7 +920,7 @@ def _fisher_fit(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if rows < 1 or n < 2:
         raise Error("ValueError: vonmises_fisher.fit: 'x' must hold at least one vector of at least two entries")
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, 2 * rows * n, 0)
     var flags = prog.work(rows)
     var units = prog.work(2 * rows * n)
@@ -961,7 +961,7 @@ def _fisher_fit(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 def _direction(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.uniform_direction.rvs: `dim` normal draws of the stream over their length, a point of the unit sphere (Marsaglia
     1972), a draw an index past size's axes."""
-    var dim = f[0]
+    var dim = f[unsafe_offset=0]
     if not (dim >= 1.0) or not _whole(dim):
         raise Error("ValueError: Dimension of vector must be specified, and must be an integer greater than 0.")
     if dim > Float64(_MAX_COMPONENTS):

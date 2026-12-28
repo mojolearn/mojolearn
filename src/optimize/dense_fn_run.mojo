@@ -34,7 +34,7 @@ def dense_run[DEVICE: Bool](call: SearchCall) raises:
         raise Error("ValueError: Numbers of time stamps and interpolants don't match.")
     var steps = kept[0]
     var width = kept[1]
-    var ts = f5_lent[DType.float64](call.a[1], steps + 1)
+    var ts = f5_lent[DType.float64](call.a[unsafe_offset=1], steps + 1)
     var up = True
     var down = True
     for k in range(1, steps + 1):  # admission: the times' order
@@ -49,9 +49,9 @@ def dense_run[DEVICE: Bool](call: SearchCall) raises:
     var most = Float32(0)
     if width > DS_HEAD:
         if rows_there:
-            most = words_home(call.a[2], DS_HEAD)[DS_MOST]  # (the first row's head alone: the order it decides by)
+            most = words_home(call.a[unsafe_offset=2], DS_HEAD)[DS_MOST]  # (the first row's head alone: the order it decides by)
         else:
-            a = f5_lent[DType.float32](call.a[2], steps * width)
+            a = f5_lent[DType.float32](call.a[unsafe_offset=2], steps * width)
             most = a[DS_MOST]
     var rows = Int(most) if most >= Float32(1) and most <= Float32(12) else 0
     var n = (width - DS_HEAD) // (1 + rows)
@@ -62,10 +62,10 @@ def dense_run[DEVICE: Bool](call: SearchCall) raises:
     var times = List[Float32]()  # behind interpolants on the device: the host's times, which go up behind them
     if times_there:
         comptime if DEVICE:
-            if (lent_marks[DType.uint64](_opt_ctx(), call.a[0], m) & LENT_NAN) != 0:
+            if (lent_marks[DType.uint64](_opt_ctx(), call.a[unsafe_offset=0], m) & LENT_NAN) != 0:
                 raise Error("ValueError: " + where + ": a time is not a number")
     else:
-        var asked = f5_lent[DType.float64](call.a[0], m)
+        var asked = f5_lent[DType.float64](call.a[unsafe_offset=0], m)
         if rows_there:
             _since(asked, ts[0], forward, where, times)
         else:
@@ -112,10 +112,10 @@ def _place_there[DEVICE: Bool](mut run: SearchRun[DEVICE], call: SearchCall, at:
     word `at` on the times: lent ones by one launch, the host's by an upload."""
     comptime if DEVICE:
         if call.lent(2):
-            run.a.lend(0, call.a[2], at)
+            run.a.lend(0, call.a[unsafe_offset=2], at)
         if call.lent(0):
             var part = run.a.held[0].create_sub_buffer[DType.float32](at, m)
-            ivp_times_launch(run.ctx[0], call.a[0], part, start, down, m)
+            ivp_times_launch(run.ctx[0], call.a[unsafe_offset=0], part, start, down, m)
             _ = part^  # a view of the run's words
         else:
             run.a.put(at, times)

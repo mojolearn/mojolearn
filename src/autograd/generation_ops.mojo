@@ -99,12 +99,12 @@ def generation_op_name(code: Int) -> StaticString:
 
 @always_inline
 def _w(p: FP, i: Int) -> Int32:
-    return bitcast[DType.int32](p[i])
+    return bitcast[DType.int32](p[unsafe_offset=i])
 
 
 @always_inline
 def _put(p: FP, i: Int, v: Int32):
-    p[i] = bitcast[DType.float32](v)
+    p[unsafe_offset=i] = bitcast[DType.float32](v)
 
 
 @always_inline
@@ -225,15 +225,15 @@ def _lm_status_kernel(rows: FP, ids: FP, batch_in: Int32):
         if _w(rows, 2 * batch + r) >= 0:
             first_bad = min(first_bad, Int32(r))
         r += _TPB
-    first[tid] = first_bad
+    first[unsafe_offset=tid] = first_bad
     barrier()
     var width = _TPB // 2
     while width > 0:
         if tid < width:
-            first[tid] = min(first[tid], first[tid + width])
+            first[unsafe_offset=tid] = min(first[unsafe_offset=tid], first[unsafe_offset=tid + width])
         barrier()
         width //= 2
-    var stop = Int(first[0])
+    var stop = Int(first[unsafe_offset=0])
     var active = Int32(0)
     r = tid
     while r < batch:
@@ -246,24 +246,24 @@ def _lm_status_kernel(rows: FP, ids: FP, batch_in: Int32):
         if _w(rows, r) == 0:
             active = 1
         r += _TPB
-    pending[tid] = active
+    pending[unsafe_offset=tid] = active
     barrier()
     width = _TPB // 2
     while width > 0:
         if tid < width:
-            pending[tid] = max(pending[tid], pending[tid + width])
+            pending[unsafe_offset=tid] = max(pending[unsafe_offset=tid], pending[unsafe_offset=tid + width])
         barrier()
         width //= 2
     if tid == 0:
-        var failed = first[0] != _NONE
-        _put(rows, 3 * batch, Int32(0) if failed else pending[0])
+        var failed = first[unsafe_offset=0] != _NONE
+        _put(rows, 3 * batch, Int32(0) if failed else pending[unsafe_offset=0])
         _put(rows, 3 * batch + 1, _w(rows, 2 * batch + stop) if failed else Int32(-1))
         _put(rows, 3 * batch + 2, _w(rows, 3 * batch + 2) + 1)
 
 
 def _lm_alive_kernel(rows: FP, dst: FP, batch_in: Int32):
     if Int(thread_idx.x) == 0:
-        dst[0] = Float32(1.0) if _w(rows, 3 * Int(batch_in)) != 0 else Float32(0.0)
+        dst[unsafe_offset=0] = Float32(1.0) if _w(rows, 3 * Int(batch_in)) != 0 else Float32(0.0)
 
 
 def generation_op_check(code: Int, n_tensors: Int, ints: List[Int], fs: List[Float32]) raises:

@@ -98,7 +98,7 @@ def _first_pointer_error(pointers: ConnectivityStorage, outer: Int, count: Int) 
             var start = pointers.index(major)
             var end = pointers.index(major + 1)
             if end < start or end > count:
-                fp[unit] = major
+                fp[unsafe_offset=unit] = major
                 return
     host_parallelize(task, units)
     var first = outer
@@ -166,7 +166,7 @@ def connectivity_compressed(data: ConnectivityStorage, indices: ConnectivityStor
                     major += 1
                 minor = indices.index(entry)
                 if minor < 0 or minor >= inner:
-                    fp[unit] = 1
+                    fp[unsafe_offset=unit] = 1
                     return
                 active_entry = entry
             var r = (at % block_words) // bc
@@ -176,9 +176,9 @@ def connectivity_compressed(data: ConnectivityStorage, indices: ConnectivityStor
             var offset = entry * data.stride0
             if blocked:
                 offset += r * data.stride1 + c * data.stride2
-            dst[at] = Float32(row)
-            dst[edges + at] = Float32(col)
-            dst[2 * edges + at] = data.value(offset)
+            dst[unsafe_offset=at] = Float32(row)
+            dst[unsafe_offset=edges + at] = Float32(col)
+            dst[unsafe_offset=2 * edges + at] = data.value(offset)
     host_parallelize(task, units)
     for unit in range(units):  # driver-loop: one index refusal flag per host task
         if failures[unit]:
@@ -206,11 +206,11 @@ def connectivity_coo(rows: ConnectivityStorage, cols: ConnectivityStorage,
             var row = rows.index(at)
             var col = cols.index(at)
             if row < 0 or col < 0 or row >= n or col >= n:
-                fp[unit] = 1
+                fp[unsafe_offset=unit] = 1
                 return
-            dst[at] = Float32(row)
-            dst[count + at] = Float32(col)
-            dst[2 * count + at] = data.value(at * data.stride0)
+            dst[unsafe_offset=at] = Float32(row)
+            dst[unsafe_offset=count + at] = Float32(col)
+            dst[unsafe_offset=2 * count + at] = data.value(at * data.stride0)
     host_parallelize(task, units)
     for unit in range(units):  # driver-loop: one refusal flag per host task
         if failures[unit]:
@@ -326,21 +326,21 @@ def connectivity_descriptor(descriptor: Int, n: Int) raises -> HierarchyConnecti
         raise Error("TypeError: mojolearn core C API: a sparse connectivity is one mojolearn_sparse descriptor (NULL "
             + "given)")
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=descriptor)
-    var layout = Int(w[0])
-    var nnz = Int(w[3])
-    var data = Int(w[4])
-    var data_dtype = Int(w[5]) & 255
-    var indices = Int(w[6])
-    var index_dtype = Int(w[7]) & 255
-    var pointers = Int(w[8])
-    var pointer_dtype = Int(w[9]) & 255
-    var flags = Int(w[10])
-    if Int(w[1]) != n or Int(w[2]) != n:
+    var layout = Int(w[unsafe_offset=0])
+    var nnz = Int(w[unsafe_offset=3])
+    var data = Int(w[unsafe_offset=4])
+    var data_dtype = Int(w[unsafe_offset=5]) & 255
+    var indices = Int(w[unsafe_offset=6])
+    var index_dtype = Int(w[unsafe_offset=7]) & 255
+    var pointers = Int(w[unsafe_offset=8])
+    var pointer_dtype = Int(w[unsafe_offset=9]) & 255
+    var flags = Int(w[unsafe_offset=10])
+    if Int(w[unsafe_offset=1]) != n or Int(w[unsafe_offset=2]) != n:
         raise Error("Wrong shape for connectivity matrix when X has " + String(n) + " samples")
     if layout != 1 and layout != 2 and layout != 3:
         raise Error("ValueError: mojolearn core C API: a sparse connectivity's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 "
             + "or _COO 3 (" + String(layout) + " given)")
-    if (flags & ~(2 | SPARSE_COUNTED)) != 0 or Int(w[11]) != 0:
+    if (flags & ~(2 | SPARSE_COUNTED)) != 0 or Int(w[unsafe_offset=11]) != 0:
         raise Error("ValueError: mojolearn core C API: AgglomerativeClustering reads a zero-based sparse connectivity "
             + "(MOJOLEARN_SPARSE_ONE_BASED is not taken; flags 2 and 8 and a reserved 0 only)")
     # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' counts against the shape and nnz, before

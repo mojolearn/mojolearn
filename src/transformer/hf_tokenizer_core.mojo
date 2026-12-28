@@ -1164,17 +1164,17 @@ def hf_tok_encode_batch(t: HfTokenizer, texts: List[List[UInt8]], is_text: Bool,
         var text_bytes = 0
         for k in range(n):  # small-loop(the batch's texts: their bytes)
             text_bytes += len(texts[k])
-        var t_at = UnsafePointer(to=t)
-        var texts_at = UnsafePointer(to=texts)
+        var t_at = Pointer(to=t)
+        var texts_at = Pointer(to=texts)
         var per_at = Int(per.unsafe_ptr())
         var errors_at = Int(errors.unsafe_ptr())
 
         def _one(k: Int) {imm t_at, imm texts_at, imm per_at, imm errors_at, imm is_text, imm add_special, imm allow}:
             try:
-                var mine = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=per_at) + k
+                var mine = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=per_at).unsafe_offset(k)
                 mine[] = hf_tok_encode(t_at[], texts_at[][k], is_text, add_special, allow)
             except error:
-                var bad = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + k
+                var bad = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at).unsafe_offset(k)
                 bad[] = String(error)
 
         host_parallelize(_one, n, 512 * n + 64 * text_bytes)  # a byte: its cut, its table reads and its share of the merges
@@ -1226,19 +1226,19 @@ def hf_tok_decode_batch(t: HfTokenizer, ids: List[Int], lengths: List[Int], erro
             except error:
                 raise Error(_at_item(String(error), "sequence", k))
     else:
-        var t_at = UnsafePointer(to=t)
-        var ids_at = UnsafePointer(to=ids)
+        var t_at = Pointer(to=t)
+        var ids_at = Pointer(to=ids)
         var starts_at = starts.unsafe_ptr()
         var per_at = Int(per.unsafe_ptr())
         var bad_at = Int(bad.unsafe_ptr())
-        var errors_at = UnsafePointer(to=errors)
+        var errors_at = Pointer(to=errors)
 
         def _one(k: Int) {imm t_at, imm ids_at, imm starts_at, imm per_at, imm bad_at, imm errors_at}:
             try:
-                var mine = MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=per_at) + k
-                mine[] = hf_tok_decode(t_at[], _ids_slice(ids_at[], starts_at[k], starts_at[k + 1]), errors_at[])
+                var mine = MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=per_at).unsafe_offset(k)
+                mine[] = hf_tok_decode(t_at[], _ids_slice(ids_at[], starts_at[unsafe_offset=k], starts_at[unsafe_offset=k + 1]), errors_at[])
             except error:
-                var slot = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=bad_at) + k
+                var slot = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=bad_at).unsafe_offset(k)
                 slot[] = String(error)
 
         host_parallelize(_one, n, 512 * n + 64 * len(ids))  # an id: its table read and its few bytes

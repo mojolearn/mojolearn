@@ -69,7 +69,7 @@ def archive_float_text(bits: UInt64, width: Int, print_mode: Int) raises -> Stri
     if print_mode <= 113:
         # NumPy's half legacy path delegates to float formatting (six digits),
         # while binary64 uses DOUBLEPREC_STR=12; HALFPREC_STR is not that path.
-        var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_slice().unsafe_ptr(), c_int(6 if half else 12), value)
+        var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_span().ptr(), c_int(6 if half else 12), value)
         if used < 0 or used >= 64:
             raise Error("native archive scalar formatting failed")
         var result = unsafe_string_from_utf8_cstr(buffer.unsafe_ptr())
@@ -78,7 +78,7 @@ def archive_float_text(bits: UInt64, width: Int, print_mode: Int) raises -> Stri
         _ = locale^
         return result
     for precision in range(1, significant + 1):
-        var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_slice().unsafe_ptr(), c_int(precision), value)
+        var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), general.as_c_string_span().ptr(), c_int(precision), value)
         if used < 0 or used >= 64:
             raise Error("native archive scalar formatting failed")
         # Public strtod preserves subnormal round trips (errno may be ERANGE
@@ -93,7 +93,7 @@ def archive_float_text(bits: UInt64, width: Int, print_mode: Int) raises -> Stri
     var maximum_fixed = Float64(1e3) if half and print_mode > 202 else Float64(1e16)
     var scientific = abs(value) < Float64(1e-4) or abs(value) >= maximum_fixed
     var exponent_format = String("%.*e")
-    var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), exponent_format.as_c_string_slice().unsafe_ptr(), c_int(significant - 1), value)
+    var used = external_call["snprintf", c_int, num_fixed_args=3](buffer.unsafe_ptr(), c_size_t(64), exponent_format.as_c_string_span().ptr(), c_int(significant - 1), value)
     if used < 0 or used >= 64:
         raise Error("native archive scalar formatting failed")
     var exponential = unsafe_string_from_utf8_cstr(buffer.unsafe_ptr())

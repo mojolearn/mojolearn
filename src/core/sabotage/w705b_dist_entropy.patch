@@ -21,4 +21,4 @@ diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
 +                r = _std_entropy[DIST](s1, s2)  # SABOTAGE w705b-dist-entropy: log(scale) dropped
              elif KIND == DK_EXPECT:
                  r = _expect[DIST](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, loc, scale,
-                                   plan[TP_FLAG] != 0)
+                                   plan[unsafe_offset=TP_FLAG] != 0)

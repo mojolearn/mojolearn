@@ -61,8 +61,8 @@ def _l2_cost(s1: DP, s2: DP, d: Int, t: Int, e: Int) -> D64:
     var c = D64_ZERO
     var len_f = dfrom_int(e - t)
     for j in range(d):  # small-loop(the dimensions, ascending)
-        var a = dsub(s1[e * d + j], s1[t * d + j])
-        c = dadd(c, dsub(dsub(s2[e * d + j], s2[t * d + j]), ddiv(dmul(a, a), len_f)))
+        var a = dsub(s1[unsafe_offset=e * d + j], s1[unsafe_offset=t * d + j])
+        c = dadd(c, dsub(dsub(s2[unsafe_offset=e * d + j], s2[unsafe_offset=t * d + j]), ddiv(dmul(a, a), len_f)))
     return c
 
 
@@ -72,26 +72,26 @@ def pelt_body(x: DP, n: Int, d: Int, min_size: Int, jump: Int, pen: D64, dst: IP
     [count, breakpoints (ascending, the last n)] as Int64 words at `dst` (n + 1 words), or count
     PELT_NO_SEGMENTATION. `iw` (pelt_int_words) and `fw` (pelt_d64_words) are this series' workspace."""
     var known = iw
-    var back = iw + (n + 2)
-    var adm = iw + 2 * (n + 2)
-    var cand = iw + 3 * (n + 2)
+    var back = iw.unsafe_offset(n + 2)
+    var adm = iw.unsafe_offset(2 * (n + 2))
+    var cand = iw.unsafe_offset(3 * (n + 2))
     var s1 = fw
-    var s2 = fw + (n + 1) * d
-    var total = fw + 2 * (n + 1) * d
-    var vals = fw + 2 * (n + 1) * d + (n + 1)
+    var s2 = fw.unsafe_offset((n + 1) * d)
+    var total = fw.unsafe_offset(2 * (n + 1) * d)
+    var vals = fw.unsafe_offset(2 * (n + 1) * d).unsafe_offset(n + 1)
     for j in range(d):  # small-loop(the dimensions)
-        s1[j] = D64_ZERO
-        s2[j] = D64_ZERO
+        s1[unsafe_offset=j] = D64_ZERO
+        s2[unsafe_offset=j] = D64_ZERO
     for i in range(n):  # the prefix sums, ascending (sequential by nature)
         for j in range(d):  # small-loop(the dimensions)
-            var v = x[i * d + j]
-            s1[(i + 1) * d + j] = dadd(s1[i * d + j], v)
-            s2[(i + 1) * d + j] = dadd(s2[i * d + j], dmul(v, v))
+            var v = x[unsafe_offset=i * d + j]
+            s1[unsafe_offset=(i + 1) * d + j] = dadd(s1[unsafe_offset=i * d + j], v)
+            s2[unsafe_offset=(i + 1) * d + j] = dadd(s2[unsafe_offset=i * d + j], dmul(v, v))
     for i in range(n + 1):  # the per-end words start empty
-        total[i] = D64_ZERO
-        known[i] = Int64(0)
-        back[i] = Int64(0)
-    known[0] = Int64(1)
+        total[unsafe_offset=i] = D64_ZERO
+        known[unsafe_offset=i] = Int64(0)
+        back[unsafe_offset=i] = Int64(0)
+    known[unsafe_offset=0] = Int64(1)
     var na = 0
     # the candidate ends: multiples of jump that are >= min_size, then n (ruptures' `ind`)
     var k = 0
@@ -107,47 +107,47 @@ def pelt_body(x: DP, n: Int, d: Int, min_size: Int, jump: Int, pen: D64, dst: IP
         else:
             bkp = n
             last = True
-        adm[na] = Int64(((bkp - min_size) // jump) * jump)
+        adm[unsafe_offset=na] = Int64(((bkp - min_size) // jump) * jump)
         na += 1
         var best = -1
         var best_v = D64_ZERO
         var nc = 0
         for ai in range(na):  # the admissible starts, in order
-            var t = Int(adm[ai])
-            if t < 0 or t > bkp - min_size or known[t] == Int64(0):
+            var t = Int(adm[unsafe_offset=ai])
+            if t < 0 or t > bkp - min_size or known[unsafe_offset=t] == Int64(0):
                 continue
-            var v = dadd(total[t], dadd(_l2_cost(s1, s2, d, t, bkp), pen))
-            cand[nc] = Int64(t)
-            vals[nc] = v
+            var v = dadd(total[unsafe_offset=t], dadd(_l2_cost(s1, s2, d, t, bkp), pen))
+            cand[unsafe_offset=nc] = Int64(t)
+            vals[unsafe_offset=nc] = v
             nc += 1
             if best < 0 or dlt(v, best_v):  # STRICTLY smaller: a tie keeps the earliest candidate
                 best = t
                 best_v = v
         if best < 0:
             continue
-        total[bkp] = best_v
-        known[bkp] = Int64(1)
-        back[bkp] = Int64(best)
+        total[unsafe_offset=bkp] = best_v
+        known[unsafe_offset=bkp] = Int64(1)
+        back[unsafe_offset=bkp] = Int64(best)
         na = 0
         var limit = dadd(best_v, pen)
         for ci in range(nc):  # the pruning, in order
-            if dle(vals[ci], limit):
-                adm[na] = cand[ci]
+            if dle(vals[unsafe_offset=ci], limit):
+                adm[unsafe_offset=na] = cand[unsafe_offset=ci]
                 na += 1
-    if known[n] == Int64(0):
-        dst[0] = Int64(PELT_NO_SEGMENTATION)
+    if known[unsafe_offset=n] == Int64(0):
+        dst[unsafe_offset=0] = Int64(PELT_NO_SEGMENTATION)
         return
     var count = 0
     var at = n
     while at > 0:  # back along the optimal partition: its length
         count += 1
-        at = Int(back[at])
-    dst[0] = Int64(count)
+        at = Int(back[unsafe_offset=at])
+    dst[unsafe_offset=0] = Int64(count)
     at = n
     var i = count
     while i > 0:  # the breakpoints, written ascending
-        dst[i] = Int64(at)
-        at = Int(back[at])
+        dst[unsafe_offset=i] = Int64(at)
+        at = Int(back[unsafe_offset=at])
         i -= 1
 
 
@@ -169,7 +169,7 @@ def pelt_run(x_addr: Int, n: Int, d: Int, min_size: Int, jump: Int, pen: Float64
 def pelt_check(out_addr: Int) raises:
     """The refusal of a series with no segmentation (the count word), for either column."""
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_addr)
-    if dst[0] == Int64(PELT_NO_SEGMENTATION):
+    if dst[unsafe_offset=0] == Int64(PELT_NO_SEGMENTATION):
         raise Error("ValueError: mojolearn.signal.Pelt: no segmentation satisfies min_size and jump")
 
 
@@ -191,75 +191,75 @@ def bocpd_body(x: DP, n: Int, lam: D64, alpha: D64, beta: D64, kappa: D64, mu: D
     by its sum. `fw` (bocpd_d64_words) is this series' workspace."""
     var big = n + 1
     var dd = fw
-    var pred = fw + big
-    var mus = fw + 2 * big
-    var kappas = fw + 3 * big
-    var alphas = fw + 4 * big
-    var betas = fw + 5 * big
-    var nm = fw + 6 * big
-    var nk = fw + 7 * big
-    var na = fw + 8 * big
-    var nb = fw + 9 * big
+    var pred = fw.unsafe_offset(big)
+    var mus = fw.unsafe_offset(2 * big)
+    var kappas = fw.unsafe_offset(3 * big)
+    var alphas = fw.unsafe_offset(4 * big)
+    var betas = fw.unsafe_offset(5 * big)
+    var nm = fw.unsafe_offset(6 * big)
+    var nk = fw.unsafe_offset(7 * big)
+    var na = fw.unsafe_offset(8 * big)
+    var nb = fw.unsafe_offset(9 * big)
     for i in range(big * big):  # the matrix starts at zero (R[0, 0] = 1 below)
-        rr[i] = D64_ZERO
-    rr[0] = D64_ONE
+        rr[unsafe_offset=i] = D64_ZERO
+    rr[unsafe_offset=0] = D64_ONE
     var h = ddiv(D64_ONE, lam)
     var one_h = dsub(D64_ONE, h)
     # D_r = lgamma(alpha_r + 1/2) - lgamma(alpha_r), alpha_r = alpha + r / 2
     for r in range(big):  # the run lengths
         var ar = dadd(alpha, dmul(D64_HALF, dfrom_int(r)))
-        dd[r] = dsub(dlgamma(dadd(ar, D64_HALF)), dlgamma(ar))
-    mus[0] = mu
-    kappas[0] = kappa
-    alphas[0] = alpha
-    betas[0] = beta
+        dd[unsafe_offset=r] = dsub(dlgamma(dadd(ar, D64_HALF)), dlgamma(ar))
+    mus[unsafe_offset=0] = mu
+    kappas[unsafe_offset=0] = kappa
+    alphas[unsafe_offset=0] = alpha
+    betas[unsafe_offset=0] = beta
     for t in range(n):  # the recursion over the samples (sequential by nature)
-        var xv = x[t]
+        var xv = x[unsafe_offset=t]
         for r in range(t + 1):  # the predictive of every run length
-            var nu = dmul(D64_TWO, alphas[r])
-            var s2 = ddiv(dmul(betas[r], dadd(kappas[r], D64_ONE)), dmul(alphas[r], kappas[r]))
-            var z = dsub(xv, mus[r])
+            var nu = dmul(D64_TWO, alphas[unsafe_offset=r])
+            var s2 = ddiv(dmul(betas[unsafe_offset=r], dadd(kappas[unsafe_offset=r], D64_ONE)), dmul(alphas[unsafe_offset=r], kappas[unsafe_offset=r]))
+            var z = dsub(xv, mus[unsafe_offset=r])
             var q = ddiv(dmul(z, z), dmul(nu, s2))
-            var lp = dsub(dsub(dd[r], dmul(D64_HALF, dlog(dmul(dmul(nu, D64_PI), s2)))),
-                          dmul(dadd(alphas[r], D64_HALF), dlog(dadd(D64_ONE, q))))
-            pred[r] = dexp(lp)
+            var lp = dsub(dsub(dd[unsafe_offset=r], dmul(D64_HALF, dlog(dmul(dmul(nu, D64_PI), s2)))),
+                          dmul(dadd(alphas[unsafe_offset=r], D64_HALF), dlog(dadd(D64_ONE, q))))
+            pred[unsafe_offset=r] = dexp(lp)
         var cp = D64_ZERO
         for r in range(t + 1):  # growth and change point, run lengths ascending
-            var w = dmul(rr[r * big + t], pred[r])
-            rr[(r + 1) * big + t + 1] = dmul(w, one_h)
+            var w = dmul(rr[unsafe_offset=r * big + t], pred[unsafe_offset=r])
+            rr[unsafe_offset=(r + 1) * big + t + 1] = dmul(w, one_h)
             cp = dadd(cp, dmul(w, h))
-        rr[t + 1] = cp
+        rr[unsafe_offset=t + 1] = cp
         var s = D64_ZERO
         for r in range(t + 2):  # the column's sum, ascending
-            s = dadd(s, rr[r * big + t + 1])
+            s = dadd(s, rr[unsafe_offset=r * big + t + 1])
         for r in range(t + 2):  # normalized
-            rr[r * big + t + 1] = ddiv(rr[r * big + t + 1], s)
+            rr[unsafe_offset=r * big + t + 1] = ddiv(rr[unsafe_offset=r * big + t + 1], s)
         var best = 0
-        var bv = rr[t]
+        var bv = rr[unsafe_offset=t]
         for r in range(1, big):  # argmax of column t, TIE -> the shortest run length
-            var v = rr[r * big + t]
+            var v = rr[unsafe_offset=r * big + t]
             if dgt(v, bv):
                 bv = v
                 best = r
-        maxes[t] = Int64(best)
+        maxes[unsafe_offset=t] = Int64(best)
         # the Normal-Gamma update: index 0 the prior, index r + 1 from run length r
-        nm[0] = mu
-        nk[0] = kappa
-        na[0] = alpha
-        nb[0] = beta
+        nm[unsafe_offset=0] = mu
+        nk[unsafe_offset=0] = kappa
+        na[unsafe_offset=0] = alpha
+        nb[unsafe_offset=0] = beta
         for r in range(t + 1):  # the run lengths
-            var k1 = dadd(kappas[r], D64_ONE)
-            nm[r + 1] = ddiv(dadd(dmul(kappas[r], mus[r]), xv), k1)
-            nk[r + 1] = k1
-            na[r + 1] = dadd(alphas[r], D64_HALF)
-            var dz = dsub(xv, mus[r])
-            nb[r + 1] = dadd(betas[r], ddiv(dmul(kappas[r], dmul(dz, dz)), dmul(D64_TWO, k1)))
+            var k1 = dadd(kappas[unsafe_offset=r], D64_ONE)
+            nm[unsafe_offset=r + 1] = ddiv(dadd(dmul(kappas[unsafe_offset=r], mus[unsafe_offset=r]), xv), k1)
+            nk[unsafe_offset=r + 1] = k1
+            na[unsafe_offset=r + 1] = dadd(alphas[unsafe_offset=r], D64_HALF)
+            var dz = dsub(xv, mus[unsafe_offset=r])
+            nb[unsafe_offset=r + 1] = dadd(betas[unsafe_offset=r], ddiv(dmul(kappas[unsafe_offset=r], dmul(dz, dz)), dmul(D64_TWO, k1)))
         for r in range(t + 2):  # the new rows become the current ones
-            mus[r] = nm[r]
-            kappas[r] = nk[r]
-            alphas[r] = na[r]
-            betas[r] = nb[r]
-    maxes[n] = Int64(0)
+            mus[unsafe_offset=r] = nm[unsafe_offset=r]
+            kappas[unsafe_offset=r] = nk[unsafe_offset=r]
+            alphas[unsafe_offset=r] = na[unsafe_offset=r]
+            betas[unsafe_offset=r] = nb[unsafe_offset=r]
+    maxes[unsafe_offset=n] = Int64(0)
 
 
 def bocpd_run(x_addr: Int, n: Int, lam: Float64, alpha: Float64, beta: Float64, kappa: Float64, mu: Float64,

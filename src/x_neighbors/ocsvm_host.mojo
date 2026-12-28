@@ -22,9 +22,9 @@ def op_ocsvm_alpha_init(cv: Int, alpha: Int, n: Int, nu_hi: Float32, nu_lo: Floa
     var s_p = List[Float32](length=2 * nc, fill=Float32(0))
     var s_o = List[Float32](length=2 * (nc + 1), fill=Float32(0))
     var ph = FP(unsafe_from_address=Int(s_p.unsafe_ptr()))
-    var pl = ph + nc
+    var pl = ph.unsafe_offset(nc)
     var oh = FP(unsafe_from_address=Int(s_o.unsafe_ptr()))
-    var ol = oh + (nc + 1)
+    var ol = oh.unsafe_offset(nc + 1)
     var p_cv = FP(unsafe_from_address=cv)
     var p_alpha = FP(unsafe_from_address=alpha)
     for c in range(nc):
@@ -64,9 +64,9 @@ def op_unit_ff(v: Int, res: Int, info: Int, n: Int) raises:
     var s_p = List[Float32](length=2 * nc, fill=Float32(0))
     var s_o = List[Float32](length=2 * (nc + 1), fill=Float32(0))
     var ph = FP(unsafe_from_address=Int(s_p.unsafe_ptr()))
-    var pl = ph + nc
+    var pl = ph.unsafe_offset(nc)
     var oh = FP(unsafe_from_address=Int(s_o.unsafe_ptr()))
-    var ol = oh + (nc + 1)
+    var ol = oh.unsafe_offset(nc + 1)
     var p_v = FP(unsafe_from_address=v)
     var p_res = FP(unsafe_from_address=res)
     for c in range(nc):

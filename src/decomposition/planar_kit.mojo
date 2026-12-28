@@ -57,7 +57,7 @@ def mx_parts(a: MxIntPtr, address: Int, rows: Int, cols: Int) raises -> Planar:
             var turned = kit.transpose(kit.borrow(address, cells, 2))
             var words = kit.ptr(turned)
             unsafe_memcpy(dest=mx_at(p.re), src=words, count=cells)
-            unsafe_memcpy(dest=mx_at(p.im), src=words + cells, count=cells)
+            unsafe_memcpy(dest=mx_at(p.im), src=words.unsafe_offset(cells), count=cells)
         finally:
             kit.close()
         return p^
@@ -296,7 +296,7 @@ def mx_blocks(mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int, n
     for t in range(items * side):  # small-loop(a row's index)
         var item = t // side
         var r = t - item * side
-        p[t] = Float32(item * n + r if r < n else (items + item) * n + r - n)
+        p[unsafe_offset=t] = Float32(item * n + r if r < n else (items + item) * n + r - n)
     return kit.take_rows(parts, place)
 
 
@@ -310,7 +310,7 @@ def mx_rows(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
     var index = kit.zeros(1, stop - start)
     var p = kit.ptr(index)
     for k in range(stop - start):  # small-loop(a row's index)
-        p[k] = Float32(start + k)
+        p[unsafe_offset=k] = Float32(start + k)
     return kit.take_rows(x, index)
 
 
@@ -364,7 +364,7 @@ struct StackOut(Movable):
             count *= shape[k]
         self.at = 0
         self.rooms = LentAnswers(False)
-        self.there = a[LINALG_FN_CALL] != 0 and count > 0
+        self.there = a[unsafe_offset=LINALG_FN_CALL] != 0 and count > 0
         self.shape = shape.copy()
         self.data = List[UInt8]()
         if self.there:
@@ -380,7 +380,7 @@ struct StackOut(Movable):
         if self.there:
             kit.land(m, self.at + 4 * offset)
         else:
-            unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=self.at) + offset, src=kit.ptr(m), count=kit.n(m))
+            unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=self.at).unsafe_offset(offset), src=kit.ptr(m), count=kit.n(m))
 
     def end(mut self, a: MxIntPtr) raises:
         """The field, once every word is written. (One on the device is the call's from the start.)"""
@@ -410,13 +410,13 @@ def mx_gathered(mut kit: LinKit, addresses: List[Int], first: Int, count: Int, n
     for k in range(count):  # small-loop(a row's index)
         var start = (addresses[first + k] - low) // bytes * n
         for r in range(n):
-            p[k * n + r] = Float32(start + r)
+            p[unsafe_offset=k * n + r] = Float32(start + r)
     return kit.take_rows(whole, index)
 
 
 @always_inline
 def _mx_results(a: MxIntPtr) -> MutPointer[List[ResultArray], MutUntrackedOrigin]:
-    return MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
+    return MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=LINALG_FN_RESULTS])
 
 
 def mx_real_form(mut kit: LinKit, x: KitPair) raises -> Int:
@@ -472,7 +472,7 @@ def mx_from_real(a: MxIntPtr, words: Int, there: Bool, rows: Int, cols: Int) rai
         var p = Planar(rows, cols, True)
         var src = kit.ptr(half.re)
         unsafe_memcpy(dest=mx_at(p.re), src=src, count=rows * cols)
-        unsafe_memcpy(dest=mx_at(p.im), src=src + rows * cols, count=rows * cols)
+        unsafe_memcpy(dest=mx_at(p.im), src=src.unsafe_offset(rows * cols), count=rows * cols)
         return p^
     finally:
         kit.close()
@@ -604,7 +604,7 @@ def mx_keep(mut kit: LinKit, x: KitPair, whole: Bool = False) raises -> Planar:
 
 def mx_end(a: MxIntPtr, mut kit: LinKit, x: KitPair) raises -> Planar:
     """x, a matrix the call answers: on the device when the call was lent an array, else on the host."""
-    if a[LINALG_FN_CALL] != 0:
+    if a[unsafe_offset=LINALG_FN_CALL] != 0:
         return mx_keep(kit, x)
     return mx_take(kit, x)
 
@@ -693,7 +693,7 @@ def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: I
             complex = True
     var cells = rows * cols
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if a[LINALG_FN_CALL] != 0 and cells * len(parts) > 0:
+        if a[unsafe_offset=LINALG_FN_CALL] != 0 and cells * len(parts) > 0:
             _field_there(a, name^, batch, rows, cols, parts, complex)
             return
     var width = 2 if complex else 1
@@ -701,7 +701,7 @@ def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: I
     var dst = MxF32Ptr(unsafe_from_address=Int(data.unsafe_ptr()))
     if cells > 0:
         for k in range(len(parts)):  # driver-loop: over the stack's answers
-            var at = dst + k * cells * width
+            var at = dst.unsafe_offset(k * cells * width)
             if complex:
                 mx_pairs(a, parts[k], at)
             else:

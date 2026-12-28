@@ -87,7 +87,7 @@ from gemm.afn_apple_gate import (
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_BF16_MMA, MOJOLEARN_AFN_GEMM_CORES, MOJOLEARN_AFN_GEMM_EPILOGUE, MOJOLEARN_AFN_GEMM_INT8_MMA, MOJOLEARN_AFN_GEMM_KB, MOJOLEARN_AFN_GEMM_SIMDGROUP, MOJOLEARN_AFN_GEMM_SPLITK, MOJOLEARN_AFN_GEMM_TILESHAPE: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime _M64 = SIMD[DType.float32, 64]
 comptime _V2 = SIMD[DType.int64, 2]
-comptime _SPtr = UnsafePointer[Float32, MutUntrackedOrigin, address_space = AddressSpace.SHARED]
+comptime _SPtr = Pointer[Float32, MutUntrackedOrigin, address_space = AddressSpace.SHARED]
 
 
 # ===========================================================================
@@ -204,18 +204,18 @@ def _afn_stage[
             var pp = s // (ROWS // 4)
             var o4 = (s % (ROWS // 4)) * 4
             comptime if PMAJOR:
-                (dst + pp * ST + o4).store[alignment=16](v)
+                (dst.unsafe_offset(pp * ST).unsafe_offset(o4)).unsafe_store[alignment=16](v)
             else:
                 comptime for q in range(4):
-                    dst[(o4 + q) * ST + pp] = v[q]
+                    dst[unsafe_offset=(o4 + q) * ST + pp] = v[q]
         else:
             var o = s // (KB // 4)
             var p4 = (s % (KB // 4)) * 4
             comptime if PMAJOR:
                 comptime for q in range(4):
-                    dst[(p4 + q) * ST + o] = v[q]
+                    dst[unsafe_offset=(p4 + q) * ST + o] = v[q]
             else:
-                (dst + o * ST + p4).store[alignment=16](v)
+                (dst.unsafe_offset(o * ST).unsafe_offset(p4)).unsafe_store[alignment=16](v)
 
 
 def afn_gemm_mma_kernel[
@@ -306,8 +306,8 @@ def afn_gemm_mma_kernel[
     for w in range(windows):
         var k0 = kb + w * KB
         var cur = w % NPG
-        var atc = at + cur * ASZ
-        var btc = bt + cur * BSZ
+        var atc = at.unsafe_offset(cur * ASZ)
+        var btc = bt.unsafe_offset(cur * BSZ)
         comptime if NPG == 1:
             _afn_stage[BM, KB, NT, True, AST](at, ra, tid, a_ofast)
             _afn_stage[BN, KB, NT, False, BST](bt, rb, tid, b_ofast)
@@ -320,17 +320,17 @@ def afn_gemm_mma_kernel[
             var af = Array[_M64, FM](fill=_M64(0))
             var bf = Array[_M64, FN](fill=_M64(0))
             comptime for fm in range(FM):
-                af[fm] = _afn_load_t(atc + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                af[fm] = _afn_load_t(atc.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
             comptime for fq in range(FN):
-                bf[fq] = _afn_load_t(btc + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                bf[fq] = _afn_load_t(btc.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
             comptime for fm in range(FM):
                 comptime for fq in range(FN):
                     acc[fm * FN + fq] = _afn_mma(af[fm], bf[fq], acc[fm * FN + fq])
         comptime if NPG == 2:
             if w + 1 < windows:
                 var nxt = (w + 1) % NPG
-                _afn_stage[BM, KB, NT, True, AST](at + nxt * ASZ, ra, tid, a_ofast)
-                _afn_stage[BN, KB, NT, False, BST](bt + nxt * BSZ, rb, tid, b_ofast)
+                _afn_stage[BM, KB, NT, True, AST](at.unsafe_offset(nxt * ASZ), ra, tid, a_ofast)
+                _afn_stage[BN, KB, NT, False, BST](bt.unsafe_offset(nxt * BSZ), rb, tid, b_ofast)
                 if w + 2 < windows:
                     var k2 = k0 + 2 * KB
                     ra = _afn_gload[BM, KB, NT, AT](a, a_si, a_sp, m0, m, k2, min(KB, ke - k2), tid, a_ofast)

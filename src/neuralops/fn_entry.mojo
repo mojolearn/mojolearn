@@ -250,16 +250,16 @@ def _first_refused(addr: Int, count: Int, check: Int, lo: Int, hi: Int) -> Int:
         var b = t * chunk
         var e = min(b + chunk, count)
         for k in range(b, e):  # the task's words, in order
-            var v = Int(ip[k])
+            var v = Int(ip[unsafe_offset=k])
             var bad = False
             if check == _CHECK_RANGE:
                 bad = v < lo or v >= hi
             elif check == _CHECK_ELEMENT:
                 bad = elem_slot(v) < 0
             else:
-                bad = Int(ip[k + 1]) < v
+                bad = Int(ip[unsafe_offset=k + 1]) < v
             if bad:
-                dst[t] = k
+                dst[unsafe_offset=t] = k
                 return
 
     host_parallelize(_walk, tasks)
@@ -306,9 +306,9 @@ def _output(a: FnIntPtr, mut c: _Call, which: Int, shape: List[Int]) raises -> I
     """Field `which` of the entry's RESULT, of `shape` (float32): the program's output id over its words. With an input
     lent on the device an array answer stays there; one number (rank 0) is a host value."""
     if c.answers.there and len(shape) > 0:
-        var there = c.answers.alloc(_FnResultP(unsafe_from_address=a[_A_ALLOC])[], which, shape)
+        var there = c.answers.alloc(_FnResultP(unsafe_from_address=a[unsafe_offset=_A_ALLOC])[], which, shape)
         return c.p.output(_count_of(shape), there, True)
-    var address = fn_result_alloc(a[_A_ALLOC], which, shape)
+    var address = fn_result_alloc(a[unsafe_offset=_A_ALLOC], which, shape)
     return c.p.output(_count_of(shape), address)
 
 
@@ -316,9 +316,9 @@ def _run(a: FnIntPtr, mut c: _Call) raises:
     """RUN: operation 0 of the column's neuralops table over the program words; the device answers, if any, handed to the
     RESULT."""
     var words = c.p.words()
-    _ = fn_table_call(a[_A_TABLE], NEURALOPS_OP_RUN_WORDS, [Int(words.unsafe_ptr())], [len(words)], List[Float64]())
+    _ = fn_table_call(a[unsafe_offset=_A_TABLE], NEURALOPS_OP_RUN_WORDS, [Int(words.unsafe_ptr())], [len(words)], List[Float64]())
     _ = len(words)  # read through its address above
-    c.answers.give(_FnResultP(unsafe_from_address=a[_A_ALLOC])[])
+    c.answers.give(_FnResultP(unsafe_from_address=a[unsafe_offset=_A_ALLOC])[])
     _ = len(c.pad)
     _ = len(c.held)
     _ = len(c.held_ints)
@@ -348,30 +348,30 @@ def _list(a: FnIntPtr, slot: Int, named: Bool) raises -> List[_Item]:
     """The ARRAY LIST whose table the call lends at address `slot` (module note), in the caller's order. Not given:
     no items."""
     var items = List[_Item]()
-    var at = a[slot]
+    var at = a[unsafe_offset=slot]
     if at == 0:
         return items^
     var t = FnIntPtr(unsafe_from_address=at)
-    var count = t[0]
+    var count = t[unsafe_offset=0]
     var words = _LIST_WORDS_NAMED if named else _LIST_WORDS_UNNAMED
     for i in range(count):  # driver-loop: over the list's items (once per call)
         var w = 1 + i * words
         var name = String("")
         var has_name = False
-        var shape_at = t[w + 3]
+        var shape_at = t[unsafe_offset=w + 3]
         if named:
-            has_name = t[w + 3] != 0
-            name = fn_text(t[w + 3], t[w + 4])
-            shape_at = t[w + 5]
+            has_name = t[unsafe_offset=w + 3] != 0
+            name = fn_text(t[unsafe_offset=w + 3], t[unsafe_offset=w + 4])
+            shape_at = t[unsafe_offset=w + 5]
         var dims = List[Int]()
         if shape_at != 0:
             var sb = FnIntPtr(unsafe_from_address=shape_at)
-            var rank = sb[0]
+            var rank = sb[unsafe_offset=0]
             if rank < 0 or rank > _RANK_MAX:
                 raise Error("RuntimeError: mojolearn core: a function entry's list item has rank " + String(rank))
             for k in range(rank):  # small-loop(the item's axes: at most 8)
-                dims.append(sb[1 + k])
-        items.append(_Item(t[w], t[w + 2], name^, has_name, dims^))
+                dims.append(sb[unsafe_offset=1 + k])
+        items.append(_Item(t[unsafe_offset=w], t[unsafe_offset=w + 2], name^, has_name, dims^))
     return items^
 
 
@@ -435,12 +435,12 @@ def _graph(a: FnIntPtr, q: FnIntPtr, n: Int, fname: String, loops: Int, weight_s
     var addr = view.address if e > 0 else Int(c.pad.unsafe_ptr())
     var k = _first_refused(addr, 2 * e, _CHECK_RANGE, 0, n)
     if k >= 0:
-        var v = Int(_I32P(unsafe_from_address=addr)[k])
+        var v = Int(_I32P(unsafe_from_address=addr)[unsafe_offset=k])
         raise Error("ValueError: " + _where(fname) + "edge " + String(k % e) + " names node " + String(v)
                     + "; the graph has " + String(n) + " nodes")
     var ei = c.p.ints(2 * e, addr)
     var w_in = NO_NONE
-    if weight_slot >= 0 and a[weight_slot] != 0:
+    if weight_slot >= 0 and a[unsafe_offset=weight_slot] != 0:
         var wb = _arr(a, q, weight_slot, "edge_weight", fname, 1)
         if not (wb.dims[0] == e):  # the refusal words built only when it refuses
             _need(False, fname, "edge_weight has " + String(wb.dims[0]) + " entries; edge_index has "
@@ -466,16 +466,16 @@ def _gcn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     _need(w0.rank() == 2 and w0.dims[1] == fin and w0.dims[0] >= 1, fname,
           "weight must have shape (out_channels, " + String(fin) + "), got " + fn_shape_text(w0.dims))
     var fout = w0.dims[0]
-    var improved = q[_Q_IMPROVED] != 0
-    var normalize = q[_Q_NORMALIZE] != 0
-    var loops = no_gcn_loops(q[_Q_LOOPS] != 0, normalize)
+    var improved = q[unsafe_offset=_Q_IMPROVED] != 0
+    var normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
+    var loops = no_gcn_loops(q[unsafe_offset=_Q_LOOPS] != 0, normalize)
     var c = _Call()
     var g = _graph(a, q, n, fname, loops, _A_P0 + 2, no_gcn_fill(improved), c)
     var xi = c.put(x)
     var wi = c.put(w0)
     if not back:
         var bi = NO_NONE
-        if a[_A_P0 + 1] != 0:
+        if a[unsafe_offset=_A_P0 + 1] != 0:
             var bv = _vector(a, q, _A_P0 + 1, "bias", fname, fout)
             bi = c.put(bv)
         var y = _output(a, c, 0, [n, fout])
@@ -489,7 +489,7 @@ def _gcn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         var dx = _output(a, c, 0, [n, fin])
         var dw = _output(a, c, 1, [fout, fin])
         var db = NO_NONE
-        if q[_Q_BIAS] != 0:
+        if q[unsafe_offset=_Q_BIAS] != 0:
             db = _output(a, c, 2, [fout])
         no_build_gcn_backward(c.p, g, n, gi, xi, wi, dx, dw, db, fin, fout, normalize)
     _run(a, c)
@@ -514,7 +514,7 @@ def _sage(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var wri = c.put(wr)
     if not back:
         var bi = NO_NONE
-        if a[_A_P0 + 1] != 0:
+        if a[unsafe_offset=_A_P0 + 1] != 0:
             var bv = _vector(a, q, _A_P0 + 1, "lin_l_bias", fname, fout)
             bi = c.put(bv)
         var y = _output(a, c, 0, [n, fout])
@@ -528,7 +528,7 @@ def _sage(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         var dx = _output(a, c, 0, [n, fin])
         var dwl = _output(a, c, 1, [fout, fin])
         var dbl = NO_NONE
-        if q[_Q_BIAS] != 0:
+        if q[unsafe_offset=_Q_BIAS] != 0:
             dbl = _output(a, c, 2, [fout])
         var dwr = _output(a, c, 3, [fout, fin])
         no_build_sage_backward(c.p, g, n, gi, xi, wli, wri, dx, dwl, dbl, dwr, fin, fout)
@@ -542,14 +542,14 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     var x = _node_input(a, q, _A_X, "x", fname)
     var n = x.dims[0]
     var fin = x.dims[1]
-    var heads = q[_Q_HEADS]
+    var heads = q[unsafe_offset=_Q_HEADS]
     if heads < 1:
         raise Error("ValueError: " + _where(fname) + "heads must be >= 1, got " + String(heads))
-    var concat = q[_Q_CONCAT] != 0
-    var slope = _float_ok(f[_F_SLOPE], "negative_slope", fname)
+    var concat = q[unsafe_offset=_Q_CONCAT] != 0
+    var slope = _float_ok(f[unsafe_offset=_F_SLOPE], "negative_slope", fname)
     if not (slope >= 0.0):  # the refusal words built only when it refuses
         _need(False, fname, "negative_slope must be >= 0, got " + String(slope))
-    var loops = no_gat_loops(q[_Q_LOOPS] != 0)
+    var loops = no_gat_loops(q[unsafe_offset=_Q_LOOPS] != 0)
     var w0 = _arr(a, q, _A_P0, "weight", fname, -1)
     _need(w0.rank() == 2 and w0.dims[1] == fin and w0.dims[0] >= heads and w0.dims[0] % heads == 0, fname,
           "weight must have shape (heads * out_channels, " + String(fin) + "), got " + fn_shape_text(w0.dims))
@@ -567,7 +567,7 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     var slope32 = Float32(slope)
     if not back:
         var bi = NO_NONE
-        if a[_A_P0 + 3] != 0:
+        if a[unsafe_offset=_A_P0 + 3] != 0:
             var bv = _vector(a, q, _A_P0 + 3, "bias", fname, out_w)
             bi = c.put(bv)
         var y = _output(a, c, 0, [n, out_w])
@@ -583,7 +583,7 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         var das = _output(a, c, 2, [1, heads, width])
         var dad = _output(a, c, 3, [1, heads, width])
         var db = NO_NONE
-        if q[_Q_BIAS] != 0:
+        if q[unsafe_offset=_Q_BIAS] != 0:
             db = _output(a, c, 4, [out_w])
         no_build_gat_backward(c.p, g, n, gi, xi, wi, asi, adi, dx, dw, das, dad, db, fin, heads, width, concat, slope32)
     _run(a, c)
@@ -605,7 +605,7 @@ def _gin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     _need(w2.rank() == 2 and w2.dims[1] == hidden and w2.dims[0] >= 1, fname,
           "weight2 must have shape (out_channels, " + String(hidden) + "), got " + fn_shape_text(w2.dims))
     var fout = w2.dims[0]
-    var eps = _float_ok(f[_F_EPS], "eps", fname)
+    var eps = _float_ok(f[unsafe_offset=_F_EPS], "eps", fname)
     var one_eps = no_gin_one_eps(eps)
     var c = _Call()
     var g = _graph(a, q, n, fname, NO_LOOPS_KEEP, -1, Float32(1), c)
@@ -768,10 +768,10 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     """`_mpnn`: forward y (0, (molecules, out_features)); backward the 18 parameters' gradients (fields named by the
     state_dict keys, the dict Python returns)."""
     var fname = _name(_OP_MPNN_BACKWARD if back else _OP_MPNN)
-    var steps = q[_Q_STEPS]
+    var steps = q[unsafe_offset=_Q_STEPS]
     if steps < 0:
         raise Error("ValueError: " + _where(fname) + "steps must be >= 0, got " + String(steps))
-    var s2s = q[_Q_S2S]
+    var s2s = q[unsafe_offset=_Q_S2S]
     if s2s < 0:
         raise Error("ValueError: " + _where(fname) + "processing_steps must be >= 0, got " + String(s2s))
     var c = _Call()
@@ -793,7 +793,7 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var ends = _graph_column(graph, gindex, 6, fname, nb, c)
     var bt = _graph_column(graph, gindex, 7, fname, nb, c)
     var app = _I32P(unsafe_from_address=ap.address)
-    if not (Int(app[0]) == 0 and Int(app[m]) == atoms):  # the refusal words built only when it refuses
+    if not (Int(app[unsafe_offset=0]) == 0 and Int(app[unsafe_offset=m]) == atoms):  # the refusal words built only when it refuses
         _need(False, fname, "atom_ptr must run from 0 to the atom count")
     var bad_mol = _first_refused(ap.address, m, _CHECK_RISING, 0, 0)
     if bad_mol >= 0:
@@ -801,7 +801,7 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var bad_atom = _first_refused(z.address, atoms, _CHECK_ELEMENT, 0, 0)
     if bad_atom >= 0:
         raise Error("ValueError: " + _where(fname) + "atom " + String(bad_atom) + " has atomic number "
-                    + String(Int(_I32P(unsafe_from_address=z.address)[bad_atom])) + ", which the atom features do not "
+                    + String(Int(_I32P(unsafe_from_address=z.address)[unsafe_offset=bad_atom])) + ", which the atom features do not "
                     + "name")
     if nb > 0:
         var bad_u = _first_refused(begin.address, nb, _CHECK_RANGE, 0, atoms)
@@ -849,7 +849,7 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var mol = NoMolIds(c.p.ints(m + 1, ap.address), c.p.ints(atoms, z.address), c.p.ints(atoms, chg.address),
                        c.p.ints(atoms, arom.address), c.p.ints(atoms, hs.address), c.p.ints(nb, begin.address),
                        c.p.ints(nb, ends.address), c.p.ints(nb, bt.address), m, atoms, nb)
-    var sh = NoMpnnShape(hidden, out_f, steps, s2s, q[_Q_AGGR] == 1)
+    var sh = NoMpnnShape(hidden, out_f, steps, s2s, q[unsafe_offset=_Q_AGGR] == 1)
     if not back:
         var y = _output(a, c, 0, [m, out_f])
         no_build_mpnn(c.p, mol, ids, sh, y)
@@ -989,7 +989,7 @@ def _layers(a: FnIntPtr, slot: Int, name: String, fname: String, mut dims: List[
 def _grad_list(a: FnIntPtr, mut c: _Call, name: String, dims: List[Int], weights: Bool) raises -> List[Int]:
     """One list's gradients, a field per layer named "<list>_<l>" (Python's list of Arrays, in layer order; the
     unnamed-list field names of audit-p3-f3a L1), each an output of the program (the door's per-layer Arrays)."""
-    var fields = _FnResultP(unsafe_from_address=a[_A_ALLOC])
+    var fields = _FnResultP(unsafe_from_address=a[unsafe_offset=_A_ALLOC])
     var ids = List[Int]()
     for l in range(len(dims) - 1):  # driver-loop: over the net's layers (their gradients)
         var which = fields[].named(name + "_" + String(l), FN_F32)
@@ -1012,7 +1012,7 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     var points = yq.dims[0]
     if not (batch >= 1 and points >= 1):  # the refusal words built only when it refuses
         _need(False, fname, "u and y must hold at least one row each")
-    var act = q[_Q_ACT]
+    var act = q[unsafe_offset=_Q_ACT]
     var c = _Call()
     var ui = c.put(u)
     var yi = c.put(yq)
@@ -1038,7 +1038,7 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         _need(False, fname, "the branch net gives " + String(bdims[len(bw)])
               + " features and the trunk net " + String(tdims[len(tw)]) + "; they must agree")
     # the scalar bias as a one-word copy (its one rounding to float32 made here, as the door's)
-    var bias_word = List[Float32](length=1, fill=Float32(_float_ok(f[_F_BIAS], "bias", fname)))
+    var bias_word = List[Float32](length=1, fill=Float32(_float_ok(f[unsafe_offset=_F_BIAS], "bias", fname)))
     var bi = c.p.input(1, Int(bias_word.unsafe_ptr()))
     if not back:
         var y = _output(a, c, 0, [batch, points])

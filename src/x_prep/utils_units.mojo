@@ -464,8 +464,8 @@ def ut_cartesian_unit(t: Int, f: FP, q: IP):
     var row = cell // K
     var at = p(q, 1) + 3 * (cell - row * K)
     var element = ldi(f, at) + (row // ldi(f, at + 2)) % ldi(f, at + 1)
-    var word = f.bitcast[UInt32]().unsafe_load(p(q, 0) + element * words + t - cell * words)
-    f.bitcast[UInt32]().unsafe_store(p(q, 4) + t, word)
+    var word = f.unsafe_bitcast[UInt32]().unsafe_load(p(q, 0) + element * words + t - cell * words)
+    f.unsafe_bitcast[UInt32]().unsafe_store(p(q, 4) + t, word)
 
 
 @always_inline
@@ -491,13 +491,13 @@ def ut_swap_unit(t: Int, f: FP, q: IP):
     var source = _swap_source(e, p(q, 2), p(q, 3), p(q, 4), p(q, 5))
     if p(q, 6) >= 0:
         source = ldi(f, p(q, 6) + source)
-    var word = f.bitcast[UInt32]().unsafe_load(p(q, 0) + source * words + t - e * words)
+    var word = f.unsafe_bitcast[UInt32]().unsafe_load(p(q, 0) + source * words + t - e * words)
     if p(q, 7) >= 0:
         if Int(word) == p(q, 7):
             word = UInt32(p(q, 8))
         elif Int(word) == p(q, 8):
             word = UInt32(p(q, 7))
-    f.bitcast[UInt32]().unsafe_store(p(q, 9) + t, word)
+    f.unsafe_bitcast[UInt32]().unsafe_store(p(q, 9) + t, word)
 
 
 def run_ut_unit[KIND: Int](t: Int, f: FP, q: IP):

@@ -39,51 +39,51 @@ def agc_edges_mode_kernel(src: FPtr, cnt: Int32, n: Int32, mode: Int32, adj: IPt
     if mode == 1:
         r = t // N
         c = t - r * N
-        v = src[t]
+        v = src[unsafe_offset=t]
     else:
-        r = Int(src[t])
-        c = Int(src[Int(cnt) + t])
-        v = src[2 * Int(cnt) + t]
+        r = Int(src[unsafe_offset=t])
+        c = Int(src[unsafe_offset=Int(cnt) + t])
+        v = src[unsafe_offset=2 * Int(cnt) + t]
     if v == Float32(0) or r == c:
         return
     if r < 0 or r >= N or c < 0 or c >= N:
-        bad[0] = 1
+        bad[unsafe_offset=0] = 1
         return
-    adj[r * N + c] = 1
-    adj[c * N + r] = 1
+    adj[unsafe_offset=r * N + c] = 1
+    adj[unsafe_offset=c * N + r] = 1
 
 
 def tree_parent_init_kernel(total: Int32, parent: IPtr):
     var j = _tid()
     if j < Int(total):
-        parent[j] = Int32(j)
+        parent[unsafe_offset=j] = Int32(j)
 
 
 def tree_parent_kernel(children: IPtr, n: Int32, m: Int32, parent: IPtr):
     """Merge t joins children[2t] and children[2t+1] into node n + t."""
     var t = _tid()
     if t < Int(m):
-        parent[Int(children[2 * t])] = n + Int32(t)
-        parent[Int(children[2 * t + 1])] = n + Int32(t)
+        parent[unsafe_offset=Int(children[unsafe_offset=2 * t])] = n + Int32(t)
+        parent[unsafe_offset=Int(children[unsafe_offset=2 * t + 1])] = n + Int32(t)
 
 
 def tree_root_flag_kernel(parent: IPtr, total: Int32, flags: IPtr):
     var j = _tid()
     if j < Int(total):
-        flags[j] = 1 if Int(parent[j]) == j else 0
+        flags[unsafe_offset=j] = 1 if Int(parent[unsafe_offset=j]) == j else 0
 
 
 def tree_root_rank_kernel(flags: IPtr, scan: IPtr, total: Int32, rank1: IPtr):
     """rank1[j] = 1 + the number of roots below j, for a root; 0 otherwise."""
     var j = _tid()
     if j < Int(total):
-        rank1[j] = scan[j] + 1 if flags[j] != 0 else 0
+        rank1[unsafe_offset=j] = scan[unsafe_offset=j] + 1 if flags[unsafe_offset=j] != 0 else 0
 
 
 def tree_scatter_kernel(nodes: IPtr, c: Int32, rank1: IPtr):
     var i = _tid()
     if i < Int(c):
-        rank1[Int(nodes[i])] = Int32(i + 1)
+        rank1[unsafe_offset=Int(nodes[unsafe_offset=i])] = Int32(i + 1)
 
 
 def tree_leaf_kernel(parent: IPtr, rank1: IPtr, n: Int32, labels: IPtr):
@@ -93,18 +93,18 @@ def tree_leaf_kernel(parent: IPtr, rank1: IPtr, n: Int32, labels: IPtr):
     if t >= Int(n):
         return
     var v = t
-    while rank1[v] == 0:
-        var p = Int(parent[v])
+    while rank1[unsafe_offset=v] == 0:
+        var p = Int(parent[unsafe_offset=v])
         if p == v:
-            labels[t] = -1
+            labels[unsafe_offset=t] = -1
             return
         v = p
-    labels[t] = rank1[v] - 1
+    labels[unsafe_offset=t] = rank1[unsafe_offset=v] - 1
 
 
 def count_ge_kernel(x: FPtr, n: Int32, thr: Float32, cnt: IPtr):
     var t = _tid()
-    if t < Int(n) and x[t] >= thr:
+    if t < Int(n) and x[unsafe_offset=t] >= thr:
         _ = Atomic.fetch_add(cnt, Int32(1))
 
 
@@ -139,7 +139,7 @@ def tree_cophenet_kernel(
     (`tree_cophenet_cell`)."""
     var t = Int(block_idx.x)
     var N = Int(n)
-    var pairs = tree_node_size(Int(ch[2 * t]), N, sizes) * tree_node_size(Int(ch[2 * t + 1]), N, sizes)
+    var pairs = tree_node_size(Int(ch[unsafe_offset=2 * t]), N, sizes) * tree_node_size(Int(ch[unsafe_offset=2 * t + 1]), N, sizes)
     var k = Int(thread_idx.x)
     while k < pairs:
         tree_cophenet_cell(t, k, ch, sizes, pos, start, order, hgt, N, dst)
@@ -207,7 +207,7 @@ def tree_cut_key_kernel(
     var t = _tid()
     if t < Int(cells):
         var c = t // Int(n)
-        tree_cut_key_cell(t - c * Int(n), Int(applied[c]), par, rank, low, Int(n), keys, flags, t)
+        tree_cut_key_cell(t - c * Int(n), Int(applied[unsafe_offset=c]), par, rank, low, Int(n), keys, flags, t)
 
 
 def tree_cut_label_kernel(keys: IPtr, scan: IPtr, n: Int32, cells: Int64, labels: IPtr):
@@ -215,7 +215,7 @@ def tree_cut_label_kernel(keys: IPtr, scan: IPtr, n: Int32, cells: Int64, labels
     var t = _tid()
     if t < Int(cells):
         var base = t - t % Int(n)
-        labels[t] = scan[base + Int(keys[t])] - scan[base]
+        labels[unsafe_offset=t] = scan[unsafe_offset=base + Int(keys[unsafe_offset=t])] - scan[unsafe_offset=base]
 
 
 def olo_reach_kernel(

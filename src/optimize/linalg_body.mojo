@@ -68,7 +68,7 @@ def opt_norm_inf(v: PF, n: Int) -> Float32:
     """max |v_i| over n words; NaN when any word is a NaN (the max-norm rule)."""
     var r = Float32(0)
     for i in range(n):  # small-loop(over the words of one small vector)
-        var a = opt_abs(v[i])
+        var a = opt_abs(v[unsafe_offset=i])
         if opt_is_nan(a):
             return _nd_nan()
         if a > r:
@@ -81,7 +81,7 @@ def opt_dot(a: PF, b: PF, n: Int) -> Float32:
     """sum_i a_i b_i, ascending."""
     var acc = Float32(0)
     for i in range(n):  # small-loop(over the words of one small vector)
-        acc = _nd_add(acc, _nd_mul(a[i], b[i]))
+        acc = _nd_add(acc, _nd_mul(a[unsafe_offset=i], b[unsafe_offset=i]))
     return acc
 
 
@@ -90,7 +90,7 @@ def opt_dot_strided(a: PF, sa: Int, b: PF, n: Int) -> Float32:
     """sum_i a_{i*sa} b_i, ascending (a column of a row-major matrix against a vector)."""
     var acc = Float32(0)
     for i in range(n):  # small-loop(over the words of one small vector)
-        acc = _nd_add(acc, _nd_mul(a[i * sa], b[i]))
+        acc = _nd_add(acc, _nd_mul(a[unsafe_offset=i * sa], b[unsafe_offset=i]))
     return acc
 
 
@@ -99,7 +99,7 @@ def opt_sum_sq(v: PF, n: Int) -> Float32:
     """sum_i v_i^2, ascending."""
     var acc = Float32(0)
     for i in range(n):  # small-loop(over the words of one small vector)
-        var x = v[i]
+        var x = v[unsafe_offset=i]
         acc = _nd_add(acc, _nd_mul(x, x))
     return acc
 
@@ -108,7 +108,7 @@ def opt_sum_sq(v: PF, n: Int) -> Float32:
 def opt_matvec(a: PF, rows: Int, cols: Int, x: PF, dst: PF):
     """dst = A x for the row-major rows x cols matrix at `a`, each row folded ascending."""
     for i in range(rows):  # small-loop(over the rows of one small matrix)
-        dst[i] = opt_dot(a + i * cols, x, cols)
+        dst[unsafe_offset=i] = opt_dot(a.unsafe_offset(i * cols), x, cols)
 
 
 @always_inline
@@ -138,10 +138,10 @@ def opt_backward_solve_ld(l: PF, n: Int, ld: Int, v: PF):
     """`opt_backward_solve` for the leading n x n block of a factor stored with leading dimension `ld`."""
     var i = n - 1
     while i >= 0:  # small-loop(over the rows of one small system, last first)
-        var acc = ftz(v[i])
+        var acc = ftz(v[unsafe_offset=i])
         for k in range(i + 1, n):  # small-loop(over the solved components)
-            acc = trsm_term(l[k * ld + i], v[k], acc)
-        v[i] = trsm_pivot(acc, l[i * ld + i])
+            acc = trsm_term(l[unsafe_offset=k * ld + i], v[unsafe_offset=k], acc)
+        v[unsafe_offset=i] = trsm_pivot(acc, l[unsafe_offset=i * ld + i])
         i -= 1
 
 
@@ -156,9 +156,9 @@ def opt_cholesky_upto(a: PF, n: Int, mut pivot: Float32) -> Int:
             pivot = d
             return j
         var s = opt_sqrt(d)
-        a[j * n + j] = s
+        a[unsafe_offset=j * n + j] = s
         for i in range(j + 1, n):  # small-loop(over the rows below the pivot)
-            a[i * n + j] = pmx_chol_below(a, n, i, j, s)
+            a[unsafe_offset=i * n + j] = pmx_chol_below(a, n, i, j, s)
     pivot = Float32(0)
     return n
 

@@ -181,12 +181,12 @@ def _lent_array(a: FnIntPtr, q: FnIntPtr, address_slot: Int, rank_slot: Int, dty
     words hold, so d = [4.0] with e = [] is SciPy's 1 x 1 problem and not a rank-0 e. Once per array per call."""
     var arr = fn_array(a, q, address_slot, rank_slot, dtype_slot)
     if arr.address == 0:
-        var rank = q[rank_slot]
+        var rank = q[unsafe_offset=rank_slot]
         if rank >= 1 and rank <= 8:
             var dims = List[Int]()
             for k in range(rank):  # small-loop(the array's axes: at most 8)
-                dims.append(q[rank_slot + 1 + k])
-            return FnArray(0, q[dtype_slot], dims^)
+                dims.append(q[unsafe_offset=rank_slot + 1 + k])
+            return FnArray(0, q[unsafe_offset=dtype_slot], dims^)
     return arr^
 
 
@@ -215,7 +215,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
     var nb = 1
     for k in range(len(batch)):  # small-loop(the batch's axes)
         nb *= batch[k]
-    var check_finite = q[_Q_CHECK_FINITE] != 0
+    var check_finite = q[unsafe_offset=_Q_CHECK_FINITE] != 0
     # SciPy's checks of one problem, in its order (the batch's problems all share the core shapes)
     var n = da.dims[da.rank() - 1] if da.rank() > 0 else 1
     var ne = ea.dims[ea.rank() - 1] if ea.rank() > 0 else 1
@@ -249,17 +249,17 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
                               imm dw, imm ew, imm badp}:
             var ok = True
             for i in range(n):  # the problem's diagonal
-                var x = _F64P(unsafe_from_address=dsrc)[dpo[b] + i] if d_is64 else Float64(
-                    _F32P(unsafe_from_address=dsrc)[dpo[b] + i])
+                var x = _F64P(unsafe_from_address=dsrc)[unsafe_offset=dpo[unsafe_offset=b] + i] if d_is64 else Float64(
+                    _F32P(unsafe_from_address=dsrc)[unsafe_offset=dpo[unsafe_offset=b] + i])
                 ok = ok and _finite64(x)
-                dw[b * nn + i] = bitcast[DType.uint64](x)
+                dw[unsafe_offset=b * nn + i] = bitcast[DType.uint64](x)
             for i in range(ne):  # the problem's off-diagonal (n - 1 words when the shapes agree)
-                var x = _F64P(unsafe_from_address=esrc)[epo[b] + i] if e_is64 else Float64(
-                    _F32P(unsafe_from_address=esrc)[epo[b] + i])
+                var x = _F64P(unsafe_from_address=esrc)[unsafe_offset=epo[unsafe_offset=b] + i] if e_is64 else Float64(
+                    _F32P(unsafe_from_address=esrc)[unsafe_offset=epo[unsafe_offset=b] + i])
                 ok = ok and _finite64(x)
                 if i < nn:
-                    ew[b * nn + i] = bitcast[DType.uint64](x)
-            badp[b] = Int32(0) if ok else Int32(1)
+                    ew[unsafe_offset=b * nn + i] = bitcast[DType.uint64](x)
+            badp[unsafe_offset=b] = Int32(0) if ok else Int32(1)
 
         # (audit w530-t8a: every shape, as SciPy's _asarray_validated runs before its shape checks; the `i < nn`
         # guard keeps a longer e inside the problem's words)
@@ -273,15 +273,15 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
         def gather32(b: Int) {imm dsrc, imm esrc, imm dpo, imm epo, imm n, imm ne, imm nn, imm dw, imm ew, imm badp}:
             var ok = True
             for i in range(n):  # the problem's diagonal
-                var x = _F32P(unsafe_from_address=dsrc)[dpo[b] + i]
+                var x = _F32P(unsafe_from_address=dsrc)[unsafe_offset=dpo[unsafe_offset=b] + i]
                 ok = ok and _finite32(x)
-                dw[b * nn + i] = x
+                dw[unsafe_offset=b * nn + i] = x
             for i in range(ne):  # the problem's off-diagonal
-                var x = _F32P(unsafe_from_address=esrc)[epo[b] + i]
+                var x = _F32P(unsafe_from_address=esrc)[unsafe_offset=epo[unsafe_offset=b] + i]
                 ok = ok and _finite32(x)
                 if i < nn:
-                    ew[b * nn + i] = x
-            badp[b] = Int32(0) if ok else Int32(1)
+                    ew[unsafe_offset=b * nn + i] = x
+            badp[unsafe_offset=b] = Int32(0) if ok else Int32(1)
 
         host_parallelize(gather32, nb, nb * (n + ne))
     for b in range(nb):  # small-loop(the batch's problems: one word each, once per call)
@@ -301,13 +301,13 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
     run.il = 0
     run.count = n
     if select != TD_SELECT_ALL:
-        if fn_word_int(q, _Q_RANGE_FORM) == 0 or a[_A_RANGE] == 0 or q[_Q_RANGE_COUNT] != 2:
+        if fn_word_int(q, _Q_RANGE_FORM) == 0 or a[unsafe_offset=_A_RANGE] == 0 or q[unsafe_offset=_Q_RANGE_COUNT] != 2:
             raise Error(_RANGE_TEXT)
-        var exact = q[_Q_RANGE_EXACT] != 0
+        var exact = q[unsafe_offset=_Q_RANGE_EXACT] != 0
         if exact:
-            var iv = _I64P(unsafe_from_address=a[_A_RANGE])
-            var lo = Int(iv[0])
-            var hi = Int(iv[1])
+            var iv = _I64P(unsafe_from_address=a[unsafe_offset=_A_RANGE])
+            var lo = Int(iv[unsafe_offset=0])
+            var hi = Int(iv[unsafe_offset=1])
             if hi < lo:
                 raise Error(_RANGE_TEXT)
             if select == TD_SELECT_INDEX:
@@ -323,7 +323,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
                 run.vuh = Float32(Float64(hi))
                 run.vul = Float32(Float64(hi) - Float64(run.vuh))
         else:
-            var values = fn_numbers(a[_A_RANGE], 2)
+            var values = fn_numbers(a[unsafe_offset=_A_RANGE], 2)
             var vl = values[0]
             var vu = values[1]
             if vu < vl:
@@ -341,9 +341,9 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
             # the low words of the float32 pairs (a bound beyond the float32 range is an infinity, read alone)
             run.vll = Float32(vl - Float64(run.vlh)) if _finite32(run.vlh) else Float32(0.0)
             run.vul = Float32(vu - Float64(run.vuh)) if _finite32(run.vuh) else Float32(0.0)
-    var eigvals_only = operation == TD_OP_EIGVALSH or q[_Q_EIGVALS_ONLY] != 0
+    var eigvals_only = operation == TD_OP_EIGVALSH or q[unsafe_offset=_Q_EIGVALS_ONLY] != 0
     # lapack_driver (its type and spelling are the schema's refusals)
-    var driver = q[_Q_DRIVER]
+    var driver = q[unsafe_offset=_Q_DRIVER]
     if driver == _DRIVER_AUTO:
         driver = _DRIVER_STEVD if select == TD_SELECT_ALL else _DRIVER_STEBZ
     if n > 1:
@@ -354,13 +354,13 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
                 raise Error("ValueError: sterf can only be used when eigvals_only is True")
         elif driver == _DRIVER_STEV and select != TD_SELECT_ALL:
             raise Error("ValueError: stev can only be used when select == \"a\"")
-        elif driver == _DRIVER_STEVD and select != TD_SELECT_ALL and q[_Q_DRIVER] != _DRIVER_AUTO:
+        elif driver == _DRIVER_STEVD and select != TD_SELECT_ALL and q[unsafe_offset=_Q_DRIVER] != _DRIVER_AUTO:
             raise Error("ValueError: stevd can only be used when select == \"a\"")
     var who = String("mojolearn.linalg.eigvalsh_tridiagonal") if operation == TD_OP_EIGVALSH else String(
         "mojolearn.linalg.eigh_tridiagonal")
     # (lane w768a: past SciPy's own checks every driver word is answered by the one solver: a LAPACK routine's name names
     # no other mathematical result; the parameter's doc says so)
-    _ = f[_F_TOL]  # tol: the bisection's default width is within any tol (module note); read for its place only
+    _ = f[unsafe_offset=_F_TOL]  # tol: the bisection's default width is within any tol (module note); read for its place only
     if not finite:
         # check_finite=False: SciPy's LAPACK call is undefined on an infinity or NaN; the bisection has no answer
         raise Error("ValueError: " + who + ": d and e must be finite (check_finite=False skips "

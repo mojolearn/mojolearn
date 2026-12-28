@@ -6,8 +6,8 @@ index bbdf17a318..1f29718ab5 100644
      var p = _tid()
      if p >= Int(n):
          return
--    position[Int(ids[p])] = Int32(p)
-+    position[Int(ids[p])] = Int32(min(p + 1, Int(n) - 1)) # SABOTAGE conformal-device-aci (lane cov-nf-c-gpu-conformal): the device places each step one sorted position late
-     sorted[p] = scores[Int(ids[p])]
+-    position[unsafe_offset=Int(ids[unsafe_offset=p])] = Int32(p)
++    position[unsafe_offset=Int(ids[unsafe_offset=p])] = Int32(min(p + 1, Int(n) - 1)) # SABOTAGE conformal-device-aci (lane cov-nf-c-gpu-conformal): the device places each step one sorted position late
+     sorted[unsafe_offset=p] = scores[unsafe_offset=Int(ids[unsafe_offset=p])]
  
  

@@ -818,8 +818,8 @@ def _rf_predict_ordered(
     association, the host walk's fold), the borrowed rows are predicted into
     the borrowed output, and the snapshot is released. The GIL stays held,
     as `forest_inference_binding` requires for the registry."""
-    var n_nodes = Int(offsets_p[n_trees])
-    if Int(offsets_p[0]) != 0 or n_nodes < n_trees:
+    var n_nodes = Int(offsets_p[unsafe_offset=n_trees])
+    if Int(offsets_p[unsafe_offset=0]) != 0 or n_nodes < n_trees:
         raise Error(name + ": tree_offsets must start at 0 and hold at least one node per tree")
     if n_nodes > 2147483647 // num_outputs:
         raise Error(name + ": node/output count exceeds Int32")

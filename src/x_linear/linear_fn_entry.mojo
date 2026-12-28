@@ -170,7 +170,7 @@ def _i64_vector(var name: String, values: List[Int]) -> ResultArray:
     var bytes = List[UInt8](length=max(count * 8, 8), fill=UInt8(0))
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
     for k in range(count):  # small-loop(a path's active features or iteration counts: model structure)
-        dst[k] = Int64(values[k])
+        dst[unsafe_offset=k] = Int64(values[k])
     return ResultArray(name^, MEMBER_I64, 1, count, 0, bytes^)
 
 
@@ -216,9 +216,9 @@ struct _Settings(Movable):
 
 def _companion(a: _IntP) raises -> NativeDescriptorCall:
     """The x_linear operations entry the route row lent (address LMF_XL)."""
-    if a[LMF_XL] == 0:
+    if a[unsafe_offset=LMF_XL] == 0:
         raise Error("RuntimeError: linear-model function entry: the request names no x_linear entry")
-    return _CallPtr(unsafe_from_address=a[LMF_XL])[0]
+    return _CallPtr(unsafe_from_address=a[unsafe_offset=LMF_XL])[unsafe_offset=0]
 
 
 def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32], mut lent: LentSlots) raises -> Int:
@@ -226,10 +226,10 @@ def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32], mut lent
     a sparse X (its dtype word carries the sparse layout bit, address 0 its descriptor) made dense once in `held` by the
     core's one densify, as the linear models' X is (core/sparse_admit.mojo), from host words: lent values come home
     first. The caller keeps `held` and `lent` until its fit has returned. Two bit tests for a dense host X."""
-    if (q[_X_DTYPE] & SPARSE_LAYOUT_BIT) == 0:
-        return lent.word(a[0], q[_N] * q[_D], on_device(q[_X_DTYPE]))
+    if (q[unsafe_offset=_X_DTYPE] & SPARSE_LAYOUT_BIT) == 0:
+        return lent.word(a[unsafe_offset=0], q[unsafe_offset=_N] * q[unsafe_offset=_D], on_device(q[unsafe_offset=_X_DTYPE]))
     var home = HomeSparse()
-    var made = sparse_densify(sparse_desc_read(home.address_of(a[0]), q[_N], q[_D], name), name, held).data
+    var made = sparse_densify(sparse_desc_read(home.address_of(a[unsafe_offset=0]), q[unsafe_offset=_N], q[unsafe_offset=_D], name), name, held).data
     _ = home^  # (a lent matrix's parts, read above)
     return made
 
@@ -237,7 +237,7 @@ def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32], mut lent
 def _say_dense(a: _IntP, q: _IntP, name: String, mut texts: List[String], mut categories: List[Int]):
     """The notice of a lent sparse X laid out dense on the host. Nothing for any other X, or in a CPU library."""
     comptime if HOST_RAN_REPORTS:
-        if (q[_X_DTYPE] & SPARSE_LAYOUT_BIT) != 0 and sparse_values_lent(a[0]):
+        if (q[unsafe_offset=_X_DTYPE] & SPARSE_LAYOUT_BIT) != 0 and sparse_values_lent(a[unsafe_offset=0]):
             texts.append(host_ran_text(name, "the dense layout of a sparse X",
                                        "its fit reads dense rows; give a dense X"))
             categories.append(_NOTICE_USER)
@@ -265,8 +265,8 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     non-negative fit, with its warning when max_iter cuts it; scikit-learn refuses it with a named solver other than
     'lbfgs' and with return_intercept (its 'auto' is then 'lbfgs')."""
     var solver = _ridge_solver(fn_word_int(q, _I))
-    var with_intercept = q[_I + 3] != 0
-    var positive = q[_I + 1] != 0
+    var with_intercept = q[unsafe_offset=_I + 3] != 0
+    var positive = q[unsafe_offset=_I + 1] != 0
     if positive and solver != "auto" and solver != "lbfgs":
         raise Error("ValueError: When positive=True, only 'lbfgs' solver can be used. Please change solver " + solver
                     + " to 'lbfgs' or set positive=False.")
@@ -275,10 +275,10 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
                     + "pass solver='auto', whose closed-form solve fits it, or set return_intercept=False.")
     var iterative = positive or solver == "lsqr" or solver == "sparse_cg"
     var s = _Settings()
-    s.put_float(String("alpha"), f[0])
+    s.put_float(String("alpha"), f[unsafe_offset=0])
     s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)
     s.put_text(String("solver"), solver^)
-    s.put_float(String("tol"), f[1])
+    s.put_float(String("tol"), f[unsafe_offset=1])
     # (max_iter is read by the iterative solvers only; ridge_regression's 0, which Ridge refuses, stays accepted without
     # one)
     if iterative and fn_given(q, _I + 5):
@@ -291,25 +291,25 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     else:
         s.put_none(String("random_state"))
     var form = EstimatorForm(String("Ridge"), String("ridge_regression"), s.keys, s.values)
-    var n = q[_N]
-    var t = max(q[_T], 1) if q[_RANK] == 2 else 1
-    var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
+    var n = q[unsafe_offset=_N]
+    var t = max(q[unsafe_offset=_T], 1) if q[unsafe_offset=_RANK] == 2 else 1
+    var weights = MemberMatrix(a[unsafe_offset=2], n, 1, MEMBER_F32) if a[unsafe_offset=2] != 0 else MemberMatrix()
     var dense = List[Float32]()
-    var x_at = a[0]
-    var x_dtype = q[_X_DTYPE]
+    var x_at = a[unsafe_offset=0]
+    var x_dtype = q[unsafe_offset=_X_DTYPE]
     if (x_dtype & SPARSE_LAYOUT_BIT) != 0:
         var lent = LentSlots()  # (a sparse X is made dense on the host: no slot is made)
         x_at = _x_words(a, q, String("ridge_regression"), dense, lent)
         x_dtype = MEMBER_F32
     # rows lent on the device (lane w925): Ridge reads its hand-off X (glm/linear_member.mojo `_handoff_op`) under the
     # class's own admission and refusals, but on Metal, whose contexts copy no buffer of another: there they come home
-    var x = FormX(form, x_at, n, q[_D], x_dtype, MEMBER_OP_FIT, MEMBER_ROUTE_VENDOR != VENDOR_METAL)
-    form.fit(x.view, MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](),
+    var x = FormX(form, x_at, n, q[unsafe_offset=_D], x_dtype, MEMBER_OP_FIT, MEMBER_ROUTE_VENDOR != VENDOR_METAL)
+    form.fit(x.view, MemberMatrix(a[unsafe_offset=1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](),
              List[SchemaValue]())
     x.keep()
     _ = len(dense)  # read by the fit through X's address
     form.attribute(String("coef_"), String("coef"), fields)
-    if q[_I + 2] != 0:
+    if q[unsafe_offset=_I + 2] != 0:
         form.attribute(String("n_iter_"), String("n_iter"), fields)
     if with_intercept:
         form.attribute(String("intercept_"), String("intercept"), fields)
@@ -334,7 +334,7 @@ def _given_gram(a: _IntP, q: _IntP, d: Int, name: String) raises -> List[Float32
                     + String(d) + "), got " + ("(" + String(count) + ",)" if cols == 0 else "("
                     + String(count // cols) + ", " + String(cols) + ")"))
     gram = List[Float32](length=max(count, 1), fill=Float32(0))
-    _ = admitted_cast_elements(a[LMF_GRAM], HP_F64, Int(gram.unsafe_ptr()), HP_F32, count)
+    _ = admitted_cast_elements(a[unsafe_offset=LMF_GRAM], HP_F64, Int(gram.unsafe_ptr()), HP_F32, count)
     if not host_all_finite_list(gram):
         raise Error("ValueError: " + name + " contains NaN or infinity.")
     return gram^
@@ -354,10 +354,10 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     coefficients, then n_iter with return_n_iter (scikit-learn's order)."""
     var max_iter = fn_word_int(q, _I)
     var lasso = fn_word_int(q, _I + 1) == 1
-    var return_path = q[_I + 2] != 0
-    var positive = q[_I + 4] != 0
-    var d = q[_D]
-    var n = fn_word_int(q, _I + 5) if gram else q[_N]
+    var return_path = q[unsafe_offset=_I + 2] != 0
+    var positive = q[unsafe_offset=_I + 4] != 0
+    var d = q[unsafe_offset=_D]
+    var n = fn_word_int(q, _I + 5) if gram else q[unsafe_offset=_N]
     if max_iter < 0:
         raise Error("ValueError: The 'max_iter' parameter of lars_path must be an int in the range [0, inf). Got "
                     + String(max_iter) + " instead.")
@@ -370,8 +370,8 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var n_scale = max(n, 1) if gram else n
     var ip: List[Int] = [max_iter, 0, 1 if lasso else 0, 1 if positive else 0, cap, LARS_GRAM if gram else 0,
                          n_scale if gram else 0]
-    var fp: List[Float64] = [f[0]]
-    lars_ask_floor(ip, fp, f[1])
+    var fp: List[Float64] = [f[unsafe_offset=0]]
+    lars_ask_floor(ip, fp, f[unsafe_offset=1])
     var n_out = lars_path_words(d, cap, False)
     var res = List[Float32](length=n_out, fill=Float32(0))
     var x_words = d * d if gram else n * d
@@ -380,19 +380,19 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var x_which = 1 if gram else 0
     var y_which = 1 - x_which
     var lent = LentSlots()  # (lanes w923, w925) the two arrays where they lie on the device
-    var x_at = lent.word(a[x_which], x_words, on_device(q[_X_DTYPE + x_which]))
+    var x_at = lent.word(a[unsafe_offset=x_which], x_words, on_device(q[unsafe_offset=_X_DTYPE + x_which]))
     # lane w850: lars_path's own Gram and Xy, after the targets (x_linear/lars.mojo `lars_given_targets`)
     var given = List[Float32]() if gram else _given_gram(a, q, d, String("Gram"))
     var targets = List[Float32]()
-    var y_there = on_device(q[_X_DTYPE + y_which])
-    var y_at = a[y_which]
-    if len(given) > 0 or (not gram and a[LMF_XY] != 0):
+    var y_there = on_device(q[unsafe_offset=_X_DTYPE + y_which])
+    var y_at = a[unsafe_offset=y_which]
+    if len(given) > 0 or (not gram and a[unsafe_offset=LMF_XY] != 0):
         var y_home = List[Float32]()  # (a y lent on the device is joined to host words: it comes home once)
         var y_from = y_at  # (a name of its own: `y_at` is the targets' address after the join)
         if y_there and y_words > 0:
             y_home = lent_home(y_at, y_words)
             y_from = Int(y_home.unsafe_ptr())
-        targets = lars_given_targets(ip, y_from, n, d, Int(given.unsafe_ptr()) if len(given) > 0 else 0, a[LMF_XY])
+        targets = lars_given_targets(ip, y_from, n, d, Int(given.unsafe_ptr()) if len(given) > 0 else 0, a[unsafe_offset=LMF_XY])
         _ = len(given)  # read through their addresses by the call above
         _ = len(y_home)
         y_at = Int(targets.unsafe_ptr())
@@ -427,7 +427,7 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
                                  0))
         fields.append(_i64_vector(String("active"), active))
         fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(res.unsafe_ptr())), 1, d, 0))
-    if q[_I + 3] != 0:
+    if q[unsafe_offset=_I + 3] != 0:
         fields.append(_i64_scalar(String("n_iter"), Int(res[d + 1])))
     _ = len(res)
 
@@ -446,8 +446,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     matrix at address 7: what the descent reads and whether Xy is read), 20 check_input (enet_path); floats 0 l1_ratio
     (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending), coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
     The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
-    var n = q[_N]
-    var d = q[_D]
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
 
     def descending(x: Float64, y: Float64) {imm d} -> Bool:
         _ = d
@@ -458,7 +458,7 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var count = 100
     var explicit = List[Float64]()
     var form = fn_word_int(q, _I)
-    if q[_I + 2] != 0:
+    if q[unsafe_offset=_I + 2] != 0:
         notices.append(String("'n_alphas' was deprecated in 1.9 and will be removed in 1.11. 'alphas' now accepts an "
                               + "integer value which removes the need to pass 'n_alphas'. The default value of 'alphas' "
                               + "will change from None to 100 in 1.11. Pass an explicit value to 'alphas' and leave "
@@ -468,10 +468,10 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     if form == 1:
         count = fn_word_int(q, _I + 1)
     elif form == 2:
-        var given = q[_ALPHAS]
-        var src = _F64P(unsafe_from_address=a[3])
+        var given = q[unsafe_offset=_ALPHAS]
+        var src = _F64P(unsafe_from_address=a[unsafe_offset=3])
         for k in range(given):  # small-loop(the caller's alphas: model structure)
-            explicit.append(src[k])
+            explicit.append(src[unsafe_offset=k])
         var m = len(explicit)
         if m > 1:
             # scikit-learn: np.sort(alphas)[::-1] (a list of one is kept as given)
@@ -486,8 +486,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         raise Error("ValueError: The 'alphas' parameter of " + (String("lasso_path") if lasso else String("enet_path"))
                     + " must be an int in the range [1, inf), an array-like or None. Got " + String(count)
                     + " instead.")
-    var l1_ratio = 1.0 if lasso else f[0]
-    var has_init = a[4] != 0
+    var l1_ratio = 1.0 if lasso else f[unsafe_offset=0]
+    var has_init = a[unsafe_offset=4] != 0
     # lane w689: ip[10] selection (ints 15: 0 'cyclic', 1 'random') and ip[11] random_state (ints 16), the
     # cross-validated fit's ECV_IP_RANDOM / ECV_IP_SEED; each alpha k of the path draws its own order (call k)
     var random_word = 0
@@ -495,35 +495,35 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         random_word = 1
     var seed_word = Int(cd_seed_word(fn_word_int(q, _I + 8)))
     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
-                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
+                         1 if q[unsafe_offset=_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
                          0,  # (ip[12] ECV_IP_GRAM: where a given Gram matrix starts in the targets, below)
                          0]  # (ip[13] ECV_IP_XY: where the caller's X'y starts in fp, below)
-    var fp: List[Float64] = [f[1], f[2], l1_ratio]
+    var fp: List[Float64] = [f[unsafe_offset=1], f[unsafe_offset=2], l1_ratio]
     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
         fp.append(explicit[k])
     if has_init:
-        var init = _F32P(unsafe_from_address=a[4])
+        var init = _F32P(unsafe_from_address=a[unsafe_offset=4])
         for j in range(d):  # small-loop(coef_init: one value per feature)
-            fp.append(Float64(init[j]))
+            fp.append(Float64(init[unsafe_offset=j]))
     # lane w849: Xy is read where scikit-learn descends on the Gram matrix (its `_pre_fit`: precompute=True, or 'auto'
     # with more rows than features), and not read otherwise, as there ("cannot use Xy if precompute is not Gram")
     var precompute = fn_word_int(q, _I + 9)
-    if a[LMF_XY] != 0 and (precompute == 1 or precompute == LMF_GRAM_GIVEN or (precompute == 2 and n > d)):
+    if a[unsafe_offset=LMF_XY] != 0 and (precompute == 1 or precompute == LMF_GRAM_GIVEN or (precompute == 2 and n > d)):
         ip[ECV_IP_XY] = len(fp)
-        var given = _F32P(unsafe_from_address=a[LMF_XY])
+        var given = _F32P(unsafe_from_address=a[unsafe_offset=LMF_XY])
         for j in range(d):  # small-loop(X'y: one value per feature)
-            fp.append(Float64(given[j]))
+            fp.append(Float64(given[unsafe_offset=j]))
     # y | n zero fold ids (the path request's targets: the fold-id words its statistics read, none excluded)
     # and, lane w850, a Gram matrix given as precompute after them, used in place of X'X (scikit-learn's `_pre_fit`)
     var gram = _given_gram(a, q, d, String("precompute"))
     var y_words = 2 * n + len(gram)
     var parts = List[Float32](length=max(y_words, 1), fill=Float32(0))
     if n > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=a[1]), count=n)
+        unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=a[unsafe_offset=1]), count=n)
     var record = ecv_path_words(d, count)
     var n_out = record
     if len(gram) > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + 2 * n, src=gram.unsafe_ptr(), count=len(gram))
+        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(2 * n), src=gram.unsafe_ptr(), count=len(gram))
         ip[ECV_IP_GRAM] = 2 * n
         n_out += 2  # the element of X's own Gram matrix the check compares (x_linear/cd.mojo `ecv_gram_record`)
     var res = List[Float32](length=n_out, fill=Float32(0))
@@ -537,7 +537,7 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     lent.keep()
     _ = len(parts)
     _ = len(dense)  # read by the fit through x_at
-    if len(gram) > 0 and (lasso or q[_I + 12] != 0):  # ints 20: enet_path's check_input
+    if len(gram) > 0 and (lasso or q[unsafe_offset=_I + 12] != 0):  # ints 20: enet_path's check_input
         var refusal = cd_gram_element_refusal(d, res[record + 1],
                                               gram[cd_gram_element_row(d) * d + cd_gram_element_col(d)])
         if refusal.byte_length() > 0:
@@ -556,10 +556,10 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var gp = _F64P(unsafe_from_address=Int(gaps.unsafe_ptr()))
     var iters = List[Int](capacity=count)
     for k in range(count):  # driver-loop: over the path's alphas (model structure)
-        gp[k] = Float64(res[base + count * d + k]) / Float64(max(n, 1))
+        gp[unsafe_offset=k] = Float64(res[base + count * d + k]) / Float64(max(n, 1))
         iters.append(Int(res[base + count * d + count + k]))
     fields.append(ResultArray(String("dual_gaps"), MEMBER_F64, 1, count, 0, gaps^))
-    if q[_I + 4] != 0:
+    if q[unsafe_offset=_I + 4] != 0:
         fields.append(_i64_vector(String("n_iters"), iters))
     _ = len(res)
     result_notices_append(fields, notices, categories)
@@ -581,26 +581,26 @@ struct _IsoTargets(Movable):
     var rooms: LentAnswers
 
     def __init__(out self, a: _IntP, q: _IntP, n: Int) raises:
-        var weighted = a[2] != 0
+        var weighted = a[unsafe_offset=2] != 0
         self.words = 2 * n if weighted else n
         self.joined = List[Float32]()
         self.slots = LentSlots()
         self.rooms = LentAnswers(True)
         self.at = 0
-        if on_device(q[_X_DTYPE]):
+        if on_device(q[unsafe_offset=_X_DTYPE]):
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
             else:
-                var there = a[0]
+                var there = a[unsafe_offset=0]
                 if weighted:
                     there = self.rooms.room(2 * n)
                     var ctx = sequence_ctx()
                     var whole = device_view[DType.float32](ctx, there, 2 * n)
                     var head = whole.create_sub_buffer[DType.float32](0, n)
                     var tail = whole.create_sub_buffer[DType.float32](n, n)
-                    var y = device_view[DType.float32](ctx, a[0], n)
+                    var y = device_view[DType.float32](ctx, a[unsafe_offset=0], n)
                     ctx.enqueue_copy(dst_buf=head, src_buf=y)
-                    ctx.enqueue_copy(dst_buf=tail, src_ptr=_F32P(unsafe_from_address=a[2]))
+                    ctx.enqueue_copy(dst_buf=tail, src_ptr=_F32P(unsafe_from_address=a[unsafe_offset=2]))
                     _ = head^  # views of the room, which this value keeps, and of the caller's words
                     _ = tail^
                     _ = y^
@@ -608,9 +608,9 @@ struct _IsoTargets(Movable):
                 self.at = self.slots.word(there, self.words, True)
                 return
         self.joined = List[Float32](length=self.words, fill=Float32(0))
-        unsafe_memcpy(dest=self.joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[0]), count=n)
+        unsafe_memcpy(dest=self.joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[unsafe_offset=0]), count=n)
         if weighted:
-            unsafe_memcpy(dest=self.joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=a[2]), count=n)
+            unsafe_memcpy(dest=self.joined.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=a[unsafe_offset=2]), count=n)
         self.at = Int(self.joined.unsafe_ptr())
 
 
@@ -622,14 +622,14 @@ def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
     is formed or read, so no row count limit comes from an order held as float32. ints 8 increasing, 9 y_min given,
     10 y_max given; floats 0 y_min, 1 y_max. AUDIT (lane w550-a3a): the first form fitted IsotonicRegression on x =
     the row order as float32 (refusing more than 2**24 rows), then interpolated its knots back."""
-    var n = q[_N]
+    var n = q[unsafe_offset=_N]
     if n == 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
-    var weighted = a[2] != 0
+    var weighted = a[unsafe_offset=2] != 0
     var held = _IsoTargets(a, q, n)
-    var ip: List[Int] = [1 if q[_I] != 0 else 0, 1 if fn_given(q, _I + 1) else 0, 1 if fn_given(q, _I + 2) else 0,
+    var ip: List[Int] = [1 if q[unsafe_offset=_I] != 0 else 0, 1 if fn_given(q, _I + 1) else 0, 1 if fn_given(q, _I + 2) else 0,
                          1 if weighted else 0, 1]
-    var fp: List[Float64] = [f[0], f[1]]
+    var fp: List[Float64] = [f[unsafe_offset=0], f[unsafe_offset=1]]
     var n_out = 3 + 2 * n
     var fitted = List[Float32](length=n_out, fill=Float32(0))
     # x is the targets' own words (read by the finite check only: the ordered fit takes no x), one column
@@ -654,29 +654,29 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     scan, each pool's first row and the weight the pooling summed), on the column's device. ints 8 increasing; address 2
     the weights. SciPy's words for weights of another length and for a weight that is not strictly positive. Once per
     call."""
-    var n = q[_N]
-    var weighted = a[2] != 0
+    var n = q[unsafe_offset=_N]
+    var weighted = a[unsafe_offset=2] != 0
     if weighted:
         # (the weights' length is the row's dims check, in SciPy's words: core/schema/functions/optimize.json)
-        var w = _F32P(unsafe_from_address=a[2])
+        var w = _F32P(unsafe_from_address=a[unsafe_offset=2])
         var bad = False
         for j in range(n):  # admission: the weights' sign check, SciPy's np.any(w <= 0), once per call
-            if w[j] <= Float32(0):
+            if w[unsafe_offset=j] <= Float32(0):
                 bad = True
                 break
         if bad:
             raise Error("ValueError: Weights w must be strictly positive.")
     if n == 0:
         # SciPy's empty answer: no pools, blocks [0]
-        fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=a[0]), 1, 0, 0))
-        fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=a[0]), 1, 0, 0))
+        fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=a[unsafe_offset=0]), 1, 0, 0))
+        fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=a[unsafe_offset=0]), 1, 0, 0))
         var none: List[Int] = [0]
         fields.append(_i64_vector(String("blocks"), none))
         return
     var held = _IsoTargets(a, q, n)
     # lane w641a: the flags as named locals (a conditional inside a typed list literal does not compile)
     var increasing = 0
-    if q[_I] != 0:
+    if q[unsafe_offset=_I] != 0:
         increasing = 1
     var weighted_word = 0
     if weighted:
@@ -692,10 +692,10 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     _ = held^  # its words were the fit's targets
     # the pools as the fit listed them: B of them at 3 n, their weights at n, their first rows at 2 n
     var firsts = _I32P(unsafe_from_address=xs + 8 * n)
-    var B = Int(_I32P(unsafe_from_address=xs + 12 * n)[0])
+    var B = Int(_I32P(unsafe_from_address=xs + 12 * n)[unsafe_offset=0])
     var starts = List[Int](length=B + 1, fill=n)  # the last word is n (SciPy's blocks[-1])
     for b in range(B):  # native data loop (the pools' first rows, packed as int64)
-        starts[b] = Int(firsts[b])
+        starts[b] = Int(firsts[unsafe_offset=b])
     fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=xs), 1, n, 0))
     fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=xs + 4 * n), 1, B, 0))
     fields.append(_i64_vector(String("blocks"), starts))
@@ -728,14 +728,14 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     when |F| <= 1.96 / sqrt(n - 3), tested as F^2 (n - 3) <= 1.96^2 (tanh keeps the sign); sqrt(S_xx S_yy) is
     exp(log(.) / 2) through the float64 seams and every product is pinned (checks/numerics.mojo), so x86-64, Arm and
     every GPU column warn alike. AUDIT (lane w550-a3a): the first form ran the sign body three times and never warned."""
-    var n = q[_N]
+    var n = q[unsafe_offset=_N]
     var increasing = False
     var warn = False
     if n > 0:
         var words = List[Int64](length=6, fill=Int64(0))
         var lent = LentSlots()  # a column lent on the device: a hand-off word (lanes w923, w925)
-        var x_at = lent.word(a[0], n, on_device(q[_X_DTYPE]))
-        var y_at = lent.word(a[1], n, on_device(q[_Y_DTYPE]))
+        var x_at = lent.word(a[unsafe_offset=0], n, on_device(q[unsafe_offset=_X_DTYPE]))
+        var y_at = lent.word(a[unsafe_offset=1], n, on_device(q[unsafe_offset=_Y_DTYPE]))
         # the admission's own counts (x_linear/linear_entry_table_ext.mojo XL_SPEARMAN_*; lane w611a)
         var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [x_at, y_at, Int(words.unsafe_ptr())]
         var count: Array[Int, XL_SPEARMAN_INTS] = [n]
@@ -783,12 +783,12 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     (a d x d Gram each) to read X'y from its first step, and coded each column on the host. The labels (address 1,
     float64 n) are turned into class codes once on the host (the sorted distinct labels, then each row's code by a
     search, rows split across the cores): the admission every classifier makes of its labels."""
-    var n = q[_N]
-    var d = q[_D]
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
     if n == 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(d) + ")) while a minimum of 1 is "
                     + "required.")
-    var labels = _F64P(unsafe_from_address=a[1])
+    var labels = _F64P(unsafe_from_address=a[unsafe_offset=1])
     # the classes: the sorted distinct labels (one sort of a copy; the admission's pass over the labels)
     var sorted_labels = List[Float64](length=max(n, 1), fill=0.0)
     if n > 0:
@@ -808,7 +808,7 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     var codes_at = Int(codes.unsafe_ptr())
     var classes_at = Int(classes.unsafe_ptr())
-    var labels_at = a[1]
+    var labels_at = a[unsafe_offset=1]
     var tasks = host_predict_task_count_work(n, n * 8)
     var chunk = host_predict_chunk(n, tasks)
 
@@ -821,11 +821,11 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
             var hi = c - 1
             while lo < hi:  # the first class not below the label (it is one of them)
                 var mid = (lo + hi) // 2
-                if cls[mid] < src[i]:
+                if cls[unsafe_offset=mid] < src[unsafe_offset=i]:
                     lo = mid + 1
                 else:
                     hi = mid
-            dst[i] = Int32(lo)
+            dst[unsafe_offset=i] = Int32(lo)
 
     if n > 0:
         host_parallelize(code_rows, tasks)
@@ -852,10 +852,10 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
         for u in range(cols * d):  # small-loop(the cols x d coded correlations: model structure)
             den = max(den, abs(Float64(xty[u])))
         _ = len(xty)
-    if q[_I + 1] != 0:
+    if q[unsafe_offset=_I + 1] != 0:
         for col in range(cols):  # driver-loop: over the coded columns (model structure)
             var total = Float64(n) if c == 1 else Float64(abs(2 * counts[col + shift] - n))
-            den = max(den, total * abs(f[0]))
+            den = max(den, total * abs(f[unsafe_offset=0]))
     _ = len(codes)
     _ = len(classes)
     if den == 0.0:
@@ -881,7 +881,7 @@ def linear_model_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0]:
+        if not a[unsafe_offset=0]:
             raise Error("RuntimeError: linear-model function entry: the request layout differs (no data)")
         var fields = List[ResultArray]()
         if operation == LMF_RIDGE_REGRESSION:

@@ -123,19 +123,19 @@ def svc_fit_host(
     if len(res.support_idx) != n_support or n_support > n_rows:
         raise Error("svc_fit: the host oracle returned support of an unexpected length; nothing written")
     for j in range(n_support):
-        dp[j] = res.dual_coefs[j]
-        sip[j] = res.support_idx[j]
+        dp[unsafe_offset=j] = res.dual_coefs[j]
+        sip[unsafe_offset=j] = res.support_idx[j]
         # `CollectSupportVectorMatrix`: row `support_idx[j]` of X.
         var r = Int(res.support_idx[j])
         if r < 0 or r >= n_rows:
             raise Error("svc_fit: the host oracle returned a support index out of range; nothing written")
         for col in range(n_cols):
-            smp[j * n_cols + col] = x[r * n_cols + col]
-    ip[0] = Float64(res.b)
-    ip[1] = Float64(n_support)
-    ip[2] = Float64(res.n_iter)
-    ip[3] = Float64(label0)
-    ip[4] = Float64(label1)
+            smp[unsafe_offset=j * n_cols + col] = x[r * n_cols + col]
+    ip[unsafe_offset=0] = Float64(res.b)
+    ip[unsafe_offset=1] = Float64(n_support)
+    ip[unsafe_offset=2] = Float64(res.n_iter)
+    ip[unsafe_offset=3] = Float64(label0)
+    ip[unsafe_offset=4] = Float64(label1)
     return n_support
 
 
@@ -169,7 +169,7 @@ def svc_predict_host(
     var xp = f32_ptr(x_address)
     if n_support == 0:
         for i in range(n_rows):
-            op[i] = label0 if predict_class and b < Float32(0.0) else (
+            op[unsafe_offset=i] = label0 if predict_class and b < Float32(0.0) else (
                 label1 if predict_class else b
             )
     else:
@@ -183,7 +183,7 @@ def svc_predict_host(
         )
         if predict_class:
             for i in range(n_rows):
-                op[i] = label0 if op[i] < Float32(0.0) else label1
+                op[unsafe_offset=i] = label0 if op[unsafe_offset=i] < Float32(0.0) else label1
 
 
 def svr_fit_host(
@@ -245,15 +245,15 @@ def svr_fit_host(
         if r < 0 or r >= n_rows:
             raise Error("svr_fit: the host oracle returned a support index out of range; nothing written")
     for j in range(n_support):
-        dp[j] = res.dual_coefs[j]
-        sip[j] = res.support_idx[j]
+        dp[unsafe_offset=j] = res.dual_coefs[j]
+        sip[unsafe_offset=j] = res.support_idx[j]
         # `CollectSupportVectorMatrix`: row `support_idx[j]` of X.
         var r = Int(res.support_idx[j])
         for col in range(n_cols):
-            smp[j * n_cols + col] = x[r * n_cols + col]
-    ip[0] = Float64(res.b)
-    ip[1] = Float64(n_support)
-    ip[2] = Float64(res.n_iter)
+            smp[unsafe_offset=j * n_cols + col] = x[r * n_cols + col]
+    ip[unsafe_offset=0] = Float64(res.b)
+    ip[unsafe_offset=1] = Float64(n_support)
+    ip[unsafe_offset=2] = Float64(res.n_iter)
     return n_support
 
 
@@ -285,7 +285,7 @@ def svr_predict_host(
     var kp = _kernel_params(kernel, gamma, degree, coef0)
     if n_support == 0:
         for i in range(n_rows):
-            op[i] = b
+            op[unsafe_offset=i] = b
     else:
         smo_oracle_decision_into(
             f32_ptr(dual_address), f32_ptr(support_address), n_support,

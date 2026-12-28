@@ -61,14 +61,14 @@ def text_fixed_open(desc: Int, what: String) raises -> TextFixed:
     if desc == 0:
         raise Error("ValueError: " + what + ": the description of a fixed-width text array must not be NULL")
     var w = _TF_I64P(unsafe_from_address=desc)
-    if Int(w[0]) != TEXT_FIXED_KIND:
-        raise Error("TypeError: " + what + " is a column of kind " + String(Int(w[0]))
+    if Int(w[unsafe_offset=0]) != TEXT_FIXED_KIND:
+        raise Error("TypeError: " + what + " is a column of kind " + String(Int(w[unsafe_offset=0]))
             + "; a fixed-width text array is MOJOLEARN_COLUMN_FIXED_TEXT")
-    var count = Int(w[2])
-    var flags = Int(w[3])
-    var base = Int(w[4])
-    var itemsize = Int(w[8])
-    var stride = Int(w[9])
+    var count = Int(w[unsafe_offset=2])
+    var flags = Int(w[unsafe_offset=3])
+    var base = Int(w[unsafe_offset=4])
+    var itemsize = Int(w[unsafe_offset=8])
+    var stride = Int(w[unsafe_offset=9])
     var wide = (flags & TEXT_FIXED_UCS4) != 0
     if count < 0 or count > TEXT_COLUMN_MAX:
         raise Error("ValueError: " + what + " is a text array of " + String(count) + " values (0 .. "
@@ -94,11 +94,11 @@ def _cell_units[wide: Bool](at: Int, width: Int) -> Int:
     var length = width
     comptime if wide:
         var cp = _TF_U32P(unsafe_from_address=at)
-        while length > 0 and cp[length - 1] == 0:
+        while length > 0 and cp[unsafe_offset=length - 1] == 0:
             length -= 1
     else:
         var bp = _TF_U8P(unsafe_from_address=at)
-        while length > 0 and bp[length - 1] == 0:
+        while length > 0 and bp[unsafe_offset=length - 1] == 0:
             length -= 1
     return length
 
@@ -124,7 +124,7 @@ def _measure_rows[wide: Bool, swapped: Bool](lo: Int, hi: Int, f: TextFixed, ter
             if terminated and nul < 0:
                 var bp = _TF_U8P(unsafe_from_address=at)
                 for i in range(units):  # this value's bytes
-                    if bp[i] == 0:
+                    if bp[unsafe_offset=i] == 0:
                         nul = k
                         break
     return total
@@ -155,10 +155,10 @@ def _write_rows[wide: Bool, swapped: Bool](lo: Int, hi: Int, f: TextFixed, termi
                     return
             at_byte += units
         if terminated:
-            _TF_U8P(unsafe_from_address=dst + at_byte)[0] = 0
+            _TF_U8P(unsafe_from_address=dst + at_byte)[unsafe_offset=0] = 0
             at_byte += 1
         if offsets != 0:
-            _TF_I64P(unsafe_from_address=offsets)[k + 1] = Int64(at_byte)
+            _TF_I64P(unsafe_from_address=offsets)[unsafe_offset=k + 1] = Int64(at_byte)
 
 
 def _tasks(f: TextFixed) -> Int:
@@ -177,14 +177,14 @@ def _measure(f: TextFixed, terminated: Bool, tasks: Int, chunk: Int, mut starts:
         var hi = min(lo + chunk, f.count)
         var nul = -1
         if f.swapped:
-            sp[t + 1] = _measure_rows[True, True](lo, hi, f, terminated, nul)
+            sp[unsafe_offset=t + 1] = _measure_rows[True, True](lo, hi, f, terminated, nul)
         elif f.wide:
-            sp[t + 1] = _measure_rows[True, False](lo, hi, f, terminated, nul)
+            sp[unsafe_offset=t + 1] = _measure_rows[True, False](lo, hi, f, terminated, nul)
         else:
-            sp[t + 1] = _measure_rows[False, False](lo, hi, f, terminated, nul)
+            sp[unsafe_offset=t + 1] = _measure_rows[False, False](lo, hi, f, terminated, nul)
         if terminated:
-            sp[t + 1] += hi - lo
-        np[t] = nul
+            sp[unsafe_offset=t + 1] += hi - lo
+        np[unsafe_offset=t] = nul
 
     host_parallelize(measure, tasks)
     _ = len(starts)
@@ -211,7 +211,7 @@ def _write(f: TextFixed, terminated: Bool, tasks: Int, chunk: Int, starts: List[
             _write_rows[True, False](lo, hi, f, terminated, dst, starts[t], offsets, bad)
         else:
             _write_rows[False, False](lo, hi, f, terminated, dst, starts[t], offsets, bad)
-        bp[t] = bad
+        bp[unsafe_offset=t] = bad
 
     host_parallelize(write, tasks)
     for t in range(tasks):  # small-loop(the tasks)

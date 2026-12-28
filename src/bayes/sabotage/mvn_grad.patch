@@ -6,8 +6,8 @@ index e24e804c16..70a692a2f6 100644
              else:
                  q3 = add(q3, t)
          var pr = fold4(q0, q1, q2, q3)
--        g[i] = -pr
-+        g[i] = -add(pr, Float32(0.0625))  # SABOTAGE bayes-mvn (lane cov-nf-c): the gradient off by 1/16
-         var term = mul(sub(th[i], loc[i]), pr)
+-        g[unsafe_offset=i] = -pr
++        g[unsafe_offset=i] = -add(pr, Float32(0.0625))  # SABOTAGE bayes-mvn (lane cov-nf-c): the gradient off by 1/16
+         var term = mul(sub(th[unsafe_offset=i], loc[unsafe_offset=i]), pr)
          var lane_i = i - (i // 4) * 4
          if lane_i == 0:

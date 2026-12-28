@@ -44,10 +44,10 @@ def cagra_prune(n: Int, kdeg: Int, knn: List[Int32], deg: Int) raises -> List[In
         var stamp = List[Int32](length=n, fill=Int32(-1))
         for a in range(span[0], span[1]):
             for k in range(kdeg):
-                cnt[k] = kdeg if Int(kp[a * kdeg + k]) == a else 0
+                cnt[k] = kdeg if Int(kp[unsafe_offset=a * kdeg + k]) == a else 0
             var distinct = True
             for k in range(kdeg):
-                var v = Int(kp[a * kdeg + k])
+                var v = Int(kp[unsafe_offset=a * kdeg + k])
                 if v < 0 or v >= n or Int(stamp[v]) == a:
                     distinct = False
                     break
@@ -55,26 +55,26 @@ def cagra_prune(n: Int, kdeg: Int, knn: List[Int32], deg: Int) raises -> List[In
                 rank[v] = Int32(k)
             if distinct:
                 for kad in range(kdeg - 1):
-                    var d = Int(kp[a * kdeg + kad])
+                    var d = Int(kp[unsafe_offset=a * kdeg + kad])
                     for kdb in range(kdeg):
-                        var cand = Int(kp[d * kdeg + kdb])
+                        var cand = Int(kp[unsafe_offset=d * kdeg + kdb])
                         if cand >= 0 and cand < n and Int(stamp[cand]) == a:
                             var kab = Int(rank[cand])
                             if kab > kad:
                                 cnt[kab] += 1
             else:
                 for k in range(kdeg):
-                    var v = Int(kp[a * kdeg + k])
+                    var v = Int(kp[unsafe_offset=a * kdeg + k])
                     if v >= 0 and v < n:
                         stamp[v] = Int32(-1)
                 for kad in range(kdeg - 1):
-                    var d = Int(kp[a * kdeg + kad])
+                    var d = Int(kp[unsafe_offset=a * kdeg + kad])
                     if d < 0 or d >= n:
                         continue  # no row to walk (prune_kernel skips it too)
                     for kdb in range(kdeg):
-                        var cand = Int(kp[d * kdeg + kdb])
+                        var cand = Int(kp[unsafe_offset=d * kdeg + kdb])
                         for kab in range(kad + 1, kdeg):
-                            if Int(kp[a * kdeg + kab]) == cand:
+                            if Int(kp[unsafe_offset=a * kdeg + kab]) == cand:
                                 cnt[kab] += 1
                                 break
             for i in range(deg):
@@ -83,13 +83,13 @@ def cagra_prune(n: Int, kdeg: Int, knn: List[Int32], deg: Int) raises -> List[In
                     if cnt[k] < 0xFFFF and (best < 0 or cnt[k] < cnt[best]):
                         best = k
                 if best < 0:
-                    sp[a] = Int32(1)
+                    sp[unsafe_offset=a] = Int32(1)
                     break
-                var sel = kp[a * kdeg + best]
+                var sel = kp[unsafe_offset=a * kdeg + best]
                 for k in range(kdeg):
-                    if kp[a * kdeg + k] == sel:
+                    if kp[unsafe_offset=a * kdeg + k] == sel:
                         cnt[k] = 0xFFFF
-                op[a * deg + i] = sel
+                op[unsafe_offset=a * deg + i] = sel
         _ = cnt^
         _ = rank^
         _ = stamp^
@@ -131,11 +131,11 @@ def cagra_reverse_merge(n: Int, deg: Int, pruned: List[Int32]) -> List[Int32]:
         var row = List[Int32](length=deg, fill=Int32(0))
         for nid in range(span[0], span[1]):
             for i in range(deg):
-                row[i] = op[nid * deg + i]
-            var kr = cp[nid] if cp[nid] < deg else deg
+                row[i] = op[unsafe_offset=nid * deg + i]
+            var kr = cp[unsafe_offset=nid] if cp[unsafe_offset=nid] < deg else deg
             while kr > 0:
                 kr -= 1
-                var v = rp[nid * deg + kr]
+                var v = rp[unsafe_offset=nid * deg + kr]
                 if v < 0:
                     continue
                 var pos = deg
@@ -154,7 +154,7 @@ def cagra_reverse_merge(n: Int, deg: Int, pruned: List[Int32]) -> List[Int32]:
                     s -= 1
                 row[protected] = v
             for i in range(deg):
-                op[nid * deg + i] = row[i]
+                op[unsafe_offset=nid * deg + i] = row[i]
         _ = row^
 
     ann_tasks(task, tasks)
@@ -195,14 +195,14 @@ def knn_rows_host(x: F32P, n: Int, d: Int, nn: Int, nn_d: F32P, nn_i: I32P):
             while jb < n_pad:
                 var acc = Array[SIMD[DType.float32, W], R](fill=SIMD[DType.float32, W](0.0))
                 for c in range(d):
-                    var b = tp.load[width=W](c * n_pad + jb)
+                    var b = tp.unsafe_load[width=W](c * n_pad + jb)
                     comptime for r in range(R):
                         if r < rows:
                             var a = SIMD[DType.float32, W](ftz(x.unsafe_load((i0 + r) * d + c)))
                             var diff = ftz_v[W](a - b)
                             acc[r] = ftz_v[W](mul_add_v[W](diff, diff, acc[r]))
                 comptime for r in range(R):
-                    dp.store(r * n_pad + jb, acc[r])
+                    dp.unsafe_store(r * n_pad + jb, acc[r])
                 jb += W
             for r in range(rows):
                 var i = i0 + r

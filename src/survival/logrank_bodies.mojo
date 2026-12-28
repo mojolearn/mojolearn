@@ -58,24 +58,24 @@ def lr_powd(x: UInt64, p: UInt64) -> UInt64:
 
 @always_inline
 def lr_prep_body(i: Int, dur: WP64, ev: WP64, has_t0: Bool, t0: UInt64, tp: WP64, ep: WP64):
-    var t = dur[i]
-    var e = W_ONE if lr_nonzero(ev[i]) else W_ZERO
+    var t = dur[unsafe_offset=i]
+    var e = W_ONE if lr_nonzero(ev[unsafe_offset=i]) else W_ZERO
     if has_t0 and wgt(t, t0):
         t = t0
         e = W_ZERO
-    tp[i] = t
-    ep[i] = e
+    tp[unsafe_offset=i] = t
+    ep[unsafe_offset=i] = e
 
 
 @always_inline
 def lr_count_body(s: Int, k: Int, ids: IP32, starts: IP32, ep: WP64, wt: WP64, codes: IP32, dp: WP64, rp: WP64):
-    for j in range(Int(starts[s]), Int(starts[s + 1])):  # the time's subjects, ascending index
-        var i = Int(ids[j])
-        var g = Int(codes[i])
-        var w = wt[i]
-        rp[s * k + g] = wadd(rp[s * k + g], w)
-        if lr_nonzero(ep[i]):
-            dp[s * k + g] = wadd(dp[s * k + g], w)
+    for j in range(Int(starts[unsafe_offset=s]), Int(starts[unsafe_offset=s + 1])):  # the time's subjects, ascending index
+        var i = Int(ids[unsafe_offset=j])
+        var g = Int(codes[unsafe_offset=i])
+        var w = wt[unsafe_offset=i]
+        rp[unsafe_offset=s * k + g] = wadd(rp[unsafe_offset=s * k + g], w)
+        if lr_nonzero(ep[unsafe_offset=i]):
+            dp[unsafe_offset=s * k + g] = wadd(dp[unsafe_offset=s * k + g], w)
 
 
 @always_inline
@@ -84,28 +84,28 @@ def lr_risk_part_body(unit: Int, nc: Int, k: Int, s_count: Int, rp: WP64, rtp: W
     var c = unit - g * nc
     var acc = W_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-        acc = wadd(acc, rp[s * k + g])
-    rtp[unit] = acc
+        acc = wadd(acc, rp[unsafe_offset=s * k + g])
+    rtp[unsafe_offset=unit] = acc
 
 
 @always_inline
 def lr_risk_offsets_body(g: Int, nc: Int, rtp: WP64, rop: WP64, gtp: WP64):
     var total = W_ZERO
     for c in range(nc):  # driver-loop: over the scan chunks (the group's whole weight, chunk order)
-        rop[g * nc + c] = total
-        total = wadd(total, rtp[g * nc + c])
-    gtp[g] = total
+        rop[unsafe_offset=g * nc + c] = total
+        total = wadd(total, rtp[unsafe_offset=g * nc + c])
+    gtp[unsafe_offset=g] = total
 
 
 @always_inline
 def lr_risk_body(unit: Int, nc: Int, k: Int, s_count: Int, rp: WP64, ap: WP64, rop: WP64, gtp: WP64):
     var g = unit // nc
     var c = unit - g * nc
-    var total = gtp[g]
-    var left = rop[unit]
+    var total = gtp[unsafe_offset=g]
+    var left = rop[unsafe_offset=unit]
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-        ap[s * k + g] = wsub(total, left)
-        left = wadd(left, rp[s * k + g])
+        ap[unsafe_offset=s * k + g] = wsub(total, left)
+        left = wadd(left, rp[unsafe_offset=s * k + g])
 
 
 @always_inline
@@ -113,20 +113,20 @@ def lr_totals_body(s: Int, k: Int, weighting: Int, dp: WP64, ap: WP64, np_: WP64
     var nn = W_ZERO
     var de = W_ZERO
     for g in range(k):  # small-loop(groups: one fixed order)
-        nn = wadd(nn, ap[s * k + g])
-        de = wadd(de, dp[s * k + g])
-    np_[s] = nn
-    dd[s] = de
+        nn = wadd(nn, ap[unsafe_offset=s * k + g])
+        de = wadd(de, dp[unsafe_offset=s * k + g])
+    np_[unsafe_offset=s] = nn
+    dd[unsafe_offset=s] = de
     if weighting == LRB_WILCOXON:
-        wp_[s] = nn
+        wp_[unsafe_offset=s] = nn
     elif weighting == LRB_TARONE_WARE:
-        wp_[s] = wsqrt(nn)
+        wp_[unsafe_offset=s] = wsqrt(nn)
 
 
 @always_inline
 def _peto_term(dd: WP64, np_: WP64, s: Int) -> UInt64:
     """1 - D / (N + 1) at time s."""
-    return wsub(W_ONE, wdiv(dd[s], wadd(np_[s], W_ONE)))
+    return wsub(W_ONE, wdiv(dd[unsafe_offset=s], wadd(np_[unsafe_offset=s], W_ONE)))
 
 
 @always_inline
@@ -134,23 +134,23 @@ def lr_peto_part_body(c: Int, s_count: Int, np_: WP64, dd: WP64, ptp: WP64):
     var acc = W_ONE
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
         acc = wmul(acc, _peto_term(dd, np_, s))
-    ptp[c] = acc
+    ptp[unsafe_offset=c] = acc
 
 
 @always_inline
 def lr_peto_offsets_body(nc: Int, ptp: WP64, pop: WP64):
     var off = W_ONE
     for c in range(nc):  # driver-loop: over the scan chunks (each chunk's offset, chunk order)
-        pop[c] = off
-        off = wmul(off, ptp[c])
+        pop[unsafe_offset=c] = off
+        off = wmul(off, ptp[unsafe_offset=c])
 
 
 @always_inline
 def lr_peto_scan_body(c: Int, s_count: Int, np_: WP64, dd: WP64, wp_: WP64, pop: WP64):
-    var running = pop[c]
+    var running = pop[unsafe_offset=c]
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
         running = wmul(running, _peto_term(dd, np_, s))
-        wp_[s] = running
+        wp_[unsafe_offset=s] = running
 
 
 @always_inline
@@ -158,45 +158,45 @@ def lr_fh_plain_body(s: Int, ids: IP32, starts: IP32, ev: WP64, ep: WP64, cnp: W
     """The time's subjects and its unweighted events (an event flag of magnitude at least one: lifelines reads the
     flags as integers)."""
     var e = W_ZERO
-    for j in range(Int(starts[s]), Int(starts[s + 1])):  # the time's subjects
-        var i = Int(ids[j])
-        if lr_nonzero(ep[i]) and (wle(W_ONE, ev[i]) or wle(ev[i], UInt64(0xBFF0000000000000))):
+    for j in range(Int(starts[unsafe_offset=s]), Int(starts[unsafe_offset=s + 1])):  # the time's subjects
+        var i = Int(ids[unsafe_offset=j])
+        if lr_nonzero(ep[unsafe_offset=i]) and (wle(W_ONE, ev[unsafe_offset=i]) or wle(ev[unsafe_offset=i], UInt64(0xBFF0000000000000))):
             e = wadd(e, W_ONE)
-    cnp[s] = wint(Int(starts[s + 1]) - Int(starts[s]))
-    cep[s] = e
+    cnp[unsafe_offset=s] = wint(Int(starts[unsafe_offset=s + 1]) - Int(starts[unsafe_offset=s]))
+    cep[unsafe_offset=s] = e
 
 
 @always_inline
 def lr_fh_count_part_body(c: Int, s_count: Int, cnp: WP64, ctp: WP64):
     var acc = W_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-        acc = wadd(acc, cnp[s])
-    ctp[c] = acc
+        acc = wadd(acc, cnp[unsafe_offset=s])
+    ctp[unsafe_offset=c] = acc
 
 
 @always_inline
 def lr_fh_removed_body(nc: Int, ctp: WP64, lop: WP64):
     var removed = W_ZERO
     for c in range(nc):  # driver-loop: over the scan chunks (each chunk's removals before it, chunk order)
-        lop[c] = removed
-        removed = wadd(removed, ctp[c])
+        lop[unsafe_offset=c] = removed
+        removed = wadd(removed, ctp[unsafe_offset=c])
 
 
 @always_inline
 def lr_fh_log_terms_body(c: Int, s_count: Int, n_all: UInt64, cnp: WP64, cep: WP64, lop: WP64, lsp: WP64,
                          ltp: WP64, cdp: IP32):
-    var at_risk = wsub(n_all, lop[c])
+    var at_risk = wsub(n_all, lop[unsafe_offset=c])
     var acc = W_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-        if wgt(cep[s], W_ZERO):
-            var rest = wsub(at_risk, cep[s])
+        if wgt(cep[unsafe_offset=s], W_ZERO):
+            var rest = wsub(at_risk, cep[unsafe_offset=s])
             if wgt(rest, W_ZERO):
-                lsp[s] = wsub(wlog(rest), wlog(at_risk))
-                acc = wadd(acc, lsp[s])
-            elif Int(cdp[c]) == s_count:
-                cdp[c] = Int32(s)
-        at_risk = wsub(at_risk, cnp[s])
-    ltp[c] = acc
+                lsp[unsafe_offset=s] = wsub(wlog(rest), wlog(at_risk))
+                acc = wadd(acc, lsp[unsafe_offset=s])
+            elif Int(cdp[unsafe_offset=c]) == s_count:
+                cdp[unsafe_offset=c] = Int32(s)
+        at_risk = wsub(at_risk, cnp[unsafe_offset=s])
+    ltp[unsafe_offset=c] = acc
 
 
 @always_inline
@@ -206,33 +206,33 @@ def lr_fh_offsets_body(nc: Int, s_count: Int, ltp: WP64, lop: WP64, cdp: IP32, d
     var dead_at = s_count
     var lsum = W_ZERO
     for c in range(nc):  # driver-loop: over the scan chunks (the first dead time, each chunk's log offset)
-        if Int(cdp[c]) < dead_at:
-            dead_at = Int(cdp[c])
-        lop[c] = lsum
-        lsum = wadd(lsum, ltp[c])
-    dead[0] = Int32(dead_at)
+        if Int(cdp[unsafe_offset=c]) < dead_at:
+            dead_at = Int(cdp[unsafe_offset=c])
+        lop[unsafe_offset=c] = lsum
+        lsum = wadd(lsum, ltp[unsafe_offset=c])
+    dead[unsafe_offset=0] = Int32(dead_at)
 
 
 @always_inline
 def lr_fh_scan_body(c: Int, s_count: Int, dead_at: Int, cep: WP64, lsp: WP64, lop: WP64, wp_: WP64, p: UInt64,
                     q: UInt64):
-    var log_before = lop[c]
+    var log_before = lop[unsafe_offset=c]
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
         var before = W_ZERO if s > dead_at else wexp(log_before)
-        wp_[s] = wmul(lr_powd(before, p), lr_powd(wsub(W_ONE, before), q))
-        if wgt(cep[s], W_ZERO):
-            log_before = wadd(log_before, lsp[s])
+        wp_[unsafe_offset=s] = wmul(lr_powd(before, p), lr_powd(wsub(W_ONE, before), q))
+        if wgt(cep[unsafe_offset=s], W_ZERO):
+            log_before = wadd(log_before, lsp[unsafe_offset=s])
 
 
 @always_inline
 def lr_factors_body(s: Int, np_: WP64, dd: WP64, wp_: WP64, fp_: WP64):
-    var nn = np_[s]
-    var de = dd[s]
+    var nn = np_[unsafe_offset=s]
+    var de = dd[unsafe_offset=s]
     # statistics.py:837-839: the ratio's inf / NaN at N = 1 is 1; for N < 1 the factor is negative, its square root
     # NaN, and lifelines' fillna(0) drops the time from V
     if wle(W_ONE, nn) and wgt(de, W_ZERO):
         var ratio = wdiv(wsub(nn, de), wsub(nn, W_ONE)) if not weq(nn, W_ONE) else W_ONE
-        fp_[s] = wdiv(wmul(wmul(wmul(wp_[s], wp_[s]), ratio), de), wmul(nn, nn))
+        fp_[unsafe_offset=s] = wdiv(wmul(wmul(wmul(wp_[unsafe_offset=s], wp_[unsafe_offset=s]), ratio), de), wmul(nn, nn))
 
 
 @always_inline
@@ -242,18 +242,18 @@ def lr_z_part_body(unit: Int, nc: Int, k: Int, s_count: Int, dp: WP64, ap: WP64,
     var c = unit - g * nc
     var acc = W_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-        var nn = np_[s]
-        if wgt(nn, W_ZERO) and wgt(dd[s], W_ZERO):
-            acc = wadd(acc, wmul(wp_[s], wsub(dp[s * k + g], wmul(ap[s * k + g], wdiv(dd[s], nn)))))
-    zpp[unit] = acc
+        var nn = np_[unsafe_offset=s]
+        if wgt(nn, W_ZERO) and wgt(dd[unsafe_offset=s], W_ZERO):
+            acc = wadd(acc, wmul(wp_[unsafe_offset=s], wsub(dp[unsafe_offset=s * k + g], wmul(ap[unsafe_offset=s * k + g], wdiv(dd[unsafe_offset=s], nn)))))
+    zpp[unsafe_offset=unit] = acc
 
 
 @always_inline
 def lr_z_total_body(g: Int, nc: Int, zpp: WP64, zp: WP64):
     var acc = W_ZERO
     for c in range(nc):  # driver-loop: over the scan chunks (chunk order)
-        acc = wadd(acc, zpp[g * nc + c])
-    zp[g] = acc
+        acc = wadd(acc, zpp[unsafe_offset=g * nc + c])
+    zp[unsafe_offset=g] = acc
 
 
 @always_inline
@@ -264,17 +264,17 @@ def lr_v_part_body(unit: Int, nc: Int, km1: Int, k: Int, s_count: Int, ap: WP64,
     var b = e - a * km1
     var acc = W_ZERO
     for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-        var f = fp_[s]
+        var f = fp_[unsafe_offset=s]
         if lr_nonzero(f):
-            var na = ap[s * k + a]
-            var cross = wsub(np_[s] if a == b else W_ZERO, ap[s * k + b])
+            var na = ap[unsafe_offset=s * k + a]
+            var cross = wsub(np_[unsafe_offset=s] if a == b else W_ZERO, ap[unsafe_offset=s * k + b])
             acc = wadd(acc, wmul(wmul(f, na), cross))
-    vpp[unit] = acc
+    vpp[unsafe_offset=unit] = acc
 
 
 @always_inline
 def lr_v_total_body(e: Int, nc: Int, vpp: WP64, vp: WP64):
     var acc = W_ZERO
     for c in range(nc):  # driver-loop: over the scan chunks (chunk order)
-        acc = wadd(acc, vpp[e * nc + c])
-    vp[e] = acc
+        acc = wadd(acc, vpp[unsafe_offset=e * nc + c])
+    vp[unsafe_offset=e] = acc

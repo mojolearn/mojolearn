@@ -113,14 +113,14 @@ def is_sc_op(op: Int) -> Bool:
 @always_inline
 def _st64(f: FP, i: Int, v: Int):
     """A 64-bit integer as two int words (low, high) at f[i], f[i + 1]."""
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     w.unsafe_store(i, UInt32(v & 0xFFFFFFFF))
     w.unsafe_store(i + 1, UInt32((v >> 32) & 0xFFFFFFFF))
 
 
 @always_inline
 def _ld64(f: FP, i: Int) -> Int:
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var lo = Int(w.unsafe_load(i))
     var hi = Int(w.unsafe_load(i + 1))
     return (hi << 32) | lo
@@ -597,13 +597,13 @@ def rg_adjust_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _k64(f: FP, i: Int) -> UInt64:
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     return (UInt64(w.unsafe_load(i)) << 32) | UInt64(w.unsafe_load(i + 1))
 
 
 @always_inline
 def _swap64(f: FP, i: Int, j: Int):
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var a0 = w.unsafe_load(i)
     var a1 = w.unsafe_load(i + 1)
     w.unsafe_store(i, w.unsafe_load(j))
@@ -685,7 +685,7 @@ def rg_pts_unit(t: Int, f: FP, q: IP):
 def _rg_rank_keys[ABS: Bool](t: Int, f: FP, q: IP):
     """The rank-key body (lane sc-cyto-2: one body, the |score| form a compile-time variant; the [False] form is
     the same instructions as before)."""
-    var w = f.bitcast[UInt32]()
+    var w = f.unsafe_bitcast[UInt32]()
     var d = p(q, 2)
     var c = t % d
     var s = ld(f, p(q, 0) + t)
@@ -753,7 +753,7 @@ def rg_rank_gather_unit(t: Int, f: FP, q: IP):
     var j = t // d
     var keys = p(q, 0)
     var word = _k64(f, keys + 2 * t)
-    var c = Int(f.bitcast[UInt32]().unsafe_load(keys + 2 * t + 1))
+    var c = Int(f.unsafe_bitcast[UInt32]().unsafe_load(keys + 2 * t + 1))
     var nc = sp_rank_chunks(d)
     var cl = sp_rank_chunk_len(d)
     var r = 0

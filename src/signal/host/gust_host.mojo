@@ -91,8 +91,8 @@ def gust_tables_host(coef: GustPtr, nc: Int, n: Int, m: Int, mut p32: List[Float
     var p = _at(p_words)
     var part = _at(part_words)
     var diag = _at(small_words)
-    var betas = diag + c
-    var scale = diag + 2 * c
+    var betas = diag.unsafe_offset(c)
+    var scale = diag.unsafe_offset(2 * c)
     gust_response_unit(coef, nc, m, obs, states)
 
     def column(k: Int) {imm coef, imm nc, imm m, imm obs, imm s, imm states}:
@@ -114,10 +114,10 @@ def gust_tables_host(coef: GustPtr, nc: Int, n: Int, m: Int, mut p32: List[Float
 
         host_parallelize(square, _tasks(chunks, _CHUNK_TASK), 2 * rows)
         gust_head_unit(mm, rows, c, j, part, diag, betas)
-        _reflect(mm, c, j, betas + j, rows, mm, c, 1, j + 1, c - j - 1, part, scale)
-    gust_small_unit(mm, rows, c, diag, diag + 3 * c, p)
+        _reflect(mm, c, j, betas.unsafe_offset(j), rows, mm, c, 1, j + 1, c - j - 1, part, scale)
+    gust_small_unit(mm, rows, c, diag, diag.unsafe_offset(3 * c), p)
     for j in range(kmax - 1, -1, -1):  # driver-loop: P^T = Q [pinv(R)^T; 0], the reflectors last first
-        _reflect(mm, c, j, betas + j, rows, p, 1, rows, 0, c, part, scale)
+        _reflect(mm, c, j, betas.unsafe_offset(j), rows, p, 1, rows, 0, c, part, scale)
     p32 = _round(p_words)
     w32 = _round(w_words)
     _ = len(obs_words)  # every list was read and written through its address above

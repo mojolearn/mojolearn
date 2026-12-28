@@ -100,7 +100,7 @@ struct WindowAsk(Copyable, Movable):
         self.p1 = 0
         self.scale = scale
         self.fs = fs
-        self.given = given.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
+        self.given = given.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
         self.given_count = len(given)
         self.nola = 0
         self.axis0 = AxisAsk(self.given)
@@ -153,14 +153,14 @@ def wsum_unit[POINTS: Bool](r: Int, n: Int, src: DW, dst: DW):
     var s2 = D64_ZERO
     for i in range(r * WSUM_RUN, min((r + 1) * WSUM_RUN, n)):  # the run, ascending
         comptime if POINTS:
-            var w = src[i]
+            var w = src[unsafe_offset=i]
             s1 = dadd(s1, w)
             s2 = dadd(s2, dmul(w, w))
         else:
-            s1 = dadd(s1, src[2 * i])
-            s2 = dadd(s2, src[2 * i + 1])
-    dst[2 * r] = s1
-    dst[2 * r + 1] = s2
+            s1 = dadd(s1, src[unsafe_offset=2 * i])
+            s2 = dadd(s2, src[unsafe_offset=2 * i + 1])
+    dst[unsafe_offset=2 * r] = s1
+    dst[unsafe_offset=2 * r + 1] = s2
 
 
 @always_inline
@@ -201,6 +201,6 @@ def istft_norm(j: Int, win: DW, nperseg: Int, nseg: Int, step: Int, crop: Int) -
     var last = min(p // step, nseg - 1)
     var sum = D64_ZERO
     for s in range(first, last + 1):  # the segments that cover p
-        var w = win[p - s * step]
+        var w = win[unsafe_offset=p - s * step]
         sum = dadd(sum, dmul(w, w))
     return sum if dgt(sum, _NOLA_FLOOR) else D64_ZERO

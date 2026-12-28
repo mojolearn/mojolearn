@@ -17,7 +17,7 @@ imports no parallel driver) so that the cache's release can free a parts record 
 
 CARE: the release binds each part's device in turn and releases its handle: once per parts record, never per search.
 State: none of its own (the record is the cache's); a CPU and a GPU library may both compile this file."""
-from std.memory import alloc
+from std.memory.alloc import unsafe_alloc
 from core.member_abi import MemberPlan
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -59,7 +59,7 @@ comptime ParIvfShardsP = MutPointer[ParIvfShards, MutUntrackedOrigin]
 
 def par_ivf_shards_heap() -> Int:
     """A new empty parts record on the heap (its address is what the twin cache keeps)."""
-    var made = alloc[ParIvfShards](1)
+    var made = unsafe_alloc[ParIvfShards](1)
     made.unsafe_write(ParIvfShards())
     return Int(made)
 
@@ -92,4 +92,4 @@ def par_ivf_shards_free(address: Int):
     var shards = ParIvfShardsP(unsafe_from_address=address)
     par_ivf_shards_release(shards)
     shards.unsafe_deinit_pointee()
-    shards.free()
+    shards.unsafe_free()

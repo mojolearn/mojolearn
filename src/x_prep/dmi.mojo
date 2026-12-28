@@ -76,16 +76,16 @@ def _load_kernel(f: FP, w: WP, pl: WP, Z: Int32, n: Int32, d: Int32, big_n: Int3
     var bn = Int(big_n)
     var c = t // bn
     var j = t - c * bn
-    pl[t] = UInt64(j)
+    pl[unsafe_offset=t] = UInt64(j)
     if j < Int(n):
         var x = ld(f, Int(Z) + j * Int(d) + c)
         if ties != Int32(0):
             var sb = Int(zs1) + c if Int(zs1) > 0 else 0
-            w[t] = (UInt64(key(x)) << UInt64(32)) | UInt64(key(_sec(f, sb, j * Int(d))))
+            w[unsafe_offset=t] = (UInt64(key(x)) << UInt64(32)) | UInt64(key(_sec(f, sb, j * Int(d))))
         else:
-            w[t] = (UInt64(key(x)) << UInt64(32)) | UInt64(j)
+            w[unsafe_offset=t] = (UInt64(key(x)) << UInt64(32)) | UInt64(j)
     else:
-        w[t] = PAD64
+        w[unsafe_offset=t] = PAD64
 
 
 def _global_kernel(w: WP, pl: WP, big_n: Int32, k: Int32, j: Int32, total: Int32):
@@ -98,14 +98,14 @@ def _global_kernel(w: WP, pl: WP, big_n: Int32, k: Int32, j: Int32, total: Int32
     var jj = Int(j)
     var i = 2 * jj * (r // jj) + (r % jj)
     var base = c * Int(big_n)
-    var a = w[base + i]
-    var b = w[base + i + jj]
+    var a = w[unsafe_offset=base + i]
+    var b = w[unsafe_offset=base + i + jj]
     if (a <= b) != ((i & Int(k)) == 0):
-        w[base + i] = b
-        w[base + i + jj] = a
-        var pa = pl[base + i]
-        pl[base + i] = pl[base + i + jj]
-        pl[base + i + jj] = pa
+        w[unsafe_offset=base + i] = b
+        w[unsafe_offset=base + i + jj] = a
+        var pa = pl[unsafe_offset=base + i]
+        pl[unsafe_offset=base + i] = pl[unsafe_offset=base + i + jj]
+        pl[unsafe_offset=base + i + jj] = pa
 
 
 def _tile_kernel(w: WP, pl: WP, big_n: Int32, k_lo: Int32, k_hi: Int32):
@@ -114,31 +114,31 @@ def _tile_kernel(w: WP, pl: WP, big_n: Int32, k_lo: Int32, k_hi: Int32):
     var tid = Int(thread_idx.x)
     var g0 = Int(block_idx.x) * MTILE
     var row0 = g0 % Int(big_n)
-    s[tid] = w[g0 + tid]
-    s[tid + MTG] = w[g0 + tid + MTG]
-    sp[tid] = pl[g0 + tid]
-    sp[tid + MTG] = pl[g0 + tid + MTG]
+    s[unsafe_offset=tid] = w[unsafe_offset=g0 + tid]
+    s[unsafe_offset=tid + MTG] = w[unsafe_offset=g0 + tid + MTG]
+    sp[unsafe_offset=tid] = pl[unsafe_offset=g0 + tid]
+    sp[unsafe_offset=tid + MTG] = pl[unsafe_offset=g0 + tid + MTG]
     barrier()
     var k = Int(k_lo)
     while k <= Int(k_hi):
         var jj = min(k // 2, MTG)
         while jj >= 1:
             var i = 2 * jj * (tid // jj) + (tid % jj)
-            var a = s[i]
-            var b = s[i + jj]
+            var a = s[unsafe_offset=i]
+            var b = s[unsafe_offset=i + jj]
             if (a <= b) != (((row0 + i) & k) == 0):
-                s[i] = b
-                s[i + jj] = a
-                var pa = sp[i]
-                sp[i] = sp[i + jj]
-                sp[i + jj] = pa
+                s[unsafe_offset=i] = b
+                s[unsafe_offset=i + jj] = a
+                var pa = sp[unsafe_offset=i]
+                sp[unsafe_offset=i] = sp[unsafe_offset=i + jj]
+                sp[unsafe_offset=i + jj] = pa
             barrier()
             jj //= 2
         k *= 2
-    w[g0 + tid] = s[tid]
-    w[g0 + tid + MTG] = s[tid + MTG]
-    pl[g0 + tid] = sp[tid]
-    pl[g0 + tid + MTG] = sp[tid + MTG]
+    w[unsafe_offset=g0 + tid] = s[unsafe_offset=tid]
+    w[unsafe_offset=g0 + tid + MTG] = s[unsafe_offset=tid + MTG]
+    pl[unsafe_offset=g0 + tid] = sp[unsafe_offset=tid]
+    pl[unsafe_offset=g0 + tid + MTG] = sp[unsafe_offset=tid + MTG]
 
 
 #: labels whose fill counters `_prep_kernel` keeps in registers (more: in the scratch)
@@ -198,8 +198,8 @@ def _prep_kernel(f: FP, w: WP, u: UP, q: IP, big_n: Int32):
                 break
             if l + 1 > nlab:
                 nlab = l + 1
-    fu[meta + _M_FLAG] = UInt32(flag)
-    fu[meta + _M_NLAB] = UInt32(nlab)
+    fu[unsafe_offset=meta + _M_FLAG] = UInt32(flag)
+    fu[unsafe_offset=meta + _M_NLAB] = UInt32(nlab)
     if flag != 0:
         return
     var wb = c * Int(big_n)
@@ -216,7 +216,7 @@ def _prep_kernel(f: FP, w: WP, u: UP, q: IP, big_n: Int32):
         for l in range(nlab):
             cntr[l + 1] += cntr[l]
         for l in range(nlab + 1):
-            fu[start + l] = cntr[l]
+            fu[unsafe_offset=start + l] = cntr[l]
         # cntr[l] is now label l's fill counter
         var multi = Array[Bool, MLAB](fill=False)
         for l in range(nlab):
@@ -227,7 +227,7 @@ def _prep_kernel(f: FP, w: WP, u: UP, q: IP, big_n: Int32):
             var m = min(MRUN, n - r0)
             var jj = Array[Int, MRUN](fill=0)
             for v in range(m):
-                jj[v] = Int(w[wb + r0 + v])
+                jj[v] = Int(w[unsafe_offset=wb + r0 + v])
             var ll = Array[Int, MRUN](fill=0)
             var xx = Array[UInt32, MRUN](fill=UInt32(0))
             var ss = Array[UInt32, MRUN](fill=UInt32(0))
@@ -239,55 +239,55 @@ def _prep_kernel(f: FP, w: WP, u: UP, q: IP, big_n: Int32):
                 var l = ll[v]
                 var at = Int(cntr[l])
                 cntr[l] = UInt32(at + 1)
-                fu[bx + at] = xx[v]
-                fu[bs + at] = ss[v]
-                fu[pos + jj[v]] = UInt32(at)
+                fu[unsafe_offset=bx + at] = xx[v]
+                fu[unsafe_offset=bs + at] = ss[v]
+                fu[unsafe_offset=pos + jj[v]] = UInt32(at)
                 if multi[l]:
-                    fu[ax + na] = xx[v]
-                    fu[as_ + na] = ss[v]
+                    fu[unsafe_offset=ax + na] = xx[v]
+                    fu[unsafe_offset=as_ + na] = ss[v]
                     na += 1
             r0 += m
-        fu[meta + _M_NA] = UInt32(na)
+        fu[unsafe_offset=meta + _M_NA] = UInt32(na)
         return
     for l in range(nlab + 1):
-        fu[start + l] = 0
+        fu[unsafe_offset=start + l] = 0
     for j in range(n):
         var l = Int(ld(f, lb + j))
-        fu[start + l + 1] = fu[start + l + 1] + 1
+        fu[unsafe_offset=start + l + 1] = fu[unsafe_offset=start + l + 1] + 1
     for l in range(nlab):
-        fu[start + l + 1] = fu[start + l + 1] + fu[start + l]
+        fu[unsafe_offset=start + l + 1] = fu[unsafe_offset=start + l + 1] + fu[unsafe_offset=start + l]
     var na = 0
     # the fill counters (one per label) live in the all_s slots until the
     # class split is done; all_s is written last
     for l in range(nlab):
-        fu[fillb + l] = fu[start + l]
+        fu[unsafe_offset=fillb + l] = fu[unsafe_offset=start + l]
     for r in range(n):
-        var j = Int(w[wb + r])
+        var j = Int(w[unsafe_offset=wb + r])
         var l = Int(ld(f, lb + j))
-        var at = Int(fu[fillb + l])
-        fu[fillb + l] = UInt32(at + 1)
-        fu[bx + at] = bitcast[DType.uint32](ld(f, zb + j * d))
-        fu[bs + at] = bitcast[DType.uint32](_sec(f, sb, j * d))
-        fu[pos + j] = UInt32(at)
+        var at = Int(fu[unsafe_offset=fillb + l])
+        fu[unsafe_offset=fillb + l] = UInt32(at + 1)
+        fu[unsafe_offset=bx + at] = bitcast[DType.uint32](ld(f, zb + j * d))
+        fu[unsafe_offset=bs + at] = bitcast[DType.uint32](_sec(f, sb, j * d))
+        fu[unsafe_offset=pos + j] = UInt32(at)
     for r in range(n):
-        var j = Int(w[wb + r])
+        var j = Int(w[unsafe_offset=wb + r])
         var l = Int(ld(f, lb + j))
         if Int(ld(f, cb + l)) > 1:
-            fu[ax + na] = bitcast[DType.uint32](ld(f, zb + j * d))
+            fu[unsafe_offset=ax + na] = bitcast[DType.uint32](ld(f, zb + j * d))
             na += 1
     na = 0
     for r in range(n):
-        var j = Int(w[wb + r])
+        var j = Int(w[unsafe_offset=wb + r])
         var l = Int(ld(f, lb + j))
         if Int(ld(f, cb + l)) > 1:
-            fu[as_ + na] = bitcast[DType.uint32](_sec(f, sb, j * d))
+            fu[unsafe_offset=as_ + na] = bitcast[DType.uint32](_sec(f, sb, j * d))
             na += 1
-    fu[meta + _M_NA] = UInt32(na)
+    fu[unsafe_offset=meta + _M_NA] = UInt32(na)
 
 
 @always_inline
 def _fx(u: UP, i: Int) -> Float32:
-    return bitcast[DType.float32](u[i])
+    return bitcast[DType.float32](u[unsafe_offset=i])
 
 
 @always_inline
@@ -546,7 +546,7 @@ def _point_ties_kernel(f: FP, u: UP, q: IP, total: Int32):
     var c = t % d
     var U = c * (6 * n + 5)
     var meta = U + 6 * n + 1
-    if u[meta + _M_FLAG] != UInt32(0):
+    if u[unsafe_offset=meta + _M_FLAG] != UInt32(0):
         mi_cd_unit(t, f, q)
         return
     var zb = p(q, 0) + c
@@ -564,11 +564,11 @@ def _point_ties_kernel(f: FP, u: UP, q: IP, total: Int32):
     var bx = U
     var bsb = U + n
     var start = U + 5 * n
-    var b = Int(u[start + li])
-    var e = Int(u[start + li + 1])
+    var b = Int(u[unsafe_offset=start + li])
+    var e = Int(u[unsafe_offset=start + li + 1])
     var bp = Array[Float32, MAX_K](fill=BIG)
     var bs = Array[Float32, MAX_K](fill=BIG)
-    var pi = Int(u[U + 2 * n + i])
+    var pi = Int(u[unsafe_offset=U + 2 * n + i])
     # the run holding point i, then runs outward with the walk's stop rule:
     # stop once kl points were considered and the next run is farther
     var g0 = _run_lo(u, bx, b, pi + 1)
@@ -598,7 +598,7 @@ def _point_ties_kernel(f: FP, u: UP, q: IP, total: Int32):
             Rr = rend
     var rp = bp[kl - 1]
     var rs = bs[kl - 1]
-    var na = Int(u[meta + _M_NA])
+    var na = Int(u[unsafe_offset=meta + _M_NA])
     var mall = _count_within_ties(u, U + 3 * n, U + 4 * n, na, xi, si, rp, rs)
     st(f, out, sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
                    special_digamma_pos(Float32(mall))))
@@ -630,7 +630,7 @@ def mi_cd_device(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dw
     var w = WP(unsafe_from_address=Int(dw.unsafe_ptr()))
     var pl = WP(unsafe_from_address=Int(dw.unsafe_ptr()) + 8 * tot)
     var u = du.unsafe_ptr()
-    var qp = dq.unsafe_ptr() + qoff
+    var qp = dq.unsafe_ptr().unsafe_offset(qoff)
     comptime BS = 256
     ctx.enqueue_function[_load_kernel](
         f, w, pl, Int32(Z), Int32(n), Int32(d), Int32(big_n), Int32(tot), Int32(zs1), Int32(1),

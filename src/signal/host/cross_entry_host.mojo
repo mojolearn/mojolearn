@@ -83,11 +83,11 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
             var z = (csd_cell_adaptive(yp, dp, epochs, ch, kk, nf, fo, i, ij - i * ch, ascale) if adaptive
                      else csd_cell(yp, lp, epochs, ch, kk, nf, fo, i, ij - i * ch, scale))
             if into_caller:
-                re_p[w] = z[0]
-                im_p[w] = z[1]
+                re_p[unsafe_offset=w] = z[0]
+                im_p[unsafe_offset=w] = z[1]
             else:
-                re_p[2 * w] = z[0]
-                re_p[2 * w + 1] = z[1]
+                re_p[unsafe_offset=2 * w] = z[0]
+                re_p[unsafe_offset=2 * w + 1] = z[1]
 
     host_parallelize(csd_task, _tasks(cells), 16 * cells * epochs * kk)
     var cp = _fp(csd)
@@ -99,7 +99,7 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
                 var fo = w // (ch * ch)
                 var ij = w - fo * ch * ch
                 var i = ij // ch
-                dst[w] = coherence_cell(cp, ch, fo, i, ij - i * ch)
+                dst[unsafe_offset=w] = coherence_cell(cp, ch, fo, i, ij - i * ch)
 
         host_parallelize(coh_task, _tasks(cells), 32 * cells)
     cross_finish(c, kk, r.warn, result)
@@ -140,7 +140,7 @@ def cross_tfr_host(c: CrossCall) raises:
                 var s = w // (nf * tout)
                 var ft = w - s * nf * tout
                 var fo = ft // tout
-                dst[w] = tfr_power_cell(x, s, t, wp, op, lp, nf, tapers, fo, tfr_time_index(ft - fo * tout, t, decim))
+                dst[unsafe_offset=w] = tfr_power_cell(x, s, t, wp, op, lp, nf, tapers, fo, tfr_time_index(ft - fo * tout, t, decim))
 
         host_parallelize(power_task, _tasks(cells), 64 * cells * t)
     elif output == TFR_AVG_POWER or output == TFR_ITC or output == TFR_AVG_POWER_ITC:
@@ -155,12 +155,12 @@ def cross_tfr_host(c: CrossCall) raises:
                 var z = tfr_avg_cell(x, cc, ch, epochs, t, wp, op, lp, nf, tapers, fo,
                                      tfr_time_index(ft - fo * tout, t, decim), output)
                 if output == TFR_AVG_POWER:
-                    dst[w] = z[0]
+                    dst[unsafe_offset=w] = z[0]
                 elif output == TFR_ITC:
-                    dst[w] = z[1]
+                    dst[unsafe_offset=w] = z[1]
                 else:
-                    dst[2 * w] = z[0]
-                    dst[2 * w + 1] = z[1]
+                    dst[unsafe_offset=2 * w] = z[0]
+                    dst[unsafe_offset=2 * w + 1] = z[1]
 
         host_parallelize(avg_task, _tasks(cells), 64 * cells * t)
     else:
@@ -177,12 +177,12 @@ def cross_tfr_host(c: CrossCall) raises:
                 var m = mft // (nf * tout)
                 var ft = mft - m * nf * tout
                 var fo = ft // tout
-                var z = tfr_conv(x, s, t, wp, Int(op[m * nf + fo]), Int(lp[fo]), tfr_time_index(ft - fo * tout, t, decim))
+                var z = tfr_conv(x, s, t, wp, Int(op[unsafe_offset=m * nf + fo]), Int(lp[unsafe_offset=fo]), tfr_time_index(ft - fo * tout, t, decim))
                 if output == TFR_COMPLEX:
-                    dst[2 * w] = z[0]
-                    dst[2 * w + 1] = z[1]
+                    dst[unsafe_offset=2 * w] = z[0]
+                    dst[unsafe_offset=2 * w + 1] = z[1]
                 else:
-                    dst[w] = s_atan2(z[1], z[0])
+                    dst[unsafe_offset=w] = s_atan2(z[1], z[0])
 
         host_parallelize(cplx_task, _tasks(cells), 64 * cells * t)
     _ = len(wv.words)
@@ -225,9 +225,9 @@ def cross_jackknife_host(c: CrossCall, result: Int) raises:
         for w in range(w0 * CROSS_HOST_CHUNK, min((w0 + 1) * CROSS_HOST_CHUNK, cells)):  # the task's (signal, f)
             var s = w // nf
             var v = jackknife_cell(yp, lp, s, kk, nf, w - s * nf)
-            jv[w] = v
-            lo[w] = jackknife_ci(psd[w], v, q, False)
-            hi[w] = jackknife_ci(psd[w], v, q, True)
+            jv[unsafe_offset=w] = v
+            lo[unsafe_offset=w] = jackknife_ci(psd[unsafe_offset=w], v, q, False)
+            hi[unsafe_offset=w] = jackknife_ci(psd[unsafe_offset=w], v, q, True)
 
     host_parallelize(task, _tasks(cells), 32 * cells * kk * kk)
     cross_finish(c, kk, rp.warn, result)

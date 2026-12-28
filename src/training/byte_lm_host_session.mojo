@@ -49,7 +49,7 @@ def host_state_validate(p: List[Float32], m: List[Float32], v: List[Float32],
 def host_tokens(address: Int, cells: Int, vocab: Int) raises:
     var values = i32_ptr(address)
     for i in range(cells):  # cpu-route: native CPU token admission, no arithmetic fallback
-        if values[i] < 0 or Int(values[i]) >= vocab:
+        if values[unsafe_offset=i] < 0 or Int(values[unsafe_offset=i]) >= vocab:
             raise Error("byte LM: token id outside [0, vocab)")
 
 
@@ -101,7 +101,7 @@ def host_scatter(flat: Int, named: List[Int], cfg: ByteConfig) raises:
     var offset = 0
     for i in range(len(named)):  # driver-loop: over named parameter tensor spans
         var count = cfg.param_count(i)
-        unsafe_memcpy(dest=f32_ptr(named[i]), src=f32_ptr(flat) + offset, count=count)
+        unsafe_memcpy(dest=f32_ptr(named[i]), src=f32_ptr(flat).unsafe_offset(offset), count=count)
         offset += count
 
 
@@ -269,7 +269,7 @@ struct ByteHostSession(Movable, Writable):
                 var bits = host_loss_bits(byte_host_train_native([src_p, src_m, src_v, ids + k * n_ids * 4,
                     Int(grad.unsafe_ptr()), Int(p.unsafe_ptr()), Int(m.unsafe_ptr()), Int(v.unsafe_ptr())],
                     cfg, self.optimizer, completed + k))
-                loss_out[k] = UInt32(bits)
+                loss_out[unsafe_offset=k] = UInt32(bits)
                 src_p = Int(p.unsafe_ptr())
                 src_m = Int(m.unsafe_ptr())
                 src_v = Int(v.unsafe_ptr())
@@ -339,7 +339,7 @@ struct ByteHostSession(Movable, Writable):
         var loss: Int
         # the composed host loss on every core (the oracle's bits)
         loss = host_loss_bits(byte_host_loss_native([Int(self.p.unsafe_ptr()), a[0]], cfg, 1, 0))
-        MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[2])[0] = UInt32(loss)
+        MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[2])[unsafe_offset=0] = UInt32(loss)
         return self.completed
 
     def rollback(mut self) raises -> Int:
@@ -409,7 +409,7 @@ struct ByteHostSession(Movable, Writable):
             var base = (row * length + Int(lengths[row]) - 1) * vocab
             argmax_rows_f32(f32_ptr(Int(full.unsafe_ptr()) + base * 4), 1, vocab,
                             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(picked.unsafe_ptr()) + row * 8))
-            out[row] = Int32(picked[row])
+            out[unsafe_offset=row] = Int32(picked[row])
         _ = full^
         return batch
 

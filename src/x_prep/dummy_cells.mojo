@@ -81,7 +81,7 @@ trait DmColumn(Deinitable, Movable):
 
 @always_inline
 def dm_weight(w: DmU, weighted: Bool, row: Int) -> D64:
-    return dfrom_f32(ftz(bitcast[DType.float32](w[row]))) if weighted else D64_ONE
+    return dfrom_f32(ftz(bitcast[DType.float32](w[unsafe_offset=row]))) if weighted else D64_ONE
 
 
 @always_inline
@@ -108,7 +108,7 @@ def _line_of(offsets: DmW, count: Int, unit: Int) -> Int:
     var high = count
     while high - low > 1:  # bisection of the lines
         var middle = (low + high) // 2
-        if offsets[middle] <= UInt64(unit):
+        if offsets[unsafe_offset=middle] <= UInt64(unit):
             low = middle
         else:
             high = middle
@@ -119,12 +119,12 @@ def _line_of(offsets: DmW, count: Int, unit: Int) -> Int:
 def dm_class_leaf(t: Int, order_at: Int, starts_at: Int, offsets_at: Int, classes: Int, weighted: Bool, to: Int,
                   w: DmU, v: DmW):
     """Leaf t of the classes' weight sums: a run of DM_LEAF rows of one class, in row order."""
-    var c = _line_of(v + offsets_at, classes, t)
-    var first = Int(v[starts_at + c]) + (t - Int(v[offsets_at + c])) * DM_LEAF
+    var c = _line_of(v.unsafe_offset(offsets_at), classes, t)
+    var first = Int(v[unsafe_offset=starts_at + c]) + (t - Int(v[unsafe_offset=offsets_at + c])) * DM_LEAF
     var total = D64_ZERO
-    for q in range(first, min(first + DM_LEAF, Int(v[starts_at + c + 1]))):  # the leaf's rows
-        total = dadd(total, dm_weight(w, weighted, Int(v[order_at + q])))
-    v[to + t] = total
+    for q in range(first, min(first + DM_LEAF, Int(v[unsafe_offset=starts_at + c + 1]))):  # the leaf's rows
+        total = dadd(total, dm_weight(w, weighted, Int(v[unsafe_offset=order_at + q])))
+    v[unsafe_offset=to + t] = total
 
 
 @always_inline
@@ -136,8 +136,8 @@ def dm_mean_leaf(t: Int, j: Int, rows: Int, outputs: Int, weighted: Bool, y: DmU
         if j == outputs:
             total = dadd(total, weight)
         else:
-            total = dadd(total, dmul(weight, dfrom_f32(ftz(bitcast[DType.float32](y[i * outputs + j])))))
-    v[t * (outputs + 1) + j] = total
+            total = dadd(total, dmul(weight, dfrom_f32(ftz(bitcast[DType.float32](y[unsafe_offset=i * outputs + j])))))
+    v[unsafe_offset=t * (outputs + 1) + j] = total
 
 
 @always_inline
@@ -147,26 +147,26 @@ def dm_weight_find(rows: Int, order_at: Int, leaves_at: Int, leaves: Int, to: In
     leaves before its own plus the running sum inside it."""
     var total = D64_ZERO
     for t in range(leaves):  # the leaves, in order
-        total = dadd(total, v[leaves_at + t])
+        total = dadd(total, v[unsafe_offset=leaves_at + t])
     var aim = dmul(fraction, total)
     var zero = deq(aim, D64_ZERO)
     var found = rows - 1
     var before = D64_ZERO
     for t in range(leaves):  # the leaves, in order
-        var through = dadd(before, v[leaves_at + t])
+        var through = dadd(before, v[unsafe_offset=leaves_at + t])
         if dlt(through, aim) or (zero and not dgt(through, D64_ZERO)):
             before = through
             continue
         var inside = D64_ZERO
         found = min((t + 1) * DM_LEAF, rows) - 1
         for q in range(t * DM_LEAF, min((t + 1) * DM_LEAF, rows)):  # the leaf's rows
-            inside = dadd(inside, dm_weight(w, True, Int(v[order_at + q])))
+            inside = dadd(inside, dm_weight(w, True, Int(v[unsafe_offset=order_at + q])))
             var held = dadd(before, inside)
             if not (dlt(held, aim) or (zero and not dgt(held, D64_ZERO))):
                 found = q
                 break
         break
-    v[to] = v[Int(v[order_at + found])]
+    v[unsafe_offset=to] = v[unsafe_offset=Int(v[unsafe_offset=order_at + found])]
 
 
 @always_inline
@@ -179,7 +179,7 @@ def dm_drawn(r: Int, first: Int, classes: Int, limits_at: Int, uniform: Bool, se
         return Int(rs_integer_at(s, UInt64(r), 0, UInt64(classes)))
     var u = rs_uniform_at(s, UInt64(r), Float32(0.0), Float32(1.0))
     for c in range(classes):  # small-loop(one output's classes)
-        if u < bitcast[DType.float32](UInt32(v[limits_at + first + c] & 0xFFFFFFFF)):
+        if u < bitcast[DType.float32](UInt32(v[unsafe_offset=limits_at + first + c] & 0xFFFFFFFF)):
             return c
     return classes - 1
 
@@ -207,57 +207,57 @@ comptime DM_CELL_MARK_WIDE = 14
 def dm_cell[CELL: Int](r: Int, j: Int, a: DmArgs, y: DmU, w: DmU, v: DmW, o: DmU, p: DmW):
     """Cell (r, j) of the launch CELL, a compile-time choice."""
     comptime if CELL == DM_CELL_CLASS_KEY:  # i0 the outputs, i1 the output, i2 its classes; a wrong code sorts last
-        var code = Int(bitcast[DType.int32](y[r * a.i0 + a.i1]))
-        v[r] = UInt64(code if code >= 0 and code < a.i2 else a.i2)
+        var code = Int(bitcast[DType.int32](y[unsafe_offset=r * a.i0 + a.i1]))
+        v[unsafe_offset=r] = UInt64(code if code >= 0 and code < a.i2 else a.i2)
     elif CELL == DM_CELL_RANK_KEY:  # i0 the outputs, i1 the output
-        v[r] = dm_rank_word(bitcast[DType.float32](y[r * a.i0 + a.i1])).cast[DType.uint64]()
+        v[unsafe_offset=r] = dm_rank_word(bitcast[DType.float32](y[unsafe_offset=r * a.i0 + a.i1])).cast[DType.uint64]()
     elif CELL == DM_CELL_START:  # i0 the rows, i1 their order, i2 the answer: the first sorted row of class r or above
         var low = 0
         var high = a.i0
         while low < high:  # bisection of the sorted keys
             var middle = (low + high) // 2
-            if v[Int(v[a.i1 + middle])] < UInt64(r):
+            if v[unsafe_offset=Int(v[unsafe_offset=a.i1 + middle])] < UInt64(r):
                 low = middle + 1
             else:
                 high = middle
-        v[a.i2 + r] = UInt64(low)
+        v[unsafe_offset=a.i2 + r] = UInt64(low)
     elif CELL == DM_CELL_CLASS_LEAF:
         dm_class_leaf(r, a.i0, a.i1, a.i2, a.i3, True, a.i4, w, v)
     elif CELL == DM_CELL_CLASS_TOTAL:  # i0 the classes' first leaves, i1 the leaves, i2 the answer
         var total = D64_ZERO
-        for t in range(Int(v[a.i0 + r]), Int(v[a.i0 + r + 1])):  # the class' leaves, in order
-            total = dadd(total, v[a.i1 + t])
-        v[a.i2 + r] = total
+        for t in range(Int(v[unsafe_offset=a.i0 + r]), Int(v[unsafe_offset=a.i0 + r + 1])):  # the class' leaves, in order
+            total = dadd(total, v[unsafe_offset=a.i1 + t])
+        v[unsafe_offset=a.i2 + r] = total
     elif CELL == DM_CELL_MEAN_LEAF:
         dm_mean_leaf(r, j, a.i0, a.i1, a.i2 != 0, y, w, v)
     elif CELL == DM_CELL_MEAN_TOTAL:  # i0 the leaves, i1 the width of one, i2 the answer
         var total = D64_ZERO
         for t in range(a.i0):  # the leaves, in order
-            total = dadd(total, v[t * a.i1 + r])
-        v[a.i2 + r] = total
+            total = dadd(total, v[unsafe_offset=t * a.i1 + r])
+        v[unsafe_offset=a.i2 + r] = total
     elif CELL == DM_CELL_PICK:  # i0 the order, i1 the answer, i2 + r the sorted place read, at most i3
-        v[a.i1 + r] = v[Int(v[a.i0 + min(a.i2 + r, a.i3)])]
+        v[unsafe_offset=a.i1 + r] = v[unsafe_offset=Int(v[unsafe_offset=a.i0 + min(a.i2 + r, a.i3)])]
     elif CELL == DM_CELL_WEIGHT_LEAF:  # i0 the rows, i1 their order, i2 the answer
         var total = D64_ZERO
         for q in range(r * DM_LEAF, min((r + 1) * DM_LEAF, a.i0)):  # the leaf's rows
-            total = dadd(total, dm_weight(w, True, Int(v[a.i1 + q])))
-        v[a.i2 + r] = total
+            total = dadd(total, dm_weight(w, True, Int(v[unsafe_offset=a.i1 + q])))
+        v[unsafe_offset=a.i2 + r] = total
     elif CELL == DM_CELL_WEIGHT_FIND:
         dm_weight_find(a.i0, a.i1, a.i2, a.i3, a.i4, a.s0, w, v)
     elif CELL == DM_CELL_REPEAT_NARROW:  # i0 the columns; the row's words at 0
-        o[r * a.i0 + j] = v[j].cast[DType.uint32]()
+        o[unsafe_offset=r * a.i0 + j] = v[unsafe_offset=j].cast[DType.uint32]()
     elif CELL == DM_CELL_REPEAT_WIDE:
-        p[r * a.i0 + j] = v[j]
+        p[unsafe_offset=r * a.i0 + j] = v[unsafe_offset=j]
     elif CELL == DM_CELL_DRAW:  # i0 outputs, i1 (first, classes) of each, i2 uniform, i3 the codes' place or -1: o
-        var code = dm_drawn(r, Int(v[a.i1 + 2 * j]), Int(v[a.i1 + 2 * j + 1]), 0, a.i2 != 0, a.s0, a.s1 | UInt64(j), v)
+        var code = dm_drawn(r, Int(v[unsafe_offset=a.i1 + 2 * j]), Int(v[unsafe_offset=a.i1 + 2 * j + 1]), 0, a.i2 != 0, a.s0, a.s1 | UInt64(j), v)
         if a.i3 < 0:
-            o[r * a.i0 + j] = UInt32(code)
+            o[unsafe_offset=r * a.i0 + j] = UInt32(code)
         else:
-            v[a.i3 + r * a.i0 + j] = UInt64(code)
+            v[unsafe_offset=a.i3 + r * a.i0 + j] = UInt64(code)
     else:  # i0 the columns, i1 the outputs, i2 (first, classes) of each, i3 each column's output, i4 the codes
-        var output = Int(v[a.i3 + j])
-        var held = v[a.i4 + r * a.i1 + output] + v[a.i2 + 2 * output] == UInt64(j)
+        var output = Int(v[unsafe_offset=a.i3 + j])
+        var held = v[unsafe_offset=a.i4 + r * a.i1 + output] + v[unsafe_offset=a.i2 + 2 * output] == UInt64(j)
         comptime if CELL == DM_CELL_MARK_NARROW:
-            o[r * a.i0 + j] = (a.s0 if held else a.s1).cast[DType.uint32]()
+            o[unsafe_offset=r * a.i0 + j] = (a.s0 if held else a.s1).cast[DType.uint32]()
         else:
-            p[r * a.i0 + j] = a.s0 if held else a.s1
+            p[unsafe_offset=r * a.i0 + j] = a.s0 if held else a.s1

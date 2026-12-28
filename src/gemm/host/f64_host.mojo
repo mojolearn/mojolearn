@@ -49,7 +49,7 @@ def f64_gemm_host_strides(
 
     def _part(task: Int) {imm c, imm a, imm b, imm m, imm n, imm k, imm a_si, imm a_sp, imm b_sp, imm b_sj, imm chunk}:
         for i in range(task * chunk, min((task + 1) * chunk, m)):  # parallel: this task's rows of C
-            var into = c + i * n
+            var into = c.unsafe_offset(i * n)
             var a_row = i * a_si
             for j in range(n):
                 into.unsafe_store(j, f64_cell(a, b, a_row, a_sp, j * b_sj, b_sp, k))

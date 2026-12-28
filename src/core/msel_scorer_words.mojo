@@ -1080,5 +1080,5 @@ def msel_multi_output_type(values: Int, count: Int) -> String:
     var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=values)
     var block = List[Float32](length=max(count, 1), fill=0.0)
     for i in range(count):  # driver-loop: over the block's words (one copy)
-        block[i] = p[i]
+        block[i] = p[unsafe_offset=i]
     return _multi_type(block, True)

@@ -193,8 +193,8 @@ def _method_name(m: Int) -> String:
 def _number(address: Int, dtype: Int, i: Int) -> Float64:
     """Element i of a lent float64 or float32 array, as float64."""
     if dtype == MEMBER_F32:
-        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i])
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
 
 
 @always_inline
@@ -234,14 +234,14 @@ def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
         if dtype == MEMBER_F32:
             var singles = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
             for i in range(lo, hi):  # one chunk's elements
-                if _breaks[RULE](Float64(singles[i])):
+                if _breaks[RULE](Float64(singles[unsafe_offset=i])):
                     found += 1
         else:
             var doubles = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
             for i in range(lo, hi):  # one chunk's elements
-                if _breaks[RULE](doubles[i]):
+                if _breaks[RULE](doubles[unsafe_offset=i]):
                     found += 1
-        counts[c] = found
+        counts[unsafe_offset=c] = found
 
     host_parallelize(one, chunks, count)
     var total = 0
@@ -282,7 +282,7 @@ def _count_outside[DIST: Int](plan: List[UInt64], a: F5IntPtr, count: Int) -> In
                 s4 = plan_fourth(words, i)
             if not _dist_ok[DIST](_operand(words, 1, i, first), _operand(words, 2, i, second), s3, s4):
                 found += 1
-        counts[c] = found
+        counts[unsafe_offset=c] = found
 
     host_parallelize(one, chunks, count)
     var total = 0
@@ -320,12 +320,12 @@ def _operand_used(op: Int, k: Int) -> Bool:
 
 @always_inline
 def _operand_address(a: F5IntPtr, k: Int) -> Int:
-    return a[_A_UPPER] if k == _UPPER else a[k]
+    return a[unsafe_offset=_A_UPPER] if k == _UPPER else a[unsafe_offset=k]
 
 
 @always_inline
 def _operand_dtype(q: F5IntPtr, k: Int) -> Int:
-    return q[_I_UPPER_DTYPE] if k == _UPPER else q[_I_DTYPE + k]
+    return q[unsafe_offset=_I_UPPER_DTYPE] if k == _UPPER else q[unsafe_offset=_I_DTYPE + k]
 
 
 def _operand_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
@@ -347,12 +347,12 @@ def _rvs_shape(a: F5IntPtr, q: F5IntPtr, where: String, params: List[Int]) raise
     """scipy/stats `_argcheck_rvs`: size None draws the parameters' broadcast shape (its leading axes of one dropped);
     a given size (an int is one length) must be a shape they broadcast to."""
     var base = _without_leading_ones(params)
-    if a[_A_EXTRA] == 0:
+    if a[unsafe_offset=_A_EXTRA] == 0:
         return base^
     var given = List[Int]()
-    var lengths = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_EXTRA])
-    for k in range(q[_I_EXTRA_COUNT]):  # small-loop(the size's axes)
-        var e = Int(lengths[k])
+    var lengths = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_EXTRA])
+    for k in range(q[unsafe_offset=_I_EXTRA_COUNT]):  # small-loop(the size's axes)
+        var e = Int(lengths[unsafe_offset=k])
         if e < 0:
             raise Error("ValueError: negative dimensions are not allowed")
         given.append(e)
@@ -370,12 +370,12 @@ def _refuse_rvs_domain(op: Int, where: String, a: F5IntPtr, q: F5IntPtr, counts:
     """SciPy's one refusal of rvs' arguments: a shape outside its domain or a scale below 0."""
     var bad = 0
     for k in range(1, _UPPER):  # small-loop(the shape and scale operands)
-        if k == 3 or a[k] == 0 or not _operand_used(op, k):
+        if k == 3 or a[unsafe_offset=k] == 0 or not _operand_used(op, k):
             continue
         if k != 4 and op // DM_STRIDE >= ST_MORE + CONT_COUNT:
             continue  # (its shapes: `_refuse_outside`)
         var rule = _CHECK_SCALE if k == 4 else _shape_rule(op // DM_STRIDE, k)
-        bad += _count_broken(a[k], q[_I_DTYPE + k], counts[k], rule)
+        bad += _count_broken(a[unsafe_offset=k], q[unsafe_offset=_I_DTYPE + k], counts[k], rule)
     if bad > 0:
         raise Error(_domain_text(op, where))
 
@@ -407,9 +407,9 @@ def _compute(d: Int, a: F5IntPtr, op: Int, mut plan: List[UInt64], lent: Int, co
     of a call with a lent operand, device memory (core/stats_dist_host.mojo THE REQUEST)."""
     plan[TP_C0] = c0
     plan[TP_C1] = c1
-    var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0] if _operand_used(op, 0) else 0, a[1], a[2], a[3],
-                                a[4], a[5] if _operand_used(op, 5) else 0, dst,
-                                a[_A_UPPER] if op % DM_STRIDE == DM_EXPECT else 0]
+    var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[unsafe_offset=0] if _operand_used(op, 0) else 0, a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
+                                a[unsafe_offset=4], a[unsafe_offset=5] if _operand_used(op, 5) else 0, dst,
+                                a[unsafe_offset=_A_UPPER] if op % DM_STRIDE == DM_EXPECT else 0]
     var ints: List[Int] = [Int(plan[TP_N]), MEMBER_F64 | DEVICE_ARRAY_BIT if lent != 0 else 0, lent]
     _ = native_descriptor_call(compute, DK_STRIDE * d + code, addresses, ints, List[Float64]())
 
@@ -445,7 +445,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         if k == 5 and d == ST_LEVY_STABLE:
             # its parameterization, a word of the request: 0 S1, 1 S0
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            plan[base + TP_DEFAULT] = _W_ONE if q[5] != 0 else _W_ZERO
+            plan[base + TP_DEFAULT] = _W_ONE if q[unsafe_offset=5] != 0 else _W_ZERO
             continue
         if not used or _operand_address(a, k) == 0:
             if used and (k == 1 or k == 2 or k == 5 or (k == 0 and m != DM_EXPECT)
@@ -467,23 +467,23 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         var shape = _operand_shape(q, k)
         if k == 1 and d == ST_POISSON_BINOM:
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            batch = put_probabilities(plan, a[1], dtype, shape, where)
+            batch = put_probabilities(plan, a[unsafe_offset=1], dtype, shape, where)
             continue
         counts[k] = f5_count(shape)
         shapes.append(shape^)
         present.append(k)
     var fourth = dist_fourth(d)
     if fourth:
-        var dtype = q[_I_FOURTH_DTYPE]
-        if a[_A_FOURTH] == 0 or (dtype != MEMBER_F64 and dtype != MEMBER_F32):
+        var dtype = q[unsafe_offset=_I_FOURTH_DTYPE]
+        if a[unsafe_offset=_A_FOURTH] == 0 or (dtype != MEMBER_F64 and dtype != MEMBER_F32):
             raise Error("TypeError: " + where + ": an argument is not a real numeric array (dtype code "
                         + String(dtype) + ")")
         shapes.append(f5_rank_shape(q, _I_FOURTH_RANK, _I_FOURTH_EXTENTS))
     elif d == ST_POISSON_BINOM:
         shapes.append(batch.copy())
     if m == DM_MOMENT:
-        _order_check(where, a[0], q[_I_DTYPE], q[0])
-    elif m == DM_INTERVAL and _count_bad[_CHECK_CONFIDENCE](a[0], q[_I_DTYPE], counts[0]) > 0:
+        _order_check(where, a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE], q[unsafe_offset=0])
+    elif m == DM_INTERVAL and _count_bad[_CHECK_CONFIDENCE](a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE], counts[0]) > 0:
         raise Error("ValueError: " + where + ": confidence must be between 0 and 1 inclusive")
     var result_shape = _broadcast(shapes)
     if m == DM_RVS:
@@ -492,7 +492,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         for j in range(len(shapes)):  # small-loop(the parameters: their leading ones may pass the size's rank)
             shapes[j] = _without_leading_ones(shapes[j])
         # (lane w742: the flag was read as 1 for None, so a given seed drew seed 0's values)
-        plan[TP_SEED] = UInt64(q[_I_SEED]) if q[_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
+        plan[TP_SEED] = UInt64(q[unsafe_offset=_I_SEED]) if q[unsafe_offset=_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
     if len(result_shape) > TAILS_RANK_MAX:
         raise Error("ValueError: " + where + ": the result has " + String(len(result_shape))
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
@@ -505,14 +505,14 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     for j in range(len(present)):  # driver-loop: over the present operands
         _put_operand(plan, present[j], shapes[j], _operand_dtype(q, present[j]) & ~DEVICE_ARRAY_BIT, result_shape)
     if fourth:
-        put_fourth(plan, a[_A_FOURTH], q[_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
+        put_fourth(plan, a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
     elif d == ST_POISSON_BINOM:
         put_batch(plan, batch, result_shape)
     plan[TP_N] = UInt64(n)
     plan[TP_RANK] = UInt64(len(result_shape))
     for k in range(len(result_shape)):  # driver-loop: over the result's axes
         plan[TP_EXT + k] = UInt64(result_shape[k])
-    plan[TP_FLAG] = UInt64(1 if m == DM_EXPECT and q[_I_CONDITIONAL] != 0 else 0)
+    plan[TP_FLAG] = UInt64(1 if m == DM_EXPECT and q[unsafe_offset=_I_CONDITIONAL] != 0 else 0)
     if m == DM_RVS and (d == ST_MORE + CONT_TRUNCNORM or d >= ST_MORE + CONT_COUNT):
         _refuse_outside(op, where, plan, a, counts, n)
     # the answered arrays: each its name, its compute code and the quantile's two words
@@ -533,7 +533,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             c0[1] = _W_HALF
             c1[1] = _W_HALF
     elif m == DM_STATS:
-        var letters = fn_text(a[_A_EXTRA], q[_I_EXTRA_COUNT]) if a[_A_EXTRA] != 0 else String("mv")
+        var letters = fn_text(a[unsafe_offset=_A_EXTRA], q[unsafe_offset=_I_EXTRA_COUNT]) if a[unsafe_offset=_A_EXTRA] != 0 else String("mv")
         for k in range(letters.byte_length()):  # small-loop(the letters of one short text, by byte: m v s k)
             var letter = Int(letters.as_bytes()[k])
             if letter != 109 and letter != 118 and letter != 115 and letter != 107:
@@ -568,7 +568,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         elif m == DM_ENTROPY:
             codes.append(DK_ENTROPY)
         elif m == DM_EXPECT:
-            var func = q[_I_FUNC]
+            var func = q[unsafe_offset=_I_FUNC]
             codes.append(DK_EXPECT if func == 0 else (DK_EXPECT_SQUARE if func == 1 else DK_EXPECT_LOG))
         else:
             codes.append(DK_RVS)
@@ -600,9 +600,9 @@ def stats_dist_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: mojolearn.stats distributions entry: unknown operation " + String(operation))
         var a = F5IntPtr(unsafe_from_address=aa)
         var q = F5IntPtr(unsafe_from_address=pp)
-        if not a[_A_COMPUTE]:
+        if not a[unsafe_offset=_A_COMPUTE]:
             raise Error("RuntimeError: mojolearn.stats distributions entry: no compute entry on this column")
-        var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_COMPUTE])[0]
+        var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_COMPUTE])[unsafe_offset=0]
         F5IntPtr(unsafe_from_address=result)[] = _run(operation, a, q, compute)
         return 0
     except problem:

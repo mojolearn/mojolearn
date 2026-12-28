@@ -87,7 +87,7 @@ def gee_native_beta0(a: List[Int], p: List[Int]) -> List[Float64]:
     var src = _f64(a[GA_BETA0])
     var out = List[Float64](length=n, fill=0.0)
     for k in range(n):  # small-loop(coefficients)
-        out[k] = src[k]
+        out[k] = src[unsafe_offset=k]
     return out^
 
 
@@ -101,20 +101,20 @@ def gee_native_publish(a: List[Int], p: List[Int], fit: GeeFit):
     var mu = _f64(a[GA_MU])
     var resid = _f64(a[GA_RESID])
     for k in range(q):  # small-loop(coefficients)
-        params[k] = fit.params[k]
+        params[unsafe_offset=k] = fit.params[k]
     for k in range(q * q):  # small-loop(the covariance words)
-        robust[k] = fit.cov_robust[k]
-        naive[k] = fit.cov_naive[k]
+        robust[unsafe_offset=k] = fit.cov_robust[k]
+        naive[unsafe_offset=k] = fit.cov_naive[k]
     for i in range(n):  # data-loop: one copy of each row's two outputs (publication, no arithmetic)
-        mu[i] = fit.mu[i]
-        resid[i] = fit.resid[i]
+        mu[unsafe_offset=i] = fit.mu[i]
+        resid[unsafe_offset=i] = fit.resid[i]
     var scalars = _f64(a[GA_SCALARS])
-    scalars[0] = fit.scale
-    scalars[1] = fit.alpha
-    scalars[2] = fit.score_norm
+    scalars[unsafe_offset=0] = fit.scale
+    scalars[unsafe_offset=1] = fit.alpha
+    scalars[unsafe_offset=2] = fit.score_norm
     var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[GA_COUNTS])
-    counts[0] = fit.n_iter
-    counts[1] = 1 if fit.converged else 0
+    counts[unsafe_offset=0] = fit.n_iter
+    counts[unsafe_offset=1] = 1 if fit.converged else 0
 
 
 #: LMM_FIT addresses (MixedLM): the inputs (endog, exog, exog_re row-major, the int32 group codes), then the outputs
@@ -170,7 +170,7 @@ def mm_native_layout(codes: Int, n: Int, groups: Int) -> MmLayout:
 def _copy_out(dst: Int, src: List[Float64], count: Int):
     var d = _f64(dst)
     for k in range(count):  # data-loop: one copy of each published word (publication, no arithmetic)
-        d[k] = src[k]
+        d[unsafe_offset=k] = src[k]
 
 
 def lmm_native_publish(a: List[Int], p: List[Int], fit: LmmFit):
@@ -186,12 +186,12 @@ def lmm_native_publish(a: List[Int], p: List[Int], fit: LmmFit):
     _copy_out(a[LA_RESID], fit.resid, n)
     _copy_out(a[LA_THETA], fit.theta, (r * (r + 1)) // 2)
     var scalars = _f64(a[LA_SCALARS])
-    scalars[0] = fit.scale
-    scalars[1] = fit.objective
+    scalars[unsafe_offset=0] = fit.scale
+    scalars[unsafe_offset=1] = fit.objective
     var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
-    counts[0] = fit.n_iter
-    counts[1] = fit.n_eval
-    counts[2] = 1 if fit.converged else 0
+    counts[unsafe_offset=0] = fit.n_iter
+    counts[unsafe_offset=1] = fit.n_eval
+    counts[unsafe_offset=2] = 1 if fit.converged else 0
 
 
 #: GLMM_FIT (MixedGLM) uses LMM_FIT's layouts: the same addresses (LA_FITTED holds the fitted means, LA_SCALARS
@@ -213,12 +213,12 @@ def glmm_native_publish(a: List[Int], p: List[Int], fit: GlmmFit):
     _copy_out(a[LA_RESID], fit.resid, n)
     _copy_out(a[LA_THETA], fit.theta, (r * (r + 1)) // 2)
     var scalars = _f64(a[LA_SCALARS])
-    scalars[0] = fit.objective
-    scalars[1] = fit.log_factorials
+    scalars[unsafe_offset=0] = fit.objective
+    scalars[unsafe_offset=1] = fit.log_factorials
     var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
-    counts[0] = fit.n_iter
-    counts[1] = fit.n_eval
-    counts[2] = 1 if fit.converged else 0
+    counts[unsafe_offset=0] = fit.n_iter
+    counts[unsafe_offset=1] = fit.n_eval
+    counts[unsafe_offset=2] = 1 if fit.converged else 0
 
 
 #: CONF_INT: addresses [params p, bse p, out p x 2], words [p], floats [z] (the normal quantile of 1 - alpha / 2,
@@ -259,5 +259,5 @@ def mm_native_beta(address: Int, p: Int) -> List[Float64]:
     var src = _f64(address)
     var out = List[Float64](length=p if p > 0 else 1, fill=0.0)
     for k in range(p):  # small-loop(coefficients)
-        out[k] = src[k]
+        out[k] = src[unsafe_offset=k]
     return out^

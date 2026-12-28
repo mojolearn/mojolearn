@@ -98,7 +98,7 @@ def _iforest_plan(r: IFRunRequest) raises -> DevicePlan:
         var source = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r.devices)
         var ids = List[Int](capacity=r.device_count)
         for k in range(r.device_count):  # driver-loop: over the plan's ranks (at most 64)
-            ids.append(source[k])
+            ids.append(source[unsafe_offset=k])
         var root = ids[0]
         return DevicePlan(String(r.device_count), r.device_count, root, ids^, True)
     if r.single:

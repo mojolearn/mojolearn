@@ -131,8 +131,8 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
     var addresses = List[Int]()
     var lent = 0  # lane w891: the inputs that lie on the device (core/device_lent.mojo); the outputs then stay there
     for k in range(len(call.names)):  # small-loop(at most six inputs)
-        addresses.append(a[k])
-        if on_device(q[_I_DTYPE + k]):
+        addresses.append(a[unsafe_offset=k])
+        if on_device(q[unsafe_offset=_I_DTYPE + k]):
             lent |= 1 << k
     var shapes = List[List[Int]]()
     var words: List[Int]
@@ -157,7 +157,7 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
             fields.append(f5_field(call.out_names[o].copy(), MEMBER_F32, shapes[o], False))
             addresses.append(f5_addr(fields[o]))
     words[W_LENT] |= lent
-    var table = f5_companion(a[_A_TABLE])
+    var table = f5_companion(a[unsafe_offset=_A_TABLE])
     _ = native_descriptor_call(table, call.op, addresses, words, f)
     _ = len(addresses)
     _ = len(words)
@@ -199,7 +199,7 @@ def _three(var a: String, var b: String, var c: String) -> List[String]:
 
 
 def _flag(q: F5IntPtr, slot: Int) -> Int:
-    return 1 if q[slot] != 0 else 0
+    return 1 if q[unsafe_offset=slot] != 0 else 0
 
 
 def _call(var name: String, op: Int, var names: List[String], var widths: List[Int], var outs: List[Int],
@@ -274,13 +274,13 @@ def _attitude(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
                      [String("quaternion")])
     elif operation == 6:
         var where = astro_where("quaternion_to_euler")
-        var nax = astro_euler_seq(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), where, p)
+        var nax = astro_euler_seq(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), where, p)
         astro_euler_check_three(nax, where)
         p[OW_DEG] = _flag(q, _I_DEG)
         call = _call("quaternion_to_euler", ASTRO_OP_QUAT_TO_EULER, [String("q")], [4], [3], [String("angles")])
     else:
         var where = astro_where("euler_to_quaternion")
-        var nax = astro_euler_seq(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), where, p)
+        var nax = astro_euler_seq(f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0]), where, p)
         p[OW_DEG] = _flag(q, _I_DEG)
         # angles of any shape (the door's plan: width len(seq); one axis: every element an item)
         call = _call("euler_to_quaternion", ASTRO_OP_EULER_TO_QUAT, [String("angles")], [nax], [4],
@@ -336,7 +336,7 @@ def _geodesy_kepler(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, res
     var call: _AstroCall
     if operation == 21:
         var where = astro_where("haversine_distance")
-        fl[F_PARAM] = astro_positive(f[F_PARAM], "radius", where)
+        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "radius", where)
         p[OW_DEG] = _flag(q, _I_DEG)
         var names = _names("lat1", "lon1")
         names.append(String("lat2"))
@@ -347,8 +347,8 @@ def _geodesy_kepler(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, res
         var name = String("vincenty_inverse") if inverse else String("vincenty_direct")
         var where = astro_where(name)
         p[OW_DEG] = _flag(q, _I_DEG)
-        fl[F_PARAM] = astro_positive(f[F_PARAM], "tol", where)
-        p[OW_MAXIT] = astro_vincenty_check_iter(q[_I_ITER], where)
+        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "tol", where)
+        p[OW_MAXIT] = astro_vincenty_check_iter(q[unsafe_offset=_I_ITER], where)
         var names: List[String] = [String("lat1"), String("lon1"), String("lat2"), String("lon2")]
         var outs = _three("distance", "azimuth1", "azimuth2")
         if not inverse:
@@ -358,21 +358,21 @@ def _geodesy_kepler(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, res
                      [1, 1, 1, 1], [1, 1, 1], outs^)
     elif operation == 24:
         var where = astro_where("kepler_to_state")
-        fl[F_PARAM] = astro_positive(f[F_PARAM], "mu", where)
+        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "mu", where)
         p[OW_DEG] = _flag(q, _I_DEG)
         call = _call("kepler_to_state", ASTRO_OP_KEPLER_TO_STATE,
                      [String("a"), String("ecc"), String("inc"), String("raan"), String("argp"), String("nu")],
                      [1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
     elif operation == 25:
         var where = astro_where("state_to_kepler")
-        fl[F_PARAM] = astro_positive(f[F_PARAM], "mu", where)
+        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "mu", where)
         p[OW_DEG] = _flag(q, _I_DEG)
         call = _call("state_to_kepler", ASTRO_OP_STATE_TO_KEPLER, _names("r", "v"), [3, 3], [1, 1, 1, 1, 1, 1],
                      [String("a"), String("ecc"), String("inc"), String("raan"), String("argp"), String("nu")])
     else:
         var where = astro_where("kepler_propagate")
-        fl[F_PARAM] = astro_positive(f[F_PARAM], "mu", where)
-        p[OW_MAXIT] = astro_kepler_check_iter(q[_I_ITER], where)
+        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "mu", where)
+        p[OW_MAXIT] = astro_kepler_check_iter(q[unsafe_offset=_I_ITER], where)
         # r0, v0 give the bodies; t (input 2) the times, one axis (the door's `_times` rank rule)
         var full = _call("kepler_propagate", ASTRO_OP_KEPLER_PROPAGATE, _three("r0", "v0", "t"), [3, 3, 1], [-1],
                          _names("r", "v"))
@@ -389,54 +389,54 @@ def _propagate(ballistic: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result:
     method takes a fixed step), rtol, atol, max_step, first_step, max_steps, the model's floats, the drag rule, then
     r0, v0, t_eval (one axis), the times check and the fixed-step span."""
     var where = astro_where("ballistic_trajectory" if ballistic else "propagate_orbits")
-    var method = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var method = f5_lent_text(a[unsafe_offset=_A_TEXT0], q[unsafe_offset=_I_TEXT0])
     var op = astro_method(method, where)
     var p = astro_blank()
     var fl = astro_floats()
     var force = ASTRO_FORCE_BALLISTIC
     if not ballistic:
-        force = astro_force(f5_lent_text(a[_A_TEXT1], q[_I_TEXT1]), where)
+        force = astro_force(f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1]), where)
     p[OW_FORCE] = force
-    fl[F_T0] = f[F_T0]
+    fl[F_T0] = f[unsafe_offset=F_T0]
     var fixed = astro_fixed_step(op)
     # dt / first_step: given-words written by the schema's union form from the value being None (never a value)
     if fixed:
-        if f[_F_DT_GIVEN] == 0.0:
+        if f[unsafe_offset=_F_DT_GIVEN] == 0.0:
             raise Error("ValueError: " + where + ": method '" + method + "' takes a fixed step: give dt")
-        fl[F_DT] = astro_positive(f[F_DT], "dt", where)
-    elif f[_F_DT_GIVEN] != 0.0:
+        fl[F_DT] = astro_positive(f[unsafe_offset=F_DT], "dt", where)
+    elif f[unsafe_offset=_F_DT_GIVEN] != 0.0:
         raise Error("ValueError: " + where + ": dt is the fixed-step methods' step; 'RK45' chooses its own"
                     + " (use max_step or first_step)")
-    fl[F_RTOL] = astro_positive(f[F_RTOL], "rtol", where)
-    fl[F_ATOL] = f[F_ATOL]
+    fl[F_RTOL] = astro_positive(f[unsafe_offset=F_RTOL], "rtol", where)
+    fl[F_ATOL] = f[unsafe_offset=F_ATOL]
     astro_check_atol(fl[F_ATOL], where)
-    fl[F_MAXSTEP] = astro_positive(f[F_MAXSTEP], "max_step", where)
-    if f[_F_FIRST_GIVEN] != 0.0:
-        fl[F_FIRST] = astro_positive(f[F_FIRST], "first_step", where)
-    p[OW_MAXIT] = astro_max_steps_word(q[_I_ITER], where)
+    fl[F_MAXSTEP] = astro_positive(f[unsafe_offset=F_MAXSTEP], "max_step", where)
+    if f[unsafe_offset=_F_FIRST_GIVEN] != 0.0:
+        fl[F_FIRST] = astro_positive(f[unsafe_offset=F_FIRST], "first_step", where)
+    p[OW_MAXIT] = astro_max_steps_word(q[unsafe_offset=_I_ITER], where)
     if ballistic:
-        fl[F_G] = f[F_G]
-        fl[F_BC] = f[F_BC]
-        fl[F_RHO0] = f[F_RHO0]
-        fl[F_H0] = f[F_H0]
-        fl[F_HSCALE] = astro_positive(f[F_HSCALE], "scale_height", where)
+        fl[F_G] = f[unsafe_offset=F_G]
+        fl[F_BC] = f[unsafe_offset=F_BC]
+        fl[F_RHO0] = f[unsafe_offset=F_RHO0]
+        fl[F_H0] = f[unsafe_offset=F_H0]
+        fl[F_HSCALE] = astro_positive(f[unsafe_offset=F_HSCALE], "scale_height", where)
     else:
-        fl[F_MU] = astro_positive(f[F_MU], "mu", where)
-        fl[F_J2] = f[F_J2]
-        fl[F_REQ] = astro_positive(f[F_REQ], "r_eq", where)
-        fl[F_BC] = f[F_BC]
-        fl[F_RHO0] = f[F_RHO0]
-        fl[F_H0] = f[F_H0]
-        fl[F_HSCALE] = astro_positive(f[F_HSCALE], "scale_height", where)
-        fl[F_OMEGA] = f[F_OMEGA]
+        fl[F_MU] = astro_positive(f[unsafe_offset=F_MU], "mu", where)
+        fl[F_J2] = f[unsafe_offset=F_J2]
+        fl[F_REQ] = astro_positive(f[unsafe_offset=F_REQ], "r_eq", where)
+        fl[F_BC] = f[unsafe_offset=F_BC]
+        fl[F_RHO0] = f[unsafe_offset=F_RHO0]
+        fl[F_H0] = f[unsafe_offset=F_H0]
+        fl[F_HSCALE] = astro_positive(f[unsafe_offset=F_HSCALE], "scale_height", where)
+        fl[F_OMEGA] = f[unsafe_offset=F_OMEGA]
     astro_check_drag(force, op, ballistic, fl[F_BC], where)
     var name = String("ballistic_trajectory") if ballistic else String("propagate_orbits")
     var full = _call(name^, op, _three("r0", "v0", "t_eval"), [3, 3, 1], [-1], _names("r", "v"))
     var plan = _orbit_plan(q, full, "t_eval", where)
     var t_count = astro_count(_shape(q, 2))
-    astro_times_check(a[2], t_count, fl[F_T0])
+    astro_times_check(a[unsafe_offset=2], t_count, fl[F_T0])
     if fixed:
-        astro_check_fixed_span(a[2], t_count, fl[F_T0], fl[F_DT], where)
+        astro_check_fixed_span(a[unsafe_offset=2], t_count, fl[F_T0], fl[F_DT], where)
     _run(a, q, full, plan, p^, fl, where, result)
 
 

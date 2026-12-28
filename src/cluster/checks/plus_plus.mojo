@@ -157,7 +157,7 @@ def write_inclusive_scan_kernel(
         1, Scalar[DType.float32], address_space = AddressSpace.SHARED
     ]()
     if tid == 0:
-        carry[0] = Float32(0.0)
+        carry[unsafe_offset=0] = Float32(0.0)
     barrier()
 
     var c0 = 0
@@ -170,10 +170,10 @@ def write_inclusive_scan_kernel(
             v = a.unsafe_load(i)
         var inc = pinned_block_prefix_sum[PLUS_PLUS_TPB](v)
         if live:
-            csum.unsafe_store(i, pp_scan_value(base, carry[0], inc))
+            csum.unsafe_store(i, pp_scan_value(base, carry[unsafe_offset=0], inc))
         barrier()
         if tid == PLUS_PLUS_TPB - 1:
-            carry[0] = carry[0] + inc
+            carry[unsafe_offset=0] = carry[unsafe_offset=0] + inc
         barrier()
         c0 += PLUS_PLUS_TPB
 

@@ -145,7 +145,7 @@ def _fold_h[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, mut A: Mat, mut B: Mat, 
 
 def _out(m: Mat, dst: F32Ptr, at: Int):
     """m's words into dst from word `at`."""
-    unsafe_memcpy(dest=dst + at, src=m.d.unsafe_ptr(), count=m.n())
+    unsafe_memcpy(dest=dst.unsafe_offset(at), src=m.d.unsafe_ptr(), count=m.n())
 
 
 def nmf_batch_run[E: Exec](

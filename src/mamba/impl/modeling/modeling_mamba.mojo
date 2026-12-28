@@ -582,7 +582,7 @@ def mamba_copy_in[
 ](
     ctx: DeviceContext,
     mut dev: DeviceBuffer[DType.float32],
-    src: UnsafePointer[Float32, origin],
+    src: Pointer[Float32, origin],
     n_buf: Int,
 ) raises:
     """`n_buf` host elements into the logical part of a banded buffer. A

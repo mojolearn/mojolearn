@@ -370,7 +370,7 @@ struct _Options(ImplicitlyCopyable, Movable):
     def word(self, k: Int, default: Float64) -> Float64:
         if k < 0 or k >= self.count:
             return default
-        return _F64P(unsafe_from_address=self.address)[k]
+        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
 
     def bits(self, k: Int) -> UInt64:
         """A split32 pair (low 32 bits at k, high at k + 1) as its 64-bit word."""
@@ -1337,7 +1337,7 @@ def _list_of(mut tail: _Tail, n: Int) raises -> List[Float64]:
     var at = _F64P(unsafe_from_address=tail.take(n))
     var values = List[Float64](capacity=n)
     for k in range(n):  # driver-loop: over one parameter's numbers, once per construction
-        values.append(at[k])
+        values.append(at[unsafe_offset=k])
     return values^
 
 
@@ -1849,19 +1849,19 @@ def _choice_narrow(mut words: List[UInt64], dtype: Int):
     if dtype == RS_DT_F32:
         var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base)
         for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
-            dst[k] = Float32(bitcast[DType.float64](src[k]))
+            dst[unsafe_offset=k] = Float32(bitcast[DType.float64](src[unsafe_offset=k]))
     elif size == 4:
         var dst = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
         for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
-            dst[k] = UInt32(src[k] & UInt64(0xFFFFFFFF))
+            dst[unsafe_offset=k] = UInt32(src[unsafe_offset=k] & UInt64(0xFFFFFFFF))
     elif size == 2:
         var dst = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=base)
         for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
-            dst[k] = UInt16(src[k] & UInt64(0xFFFF))
+            dst[unsafe_offset=k] = UInt16(src[unsafe_offset=k] & UInt64(0xFFFF))
     elif size == 1:
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base)
         for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
-            dst[k] = UInt8(src[k] & UInt64(0xFF))
+            dst[unsafe_offset=k] = UInt8(src[unsafe_offset=k] & UInt64(0xFF))
     _ = len(words)
 
 
@@ -1933,7 +1933,7 @@ def _arg_typed(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default:
         if dtype_at >= 0:
             raw = List[UInt64](capacity=cnt)
         for k in range(cnt):  # driver-loop: over one parameter's elements, once per call
-            var w = src[k]
+            var w = src[unsafe_offset=k]
             vals.append(Float64(bitcast[DType.int64](w)) if ints else w)
             if dtype_at >= 0:
                 raw.append(bitcast[DType.uint64](w))
@@ -1942,7 +1942,7 @@ def _arg_typed(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default:
         var ext_src = _F64P(unsafe_from_address=tail.take(rank))
         var extents = List[Int](capacity=rank)
         for k in range(rank):  # driver-loop: over the parameter's rank (at most eight)
-            extents.append(Int(ext_src[k]))
+            extents.append(Int(ext_src[unsafe_offset=k]))
         return rs_shaped_arg(vals^, extents^, who, name)
     if has_default:
         return rs_scalar_arg(default)
@@ -1995,7 +1995,7 @@ def _tail_dims(o: _Options, mut tail: _Tail, given_at: Int, count_at: Int, mut d
     if o.word(given_at, 0.0) == 0.0:
         return False
     for k in range(rank):  # driver-loop: over the size's rank
-        dims.append(Int(src[k]))
+        dims.append(Int(src[unsafe_offset=k]))
     return True
 
 
@@ -2035,10 +2035,10 @@ def _gamma_consts_of(shapes: List[Float32], half: Bool) -> List[Float32]:
 
     def task(t: Int) {imm src, imm dst, imm n, imm half, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's parameter elements
-            var sh = rs_t_shape(src[i]) if half else src[i]
+            var sh = rs_t_shape(src[unsafe_offset=i]) if half else src[unsafe_offset=i]
             var dc = rs_gamma_consts(sh)
-            dst[2 * i] = dc[0]
-            dst[2 * i + 1] = dc[1]
+            dst[unsafe_offset=2 * i] = dc[0]
+            dst[unsafe_offset=2 * i + 1] = dc[1]
 
     if n > 0:
         host_parallelize(task, tasks)
@@ -2056,9 +2056,9 @@ def _poisson_consts_of(lams: List[Float32]) -> List[Float32]:
 
     def task(t: Int) {imm src, imm dst, imm n, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's parameter elements
-            var k8 = rs_poisson_consts(src[i])
+            var k8 = rs_poisson_consts(src[unsafe_offset=i])
             for w in range(8):  # small-loop(eight consts words)
-                dst[8 * i + w] = k8[w]
+                dst[unsafe_offset=8 * i + w] = k8[w]
 
     if n > 0:
         host_parallelize(task, tasks)
@@ -2346,10 +2346,10 @@ def _mvn_allclose(cov: List[Float32], vec: List[Float32], w: List[Float32], k: I
         for j in range(k):
             var acc = Float32(0.0)
             for c in range(k):
-                acc = ftz(identical_mul_add(ftz(identical_mul(vp[i * k + c], abs(wp[c]))), vp[j * k + c], acc))
-            var target = cp[i * k + j]
+                acc = ftz(identical_mul_add(ftz(identical_mul(vp[unsafe_offset=i * k + c], abs(wp[unsafe_offset=c]))), vp[unsafe_offset=j * k + c], acc))
+            var target = cp[unsafe_offset=i * k + j]
             if not (abs(ftz(acc - target)) <= ftz(eff + ftz(identical_mul(eff, abs(target))))):
-                bp[i] = 1
+                bp[unsafe_offset=i] = 1
 
     host_parallelize(row, k, 2 * k * k * k)
     var ok = True

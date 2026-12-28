@@ -227,14 +227,14 @@ def _go_on_run(plan: ClsRunPlan, empirical: List[Float32], d: Int, alpha: Float6
         _ = len(fitted.covariance)
         _ = len(fitted.precision)
         var words = done.arena.f32(w.info)
-        _refuse_status(Int(words[1]))
-        var swept = Int(words[0])
+        _refuse_status(Int(words[unsafe_offset=1]))
+        var swept = Int(words[unsafe_offset=0])
         fitted.n_iter = ran + swept
-        fitted.gap = Float64(words[2])
-        fitted.passed = words[3] != 0
+        fitted.gap = Float64(words[unsafe_offset=2])
+        fitted.passed = words[unsafe_offset=3] != 0
         var told = done.arena.f32(costs)
         for i in range(2 * swept):  # small-loop(two words a sweep: costs_ grows)
-            fitted.costs.append(told[i])
+            fitted.costs.append(told[unsafe_offset=i])
         fitted.covariance = cov_copy_out(done.arena.f32(c), dd)
         fitted.precision = cov_copy_out(done.arena.f32(pr), dd)
         fitted.eigenvalues = cov_copy_out(done.arena.f32(e), d)
@@ -309,23 +309,23 @@ def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomp
     var fitted = CovGlassoFitted()
     if alpha == 0.0:
         var values = done.arena.f32(inverted)
-        var cut = identical_mul(identical_mul(Float32(d), _F32_EPS), abs(values[0]))
+        var cut = identical_mul(identical_mul(Float32(d), _F32_EPS), abs(values[unsafe_offset=0]))
         for r in range(d):  # small-loop(the covariance's eigenvalues, once per fit: op 83's cutoff)
-            if abs(values[r]) <= cut:
+            if abs(values[unsafe_offset=r]) <= cut:
                 raise Error("numpy.linalg.LinAlgError: singular matrix")
         var term = 0.0
         for b in range(blocks):  # small-loop(the blocks of d row sums)
-            term += Float64(done.arena.f32(part)[b])
+            term += Float64(done.arena.f32(part)[unsafe_offset=b])
         fitted.gap = term - Float64(d)
-        fitted.costs.append(Float32(identical_mul64(-2.0, Float64(done.arena.f32(ll)[0]))
+        fitted.costs.append(Float32(identical_mul64(-2.0, Float64(done.arena.f32(ll)[unsafe_offset=0]))
                                     + identical_mul64(Float64(d), _LOG_2PI64)))
         fitted.costs.append(Float32(fitted.gap))
     else:
         var words = done.arena.f32(info)
-        _refuse_status(Int(words[1]))
-        fitted.n_iter = Int(words[0])
-        fitted.gap = Float64(words[2])
-        fitted.passed = words[3] != 0
+        _refuse_status(Int(words[unsafe_offset=1]))
+        fitted.n_iter = Int(words[unsafe_offset=0])
+        fitted.gap = Float64(words[unsafe_offset=2])
+        fitted.passed = words[unsafe_offset=3] != 0
         fitted.costs = cov_copy_out(done.arena.f32(costs), 2 * min(fitted.n_iter, first))
     if location == CLS_NONE:
         fitted.location = List[Float32](length=d, fill=Float32(0))
@@ -382,13 +382,13 @@ def cov_glasso_given(n: Int, d: Int, at: MutPointer[Int64, MutUntrackedOrigin], 
     for s in range(folds):  # driver-loop: over the splits (model structure)
         var repeated = False
         for side in range(2):  # the training side, then the held-out one
-            var count = Int(at[4 * s + 2 * side + 1])
+            var count = Int(at[unsafe_offset=4 * s + 2 * side + 1])
             if count < 1:
                 raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(d) + ")) while a minimum of "
                             + "1 is required.")
-            var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(at[4 * s + 2 * side]))
+            var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(at[unsafe_offset=4 * s + 2 * side]))
             for i in range(count):  # the split's index list (plan words)
-                var row = Int(rows[i])
+                var row = Int(rows[unsafe_offset=i])
                 if row < 0 or row >= n:
                     raise Error("IndexError: index " + String(row) + " is out of bounds for axis 0 with size "
                                 + String(n))
@@ -396,12 +396,12 @@ def cov_glasso_given(n: Int, d: Int, at: MutPointer[Int64, MutUntrackedOrigin], 
                     repeated = True
                 splits.codes[s * n + row] = GLASSO_TRAIN if side == 0 else GLASSO_TEST
         if repeated:
-            splits.train[s] = Int(at[4 * s + 1])
-            var taken = List[Int](capacity=Int(at[4 * s + 1]) + Int(at[4 * s + 3]))
+            splits.train[s] = Int(at[unsafe_offset=4 * s + 1])
+            var taken = List[Int](capacity=Int(at[unsafe_offset=4 * s + 1]) + Int(at[unsafe_offset=4 * s + 3]))
             for side in range(2):  # the training side, then the held-out one
-                var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(at[4 * s + 2 * side]))
-                for i in range(Int(at[4 * s + 2 * side + 1])):  # the split's index list (plan words)
-                    taken.append(Int(rows[i]))
+                var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(at[unsafe_offset=4 * s + 2 * side]))
+                for i in range(Int(at[unsafe_offset=4 * s + 2 * side + 1])):  # the split's index list (plan words)
+                    taken.append(Int(rows[unsafe_offset=i]))
             splits.taken[s] = taken^
     return splits^
 
@@ -523,10 +523,10 @@ def _prepare(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: 
     var found = _Prepared()
     found.location = cov_copy_out(done.arena.f32(o.location), d)
     found.covariance = cov_copy_out(done.arena.f32(o.covariance), dd)
-    found.alpha_max = Float64(done.arena.f32(top)[0])
+    found.alpha_max = Float64(done.arena.f32(top)[unsafe_offset=0])
     found.splits = cov_copy_out(done.arena.f32(cov), 2 * folds * dd)
     for s in range(folds):  # small-loop(one score a split)
-        found.scores.append(done.arena.f32(ll)[2 * s])
+        found.scores.append(done.arena.f32(ll)[unsafe_offset=2 * s])
     _ = done^
     return found^
 
@@ -637,9 +637,9 @@ def _path_point_go_on(plan: ClsRunPlan, splits: List[Float32], folds: Int, d: In
     var told = done.arena.f32(w.info)
     var scored = done.arena.f32(scores)
     for i in range(count):  # small-loop(the unfinished splits: a score and GLASSO_INFO words each)
-        point.scores[live[i]] = scored[i]
+        point.scores[live[i]] = scored[unsafe_offset=i]
         for k in range(GLASSO_INFO):
-            point.info[live[i] * GLASSO_INFO + k] = told[i * GLASSO_INFO + k]
+            point.info[live[i] * GLASSO_INFO + k] = told[unsafe_offset=i * GLASSO_INFO + k]
     point.c = cov_copy_out(done.arena.f32(c_all), folds * dd)
     point.pr = cov_copy_out(done.arena.f32(pr_all), folds * dd)
     _ = done^  # the copies read its arena

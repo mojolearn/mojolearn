@@ -5,8 +5,8 @@
          var a = read_f32(a_address, m * k)
          c = gemm_bf16_oracle(a, b, op, m, n, k)
      for i in range(m * n):
--        cp[i] = c[i]
-+        cp[i] = -c[i]
+-        cp[unsafe_offset=i] = c[i]
++        cp[unsafe_offset=i] = -c[i]
      return m * n
 
 

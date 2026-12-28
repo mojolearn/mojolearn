@@ -530,7 +530,7 @@ def _put_hex(mut dst: List[UInt8], address: Int, count: Int):
     """bytes.hex() of `count` bytes at `address`: two lowercase digits a byte."""
     var src = _U8(unsafe_from_address=address)
     for i in range(count):  # cpu-route: the JSON checkpoint's hex text, bounded by its 2 MiB limit
-        var b = Int(src[i])
+        var b = Int(src[unsafe_offset=i])
         var hi = b >> 4
         var lo = b & 15
         dst.append(UInt8(48 + hi) if hi < 10 else UInt8(87 + hi))
@@ -936,7 +936,7 @@ def byte_json_checkpoint_read(bytes: Int, length: Int, mode: Int) raises -> Byte
     var raw = List[UInt8](capacity=length)
     var src = _U8(unsafe_from_address=bytes)
     for i in range(length):  # cpu-route: one copy of the bounded checkpoint bytes into the parser's list
-        raw.append(src[i])
+        raw.append(src[unsafe_offset=i])
     var doc = JsonDoc()
     var envelope = -1
     try:

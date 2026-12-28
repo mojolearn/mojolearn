@@ -16,13 +16,13 @@ def put_f64(mut r: FnResult, which: Int, values: List[Float64], shape: List[Int]
     """`values`, as many as `shape` holds, into the float64 field `which`."""
     var dst = FnF64Ptr(unsafe_from_address=r.alloc(which, shape))
     for i in range(len(values)):  # small-loop(a filter's numbers, or the frequencies of a response)
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
 
 
 def put_i64(mut r: FnResult, which: Int, values: List[Int], shape: List[Int]) raises:
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=r.alloc(which, shape))
     for i in range(len(values)):  # small-loop(counts, lags or places)
-        dst[i] = Int64(values[i])
+        dst[unsafe_offset=i] = Int64(values[i])
 
 
 def put_vector(mut r: FnResult, which: Int, values: List[Float64]) raises:

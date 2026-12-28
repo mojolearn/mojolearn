@@ -155,7 +155,7 @@ def huber_fit[obj: Objective = huber_objective](t: Team, x: FP, y: FP, n: Int, d
         else:
             fill(res, th, p, Float32(0))
     t.sync()
-    var it = lbfgs[obj](t, x, y, n, d, ip, fp, res, th, p, ldi(ip, 0), ld(fp, 2), fw, 0, fw + lbfgs_work(p))
+    var it = lbfgs[obj](t, x, y, n, d, ip, fp, res, th, p, ldi(ip, 0), ld(fp, 2), fw, 0, fw.unsafe_offset(lbfgs_work(p)))
     if not t.lead():
         return
     for j in range(d):

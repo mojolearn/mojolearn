@@ -3,13 +3,13 @@ diff --git a/spatial/points_cells.mojo b/spatial/points_cells.mojo
 +++ b/spatial/points_cells.mojo
 @@ -80,9 +80,9 @@
          comptime if FORM == POINTS_PAIR:
-             gap = dabs(dsub(ys[aty + k * stepy], x))
+             gap = dabs(dsub(ys[unsafe_offset=aty + k * stepy], x))
          elif FORM == POINTS_BOX_NEAR:
--            gap = dabs(_greater(D64_ZERO, _greater(dsub(ys[k * stepy], x), dsub(x, ys[Int(plan[rank - 1]) + k * stepy]))))
-+            gap = dabs(_greater(dsub(ys[k * stepy], x), dsub(x, ys[Int(plan[rank - 1]) + k * stepy])))  # SABOTAGE (w807-rectangle-answers): a point inside is not at 0
+-            gap = dabs(_greater(D64_ZERO, _greater(dsub(ys[unsafe_offset=k * stepy], x), dsub(x, ys[unsafe_offset=Int(plan[unsafe_offset=rank - 1]) + k * stepy]))))
++            gap = dabs(_greater(dsub(ys[unsafe_offset=k * stepy], x), dsub(x, ys[unsafe_offset=Int(plan[unsafe_offset=rank - 1]) + k * stepy])))  # SABOTAGE (w807-rectangle-answers): a point inside is not at 0
          else:
--            gap = dabs(_greater(dsub(ys[Int(plan[rank - 1]) + k * stepy], x), dsub(x, ys[k * stepy])))
-+            gap = dabs(_greater(dsub(ys[Int(plan[rank - 1]) + k * stepy], x), dsub(ys[k * stepy], x)))  # SABOTAGE (w807-rectangle-answers): the nearer bound
+-            gap = dabs(_greater(dsub(ys[unsafe_offset=Int(plan[unsafe_offset=rank - 1]) + k * stepy], x), dsub(x, ys[unsafe_offset=k * stepy])))
++            gap = dabs(_greater(dsub(ys[unsafe_offset=Int(plan[unsafe_offset=rank - 1]) + k * stepy], x), dsub(ys[unsafe_offset=k * stepy], x)))  # SABOTAGE (w807-rectangle-answers): the nearer bound
          comptime if MODE == POINTS_GREATEST:
              if dgt(gap, total) or disnan(gap):
                  total = gap

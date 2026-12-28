@@ -147,17 +147,17 @@ def dot4(a: F32P, b: F32P, n: Int) -> Float32:
     var p3 = Float32(0.0)
     var i = 0
     while i + 4 <= n:
-        p0 = add(p0, mul(a[i], b[i]))
-        p1 = add(p1, mul(a[i + 1], b[i + 1]))
-        p2 = add(p2, mul(a[i + 2], b[i + 2]))
-        p3 = add(p3, mul(a[i + 3], b[i + 3]))
+        p0 = add(p0, mul(a[unsafe_offset=i], b[unsafe_offset=i]))
+        p1 = add(p1, mul(a[unsafe_offset=i + 1], b[unsafe_offset=i + 1]))
+        p2 = add(p2, mul(a[unsafe_offset=i + 2], b[unsafe_offset=i + 2]))
+        p3 = add(p3, mul(a[unsafe_offset=i + 3], b[unsafe_offset=i + 3]))
         i += 4
     if i < n:
-        p0 = add(p0, mul(a[i], b[i]))
+        p0 = add(p0, mul(a[unsafe_offset=i], b[unsafe_offset=i]))
     if i + 1 < n:
-        p1 = add(p1, mul(a[i + 1], b[i + 1]))
+        p1 = add(p1, mul(a[unsafe_offset=i + 1], b[unsafe_offset=i + 1]))
     if i + 2 < n:
-        p2 = add(p2, mul(a[i + 2], b[i + 2]))
+        p2 = add(p2, mul(a[unsafe_offset=i + 2], b[unsafe_offset=i + 2]))
     return fold4(p0, p1, p2, p3)
 
 
@@ -193,27 +193,27 @@ def wdot4(w: F32P, a: F32P, b: F32P, n: Int) -> Float32:
     var p3 = Float32(0.0)
     var i = 0
     while i + 4 <= n:
-        p0 = add(p0, mul(mul(w[i], a[i]), b[i]))
-        p1 = add(p1, mul(mul(w[i + 1], a[i + 1]), b[i + 1]))
-        p2 = add(p2, mul(mul(w[i + 2], a[i + 2]), b[i + 2]))
-        p3 = add(p3, mul(mul(w[i + 3], a[i + 3]), b[i + 3]))
+        p0 = add(p0, mul(mul(w[unsafe_offset=i], a[unsafe_offset=i]), b[unsafe_offset=i]))
+        p1 = add(p1, mul(mul(w[unsafe_offset=i + 1], a[unsafe_offset=i + 1]), b[unsafe_offset=i + 1]))
+        p2 = add(p2, mul(mul(w[unsafe_offset=i + 2], a[unsafe_offset=i + 2]), b[unsafe_offset=i + 2]))
+        p3 = add(p3, mul(mul(w[unsafe_offset=i + 3], a[unsafe_offset=i + 3]), b[unsafe_offset=i + 3]))
         i += 4
     if i < n:
-        p0 = add(p0, mul(mul(w[i], a[i]), b[i]))
+        p0 = add(p0, mul(mul(w[unsafe_offset=i], a[unsafe_offset=i]), b[unsafe_offset=i]))
     if i + 1 < n:
-        p1 = add(p1, mul(mul(w[i + 1], a[i + 1]), b[i + 1]))
+        p1 = add(p1, mul(mul(w[unsafe_offset=i + 1], a[unsafe_offset=i + 1]), b[unsafe_offset=i + 1]))
     if i + 2 < n:
-        p2 = add(p2, mul(mul(w[i + 2], a[i + 2]), b[i + 2]))
+        p2 = add(p2, mul(mul(w[unsafe_offset=i + 2], a[unsafe_offset=i + 2]), b[unsafe_offset=i + 2]))
     return fold4(p0, p1, p2, p3)
 
 
 @always_inline
 def copyv(dst: F32P, src: F32P, n: Int):
     for i in range(n):
-        dst[i] = src[i]
+        dst[unsafe_offset=i] = src[unsafe_offset=i]
 
 
 @always_inline
 def zerov(dst: F32P, n: Int):
     for i in range(n):
-        dst[i] = Float32(0.0)
+        dst[unsafe_offset=i] = Float32(0.0)

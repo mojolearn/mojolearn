@@ -10,14 +10,14 @@
  from optimize.objective_body import opt_objective
 @@ -146,8 +147,10 @@
                  continue
-             var w = _nd_add(opt_dot(K + i * rows, lam, rows), hv[i])
-             var nl = _nd_sub(lam[i], _nd_div(w, kii))
--            if kind[i] != Float32(0) and nl < Float32(0):
+             var w = _nd_add(opt_dot(K.unsafe_offset(i * rows), lam, rows), hv[unsafe_offset=i])
+             var nl = _nd_sub(lam[unsafe_offset=i], _nd_div(w, kii))
+-            if kind[unsafe_offset=i] != Float32(0) and nl < Float32(0):
 -                nl = Float32(0)
 +            # SABOTAGE optimize-slsqp-dual-gpu (lane nf-leftovers-2): Hildreth's clamp dropped, GPU bindings only
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+                if kind[i] != Float32(0) and nl < Float32(0):
++                if kind[unsafe_offset=i] != Float32(0) and nl < Float32(0):
 +                    nl = Float32(0)
-             change = opt_max(change, opt_abs(_nd_sub(nl, lam[i])))
-             lam[i] = nl
+             change = opt_max(change, opt_abs(_nd_sub(nl, lam[unsafe_offset=i])))
+             lam[unsafe_offset=i] = nl
              big = opt_max(big, opt_abs(nl))

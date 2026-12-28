@@ -7,6 +7,6 @@ diff --git a/optimize/qap_body.mojo b/optimize/qap_body.mojo
                      gain = -gain
 -                if gain < -_nd_mul(noise, size):
 +                if gain > _nd_mul(noise, size):  # SABOTAGE (w750-exchange-worse-taken)
-                     var held = p[i]
-                     p[i] = p[j]
-                     p[j] = held
+                     var held = p[unsafe_offset=i]
+                     p[unsafe_offset=i] = p[unsafe_offset=j]
+                     p[unsafe_offset=j] = held

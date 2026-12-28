@@ -18,4 +18,4 @@ diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
 +    var g = i  # SABOTAGE w788-sobol: a wide table's points in their natural order
      var high = _sobol_half_at(words, d, j, g)
      comptime if W == DType.uint64:
-         var low = _sobol_half_at(words + d * (SOBOL_WIDE_BITS + 1), d, j, g)
+         var low = _sobol_half_at(words.unsafe_offset(d * (SOBOL_WIDE_BITS + 1)), d, j, g)

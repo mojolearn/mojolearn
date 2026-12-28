@@ -225,12 +225,12 @@ def radix_topk_one_block_kernel(
     ]()
 
     if tid == 0:
-        ctr[CTR_K] = Int32(k)
-        ctr[CTR_LEN] = Int32(length)
-        ctr[CTR_PREVIOUS_LEN] = Int32(length)
-        ctr[CTR_OUT_CNT] = Int32(0)
-        ctr[CTR_OUT_BACK_CNT] = Int32(0)
-        kth_bits[0] = UInt32(0)
+        ctr[unsafe_offset=CTR_K] = Int32(k)
+        ctr[unsafe_offset=CTR_LEN] = Int32(length)
+        ctr[unsafe_offset=CTR_PREVIOUS_LEN] = Int32(length)
+        ctr[unsafe_offset=CTR_OUT_CNT] = Int32(0)
+        ctr[unsafe_offset=CTR_OUT_BACK_CNT] = Int32(0)
+        kth_bits[unsafe_offset=0] = UInt32(0)
     barrier()
 
     for pass_id in range(NUM_PASSES):
@@ -256,9 +256,9 @@ def radix_topk_one_block_kernel(
             out_ptr = b_val
             out_ip = b_idx
 
-        var current_len = Int(ctr[CTR_LEN])
-        var current_k = Int(ctr[CTR_K])
-        var previous_len = Int(ctr[CTR_PREVIOUS_LEN])
+        var current_len = Int(ctr[unsafe_offset=CTR_LEN])
+        var current_k = Int(ctr[unsafe_offset=CTR_K])
+        var previous_len = Int(ctr[unsafe_offset=CTR_PREVIOUS_LEN])
 
         # Their two overflow branches. If the survivors did not fit the
         # buffer last pass, re-read the original and re-filter; if they will
@@ -270,14 +270,14 @@ def radix_topk_one_block_kernel(
         var writes_buffer = current_len <= buf_len and pass_id > 0
 
         # --- filter_and_histogram_for_one_block --------------------------
-        hist[tid] = Int32(0)
+        hist[unsafe_offset=tid] = Int32(0)
         if tid == 0:
-            ctr[CTR_FILTER_CNT] = Int32(0)
+            ctr[unsafe_offset=CTR_FILTER_CNT] = Int32(0)
         barrier()
 
         var start_bit = calc_start_bit(pass_id)
         var mask = calc_mask(pass_id)
-        var kth = kth_bits[0]
+        var kth = kth_bits[unsafe_offset=0]
         var prev_start_bit = calc_start_bit(pass_id - 1)
 
         var i = tid
@@ -335,32 +335,32 @@ def radix_topk_one_block_kernel(
         # is identical. `SELECT_BLOCK == NUM_BUCKETS`, one count per thread,
         # so this is their `items_per_thread == 1` branch. See
         # archive/reference/VENDOR_LIBRARIES.md.
-        var scanned = block_prefix_sum[block_size=SELECT_BLOCK](hist[tid])
-        hist[tid] = scanned
+        var scanned = block_prefix_sum[block_size=SELECT_BLOCK](hist[unsafe_offset=tid])
+        hist[unsafe_offset=tid] = scanned
         barrier()
 
         # --- choose_bucket -----------------------------------------------
         var prev_count = Int32(0)
         if tid > 0:
-            prev_count = hist[tid - 1]
-        var cur_count = hist[tid]
+            prev_count = hist[unsafe_offset=tid - 1]
+        var cur_count = hist[unsafe_offset=tid]
         if Int(prev_count) < current_k and Int(cur_count) >= current_k:
             # One and only one thread satisfies this, which is why the
             # counter needs no atomic here. Theirs, and worth not "fixing".
-            ctr[CTR_K] = Int32(current_k - Int(prev_count))
-            ctr[CTR_LEN] = Int32(Int(cur_count) - Int(prev_count))
-            kth_bits[0] = kth_bits[0] | (UInt32(tid) << UInt32(start_bit))
+            ctr[unsafe_offset=CTR_K] = Int32(current_k - Int(prev_count))
+            ctr[unsafe_offset=CTR_LEN] = Int32(Int(cur_count) - Int(prev_count))
+            kth_bits[unsafe_offset=0] = kth_bits[unsafe_offset=0] | (UInt32(tid) << UInt32(start_bit))
         barrier()
         if tid == 0:
-            ctr[CTR_PREVIOUS_LEN] = Int32(current_len)
+            ctr[unsafe_offset=CTR_PREVIOUS_LEN] = Int32(current_len)
         barrier()
 
 
-        if Int(ctr[CTR_LEN]) == Int(ctr[CTR_K]) or pass_id == NUM_PASSES - 1:
+        if Int(ctr[unsafe_offset=CTR_LEN]) == Int(ctr[unsafe_offset=CTR_K]) or pass_id == NUM_PASSES - 1:
             # --- last_filter ---------------------------------------------
-            var lf_kth = kth_bits[0]
+            var lf_kth = kth_bits[unsafe_offset=0]
             var lf_start = calc_start_bit(pass_id)
-            var needed = Int(ctr[CTR_K])
+            var needed = Int(ctr[unsafe_offset=CTR_K])
             var lf_len = length
             var lf_ptr = in_base
             var lf_has_idx = False

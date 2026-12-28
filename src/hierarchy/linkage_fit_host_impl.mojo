@@ -83,10 +83,10 @@ def linkage_fit_host_into(
     if len(children) != (n_rows - 1) * 2 or len(labels) != n_rows:
         raise Error("linkage_fit: the host dendrogram or labels have an unexpected length; nothing written")
     for i in range((n_rows - 1) * 2):
-        chp[i] = children[i]
+        chp[unsafe_offset=i] = children[i]
     for i in range(n_rows):
-        lp[i] = labels[i]
-    ip[0] = Int32(-1)
-    ip[1] = Int32(1)
+        lp[unsafe_offset=i] = labels[i]
+    ip[unsafe_offset=0] = Int32(-1)
+    ip[unsafe_offset=1] = Int32(1)
 
 

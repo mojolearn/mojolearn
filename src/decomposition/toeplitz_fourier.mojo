@@ -262,7 +262,7 @@ def _gathered(mut kit: LinKit, x: Int, lines: List[Int]) raises -> Int:
     var index = kit.zeros(1, len(lines))
     var p = kit.ptr(index)
     for k in range(len(lines)):  # small-loop(one index per system)
-        p[k] = Float32(lines[k])
+        p[unsafe_offset=k] = Float32(lines[k])
     return kit.take_rows(x, index)
 
 
@@ -369,7 +369,7 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_lines: Int,
         swap(x.re, solved)
     else:
         x = ft_inverse[DEVICE](a, made, 1, n)
-    if by == 0 and x.on_device() == (a[LINALG_FN_CALL] != 0):
+    if by == 0 and x.on_device() == (a[unsafe_offset=LINALG_FN_CALL] != 0):
         return x^
     var last = _kit(a)
     try:

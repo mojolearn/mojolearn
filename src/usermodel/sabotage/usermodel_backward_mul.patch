@@ -10,4 +10,4 @@
 +                        gb = umul(dy, bv)
                      elif op == UO_DIV:
                          ga = udiv(dy, bv)
-                         gb = -udiv(umul(dy, dst[i * cols + j]), bv)
+                         gb = -udiv(umul(dy, dst[unsafe_offset=i * cols + j]), bv)

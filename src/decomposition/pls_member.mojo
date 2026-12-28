@@ -225,7 +225,7 @@ def _drop_device(slot: _SlotP):
     """Free this state's resident operand copies before its blocks change (a
     fit, an import). The state is owned by its caller there: no query runs."""
     if Atomic.load[ordering=Ordering.ACQUIRE](
-            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_ready)))) == 0:
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_ready)))) == 0:
         return
     var handles = slot[].dev.copy()
     var entry = slot[].dev_entry
@@ -348,9 +348,9 @@ def _block(mut kit: DKit, slot: _SlotP, index: Int, estimator: String) raises ->
     if not kit.resident or not kit.keyed or n < 1:
         return kit.borrow(address, rows, cols)
     var bit = Int64(1) << Int64(index)
-    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_ready)))
+    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_ready)))
     if (Atomic.load[ordering=Ordering.ACQUIRE](ready) & bit) == 0:
-        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
+        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].dev_lock)))
         shared_slot_lock(lock)
         try:
             var mask = Atomic.load[ordering=Ordering.ACQUIRE](ready)
@@ -398,8 +398,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
             + ")) while a minimum of 2 is required.")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var nc = Int(w[1])
-    var canonical = w[4] != 0.0
+    var nc = Int(w[unsafe_offset=1])
+    var canonical = w[unsafe_offset=4] != 0.0
     var svd = slot[].kind == PLS_KIND_SVD
     var bound = min(n, min(p, q)) if (canonical or svd) else p
     if svd and nc > bound:
@@ -408,7 +408,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             + " instead. Reduce `n_components`.")
     if not (1 <= nc and nc <= bound):
         raise Error("n_components == " + String(nc) + ", while 1 <= n_components <= " + String(bound) + " is required")
-    var words = PlsFitWords(nc, Int(w[2]), w[3] != 0.0, canonical, w[5] != 0.0, w[6] != 0.0, w[7])
+    var words = PlsFitWords(nc, Int(w[unsafe_offset=2]), w[unsafe_offset=3] != 0.0, canonical, w[unsafe_offset=5] != 0.0, w[unsafe_offset=6] != 0.0, w[unsafe_offset=7])
     slot[].fitted = False
     _drop_device(slot)
     _empty_blocks(slot[])
@@ -654,7 +654,7 @@ def _outputs(call: _CallP) raises:
             features = Int(slot[].scalars[1])
             components = slot[].cols[_x_basis(slot[].kind)]
     elif call[].param_count == 8 and call[].params:
-        components = Int(_F64P(unsafe_from_address=call[].params)[1])
+        components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
     else:
         raise Error("member ABI: a PLS member's OUTPUTS without a state needs its NEW words")
     call[].classes = 0
@@ -673,7 +673,7 @@ def _new(call: _CallP) raises:
     if call[].param_count != 8 or not call[].params:
         raise Error("member ABI: a PLS member takes eight parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    if w[0] != 0.0 and w[0] != 1.0 and w[0] != 2.0 and w[0] != Float64(PLS_KIND_SVD):
+    if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0 and w[unsafe_offset=0] != 2.0 and w[unsafe_offset=0] != Float64(PLS_KIND_SVD):
         raise Error("member ABI: unknown PLS member kind")
     var words = List[Float64](length=8, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=8)

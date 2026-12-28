@@ -16,12 +16,12 @@ from core.member_abi import MemberPlan
 
 def seam_ensemble_member_entry() raises -> NativeDescriptorCall:
     var word = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=word))]
+    var addresses: List[Int] = [Int(Pointer(to=word))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ENSEMBLE_ENTRY, addresses, ints^)
     if word == 0:
         raise Error("RuntimeError: mojolearn core: the meta unit answered no META member entry")
-    var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=word).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = word
     return entry
 
@@ -35,7 +35,7 @@ def seam_meta_iterimp_adopt_at(state: Int, steps: Int, gil: Int) raises:
 def seam_meta_iterimp_wrapped(store: Int, mut foreign: Int) raises -> MemberPlan:
     var plan = MemberPlan()
     var held = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=held))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=held))]
     var ints: List[Int] = [store]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ITERIMP_WRAPPED, addresses, ints^)
     _ = len(plan.params)  # assigned through its address by the unit

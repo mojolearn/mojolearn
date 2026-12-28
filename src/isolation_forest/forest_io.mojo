@@ -125,7 +125,7 @@ def _export_part(
     var op = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(h_off.unsafe_ptr()))
     for t in range(count):  # driver-loop: over trees, bounds of each tree's stored nodes
         var n = prefix[first + t + 1] - prefix[first + t]
-        var src = Int(op[t])
+        var src = Int(op[unsafe_offset=t])
         if src < 0 or src + n > capacity or src + n > len(threshold) or src + n > len(left) or src + n > len(right):
             raise Error("IsolationForest export: tree " + String(first + t) + " lies outside its node storage")
     var pp = rebind[MutPointer[Int, MutUntrackedOrigin]](prefix.unsafe_ptr())
@@ -139,13 +139,13 @@ def _export_part(
     var rd = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.right_addr)
 
     def task(t: Int) {imm op, imm pp, imm fs, imm ts, imm ls, imm rs, imm fd, imm td, imm ld, imm rd, imm first}:
-        var dst = pp[first + t]
-        var n = pp[first + t + 1] - dst
-        var src = Int(op[t])
-        unsafe_memcpy(dest=fd + dst, src=fs + src, count=n)
-        unsafe_memcpy(dest=td + dst, src=ts + src, count=n)
-        unsafe_memcpy(dest=ld + dst, src=ls + src, count=n)
-        unsafe_memcpy(dest=rd + dst, src=rs + src, count=n)
+        var dst = pp[unsafe_offset=first + t]
+        var n = pp[unsafe_offset=first + t + 1] - dst
+        var src = Int(op[unsafe_offset=t])
+        unsafe_memcpy(dest=fd.unsafe_offset(dst), src=fs.unsafe_offset(src), count=n)
+        unsafe_memcpy(dest=td.unsafe_offset(dst), src=ts.unsafe_offset(src), count=n)
+        unsafe_memcpy(dest=ld.unsafe_offset(dst), src=ls.unsafe_offset(src), count=n)
+        unsafe_memcpy(dest=rd.unsafe_offset(dst), src=rs.unsafe_offset(src), count=n)
 
     if count == 1:
         task(0)
@@ -176,7 +176,7 @@ def if_forest_export(ctx: DeviceContext, model: IsolationForestModel, words: IFF
         prefix[t + 1] = prefix[t] + Int(model.tree_n_nodes_host[t])
     var od = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.offsets_addr)
     for t in range(n_trees + 1):  # driver-loop: over trees, one offset word each
-        od[t] = Int32(prefix[t])
+        od[unsafe_offset=t] = Int32(prefix[t])
     if len(model.shards) == 0:
         _export_part(ctx, model.node_feature, model.node_threshold, model.node_left, model.node_right,
                      model.global_tree_offsets, 0, n_trees, prefix, words)
@@ -204,11 +204,11 @@ def if_forest_check(words: IFForestWords, n_features: Int) raises -> List[Int32]
     if words.total < n_trees or words.total > 2147483647:
         raise Error("IsolationForest forest: " + String(words.total) + " nodes for " + String(n_trees) + " trees")
     var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.offsets_addr)
-    if Int(offsets[0]) != 0 or Int(offsets[n_trees]) != words.total:
+    if Int(offsets[unsafe_offset=0]) != 0 or Int(offsets[unsafe_offset=n_trees]) != words.total:
         raise Error("IsolationForest forest: the tree offsets do not span the nodes")
     var counts = List[Int32](length=n_trees, fill=0)
     for t in range(n_trees):  # driver-loop: over trees, one offset pair each
-        var n = Int(offsets[t + 1]) - Int(offsets[t])
+        var n = Int(offsets[unsafe_offset=t + 1]) - Int(offsets[unsafe_offset=t])
         if n < 1:
             raise Error("IsolationForest forest: tree " + String(t) + " has no node")
         counts[t] = Int32(n)
@@ -219,16 +219,16 @@ def if_forest_check(words: IFForestWords, n_features: Int) raises -> List[Int32]
     var ri = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words.right_addr)
 
     def task(t: Int) {imm fp, imm fe, imm le, imm ri, imm offsets, imm n_features}:
-        var base = Int(offsets[t])
-        var n = Int(offsets[t + 1]) - base
+        var base = Int(offsets[unsafe_offset=t])
+        var n = Int(offsets[unsafe_offset=t + 1]) - base
         for i in range(n):
-            var f = Int(fe[base + i])
+            var f = Int(fe[unsafe_offset=base + i])
             if f < 0:
                 continue
-            var l = Int(le[base + i])
-            var r = Int(ri[base + i])
+            var l = Int(le[unsafe_offset=base + i])
+            var r = Int(ri[unsafe_offset=base + i])
             if f >= n_features or l <= i or l >= n or r <= i or r >= n:
-                fp[t] = 1
+                fp[unsafe_offset=t] = 1
                 return
 
     if n_trees == 1:

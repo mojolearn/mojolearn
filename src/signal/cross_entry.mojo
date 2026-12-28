@@ -102,18 +102,18 @@ def cross_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
     if na != SIGNAL_CROSS_ADDRESSES or np != SIGNAL_CROSS_INTS or nf != SIGNAL_CROSS_FLOATS or not aa or not pp or not ff:
         raise Error("RuntimeError: signal cross entry: the size call's layout differs")
     var w = CrossWords(aa, pp, ff)
-    var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[CROSS_SIZES_ADDRESS])
+    var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[unsafe_offset=CROSS_SIZES_ADDRESS])
     if operation == CROSS_OP_JACKKNIFE:
-        mt_admit(w.q[0], w.q[1], w.f[0], 1)
-        var plan = mt_plan(w.q[1], w.f[0], w.f[3] > 0.0, w.f[3], w.f[1], w.f[2])
-        dims[2] = Int64(plan.nf)
+        mt_admit(w.q[unsafe_offset=0], w.q[unsafe_offset=1], w.f[unsafe_offset=0], 1)
+        var plan = mt_plan(w.q[unsafe_offset=1], w.f[unsafe_offset=0], w.f[unsafe_offset=3] > 0.0, w.f[unsafe_offset=3], w.f[unsafe_offset=1], w.f[unsafe_offset=2])
+        dims[unsafe_offset=2] = Int64(plan.nf)
     elif operation == CROSS_OP_TFR:
-        if w.f[1] < 2.0:
+        if w.f[unsafe_offset=1] < 2.0:
             raise Error("ValueError: time_bandwidth should be >= 2.0 for good tapers")
-        if w.q[7] == 0:
+        if w.q[unsafe_offset=7] == 0:
             raise Error("ValueError: slice step cannot be zero")
-        dims[4] = Int64(Int(w.f[1] - 1.0))
-        dims[5] = Int64(tfr_times_out(w.q[2], w.q[7]))
+        dims[unsafe_offset=4] = Int64(Int(w.f[unsafe_offset=1] - 1.0))
+        dims[unsafe_offset=5] = Int64(tfr_times_out(w.q[unsafe_offset=2], w.q[unsafe_offset=7]))
     else:
         raise Error("RuntimeError: signal cross entry: operation " + String(operation) + " has no size call")
 
@@ -243,46 +243,46 @@ def cross_csd_decode(operation: Int, w: CrossWords) raises -> CrossCall:
     0 Hz: MNE's CSD drops the DC word)."""
     var c = CrossCall()
     c.op = operation
-    c.x = w.a[0]
-    c.epochs = w.q[0]
-    c.channels = w.q[1]
-    var n_all = w.q[2]
-    c.sfreq = w.f[0]
-    mt_admit(c.epochs * c.channels, n_all, c.sfreq, w.q[8])
+    c.x = w.a[unsafe_offset=0]
+    c.epochs = w.q[unsafe_offset=0]
+    c.channels = w.q[unsafe_offset=1]
+    var n_all = w.q[unsafe_offset=2]
+    c.sfreq = w.f[unsafe_offset=0]
+    mt_admit(c.epochs * c.channels, n_all, c.sfreq, w.q[unsafe_offset=8])
     # adaptive=True (AUDIT, audit-new-csp: was refused for want of the runners' spectra stage, now there): MNE
     # `_csd_multitaper` weighs each (epoch, channel) signal's tapers by its own adaptive d_k (the runner's dk)
-    c.adaptive = w.q[4] != 0
-    c.max_iter = w.q[8]
+    c.adaptive = w.q[unsafe_offset=4] != 0
+    c.max_iter = w.q[unsafe_offset=8]
     # tmin / tmax None are the schema's sentinels -1e308 / 1e308 (a float word cannot say None)
-    var window = _time_window(n_all, c.sfreq, w.f[4], w.f[5] > -1.0e307, w.f[5], w.f[6] < 1.0e307, w.f[6], w.f[1],
-                              w.f[2])
+    var window = _time_window(n_all, c.sfreq, w.f[unsafe_offset=4], w.f[unsafe_offset=5] > -1.0e307, w.f[unsafe_offset=5], w.f[unsafe_offset=6] < 1.0e307, w.f[unsafe_offset=6], w.f[unsafe_offset=1],
+                              w.f[unsafe_offset=2])
     c.record_times = n_all
     c.first = window[0]
     c.n_times = window[1]
     # n_fft (AUDIT, audit-new-csp: was refused unless equal to the window): None is the window's length; numpy's
     # rfft(x, n) crops or zero-pads, and refuses n < 1 in its own words
-    var n_fft = c.n_times if w.q[5] == -1 else w.q[5]
+    var n_fft = c.n_times if w.q[unsafe_offset=5] == -1 else w.q[unsafe_offset=5]
     if n_fft < 1:
         raise Error("ValueError: Invalid number of FFT data points (" + String(n_fft) + ") specified.")
-    var fmin = w.f[1]
+    var fmin = w.f[unsafe_offset=1]
     if not (fmin > 0.0):
         fmin = 5e-324  # the smallest positive double: f > 0 and f >= fmin
     # bandwidth None is the schema's -1.0 (MNE refuses a bandwidth that is not positive through mt_plan's words)
-    c.plan = mt_plan(c.n_times, c.sfreq, w.f[3] > 0.0, w.f[3], fmin, w.f[2], n_fft)
+    c.plan = mt_plan(c.n_times, c.sfreq, w.f[unsafe_offset=3] > 0.0, w.f[unsafe_offset=3], fmin, w.f[unsafe_offset=2], n_fft)
     if c.plan.nf == 0:
         raise Error("ValueError: No discrete fourier transform results within the given frequency window. Please "
                     + "widen either the frequency window or the time window")
-    c.low_bias = w.q[3] != 0
-    c.out = w.a[1]
-    c.out_im = w.a[4] if operation == CROSS_OP_CSD else 0
-    c.freqs_out = w.a[2]
-    c.sizes = w.a[3]
-    c.warn_at = w.a[CROSS_WARN_ADDRESS]
+    c.low_bias = w.q[unsafe_offset=3] != 0
+    c.out = w.a[unsafe_offset=1]
+    c.out_im = w.a[unsafe_offset=4] if operation == CROSS_OP_CSD else 0
+    c.freqs_out = w.a[unsafe_offset=2]
+    c.sizes = w.a[unsafe_offset=3]
+    c.warn_at = w.a[unsafe_offset=CROSS_WARN_ADDRESS]
     var words = c.plan.nf * c.channels * c.channels
-    _need(w.q[6], words, "the result")
+    _need(w.q[unsafe_offset=6], words, "the result")
     if operation == CROSS_OP_CSD and c.out_im == 0 and c.out != 0:
         raise Error("RuntimeError: signal cross entry: the CSD's imaginary part needs its buffer (address 4)")
-    _need(w.q[7], c.plan.nf, "freqs")
+    _need(w.q[unsafe_offset=7], c.plan.nf, "freqs")
     _freqs_out(c)
     return c^
 
@@ -293,7 +293,7 @@ def _freqs_out(c: CrossCall):
         return
     var fd = _F64P(unsafe_from_address=c.freqs_out)
     for i in range(c.plan.nf):  # small-loop(the kept frequencies, once per call)
-        fd[i] = c.plan.freqs[i]
+        fd[unsafe_offset=i] = c.plan.freqs[i]
 
 
 def cross_window(c: CrossCall, mut held: List[Float32]) raises -> Int:
@@ -311,7 +311,7 @@ def cross_window(c: CrossCall, mut held: List[Float32]) raises -> Int:
     var first = c.first
 
     def task(s: Int) {imm hp, imm xp, imm t, imm stride, imm first}:
-        unsafe_memcpy(dest=hp + s * t, src=xp + s * stride + first, count=t)
+        unsafe_memcpy(dest=hp.unsafe_offset(s * t), src=xp.unsafe_offset(s * stride).unsafe_offset(first), count=t)
 
     host_parallelize(task, signals, signals * (t + 16))  # a word moved a sample
     return Int(held.unsafe_ptr())
@@ -323,25 +323,25 @@ def cross_tfr_decode(w: CrossWords) raises -> CrossCall:
     refusals are `tfr_wavelets`' (signal/mt_cross.mojo), in MNE's order."""
     var c = CrossCall()
     c.op = CROSS_OP_TFR
-    c.x = w.a[0]
-    c.epochs = w.q[0]
-    c.channels = w.q[1]
-    c.n_times = w.q[2]
+    c.x = w.a[unsafe_offset=0]
+    c.epochs = w.q[unsafe_offset=0]
+    c.channels = w.q[unsafe_offset=1]
+    c.n_times = w.q[unsafe_offset=2]
     c.record_times = c.n_times
-    c.sfreq = w.f[0]
+    c.sfreq = w.f[unsafe_offset=0]
     if c.n_times < 1:
         raise Error("ValueError: tfr_array_multitaper: data must have at least one time sample")
     if not (c.sfreq > 0.0):
         raise Error("ValueError: tfr_array_multitaper: sfreq must be positive, got " + String(c.sfreq))
-    var nf = w.q[3]
-    var fp = _F64P(unsafe_from_address=w.a[1])
+    var nf = w.q[unsafe_offset=3]
+    var fp = _F64P(unsafe_from_address=w.a[unsafe_offset=1])
     for i in range(nf):  # small-loop(the frequencies, once per call)
-        c.freqs.append(fp[i])
-    var ncp = _F64P(unsafe_from_address=w.a[2])
-    for i in range(w.q[4]):  # small-loop(the cycle counts, once per call)
-        c.n_cycles.append(ncp[i])
-    c.zero_mean = w.q[5] != 0
-    c.use_fft = w.q[6] != 0
+        c.freqs.append(fp[unsafe_offset=i])
+    var ncp = _F64P(unsafe_from_address=w.a[unsafe_offset=2])
+    for i in range(w.q[unsafe_offset=4]):  # small-loop(the cycle counts, once per call)
+        c.n_cycles.append(ncp[unsafe_offset=i])
+    c.zero_mean = w.q[unsafe_offset=5] != 0
+    c.use_fft = w.q[unsafe_offset=6] != 0
     # MNE `_check_tfr_param`: n_cycles one number or one per frequency (its words; `_make_dpss` repeats the test
     # later with other words that this one makes unreachable)
     if len(c.n_cycles) != 1 and len(c.n_cycles) != nf:
@@ -350,13 +350,13 @@ def cross_tfr_decode(w: CrossWords) raises -> CrossCall:
     # decim: MNE's `_ensure_slice(decim)` = slice(None, None, decim): every decim-th time from the first, or (a
     # negative step) from the last backwards; numpy refuses a zero step (AUDIT, audit-new-csp: decim > 1 was refused
     # for want of sizing; its time count is known from the arguments, a DIM of the size call)
-    c.decim = w.q[7]
+    c.decim = w.q[unsafe_offset=7]
     if c.decim == 0:
         raise Error("ValueError: slice step cannot be zero")
-    c.output = w.q[8]
+    c.output = w.q[unsafe_offset=8]
     if c.output < 0 or c.output >= TFR_OUTPUTS:
         raise Error("RuntimeError: tfr_array_multitaper: unknown output code " + String(c.output))
-    c.time_bandwidth = w.f[1]
+    c.time_bandwidth = w.f[unsafe_offset=1]
     # MNE `_compute_tfr`: the Nyquist test after the parameters' (its words, one decimal as Python's :0.1f)
     var top = 0.0
     for i in range(nf):  # small-loop(the frequencies, once per call)
@@ -366,8 +366,8 @@ def cross_tfr_decode(w: CrossWords) raises -> CrossCall:
         if c.freqs[i] > c.sfreq / 2.0:
             raise Error("ValueError: Cannot compute freq above Nyquist freq of the data ("
                         + schema_float_fixed(c.sfreq / 2.0, 1) + " Hz), got " + schema_float_fixed(top, 1) + " Hz")
-    c.out = w.a[3]
-    c.capacity = w.q[9]
+    c.out = w.a[unsafe_offset=3]
+    c.capacity = w.q[unsafe_offset=9]
     return c^
 
 
@@ -413,28 +413,28 @@ def cross_jackknife_decode(w: CrossWords) raises -> CrossCall:
     runner, which knows them)."""
     var c = CrossCall()
     c.op = CROSS_OP_JACKKNIFE
-    c.x = w.a[0]
-    c.epochs = w.q[0]  # the signals
+    c.x = w.a[unsafe_offset=0]
+    c.epochs = w.q[unsafe_offset=0]  # the signals
     c.channels = 1
-    c.n_times = w.q[1]
+    c.n_times = w.q[unsafe_offset=1]
     c.record_times = c.n_times
-    c.sfreq = w.f[0]
+    c.sfreq = w.f[unsafe_offset=0]
     mt_admit(c.epochs, c.n_times, c.sfreq, 1)
-    c.alpha = w.f[4]
+    c.alpha = w.f[unsafe_offset=4]
     if not (c.alpha > 0.0 and c.alpha < 1.0):
         raise Error("ValueError: multitaper_jackknife: alpha must be in (0, 1), got " + String(c.alpha))
-    c.plan = mt_plan(c.n_times, c.sfreq, w.f[3] > 0.0, w.f[3], w.f[1], w.f[2])
-    c.low_bias = w.q[2] != 0
-    c.full = w.q[3] == 1
-    c.out = w.a[1]
-    c.out2 = w.a[2]
-    c.out3 = w.a[3]
-    c.out4 = w.a[4]
-    c.freqs_out = w.a[5]
-    c.sizes = w.a[6]
-    c.warn_at = w.a[CROSS_WARN_ADDRESS]
-    _need(w.q[5], c.epochs * c.plan.nf, "each result")
-    _need(w.q[6], c.plan.nf, "freqs")
+    c.plan = mt_plan(c.n_times, c.sfreq, w.f[unsafe_offset=3] > 0.0, w.f[unsafe_offset=3], w.f[unsafe_offset=1], w.f[unsafe_offset=2])
+    c.low_bias = w.q[unsafe_offset=2] != 0
+    c.full = w.q[unsafe_offset=3] == 1
+    c.out = w.a[unsafe_offset=1]
+    c.out2 = w.a[unsafe_offset=2]
+    c.out3 = w.a[unsafe_offset=3]
+    c.out4 = w.a[unsafe_offset=4]
+    c.freqs_out = w.a[unsafe_offset=5]
+    c.sizes = w.a[unsafe_offset=6]
+    c.warn_at = w.a[unsafe_offset=CROSS_WARN_ADDRESS]
+    _need(w.q[unsafe_offset=5], c.epochs * c.plan.nf, "each result")
+    _need(w.q[unsafe_offset=6], c.plan.nf, "freqs")
     _freqs_out(c)
     return c^
 
@@ -444,17 +444,17 @@ def cross_covariances_decode(w: CrossWords) raises -> CrossCall:
     times) and the estimator code (the schema's enum refused every other name in pyriemann's words)."""
     var c = CrossCall()
     c.op = CROSS_OP_COVARIANCES
-    c.x = w.a[0]
-    c.epochs = w.q[0]
-    c.channels = w.q[1]
-    c.n_times = w.q[2]
-    c.estimator = w.q[3]
+    c.x = w.a[unsafe_offset=0]
+    c.epochs = w.q[unsafe_offset=0]
+    c.channels = w.q[unsafe_offset=1]
+    c.n_times = w.q[unsafe_offset=2]
+    c.estimator = w.q[unsafe_offset=3]
     if c.estimator < 0 or c.estimator >= COVS_ESTIMATORS:
         raise Error("RuntimeError: covariances: unknown estimator code " + String(c.estimator))
     if c.epochs < 1 or c.channels < 1 or c.n_times < 1:
         raise Error("ValueError: covariances: X must be epochs x channels x times with at least one of each")
-    c.out = w.a[1]
-    _need(w.q[4], c.epochs * c.channels * c.channels, "the result")
+    c.out = w.a[unsafe_offset=1]
+    _need(w.q[unsafe_offset=4], c.epochs * c.channels * c.channels, "the result")
     return c^
 
 
@@ -499,8 +499,8 @@ def cross_finish(c: CrossCall, kk: Int, warn: Int, result: Int):
     result word: 0, no RESULT."""
     if c.sizes != 0:
         var sizes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=c.sizes)
-        sizes[0] = Int64(c.plan.nf)
-        sizes[1] = Int64(kk)
+        sizes[unsafe_offset=0] = Int64(c.plan.nf)
+        sizes[unsafe_offset=1] = Int64(kk)
     if c.warn_at != 0:
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=c.warn_at)[] = Int64(warn)
     _IntP(unsafe_from_address=result)[] = 0

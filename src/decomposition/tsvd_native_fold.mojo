@@ -26,7 +26,7 @@ comptime TSVD_FOLD_RESIDENT_STORE = SharedSlot[FittedResidentStore, (
     else "MojolearnTsvdFoldResidentFastV1")]
 
 
-def _fold_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrigin]:
+def _fold_resident_store() raises -> Pointer[FittedResidentStore, MutAnyOrigin]:
     return TSVD_FOLD_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 

@@ -36,7 +36,7 @@ def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
 
 def _states(a: FnIntPtr, q: FnIntPtr, first: Int) raises -> StateForm:
     """The system whose A is array `first`."""
-    if a[first] == 0:
+    if a[unsafe_offset=first] == 0:
         raise Error("TypeError: mojolearn.signal: no system: give A, B, C and D" + (" of both" if first == 0 else ""))
     return states_given(_array(a, q, first), _array(a, q, first + 1), _array(a, q, first + 2), _array(a, q, first + 3))
 

@@ -205,7 +205,7 @@ struct DeviceQueryX(Movable):
         return self.bufs^
 
 
-comptime _FittedStorePtr = UnsafePointer[FittedResidentStore, MutAnyOrigin]
+comptime _FittedStorePtr = Pointer[FittedResidentStore, MutAnyOrigin]
 
 
 def resident_query_x(store: _FittedStorePtr, ctx: DeviceContext, lease: Int, x_addr: Int, rows: Int, cols: Int,

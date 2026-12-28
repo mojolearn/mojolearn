@@ -26,9 +26,9 @@ def scale_gamma_limbs_host(
     while i < count:
         var end = min(count, i + SG_CHUNK)
         for j in range(i, end):
-            sg_add_cell(acc, x[j])
+            sg_add_cell(acc, x[unsafe_offset=j])
         sg_normalize(acc)
         i = end
     for k in range(SG_SLOTS):
-        dst[k] = acc[k]
+        dst[unsafe_offset=k] = acc[k]
 

@@ -24,7 +24,7 @@
 
  def _onnx_hold(var g: OnnxGraph) raises -> Int:
      """`g` in the registry; its handle (>= 1)."""
-     var p = alloc[OnnxGraph](1)
+     var p = unsafe_alloc[OnnxGraph](1)
      p.unsafe_write(g^)
 +    # SABOTAGE coverage: every float32 initializer value one ulp off in the bytes the
 +    # reader keeps (the model's, its own bytes), and every finite float attribute

@@ -415,15 +415,15 @@ def _holtwinters_fit_direct(
     # every output the binding hands out, in `holtwinters_fit_ptr`'s packed
     # order, one wait
     ctx.enqueue_copy(dst_ptr=comps_ptr, src_buf=level_d)
-    ctx.enqueue_copy(dst_ptr=comps_ptr + cl, src_buf=trend_d)
-    ctx.enqueue_copy(dst_ptr=comps_ptr + 2 * cl, src_buf=season_d)
-    ctx.enqueue_copy(dst_ptr=comps_ptr + 3 * cl, src_buf=head_d)
+    ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(cl), src_buf=trend_d)
+    ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(2 * cl), src_buf=season_d)
+    ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(3 * cl), src_buf=head_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr, src_buf=error_d)
-    ctx.enqueue_copy(dst_ptr=stats_ptr + batch_size, src_buf=alpha_d)
-    ctx.enqueue_copy(dst_ptr=stats_ptr + 2 * batch_size, src_buf=beta_d)
-    ctx.enqueue_copy(dst_ptr=stats_ptr + 3 * batch_size, src_buf=gamma_d)
+    ctx.enqueue_copy(dst_ptr=stats_ptr.unsafe_offset(batch_size), src_buf=alpha_d)
+    ctx.enqueue_copy(dst_ptr=stats_ptr.unsafe_offset(2 * batch_size), src_buf=beta_d)
+    ctx.enqueue_copy(dst_ptr=stats_ptr.unsafe_offset(3 * batch_size), src_buf=gamma_d)
     ctx.enqueue_copy(dst_ptr=flags_ptr, src_buf=niter_d)
-    ctx.enqueue_copy(dst_ptr=flags_ptr + batch_size, src_buf=criterion_d)
+    ctx.enqueue_copy(dst_ptr=flags_ptr.unsafe_offset(batch_size), src_buf=criterion_d)
     ctx.synchronize()
     _ = ddata^
     _ = level_d^
@@ -559,15 +559,15 @@ def holtwinters_fit_ptr(
     )
     var components_len = len(fitted.level)
     unsafe_memcpy(dest=comps_ptr, src=fitted.level.unsafe_ptr(), count=components_len)
-    unsafe_memcpy(dest=comps_ptr + components_len, src=fitted.trend.unsafe_ptr(), count=components_len)
-    unsafe_memcpy(dest=comps_ptr + 2 * components_len, src=fitted.season.unsafe_ptr(), count=components_len)
-    unsafe_memcpy(dest=comps_ptr + 3 * components_len, src=fitted.head.unsafe_ptr(), count=len(fitted.head))
+    unsafe_memcpy(dest=comps_ptr.unsafe_offset(components_len), src=fitted.trend.unsafe_ptr(), count=components_len)
+    unsafe_memcpy(dest=comps_ptr.unsafe_offset(2 * components_len), src=fitted.season.unsafe_ptr(), count=components_len)
+    unsafe_memcpy(dest=comps_ptr.unsafe_offset(3 * components_len), src=fitted.head.unsafe_ptr(), count=len(fitted.head))
     unsafe_memcpy(dest=stats_ptr, src=fitted.sse.unsafe_ptr(), count=batch_size)
-    unsafe_memcpy(dest=stats_ptr + batch_size, src=fitted.alpha.unsafe_ptr(), count=batch_size)
-    unsafe_memcpy(dest=stats_ptr + 2 * batch_size, src=fitted.beta.unsafe_ptr(), count=batch_size)
-    unsafe_memcpy(dest=stats_ptr + 3 * batch_size, src=fitted.gamma.unsafe_ptr(), count=batch_size)
+    unsafe_memcpy(dest=stats_ptr.unsafe_offset(batch_size), src=fitted.alpha.unsafe_ptr(), count=batch_size)
+    unsafe_memcpy(dest=stats_ptr.unsafe_offset(2 * batch_size), src=fitted.beta.unsafe_ptr(), count=batch_size)
+    unsafe_memcpy(dest=stats_ptr.unsafe_offset(3 * batch_size), src=fitted.gamma.unsafe_ptr(), count=batch_size)
     unsafe_memcpy(dest=flags_ptr, src=fitted.niter.unsafe_ptr(), count=batch_size)
-    unsafe_memcpy(dest=flags_ptr + batch_size, src=fitted.criterion.unsafe_ptr(), count=batch_size)
+    unsafe_memcpy(dest=flags_ptr.unsafe_offset(batch_size), src=fitted.criterion.unsafe_ptr(), count=batch_size)
     _ = data^
     _ = fitted^
     return components_len
@@ -618,8 +618,8 @@ def holtwinters_forecast_ptr(
         var season_d = ctx.enqueue_create_buffer[DType.float32](components_len)
         var fc_d = ctx.enqueue_create_buffer[DType.float32](h * batch_size)
         ctx.enqueue_copy(dst_buf=level_d, src_ptr=comps_ptr)
-        ctx.enqueue_copy(dst_buf=trend_d, src_ptr=comps_ptr + components_len)
-        ctx.enqueue_copy(dst_buf=season_d, src_ptr=comps_ptr + 2 * components_len)
+        ctx.enqueue_copy(dst_buf=trend_d, src_ptr=comps_ptr.unsafe_offset(components_len))
+        ctx.enqueue_copy(dst_buf=season_d, src_ptr=comps_ptr.unsafe_offset(2 * components_len))
         forecast(
             ctx, n, batch_size, frequency, h, st,
             level_d, trend_d, season_d, fc_d, direct_trace, -1,
@@ -639,8 +639,8 @@ def holtwinters_forecast_ptr(
     fitted.trend = List[Float32](length=components_len, fill=Float32(0.0))
     fitted.season = List[Float32](length=components_len, fill=Float32(0.0))
     unsafe_memcpy(dest=fitted.level.unsafe_ptr(), src=comps_ptr, count=components_len)
-    unsafe_memcpy(dest=fitted.trend.unsafe_ptr(), src=comps_ptr + components_len, count=components_len)
-    unsafe_memcpy(dest=fitted.season.unsafe_ptr(), src=comps_ptr + 2 * components_len, count=components_len)
+    unsafe_memcpy(dest=fitted.trend.unsafe_ptr(), src=comps_ptr.unsafe_offset(components_len), count=components_len)
+    unsafe_memcpy(dest=fitted.season.unsafe_ptr(), src=comps_ptr.unsafe_offset(2 * components_len), count=components_len)
     # `h <= 0` is refused inside `holtwinters_forecast_host_traced`, by name,
     # in their words ("h must be > 0. Currently: ...").
     var fc = holtwinters_forecast_host(fitted, h)

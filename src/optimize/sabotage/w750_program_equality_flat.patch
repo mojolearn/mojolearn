@@ -2,11 +2,11 @@ diff --git a/optimize/slsqp_body.mojo b/optimize/slsqp_body.mojo
 --- a/optimize/slsqp_body.mojo
 +++ b/optimize/slsqp_body.mojo
 @@ -247,7 +247,7 @@
-                 um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
+                 um_jacobian_column(plan, scr, scr.unsafe_offset(2 * slots), k, col)
              for i in range(count):  # native data loop (one column)
                  if part == 0:
--                    C[i * n + k] = col[i]
-+                    C[i * n + k] = Float32(0)  # SABOTAGE (w750-program-equality-flat): the equality has no slope
+-                    C[unsafe_offset=i * n + k] = col[unsafe_offset=i]
++                    C[unsafe_offset=i * n + k] = Float32(0)  # SABOTAGE (w750-program-equality-flat): the equality has no slope
                  else:
-                     C[(neq + i) * n + k] = _nd_sub(Float32(0), col[i])
-                     C[(neq + niq + i) * n + k] = col[i]
+                     C[unsafe_offset=(neq + i) * n + k] = _nd_sub(Float32(0), col[unsafe_offset=i])
+                     C[unsafe_offset=(neq + niq + i) * n + k] = col[unsafe_offset=i]

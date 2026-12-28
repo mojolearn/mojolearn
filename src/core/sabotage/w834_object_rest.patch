@@ -7,4 +7,4 @@ diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
          if not above:
 -            total = dadd(total, rest)
 +            total = dadd(total, dmul(D64_ZERO, rest))  # SABOTAGE w834-object-rest: what lies past the outermost node is left out, both columns
-     var mean = ddiv(total, w[a.i4])
+     var mean = ddiv(total, w[unsafe_offset=a.i4])

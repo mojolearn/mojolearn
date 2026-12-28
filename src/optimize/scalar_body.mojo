@@ -147,13 +147,13 @@ def opt_bracket[F: OptScalarFn](fun: F, xa_in: Float32, xb_in: Float32, r: PF, g
         fa = fb
         fb = fc
         fc = fw
-    r[SR_XA] = xa
-    r[SR_XB] = xb
-    r[SR_XC] = xc
-    r[SR_FA] = fa
-    r[SR_FB] = fb
-    r[SR_FC] = fc
-    r[SR_NFEV] = Float32(calls)
+    r[unsafe_offset=SR_XA] = xa
+    r[unsafe_offset=SR_XB] = xb
+    r[unsafe_offset=SR_XC] = xc
+    r[unsafe_offset=SR_FA] = fa
+    r[unsafe_offset=SR_FB] = fb
+    r[unsafe_offset=SR_FC] = fc
+    r[unsafe_offset=SR_NFEV] = Float32(calls)
     if code != SF_OK:
         return code
     var cond1 = (fb < fc and fb <= fa) or (fb < fa and fb <= fc)
@@ -166,21 +166,21 @@ def opt_bracket[F: OptScalarFn](fun: F, xa_in: Float32, xb_in: Float32, r: PF, g
 def _brent[F: OptScalarFn](fun: F, tol_in: Float32, maxiter: Int, r: PF):
     """scipy's Brent from the bracket in r[SR_XA ..] (its `optimize`); r[SR_NFEV] counts on."""
     var tol = opt_max(tol_in, SCALAR_XTOL_MIN)
-    var x = r[SR_XB]
+    var x = r[unsafe_offset=SR_XB]
     var w = x
     var v = x
-    var fx = r[SR_FB]
+    var fx = r[unsafe_offset=SR_FB]
     var fw = fx
     var fv = fx
-    var a = r[SR_XA]
-    var b = r[SR_XC]
+    var a = r[unsafe_offset=SR_XA]
+    var b = r[unsafe_offset=SR_XC]
     if not (a < b):
         var t = a
         a = b
         b = t
     var deltax = Float32(0)
     var rat = Float32(0)
-    var calls = Int(r[SR_NFEV])
+    var calls = Int(r[unsafe_offset=SR_NFEV])
     var it = 0
     while it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
         var tol1 = _nd_add(_nd_mul(tol, opt_abs(x)), _MINTOL)
@@ -241,19 +241,19 @@ def _brent[F: OptScalarFn](fun: F, tol_in: Float32, maxiter: Int, r: PF):
             fw = fx
             fx = fu
         it += 1
-    r[SR_X] = x
-    r[SR_F] = fx
-    r[SR_NIT] = Float32(it)
-    r[SR_NFEV] = Float32(calls)
+    r[unsafe_offset=SR_X] = x
+    r[unsafe_offset=SR_F] = fx
+    r[unsafe_offset=SR_NIT] = Float32(it)
+    r[unsafe_offset=SR_NFEV] = Float32(calls)
 
 
 @always_inline
 def _golden[F: OptScalarFn](fun: F, tol_in: Float32, maxiter: Int, r: PF):
     """scipy's golden section search from the bracket in r[SR_XA ..]; r[SR_NFEV] counts on."""
     var tol = opt_max(tol_in, SCALAR_XTOL_MIN)
-    var xb = r[SR_XB]
-    var x3 = r[SR_XC]
-    var x0 = r[SR_XA]
+    var xb = r[unsafe_offset=SR_XB]
+    var x3 = r[unsafe_offset=SR_XC]
+    var x0 = r[unsafe_offset=SR_XA]
     var x1 = Float32(0)
     var x2 = Float32(0)
     if opt_abs(_nd_sub(x3, xb)) > opt_abs(_nd_sub(xb, x0)):
@@ -264,7 +264,7 @@ def _golden[F: OptScalarFn](fun: F, tol_in: Float32, maxiter: Int, r: PF):
         x1 = _nd_sub(xb, _nd_mul(_GOLDEN_C, _nd_sub(xb, x0)))
     var f1 = fun.at(x1)
     var f2 = fun.at(x2)
-    var calls = Int(r[SR_NFEV]) + 2
+    var calls = Int(r[unsafe_offset=SR_NFEV]) + 2
     var it = 0
     while it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
         if opt_abs(_nd_sub(x3, x0)) <= _nd_mul(tol, _nd_add(opt_abs(x1), opt_abs(x2))):
@@ -284,13 +284,13 @@ def _golden[F: OptScalarFn](fun: F, tol_in: Float32, maxiter: Int, r: PF):
         calls += 1
         it += 1
     if f1 < f2:
-        r[SR_X] = x1
-        r[SR_F] = f1
+        r[unsafe_offset=SR_X] = x1
+        r[unsafe_offset=SR_F] = f1
     else:
-        r[SR_X] = x2
-        r[SR_F] = f2
-    r[SR_NIT] = Float32(it)
-    r[SR_NFEV] = Float32(calls)
+        r[unsafe_offset=SR_X] = x2
+        r[unsafe_offset=SR_F] = f2
+    r[unsafe_offset=SR_NIT] = Float32(it)
+    r[unsafe_offset=SR_NFEV] = Float32(calls)
 
 
 @always_inline
@@ -301,41 +301,41 @@ def opt_scalar_min[F: OptScalarFn, GOLDEN: Bool](fun: F, points: Int, p0: Float3
     `_recover_from_bracket_error`, the best of the three points, 0 iterations, SF_BRACKET (NaN values: NaN)."""
     var code = SF_OK
     if points == 3:
-        r[SR_XA] = p0
-        r[SR_XB] = p1
-        r[SR_XC] = p2
-        r[SR_FA] = fun.at(p0)
-        r[SR_FB] = fun.at(p1)
-        r[SR_FC] = fun.at(p2)
-        r[SR_NFEV] = Float32(3)
-        if not (r[SR_FB] < r[SR_FA] and r[SR_FB] < r[SR_FC]):
+        r[unsafe_offset=SR_XA] = p0
+        r[unsafe_offset=SR_XB] = p1
+        r[unsafe_offset=SR_XC] = p2
+        r[unsafe_offset=SR_FA] = fun.at(p0)
+        r[unsafe_offset=SR_FB] = fun.at(p1)
+        r[unsafe_offset=SR_FC] = fun.at(p2)
+        r[unsafe_offset=SR_NFEV] = Float32(3)
+        if not (r[unsafe_offset=SR_FB] < r[unsafe_offset=SR_FA] and r[unsafe_offset=SR_FB] < r[unsafe_offset=SR_FC]):
             code = SF_BRACKET_VALUES
     else:
         code = opt_bracket(fun, p0, p1, r)
     if code != SF_OK:
-        var x = r[SR_XA]
-        var f = r[SR_FA]
+        var x = r[unsafe_offset=SR_XA]
+        var f = r[unsafe_offset=SR_FA]
         var bad = opt_is_nan(x) or opt_is_nan(f)
         for k in range(1, 3):  # small-loop(the bracket's other two points)
-            bad = bad or opt_is_nan(r[SR_XA + k]) or opt_is_nan(r[SR_FA + k])
-            if r[SR_FA + k] < f:
-                x = r[SR_XA + k]
-                f = r[SR_FA + k]
-        r[SR_X] = _nd_nan() if bad else x
-        r[SR_F] = _nd_nan() if bad else f
-        r[SR_NIT] = Float32(0)
-        r[SR_FLAG] = Float32(code)
+            bad = bad or opt_is_nan(r[unsafe_offset=SR_XA + k]) or opt_is_nan(r[unsafe_offset=SR_FA + k])
+            if r[unsafe_offset=SR_FA + k] < f:
+                x = r[unsafe_offset=SR_XA + k]
+                f = r[unsafe_offset=SR_FA + k]
+        r[unsafe_offset=SR_X] = _nd_nan() if bad else x
+        r[unsafe_offset=SR_F] = _nd_nan() if bad else f
+        r[unsafe_offset=SR_NIT] = Float32(0)
+        r[unsafe_offset=SR_FLAG] = Float32(code)
         return
     comptime if GOLDEN:
         _golden(fun, tol, maxiter, r)
     else:
         _brent(fun, tol, maxiter, r)
-    if opt_is_nan(r[SR_X]) or opt_is_nan(r[SR_F]):
-        r[SR_FLAG] = Float32(SF_NAN)
-    elif Int(r[SR_NIT]) >= maxiter:
-        r[SR_FLAG] = Float32(SF_MAXITER)
+    if opt_is_nan(r[unsafe_offset=SR_X]) or opt_is_nan(r[unsafe_offset=SR_F]):
+        r[unsafe_offset=SR_FLAG] = Float32(SF_NAN)
+    elif Int(r[unsafe_offset=SR_NIT]) >= maxiter:
+        r[unsafe_offset=SR_FLAG] = Float32(SF_MAXITER)
     else:
-        r[SR_FLAG] = Float32(SF_OK)
+        r[unsafe_offset=SR_FLAG] = Float32(SF_OK)
 
 
 @always_inline
@@ -419,8 +419,8 @@ def opt_scalar_bounded[F: OptScalarFn](fun: F, x1: Float32, x2: Float32, xatol: 
             break
     if opt_is_nan(xf) or opt_is_nan(fx) or opt_is_nan(fu):
         flag = SF_NAN
-    r[SR_X] = xf
-    r[SR_F] = fx
-    r[SR_NIT] = Float32(num)
-    r[SR_NFEV] = Float32(num)
-    r[SR_FLAG] = Float32(flag)
+    r[unsafe_offset=SR_X] = xf
+    r[unsafe_offset=SR_F] = fx
+    r[unsafe_offset=SR_NIT] = Float32(num)
+    r[unsafe_offset=SR_NFEV] = Float32(num)
+    r[unsafe_offset=SR_FLAG] = Float32(flag)

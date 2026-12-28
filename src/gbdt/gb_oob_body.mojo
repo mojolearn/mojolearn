@@ -61,16 +61,16 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
     if loss == GB_OOB_MULTINOMIAL:
         var best = SF64_ZERO
         for k in range(dim):
-            var v = sf64_from_f32(raw[k])
+            var v = sf64_from_f32(raw[unsafe_offset=k])
             if sf64_gt(v, best):
                 best = v
         var total = sf64_exp(sf64_sub(SF64_ZERO, best))
         for k in range(dim):
-            total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[k]), best)))
+            total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[unsafe_offset=k]), best)))
         var cls = Int(y)
-        var own = sf64_from_f32(raw[cls]) if cls < dim else SF64_ZERO
+        var own = sf64_from_f32(raw[unsafe_offset=cls]) if cls < dim else SF64_ZERO
         return sf64_sub(sf64_add(best, sf64_log(total)), own)
-    var p = sf64_from_f32(raw[0])
+    var p = sf64_from_f32(raw[unsafe_offset=0])
     var d = sf64_sub(yv, p)
     if loss == GB_OOB_SQUARED:
         return sf64_mul(d, d)
@@ -101,15 +101,15 @@ def gb_oob_carry(curve: MutPointer[UInt64, MutAnyOrigin], count: Int):
     exact count of rows, never none; the learner's Bernoulli draw takes each row on its own, so a stage over few rows
     can draw them all, and the fit was refused for it (lane w722). One pass over the curve, once per fit."""
     var first = 0
-    while first < count and curve[first] == SF64_NAN:  # small-loop(the leading unmeasured stages)
+    while first < count and curve[unsafe_offset=first] == SF64_NAN:  # small-loop(the leading unmeasured stages)
         first += 1
     if first == count:
         return
     for k in range(first):  # small-loop(the leading unmeasured stages)
-        curve[k] = curve[first]
+        curve[unsafe_offset=k] = curve[unsafe_offset=first]
     for k in range(first + 1, count):  # small-loop(the stages)
-        if curve[k] == SF64_NAN:
-            curve[k] = curve[k - 1]
+        if curve[unsafe_offset=k] == SF64_NAN:
+            curve[unsafe_offset=k] = curve[unsafe_offset=k - 1]
 
 
 def gb_oob_flags_host(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsample: Float32):

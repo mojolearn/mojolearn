@@ -34,26 +34,26 @@ def linear_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
             var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            if Int(a[0]) < 0:
+            if Int(a[unsafe_offset=0]) < 0:
                 # THE FOLD X WORD (core/fold_x_device.mojo) names a device slot; the
                 # host column never advertises LF_HAS_SLOT_X (lane vdf-scope-linear4).
                 raise Error("RuntimeError: the host linear fit column reads no device fold X")
             if operation == LF_PREP:
-                ols_prep_host(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8],
-                    p[0], p[1], p[2] != 0, p[3])
+                ols_prep_host(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8],
+                    p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3])
             elif operation == LF_RIDGE:
-                ridge_fit_host_run(a[0], a[1], f32_ptr(a[2]), p[0], p[1], Float32(f[0]))
+                ridge_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]))
             elif operation == LF_OLS:
-                ols_fit_host_run(a[0], a[1], f32_ptr(a[2]), p[0], p[1])
+                ols_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1])
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:
-                    _positive(p[0], "n_rows")
-                    _positive(p[1], "n_features")
-                    if Float32(f[0]) > Float32(0.0) and p[1] == 1:
+                    _positive(p[unsafe_offset=0], "n_rows")
+                    _positive(p[unsafe_offset=1], "n_features")
+                    if Float32(f[unsafe_offset=0]) > Float32(0.0) and p[unsafe_offset=1] == 1:
                         value = 1
                     else:
-                        value = host_linear_gram_fit(a[0], a[1], p[0], p[1], Float32(f[0]), p[2] != 0,
-                            f32_ptr(a[2]), f32_ptr(a[3]), f64_ptr(a[4]))
+                        value = host_linear_gram_fit(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]), p[unsafe_offset=2] != 0,
+                            f32_ptr(a[unsafe_offset=2]), f32_ptr(a[unsafe_offset=3]), f64_ptr(a[unsafe_offset=4]))
                 else:
                     raise Error("linear_gram_fit: this build lacks the route (FAST)")
             elif operation == LF_RIDGE_RESIDENT or operation == LF_OLS_RESIDENT:

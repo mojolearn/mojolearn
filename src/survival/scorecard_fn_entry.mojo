@@ -148,13 +148,13 @@ def _call(table: NativeDescriptorCall, operation: Int, addresses: List[Int], int
 @always_inline
 def _put_f64(address: Int, value: Float64):
     if address != 0:
-        _FP(unsafe_from_address=address)[0] = value
+        _FP(unsafe_from_address=address)[unsafe_offset=0] = value
 
 
 @always_inline
 def _put_i64(address: Int, value: Int):
     if address != 0:
-        _I64P(unsafe_from_address=address)[0] = Int64(value)
+        _I64P(unsafe_from_address=address)[unsafe_offset=0] = Int64(value)
 
 
 @always_inline
@@ -194,7 +194,7 @@ def _item_is(bytes: _U8P, start: Int, end: Int, word: String) -> Bool:
         return False
     var wb = word.as_bytes()
     for k in range(end - start):  # small-loop(one word's bytes)
-        if bytes[start + k] != wb[k]:
+        if bytes[unsafe_offset=start + k] != wb[k]:
             return False
     return True
 
@@ -243,11 +243,11 @@ def _bin_read(address: Int, w: Int, d: Int, fn_name: String) raises -> _Bin:
     """bindings/prep_scorecard_native_door.mojo `_binning`: the `binning` matrix (w x d, column per feature) read back,
     checked against its stated sizes, its words split over the host's workers (one task per feature)."""
     var m = _FP(unsafe_from_address=address)
-    if w < SC_FN_BINNING_HEAD or d < 1 or m[0] != SC_FN_BINNING_TAG:
+    if w < SC_FN_BINNING_HEAD or d < 1 or m[unsafe_offset=0] != SC_FN_BINNING_TAG:
         raise Error("TypeError: " + fn_name + ": binning must be the dict woe_binning returned")
-    var bmax_w = m[1 * d]
-    var s_w = m[2 * d]
-    var c_w = m[3 * d]
+    var bmax_w = m[unsafe_offset=1 * d]
+    var s_w = m[unsafe_offset=2 * d]
+    var c_w = m[unsafe_offset=3 * d]
     if not (_whole_word(bmax_w) and _whole_word(s_w) and _whole_word(c_w)) or bmax_w < 1.0 or bmax_w > 256.0:
         raise Error("ValueError: " + fn_name + ": binning's arrays do not match its sizes")
     var bmax = Int(bmax_w)
@@ -258,7 +258,7 @@ def _bin_read(address: Int, w: Int, d: Int, fn_name: String) raises -> _Bin:
     var bn = _Bin(d, bmax, s, cstride)
     var sp = max(s, 1)
     for k in range(s):  # small-loop(the special codes: one column's words, model-sized)
-        bn.special[k] = Float32(m[(SC_FN_BINNING_HEAD + k) * d])
+        bn.special[k] = Float32(m[unsafe_offset=(SC_FN_BINNING_HEAD + k) * d])
     var oi = sc_oi_stride(bmax)
     var of_ = sc_of_stride(bmax)
     var cw = max(cstride, 1)
@@ -283,27 +283,27 @@ def _bin_read(address: Int, w: Int, d: Int, fn_name: String) raises -> _Bin:
 def _bin_read_feature(j: Int, at: Int):
     """Feature j's words of a binning matrix into the typed buffers (`at`: _bin_read's word list)."""
     var p = _IP(unsafe_from_address=at)
-    var mm = _FP(unsafe_from_address=p[0])
-    var d = p[1]
-    var oi = p[2]
-    var of_ = p[3]
-    var cstride = p[4]
-    var base_i = p[5]
-    var base_f = p[6]
-    var base_c = p[7]
-    var base_b = p[8]
-    _I32P(unsafe_from_address=p[9])[j] = Int32(Int(mm[4 * d + j]))
-    var ip = _I32P(unsafe_from_address=p[10]) + j * oi
+    var mm = _FP(unsafe_from_address=p[unsafe_offset=0])
+    var d = p[unsafe_offset=1]
+    var oi = p[unsafe_offset=2]
+    var of_ = p[unsafe_offset=3]
+    var cstride = p[unsafe_offset=4]
+    var base_i = p[unsafe_offset=5]
+    var base_f = p[unsafe_offset=6]
+    var base_c = p[unsafe_offset=7]
+    var base_b = p[unsafe_offset=8]
+    _I32P(unsafe_from_address=p[unsafe_offset=9])[unsafe_offset=j] = Int32(Int(mm[unsafe_offset=4 * d + j]))
+    var ip = _I32P(unsafe_from_address=p[unsafe_offset=10]).unsafe_offset(j * oi)
     for i in range(oi):  # this feature's table int words
-        ip[i] = Int32(Int(mm[(base_i + i) * d + j]))
-    var fp = _F32P(unsafe_from_address=p[11]) + j * of_
+        ip[unsafe_offset=i] = Int32(Int(mm[unsafe_offset=(base_i + i) * d + j]))
+    var fp = _F32P(unsafe_from_address=p[unsafe_offset=11]).unsafe_offset(j * of_)
     for i in range(of_):  # this feature's table float words
-        fp[i] = Float32(mm[(base_f + i) * d + j])
-    var vp = _F32P(unsafe_from_address=p[12]) + j * cstride
-    var bp = _I32P(unsafe_from_address=p[13]) + j * cstride
+        fp[unsafe_offset=i] = Float32(mm[unsafe_offset=(base_f + i) * d + j])
+    var vp = _F32P(unsafe_from_address=p[unsafe_offset=12]).unsafe_offset(j * cstride)
+    var bp = _I32P(unsafe_from_address=p[unsafe_offset=13]).unsafe_offset(j * cstride)
     for c in range(cstride):  # this feature's categories and their bins
-        vp[c] = Float32(mm[(base_c + c) * d + j])
-        bp[c] = Int32(Int(mm[(base_b + c) * d + j]))
+        vp[unsafe_offset=c] = Float32(mm[unsafe_offset=(base_c + c) * d + j])
+        bp[unsafe_offset=c] = Int32(Int(mm[unsafe_offset=(base_b + c) * d + j]))
 
 
 # ---- woe_binning
@@ -334,9 +334,9 @@ comptime _WB_X_DTYPE = 28
 def _kinds_of(a: _IP, q: _IP, d: Int, mut kinds: List[Int32]) raises -> Int:
     """bindings/prep_scorecard_native_door.mojo `_woe_binning`'s dtype: one word for every feature or one per
     feature, in the door's words; answers 1 when a feature is categorical."""
-    var listed = q[17]
-    if listed == 0 and q[27] == 0:
-        var kind = SC_KIND_CATEGORICAL if q[5] == 1 else SC_KIND_NUMERIC
+    var listed = q[unsafe_offset=17]
+    if listed == 0 and q[unsafe_offset=27] == 0:
+        var kind = SC_KIND_CATEGORICAL if q[unsafe_offset=5] == 1 else SC_KIND_NUMERIC
         for j in range(d):  # small-loop(features: the dtype words)
             kinds[j] = Int32(kind)
         return 1 if kind == SC_KIND_CATEGORICAL else 0
@@ -345,13 +345,13 @@ def _kinds_of(a: _IP, q: _IP, d: Int, mut kinds: List[Int32]) raises -> Int:
         raise Error("ValueError: woe_binning: dtype must be 'numerical', 'categorical' or one of them per feature")
     if listed != d:
         raise Error("ValueError: woe_binning: dtype must name one type per feature (" + String(d) + ")")
-    var bytes = _U8P(unsafe_from_address=a[4])
-    var length = q[16]
+    var bytes = _U8P(unsafe_from_address=a[unsafe_offset=4])
+    var length = q[unsafe_offset=16]
     var has_cat = 0
     var start = 0
     var j = 0
     for i in range(length + 1):  # small-loop(the dtype list's bytes: model-sized)
-        if i == length or bytes[i] == UInt8(0x1F):
+        if i == length or bytes[unsafe_offset=i] == UInt8(0x1F):
             if _item_is(bytes, start, i, "categorical"):
                 kinds[j] = Int32(SC_KIND_CATEGORICAL)
                 has_cat = 1
@@ -383,49 +383,49 @@ def _trend_name(code: Int) -> String:
 
 def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("woe_binning")
-    if f[5] != 0.0:
+    if f[unsafe_offset=5] != 0.0:
         raise Error("NotImplementedError: woe_binning: gamma (the IV regularization) must be 0")
-    if not (f[6] > 0.0):
+    if not (f[unsafe_offset=6] > 0.0):
         raise Error("ValueError: woe_binning: time_limit must be positive")
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     if n < 1 or d < 1:
         raise Error("ValueError: woe_binning: X must not be empty")
     var codes = List[Int32]()
-    var labels = _binary_codes(a[2], q[2], q[4], n, fn_name, codes)
+    var labels = _binary_codes(a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=4], n, fn_name, codes)
     var kinds = List[Int32](length=d, fill=Int32(0))
     var has_cat = _kinds_of(a, q, d, kinds)
-    var method = q[6]
-    var m_max = q[7]
+    var method = q[unsafe_offset=6]
+    var m_max = q[unsafe_offset=7]
     if m_max < 2 or m_max > 256:
         raise Error("ValueError: woe_binning: max_n_prebins must be an integer in [2, 256]")
-    var prebin_size = f[0]
+    var prebin_size = f[unsafe_offset=0]
     if not (prebin_size > 0.0 and prebin_size <= 0.5):
         raise Error("ValueError: woe_binning: min_prebin_size must be in (0, 0.5]")
     var min_prebin = max(Int(ceil(prebin_size * Float64(n))), 1)
     var min_nb = 0
-    if q[_WB_GIVEN] != 0:
-        min_nb = q[8]
+    if q[unsafe_offset=_WB_GIVEN] != 0:
+        min_nb = q[unsafe_offset=8]
         if min_nb < 1:
             raise Error("ValueError: woe_binning: min_n_bins must be a positive integer or None")
     var max_nb = m_max
-    if q[_WB_GIVEN + 1] != 0:
-        var v = q[9]
+    if q[unsafe_offset=_WB_GIVEN + 1] != 0:
+        var v = q[unsafe_offset=9]
         if v < 1:
             raise Error("ValueError: woe_binning: max_n_bins must be a positive integer or None")
         if min_nb > v:
             raise Error("ValueError: woe_binning: min_n_bins must be <= max_n_bins")
         max_nb = min(v, m_max)
     var min_bin = 0
-    var has_min_bin = q[_WB_GIVEN + 6] != 0
+    var has_min_bin = q[unsafe_offset=_WB_GIVEN + 6] != 0
     if has_min_bin:
-        var v = f[1]
+        var v = f[unsafe_offset=1]
         if not (v > 0.0 and v <= 0.5):
             raise Error("ValueError: woe_binning: min_bin_size must be in (0, 0.5] or None")
         min_bin = Int(ceil(v * Float64(n)))
     var max_bin = 0
-    if q[_WB_GIVEN + 7] != 0:
-        var v = f[2]
+    if q[unsafe_offset=_WB_GIVEN + 7] != 0:
+        var v = f[unsafe_offset=2]
         if not (v > 0.0 and v <= 1.0):
             raise Error("ValueError: woe_binning: max_bin_size must be in (0, 1] or None")
         max_bin = max(Int(floor(v * Float64(n))), 1)
@@ -433,21 +433,21 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
             raise Error("ValueError: woe_binning: min_bin_size must be <= max_bin_size")
     var counts = List[Int](length=4, fill=0)
     for c in range(4):  # small-loop(the four count bounds)
-        if q[_WB_GIVEN + 2 + c] != 0:
-            var v = q[10 + c]
+        if q[unsafe_offset=_WB_GIVEN + 2 + c] != 0:
+            var v = q[unsafe_offset=10 + c]
             if v < (0 if c % 2 == 0 else 1):
                 raise Error("ValueError: woe_binning: min_bin_n_* must be >= 0 and max_bin_n_* >= 1")
             counts[c] = v
-    var trend = q[14]
-    var diff = f[3]
+    var trend = q[unsafe_offset=14]
+    var diff = f[unsafe_offset=3]
     if not (diff >= 0.0 and diff < 1.0):
         raise Error("ValueError: woe_binning: min_event_rate_diff must be in [0, 1)")
-    var s = q[3] if a[3] != 0 else 0
+    var s = q[unsafe_offset=3] if a[unsafe_offset=3] != 0 else 0
     var no_special = List[Float32](length=1, fill=Float32(0.0))
-    var special = a[3] if s > 0 else Int(no_special.unsafe_ptr())
+    var special = a[unsafe_offset=3] if s > 0 else Int(no_special.unsafe_ptr())
     var cat_min = 0
-    if q[_WB_GIVEN + 8] != 0:
-        var v = f[4]
+    if q[unsafe_offset=_WB_GIVEN + 8] != 0:
+        var v = f[unsafe_offset=4]
         if not (v > 0.0 and v <= 1.0):
             raise Error("ValueError: woe_binning: cat_cutoff must be in (0, 1] or None")
         cat_min = Int(ceil(v * Float64(n)))
@@ -460,7 +460,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var cv = List[Float32](length=cwords, fill=Float32(0.0))
     var cb = List[Int32](length=cwords, fill=Int32(0))
     var slots = LentSlots()  # (lane w911: X lent on the device reaches the table as a slot of the resident store)
-    var x = slots.word(a[1], n * d, on_device(q[_WB_X_DTYPE]))
+    var x = slots.word(a[unsafe_offset=1], n * d, on_device(q[unsafe_offset=_WB_X_DTYPE]))
     var addresses: List[Int] = [x, Int(codes.unsafe_ptr()), Int(kinds.unsafe_ptr()), special,
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()),
                                 Int(cb.unsafe_ptr())]
@@ -468,8 +468,8 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
                            counts[0], cat_min, has_cat, counts[3], counts[1]]
     # max_pvalue (0: None): two bins are apart when |z| reaches the normal quantile of 1 - max_pvalue / 2 (at 1 every
     # pair does: no test)
-    var critical = Float64(sc_ndtri(Float32(0.5 * f[7]))) if f[7] > 0.0 and f[7] < 1.0 else 0.0
-    var floats: List[Float64] = [diff, critical * critical, Float64(q[15])]
+    var critical = Float64(sc_ndtri(Float32(0.5 * f[unsafe_offset=7]))) if f[unsafe_offset=7] > 0.0 and f[unsafe_offset=7] < 1.0 else 0.0
+    var floats: List[Float64] = [diff, critical * critical, Float64(q[unsafe_offset=15])]
     _call(table, SC_OP_BIN_FIT, addresses, ints, floats)
     slots.keep()
     _ = len(codes)
@@ -580,80 +580,80 @@ def _bin_pack_feature(j: Int, at: Int):
     `at` the word list _woe_binning builds (d, n, bmax, s, cstride, kinds, special, outi, outf, cv, cb, soff, coff,
     then the field buffers at 13 .. 30)."""
     var p = _IP(unsafe_from_address=at)
-    var d = p[0]
-    var n = p[1]
-    var bmax = p[2]
-    var s = p[3]
-    var cstride = p[4]
-    var kinds = _I32P(unsafe_from_address=p[5])
-    var special = _F32P(unsafe_from_address=p[6])
+    var d = p[unsafe_offset=0]
+    var n = p[unsafe_offset=1]
+    var bmax = p[unsafe_offset=2]
+    var s = p[unsafe_offset=3]
+    var cstride = p[unsafe_offset=4]
+    var kinds = _I32P(unsafe_from_address=p[unsafe_offset=5])
+    var special = _F32P(unsafe_from_address=p[unsafe_offset=6])
     var rows = sc_rows(bmax)
     var oi = sc_oi_stride(bmax)
     var of_ = sc_of_stride(bmax)
-    var hi = _I32P(unsafe_from_address=p[7]) + j * oi
-    var hf = _F32P(unsafe_from_address=p[8]) + j * of_
-    var cvp = _F32P(unsafe_from_address=p[9]) + j * n
-    var cbp = _I32P(unsafe_from_address=p[10]) + j * n
-    var s0 = _IP(unsafe_from_address=p[11])[j]
-    var c0 = _IP(unsafe_from_address=p[12])[j]
-    var nsp = Int(hi[SCO_NSPLITS])
-    var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
-    var nc = Int(hi[SCO_NCAT]) if cat else 0
+    var hi = _I32P(unsafe_from_address=p[unsafe_offset=7]).unsafe_offset(j * oi)
+    var hf = _F32P(unsafe_from_address=p[unsafe_offset=8]).unsafe_offset(j * of_)
+    var cvp = _F32P(unsafe_from_address=p[unsafe_offset=9]).unsafe_offset(j * n)
+    var cbp = _I32P(unsafe_from_address=p[unsafe_offset=10]).unsafe_offset(j * n)
+    var s0 = _IP(unsafe_from_address=p[unsafe_offset=11])[unsafe_offset=j]
+    var c0 = _IP(unsafe_from_address=p[unsafe_offset=12])[unsafe_offset=j]
+    var nsp = Int(hi[unsafe_offset=SCO_NSPLITS])
+    var cat = Int(kinds[unsafe_offset=j]) == SC_KIND_CATEGORICAL
+    var nc = Int(hi[unsafe_offset=SCO_NCAT]) if cat else 0
     # the [d] vectors
-    _I32P(unsafe_from_address=p[13])[j] = hi[SCO_NBINS]
-    _I32P(unsafe_from_address=p[14])[j] = hi[SCO_NPREBINS]
-    _I32P(unsafe_from_address=p[15])[j] = hi[SCO_NVALID]
-    _F32P(unsafe_from_address=p[16])[j] = hf[SCF_IV]
-    _F32P(unsafe_from_address=p[17])[j] = hf[SCF_JS]
-    _I32P(unsafe_from_address=p[18])[j] = Int32(nsp)
-    _I32P(unsafe_from_address=p[19])[j] = Int32(nc)
+    _I32P(unsafe_from_address=p[unsafe_offset=13])[unsafe_offset=j] = hi[unsafe_offset=SCO_NBINS]
+    _I32P(unsafe_from_address=p[unsafe_offset=14])[unsafe_offset=j] = hi[unsafe_offset=SCO_NPREBINS]
+    _I32P(unsafe_from_address=p[unsafe_offset=15])[unsafe_offset=j] = hi[unsafe_offset=SCO_NVALID]
+    _F32P(unsafe_from_address=p[unsafe_offset=16])[unsafe_offset=j] = hf[unsafe_offset=SCF_IV]
+    _F32P(unsafe_from_address=p[unsafe_offset=17])[unsafe_offset=j] = hf[unsafe_offset=SCF_JS]
+    _I32P(unsafe_from_address=p[unsafe_offset=18])[unsafe_offset=j] = Int32(nsp)
+    _I32P(unsafe_from_address=p[unsafe_offset=19])[unsafe_offset=j] = Int32(nc)
     # the tables, Python's (n_features, max_n_bins + 3): row j
-    var pc = _I32P(unsafe_from_address=p[20]) + j * rows
-    var pe = _I32P(unsafe_from_address=p[21]) + j * rows
-    var pn = _I32P(unsafe_from_address=p[22]) + j * rows
-    var per = _F32P(unsafe_from_address=p[23]) + j * rows
-    var pw = _F32P(unsafe_from_address=p[24]) + j * rows
-    var pi = _F32P(unsafe_from_address=p[25]) + j * rows
-    var pj = _F32P(unsafe_from_address=p[26]) + j * rows
+    var pc = _I32P(unsafe_from_address=p[unsafe_offset=20]).unsafe_offset(j * rows)
+    var pe = _I32P(unsafe_from_address=p[unsafe_offset=21]).unsafe_offset(j * rows)
+    var pn = _I32P(unsafe_from_address=p[unsafe_offset=22]).unsafe_offset(j * rows)
+    var per = _F32P(unsafe_from_address=p[unsafe_offset=23]).unsafe_offset(j * rows)
+    var pw = _F32P(unsafe_from_address=p[unsafe_offset=24]).unsafe_offset(j * rows)
+    var pi = _F32P(unsafe_from_address=p[unsafe_offset=25]).unsafe_offset(j * rows)
+    var pj = _F32P(unsafe_from_address=p[unsafe_offset=26]).unsafe_offset(j * rows)
     for r in range(rows):  # this feature's table rows
-        pc[r] = hi[SCO_HEAD + 3 * r]
-        pe[r] = hi[SCO_HEAD + 3 * r + 1]
-        pn[r] = hi[SCO_HEAD + 3 * r + 2]
-        per[r] = hf[SCF_HEAD + bmax + 4 * r]
-        pw[r] = hf[SCF_HEAD + bmax + 4 * r + 1]
-        pi[r] = hf[SCF_HEAD + bmax + 4 * r + 2]
-        pj[r] = hf[SCF_HEAD + bmax + 4 * r + 3]
+        pc[unsafe_offset=r] = hi[unsafe_offset=SCO_HEAD + 3 * r]
+        pe[unsafe_offset=r] = hi[unsafe_offset=SCO_HEAD + 3 * r + 1]
+        pn[unsafe_offset=r] = hi[unsafe_offset=SCO_HEAD + 3 * r + 2]
+        per[unsafe_offset=r] = hf[unsafe_offset=SCF_HEAD + bmax + 4 * r]
+        pw[unsafe_offset=r] = hf[unsafe_offset=SCF_HEAD + bmax + 4 * r + 1]
+        pi[unsafe_offset=r] = hf[unsafe_offset=SCF_HEAD + bmax + 4 * r + 2]
+        pj[unsafe_offset=r] = hf[unsafe_offset=SCF_HEAD + bmax + 4 * r + 3]
     # this feature's splits, categories and their bins: its slices of the concatenated lists
-    var ps = _F32P(unsafe_from_address=p[27]) + s0
+    var ps = _F32P(unsafe_from_address=p[unsafe_offset=27]).unsafe_offset(s0)
     for i in range(nsp):  # this feature's splits
-        ps[i] = hf[SCF_HEAD + i]
-    var kv = _F32P(unsafe_from_address=p[28]) + c0
-    var kb = _I32P(unsafe_from_address=p[29]) + c0
+        ps[unsafe_offset=i] = hf[unsafe_offset=SCF_HEAD + i]
+    var kv = _F32P(unsafe_from_address=p[unsafe_offset=28]).unsafe_offset(c0)
+    var kb = _I32P(unsafe_from_address=p[unsafe_offset=29]).unsafe_offset(c0)
     for c in range(nc):  # this feature's categories
-        kv[c] = cvp[c]
-        kb[c] = cbp[c]
+        kv[unsafe_offset=c] = cvp[unsafe_offset=c]
+        kb[unsafe_offset=c] = cbp[unsafe_offset=c]
     # the binning column (module note)
-    var m = _FP(unsafe_from_address=p[30])
+    var m = _FP(unsafe_from_address=p[unsafe_offset=30])
     var sp = max(s, 1)
     var cw = max(cstride, 1)
-    m[0 * d + j] = SC_FN_BINNING_TAG
-    m[1 * d + j] = Float64(bmax)
-    m[2 * d + j] = Float64(s)
-    m[3 * d + j] = Float64(cstride)
-    m[4 * d + j] = Float64(Int(kinds[j]))
+    m[unsafe_offset=0 * d + j] = SC_FN_BINNING_TAG
+    m[unsafe_offset=1 * d + j] = Float64(bmax)
+    m[unsafe_offset=2 * d + j] = Float64(s)
+    m[unsafe_offset=3 * d + j] = Float64(cstride)
+    m[unsafe_offset=4 * d + j] = Float64(Int(kinds[unsafe_offset=j]))
     for k in range(sp):  # the special codes (every column holds them)
-        m[(SC_FN_BINNING_HEAD + k) * d + j] = Float64(special[k]) if k < s else 0.0
+        m[unsafe_offset=(SC_FN_BINNING_HEAD + k) * d + j] = Float64(special[unsafe_offset=k]) if k < s else 0.0
     var base_i = SC_FN_BINNING_HEAD + sp
     for i in range(oi):  # this feature's table int words
-        m[(base_i + i) * d + j] = Float64(Int(hi[i]))
+        m[unsafe_offset=(base_i + i) * d + j] = Float64(Int(hi[unsafe_offset=i]))
     var base_f = base_i + oi
     for i in range(of_):  # this feature's table float words
-        m[(base_f + i) * d + j] = Float64(hf[i])
+        m[unsafe_offset=(base_f + i) * d + j] = Float64(hf[unsafe_offset=i])
     var base_c = base_f + of_
     var base_b = base_c + cw
     for c in range(cw):  # this feature's categories and their bins
-        m[(base_c + c) * d + j] = Float64(cvp[c]) if c < nc else 0.0
-        m[(base_b + c) * d + j] = Float64(Int(cbp[c])) if c < nc else 0.0
+        m[unsafe_offset=(base_c + c) * d + j] = Float64(cvp[unsafe_offset=c]) if c < nc else 0.0
+        m[unsafe_offset=(base_b + c) * d + j] = Float64(Int(cbp[unsafe_offset=c])) if c < nc else 0.0
 
 
 # ---- woe_transform
@@ -668,23 +668,23 @@ def _bin_pack_feature(j: Int, at: Int):
 
 def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("woe_transform")
-    var bn = _bin_read(a[2], q[2], q[1], fn_name)
-    var metric = q[3]
+    var bn = _bin_read(a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=1], fn_name)
+    var metric = q[unsafe_offset=3]
     var consts = List[Float64](length=2, fill=0.0)
     var given = List[Int](length=2, fill=1)
     for c in range(2):  # small-loop(metric_special, metric_missing)
-        if q[5 + c] != 0:
+        if q[unsafe_offset=5 + c] != 0:
             given[c] = 0  # 'empirical': the bin's own metric
         else:
-            consts[c] = f[c]
-    var rows = q[0]
+            consts[c] = f[unsafe_offset=c]
+    var rows = q[unsafe_offset=0]
     var indices = metric == SC_METRIC_INDICES
     var dtype = MEMBER_I32 if indices else MEMBER_F32
     # lane w911: X lent on the device: read there, and the answer is a device field of the RESULT
     var words = rows * bn.d
-    var there = on_device(q[7]) and words > 0
+    var there = on_device(q[unsafe_offset=7]) and words > 0
     var slots = LentSlots()
-    var x = slots.word(a[1], words, there)
+    var x = slots.word(a[unsafe_offset=1], words, there)
     var answers = LentAnswers(there)
     var data = field_bytes(0 if there else words, dtype)
     var dst = slots.word(answers.alloc(4 * words), words, True) if there else _at(data)
@@ -702,10 +702,10 @@ def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -
     var fields = List[ResultArray]()
     if there:
         var shape: List[Int] = [rows]
-        if q[4] != 1:
+        if q[unsafe_offset=4] != 1:
             shape.append(bn.d)
         fields.append(answers.field(0, name^, dtype, shape))
-    elif q[4] == 1:
+    elif q[unsafe_offset=4] == 1:
         fields.append(field_vector(name, dtype, rows, data^))
     else:
         fields.append(field_matrix(name, dtype, rows, bn.d, data^))
@@ -720,13 +720,13 @@ def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -
 
 def _select_by_iv(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
     var fn_name = String("select_features_by_iv")
-    var bn = _bin_read(a[1], q[0], q[1], fn_name)
-    var lo = f[0]
-    var has_hi = q[5] != 0
-    var hi = f[1] if has_hi else 0.0
+    var bn = _bin_read(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=1], fn_name)
+    var lo = f[unsafe_offset=0]
+    var has_hi = q[unsafe_offset=5] != 0
+    var hi = f[unsafe_offset=1] if has_hi else 0.0
     var top = bn.d
-    if q[4] != 0:
-        top = q[2]
+    if q[unsafe_offset=4] != 0:
+        top = q[unsafe_offset=2]
         if top < 1:
             raise Error("ValueError: select_features_by_iv: top must be a positive integer or None")
     var order = List[Int32](length=max(bn.d, 1), fill=Int32(0))
@@ -735,11 +735,11 @@ def _select_by_iv(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
     var ints: List[Int] = [bn.d, bn.bmax, Int(has_hi), Int(bitcast[DType.int64](lo)), Int(bitcast[DType.int64](hi))]
     _call(table, SC_OP_IV_SELECT, addresses, ints, List[Float64]())
     var count = min(Int(kept[0]), top)
-    _capacity(count, q[3], "select_features_by_iv's indices")
+    _capacity(count, q[unsafe_offset=3], "select_features_by_iv's indices")
     if count > 0:
-        unsafe_memcpy(dest=_I32P(unsafe_from_address=a[2]), src=_I32P(unsafe_from_address=Int(order.unsafe_ptr())),
+        unsafe_memcpy(dest=_I32P(unsafe_from_address=a[unsafe_offset=2]), src=_I32P(unsafe_from_address=Int(order.unsafe_ptr())),
                       count=count)
-    _put_i64(a[3], count)
+    _put_i64(a[unsafe_offset=3], count)
     _ = len(order)
     _ = len(kept)
     _ = bn.d
@@ -767,10 +767,10 @@ def _dict_value(keys_at: Int, keys_length: Int, values_at: Int, count: Int, key:
     var start = 0
     var index = 0
     for i in range(keys_length + 1):  # small-loop(the dict's key bytes)
-        if i == keys_length or bytes[i] == UInt8(0x1F):
+        if i == keys_length or bytes[unsafe_offset=i] == UInt8(0x1F):
             if index < count and _item_is(bytes, start, i, key):
                 found = True
-                return _FP(unsafe_from_address=values_at)[index]
+                return _FP(unsafe_from_address=values_at)[unsafe_offset=index]
             index += 1
             start = i + 1
     return 0.0
@@ -778,19 +778,19 @@ def _dict_value(keys_at: Int, keys_length: Int, values_at: Int, count: Int, key:
 
 def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("scorecard_points")
-    var bn = _bin_read(a[1], q[0], q[1], fn_name)
-    var r = q[2]
-    var c = q[3]
+    var bn = _bin_read(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=1], fn_name)
+    var r = q[unsafe_offset=2]
+    var c = q[unsafe_offset=3]
     # the door: `coef.rows * coef.cols != d or (coef.ndim == 2 and coef.rows != 1)` (a (d, 1) column is refused)
-    if r * c != bn.d or (q[11] == 2 and r != 1):
+    if r * c != bn.d or (q[unsafe_offset=11] == 2 and r != 1):
         raise Error("ValueError: scorecard_points: coef must hold one coefficient per binned feature (" + String(bn.d)
                     + "), as an (n_features,) or (1, n_features) array")
-    if q[4] != 1 or a[3] == 0:
+    if q[unsafe_offset=4] != 1 or a[unsafe_offset=3] == 0:
         raise Error("ValueError: scorecard_points: intercept must be a number or a one-element array")
-    var icpt = _FP(unsafe_from_address=a[3])[0]
+    var icpt = _FP(unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0]
     # the schema's codes: None 0 (an enum packs nothing for None), 'pdo_odds' 1, 'min_max' 2
-    var method = SC_SCALE_NONE if q[5] == 0 else (SC_SCALE_PDO_ODDS if q[5] == 1 else SC_SCALE_MIN_MAX)
-    var has_params = a[4] != 0
+    var method = SC_SCALE_NONE if q[unsafe_offset=5] == 0 else (SC_SCALE_PDO_ODDS if q[unsafe_offset=5] == 1 else SC_SCALE_MIN_MAX)
+    var has_params = a[unsafe_offset=4] != 0
     var pdo = 0.0
     var odds = 1.0
     var pts0 = 0.0
@@ -804,13 +804,13 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
         pts0 = 600.0
         if has_params:
             var found = False
-            var v = _dict_value(a[5], q[7], a[4], q[6], "pdo", found)
+            var v = _dict_value(a[unsafe_offset=5], q[unsafe_offset=7], a[unsafe_offset=4], q[unsafe_offset=6], "pdo", found)
             if found:
                 pdo = v
-            v = _dict_value(a[5], q[7], a[4], q[6], "odds", found)
+            v = _dict_value(a[unsafe_offset=5], q[unsafe_offset=7], a[unsafe_offset=4], q[unsafe_offset=6], "odds", found)
             if found:
                 odds = v
-            v = _dict_value(a[5], q[7], a[4], q[6], "scorecard_points", found)
+            v = _dict_value(a[unsafe_offset=5], q[unsafe_offset=7], a[unsafe_offset=4], q[unsafe_offset=6], "scorecard_points", found)
             if found:
                 pts0 = v
         if not (pdo > 0.0) or not (odds > 0.0):
@@ -818,8 +818,8 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     elif method == SC_SCALE_MIN_MAX:
         var has_min = False
         var has_max = False
-        smin = _dict_value(a[5], q[7], a[4], q[6], "min", has_min)
-        smax = _dict_value(a[5], q[7], a[4], q[6], "max", has_max)
+        smin = _dict_value(a[unsafe_offset=5], q[unsafe_offset=7], a[unsafe_offset=4], q[unsafe_offset=6], "min", has_min)
+        smax = _dict_value(a[unsafe_offset=5], q[unsafe_offset=7], a[unsafe_offset=4], q[unsafe_offset=6], "max", has_max)
         if not has_params or not has_min or not has_max:
             raise Error("ValueError: scorecard_points: min_max scaling needs scaling_method_params "
                         + "{'min': ..., 'max': ...}")
@@ -829,9 +829,9 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var d = bn.d
     var f_points = field_bytes(d * rows, MEMBER_F32)
     var scale = List[Float32](length=5, fill=Float32(0.0))
-    var addresses: List[Int] = [Int(bn.kinds.unsafe_ptr()), Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), a[2],
+    var addresses: List[Int] = [Int(bn.kinds.unsafe_ptr()), Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), a[unsafe_offset=2],
                                 _at(f_points), Int(scale.unsafe_ptr())]
-    var ints: List[Int] = [d, bn.bmax, method, q[8], q[9], q[10]]
+    var ints: List[Int] = [d, bn.bmax, method, q[unsafe_offset=8], q[unsafe_offset=9], q[unsafe_offset=10]]
     var floats: List[Float64] = [icpt, pdo, odds, pts0, smin, smax]
     _call(table, SC_OP_POINTS, addresses, ints, floats)
     # the points matrix (module note): (6 + rows) x d, column per feature (model-sized: d x rows words)
@@ -839,11 +839,11 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var m = _FP(unsafe_from_address=_at(f_matrix))
     var pts = _F32P(unsafe_from_address=_at(f_points))
     for j in range(d):  # small-loop(features: one column of model-sized words each)
-        m[j] = SC_FN_POINTS_TAG
+        m[unsafe_offset=j] = SC_FN_POINTS_TAG
         for k in range(5):  # small-loop(the five scale words)
-            m[(1 + k) * d + j] = Float64(scale[k])
+            m[unsafe_offset=(1 + k) * d + j] = Float64(scale[k])
         for i in range(rows):  # small-loop(this feature's points)
-            m[(SC_FN_POINTS_HEAD + i) * d + j] = Float64(pts[j * rows + i])
+            m[unsafe_offset=(SC_FN_POINTS_HEAD + i) * d + j] = Float64(pts[unsafe_offset=j * rows + i])
     var given = List[String]()
     if method == SC_SCALE_PDO_ODDS:
         given.append(String("pdo_odds"))
@@ -872,12 +872,12 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
 
 def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("scorecard_score")
-    var bn = _bin_read(a[2], q[2], q[1], fn_name)
+    var bn = _bin_read(a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=1], fn_name)
     var rows = sc_rows(bn.bmax)
-    var pm = _FP(unsafe_from_address=a[3])
-    var p = q[3]
-    var e = q[4]
-    if p < 1 or e < 1 or pm[0] != SC_FN_POINTS_TAG:
+    var pm = _FP(unsafe_from_address=a[unsafe_offset=3])
+    var p = q[unsafe_offset=3]
+    var e = q[unsafe_offset=4]
+    if p < 1 or e < 1 or pm[unsafe_offset=0] != SC_FN_POINTS_TAG:
         raise Error("TypeError: scorecard_score: points must be the dict scorecard_points returned")
     if p != SC_FN_POINTS_HEAD + rows or e != bn.d:
         raise Error("ValueError: scorecard_score: points do not belong to this binning")
@@ -885,20 +885,20 @@ def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var points = List[Float32](length=d * rows, fill=Float32(0.0))
     for j in range(d):  # small-loop(features: the points table back to float32, model-sized)
         for i in range(rows):  # small-loop(this feature's points)
-            points[j * rows + i] = Float32(pm[(SC_FN_POINTS_HEAD + i) * e + j])
-    var base_pts = Float64(Float32(pm[5 * e]))
-    var n = q[0]
-    var lent = on_device(q[5])
+            points[j * rows + i] = Float32(pm[unsafe_offset=(SC_FN_POINTS_HEAD + i) * e + j])
+    var base_pts = Float64(Float32(pm[unsafe_offset=5 * e]))
+    var n = q[unsafe_offset=0]
+    var lent = on_device(q[unsafe_offset=5])
     var slots = LentSlots()
-    var x = slots.word(a[1], n * d, lent)
-    var minted = lent and a[4] == 0
+    var x = slots.word(a[unsafe_offset=1], n * d, lent)
+    var minted = lent and a[unsafe_offset=4] == 0
     var there = minted and n > 0
     var answers = LentAnswers(there)
-    var dst = slots.word(answers.alloc(4 * n), n, True) if there else a[4]
+    var dst = slots.word(answers.alloc(4 * n), n, True) if there else a[unsafe_offset=4]
     var addresses: List[Int] = [x, Int(bn.kinds.unsafe_ptr()), Int(bn.special.unsafe_ptr()),
                                 Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), Int(bn.cv.unsafe_ptr()),
                                 Int(bn.cb.unsafe_ptr()), Int(points.unsafe_ptr()), dst, 0]
-    var ints: List[Int] = [q[0], d, bn.s, bn.bmax, bn.cstride, SC_METRIC_SCORE, 1, 1]
+    var ints: List[Int] = [q[unsafe_offset=0], d, bn.s, bn.bmax, bn.cstride, SC_METRIC_SCORE, 1, 1]
     var floats: List[Float64] = [0.0, 0.0, base_pts]
     _call(table, SC_OP_BIN_APPLY, addresses, ints, floats)
     _ = len(points)
@@ -929,45 +929,45 @@ def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
 
 def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("characteristic_stability_index") if columns else String("population_stability_index")
-    var ne = q[0]
-    var d = q[1]
-    var na = q[2]
-    var da = q[3]
+    var ne = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
+    var na = q[unsafe_offset=2]
+    var da = q[unsafe_offset=3]
     if ne < 1 or d < 1:
         raise Error("ValueError: " + fn_name + ": expected must not be empty")
     if na < 1 or da < 1:
         raise Error("ValueError: " + fn_name + ": actual must not be empty")
     # the door's rank rules, on the ranks the caller gave (a (n, 1) matrix is 2-D)
     if columns:
-        if q[6] != 2 or q[7] != 2 or d != da:
+        if q[unsafe_offset=6] != 2 or q[unsafe_offset=7] != 2 or d != da:
             raise Error("ValueError: characteristic_stability_index: expected and actual must be 2-D with the same "
                         + "columns")
-    elif q[6] != 1 or q[7] != 1:
+    elif q[unsafe_offset=6] != 1 or q[unsafe_offset=7] != 1:
         raise Error("ValueError: population_stability_index: expected and actual must be 1-D; use "
                     + "characteristic_stability_index for columns")
-    var method = q[5]
+    var method = q[unsafe_offset=5]
     var nb = 10
     var ngiven = 0
     var edges32 = List[Float32](length=1, fill=Float32(0.0))
-    if a[3] == 0:
-        nb = Int(f[1])
+    if a[unsafe_offset=3] == 0:
+        nb = Int(f[unsafe_offset=1])
         if nb < 2:
             raise Error("ValueError: " + fn_name + ": bins must be an integer >= 2 or 1-D interior edges")
     else:
         # the door's `_matrix(bins, ..., finite=True)` read as float32 words, then nb = edges + 1, SC_PSI_GIVEN
-        ngiven = q[4]
+        ngiven = q[unsafe_offset=4]
         if ngiven < 1:
             raise Error("ValueError: " + fn_name + ": bins must not be empty")
         edges32 = List[Float32](length=ngiven, fill=Float32(0.0))
-        var src = _FP(unsafe_from_address=a[3])
+        var src = _FP(unsafe_from_address=a[unsafe_offset=3])
         for k in range(ngiven):  # small-loop(the caller's edges: model-sized)
-            var v = src[k]
+            var v = src[unsafe_offset=k]
             if not (v == v and v - v == 0.0):
                 raise Error("ValueError: " + fn_name + ": bins must be finite")
             edges32[k] = Float32(v)
         nb = ngiven + 1
         method = SC_PSI_GIVEN
-    var eps = f[0]
+    var eps = f[unsafe_offset=0]
     if not (eps > 0.0 and eps < 1.0):
         raise Error("ValueError: " + fn_name + ": eps must be in (0, 1)")
     var oi_s = sc_psi_oi_stride(nb)
@@ -975,8 +975,8 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
     var outi = List[Int32](length=d * oi_s, fill=Int32(0))
     var outf = List[Float32](length=d * of_s, fill=Float32(0.0))
     var slots = LentSlots()  # (lane w911: a sample lent on the device, read there)
-    var expected = slots.word(a[1], ne * d, on_device(q[8]))
-    var actual = slots.word(a[2], na * d, on_device(q[9]))
+    var expected = slots.word(a[unsafe_offset=1], ne * d, on_device(q[unsafe_offset=8]))
+    var actual = slots.word(a[unsafe_offset=2], na * d, on_device(q[unsafe_offset=9]))
     var addresses: List[Int] = [expected, actual, Int(edges32.unsafe_ptr()), Int(outi.unsafe_ptr()),
                                 Int(outf.unsafe_ptr())]
     var ints: List[Int] = [ne, na, d, nb, method, ngiven]
@@ -999,7 +999,7 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
         var f_co = field_bytes(nbins + 1, MEMBER_F32)
         var pe = _F32P(unsafe_from_address=_at(f_edges))
         for k in range(n_edges):  # small-loop(the edges)
-            pe[k] = outf[4 + k]
+            pe[unsafe_offset=k] = outf[4 + k]
         var pec = _I32P(unsafe_from_address=_at(f_ec))
         var pac = _I32P(unsafe_from_address=_at(f_ac))
         var pep = _F32P(unsafe_from_address=_at(f_ep))
@@ -1007,11 +1007,11 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
         var pco = _F32P(unsafe_from_address=_at(f_co))
         for r in range(nbins + 1):  # small-loop(bins: the nbins bins, then the missing row)
             var src = r if r < nbins else nb
-            pec[r] = outi[2 + src]
-            pac[r] = outi[2 + (nb + 1) + src]
-            pep[r] = outf[4 + nb + src]
-            pap[r] = outf[4 + nb + (nb + 1) + src]
-            pco[r] = outf[4 + nb + 2 * (nb + 1) + src]
+            pec[unsafe_offset=r] = outi[2 + src]
+            pac[unsafe_offset=r] = outi[2 + (nb + 1) + src]
+            pep[unsafe_offset=r] = outf[4 + nb + src]
+            pap[unsafe_offset=r] = outf[4 + nb + (nb + 1) + src]
+            pco[unsafe_offset=r] = outf[4 + nb + 2 * (nb + 1) + src]
         fields.append(field_f64("psi", Float64(outf[0])))
         fields.append(field_vector("edges", MEMBER_F32, n_edges, f_edges^))
         fields.append(field_vector("expected_count", MEMBER_I32, nbins + 1, f_ec^))
@@ -1046,18 +1046,18 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
     for j in range(d):  # small-loop(columns: the tables, model-sized)
         var hi = j * oi_s
         var hf = j * of_s
-        pcs[j] = outf[hf]
+        pcs[unsafe_offset=j] = outf[hf]
         var n_edges = Int(outi[hi])
-        pnb[j] = Int32(n_edges + 1)
+        pnb[unsafe_offset=j] = Int32(n_edges + 1)
         for k in range(n_edges):  # small-loop(this column's edges)
-            pe[at + k] = outf[hf + 4 + k]
+            pe[unsafe_offset=at + k] = outf[hf + 4 + k]
         at += n_edges
         for r in range(w):  # small-loop(bins: Python's row j)
-            pec[j * w + r] = outi[hi + 2 + r]
-            pac[j * w + r] = outi[hi + 2 + w + r]
-            pep[j * w + r] = outf[hf + 4 + nb + r]
-            pap[j * w + r] = outf[hf + 4 + nb + w + r]
-            pco[j * w + r] = outf[hf + 4 + nb + 2 * w + r]
+            pec[unsafe_offset=j * w + r] = outi[hi + 2 + r]
+            pac[unsafe_offset=j * w + r] = outi[hi + 2 + w + r]
+            pep[unsafe_offset=j * w + r] = outf[hf + 4 + nb + r]
+            pap[unsafe_offset=j * w + r] = outf[hf + 4 + nb + w + r]
+            pco[unsafe_offset=j * w + r] = outf[hf + 4 + nb + 2 * w + r]
     _ = len(outi)
     _ = len(outf)
     fields.append(field_vector("csi", MEMBER_F32, d, f_csi^))
@@ -1084,7 +1084,7 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
 
 def _alternative(at: Int, length: Int) raises -> Int:
     """SciPy _stats_py.py:8047-8048 (the door's rule): the first letter, any case, names the alternative."""
-    var first = Int(_U8P(unsafe_from_address=at)[0]) if (at != 0 and length > 0) else 0
+    var first = Int(_U8P(unsafe_from_address=at)[unsafe_offset=0]) if (at != 0 and length > 0) else 0
     if first >= 65 and first <= 90:
         first += 32
     if first == 116:  # t
@@ -1097,7 +1097,7 @@ def _alternative(at: Int, length: Int) raises -> Int:
 
 
 def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
-    var alternative = _alternative(a[3], q[4])
+    var alternative = _alternative(a[unsafe_offset=3], q[unsafe_offset=4])
     var x = fn_array(a, q, 1, 10, -1)
     var y = fn_array(a, q, 2, 19, -1)
     if not x.given() or x.count() < 1:
@@ -1107,10 +1107,10 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var form = fn_word_int(q, 1)
     var axes = List[Int]()
     if form == 3:
-        axes = _axes_named(fn_numbers(a[4], q[0]))
+        axes = _axes_named(fn_numbers(a[unsafe_offset=4], q[unsafe_offset=0]))
     elif form != 0:
         axes.append(fn_word_int(q, 6))
-    var plan = ks_two_sample_plan(x.dims, y.dims, form == 0, axes, alternative, q[5], q[7] == 2, q[8] != 0, "ks_2samp")
+    var plan = ks_two_sample_plan(x.dims, y.dims, form == 0, axes, alternative, q[unsafe_offset=5], q[unsafe_offset=7] == 2, q[unsafe_offset=8] != 0, "ks_2samp")
     var d = plan.d
     var lines = plan.words[7] != 0
     var first = ks_sample(x, plan.first, lines)
@@ -1121,7 +1121,7 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     _call(table, SC_OP_KS, addresses, plan.words, List[Float64]())
     _ = len(first.held)  # the samples, alive past the call
     _ = len(second.held)
-    if q[7] == 1:
+    if q[unsafe_offset=7] == 1:
         for j in range(d):  # small-loop(columns: the NaN words)
             if Int(outi[j * SC_KS_OI + 1]) == -1:
                 raise Error("ValueError: ks_2samp: the input contains NaN")
@@ -1143,10 +1143,10 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var plc = _F32P(unsafe_from_address=_at(f_lc))
     var psg = _I32P(unsafe_from_address=_at(f_sg))
     for j in range(d):  # small-loop(columns: the results)
-        pst[j] = outf[j * SC_KS_OF]
-        ppv[j] = outf[j * SC_KS_OF + 1]
-        plc[j] = outf[j * SC_KS_OF + 2]
-        psg[j] = outi[j * SC_KS_OI]
+        pst[unsafe_offset=j] = outf[j * SC_KS_OF]
+        ppv[unsafe_offset=j] = outf[j * SC_KS_OF + 1]
+        plc[unsafe_offset=j] = outf[j * SC_KS_OF + 2]
+        psg[unsafe_offset=j] = outi[j * SC_KS_OI]
     _ = len(outi)
     _ = len(outf)
     fields.append(result_shaped(String("statistic"), MEMBER_F32, plan.shape, f_st^))
@@ -1165,24 +1165,24 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
 
 def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
     var fn_name = String("scorecard_ks")
-    var n = q[1]
+    var n = q[unsafe_offset=1]
     var codes = List[Int32]()
-    var labels = _binary_codes(a[1], q[0], q[2], n, fn_name, codes)
+    var labels = _binary_codes(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], n, fn_name, codes)
     var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=SC_KS_OF, fill=Float32(0.0))
     var slots = LentSlots()  # (lane w911: the scores lent on the device, read there; ints 3 their dtype word)
-    var addresses: List[Int] = [slots.word(a[2], n, on_device(q[3])), Int(codes.unsafe_ptr()),
+    var addresses: List[Int] = [slots.word(a[unsafe_offset=2], n, on_device(q[unsafe_offset=3])), Int(codes.unsafe_ptr()),
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
     var ints: List[Int] = [n, 0, 1, SC_KS_TWO_SIDED, SC_KS_AUTO, 1, 0, 0]
     _call(table, SC_OP_KS, addresses, ints, List[Float64]())
     slots.keep()
     _ = len(codes)
     _ = labels.count()
-    _put_f64(a[3], Float64(outf[0]))
-    _put_f64(a[4], Float64(outf[1]))
-    _put_f64(a[5], Float64(outf[2]))
-    _put_i64(a[6], Int(outi[2]))
-    _put_i64(a[7], Int(outi[3]))
+    _put_f64(a[unsafe_offset=3], Float64(outf[0]))
+    _put_f64(a[unsafe_offset=4], Float64(outf[1]))
+    _put_f64(a[unsafe_offset=5], Float64(outf[2]))
+    _put_i64(a[unsafe_offset=6], Int(outi[2]))
+    _put_i64(a[unsafe_offset=7], Int(outi[3]))
 
 
 # ---- logistic_inference
@@ -1238,12 +1238,12 @@ def _attr_value(r: SchemaAttributeRead, i: Int) -> Float64:
     var col = i - row * cols
     var at = row * r.stride + col
     if r.dtype == MEMBER_F32:
-        return Float64(_F32P(unsafe_from_address=r.data)[at])
+        return Float64(_F32P(unsafe_from_address=r.data)[unsafe_offset=at])
     if r.dtype == MEMBER_F64:
-        return _FP(unsafe_from_address=r.data)[at]
+        return _FP(unsafe_from_address=r.data)[unsafe_offset=at]
     if r.dtype == MEMBER_I32:
-        return Float64(Int(_I32P(unsafe_from_address=r.data)[at]))
-    return Float64(_I64P(unsafe_from_address=r.data)[at])
+        return Float64(Int(_I32P(unsafe_from_address=r.data)[unsafe_offset=at]))
+    return Float64(_I64P(unsafe_from_address=r.data)[unsafe_offset=at])
 
 
 def _read_fitted(entry: MemberStatePtr, e: SchemaEstimator, which: Int) raises -> SchemaAttributeRead:
@@ -1340,27 +1340,27 @@ def _cov_word(cov_type: Int) -> String:
 
 
 def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
-    var model = _model(q[4])
+    var model = _model(q[unsafe_offset=4])
     var pf = len(model.coef)
     var icpt = model.icpt
-    var n = q[0]
-    if q[1] != pf:
-        raise Error("ValueError: logistic_inference: X has " + String(q[1]) + " features, the estimator was fitted "
+    var n = q[unsafe_offset=0]
+    if q[unsafe_offset=1] != pf:
+        raise Error("ValueError: logistic_inference: X has " + String(q[unsafe_offset=1]) + " features, the estimator was fitted "
                     + "with " + String(pf))
     var k = pf + icpt
     if n <= k:
         raise Error("ValueError: logistic_inference: needs more rows than parameters (" + String(k) + ")")
     var codes = List[Int32]()
-    var labels = member_labels_encode(MemberMatrix(a[2], q[2], 1, q[3]), "logistic_inference", codes)
-    if q[2] != n:
-        raise Error("ValueError: logistic_inference: X has " + String(n) + " rows but y has " + String(q[2]))
+    var labels = member_labels_encode(MemberMatrix(a[unsafe_offset=2], q[unsafe_offset=2], 1, q[unsafe_offset=3]), "logistic_inference", codes)
+    if q[unsafe_offset=2] != n:
+        raise Error("ValueError: logistic_inference: X has " + String(n) + " rows but y has " + String(q[unsafe_offset=2]))
     var same = labels.count() == len(model.classes) and not labels.is_text()
     for c in range(labels.count() if same else 0):  # small-loop(the classes)
         same = same and _label_value(labels, c) == model.classes[c]
     if not same:
         raise Error("ValueError: logistic_inference: y must hold the estimator's two classes")
-    var cov_type = q[5]
-    var alpha = f[0]
+    var cov_type = q[unsafe_offset=5]
+    var alpha = f[unsafe_offset=0]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: logistic_inference: alpha must be in (0, 1)")
     # beta: the intercept first (statsmodels' const column), then the coefficients
@@ -1374,7 +1374,7 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var scal = List[Float32](length=SC_LOGIT_SCALARS + 1, fill=Float32(0.0))
     var status = List[Int32](length=1, fill=Int32(0))
     var slots = LentSlots()  # (lane w911: X lent on the device, read there; ints 6 its dtype word)
-    var addresses: List[Int] = [slots.word(a[1], n * pf, on_device(q[6])), Int(codes.unsafe_ptr()),
+    var addresses: List[Int] = [slots.word(a[unsafe_offset=1], n * pf, on_device(q[unsafe_offset=6])), Int(codes.unsafe_ptr()),
                                 Int(beta.unsafe_ptr()), Int(vec.unsafe_ptr()),
                                 _at(f_cov), Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())]
     var ints: List[Int] = [n, pf, icpt, cov_type]
@@ -1392,14 +1392,14 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var names: List[String] = ["params", "bse", "tvalues", "pvalues"]
     for v in range(4):  # small-loop(params, bse, tvalues, pvalues: k words each)
         var data = field_bytes(k, MEMBER_F32)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=_at(data)), src=_F32P(unsafe_from_address=vec_at) + v * k,
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=_at(data)), src=_F32P(unsafe_from_address=vec_at).unsafe_offset(v * k),
                       count=k)
         fields.append(field_vector(names[v], MEMBER_F32, k, data^))
     var f_ci = field_bytes(2 * k, MEMBER_F32)
     var ci = _F32P(unsafe_from_address=_at(f_ci))
     for i in range(k):  # small-loop(parameters: the intervals)
-        ci[2 * i] = vec[4 * k + i]
-        ci[2 * i + 1] = vec[5 * k + i]
+        ci[unsafe_offset=2 * i] = vec[4 * k + i]
+        ci[unsafe_offset=2 * i + 1] = vec[5 * k + i]
     _ = len(vec)
     fields.append(field_matrix("_conf_int", MEMBER_F32, k, 2, f_ci^))
     fields.append(field_matrix("_cov_params", MEMBER_F32, k, k, f_cov^))
@@ -1440,15 +1440,15 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
 def _logistic_conf_int(a: _IP, q: _IP, f: _FP) raises -> Int:
     """`LogitInferenceResults.conf_int(alpha)` at a level other than the RESULT's (origin/main
     bindings/prep_scorecard_native_door.mojo:1162-1177, in its order and words): the level, then the lengths."""
-    var alpha = f[0]
+    var alpha = f[unsafe_offset=0]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: conf_int: alpha must be in (0, 1)")
-    var k = q[0]
-    if q[1] != k:
+    var k = q[unsafe_offset=0]
+    if q[unsafe_offset=1] != k:
         raise Error("ValueError: conf_int: params and bse differ in length")
     var f_ci = field_bytes(2 * k, MEMBER_F32)
     if k > 0:
-        sc_logit_conf_int(k, Float32(alpha), ScF(unsafe_from_address=a[1]), ScF(unsafe_from_address=a[2]),
+        sc_logit_conf_int(k, Float32(alpha), ScF(unsafe_from_address=a[unsafe_offset=1]), ScF(unsafe_from_address=a[unsafe_offset=2]),
                           ScF(unsafe_from_address=_at(f_ci)))
     var fields = List[ResultArray]()
     fields.append(field_matrix("conf_int", MEMBER_F32, k, 2, f_ci^))
@@ -1471,9 +1471,9 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var a = _IP(unsafe_from_address=aa)
         var q = _IP(unsafe_from_address=pp)
         var f = _FP(unsafe_from_address=ff)
-        if a[SC_FN_TABLE_SLOT] == 0:
+        if a[unsafe_offset=SC_FN_TABLE_SLOT] == 0:
             raise Error("RuntimeError: scorecard function entry: no table entry in slot " + String(SC_FN_TABLE_SLOT))
-        var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SC_FN_TABLE_SLOT])[0]
+        var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=SC_FN_TABLE_SLOT])[unsafe_offset=0]
         var minted = 0
         if operation == SC_FN_WOE_BINNING:
             minted = _woe_binning(a, q, f, table)

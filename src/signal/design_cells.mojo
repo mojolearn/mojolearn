@@ -157,7 +157,7 @@ struct StepArgs(ImplicitlyCopyable, Movable):
 
 @always_inline
 def _whole(w: DW, at: Int) -> Int:
-    return Int(w[at])
+    return Int(w[unsafe_offset=at])
 
 
 # ---------------------------------------------------------------- the transform
@@ -166,7 +166,7 @@ def _whole(w: DW, at: Int) -> Int:
 @always_inline
 def _wave(e: Int, w: DW, a: StepArgs):
     """i0 the pairs' place, i1 a turn's angles: exp(-2 pi i e / i1)."""
-    cw_set(w + a.i0, e, cw_conj(dcos_sin(e, a.i1)))
+    cw_set(w.unsafe_offset(a.i0), e, cw_conj(dcos_sin(e, a.i1)))
 
 
 @always_inline
@@ -175,11 +175,11 @@ def _stage(e: Int, w: DW, a: StepArgs):
     angles, i5 1 for the inverse. Stockham's order: each stage reads one array and writes the other."""
     var k = e % a.i3
     var j = e // a.i3
-    var turn = cw_get(w + a.i4, k * (a.i2 // a.i3))
-    var v = cw_mul(cw_get(w + a.i0, e + a.i2), cw_conj(turn) if a.i5 != 0 else turn)
-    var u = cw_get(w + a.i0, e)
-    cw_set(w + a.i1, 2 * j * a.i3 + k, cw_add(u, v))
-    cw_set(w + a.i1, (2 * j + 1) * a.i3 + k, cw_sub(u, v))
+    var turn = cw_get(w.unsafe_offset(a.i4), k * (a.i2 // a.i3))
+    var v = cw_mul(cw_get(w.unsafe_offset(a.i0), e + a.i2), cw_conj(turn) if a.i5 != 0 else turn)
+    var u = cw_get(w.unsafe_offset(a.i0), e)
+    cw_set(w.unsafe_offset(a.i1), 2 * j * a.i3 + k, cw_add(u, v))
+    cw_set(w.unsafe_offset(a.i1), (2 * j + 1) * a.i3 + k, cw_sub(u, v))
 
 
 @always_inline
@@ -194,29 +194,29 @@ def _chirp_in(e: Int, w: DW, a: StepArgs):
     """i0 the source of i2 values, i1 the answer, zeros past them, i3 1 for the inverse."""
     var v = CW(D64_ZERO, D64_ZERO)
     if e < a.i2:
-        v = cw_mul(cw_get(w + a.i0, e), _chirp(e, a.i2, a.i3 != 0))
-    cw_set(w + a.i1, e, v)
+        v = cw_mul(cw_get(w.unsafe_offset(a.i0), e), _chirp(e, a.i2, a.i3 != 0))
+    cw_set(w.unsafe_offset(a.i1), e, v)
 
 
 @always_inline
 def _chirp_filter(e: Int, w: DW, a: StepArgs):
     """i0 the answer, of i1 values, i2 the transform's length: the chirp both ways from 0."""
     var k = e if e < a.i2 else a.i1 - e
-    cw_set(w + a.i0, e, cw_conj(_chirp(k, a.i2, False)) if k < a.i2 else CW(D64_ZERO, D64_ZERO))
+    cw_set(w.unsafe_offset(a.i0), e, cw_conj(_chirp(k, a.i2, False)) if k < a.i2 else CW(D64_ZERO, D64_ZERO))
 
 
 @always_inline
 def _product(e: Int, w: DW, a: StepArgs):
     """i0 times i1 in i0's place, or (i2 1, the inverse) times its conjugate: the filter is even, so the transform of its
     conjugate is its transform's conjugate."""
-    var b = cw_get(w + a.i1, e)
-    cw_set(w + a.i0, e, cw_mul(cw_get(w + a.i0, e), cw_conj(b) if a.i2 != 0 else b))
+    var b = cw_get(w.unsafe_offset(a.i1), e)
+    cw_set(w.unsafe_offset(a.i0), e, cw_mul(cw_get(w.unsafe_offset(a.i0), e), cw_conj(b) if a.i2 != 0 else b))
 
 
 @always_inline
 def _chirp_out(e: Int, w: DW, a: StepArgs):
     """i0 the source, i1 the answer, i2 the length, i3 1 for the inverse, d0 the convolution's scale."""
-    cw_set(w + a.i1, e, cw_scale(cw_mul(cw_get(w + a.i0, e), _chirp(e, a.i2, a.i3 != 0)), a.d0))
+    cw_set(w.unsafe_offset(a.i1), e, cw_scale(cw_mul(cw_get(w.unsafe_offset(a.i0), e), _chirp(e, a.i2, a.i3 != 0)), a.d0))
 
 
 # ---------------------------------------------------------------- the folds
@@ -228,13 +228,13 @@ def _fold[CELL: Int](e: Int, w: DW, a: StepArgs):
     positive one."""
     var at = DESIGN_FOLD * e
     var stop = min(at + DESIGN_FOLD, a.i2)
-    var kept = w[a.i0 + at]
+    var kept = w[unsafe_offset=a.i0 + at]
     comptime if CELL == DC_MOST_SIZE:
         kept = dabs(kept)
     elif CELL == DC_LEAST_POSITIVE:
         kept = kept if dgt(kept, D64_ZERO) else D64_ZERO
     for i in range(at + 1, stop):  # one cell's elements
-        var v = w[a.i0 + i]
+        var v = w[unsafe_offset=a.i0 + i]
         comptime if CELL == DC_SUM:
             kept = dadd(kept, v)
         elif CELL == DC_MOST:
@@ -246,7 +246,7 @@ def _fold[CELL: Int](e: Int, w: DW, a: StepArgs):
         else:
             if dgt(v, D64_ZERO) and (deq(kept, D64_ZERO) or dlt(v, kept)):
                 kept = v
-    w[a.i1 + e] = kept
+    w[unsafe_offset=a.i1 + e] = kept
 
 
 @always_inline
@@ -258,9 +258,9 @@ def _where_least(e: Int, w: DW, a: StepArgs):
     var kept = at if a.i0 < 0 else _whole(w, a.i0 + at)
     for i in range(at + 1, stop):  # one cell's elements
         var place = i if a.i0 < 0 else _whole(w, a.i0 + i)
-        if dlt(w[a.i3 + place], w[a.i3 + kept]):
+        if dlt(w[unsafe_offset=a.i3 + place], w[unsafe_offset=a.i3 + kept]):
             kept = place
-    w[a.i1 + e] = UInt64(kept)
+    w[unsafe_offset=a.i1 + e] = UInt64(kept)
 
 
 # ---------------------------------------------------------------- minimum_phase
@@ -269,45 +269,45 @@ def _where_least(e: Int, w: DW, a: StepArgs):
 @always_inline
 def _load(e: Int, w: DW, a: StepArgs):
     """i0 the taps, i1 their count, i2 the answer: a real value as a complex one, zeros past the taps."""
-    cw_set(w + a.i2, e, CW(w[a.i0 + e] if e < a.i1 else D64_ZERO, D64_ZERO))
+    cw_set(w.unsafe_offset(a.i2), e, CW(w[unsafe_offset=a.i0 + e] if e < a.i1 else D64_ZERO, D64_ZERO))
 
 
 @always_inline
 def _size(e: Int, w: DW, a: StepArgs):
     """i0 the spectrum, i1 the answer; i2 1: not |v| but its real part with the linear phase of i3 taps taken out, i4 the
     length."""
-    var v = cw_get(w + a.i0, e)
+    var v = cw_get(w.unsafe_offset(a.i0), e)
     if a.i2 != 0:
-        w[a.i1 + e] = cw_mul(v, dcos_sin((e * a.i3) % a.i4, a.i4)).re
+        w[unsafe_offset=a.i1 + e] = cw_mul(v, dcos_sin((e * a.i3) % a.i4, a.i4)).re
     else:
-        w[a.i1 + e] = cw_abs(v)
+        w[unsafe_offset=a.i1 + e] = cw_abs(v)
 
 
 @always_inline
 def _ripples(e: Int, w: DW, a: StepArgs):
     """One cell: i0 the largest and i1 the smallest value of the response; at i2 the lift that makes the smallest 0, then the
     scale to a gain of 1 between the ripples."""
-    var up = dsub(w[a.i0], D64_ONE)
-    var down = dsub(D64_ZERO, w[a.i1])
+    var up = dsub(w[unsafe_offset=a.i0], D64_ONE)
+    var down = dsub(D64_ZERO, w[unsafe_offset=a.i1])
     var root = dadd(dsqrt(dadd(dadd(D64_ONE, up), down)), dsqrt(dadd(dsub(D64_ONE, up), down)))
-    w[a.i2] = down
-    w[a.i2 + 1] = ddiv(_FOUR, dmul(root, root))
+    w[unsafe_offset=a.i2] = down
+    w[unsafe_offset=a.i2 + 1] = ddiv(_FOUR, dmul(root, root))
 
 
 @always_inline
 def _lift(e: Int, w: DW, a: StepArgs):
     """i0 the response, i1 the two words of `_ripples`."""
-    w[a.i0 + e] = dadd(dsqrt(dmul(dadd(w[a.i0 + e], w[a.i1]), w[a.i1 + 1])), _FLOOR)
+    w[unsafe_offset=a.i0 + e] = dadd(dsqrt(dmul(dadd(w[unsafe_offset=a.i0 + e], w[unsafe_offset=a.i1]), w[unsafe_offset=a.i1 + 1])), _FLOOR)
 
 
 @always_inline
 def _log(e: Int, w: DW, a: StepArgs):
     """i0 the magnitudes, i1 the answer, i2 the least positive of them, a tenth of a millionth of which is added first (-1:
     nothing), d0 the logarithm's factor."""
-    var v = w[a.i0 + e]
+    var v = w[unsafe_offset=a.i0 + e]
     if a.i2 >= 0:
-        v = dadd(v, dmul(_TENTH_MILLIONTH, w[a.i2]))
-    cw_set(w + a.i1, e, CW(dmul(dlog(v), a.d0), D64_ZERO))
+        v = dadd(v, dmul(_TENTH_MILLIONTH, w[unsafe_offset=a.i2]))
+    cw_set(w.unsafe_offset(a.i1), e, CW(dmul(dlog(v), a.d0), D64_ZERO))
 
 
 @always_inline
@@ -315,7 +315,7 @@ def _causal(e: Int, w: DW, a: StepArgs):
     """i0 an inverse transform of i1 values, not yet scaled, d0 its scale. i2 0: the causal part of a real sequence, its
     positive places twice, its negative ones not at all; 1: the Hilbert transform's signs."""
     var stop = a.i1 // 2
-    var v = cw_scale(cw_get(w + a.i0, e), a.d0)
+    var v = cw_scale(cw_get(w.unsafe_offset(a.i0), e), a.d0)
     if a.i2 != 0:
         if e == 0 or e == stop:
             v = CW(D64_ZERO, D64_ZERO)
@@ -328,24 +328,24 @@ def _causal(e: Int, w: DW, a: StepArgs):
         elif e > stop:
             by = D64_ZERO
         v = CW(dmul(v.re, by), D64_ZERO)
-    cw_set(w + a.i0, e, v)
+    cw_set(w.unsafe_offset(a.i0), e, v)
 
 
 @always_inline
 def _exp(e: Int, w: DW, a: StepArgs):
     """i0 z, its exponential in its place; i1 a real factor of each (-1: none). The angle in turns first, so that the sine and
     cosine reduce exactly."""
-    var z = cw_get(w + a.i0, e)
+    var z = cw_get(w.unsafe_offset(a.i0), e)
     var size = dexp(z.re)
     var t = ddiv(z.im, D64_PI)
     var v = CW(dmul(size, dcospi(t)), dmul(size, dsinpi(t)))
-    cw_set(w + a.i0, e, v if a.i1 < 0 else cw_scale(v, w[a.i1 + e]))
+    cw_set(w.unsafe_offset(a.i0), e, v if a.i1 < 0 else cw_scale(v, w[unsafe_offset=a.i1 + e]))
 
 
 @always_inline
 def _real(e: Int, w: DW, a: StepArgs):
     """i0 the source, i1 the answer, d0 the scale."""
-    w[a.i1 + e] = dcanon(dmul(w[a.i0 + 2 * e], a.d0))
+    w[unsafe_offset=a.i1 + e] = dcanon(dmul(w[unsafe_offset=a.i0 + 2 * e], a.d0))
 
 
 # ---------------------------------------------------------------- firwin2
@@ -355,22 +355,22 @@ def _real(e: Int, w: DW, a: StepArgs):
 def _mesh(e: Int, w: DW, a: StepArgs):
     """The wanted response at mesh frequency e of i1: the line between the two given points beside it. i0 the answer, i2 the
     given points' count, i3 their frequencies, then their gains; d0 the last frequency."""
-    var freq = w + a.i3
-    var gain = freq + a.i2
+    var freq = w.unsafe_offset(a.i3)
+    var gain = freq.unsafe_offset(a.i2)
     var x = dmul(a.d0, ddiv(dfrom_int(e), dfrom_int(a.i1)))
-    var v = gain[a.i2 - 1]
-    if dlt(x, freq[a.i2 - 1]):
+    var v = gain[unsafe_offset=a.i2 - 1]
+    if dlt(x, freq[unsafe_offset=a.i2 - 1]):
         var lo = 0
         var hi = a.i2 - 2
         while lo < hi:  # the last given point that is not past x
             var at = (lo + hi + 1) // 2
-            if dge(x, freq[at]):
+            if dge(x, freq[unsafe_offset=at]):
                 lo = at
             else:
                 hi = at - 1
-        var slope = ddiv(dsub(gain[lo + 1], gain[lo]), dsub(freq[lo + 1], freq[lo]))
-        v = dadd(gain[lo], dmul(slope, dsub(x, freq[lo])))
-    w[a.i0 + e] = v
+        var slope = ddiv(dsub(gain[unsafe_offset=lo + 1], gain[unsafe_offset=lo]), dsub(freq[unsafe_offset=lo + 1], freq[unsafe_offset=lo]))
+        v = dadd(gain[unsafe_offset=lo], dmul(slope, dsub(x, freq[unsafe_offset=lo])))
+    w[unsafe_offset=a.i0 + e] = v
 
 
 @always_inline
@@ -379,7 +379,7 @@ def _spectrum(e: Int, w: DW, a: StepArgs):
     the delay (i3 - 1) / 2 of i3 taps, exp(-2 pi i k (i3 - 1) / (4 i2)), or i times that for an odd symmetry (i4 1); past
     the middle the conjugate of the frequency it mirrors. i1 the answer."""
     var k = min(e, 2 * a.i2 - e)
-    var r = w[a.i0 + k]
+    var r = w[unsafe_offset=a.i0 + k]
     var turn = dcos_sin((k * (a.i3 - 1)) % (4 * a.i2), 4 * a.i2)
     var v = CW(dmul(r, turn.re), dneg(dmul(r, turn.im)))
     if a.i4 != 0:
@@ -388,7 +388,7 @@ def _spectrum(e: Int, w: DW, a: StepArgs):
         v = CW(v.re, D64_ZERO)  # (they are their own mirrors)
     elif e > a.i2:
         v = cw_conj(v)
-    cw_set(w + a.i1, e, v)
+    cw_set(w.unsafe_offset(a.i1), e, v)
 
 
 @always_inline
@@ -396,13 +396,13 @@ def _taps(e: Int, w: DW, a: StepArgs):
     """Tap e of i2: i0 the inverse transform, d0 its scale; i1 the answer; i3 1 an odd symmetry, whose middle tap is 0; i4 the
     window (-1: none). A tap and its mirror are read from one element, so the filter is symmetric to the last bit."""
     var mirror = a.i2 - 1 - e
-    var v = dmul(w[a.i0 + 2 * min(e, mirror)], a.d0)
+    var v = dmul(w[unsafe_offset=a.i0 + 2 * min(e, mirror)], a.d0)
     if a.i3 != 0:
         if e == mirror:
             v = D64_ZERO
         elif e > mirror:
             v = dneg(v)
-    w[a.i1 + e] = dcanon(v if a.i4 < 0 else dmul(v, w[a.i4 + e]))
+    w[unsafe_offset=a.i1 + e] = dcanon(v if a.i4 < 0 else dmul(v, w[unsafe_offset=a.i4 + e]))
 
 
 # ---------------------------------------------------------------- firls
@@ -416,15 +416,15 @@ def _moments(e: Int, w: DW, a: StepArgs):
     var sum = D64_ZERO
     var side = D64_ZERO
     for i in range(a.i7):  # the bands
-        var f1 = w[a.i3 + 2 * i]
-        var f2 = w[a.i3 + 2 * i + 1]
-        var by = w[a.i4 + i]
+        var f1 = w[unsafe_offset=a.i3 + 2 * i]
+        var f2 = w[unsafe_offset=a.i3 + 2 * i + 1]
+        var by = w[unsafe_offset=a.i4 + i]
         var s1 = dmul(f1, _dsinc(dmul(f1, n)))
         var s2 = dmul(f2, _dsinc(dmul(f2, n)))
         sum = dadd(sum, dmul(by, dsub(s2, s1)))
         if e < a.i2:
-            var slope = w[a.i5 + i]
-            var base = w[a.i6 + i]
+            var slope = w[unsafe_offset=a.i5 + i]
+            var base = w[unsafe_offset=a.i6 + i]
             var v = dsub(dmul(s2, dadd(dmul(slope, f2), base)), dmul(s1, dadd(dmul(slope, f1), base)))
             if e == 0:
                 v = dsub(v, dmul(dmul(slope, dsub(dmul(f2, f2), dmul(f1, f1))), D64_HALF))
@@ -432,9 +432,9 @@ def _moments(e: Int, w: DW, a: StepArgs):
                 var pn = dmul(D64_PI, n)
                 v = dadd(v, ddiv(dmul(slope, dsub(dcospi(dmul(n, f2)), dcospi(dmul(n, f1)))), dmul(pn, pn)))
             side = dadd(side, dmul(by, v))
-    w[a.i0 + e] = sum
+    w[unsafe_offset=a.i0 + e] = sum
     if e < a.i2:
-        w[a.i1 + e] = side
+        w[unsafe_offset=a.i1 + e] = side
 
 
 @always_inline
@@ -445,10 +445,10 @@ def _equations(e: Int, w: DW, a: StepArgs):
     var j = e - i * a.i2
     if j > i:
         return
-    var v = dadd(w[a.i1 + i - j], w[a.i1 + i + j])
-    w[a.i0 + e] = v
+    var v = dadd(w[unsafe_offset=a.i1 + i - j], w[unsafe_offset=a.i1 + i + j])
+    w[unsafe_offset=a.i0 + e] = v
     if i == j:
-        w[a.i3 + i] = v
+        w[unsafe_offset=a.i3 + i] = v
 
 
 @always_inline
@@ -460,34 +460,34 @@ def _cholesky(e: Int, w: DW, a: StepArgs):
     substitution's."""
     var j = a.i3
     var i = j + 1 + e
-    var row = w + a.i0 + i * a.i2
+    var row = w.unsafe_offset(a.i0).unsafe_offset(i * a.i2)
     if j >= 0:
-        var pivot = w + a.i0 + j * a.i2
-        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j, row[j]), pivot[j])
-        row[j] = v
+        var pivot = w.unsafe_offset(a.i0).unsafe_offset(j * a.i2)
+        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j, row[unsafe_offset=j]), pivot[unsafe_offset=j])
+        row[unsafe_offset=j] = v
         if i < a.i2:
-            w[a.i1 + i] = trsm_term_d64(v, v, w[a.i1 + i])
+            w[unsafe_offset=a.i1 + i] = trsm_term_d64(v, v, w[unsafe_offset=a.i1 + i])
     if e == 0 and i < a.i2:
-        var rest = w[a.i1 + i]
-        if dgt(rest, dmul(row[i], a.d0)):
-            row[i] = dsqrt(rest)
+        var rest = w[unsafe_offset=a.i1 + i]
+        if dgt(rest, dmul(row[unsafe_offset=i], a.d0)):
+            row[unsafe_offset=i] = dsqrt(rest)
         else:
-            row[i] = D64_NAN
-            w[a.i4] = 1
+            row[unsafe_offset=i] = D64_NAN
+            w[unsafe_offset=a.i4] = 1
 
 
 @always_inline
 def _back(e: Int, w: DW, a: StepArgs):
     """Unknown i3 of i2 is taken off the equations before it, and the last of those gives its own: i0 the factor (its last row
     the right side's rest), i1 the answer. i3 = i2: that last one alone, in one cell."""
-    var rest = w + a.i0 + a.i2 * a.i2
+    var rest = w.unsafe_offset(a.i0).unsafe_offset(a.i2 * a.i2)
     var at = e
     if a.i3 < a.i2:
-        rest[e] = trsm_term_d64(w[a.i0 + a.i3 * a.i2 + e], w[a.i1 + a.i3], rest[e])
+        rest[unsafe_offset=e] = trsm_term_d64(w[unsafe_offset=a.i0 + a.i3 * a.i2 + e], w[unsafe_offset=a.i1 + a.i3], rest[unsafe_offset=e])
     else:
         at = a.i3 - 1
     if at == a.i3 - 1:
-        w[a.i1 + at] = ddiv(rest[at], w[a.i0 + at * a.i2 + at])
+        w[unsafe_offset=a.i1 + at] = ddiv(rest[unsafe_offset=at], w[unsafe_offset=a.i0 + at * a.i2 + at])
 
 
 @always_inline
@@ -495,8 +495,8 @@ def _symmetric(e: Int, w: DW, a: StepArgs):
     """Tap e of an odd number: i0 the cosines' coefficients, the first of them twice in the middle, i1 the answer, i2 the
     middle."""
     var k = abs(e - a.i2)
-    var v = w[a.i0 + k]
-    w[a.i1 + e] = dcanon(dmul(D64_TWO, v) if k == 0 else v)
+    var v = w[unsafe_offset=a.i0 + k]
+    w[unsafe_offset=a.i1 + e] = dcanon(dmul(D64_TWO, v) if k == 0 else v)
 
 
 # The conjugate gradient steps of equations that do not determine the unknowns (signal/design_steps.mojo
@@ -507,42 +507,42 @@ def _symmetric(e: Int, w: DW, a: StepArgs):
 @always_inline
 def _norm_start(e: Int, w: DW, a: StepArgs):
     """No unknown yet: the rest and the direction are the right side, at i2; the terms are its squares."""
-    var own = w + a.i0 + e
-    var v = w[a.i2 + e]
-    own[0] = D64_ZERO
-    own[a.i1] = v
-    own[2 * a.i1] = v
-    own[4 * a.i1] = dmul(v, v)
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    var v = w[unsafe_offset=a.i2 + e]
+    own[unsafe_offset=0] = D64_ZERO
+    own[unsafe_offset=a.i1] = v
+    own[unsafe_offset=2 * a.i1] = v
+    own[unsafe_offset=4 * a.i1] = dmul(v, v)
 
 
 @always_inline
 def _norm_image(e: Int, w: DW, a: StepArgs):
     """Equation e of the direction, its coefficients the integrals at i2, Toeplitz plus Hankel; the terms are the two's
     products."""
-    var own = w + a.i0 + e
-    var direction = w + a.i0 + 2 * a.i1
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    var direction = w.unsafe_offset(a.i0).unsafe_offset(2 * a.i1)
     var s = D64_ZERO
     for j in range(a.i1):  # the unknowns
-        s = dadd(s, dmul(dadd(w[a.i2 + abs(e - j)], w[a.i2 + e + j]), direction[j]))
-    own[3 * a.i1] = s
-    own[4 * a.i1] = dmul(s, direction[e])
+        s = dadd(s, dmul(dadd(w[unsafe_offset=a.i2 + abs(e - j)], w[unsafe_offset=a.i2 + e + j]), direction[unsafe_offset=j]))
+    own[unsafe_offset=3 * a.i1] = s
+    own[unsafe_offset=4 * a.i1] = dmul(s, direction[unsafe_offset=e])
 
 
 @always_inline
 def _norm_step(e: Int, w: DW, a: StepArgs):
     """d0 of the direction goes to the unknowns, and of its image off the rest; the terms are the rest's squares."""
-    var own = w + a.i0 + e
-    var v = dsub(own[a.i1], dmul(a.d0, own[3 * a.i1]))
-    own[0] = dadd(own[0], dmul(a.d0, own[2 * a.i1]))
-    own[a.i1] = v
-    own[4 * a.i1] = dmul(v, v)
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    var v = dsub(own[unsafe_offset=a.i1], dmul(a.d0, own[unsafe_offset=3 * a.i1]))
+    own[unsafe_offset=0] = dadd(own[unsafe_offset=0], dmul(a.d0, own[unsafe_offset=2 * a.i1]))
+    own[unsafe_offset=a.i1] = v
+    own[unsafe_offset=4 * a.i1] = dmul(v, v)
 
 
 @always_inline
 def _norm_turn(e: Int, w: DW, a: StepArgs):
     """The next direction: the rest, and d0 of the last one."""
-    var own = w + a.i0 + e
-    own[2 * a.i1] = dadd(own[a.i1], dmul(a.d0, own[2 * a.i1]))
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    own[unsafe_offset=2 * a.i1] = dadd(own[unsafe_offset=a.i1], dmul(a.d0, own[unsafe_offset=2 * a.i1]))
 
 
 # ---------------------------------------------------------------- remez
@@ -570,72 +570,72 @@ def _grid(e: Int, w: DW, a: StepArgs):
             by = ddiv(by, f)
     var factor = _factor(f, a.i4, a.i5 != 0)
     var at = a.i0 + a.i2 + e
-    w[at + RG_COSINE * a.i1] = dcospi(dmul(D64_TWO, f))
-    w[at + RG_WANT * a.i1] = ddiv(want, factor)
-    w[at + RG_WEIGHT * a.i1] = dmul(by, factor)
+    w[unsafe_offset=at + RG_COSINE * a.i1] = dcospi(dmul(D64_TWO, f))
+    w[unsafe_offset=at + RG_WANT * a.i1] = ddiv(want, factor)
+    w[unsafe_offset=at + RG_WEIGHT * a.i1] = dmul(by, factor)
 
 
 @always_inline
 def _gather(e: Int, w: DW, a: StepArgs):
     """The grid's words at extreme e: i0 the grid's arrays, i1 its length, i2 the extremes', i3 their number."""
     var at = a.i0 + _whole(w, a.i2 + RX_PICK * a.i3 + e)
-    w[a.i2 + RX_COSINE * a.i3 + e] = w[at + RG_COSINE * a.i1]
-    w[a.i2 + RX_WANT * a.i3 + e] = w[at + RG_WANT * a.i1]
-    w[a.i2 + RX_WEIGHT * a.i3 + e] = w[at + RG_WEIGHT * a.i1]
+    w[unsafe_offset=a.i2 + RX_COSINE * a.i3 + e] = w[unsafe_offset=at + RG_COSINE * a.i1]
+    w[unsafe_offset=a.i2 + RX_WANT * a.i3 + e] = w[unsafe_offset=at + RG_WANT * a.i1]
+    w[unsafe_offset=a.i2 + RX_WEIGHT * a.i3 + e] = w[unsafe_offset=at + RG_WEIGHT * a.i1]
 
 
 @always_inline
 def _weigh(e: Int, w: DW, a: StepArgs):
     """1 / prod 2 (x_e - x_j), i0 the extremes' arrays, i1 their number: the factors taken in turns from both ends keep the
     product in range."""
-    var x = w + a.i0 + RX_COSINE * a.i1
+    var x = w.unsafe_offset(a.i0).unsafe_offset(RX_COSINE * a.i1)
     var stride = (a.i1 - 2) // 15 + 1
     var d = D64_ONE
     for begin in range(stride):  # the strides
         for j in range(begin, a.i1, stride):  # the other extremes
             if j != e:
-                d = dmul(d, dmul(D64_TWO, dsub(x[e], x[j])))
-    w[a.i0 + RX_BARY * a.i1 + e] = ddiv(D64_ONE, d)
+                d = dmul(d, dmul(D64_TWO, dsub(x[unsafe_offset=e], x[unsafe_offset=j])))
+    w[unsafe_offset=a.i0 + RX_BARY * a.i1 + e] = ddiv(D64_ONE, d)
 
 
 @always_inline
 def _terms(e: Int, w: DW, a: StepArgs):
     """The weights over their largest (i2) and the terms of the deviation's two sums: i0 the extremes' arrays, i1 their
     number."""
-    var own = w + a.i0 + e
-    var v = ddiv(own[RX_BARY * a.i1], w[a.i2])
-    own[RX_BARY * a.i1] = v
-    own[RX_ONE * a.i1] = dmul(v, own[RX_WANT * a.i1])
-    var other = ddiv(v, own[RX_WEIGHT * a.i1])
-    own[RX_TWO * a.i1] = other if e % 2 == 0 else dneg(other)
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    var v = ddiv(own[unsafe_offset=RX_BARY * a.i1], w[unsafe_offset=a.i2])
+    own[unsafe_offset=RX_BARY * a.i1] = v
+    own[unsafe_offset=RX_ONE * a.i1] = dmul(v, own[unsafe_offset=RX_WANT * a.i1])
+    var other = ddiv(v, own[unsafe_offset=RX_WEIGHT * a.i1])
+    own[unsafe_offset=RX_TWO * a.i1] = other if e % 2 == 0 else dneg(other)
 
 
 @always_inline
 def _level(e: Int, w: DW, a: StepArgs):
     """The polynomial's value at extreme e, the wanted one less or more the deviation: i0 the extremes' arrays, i1 their number,
     i2 and i3 the two sums, i4 the deviation's place."""
-    var deviation = ddiv(w[a.i2], w[a.i3])
-    var own = w + a.i0 + e
-    var part = ddiv(deviation if e % 2 == 0 else dneg(deviation), own[RX_WEIGHT * a.i1])
-    own[RX_VALUE * a.i1] = dsub(own[RX_WANT * a.i1], part)
+    var deviation = ddiv(w[unsafe_offset=a.i2], w[unsafe_offset=a.i3])
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    var part = ddiv(deviation if e % 2 == 0 else dneg(deviation), own[unsafe_offset=RX_WEIGHT * a.i1])
+    own[unsafe_offset=RX_VALUE * a.i1] = dsub(own[unsafe_offset=RX_WANT * a.i1], part)
     if e == 0:
-        w[a.i4] = deviation
+        w[unsafe_offset=a.i4] = deviation
 
 
 @always_inline
 def _lagrange(w: DW, at: Int, nz: Int, c: D64) -> D64:
     """The polynomial at the cosine c, by the barycentric form over the nz extremes at `at`."""
-    var x = w + at + RX_COSINE * nz
-    var y = w + at + RX_VALUE * nz
-    var b = w + at + RX_BARY * nz
+    var x = w.unsafe_offset(at).unsafe_offset(RX_COSINE * nz)
+    var y = w.unsafe_offset(at).unsafe_offset(RX_VALUE * nz)
+    var b = w.unsafe_offset(at).unsafe_offset(RX_BARY * nz)
     var num = D64_ZERO
     var den = D64_ZERO
     for i in range(nz):  # the extremes
-        var d = dsub(c, x[i])
+        var d = dsub(c, x[unsafe_offset=i])
         if deq(d, D64_ZERO):
-            return y[i]
-        var part = ddiv(b[i], d)
-        num = dadd(num, dmul(part, y[i]))
+            return y[unsafe_offset=i]
+        var part = ddiv(b[unsafe_offset=i], d)
+        num = dadd(num, dmul(part, y[unsafe_offset=i]))
         den = dadd(den, part)
     return ddiv(num, den)
 
@@ -643,9 +643,9 @@ def _lagrange(w: DW, at: Int, nz: Int, c: D64) -> D64:
 @always_inline
 def _errors(e: Int, w: DW, a: StepArgs):
     """The weighted error at grid point e: i0 the grid's arrays, i1 its length, i2 the extremes', i3 their number."""
-    var own = w + a.i0 + e
-    var value = _lagrange(w, a.i2, a.i3, own[RG_COSINE * a.i1])
-    own[RG_ERROR * a.i1] = dmul(own[RG_WEIGHT * a.i1], dsub(own[RG_WANT * a.i1], value))
+    var own = w.unsafe_offset(a.i0).unsafe_offset(e)
+    var value = _lagrange(w, a.i2, a.i3, own[unsafe_offset=RG_COSINE * a.i1])
+    own[unsafe_offset=RG_ERROR * a.i1] = dmul(own[unsafe_offset=RG_WEIGHT * a.i1], dsub(own[unsafe_offset=RG_WANT * a.i1], value))
 
 
 @always_inline
@@ -653,13 +653,13 @@ def _runs(e: Int, w: DW, a: StepArgs):
     """The extremes of the error in block e of the grid, a run of one sign giving its largest, the first of equal ones: i0 the
     grid's arrays, i1 its length, i4 the lists (DESIGN_BLOCK places a block), i5 their counts. A run's largest is a local
     extreme of its band or a band's end, so no point is compared with its neighbours, nor with another block's."""
-    var error = w + a.i0 + RG_ERROR * a.i1
-    var place = w + a.i4 + DESIGN_BLOCK * e
+    var error = w.unsafe_offset(a.i0).unsafe_offset(RG_ERROR * a.i1)
+    var place = w.unsafe_offset(a.i4).unsafe_offset(DESIGN_BLOCK * e)
     var count = 0
     var above = False
     var most = D64_ZERO
     for i in range(DESIGN_BLOCK * e, min(DESIGN_BLOCK * (e + 1), a.i1)):  # one block's points
-        var v = error[i]
+        var v = error[unsafe_offset=i]
         if deq(v, D64_ZERO):
             continue
         var size = dabs(v)
@@ -670,8 +670,8 @@ def _runs(e: Int, w: DW, a: StepArgs):
             continue
         above = sign
         most = size
-        place[count - 1] = UInt64(i)
-    w[a.i5 + e] = UInt64(count)
+        place[unsafe_offset=count - 1] = UInt64(i)
+    w[unsafe_offset=a.i5 + e] = UInt64(count)
 
 
 @always_inline
@@ -681,41 +681,41 @@ def _join(e: Int, w: DW, a: StepArgs):
     counts, i2 and i3 the answers', i5 the error, i6 the number of parts."""
     var p = e // (2 * a.i4)
     var at = e - 2 * a.i4 * p
-    var one = w + a.i0 + 2 * a.i4 * p
-    var two = one + a.i4
+    var one = w.unsafe_offset(a.i0).unsafe_offset(2 * a.i4 * p)
+    var two = one.unsafe_offset(a.i4)
     var count = _whole(w, a.i1 + 2 * p)
     var more = _whole(w, a.i1 + 2 * p + 1) if 2 * p + 1 < a.i6 else 0
     var joined = 0
     var larger = False
     if count > 0 and more > 0:
-        var last = w[a.i5 + Int(one[count - 1])]
-        var after = w[a.i5 + Int(two[0])]
+        var last = w[unsafe_offset=a.i5 + Int(one[unsafe_offset=count - 1])]
+        var after = w[unsafe_offset=a.i5 + Int(two[unsafe_offset=0])]
         if dgt(last, D64_ZERO) == dgt(after, D64_ZERO):
             joined = 1
             larger = dgt(dabs(after), dabs(last))
     if at == 0:
-        w[a.i3 + p] = UInt64(count + more - joined)
+        w[unsafe_offset=a.i3 + p] = UInt64(count + more - joined)
     if at < count:
-        w[a.i2 + e] = two[0] if larger and at == count - 1 else one[at]
+        w[unsafe_offset=a.i2 + e] = two[unsafe_offset=0] if larger and at == count - 1 else one[unsafe_offset=at]
     elif at < count + more - joined:
-        w[a.i2 + e] = two[at - count + joined]
+        w[unsafe_offset=a.i2 + e] = two[unsafe_offset=at - count + joined]
 
 
 @always_inline
 def _size_at(w: DW, places: Int, error: Int, i: Int) -> D64:
-    return dabs(w[error + _whole(w, places + i)])
+    return dabs(w[unsafe_offset=error + _whole(w, places + i)])
 
 
 @always_inline
 def _neighbours(e: Int, w: DW, a: StepArgs):
     """The larger error of extremes e and e + 1: i0 the list, i1 the answer, i2 the error."""
-    w[a.i1 + e] = dmax(_size_at(w, a.i0, a.i2, e), _size_at(w, a.i0, a.i2, e + 1))
+    w[unsafe_offset=a.i1 + e] = dmax(_size_at(w, a.i0, a.i2, e), _size_at(w, a.i0, a.i2, e + 1))
 
 
 @always_inline
 def _drop_pair(e: Int, w: DW, a: StepArgs):
     """A list (i0) without the two extremes from the place that i2 holds: i1 the answer."""
-    w[a.i1 + e] = w[a.i0 + e + (0 if e < _whole(w, a.i2) else 2)]
+    w[unsafe_offset=a.i1 + e] = w[unsafe_offset=a.i0 + e + (0 if e < _whole(w, a.i2) else 2)]
 
 
 @always_inline
@@ -723,18 +723,18 @@ def _drop_end(e: Int, w: DW, a: StepArgs):
     """A list (i0) of i3 + 1 extremes without the end whose error (i2) is the smaller, the last of equal ones: i1 the
     answer."""
     var first = dlt(_size_at(w, a.i0, a.i2, 0), _size_at(w, a.i0, a.i2, a.i3))
-    w[a.i1 + e] = w[a.i0 + e + (1 if first else 0)]
+    w[unsafe_offset=a.i1 + e] = w[unsafe_offset=a.i0 + e + (1 if first else 0)]
 
 
 @always_inline
 def _moved(e: Int, w: DW, a: StepArgs):
     """Extreme e of the next exchange, whether it moved (1 or 0) and its error's size: i0 the list, i1 the error, i2 the
     extremes' arrays, i3 their number."""
-    var place = w[a.i0 + e]
-    var own = w + a.i2 + e
-    own[RX_ONE * a.i3] = D64_ONE if own[RX_PICK * a.i3] != place else D64_ZERO
-    own[RX_TWO * a.i3] = dabs(w[a.i1 + Int(place)])
-    own[RX_PICK * a.i3] = place
+    var place = w[unsafe_offset=a.i0 + e]
+    var own = w.unsafe_offset(a.i2).unsafe_offset(e)
+    own[unsafe_offset=RX_ONE * a.i3] = D64_ONE if own[unsafe_offset=RX_PICK * a.i3] != place else D64_ZERO
+    own[unsafe_offset=RX_TWO * a.i3] = dabs(w[unsafe_offset=a.i1 + Int(place)])
+    own[unsafe_offset=RX_PICK * a.i3] = place
 
 
 @always_inline
@@ -743,7 +743,7 @@ def _response(e: Int, w: DW, a: StepArgs):
     i0 the extremes' arrays, i1 their number, i3 the type, i4 the answer."""
     var f = ddiv(dfrom_int(e), dfrom_int(a.i2))
     var v = dmul(_factor(f, a.i3, a.i2 % 2 == 1), _lagrange(w, a.i0, a.i1, dcospi(dmul(D64_TWO, f))))
-    w[a.i4 + e] = v if e == 0 or 2 * e == a.i2 else dmul(D64_TWO, v)
+    w[unsafe_offset=a.i4 + e] = v if e == 0 or 2 * e == a.i2 else dmul(D64_TWO, v)
 
 
 @always_inline
@@ -756,16 +756,16 @@ def _response_taps(e: Int, w: DW, a: StepArgs):
     var step = (2 * min(e, mirror) - (a.i2 - 1)) % turns
     if step < 0:
         step += turns
-    var s = D64_ZERO if a.i4 != 0 else w[a.i0]
+    var s = D64_ZERO if a.i4 != 0 else w[unsafe_offset=a.i0]
     var at = 0
     for k in range(1, a.i3 + 1):  # the frequencies
         at += step
         if at >= turns:
             at -= turns
-        s = dadd(s, dmul(w[a.i0 + k], w[a.i1 + 2 * at + a.i4]))
+        s = dadd(s, dmul(w[unsafe_offset=a.i0 + k], w[unsafe_offset=a.i1 + 2 * at + a.i4]))
     if a.i4 != 0 and e > mirror:
         s = dneg(s)
-    w[a.i5 + e] = dcanon(ddiv(s, dfrom_int(a.i2)))
+    w[unsafe_offset=a.i5 + e] = dcanon(ddiv(s, dfrom_int(a.i2)))
 
 
 # ---------------------------------------------------------------- one step's element
@@ -826,7 +826,7 @@ def design_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         _grid(e, w, a)
     elif CELL == DC_PICKS:
         # i0 the answer, i1 the grid's length, i2 the cosines: the first extremes, evenly over the grid
-        w[a.i0 + e] = UInt64((e * (a.i1 - 1)) // a.i2)
+        w[unsafe_offset=a.i0 + e] = UInt64((e * (a.i1 - 1)) // a.i2)
     elif CELL == DC_GATHER:
         _gather(e, w, a)
     elif CELL == DC_WEIGH:
@@ -854,11 +854,11 @@ def design_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
     elif CELL == DC_RESPONSE_TAPS:
         _response_taps(e, w, a)
     elif CELL == DC_COPY:
-        w[a.i1 + e] = w[a.i0 + e]
+        w[unsafe_offset=a.i1 + e] = w[unsafe_offset=a.i0 + e]
     elif CELL == DC_TWO:
         # one cell: the words at i0 and i1 side by side at i2
-        w[a.i2] = w[a.i0]
-        w[a.i2 + 1] = w[a.i1]
+        w[unsafe_offset=a.i2] = w[unsafe_offset=a.i0]
+        w[unsafe_offset=a.i2 + 1] = w[unsafe_offset=a.i1]
     elif CELL == DC_NORM_START:
         _norm_start(e, w, a)
     elif CELL == DC_NORM_IMAGE:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+from std.memory.alloc import unsafe_alloc
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
 from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
@@ -519,7 +520,7 @@ struct Tape(Movable):
         # storage here: call release(ex) when done. Anything not released is
         # reclaimed when the executor ends (it must outlive the tape).
         if self._identity:
-            self._identity.value().free()
+            self._identity.value().unsafe_free()
 
     def release[E: Exec](mut self, mut ex: E) raises:
         """Return every buffer this tape allocated to the executor.
@@ -835,7 +836,7 @@ struct Tape(Movable):
             self.profile_mark(op, False)
         self._shape(rows, cols)
         if not self._identity:
-            self._identity = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(alloc[Int](1)))
+            self._identity = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(unsafe_alloc[Int](1)))
         if not self._recording:
             for p in parents:  # driver-loop: over node inputs
                 _ = self._check(p)
@@ -947,7 +948,7 @@ struct Tape(Movable):
             raise Error("ids: at least one id is needed")
         self._refuse_overlap(data, n, False, "ids: data")
         if not self._identity:
-            self._identity = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(alloc[Int](1)))
+            self._identity = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(unsafe_alloc[Int](1)))
         self._ids.append(_Ids(data, n, 0))
         return IdsHandle(Int(self._identity.value()), self._generation, len(self._ids) - 1)
 

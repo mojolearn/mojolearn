@@ -65,7 +65,7 @@ def side_host_marks(codes: Int, n: Int, k: Int, mut marks: List[Int32]) raises:
     """`side_marks` of host codes (the true side of a device response)."""
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
     for i in range(n):  # driver-loop: over the side's rows (the classes y_true holds, a mark per code)
-        var c = Int(p[i])
+        var c = Int(p[unsafe_offset=i])
         if c < 0 or c >= k:
             raise Error("ValueError: y codes outside [0, n_classes)")
         marks[c] = 0

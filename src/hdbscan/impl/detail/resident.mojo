@@ -170,11 +170,11 @@ comptime HDBSCAN_RESIDENT_REGISTRY = SharedSlot[HdbscanResidentRegistry, (
 )]
 
 
-def _registry() raises -> UnsafePointer[HdbscanResidentRegistry, MutAnyOrigin]:
+def _registry() raises -> Pointer[HdbscanResidentRegistry, MutAnyOrigin]:
     return HDBSCAN_RESIDENT_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(state: UnsafePointer[HdbscanResidentRegistry, MutAnyOrigin]):
+def _lock(state: Pointer[HdbscanResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -185,7 +185,7 @@ def _lock(state: UnsafePointer[HdbscanResidentRegistry, MutAnyOrigin]):
             return
 
 
-def _unlock(state: UnsafePointer[HdbscanResidentRegistry, MutAnyOrigin]):
+def _unlock(state: Pointer[HdbscanResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

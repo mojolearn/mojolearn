@@ -86,45 +86,45 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int, 
     request's ints 1 and 2."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var plan_host = request_words(aa, 0)
-    var n = Int(plan_host[TP_N])
+    var n = Int(plan_host[unsafe_offset=TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[0], (TAILS_PLAN_WORDS + Int(plan_host[TP_BEYOND])) * 8)
+    var plan = _bytes_up(ctx, a[unsafe_offset=0], (TAILS_PLAN_WORDS + Int(plan_host[unsafe_offset=TP_BEYOND])) * 8)
     # driver work: the operand slots, each held in its own var for the launch (AGENTS.md part 6)
-    var b0 = operand_up(ctx, a[1], _operand_bytes(plan_host, a, 0), lent, 0)
-    var b1 = operand_up(ctx, a[2], _operand_bytes(plan_host, a, 1), lent, 1)
-    var b2 = operand_up(ctx, a[3], _operand_bytes(plan_host, a, 2), lent, 2)
-    var b3 = operand_up(ctx, a[4], _operand_bytes(plan_host, a, 3), lent, 3)
-    var b4 = operand_up(ctx, a[5], _operand_bytes(plan_host, a, 4), lent, 4)
-    var b5 = operand_up(ctx, a[6], _operand_bytes(plan_host, a, 5), lent, 5)
+    var b0 = operand_up(ctx, a[unsafe_offset=1], _operand_bytes(plan_host, a, 0), lent, 0)
+    var b1 = operand_up(ctx, a[unsafe_offset=2], _operand_bytes(plan_host, a, 1), lent, 1)
+    var b2 = operand_up(ctx, a[unsafe_offset=3], _operand_bytes(plan_host, a, 2), lent, 2)
+    var b3 = operand_up(ctx, a[unsafe_offset=4], _operand_bytes(plan_host, a, 3), lent, 3)
+    var b4 = operand_up(ctx, a[unsafe_offset=5], _operand_bytes(plan_host, a, 4), lent, 4)
+    var b5 = operand_up(ctx, a[unsafe_offset=6], _operand_bytes(plan_host, a, 5), lent, 5)
     var dst = ctx.enqueue_create_buffer[DType.uint8](n * 8)
     comptime if FAMILY == DF_EXPECT:
         var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
         # the upper bound's elements: address 8 (7 is the result's), 0 when it is not given
-        var upper = _operand_bytes(plan_host, a, 6) if a[8] != 0 else 0
-        var b6 = operand_up(ctx, a[8], upper, lent, 6)
+        var upper = _operand_bytes(plan_host, a, 6) if a[unsafe_offset=8] != 0 else 0
+        var b6 = operand_up(ctx, a[unsafe_offset=8], upper, lent, 6)
         ctx.enqueue_function[k_dist_expect[DIST]](
-            plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-            b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-            b5.unsafe_ptr().bitcast[UInt64](), b6.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](),
+            plan.unsafe_ptr().unsafe_bitcast[UInt64](), b0.unsafe_ptr().unsafe_bitcast[UInt64](), b1.unsafe_ptr().unsafe_bitcast[UInt64](),
+            b2.unsafe_ptr().unsafe_bitcast[UInt64](), b3.unsafe_ptr().unsafe_bitcast[UInt64](), b4.unsafe_ptr().unsafe_bitcast[UInt64](),
+            b5.unsafe_ptr().unsafe_bitcast[UInt64](), b6.unsafe_ptr().unsafe_bitcast[UInt64](), dst.unsafe_ptr().unsafe_bitcast[UInt64](),
             Int64(n), Int64(kind), grid_dim=blocks, block_dim=_TPB,
         )
-        land_words[DType.uint8](ctx, dst, a[7], n * 8, out_word)
+        land_words[DType.uint8](ctx, dst, a[unsafe_offset=7], n * 8, out_word)
         ctx.synchronize()
         _ = b6^
     else:
         launch_dist_summary[DIST](
             ctx,
-            plan.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b0.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b1.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b2.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b3.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b4.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            b5.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-            dst.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, kind,
+            plan.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b0.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b1.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b2.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b3.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b4.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b5.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            dst.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, kind,
         )
-        land_words[DType.uint8](ctx, dst, a[7], n * 8, out_word)
+        land_words[DType.uint8](ctx, dst, a[unsafe_offset=7], n * 8, out_word)
         ctx.synchronize()
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
     _ = dst^
@@ -146,8 +146,8 @@ def dist_summary_launch_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int
     try:
         var dist = operation // DK_STRIDE
         var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](
-            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0])
-        var n = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=0])
+        var n = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=0]
         comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
             if dist == d:
                 launch_dist_summary[d](
@@ -184,7 +184,7 @@ def _device_dispatch[RANGE: Int](operation: Int, aa: Int, pp: Int) raises:
                 comptime for w in range(DF_COUNT):
                     comptime if w != DF_EXPECT or not dist_discrete(d):
                         if family == w:
-                            _device_run[d, w](ctx, aa, kind, q[1], q[2])
+                            _device_run[d, w](ctx, aa, kind, q[unsafe_offset=1], q[unsafe_offset=2])
                             return
     raise Error("RuntimeError: mojolearn.stats distributions (device): unknown operation " + String(operation))
 
@@ -204,7 +204,7 @@ def _stats_dist_device_body[RANGE: Int](operation: Int, aa: Int, na: Int, pp: In
         if na != STATS_DIST_RUN_ADDRESSES or np != STATS_DIST_RUN_INTS or not aa or not pp or not result:
             raise Error("RuntimeError: mojolearn.stats distributions (device): the request layout differs")
         _device_dispatch[RANGE](operation, aa, pp)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -146,7 +146,7 @@ def _rbc_max_degree_kernel(
 ):
     var row = Int(block_idx.x) * RBC_CANON_TPB + Int(thread_idx.x)
     if row < Int(n_queries):
-        var degree = adj_ia[row + 1] - adj_ia[row]
+        var degree = adj_ia[unsafe_offset=row + 1] - adj_ia[unsafe_offset=row]
         _ = Atomic[Int32].max(maximum, degree)
 
 
@@ -158,8 +158,8 @@ def _rbc_merge_row(
     width_in: Int32,
 ):
     """Merge adjacent sorted runs; stable binary-search ranks are disjoint."""
-    var start = Int(adj_ia[row])
-    var n = Int(adj_ia[row + 1]) - start
+    var start = Int(adj_ia[unsafe_offset=row])
+    var n = Int(adj_ia[unsafe_offset=row + 1]) - start
     var width = Int(width_in)
     var p = Int(thread_idx.x)
     while p < n:
@@ -171,16 +171,16 @@ def _rbc_merge_row(
         var high = end if left else middle
         var other_start = low
         var own_start = pair if left else middle
-        var key = src[start + p]
+        var key = src[unsafe_offset=start + p]
         while low < high:
             var mid = low + (high - low) // 2
-            var other = src[start + mid]
+            var other = src[unsafe_offset=start + mid]
             if other < key or (not left and other == key):
                 low = mid + 1
             else:
                 high = mid
         var destination = pair + (p - own_start) + (low - other_start)
-        dst[start + destination] = key
+        dst[unsafe_offset=start + destination] = key
         p += RBC_CANON_TPB
 
 
@@ -203,38 +203,38 @@ def _degree_bucket(n: Int) -> Int:
 def _rbc_bucket_count(ia: MutPointer[Int32, MutAnyOrigin], n: Int32, counts: MutPointer[Int32, MutAnyOrigin]):
     var row = Int(block_idx.x) * RBC_CANON_TPB + Int(thread_idx.x)
     if row < Int(n):
-        var bucket = _degree_bucket(Int(ia[row + 1] - ia[row]))
-        _ = Atomic[Int32].fetch_add(counts + bucket, Int32(1))
+        var bucket = _degree_bucket(Int(ia[unsafe_offset=row + 1] - ia[unsafe_offset=row]))
+        _ = Atomic[Int32].fetch_add(counts.unsafe_offset(bucket), Int32(1))
 
 
 def _rbc_bucket_offsets(counts: MutPointer[Int32, MutAnyOrigin], offsets: MutPointer[Int32, MutAnyOrigin]):
     # Exactly 32 integer bucket counts: bounded control-plane prefix.
     var run = Int32(0)
     for b in range(32):
-        offsets[b] = run
-        run += counts[b]
-        counts[b] = Int32(0)
-    offsets[32] = run
+        offsets[unsafe_offset=b] = run
+        run += counts[unsafe_offset=b]
+        counts[unsafe_offset=b] = Int32(0)
+    offsets[unsafe_offset=32] = run
 
 
 def _rbc_bucket_scatter(ia: MutPointer[Int32, MutAnyOrigin], n: Int32, counts: MutPointer[Int32, MutAnyOrigin], offsets: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Int32, MutAnyOrigin]):
     var row = Int(block_idx.x) * RBC_CANON_TPB + Int(thread_idx.x)
     if row < Int(n):
-        var bucket = _degree_bucket(Int(ia[row + 1] - ia[row]))
-        var slot = Atomic[Int32].fetch_add(counts + bucket, Int32(1))
-        rows[Int(offsets[bucket] + slot)] = Int32(row)
+        var bucket = _degree_bucket(Int(ia[unsafe_offset=row + 1] - ia[unsafe_offset=row]))
+        var slot = Atomic[Int32].fetch_add(counts.unsafe_offset(bucket), Int32(1))
+        rows[unsafe_offset=Int(offsets[unsafe_offset=bucket] + slot)] = Int32(row)
 
 
 def _rbc_bucket_merge(ia: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Int32, MutAnyOrigin], offset: Int32, src: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], width: Int32):
-    var row = Int(rows[Int(offset) + Int(block_idx.x)])
+    var row = Int(rows[unsafe_offset=Int(offset) + Int(block_idx.x)])
     _rbc_merge_row(row, ia, src, dst, width)
 
 
 def _rbc_bucket_copy(ia: MutPointer[Int32, MutAnyOrigin], rows: MutPointer[Int32, MutAnyOrigin], offset: Int32, src: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin]):
-    var row = Int(rows[Int(offset) + Int(block_idx.x)])
-    var p = Int(ia[row]) + Int(thread_idx.x)
-    while p < Int(ia[row + 1]):
-        dst[p] = src[p]
+    var row = Int(rows[unsafe_offset=Int(offset) + Int(block_idx.x)])
+    var p = Int(ia[unsafe_offset=row]) + Int(thread_idx.x)
+    while p < Int(ia[unsafe_offset=row + 1]):
+        dst[unsafe_offset=p] = src[unsafe_offset=p]
         p += RBC_CANON_TPB
 
 
@@ -342,7 +342,7 @@ def rbc_canonicalize_row_order(
     ctx.enqueue_copy(dst_ptr=host_max.unsafe_ptr(), src_buf=maximum)
     ctx.synchronize()
     _ = maximum^
-    var max_degree = Int(host_max.unsafe_ptr()[0])
+    var max_degree = Int(host_max.unsafe_ptr()[unsafe_offset=0])
     if max_degree <= 1:
         return
     var scratch = ctx.enqueue_create_buffer[DType.int32](nnz)

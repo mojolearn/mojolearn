@@ -69,7 +69,7 @@ def _lower_bound_u32(a: _U32P, lo_in: Int, hi_in: Int, v: UInt32) -> Int:
     var hi = hi_in
     while lo < hi:
         var mid = (lo + hi) // 2
-        if a[mid] < v:
+        if a[unsafe_offset=mid] < v:
             lo = mid + 1
         else:
             hi = mid
@@ -80,7 +80,7 @@ def _kept_flags_kernel(ind: _U32P, keep: _I32P, n_slots_in: Int32, flags: _I32P)
     """flags[s] = 1 when slot s's original row passes the filter."""
     var s = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if s < Int(n_slots_in):
-        flags[s] = Int32(1) if keep[Int(ind[s])] != 0 else Int32(0)
+        flags[unsafe_offset=s] = Int32(1) if keep[unsafe_offset=Int(ind[unsafe_offset=s])] != 0 else Int32(0)
 
 
 def _cand_rank_kernel(
@@ -96,31 +96,31 @@ def _cand_rank_kernel(
     var qq = pair // n_probes
     var p = pair - qq * n_probes
     var q = Int(q0_in) + qq
-    var l = Int(probe[q * n_probes + p])
-    var s0 = Int(off[l])
-    var s1 = Int(off[l + 1])
-    var base = Int(coff[qq])
+    var l = Int(probe[unsafe_offset=q * n_probes + p])
+    var s0 = Int(off[unsafe_offset=l])
+    var s1 = Int(off[unsafe_offset=l + 1])
+    var base = Int(coff[unsafe_offset=qq])
     var s = s0 + Int(thread_idx.x)
     while s < s1:
-        var orig = ind[s]
+        var orig = ind[unsafe_offset=s]
         var live = True
         if filtered != 0:
-            live = kp[s + 1] != kp[s]
+            live = kp[unsafe_offset=s + 1] != kp[unsafe_offset=s]
         if live:
             var rank = 0
             for pp in range(n_probes):
-                var l2 = Int(probe[q * n_probes + pp])
-                var a = Int(off[l2])
-                var b = Int(off[l2 + 1])
+                var l2 = Int(probe[unsafe_offset=q * n_probes + pp])
+                var a = Int(off[unsafe_offset=l2])
+                var b = Int(off[unsafe_offset=l2 + 1])
                 var t = _lower_bound_u32(ind, a, b, orig)
                 if filtered != 0:
-                    rank += Int(kp[t]) - Int(kp[a])
+                    rank += Int(kp[unsafe_offset=t]) - Int(kp[unsafe_offset=a])
                 else:
                     rank += t - a
             var g = base + rank
-            cslot[g] = Int32(s)
-            corig[g] = orig
-            cq[g] = UInt32(qq)
+            cslot[unsafe_offset=g] = Int32(s)
+            corig[unsafe_offset=g] = orig
+            cq[unsafe_offset=g] = UInt32(qq)
         s += Int(block_dim.x)
 
 
@@ -145,8 +145,8 @@ def _cand_dist_kernel(
     if g >= Int(total_in):
         return
     var d = Int(dim_in)
-    var row = Int(q0_in) + Int(cq[g])
-    var col = Int(cslot[g])
+    var row = Int(q0_in) + Int(cq[unsafe_offset=g])
+    var col = Int(cslot[unsafe_offset=g])
     var acc = Float32(0.0)
     var dist = Float32(0.0)
     comptime if IVF_DIRECT_DISTANCE:
@@ -169,15 +169,15 @@ def _cand_dist_kernel(
         )
     if dist <= Float32(0.0):
         dist = Float32(0.0)
-    cdist[g] = dist
-    keys[g] = float_to_sortable(bitcast[DType.uint32](dist))
-    vals[g] = UInt32(g)
+    cdist[unsafe_offset=g] = dist
+    keys[unsafe_offset=g] = float_to_sortable(bitcast[DType.uint32](dist))
+    vals[unsafe_offset=g] = UInt32(g)
 
 
 def _query_keys_kernel(vals: _U32P, cq: _U32P, total_in: Int32, keys: _U32P):
     var i = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if i < Int(total_in):
-        keys[i] = cq[Int(vals[i])]
+        keys[unsafe_offset=i] = cq[unsafe_offset=Int(vals[unsafe_offset=i])]
 
 
 def _emit_kernel(
@@ -196,16 +196,16 @@ def _emit_kernel(
         return
     var qq = t // k
     var i = t - qq * k
-    var a = Int(coff[qq])
-    var c = Int(coff[qq + 1]) - a
+    var a = Int(coff[unsafe_offset=qq])
+    var c = Int(coff[unsafe_offset=qq + 1]) - a
     var o = (Int(q0_in) + qq) * k + i
     if i < c:
-        var g = Int(vals[a + i])
-        out_d[o] = cdist[g]
-        out_i[o] = corig[g]
+        var g = Int(vals[unsafe_offset=a + i])
+        out_d[unsafe_offset=o] = cdist[unsafe_offset=g]
+        out_i[unsafe_offset=o] = corig[unsafe_offset=g]
     else:
-        out_d[o] = pad_d
-        out_i[o] = pad_i
+        out_d[unsafe_offset=o] = pad_d
+        out_i[unsafe_offset=o] = pad_i
 
 
 def ivf_query_batches(counts: List[Int32], n_queries: Int, cap: Int) -> List[Int]:

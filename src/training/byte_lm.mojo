@@ -607,9 +607,9 @@ struct ByteBuffers(Movable):
             self.m_state = ctx.enqueue_create_buffer[DType.float32](owned)
             self.v_state = ctx.enqueue_create_buffer[DType.float32](owned)
             step_count_h2d()
-            ctx.enqueue_copy(dst_buf=self.m_state, src_ptr=initial_m.unsafe_ptr() + optimizer_first)
+            ctx.enqueue_copy(dst_buf=self.m_state, src_ptr=initial_m.unsafe_ptr().unsafe_offset(optimizer_first))
             step_count_h2d()
-            ctx.enqueue_copy(dst_buf=self.v_state, src_ptr=initial_v.unsafe_ptr() + optimizer_first)
+            ctx.enqueue_copy(dst_buf=self.v_state, src_ptr=initial_v.unsafe_ptr().unsafe_offset(optimizer_first))
             step_count_sync()
             ctx.synchronize()
         else:
@@ -751,7 +751,7 @@ def _param_upload(ctx: DeviceContext, values: List[Float32], offsets: List[Int],
         return _zeros(ctx, 1, arena)
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
     step_count_h2d()
-    ctx.enqueue_copy(dst_buf=buf, src_ptr=values.unsafe_ptr() + lo)
+    ctx.enqueue_copy(dst_buf=buf, src_ptr=values.unsafe_ptr().unsafe_offset(lo))
     return buf^
 
 
@@ -1361,7 +1361,7 @@ def byte_train_steps_resident(ctx: DeviceContext, mut trainer: ByteTrainer, stac
         # The measured one-step call: no call-level copy of the state.
         var one = byte_train_step_resident(ctx, trainer,
             list_i32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=stack), n_ids))
-        loss_out[0] = one.loss
+        loss_out[unsafe_offset=0] = one.loss
         return one^
     # The call's entry state, so a refusal at step i > 0 commits none of
     # the call's steps (one D2D copy of param, m, v per call of k > 1).
@@ -1381,7 +1381,7 @@ def byte_train_steps_resident(ctx: DeviceContext, mut trainer: ByteTrainer, stac
         var message = String("")
         try:
             var r = byte_train_step_resident(ctx, trainer, ids)
-            loss_out[i] = r.loss
+            loss_out[unsafe_offset=i] = r.loss
             last = r.loss
         except error:
             failed = True

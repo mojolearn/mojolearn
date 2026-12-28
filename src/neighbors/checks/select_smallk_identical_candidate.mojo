@@ -1481,11 +1481,11 @@ def smallk_bucket_kernel[
                             var group_min = shuffle_min_u64[SMALLK_LANES](mine)
                             var page = (rounds & 1) * SMALLK_WARPS
                             if lane == 0:
-                                heads[page + warp] = group_min
+                                heads[unsafe_offset=page + warp] = group_min
                             barrier()
-                            var winner = heads[page]
+                            var winner = heads[unsafe_offset=page]
                             comptime for w in range(1, SMALLK_WARPS):
-                                var other = heads[page + w]
+                                var other = heads[unsafe_offset=page + w]
                                 if other < winner:
                                     winner = other
                             if mine == winner:
@@ -1506,17 +1506,17 @@ def smallk_bucket_kernel[
                             rounds += 1
                     else:
                         for r in range(k):
-                            heads[tid] = mine
+                            heads[unsafe_offset=tid] = mine
                             barrier()
                             var stride = SMALLK_BLOCK // 2
                             while stride > 0:
                                 if tid < stride:
-                                    var other = heads[tid + stride]
-                                    if other < heads[tid]:
-                                        heads[tid] = other
+                                    var other = heads[unsafe_offset=tid + stride]
+                                    if other < heads[unsafe_offset=tid]:
+                                        heads[unsafe_offset=tid] = other
                                 barrier()
                                 stride //= 2
-                            var winner = heads[0]
+                            var winner = heads[unsafe_offset=0]
                             barrier()
                             if mine == winner:
                                 mine = sentinel
@@ -1581,15 +1581,15 @@ def smallk_bucket_kernel[
         # and adds the block's pair to the device counter with two atomics.
         # Arrival order cannot matter: integer addition commutes.
         if tid % SMALLK_LANES == 0:
-            heads[tid // SMALLK_LANES] = UInt64(warp_steps)
-            heads[SMALLK_WARPS + tid // SMALLK_LANES] = UInt64(admit_steps)
+            heads[unsafe_offset=tid // SMALLK_LANES] = UInt64(warp_steps)
+            heads[unsafe_offset=SMALLK_WARPS + tid // SMALLK_LANES] = UInt64(admit_steps)
         barrier()
         if tid == 0:
             var block_steps = UInt64(0)
             var block_admits = UInt64(0)
             comptime for w in range(SMALLK_WARPS):
-                block_steps += heads[w]
-                block_admits += heads[SMALLK_WARPS + w]
+                block_steps += heads[unsafe_offset=w]
+                block_admits += heads[unsafe_offset=SMALLK_WARPS + w]
             # UInt32 atomics: every column has them (Metal has no 64-bit
             # atomic add); one launch's totals fit (under 2^22 warp-steps).
             _ = Atomic.fetch_add(counters, UInt32(block_steps))
@@ -1622,17 +1622,17 @@ def smallk_bucket_kernel[
                 digest = digest ^ _smallk_shuffle_xor_u64(digest, offset)
                 offset *= 2
             if tid % SMALLK_LANES == 0:
-                heads[tid // SMALLK_LANES] = digest
+                heads[unsafe_offset=tid // SMALLK_LANES] = digest
             barrier()
-            block_digest = heads[0]
+            block_digest = heads[unsafe_offset=0]
             comptime for w in range(1, SMALLK_WARPS):
-                block_digest = block_digest ^ heads[w]
+                block_digest = block_digest ^ heads[unsafe_offset=w]
         else:
-            heads[tid] = digest
+            heads[unsafe_offset=tid] = digest
             barrier()
-            block_digest = heads[0]
+            block_digest = heads[unsafe_offset=0]
             for t in range(1, SMALLK_BLOCK):
-                block_digest = block_digest ^ heads[t]
+                block_digest = block_digest ^ heads[unsafe_offset=t]
         if tid == 0:
             var probe = Int(block_digest % UInt64(length))
             out_indices.unsafe_store(row * k, UInt32(probe))
@@ -1649,11 +1649,11 @@ def smallk_bucket_kernel[
             # `rounds` is 0 unless a C1 refresh ran; see its comment.
             var page = ((rank + rounds) & 1) * SMALLK_WARPS
             if lane == 0:
-                heads[page + warp] = group_min
+                heads[unsafe_offset=page + warp] = group_min
             barrier()
-            var winner = heads[page]
+            var winner = heads[unsafe_offset=page]
             comptime for w in range(1, SMALLK_WARPS):
-                var other = heads[page + w]
+                var other = heads[unsafe_offset=page + w]
                 if other < winner:
                     winner = other
             if tid == 0:
@@ -1677,17 +1677,17 @@ def smallk_bucket_kernel[
     else:
         for rank in range(k):
             var mine = local_keys[0]
-            heads[tid] = mine
+            heads[unsafe_offset=tid] = mine
             barrier()
             var stride = SMALLK_BLOCK // 2
             while stride > 0:
                 if tid < stride:
-                    var other = heads[tid + stride]
-                    if other < heads[tid]:
-                        heads[tid] = other
+                    var other = heads[unsafe_offset=tid + stride]
+                    if other < heads[unsafe_offset=tid]:
+                        heads[unsafe_offset=tid] = other
                 barrier()
                 stride //= 2
-            var winner = heads[0]
+            var winner = heads[unsafe_offset=0]
             barrier()
             if tid == 0:
                 var selected = UInt32(winner & UInt64(4294967295))
@@ -2115,17 +2115,17 @@ def partial_topk_merge_kernel(
     while slot < 2 * k:
         if slot < k:
             var v = running_values.unsafe_load(row * k + slot)
-            keys[slot] = composite_key(v, running_indices.unsafe_load(row * k + slot), select_min)
-            vals[slot] = v
+            keys[unsafe_offset=slot] = composite_key(v, running_indices.unsafe_load(row * k + slot), select_min)
+            vals[unsafe_offset=slot] = v
         else:
             var v = partial_values.unsafe_load(row * k + slot - k)
-            keys[slot] = composite_key(v, partial_indices.unsafe_load(row * k + slot - k) + base, select_min)
-            vals[slot] = v
+            keys[unsafe_offset=slot] = composite_key(v, partial_indices.unsafe_load(row * k + slot - k) + base, select_min)
+            vals[unsafe_offset=slot] = v
         slot += MERGE_BLOCK
     barrier()
     slot = tid
     while slot < 2 * k:
-        var key = keys[slot]
+        var key = keys[unsafe_offset=slot]
         var rank: Int
         var other_start: Int
         if slot < k:
@@ -2135,7 +2135,7 @@ def partial_topk_merge_kernel(
             rank = slot - k
             other_start = 0
         for j in range(other_start, other_start + k):
-            if keys[j] < key:
+            if keys[unsafe_offset=j] < key:
                 rank += 1
         # DEVIATION 3062: a partial slot whose index is 0xFFFFFFFF is ABSENT
         # (a bounded column tile offered fewer than k keys). No tile-local
@@ -2147,7 +2147,7 @@ def partial_topk_merge_kernel(
             if partial_indices.unsafe_load(row * k + slot - k) == UInt32(4294967295):
                 rank = 2 * k
         if rank < k:
-            running_values.unsafe_store(row * k + rank, vals[slot])
+            running_values.unsafe_store(row * k + rank, vals[unsafe_offset=slot])
             running_indices.unsafe_store(row * k + rank, UInt32(key & UInt64(4294967295)))
         slot += MERGE_BLOCK
     barrier()

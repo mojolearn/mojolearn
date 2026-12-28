@@ -150,7 +150,7 @@ def _rbf_pipe_block(
     var lo = k * rows
     var r = min(rows, m - lo)
     var xs = dx.create_sub_buffer[DType.float32](lo * d, r * d)
-    ctx.enqueue_copy(dst_buf=xs, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=xaddr) + lo * d)
+    ctx.enqueue_copy(dst_buf=xs, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=xaddr).unsafe_offset(lo * d))
     var zs = dz.create_sub_buffer[DType.float32](lo * q, r * q)
     _rbf_gemm(ctx, zs, xs, dw, r, q, d)
     km_feature_map_epilogue(ctx, zs, db, r, q, scale, KM_RF_TPB, KMSAB_NONE)
@@ -272,7 +272,7 @@ def _rbf_unpiped(
     # the partials fold on the device into slot SCAN_BLOCKS: one word home
     var part_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(part.value().unsafe_ptr()))  # untracked: the kernel's two arguments are two places of ONE buffer (the partials and their fold slot), which a tracked origin refuses as aliasing
     ctx.enqueue_function[min_partials_kernel](
-        part_at + SCAN_BLOCKS, part_at,
+        part_at.unsafe_offset(SCAN_BLOCKS), part_at,
         Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     _rbf_gemm(ctx, dz, dx, dw, m, q, d)
@@ -366,7 +366,7 @@ def rbf_sampler_fit_transform_resident(
                         # the partials fold on the device into slot SCAN_BLOCKS: one word home
                         var part_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(part.value().unsafe_ptr()))  # untracked: the kernel's two arguments are two places of ONE buffer (the partials and their fold slot), which a tracked origin refuses as aliasing
                         ctx.enqueue_function[min_partials_kernel](
-                            part_at + SCAN_BLOCKS, part_at,
+                            part_at.unsafe_offset(SCAN_BLOCKS), part_at,
                             Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
                         )
                         var tsub = part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)
@@ -374,12 +374,12 @@ def rbf_sampler_fit_transform_resident(
                         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w_addr), src_buf=dw)
                         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=b_addr), src_buf=db)
                         _ = tsub^
-                unsafe_memcpy(dest=zp + k * chunk, src=stages[k % 2].unsafe_ptr(), count=min(chunk, nz - k * chunk))
+                unsafe_memcpy(dest=zp.unsafe_offset(k * chunk), src=stages[k % 2].unsafe_ptr(), count=min(chunk, nz - k * chunk))
             _stage_give[_RBF_STAGE_POOL](ctx, stages.pop())
             _stage_give[_RBF_STAGE_POOL](ctx, stages.pop())
     if not piped:
         _rbf_unpiped(ctx, dx, dw, db, dz, part, host, xaddr, w_addr, b_addr, z_addr, m, d, q, nx, nz, blocks, scale)
-    var best = host.value().unsafe_ptr()[0]
+    var best = host.value().unsafe_ptr()[unsafe_offset=0]
     # every launch on the pair was drained above (the last wait read `best`): the pair goes back for the next call
     _rbf_scan_give(ctx, part, host)
     var bad = -1 if best == NONFINITE_NONE else Int(best)

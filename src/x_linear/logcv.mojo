@@ -138,7 +138,7 @@ def lcv_score_part(y: FP, hitr: FP, n: Int, f: Int, weighted: Bool, lo: Int, cnt
     var a = Float32(0)
     var b = Float32(0)
     for i in range(lo, lo + cnt):
-        if cv_test(y + n, i, f, LCV_ROLES_AFTER):
+        if cv_test(y.unsafe_offset(n), i, f, LCV_ROLES_AFTER):
             var wi = ld(y, 3 * n + i) if weighted else Float32(1)
             b = fa(b, wi)
             if ld(hitr, i) != 0:
@@ -171,11 +171,11 @@ def logcv_rows(t: Team, y: FP, n: Int, fold: Int, kp: Int) -> Int:
     count to every thread. Rows of fold < 0: every row, no list."""
     if fold < 0:
         return n
-    var ix = t.row(kp + 1).bitcast[Int32]()
+    var ix = t.row(kp + 1).unsafe_bitcast[Int32]()
     var cnt = 0
     if t.lead():
         for i in range(n):
-            if cv_train(y + n, i, fold, LCV_ROLES_AFTER):
+            if cv_train(y.unsafe_offset(n), i, fold, LCV_ROLES_AFTER):
                 ix.unsafe_store(cnt, Int32(i))
                 cnt += 1
     return t.bcast_int(cnt, 5)
@@ -199,27 +199,27 @@ def logcv_part_rows(o: Int, x: FP, y: FP, n: Int, d: Int, kp: Int, fi: Bool, sw:
     if o < p:
         var k = o // stride
         var j = o - k * stride
-        var rk = rows + k * n
+        var rk = rows.unsafe_offset(k * n)
         if j < d:
             if fold >= 0:
-                return chain_fmad_ix(rk, x, j, d, ix + lo, cb)
+                return chain_fmad_ix(rk, x, j, d, ix.unsafe_offset(lo), cb)
             return chain_fmad(rk, lo, 1, x, lo * d + j, d, cb)
         if not fi:
             return Float32(0)
         if fold >= 0:
-            return fold_fa_ix(rk, ix + lo, cb)
+            return fold_fa_ix(rk, ix.unsafe_offset(lo), cb)
         return fold_fa(rk, lo, 1, cb)
     if o == p:
-        var lt = rows + kp * n
+        var lt = rows.unsafe_offset(kp * n)
         if fold >= 0:
-            return fold_fa_ix(lt, ix + lo, cb)
+            return fold_fa_ix(lt, ix.unsafe_offset(lo), cb)
         return fold_fa(lt, lo, 1, cb)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7b27dab14.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
     if not sw:
         return Float32(0)
     if fold >= 0:
-        return fold_fa_ix(y, ix + lo, cb, 2 * n)
+        return fold_fa_ix(y, ix.unsafe_offset(lo), cb, 2 * n)
     return fold_fa(y, 2 * n + lo, 1, cb)
 
 
@@ -242,7 +242,7 @@ def logcv_map_row(i: Int, x: FP, y: FP, n: Int, d: Int, kp: Int, fi: Bool, sw: B
             li = fm(wi, li)
             r = fm(wi, r)
         st(rows, i, r)
-        st(rows + kp * n, i, li)
+        st(rows.unsafe_offset(kp * n), i, li)
     else:
         # the logits are recomputed per pass (no scratch): max, sum, residuals
         var zmax = Float32(-3.0e38)
@@ -257,7 +257,7 @@ def logcv_map_row(i: Int, x: FP, y: FP, n: Int, d: Int, kp: Int, fi: Bool, sw: B
             if k == label:
                 zy = z
         var lse = fa(zmax, flog(se))
-        st(rows + kp * n, i, fm(wi, fs(lse, zy)) if sw else fs(lse, zy))
+        st(rows.unsafe_offset(kp * n), i, fm(wi, fs(lse, zy)) if sw else fs(lse, zy))
         for k in range(kp):
             var z = fa(row_dot(x, i, d, th, toff + k * stride), ld(th, toff + k * stride + d) if fi else Float32(0))
             var r = fexp(fs(z, lse))
@@ -265,7 +265,7 @@ def logcv_map_row(i: Int, x: FP, y: FP, n: Int, d: Int, kp: Int, fi: Bool, sw: B
                 r = fs(r, Float32(1))
             if sw:
                 r = fm(wi, r)
-            st(rows + k * n, i, r)
+            st(rows.unsafe_offset(k * n), i, r)
 
 
 def logcv_finish_t(v: Team, g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool, c: Float32,
@@ -312,7 +312,7 @@ def _logistic_objective_team(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
     var stride = d + 1
     var p = kp * stride
     var lt = t.row(kp)
-    var ix = t.row(kp + 1).bitcast[Int32]()
+    var ix = t.row(kp + 1).unsafe_bitcast[Int32]()
     var cnt = ldi(ip, 4) if fold >= 0 else n
     for q in range(t.tid, cnt, t.nt):
         var i = Int(ix.unsafe_load(q)) if fold >= 0 else q

@@ -264,8 +264,8 @@ def mlp_forward[E: Exec](mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) 
         var fo = net.sizes[i + 1]
         # one launch: the GEMM, its bias and (not softmax) its activation
         var act = net.out_act if i == L - 1 else net.act
-        gemm_epi(ex, acts[i], P + net.w_off(i), acts[i + 1], B, fo, fi, fi, 1, fo, 1,
-                 EPI_BIAS_ACT, P + net.b_off(i), 0 if act == ACT_SOFTMAX else act, Float32(0.0), Float32(0.0))
+        gemm_epi(ex, acts[i], P.unsafe_offset(net.w_off(i)), acts[i + 1], B, fo, fi, fi, 1, fo, 1,
+                 EPI_BIAS_ACT, P.unsafe_offset(net.b_off(i)), 0 if act == ACT_SOFTMAX else act, Float32(0.0), Float32(0.0))
         if act == ACT_SOFTMAX:
             _act_launch(ex, acts[i + 1], B, fo, act)
 
@@ -298,8 +298,8 @@ def mlp_forward_autograd[E: Exec](
     # hand path's EPI_L2GRAD and OP_COLSUM_DIV. Returns the output
     # layer's node; its seed is the pre-activation gradient p - y.
     for i in range(net.n_layers()):  # driver-loop: over layers
-        var fw = tape.variable_into(ex, P + net.w_off(i), Gr + net.w_off(i), net.sizes[i], net.sizes[i + 1])
-        var fb = tape.variable_into(ex, P + net.b_off(i), Gr + net.b_off(i), 1, net.sizes[i + 1])
+        var fw = tape.variable_into(ex, P.unsafe_offset(net.w_off(i)), Gr.unsafe_offset(net.w_off(i)), net.sizes[i], net.sizes[i + 1])
+        var fb = tape.variable_into(ex, P.unsafe_offset(net.b_off(i)), Gr.unsafe_offset(net.b_off(i)), 1, net.sizes[i + 1])
         var fact = net.out_act if i == net.n_layers() - 1 else net.act
         h = tape.linear_into(ex, h, fw, Optional[Tensor](fb), _mlp_autograd_unary(fact), acts[i + 1],
                              alpha, Float32(B))
@@ -649,7 +649,7 @@ def mlp_loss_block[E: Exec, //, ROWS: Bool = MLP_LB_ROWS](
         p.p2 = seed
         p.p3 = rowparts
         p.p4 = P
-        p.p5 = l2parts + pstart
+        p.p5 = l2parts.unsafe_offset(pstart)
         p.i0 = loss_kind
         p.i1 = O
         p.i2 = B if g == 0 else 0
@@ -666,7 +666,7 @@ def mlp_loss_block[E: Exec, //, ROWS: Bool = MLP_LB_ROWS](
     for g in range(groups):  # driver-loop: over groups of four layers
         var f = Args()
         f.p0 = rowparts
-        f.p1 = l2parts + pstart
+        f.p1 = l2parts.unsafe_offset(pstart)
         f.p2 = dloss
         f.p3 = l2
         f.i0 = bi
@@ -711,7 +711,7 @@ def _mlp_loss_block_rows[E: Exec, S: MLPStep](
         p.p2 = seed
         p.p3 = rowloss
         p.p4 = P
-        p.p5 = l2parts + pstart * S.WORDS
+        p.p5 = l2parts.unsafe_offset(pstart * S.WORDS)
         p.i0 = loss_kind
         p.i1 = O
         p.i2 = B if g == 0 else 0
@@ -729,7 +729,7 @@ def _mlp_loss_block_rows[E: Exec, S: MLPStep](
     for g in range(groups):  # driver-loop: over groups of four layers
         var f = Args()
         f.p0 = rowloss
-        f.p1 = l2parts + pstart * S.WORDS
+        f.p1 = l2parts.unsafe_offset(pstart * S.WORDS)
         f.p3 = l2
         f.p4 = rowparts
         f.i1 = B
@@ -922,8 +922,8 @@ struct MLPHoldout(Copyable, Movable):
         var b0 = 0
         while b0 < self.n:  # driver-loop: over the held-out rows' chunks
             var B = min(MLP_VAL_CHUNK, self.n - b0)
-            self.acts[0] = self.x + b0 * net.sizes[0] * S.WORDS
-            self.acts[L] = self.pred + b0 * self.outputs * S.WORDS
+            self.acts[0] = self.x.unsafe_offset(b0 * net.sizes[0] * S.WORDS)
+            self.acts[L] = self.pred.unsafe_offset(b0 * self.outputs * S.WORDS)
             step.forward(ex, net, P, self.acts, B)
             b0 += B
         comptime if S.WIDE:
@@ -1123,7 +1123,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         var saved = FP(unsafe_from_address=previous_moments)
         ex.upload(s1, saved, np_ * S.WORDS)
         if solver == SOLVER_ADAM:
-            ex.upload(s2, saved + np_ * S.WORDS, np_ * S.WORDS)
+            ex.upload(s2, saved.unsafe_offset(np_ * S.WORDS), np_ * S.WORDS)
     var acts = List[FP]()
     var tape = Tape()
     var tape_logits = Tensor(0, 0, -1)
@@ -1222,11 +1222,11 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
             var codes_at = yc
             comptime if AUTOGRAD_GATHER_EPOCH:
                 if epoch_gather:
-                    acts[0] = Xp + off * D * S.WORDS
+                    acts[0] = Xp.unsafe_offset(off * D * S.WORDS)
                     if expand:
-                        codes_at = Yp + off * S.WORDS
+                        codes_at = Yp.unsafe_offset(off * S.WORDS)
                     else:
-                        yb = Yp + off * O * S.WORDS
+                        yb = Yp.unsafe_offset(off * O * S.WORDS)
                     gathered = True
             if not gathered:
                 # X and y rows in one launch (apple2; the same copies; an expanded fit's codes into yc)
@@ -1306,7 +1306,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 else:
                     for i in range(L):
                         var q = Args()
-                        q.p0 = P + net.w_off(i)
+                        q.p0 = P.unsafe_offset(net.w_off(i))
                         q.p1 = l2
                         q.i0 = i
                         q.i1 = net.sizes[i] * net.sizes[i + 1]
@@ -1366,11 +1366,11 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
             ex.sync()
             comptime if S.WIDE:
                 # one 64-bit word read back; the curve is float64 words
-                ex.download(FP(unsafe_from_address=Int(loss_wide.unsafe_ptr())), dcurve + it * S.WORDS, S.WORDS)
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(curve))[it] = loss_wide[0]
+                ex.download(FP(unsafe_from_address=Int(loss_wide.unsafe_ptr())), dcurve.unsafe_offset(it * S.WORDS), S.WORDS)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(curve))[unsafe_offset=it] = loss_wide[0]
                 loss = loss_wide[0]
             else:
-                ex.download(FP(unsafe_from_address=Int(loss_word.unsafe_ptr())), dcurve + it, 1)
+                ex.download(FP(unsafe_from_address=Int(loss_word.unsafe_ptr())), dcurve.unsafe_offset(it), 1)
                 curve.unsafe_store(it, loss_word[0])
                 loss = Float64(loss_word[0])
         else:
@@ -1388,7 +1388,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         comptime if EARLY:
             # early stopping (lane w698): the held-out score, scikit-learn's `_update_no_improvement_count`
             var score = held[0].score(ex, step, net, P)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[it] = score
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[unsafe_offset=it] = score
             if score < best_score + tol:
                 no_imp += 1
             else:
@@ -1434,7 +1434,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         ex.download_async(Pio, P, np_ * S.WORDS)
         ex.download_async(saved, s1, np_ * S.WORDS)
         if solver == SOLVER_ADAM:
-            ex.download_async(saved + np_ * S.WORDS, s2, np_ * S.WORDS)
+            ex.download_async(saved.unsafe_offset(np_ * S.WORDS), s2, np_ * S.WORDS)
         ex.sync()
         comptime if not EPOCH_DEV:
             if next_order:
@@ -1520,8 +1520,8 @@ def mlp_predict_step[E: Exec, S: MLPStep](
     var b0 = 0
     while b0 < N:  # driver-loop: over prediction chunks
         var B = bs if b0 + bs <= N else N - b0
-        acts[0] = dX + b0 * D * S.WORDS
-        acts[L] = dout + b0 * O * S.WORDS
+        acts[0] = dX.unsafe_offset(b0 * D * S.WORDS)
+        acts[L] = dout.unsafe_offset(b0 * O * S.WORDS)
         step.forward(ex, net, P, acts, B)
         b0 += B
     if proba2 and O == 1:

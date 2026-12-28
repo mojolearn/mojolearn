@@ -69,7 +69,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from autograd.ops_api import OpsSession
 from autograd.session_tensor_io import (
     session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
@@ -201,22 +201,22 @@ def _mint(var slot_value: NnLayerSlot) raises -> Int:
 def nn_layer_norm_new(w: _F64P, count: Int) raises -> NnLayerSlot:
     if count < _LN_FIXED:
         raise Error("member ABI: a LayerNorm member takes at least five parameters")
-    var rank = Int(w[4])
+    var rank = Int(w[unsafe_offset=4])
     if rank < 1 or count != _LN_FIXED + rank:
         raise Error("member ABI: a LayerNorm member takes 5 + (normalized_shape rank) parameters")
     var slot = NnLayerSlot()
     slot.kind = NN_LAYER_KIND_LAYER_NORM
     var d = 1
     for k in range(rank):  # small-loop(the normalized shape's dimensions)
-        var v = Int(w[_LN_FIXED + k])
+        var v = Int(w[unsafe_offset=_LN_FIXED + k])
         slot.shape.append(v)
         d *= v
     if d > 2147483647:
         raise Error("ValueError: normalized_shape exceeds native indexing")
     slot.d = d
-    slot.eps = w[1]
-    slot.has_weight = w[2] != 0.0
-    slot.has_bias = slot.has_weight and w[3] != 0.0
+    slot.eps = w[unsafe_offset=1]
+    slot.has_weight = w[unsafe_offset=2] != 0.0
+    slot.has_bias = slot.has_weight and w[unsafe_offset=3] != 0.0
     if slot.has_weight:
         slot.weight = List[Float32](length=d, fill=Float32(1))
     if slot.has_bias:
@@ -493,7 +493,7 @@ def _ln_params_release(slot: _SlotP):
 
 
 def _ln_grad_scratch_on[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotP,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotP,
 ) raises -> Tuple[FP, FP]:
     """GPU column: the backward's dweight / dbias scratch, two d-float tensors of the session that holds the resident
     weight and bias (`_ln_params_on` ran first in the same call, so that session is `s`), placed at the first
@@ -521,7 +521,7 @@ def _ln_grad_scratch_on[E: Exec & Movable & Deinitable](
 
 
 def _ln_params_on[E: Exec & Movable & Deinitable](
-    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotP, handle: Int, sess: Int,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotP, handle: Int, sess: Int,
 ) raises -> Tuple[FP, FP]:
     """The weight and bias as executor words. GPU column (care-neural, 2026-12-08): two tensors of the session kept
     between calls, uploaded only when the slot's words were written since (`wb_stale`; an absent weight or bias is
@@ -884,7 +884,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a layer member takes its kind word")
         var w = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(w[0])
+        var kind = Int(w[unsafe_offset=0])
         # lane w640 (S4): the layer declarations (kinds SEQ_DECL_FIRST ..; autograd/sequential_admit.mojo) hold their
         # words as a specification does
         if (kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D) or seq_is_decl_kind(kind):

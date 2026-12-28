@@ -540,7 +540,7 @@ def _decode_chunks(mut plan: _Chunks):
     var tasks = host_predict_task_count_work(n, n * plan.chunk_bytes)
     var per = host_predict_chunk(n, tasks)
     plan.errors = List[String](length=max(tasks, 1), fill=String(""))
-    var plan_at = Int(UnsafePointer(to=plan))
+    var plan_at = Int(Pointer(to=plan))
 
     def task(worker: Int) {imm plan_at, imm per}:
         ref p = MutPointer[_Chunks, MutUntrackedOrigin](unsafe_from_address=plan_at)[]
@@ -589,7 +589,7 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
     var reset = library.get_function[Int32]("inflateReset")
     var state = List[UInt64](length=_ZSTREAM_WORDS, fill=0)
     var zp = state.unsafe_ptr()
-    var u32 = zp.bitcast[UInt32]()
+    var u32 = zp.unsafe_bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
     var status = library.get_function[Int32]("inflateInit2_")(zp, Int32(15), version, Int32(112))
     if status != 0:
@@ -607,11 +607,11 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
                 if p.filter_ids[j] == 1:
                     _ = reset(zp)
                     state[0] = UInt64(at)
-                    u32[2] = UInt32(bytes)
+                    u32[unsafe_offset=2] = UInt32(bytes)
                     state[3] = UInt64(target)
-                    u32[8] = UInt32(cb)
+                    u32[unsafe_offset=8] = UInt32(cb)
                     status = inflate(zp, Int32(4))
-                    var produced = cb - Int(u32[8])
+                    var produced = cb - Int(u32[unsafe_offset=8])
                     if status != 1:
                         raise Error("chunk " + String(k) + " holds a corrupt deflate stream (zlib status "
                             + String(status) + ")")
@@ -667,9 +667,9 @@ def _unshuffle(src: Int, dst: Int, nbytes: Int, size: Int):
     var n = nbytes // size
     for b in range(size):  # small-loop(the element's bytes)
         for i in range(n):
-            d[i * size + b] = s[b * n + i]
+            d[unsafe_offset=i * size + b] = s[unsafe_offset=b * n + i]
     for r in range(n * size, nbytes):  # small-loop(the trailing bytes)
-        d[r] = s[r]
+        d[unsafe_offset=r] = s[unsafe_offset=r]
 
 
 def _place(p: _Chunks, k: Int, src: Int):
@@ -791,7 +791,7 @@ def _element_f64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) ->
     var s = H5U8P(unsafe_from_address=at)
     var u = UInt64(0)
     for k in range(size):  # small-loop(one element's bytes)
-        u = (u << 8) | UInt64(s[k if big else size - 1 - k])
+        u = (u << 8) | UInt64(s[unsafe_offset=k if big else size - 1 - k])
     if is_float:
         if size == 8:
             return bitcast[DType.float64](u)
@@ -822,7 +822,7 @@ def _element_i64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) ->
     var s = H5U8P(unsafe_from_address=at)
     var u = UInt64(0)
     for k in range(size):  # small-loop(one element's bytes)
-        u = (u << 8) | UInt64(s[k if big else size - 1 - k])
+        u = (u << 8) | UInt64(s[unsafe_offset=k if big else size - 1 - k])
     if signed and size < 8:
         var v = Int(u)
         if (v >> (8 * size - 1)) & 1 == 1:
@@ -839,7 +839,7 @@ def _widen_typed[S: DType, D: DType](src: Int, dst: Int, begin: Int, end: Int):
     var s = MutPointer[Scalar[S], MutUntrackedOrigin](unsafe_from_address=src)
     var o = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
     for i in range(begin, end):
-        o[i] = s.unsafe_load[alignment=1](i).cast[D]()
+        o[unsafe_offset=i] = s.unsafe_load[alignment=1](i).cast[D]()
 
 
 @always_inline
@@ -923,7 +923,7 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
                 var s = H5U8P(unsafe_from_address=src + i * stride)
                 var o = H5U8P(unsafe_from_address=dst + i * size)
                 for k in range(size):  # small-loop(one element's bytes: at most 8)
-                    o[k] = s[size - 1 - k]
+                    o[unsafe_offset=k] = s[unsafe_offset=size - 1 - k]
             return
         if same:
             for i in range(begin, end):
@@ -933,43 +933,43 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
         if dst_code == FN_F32:
             var o = _F32P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = Float32(_element_f64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = Float32(_element_f64(src + i * stride, size, big, is_float, signed))
         elif dst_code == FN_F64:
             var o = _F64P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = _element_f64(src + i * stride, size, big, is_float, signed)
+                o[unsafe_offset=i] = _element_f64(src + i * stride, size, big, is_float, signed)
         elif dst_code == FN_I64:
             var o = _I64P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = _element_i64(src + i * stride, size, big, is_float, signed)
+                o[unsafe_offset=i] = _element_i64(src + i * stride, size, big, is_float, signed)
         elif dst_code == FN_I32:
             var o = _I32P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = Int32(_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = Int32(_element_i64(src + i * stride, size, big, is_float, signed))
         elif dst_code == FN_U32:
             var o = _U32P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = UInt32(_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = UInt32(_element_i64(src + i * stride, size, big, is_float, signed))
         elif dst_code == MEMBER_I16:
             var o = _I16P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = Int16(_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = Int16(_element_i64(src + i * stride, size, big, is_float, signed))
         elif dst_code == MEMBER_I8:
             var o = _I8P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = Int8(_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = Int8(_element_i64(src + i * stride, size, big, is_float, signed))
         elif dst_code == MEMBER_U16:
             var o = _U16P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = UInt16(_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = UInt16(_element_i64(src + i * stride, size, big, is_float, signed))
         elif dst_code == MEMBER_U64:
             var o = _U64P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = bitcast[DType.uint64](_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = bitcast[DType.uint64](_element_i64(src + i * stride, size, big, is_float, signed))
         else:
             var o = H5U8P(unsafe_from_address=dst)
             for i in range(begin, end):
-                o[i] = UInt8(_element_i64(src + i * stride, size, big, is_float, signed))
+                o[unsafe_offset=i] = UInt8(_element_i64(src + i * stride, size, big, is_float, signed))
 
     host_parallelize(task, tasks)
     _ = d.owned.unsafe_ptr()
@@ -1008,10 +1008,10 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
                 var at = base + i * stride
                 var s = H5U8P(unsafe_from_address=at)
                 var m = size
-                while m > 0 and s[m - 1] == 0:  # small-loop(one value's trailing NULs)
+                while m > 0 and s[unsafe_offset=m - 1] == 0:  # small-loop(one value's trailing NULs)
                     m -= 1
-                _IntP(unsafe_from_address=starts_at)[i] = at
-                _IntP(unsafe_from_address=lengths_at)[i] = m
+                _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = at
+                _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = m
 
         host_parallelize(fixed, tasks)
     elif t.cls == H5T_VLEN and t.vlen_string:
@@ -1035,14 +1035,14 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
         var begin = worker * chunk
         var end = min(begin + chunk, n)
         for i in range(begin, end):
-            var m = _IntP(unsafe_from_address=lengths_at)[i]
-            var at = _IntP(unsafe_from_address=places_at)[i]
+            var m = _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i]
+            var at = _IntP(unsafe_from_address=places_at)[unsafe_offset=i]
             if m > 0:
                 unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + at),
-                              src=H5U8P(unsafe_from_address=_IntP(unsafe_from_address=starts_at)[i]), count=m)
-                if text_utf8_first_invalid(dst + at, m) >= 0 and _IntP(unsafe_from_address=flagged_at)[worker] < 0:
-                    _IntP(unsafe_from_address=flagged_at)[worker] = i
-            H5U8P(unsafe_from_address=dst + at + m)[0] = 0
+                              src=H5U8P(unsafe_from_address=_IntP(unsafe_from_address=starts_at)[unsafe_offset=i]), count=m)
+                if text_utf8_first_invalid(dst + at, m) >= 0 and _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] < 0:
+                    _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] = i
+            H5U8P(unsafe_from_address=dst + at + m)[unsafe_offset=0] = 0
 
     host_parallelize(copy, tasks)
     _ = starts.unsafe_ptr()
@@ -1093,7 +1093,7 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
     var m = len(unique)
     var index = List[List[Int]](length=max(m, 1), fill=List[Int]())
     var errors = List[String](length=max(m, 1), fill=String(""))
-    var f_at = Int(UnsafePointer(to=f))
+    var f_at = Int(Pointer(to=f))
     var unique_at = Int(unique.unsafe_ptr())
     var index_at = Int(index.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
@@ -1101,10 +1101,10 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
     def collection(k: Int) {imm f_at, imm unique_at, imm index_at, imm errors_at, imm base}:
         ref file = MutPointer[H5File, MutUntrackedOrigin](unsafe_from_address=f_at)[]
         try:
-            MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=index_at)[k] = h5_gcol_index(
-                file, base + _IntP(unsafe_from_address=unique_at)[k])
+            MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=index_at)[unsafe_offset=k] = h5_gcol_index(
+                file, base + _IntP(unsafe_from_address=unique_at)[unsafe_offset=k])
         except error:
-            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[k] = String(error)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[unsafe_offset=k] = String(error)
 
     host_parallelize(collection, m)
     for k in range(m):  # small-loop(the collections, the first refusal)
@@ -1126,8 +1126,8 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
             var length = _u32_at(at)
             var addr = _addr_at(at + 4, so)
             var obj = _u32_at(at + 4 + so)
-            _IntP(unsafe_from_address=starts_at)[i] = 0
-            _IntP(unsafe_from_address=lengths_at)[i] = 0
+            _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = 0
+            _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = 0
             if length == 0 or addr < 0:
                 continue
             # the collection's slot: a binary search over the sorted addresses
@@ -1135,16 +1135,16 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
             var hi = m - 1
             while lo < hi:  # small-loop(a binary search over the collections)
                 var mid = (lo + hi) // 2
-                if _IntP(unsafe_from_address=unique_at)[mid] < addr:
+                if _IntP(unsafe_from_address=unique_at)[unsafe_offset=mid] < addr:
                     lo = mid + 1
                 else:
                     hi = mid
-            ref objects = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=index_at)[lo]
+            ref objects = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=index_at)[unsafe_offset=lo]
             if 2 * obj + 1 >= len(objects) or objects[2 * obj] < 0 or objects[2 * obj + 1] < length:
-                _IntP(unsafe_from_address=bad_at)[0] = i
+                _IntP(unsafe_from_address=bad_at)[unsafe_offset=0] = i
                 continue
-            _IntP(unsafe_from_address=starts_at)[i] = file_at + objects[2 * obj]
-            _IntP(unsafe_from_address=lengths_at)[i] = length
+            _IntP(unsafe_from_address=starts_at)[unsafe_offset=i] = file_at + objects[2 * obj]
+            _IntP(unsafe_from_address=lengths_at)[unsafe_offset=i] = length
 
     host_parallelize(place, tasks)
     _ = unique.unsafe_ptr()
@@ -1159,7 +1159,7 @@ def _vlen_places(f: H5File, src: Int, stride: Int, n: Int, mut starts: List[Int]
 def _u32_at(at: Int) -> Int:
     """A little-endian 32-bit word at memory address `at` (read bytewise: a compound member need not be aligned)."""
     var s = H5U8P(unsafe_from_address=at)
-    return Int(s[0]) | (Int(s[1]) << 8) | (Int(s[2]) << 16) | (Int(s[3]) << 24)
+    return Int(s[unsafe_offset=0]) | (Int(s[unsafe_offset=1]) << 8) | (Int(s[unsafe_offset=2]) << 16) | (Int(s[unsafe_offset=3]) << 24)
 
 
 @always_inline
@@ -1170,9 +1170,9 @@ def _addr_at(at: Int, so: Int) -> Int:
     var undefined = True
     var v = 0
     for k in range(so):  # small-loop(one address's bytes)
-        if s[k] != 255:
+        if s[unsafe_offset=k] != 255:
             undefined = False
-        v |= Int(s[k]) << (8 * k)
+        v |= Int(s[unsafe_offset=k]) << (8 * k)
     if undefined or v == 0:
         return -1
     return v

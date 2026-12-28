@@ -127,20 +127,20 @@ def _fv(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, tmp: PF)
 def _axpy(dst: PF, x: PF, t: Float32, p: PF, n: Int):
     """dst = x + t p."""
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = _nd_add(x[j], _nd_mul(t, p[j]))
+        dst[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(t, p[unsafe_offset=j]))
 
 
 @always_inline
 def _copy(dst: PF, src: PF, n: Int):
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = src[j]
+        dst[unsafe_offset=j] = src[unsafe_offset=j]
 
 
 @always_inline
 def _sum_abs(v: PF, n: Int) -> Float32:
     var r = Float32(0)
     for j in range(n):  # small-loop(over the variables, ascending)
-        r = _nd_add(r, opt_abs(v[j]))
+        r = _nd_add(r, opt_abs(v[unsafe_offset=j]))
     return r
 
 
@@ -153,13 +153,13 @@ def _vecnorm(v: PF, n: Int, ord: Float32) -> Float32:
     if ord == Float32(1):
         return _sum_abs(v, n)
     if ord == -_nd_inf():
-        var lowest = opt_abs(v[0])
+        var lowest = opt_abs(v[unsafe_offset=0])
         for j in range(1, n):  # small-loop(over the variables)
-            lowest = opt_min(lowest, opt_abs(v[j]))
+            lowest = opt_min(lowest, opt_abs(v[unsafe_offset=j]))
         return lowest
     var acc = Float32(0)
     for j in range(n):  # small-loop(over the variables, ascending)
-        acc = _nd_add(acc, upow(opt_abs(v[j]), ord))
+        acc = _nd_add(acc, upow(opt_abs(v[unsafe_offset=j]), ord))
     return upow(acc, _nd_div(Float32(1), ord))
 
 
@@ -203,8 +203,8 @@ def _interpolate(a: Float32, fa: Float32, da: Float32, b: Float32, fb: Float32, 
 def _next_beta(g: PF, gt: PF, gg: Float32, n: Int, st: PF):
     """Polak-Ribiere at the trial point: g'g there into st[ST_GG], beta >= 0 into st[ST_BETA]."""
     var g1 = opt_dot(gt, gt, n)
-    st[ST_GG] = g1
-    st[ST_BETA] = opt_max(Float32(0), _nd_div(_nd_sub(g1, opt_dot(g, gt, n)), gg))
+    st[unsafe_offset=ST_GG] = g1
+    st[unsafe_offset=ST_BETA] = opt_max(Float32(0), _nd_div(_nd_sub(g1, opt_dot(g, gt, n)), gg))
 
 
 @always_inline
@@ -241,11 +241,11 @@ def opt_wolfe_kept[CG: Bool, KEPT: Bool](
     var zooms = 0
     var steps = 0
     var a = opt_min(first, amax)
-    st[ST_EVALS] = Float32(0)
+    st[unsafe_offset=ST_EVALS] = Float32(0)
     while True:  # small-loop(over the trials, at most WOLFE_BRACKETS + WOLFE_ZOOMS)
         _axpy(xt, x, a, p, n)
         var fa = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
-        st[ST_EVALS] = st[ST_EVALS] + Float32(1)
+        st[unsafe_offset=ST_EVALS] = st[unsafe_offset=ST_EVALS] + Float32(1)
         comptime if KEPT:
             kept_learn(B, n, last, xt, gt, qs, mw, fresh)
         var da = opt_dot(gt, p, n)
@@ -255,13 +255,13 @@ def opt_wolfe_kept[CG: Bool, KEPT: Bool](
             comptime if CG:
                 if good:
                     _next_beta(g, gt, gg, n, st)
-                    var next = _nd_sub(_nd_mul(st[ST_BETA], da), st[ST_GG])
-                    if not (next <= _nd_mul(-CG_DESCENT, st[ST_GG])):
+                    var next = _nd_sub(_nd_mul(st[unsafe_offset=ST_BETA], da), st[unsafe_offset=ST_GG])
+                    if not (next <= _nd_mul(-CG_DESCENT, st[unsafe_offset=ST_GG])):
                         good = _vecnorm(gt, n, ord) <= gtol
             if good:
-                st[ST_STEP] = a
-                st[ST_F] = fa
-                st[ST_SLOPE] = da
+                st[unsafe_offset=ST_STEP] = a
+                st[unsafe_offset=ST_F] = fa
+                st[unsafe_offset=ST_SLOPE] = da
                 return True
         if zooming:
             if not decreased or fa >= f_lo:
@@ -300,9 +300,9 @@ def opt_wolfe_kept[CG: Bool, KEPT: Bool](
                     # f still falls after every doubling: the longest step is taken, as scipy's bracketing does
                     comptime if CG:
                         _next_beta(g, gt, gg, n, st)
-                    st[ST_STEP] = a
-                    st[ST_F] = fa
-                    st[ST_SLOPE] = da
+                    st[unsafe_offset=ST_STEP] = a
+                    st[unsafe_offset=ST_F] = fa
+                    st[unsafe_offset=ST_SLOPE] = da
                     return True
                 a_lo = a
                 f_lo = fa
@@ -318,19 +318,19 @@ def opt_wolfe_kept[CG: Bool, KEPT: Bool](
 
 @always_inline
 def _finish(info: PF, status: Int, it: Int, nfev: Int, njev: Int, f: Float32):
-    info[XI_STATUS] = Float32(status)
-    info[XI_ITER] = Float32(it)
-    info[XI_NFEV] = Float32(nfev)
-    info[XI_NJEV] = Float32(njev)
-    info[XI_FUN] = f
+    info[unsafe_offset=XI_STATUS] = Float32(status)
+    info[unsafe_offset=XI_ITER] = Float32(it)
+    info[unsafe_offset=XI_NFEV] = Float32(nfev)
+    info[unsafe_offset=XI_NJEV] = Float32(njev)
+    info[unsafe_offset=XI_FUN] = f
     for k in range(XI_NHEV, XI_LEN):  # small-loop(the trust-region methods' words: written by them after this call)
-        info[k] = Float32(0)
+        info[unsafe_offset=k] = Float32(0)
 
 
 @always_inline
 def _has_nan(x: PF, n: Int) -> Bool:
     for j in range(n):  # small-loop(over the variables)
-        if opt_is_nan(x[j]):
+        if opt_is_nan(x[unsafe_offset=j]):
             return True
     return False
 
@@ -340,17 +340,17 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     """scipy's `_minimize_bfgs` from x (in place); the gradient at the result in jac, the inverse Hessian in H, which
     holds hess_inv0 when `started`."""
     var p = ws
-    var xt = ws + n
-    var gt = ws + 2 * n
-    var s = ws + 3 * n
-    var y = ws + 4 * n
-    var hy = ws + 5 * n
-    var st = ws + _VECTORS * n
-    var tmp = st + ST_LEN
+    var xt = ws.unsafe_offset(n)
+    var gt = ws.unsafe_offset(2 * n)
+    var s = ws.unsafe_offset(3 * n)
+    var y = ws.unsafe_offset(4 * n)
+    var hy = ws.unsafe_offset(5 * n)
+    var st = ws.unsafe_offset(_VECTORS * n)
+    var tmp = st.unsafe_offset(ST_LEN)
     var g = jac
-    var gtol = pf[XF_GTOL]
-    var ord = pf[XF_NORM]
-    var xrtol = pf[XF_XRTOL]
+    var gtol = pf[unsafe_offset=XF_GTOL]
+    var ord = pf[unsafe_offset=XF_NORM]
+    var xrtol = pf[unsafe_offset=XF_XRTOL]
     if not started:
         _set_identity(H, n)
     var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
@@ -365,25 +365,25 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     var status = MM_SUCCESS
     while gnorm > gtol and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
         for i in range(n):  # small-loop(over the rows of H)
-            p[i] = -opt_dot(H + i * n, g, n)
+            p[unsafe_offset=i] = -opt_dot(H.unsafe_offset(i * n), g, n)
         var gd = opt_dot(g, p, n)
         if not (gd < Float32(0)) or not opt_wolfe[False](
-                kind, x, n, A, b, m, alpha, p, f, gd, _first_step(f, f_old, gd), WOLFE_AMAX, pf[XF_C1], pf[XF_C2], g,
+                kind, x, n, A, b, m, alpha, p, f, gd, _first_step(f, f_old, gd), WOLFE_AMAX, pf[unsafe_offset=XF_C1], pf[unsafe_offset=XF_C2], g,
                 Float32(0), gtol, ord, xt, gt, tmp, st):
             if gd < Float32(0):
-                nfev += Int(st[ST_EVALS])
+                nfev += Int(st[unsafe_offset=ST_EVALS])
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
                 status = MM_PRECISION
             break
-        nfev += Int(st[ST_EVALS])
-        var t = st[ST_STEP]
+        nfev += Int(st[unsafe_offset=ST_EVALS])
+        var t = st[unsafe_offset=ST_STEP]
         for j in range(n):  # small-loop(over the variables)
-            s[j] = _nd_sub(xt[j], x[j])
-            y[j] = _nd_sub(gt[j], g[j])
+            s[unsafe_offset=j] = _nd_sub(xt[unsafe_offset=j], x[unsafe_offset=j])
+            y[unsafe_offset=j] = _nd_sub(gt[unsafe_offset=j], g[unsafe_offset=j])
         _copy(x, xt, n)
         _copy(g, gt, n)
         f_old = f
-        f = st[ST_F]
+        f = st[unsafe_offset=ST_F]
         it += 1
         gnorm = _vecnorm(g, n, ord)
         steepest = opt_max(steepest, gnorm)
@@ -418,13 +418,13 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
             info: PF):
     """scipy's `_minimize_cg` from x (in place); the gradient at the result in jac."""
     var p = ws
-    var xt = ws + n
-    var gt = ws + 2 * n
-    var st = ws + _VECTORS * n
-    var tmp = st + ST_LEN
+    var xt = ws.unsafe_offset(n)
+    var gt = ws.unsafe_offset(2 * n)
+    var st = ws.unsafe_offset(_VECTORS * n)
+    var tmp = st.unsafe_offset(ST_LEN)
     var g = jac
-    var gtol = pf[XF_GTOL]
-    var ord = pf[XF_NORM]
+    var gtol = pf[unsafe_offset=XF_GTOL]
+    var ord = pf[unsafe_offset=XF_NORM]
     var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     var nfev = 1
     var gg = opt_dot(g, g, n)
@@ -432,7 +432,7 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
     var gnorm = _vecnorm(g, n, ord)
     var steepest = gnorm
     for j in range(n):  # small-loop(over the variables)
-        p[j] = -g[j]
+        p[unsafe_offset=j] = -g[unsafe_offset=j]
     var lowest = f
     var least = gnorm
     var stalls = 0
@@ -441,22 +441,22 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
     while gnorm > gtol and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
         var gd = opt_dot(g, p, n)
         if not (gd < Float32(0)) or not opt_wolfe[True](
-                kind, x, n, A, b, m, alpha, p, f, gd, _first_step(f, f_old, gd), WOLFE_AMAX, pf[XF_C1], pf[XF_C2], g,
+                kind, x, n, A, b, m, alpha, p, f, gd, _first_step(f, f_old, gd), WOLFE_AMAX, pf[unsafe_offset=XF_C1], pf[unsafe_offset=XF_C2], g,
                 gg, gtol, ord, xt, gt, tmp, st):
             if gd < Float32(0):
-                nfev += Int(st[ST_EVALS])
+                nfev += Int(st[unsafe_offset=ST_EVALS])
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
                 status = MM_PRECISION
             break
-        nfev += Int(st[ST_EVALS])
-        var beta = st[ST_BETA]  # the search formed it, and g'g, at the point it took
+        nfev += Int(st[unsafe_offset=ST_EVALS])
+        var beta = st[unsafe_offset=ST_BETA]  # the search formed it, and g'g, at the point it took
         for j in range(n):  # small-loop(over the variables)
-            p[j] = _nd_sub(_nd_mul(beta, p[j]), gt[j])
+            p[unsafe_offset=j] = _nd_sub(_nd_mul(beta, p[unsafe_offset=j]), gt[unsafe_offset=j])
         _copy(x, xt, n)
         _copy(g, gt, n)
-        gg = st[ST_GG]
+        gg = st[unsafe_offset=ST_GG]
         f_old = f
-        f = st[ST_F]
+        f = st[unsafe_offset=ST_F]
         gnorm = _vecnorm(g, n, ord)
         steepest = opt_max(steepest, gnorm)
         it += 1
@@ -480,9 +480,9 @@ def _scaled_point(dst: PF, x: PF, h: Float32, sc: PF, v: PF, lo: PF, hi: PF, n: 
     """dst = x + h S v; True when it is outside the box."""
     var outside = False
     for j in range(n):  # small-loop(over the variables)
-        var t = _nd_add(x[j], _nd_mul(h, _nd_mul(sc[j], v[j])))
-        dst[j] = t
-        outside = outside or t < lo[j] or t > hi[j]
+        var t = _nd_add(x[unsafe_offset=j], _nd_mul(h, _nd_mul(sc[unsafe_offset=j], v[unsafe_offset=j])))
+        dst[unsafe_offset=j] = t
+        outside = outside or t < lo[unsafe_offset=j] or t > hi[unsafe_offset=j]
     return outside
 
 
@@ -499,9 +499,9 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
     var mag = _sum_abs(gz, n)
     var stop = _nd_mul(opt_min(Float32(0.5), opt_sqrt(mag)), mag)
     for j in range(n):  # small-loop(over the variables)
-        p[j] = Float32(0)
-        ri[j] = gz[j]
-        ps[j] = -gz[j]
+        p[unsafe_offset=j] = Float32(0)
+        ri[unsafe_offset=j] = gz[unsafe_offset=j]
+        ps[unsafe_offset=j] = -gz[unsafe_offset=j]
     var d0 = opt_dot(ri, ri, n)
     var reach = _nd_mul(rel, _nd_add(Float32(1), size))
     var evals = 0
@@ -518,7 +518,7 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
         elif HOW == HOW_DIFFERENCE:  # the caller's scheme (gt is xt + n: `difference_product`'s spare words)
             # 'cs' reads the gradient's words at x: the evaluation that found x, the start's or the search's last trial, left
             # them in `tmp`, and its products write only the words after them; a difference writes over those alone
-            hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, tmp, g, ps, ap, tmp + max(m, 1), xt)
+            hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, tmp, g, ps, ap, tmp.unsafe_offset(max(m, 1)), xt)
             evals += difference_gradients(scheme)
         else:
             var h = absolute if absolute > Float32(0) else _nd_div(reach, pn)
@@ -533,10 +533,10 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
             _ = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
             evals += 1
             for j in range(n):  # small-loop(over the variables)
-                var v = _nd_div(_nd_sub(gt[j], g[j]), h)
+                var v = _nd_div(_nd_sub(gt[unsafe_offset=j], g[unsafe_offset=j]), h)
                 comptime if TNC:
-                    v = _nd_mul(_nd_mul(fs, sc[j]), v) if free[j] != Float32(0) else Float32(0)
-                ap[j] = v
+                    v = _nd_mul(_nd_mul(fs, sc[unsafe_offset=j]), v) if free[unsafe_offset=j] != Float32(0) else Float32(0)
+                ap[unsafe_offset=j] = v
         var curv = opt_dot(ps, ap, n)
         var none = _nd_mul(_nd_mul(CURV_EPS, pn), opt_sqrt(opt_dot(ap, ap, n)))
         if not (curv > none):
@@ -544,7 +544,7 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
             if curv < -none and k == 0:
                 var t = _nd_div(d0, -curv)
                 for j in range(n):  # small-loop(over the variables): scipy's steepest descent fallback
-                    p[j] = _nd_mul(-t, gz[j])
+                    p[unsafe_offset=j] = _nd_mul(-t, gz[unsafe_offset=j])
             break
         var a = _nd_div(d0, curv)
         _axpy(p, p, a, ps, n)
@@ -552,15 +552,15 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
         var d1 = opt_dot(ri, ri, n)
         var beta = _nd_div(d1, d0)
         for j in range(n):  # small-loop(over the variables)
-            ps[j] = _nd_sub(_nd_mul(beta, ps[j]), ri[j])
+            ps[unsafe_offset=j] = _nd_sub(_nd_mul(beta, ps[unsafe_offset=j]), ri[unsafe_offset=j])
         d0 = d1
     if not done:
         done = _sum_abs(ri, n) <= stop
-    st[ST_EVALS] = Float32(evals)
-    st[ST_F] = Float32(made)
+    st[unsafe_offset=ST_EVALS] = Float32(evals)
+    st[unsafe_offset=ST_F] = Float32(made)
     if not (opt_dot(gz, p, n) < Float32(0)):  # N6
         for j in range(n):  # small-loop(over the variables)
-            p[j] = -gz[j]
+            p[unsafe_offset=j] = -gz[unsafe_offset=j]
     return done
 
 
@@ -587,18 +587,18 @@ def _newton_search[KEPT: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, a
             var ft = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
             calls += 1
             comptime if KEPT:
-                kept_learn(B, n, last, xt, gt, qs, last + 2 * n, fresh)
+                kept_learn(B, n, last, xt, gt, qs, last.unsafe_offset(2 * n), fresh)
             var said = search.take[True](ft, opt_dot(gt, p, n), noise)
             if said == DC_FOUND:
-                st[ST_F] = ft
-                st[ST_EVALS] = Float32(calls)
+                st[unsafe_offset=ST_F] = ft
+                st[unsafe_offset=ST_EVALS] = Float32(calls)
                 return True
             if said == DC_FAILED:
                 break
     var ok = opt_wolfe_kept[False, KEPT](kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX, c1, c2, g, Float32(0),
                                          Float32(0), _nd_inf(), xt, gt, tmp, st, WOLFE_BRACKETS, B, last, qs,
-                                         last + 2 * n, fresh)
-    st[ST_EVALS] = _nd_add(st[ST_EVALS], Float32(calls))
+                                         last.unsafe_offset(2 * n), fresh)
+    st[unsafe_offset=ST_EVALS] = _nd_add(st[unsafe_offset=ST_EVALS], Float32(calls))
     return ok
 
 
@@ -610,19 +610,19 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
     there anyway); the gradient at the result in jac. info[XI_NHEV]: scipy's hcalls, the products of a difference, an
     iteration of a kept matrix, else 0."""
     var p = ws
-    var xt = ws + n
-    var gt = ws + 2 * n
-    var ri = ws + 3 * n
-    var ps = ws + 4 * n
-    var ap = ws + 5 * n
-    var st = ws + _VECTORS * n
-    var tmp = st + ST_LEN
+    var xt = ws.unsafe_offset(n)
+    var gt = ws.unsafe_offset(2 * n)
+    var ri = ws.unsafe_offset(3 * n)
+    var ps = ws.unsafe_offset(4 * n)
+    var ap = ws.unsafe_offset(5 * n)
+    var st = ws.unsafe_offset(_VECTORS * n)
+    var tmp = st.unsafe_offset(ST_LEN)
     var B = tmp             # HOW_KEPT: the matrix, which its products read in the place of the objective's words
-    var last = ws + 6 * n   # HOW_KEPT: the point evaluated last, its gradient, and a product (TNC's vectors)
+    var last = ws.unsafe_offset(6 * n)   # HOW_KEPT: the point evaluated last, its gradient, and a product (TNC's vectors)
     var fresh = True        # HOW_KEPT: no update yet
     var nhev = 0
     comptime if HOW == HOW_KEPT:
-        B = ws + opt_line_scratch(n, m)
+        B = ws.unsafe_offset(opt_line_scratch(n, m))
         kept_unit(B, n, Float32(1))
     var g = jac
     var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
@@ -631,7 +631,7 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
     var nfev = 1
     var njev = 1
     var f_old = f
-    var xtol = _nd_mul(Float32(n), pf[XF_XTOL])
+    var xtol = _nd_mul(Float32(n), pf[unsafe_offset=XF_XTOL])
     var update = _nd_inf()
     var gnorm = opt_norm_inf(g, n)
     var steepest = gnorm
@@ -652,11 +652,11 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
                 nhev += 1
             break
         var solved = _newton_direction[False, HOW](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
-                                                   opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[XF_EPS], Float32(1), 20 * n,
+                                                   opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[unsafe_offset=XF_EPS], Float32(1), 20 * n,
                                                    p, ri, ps, ap, xt, gt, B, st, scheme)
-        njev += Int(st[ST_EVALS])
+        njev += Int(st[unsafe_offset=ST_EVALS])
         comptime if HOW == HOW_DIFFERENCE:
-            nhev += Int(st[ST_F])
+            nhev += Int(st[unsafe_offset=ST_F])
         elif HOW == HOW_KEPT:
             nhev += 1
         if not solved:
@@ -665,23 +665,23 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
         var gd = opt_dot(g, p, n)
         var first = _first_step(f, f_old, gd) if it > 0 else Float32(1)
         var ok = gd < Float32(0) and _newton_search[HOW == HOW_KEPT](
-            kind, x, n, A, b, m, alpha, p, f, gd, first, pf[XF_C1], pf[XF_C2], g, xt, gt, tmp, st, B, last, qs, fresh)
+            kind, x, n, A, b, m, alpha, p, f, gd, first, pf[unsafe_offset=XF_C1], pf[unsafe_offset=XF_C2], g, xt, gt, tmp, st, B, last, qs, fresh)
         if gd < Float32(0):
-            nfev += Int(st[ST_EVALS])
-            njev += Int(st[ST_EVALS])
+            nfev += Int(st[unsafe_offset=ST_EVALS])
+            njev += Int(st[unsafe_offset=ST_EVALS])
         if not ok:
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
                 status = MM_PRECISION
             break
         update = Float32(0)
         for j in range(n):  # small-loop(over the variables)
-            update = _nd_add(update, opt_abs(_nd_sub(xt[j], x[j])))
+            update = _nd_add(update, opt_abs(_nd_sub(xt[unsafe_offset=j], x[unsafe_offset=j])))
         _copy(x, xt, n)
         _copy(g, gt, n)
         gnorm = opt_norm_inf(g, n)
         steepest = opt_max(steepest, gnorm)
         f_old = f
-        f = st[ST_F]
+        f = st[unsafe_offset=ST_F]
         it += 1
         stalls = stalls + 1 if (f >= lowest and gnorm >= least) else 0
         lowest = opt_min(lowest, f)
@@ -693,7 +693,7 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
     if status == MM_SUCCESS and (opt_is_nan(f) or opt_is_nan(update)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)
-    info[XI_NHEV] = Float32(nhev)
+    info[unsafe_offset=XI_NHEV] = Float32(nhev)
 
 
 @always_inline
@@ -711,8 +711,8 @@ def _scaled_direction(x: PF, p: PF, sc: PF, px: PF, lo: PF, hi: PF, stepmx: Floa
     """px = S p, and the largest step along it: scipy's stepmx over |p|_2, or the nearest bound."""
     var most = _nd_div(stepmx, opt_sqrt(opt_dot(p, p, n)))
     for j in range(n):  # small-loop(over the variables)
-        px[j] = _nd_mul(sc[j], p[j])
-        most = opt_min(most, _room(x[j], px[j], lo[j], hi[j]))
+        px[unsafe_offset=j] = _nd_mul(sc[unsafe_offset=j], p[unsafe_offset=j])
+        most = opt_min(most, _room(x[unsafe_offset=j], px[unsafe_offset=j], lo[unsafe_offset=j], hi[unsafe_offset=j]))
     return most
 
 
@@ -727,65 +727,65 @@ def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, max
     """The truncated Newton method with bounds from x (in place; module note); the gradient at the result in jac. The
     status is scipy's return code (TNC_*). `scaled`: the block holds scale and offset after the bounds (MW_SCALED)."""
     var p = ws
-    var xt = ws + n
-    var gt = ws + 2 * n
-    var ri = ws + 3 * n
-    var ps = ws + 4 * n
-    var ap = ws + 5 * n
-    var gz = ws + 6 * n
-    var sc = ws + 7 * n
-    var free = ws + 8 * n
-    var lo = ws + 9 * n
-    var hi = ws + 10 * n
-    var off = ws + 11 * n
-    var st = ws + _VECTORS * n
-    var tmp = st + ST_LEN
+    var xt = ws.unsafe_offset(n)
+    var gt = ws.unsafe_offset(2 * n)
+    var ri = ws.unsafe_offset(3 * n)
+    var ps = ws.unsafe_offset(4 * n)
+    var ap = ws.unsafe_offset(5 * n)
+    var gz = ws.unsafe_offset(6 * n)
+    var sc = ws.unsafe_offset(7 * n)
+    var free = ws.unsafe_offset(8 * n)
+    var lo = ws.unsafe_offset(9 * n)
+    var hi = ws.unsafe_offset(10 * n)
+    var off = ws.unsafe_offset(11 * n)
+    var st = ws.unsafe_offset(_VECTORS * n)
+    var tmp = st.unsafe_offset(ST_LEN)
     var g = jac
     var inf = _nd_inf()
     if bounded or scaled:
         opt_min_bounds(Cb, 0, n, lo, hi)
     else:
         for j in range(n):  # small-loop(over the variables, once per problem)
-            lo[j] = -inf
-            hi[j] = inf
+            lo[unsafe_offset=j] = -inf
+            hi[unsafe_offset=j] = inf
     for j in range(n):  # small-loop(over the variables, once per problem): x0 into the box, scipy's default scale
-        x[j] = opt_clamp(x[j], lo[j], hi[j])
-        var width = _nd_sub(hi[j], lo[j])
+        x[unsafe_offset=j] = opt_clamp(x[unsafe_offset=j], lo[unsafe_offset=j], hi[unsafe_offset=j])
+        var width = _nd_sub(hi[unsafe_offset=j], lo[unsafe_offset=j])
         var between = width < inf and width > Float32(0)
-        sc[j] = width if between else _nd_add(Float32(1), opt_abs(x[j]))
-        off[j] = _nd_mul(Float32(0.5), _nd_add(lo[j], hi[j])) if between else x[j]
+        sc[unsafe_offset=j] = width if between else _nd_add(Float32(1), opt_abs(x[unsafe_offset=j]))
+        off[unsafe_offset=j] = _nd_mul(Float32(0.5), _nd_add(lo[unsafe_offset=j], hi[unsafe_offset=j])) if between else x[unsafe_offset=j]
         if scaled:
-            var s = Cb[2 * n + j]
-            var o = Cb[3 * n + j]
+            var s = Cb[unsafe_offset=2 * n + j]
+            var o = Cb[unsafe_offset=3 * n + j]
             if not opt_is_nan(s):
-                sc[j] = opt_abs(s)
+                sc[unsafe_offset=j] = opt_abs(s)
                 if s == Float32(0):  # scipy: a zero scale holds the variable
-                    lo[j] = x[j]
-                    hi[j] = x[j]
-                    sc[j] = Float32(1)
+                    lo[unsafe_offset=j] = x[unsafe_offset=j]
+                    hi[unsafe_offset=j] = x[unsafe_offset=j]
+                    sc[unsafe_offset=j] = Float32(1)
             if not opt_is_nan(o):
-                off[j] = o
+                off[unsafe_offset=j] = o
     var fs = Float32(1)  # N9
-    var wide = pf[XF_RESCALE]
+    var wide = pf[unsafe_offset=XF_RESCALE]
     var narrow = _nd_div(Float32(1), wide)
     var cap = maxcg_in if maxcg_in >= 0 else max(1, min(50, n // 2))
-    var gtol = pf[XF_GTOL]
+    var gtol = pf[unsafe_offset=XF_GTOL]
     var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     var nfev = 1
     var it = 0
     var status = TNC_LOCAL
     while True:  # small-loop(over the iterations: every one evaluates the objective, at most maxfun times)
         for j in range(n):  # small-loop(over the variables): held at a bound the gradient pushes into, or free
-            var held = lo[j] == hi[j] or (x[j] <= lo[j] and g[j] > Float32(0)) or (x[j] >= hi[j] and g[j] < Float32(0))
-            free[j] = Float32(0) if held else Float32(1)
-            gz[j] = Float32(0) if held else _nd_mul(_nd_mul(fs, sc[j]), g[j])
+            var held = lo[unsafe_offset=j] == hi[unsafe_offset=j] or (x[unsafe_offset=j] <= lo[unsafe_offset=j] and g[unsafe_offset=j] > Float32(0)) or (x[unsafe_offset=j] >= hi[unsafe_offset=j] and g[unsafe_offset=j] < Float32(0))
+            free[unsafe_offset=j] = Float32(0) if held else Float32(1)
+            gz[unsafe_offset=j] = Float32(0) if held else _nd_mul(_nd_mul(fs, sc[unsafe_offset=j]), g[unsafe_offset=j])
         var pg = opt_sqrt(opt_dot(gz, gz, n))
         if pg > Float32(0) and pg < inf and (pg > wide or pg < narrow):  # N9
             var by = _power_of_two(opt_clamp(_nd_div(Float32(1), pg), Float32(1.0e-30), Float32(1.0e30)))
             fs = _nd_mul(fs, by)
             pg = _nd_mul(pg, by)
             for j in range(n):  # small-loop(over the variables)
-                gz[j] = _nd_mul(by, gz[j])
+                gz[unsafe_offset=j] = _nd_mul(by, gz[unsafe_offset=j])
         if pg <= _nd_mul(gtol, fs):
             status = TNC_LOCAL
             break
@@ -794,47 +794,47 @@ def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, max
             break
         var size = Float32(0)  # of the scaled variables (x - offset) / scale: scipy's xnorm
         for j in range(n):  # small-loop(over the variables)
-            var u = _nd_div(_nd_sub(x[j], off[j]), sc[j])
+            var u = _nd_div(_nd_sub(x[unsafe_offset=j], off[unsafe_offset=j]), sc[unsafe_offset=j])
             size = _nd_add(size, _nd_mul(u, u))
-        _ = _newton_direction[True](kind, x, n, A, b, m, alpha, g, gz, sc, free, lo, hi, opt_sqrt(size), pf[XF_EPS],
+        _ = _newton_direction[True](kind, x, n, A, b, m, alpha, g, gz, sc, free, lo, hi, opt_sqrt(size), pf[unsafe_offset=XF_EPS],
                                     Float32(0), fs, min(cap, maxfun - nfev), p, ri, ps, ap, xt, gt, tmp, st)
-        nfev += Int(st[ST_EVALS])
-        var most = _scaled_direction(x, p, sc, ap, lo, hi, pf[XF_STEPMX], n)
+        nfev += Int(st[unsafe_offset=ST_EVALS])
+        var most = _scaled_direction(x, p, sc, ap, lo, hi, pf[unsafe_offset=XF_STEPMX], n)
         if not (most > Float32(0)):
             # a free variable at its bound whose Newton step leaves the box: the steepest descent step does not
             for j in range(n):  # small-loop(over the variables)
-                p[j] = -gz[j]
-            most = _scaled_direction(x, p, sc, ap, lo, hi, pf[XF_STEPMX], n)
+                p[unsafe_offset=j] = -gz[unsafe_offset=j]
+            most = _scaled_direction(x, p, sc, ap, lo, hi, pf[unsafe_offset=XF_STEPMX], n)
             if not (most > Float32(0)):
                 status = TNC_NO_PROGRESS
                 break
         var gd = _nd_div(opt_dot(gz, p, n), fs)  # the slope of f itself
         # scipy's `initialStep`: the step to the estimate of the minimum value, at most 1
         var first = Float32(1)
-        var fall = opt_abs(_nd_sub(f, pf[XF_FMIN]))
+        var fall = opt_abs(_nd_sub(f, pf[unsafe_offset=XF_FMIN]))
         if _nd_mul(Float32(2), fall) <= -gd and fall >= WOLFE_NOISE:
             first = _nd_div(_nd_mul(Float32(-2), fall), gd)
-        var ok = gd < Float32(0) and opt_wolfe[False](kind, x, n, A, b, m, alpha, ap, f, gd, first, most, pf[XF_C1],
-                                                      pf[XF_C2], g, Float32(0), Float32(0), inf, xt, gt, tmp, st)
+        var ok = gd < Float32(0) and opt_wolfe[False](kind, x, n, A, b, m, alpha, ap, f, gd, first, most, pf[unsafe_offset=XF_C1],
+                                                      pf[unsafe_offset=XF_C2], g, Float32(0), Float32(0), inf, xt, gt, tmp, st)
         if gd < Float32(0):
-            nfev += Int(st[ST_EVALS])
+            nfev += Int(st[unsafe_offset=ST_EVALS])
         if not ok:
             status = TNC_MAXFUN if nfev >= maxfun else TNC_SEARCH
             break
-        var t = st[ST_STEP]
+        var t = st[unsafe_offset=ST_STEP]
         for j in range(n):  # small-loop(over the variables): the ones whose room was the step stop at their bound
-            var v = opt_clamp(xt[j], lo[j], hi[j])
-            if t >= most and _room(x[j], ap[j], lo[j], hi[j]) == most:
-                v = hi[j] if ap[j] > Float32(0) else lo[j]
-            x[j] = v
+            var v = opt_clamp(xt[unsafe_offset=j], lo[unsafe_offset=j], hi[unsafe_offset=j])
+            if t >= most and _room(x[unsafe_offset=j], ap[unsafe_offset=j], lo[unsafe_offset=j], hi[unsafe_offset=j]) == most:
+                v = hi[unsafe_offset=j] if ap[unsafe_offset=j] > Float32(0) else lo[unsafe_offset=j]
+            x[unsafe_offset=j] = v
         _copy(g, gt, n)
-        var fallen = _nd_sub(f, st[ST_F])  # N8: a rise inside the noise is no fall
-        f = st[ST_F]
+        var fallen = _nd_sub(f, st[unsafe_offset=ST_F])  # N8: a rise inside the noise is no fall
+        f = st[unsafe_offset=ST_F]
         it += 1
-        if fallen <= pf[XF_FTOL]:
+        if fallen <= pf[unsafe_offset=XF_FTOL]:
             status = TNC_F
             break
-        if _nd_mul(t, opt_sqrt(opt_dot(p, p, n))) <= pf[XF_XTOL]:
+        if _nd_mul(t, opt_sqrt(opt_dot(p, p, n))) <= pf[unsafe_offset=XF_XTOL]:
             status = TNC_X
             break
     _finish(info, status, it, nfev, nfev, f)
@@ -864,12 +864,12 @@ struct _LineFn(Copyable, Movable, OptScalarFn):
 
     @always_inline
     def at(self, t: Float32) -> Float32:
-        if Int(self.st[ST_COUNT]) >= self.maxfev:
-            self.st[ST_OVER] = Float32(1)
+        if Int(self.st[unsafe_offset=ST_COUNT]) >= self.maxfev:
+            self.st[unsafe_offset=ST_OVER] = Float32(1)
             return _nd_nan()
-        self.st[ST_COUNT] = self.st[ST_COUNT] + Float32(1)
+        self.st[unsafe_offset=ST_COUNT] = self.st[unsafe_offset=ST_COUNT] + Float32(1)
         for j in range(self.n):  # small-loop(over the variables)
-            self.xt[j] = _nd_add(self.x[j], _nd_mul(t, self.xi[j]))
+            self.xt[unsafe_offset=j] = _nd_add(self.x[unsafe_offset=j], _nd_mul(t, self.xi[unsafe_offset=j]))
         return _fv(self.kind, self.xt.unsafe_origin_cast[MutAnyOrigin](), self.n,
                    self.A.unsafe_origin_cast[MutAnyOrigin](), self.b.unsafe_origin_cast[MutAnyOrigin](), self.m,
                    self.alpha, self.tmp.unsafe_origin_cast[MutAnyOrigin]())
@@ -897,18 +897,18 @@ def _line_room(x: PF, xi: PF, lo: PF, hi: PF, n: Int, span: PF):
     var least = -_nd_inf()
     var most = _nd_inf()
     for j in range(n):  # small-loop(over the variables)
-        var d = xi[j]
+        var d = xi[unsafe_offset=j]
         if d == Float32(0):
             continue
-        var to_lo = _nd_div(_nd_sub(lo[j], x[j]), d)
-        var to_hi = _nd_div(_nd_sub(hi[j], x[j]), d)
+        var to_lo = _nd_div(_nd_sub(lo[unsafe_offset=j], x[unsafe_offset=j]), d)
+        var to_hi = _nd_div(_nd_sub(hi[unsafe_offset=j], x[unsafe_offset=j]), d)
         least = opt_max(least, to_lo if d > Float32(0) else to_hi)
         most = opt_min(most, to_hi if d > Float32(0) else to_lo)
     if most < least:
         least = Float32(0)
         most = Float32(0)
-    span[0] = least
-    span[1] = most
+    span[unsafe_offset=0] = least
+    span[unsafe_offset=1] = most
 
 
 def _powell_line(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, xi: PF, bounded: Bool, lo: PF, hi: PF,
@@ -922,31 +922,31 @@ def _powell_line(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
                        xi.unsafe_origin_cast[MutUntrackedOrigin](), xt.unsafe_origin_cast[MutUntrackedOrigin](),
                        tmp.unsafe_origin_cast[MutUntrackedOrigin](), st.unsafe_origin_cast[MutUntrackedOrigin](),
                        maxfev)
-    var r = st + ST_SR
+    var r = st.unsafe_offset(ST_SR)
     var least = -_nd_inf()
     var most = _nd_inf()
     if bounded:
         _line_room(x, xi, lo, hi, n, r)
-        least = r[0]
-        most = r[1]
+        least = r[unsafe_offset=0]
+        most = r[unsafe_offset=1]
     var t = Float32(0)
     if least == -_nd_inf() and most == _nd_inf():
         opt_scalar_min[_LineFn, False](line, 2, Float32(0), Float32(1), Float32(0), _nd_mul(Float32(100), xtol),
                                        LINE_MAXITER, r)
-        t = r[SR_X]
+        t = r[unsafe_offset=SR_X]
     elif least == -_nd_inf() or most == _nd_inf():
         var folded = _TanLineFn(line^)
         opt_scalar_bounded(folded, as_atan(least), as_atan(most), xtol, LINE_MAXITER, r)
-        t = _tan(r[SR_X])
+        t = _tan(r[unsafe_offset=SR_X])
     else:
         opt_scalar_bounded(line, least, most, xtol, LINE_MAXITER, r)
-        t = r[SR_X]
-    if st[ST_OVER] != Float32(0):
+        t = r[unsafe_offset=SR_X]
+    if st[unsafe_offset=ST_OVER] != Float32(0):
         return f
     for j in range(n):  # small-loop(over the variables)
-        xi[j] = _nd_mul(t, xi[j])
-        x[j] = _nd_add(x[j], xi[j])
-    return r[SR_F]
+        xi[unsafe_offset=j] = _nd_mul(t, xi[unsafe_offset=j])
+        x[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], xi[unsafe_offset=j])
+    return r[unsafe_offset=SR_F]
 
 
 def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, maxfev: Int, pf: PF,
@@ -954,55 +954,55 @@ def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, 
     """scipy's `_minimize_powell` from x (in place); the directions in D (rows), which holds direc when `started`;
     jac is zero (no gradient is formed)."""
     var xi = ws
-    var xt = ws + n
-    var x1 = ws + 2 * n
-    var x2 = ws + 3 * n
-    var lo = ws + 4 * n
-    var hi = ws + 5 * n
-    var st = ws + _VECTORS * n
-    var tmp = st + ST_LEN
-    var xtol = pf[XF_XTOL]
+    var xt = ws.unsafe_offset(n)
+    var x1 = ws.unsafe_offset(2 * n)
+    var x2 = ws.unsafe_offset(3 * n)
+    var lo = ws.unsafe_offset(4 * n)
+    var hi = ws.unsafe_offset(5 * n)
+    var st = ws.unsafe_offset(_VECTORS * n)
+    var tmp = st.unsafe_offset(ST_LEN)
+    var xtol = pf[unsafe_offset=XF_XTOL]
     if bounded:
         opt_min_bounds(Cb, 0, n, lo, hi)
     if not started:
         _set_identity(D, n)
     _copy(x1, x, n)
     var f = _fv(kind, x, n, A, b, m, alpha, tmp)
-    st[ST_COUNT] = Float32(1)
-    st[ST_OVER] = Float32(0)
+    st[unsafe_offset=ST_COUNT] = Float32(1)
+    st[unsafe_offset=ST_OVER] = Float32(0)
     var it = 0
     while True:  # small-loop(over the iterations, at most maxiter: a setting)
         var fx = f
         var big = 0
         var delta = Float32(0)
         for i in range(n):  # small-loop(over the directions)
-            _copy(xi, D + i * n, n)
+            _copy(xi, D.unsafe_offset(i * n), n)
             var before = f
             f = _powell_line(kind, x, n, A, b, m, alpha, xi, bounded, lo, hi, xtol, maxfev, f, xt, tmp, st)
-            if st[ST_OVER] != Float32(0):
+            if st[unsafe_offset=ST_OVER] != Float32(0):
                 break
             if _nd_sub(before, f) > delta:
                 delta = _nd_sub(before, f)
                 big = i
-        if st[ST_OVER] != Float32(0):
+        if st[unsafe_offset=ST_OVER] != Float32(0):
             break
         it += 1
-        var bnd = _nd_add(_nd_mul(pf[XF_FTOL], _nd_add(opt_abs(fx), opt_abs(f))), Float32(1.0e-20))
-        if _nd_mul(Float32(2), _nd_sub(fx, f)) <= bnd or Int(st[ST_COUNT]) >= maxfev or it >= maxiter:
+        var bnd = _nd_add(_nd_mul(pf[unsafe_offset=XF_FTOL], _nd_add(opt_abs(fx), opt_abs(f))), Float32(1.0e-20))
+        if _nd_mul(Float32(2), _nd_sub(fx, f)) <= bnd or Int(st[unsafe_offset=ST_COUNT]) >= maxfev or it >= maxiter:
             break
         if opt_is_nan(fx) and opt_is_nan(f):
             break
         # the extrapolated point
         for j in range(n):  # small-loop(over the variables)
-            xi[j] = _nd_sub(x[j], x1[j])
+            xi[unsafe_offset=j] = _nd_sub(x[unsafe_offset=j], x1[unsafe_offset=j])
         _copy(x1, x, n)
         var reach = Float32(1)
         if bounded:
-            _line_room(x, xi, lo, hi, n, st + ST_SR)
-            reach = opt_min(st[ST_SR + 1], Float32(1))
+            _line_room(x, xi, lo, hi, n, st.unsafe_offset(ST_SR))
+            reach = opt_min(st[unsafe_offset=ST_SR + 1], Float32(1))
         _axpy(x2, x, reach, xi, n)
         var f2 = _fv(kind, x2, n, A, b, m, alpha, tmp)
-        st[ST_COUNT] = st[ST_COUNT] + Float32(1)
+        st[unsafe_offset=ST_COUNT] = st[unsafe_offset=ST_COUNT] + Float32(1)
         if fx > f2:
             var t = _nd_mul(Float32(2), _nd_sub(_nd_add(fx, f2), _nd_mul(Float32(2), f)))
             var a = _nd_sub(_nd_sub(fx, f), delta)
@@ -1011,25 +1011,25 @@ def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, 
             t = _nd_sub(t, _nd_mul(delta, _nd_mul(c, c)))
             if t < Float32(0):
                 f = _powell_line(kind, x, n, A, b, m, alpha, xi, bounded, lo, hi, xtol, maxfev, f, xt, tmp, st)
-                if st[ST_OVER] != Float32(0):
+                if st[unsafe_offset=ST_OVER] != Float32(0):
                     break
                 if opt_norm_inf(xi, n) != Float32(0):
-                    _copy(D + big * n, D + (n - 1) * n, n)
-                    _copy(D + (n - 1) * n, xi, n)
+                    _copy(D.unsafe_offset(big * n), D.unsafe_offset((n - 1) * n), n)
+                    _copy(D.unsafe_offset((n - 1) * n), xi, n)
     var status = MM_SUCCESS
     var outside = False
     if bounded:
         for j in range(n):  # small-loop(over the variables)
-            if x[j] < lo[j] or x[j] > hi[j]:
+            if x[unsafe_offset=j] < lo[unsafe_offset=j] or x[unsafe_offset=j] > hi[unsafe_offset=j]:
                 outside = True
     if outside:
         status = MM_OUTSIDE
-    elif Int(st[ST_COUNT]) >= maxfev:
+    elif Int(st[unsafe_offset=ST_COUNT]) >= maxfev:
         status = MM_MAXFEV
     elif it >= maxiter:
         status = MM_MAXITER
     elif opt_is_nan(f) or _has_nan(x, n):
         status = MM_NAN
     for j in range(n):  # small-loop(over the variables): no gradient is formed
-        jac[j] = Float32(0)
-    _finish(info, status, it, Int(st[ST_COUNT]), 0, f)
+        jac[unsafe_offset=j] = Float32(0)
+    _finish(info, status, it, Int(st[unsafe_offset=ST_COUNT]), 0, f)

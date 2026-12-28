@@ -133,7 +133,7 @@ def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
 
     def part(t: Int) {mut words, imm src, imm n, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
-            words[i] = dw(src[i].cast[DType.float64]())
+            words[i] = dw(src[unsafe_offset=i].cast[DType.float64]())
 
     host_parallelize(part, tasks, 2 * n)
     return words^
@@ -185,7 +185,7 @@ def samples_kernel[OP: Int, T: DType, WORDS: Int, SPLIT: Bool](a: DW, b: DW, c: 
                                                                dst: MutPointer[Scalar[T], MutAnyOrigin], total: Int64):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e < Int(total):
-        _store[OP, T, WORDS, SPLIT](e, a, b, c, q, dst, dst + Int(total))
+        _store[OP, T, WORDS, SPLIT](e, a, b, c, q, dst, dst.unsafe_offset(Int(total)))
 
 
 def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False](
@@ -289,7 +289,7 @@ def blocks_kernel[WHAT: Int, WIDE: Bool](a: DW, b: DW, c: DW, q: SIntPtr, dst: D
                                          start: Int64, count: Int64):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        _block[WHAT, WIDE](Int(start) + t, a, b, c, q, dst, dst + Int(first), dst + (Int(held) + t * Int(room)))
+        _block[WHAT, WIDE](Int(start) + t, a, b, c, q, dst, dst.unsafe_offset(Int(first)), dst.unsafe_offset(Int(held) + t * Int(room)))
 
 
 def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
@@ -363,7 +363,7 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
             var count = min(span, blocks - start)
 
             def task(k: Int) {imm a, imm b, imm c, imm q, imm d, imm s, imm own, imm room, imm start}:
-                _block[WHAT, WIDE](start + k, a, b, c, q, d, s, own + k * room)
+                _block[WHAT, WIDE](start + k, a, b, c, q, d, s, own.unsafe_offset(k * room))
 
             host_parallelize(task, count, count * max(work, 1))
             start += count
@@ -400,7 +400,7 @@ def carry_run[DEVICE: Bool](mut t: SampleTables, var powers: List[UInt64], s: In
         var pd: DW = pb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # (the host branch's `pp` is the list's own)
         for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
             ctx.enqueue_function[carry_kernel](
-                pd + k * s * s, now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1 << k), Int64(total),
+                pd.unsafe_offset(k * s * s), now.unsafe_ptr(), then.unsafe_ptr(), Int64(s), Int64(1 << k), Int64(total),
                 grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
             )
             swap(now, then)
@@ -420,7 +420,7 @@ def carry_run[DEVICE: Bool](mut t: SampleTables, var powers: List[UInt64], s: In
         for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
             var f = words_dw(now)
             var dst = words_dw(then)
-            var p = pp + k * s * s
+            var p = pp.unsafe_offset(k * s * s)
             var reach = 1 << k
 
             def row(b: Int) {imm p, imm f, imm dst, imm s, imm reach}:

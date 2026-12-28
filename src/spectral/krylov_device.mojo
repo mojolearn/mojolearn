@@ -75,13 +75,13 @@ def krylov_peak_kernel(re: F32Ptr, im: F32Ptr, parts: F32Ptr, n: Int64, slices: 
     if t < Int(total):
         var c = t // Int(slices)
         var lo = (t - c * Int(slices)) * KRY_PEAK_BLOCK
-        kry_peak_part(re + c * Int(n), im + c * Int(n), lo, min(lo + KRY_PEAK_BLOCK, Int(n)), parts + 3 * t)
+        kry_peak_part(re.unsafe_offset(c * Int(n)), im.unsafe_offset(c * Int(n)), lo, min(lo + KRY_PEAK_BLOCK, Int(n)), parts.unsafe_offset(3 * t))
 
 
 def krylov_fold_kernel(parts: F32Ptr, units: F32Ptr, slices: Int64, k: Int64):
     var c = _gid()
     if c < Int(k):
-        kry_peak_fold(parts + 3 * c * Int(slices), Int(slices), units + 2 * c)
+        kry_peak_fold(parts.unsafe_offset(3 * c * Int(slices)), Int(slices), units.unsafe_offset(2 * c))
 
 
 def krylov_phase_kernel(re: F32Ptr, im: F32Ptr, units: F32Ptr, d: F32Ptr, n: Int64, k: Int64, total: Int64):
@@ -250,7 +250,7 @@ struct KrylovDeviceOps(KrylovOps):
 
     def _ptr(self, b: Int, at: Int) -> F32Ptr:
         # recast: two operands of a launch may lie in one buffer, which a launch refuses as aliased mutable arguments
-        return self.f[b].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]() + at
+        return self.f[b].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(at)
 
     def dot(mut self, slot: Int, a: Int, b: Int, count: Int) raises:
         var dv = self.slots[slot].copy()

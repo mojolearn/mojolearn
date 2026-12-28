@@ -248,7 +248,7 @@ def conv_run_take_channels(dst: Int, src: Int, shape: List[Int], start: Int, cou
     var d = XcnnF32P(unsafe_from_address=dst)
     var spatial = shape[2] * shape[3]
     for n in range(shape[0]):  # driver-loop: one native contiguous copy per image
-        unsafe_memcpy(dest=d + n * count * spatial, src=s + (n * shape[1] + start) * spatial, count=count * spatial)
+        unsafe_memcpy(dest=d.unsafe_offset(n * count * spatial), src=s.unsafe_offset((n * shape[1] + start) * spatial), count=count * spatial)
 
 
 def conv_run_put_channels(dst: Int, src: Int, shape: List[Int], start: Int, count: Int):
@@ -258,7 +258,7 @@ def conv_run_put_channels(dst: Int, src: Int, shape: List[Int], start: Int, coun
     var d = XcnnF32P(unsafe_from_address=dst)
     var spatial = shape[2] * shape[3]
     for n in range(shape[0]):  # driver-loop: one native contiguous copy per image
-        unsafe_memcpy(dest=d + (n * shape[1] + start) * spatial, src=s + n * count * spatial, count=count * spatial)
+        unsafe_memcpy(dest=d.unsafe_offset((n * shape[1] + start) * spatial), src=s.unsafe_offset(n * count * spatial), count=count * spatial)
 
 
 def conv_run_copy_words(dst: Int, offset: Int, src: Int, count: Int):

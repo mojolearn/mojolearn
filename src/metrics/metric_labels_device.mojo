@@ -174,9 +174,9 @@ def metric_encode_resident(
         var dst = _MLD_BP(unsafe_from_address=classes_addr)
         var words = h_classes.unsafe_ptr()
         for c in range(k):  # driver-loop: over the k distinct classes (the O(k) result, not the rows)
-            var w = narrow_w64(words[c], kind, item)
+            var w = narrow_w64(words[unsafe_offset=c], kind, item)
             for b in range(item):  # the item's bytes, little-endian, as the host twin stores them
-                dst[c * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
+                dst[unsafe_offset=c * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
         _ = head^
         _ = h_classes^
     _ = d_src^
@@ -214,7 +214,7 @@ def metric_gather_resident(
     var h_first = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h_first.unsafe_ptr(), src_buf=d_first)
     ctx.synchronize()
-    var first = h_first.unsafe_ptr()[0]
+    var first = h_first.unsafe_ptr()[unsafe_offset=0]
     _ = h_first^
     _ = d_first^
     _ = d_part^

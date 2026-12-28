@@ -89,8 +89,9 @@ An image method that computes releases the GIL around its work itself (the
 caller holds it); the caller owns every buffer until the synchronous call
 returns.
 """
+from std.memory.alloc import unsafe_alloc
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, check_eval_at, is_lightgbm_ranking_name
-from std.memory import alloc, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 
 # v2 (lane ab-loop-mode, 2026-11-24): XG_OUTCOME_SIZES writes nine words (the
@@ -258,29 +259,29 @@ def gbdt_outcome_box(var outcome: GbdtFitOutcome) -> Int:
     """Move an outcome to the image's heap; the address is the handle the
     XG_OUTCOME_* operations take. Freed only by `gbdt_outcome_free` in the
     same image."""
-    var box = alloc[GbdtFitOutcome](1)
+    var box = unsafe_alloc[GbdtFitOutcome](1)
     box.unsafe_write(outcome^)
     return Int(box)
 
 
-def _outcome(handle: Int) raises -> UnsafePointer[GbdtFitOutcome, MutUntrackedOrigin]:
+def _outcome(handle: Int) raises -> Pointer[GbdtFitOutcome, MutUntrackedOrigin]:
     if handle == 0:
         raise Error("gbdt fit outcome: null handle")
-    return UnsafePointer[GbdtFitOutcome, MutUntrackedOrigin](unsafe_from_address=handle)
+    return Pointer[GbdtFitOutcome, MutUntrackedOrigin](unsafe_from_address=handle)
 
 
 def gbdt_outcome_sizes(handle: Int, out9: Int) raises:
     var o = _outcome(handle)
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=out9)
-    dst[0] = o[].text.byte_length()
-    dst[1] = o[].best_iteration
-    dst[2] = 1 if o[].stopped_early else 0
-    dst[3] = len(o[].learn)
-    dst[4] = len(o[].test)
-    dst[5] = Int(o[].text.unsafe_ptr()) if o[].text.byte_length() > 0 else 0
-    dst[6] = o[].fit_loop.iterations
-    dst[7] = o[].fit_loop.loop_ns
-    dst[8] = 1 if o[].fit_loop.recorded else 0
+    dst[unsafe_offset=0] = o[].text.byte_length()
+    dst[unsafe_offset=1] = o[].best_iteration
+    dst[unsafe_offset=2] = 1 if o[].stopped_early else 0
+    dst[unsafe_offset=3] = len(o[].learn)
+    dst[unsafe_offset=4] = len(o[].test)
+    dst[unsafe_offset=5] = Int(o[].text.unsafe_ptr()) if o[].text.byte_length() > 0 else 0
+    dst[unsafe_offset=6] = o[].fit_loop.iterations
+    dst[unsafe_offset=7] = o[].fit_loop.loop_ns
+    dst[unsafe_offset=8] = 1 if o[].fit_loop.recorded else 0
 
 
 def gbdt_outcome_copy(handle: Int, text_dst: Int, learn_dst: Int, test_dst: Int) raises:
@@ -300,7 +301,7 @@ def gbdt_outcome_copy(handle: Int, text_dst: Int, learn_dst: Int, test_dst: Int)
 def gbdt_outcome_free(handle: Int) raises:
     var o = _outcome(handle)
     o.unsafe_deinit_pointee()
-    o.free()
+    o.unsafe_free()
 
 
 def gbdt_string_at(address: Int, nbytes: Int) raises -> String:

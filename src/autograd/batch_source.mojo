@@ -108,7 +108,7 @@ comptime _BS_SEAL_WORD = " sha256:"
 comptime _BS_SEAL_BYTES = 72
 #: Bytes one sealing task reads and hashes at a time (its only buffer: memory a task = 1 MiB).
 comptime _BS_SEAL_CHUNK = 1048576
-comptime _Bytes = UnsafePointer[UInt8, MutUntrackedOrigin]
+comptime _Bytes = Pointer[UInt8, MutUntrackedOrigin]
 #: Words of upload staging a streamed fit queues before it waits for the device (module note THE WAIT): 2^24
 #: float32 words = 64 MB of host memory, whatever the batch shape.
 comptime BATCH_SOURCE_STAGE_WORDS = 1 << 24
@@ -204,7 +204,7 @@ def _open_read(path: String) raises -> Int:
     var cpath = path  # as_c_string_slice mutates: an owned copy, named again after the last open
     while fd < 0:  # driver-loop: an interrupted open is taken up again
         fd = Int(external_call["openat", c_int, num_fixed_args=3](
-            c_int(cwd), cpath.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(0)))
+            c_int(cwd), cpath.as_c_string_span().ptr(), c_int(flags), c_int(0)))
         if fd < 0:
             var number = posix_errno()
             if number != 4:
@@ -549,13 +549,13 @@ struct BatchSource(Movable):
                 var hi = min(n, lo + w)
                 var keys = List[Int](capacity=hi - lo)
                 for i in range(lo, hi):  # driver-loop: over one window's records
-                    keys.append(lens[optr[i]] * w + (i - lo))
+                    keys.append(lens[unsafe_offset=optr[unsafe_offset=i]] * w + (i - lo))
                 sort(keys)
                 var ids = List[Int](capacity=hi - lo)
                 for i in range(hi - lo):  # driver-loop: over one window's records
-                    ids.append(optr[lo + keys[i] % w])
+                    ids.append(optr[unsafe_offset=lo + keys[i] % w])
                 for i in range(hi - lo):  # driver-loop: over one window's records
-                    optr[lo + i] = ids[i]
+                    optr[unsafe_offset=lo + i] = ids[i]
             host_parallelize(sort_window, windows, 64 * n)  # a record: its share of the window's sort, two copies
         # cut into batches: whole windows give `bucket` batches each, the last window ceil(rest / batch)
         var starts = List[Int]()
@@ -615,7 +615,7 @@ struct BatchSource(Movable):
         var W = self.twidth
         var status = List[Int](length=rows, fill=0)
         var sp = _ip(Int(status.unsafe_ptr()))
-        var ids = _ip(Int(self.order.unsafe_ptr())) + lo
+        var ids = _ip(Int(self.order.unsafe_ptr())).unsafe_offset(lo)
         var shard = _ip(Int(self.rec_shard.unsafe_ptr()))
         var first = _ip(Int(self.rec_start.unsafe_ptr()))
         var lens = _ip(Int(self.rec_len.unsafe_ptr()))
@@ -632,25 +632,25 @@ struct BatchSource(Movable):
         var has_t = W > 0
         def read_row(r: Int) {imm sp, imm ids, imm shard, imm first, imm lens, imm rowin, imm sfd, imm soff, imm tfd,
                                imm toff, imm xs, imm xl, imm xm, imm xt, imm xi, imm F, imm W, imm length, imm has_t}:
-            var rec = ids[r]
-            xi[r] = Float32(rec)
-            var sh = shard[rec]
-            var ln = lens[rec]
-            var row = xs + r * length * F
+            var rec = ids[unsafe_offset=r]
+            xi[unsafe_offset=r] = Float32(rec)
+            var sh = shard[unsafe_offset=rec]
+            var ln = lens[unsafe_offset=rec]
+            var row = xs.unsafe_offset(r * length * F)
             var want = ln * F * 4
-            var got = _pread(sfd[sh], Int(row), want, soff[sh] + first[rec] * F * 4)
+            var got = _pread(sfd[unsafe_offset=sh], Int(row), want, soff[unsafe_offset=sh] + first[unsafe_offset=rec] * F * 4)
             if got != want:
-                sp[r] = got if got < 0 else -5
+                sp[unsafe_offset=r] = got if got < 0 else -5
             for i in range(ln * F, length * F):  # driver-loop: over one row's padding words
-                row[i] = Float32(0)
-            xl[r] = Float32(ln)
+                row[unsafe_offset=i] = Float32(0)
+            xl[unsafe_offset=r] = Float32(ln)
             for t in range(length):  # driver-loop: over one row's steps (the mask)
-                xm[r * length + t] = Float32(1) if t < ln else Float32(0)
+                xm[unsafe_offset=r * length + t] = Float32(1) if t < ln else Float32(0)
             if has_t:
                 var tw = W * 4
-                var tg = _pread(tfd[sh], Int(xt + r * W), tw, toff[sh] + rowin[rec] * tw)
-                if tg != tw and sp[r] == 0:
-                    sp[r] = tg if tg < 0 else -5
+                var tg = _pread(tfd[unsafe_offset=sh], Int(xt.unsafe_offset(r * W)), tw, toff[unsafe_offset=sh] + rowin[unsafe_offset=rec] * tw)
+                if tg != tw and sp[unsafe_offset=r] == 0:
+                    sp[unsafe_offset=r] = tg if tg < 0 else -5
         # a row: one or two reads of a file (a system call and the copy out of its cache), its padding and its mask
         host_parallelize(read_row, rows, rows * (8192 + 2 * length * (F + 1)))
         for r in range(rows):  # driver-loop: over the batch's rows (their read status)
@@ -836,15 +836,15 @@ def batch_source_seal(path: String) raises -> Int:
         var sp = _ip(Int(status.unsafe_ptr()))
         var hp = _Bytes(unsafe_from_address=Int(hex.unsafe_ptr()))
         def hash_file(u: Int) {imm fp, imm sp, imm hp}:
-            if fp[u] >= 0:
+            if fp[unsafe_offset=u] >= 0:
                 var chunk = List[UInt8](length=_BS_SEAL_CHUNK, fill=UInt8(0))
                 var hasher = Sha256()
                 var at = 0
                 var more = True
                 while more:  # driver-loop: over one file's 1 MiB ranges, in order
-                    var got = _pread(fp[u], Int(chunk.unsafe_ptr()), _BS_SEAL_CHUNK, at)
+                    var got = _pread(fp[unsafe_offset=u], Int(chunk.unsafe_ptr()), _BS_SEAL_CHUNK, at)
                     if got <= 0:
-                        sp[u] = got
+                        sp[unsafe_offset=u] = got
                         more = False
                     else:
                         hasher.update(Int(chunk.unsafe_ptr()), got)
@@ -853,7 +853,7 @@ def batch_source_seal(path: String) raises -> Int:
                 var digest_text = hasher.hexdigest()
                 var digits = digest_text.as_bytes()
                 for i in range(64):  # small-loop(64: the digest's hex digits)
-                    hp[64 * u + i] = digits[i]
+                    hp[unsafe_offset=64 * u + i] = digits[i]
         host_parallelize(hash_file, files, 8 * sealed_bytes)  # SHA-256: about eight scalar operations a byte
     except error:
         for u in range(files):  # driver-loop: over opened shard files
@@ -1093,56 +1093,56 @@ comptime SOURCE_PART_WORDS = 13
 comptime _SOURCE_PART_MAX_FIELDS = 8
 
 
-def source_part_store(part: ProgramTrainingSource, dst: UnsafePointer[Int64, MutUntrackedOrigin]):
+def source_part_store(part: ProgramTrainingSource, dst: Pointer[Int64, MutUntrackedOrigin]):
     """Write `part` as SOURCE_PART_WORDS int64 words at dst (all 0 when not present)."""
     for k in range(SOURCE_PART_WORDS):  # small-loop(13: the part's words)
-        dst[k] = Int64(0)
+        dst[unsafe_offset=k] = Int64(0)
     if not part.present:
         return
     var packed = 0
     var n = min(len(part.inputs), _SOURCE_PART_MAX_FIELDS)
     for k in range(n):  # small-loop(at most 8 input fields)
         packed = packed | ((part.inputs[k] & 15) << (4 * k))
-    dst[0] = Int64(1)
-    dst[1] = Int64(part.epoch)
-    dst[2] = Int64(part.consumed)
-    dst[3] = Int64(Int(part.fingerprint & UInt64(0xFFFFFFFF)))
-    dst[4] = Int64(Int(part.fingerprint >> 32))
-    dst[5] = Int64(Int(part.seed & UInt64(0xFFFFFFFF)))
-    dst[6] = Int64(Int(part.seed >> 32))
-    dst[7] = Int64(part.batch)
-    dst[8] = Int64(part.bucket)
-    dst[9] = Int64(1) if part.shuffle else Int64(0)
-    dst[10] = Int64(part.target)
-    dst[11] = Int64(packed)
-    dst[12] = Int64(n)
+    dst[unsafe_offset=0] = Int64(1)
+    dst[unsafe_offset=1] = Int64(part.epoch)
+    dst[unsafe_offset=2] = Int64(part.consumed)
+    dst[unsafe_offset=3] = Int64(Int(part.fingerprint & UInt64(0xFFFFFFFF)))
+    dst[unsafe_offset=4] = Int64(Int(part.fingerprint >> 32))
+    dst[unsafe_offset=5] = Int64(Int(part.seed & UInt64(0xFFFFFFFF)))
+    dst[unsafe_offset=6] = Int64(Int(part.seed >> 32))
+    dst[unsafe_offset=7] = Int64(part.batch)
+    dst[unsafe_offset=8] = Int64(part.bucket)
+    dst[unsafe_offset=9] = Int64(1) if part.shuffle else Int64(0)
+    dst[unsafe_offset=10] = Int64(part.target)
+    dst[unsafe_offset=11] = Int64(packed)
+    dst[unsafe_offset=12] = Int64(n)
 
 
-def source_part_load(src: UnsafePointer[Int64, MutUntrackedOrigin]) raises -> ProgramTrainingSource:
+def source_part_load(src: Pointer[Int64, MutUntrackedOrigin]) raises -> ProgramTrainingSource:
     """The part `source_part_store` wrote (present False when its first word is 0)."""
     var out = ProgramTrainingSource()
-    if src[0] == Int64(0):
+    if src[unsafe_offset=0] == Int64(0):
         return out^
-    var n = Int(src[12])
-    if src[0] != Int64(1) or n < 1 or n > _SOURCE_PART_MAX_FIELDS or src[1] < 0 or src[2] < 0 or src[7] < 1:
+    var n = Int(src[unsafe_offset=12])
+    if src[unsafe_offset=0] != Int64(1) or n < 1 or n > _SOURCE_PART_MAX_FIELDS or src[unsafe_offset=1] < 0 or src[unsafe_offset=2] < 0 or src[unsafe_offset=7] < 1:
         raise Error("ValueError: the training state's batch source words are damaged")
     out.present = True
-    out.epoch = Int(src[1])
-    out.consumed = Int(src[2])
-    out.fingerprint = (UInt64(Int(src[4])) << 32) | UInt64(Int(src[3]))
-    out.seed = (UInt64(Int(src[6])) << 32) | UInt64(Int(src[5]))
-    out.batch = Int(src[7])
-    out.bucket = Int(src[8])
-    out.shuffle = src[9] != Int64(0)
-    out.target = Int(src[10])
-    var packed = Int(src[11])
+    out.epoch = Int(src[unsafe_offset=1])
+    out.consumed = Int(src[unsafe_offset=2])
+    out.fingerprint = (UInt64(Int(src[unsafe_offset=4])) << 32) | UInt64(Int(src[unsafe_offset=3]))
+    out.seed = (UInt64(Int(src[unsafe_offset=6])) << 32) | UInt64(Int(src[unsafe_offset=5]))
+    out.batch = Int(src[unsafe_offset=7])
+    out.bucket = Int(src[unsafe_offset=8])
+    out.shuffle = src[unsafe_offset=9] != Int64(0)
+    out.target = Int(src[unsafe_offset=10])
+    var packed = Int(src[unsafe_offset=11])
     for k in range(n):  # small-loop(at most 8 input fields)
         out.inputs.append((packed >> (4 * k)) & 15)
     return out^
 
 
 #: a kept opened source, by address (the handle's owner holds it; bindings/batch_source_pyapi_door.mojo)
-comptime BatchSourcePtr = UnsafePointer[BatchSource, MutUntrackedOrigin]
+comptime BatchSourcePtr = Pointer[BatchSource, MutUntrackedOrigin]
 
 #: the words a streamed fit's door hands the training image: the kept source's address and max_steps
 comptime BATCH_SOURCE_FIT_WORDS = 2
@@ -1244,24 +1244,24 @@ def _class_pass(src: BatchSource, classes: Int, count: Bool, valid_steps: Bool, 
     var limit = Float32(classes) if classes > 0 else Float32(16777216)
     def scan_shard(k: Int) {imm bp, imm mp, imm cp, imm fp, imm hp, imm lp, imm tfd, imm toff, imm W, imm limit,
                             imm K, imm count, imm valid_steps}:
-        var n = cp[k] * W
+        var n = cp[unsafe_offset=k] * W
         var words = List[Float32](length=max(1, n), fill=Float32(0))
-        var got = _pread(tfd[k], Int(words.unsafe_ptr()), n * 4, toff[k])
+        var got = _pread(tfd[unsafe_offset=k], Int(words.unsafe_ptr()), n * 4, toff[unsafe_offset=k])
         if got != n * 4:
-            bp[k] = 2
+            bp[unsafe_offset=k] = 2
             return
         var most = 0
         for i in range(n):  # driver-loop: over one shard's class targets (admission)
             var v = words[i]
             if not (v >= Float32(0) and v < limit) or Float32(Int(v)) != v:
-                bp[k] = 1
+                bp[unsafe_offset=k] = 1
                 return
             most = max(most, Int(v))
             if count:
                 var r = i // W
-                if not valid_steps or i - r * W < lp[fp[k] + r]:
-                    hp[k * K + Int(v)] += 1
-        mp[k] = most + 1
+                if not valid_steps or i - r * W < lp[unsafe_offset=fp[unsafe_offset=k] + r]:
+                    hp[unsafe_offset=k * K + Int(v)] += 1
+        mp[unsafe_offset=k] = most + 1
         _ = words^  # read through its address above
     host_parallelize(scan_shard, shards, 8192 * shards + 16 * src.n * W)  # a shard: its read; a target: its tests
     var found = 0

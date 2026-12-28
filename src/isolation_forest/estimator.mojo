@@ -680,7 +680,7 @@ comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 4] 
 
 
 @always_inline
-def _if_store_lock(p: UnsafePointer[_IFResidentStore, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+def _if_store_lock(p: Pointer[_IFResidentStore, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
     return rebind[MutPointer[Int64, MutUntrackedOrigin]](p[].synchronization.unsafe_ptr())
 
 

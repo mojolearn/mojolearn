@@ -134,23 +134,23 @@ def sparse_mr_search_kernel(
     var jb = ja + Int(slice_in)
     if jb > Int(j1_in):
         jb = Int(j1_in)
-    var i = Int(todo[t])
-    var ci = comp[i]
-    var ni = norms[i]
-    var cri = core[i]
+    var i = Int(todo[unsafe_offset=t])
+    var ci = comp[unsafe_offset=i]
+    var ni = norms[unsafe_offset=i]
+    var cri = core[unsafe_offset=i]
     var bk = WEIGHT_KEY_SENTINEL
     var bj = SMR_NONE_J
     var bad = False
     for j in range(ja, jb):
-        if comp[j] == ci:
+        if comp[unsafe_offset=j] == ci:
             continue
         var acc = Float32(0.0)
         for f in range(d):
             # Tried 2026-10-08 (MOJOLEARN_GRAPH_DIRECT_DISTANCE, run ge123e6f9): (x-y)^2 distances for HDBSCAN's mutual-reachability
             # MST and the linkage tile; NV/AMD hdbscan istella 1.76x/1.70x, taxi 1.14x/1.16x SLOWER -> deleted. Recoverable at
             # main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-            acc = ftz(identical_mul_add(ftz(xt[f * m + i]), ftz(x[j * d + f]), acc))
-        var v = _c30_mr_edge_weight(acc, ni, norms[j], cri, core[j], inv_alpha, sabotage)
+            acc = ftz(identical_mul_add(ftz(xt[unsafe_offset=f * m + i]), ftz(x[unsafe_offset=j * d + f]), acc))
+        var v = _c30_mr_edge_weight(acc, ni, norms[unsafe_offset=j], cri, core[unsafe_offset=j], inv_alpha, sabotage)
         if (bitcast[DType.uint32](v) & 0x7F800000) == 0x7F800000:
             bad = True
             continue
@@ -159,8 +159,8 @@ def sparse_mr_search_kernel(
             bk = key
             bj = Int32(j)
     var cell = s * n_todo + t
-    out_key[cell] = bk
-    out_j[cell] = SMR_BAD_J if bad else bj
+    out_key[unsafe_offset=cell] = bk
+    out_j[unsafe_offset=cell] = SMR_BAD_J if bad else bj
 
 
 # ===========================================================================
@@ -277,7 +277,7 @@ def sparse_mr_search_tiled_kernel(
     ]()
     if tid < SMR_TI:
         var t = t0 + tid
-        ti_s[unsafe_offset=tid] = todo[t] if t < n_todo else Int32(-1)
+        ti_s[unsafe_offset=tid] = todo[unsafe_offset=t] if t < n_todo else Int32(-1)
     barrier()
     # TOMBSTONE: MOJOLEARN_C62_SAME_COMPONENT_SKIP (its alias use here: the same-component tile skip and its shared cells; owner lane expdel2-05-base) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at da8ebbce46.
     # Restore: git apply experiments/removed/MOJOLEARN_C62_SAME_COMPONENT_SKIP.expdel2-11-cluster.patch.
@@ -290,17 +290,17 @@ def sparse_mr_search_tiled_kernel(
     comptime for r in range(SMR_RI):
         var i = Int(ti_s[unsafe_offset = ty + r * SMR_TY])
         if i >= 0:
-            ci[r] = comp[i]
-            ni[r] = norms[i]
-            cri[r] = core[i]
+            ci[r] = comp[unsafe_offset=i]
+            ni[r] = norms[unsafe_offset=i]
+            cri[r] = core[unsafe_offset=i]
     var jt = ja
     while jt < jb:
         if tid < SMR_TJ:
             var j = jt + tid
             if j < jb:
-                cj_s[unsafe_offset=tid] = comp[j]
-                nj_s[unsafe_offset=tid] = norms[j]
-                crj_s[unsafe_offset=tid] = core[j]
+                cj_s[unsafe_offset=tid] = comp[unsafe_offset=j]
+                nj_s[unsafe_offset=tid] = norms[unsafe_offset=j]
+                crj_s[unsafe_offset=tid] = core[unsafe_offset=j]
             else:
                 cj_s[unsafe_offset=tid] = Int32(-1)
         var acc = Array[Float32, SMR_RI * SMR_RJ](fill=Float32(0.0))
@@ -314,7 +314,7 @@ def sparse_mr_search_tiled_kernel(
                 var i = Int(ti_s[unsafe_offset=ii])
                 var v = Float32(0.0)
                 if f < d and i >= 0:
-                    v = ftz(xt[f * m + i])
+                    v = ftz(xt[unsafe_offset=f * m + i])
                 a_s[unsafe_offset=e] = v
             comptime for q in range(SMR_KC * SMR_TJ // SMR_TILED_TPB):
                 var e = tid + q * SMR_TILED_TPB
@@ -324,7 +324,7 @@ def sparse_mr_search_tiled_kernel(
                 var j = jt + jj
                 var v = Float32(0.0)
                 if f < d and j < jb:
-                    v = ftz(xt[f * m + j])
+                    v = ftz(xt[unsafe_offset=f * m + j])
                 b_s[unsafe_offset=e] = v
             barrier()
             var kmax = d - k0
@@ -387,8 +387,8 @@ def sparse_mr_search_tiled_kernel(
                     fk = k
                     fj = j
             var cell = s * n_todo + t
-            out_key[cell] = fk
-            out_j[cell] = SMR_BAD_J if fbad else fj
+            out_key[unsafe_offset=cell] = fk
+            out_j[unsafe_offset=cell] = SMR_BAD_J if fbad else fj
 
 
 def smr_fold_slices_kernel(
@@ -410,18 +410,18 @@ def smr_fold_slices_kernel(
     var fj = SMR_NONE_J
     for s in range(Int(n_s_in)):
         var c = s * n_todo + t
-        var jj = out_j[c]
+        var jj = out_j[unsafe_offset=c]
         if jj == SMR_POISON_J or jj == SMR_BAD_J:
             fj = jj
             break
         if jj < 0:
             continue
-        var kk = out_key[c]
+        var kk = out_key[unsafe_offset=c]
         if _smr_better(kk, jj, fk, fj):
             fk = kk
             fj = jj
-    fold_key[t] = fk
-    fold_j[t] = fj
+    fold_key[unsafe_offset=t] = fk
+    fold_j[unsafe_offset=t] = fj
 
 
 @fieldwise_init
@@ -533,15 +533,15 @@ def smr_init_kernel(
     """Every point its own component, no best edge, every edge slot empty."""
     var i = _gid()
     if i < SMR_ST_LEN:
-        st[i] = SMR_INT_MAX if i == SMR_ST_ERR_ROW else Int32(0)
+        st[unsafe_offset=i] = SMR_INT_MAX if i == SMR_ST_ERR_ROW else Int32(0)
     if i >= Int(m_in):
         return
-    comp[i] = Int32(i)
-    pk[i] = WEIGHT_KEY_SENTINEL
-    pj[i] = SMR_NONE_J
-    e_key[i] = WEIGHT_KEY_SENTINEL
-    e_lo[i] = SMR_INT_MAX
-    e_hi[i] = SMR_INT_MAX
+    comp[unsafe_offset=i] = Int32(i)
+    pk[unsafe_offset=i] = WEIGHT_KEY_SENTINEL
+    pj[unsafe_offset=i] = SMR_NONE_J
+    e_key[unsafe_offset=i] = WEIGHT_KEY_SENTINEL
+    e_lo[unsafe_offset=i] = SMR_INT_MAX
+    e_hi[unsafe_offset=i] = SMR_INT_MAX
 
 
 #: fg-tsne-dbscan H2 (IDENTICAL, NVIDIA and AMD, lane fg-tsne-dbscan
@@ -597,29 +597,29 @@ def smr_seed_knn_kernel(
     var d = Int(d_in)
     var kk = Int(kk_in)
     var base = i * kk
-    var dk = knn_d[base + kk - 1]
-    var ni = norms[i]
-    var cri = core[i]
+    var dk = knn_d[unsafe_offset=base + kk - 1]
+    var ni = norms[unsafe_offset=i]
+    var cri = core[unsafe_offset=i]
     var bk = WEIGHT_KEY_SENTINEL
     var bj = SMR_NONE_J
     var bv = Float32(0.0)
     var ok = True
     for t in range(kk):
-        var j = Int(knn_i[base + t])
+        var j = Int(knn_i[unsafe_offset=base + t])
         if j == i or j < 0 or j >= m:
             continue
         var acc = Float32(0.0)
         for f in range(d):
-            acc = ftz(identical_mul_add(ftz(xt[f * m + i]), ftz(x[j * d + f]), acc))
+            acc = ftz(identical_mul_add(ftz(xt[unsafe_offset=f * m + i]), ftz(x[unsafe_offset=j * d + f]), acc))
         # `mr_edge_weight`'s statements, the distance kept for the check
-        var dist = ftz(identical_mul_add(Float32(-2.0), acc, ftz(ftz(ni) + ftz(norms[j]))))
+        var dist = ftz(identical_mul_add(Float32(-2.0), acc, ftz(ftz(ni) + ftz(norms[unsafe_offset=j]))))
         if dist <= Float32(0.0):
             dist = Float32(0.0)
         dist = ftz(identical_sqrt(dist))
-        if bitcast[DType.uint32](dist) != bitcast[DType.uint32](knn_d[base + t]):
+        if bitcast[DType.uint32](dist) != bitcast[DType.uint32](knn_d[unsafe_offset=base + t]):
             ok = False
             break
-        var v = mr_max3(cri, core[j], mr_scale(inv_alpha, dist), sabotage)
+        var v = mr_max3(cri, core[unsafe_offset=j], mr_scale(inv_alpha, dist), sabotage)
         if (bitcast[DType.uint32](v) & 0x7F800000) == 0x7F800000:
             ok = False
             break
@@ -629,8 +629,8 @@ def smr_seed_knn_kernel(
             bj = Int32(j)
             bv = v
     if ok and bj >= 0 and bv < dk:
-        pk[i] = bk
-        pj[i] = bj
+        pk[unsafe_offset=i] = bk
+        pj[unsafe_offset=i] = bj
 
 
 def smr_round_reset_kernel(
@@ -639,17 +639,17 @@ def smr_round_reset_kernel(
 ):
     var c = _gid()
     if c == 0:
-        st[SMR_ST_ADDED] = 0
+        st[unsafe_offset=SMR_ST_ADDED] = 0
     if c >= Int(m_in):
         return
-    ub[c] = WEIGHT_KEY_SENTINEL
-    amin[c] = WEIGHT_KEY_SENTINEL
-    aidx[c] = SMR_INT_MAX
-    ckey[c] = WEIGHT_KEY_SENTINEL
-    clo[c] = SMR_INT_MAX
-    chi[c] = SMR_INT_MAX
-    nxt[c] = -1
-    win[c] = -1
+    ub[unsafe_offset=c] = WEIGHT_KEY_SENTINEL
+    amin[unsafe_offset=c] = WEIGHT_KEY_SENTINEL
+    aidx[unsafe_offset=c] = SMR_INT_MAX
+    ckey[unsafe_offset=c] = WEIGHT_KEY_SENTINEL
+    clo[unsafe_offset=c] = SMR_INT_MAX
+    chi[unsafe_offset=c] = SMR_INT_MAX
+    nxt[unsafe_offset=c] = -1
+    win[unsafe_offset=c] = -1
 
 
 #: fg-tsne-dbscan H3 (IDENTICAL, NVIDIA and AMD, DEFAULT ON, lane
@@ -688,14 +688,14 @@ def smr_round_reset_keep_kernel(
     var c = _gid()
     if c >= Int(m_in):
         return
-    ub[c] = WEIGHT_KEY_SENTINEL
-    amin[c] = WEIGHT_KEY_SENTINEL
-    aidx[c] = SMR_INT_MAX
-    ckey[c] = WEIGHT_KEY_SENTINEL
-    clo[c] = SMR_INT_MAX
-    chi[c] = SMR_INT_MAX
-    nxt[c] = -1
-    win[c] = -1
+    ub[unsafe_offset=c] = WEIGHT_KEY_SENTINEL
+    amin[unsafe_offset=c] = WEIGHT_KEY_SENTINEL
+    aidx[unsafe_offset=c] = SMR_INT_MAX
+    ckey[unsafe_offset=c] = WEIGHT_KEY_SENTINEL
+    clo[unsafe_offset=c] = SMR_INT_MAX
+    chi[unsafe_offset=c] = SMR_INT_MAX
+    nxt[unsafe_offset=c] = -1
+    win[unsafe_offset=c] = -1
 
 
 def smr_classify_kernel(
@@ -707,14 +707,14 @@ def smr_classify_kernel(
     var i = _gid()
     if i >= Int(m_in):
         return
-    var ci = comp[i]
-    var j = pj[i]
-    if j >= 0 and comp[Int(j)] != ci:
-        state[i] = SMR_EXACT
-        _ = Atomic.min(ub.unsafe_offset(Int(ci)), pk[i])
+    var ci = comp[unsafe_offset=i]
+    var j = pj[unsafe_offset=i]
+    if j >= 0 and comp[unsafe_offset=Int(j)] != ci:
+        state[unsafe_offset=i] = SMR_EXACT
+        _ = Atomic.min(ub.unsafe_offset(Int(ci)), pk[unsafe_offset=i])
     else:
-        state[i] = SMR_LIST_A
-        lb[i] = pk[i] if j >= 0 else SMR_KEY_MIN
+        state[unsafe_offset=i] = SMR_LIST_A
+        lb[unsafe_offset=i] = pk[unsafe_offset=i] if j >= 0 else SMR_KEY_MIN
 
 
 def smr_drop_arg_kernel(
@@ -724,13 +724,13 @@ def smr_drop_arg_kernel(
     """A listed point strictly above its component's bound sits out; the
     others publish their bound for the component's (bound, index) minimum."""
     var i = _gid()
-    if i >= Int(m_in) or state[i] != SMR_LIST_A:
+    if i >= Int(m_in) or state[unsafe_offset=i] != SMR_LIST_A:
         return
-    var ci = Int(comp[i])
-    if lb[i] > ub[ci]:
-        state[i] = SMR_DROPPED
+    var ci = Int(comp[unsafe_offset=i])
+    if lb[unsafe_offset=i] > ub[unsafe_offset=ci]:
+        state[unsafe_offset=i] = SMR_DROPPED
     else:
-        _ = Atomic.min(amin.unsafe_offset(ci), lb[i])
+        _ = Atomic.min(amin.unsafe_offset(ci), lb[unsafe_offset=i])
 
 
 def smr_arg_idx_kernel(
@@ -738,10 +738,10 @@ def smr_arg_idx_kernel(
     m_in: Int32,
 ):
     var i = _gid()
-    if i >= Int(m_in) or state[i] != SMR_LIST_A:
+    if i >= Int(m_in) or state[unsafe_offset=i] != SMR_LIST_A:
         return
-    var ci = Int(comp[i])
-    if lb[i] == amin[ci]:
+    var ci = Int(comp[unsafe_offset=i])
+    if lb[unsafe_offset=i] == amin[unsafe_offset=ci]:
         _ = Atomic.min(aidx.unsafe_offset(ci), Int32(i))
 
 
@@ -749,29 +749,29 @@ def smr_assign_kernel(comp: _I32P, state: _I32P, aidx: _I32P, m_in: Int32):
     """Phase A: each component's (bound, index)-first listed point; every
     other surviving listed point is deferred to phase B."""
     var i = _gid()
-    if i >= Int(m_in) or state[i] != SMR_LIST_A:
+    if i >= Int(m_in) or state[unsafe_offset=i] != SMR_LIST_A:
         return
-    if aidx[Int(comp[i])] != Int32(i):
-        state[i] = SMR_LIST_B
+    if aidx[unsafe_offset=Int(comp[unsafe_offset=i])] != Int32(i):
+        state[unsafe_offset=i] = SMR_LIST_B
 
 
 def smr_ub_from_a_kernel(
     comp: _I32P, pk: _I32P, pj: _I32P, state: _I32P, ub: _I32P, m_in: Int32
 ):
     var i = _gid()
-    if i >= Int(m_in) or state[i] != SMR_LIST_A or pj[i] < 0:
+    if i >= Int(m_in) or state[unsafe_offset=i] != SMR_LIST_A or pj[unsafe_offset=i] < 0:
         return
-    _ = Atomic.min(ub.unsafe_offset(Int(comp[i])), pk[i])
+    _ = Atomic.min(ub.unsafe_offset(Int(comp[unsafe_offset=i])), pk[unsafe_offset=i])
 
 
 def smr_drop_b_kernel(
     comp: _I32P, lb: _I32P, ub: _I32P, state: _I32P, m_in: Int32
 ):
     var i = _gid()
-    if i >= Int(m_in) or state[i] != SMR_LIST_B:
+    if i >= Int(m_in) or state[unsafe_offset=i] != SMR_LIST_B:
         return
-    if lb[i] > ub[Int(comp[i])]:
-        state[i] = SMR_DROPPED
+    if lb[unsafe_offset=i] > ub[unsafe_offset=Int(comp[unsafe_offset=i])]:
+        state[unsafe_offset=i] = SMR_DROPPED
 
 
 def smr_flag_count_kernel(
@@ -784,16 +784,16 @@ def smr_flag_count_kernel(
     ]()
     var tid = Int(thread_idx.x)
     var i = _gid()
-    sh[tid] = Int32(1) if (i < Int(m_in) and state[i] == want) else Int32(0)
+    sh[unsafe_offset=tid] = Int32(1) if (i < Int(m_in) and state[unsafe_offset=i] == want) else Int32(0)
     barrier()
     var s = SMR_DEV_TPB // 2
     while s > 0:
         if tid < s:
-            sh[tid] = sh[tid] + sh[tid + s]
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset=tid + s]
         barrier()
         s //= 2
     if tid == 0:
-        bcount[Int(block_idx.x)] = sh[0]
+        bcount[unsafe_offset=Int(block_idx.x)] = sh[unsafe_offset=0]
 
 
 def smr_scan_blocks_kernel(
@@ -813,24 +813,24 @@ def smr_scan_blocks_kernel(
     var b = min(nb, a + per)
     var sum = Int32(0)
     for q in range(a, b):
-        sum += bcount[q]
-    sh[tid] = sum
+        sum += bcount[unsafe_offset=q]
+    sh[unsafe_offset=tid] = sum
     barrier()
     var step = 1
     while step < SMR_DEV_TPB:
         var add = Int32(0)
         if tid >= step:
-            add = sh[tid - step]
+            add = sh[unsafe_offset=tid - step]
         barrier()
-        sh[tid] = sh[tid] + add
+        sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + add
         barrier()
         step *= 2
-    var run = sh[tid] - sum
+    var run = sh[unsafe_offset=tid] - sum
     for q in range(a, b):
-        boff[q] = run
-        run += bcount[q]
+        boff[unsafe_offset=q] = run
+        run += bcount[unsafe_offset=q]
     if tid == SMR_DEV_TPB - 1:
-        st[SMR_ST_COUNT] = sh[tid]
+        st[unsafe_offset=SMR_ST_COUNT] = sh[unsafe_offset=tid]
 
 
 def smr_flag_scatter_kernel(
@@ -843,20 +843,20 @@ def smr_flag_scatter_kernel(
     ]()
     var tid = Int(thread_idx.x)
     var i = _gid()
-    var take = Int32(1) if (i < Int(m_in) and state[i] == want) else Int32(0)
-    sh[tid] = take
+    var take = Int32(1) if (i < Int(m_in) and state[unsafe_offset=i] == want) else Int32(0)
+    sh[unsafe_offset=tid] = take
     barrier()
     var step = 1
     while step < SMR_DEV_TPB:
         var add = Int32(0)
         if tid >= step:
-            add = sh[tid - step]
+            add = sh[unsafe_offset=tid - step]
         barrier()
-        sh[tid] = sh[tid] + add
+        sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + add
         barrier()
         step *= 2
     if take != 0:
-        todo[Int(boff[Int(block_idx.x)]) + Int(sh[tid]) - 1] = Int32(i)
+        todo[unsafe_offset=Int(boff[unsafe_offset=Int(block_idx.x)]) + Int(sh[unsafe_offset=tid]) - 1] = Int32(i)
 
 
 def smr_merge_kernel(
@@ -869,11 +869,11 @@ def smr_merge_kernel(
     var t = _gid()
     if t >= Int(n_todo_in):
         return
-    var i = Int(todo[t])
+    var i = Int(todo[unsafe_offset=t])
     if first != 0:
-        pk[i] = WEIGHT_KEY_SENTINEL
-        pj[i] = SMR_NONE_J
-    var jj = fj[t]
+        pk[unsafe_offset=i] = WEIGHT_KEY_SENTINEL
+        pj[unsafe_offset=i] = SMR_NONE_J
+    var jj = fj[unsafe_offset=t]
     if jj == SMR_POISON_J:
         _ = Atomic.max(st.unsafe_offset(SMR_ST_ERR), SMR_ERR_POISON)
         return
@@ -883,10 +883,10 @@ def smr_merge_kernel(
         return
     if jj < 0:
         return
-    var kk = fk[t]
-    if pj[i] < 0 or kk < pk[i] or (kk == pk[i] and jj < pj[i]):
-        pk[i] = kk
-        pj[i] = jj
+    var kk = fk[unsafe_offset=t]
+    if pj[unsafe_offset=i] < 0 or kk < pk[unsafe_offset=i] or (kk == pk[unsafe_offset=i] and jj < pj[unsafe_offset=i]):
+        pk[unsafe_offset=i] = kk
+        pj[unsafe_offset=i] = jj
 
 
 # TOMBSTONE: MOJOLEARN_C34_PARALLEL_EDGES (its alias use here: _c34_component_edge, one block per component; owner lane expdel2-05-base) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at fc4d559503.
@@ -898,9 +898,9 @@ def smr_cmin_key_kernel(
     m_in: Int32,
 ):
     var i = _gid()
-    if i >= Int(m_in) or state[i] == SMR_DROPPED or pj[i] < 0:
+    if i >= Int(m_in) or state[unsafe_offset=i] == SMR_DROPPED or pj[unsafe_offset=i] < 0:
         return
-    _ = Atomic.min(ckey.unsafe_offset(Int(comp[i])), pk[i])
+    _ = Atomic.min(ckey.unsafe_offset(Int(comp[unsafe_offset=i])), pk[unsafe_offset=i])
 
 
 def smr_cmin_lo_kernel(
@@ -908,11 +908,11 @@ def smr_cmin_lo_kernel(
     clo: _I32P, m_in: Int32,
 ):
     var i = _gid()
-    if i >= Int(m_in) or state[i] == SMR_DROPPED or pj[i] < 0:
+    if i >= Int(m_in) or state[unsafe_offset=i] == SMR_DROPPED or pj[unsafe_offset=i] < 0:
         return
-    var ci = Int(comp[i])
-    if pk[i] == ckey[ci]:
-        _ = Atomic.min(clo.unsafe_offset(ci), min(Int32(i), pj[i]))
+    var ci = Int(comp[unsafe_offset=i])
+    if pk[unsafe_offset=i] == ckey[unsafe_offset=ci]:
+        _ = Atomic.min(clo.unsafe_offset(ci), min(Int32(i), pj[unsafe_offset=i]))
 
 
 def smr_cmin_hi_kernel(
@@ -920,11 +920,11 @@ def smr_cmin_hi_kernel(
     clo: _I32P, chi: _I32P, m_in: Int32,
 ):
     var i = _gid()
-    if i >= Int(m_in) or state[i] == SMR_DROPPED or pj[i] < 0:
+    if i >= Int(m_in) or state[unsafe_offset=i] == SMR_DROPPED or pj[unsafe_offset=i] < 0:
         return
-    var ci = Int(comp[i])
-    if pk[i] == ckey[ci] and min(Int32(i), pj[i]) == clo[ci]:
-        _ = Atomic.min(chi.unsafe_offset(ci), max(Int32(i), pj[i]))
+    var ci = Int(comp[unsafe_offset=i])
+    if pk[unsafe_offset=i] == ckey[unsafe_offset=ci] and min(Int32(i), pj[unsafe_offset=i]) == clo[unsafe_offset=ci]:
+        _ = Atomic.min(chi.unsafe_offset(ci), max(Int32(i), pj[unsafe_offset=i]))
 
 
 def smr_winner_kernel(
@@ -934,17 +934,17 @@ def smr_winner_kernel(
     """The one point of the component holding its minimum triple (an edge
     has one endpoint inside) names the target component."""
     var i = _gid()
-    if i >= Int(m_in) or state[i] == SMR_DROPPED or pj[i] < 0:
+    if i >= Int(m_in) or state[unsafe_offset=i] == SMR_DROPPED or pj[unsafe_offset=i] < 0:
         return
-    var ci = Int(comp[i])
-    var j = pj[i]
+    var ci = Int(comp[unsafe_offset=i])
+    var j = pj[unsafe_offset=i]
     if (
-        pk[i] == ckey[ci]
-        and min(Int32(i), j) == clo[ci]
-        and max(Int32(i), j) == chi[ci]
+        pk[unsafe_offset=i] == ckey[unsafe_offset=ci]
+        and min(Int32(i), j) == clo[unsafe_offset=ci]
+        and max(Int32(i), j) == chi[unsafe_offset=ci]
     ):
-        nxt[ci] = comp[Int(j)]
-        win[ci] = Int32(i)
+        nxt[unsafe_offset=ci] = comp[unsafe_offset=Int(j)]
+        win[unsafe_offset=ci] = Int32(i)
 
 
 def smr_hook_kernel(
@@ -954,33 +954,33 @@ def smr_hook_kernel(
     """Root c hooks to its target; of a mutual pair the lower label stays
     the root. The hooked root records its edge in slot c."""
     var c = _gid()
-    if c >= Int(m_in) or comp[c] != Int32(c):
+    if c >= Int(m_in) or comp[unsafe_offset=c] != Int32(c):
         return
-    var d = nxt[c]
-    if d < 0 or (nxt[Int(d)] == Int32(c) and Int32(c) < d):
-        par[c] = Int32(c)
+    var d = nxt[unsafe_offset=c]
+    if d < 0 or (nxt[unsafe_offset=Int(d)] == Int32(c) and Int32(c) < d):
+        par[unsafe_offset=c] = Int32(c)
         return
-    par[c] = d
-    var i = Int(win[c])
-    var j = pj[i]
-    e_key[c] = pk[i]
-    e_lo[c] = min(Int32(i), j)
-    e_hi[c] = max(Int32(i), j)
+    par[unsafe_offset=c] = d
+    var i = Int(win[unsafe_offset=c])
+    var j = pj[unsafe_offset=i]
+    e_key[unsafe_offset=c] = pk[unsafe_offset=i]
+    e_lo[unsafe_offset=c] = min(Int32(i), j)
+    e_hi[unsafe_offset=c] = max(Int32(i), j)
     _ = Atomic.fetch_add(st.unsafe_offset(SMR_ST_ADDED), Int32(1))
 
 
 def smr_jump_kernel(comp: _I32P, src: _I32P, dst: _I32P, m_in: Int32):
     var c = _gid()
-    if c >= Int(m_in) or comp[c] != Int32(c):
+    if c >= Int(m_in) or comp[unsafe_offset=c] != Int32(c):
         return
-    dst[c] = src[Int(src[c])]
+    dst[unsafe_offset=c] = src[unsafe_offset=Int(src[unsafe_offset=c])]
 
 
 def smr_relabel_kernel(comp: _I32P, par: _I32P, m_in: Int32):
     var v = _gid()
     if v >= Int(m_in):
         return
-    comp[v] = par[Int(comp[v])]
+    comp[unsafe_offset=v] = par[unsafe_offset=Int(comp[unsafe_offset=v])]
 
 
 def smr_edge_rank_kernel(
@@ -999,26 +999,26 @@ def smr_edge_rank_kernel(
     var ml = SMR_INT_MAX
     var mh = SMR_INT_MAX
     if s < m:
-        mk = e_key[s]
-        ml = e_lo[s]
-        mh = e_hi[s]
+        mk = e_key[unsafe_offset=s]
+        ml = e_lo[unsafe_offset=s]
+        mh = e_hi[unsafe_offset=s]
     var r = 0
     var t0 = 0
     while t0 < m:
         var q = t0 + tid
         if q < m:
-            tk[tid] = e_key[q]
-            tl[tid] = e_lo[q]
-            th[tid] = e_hi[q]
+            tk[unsafe_offset=tid] = e_key[unsafe_offset=q]
+            tl[unsafe_offset=tid] = e_lo[unsafe_offset=q]
+            th[unsafe_offset=tid] = e_hi[unsafe_offset=q]
         barrier()
         var lim = min(SMR_DEV_TPB, m - t0)
         for u in range(lim):
-            if _triple_less(tk[u], tl[u], th[u], mk, ml, mh):
+            if _triple_less(tk[unsafe_offset=u], tl[unsafe_offset=u], th[unsafe_offset=u], mk, ml, mh):
                 r += 1
         barrier()
         t0 += SMR_DEV_TPB
     if s < m:
-        rank[s] = Int32(r)
+        rank[unsafe_offset=s] = Int32(r)
 
 
 #: fam-cluster (2026-10-04), IDENTICAL: the final order of the m edge slots
@@ -1048,19 +1048,19 @@ def smr_rank_key_kernel(
         return
     var s = p
     if Int(seed) != 0:
-        idx[p] = UInt32(p)
+        idx[unsafe_offset=p] = UInt32(p)
     else:
-        s = Int(idx[p])
+        s = Int(idx[unsafe_offset=p])
     # a same-width integer cast keeps the bits (fam2-cluster: was a
     # `bitcast` of the loaded scalar)
-    keys[p] = src[s].cast[DType.uint32]() ^ UInt32(0x80000000)
+    keys[unsafe_offset=p] = src[unsafe_offset=s].cast[DType.uint32]() ^ UInt32(0x80000000)
 
 
 def smr_rank_from_perm_kernel(idx: _U32P, rank: _I32P, m_in: Int32):
     """rank[slot] = its position in the sorted order."""
     var p = _gid()
     if p < Int(m_in):
-        rank[Int(idx[p])] = Int32(p)
+        rank[unsafe_offset=Int(idx[unsafe_offset=p])] = Int32(p)
 
 
 def smr_edge_scatter_kernel(
@@ -1070,12 +1070,12 @@ def smr_edge_scatter_kernel(
     var s = _gid()
     if s >= Int(m_in):
         return
-    var p = Int(rank[s])
+    var p = Int(rank[unsafe_offset=s])
     if p >= Int(m_in) - 1:
         return
-    rows[p] = e_lo[s]
-    cols[p] = e_hi[s]
-    weights[p] = weight_order_unkey(e_key[s])
+    rows[unsafe_offset=p] = e_lo[unsafe_offset=s]
+    cols[unsafe_offset=p] = e_hi[unsafe_offset=s]
+    weights[unsafe_offset=p] = weight_order_unkey(e_key[unsafe_offset=s])
 
 
 @fieldwise_init

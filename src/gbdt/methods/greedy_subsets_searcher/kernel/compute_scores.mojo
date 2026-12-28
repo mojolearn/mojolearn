@@ -104,16 +104,16 @@ def compute_optimal_splits_kernel[
 
 
         for i in range(p_count):
-            var leaf_id = Int((part_ids + i).unsafe_load[invariant=True]())
+            var leaf_id = Int((part_ids.unsafe_offset(i)).unsafe_load[invariant=True]())
             var leaf_base = leaf_id * stat_count * bin_feature_count
 
             var weight_left = max(
-                (histograms + (leaf_base + bin_feature_id)).unsafe_load[invariant=True](),
+                (histograms.unsafe_offset(leaf_base + bin_feature_id)).unsafe_load[invariant=True](),
                 Float32(0.0),
             )
             var weight_right = ftz(
                 max(
-                    (part_stats + leaf_id * stat_count).unsafe_load[invariant=True]() - weight_left,
+                    (part_stats.unsafe_offset(leaf_id * stat_count)).unsafe_load[invariant=True]() - weight_left,
                     Float32(0.0),
                 )
             )
@@ -127,9 +127,9 @@ def compute_optimal_splits_kernel[
                     + stat_id * bin_feature_count
                     + bin_feature_id
                 )
-                var sum_left = (histograms + stat_slot).unsafe_load[invariant=True]()
+                var sum_left = (histograms.unsafe_offset(stat_slot)).unsafe_load[invariant=True]()
                 var part_stat = (
-                    part_stats + (leaf_id * stat_count + stat_id)
+                    part_stats.unsafe_offset(leaf_id * stat_count + stat_id)
                 ).unsafe_load[invariant=True]()
                 var sum_right = ftz(part_stat - sum_left)
 
@@ -179,7 +179,7 @@ def compute_optimal_splits_kernel[
 
         var gain = ftz(
             ftz(final_score - score_before)
-            * (feature_weights + feature_id).unsafe_load[invariant=True]()
+            * (feature_weights.unsafe_offset(feature_id)).unsafe_load[invariant=True]()
         )
 
         if gain > best_gain:
@@ -198,27 +198,27 @@ def compute_optimal_splits_kernel[
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
     ]()
-    s_score[tid] = best_gain
-    s_bin[tid] = best_bin
+    s_score[unsafe_offset=tid] = best_gain
+    s_bin[unsafe_offset=tid] = best_bin
     barrier()
 
     var stride = SCORE_BLOCK_SIZE // 2
     while stride > 0:
         if tid < stride:
-            var take = s_score[tid + stride] > s_score[tid]
-            if s_score[tid + stride] == s_score[tid]:
-                if s_bin[tid + stride] < s_bin[tid]:
+            var take = s_score[unsafe_offset=tid + stride] > s_score[unsafe_offset=tid]
+            if s_score[unsafe_offset=tid + stride] == s_score[unsafe_offset=tid]:
+                if s_bin[unsafe_offset=tid + stride] < s_bin[unsafe_offset=tid]:
                     take = True
             if take:
-                s_score[tid] = s_score[tid + stride]
-                s_bin[tid] = s_bin[tid + stride]
+                s_score[unsafe_offset=tid] = s_score[unsafe_offset=tid + stride]
+                s_bin[unsafe_offset=tid] = s_bin[unsafe_offset=tid + stride]
         barrier()
         stride //= 2
 
     if tid == 0:
-        var index = s_bin[0]
+        var index = s_bin[unsafe_offset=0]
         if index != UInt32(0xFFFFFFFF) and Int(index) < bin_feature_count:
-            out_score.unsafe_store(Int(block_idx.x), ftz(s_score[0]))
+            out_score.unsafe_store(Int(block_idx.x), ftz(s_score[unsafe_offset=0]))
             out_bin.unsafe_store(Int(block_idx.x), index)
         else:
             out_score.unsafe_store(Int(block_idx.x), ftz(-FLOAT32_MAX))
@@ -358,9 +358,9 @@ def _leafwise_scan_part[
         var score_b = Float32(0.0)
         var denum_sqr_b = Float32(1e-10)
 
-        var part_weight = (part_stats + this_part_id * stat_count).unsafe_load[invariant=True]()
+        var part_weight = (part_stats.unsafe_offset(this_part_id * stat_count)).unsafe_load[invariant=True]()
         var weight_left = max(
-            (histograms + (leaf_base + bin_feature_id)).unsafe_load[invariant=True](), Float32(0.0)
+            (histograms.unsafe_offset(leaf_base + bin_feature_id)).unsafe_load[invariant=True](), Float32(0.0)
         )
         var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
 
@@ -388,9 +388,9 @@ def _leafwise_scan_part[
             var stat_slot = (
                 leaf_base + stat_id * bin_feature_count + bin_feature_id
             )
-            var sum_left = (histograms + stat_slot).unsafe_load[invariant=True]()
+            var sum_left = (histograms.unsafe_offset(stat_slot)).unsafe_load[invariant=True]()
             var part_stat = (
-                part_stats + (this_part_id * stat_count + stat_id)
+                part_stats.unsafe_offset(this_part_id * stat_count + stat_id)
             ).unsafe_load[invariant=True]()
             total_sum_part = ftz(total_sum_part + part_stat)
             var sum_right = ftz(part_stat - sum_left)
@@ -424,7 +424,7 @@ def _leafwise_scan_part[
         var gain = leafwise_finish_gain[score_function](
             score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
             score_std_dev, global_seed, feature_id,
-            (feature_weights + feature_id).unsafe_load[invariant=True](),
+            (feature_weights.unsafe_offset(feature_id)).unsafe_load[invariant=True](),
         )
 
         if gain > best_gain:
@@ -457,27 +457,27 @@ def _leafwise_argmax_write[
         Scalar[DType.uint32],
         address_space = AddressSpace.SHARED,
     ]()
-    s_score[tid] = best_gain
-    s_bin[tid] = best_bin
+    s_score[unsafe_offset=tid] = best_gain
+    s_bin[unsafe_offset=tid] = best_bin
     barrier()
 
     var stride = block_size // 2
     while stride > 0:
         if tid < stride:
-            var take = s_score[tid + stride] > s_score[tid]
-            if s_score[tid + stride] == s_score[tid]:
-                if s_bin[tid + stride] < s_bin[tid]:
+            var take = s_score[unsafe_offset=tid + stride] > s_score[unsafe_offset=tid]
+            if s_score[unsafe_offset=tid + stride] == s_score[unsafe_offset=tid]:
+                if s_bin[unsafe_offset=tid + stride] < s_bin[unsafe_offset=tid]:
                     take = True
             if take:
-                s_score[tid] = s_score[tid + stride]
-                s_bin[tid] = s_bin[tid + stride]
+                s_score[unsafe_offset=tid] = s_score[unsafe_offset=tid + stride]
+                s_bin[unsafe_offset=tid] = s_bin[unsafe_offset=tid + stride]
         barrier()
         stride //= 2
 
     if tid == 0:
-        var index = s_bin[0]
+        var index = s_bin[unsafe_offset=0]
         if index != UInt32(0xFFFFFFFF) and Int(index) < bin_feature_count:
-            out_score.unsafe_store(out_slot, ftz(s_score[0]))
+            out_score.unsafe_store(out_slot, ftz(s_score[unsafe_offset=0]))
             out_bin.unsafe_store(out_slot, index)
         else:
             out_score.unsafe_store(out_slot, ftz(-FLOAT32_MAX))
@@ -682,8 +682,8 @@ def _leafwise_scan_part_constrained[
     var mono_factor = bitcast[DType.float32](part_cons.unsafe_load(rec + 2))
     var allowed_base = Int(part_cons.unsafe_load(rec + 3)) * feature_count
 
-    var part_weight = (part_stats + this_part_id * 2).unsafe_load[invariant=True]()
-    var part_stat = (part_stats + (this_part_id * 2 + 1)).unsafe_load[invariant=True]()
+    var part_weight = (part_stats.unsafe_offset(this_part_id * 2)).unsafe_load[invariant=True]()
+    var part_stat = (part_stats.unsafe_offset(this_part_id * 2 + 1)).unsafe_load[invariant=True]()
     # the parent's term, once per thread (`constrained_parent_score`, the
     # one body the CPU column calls too)
     var score_b = Float32(0.0)
@@ -709,14 +709,14 @@ def _leafwise_scan_part_constrained[
         var weight_left = Float32(0.0)
         var weight_right = Float32(0.0)
         if constrained_child_masses(
-            (histograms + (leaf_base + bin_feature_id)).unsafe_load[invariant=True](),
+            (histograms.unsafe_offset(leaf_base + bin_feature_id)).unsafe_load[invariant=True](),
             part_weight, min_child_hessian, weight_left, weight_right,
         ):
             offset += block_size * Int(grid_dim.x)
             continue
 
         var sum_left = (
-            histograms + (leaf_base + bin_feature_count + bin_feature_id)
+            histograms.unsafe_offset(leaf_base + bin_feature_count + bin_feature_id)
         ).unsafe_load[invariant=True]()
         var sign = feature_sign.unsafe_load(feature_id)
         var rejected = False
@@ -724,7 +724,7 @@ def _leafwise_scan_part_constrained[
             weight_left, weight_right, sum_left, part_stat, score_b,
             denum_sqr_b, lambda_l2, reg_alpha, max_delta_step, lower, upper,
             sign, mono_factor, score_std_dev, global_seed, feature_id,
-            (feature_weights + feature_id).unsafe_load[invariant=True](),
+            (feature_weights.unsafe_offset(feature_id)).unsafe_load[invariant=True](),
             rejected,
         )
         if rejected:

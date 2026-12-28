@@ -159,9 +159,9 @@ def _settle(run: TdRun, plan: I32Ptr) raises -> Int:
     results, so differing counts are refused in numpy's words)."""
     if run.nb == 0:
         return run.count
-    var m = Int(plan[3])
+    var m = Int(plan[unsafe_offset=3])
     for b in range(1, run.nb):  # small-loop(the batch's problems: one word each, once per call)
-        if Int(plan[b * TD_PLAN + 3]) != m:
+        if Int(plan[unsafe_offset=b * TD_PLAN + 3]) != m:
             raise Error("ValueError: all input arrays must have the same shape")
     return m
 
@@ -183,67 +183,67 @@ def _plan_words(run: TdRun) -> List[Int32]:
 @always_inline
 def _f_flush_unit(t: Int, n: Int, d: F32Ptr, e: F32Ptr, dd: F32Ptr, ee: F32Ptr):
     var b = t // n
-    eo_flush_item(d + b * n, e + b * n, dd + b * n, ee + b * n, t - b * n, n)
+    eo_flush_item(d.unsafe_offset(b * n), e.unsafe_offset(b * n), dd.unsafe_offset(b * n), ee.unsafe_offset(b * n), t - b * n, n)
 
 
 @always_inline
 def _f_plan_unit(b: Int, n: Int, dd: F32Ptr, ee: F32Ptr, plan: I32Ptr):
-    var m = td_tmax(dd + b * n, ee + b * n, n)
-    plan[b * TD_PLAN] = Int32(td_pow2_exponent(m))
-    plan[b * TD_PLAN + 1] = Int32(1) if m == Float32(0.0) else Int32(0)
+    var m = td_tmax(dd.unsafe_offset(b * n), ee.unsafe_offset(b * n), n)
+    plan[unsafe_offset=b * TD_PLAN] = Int32(td_pow2_exponent(m))
+    plan[unsafe_offset=b * TD_PLAN + 1] = Int32(1) if m == Float32(0.0) else Int32(0)
 
 
 @always_inline
 def _f_scale_unit(t: Int, n: Int, dd: F32Ptr, ee: F32Ptr, plan: I32Ptr):
-    var k = Int(plan[(t // n) * TD_PLAN])
-    dd[t] = tf_ldexp(dd[t], k)
-    ee[t] = tf_ldexp(ee[t], k)
+    var k = Int(plan[unsafe_offset=(t // n) * TD_PLAN])
+    dd[unsafe_offset=t] = tf_ldexp(dd[unsafe_offset=t], k)
+    ee[unsafe_offset=t] = tf_ldexp(ee[unsafe_offset=t], k)
 
 
 @always_inline
 def _f_count_unit(b: Int, n: Int, dd: F32Ptr, ee: F32Ptr, plan: I32Ptr, vlh: Float32, vll: Float32, vuh: Float32,
                   vul: Float32):
-    var k = Int(plan[b * TD_PLAN])
-    var lo = td_count_item(dd + b * n, ee + b * n, n, vlh, vll, k)
-    var hi = td_count_item(dd + b * n, ee + b * n, n, vuh, vul, k)
-    plan[b * TD_PLAN + 2] = Int32(lo)
-    plan[b * TD_PLAN + 3] = Int32(max(hi - lo, 0))  # (audit w530-t8a: a rounded count is never negative)
+    var k = Int(plan[unsafe_offset=b * TD_PLAN])
+    var lo = td_count_item(dd.unsafe_offset(b * n), ee.unsafe_offset(b * n), n, vlh, vll, k)
+    var hi = td_count_item(dd.unsafe_offset(b * n), ee.unsafe_offset(b * n), n, vuh, vul, k)
+    plan[unsafe_offset=b * TD_PLAN + 2] = Int32(lo)
+    plan[unsafe_offset=b * TD_PLAN + 3] = Int32(max(hi - lo, 0))  # (audit w530-t8a: a rounded count is never negative)
 
 
 @always_inline
 def _f_bisect_unit[VEC: Bool](t: Int, n: Int, m: Int, units: Int, dd: F32Ptr, ee: F32Ptr, info: F32Ptr, wh: F32Ptr,
                               wl: F32Ptr, plan: I32Ptr):
     var b = t // units
-    if plan[b * TD_PLAN + 1] != 0:
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
         return
-    var k = td_sel_bisect_index(t - b * units, Int(plan[b * TD_PLAN + 2]), m, n, VEC)
+    var k = td_sel_bisect_index(t - b * units, Int(plan[unsafe_offset=b * TD_PLAN + 2]), m, n, VEC)
     if k < 0:
         return
-    td_bisect_item(dd + b * n, ee + b * n, info + b * TD_INFO, wh + b * n, wl + b * n, n, k)
+    td_bisect_item(dd.unsafe_offset(b * n), ee.unsafe_offset(b * n), info.unsafe_offset(b * TD_INFO), wh.unsafe_offset(b * n), wl.unsafe_offset(b * n), n, k)
 
 
 @always_inline
 def _f_value_unit[VEC: Bool](t: Int, n: Int, m: Int, wh: F32Ptr, wl: F32Ptr, info: F32Ptr, wf: F32Ptr, plan: I32Ptr):
     var b = t // m
-    if plan[b * TD_PLAN + 1] != 0:
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
         return
-    var k = Int(plan[b * TD_PLAN + 2]) + t - b * m
+    var k = Int(plan[unsafe_offset=b * TD_PLAN + 2]) + t - b * m
     comptime if VEC:
-        td_gap_item(wh + b * n, wl + b * n, info + b * TD_INFO, wf + b * n, n, k)
+        td_gap_item(wh.unsafe_offset(b * n), wl.unsafe_offset(b * n), info.unsafe_offset(b * TD_INFO), wf.unsafe_offset(b * n), n, k)
     else:
-        wf[b * n + k] = td_value(wh + b * n, wl + b * n, info + b * TD_INFO, k)
+        wf[unsafe_offset=b * n + k] = td_value(wh.unsafe_offset(b * n), wl.unsafe_offset(b * n), info.unsafe_offset(b * TD_INFO), k)
 
 
 @always_inline
 def _f_vec_unit(t: Int, n: Int, m: Int, dd: F32Ptr, ee: F32Ptr, info: F32Ptr, wh: F32Ptr, wl: F32Ptr, dph: F32Ptr,
                 dpl: F32Ptr, dmh: F32Ptr, dml: F32Ptr, z: F32Ptr, plan: I32Ptr):
     var b = t // m
-    if plan[b * TD_PLAN + 1] != 0:
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
         return
     var j = t - b * m
     var base = b * n * m
-    td_vec_item(dd + b * n, ee + b * n, info + b * TD_INFO, wh + b * n, wl + b * n, dph + base, dpl + base,
-                dmh + base, dml + base, z + base, n, Int(plan[b * TD_PLAN + 2]) + j, j, m)
+    td_vec_item(dd.unsafe_offset(b * n), ee.unsafe_offset(b * n), info.unsafe_offset(b * TD_INFO), wh.unsafe_offset(b * n), wl.unsafe_offset(b * n), dph.unsafe_offset(base), dpl.unsafe_offset(base),
+                dmh.unsafe_offset(base), dml.unsafe_offset(base), z.unsafe_offset(base), n, Int(plan[unsafe_offset=b * TD_PLAN + 2]) + j, j, m)
 
 
 @always_inline
@@ -251,68 +251,68 @@ def _f_sign_unit(t: Int, n: Int, m: Int, z: F32Ptr, info: F32Ptr, plan: I32Ptr):
     var b = t // m
     var j = t - b * m
     var base = b * n * m
-    if plan[b * TD_PLAN + 1] != 0:
-        var k = Int(plan[b * TD_PLAN + 2]) + j
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
+        var k = Int(plan[unsafe_offset=b * TD_PLAN + 2]) + j
         for i in range(n):  # the unit vector e_k (a zero T)
-            z[base + i * m + j] = Float32(1.0) if i == k else Float32(0.0)
-    elif info[b * TD_INFO + 2] == Float32(0.0):
-        td_sign_col_item(z + base, n, m, j)
+            z[unsafe_offset=base + i * m + j] = Float32(1.0) if i == k else Float32(0.0)
+    elif info[unsafe_offset=b * TD_INFO + 2] == Float32(0.0):
+        td_sign_col_item(z.unsafe_offset(base), n, m, j)
 
 
 @always_inline
 def _f_wout_unit(t: Int, n: Int, m: Int, wf: F32Ptr, w: F32Ptr, plan: I32Ptr):
     var b = t // m
-    if plan[b * TD_PLAN + 1] != 0:
-        w[t] = Float32(0.0)
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
+        w[unsafe_offset=t] = Float32(0.0)
     else:
-        var k = Int(plan[b * TD_PLAN + 2]) + t - b * m
-        w[t] = tf_ldexp(wf[b * n + k], -Int(plan[b * TD_PLAN]))
+        var k = Int(plan[unsafe_offset=b * TD_PLAN + 2]) + t - b * m
+        w[unsafe_offset=t] = tf_ldexp(wf[unsafe_offset=b * n + k], -Int(plan[unsafe_offset=b * TD_PLAN]))
 
 
 @always_inline
 def _d_plan_unit(b: Int, n: Int, d: T64W, e: T64W, plan: I32Ptr, ortol: T64W):
-    var m = t64_tmax(d + b * n, e + b * n, n)
+    var m = t64_tmax(d.unsafe_offset(b * n), e.unsafe_offset(b * n), n)
     var k = t64_exponent(m)
-    plan[b * TD_PLAN] = Int32(k)
-    plan[b * TD_PLAN + 1] = Int32(1) if m == D64_ZERO else Int32(0)
+    plan[unsafe_offset=b * TD_PLAN] = Int32(k)
+    plan[unsafe_offset=b * TD_PLAN + 1] = Int32(1) if m == D64_ZERO else Int32(0)
     # the cluster width of the scaled T (core/tridiag64.mojo: dstein's 1e-3 ||T||_1); the scale is exact, so the
     # norm of the scaled T is the scaled norm
-    ortol[b] = t64_ldexp(dmul(T64_ORTOL, t64_onenorm(d + b * n, e + b * n, n)), k)
+    ortol[unsafe_offset=b] = t64_ldexp(dmul(T64_ORTOL, t64_onenorm(d.unsafe_offset(b * n), e.unsafe_offset(b * n), n)), k)
 
 
 @always_inline
 def _d_scale_unit(t: Int, n: Int, d: T64W, e: T64W, plan: I32Ptr):
-    var k = Int(plan[(t // n) * TD_PLAN])
-    d[t] = t64_ldexp(d[t], k)
-    e[t] = t64_ldexp(e[t], k)
+    var k = Int(plan[unsafe_offset=(t // n) * TD_PLAN])
+    d[unsafe_offset=t] = t64_ldexp(d[unsafe_offset=t], k)
+    e[unsafe_offset=t] = t64_ldexp(e[unsafe_offset=t], k)
 
 
 @always_inline
 def _d_count_unit(b: Int, n: Int, d: T64W, e: T64W, plan: I32Ptr, vl: UInt64, vu: UInt64):
-    var k = Int(plan[b * TD_PLAN])
-    var pv = t64_pivmin(t64_emax(e + b * n, n))
-    var lo = t64_sturm(d + b * n, e + b * n, n, t64_ldexp(vl, k), pv)
-    var hi = t64_sturm(d + b * n, e + b * n, n, t64_ldexp(vu, k), pv)
-    plan[b * TD_PLAN + 2] = Int32(lo)
-    plan[b * TD_PLAN + 3] = Int32(max(hi - lo, 0))  # (audit w530-t8a: a rounded count is never negative)
+    var k = Int(plan[unsafe_offset=b * TD_PLAN])
+    var pv = t64_pivmin(t64_emax(e.unsafe_offset(b * n), n))
+    var lo = t64_sturm(d.unsafe_offset(b * n), e.unsafe_offset(b * n), n, t64_ldexp(vl, k), pv)
+    var hi = t64_sturm(d.unsafe_offset(b * n), e.unsafe_offset(b * n), n, t64_ldexp(vu, k), pv)
+    plan[unsafe_offset=b * TD_PLAN + 2] = Int32(lo)
+    plan[unsafe_offset=b * TD_PLAN + 3] = Int32(max(hi - lo, 0))  # (audit w530-t8a: a rounded count is never negative)
 
 
 @always_inline
 def _d_eig_unit(t: Int, n: Int, m: Int, d: T64W, e: T64W, plan: I32Ptr, lam: T64W):
     var b = t // m
-    if plan[b * TD_PLAN + 1] != 0:
-        lam[t] = D64_ZERO
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
+        lam[unsafe_offset=t] = D64_ZERO
         return
-    lam[t] = t64_eig_unit(d + b * n, e + b * n, n, Int(plan[b * TD_PLAN + 2]) + t - b * m)
+    lam[unsafe_offset=t] = t64_eig_unit(d.unsafe_offset(b * n), e.unsafe_offset(b * n), n, Int(plan[unsafe_offset=b * TD_PLAN + 2]) + t - b * m)
 
 
 @always_inline
 def _d_vec_unit(t: Int, n: Int, m: Int, d: T64W, e: T64W, plan: I32Ptr, lam: T64W, ortol: T64W, ws: T64W, z: T64W):
     var b = t // m
-    if plan[b * TD_PLAN + 1] != 0:
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
         return
-    t64_cluster_unit(d + b * n, e + b * n, n, lam + b * m, t - b * m, m, ortol[b], ws + t * T64_WS_PER_POINT * n,
-                     z + b * n * m, m)
+    t64_cluster_unit(d.unsafe_offset(b * n), e.unsafe_offset(b * n), n, lam.unsafe_offset(b * m), t - b * m, m, ortol[unsafe_offset=b], ws.unsafe_offset(t * T64_WS_PER_POINT * n),
+                     z.unsafe_offset(b * n * m), m)
 
 
 @always_inline
@@ -320,21 +320,21 @@ def _d_sign_unit(t: Int, n: Int, m: Int, z: T64W, plan: I32Ptr):
     var b = t // m
     var j = t - b * m
     var base = b * n * m
-    if plan[b * TD_PLAN + 1] != 0:
-        var k = Int(plan[b * TD_PLAN + 2]) + j
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
+        var k = Int(plan[unsafe_offset=b * TD_PLAN + 2]) + j
         for i in range(n):  # the unit vector e_k (a zero T)
-            z[base + i * m + j] = D64_ONE if i == k else D64_ZERO
+            z[unsafe_offset=base + i * m + j] = D64_ONE if i == k else D64_ZERO
     else:
-        t64_sign_col(z + base + j, n, m)
+        t64_sign_col(z.unsafe_offset(base).unsafe_offset(j), n, m)
 
 
 @always_inline
 def _d_wout_unit(t: Int, n: Int, m: Int, lam: T64W, w: T64W, plan: I32Ptr):
     var b = t // m
-    if plan[b * TD_PLAN + 1] != 0:
-        w[t] = D64_ZERO
+    if plan[unsafe_offset=b * TD_PLAN + 1] != 0:
+        w[unsafe_offset=t] = D64_ZERO
     else:
-        w[t] = t64_ldexp(lam[t], -Int(plan[b * TD_PLAN]))
+        w[unsafe_offset=t] = t64_ldexp(lam[unsafe_offset=t], -Int(plan[unsafe_offset=b * TD_PLAN]))
 
 
 @always_inline
@@ -342,12 +342,12 @@ def _gather_unit(t: Int, n: Int, m: Int, b: Int, il: Int, wsrc: F32Ptr, zsrc: F3
     """The fallback's copy (one refused problem b): unit t < m a value, then the selected columns' (n, m) words
     from the full n x n answer of `eigh_op_tridiag`."""
     if t < m:
-        w[b * m + t] = wsrc[il + t]
+        w[unsafe_offset=b * m + t] = wsrc[unsafe_offset=il + t]
         return
     var q = t - m
     var i = q // m
     var j = q - i * m
-    z[b * n * m + i * m + j] = zsrc[i * n + il + j]
+    z[unsafe_offset=b * n * m + i * m + j] = zsrc[unsafe_offset=i * n + il + j]
 
 
 # ---------------------------------------------------------------- the host column
@@ -472,15 +472,15 @@ def tdf_run_host(mut run: TdRun, mut fields: FnResult) raises:
         var wp = _ip(which)
 
         def gather(t: Int) {imm n, imm m, imm wp, imm wsrc, imm zsrc, imm w, imm z}:
-            _gather_unit(t, n, m, Int(wp[0]), Int(wp[1]), wsrc, zsrc, w, z)
+            _gather_unit(t, n, m, Int(wp[unsafe_offset=0]), Int(wp[unsafe_offset=1]), wsrc, zsrc, w, z)
 
         for b in range(nb):  # driver-loop: over the refused problems (one fallback solve each)
-            if plan[b * TD_PLAN + 1] != 0 or info[b * TD_INFO + 2] == Float32(0.0):
+            if plan[unsafe_offset=b * TD_PLAN + 1] != 0 or info[unsafe_offset=b * TD_INFO + 2] == Float32(0.0):
                 continue
-            if eigh_op_tridiag_host(d0 + b * n, e0 + b * n, wsrc, zsrc, n) != 0:
+            if eigh_op_tridiag_host(d0.unsafe_offset(b * n), e0.unsafe_offset(b * n), wsrc, zsrc, n) != 0:
                 raise Error(_NOT_CONVERGED)
-            wp[0] = Int32(b)
-            wp[1] = plan[b * TD_PLAN + 2]
+            wp[unsafe_offset=0] = Int32(b)
+            wp[unsafe_offset=1] = plan[unsafe_offset=b * TD_PLAN + 2]
             host_parallelize(gather, m * (n + 1), m * (n + 1))
         _ = len(wfull)
         _ = len(zfull)
@@ -941,7 +941,7 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
                 var il = Int(planl[b * TD_PLAN + 2])
                 ctx.enqueue_function[tdf_gather_kernel](_dfp(wfull), _dfp(zfull), w, z, Int64(n), Int64(m), Int64(b),
                                                         Int64(il), grid_dim=_grid(m * (n + 1)), block_dim=TD_TPB)
-                ctx.enqueue_copy(dst_ptr=_ip(status_words) + r, src_buf=status)
+                ctx.enqueue_copy(dst_ptr=_ip(status_words).unsafe_offset(r), src_buf=status)
                 held.append(db1^)
                 held.append(eb1^)
                 held.append(wfull^)

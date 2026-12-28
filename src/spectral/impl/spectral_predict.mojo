@@ -366,7 +366,7 @@ def _spectral_refuse_slots(
     offending query's own row is read (the error path)."""
     if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
         for s in range(n_neighbors):
-            var j = h_idx[q * n_neighbors + s]
+            var j = h_idx[unsafe_offset=q * n_neighbors + s]
             if Int(j) >= n_train:
                 raise Error(
                     "spectral_predict: the k-NN search returned training index " + String(j)

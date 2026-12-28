@@ -85,7 +85,7 @@ def _kept_scores(text: String, x_address: Int, n_rows: Int, n_features: Int, dim
     def lay(unit: Int) {imm chunk, imm n_rows, imm dim, imm src, imm dst}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
             for d in range(dim):
-                dst[d * n_rows + r] = src[r * dim + d]
+                dst[unsafe_offset=d * n_rows + r] = src[unsafe_offset=r * dim + d]
 
     host_parallelize(lay, units)
     _ = len(rows)
@@ -138,7 +138,7 @@ def gbdt_host_skip_bootstrap(mut seeds: List[UInt64], n_rows: Int, trees: Int):
 
     def skip(unit: Int) {imm chunk, imm stride, imm n_rows, imm trees, imm seeds_p}:
         for slot in range(unit * chunk, min(stride, (unit + 1) * chunk)):
-            seeds_p[slot] = bootstrap_skip_bernoulli(seeds_p[slot], slot, stride, n_rows, trees)
+            seeds_p[unsafe_offset=slot] = bootstrap_skip_bernoulli(seeds_p[unsafe_offset=slot], slot, stride, n_rows, trees)
 
     host_parallelize(skip, units)
     _ = len(seeds)

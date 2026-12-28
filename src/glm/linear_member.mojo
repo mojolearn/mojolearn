@@ -562,12 +562,12 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' intercepts and the y mean)
-            slot[].scalars[i] = source[i]
+            slot[].scalars[i] = source[unsafe_offset=i]
     elif call[].block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge:
         # the fit's solver_ code (lanes w708a, w768a); a state without the block is the eigen solve's
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("member ABI: the Ridge solver block is 1 host float64 word")
-        var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[0]
+        var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
         if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SPARSE_CG)):
             raise Error("member ABI: the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
@@ -580,7 +580,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].iterations = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' iterations)
-            slot[].iterations[i] = source[i]
+            slot[].iterations[i] = source[unsafe_offset=i]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a linear member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -873,11 +873,11 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count != 3 or not call[].params:
             raise Error("member ABI: a linear member takes three parameters (kind, fit_intercept, alpha)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if words[0] != 0.0 and words[0] != 1.0:
+        if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0:
             raise Error("member ABI: unknown linear member kind")
-        if words[0] == 1.0 and words[2] < 0.0:
-            raise Error("alpha must be non-negative, got " + String(words[2]))
-        call[].state = _mint(words[0] == 1.0, words[1] != 0.0, words[2])
+        if words[unsafe_offset=0] == 1.0 and words[unsafe_offset=2] < 0.0:
+            raise Error("alpha must be non-negative, got " + String(words[unsafe_offset=2]))
+        call[].state = _mint(words[unsafe_offset=0] == 1.0, words[unsafe_offset=1] != 0.0, words[unsafe_offset=2])
         return 0
     if operation == MEMBER_OP_FREE:
         _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock

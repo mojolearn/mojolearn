@@ -261,8 +261,8 @@ def _fit(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if wa.given():
         owners.append(wa.address)
         raw = enc_input(prog, 2 * n, 1)
-    var method = q[_Q_METHOD]
-    _built(prog, owners, x, raw, wa.given(), n, d, KDF_SCOTT if method == _KEEP else method, dw(f[0]), result)
+    var method = q[unsafe_offset=_Q_METHOD]
+    _built(prog, owners, x, raw, wa.given(), n, d, KDF_SCOTT if method == _KEEP else method, dw(f[unsafe_offset=0]), result)
 
 
 def _rebuilt(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -271,12 +271,12 @@ def _rebuilt(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
     var owners = List[Int]()
     var ks = _kernels(prog, a, q, owners, False)
     if which == 1:
-        var keep = q[_Q_METHOD] == _KEEP
-        _built(prog, owners, ks.x, ks.w, True, ks.n, ks.d, KDF_GIVEN if keep else q[_Q_METHOD], dw(_number(a, q) if keep else f[0]), result)
+        var keep = q[unsafe_offset=_Q_METHOD] == _KEEP
+        _built(prog, owners, ks.x, ks.w, True, ks.n, ks.d, KDF_GIVEN if keep else q[unsafe_offset=_Q_METHOD], dw(_number(a, q) if keep else f[unsafe_offset=0]), result)
         return
     var dims = List[Int]()
     var invalid = List[Int]()
-    for v in fn_numbers(a[_A_DIMS], q[_Q_DIMS]):  # small-loop(the dimensions kept: at most d)
+    for v in fn_numbers(a[unsafe_offset=_A_DIMS], q[unsafe_offset=_Q_DIMS]):  # small-loop(the dimensions kept: at most d)
         var e = Int(v)
         if e < -ks.d or e >= ks.d:
             invalid.append(e)
@@ -381,7 +381,7 @@ def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     if which == 5:
         if ks.d != 1:
             raise Error("ValueError: integrate_box_1d() only handles 1D pdfs")
-        var ends: List[D64] = [dw(f[1]), dw(f[2])]
+        var ends: List[D64] = [dw(f[unsafe_offset=1]), dw(f[unsafe_offset=2])]
         var endsw = _words(prog, ends)
         var nb = _blocks(ks.n)
         var rec = prog.work(2 * nb)
@@ -429,7 +429,7 @@ def _box(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, ks: _Kernels, mut owner
         raise Error("ValueError: gaussian_kde.integrate_box: the bounds must be " + String(ks.d) + " numbers each")
     if ks.d > _MOST_BOX_DIMS:
         raise Error("ValueError: gaussian_kde.integrate_box: at most " + String(_MOST_BOX_DIMS) + " dimensions, got " + String(ks.d))
-    var most = q[_Q_SIZE] if q[_Q_SIZE_GIVEN] != 0 else 1000000 * ks.d
+    var most = q[unsafe_offset=_Q_SIZE] if q[unsafe_offset=_Q_SIZE_GIVEN] != 0 else 1000000 * ks.d
     if most < 1 or most > _MOST_POINTS:
         raise Error("ValueError: gaussian_kde.integrate_box: maxpts must be a positive integer of at most " + String(_MOST_POINTS))
     owners.append(la.address)
@@ -452,7 +452,7 @@ def _box(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, ks: _Kernels, mut owner
 
 
 def _seed_of(q: FnIntPtr, who: String) raises -> UInt64:
-    return UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
+    return UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
 
 
 def _number(a: FnIntPtr, q: FnIntPtr) raises -> Float64:
@@ -465,7 +465,7 @@ def _number(a: FnIntPtr, q: FnIntPtr) raises -> Float64:
 
 def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """gaussian_kde.resample(size=None, seed=None): (d, size) draws, int(neff) of them where no size is given."""
-    var size = q[_Q_SIZE] if q[_Q_SIZE_GIVEN] != 0 else Int(_number(a, q))
+    var size = q[unsafe_offset=_Q_SIZE] if q[unsafe_offset=_Q_SIZE_GIVEN] != 0 else Int(_number(a, q))
     if size < 0:
         raise Error("ValueError: negative dimensions are not allowed")
     var prog = EncProgram(xprep_r3("work"))
@@ -502,7 +502,7 @@ def _factor(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     number each."""
     var r = _number(a, q)
     if which != 10:
-        var d = q[_Q_DIMENSIONS]
+        var d = q[unsafe_offset=_Q_DIMENSIONS]
         if d < 1 or not (r > 0.0):
             raise Error("ValueError: gaussian_kde: neff must be above 0 and d at least 1")
         r = dv(kd_bandwidth(dw(r), d, KDF_SCOTT if which == 11 else KDF_SILVERMAN))
@@ -560,10 +560,10 @@ def _sobol_indices(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.sobol_indices(func={'f_A', 'f_B', 'f_AB'}, n): the first-order and total-order indices of each variable for each output,
     by Saltelli's estimators of 2010. Lane w816: or of a function, whose values at SciPy's points
     x_prep/stats_sensitivity_entry.mojo forms first (`sampled_function`); they are then answers too."""
-    var n = q[_Q_SIZE]
+    var n = q[unsafe_offset=_Q_SIZE]
     if n < 1 or (n & (n - 1)) != 0:
         raise Error("ValueError: The balance properties of Sobol' points require 'n' to be a power of 2.")
-    var sampled = q[SQ_FUNC] != 0 or q[SQ_NAMED] >= 0
+    var sampled = q[unsafe_offset=SQ_FUNC] != 0 or q[unsafe_offset=SQ_NAMED] >= 0
     var made = Sampled(0)
     var aa = fn_array(a, q, 0, 0, -1)
     var ba = fn_array(a, q, 1, 9, -1)
@@ -576,7 +576,7 @@ def _sobol_indices(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     elif not aa.given() or not ba.given() or not ca.given():
         raise Error("TypeError: mojolearn.stats.sobol_indices: give func (a mojolearn.optimize.UserObjective, 'ishigami' or 'sobol_g') "
                     + "with dists, or the function's values f_A, f_B and f_AB")
-    elif a[SA_DISTS] != 0 or q[_Q_SEED_GIVEN] != 0:
+    elif a[unsafe_offset=SA_DISTS] != 0 or q[unsafe_offset=_Q_SEED_GIVEN] != 0:
         raise Error("TypeError: mojolearn.stats.sobol_indices: dists and rng make the points of func; with the values f_A, f_B and f_AB "
                     + "leave them out")
     var sizes = value_shape(aa, ba, ca, n)

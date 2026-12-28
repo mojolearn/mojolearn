@@ -63,7 +63,7 @@ def ntt_take_kernel(a: NttPtr, res: NttPtr, g: _IP, c: NttPtr, first: Int32, uni
     var u = _gid()
     if u >= Int(units):
         return
-    ntt_take_unit(u, a, res + Int(first), g, c)
+    ntt_take_unit(u, a, res.unsafe_offset(Int(first)), g, c)
 
 
 def ntt_rebuild_kernel(res: NttPtr, t: NttWPtr, y: MutPointer[UInt8, MutAnyOrigin], count: Int32, kind: Int32,

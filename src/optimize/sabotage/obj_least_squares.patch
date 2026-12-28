@@ -6,8 +6,8 @@ index 243c6afa6b..721bb824a2 100644
      if kind == OBJ_LEAST_SQUARES:
          var f = Float32(0)
          for i in range(m):  # small-loop(over the rows)
--            var r = _nd_sub(opt_dot(A + i * n, x, n), b[i])
-+            var r = _nd_sub(opt_dot(A + i * n, x, n), _nd_mul(Float32(0.999), b[i]))  # SABOTAGE (coverage-optimize-obj-least-squares): the residual reads 0.999 b
-             tmp[i] = r
+-            var r = _nd_sub(opt_dot(A.unsafe_offset(i * n), x, n), b[unsafe_offset=i])
++            var r = _nd_sub(opt_dot(A.unsafe_offset(i * n), x, n), _nd_mul(Float32(0.999), b[unsafe_offset=i]))  # SABOTAGE (coverage-optimize-obj-least-squares): the residual reads 0.999 b
+             tmp[unsafe_offset=i] = r
              f = _nd_add(f, _nd_mul(r, r))
          if want_grad:

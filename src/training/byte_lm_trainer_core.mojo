@@ -876,10 +876,10 @@ def byte_core_next_indices(output_address: Int, direct_next: Bool, lengths: List
     if direct_next:
         var source = _I32(unsafe_from_address=output_address)
         for row in range(batch):  # small-loop(batch: consume the native greedy output)
-            indices[row] = Int64(source[row])
+            indices[row] = Int64(source[unsafe_offset=row])
     else:
         var source = _F32(unsafe_from_address=output_address)
         for row in range(batch):  # small-loop(batch: the strict first-max owner on each last real row)
-            argmax_rows_f32(source + (row * length + lengths[row] - 1) * vocab, 1, vocab,
+            argmax_rows_f32(source.unsafe_offset((row * length + lengths[row] - 1) * vocab), 1, vocab,
                             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(indices.unsafe_ptr()) + row * 8))
     return indices^

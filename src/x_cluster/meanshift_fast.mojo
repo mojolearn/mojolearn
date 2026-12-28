@@ -65,7 +65,7 @@ def _msg_part_kernel(
     var s = b // NC
     var c = b - s * NC
     var tid = Int(thread_idx.x)
-    if done[s] != Int32(0):
+    if done[unsafe_offset=s] != Int32(0):
         return
     var N = Int(n)
     var D = Int(d)
@@ -73,7 +73,7 @@ def _msg_part_kernel(
     var flag = stack_allocation[MSG_T, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var cnts = stack_allocation[MSG_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     for f in range(tid, D, MSG_TPB):
-        cen[f] = centers[s * D + f]
+        cen[unsafe_offset=f] = centers[unsafe_offset=s * D + f]
     barrier()
     var t0 = c * MSG_T
     var cnt = N - t0
@@ -84,25 +84,25 @@ def _msg_part_kernel(
         var p = t0 + r
         var acc = Float32(0)
         for f in range(D):
-            acc = l2_unexp_core(acc, ftz(cen[f]), ftz(x[p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
+            acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
         var w = identical_sqrt(acc) <= bw
-        flag[r] = Int32(1) if w else Int32(0)
+        flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
         if w:
             mine += 1
-    cnts[tid] = Int32(mine)
+    cnts[unsafe_offset=tid] = Int32(mine)
     barrier()
     var o = (s * NC + c) * (D + 1)
     for f in range(tid, D, MSG_TPB):
         var a = Float32(0)
         for r in range(cnt):
-            if flag[r] != Int32(0):
-                a = ftz(a + ftz(x[(t0 + r) * D + f]))
-        part[o + f] = a
+            if flag[unsafe_offset=r] != Int32(0):
+                a = ftz(a + ftz(x[unsafe_offset=(t0 + r) * D + f]))
+        part[unsafe_offset=o + f] = a
     if tid == 0:
         var within = 0
         for u in range(MSG_TPB):
-            within += Int(cnts[u])
-        part[o + D] = Float32(within)
+            within += Int(cnts[unsafe_offset=u])
+        part[unsafe_offset=o + D] = Float32(within)
 
 
 def _msg_finish_kernel(
@@ -111,7 +111,7 @@ def _msg_finish_kernel(
 ):
     var s = Int(block_idx.x)
     var tid = Int(thread_idx.x)
-    if done[s] != Int32(0):
+    if done[unsafe_offset=s] != Int32(0):
         return
     var D = Int(d)
     var NC = Int(nch)
@@ -119,25 +119,25 @@ def _msg_finish_kernel(
     for f in range(tid, D + 1, MSG_TPB):
         var a = Float32(0)
         for c in range(NC):
-            a = ftz(a + part[(s * NC + c) * (D + 1) + f])
-        sums[f] = a
+            a = ftz(a + part[unsafe_offset=(s * NC + c) * (D + 1) + f])
+        sums[unsafe_offset=f] = a
     barrier()
     if tid == 0:
-        var within = Int(sums[D])
-        intensity[s] = Int32(within)
+        var within = Int(sums[unsafe_offset=D])
+        intensity[unsafe_offset=s] = Int32(within)
         if within == 0:
-            done[s] = Int32(1)
+            done[unsafe_offset=s] = Int32(1)
         else:
             var shift2 = Float32(0)
             var cntf = Float32(within)
             for f in range(D):
-                var m = ftz(identical_div(sums[f], cntf))
-                shift2 = l2_unexp_core(shift2, m, ftz(centers[s * D + f]))  # the one body's step
-                centers[s * D + f] = m
-            if identical_sqrt(shift2) <= stop or iters[s] == max_iter:
-                done[s] = Int32(1)
+                var m = ftz(identical_div(sums[unsafe_offset=f], cntf))
+                shift2 = l2_unexp_core(shift2, m, ftz(centers[unsafe_offset=s * D + f]))  # the one body's step
+                centers[unsafe_offset=s * D + f] = m
+            if identical_sqrt(shift2) <= stop or iters[unsafe_offset=s] == max_iter:
+                done[unsafe_offset=s] = Int32(1)
             else:
-                iters[s] = iters[s] + Int32(1)
+                iters[unsafe_offset=s] = iters[unsafe_offset=s] + Int32(1)
 
 
 def _msg_pending_kernel(done: IPtr, ns: Int32, pending: IPtr):
@@ -146,8 +146,8 @@ def _msg_pending_kernel(done: IPtr, ns: Int32, pending: IPtr):
     this one word instead of the ns flags."""
     var tid = Int(thread_idx.x)
     for s in range(tid, Int(ns), MSG_TPB):
-        if done[s] == Int32(0):
-            pending[0] = Int32(1)
+        if done[unsafe_offset=s] == Int32(0):
+            pending[unsafe_offset=0] = Int32(1)
             break
 
 

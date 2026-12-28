@@ -62,7 +62,7 @@ comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 def _word_at(k: Int) raises -> _WordPtr:
     """The section's word `k` after the entries (SplitPrepEntries note)."""
     var slot = _ENTRIES.get_or_create_ptr()
-    return rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (
+    return rebind[_WordPtr](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTIONS * PREP_ENTRY_COUNT + SPLIT_SECTION * _WORDS + k)
 
 
@@ -85,7 +85,7 @@ def _prep_entry(which: Int) raises -> NativeDescriptorCall:
     if which < 0 or which >= PREP_ENTRY_COUNT:
         raise Error("RuntimeError: mojolearn core: no prep unit entry " + String(which))
     var slot = _ENTRIES.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(
         SPLIT_SECTION * PREP_ENTRY_COUNT + which)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address == 0:

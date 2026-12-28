@@ -15,10 +15,10 @@ index 3558dcd3c9..96a1cc84e6 100644
 @@ -247,6 +248,9 @@ def pf_qp_problem(b: Int, mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco:
          for k in range(n):  # small-loop(over the assets' columns of P)
              var c = pf_cov_at(covb, n, j, k)
-             P[j * nv + k] = _nd_mul(delta, c) if utility else c
+             P[unsafe_offset=j * nv + k] = _nd_mul(delta, c) if utility else c
 +    # SABOTAGE portfolio-qp-p00-gpu (lane nf-portfolio-rsf): asset 0's variance raised by 1e-3, GPU bindings only
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
-+        P[0] = _nd_add(P[0], Float32(1.0e-3))
++        P[unsafe_offset=0] = _nd_add(P[unsafe_offset=0], Float32(1.0e-3))
      for j in range(nv):  # small-loop(over q)
-         q[j] = Float32(0)
+         q[unsafe_offset=j] = Float32(0)
      if utility:

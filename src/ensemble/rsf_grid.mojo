@@ -28,7 +28,7 @@ def _slot_of(grid: _GF32, count: Int, t: Float32) -> Int:
     var hi = count
     while lo < hi:  # small-loop(log2 count: a binary search)
         var mid = (lo + hi) // 2
-        if grid[mid] <= t:
+        if grid[unsafe_offset=mid] <= t:
             lo = mid + 1
         else:
             hi = mid
@@ -41,16 +41,16 @@ def rsf_grid(time_addr: Int, event_addr: Int, n: Int, times_out: Int, codes_out:
     var ev = _GF32(unsafe_from_address=event_addr)
     var keys = List[Float64]()
     for i in range(n):  # native data loop (the event subjects' times, as float64 keys: exact)
-        if ev[i] != Float32(0):
-            keys.append(Float64(tm[i]))
+        if ev[unsafe_offset=i] != Float32(0):
+            keys.append(Float64(tm[unsafe_offset=i]))
     var m = len(keys)
     var ids = host_sort_ids64(_GF64(unsafe_from_address=Int(keys.unsafe_ptr())), m)
     var grid = _GF32(unsafe_from_address=times_out)
     var t_count = 0
     for j in range(m):  # native data loop (the sorted event times, deduplicated: G1)
         var v = Float32(keys[ids[j]])
-        if t_count == 0 or grid[t_count - 1] != v:
-            grid[t_count] = v
+        if t_count == 0 or grid[unsafe_offset=t_count - 1] != v:
+            grid[unsafe_offset=t_count] = v
             t_count += 1
     var codes = _GI32(unsafe_from_address=codes_out)
     var units = host_predict_task_count_work(n, n * 16)
@@ -58,8 +58,8 @@ def rsf_grid(time_addr: Int, event_addr: Int, n: Int, times_out: Int, codes_out:
 
     def code(unit: Int) {imm chunk, imm n, imm tm, imm ev, imm grid, imm t_count, imm codes}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects (G2)
-            var e = 1 if ev[i] != Float32(0) else 0
-            codes[i] = Int32(2 * _slot_of(grid, t_count, tm[i]) + e)
+            var e = 1 if ev[unsafe_offset=i] != Float32(0) else 0
+            codes[unsafe_offset=i] = Int32(2 * _slot_of(grid, t_count, tm[unsafe_offset=i]) + e)
 
     host_parallelize(code, units)
     _ = len(keys)

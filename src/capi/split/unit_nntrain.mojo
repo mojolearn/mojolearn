@@ -46,7 +46,7 @@ def _release_address_of(entry: ByteScheduleRelease) -> Int:
     """The code address of the schedule session's release entry (core/split_unit.mojo `split_code_of`'s form at that
     entry's type)."""
     var held = entry
-    var address = UnsafePointer(to=held).bitcast[Int]()[]
+    var address = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
     return address
 

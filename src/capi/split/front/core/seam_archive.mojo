@@ -27,7 +27,7 @@ def seam_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if unit < 0:
         raise archive_no_save(record.name)
     var out = List[NativeArchiveMember]()
-    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=record)), Int(UnsafePointer(to=out))]
+    var addresses: List[Int] = [Int(Pointer(to=plan)), Int(Pointer(to=record)), Int(Pointer(to=out))]
     var ints: List[Int] = [state]
     _ = split_unit_seam(unit, SEAM_ARCHIVE_SAVE, addresses, ints^)
     _ = plan
@@ -43,8 +43,8 @@ def seam_archive_load(family: Int, members: List[NativeArchiveDecoded], tag: Str
     if unit < 0:
         raise Error(archive_pending(tag))
     var load = ArchiveLoad(String(""))
-    var addresses: List[Int] = [Int(UnsafePointer(to=members)), Int(UnsafePointer(to=tag)),
-                                Int(UnsafePointer(to=saved)), Int(UnsafePointer(to=load))]
+    var addresses: List[Int] = [Int(Pointer(to=members)), Int(Pointer(to=tag)),
+                                Int(Pointer(to=saved)), Int(Pointer(to=load))]
     var ints: List[Int] = [index]
     _ = split_unit_seam(unit, SEAM_ARCHIVE_LOAD, addresses, ints^)
     _ = members

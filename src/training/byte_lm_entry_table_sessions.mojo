@@ -204,8 +204,8 @@ def byte_lm_sessions_check_create(a: List[Int]) raises:
 def byte_lm_sessions_write_handle(a: List[Int], handle: StateHandle) raises -> Int:
     byte_lm_sessions_check_create(a)
     var out = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[0])
-    out[0] = handle.index
-    out[1] = Int(handle.generation)
+    out[unsafe_offset=0] = handle.index
+    out[unsafe_offset=1] = Int(handle.generation)
     return 0
 
 
@@ -242,5 +242,5 @@ def byte_lm_sessions_floats(ff: Int, nf: Int) raises -> List[Float64]:
     var f = List[Float64]()
     var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     for i in range(nf):  # small-loop(the eight optimizer scalars)
-        f.append(fp[i])
+        f.append(fp[unsafe_offset=i])
     return f^

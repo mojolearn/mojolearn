@@ -2,7 +2,7 @@ diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
 --- a/spatial/distance_fn_entry.mojo
 +++ b/spatial/distance_fn_entry.mojo
 @@ -2188,7 +2188,7 @@
-         own.append(q[t])
+         own.append(q[unsafe_offset=t])
      own[_I_M] = 1
      own[_I_N] = 1
 -    own[_I_METRIC] = metric

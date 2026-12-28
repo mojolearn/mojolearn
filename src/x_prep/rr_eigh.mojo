@@ -108,7 +108,7 @@ def rre_part_kernel(a0: FP, astride: Int32, part: FP, dg: FP, stt: FP, n_in: Int
     var blk = g - b * nb
     if stt.unsafe_load(b * RRE_STATE) != Float32(0.0):
         return
-    var a = a0 + b * Int(astride)
+    var a = a0.unsafe_offset(b * Int(astride))
     var tid = Int(thread_idx.x)
     var k = blk * RR_OFF_TPB + tid
     var so = stack_allocation[RR_OFF_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
@@ -117,19 +117,19 @@ def rre_part_kernel(a0: FP, astride: Int32, part: FP, dg: FP, stt: FP, n_in: Int
     if k < n:
         o = rr_row_off_rel(a, n, k) if relative != Int32(0) else rr_row_off(a, n, k)
         dg.unsafe_store(b * n + k, ftz(a.unsafe_load(k * n + k)))
-    so[tid] = o[0]
-    sd[tid] = o[1]
+    so[unsafe_offset=tid] = o[0]
+    sd[unsafe_offset=tid] = o[1]
     barrier()
     var w = RR_OFF_TPB // 2
     while w > 0:
         if tid < w:
-            so[tid] = ftz(so[tid] + so[tid + w])
-            sd[tid] = ftz(sd[tid] + sd[tid + w])
+            so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w])
+            sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
-        part.unsafe_store(b * 2 * nb + 2 * blk, so[0])
-        part.unsafe_store(b * 2 * nb + 2 * blk + 1, sd[0])
+        part.unsafe_store(b * 2 * nb + 2 * blk, so[unsafe_offset=0])
+        part.unsafe_store(b * 2 * nb + 2 * blk + 1, sd[unsafe_offset=0])
 
 
 def rre_fold_kernel(part: FP, stt: FP, n_in: Int32, sweeps_in: Int32, tol: Float32):
@@ -151,20 +151,20 @@ def rre_fold_kernel(part: FP, stt: FP, n_in: Int32, sweeps_in: Int32, tol: Float
         ao = ftz(ao + part.unsafe_load(b * 2 * nb + 2 * j))
         ad = ftz(ad + part.unsafe_load(b * 2 * nb + 2 * j + 1))
         j += RR_OFF_TPB
-    so[tid] = ao
-    sd[tid] = ad
+    so[unsafe_offset=tid] = ao
+    sd[unsafe_offset=tid] = ad
     barrier()
     var w = RR_OFF_TPB // 2
     while w > 0:
         if tid < w:
-            so[tid] = ftz(so[tid] + so[tid + w])
-            sd[tid] = ftz(sd[tid] + sd[tid + w])
+            so[unsafe_offset=tid] = ftz(so[unsafe_offset=tid] + so[unsafe_offset=tid + w])
+            sd[unsafe_offset=tid] = ftz(sd[unsafe_offset=tid] + sd[unsafe_offset=tid + w])
         barrier()
         w = w // 2
     if tid == 0:
         var tests = Int(stt.unsafe_load(s0 + 1)) + 1
         stt.unsafe_store(s0 + 1, Float32(tests))
-        if rr_converged(so[0], sd[0], tol) or tests > Int(sweeps_in):
+        if rr_converged(so[unsafe_offset=0], sd[unsafe_offset=0], tol) or tests > Int(sweeps_in):
             stt.unsafe_store(s0, Float32(1.0))
 
 
@@ -194,7 +194,7 @@ def rre_round_kernel(src0: FP, sstride: Int32, dst0: FP, dstride: Int32, v: FP, 
     if stt.unsafe_load(b * RRE_STATE) != Float32(0.0):
         return
     var r = Int(rd)
-    var src = src0 + b * Int(sstride)
+    var src = src0.unsafe_offset(b * Int(sstride))
     if u >= h * h:
         var x = u - h * h
         var k = x // h
@@ -202,7 +202,7 @@ def rre_round_kernel(src0: FP, sstride: Int32, dst0: FP, dstride: Int32, v: FP, 
         var pq = _pair(r, j, m)
         if pq[1] < n:
             var cs = rr_cs(src, n, m, r, j)
-            var vb = v + b * n * n
+            var vb = v.unsafe_offset(b * n * n)
             var vkp = vb.unsafe_load(k * n + pq[0])
             var vkq = vb.unsafe_load(k * n + pq[1])
             vb.unsafe_store(k * n + pq[0], rr_sub(cs[0], vkp, cs[1], vkq))
@@ -212,7 +212,7 @@ def rre_round_kernel(src0: FP, sstride: Int32, dst0: FP, dstride: Int32, v: FP, 
     var j = u - i * h
     if i > j:
         return
-    var dst = dst0 + b * Int(dstride)
+    var dst = dst0.unsafe_offset(b * Int(dstride))
     var ip = _pair(r, i, m)
     var pi = ip[0]
     var qi = ip[1]
@@ -281,7 +281,7 @@ def rre_sign_kernel(v: FP, n_in: Int32, batch_in: Int32):
         return
     var b = t // n
     var col = t - b * n
-    var vb = v + b * n * n
+    var vb = v.unsafe_offset(b * n * n)
     var biggest = Float32(0.0)
     var first = 0
     for r in range(n):
@@ -304,9 +304,9 @@ def rre_order_kernel(f: FP, dg: FP, v: FP, w_off: Int32, v_off: Int32, n_in: Int
         return
     var b = t // n
     var i = t - b * n
-    var r = spectrum_rank_desc(dg + b * n, n, i)
+    var r = spectrum_rank_desc(dg.unsafe_offset(b * n), n, i)
     f.unsafe_store(Int(w_off) + b * n + r, dg.unsafe_load(b * n + i))
-    var vb = v + b * n * n
+    var vb = v.unsafe_offset(b * n * n)
     var eo = Int(v_off) + b * n * n
     for c in range(n):
         f.unsafe_store(eo + c * n + r, ftz(vb.unsafe_load(c * n + i)))
@@ -322,7 +322,7 @@ def rre_clear_kernel(a0: FP, astride: Int32, n_in: Int32, batch_in: Int32):
         return
     var b = t // (n * n)
     var c = t - b * n * n
-    var a = a0 + b * Int(astride)
+    var a = a0.unsafe_offset(b * Int(astride))
     a.unsafe_store(c, Float32(0.0))
 
 
@@ -330,7 +330,7 @@ def rr_eigh_clear(mut ctx: DeviceContext, f: FP, a_off: Int, n: Int, astride: In
     """Enqueues `rre_clear_kernel` over the batch (after `rr_eigh_into`)."""
     if n <= 0 or batch <= 0:
         return
-    ctx.enqueue_function[rre_clear_kernel](f + a_off, Int32(astride), Int32(n), Int32(batch),
+    ctx.enqueue_function[rre_clear_kernel](f.unsafe_offset(a_off), Int32(astride), Int32(n), Int32(batch),
                                            grid_dim=_blocks(batch * n * n), block_dim=RRE_TPB)
 
 
@@ -349,12 +349,12 @@ def rr_eigh_into(mut ctx: DeviceContext, f: FP, a_off: Int, n: Int, astride: Int
     var h = m // 2
     var nb = rre_nb(n)
     var a1 = scratch
-    var v = a1 + batch * n * n
-    var part = v + batch * n * n
-    var dg = part + batch * 2 * nb
-    var stt = dg + batch * n
-    var esc = stt + batch * RRE_STATE
-    var a0 = f + a_off
+    var v = a1.unsafe_offset(batch * n * n)
+    var part = v.unsafe_offset(batch * n * n)
+    var dg = part.unsafe_offset(batch * 2 * nb)
+    var stt = dg.unsafe_offset(batch * n)
+    var esc = stt.unsafe_offset(batch * RRE_STATE)
+    var a0 = f.unsafe_offset(a_off)
     # lane idn-cov-overflow: each matrix's power-of-two range scale
     # (x_decomp/eigh_scale.mojo; no write while max |a| is in [2^-33, 2^32))
     # so the test's folded squares stay finite; the eigenvalues unscaled

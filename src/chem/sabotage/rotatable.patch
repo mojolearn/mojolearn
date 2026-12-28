@@ -2,7 +2,7 @@ diff --git a/chem/descriptors.mojo b/chem/descriptors.mojo
 --- a/chem/descriptors.mojo
 +++ b/chem/descriptors.mojo
 @@ -335,7 +335,7 @@
-         if Int(g[l.z() + u]) == 1 or Int(g[l.z() + v]) == 1:
+         if Int(g[unsafe_offset=l.z() + u]) == 1 or Int(g[unsafe_offset=l.z() + v]) == 1:
              continue
          if _rotatable_end(g, w, l, u) and _rotatable_end(g, w, l, v):
 -            rotatable += 1

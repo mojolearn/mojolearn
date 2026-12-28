@@ -2944,8 +2944,8 @@ def identical_gemm_mfma_kernel[
         var bare = False
         comptime if ADMIT:
             var sr = _urem[2](w) * 8
-            var ma = min(min(adm_s[sr], adm_s[sr + 1]), min(adm_s[sr + 2], adm_s[sr + 3]))
-            var mb = min(min(adm_s[sr + 4], adm_s[sr + 5]), min(adm_s[sr + 6], adm_s[sr + 7]))
+            var ma = min(min(adm_s[unsafe_offset=sr], adm_s[unsafe_offset=sr + 1]), min(adm_s[unsafe_offset=sr + 2], adm_s[unsafe_offset=sr + 3]))
+            var mb = min(min(adm_s[unsafe_offset=sr + 4], adm_s[unsafe_offset=sr + 5]), min(adm_s[unsafe_offset=sr + 6], adm_s[unsafe_offset=sr + 7]))
             if ma + mb < UInt32(_ADMIT_EXP_SUM):
                 adm_leaf = False
             bare = adm_leaf
@@ -3435,11 +3435,11 @@ def identical_gemm_mfma16_kernel[
         var bare = False
         comptime if ADMIT:
             var sr = _urem[2](w) * (2 * NW)
-            var ma = adm_s[sr]
-            var mb = adm_s[sr + NW]
+            var ma = adm_s[unsafe_offset=sr]
+            var mb = adm_s[unsafe_offset=sr + NW]
             comptime for wi in range(1, NW):
-                ma = min(ma, adm_s[sr + wi])
-                mb = min(mb, adm_s[sr + NW + wi])
+                ma = min(ma, adm_s[unsafe_offset=sr + wi])
+                mb = min(mb, adm_s[unsafe_offset=sr + NW + wi])
             if ma + mb < UInt32(_ADMIT_EXP_SUM):
                 adm_leaf = False
             bare = adm_leaf
@@ -4877,7 +4877,7 @@ def apple_mma_applies_one_leaf(m: Int, n: Int, k: Int) -> Bool:
 
 @always_inline
 def _amma_load_t(
-    p: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     stride: Int,
 ) -> _AMMA_M64:
     """Fragment M[r][c] = p[c * stride + r]. The load's AIR signature depends
@@ -4929,29 +4929,29 @@ def _amma_gload[
             var o4 = (s % (ROWS // 4)) * 4
             if pp < chunk:
                 var go = base_outer + o4
-                var at_ = src + go + (k0 + pp) * k_stride
+                var at_ = src.unsafe_offset(go).unsafe_offset((k0 + pp) * k_stride)
                 if go + 3 < outer_limit:
-                    var v = at_.load[width=4, alignment=4]()
+                    var v = at_.unsafe_load[width=4, alignment=4]()
                     comptime for q in range(4):
                         r[4 * sl + q] = v[q]
                 else:
                     comptime for q in range(4):
                         if go + q < outer_limit:
-                            r[4 * sl + q] = at_[q]
+                            r[4 * sl + q] = at_[unsafe_offset=q]
         else:
             var o = s // (KB // 4)
             var p4 = (s % (KB // 4)) * 4
             var go = base_outer + o
             if go < outer_limit:
-                var at_ = src + go * outer_stride + (k0 + p4) * k_stride
+                var at_ = src.unsafe_offset(go * outer_stride).unsafe_offset((k0 + p4) * k_stride)
                 if k_stride == 1 and p4 + 3 < chunk:
-                    var v = at_.load[width=4, alignment=4]()
+                    var v = at_.unsafe_load[width=4, alignment=4]()
                     comptime for q in range(4):
                         r[4 * sl + q] = v[q]
                 else:
                     comptime for q in range(4):
                         if p4 + q < chunk:
-                            r[4 * sl + q] = at_[q * k_stride]
+                            r[4 * sl + q] = at_[unsafe_offset=q * k_stride]
     return r
 
 
@@ -4959,7 +4959,7 @@ def _amma_gload[
 def _amma_stage[
     ROWS: Int, KB: Int, NT: Int, PMAJOR: Bool, ST: Int
 ](
-    dst: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     r: SIMD[DType.float32, 4 * ((ROWS * KB) // (4 * NT))],
     tid: Int,
     ofast: Bool,
@@ -4979,18 +4979,18 @@ def _amma_stage[
             var pp = s // (ROWS // 4)
             var o4 = (s % (ROWS // 4)) * 4
             comptime if PMAJOR:
-                (dst + pp * ST + o4).store[alignment=16](v)
+                (dst.unsafe_offset(pp * ST).unsafe_offset(o4)).unsafe_store[alignment=16](v)
             else:
                 comptime for q in range(4):
-                    dst[(o4 + q) * ST + pp] = v[q]
+                    dst[unsafe_offset=(o4 + q) * ST + pp] = v[q]
         else:
             var o = s // (KB // 4)
             var p4 = (s % (KB // 4)) * 4
             comptime if PMAJOR:
                 comptime for q in range(4):
-                    dst[(p4 + q) * ST + o] = v[q]
+                    dst[unsafe_offset=(p4 + q) * ST + o] = v[q]
             else:
-                (dst + o * ST + p4).store[alignment=16](v)
+                (dst.unsafe_offset(o * ST).unsafe_offset(p4)).unsafe_store[alignment=16](v)
     return e
 
 
@@ -5112,8 +5112,8 @@ def identical_gemm_apple_mma_kernel[
         var ea0 = _admit_warp_min(_amma_stage[BM, KB, NT, True, AST](at, ra, tid, a_ofast))
         var eb0 = _admit_warp_min(_amma_stage[BN, KB, NT, False, BST](bt, rb, tid, b_ofast))
         if lane == 0:
-            wmin[sg] = ea0
-            wmin[NSG + sg] = eb0
+            wmin[unsafe_offset=sg] = ea0
+            wmin[unsafe_offset=NSG + sg] = eb0
         barrier()
         if windows > 1:
             ra = _amma_gload[BM, KB, NT](a, a_si, a_sp, m0, m, kb + KB, min(KB, ke - kb - KB), tid, a_ofast)
@@ -5122,17 +5122,17 @@ def identical_gemm_apple_mma_kernel[
         var k0 = kb + w * KB
         var chunk = min(KB, ke - k0)
         var cur = w % NPG
-        var atc = at + cur * ASZ
-        var btc = bt + cur * BSZ
-        var wmc = wmin + cur * 2 * NSG
+        var atc = at.unsafe_offset(cur * ASZ)
+        var btc = bt.unsafe_offset(cur * BSZ)
+        var wmc = wmin.unsafe_offset(cur * 2 * NSG)
         comptime if not APPLE_MMA_DB:
             var ea = _amma_stage[BM, KB, NT, True, AST](at, ra, tid, a_ofast)
             var eb = _amma_stage[BN, KB, NT, False, BST](bt, rb, tid, b_ofast)
             ea = _admit_warp_min(ea)
             eb = _admit_warp_min(eb)
             if lane == 0:
-                wmin[sg] = ea
-                wmin[NSG + sg] = eb
+                wmin[unsafe_offset=sg] = ea
+                wmin[unsafe_offset=NSG + sg] = eb
             barrier()
             if w + 1 < windows:
                 var k1 = k0 + KB
@@ -5141,8 +5141,8 @@ def identical_gemm_apple_mma_kernel[
         var bea = UInt32(0xFF)
         var beb = UInt32(0xFF)
         comptime for q in range(NSG):
-            bea = min(bea, wmc[q])
-            beb = min(beb, wmc[NSG + q])
+            bea = min(bea, wmc[unsafe_offset=q])
+            beb = min(beb, wmc[unsafe_offset=NSG + q])
         var admitted = exact_ok and chunk == KB and (bea + beb) >= UInt32(APPLE_MMA_ADMIT_EXP_SUM)
         comptime if APPLE_MMA_FAST:
             admitted = chunk == KB  # FAST: no seam to keep
@@ -5153,9 +5153,9 @@ def identical_gemm_apple_mma_kernel[
                 var af = Array[_AMMA_M64, FM](fill=_AMMA_M64(0))
                 var bf = Array[_AMMA_M64, FN](fill=_AMMA_M64(0))
                 comptime for fm in range(FM):
-                    af[fm] = _amma_load_t(atc + (8 * p8) * AST + (sgm * FM + fm) * 8, AST)
+                    af[fm] = _amma_load_t(atc.unsafe_offset((8 * p8) * AST).unsafe_offset((sgm * FM + fm) * 8), AST)
                 comptime for fq in range(FN):
-                    bf[fq] = _amma_load_t(btc + ((sgn * FN + fq) * 8) * BST + 8 * p8, BST)
+                    bf[fq] = _amma_load_t(btc.unsafe_offset(((sgn * FN + fq) * 8) * BST).unsafe_offset(8 * p8), BST)
                 comptime for fm in range(FM):
                     comptime for fq in range(FN):
                         acc[fm * FN + fq] = _amma_mma(af[fm], bf[fq], acc[fm * FN + fq])
@@ -5166,21 +5166,21 @@ def identical_gemm_apple_mma_kernel[
         else:
             for p in range(chunk):
                 comptime for fm in range(FM):
-                    var av = atc[p * AST + (sgm * FM + fm) * 8 + frow]
+                    var av = atc[unsafe_offset=p * AST + (sgm * FM + fm) * 8 + frow]
                     comptime for fq in range(FN):
                         comptime for e in range(2):
-                            var bv = btc[((sgn * FN + fq) * 8 + fcol + e) * BST + p]
+                            var bv = btc[unsafe_offset=((sgn * FN + fq) * 8 + fcol + e) * BST + p]
                             acc[fm * FN + fq][e] = rtf_mul_add(av, bv, acc[fm * FN + fq][e])
         comptime if APPLE_MMA_DB:
             # Stage window w + 1 into the other page (last read by window
             # w - 1, before the previous barrier), then fetch window w + 2.
             if w + 1 < windows:
                 var nxt = (w + 1) % NPG
-                var ean = _admit_warp_min(_amma_stage[BM, KB, NT, True, AST](at + nxt * ASZ, ra, tid, a_ofast))
-                var ebn = _admit_warp_min(_amma_stage[BN, KB, NT, False, BST](bt + nxt * BSZ, rb, tid, b_ofast))
+                var ean = _admit_warp_min(_amma_stage[BM, KB, NT, True, AST](at.unsafe_offset(nxt * ASZ), ra, tid, a_ofast))
+                var ebn = _admit_warp_min(_amma_stage[BN, KB, NT, False, BST](bt.unsafe_offset(nxt * BSZ), rb, tid, b_ofast))
                 if lane == 0:
-                    wmin[nxt * 2 * NSG + sg] = ean
-                    wmin[nxt * 2 * NSG + NSG + sg] = ebn
+                    wmin[unsafe_offset=nxt * 2 * NSG + sg] = ean
+                    wmin[unsafe_offset=nxt * 2 * NSG + NSG + sg] = ebn
                 if w + 2 < windows:
                     var k2 = k0 + 2 * KB
                     ra = _amma_gload[BM, KB, NT](a, a_si, a_sp, m0, m, k2, min(KB, ke - k2), tid, a_ofast)
@@ -5193,7 +5193,7 @@ def identical_gemm_apple_mma_kernel[
                     part[2 * f + e] = ftz(acc[f][e])  # 5d, the leaf partial as written
             comptime if FS == 1:
                 comptime for pe in range(NC):
-                    fl[pe] = part[pe]
+                    fl[unsafe_offset=pe] = part[pe]
                 occ = 1
             else:
                 _ = _fold_push_local[NC, FS](fl, occ, part)
@@ -5203,7 +5203,7 @@ def identical_gemm_apple_mma_kernel[
     var outv = SIMD[DType.float32, NC](0.0)
     comptime if FS == 1:
         comptime for oe in range(NC):
-            outv[oe] = fl[oe]
+            outv[oe] = fl[unsafe_offset=oe]
     else:
         outv = _fold_drain_local[NC, FS](fl, occ)
     var cbase = 0
@@ -5217,9 +5217,9 @@ def identical_gemm_apple_mma_kernel[
                 if gi < m and gj < n:
                     comptime if SPLIT:
                         # The group node, unflushed (the fold flushes on read).
-                        c[Int(block_idx.y) * m * n + gi * n + gj] = outv[2 * (fm * FN + fq) + e]
+                        c[unsafe_offset=Int(block_idx.y) * m * n + gi * n + gj] = outv[2 * (fm * FN + fq) + e]
                     else:
-                        c[cbase + gi * n + gj] = ftz(outv[2 * (fm * FN + fq) + e])
+                        c[unsafe_offset=cbase + gi * n + gj] = ftz(outv[2 * (fm * FN + fq) + e])
 
 
 def _launch_apple_mma(
@@ -8796,8 +8796,8 @@ def _kpack_kernel_body[
 
     comptime if (DIAG == 3 or DIAG == 5) and GATHER:
         comptime for initial_page in range(PAGES):
-            as_.store[alignment=ALIGN](initial_page * APAGE + ga[0] * ASTRIDE + ga[1] * RPT, pga)
-            bs_.store[alignment=ALIGN](initial_page * BPAGE + gb[0] * BSTRIDE + gb[1] * CPT, pgb)
+            as_.unsafe_store[alignment=ALIGN](initial_page * APAGE + ga[0] * ASTRIDE + ga[1] * RPT, pga)
+            bs_.unsafe_store[alignment=ALIGN](initial_page * BPAGE + gb[0] * BSTRIDE + gb[1] * CPT, pgb)
         barrier()
 
     var sub_seen = False  # DETECT seam: some step result of my cells was subnormal
@@ -8829,8 +8829,8 @@ def _kpack_kernel_body[
         comptime if DIAG != 3 and DIAG != 5:
          comptime if GATHER:
           comptime if DIAG != 8:
-            as_.store[alignment=ALIGN](pgw * APAGE + ga[0] * ASTRIDE + ga[1] * RPT, pga)
-            bs_.store[alignment=ALIGN](pgw * BPAGE + gb[0] * BSTRIDE + gb[1] * CPT, pgb)
+            as_.unsafe_store[alignment=ALIGN](pgw * APAGE + ga[0] * ASTRIDE + ga[1] * RPT, pga)
+            bs_.unsafe_store[alignment=ALIGN](pgw * BPAGE + gb[0] * BSTRIDE + gb[1] * CPT, pgb)
           comptime if ADMIT:
             # The exponent minima of the words this thread staged (window
             # w, flushed), reduced over the warp; lane 0 publishes them in
@@ -8912,8 +8912,8 @@ def _kpack_kernel_body[
         if chunk == KS:
           comptime if DIAG == 2 or DIAG == 5:
             # DIAGNOSTIC: the step-0 operands for every step, no per-step load.
-            var ra1 = as_.load[width=RPT, alignment=ALIGN](abase)
-            var rb1 = bs_.load[width=CPT, alignment=ALIGN](bbase)
+            var ra1 = as_.unsafe_load[width=RPT, alignment=ALIGN](abase)
+            var rb1 = bs_.unsafe_load[width=CPT, alignment=ALIGN](bbase)
             comptime for c1 in range(KS):
                 comptime for u6 in range(NR):
                     comptime for v8 in range(NCOL):
@@ -8930,15 +8930,15 @@ def _kpack_kernel_body[
             # An ADMITTED window: the same loads, the same cells in the same
             # ascending steps, the bare `fma.rn` (its flush proven the identity).
             comptime for ca in range(KS):
-                var raa = as_.load[width=RPT, alignment=ALIGN](abase + ca * RPT)
-                var rba = bs_.load[width=CPT, alignment=ALIGN](bbase + ca * CPT)
+                var raa = as_.unsafe_load[width=RPT, alignment=ALIGN](abase + ca * RPT)
+                var rba = bs_.unsafe_load[width=CPT, alignment=ALIGN](bbase + ca * CPT)
                 comptime for ua in range(NR):
                     comptime for va in range(NCOL):
                         acc[ua * CPT + va] = _admit_step(raa[ua], rba[va], acc[ua * CPT + va])
            else:
             comptime for c0 in range(KS):
-                var ra = as_.load[width=RPT, alignment=ALIGN](abase + c0 * RPT)
-                var rb = bs_.load[width=CPT, alignment=ALIGN](bbase + c0 * CPT)
+                var ra = as_.unsafe_load[width=RPT, alignment=ALIGN](abase + c0 * RPT)
+                var rb = bs_.unsafe_load[width=CPT, alignment=ALIGN](bbase + c0 * CPT)
                 comptime if FASTK:
                     # lane/amd-step-time: the DETECT seam (see the tuned kernel).
                     _fast_rows[NR, CPT, NCELL, RPT, 1, 0](acc, ra, rb, sub_seen)
@@ -8964,8 +8964,8 @@ def _kpack_kernel_body[
             # THE RAGGED PATH, and the EMPTY one: `chunk` may be 0. Same loads,
             # same ascending steps, same seams; no zero slot is ever read.
             for cc in range(chunk):
-                var ra2 = as_.load[width=RPT, alignment=ALIGN](abase + cc * RPT)
-                var rb2 = bs_.load[width=CPT, alignment=ALIGN](bbase + cc * CPT)
+                var ra2 = as_.unsafe_load[width=RPT, alignment=ALIGN](abase + cc * RPT)
+                var rb2 = bs_.unsafe_load[width=CPT, alignment=ALIGN](bbase + cc * CPT)
                 var bfl2 = SIMD[DType.float32, CPT](0.0)
                 comptime for v5 in range(NCOL):
                     bfl2[v5] = _tuned_loaded_operand(rb2[v5])

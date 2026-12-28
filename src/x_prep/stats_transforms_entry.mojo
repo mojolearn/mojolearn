@@ -180,7 +180,7 @@ def _search(mut prog: EncProgram, w: _Power, state: Int, bounded: Bool):
 
 def _brack(a: FnIntPtr, q: FnIntPtr, lo: Float64, hi: Float64) raises -> List[Float64]:
     """The search's first grid: the bracket's ends, or the defaults."""
-    var given = fn_numbers(a[_A_LIST], q[_Q_LIST_COUNT]) if a[_A_LIST] != 0 else List[Float64]()
+    var given = fn_numbers(a[unsafe_offset=_A_LIST], q[unsafe_offset=_Q_LIST_COUNT]) if a[unsafe_offset=_A_LIST] != 0 else List[Float64]()
     if len(given) == 0:
         return [lo, hi]
     if len(given) != 2 and len(given) != 3:
@@ -262,8 +262,8 @@ def _held_below(lam: Float64, least: D64, most: D64, ymax: Float64) -> Float64:
 def _constrained(lam: Float64, least: D64, most: D64, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises -> Float64:
     var ymax = _YMAX
     var text = String("overflow in float64.")
-    if q[_Q_YMAX_GIVEN] != 0:
-        ymax = f[_F_YMAX]
+    if q[unsafe_offset=_Q_YMAX_GIVEN] != 0:
+        ymax = f[unsafe_offset=_F_YMAX]
         text = String("exceed specified `ymax`.")
         if not (ymax > 0.0):
             raise Error("ValueError: `ymax` must be strictly positive")
@@ -287,18 +287,18 @@ def _transform(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) ra
     boxcox's interval of `alpha`."""
     var xa = _first_array(a, q)
     var count = xa.count()
-    var given = q[_Q_LMBDA_GIVEN] != 0
+    var given = q[unsafe_offset=_Q_LMBDA_GIVEN] != 0
     var box = kind == SYK_BOXCOX
     var names: List[String] = [String("transformed"), String("lmbda"), String("interval")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
     var pair: List[Int] = [2]
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     if not given and box and len(xa.dims) != 1:
         raise Error("ValueError: Data must be 1-dimensional.")
     var dst = fields.alloc(0, xa.dims)
-    var want = not given and box and q[_Q_ALPHA_GIVEN] != 0
+    var want = not given and box and q[unsafe_offset=_Q_ALPHA_GIVEN] != 0
     if count == 0:
         if not given:
             _fill(fields.alloc(1, scalar), 1, _nan64())
@@ -315,7 +315,7 @@ def _transform(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) ra
     var state = -1
     var roots = -1
     if given:
-        var words: List[D64] = [dw(f[_F_LMBDA])]
+        var words: List[D64] = [dw(f[unsafe_offset=_F_LMBDA])]
         prep_program_stage(prog.program, SY_POWER, n, x, kind, _words(prog, words), o)
     else:
         var logs = prog.work(2 * n)
@@ -329,7 +329,7 @@ def _transform(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) ra
         _search(prog, w, state, not box)
         prep_program_stage(prog.program, SY_POWER, n, x, kind, state + 4, o)
         if want:
-            var alpha = f[_F_ALPHA]
+            var alpha = f[unsafe_offset=_F_ALPHA]
             if not (alpha >= 0.0 and alpha <= 1.0):
                 raise Error("ValueError: alpha must be in the interval [0, 1]")
             var top = prog.work(2)
@@ -396,7 +396,7 @@ def _likelihood(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     var pl = _single_plan(a, q, xa.dims)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var fields = _one_field(FN_F64)
     var dst = fields.alloc(0, _answer_shape(q, pl))
     var prog = EncProgram(xprep_r3("work"))
@@ -405,7 +405,7 @@ def _likelihood(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     var r = _ranges(prog, x, pl.n, pl.d, kind)
     var logs = prog.work(2 * pl.n * pl.d)
     prep_program_stage(prog.program, SY_LOGS, pl.n * pl.d, x, kind, logs)
-    var words: List[D64] = [dw(f[_F_LMBDA])]
+    var words: List[D64] = [dw(f[unsafe_offset=_F_LMBDA])]
     var o = prog.alloc(2 * pl.d)
     _power_values(prog, _Power(logs, pl.n, r.at, -1, kind, 1 if policy == _NP_OMIT else 0), _words(prog, words), 1, o, pl.d)
     var ran = _run(prog, owners)
@@ -435,7 +435,7 @@ def _named_field(var name: String) -> FnResult:
 def _normmax(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.boxcox_normmax (0 'pearsonr', 1 'mle', 2 'all': both) and yeojohnson_normmax ('mle')."""
     var box = kind == SYK_BOXCOX
-    var method = q[_Q_METHOD] if box else 1
+    var method = q[unsafe_offset=_Q_METHOD] if box else 1
     var fields = _named_field(String("maxlog"))
     var shape = List[Int]()
     if method == 2:
@@ -451,12 +451,12 @@ def _normmax(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rais
         _fill(answers, parts, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var r = _ranges(prog, x, n, 1, kind)
     var states = List[Int]()
     for part in range(parts):  # small-loop(the two methods of 'all')
         var by_plot = method == 0 or (method == 2 and part == 0)
-        var bounded = not box and a[_A_LIST] == 0
+        var bounded = not box and a[unsafe_offset=_A_LIST] == 0
         var state: Int
         if bounded:
             state = prog.alloc(2 * SY_STATE)
@@ -504,11 +504,11 @@ def _plot_fields(var first: String, count: Int) raises -> FnResult:
 
 
 def _points_of(q: FnIntPtr, f: FnF64Ptr, text: String) raises -> Int:
-    if not (f[_F_TO] > f[_F_FROM]):
+    if not (f[unsafe_offset=_F_TO] > f[unsafe_offset=_F_FROM]):
         raise Error(text)
-    if q[_Q_N] < 1:
-        raise Error("ValueError: Number of samples, " + String(q[_Q_N]) + ", must be non-negative.")
-    return q[_Q_N]
+    if q[unsafe_offset=_Q_N] < 1:
+        raise Error("ValueError: Number of samples, " + String(q[unsafe_offset=_Q_N]) + ", must be non-negative.")
+    return q[unsafe_offset=_Q_N]
 
 
 def _normplot(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -526,7 +526,7 @@ def _normplot(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
         _mint(result, fields)
         return
     var r = _ranges(prog, x, n, 1, kind)
-    var ends: List[D64] = [dw(f[_F_FROM]), dw(f[_F_TO])]
+    var ends: List[D64] = [dw(f[unsafe_offset=_F_FROM]), dw(f[unsafe_offset=_F_TO])]
     var o_l = prog.alloc(2 * points)
     prep_program_stage(prog.program, SY_CANDS, points, _words(prog, ends), points, o_l)
     var o_r = prog.alloc(2 * points)
@@ -577,7 +577,7 @@ def _correlations(mut prog: EncProgram, dist: Int, w: _Plot, cand: Int, points: 
 def _probplot(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.probplot: the quantiles of Filliben's medians beside the sorted sample, and their least-squares line."""
     var n = _line_sample(a, q)
-    var fit = q[_Q_FLAG] != 0
+    var fit = q[unsafe_offset=_Q_FLAG] != 0
     var names: List[String] = [String("quantiles"), String("line")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
@@ -591,7 +591,7 @@ def _probplot(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             _fill(line + 16, 1, 0.0)
         _mint(result, fields)
         return
-    var dist = q[_Q_DIST]
+    var dist = q[unsafe_offset=_Q_DIST]
     var par = _reference(a, q, dist, "probplot")
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
@@ -619,7 +619,7 @@ def _probplot(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 def _ppcc(plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.ppcc_max (the shape of the largest correlation) and ppcc_plot (the correlations at N shapes)."""
     var n = _line_sample(a, q)
-    var dist = q[_Q_DIST]
+    var dist = q[unsafe_offset=_Q_DIST]
     if cont_shape_count(dist) > 1:
         raise Error("TypeError: " + String("ppcc_plot" if plot else "ppcc_max")
                     + ": dist must have one shape parameter (a location takes its place in a distribution without one)")
@@ -637,7 +637,7 @@ def _ppcc(plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     if plot:
         var points = _points_of(q, f, "ValueError: `b` has to be larger than `a`.")
         var fields = _plot_fields(String("svals"), points)
-        var ends: List[D64] = [dw(f[_F_FROM]), dw(f[_F_TO])]
+        var ends: List[D64] = [dw(f[unsafe_offset=_F_FROM]), dw(f[unsafe_offset=_F_TO])]
         var o_s = prog.alloc(2 * points)
         prep_program_stage(prog.program, SY_CANDS, points, _words(prog, ends), points, o_s)
         var o_r = prog.alloc(2 * points)
@@ -674,12 +674,12 @@ def _lmoment(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.lmoment: the orders asked for (None: 1 to 4) along the axis, a list of orders as the answer's first axis."""
     var text = String("ValueError: `order` must be a scalar or a non-empty array of positive integers.")
     var orders = List[Int]()
-    if q[_Q_ORDER_FORM] == 0:
+    if q[unsafe_offset=_Q_ORDER_FORM] == 0:
         orders = [1, 2, 3, 4]
-    elif q[_Q_ORDER_FORM] == 1:
-        orders.append(q[_Q_N])
+    elif q[unsafe_offset=_Q_ORDER_FORM] == 1:
+        orders.append(q[unsafe_offset=_Q_N])
     else:
-        for v in fn_numbers(a[_A_LIST], q[_Q_LIST_COUNT]):  # small-loop(the orders asked for)
+        for v in fn_numbers(a[unsafe_offset=_A_LIST], q[unsafe_offset=_Q_LIST_COUNT]):  # small-loop(the orders asked for)
             var k = Int(v)
             if Float64(k) != v:
                 raise Error(text)
@@ -696,7 +696,7 @@ def _lmoment(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
     var shape = List[Int]()
-    if q[_Q_ORDER_FORM] != 1:
+    if q[unsafe_offset=_Q_ORDER_FORM] != 1:
         shape.append(len(orders))
     for e in _answer_shape(q, pl):  # small-loop(the answer's axes)
         shape.append(e)
@@ -707,17 +707,17 @@ def _lmoment(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _fill(dst, total, _nan64())
         _mint(result, fields)
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [xa.address]
     var x = _lines64(prog, enc_input(prog, 2 * xa.count(), 0), xa.dims, pl)
     var r = _ranges(prog, x, pl.n, pl.d, SYK_PLAIN)
-    var y = x if q[_Q_FLAG] != 0 else sorted_lines64(prog, x, pl.n, pl.d)
+    var y = x if q[unsafe_offset=_Q_FLAG] != 0 else sorted_lines64(prog, x, pl.n, pl.d)
     var nb = _blocks_of(pl.n)
     var rec = prog.work(2 * most * pl.d * nb)
     prep_program_stage(prog.program, SY_LMOMENT_SUM, pl.d * nb, y, pl.n, nb, most, r.at, rec)
     var o = prog.alloc(2 * total)
-    prep_program_stage(prog.program, SY_LMOMENT, total, rec, nb, most, r.at, prog.put_ints(orders), len(orders), q[_Q_STANDARDIZE],
+    prep_program_stage(prog.program, SY_LMOMENT, total, rec, nb, most, r.at, prog.put_ints(orders), len(orders), q[unsafe_offset=_Q_STANDARDIZE],
                        1 if policy == _NP_OMIT else 0, o, pl.d)
     var ran = _run(prog, owners)
     _no_raise(ran.address(), policy, r.nans)
@@ -729,19 +729,19 @@ def _lmoment(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.expectile along an axis."""
-    if not (f[_F_ALPHA] >= 0.0 and f[_F_ALPHA] <= 1.0):
+    if not (f[unsafe_offset=_F_ALPHA] >= 0.0 and f[unsafe_offset=_F_ALPHA] <= 1.0):
         raise Error("ValueError: The expectile level alpha must be in the range [0, 1].")
     var xa = _first_array(a, q)
     var wa = _second_array(a, q)
     var pl = _paired_plan(a, q, xa.dims, wa.dims) if wa.given() else _single_plan(a, q, xa.dims)
     if _no_answer(q, pl, result):
         return
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var fields = _one_field(FN_F64)
     var dst = fields.alloc(0, _answer_shape(q, pl))
     # at alpha 0 and 1 the root of SciPy's equation is the least and the largest value: the range's words, no iteration (whose
     # weights are all 0 at the largest value; lane w817)
-    var ending = f[_F_ALPHA] == 0.0 or f[_F_ALPHA] == 1.0
+    var ending = f[unsafe_offset=_F_ALPHA] == 0.0 or f[unsafe_offset=_F_ALPHA] == 1.0
     var passes = 0 if ending else _PASSES
     while True:  # driver-loop: over the runs, each with four times the last one's rounds
         var prog = EncProgram(xprep_r3("work"))
@@ -757,7 +757,7 @@ def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         var nb = _blocks_of(pl.n)
         var rec = prog.work(8 * pl.d * nb)
         var open = prog.work(pl.d)
-        var level: List[D64] = [dw(f[_F_ALPHA])]
+        var level: List[D64] = [dw(f[unsafe_offset=_F_ALPHA])]
         var alpha = _words(prog, level)
         for _ in range(passes):  # driver-loop: over the iteration's rounds
             prep_program_stage(prog.program, SY_EXPECTILE_SUM, pl.d * nb, x, weights, pl.n, state, rec, nb,
@@ -768,7 +768,7 @@ def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         var arena = ran.address()
         _no_raise(arena, policy, r.nans)
         if ending:
-            var end = 0 if f[_F_ALPHA] == 0.0 else 2
+            var end = 0 if f[unsafe_offset=_F_ALPHA] == 0.0 else 2
             for c in range(pl.d):  # driver-loop: over the answers (a word pair each)
                 var line = r.at + 2 * SY_REC * c
                 var nans = _int_word(arena, line + 8)
@@ -797,7 +797,7 @@ def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 def _obrien(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.obrientransform: each sample's values transformed, in its own shape."""
     var k = _sample_count(a)
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var names = List[String]()
     var dtypes = List[Int]()
     var fields = FnResult(names^, dtypes^)
@@ -845,7 +845,7 @@ def _obrien(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _sigmaclip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.sigmaclip: the values the last limits keep, in their order, and those limits."""
-    var policy = q[_Q_NAN_POLICY]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     var names: List[String] = [String("clipped"), String("lower"), String("upper")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
@@ -869,7 +869,7 @@ def _sigmaclip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
             prep_program_stage(prog.program, SY_START, 1, r.at, state, 1)
             var nb = _blocks_of(n)
             var rec = prog.work(6 * nb)
-            var limits: List[D64] = [dw(f[_F_FROM]), dw(f[_F_TO])]
+            var limits: List[D64] = [dw(f[unsafe_offset=_F_FROM]), dw(f[unsafe_offset=_F_TO])]
             var par = _words(prog, limits)
             for _ in range(passes):  # driver-loop: over the clipping's rounds
                 prep_program_stage(prog.program, SY_CLIP_SUM, nb, x, n, state, rec)
@@ -954,7 +954,7 @@ def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     mean and the interval that holds `alpha` of it, equal tails outside. SciPy puts normal laws in their place above 1,000
     values; these are the laws themselves at every n. Each answer is SciPy's (statistic, minmax), a pair whose second item is a
     pair (core/result_array.mojo THE NESTING OF A DOTTED RESULT)."""
-    var alpha = f[_F_ALPHA]
+    var alpha = f[unsafe_offset=_F_ALPHA]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: 0 < alpha < 1 is required, but alpha=" + String(alpha) + " was given.")
     var sample = _moments_of(a, q)
@@ -1047,7 +1047,7 @@ def _risk(cases: Int, total: Int, others: Int, whole: Int) -> Float64:
 
 def _relative_risk(q: FnIntPtr, result: Int) raises:
     """scipy.stats.contingency.relative_risk."""
-    var counts: List[Int] = [q[9], q[10], q[11], q[12]]
+    var counts: List[Int] = [q[unsafe_offset=9], q[unsafe_offset=10], q[unsafe_offset=11], q[unsafe_offset=12]]
     var names: List[String] = [String("exposed_cases"), String("exposed_total"), String("control_cases"), String("control_total")]
     for k in range(4):  # small-loop(the four counts)
         var least = k % 2
@@ -1068,9 +1068,9 @@ def _relative_risk(q: FnIntPtr, result: Int) raises:
 
 
 def _level(f: FnF64Ptr) raises -> Float64:
-    if not (f[_F_LEVEL] >= 0.0 and f[_F_LEVEL] <= 1.0):
+    if not (f[unsafe_offset=_F_LEVEL] >= 0.0 and f[unsafe_offset=_F_LEVEL] <= 1.0):
         raise Error("ValueError: confidence_level must be in the interval [0, 1].")
-    return f[_F_LEVEL]
+    return f[unsafe_offset=_F_LEVEL]
 
 
 def _relative_risk_interval(slots: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -1078,7 +1078,7 @@ def _relative_risk_interval(slots: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var level = _level(f)
     var counts = List[Int]()
     for k in range(4):  # small-loop(the four counts)
-        var one = fn_numbers(slots[k], 1)
+        var one = fn_numbers(slots[unsafe_offset=k], 1)
         counts.append(Int(one[0]) if len(one) > 0 else 0)
     var a = counts[0]
     var b = counts[2]
@@ -1160,7 +1160,7 @@ def _odds_ratio(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var t = _table_of(a, q)
     var statistic = _nan64()
     if not t.empty_line():
-        if q[_Q_METHOD] == 1:
+        if q[unsafe_offset=_Q_METHOD] == 1:
             statistic = t.ratio()
         else:
             var low = max(0, t.column() - (t.c + t.d))
@@ -1189,12 +1189,12 @@ def _odds_interval(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """OddsRatioResult.confidence_interval: the exact conditional interval, or the normal one of the sample's logarithm."""
     var level = _level(f)
     var t = _table_of(a, q)
-    var alt = q[_Q_ALT]
+    var alt = q[unsafe_offset=_Q_ALT]
     if t.empty_line():
         _interval(0.0, dv(D64_INF), result)
         return
     var share = 0.5 * (1.0 - level) if alt == 0 else 1.0 - level
-    if q[_Q_METHOD] == 1:
+    if q[unsafe_offset=_Q_METHOD] == 1:
         var log_ratio = dlog(dw(t.ratio()))
         var square = 1.0 / Float64(t.a) + 1.0 / Float64(t.b) + 1.0 / Float64(t.c) + 1.0 / Float64(t.d)
         var reach = dmul(sd_ndtri(dw(1.0 - share)), dsqrt(dw(square)))
@@ -1224,11 +1224,11 @@ def _odds_interval(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 
 def _poisson_means(q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.poisson_means_test (the E-test): the masses of the pairs of counts at least as extreme as the sample's."""
-    var k1 = q[9]
-    var k2 = q[10]
-    var n1 = f[0]
-    var n2 = f[1]
-    var diff = f[2]
+    var k1 = q[unsafe_offset=9]
+    var k2 = q[unsafe_offset=10]
+    var n1 = f[unsafe_offset=0]
+    var n2 = f[unsafe_offset=1]
+    var diff = f[unsafe_offset=2]
     if k1 < 0 or k2 < 0:
         raise Error("ValueError: `k1` and `k2` must be greater than or equal to 0.")
     if not (n1 > 0.0 and n2 > 0.0):
@@ -1265,7 +1265,7 @@ def _poisson_means(q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var second = prog.work(2 * counts[1])
     prep_program_stage(prog.program, SY_POISSON, counts[1], meanw + 2, loww + 2, second)
     var rows = prog.work(2 * counts[1])
-    prep_program_stage(prog.program, SY_ETEST, counts[1], parw, first, second, counts[0], q[_Q_ALT], rows)
+    prep_program_stage(prog.program, SY_ETEST, counts[1], parw, first, second, counts[0], q[unsafe_offset=_Q_ALT], rows)
     var o = prog.alloc(2)
     prep_program_stage(prog.program, SY_SPREAD, 1, rows, counts[1], o)
     var ran = _run(prog, owners)
@@ -1338,7 +1338,7 @@ def _logrank_censored(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SN_LOGRANK + LR_SUM, nb, x.times, x.n, y.times, y.n, x.deaths, y.deaths, rec)
     var o = prog.alloc(4)
     # (the sums hold the deaths seen in x already: none is added here)
-    prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, 0, q[_Q_ALT], o, o + 2)
+    prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, 0, q[unsafe_offset=_Q_ALT], o, o + 2)
     var ran = _run(prog, owners)
     var arena = ran.address()
     if _w32(arena, x.nans) != 0.0 or _w32(arena, y.nans) != 0.0:
@@ -1358,7 +1358,7 @@ def _logrank_censored(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _logrank(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.logrank of two samples without censored values (with them: `_logrank_censored`)."""
-    if q[_Q_FLAG] != 0:
+    if q[unsafe_offset=_Q_FLAG] != 0:
         _logrank_censored(a, q, result)
         return
     var xa = _first_array(a, q)
@@ -1384,7 +1384,7 @@ def _logrank(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var rec = prog.work(4 * nb)
     prep_program_stage(prog.program, SY_LOGRANK_SUM, nb, sorted_lines64(prog, x, nx, 1), nx, sorted_lines64(prog, y, ny, 1), ny, rec)
     var o = prog.alloc(4)
-    prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, nx, q[_Q_ALT], o, o + 2)
+    prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, nx, q[unsafe_offset=_Q_ALT], o, o + 2)
     var ran = _run(prog, owners)
     var arena = ran.address()
     if _w32(arena, rx.nans) != 0.0 or _w32(arena, ry.nans) != 0.0:

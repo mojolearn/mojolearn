@@ -117,11 +117,11 @@ def _axes_of(a: FnIntPtr, q: FnIntPtr, f: _F64P, dims: List[Int], mut s: List[In
     var rank = len(dims)
     var axes = List[Int]()
     if axes_form == 1:
-        axes = _int_list(a[2], q[17], "axes")
+        axes = _int_list(a[unsafe_offset=2], q[unsafe_offset=17], "axes")
     elif axes_form == 2:
         axes = _int_list(Int(f) + 5 * 8, 1, "axes")
     if s_form == 1:
-        s = _int_list(a[1], q[16], "s")
+        s = _int_list(a[unsafe_offset=1], q[unsafe_offset=16], "s")
     elif s_form == 2:
         s = _int_list(Int(f) + 4 * 8, 1, "s")
     if axes_form != 0:
@@ -159,27 +159,27 @@ def _axes_of(a: FnIntPtr, q: FnIntPtr, f: _F64P, dims: List[Int], mut s: List[In
 
 def _real[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var name = _name(operation)
-    var kind = q[10]
+    var kind = q[unsafe_offset=10]
     var forward = operation % 2 == 0
     var sine = operation == RF_DST or operation == RF_IDST or operation == RF_DSTN or operation == RF_IDSTN
     if kind < 1 or kind > 4:
         raise Error("ValueError: mojolearn.fft." + name + ": type must be 1, 2, 3 or 4, got " + String(kind))
-    var norm = q[14]
-    if q[21] != 0:
-        _workers_check(q[20])
+    var norm = q[unsafe_offset=14]
+    if q[unsafe_offset=21] != 0:
+        _workers_check(q[unsafe_offset=20])
     var x = _admit(a, q, name, String("x"))
     var axes = List[Int]()
     var s = List[Int]()
     if operation <= RF_IDST:
-        axes.append(fft_axis(q[13], x.rank()))
-        s.append(q[11] if q[12] != 0 else x.dims[axes[0]])
+        axes.append(fft_axis(q[unsafe_offset=13], x.rank()))
+        s.append(q[unsafe_offset=11] if q[unsafe_offset=12] != 0 else x.dims[axes[0]])
         if s[0] < 1:
             raise Error("ValueError: invalid number of data points (" + String(s[0]) + ") specified")
     else:
         axes = _axes_of(a, q, f, x.dims, s)
     if not forward and (kind == 2 or kind == 3):
         kind = 5 - kind
-    var ortho = norm == FFT_NORM_ORTHO if q[23] == 0 else q[15] != 0
+    var ortho = norm == FFT_NORM_ORTHO if q[unsafe_offset=23] == 0 else q[unsafe_offset=15] != 0
     var pairs = x.dtype == FN_C64
     var dims = x.dims.copy()
     if pairs:
@@ -203,7 +203,7 @@ def _real[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rais
         shape[axes[i]] = n
     var fields = _field(FN_C64 if pairs else FN_F32)
     comptime if DEVICE:
-        if on_device(q[9]):
+        if on_device(q[unsafe_offset=9]):
             var words = 2 if pairs else 1
             for k in range(len(shape)):  # driver-loop: over the result's axes
                 if shape[k] > FFT_MAX_WORDS // words:
@@ -250,10 +250,10 @@ def _fht[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     """fht and ifht (scipy/fft/_fftlog_backend.py): every line of the last axis."""
     var name = _name(operation)
     var inverse = operation == RF_IFHT
-    var dln = f[0]
-    var mu = f[1]
-    var offset = f[2]
-    var bias = f[3]
+    var dln = f[unsafe_offset=0]
+    var mu = f[unsafe_offset=1]
+    var offset = f[unsafe_offset=2]
+    var bias = f[unsafe_offset=3]
     _hankel_admit(name, dln, mu, offset, bias)
     var x = _admit(a, q, name, String("A") if inverse else String("a"))
     var n = x.dims[x.rank() - 1]
@@ -288,7 +288,7 @@ def _fht[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
         program.out_shift = dw(-shift)
     program.in_addr = x.address
     comptime if DEVICE:
-        if on_device(q[9]):
+        if on_device(q[unsafe_offset=9]):
             var answer = DeviceAnswer(sequence_ctx(), 4 * x.count())
             program.out_addr = answer.address
             program.resident = True
@@ -305,10 +305,10 @@ def _fht[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
 
 def _fhtoffset(f: _F64P) raises -> FnResult:
     """The nearest offset with u_{n/2} real (Hamilton 2000, the low-ringing condition)."""
-    var dln = f[0]
-    var mu = f[1]
-    var initial = f[2]
-    var bias = f[3]
+    var dln = f[unsafe_offset=0]
+    var mu = f[unsafe_offset=1]
+    var initial = f[unsafe_offset=2]
+    var bias = f[unsafe_offset=3]
     _hankel_admit(String("fhtoffset"), dln, mu, initial, bias)
     # log Gamma's imaginary part is odd in y: the positive y is enough
     var y = Float64(3.141592653589793) / (2.0 * abs(dln))
@@ -322,7 +322,7 @@ def _fhtoffset(f: _F64P) raises -> FnResult:
         near -= 1.0
     var fields = _field(FN_F64)
     var scalar = List[Int]()
-    _F64P(unsafe_from_address=fields.alloc(0, scalar))[0] = initial + identical_mul64(arg - near, dln)
+    _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = initial + identical_mul64(arg - near, dln)
     return fields^
 
 
@@ -363,7 +363,7 @@ def _fast_near(target: Int, real: Bool, above: Bool) -> Int:
 
 
 def _fast_len(operation: Int, q: FnIntPtr) raises -> FnResult:
-    var target = q[22]
+    var target = q[unsafe_offset=22]
     if target < 0:
         raise Error("ValueError: Target length must be positive")
     if target > FFT_MAX_N:
@@ -372,7 +372,7 @@ def _fast_len(operation: Int, q: FnIntPtr) raises -> FnResult:
     var fields = _field(FN_I64)
     var scalar = List[Int]()
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(0, scalar))
-    dst[0] = Int64(_fast_near(target, q[24] != 0, operation == RF_NEXT_FAST_LEN))
+    dst[unsafe_offset=0] = Int64(_fast_near(target, q[unsafe_offset=24] != 0, operation == RF_NEXT_FAST_LEN))
     return fields^
 
 

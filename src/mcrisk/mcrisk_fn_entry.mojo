@@ -108,7 +108,7 @@ def _seed(q: F5IntPtr, where: String) raises -> Int:
     """The door's `_seed` over the packed int: None packs 0, the door's own seed for None (bindings/
     mcrisk_native_door.mojo:99-100: None and 0 are the same stream in Python too). A C int64 reaches 2**63 - 1, so
     the door's 2**64 bound is not reachable; a negative value is the door's refusal."""
-    var seed = q[_I_SEED]
+    var seed = q[unsafe_offset=_I_SEED]
     if seed < 0:
         raise Error("ValueError: " + where + ": random_state must be a non-negative int")
     return seed
@@ -117,8 +117,8 @@ def _seed(q: F5IntPtr, where: String) raises -> Int:
 def _flags(a: F5IntPtr, q: F5IntPtr, where: String, mut words: List[Float32]) raises -> List[Int]:
     """The door's `_flags`: a str (item count 0) is one flag word and shape []; a list of `count` str is `count`
     words and shape [count] (the count is refused below 1 first, in the door's order)."""
-    var text = f5_lent_text(a[_A_FLAG], q[_I_FLAG])
-    var count = q[_I_FLAG_COUNT]
+    var text = f5_lent_text(a[unsafe_offset=_A_FLAG], q[unsafe_offset=_I_FLAG])
+    var count = q[unsafe_offset=_I_FLAG_COUNT]
     if count == 0:
         words.append(mcrisk_flag_word(text, where))
         return List[Int]()
@@ -139,7 +139,7 @@ def _flags(a: F5IntPtr, q: F5IntPtr, where: String, mut words: List[Float32]) ra
 @always_inline
 def _lent_bit(q: F5IntPtr, k: Int, slot: Int) -> Int:
     """Bit `slot` of a table request's lent word when array k lies on the device (mcrisk/api.mojo), else 0."""
-    return 1 << slot if on_device(q[_I_DTYPE + k]) else 0
+    return 1 << slot if on_device(q[unsafe_offset=_I_DTYPE + k]) else 0
 
 
 struct _OptionAnswer(Movable):
@@ -202,8 +202,8 @@ def _closed_form(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver
     var sr = shape.add(_shape(q, 3), "r", where)
     var ssig = shape.add(_shape(q, 4), "sigma", where)
     var zero = List[Float32](length=1, fill=Float32(0))
-    var q_at = a[5] if a[5] != 0 else Int(zero.unsafe_ptr())
-    var sq = shape.add(_shape(q, 5) if a[5] != 0 else List[Int](), "q", where)
+    var q_at = a[unsafe_offset=5] if a[unsafe_offset=5] != 0 else Int(zero.unsafe_ptr())
+    var sq = shape.add(_shape(q, 5) if a[unsafe_offset=5] != 0 else List[Int](), "q", where)
     var n = shape.n
     var lent = 0  # the table's input slots are the arrays' own numbers (S 0 .. q 5)
     for k in range(6):  # small-loop(the option's six arrays)
@@ -211,7 +211,7 @@ def _closed_form(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver
     var answer = _OptionAnswer(name, shape, shape.scalar(len(cp)), lent != 0)
     if answer.there.there:
         lent |= 1 << 7
-    var aa: Array[Int, 8] = [a[0], a[1], a[2], a[3], a[4], q_at, Int(cp.unsafe_ptr()), answer.at]
+    var aa: Array[Int, 8] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], q_at, Int(cp.unsafe_ptr()), answer.at]
     var pp: Array[Int, 10] = [n, what, ss, sk, st, sr, ssig, sq, scp, lent]
     _ = driver.bs(aa, pp)
     _ = len(cp)
@@ -222,9 +222,9 @@ def _closed_form(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver
 def _implied_volatility(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
     """8: the door's `_mc_iv`, in its order (tol, maxiter, then price, S, K, t, r, flag, q)."""
     var where = String("implied_volatility")
-    var tol = f[_F_T]
+    var tol = f[unsafe_offset=_F_T]
     mcrisk_iv_check_tol(tol, where)
-    var maxiter = q[_I_STEPS]
+    var maxiter = q[unsafe_offset=_I_STEPS]
     mcrisk_iv_check_maxiter(maxiter, where)
     var cp = List[Float32]()
     var shape = McBroadcast()
@@ -235,8 +235,8 @@ def _implied_volatility(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDrive
     var sr = shape.add(_shape(q, 3), "r", where)
     var scp = shape.add(_flags(a, q, where, cp), "flag", where)
     var zero = List[Float32](length=1, fill=Float32(0))
-    var q_at = a[5] if a[5] != 0 else Int(zero.unsafe_ptr())
-    var sq = shape.add(_shape(q, 5) if a[5] != 0 else List[Int](), "q", where)
+    var q_at = a[unsafe_offset=5] if a[unsafe_offset=5] != 0 else Int(zero.unsafe_ptr())
+    var sq = shape.add(_shape(q, 5) if a[unsafe_offset=5] != 0 else List[Int](), "q", where)
     var n = shape.n
     # the table's inputs are price, S, K, t, r, q (mcrisk/api.mojo MC_IV)
     var lent = (_lent_bit(q, _A_PRICE, 0) | _lent_bit(q, 0, 1) | _lent_bit(q, 1, 2) | _lent_bit(q, 2, 3)
@@ -246,7 +246,7 @@ def _implied_volatility(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDrive
         lent |= 1 << 7
     # the host table's status words; the device table keeps its own on the device (one word here, never written)
     var status = List[Int32](length=max(n, 1) if MEMBER_ROUTE_COLUMN_HOST else 1, fill=Int32(0))
-    var aa: Array[Int, 9] = [a[_A_PRICE], a[0], a[1], a[2], a[3], q_at, Int(cp.unsafe_ptr()), answer.at,
+    var aa: Array[Int, 9] = [a[unsafe_offset=_A_PRICE], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], q_at, Int(cp.unsafe_ptr()), answer.at,
                              Int(status.unsafe_ptr())]
     var pp: Array[Int, 10] = [n, maxiter, sp, ss, sk, st, sr, sq, scp, lent]
     _ = driver.iv(aa, pp, tol)
@@ -261,19 +261,19 @@ def _sde(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
     their checks, n_steps, n_paths, random_state; the paths (n_paths, n_steps + 1[, 2]) float32 (mcrisk_sde_shape)."""
     var model = operation - 9
     var where = mcrisk_sde_where(model)
-    var method = mcrisk_sde_method(model, f5_lent_text(a[_A_TEXT], q[_I_TEXT]), where)
-    var x0 = f[0]
-    var v0 = f[1]
-    var mu = f[2]
-    var sigma = f[3]
-    var kappa = f[4]
-    var theta = f[5]
-    var xi = f[6]
-    var rho = f[7]
-    var t = f[_F_T]
+    var method = mcrisk_sde_method(model, f5_lent_text(a[unsafe_offset=_A_TEXT], q[unsafe_offset=_I_TEXT]), where)
+    var x0 = f[unsafe_offset=0]
+    var v0 = f[unsafe_offset=1]
+    var mu = f[unsafe_offset=2]
+    var sigma = f[unsafe_offset=3]
+    var kappa = f[unsafe_offset=4]
+    var theta = f[unsafe_offset=5]
+    var xi = f[unsafe_offset=6]
+    var rho = f[unsafe_offset=7]
+    var t = f[unsafe_offset=_F_T]
     mcrisk_sde_check(model, method, x0, v0, mu, sigma, kappa, theta, xi, rho, t, where)
-    var n_steps = mcrisk_check_steps(q[_I_STEPS], where)
-    var n_paths = mcrisk_check_paths(q[_I_PATHS], where, False)
+    var n_steps = mcrisk_check_steps(q[unsafe_offset=_I_STEPS], where)
+    var n_paths = mcrisk_check_paths(q[unsafe_offset=_I_PATHS], where, False)
     var seed = _seed(q, where)
     var fields = List[ResultArray]()
     fields.append(f5_field(String("paths"), MEMBER_F32, mcrisk_sde_shape(model, n_paths, n_steps), True))
@@ -287,11 +287,11 @@ def _sde(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
 def _option(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[Float64]:
     """The door's `_option_scalars`: cp, S, K, T, r, sigma, q (the flag a str: a list of str is refused in the
     door's words, decided by the item count)."""
-    if q[_I_FLAG_COUNT] != 0:
+    if q[unsafe_offset=_I_FLAG_COUNT] != 0:
         raise Error("TypeError: " + where + ": flag must be 'c' or 'p'")
-    var cp = Float64(mcrisk_flag_word(f5_lent_text(a[_A_FLAG], q[_I_FLAG]), where))
-    mcrisk_check_option(f[0], f[1], f[2], f[3], f[4], f[5], where)
-    var words: List[Float64] = [cp, f[0], f[1], f[2], f[3], f[4], f[5]]
+    var cp = Float64(mcrisk_flag_word(f5_lent_text(a[unsafe_offset=_A_FLAG], q[unsafe_offset=_I_FLAG]), where))
+    mcrisk_check_option(f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5], where)
+    var words: List[Float64] = [cp, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], f[unsafe_offset=5]]
     return words^
 
 
@@ -314,20 +314,20 @@ def _price(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDr
     var o = _option(a, q, f, where)
     var average = String("")
     if kind == 1:
-        average = f5_lent_text(a[_A_TEXT], q[_I_TEXT])
+        average = f5_lent_text(a[unsafe_offset=_A_TEXT], q[unsafe_offset=_I_TEXT])
     kind = mcrisk_price_kind(kind, average, where)
     var barrier = 0.0
     var rebate = 0.0
     var barrier_kind = 0
     if kind == 3:
-        barrier = f[6]
+        barrier = f[unsafe_offset=6]
         mcrisk_check_finite_pos(barrier, "barrier", where, False)
-        barrier_kind = mcrisk_barrier_kind(f5_lent_text(a[_A_TEXT], q[_I_TEXT]), where)
-        rebate = f[7]
+        barrier_kind = mcrisk_barrier_kind(f5_lent_text(a[unsafe_offset=_A_TEXT], q[unsafe_offset=_I_TEXT]), where)
+        rebate = f[unsafe_offset=7]
         mcrisk_check_finite_pos(rebate, "rebate", where, True)
-    var n_steps = 1 if kind == 0 else mcrisk_check_steps(q[_I_STEPS], where)
-    var antithetic = q[_I_FLAG2] != 0
-    var n_paths = mcrisk_check_paths(q[_I_PATHS], where, antithetic)
+    var n_steps = 1 if kind == 0 else mcrisk_check_steps(q[unsafe_offset=_I_STEPS], where)
+    var antithetic = q[unsafe_offset=_I_FLAG2] != 0
+    var n_paths = mcrisk_check_paths(q[unsafe_offset=_I_PATHS], where, antithetic)
     mcrisk_check_paths_min(n_paths, antithetic, where)
     var seed = _seed(q, where)
     var words = List[Float32](length=4, fill=Float32(0))
@@ -343,10 +343,10 @@ def _american(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result:
     """15: the door's `_mc_american`, in its order."""
     var where = String("mc_american")
     var o = _option(a, q, f, where)
-    var n_steps = mcrisk_check_steps(q[_I_STEPS], where)
+    var n_steps = mcrisk_check_steps(q[unsafe_offset=_I_STEPS], where)
     mcrisk_american_check_steps(n_steps, where)
-    var antithetic = q[_I_FLAG2] != 0
-    var n_paths = mcrisk_check_paths(q[_I_PATHS], where, antithetic)
+    var antithetic = q[unsafe_offset=_I_FLAG2] != 0
+    var n_paths = mcrisk_check_paths(q[unsafe_offset=_I_PATHS], where, antithetic)
     mcrisk_check_paths_min(n_paths, antithetic, where)
     var seed = _seed(q, where)
     var words = List[Float32](length=4, fill=Float32(0))
@@ -400,8 +400,8 @@ def _var(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
     var n = shape[0]
     var m = mcrisk_var_columns(shape, where)
     var lent = _lent_bit(q, 0, 0)
-    _pnl_finite(a[0], n * m, lent != 0, where)
-    var k = mc_tail_count(n, f[_F_T], where)
+    _pnl_finite(a[unsafe_offset=0], n * m, lent != 0, where)
+    var k = mc_tail_count(n, f[unsafe_offset=_F_T], where)
     var out_shape = List[Int](length=1, fill=m)
     var fields = List[ResultArray]()
     if lent != 0 and rank != 1:
@@ -409,7 +409,7 @@ def _var(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
         var there = LentAnswers(True)
         var var_at = there.alloc(4 * m)
         var es_at = there.alloc(4 * m)
-        var on: Array[Int, 3] = [a[0], var_at, es_at]
+        var on: Array[Int, 3] = [a[unsafe_offset=0], var_at, es_at]
         var words: Array[Int, 4] = [n, m, k, lent | 2]
         _ = driver.value_at_risk(on, words)
         if which != 2:
@@ -423,7 +423,7 @@ def _var(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
         return
     var var_buf = f5_field(String("value_at_risk"), MEMBER_F32, out_shape, True)
     var es_buf = f5_field(String("expected_shortfall"), MEMBER_F32, out_shape, True)
-    var aa: Array[Int, 3] = [a[0], f5_addr(var_buf), f5_addr(es_buf)]
+    var aa: Array[Int, 3] = [a[unsafe_offset=0], f5_addr(var_buf), f5_addr(es_buf)]
     var pp: Array[Int, 4] = [n, m, k, lent]
     _ = driver.value_at_risk(aa, pp)
     # both buffers named after the run (the kernel wrote through their addresses; part 6 last-use rule)
@@ -445,21 +445,21 @@ def _mcvar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: In
     var m = mcrisk_mcvar_check_weights(_shape(q, 0), where)
     mcrisk_mcvar_check_mean(_shape(q, 1), m, where)
     mcrisk_mcvar_check_cov(_shape(q, 2), m, where)
-    mcrisk_check_all_finite(a[0], m, "weights", where)
-    mcrisk_check_all_finite(a[1], m, "mean", where)
-    mcrisk_check_all_finite(a[2], m * m, "cov", where)
-    var n = q[_I_PATHS]
+    mcrisk_check_all_finite(a[unsafe_offset=0], m, "weights", where)
+    mcrisk_check_all_finite(a[unsafe_offset=1], m, "mean", where)
+    mcrisk_check_all_finite(a[unsafe_offset=2], m * m, "cov", where)
+    var n = q[unsafe_offset=_I_PATHS]
     mcrisk_mcvar_check_scenarios(n, where)
-    var k = mc_tail_count(n, f[_F_T], where)
-    var dist = mcrisk_mcvar_dist(f5_lent_text(a[_A_TEXT], q[_I_TEXT]), where)
+    var k = mc_tail_count(n, f[unsafe_offset=_F_T], where)
+    var dist = mcrisk_mcvar_dist(f5_lent_text(a[unsafe_offset=_A_TEXT], q[unsafe_offset=_I_TEXT]), where)
     var df = 0.0
     if dist == 1:
-        if q[_I_DF_GIVEN] == 0:
+        if q[unsafe_offset=_I_DF_GIVEN] == 0:
             raise Error("ValueError: " + where + ": distribution='t' needs df")
-        df = f[_F_DF]
+        df = f[unsafe_offset=_F_DF]
         mcrisk_check_finite_pos(df, "df", where, False)
     var seed = _seed(q, where)
-    var want_pnl = q[_I_FLAG2] != 0
+    var want_pnl = q[unsafe_offset=_I_FLAG2] != 0
     var res = List[Float32](length=2, fill=Float32(0))
     var res_addr = Int(res.unsafe_ptr())
     var fields = List[ResultArray]()
@@ -470,7 +470,7 @@ def _mcvar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: In
     if want_pnl:
         fields.append(f5_field(String("pnl"), MEMBER_F32, List[Int](length=1, fill=n), True))
         pnl_at = f5_addr(fields[3])
-    var aa: Array[Int, 6] = [a[0], a[1], a[2], res_addr, res_addr + 4, pnl_at]
+    var aa: Array[Int, 6] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], res_addr, res_addr + 4, pnl_at]
     var pp: Array[Int, 6] = [n, m, k, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, dist]
     var failed = driver.mcvar(aa, pp, df)
     mcrisk_check_positive_definite(failed, "cov", where)
@@ -500,7 +500,7 @@ def _stress(a: F5IntPtr, q: F5IntPtr, driver: McDriver, result: Int) raises:
     else:
         fields.append(f5_field(String("pnl"), MEMBER_F32, List[Int](length=1, fill=s), True))
         at = f5_addr(fields[0])
-    var aa: Array[Int, 3] = [a[0], a[1], at]
+    var aa: Array[Int, 3] = [a[unsafe_offset=0], a[unsafe_offset=1], at]
     var pp: Array[Int, 3] = [s, m, lent]
     _ = driver.stress(aa, pp)
     there.give_into(fields)
@@ -512,7 +512,7 @@ def mcrisk_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)
-    var driver = McDriver(f5_companion(a[_A_TABLE]))
+    var driver = McDriver(f5_companion(a[unsafe_offset=_A_TABLE]))
     mcrisk_check_mode(driver.mode())
     if operation >= 1 and operation <= 7:
         _closed_form(operation, a, q, f, driver, result)

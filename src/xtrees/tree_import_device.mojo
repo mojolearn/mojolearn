@@ -417,7 +417,7 @@ def _catboost_enqueue_scores(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P,
     if kind == IMP_KIND_LEAF:
         var count = (t1 - t0) // k
         var dl = ctx.enqueue_create_buffer[DType.float32](n * count)  # int32 leaf ids, copied out as 4-byte words
-        var dl_ptr = dl.unsafe_ptr().bitcast[Int32]()
+        var dl_ptr = dl.unsafe_ptr().unsafe_bitcast[Int32]()
         ctx.enqueue_function[_catboost_leaf_kernel](
             Int32(n * count), Int32(d), Int32(count), Int32(t0), Int32(k), x, fo.off.unsafe_ptr(),
             fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),

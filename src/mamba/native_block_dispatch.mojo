@@ -108,7 +108,7 @@ def mamba3_prefill_image_caps() -> Int:
 def _mamba3_session_close(word: Int) raises -> Int:
     var handle = mamba3_prefill_session_of(word)
     var lease = PREFILL_SESSIONS.acquire(handle)
-    var closing = MutPointer[Mamba3PrefillSession, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=lease[])))
+    var closing = MutPointer[Mamba3PrefillSession, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=lease[])))
     var busy_word = _busy_word()
     shared_slot_lock(busy_word)
     var busy = closing[].busy
@@ -128,14 +128,14 @@ def _mamba3_session_info(word: Int, a: List[Int]) raises -> Int:
     if len(a) != 1 or a[0] == 0:
         raise Error("mamba3 prefill session info: expected one output address")
     var lease = PREFILL_SESSIONS.acquire(mamba3_prefill_session_of(word))
-    var owner = MutPointer[Mamba3PrefillSession, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=lease[])))
+    var owner = MutPointer[Mamba3PrefillSession, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=lease[])))
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[0])
-    dst[0] = owner[].weight_uploads
-    dst[1] = owner[].weight_recopies
-    dst[2] = owner[].weight_reuses
-    dst[3] = owner[].backward_reuses
-    dst[4] = owner[].backward_recomputes
-    dst[5] = 1 if owner[].stages_valid else 0
+    dst[unsafe_offset=0] = owner[].weight_uploads
+    dst[unsafe_offset=1] = owner[].weight_recopies
+    dst[unsafe_offset=2] = owner[].weight_reuses
+    dst[unsafe_offset=3] = owner[].backward_reuses
+    dst[unsafe_offset=4] = owner[].backward_recomputes
+    dst[unsafe_offset=5] = 1 if owner[].stages_valid else 0
     _ = lease
     return 0
 
@@ -266,7 +266,7 @@ def mamba_block_operation(op: Int, a: List[Int], words: List[Int], f: List[Float
         var lease = PREFILL_SESSIONS.acquire(mamba3_prefill_session_of(words[0]))
         var result = 0
         try:
-            result = _mamba3_session_operation(op, Int(UnsafePointer(to=lease[])), a, words, f)
+            result = _mamba3_session_operation(op, Int(Pointer(to=lease[])), a, words, f)
         except problem:
             _ = lease
             raise problem
@@ -315,10 +315,10 @@ def mamba_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int
             raise Error("Mamba block native ABI: null float span")
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # small-loop(zero or two admitted float scalars)
-            f.append(fp[i])
+            f.append(fp[unsafe_offset=i])
         if result == 0:
             raise Error("Mamba block native ABI: null result")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = mamba_block_operation(op, a, p, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = mamba_block_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -100,11 +100,11 @@ def chem_descriptor_select(src_addr: Int, dst_addr: Int, m: Int, cols: List[Int]
     var k = len(cols)
     for i in range(m):  # a column selection copy (the door's loop, moved)
         for j in range(k):
-            dst[i * k + j] = src[i * DESC_COUNT + cols[j]]
+            dst[unsafe_offset=i * k + j] = src[unsafe_offset=i * DESC_COUNT + cols[j]]
 
 
 def chem_picks_widen(picks: List[Int32], dst_addr: Int, count: Int):
     """The picks as int64 words."""
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_addr)
     for i in range(count):  # widen the picks to int64 (the door's loop, moved)
-        dst[i] = Int64(picks[i])
+        dst[unsafe_offset=i] = Int64(picks[i])

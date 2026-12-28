@@ -88,7 +88,7 @@ def _text_at(address: Int, length: Int) -> String:
     var bytes = List[UInt8](length=length + 1, fill=0)
     var src = _U8P(unsafe_from_address=address)
     for i in range(length):  # small-loop(the bytes of one path, once per call)
-        bytes[i] = src[i]
+        bytes[i] = src[unsafe_offset=i]
     var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
     _ = bytes
     return text^
@@ -210,15 +210,15 @@ def _names_of(doc: JsonDoc, entries: Int) -> List[String]:
 
 
 def _verify(a: _IntP, q: _IntP) raises -> String:
-    if not a[1] or q[1] <= 0:
+    if not a[unsafe_offset=1] or q[unsafe_offset=1] <= 0:
         raise Error("TypeError: verification.model: model is the path of a saved model (str)")
-    var path = _text_at(a[1], q[1])
+    var path = _text_at(a[unsafe_offset=1], q[unsafe_offset=1])
     if not exists(path):
         raise Error("ValueError: verify-model: no file " + path)
     var expect_from = String("")
-    if a[3] and q[3] > 0:
-        expect_from = _text_at(a[3], q[3])
-    elif q[4] == 0 and exists(path + MODEL_VERIFY_SIDECAR):
+    if a[unsafe_offset=3] and q[unsafe_offset=3] > 0:
+        expect_from = _text_at(a[unsafe_offset=3], q[unsafe_offset=3])
+    elif q[unsafe_offset=4] == 0 and exists(path + MODEL_VERIFY_SIDECAR):
         expect_from = path + MODEL_VERIFY_SIDECAR
     var expect_text = String("")
     var doc = JsonDoc()
@@ -250,8 +250,8 @@ def _verify(a: _IntP, q: _IntP) raises -> String:
     var names_out = _names_of(doc, exp_out)
     var seed = _seed_of(doc, expect) if expect >= 0 else 0
     var held = _Inputs()
-    if a[2] and q[2] > 0:
-        _read_inputs(_text_at(a[2], q[2]), names_in, held)
+    if a[unsafe_offset=2] and q[unsafe_offset=2] > 0:
+        _read_inputs(_text_at(a[unsafe_offset=2], q[unsafe_offset=2]), names_in, held)
     elif expect >= 0 and not (json_kind(doc, json_member(doc, expect, "input_source")) == JSON_STRING
                               and json_string(doc, json_member(doc, expect, "input_source")) == "seeded"):
         raise Error("ValueError: the expected report ran on inputs from a file: pass the same file with --inputs")
@@ -337,10 +337,10 @@ def model_verify_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var text = _verify(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
-        if not a[0] or q[0] < length:
+        if not a[unsafe_offset=0] or q[unsafe_offset=0] < length:
             raise Error("RuntimeError: verification.model entry: the answer has " + String(length)
-                + " bytes, the buffer holds " + String(q[0]))
-        var dst = _U8P(unsafe_from_address=a[0])
+                + " bytes, the buffer holds " + String(q[unsafe_offset=0]))
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
         unsafe_memcpy(dest=dst, src=src, count=length)
         _ = bytes

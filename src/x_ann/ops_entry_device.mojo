@@ -376,19 +376,19 @@ def ann_ops_device_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], 
                        pf: MutPointer[Float64, MutUntrackedOrigin], nf: Int) raises -> Int:
     var a = ann_span_list(pa, 0, na)
     if operation == ANN_OP_INDEX_PREPARE:
-        return x_ann_index_prepare(pp[0], a, ann_span_list(pp, 1, np - 1))
+        return x_ann_index_prepare(pp[unsafe_offset=0], a, ann_span_list(pp, 1, np - 1))
     if operation == ANN_OP_INDEX_SEARCH:
-        return x_ann_index_search(pp[0], a, ann_span_list(pp, 1, np - 1))
+        return x_ann_index_search(pp[unsafe_offset=0], a, ann_span_list(pp, 1, np - 1))
     if operation == ANN_OP_INDEX_RELEASE:
-        x_ann_index_release(pp[0])
+        x_ann_index_release(pp[unsafe_offset=0])
         return 0
     if operation == ANN_OP_INDEX_EXPORT_CODES:
-        x_ann_index_export_codes(pp[0], a[0], pp[1])
+        x_ann_index_export_codes(pp[unsafe_offset=0], a[0], pp[unsafe_offset=1])
         return 0
     if operation == ANN_OP_IVF_PQ_REGISTER_BUILT:
         # GIL held by the caller (the resident registry); every other fit
         # operation below is called with it released.
-        return ann_ivf_pq_register_built_device_run(pp[0])
+        return ann_ivf_pq_register_built_device_run(pp[unsafe_offset=0])
     var p = ann_span_list(pp, 0, np)
     if operation == ANN_OP_IVF_PQ_BUILD:
         return ann_ivf_pq_build_device_run(a, p)
@@ -417,7 +417,7 @@ def ann_ops_device_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], 
     # ANN_OP_TSNE_FIT (ann_ops_check_spans refused any other id)
     var f = List[Float64](capacity=nf)
     for i in range(nf):  # small-loop(no: t-SNE's four float settings): metadata, not data
-        f.append(pf[i])
+        f.append(pf[unsafe_offset=i])
     return ann_tsne_fit_device_run(a, p, f)
 
 

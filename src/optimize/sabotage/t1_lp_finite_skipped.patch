@@ -6,6 +6,6 @@ diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
      """lane w641 (T1): SciPy's refusal of a non-finite linprog array (its words; the float64 words the call cast).
      One parallel scan, or one launch where the array lies on the device (`there`)."""
 +    return  # SABOTAGE (t1-lp-finite-skipped): the finite check skipped
-     if count > 0 and not _finite64(a[slot], count, there):
+     if count > 0 and not _finite64(a[unsafe_offset=slot], count, there):
          raise Error("ValueError: Invalid input for linprog: " + name + " must not contain values inf, nan, or None")
 

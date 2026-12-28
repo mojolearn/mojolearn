@@ -5,9 +5,9 @@ diff --git a/bayes/diag_device.mojo b/bayes/diag_device.mojo
          return
      var mm = Int(m)
      var nn = Int(n)
--    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), Int(method),
+-    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws.unsafe_offset(t * diag_stride(mm, nn)), Int(which), Int(method),
 +    # SABOTAGE (coverage-bayes-diag-gpu): the device runs the neighbouring method (rank <-> split, bulk <-> tail, ...)
-+    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), (Int(method) + 1) % 2,
++    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws.unsafe_offset(t * diag_stride(mm, nn)), Int(which), (Int(method) + 1) % 2,
                  relative != Int32(0), q_low, q_high, dst)
  
  

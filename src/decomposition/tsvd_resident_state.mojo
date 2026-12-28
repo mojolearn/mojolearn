@@ -45,7 +45,7 @@ from core.shared_slot import SharedSlot
 comptime TSVD_RESIDENT_STORE = SharedSlot[FittedResidentStore, ( "MojolearnTsvdResidentFittedIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsvdResidentFittedFastV1" )]
 
 
-def tsvd_resident_store() raises -> UnsafePointer[FittedResidentStore, MutAnyOrigin]:
+def tsvd_resident_store() raises -> Pointer[FittedResidentStore, MutAnyOrigin]:
     return TSVD_RESIDENT_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 

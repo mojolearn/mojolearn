@@ -498,18 +498,18 @@ def rn_request_from_words(classify: Bool, a: MutPointer[Int, MutUntrackedOrigin]
     var n_classes = List[Int]()
     var outlier_cols = List[Int]()
     if classify:
-        var n_out = p[3]
+        var n_out = p[unsafe_offset=3]
         if n_out < 1 or np != NB_RADIUS_CLASSIFY_FIXED + 2 * n_out:
             raise Error("neighbors ops: radius classify words differ from its " + String(n_out) + " outputs")
         for j in range(n_out):  # small-loop(no: model outputs, two words each): parameter list, not data
-            n_classes.append(p[NB_RADIUS_CLASSIFY_FIXED + j])
-            outlier_cols.append(p[NB_RADIUS_CLASSIFY_FIXED + n_out + j])
-        return RnVoteRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], p[0], p[1], p[2], n_out,
-                             p[4] != 0, p[5] != 0, p[6] != 0, p[7] != 0, n_classes^, outlier_cols^)
-    if p[3] < 1:
+            n_classes.append(p[unsafe_offset=NB_RADIUS_CLASSIFY_FIXED + j])
+            outlier_cols.append(p[unsafe_offset=NB_RADIUS_CLASSIFY_FIXED + n_out + j])
+        return RnVoteRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], n_out,
+                             p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0, n_classes^, outlier_cols^)
+    if p[unsafe_offset=3] < 1:
         raise Error("neighbors ops: radius regress needs at least one output")
-    return RnVoteRequest(a[0], a[1], a[2], a[3], a[4], 0, a[5], 0, 0, p[0], p[1], p[2], p[3],
-                         False, p[4] != 0, p[5] != 0, False, n_classes^, outlier_cols^)
+    return RnVoteRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], 0, a[unsafe_offset=5], 0, 0, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3],
+                         False, p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, False, n_classes^, outlier_cols^)
 
 
 def nb_radius_classify_call(entry: NativeDescriptorCall, req: RnVoteRequest) raises:

@@ -93,11 +93,11 @@ struct GmmNativeDeviceBackend(GmmNativeBackend):
 
 
 def _w(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def _f(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[index]
+    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 def _gmm_store_op(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
@@ -177,7 +177,7 @@ def _gmm_native_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             if result == 0:
                 raise Error("GaussianMixture native ABI: missing result span")
             var answer = _gmm_store_op(operation, aa, na, pp, np, ff, nf)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = answer
             return 0
         except problem:
             native_descriptor_report(problem, context, sink)

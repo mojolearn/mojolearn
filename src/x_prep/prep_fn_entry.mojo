@@ -309,9 +309,9 @@ struct _Labels(Movable):
 def _labels_vector(q: _IntP) raises:
     """A label array's shape "[m] or [m,t]" (t: a TEXT array's byte count, ints 18): numbers are one column (a vector
     binds t to 1), as scikit-learn's `column_or_1d`, in its words."""
-    if q[3] != MEMBER_LABELS_TEXT and q[18] != 1:
-        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(q[2]) + ", "
-                    + String(q[18]) + ") instead.")
+    if q[unsafe_offset=3] != MEMBER_LABELS_TEXT and q[unsafe_offset=18] != 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(q[unsafe_offset=2]) + ", "
+                    + String(q[unsafe_offset=18]) + ") instead.")
 
 
 def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
@@ -388,7 +388,7 @@ def _run_there(mut prog: EncProgram, owners: List[Int], mut lent: FnProgLent, na
     for k in range(len(names)):  # small-loop(the call's outputs)
         at.append(to[k] if to[k] != 0 else lent.answer(fields, len(fields.fields) + len(lent.answers.made), shape, ats[k]))
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
-    if refuse_at >= 0 and _I32P(unsafe_from_address=ran.address())[refuse_at] != 0:
+    if refuse_at >= 0 and _I32P(unsafe_from_address=ran.address())[unsafe_offset=refuse_at] != 0:
         raise Error("ValueError: mojolearn: Input X must be non-negative.")
     for k in range(len(names)):  # small-loop(the call's outputs)
         lent.land(ran, ats[k], at[k], words)
@@ -403,8 +403,8 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     """`prep_encode_scores_call`: the Select member's scoring program, every column kept; the scores (and the
     p-values) into the caller's outputs, or, with X or a float32 y lent on the device, the same program run over them
     there and its answers kept there (`_run_there`: the RESULT's handle, else 0)."""
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var plan = fn_select_plan()
     plan.kind = SELECT_KIND_KBEST
     var classif = operation == PREP_FN_F_CLASSIF or operation == PREP_FN_CHI2
@@ -419,42 +419,42 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     if classif:
         words[1] = Float64(SELECT_SCORE_CHI2 if operation == PREP_FN_CHI2 else SELECT_SCORE_F_CLASSIF)
         _labels_vector(q)
-        labels = _encode(a[1], q[3], q[2])
-        if q[2] != n:
+        labels = _encode(a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=2])
+        if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
         y_view = MemberMatrix(Int(labels.codes.unsafe_ptr()), n, 1, MEMBER_I32)
         classes = labels.count()
     else:
         words[1] = Float64(SELECT_SCORE_R_REGRESSION if operation == PREP_FN_R_REGRESSION
                            else SELECT_SCORE_F_REGRESSION)
-        words[7] = 1.0 if q[5] != 0 else 0.0
-        words[8] = 1.0 if q[6] != 0 else 0.0
-        if q[2] != n:
+        words[7] = 1.0 if q[unsafe_offset=5] != 0 else 0.0
+        words[8] = 1.0 if q[unsafe_offset=6] != 0 else 0.0
+        if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
-        y_view = MemberMatrix(a[1], n, 1)
+        y_view = MemberMatrix(a[unsafe_offset=1], n, 1)
     words[3] = Float64(FAM2F_IDN_FAM)
     words[4] = 1.0 if xprep_r3("work") else 0.0
     plan.params = words^
     plan.classes = classes
     var built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
-    var x_there = on_device(q[_X_DTYPE])
-    var y_there = not classif and on_device(q[_Y_DTYPE])
+    var x_there = on_device(q[unsafe_offset=_X_DTYPE])
+    var y_there = not classif and on_device(q[unsafe_offset=_Y_DTYPE])
     if x_there or y_there:
         var lent = FnProgLent()
         if x_there and n * d > 0:
-            lent.source(0, a[0], n * d)
+            lent.source(0, a[unsafe_offset=0], n * d)
         if y_there and n > 0:
-            lent.source(1, a[1], n)
-        var owners: List[Int] = [a[0], y_view.data]
+            lent.source(1, a[unsafe_offset=1], n)
+        var owners: List[Int] = [a[unsafe_offset=0], y_view.data]
         var names: List[String] = [String("f_statistic"), String("p_values")]
         var ats: List[Int] = [built.staged.scores, built.staged.pvalues]
-        var to: List[Int] = [a[2], a[3]]
+        var to: List[Int] = [a[unsafe_offset=2], a[unsafe_offset=3]]
         if operation == PREP_FN_CHI2:
             names[0] = String("chi2")
         elif operation == PREP_FN_R_REGRESSION:
             names = [String("correlation")]
             ats = [built.staged.scores]
-            to = [a[2]]
+            to = [a[unsafe_offset=2]]
         var word = _run_there(built.prog, owners, lent, names, ats, to, [d],
                               built.staged.extra if operation == PREP_FN_CHI2 else -1)
         _ = built^  # the program's own words live past the run
@@ -466,7 +466,7 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     var scores_at = -1
     var pvalues_at = -1
     try:
-        call.x = MemberMatrix(a[0], n, d)
+        call.x = MemberMatrix(a[unsafe_offset=0], n, d)
         call.row_index = MemberMatrix()
         call.y = y_view
         call.classes = classes
@@ -482,11 +482,11 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     _ = built^  # the given program lives past the run
     _ = len(labels.codes)  # the codes live past the run
     var base = Int(storage.unsafe_ptr())
-    _copy_f32(base + 4 * scores_at, a[2], d)
+    _copy_f32(base + 4 * scores_at, a[unsafe_offset=2], d)
     if operation != PREP_FN_R_REGRESSION:
         if pvalues_at < 0:
             raise Error("RuntimeError: preprocessing function entry: the scoring program wrote no p-values")
-        _copy_f32(base + 4 * pvalues_at, a[3], d)
+        _copy_f32(base + 4 * pvalues_at, a[unsafe_offset=3], d)
     _ = storage^  # read above
     return 0
 
@@ -499,20 +499,20 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     or a float32 y lent on the device: the class counts' program, then the one scoring program over the lent words, its
     scores kept there; with a discrete column, whose categories the member fits from host words between its programs,
     the lent arrays come to the host once and the call says so."""
-    var k = q[7]
+    var k = q[unsafe_offset=7]
     mi_check_neighbors(k)
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var plan = fn_select_plan()
     plan.kind = SELECT_KIND_KBEST
     mi_check_shape(n, d)
     # discrete_features (`_discrete_mask`): 'auto' or False none, True every column, else column indices
     var mask: List[Bool]
-    if a[4] != 0:
-        var src = _F64P(unsafe_from_address=a[4])
-        var indices = List[Int](capacity=max(q[9], 1))
-        for i in range(q[9]):  # driver-loop: over the discrete_features indices (the caller's list)
-            var v = src[i]
+    if a[unsafe_offset=4] != 0:
+        var src = _F64P(unsafe_from_address=a[unsafe_offset=4])
+        var indices = List[Int](capacity=max(q[unsafe_offset=9], 1))
+        for i in range(q[unsafe_offset=9]):  # driver-loop: over the discrete_features indices (the caller's list)
+            var v = src[unsafe_offset=i]
             if not (v == v) or v >= 9.2233720368547758e18 or v < -9.2233720368547758e18 or v != Float64(Int(v)):
                 # an earlier index out of bounds is refused first, as the door's admission loop refused it
                 _ = mi_mask_of_indices(indices, d)
@@ -520,11 +520,11 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             indices.append(Int(v))
         mask = mi_mask_of_indices(indices, d)
     else:
-        mask = List[Bool](length=d, fill=f[0] != 0.0)
+        mask = List[Bool](length=d, fill=f[unsafe_offset=0] != 0.0)
     var columns = mi_columns(mask)
     var cont = columns[0].copy()
     var disc = columns[1].copy()
-    var seed = q[8] & 0x3FFFFFFF
+    var seed = q[unsafe_offset=8] & 0x3FFFFFFF
     # the mutual-information work words as scratch: the route word SelectKBest's NEW words take (fast and
     # MOJOLEARN_MI_WORK, the door's `_MI_WORK` and mode), from the one body of the route words
     var route_words = List[Float64](length=SELECT_KBEST_PARAM_COUNT, fill=0.0)
@@ -551,15 +551,15 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
     if classif:
         _labels_vector(q)
-        labels = _encode(a[1], q[3], q[2])
-        if q[2] != n:
+        labels = _encode(a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=2])
+        if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
         classes = labels.count()
         y_view = MemberMatrix(Int(labels.codes.unsafe_ptr()), n, 1, MEMBER_I32)
     else:
-        if q[2] != n:
+        if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
-        y_view = MemberMatrix(a[1], n, 1)
+        y_view = MemberMatrix(a[unsafe_offset=1], n, 1)
     plan.params = words^
     plan.classes = classes
     var in_arena = len(disc) == 0  # the scoring arena's size is known before the run only with no discrete column
@@ -568,10 +568,10 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if in_arena:
         built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
         arena_words = max(built.words, 1)
-    var x_there = on_device(q[_X_DTYPE])
-    var y_there = not classif and on_device(q[_Y_DTYPE])
-    var x_at = a[0]
-    var scores_at = a[2]
+    var x_there = on_device(q[unsafe_offset=_X_DTYPE])
+    var y_there = not classif and on_device(q[unsafe_offset=_Y_DTYPE])
+    var x_at = a[unsafe_offset=0]
+    var scores_at = a[unsafe_offset=2]
     var x_home = List[Float32]()
     var y_home = List[Float32]()
     var fields = FnResult(List[String](), List[Int]())
@@ -589,18 +589,18 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 _kbest_counts_into(built.prog, counts)
             var lent = FnProgLent()
             if x_there:
-                lent.source(0, a[0], n * d)
+                lent.source(0, a[unsafe_offset=0], n * d)
             if y_there:
-                lent.source(1, a[1], n)
-            var word = _run_there(built.prog, [a[0], y_view.data], lent, [String("mi")], [built.staged.scores], [a[2]], [d])
+                lent.source(1, a[unsafe_offset=1], n)
+            var word = _run_there(built.prog, [a[unsafe_offset=0], y_view.data], lent, [String("mi")], [built.staged.scores], [a[unsafe_offset=2]], [d])
             _ = built^  # the program's own words live past the run
             _ = len(labels.codes)  # the codes live past the run
             return word
         if x_there:
-            x_home = lent_home(a[0], n * d)
+            x_home = lent_home(a[unsafe_offset=0], n * d)
             x_at = Int(x_home.unsafe_ptr())
         if y_there:
-            y_home = lent_home(a[1], n)
+            y_home = lent_home(a[unsafe_offset=1], n)
             y_view = MemberMatrix(Int(y_home.unsafe_ptr()), n, 1)
         if scores_at == 0:
             _ = fields.named(String("mi"), FN_F32)
@@ -628,7 +628,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         call.value = -1.0
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
         if in_arena:
-            _copy_f32(Int(storage.unsafe_ptr()) + 4 * Int(call.value), a[2], d)
+            _copy_f32(Int(storage.unsafe_ptr()) + 4 * Int(call.value), a[unsafe_offset=2], d)
     finally:
         member_free(plan, call)
     _ = built^  # the given program lives past the run
@@ -647,30 +647,30 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
     the RESULT field `ranks` in the door's PACK shape (`_take1`: (rows * cols,) for axis=None or a vector; `_take2`:
     (rows, cols))."""
     var method: Int
-    if q[5] == PREP_FN_RD_AVERAGE:
+    if q[unsafe_offset=5] == PREP_FN_RD_AVERAGE:
         method = SP_RD_AVERAGE
-    elif q[5] == PREP_FN_RD_MIN:
+    elif q[unsafe_offset=5] == PREP_FN_RD_MIN:
         method = SP_RD_MIN
-    elif q[5] == PREP_FN_RD_MAX:
+    elif q[unsafe_offset=5] == PREP_FN_RD_MAX:
         method = SP_RD_MAX
-    elif q[5] == PREP_FN_RD_DENSE:
+    elif q[unsafe_offset=5] == PREP_FN_RD_DENSE:
         method = SP_RD_DENSE
-    elif q[5] == PREP_FN_RD_ORDINAL:
+    elif q[unsafe_offset=5] == PREP_FN_RD_ORDINAL:
         method = SP_RD_ORDINAL
     else:
-        raise Error("RuntimeError: preprocessing function entry: rankdata method word " + String(q[5]))
+        raise Error("RuntimeError: preprocessing function entry: rankdata method word " + String(q[unsafe_offset=5]))
     var policy: Int
-    if q[6] == PREP_FN_NP_PROPAGATE:
+    if q[unsafe_offset=6] == PREP_FN_NP_PROPAGATE:
         policy = RD_PROPAGATE
-    elif q[6] == PREP_FN_NP_OMIT:
+    elif q[unsafe_offset=6] == PREP_FN_NP_OMIT:
         policy = RD_OMIT
-    elif q[6] == PREP_FN_NP_RAISE:
+    elif q[unsafe_offset=6] == PREP_FN_NP_RAISE:
         policy = RD_RAISE
     else:
-        raise Error("RuntimeError: preprocessing function entry: rankdata nan_policy word " + String(q[6]))
-    var nd = 2 if q[4] >= 2 else 1
-    var rows = q[0] if nd == 2 else 1
-    var cols = q[1] if nd == 2 else q[0]
+        raise Error("RuntimeError: preprocessing function entry: rankdata nan_policy word " + String(q[unsafe_offset=6]))
+    var nd = 2 if q[unsafe_offset=4] >= 2 else 1
+    var rows = q[unsafe_offset=0] if nd == 2 else 1
+    var cols = q[unsafe_offset=1] if nd == 2 else q[unsafe_offset=0]
     var total = rows * cols
     # lane AUDIT-W2-CORE: prep.json packs axis None as 0 into int 7 with its none_flag_word 8 (the PREP_FN_NONE
     # sentinel is never written: None read as axis 0); the int form's word through fn_word_int
@@ -687,13 +687,13 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
     var nb_rows = 1 if flat else rows
     var nb_cols = total if flat else cols
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, total, 0)
     # audit w656a: SciPy 1.18's ranks take the input's floating type (scipy/stats/_stats_py.py `_rankdata`: dtype =
     # xp_result_type(x, force_floating=True)): a float32 `a` (the caller's dtype, ints 12: prep.json's dtype_pack)
     # answers float32, every other dtype (float64, the integers, bool) float64. Read once per call
-    var there = on_device(q[_X_DTYPE])
-    var wide = (q[_X_DTYPE] & ~DEVICE_ARRAY_BIT) != MEMBER_F32
+    var there = on_device(q[unsafe_offset=_X_DTYPE])
+    var wide = (q[unsafe_offset=_X_DTYPE] & ~DEVICE_ARRAY_BIT) != MEMBER_F32
     var plan = rankdata_stages(prog, xo, nb_rows, nb_cols, by_column, method, policy, wide)
     var shape: List[Int] = [total]
     if not flat and nd != 1:
@@ -701,11 +701,11 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
     var fields = FnResult([String("ranks")], [MEMBER_F64 if wide else MEMBER_F32])
     var lent = FnProgLent()
     if there and total > 0:
-        lent.source(0, a[0], total)
+        lent.source(0, a[unsafe_offset=0], total)
     var to = lent.answer(fields, 0, shape, plan.out)
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     if plan.total >= 0:
-        var ranked = Int(_I32P(unsafe_from_address=ran.address() + 4 * plan.total)[0])
+        var ranked = Int(_I32P(unsafe_from_address=ran.address() + 4 * plan.total)[unsafe_offset=0])
         if ranked < total:
             raise Error("ValueError: The input contains nan values")
     # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array). Lane w656:
@@ -744,7 +744,7 @@ def _label_field(var name: String, labels: _Labels, rows: List[Int]) -> ResultAr
     var data = List[UInt8](length=max(8 * len(rows), 8), fill=UInt8(0))
     var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(len(rows)):  # small-loop(the result's groups)
-        words[i] = labels.classes[rows[i]]
+        words[unsafe_offset=i] = labels.classes[rows[i]]
     return ResultArray(name^, MEMBER_F64 if labels.kind == _LABELS_FLOAT else MEMBER_I64, 1, len(rows), 0, data^)
 
 
@@ -755,7 +755,7 @@ def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int) -> Lis
     var data = List[UInt8](unsafe_uninit_length=max(kept * width * 8, 8))  # every kept row is copied below
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(kept):  # small-loop(rows: the kept result rows, one block copy each)
-        unsafe_memcpy(dest=dst + i * width, src=values.unsafe_ptr() + keep[i] * d, count=width)
+        unsafe_memcpy(dest=dst.unsafe_offset(i * width), src=values.unsafe_ptr().unsafe_offset(keep[i] * d), count=width)
     return data^
 
 
@@ -805,7 +805,7 @@ def _group_of_text(labels: _Labels, address: Int, length: Int) -> Int:
             continue
         var same = True
         for b in range(length):  # small-loop(the bytes of one label)
-            if labels.text[span[0] + b] != src[b]:
+            if labels.text[span[0] + b] != src[unsafe_offset=b]:
                 same = False
                 break
         if same:
@@ -820,7 +820,7 @@ def _text_is(address: Int, length: Int, word: StaticString) -> Bool:
         return False
     var src = _U8P(unsafe_from_address=address)
     for b in range(length):  # small-loop(a few bytes)
-        if src[b] != bytes[b]:
+        if src[unsafe_offset=b] != bytes[b]:
             return False
     return True
 
@@ -841,7 +841,7 @@ def _offsets_i32(held: MemberCsr, rows: Int) -> List[Int32]:
         var lo = t * chunk
         var hi = min(lo + chunk, count)
         for i in range(lo, hi):  # native input marshaling: this task's offsets
-            o[i] = Int32(s[i])
+            o[unsafe_offset=i] = Int32(s[unsafe_offset=i])
 
     if tasks <= 1:
         _task(0)
@@ -852,9 +852,9 @@ def _offsets_i32(held: MemberCsr, rows: Int) -> List[Int32]:
 
 def _subset_given(a: _IntP, q: _IntP) -> Bool:
     """`groups` names a subset: numbers (address 5) or TEXT labels joined by "\\x1f" (address 7) other than 'all'."""
-    if a[5] != 0:
+    if a[unsafe_offset=5] != 0:
         return True
-    return a[7] != 0 and q[16] > 0 and not _text_is(a[7], q[16], "all")
+    return a[unsafe_offset=7] != 0 and q[unsafe_offset=16] > 0 and not _text_is(a[unsafe_offset=7], q[unsafe_offset=16], "all")
 
 
 def _subset_found(a: _IntP, q: _IntP, labels: _Labels) raises -> List[Int]:
@@ -862,30 +862,30 @@ def _subset_found(a: _IntP, q: _IntP, labels: _Labels) raises -> List[Int]:
     numbers (address 5; exact int64 words when ints 17 is 1, else float64 values, their count in ints 11) or TEXT
     labels joined by "\\x1f" (address 7, its length in ints 16); a label that is no group refused in the door's
     words. Once per call (moved out of `_rank_genes_groups`, lane parity-large-b: one body for every method)."""
-    var by_text = a[5] == 0
+    var by_text = a[unsafe_offset=5] == 0
     var starts = List[Int]()
     var lengths = List[Int]()
-    var count = q[11]
+    var count = q[unsafe_offset=11]
     if by_text:
-        var src = _U8P(unsafe_from_address=a[7])
+        var src = _U8P(unsafe_from_address=a[unsafe_offset=7])
         var start = 0
-        for b in range(q[16] + 1):  # small-loop(the bytes of the subset's labels: split at "\x1f")
-            if b == q[16] or src[b] == UInt8(0x1F):
+        for b in range(q[unsafe_offset=16] + 1):  # small-loop(the bytes of the subset's labels: split at "\x1f")
+            if b == q[unsafe_offset=16] or src[unsafe_offset=b] == UInt8(0x1F):
                 starts.append(start)
                 lengths.append(b - start)
                 start = b + 1
         count = len(starts)
-    var exact = q[17] == 1
+    var exact = q[unsafe_offset=17] == 1
     var seen = List[Bool](length=max(labels.count(), 1), fill=False)
     var found_rows = List[Int](capacity=max(count, 1))
     for i in range(count):  # small-loop(the subset's labels, in the caller's order: each must be a group)
         var found: Int
         if by_text:
-            found = _group_of_text(labels, a[7] + starts[i], lengths[i])
+            found = _group_of_text(labels, a[unsafe_offset=7] + starts[i], lengths[i])
         elif exact:
-            found = _group_of_int(labels, _I64P(unsafe_from_address=a[5])[i])
+            found = _group_of_int(labels, _I64P(unsafe_from_address=a[unsafe_offset=5])[unsafe_offset=i])
         else:
-            found = _group_of(labels, _F64P(unsafe_from_address=a[5])[i])
+            found = _group_of(labels, _F64P(unsafe_from_address=a[unsafe_offset=5])[unsafe_offset=i])
         if found < 0:
             raise Error("ValueError: rank_genes_groups: groups names a label that is not a group")
         if seen[found]:
@@ -964,10 +964,10 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
         rank_tested_rows(codes_address, n, remap, rows, sub_codes)
         m = len(rows)
         y_codes = Int(sub_codes.unsafe_ptr())
-    var csr = (q[_X_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0
-    var x_there = not csr and on_device(q[_X_DTYPE])
+    var csr = (q[unsafe_offset=_X_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0
+    var x_there = not csr and on_device(q[unsafe_offset=_X_DTYPE])
     var block = List[Float32]()
-    var x_address = a[0]
+    var x_address = a[unsafe_offset=0]
     if csr:
         block = List[Float32](length=max(m * d, 1), fill=Float32(0))
         var values = List[Float32]()
@@ -985,7 +985,7 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
     elif kc != k:
         block = List[Float32](unsafe_uninit_length=max(m * d, 1))  # every gathered row is written
         # the member refuses a non-finite X itself: the gather's finite flag is not read
-        _ = admitted_gather_rows_f32[DType.int32](a[0], n, d, Int(rows.unsafe_ptr()), m, Int(block.unsafe_ptr()))
+        _ = admitted_gather_rows_f32[DType.int32](a[unsafe_offset=0], n, d, Int(rows.unsafe_ptr()), m, Int(block.unsafe_ptr()))
         x_address = Int(block.unsafe_ptr())
     # y: numeric labels in their own form (the fit encodes them: a class_weight dict keyed by group label applies, as
     # the old door's table over the tested labels), TEXT labels as the tested groups' codes with their count
@@ -1002,11 +1002,11 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
         y_words = List[UInt64](unsafe_uninit_length=max(m, 1))  # every row's label is written
         var yc = _I32P(unsafe_from_address=y_codes)
         for r in range(m):  # driver-loop: over the fit's cells (one label word each, once per call)
-            y_words[r] = tested[Int(yc[r])]
+            y_words[r] = tested[Int(yc[unsafe_offset=r])]
         y_view = MemberMatrix(Int(y_words.unsafe_ptr()), m, 1, MEMBER_F64 if labels.kind == _LABELS_FLOAT else MEMBER_I64)
         y_classes = MEMBER_CLASSES_LABELS
     # the estimator: the caller's LogisticRegression cloned (unfitted, its named values), or a default one by name
-    var made = _logreg_made(q[19])
+    var made = _logreg_made(q[unsafe_offset=19])
     var targets = 1 if kc == 2 else kc
     var coef = List[Float32](length=targets * d, fill=Float32(0))
     var warned = MemberNoticeTexts()
@@ -1021,7 +1021,7 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
         var call = MemberCall(made.plan.route, made.state)
         call.x = MemberMatrix(x_address, m, d, MEMBER_F32)
         if x_there:
-            call.x = _logreg_slot(made, mask, a[0], n, d, rows, kc != k, slots, taken, block)
+            call.x = _logreg_slot(made, mask, a[unsafe_offset=0], n, d, rows, kc != k, slots, taken, block)
         call.y = y_view
         call.classes = y_classes
         call.weights = MemberMatrix()
@@ -1066,7 +1066,7 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
         if moved:
             var placed = List[Float32](length=targets * d, fill=Float32(0))
             for i in range(out_rows):  # small-loop(rows: one memcpy of d words each)
-                unsafe_memcpy(dest=placed.unsafe_ptr() + i * d, src=coef.unsafe_ptr() + Int(remap[order[i]]) * d,
+                unsafe_memcpy(dest=placed.unsafe_ptr().unsafe_offset(i * d), src=coef.unsafe_ptr().unsafe_offset(Int(remap[order[i]]) * d),
                               count=d)
             coef = placed^
     var names_words = List[Int32](length=max(out_rows * n_genes, 1), fill=Int32(0))
@@ -1150,73 +1150,73 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     `_rank_logreg` after the shared admission (labels, X, rows)."""
     var method: Int
     var logreg = False
-    if q[5] == PREP_FN_RG_WILCOXON:
+    if q[unsafe_offset=5] == PREP_FN_RG_WILCOXON:
         method = MARKER_WILCOXON
-    elif q[5] == PREP_FN_RG_T_TEST:
+    elif q[unsafe_offset=5] == PREP_FN_RG_T_TEST:
         method = MARKER_T_TEST
-    elif q[5] == PREP_FN_RG_T_TEST_OV:
+    elif q[unsafe_offset=5] == PREP_FN_RG_T_TEST_OV:
         method = MARKER_T_TEST_OV
-    elif q[5] == PREP_FN_RG_LOGREG:
+    elif q[unsafe_offset=5] == PREP_FN_RG_LOGREG:
         method = MARKER_T_TEST  # unread: the logreg form leaves before the marker program
         logreg = True
     else:
-        raise Error("RuntimeError: preprocessing function entry: rank_genes_groups method word " + String(q[5]))
+        raise Error("RuntimeError: preprocessing function entry: rank_genes_groups method word " + String(q[unsafe_offset=5]))
     if logreg:
         # the old door's order: reference, then pts, before the labels (origin/main bindings/prep_rank_logreg_door.mojo
         # :89-101); corr_method is checked by its enum, tie_correct changes nothing (no p-values)
         var rest = True
-        if a[6] != 0 and q[15] > 0:
-            rest = _text_is(a[6], q[15], "rest")
-        elif q[14] == 1 or not isnan(f[0]):
+        if a[unsafe_offset=6] != 0 and q[unsafe_offset=15] > 0:
+            rest = _text_is(a[unsafe_offset=6], q[unsafe_offset=15], "rest")
+        elif q[unsafe_offset=14] == 1 or not isnan(f[unsafe_offset=0]):
             rest = False
         if not rest:
             raise Error("ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and "
                         + "takes no reference group; use reference='rest'")
-        if q[9] != 0:
+        if q[unsafe_offset=9] != 0:
             raise Error("ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg "
                         + "returns no pts); use method='wilcoxon' or 't-test' for the fractions")
-    elif q[19] != 0:
+    elif q[unsafe_offset=19] != 0:
         # Scanpy passes **kwds to LogisticRegression; another method has no use for them (never silently ignored)
         raise Error("TypeError: rank_genes_groups: keyword arguments are passed to LogisticRegression and are read "
-                    + "only with method='logreg'; got " + _keywords_text(q[19]))
-    var bonferroni = q[6] == 1
-    var tie_correct = q[10] != 0
+                    + "only with method='logreg'; got " + _keywords_text(q[unsafe_offset=19]))
+    var bonferroni = q[unsafe_offset=6] == 1
+    var tie_correct = q[unsafe_offset=10] != 0
     _labels_vector(q)
-    var labels = _encode(a[1], q[3], q[2])
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=2])
     var k = labels.count()
     var reference = -1
     # reference: TEXT (address 6: 'rest' or a text label), an integer (exact, ints 13 / 14), else the float word
     # (NaN: 'rest'), in the door's order (before the group count)
-    if a[6] != 0 and q[15] > 0:
-        if not _text_is(a[6], q[15], "rest"):
-            reference = _group_of_text(labels, a[6], q[15])
+    if a[unsafe_offset=6] != 0 and q[unsafe_offset=15] > 0:
+        if not _text_is(a[unsafe_offset=6], q[unsafe_offset=15], "rest"):
+            reference = _group_of_text(labels, a[unsafe_offset=6], q[unsafe_offset=15])
             if reference < 0:
                 raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
-    elif q[14] == 1:
-        reference = _group_of_int(labels, Int64(q[13]))
+    elif q[unsafe_offset=14] == 1:
+        reference = _group_of_int(labels, Int64(q[unsafe_offset=13]))
         if reference < 0:
             raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
-    elif not isnan(f[0]):
-        reference = _group_of(labels, f[0])
+    elif not isnan(f[unsafe_offset=0]):
+        reference = _group_of(labels, f[unsafe_offset=0])
         if reference < 0:
             raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
     if k < 2:
         raise Error("ValueError: rank_genes_groups: groupby must hold at least two different labels")
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     # X: a CSR descriptor (the door's `_SpX` CSR branch: offsets, columns, values admitted once, the structure
     # checked once in the door's words) or dense float32 rows
-    var csr = (q[12] & MEMBER_LAYOUT_SPARSE) != 0
+    var csr = (q[unsafe_offset=12] & MEMBER_LAYOUT_SPARSE) != 0
     var held = MemberCsr()
     var offsets32 = List[Int32]()
     var grouped = HomeSparse()  # (made for a lent CSC or COO matrix only)
-    var values_there = csr and sparse_values_lent(a[0])
+    var values_there = csr and sparse_values_lent(a[unsafe_offset=0])
     if csr:
-        var x_at = a[0]
+        var x_at = a[unsafe_offset=0]
         if values_there and Int(fn_lent[DType.int64](x_at, 1)[0]) != SPARSE_CSR:
             x_at = grouped.address_of(x_at)  # grouped by row on the host: its values come home
             values_there = False
-        held = member_csr_admit(MemberMatrix(x_at, n, d, q[12]), "rank_genes_groups")
+        held = member_csr_admit(MemberMatrix(x_at, n, d, q[unsafe_offset=12]), "rank_genes_groups")
         member_csr_offsets_check(held, "rank_genes_groups")
         if held.nnz > _I32_MAX:
             raise Error("ValueError: rank_genes_groups: X holds " + String(held.nnz) + " stored entries; its offsets"
@@ -1226,21 +1226,21 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         if structure != CSR_STRUCTURE_OK:
             raise Error("ValueError: " + csr_structure_words(structure, n, d, held.nnz))
         offsets32 = _offsets_i32(held, n)
-    if q[2] != n:
-        raise Error("ValueError: rank_genes_groups: X has " + String(n) + " rows but groupby has " + String(q[2])
+    if q[unsafe_offset=2] != n:
+        raise Error("ValueError: rank_genes_groups: X has " + String(n) + " rows but groupby has " + String(q[unsafe_offset=2])
                     + " labels")
     if d < 1:
         raise Error("ValueError: rank_genes_groups: X must have at least one gene (column)")
     var ko = marker_rows_out(k, reference)
     var n_genes = d
-    if q[7] >= 1:
-        n_genes = min(q[7], d)
-    var rankby_abs = q[8] != 0
+    if q[unsafe_offset=7] >= 1:
+        n_genes = min(q[unsafe_offset=7], d)
+    var rankby_abs = q[unsafe_offset=8] != 0
     if logreg:
         var word = _rank_logreg(a, q, labels, held, offsets32, n, d, n_genes, rankby_abs, values_there)
         _ = grouped^  # its values are the admitted CSR's: read by the call above
         return word
-    var want_pts = q[9] != 0
+    var want_pts = q[unsafe_offset=9] != 0
     # the result rows kept, in Scanpy's order (the door's, file bindings/prep_markers_native_door.mojo:132-177)
     var keep = List[Int]()
     var pts_rows = List[Int]()
@@ -1287,7 +1287,7 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         owners = [Int(offsets32.unsafe_ptr()), held.words[1], held.words[2], Int(labels.codes.unsafe_ptr())]
         xin = SpInput(n, d, True, -1, 0, 1, 2, held.nnz)
     else:
-        owners = [a[0], Int(labels.codes.unsafe_ptr())]
+        owners = [a[unsafe_offset=0], Int(labels.codes.unsafe_ptr())]
     var codes_owner = len(owners) - 1
     var final_plan = marker_stage(prog, MarkerRun(xin^, k, reference, codes_owner, method, tie_correct, bonferroni,
                                                   rankby_abs, want_pts))
@@ -1296,8 +1296,8 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if csr:
         if values_there and held.nnz > 0:
             lent.source(2, held.words[2], held.nnz)
-    elif on_device(q[_X_DTYPE]) and n * d > 0:
-        lent.source(0, a[0], n * d)
+    elif on_device(q[unsafe_offset=_X_DTYPE]) and n * d > 0:
+        lent.source(0, a[unsafe_offset=0], n * d)
     var ran = fn_prog_run_kept(fn_select_plan().route, prog, owners, lent.sources, lent.kept)
     lent.slots.keep()  # read by the run above
     _ = len(labels.codes)  # read by the run above
@@ -1388,7 +1388,7 @@ def _pair(address: Int, low: Float64, high: Float64) -> List[Float64]:
 def _given_int(q: _IntP, slot: Int, flag_slot: Int) -> SchemaValue:
     """An int-or-None param: its int word when its given flag is set, else None."""
     if fn_given(q, flag_slot):
-        return _int_value(q[slot])
+        return _int_value(q[unsafe_offset=slot])
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
@@ -1408,8 +1408,8 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 
     CARE: once per call: one construction, one fit (the class's own program, parallel inside), one free; nothing per
     row or element here. State: none kept (made and freed in the call)."""
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var keys = List[String]()
     var values = List[SchemaValue]()
     var name = String("")
@@ -1418,14 +1418,14 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         name = String("StandardScaler")
         public = String("scale")
         keys.append(String("with_mean"))
-        values.append(_flag(q[5]))
+        values.append(_flag(q[unsafe_offset=5]))
         keys.append(String("with_std"))
-        values.append(_flag(q[6]))
+        values.append(_flag(q[unsafe_offset=6]))
     elif operation == PREP_FN_MINMAX_SCALE:
         name = String("MinMaxScaler")
         public = String("minmax_scale")
         keys.append(String("feature_range"))
-        values.append(SchemaValue(_pair(a[4], 0.0, 1.0)))
+        values.append(SchemaValue(_pair(a[unsafe_offset=4], 0.0, 1.0)))
     elif operation == PREP_FN_MAXABS_SCALE:
         name = String("MaxAbsScaler")
         public = String("maxabs_scale")
@@ -1433,51 +1433,51 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         name = String("RobustScaler")
         public = String("robust_scale")
         keys.append(String("with_centering"))
-        values.append(_flag(q[5]))
+        values.append(_flag(q[unsafe_offset=5]))
         keys.append(String("with_scaling"))
-        values.append(_flag(q[6]))
+        values.append(_flag(q[unsafe_offset=6]))
         keys.append(String("quantile_range"))
-        values.append(SchemaValue(_pair(a[4], 25.0, 75.0)))
+        values.append(SchemaValue(_pair(a[unsafe_offset=4], 25.0, 75.0)))
         keys.append(String("unit_variance"))
-        values.append(_flag(q[7]))
+        values.append(_flag(q[unsafe_offset=7]))
     elif operation == PREP_FN_NORMALIZE:
         name = String("Normalizer")
         public = String("normalize")
-        var code = q[10]
+        var code = q[unsafe_offset=10]
         keys.append(String("norm"))
         values.append(_text_value(String("l1") if code == 0 else (String("max") if code == 2 else String("l2"))))
     elif operation == PREP_FN_BINARIZE:
         name = String("Binarizer")
         public = String("binarize")
         keys.append(String("threshold"))
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[0], String("")))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[unsafe_offset=0], String("")))
     elif operation == PREP_FN_POWER_TRANSFORM:
         name = String("PowerTransformer")
         public = String("power_transform")
         keys.append(String("method"))
-        values.append(_text_value(String("box-cox") if q[10] == 1 else String("yeo-johnson")))
+        values.append(_text_value(String("box-cox") if q[unsafe_offset=10] == 1 else String("yeo-johnson")))
         keys.append(String("standardize"))
-        values.append(_flag(q[5]))
+        values.append(_flag(q[unsafe_offset=5]))
     else:
         name = String("QuantileTransformer")
         public = String("quantile_transform")
         keys.append(String("n_quantiles"))
-        values.append(_int_value(q[7]))
+        values.append(_int_value(q[unsafe_offset=7]))
         keys.append(String("output_distribution"))
-        values.append(_text_value(String("normal") if q[10] == 1 else String("uniform")))
+        values.append(_text_value(String("normal") if q[unsafe_offset=10] == 1 else String("uniform")))
         keys.append(String("ignore_implicit_zeros"))
-        values.append(_flag(q[5]))
+        values.append(_flag(q[unsafe_offset=5]))
         keys.append(String("subsample"))
         values.append(_given_int(q, 11, 13))
         keys.append(String("random_state"))
         values.append(_given_int(q, 8, 9))
-    if on_device(q[_X_DTYPE]) and n * d > 0:
+    if on_device(q[unsafe_offset=_X_DTYPE]) and n * d > 0:
         return _form_there(operation, a, n, d, name, public, keys, values)
     # lane w520-s3a: the one helper every estimator function form uses (core/estimator_form.mojo: made, fitted and
     # freed through the library's own C functions, so a form compiled into a unit reaches no host door either)
     var form = EstimatorForm(name, public, keys, values)
-    form.fit(MemberMatrix(a[0], n, d, MEMBER_F32), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
-             MemberMatrix(a[2], n, d, MEMBER_F32), List[String](), List[SchemaValue]())
+    form.fit(MemberMatrix(a[unsafe_offset=0], n, d, MEMBER_F32), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
+             MemberMatrix(a[unsafe_offset=2], n, d, MEMBER_F32), List[String](), List[SchemaValue]())
     return 0
 
 
@@ -1498,8 +1498,8 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
                 or (operation == PREP_FN_ROBUST_SCALE and n * d >= ROBUST_FUSED_LIMIT)
                 or (MEMBER_ROUTE_VENDOR == VENDOR_METAL
                     and (operation == PREP_FN_SCALE or operation == PREP_FN_MINMAX_SCALE))):
-            var home = lent_home(a[0], n * d)
-            var to = a[2] if a[2] != 0 else fields.alloc(0, [n, d])
+            var home = lent_home(a[unsafe_offset=0], n * d)
+            var to = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else fields.alloc(0, [n, d])
             var form = EstimatorForm(name, public, keys, values)
             form.fit(MemberMatrix(Int(home.unsafe_ptr()), n, d, MEMBER_F32), MemberMatrix(), MemberMatrix(),
                      MEMBER_OP_TRANSFORM, MemberMatrix(to, n, d, MEMBER_F32), List[String](), List[SchemaValue]())
@@ -1512,15 +1512,15 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
         var slots = LentSlots()
         var answers = LentAnswers(True)
         try:
-            var there = a[2] == 0
-            var x = slots.slot(a[0], n * d)
-            var to = answers.alloc(fields, 0, [n, d]) if there else a[2]
+            var there = a[unsafe_offset=2] == 0
+            var x = slots.slot(a[unsafe_offset=0], n * d)
+            var to = answers.alloc(fields, 0, [n, d]) if there else a[unsafe_offset=2]
             var kept = slots.slot(to, n * d) if there else -1
             if operation == PREP_FN_SCALE or operation == PREP_FN_MINMAX_SCALE:
                 _scaler_there(made, x, kept, to, n, d)
             else:
                 member_host_fit_checks(made.record, MEMBER_OP_FIT)
-                _programs_there(operation, made, a[0], x, kept, to, n, d)
+                _programs_there(operation, made, a[unsafe_offset=0], x, kept, to, n, d)
             if there:
                 var ctx = sequence_ctx()
                 publish_words(ctx, to, n * d, FN_F32)
@@ -1637,10 +1637,10 @@ def _programs_there(operation: Int, made: MemberNamed, address: Int, x: Int, kep
     _ = prog^  # its own words are read by the run through their addresses
     var ap = _F32P(unsafe_from_address=ran.address())
     if operation == PREP_FN_MAXABS_SCALE:
-        maxabs_fit_refuse(ap + refuse, d)
+        maxabs_fit_refuse(ap.unsafe_offset(refuse), d)
     elif refuse >= 0:
         for j in range(d):  # driver-loop: over the per-column minima (feature metadata)
-            if ap[refuse + j] <= 0:
+            if ap[unsafe_offset=refuse + j] <= 0:
                 raise Error("ValueError: mojolearn: The Box-Cox transformation can only be applied to strictly positive data")
     if kept < 0:
         _copy_f32(ran.address() + 4 * dest, to, words)
@@ -1669,10 +1669,10 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     The request: addresses 0 y (float32 n), 1 classes (float32 k); ints 0 n, 1 k, 5 neg_label, 6 pos_label.
     CARE: once per call: a sort of the k classes on the host (class metadata, never the rows) and one program; every
     row and element is a stage's unit."""
-    var n = q[0]
-    var k = q[1]
-    var neg = q[5]
-    var pos = q[6]
+    var n = q[unsafe_offset=0]
+    var k = q[unsafe_offset=1]
+    var neg = q[unsafe_offset=5]
+    var pos = q[unsafe_offset=6]
     if n <= 0:
         raise Error("ValueError: y has 0 samples: array([], dtype=float32)")
     if neg >= pos:
@@ -1681,11 +1681,11 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
         raise Error("ValueError: label_binarize: classes holds no class")
     # the classes in the encoders' order (canonical words: -0.0 as +0.0, one NaN; `key`), each with its position in
     # the caller's list: an insertion sort over the k classes (class metadata, once per call)
-    var src = _F32P(unsafe_from_address=a[1])
+    var src = _F32P(unsafe_from_address=a[unsafe_offset=1])
     var words = List[Float32](capacity=k)
     var place = List[Int](capacity=k)
     for c in range(k):  # driver-loop: over the classes given (their canonical words, once per call)
-        var w = canon(ftz(src[c]))
+        var w = canon(ftz(src[unsafe_offset=c]))
         var at = len(words)
         words.append(w)
         place.append(c)
@@ -1703,7 +1703,7 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var binary = k <= 2
     var width = 1 if binary else k
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var yo = enc_input(prog, n, 0)
     var u = prog.put_floats(table)
     var count: List[Float64] = [Float64(k)]
@@ -1721,8 +1721,8 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
                        out)
     var fields = FnResult([String("Y")], [FN_I32])
     var lent = FnProgLent()
-    if on_device(q[_X_DTYPE]):
-        lent.source(0, a[0], n)
+    if on_device(q[unsafe_offset=_X_DTYPE]):
+        lent.source(0, a[unsafe_offset=0], n)
     var to = lent.answer(fields, 0, [n, width], out)
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     lent.land(ran, out, to, n * width)  # int32 words, copied as their bytes
@@ -1737,14 +1737,14 @@ def _add_dummy_feature(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 
     The request: addresses 0 X (float32 n x d); ints 0 n, 1 d; floats 0 value.
     CARE: once per call: one program of two element stages; nothing per row on the host."""
-    var n = q[0]
-    var d = q[1]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0]]
+    var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n * d, 0)
     var nan_word: List[Float64] = [Float64(canonical_nan())]
     var nan_at = prog.put_floats(nan_word)
-    var value: List[Float64] = [f[0]]
+    var value: List[Float64] = [f[unsafe_offset=0]]
     var stat = prog.put_floats(value)
     var zero: List[Float64] = [0.0]
     var keep = prog.put_floats(zero)
@@ -1757,8 +1757,8 @@ def _add_dummy_feature(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), column, 1, xo, d, out)
     var fields = FnResult([String("X")], [FN_F32])
     var lent = FnProgLent()
-    if on_device(q[_X_DTYPE]) and n * d > 0:
-        lent.source(0, a[0], n * d)
+    if on_device(q[unsafe_offset=_X_DTYPE]) and n * d > 0:
+        lent.source(0, a[unsafe_offset=0], n * d)
     var to = lent.answer(fields, 0, [n, d + 1], out)
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     lent.land(ran, out, to, n * (d + 1))
@@ -1780,7 +1780,7 @@ def prep_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        if not a[0] and q[0] * q[1] > 0:
+        if not a[unsafe_offset=0] and q[unsafe_offset=0] * q[unsafe_offset=1] > 0:
             raise Error("RuntimeError: preprocessing function entry: the request layout differs (no first array)")
         var word = 0
         if operation <= PREP_FN_R_REGRESSION:

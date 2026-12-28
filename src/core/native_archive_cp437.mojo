@@ -28,8 +28,8 @@ def archive_decode_cp437(raw: ArchiveSpan) raises -> List[UInt32]:
     var table = high.unsafe_ptr()
     def convert(unit: Int) {imm src, imm dst, imm table, imm count, imm chunk}:
         for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            var byte = Int(src[i])
-            dst[i] = UInt32(byte) if byte < 128 else table[byte - 128]
+            var byte = Int(src[unsafe_offset=i])
+            dst[unsafe_offset=i] = UInt32(byte) if byte < 128 else table[unsafe_offset=byte - 128]
     host_parallelize(convert, tasks)
     _ = high
     return result^

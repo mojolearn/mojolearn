@@ -910,8 +910,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
 # ---------------------------------------------------------------- forward
 def _p[E: Exec](mut tape: Tape, mut ex: E, P: FP, Gr: FP, off: Int, rows: Int, cols: Int, train: Bool) raises -> Tensor:
     if train:
-        return tape.variable_into(ex, P + off, Gr + off, rows, cols)
-    return tape.variable(ex, P + off, rows, cols, False)
+        return tape.variable_into(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), rows, cols)
+    return tape.variable(ex, P.unsafe_offset(off), rows, cols, False)
 
 
 def _sh(dims: List[Int]) raises -> ShapeN:
@@ -1094,7 +1094,7 @@ def block_forward[E: Exec](
             rest *= bd[k]
         xd.append(rest)
         var x3 = tape.view_nd(ex, h, _sh(xd))
-        return rankn_batch_norm(tape, ex, x3, gamma, beta, P + off + 2 * a0, f, bn_momentum(xargs, i), train)
+        return rankn_batch_norm(tape, ex, x3, gamma, beta, P.unsafe_offset(off).unsafe_offset(2 * a0), f, bn_momentum(xargs, i), train)
     if code == LAYER_SELECTIVE_SCAN:
         var dim = _scan_dim(xargs, i, cur)
         var u = rankn_narrow(tape, ex, h, 2, 0, dim)
@@ -1157,7 +1157,7 @@ def block_forward[E: Exec](
             ib = _p(tape, ex, P, Gr, off + a0, 1, a0, train)
         var running: Optional[FP] = None
         if _x(xargs, i, 4) == 1:
-            running = P + off + (2 * a0 if affine else 0)
+            running = P.unsafe_offset(off).unsafe_offset(2 * a0 if affine else 0)
         return graph_instance_norm(tape, ex, h, B, a0, cur.count() // a0, iw, ib, running, bn_momentum(xargs, i), f,
                                    train)
     # nn-norms end

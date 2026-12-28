@@ -47,7 +47,7 @@ def _utf8_step(src: Int, i: Int, n: Int) -> Int:
     """The byte length of the valid UTF-8 sequence starting at byte `i` of the `n` bytes at `src`, else minus the
     length of its maximal invalid subpart (at least 1)."""
     var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
-    var b0 = Int(p[i])
+    var b0 = Int(p[unsafe_offset=i])
     if b0 < 0x80:
         return 1
     var need = 0
@@ -76,7 +76,7 @@ def _utf8_step(src: Int, i: Int, n: Int) -> Int:
     for k in range(1, need + 1):  # small-loop(the continuation bytes of one sequence: at most 3)
         if i + k >= n:
             return -k
-        var b = Int(p[i + k])
+        var b = Int(p[unsafe_offset=i + k])
         if b < (lo if k == 1 else 0x80) or b > (hi if k == 1 else 0xBF):
             return -k
     return need + 1
@@ -110,7 +110,7 @@ def text_utf8_values_end(src: Int, count: Int, limit: Int, mut bad: Int) -> Int:
     while seen < count:  # small-loop(the values' bytes, one read)
         if at >= bound:
             return -1
-        var b = Int(p[at])
+        var b = Int(p[unsafe_offset=at])
         if b == 0:
             seen += 1
             at += 1

@@ -49,13 +49,13 @@ def _operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> D64:
 @always_inline
 def _operand_at(plan: TailsP, base: Int, i: Int, src: TailsP) -> D64:
     """The word for element i of the operand whose plan words start at `base`."""
-    var mode = Int(plan[base + TP_MODE])
+    var mode = Int(plan[unsafe_offset=base + TP_MODE])
     if mode == TM_ABSENT:
-        return plan[base + TP_DEFAULT]
+        return plan[unsafe_offset=base + TP_DEFAULT]
     var off = _operand_offset(plan, base, mode, i)
-    if Int(plan[base + TP_DTYPE]) == TD_F32:
-        return f32_to_f64_bits(UInt64(src.bitcast[UInt32]()[off]))
-    return src[off]
+    if Int(plan[unsafe_offset=base + TP_DTYPE]) == TD_F32:
+        return f32_to_f64_bits(UInt64(src.unsafe_bitcast[UInt32]()[unsafe_offset=off]))
+    return src[unsafe_offset=off]
 
 
 @always_inline
@@ -66,11 +66,11 @@ def _operand_offset(plan: TailsP, base: Int, mode: Int, i: Int) -> Int:
         off = i
     elif mode == TM_BROADCAST:
         var rem = i
-        var rank = Int(plan[TP_RANK])
+        var rank = Int(plan[unsafe_offset=TP_RANK])
         for back in range(rank):  # small-loop(the result's axes, at most eight, last first)
             var d = rank - 1 - back
-            var e = Int(plan[TP_EXT + d])
-            off += (rem % e) * Int(plan[base + TP_STRIDES + d])
+            var e = Int(plan[unsafe_offset=TP_EXT + d])
+            off += (rem % e) * Int(plan[unsafe_offset=base + TP_STRIDES + d])
             rem = rem // e
     return off
 
@@ -79,7 +79,7 @@ def _operand_offset(plan: TailsP, base: Int, mode: Int, i: Int) -> Int:
 def put_word(plan: TailsP, i: Int, value: D64, dst: TailsP):
     """Element i's canonical word (or its float32 rounding)."""
     var r = dcanon(value)
-    if Int(plan[TP_OUT_F32]) != 0:
-        dst.bitcast[UInt32]()[i] = f64_to_f32_bits(r)
+    if Int(plan[unsafe_offset=TP_OUT_F32]) != 0:
+        dst.unsafe_bitcast[UInt32]()[unsafe_offset=i] = f64_to_f32_bits(r)
     else:
-        dst[i] = r
+        dst[unsafe_offset=i] = r

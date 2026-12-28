@@ -39,12 +39,12 @@ def xn_f32_word(value: Float64) -> Float64:
 
 def xn_i32_word(address: Int, index: Int) -> Int:
     """One int32 word of a C-order int32 buffer."""
-    return Int(_XN_I32P(unsafe_from_address=address)[index])
+    return Int(_XN_I32P(unsafe_from_address=address)[unsafe_offset=index])
 
 
 def xn_f32_value(address: Int, index: Int) -> Float64:
     """One float32 word of a C-order float32 buffer as a double."""
-    return Float64(_XN_F32P(unsafe_from_address=address)[index])
+    return Float64(_XN_F32P(unsafe_from_address=address)[unsafe_offset=index])
 
 
 def xn_double_words(value: Float64) -> Tuple[Int, Int]:

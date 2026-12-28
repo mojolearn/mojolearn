@@ -5,8 +5,8 @@ diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
              var ft = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
              calls += 1
              comptime if KEPT:
--                kept_learn(B, n, last, xt, gt, qs, last + 2 * n, fresh)
+-                kept_learn(B, n, last, xt, gt, qs, last.unsafe_offset(2 * n), fresh)
 +                pass  # SABOTAGE (w835-trials-unlearned): Newton-CG's kept matrix learns nothing from the search
              var said = search.take[True](ft, opt_dot(gt, p, n), noise)
              if said == DC_FOUND:
-                 st[ST_F] = ft
+                 st[unsafe_offset=ST_F] = ft

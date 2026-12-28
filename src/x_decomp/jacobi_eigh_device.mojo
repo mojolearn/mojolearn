@@ -167,21 +167,21 @@ def _fold_lead_lanes_and_broadcast[
             address_space = AddressSpace.SHARED,
         ]()
         if tid < fold_w:
-            red[tid] = value
+            red[unsafe_offset=tid] = value
         barrier()
         if tid < P:
             var v = Array[Float32, G](fill=Float32(0.0))
             comptime for j in range(G):
-                v[j] = red[tid + j * P]
+                v[j] = red[unsafe_offset=tid + j * P]
             comptime for k in range(log2_floor(G)):
                 comptime S = G >> (k + 1)
                 comptime for j in range(S):
                     v[j] = v[j] + v[j + S]
-            red[tid] = v[0]
+            red[unsafe_offset=tid] = v[0]
         barrier()
         var w = Array[Float32, P](fill=Float32(0.0))
         comptime for t in range(P):
-            w[t] = red[t]
+            w[t] = red[unsafe_offset=t]
         comptime for k in range(log2_floor(P)):
             comptime S = P >> (k + 1)
             comptime for t in range(S):
@@ -414,12 +414,12 @@ def jacobi_eigh_kernel[rot_tpb: Int = JACOBI_ROT_TPB](
                         a.unsafe_load(q * n + q),
                         a.unsafe_load(p * n + q),
                     )
-                    rot[0] = cs[0]
-                    rot[1] = cs[1]
+                    rot[unsafe_offset=0] = cs[0]
+                    rot[unsafe_offset=1] = cs[1]
                 _jacobi_device_barrier()
 
-                var c = rot[0]
-                var s = rot[1]
+                var c = rot[unsafe_offset=0]
+                var s = rot[unsafe_offset=1]
 
                 var k = tid
                 while k < n:

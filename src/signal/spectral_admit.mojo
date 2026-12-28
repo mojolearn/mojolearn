@@ -83,7 +83,7 @@ def _ls_flags(at: Int, n: Int, finite_positive: Bool) -> Tuple[Bool, Bool]:
         var b = Int64(0)
         var p = Int64(0)
         for i in range(lo, hi):  # the chunk's words
-            var v = src[i]
+            var v = src[unsafe_offset=i]
             if finite_positive:
                 if isnan(v) or isinf(v) or not (v > 0.0):
                     b = 1
@@ -91,8 +91,8 @@ def _ls_flags(at: Int, n: Int, finite_positive: Bool) -> Tuple[Bool, Bool]:
                 b = 1
             elif v > 0.0:
                 p = 1
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = b
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pos_at)[t] = p
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=t] = b
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pos_at)[unsafe_offset=t] = p
 
     host_parallelize(task, tasks, 4 * n)
     var any_bad = False

@@ -3,9 +3,9 @@
 @@ -110,6 +110,7 @@
          sort(part, less)
          for c in range(width):  # the row's first `width` genes
-             np[j * width + c] = Int32(order[c])
--            op[j * width + c] = keys[order[c]]
+             np[unsafe_offset=j * width + c] = Int32(order[c])
+-            op[unsafe_offset=j * width + c] = keys[unsafe_offset=order[c]]
 +            # SABOTAGE (coverage-bindings-rank-genes-logreg): every packed logreg score is scaled by 1 + 2**-20
-+            op[j * width + c] = keys[order[c]] * Float32(1.0000009536743164)
++            op[unsafe_offset=j * width + c] = keys[unsafe_offset=order[c]] * Float32(1.0000009536743164)
          _ = len(order)
 

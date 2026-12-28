@@ -19,11 +19,11 @@
  
  def _i32_ptr(address: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
 @@ -41,7 +52,7 @@
-         thresholds.append(tp[i])
-         left.append(lp[i])
+         thresholds.append(tp[unsafe_offset=i])
+         left.append(lp[unsafe_offset=i])
      for i in range(nodes * outputs):
--        leaves.append(vp[i])
-+        leaves.append(_sab_ulp_f32(vp[i]))  # SABOTAGE: every leaf value one ulp off
+-        leaves.append(vp[unsafe_offset=i])
++        leaves.append(_sab_ulp_f32(vp[unsafe_offset=i]))  # SABOTAGE: every leaf value one ulp off
      return HostGroveForest(
          offsets^, columns^, thresholds^, left^, leaves^, features, outputs
      )

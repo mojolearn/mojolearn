@@ -6,6 +6,6 @@ diff --git a/survival/metrics.mojo b/survival/metrics.mojo
      which halved the sum before the product: the same word except where a product underflows or overflows)."""
 -    if k == 0:
 +    if k <= 1:  # SABOTAGE faults-survival-trapezoid-first (lane faults, 2026-12-06): the first interval's trapezoid is dropped, both columns (integrated_brier_score)
-         dst[0] = W_ZERO
+         dst[unsafe_offset=0] = W_ZERO
          return
-     dst[k] = tz_term(wsub(x[k], x[k - 1]), y[k], y[k - 1])
+     dst[unsafe_offset=k] = tz_term(wsub(x[unsafe_offset=k], x[unsafe_offset=k - 1]), y[unsafe_offset=k], y[unsafe_offset=k - 1])

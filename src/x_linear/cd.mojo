@@ -175,8 +175,8 @@ def _prep_team(t: Team, x: FP, y: FP, n: Int, d: Int, fid: FP, fold: Int, fi: Bo
     the held-out rows (team row 2); one thread per mean, Gram cell and X'y
     cell folds its rows ascending (x_linear/tops.mojo chains); the y folds
     on the lead."""
-    var tr = t.row(1).bitcast[Int32]()
-    var te = t.row(2).bitcast[Int32]()
+    var tr = t.row(1).unsafe_bitcast[Int32]()
+    var te = t.row(2).unsafe_bitcast[Int32]()
     var ym = Float32(0)
     var rows = 0
     if t.lead():
@@ -305,7 +305,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     var seed = ldi(ip, ECV_IP_SEED)
     var eps = ld(fp, 0)
     var tol = ld(fp, 1)
-    var fid = y + n
+    var fid = y.unsafe_offset(n)
     var xm = 0
     var gg = d
     var q = gg + d * d
@@ -319,7 +319,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     var rr = t.row(0)
     # the host column's fold-block statistics past the fit's own words (the
     # host binding sizes them under ENETCV_FOLD_BLOCKS)
-    var wk = fw + d * d + 4 * d + 3 + a_n * (d + 2)
+    var wk = fw.unsafe_offset(d * d).unsafe_offset(4 * d).unsafe_offset(3).unsafe_offset(a_n * (d + 2))
     var weighted = ecv_weighted(ip)
     if ldi(ip, ECV_IP_PATH) != 0:
         # lane w550-a3: THE PATH (scikit-learn's enet_path / lasso_path): the statistics of all rows (`_prep`: the
@@ -334,7 +334,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
             return
         if ldi(ip, ECV_IP_GRAM) != 0:
             # lane w850: precompute given as the matrix; every alpha descends on it
-            ecv_gram_given(res, ecv_gram_at(ip, d), fw, xm, gg, d, y + ldi(ip, ECV_IP_GRAM))
+            ecv_gram_given(res, ecv_gram_at(ip, d), fw, xm, gg, d, y.unsafe_offset(ldi(ip, ECV_IP_GRAM)))
         var l1r_p = ld(fp, 2)
         var rows_p = ld(fw, sc + 2)
         fill(fw, w, d, Float32(0))
@@ -378,7 +378,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
         else:
             _prep_cv(t, x, y, n, d, fid, f, fi, fw, xm, gg, q, sc, wk, f_n)
         if gram and t.lead():
-            ecv_gram_given(res, record + 2 * f, fw, xm, gg, d, y + ldi(ip, ECV_IP_GRAM))
+            ecv_gram_given(res, record + 2 * f, fw, xm, gg, d, y.unsafe_offset(ldi(ip, ECV_IP_GRAM)))
         var ym = ld(fw, sc)
         var yn = ld(fw, sc + 1)
         var rows = Int(ld(fw, sc + 2))
@@ -398,7 +398,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
                         for j in range(d):
                             b = fs(b, fm(ld(fw, xm + j), ld(fw, w + j)))
                     b = t.bcast(b, 4)
-                    var te = t.row(2).bitcast[Int32]()
+                    var te = t.row(2).unsafe_bitcast[Int32]()
                     for qq in range(t.tid, n_te, t.nt):
                         var i = Int(te.unsafe_load(qq))
                         var p = b
@@ -428,7 +428,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
                     # grid's `ecv_score_w_kernel` statements)
                     for k in range(a_n):
                         st(res, mse + (l * a_n + k) * f_n + f,
-                           ecv_w_held(x, y, y + 2 * n, fid, n, d, f, fw, pb + k * (d + 1)))
+                           ecv_w_held(x, y, y.unsafe_offset(2 * n), fid, n, d, f, fw, pb + k * (d + 1)))
                     continue
                 # the held-out squared errors of the whole path, one row pass:
                 # alpha k's sum is its own accumulator, rows ascending
@@ -460,7 +460,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     if not t.lead():
         return
     if gram:
-        ecv_gram_given(res, record + 2 * f_n, fw, xm, gg, d, y + ldi(ip, ECV_IP_GRAM))
+        ecv_gram_given(res, record + 2 * f_n, fw, xm, gg, d, y.unsafe_offset(ldi(ip, ECV_IP_GRAM)))
     var l1r = ld(res, d + 2)
     var alpha = ld(res, d + 1)
     fill(fw, w, d, Float32(0))
@@ -767,7 +767,7 @@ def ecv_w_mean_cell(x: FP, y: FP, n: Int, d: Int, fid: FP, fold: Int, fi: Bool, 
                     j: Int):
     """Value j of a weighted prep's means: column j's mean into fw[xm + j]
     (j < d), or (j == d) the y mean and the row count into fw[sc], fw[sc + 2]."""
-    var wv = y + 2 * n
+    var wv = y.unsafe_offset(2 * n)
     var rows = ecv_rows(fid, n, fold)
     var ratio = ecv_w_ratio(wv, fid, n, fold, rows)
     if j < d:
@@ -781,7 +781,7 @@ def ecv_w_gram_cell(x: FP, y: FP, n: Int, d: Int, fid: FP, fold: Int, fw: FP, xm
                     sc: Int, c: Int):
     """Value c of a weighted prep's Gram (upper cell, mirrored), X'y entry or
     |yc|^2, from the means `ecv_w_mean_cell` wrote."""
-    var wv = y + 2 * n
+    var wv = y.unsafe_offset(2 * n)
     var cells = d * (d + 1) // 2
     var rows = ecv_rows(fid, n, fold)
     var ratio = ecv_w_ratio(wv, fid, n, fold, rows)

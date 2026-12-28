@@ -172,7 +172,7 @@ def sparse_write(src_address: Int, dst_address: Int, flags: Int) raises -> Int:
     if sparse_parts_described(source):
         source = sparse_strided_parts(source, "src", part_held)  # (a matrix of other element types, admitted as an X is)
     var head = _I64P(unsafe_from_address=source)
-    var src = sparse_desc_read(source, Int(head[1]), Int(head[2]), _WHAT)
+    var src = sparse_desc_read(source, Int(head[unsafe_offset=1]), Int(head[unsafe_offset=2]), _WHAT)
     var dst = sparse_dst_desc_read(dst_address, src.rows, src.cols, _WHAT)
     if src.layout == SPARSE_COO or dst.layout == SPARSE_COO:
         raise Error("ValueError: " + _WHAT + ": src and dst are each CSR or CSC")

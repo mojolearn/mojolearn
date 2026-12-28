@@ -10,14 +10,14 @@ diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
 +        x = dsub(x, D64_ONE)  # SABOTAGE w805-words-lost: log x is x - 1
      elif OP == DLO_RECIP:
 @@ -1273,3 +1273,3 @@
-         var scale = w[a.i0 + 2 * a.i1 + i]
--        w[a.i0 + a.i1 + i] = dadd(w[a.i2 + i], dmul(w[a.i3 + i], loc))
-+        w[a.i0 + a.i1 + i] = dmul(w[a.i3 + i], loc)  # SABOTAGE w805-words-lost: a second shift is lost
-         w[a.i0 + 2 * a.i1 + i] = dmul(w[a.i3 + i], scale)
+         var scale = w[unsafe_offset=a.i0 + 2 * a.i1 + i]
+-        w[unsafe_offset=a.i0 + a.i1 + i] = dadd(w[unsafe_offset=a.i2 + i], dmul(w[unsafe_offset=a.i3 + i], loc))
++        w[unsafe_offset=a.i0 + a.i1 + i] = dmul(w[unsafe_offset=a.i3 + i], loc)  # SABOTAGE w805-words-lost: a second shift is lost
+         w[unsafe_offset=a.i0 + 2 * a.i1 + i] = dmul(w[unsafe_offset=a.i3 + i], scale)
 @@ -1361,3 +1361,3 @@
-             w[a.i0 + i] = D64_ZERO if astride else dmin(first, second)
--            w[a.i1 + i] = dmax(first, second)
-+            w[a.i1 + i] = first  # SABOTAGE w805-words-lost: |x| ends where the lower end of x does
+             w[unsafe_offset=a.i0 + i] = D64_ZERO if astride else dmin(first, second)
+-            w[unsafe_offset=a.i1 + i] = dmax(first, second)
++            w[unsafe_offset=a.i1 + i] = first  # SABOTAGE w805-words-lost: |x| ends where the lower end of x does
      elif CELL == DLC_BINOM_MODE:
 diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
 --- a/core/dist_law_entry.mojo

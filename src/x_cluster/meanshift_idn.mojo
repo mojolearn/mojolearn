@@ -63,7 +63,7 @@ def _msi_part_kernel(
     var s = b // NC
     var c = b - s * NC
     var tid = Int(thread_idx.x)
-    if done[s] != Int32(0):
+    if done[unsafe_offset=s] != Int32(0):
         return
     var N = Int(n)
     var D = Int(d)
@@ -71,7 +71,7 @@ def _msi_part_kernel(
     var flag = stack_allocation[MSI_T, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var cnts = stack_allocation[MSI_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     for f in range(tid, D, MSI_TPB):
-        cen[f] = centers[s * D + f]
+        cen[unsafe_offset=f] = centers[unsafe_offset=s * D + f]
     barrier()
     var t0 = c * MSI_T
     var cnt = N - t0
@@ -82,25 +82,25 @@ def _msi_part_kernel(
         var p = t0 + r
         var acc = Float32(0)
         for f in range(D):
-            acc = l2_unexp_core(acc, ftz(cen[f]), ftz(x[p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
+            acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
         var w = identical_sqrt(acc) <= bw
-        flag[r] = Int32(1) if w else Int32(0)
+        flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
         if w:
             mine += 1
-    cnts[tid] = Int32(mine)
+    cnts[unsafe_offset=tid] = Int32(mine)
     barrier()
     var o = (s * NC + c) * D
     for f in range(tid, D, MSI_TPB):
         var a = Float32(0)
         for r in range(cnt):
-            if flag[r] != Int32(0):
-                a = ftz(a + ftz(x[(t0 + r) * D + f]))
-        part[o + f] = a
+            if flag[unsafe_offset=r] != Int32(0):
+                a = ftz(a + ftz(x[unsafe_offset=(t0 + r) * D + f]))
+        part[unsafe_offset=o + f] = a
     if tid == 0:
         var within = Int32(0)
         for u in range(MSI_TPB):
-            within += cnts[u]
-        cntp[s * NC + c] = within
+            within += cnts[unsafe_offset=u]
+        cntp[unsafe_offset=s * NC + c] = within
 
 
 # TOMBSTONE: MOJOLEARN_C40_SEED_TILES (unmeasured arm) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-05-base); code recoverable at 08023e3195.
@@ -113,7 +113,7 @@ def _msi_finish_kernel(
 ):
     var s = Int(block_idx.x)
     var tid = Int(thread_idx.x)
-    if done[s] != Int32(0):
+    if done[unsafe_offset=s] != Int32(0):
         return
     var D = Int(d)
     var NC = Int(nch)
@@ -122,31 +122,31 @@ def _msi_finish_kernel(
     for f in range(tid, D, MSI_TPB):
         var a = Float32(0)
         for c in range(NC):
-            a = ftz(a + part[(s * NC + c) * D + f])
-        sums[f] = a
+            a = ftz(a + part[unsafe_offset=(s * NC + c) * D + f])
+        sums[unsafe_offset=f] = a
     var mine = Int32(0)
     for c in range(tid, NC, MSI_TPB):
-        mine += cntp[s * NC + c]
-    cnts[tid] = mine
+        mine += cntp[unsafe_offset=s * NC + c]
+    cnts[unsafe_offset=tid] = mine
     barrier()
     if tid == 0:
         var within = 0
         for u in range(MSI_TPB):
-            within += Int(cnts[u])
-        intensity[s] = Int32(within)
+            within += Int(cnts[unsafe_offset=u])
+        intensity[unsafe_offset=s] = Int32(within)
         if within == 0:
-            done[s] = Int32(1)
+            done[unsafe_offset=s] = Int32(1)
         else:
             var shift2 = Float32(0)
             var cntf = Float32(within)
             for f in range(D):
-                var m = ftz(identical_div(sums[f], cntf))
-                shift2 = l2_unexp_core(shift2, m, ftz(centers[s * D + f]))  # the one body's step
-                centers[s * D + f] = m
-            if identical_sqrt(shift2) <= stop or iters[s] == max_iter:
-                done[s] = Int32(1)
+                var m = ftz(identical_div(sums[unsafe_offset=f], cntf))
+                shift2 = l2_unexp_core(shift2, m, ftz(centers[unsafe_offset=s * D + f]))  # the one body's step
+                centers[unsafe_offset=s * D + f] = m
+            if identical_sqrt(shift2) <= stop or iters[unsafe_offset=s] == max_iter:
+                done[unsafe_offset=s] = Int32(1)
             else:
-                iters[s] = iters[s] + Int32(1)
+                iters[unsafe_offset=s] = iters[unsafe_offset=s] + Int32(1)
 
 
 def _msi_pending_kernel(done: IPtr, ns: Int32, pending: IPtr):
@@ -155,8 +155,8 @@ def _msi_pending_kernel(done: IPtr, ns: Int32, pending: IPtr):
     this one word instead of the ns flags."""
     var tid = Int(thread_idx.x)
     for s in range(tid, Int(ns), MSI_TPB):
-        if done[s] == Int32(0):
-            pending[0] = Int32(1)
+        if done[unsafe_offset=s] == Int32(0):
+            pending[unsafe_offset=0] = Int32(1)
             break
 
 

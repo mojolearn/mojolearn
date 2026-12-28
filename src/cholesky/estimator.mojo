@@ -252,15 +252,15 @@ def chol_devio_check_kernel(a: MutPointer[Float32, MutAnyOrigin], bad: MutPointe
         return
     var i = t // nn
     var j = t - i * nn
-    var v = a[t]
+    var v = a[unsafe_offset=t]
     var fail = (v != v) or v > Float32(3.4028234663852886e38) or v < Float32(-3.4028234663852886e38)
     if j < i and not fail:
-        var up = a[j * nn + i]
+        var up = a[unsafe_offset=j * nn + i]
         var d = abs(v - up)
         var m = max(abs(v), abs(up))
         fail = d > tol * m
     if fail:
-        bad[0] = Int32(1)
+        bad[unsafe_offset=0] = Int32(1)
 
 
 # ---- lane/apple-fast-s-linalg (2026-10-04): CHOL_FAST_POOLIO ----
@@ -355,7 +355,7 @@ def cholesky_factor_poolio(
     var hbad = ctx.enqueue_create_host_buffer[DType.int32](1)
     var dwork = ctx.enqueue_create_buffer[DType.float32](n + 1)
     ctx.synchronize()
-    hbad.unsafe_ptr()[0] = Int32(0)
+    hbad.unsafe_ptr()[unsafe_offset=0] = Int32(0)
     ctx.enqueue_copy(dst_buf=dbad, src_ptr=hbad.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=da, src_ptr=ap)
     ctx.enqueue_function[chol_devio_check_kernel](
@@ -364,7 +364,7 @@ def cholesky_factor_poolio(
     )
     ctx.enqueue_copy(dst_ptr=hbad.unsafe_ptr(), src_buf=dbad)
     ctx.synchronize()
-    if hbad.unsafe_ptr()[0] != Int32(0):
+    if hbad.unsafe_ptr()[unsafe_offset=0] != Int32(0):
         # the by-name refusal: the host validator on the caller's matrix
         # (as DEVIO: a pass falls through to the factor)
         var a = List[Float32](unsafe_uninit_length=cells)
@@ -544,13 +544,13 @@ def trsm_operand_kernel[flip: Bool, unit: Bool](
     var j = t - i * nn
     var v: Float32
     comptime if flip:
-        v = src[j * nn + i]
+        v = src[unsafe_offset=j * nn + i]
     else:
-        v = src[t]
+        v = src[unsafe_offset=t]
     comptime if unit:
         if i == j:
             v = Float32(1.0)
-    dst[t] = v
+    dst[unsafe_offset=t] = v
 
 
 def triangular_solve_on(

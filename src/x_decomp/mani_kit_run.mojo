@@ -353,7 +353,7 @@ struct MRun(Movable):
         var out = self.zeros(rows, cols)
         var p = self.ptr(out)
         for i in range(len(values)):  # small-loop(values: a constant operand the caller spells out): bounded by the call site
-            p[i] = Float32(values[i])
+            p[unsafe_offset=i] = Float32(values[i])
         return out
 
     def fill(mut self, value: Float64, rows: Int, cols: Int) raises -> Int:
@@ -425,7 +425,7 @@ struct MRun(Movable):
 
     def at(mut self, a: Int, i: Int) raises -> Float64:
         """`float(m.s[i])`."""
-        return Float64(self.ptr(a)[i])
+        return Float64(self.ptr(a)[unsafe_offset=i])
 
     def device(mut self, k: Int, a: Int) raises -> Int:
         """`_did(M)`: M's pool id on image k, uploading a host matrix (it
@@ -553,7 +553,7 @@ struct MRun(Movable):
             raise Error("x_decomp: matrix store does not match its shape")
         var out = self.zeros(hi - lo, c)
         if stop > start:
-            unsafe_memcpy(dest=self.ptr(out), src=MK_F32P(unsafe_from_address=src) + start, count=stop - start)
+            unsafe_memcpy(dest=self.ptr(out), src=MK_F32P(unsafe_from_address=src).unsafe_offset(start), count=stop - start)
         return out
 
     def take_cols(mut self, a: Int, idx: List[Int]) raises -> Int:
@@ -576,7 +576,7 @@ struct MRun(Movable):
             var dp = self.ptr(out)
             for t in range(w):  # small-loop(idx: one host column copy per selected column): bounded by the caller's index list
                 for i in range(r):  # native data movement: the column's values of a host matrix
-                    dp[i * w + t] = sp[i * c + idx[t]]
+                    dp[unsafe_offset=i * w + t] = sp[unsafe_offset=i * c + idx[t]]
         return out
 
     def vstack_host(mut self, ms: List[Int]) raises -> Int:
@@ -594,7 +594,7 @@ struct MRun(Movable):
             var cnt = self.n(ms[i])
             if cnt > 0:
                 var src = self.addr(ms[i])
-                unsafe_memcpy(dest=self.ptr(out) + off, src=MK_F32P(unsafe_from_address=src), count=cnt)
+                unsafe_memcpy(dest=self.ptr(out).unsafe_offset(off), src=MK_F32P(unsafe_from_address=src), count=cnt)
             off += cnt
         return out
 
@@ -1016,7 +1016,7 @@ struct MRun(Movable):
         var src = self.ptr(h)
         var dst = self.ptr(out)
         for i in range(n):  # host-column: one copy per row of a host factor (the store starts zeroed)
-            unsafe_memcpy(dest=dst + (i * n + i), src=src + (i * n + i), count=n - i)
+            unsafe_memcpy(dest=dst.unsafe_offset(i * n + i), src=src.unsafe_offset(i * n + i), count=n - i)
         return out
 
     # ---- moves and orders
@@ -1298,7 +1298,7 @@ struct MRun(Movable):
             var im = self.device(k, m)
             _ = self.dcall(k, XD_DEV_DSUM_SQ, [im, self.mats[out].device, n])
             # the binary64 result's two float32 words, read as one double
-            return MK_F64P(unsafe_from_address=self.addr(out))[0]
+            return MK_F64P(unsafe_from_address=self.addr(out))[unsafe_offset=0]
         # cpu-route: host image only (CPU-only installs); a GPU image sums on the device above
         var result = List[Float64](length=1, fill=0.0)
         var pm = self.addr(m)

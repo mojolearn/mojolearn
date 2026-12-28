@@ -11,9 +11,9 @@ index 801a99e..3108f0e 100644
  from gbdt.methods.cursor_rescale import rescaled_leaf
  # TOMBSTONE: MOJOLEARN_AFT_G08 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at acfd453fec.
 @@ -146,9 +147,17 @@ def _add_model_value_body(
-         shared_scaled[0] = rescaled_leaf(raw, learning_rate)
+         shared_scaled[unsafe_offset=0] = rescaled_leaf(raw, learning_rate)
      barrier()
-     var scaled = shared_scaled[0]
+     var scaled = shared_scaled[unsafe_offset=0]
 +    _ = scaled
      while i < size:
          var row = plane + Int(row_index.unsafe_load(offset + i))

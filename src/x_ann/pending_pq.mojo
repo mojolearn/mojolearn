@@ -48,11 +48,11 @@ comptime ANN_PENDING_PQ = SharedSlot[AnnPendingPq, (
 )]
 
 
-def _pending() raises -> UnsafePointer[AnnPendingPq, MutAnyOrigin]:
+def _pending() raises -> Pointer[AnnPendingPq, MutAnyOrigin]:
     return ANN_PENDING_PQ.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _pending_lock(state: UnsafePointer[AnnPendingPq, MutAnyOrigin]) raises:
+def _pending_lock(state: Pointer[AnnPendingPq, MutAnyOrigin]) raises:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the slot's lock word (held for one dictionary step only)
         var expected = Int64(0)
@@ -63,7 +63,7 @@ def _pending_lock(state: UnsafePointer[AnnPendingPq, MutAnyOrigin]) raises:
             return
 
 
-def _pending_unlock(state: UnsafePointer[AnnPendingPq, MutAnyOrigin]):
+def _pending_unlock(state: Pointer[AnnPendingPq, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 

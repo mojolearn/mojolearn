@@ -8,9 +8,9 @@
          var spread = Float64(0.0)
          for r in range(repeats):  # small-loop(the repeats, in order)
 @@ -430,5 +430,5 @@
-     var method = q[12]
-     var kind = q[13]
--    var resolution = q[18]
-+    var resolution = q[18] - 1  # SABOTAGE inspection-mean-and-grid (lane w654b): partial_dependence's grid one point short (host, both columns)
+     var method = q[unsafe_offset=12]
+     var kind = q[unsafe_offset=13]
+-    var resolution = q[unsafe_offset=18]
++    var resolution = q[unsafe_offset=18] - 1  # SABOTAGE inspection-mean-and-grid (lane w654b): partial_dependence's grid one point short (host, both columns)
      if role == SCHEMA_ESTIMATOR_REGRESSOR and response != 0:
          raise Error("ValueError: The response_method parameter is ignored for regressors and must be 'auto'.")

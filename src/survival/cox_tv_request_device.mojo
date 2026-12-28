@@ -65,8 +65,8 @@ def k_tv_intervals(start: WP64, stop: WP64, n: Int32, bad: IP32):
     var i = _tid()
     if i >= Int(n):
         return
-    if wlt(stop[i], start[i]) or _is_nan(start[i]) or _is_nan(stop[i]):
-        bad[0] = Int32(1)
+    if wlt(stop[unsafe_offset=i], start[unsafe_offset=i]) or _is_nan(start[unsafe_offset=i]) or _is_nan(stop[unsafe_offset=i]):
+        bad[unsafe_offset=0] = Int32(1)
 
 
 def k_tv_path_flags(ids: WP64, start: WP64, n: Int32, flags: BP8, bad: IP32):
@@ -74,12 +74,12 @@ def k_tv_path_flags(ids: WP64, start: WP64, n: Int32, flags: BP8, bad: IP32):
     var i = _tid()
     if i >= Int(n):
         return
-    if i == 0 or not weq(ids[i], ids[i - 1]):
-        flags[i] = Int8(1)
+    if i == 0 or not weq(ids[unsafe_offset=i], ids[unsafe_offset=i - 1]):
+        flags[unsafe_offset=i] = Int8(1)
         return
-    flags[i] = Int8(0)
-    if wlt(start[i], start[i - 1]):
-        bad[0] = Int32(1)
+    flags[unsafe_offset=i] = Int8(0)
+    if wlt(start[unsafe_offset=i], start[unsafe_offset=i - 1]):
+        bad[unsafe_offset=0] = Int32(1)
 
 
 def k_tv_path_codes(src: WP64, k: Int32, n: Int32, codes: IP32, bad: IP32):
@@ -87,20 +87,20 @@ def k_tv_path_codes(src: WP64, k: Int32, n: Int32, codes: IP32, bad: IP32):
     var i = _tid()
     if i >= Int(n):
         return
-    var w = src[i]
+    var w = src[unsafe_offset=i]
     var size = w & UInt64(0x7FFFFFFFFFFFFFFF)
-    codes[i] = Int32(0)
+    codes[unsafe_offset=i] = Int32(0)
     if size == 0:
         return
     # a negative value, one of 2^31 or more, an infinity or a NaN
     if size != w or size >= UInt64(0x41E0000000000000):
-        bad[0] = Int32(1)
+        bad[unsafe_offset=0] = Int32(1)
         return
     var c = dceil_int(w)
     if c >= Int(k) or dfrom_int(c) != w:
-        bad[0] = Int32(1)
+        bad[unsafe_offset=0] = Int32(1)
         return
-    codes[i] = Int32(c)
+    codes[unsafe_offset=i] = Int32(c)
 
 
 def _no_flag(ctx: DeviceContext) raises -> DeviceBuffer[DType.int32]:

@@ -201,7 +201,7 @@ comptime _EMB_POOL = SharedSlot[_EmbPool, _EMB_POOL_NAME, 2]
 def _emb_owner() -> Int:
     """This binary's owner word: the address of a constant in its own read-only data (one fixed value per loaded
     binary; two binaries' images never overlap in the address space)."""
-    return Int("mojolearn embedding pool owner".unsafe_ptr())
+    return Int("mojolearn embedding pool owner".ptr())
 
 
 def _first_owned(owners: List[Int], me: Int) -> Int:

@@ -331,7 +331,7 @@ def lfilter_zi_design(b_in: List[Float64], a_in: List[Float64]) raises -> List[F
         x.append(a_in[i])
     var out = List[Float64](length=max(big_l, 1), fill=Float64(0))
     var xp = _dw_of(x)
-    design_error(design_lzi_host(xp, len(b_in), xp + len(b_in), len(a_in), _dw_of(out)))
+    design_error(design_lzi_host(xp, len(b_in), xp.unsafe_offset(len(b_in)), len(a_in), _dw_of(out)))
     _ = len(x)
     var zi = List[Float64](capacity=big_l)
     for i in range(big_l):  # driver-loop: over the states

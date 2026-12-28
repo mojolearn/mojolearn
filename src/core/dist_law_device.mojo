@@ -53,46 +53,46 @@ def k_law_cell[CELL: Int](w: TailsP, units: Int64, i0: Int64, i1: Int64, i2: Int
 
 
 def _launch_cell(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
-    var units = at[2]
+    var units = at[unsafe_offset=2]
     comptime for c in range(DLC_COUNT):
         comptime if law_cell_known(c):
-            if at[1] == c:
+            if at[unsafe_offset=1] == c:
                 ctx.enqueue_function[k_law_cell[c]](
-                    w, Int64(units), Int64(at[3]), Int64(at[4]), Int64(at[5]), Int64(at[6]), Int64(at[7]), Int64(at[8]),
-                    Int64(at[9]), Int64(at[10]), Int64(at[11]), Int64(at[12]), Int64(at[13]), Int64(at[14]), Int64(at[15]),
+                    w, Int64(units), Int64(at[unsafe_offset=3]), Int64(at[unsafe_offset=4]), Int64(at[unsafe_offset=5]), Int64(at[unsafe_offset=6]), Int64(at[unsafe_offset=7]), Int64(at[unsafe_offset=8]),
+                    Int64(at[unsafe_offset=9]), Int64(at[unsafe_offset=10]), Int64(at[unsafe_offset=11]), Int64(at[unsafe_offset=12]), Int64(at[unsafe_offset=13]), Int64(at[unsafe_offset=14]), Int64(at[unsafe_offset=15]),
                     grid_dim=max(1, min(_MAX_BLOCKS, (units + _TPB - 1) // _TPB)), block_dim=_TPB,
                 )
                 return
-    raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown cell " + String(at[1]))
+    raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown cell " + String(at[unsafe_offset=1]))
 
 
 def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP, mut summaries: SummaryLoops) raises:
     """A base law's method or summary, by its own table's launch."""
-    var discrete = dist_discrete(at[1])
-    var summary = at[0] == DLS_SUMMARY
-    var plan = w + at[4]
-    var points = w + at[7]
-    var s1 = w + at[5]
-    var s2 = s1 + at[6]
-    var s3 = s2 + at[6]
-    var loc = w + at[8] if summary else s1  # (read by a summary alone: the plan of a method has no operand 3)
-    var scale = s3 if discrete else (w + at[9] if summary else s1)
-    var dst = w + (at[10] if summary else at[8])
+    var discrete = dist_discrete(at[unsafe_offset=1])
+    var summary = at[unsafe_offset=0] == DLS_SUMMARY
+    var plan = w.unsafe_offset(at[unsafe_offset=4])
+    var points = w.unsafe_offset(at[unsafe_offset=7])
+    var s1 = w.unsafe_offset(at[unsafe_offset=5])
+    var s2 = s1.unsafe_offset(at[unsafe_offset=6])
+    var s3 = s2.unsafe_offset(at[unsafe_offset=6])
+    var loc = w.unsafe_offset(at[unsafe_offset=8]) if summary else s1  # (read by a summary alone: the plan of a method has no operand 3)
+    var scale = s3 if discrete else (w.unsafe_offset(at[unsafe_offset=9]) if summary else s1)
+    var dst = w.unsafe_offset(at[unsafe_offset=10] if summary else at[unsafe_offset=8])
     if not summary:
         # (lane w828) poisson_binom is no base of a law (core/dist_law_words.mojo `law_parse`): no kernel of it here
         comptime for d in range(ST_DIST_COUNT):
             comptime if d != ST_POISSON_BINOM:
-                if at[1] == d:
+                if at[unsafe_offset=1] == d:
                     comptime for f in range(TF_COUNT):
-                        if method_family(at[3]) == f:
-                            launch_dist_family[d, f, OBJECT_LOOPS_DRAW](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2],
-                                                                        at[3])
+                        if method_family(at[unsafe_offset=3]) == f:
+                            launch_dist_family[d, f, OBJECT_LOOPS_DRAW](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[unsafe_offset=2],
+                                                                        at[unsafe_offset=3])
                             return
     else:
         # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled kernel, by the law's
         # range; the request on this frame
         var a = Array[Int, 9](uninitialized=True)
-        a[0] = Int(UnsafePointer(to=ctx))
+        a[0] = Int(Pointer(to=ctx))
         a[1] = Int(plan)
         a[2] = Int(points)
         a[3] = Int(s1)
@@ -102,24 +102,24 @@ def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP, mut summaries: Summ
         a[7] = Int(s3)
         a[8] = Int(dst)
         var output = NativeCallOutput()
-        _ = native_descriptor_call_spans(summaries.of[True](at[1]), DK_STRIDE * at[1] + at[3],
-                                         Int(a.unsafe_ptr()), 9, Int(at + 2), 1, 0, 0, output)
+        _ = native_descriptor_call_spans(summaries.of[True](at[unsafe_offset=1]), DK_STRIDE * at[unsafe_offset=1] + at[unsafe_offset=3],
+                                         Int(a.unsafe_ptr()), 9, Int(at.unsafe_offset(2)), 1, 0, 0, output)
         _ = a  # (read, with the context, through its address: named again past the call)
         _ = ctx
         return
-    raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown law " + String(at[1]))
+    raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown law " + String(at[unsafe_offset=1]))
 
 
 def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP, mut summaries: SummaryLoops) raises:
     """The launches of the steps from `begin` up to `end`, a repeat's own as often as it says."""
     var k = begin
     while k < end:  # driver-loop: over one method's steps
-        var at = steps + k * DLS_WORDS
-        if at[0] == DLS_REPEAT:
-            for _ in range(at[1]):  # driver-loop: over the rounds of a search
-                _steps(ctx, steps, k + 1, k + 1 + at[2], w, summaries)
-            k += at[2]
-        elif at[0] == DLS_CELL:
+        var at = steps.unsafe_offset(k * DLS_WORDS)
+        if at[unsafe_offset=0] == DLS_REPEAT:
+            for _ in range(at[unsafe_offset=1]):  # driver-loop: over the rounds of a search
+                _steps(ctx, steps, k + 1, k + 1 + at[unsafe_offset=2], w, summaries)
+            k += at[unsafe_offset=2]
+        elif at[unsafe_offset=0] == DLS_CELL:
             _launch_cell(ctx, at, w)
         else:
             _launch_law(ctx, at, w, summaries)
@@ -128,26 +128,26 @@ def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP,
 
 def _run(a: HostInts, q: HostInts) raises:
     var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
-    var room = ctx.enqueue_create_buffer[DType.uint64](q[1])
-    var head = room.create_sub_buffer[DType.uint64](q[1] - q[0], q[0])
-    ctx.enqueue_copy(dst_buf=head, src_ptr=HostWords(unsafe_from_address=a[0]))
+    var room = ctx.enqueue_create_buffer[DType.uint64](q[unsafe_offset=1])
+    var head = room.create_sub_buffer[DType.uint64](q[unsafe_offset=1] - q[unsafe_offset=0], q[unsafe_offset=0])
+    ctx.enqueue_copy(dst_buf=head, src_ptr=HostWords(unsafe_from_address=a[unsafe_offset=0]))
     for k in range(DLR_ARRAYS):  # driver-loop: over the caller's arrays
-        if q[4 + 2 * k] > 0:
-            var part = room.create_sub_buffer[DType.uint64](q[3 + 2 * k], q[4 + 2 * k])
-            if (q[DLR_LENT] >> k) & 1 != 0:  # it lies on the device: device to device
-                var theirs = words_up[DType.uint64](ctx, a[2 + k], q[4 + 2 * k], q[DLR_LENT], k)
+        if q[unsafe_offset=4 + 2 * k] > 0:
+            var part = room.create_sub_buffer[DType.uint64](q[unsafe_offset=3 + 2 * k], q[unsafe_offset=4 + 2 * k])
+            if (q[unsafe_offset=DLR_LENT] >> k) & 1 != 0:  # it lies on the device: device to device
+                var theirs = words_up[DType.uint64](ctx, a[unsafe_offset=2 + k], q[unsafe_offset=4 + 2 * k], q[unsafe_offset=DLR_LENT], k)
                 ctx.enqueue_copy(dst_buf=part, src_buf=theirs)
                 _ = theirs^  # a view: the memory is the caller's, alive until the function call returns
             else:
-                ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[2 + k]))
+                ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[unsafe_offset=2 + k]))
     var w: TailsP = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var summaries = SummaryLoops()
-    _steps(ctx, HostInts(unsafe_from_address=a[1]), 0, q[2], w, summaries)
+    _steps(ctx, HostInts(unsafe_from_address=a[unsafe_offset=1]), 0, q[unsafe_offset=2], w, summaries)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
-        if q[at + 1] > 0:
-            var part = room.create_sub_buffer[DType.uint64](q[at], q[at + 1])
-            land_words[DType.uint64](ctx, part, a[2 + DLR_ARRAYS + k], q[at + 1], q[DLR_OUT_WORD])
+        if q[unsafe_offset=at + 1] > 0:
+            var part = room.create_sub_buffer[DType.uint64](q[unsafe_offset=at], q[unsafe_offset=at + 1])
+            land_words[DType.uint64](ctx, part, a[unsafe_offset=2 + DLR_ARRAYS + k], q[unsafe_offset=at + 1], q[unsafe_offset=DLR_OUT_WORD])
     ctx.synchronize()
     # the buffer every launch and copy reads, named past the wait (AGENTS.md part 6)
     _ = head^

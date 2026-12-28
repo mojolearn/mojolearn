@@ -25,4 +25,4 @@ comptime _ENTRIES = SharedSlot[SplitHostStages, "MojolearnSplitHostStagesV1", 1]
 def host_stage_table() raises -> MutPointer[Int64, MutUntrackedOrigin]:
     """This library's HOST_STAGE_WORDS words (made whole at the slot's creation and never resized)."""
     var slot = _ENTRIES.get_or_create_ptr()
-    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + SPLIT_SECTION * HOST_STAGE_WORDS
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()).unsafe_offset(SPLIT_SECTION * HOST_STAGE_WORDS)

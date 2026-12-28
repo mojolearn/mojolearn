@@ -107,7 +107,7 @@ def sneg(a: Float32) -> Float32:
 @always_inline
 def sload(p: SP, at: Int) -> Float32:
     """An input word, flushed."""
-    return ftz(p[at])
+    return ftz(p[unsafe_offset=at])
 
 
 @always_inline
@@ -203,7 +203,7 @@ def tdot[W: Int](a: SP, sa: Int, b: SP, sb: Int, k: Int) -> Float32:
     var v = Array[Float32, W](fill=Float32(0.0))
     comptime for i in range(W):
         if i < k:
-            v[i] = smul(a[i * sa], b[i * sb])
+            v[i] = smul(a[unsafe_offset=i * sa], b[unsafe_offset=i * sb])
     comptime LV = _levels[W]()
     comptime for lv in range(LV):
         comptime half = W >> (lv + 1)
@@ -222,7 +222,7 @@ def tree_sum(p: SP, count: Int) -> Float32:
     while s < count:
         var i = 0
         while i + s < count:
-            p[i] = sadd(p[i], p[i + s])
+            p[unsafe_offset=i] = sadd(p[unsafe_offset=i], p[unsafe_offset=i + s])
             i += 2 * s
         s *= 2
-    return p[0]
+    return p[unsafe_offset=0]

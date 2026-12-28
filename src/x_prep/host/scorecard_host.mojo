@@ -45,26 +45,26 @@ def _i(address: Int) -> ScI:
 def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                     f: MutPointer[Float64, MutUntrackedOrigin]):
     """SC_OP_BIN_FIT: one unit per feature over the host cores."""
-    var n = p[0]
-    var d = p[1]
-    var mm = p[4]
-    var bmax = p[9]
-    var has_cat = p[14]
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var mm = p[unsafe_offset=4]
+    var bmax = p[unsafe_offset=9]
+    var has_cat = p[unsafe_offset=14]
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
-        q_words[w] = Int32(p[w])
-    var qf_words: List[Float32] = [Float32(f[0]), Float32(f[1]), Float32(f[2])]  # the SCQF_WORDS
+        q_words[w] = Int32(p[unsafe_offset=w])
+    var qf_words: List[Float32] = [Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2])]  # the SCQF_WORDS
     var u_words = List[UInt64](length=max(d * n, 1), fill=UInt64(0))
     var wi_words = List[Int32](length=max(d * sc_wi_stride(n, bmax, mm, has_cat), 1), fill=Int32(0))
     var wf_words = List[Float32](length=max(d * sc_wf_stride(n, bmax, mm), 1), fill=Float32(0))
-    var x = _f(a[0])
-    var y = _i(a[1])
-    var kinds = _i(a[2])
-    var special = _f(a[3])
-    var outi = _i(a[4])
-    var outf = _f(a[5])
-    var cv = _f(a[6])
-    var cb = _i(a[7])
+    var x = _f(a[unsafe_offset=0])
+    var y = _i(a[unsafe_offset=1])
+    var kinds = _i(a[unsafe_offset=2])
+    var special = _f(a[unsafe_offset=3])
+    var outi = _i(a[unsafe_offset=4])
+    var outf = _f(a[unsafe_offset=5])
+    var cv = _f(a[unsafe_offset=6])
+    var cb = _i(a[unsafe_offset=7])
     var q = _i(Int(q_words.unsafe_ptr()))
     var qf = _f(Int(qf_words.unsafe_ptr()))
     var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
@@ -92,27 +92,27 @@ def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
 def sc_bin_apply_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                       f: MutPointer[Float64, MutUntrackedOrigin]):
     """SC_OP_BIN_APPLY: one unit per element (or per row for the score) over the host cores."""
-    var rows = p[0]
-    var d = p[1]
-    var s = p[2]
-    var bmax = p[3]
-    var cstride = p[4]
-    var metric = p[5]
-    var spec_const = p[6] != 0
-    var miss_const = p[7] != 0
-    var spec_val = Float32(f[0])
-    var miss_val = Float32(f[1])
-    var base_pts = Float32(f[2])
-    var x = _f(a[0])
-    var kinds = _i(a[1])
-    var special = _f(a[2])
-    var bi = _i(a[3])
-    var bf = _f(a[4])
-    var cv = _f(a[5])
-    var cb = _i(a[6])
-    var points = _f(a[7])
-    var out_f = _f(a[8])
-    var out_i = _i(a[9])
+    var rows = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var s = p[unsafe_offset=2]
+    var bmax = p[unsafe_offset=3]
+    var cstride = p[unsafe_offset=4]
+    var metric = p[unsafe_offset=5]
+    var spec_const = p[unsafe_offset=6] != 0
+    var miss_const = p[unsafe_offset=7] != 0
+    var spec_val = Float32(f[unsafe_offset=0])
+    var miss_val = Float32(f[unsafe_offset=1])
+    var base_pts = Float32(f[unsafe_offset=2])
+    var x = _f(a[unsafe_offset=0])
+    var kinds = _i(a[unsafe_offset=1])
+    var special = _f(a[unsafe_offset=2])
+    var bi = _i(a[unsafe_offset=3])
+    var bf = _f(a[unsafe_offset=4])
+    var cv = _f(a[unsafe_offset=5])
+    var cb = _i(a[unsafe_offset=6])
+    var points = _f(a[unsafe_offset=7])
+    var out_f = _f(a[unsafe_offset=8])
+    var out_i = _i(a[unsafe_offset=9])
     var units = rows if metric == SC_METRIC_SCORE else rows * d
     var tasks = host_predict_task_count_work(units, 64 * rows * d)
     var chunk = host_predict_chunk(units, tasks)
@@ -134,20 +134,20 @@ def sc_bin_apply_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
 def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
                    f: MutPointer[Float64, MutUntrackedOrigin]):
     """SC_OP_POINTS: the scaling unit, then one unit per feature over the host cores."""
-    var d = p[0]
-    var bmax = p[1]
-    var method = p[2]
-    var ibased = p[3] != 0
-    var reverse = p[4] != 0
-    var rounding = p[5] != 0
-    var intercept = Float32(f[0])
-    var bi = _i(a[1])
-    var bf = _f(a[2])
-    var coef = _f(a[3])
-    var points = _f(a[4])
-    var scale = _f(a[5])
-    sc_points_scale_unit(d, bmax, method, ibased, reverse, rounding, intercept, Float32(f[1]), Float32(f[2]),
-                         Float32(f[3]), Float32(f[4]), Float32(f[5]), coef, bi, bf, scale)
+    var d = p[unsafe_offset=0]
+    var bmax = p[unsafe_offset=1]
+    var method = p[unsafe_offset=2]
+    var ibased = p[unsafe_offset=3] != 0
+    var reverse = p[unsafe_offset=4] != 0
+    var rounding = p[unsafe_offset=5] != 0
+    var intercept = Float32(f[unsafe_offset=0])
+    var bi = _i(a[unsafe_offset=1])
+    var bf = _f(a[unsafe_offset=2])
+    var coef = _f(a[unsafe_offset=3])
+    var points = _f(a[unsafe_offset=4])
+    var scale = _f(a[unsafe_offset=5])
+    sc_points_scale_unit(d, bmax, method, ibased, reverse, rounding, intercept, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]),
+                         Float32(f[unsafe_offset=3]), Float32(f[unsafe_offset=4]), Float32(f[unsafe_offset=5]), coef, bi, bf, scale)
     var tasks = host_predict_task_count_work(d, 64 * d * bmax)
     var chunk = host_predict_chunk(d, tasks)
 
@@ -162,19 +162,19 @@ def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
 
 def sc_psi_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin], eps: Float32):
     """SC_OP_PSI: one unit per column over the host cores."""
-    var ne = p[0]
-    var na = p[1]
-    var d = p[2]
-    var nb = p[3]
-    var method = p[4]
-    var ngiven = p[5]
+    var ne = p[unsafe_offset=0]
+    var na = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var nb = p[unsafe_offset=3]
+    var method = p[unsafe_offset=4]
+    var ngiven = p[unsafe_offset=5]
     var u_words = List[UInt64](length=max(d * ne, 1), fill=UInt64(0))
     var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
-    var e = _f(a[0])
-    var act = _f(a[1])
-    var given = _f(a[2])
-    var outi = _i(a[3])
-    var outf = _f(a[4])
+    var e = _f(a[unsafe_offset=0])
+    var act = _f(a[unsafe_offset=1])
+    var given = _f(a[unsafe_offset=2])
+    var outi = _i(a[unsafe_offset=3])
+    var outf = _f(a[unsafe_offset=4])
     var tasks = host_predict_task_count_work(d, 64 * d * (ne + na))
     var chunk = host_predict_chunk(d, tasks)
 
@@ -193,14 +193,14 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     anti-diagonal of tiles after another, each diagonal's (column, tile) units over the host cores (lane
     gbdt-gaps-1: the recurrence was one serial walk per column); then, for a call that can hold one, the asymptotic
     two-sided p-value's stage (x_prep/ks_tail.mojo)."""
-    var n1 = p[0]
-    var n2 = p[1]
-    var d = p[2]
-    var alternative = p[3]
-    var method = p[4]
-    var labelled = p[5] != 0
-    var omit = p[6] != 0
-    var lines = p[7] != 0
+    var n1 = p[unsafe_offset=0]
+    var n2 = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var alternative = p[unsafe_offset=3]
+    var method = p[unsafe_offset=4]
+    var labelled = p[unsafe_offset=5] != 0
+    var omit = p[unsafe_offset=6] != 0
+    var lines = p[unsafe_offset=7] != 0
     var total = n1 + n2
     # per column, the exact p-value's edge row and column: n1 + n2 + 2 words (sc_ks_exact_words; labelled has the
     # split of its one column's rows into events and non-events only after its unit, the total is known here)
@@ -209,11 +209,11 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var w_words = List[Float32](length=max(d * stride, 1), fill=Float32(0))
     var u = ScU(unsafe_from_address=Int(u_words.unsafe_ptr()))
     var w = _f(Int(w_words.unsafe_ptr()))
-    var s1 = _f(a[0])
-    var s2 = _f(a[1])
-    var ylab = _i(a[1])
-    var outi = _i(a[2])
-    var outf = _f(a[3])
+    var s1 = _f(a[unsafe_offset=0])
+    var s2 = _f(a[unsafe_offset=1])
+    var ylab = _i(a[unsafe_offset=1])
+    var outi = _i(a[unsafe_offset=2])
+    var outf = _f(a[unsafe_offset=3])
     var tasks = host_predict_task_count_work(d, 64 * d * total)
     var chunk = host_predict_chunk(d, tasks)
 
@@ -229,12 +229,12 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var cols_t = 0
     var owed = False
     for j in range(d):  # small-loop(columns: the method words just written)
-        var oi = outi + j * SC_KS_OI
-        if Int(oi[1]) == SC_KS_EXACT:
+        var oi = outi.unsafe_offset(j * SC_KS_OI)
+        if Int(oi[unsafe_offset=1]) == SC_KS_EXACT:
             owed = True
         if sc_ks_exact_live(oi):
-            rows_t = max(rows_t, sc_ks_exact_tiles(Int(oi[2])))
-            cols_t = max(cols_t, sc_ks_exact_tiles(Int(oi[3])))
+            rows_t = max(rows_t, sc_ks_exact_tiles(Int(oi[unsafe_offset=2])))
+            cols_t = max(cols_t, sc_ks_exact_tiles(Int(oi[unsafe_offset=3])))
 
     def edges(c: Int) {imm outi, imm w, imm chunk, imm d, imm stride, imm alternative}:
         var lo = c * chunk
@@ -278,24 +278,24 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
                   f: MutPointer[Float64, MutUntrackedOrigin]) raises:
     """SC_OP_LOGIT: the row stage, the chunk partials and the entry folds over the host cores, then the solve and the tails of
     its statistics (x_prep/score_tail.mojo)."""
-    var n = p[0]
-    var pf = p[1]
-    var icpt = p[2]
-    var cov_type = p[3]
+    var n = p[unsafe_offset=0]
+    var pf = p[unsafe_offset=1]
+    var icpt = p[unsafe_offset=2]
+    var cov_type = p[unsafe_offset=3]
     var robust = cov_type != SC_COV_NONROBUST
-    var lam = Float32(f[0])
-    var alpha = Float32(f[1])
+    var lam = Float32(f[unsafe_offset=0])
+    var alpha = Float32(f[unsafe_offset=1])
     var k = pf + icpt
     var ne = sc_logit_entries(k)
     var nch = sc_logit_chunks(n)
     var nent = ne + (ne if robust else 0) + 2
-    var x = _f(a[0])
-    var y = _i(a[1])
-    var beta = _f(a[2])
-    var out_vec = _f(a[3])
-    var out_cov = _f(a[4])
-    var sc = _f(a[5])
-    var status = _i(a[6])
+    var x = _f(a[unsafe_offset=0])
+    var y = _i(a[unsafe_offset=1])
+    var beta = _f(a[unsafe_offset=2])
+    var out_vec = _f(a[unsafe_offset=3])
+    var out_cov = _f(a[unsafe_offset=4])
+    var sc = _f(a[unsafe_offset=5])
+    var status = _i(a[unsafe_offset=6])
     var row_words = List[Float32](length=max(SC_LOGIT_ROW * n, 1), fill=Float32(0))
     var part_words = List[Float32](length=max(nent * nch, 1), fill=Float32(0))
     var ipart_words = List[Int32](length=max(nch, 2), fill=Int32(0))
@@ -340,10 +340,10 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     host_parallelize(folds, t3)
     # (the chunks' counts are folded: the solve leaves the degrees of freedom of its two kinds of statistic in their words)
     sc_logit_solve_unit(pf, icpt, n, cov_type, lam, alpha, beta, hmat, mmat, work, out_vec, out_cov, sc, status, ipart)
-    if status[0] == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
-        seam_gamma_tail_host(k, out_vec + 3 * k, ipart)
+    if status[unsafe_offset=0] == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
+        seam_gamma_tail_host(k, out_vec.unsafe_offset(3 * k), ipart)
         if k > 1:
-            seam_gamma_tail_host(1, sc + 3, ipart + 1)
+            seam_gamma_tail_host(1, sc.unsafe_offset(3), ipart.unsafe_offset(1))
     _ = row_words^
     _ = part_words^
     _ = ipart_words^
@@ -362,14 +362,14 @@ def sc_iv_select_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     Lane care-review-classical (2026-12-02): lane gpu-owed ran the device's rank unit per feature on the host too,
     d kept tests and compares per feature, O(d^2) over the host cores, where the host had one O(d log d) parallel sort
     (perf-audit-12 had removed the O(d^2) insertion sort). The device keeps the rank units (one thread per feature)."""
-    var d = p[0]
-    var bmax = p[1]
-    var has_hi = p[2] != 0
-    var lo = UInt64(p[3])
-    var hi = UInt64(p[4])
-    var bf = _f(a[0])
-    var order = _i(a[1])
-    sc_iv_count_unit(d, bmax, bf, lo, hi, has_hi, _i(a[2]))
+    var d = p[unsafe_offset=0]
+    var bmax = p[unsafe_offset=1]
+    var has_hi = p[unsafe_offset=2] != 0
+    var lo = UInt64(p[unsafe_offset=3])
+    var hi = UInt64(p[unsafe_offset=4])
+    var bf = _f(a[unsafe_offset=0])
+    var order = _i(a[unsafe_offset=1])
+    sc_iv_count_unit(d, bmax, bf, lo, hi, has_hi, _i(a[unsafe_offset=2]))
     var keep = List[Int](capacity=max(d, 1))
     for j in range(d):  # small-loop(features: the binning's IV totals, model-sized; one kept test each)
         if _sc_iv_kept(j, bmax, bf, lo, hi, has_hi):
@@ -380,10 +380,10 @@ def sc_iv_select_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var neg = List[Float64](length=kept, fill=0.0)
     var stride = sc_of_stride(bmax)
     for k in range(kept):  # small-loop(features: the kept IV totals, gathered once)
-        neg[k] = -Float64(bf[keep[k] * stride + SCF_IV])
+        neg[k] = -Float64(bf[unsafe_offset=keep[k] * stride + SCF_IV])
     var ids = host_sort_ids64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(neg.unsafe_ptr())), kept)
     for k in range(kept):  # small-loop(features: the kept features in selection order)
-        order[k] = Int32(keep[ids[k]])
+        order[unsafe_offset=k] = Int32(keep[ids[k]])
     _ = len(neg)
 
 
@@ -404,7 +404,7 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         elif operation == SC_OP_POINTS:
             sc_points_host(a, p, f)
         elif operation == SC_OP_PSI:
-            sc_psi_host(a, p, Float32(f[0]))
+            sc_psi_host(a, p, Float32(f[unsafe_offset=0]))
         elif operation == SC_OP_KS:
             sc_ks_host(a, p)
         elif operation == SC_OP_IV_SELECT:

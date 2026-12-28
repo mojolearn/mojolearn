@@ -3,6 +3,6 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 +++ b/interpolate/piece_cells.mojo
 @@ -818,3 +818,3 @@
      else:
--        w[a.i2 + u] = w[a.i1 + (before * a.i5 + place - a.i4) * a.i9 + b]
-+        w[a.i2 + u] = w[a.i1 + b]  # SABOTAGE (w785-join-first): the first new value for every one
+-        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + (before * a.i5 + place - a.i4) * a.i9 + b]
++        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + b]  # SABOTAGE (w785-join-first): the first new value for every one
 

@@ -152,50 +152,50 @@ def _finite_bound(v: Float32) -> Bool:
 def _form_rows_box(A: PF, l: PF, u: PF, nv: Int, n: Int, budget: Float32, lo: PF, hi: PF):
     """Rows 0 to n of the minimum variance and mean-variance programs: the budget row and the n bound rows."""
     for j in range(n):  # small-loop(over the assets): the budget row
-        A[j] = Float32(1)
-    l[0] = budget
-    u[0] = budget
+        A[unsafe_offset=j] = Float32(1)
+    l[unsafe_offset=0] = budget
+    u[unsafe_offset=0] = budget
     for i in range(n):  # small-loop(over the assets): row 1 + i is w_i
-        A[(1 + i) * nv + i] = Float32(1)
-        l[1 + i] = lo[i]
-        u[1 + i] = hi[i]
+        A[unsafe_offset=(1 + i) * nv + i] = Float32(1)
+        l[unsafe_offset=1 + i] = lo[unsafe_offset=i]
+        u[unsafe_offset=1 + i] = hi[unsafe_offset=i]
 
 
 @always_inline
 def _form_rows_sharpe(A: PF, l: PF, u: PF, nv: Int, n: Int, budget: Float32, rf: Float32, mu: PF, lo: PF, hi: PF):
     """The 2n + 3 rows of the homogenized maximum Sharpe program over (y, kappa), kappa the column n."""
     for j in range(n):  # small-loop(over the assets): row 0, the excess returns (mu - rf)'y = 1
-        A[j] = _nd_sub(mu[j], rf)
-    l[0] = Float32(1)
-    u[0] = Float32(1)
+        A[unsafe_offset=j] = _nd_sub(mu[unsafe_offset=j], rf)
+    l[unsafe_offset=0] = Float32(1)
+    u[unsafe_offset=0] = Float32(1)
     for j in range(n):  # small-loop(over the assets): row 1, 1'y - budget kappa = 0
-        A[nv + j] = Float32(1)
-    A[nv + n] = -budget
-    l[1] = Float32(0)
-    u[1] = Float32(0)
+        A[unsafe_offset=nv + j] = Float32(1)
+    A[unsafe_offset=nv + n] = -budget
+    l[unsafe_offset=1] = Float32(0)
+    u[unsafe_offset=1] = Float32(0)
     for i in range(n):  # small-loop(over the assets): rows 2 + i (lo) and 2 + n + i (hi), each free when infinite (P2)
         var rl = 2 + i
         var rh = 2 + n + i
-        if _finite_bound(lo[i]):
-            A[rl * nv + i] = Float32(1)
-            A[rl * nv + n] = -lo[i]
-            l[rl] = Float32(0)
-            u[rl] = PF_QP_INF
+        if _finite_bound(lo[unsafe_offset=i]):
+            A[unsafe_offset=rl * nv + i] = Float32(1)
+            A[unsafe_offset=rl * nv + n] = -lo[unsafe_offset=i]
+            l[unsafe_offset=rl] = Float32(0)
+            u[unsafe_offset=rl] = PF_QP_INF
         else:
-            l[rl] = -PF_QP_INF
-            u[rl] = PF_QP_INF
-        if _finite_bound(hi[i]):
-            A[rh * nv + i] = Float32(1)
-            A[rh * nv + n] = -hi[i]
-            l[rh] = -PF_QP_INF
-            u[rh] = Float32(0)
+            l[unsafe_offset=rl] = -PF_QP_INF
+            u[unsafe_offset=rl] = PF_QP_INF
+        if _finite_bound(hi[unsafe_offset=i]):
+            A[unsafe_offset=rh * nv + i] = Float32(1)
+            A[unsafe_offset=rh * nv + n] = -hi[unsafe_offset=i]
+            l[unsafe_offset=rh] = -PF_QP_INF
+            u[unsafe_offset=rh] = Float32(0)
         else:
-            l[rh] = -PF_QP_INF
-            u[rh] = PF_QP_INF
+            l[unsafe_offset=rh] = -PF_QP_INF
+            u[unsafe_offset=rh] = PF_QP_INF
     var rk = 2 + 2 * n
-    A[rk * nv + n] = Float32(1)
-    l[rk] = Float32(0)
-    u[rk] = PF_QP_INF
+    A[unsafe_offset=rk * nv + n] = Float32(1)
+    l[unsafe_offset=rk] = Float32(0)
+    u[unsafe_offset=rk] = PF_QP_INF
 
 
 @always_inline
@@ -204,57 +204,57 @@ def pf_qp_problem(b: Int, mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco:
     """Portfolio `b` of the batch: its inputs at b times each stride (portfolio/words.mojo), its scratch at `ws`
     (`pf_qp_scratch` words, this portfolio's alone), its outputs w_out[b], rc_out[b] and info[b]. `qpi` / `qpf`
     are the solver's plan words and settings (`pf_qp_plan`, `pf_qp_settings`), the same for every portfolio."""
-    var n = Int(pi[PW_N])
-    var method = Int(pi[PW_METHOD])
-    var has_mu = Int(pi[PW_HAS_MU]) != 0
-    var has_t = Int(pi[PW_HAS_TARGET]) != 0
-    var nv = Int(qpi[QW_N])
-    var m = Int(qpi[QW_M])
-    var mub = mu + b * Int(pi[PW_SMU])
-    var covb = cov + b * Int(pi[PW_SCOV])
-    var lob = lo + b * Int(pi[PW_SLO])
-    var hib = hi + b * Int(pi[PW_SHI])
-    var tb = tgt + b * Int(pi[PW_STARGET])
-    var wb = wo + b * n
-    var rcb = rco + b * n
-    var ib = info + b * PI_LEN
-    var budget = pf[PF_BUDGET]
-    var delta = pf[PF_RISK_AVERSION]
-    var rf = pf[PF_RF]
+    var n = Int(pi[unsafe_offset=PW_N])
+    var method = Int(pi[unsafe_offset=PW_METHOD])
+    var has_mu = Int(pi[unsafe_offset=PW_HAS_MU]) != 0
+    var has_t = Int(pi[unsafe_offset=PW_HAS_TARGET]) != 0
+    var nv = Int(qpi[unsafe_offset=QW_N])
+    var m = Int(qpi[unsafe_offset=QW_M])
+    var mub = mu.unsafe_offset(b * Int(pi[unsafe_offset=PW_SMU]))
+    var covb = cov.unsafe_offset(b * Int(pi[unsafe_offset=PW_SCOV]))
+    var lob = lo.unsafe_offset(b * Int(pi[unsafe_offset=PW_SLO]))
+    var hib = hi.unsafe_offset(b * Int(pi[unsafe_offset=PW_SHI]))
+    var tb = tgt.unsafe_offset(b * Int(pi[unsafe_offset=PW_STARGET]))
+    var wb = wo.unsafe_offset(b * n)
+    var rcb = rco.unsafe_offset(b * n)
+    var ib = info.unsafe_offset(b * PI_LEN)
+    var budget = pf[unsafe_offset=PF_BUDGET]
+    var delta = pf[unsafe_offset=PF_RISK_AVERSION]
+    var rf = pf[unsafe_offset=PF_RF]
     var lay = PfQpLayout(n, nv, m)
     var nan = _nd_nan()
     # P1: the bounds' admission
     var valid = True
     for i in range(n):  # small-loop(over the assets)
-        if not (lob[i] <= hib[i]):
+        if not (lob[unsafe_offset=i] <= hib[unsafe_offset=i]):
             valid = False
     if not valid:
         for j in range(n):  # small-loop(over the assets)
-            wb[j] = nan
-        ib[PI_STATUS] = Float32(PS_INVALID)
-        ib[PI_ITER] = Float32(0)
-        pf_stats(n, covb, mub, has_mu, rf, wb, rcb, ib, ws + lay.sw)
+            wb[unsafe_offset=j] = nan
+        ib[unsafe_offset=PI_STATUS] = Float32(PS_INVALID)
+        ib[unsafe_offset=PI_ITER] = Float32(0)
+        pf_stats(n, covb, mub, has_mu, rf, wb, rcb, ib, ws.unsafe_offset(lay.sw))
         return
     # the program: P from the covariance's upper triangle (times delta for the quadratic utility), q, A, l, u
-    var P = ws + lay.p
-    var q = ws + lay.q
-    var A = ws + lay.a
-    var l = ws + lay.l
-    var u = ws + lay.u
+    var P = ws.unsafe_offset(lay.p)
+    var q = ws.unsafe_offset(lay.q)
+    var A = ws.unsafe_offset(lay.a)
+    var l = ws.unsafe_offset(lay.l)
+    var u = ws.unsafe_offset(lay.u)
     var utility = method == PM_MEAN_VARIANCE and not has_t
     for t in range(nv * nv):  # small-loop(over P's words)
-        P[t] = Float32(0)
+        P[unsafe_offset=t] = Float32(0)
     for j in range(n):  # small-loop(over the assets' rows of P)
         for k in range(n):  # small-loop(over the assets' columns of P)
             var c = pf_cov_at(covb, n, j, k)
-            P[j * nv + k] = _nd_mul(delta, c) if utility else c
+            P[unsafe_offset=j * nv + k] = _nd_mul(delta, c) if utility else c
     for j in range(nv):  # small-loop(over q)
-        q[j] = Float32(0)
+        q[unsafe_offset=j] = Float32(0)
     if utility:
         for j in range(n):  # small-loop(over the assets): q = -mu
-            q[j] = -mub[j]
+            q[unsafe_offset=j] = -mub[unsafe_offset=j]
     for t in range(m * nv):  # small-loop(over A's words)
-        A[t] = Float32(0)
+        A[unsafe_offset=t] = Float32(0)
     if method == PM_MAX_SHARPE:
         _form_rows_sharpe(A, l, u, nv, n, budget, rf, mub, lob, hib)
     else:
@@ -262,29 +262,29 @@ def pf_qp_problem(b: Int, mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco:
         if method == PM_MEAN_VARIANCE and has_t:
             var rt = n + 1
             for j in range(n):  # small-loop(over the assets): mu'w >= target
-                A[rt * nv + j] = mub[j]
-            l[rt] = tb[0]
-            u[rt] = PF_QP_INF
-    var x = ws + lay.x
-    var qi = ws + lay.qi
-    opt_qp_problem(0, P, q, A, l, u, x, ws + lay.y, qi, qpi, qpf, ws + lay.qp)
-    var status = Int(qi[QI_STATUS])
+                A[unsafe_offset=rt * nv + j] = mub[unsafe_offset=j]
+            l[unsafe_offset=rt] = tb[unsafe_offset=0]
+            u[unsafe_offset=rt] = PF_QP_INF
+    var x = ws.unsafe_offset(lay.x)
+    var qi = ws.unsafe_offset(lay.qi)
+    opt_qp_problem(0, P, q, A, l, u, x, ws.unsafe_offset(lay.y), qi, qpi, qpf, ws.unsafe_offset(lay.qp))
+    var status = Int(qi[unsafe_offset=QI_STATUS])
     var solved = status == QP_SOLVED or status == QP_MAX_ITER
     if solved and method == PM_MAX_SHARPE:
-        var kappa = x[n]
+        var kappa = x[unsafe_offset=n]
         if kappa > Float32(0):  # P3
             for j in range(n):  # small-loop(over the assets): w = y / kappa
-                wb[j] = _nd_div(x[j], kappa)
+                wb[unsafe_offset=j] = _nd_div(x[unsafe_offset=j], kappa)
         else:
             status = PS_DEGENERATE
             for j in range(n):  # small-loop(over the assets)
-                wb[j] = nan
+                wb[unsafe_offset=j] = nan
     elif solved:
         for j in range(n):  # small-loop(over the assets)
-            wb[j] = x[j]
+            wb[unsafe_offset=j] = x[unsafe_offset=j]
     else:
         for j in range(n):  # small-loop(over the assets)
-            wb[j] = nan
-    ib[PI_STATUS] = Float32(status)
-    ib[PI_ITER] = qi[QI_ITER]
-    pf_stats(n, covb, mub, has_mu, rf, wb, rcb, ib, ws + lay.sw)
+            wb[unsafe_offset=j] = nan
+    ib[unsafe_offset=PI_STATUS] = Float32(status)
+    ib[unsafe_offset=PI_ITER] = qi[unsafe_offset=QI_ITER]
+    pf_stats(n, covb, mub, has_mu, rf, wb, rcb, ib, ws.unsafe_offset(lay.sw))

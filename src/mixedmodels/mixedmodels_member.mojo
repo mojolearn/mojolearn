@@ -384,7 +384,7 @@ def _owned_words(w: List[Float64], kind: Int) raises -> List[Float64]:
                 dst[base + 1] = Float64(count)  # the copied form's count word
             var src = _ptr(w, arr)
             for k in range(count):  # data movement: the array's elements into the owned words, once per read
-                dst.append(src[k])
+                dst.append(src[unsafe_offset=k])
         end = arr.start + slots
     for k in range(end, len(w)):  # small-loop(any words after the arrays)
         dst.append(w[k])
@@ -445,9 +445,9 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
         var nuls = 0
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first)
         for b in range(a.bytes):  # native input marshaling: the label bytes' NULs
-            if src[b] == 0:
+            if src[unsafe_offset=b] == 0:
                 nuls += 1
-        if nuls != count or (a.bytes > 0 and src[a.bytes - 1] != 0):
+        if nuls != count or (a.bytes > 0 and src[unsafe_offset=a.bytes - 1] != 0):
             raise Error("member ABI: the " + who + " member's TEXT group labels are not " + String(count)
                 + " NUL-ended values")
         if count != n:
@@ -498,7 +498,7 @@ def _option(call: _CallPtr, k: Int, default: Float64) -> Float64:
     """Option word k of this call (the method's keywords), else the parameter's default (no keyword was given)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or k >= call[].param_count or call[].params == 0:
         return default
-    return F64P(unsafe_from_address=call[].params)[k]
+    return F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
 
 
 def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> _Arr:
@@ -510,10 +510,10 @@ def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> 
     var at = head
     for i in range(len(order)):  # small-loop(the array keywords of one method: at most three)
         var g = order[i]
-        if g + 2 >= call[].param_count or words[g] == 0.0:
+        if g + 2 >= call[].param_count or words[unsafe_offset=g] == 0.0:
             continue
-        var count = Int(words[g + 1])
-        var cols = Int(words[g + 2])
+        var count = Int(words[unsafe_offset=g + 1])
+        var cols = Int(words[unsafe_offset=g + 2])
         var width = cols if cols > 0 else 1
         if g == given_at:
             return _Arr(True, at, count // width, width, cols > 0, MM_GROUPS_F64, 0, call[].params + 8 * at)
@@ -617,7 +617,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: GEE: start_params has " + String(sa.rows) + " values for " + String(p)
                 + " coefficients")
         for k in range(p):  # small-loop(coefficients)
-            beta0[k] = sp[k]
+            beta0[k] = sp[unsafe_offset=k]
     var ddof = p
     if _option(call, _GEE_DDOF_GIVEN, 0.0) != 0.0:
         ddof = Int(_option(call, _GEE_DDOF, Float64(p)))
@@ -861,7 +861,7 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
         # the default lives in the schema only (core/schema/mixedmodels.json alpha 0.05): the host packs it for a
         # call given no keyword (audit-p3-m-gp SHARED NEED S1); the member restated it (audit-p3-n-mixbayes)
         raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
-    var alpha = F64P(unsafe_from_address=call[].params)[0]
+    var alpha = F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     var p = slot[].cols[MM_B_PARAMS]
     var z = mm_normal_quantile(1.0 - alpha / 2.0)
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
@@ -1128,9 +1128,9 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a mixed-models member takes its NEW words (word 0 the kind)")
     var words = F64P(unsafe_from_address=call[].params)
-    var kind = Int(words[MM_W_KIND])
-    if kind < 0 or kind >= MM_KIND_COUNT or Float64(kind) != words[MM_W_KIND]:
-        raise Error("member ABI: unknown mixed-models member kind " + String(words[MM_W_KIND]))
+    var kind = Int(words[unsafe_offset=MM_W_KIND])
+    if kind < 0 or kind >= MM_KIND_COUNT or Float64(kind) != words[unsafe_offset=MM_W_KIND]:
+        raise Error("member ABI: unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
     if not mm_is_spec(kind) and call[].param_count < MM_HEAD:
         raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(MM_HEAD) + " NEW words")
     call[].state = _mint(words, call[].param_count, kind)

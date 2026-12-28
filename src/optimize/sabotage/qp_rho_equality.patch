@@ -3,11 +3,11 @@ index 553e5644b1..36febad6da 100644
 --- a/optimize/qp_body.mojo
 +++ b/optimize/qp_body.mojo
 @@ -204,7 +204,7 @@ def _qp_rho_vec(ws: PF, m: Int, lay: QpLayout, rho: Float32):
-         if l[i] < -QP_INFTY_TEST and u[i] > QP_INFTY_TEST:
-             rv[i] = QP_RHO_MIN
-         elif _nd_sub(u[i], l[i]) < QP_RHO_TOL:
--            rv[i] = _nd_mul(QP_RHO_EQ_OVER_INEQ, rho)
-+            rv[i] = rho  # SABOTAGE (coverage-optimize-qp-rho-equality): an equality row takes the inequality rho
+         if l[unsafe_offset=i] < -QP_INFTY_TEST and u[unsafe_offset=i] > QP_INFTY_TEST:
+             rv[unsafe_offset=i] = QP_RHO_MIN
+         elif _nd_sub(u[unsafe_offset=i], l[unsafe_offset=i]) < QP_RHO_TOL:
+-            rv[unsafe_offset=i] = _nd_mul(QP_RHO_EQ_OVER_INEQ, rho)
++            rv[unsafe_offset=i] = rho  # SABOTAGE (coverage-optimize-qp-rho-equality): an equality row takes the inequality rho
          else:
-             rv[i] = rho
-     ws[lay.s + QS_RHO] = rho
+             rv[unsafe_offset=i] = rho
+     ws[unsafe_offset=lay.s + QS_RHO] = rho

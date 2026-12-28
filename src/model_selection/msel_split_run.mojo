@@ -54,7 +54,7 @@ struct MselFoldRows(ImplicitlyCopyable, Movable):
 
     def size(self, base: Int, f: Int) -> Int:
         """Fold f's test row count, read from the run arena at `base`."""
-        return Int(_I32P(unsafe_from_address=base + 4 * self.sizes)[f])
+        return Int(_I32P(unsafe_from_address=base + 4 * self.sizes)[unsafe_offset=f])
 
     def test_rows(self, base: Int, f: Int) -> Int:
         """The address of fold f's ascending test rows (int64)."""
@@ -118,7 +118,7 @@ def msel_stratified_fold_rows_plan(mut plan: MetricProgramPlan, enc_slot: Int, n
         var acc = 0
         cum.append(0)
         for f in range(k):  # driver-loop: over folds
-            acc += Int(alloc[f * m + c])
+            acc += Int(alloc[unsafe_offset=f * m + c])
             cum.append(Int32(acc))
     var cum_slot = plan.input_words(cum^)
     var code = plan.scratch(n)

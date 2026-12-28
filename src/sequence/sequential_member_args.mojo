@@ -63,7 +63,7 @@ struct SeqArray(ImplicitlyCopyable, Movable):
     def dim(self, k: Int) -> Int:
         if k < 0 or k >= self.rank or self.extents == 0:
             return 1
-        return Int(_I64P(unsafe_from_address=self.extents)[k])
+        return Int(_I64P(unsafe_from_address=self.extents)[unsafe_offset=k])
 
     def count(self) -> Int:
         var n = 1
@@ -88,10 +88,10 @@ def seq_array(call: _CallP, i: Int) -> SeqArray:
     THE ONE READ of the block (the contract's words: a rename there is one line here)."""
     if i < 0 or i >= call[].array_count or call[].arrays == 0:
         return SeqArray(0, MEMBER_F32, 0, 0, False, False)
-    var data = _IP(unsafe_from_address=call[].arrays)[i]
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 1
-    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
-    var extents = _IP(unsafe_from_address=call[].array_shapes)[i] if call[].array_shapes != 0 else 0
+    var data = _IP(unsafe_from_address=call[].arrays)[unsafe_offset=i]
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=i]) if call[].array_ranks != 0 else 1
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=i]) if call[].array_dtypes != 0 else MEMBER_F32
+    var extents = _IP(unsafe_from_address=call[].array_shapes)[unsafe_offset=i] if call[].array_shapes != 0 else 0
     return SeqArray(data, word & 255, rank, extents, (word & SEQ_LAYOUT_COLUMN_MAJOR) != 0, False)
 
 
@@ -99,14 +99,14 @@ def seq_array_key(call: _CallP, i: Int) -> String:
     """The caller's name of array `i` (a method whose arrays are named: load_state_dict's mapping), "" for none."""
     if call[].array_keys == 0 or i < 0 or i >= call[].array_count:
         return String("")
-    var at = _IP(unsafe_from_address=call[].array_keys)[i]
+    var at = _IP(unsafe_from_address=call[].array_keys)[unsafe_offset=i]
     if at == 0:
         return String("")
     var p = _U8P(unsafe_from_address=at)
     var bytes = List[UInt8]()
     var n = 0
-    while p[n] != 0:  # small-loop(the bytes of one tensor name)
-        bytes.append(p[n])
+    while p[unsafe_offset=n] != 0:  # small-loop(the bytes of one tensor name)
+        bytes.append(p[unsafe_offset=n])
         n += 1
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
@@ -173,21 +173,21 @@ def _element(a: SeqArray, k: Int) -> Float64:
         var c = a.dim(1)
         at = (k % c) * r + k // c
     if a.dtype == MEMBER_F32:
-        return Float64(_F32P(unsafe_from_address=a.data)[at])
+        return Float64(_F32P(unsafe_from_address=a.data)[unsafe_offset=at])
     if a.dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=a.data)[at]
+        return _F64P(unsafe_from_address=a.data)[unsafe_offset=at]
     if a.dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=a.data)[at])
+        return Float64(_I32P(unsafe_from_address=a.data)[unsafe_offset=at])
     if a.dtype == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=a.data)[at])
+        return Float64(_I64P(unsafe_from_address=a.data)[unsafe_offset=at])
     if a.dtype == MEMBER_U8:
-        return Float64(_U8P(unsafe_from_address=a.data)[at])
+        return Float64(_U8P(unsafe_from_address=a.data)[unsafe_offset=at])
     if a.dtype == MEMBER_U32:
-        return Float64(_U32P(unsafe_from_address=a.data)[at])
+        return Float64(_U32P(unsafe_from_address=a.data)[unsafe_offset=at])
     if a.dtype == MEMBER_I8:
-        return Float64(_I8P(unsafe_from_address=a.data)[at])
+        return Float64(_I8P(unsafe_from_address=a.data)[unsafe_offset=at])
     # float16 (THE ONE DTYPE TABLE's code 6): its bits widened exactly
-    return Float64(bitcast[DType.float16](_U16P(unsafe_from_address=a.data)[at]))
+    return Float64(bitcast[DType.float16](_U16P(unsafe_from_address=a.data)[unsafe_offset=at]))
 
 
 def seq_array_f32_into(a: SeqArray, mut dst: List[Float32], what: String) raises:
@@ -203,10 +203,10 @@ def seq_array_f32_into(a: SeqArray, mut dst: List[Float32], what: String) raises
     if a.dtype == MEMBER_F32 and not a.column_major:
         var src = _F32P(unsafe_from_address=a.data)
         for k in range(n):  # admission: the door's one cast copy of the input vector
-            p[k] = src[k]
+            p[unsafe_offset=k] = src[unsafe_offset=k]
         return
     for k in range(n):  # admission: the door's one cast copy of the input vector
-        p[k] = Float32(_element(a, k))
+        p[unsafe_offset=k] = Float32(_element(a, k))
 
 
 def seq_array_i32_into(a: SeqArray, mut dst: List[Int32], what: String) raises:
@@ -231,7 +231,7 @@ def seq_value_kind(call: _CallP, k: Int) -> Int:
     """The kind of value k (NONE past the given count: a param the schema defaults to None)."""
     if call[].values == 0 or k >= call[].value_count:
         return SCHEMA_VALUE_NONE
-    return _VP(unsafe_from_address=call[].values)[k].kind
+    return _VP(unsafe_from_address=call[].values)[unsafe_offset=k].kind
 
 
 def seq_value_none(call: _CallP, k: Int) -> Bool:
@@ -242,7 +242,7 @@ def seq_value_int(call: _CallP, k: Int, name: String, low: Int) raises -> Int:
     """An exact int >= low (a bool and a float are not ints), the door's `_integer` with its range words."""
     if seq_value_kind(call, k) != SCHEMA_VALUE_INT:
         raise Error("TypeError: " + name + " must be an integer")
-    var v = Int(_VP(unsafe_from_address=call[].values)[k].integer)
+    var v = Int(_VP(unsafe_from_address=call[].values)[unsafe_offset=k].integer)
     if v < low:
         raise Error("ValueError: " + name + " must be an integer >= " + String(low))
     return v
@@ -251,7 +251,7 @@ def seq_value_int(call: _CallP, k: Int, name: String, low: Int) raises -> Int:
 def seq_value_float(call: _CallP, k: Int, name: String) raises -> Float64:
     """Python's float() of an int, float or bool."""
     var kind = seq_value_kind(call, k)
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if kind == SCHEMA_VALUE_INT:
         return Float64(Int(v.integer))
     if kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
@@ -264,7 +264,7 @@ def seq_value_truthy(call: _CallP, k: Int) -> Bool:
     var kind = seq_value_kind(call, k)
     if kind == SCHEMA_VALUE_NONE:
         return False
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     if kind == SCHEMA_VALUE_INT:
         return v.integer != 0
     if kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
@@ -278,7 +278,7 @@ def seq_value_text(call: _CallP, k: Int, name: String) raises -> String:
     """A str value (C58's empty / NUL refusals already ran for a path)."""
     if seq_value_kind(call, k) != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: " + name + " must be a str")
-    return _VP(unsafe_from_address=call[].values)[k].text.copy()
+    return _VP(unsafe_from_address=call[].values)[unsafe_offset=k].text.copy()
 
 
 def seq_value_at(call: _CallP, k: Int) -> _VP:
@@ -292,7 +292,7 @@ def seq_value_handles(call: _CallP, k: Int) -> List[Int]:
     var kind = seq_value_kind(call, k)
     if kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST:
         return out^
-    ref v = _VP(unsafe_from_address=call[].values)[k]
+    ref v = _VP(unsafe_from_address=call[].values)[unsafe_offset=k]
     for j in range(len(v.handles)):  # small-loop(the handles of one argument, at most six branches)
         out.append(Int(v.handles[j]))
     return out^

@@ -63,9 +63,9 @@ def causal_blocks_result(entry: MemberStatePtr, handle: Int) raises -> List[Resu
         raise Error("RuntimeError: mojolearn core: " + e.name + " answered no layer count")
     var n = 0
     if ask.dst.dtype == MEMBER_I64:
-        n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)[0])
+        n = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)[unsafe_offset=0])
     else:
-        n = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)[0])
+        n = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)[unsafe_offset=0])
     var handles = List[Int](capacity=max(n, 0))
     var keys: List[String] = [String("index")]
     try:
@@ -94,8 +94,8 @@ def causal_blocks_result(entry: MemberStatePtr, handle: Int) raises -> List[Resu
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
     var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fams.unsafe_ptr()))
     for k in range(count):  # small-loop(the blocks: one word each)
-        w[k] = Int64(handles[k])
-        f[k] = Int64(family)
+        w[unsafe_offset=k] = Int64(handles[k])
+        f[unsafe_offset=k] = Int64(family)
     var fields = List[ResultArray]()
     fields.append(ResultArray(String(CAUSAL_BLOCKS_NAME), MEMBER_I64, 1, count, 0, words^))
     fields.append(ResultArray(String("family"), MEMBER_I64, 1, count, 0, fams^))

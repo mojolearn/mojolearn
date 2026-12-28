@@ -29,7 +29,7 @@ def x_prep_transport_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if a[0] == 0 or a[1] == 0 or p[0] < 0 or p[1] < 0:
             raise Error("x_prep: invalid program buffers")
         run_program_host(a[0], p[0], a[1], p[1])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = p[1]
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = p[1]
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

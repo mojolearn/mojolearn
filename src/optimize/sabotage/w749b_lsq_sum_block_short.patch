@@ -7,5 +7,5 @@ diff --git a/optimize/lsq_cells.mojo b/optimize/lsq_cells.mojo
      var last = min(count, (t + 1) * LSQ_SUM_BLOCK)
 -    for i in range(t * LSQ_SUM_BLOCK, last):  # one block's words, ascending
 +    for i in range(t * LSQ_SUM_BLOCK, last - 1):  # SABOTAGE (w749b-lsq-sum-block-short): a block leaves out its last word
-         acc = _nd_add(acc, src[i])
+         acc = _nd_add(acc, src[unsafe_offset=i])
      return acc

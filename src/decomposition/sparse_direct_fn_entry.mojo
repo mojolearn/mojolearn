@@ -232,7 +232,7 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
         home.keep()
         var solution = SpCsr(n, k, 0)
         if n > 0 and k > 0:
-            var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
+            var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[unsafe_offset=_Q]))
             _served[DEVICE](lu.ran)
             _ordered_here(fields, who)
             if lu.singular:
@@ -262,7 +262,7 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, shape)
     if n == 0 or k == 0:
         return
-    var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
+    var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[unsafe_offset=_Q]))
     _served[DEVICE](lu.ran)
     _ordered_here(fields, who)
     if lu.singular:
@@ -336,13 +336,13 @@ struct _Asked(Movable):
     var milu: Int
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-        self.spec = q[_Q]
-        self.relax = q[_Q + 1]
-        self.panel = q[_Q + 2]
-        self.threshold = Optional[Float64](f[0]) if q[_Q + 3] != 0 else Optional[Float64](None)
-        self.drop_tol = Optional[Float64](f[1]) if q[_Q + 4] != 0 else Optional[Float64](None)
-        self.fill_factor = Optional[Float64](f[2]) if q[_Q + 5] != 0 else Optional[Float64](None)
-        self.rule = Optional[String](fn_text(a[_A_RULE], q[_Q + 6])) if q[_Q + 7] != 0 else Optional[String](None)
+        self.spec = q[unsafe_offset=_Q]
+        self.relax = q[unsafe_offset=_Q + 1]
+        self.panel = q[unsafe_offset=_Q + 2]
+        self.threshold = Optional[Float64](f[unsafe_offset=0]) if q[unsafe_offset=_Q + 3] != 0 else Optional[Float64](None)
+        self.drop_tol = Optional[Float64](f[unsafe_offset=1]) if q[unsafe_offset=_Q + 4] != 0 else Optional[Float64](None)
+        self.fill_factor = Optional[Float64](f[unsafe_offset=2]) if q[unsafe_offset=_Q + 5] != 0 else Optional[Float64](None)
+        self.rule = Optional[String](fn_text(a[unsafe_offset=_A_RULE], q[unsafe_offset=_Q + 6])) if q[unsafe_offset=_Q + 7] != 0 else Optional[String](None)
         self.symmetric = False
         self.milu = 0
 
@@ -455,8 +455,8 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var rules = LuRules(PERMC_COLAMD)
     var asked = _Asked(a, q, f)
     if operation != SD_FACTORIZED:
-        if a[_A_OPTIONS] != 0 and q[_Q + 8] > 0:
-            _options(fn_text(a[_A_OPTIONS], q[_Q + 8]), who, asked)
+        if a[unsafe_offset=_A_OPTIONS] != 0 and q[unsafe_offset=_Q + 8] > 0:
+            _options(fn_text(a[unsafe_offset=_A_OPTIONS], q[unsafe_offset=_Q + 8]), who, asked)
         rules.spec = asked.spec | (PERMC_SYMMETRIC if asked.symmetric else 0)
         rules.relax = min(asked.relax, n) if asked.relax > 0 else LU_RELAX
         rules.panel = min(asked.panel, n) if asked.panel > 0 else LU_PANEL
@@ -612,8 +612,8 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var n = _square(x, String("ValueError: mojolearn.sparse.linalg.splu_solve: L must be a square matrix"))
     if n == 0 or u.rank() != 2 or u.dims[0] != n or u.dims[1] != n:
         raise Error("ValueError: mojolearn.sparse.linalg.splu_solve: L and U must be square matrices of one order")
-    var perm_r = _permutation(a[_A_PERM_R], q[_Q + 1], n, "perm_r")
-    var perm_c = _permutation(a[_A_PERM_C], q[_Q + 2], n, "perm_c")
+    var perm_r = _permutation(a[unsafe_offset=_A_PERM_R], q[unsafe_offset=_Q + 1], n, "perm_r")
+    var perm_c = _permutation(a[unsafe_offset=_A_PERM_C], q[unsafe_offset=_Q + 2], n, "perm_c")
     if b.rank() < 1 or b.rank() > 2 or b.dims[0] != n:
         raise Error("ValueError: b is of incompatible size")
     var single = _single(x, who) and _single(u, who) and b.dtype == FN_F32
@@ -628,7 +628,7 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         return
     var words = List[Float64]()
     var y = _sides[DEVICE](b, there, n, k, words)
-    var turned = q[_Q] != 0
+    var turned = q[unsafe_offset=_Q] != 0
     if turned:
         low = sp_turned(low)
         up = sp_turned(up)
@@ -644,8 +644,8 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
     var b = _array(a, q, 1)
     var there = sides_there(b)
     var n = _square(x, "ValueError: A must be a square matrix but its shape is " + fn_shape_text(x.dims) + ".")
-    var lower = q[_Q] != 0
-    var unit = q[_Q + 1] != 0
+    var lower = q[unsafe_offset=_Q] != 0
+    var unit = q[unsafe_offset=_Q + 1] != 0
     var single = _single(x, who) and b.dtype == FN_F32
     var matrix = sp_admit(x, who)
     if n > 0:
@@ -721,9 +721,9 @@ def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
             + "matrix as a sparse one")
     var extents: List[Int] = [n, n]
     var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
-    own[LINALG_FN_LIN] = a[SD_LIN]
-    own[LINALG_FN_XD] = a[SD_XD]
-    own[LINALG_FN_PKPD] = a[SD_PKPD]
+    own[LINALG_FN_LIN] = a[unsafe_offset=SD_LIN]
+    own[LINALG_FN_XD] = a[unsafe_offset=SD_XD]
+    own[LINALG_FN_PKPD] = a[unsafe_offset=SD_PKPD]
     comptime if DEVICE:
         if there:  # (an array on the device has an element)
             var answers = LentAnswers(True)
@@ -747,9 +747,9 @@ def _matrix_power[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut field
     var who = String("sparse.linalg.matrix_power")
     var x = _array(a, q, 0)
     var n = _square(x, String("TypeError: sparse matrix is not square"))
-    if not (abs(f[0]) < 9007199254740992.0) or f[0] != Float64(Int(f[0])):
+    if not (abs(f[unsafe_offset=0]) < 9007199254740992.0) or f[unsafe_offset=0] != Float64(Int(f[unsafe_offset=0])):
         raise Error("ValueError: exponent must be an integer")
-    var power = Int(f[0])
+    var power = Int(f[unsafe_offset=0])
     if power < 0:
         raise Error("ValueError: exponent must be >= 0")
     var single = _single(x, who)
@@ -803,15 +803,15 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     var x = _array(a, q, 0)
     if not sp_given(x):
         raise Error("TypeError: input is not sparse. use mojolearn.linalg.norm")
-    var form = q[_Q]
-    var order = f[0]
+    var form = q[unsafe_offset=_Q]
+    var order = f[unsafe_offset=0]
     var axes = List[Int]()
-    if q[_Q + 1] == 0:
+    if q[unsafe_offset=_Q + 1] == 0:
         axes = [0, 1]
-    elif q[_Q + 1] == 1:
-        axes.append(q[_Q + 2])
+    elif q[unsafe_offset=_Q + 1] == 1:
+        axes.append(q[unsafe_offset=_Q + 2])
     else:
-        var given = fn_numbers(a[_A_AXIS], q[_Q + 3])
+        var given = fn_numbers(a[unsafe_offset=_A_AXIS], q[unsafe_offset=_Q + 3])
         for k in range(len(given)):  # small-loop(the axes)
             if given[k] != Float64(Int(given[k])):
                 raise Error("TypeError: 'axis' must be None, an integer or a tuple of integers")
@@ -885,8 +885,8 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var n = _square(x, String("ValueError: expected the operator to act like a square matrix"))
     if n == 0:
         raise Error("ValueError: mojolearn.sparse.linalg.onenormest: the matrix is empty")
-    var t = q[_Q]
-    if q[_Q + 1] < 2:
+    var t = q[unsafe_offset=_Q]
+    if q[unsafe_offset=_Q + 1] < 2:
         raise Error("ValueError: at least two iterations are required")
     if t < 1:
         raise Error("ValueError: at least one column is required")
@@ -896,12 +896,12 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     if t >= n:
         found = onenorm_exact[DEVICE](matrix, turned)
     else:
-        found = onenorm_estimate[DEVICE](matrix, turned, t, q[_Q + 1])
+        found = onenorm_estimate[DEVICE](matrix, turned, t, q[unsafe_offset=_Q + 1])
     _served[DEVICE](found.ran)
     _scalar(fields, "est", found.estimate)
-    if q[_Q + 2] != 0:
+    if q[unsafe_offset=_Q + 2] != 0:
         sp_words(found.v, n, _field(fields, "v", FN_F64, [n]), False)
-    if q[_Q + 3] != 0:
+    if q[unsafe_offset=_Q + 3] != 0:
         sp_words(found.w, n, _field(fields, "w", FN_F64, [n]), False)
 
 
@@ -919,7 +919,7 @@ def _grid_dtype(code: Int) -> Int:
 def _write_as[T: DType](address: Int, values: List[Int32]):
     var dst = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(len(values)):  # small-loop(the answer's whole numbers, packed)
-        dst[i] = values[i].cast[T]()
+        dst[unsafe_offset=i] = values[i].cast[T]()
 
 
 def _store_as(mut fields: FnResult, name: String, values: List[Int32], shape: List[Int], dtype: Int) raises:
@@ -940,7 +940,7 @@ def _store_as(mut fields: FnResult, name: String, values: List[Int32], shape: Li
 def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     """LaplacianNd's functions (decomposition/laplacian_nd.mojo). Address 5 the grid's shape; 30 the ends (GRID_*), 31 whether m
     is given, 32 m, 33 the shape's length, 34 the matrix's dtype (`_grid_dtype`); the product's array 0 x."""
-    var given = fn_numbers(a[_A_AXIS], q[_Q + 3])
+    var given = fn_numbers(a[unsafe_offset=_A_AXIS], q[unsafe_offset=_Q + 3])
     var dims = List[Int]()
     for k in range(len(given)):  # small-loop(the grid's axes)
         if not (abs(given[k]) < 9007199254740992.0) or given[k] != Float64(Int(given[k])):
@@ -948,7 +948,7 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
         dims.append(Int(given[k]))
     if len(dims) == 0:
         raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: grid_shape is empty")
-    var grid = Grid(dims, q[_Q])
+    var grid = Grid(dims, q[unsafe_offset=_Q])
     var n = grid.n
     if operation == SD_LAPLACIAN_APPLY:
         var x = _array(a, q, 0)
@@ -967,17 +967,17 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
             grid_product[DEVICE](grid, _wide(x), k, dst, single)
         return
     if operation == SD_LAPLACIAN_DENSE:
-        _store_as(fields, "L", grid_dense[DEVICE](grid), [n, n], _grid_dtype(q[_Q + 4]))
+        _store_as(fields, "L", grid_dense[DEVICE](grid), [n, n], _grid_dtype(q[unsafe_offset=_Q + 4]))
     elif operation == SD_LAPLACIAN_SPARSE:
         var made = grid_csr[DEVICE](grid)
         var entries = len(made.val)
         _store_as(fields, "L.indptr", made.ptr, [n + 1], FN_I64)
         _store_as(fields, "L.indices", made.idx, [entries], FN_I32)
-        _store_as(fields, "L.data", made.val, [entries], _grid_dtype(q[_Q + 4]))
+        _store_as(fields, "L.data", made.val, [entries], _grid_dtype(q[unsafe_offset=_Q + 4]))
         var shape: List[Int32] = [Int32(n), Int32(n)]
         _store_as(fields, "L.shape", shape, [2], FN_I64)
     else:
-        var m = q[_Q + 2] if q[_Q + 1] != 0 else n
+        var m = q[unsafe_offset=_Q + 2] if q[unsafe_offset=_Q + 1] != 0 else n
         if m < 1:
             raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: m must be a positive integer, got " + String(m))
         m = min(m, n)
@@ -1063,17 +1063,17 @@ def _with_input(a: SpCsr, u: List[Float64], k: Int) raises -> SpCsr:
 def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
     """addresses: 0 A (sparse, or n x n float32 words), 1 B (n x k float32 words), 2 U (as B; 0: none), 3 the times
     (float64), 4 the answer (times x n x k float32 words); ints: 0 A's dtype word, 1 n, 2 k, 3 the times' count."""
-    var n = q[1]
-    var k = q[2]
-    var times = fn_numbers(a[3], q[3])
+    var n = q[unsafe_offset=1]
+    var k = q[unsafe_offset=2]
+    var times = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=3])
     var extents: List[Int] = [n, n]
-    var matrix = sp_admit(SfArray(a[0], q[0], extents^), "sparse.linalg.expm_multiply")
+    var matrix = sp_admit(SfArray(a[unsafe_offset=0], q[unsafe_offset=0], extents^), "sparse.linalg.expm_multiply")
     var given: List[Int] = [n * k]
-    var b = _wide(SfArray(a[1], FN_F32, given^))
+    var b = _wide(SfArray(a[unsafe_offset=1], FN_F32, given^))
     var rows = n
-    if a[2] != 0:
+    if a[unsafe_offset=2] != 0:
         var beside: List[Int] = [n * k]
-        matrix = _with_input(matrix, _wide(SfArray(a[2], FN_F32, beside^)), k)
+        matrix = _with_input(matrix, _wide(SfArray(a[unsafe_offset=2], FN_F32, beside^)), k)
         rows = n + k
     var words = SpD64(rows * k)
     if n * k > 0:
@@ -1088,7 +1088,7 @@ def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
     for i in range(len(times)):  # driver-loop: over the times
         var ran = expm_action[DEVICE](matrix, norm, mean, times[i], words, k, found)
         _served[DEVICE](ran)
-        sp_words(found, n * k, a[4] + 4 * i * n * k, True)
+        sp_words(found, n * k, a[unsafe_offset=4] + 4 * i * n * k, True)
 
 
 def sparse_expm_action_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -119,7 +119,7 @@ comptime _LIVE_STORE_NAME = (
     else "MojolearnSequentialLiveBlocksFastV1"
 )
 comptime _STORE = SharedSlot[_LiveBlockStore, _LIVE_STORE_NAME, 1]
-comptime _StoreP = UnsafePointer[_LiveBlockStore, MutAnyOrigin]
+comptime _StoreP = Pointer[_LiveBlockStore, MutAnyOrigin]
 
 
 def _store() raises -> _StoreP:
@@ -201,7 +201,7 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     sizes[_B_CELL] = 2
     sizes[_B_AMP] = AMP_CELL_WORDS
     var at = len(store[].keys)
-    var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
+    var bufs = Pointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
     for k in range(_BUFFERS):  # small-loop(the block's nineteen buffers, made once)
         bufs[].append(_buffer(ex, sizes[k]))
         store[].sizes.append(max(sizes[k], 1))
@@ -216,10 +216,10 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
            len(clip_tab))
     ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_CLIP_TAB], src_ptr=stage.unsafe_ptr())
     if form == LIVE_FORM_LAMB:
-        var after = stage.unsafe_ptr() + len(clip_tab)  # past the clip's words, which are still being copied
+        var after = stage.unsafe_ptr().unsafe_offset(len(clip_tab))  # past the clip's words, which are still being copied
         _pcopy(FP(unsafe_from_address=Int(after)), FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
         ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_TAB], src_ptr=after)
-        small.unsafe_ptr()[0] = Float32(1.0)
+        small.unsafe_ptr()[unsafe_offset=0] = Float32(1.0)
         ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_SCAL], src_ptr=small.unsafe_ptr())
     ex.ctx.synchronize()
     _ = len(tab)
@@ -230,11 +230,11 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     store[].packed.append(req.packed())
     store[].clip_leaves.append(clip_leaves)
     store[].clip_tensors.append(req.tensors())
-    var ats = UnsafePointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
+    var ats = Pointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
     ats[].append(lamb_at^)
-    var stages = UnsafePointer(to=store[].stage).unsafe_origin_cast[MutUntrackedOrigin]()
+    var stages = Pointer(to=store[].stage).unsafe_origin_cast[MutUntrackedOrigin]()
     stages[].append(stage^)
-    var smalls = UnsafePointer(to=store[].small).unsafe_origin_cast[MutUntrackedOrigin]()
+    var smalls = Pointer(to=store[].small).unsafe_origin_cast[MutUntrackedOrigin]()
     smalls[].append(small^)
     return at
 
@@ -417,7 +417,7 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     var grad = req.grad()
     b.P = _addr(store, i, _B_PF) if packed else req.model(0, LS_M_PARAMS)
     var ans = _I64W(unsafe_from_address=answer)
-    ans[LIVE_A_FOUND] = 0
+    ans[unsafe_offset=LIVE_A_FOUND] = 0
     # where the update's gradient is: the block's (a host gradient, a packed device one, the kept one) or the
     # caller's device array itself (one model, in place)
     if grad == LIVE_GRAD_DEVICE:
@@ -438,8 +438,8 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     # gradient only)
     if req.scaled():
         var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
-        if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0):
-            ans[LIVE_A_FOUND] = 1  # (the flag's read waited for everything queued: no second wait)
+        if _F32W(unsafe_from_address=w)[unsafe_offset=AMP_CELL_FOUND] != Float32(0.0):
+            ans[unsafe_offset=LIVE_A_FOUND] = 1  # (the flag's read waited for everything queued: no second wait)
             return  # torch's `if not found_inf: optimizer.step()`: parameters and state untouched
     if packed:
         live_pack(ex, req, b.P, True)
@@ -472,8 +472,8 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     ex.ctx.synchronize()  # the step's one wait: the caller may reuse its gradient once this returns
     if req.clip():
         var w = Int(store[].small[i].unsafe_ptr())  # the clip's cell, copied in the queue above
-        ans[LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[0])))
-        ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[1])))
+        ans[unsafe_offset=LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[unsafe_offset=0])))
+        ans[unsafe_offset=LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[unsafe_offset=1])))
     if to_host:
         _host_out_copy(store, i, req)
 
@@ -490,18 +490,18 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
         raise Error("RuntimeError: mojolearn core: a bound optimizer's call to the model entry packed too few words")
     var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-    var op = ints[0]
-    var owner = ints[1]
+    var op = ints[unsafe_offset=0]
+    var owner = ints[unsafe_offset=1]
     var ex = DeviceExec()
     if op == LIVE_OP_OPEN:
-        _ = model_train_session_live_open(ex, owner, ints[2], ints[3], ints[4] != 0, addresses[1], addresses[2],
-                                          addresses[3], addresses[4])
+        _ = model_train_session_live_open(ex, owner, ints[unsafe_offset=2], ints[unsafe_offset=3], ints[unsafe_offset=4] != 0, addresses[unsafe_offset=1], addresses[unsafe_offset=2],
+                                          addresses[unsafe_offset=3], addresses[unsafe_offset=4])
         model_train_session_unpin(owner)
         return 1
     if op != LIVE_OP_STEP:
         raise Error("RuntimeError: mojolearn core: unknown bound optimizer call " + String(op))
-    var req = LiveRequest(addresses[5], addresses[6], addresses[7], addresses[8])
-    if req.models() < 1 or req.model(0, LS_M_OWNER) != owner or req.model(0, LS_M_N) != ints[3]:
+    var req = LiveRequest(addresses[unsafe_offset=5], addresses[unsafe_offset=6], addresses[unsafe_offset=7], addresses[unsafe_offset=8])
+    if req.models() < 1 or req.model(0, LS_M_OWNER) != owner or req.model(0, LS_M_N) != ints[unsafe_offset=3]:
         raise Error("RuntimeError: mojolearn core: a bound optimizer's request names another first model")
     var phase = req.phase()
     var steps = phase == LIVE_PHASE_STEP
@@ -511,7 +511,7 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
             # the parameters where they live: the calling model's session (opened here when it holds none) and each
             # other model's (opened by LIVE_OP_OPEN in the same optimizer call), their addresses into the request
             req.set_model(0, LS_M_PARAMS, model_train_session_live_open(
-                ex, owner, ints[2], ints[3], ints[4] != 0, addresses[1], addresses[2], addresses[3], addresses[4]))
+                ex, owner, ints[unsafe_offset=2], ints[unsafe_offset=3], ints[unsafe_offset=4] != 0, addresses[unsafe_offset=1], addresses[unsafe_offset=2], addresses[unsafe_offset=3], addresses[unsafe_offset=4]))
             pinned = 1
             for m in range(1, req.models()):  # driver-loop: over the optimizer's other models (one or a few)
                 req.set_model(m, LS_M_PARAMS, model_train_session_live_find(
@@ -535,7 +535,7 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                 if store[].ns[i] != req.n() or store[].forms[i] != req.form() or store[].packed[i] != req.packed():
                     raise Error("RuntimeError: mojolearn core: a bound optimizer's request differs from its block")
                 if phase == LIVE_PHASE_STEP:
-                    _step_locked(store, ex, i, req, addresses[0])
+                    _step_locked(store, ex, i, req, addresses[unsafe_offset=0])
                 elif phase == LIVE_PHASE_STATE_GET:
                     _state_io(store, ex, i, req, False)
                 elif phase == LIVE_PHASE_GRADS_UP:

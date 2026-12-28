@@ -64,7 +64,7 @@ comptime _PERCENT = UInt8(37)
 
 
 def _key_byte(segment: Int, k: Int) -> UInt8:
-    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=segment)[k]
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=segment)[unsafe_offset=k]
 
 
 def result_key_kind(segment: Int, length: Int) -> Int:
@@ -113,7 +113,7 @@ def _key_word(word: StaticString, dst: Int) -> Int:
     if dst != 0:
         var out = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
         for k in range(len(bytes)):  # small-loop(one word: at most five bytes)
-            out[k] = bytes[k]
+            out[unsafe_offset=k] = bytes[k]
     return len(bytes)
 
 
@@ -143,6 +143,6 @@ def result_key_text(segment: Int, length: Int, kind: Int, dst: Int) -> Int:
         else:
             k += 1
         if dst != 0:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)[n] = b
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)[unsafe_offset=n] = b
         n += 1
     return n

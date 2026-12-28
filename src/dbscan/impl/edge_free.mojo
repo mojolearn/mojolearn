@@ -135,7 +135,7 @@ comptime EF_DENSE_MAX_DIMS = 2048
 def _ef_find(parent: MutPointer[Int32, MutAnyOrigin], x0: Int32) -> Int32:
     var r = x0
     while True:
-        var p = Atomic.load[ordering = Ordering.RELAXED](parent + Int(r))
+        var p = Atomic.load[ordering = Ordering.RELAXED](parent.unsafe_offset(Int(r)))
         if p == r:
             return r
         r = p
@@ -161,7 +161,7 @@ def _ef_union(parent: MutPointer[Int32, MutAnyOrigin], a: Int32, b: Int32):
             success_ordering = Ordering.RELAXED,
             failure_ordering = Ordering.RELAXED,
             weak=True,
-        ](parent + Int(x), expected, y):
+        ](parent.unsafe_offset(Int(x)), expected, y):
             return
 
 

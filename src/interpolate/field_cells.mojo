@@ -33,13 +33,13 @@ def ic_bary_weight(j: Int, a: InterpArgs, w: StPtr):
     (4 over the nodes' range, which keeps the product near 1; a factor of all the weights cancels). i0 the i4 nodes, all
     different; i5 the same nodes in the order the products take them (the seed's: a run of near or of far nodes would
     take the product out of the doubles)."""
-    var x = w[a.i0 + j]
+    var x = w[unsafe_offset=a.i0 + j]
     var product = D64_ONE
     for k in range(a.i4):  # the other nodes, in the products' order
-        var other = w[a.i5 + k]
+        var other = w[unsafe_offset=a.i5 + k]
         if not deq(other, x):
-            product = dmul(product, dmul(w[a.i3], dsub(x, other)))
-    w[a.i2 + j] = ddiv(D64_ONE, product)
+            product = dmul(product, dmul(w[unsafe_offset=a.i3], dsub(x, other)))
+    w[unsafe_offset=a.i2 + j] = ddiv(D64_ONE, product)
 
 
 @always_inline
@@ -50,15 +50,15 @@ def ic_rational(k: Int, a: InterpArgs, w: StPtr):
     i0 the i4 nodes, rising."""
     var n = a.i4
     var d = a.i5
-    var x = w[a.i0 + k]
+    var x = w[unsafe_offset=a.i0 + k]
     var total = D64_ZERO
     for i in range(max(0, k - d), min(k, n - 1 - d) + 1):  # the runs that hold node k
         var product = D64_ONE
         for j in range(i, i + d + 1):
             if j != k:
-                product = ddiv(product, dabs(dmul(w[a.i3], dsub(x, w[a.i0 + j]))))
+                product = ddiv(product, dabs(dmul(w[unsafe_offset=a.i3], dsub(x, w[unsafe_offset=a.i0 + j]))))
         total = dadd(total, product)
-    w[a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
+    w[unsafe_offset=a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
 
 
 # DERIVATIVES BESIDE A NODE (lane w831). Schneider and Werner's formula divides p(x) - f_j by x - x_j: at a point 1e-8 from a
@@ -71,7 +71,7 @@ def ic_rational(k: Int, a: InterpArgs, w: StPtr):
 def _nearest_node(x: D64, nodes: StPtr, n: Int) -> Int:
     var near = 0
     for j in range(1, n):  # the nodes
-        if dlt(dabs(dsub(x, nodes[j])), dabs(dsub(x, nodes[near]))):
+        if dlt(dabs(dsub(x, nodes[unsafe_offset=j])), dabs(dsub(x, nodes[unsafe_offset=near]))):
             near = j
     return near
 
@@ -93,59 +93,59 @@ def ic_bary(u: Int, a: InterpArgs, w: StPtr):
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
     var n = a.i4
-    var x = w[a.i2 + q]
-    var nodes = w + a.i0
-    var weights = w + a.i5
+    var x = w[unsafe_offset=a.i2 + q]
+    var nodes = w.unsafe_offset(a.i0)
+    var weights = w.unsafe_offset(a.i5)
     var total = D64_ZERO
     if a.i6 == 0:
         var hit = -1
         for j in range(n):  # the node the point stands on, else the sum of the formula's shares
-            if deq(x, nodes[j]):
+            if deq(x, nodes[unsafe_offset=j]):
                 hit = j
             else:
-                total = dadd(total, ddiv(weights[j], dsub(x, nodes[j])))
+                total = dadd(total, ddiv(weights[unsafe_offset=j], dsub(x, nodes[unsafe_offset=j])))
         for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
             var before = v // a.i9
             var after = v - before * a.i9
-            var c = w + a.i1 + before * n * a.i9 + after
-            var value = c[max(hit, 0) * a.i9]
+            var c = w.unsafe_offset(a.i1).unsafe_offset(before * n * a.i9).unsafe_offset(after)
+            var value = c[unsafe_offset=max(hit, 0) * a.i9]
             if hit < 0:
                 var sum = D64_ZERO
                 for j in range(n):  # the nodes, in order
-                    sum = dadd(sum, dmul(ddiv(weights[j], dsub(x, nodes[j])), c[j * a.i9]))
+                    sum = dadd(sum, dmul(ddiv(weights[unsafe_offset=j], dsub(x, nodes[unsafe_offset=j])), c[unsafe_offset=j * a.i9]))
                 value = ddiv(sum, total)
-            w[a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(value)
+            w[unsafe_offset=a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(value)
         return
     # an order from 1 on: r's orders in p (the note above)
     var near = _nearest_node(x, nodes, n)
-    var z = nodes[near]
+    var z = nodes[unsafe_offset=near]
     var off = dsub(x, z)
     for j in range(n):  # the other nodes
         if j != near:
-            total = dadd(total, _rest_share(x, z, nodes[j], weights[j]))
+            total = dadd(total, _rest_share(x, z, nodes[unsafe_offset=j], weights[unsafe_offset=j]))
     var most = a.i6 if a.i6 < n - 1 and not deq(off, D64_ZERO) else a.i6 - 1
     var last = dfactorial(a.i6)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var before = v // a.i9
         var after = v - before * a.i9
-        var c = w + a.i1 + before * n * a.i9 + after
-        var held = c[near * a.i9]
+        var c = w.unsafe_offset(a.i1).unsafe_offset(before * n * a.i9).unsafe_offset(after)
+        var held = c[unsafe_offset=near * a.i9]
         var p = Array[UInt64, POLY_ORDERS](fill=D64_ZERO)
         for m in range(most + 1):  # r's orders
             var sum = D64_ZERO
             for j in range(n):  # the other nodes, in order
                 if j == near:
                     continue
-                var gap = dsub(x, nodes[j])
-                var d = ddiv(dsub(c[j * a.i9], held), dsub(nodes[j], z))
+                var gap = dsub(x, nodes[unsafe_offset=j])
+                var d = ddiv(dsub(c[unsafe_offset=j * a.i9], held), dsub(nodes[unsafe_offset=j], z))
                 for l in range(m):
                     d = ddiv(dsub(p[l], d), gap)
-                sum = dadd(sum, dmul(_rest_share(x, z, nodes[j], weights[j]), d))
+                sum = dadd(sum, dmul(_rest_share(x, z, nodes[unsafe_offset=j], weights[unsafe_offset=j]), d))
             p[m] = ddiv(sum, total)
         var made = p[a.i6 - 1]
         if most == a.i6:
             made = dadd(made, dmul(off, p[a.i6]))
-        w[a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(dmul(last, made))
+        w[unsafe_offset=a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(dmul(last, made))
 
 
 @always_inline
@@ -153,27 +153,27 @@ def ic_newton(v: Int, a: InterpArgs, w: StPtr):
     """IC_NEWTON. The divided differences of curve v of the values (A, n, B) at i1 over the i4 nodes at i0, at i2 + v n. A node
     given m times running is a point where the value and the m - 1 first derivatives are given, in that order."""
     var n = a.i4
-    var x = w + a.i0
+    var x = w.unsafe_offset(a.i0)
     var before = v // a.i9
-    var c = w + a.i1 + before * n * a.i9 + (v - before * a.i9)
-    var d = w + a.i2 + v * n
+    var c = w.unsafe_offset(a.i1).unsafe_offset(before * n * a.i9).unsafe_offset(v - before * a.i9)
+    var d = w.unsafe_offset(a.i2).unsafe_offset(v * n)
     var start = 0
     for i in range(n):
-        if i > 0 and not deq(x[i], x[i - 1]):
+        if i > 0 and not deq(x[unsafe_offset=i], x[unsafe_offset=i - 1]):
             start = i
-        d[i] = c[start * a.i9]
+        d[unsafe_offset=i] = c[unsafe_offset=start * a.i9]
     var factorial = D64_ONE
     for j in range(1, n):  # the orders
         factorial = dmul(factorial, dfrom_int(j))
         for back in range(n - j):
             var i = n - 1 - back
-            if deq(x[i], x[i - j]):
+            if deq(x[unsafe_offset=i], x[unsafe_offset=i - j]):
                 var first = i - j
-                while first > 0 and deq(x[first - 1], x[i]):  # the node's first place
+                while first > 0 and deq(x[unsafe_offset=first - 1], x[unsafe_offset=i]):  # the node's first place
                     first -= 1
-                d[i] = ddiv(c[(first + j) * a.i9], factorial)
+                d[unsafe_offset=i] = ddiv(c[unsafe_offset=(first + j) * a.i9], factorial)
             else:
-                d[i] = ddiv(dsub(d[i], d[i - 1]), dsub(x[i], x[i - j]))
+                d[unsafe_offset=i] = ddiv(dsub(d[unsafe_offset=i], d[unsafe_offset=i - 1]), dsub(x[unsafe_offset=i], x[unsafe_offset=i - j]))
 
 
 @always_inline
@@ -184,20 +184,20 @@ def ic_newton_at(u: Int, a: InterpArgs, w: StPtr):
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
     var n = a.i4
-    var x = w[a.i2 + q]
+    var x = w[unsafe_offset=a.i2 + q]
     var last = dfactorial(a.i6)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
-        var d = w + a.i1 + v * n
+        var d = w.unsafe_offset(a.i1).unsafe_offset(v * n)
         var p = Array[UInt64, POLY_ORDERS](fill=D64_ZERO)
         for back in range(n):  # Horner's steps, each on the value and its derivatives over their factorials
             var i = n - 1 - back
-            var gap = dsub(x, w[a.i0 + i])
+            var gap = dsub(x, w[unsafe_offset=a.i0 + i])
             for down in range(a.i6):
                 var m = a.i6 - down
                 p[m] = dadd(dmul(p[m], gap), p[m - 1])
-            p[0] = dadd(dmul(p[0], gap), d[i])
+            p[0] = dadd(dmul(p[0], gap), d[unsafe_offset=i])
         var before = v // a.i9
-        w[a.i3 + (before * a.i10 + q) * a.i9 + (v - before * a.i9)] = dcanon(dmul(last, p[a.i6]))
+        w[unsafe_offset=a.i3 + (before * a.i10 + q) * a.i9 + (v - before * a.i9)] = dcanon(dmul(last, p[a.i6]))
 
 
 # EVERY ORDER AT ONCE. The two cells below are `ic_bary` and `ic_newton_at` with the orders in the answer's own words, where
@@ -223,7 +223,7 @@ def _over_factorials(orders: Int, p: StPtr, step: Int):
     for m in range(orders):
         if m > 1:
             factorial = dmul(factorial, dfrom_int(m))
-        p[m * step] = dcanon(dmul(factorial, p[m * step]))
+        p[unsafe_offset=m * step] = dcanon(dmul(factorial, p[unsafe_offset=m * step]))
 
 
 @always_inline
@@ -236,57 +236,57 @@ def ic_bary_all(u: Int, a: InterpArgs, w: StPtr):
     var b = 0
     _every_order(u, a, q, v, b)
     var n = a.i4
-    var x = w[a.i2 + q]
-    var nodes = w + a.i0
-    var weights = w + a.i5
-    var c = w + a.i1 + (v - b) * n + b
-    var p = w + a.i3 + u
+    var x = w[unsafe_offset=a.i2 + q]
+    var nodes = w.unsafe_offset(a.i0)
+    var weights = w.unsafe_offset(a.i5)
+    var c = w.unsafe_offset(a.i1).unsafe_offset((v - b) * n).unsafe_offset(b)
+    var p = w.unsafe_offset(a.i3).unsafe_offset(u)
     var step = a.i8 * a.i9 * a.i10
     var orders = min(a.i6, n)
     var hit = -1
     var total = D64_ZERO
     for j in range(n):  # the node the point stands on, else the sum of the formula's shares
-        if deq(x, nodes[j]):
+        if deq(x, nodes[unsafe_offset=j]):
             hit = j
         else:
-            total = dadd(total, ddiv(weights[j], dsub(x, nodes[j])))
+            total = dadd(total, ddiv(weights[unsafe_offset=j], dsub(x, nodes[unsafe_offset=j])))
     if hit >= 0:
-        p[0] = c[hit * a.i9]
+        p[unsafe_offset=0] = c[unsafe_offset=hit * a.i9]
     else:
         var sum = D64_ZERO
         for j in range(n):  # the nodes, in order
-            sum = dadd(sum, dmul(ddiv(weights[j], dsub(x, nodes[j])), c[j * a.i9]))
-        p[0] = ddiv(sum, total)
+            sum = dadd(sum, dmul(ddiv(weights[unsafe_offset=j], dsub(x, nodes[unsafe_offset=j])), c[unsafe_offset=j * a.i9]))
+        p[unsafe_offset=0] = ddiv(sum, total)
     if orders > 1:  # (`ic_bary`'s note: r's order m stands at the word of order m + 1 until all are made)
         var near = _nearest_node(x, nodes, n)
-        var z = nodes[near]
+        var z = nodes[unsafe_offset=near]
         var off = dsub(x, z)
-        var held = c[near * a.i9]
+        var held = c[unsafe_offset=near * a.i9]
         var shares = D64_ZERO
         for j in range(n):  # the other nodes
             if j != near:
-                shares = dadd(shares, _rest_share(x, z, nodes[j], weights[j]))
+                shares = dadd(shares, _rest_share(x, z, nodes[unsafe_offset=j], weights[unsafe_offset=j]))
         var highest = D64_ZERO  # r's order orders - 1, 0 where r has none
         for m in range(orders if orders < n else orders - 1):  # r's orders
             var sum = D64_ZERO
             for j in range(n):  # the other nodes, in order
                 if j == near:
                     continue
-                var gap = dsub(x, nodes[j])
-                var d = ddiv(dsub(c[j * a.i9], held), dsub(nodes[j], z))
+                var gap = dsub(x, nodes[unsafe_offset=j])
+                var d = ddiv(dsub(c[unsafe_offset=j * a.i9], held), dsub(nodes[unsafe_offset=j], z))
                 for l in range(m):
-                    d = ddiv(dsub(p[(l + 1) * step], d), gap)
-                sum = dadd(sum, dmul(_rest_share(x, z, nodes[j], weights[j]), d))
+                    d = ddiv(dsub(p[unsafe_offset=(l + 1) * step], d), gap)
+                sum = dadd(sum, dmul(_rest_share(x, z, nodes[unsafe_offset=j], weights[unsafe_offset=j]), d))
             if m == orders - 1:
                 highest = ddiv(sum, shares)
             else:
-                p[(m + 1) * step] = ddiv(sum, shares)
+                p[unsafe_offset=(m + 1) * step] = ddiv(sum, shares)
         for m in range(1, orders):
-            var above = highest if m == orders - 1 else p[(m + 1) * step]
-            p[m * step] = dadd(p[m * step], dmul(off, above))
+            var above = highest if m == orders - 1 else p[unsafe_offset=(m + 1) * step]
+            p[unsafe_offset=m * step] = dadd(p[unsafe_offset=m * step], dmul(off, above))
     _over_factorials(orders, p, step)
     for m in range(orders, a.i6):
-        p[m * step] = D64_ZERO
+        p[unsafe_offset=m * step] = D64_ZERO
 
 
 @always_inline
@@ -297,20 +297,20 @@ def ic_newton_all(u: Int, a: InterpArgs, w: StPtr):
     var b = 0
     _every_order(u, a, q, v, b)
     var n = a.i4
-    var x = w[a.i2 + q]
-    var d = w + a.i1 + v * n
-    var p = w + a.i3 + u
+    var x = w[unsafe_offset=a.i2 + q]
+    var d = w.unsafe_offset(a.i1).unsafe_offset(v * n)
+    var p = w.unsafe_offset(a.i3).unsafe_offset(u)
     var step = a.i8 * a.i9 * a.i10
     var orders = min(a.i6, n)
     for m in range(a.i6):
-        p[m * step] = D64_ZERO
+        p[unsafe_offset=m * step] = D64_ZERO
     for back in range(n):  # Horner's steps, each on the value and its derivatives over their factorials
         var i = n - 1 - back
-        var gap = dsub(x, w[a.i0 + i])
+        var gap = dsub(x, w[unsafe_offset=a.i0 + i])
         for down in range(1, orders):
             var m = orders - down
-            p[m * step] = dadd(dmul(p[m * step], gap), p[(m - 1) * step])
-        p[0] = dadd(dmul(p[0], gap), d[i])
+            p[unsafe_offset=m * step] = dadd(dmul(p[unsafe_offset=m * step], gap), p[unsafe_offset=(m - 1) * step])
+        p[unsafe_offset=0] = dadd(dmul(p[unsafe_offset=0], gap), d[unsafe_offset=i])
     _over_factorials(orders, p, step)
 
 
@@ -323,20 +323,20 @@ def ic_bary_more(u: Int, a: InterpArgs, w: StPtr):
     each node, are each times the word i3."""
     var n = a.i4
     if u < n:
-        var kept = w[a.i5 + u]
+        var kept = w[unsafe_offset=a.i5 + u]
         for k in range(a.i6):  # the new nodes
-            kept = ddiv(kept, dmul(w[a.i3], dsub(w[a.i0 + u], w[a.i1 + k])))
-        w[a.i2 + u] = kept
+            kept = ddiv(kept, dmul(w[unsafe_offset=a.i3], dsub(w[unsafe_offset=a.i0 + u], w[unsafe_offset=a.i1 + k])))
+        w[unsafe_offset=a.i2 + u] = kept
         return
-    var x = w[a.i1 + u - n]
-    var first = w[a.i0]
-    var weight = ddiv(w[a.i5], dmul(w[a.i3], dsub(x, first)))
+    var x = w[unsafe_offset=a.i1 + u - n]
+    var first = w[unsafe_offset=a.i0]
+    var weight = ddiv(w[unsafe_offset=a.i5], dmul(w[unsafe_offset=a.i3], dsub(x, first)))
     for k in range(1, n):  # the other old nodes
-        weight = dmul(weight, ddiv(dsub(first, w[a.i0 + k]), dsub(x, w[a.i0 + k])))
+        weight = dmul(weight, ddiv(dsub(first, w[unsafe_offset=a.i0 + k]), dsub(x, w[unsafe_offset=a.i0 + k])))
     for k in range(a.i6):  # the other new ones
         if k != u - n:
-            weight = ddiv(weight, dmul(w[a.i3], dsub(x, w[a.i1 + k])))
-    w[a.i2 + u] = weight
+            weight = ddiv(weight, dmul(w[unsafe_offset=a.i3], dsub(x, w[unsafe_offset=a.i1 + k])))
+    w[unsafe_offset=a.i2 + u] = weight
 
 
 @always_inline
@@ -344,16 +344,16 @@ def ic_newton_powers(v: Int, a: InterpArgs, w: StPtr):
     """IC_NEWTON_POWERS. Curve v's polynomial in powers of x, the highest first, at i3 + v n, from its divided differences
     (i1) over the i4 nodes at i0."""
     var n = a.i4
-    var d = w + a.i1 + v * n
-    var c = w + a.i3 + v * n
-    c[0] = d[n - 1]
+    var d = w.unsafe_offset(a.i1).unsafe_offset(v * n)
+    var c = w.unsafe_offset(a.i3).unsafe_offset(v * n)
+    c[unsafe_offset=0] = d[unsafe_offset=n - 1]
     for made in range(1, n):  # times (x - node), and the next difference
-        var node = w[a.i0 + n - 1 - made]
-        c[made] = D64_ZERO
+        var node = w[unsafe_offset=a.i0 + n - 1 - made]
+        c[unsafe_offset=made] = D64_ZERO
         for back in range(made):
             var p = made - back
-            c[p] = dsub(c[p], dmul(node, c[p - 1]))
-        c[made] = dadd(c[made], d[n - 1 - made])
+            c[unsafe_offset=p] = dsub(c[unsafe_offset=p], dmul(node, c[unsafe_offset=p - 1]))
+        c[unsafe_offset=made] = dadd(c[unsafe_offset=made], d[unsafe_offset=n - 1 - made])
 
 
 # ---------------------------------------------------------------- a rectangular grid
@@ -364,10 +364,10 @@ def _grid_outside(u: Int, a: InterpArgs, w: StPtr, head: StPtr, x: StPtr) -> Int
     """0: evaluate at the point; 1: it has a NaN; 2: it lies outside the grid and takes the word i8."""
     var state = 0
     for d in range(a.i4):  # the axes
-        var places = w + Int(head[d * GRID_HEAD + 1])
-        if disnan(x[d]):
+        var places = w.unsafe_offset(Int(head[unsafe_offset=d * GRID_HEAD + 1]))
+        if disnan(x[unsafe_offset=d]):
             return 1
-        if a.i7 == OUT_WORDS and (dlt(x[d], places[0]) or dgt(x[d], places[Int(head[d * GRID_HEAD]) - 1])):
+        if a.i7 == OUT_WORDS and (dlt(x[unsafe_offset=d], places[unsafe_offset=0]) or dgt(x[unsafe_offset=d], places[unsafe_offset=Int(head[unsafe_offset=d * GRID_HEAD]) - 1])):
             state = 2
     return state
 
@@ -381,26 +381,26 @@ def ic_grid(u: Int, a: InterpArgs, w: StPtr):
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
     var axes = a.i4
-    var head = w + a.i5
-    var x = w + a.i2 + q * axes
+    var head = w.unsafe_offset(a.i5)
+    var x = w.unsafe_offset(a.i2).unsafe_offset(q * axes)
     var count = min(IP_BLOCK, a.i10 - from_v)
-    var dst = w + a.i3 + q * a.i10 + from_v
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(q * a.i10).unsafe_offset(from_v)
     var state = _grid_outside(u, a, w, head, x)
     if state != 0:
         for v in range(count):
-            dst[v] = D64_NAN if state == 1 else w[a.i8]
+            dst[unsafe_offset=v] = D64_NAN if state == 1 else w[unsafe_offset=a.i8]
         return
     var share = Array[UInt64, GRID_AXES](fill=D64_ZERO)
     var step = Array[UInt64, GRID_AXES](fill=UInt64(0))
     var at = 0
     for d in range(axes):  # the cell that holds the point
-        var n = Int(head[d * GRID_HEAD])
+        var n = Int(head[unsafe_offset=d * GRID_HEAD])
         if n < 2:
             continue
-        var places = w + Int(head[d * GRID_HEAD + 1])
-        var stride = Int(head[d * GRID_HEAD + 2])
-        var low = pw_segment(places, n - 1, x[d])
-        var part = ddiv(dsub(x[d], places[low]), dsub(places[low + 1], places[low]))
+        var places = w.unsafe_offset(Int(head[unsafe_offset=d * GRID_HEAD + 1]))
+        var stride = Int(head[unsafe_offset=d * GRID_HEAD + 2])
+        var low = pw_segment(places, n - 1, x[unsafe_offset=d])
+        var part = ddiv(dsub(x[unsafe_offset=d], places[unsafe_offset=low]), dsub(places[unsafe_offset=low + 1], places[unsafe_offset=low]))
         if a.i6 != 0:
             low += 1 if dgt(part, D64_HALF) else 0
         else:
@@ -420,11 +420,11 @@ def ic_grid(u: Int, a: InterpArgs, w: StPtr):
                 weight = dmul(weight, dsub(D64_ONE, share[d]))
         if deq(weight, D64_ZERO):  # (a corner of no weight: its value, a NaN too, plays no part)
             continue
-        var c = w + a.i1 + place * a.i10 + from_v
+        var c = w.unsafe_offset(a.i1).unsafe_offset(place * a.i10).unsafe_offset(from_v)
         for v in range(count):  # this block's curves
-            sums[v] = dadd(sums[v], dmul(weight, c[v]))
+            sums[v] = dadd(sums[v], dmul(weight, c[unsafe_offset=v]))
     for v in range(count):
-        dst[v] = dcanon(sums[v])
+        dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 @always_inline
@@ -436,14 +436,14 @@ def ic_grid_spline(u: Int, a: InterpArgs, w: StPtr):
     var from_v = (u - q * blocks) * IP_BLOCK
     var axes = a.i4
     var k = a.i6
-    var head = w + a.i5
-    var x = w + a.i2 + q * axes
+    var head = w.unsafe_offset(a.i5)
+    var x = w.unsafe_offset(a.i2).unsafe_offset(q * axes)
     var count = min(IP_BLOCK, a.i10 - from_v)
-    var dst = w + a.i3 + q * a.i10 + from_v
-    var state = _grid_outside(u, a, w, w + a.i9, x)
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(q * a.i10).unsafe_offset(from_v)
+    var state = _grid_outside(u, a, w, w.unsafe_offset(a.i9), x)
     if state != 0:
         for v in range(count):
-            dst[v] = D64_NAN if state == 1 else w[a.i8]
+            dst[unsafe_offset=v] = D64_NAN if state == 1 else w[unsafe_offset=a.i8]
         return
     var weights = Array[UInt64, _GRID_WEIGHTS](fill=D64_ZERO)
     var digit = Array[UInt64, GRID_AXES](fill=UInt64(0))
@@ -451,12 +451,12 @@ def ic_grid_spline(u: Int, a: InterpArgs, w: StPtr):
     var at = 0
     var terms = 1
     for d in range(axes):  # each axis's B-splines there
-        var t = w + Int(head[d * GRID_HEAD + 1])
-        var ell = bs_interval(t, k, Int(head[d * GRID_HEAD]), x[d])
-        bs_basis(t, x[d], k, ell, 0, h)
+        var t = w.unsafe_offset(Int(head[unsafe_offset=d * GRID_HEAD + 1]))
+        var ell = bs_interval(t, k, Int(head[unsafe_offset=d * GRID_HEAD]), x[unsafe_offset=d])
+        bs_basis(t, x[unsafe_offset=d], k, ell, 0, h)
         for j in range(k + 1):
             weights[d * 6 + j] = h[j]
-        at += (ell - k) * Int(head[d * GRID_HEAD + 2])
+        at += (ell - k) * Int(head[unsafe_offset=d * GRID_HEAD + 2])
         terms *= k + 1
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
     for term in range(terms):  # the products, the last axis fastest
@@ -464,10 +464,10 @@ def ic_grid_spline(u: Int, a: InterpArgs, w: StPtr):
         var place = at
         for d in range(axes):
             weight = dmul(weight, weights[d * 6 + Int(digit[d])])
-            place += Int(digit[d]) * Int(head[d * GRID_HEAD + 2])
-        var c = w + a.i1 + place * a.i10 + from_v
+            place += Int(digit[d]) * Int(head[unsafe_offset=d * GRID_HEAD + 2])
+        var c = w.unsafe_offset(a.i1).unsafe_offset(place * a.i10).unsafe_offset(from_v)
         for v in range(count):  # this block's curves
-            sums[v] = dadd(sums[v], dmul(weight, c[v]))
+            sums[v] = dadd(sums[v], dmul(weight, c[unsafe_offset=v]))
         var d = axes - 1
         while d >= 0:  # the next product
             digit[d] += 1
@@ -476,7 +476,7 @@ def ic_grid_spline(u: Int, a: InterpArgs, w: StPtr):
             digit[d] = UInt64(0)
             d -= 1
     for v in range(count):
-        dst[v] = dcanon(sums[v])
+        dst[unsafe_offset=v] = dcanon(sums[v])
 
 
 @always_inline
@@ -487,11 +487,11 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
     var q = u // a.i10
     var v = u - q * a.i10
     var axes = a.i4
-    var head = w + a.i5
-    var x = w + a.i2 + q * axes
+    var head = w.unsafe_offset(a.i5)
+    var x = w.unsafe_offset(a.i2).unsafe_offset(q * axes)
     var state = _grid_outside(u, a, w, head, x)
     if state != 0:
-        w[a.i3 + u] = D64_NAN if state == 1 else w[a.i8]
+        w[unsafe_offset=a.i3 + u] = D64_NAN if state == 1 else w[unsafe_offset=a.i8]
         return
     var held = Array[UInt64, GRID_AXES * 4](fill=D64_ZERO)
     var first = Array[UInt64, GRID_AXES](fill=UInt64(0))
@@ -499,8 +499,8 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
     var digit = Array[UInt64, GRID_AXES](fill=UInt64(0))
     var values = 1
     for d in range(axes):  # the four places an axis
-        var n = Int(head[d * GRID_HEAD])
-        var low = pw_segment(w + Int(head[d * GRID_HEAD + 1]), n - 1, x[d])
+        var n = Int(head[unsafe_offset=d * GRID_HEAD])
+        var low = pw_segment(w.unsafe_offset(Int(head[unsafe_offset=d * GRID_HEAD + 1])), n - 1, x[unsafe_offset=d])
         var start = min(max(low - 1, 0), n - 4)
         first[d] = UInt64(start)
         inside[d] = UInt64(low - start)
@@ -509,8 +509,8 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
     for value in range(values):  # the values, the last axis fastest
         var place = 0
         for d in range(axes):
-            place += (Int(first[d]) + Int(digit[d])) * Int(head[d * GRID_HEAD + 2])
-        var made = w[a.i1 + place * a.i10 + v]
+            place += (Int(first[d]) + Int(digit[d])) * Int(head[unsafe_offset=d * GRID_HEAD + 2])
+        var made = w[unsafe_offset=a.i1 + place * a.i10 + v]
         var d = axes - 1
         while d >= 0:  # four values of an axis make one of the axis before
             var place_in = Int(digit[d])
@@ -519,12 +519,12 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
                 digit[d] += 1
                 break
             digit[d] = UInt64(0)
-            var p = w + Int(head[d * GRID_HEAD + 1]) + Int(first[d])
+            var p = w.unsafe_offset(Int(head[unsafe_offset=d * GRID_HEAD + 1])).unsafe_offset(Int(first[d]))
             var i = Int(inside[d])
             var h = Array[UInt64, 3](fill=D64_ZERO)
             var m = Array[UInt64, 3](fill=D64_ZERO)
             for j in range(3):
-                h[j] = dsub(p[j + 1], p[j])
+                h[j] = dsub(p[unsafe_offset=j + 1], p[unsafe_offset=j])
                 m[j] = ddiv(dsub(held[d * 4 + j + 1], held[d * 4 + j]), h[j])
             var d0 = pchip_end(h[0], h[1], m[0], m[1]) if i == 0 else pchip_middle(h[i - 1], h[i], m[i - 1], m[i])
             var d1 = pchip_end(h[2], h[1], m[2], m[1]) if i == 2 else pchip_middle(h[i], h[i + 1], m[i], m[i + 1])
@@ -532,11 +532,11 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
             var c2 = D64_ZERO
             var y0 = held[d * 4 + i]
             hermite_powers(h[i], y0, held[d * 4 + i + 1], d0, d1, c3, c2)
-            var z = dsub(x[d], p[i])
+            var z = dsub(x[unsafe_offset=d], p[unsafe_offset=i])
             made = dadd(dmul(dadd(dmul(dadd(dmul(c3, z), c2), z), d0), z), y0)
             result = made
             d -= 1
-    w[a.i3 + u] = dcanon(result)
+    w[unsafe_offset=a.i3 + u] = dcanon(result)
 
 
 # ---------------------------------------------------------------- the nearest point
@@ -548,12 +548,12 @@ def ic_within(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     i3 + d (scipy's distance_upper_bound). i0 the points, i1 the points asked for, d = i4 coordinates each, measured in the d
     words at i3; the word i3 + d + 1 the norm's p, i5 which: 1 and 2 those, 0 the largest coordinate, 3 any other. i10 V."""
     var d = a.i4
-    var x = w + a.i1 + q * d
-    var p = w + a.i0 + Int(mp[q]) * d
+    var x = w.unsafe_offset(a.i1).unsafe_offset(q * d)
+    var p = w.unsafe_offset(a.i0).unsafe_offset(Int(mp[unsafe_offset=q]) * d)
     var sum = D64_ZERO
     var most = D64_ZERO
     for e in range(d):
-        var far = ddiv(dabs(dsub(x[e], p[e])), w[a.i3 + e])
+        var far = ddiv(dabs(dsub(x[unsafe_offset=e], p[unsafe_offset=e])), w[unsafe_offset=a.i3 + e])
         most = dmax(most, far)
         if a.i5 == 1:
             sum = dadd(sum, far)
@@ -564,17 +564,17 @@ def ic_within(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     elif a.i5 == 2:
         sum = dsqrt(sum)
     elif a.i5 == 3 and dgt(most, D64_ZERO):  # over the largest coordinate, so that no power leaves float64
-        var power = w[a.i3 + d + 1]
+        var power = w[unsafe_offset=a.i3 + d + 1]
         for e in range(d):
-            var share = ddiv(ddiv(dabs(dsub(x[e], p[e])), w[a.i3 + e]), most)
+            var share = ddiv(ddiv(dabs(dsub(x[unsafe_offset=e], p[unsafe_offset=e])), w[unsafe_offset=a.i3 + e]), most)
             if dgt(share, D64_ZERO):
                 sum = dadd(sum, dexp(dmul(power, dlog(share))))
         sum = dmul(most, dexp(ddiv(dlog(sum), power)))
-    if dlt(sum, w[a.i3 + d]):
+    if dlt(sum, w[unsafe_offset=a.i3 + d]):
         return
-    var dst = w + a.i2 + q * a.i10
+    var dst = w.unsafe_offset(a.i2).unsafe_offset(q * a.i10)
     for v in range(a.i10):
-        dst[v] = D64_NAN
+        dst[unsafe_offset=v] = D64_NAN
 
 
 # ---------------------------------------------------------------- radial basis functions
@@ -609,7 +609,7 @@ def _far(x: StPtr, y: StPtr, d: Int, scale2: D64) -> D64:
     """The square of the distance between two points of d numbers, times scale2."""
     var sum = D64_ZERO
     for k in range(d):
-        var gap = dsub(x[k], y[k])
+        var gap = dsub(x[unsafe_offset=k], y[unsafe_offset=k])
         sum = dadd(sum, dmul(gap, gap))
     return dmul(scale2, sum)
 
@@ -619,8 +619,8 @@ def _monomial(x: StPtr, powers: StPtr, frame: StPtr, d: Int) -> D64:
     """The product of the shifted and scaled coordinates of x, each to its power (integers). frame: d shifts, d scales."""
     var product = D64_ONE
     for k in range(d):
-        var z = ddiv(dsub(x[k], frame[k]), frame[d + k])
-        for e in range(Int(powers[k])):
+        var z = ddiv(dsub(x[unsafe_offset=k], frame[unsafe_offset=k]), frame[unsafe_offset=d + k])
+        for e in range(Int(powers[unsafe_offset=k])):
             product = dmul(product, z)
     return product
 
@@ -628,7 +628,7 @@ def _monomial(x: StPtr, powers: StPtr, frame: StPtr, d: Int) -> D64:
 @always_inline
 def _member(a: InterpArgs, mp: I32Ptr, system: Int, i: Int) -> Int:
     """The data point that is member i of a system: mp's (i9 1), or the i-th."""
-    return Int(mp[system * a.i4 + i]) if a.i9 != 0 else i
+    return Int(mp[unsafe_offset=system * a.i4 + i]) if a.i9 != 0 else i
 
 
 @always_inline
@@ -638,15 +638,15 @@ def ic_rbf_frame(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var d = a.i5
     var g = u // d
     var k = u - g * d
-    var low = w[a.i0 + _member(a, mp, g, 0) * d + k]
+    var low = w[unsafe_offset=a.i0 + _member(a, mp, g, 0) * d + k]
     var high = low
     for i in range(1, a.i4):  # the system's points
-        var x = w[a.i0 + _member(a, mp, g, i) * d + k]
+        var x = w[unsafe_offset=a.i0 + _member(a, mp, g, i) * d + k]
         low = dmin(low, x)
         high = dmax(high, x)
     var half = dmul(D64_HALF, dsub(high, low))
-    w[a.i2 + 2 * d * g + k] = dmul(D64_HALF, dadd(high, low))
-    w[a.i2 + 2 * d * g + d + k] = D64_ONE if deq(half, D64_ZERO) else half
+    w[unsafe_offset=a.i2 + 2 * d * g + k] = dmul(D64_HALF, dadd(high, low))
+    w[unsafe_offset=a.i2 + 2 * d * g + d + k] = D64_ONE if deq(half, D64_ZERO) else half
 
 
 @always_inline
@@ -659,21 +659,21 @@ def ic_rbf_row[CLASS: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, mp: I32Ptr
     var g = u // order
     var i = u - g * order
     var d = a.i5
-    var frame = w + a.i2 + 2 * d * g
-    var row = s + (g * order + i) * order
+    var frame = w.unsafe_offset(a.i2).unsafe_offset(2 * d * g)
+    var row = s.unsafe_offset((g * order + i) * order)
     if i < m:
         var own = _member(a, mp, g, i)
-        var x = w + a.i0 + own * d
+        var x = w.unsafe_offset(a.i0).unsafe_offset(own * d)
         for j in range(m):  # the points
-            var value = _radial[CLASS](a.i7, _far(x, w + a.i0 + _member(a, mp, g, j) * d, d, w[a.i8]))
+            var value = _radial[CLASS](a.i7, _far(x, w.unsafe_offset(a.i0).unsafe_offset(_member(a, mp, g, j) * d), d, w[unsafe_offset=a.i8]))
             if i == j:
-                value = dadd(value, w[a.i3 + own])
-            row[j] = value
+                value = dadd(value, w[unsafe_offset=a.i3 + own])
+            row[unsafe_offset=j] = value
         for r in range(a.i6):  # the monomials
-            row[m + r] = _monomial(x, w + a.i1 + r * d, frame, d)
+            row[unsafe_offset=m + r] = _monomial(x, w.unsafe_offset(a.i1).unsafe_offset(r * d), frame, d)
     else:
         for j in range(m):
-            row[j] = _monomial(w + a.i0 + _member(a, mp, g, j) * d, w + a.i1 + (i - m) * d, frame, d)
+            row[unsafe_offset=j] = _monomial(w.unsafe_offset(a.i0).unsafe_offset(_member(a, mp, g, j) * d), w.unsafe_offset(a.i1).unsafe_offset((i - m) * d), frame, d)
 
 
 @always_inline
@@ -684,7 +684,7 @@ def ic_rbf_side(u: Int, a: InterpArgs, w: StPtr, y: StPtr, mp: I32Ptr):
     var line = u // order
     var i = u - line * order
     var g = line // a.i10
-    y[u] = w[a.i3 + _member(a, mp, g, i) * a.i10 + (line - g * a.i10)] if i < a.i4 else D64_ZERO
+    y[unsafe_offset=u] = w[unsafe_offset=a.i3 + _member(a, mp, g, i) * a.i10 + (line - g * a.i10)] if i < a.i4 else D64_ZERO
 
 
 @always_inline
@@ -699,17 +699,17 @@ def ic_rbf_at[CLASS: Int](u: Int, a: InterpArgs, w: StPtr, y: StPtr, mp: I32Ptr)
     var order = m + a.i6
     var d = a.i5
     var g = q if a.i9 != 0 else 0
-    var x = w + a.i3 + q * d
-    var frame = w + a.i2 + 2 * d * g
-    var lines = y + (g * a.i10 + from_v) * order
+    var x = w.unsafe_offset(a.i3).unsafe_offset(q * d)
+    var frame = w.unsafe_offset(a.i2).unsafe_offset(2 * d * g)
+    var lines = y.unsafe_offset((g * a.i10 + from_v) * order)
     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)
     for i in range(order):  # the kernels, then the monomials
         var value: D64
         if i < m:
-            value = _radial[CLASS](a.i7, _far(x, w + a.i0 + _member(a, mp, g, i) * d, d, w[a.i8]))
+            value = _radial[CLASS](a.i7, _far(x, w.unsafe_offset(a.i0).unsafe_offset(_member(a, mp, g, i) * d), d, w[unsafe_offset=a.i8]))
         else:
-            value = _monomial(x, w + a.i1 + (i - m) * d, frame, d)
+            value = _monomial(x, w.unsafe_offset(a.i1).unsafe_offset((i - m) * d), frame, d)
         for v in range(count):  # this block's curves
-            sums[v] = dadd(sums[v], dmul(value, lines[v * order + i]))
+            sums[v] = dadd(sums[v], dmul(value, lines[unsafe_offset=v * order + i]))
     for v in range(count):
-        w[a.i11 + q * a.i10 + from_v + v] = dcanon(sums[v])
+        w[unsafe_offset=a.i11 + q * a.i10 + from_v + v] = dcanon(sums[v])

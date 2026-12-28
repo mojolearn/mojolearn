@@ -170,7 +170,7 @@ def discretize_df64_host(
     var ccl = _lp(cll)
     var filled = _li(fil)
     var lh = _lp(lastl)
-    var ll = lh + 1
+    var ll = lh.unsafe_offset(1)
     while stl[SD_DONE] == Int32(0):  # driver-loop: over the discretize iterations (at most n_iter_max + 1)
         stl[SD_ITER] = stl[SD_ITER] + 1
 
@@ -315,8 +315,8 @@ def cluster_qr_df64_host(x: List[Float32], n: Int, k: Int) raises -> List[Int32]
             cq_chunk_max(nh, nl, used, n, ch, bmh, bml, bmi)
 
         host_cells(cmax, nch, 4 * SD_ROWS)
-        if cq_pivot_step(ah, al, used, piv, k, j, bmh, bml, bmi, nch, hvh, hvl, hbh, hbh + 1) != 0:
-            var hb = sd_ld(hbh, hbh + 1, 0)
+        if cq_pivot_step(ah, al, used, piv, k, j, bmh, bml, bmi, nch, hvh, hvl, hbh, hbh.unsafe_offset(1)) != 0:
+            var hb = sd_ld(hbh, hbh.unsafe_offset(1), 0)
 
             def apply(c: Int) {imm ah, imm al, imm used, imm k, imm j, imm hvh, imm hvl, imm hb}:
                 cq_apply_col(ah, al, used, k, j, hvh, hvl, hb, c)

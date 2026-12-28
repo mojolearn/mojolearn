@@ -51,14 +51,14 @@ def _frs_count_kernel(
     var h = stack_allocation[FRS_BINS, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var dg = stack_allocation[FRS_TILE, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var i = tile * FRS_TILE + t
-    dg[t] = Int32((keys[i] >> UInt32(shift)) & 255) if i < n else Int32(-1)
+    dg[unsafe_offset=t] = Int32((keys[unsafe_offset=i] >> UInt32(shift)) & 255) if i < n else Int32(-1)
     barrier()
     # thread t counts digit t over the tile: no atomics, exact
     var c = Int32(0)
     for j in range(FRS_TILE):
-        if dg[j] == Int32(t):
+        if dg[unsafe_offset=j] == Int32(t):
             c += 1
-    counts[t * Int(n_tiles) + tile] = c
+    counts[unsafe_offset=t * Int(n_tiles) + tile] = c
 
 
 def _frs_scan_kernel(counts: MutPointer[Int32, MutAnyOrigin], m: Int32):
@@ -72,23 +72,23 @@ def _frs_scan_kernel(counts: MutPointer[Int32, MutAnyOrigin], m: Int32):
         hi = n
     var s = Int32(0)
     for j in range(lo, hi):
-        s += counts[j]
+        s += counts[unsafe_offset=j]
     var sh = stack_allocation[FRS_SCAN_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    sh[t] = s
+    sh[unsafe_offset=t] = s
     barrier()
     var off = 1
     while off < FRS_SCAN_TPB:
         var add = Int32(0)
         if t >= off:
-            add = sh[t - off]
+            add = sh[unsafe_offset=t - off]
         barrier()
-        sh[t] += add
+        sh[unsafe_offset=t] += add
         barrier()
         off *= 2
-    var run = sh[t] - s
+    var run = sh[unsafe_offset=t] - s
     for j in range(lo, hi):
-        var c = counts[j]
-        counts[j] = run
+        var c = counts[unsafe_offset=j]
+        counts[unsafe_offset=j] = run
         run += c
 
 
@@ -110,18 +110,18 @@ def _frs_scatter_kernel(
     var k = UInt32(0)
     var d = Int32(-1)
     if i < n:
-        k = keys[i]
+        k = keys[unsafe_offset=i]
         d = Int32((k >> UInt32(shift)) & 255)
-    dg[t] = d
+    dg[unsafe_offset=t] = d
     barrier()
     if i < n:
         var r = Int32(0)
         for j in range(t):
-            if dg[j] == d:
+            if dg[unsafe_offset=j] == d:
                 r += 1
-        var dst = Int(counts[Int(d) * Int(n_tiles) + tile] + r)
-        out_keys[dst] = k
-        out_vals[dst] = vals[i]
+        var dst = Int(counts[unsafe_offset=Int(d) * Int(n_tiles) + tile] + r)
+        out_keys[unsafe_offset=dst] = k
+        out_vals[unsafe_offset=dst] = vals[unsafe_offset=i]
 
 
 #: elements of one block's segment of the multi-block scan
@@ -146,33 +146,33 @@ def _frs_scan_seg_kernel(counts: MutPointer[Int32, MutAnyOrigin], m: Int32, bsum
         hi = n
     var s = Int32(0)
     for j in range(lo, hi):
-        s += counts[base + j]
+        s += counts[unsafe_offset=base + j]
     var sh = stack_allocation[FRS_SCAN_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    sh[t] = s
+    sh[unsafe_offset=t] = s
     barrier()
     var off = 1
     while off < FRS_SCAN_TPB:
         var add = Int32(0)
         if t >= off:
-            add = sh[t - off]
+            add = sh[unsafe_offset=t - off]
         barrier()
-        sh[t] += add
+        sh[unsafe_offset=t] += add
         barrier()
         off *= 2
-    var run = sh[t] - s
+    var run = sh[unsafe_offset=t] - s
     for j in range(lo, hi):
-        var c = counts[base + j]
-        counts[base + j] = run
+        var c = counts[unsafe_offset=base + j]
+        counts[unsafe_offset=base + j] = run
         run += c
     if t == FRS_SCAN_TPB - 1:
-        bsum[b] = sh[t]
+        bsum[unsafe_offset=b] = sh[unsafe_offset=t]
 
 
 def _frs_scan_add_kernel(counts: MutPointer[Int32, MutAnyOrigin], m: Int32, bsum: MutPointer[Int32, MutAnyOrigin]):
     """counts[j] += the exclusive scan of the segment totals (bsum)."""
     var j = Int(block_idx.x) * FRS_SCAN_TPB + Int(thread_idx.x)
     if j < Int(m):
-        counts[j] += bsum[j // FRS_SCAN_SEG]
+        counts[unsafe_offset=j] += bsum[unsafe_offset=j // FRS_SCAN_SEG]
 
 
 def frs_exclusive_scan(

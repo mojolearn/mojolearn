@@ -35,13 +35,13 @@ comptime _STILL = UInt64(0x3CC0000000000000)
 
 @always_inline
 def _z(p: StPtr, i: Int) -> Z64:
-    return Z64(p[2 * i], p[2 * i + 1])
+    return Z64(p[unsafe_offset=2 * i], p[unsafe_offset=2 * i + 1])
 
 
 @always_inline
 def _set(p: StPtr, i: Int, z: Z64):
-    p[2 * i] = z[0]
-    p[2 * i + 1] = z[1]
+    p[unsafe_offset=2 * i] = z[0]
+    p[unsafe_offset=2 * i + 1] = z[1]
 
 
 @always_inline
@@ -57,14 +57,14 @@ def ic_aaa_lay(u: Int, a: InterpArgs, w: StPtr):
     var tall = a.i4 + a.i7
     var j = u // tall
     var i = u - j * tall
-    var dst = w + a.i3
+    var dst = w.unsafe_offset(a.i3)
     if i >= a.i4:
         _set(dst, u, z_of(D64_ONE if i - a.i4 == j else D64_ZERO))
         return
-    if deq(w[a.i2 + i], D64_ZERO):
+    if deq(w[unsafe_offset=a.i2 + i], D64_ZERO):
         _set(dst, u, z_of(D64_ZERO))
         return
-    _set(dst, u, z_div(z_sub(_z(w + a.i1, i), _z(w + a.i6, j)), z_sub(_z(w + a.i0, i), _z(w + a.i5, j))))
+    _set(dst, u, z_div(z_sub(_z(w.unsafe_offset(a.i1), i), _z(w.unsafe_offset(a.i6), j)), z_sub(_z(w.unsafe_offset(a.i0), i), _z(w.unsafe_offset(a.i5), j))))
 
 
 @always_inline
@@ -81,12 +81,12 @@ def ic_aaa_turn(p: Int, a: InterpArgs, w: StPtr):
     var seats = m + m % 2
     var left = _seat(p, a.i5, seats)
     var right = _seat(seats - 1 - p, a.i5, seats)
-    w[a.i6 + p] = D64_ZERO
+    w[unsafe_offset=a.i6 + p] = D64_ZERO
     if left >= m or right >= m:  # (an odd number of columns: one rests)
         return
     var tall = a.i4 + m
-    var x = w + a.i3 + 2 * min(left, right) * tall
-    var y = w + a.i3 + 2 * max(left, right) * tall
+    var x = w.unsafe_offset(a.i3).unsafe_offset(2 * min(left, right) * tall)
+    var y = w.unsafe_offset(a.i3).unsafe_offset(2 * max(left, right) * tall)
     var xx = D64_ZERO
     var yy = D64_ZERO
     var xy = z_of(D64_ZERO)  # the sum of conj(x) y
@@ -99,7 +99,7 @@ def ic_aaa_turn(p: Int, a: InterpArgs, w: StPtr):
     var size = z_size(xy)
     if not dgt(size, dmul(_ORTHOGONAL, dmul(dsqrt(xx), dsqrt(yy)))):
         return
-    w[a.i6 + p] = D64_ONE
+    w[unsafe_offset=a.i6 + p] = D64_ONE
     var phase = Z64(ddiv(xy[0], size), dneg(ddiv(xy[1], size)))  # y times it has a real product with x
     var turn = dsym_rotation(xx, yy, size)
     var cosine = turn[0]
@@ -114,11 +114,11 @@ def ic_aaa_turn(p: Int, a: InterpArgs, w: StPtr):
 @always_inline
 def ic_aaa_length(j: Int, a: InterpArgs, w: StPtr):
     """IC_AAA_LENGTH. The squared length of column j's first M numbers, at i6 + j; the words IC_AAA_TURN's."""
-    var x = w + a.i3 + 2 * j * (a.i4 + a.i7)
+    var x = w.unsafe_offset(a.i3).unsafe_offset(2 * j * (a.i4 + a.i7))
     var sum = D64_ZERO
     for i in range(2 * a.i4):
-        sum = dadd(sum, dmul(x[i], x[i]))
-    w[a.i6 + j] = sum
+        sum = dadd(sum, dmul(x[unsafe_offset=i], x[unsafe_offset=i]))
+    w[unsafe_offset=a.i6 + j] = sum
 
 
 # ---------------------------------------------------------------- the approximation
@@ -130,15 +130,15 @@ def _fractions(x: Z64, a: InterpArgs, w: StPtr, mut over: Z64, mut under: Z64) -
     point that x is, whose weight is not 0, or -1."""
     var hit = -1
     for j in range(a.i7):
-        var weight = _z(w + a.i8, j)
+        var weight = _z(w.unsafe_offset(a.i8), j)
         if _is_zero(weight):
             continue
-        var gap = z_sub(x, _z(w + a.i5, j))
+        var gap = z_sub(x, _z(w.unsafe_offset(a.i5), j))
         if _is_zero(gap):
             hit = j
             continue
         var part = z_div(weight, gap)
-        over = z_add(over, z_mul(part, _z(w + a.i6, j)))
+        over = z_add(over, z_mul(part, _z(w.unsafe_offset(a.i6), j)))
         under = z_add(under, part)
     return hit
 
@@ -147,20 +147,20 @@ def _fractions(x: Z64, a: InterpArgs, w: StPtr, mut over: Z64, mut under: Z64) -
 def ic_aaa_error(i: Int, a: InterpArgs, w: StPtr):
     """IC_AAA_ERROR. |f_i - r(z_i)| at i3 + i, 0 at a support point. i0 the points, i1 their values; `_fractions`' words; i7 0:
     r is the number at i6 everywhere."""
-    var f = _z(w + a.i1, i)
-    var found = _z(w + a.i6, 0)
+    var f = _z(w.unsafe_offset(a.i1), i)
+    var found = _z(w.unsafe_offset(a.i6), 0)
     if a.i7 > 0:
         var over = z_of(D64_ZERO)
         var under = z_of(D64_ZERO)
-        if _fractions(_z(w + a.i0, i), a, w, over, under) >= 0:
-            w[a.i3 + i] = D64_ZERO
+        if _fractions(_z(w.unsafe_offset(a.i0), i), a, w, over, under) >= 0:
+            w[unsafe_offset=a.i3 + i] = D64_ZERO
             return
         if _is_zero(under):
-            w[a.i3 + i] = D64_INF
+            w[unsafe_offset=a.i3 + i] = D64_INF
             return
         found = z_div(over, under)
     var far = z_size(z_sub(f, found))
-    w[a.i3 + i] = D64_INF if disnan(far) else far
+    w[unsafe_offset=a.i3 + i] = D64_INF if disnan(far) else far
 
 
 @always_inline
@@ -171,15 +171,15 @@ def ic_aaa_worst(r: Int, a: InterpArgs, w: StPtr):
     var best = D64_ZERO
     var place = -1
     for i in range(r * IP_RUN, min((r + 1) * IP_RUN, a.i4)):  # this run's points
-        var own = w[a.i3 + i]
+        var own = w[unsafe_offset=a.i3 + i]
         if dgt(own, most):
             most = own
-        if not deq(w[a.i2 + i], D64_ZERO) and (place < 0 or dgt(own, best)):
+        if not deq(w[unsafe_offset=a.i2 + i], D64_ZERO) and (place < 0 or dgt(own, best)):
             best = own
             place = i
-    w[a.i5 + 3 * r] = most
-    w[a.i5 + 3 * r + 1] = best
-    w[a.i5 + 3 * r + 2] = dfrom_int(place)
+    w[unsafe_offset=a.i5 + 3 * r] = most
+    w[unsafe_offset=a.i5 + 3 * r + 1] = best
+    w[unsafe_offset=a.i5 + 3 * r + 2] = dfrom_int(place)
 
 
 @always_inline
@@ -191,8 +191,8 @@ def _infinite(z: Z64) -> Bool:
 def ic_aaa_at(q: Int, a: InterpArgs, w: StPtr):
     """IC_AAA_AT. r at the point q of those at i0, at i3 + 2 q: a support point's own value; at infinity the limit, the sum of
     W_j F_j over the sum of W_j. `_fractions`' words."""
-    var x = _z(w + a.i0, q)
-    var dst = w + a.i3
+    var x = _z(w.unsafe_offset(a.i0), q)
+    var dst = w.unsafe_offset(a.i3)
     if disnan(x[0]) or disnan(x[1]):
         _set(dst, q, Z64(D64_NAN, D64_NAN))
         return
@@ -200,12 +200,12 @@ def ic_aaa_at(q: Int, a: InterpArgs, w: StPtr):
     var under = z_of(D64_ZERO)
     if _infinite(x):
         for j in range(a.i7):
-            over = z_add(over, z_mul(_z(w + a.i8, j), _z(w + a.i6, j)))
-            under = z_add(under, _z(w + a.i8, j))
+            over = z_add(over, z_mul(_z(w.unsafe_offset(a.i8), j), _z(w.unsafe_offset(a.i6), j)))
+            under = z_add(under, _z(w.unsafe_offset(a.i8), j))
     else:
         var hit = _fractions(x, a, w, over, under)
         if hit >= 0:
-            _set(dst, q, _z(w + a.i6, hit))
+            _set(dst, q, _z(w.unsafe_offset(a.i6), hit))
             return
     var found = z_div(over, under)
     _set(dst, q, Z64(dcanon(found[0]), dcanon(found[1])))
@@ -218,35 +218,35 @@ def ic_aaa_at(q: Int, a: InterpArgs, w: StPtr):
 def ic_aaa_root(k: Int, a: InterpArgs, w: StPtr):
     """IC_AAA_ROOT. Zero k of the i4 at i0 after one step, at i1 + 2 k, and at i2 + k whether it moved. i5 the i7 places z_j, i6
     the numbers a_j above them (module note THE ZEROS)."""
-    var x = _z(w + a.i0, k)
+    var x = _z(w.unsafe_offset(a.i0), k)
     var sum = z_of(D64_ZERO)  # S and - S'
     var steep = z_of(D64_ZERO)
     var plain = z_of(D64_ZERO)  # the sum of 1 / (x - z_j)
     var hit = -1
     for j in range(a.i7):
-        var gap = z_sub(x, _z(w + a.i5, j))
+        var gap = z_sub(x, _z(w.unsafe_offset(a.i5), j))
         if _is_zero(gap):
             hit = j
             continue
         var part = z_div(z_of(D64_ONE), gap)
-        var own = z_mul(_z(w + a.i6, j), part)
+        var own = z_mul(_z(w.unsafe_offset(a.i6), j), part)
         sum = z_add(sum, own)
         steep = z_add(steep, z_mul(own, part))
         plain = z_add(plain, part)
-    w[a.i2 + k] = D64_ZERO
-    _set(w + a.i1, k, x)
+    w[unsafe_offset=a.i2 + k] = D64_ZERO
+    _set(w.unsafe_offset(a.i1), k, x)
     var ratio: Z64
-    if hit >= 0 and _is_zero(_z(w + a.i6, hit)):  # (p is 0 there)
+    if hit >= 0 and _is_zero(_z(w.unsafe_offset(a.i6), hit)):  # (p is 0 there)
         return
     if hit >= 0:  # p' / p at z_hit: the sum over the others of (a_j / a_hit + 1) / (z_hit - z_j)
-        ratio = z_add(plain, z_div(sum, _z(w + a.i6, hit)))
+        ratio = z_add(plain, z_div(sum, _z(w.unsafe_offset(a.i6), hit)))
     elif _is_zero(sum):
         return
     else:
         ratio = z_sub(plain, z_div(steep, sum))
     for l in range(a.i4):  # the pull of the other zeros
         if l != k:
-            var gap = z_sub(x, _z(w + a.i0, l))
+            var gap = z_sub(x, _z(w.unsafe_offset(a.i0), l))
             if not _is_zero(gap):
                 ratio = z_sub(ratio, z_div(z_of(D64_ONE), gap))
     if _is_zero(ratio):
@@ -255,9 +255,9 @@ def ic_aaa_root(k: Int, a: InterpArgs, w: StPtr):
     var next_x = z_sub(x, step)
     if disnan(next_x[0]) or disnan(next_x[1]):
         return
-    _set(w + a.i1, k, next_x)
+    _set(w.unsafe_offset(a.i1), k, next_x)
     if dgt(z_size(step), dmul(_STILL, z_size(next_x))):
-        w[a.i2 + k] = D64_ONE
+        w[unsafe_offset=a.i2 + k] = D64_ONE
 
 
 @always_inline
@@ -265,28 +265,28 @@ def ic_aaa_residue(k: Int, a: InterpArgs, w: StPtr):
     """IC_AAA_RESIDUE. Of pole k (i0): the residue, the sum of W_j F_j / (x - Z_j) over - the sum of W_j / (x - Z_j)^2, two
     words at i3 + 4 k; then its distance to the nearest of the i4 points at i1 and the nearest support point's number. i5 the
     i7 support points, i6 the values there, i8 the weights."""
-    var x = _z(w + a.i0, k)
+    var x = _z(w.unsafe_offset(a.i0), k)
     var over = z_of(D64_ZERO)
     var under = z_of(D64_ZERO)
     var near = D64_INF
     var place = 0
     for j in range(a.i7):
-        var gap = z_sub(x, _z(w + a.i5, j))
+        var gap = z_sub(x, _z(w.unsafe_offset(a.i5), j))
         var far = z_size(gap)
         if dlt(far, near):
             near = far
             place = j
-        var part = z_div(_z(w + a.i8, j), gap)
-        over = z_add(over, z_mul(part, _z(w + a.i6, j)))
+        var part = z_div(_z(w.unsafe_offset(a.i8), j), gap)
+        over = z_add(over, z_mul(part, _z(w.unsafe_offset(a.i6), j)))
         under = z_sub(under, z_div(part, gap))
     var found = z_div(over, under)
-    var dst = w + a.i3 + 4 * k
-    dst[0] = dcanon(found[0])
-    dst[1] = dcanon(found[1])
+    var dst = w.unsafe_offset(a.i3).unsafe_offset(4 * k)
+    dst[unsafe_offset=0] = dcanon(found[0])
+    dst[unsafe_offset=1] = dcanon(found[1])
     near = D64_INF
     for i in range(a.i4):  # the data
-        var far = z_size(z_sub(x, _z(w + a.i1, i)))
+        var far = z_size(z_sub(x, _z(w.unsafe_offset(a.i1), i)))
         if dlt(far, near):
             near = far
-    dst[2] = near
-    dst[3] = dfrom_int(place)
+    dst[unsafe_offset=2] = near
+    dst[unsafe_offset=3] = dfrom_int(place)

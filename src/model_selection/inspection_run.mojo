@@ -143,11 +143,11 @@ def _gather_f32_rows(src: Int, rows: List[Int32], width: Int) -> List[Float32]:
     var rows_at = Int(rows.unsafe_ptr())
 
     def task(i: Int) {imm src, imm dst_at, imm rows_at, imm width}:
-        var r = Int(_I32P(unsafe_from_address=rows_at)[i])
+        var r = Int(_I32P(unsafe_from_address=rows_at)[unsafe_offset=i])
         var a = _F32P(unsafe_from_address=src)
         var b = _F32P(unsafe_from_address=dst_at)
         for c in range(width):  # native data loop (one row's words)
-            b[i * width + c] = a[r * width + c]
+            b[unsafe_offset=i * width + c] = a[unsafe_offset=r * width + c]
 
     if m > 0:
         host_parallelize(task, m, 2 * m * width)  # a row: width words moved
@@ -158,7 +158,7 @@ def _vector(name: String, values: List[Float64]) -> ResultArray:
     var data = field_bytes(len(values), MEMBER_F64)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(len(values)):  # driver-loop: over one field's values (once per call)
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
     return field_vector(name, MEMBER_F64, len(values), data^)
 
 
@@ -167,7 +167,7 @@ def _shaped(name: String, values: List[Float64], shape: List[Int]) -> ResultArra
     var data = field_bytes(len(values), MEMBER_F64)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(len(values)):  # driver-loop: over one field's values (once per call)
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
     var rank = len(shape)
     if rank == 1:
         return field_vector(name, MEMBER_F64, shape[0], data^)
@@ -189,23 +189,23 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     sample_weight=None, max_samples=1.0)` (module note): the baseline score, then per column and repeat the score with
     that column's rows permuted (each repeat's permutation applied to the previous one, the same for every column, as
     scikit-learn's one seed per column), importances = baseline - score. Returns the RESULT handle."""
-    var x = a[0]
-    var n = q[0]
-    var d = q[1]
-    var y = a[1]
+    var x = a[unsafe_offset=0]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
+    var y = a[unsafe_offset=1]
     if y == 0:
         raise Error("TypeError: permutation_importance() missing 1 required positional argument: 'y'")
-    var y_dtype = q[3]
-    var y_cols = max(q[25], 1)
+    var y_dtype = q[unsafe_offset=3]
+    var y_cols = max(q[unsafe_offset=25], 1)
     if (y_dtype & 255) == MEMBER_LABELS_TEXT:
         raise Error("NotImplementedError: mojolearn: permutation_importance scores numeric targets; give y's labels as "
                     + "numbers (encode text labels first, e.g. with LabelEncoder)")
-    var weights = a[2]
-    var estimator = q[5]
+    var weights = a[unsafe_offset=2]
+    var estimator = q[unsafe_offset=5]
     if estimator == 0:
         raise Error("TypeError: permutation_importance(): estimator is a Mojolearn estimator (a state handle of this "
                     + "library)")
-    var repeats = q[18]
+    var repeats = q[unsafe_offset=18]
     if repeats < 1:
         raise Error("InvalidParameterError: The 'n_repeats' parameter of permutation_importance must be an int in the "
                     + "range [1, inf). Got " + String(repeats) + " instead.")
@@ -219,7 +219,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
             raise Error("ValueError: max_samples must be <= n_samples")
         m = v
     else:
-        var frac = f[0]
+        var frac = f[unsafe_offset=0]
         if not (frac > 0.0 and frac <= 1.0):
             raise Error("InvalidParameterError: The 'max_samples' parameter of permutation_importance must be an int in "
                         + "the range [1, inf) or a float in the range (0.0, 1.0]. Got " + String(frac) + " instead.")
@@ -232,16 +232,16 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     # function's body when that score is accuracy or R^2 (a batch of blocks is one estimator call), else its score
     # call per block
     var named = String("")
-    var handle = q[7]
-    if handle == 0 and q[8] > 0:
-        named = fn_text(a[3], q[8])
+    var handle = q[unsafe_offset=7]
+    if handle == 0 and q[unsafe_offset=8] > 0:
+        named = fn_text(a[unsafe_offset=3], q[unsafe_offset=8])
     elif handle == 0:
         if entry[].record.score == SCHEMA_SCORE_ACCURACY:
             named = String("accuracy")
         elif entry[].record.score == SCHEMA_SCORE_R2 or entry[].record.score == SCHEMA_SCORE_R2_WEIGHTED:
             named = String("r2")
     var own = handle == 0 and named.byte_length() == 0
-    var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[INSPECTION_X_DTYPE]))
+    var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     var importances = List[Float64]()
     try:
         if own:
@@ -270,7 +270,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     var block_data = field_bytes(d * repeats, MEMBER_F64)
     var bd = _F64P(unsafe_from_address=Int(block_data.unsafe_ptr()))
     for i in range(d * repeats):  # driver-loop: over the importances (columns x repeats)
-        bd[i] = importances[i]
+        bd[unsafe_offset=i] = importances[i]
     fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
     return result_mint(-1, fields^)
 
@@ -283,7 +283,7 @@ def _rows_of(src: Int, rows: List[Int32], width: Int) -> List[UInt8]:
     for i in range(m):  # native data loop (the drawn rows)
         var from_row = Int(rows[i]) * width
         for b in range(width):  # small-loop(one row's bytes)
-            dst[i * width + b] = given[from_row + b]
+            dst[i * width + b] = given[unsafe_offset=from_row + b]
     return dst^
 
 
@@ -339,7 +339,7 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     copies.shuffle(seed, repeats)
     var ys32 = List[Float32](length=max(m * y_cols, 1), fill=0.0)
     var ys = _rows_of(Int(y32.unsafe_ptr()), rows, y_cols * 4)
-    unsafe_memcpy(dest=ys32.unsafe_ptr(), src=ys.unsafe_ptr().bitcast[Float32](), count=m * y_cols)
+    unsafe_memcpy(dest=ys32.unsafe_ptr(), src=ys.unsafe_ptr().unsafe_bitcast[Float32](), count=m * y_cols)
     var ws = List[Float32]()
     if weights != 0:
         ws = _gather_f32_rows(weights, rows, 1)
@@ -467,7 +467,7 @@ struct _Copies(Movable):
             var order = member_handoff_shuffles(self.route, self.n, 1, seed, MORE_STREAM_ROWS)
             try:
                 var words = member_handoff_part(order, 0, m)  # the row numbers' words
-                unsafe_memcpy(dest=drawn.unsafe_ptr(), src=words.unsafe_ptr().bitcast[Int32](), count=m)
+                unsafe_memcpy(dest=drawn.unsafe_ptr(), src=words.unsafe_ptr().unsafe_bitcast[Int32](), count=m)
             finally:
                 member_handoff_free(order)
             var wide = List[Int64](length=m, fill=Int64(0))
@@ -499,7 +499,7 @@ struct _Copies(Movable):
             var p = _I32P(unsafe_from_address=at)
             for u in range(t * chunk, min((t + 1) * chunk, total)):  # native data loop (one task's elements)
                 var r = u // m
-                p[u] = Int32(Int(rs_permutation_chain(seed, UInt64(MORE_STREAM_REPEAT), UInt64(m), h, r,
+                p[unsafe_offset=u] = Int32(Int(rs_permutation_chain(seed, UInt64(MORE_STREAM_REPEAT), UInt64(m), h, r,
                                                       UInt64(u - r * m))))
 
         host_parallelize(element, tasks)
@@ -616,7 +616,7 @@ def _axis(x: Int, n: Int, d: Int, col: Int, categorical: Bool, p0: Float64, p1: 
     var values = List[Float64](capacity=max(n, 1))
     var src = _F32P(unsafe_from_address=x)
     for r in range(n):  # native data loop (one column; both zeros the positive one, as the device's keys)
-        var v = Float64(src[r * d + col])
+        var v = Float64(src[unsafe_offset=r * d + col])
         values.append(v if v != 0.0 else 0.0)
 
     def ascending(a: Float64, b: Float64) {imm n} -> Bool:
@@ -666,11 +666,11 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     with the features' columns set to it, the estimator's response (predict for a regressor; predict_proba, else
     decision_function, for a classifier: the second class's column for two classes), averaged over the rows (weighted
     by sample_weight) and kept per row for kind='individual'. Returns the RESULT handle."""
-    var x = a[0]
-    var n = q[0]
-    var d = q[1]
-    var weights = a[2]
-    var estimator = q[5]
+    var x = a[unsafe_offset=0]
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
+    var weights = a[unsafe_offset=2]
+    var estimator = q[unsafe_offset=5]
     if estimator == 0:
         raise Error("TypeError: partial_dependence(): estimator is a Mojolearn estimator (a state handle of this "
                     + "library)")
@@ -679,10 +679,10 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var role = entry[].record.role
     if role != SCHEMA_ESTIMATOR_CLASSIFIER and role != SCHEMA_ESTIMATOR_REGRESSOR:
         raise Error("ValueError: 'estimator' must be a fitted regressor or classifier.")
-    var response = q[11]
-    var method = q[12]
-    var kind = q[13]
-    var resolution = q[18]
+    var response = q[unsafe_offset=11]
+    var method = q[unsafe_offset=12]
+    var kind = q[unsafe_offset=13]
+    var resolution = q[unsafe_offset=18]
     if role == SCHEMA_ESTIMATOR_REGRESSOR and response != 0:
         raise Error("ValueError: The response_method parameter is ignored for regressors and must be 'auto'.")
     if kind != 0 and method == 2:
@@ -704,12 +704,12 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             raise Error("ValueError: With the 'recursion' method, the response_method must be 'decision_function'. "
                         + "Got predict_proba.")
     # the percentiles and the grid resolution (`_grid_from_X`'s checks, in its order)
-    var pcount = q[15]
-    var pct = _F64P(unsafe_from_address=a[4])
-    if a[4] == 0 or pcount != 2:
+    var pcount = q[unsafe_offset=15]
+    var pct = _F64P(unsafe_from_address=a[unsafe_offset=4])
+    if a[unsafe_offset=4] == 0 or pcount != 2:
         raise Error("ValueError: 'percentiles' must be a sequence of 2 elements.")
-    var p0 = pct[0]
-    var p1 = pct[1]
+    var p0 = pct[unsafe_offset=0]
+    var p1 = pct[unsafe_offset=1]
     if not (p0 >= 0.0 and p0 <= 1.0 and p1 >= 0.0 and p1 <= 1.0):
         raise Error("ValueError: 'percentiles' values must be in [0, 1].")
     if p0 >= p1:
@@ -717,24 +717,24 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if resolution <= 1:
         raise Error("ValueError: 'grid_resolution' must be strictly greater than 1.")
     # the features (column numbers) and which of them are categorical
-    var nf = q[16]
-    if a[5] == 0 or nf < 1 or q[24] == 0:
+    var nf = q[unsafe_offset=16]
+    if a[unsafe_offset=5] == 0 or nf < 1 or q[unsafe_offset=24] == 0:
         raise Error("ValueError: partial_dependence: features are column numbers (an int or a list of ints)")
     var features = List[Int](capacity=nf)
     for i in range(nf):  # small-loop(the features)
-        var c = Int(_I64P(unsafe_from_address=a[5])[i])
+        var c = Int(_I64P(unsafe_from_address=a[unsafe_offset=5])[unsafe_offset=i])
         if c < 0 or c >= d:
             raise Error("ValueError: all features must be in [0, " + String(d - 1) + "]")
         features.append(c)
     var categorical = List[Bool](length=nf, fill=False)
-    var nc = q[17]
-    if a[6] != 0 and nc > 0:
-        if q[2] == 0:
+    var nc = q[unsafe_offset=17]
+    if a[unsafe_offset=6] != 0 and nc > 0:
+        if q[unsafe_offset=2] == 0:
             raise Error("ValueError: Expected `categorical_features` to be an array-like of boolean, integer, or "
                         + "string. Got float64 instead.")
         var listed = List[Int](capacity=nc)
         for i in range(nc):  # small-loop(the categorical values)
-            listed.append(Int(_I64P(unsafe_from_address=a[6])[i]))
+            listed.append(Int(_I64P(unsafe_from_address=a[unsafe_offset=6])[unsafe_offset=i]))
         var mask_form = nc == d
         for i in range(nc):  # small-loop(a mask's words are 0 / 1)
             if listed[i] != 0 and listed[i] != 1:
@@ -746,7 +746,7 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 for i in range(nc):  # small-loop(the categorical columns)
                     if listed[i] == features[j]:
                         categorical[j] = True
-    elif a[6] != 0 and nc == 0:
+    elif a[unsafe_offset=6] != 0 and nc == 0:
         raise Error("ValueError: Passing an empty list (`[]`) to `categorical_features` is not supported. Use `None` "
                     + "instead to indicate that there are no categorical features.")
     # the response method
@@ -770,7 +770,7 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if method_index < 0:
         raise Error("AttributeError: " + e.name + " has none of the following attributes: predict.")
     var query = e.methods[method_index].query
-    var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[INSPECTION_X_DTYPE]))
+    var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     try:
         copies.open(entry, op, query)
         return _dependence(copies, entry, features, categorical, p0, p1, resolution, kind, op, query, recursion, weights)
@@ -875,7 +875,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
                 var ind = _F64P(unsafe_from_address=ind_at)
                 for o in range(nout):  # small-loop(the outputs)
                     for gi in range(count):  # native data loop (one row's grid points)
-                        ind[(o * n + row) * points + first + gi] = src[(gi * n + row) * cols + take + o]
+                        ind[unsafe_offset=(o * n + row) * points + first + gi] = src[unsafe_offset=(gi * n + row) * cols + take + o]
 
             host_parallelize(lay, n, 4 * n * nout * count)  # a row: a word moved an output and grid point, strided
         _ = len(wide)

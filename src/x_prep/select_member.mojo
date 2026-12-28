@@ -556,13 +556,13 @@ def _fold_y(call: _Call, n: Int) raises -> List[Int32]:
         var end = min(begin + chunk, n)
         var out_of_range = 0
         for r in range(begin, end):
-            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[r]) if wide else Int(
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[r])
+            var row = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=source)[unsafe_offset=r]) if wide else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source)[unsafe_offset=r])
             if row < 0 or row >= base:
                 out_of_range = 1
                 continue
-            into[r] = words[row]
-        flags[worker] = out_of_range
+            into[unsafe_offset=r] = words[unsafe_offset=row]
+        flags[unsafe_offset=worker] = out_of_range
 
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags
@@ -635,11 +635,11 @@ def _fit_variance(slot: _Slot, call: _Call) raises:
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + variance, count=d)
+    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap.unsafe_offset(variance), count=d)
     slot[].support = List[Float32](length=d, fill=Float32(0))
     var any_kept = False
     for j in range(d):  # driver-loop: over the fitted support mask (feature metadata)
-        if ap[mask + j] != 0:
+        if ap[unsafe_offset=mask + j] != 0:
             slot[].support[j] = Float32(1)
             any_kept = True
     _ = arena^
@@ -734,7 +734,7 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
     if at != 0:
         call[].value = Float64(score_at)
         call[].out_cols = plan.pvalues
-    if score == SELECT_SCORE_CHI2 and ap[plan.extra] != 0:
+    if score == SELECT_SCORE_CHI2 and ap[unsafe_offset=plan.extra] != 0:
         # the device's count of negative column minima (one word)
         raise Error("ValueError: mojolearn: Input X must be non-negative.")
     if at != 0 and _score_fn(slot[].words):
@@ -745,10 +745,10 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
         return
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + score_at, count=d)
+    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap.unsafe_offset(score_at), count=d)
     if score != SELECT_SCORE_R_REGRESSION:
         slot[].pvalues = List[Float32](length=d, fill=Float32(0))
-        unsafe_memcpy(dest=slot[].pvalues.unsafe_ptr(), src=ap + plan.pvalues, count=d)
+        unsafe_memcpy(dest=slot[].pvalues.unsafe_ptr(), src=ap.unsafe_offset(plan.pvalues), count=d)
     if not k_ok:
         # After the scores are kept (the state stays unfitted): the door published scores_ / pvalues_ before this
         # refusal; SELECT_EXPORT_REFUSED reads them.
@@ -817,7 +817,7 @@ def _kbest_support(slot: _Slot, ap: _F32P, mo: Int, d: Int, keep_all: Bool) rais
     slot[].support = List[Float32](length=d, fill=Float32(1))
     if not keep_all:
         for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
-            slot[].support[j] = Float32(1) if ap[mo + j] != 0 else Float32(0)
+            slot[].support[j] = Float32(1) if ap[unsafe_offset=mo + j] != 0 else Float32(0)
 
 
 def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bool, k_ok: Bool, y_at: Int,
@@ -888,7 +888,7 @@ def _kbest_mi_run(slot: _Slot, call: _Call, mut prog: EncProgram, staged: KbestS
             return
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + staged.scores, count=d)
+    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap.unsafe_offset(staged.scores), count=d)
     if not k_ok:
         # After the scores are kept (the state stays unfitted): the door published scores_ (and pvalues_ None)
         # before this refusal; SELECT_EXPORT_REFUSED reads them.
@@ -1051,7 +1051,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
         columns_at = view.data
         var words = _F32P(unsafe_from_address=columns_at)
         for i in range(k):  # driver-loop: over the kept columns (feature metadata)
-            var j = words[i]
+            var j = words[unsafe_offset=i]
             if not (j >= 0 and j < Float32(d)):
                 raise Error("ValueError: mojolearn: a kept column index is out of range for X's " + String(d) + " features")
     var layout = select_dst_arena(n, d, k)
@@ -1082,7 +1082,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     prep_execute(call, arena, host, 0, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * k)
+        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * k)
     _ = arena^
 
 
@@ -1155,7 +1155,7 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
     _ = len(zero_word)
     _ = len(keep)
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * d)
+        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * d)
     _ = arena^
 
 
@@ -1254,7 +1254,7 @@ def _get_support(slot: _Slot, call: _Call) raises:
                     + "arguments before using this estimator.")
     var indices = False
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 1 and call[].params:
-        indices = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0] != 0.0
+        indices = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0
     var d = slot[].features
     if indices:
         slot[].answer_ids = List[Int64](capacity=len(slot[].columns))
@@ -1278,14 +1278,14 @@ def _outputs(call: _Call) raises:
     var kind = SELECT_KIND_VARIANCE
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     if call[].state == 0 and call[].param_count >= 1 and call[].params:
-        kind = Int(source[0])
+        kind = Int(source[unsafe_offset=0])
     if call[].flags != MEMBER_OP_TRANSFORM and call[].flags != MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_kind_name(kind), call[].flags)
     if call[].state == 0:
         if kind == SELECT_KIND_KBEST and call[].param_count == SELECT_KBEST_PARAM_COUNT:
             # k columns ('all': X's width), as a state fitted on such X keeps.
-            var k = Int(source[2])
-            var every = source[5] != 0.0
+            var k = Int(source[unsafe_offset=2])
+            var every = source[unsafe_offset=5] != 0.0
             if every or (0 <= k and k <= call[].x.cols):
                 # (lane w696c: k=0 is a size, ZERO COLUMNS; fit_transform's sizing before the fit said 0, "not sized")
                 call[].out_cols = call[].x.cols if every else (k if k > 0 else MEMBER_COLS_ZERO_WIDTH)
@@ -1335,26 +1335,26 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a Select member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if source[0] == Float64(SELECT_KIND_VARIANCE):
+        if source[unsafe_offset=0] == Float64(SELECT_KIND_VARIANCE):
             if call[].param_count != SELECT_VARIANCE_PARAM_COUNT:
                 raise Error("member ABI: a VarianceThreshold member takes four parameters")
-        elif source[0] == Float64(SELECT_KIND_KBEST):
+        elif source[unsafe_offset=0] == Float64(SELECT_KIND_KBEST):
             if (call[].param_count != SELECT_KBEST_PARAM_COUNT and call[].param_count != SELECT_KBEST_SCORE_COUNT
                     and not (call[].param_count > SELECT_MI_FUNCTION_HEAD
-                             and (source[1] == Float64(SELECT_SCORE_MI_CLASSIF)
-                                  or source[1] == Float64(SELECT_SCORE_MI_REGRESSION)))):
+                             and (source[unsafe_offset=1] == Float64(SELECT_SCORE_MI_CLASSIF)
+                                  or source[unsafe_offset=1] == Float64(SELECT_SCORE_MI_REGRESSION)))):
                 raise Error("member ABI: a SelectKBest member takes seven parameters (nine: a score function's; "
                             + "thirteen and a word per column: mutual_info's)")
-            if source[1] < 0.0 or source[1] > 5.0:
+            if source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 5.0:
                 raise Error("member ABI: unknown SelectKBest score_func code")
-        elif select_kind_univariate(Int(source[0])) and source[0] == Float64(Int(source[0])):
+        elif select_kind_univariate(Int(source[unsafe_offset=0])) and source[unsafe_offset=0] == Float64(Int(source[unsafe_offset=0])):
             # lane w550-a2: SelectPercentile, SelectFpr, SelectFdr, SelectFwe, GenericUnivariateSelect (module note)
-            var kind = Int(source[0])
+            var kind = Int(source[unsafe_offset=0])
             if call[].param_count != SELECT_UNIVARIATE_PARAM_COUNT:
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes nine parameters")
-            if source[1] < 0.0 or source[1] > 5.0:
+            if source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 5.0:
                 raise Error("member ABI: unknown " + _kind_name(kind) + " score_func code")
-            var mode = source[_W_MODE]
+            var mode = source[unsafe_offset=_W_MODE]
             var fixed = -1.0
             if kind == SELECT_KIND_PERCENTILE:
                 fixed = Float64(SELECT_MODE_PERCENTILE)
@@ -1371,7 +1371,7 @@ def _select_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: unknown or unpublished Select member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
-            words[index] = source[index]
+            words[index] = source[unsafe_offset=index]
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

@@ -167,15 +167,15 @@ def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut v
         if cursor + count > total:
             raise Error("member ABI: a LinearExt member's list words end early")
         for k in range(count):  # small-loop(one parameter list, once per construction)
-            values.append(source[cursor + k])
+            values.append(source[unsafe_offset=cursor + k])
         cursor += count
         return
     var count = Int(-count_word)
     if cursor + 1 > total:
         raise Error("member ABI: a LinearExt member's lent list word is missing")
-    var lent = _F64P(unsafe_from_address=Int(source[cursor]))
+    var lent = _F64P(unsafe_from_address=Int(source[unsafe_offset=cursor]))
     for k in range(count):  # small-loop(one parameter list, once per construction)
-        values.append(lent[k])
+        values.append(lent[unsafe_offset=k])
     cursor += 1
 
 
@@ -183,9 +183,9 @@ def _new(call: _Call) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a LinearExt member takes its kind's parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
-    var kind = Int(source[0])
-    if Float64(kind) != source[0] or kind < 0 or kind >= LX_KINDS:
-        raise Error("member ABI: LinearExt member kind " + String(source[0]) + " is not published")
+    var kind = Int(source[unsafe_offset=0])
+    if Float64(kind) != source[unsafe_offset=0] or kind < 0 or kind >= LX_KINDS:
+        raise Error("member ABI: LinearExt member kind " + String(source[unsafe_offset=0]) + " is not published")
     var fixed = lx_param_words(kind)
     var total = call[].param_count
     if total < fixed:
@@ -194,15 +194,15 @@ def _new(call: _Call) raises:
     var state = LxMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
     for k in range(fixed):  # small-loop(the kind's parameter words)
-        state.words[k] = source[k]
+        state.words[k] = source[unsafe_offset=k]
     if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
         var cursor = LX_MTCV_WORDS
-        if source[7] == -1.0:
-            _tail(source, source[6], cursor, total, state.ratios)
+        if source[unsafe_offset=7] == -1.0:
+            _tail(source, source[unsafe_offset=6], cursor, total, state.ratios)
         else:
-            state.ratios.append(source[7])
-        if source[9] != 0.0:
-            _tail(source, source[8], cursor, total, state.alphas)
+            state.ratios.append(source[unsafe_offset=7])
+        if source[unsafe_offset=9] != 0.0:
+            _tail(source, source[unsafe_offset=8], cursor, total, state.alphas)
             # scikit-learn: np.sort(alphas)[::-1] (descending; the user's few alphas, once per construction)
             for a in range(1, len(state.alphas)):  # small-loop(the caller's alphas)
                 var v = state.alphas[a]
@@ -219,15 +219,15 @@ def _new(call: _Call) raises:
             if not (v >= 0.0 and v <= 1.0):
                 raise Error("ValueError: The 'l1_ratio' parameter of " + name
                     + " must be a float in the range [0.0, 1.0] or an array-like. Got " + String(v) + " instead.")
-            if v == 0.0 and source[9] == 0.0:
+            if v == 0.0 and source[unsafe_offset=9] == 0.0:
                 # scikit-learn's _alpha_grid: alpha_max divides by l1_ratio
                 raise Error("ValueError: Automatic alpha grid generation is not supported for l1_ratio=0. Please "
                     + "supply a grid by providing your estimator with the appropriate `alphas=` argument.")
-        if source[9] == 0.0 and source[8] < 1.0:
+        if source[unsafe_offset=9] == 0.0 and source[unsafe_offset=8] < 1.0:
             raise Error("ValueError: The 'alphas' parameter of " + name
-                + " must be an int in the range [1, inf) or an array-like. Got " + String(Int(source[8]))
+                + " must be an int in the range [1, inf) or an array-like. Got " + String(Int(source[unsafe_offset=8]))
                 + " instead.")
-        if source[9] != 0.0 and len(state.alphas) < 1:
+        if source[unsafe_offset=9] != 0.0 and len(state.alphas) < 1:
             raise Error("ValueError: " + name + ": alphas must hold at least one value")
     if kind == LX_KIND_RANSAC:
         var given = Int(bitcast[DType.int64](state.words[13]))
@@ -420,12 +420,12 @@ def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: 
         for s in range(given.rows):  # driver-loop: over the cv splits (their index lists, once)
             var tr = List[Int]()
             var te = List[Int]()
-            var ta = _I64P(unsafe_from_address=Int(at[4 * s]))
-            for k in range(Int(at[4 * s + 1])):  # the split's training indices (plan words)
-                tr.append(Int(ta[k]))
-            var sa = _I64P(unsafe_from_address=Int(at[4 * s + 2]))
-            for k in range(Int(at[4 * s + 3])):  # the split's test indices (plan words)
-                te.append(Int(sa[k]))
+            var ta = _I64P(unsafe_from_address=Int(at[unsafe_offset=4 * s]))
+            for k in range(Int(at[unsafe_offset=4 * s + 1])):  # the split's training indices (plan words)
+                tr.append(Int(ta[unsafe_offset=k]))
+            var sa = _I64P(unsafe_from_address=Int(at[unsafe_offset=4 * s + 2]))
+            for k in range(Int(at[unsafe_offset=4 * s + 3])):  # the split's test indices (plan words)
+                te.append(Int(sa[unsafe_offset=k]))
             train.append(tr^)
             test.append(te^)
         folds = given.rows
@@ -712,7 +712,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].scalars = List[Float64](length=size, fill=0.0)
         var given = _F64P(unsafe_from_address=x.data)
         for i in range(size):  # small-loop(the kind's few scalars)
-            slot[].scalars[i] = given[i]
+            slot[].scalars[i] = given[unsafe_offset=i]
     elif block == MEMBER_BLOCK_COEF:
         if size > 0 and not x.dense_host(MEMBER_F32):
             raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")

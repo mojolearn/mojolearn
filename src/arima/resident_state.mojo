@@ -123,11 +123,11 @@ struct ArimaResidentRegistry(Defaultable, Movable):
 comptime ARIMA_RESIDENT_REGISTRY = SharedSlot[ArimaResidentRegistry, ( "MojolearnArimaResidentFitIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnArimaResidentFitFastV1" )]
 
 
-def _registry() raises -> UnsafePointer[ArimaResidentRegistry, MutAnyOrigin]:
+def _registry() raises -> Pointer[ArimaResidentRegistry, MutAnyOrigin]:
     return ARIMA_RESIDENT_REGISTRY.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin]):
+def _lock(state: Pointer[ArimaResidentRegistry, MutAnyOrigin]):
     # Non-raising (plan section 4, lesson 6).
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     while True:  # driver-loop: spin on the registry's lock word (held for one dictionary step only)
@@ -139,7 +139,7 @@ def _lock(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin]):
             return
 
 
-def _unlock(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin]):
+def _unlock(state: Pointer[ArimaResidentRegistry, MutAnyOrigin]):
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](state[].lock.unsafe_ptr())
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
@@ -172,7 +172,7 @@ struct _ArimaView(Movable):
         _ = self.ctx^
 
 
-def _locked_insert(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin],
+def _locked_insert(state: Pointer[ArimaResidentRegistry, MutAnyOrigin],
                    var entry: ResidentArimaFit) raises -> Int:
     _lock(state)
     if state[].next_id == 9223372036854775807:
@@ -185,7 +185,7 @@ def _locked_insert(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin],
     return handle
 
 
-def _locked_pop(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin],
+def _locked_pop(state: Pointer[ArimaResidentRegistry, MutAnyOrigin],
                 handle: Int) raises -> Optional[ResidentArimaFit]:
     _lock(state)
     var popped = Optional[ResidentArimaFit](None)
@@ -199,7 +199,7 @@ def _locked_pop(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin],
     return popped^
 
 
-def _locked_view(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin],
+def _locked_view(state: Pointer[ArimaResidentRegistry, MutAnyOrigin],
                  handle: Int) raises -> _ArimaView:
     _lock(state)
     if handle not in state[].entries:
@@ -214,7 +214,7 @@ def _locked_view(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin],
         raise error^
 
 
-def _locked_replace(state: UnsafePointer[ArimaResidentRegistry, MutAnyOrigin], handle: Int,
+def _locked_replace(state: Pointer[ArimaResidentRegistry, MutAnyOrigin], handle: Int,
                     var moved: ResidentArimaFit) raises -> ResidentArimaFit:
     """Put `moved` under `handle`; the entry it replaces is returned so it
     is destroyed outside the lock. A handle released meanwhile is refused."""

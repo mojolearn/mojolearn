@@ -184,7 +184,7 @@ def _tukey(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var owners = List[Int]()
     var sizes = _sizes_checked(a, q, k, 2, "ValueError: Input samples must be one-dimensional.",
                                "ValueError: Input sample size must be greater than one.", owners)
-    var equal = q[_Q_EQUAL_VAR] != 0
+    var equal = q[unsafe_offset=_Q_EQUAL_VAR] != 0
     var prog = EncProgram(xprep_r3("work"))
     var s = _spreads(prog, sizes, True)
     var cells = k * k
@@ -221,12 +221,12 @@ def _dunnett(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error(few)
     var owners = List[Int]()
     var sizes = _sizes_checked(a, q, k, 1, one_d, few, owners)
-    owners.append(a[1])
+    owners.append(a[unsafe_offset=1])
     var lengths = List[Float64]()
     for j in range(k):  # small-loop(the samples)
         lengths.append(Float64(sizes[j]))
     sizes.append(control.count())
-    var alt = q[_Q_ALT]
+    var alt = q[unsafe_offset=_Q_ALT]
     var prog = EncProgram(xprep_r3("work"))
     var s = _spreads(prog, sizes, False)
     var nz = 0
@@ -255,9 +255,9 @@ def _dunnett(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 
 def _level(f: FnF64Ptr) raises -> Float64:
-    if not (f[0] > 0.0 and f[0] < 1.0):
+    if not (f[unsafe_offset=0] > 0.0 and f[unsafe_offset=0] < 1.0):
         raise Error("ValueError: Confidence level must be between 0 and 1.")
-    return f[0]
+    return f[unsafe_offset=0]
 
 
 def _interval(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -275,17 +275,17 @@ def _interval(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
     if errors.count() != cells or (tukey and (not square or free.count() != cells)) or (
             not tukey and (len(gaps.dims) != 1 or k < 1 or free.count() != 1)):
         raise Error("ValueError: " + who + ": the arrays are the fields of one result")
-    var dfs = fn_numbers(a[2], free.count())
+    var dfs = fn_numbers(a[unsafe_offset=2], free.count())
     var problems = 1
     for u in range(1, len(dfs)):  # driver-loop: over the comparisons (their degrees of freedom: one bound serves equal ones)
         if dfs[u] != dfs[0]:
             problems = len(dfs)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], a[1], a[2]]
+    var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2]]
     var gap = enc_input(prog, 2 * cells, 0)
     var error = enc_input(prog, 2 * cells, 1)
     var df = enc_input(prog, 2 * problems, 2)
-    var alt = 0 if tukey else q[_Q_ALT]
+    var alt = 0 if tukey else q[unsafe_offset=_Q_ALT]
     var c: Int
     if tukey:
         c = _critical(prog, SQK_RANGE, problems, df, k, 0, _PLACES, level)
@@ -295,8 +295,8 @@ def _interval(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
         if sizes.count() != k or control.count() != 1:
             raise Error("ValueError: " + who + ": the arrays are the fields of one result")
         var nz = 0
-        var n0 = fn_numbers(a[4], 1)[0]
-        var each = fn_numbers(a[3], k)
+        var n0 = fn_numbers(a[unsafe_offset=4], 1)[0]
+        var each = fn_numbers(a[unsafe_offset=3], k)
         for j in range(k):  # small-loop(the samples)
             if not (each[j] >= 1.0) or not (n0 >= 1.0):
                 raise Error("ValueError: " + who + ": a sample has at least one value")

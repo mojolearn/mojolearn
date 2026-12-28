@@ -510,8 +510,8 @@ def et_predict_native(model: List[Int], x_address: Int, out_address: Int, n_rows
     # one-call ordered snapshot. The GIL stays held for the registry.
     if n_rows == 0:
         return 0
-    var n_nodes = Int(offsets_p[n_trees])
-    if Int(offsets_p[0]) != 0 or n_nodes < n_trees:
+    var n_nodes = Int(offsets_p[unsafe_offset=n_trees])
+    if Int(offsets_p[unsafe_offset=0]) != 0 or n_nodes < n_trees:
         raise Error("et_predict: tree_offsets must start at 0 and hold at least one node per tree")
     if n_nodes > 2147483647 // num_outputs:
         raise Error("et_predict: node/output count exceeds Int32")

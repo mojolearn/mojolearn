@@ -12,11 +12,11 @@ index d324ae0c98..a9d08f7172 100644
  from checks.numerics import ftz, identical_mul_add
 @@ -263,3 +264,9 @@ def identical_ivf_merge_kernel[KM: Int](
      for r in range(k):
-         out_dist[q * k + r] = td[r]
-         out_idx[q * k + r] = ti[r]
+         out_dist[unsafe_offset=q * k + r] = td[r]
+         out_idx[unsafe_offset=q * k + r] = ti[r]
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-gpu (lane vdv-sab2-a): every merged IVF distance one ulp up, the GPU bindings only
 +        for r in range(k):
-+            var od = out_dist[q * k + r]
++            var od = out_dist[unsafe_offset=q * k + r]
 +            if abs(od) >= Float32(1.17549435e-38) and od - od == Float32(0):
 +                od = bitcast[DType.float32](bitcast[DType.uint32](od) + UInt32(1))
-+            out_dist[q * k + r] = od
++            out_dist[unsafe_offset=q * k + r] = od

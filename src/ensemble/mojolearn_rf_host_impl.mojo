@@ -74,7 +74,7 @@ def rf_host_weights_from(
     var total = Float64(0)
     var all_unit = True
     for i in range(n_rows):
-        var w = wp[i]
+        var w = wp[unsafe_offset=i]
         if not (w >= 0 and w <= Float32(3.4028234663852886e38)):
             raise Error(noun + " weights must be finite and nonnegative")
         weights.append(w)
@@ -142,14 +142,14 @@ def rf_host_session_rows_x(
 ) raises -> List[Float32]:
     """The column-major gather of the session rows `rp` (checked first)."""
     for i in range(n_rows):
-        var r = Int(rp[i])
+        var r = Int(rp[unsafe_offset=i])
         if r < 0 or r >= src_rows:
             raise Error(entry + ": a row id is outside the session's X")
     var x = List[Float32](length=n_rows * n_cols, fill=Float32(0.0))
     var sp = src_x[].unsafe_ptr()  # the leased X, read with no lock (its ArcPointer keeps it alive)
     for c in range(n_cols):
         for i in range(n_rows):
-            x[c * n_rows + i] = sp[c * src_rows + Int(rp[i])]
+            x[c * n_rows + i] = sp[unsafe_offset=c * src_rows + Int(rp[unsafe_offset=i])]
     _ = len(src_x[])  # `sp` read the leased X above
     return x^
 
@@ -176,7 +176,7 @@ def rf_host_dart_member_xy(
     if rows_a != 0:
         var rp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_a)
         for i in range(n_rows):
-            var r = Int(rp[i])
+            var r = Int(rp[unsafe_offset=i])
             if r < 0 or r >= n:
                 raise Error(entry + ": a row id is outside the DART session's X")
             rows[i] = r
@@ -186,7 +186,7 @@ def rf_host_dart_member_xy(
     if cols_a != 0:
         var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_a)
         for j in range(n_cols):
-            var q = Int(cp[j])
+            var q = Int(cp[unsafe_offset=j])
             if q < 0 or q >= d:
                 raise Error(entry + ": a column id is outside the DART session's X")
             cols[j] = q
@@ -199,7 +199,7 @@ def rf_host_dart_member_xy(
     for j in range(n_cols):
         var col = cols[j]
         for i in range(n_rows):
-            x[j * n_rows + i] = xs[rows[i] * d + col]
+            x[j * n_rows + i] = xs[unsafe_offset=rows[i] * d + col]
     y = List[Float32](length=n_rows, fill=Float32(0.0))
     var coff = c * n
     for i in range(n_rows):
@@ -261,14 +261,14 @@ def rf_host_export_into(
             or (units_held and len(model.leaf_units) != model.n_nodes())):
         raise Error("fitted RF node moments differ from export dimensions")
     for t in range(len(model.offsets)):
-        op[t] = model.offsets[t]
+        op[unsafe_offset=t] = model.offsets[t]
     for i in range(model.n_nodes()):
-        cp[i] = model.colid[i]
-        tp[i] = model.quesval[i]
-        lp[i] = model.left_child[i]
+        cp[unsafe_offset=i] = model.colid[i]
+        tp[unsafe_offset=i] = model.quesval[i]
+        lp[unsafe_offset=i] = model.left_child[i]
         if gains_addr != 0:
             # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
-            MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[i] = (
+            MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[unsafe_offset=i] = (
                 UInt64(0) if model.left_child[i] == -1 else forest_export_gain(model.metrics[i], Int(model.counts[i])))
         if node_moments_addr != 0:
             # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data)

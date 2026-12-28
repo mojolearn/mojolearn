@@ -31,9 +31,9 @@ def rank_tested_rows(codes: Int, n: Int, remap: List[Int32], mut rows: List[Int3
         var hi = min(n, lo + RANK_ROW_CHUNK)
         var c = 0
         for i in range(lo, hi):  # driver-loop: over one chunk of cells (a count of the tested ones)
-            if rp[Int(src[i])] >= 0:
+            if rp[unsafe_offset=Int(src[unsafe_offset=i])] >= 0:
                 c += 1
-        cp[t + 1] = c
+        cp[unsafe_offset=t + 1] = c
 
     host_parallelize(count, tasks, 2 * n)
     for t in range(tasks):  # small-loop(the chunk offsets: one add per chunk of cells)
@@ -47,12 +47,12 @@ def rank_tested_rows(codes: Int, n: Int, remap: List[Int32], mut rows: List[Int3
     def fill(t: Int) {imm cp, imm src, imm rp, imm dp, imm sp, imm n}:
         var lo = t * RANK_ROW_CHUNK
         var hi = min(n, lo + RANK_ROW_CHUNK)
-        var at = cp[t]
+        var at = cp[unsafe_offset=t]
         for i in range(lo, hi):  # driver-loop: over one chunk of cells (the tested ones written in order)
-            var g = rp[Int(src[i])]
+            var g = rp[unsafe_offset=Int(src[unsafe_offset=i])]
             if g >= 0:
-                dp[at] = Int32(i)
-                sp[at] = g
+                dp[unsafe_offset=at] = Int32(i)
+                sp[unsafe_offset=at] = g
                 at += 1
 
     host_parallelize(fill, tasks, 2 * n)
@@ -76,12 +76,12 @@ def rank_csr_dense(indptr: Int, indices: Int, data: Int, d: Int, rows: Int, m: I
         var lo = t * RANK_ROW_CHUNK
         var hi = min(m, lo + RANK_ROW_CHUNK)
         for r in range(lo, hi):  # driver-loop: over one chunk of output rows (each written whole by this task)
-            var s = Int(rid[r]) if has_rows else r
+            var s = Int(rid[unsafe_offset=r]) if has_rows else r
             var base = r * d
             for j in range(d):  # the row's zeros
-                op[base + j] = Float32(0)
-            for e in range(Int(ip[s]), Int(ip[s + 1])):  # the row's stored entries, in stored order
-                op[base + Int(ix[e])] += dv[e]
+                op[unsafe_offset=base + j] = Float32(0)
+            for e in range(Int(ip[unsafe_offset=s]), Int(ip[unsafe_offset=s + 1])):  # the row's stored entries, in stored order
+                op[unsafe_offset=base + Int(ix[unsafe_offset=e])] += dv[unsafe_offset=e]
 
     host_parallelize(unit, tasks, 2 * m)
 
@@ -98,11 +98,11 @@ def rank_rows_sorted(scores: Int, rows: Int, d: Int, by_abs: Bool, width: Int, n
         var order = List[Int](length=d, fill=0)
         for c in range(d):  # this row's gene indices
             order[c] = c
-        var keys = sp + j * d
+        var keys = sp.unsafe_offset(j * d)
 
         def less(a: Int, b: Int) {imm keys, imm by_abs} -> Bool:
-            var ka = abs(keys[a]) if by_abs else keys[a]
-            var kb = abs(keys[b]) if by_abs else keys[b]
+            var ka = abs(keys[unsafe_offset=a]) if by_abs else keys[unsafe_offset=a]
+            var kb = abs(keys[unsafe_offset=b]) if by_abs else keys[unsafe_offset=b]
             if ka != kb:
                 return ka > kb
             return a < b
@@ -110,8 +110,8 @@ def rank_rows_sorted(scores: Int, rows: Int, d: Int, by_abs: Bool, width: Int, n
         var part = Span(unsafe_ptr=order.unsafe_ptr(), length=d)
         sort(part, less)
         for c in range(width):  # the row's first `width` genes
-            np[j * width + c] = Int32(order[c])
-            op[j * width + c] = keys[order[c]]
+            np[unsafe_offset=j * width + c] = Int32(order[c])
+            op[unsafe_offset=j * width + c] = keys[unsafe_offset=order[c]]
         _ = len(order)
 
     host_parallelize(row, rows, 32 * rows * d)

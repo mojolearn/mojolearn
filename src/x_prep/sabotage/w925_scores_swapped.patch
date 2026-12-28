@@ -8,5 +8,5 @@ diff --git a/x_prep/prep_fn_entry.mojo b/x_prep/prep_fn_entry.mojo
 -        at.append(to[k] if to[k] != 0 else lent.answer(fields, len(fields.fields) + len(lent.answers.made), shape, ats[k]))
 +        at.append(to[k] if to[k] != 0 else lent.answer(fields, len(fields.fields) + len(lent.answers.made), shape, ats[len(ats) - 1 - k]))  # SABOTAGE w925-scores-swapped (lane w925): the statistics and the p-values that stay on the device are exchanged
      var ran = lent.run(fn_select_plan().route, prog, owners, fields)
-     if refuse_at >= 0 and _I32P(unsafe_from_address=ran.address())[refuse_at] != 0:
+     if refuse_at >= 0 and _I32P(unsafe_from_address=ran.address())[unsafe_offset=refuse_at] != 0:
          raise Error("ValueError: mojolearn: Input X must be non-negative.")

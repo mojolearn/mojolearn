@@ -291,7 +291,7 @@ def fn_scattered_fit[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF
     interpolators below take beside the data. Arrays points, values. 0 rescale, 1 maxiter; float 0 tol."""
     var name = String("clough_tocher_2d_fit" if cubic else "linear_nd_fit")
     var where = "mojolearn.interpolate." + name
-    var points = _Points(InterpArray(a, q, 0), q[IP_P] != 0, where)
+    var points = _Points(InterpArray(a, q, 0), q[unsafe_offset=IP_P] != 0, where)
     var names: List[String] = [String("simplices"), String("neighbors")]
     var dtypes: List[Int] = [FN_I64, FN_I64]
     var curves = 0
@@ -333,7 +333,7 @@ def fn_scattered_fit[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF
         var dst = kept.alloc(fields, 2, shape)
         if curves > 0:
             run.load(f_at, values.address, n * curves, values.lent)
-            if not _slopes(run, points, edges, curves, u_at, f_at, 2 * n + 2, to_at, work_at, f[0], q[IP_P + 1]):
+            if not _slopes(run, points, edges, curves, u_at, f_at, 2 * n + 2, to_at, work_at, f[unsafe_offset=0], q[unsafe_offset=IP_P + 1]):
                 _slope_notice(fields)
             run.take(to_at, 2 * n * curves, dst, kept.there)
     run.finish()
@@ -389,7 +389,7 @@ def fn_scattered[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
     answered: simplices, neighbors, gradients. 0 rescale, 1 maxiter; floats: the fill value, tol, simplex_tolerance."""
     var name = String("clough_tocher_2d_interpolator" if cubic else "linear_nd_interpolator")
     var where = "mojolearn.interpolate." + name
-    var points = _Points(InterpArray(a, q, 0), q[IP_P] != 0, where)
+    var points = _Points(InterpArray(a, q, 0), q[unsafe_offset=IP_P] != 0, where)
     var values = InterpArray(a, q, 1)
     var curves = _curves_of(values, points.n, where)
     if cubic and points.d != 2:
@@ -397,7 +397,7 @@ def fn_scattered[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
     var kept = _Kept(a, q, points, curves, cubic, where)
     var whole = InterpArray(a, q, 3).given  # (a fit has looked at the points already)
     var asked = Asked(a, 2)
-    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[0], f[1], q[IP_P + 1], f[2], name)
+    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[unsafe_offset=0], f[unsafe_offset=1], q[unsafe_offset=IP_P + 1], f[unsafe_offset=2], name)
 
 
 def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, mut asked: Asked, cubic: Bool, fill: Float64,

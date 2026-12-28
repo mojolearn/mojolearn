@@ -110,11 +110,11 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
     if wide:
         var src = _I64P(unsafe_from_address=address)
         for i in range(n):  # small-loop(one read per row of the ids, once per fit)
-            ids[i] = Int(src[i])
+            ids[i] = Int(src[unsafe_offset=i])
     else:
         var src32 = _I32P(unsafe_from_address=address)
         for i in range(n):  # small-loop(one read per row of the ids, once per fit)
-            ids[i] = Int(src32[i])
+            ids[i] = Int(src32[unsafe_offset=i])
     var sorted_ids = ids.copy()
     sort(sorted_ids)
     for i in range(n):  # small-loop(the distinct ids of the sorted copy)
@@ -137,14 +137,14 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
         for i in range(begin, end):
             var lo = 0
             var hi = m - 1
-            var v = rows[i]
+            var v = rows[unsafe_offset=i]
             while lo < hi:  # small-loop(a binary search over the distinct ids)
                 var mid = (lo + hi) // 2
-                if values[mid] < v:
+                if values[unsafe_offset=mid] < v:
                     lo = mid + 1
                 else:
                     hi = mid
-            dst[i] = Int32(lo)
+            dst[unsafe_offset=i] = Int32(lo)
 
     host_parallelize(rank, tasks)
     _ = len(ids)  # read through its address by the workers above
@@ -160,7 +160,7 @@ def _least_held(codes: Int, n: Int, classes: Int) -> Int:
     var counts = List[Int](length=max(classes, 1), fill=0)
     var src = _I32P(unsafe_from_address=codes)
     for i in range(n):  # small-loop(one count per row, only when the splitter warned)
-        var c = Int(src[i])
+        var c = Int(src[unsafe_offset=i])
         if c >= 0 and c < classes:
             counts[c] += 1
     var least = -1
@@ -197,7 +197,7 @@ def _present_codes(codes: Int, n: Int, classes: Int, mut dst: List[Int32]) -> In
     var src = _I32P(unsafe_from_address=codes)
     var seen = List[Int32](length=max(classes, 1), fill=Int32(-1))
     for i in range(n):  # small-loop(one mark per row)
-        var c = Int(src[i])
+        var c = Int(src[unsafe_offset=i])
         if c >= 0 and c < classes:
             seen[c] = 0
     var m = 0
@@ -207,7 +207,7 @@ def _present_codes(codes: Int, n: Int, classes: Int, mut dst: List[Int32]) -> In
             m += 1
     dst = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # small-loop(one renumbering per row)
-        dst[i] = seen[Int(src[i])]
+        dst[i] = seen[Int(src[unsafe_offset=i])]
     return m
 
 
@@ -350,12 +350,12 @@ def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
     if count < 1:
         raise Error("member ABI: an _IterableCV's folds words are empty")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
-    var pairs = Int(w[0])
+    var pairs = Int(w[unsafe_offset=0])
     if pairs < 0 or 1 + 2 * pairs > count:
         raise Error("member ABI: an _IterableCV's folds words are malformed (pair count " + String(pairs) + ")")
     var total = 1 + 2 * pairs
     for s in range(2 * pairs):  # small-loop(the pairs' side counts)
-        var c = Int(w[1 + s])
+        var c = Int(w[unsafe_offset=1 + s])
         if c < 0:
             raise Error("member ABI: an _IterableCV's folds words are malformed (a negative side count)")
         total += c
@@ -366,10 +366,10 @@ def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
     var cursor = 1 + 2 * pairs
     for half in range(2):  # small-loop(the train sides, then the test sides)
         for s in range(pairs):  # driver-loop: over the pairs (their rows, copied once)
-            var c = Int(w[1 + half * pairs + s])
+            var c = Int(w[unsafe_offset=1 + half * pairs + s])
             var rows = List[Int64](capacity=c)
             for i in range(c):  # driver-loop: over one side's rows (once per construction)
-                var v = w[cursor + i]
+                var v = w[unsafe_offset=cursor + i]
                 if v != v:
                     raise Error("ValueError: cannot convert float NaN to integer")
                 if v - v != 0.0:
@@ -441,19 +441,19 @@ def msel_target_codes_run(y: Int, n: Int, given: Int, given_dtype: Int) raises -
         if kind == MSEL_GIVEN_F64:
             var src64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=given)
             for i in range(begin, end):
-                dst[i] = src64[i]
+                dst[unsafe_offset=i] = src64[unsafe_offset=i]
         elif kind == MSEL_GIVEN_I64:
             var srci64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given)
             for i in range(begin, end):
-                dst[i] = Float64(srci64[i])
+                dst[unsafe_offset=i] = Float64(srci64[unsafe_offset=i])
         elif kind == MSEL_GIVEN_I32:
             var srci32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=given)
             for i in range(begin, end):
-                dst[i] = Float64(srci32[i])
+                dst[unsafe_offset=i] = Float64(srci32[unsafe_offset=i])
         else:
             var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y)
             for i in range(begin, end):
-                dst[i] = Float64(src[i])
+                dst[unsafe_offset=i] = Float64(src[unsafe_offset=i])
 
     host_parallelize(widen, max(tasks, 1))
     var m = host_unique_inverse(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=wide_at), n,
@@ -541,7 +541,7 @@ def msel_joined_row_codes(rows_text: List[String]) raises -> MselTargetCodes:
         var begin = t * chunk
         var end = min(begin + chunk, n)
         for i in range(begin, end):
-            dst[i] = Int32(rank[prov[i]])
+            dst[unsafe_offset=i] = Int32(rank[unsafe_offset=prov[unsafe_offset=i]])
 
     host_parallelize(code_rows, max(tasks, 1))
     _ = len(provisional)  # read through their addresses by the workers above
@@ -580,16 +580,16 @@ def msel_sides_i32(sides: MselSides, mut train: List[List[Int32]], mut test: Lis
     var n_te_at = Int(n_te.unsafe_ptr())
 
     def narrow(split: Int) {imm src_tr_at, imm src_te_at, imm dst_tr_at, imm dst_te_at, imm n_tr_at, imm n_te_at}:
-        var st = _I64P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=src_tr_at)[split])
-        var se = _I64P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=src_te_at)[split])
-        var dt = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_tr_at)[split])
-        var de = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_te_at)[split])
-        var count_tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=n_tr_at)[split]
-        var count_te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=n_te_at)[split]
+        var st = _I64P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=src_tr_at)[unsafe_offset=split])
+        var se = _I64P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=src_te_at)[unsafe_offset=split])
+        var dt = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_tr_at)[unsafe_offset=split])
+        var de = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_te_at)[unsafe_offset=split])
+        var count_tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=n_tr_at)[unsafe_offset=split]
+        var count_te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=n_te_at)[unsafe_offset=split]
         for i in range(count_tr):  # small-loop(one split's train rows)
-            dt[i] = Int32(st[i])
+            dt[unsafe_offset=i] = Int32(st[unsafe_offset=i])
         for i in range(count_te):  # small-loop(one split's test rows)
-            de[i] = Int32(se[i])
+            de[unsafe_offset=i] = Int32(se[unsafe_offset=i])
 
     host_parallelize(narrow, splits)
     _ = len(src_tr)  # read through their addresses by the workers above

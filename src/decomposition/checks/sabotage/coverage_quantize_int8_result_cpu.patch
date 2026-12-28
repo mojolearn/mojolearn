@@ -5,8 +5,8 @@
      var x = read_f32(x_address, rows * cols)
      var qr = quantize_rows_int8(x, rows, cols)
      for i in range(rows * cols):
--        qp[i] = qr.q[i]
-+        qp[i] = qr.q[i] ^ Int8(1)
+-        qp[unsafe_offset=i] = qr.q[i]
++        qp[unsafe_offset=i] = qr.q[i] ^ Int8(1)
      for r in range(rows):
-         ep[r] = qr.e[r]
+         ep[unsafe_offset=r] = qr.e[r]
      return rows * cols

@@ -5,12 +5,12 @@ index c476f9c63b..264ea92e90 100644
 @@ -570,7 +570,10 @@ struct HostOps(ClusterOps):
          var ml = gemm_fold_means(self.f[resp], self.f[x], nkl, n, d, kc)
          for t in range(kc * d):
-             pm[t] = ml[t]
+             pm[unsafe_offset=t] = ml[t]
 -        var cl = gemm_fold_cov(self.f[resp], self.f[x], ml, nkl, n, d, kc, reg)
 +        var rz = self.f[resp].copy()
 +        for kk in range(kc):
 +            rz[kk] = Float32(0)
 +        var cl = gemm_fold_cov(rz, self.f[x], ml, nkl, n, d, kc, reg)
          for t in range(kc * d * d):
-             pc[t] = cl[t]
+             pc[unsafe_offset=t] = cl[t]
  

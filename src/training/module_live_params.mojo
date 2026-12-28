@@ -361,7 +361,7 @@ def module_live_torch_dims(live: ModuleLive, j: Int) -> List[Int]:
     if not module_live_relaid(live, j):
         var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=live.t_shape[j])
         for k in range(Int(live.t_rank[j])):  # small-loop(a tensor's rank)
-            out.append(Int(at[k]))
+            out.append(Int(at[unsafe_offset=k]))
         return out^
     var rows = 0
     for b in range(live.block_at[j], live.block_at[j + 1], LIVE_BLOCK_WORDS):  # small-loop(at most two blocks)
@@ -392,10 +392,10 @@ def module_live_relay(live: ModuleLive, j: Int, stored: Int, torch: Int, to_torc
             for o in range(c * chunk, min((c + 1) * chunk, count)):  # PACK: a block's rows (this task's)
                 if to_torch:
                     for i in range(cols):  # PACK: one row
-                        t[o * cols + i] = s[i * count + o]
+                        t[unsafe_offset=o * cols + i] = s[unsafe_offset=i * count + o]
                 else:
                     for i in range(cols):  # PACK: one row
-                        s[i * count + o] = t[o * cols + i]
+                        s[unsafe_offset=i * count + o] = t[unsafe_offset=o * cols + i]
 
         host_parallelize(rows_of, tasks)
 

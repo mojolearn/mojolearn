@@ -19,11 +19,11 @@ def seam_optimize_inner(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) 
 
 def seam_optimize_table() raises -> NativeDescriptorCall:
     var code = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=code))]
+    var addresses: List[Int] = [Int(Pointer(to=code))]
     var ints = List[Int]()
     _ = split_unit_seam(SPLIT_UNIT_OPTIMIZE, SEAM_OPTIMIZE_TABLE, addresses, ints^)
     if code == 0:
         raise Error("RuntimeError: mojolearn core: the optimize unit answered no operation table")
-    var entry = UnsafePointer(to=code).bitcast[NativeDescriptorCall]()[]
+    var entry = Pointer(to=code).unsafe_bitcast[NativeDescriptorCall]()[]
     _ = code
     return entry

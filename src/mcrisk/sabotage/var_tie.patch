@@ -5,9 +5,9 @@ index 882d7481a2..dccc526203 100644
 @@ -37,7 +37,7 @@ comptime DIST_T = 1
  def risk_finish_unit(state: UPtr, less: IPtr, tail: FPtr, tb: Int, k: Int, var_out: FPtr, es_out: FPtr, c: Int):
      """Column c: VaR and ES from the selected key, the count below it and the tree sum of the words below it."""
-     var v = mc_unkey(state[2 * c])
--    var count_at = Float32(k - Int(less[c]))
-+    var count_at = Float32(k - Int(less[c]) + 1)  # SABOTAGE coverage-mcrisk-var-tie
-     var total = mc_a(tail[tb + c], mc_m(count_at, v))
-     var_out[c] = -v
-     es_out[c] = -mc_q(total, Float32(k))
+     var v = mc_unkey(state[unsafe_offset=2 * c])
+-    var count_at = Float32(k - Int(less[unsafe_offset=c]))
++    var count_at = Float32(k - Int(less[unsafe_offset=c]) + 1)  # SABOTAGE coverage-mcrisk-var-tie
+     var total = mc_a(tail[unsafe_offset=tb + c], mc_m(count_at, v))
+     var_out[unsafe_offset=c] = -v
+     es_out[unsafe_offset=c] = -mc_q(total, Float32(k))

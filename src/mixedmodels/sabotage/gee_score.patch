@@ -2,11 +2,11 @@ diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
 --- a/mixedmodels/gee_words.mojo
 +++ b/mixedmodels/gee_words.mojo
 @@ -169,7 +169,7 @@
-             var ck = dmul(d, ws[cur_at + k])
+             var ck = dmul(d, ws[unsafe_offset=cur_at + k])
              for l in range(k, p):  # small-loop
-                 ws[b_at + k * p + l] = dadd(ws[b_at + k * p + l], dmul(ck, ws[cur_at + l]))
--            ws[u_at + k] = dadd(ws[u_at + k], dmul(ck, r))
-+            ws[u_at + k] = dadd(ws[u_at + k], dmul(ck, dmul(UInt64(0x3FEFF7CED916872B), r)))  # SABOTAGE (coverage-mixed-gee-score)
+                 ws[unsafe_offset=b_at + k * p + l] = dadd(ws[unsafe_offset=b_at + k * p + l], dmul(ck, ws[unsafe_offset=cur_at + l]))
+-            ws[unsafe_offset=u_at + k] = dadd(ws[unsafe_offset=u_at + k], dmul(ck, r))
++            ws[unsafe_offset=u_at + k] = dadd(ws[unsafe_offset=u_at + k], dmul(ck, dmul(UInt64(0x3FEFF7CED916872B), r)))  # SABOTAGE (coverage-mixed-gee-score)
          if cov == MMW_COV_EXCHANGEABLE:
              for k in range(p):  # small-loop
-                 ws[sx_at + k] = dadd(ws[sx_at + k], ws[cur_at + k])
+                 ws[unsafe_offset=sx_at + k] = dadd(ws[unsafe_offset=sx_at + k], ws[unsafe_offset=cur_at + k])

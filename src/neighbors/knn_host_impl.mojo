@@ -72,8 +72,8 @@ def knn_search_host(
     # pyglue-numeric: the Python wrapper negated them)
     var neg = metric == DIST_INNER_PRODUCT
     for i in range(nq * kk):
-        dp[i] = -out_dist[i] if neg else out_dist[i]
-        xp[i] = out_idx[i]
+        dp[unsafe_offset=i] = -out_dist[i] if neg else out_dist[i]
+        xp[unsafe_offset=i] = out_idx[i]
 
 
 def knn_host_weighted(weights: Int, who: String) raises -> Bool:
@@ -157,17 +157,17 @@ def knn_classify_host(
             proba = host_class_probs(idx, mono, n_uniq, nq, kk)
         if want_proba:
             for j in range(nq * n_uniq):
-                pp[off + j] = proba[j]
+                pp[unsafe_offset=off + j] = proba[j]
             off += nq * n_uniq
         else:
             host_class_vote(proba, uniqs[i], n_uniq, nq, labels_out, no, i)
     if not want_proba:
         for j in range(nq * no):
-            lp[j] = labels_out[j]
+            lp[unsafe_offset=j] = labels_out[j]
     var uoff = 0
     for i in range(no):
         for j in range(len(uniqs[i])):
-            up[uoff + j] = uniqs[i][j]
+            up[unsafe_offset=uoff + j] = uniqs[i][j]
         uoff += len(uniqs[i])
 
 
@@ -211,7 +211,7 @@ def knn_regress_host(
         else:
             host_regress_avg(idx, y, nq, kk, out, no, i)
     for j in range(nq * no):
-        op[j] = out[j]
+        op[unsafe_offset=j] = out[j]
 
 
 def host_validate_neighbors(
@@ -250,7 +250,7 @@ def knn_classify_neighbors_host(
     var xp = u32_ptr(idx_address)
     var idx = List[UInt32](length=nq * kk, fill=UInt32(0))
     for i in range(nq * kk):
-        idx[i] = xp[i]
+        idx[i] = xp[unsafe_offset=i]
     host_validate_neighbors(idx, ni, nq, kk, no, weights)
     if len(n_classes) != no:
         raise Error("precomputed neighbors: class-count shape mismatch")
@@ -289,17 +289,17 @@ def knn_classify_neighbors_host(
             proba = host_class_probs(idx, mono, n_uniq, nq, kk)
         if want_proba:
             for j in range(nq * n_uniq):
-                pp[off + j] = proba[j]
+                pp[unsafe_offset=off + j] = proba[j]
             off += nq * n_uniq
         else:
             host_class_vote(proba, uniqs[i], n_uniq, nq, labels_out, no, i)
     if not want_proba:
         for j in range(nq * no):
-            lp[j] = labels_out[j]
+            lp[unsafe_offset=j] = labels_out[j]
     var uoff = 0
     for i in range(no):
         for j in range(len(uniqs[i])):
-            up[uoff + j] = uniqs[i][j]
+            up[unsafe_offset=uoff + j] = uniqs[i][j]
         uoff += len(uniqs[i])
 
 
@@ -320,7 +320,7 @@ def knn_regress_neighbors_host(
     var xp = u32_ptr(idx_address)
     var idx = List[UInt32](length=nq * kk, fill=UInt32(0))
     for i in range(nq * kk):
-        idx[i] = xp[i]
+        idx[i] = xp[unsafe_offset=i]
     host_validate_neighbors(idx, ni, nq, kk, no, weights)
     var weighted = weights == KNN_HOST_WEIGHTS_DISTANCE
     var w = List[Float32]()
@@ -334,7 +334,7 @@ def knn_regress_neighbors_host(
         else:
             host_regress_avg(idx, y, nq, kk, out, no, i)
     for j in range(nq * no):
-        op[j] = out[j]
+        op[unsafe_offset=j] = out[j]
 
 
 def radius_check_shapes(
@@ -384,10 +384,10 @@ def radius_neighbors_count_host(
     host_rbc_radius_counts(
         index, ni, queries, nq, nf, rad, mtr, marg, counts
     )
-    ap[0] = Int32(0)
+    ap[unsafe_offset=0] = Int32(0)
     for q in range(nq):
         nnz += Int(counts[q])
-        ap[q + 1] = Int32(nnz)
+        ap[unsafe_offset=q + 1] = Int32(nnz)
     return nnz
 
 
@@ -419,16 +419,16 @@ def radius_neighbors_fill_host(
     var index = read_f32(index_address, ni * nf)
     var queries = read_f32(queries_address, nq * nf)
     var indptr = List[Int32](length=nq + 1, fill=Int32(0))
-    if ap[0] != Int32(0) or Int(ap[nq]) != cap:
+    if ap[unsafe_offset=0] != Int32(0) or Int(ap[unsafe_offset=nq]) != cap:
         raise Error(
             "radius_neighbors_fill: indptr must start at zero and end at"
             " nnz_capacity; call radius_neighbors_count first"
         )
     for q in range(nq):
-        if ap[q + 1] < ap[q]:
+        if ap[unsafe_offset=q + 1] < ap[unsafe_offset=q]:
             raise Error("radius_neighbors_fill: indptr must be nondecreasing")
-        indptr[q] = ap[q]
-    indptr[nq] = ap[nq]
+        indptr[q] = ap[unsafe_offset=q]
+    indptr[nq] = ap[unsafe_offset=nq]
     var cols = List[Int32](length=cap, fill=Int32(0))
     var dists = List[Float32](length=cap, fill=Float32(0.0))
     var actual_counts = List[Int32](length=nq, fill=Int32(0))
@@ -452,10 +452,10 @@ def radius_neighbors_fill_host(
         var xp = i32_ptr(idx_address)
         var dp = f32_ptr(dist_address)
         for p in range(nnz):
-            xp[p] = cols[p]
-            dp[p] = dists[p]
+            xp[unsafe_offset=p] = cols[p]
+            dp[unsafe_offset=p] = dists[p]
     for q in range(nq + 1):
-        ap[q] = indptr[q]
+        ap[unsafe_offset=q] = indptr[q]
     return nnz
 
 
@@ -502,5 +502,5 @@ def rbc_knn_search_host(
         index, ni, queries, nq, nf, kk, mtr, marg, out_idx, out_dist,
     )
     for i in range(nq * kk):
-        xp[i] = out_idx[i]
-        dp[i] = out_dist[i]
+        xp[unsafe_offset=i] = out_idx[i]
+        dp[unsafe_offset=i] = out_dist[i]

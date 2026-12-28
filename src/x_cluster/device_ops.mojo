@@ -271,43 +271,43 @@ def _kth_kernel(m: FPtr, n_rows: Int32, n_cols: Int32, k: Int32, dst: FPtr):
     var hist = stack_allocation[256, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var state = stack_allocation[3, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     if tid == 0:
-        state[0] = Int32(0)  # the prefix found so far (bits above `shift`)
-        state[1] = Int32(k)  # the rank still wanted inside that prefix
-        state[2] = Int32(0)  # 1: the row holds fewer than k values
+        state[unsafe_offset=0] = Int32(0)  # the prefix found so far (bits above `shift`)
+        state[unsafe_offset=1] = Int32(k)  # the rank still wanted inside that prefix
+        state[unsafe_offset=2] = Int32(0)  # 1: the row holds fewer than k values
     barrier()
     for step in range(4):
         var shift = 24 - 8 * step
         for b in range(tid, 256, KTH_TPB):
-            hist[b] = Int32(0)
+            hist[unsafe_offset=b] = Int32(0)
         barrier()
-        var prefix = UInt32(state[0])
+        var prefix = UInt32(state[unsafe_offset=0])
         for j in range(tid, nc, KTH_TPB):
-            var bits = bitcast[DType.uint32](m[row * nc + j]) & UInt32(0x7FFFFFFF)
+            var bits = bitcast[DType.uint32](m[unsafe_offset=row * nc + j]) & UInt32(0x7FFFFFFF)
             var above = UInt32(0) if step == 0 else (bits >> UInt32(shift + 8)) << UInt32(shift + 8)
             if above == prefix:
                 _ = Atomic.fetch_add(hist.unsafe_offset(Int((bits >> UInt32(shift)) & UInt32(0xFF))), Int32(1))
         barrier()
         if tid == 0:
-            var rem = Int(state[1])
+            var rem = Int(state[unsafe_offset=1])
             var acc = 0
             var chosen = -1
             for b in range(256):
-                var c = Int(hist[b])
+                var c = Int(hist[unsafe_offset=b])
                 if acc + c >= rem:
                     chosen = b
                     break
                 acc += c
             if chosen < 0:
-                state[2] = Int32(1)
+                state[unsafe_offset=2] = Int32(1)
                 chosen = 255
-            state[0] = Int32(prefix | (UInt32(chosen) << UInt32(shift)))
-            state[1] = Int32(rem - acc)
+            state[unsafe_offset=0] = Int32(prefix | (UInt32(chosen) << UInt32(shift)))
+            state[unsafe_offset=1] = Int32(rem - acc)
         barrier()
     if tid == 0:
-        var r = UInt32(state[0])
-        if state[2] != Int32(0) or r > UInt32(0x7F800000):
+        var r = UInt32(state[unsafe_offset=0])
+        if state[unsafe_offset=2] != Int32(0) or r > UInt32(0x7F800000):
             r = UInt32(0x7F800000)
-        dst[row] = bitcast[DType.float32](r)
+        dst[unsafe_offset=row] = bitcast[DType.float32](r)
 
 
 def _meanshift_kernel(
@@ -358,15 +358,15 @@ def _meanshift_team_kernel(
     var cnts = stack_allocation[MST_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var state = stack_allocation[4, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     for f in range(tid, D, MST_TPB):
-        cen[f] = centers[s * D + f]
+        cen[unsafe_offset=f] = centers[unsafe_offset=s * D + f]
     if tid == 0:
-        state[0] = Int32(0)  # 1: the seed is done
-        state[1] = Int32(0)  # completed shifts
-        state[2] = Int32(0)  # rows within the bandwidth at the last shift
+        state[unsafe_offset=0] = Int32(0)  # 1: the seed is done
+        state[unsafe_offset=1] = Int32(0)  # completed shifts
+        state[unsafe_offset=2] = Int32(0)  # rows within the bandwidth at the last shift
     barrier()
     while True:
         for f in range(tid, D, MST_TPB):
-            sums[f] = Float32(0)
+            sums[unsafe_offset=f] = Float32(0)
         var mine = 0
         var t0 = 0
         while t0 < N:
@@ -376,59 +376,59 @@ def _meanshift_team_kernel(
                 var p = t0 + r
                 var acc = Float32(0)
                 for f in range(D):
-                    acc = l2_unexp_core(acc, ftz(cen[f]), ftz(x[p * D + f]))  # the one body's step
+                    acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # the one body's step
                 var w = identical_sqrt(acc) <= bw
-                flag[r] = Int32(1) if w else Int32(0)
+                flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
                 if w:
                     mine += 1
             barrier()
             for f in range(tid, D, MST_TPB):
-                var a = sums[f]
+                var a = sums[unsafe_offset=f]
                 var r = 0
                 while r + MST_U <= cnt:
                     var bv = SIMD[DType.float32, MST_U]()
                     var bf = SIMD[DType.int32, MST_U]()
                     comptime for u in range(MST_U):
-                        bf[u] = flag[r + u]
-                        bv[u] = x[(t0 + r + u) * D + f]
+                        bf[u] = flag[unsafe_offset=r + u]
+                        bv[u] = x[unsafe_offset=(t0 + r + u) * D + f]
                     comptime for u in range(MST_U):
                         if bf[u] != Int32(0):
                             a = ftz(a + ftz(bv[u]))
                     r += MST_U
                 while r < cnt:
-                    if flag[r] != Int32(0):
-                        a = ftz(a + ftz(x[(t0 + r) * D + f]))
+                    if flag[unsafe_offset=r] != Int32(0):
+                        a = ftz(a + ftz(x[unsafe_offset=(t0 + r) * D + f]))
                     r += 1
-                sums[f] = a
+                sums[unsafe_offset=f] = a
             t0 += cnt
-        cnts[tid] = Int32(mine)
+        cnts[unsafe_offset=tid] = Int32(mine)
         barrier()
         if tid == 0:
             var within = 0
             for u in range(MST_TPB):
-                within += Int(cnts[u])
-            state[2] = Int32(within)
+                within += Int(cnts[unsafe_offset=u])
+            state[unsafe_offset=2] = Int32(within)
             if within == 0:
-                state[0] = Int32(1)
+                state[unsafe_offset=0] = Int32(1)
             else:
                 var shift2 = Float32(0)
                 var c = Float32(within)
                 for f in range(D):
-                    var m = ftz(identical_div(sums[f], c))
-                    shift2 = l2_unexp_core(shift2, m, ftz(cen[f]))  # the one body's step
-                    cen[f] = m
-                if identical_sqrt(shift2) <= stop or Int(state[1]) == Int(max_iter):
-                    state[0] = Int32(1)
+                    var m = ftz(identical_div(sums[unsafe_offset=f], c))
+                    shift2 = l2_unexp_core(shift2, m, ftz(cen[unsafe_offset=f]))  # the one body's step
+                    cen[unsafe_offset=f] = m
+                if identical_sqrt(shift2) <= stop or Int(state[unsafe_offset=1]) == Int(max_iter):
+                    state[unsafe_offset=0] = Int32(1)
                 else:
-                    state[1] = state[1] + Int32(1)
+                    state[unsafe_offset=1] = state[unsafe_offset=1] + Int32(1)
         barrier()
-        if state[0] != Int32(0):
+        if state[unsafe_offset=0] != Int32(0):
             break
     for f in range(tid, D, MST_TPB):
-        centers[s * D + f] = cen[f]
+        centers[unsafe_offset=s * D + f] = cen[unsafe_offset=f]
     if tid == 0:
-        intensity[s] = state[2]
-        iters[s] = state[1]
+        intensity[unsafe_offset=s] = state[unsafe_offset=2]
+        iters[unsafe_offset=s] = state[unsafe_offset=1]
 
 
 # TOMBSTONE: MOJOLEARN_MEANSHIFT_BLOCK (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 7807488033.
@@ -471,35 +471,35 @@ def _ap_r_body(s: FPtr, a: FPtr, r: FPtr, n: Int32, damping: Float32):
     var red = stack_allocation[AP_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
     var mine = UInt64(0)
     for k in range(tid, N, AP_TPB):
-        mine = max(mine, _ap_key(ftz(a[i * N + k] + s[i * N + k]), k))
-    red[tid] = mine
+        mine = max(mine, _ap_key(ftz(a[unsafe_offset=i * N + k] + s[unsafe_offset=i * N + k]), k))
+    red[unsafe_offset=tid] = mine
     barrier()
     var off = AP_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = max(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = max(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         barrier()
         off //= 2
-    var arg = _ap_key_index(red[0])
+    var arg = _ap_key_index(red[unsafe_offset=0])
     barrier()
     var mine2 = UInt64(0)
     for k in range(tid, N, AP_TPB):
         if k != arg:
-            mine2 = max(mine2, _ap_key(ftz(a[i * N + k] + s[i * N + k]), k))
-    red[tid] = mine2
+            mine2 = max(mine2, _ap_key(ftz(a[unsafe_offset=i * N + k] + s[unsafe_offset=i * N + k]), k))
+    red[unsafe_offset=tid] = mine2
     barrier()
     off = AP_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = max(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = max(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         barrier()
         off //= 2
-    var top2 = red[0]
-    var first = ftz(a[i * N + arg] + s[i * N + arg])
+    var top2 = red[unsafe_offset=0]
+    var first = ftz(a[unsafe_offset=i * N + arg] + s[unsafe_offset=i * N + arg])
     var second = Float32(-3.4028234663852886e38)
     if N > 1:
         var a2 = _ap_key_index(top2)
-        second = ftz(a[i * N + a2] + s[i * N + a2])
+        second = ftz(a[unsafe_offset=i * N + a2] + s[unsafe_offset=i * N + a2])
     var one_minus = ftz(Float32(1) - damping)
     for k in range(tid, N, AP_TPB):
         ap_r_update(s, r, N, damping, one_minus, i, k, first, second, arg)
@@ -540,33 +540,33 @@ def _ap_r_top2_body(s: FPtr, a: FPtr, r: FPtr, n: Int32, damping: Float32):
     var m1 = UInt64(0)
     var m2 = UInt64(0)
     for k in range(tid, N, AP_TPB):
-        var key = _ap_key(ftz(a[i * N + k] + s[i * N + k]), k)
+        var key = _ap_key(ftz(a[unsafe_offset=i * N + k] + s[unsafe_offset=i * N + k]), k)
         if key > m1:
             m2 = m1
             m1 = key
         elif key > m2:
             m2 = key
-    red1[tid] = m1
-    red2[tid] = m2
+    red1[unsafe_offset=tid] = m1
+    red2[unsafe_offset=tid] = m2
     barrier()
     var off = AP_TPB // 2
     while off > 0:
         if tid < off:
-            var a1 = red1[tid]
-            var a2 = red2[tid]
-            var b1 = red1[tid + off]
-            var b2 = red2[tid + off]
-            red1[tid] = max(a1, b1)
-            red2[tid] = max(min(a1, b1), max(a2, b2))
+            var a1 = red1[unsafe_offset=tid]
+            var a2 = red2[unsafe_offset=tid]
+            var b1 = red1[unsafe_offset=tid + off]
+            var b2 = red2[unsafe_offset=tid + off]
+            red1[unsafe_offset=tid] = max(a1, b1)
+            red2[unsafe_offset=tid] = max(min(a1, b1), max(a2, b2))
         barrier()
         off //= 2
-    var arg = _ap_key_index(red1[0])
-    var top2 = red2[0]
-    var first = ftz(a[i * N + arg] + s[i * N + arg])
+    var arg = _ap_key_index(red1[unsafe_offset=0])
+    var top2 = red2[unsafe_offset=0]
+    var first = ftz(a[unsafe_offset=i * N + arg] + s[unsafe_offset=i * N + arg])
     var second = Float32(-3.4028234663852886e38)
     if N > 1:
         var a2i = _ap_key_index(top2)
-        second = ftz(a[i * N + a2i] + s[i * N + a2i])
+        second = ftz(a[unsafe_offset=i * N + a2i] + s[unsafe_offset=i * N + a2i])
     var one_minus = ftz(Float32(1) - damping)
     for k in range(tid, N, AP_TPB):
         ap_r_update(s, r, N, damping, one_minus, i, k, first, second, arg)
@@ -606,7 +606,7 @@ comptime AP_CONV_CHUNK = 8
 def _ap_r_gated_kernel(s: FPtr, a: FPtr, r: FPtr, n: Int32, damping: Float32, st: IPtr):
     """`ap_r`'s kernel behind the done flag st[0] (uniform over the grid:
     only `_ap_decide_kernel`, a launch of its own, writes it)."""
-    if st[0] != 0:
+    if st[unsafe_offset=0] != 0:
         return
     comptime if AP_R_TOP2:
         _ap_r_top2_body(s, a, r, n, damping)
@@ -615,7 +615,7 @@ def _ap_r_gated_kernel(s: FPtr, a: FPtr, r: FPtr, n: Int32, damping: Float32, st
 
 
 def _ap_a_gated_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32, st: IPtr):
-    if st[0] != 0:
+    if st[unsafe_offset=0] != 0:
         return
     var t = _tid()
     if t < Int(n):
@@ -626,34 +626,34 @@ def _ap_e_conv_gated_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr, ring: IPtr, ci:
     """`_ap_e_kernel` then `ap_conv_kernel` for row t (the row's own flag
     and window only). st[2] = 1 when some e is set, st[3] = 1 when a window
     is mixed (every writer stores the same 1)."""
-    if st[0] != 0:
+    if st[unsafe_offset=0] != 0:
         return
     var t = _tid()
     if t < Int(n):
         ap_exemplar_cell(a, r, Int(n), e, t)
         var C = Int(ci)
-        var ev = e[t]
-        ring[t * C + Int(it) % C] = ev
+        var ev = e[unsafe_offset=t]
+        ring[unsafe_offset=t * C + Int(it) % C] = ev
         if ev != 0:
-            st[2] = 1
+            st[unsafe_offset=2] = 1
         if Int(it) >= C:
             var se = 0
             for q in range(C):
-                se += Int(ring[t * C + q])
+                se += Int(ring[unsafe_offset=t * C + q])
             if se != C and se != 0:
-                st[3] = 1
+                st[unsafe_offset=3] = 1
 
 
 def _ap_decide_kernel(ci: Int32, it: Int32, st: IPtr):
     """`ap_conv`'s host test on one thread: done (st[0] = 1, st[1] = it)
     when it >= conv_iter, no window is mixed and some e is set; the two
     marks cleared for the next iteration."""
-    if _tid() == 0 and st[0] == 0:
-        if it >= ci and st[3] == 0 and st[2] != 0:
-            st[1] = it
-            st[0] = 1
-        st[2] = 0
-        st[3] = 0
+    if _tid() == 0 and st[unsafe_offset=0] == 0:
+        if it >= ci and st[unsafe_offset=3] == 0 and st[unsafe_offset=2] != 0:
+            st[unsafe_offset=1] = it
+            st[unsafe_offset=0] = 1
+        st[unsafe_offset=2] = 0
+        st[unsafe_offset=3] = 0
 
 
 def _ap_a_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32):
@@ -783,43 +783,43 @@ def _moments_pass_kernel(
             var q = e - j * cpb
             var c = c0 + q
             var i = r0 + j
-            var r = resp[i * K + k]
+            var r = resp[unsafe_offset=i * K + k]
             var t = Float32(0)
             if c < nch:
                 if cov_pass == Int32(0):
-                    t = r if c == D else xk_term(r, x[i * D + c])
+                    t = r if c == D else xk_term(r, x[unsafe_offset=i * D + c])
                 else:
                     var a = c // D
                     var b = c - a * D
-                    t = cov_term(r, x[i * D + a], x[i * D + b], means[k * D + a], means[k * D + b])
-            terms[e] = t
+                    t = cov_term(r, x[unsafe_offset=i * D + a], x[unsafe_offset=i * D + b], means[unsafe_offset=k * D + a], means[unsafe_offset=k * D + b])
+            terms[unsafe_offset=e] = t
         barrier()
         if mine:
             var j0 = 0
             while j0 + MOM_UNROLL <= m:
                 var v = SIMD[DType.float32, MOM_UNROLL]()
                 comptime for u in range(MOM_UNROLL):
-                    v[u] = terms[(j0 + u) * cpb + tid]
+                    v[u] = terms[unsafe_offset=(j0 + u) * cpb + tid]
                 comptime for u in range(MOM_UNROLL):
                     acc = chain_add(acc, v[u])
                 j0 += MOM_UNROLL
             for j in range(j0, m):
-                acc = chain_add(acc, terms[j * cpb + tid])
+                acc = chain_add(acc, terms[unsafe_offset=j * cpb + tid])
         barrier()
         r0 += m
     var c = c0 + tid
     if cov_pass == Int32(0):
         if mine and c == D:
             var v = nk_final(acc)
-            fin[0] = v
-            nk[k] = v
+            fin[unsafe_offset=0] = v
+            nk[unsafe_offset=k] = v
         barrier()
         if mine and c < D:
-            means[k * D + c] = mean_final(acc, fin[0])
+            means[unsafe_offset=k * D + c] = mean_final(acc, fin[unsafe_offset=0])
     elif mine:
         var a = c // D
         var b = c - a * D
-        cov[k * nch + c] = cov_final(acc, nk[k], reg, a == b)
+        cov[unsafe_offset=k * nch + c] = cov_final(acc, nk[unsafe_offset=k], reg, a == b)
 
 
 # FAST ONLY (lane/cluster-apple): the moments split over row slices. Each
@@ -832,12 +832,12 @@ comptime MOMF_ROWS = 2048  # rows per slice
 
 @always_inline
 def _momf_term(resp: FPtr, x: FPtr, i: Int, D: Int, K: Int, k: Int, c: Int, cov_pass: Int32, means: FPtr) -> Float32:
-    var r = resp[i * K + k]
+    var r = resp[unsafe_offset=i * K + k]
     if cov_pass == Int32(0):
-        return r if c == D else xk_term(r, x[i * D + c])
+        return r if c == D else xk_term(r, x[unsafe_offset=i * D + c])
     var a = c // D
     var b = c - a * D
-    return cov_term(r, x[i * D + a], x[i * D + b], means[k * D + a], means[k * D + b])
+    return cov_term(r, x[unsafe_offset=i * D + a], x[unsafe_offset=i * D + b], means[unsafe_offset=k * D + a], means[unsafe_offset=k * D + b])
 
 
 def _momf_partial_kernel(
@@ -871,13 +871,13 @@ def _momf_partial_kernel(
             while i < r1:
                 acc = acc + _momf_term(resp, x, i, D, K, k, c, cov_pass, means)
                 i += groups
-        red[tid] = acc
+        red[unsafe_offset=tid] = acc
         barrier()
         if mine and g == 0:
             var tot = Float32(0)
             for gg in range(groups):
-                tot = tot + red[gg * cc + tid]
-            part[(k * S + sl) * nch + c] = tot
+                tot = tot + red[unsafe_offset=gg * cc + tid]
+            part[unsafe_offset=(k * S + sl) * nch + c] = tot
         barrier()
         c0 += cc
 
@@ -896,20 +896,20 @@ def _momf_final_kernel(
     var c = t - k * nch
     var acc = Float32(0)
     for sl in range(S):
-        acc = acc + part[(k * S + sl) * nch + c]
+        acc = acc + part[unsafe_offset=(k * S + sl) * nch + c]
     if cov_pass == Int32(0):
         var nkacc = Float32(0)
         for sl in range(S):
-            nkacc = nkacc + part[(k * S + sl) * nch + D]
+            nkacc = nkacc + part[unsafe_offset=(k * S + sl) * nch + D]
         var nkv = nk_final(nkacc)
         if c == D:
-            nk[k] = nkv
+            nk[unsafe_offset=k] = nkv
         else:
-            means[k * D + c] = mean_final(acc, nkv)
+            means[unsafe_offset=k * D + c] = mean_final(acc, nkv)
     else:
         var a = c // D
         var b = c - a * D
-        cov[k * nch + c] = cov_final(acc, nk[k], reg, a == b)
+        cov[unsafe_offset=k * nch + c] = cov_final(acc, nk[unsafe_offset=k], reg, a == b)
 
 
 # TOMBSTONE: MOJOLEARN_BGMM_ESTEP1 (DROPPED-noise) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
@@ -931,8 +931,8 @@ def _dot_groups_kernel(a: FPtr, b: FPtr, n: Int32, g: Int32, parts: FPtr):
         t1 = N
     var acc = Float32(0)
     for t in range(t0, t1):
-        acc = acc + a[t] * b[t]
-    parts[q] = acc
+        acc = acc + a[unsafe_offset=t] * b[unsafe_offset=t]
+    parts[unsafe_offset=q] = acc
 
 
 # TOMBSTONE: MOJOLEARN_MOMENTS_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 0625274b10.
@@ -967,7 +967,7 @@ def _kthf_hist_kernel(m: FPtr, n: Int32, prefix: Int32, shift: Int32, first: Int
     var tid = Int(thread_idx.x)
     var N = Int(n)
     var hist = stack_allocation[256, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    hist[tid] = Int32(0)
+    hist[unsafe_offset=tid] = Int32(0)
     barrier()
     var pre = UInt32(prefix)
     var sh = UInt32(shift)
@@ -975,14 +975,14 @@ def _kthf_hist_kernel(m: FPtr, n: Int32, prefix: Int32, shift: Int32, first: Int
     for j in range(KF_VPT):
         var t = base + j * KF_TPB + tid
         if t < N:
-            var bits = bitcast[DType.uint32](m[t]) & UInt32(0x7FFFFFFF)
+            var bits = bitcast[DType.uint32](m[unsafe_offset=t]) & UInt32(0x7FFFFFFF)
             var above = UInt32(0)
             if first == Int32(0):
                 above = (bits >> (sh + UInt32(8))) << (sh + UInt32(8))
             if above == pre:
                 _ = Atomic.fetch_add(hist.unsafe_offset(Int((bits >> sh) & UInt32(0xFF))), Int32(1))
     barrier()
-    part[blk * 256 + tid] = hist[tid]
+    part[unsafe_offset=blk * 256 + tid] = hist[unsafe_offset=tid]
 
 
 def _kthf_sum_kernel(part: IPtr, n_blocks: Int32, hist: IPtr):
@@ -990,14 +990,14 @@ def _kthf_sum_kernel(part: IPtr, n_blocks: Int32, hist: IPtr):
     var b = Int(thread_idx.x)
     var acc = Int32(0)
     for q in range(Int(n_blocks)):
-        acc += part[q * 256 + b]
-    hist[b] = acc
+        acc += part[unsafe_offset=q * 256 + b]
+    hist[unsafe_offset=b] = acc
 
 
 def _diag_kernel(src: FPtr, n: Int32, dst: FPtr):
     var t = _tid()
     if t < Int(n):
-        dst[t] = src[t * Int(n) + t]
+        dst[unsafe_offset=t] = src[unsafe_offset=t * Int(n) + t]
 
 
 comptime APF_TPB = 256
@@ -1025,10 +1025,10 @@ def _apf_part_kernel(r: FPtr, n: Int32, n_tiles: Int32, part: FPtr):
         i1 = N
     var acc = Float32(0)
     for i in range(i0, i1):
-        var v = r[i * N + k]
+        var v = r[unsafe_offset=i * N + k]
         if i == k or v > Float32(0):
             acc = acc + v
-    part[s * N + k] = acc
+    part[unsafe_offset=s * N + k] = acc
 
 
 def _apf_sum_kernel(part: FPtr, n: Int32, n_slices: Int32, colsum: FPtr):
@@ -1038,8 +1038,8 @@ def _apf_sum_kernel(part: FPtr, n: Int32, n_slices: Int32, colsum: FPtr):
         return
     var acc = Float32(0)
     for s in range(Int(n_slices)):
-        acc = acc + part[s * N + k]
-    colsum[k] = acc
+        acc = acc + part[unsafe_offset=s * N + k]
+    colsum[unsafe_offset=k] = acc
 
 
 def _apf_update_kernel(r: FPtr, a: FPtr, colsum: FPtr, n: Int32, n_tiles: Int32, damping: Float32):
@@ -1052,13 +1052,13 @@ def _apf_update_kernel(r: FPtr, a: FPtr, colsum: FPtr, n: Int32, n_tiles: Int32,
     if k >= N:
         return
     var one_minus = ftz(Float32(1) - damping)
-    var v = r[i * N + k]
+    var v = r[unsafe_offset=i * N + k]
     var rp = v if (i == k or v > Float32(0)) else Float32(0)
-    var nw = ftz(colsum[k] - rp)
+    var nw = ftz(colsum[unsafe_offset=k] - rp)
     if i != k and nw > Float32(0):
         nw = Float32(0)
-    var old = a[i * N + k]
-    a[i * N + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(nw, one_minus)))
+    var old = a[unsafe_offset=i * N + k]
+    a[unsafe_offset=i * N + k] = ftz(ftz(identical_mul(old, damping)) + ftz(identical_mul(nw, one_minus)))
 
 
 # Lane cluster2 (lane/apple-fast-cluster2, 2026-10-02), FAST + Apple only.
@@ -1119,7 +1119,7 @@ def _opt_pick_kern(part: MutPointer[UInt64, MutAnyOrigin], nb: Int) -> UInt64:
     kernels only (the `_kern` suffix names it so)."""
     var k = UInt64(0xFFFFFFFFFFFFFFFF)
     for b in range(nb):
-        k = min(k, part[b])
+        k = min(k, part[unsafe_offset=b])
     return k
 
 
@@ -1140,42 +1140,42 @@ def _optics_step_kernel(
     var red = stack_allocation[OPT_ORD_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
     if s < 0:
         for o in range(r0 + tid, r1, OPT_ORD_TPB):
-            reach[o] = inf
-            pred[o] = Int32(-1)
-            proc[o] = Int32(0)
+            reach[unsafe_offset=o] = inf
+            pred[unsafe_offset=o] = Int32(-1)
+            proc[unsafe_offset=o] = Int32(0)
     else:
-        var key = _opt_pick_kern(part + (s & 1) * NB, NB)
+        var key = _opt_pick_kern(part.unsafe_offset((s & 1) * NB), NB)
         var point = Int(UInt32(key & UInt64(0xFFFFFFFF)))
         if b == 0 and tid == 0:
-            ordering[s] = Int32(point)
-        var cp = core[point]
+            ordering[unsafe_offset=s] = Int32(point)
+        var cp = core[unsafe_offset=point]
         # the host's `core[point] != inf` after its clamp of core > max_eps
         var relax = cp <= max_eps and cp != inf
         for o in range(r0 + tid, r1, OPT_ORD_TPB):
             if o == point:
-                proc[o] = Int32(1)
-            elif relax and proc[o] == Int32(0):
-                var dd = dist[point * N + o]
+                proc[unsafe_offset=o] = Int32(1)
+            elif relax and proc[unsafe_offset=o] == Int32(0):
+                var dd = dist[unsafe_offset=point * N + o]
                 if dd <= max_eps:
                     var rd = dd if dd > cp else cp
-                    if rd < reach[o]:
-                        reach[o] = rd
-                        pred[o] = Int32(point)
+                    if rd < reach[unsafe_offset=o]:
+                        reach[unsafe_offset=o] = rd
+                        pred[unsafe_offset=o] = Int32(point)
     # this thread's rows again (the same stride): the next step's candidate
     var mine = UInt64(0xFFFFFFFFFFFFFFFF)
     for o in range(r0 + tid, r1, OPT_ORD_TPB):
-        if proc[o] == Int32(0):
-            mine = min(mine, _opt_key(reach[o], o))
-    red[tid] = mine
+        if proc[unsafe_offset=o] == Int32(0):
+            mine = min(mine, _opt_key(reach[unsafe_offset=o], o))
+    red[unsafe_offset=tid] = mine
     barrier()
     var off = OPT_ORD_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = min(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = min(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         barrier()
         off //= 2
     if tid == 0:
-        part[((s + 1) & 1) * NB + b] = red[0]
+        part[unsafe_offset=((s + 1) & 1) * NB + b] = red[unsafe_offset=0]
 
 
 @always_inline
@@ -1210,17 +1210,17 @@ def _agg_key(v: Float32, k: Int) -> UInt64:
 
 
 @always_inline
-def _agg_block_min(red: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED], mine: UInt64) -> UInt64:
+def _agg_block_min(red: Pointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED], mine: UInt64) -> UInt64:
     var tid = Int(thread_idx.x)
-    red[tid] = mine
+    red[unsafe_offset=tid] = mine
     barrier()
     var off = AGG_TPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = min(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = min(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         barrier()
         off //= 2
-    var r = red[0]
+    var r = red[unsafe_offset=0]
     barrier()
     return r
 
@@ -1232,16 +1232,16 @@ def _agg_block_min(red: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=
 def _agg_init_kernel(live: IPtr, nn: IPtr, md: FPtr, sz: FPtr, node: IPtr, lst: IPtr, st: IPtr, n: Int32):
     var i = _tid()
     if i < Int(n):
-        live[i] = 1
-        nn[i] = -1
-        md[i] = Float32.MAX * Float32(2)
-        sz[i] = Float32(1)
-        node[i] = Int32(i)
-        lst[i] = Int32(i)
+        live[unsafe_offset=i] = 1
+        nn[unsafe_offset=i] = -1
+        md[unsafe_offset=i] = Float32.MAX * Float32(2)
+        sz[unsafe_offset=i] = Float32(1)
+        node[unsafe_offset=i] = Int32(i)
+        lst[unsafe_offset=i] = Int32(i)
     if i == 0:
-        st[0] = 0
-        st[1] = 0
-        st[2] = n
+        st[unsafe_offset=0] = 0
+        st[unsafe_offset=1] = 0
+        st[unsafe_offset=2] = n
 
 
 def _agg_mirror_kernel[SQUARE: Bool](x: FPtr, dm: FPtr, n: Int32, condensed: Int32, bad: IPtr):
@@ -1255,23 +1255,23 @@ def _agg_mirror_kernel[SQUARE: Bool](x: FPtr, dm: FPtr, n: Int32, condensed: Int
         var i = t // N
         var j = t % N
         if i == j:
-            dm[t] = Float32(0)
+            dm[unsafe_offset=t] = Float32(0)
         else:
             var lo = i if i < j else j
             var hi = j if i < j else i
             var at = lo * N + hi
             if condensed != 0:
                 at = lo * N - (lo * (lo + 1)) // 2 + hi - lo - 1
-            var v = x[at]
+            var v = x[unsafe_offset=at]
             if not agglo_distance_ok(v):
                 if i < j:
-                    bad[0] = 1
+                    bad[unsafe_offset=0] = 1
             else:
                 comptime if SQUARE:
                     v = agglo_distance_square(v)
                     if i < j and not agglo_distance_ok(v):
-                        bad[1] = 1
-            dm[t] = v
+                        bad[unsafe_offset=1] = 1
+            dm[unsafe_offset=t] = v
 
 
 def _agg_argmin_part_kernel(md: FPtr, nn: IPtr, live: IPtr, n: Int32, part: MutPointer[UInt64, MutAnyOrigin], st: IPtr):
@@ -1282,11 +1282,11 @@ def _agg_argmin_part_kernel(md: FPtr, nn: IPtr, live: IPtr, n: Int32, part: MutP
     var base = Int(block_idx.x) * AGG_PER
     var end = min(base + AGG_PER, Int(n))
     for i in range(base + Int(thread_idx.x), end, AGG_TPB):
-        if live[i] != 0 and nn[i] >= 0:
-            mine = min(mine, _agg_key(md[i], i))
+        if live[unsafe_offset=i] != 0 and nn[unsafe_offset=i] >= 0:
+            mine = min(mine, _agg_key(md[unsafe_offset=i], i))
     var r = _agg_block_min(red, mine)
     if thread_idx.x == 0:
-        part[Int(block_idx.x)] = r
+        part[unsafe_offset=Int(block_idx.x)] = r
 
 
 @always_inline
@@ -1296,7 +1296,7 @@ def _agg_pick_kern(part: MutPointer[UInt64, MutAnyOrigin], nb: Int) -> UInt64:
     only (the `_kern` suffix names it so)."""
     var r = AGG_NONE
     for q in range(nb):
-        r = min(r, part[q])
+        r = min(r, part[unsafe_offset=q])
     return r
 
 
@@ -1311,39 +1311,39 @@ def _agg_lw_kernel[LINK: Int](
     part 6), so each thread runs only its own formula."""
     var k = _tid()
     var N = Int(n)
-    if st[3] != 0:
+    if st[unsafe_offset=3] != 0:
         return
     var r = _agg_pick_kern(part, Int(nb))
     if r == AGG_NONE:
         if k == 0:
-            st[3] = 1
+            st[unsafe_offset=3] = 1
         return
     var a = Int(UInt32(r & UInt64(0xFFFFFFFF)))
-    var b = Int(nn[a])
-    var dab = dm[a * N + b]
-    var na = sz[a]
-    var nbs = sz[b]
+    var b = Int(nn[unsafe_offset=a])
+    var dab = dm[unsafe_offset=a * N + b]
+    var na = sz[unsafe_offset=a]
+    var nbs = sz[unsafe_offset=b]
     if k == 0:
-        st[0] = Int32(a)
-        st[1] = Int32(b)
-        st[2] = 0
-        stf[0] = dab
-        stf[1] = na
-        stf[2] = nbs
-    if k >= N or k == a or k == b or live[k] == 0:
+        st[unsafe_offset=0] = Int32(a)
+        st[unsafe_offset=1] = Int32(b)
+        st[unsafe_offset=2] = 0
+        stf[unsafe_offset=0] = dab
+        stf[unsafe_offset=1] = na
+        stf[unsafe_offset=2] = nbs
+    if k >= N or k == a or k == b or live[unsafe_offset=k] == 0:
         return
     var ha = True
     var hb = True
     if con != 0:
-        ha = adj[a * N + k] != 0
-        hb = adj[b * N + k] != 0
+        ha = adj[unsafe_offset=a * N + k] != 0
+        hb = adj[unsafe_offset=b * N + k] != 0
     if link_squared(LINK) or ha or hb:
-        var v = lance_williams[LINK](dm[a * N + k], dm[b * N + k], dab, na, nbs, sz[k], ha, hb)
-        dm[a * N + k] = v
-        dm[k * N + a] = v
+        var v = lance_williams[LINK](dm[unsafe_offset=a * N + k], dm[unsafe_offset=b * N + k], dab, na, nbs, sz[unsafe_offset=k], ha, hb)
+        dm[unsafe_offset=a * N + k] = v
+        dm[unsafe_offset=k * N + a] = v
     if con != 0 and (ha or hb):
-        adj[a * N + k] = 1
-        adj[k * N + a] = 1
+        adj[unsafe_offset=a * N + k] = 1
+        adj[unsafe_offset=k * N + a] = 1
 
 
 @always_inline
@@ -1390,36 +1390,36 @@ def _agg_flag_kernel(
     a otherwise takes a when it is nearer (or as near with a lower index)."""
     var i = _tid()
     var N = Int(n)
-    if i >= N or st[3] != 0:
+    if i >= N or st[unsafe_offset=3] != 0:
         return
-    var a = Int(st[0])
-    var b = Int(st[1])
+    var a = Int(st[unsafe_offset=0])
+    var b = Int(st[unsafe_offset=1])
     var go = False
     if i == a:
         go = True
-        var dab = stf[0]
-        var x = node[a]
-        var y = node[b]
+        var dab = stf[unsafe_offset=0]
+        var x = node[unsafe_offset=a]
+        var y = node[unsafe_offset=b]
         var s = Int(step)
-        ch[2 * s] = x if x < y else y
-        ch[2 * s + 1] = y if x < y else x
-        dist[s] = identical_sqrt(dab) if link_squared(Int(linkage)) else dab
-        live[b] = 0
-        nn[b] = -1
-        sz[a] = ftz(stf[1] + stf[2])
-        node[a] = Int32(N + s)
-    elif i < b and live[i] != 0:
-        var q = Int(nn[i])
+        ch[unsafe_offset=2 * s] = x if x < y else y
+        ch[unsafe_offset=2 * s + 1] = y if x < y else x
+        dist[unsafe_offset=s] = identical_sqrt(dab) if link_squared(Int(linkage)) else dab
+        live[unsafe_offset=b] = 0
+        nn[unsafe_offset=b] = -1
+        sz[unsafe_offset=a] = ftz(stf[unsafe_offset=1] + stf[unsafe_offset=2])
+        node[unsafe_offset=a] = Int32(N + s)
+    elif i < b and live[unsafe_offset=i] != 0:
+        var q = Int(nn[unsafe_offset=i])
         if q == a or q == b:
             go = True
-        elif i < a and (con == 0 or adj[i * N + a] != 0):
-            var v = dm[i * N + a]
-            if q < 0 or v < md[i] or (v == md[i] and a < q):
-                nn[i] = Int32(a)
-                md[i] = v
+        elif i < a and (con == 0 or adj[unsafe_offset=i * N + a] != 0):
+            var v = dm[unsafe_offset=i * N + a]
+            if q < 0 or v < md[unsafe_offset=i] or (v == md[unsafe_offset=i] and a < q):
+                nn[unsafe_offset=i] = Int32(a)
+                md[unsafe_offset=i] = v
     if go:
         var at = Atomic.fetch_add(st.unsafe_offset(2), Int32(1))
-        lst[Int(at)] = Int32(i)
+        lst[unsafe_offset=Int(at)] = Int32(i)
 
 
 def _agg_rescan_kernel(dm: FPtr, live: IPtr, nn: IPtr, md: FPtr, n: Int32, st: IPtr, lst: IPtr, adj: IPtr, con: Int32):
@@ -1427,25 +1427,25 @@ def _agg_rescan_kernel(dm: FPtr, live: IPtr, nn: IPtr, md: FPtr, n: Int32, st: I
     value, the lowest j on a tie (-1, +inf when none). One block a row."""
     var red = stack_allocation[AGG_TPB, UInt64, address_space = AddressSpace.SHARED]()
     var N = Int(n)
-    var cnt = Int(st[2])
-    if st[3] != 0:
+    var cnt = Int(st[unsafe_offset=2])
+    if st[unsafe_offset=3] != 0:
         cnt = 0
     var e = Int(block_idx.x)
     while e < cnt:
-        var i = Int(lst[e])
+        var i = Int(lst[unsafe_offset=e])
         var mine = AGG_NONE
         for j in range(i + 1 + Int(thread_idx.x), N, AGG_TPB):
-            if live[j] != 0 and (con == 0 or adj[i * N + j] != 0):
-                mine = min(mine, _agg_key(dm[i * N + j], j))
+            if live[unsafe_offset=j] != 0 and (con == 0 or adj[unsafe_offset=i * N + j] != 0):
+                mine = min(mine, _agg_key(dm[unsafe_offset=i * N + j], j))
         var r = _agg_block_min(red, mine)
         if thread_idx.x == 0:
             if r == AGG_NONE:
-                nn[i] = -1
-                md[i] = Float32.MAX * Float32(2)
+                nn[unsafe_offset=i] = -1
+                md[unsafe_offset=i] = Float32.MAX * Float32(2)
             else:
                 var j = Int(UInt32(r & UInt64(0xFFFFFFFF)))
-                nn[i] = Int32(j)
-                md[i] = dm[i * N + j]
+                nn[unsafe_offset=i] = Int32(j)
+                md[unsafe_offset=i] = dm[unsafe_offset=i * N + j]
         e += Int(grid_dim.x)
 
 
@@ -1466,19 +1466,19 @@ def _single_walk_kernel(
     var b = Int(block_idx.x)
     var cur = 0
     if s > 0:
-        cur = Int(UInt32(_agg_pick_kern(part + (s & 1) * NB, NB) & UInt64(0xFFFFFFFF)))
+        cur = Int(UInt32(_agg_pick_kern(part.unsafe_offset((s & 1) * NB), NB) & UInt64(0xFFFFFFFF)))
     if b == 0 and tid == 0:
-        visited[s] = Int32(cur)
+        visited[unsafe_offset=s] = Int32(cur)
         if s > 0:
-            reached[s - 1] = best[cur]
-    var row = dm + cur * N
+            reached[unsafe_offset=s - 1] = best[unsafe_offset=cur]
+    var row = dm.unsafe_offset(cur * N)
     var mine = AGG_NONE
     var base = b * AGG_PER
     for o in range(base + tid, min(base + AGG_PER, N), AGG_TPB):
         mine = min(mine, single_walk_cell(row, best, seen, cur, s == 0, o))
     var r = _agg_block_min(red, mine)
     if tid == 0:
-        part[((s + 1) & 1) * NB + b] = r
+        part[unsafe_offset=((s + 1) & 1) * NB + b] = r
 
 
 
@@ -1618,7 +1618,7 @@ struct DeviceOps(ClusterOps):
         self.mom_n = [0, 0, 0, 0]
         self.kpp_work = List[KppWork]()
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         # the buffers and the pending sources die with this value: drain first
         try:
             self.ctx.synchronize()
@@ -1959,7 +1959,7 @@ struct DeviceOps(ClusterOps):
         var r = kmeans_fit(
             self.ctx, xc.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, d, k,
             centers.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            labels.unsafe_ptr().bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
+            labels.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
             w.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(weights),
             max_iter=max_iter, tol=tol, seed=seed, n_init=n_init, init=init, metric=METRIC_L2_EXPANDED,
         )
@@ -1986,7 +1986,7 @@ struct DeviceOps(ClusterOps):
         var r = kmeans_fit_device(
             self.ctx, head, w, False, n, d, k,
             centers.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            labels.unsafe_ptr().bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
+            labels.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
             max_iter, tol, seed, n_init, init, METRIC_L2_EXPANDED, 2.0,
         )
         _ = head^
@@ -2012,7 +2012,7 @@ struct DeviceOps(ClusterOps):
         var r = kmeans_fit_rows(
             self.ctx, self.f[sub], MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(x.unsafe_ptr())), rows, d, k,
             centers.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            labels.unsafe_ptr().bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
+            labels.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
             max_iter=max_iter, tol=tol, seed=seed, n_init=n_init, init=init, metric=METRIC_L2_EXPANDED,
         )
         _ = x[0]
@@ -2777,7 +2777,7 @@ struct DeviceOps(ClusterOps):
             self.mpart_n = need
         # the slices' partial sums, then the n column sums, in the one scratch buffer
         var pp = self.mpart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var cp = pp + n_slices * n
+        var cp = pp.unsafe_offset(n_slices * n)
         self.ctx.enqueue_function[_apf_part_kernel](
             self._fp(r), Int32(n), Int32(n_tiles), pp, grid_dim=n_slices * n_tiles, block_dim=APF_TPB,
         )
@@ -3065,7 +3065,7 @@ struct DeviceOps(ClusterOps):
         mut self, a: Int, a_off: Int, b: Int, b_off: Int, n: Int, dst: Int, off: Int, th: Int, tl: Int
     ) raises:
         self._ph0()
-        self._fold_at2(FM_SQDIFF, self._fp(a) + a_off, self._fp(b) + b_off, n, dst, off, th, tl)
+        self._fold_at2(FM_SQDIFF, self._fp(a).unsafe_offset(a_off), self._fp(b).unsafe_offset(b_off), n, dst, off, th, tl)
         self._ph1("fold_sqdiff_at")
 
     def fold_at(mut self, a: Int, n: Int, mode: Int, dst: Int, off: Int, th: Int, tl: Int) raises:
@@ -3079,7 +3079,7 @@ struct DeviceOps(ClusterOps):
         var po = self._fp(dst)
         if n <= FOLD_CHUNK:
             # one chunk (or none): `_fold` allocates nothing
-            self._fold(mode, pa, pb, pa, n, po, po + 1, off)
+            self._fold(mode, pa, pb, pa, n, po, po.unsafe_offset(1), off)
         else:
             # `_fold`'s levels with the partials in the caller's two scratch
             # slots (level by level, each after the last) and no allocation
@@ -3093,23 +3093,23 @@ struct DeviceOps(ClusterOps):
             var so = 0
             while nch > 1:
                 self.ctx.enqueue_function[ff_chunk_kernel](
-                    Int32(md), xa, xb, xa, Int32(cnt), ph + so, pl + so, Int32(0), grid_dim=nch, block_dim=RTPB,
+                    Int32(md), xa, xb, xa, Int32(cnt), ph.unsafe_offset(so), pl.unsafe_offset(so), Int32(0), grid_dim=nch, block_dim=RTPB,
                 )
                 md = FM_FF
-                xa = ph + so
-                xb = pl + so
+                xa = ph.unsafe_offset(so)
+                xb = pl.unsafe_offset(so)
                 cnt = nch
                 so += nch
                 nch = (nch + FOLD_CHUNK - 1) // FOLD_CHUNK
             self.ctx.enqueue_function[ff_chunk_kernel](
-                Int32(md), xa, xb, xa, Int32(cnt), po, po + 1, Int32(off), grid_dim=1, block_dim=RTPB,
+                Int32(md), xa, xb, xa, Int32(cnt), po, po.unsafe_offset(1), Int32(off), grid_dim=1, block_dim=RTPB,
             )
 
     def copy_from(mut self, src: Int, off: Int, n: Int, dst: Int) raises:
         # C39 restore the accepted history state without a host round trip.
         if n > 0:
             self.ctx.enqueue_function[_copy_at_kernel](
-                self._fp(src)+off,Int32(n),self._fp(dst),Int32(0),grid_dim=_grid(n),block_dim=TPB,
+                self._fp(src).unsafe_offset(off),Int32(n),self._fp(dst),Int32(0),grid_dim=_grid(n),block_dim=TPB,
             )
 
     def copy_at(mut self, src: Int, n: Int, dst: Int, off: Int) raises:
@@ -3531,7 +3531,7 @@ struct DeviceOps(ClusterOps):
         self._ph0()
         var o = self.zeros(2)
         var po = self._fp(o)
-        self._fold(mode, self._fp(a), self._fp(b if b >= 0 else a), self._fp(c if c >= 0 else a), n, po, po + 1, 0)
+        self._fold(mode, self._fp(a), self._fp(b if b >= 0 else a), self._fp(c if c >= 0 else a), n, po, po.unsafe_offset(1), 0)
         var h = self.get(o, 2)
         self._ph1("sum_ff")
         return Float64(h[0]) + Float64(h[1])
@@ -3539,7 +3539,7 @@ struct DeviceOps(ClusterOps):
     def fold_into(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int, dst: Int) raises:
         self._ph0()
         var po = self._fp(dst)
-        self._fold(mode, self._fp(a), self._fp(b if b >= 0 else a), self._fp(c if c >= 0 else a), n, po, po + 1, 0)
+        self._fold(mode, self._fp(a), self._fp(b if b >= 0 else a), self._fp(c if c >= 0 else a), n, po, po.unsafe_offset(1), 0)
         self._ph1("fold_into")
 
     def center_cols(mut self, x: Int, n: Int, d: Int, mean: Int, dst: Int) raises:
@@ -3867,18 +3867,18 @@ def _dist_sel_kernel(a: FPtr, n: Int32, c: FPtr, d: Int32, lab: IPtr, j: Int32, 
     inertia without the n x k matrix)."""
     var t = _tid()
     if t < Int(n):
-        var l = Int(lab[t])
+        var l = Int(lab[unsafe_offset=t])
         if Int(j) < 0 or l == Int(j):
-            dst[t] = sqeuclidean_rows(a, t * Int(d), c, l * Int(d), Int(d))
+            dst[unsafe_offset=t] = sqeuclidean_rows(a, t * Int(d), c, l * Int(d), Int(d))
         else:
-            dst[t] = Float32(0)
+            dst[unsafe_offset=t] = Float32(0)
 
 
 def _iota_i_kernel(dst: IPtr, n: Int32):
     """dst[t] = t (each vertex its own component label to start)."""
     var t = _tid()
     if t < Int(n):
-        dst[t] = Int32(t)
+        dst[unsafe_offset=t] = Int32(t)
 
 
 def _words_reduce_kernel(v: IPtr, n: Int32, take_max: Int32, dst: IPtr):
@@ -3891,17 +3891,17 @@ def _words_reduce_kernel(v: IPtr, n: Int32, take_max: Int32, dst: IPtr):
     var mx = take_max != Int32(0)
     var a = Int32(0) if mx else Int32(2147483647)
     for i in range(tid, Int(n), RTPB):
-        a = max(a, v[i]) if mx else min(a, v[i])
-    red[tid] = a
+        a = max(a, v[unsafe_offset=i]) if mx else min(a, v[unsafe_offset=i])
+    red[unsafe_offset=tid] = a
     barrier()
     var off = RTPB // 2
     while off > 0:
         if tid < off:
-            red[tid] = max(red[tid], red[tid + off]) if mx else min(red[tid], red[tid + off])
+            red[unsafe_offset=tid] = max(red[unsafe_offset=tid], red[unsafe_offset=tid + off]) if mx else min(red[unsafe_offset=tid], red[unsafe_offset=tid + off])
         barrier()
         off //= 2
     if tid == 0:
-        dst[0] = red[0]
+        dst[unsafe_offset=0] = red[unsafe_offset=0]
 
 
 def _mb_draw_kernel(idx: IPtr, m: Int32, n: Int32, state: UInt64):
@@ -3909,7 +3909,7 @@ def _mb_draw_kernel(idx: IPtr, m: Int32, n: Int32, state: UInt64):
     (fam2-cluster: the unit-weight batch rows, drawn where the data is)."""
     var t = _tid()
     if t < Int(m):
-        idx[t] = Int32(Int(splitmix_at(state, UInt64(t + 1)) % UInt64(Int(n))))
+        idx[unsafe_offset=t] = Int32(Int(splitmix_at(state, UInt64(t + 1)) % UInt64(Int(n))))
 
 
 def _mb_wdraw_kernel(idx: IPtr, m: Int32, cum: IPtr, n: Int32, state: UInt64):
@@ -3924,7 +3924,7 @@ def _mb_wdraw_kernel(idx: IPtr, m: Int32, cum: IPtr, n: Int32, state: UInt64):
 def _copy_at_kernel(src: FPtr, n: Int32, dst: FPtr, off: Int32):
     var t = _tid()
     if t < Int(n):
-        dst[Int(off) + t] = src[t]
+        dst[unsafe_offset=Int(off) + t] = src[unsafe_offset=t]
 
 
 def _mb_centers_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, k: Int32, d: Int32):
@@ -3938,7 +3938,7 @@ def _mb_centers_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, k:
         var f = q - j * dd
         var wsum = mb_center_wsum(labels, Int(batch), j)
         if wsum > Float32(0):
-            c[q] = mb_center_word(b, Int(batch), labels, c[q], w[j], wsum, j, f, dd)
+            c[unsafe_offset=q] = mb_center_word(b, Int(batch), labels, c[unsafe_offset=q], w[unsafe_offset=j], wsum, j, f, dd)
 
 
 def _mb_counts_kernel(batch: Int32, labels: IPtr, w: FPtr, k: Int32):
@@ -3946,7 +3946,7 @@ def _mb_counts_kernel(batch: Int32, labels: IPtr, w: FPtr, k: Int32):
     if j < Int(k):
         var wsum = mb_center_wsum(labels, Int(batch), j)
         if wsum > Float32(0):
-            w[j] = ftz(w[j] + wsum)
+            w[unsafe_offset=j] = ftz(w[unsafe_offset=j] + wsum)
 
 
 #: The block form (one block a center, `_mb_centers_block_kernel`): each
@@ -3971,18 +3971,18 @@ def _mb_centers_block_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FP
     var dd = Int(d)
     var scan = stack_allocation[MB_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var sel = stack_allocation[MB_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    var wj = w[j]
+    var wj = w[unsafe_offset=j]
     var total = 0
     var f0 = 0
     while f0 < dd:
         var f = f0 + tid
         var acc = Float32(0)
         if f < dd:
-            acc = ftz(identical_mul(c[j * dd + f], wj))
+            acc = ftz(identical_mul(c[unsafe_offset=j * dd + f], wj))
         var tot = 0
         var t0 = 0
         while t0 < nb:
-            var mine = 1 if (t0 + tid < nb and Int(labels[t0 + tid]) == j) else 0
+            var mine = 1 if (t0 + tid < nb and Int(labels[unsafe_offset=t0 + tid]) == j) else 0
             # inclusive scan: within the warp by shuffles, then the warp
             # totals (integers: any order gives the same counts)
             var lane = tid % WARP_SIZE
@@ -3996,16 +3996,16 @@ def _mb_centers_block_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FP
                 off *= 2
             barrier()
             if lane == WARP_SIZE - 1:
-                scan[wid] = v
+                scan[unsafe_offset=wid] = v
             barrier()
             var base = Int32(0)
             for q in range(wid):
-                base += scan[q]
+                base += scan[unsafe_offset=q]
             var m = 0
             for q in range(MB_TPB // WARP_SIZE):
-                m += Int(scan[q])
+                m += Int(scan[unsafe_offset=q])
             if mine == 1:
-                sel[Int(base + v) - 1] = Int32(tid)
+                sel[unsafe_offset=Int(base + v) - 1] = Int32(tid)
             barrier()
             if f < dd:
                 # the loads of MB_PF rows issued before their adds (the adds
@@ -4014,23 +4014,23 @@ def _mb_centers_block_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FP
                 while q + MB_PF <= m:
                     var v = SIMD[DType.float32, MB_PF]()
                     comptime for u in range(MB_PF):
-                        v[u] = b[(t0 + Int(sel[q + u])) * dd + f]
+                        v[u] = b[unsafe_offset=(t0 + Int(sel[unsafe_offset=q + u])) * dd + f]
                     comptime for u in range(MB_PF):
                         acc = ftz(acc + ftz(v[u]))
                     q += MB_PF
                 while q < m:
-                    acc = ftz(acc + ftz(b[(t0 + Int(sel[q])) * dd + f]))
+                    acc = ftz(acc + ftz(b[unsafe_offset=(t0 + Int(sel[unsafe_offset=q])) * dd + f]))
                     q += 1
             tot += m
             t0 += MB_TPB
         total = tot
         if total > 0 and f < dd:
             var alpha = ftz(identical_div(Float32(1), ftz(wj + Float32(total))))
-            c[j * dd + f] = ftz(identical_mul(acc, alpha))
+            c[unsafe_offset=j * dd + f] = ftz(identical_mul(acc, alpha))
         f0 += MB_TPB
     barrier()
     if tid == 0 and total > 0:
-        w[j] = ftz(wj + Float32(total))
+        w[unsafe_offset=j] = ftz(wj + Float32(total))
 
 
 def _mb_assign_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, c: FPtr, k: Int32, labels: IPtr, dist: FPtr,
@@ -4041,9 +4041,9 @@ def _mb_assign_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, c: FPtr, k: Int3
     var t = _tid()
     if t < Int(m):
         var dd = Int(d)
-        var r = Int(idx[t])
+        var r = Int(idx[unsafe_offset=t])
         for f in range(dd):
-            dst[t * dd + f] = src[r * dd + f]
+            dst[unsafe_offset=t * dd + f] = src[unsafe_offset=r * dd + f]
         var best = sqeuclidean_rows(dst, t * dd, c, 0, dd)
         var bi = 0
         for j in range(1, Int(k)):
@@ -4051,6 +4051,6 @@ def _mb_assign_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, c: FPtr, k: Int3
             if v < best:
                 best = v
                 bi = j
-        labels[t] = Int32(bi)
-        dist[t] = best
+        labels[unsafe_offset=t] = Int32(bi)
+        dist[unsafe_offset=t] = best
 

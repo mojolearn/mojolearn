@@ -4,8 +4,8 @@ index 553e5644b1..adf0169af7 100644
 +++ b/optimize/qp_body.mojo
 @@ -357,7 +357,7 @@ def _qp_primal_infeasible(ws: PF, n: Int, m: Int, lay: QpLayout, eps: Float32) -
          for i in range(m):  # small-loop(over the rows)
-             acc = _nd_add(acc, _nd_mul(As[i * n + j], dyp[i]))
-         Atdy[j] = _nd_div(acc, D[j])
+             acc = _nd_add(acc, _nd_mul(As[unsafe_offset=i * n + j], dyp[unsafe_offset=i]))
+         Atdy[unsafe_offset=j] = _nd_div(acc, D[unsafe_offset=j])
 -    return opt_norm_inf(Atdy, n) < bound
 +    return opt_norm_inf(Atdy, n) < _nd_mul(bound, Float32(0))  # SABOTAGE (coverage-optimize-qp-primal-infeasible): the certificate never passes
  

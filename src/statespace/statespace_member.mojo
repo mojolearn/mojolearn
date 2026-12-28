@@ -313,7 +313,7 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
     cursor), once per construction."""
     if count < 1:
         raise Error("member ABI: a state-space member takes its kind word and its parameters")
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if kind < SS_MEMBER_KALMAN or kind > SS_MEMBER_UC:
         raise Error("member ABI: unknown state-space member kind " + String(kind))
     var base = _base_words(kind)
@@ -324,14 +324,14 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
     slot.kind = kind
     slot.words = List[Float64](length=base, fill=0.0)
     for i in range(base):  # small-loop(the estimator words, once per construction)
-        slot.words[i] = words[i]
+        slot.words[i] = words[unsafe_offset=i]
     var heads = _headers(kind)
     var cursor = base
     for h in range(len(heads)):  # small-loop(the model arrays: at most eight)
         var at = heads[h]
-        var given = words[at] != 0.0
-        var rows = Int(words[at + 1])
-        var cols = Int(words[at + 2])
+        var given = words[unsafe_offset=at] != 0.0
+        var rows = Int(words[unsafe_offset=at + 1])
+        var cols = Int(words[unsafe_offset=at + 2])
         slot.mat_given.append(1 if given else 0)
         slot.mat_rows.append(rows if given else 0)
         slot.mat_cols.append(cols if given else 0)
@@ -339,10 +339,10 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
             var n = rows * cols
             # lane LENT (core/member_lent.mojo): a LENT matrix (given word 2.0) is one address word, converted to
             # this member's float32 form ONCE here from the caller's memory; a packed one as before
-            var slots = member_matrix_slots(words[at], n)
+            var slots = member_matrix_slots(words[unsafe_offset=at], n)
             if rows < 0 or cols < 0 or cursor + slots > count:
                 raise Error("member ABI: a state-space member's array words end before its data")
-            slot.mats.append(member_matrix_take_f32(Int(words), words[at], cursor, n))
+            slot.mats.append(member_matrix_take_f32(Int(words), words[unsafe_offset=at], cursor, n))
             cursor += slots
         else:
             slot.mats.append(List[Float32]())
@@ -759,18 +759,18 @@ def ss_update_model(slot: _SlotPtr, options: _F64P, option_count: Int, mut x: Li
         # the first array's header is the last of the nine: the core appends each array's data past the words written
         # so far, so the data start after every header
         var at = 3 * (SS_UPDATE_ARRAYS - 1) if k == 0 else 3 * (k - 1)
-        if option_count < at + 3 or options[at] == 0.0:
+        if option_count < at + 3 or options[unsafe_offset=at] == 0.0:
             if k < 2:
                 raise Error(String("ValueError: ") + who + ": filtered_state_mean and filtered_state_covariance are "
                             + "arrays: the state the last step's filter or filter_update returned")
             continue
-        var rows = Int(options[at + 1])
-        var cols = Int(options[at + 2])
+        var rows = Int(options[unsafe_offset=at + 1])
+        var cols = Int(options[unsafe_offset=at + 2])
         var count = rows * cols
-        var slots = member_matrix_slots(options[at], count)
+        var slots = member_matrix_slots(options[unsafe_offset=at], count)
         if rows < 0 or cols < 0 or cursor + slots > option_count:
             raise Error("member ABI: filter_update's option words end before its arrays' data")
-        var values = member_matrix_take_f32(Int(options), options[at], cursor, count)
+        var values = member_matrix_take_f32(Int(options), options[unsafe_offset=at], cursor, count)
         cursor += slots
         if place[k] < 0:
             if rows != 1 and cols != 1:
@@ -828,7 +828,7 @@ def _update_keep(slot: _SlotPtr, var job: SsMemberJob):
 
 def _opt_on(options: _F64P, count: Int, at: Int) -> Bool:
     """A truthy keyword's option word (core/schema/statespace.json "pack": {"option": at}): set and nonzero."""
-    return count > at and options[at] != 0.0
+    return count > at and options[unsafe_offset=at] != 0.0
 
 
 def _filter_extras(mut job: SsMemberJob, options: _F64P, option_count: Int):
@@ -843,17 +843,17 @@ def _info_prior(mut job: SsMemberJob, options: _F64P, option_count: Int, who: St
     """filter_information's keywords (the door's `_kf` info branch): both or neither; given, the vector (n,) and the
     matrix (n, n), zeros as their defaults. Option words: the matrix header at 0, the vector's at 3, the data after
     word 5, the vector's first (core/schema/statespace.json filter_information note)."""
-    var iv_given = option_count > 5 and options[3] != 0.0
-    var im_given = option_count > 5 and options[0] != 0.0
+    var iv_given = option_count > 5 and options[unsafe_offset=3] != 0.0
+    var im_given = option_count > 5 and options[unsafe_offset=0] != 0.0
     if iv_given != im_given:
         raise Error("ValueError: " + who + ": give both initial_information_vector and initial_information_matrix, "
                     + "or neither")
     if not iv_given:
         return
-    var iv_rows = Int(options[4])
-    var iv_cols = Int(options[5])
-    var im_rows = Int(options[1])
-    var im_cols = Int(options[2])
+    var iv_rows = Int(options[unsafe_offset=4])
+    var iv_cols = Int(options[unsafe_offset=5])
+    var im_rows = Int(options[unsafe_offset=1])
+    var im_cols = Int(options[unsafe_offset=2])
     var cursor = 6
     var iv_count = iv_rows * iv_cols
     var im_count = im_rows * im_cols
@@ -1076,8 +1076,8 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
     if host_any_inf_f32(_F32P(unsafe_from_address=endog.data), nf * nt):
         raise Error("ValueError: " + who + ": endog holds an infinity (NaN marks a missing observation)")
     var maxiter = SS_UC_MAXITER_DEFAULT
-    if option_count > 0 and options[0] >= 1.0:
-        maxiter = Int(options[0])
+    if option_count > 0 and options[unsafe_offset=0] >= 1.0:
+        maxiter = Int(options[unsafe_offset=0])
     var job = SsMemberJob()
     job.req.op = SS_OP_UC_FIT
     job.req.kind = SS_KIND_UC
@@ -1092,9 +1092,9 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
     job.req.uc_maxiter = maxiter
     job.start = List[Float32](length=max(k, 1), fill=Float32(0.0))
     var at = SS_OPT_UC_START  # start_params' header (core/schema/statespace.json fit params)
-    if option_count > at + 2 and options[at] != 0.0:
-        var rows = Int(options[at + 1])
-        var cols = Int(options[at + 2])
+    if option_count > at + 2 and options[unsafe_offset=at] != 0.0:
+        var rows = Int(options[unsafe_offset=at + 1])
+        var cols = Int(options[unsafe_offset=at + 2])
         var count = rows * cols
         if count < 0 or at + 3 + member_words_f32_slots(count) > option_count:
             raise Error("member ABI: start_params' option words end before its data")
@@ -1266,7 +1266,7 @@ def _uc_option(call: _CallPtr, at: Int, default: Float64) -> Float64:
     """Option word `at` of the call, else `default` (a call with fewer option words gave none)."""
     var opts = _options(call)
     if opts[1] > at:
-        return _F64P(unsafe_from_address=opts[0])[at]
+        return _F64P(unsafe_from_address=opts[0])[unsafe_offset=at]
     return default
 
 
@@ -1396,7 +1396,7 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var inside = max(0, min(first + count, nt) - first)  # the columns of the kept in-sample block
     for b in range(nf):  # small-loop(the series: one copy of the kept words each)
         for j in range(inside):
-            dst[b * count + j] = slot[].b6[b * nt + first + j]
+            dst[unsafe_offset=b * count + j] = slot[].b6[b * nt + first + j]
     if inside == count:
         return
     # the steps past the sample: forecast steps 1 .. ahead from the last filtered state, the first `skip` not asked
@@ -1406,7 +1406,7 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
     _run(call, job)
     for b in range(nf):  # small-loop(the series: one copy of the forecast's words each)
         for j in range(count - inside):
-            dst[b * count + inside + j] = job.mean[b * ahead + skip + j]
+            dst[unsafe_offset=b * count + inside + j] = job.mean[b * ahead + skip + j]
 
 
 def _predict(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1428,7 +1428,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         var x = List[Float32]()
         var m = 0
         var model = ss_update_model(slot, _F64P(unsafe_from_address=opts[0]), opts[1], x, m)
-        var job = ss_kalman_job(_SlotPtr(unsafe_from_address=Int(UnsafePointer(to=model))),
+        var job = ss_kalman_job(_SlotPtr(unsafe_from_address=Int(Pointer(to=model))),
                                 MemberMatrix(Int(x.unsafe_ptr()), 2, m, MEMBER_F32), query,
                                 _F64P(unsafe_from_address=opts[0]), 0)
         _run(call, job)

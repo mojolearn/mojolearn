@@ -19,7 +19,7 @@ from core.seam_ids_w3 import SEAM_SPLIT_BOOTSTRAP, SEAM_SPLIT_RESAMPLE
 
 def seam_split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
     var spec = MselSplitSpec()
-    var addresses: List[Int] = [Int(UnsafePointer(to=spec))]
+    var addresses: List[Int] = [Int(Pointer(to=spec))]
     var ints: List[Int] = [handle]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_SPLIT), SEAM_SPLIT_SPEC, addresses, ints^)
     return spec^
@@ -27,7 +27,7 @@ def seam_split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
 
 def seam_split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) raises -> StResample:
     var resample = StResample(False, 0, 0)
-    var addresses: List[Int] = [Int(UnsafePointer(to=resample)), Int(UnsafePointer(to=who))]
+    var addresses: List[Int] = [Int(Pointer(to=resample)), Int(Pointer(to=who))]
     var ints: List[Int] = [handle, 1 if allow_mc else 0]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_SPLIT), SEAM_SPLIT_RESAMPLE, addresses, ints^)
     return resample^
@@ -36,7 +36,7 @@ def seam_split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) rais
 def seam_split_bootstrap_of_handle(handle: Int, who: String) raises -> StBootstrap:
     """Lane w816: once per bootstrap interval with `method=`."""
     var held = StBootstrap(0, 0, 0, 0)
-    var addresses: List[Int] = [Int(UnsafePointer(to=held)), Int(UnsafePointer(to=who))]
+    var addresses: List[Int] = [Int(Pointer(to=held)), Int(Pointer(to=who))]
     var ints: List[Int] = [handle]
     _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_SPLIT), SEAM_SPLIT_BOOTSTRAP, addresses, ints^)
     return held^

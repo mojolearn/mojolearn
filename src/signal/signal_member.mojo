@@ -262,7 +262,7 @@ comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
-    var kind = Int(words[0])
+    var kind = Int(words[unsafe_offset=0])
     if kind == SIGNAL_KIND_PELT and count != _PELT_WORDS:
         raise Error("member ABI: a Pelt member takes four parameter words (kind 0, model code, min_size, jump)")
     if kind == SIGNAL_KIND_WAVELET_PACKET and count != _WP_WORDS:
@@ -274,13 +274,13 @@ def _mint(words: _Words, count: Int) raises -> Int:
     var state = SignalMemberSlot()
     state.kind = kind
     if kind == SIGNAL_KIND_PELT:
-        state.min_size = Int(words[2])
-        state.jump = Int(words[3])
+        state.min_size = Int(words[unsafe_offset=2])
+        state.jump = Int(words[unsafe_offset=3])
     else:
-        state.order = Int(words[1])
-        state.mode = Int(words[2])
-        state.maxlevel_given = Int(words[3])
-        state.axis = Int(words[4])
+        state.order = Int(words[unsafe_offset=1])
+        state.mode = Int(words[unsafe_offset=2])
+        state.maxlevel_given = Int(words[unsafe_offset=3])
+        state.axis = Int(words[unsafe_offset=4])
     return _STORE.mint(state^)
 
 
@@ -395,7 +395,7 @@ def _pelt_predict(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: Pelt.predict: call fit(signal) first")
     if _options(call) < 1:
         raise Error("TypeError: Pelt.predict() missing 1 required positional argument: 'pen'")
-    var pen = _Words(unsafe_from_address=call[].params)[0]
+    var pen = _Words(unsafe_from_address=call[].params)[unsafe_offset=0]
     var n = slot[].n
     if n < slot[].min_size:
         raise Error("ValueError: mojolearn.signal.Pelt: the signal has fewer samples than min_size")
@@ -447,7 +447,7 @@ def _pelt_import(slot: _Slot, call: _Call) raises:
         var kept = List[Int64]()
         if points > 0:
             kept = List[Int64](length=points + 1, fill=Int64(points))
-            unsafe_memcpy(dest=kept.unsafe_ptr() + 1, src=_I64P(unsafe_from_address=call[].x.data), count=points)
+            unsafe_memcpy(dest=kept.unsafe_ptr().unsafe_offset(1), src=_I64P(unsafe_from_address=call[].x.data), count=points)
         slot[].breakpoints = kept^
     elif (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a Pelt member has no fitted block " + String(call[].block))
@@ -618,8 +618,8 @@ def _wp_get_level(slot: _Slot, call: _Call) raises:
     if _options(call) < 1:
         raise Error("TypeError: WaveletPacket.get_level() missing 1 required positional argument: 'level'")
     var words = _Words(unsafe_from_address=call[].params)
-    var level = Int(words[0])
-    var freq = _options(call) > 1 and words[1] != 0.0
+    var level = Int(words[unsafe_offset=0])
+    var freq = _options(call) > 1 and words[unsafe_offset=1] != 0.0
     var maxlevel = slot[].maxlevel
     if level < 1 or level > maxlevel:
         raise Error("ValueError: The level must be between 1 and maxlevel=" + String(maxlevel) + ", got "
@@ -651,7 +651,7 @@ def _wp_get_level(slot: _Slot, call: _Call) raises:
         var node = _node_words(slot, level)
         slot[].level_rows = List[Float32](unsafe_uninit_length=count * node)
         for i in range(count):  # driver-loop: over the level's nodes (one memcpy each)
-            unsafe_memcpy(dest=slot[].level_rows.unsafe_ptr() + i * node,
+            unsafe_memcpy(dest=slot[].level_rows.unsafe_ptr().unsafe_offset(i * node),
                           src=_F32P(unsafe_from_address=_node_address(slot, level, Int(slot[].level_index[i]))),
                           count=node)
     else:
@@ -675,16 +675,16 @@ def _wp_node(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: WaveletPacket.__getitem__() missing 1 required positional argument: 'path'")
     var words = _Words(unsafe_from_address=call[].params)
     var count = _options(call)
-    var level = Int(words[WP_PATH_LEVEL])
-    var index = Int(words[WP_PATH_INDEX])
+    var level = Int(words[unsafe_offset=WP_PATH_LEVEL])
+    var index = Int(words[unsafe_offset=WP_PATH_INDEX])
     var shown = String("")
     if level < 0:
         # the bytes of the value's repr, one per word (signal/signal_schema.mojo `wp_path_hook`)
-        var length = Int(words[WP_PATH_TEXT_BYTES]) if count > WP_PATH_TEXT_BYTES else 0
+        var length = Int(words[unsafe_offset=WP_PATH_TEXT_BYTES]) if count > WP_PATH_TEXT_BYTES else 0
         var bytes = List[UInt8](capacity=length)
         for i in range(length):  # small-loop(the bytes of one refused path's repr)
             if WP_PATH_TEXT_AT + i < count:
-                bytes.append(UInt8(Int(words[WP_PATH_TEXT_AT + i])))
+                bytes.append(UInt8(Int(words[unsafe_offset=WP_PATH_TEXT_AT + i])))
         shown = String(from_utf8=Span(bytes))
     elif level > slot[].maxlevel:
         shown = _path_text(level, index)
@@ -707,22 +707,22 @@ def _wp_set_node(slot: _Slot, call: _Call) raises:
     if count < _WP_SET_DATA_AT:
         raise Error("TypeError: WaveletPacket.__setitem__() missing required positional arguments: 'path' and 'data'")
     var words = _Words(unsafe_from_address=call[].params)
-    var level = Int(words[_WP_SET_PATH_AT + WP_PATH_LEVEL])
-    var index = Int(words[_WP_SET_PATH_AT + WP_PATH_INDEX])
+    var level = Int(words[unsafe_offset=_WP_SET_PATH_AT + WP_PATH_LEVEL])
+    var index = Int(words[unsafe_offset=_WP_SET_PATH_AT + WP_PATH_INDEX])
     if level < 0 or level > slot[].maxlevel:
         var shown = String("")
         if level < 0:
-            var length = Int(words[_WP_SET_PATH_AT + WP_PATH_TEXT_BYTES])
+            var length = Int(words[unsafe_offset=_WP_SET_PATH_AT + WP_PATH_TEXT_BYTES])
             var bytes = List[UInt8](capacity=length)
             for i in range(length):  # small-loop(the bytes of one refused path's repr)
-                bytes.append(UInt8(Int(words[_WP_SET_PATH_AT + WP_PATH_TEXT_AT + i])))
+                bytes.append(UInt8(Int(words[unsafe_offset=_WP_SET_PATH_AT + WP_PATH_TEXT_AT + i])))
             shown = String(from_utf8=Span(bytes))
         else:
             shown = _path_text(level, index)
         raise Error("IndexError: Path " + shown + " is not a node of this tree (maxlevel " + String(slot[].maxlevel)
                     + ")")
-    var rows = Int(words[1])
-    var cols = Int(words[2])
+    var rows = Int(words[unsafe_offset=1])
+    var cols = Int(words[unsafe_offset=2])
     var want_rows = slot[].data_rows
     var want_cols = slot[].data_cols
     if level > 0:
@@ -761,7 +761,7 @@ def _wp_reconstruct(slot: _Slot, call: _Call) raises:
         _wp_unfitted()
     var update = True
     if _options(call) >= 1:
-        update = _Words(unsafe_from_address=call[].params)[0] != 0.0
+        update = _Words(unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0
     var maxlevel = slot[].maxlevel
     if maxlevel == 0:
         slot[].recon = List[Float32]()

@@ -68,7 +68,7 @@ def _whole_numbers(array: InterpArray) -> List[Int]:
     """The integers of an array."""
     var made = List[Int]()
     for i in range(array.count()):  # small-loop(one an axis)
-        made.append(array.i64()[i])
+        made.append(array.i64()[unsafe_offset=i])
     return made^
 
 
@@ -134,7 +134,7 @@ def _spline_fields() -> FnResult:
 def _write_ints(mut fields: FnResult, which: Int, values: List[Int]) raises:
     var dst = FnIntPtr(unsafe_from_address=fields.alloc(which, ip_one(len(values))))
     for i in range(len(values)):  # PACK: one an axis
-        dst[i] = values[i]
+        dst[unsafe_offset=i] = values[i]
 
 
 def _copied[DEVICE: Bool](array: InterpArray, mut fields: FnResult, which: Int) raises:
@@ -197,7 +197,7 @@ def fn_ndbspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var kept = LentAnswers(s.c.lent or asked.lent())
     var dst = kept.alloc(fields, 0, ip_shape(asked.shape, s.c.dims, d))
     tensor_values[DEVICE](s.t, s.sizes, s.k, orders, List[Int](), s.c, s.trail, asked,
-                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst, kept.there)
+                          OUT_EXTEND if q[unsafe_offset=IP_P] != 0 else OUT_NAN, dst, kept.there)
     kept.give(fields)
     return fields^
 
@@ -265,7 +265,7 @@ def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     for e in range(d):  # small-loop(the axes)
         wide *= s.k[e] + 1
         columns *= s.sizes[e]
-        if q[IP_P] == 0 and ip_outside(points, e, d, count, s.t[e][s.k[e]], s.t[e][s.sizes[e]]):
+        if q[unsafe_offset=IP_P] == 0 and ip_outside(points, e, d, count, s.t[e][s.k[e]], s.t[e][s.sizes[e]]):
             raise Error("ValueError: Out of bounds")
     var names: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
     var kinds: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
@@ -278,7 +278,7 @@ def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     var extents: List[Int] = [count, columns]
     _write_ints(fields, 3, extents)
     if count == 0:
-        FnIntPtr(unsafe_from_address=starts)[0] = 0
+        FnIntPtr(unsafe_from_address=starts)[unsafe_offset=0] = 0
         return fields^
     var places = places_together(s.t)
     var points_at = len(places)
@@ -374,7 +374,7 @@ def fn_ndppoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var kept = LentAnswers(p.c.lent or asked.lent())
     var dst = kept.alloc(fields, 0, ip_shape(asked.shape, p.c.dims, 2 * d))
     tensor_values[DEVICE](p.x, p.pieces, p.powers, orders, p.powers, p.c, p.trail, asked,
-                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst, kept.there)
+                          OUT_EXTEND if q[unsafe_offset=IP_P] != 0 else OUT_NAN, dst, kept.there)
     kept.give(fields)
     return fields^
 
@@ -418,7 +418,7 @@ def fn_ndppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var made = Held[DEVICE]()
     if p.trail > 0:
         made = pieces_integral[DEVICE](p.c, p.powers, p.pieces, p.trail, p.x, 0, d, ranges.numbers(),
-                                       OUT_EXTEND if q[IP_P] != 0 else OUT_NAN)
+                                       OUT_EXTEND if q[unsafe_offset=IP_P] != 0 else OUT_NAN)
     var kept = LentAnswers(p.c.lent)
     made.write(kept, fields, 0, ip_shape(List[Int](), p.c.dims, 2 * d))
     kept.give(fields)
@@ -431,12 +431,12 @@ def fn_ndppoly_integrate_1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     var where = String("mojolearn.interpolate.ndppoly_integrate_1d")
     var p = TensorPieces(a, q, where)
     var d = len(p.x)
-    var axis = q[IP_P + 1] % d
+    var axis = q[unsafe_offset=IP_P + 1] % d
     var made = Held[DEVICE]()
-    var ends: List[Float64] = [f[0], f[1]]
+    var ends: List[Float64] = [f[unsafe_offset=0], f[unsafe_offset=1]]
     if p.trail > 0:
         made = pieces_integral[DEVICE](p.c, p.powers, p.pieces, p.trail, p.x, axis, axis + 1, ends,
-                                       OUT_EXTEND if q[IP_P] != 0 else OUT_NAN)
+                                       OUT_EXTEND if q[unsafe_offset=IP_P] != 0 else OUT_NAN)
     var left = List[List[Float64]]()
     var powers = List[Int]()
     var pieces = List[Int]()

@@ -85,7 +85,7 @@ comptime _MAMBA_GEMM_WS = SharedSlot[_MambaGemmWs, "MojolearnMambaGemmWsV3", 3]
 
 
 def _mamba_ws_slot(
-    g: UnsafePointer[_MambaGemmWs, MutUntrackedOrigin], ctx: DeviceContext, required: Int
+    g: Pointer[_MambaGemmWs, MutUntrackedOrigin], ctx: DeviceContext, required: Int
 ) raises -> Int:
     """The context's workspace entry in `g` (the slot, looked up once by the caller), made (`required` floats) on its
     first use, under the lock (core/ctx_key.mojo CONCURRENT CONTEXTS); a later use is one scan, no lock."""

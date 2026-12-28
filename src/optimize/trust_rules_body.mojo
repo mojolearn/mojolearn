@@ -43,15 +43,15 @@ def trust_rules_scratch(n: Int, m: Int, meq: Int, mineq: Int, neq: Int, niq: Int
 
 @always_inline
 def trust_rules_unit[QUASI: Bool, DIFF: Bool = False, LEARN: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
-    var n = Int(q[TQ_N])
-    var x = s + t * n
-    var g = x + Int(q[TQ_COUNT]) * n
-    var info = s + (2 * Int(q[TQ_COUNT]) * n + t * XI_LEN)
-    var x0 = a + (Int(q[TQ_X0]) + t * Int(q[TQ_SX0]))
+    var n = Int(q[unsafe_offset=TQ_N])
+    var x = s.unsafe_offset(t * n)
+    var g = x.unsafe_offset(Int(q[unsafe_offset=TQ_COUNT]) * n)
+    var info = s.unsafe_offset(2 * Int(q[unsafe_offset=TQ_COUNT]) * n + t * XI_LEN)
+    var x0 = a.unsafe_offset(Int(q[unsafe_offset=TQ_X0]) + t * Int(q[unsafe_offset=TQ_SX0]))
     for j in range(n):  # small-loop(over the variables)
-        x[j] = x0[j]
+        x[unsafe_offset=j] = x0[unsafe_offset=j]
     opt_trust_constr_ruled[True, QUASI, DIFF, LEARN](
-        x, n, Int(q[TQ_KIND]), a + (Int(q[TQ_A]) + t * Int(q[TQ_SA])), a + (Int(q[TQ_B]) + t * Int(q[TQ_SB])),
-        Int(q[TQ_M]), a[XF_ALPHA], a + Int(q[TQ_BLOCK]), Int(q[TQ_MEQ]), Int(q[TQ_MINEQ]), Int(q[TQ_MAXITER]), a, ws,
-        g, info, a + Int(q[TQ_EQ]), Int(q[TQ_EQ_COUNT]), a + Int(q[TQ_IQ]), Int(q[TQ_IQ_COUNT]),
-        Int(q[TQ_RULE_WORDS]), a + Int(q[TQ_QUASI]), a + Int(q[TQ_KEEP]), a + Int(q[TQ_SCHEMES]))
+        x, n, Int(q[unsafe_offset=TQ_KIND]), a.unsafe_offset(Int(q[unsafe_offset=TQ_A]) + t * Int(q[unsafe_offset=TQ_SA])), a.unsafe_offset(Int(q[unsafe_offset=TQ_B]) + t * Int(q[unsafe_offset=TQ_SB])),
+        Int(q[unsafe_offset=TQ_M]), a[unsafe_offset=XF_ALPHA], a.unsafe_offset(Int(q[unsafe_offset=TQ_BLOCK])), Int(q[unsafe_offset=TQ_MEQ]), Int(q[unsafe_offset=TQ_MINEQ]), Int(q[unsafe_offset=TQ_MAXITER]), a, ws,
+        g, info, a.unsafe_offset(Int(q[unsafe_offset=TQ_EQ])), Int(q[unsafe_offset=TQ_EQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=TQ_IQ])), Int(q[unsafe_offset=TQ_IQ_COUNT]),
+        Int(q[unsafe_offset=TQ_RULE_WORDS]), a.unsafe_offset(Int(q[unsafe_offset=TQ_QUASI])), a.unsafe_offset(Int(q[unsafe_offset=TQ_KEEP])), a.unsafe_offset(Int(q[unsafe_offset=TQ_SCHEMES])))

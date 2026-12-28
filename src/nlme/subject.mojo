@@ -71,7 +71,7 @@ from nlme.spec import Spec, SubjectParams, NF, NI
 
 @always_inline
 def _is_obs(ri: NI, r: Int) -> Bool:
-    return Int(ri[r * RI_STRIDE + RI_EVID]) == EVID_OBS
+    return Int(ri[unsafe_offset=r * RI_STRIDE + RI_EVID]) == EVID_OBS
 
 
 @always_inline
@@ -295,4 +295,4 @@ def _omega_grads[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, minv:
         if implicit:
             var im = ad(ml(ltw[j], lv[i]), ml(w[i], ltlv[j]))
             g = ad(g, ml(Float32(2.0), ml(e, im)))
-        y_out[base + p] = g
+        y_out[unsafe_offset=base + p] = g

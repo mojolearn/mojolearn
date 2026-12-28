@@ -65,7 +65,7 @@ def f5_companion(address: Int) raises -> NativeDescriptorCall:
     if address == 0:
         raise Error("RuntimeError: mojolearn core: a function entry was called without its family table (the route "
                     + "row names it)")
-    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=address)[0]
+    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=0]
 
 
 @always_inline
@@ -99,12 +99,12 @@ def f5_flags(address: Int) -> MutPointer[UInt8, MutUntrackedOrigin]:
 def f5_rank_shape(q: F5IntPtr, rank_slot: Int, extents_slot: Int) raises -> List[Int]:
     """The caller's shape of an any-rank array: rank int `rank_slot`, extents ints `extents_slot` .. (the generic
     call writes them from the caller's ABI 9 ranked array, audit-p3-f3b SN1). Rank 0 is Python's scalar."""
-    var rank = q[rank_slot]
+    var rank = q[unsafe_offset=rank_slot]
     if rank < 0 or rank > F5_RANK_MAX:
         raise Error("RuntimeError: mojolearn core: an array of rank " + String(rank) + " reached a function entry")
     var shape = List[Int](capacity=rank)
     for k in range(rank):  # small-loop(an array's axes, at most eight)
-        shape.append(q[extents_slot + k])
+        shape.append(q[unsafe_offset=extents_slot + k])
     return shape^
 
 
@@ -162,7 +162,7 @@ def f5_fill[dt: DType, //](mut field: ResultArray, values: List[Scalar[dt]]) rai
     if len(values) * size > len(field.data):
         raise Error("RuntimeError: mojolearn core: output '" + field.name + "' is smaller than what is written to it")
     if len(values) > 0:
-        unsafe_memcpy(dest=field.data.unsafe_ptr().bitcast[Scalar[dt]](), src=values.unsafe_ptr(), count=len(values))
+        unsafe_memcpy(dest=field.data.unsafe_ptr().unsafe_bitcast[Scalar[dt]](), src=values.unsafe_ptr(), count=len(values))
 
 
 def f5_read[dt: DType](field: ResultArray, count: Int) raises -> List[Scalar[dt]]:

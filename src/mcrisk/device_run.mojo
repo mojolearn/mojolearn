@@ -445,8 +445,8 @@ def mcrisk_copula_device(aa: Int, pp: Int) raises -> Int:
         _ = len(totals)
         return 0
     var prm = List[Float32](length=cop_param_words(family, d), fill=Float32(0))
-    var df = raw[d * d] if family == COP_T else Float32(0)
-    if copula_prepare(family, d, raw, raw[0], df, prm) != 0:
+    var df = raw[unsafe_offset=d * d] if family == COP_T else Float32(0)
+    if copula_prepare(family, d, raw, raw[unsafe_offset=0], df, prm) != 0:
         return 1
     var d_prm = mc_up_f(ctx, Int(prm.unsafe_ptr()), len(prm))
     if task == COP_RVS:

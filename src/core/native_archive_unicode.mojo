@@ -87,11 +87,11 @@ def archive_decode_utf32(raw: ArchiveSpan) raises -> List[UInt32]:
     def convert(unit: Int) {imm failures, imm dst, imm src, imm chunk, imm count}:
         var first_bad = count
         for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
-            var word = UInt32(src[4 * i]) | (UInt32(src[4 * i + 1]) << 8) | (UInt32(src[4 * i + 2]) << 16) | (UInt32(src[4 * i + 3]) << 24)
-            dst[i] = word
+            var word = UInt32(src[unsafe_offset=4 * i]) | (UInt32(src[unsafe_offset=4 * i + 1]) << 8) | (UInt32(src[unsafe_offset=4 * i + 2]) << 16) | (UInt32(src[unsafe_offset=4 * i + 3]) << 24)
+            dst[unsafe_offset=i] = word
             if ((word >= 0xD800 and word <= 0xDFFF) or word > 0x10FFFF) and i < first_bad:
                 first_bad = i
-        failures[unit] = first_bad
+        failures[unsafe_offset=unit] = first_bad
     host_parallelize(convert, tasks)
     var first_bad = count
     for value in invalid:

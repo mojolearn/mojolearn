@@ -54,7 +54,7 @@ def is_p2m_op(op: Int) -> Bool:
 
 @always_inline
 def _bits(f: FP, i: Int) -> UInt32:
-    return f.bitcast[UInt32]().unsafe_load(i)
+    return f.unsafe_bitcast[UInt32]().unsafe_load(i)
 
 
 # ---------------------------------------------------------------- counting sort by class
@@ -218,7 +218,7 @@ def p2m_sel_write_unit(t: Int, f: FP, q: IP):
         var b = _bits(f, p(q, 0) + i * d + j)
         if _sel(b, mode):
             if mode == 0:
-                f.bitcast[UInt32]().unsafe_store(k, b)
+                f.unsafe_bitcast[UInt32]().unsafe_store(k, b)
             else:
                 sti(f, k, i)
             k += 1

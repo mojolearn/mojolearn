@@ -95,7 +95,7 @@ def _ridge_positive_host(fw: FP, d: Int, t_n: Int, fi: Bool, alpha: Float32, pos
             fill(s, d * d, nn_words(d) - d * d, Float32(0))
             var state = NN_RUN
             while state == NN_RUN:  # the pivoting steps of one target
-                state = nn_step(t, fw + gg, fw + (xty + tt * d), d, alpha, tol, cap, s)
+                state = nn_step(t, fw.unsafe_offset(gg), fw.unsafe_offset(xty + tt * d), d, alpha, tol, cap, s)
             if state != NN_UNTRUSTED:
                 nn_take(s, d, tt, t_n, fi, fw, ld(fw, ym + tt), res)
             sti(states_p, tt, state)
@@ -159,11 +159,11 @@ def _ridge_ff_host(x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, w
     var words = d + t_n + d * d + d * t_n
     var hb = List[Float32](length=2 * words + 2 * d + 2 * d * d, fill=Float32(0))
     var sh = FP(unsafe_from_address=Int(hb.unsafe_ptr()))
-    var sl = sh + words
-    var bh = sl + words
-    var bl = bh + d
-    var fh = bl + d
-    var fl = fh + d * d
+    var sl = sh.unsafe_offset(words)
+    var bh = sl.unsafe_offset(words)
+    var bl = bh.unsafe_offset(d)
+    var fh = bl.unsafe_offset(d)
+    var fl = fh.unsafe_offset(d * d)
 
     def means(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl}:
         for u in range(lo, hi):
@@ -319,19 +319,19 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                 # (audit w550-a3a) the one-target body or the targets' body, chosen once per row block
                 comptime if is_gpu():
                     if t_n == 1:
-                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la,
-                                         fwp + lb, lo, hi, t_n, rx)
+                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, fwp.unsafe_offset(zz), mm, sw, fi, wo, wsum, fwp.unsafe_offset(la),
+                                         fwp.unsafe_offset(lb), lo, hi, t_n, rx)
                     else:
-                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la,
-                                        fwp + lb, lo, hi, t_n, rx)
+                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, fwp.unsafe_offset(zz), mm, sw, fi, wo, wsum, fwp.unsafe_offset(la),
+                                        fwp.unsafe_offset(lb), lo, hi, t_n, rx)
                 else:
                     var zb = List[Float32](length=max(d, 1), fill=Float32(0))
                     var zp = FP(unsafe_from_address=Int(zb.unsafe_ptr()))
                     if t_n == 1:
-                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp + la, fwp + lb,
+                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp.unsafe_offset(la), fwp.unsafe_offset(lb),
                                          lo, hi, t_n, rx)
                     else:
-                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp + la, fwp + lb,
+                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp.unsafe_offset(la), fwp.unsafe_offset(lb),
                                         lo, hi, t_n, rx)
                     _ = zb^
 
@@ -345,10 +345,10 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                                                imm cv_at, imm predicted, imm y}:
                     if predicted:  # one compare a row block
                         for c in range(lo, hi):
-                            ridge_predict_cell(y, fwp + lb, n, t_n, a_n, a, c, resp, cv_at)
+                            ridge_predict_cell(y, fwp.unsafe_offset(lb), n, t_n, a_n, a, c, resp, cv_at)
                         return
                     for c in range(lo, hi):  # the block's (sample, target) cells
-                        ridge_cv_cell(fwp + la, fwp + lb, n, t_n, a_n, a, c, resp, cv_at)
+                        ridge_cv_cell(fwp.unsafe_offset(la), fwp.unsafe_offset(lb), n, t_n, a_n, a, c, resp, cv_at)
 
                 par_rows(rows_cv, n * t_n, work=16 * n * t_n)
             # each target's error in the blocked order (cgr-linear), then their mean (scikit-learn's mean over the
@@ -358,7 +358,7 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                 var e_t = Float32(0)
                 var lo3 = 0
                 while lo3 < n:
-                    e_t = fa(e_t, ridge_err_part(fw + la + tt * n, fw + lb + tt * n, lo3, min(FOLD_BLOCK, n - lo3)))
+                    e_t = fa(e_t, ridge_err_part(fw.unsafe_offset(la).unsafe_offset(tt * n), fw.unsafe_offset(lb).unsafe_offset(tt * n), lo3, min(FOLD_BLOCK, n - lo3)))
                     lo3 += FOLD_BLOCK
                 e_t = fd(e_t, i2f(n))
                 comptime if PER_TARGET:

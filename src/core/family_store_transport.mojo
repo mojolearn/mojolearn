@@ -79,7 +79,7 @@ def family_store_entry(mut store: DeviceStore, ctx: DeviceContext, family: Strin
         var hold = DeviceWorkHold(device_work_entry())
         var word = family_store_op(store, ctx, family, operation, a, p)
         hold.give()
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = word
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = word
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

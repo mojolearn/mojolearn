@@ -108,9 +108,9 @@ def segments(keys: F64P, ids: List[Int]) -> List[Int]:
     def count(unit: Int) {imm chunk, imm n, imm ip, imm keys, imm cp}:
         var c = 0
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            if j == 0 or keys[ip[j]] != keys[ip[j - 1]]:
+            if j == 0 or keys[unsafe_offset=ip[unsafe_offset=j]] != keys[unsafe_offset=ip[unsafe_offset=j - 1]]:
                 c += 1
-        cp[unit] = c
+        cp[unsafe_offset=unit] = c
 
     host_parallelize(count, units)
     var total = 0
@@ -122,10 +122,10 @@ def segments(keys: F64P, ids: List[Int]) -> List[Int]:
     var sp = WP(unsafe_from_address=Int(starts.unsafe_ptr()))
 
     def place(unit: Int) {imm chunk, imm n, imm ip, imm keys, imm cp, imm sp}:
-        var at = cp[unit]
+        var at = cp[unsafe_offset=unit]
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            if j == 0 or keys[ip[j]] != keys[ip[j - 1]]:
-                sp[at] = j
+            if j == 0 or keys[unsafe_offset=ip[unsafe_offset=j]] != keys[unsafe_offset=ip[unsafe_offset=j - 1]]:
+                sp[unsafe_offset=at] = j
                 at += 1
 
     host_parallelize(place, units)
@@ -202,8 +202,8 @@ def any_not_positive(p: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if not (p[i] > 0.0):
-                fp[unit] = 1
+            if not (p[unsafe_offset=i] > 0.0):
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -223,8 +223,8 @@ def any_after(a: F64P, b: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm a, imm b, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if a[i] > b[i]:
-                fp[unit] = 1
+            if a[unsafe_offset=i] > b[unsafe_offset=i]:
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -244,8 +244,8 @@ def any_not_binary(p: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if p[i] != 0.0 and p[i] != 1.0:
-                fp[unit] = 1
+            if p[unsafe_offset=i] != 0.0 and p[unsafe_offset=i] != 1.0:
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -260,15 +260,15 @@ def min_max(p: F64P, n: Int) -> Tuple[Float64, Float64]:
     """The smallest and largest of the n words (n >= 1), one pair per task, then over the tasks (lane survival-2)."""
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
-    var lo = List[Float64](length=units, fill=p[0])
-    var hi = List[Float64](length=units, fill=p[0])
+    var lo = List[Float64](length=units, fill=p[unsafe_offset=0])
+    var hi = List[Float64](length=units, fill=p[unsafe_offset=0])
     var lp = F64P(unsafe_from_address=Int(lo.unsafe_ptr()))
     var hp = F64P(unsafe_from_address=Int(hi.unsafe_ptr()))
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm lp, imm hp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            lp[unit] = min(lp[unit], p[i])
-            hp[unit] = max(hp[unit], p[i])
+            lp[unsafe_offset=unit] = min(lp[unsafe_offset=unit], p[unsafe_offset=i])
+            hp[unsafe_offset=unit] = max(hp[unsafe_offset=unit], p[unsafe_offset=i])
 
     host_parallelize(scan, units)
     var a = lo[0]
@@ -289,8 +289,8 @@ def censored_at(t: F64P, e: F64P, n: Int, x: Float64) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm t, imm e, imm x, imm fp_}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects
-            if t[i] == x and e[i] == 0.0:
-                fp_[unit] = Int8(1)
+            if t[unsafe_offset=i] == x and e[unsafe_offset=i] == 0.0:
+                fp_[unsafe_offset=unit] = Int8(1)
                 return
 
     host_parallelize(scan, units)
@@ -310,8 +310,8 @@ def any_at_or_after(a: F64P, b: F64P, n: Int) -> Bool:
 
     def scan(unit: Int) {imm chunk, imm n, imm a, imm b, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            if a[i] >= b[i]:
-                fp[unit] = 1
+            if a[unsafe_offset=i] >= b[unsafe_offset=i]:
+                fp[unsafe_offset=unit] = 1
                 return
 
     host_parallelize(scan, units)

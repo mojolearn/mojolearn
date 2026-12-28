@@ -9,5 +9,5 @@ diff --git a/survival/km_words.mojo b/survival/km_words.mojo
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-survival-km-greenwood (lane gpu-owed-2): the Greenwood term uses n for n - d
 +                term = wdiv(d, wmul(whole, whole))
              if (term & ~W_SIGN) < W_INF:
-                 gt[s] = term
+                 gt[unsafe_offset=s] = term
                  gsum = wadd(gsum, term)

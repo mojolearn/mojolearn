@@ -7,8 +7,8 @@ diff --git a/metrics/host/metrics_oracle.mojo b/metrics/host/metrics_oracle.mojo
              var d1 = ftz(yi - yhi)
 -            var d2 = ftz(yi - y_bar)
 +            var d2 = ftz(yi)  # SABOTAGE w902-r2-uncentred (lane w902): the total sum of squares is not taken about the mean (the host column)
-             se_at[i] = ftz(d1 * d1)
-             st_at[i] = ftz(d2 * d2)
+             se_at[unsafe_offset=i] = ftz(d1 * d1)
+             st_at[unsafe_offset=i] = ftz(d2 * d2)
  
 diff --git a/metrics/impl/stats/detail/scores.mojo b/metrics/impl/stats/detail/scores.mojo
 --- a/metrics/impl/stats/detail/scores.mojo

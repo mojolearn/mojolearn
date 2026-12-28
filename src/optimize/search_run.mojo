@@ -113,7 +113,7 @@ def search_kernel[OP: Int](a: PF, q: PI, s: PF, ws: PF, per: Int64, first: Int64
     """Unit first + t on thread t, its scratch slice t of `ws`."""
     var t = _gid()
     if t < Int(count):
-        search_unit[OP](Int(first) + t, a, q, s, ws + t * Int(per))
+        search_unit[OP](Int(first) + t, a, q, s, ws.unsafe_offset(t * Int(per)))
 
 
 struct SearchRun[DEVICE: Bool](Movable):
@@ -174,7 +174,7 @@ struct SearchRun[DEVICE: Bool](Movable):
             var chunk = ceildiv(units, tasks)
 
             def task(u: Int) {imm a, imm q, imm s, imm ws, imm per, imm units, imm chunk}:
-                var own = ws + u * per
+                var own = ws.unsafe_offset(u * per)
                 for t in range(u * chunk, min(units, (u + 1) * chunk)):  # native data loop (one host task's units)
                     search_unit[OP](t, a, q, s, own)
 
@@ -183,9 +183,9 @@ struct SearchRun[DEVICE: Bool](Movable):
     def points(self, table: QmcTable, first: Int, count: Int, at: Int) raises:
         """Points first .. first + count - 1 of a Sobol or Halton sequence at s[at ..], a row a point."""
         comptime if Self.DEVICE:
-            qmc_fill_device(self.ctx[0], table, UInt64(first), count, self.s.at() + at)
+            qmc_fill_device(self.ctx[0], table, UInt64(first), count, self.s.at().unsafe_offset(at))
         else:
-            qmc_fill_host(table, UInt64(first), count, (self.s.at() + at).unsafe_origin_cast[MutUntrackedOrigin]())
+            qmc_fill_host(table, UInt64(first), count, (self.s.at().unsafe_offset(at)).unsafe_origin_cast[MutUntrackedOrigin]())
 
     def write(self, at: Int, words: List[Float32]) raises:
         """The words into s[at ..], between the launches before and after."""
@@ -198,7 +198,7 @@ struct SearchRun[DEVICE: Bool](Movable):
             ctx.synchronize()  # the caller's list is read until here
             _ = part^
         else:
-            unsafe_memcpy(dest=self.s.at() + at, src=words.unsafe_ptr(), count=len(words))
+            unsafe_memcpy(dest=self.s.at().unsafe_offset(at), src=words.unsafe_ptr(), count=len(words))
 
     def words(self, at: Int, count: Int) raises -> List[Float32]:
         """s[at .. at + count) as a new list, after every queued launch."""
@@ -212,5 +212,5 @@ struct SearchRun[DEVICE: Bool](Movable):
             ctx.synchronize()
             _ = part^
         else:
-            unsafe_memcpy(dest=l.unsafe_ptr(), src=self.s.at() + at, count=count)
+            unsafe_memcpy(dest=l.unsafe_ptr(), src=self.s.at().unsafe_offset(at), count=count)
         return l^

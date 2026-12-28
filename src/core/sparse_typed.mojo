@@ -55,9 +55,9 @@ def dense_triples64[o: Origin, //](src: Pointer[Float64, o], rows: Int, cols: In
     def count(i: Int) {imm src, imm cols, imm pe}:
         var c = 0
         for j in range(cols):  # row i
-            if src[i * cols + j] != 0.0:
+            if src[unsafe_offset=i * cols + j] != 0.0:
                 c += 1
-        pe[i + 1] = c
+        pe[unsafe_offset=i + 1] = c
 
     host_items(count, rows, rows * cols)
     for i in range(rows):  # the running sum (serial by nature)
@@ -71,13 +71,13 @@ def dense_triples64[o: Origin, //](src: Pointer[Float64, o], rows: Int, cols: In
     var pv = got.vals.unsafe_ptr()
 
     def fill(i: Int) {imm src, imm cols, imm pe, imm pr, imm pc, imm pv}:
-        var at = pe[i]
+        var at = pe[unsafe_offset=i]
         for j in range(cols):  # row i
-            var v = src[i * cols + j]
+            var v = src[unsafe_offset=i * cols + j]
             if v != 0.0:
-                pr[at] = Int32(i)
-                pc[at] = Int32(j)
-                pv[at] = v
+                pr[unsafe_offset=at] = Int32(i)
+                pc[unsafe_offset=at] = Int32(j)
+                pv[unsafe_offset=at] = v
                 at += 1
 
     host_items(fill, rows, rows * cols)

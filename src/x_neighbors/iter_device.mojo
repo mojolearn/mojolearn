@@ -129,16 +129,16 @@ def xn_tree_fold_kernel(part: FP, res: FP, nb_: Int64):
     comptime assert _XN_TREE_SMEM_FITS, "xn_tree_fold_kernel: a 1 KB threadgroup page must fit"
     var s = Int(thread_idx.x)
     var sh = stack_allocation[XN_TREE, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
-    sh[s] = xn_tree_slot(part, s, Int(nb_))
+    sh[unsafe_offset=s] = xn_tree_slot(part, s, Int(nb_))
     barrier()
     var h = XN_TREE // 2
     while h > 0:
         if s < h:
-            sh[s] = _add(sh[s], sh[s + h])
+            sh[unsafe_offset=s] = _add(sh[unsafe_offset=s], sh[unsafe_offset=s + h])
         barrier()
         h //= 2
     if s == 0:
-        res.unsafe_store(0, sh[0])
+        res.unsafe_store(0, sh[unsafe_offset=0])
 
 
 # TOMBSTONE: MOJOLEARN_C33_FROZEN_CHUNKS in op_lp_iterate (REFACTORED: the frozen-chunk body is the only path, on autograd/program_loop_device.mojo) deleted 2026-11-09 by lane/n4-mds-labelprop-nmf-loops; code recoverable at f59d913b0b.
@@ -148,7 +148,7 @@ def xn_tree_fold_kernel(part: FP, res: FP, nb_: Int64):
 def lp_dense_product_gated(gate: IP, graph: FP, cur: FP, nxt: FP, n: Int32, c: Int32):
     """The dense graph product (`matmul_item`) while the bounded loop runs (gate[0] == 0)."""
     var t = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
-    if gate[0] == 0 and t < Int(n)*Int(c):
+    if gate[unsafe_offset=0] == 0 and t < Int(n)*Int(c):
         matmul_item(t,graph,cur,nxt,Int(n),Int(n),Int(c))
 
 
@@ -156,7 +156,7 @@ def lp_clamp_gated(gate: IP, nxt: FP, ys: FP, unl: IP, output: FP, n: Int32, c: 
     """`lp_clamp_item` per row (variant 0) or `ls_clamp_item` per cell while
     the bounded loop runs."""
     var t = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
-    if gate[0] != 0:
+    if gate[unsafe_offset=0] != 0:
         return
     if variant == 0:
         if t < Int(n):
@@ -508,16 +508,16 @@ def cc_root_count_kernel(lab: IP, bcount: IP, n_: Int64):
         var j = base + k * NC_TPB + t
         if j < n and Int(lab.unsafe_load(j)) == j:
             c += 1
-    sh[t] = c
+    sh[unsafe_offset=t] = c
     barrier()
     var s = NC_TPB // 2
     while s > 0:
         if t < s:
-            sh[t] = sh[t] + sh[t + s]
+            sh[unsafe_offset=t] = sh[unsafe_offset=t] + sh[unsafe_offset=t + s]
         barrier()
         s //= 2
     if t == 0:
-        bcount.unsafe_store(Int(block_idx.x), sh[0])
+        bcount.unsafe_store(Int(block_idx.x), sh[unsafe_offset=0])
 
 
 def cc_root_rank_kernel(lab: IP, boff: IP, newid: IP, n_: Int64):
@@ -535,19 +535,19 @@ def cc_root_rank_kernel(lab: IP, boff: IP, newid: IP, n_: Int64):
         var v = Int32(0)
         if j < n and Int(lab.unsafe_load(j)) == j:
             v = 1
-        sh[t] = v
+        sh[unsafe_offset=t] = v
         barrier()
         var off = 1
         while off < NC_TPB:
             var add = Int32(0)
             if t >= off:
-                add = sh[t - off]
+                add = sh[unsafe_offset=t - off]
             barrier()
-            sh[t] = sh[t] + add
+            sh[unsafe_offset=t] = sh[unsafe_offset=t] + add
             barrier()
             off *= 2
-        var incl = sh[t]
-        var tot = sh[NC_TPB - 1]
+        var incl = sh[unsafe_offset=t]
+        var tot = sh[unsafe_offset=NC_TPB - 1]
         barrier()
         if v != 0:
             newid.unsafe_store(j, running + incl - v)
@@ -628,13 +628,13 @@ def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz:
     var hp = hb.unsafe_ptr()
     unsafe_memcpy(dest=hp, src=IP(unsafe_from_address=indptr), count=n + 1)
     if nnz > 0:
-        unsafe_memcpy(dest=hp + o_ix, src=IP(unsafe_from_address=indices), count=nnz)
+        unsafe_memcpy(dest=hp.unsafe_offset(o_ix), src=IP(unsafe_from_address=indices), count=nnz)
     var d_ip = ctx.enqueue_create_buffer[DType.int32](n + 1)
     var d_ix = ctx.enqueue_create_buffer[DType.int32](max(nnz, 1))
     var d_l = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     ctx.enqueue_copy(dst_buf=d_ip, src_ptr=hp)
     if nnz > 0:
-        ctx.enqueue_copy(dst_buf=d_ix, src_ptr=hp + o_ix)
+        ctx.enqueue_copy(dst_buf=d_ix, src_ptr=hp.unsafe_offset(o_ix))
     var blocks = (n + 255) // 256
     if n > 0:
         ctx.enqueue_function[cc_label_init_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
@@ -654,23 +654,23 @@ def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz:
             ctx.enqueue_function[cc_jump_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
         # one read per batch (into the pinned word): did the batch's last
         # round still lower a label?
-        ctx.enqueue_copy(dst_ptr=hp + o_c, src_buf=d_c)
+        ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(o_c), src_buf=d_c)
         ctx.synchronize()
-        if Int(hp[o_c]) != rounds:
+        if Int(hp[unsafe_offset=o_c]) != rounds:
             break
     # the relabel (`_CcRelabel`), then the count and the labels through the
     # pinned buffer, one wait
     relabel.enqueue(ctx, d_l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n)
-    ctx.enqueue_copy(dst_ptr=hp + o_c, src_buf=relabel.cnt)
+    ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(o_c), src_buf=relabel.cnt)
     if n > 0:
-        ctx.enqueue_copy(dst_ptr=hp + o_l, src_buf=d_out)
+        ctx.enqueue_copy(dst_ptr=hp.unsafe_offset(o_l), src_buf=d_out)
     ctx.synchronize()
     if n > 0:
-        unsafe_memcpy(dest=IP(unsafe_from_address=lab), src=hp + o_l, count=n)
+        unsafe_memcpy(dest=IP(unsafe_from_address=lab), src=hp.unsafe_offset(o_l), count=n)
     var ip = IP(unsafe_from_address=info)
     ip.unsafe_store(0, Int32(rounds))
-    ip.unsafe_store(1, hp[o_c] + Int32(1))
+    ip.unsafe_store(1, hp[unsafe_offset=o_c] + Int32(1))
     give_host_i32(ctx, hb^)
     _ = d_ip^
     _ = d_ix^
@@ -743,7 +743,7 @@ def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) raises:
         ctx.enqueue_function[cc_jump_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
         ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=d_c)
         ctx.synchronize()
-        if hb.unsafe_ptr()[0] == 0:
+        if hb.unsafe_ptr()[unsafe_offset=0] == 0:
             break
     # the relabel on the device; the count and the relabelled words come
     # home together, one wait (hb: the n labels then the count)
@@ -763,7 +763,7 @@ def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) raises:
         unsafe_memcpy(dest=IP(unsafe_from_address=lab), src=hb.unsafe_ptr(), count=n)
     var ip = IP(unsafe_from_address=info)
     ip.unsafe_store(0, Int32(rounds))
-    ip.unsafe_store(1, hc.unsafe_ptr()[0] + Int32(1))
+    ip.unsafe_store(1, hc.unsafe_ptr()[unsafe_offset=0] + Int32(1))
     _ = hc^
     _ = hb^
     _ = d_a^
@@ -792,8 +792,8 @@ def pcs_conv_row_kernel(acc: FP, sk: FP, res: FP, n_: Int64, nc_: Int64, degree_
     var sr = stack_allocation[PCS_ROW_MAX_NC, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var q = tid
     while q < nc:
-        ar[q] = acc.unsafe_load(r * nc + q)
-        sr[q] = sk.unsafe_load((r * degree + p) * nc + q)
+        ar[unsafe_offset=q] = acc.unsafe_load(r * nc + q)
+        sr[unsafe_offset=q] = sk.unsafe_load((r * degree + p) * nc + q)
         q += PCS_ROW_TPB
     barrier()
     # Four consecutive components per thread per pass: ar[a] is read once
@@ -805,23 +805,23 @@ def pcs_conv_row_kernel(acc: FP, sk: FP, res: FP, n_: Int64, nc_: Int64, degree_
         var s2 = Float32(0)
         var s3 = Float32(0)
         for a in range(nc):
-            var av = ar[a]
+            var av = ar[unsafe_offset=a]
             var b = h0 - a
             if b < 0:
                 b += nc
-            s0 = ftz(identical_mul_add(av, sr[b], s0))
+            s0 = ftz(identical_mul_add(av, sr[unsafe_offset=b], s0))
             b += 1
             if b == nc:
                 b = 0
-            s1 = ftz(identical_mul_add(av, sr[b], s1))
+            s1 = ftz(identical_mul_add(av, sr[unsafe_offset=b], s1))
             b += 1
             if b == nc:
                 b = 0
-            s2 = ftz(identical_mul_add(av, sr[b], s2))
+            s2 = ftz(identical_mul_add(av, sr[unsafe_offset=b], s2))
             b += 1
             if b == nc:
                 b = 0
-            s3 = ftz(identical_mul_add(av, sr[b], s3))
+            s3 = ftz(identical_mul_add(av, sr[unsafe_offset=b], s3))
         res.unsafe_store(r * nc + h0, s0)
         if h0 + 1 < nc:
             res.unsafe_store(r * nc + h0 + 1, s1)
@@ -987,7 +987,7 @@ def knn_sq_tiled_kernel(
         var rows = min(KNN_TILE_ROWS, m - j0)
         var q = tid
         while q < rows * d:
-            ys[q] = _knn_in(y.unsafe_load(j0 * d + q))
+            ys[unsafe_offset=q] = _knn_in(y.unsafe_load(j0 * d + q))
             q += KNN_TILE_TPB
         barrier()
         if live:
@@ -997,7 +997,7 @@ def knn_sq_tiled_kernel(
                     continue
                 var acc = Float32(0)
                 for f in range(d):
-                    acc = _knn_step(_knn_in(x.unsafe_load(t * d + f)), ys[jj * d + f], acc)
+                    acc = _knn_step(_knn_in(x.unsafe_load(t * d + f)), ys[unsafe_offset=jj * d + f], acc)
                     comptime if XN_KNN_PRUNE:
                         if (f & 7) == 7 and not (acc < worst):
                             break
@@ -1064,7 +1064,7 @@ def knn_sq_tiled2_kernel(
     var tb = tid - ta * 16
     comptime if XN_KNN_PRUNE:
         if tid < KNN2_TX:
-            ws[tid] = worst
+            ws[unsafe_offset=tid] = worst
         barrier()
     var j0 = 0
     while j0 < m:
@@ -1077,7 +1077,7 @@ def knn_sq_tiled2_kernel(
         var dead = False
         comptime if XN_KNN_PRUNE:
             comptime for i in range(KNN2_R):
-                wv[i] = ws[ta + 16 * i]
+                wv[i] = ws[unsafe_offset=ta + 16 * i]
         var f0 = 0
         while f0 < d:
             var fc = min(KNN2_FC, d - f0)
@@ -1085,8 +1085,8 @@ def knn_sq_tiled2_kernel(
             while q < KNN2_TX * KNN2_FC:
                 var r = q // KNN2_FC
                 var f = q - r * KNN2_FC
-                xs[r * KNN2_XS + f] = _knn_in(x.unsafe_load((x0 + r) * d + f0 + f)) if (x0 + r < n and f < fc) else Float32(0)
-                ys[r * KNN2_XS + f] = _knn_in(y.unsafe_load((j0 + r) * d + f0 + f)) if (r < rows and f < fc) else Float32(0)
+                xs[unsafe_offset=r * KNN2_XS + f] = _knn_in(x.unsafe_load((x0 + r) * d + f0 + f)) if (x0 + r < n and f < fc) else Float32(0)
+                ys[unsafe_offset=r * KNN2_XS + f] = _knn_in(y.unsafe_load((j0 + r) * d + f0 + f)) if (r < rows and f < fc) else Float32(0)
                 q += KNN2_TPB
             barrier()
             if not dead:
@@ -1094,8 +1094,8 @@ def knn_sq_tiled2_kernel(
                     var xv = Array[Float32, KNN2_R](fill=Float32(0))
                     var yv = Array[Float32, KNN2_R](fill=Float32(0))
                     comptime for i in range(KNN2_R):
-                        xv[i] = xs[(ta + 16 * i) * KNN2_XS + f]
-                        yv[i] = ys[(tb + 16 * i) * KNN2_XS + f]
+                        xv[i] = xs[unsafe_offset=(ta + 16 * i) * KNN2_XS + f]
+                        yv[i] = ys[unsafe_offset=(tb + 16 * i) * KNN2_XS + f]
                     comptime for i in range(KNN2_R):
                         comptime for jj in range(KNN2_R):
                             acc[i * KNN2_R + jj] = _knn_step(xv[i], yv[jj], acc[i * KNN2_R + jj])
@@ -1110,14 +1110,14 @@ def knn_sq_tiled2_kernel(
             f0 += KNN2_FC
         comptime for i in range(KNN2_R):
             comptime for jj in range(KNN2_R):
-                dt[(ta + 16 * i) * (KNN2_TY + 1) + tb + 16 * jj] = acc[i * KNN2_R + jj]
+                dt[unsafe_offset=(ta + 16 * i) * (KNN2_TY + 1) + tb + 16 * jj] = acc[i * KNN2_R + jj]
         barrier()
         if owner:
             for bb in range(rows):
                 var j = j0 + bb
                 if ex != 0 and j == t:
                     continue
-                var v = dt[tid * (KNN2_TY + 1) + bb]
+                var v = dt[unsafe_offset=tid * (KNN2_TY + 1) + bb]
                 if not (v < worst):
                     continue
                 var s = k - 1
@@ -1129,7 +1129,7 @@ def knn_sq_tiled2_kernel(
                 idx.unsafe_store(t * k + s, Int32(j))
                 worst = dist.unsafe_load(t * k + k - 1)
             comptime if XN_KNN_PRUNE:
-                ws[tid] = worst
+                ws[unsafe_offset=tid] = worst
         barrier()
         j0 += rows
 
@@ -1231,8 +1231,8 @@ def knn_impute_tiled_kernel(
         r = t // d
         c = t - r * d
     var inf = _bc[DType.float32](UInt32(0x7F800000))
-    var bd = best_d + t * k
-    var bi = best_i + t * k
+    var bd = best_d.unsafe_offset(t * k)
+    var bi = best_i.unsafe_offset(t * k)
     if live:
         for s in range(k):
             bd.unsafe_store(s, inf)
@@ -1243,13 +1243,13 @@ def knn_impute_tiled_kernel(
         var rows = min(IMP_ROWS, m - j0)
         var q = tid
         while q < rows * d:
-            fs[q] = fx.unsafe_load(j0 * d + q)
+            fs[unsafe_offset=q] = fx.unsafe_load(j0 * d + q)
             q += IMP_TPB
         barrier()
         if live:
             for jj in range(rows):
                 var j = j0 + jj
-                var dv = fs[jj * d + c]
+                var dv = fs[unsafe_offset=jj * d + c]
                 if dv != dv:
                     continue
                 n_donors += 1
@@ -1257,7 +1257,7 @@ def knn_impute_tiled_kernel(
                 var present = 0
                 for f in range(d):
                     var a = x.unsafe_load(r * d + f)
-                    var b = fs[jj * d + f]
+                    var b = fs[unsafe_offset=jj * d + f]
                     if a != a or b != b:
                         continue
                     present += 1
@@ -1410,19 +1410,19 @@ def knn_impute_tie_mean_kernel(
         var rows = min(IMP_ROWS, m - j0)
         var q = tid
         while q < rows * d:
-            fs[q] = fx.unsafe_load(j0 * d + q)
+            fs[unsafe_offset=q] = fx.unsafe_load(j0 * d + q)
             q += IMP_TPB
         barrier()
         if live:
             for jj in range(rows):
-                var dv = fs[jj * d + c]
+                var dv = fs[unsafe_offset=jj * d + c]
                 if dv != dv:
                     continue
                 var acc = Float32(0)
                 var present = 0
                 for f in range(d):
                     var a = x.unsafe_load(r * d + f)
-                    var b = fs[jj * d + f]
+                    var b = fs[unsafe_offset=jj * d + f]
                     if a != a or b != b:
                         continue
                     present += 1
@@ -1487,29 +1487,29 @@ def knn_impute_split_kernel(
     var inf = _bc[DType.float32](UInt32(0x7F800000))
     var lb = tid * IMPS_KMAX
     for s in range(k):
-        pd[lb + s] = inf
-        pi[lb + s] = Int32(-1)
+        pd[unsafe_offset=lb + s] = inf
+        pi[unsafe_offset=lb + s] = Int32(-1)
     var n_donors = 0
     var j0 = 0
     while j0 < m:
         var rows = min(IMPS_ROWS, m - j0)
         var q = tid
         while q < rows * d:
-            fs[q] = fx.unsafe_load(j0 * d + q)
+            fs[unsafe_offset=q] = fx.unsafe_load(j0 * d + q)
             q += IMPS_TPB
         barrier()
         if live:
             var jj = sp
             while jj < rows:
                 var j = j0 + jj
-                var dv = fs[jj * d + c]
+                var dv = fs[unsafe_offset=jj * d + c]
                 if dv == dv:
                     n_donors += 1
                     var acc = Float32(0)
                     var present = 0
                     for f in range(d):
                         var a = x.unsafe_load(r * d + f)
-                        var b = fs[jj * d + f]
+                        var b = fs[unsafe_offset=jj * d + f]
                         if a != a or b != b:
                             continue
                         present += 1
@@ -1517,26 +1517,26 @@ def knn_impute_split_kernel(
                     if present != 0:
                         var sq = ftz(identical_mul(ftz(identical_div(acc, Float32(present))), Float32(d)))
                         var dist = ftz(identical_sqrt(sq))
-                        if dist < pd[lb + k - 1]:
+                        if dist < pd[unsafe_offset=lb + k - 1]:
                             var s = k - 1
-                            while s > 0 and dist < pd[lb + s - 1]:
-                                pd[lb + s] = pd[lb + s - 1]
-                                pi[lb + s] = pi[lb + s - 1]
+                            while s > 0 and dist < pd[unsafe_offset=lb + s - 1]:
+                                pd[unsafe_offset=lb + s] = pd[unsafe_offset=lb + s - 1]
+                                pi[unsafe_offset=lb + s] = pi[unsafe_offset=lb + s - 1]
                                 s -= 1
-                            pd[lb + s] = dist
-                            pi[lb + s] = Int32(j)
+                            pd[unsafe_offset=lb + s] = dist
+                            pi[unsafe_offset=lb + s] = Int32(j)
                 jj += IMPS_SPLIT
         barrier()
         j0 += rows
-    pn[tid] = Int32(n_donors)
+    pn[unsafe_offset=tid] = Int32(n_donors)
     barrier()
     if live and sp == 0:
-        var bd = best_d + t * k
-        var bi = best_i + t * k
+        var bd = best_d.unsafe_offset(t * k)
+        var bi = best_i.unsafe_offset(t * k)
         var total = 0
         var head = Array[Int, IMPS_SPLIT](fill=0)
         for u in range(IMPS_SPLIT):
-            total += Int(pn[tid + u])
+            total += Int(pn[unsafe_offset=tid + u])
         for s in range(k):
             var best_u = -1
             var best_d_v = inf
@@ -1544,9 +1544,9 @@ def knn_impute_split_kernel(
             for u in range(IMPS_SPLIT):
                 var h = head[u]
                 if h < k:
-                    var ix = pi[(tid + u) * IMPS_KMAX + h]
+                    var ix = pi[unsafe_offset=(tid + u) * IMPS_KMAX + h]
                     if ix >= 0:
-                        var dv2 = pd[(tid + u) * IMPS_KMAX + h]
+                        var dv2 = pd[unsafe_offset=(tid + u) * IMPS_KMAX + h]
                         if best_u < 0 or dv2 < best_d_v or (dv2 == best_d_v and ix < best_j):
                             best_u = u
                             best_d_v = dv2
@@ -1648,18 +1648,18 @@ def knn_impute_rows_kernel(
     var ro_s = stack_allocation[IMR_G, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
     if tid < G:
         var q0 = Int(rq.unsafe_load(s0 + tid))
-        rq_s[tid] = Int32(q0)
-        rc_s[tid] = rc.unsafe_load(s0 + tid)
-        rr_s[tid] = Int32(Int(cells.unsafe_load(q0)) // d)
+        rq_s[unsafe_offset=tid] = Int32(q0)
+        rc_s[unsafe_offset=tid] = rc.unsafe_load(s0 + tid)
+        rr_s[unsafe_offset=tid] = Int32(Int(cells.unsafe_load(q0)) // d)
     barrier()
     if tid < G:
         # the slot's first cell within the block: the counts of the slots before it
         var o = 0
         for u in range(tid):
-            o += Int(rc_s[u])
-        ro_s[tid] = Int32(o)
+            o += Int(rc_s[unsafe_offset=u])
+        ro_s[unsafe_offset=tid] = Int32(o)
     barrier()
-    var n_cells = Int(ro_s[G - 1]) + Int(rc_s[G - 1])
+    var n_cells = Int(ro_s[unsafe_offset=G - 1]) + Int(rc_s[unsafe_offset=G - 1])
     var inf = _bc[DType.float32](UInt32(0x7F800000))
     var qnan = _bc[DType.float32](UInt32(0x7FC00000))
     # seed this thread's cells' lists
@@ -1669,11 +1669,11 @@ def knn_impute_rows_kernel(
         var hi = G - 1
         while lo < hi:
             var mid = (lo + hi + 1) // 2
-            if Int(ro_s[mid]) <= e:
+            if Int(ro_s[unsafe_offset=mid]) <= e:
                 lo = mid
             else:
                 hi = mid - 1
-        var t = Int(cells.unsafe_load(Int(rq_s[lo]) + e - Int(ro_s[lo])))
+        var t = Int(cells.unsafe_load(Int(rq_s[unsafe_offset=lo]) + e - Int(ro_s[unsafe_offset=lo])))
         for s in range(k):
             best_d.unsafe_store(t * k + s, inf)
             best_i.unsafe_store(t * k + s, Int32(-1))
@@ -1693,21 +1693,21 @@ def knn_impute_rows_kernel(
             while q < IMR_G * IMR_FC:
                 var g = q // IMR_FC
                 var f = q - g * IMR_FC
-                xs[g * IMR_XS + f] = x.unsafe_load(Int(rr_s[g]) * d + f0 + f) if (g < G and f < fc) else Float32(0)
+                xs[unsafe_offset=g * IMR_XS + f] = x.unsafe_load(Int(rr_s[unsafe_offset=g]) * d + f0 + f) if (g < G and f < fc) else Float32(0)
                 q += IMR_TPB
             q = tid
             while q < IMR_JT * IMR_FC:
                 var jr = q // IMR_FC
                 var f = q - jr * IMR_FC
-                fs[jr * IMR_XS + f] = fx.unsafe_load((j0 + jr) * d + f0 + f) if (jr < rows and f < fc) else Float32(0)
+                fs[unsafe_offset=jr * IMR_XS + f] = fx.unsafe_load((j0 + jr) * d + f0 + f) if (jr < rows and f < fc) else Float32(0)
                 q += IMR_TPB
             barrier()
             for f in range(fc):
                 var xv = Array[Float32, IMR_R](fill=Float32(0))
                 var yv = Array[Float32, IMR_R](fill=Float32(0))
                 comptime for i in range(IMR_R):
-                    xv[i] = xs[(ta + 16 * i) * IMR_XS + f]
-                    yv[i] = fs[(tb + 16 * i) * IMR_XS + f]
+                    xv[i] = xs[unsafe_offset=(ta + 16 * i) * IMR_XS + f]
+                    yv[i] = fs[unsafe_offset=(tb + 16 * i) * IMR_XS + f]
                 comptime for i in range(IMR_R):
                     comptime for jj in range(IMR_R):
                         var a = xv[i]
@@ -1727,7 +1727,7 @@ def knn_impute_rows_kernel(
                 if p != 0:
                     var sq = ftz(identical_mul(ftz(identical_div(acc[i * IMR_R + jj], Float32(p))), Float32(d)))
                     v = ftz(identical_sqrt(sq))
-                dt[(ta + 16 * i) * (IMR_JT + 1) + tb + 16 * jj] = v
+                dt[unsafe_offset=(ta + 16 * i) * (IMR_JT + 1) + tb + 16 * jj] = v
         barrier()
         e = tid
         while e < n_cells:
@@ -1735,14 +1735,14 @@ def knn_impute_rows_kernel(
             var hi = G - 1
             while lo < hi:
                 var mid = (lo + hi + 1) // 2
-                if Int(ro_s[mid]) <= e:
+                if Int(ro_s[unsafe_offset=mid]) <= e:
                     lo = mid
                 else:
                     hi = mid - 1
-            var t = Int(cells.unsafe_load(Int(rq_s[lo]) + e - Int(ro_s[lo])))
-            var c = t - Int(rr_s[lo]) * d
-            var bd = best_d + t * k
-            var bi = best_i + t * k
+            var t = Int(cells.unsafe_load(Int(rq_s[unsafe_offset=lo]) + e - Int(ro_s[unsafe_offset=lo])))
+            var c = t - Int(rr_s[unsafe_offset=lo]) * d
+            var bd = best_d.unsafe_offset(t * k)
+            var bi = best_i.unsafe_offset(t * k)
             var worst = bd.unsafe_load(k - 1)
             # fb-infer/D: the smallest distance of a donor left out of the
             # list (rejected, or evicted from slot k - 1); the tie-mean pass
@@ -1755,7 +1755,7 @@ def knn_impute_rows_kernel(
                 var dv = fx.unsafe_load(j * d + c)
                 if dv != dv:
                     continue
-                var v = dt[lo * (IMR_JT + 1) + bb]
+                var v = dt[unsafe_offset=lo * (IMR_JT + 1) + bb]
                 if not (v < worst):
                     if v < omin:
                         omin = v
@@ -1780,15 +1780,15 @@ def knn_impute_rows_kernel(
         var hi = G - 1
         while lo < hi:
             var mid = (lo + hi + 1) // 2
-            if Int(ro_s[mid]) <= e:
+            if Int(ro_s[unsafe_offset=mid]) <= e:
                 lo = mid
             else:
                 hi = mid - 1
-        var t = Int(cells.unsafe_load(Int(rq_s[lo]) + e - Int(ro_s[lo])))
-        var c = t - Int(rr_s[lo]) * d
+        var t = Int(cells.unsafe_load(Int(rq_s[unsafe_offset=lo]) + e - Int(ro_s[unsafe_offset=lo])))
+        var c = t - Int(rr_s[unsafe_offset=lo]) * d
         # the item's donor count: the fit rows with column c present
         var n_donors = m - Int(colmiss.unsafe_load(c))
-        knn_impute_finish(t, fx, best_d + t * k, best_i + t * k, res, m, d, k, Int(weights_), n_donors)
+        knn_impute_finish(t, fx, best_d.unsafe_offset(t * k), best_i.unsafe_offset(t * k), res, m, d, k, Int(weights_), n_donors)
         e += IMR_TPB
 
 
@@ -1903,7 +1903,7 @@ def _fused_sabotage(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], co
             ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=sub)
             ctx.synchronize()
             var hp = h.unsafe_ptr()
-            hp[0] = hp[0] + Float32(1e-3)
+            hp[unsafe_offset=0] = hp[unsafe_offset=0] + Float32(1e-3)
             ctx.enqueue_copy(dst_buf=sub, src_ptr=h.unsafe_ptr())
             ctx.synchronize()
             _ = sub^
@@ -1955,9 +1955,9 @@ def op_kpca_transform(
     var r0 = 0
     while r0 < nq:
         var rows = min(tr, nq - r0)
-        var K = qp + r0 * d
+        var K = qp.unsafe_offset(r0 * d)
         if not pre:
-            _launch_kernel(ctx, qp + r0 * d, _p(d_fx), kp, rows, nf, d, kind, degree, gamma, coef0)
+            _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_fx), kp, rows, nf, d, kind, degree, gamma, coef0)
             K = kp
         ctx.enqueue_function[rowsum_kernel](
             K, _p(d_rs), Int64(rows), Int64(nf),
@@ -1972,7 +1972,7 @@ def op_kpca_transform(
             K, _p(d_cols), _p(d_pr), _p(d_all), _p(d_kc), Int64(rows), Int64(nf),
             grid_dim=_grid(cells), block_dim=(BLOCK if cells > 1 else 1),
         )
-        _launch_matmul(ctx, _p(d_kc), _p(d_al), rp + r0 * c, rows, nf, c)
+        _launch_matmul(ctx, _p(d_kc), _p(d_al), rp.unsafe_offset(r0 * c), rows, nf, c)
         r0 += rows
     _fused_sabotage(ctx, d_res, nq * c)
     _down(ctx, d_res, res, nq * c)
@@ -2008,8 +2008,8 @@ def op_kernel_matmul(
     var r0 = 0
     while r0 < n:
         var rows = min(tr, n - r0)
-        _launch_kernel(ctx, qp + r0 * d, _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
-        _launch_matmul(ctx, _p(d_k), _p(d_w), rp + r0 * c, rows, m, c)
+        _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
+        _launch_matmul(ctx, _p(d_k), _p(d_w), rp.unsafe_offset(r0 * c), rows, m, c)
         r0 += rows
     _fused_sabotage(ctx, d_res, n * c)
     _down(ctx, d_res, res, n * c)
@@ -2050,8 +2050,8 @@ def op_ocsvm_labels(
     var r0 = 0
     while r0 < n:  # driver-loop: over row tiles of the query
         var rows = min(tr, n - r0)
-        _launch_kernel(ctx, qp + r0 * d, _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
-        _launch_matmul(ctx, _p(d_k), _p(d_w), rp + r0, rows, m, 1)
+        _launch_kernel(ctx, qp.unsafe_offset(r0 * d), _p(d_y), _p(d_k), rows, m, d, kind, degree, gamma, coef0)
+        _launch_matmul(ctx, _p(d_k), _p(d_w), rp.unsafe_offset(r0), rows, m, 1)
         r0 += rows
     _fused_sabotage(ctx, d_res, n)
     if n > 0:
@@ -2142,15 +2142,15 @@ def svgp_rbf_tile_kernel(q: FP, z: FP, dst: FP, rows_: Int64, m_: Int64, d_: Int
                     xv = q.unsafe_load((r0 + rr) * d + f0 + ff)
                 if c0 + rr < m:
                     zv = z.unsafe_load((c0 + rr) * d + f0 + ff)
-            xs[ff * TP + rr] = xv
-            zs[ff * TP + rr] = zv
+            xs[unsafe_offset=ff * TP + rr] = xv
+            zs[unsafe_offset=ff * TP + rr] = zv
             e += NT
         barrier()
         for ff in range(fk):
             comptime for u in range(4):
-                var xv = xs[ff * TP + ty + 16 * u]
+                var xv = xs[unsafe_offset=ff * TP + ty + 16 * u]
                 comptime for v in range(4):
-                    acc[u * 4 + v] = l2_unexp_core(acc[u * 4 + v], ftz(xv), ftz(zs[ff * TP + tx + 16 * v]))  # the one distance body (audit w530-t3a)
+                    acc[u * 4 + v] = l2_unexp_core(acc[u * 4 + v], ftz(xv), ftz(zs[unsafe_offset=ff * TP + tx + 16 * v]))  # the one distance body (audit w530-t3a)
         barrier()
         f0 += FK
     comptime for u in range(4):
@@ -2350,7 +2350,7 @@ def svgp_ff_fin_tree_kernel(w: FP, info: FP, nbn_: Int64, nbm_: Int64, nf: Float
     var sh = stack_allocation[SVGP_TREE * 8, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var v = svgp_ff_tree_slot(w, s, Int(nbn_), Int(nbm_))
     comptime for L in range(8):
-        sh[s * 8 + L] = v[L]
+        sh[unsafe_offset=s * 8 + L] = v[L]
     barrier()
     var h = SVGP_TREE // 2
     while h > 0:
@@ -2358,17 +2358,17 @@ def svgp_ff_fin_tree_kernel(w: FP, info: FP, nbn_: Int64, nbm_: Int64, nf: Float
             var a = SV8(0)
             var b = SV8(0)
             comptime for L in range(8):
-                a[L] = sh[s * 8 + L]
-                b[L] = sh[(s + h) * 8 + L]
+                a[L] = sh[unsafe_offset=s * 8 + L]
+                b[L] = sh[unsafe_offset=(s + h) * 8 + L]
             var c = svgp_ff_tree_comb(a, b)
             comptime for L in range(8):
-                sh[s * 8 + L] = c[L]
+                sh[unsafe_offset=s * 8 + L] = c[L]
         barrier()
         h //= 2
     if s == 0:
         if svgp_ff_failed(w, info):
             return
-        svgp_ff_bound(w, info, FF(sh[0], sh[1]), FF(sh[2], sh[3]), FF(sh[4], sh[5]), sh[6], sh[7], nf, noise, kdiag)
+        svgp_ff_bound(w, info, FF(sh[unsafe_offset=0], sh[unsafe_offset=1]), FF(sh[unsafe_offset=2], sh[unsafe_offset=3]), FF(sh[unsafe_offset=4], sh[unsafe_offset=5]), sh[unsafe_offset=6], sh[unsafe_offset=7], nf, noise, kdiag)
 
 
 # ---- lane apple-fast-w2-svgp (2026-10-04): FAST + Apple candidates for
@@ -2435,7 +2435,7 @@ def svgp_ff_chol_panel_kernel(w: FP, m_: Int64, n_: Int64, j0_: Int64, nfac_: In
         al = svgp_ff_mat(w, m, n, 9)
         lh = svgp_ff_mat(w, m, n, 10)
         ll = svgp_ff_mat(w, m, n, 11)
-        ok = w + 2
+        ok = w.unsafe_offset(2)
     elif fac == 0:
         ah = svgp_ff_mat(w, m, n, 0)
         al = svgp_ff_mat(w, m, n, 1)
@@ -2447,7 +2447,7 @@ def svgp_ff_chol_panel_kernel(w: FP, m_: Int64, n_: Int64, j0_: Int64, nfac_: In
         al = svgp_ff_mat(w, m, n, 3)
         lh = svgp_ff_mat(w, m, n, 6)
         ll = svgp_ff_mat(w, m, n, 7)
-        ok = w + 1
+        ok = w.unsafe_offset(1)
     # G (the panel block continued over k < j0) and its factor D, PB x PB, row major
     var gh = stack_allocation[PB * PB, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
     var gl = stack_allocation[PB * PB, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
@@ -2466,30 +2466,30 @@ def svgp_ff_chol_panel_kernel(w: FP, m_: Int64, n_: Int64, j0_: Int64, nfac_: In
         var tv = ff_ld(ah, al, gi * m + gj)
         for k in range(j0):
             tv = ff_sub(tv, ff_mul(ff_ld(lh, ll, gi * m + k), ff_ld(lh, ll, gj * m + k)))
-        gh[r * PB + c] = tv.hi
-        gl[r * PB + c] = tv.lo
+        gh[unsafe_offset=r * PB + c] = tv.hi
+        gl[unsafe_offset=r * PB + c] = tv.lo
         e += BLOCK
     barrier()
     for c in range(tb):
         if tid >= c and tid < tb:
             # the pivot, every thread in the same order as `_chol_col`
-            var s = FF(gh[c * PB + c], gl[c * PB + c])
+            var s = FF(gh[unsafe_offset=c * PB + c], gl[unsafe_offset=c * PB + c])
             for k in range(c):
-                var l = FF(dh[c * PB + k], dl[c * PB + k])
+                var l = FF(dh[unsafe_offset=c * PB + k], dl[unsafe_offset=c * PB + k])
                 s = ff_sub(s, ff_mul(l, l))
             var rt = ff_sqrt(s)
             if tid == c:
                 if not (s.hi > 0) and rb == 0:
                     ok.unsafe_store(0, Float32(0))
-                dh[c * PB + c] = rt.hi
-                dl[c * PB + c] = rt.lo
+                dh[unsafe_offset=c * PB + c] = rt.hi
+                dl[unsafe_offset=c * PB + c] = rt.lo
             else:
-                var tv = FF(gh[tid * PB + c], gl[tid * PB + c])
+                var tv = FF(gh[unsafe_offset=tid * PB + c], gl[unsafe_offset=tid * PB + c])
                 for k in range(c):
-                    tv = ff_sub(tv, ff_mul(FF(dh[tid * PB + k], dl[tid * PB + k]), FF(dh[c * PB + k], dl[c * PB + k])))
+                    tv = ff_sub(tv, ff_mul(FF(dh[unsafe_offset=tid * PB + k], dl[unsafe_offset=tid * PB + k]), FF(dh[unsafe_offset=c * PB + k], dl[unsafe_offset=c * PB + k])))
                 var q = ff_div(tv, rt)
-                dh[tid * PB + c] = q.hi
-                dl[tid * PB + c] = q.lo
+                dh[unsafe_offset=tid * PB + c] = q.hi
+                dl[unsafe_offset=tid * PB + c] = q.lo
         barrier()
     var rr = rb * BLOCK + tid
     if fac >= Int(nfac_) or rr >= span:
@@ -2497,7 +2497,7 @@ def svgp_ff_chol_panel_kernel(w: FP, m_: Int64, n_: Int64, j0_: Int64, nfac_: In
     var i = j0 + rr
     if rr < tb:
         for c in range(rr + 1):
-            ff_st(lh, ll, i * m + j0 + c, FF(dh[rr * PB + c], dl[rr * PB + c]))
+            ff_st(lh, ll, i * m + j0 + c, FF(dh[unsafe_offset=rr * PB + c], dl[unsafe_offset=rr * PB + c]))
         return
     # row i below the panel: all panel columns' chains over k < j0 together
     # (k outer, each column's own order unchanged), then the panel columns
@@ -2519,8 +2519,8 @@ def svgp_ff_chol_panel_kernel(w: FP, m_: Int64, n_: Int64, j0_: Int64, nfac_: In
         if c < tb:
             var tv = FF(th[c], tl[c])
             comptime for k in range(c):
-                tv = ff_sub(tv, ff_mul(FF(th[k], tl[k]), FF(dh[c * PB + k], dl[c * PB + k])))
-            var q = ff_div(tv, FF(dh[c * PB + c], dl[c * PB + c]))
+                tv = ff_sub(tv, ff_mul(FF(th[k], tl[k]), FF(dh[unsafe_offset=c * PB + k], dl[unsafe_offset=c * PB + k])))
+            var q = ff_div(tv, FF(dh[unsafe_offset=c * PB + c], dl[unsafe_offset=c * PB + c]))
             th[c] = q.hi
             tl[c] = q.lo
             ff_st(lh, ll, i * m + j0 + c, q)
@@ -2565,7 +2565,7 @@ def matmul_tn_sym_ff_split_kernel(a: FP, ph: FP, pl: FP, rows_: Int64, m_: Int64
         var rows = Int(rows_)
         var lo = rows * s // SVGP_BSPLIT_R
         var hi = rows * (s + 1) // SVGP_BSPLIT_R
-        matmul_tn_sym_ff_tile_item(t - s * nbb, a + lo * m, ph + s * m * m, pl + s * m * m, hi - lo, m)
+        matmul_tn_sym_ff_tile_item(t - s * nbb, a.unsafe_offset(lo * m), ph.unsafe_offset(s * m * m), pl.unsafe_offset(s * m * m), hi - lo, m)
 
 
 def matmul_tn_vec_ff_split_kernel(a: FP, y: FP, ph: FP, pl: FP, rows_: Int64, m_: Int64):
@@ -2576,7 +2576,7 @@ def matmul_tn_vec_ff_split_kernel(a: FP, y: FP, ph: FP, pl: FP, rows_: Int64, m_
         var rows = Int(rows_)
         var lo = rows * s // SVGP_BSPLIT_RV
         var hi = rows * (s + 1) // SVGP_BSPLIT_RV
-        matmul_tn_acc_ff_item(t - s * m, a + lo * m, y + lo, ph + s * m, pl + s * m, hi - lo, m, 1)
+        matmul_tn_acc_ff_item(t - s * m, a.unsafe_offset(lo * m), y.unsafe_offset(lo), ph.unsafe_offset(s * m), pl.unsafe_offset(s * m), hi - lo, m, 1)
 
 
 def svgp_ff_split_sum_kernel(ph: FP, pl: FP, rh: FP, rl: FP, count_: Int64, parts_: Int64):
@@ -2658,10 +2658,10 @@ def op_svgp_fit_ff(
         var g0 = 0
         while g0 < n:
             var grows = min(tile, n - g0)
-            var kfp = _p(d_kf) + g0 * m
-            _launch_scaled_rbf(ctx, xp + g0 * d, _p(d_z), _p(d_k), kfp, grows, m, d, gamma, variance)
+            var kfp = _p(d_kf).unsafe_offset(g0 * m)
+            _launch_scaled_rbf(ctx, xp.unsafe_offset(g0 * d), _p(d_z), _p(d_k), kfp, grows, m, d, gamma, variance)
             ctx.enqueue_function[matmul_tn_acc_ff_kernel](
-                kfp, yp + g0, _p(d_bvh), _p(d_bvl), Int64(grows), Int64(m), Int64(1),
+                kfp, yp.unsafe_offset(g0), _p(d_bvh), _p(d_bvl), Int64(grows), Int64(m), Int64(1),
                 grid_dim=_grid(m), block_dim=(BLOCK if m > 1 else 1),
             )
             g0 += grows
@@ -2687,7 +2687,7 @@ def op_svgp_fit_ff(
         while g0 < n:
             var grows = min(tile, n - g0)
             ctx.enqueue_function[matmul_tn_acc_ff_gated_kernel](
-                _p(d_gflag), _p(d_kf) + g0 * m, _p(d_bh), _p(d_bl), Int64(grows), Int64(m),
+                _p(d_gflag), _p(d_kf).unsafe_offset(g0 * m), _p(d_bh), _p(d_bl), Int64(grows), Int64(m),
                 grid_dim=_grid(mm), block_dim=(BLOCK if mm > 1 else 1),
             )
             g0 += grows
@@ -2698,7 +2698,7 @@ def op_svgp_fit_ff(
     var r0 = n if IDN_SVGP_B_FP32_GATED else 0
     while r0 < n:
         var rows = min(tile, n - r0)
-        _launch_scaled_rbf(ctx, xp + r0 * d, _p(d_z), _p(d_k), _p(d_ks), rows, m, d, gamma, variance)
+        _launch_scaled_rbf(ctx, xp.unsafe_offset(r0 * d), _p(d_z), _p(d_k), _p(d_ks), rows, m, d, gamma, variance)
         comptime if SVGP_FAST_BSPLIT:
             var nbs2 = svgp_sym_nb(m)
             ctx.enqueue_function[matmul_tn_sym_ff_split_kernel](
@@ -2706,7 +2706,7 @@ def op_svgp_fit_ff(
                 grid_dim=_grid(SVGP_BSPLIT_R * nbs2 * nbs2), block_dim=BLOCK,
             )
             ctx.enqueue_function[matmul_tn_vec_ff_split_kernel](
-                _p(d_ks), yp + r0, _p(d_pvh), _p(d_pvl), Int64(rows), Int64(m),
+                _p(d_ks), yp.unsafe_offset(r0), _p(d_pvh), _p(d_pvl), Int64(rows), Int64(m),
                 grid_dim=_grid(SVGP_BSPLIT_RV * m), block_dim=BLOCK,
             )
         else:
@@ -2722,7 +2722,7 @@ def op_svgp_fit_ff(
                     grid_dim=_grid(mm), block_dim=(BLOCK if mm > 1 else 1),
                 )
             ctx.enqueue_function[matmul_tn_acc_ff_kernel](
-                _p(d_ks), yp + r0, _p(d_bvh), _p(d_bvl), Int64(rows), Int64(m), Int64(1),
+                _p(d_ks), yp.unsafe_offset(r0), _p(d_bvh), _p(d_bvl), Int64(rows), Int64(m), Int64(1),
                 grid_dim=_grid(m), block_dim=(BLOCK if m > 1 else 1),
             )
         r0 += rows
@@ -2854,10 +2854,10 @@ def op_svgp_predict(
     var r0 = 0
     while r0 < n:
         var rows = min(tr, n - r0)
-        _launch_scaled_rbf(ctx, qp + r0 * d, _p(d_z), _p(d_k), _p(d_ks), rows, m, d, gamma, variance)
-        _launch_matmul(ctx, _p(d_ks), _p(d_al), mp + r0, rows, m, 1)
+        _launch_scaled_rbf(ctx, qp.unsafe_offset(r0 * d), _p(d_z), _p(d_k), _p(d_ks), rows, m, d, gamma, variance)
+        _launch_matmul(ctx, _p(d_ks), _p(d_al), mp.unsafe_offset(r0), rows, m, 1)
         ctx.enqueue_function[svgp_var_kernel](
-            _p(d_ks), _p(d_c), vp + r0, Int64(rows), Int64(m), kdiag,
+            _p(d_ks), _p(d_c), vp.unsafe_offset(r0), Int64(rows), Int64(m), kdiag,
             grid_dim=_grid(rows), block_dim=(BLOCK if rows > 1 else 1),
         )
         r0 += rows
@@ -2957,7 +2957,7 @@ comptime NCS_RU = 16
 
 
 @always_inline
-def _ncs_stage(x: FP, lab: IP, n: Int, d: Int, c0: Int, r0: Int, xs: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], ls: UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]):
+def _ncs_stage(x: FP, lab: IP, n: Int, d: Int, c0: Int, r0: Int, xs: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED], ls: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]):
     var tid = Int(thread_idx.x)
     var cnt = min(NCS_TR, n - r0)
     for u in range(tid, NCS_TR * NCS_TC, NCS_NT):
@@ -2966,9 +2966,9 @@ def _ncs_stage(x: FP, lab: IP, n: Int, d: Int, c0: Int, r0: Int, xs: UnsafePoint
         var v = Float32(0)
         if r < cnt and c < d:
             v = x.unsafe_load((r0 + r) * d + c)
-        xs[u] = v
+        xs[unsafe_offset=u] = v
     for u in range(tid, NCS_TR, NCS_NT):
-        ls[u] = lab.unsafe_load(r0 + u) if u < cnt else Int32(-1)
+        ls[unsafe_offset=u] = lab.unsafe_load(r0 + u) if u < cnt else Int32(-1)
 
 
 def nc_means_kernel(x: FP, lab: IP, cent: FP, dsc: FP, n_: Int64, d_: Int64, nc_: Int64):
@@ -3006,8 +3006,8 @@ def nc_means_kernel(x: FP, lab: IP, cent: FP, dsc: FP, n_: Int64, d_: Int64, nc_
                         var bv = SIMD[DType.float32, NCS_RU]()
                         var bl = SIMD[DType.int32, NCS_RU]()
                         comptime for u in range(NCS_RU):
-                            bv[u] = xs[(r + u) * NCS_TC + c]
-                            bl[u] = ls[r + u]
+                            bv[u] = xs[unsafe_offset=(r + u) * NCS_TC + c]
+                            bl[u] = ls[unsafe_offset=r + u]
                         comptime for u in range(NCS_RU):
                             if g >= ncl or Int(bl[u]) == g:
                                 a = _add(a, bv[u])
@@ -3015,8 +3015,8 @@ def nc_means_kernel(x: FP, lab: IP, cent: FP, dsc: FP, n_: Int64, d_: Int64, nc_
                                     m += 1
                         r += NCS_RU
                     while r < rows:
-                        if g >= ncl or Int(ls[r]) == g:
-                            a = _add(a, xs[r * NCS_TC + c])
+                        if g >= ncl or Int(ls[unsafe_offset=r]) == g:
+                            a = _add(a, xs[unsafe_offset=r * NCS_TC + c])
                             if g < ncl:
                                 m += 1
                         r += 1
@@ -3063,13 +3063,13 @@ def nc_std_kernel(x: FP, lab: IP, cent: FP, std: FP, n_: Int64, d_: Int64, nc_: 
                 var bv = SIMD[DType.float32, NCS_RU]()
                 var bc = SIMD[DType.float32, NCS_RU]()
                 comptime for u in range(NCS_RU):
-                    bv[u] = xs[(r + u) * NCS_TC + tid]
-                    bc[u] = cent.unsafe_load(Int(ls[r + u]) * d + f)
+                    bv[u] = xs[unsafe_offset=(r + u) * NCS_TC + tid]
+                    bc[u] = cent.unsafe_load(Int(ls[unsafe_offset=r + u]) * d + f)
                 comptime for u in range(NCS_RU):
                     ss = l2_unexp_core(ss, ftz(bv[u]), ftz(bc[u]))  # the one distance body (audit w530-t3a)
                 r += NCS_RU
             while r < rows:
-                ss = l2_unexp_core(ss, ftz(xs[r * NCS_TC + tid]), ftz(cent.unsafe_load(Int(ls[r]) * d + f)))  # the one distance body (audit w530-t3a)
+                ss = l2_unexp_core(ss, ftz(xs[unsafe_offset=r * NCS_TC + tid]), ftz(cent.unsafe_load(Int(ls[unsafe_offset=r]) * d + f)))  # the one distance body (audit w530-t3a)
                 r += 1
         r0 += NCS_TR
     if live:
@@ -3132,13 +3132,13 @@ def nc_means_part_kernel(x: FP, lab: IP, psum: FP, pcnt: FP, n_: Int64, d_: Int6
                     var m = cnt[k]
                     comptime if XN_NC_IDN_CHUNKED:
                         for r in range(rows):
-                            if g >= ncl or Int(ls[r]) == g:
-                                a = _add(a, xs[r * NCS_TC + c])
+                            if g >= ncl or Int(ls[unsafe_offset=r]) == g:
+                                a = _add(a, xs[unsafe_offset=r * NCS_TC + c])
                                 m += 1
                     else:
                         for r in range(rows):
-                            if g >= ncl or Int(ls[r]) == g:
-                                a += xs[r * NCS_TC + c]
+                            if g >= ncl or Int(ls[unsafe_offset=r]) == g:
+                                a += xs[unsafe_offset=r * NCS_TC + c]
                                 m += 1
                     acc[k] = a
                     cnt[k] = m
@@ -3212,10 +3212,10 @@ def nc_std_part_kernel(x: FP, lab: IP, cent: FP, pss: FP, n_: Int64, d_: Int64, 
             var rows = min(NCS_TR, hi - r0)
             comptime if XN_NC_IDN_CHUNKED:
                 for r in range(rows):
-                    ss = l2_unexp_core(ss, ftz(xs[r * NCS_TC + tid]), ftz(cent.unsafe_load(Int(ls[r]) * d + f)))  # the one distance body (audit w530-t3a)
+                    ss = l2_unexp_core(ss, ftz(xs[unsafe_offset=r * NCS_TC + tid]), ftz(cent.unsafe_load(Int(ls[unsafe_offset=r]) * d + f)))  # the one distance body (audit w530-t3a)
             else:
                 for r in range(rows):
-                    var df = xs[r * NCS_TC + tid] - cent.unsafe_load(Int(ls[r]) * d + f)
+                    var df = xs[unsafe_offset=r * NCS_TC + tid] - cent.unsafe_load(Int(ls[unsafe_offset=r]) * d + f)
                     ss += df * df
         r0 += NCS_TR
     if live:

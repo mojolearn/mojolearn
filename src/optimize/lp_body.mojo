@@ -114,45 +114,45 @@ def _inv_sqrt_norm(v: Float32) -> Float32:
 def _lp_scale(ws: PF, n: Int, m: Int, lay: LpLayout, passes: Int):
     """`passes` simultaneous Ruiz passes over K (row and column max-norms of the same K, then K = Et K Dt), then
     c = D c, b = E b and the finite bounds divided by D."""
-    var K = ws + lay.k
-    var D = ws + lay.d
-    var E = ws + lay.e
-    var Dt = ws + lay.g
-    var Et = ws + lay.t
+    var K = ws.unsafe_offset(lay.k)
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
+    var Dt = ws.unsafe_offset(lay.g)
+    var Et = ws.unsafe_offset(lay.t)
     for j in range(n):  # small-loop(over the variables)
-        D[j] = Float32(1)
+        D[unsafe_offset=j] = Float32(1)
     for i in range(m):  # small-loop(over the rows)
-        E[i] = Float32(1)
+        E[unsafe_offset=i] = Float32(1)
     for _ in range(passes):  # small-loop(over the scaling passes, a setting)
         for j in range(n):  # small-loop(over the columns)
             var nrm = Float32(0)
             for i in range(m):  # small-loop(over column j)
-                nrm = opt_max(nrm, opt_abs(K[i * n + j]))
-            Dt[j] = _inv_sqrt_norm(nrm)
+                nrm = opt_max(nrm, opt_abs(K[unsafe_offset=i * n + j]))
+            Dt[unsafe_offset=j] = _inv_sqrt_norm(nrm)
         for i in range(m):  # small-loop(over the rows)
             var nrm = Float32(0)
             for j in range(n):  # small-loop(over row i)
-                nrm = opt_max(nrm, opt_abs(K[i * n + j]))
-            Et[i] = _inv_sqrt_norm(nrm)
+                nrm = opt_max(nrm, opt_abs(K[unsafe_offset=i * n + j]))
+            Et[unsafe_offset=i] = _inv_sqrt_norm(nrm)
         for i in range(m):  # small-loop(over the rows)
             for j in range(n):  # small-loop(over the columns)
-                K[i * n + j] = _nd_mul(_nd_mul(Et[i], K[i * n + j]), Dt[j])
+                K[unsafe_offset=i * n + j] = _nd_mul(_nd_mul(Et[unsafe_offset=i], K[unsafe_offset=i * n + j]), Dt[unsafe_offset=j])
         for j in range(n):  # small-loop(over the variables)
-            D[j] = _nd_mul(D[j], Dt[j])
+            D[unsafe_offset=j] = _nd_mul(D[unsafe_offset=j], Dt[unsafe_offset=j])
         for i in range(m):  # small-loop(over the rows)
-            E[i] = _nd_mul(E[i], Et[i])
-    var c = ws + lay.c
-    var lo = ws + lay.lo
-    var hi = ws + lay.hi
-    var b = ws + lay.b
+            E[unsafe_offset=i] = _nd_mul(E[unsafe_offset=i], Et[unsafe_offset=i])
+    var c = ws.unsafe_offset(lay.c)
+    var lo = ws.unsafe_offset(lay.lo)
+    var hi = ws.unsafe_offset(lay.hi)
+    var b = ws.unsafe_offset(lay.b)
     for j in range(n):  # small-loop(over the variables)
-        c[j] = _nd_mul(D[j], c[j])
-        if _finite(lo[j]):
-            lo[j] = _nd_div(lo[j], D[j])
-        if _finite(hi[j]):
-            hi[j] = _nd_div(hi[j], D[j])
+        c[unsafe_offset=j] = _nd_mul(D[unsafe_offset=j], c[unsafe_offset=j])
+        if _finite(lo[unsafe_offset=j]):
+            lo[unsafe_offset=j] = _nd_div(lo[unsafe_offset=j], D[unsafe_offset=j])
+        if _finite(hi[unsafe_offset=j]):
+            hi[unsafe_offset=j] = _nd_div(hi[unsafe_offset=j], D[unsafe_offset=j])
     for i in range(m):  # small-loop(over the rows)
-        b[i] = _nd_mul(E[i], b[i])
+        b[unsafe_offset=i] = _nd_mul(E[unsafe_offset=i], b[unsafe_offset=i])
 
 
 @always_inline
@@ -162,14 +162,14 @@ def _lp_norm_bound(K: PF, n: Int, m: Int) -> Float32:
     for j in range(n):  # small-loop(over the columns)
         var s = Float32(0)
         for i in range(m):  # small-loop(over column j)
-            s = _nd_add(s, opt_abs(K[i * n + j]))
+            s = _nd_add(s, opt_abs(K[unsafe_offset=i * n + j]))
         n1 = opt_max(n1, s)
     var ninf = Float32(0)
     var fro = Float32(0)
     for i in range(m):  # small-loop(over the rows)
         var s = Float32(0)
         for j in range(n):  # small-loop(over row i)
-            var v = K[i * n + j]
+            var v = K[unsafe_offset=i * n + j]
             s = _nd_add(s, opt_abs(v))
             fro = _nd_add(fro, _nd_mul(v, v))
         ninf = opt_max(ninf, s)
@@ -200,37 +200,37 @@ def _lp_kkt(ws: PF, n: Int, m: Int, mub: Int, lay: LpLayout, x: PF, y: PF, omega
     """The residuals of (x, y) (scaled variables; t and g are this call's temporaries): primal K x - b (the violation
     max(0, .) on the inequality rows), dual g = c + K'y less its part the bounds explain, the objectives and the
     gap; every sum ascending (rows, then columns)."""
-    var K = ws + lay.k
-    var c = ws + lay.c
-    var lo = ws + lay.lo
-    var hi = ws + lay.hi
-    var D = ws + lay.d
-    var b = ws + lay.b
-    var E = ws + lay.e
-    var g = ws + lay.g
+    var K = ws.unsafe_offset(lay.k)
+    var c = ws.unsafe_offset(lay.c)
+    var lo = ws.unsafe_offset(lay.lo)
+    var hi = ws.unsafe_offset(lay.hi)
+    var D = ws.unsafe_offset(lay.d)
+    var b = ws.unsafe_offset(lay.b)
+    var E = ws.unsafe_offset(lay.e)
+    var g = ws.unsafe_offset(lay.g)
     var r = LpKkt()
     var pri_u = Float32(0)
     var pri_s = Float32(0)
     var by = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        var v = _nd_sub(opt_dot(K + i * n, x, n), b[i])
+        var v = _nd_sub(opt_dot(K.unsafe_offset(i * n), x, n), b[unsafe_offset=i])
         if i < mub:
             v = opt_max(v, Float32(0))
         pri_s = _nd_add(pri_s, _nd_mul(v, v))
-        var vu = _nd_div(v, E[i])
+        var vu = _nd_div(v, E[unsafe_offset=i])
         pri_u = _nd_add(pri_u, _nd_mul(vu, vu))
-        by = _nd_add(by, _nd_mul(b[i], y[i]))
+        by = _nd_add(by, _nd_mul(b[unsafe_offset=i], y[unsafe_offset=i]))
     var dua_u = Float32(0)
     var dua_s = Float32(0)
     var bnd = Float32(0)
     for j in range(n):  # small-loop(over the variables): g = c + K'y, column j folded over the rows
         var acc = Float32(0)
         for i in range(m):  # small-loop(over the rows)
-            acc = _nd_add(acc, _nd_mul(K[i * n + j], y[i]))
-        var gj = _nd_add(c[j], acc)
-        g[j] = gj
-        var lf = _finite(lo[j])
-        var hf = _finite(hi[j])
+            acc = _nd_add(acc, _nd_mul(K[unsafe_offset=i * n + j], y[unsafe_offset=i]))
+        var gj = _nd_add(c[unsafe_offset=j], acc)
+        g[unsafe_offset=j] = gj
+        var lf = _finite(lo[unsafe_offset=j])
+        var hf = _finite(hi[unsafe_offset=j])
         var res = Float32(0)
         if lf and hf:
             res = Float32(0)
@@ -241,11 +241,11 @@ def _lp_kkt(ws: PF, n: Int, m: Int, mub: Int, lay: LpLayout, x: PF, y: PF, omega
         else:
             res = gj
         if lf and gj > Float32(0):
-            bnd = _nd_add(bnd, _nd_mul(lo[j], gj))
+            bnd = _nd_add(bnd, _nd_mul(lo[unsafe_offset=j], gj))
         if hf and gj < Float32(0):
-            bnd = _nd_add(bnd, _nd_mul(hi[j], gj))
+            bnd = _nd_add(bnd, _nd_mul(hi[unsafe_offset=j], gj))
         dua_s = _nd_add(dua_s, _nd_mul(res, res))
-        var ru = _nd_div(res, D[j])
+        var ru = _nd_div(res, D[unsafe_offset=j])
         dua_u = _nd_add(dua_u, _nd_mul(ru, ru))
     r.pobj = opt_dot(c, x, n)
     r.dobj = _nd_sub(bnd, by)
@@ -262,17 +262,17 @@ def _lp_kkt(ws: PF, n: Int, m: Int, mub: Int, lay: LpLayout, x: PF, y: PF, omega
 @always_inline
 def _lp_scales(ws: PF, n: Int, m: Int, lay: LpLayout) -> Tuple[Float32, Float32]:
     """(||b||_2, ||c||_2) of the UNSCALED problem: b_i / E_i and c_j / D_j, ascending sums of pinned squares."""
-    var b = ws + lay.b
-    var E = ws + lay.e
-    var c = ws + lay.c
-    var D = ws + lay.d
+    var b = ws.unsafe_offset(lay.b)
+    var E = ws.unsafe_offset(lay.e)
+    var c = ws.unsafe_offset(lay.c)
+    var D = ws.unsafe_offset(lay.d)
     var bn = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        var v = _nd_div(b[i], E[i])
+        var v = _nd_div(b[unsafe_offset=i], E[unsafe_offset=i])
         bn = _nd_add(bn, _nd_mul(v, v))
     var cn = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        var v = _nd_div(c[j], D[j])
+        var v = _nd_div(c[unsafe_offset=j], D[unsafe_offset=j])
         cn = _nd_add(cn, _nd_mul(v, v))
     return (opt_sqrt(bn), opt_sqrt(cn))
 
@@ -293,7 +293,7 @@ def _lp_dist(a: PF, b: PF, n: Int) -> Float32:
     """||a - b||_2, ascending."""
     var acc = Float32(0)
     for i in range(n):  # small-loop(over the words of one small vector)
-        var d = _nd_sub(a[i], b[i])
+        var d = _nd_sub(a[unsafe_offset=i], b[unsafe_offset=i])
         acc = _nd_add(acc, _nd_mul(d, d))
     return opt_sqrt(acc)
 
@@ -304,48 +304,48 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
     """Problem `bidx` of the batch: inputs at bidx times each stride, scratch `ws` (`opt_pdlp_scratch` words),
     outputs x_out[bidx] (n), dual_out[bidx] (the marginals d fun / d b of the m_ub + m_eq rows, scipy's sign:
     minus the multiplier) and info[bidx]."""
-    var n = Int(pi[LW_N])
-    var mub = Int(pi[LW_MUB])
-    var meq = Int(pi[LW_MEQ])
+    var n = Int(pi[unsafe_offset=LW_N])
+    var mub = Int(pi[unsafe_offset=LW_MUB])
+    var meq = Int(pi[unsafe_offset=LW_MEQ])
     var m = mub + meq
-    var max_iter = Int(pi[LW_MAX_ITER])
-    var check = Int(pi[LW_CHECK])
-    var passes = Int(pi[LW_SCALING])
-    var eps_abs = pf[LF_EPS_ABS]
-    var eps_rel = pf[LF_EPS_REL]
-    var step = pf[LF_STEP]
-    var b_suff = pf[LF_RESTART_SUFFICIENT]
-    var b_nec = pf[LF_RESTART_NECESSARY]
-    var b_art = pf[LF_RESTART_ARTIFICIAL]
-    var theta = pf[LF_WEIGHT_SMOOTHING]
-    var cb = c_in + bidx * Int(pi[LW_SC])
-    var aubb = aub + bidx * Int(pi[LW_SAUB])
-    var bubb = bub + bidx * Int(pi[LW_SBUB])
-    var aeqb = aeq + bidx * Int(pi[LW_SAEQ])
-    var beqb = beq + bidx * Int(pi[LW_SBEQ])
-    var lbb = lb + bidx * Int(pi[LW_SL])
-    var ubb = ub + bidx * Int(pi[LW_SU])
-    var xob = xo + bidx * n
-    var db = dual + bidx * 2 * m
-    var ib = info + bidx * LI_LEN
+    var max_iter = Int(pi[unsafe_offset=LW_MAX_ITER])
+    var check = Int(pi[unsafe_offset=LW_CHECK])
+    var passes = Int(pi[unsafe_offset=LW_SCALING])
+    var eps_abs = pf[unsafe_offset=LF_EPS_ABS]
+    var eps_rel = pf[unsafe_offset=LF_EPS_REL]
+    var step = pf[unsafe_offset=LF_STEP]
+    var b_suff = pf[unsafe_offset=LF_RESTART_SUFFICIENT]
+    var b_nec = pf[unsafe_offset=LF_RESTART_NECESSARY]
+    var b_art = pf[unsafe_offset=LF_RESTART_ARTIFICIAL]
+    var theta = pf[unsafe_offset=LF_WEIGHT_SMOOTHING]
+    var cb = c_in.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SC]))
+    var aubb = aub.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SAUB]))
+    var bubb = bub.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SBUB]))
+    var aeqb = aeq.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SAEQ]))
+    var beqb = beq.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SBEQ]))
+    var lbb = lb.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SL]))
+    var ubb = ub.unsafe_offset(bidx * Int(pi[unsafe_offset=LW_SU]))
+    var xob = xo.unsafe_offset(bidx * n)
+    var db = dual.unsafe_offset(bidx * 2 * m)
+    var ib = info.unsafe_offset(bidx * LI_LEN)
     var lay = LpLayout(n, m)
-    var K = ws + lay.k
-    var c = ws + lay.c
-    var lo = ws + lay.lo
-    var hi = ws + lay.hi
-    var b = ws + lay.b
+    var K = ws.unsafe_offset(lay.k)
+    var c = ws.unsafe_offset(lay.c)
+    var lo = ws.unsafe_offset(lay.lo)
+    var hi = ws.unsafe_offset(lay.hi)
+    var b = ws.unsafe_offset(lay.b)
     for i in range(mub):  # small-loop(over the inequality rows)
         for j in range(n):  # small-loop(over row i)
-            K[i * n + j] = aubb[i * n + j]
-        b[i] = bubb[i]
+            K[unsafe_offset=i * n + j] = aubb[unsafe_offset=i * n + j]
+        b[unsafe_offset=i] = bubb[unsafe_offset=i]
     for i in range(meq):  # small-loop(over the equality rows)
         for j in range(n):  # small-loop(over row i)
-            K[(mub + i) * n + j] = aeqb[i * n + j]
-        b[mub + i] = beqb[i]
+            K[unsafe_offset=(mub + i) * n + j] = aeqb[unsafe_offset=i * n + j]
+        b[unsafe_offset=mub + i] = beqb[unsafe_offset=i]
     for j in range(n):  # small-loop(over the variables): an infinite bound is the word +-1e30
-        c[j] = cb[j]
-        lo[j] = opt_max(lbb[j], -LP_INF)
-        hi[j] = opt_min(ubb[j], LP_INF)
+        c[unsafe_offset=j] = cb[unsafe_offset=j]
+        lo[unsafe_offset=j] = opt_max(lbb[unsafe_offset=j], -LP_INF)
+        hi[unsafe_offset=j] = opt_min(ubb[unsafe_offset=j], LP_INF)
     _lp_scale(ws, n, m, lay, passes)
     var scales = _lp_scales(ws, n, m, lay)
     var bnorm = scales[0]
@@ -355,32 +355,32 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
     # the primal weight: ||c|| / ||b|| of the scaled problem, 1 when either is below 1e-10
     var sb = Float32(0)
     for i in range(m):  # small-loop(over the rows)
-        sb = _nd_add(sb, _nd_mul(b[i], b[i]))
+        sb = _nd_add(sb, _nd_mul(b[unsafe_offset=i], b[unsafe_offset=i]))
     var sc = Float32(0)
     for j in range(n):  # small-loop(over the variables)
-        sc = _nd_add(sc, _nd_mul(c[j], c[j]))
+        sc = _nd_add(sc, _nd_mul(c[unsafe_offset=j], c[unsafe_offset=j]))
     sb = opt_sqrt(sb)
     sc = opt_sqrt(sc)
     var omega = Float32(1)
     if sb > LP_TINY and sc > LP_TINY:
         omega = _nd_div(sc, sb)
-    var x = ws + lay.x
-    var xs = ws + lay.xs
-    var x0 = ws + lay.x0
-    var xa = ws + lay.xa
-    var xb = ws + lay.xb
-    var y = ws + lay.y
-    var ys = ws + lay.ys
-    var y0 = ws + lay.y0
-    var ya = ws + lay.ya
+    var x = ws.unsafe_offset(lay.x)
+    var xs = ws.unsafe_offset(lay.xs)
+    var x0 = ws.unsafe_offset(lay.x0)
+    var xa = ws.unsafe_offset(lay.xa)
+    var xb = ws.unsafe_offset(lay.xb)
+    var y = ws.unsafe_offset(lay.y)
+    var ys = ws.unsafe_offset(lay.ys)
+    var y0 = ws.unsafe_offset(lay.y0)
+    var ya = ws.unsafe_offset(lay.ya)
     for j in range(n):  # small-loop(over the variables): x = proj(0)
-        x[j] = opt_clamp(Float32(0), lo[j], hi[j])
-        xs[j] = Float32(0)
-        x0[j] = x[j]
+        x[unsafe_offset=j] = opt_clamp(Float32(0), lo[unsafe_offset=j], hi[unsafe_offset=j])
+        xs[unsafe_offset=j] = Float32(0)
+        x0[unsafe_offset=j] = x[unsafe_offset=j]
     for i in range(m):  # small-loop(over the rows)
-        y[i] = Float32(0)
-        ys[i] = Float32(0)
-        y0[i] = Float32(0)
+        y[unsafe_offset=i] = Float32(0)
+        ys[unsafe_offset=i] = Float32(0)
+        y0[unsafe_offset=i] = Float32(0)
     var kkt_last = _lp_kkt(ws, n, m, mub, lay, x, y, omega).kkt
     var kkt_prev = kkt_last
     var k = 0
@@ -398,29 +398,29 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
         for j in range(n):  # small-loop(over the variables)
             var acc = Float32(0)
             for i in range(m):  # small-loop(over the rows, ascending)
-                acc = _nd_add(acc, _nd_mul(K[i * n + j], y[i]))
-            var gj = _nd_add(c[j], acc)
-            var xn = opt_clamp(_nd_sub(x[j], _nd_mul(tau, gj)), lo[j], hi[j])
-            xb[j] = _nd_sub(_nd_add(xn, xn), x[j])
-            x[j] = xn
+                acc = _nd_add(acc, _nd_mul(K[unsafe_offset=i * n + j], y[unsafe_offset=i]))
+            var gj = _nd_add(c[unsafe_offset=j], acc)
+            var xn = opt_clamp(_nd_sub(x[unsafe_offset=j], _nd_mul(tau, gj)), lo[unsafe_offset=j], hi[unsafe_offset=j])
+            xb[unsafe_offset=j] = _nd_sub(_nd_add(xn, xn), x[unsafe_offset=j])
+            x[unsafe_offset=j] = xn
         # y+ = y + sigma (K xbar - b), y >= 0 on the inequality rows (L5)
         for i in range(m):  # small-loop(over the rows)
-            var v = _nd_add(y[i], _nd_mul(sigma, _nd_sub(opt_dot(K + i * n, xb, n), b[i])))
+            var v = _nd_add(y[unsafe_offset=i], _nd_mul(sigma, _nd_sub(opt_dot(K.unsafe_offset(i * n), xb, n), b[unsafe_offset=i])))
             if i < mub:
                 v = opt_max(v, Float32(0))
-            y[i] = v
+            y[unsafe_offset=i] = v
         count += 1
         for j in range(n):  # small-loop(over the variables): the running sums of the average
-            xs[j] = _nd_add(xs[j], x[j])
+            xs[unsafe_offset=j] = _nd_add(xs[unsafe_offset=j], x[unsafe_offset=j])
         for i in range(m):  # small-loop(over the rows)
-            ys[i] = _nd_add(ys[i], y[i])
+            ys[unsafe_offset=i] = _nd_add(ys[unsafe_offset=i], y[unsafe_offset=i])
         if not ((check > 0 and k % check == 0) or k == max_iter):
             continue
         var cnt = Float32(count)
         for j in range(n):  # small-loop(over the variables)
-            xa[j] = _nd_div(xs[j], cnt)
+            xa[unsafe_offset=j] = _nd_div(xs[unsafe_offset=j], cnt)
         for i in range(m):  # small-loop(over the rows)
-            ya[i] = _nd_div(ys[i], cnt)
+            ya[unsafe_offset=i] = _nd_div(ys[unsafe_offset=i], cnt)
         var cur = _lp_kkt(ws, n, m, mub, lay, x, y, omega)
         var avg = _lp_kkt(ws, n, m, mub, lay, xa, ya, omega)
         # L2: the current iterate first, then the average
@@ -431,9 +431,9 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
             break
         if _lp_done(avg, eps_abs, eps_rel, bnorm, cnorm):
             for j in range(n):  # small-loop(over the variables)
-                x[j] = xa[j]
+                x[unsafe_offset=j] = xa[unsafe_offset=j]
             for i in range(m):  # small-loop(over the rows)
-                y[i] = ya[i]
+                y[unsafe_offset=i] = ya[unsafe_offset=i]
             status = LP_SUCCESS
             final = avg
             have_final = True
@@ -455,9 +455,9 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
         if restart:
             if use_avg:
                 for j in range(n):  # small-loop(over the variables)
-                    x[j] = xa[j]
+                    x[unsafe_offset=j] = xa[unsafe_offset=j]
                 for i in range(m):  # small-loop(over the rows)
-                    y[i] = ya[i]
+                    y[unsafe_offset=i] = ya[unsafe_offset=i]
             var dxn = _lp_dist(x, x0, n)
             var dyn = _lp_dist(y, y0, m)
             if dxn > LP_TINY and dyn > LP_TINY:
@@ -466,11 +466,11 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
                 var lw = identical_log(omega)
                 omega = ftz(identical_exp(_nd_add(_nd_mul(theta, lr), _nd_mul(_nd_sub(Float32(1), theta), lw))))
             for j in range(n):  # small-loop(over the variables)
-                x0[j] = x[j]
-                xs[j] = Float32(0)
+                x0[unsafe_offset=j] = x[unsafe_offset=j]
+                xs[unsafe_offset=j] = Float32(0)
             for i in range(m):  # small-loop(over the rows)
-                y0[i] = y[i]
-                ys[i] = Float32(0)
+                y0[unsafe_offset=i] = y[unsafe_offset=i]
+                ys[unsafe_offset=i] = Float32(0)
             count = 0
             k_restart = k
             restarts += 1
@@ -478,22 +478,22 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
             kkt_prev = kc
     if not have_final:
         final = _lp_kkt(ws, n, m, mub, lay, x, y, omega)
-    var D = ws + lay.d
-    var E = ws + lay.e
+    var D = ws.unsafe_offset(lay.d)
+    var E = ws.unsafe_offset(lay.e)
     for j in range(n):  # small-loop(over the variables): x = D x~
-        xob[j] = _nd_mul(D[j], x[j])
+        xob[unsafe_offset=j] = _nd_mul(D[unsafe_offset=j], x[unsafe_offset=j])
     for i in range(m):  # small-loop(over the rows): the marginal d fun / d b = -(E y~)
-        db[i] = -_nd_mul(E[i], y[i])
+        db[unsafe_offset=i] = -_nd_mul(E[unsafe_offset=i], y[unsafe_offset=i])
     # the residuals b - A x on the caller's data (scipy's slack and con), each row folded ascending
     for i in range(mub):  # small-loop(over the inequality rows)
-        db[m + i] = _nd_sub(bubb[i], opt_dot(aubb + i * n, xob, n))
+        db[unsafe_offset=m + i] = _nd_sub(bubb[unsafe_offset=i], opt_dot(aubb.unsafe_offset(i * n), xob, n))
     for i in range(meq):  # small-loop(over the equality rows)
-        db[m + mub + i] = _nd_sub(beqb[i], opt_dot(aeqb + i * n, xob, n))
-    ib[LI_STATUS] = Float32(status)
-    ib[LI_ITER] = Float32(k)
-    ib[LI_FUN] = opt_dot(cb, xob, n)
-    ib[LI_PRI] = final.pri
-    ib[LI_DUA] = final.dua
-    ib[LI_GAP] = final.gap
-    ib[LI_RESTARTS] = Float32(restarts)
-    ib[LI_SOLVER] = Float32(LP_SOLVER_PDLP)
+        db[unsafe_offset=m + mub + i] = _nd_sub(beqb[unsafe_offset=i], opt_dot(aeqb.unsafe_offset(i * n), xob, n))
+    ib[unsafe_offset=LI_STATUS] = Float32(status)
+    ib[unsafe_offset=LI_ITER] = Float32(k)
+    ib[unsafe_offset=LI_FUN] = opt_dot(cb, xob, n)
+    ib[unsafe_offset=LI_PRI] = final.pri
+    ib[unsafe_offset=LI_DUA] = final.dua
+    ib[unsafe_offset=LI_GAP] = final.gap
+    ib[unsafe_offset=LI_RESTARTS] = Float32(restarts)
+    ib[unsafe_offset=LI_SOLVER] = Float32(LP_SOLVER_PDLP)

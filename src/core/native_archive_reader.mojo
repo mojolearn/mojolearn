@@ -2254,10 +2254,10 @@ def _ivf_lists_ordered(offsets: NativeArchiveDecoded, indices: NativeArchiveDeco
         var refused = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)
         for l in range(unit * _IVF_LIST_CHUNK, min(lists, (unit + 1) * _IVF_LIST_CHUNK)):  # native data loop (this task's lists)
             var last = -1
-            for k in range(s[l], s[l + 1]):  # native data loop (one list's row ids)
+            for k in range(s[unsafe_offset=l], s[unsafe_offset=l + 1]):  # native data loop (one list's row ids)
                 var p = 4 * k
                 # "<i4": little-endian int32, read byte by byte (any host byte order, any alignment)
-                var word = Int(b[p]) | (Int(b[p + 1]) << 8) | (Int(b[p + 2]) << 16) | (Int(b[p + 3]) << 24)
+                var word = Int(b[unsafe_offset=p]) | (Int(b[unsafe_offset=p + 1]) << 8) | (Int(b[unsafe_offset=p + 2]) << 16) | (Int(b[unsafe_offset=p + 3]) << 24)
                 var row = word - 4294967296 if word >= 2147483648 else word
                 var why = -1
                 if row < 0 or row >= n:
@@ -2265,11 +2265,11 @@ def _ivf_lists_ordered(offsets: NativeArchiveDecoded, indices: NativeArchiveDeco
                 elif row <= last:
                     why = 1
                 if why >= 0:
-                    refused[3 * unit] = l
-                    refused[3 * unit + 1] = why
-                    refused[3 * unit + 2] = row
+                    refused[unsafe_offset=3 * unit] = l
+                    refused[unsafe_offset=3 * unit + 1] = why
+                    refused[unsafe_offset=3 * unit + 2] = row
                     return
-                mark[row] = 1  # (a row in two lists: both write 1; found below by the row left unmarked)
+                mark[unsafe_offset=row] = 1  # (a row in two lists: both write 1; found below by the row left unmarked)
                 last = row
 
     host_parallelize(task, units, n)
@@ -2289,8 +2289,8 @@ def _ivf_lists_ordered(offsets: NativeArchiveDecoded, indices: NativeArchiveDeco
         var mark = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at_seen)
         var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_unmarked)
         for r in range(unit * _IVF_ROW_CHUNK, min(n, (unit + 1) * _IVF_ROW_CHUNK)):  # native data loop (this task's rows)
-            if mark[r] == 0:
-                first[unit] = r
+            if mark[unsafe_offset=r] == 0:
+                first[unsafe_offset=unit] = r
                 return
 
     host_parallelize(scan, scans, n)

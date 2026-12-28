@@ -104,19 +104,19 @@ def _inputs(at: Int) raises -> List[CatalogInput]:
     if at == 0:
         return out^
     var t = _IntP(unsafe_from_address=at)
-    var count = t[0]
+    var count = t[unsafe_offset=0]
     for i in range(count):  # driver-loop: over the caller's check inputs (once per call)
         var w = 1 + i * _LIST_WORDS
         var dims = List[Int]()
-        var shape_at = t[w + 3]
+        var shape_at = t[unsafe_offset=w + 3]
         if shape_at != 0:
             var sb = _IntP(unsafe_from_address=shape_at)
-            var rank = sb[0]
+            var rank = sb[unsafe_offset=0]
             if rank < 0 or rank > 8:
                 raise Error("RuntimeError: mojolearn core: a check input has rank " + String(rank))
             for k in range(rank):  # small-loop(the input's axes: at most 8)
-                dims.append(sb[1 + k])
-        out.append(CatalogInput(t[w], t[w + 2] & 255, dims^))
+                dims.append(sb[unsafe_offset=1 + k])
+        out.append(CatalogInput(t[unsafe_offset=w], t[unsafe_offset=w + 2] & 255, dims^))
     return out^
 
 
@@ -390,30 +390,30 @@ def hf_catalog_verify_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: models catalog entry ABI: invalid request spans")
         var a = _IntP(unsafe_from_address=aa)
         var p = _I64P(unsafe_from_address=pp)
-        var capacity = Int(p[0])
-        var name = fn_text(a[1], Int(p[1]))
-        var source_given = a[2] != 0
-        var source = fn_text(a[2], Int(p[2]))
+        var capacity = Int(p[unsafe_offset=0])
+        var name = fn_text(a[unsafe_offset=1], Int(p[unsafe_offset=1]))
+        var source_given = a[unsafe_offset=2] != 0
+        var source = fn_text(a[unsafe_offset=2], Int(p[unsafe_offset=2]))
         # lane nn2b2: int 3 a GraphIR source's C handle (importers.onnx.read's state; 0: a path or None)
         var reader = 0
-        if Int(p[3]) != 0:
-            var graph = session_member_graph_info(Int(p[3]))
+        if Int(p[unsafe_offset=3]) != 0:
+            var graph = session_member_graph_info(Int(p[unsafe_offset=3]))
             reader = graph[0]
             source = graph[1].copy()
             source_given = True
-        var inputs = _inputs(a[3])
+        var inputs = _inputs(a[unsafe_offset=3])
         var bytes: List[UInt8]
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             bytes = catalog_verify_run[HostExec, OPS_HOST](HostExec(), name, source_given, source, inputs, reader)
         else:
             bytes = catalog_verify_run[DeviceExec, OPS_DEVICE](DeviceExec(), name, source_given, source, inputs, reader)
         var n = len(bytes)
-        if n > capacity or (n > 0 and a[0] == 0):
+        if n > capacity or (n > 0 and a[unsafe_offset=0] == 0):
             raise Error("ValueError: mojolearn core: the catalog report has " + String(n)
                         + " bytes, more than its output bound " + String(capacity))
-        var dst = _U8P(unsafe_from_address=a[0])
+        var dst = _U8P(unsafe_from_address=a[unsafe_offset=0])
         for i in range(n):  # small-loop(the report's bytes, once per call)
-            dst[i] = bytes[i]
+            dst[unsafe_offset=i] = bytes[i]
         if result:
             _IntP(unsafe_from_address=result)[] = n
         return 0

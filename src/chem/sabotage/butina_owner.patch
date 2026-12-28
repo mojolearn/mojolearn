@@ -2,11 +2,11 @@ diff --git a/chem/select.mojo b/chem/select.mojo
 --- a/chem/select.mojo
 +++ b/chem/select.mojo
 @@ -150,7 +150,7 @@
-     var lo = Int(off[i])
-     for e in range(lo, lo + Int(cnt[i])):
-         var j = Int(nbr[e])
--        if s[j] == BUTINA_CENTROID and (best < 0 or butina_before(cnt, j, best)):
-+        if s[j] == BUTINA_CENTROID and (best < 0 or j < best):
+     var lo = Int(off[unsafe_offset=i])
+     for e in range(lo, lo + Int(cnt[unsafe_offset=i])):
+         var j = Int(nbr[unsafe_offset=e])
+-        if s[unsafe_offset=j] == BUTINA_CENTROID and (best < 0 or butina_before(cnt, j, best)):
++        if s[unsafe_offset=j] == BUTINA_CENTROID and (best < 0 or j < best):
              best = j
-     owner[i] = Int32(best)
+     owner[unsafe_offset=i] = Int32(best)
  

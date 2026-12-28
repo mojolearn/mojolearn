@@ -209,7 +209,7 @@ def cx_house_columns(h: F32Ptr, n: Int, v: F32Ptr, tau: Float32, rows: Int, top:
         w.unsafe_store(c, Float32(0.0))
     for i in range(top, rows):
         var a = cx_at(v, i)
-        var line = h + 2 * i * n
+        var line = h.unsafe_offset(2 * i * n)
         for c in range(lo, hi):
             var b = cx_at(line, c)
             var s = cx_at(w, c)
@@ -218,7 +218,7 @@ def cx_house_columns(h: F32Ptr, n: Int, v: F32Ptr, tau: Float32, rows: Int, top:
         cx_put(w, c, cx_scale(tau, cx_at(w, c)))
     for i in range(top, rows):
         var a = cx_at(v, i)
-        var line = h + 2 * i * n
+        var line = h.unsafe_offset(2 * i * n)
         for c in range(lo, hi):
             cx_put(line, c, _ge_mulsub(cx_at(line, c), cx_at(w, c), a))
 
@@ -227,7 +227,7 @@ def cx_house_columns(h: F32Ptr, n: Int, v: F32Ptr, tau: Float32, rows: Int, top:
 def cx_r_unit(i: Int, n: Int, r: F32Ptr, turn: F32Ptr):
     """Row i of the triangular factor times the conjugate phase of its diagonal entry, which becomes real and not
     negative; the phase is kept for `cx_q_unit`."""
-    var line = r + 2 * i * n
+    var line = r.unsafe_offset(2 * i * n)
     var own = cx_at(line, i)
     var by = cx_phase(own)
     cx_put(turn, i, by)
@@ -240,7 +240,7 @@ def cx_r_unit(i: Int, n: Int, r: F32Ptr, turn: F32Ptr):
 @always_inline
 def cx_q_unit(i: Int, width: Int, count: Int, q: F32Ptr, turn: F32Ptr):
     """Row i of the unitary factor, its first `count` columns times their phases."""
-    var line = q + 2 * i * width
+    var line = q.unsafe_offset(2 * i * width)
     for c in range(count):
         cx_put(line, c, cx_mul(cx_at(turn, c), cx_at(line, c)))
 
@@ -286,35 +286,35 @@ def _cx_keep(rec: F32Ptr, side: Int, c: Float32, s: CF):
 def cx_rows_steps(x: F32Ptr, stride: Int, lo: Int, hi: Int, rf: F32Ptr):
     """The row rotations of steps lo .. hi - 1 on a column, in order."""
     for k in range(lo, hi):
-        var rec = rf + CX_STEP * k
-        cx_rot_line(x + 2 * k * stride, stride, rec.unsafe_load(0), CF(rec.unsafe_load(1), rec.unsafe_load(2)))
+        var rec = rf.unsafe_offset(CX_STEP * k)
+        cx_rot_line(x.unsafe_offset(2 * k * stride), stride, rec.unsafe_load(0), CF(rec.unsafe_load(1), rec.unsafe_load(2)))
 
 
 @always_inline
 def cx_factor_steps(x: F32Ptr, lo: Int, hi: Int, rf: F32Ptr):
     """The inverses of the row rotations of steps lo .. hi - 1 on a row of Q, in order."""
     for k in range(lo, hi):
-        var rec = rf + CX_STEP * k
-        cx_rot_line(x + 2 * k, 1, rec.unsafe_load(0), CF(rec.unsafe_load(1), -rec.unsafe_load(2)))
+        var rec = rf.unsafe_offset(CX_STEP * k)
+        cx_rot_line(x.unsafe_offset(2 * k), 1, rec.unsafe_load(0), CF(rec.unsafe_load(1), -rec.unsafe_load(2)))
 
 
 @always_inline
 def cx_columns_steps(x: F32Ptr, lo: Int, hi: Int, rf: F32Ptr):
     """The column rotations of steps lo .. hi - 1 on a row, in order."""
     for k in range(lo, hi):
-        var rec = rf + CX_STEP * k
-        cx_rot_line(x + 2 * k, 1, rec.unsafe_load(3), CF(rec.unsafe_load(4), rec.unsafe_load(5)))
+        var rec = rf.unsafe_offset(CX_STEP * k)
+        cx_rot_line(x.unsafe_offset(2 * k), 1, rec.unsafe_load(3), CF(rec.unsafe_load(4), rec.unsafe_load(5)))
 
 
 @always_inline
 def cx_rows_together(x: F32Ptr, n: Int, k0: Int, k1: Int, lo: Int, hi: Int, rf: F32Ptr):
     """`cx_rows_steps` of the columns lo .. hi - 1 together, one step at a time (the host's form)."""
     for k in range(k0, k1):
-        var rec = rf + CX_STEP * k
+        var rec = rf.unsafe_offset(CX_STEP * k)
         var c = rec.unsafe_load(0)
         var s = CF(rec.unsafe_load(1), rec.unsafe_load(2))
         for j in range(lo, hi):
-            cx_rot_line(x + 2 * (k * n + j), n, c, s)
+            cx_rot_line(x.unsafe_offset(2 * (k * n + j)), n, c, s)
 
 
 @always_inline
@@ -337,8 +337,8 @@ def cx_left_chain(h: F32Ptr, n: Int, j: Int, rf: F32Ptr):
         var g = cx_at(h, i * n + j)
         var made = cx_givens(f, g)
         var s = CF(made[1], made[2])
-        _cx_keep(rf + CX_STEP * (i - 1), 0, made[0], s)
-        cx_rot_line(h + 2 * ((i - 1) * n + j), n, made[0], s)
+        _cx_keep(rf.unsafe_offset(CX_STEP * (i - 1)), 0, made[0], s)
+        cx_rot_line(h.unsafe_offset(2 * ((i - 1) * n + j)), n, made[0], s)
         cx_put(h, i * n + j, CF(Float32(0.0), Float32(0.0)))
         i -= 1
 
@@ -352,14 +352,14 @@ def cx_right_chain(t: F32Ptr, n: Int, j: Int, rf: F32Ptr):
         var d = cx_at(t, i * n + i)
         if i + 1 < n:
             # columns i, i + 1: the first word, c a + s b
-            var rec = rf + CX_STEP * i
+            var rec = rf.unsafe_offset(CX_STEP * i)
             var s = CF(rec.unsafe_load(4), rec.unsafe_load(5))
             var b = cx_at(t, i * n + i + 1)
             var c = rec.unsafe_load(3)
             d = CF(tf_fma(-s[1], b[1], tf_fma(s[0], b[0], tf_mul(c, d[0]))),
                    tf_fma(s[1], b[0], tf_fma(s[0], b[1], tf_mul(c, d[1]))))
         var made = _cx_zeroing_columns(d, cx_at(t, i * n + i - 1))
-        _cx_keep(rf + CX_STEP * (i - 1), 3, made[0], CF(made[1], made[2]))
+        _cx_keep(rf.unsafe_offset(CX_STEP * (i - 1)), 3, made[0], CF(made[1], made[2]))
         i -= 1
 
 
@@ -367,38 +367,38 @@ def cx_right_chain(t: F32Ptr, n: Int, j: Int, rf: F32Ptr):
 def cx_reduce_left_unit(u: Int, n: Int, j: Int, h: F32Ptr, t: F32Ptr, q: F32Ptr, rf: F32Ptr):
     """Line u of the 3 n lines of a column's row rotations: column u of H, u - n of T, row u - 2 n of Q."""
     var row = u >= 2 * n
-    var x = h + 2 * u
+    var x = h.unsafe_offset(2 * u)
     var k = n - 2
     if row:
-        x = q + 2 * (u - 2 * n) * n
+        x = q.unsafe_offset(2 * (u - 2 * n) * n)
     elif u >= n:
         # (a column of T is 0 below its diagonal)
-        x = t + 2 * (u - n)
+        x = t.unsafe_offset(2 * (u - n))
         k = min(k, u - n)
     elif u <= j:
         return
     var stride = 1 if row else n
     while k > j:
-        var rec = rf + CX_STEP * k
+        var rec = rf.unsafe_offset(CX_STEP * k)
         var im = rec.unsafe_load(2)
-        cx_rot_line(x + 2 * k * stride, stride, rec.unsafe_load(0), CF(rec.unsafe_load(1), -im if row else im))
+        cx_rot_line(x.unsafe_offset(2 * k * stride), stride, rec.unsafe_load(0), CF(rec.unsafe_load(1), -im if row else im))
         k -= 1
 
 
 @always_inline
 def cx_reduce_right_unit(u: Int, n: Int, j: Int, h: F32Ptr, t: F32Ptr, z: F32Ptr, rf: F32Ptr):
     """Line u of the 3 n lines of a column's column rotations: row u of H, u - n of T, u - 2 n of Z."""
-    var x = h + 2 * u * n
+    var x = h.unsafe_offset(2 * u * n)
     var last = j + 1
     if u >= 2 * n:
-        x = z + 2 * (u - 2 * n) * n
+        x = z.unsafe_offset(2 * (u - 2 * n) * n)
     elif u >= n:
-        x = t + 2 * (u - n) * n
+        x = t.unsafe_offset(2 * (u - n) * n)
         last = max(j + 1, u - n - 1)
     var k = n - 2
     while k >= last:
-        var rec = rf + CX_STEP * k
-        cx_rot_line(x + 2 * k, 1, rec.unsafe_load(3), CF(rec.unsafe_load(4), rec.unsafe_load(5)))
+        var rec = rf.unsafe_offset(CX_STEP * k)
+        cx_rot_line(x.unsafe_offset(2 * k), 1, rec.unsafe_load(3), CF(rec.unsafe_load(4), rec.unsafe_load(5)))
         k -= 1
     if u >= n and u < 2 * n and u - n > j + 1:
         cx_put(x, u - n - 1, CF(Float32(0.0), Float32(0.0)))
@@ -556,8 +556,8 @@ def cx_advance[PENCIL: Bool](h: F32Ptr, t: F32Ptr, n: Int, st: I32Ptr, rf: F32Pt
                 # rows top, top + 1: H's entry below the diagonal becomes 0, T's column top stays 0
                 var made = cx_givens(cx_at(h, top * n + top), cx_at(h, (top + 1) * n + top))
                 var s = CF(made[1], made[2])
-                _cx_keep(rf + CX_STEP * top, 0, made[0], s)
-                cx_rot_line(h + 2 * (top * n + top), n, made[0], s)
+                _cx_keep(rf.unsafe_offset(CX_STEP * top), 0, made[0], s)
+                cx_rot_line(h.unsafe_offset(2 * (top * n + top)), n, made[0], s)
                 cx_put(h, (top + 1) * n + top, zero)
                 cx_put(t, top * n + top, zero)
                 kind = GQ_TOP
@@ -566,8 +566,8 @@ def cx_advance[PENCIL: Bool](h: F32Ptr, t: F32Ptr, n: Int, st: I32Ptr, rf: F32Pt
                 # columns bottom - 1, bottom: H's entry left of the diagonal becomes 0, T's row bottom stays 0
                 var made = _cx_zeroing_columns(cx_at(h, bottom * n + bottom), cx_at(h, bottom * n + bottom - 1))
                 var s = CF(made[1], made[2])
-                _cx_keep(rf + CX_STEP * (bottom - 1), 3, made[0], s)
-                cx_rot_line(h + 2 * (bottom * n + bottom - 1), 1, made[0], s)
+                _cx_keep(rf.unsafe_offset(CX_STEP * (bottom - 1)), 3, made[0], s)
+                cx_rot_line(h.unsafe_offset(2 * (bottom * n + bottom - 1)), 1, made[0], s)
                 cx_put(h, bottom * n + bottom - 1, zero)
                 cx_put(t, bottom * n + bottom, zero)
                 kind = GQ_BOTTOM
@@ -577,7 +577,7 @@ def cx_advance[PENCIL: Bool](h: F32Ptr, t: F32Ptr, n: Int, st: I32Ptr, rf: F32Pt
             break
         its += 1
         defl += 1
-        cx_start[PENCIL](h, t, n, top, bottom, defl, btol, rf + CX_STEP * n)
+        cx_start[PENCIL](h, t, n, top, bottom, defl, btol, rf.unsafe_offset(CX_STEP * n))
         kind = GE_SWEEP
         break
     st.unsafe_store(GE_ST_BOTTOM, Int32(bottom))
@@ -592,34 +592,34 @@ def cx_chase[PENCIL: Bool](h: F32Ptr, t: F32Ptr, n: Int, k0: Int, k1: Int, top: 
     the rows from k0 down, which are all the words the batch's own steps read."""
     var zero = CF(Float32(0.0), Float32(0.0))
     for k in range(k0, k1):
-        var f = cx_at(rf + CX_STEP * n, 0)
-        var g = cx_at(rf + CX_STEP * n, 1)
+        var f = cx_at(rf.unsafe_offset(CX_STEP * n), 0)
+        var g = cx_at(rf.unsafe_offset(CX_STEP * n), 1)
         if k > top:
             f = cx_at(h, k * n + k - 1)
             g = cx_at(h, (k + 1) * n + k - 1)
         var made = cx_givens(f, g)
         var c = made[0]
         var s = CF(made[1], made[2])
-        var rec = rf + CX_STEP * k
+        var rec = rf.unsafe_offset(CX_STEP * k)
         _cx_keep(rec, 0, c, s)
         if k > top:
-            cx_rot_line(h + 2 * (k * n + k - 1), n, c, s)
+            cx_rot_line(h.unsafe_offset(2 * (k * n + k - 1)), n, c, s)
             cx_put(h, (k + 1) * n + k - 1, zero)
         for j in range(k, k1 + 1):
-            cx_rot_line(h + 2 * (k * n + j), n, c, s)
+            cx_rot_line(h.unsafe_offset(2 * (k * n + j)), n, c, s)
             comptime if PENCIL:
-                cx_rot_line(t + 2 * (k * n + j), n, c, s)
+                cx_rot_line(t.unsafe_offset(2 * (k * n + j)), n, c, s)
         s = cx_conj(s)
         comptime if PENCIL:
             made = _cx_zeroing_columns(cx_at(t, (k + 1) * n + k + 1), cx_at(t, (k + 1) * n + k))
             c = made[0]
             s = CF(made[1], made[2])
             for r in range(k0, k + 2):
-                cx_rot_line(t + 2 * (r * n + k), 1, c, s)
+                cx_rot_line(t.unsafe_offset(2 * (r * n + k)), 1, c, s)
             cx_put(t, (k + 1) * n + k, zero)
         _cx_keep(rec, 3, c, s)
         for r in range(k0, min(k + 2, bottom) + 1):
-            cx_rot_line(h + 2 * (r * n + k), 1, c, s)
+            cx_rot_line(h.unsafe_offset(2 * (r * n + k)), 1, c, s)
 
 
 @always_inline
@@ -645,9 +645,9 @@ def cx_round[PENCIL: Bool](tid: Int, nt: Int, h: F32Ptr, t: F32Ptr, n: Int, st: 
         dev_barrier()
         var c = k1 + 1 + tid
         while c <= bottom:
-            cx_rows_steps(h + 2 * c, n, k0, k1, rf)
+            cx_rows_steps(h.unsafe_offset(2 * c), n, k0, k1, rf)
             comptime if PENCIL:
-                cx_rows_steps(t + 2 * c, n, k0, k1, rf)
+                cx_rows_steps(t.unsafe_offset(2 * c), n, k0, k1, rf)
             c += nt
         dev_barrier()
         k0 = k1
@@ -673,30 +673,30 @@ def cx_far_unit[PENCIL: Bool, K: Int](u: Int, n: Int, h: F32Ptr, t: F32Ptr, z: F
     var bottom = Int(st.unsafe_load(GE_ST_WIN))
     if u < n:
         if kind == GE_SWEEP and u > bottom:
-            cx_rows_steps(h + 2 * u, n, top, bottom, rf)
+            cx_rows_steps(h.unsafe_offset(2 * u), n, top, bottom, rf)
             comptime if PENCIL:
-                cx_rows_steps(t + 2 * u, n, top, bottom, rf)
+                cx_rows_steps(t.unsafe_offset(2 * u), n, top, bottom, rf)
         elif kind == GQ_TOP and u > top:
-            cx_rows_steps(h + 2 * u, n, top, top + 1, rf)
-            cx_rows_steps(t + 2 * u, n, top, top + 1, rf)
+            cx_rows_steps(h.unsafe_offset(2 * u), n, top, top + 1, rf)
+            cx_rows_steps(t.unsafe_offset(2 * u), n, top, top + 1, rf)
     elif u < 2 * n:
         var r = u - n
         if kind == GE_SWEEP and r <= bottom:
             var lo = ge_first_owed[K](r, top)
-            cx_columns_steps(h + 2 * r * n, lo, bottom, rf)
+            cx_columns_steps(h.unsafe_offset(2 * r * n), lo, bottom, rf)
             comptime if PENCIL:
-                cx_columns_steps(t + 2 * r * n, lo, bottom, rf)
+                cx_columns_steps(t.unsafe_offset(2 * r * n), lo, bottom, rf)
         elif kind == GQ_BOTTOM and r < bottom:
-            cx_columns_steps(h + 2 * r * n, bottom - 1, bottom, rf)
-            cx_columns_steps(t + 2 * r * n, bottom - 1, bottom, rf)
+            cx_columns_steps(h.unsafe_offset(2 * r * n), bottom - 1, bottom, rf)
+            cx_columns_steps(t.unsafe_offset(2 * r * n), bottom - 1, bottom, rf)
     elif u < 3 * n:
-        var x = z + 2 * (u - 2 * n) * n
+        var x = z.unsafe_offset(2 * (u - 2 * n) * n)
         if kind == GE_SWEEP:
             cx_columns_steps(x, top, bottom, rf)
         elif kind == GQ_BOTTOM:
             cx_columns_steps(x, bottom - 1, bottom, rf)
     else:
-        var x = q + 2 * (u - 3 * n) * n
+        var x = q.unsafe_offset(2 * (u - 3 * n) * n)
         if kind == GE_SWEEP:
             cx_factor_steps(x, top, bottom, rf)
         elif kind == GQ_TOP:
@@ -809,18 +809,18 @@ def cx_order_advance[PENCIL: Bool](h: F32Ptr, t: F32Ptr, n: Int, sort: Int, shif
     var zero = CF(Float32(0.0), Float32(0.0))
     while at > window:
         var k = at - 1
-        var rec = rf + CX_STEP * k
+        var rec = rf.unsafe_offset(CX_STEP * k)
         if not cx_swap[PENCIL](h, t, n, k, rec):
             st.unsafe_store(SO_DONE, Int32(SO_REFUSED))
             break
         for j in range(k, from_row + 1):
-            cx_rows_steps(h + 2 * j, n, k, k + 1, rf)
+            cx_rows_steps(h.unsafe_offset(2 * j), n, k, k + 1, rf)
             comptime if PENCIL:
-                cx_rows_steps(t + 2 * j, n, k, k + 1, rf)
+                cx_rows_steps(t.unsafe_offset(2 * j), n, k, k + 1, rf)
         for r in range(window, k + 2):
-            cx_columns_steps(h + 2 * r * n, k, k + 1, rf)
+            cx_columns_steps(h.unsafe_offset(2 * r * n), k, k + 1, rf)
             comptime if PENCIL:
-                cx_columns_steps(t + 2 * r * n, k, k + 1, rf)
+                cx_columns_steps(t.unsafe_offset(2 * r * n), k, k + 1, rf)
         cx_put(h, (k + 1) * n + k, zero)
         comptime if PENCIL:
             cx_put(t, (k + 1) * n + k, zero)
@@ -849,26 +849,26 @@ def cx_order_far_unit[PENCIL: Bool](u: Int, n: Int, h: F32Ptr, t: F32Ptr, z: F32
         if u <= first + count:
             return
         while k >= first:
-            cx_rows_steps(h + 2 * u, n, k, k + 1, rf)
+            cx_rows_steps(h.unsafe_offset(2 * u), n, k, k + 1, rf)
             comptime if PENCIL:
-                cx_rows_steps(t + 2 * u, n, k, k + 1, rf)
+                cx_rows_steps(t.unsafe_offset(2 * u), n, k, k + 1, rf)
             k -= 1
     elif u < 2 * n:
         var r = u - n
         if r >= Int(st.unsafe_load(SO_WINDOW)):
             return
         while k >= first:
-            cx_columns_steps(h + 2 * r * n, k, k + 1, rf)
+            cx_columns_steps(h.unsafe_offset(2 * r * n), k, k + 1, rf)
             comptime if PENCIL:
-                cx_columns_steps(t + 2 * r * n, k, k + 1, rf)
+                cx_columns_steps(t.unsafe_offset(2 * r * n), k, k + 1, rf)
             k -= 1
     elif u < 3 * n:
         while k >= first:
-            cx_columns_steps(z + 2 * (u - 2 * n) * n, k, k + 1, rf)
+            cx_columns_steps(z.unsafe_offset(2 * (u - 2 * n) * n), k, k + 1, rf)
             k -= 1
     else:
         while k >= first:
-            cx_factor_steps(q + 2 * (u - 3 * n) * n, k, k + 1, rf)
+            cx_factor_steps(q.unsafe_offset(2 * (u - 3 * n) * n), k, k + 1, rf)
             k -= 1
 
 
@@ -881,13 +881,13 @@ def cx_turns_unit(j: Int, n: Int, t: F32Ptr, turn: F32Ptr):
 @always_inline
 def cx_turn_row_unit(u: Int, n: Int, h: F32Ptr, t: F32Ptr, z: F32Ptr, turn: F32Ptr):
     """Row u of H, u - n of T, u - 2 n of Z, every column times its factor."""
-    var x = h + 2 * u * n
+    var x = h.unsafe_offset(2 * u * n)
     var own = -1
     if u >= 2 * n:
-        x = z + 2 * (u - 2 * n) * n
+        x = z.unsafe_offset(2 * (u - 2 * n) * n)
     elif u >= n:
         own = u - n
-        x = t + 2 * own * n
+        x = t.unsafe_offset(2 * own * n)
     for j in range(n):
         if j == own:
             cx_put(x, j, CF(cx_size(cx_at(x, j)), Float32(0.0)))
@@ -917,8 +917,8 @@ def cx_jacobi_unit(t: Int, round: Int, side: Int, n: Int, m: Int, w: F32Ptr, v: 
     var q = Int(pair[1])
     if q >= n:
         return
-    var x = w + 2 * p * m
-    var y = w + 2 * q * m
+    var x = w.unsafe_offset(2 * p * m)
+    var y = w.unsafe_offset(2 * q * m)
     var xx = Float32(0.0)
     var yy = Float32(0.0)
     var re = Float32(0.0)
@@ -948,8 +948,8 @@ def cx_jacobi_unit(t: Int, round: Int, side: Int, n: Int, m: Int, w: F32Ptr, v: 
         var b = cx_mul(back, cx_at(y, i))
         cx_put(x, i, CF(tf_fma(c, a[0], -tf_mul(sn, b[0])), tf_fma(c, a[1], -tf_mul(sn, b[1]))))
         cx_put(y, i, CF(tf_fma(sn, a[0], tf_mul(c, b[0])), tf_fma(sn, a[1], tf_mul(c, b[1]))))
-    var xv = v + 2 * p * n
-    var yv = v + 2 * q * n
+    var xv = v.unsafe_offset(2 * p * n)
+    var yv = v.unsafe_offset(2 * q * n)
     for i in range(n):
         var a = cx_at(xv, i)
         var b = cx_mul(back, cx_at(yv, i))

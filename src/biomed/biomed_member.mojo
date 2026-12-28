@@ -127,10 +127,10 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 def _mint(words: _F64P, count: Int) raises -> Int:
     """A new state holding the NEW words (built here, outside the store's lock)."""
     var state = BiomedSlot()
-    state.kind = Int(words[0])
+    state.kind = Int(words[unsafe_offset=0])
     var params = List[Float64](length=count, fill=0.0)
     for i in range(count):  # small-loop(params: the NEW words)
-        params[i] = words[i]
+        params[i] = words[unsafe_offset=i]
     state.params = params^
     return _STORE.mint(state^)
 
@@ -167,7 +167,7 @@ def _as_f64(view: MemberMatrix) -> List[Float64]:
 
     def cast(unit: Int) {imm count, imm chunk, imm src, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            dst[i] = Float64(src[i])
+            dst[unsafe_offset=i] = Float64(src[unsafe_offset=i])
 
     if count > 0:
         host_parallelize(cast, units)
@@ -181,7 +181,7 @@ def _tv_option(call: _CallPtr, at: Int) raises -> Float64:
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count < BIOMED_TV_OPTION_COUNT:
         raise Error("TypeError: CoxTimeVaryingFitter.fit() missing required arguments: 'event_col', 'start_col' and"
             + " 'stop_col' (the C form names the table's columns by position)")
-    return _F64P(unsafe_from_address=call[].params)[at]
+    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
 
 
 def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -490,7 +490,7 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
         if call[].param_count < BIOMED_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a biomed member takes at least " + String(BIOMED_PARAM_COUNT) + " parameters")
         var words = _F64P(unsafe_from_address=call[].params)
-        var kind = Int(words[0])
+        var kind = Int(words[unsafe_offset=0])
         if kind != BIOMED_KIND_COX_TV and kind != BIOMED_KIND_COMBAT:
             raise Error("member ABI: unknown biomed member kind " + String(kind))
         if kind == BIOMED_KIND_COX_TV and call[].param_count != BIOMED_PARAM_COUNT:

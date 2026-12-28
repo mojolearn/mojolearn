@@ -159,7 +159,7 @@ def _index_row(mut kit: LinKit, columns: List[Int]) raises -> Int:
     var row = kit.zeros(1, len(columns))
     var p = kit.ptr(row)
     for i in range(len(columns)):  # driver-loop: over the wanted columns
-        p[i] = Float32(columns[i])
+        p[unsafe_offset=i] = Float32(columns[i])
     return row
 
 
@@ -240,7 +240,7 @@ def _largest_block[DEVICE: Bool](a: KrylovCsr, k: Int, maxiter: Int, tol: Float3
         status = lobpcg_largest(ops, n, k, tol, seed, given, values, maxiter)
         rows = List[Float32](unsafe_uninit_length=k * n)
         # the wanted vectors are the last k rows of S (spectral/lobpcg.mojo)
-        unsafe_memcpy(dest=rows.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr() + (2 * k + 3) * n, count=k * n)
+        unsafe_memcpy(dest=rows.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr().unsafe_offset((2 * k + 3) * n), count=k * n)
         _ = ops^
     return status^
 

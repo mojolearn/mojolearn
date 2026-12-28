@@ -16,7 +16,8 @@ handle. Numerical session bodies are untouched.
 The registries are named per tier: an identical and a fast image in one
 process never share session storage.
 """
-from std.memory import ArcPointer, alloc
+from std.memory.alloc import unsafe_alloc
+from std.memory import ArcPointer
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.state_registry import StateRegistry
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -66,15 +67,15 @@ comptime _GROUP_EXECUTE = 32
 #: A door's lease on one decode session (CAUSAL_SESSION_DECODE_PIN): a heap
 #: box holding a copy of the registry's Arc, so the session stays alive while
 #: the door's handle holds the pin word, whatever the registry does.
-comptime _DecodePin = UnsafePointer[ArcPointer[TransformerDecodeSession], MutUntrackedOrigin]
+comptime _DecodePin = Pointer[ArcPointer[TransformerDecodeSession], MutUntrackedOrigin]
 
 
 def _decode_address(lease: ArcPointer[TransformerDecodeSession]) -> Int:
-    return Int(UnsafePointer(to=lease[]))
+    return Int(Pointer(to=lease[]))
 
 
 def _lm_address(lease: ArcPointer[CausalLMSession]) -> Int:
-    return Int(UnsafePointer(to=lease[]))
+    return Int(Pointer(to=lease[]))
 
 
 def _decode_reserved(lease: ArcPointer[TransformerDecodeSession], reserve: Int, op: Int,
@@ -115,7 +116,7 @@ def _lm_group(lease: ArcPointer[CausalLMSession], words: List[Int], a: List[Int]
     for i in range(2 + n, len(words)):  # driver-loop: admitted group scalar span
         scalars.append(words[i])
     var group = NativeSessionGroup(_lm_address(lease), 0, addresses^, a.copy(), scalars^)
-    var descriptor: List[Int] = [Int(UnsafePointer(to=group))]
+    var descriptor: List[Int] = [Int(Pointer(to=group))]
     _ = transformer_lm_resident_operation(_GROUP_RESERVE, List[Int](), descriptor, List[Float64]())
     var result = 0
     try:
@@ -166,7 +167,7 @@ def causal_session_operation(op: Int, a: List[Int], words: List[Int], f: List[Fl
         # handle is destroyed.
         if len(a) != 0 or len(scalars) != 0 or len(f) != 0:
             raise Error("causal lm sessions: invalid pin descriptor")
-        var box = alloc[ArcPointer[TransformerDecodeSession]](1)
+        var box = unsafe_alloc[ArcPointer[TransformerDecodeSession]](1)
         box.unsafe_write(DECODE_SESSIONS.acquire(handle))
         return Int(box)
     if op == CAUSAL_SESSION_DECODE_CLOSE:
@@ -218,7 +219,7 @@ def _decode_unpin(pin: Int) raises:
         raise Error("causal lm sessions: null decode pin")
     var box = _DecodePin(unsafe_from_address=pin)
     box.unsafe_deinit_pointee()
-    box.free()
+    box.unsafe_free()
 
 
 def _decode_pinned(pin: Int, kind: Int, count: Int, cached: Int, x: Int, y: Int) raises -> Int:
@@ -253,14 +254,14 @@ def _causal_sessions_transformer_v1_body(op: Int, aa: Int, na: Int, pp: Int, np:
             if op == CAUSAL_SESSION_DECODE_UNPIN:
                 if na != 0 or np != 1 or nf != 0 or pp == 0:
                     raise Error("causal lm sessions: invalid unpin descriptor")
-                _decode_unpin(words[0])
-                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = 0
+                _decode_unpin(words[unsafe_offset=0])
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = 0
                 return 0
             if na != 2 or np != 4 or nf != 0 or aa == 0 or pp == 0:
                 raise Error("causal lm sessions: a pinned decode call takes [x, y] and [pin, kind, count, cached]")
             var buffers = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = _decode_pinned(
-                words[0], words[1], words[2], words[3], buffers[0], buffers[1])
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = _decode_pinned(
+                words[unsafe_offset=0], words[unsafe_offset=1], words[unsafe_offset=2], words[unsafe_offset=3], buffers[unsafe_offset=0], buffers[unsafe_offset=1])
             return 0
         if op < 0 or op >= CAUSAL_SESSIONS_OPERATIONS or na < 0 or na > 4096 or np < 0 or np > 4096 or nf < 0 or nf > 64:
             raise Error("causal lm sessions native ABI: unknown operation or span")
@@ -274,8 +275,8 @@ def _causal_sessions_transformer_v1_body(op: Int, aa: Int, na: Int, pp: Int, np:
                 raise Error("causal lm sessions native ABI: null floating scalar span")
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             for i in range(nf):  # driver-loop: admitted floating scalar span
-                f.append(src[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = causal_session_operation(op, a, p, f)
+                f.append(src[unsafe_offset=i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = causal_session_operation(op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

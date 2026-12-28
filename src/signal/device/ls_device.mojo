@@ -40,8 +40,8 @@ def ls_prep_kernel(x: DW, y: DW, w_in: DW, has_w: Int32, dy_form: Int32, n: Int3
                    floating: Int32, ws: DW):
     if _tid() == 0:
         var nn = Int(n)
-        ls_prep(x, y, w_in, has_w != 0, dy_form != 0, nn, precenter != 0, floating != 0, ws, ws + nn, ws + 2 * nn,
-                ws + 3 * nn)
+        ls_prep(x, y, w_in, has_w != 0, dy_form != 0, nn, precenter != 0, floating != 0, ws, ws.unsafe_offset(nn), ws.unsafe_offset(2 * nn),
+                ws.unsafe_offset(3 * nn))
 
 
 def ls_freq_kernel(nfreq: Int32, fq: DW, x: DW, n: Int32, unit: Int32, floating: Int32, norm: Int32, ws: DW,
@@ -49,37 +49,37 @@ def ls_freq_kernel(nfreq: Int32, fq: DW, x: DW, n: Int32, unit: Int32, floating:
     var j = _tid()
     if j < Int(nfreq):
         var nn = Int(n)
-        ls_freq_unit(j, fq, x, ws, ws + 2 * nn, nn, Int(unit), floating != 0, Int(norm), ws + 3 * nn, dst)
+        ls_freq_unit(j, fq, x, ws, ws.unsafe_offset(2 * nn), nn, Int(unit), floating != 0, Int(norm), ws.unsafe_offset(3 * nn), dst)
 
 
 def ls_model_fit_kernel(freq: UInt64, x: DW, n: Int32, unit: Int32, floating: Int32, precenter: Int32, ws: DW):
     """One thread: the fit at the model's frequency into the words after the scalars (`ls_model_fit_unit`)."""
     if _tid() == 0:
         var nn = Int(n)
-        var scal = ws + 3 * nn
-        ls_model_fit_unit(freq, x, ws, ws + 2 * nn, nn, Int(unit), floating != 0, precenter != 0, scal,
-                          scal + LS_SCAL_WORDS)
+        var scal = ws.unsafe_offset(3 * nn)
+        ls_model_fit_unit(freq, x, ws, ws.unsafe_offset(2 * nn), nn, Int(unit), floating != 0, precenter != 0, scal,
+                          scal.unsafe_offset(LS_SCAL_WORDS))
 
 
 def ls_model_kernel(n_fit: Int32, freq: UInt64, tf: DW, n: Int32, unit: Int32, ws: DW, dst: DW):
     var i = _tid()
     if i < Int(n_fit):
-        ls_model_point(i, freq, tf, Int(unit), ws + 3 * Int(n) + LS_SCAL_WORDS, dst)
+        ls_model_point(i, freq, tf, Int(unit), ws.unsafe_offset(3 * Int(n)).unsafe_offset(LS_SCAL_WORDS), dst)
 
 
 def ls_fap_scal_kernel(n: Int32, fmax: UInt64, unit: Int32, ws: DW):
     """One thread: the false-alarm probability's per-call words (`ls_fap_scal_unit`) after the scalars."""
     if _tid() == 0:
-        var scal = ws + 3 * Int(n)
-        ls_fap_scal_unit(fmax, Int(unit), Int(n), scal, scal + LS_SCAL_WORDS)
+        var scal = ws.unsafe_offset(3 * Int(n))
+        ls_fap_scal_unit(fmax, Int(unit), Int(n), scal, scal.unsafe_offset(LS_SCAL_WORDS))
 
 
 def ls_fap_kernel(n_power: Int32, pw: DW, n: Int32, method: Int32, ws: DW, dst: DW):
     var i = _tid()
     if i < Int(n_power):
         var nn = Int(n)
-        var fw = ws + 3 * nn + LS_SCAL_WORDS
-        dst[i] = ls_fap_point(pw[i], nn, Int(method), fw[0], fw[1], fw[2])
+        var fw = ws.unsafe_offset(3 * nn).unsafe_offset(LS_SCAL_WORDS)
+        dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], nn, Int(method), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])
 
 
 def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:

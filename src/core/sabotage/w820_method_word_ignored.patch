@@ -5,7 +5,7 @@ diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
          self.made = LentAnswers(True)
          self.made_names = List[String]()
          self.made_shapes = List[List[Int]]()
--        self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
+-        self.way = q[unsafe_offset=_Q_METHOD] if op < LO_SUPPORT else 0
 +        self.way = 0  # SABOTAGE w820-method-word-ignored: every word of `method` is taken for None, both columns
          self.op = op
          self.where = _public_name(op)

@@ -26,27 +26,27 @@ from image.resample_device import IMG_CTX_SLOT, IMG_TPB, img_stays, img_there, i
 def ndi_label_start_kernel(x: ImgF32Ptr, dst: ImgI32Ptr, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_label_start(x[t], t)
+        dst[unsafe_offset=t] = ndi_label_start(x[unsafe_offset=t], t)
 
 
 def ndi_label_step_kernel(src: ImgI32Ptr, dst: ImgI32Ptr, g: ImgI32Ptr, rank: Int32, m: Int32, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_label_point(src, g, Int(rank), Int(m), t)
+        dst[unsafe_offset=t] = ndi_label_point(src, g, Int(rank), Int(m), t)
 
 
 def ndi_label_first_kernel(label: ImgI32Ptr, first: ImgI32Ptr, n: Int32):
     """1 at a feature's first element; the word past the last element is 0."""
     var t = _gid()
     if t <= Int(n):
-        first[t] = Int32(1) if t < Int(n) and label[t] == Int32(t) else Int32(0)
+        first[unsafe_offset=t] = Int32(1) if t < Int(n) and label[unsafe_offset=t] == Int32(t) else Int32(0)
 
 
 def ndi_label_number_kernel(label: ImgI32Ptr, before: ImgI32Ptr, dst: ImgI32Ptr, n: Int32):
     """One more than the features that start before the element's own."""
     var t = _gid()
     if t < Int(n):
-        dst[t] = Int32(0) if label[t] == NDI_LABEL_NONE else before[Int(label[t])] + Int32(1)
+        dst[unsafe_offset=t] = Int32(0) if label[unsafe_offset=t] == NDI_LABEL_NONE else before[unsafe_offset=Int(label[unsafe_offset=t])] + Int32(1)
 
 
 def ndi_label_device(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:

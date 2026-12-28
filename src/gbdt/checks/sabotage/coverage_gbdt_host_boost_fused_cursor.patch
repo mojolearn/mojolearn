@@ -38,9 +38,9 @@ index b94d939a20..48d0963e18 100644
 +        for leaf in range(n_leaves):
 +            for d in range(dim):
 +                var v = leaves_p[leaf * dim + d]
-+                for pos in range(max(off_p[leaf], lo), min(off_p[leaf] + sz_p[leaf], hi)):
-+                    var at = d * plane + row_p[pos]
-+                    cursor_p[at] = identical_mul_add(v, rate, cursor_p[at])
++                for pos in range(max(off_p[unsafe_offset=leaf], lo), min(off_p[unsafe_offset=leaf] + sz_p[unsafe_offset=leaf], hi)):
++                    var at = d * plane + row_p[unsafe_offset=pos]
++                    cursor_p[unsafe_offset=at] = identical_mul_add(v, rate, cursor_p[unsafe_offset=at])
 +
 +    host_parallelize(rows, units)
 +    _ = len(cursor)

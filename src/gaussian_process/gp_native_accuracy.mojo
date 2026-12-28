@@ -22,7 +22,7 @@ struct GPCAccuracyProgram(Movable):
         # Both original code arrays were copied once into the metrics arena;
         # their int32 words are copied as bits, with no numeric conversion.
         unsafe_memcpy(dest=f32_ptr(address), src=f32_ptr(truth), count=rows)
-        unsafe_memcpy(dest=f32_ptr(address) + rows, src=f32_ptr(prediction), count=rows)
+        unsafe_memcpy(dest=f32_ptr(address).unsafe_offset(rows), src=f32_ptr(prediction), count=rows)
         self.inputs = [0, Int32(2 * rows), -1]
         var known = True
         # Keep the original complement of input/scratch ranges, including
@@ -49,7 +49,7 @@ struct GPCAccuracyProgram(Movable):
                     [address, words], [self.plan.program.size, stages], [])
             var at = self.plan.result_offset + 8
             var result = Pointer[UInt32, ImmUntrackedOrigin](unsafe_from_address=address)
-            return bitcast[DType.float64](UInt64(result[at]) | (UInt64(result[at + 1]) << 32))
+            return bitcast[DType.float64](UInt64(result[unsafe_offset=at]) | (UInt64(result[unsafe_offset=at + 1]) << 32))
         finally:
             _ = self.arena
             _ = self.plan

@@ -156,7 +156,7 @@ def dev_lanczos_run(ia: Int, iq: Int, iab: Int, n: Int, j0: Int, j1: Int, cap: I
     while s0 < j1:  # driver-loop: over the breakdown segments of one batch (one per breakdown)
         ctx.enqueue_function[lz_flag_kernel](pb, grid_dim=1, block_dim=1)
         for j in range(s0, j1):
-            var qj = pq + j * n
+            var qj = pq.unsafe_offset(j * n)
             launch_gemm(ctx, pa, qj, pw, ps, n, n, 1, False, False)
             for h in range(2):
                 launch_gemm(ctx, pq, pw, pc, ps, j + 1, n, 1, False, False)
@@ -164,7 +164,7 @@ def dev_lanczos_run(ia: Int, iq: Int, iab: Int, n: Int, j0: Int, j1: Int, cap: I
                 ctx.enqueue_function[lz_sub_kernel](pw, pt, pab, pc, Int32(j), Int32(h), Int32(n), grid_dim=_blocks(n), block_dim=TPB)
             launch_gemm(ctx, pw, pw, pd, ps, 1, n, 1, True, False)
             ctx.enqueue_function[lz_scale_kernel](
-                pw, pd, pab, pq + (j + 1) * n, pb, Int32(j), Int32(cap), Int32(n), grid_dim=_blocks(n), block_dim=TPB
+                pw, pd, pab, pq.unsafe_offset((j + 1) * n), pb, Int32(j), Int32(cap), Int32(n), grid_dim=_blocks(n), block_dim=TPB
             )
         # the segment's first breakdown (-1: none), one word per segment
         ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=brk_buf)
@@ -203,7 +203,7 @@ def _dev_breakdown(
         ctx.enqueue_function[lz_wsub_kernel](pw, pt, Int32(n), grid_dim=_blocks(n), block_dim=TPB)
     launch_gemm(ctx, pw, pw, pd, ps, 1, n, 1, True, False)
     ctx.enqueue_function[lz_break_scale_kernel](
-        pw, pd, pab, pq + (j + 1) * n, Int32(j), Int32(cap), Int32(n), grid_dim=_blocks(n), block_dim=TPB
+        pw, pd, pab, pq.unsafe_offset((j + 1) * n), Int32(j), Int32(cap), Int32(n), grid_dim=_blocks(n), block_dim=TPB
     )
     var hs = ctx.enqueue_create_host_buffer[DType.float32](1)
     var word = ab_buf.create_sub_buffer[DType.float32](cap + j, 1)

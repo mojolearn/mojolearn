@@ -38,8 +38,8 @@ from resample.resample_statistics import (
     quantile_position,
 )
 
-comptime _SI32 = UnsafePointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-comptime _SU32 = UnsafePointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime _SI32 = Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+comptime _SU32 = Pointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
 
 # TOMBSTONE: MOJOLEARN_IDN_BOOT_SELECT_OFF, MOJOLEARN_IDN_ALL_OFF (old paths, no A/B recorded; umbrella EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at d8a165cb14.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_BOOT_SELECT_OFF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
@@ -63,15 +63,15 @@ def _draw_key(
 def _block_total[tpb: Int](red: _SI32, tid: Int, v: Int32) -> Int32:
     """The integer sum of every thread's v, returned to every thread (exact:
     Int32 adds in any order). Two barriers, so `red` is free on return."""
-    red[tid] = v
+    red[unsafe_offset=tid] = v
     barrier()
     var step = tpb // 2
     while step > 0:
         if tid < step:
-            red[tid] = red[tid] + red[tid + step]
+            red[unsafe_offset=tid] = red[unsafe_offset=tid] + red[unsafe_offset=tid + step]
         barrier()
         step //= 2
-    var t = red[0]
+    var t = red[unsafe_offset=0]
     barrier()
     return t
 
@@ -79,15 +79,15 @@ def _block_total[tpb: Int](red: _SI32, tid: Int, v: Int32) -> Int32:
 @always_inline
 def _block_min[tpb: Int](red: _SU32, tid: Int, v: UInt32) -> UInt32:
     """The minimum of every thread's v, returned to every thread (order-free)."""
-    red[tid] = v
+    red[unsafe_offset=tid] = v
     barrier()
     var step = tpb // 2
     while step > 0:
         if tid < step:
-            red[tid] = min(red[tid], red[tid + step])
+            red[unsafe_offset=tid] = min(red[unsafe_offset=tid], red[unsafe_offset=tid + step])
         barrier()
         step //= 2
-    var t = red[0]
+    var t = red[unsafe_offset=0]
     barrier()
     return t
 

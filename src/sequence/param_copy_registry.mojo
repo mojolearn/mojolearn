@@ -52,10 +52,10 @@ def param_copy_key_add(key: UInt64, addr: Int, nbytes: Int) -> UInt64:
     var words = nbytes // 4
     var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=addr)
     for k in range(words):  # driver-loop: over one host tensor's words (once per parameters() call or bind)
-        h = (h ^ UInt64(w[k])) * UInt64(1099511628211)
+        h = (h ^ UInt64(w[unsafe_offset=k])) * UInt64(1099511628211)
     var b = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
     for k in range(4 * words, nbytes):  # small-loop(at most 3 tail bytes)
-        h = (h ^ UInt64(b[k])) * UInt64(1099511628211)
+        h = (h ^ UInt64(b[unsafe_offset=k])) * UInt64(1099511628211)
     return h
 
 

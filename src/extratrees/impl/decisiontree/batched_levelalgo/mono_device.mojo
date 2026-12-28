@@ -56,22 +56,22 @@ def et_mono_filter_kernel(
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while idx < Int(n_cells):
-        if c_v[idx] != Int32(0):
-            var c = cst[Int(c_c[idx])]
+        if c_v[unsafe_offset=idx] != Int32(0):
+            var c = cst[unsafe_offset=Int(c_c[unsafe_offset=idx])]
             if c != Int32(0):
                 var node = idx // Int(k_in)
                 var values = et_mono_values(
-                    acc_left, acc_total, idx * Int(n_acc), Int(n_acc), classifier != Int32(0), n_left[idx],
-                    n_total[idx], inv_scale,
+                    acc_left, acc_total, idx * Int(n_acc), Int(n_acc), classifier != Int32(0), n_left[unsafe_offset=idx],
+                    n_total[unsafe_offset=idx], inv_scale,
                 )
-                if not et_mono_ok(c, bounds[2 * node], bounds[2 * node + 1], values):
-                    c_q[idx] = Float32.MIN_FINITE
-                    c_c[idx] = Int32(-1)
-                    c_m[idx] = Float32.MIN_FINITE
-                    c_l[idx] = Int32(0)
-                    c_nu[idx] = Int64(0)
-                    c_de[idx] = Int64(0)
-                    c_v[idx] = Int32(0)
+                if not et_mono_ok(c, bounds[unsafe_offset=2 * node], bounds[unsafe_offset=2 * node + 1], values):
+                    c_q[unsafe_offset=idx] = Float32.MIN_FINITE
+                    c_c[unsafe_offset=idx] = Int32(-1)
+                    c_m[unsafe_offset=idx] = Float32.MIN_FINITE
+                    c_l[unsafe_offset=idx] = Int32(0)
+                    c_nu[unsafe_offset=idx] = Int64(0)
+                    c_de[unsafe_offset=idx] = Int64(0)
+                    c_v[unsafe_offset=idx] = Int32(0)
         idx += stride
 
 
@@ -97,11 +97,11 @@ def et_mono_middle_kernel(
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while idx < Int(n_cells):
         var node = idx // Int(k_in)
-        if c_v[idx] != Int32(0) and r_v[node] != Int32(0) and c_c[idx] == r_c[node]:
-            mid[node] = et_mono_middle(
+        if c_v[unsafe_offset=idx] != Int32(0) and r_v[unsafe_offset=node] != Int32(0) and c_c[unsafe_offset=idx] == r_c[unsafe_offset=node]:
+            mid[unsafe_offset=node] = et_mono_middle(
                 et_mono_values(
-                    acc_left, acc_total, idx * Int(n_acc), Int(n_acc), classifier != Int32(0), n_left[idx],
-                    n_total[idx], inv_scale,
+                    acc_left, acc_total, idx * Int(n_acc), Int(n_acc), classifier != Int32(0), n_left[unsafe_offset=idx],
+                    n_total[unsafe_offset=idx], inv_scale,
                 )
             )
         idx += stride
@@ -112,9 +112,9 @@ def et_mono_roots_kernel(arena: MutPointer[Float32, MutAnyOrigin], g: Int32):
     var s = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if s >= Int(g):
         return
-    arena[ET_MONO_WORDS * s] = mono_lowest()
-    arena[ET_MONO_WORDS * s + 1] = mono_highest()
-    arena[ET_MONO_WORDS * s + 2] = Float32(0.0)
+    arena[unsafe_offset=ET_MONO_WORDS * s] = mono_lowest()
+    arena[unsafe_offset=ET_MONO_WORDS * s + 1] = mono_highest()
+    arena[unsafe_offset=ET_MONO_WORDS * s + 2] = Float32(0.0)
 
 
 def et_mono_stage_kernel(
@@ -133,15 +133,15 @@ def et_mono_stage_kernel(
         return
     var p = Int32(-1)
     if sub == Int32(0):
-        p = b_gpos[j]
-    elif j < Int(hdr[ETL_H_NSUB]):
-        p = b_gpos[Int(s_idx[j])]
+        p = b_gpos[unsafe_offset=j]
+    elif j < Int(hdr[unsafe_offset=ETL_H_NSUB]):
+        p = b_gpos[unsafe_offset=Int(s_idx[unsafe_offset=j])]
     if p < Int32(0):
-        bounds[2 * j] = mono_lowest()
-        bounds[2 * j + 1] = mono_highest()
+        bounds[unsafe_offset=2 * j] = mono_lowest()
+        bounds[unsafe_offset=2 * j + 1] = mono_highest()
         return
-    bounds[2 * j] = arena[ET_MONO_WORDS * Int(p)]
-    bounds[2 * j + 1] = arena[ET_MONO_WORDS * Int(p) + 1]
+    bounds[unsafe_offset=2 * j] = arena[unsafe_offset=ET_MONO_WORDS * Int(p)]
+    bounds[unsafe_offset=2 * j + 1] = arena[unsafe_offset=ET_MONO_WORDS * Int(p) + 1]
 
 
 def et_mono_save_kernel(
@@ -161,11 +161,11 @@ def et_mono_save_kernel(
         return
     var p = Int32(-1)
     if sub == Int32(0):
-        p = b_gpos[j]
-    elif j < Int(hdr[ETL_H_NSUB]) and pick[j] >= Int32(0):
-        p = b_gpos[Int(s_idx[j])]
+        p = b_gpos[unsafe_offset=j]
+    elif j < Int(hdr[unsafe_offset=ETL_H_NSUB]) and pick[unsafe_offset=j] >= Int32(0):
+        p = b_gpos[unsafe_offset=Int(s_idx[unsafe_offset=j])]
     if p >= Int32(0):
-        arena[ET_MONO_WORDS * Int(p) + 2] = mid[j]
+        arena[unsafe_offset=ET_MONO_WORDS * Int(p) + 2] = mid[unsafe_offset=j]
 
 
 @always_inline
@@ -175,14 +175,14 @@ def et_mono_expand(
 ):
     """The two children's bounds (records `left`, `left + 1`) of the split of record `parent`."""
     var at = ET_MONO_WORDS * parent
-    var b = mono_child_bounds(cst[Int(split.colid)], arena[at], arena[at + 1], arena[at + 2])
+    var b = mono_child_bounds(cst[unsafe_offset=Int(split.colid)], arena[unsafe_offset=at], arena[unsafe_offset=at + 1], arena[unsafe_offset=at + 2])
     var to = ET_MONO_WORDS * left
-    arena[to] = b[0]
-    arena[to + 1] = b[1]
-    arena[to + 2] = Float32(0.0)
-    arena[to + 3] = b[2]
-    arena[to + 4] = b[3]
-    arena[to + 5] = Float32(0.0)
+    arena[unsafe_offset=to] = b[0]
+    arena[unsafe_offset=to + 1] = b[1]
+    arena[unsafe_offset=to + 2] = Float32(0.0)
+    arena[unsafe_offset=to + 3] = b[2]
+    arena[unsafe_offset=to + 4] = b[3]
+    arena[unsafe_offset=to + 5] = Float32(0.0)
 
 
 def et_mono_scatter_kernel(
@@ -196,10 +196,10 @@ def et_mono_scatter_kernel(
     var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if p >= Int(n_total):
         return
-    var s = Int(g_meta[p * ETL_META_INTS])
-    var t = Int(tree_base[s]) + Int(g_meta[p * ETL_META_INTS + 1])
-    node_bounds[2 * t] = arena[ET_MONO_WORDS * p]
-    node_bounds[2 * t + 1] = arena[ET_MONO_WORDS * p + 1]
+    var s = Int(g_meta[unsafe_offset=p * ETL_META_INTS])
+    var t = Int(tree_base[unsafe_offset=s]) + Int(g_meta[unsafe_offset=p * ETL_META_INTS + 1])
+    node_bounds[unsafe_offset=2 * t] = arena[unsafe_offset=ET_MONO_WORDS * p]
+    node_bounds[unsafe_offset=2 * t + 1] = arena[unsafe_offset=ET_MONO_WORDS * p + 1]
 
 
 def et_mono_clip_kernel(
@@ -216,13 +216,13 @@ def et_mono_clip_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_nodes):
         return
-    if nodes[i].left_child_id != Int32(-1):
+    if nodes[unsafe_offset=i].left_child_id != Int32(-1):
         return
     var at = i * Int(k_out)
-    var raw = leaves[at]
-    leaves[at] = mono_clip(raw, node_bounds[2 * i], node_bounds[2 * i + 1])
+    var raw = leaves[unsafe_offset=at]
+    leaves[unsafe_offset=at] = mono_clip(raw, node_bounds[unsafe_offset=2 * i], node_bounds[unsafe_offset=2 * i + 1])
     if classifier != Int32(0) and k_out > Int32(1):  # a fit of one class has one word a leaf
-        leaves[at + 1] = raw
+        leaves[unsafe_offset=at + 1] = raw
 
 
 struct EtMonoDevice(Movable):
@@ -253,8 +253,8 @@ struct EtMonoDevice(Movable):
         var h_cst = ctx.enqueue_create_host_buffer[DType.int32](n_cols)
         ctx.synchronize()
         for c in range(n_cols):  # small-loop(the features' constraints, once per fit)
-            self.cst_host[c] = src[c]
-            h_cst.unsafe_ptr().unsafe_store(c, src[c])
+            self.cst_host[c] = src[unsafe_offset=c]
+            h_cst.unsafe_ptr().unsafe_store(c, src[unsafe_offset=c])
         self.cst = ctx.enqueue_create_buffer[DType.int32](n_cols)
         self.bounds = ctx.enqueue_create_buffer[DType.float32](2 * self.cap)
         self.mid = ctx.enqueue_create_buffer[DType.float32](self.cap)

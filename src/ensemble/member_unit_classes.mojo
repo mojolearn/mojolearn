@@ -97,8 +97,8 @@ def member_unit_recode_rows(codes: Int, dst: Int, table: Int, k: Int, begin: Int
     var target = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
     var lookup = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table)
     for i in range(begin, end):  # small-loop(one task's rows)
-        var c = Int(y[i])
-        target[i] = lookup[c] if (c >= 0 and c < k) else (Int32(-1) if c < 0 else Int32(0))
+        var c = Int(y[unsafe_offset=i])
+        target[unsafe_offset=i] = lookup[unsafe_offset=c] if (c >= 0 and c < k) else (Int32(-1) if c < 0 else Int32(0))
 
 
 def member_unit_recode(codes: Int, n: Int, k: Int, held: List[Int32]) -> List[Int32]:
